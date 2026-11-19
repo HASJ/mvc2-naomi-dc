@@ -3,6 +3,7 @@
 #include "player.h"
 #include "select.h"
 #include "load.h"
+#include "sel_pose.h"
 
 #define SEL_FILE_PART( p, n )	( ( void * )&( ( Uint8 * )( p ) )[( ( Sint32 * )( p ) )[n]] )
 
@@ -196,6 +197,16 @@ static Sint8 sel_preview_type[2] = { -1, -1 };
 static Sint8 sel_preview_col[2] = { -1, -1 };
 static Uint8 sel_preview_active[2] = { 0, 0 };
 
+/* what a confirmed member's preview plays: the taunt, then a win pose picked at random, which loops */
+#define SEL_POSE_IDLE	0	/* not confirmed: standing */
+#define SEL_POSE_TAUNT	1
+#define SEL_POSE_WIN	2
+#define SEL_POSE_DONE	3	/* confirmed with nothing more to play: standing */
+#define SEL_POSE_TAUNT_MAX	240	/* frames; a taunt that never reports its end gives way to the win pose */
+static Uint8 sel_pose_phase[2] = { SEL_POSE_IDLE, SEL_POSE_IDLE };
+static Uint16 sel_pose_timer[2];
+static Uint32 sel_pose_seed;
+
 static Uint8 *sel_preview_load( Uint8 side, Uint8 type )
 {
 	Uint8 *buf ;
@@ -258,6 +269,7 @@ static void sel_preview_set( Uint8 side, Sint8 type, Sint8 color )
 #endif
 		pl_char_set( w, Char_Stand, 0 ) ;
 		w->cg_se = 0 ;
+		sel_pose_phase[side] = SEL_POSE_IDLE ;
 		sel_preview_type[side] = type ;
 		sel_preview_col[side] = -1 ;
 	}
@@ -275,6 +287,63 @@ Uint8 sel_preview_shown( Uint8 side )
 	return side < 2 && sel_preview_active[side] ;
 }
 
+/* 0 to n - 1; its own generator, so the fights' random numbers are not touched */
+static Uint8 sel_pose_rand( Uint8 n )
+{
+	sel_pose_seed += ( Uint32 )Sys->game_timer0 * 2654435761u + 1 ;
+	if( !sel_pose_seed ) sel_pose_seed = 1 ;
+	sel_pose_seed ^= sel_pose_seed << 13 ;
+	sel_pose_seed ^= sel_pose_seed >> 17 ;
+	sel_pose_seed ^= sel_pose_seed << 5 ;
+	return ( Uint8 )( ( sel_pose_seed >> 8 ) % n ) ;
+}
+
+/* the confirmed character's win pose, picked from its list */
+static void sel_pose_win_set( Uint8 side, const SEL_POSE *p )
+{
+	sel_pose_phase[side] = SEL_POSE_WIN ;
+	pl_char_set( &sel_preview_w[side], Char_Win, ( Uint8 )p->win[sel_pose_rand( p->win_cnt )] ) ;
+}
+
+/* a frame of the side's preview: standing, or once confirmed its taunt and then a win pose */
+static void sel_pose_move( Uint8 side, Uint8 confirmed )
+{
+	PLAYER_WORK *w = &sel_preview_w[side] ;
+	const SEL_POSE *p = sel_pose_get( ( Uint8 )w->load_type ) ;
+	Sint8 end ;
+
+	if( !confirmed || !p ){
+		if( sel_pose_phase[side] != SEL_POSE_IDLE ){
+			sel_pose_phase[side] = SEL_POSE_IDLE ;
+			pl_char_set( w, Char_Stand, 0 ) ;
+		}
+		pl_char_move( w ) ;
+		return ;
+	}
+	if( sel_pose_phase[side] == SEL_POSE_IDLE ){
+		sel_pose_timer[side] = 0 ;
+		if( p->taunt_grp != SEL_POSE_NONE ){
+			sel_pose_phase[side] = SEL_POSE_TAUNT ;
+			pl_char_set( w, ( Uint8 )p->taunt_grp, ( Uint8 )p->taunt_no ) ;
+			return ;
+		}
+		if( p->win_cnt ){
+			sel_pose_win_set( side, p ) ;
+			return ;
+		}
+		sel_pose_phase[side] = SEL_POSE_DONE ;
+	}
+	end = pl_char_move( w ) ;
+	if( sel_pose_phase[side] != SEL_POSE_TAUNT ) return ;
+	if( end >= 0 && ++sel_pose_timer[side] < SEL_POSE_TAUNT_MAX ) return ;
+	if( p->win_cnt ){
+		sel_pose_win_set( side, p ) ;
+		return ;
+	}
+	sel_pose_phase[side] = SEL_POSE_DONE ;
+	pl_char_set( w, Char_Stand, 0 ) ;
+}
+
 static void sel_preview_update( void )
 {
 	Uint8 side ;
@@ -286,13 +355,14 @@ static void sel_preview_update( void )
 
 		if( !( ( Sys->new_side | Sys->play_side ) & ( 1 << side ) ) || Sys->routine_0 < 3 || Sys->routine_0 > 4 || pw->routine_0 < 4 || pw->routine_0 >= 10 ){
 			sel_preview_active[side] = 0 ;
+			sel_pose_phase[side] = SEL_POSE_IDLE ;
 			continue ;
 		}
 		cw = &pl_work[pw->timer1 * 2 + side] ;
 		col = ( pw->routine_1 >= 2 ) ? cw->load_color : 0 ;
 		sel_preview_set( side, cw->load_type, col ) ;
 		if( sel_preview_active[side] ){
-			pl_char_move( &sel_preview_w[side] ) ;
+			sel_pose_move( side, pw->routine_0 == 6 && pw->routine_1 >= 2 ) ;
 			sel_preview_w[side].cg_se = 0 ;
 			sprite_tex_set( &sel_preview_w[side] ) ;
 		}
