@@ -950,6 +950,42 @@ static void training_restart( void )
 	fight_load_start( 12 ) ;
 }
 
+#ifdef HOST_PORT
+extern void pl_init( void ) ;
+extern void stage_set( void ) ;
+extern void bg_init( void ) ;
+
+void training_restart_host( void )
+{
+	Sys->scene_no = 2 ;
+	Sys->routine_0 = 3 ;
+	Sys->routine_1 = 1 ;
+	Sys->routine_2 = 0 ;
+	Sys->routine_3 = 0 ;
+	Sys->exit_flag = 0 ;
+	Sys->join_flag = 0 ;
+	Sys->heart_step = 0 ;
+	Sys->entry_stop = 1 ;
+	Sys->play_timer = 0 ;
+	vs_round_init() ;
+	work_init() ;
+	pl_init() ;
+	hit_work_init() ;
+	scr_work_init() ;
+	fog_init() ;
+	bright_init() ;
+	stage_set() ;
+	bg_init() ;
+	training_rule_set( &training_work ) ;
+	pause_end( &pause_work ) ;
+	back_color_set( 0xff000000 ) ;
+	sound_all_off() ;
+	se_all_off() ;
+	stream_stop() ;
+	load_stop() ;
+}
+#endif
+
 /*==============================================================*/
 /*			The training menu's first page						*/
 /*==============================================================*/

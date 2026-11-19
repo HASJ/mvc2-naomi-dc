@@ -2,6 +2,7 @@
  * training_check.c  Headless CLI self-test for training mode (--training-check)
  */
 
+#include <math.h>
 #include <string.h>
 
 #include "training.h"
@@ -95,8 +96,109 @@ static int check_bridge(const HOST_PROGRAM* prog) {
     return 0;
 }
 
+static int wait_reset(const MVC2_TRAINING_API* api, const char* name, int max_frames, int* out_frames) {
+    int f;
+    for (f = 0; f < max_frames; f++) {
+        if (api->reset_pending() == 0 && api->state() == MVC2_TRAINING_FIGHT) {
+            if (out_frames) *out_frames = f;
+            return 1;
+        }
+        step_sim_frame(0u, 0u);
+    }
+    if (api->reset_pending() == 0 && api->state() == MVC2_TRAINING_FIGHT) {
+        if (out_frames) *out_frames = f;
+        return 1;
+    }
+    host_log("TRAINING_CHECK FAIL %s: reset did not finish within %d frames (pending=%d state=%d)",
+             name, max_frames, api->reset_pending(), api->state());
+    return 0;
+}
+
+static void expected_positions(const MVC2_TRAINING_POINTS* pt, int place, int swap, float* out_x0, float* out_x1) {
+    const float gap = 426.6666f;
+    float lx, rx;
+    if (place == MVC2_TRAINING_PLACE_LEFT) {
+        lx = pt->stage_left + 35.0f;
+        rx = lx + gap;
+    } else if (place == MVC2_TRAINING_PLACE_RIGHT) {
+        rx = pt->stage_right - 35.0f;
+        lx = rx - gap;
+    } else {
+        lx = -213.3333f;
+        rx = 213.3333f;
+    }
+    *out_x0 = swap ? rx : lx;
+    *out_x1 = swap ? lx : rx;
+}
+
+static int assert_positions(const MVC2_TRAINING_API* api, const char* name, int place, int swap, const char* phase) {
+    const float tol = 1.0f;
+    MVC2_TRAINING_POINTS pt;
+    float exp_x0, exp_x1;
+
+    if (api->state() != MVC2_TRAINING_FIGHT) {
+        host_log("TRAINING_CHECK FAIL %s: not in FIGHT (%s) state=%d", name, phase, api->state());
+        return 1;
+    }
+    api->get_points(&pt);
+    expected_positions(&pt, place, swap, &exp_x0, &exp_x1);
+    if (!(fabsf(pt.x[0] - exp_x0) < tol && fabsf(pt.x[1] - exp_x1) < tol)) {
+        host_log("TRAINING_CHECK FAIL %s: %s pos (%.4f, %.4f) expected (%.4f, %.4f) bounds=(%.2f, %.2f)",
+                 name, phase, pt.x[0], pt.x[1], exp_x0, exp_x1, pt.stage_left, pt.stage_right);
+        return 1;
+    }
+    return 0;
+}
+
+static int check_reset_case(const MVC2_TRAINING_API* api, const char* name, int place, int swap, int log_frames) {
+    int frames = 0;
+    int i;
+
+    api->request_reset(place, swap);
+    if (!wait_reset(api, name, 1200, &frames)) {
+        return 1;
+    }
+    if (assert_positions(api, name, place, swap, "initial") != 0) {
+        return 1;
+    }
+    for (i = 0; i < 60; i++) {
+        step_sim_frame(0u, 0u);
+    }
+    if (assert_positions(api, name, place, swap, "after 60f") != 0) {
+        return 1;
+    }
+    if (log_frames) {
+        host_log("TRAINING_CHECK PASS %s frames=%d", name, frames);
+    } else {
+        host_log("TRAINING_CHECK PASS %s", name);
+    }
+    return 0;
+}
+
+static int check_reset_twice(const MVC2_TRAINING_API* api) {
+    int pending_between;
+
+    api->request_reset(MVC2_TRAINING_PLACE_LEFT, 0);
+    pending_between = api->reset_pending();
+    api->request_reset(MVC2_TRAINING_PLACE_RIGHT, 0);
+    if (pending_between != 1) {
+        host_log("TRAINING_CHECK FAIL reset_twice: expected reset_pending()==1 between calls, got %d",
+                 pending_between);
+        return 1;
+    }
+    if (!wait_reset(api, "reset_twice", 1200, NULL)) {
+        return 1;
+    }
+    if (assert_positions(api, "reset_twice", MVC2_TRAINING_PLACE_LEFT, 0, "initial") != 0) {
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS reset_twice");
+    return 0;
+}
+
 int training_run_check_cli(void) {
     const HOST_PROGRAM* prog = board_program();
+    const MVC2_TRAINING_API* api;
 
     if (prog == NULL || prog->training == NULL) {
         host_log("TRAINING_CHECK FAIL bridge: no training API");
@@ -106,6 +208,19 @@ int training_run_check_cli(void) {
         return 1;
     }
     if (check_bridge(prog) != 0) {
+        return 1;
+    }
+    api = prog->training;
+    if (check_reset_case(api, "reset_left", MVC2_TRAINING_PLACE_LEFT, 0, 1) != 0) {
+        return 1;
+    }
+    if (check_reset_case(api, "reset_right", MVC2_TRAINING_PLACE_RIGHT, 0, 0) != 0) {
+        return 1;
+    }
+    if (check_reset_case(api, "reset_center_swap", MVC2_TRAINING_PLACE_CENTER, 1, 0) != 0) {
+        return 1;
+    }
+    if (check_reset_twice(api) != 0) {
         return 1;
     }
     host_log("TRAINING_CHECK PASS all");

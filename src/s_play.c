@@ -30,6 +30,9 @@ extern void load_stop( void ) ;
 extern void fight_load_start( int no ) ;
 extern void vib_stop( void ) ;
 extern void disp_pause( void ) ;
+#ifdef HOST_PORT
+extern int training_host_frame( void ) ;
+#endif
 #endif
 
 static void game_pl_set( void ) ;
@@ -307,6 +310,12 @@ static void play_move( void )
 		else SysTransSet( game_disp ) ;
 	} else {
 #ifdef TARGET_DC
+#ifdef HOST_PORT
+		if( training_host_frame() ){
+			SysTransSet( game_disp ) ;
+			return ;
+		}
+#endif
 		/* the home game can be paused */
 		if( vs_sys_work.vs_st == VS_FIGHT ) pause_ck() ;
 		if( pause_work.pause_flag ){

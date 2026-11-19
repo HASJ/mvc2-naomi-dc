@@ -3,15 +3,19 @@
 #include "player.h"
 #include "mvc2_training_api.h"
 
-static void dc_training_request_reset( int place, int swap )
-{
-	( void )place ;
-	( void )swap ;
-}
+extern void training_restart_host( void ) ;
+extern void scr_eye_x_set( int no, int spd ) ;
+extern void scr_target_x_set( int no, int spd ) ;
+extern void scr_edge_set( void ) ;
+
+static int tr_req = 0 ;
+static int tr_swap = 0 ;
+static int tr_place_pending = 0 ;
+static int tr_seen_not_fight = 0 ;
 
 static int dc_training_reset_pending( void )
 {
-	return 0 ;
+	return tr_req || tr_place_pending ;
 }
 
 static int dc_training_state( void )
@@ -25,6 +29,83 @@ static int dc_training_state( void )
 		return MVC2_TRAINING_FIGHT ;
 	}
 	return MVC2_TRAINING_MODE ;
+}
+
+static void dc_training_request_reset( int place, int swap )
+{
+	if( dc_training_state() != MVC2_TRAINING_FIGHT ) return ;
+	if( dc_training_reset_pending() ) return ;
+	if( place < MVC2_TRAINING_PLACE_CENTER || place > MVC2_TRAINING_PLACE_RIGHT ) return ;
+	tr_req = place + 1 ;
+	tr_swap = swap ? 1 : 0 ;
+}
+
+static void training_place_points( int place, int swap )
+{
+	PLAYER_WORK *side0 = vs_sys_work.team_w[0][0] ;
+	PLAYER_WORK *side1 = vs_sys_work.team_w[1][0] ;
+	float gap = DOT_X( 256.0f ) ;
+	float lx, rx ;
+
+	if( place == MVC2_TRAINING_PLACE_LEFT ){
+		lx = scr_work.stage_left + 35.0f ;
+		rx = lx + gap ;
+	} else if( place == MVC2_TRAINING_PLACE_RIGHT ){
+		rx = scr_work.stage_right - 35.0f ;
+		lx = rx - gap ;
+	} else {
+		lx = -DOT_X( 128.0f ) ;
+		rx = DOT_X( 128.0f ) ;
+	}
+	if( side0 != NULL ){
+		side0->pos.x = swap ? rx : lx ;
+		side0->spd.x = 0.0f ;
+	}
+	if( side1 != NULL ){
+		side1->pos.x = swap ? lx : rx ;
+		side1->spd.x = 0.0f ;
+	}
+	{
+		float cx = ( lx + rx ) * 0.5f ;
+		float min_cx = scr_work.stage_left + 285.0f ;
+		float max_cx = scr_work.stage_right - 285.0f ;
+
+		if( cx < min_cx ) cx = min_cx ;
+		if( cx > max_cx ) cx = max_cx ;
+		scr_work.eye_goal.x = cx ;
+		scr_work.target_goal.x = cx ;
+		scr_eye_x_set( 0, 1 ) ;
+		scr_target_x_set( 0, 1 ) ;
+		scr_edge_set() ;
+	}
+}
+
+int training_host_frame( void )
+{
+	if( Sys == NULL || Sys->home_mode != HOME_TRAINING || Sys->task_no != 2 ){
+		tr_req = 0 ;
+		tr_swap = 0 ;
+		tr_place_pending = 0 ;
+		tr_seen_not_fight = 0 ;
+		return 0 ;
+	}
+	if( tr_req && vs_sys_work.vs_st == VS_FIGHT ){
+		tr_place_pending = tr_req ;
+		tr_req = 0 ;
+		tr_seen_not_fight = 0 ;
+		training_restart_host() ;
+		return 1 ;
+	}
+	if( tr_place_pending ){
+		if( vs_sys_work.vs_st != VS_FIGHT ){
+			tr_seen_not_fight = 1 ;
+		} else if( tr_seen_not_fight ){
+			training_place_points( tr_place_pending - 1, tr_swap ) ;
+			tr_place_pending = 0 ;
+			tr_seen_not_fight = 0 ;
+		}
+	}
+	return 0 ;
 }
 
 static void dc_training_get_points( MVC2_TRAINING_POINTS *out )
