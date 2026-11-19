@@ -11,6 +11,7 @@
 #include "naomi_input.h"
 #include "rd.h"
 #include "savestate.h"
+#include "sdl_front.h"
 
 extern void sdl_audio_step_silent(void);
 
@@ -459,6 +460,140 @@ static int check_still_after_load(void) {
     return 0;
 }
 
+static int check_keys_inert(void) {
+    static const int all_keys[] = {
+        SDL_SCANCODE_INSERT, SDL_SCANCODE_HOME, SDL_SCANCODE_PAGEUP, SDL_SCANCODE_PAGEDOWN,
+        SDL_SCANCODE_DELETE, SDL_SCANCODE_P, SDL_SCANCODE_PERIOD,
+        SDL_SCANCODE_MINUS, SDL_SCANCODE_EQUALS, SDL_SCANCODE_0
+    };
+    size_t i;
+
+    training_note_state(MVC2_TRAINING_OFF);
+    for (i = 0; i < sizeof all_keys / sizeof all_keys[0]; i++) {
+        if (training_key(all_keys[i], 0u) != TR_KEY_NONE) {
+            host_log("TRAINING_CHECK FAIL keys_inert: key idx %zu active in OFF", i);
+            return 1;
+        }
+    }
+    training_note_state(MVC2_TRAINING_MODE);
+    if (training_key(SDL_SCANCODE_INSERT, 0u) != TR_KEY_NONE ||
+        training_key(SDL_SCANCODE_HOME, 0u) != TR_KEY_NONE ||
+        training_key(SDL_SCANCODE_DELETE, 0u) != TR_KEY_NONE) {
+        host_log("TRAINING_CHECK FAIL keys_inert: save/load/reset active in MODE");
+        return 1;
+    }
+    if (training_key(SDL_SCANCODE_P, 0u) != TR_KEY_DONE) {
+        host_log("TRAINING_CHECK FAIL keys_inert: P did not return TR_KEY_DONE in MODE");
+        return 1;
+    }
+    training_note_state(MVC2_TRAINING_OFF);
+    host_log("TRAINING_CHECK PASS keys_inert");
+    return 0;
+}
+
+static int check_keys_map(const MVC2_TRAINING_API* api) {
+    int i;
+
+    training_note_state(MVC2_TRAINING_FIGHT);
+    for (i = 0; i < 3; i++) {
+        if (training_key(SDL_SCANCODE_EQUALS, 0u) != TR_KEY_DONE) {
+            host_log("TRAINING_CHECK FAIL keys_map: '=' failed");
+            return 1;
+        }
+    }
+    if (training_speed() != 100) {
+        host_log("TRAINING_CHECK FAIL keys_map: speed after '=' x3 was %d, expected 100", training_speed());
+        return 1;
+    }
+    for (i = 0; i < 3; i++) {
+        if (training_key(SDL_SCANCODE_MINUS, 0u) != TR_KEY_DONE) {
+            host_log("TRAINING_CHECK FAIL keys_map: '-' failed");
+            return 1;
+        }
+    }
+    if (training_speed() != 70) {
+        host_log("TRAINING_CHECK FAIL keys_map: speed after '-' x3 was %d, expected 70", training_speed());
+        return 1;
+    }
+    if (training_key(SDL_SCANCODE_0, 0u) != TR_KEY_DONE || training_speed() != 100) {
+        host_log("TRAINING_CHECK FAIL keys_map: '0' gave speed %d, expected 100", training_speed());
+        return 1;
+    }
+    for (i = 0; i < 5; i++) {
+        if (training_key(SDL_SCANCODE_PAGEDOWN, 0u) != TR_KEY_DONE) {
+            host_log("TRAINING_CHECK FAIL keys_map: PageDown failed");
+            return 1;
+        }
+    }
+    if (training_selected_slot() != 1) {
+        host_log("TRAINING_CHECK FAIL keys_map: slot after PageDown x5 was %d, expected 1", training_selected_slot());
+        return 1;
+    }
+    for (i = 0; i < 2; i++) {
+        if (training_key(SDL_SCANCODE_PAGEUP, 0u) != TR_KEY_DONE) {
+            host_log("TRAINING_CHECK FAIL keys_map: PageUp failed");
+            return 1;
+        }
+    }
+    if (training_selected_slot() != 3) {
+        host_log("TRAINING_CHECK FAIL keys_map: slot after PageUp x2 was %d, expected 3", training_selected_slot());
+        return 1;
+    }
+    if (training_key(SDL_SCANCODE_INSERT, 0u) != TR_KEY_SAVED || !training_slot_used(3)) {
+        host_log("TRAINING_CHECK FAIL keys_map: Insert did not save slot 3");
+        return 1;
+    }
+    if (training_key(SDL_SCANCODE_DELETE, JVS_LEFT | JVS_DOWN) != TR_KEY_DONE || api->reset_pending() != 1) {
+        host_log("TRAINING_CHECK FAIL keys_map: Delete did not trigger reset_pending()==1");
+        return 1;
+    }
+    if (!wait_reset(api, "keys_map", 1200, NULL)) {
+        return 1;
+    }
+    training_note_state(MVC2_TRAINING_OFF);
+    host_log("TRAINING_CHECK PASS keys_map");
+    return 0;
+}
+
+static int check_hud(void) {
+    size_t count = (size_t)RD_WIDTH * (size_t)RD_HEIGHT;
+    uint32_t* buf = (uint32_t*)calloc(count, sizeof(uint32_t));
+    size_t i;
+    int any = 0;
+
+    if (buf == NULL) {
+        host_log("TRAINING_CHECK FAIL hud: out of memory");
+        return 1;
+    }
+    training_note_state(MVC2_TRAINING_FIGHT);
+    if (training_has_hud() != 0) {
+        free(buf);
+        host_log("TRAINING_CHECK FAIL hud: training_has_hud()!=0 when nothing shown");
+        return 1;
+    }
+    training_key(SDL_SCANCODE_P, 0u);
+    if (training_has_hud() != 1) {
+        free(buf);
+        host_log("TRAINING_CHECK FAIL hud: training_has_hud()!=1 after P");
+        return 1;
+    }
+    training_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
+    for (i = 0; i < count; i++) {
+        if (buf[i] != 0u) {
+            any = 1;
+            break;
+        }
+    }
+    free(buf);
+    training_note_state(MVC2_TRAINING_OFF);
+    if (!any) {
+        host_log("TRAINING_CHECK FAIL hud: training_draw_hud wrote no non-zero pixels");
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS hud");
+    return 0;
+}
+
 int training_run_check_cli(void) {
     const HOST_PROGRAM* prog = board_program();
     const MVC2_TRAINING_API* api;
@@ -511,6 +646,15 @@ int training_run_check_cli(void) {
         return 1;
     }
     if (check_still_after_load() != 0) {
+        return 1;
+    }
+    if (check_keys_inert() != 0) {
+        return 1;
+    }
+    if (check_keys_map(api) != 0) {
+        return 1;
+    }
+    if (check_hud() != 0) {
         return 1;
     }
     host_log("TRAINING_CHECK PASS all");

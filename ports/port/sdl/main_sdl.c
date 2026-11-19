@@ -497,26 +497,35 @@ static void show(SDL_Texture* t) {
     } else
 #endif
     SDL_RenderTexture(renderer, t, NULL, NULL);
-    if (net_ui_has_hud() && !net_ui_is_open()) {
-        if (hud_tex == NULL) {
-            hud_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, RD_WIDTH, RD_HEIGHT);
-            if (hud_tex != NULL) {
-                SDL_SetTextureBlendMode(hud_tex, SDL_BLENDMODE_BLEND);
+    {
+        int net_hud = net_ui_has_hud() && !net_ui_is_open();
+        int tr_hud = training_has_hud() && !menu_active() && !net_ui_is_open();
+        if (net_hud || tr_hud) {
+            if (hud_tex == NULL) {
+                hud_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, RD_WIDTH, RD_HEIGHT);
+                if (hud_tex != NULL) {
+                    SDL_SetTextureBlendMode(hud_tex, SDL_BLENDMODE_BLEND);
 #ifdef MVC2_SDL3
-                SDL_SetTextureScaleMode(hud_tex, SDL_SCALEMODE_NEAREST);
+                    SDL_SetTextureScaleMode(hud_tex, SDL_SCALEMODE_NEAREST);
 #endif
+                }
             }
-        }
-        if (hud_tex != NULL) {
-            memset(hud_buf, 0, sizeof hud_buf);
-            net_ui_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
-            SDL_UpdateTexture(hud_tex, NULL, hud_buf, RD_WIDTH * 4);
+            if (hud_tex != NULL) {
+                memset(hud_buf, 0, sizeof hud_buf);
+                if (net_hud) {
+                    net_ui_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
+                }
+                if (tr_hud) {
+                    training_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
+                }
+                SDL_UpdateTexture(hud_tex, NULL, hud_buf, RD_WIDTH * 4);
 #ifdef MVC2_SDL3
-            if (gpu && view_aspect == RD_ASPECT_16_9) {
-                render_at(renderer, hud_tex, 120, 0, 720, 540);
-            } else
+                if (gpu && view_aspect == RD_ASPECT_16_9) {
+                    render_at(renderer, hud_tex, 120, 0, 720, 540);
+                } else
 #endif
-            render_at(renderer, hud_tex, 0, 0, RD_WIDTH, RD_HEIGHT);
+                render_at(renderer, hud_tex, 0, 0, RD_WIDTH, RD_HEIGHT);
+            }
         }
     }
     if (times_on && times_tex != NULL) {
@@ -881,6 +890,22 @@ static void present_menu(void) {
     show(screen);
 }
 
+static void present_still(void) {
+    static uint32_t shown[RD_WIDTH * RD_HEIGHT];
+    const uint32_t* still = training_still();
+    if (still != NULL) {
+        memcpy(shown, still, sizeof shown);
+    } else {
+        read_frame();
+        memcpy(shown, frame, sizeof shown);
+    }
+    training_draw_hud(shown, RD_WIDTH, RD_HEIGHT);
+    presented++;
+    screenshot_buf(shown);
+    SDL_UpdateTexture(screen, NULL, shown, RD_WIDTH * 4);
+    show(screen);
+}
+
 static void present_net_ui(void) {
     static uint32_t shown[RD_WIDTH * RD_HEIGHT];
     read_frame();
@@ -1070,6 +1095,13 @@ int main(int argc, char** argv) {
         shutdown_front();
         return 1;
     }
+    if (cli_has_flag("training")) {
+        const HOST_PROGRAM* prog = board_program();
+        if (prog == NULL || prog->training == NULL ||
+            !replay_boot_canonical_match(NULL, 1u, 0, MVC2R_START_FIGHT)) {
+            host_log("training: direct launch failed");
+        }
+    }
     if (cli_has_flag("savestate-check") || getenv("MVC2_SAVESTATE_TEST") != NULL) {
         int test_rc = savestate_run_self_test();
         uri_ipc_listen_stop();
@@ -1159,6 +1191,17 @@ int main(int argc, char** argv) {
             if (window_key(&e)) {
                 continue;
             }
+            if (!menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
+                (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD)) {
+                int tk = training_key(key_scancode(&e), input.player[0]);
+                if (tk == TR_KEY_SAVED) {
+                    read_frame();
+                    training_slot_attach_shot(training_selected_slot(), frame);
+                }
+                if (tk != TR_KEY_NONE) {
+                    continue;
+                }
+            }
             if (menu_active() && menu_event(&e)) {
                 continue;
             }
@@ -1186,6 +1229,10 @@ int main(int argc, char** argv) {
             }
             continue;
         }
+        training_tick();
+        if (test_run) {
+            training_inject_keys(presented);
+        }
         read_input();
         if (switch_req) {
             switch_req = 0;
@@ -1205,17 +1252,22 @@ int main(int argc, char** argv) {
                 if (!ggpo_glue_step_frame(input.player[0], input.player[1])) {
                     quit = 1;
                 }
-            } else {
-                if (replay_session_is_active()) {
-                    replay_session_step_frame(net_pack_input(input.player[0]), net_pack_input(input.player[1]));
-                } else {
-                    naomi_run_frame();
-                }
+            } else if (replay_session_is_active()) {
+                replay_session_step_frame(net_pack_input(input.player[0]), net_pack_input(input.player[1]));
                 if (!host_is_headless()) {
                     sdl_audio_frame();
                 } else {
                     sdl_audio_step_silent();
                 }
+            } else if (training_gate_frame()) {
+                naomi_run_frame();
+                if (host_is_headless() || training_slow()) {
+                    sdl_audio_step_silent();
+                } else {
+                    sdl_audio_frame();
+                }
+            } else {
+                present_still();
             }
             game_ticks += SDL_GetPerformanceCounter() - start - (present_ticks - presenting);
             if (getenv("MVC2_FRAMELOG")) {

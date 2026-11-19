@@ -14,6 +14,10 @@
 #define TR_LOAD_OTHER_BUILD 2
 #define TR_LOAD_FAILED 3
 
+#define TR_KEY_NONE  0
+#define TR_KEY_DONE  1
+#define TR_KEY_SAVED 2
+
 int training_run_check_cli(void);
 
 const MVC2_TRAINING_API* training_api(void);
@@ -35,5 +39,10 @@ int  training_slot_used(int slot);
 void training_slot_attach_shot(int slot, const uint32_t* argb);
 const uint32_t* training_still(void);
 void training_test_forge_slot_program(int slot, const void* prog);
+
+int  training_key(int scancode, uint32_t p1_bits);
+void training_inject_keys(unsigned display_tick);
+int  training_has_hud(void);
+void training_draw_hud(uint32_t* argb, int w, int h);
 
 #endif

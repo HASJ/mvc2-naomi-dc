@@ -2,15 +2,19 @@
  * training.c  Training mode state, save slots, speed gate, pause and frame step
  */
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "training.h"
 #include "ggpo_glue.h"
+#include "menu_sdl.h"
 #include "naomi_host.h"
+#include "naomi_input.h"
 #include "rd.h"
 #include "replay.h"
 #include "savestate.h"
+#include "sdl_front.h"
 
 extern void sdl_audio_notify_rollback(void);
 
@@ -29,10 +33,22 @@ static int tr_paused = 0;
 static int tr_step = 0;
 static int tr_selected_slot = 0;
 static const uint32_t* tr_still = NULL;
+static char tr_toast[64];
+static uint64_t tr_toast_until_ms;
+
+static void set_toast(const char* msg) {
+    snprintf(tr_toast, sizeof tr_toast, "%s", msg != NULL ? msg : "");
+    tr_toast_until_ms = (uint64_t)SDL_GetTicks() + 2000u;
+}
+
+static int toast_active(void) {
+    return tr_toast[0] != 0 && (uint64_t)SDL_GetTicks() < tr_toast_until_ms;
+}
 
 static void clear_slots(void) {
     int i;
     tr_still = NULL;
+    tr_selected_slot = 0;
     for (i = 0; i < TR_SLOTS; i++) {
         if (tr_slots[i].st != NULL) {
             savestate_free(tr_slots[i].st);
@@ -60,6 +76,8 @@ void training_note_state(int state) {
         tr_speed = 100;
         tr_accum = 0;
         tr_still = NULL;
+        tr_toast[0] = 0;
+        tr_toast_until_ms = 0;
     }
     tr_state = state;
 }
@@ -230,5 +248,181 @@ const uint32_t* training_still(void) {
 void training_test_forge_slot_program(int slot, const void* prog) {
     if (slot >= 0 && slot < TR_SLOTS) {
         tr_slots[slot].prog = (const HOST_PROGRAM*)prog;
+    }
+}
+
+int training_key(int scancode, uint32_t p1_bits) {
+    char msg[64];
+
+    if (tr_state == MVC2_TRAINING_OFF) {
+        return TR_KEY_NONE;
+    }
+    switch (scancode) {
+    case SDL_SCANCODE_INSERT:
+        if (tr_state != MVC2_TRAINING_FIGHT) {
+            return TR_KEY_NONE;
+        }
+        if (training_slot_save(tr_selected_slot)) {
+            snprintf(msg, sizeof msg, "SAVED %d", tr_selected_slot + 1);
+            set_toast(msg);
+            return TR_KEY_SAVED;
+        }
+        set_toast("SAVE FAILED");
+        return TR_KEY_DONE;
+    case SDL_SCANCODE_HOME: {
+        int rc;
+        if (tr_state != MVC2_TRAINING_FIGHT) {
+            return TR_KEY_NONE;
+        }
+        rc = training_slot_load(tr_selected_slot);
+        if (rc == TR_LOAD_OK) {
+            snprintf(msg, sizeof msg, "LOADED %d", tr_selected_slot + 1);
+        } else if (rc == TR_LOAD_EMPTY) {
+            snprintf(msg, sizeof msg, "SLOT %d EMPTY", tr_selected_slot + 1);
+        } else if (rc == TR_LOAD_OTHER_BUILD) {
+            snprintf(msg, sizeof msg, "SLOT %d OTHER BUILD", tr_selected_slot + 1);
+        } else {
+            snprintf(msg, sizeof msg, "LOAD %d FAILED", tr_selected_slot + 1);
+        }
+        set_toast(msg);
+        return TR_KEY_DONE;
+    }
+    case SDL_SCANCODE_PAGEUP:
+        training_select_slot(-1);
+        snprintf(msg, sizeof msg, "SLOT %d", tr_selected_slot + 1);
+        set_toast(msg);
+        return TR_KEY_DONE;
+    case SDL_SCANCODE_PAGEDOWN:
+        training_select_slot(1);
+        snprintf(msg, sizeof msg, "SLOT %d", tr_selected_slot + 1);
+        set_toast(msg);
+        return TR_KEY_DONE;
+    case SDL_SCANCODE_DELETE: {
+        const MVC2_TRAINING_API* api;
+        int place, swap;
+        const char* where;
+        if (tr_state != MVC2_TRAINING_FIGHT) {
+            return TR_KEY_NONE;
+        }
+        if ((p1_bits & JVS_LEFT) && !(p1_bits & JVS_RIGHT)) {
+            place = MVC2_TRAINING_PLACE_LEFT;
+            where = "LEFT";
+        } else if ((p1_bits & JVS_RIGHT) && !(p1_bits & JVS_LEFT)) {
+            place = MVC2_TRAINING_PLACE_RIGHT;
+            where = "RIGHT";
+        } else {
+            place = MVC2_TRAINING_PLACE_CENTER;
+            where = "CENTER";
+        }
+        swap = (p1_bits & JVS_DOWN) ? 1 : 0;
+        api = training_api();
+        if (api != NULL && api->request_reset != NULL) {
+            int busy = api->reset_pending != NULL && api->reset_pending();
+            api->request_reset(place, swap);
+            if (!busy) {
+                snprintf(msg, sizeof msg, "RESET %s%s", where, swap ? " SWAP" : "");
+                set_toast(msg);
+            }
+        }
+        return TR_KEY_DONE;
+    }
+    case SDL_SCANCODE_P:
+        training_toggle_pause();
+        return TR_KEY_DONE;
+    case SDL_SCANCODE_PERIOD:
+        training_step();
+        return TR_KEY_DONE;
+    case SDL_SCANCODE_MINUS:
+        training_set_speed(training_speed() - 10);
+        return TR_KEY_DONE;
+    case SDL_SCANCODE_EQUALS:
+        training_set_speed(training_speed() + 10);
+        return TR_KEY_DONE;
+    case SDL_SCANCODE_0:
+        training_set_speed(100);
+        return TR_KEY_DONE;
+    default:
+        return TR_KEY_NONE;
+    }
+}
+
+void training_inject_keys(unsigned display_tick) {
+    static const struct {
+        const char* name;
+        int scancode;
+        uint32_t bits;
+    } map[] = {
+        { "save", SDL_SCANCODE_INSERT, 0u },
+        { "load", SDL_SCANCODE_HOME, 0u },
+        { "slotprev", SDL_SCANCODE_PAGEUP, 0u },
+        { "slotnext", SDL_SCANCODE_PAGEDOWN, 0u },
+        { "reset", SDL_SCANCODE_DELETE, 0u },
+        { "resetleft", SDL_SCANCODE_DELETE, JVS_LEFT },
+        { "resetright", SDL_SCANCODE_DELETE, JVS_RIGHT },
+        { "pause", SDL_SCANCODE_P, 0u },
+        { "step", SDL_SCANCODE_PERIOD, 0u },
+        { "slower", SDL_SCANCODE_MINUS, 0u },
+        { "faster", SDL_SCANCODE_EQUALS, 0u },
+        { "speed100", SDL_SCANCODE_0, 0u },
+    };
+    const char* p;
+
+    if (!host_is_headless()) {
+        return;
+    }
+    p = getenv("MVC2_TRAINING_KEYS");
+    while (p != NULL && *p != 0) {
+        unsigned at = 0;
+        char name[32];
+        if (sscanf(p, "%u:%31[^,]", &at, name) == 2 && display_tick == at) {
+            size_t i;
+            for (i = 0; i < sizeof map / sizeof map[0]; i++) {
+                if (strcmp(name, map[i].name) == 0) {
+                    training_key(map[i].scancode, map[i].bits);
+                    break;
+                }
+            }
+        }
+        p = strchr(p, ',');
+        p = p != NULL ? p + 1 : NULL;
+    }
+}
+
+int training_has_hud(void) {
+    if (tr_state == MVC2_TRAINING_OFF) {
+        return 0;
+    }
+    return tr_paused || tr_speed != 100 || toast_active();
+}
+
+static void draw_centered_text(uint32_t* argb, int w, int h, int y, const char* s, uint32_t color, int scale) {
+    int tw = (int)strlen(s) * 6 * scale;
+    int x = (w - tw) / 2;
+    if (x < 2) {
+        x = 2;
+    }
+    menu_text(argb, w, h, x + 1, y + 1, s, 0xFF000000u, scale);
+    menu_text(argb, w, h, x, y, s, color, scale);
+}
+
+void training_draw_hud(uint32_t* argb, int w, int h) {
+    char status[64];
+
+    if (argb == NULL || w <= 0 || h <= 0 || tr_state == MVC2_TRAINING_OFF) {
+        return;
+    }
+    status[0] = 0;
+    if (tr_paused && tr_speed != 100) {
+        snprintf(status, sizeof status, "PAUSED  SPEED %d%%", tr_speed);
+    } else if (tr_paused) {
+        snprintf(status, sizeof status, "PAUSED");
+    } else if (tr_speed != 100) {
+        snprintf(status, sizeof status, "SPEED %d%%", tr_speed);
+    }
+    if (status[0] != 0) {
+        draw_centered_text(argb, w, h, 8, status, 0xFFFFD040u, 2);
+    }
+    if (toast_active()) {
+        draw_centered_text(argb, w, h, 28, tr_toast, 0xFFFFFFFFu, 2);
     }
 }

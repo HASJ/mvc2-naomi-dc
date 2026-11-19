@@ -107,6 +107,11 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 - `MVC2_FRAMES=n` stops after n frames; `MVC2_SHOT=n,m,...` saves those frames as `shot_n.bmp`;
 - `MVC2_PRESS=n:key,...` has player 1 press start, up, down, left, right or b1 to b6 at frame n, and
   `n:coin` and `n:switch` put a coin in or switch versions;
+- `MVC2_TRAINING_KEYS=tick:name,...` (test runs only) fires training actions (`save`, `load`, `slotprev`,
+  `slotnext`, `reset`, `resetleft`, `resetright`, `pause`, `step`, `slower`, `faster`, `speed100`) at display
+  tick `tick`;
+- `--training` (Dreamcast, Windows) boots straight into training mode; `--training-check` runs the headless
+  training self-test;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks.
@@ -152,6 +157,14 @@ controllers SDL doesn't know.
 | F10                          | scaling: `aspect` (4:3), `integer` (whole multiples) or `stretch` |
 | F11, Alt+Enter               | full screen                                                       |
 | Escape                       | quit                                                              |
+| Insert                       | training: save state to the selected slot                         |
+| Home                         | training: load the selected slot                                  |
+| Page Up / Page Down          | training: previous / next save slot                               |
+| Delete                       | training: reset positions (hold Left/Right for corner, Down swap) |
+| P                            | training: pause / unpause                                         |
+| .                            | training: step one frame while paused                             |
+| - / =                        | training: game speed -10% / +10% (10% to 100%)                    |
+| 0                            | training: restore game speed to 100%                              |
 
 On the controls screen, Enter sets a control from the next key or button, Delete puts its default back, and
 Escape closes; it also switches the renderer and the picture quality. `mvc2.cfg` keeps the controls, a line
