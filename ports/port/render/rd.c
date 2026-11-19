@@ -245,6 +245,7 @@ static int add_tri(int list, int state, const RD_VTX* a, const RD_VTX* b, const 
 
 int rd_discard;
 int rd_invert;
+int rd_wide_cull;
 #ifdef __3DS__
 int rd_seen, rd_group_info;
 #endif

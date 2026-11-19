@@ -24,14 +24,14 @@ Checklists marked with...
 - [] Color/palette editor
   - Check feasibility of editing special moves' effects
 - [] Update the text textures
-- [] Test texture filters
-  - [] Bilinear
-  - [] Cubic
-  - [] xBR
-  - [] NNEDI3
-  - [] ArtCNN
-- Higher resolution rendering of 3D elements
-- 16:9 Aspect ratio support
+- [x] Test texture filters (see [graphics-test-results.md](graphics-test-results.md))
+  - [x] Bilinear
+  - [x] Cubic
+  - [x] xBR
+  - [x] NNEDI3
+  - [x] ArtCNN
+- [x] Higher resolution rendering of 3D elements (see [graphics-test-results.md](graphics-test-results.md))
+- [x] 16:9 Aspect ratio support (see [graphics-test-results.md](graphics-test-results.md))
 - [] Classic/Ultimate ruleset toggle
   - Support for the unmodded game will be added eventually
   - [] Ranked and tournaments allow Classic, kept separate from Ultimate: separate queue, ratings, leaderboards and tournament records

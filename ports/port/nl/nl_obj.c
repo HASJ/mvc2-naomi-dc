@@ -432,7 +432,7 @@ enum { SPHERE_OUT, SPHERE_FRONT, SPHERE_CUT };
 /* nlobjasm's test of a group's bounding sphere (s: centre, radius): out of sight, wholly in front of the
    near limit, or across it. *limit is the limit's float bits (-znear, against the fourth row, -w) with the
    last group's cut flag in bit 0, one register in Sega's code. */
-static int sphere(const float* m, const uint8_t* s, float scale, uint32_t* limit) {
+static int sphere(const float* m, const uint8_t* s, float scale, uint32_t* limit, int* in43) {
     float x = flt(s), y = flt(s + 4), z = flt(s + 8), r = flt(s + 12) * scale;
     float w = x * m[0] + y * m[4] + z * m[8] + m[12];
     float sx = x * m[1] + y * m[5] + z * m[9] + m[13];
@@ -448,6 +448,7 @@ static int sphere(const float* m, const uint8_t* s, float scale, uint32_t* limit
         t -= r;
         *limit |= 1;
         if (t > zn) {
+            *in43 = 0;
             return SPHERE_OUT;
         }
         seen = SPHERE_CUT;
@@ -456,7 +457,16 @@ static int sphere(const float* m, const uint8_t* s, float scale, uint32_t* limit
     ry = nl_focusY2 * -r;
     dx = sx - nl_projectMatrixLeft * w;
     dy = sy - nl_projectMatrixTop * w;
-    if (!(dx > rx) || !(dy > ry) || dx > nl_projectMatrixWidth * w - rx || dy > nl_projectMatrixHeight * w - ry) {
+    *in43 = (dx > rx) && (dy > ry) && dx <= nl_projectMatrixWidth * w - rx && dy <= nl_projectMatrixHeight * w - ry;
+    if (!*in43) {
+        if (rd_wide_cull) {
+            /* Hor+ 16:9 side wings add 1/6 of 4:3 width per side; use 0.25x margin for boundary spheres */
+            float wide_pad = nl_projectMatrixWidth * 0.25f * fabsf(w);
+            if ((dx > rx - wide_pad) && (dy > ry) &&
+                dx <= nl_projectMatrixWidth * w - rx + wide_pad && dy <= nl_projectMatrixHeight * w - ry) {
+                return seen;
+            }
+        }
         return SPHERE_OUT;
     }
     return seen;
@@ -1038,7 +1048,8 @@ static void draw(const int* obj, const float* model, const float* toscreen, floa
         group_on = prof_groups > 0 && ++group_seq % prof_groups == 0;
         t0 = GROUP_NOW();
 #endif
-        if (sphere(g.xf.m, p + 16, scale, &limit) == SPHERE_OUT) {
+        int in43 = 0;
+        if (sphere(g.xf.m, p + 16, scale, &limit, &in43) == SPHERE_OUT) {
             p = end;
             continue;
         }
@@ -1067,7 +1078,7 @@ static void draw(const int* obj, const float* model, const float* toscreen, floa
             g.xf.face[1] *= nl_fade_r;
             g.xf.face[2] *= nl_fade_g;
             g.xf.face[3] *= nl_fade_b;
-            if ((pcw >> 4 & 3) == 2 && !g.xf.vtxcol) {
+            if (in43 && (pcw >> 4 & 3) == 2 && !g.xf.vtxcol) {
                 memcpy(last_face[pcw >> 24 & 7], g.xf.face, sizeof g.xf.face);
             }
         }
