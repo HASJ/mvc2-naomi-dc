@@ -131,6 +131,9 @@ Items that belong to no version yet are under Unscheduled.
 
 Main purpose: balance tuning for the mod. Learning tools for players come later.
 
+- Design: [2026-11-19-v0.6-training-mode-design.md](superpowers/specs/2026-11-19-v0.6-training-mode-design.md)
+- The tools live in the PC port's overlay, Dreamcast mode only. The dummy is a scripted controller that presses player 2's buttons
+- Order: save states and speed, session recording, displays, dummy, movelists
 - Native options (Dreamcast training menu, `src/pl_sw.c`): dummy mode, stance, guard, air recovery, dummy change, damage display, delayed hyper free, mash level, damage level, game speed and auto gauge
 - [] Game speed
   - 10% to 100% in 10% steps, alongside the native Normal, Turbo and Turbo 2
@@ -140,6 +143,10 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [] Multiple slots
   - [] Position reset: left corner, center, right corner and swap sides
   - [] Load a save state from any replay frame
+- [] Session recording
+  - [] Every training session is recorded, with chapter marks about every minute when both point characters are idle
+  - [] Notes hotkey: bookmark, screenshot and a line of text, also written to a notes file
+  - [] Build archive: old sessions play back on the build that recorded them
 - [] Recordings
   - [] 6+ slots
   - [] Playback in a loop, at random or weighted
@@ -170,14 +177,15 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - Colossus's Armored mode
   - Spiral's install hyper
   - and more
-- [] Simulated input delay, matching the ping tiers
-- [] Online co-op training in private lobbies
 - [-] Combo trials, lessons and missions
   - Stored as data files, so the community can write, record from training mode and share them
   - To be uploaded, trials have to be validated by manual execution before being accepted.
 - [] Character movelists
-  - [-] Frame data in the move list
+  - [] Generated from the move editor's move catalog for every character
+  - [] Frame data in the move list: computed from the character data first, then measured in-game, with a list of moves where the two disagree
+  - [] Full pages for Ken, Akuma, Ryu, Strider, Bison, Nash, Captain Commando, Cable, Magneto, Rogue, Cyclops and Gambit
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
+- Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 
 # v0.7: All characters modified
 
@@ -225,6 +233,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 
 - [] Training mode waiting room
   - Places a Ranked or Casual queue once started, player selects
+- [] Simulated input delay in training, matching the ping tiers
+- [] Online co-op training in private lobbies
 - [] Matchmaking
   - Goal: fast matches with a small player base. One queue, few hard filters, and a search that widens quickly
   - [] Fix: a pending match that one player never accepts stays pending forever (`tryMatchQueueLocked` in `netplay-server/internal/lobby/lobby.go`)
