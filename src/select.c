@@ -1345,11 +1345,12 @@ static void sel_pl_pick_type( PLAYER_WORK *pl_w )
 			sel_sw_on[pl_w->pl_index] = KEY_LP ;
 			goto decide ;
 		}
-		if( sel_sw_on[pl_w->pl_index] & KEY_UP ){
+		/* the plates lie in a row, first to last from left to right: left and right walk it, as up and down did */
+		if( sel_sw_on[pl_w->pl_index] & ( KEY_UP | KEY_LEFT ) ){
 			na_req( pl_w->pl_index * 2 + 64 ) ;
 			sel_type -- ;
 		}
-		if( sel_sw_on[pl_w->pl_index] & KEY_DOWN ){
+		if( sel_sw_on[pl_w->pl_index] & ( KEY_DOWN | KEY_RIGHT ) ){
 			na_req( pl_w->pl_index * 2 + 64 ) ;
 			sel_type ++ ;
 		}
