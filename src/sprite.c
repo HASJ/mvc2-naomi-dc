@@ -43,6 +43,9 @@ static SPR_TILE *tile_p;	/* the next one */
 extern const Uint8 *tile_row_tbl[];	/* the places of a cell's tiles, for each row */
 extern const Uint8 *tile_col_tbl[];	/* and for each column */
 extern Sint16 spr_set_cnt_tbl[];	/* each character's number of sprite sets */
+#ifdef HOST_PORT
+extern Uint8 sel_preview_shown( Uint8 side );	/* select.c: the side's live preview is up */
+#endif
 
 static int sprite_mode_set( int mode ) ;
 
@@ -136,7 +139,14 @@ void col_send( void )
 	Sint16 a, r, g, b ;
 	Uint32 n ;
 
+#ifdef HOST_PORT
+	/* The count picks which half of the textures is loaded and which drawn, so while it stands still (a
+	   player joining) what is loaded is never drawn. The select scene's live previews load their sprites
+	   afresh each frame, and are drawn from the other half, so for them the count goes on. */
+	if( !Sys->task_stop && ( !Sys->join_flag || sel_preview_shown( 0 ) || sel_preview_shown( 1 ) ) ){
+#else
 	if( !Sys->task_stop && !Sys->join_flag ){
+#endif
 		spr_frame_cnt ++ ;
 		if( ( unk_0C283058 += 0.01f ) > 1.0f ) unk_0C283058 = 0.5f ;
 	}
