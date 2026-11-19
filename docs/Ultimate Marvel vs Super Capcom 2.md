@@ -19,11 +19,187 @@ Checklists marked with...
 - Remove infinites, preference is for dynamic combos
   - Tentatively, loops shouldn't repeat more than three times, albeit there could be exceptions
 
-# Game
+# Roadmap
 
-- [] Color/palette editor
-  - Check feasibility of editing special moves' effects
+| Version | Contents |
+|---|---|
+| 0.5 | Current build: the changes made so far to the character select and the system (see v0.5) |
+| 0.6 | Training mode modernization, plus each character's movelist |
+| 0.7 | All characters modified |
+| 0.8 | All assists rebalanced |
+| 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists |
+| 1.0 | The game's UI/UX completely redone, with the options, such as netplay and graphical options, integrated |
+| 1.1 | Versus CPU improvements and survival mode |
+| 1.2 | Netplay and leaderboards server online |
+
+Items that belong to no version yet are under Unscheduled.
+
+# v0.5: Current build
+
+## Character Select
+
+- [x] Faster start
+- [x] Faster menus
+- [x] Faster transitions
+- [x] Faster assist select menu animation
+- [x] After selecting a character holding a button automatically selects the assist
+  - LP = Alpha assist
+  - LK = Beta assist
+  - HP = Gamma assist
+- [/] Display the highlighted character standing animation instead of a frozen sprite
+- [x] Display chosen character palette
+- [x] After confirming a character, the displayed character plays its taunt and then a random win pose
+- [x] Ability to undo a character select with the LK button from the assist select menu
+- [x] Assist select menu redesigned so the character preview stays visible above it
+  - [x] The three assist types are one horizontal hexagonal plate near the bottom corner of each side, split by a vertical line between assist types
+    - The player 1 plate is near the bottom left corner and the player 2 plate near the bottom right corner
+    - The plate can overlap part of the character globe
+    - Order is Alpha, Beta, Gamma from left to right for both players
+  - [x] Each section shows the assist's move name and type symbol
+    - The color of the Alpha, Beta and Gamma pillar bases is kept under their sections
+  - [x] Left/Right and Up/Down both change the selected assist
+  - [x] The border highlighter follows the shape of the selected section
+  - [x] "ASSIST TYPE SELECT" is a single horizontal line on the plate's base
+  - [x] The grid background and the TYPE caption beside the pillars are gone
+  - [x] The speed select menu is unchanged
+- [x] Fix the character preview turning into garbled sprites after a second player joins during the character select
+- [-] Team presets
+
+## System
+
+- [/] Add ground and wall bounces
+  - [x] Bounces are triggered by specific moves or specific hits in certain conditions
+  - Needs refinement
+    - Define what "refinement" is with a proper plan of action
+      - [/] Animation and sound effects are lacking
+- [-] Combos cannot kill a character if the combo started with the opponent at +33% health
+  - Only Heavy characters should be able to bypass this rule
+    - Juggernaut
+    - Hulk
+    - Zangief
+    - Blackheart
+    - Colossus
+    - Thanos
+
+- [x] Allow superjump to be executed with LK+HK
+  - [x] It should share the new dash leniency
+- [x] Make airdashes (LP+HP) more lenient and consistent
+- [x] Make the `F` key into a dash button. Not a LP+HP macro but straight Dash button.
+- [x] Make the `V` key into a super jump button. Not a LK+HK macro but straight Super Jump button
+- [x] Super Hop
+  - [x] Control superjump height by pressing or holding `1`, `2` or `3` while rising, easing the rise to a stop over 5 frames while keeping superjump maneuverability
+  - [x] Works on air jumps and wall jumps chained from a superjump
+- [x] Allow calling both assists in one combo
+- [x] Allow calling both assists at the same time but increase their cooldown
+- [x] Allow calling assists after a superjump during a combo
+- [] Remove unblockable incoming setups/guard breaks
+  - Cause is assumed to be that the player is only allowed to block once per normal jump, so if the blockstun ends they cannot block again until touching the ground
+- [-] Increase damage scaling
+  - Touches of Death should not happen unless the player spends a lot of resources
+- [/] Active tag
+  - [x] Pressing an assist button while the assist character is on the screen cancels whatever that character is doing, cosmetically the guard cancel effect appears on the character that is being tagged in and switches control to that character
+  - [x] Once the previously on point character goes into neutral state, it will be vulnerable and stay on the screen for 2 seconds then leave
+  - [x] Characters that were actively tagged out will remain on lockout for 2 more seconds, they can be called one more time as assists if the opponent is still in a combo, but cannot be actively tagged back in
+  - [x] If both assists were called, only one can be actively tagged in
+  - [x] If still in a combo and the unused assist is called, they can be actively tagged into
+  - [x] Costs 50% gauge units
+- Assists
+  - [x] Allow assist calls during special moves
+    - Costs 25% gauge units
+  - [x] Allow assist calls during super jump
+    - Costs 25% gauge units
+  - [x] Allow assist calls during flying screen
+  - [x] Extra assists
+    - [x] Characters can use all their assists besides the one selected
+    - [x] Up+Assist or Down+Assist determine which extra assist is getting called
+    - [x] Extra assists costs 25% gauge units
+    - Any other input is just the selected assist that do not cost gauge units
+- [x] Counter-tag
+  - Costs 250% gauge units
+  - [x] Activated by tagging while the point character is getting hit
+  - [x] The point character is still vulnerable and it is up to the player to protect them
+  - [x] Each team member has one counter-tag available per match
+  - [x] On activation, the game's colors are inverted and return to normal once the tagged partner is controllable
+  - [x] Characters can come from three positions:
+    - Ground (DownBack + Tag)
+    - Incoming height (Back + Tag)
+    - Superjump height (UpBack + Tag)
+- [-] Pushblock
+  - Changes deferred
+
+# v0.6: Training mode modernization and movelists
+
+Main purpose: balance tuning for the mod. Learning tools for players come later.
+
+- Native options (Dreamcast training menu, `src/pl_sw.c`): dummy mode, stance, guard, air recovery, dummy change, damage display, delayed hyper free, mash level, damage level, game speed and auto gauge
+- [] Game speed
+  - 10% to 100% in 10% steps, alongside the native Normal, Turbo and Turbo 2
+  - Native speeds are set in `vs_rule_set` (`src/vs_sys.c`)
+  - [] Frame advance: pause and step one frame at a time
+- [] Save states
+  - [] Multiple slots
+  - [] Position reset: left corner, center, right corner and swap sides
+  - [] Load a save state from any replay frame
+- [] Recordings
+  - [] 6+ slots
+  - [] Playback in a loop, at random or weighted
+  - [] Playback triggers: on block, on hit, on wakeup and on tech
+  - [] Record assist calls, active tags and DHCs
+  - [] Export and import recording files
+- [] Dummy
+  - [] Guard like a human: hold one direction, so unblockable setups can be tested
+  - [] Air and ground tech direction
+  - [] Incoming character option: block, roll or attack
+  - [] Pushblock and Variable Counter
+  - [] Call assists: which partner, which type (α/β/γ), and on block, on hit or at random
+- [] Displays
+  - [] Hitbox and hurtbox viewer, also in replays
+  - [] Frame meter, with one row per on-screen assist and super freezes marked
+  - [] Input display with a frame count per input
+  - [] Readouts: combo damage, damage scaling, red health, assist cooldowns and gauge costs
+    - [] Mod rules: anti-TOD floor active, bounces used, active-tag and counter-tag lockouts, counter-tags left
+- [] Character-specific settings
+  - Ruby Heart's γ buff: type, level and timer
+  - Sentinel's unfly mode on or off
+  - Rogue's stolen buff
+  - Strider's Ouroboros
+  - Wolverine's Berserker Charge
+  - Juggernaut's Power Up
+  - Silver Samurai's install hyper
+  - Zangief's Mech mode
+  - Colossus's Armored mode
+  - Spiral's install hyper
+- [] Simulated input delay, matching the ping tiers
+- [] Online co-op training in private lobbies
+- [-] Combo trials, lessons and missions
+  - Stored as data files, so the community can write, record from training mode and share them
+  - To be uploaded, trials have to be validated by manual execution before being accepted.
+- [] Character movelists
+  - [-] Frame data in the move list
+- Not planned: AI ghost opponents, fully produced tutorials and Modern controls
+
+# v0.7: All characters modified
+
+- [] Every character gets their planned changes
+  - The changes are tracked per character in [Ultimate Marvel vs Super Capcom 2 - Character balance.md](Ultimate%20Marvel%20vs%20Super%20Capcom%202%20-%20Character%20balance.md)
+
+# v0.8: All assists rebalanced
+
+- [] Rebalance the assists of every character (α/β/γ)
+
+# v0.9: Hidden custom assist type
+
+- [] A hidden new assist type: custom
+  - Players can set any move as the assist, even jumping moves
+
+# v1.0: UI/UX and options
+
+- [] Redo the game's UI/UX completely
+- [] Integrate the options into the new UI, such as netplay and graphical options
 - [] Update the text textures
+
+## Graphics
+
 - [x] Test texture filters (see [graphics-test-results.md](graphics-test-results.md))
   - [x] Bilinear
   - [x] Cubic
@@ -32,15 +208,19 @@ Checklists marked with...
   - [x] ArtCNN
 - [x] Higher resolution rendering of 3D elements (see [graphics-test-results.md](graphics-test-results.md))
 - [x] 16:9 Aspect ratio support (see [graphics-test-results.md](graphics-test-results.md))
-- [] Classic/Ultimate ruleset toggle
-  - Support for the unmodded game will be added eventually
-  - [] Ranked and tournaments allow Classic, kept separate from Ultimate: separate queue, ratings, leaderboards and tournament records
-- [] VS CPU with a chosen opponent and difficulty
-- [] Controls follow the player
-  - Button layout is saved to the account and loads on login with the 6-input arcade password, so tournament players get their layout on any setup
-  - [] SOCD settings for leverless controllers
 
-# Netplay
+# v1.1: Versus CPU improvements and survival mode
+
+- [-] VS CPU with a chosen opponent and difficulty
+  - [-] Improve the CPU opponent's AI
+    - [] Utilize match telemetry to improve the AI
+      - [] Use player's character combos
+      - [] Common situations that the players find themselves in and attempted solutions the AI could replicate
+- [] Survival mode
+
+# v1.2: Netplay and leaderboards server online
+
+## Netplay
 
 - [] Training mode waiting room
   - Places a Ranked or Casual queue once started, player selects
@@ -232,148 +412,20 @@ Checklists marked with...
       - [x] Match search
         - [x] Filter by characters, who won, player, rating, assist, patch
 
-# Character Select
+# Unscheduled
 
-- [x] Faster start
-- [x] Faster menus
-- [x] Faster transitions
-- [x] Faster assist select menu animation
-- [x] After selecting a character holding a button automatically selects the assist
-  - LP = Alpha assist
-  - LK = Beta assist
-  - HP = Gamma assist
-- [/] Display the highlighted character standing animation instead of a frozen sprite
-- [x] Display chosen character palette
-- [x] After confirming a character, the displayed character plays its taunt and then a random win pose
-- [x] Ability to undo a character select with the LK button from the assist select menu
-- [x] Assist select menu redesigned so the character preview stays visible above it
-  - [x] The three assist types are one horizontal hexagonal plate near the bottom corner of each side, split by a vertical line between assist types
-    - The player 1 plate is near the bottom left corner and the player 2 plate near the bottom right corner
-    - The plate can overlap part of the character globe
-    - Order is Alpha, Beta, Gamma from left to right for both players
-  - [x] Each section shows the assist's move name and type symbol
-    - The color of the Alpha, Beta and Gamma pillar bases is kept under their sections
-  - [x] Left/Right and Up/Down both change the selected assist
-  - [x] The border highlighter follows the shape of the selected section
-  - [x] "ASSIST TYPE SELECT" is a single horizontal line on the plate's base
-  - [x] The grid background and the TYPE caption beside the pillars are gone
-  - [x] The speed select menu is unchanged
-- [x] Fix the character preview turning into garbled sprites after a second player joins during the character select
-- [-] Team presets
+## Game
 
-# System
+- [] Color/palette editor
+  - Check feasibility of editing special moves' effects
+- [] Classic/Ultimate ruleset toggle
+  - [-] Support for the unmodded game will be added eventually
+  - [-] Ranked and tournaments allow Classic, kept separate from Ultimate: separate queue, ratings, leaderboards and tournament records
+- [-] Controls follow the player
+  - Button layout is saved to the account and loads on login with the 6-input arcade password, so tournament players get their layout on any setup
+  - [-] SOCD settings for leverless controllers
 
-- [/] Add ground and wall bounces
-  - [x] Bounces are triggered by specific moves or specific hits in certain conditions
-  - Needs refinement
-    - Define what "refinement" is with a proper plan of action
-      - [/] Animation and sound effects are lacking
-- [-] Combos cannot kill a character if the combo started with the opponent at +33% health
-  - Only Heavy characters should be able to bypass this rule
-    - Juggernaut
-    - Hulk
-    - Zangief
-    - Blackheart
-    - Colossus
-    - Thanos
-
-- [x] Allow superjump to be executed with LK+HK
-  - [x] It should share the new dash leniency
-- [x] Make airdashes (LP+HP) more lenient and consistent
-- [x] Make the `F` key into a dash button. Not a LP+HP macro but straight Dash button.
-- [x] Make the `V` key into a super jump button. Not a LK+HK macro but straight Super Jump button
-- [x] Super Hop
-  - [x] Control superjump height by pressing or holding `1`, `2` or `3` while rising, easing the rise to a stop over 5 frames while keeping superjump maneuverability
-  - [x] Works on air jumps and wall jumps chained from a superjump
-- [x] Allow calling both assists in one combo
-- [x] Allow calling both assists at the same time but increase their cooldown
-- [x] Allow calling assists after a superjump during a combo
-- [] Remove unblockable incoming setups/guard breaks
-  - Cause is assumed to be that the player is only allowed to block once per normal jump, so if the blockstun ends they cannot block again until touching the ground
-- [-] Increase damage scaling
-  - Touches of Death should not happen unless the player spends a lot of resources
-- [/] Active tag
-  - [x] Pressing an assist button while the assist character is on the screen cancels whatever that character is doing, cosmetically the guard cancel effect appears on the character that is being tagged in and switches control to that character
-  - [x] Once the previously on point character goes into neutral state, it will be vulnerable and stay on the screen for 2 seconds then leave
-  - [x] Characters that were actively tagged out will remain on lockout for 2 more seconds, they can be called one more time as assists if the opponent is still in a combo, but cannot be actively tagged back in
-  - [x] If both assists were called, only one can be actively tagged in
-  - [x] If still in a combo and the unused assist is called, they can be actively tagged into
-  - [x] Costs 50% gauge units
-- Assists
-  - [x] Allow assist calls during special moves
-    - Costs 25% gauge units
-  - [x] Allow assist calls during super jump
-    - Costs 25% gauge units
-  - [x] Allow assist calls during flying screen
-  - [x] Extra assists
-    - [x] Characters can use all their assists besides the one selected
-    - [x] Up+Assist or Down+Assist determine which extra assist is getting called
-    - [x] Extra assists costs 25% gauge units
-    - Any other input is just the selected assist that do not cost gauge units
-- [x] Counter-tag
-  - Costs 250% gauge units
-  - [x] Activated by tagging while the point character is getting hit
-  - [x] The point character is still vulnerable and it is up to the player to protect them
-  - [x] Each team member has one counter-tag available per match
-  - [x] On activation, the game's colors are inverted and return to normal once the tagged partner is controllable
-  - [x] Characters can come from three positions:
-    - Ground (DownBack + Tag)
-    - Incoming height (Back + Tag)
-    - Superjump height (UpBack + Tag)
-- [-] Pushblock
-  - Changes deferred
-
-# Training Mode
-
-Main purpose: balance tuning for the mod. Learning tools for players come later.
-
-- Native options (Dreamcast training menu, `src/pl_sw.c`): dummy mode, stance, guard, air recovery, dummy change, damage display, delayed hyper free, mash level, damage level, game speed and auto gauge
-- [] Game speed
-  - 10% to 100% in 10% steps, alongside the native Normal, Turbo and Turbo 2
-  - Native speeds are set in `vs_rule_set` (`src/vs_sys.c`)
-  - [] Frame advance: pause and step one frame at a time
-- [] Save states
-  - [] Multiple slots
-  - [] Position reset: left corner, center, right corner and swap sides
-  - [] Load a save state from any replay frame
-- [] Recordings
-  - [] 6+ slots
-  - [] Playback in a loop, at random or weighted
-  - [] Playback triggers: on block, on hit, on wakeup and on tech
-  - [] Record assist calls, active tags and DHCs
-  - [] Export and import recording files
-- [] Dummy
-  - [] Guard like a human: hold one direction, so unblockable setups can be tested
-  - [] Air and ground tech direction
-  - [] Incoming character option: block, roll or attack
-  - [] Pushblock and Variable Counter
-  - [] Call assists: which partner, which type (α/β/γ), and on block, on hit or at random
-- [] Displays
-  - [] Hitbox and hurtbox viewer, also in replays
-  - [] Frame meter, with one row per on-screen assist and super freezes marked
-  - [] Input display with a frame count per input
-  - [] Readouts: combo damage, damage scaling, red health, assist cooldowns and gauge costs
-    - [] Mod rules: anti-TOD floor active, bounces used, active-tag and counter-tag lockouts, counter-tags left
-- [] Character-specific settings
-  - Ruby Heart's γ buff: type, level and timer
-  - Sentinel's unfly mode on or off
-  - Rogue's stolen buff
-  - Strider's Ouroboros
-  - Wolverine's Berserker Charge
-  - Juggernaut's Power Up
-  - Silver Samurai's install hyper
-  - Zangief's Mech mode
-  - Colossus's Armored mode
-  - Spiral's install hyper
-- [] Simulated input delay, matching the ping tiers
-- [] Online co-op training in private lobbies
-- [-] Combo trials, lessons and missions
-  - Stored as data files, so the community can write, record from training mode and share them
-  - To be uploaded, trials have to be validated by manual execution before being accepted.
-- [-] Move list with frame data
-- Not planned: AI ghost opponents, fully produced tutorials and Modern controls
-
-# Telemetry
+## Telemetry
 
 Purpose: understand trends and catch bugs and exploits that escape testing. The data must make sense on its own or be readable by an AI model.
 
@@ -398,7 +450,7 @@ Purpose: understand trends and catch bugs and exploits that escape testing. The 
   - Very high damage for very few resources
   - A character stuck in one state too long, or out of bounds
 
-# Tournament Mode
+## Tournament Mode
 
 Purpose: keep track of tournament matches for posterity.
 
