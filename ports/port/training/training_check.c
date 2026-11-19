@@ -134,6 +134,27 @@ static int assert_positions(const MVC2_TRAINING_API* api, const char* name, int 
     return 0;
 }
 
+static int assert_facing(const MVC2_TRAINING_API* api, const char* name, const char* phase) {
+    MVC2_TRAINING_POINTS pt;
+    int s;
+
+    if (api->state() != MVC2_TRAINING_FIGHT) {
+        host_log("TRAINING_CHECK FAIL %s: not in FIGHT (%s) state=%d", name, phase, api->state());
+        return 1;
+    }
+    api->get_points(&pt);
+    for (s = 0; s < 2; s++) {
+        int on_left = pt.x[s] < pt.x[1 - s];
+        int faces_right = pt.dir[s] == 1;
+        if (on_left != faces_right) {
+            host_log("TRAINING_CHECK FAIL %s: %s side %d wrong facing (x=%.2f other=%.2f dir=%d)",
+                     name, phase, s, pt.x[s], pt.x[1 - s], (int)pt.dir[s]);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int run_instant_reset(const MVC2_TRAINING_API* api, const char* name, double* out_ms) {
     Uint64 t0 = SDL_GetPerformanceCounter();
     training_run_pending_reset();
@@ -690,6 +711,132 @@ static int check_hud(void) {
     return 0;
 }
 
+static int run_reset_and_check_10f(const MVC2_TRAINING_API* api, const char* name, int place, int swap) {
+    int i;
+
+    if (!run_instant_reset(api, name, NULL)) {
+        return 1;
+    }
+    if (assert_facing(api, name, "right after the reset") != 0) {
+        return 1;
+    }
+    for (i = 0; i < 10; i++) {
+        step_sim_frame(0u, 0u);
+    }
+    if (assert_positions(api, name, place, swap, "after 10f") != 0) {
+        return 1;
+    }
+    if (assert_facing(api, name, "after 10f") != 0) {
+        return 1;
+    }
+    return 0;
+}
+
+static int check_reset_mid_attack(const MVC2_TRAINING_API* api) {
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        step_sim_frame(JVS_B3, 0u);
+    }
+    for (i = 0; i < 4; i++) {
+        step_sim_frame(0u, 0u);
+    }
+    api->request_reset(MVC2_TRAINING_PLACE_LEFT, 0);
+    if (run_reset_and_check_10f(api, "reset_mid_attack", MVC2_TRAINING_PLACE_LEFT, 0) != 0) {
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS reset_mid_attack");
+    return 0;
+}
+
+static int check_reset_dummy_hitstun(const MVC2_TRAINING_API* api) {
+    MVC2_TRAINING_POINTS pt;
+    float dummy_x0;
+    int f, hit = 0, walked = 0;
+
+    api->request_reset(MVC2_TRAINING_PLACE_CENTER, 0);
+    if (!run_instant_reset(api, "reset_dummy_hitstun_prep", NULL)) {
+        return 1;
+    }
+    for (f = 0; f < 240; f++) {
+        api->get_points(&pt);
+        if (fabsf(pt.x[1] - pt.x[0]) < 150.0f) {
+            walked = 1;
+            break;
+        }
+        step_sim_frame(JVS_RIGHT, 0u);
+    }
+    if (!walked) {
+        api->get_points(&pt);
+        host_log("TRAINING_CHECK FAIL reset_dummy_hitstun: did not close gap under 150 in 240f (x0=%.2f x1=%.2f)",
+                 pt.x[0], pt.x[1]);
+        return 1;
+    }
+    api->get_points(&pt);
+    dummy_x0 = pt.x[1];
+    for (f = 0; f < 120; f++) {
+        step_sim_frame((f % 6) == 0 ? JVS_B1 : 0u, 0u);
+        api->get_points(&pt);
+        if (fabsf(pt.x[1] - dummy_x0) > 0.01f) {
+            api->request_reset(MVC2_TRAINING_PLACE_LEFT, 0);
+            hit = 1;
+            break;
+        }
+    }
+    if (!hit) {
+        api->get_points(&pt);
+        host_log("TRAINING_CHECK FAIL reset_dummy_hitstun: dummy x=%.2f unchanged from %.2f after LP loop (p1=%.2f)",
+                 pt.x[1], dummy_x0, pt.x[0]);
+        return 1;
+    }
+    if (run_reset_and_check_10f(api, "reset_dummy_hitstun", MVC2_TRAINING_PLACE_LEFT, 0) != 0) {
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS reset_dummy_hitstun");
+    return 0;
+}
+
+static int check_reset_projectile(const MVC2_TRAINING_API* api) {
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        step_sim_frame(JVS_B3 | JVS_B6, 0u);
+    }
+    for (i = 0; i < 20; i++) {
+        step_sim_frame(0u, 0u);
+    }
+    api->request_reset(MVC2_TRAINING_PLACE_LEFT, 0);
+    if (run_reset_and_check_10f(api, "reset_projectile", MVC2_TRAINING_PLACE_LEFT, 0) != 0) {
+        return 1;
+    }
+    for (i = 0; i < 120; i++) {
+        step_sim_frame(0u, 0u);
+    }
+    if (api->state() != MVC2_TRAINING_FIGHT) {
+        host_log("TRAINING_CHECK FAIL reset_projectile: state=%d after 120f", api->state());
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS reset_projectile");
+    return 0;
+}
+
+static int check_reset_facing_right(const MVC2_TRAINING_API* api) {
+    MVC2_TRAINING_POINTS pt;
+
+    api->request_reset(MVC2_TRAINING_PLACE_RIGHT, 0);
+    if (run_reset_and_check_10f(api, "reset_facing_right", MVC2_TRAINING_PLACE_RIGHT, 0) != 0) {
+        return 1;
+    }
+    api->get_points(&pt);
+    if (!(pt.x[0] < pt.x[1])) {
+        host_log("TRAINING_CHECK FAIL reset_facing_right: expected player left of dummy, got (%.2f, %.2f)",
+                 pt.x[0], pt.x[1]);
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS reset_facing_right");
+    return 0;
+}
+
 int training_run_check_cli(void) {
     const HOST_PROGRAM* prog = board_program();
     const MVC2_TRAINING_API* api;
@@ -763,6 +910,18 @@ int training_run_check_cli(void) {
         return 1;
     }
     if (check_hud() != 0) {
+        return 1;
+    }
+    if (check_reset_mid_attack(api) != 0) {
+        return 1;
+    }
+    if (check_reset_dummy_hitstun(api) != 0) {
+        return 1;
+    }
+    if (check_reset_projectile(api) != 0) {
+        return 1;
+    }
+    if (check_reset_facing_right(api) != 0) {
         return 1;
     }
     host_log("TRAINING_CHECK PASS all");

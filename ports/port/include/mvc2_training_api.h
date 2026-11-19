@@ -16,6 +16,7 @@
 typedef struct MVC2_TRAINING_POINTS {
     float x[2], y[2];               /* point character of side 0 and side 1 */
     float stage_left, stage_right;  /* scr_work.stage_left / stage_right */
+    signed char dir[2];             /* each point character's pl_dir (1 = right) */
 } MVC2_TRAINING_POINTS;
 
 typedef struct MVC2_TRAINING_API {

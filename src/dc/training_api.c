@@ -128,6 +128,7 @@ static void dc_training_get_points( MVC2_TRAINING_POINTS *out )
 		if( pl_w != NULL ){
 			out->x[side] = pl_w->pos.x ;
 			out->y[side] = pl_w->pos.y ;
+			out->dir[side] = ( signed char )pl_w->pl_dir ;
 		}
 	}
 	out->stage_left = scr_work.stage_left ;
