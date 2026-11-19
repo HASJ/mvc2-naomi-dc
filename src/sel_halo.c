@@ -7,9 +7,14 @@ extern int obj_uv_next( void );
 extern void obj_uv_get( Float *x, Float *y );
 extern void obj_uv_put( Float *x, Float *y );
 extern void obj_uv_clear( void *obj );
+extern int obj_uv_pos_get( VEC3 *v );
+extern int obj_uv_pos_put( VEC3 *v );
+extern void obj_func_set( PLAYER_WORK *w, void ( *func )( PLAYER_WORK *w ) );
 
 static void sel_halo_main( PLAYER_WORK *ew );
 static void sel_halo_speed_main( PLAYER_WORK *ew );
+static void sel_halo_fit( PLAYER_WORK *ew );
+static void sel_halo_fit_speed( PLAYER_WORK *ew );
 
 /****************************************************************/
 /*			A halo on the part pl_w: flag picks which of the	*/
@@ -29,6 +34,7 @@ void sel_halo_set( PLAYER_WORK *pl_w, Uint8 flag )
 	ew->obj = obj_dm01->obj[175] ;
 	if( flag ) ew->work_func = sel_halo_speed_main ;
 	else ew->work_func = sel_halo_main ;
+	obj_func_set( ew, flag ? sel_halo_fit_speed : sel_halo_fit ) ;
 	ew->obj_flag = OBJ_SCALE | OBJ_BRIGHT ;
 	ew->scale.x = 1.0f ;
 	ew->scale.y = 1.0f ;
@@ -187,6 +193,59 @@ static void sel_halo_scroll( PLAYER_WORK *ew )
 			obj_uv_put( &px, &py ) ;
 		}
 	}
+}
+
+/* The halo is a hexagonal ring of seven pairs of points, the outer one first: its x and z by pair */
+static const Float sel_halo_x[7][2] = {
+	{ -46.0f, -42.1f }, { -33.4f, -30.5f }, { 33.3f, 30.5f }, { 46.0f, 42.1f },
+	{ 33.4f, 30.5f }, { -33.3f, -30.5f }, { -46.0f, -42.1f },
+} ;
+static const Float sel_halo_z[7][2] = {
+	{ 0.0f, 0.0f }, { -15.7f, -13.4f }, { -15.7f, -13.4f }, { 0.0f, 0.0f },
+	{ 15.7f, 13.4f }, { 15.7f, 13.4f }, { 0.0f, 0.0f },
+} ;
+
+/*==============================================================*/
+/*			The ring fitted to a section of the plates' row: at	*/
+/*			a join to its neighbour it runs straight along the	*/
+/*			join, while the row's own ends keep their points.	*/
+/*			A slot of -1 gives the whole hexagon back			*/
+/*==============================================================*/
+static void sel_halo_shape( Sint32 slot )
+{
+	int *obj = ( int * )obj_dm01->obj[175] ;
+	VEC3 p ;
+	Sint32 i, k, o ;
+
+	obj_uv_begin( obj, obj ) ;
+	for( i = 0 ; obj_uv_next() == 0 ; i ++ ){
+		k = i / 2 ;
+		o = i & 1 ;
+		if( k > 6 ) break ;
+		obj_uv_pos_get( &p ) ;
+		p.x = sel_halo_x[k][o] ;
+		p.z = sel_halo_z[k][o] ;
+		if( slot >= 0 ){
+			if( slot != 0 && ( k <= 1 || k >= 5 ) ) p.x = o ? -38.2f : -42.0f ;
+			if( slot != 2 && k >= 2 && k <= 4 ) p.x = o ? 38.2f : 42.0f ;
+		}
+		obj_uv_pos_put( &p ) ;
+	}
+}
+
+/*==============================================================*/
+/*			Before a halo is drawn: its model, which the		*/
+/*			halos of both sides and the speed door's share,		*/
+/*			fitted to its section								*/
+/*==============================================================*/
+static void sel_halo_fit( PLAYER_WORK *ew )
+{
+	sel_halo_shape( ew->sub_type % 3 ) ;
+}
+
+static void sel_halo_fit_speed( PLAYER_WORK *ew )
+{
+	sel_halo_shape( -1 ) ;
 }
 
 /*==============================================================*/
