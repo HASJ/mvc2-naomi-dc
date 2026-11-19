@@ -17,6 +17,7 @@
 #include "sdl_front.h"
 
 extern void sdl_audio_notify_rollback(void);
+extern void sdl_audio_step_silent(void);
 
 typedef struct TR_SLOT {
     SAVESTATE* st;
@@ -35,6 +36,10 @@ static int tr_selected_slot = 0;
 static const uint32_t* tr_still = NULL;
 static char tr_toast[64];
 static uint64_t tr_toast_until_ms;
+static int tr_last_place = MVC2_TRAINING_PLACE_CENTER;
+static int tr_hold_place = MVC2_TRAINING_PLACE_CENTER;
+static uint32_t tr_hold_dir = 0;
+static int tr_hold_ticks = 0;
 
 static void set_toast(const char* msg) {
     snprintf(tr_toast, sizeof tr_toast, "%s", msg != NULL ? msg : "");
@@ -66,9 +71,41 @@ const MVC2_TRAINING_API* training_api(void) {
     return prog != NULL ? prog->training : NULL;
 }
 
+static int reset_dir_from_bits(uint32_t p1_bits, int* out_place, uint32_t* out_dir) {
+    if ((p1_bits & JVS_LEFT) && !(p1_bits & JVS_RIGHT)) {
+        *out_place = MVC2_TRAINING_PLACE_LEFT;
+        *out_dir = JVS_LEFT;
+        return 1;
+    }
+    if ((p1_bits & JVS_RIGHT) && !(p1_bits & JVS_LEFT)) {
+        *out_place = MVC2_TRAINING_PLACE_RIGHT;
+        *out_dir = JVS_RIGHT;
+        return 1;
+    }
+    if (p1_bits & JVS_DOWN) {
+        *out_place = MVC2_TRAINING_PLACE_CENTER;
+        *out_dir = JVS_DOWN;
+        return 1;
+    }
+    return 0;
+}
+
+static const char* reset_toast_name(int place, int swap) {
+    if (place == MVC2_TRAINING_PLACE_LEFT) {
+        return swap ? "RESET LEFT SWAP" : "RESET LEFT";
+    }
+    if (place == MVC2_TRAINING_PLACE_RIGHT) {
+        return swap ? "RESET RIGHT SWAP" : "RESET RIGHT";
+    }
+    return swap ? "RESET CENTER SWAP" : "RESET CENTER";
+}
+
 void training_note_state(int state) {
     if (tr_state == MVC2_TRAINING_OFF && state != MVC2_TRAINING_OFF) {
         clear_slots();
+        tr_last_place = MVC2_TRAINING_PLACE_CENTER;
+        tr_hold_dir = 0;
+        tr_hold_ticks = 0;
     }
     if (state == MVC2_TRAINING_OFF) {
         tr_paused = 0;
@@ -78,8 +115,65 @@ void training_note_state(int state) {
         tr_still = NULL;
         tr_toast[0] = 0;
         tr_toast_until_ms = 0;
+        tr_last_place = MVC2_TRAINING_PLACE_CENTER;
+        tr_hold_dir = 0;
+        tr_hold_ticks = 0;
     }
     tr_state = state;
+}
+
+void training_note_held(uint32_t p1_bits) {
+    int cur_place;
+    uint32_t cur_dir = 0;
+    if (tr_hold_ticks <= 0 || tr_hold_dir == 0) {
+        return;
+    }
+    if (tr_state != MVC2_TRAINING_FIGHT) {
+        return;
+    }
+    if (!reset_dir_from_bits(p1_bits, &cur_place, &cur_dir) || cur_dir != tr_hold_dir) {
+        tr_hold_dir = 0;
+        tr_hold_ticks = 0;
+        return;
+    }
+    if (--tr_hold_ticks == 0) {
+        const MVC2_TRAINING_API* api = training_api();
+        int place = tr_hold_place;
+        tr_hold_dir = 0;
+        if (api != NULL && api->request_reset != NULL) {
+            int busy = api->reset_pending != NULL && api->reset_pending();
+            api->request_reset(place, 1);
+            if (!busy) {
+                set_toast(reset_toast_name(place, 1));
+            }
+        }
+    }
+}
+
+void training_run_pending_reset(void) {
+    const MVC2_TRAINING_API* api = training_api();
+    HOST_INPUT saved_in, zero_in;
+    int saved_discard, n;
+
+    if (api == NULL || api->reset_pending == NULL || !api->reset_pending() ||
+        ggpo_glue_is_active() || replay_session_is_active()) {
+        return;
+    }
+    saved_in = *host_input();
+    memset(&zero_in, 0, sizeof zero_in);
+    host_set_input(&zero_in);
+    saved_discard = rd_discard;
+    rd_discard = 1;
+    for (n = 0; n < 900 && api->reset_pending(); n++) {
+        naomi_run_frame();
+        sdl_audio_step_silent();
+    }
+    rd_discard = saved_discard;
+    tr_still = NULL;
+    naomi_run_frame();
+    sdl_audio_step_silent();
+    host_set_input(&saved_in);
+    sdl_audio_notify_rollback();
 }
 
 void training_tick(void) {
@@ -89,6 +183,7 @@ void training_tick(void) {
         state = api->state();
     }
     training_note_state(state);
+    training_note_held(host_input()->player[0]);
 }
 
 int training_state(void) {
@@ -299,29 +394,30 @@ int training_key(int scancode, uint32_t p1_bits) {
         return TR_KEY_DONE;
     case SDL_SCANCODE_DELETE: {
         const MVC2_TRAINING_API* api;
-        int place, swap;
-        const char* where;
+        int place, has_dir;
+        uint32_t dir = 0;
         if (tr_state != MVC2_TRAINING_FIGHT) {
             return TR_KEY_NONE;
         }
-        if ((p1_bits & JVS_LEFT) && !(p1_bits & JVS_RIGHT)) {
-            place = MVC2_TRAINING_PLACE_LEFT;
-            where = "LEFT";
-        } else if ((p1_bits & JVS_RIGHT) && !(p1_bits & JVS_LEFT)) {
-            place = MVC2_TRAINING_PLACE_RIGHT;
-            where = "RIGHT";
-        } else {
-            place = MVC2_TRAINING_PLACE_CENTER;
-            where = "CENTER";
+        has_dir = reset_dir_from_bits(p1_bits, &place, &dir);
+        if (!has_dir) {
+            place = tr_last_place;
         }
-        swap = (p1_bits & JVS_DOWN) ? 1 : 0;
         api = training_api();
         if (api != NULL && api->request_reset != NULL) {
             int busy = api->reset_pending != NULL && api->reset_pending();
-            api->request_reset(place, swap);
+            api->request_reset(place, 0);
             if (!busy) {
-                snprintf(msg, sizeof msg, "RESET %s%s", where, swap ? " SWAP" : "");
-                set_toast(msg);
+                tr_last_place = place;
+                if (has_dir) {
+                    tr_hold_place = place;
+                    tr_hold_dir = dir;
+                    tr_hold_ticks = 15;
+                } else {
+                    tr_hold_dir = 0;
+                    tr_hold_ticks = 0;
+                }
+                set_toast(reset_toast_name(place, 0));
             }
         }
         return TR_KEY_DONE;
@@ -359,6 +455,7 @@ void training_inject_keys(unsigned display_tick) {
         { "reset", SDL_SCANCODE_DELETE, 0u },
         { "resetleft", SDL_SCANCODE_DELETE, JVS_LEFT },
         { "resetright", SDL_SCANCODE_DELETE, JVS_RIGHT },
+        { "resetcenter", SDL_SCANCODE_DELETE, JVS_DOWN },
         { "pause", SDL_SCANCODE_P, 0u },
         { "step", SDL_SCANCODE_PERIOD, 0u },
         { "slower", SDL_SCANCODE_MINUS, 0u },

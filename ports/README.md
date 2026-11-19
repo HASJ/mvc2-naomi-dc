@@ -108,7 +108,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 - `MVC2_PRESS=n:key,...` has player 1 press start, up, down, left, right or b1 to b6 at frame n, and
   `n:coin` and `n:switch` put a coin in or switch versions;
 - `MVC2_TRAINING_KEYS=tick:name,...` (test runs only) fires training actions (`save`, `load`, `slotprev`,
-  `slotnext`, `reset`, `resetleft`, `resetright`, `pause`, `step`, `slower`, `faster`, `speed100`) at display
+  `slotnext`, `reset`, `resetleft`, `resetright`, `resetcenter`, `pause`, `step`, `slower`, `faster`, `speed100`) at display
   tick `tick`;
 - `--training` (Dreamcast, Windows) boots straight into training mode; `--training-check` runs the headless
   training self-test;
@@ -160,7 +160,7 @@ controllers SDL doesn't know.
 | Insert                       | training: save state to the selected slot                         |
 | Home                         | training: load the selected slot                                  |
 | Page Up / Page Down          | training: previous / next save slot                               |
-| Delete                       | training: reset positions (hold Left/Right for corner, Down swap) |
+| Delete                       | training: reset positions (Left/Right corner, Down center, none repeats; hold to swap) |
 | P                            | training: pause / unpause                                         |
 | .                            | training: step one frame while paused                             |
 | - / =                        | training: game speed -10% / +10% (10% to 100%)                    |

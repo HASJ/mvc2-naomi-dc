@@ -1259,15 +1259,18 @@ int main(int argc, char** argv) {
                 } else {
                     sdl_audio_step_silent();
                 }
-            } else if (training_gate_frame()) {
-                naomi_run_frame();
-                if (host_is_headless() || training_slow()) {
-                    sdl_audio_step_silent();
-                } else {
-                    sdl_audio_frame();
-                }
             } else {
-                present_still();
+                training_run_pending_reset();
+                if (training_gate_frame()) {
+                    naomi_run_frame();
+                    if (host_is_headless() || training_slow()) {
+                        sdl_audio_step_silent();
+                    } else {
+                        sdl_audio_frame();
+                    }
+                } else {
+                    present_still();
+                }
             }
             game_ticks += SDL_GetPerformanceCounter() - start - (present_ticks - presenting);
             if (getenv("MVC2_FRAMELOG")) {

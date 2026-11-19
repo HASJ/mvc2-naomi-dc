@@ -23,6 +23,8 @@ int training_run_check_cli(void);
 const MVC2_TRAINING_API* training_api(void);
 void training_tick(void);
 void training_note_state(int state);
+void training_note_held(uint32_t p1_bits);
+void training_run_pending_reset(void);
 int  training_state(void);
 int  training_gate_frame(void);
 int  training_slow(void);

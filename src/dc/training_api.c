@@ -3,7 +3,11 @@
 #include "player.h"
 #include "mvc2_training_api.h"
 
+#define TR_CLOSE_GAP 120.0f
+
 extern void training_restart_host( void ) ;
+extern void stream_req( Sint8 no ) ;
+extern Uint8 stage_no ;
 extern void scr_eye_x_set( int no, int spd ) ;
 extern void scr_target_x_set( int no, int spd ) ;
 extern void scr_edge_set( void ) ;
@@ -42,31 +46,34 @@ static void dc_training_request_reset( int place, int swap )
 
 static void training_place_points( int place, int swap )
 {
-	PLAYER_WORK *side0 = vs_sys_work.team_w[0][0] ;
-	PLAYER_WORK *side1 = vs_sys_work.team_w[1][0] ;
-	float gap = DOT_X( 256.0f ) ;
-	float lx, rx ;
+	int player = ( Sys->play_side & 1 ) ? 0 : 1 ;
+	int dummy = 1 - player ;
+	PLAYER_WORK *pw = vs_sys_work.team_w[player][0] ;
+	PLAYER_WORK *dw = vs_sys_work.team_w[dummy][0] ;
+	float wl = scr_work.stage_left + 35.0f ;
+	float wr = scr_work.stage_right - 35.0f ;
+	float px, dx ;
 
 	if( place == MVC2_TRAINING_PLACE_LEFT ){
-		lx = scr_work.stage_left + 35.0f ;
-		rx = lx + gap ;
+		dx = wl ;
+		px = wl + TR_CLOSE_GAP ;
 	} else if( place == MVC2_TRAINING_PLACE_RIGHT ){
-		rx = scr_work.stage_right - 35.0f ;
-		lx = rx - gap ;
+		dx = wr ;
+		px = wr - TR_CLOSE_GAP ;
 	} else {
-		lx = -DOT_X( 128.0f ) ;
-		rx = DOT_X( 128.0f ) ;
+		px = -DOT_X( 128.0f ) ;
+		dx = DOT_X( 128.0f ) ;
 	}
-	if( side0 != NULL ){
-		side0->pos.x = swap ? rx : lx ;
-		side0->spd.x = 0.0f ;
+	if( pw != NULL ){
+		pw->pos.x = swap ? dx : px ;
+		pw->spd.x = 0.0f ;
 	}
-	if( side1 != NULL ){
-		side1->pos.x = swap ? lx : rx ;
-		side1->spd.x = 0.0f ;
+	if( dw != NULL ){
+		dw->pos.x = swap ? px : dx ;
+		dw->spd.x = 0.0f ;
 	}
 	{
-		float cx = ( lx + rx ) * 0.5f ;
+		float cx = ( px + dx ) * 0.5f ;
 		float min_cx = scr_work.stage_left + 285.0f ;
 		float max_cx = scr_work.stage_right - 285.0f ;
 
@@ -94,6 +101,7 @@ int training_host_frame( void )
 		tr_req = 0 ;
 		tr_seen_not_fight = 0 ;
 		training_restart_host() ;
+		stream_req( stage_no ) ;
 		return 1 ;
 	}
 	if( tr_place_pending ){

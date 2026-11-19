@@ -98,39 +98,21 @@ static int check_bridge(const HOST_PROGRAM* prog) {
     return 0;
 }
 
-static int wait_reset(const MVC2_TRAINING_API* api, const char* name, int max_frames, int* out_frames) {
-    int f;
-    for (f = 0; f < max_frames; f++) {
-        if (api->reset_pending() == 0 && api->state() == MVC2_TRAINING_FIGHT) {
-            if (out_frames) *out_frames = f;
-            return 1;
-        }
-        step_sim_frame(0u, 0u);
-    }
-    if (api->reset_pending() == 0 && api->state() == MVC2_TRAINING_FIGHT) {
-        if (out_frames) *out_frames = f;
-        return 1;
-    }
-    host_log("TRAINING_CHECK FAIL %s: reset did not finish within %d frames (pending=%d state=%d)",
-             name, max_frames, api->reset_pending(), api->state());
-    return 0;
-}
-
 static void expected_positions(const MVC2_TRAINING_POINTS* pt, int place, int swap, float* out_x0, float* out_x1) {
-    const float gap = 426.6666f;
-    float lx, rx;
+    const float gap = 120.0f;
+    float px, dx;
     if (place == MVC2_TRAINING_PLACE_LEFT) {
-        lx = pt->stage_left + 35.0f;
-        rx = lx + gap;
+        dx = pt->stage_left + 35.0f;
+        px = dx + gap;
     } else if (place == MVC2_TRAINING_PLACE_RIGHT) {
-        rx = pt->stage_right - 35.0f;
-        lx = rx - gap;
+        dx = pt->stage_right - 35.0f;
+        px = dx - gap;
     } else {
-        lx = -213.3333f;
-        rx = 213.3333f;
+        px = -213.3333f;
+        dx = 213.3333f;
     }
-    *out_x0 = swap ? rx : lx;
-    *out_x1 = swap ? lx : rx;
+    *out_x0 = swap ? dx : px;
+    *out_x1 = swap ? px : dx;
 }
 
 static int assert_positions(const MVC2_TRAINING_API* api, const char* name, int place, int swap, const char* phase) {
@@ -152,12 +134,30 @@ static int assert_positions(const MVC2_TRAINING_API* api, const char* name, int 
     return 0;
 }
 
-static int check_reset_case(const MVC2_TRAINING_API* api, const char* name, int place, int swap, int log_frames) {
-    int frames = 0;
+static int run_instant_reset(const MVC2_TRAINING_API* api, const char* name, double* out_ms) {
+    Uint64 t0 = SDL_GetPerformanceCounter();
+    training_run_pending_reset();
+    if (out_ms != NULL) {
+        *out_ms = (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+    }
+    if (api->reset_pending() != 0) {
+        host_log("TRAINING_CHECK FAIL %s: reset_pending()==%d after training_run_pending_reset()",
+                 name, api->reset_pending());
+        return 0;
+    }
+    if (api->state() != MVC2_TRAINING_FIGHT) {
+        host_log("TRAINING_CHECK FAIL %s: state=%d after training_run_pending_reset()", name, api->state());
+        return 0;
+    }
+    return 1;
+}
+
+static int check_reset_case(const MVC2_TRAINING_API* api, const char* name, int place, int swap, int log_ms) {
+    double ms = 0.0;
     int i;
 
     api->request_reset(place, swap);
-    if (!wait_reset(api, name, 1200, &frames)) {
+    if (!run_instant_reset(api, name, &ms)) {
         return 1;
     }
     if (assert_positions(api, name, place, swap, "initial") != 0) {
@@ -169,8 +169,8 @@ static int check_reset_case(const MVC2_TRAINING_API* api, const char* name, int 
     if (assert_positions(api, name, place, swap, "after 60f") != 0) {
         return 1;
     }
-    if (log_frames) {
-        host_log("TRAINING_CHECK PASS %s frames=%d", name, frames);
+    if (log_ms) {
+        host_log("TRAINING_CHECK PASS %s ms=%.2f", name, ms);
     } else {
         host_log("TRAINING_CHECK PASS %s", name);
     }
@@ -188,13 +188,106 @@ static int check_reset_twice(const MVC2_TRAINING_API* api) {
                  pending_between);
         return 1;
     }
-    if (!wait_reset(api, "reset_twice", 1200, NULL)) {
+    if (!run_instant_reset(api, "reset_twice", NULL)) {
         return 1;
     }
     if (assert_positions(api, "reset_twice", MVC2_TRAINING_PLACE_LEFT, 0, "initial") != 0) {
         return 1;
     }
     host_log("TRAINING_CHECK PASS reset_twice");
+    return 0;
+}
+
+static int check_reset_hold(const MVC2_TRAINING_API* api) {
+    int i;
+
+    training_note_state(MVC2_TRAINING_FIGHT);
+    if (training_key(SDL_SCANCODE_DELETE, JVS_LEFT) != TR_KEY_DONE) {
+        host_log("TRAINING_CHECK FAIL reset_hold: Delete+Left did not return TR_KEY_DONE");
+        return 1;
+    }
+    if (!run_instant_reset(api, "reset_hold_1", NULL)) {
+        return 1;
+    }
+    for (i = 0; i < 14; i++) {
+        training_note_held(JVS_LEFT);
+        if (api->reset_pending() != 0) {
+            host_log("TRAINING_CHECK FAIL reset_hold: triggered early at tick %d", i + 1);
+            return 1;
+        }
+    }
+    training_note_held(JVS_LEFT);
+    if (api->reset_pending() != 1) {
+        host_log("TRAINING_CHECK FAIL reset_hold: expected reset_pending()==1 on 15th tick, got %d",
+                 api->reset_pending());
+        return 1;
+    }
+    if (!run_instant_reset(api, "reset_hold_2", NULL)) {
+        return 1;
+    }
+    if (assert_positions(api, "reset_hold", MVC2_TRAINING_PLACE_LEFT, 1, "swapped") != 0) {
+        return 1;
+    }
+    training_note_state(MVC2_TRAINING_OFF);
+    host_log("TRAINING_CHECK PASS reset_hold");
+    return 0;
+}
+
+static int check_reset_tap(const MVC2_TRAINING_API* api) {
+    int i;
+
+    training_note_state(MVC2_TRAINING_FIGHT);
+    if (training_key(SDL_SCANCODE_DELETE, JVS_LEFT) != TR_KEY_DONE) {
+        host_log("TRAINING_CHECK FAIL reset_tap: Delete+Left did not return TR_KEY_DONE");
+        return 1;
+    }
+    if (!run_instant_reset(api, "reset_tap", NULL)) {
+        return 1;
+    }
+    for (i = 0; i < 3; i++) {
+        training_note_held(JVS_LEFT);
+    }
+    for (i = 0; i < 20; i++) {
+        training_note_held(0u);
+    }
+    if (api->reset_pending() != 0) {
+        host_log("TRAINING_CHECK FAIL reset_tap: unexpected reset_pending()==%d after release", api->reset_pending());
+        return 1;
+    }
+    if (assert_positions(api, "reset_tap", MVC2_TRAINING_PLACE_LEFT, 0, "kept") != 0) {
+        return 1;
+    }
+    training_note_state(MVC2_TRAINING_OFF);
+    host_log("TRAINING_CHECK PASS reset_tap");
+    return 0;
+}
+
+static int check_reset_repeat(const MVC2_TRAINING_API* api) {
+    int i;
+
+    training_note_state(MVC2_TRAINING_FIGHT);
+    if (training_key(SDL_SCANCODE_DELETE, JVS_RIGHT) != TR_KEY_DONE) {
+        host_log("TRAINING_CHECK FAIL reset_repeat: Delete+Right did not return TR_KEY_DONE");
+        return 1;
+    }
+    if (!run_instant_reset(api, "reset_repeat_1", NULL)) {
+        return 1;
+    }
+    for (i = 0; i < 30; i++) {
+        step_sim_frame(JVS_LEFT, 0u);
+    }
+    if (training_key(SDL_SCANCODE_DELETE, 0u) != TR_KEY_DONE || api->reset_pending() != 1) {
+        host_log("TRAINING_CHECK FAIL reset_repeat: Delete alone did not trigger reset_pending()==1");
+        return 1;
+    }
+    if (!run_instant_reset(api, "reset_repeat_2", NULL)) {
+        return 1;
+    }
+    if (assert_positions(api, "reset_repeat", MVC2_TRAINING_PLACE_RIGHT, 0, "repeated") != 0) {
+        return 1;
+    }
+    training_note_state(MVC2_TRAINING_OFF);
+    host_log("TRAINING_CHECK PASS reset_repeat");
     return 0;
 }
 
@@ -547,7 +640,10 @@ static int check_keys_map(const MVC2_TRAINING_API* api) {
         host_log("TRAINING_CHECK FAIL keys_map: Delete did not trigger reset_pending()==1");
         return 1;
     }
-    if (!wait_reset(api, "keys_map", 1200, NULL)) {
+    if (!run_instant_reset(api, "keys_map", NULL)) {
+        return 1;
+    }
+    if (assert_positions(api, "keys_map", MVC2_TRAINING_PLACE_LEFT, 0, "diag left") != 0) {
         return 1;
     }
     training_note_state(MVC2_TRAINING_OFF);
@@ -612,6 +708,9 @@ int training_run_check_cli(void) {
     if (check_reset_case(api, "reset_left", MVC2_TRAINING_PLACE_LEFT, 0, 1) != 0) {
         return 1;
     }
+    if (check_reset_case(api, "reset_left_swap", MVC2_TRAINING_PLACE_LEFT, 1, 0) != 0) {
+        return 1;
+    }
     if (check_reset_case(api, "reset_right", MVC2_TRAINING_PLACE_RIGHT, 0, 0) != 0) {
         return 1;
     }
@@ -619,6 +718,15 @@ int training_run_check_cli(void) {
         return 1;
     }
     if (check_reset_twice(api) != 0) {
+        return 1;
+    }
+    if (check_reset_hold(api) != 0) {
+        return 1;
+    }
+    if (check_reset_tap(api) != 0) {
+        return 1;
+    }
+    if (check_reset_repeat(api) != 0) {
         return 1;
     }
     if (check_gate_speed() != 0) {
