@@ -127,6 +127,17 @@ static void log_fatal_exception(EXCEPTION_POINTERS* ep) {
     dbghelp = LoadLibraryA("dbghelp.dll");
     proc = GetCurrentProcess();
     format_symbol(dbghelp, proc, (DWORD64)c->Eip, sym_buf, sizeof sym_buf);
+    {
+        HMODULE hm = NULL;
+        char mod_path[MAX_PATH] = "";
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               (LPCSTR)(uintptr_t)c->Eip, &hm) && hm != NULL) {
+            GetModuleFileNameA(hm, mod_path, sizeof mod_path);
+        }
+        if (mod_path[0] != 0) {
+            host_log("CRASH: module=%s base=0x%08lX", mod_path, (unsigned long)(uintptr_t)hm);
+        }
+    }
     if (code == EXCEPTION_ACCESS_VIOLATION && ep->ExceptionRecord->NumberParameters >= 2) {
         host_log("CRASH: exception 0x%08lX (access violation, op=%lu addr=0x%08lX) at %s [frame %u]",
                  (unsigned long)code, (unsigned long)ep->ExceptionRecord->ExceptionInformation[0],
@@ -159,7 +170,11 @@ static LONG CALLBACK divzero_handler(EXCEPTION_POINTERS* ep) {
     }
 
     /* only the exe's and loaded patch DLLs' own divisions */
-    if (ep->ExceptionRecord->ExceptionCode != EXCEPTION_INT_DIVIDE_BY_ZERO || !addr_in_allowed_module(p)) {
+    if (ep->ExceptionRecord->ExceptionCode != EXCEPTION_INT_DIVIDE_BY_ZERO) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    if (!addr_in_allowed_module(p)) {
+        log_fatal_exception(ep);
         return EXCEPTION_CONTINUE_SEARCH;
     }
     len = 0;
