@@ -233,6 +233,25 @@
         }
       ],
       "verified_at": "2026-11-18T19:37:54Z"
+    },
+    {
+      "id": "gpu-filter-sprite-clusters",
+      "text": "GPU texture filters assemble contiguous sprite tiles into padded seamless canvases (rd_gpu_filter.c) and force F_UV clamp flags (3u*F_UV) on non-POT clusters (rd_gpu.c). Invariants: collect maximal +0.001f Z-chain runs up to MAX_CLUSTER_TILES/SRC=512 (scaling dw_tol with w_cur) and partition by spatial connected components (CLUSTER_CONNECT_GAP=8 via Union-Find) rather than greedy bbox breaks so out-of-order character SPR_PART cells stay unified while disjoint same-prio sprites split cleanly; allow 0.45-texel (<=1.0 game-px) nlFloor snap tolerance for z_mode==2 so multi-segment beams (shl1e_01.c etc.) merge; allow t->corner partial RD_PAL4 tiles; composite far-to-near with Porter-Duff src_over; keep overlapping additive (RD_ONE) quads separate; hash texture serial+dimensions across tile_disp_top 16/400 ping-pong; scale unclustered corner UVs via tex_uv_scale; and clamp sample_cubic taps inside uvb in rd_gpu.hlsl.",
+      "sources": [
+        {
+          "path": "ports/port/render/rd_gpu_filter.c",
+          "sha256": "68fcf3fc4f5f3bbb57d7c0b7dd9f9ca91a53420e6dd096b5d7c81e2717e7df78"
+        },
+        {
+          "path": "ports/port/render/rd_gpu.c",
+          "sha256": "908caa894fe80ce1289266e74e2c8c7a36c225de0b86b841666c1f6a2947c0ef"
+        },
+        {
+          "path": "ports/port/render/rd_gpu.hlsl",
+          "sha256": "5e909da93781a1a6ef6e724f66c927e7b8ee3f92b23cbdffe1363467a3e97b97"
+        }
+      ],
+      "verified_at": "2026-11-19T17:37:00Z"
     }
   ]
 }
