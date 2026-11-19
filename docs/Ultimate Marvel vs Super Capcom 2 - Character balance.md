@@ -48,7 +48,8 @@
     - [x] Allow only once per combo
 - [/] j236LK
   - [x] Make it jump cancellable
-    - [ ] Actions can be taken afterwards even during a normal jump
+    - [] Actions can be taken afterwards even during a normal jump
+    - [] Can cancel the jump's rising momentum with superhop (pressing `2`)
   - [x] Allow player to control its angle of descent with 4 or 6 after pressing LK
     - [x] j236LK4 goes down in a shallow angle, almost directly below Akuma
     - [x] j236LK6 goes in a wide angle, hitting almost fullscreen
@@ -77,7 +78,7 @@
         - 
 
 ## Strider
-
+- Can cancel even normal double jump rising momentum with superhop (pressing `2`)
 - [x] j236x
   - Allow Strider to move after the special move
 - 236LP
