@@ -41,6 +41,15 @@ When a player confirms a character on the select screen, that character's live p
 - **Random pick:** the game's own win routines already pick at random (`s_pl00.c:951` uses `win_ko_tbl[Rnd() & 7]`, with duplicates weighting it; `s_pl01.c:1216` uses `game_timer0 & 1`). The preview picks uniformly among the distinct win numbers, not the game's weights.
 - Reset on cursor move even before confirming (the preview already switches character then).
 
+## Built and verified (2026-11-19)
+- `src/sel_pose.c` holds the table (taunt group and number, up to 6 win numbers); `tools/test_sel_pose.py` checks every entry against `data/char_XX.c`. The taunt's group is not always `Char_Extra`: `Char_Special` (chars 01, 0c, 12, 13, 26, 29, 2f, 30, 34) and `Char_Win` (06, 14, 2c, 36) are used too, so the table stores the group.
+- `select.c` runs the sequence in `sel_preview_update` through `sel_pose_move`. A taunt that never reports its end gives way to the win pose after 240 frames. The win pick uses a select-local xorshift generator, not `Rnd()`.
+- Headless run (`mvc2dc.exe`, PC port, from a worktree build): confirming starts the taunt on the confirm frame and the win pose follows (Akuma `0x1e` taunt `Char_Extra 6`, then `Char_Win` 1, 0 or 2 on three runs with different confirm frames); START in the assist step returns the preview to standing and confirming again restarts the taunt (Ruby Heart `0x13`).
+- **The assist-type plates cover the preview.** They slide in from the confirm frame and hide most of the preview within about 5 to 10 frames (see the headless shots: the taunt is visible at the confirm frame and gone behind the plates a few frames later). The sequence runs, but a player mostly cannot see it. Making it visible needs the plates or the preview to move, which this change does not do.
+
+## Left out of the win list
+Characters whose KO win is a scene of several animations and effects have no win numbers, so after their taunt they stand: 0b, 10, 12, 13, 17, 19, 1a, 1c, 1d. Character 34 has no win group of its own (its Char_Win group is its appear table). Characters without a taunt animation labelled in the data (0b, 18, 19, 1a) or whose taunts are rolling specials (23) skip the taunt. Win lists for 38 and 3a were read from the data labels only and were not checked in a headless run.
+
 ## Left to the builder
 - The exact table values and how to extract them.
 - How to detect "this is the confirmed character" robustly (`routine_1`, `pw->timer1`, `load_type`).
