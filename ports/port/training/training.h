@@ -5,6 +5,35 @@
 #ifndef TRAINING_H
 #define TRAINING_H
 
+#include <stdint.h>
+#include "mvc2_training_api.h"
+
+#define TR_SLOTS 4
+#define TR_LOAD_OK 0
+#define TR_LOAD_EMPTY 1
+#define TR_LOAD_OTHER_BUILD 2
+#define TR_LOAD_FAILED 3
+
 int training_run_check_cli(void);
+
+const MVC2_TRAINING_API* training_api(void);
+void training_tick(void);
+void training_note_state(int state);
+int  training_state(void);
+int  training_gate_frame(void);
+int  training_slow(void);
+void training_set_speed(int pct);
+int  training_speed(void);
+void training_toggle_pause(void);
+int  training_paused(void);
+void training_step(void);
+int  training_selected_slot(void);
+void training_select_slot(int delta);
+int  training_slot_save(int slot);
+int  training_slot_load(int slot);
+int  training_slot_used(int slot);
+void training_slot_attach_shot(int slot, const uint32_t* argb);
+const uint32_t* training_still(void);
+void training_test_forge_slot_program(int slot, const void* prog);
 
 #endif

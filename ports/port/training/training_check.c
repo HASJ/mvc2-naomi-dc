@@ -3,6 +3,7 @@
  */
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "training.h"
@@ -196,6 +197,268 @@ static int check_reset_twice(const MVC2_TRAINING_API* api) {
     return 0;
 }
 
+static int check_gate_speed(void) {
+    int i, ones;
+
+    training_note_state(MVC2_TRAINING_FIGHT);
+    training_set_speed(30);
+    ones = 0;
+    for (i = 0; i < 10; i++) {
+        ones += training_gate_frame();
+    }
+    if (ones != 3) {
+        host_log("TRAINING_CHECK FAIL gate_speed: speed 30 gave %d/10 frames, expected 3", ones);
+        return 1;
+    }
+    training_set_speed(100);
+    ones = 0;
+    for (i = 0; i < 10; i++) {
+        ones += training_gate_frame();
+    }
+    if (ones != 10) {
+        host_log("TRAINING_CHECK FAIL gate_speed: speed 100 gave %d/10 frames, expected 10", ones);
+        return 1;
+    }
+    training_set_speed(5);
+    if (training_speed() != 10) {
+        host_log("TRAINING_CHECK FAIL gate_speed: speed(5) gave %d, expected 10", training_speed());
+        return 1;
+    }
+    training_set_speed(55);
+    if (training_speed() != 50) {
+        host_log("TRAINING_CHECK FAIL gate_speed: speed(55) gave %d, expected 50", training_speed());
+        return 1;
+    }
+    training_set_speed(120);
+    if (training_speed() != 100) {
+        host_log("TRAINING_CHECK FAIL gate_speed: speed(120) gave %d, expected 100", training_speed());
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS gate_speed");
+    return 0;
+}
+
+static int check_gate_pause(void) {
+    int i;
+
+    if (!training_paused()) {
+        training_toggle_pause();
+    }
+    if (training_paused() != 1 || training_slow() != 1) {
+        host_log("TRAINING_CHECK FAIL gate_pause: paused=%d slow=%d", training_paused(), training_slow());
+        return 1;
+    }
+    for (i = 0; i < 5; i++) {
+        if (training_gate_frame() != 0) {
+            host_log("TRAINING_CHECK FAIL gate_pause: gate returned 1 while paused (iter %d)", i);
+            return 1;
+        }
+    }
+    training_step();
+    if (training_gate_frame() != 1 || training_gate_frame() != 0) {
+        host_log("TRAINING_CHECK FAIL gate_pause: step did not gate exactly one frame");
+        return 1;
+    }
+    if (training_slow() != 1) {
+        host_log("TRAINING_CHECK FAIL gate_pause: slow=%d while paused", training_slow());
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS gate_pause");
+    return 0;
+}
+
+static int check_leave_resets_gate(void) {
+    int i;
+
+    if (!training_paused()) {
+        training_toggle_pause();
+    }
+    training_set_speed(30);
+    training_note_state(MVC2_TRAINING_OFF);
+    if (training_paused() != 0 || training_speed() != 100 || training_slow() != 0) {
+        host_log("TRAINING_CHECK FAIL leave_resets_gate: paused=%d speed=%d slow=%d",
+                 training_paused(), training_speed(), training_slow());
+        return 1;
+    }
+    for (i = 0; i < 5; i++) {
+        if (training_gate_frame() != 1) {
+            host_log("TRAINING_CHECK FAIL leave_resets_gate: gate returned 0 in OFF");
+            return 1;
+        }
+    }
+    host_log("TRAINING_CHECK PASS leave_resets_gate");
+    return 0;
+}
+
+static int check_slot_roundtrip(void) {
+    uint64_t h0, h1;
+    int i, rc;
+
+    training_note_state(MVC2_TRAINING_FIGHT);
+    if (training_slot_save(0) != 1) {
+        host_log("TRAINING_CHECK FAIL slot_roundtrip: save failed");
+        return 1;
+    }
+    h0 = savestate_hash();
+    for (i = 0; i < 60; i++) {
+        step_sim_frame(JVS_RIGHT, 0u);
+    }
+    h1 = savestate_hash();
+    if (h1 == h0) {
+        host_log("TRAINING_CHECK FAIL slot_roundtrip: hash did not change after 60 frames");
+        return 1;
+    }
+    rc = training_slot_load(0);
+    if (rc != TR_LOAD_OK) {
+        host_log("TRAINING_CHECK FAIL slot_roundtrip: load returned %d", rc);
+        return 1;
+    }
+    if (savestate_hash() != h0) {
+        host_log("TRAINING_CHECK FAIL slot_roundtrip: hash mismatch after load");
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS slot_roundtrip");
+    return 0;
+}
+
+static int check_slot_empty(void) {
+    int rc = training_slot_load(3);
+    if (rc != TR_LOAD_EMPTY) {
+        host_log("TRAINING_CHECK FAIL slot_empty: expected TR_LOAD_EMPTY, got %d", rc);
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS slot_empty");
+    return 0;
+}
+
+static int check_slot_other_build(void) {
+    uint64_t h_now;
+    int i, rc;
+
+    if (training_slot_save(1) != 1) {
+        host_log("TRAINING_CHECK FAIL slot_other_build: save failed");
+        return 1;
+    }
+    for (i = 0; i < 5; i++) {
+        step_sim_frame(0u, 0u);
+    }
+    h_now = savestate_hash();
+    training_test_forge_slot_program(1, NULL);
+    rc = training_slot_load(1);
+    if (rc != TR_LOAD_OTHER_BUILD) {
+        host_log("TRAINING_CHECK FAIL slot_other_build: expected TR_LOAD_OTHER_BUILD, got %d", rc);
+        return 1;
+    }
+    if (savestate_hash() != h_now) {
+        host_log("TRAINING_CHECK FAIL slot_other_build: savestate_hash changed after rejected load");
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS slot_other_build");
+    return 0;
+}
+
+static int check_slots_cleared(void) {
+    if (training_slot_save(2) != 1 || training_slot_used(2) != 1) {
+        host_log("TRAINING_CHECK FAIL slots_cleared: save(2) failed");
+        return 1;
+    }
+    training_note_state(MVC2_TRAINING_OFF);
+    training_note_state(MVC2_TRAINING_MODE);
+    if (training_slot_used(2) != 0) {
+        host_log("TRAINING_CHECK FAIL slots_cleared: slot 2 still used after re-entering training");
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS slots_cleared");
+    return 0;
+}
+
+static int check_reset_keeps_slots(const MVC2_TRAINING_API* api) {
+    int f, finished = 0;
+
+    training_tick();
+    if (training_state() != MVC2_TRAINING_FIGHT) {
+        host_log("TRAINING_CHECK FAIL reset_keeps_slots: expected FIGHT, got %d", training_state());
+        return 1;
+    }
+    if (training_slot_save(0) != 1) {
+        host_log("TRAINING_CHECK FAIL reset_keeps_slots: save(0) failed");
+        return 1;
+    }
+    training_set_speed(50);
+    api->request_reset(MVC2_TRAINING_PLACE_LEFT, 0);
+    for (f = 0; f < 1200; f++) {
+        step_sim_frame(0u, 0u);
+        training_tick();
+        if (training_state() == MVC2_TRAINING_OFF) {
+            host_log("TRAINING_CHECK FAIL reset_keeps_slots: training_state became OFF on frame %d", f);
+            return 1;
+        }
+        if (api->reset_pending() == 0 && api->state() == MVC2_TRAINING_FIGHT) {
+            finished = 1;
+            break;
+        }
+    }
+    if (!finished) {
+        host_log("TRAINING_CHECK FAIL reset_keeps_slots: reset did not finish within 1200 frames");
+        return 1;
+    }
+    if (training_slot_used(0) != 1 || training_speed() != 50) {
+        host_log("TRAINING_CHECK FAIL reset_keeps_slots: used=%d speed=%d",
+                 training_slot_used(0), training_speed());
+        return 1;
+    }
+    training_set_speed(100);
+    host_log("TRAINING_CHECK PASS reset_keeps_slots");
+    return 0;
+}
+
+static int check_still_after_load(void) {
+    size_t count = (size_t)RD_WIDTH * (size_t)RD_HEIGHT;
+    uint32_t* buf = (uint32_t*)malloc(count * sizeof(uint32_t));
+    const uint32_t* still;
+    size_t i;
+    int rc;
+
+    if (buf == NULL) {
+        host_log("TRAINING_CHECK FAIL still_after_load: out of memory");
+        return 1;
+    }
+    for (i = 0; i < count; i++) {
+        buf[i] = 0xFF112233u;
+    }
+    training_slot_attach_shot(0, buf);
+    free(buf);
+    if (!training_paused()) {
+        training_toggle_pause();
+    }
+    rc = training_slot_load(0);
+    if (rc != TR_LOAD_OK) {
+        host_log("TRAINING_CHECK FAIL still_after_load: load returned %d", rc);
+        return 1;
+    }
+    still = training_still();
+    if (still == NULL || still[0] != 0xFF112233u || still[count - 1] != 0xFF112233u) {
+        host_log("TRAINING_CHECK FAIL still_after_load: still=%p first=0x%08x",
+                 (const void*)still, still != NULL ? still[0] : 0u);
+        return 1;
+    }
+    training_step();
+    if (training_gate_frame() != 1) {
+        host_log("TRAINING_CHECK FAIL still_after_load: gate after step returned 0");
+        return 1;
+    }
+    if (training_still() != NULL) {
+        host_log("TRAINING_CHECK FAIL still_after_load: still not cleared after frame ran");
+        return 1;
+    }
+    if (training_paused()) {
+        training_toggle_pause();
+    }
+    training_note_state(MVC2_TRAINING_OFF);
+    host_log("TRAINING_CHECK PASS still_after_load");
+    return 0;
+}
+
 int training_run_check_cli(void) {
     const HOST_PROGRAM* prog = board_program();
     const MVC2_TRAINING_API* api;
@@ -221,6 +484,33 @@ int training_run_check_cli(void) {
         return 1;
     }
     if (check_reset_twice(api) != 0) {
+        return 1;
+    }
+    if (check_gate_speed() != 0) {
+        return 1;
+    }
+    if (check_gate_pause() != 0) {
+        return 1;
+    }
+    if (check_leave_resets_gate() != 0) {
+        return 1;
+    }
+    if (check_slot_roundtrip() != 0) {
+        return 1;
+    }
+    if (check_slot_empty() != 0) {
+        return 1;
+    }
+    if (check_slot_other_build() != 0) {
+        return 1;
+    }
+    if (check_slots_cleared() != 0) {
+        return 1;
+    }
+    if (check_reset_keeps_slots(api) != 0) {
+        return 1;
+    }
+    if (check_still_after_load() != 0) {
         return 1;
     }
     host_log("TRAINING_CHECK PASS all");
