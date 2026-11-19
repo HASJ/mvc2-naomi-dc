@@ -244,7 +244,21 @@ Checklists marked with...
   - HP = Gamma assist
 - [/] Display the highlighted character standing animation instead of a frozen sprite
 - [x] Display chosen character palette
+- [x] After confirming a character, the displayed character plays its taunt and then a random win pose
 - [x] Ability to undo a character select with the LK button from the assist select menu
+- [x] Assist select menu redesigned so the character preview stays visible above it
+  - [x] The three assist types are one horizontal hexagonal plate near the bottom corner of each side, split by a vertical line between assist types
+    - The player 1 plate is near the bottom left corner and the player 2 plate near the bottom right corner
+    - The plate can overlap part of the character globe
+    - Order is Alpha, Beta, Gamma from left to right for both players
+  - [x] Each section shows the assist's move name and type symbol
+    - The color of the Alpha, Beta and Gamma pillar bases is kept under their sections
+  - [x] Left/Right and Up/Down both change the selected assist
+  - [x] The border highlighter follows the shape of the selected section
+  - [x] "ASSIST TYPE SELECT" is a single horizontal line on the plate's base
+  - [x] The grid background and the TYPE caption beside the pillars are gone
+  - [x] The speed select menu is unchanged
+- [x] Fix the character preview turning into garbled sprites after a second player joins during the character select
 - [-] Team presets
 
 # System
