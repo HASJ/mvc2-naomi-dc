@@ -30,6 +30,7 @@
 #include "uri_ipc.h"
 #include "net_ui.h"
 #include "savestate.h"
+#include "training.h"
 #include "hunt.h"
 
 void sdl_audio_open(void);         /* sdl_audio.c */
@@ -1010,6 +1011,7 @@ int main(int argc, char** argv) {
 
     test_run = frames_left >= 0 || getenv("MVC2_HEADLESS") != NULL || has_arg(argc, argv, "--headless") ||
                has_arg(argc, argv, "--savestate-check") || has_arg(argc, argv, "--patch-check") ||
+               has_arg(argc, argv, "--training-check") ||
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
                has_arg(argc, argv, "--ui-smoke-test") ||
                has_arg(argc, argv, "--synctest") || getenv("MVC2_SYNCTEST") != NULL;
@@ -1076,6 +1078,12 @@ int main(int argc, char** argv) {
     }
     if (cli_has_flag("patch-check")) {
         int test_rc = patch_dll_run_self_test();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
+    if (cli_has_flag("training-check")) {
+        int test_rc = training_run_check_cli();
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;

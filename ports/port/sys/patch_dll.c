@@ -39,6 +39,7 @@ static char active_patch_id[64] = MVC2_DEFAULT_PATCH_ID;
 static char active_overlay_dir[1280];
 
 typedef const HOST_PROGRAM* (*mvc2_patch_bind_fn)(const MVC2_HOST_API* api);
+typedef int (*mvc2_patch_abi_fn)(void);
 
 static int is_safe_patch_id(const char* id) {
     size_t i, n;
@@ -495,6 +496,18 @@ int patch_dll_activate(const char* patch_id) {
         host_divzero_disallow_module(hm);
         FreeLibrary(hm);
         return 0;
+    }
+    {
+        mvc2_patch_abi_fn abi_fn = (mvc2_patch_abi_fn)(void*)GetProcAddress(hm, "mvc2_patch_abi");
+        if (abi_fn == NULL || abi_fn() < 2) {
+            static HOST_PROGRAM legacy_prog;
+            legacy_prog.main = prog->main;
+            legacy_prog.reloc = prog->reloc;
+            legacy_prog.span = prog->span;
+            legacy_prog.match = prog->match;
+            legacy_prog.training = NULL;
+            prog = &legacy_prog;
+        }
     }
     active_hmod = hm;
     active_prog = prog;

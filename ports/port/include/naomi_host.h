@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "mvc2_match_api.h"
+#include "mvc2_training_api.h"
 
 /* main RAM, mapped at its arcade address (the game keeps buffers there) unless the build moves it
    (MVC2_RAM_BASE, which the game's C takes too); the Dreamcast's program alone needs only its 16 MB
@@ -50,6 +51,7 @@ typedef struct {
     const HOST_RELOC* reloc;
     HOST_SPAN span;
     const MVC2_MATCH_API* match;
+    const MVC2_TRAINING_API* training;
 } HOST_PROGRAM;
 
 extern const HOST_PROGRAM arc_program;

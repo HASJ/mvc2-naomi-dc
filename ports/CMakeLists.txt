@@ -541,13 +541,14 @@ function(mvc2_executable TARGET)
             ${PORT}/net/uri_ipc.c
             ${PORT}/net/http_client.c
             ${PORT}/net/net_ui.c
-            ${PORT}/sys/patch_dll.c)
+            ${PORT}/sys/patch_dll.c
+            ${PORT}/training/training_check.c)
         if("dc" IN_LIST ARGN)
             list(APPEND EXTRA_FRONT ${GEN}/patch_api/host_api_fill.c)
         endif()
     endif()
     add_executable(${TARGET} ${OBJECTS} ${FRONT_SOURCES} ${EXTRA_FRONT} ${PORT}/sys/restart.c)
-    target_include_directories(${TARGET} PRIVATE ${PORT}/include ${PORT}/render ${PORT}/snd ${PORT}/net ${PORT}/sdl)
+    target_include_directories(${TARGET} PRIVATE ${PORT}/include ${PORT}/render ${PORT}/snd ${PORT}/net ${PORT}/sdl ${PORT}/training)
     if(WIN32 AND NOT NINTENDO_3DS AND NOT PSP)
         target_include_directories(${TARGET} PRIVATE ${CMAKE_SOURCE_DIR}/third_party/ggpo/include)
         add_dependencies(${TARGET} mvc2_patch_api_gen)

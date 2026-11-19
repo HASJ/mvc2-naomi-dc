@@ -200,6 +200,10 @@ def main():
         "    return MVC2_DEFAULT_PATCH_ID;",
         "}",
         "",
+        "__declspec(dllexport) int mvc2_patch_abi(void) {",
+        "    return 2;",
+        "}",
+        "",
         '__asm__(".text\\n"',
     ]
     for idx, s in enumerate(syms):
