@@ -10,12 +10,22 @@ extern int obj_uv_begin( int *src, int *obj );
 extern int obj_uv_next( void );
 extern int obj_uv_get( Float *x, Float *y );
 extern int obj_uv_put( Float *x, Float *y );
+extern int obj_uv_pos_get( VEC3 *v );
+extern int obj_uv_pos_put( VEC3 *v );
 
 #define SEL_LABEL_TEX	0xfe0		/* the labels' common texture */
 #define SEL_LABEL_W		256
 #define SEL_LABEL_H		512
 #define SEL_CELL_H		80			/* each label's rows: the cells run down the texture, a side's three pillars each */
 #define SEL_CELLS		6
+/* The three plates of a side form one hexagon, its sections side by side, and every section's picture
+   keeps one texel size across it. The sections at the ends leave their outer edge to the hexagon's rim,
+   so they are narrower than the middle one's whole pillar: 66 units against 80. */
+#define SEL_CELL_W_END	211
+#define SEL_CELL_W_MID	256
+#define SEL_CELL_W( slot )	( ( slot ) == 1 ? SEL_CELL_W_MID : SEL_CELL_W_END )
+#define SEL_QUAD_RIM	26.2f		/* where the label quad of an end section stops, at the hexagon's rim */
+#define SEL_QUAD_JOIN	40.0f		/* and where all of them meet their neighbour */
 #define SEL_LABEL_FMT	0x901		/* untwiddled RGB565 */
 
 #define SEL_ABS( n )	( ( n ) < 0 ? -( n ) : ( n ) )
@@ -129,22 +139,27 @@ static void sel_blend( Uint16 *t, Sint32 r, Sint32 g, Sint32 b, Sint32 a )
 /*			The plate: white, a lilac sheen along the bottom,	*/
 /*			and a thin rim										*/
 /*==============================================================*/
-static void sel_plate_draw( Sint32 cell )
+static void sel_plate_draw( Sint32 cell, Sint32 slot )
 {
 	Sint32 x, y, r, g, b, f ;
+	Sint32 w = SEL_CELL_W( slot ) ;
 
 	for( y = 0 ; y < SEL_CELL_H ; y ++ ){
-		for( x = 0 ; x < SEL_LABEL_W ; x ++ ){
+		for( x = 0 ; x < w ; x ++ ){
 			f = y * 256 / SEL_CELL_H ;				/* down the plate */
-			f += ( x - SEL_LABEL_W / 2 ) * 40 / SEL_LABEL_W ;	/* and a slant */
+			f += ( x - w / 2 ) * 40 / w ;			/* and a slant */
 			if( f < 0 ) f = 0 ;
 			if( f > 255 ) f = 255 ;
 			f = f * f / 255 ;
 			r = 255 - f * 60 / 255 ;
 			g = 255 - f * 55 / 255 ;
 			b = 255 - f * 25 / 255 ;
-			if( x < 3 || y < 3 || x >= SEL_LABEL_W - 3 || y >= SEL_CELL_H - 3 ){
+			if( x < 3 || y < 3 || x >= w - 3 || y >= SEL_CELL_H - 3 ){
 				r = 150 ; g = 150 ; b = 185 ;
+			}
+			/* the line between two sections: the edges that meet a neighbour, darker */
+			if( ( slot != 0 && x < 3 ) || ( slot != 2 && x >= w - 3 ) ){
+				r = 95 ; g = 95 ; b = 150 ;
 			}
 			*sel_texel( cell, x, y ) = RGB565( r, g, b ) ;
 		}
@@ -291,16 +306,17 @@ static void sel_label_make( Sint32 cell, Sint32 side, Sint32 slot, Sint32 type, 
 {
 	const char *name = 0 ;
 	Sint32 sp, ix ;
+	Sint32 w = SEL_CELL_W( slot ) ;
 
 	if( step < 0 || step >= SEL_ICON_TYPES ) step = 0 ;
 	sp = sel_assist_move( type, slot ) ;
 	if( sp >= 0 ) name = sel_move_name( type, sp ) ;
 	if( !name ) name = sel_type_name[step] ;
-	sel_plate_draw( cell ) ;
+	sel_plate_draw( cell, slot ) ;
 	/* the symbol on the side towards the screen's centre: the right for the first side, the left for the second */
-	ix = side ? 7 : SEL_LABEL_W - SEL_ICON_SIZE - 7 ;
+	ix = side ? 7 : w - SEL_ICON_SIZE - 7 ;
 	sel_icon_draw( cell, step, ix, ( SEL_CELL_H - SEL_ICON_SIZE ) / 2 ) ;
-	if( side ) sel_name_draw( cell, name, ix + SEL_ICON_SIZE + 6, SEL_LABEL_W - 10 ) ;
+	if( side ) sel_name_draw( cell, name, ix + SEL_ICON_SIZE + 6, w - 10 ) ;
 	else sel_name_draw( cell, name, 10, ix - 6 ) ;
 }
 
@@ -312,7 +328,10 @@ static void sel_label_make( Sint32 cell, Sint32 side, Sint32 slot, Sint32 type, 
 /****************************************************************/
 void sel_label_uv( PLAYER_WORK *w, Sint16 tmpl, Sint32 step )
 {
-	Sint32 cell = ( w->type & 1 ) * 3 + w->sub_type % 3 ;
+	Sint32 slot = w->sub_type % 3 ;
+	Sint32 cell = ( w->type & 1 ) * 3 + slot ;
+	Sint32 cw = SEL_CELL_W( slot ) ;
+	VEC3 pos ;
 	Sint16 key = ( w->pl_type << 4 | step ) + 1 ;
 	Float u, v, u0 = 1.0f, u1 = 0.0f, v0 = 1.0f, v1 = 0.0f ;
 	Uint8 *p ;
@@ -340,8 +359,13 @@ void sel_label_uv( PLAYER_WORK *w, Sint16 tmpl, Sint32 step )
 	if( u1 <= u0 || v1 <= v0 ) return ;
 	obj_uv_begin( obj_dm01->obj[tmpl], w->obj ) ;
 	while( obj_uv_next() == 0 ){
+		/* the quad itself: from the hexagon's rim (at an end) or the join to the join, in the pillar's units */
+		obj_uv_pos_get( &pos ) ;
+		if( pos.x < 0.0f ) pos.x = slot == 0 ? -SEL_QUAD_RIM : -SEL_QUAD_JOIN ;
+		else pos.x = slot == 2 ? SEL_QUAD_RIM : SEL_QUAD_JOIN ;
+		obj_uv_pos_put( &pos ) ;
 		obj_uv_get( &u, &v ) ;
-		u = ( 0.5f + ( u - u0 ) / ( u1 - u0 ) * ( SEL_LABEL_W - 1 ) ) / SEL_LABEL_W ;
+		u = ( 0.5f + ( u - u0 ) / ( u1 - u0 ) * ( cw - 1 ) ) / SEL_LABEL_W ;
 		v = ( cell * SEL_CELL_H + 0.5f + ( v - v0 ) / ( v1 - v0 ) * ( SEL_CELL_H - 1 ) ) / SEL_LABEL_H ;
 		obj_uv_put( &u, &v ) ;
 	}

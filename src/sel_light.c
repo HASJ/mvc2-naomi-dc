@@ -3,6 +3,10 @@
 #include "select.h"
 
 extern void sel_obj_pos_add( PLAYER_WORK *wk, Sint16 no, Float x, Float y );
+extern int obj_uv_begin( int *src, int *obj );
+extern int obj_uv_next( void );
+extern int obj_uv_pos_get( VEC3 *v );
+extern int obj_uv_pos_put( VEC3 *v );
 void sel_door_follow_set( PLAYER_WORK *pl_w, Uint8 flag );
 
 /* where the second door's parts stand */
@@ -64,17 +68,23 @@ static void sel_door_follow_free( PLAYER_WORK *ew )
 	work_free( ew ) ;
 }
 
-/* where each side's three lights stand */
+/* The three lights stand in a row, one section of a single hexagonal plate: the first to the left, the
+   last to the right, for both sides. Each is the width of a pillar (80) narrowed to SEL_ROW_SX, so the
+   row's centres are 80 * SEL_ROW_SX apart. The first side's row is near the screen's left-hand corner,
+   the second's near the right-hand one. */
+#define SEL_ROW_SX		0.72f
+#define SEL_ROW_Y		-359.0f
+#define SEL_ROW_SY		0.4f		/* the pillars' full height, of their model's 40: the plate rides low, its colours a thin base */
 static VEC3 sel_light_pos_tbl[2][3] = {
 	{
-		{ -35.0f, -295.0f, -29.9f },
-		{ 0.0f, -325.0f, 0.1f },
-		{ 35.0f, -355.0f, 30.1f },
+		{ -41.9f, SEL_ROW_Y, 0.1f },
+		{ 15.7f, SEL_ROW_Y, 0.1f },
+		{ 73.3f, SEL_ROW_Y, 0.1f },
 	},
 	{
-		{ 35.0f, -295.0f, -29.9f },
-		{ 0.0f, -325.0f, 0.1f },
-		{ -35.0f, -355.0f, 30.1f },
+		{ -73.3f, SEL_ROW_Y, 0.1f },
+		{ -15.7f, SEL_ROW_Y, 0.1f },
+		{ 41.9f, SEL_ROW_Y, 0.1f },
 	},
 } ;
 
@@ -86,6 +96,26 @@ extern void obj_func_set( PLAYER_WORK *w, void ( *func )( PLAYER_WORK *w ) );
 static void sel_light_set( PLAYER_WORK *pl_w );
 extern void sel_label_uv( PLAYER_WORK *w, Sint16 tmpl, Sint32 step );
 extern void sel_label_reset( void );
+
+/*==============================================================*/
+/*			A pillar's chamfers at the joins to its				*/
+/*			neighbours squared off, so the three make one		*/
+/*			hexagon: the first keeps its left point, the last	*/
+/*			its right one										*/
+/*==============================================================*/
+static void sel_light_shape( Sint16 slot )
+{
+	int *obj = ( int * )obj_dm01->obj[slot + 99] ;
+	VEC3 p ;
+
+	obj_uv_begin( obj, obj ) ;
+	while( obj_uv_next() == 0 ){
+		obj_uv_pos_get( &p ) ;
+		if( slot != 2 && p.x > 25.0f ) p.x = 40.0f ;
+		if( slot != 0 && p.x < -25.0f ) p.x = -40.0f ;
+		obj_uv_pos_put( &p ) ;
+	}
+}
 
 /****************************************************************/
 /*			The three lights of a door, each with a glow of		*/
@@ -100,6 +130,7 @@ void sel_light_make( PLAYER_WORK *pl_w )
 #ifdef HOST_PORT
 	sel_label_reset() ;	/* the labels' texture is made again: the scene may have freed it */
 #endif
+	for( i = 0 ; i < 3 ; i ++ ) sel_light_shape( i ) ;
 	for( i = 0 ; i < 3 ; i ++ ){
 		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
 		ew->master_w = pl_w ;
@@ -116,7 +147,7 @@ void sel_light_make( PLAYER_WORK *pl_w )
 		ew->rot[1] = 0 ;
 		ew->rot[2] = 0 ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_SCALE | OBJ_BRIGHT ;
-		ew->scale.x = 1.0f ;
+		ew->scale.x = SEL_ROW_SX ;
 		ew->scale.y = 0.01f ;
 		ew->scale.z = 1.0f ;
 		sel_light_set( ew ) ;
@@ -142,7 +173,7 @@ static void sel_light_set( PLAYER_WORK *pl_w )
 	ew->pos = sel_light_pos_tbl[ew->type][ew->sub_type] ;
 	ew->rot[0] = 0x2000 ;
 	ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_SCALE | OBJ_BRIGHT ;
-	ew->scale.x = 1.0f ;
+	ew->scale.x = SEL_ROW_SX ;
 	ew->scale.y = 0.01f ;
 	ew->scale.z = 1.0f ;
 	obj_func_set( ew, sel_flare_uv ) ;
@@ -266,9 +297,9 @@ static void sel_light_in( PLAYER_WORK *ew )
 		sel_nop( ew ) ;
 	case 1:
 		ew->scale.y += 0.1f ;
-		if( ew->scale.y >= 1.0f ){
+		if( ew->scale.y >= SEL_ROW_SY ){
 			ew->routine_1 ++ ;
-			ew->scale.y = 1.0f ;
+			ew->scale.y = SEL_ROW_SY ;
 		}
 		break ;
 	case 2:
@@ -290,9 +321,9 @@ static void sel_light_glow( PLAYER_WORK *ew )
 		break ;
 	case 1:
 		ew->scale.y += 0.1f ;
-		if( ew->scale.y >= 1.0f ){
+		if( ew->scale.y >= SEL_ROW_SY ){
 			ew->routine_2 = 99 ;
-			ew->scale.y = 1.0f ;
+			ew->scale.y = SEL_ROW_SY ;
 		}
 		break ;
 	case 2:
