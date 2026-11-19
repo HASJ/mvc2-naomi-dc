@@ -135,14 +135,14 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - The tools live in the PC port's overlay, Dreamcast mode only. The dummy is a scripted controller that presses player 2's buttons
 - Order: save states and speed, session recording, displays, dummy, movelists
 - Native options (Dreamcast training menu, `src/pl_sw.c`): dummy mode, stance, guard, air recovery, dummy change, damage display, delayed hyper free, mash level, damage level, game speed and auto gauge
-- [] Game speed
+- [x] Game speed
   - 10% to 100% in 10% steps, alongside the native Normal, Turbo and Turbo 2
   - Native speeds are set in `vs_rule_set` (`src/vs_sys.c`)
-  - [] Frame advance: pause and step one frame at a time
+  - [x] Frame advance: pause and step one frame at a time
 - [] Save states
-  - [] Multiple slots
-  - [] Position reset: left corner, center, right corner and swap sides
-  - [] Load a save state from any replay frame
+  - [x] Multiple slots
+  - [x] Position reset, instant: reset + `4`/`6` puts the dummy's back to that wall with the player close in front, `2` the center; holding the direction swaps them; reset alone repeats the last one
+  - [] Load a save state from any replay frame (moved to session recording: replays run on a patch DLL)
 - [] Session recording
   - [] Every training session is recorded, with chapter marks about every minute when both point characters are idle
   - [] Notes hotkey: bookmark, screenshot and a line of text, also written to a notes file

@@ -252,6 +252,37 @@
         }
       ],
       "verified_at": "2026-11-19T17:37:00Z"
+    },
+    {
+      "id": "training-bridge-v06",
+      "text": "v0.6 training tools (PC port, Dreamcast mode): HOST_PROGRAM.training (last field) points at dc_training_api (src/dc/training_api.c, HOST_PORT) with state() OFF/MODE/FIGHT (FIGHT = home_mode HOME_TRAINING, task_no 2, task_step 1, scene_no 2 = game_play, routine_0 3, vs_st VS_FIGHT, no native pause, no reset pending), get_points, request_reset/reset_pending. Patch DLLs export mvc2_patch_abi()==2; older DLLs are wrapped by patch_dll_activate into a legacy HOST_PROGRAM with training NULL. Native training_restart() returns to character select, so resets use training_restart_host() (src/pl_sw.c) + stream_req(stage_no), then place fighters (dummy at stage_left/right+-35, player TR_CLOSE_GAP 120 in front; swap reverses) and snap the camera via scr_eye_x_set/scr_target_x_set/scr_edge_set; the port fast-forwards the ~300-frame intro undrawn in training_run_pending_reset (~48 ms). Port module ports/port/training/ owns 4 in-memory slots (program-checked), speed gate 10-100%, pause/step, hotkeys (Insert/Home/PgUp/PgDn/Delete+4/6/2 held=swap/P/./-/=/0), HUD. CLI: --training boots canonical training; --training-check self-test; MVC2_TRAINING_KEYS injects keys in test runs.",
+      "sources": [
+        {
+          "path": "ports/port/include/mvc2_training_api.h",
+          "sha256": "1a5244b056b835ab65ea809c6c9a556def531d628a473daf87a288f81ac6fefb"
+        },
+        {
+          "path": "src/dc/training_api.c",
+          "sha256": "36dc59ca73b8e0719df90972f8a8dd54de888046fd962d7c862824daf947f4d9"
+        },
+        {
+          "path": "ports/port/training/training.c",
+          "sha256": "ccfc8a222b0aa03265c5f71b07edc3e5a96ea391ae69c72703bb42a0537ce2c5"
+        },
+        {
+          "path": "ports/port/training/training_check.c",
+          "sha256": "b88dc9fb4b1b4791218d560cba6d430a48fad8c4bb762d8f6523ede817b3aa40"
+        },
+        {
+          "path": "ports/port/sys/patch_dll.c",
+          "sha256": "961c12770778e74709651dcf84934882d5308bdc8746107b2be3139efaf76b10"
+        },
+        {
+          "path": "ports/port/sdl/main_sdl.c",
+          "sha256": "e0b2fba24d5819cf4558f63f5b63c1ab4bf52bcd35109150ad1fb84c696ea47c"
+        }
+      ],
+      "verified_at": "2026-11-19T21:30:00Z"
     }
   ]
 }
