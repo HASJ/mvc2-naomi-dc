@@ -41,6 +41,9 @@ void sel_door_set( PLAYER_WORK *pl_w )
 	ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_BRIGHT ;
 	sel_light_make( ew ) ;
 	sel_door_follow_set( ew, 0 ) ;
+#ifdef HOST_PORT
+	ew->obj = 0 ;	/* the grid base isn't drawn: the plates form a plate of their own, and the door only carries them */
+#endif
 	na_req( 76 + ew->type ) ;
 }
 
