@@ -2,6 +2,17 @@
 
 Status: idea agreed with the user, spiked only. Nothing here is built. The user's words are marked "user"; everything else is the previous session's proposal or finding.
 
+## Built (branch `feat/assist-plate-row`)
+Status: built and checked headless (one player, two players from the title, VS MODE; speed door unchanged).
+- `src/sel_light.c`: the three pillars stand in a row (`sel_light_pos_tbl`, `SEL_ROW_SX` / `SEL_ROW_SY` / `SEL_ROW_Y`), first to last from left to right for both sides, P2's row mirrored in place. `sel_light_shape` squares off the chamfers at the joins of pillar models 99-101, so they read as one hexagon with the coloured bases kept. The old TYPE caption (`sel_mark_make`) is not made under `HOST_PORT`; the ring round the chosen section marks the choice.
+- `src/sel_label.c`: each section's label quad runs rim-to-join (ends) or join-to-join (middle), with a darker line between sections. The title "ASSIST TYPE SELECT" is one line in the strip below the six cells of the label texture, laid on the base's front by a work that follows the middle pillar (`sel_title_set`, `sel_title_uv`). The helper `sel_quad_map` moves a template's UVs, texture word and corners.
+- `src/sel_door.c`: the door's grid base is not drawn (`ew->obj = 0`); the door only carries the pillars. The old three-line title follower is hidden for this door only.
+- `src/sel_halo.c`: the halo ring is fitted per draw to its section (`sel_halo_fit`); the speed door's halo gets the whole hexagon back (`sel_halo_fit_speed`).
+- `src/select.c`: LEFT/RIGHT walk the plates as UP/DOWN do.
+- `src/sprite.c` (`HOST_PORT`): `spr_frame_cnt` goes on while a select preview is up. A late join (arcade, player 2 pressing start in the select) sets `Sys->join_flag` for the rest of the scene, which froze the load/draw parity of the sprite textures and drew the previews as noise.
+- Not covered: the country-0 template models (102 / 103; the DC build here runs the 108 / 109 pair), the arcade executable, and real hardware.
+- The rainbow neon bar crossing the lower left (works with models 70-72 at x about -281) was hidden behind the grid base before and now shows; it is stage decoration, left as is.
+
 ## Why
 On the select screen the live character preview (`sel_preview_*` in `src/select.c`) now plays a taunt and then a random win pose once a character is confirmed (this branch). The assist-type plates slide in over the same spot at the confirm and hide the preview within about 5 to 10 frames, so the sequence is almost invisible. The user wants the plates redesigned so the preview stands visibly above them.
 
