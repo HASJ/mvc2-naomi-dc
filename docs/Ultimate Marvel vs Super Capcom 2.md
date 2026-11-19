@@ -33,12 +33,16 @@ Checklists marked with...
 - [x] Higher resolution rendering of 3D elements (see [graphics-test-results.md](graphics-test-results.md))
 - [x] 16:9 Aspect ratio support (see [graphics-test-results.md](graphics-test-results.md))
 - [] Classic/Ultimate ruleset toggle
-  - Support for the unmodded game will be added eventually
-  - [] Ranked and tournaments allow Classic, kept separate from Ultimate: separate queue, ratings, leaderboards and tournament records
-- [] VS CPU with a chosen opponent and difficulty
-- [] Controls follow the player
+  - [-] Support for the unmodded game will be added eventually
+  - [-] Ranked and tournaments allow Classic, kept separate from Ultimate: separate queue, ratings, leaderboards and tournament records
+- [-] VS CPU with a chosen opponent and difficulty
+  - [-] Improve the CPU opponent's AI
+    - [] Utilize match telemetry to improve the AI
+      - [] Use player's character combos
+      - [] Common situations that the players find themselves in and attempted solutions the AI could replicate
+- [-] Controls follow the player
   - Button layout is saved to the account and loads on login with the 6-input arcade password, so tournament players get their layout on any setup
-  - [] SOCD settings for leverless controllers
+  - [-] SOCD settings for leverless controllers
 
 # Netplay
 
