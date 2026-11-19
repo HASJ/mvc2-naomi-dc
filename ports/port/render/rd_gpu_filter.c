@@ -18,9 +18,10 @@
 #include "rd_list.h"
 
 #define MAX_FILTER_DIM 2048
-#define MAX_CLUSTER_SRC 384
+#define MAX_CLUSTER_SRC 512
 #define MAX_CLUSTERS 1024
 #define MAX_TILES_FRAME 4096
+#define CLUSTER_CONNECT_GAP 8
 #define FTEX_CAP 512
 #define FTEX_MAX_BYTES (256u << 20)
 #define DEFER_FRAMES 4
@@ -754,7 +755,7 @@ SDL_GPUTexture* rd_gpu_filter_upscale_tex(SDL_GPUCommandBuffer* cmd, SDL_GPUText
 typedef struct {
     int state;
     float x0, y0, x1, y1, z;
-    float gx, gy;           /* screen game-pixels per source texel */
+    double gx, gy;          /* screen game-pixels per source texel */
     int tw, th;             /* exact source texel size */
     int sx0, sy0;           /* top-left texel index inside state->tex */
     int sx_step, sy_step;
@@ -905,7 +906,7 @@ static int parse_upright_quad(int list, int tri_idx, QUAD_INFO* q) {
     q->state = t0->state;
     q->x0 = x0; q->y0 = y0; q->x1 = x1; q->y1 = y1;
     q->z = z;
-    q->gx = (float)gx; q->gy = (float)gy;
+    q->gx = gx; q->gy = gy;
     q->base = base; q->offset = off;
     q->tex = s->tex;
     q->palette = s->palette;
@@ -934,9 +935,33 @@ static int compatible_cluster_state(const RD_STATE* a, const RD_STATE* b) {
            a->cull == b->cull && a->origin == b->origin;
 }
 
-#define MAX_CLUSTER_TILES 256
+#define MAX_CLUSTER_TILES 512
 static int cl_rel_x[MAX_CLUSTER_TILES], cl_rel_y[MAX_CLUSTER_TILES];
+static int cl_tri_idx[MAX_CLUSTER_TILES];
+static int cl_uf_parent[MAX_CLUSTER_TILES];
+static uint8_t cl_comp_done[MAX_CLUSTER_TILES];
+static int cl_comp_idx[MAX_CLUSTER_TILES];
 static QUAD_INFO cl_qlist[MAX_CLUSTER_TILES];
+
+static int uf_find(int* parent, int x) {
+    while (parent[x] != x) {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+    }
+    return x;
+}
+
+static void uf_union(int* parent, int a, int b) {
+    int ra = uf_find(parent, a);
+    int rb = uf_find(parent, b);
+    if (ra != rb) {
+        if (ra < rb) {
+            parent[rb] = ra;
+        } else {
+            parent[ra] = rb;
+        }
+    }
+}
 
 void rd_gpu_filter_find_clusters(int mode, int target, int scale) {
     int list, i, k;
@@ -966,8 +991,8 @@ void rd_gpu_filter_find_clusters(int mode, int target, int scale) {
             QUAD_INFO first, cur;
             const RD_STATE* s0;
             double ref_x0, ref_y0, gx, gy, w_first, w_prev;
-            int min_ix = 0, min_iy = 0, max_ix, max_iy;
-            int qcount = 1, last_tri = i + 2, z_mode = 0;
+            int rcount = 1, last_tri = i + 2, z_mode = 0;
+            int a, b, m;
 
             if (!parse_upright_quad(list, i, &first)) {
                 i++;
@@ -982,16 +1007,17 @@ void rd_gpu_filter_find_clusters(int mode, int target, int scale) {
             gx = first.gx;
             gy = first.gy;
             w_first = w_prev = 1.0 / (double)first.z;
-            min_ix = 0; max_ix = first.tw;
-            min_iy = 0; max_iy = first.th;
-            cl_rel_x[0] = 0; cl_rel_y[0] = 0;
+            cl_rel_x[0] = 0;
+            cl_rel_y[0] = 0;
+            cl_tri_idx[0] = i;
             cl_qlist[0] = first;
 
+            /* Gather the maximal compatible Z-chain run; MvC2 cells can be authored out of spatial order. */
             k = i + 2;
-            while (k + 1 < n && qcount < MAX_CLUSTER_TILES && parse_upright_quad(list, k, &cur)) {
+            while (k + 1 < n && rcount < MAX_CLUSTER_TILES && parse_upright_quad(list, k, &cur)) {
                 const RD_STATE* sk = &rd_frame->states[cur.state];
-                double dx0, dy0, w_cur, dw;
-                int ix0, iy0, nmin_x, nmax_x, nmin_y, nmax_y, next_z_mode = z_mode, z_ok = 0;
+                double dx0, dy0, w_cur, dw, dw_tol;
+                int ix0, iy0, next_z_mode = z_mode, z_ok = 0;
                 if (!compatible_cluster_state(s0, sk) ||
                     cur.base != first.base || cur.offset != first.offset ||
                     fabs(cur.gx - gx) > 1e-3 || fabs(cur.gy - gy) > 1e-3) {
@@ -999,10 +1025,11 @@ void rd_gpu_filter_find_clusters(int mode, int target, int scale) {
                 }
                 w_cur = 1.0 / (double)cur.z;
                 dw = w_cur - w_prev;
-                if (cur.z == cl_qlist[qcount - 1].z && z_mode != 2) {
+                dw_tol = fmin(0.0008, fmax(3.5e-4, w_cur * 1.0e-6));
+                if (cur.z == cl_qlist[rcount - 1].z && z_mode != 2) {
                     z_ok = 1;
                     next_z_mode = 1;
-                } else if (z_mode != 1 && fabs(dw - 0.001) < 2.5e-4 && (w_cur - w_first) < 0.5) {
+                } else if (z_mode != 1 && dw > 0.0002 && fabs(dw - 0.001) < dw_tol && (w_cur - w_first) < 1.0) {
                     z_ok = 1;
                     next_z_mode = 2;
                 }
@@ -1013,13 +1040,21 @@ void rd_gpu_filter_find_clusters(int mode, int target, int scale) {
                 dy0 = (cur.y0 - ref_y0) / gy;
                 ix0 = (int)floor(dx0 + 0.5);
                 iy0 = (int)floor(dy0 + 0.5);
-                if (fabs(dx0 - ix0) > 0.08 || fabs(dy0 - iy0) > 0.08) {
-                    break;
+                {
+                    /* Consecutive +0.001f sprite works (e.g. 12-segment beam supers) each nlFloor(disp_x),
+                       introducing up to +/-0.40 texel (<= 1.0 game-pixel) offsets between touching segments. */
+                    double gtol = next_z_mode == 2 ? 0.45 : 0.08;
+                    if (fabs(dx0 - ix0) > gtol || fabs(dy0 - iy0) > gtol ||
+                        (next_z_mode == 2 &&
+                         (fabs((cur.x0 - ref_x0) - (double)ix0 * gx) > 1.0 ||
+                          fabs((cur.y0 - ref_y0) - (double)iy0 * gy) > 1.0))) {
+                        break;
+                    }
                 }
                 if (s0->list == RD_TRANS && s0->dst == RD_ONE) {
                     int oi, overlaps = 0;
                     int cx0 = ix0, cy0 = iy0, cx1 = ix0 + cur.tw, cy1 = iy0 + cur.th;
-                    for (oi = 0; oi < qcount; oi++) {
+                    for (oi = 0; oi < rcount; oi++) {
                         int ox0 = cl_rel_x[oi], oy0 = cl_rel_y[oi];
                         int ox1 = ox0 + cl_qlist[oi].tw, oy1 = oy0 + cl_qlist[oi].th;
                         if (cx0 < ox1 && cx1 > ox0 && cy0 < oy1 && cy1 > oy0) {
@@ -1031,129 +1066,188 @@ void rd_gpu_filter_find_clusters(int mode, int target, int scale) {
                         break;
                     }
                 }
-                /* Check proximity so independent sprites on opposite sides of the screen aren't merged */
-                if (ix0 + cur.tw < min_ix - 16 || ix0 > max_ix + 16 ||
-                    iy0 + cur.th < min_iy - 16 || iy0 > max_iy + 16) {
-                    break;
-                }
-                nmin_x = ix0 < min_ix ? ix0 : min_ix;
-                nmax_x = (ix0 + cur.tw) > max_ix ? (ix0 + cur.tw) : max_ix;
-                nmin_y = iy0 < min_iy ? iy0 : min_iy;
-                nmax_y = (iy0 + cur.th) > max_iy ? (iy0 + cur.th) : max_iy;
-                if (nmax_x - nmin_x > MAX_CLUSTER_SRC - 4 || nmax_y - nmin_y > MAX_CLUSTER_SRC - 4) {
-                    break;
-                }
-                min_ix = nmin_x; max_ix = nmax_x;
-                min_iy = nmin_y; max_iy = nmax_y;
                 z_mode = next_z_mode;
                 w_prev = w_cur;
-                cl_rel_x[qcount] = ix0;
-                cl_rel_y[qcount] = iy0;
-                cl_qlist[qcount] = cur;
-                qcount++;
+                cl_rel_x[rcount] = ix0;
+                cl_rel_y[rcount] = iy0;
+                cl_tri_idx[rcount] = k;
+                cl_qlist[rcount] = cur;
+                rcount++;
                 k += 2;
                 last_tri = k;
             }
 
-            {
-                int is_subrect = qcount == 1 && (first.tw < first.tex->width || first.th < first.tex->height);
-                if (qcount >= 2 || (is_subrect && mode >= RD_FILTER_XBR)) {
-                    int cw = (max_ix - min_ix) + 4;
-                    int ch = (max_iy - min_iy) + 4;
-                    int eff_s = (mode == RD_FILTER_BILINEAR || mode == RD_FILTER_CUBIC)
-                                    ? 1
-                                    : effective_scale_for(cw, ch, mode, scale);
-                    if (eff_s > 0 && nframe_tiles + qcount <= MAX_TILES_FRAME) {
-                        int cidx = nclusters++;
-                        int ti;
-                        uint64_t h = 14695981039346656037ull;
-                        uint64_t ch_pair[2] = { (uint64_t)cw, (uint64_t)ch };
-                        RD_CLUSTER* rc = &clusters[cidx];
-                        PENDING_CLUSTER* pc = &pclusters[cidx];
-                        FTEX* cached;
+            /* Partition the run into spatially connected components so disjoint sprites split cleanly while
+               non-contiguous cell parts of one fighter stay together. */
+            for (a = 0; a < rcount; a++) {
+                cl_uf_parent[a] = a;
+                cl_comp_done[a] = 0;
+            }
+            for (a = 0; a < rcount; a++) {
+                int ax0 = cl_rel_x[a], ay0 = cl_rel_y[a];
+                int ax1 = ax0 + cl_qlist[a].tw, ay1 = ay0 + cl_qlist[a].th;
+                for (b = a + 1; b < rcount; b++) {
+                    int bx0 = cl_rel_x[b], by0 = cl_rel_y[b];
+                    int bx1 = bx0 + cl_qlist[b].tw, by1 = by0 + cl_qlist[b].th;
+                    if (ax0 <= bx1 + CLUSTER_CONNECT_GAP && bx0 <= ax1 + CLUSTER_CONNECT_GAP &&
+                        ay0 <= by1 + CLUSTER_CONNECT_GAP && by0 <= ay1 + CLUSTER_CONNECT_GAP) {
+                        uf_union(cl_uf_parent, a, b);
+                    }
+                }
+            }
 
-                        h = fnv1a_step(h, ch_pair, sizeof ch_pair);
-                        pc->tile_start = nframe_tiles;
-                        pc->tile_count = qcount;
-                        for (ti = 0; ti < qcount; ti++) {
-                            CL_TILE* ct = &frame_tiles[nframe_tiles++];
-                            uint32_t ph = hash_palette(cl_qlist[ti].tex->format, cl_qlist[ti].palette);
-                            struct {
-                                uintptr_t fallback_ptr;
-                                uint32_t ser, ph;
-                                uint16_t fmt, tw_tex, th_tex, corner;
-                                int ix, iy, iw, ih, sx0, sy0, sx_s, sy_s, ta;
-                            } sig;
-                            memset(&sig, 0, sizeof sig);
-                            ct->t = cl_qlist[ti].tex;
-                            ct->palette = (uint16_t)cl_qlist[ti].palette;
-                            ct->tex_alpha = (uint8_t)cl_qlist[ti].tex_alpha;
-                            ct->flip_u = (uint8_t)(cl_qlist[ti].sx_step < 0);
-                            ct->flip_v = (uint8_t)(cl_qlist[ti].sy_step < 0);
-                            ct->z = cl_qlist[ti].z;
-                            ct->ix = cl_rel_x[ti] - min_ix + 2;
-                            ct->iy = cl_rel_y[ti] - min_iy + 2;
-                            ct->iw = cl_qlist[ti].tw;
-                            ct->ih = cl_qlist[ti].th;
-                            ct->sx0 = cl_qlist[ti].sx0;
-                            ct->sy0 = cl_qlist[ti].sy0;
-                            ct->sx_step = cl_qlist[ti].sx_step;
-                            ct->sy_step = cl_qlist[ti].sy_step;
-                            sig.fallback_ptr = ct->t->serial == 0 ? (uintptr_t)ct->t : 0;
-                            sig.ser = ct->t->serial;
-                            sig.ph = ph;
-                            sig.fmt = (uint16_t)ct->t->format;
-                            sig.tw_tex = (uint16_t)ct->t->width;
-                            sig.th_tex = (uint16_t)ct->t->height;
-                            sig.corner = (uint16_t)ct->t->corner;
-                            sig.ix = ct->ix; sig.iy = ct->iy; sig.iw = ct->iw; sig.ih = ct->ih;
-                            sig.sx0 = ct->sx0; sig.sy0 = ct->sy0; sig.sx_s = ct->sx_step; sig.sy_s = ct->sy_step;
-                            sig.ta = ct->tex_alpha;
-                            h = fnv1a_step(h, &sig, sizeof sig);
-                        }
+            for (m = 0; m < rcount; m++) {
+                int root = uf_find(cl_uf_parent, m);
+                int comp_cnt = 0, ci, m0;
+                int cmin_x = 0, cmax_x = 0, cmin_y = 0, cmax_y = 0;
+                int sum_tw = 0, sum_th = 0, cw, ch, eff_s, is_subrect;
+                double sum_dx = 0.0, sum_dy = 0.0, comp_gx, comp_gy, base_x, base_y;
 
-                        rc->list = list;
-                        rc->first_tri = i;
-                        rc->tri_count = last_tri - i;
-                        rc->state = first.state;
-                        /* Emit quad with 1-texel outer pad margin so upscaled silhouettes don't clip */
-                        rc->x0 = (float)(ref_x0 + (min_ix - 1) * gx);
-                        rc->y0 = (float)(ref_y0 + (min_iy - 1) * gy);
-                        rc->x1 = (float)(ref_x0 + (max_ix + 1) * gx);
-                        rc->y1 = (float)(ref_y0 + (max_iy + 1) * gy);
-                        rc->u0 = 1.0f / (float)cw;
-                        rc->v0 = 1.0f / (float)ch;
-                        rc->u1 = (float)(cw - 1) / (float)cw;
-                        rc->v1 = (float)(ch - 1) / (float)ch;
-                        rc->z = first.z;
-                        rc->base = first.base;
-                        rc->offset = first.offset;
-                        rc->orig_w = cw;
-                        rc->orig_h = ch;
-                        rc->tex_w = cw * eff_s;
-                        rc->tex_h = ch * eff_s;
-                        rc->eff_scale = eff_s;
+                if (cl_comp_done[root]) {
+                    continue;
+                }
+                cl_comp_done[root] = 1;
+                if (nclusters >= MAX_CLUSTERS) {
+                    break;
+                }
 
-                        pc->cw = cw;
-                        pc->ch = ch;
-                        pc->eff_scale = eff_s;
-                        pc->hash = h;
-                        pc->src_tex = NULL;
-
-                        cached = find_cached_cluster(h, cw, ch, mode, eff_s);
-                        if (cached != NULL) {
-                            rc->tex = cached->tex;
-                            pc->is_cached = 1;
+                for (ci = m; ci < rcount; ci++) {
+                    if (uf_find(cl_uf_parent, ci) == root) {
+                        int x0i = cl_rel_x[ci], y0i = cl_rel_y[ci];
+                        int x1i = x0i + cl_qlist[ci].tw, y1i = y0i + cl_qlist[ci].th;
+                        if (comp_cnt == 0) {
+                            cmin_x = x0i; cmax_x = x1i;
+                            cmin_y = y0i; cmax_y = y1i;
                         } else {
-                            rc->tex = NULL;
-                            pc->is_cached = 0;
+                            if (x0i < cmin_x) cmin_x = x0i;
+                            if (x1i > cmax_x) cmax_x = x1i;
+                            if (y0i < cmin_y) cmin_y = y0i;
+                            if (y1i > cmax_y) cmax_y = y1i;
                         }
+                        sum_dx += (double)cl_qlist[ci].x1 - (double)cl_qlist[ci].x0;
+                        sum_dy += (double)cl_qlist[ci].y1 - (double)cl_qlist[ci].y0;
+                        sum_tw += cl_qlist[ci].tw;
+                        sum_th += cl_qlist[ci].th;
+                        cl_comp_idx[comp_cnt++] = ci;
+                    }
+                }
 
-                        for (ti = i; ti < last_tri; ti++) {
-                            tri_cluster_map[list][ti] = cidx;
-                        }
-                        i = last_tri;
-                        continue;
+                m0 = cl_comp_idx[0];
+                cw = (cmax_x - cmin_x) + 4;
+                ch = (cmax_y - cmin_y) + 4;
+                if (cw > MAX_CLUSTER_SRC || ch > MAX_CLUSTER_SRC) {
+                    continue;
+                }
+
+                is_subrect = (comp_cnt == 1) &&
+                             (cl_qlist[m0].tw < cl_qlist[m0].tex->width || cl_qlist[m0].th < cl_qlist[m0].tex->height);
+                if (!(comp_cnt >= 2 || (is_subrect && mode >= RD_FILTER_XBR))) {
+                    continue;
+                }
+
+                eff_s = (mode == RD_FILTER_BILINEAR || mode == RD_FILTER_CUBIC)
+                            ? 1
+                            : effective_scale_for(cw, ch, mode, scale);
+                if (eff_s <= 0 || nframe_tiles + comp_cnt > MAX_TILES_FRAME) {
+                    continue;
+                }
+
+                comp_gx = sum_tw > 0 ? sum_dx / (double)sum_tw : gx;
+                comp_gy = sum_th > 0 ? sum_dy / (double)sum_th : gy;
+                base_x = (double)cl_qlist[m0].x0 - (double)cl_rel_x[m0] * comp_gx;
+                base_y = (double)cl_qlist[m0].y0 - (double)cl_rel_y[m0] * comp_gy;
+
+                {
+                    int cidx = nclusters++;
+                    int ti;
+                    uint64_t h = 14695981039346656037ull;
+                    uint64_t ch_pair[2] = { (uint64_t)cw, (uint64_t)ch };
+                    RD_CLUSTER* rc = &clusters[cidx];
+                    PENDING_CLUSTER* pc = &pclusters[cidx];
+                    FTEX* cached;
+
+                    h = fnv1a_step(h, ch_pair, sizeof ch_pair);
+                    pc->tile_start = nframe_tiles;
+                    pc->tile_count = comp_cnt;
+                    for (ti = 0; ti < comp_cnt; ti++) {
+                        int idx = cl_comp_idx[ti];
+                        CL_TILE* ct = &frame_tiles[nframe_tiles++];
+                        uint32_t ph = hash_palette(cl_qlist[idx].tex->format, cl_qlist[idx].palette);
+                        struct {
+                            uintptr_t fallback_ptr;
+                            uint32_t ser, ph;
+                            uint16_t fmt, tw_tex, th_tex, corner;
+                            int ix, iy, iw, ih, sx0, sy0, sx_s, sy_s, ta;
+                        } sig;
+                        memset(&sig, 0, sizeof sig);
+                        ct->t = cl_qlist[idx].tex;
+                        ct->palette = (uint16_t)cl_qlist[idx].palette;
+                        ct->tex_alpha = (uint8_t)cl_qlist[idx].tex_alpha;
+                        ct->flip_u = (uint8_t)(cl_qlist[idx].sx_step < 0);
+                        ct->flip_v = (uint8_t)(cl_qlist[idx].sy_step < 0);
+                        ct->z = cl_qlist[idx].z;
+                        ct->ix = cl_rel_x[idx] - cmin_x + 2;
+                        ct->iy = cl_rel_y[idx] - cmin_y + 2;
+                        ct->iw = cl_qlist[idx].tw;
+                        ct->ih = cl_qlist[idx].th;
+                        ct->sx0 = cl_qlist[idx].sx0;
+                        ct->sy0 = cl_qlist[idx].sy0;
+                        ct->sx_step = cl_qlist[idx].sx_step;
+                        ct->sy_step = cl_qlist[idx].sy_step;
+                        sig.fallback_ptr = ct->t->serial == 0 ? (uintptr_t)ct->t : 0;
+                        sig.ser = ct->t->serial;
+                        sig.ph = ph;
+                        sig.fmt = (uint16_t)ct->t->format;
+                        sig.tw_tex = (uint16_t)ct->t->width;
+                        sig.th_tex = (uint16_t)ct->t->height;
+                        sig.corner = (uint16_t)ct->t->corner;
+                        sig.ix = ct->ix; sig.iy = ct->iy; sig.iw = ct->iw; sig.ih = ct->ih;
+                        sig.sx0 = ct->sx0; sig.sy0 = ct->sy0; sig.sx_s = ct->sx_step; sig.sy_s = ct->sy_step;
+                        sig.ta = ct->tex_alpha;
+                        h = fnv1a_step(h, &sig, sizeof sig);
+                    }
+
+                    rc->list = list;
+                    rc->first_tri = cl_tri_idx[m0];
+                    rc->tri_count = comp_cnt * 2;
+                    rc->state = cl_qlist[m0].state;
+                    /* Emit quad with 1-texel outer pad margin so upscaled silhouettes don't clip */
+                    rc->x0 = (float)(base_x + (double)(cmin_x - 1) * comp_gx);
+                    rc->y0 = (float)(base_y + (double)(cmin_y - 1) * comp_gy);
+                    rc->x1 = (float)(base_x + (double)(cmax_x + 1) * comp_gx);
+                    rc->y1 = (float)(base_y + (double)(cmax_y + 1) * comp_gy);
+                    rc->u0 = 1.0f / (float)cw;
+                    rc->v0 = 1.0f / (float)ch;
+                    rc->u1 = (float)(cw - 1) / (float)cw;
+                    rc->v1 = (float)(ch - 1) / (float)ch;
+                    rc->z = cl_qlist[m0].z;
+                    rc->base = cl_qlist[m0].base;
+                    rc->offset = cl_qlist[m0].offset;
+                    rc->orig_w = cw;
+                    rc->orig_h = ch;
+                    rc->tex_w = cw * eff_s;
+                    rc->tex_h = ch * eff_s;
+                    rc->eff_scale = eff_s;
+
+                    pc->cw = cw;
+                    pc->ch = ch;
+                    pc->eff_scale = eff_s;
+                    pc->hash = h;
+                    pc->src_tex = NULL;
+
+                    cached = find_cached_cluster(h, cw, ch, mode, eff_s);
+                    if (cached != NULL) {
+                        rc->tex = cached->tex;
+                        pc->is_cached = 1;
+                    } else {
+                        rc->tex = NULL;
+                        pc->is_cached = 0;
+                    }
+
+                    for (ti = 0; ti < comp_cnt; ti++) {
+                        int tri_i = cl_tri_idx[cl_comp_idx[ti]];
+                        tri_cluster_map[list][tri_i] = cidx;
+                        tri_cluster_map[list][tri_i + 1] = cidx;
                     }
                 }
             }
