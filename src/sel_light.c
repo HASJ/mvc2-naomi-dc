@@ -329,7 +329,9 @@ static void sel_light_in( PLAYER_WORK *ew )
 	case 0:
 		ew->routine_1 ++ ;
 		sel_halo_set( ew, 0 ) ;
+#ifndef HOST_PORT	/* the ring round the section marks the choice; no "TYPE" word beside it, as the plates name the moves */
 		sel_mark_make( ew ) ;
+#endif
 		sel_nop( ew ) ;
 	case 1:
 		ew->scale.y += 0.1f ;
