@@ -169,6 +169,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - Zangief's Mech mode
   - Colossus's Armored mode
   - Spiral's install hyper
+  - and more
 - [] Simulated input delay, matching the ping tiers
 - [] Online co-op training in private lobbies
 - [-] Combo trials, lessons and missions
