@@ -321,6 +321,9 @@ void sel_label_uv( PLAYER_WORK *w, Sint16 tmpl, Sint32 step )
 		sel_label_make( cell, w->type & 1, w->sub_type % 3, w->pl_type, step ) ;
 		sel_label_key[cell] = key ;
 		nlSetCommonTextureOffset( SEL_LABEL_TEX ) ;
+		/* freed first: the cells are drawn into the same texels, so a second load of them in the same
+		   frame (a side's three pillars appear together) would otherwise be taken for the first */
+		if( sel_label_loaded ) nlSpriteFreeTexture( sel_label_thd, 0 ) ;
 		nlSpriteLoadTextureOnce( sel_label_thd, 0, 0 ) ;
 		nlSetCommonTextureOffset( 0 ) ;
 		sel_label_loaded = 1 ;
