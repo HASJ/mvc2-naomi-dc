@@ -51,7 +51,7 @@ static const struct {
     { '~', { 0x00, 0x00, 0x0C, 0x15, 0x06, 0x00, 0x00 } }, { '$', { 0x04, 0x0F, 0x14, 0x0E, 0x05, 0x1E, 0x04 } },
 };
 
-enum { SCALE = 2, CW = 6 * SCALE, CH = 9 * SCALE, LEFT = 32, TOP = 16 };
+enum { SCALE = 2, CW = 6 * SCALE, CH = 15, LEFT = 32, TOP = 6 };
 
 #define WHITE 0xFFFFFFFFu
 #define YELLOW 0xFFFFE040u
@@ -109,7 +109,20 @@ static const char* const labels[ACTIONS] = {
     "DASH", "SUPER JUMP",
 };
 
-enum { ROW_RENDERER = ACTIONS, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_DEFAULTS, ROW_DONE, ROWS };
+enum {
+    ROW_RENDERER = ACTIONS,
+    ROW_PICTURE,
+    ROW_SPRITES,
+    ROW_HUD,
+    ROW_ASPECT,
+    ROW_TEX_FILTER,
+    ROW_FILTER_TARGET,
+    ROW_FILTER_SCALE,
+    ROW_ANISO,
+    ROW_DEFAULTS,
+    ROW_DONE,
+    ROWS
+};
 
 static int row_line(int a) {
     return 2 + a;
@@ -127,6 +140,7 @@ static const struct {
     const char *name, *resolution, *aa;
 } gpu_pictures[] = {
     { "auto", "auto", "1" }, { "auto, aa 2x", "auto", "2" }, { "auto, aa 3x", "auto", "3" }, { "auto, aa 4x", "auto", "4" },
+    { "1080p (2.25x)", "2.25", "1" }, { "1440p (3x)", "3", "1" }, { "4k (4.5x)", "4.5", "1" },
     { "2688 by 2016", "4.2", "1" }, { "the arcade's 640 by 480", "1", "1" },
 };
 enum { GPU_PICTURES = sizeof gpu_pictures / sizeof gpu_pictures[0] };
@@ -223,6 +237,43 @@ static void change_renderer(void) {
 #endif
 }
 
+static const char* const aspect_modes[] = { "4:3", "16:9" };
+enum { ASPECT_MODES = sizeof aspect_modes / sizeof aspect_modes[0] };
+
+static const char* const tex_filter_modes[] = { "off", "bilinear", "cubic", "xbr", "nnedi3", "artcnn" };
+enum { TEX_FILTER_MODES = sizeof tex_filter_modes / sizeof tex_filter_modes[0] };
+
+static const char* const ftarget_modes[] = { "all", "sprites", "3d" };
+enum { FTARGET_MODES = sizeof ftarget_modes / sizeof ftarget_modes[0] };
+
+static const char* const fscale_modes[] = { "2", "4" };
+enum { FSCALE_MODES = sizeof fscale_modes / sizeof fscale_modes[0] };
+
+static const char* const aniso_modes[] = { "on", "off" };
+enum { ANISO_MODES = sizeof aniso_modes / sizeof aniso_modes[0] };
+
+static int find_mode(const char* key, const char* def, const char* const* list, int n) {
+    const char* v = config_get(key);
+    int i;
+    if (v == NULL) {
+        v = def;
+    }
+    for (i = 0; i < n; i++) {
+        if (strcmp(v, list[i]) == 0) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+static void cycle_mode(const char* key, const char* def, const char* const* list, int n, int way) {
+    int now = (find_mode(key, def, list, n) + way + n) % n;
+    config_set(key, list[now]);
+#ifdef MVC2_SDL3
+    view_settings();
+#endif
+}
+
 static const char* setting(int a, char* buf, size_t size) {
     size_t i;
     if (a == ROW_RENDERER) {
@@ -232,6 +283,21 @@ static const char* setting(int a, char* buf, size_t size) {
         snprintf(buf, size, "%s%s", sprite_modes[sprites()], renderer_gpu() ? "" : "  (GPU ONLY)");
     } else if (a == ROW_HUD) {
         snprintf(buf, size, "%s%s", hud(), renderer_gpu() ? "" : "  (GPU ONLY)");
+    } else if (a == ROW_ASPECT) {
+        snprintf(buf, size, "%s%s", aspect_modes[find_mode("aspect", "4:3", aspect_modes, ASPECT_MODES)],
+                 renderer_gpu() ? "" : "  (GPU ONLY)");
+    } else if (a == ROW_TEX_FILTER) {
+        snprintf(buf, size, "%s%s", tex_filter_modes[find_mode("tex_filter", "off", tex_filter_modes, TEX_FILTER_MODES)],
+                 renderer_gpu() ? "" : "  (GPU ONLY)");
+    } else if (a == ROW_FILTER_TARGET) {
+        snprintf(buf, size, "%s%s", ftarget_modes[find_mode("filter_target", "all", ftarget_modes, FTARGET_MODES)],
+                 renderer_gpu() ? "" : "  (GPU ONLY)");
+    } else if (a == ROW_FILTER_SCALE) {
+        snprintf(buf, size, "%sx%s", fscale_modes[find_mode("filter_scale", "2", fscale_modes, FSCALE_MODES)],
+                 renderer_gpu() ? "" : "  (GPU ONLY)");
+    } else if (a == ROW_ANISO) {
+        snprintf(buf, size, "%s%s", aniso_modes[find_mode("aniso", "on", aniso_modes, ANISO_MODES)],
+                 renderer_gpu() ? "" : "  (GPU ONLY)");
     } else if (renderer_gpu()) {
         int i = gpu_picture();
         snprintf(buf, size, "%s", i >= 0 ? gpu_pictures[i].name : "as mvc2.cfg sets it");
@@ -294,16 +360,19 @@ void menu_draw(uint32_t* frame, int w, int h) {
             draw_text(0, row_line(a), "DONE", color);
             continue;
         }
-        if (a == ROW_RENDERER || a == ROW_PICTURE || a == ROW_SPRITES || a == ROW_HUD) {
-            draw_text(0, row_line(a),
-                      a == ROW_RENDERER ? "RENDERER" : a == ROW_PICTURE ? "PICTURE" : a == ROW_SPRITES ? "SPRITES" : "HUD", color);
+        if (a >= ROW_RENDERER && a <= ROW_ANISO) {
+            static const char* const opt_names[] = {
+                "RENDERER", "PICTURE", "SPRITES", "HUD",
+                "ASPECT", "TEX FILTER", "FILTER TARGET", "FILTER SCALE", "3D ANISO"
+            };
+            draw_text(0, row_line(a), opt_names[a - ROW_RENDERER], color);
             snprintf(line, sizeof line, "< %s >", setting(a, one, sizeof one));
-            draw_text(13, row_line(a), line, color);
+            draw_text(15, row_line(a), line, color);
             continue;
         }
         draw_text(0, row_line(a), labels[a], color);
         if (waiting && a == row) {
-            draw_text(13, row_line(a), "PRESS A KEY OR BUTTON (ESC: NO CHANGE)", YELLOW);
+            draw_text(15, row_line(a), "PRESS A KEY OR BUTTON (ESC: NO CHANGE)", YELLOW);
             continue;
         }
         n = 0;
@@ -312,7 +381,7 @@ void menu_draw(uint32_t* frame, int w, int h) {
             n += snprintf(line + n, sizeof line - n, "%s%s", i > 0 ? ", " : "",
                           shown(&bindings[player][a][i], one, sizeof one));
         }
-        draw_text(13, row_line(a), n > 0 ? line : "-", color);
+        draw_text(15, row_line(a), n > 0 ? line : "-", color);
     }
     draw_text(0, row_line(ROWS), "UP/DOWN CHOOSE   LEFT/RIGHT PLAYER OR SETTING", GREY);
     draw_text(0, row_line(ROWS) + 1, "ENTER/A SET   DEL/X DEFAULT   ESC/B DONE", GREY);
@@ -342,6 +411,16 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         change_sprites(left ? -1 : 1);
     } else if ((left || right || enter) && row == ROW_HUD) {
         change_hud(left ? -1 : 1);
+    } else if ((left || right || enter) && row == ROW_ASPECT) {
+        cycle_mode("aspect", "4:3", aspect_modes, ASPECT_MODES, left ? -1 : 1);
+    } else if ((left || right || enter) && row == ROW_TEX_FILTER) {
+        cycle_mode("tex_filter", "off", tex_filter_modes, TEX_FILTER_MODES, left ? -1 : 1);
+    } else if ((left || right || enter) && row == ROW_FILTER_TARGET) {
+        cycle_mode("filter_target", "all", ftarget_modes, FTARGET_MODES, left ? -1 : 1);
+    } else if ((left || right || enter) && row == ROW_FILTER_SCALE) {
+        cycle_mode("filter_scale", "2", fscale_modes, FSCALE_MODES, left ? -1 : 1);
+    } else if ((left || right || enter) && row == ROW_ANISO) {
+        cycle_mode("aniso", "on", aniso_modes, ANISO_MODES, left ? -1 : 1);
     } else if ((left || right || enter) && row == ROW_RENDERER) {
         change_renderer();
     } else if (enter && row == ROW_PICTURE) {

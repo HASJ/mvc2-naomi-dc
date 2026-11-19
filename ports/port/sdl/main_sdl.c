@@ -298,18 +298,35 @@ static SDL_GPUTexture* gpu_wrapped;     /* gpu_screen's */
 static int gpu_wrapped_w, gpu_wrapped_h;
 static int gpu_one_to_one;  /* the frame shown pixel for pixel, in the middle of the window */
 
-/* the GPU's picture settings from mvc2.cfg: resolution (auto or 1 to 12, 4.2 say), aa (1 to 4), sprites, hud */
+/* the GPU's picture settings from mvc2.cfg (overridden by MVC2_* env vars) */
 static float view_res;
 static int view_aa = 1, view_sprites = RD_SPRITES_SHARP, view_hud = RD_HUD_ARCADE, view_grid;
+static int view_aspect = RD_ASPECT_4_3, view_tex_filter = RD_FILTER_OFF;
+static int view_filter_target = RD_FTARGET_ALL, view_filter_scale = 2, view_aniso = 1;
 static const char* const sprite_names[] = { "arcade", "sharp", "pixel", "smooth", "texel" };
 static const char* const hud_names[] = { "sharp", "smooth", "arcade" };
+static const char* const aspect_names[] = { "4:3", "16:9" };
+static const char* const filter_names[] = { "off", "bilinear", "cubic", "xbr", "nnedi3", "artcnn" };
+static const char* const ftarget_names[] = { "all", "sprites", "3d" };
+
+static const char* cfg_or_env(const char* env, const char* key) {
+    const char* e = env != NULL ? getenv(env) : NULL;
+    return (e != NULL && e[0] != 0) ? e : config_get(key);
+}
+
+static void set_scaling(void);
 
 void view_settings(void) {
-    const char* r = config_get("resolution");
-    const char* a = config_get("aa");
-    const char* sp = config_get("sprites");
-    const char* hud = config_get("hud");
-    const char* grid = config_get("texel_grid");
+    const char* r = cfg_or_env("MVC2_RESOLUTION", "resolution");
+    const char* a = cfg_or_env("MVC2_AA", "aa");
+    const char* sp = cfg_or_env("MVC2_SPRITES", "sprites");
+    const char* hud = cfg_or_env("MVC2_HUD", "hud");
+    const char* grid = cfg_or_env("MVC2_TEXEL_GRID", "texel_grid");
+    const char* asp = cfg_or_env("MVC2_ASPECT", "aspect");
+    const char* fil = cfg_or_env("MVC2_TEX_FILTER", "tex_filter");
+    const char* ftg = cfg_or_env("MVC2_FILTER_TARGET", "filter_target");
+    const char* fsc = cfg_or_env("MVC2_FILTER_SCALE", "filter_scale");
+    const char* ani = cfg_or_env("MVC2_ANISO", "aniso");
     int i;
     view_res = r != NULL && atof(r) >= 1 ? (float)atof(r) : 0;
     view_aa = a != NULL && atoi(a) > 0 ? atoi(a) : 1;
@@ -326,6 +343,29 @@ void view_settings(void) {
         if (hud != NULL && strcmp(hud, hud_names[i]) == 0) {
             view_hud = i;
         }
+    }
+    view_aspect = RD_ASPECT_4_3;
+    for (i = 0; i < (int)(sizeof aspect_names / sizeof aspect_names[0]); i++) {
+        if (asp != NULL && strcmp(asp, aspect_names[i]) == 0) {
+            view_aspect = i;
+        }
+    }
+    view_tex_filter = RD_FILTER_OFF;
+    for (i = 0; i < (int)(sizeof filter_names / sizeof filter_names[0]); i++) {
+        if (fil != NULL && strcmp(fil, filter_names[i]) == 0) {
+            view_tex_filter = i;
+        }
+    }
+    view_filter_target = RD_FTARGET_ALL;
+    for (i = 0; i < (int)(sizeof ftarget_names / sizeof ftarget_names[0]); i++) {
+        if (ftg != NULL && strcmp(ftg, ftarget_names[i]) == 0) {
+            view_filter_target = i;
+        }
+    }
+    view_filter_scale = (fsc != NULL && atoi(fsc) >= 4) ? 4 : 2;
+    view_aniso = ani == NULL || (strcmp(ani, "off") != 0 && strcmp(ani, "0") != 0);
+    if (renderer != NULL) {
+        set_scaling();
     }
 }
 
@@ -347,7 +387,7 @@ static SDL_Texture* gpu_frame(void) {
     }
     view_size(&w, &h);
     gpu_one_to_one = 0;
-    if (view_sprites == RD_SPRITES_TEXEL && scaling == 1) {
+    if (view_aspect == RD_ASPECT_4_3 && view_sprites == RD_SPRITES_TEXEL && scaling == 1) {
         /* texel sprites in whole pixels: 2688 by 2016 when it fits, 7 by 9 to a character's pixel, else the largest
            whole multiple of 640 by 480; each shown pixel for pixel */
         int ow, oh, fw, fh;
@@ -367,6 +407,9 @@ static SDL_Texture* gpu_frame(void) {
     }
     rd_gpu_hud(view_hud);
     rd_gpu_texel_grid(view_grid);
+    rd_gpu_aspect(view_aspect);
+    rd_gpu_filter(view_tex_filter, view_filter_target, view_filter_scale);
+    rd_gpu_aniso(view_aniso);
     t = rd_gpu_end_frame(cmd);
     rd_gpu_submit(cmd);
     rd_gpu_frame_size(&w, &h);
@@ -447,6 +490,9 @@ static void show(SDL_Texture* t) {
         r.w = (float)t->w, r.h = (float)t->h, r.x = (float)((ow - t->w) / 2), r.y = (float)((oh - t->h) / 2);
         SDL_RenderTexture(renderer, t, NULL, &r);
         set_scaling();
+    } else if (gpu && view_aspect == RD_ASPECT_16_9 && t == screen) {
+        SDL_FRect r = { 120.0f, 0.0f, 720.0f, 540.0f };
+        SDL_RenderTexture(renderer, t, NULL, &r);
     } else
 #endif
     SDL_RenderTexture(renderer, t, NULL, NULL);
@@ -464,6 +510,11 @@ static void show(SDL_Texture* t) {
             memset(hud_buf, 0, sizeof hud_buf);
             net_ui_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
             SDL_UpdateTexture(hud_tex, NULL, hud_buf, RD_WIDTH * 4);
+#ifdef MVC2_SDL3
+            if (gpu && view_aspect == RD_ASPECT_16_9) {
+                render_at(renderer, hud_tex, 120, 0, 720, 540);
+            } else
+#endif
             render_at(renderer, hud_tex, 0, 0, RD_WIDTH, RD_HEIGHT);
         }
     }
@@ -533,9 +584,11 @@ static void set_scaling(void) {
     static const SDL_RendererLogicalPresentation mode[] = { SDL_LOGICAL_PRESENTATION_LETTERBOX,
                                                            SDL_LOGICAL_PRESENTATION_INTEGER_SCALE,
                                                            SDL_LOGICAL_PRESENTATION_STRETCH };
+    int lw = (gpu && view_aspect == RD_ASPECT_16_9) ? 960 : RD_WIDTH;
+    int lh = (gpu && view_aspect == RD_ASPECT_16_9) ? 540 : RD_HEIGHT;
     SDL_GetCurrentRenderOutputSize(renderer, &w, &h);
-    small = w < RD_WIDTH || h < RD_HEIGHT;
-    SDL_SetRenderLogicalPresentation(renderer, RD_WIDTH, RD_HEIGHT, mode[scaling == 1 && small ? 0 : scaling]);
+    small = w < lw || h < lh;
+    SDL_SetRenderLogicalPresentation(renderer, lw, lh, mode[scaling == 1 && small ? 0 : scaling]);
 #else
     SDL_GetRendererOutputSize(renderer, &w, &h);
     small = w < RD_WIDTH || h < RD_HEIGHT;
@@ -544,11 +597,24 @@ static void set_scaling(void) {
 #endif
 }
 
-/* the largest whole multiple of 640 by 480 in nine tenths of the desktop */
+/* the largest whole multiple of 640 by 480 (or 16:9 preset) in nine tenths of the desktop */
 static void first_size(int* w, int* h) {
     SDL_Rect r;
     int k = 2;
 #ifdef MVC2_SDL3
+    if (view_aspect == RD_ASPECT_16_9 && SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &r)) {
+        int max_w = r.w * 9 / 10, max_h = r.h * 9 / 10;
+        if (1920 <= max_w && 1080 <= max_h) {
+            *w = 1920, *h = 1080;
+            return;
+        }
+        if (1280 <= max_w && 720 <= max_h) {
+            *w = 1280, *h = 720;
+            return;
+        }
+        *w = 960, *h = 540;
+        return;
+    }
     if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &r)) {
 #else
     if (SDL_GetDisplayUsableBounds(0, &r) == 0) {
@@ -562,10 +628,17 @@ static void first_size(int* w, int* h) {
 #ifdef MVC2_SDL3
 /* when a step fails, nothing is kept and the software renderer draws */
 static void open_gpu(void) {
-    /* Vulkan first: Direct3D 12 makes each new texture and buffer on its own, and a hyper combo's can stall a
-       frame by 20 ms or more, enough to run the sound dry */
-    static const char* const drivers[] = { "vulkan", NULL };
+    /* Respect SDL_GPU_DRIVER when explicitly requested; otherwise try Vulkan first (D3D12 can stall on hyper combos). */
+    const char* env_drv = getenv("SDL_GPU_DRIVER");
+    const char* drivers[2];
     int i;
+    if (env_drv != NULL && env_drv[0] != 0) {
+        drivers[0] = NULL;
+        drivers[1] = "vulkan";
+    } else {
+        drivers[0] = "vulkan";
+        drivers[1] = NULL;
+    }
     for (i = 0; i < 2; i++) {
         gpu = SDL_CreateGPUDevice(RD_GPU_SHADER_FORMATS | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_SPIRV |
                                       SDL_GPU_SHADERFORMAT_MSL, false, drivers[i]);
@@ -684,21 +757,16 @@ static int open_window(void) {
 #ifdef MVC2_SDL3
     window = SDL_CreateWindow(
         game_title(), w, h,
+#ifdef _WIN32
+        SDL_WINDOW_RESIZABLE | (test_run ? SDL_WINDOW_HIDDEN : 0) |
+#else
         SDL_WINDOW_RESIZABLE | (test_run ? SDL_WINDOW_MINIMIZED : 0) |
+#endif
             (full != NULL && strcmp(full, "yes") == 0 ? SDL_WINDOW_FULLSCREEN : 0));
     if (window == NULL) {
         return 0;
     }
     SDL_SetWindowMinimumSize(window, RD_WIDTH / 2, RD_HEIGHT / 2);
-#ifdef _WIN32
-    if (test_run) {
-        HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window),
-                                                 SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
-        if (hwnd != NULL) {
-            ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
-        }
-    }
-#endif
 #else
     window = SDL_CreateWindow(game_title(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h,
                               SDL_WINDOW_RESIZABLE | (test_run ? SDL_WINDOW_MINIMIZED : 0) |
@@ -713,9 +781,19 @@ static int open_window(void) {
             scaling = i;
         }
     }
-    /* the GPU unless mvc2.cfg says soft; a test run draws by rd_soft.c's rules unless it says gpu */
-    r = config_get("renderer");
-    return make_renderer(r != NULL ? strcmp(r, "soft") != 0 : !test_run);
+    /* the GPU unless mvc2.cfg or MVC2_RENDERER says soft; a test run draws by rd_soft.c's rules unless told gpu */
+    r = cfg_or_env("MVC2_RENDERER", "renderer");
+    i = make_renderer(r != NULL ? strcmp(r, "soft") != 0 : !test_run);
+#if defined(MVC2_SDL3) && defined(_WIN32)
+    if (test_run) {
+        HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window),
+                                                 SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+        if (hwnd != NULL) {
+            ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
+        }
+    }
+#endif
+    return i;
 }
 
 /* 1 when the window took the event */

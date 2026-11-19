@@ -62,7 +62,14 @@ characters keep their pixels (`sprites = sharp`; `smooth` to smooth them, `pixel
 `scale = integer` it is shown pixel for pixel, 2688 by 2016 on a 4K screen; every sprite sits on one grid of the
 characters' pixels, so a character's parts meet with no slivers, or on its own with `texel_grid = object`). The timer, gauges and words keep the
 arcade's own pixels (`hud = arcade`; `smooth` to smooth them, `sharp` to read them as sprites). `aa = 2` (up to 4)
-smooths edges by drawing larger still; `resolution = 1` is the arcade's 640 by 480. F1 sets these too.
+smooths edges by drawing larger still; `resolution = 1` is the arcade's 640 by 480, `2.25` is 1080p, `3` is 1440p, and `4.5` is 4K. F1 sets these too.
+
+On the GPU renderer, `aspect = 16:9` enables Hor+ widescreen (showing extra horizontal stage area without stretching
+characters or menus), `aniso = on` enables 8x anisotropic trilinear filtering and full sub-pixel geometry on 3D stages,
+and `tex_filter` applies post-decode texture filtering (`off`, `bilinear`, `cubic`, `xbr`, `nnedi3`, or `artcnn`)
+controlled by `filter_target` (`all`, `sprites`, `3d`) and `filter_scale` (`2` or `4`), with seamless cluster assembly
+for tiled character sprites. Each setting can also be overridden via environment variables (`MVC2_ASPECT`,
+`MVC2_TEX_FILTER`, `MVC2_FILTER_TARGET`, `MVC2_FILTER_SCALE`, `MVC2_ANISO`, `MVC2_RESOLUTION`, `MVC2_AA`, `MVC2_RENDERER`).
 
 Without a graphics card that can, or with `renderer = soft`, the CPU draws the arcade's 640 by 480
 instead; on a slow PC, `render = half` makes that much faster.
