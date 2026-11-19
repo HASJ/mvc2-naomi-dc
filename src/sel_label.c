@@ -24,6 +24,10 @@ extern int obj_uv_pos_put( VEC3 *v );
 #define SEL_CELL_W_END	211
 #define SEL_CELL_W_MID	256
 #define SEL_CELL_W( slot )	( ( slot ) == 1 ? SEL_CELL_W_MID : SEL_CELL_W_END )
+/* the title, "ASSIST TYPE SELECT" in one line, takes the texture's rows below the six cells */
+#define SEL_TITLE_ROW	( SEL_CELLS * SEL_CELL_H )
+#define SEL_TITLE_H		( SEL_LABEL_H - SEL_TITLE_ROW )
+#define SEL_TITLE_TEXT	"ASSIST TYPE SELECT"
 #define SEL_QUAD_RIM	26.2f		/* where the label quad of an end section stops, at the hexagon's rim */
 #define SEL_QUAD_JOIN	40.0f		/* and where all of them meet their neighbour */
 #define SEL_LABEL_FMT	0x901		/* untwiddled RGB565 */
@@ -38,6 +42,9 @@ static NLthd sel_label_thd[2] = {
 } ;
 static Sint16 sel_label_key[SEL_CELLS] ;	/* what each cell shows: its character and step, plus one; 0 for nothing */
 static Uint8 sel_label_loaded ;
+static Uint8 sel_title_made ;
+static Sint32 sel_rows = SEL_CELL_H ;	/* the rows of what is being drawn: text keeps off their edges */
+static Sint32 sel_ink[3] = { 20, 18, 36 } ;	/* and its colour */
 
 /* each type's colour, by sel_glow_step_tbl's label */
 static const Uint8 sel_type_col[SEL_ICON_TYPES][3] = {
@@ -119,6 +126,7 @@ static Sint32 sel_assist_move( Sint32 type, Sint32 personal )
 /*==============================================================*/
 static Uint16 *sel_texel( Sint32 cell, Sint32 x, Sint32 y )
 {
+	if( cell >= SEL_CELLS ) return &sel_label_texels[( SEL_TITLE_ROW + SEL_TITLE_H - 1 - y ) * SEL_LABEL_W + x] ;	/* the title's */
 	return &sel_label_texels[( cell * SEL_CELL_H + SEL_CELL_H - 1 - y ) * SEL_LABEL_W + x] ;
 }
 
@@ -237,7 +245,7 @@ static void sel_text_draw( Sint32 cell, const char *s, Sint32 n, Sint32 x, Sint3
 			Sint32 v = ( ( dy - y ) * 2 + 1 ) * 128 * 256 / sy - 128 ;	/* the glyph's row, in 256ths, at the texel's centre */
 			Sint32 v0 = v >> 8, fv = v & 255 ;
 
-			if( dy < 3 || dy >= SEL_CELL_H - 3 ) continue ;
+			if( dy < 3 || dy >= sel_rows - 3 ) continue ;
 			for( dx = gx0 ; dx < gx1 ; dx ++ ){
 				Sint32 u = ( ( dx * 256 + 128 ) * 4 - pen ) / 4 * 256 / sx - gl->left * 256 - 128 ;
 				Sint32 u0 = u >> 8, fu = u & 255, a ;
@@ -246,7 +254,7 @@ static void sel_text_draw( Sint32 cell, const char *s, Sint32 n, Sint32 x, Sint3
 				a = ( sel_glyph_at( gl, u0, v0 ) * ( 256 - fu ) + sel_glyph_at( gl, u0 + 1, v0 ) * fu ) * ( 256 - fv )
 				  + ( sel_glyph_at( gl, u0, v0 + 1 ) * ( 256 - fu ) + sel_glyph_at( gl, u0 + 1, v0 + 1 ) * fu ) * fv ;
 				a = a * 17 >> 16 ;
-				sel_blend( sel_texel( cell, dx, dy ), 20, 18, 36, a ) ;
+				sel_blend( sel_texel( cell, dx, dy ), sel_ink[0], sel_ink[1], sel_ink[2], a ) ;
 			}
 		}
 		pen += gl->advance * sx ;
@@ -320,33 +328,39 @@ static void sel_label_make( Sint32 cell, Sint32 side, Sint32 slot, Sint32 type, 
 	else sel_name_draw( cell, name, 10, ix - 6 ) ;
 }
 
-/****************************************************************/
-/*			Before a pillar's label is drawn: its cell made		*/
-/*			for the character, the model's texture coordinates	*/
-/*			set from the template model tmpl to the cell, and	*/
-/*			its texture the labels'								*/
-/****************************************************************/
-void sel_label_uv( PLAYER_WORK *w, Sint16 tmpl, Sint32 step )
+/*==============================================================*/
+/*			The labels' texture sent to the display again		*/
+/*==============================================================*/
+static void sel_label_upload( void )
 {
-	Sint32 slot = w->sub_type % 3 ;
-	Sint32 cell = ( w->type & 1 ) * 3 + slot ;
-	Sint32 cw = SEL_CELL_W( slot ) ;
-	VEC3 pos ;
-	Sint16 key = ( w->pl_type << 4 | step ) + 1 ;
+	nlSetCommonTextureOffset( SEL_LABEL_TEX ) ;
+	/* freed first: the cells are drawn into the same texels, so a second load of them in the same
+	   frame (a side's three pillars appear together) would otherwise be taken for the first */
+	if( sel_label_loaded ) nlSpriteFreeTexture( sel_label_thd, 0 ) ;
+	nlSpriteLoadTextureOnce( sel_label_thd, 0, 0 ) ;
+	nlSetCommonTextureOffset( 0 ) ;
+	sel_label_loaded = 1 ;
+}
+
+/* where a quad's corners are put: x from xl to xr; and, when yz is set, y from yt to yb at z */
+typedef struct SEL_QUAD {
+	Float xl, xr, yt, yb, z ;
+	Sint32 yz ;
+} SEL_QUAD ;
+
+/*==============================================================*/
+/*			A model made over from the template tmpl: its		*/
+/*			corners put at the quad's, its texture coordinates	*/
+/*			set to the rows from row0 on and the first cw		*/
+/*			columns of the labels' texture, and each of its		*/
+/*			materials' texture word that texture				*/
+/*==============================================================*/
+static void sel_quad_map( PLAYER_WORK *w, Sint16 tmpl, Sint32 row0, Sint32 rows, Sint32 cw, const SEL_QUAD *q )
+{
 	Float u, v, u0 = 1.0f, u1 = 0.0f, v0 = 1.0f, v1 = 0.0f ;
+	VEC3 pos ;
 	Uint8 *p ;
 
-	if( sel_label_key[cell] != key || !sel_label_loaded ){
-		sel_label_make( cell, w->type & 1, w->sub_type % 3, w->pl_type, step ) ;
-		sel_label_key[cell] = key ;
-		nlSetCommonTextureOffset( SEL_LABEL_TEX ) ;
-		/* freed first: the cells are drawn into the same texels, so a second load of them in the same
-		   frame (a side's three pillars appear together) would otherwise be taken for the first */
-		if( sel_label_loaded ) nlSpriteFreeTexture( sel_label_thd, 0 ) ;
-		nlSpriteLoadTextureOnce( sel_label_thd, 0, 0 ) ;
-		nlSetCommonTextureOffset( 0 ) ;
-		sel_label_loaded = 1 ;
-	}
 	/* the template's corners, then each point moved into the cell */
 	obj_uv_begin( obj_dm01->obj[tmpl], w->obj ) ;
 	while( obj_uv_next() == 0 ){
@@ -359,14 +373,18 @@ void sel_label_uv( PLAYER_WORK *w, Sint16 tmpl, Sint32 step )
 	if( u1 <= u0 || v1 <= v0 ) return ;
 	obj_uv_begin( obj_dm01->obj[tmpl], w->obj ) ;
 	while( obj_uv_next() == 0 ){
-		/* the quad itself: from the hexagon's rim (at an end) or the join to the join, in the pillar's units */
+		/* the quad itself, in the pillar's units; the template's far corners (z below nought) are its top */
 		obj_uv_pos_get( &pos ) ;
-		if( pos.x < 0.0f ) pos.x = slot == 0 ? -SEL_QUAD_RIM : -SEL_QUAD_JOIN ;
-		else pos.x = slot == 2 ? SEL_QUAD_RIM : SEL_QUAD_JOIN ;
+		if( q->yz ){
+			if( pos.z < 0.0f ) pos.y = q->yt ;
+			else pos.y = q->yb ;
+			pos.z = q->z ;
+		}
+		pos.x = pos.x < 0.0f ? q->xl : q->xr ;
 		obj_uv_pos_put( &pos ) ;
 		obj_uv_get( &u, &v ) ;
 		u = ( 0.5f + ( u - u0 ) / ( u1 - u0 ) * ( cw - 1 ) ) / SEL_LABEL_W ;
-		v = ( cell * SEL_CELL_H + 0.5f + ( v - v0 ) / ( v1 - v0 ) * ( SEL_CELL_H - 1 ) ) / SEL_LABEL_H ;
+		v = ( row0 + 0.5f + ( v - v0 ) / ( v1 - v0 ) * ( rows - 1 ) ) / SEL_LABEL_H ;
 		obj_uv_put( &u, &v ) ;
 	}
 	/* each material's texture word: the labels' texture, untwiddled RGB565 */
@@ -376,6 +394,89 @@ void sel_label_uv( PLAYER_WORK *w, Sint16 tmpl, Sint32 step )
 		tcw = ( tcw & 0x02000000 ) | 1 << 27 | 1 << 26 | SEL_LABEL_TEX ;
 		*( Uint32 * )( p + 12 ) = tcw ;
 	}
+}
+
+/****************************************************************/
+/*			Before a pillar's label is drawn: its cell made		*/
+/*			for the character, the model's texture coordinates	*/
+/*			set from the template model tmpl to the cell, and	*/
+/*			its texture the labels'								*/
+/****************************************************************/
+void sel_label_uv( PLAYER_WORK *w, Sint16 tmpl, Sint32 step )
+{
+	Sint32 slot = w->sub_type % 3 ;
+	Sint32 cell = ( w->type & 1 ) * 3 + slot ;
+	Sint16 key = ( w->pl_type << 4 | step ) + 1 ;
+	SEL_QUAD q ;
+
+	if( sel_label_key[cell] != key || !sel_label_loaded ){
+		sel_label_make( cell, w->type & 1, slot, w->pl_type, step ) ;
+		sel_label_key[cell] = key ;
+		sel_label_upload() ;
+	}
+	/* from the hexagon's rim (at an end) or the join to the join */
+	q.xl = slot == 0 ? -SEL_QUAD_RIM : -SEL_QUAD_JOIN ;
+	q.xr = slot == 2 ? SEL_QUAD_RIM : SEL_QUAD_JOIN ;
+	q.yz = 0 ;
+	sel_quad_map( w, tmpl, cell * SEL_CELL_H, SEL_CELL_H, SEL_CELL_W( slot ), &q ) ;
+}
+
+/*==============================================================*/
+/*			The title's strip: dark blue with a light rim, the	*/
+/*			words in white, in the middle						*/
+/*==============================================================*/
+static void sel_title_draw( void )
+{
+	const char *s = SEL_TITLE_TEXT ;
+	Sint32 len = 0, x, y, r, g, b, sx, sy, w0, room ;
+
+	while( s[len] ) len ++ ;
+	for( y = 0 ; y < SEL_TITLE_H ; y ++ ){
+		for( x = 0 ; x < SEL_LABEL_W ; x ++ ){
+			r = 20 - y / 2 ;
+			g = 36 - y ;
+			b = 130 - y * 2 ;
+			if( x < 2 || y < 2 || x >= SEL_LABEL_W - 2 || y >= SEL_TITLE_H - 2 ){
+				r = 130 ; g = 170 ; b = 255 ;
+			}
+			*sel_texel( SEL_CELLS, x, y ) = RGB565( r, g, b ) ;
+		}
+	}
+	sel_rows = SEL_TITLE_H ;
+	sel_ink[0] = 240 ; sel_ink[1] = 244 ; sel_ink[2] = 255 ;
+	sy = ( SEL_TITLE_H - 8 ) * 256 / SEL_FONT_H ;
+	w0 = sel_text_w( s, len ) ;
+	room = ( SEL_LABEL_W - 20 ) * 4 ;
+	sx = sy ;
+	if( ( w0 * sx >> 8 ) > room ) sx = room * 256 / w0 ;
+	sel_text_draw( SEL_CELLS, s, len, ( SEL_LABEL_W * 4 - ( w0 * sx >> 8 ) ) / 8, ( SEL_TITLE_H - ( SEL_FONT_H * sy >> 8 ) ) / 2, sx, sy, 0, SEL_LABEL_W ) ;
+	sel_rows = SEL_CELL_H ;
+	sel_ink[0] = 20 ; sel_ink[1] = 18 ; sel_ink[2] = 36 ;
+}
+
+/****************************************************************/
+/*			Before the title is drawn: a quad laid on the		*/
+/*			front of the row's coloured base, across the		*/
+/*			middle pillar and a half-width either side of it	*/
+/****************************************************************/
+void sel_title_uv( PLAYER_WORK *w )
+{
+	SEL_QUAD q ;
+	Sint16 tmpl = Sys->cpu_level_type ? 109 : 103 ;
+
+	if( !sel_title_made ){
+		sel_title_draw() ;
+		sel_title_made = 1 ;
+		if( sel_label_loaded ) sel_label_upload() ;
+	}
+	if( !sel_label_loaded ) sel_label_upload() ;
+	q.xl = -70.0f ;
+	q.xr = 70.0f ;
+	q.yt = 37.0f ;
+	q.yb = 3.0f ;
+	q.z = 12.3f ;
+	q.yz = 1 ;
+	sel_quad_map( w, tmpl, SEL_TITLE_ROW, SEL_TITLE_H, SEL_LABEL_W, &q ) ;
 }
 
 /****************************************************************/

@@ -34,6 +34,9 @@ void sel_door_follow_set( PLAYER_WORK *pl_w, Uint8 flag )
 	ew->sub_type = pl_w->sub_type ;
 	ew->dir = flag ;
 	ew->obj = obj_dm01->obj[pl_w->type + 110] ;
+#ifdef HOST_PORT
+	if( !flag ) ew->obj = 0 ;	/* the title is one line across the plates' base instead (sel_title_set) */
+#endif
 	ew->pos = pl_w->pos ;
 	ew->rot[0] = pl_w->rot[0] ;
 	ew->rot[1] = pl_w->rot[1] ;
@@ -96,6 +99,8 @@ extern void obj_func_set( PLAYER_WORK *w, void ( *func )( PLAYER_WORK *w ) );
 static void sel_light_set( PLAYER_WORK *pl_w );
 extern void sel_label_uv( PLAYER_WORK *w, Sint16 tmpl, Sint32 step );
 extern void sel_label_reset( void );
+extern void sel_title_uv( PLAYER_WORK *w );
+static void sel_title_set( PLAYER_WORK *pl_w );
 
 /*==============================================================*/
 /*			A pillar's chamfers at the joins to its				*/
@@ -125,6 +130,7 @@ void sel_light_make( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 	PLAYER_WORK *tw = pl_w->ef_w ;
+	PLAYER_WORK *mid = 0 ;
 	Sint16 i ;
 
 #ifdef HOST_PORT
@@ -151,7 +157,37 @@ void sel_light_make( PLAYER_WORK *pl_w )
 		ew->scale.y = 0.01f ;
 		ew->scale.z = 1.0f ;
 		sel_light_set( ew ) ;
+		if( i == 1 ) mid = ew ;
 	}
+	if( mid ) sel_title_set( mid ) ;
+}
+
+/*==============================================================*/
+/*			The title, in one line across the row's base: a		*/
+/*			glow of the middle pillar's, so it goes as it goes	*/
+/*==============================================================*/
+static void sel_title_set( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *ew ;
+
+	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	ew->master_w = pl_w ;
+	ew->base_mtx = pl_w->base_mtx ;
+	ew->ef_w = pl_w->ef_w ;
+	ew->disp_flag = 1 ;
+	ew->work_func = sel_flare_main ;
+	ew->type = pl_w->type ;
+	ew->sub_type = pl_w->sub_type ;
+	ew->pl_type = pl_w->pl_type ;
+	if( Sys->cpu_level_type ) ew->obj = obj_dm01->obj[108] ;
+	else ew->obj = obj_dm01->obj[102] ;
+	ew->pos = pl_w->pos ;
+	ew->rot[0] = 0x2000 ;
+	ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_SCALE | OBJ_BRIGHT ;
+	ew->scale.x = SEL_ROW_SX ;
+	ew->scale.y = 0.01f ;
+	ew->scale.z = 1.0f ;
+	obj_func_set( ew, sel_title_uv ) ;
 }
 
 /*==============================================================*/
