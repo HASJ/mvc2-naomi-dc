@@ -11,6 +11,7 @@
 
 #include "rd.h"
 #include "rd_gpu.h"
+#include "rd_gpu_filter.h"
 #include "rd_gpu_shaders.h"
 #include "rd_list.h"
 
@@ -40,6 +41,10 @@ typedef struct {
     float mip_bias;
     int32_t mode;
     int32_t blend;
+    int32_t tex_filter;
+    float tex_off_x;
+    float tex_off_y;
+    float tex_uv_scale;
 } DRAW;
 
 typedef struct {
@@ -49,7 +54,16 @@ typedef struct {
     uint32_t zero;          /* 0, unknown to the shader compiler, so it can't regroup the sums */
     float inv_scale;
     int32_t sprite_mode;
+    float view_x0;
+    int32_t aniso_3d;
+    float frame_pad[2];
 } FRAMEU;
+
+typedef struct {
+    float view_x0;
+    float inv_half_w;
+    float pad[2];
+} VIEWU;
 
 enum {
     F_TEX = 1, F_PAL = 2, F_BILINEAR = 4, F_TEX_ALPHA = 8, F_USE_ALPHA = 16, F_OFFSET = 32,
@@ -63,8 +77,13 @@ enum { P_BACKGROUND, P_OPAQUE, P_PUNCH, P_KEY, P_PEEL, P_INVERT };
 
 /* a run of triangles of one state */
 typedef struct {
-    int first, count, state;
+    int first, count, state, cluster_idx;
 } BATCH;
+
+typedef struct {
+    SDL_GPUTexture* tex;
+    int w, h, eff_scale;
+} STATE_UP;
 
 typedef struct {
     const RD_TEXTURE* t;
@@ -87,6 +106,7 @@ typedef struct {
 static SDL_GPUDevice* dev;
 static SDL_GPUShader *vs, *ps;
 static SDL_GPUSampler* point;
+static SDL_GPUSampler* aniso_samplers[3][3];
 static SDL_GPUTexture *frame_tex[2], *depth_tex, *key_q[2], *key_o[2], *pal_tex, *dummy_rgba, *dummy_r32;
 static SDL_GPUGraphicsPipeline* pipes[6][8][8][2];
 static SDL_GPUBuffer* vbuf;
@@ -105,12 +125,19 @@ static int exact_edges;     /* rd_soft.c's own edges (rd_gpu.hlsl's EXACT_EDGES)
 static int layers_env;      /* MVC2_GPULAYERS */
 static int fog_on;
 static SDL_GPUTexture* state_tex[RD_MAX_STATES];
+static STATE_UP state_up[RD_MAX_STATES];
 
 /* rd_gpu_view's: the frame drawn at scale times the game's size (frame_w by frame_h), then filtered to out_w by out_h
    (0: not) */
 static float want_scale = 1;
 static int want_sprites, want_w, want_h;
+static int want_aspect = RD_ASPECT_4_3, cur_aspect = RD_ASPECT_4_3;
+static int want_filter = RD_FILTER_OFF, cur_filter = RD_FILTER_OFF;
+static int want_ftarget = RD_FTARGET_ALL, cur_ftarget = RD_FTARGET_ALL;
+static int want_fscale = 2, cur_fscale = 2;
+static int want_aniso = 1, cur_aniso = 1;
 static float scale = 1;     /* the targets as made */
+static float view_x0 = 0.0f, view_w = (float)RD_WIDTH;
 static int frame_w = RD_WIDTH, frame_h = RD_HEIGHT, out_w, out_h;
 static int sprite_mode;
 static int want_hud, hud_mode, shared_grid;
@@ -555,11 +582,30 @@ static void release(SDL_GPUTexture** t) {
     }
 }
 
-/* the frame's targets at n times the game's size, its height a multiple of 3 so it stays 4:3 in whole pixels; 0 when
-   one could not be made */
+static void calc_target_size(float n, int aspect, int* out_tw, int* out_th) {
+    if (aspect == RD_ASPECT_16_9) {
+        int h = 9 * (int)(RD_HEIGHT * n / 9 + 0.5f);
+        if (h < 486) {
+            h = 486;
+        }
+        *out_th = h;
+        *out_tw = h / 9 * 16;
+    } else {
+        int h = 3 * (int)(RD_HEIGHT * n / 3 + 0.5f);
+        if (h < RD_HEIGHT) {
+            h = RD_HEIGHT;
+        }
+        *out_th = h;
+        *out_tw = h / 3 * 4;
+    }
+}
+
+/* the frame's targets at n times the game's size, keeping whole 4:3 or 16:9 aspect pixels; 0 when one could not
+   be made */
 static int make_targets(float n) {
     SDL_GPUTextureUsageFlags key = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
-    int i, h = 3 * (int)(RD_HEIGHT * n / 3 + 0.5f), w = h / 3 * 4;
+    int i, w, h;
+    calc_target_size(n, want_aspect, &w, &h);
     for (i = 0; i < 2; i++) {
         release(&frame_tex[i]), release(&key_q[i]), release(&key_o[i]);
     }
@@ -571,7 +617,12 @@ static int make_targets(float n) {
         key_o[i] = make_texture(SDL_GPU_TEXTUREFORMAT_R32_FLOAT, w, h, 1, key);
     }
     depth_tex = make_texture(SDL_GPU_TEXTUREFORMAT_D32_FLOAT, w, h, 1, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET);
-    scale = (float)h / RD_HEIGHT, frame_w = w, frame_h = h;
+    scale = (float)h / RD_HEIGHT;
+    frame_w = w;
+    frame_h = h;
+    view_w = (float)w / scale;
+    view_x0 = 320.0f - view_w * 0.5f;
+    cur_aspect = want_aspect;
     return frame_tex[0] != NULL && frame_tex[1] != NULL && key_q[0] != NULL && key_q[1] != NULL && key_o[0] != NULL &&
            key_o[1] != NULL && depth_tex != NULL;
 }
@@ -595,11 +646,26 @@ void rd_gpu_texel_grid(int shared) {
     shared_grid = shared;
 }
 
+void rd_gpu_aspect(int aspect) {
+    want_aspect = aspect == RD_ASPECT_16_9 ? RD_ASPECT_16_9 : RD_ASPECT_4_3;
+}
+
+void rd_gpu_filter(int filter, int target, int fscale) {
+    want_filter = filter >= RD_FILTER_OFF && filter <= RD_FILTER_ARTCNN ? filter : RD_FILTER_OFF;
+    want_ftarget = target >= RD_FTARGET_ALL && target <= RD_FTARGET_3D ? target : RD_FTARGET_ALL;
+    want_fscale = fscale >= 4 ? 4 : 2;
+}
+
+void rd_gpu_aniso(int on) {
+    want_aniso = on != 0;
+}
+
 /* the targets as rd_gpu_view wants them: a smaller frame when the larger can't be made */
 static void fit_view(void) {
     float n = want_scale;
-    int w = 0, h = 0;
-    if (3 * (int)(RD_HEIGHT * n / 3 + 0.5f) != frame_h) {
+    int tw, th, w = 0, h = 0;
+    calc_target_size(n, want_aspect, &tw, &th);
+    if (tw != frame_w || th != frame_h || cur_aspect != want_aspect) {
         while (!make_targets(n) && n > 1) {
             n--;
         }
@@ -618,6 +684,11 @@ static void fit_view(void) {
     }
     sprite_mode = scale > 1 ? want_sprites : 0;
     hud_mode = scale > 1 ? want_hud : 0;
+    cur_filter = want_filter;
+    cur_ftarget = want_ftarget;
+    cur_fscale = want_fscale;
+    cur_aniso = want_aniso;
+    rd_wide_cull = (cur_aspect == RD_ASPECT_16_9);
 }
 
 void rd_gpu_frame_size(int* w, int* h) {
@@ -640,14 +711,14 @@ bool rd_gpu_init(SDL_GPUDevice* device) {
     exact_edges = g == NULL || atoi(g) != 0;
     if (SDL_GetGPUShaderFormats(dev) & SDL_GPU_SHADERFORMAT_DXBC) {
         SDL_GPUShaderFormat f = SDL_GPU_SHADERFORMAT_DXBC;
-        vs = shader(rd_gpu_vs_dxbc, sizeof rd_gpu_vs_dxbc, f, "vs_main", vtx, 0, 0);
+        vs = shader(rd_gpu_vs_dxbc, sizeof rd_gpu_vs_dxbc, f, "vs_main", vtx, 0, 1);
         ps = exact_edges ? shader(rd_gpu_ps_exact_dxbc, sizeof rd_gpu_ps_exact_dxbc, f, "ps_main", frag, BINDINGS, 2)
                          : shader(rd_gpu_ps_dxbc, sizeof rd_gpu_ps_dxbc, f, "ps_main", frag, BINDINGS, 2);
         full_vs = shader(rd_gpu_full_vs_dxbc, sizeof rd_gpu_full_vs_dxbc, f, "vs_full", vtx, 0, 0);
         resolve_ps = shader(rd_gpu_resolve_ps_dxbc, sizeof rd_gpu_resolve_ps_dxbc, f, "ps_resolve", frag, 1, 1);
     } else if (SDL_GetGPUShaderFormats(dev) & SDL_GPU_SHADERFORMAT_SPIRV) {
         SDL_GPUShaderFormat f = SDL_GPU_SHADERFORMAT_SPIRV;
-        vs = shader(rd_gpu_vs_spirv, sizeof rd_gpu_vs_spirv, f, "vs_main", vtx, 0, 0);
+        vs = shader(rd_gpu_vs_spirv, sizeof rd_gpu_vs_spirv, f, "vs_main", vtx, 0, 1);
         ps = exact_edges ? shader(rd_gpu_ps_exact_spirv, sizeof rd_gpu_ps_exact_spirv, f, "ps_main", frag, BINDINGS, 2)
                          : shader(rd_gpu_ps_spirv, sizeof rd_gpu_ps_spirv, f, "ps_main", frag, BINDINGS, 2);
         full_vs = shader(rd_gpu_full_vs_spirv, sizeof rd_gpu_full_vs_spirv, f, "vs_full", vtx, 0, 0);
@@ -661,6 +732,29 @@ bool rd_gpu_init(SDL_GPUDevice* device) {
     si.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
     si.address_mode_u = si.address_mode_v = si.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     point = SDL_CreateGPUSampler(dev, &si);
+    {
+        static const SDL_GPUSamplerAddressMode addr_modes[3] = {
+            SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+            SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+            SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT
+        };
+        int ua, va;
+        for (ua = 0; ua < 3; ua++) {
+            for (va = 0; va < 3; va++) {
+                SDL_GPUSamplerCreateInfo ai;
+                memset(&ai, 0, sizeof ai);
+                ai.min_filter = ai.mag_filter = SDL_GPU_FILTER_LINEAR;
+                ai.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+                ai.address_mode_u = addr_modes[ua];
+                ai.address_mode_v = addr_modes[va];
+                ai.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+                ai.enable_anisotropy = true;
+                ai.max_anisotropy = 8.0f;
+                ai.max_lod = 16.0f;
+                aniso_samplers[ua][va] = SDL_CreateGPUSampler(dev, &ai);
+            }
+        }
+    }
     if (full_vs != NULL && resolve_ps != NULL) {
         resolve_pipe = make_resolve_pipe();
     }
@@ -676,6 +770,7 @@ bool rd_gpu_init(SDL_GPUDevice* device) {
         SDL_Log("rd_gpu: %s", SDL_GetError());
         return false;
     }
+    rd_gpu_filter_init(dev, point, dummy_rgba);
     /* every pipeline now, as Vulkan compiles each as it is made */
     {
         int a, b;
@@ -717,7 +812,17 @@ void rd_gpu_quit(void) {
                                &pal_tex, &dummy_rgba, &dummy_r32, &out_tex };
     SDL_GPUGraphicsPipeline** p = &pipes[0][0][0][0];
     size_t i;
+    int ua, va;
     wait_flight(0), wait_flight(1);
+    rd_gpu_filter_quit();
+    for (ua = 0; ua < 3; ua++) {
+        for (va = 0; va < 3; va++) {
+            if (aniso_samplers[ua][va] != NULL) {
+                SDL_ReleaseGPUSampler(dev, aniso_samplers[ua][va]);
+                aniso_samplers[ua][va] = NULL;
+            }
+        }
+    }
     for (i = 0; i < (size_t)ngtex; i++) {
         SDL_ReleaseGPUTexture(dev, gtex[i].g);
     }
@@ -736,7 +841,8 @@ void rd_gpu_quit(void) {
     SDL_ReleaseGPUShader(dev, full_vs);
     SDL_ReleaseGPUShader(dev, resolve_ps);
     full_vs = resolve_ps = NULL;
-    scale = 1, frame_w = RD_WIDTH, frame_h = RD_HEIGHT, out_w = out_h = 0, tb_size = 0;
+    scale = 1, view_x0 = 0.0f, view_w = RD_WIDTH, cur_aspect = RD_ASPECT_4_3;
+    frame_w = RD_WIDTH, frame_h = RD_HEIGHT, out_w = out_h = 0, tb_size = 0;
     for (i = 0; i < sizeof pipes / sizeof pipes[0][0][0][0]; i++) {
         if (p[i] != NULL) {
             SDL_ReleaseGPUGraphicsPipeline(dev, p[i]);
@@ -797,9 +903,10 @@ static void put_vertex(GVTX* g, const RD_VTX* v, const RD_VTX* col, const RD_STA
     memset(g->uvb, 0, sizeof g->uvb);
 }
 
-static void add_batch(int list, int first, int count, int state) {
+static void add_batch(int list, int first, int count, int state, int cluster_idx) {
     BATCH* b;
     if (nbatches[list] > 0 && batches[list][nbatches[list] - 1].state == state &&
+        batches[list][nbatches[list] - 1].cluster_idx == cluster_idx &&
         batches[list][nbatches[list] - 1].first + batches[list][nbatches[list] - 1].count == first) {
         batches[list][nbatches[list] - 1].count += count;
         return;
@@ -813,7 +920,7 @@ static void add_batch(int list, int first, int count, int state) {
         batches[list] = p, maxbatches[list] = n;
     }
     b = &batches[list][nbatches[list]++];
-    b->first = first, b->count = count, b->state = state;
+    b->first = first, b->count = count, b->state = state, b->cluster_idx = cluster_idx;
 }
 
 /* rd_soft.c's edge function */
@@ -878,11 +985,12 @@ static int put_triangle(GVTX* out, const GVTX* g, const RD_TRI* t, double d) {
     }
     {
         /* grown about its centre by 1 + s: edge i moves out s area / (3 |edge i|) */
+        double vx0 = view_x0, vx1 = view_x0 + view_w;
         double cx = ((double)a->x + b->x + c->x) * (1.0 / 3), cy = ((double)a->y + b->y + c->y) * (1.0 / 3);
         double l0 = fabs((double)b->x - a->x) + fabs((double)b->y - a->y), l1 = fabs((double)c->x - b->x) + fabs((double)c->y - b->y);
         double l2 = fabs((double)a->x - c->x) + fabs((double)a->y - c->y), lmax = l0 > l1 ? l0 : l1;
         double s = 3 * d * (lmax > l2 ? lmax : l2) * fabs(inv);
-        if (max3(a->x, b->x, c->x) <= 0 || min3(a->x, b->x, c->x) >= RD_WIDTH || max3(a->y, b->y, c->y) <= 0 ||
+        if (max3(a->x, b->x, c->x) <= vx0 || min3(a->x, b->x, c->x) >= vx1 || max3(a->y, b->y, c->y) <= 0 ||
             min3(a->y, b->y, c->y) >= RD_HEIGHT) {
             return 0;
         }
@@ -932,14 +1040,17 @@ static int put_triangle(GVTX* out, const GVTX* g, const RD_TRI* t, double d) {
             px[m] = cx + d * (n1x - ux[i]), py[m++] = cy + d * (n1y - uy[i]);
         }
     }
-    for (i = 0; i < m; i++) {
-        in &= px[i] >= -1.0 && px[i] <= RD_WIDTH + 1.0 && py[i] >= -1.0 && py[i] <= RD_HEIGHT + 1.0;
-    }
-    if (!in) {
-        m = clip(px, py, m, 0, -1, -1.0);
-        m = clip(px, py, m, 0, 1, RD_WIDTH + 1.0);
-        m = clip(px, py, m, 1, -1, -1.0);
-        m = clip(px, py, m, 1, 1, RD_HEIGHT + 1.0);
+    {
+        double vx0 = view_x0, vx1 = view_x0 + view_w;
+        for (i = 0; i < m; i++) {
+            in &= px[i] >= vx0 - 1.0 && px[i] <= vx1 + 1.0 && py[i] >= -1.0 && py[i] <= RD_HEIGHT + 1.0;
+        }
+        if (!in) {
+            m = clip(px, py, m, 0, -1, vx0 - 1.0);
+            m = clip(px, py, m, 0, 1, vx1 + 1.0);
+            m = clip(px, py, m, 1, -1, -1.0);
+            m = clip(px, py, m, 1, 1, RD_HEIGHT + 1.0);
+        }
     }
     for (i = 0; i < m; i++) {
         double w0 = edge(b->x, b->y, c->x, c->y, px[i], py[i]) * inv, w1 = edge(c->x, c->y, a->x, a->y, px[i], py[i]) * inv;
@@ -1231,7 +1342,8 @@ static int build(float* zscale) {
     verts = SDL_MapGPUTransferBuffer(dev, vtrans, true);
     {
         /* the background: 1/w = 1, so it is not divided */
-        static const float cx[6] = { 0, RD_WIDTH, 0, RD_WIDTH, RD_WIDTH, 0 }, cy[6] = { 0, 0, RD_HEIGHT, 0, RD_HEIGHT, RD_HEIGHT };
+        const float vx0 = view_x0, vx1 = view_x0 + view_w;
+        const float cx[6] = { vx0, vx1, vx0, vx1, vx1, vx0 }, cy[6] = { 0, 0, RD_HEIGHT, 0, RD_HEIGHT, RD_HEIGHT };
         const RD_VTX* b = rd_frame->background;
         double f[3];
         int c, j;
@@ -1267,23 +1379,87 @@ static int build(float* zscale) {
     }
     /* a character's texel, 5/3 by 15/7 game pixels, is frame_h/288 by frame_h/224 pixels: their fractions' parts */
     lattice_x = 288 / gcd(frame_h, 288), lattice_y = 224 / gcd(frame_h, 224);
+    rd_gpu_filter_find_clusters(cur_filter, cur_ftarget, cur_fscale);
     for (list = 0; list < RD_LISTS; list++) {
         nbatches[list] = 0;
         for (i = 0; i < rd_frame->ntris[list]; i++) {
             const RD_TRI *t = &rd_frame->tris[list][i], *o = t;
             const RD_STATE* s = &rd_frame->states[t->state];
-            RD_TRI snapped;
+            RD_TRI snapped, wide_tri;
             GVTX g[3];
             float fb[4];
-            int j, k, fitted = 0, lattice = 0;
+            int j, k, fitted = 0, lattice = 0, snap_geom;
             /* hud smooth or arcade: only sprites read as sprites; arcade: the front in the game's pixels */
             int as_sprite = sprite(s, o) && (hud_mode == RD_HUD_SHARP || s->origin == RD_SPRITE);
             int blocks = hud_mode == RD_HUD_ARCADE && s->origin == RD_FRONT && exact_edges;
             float move_x = 0, move_y = 0, lx0, hx, ly0, hy;
+            int cl = rd_gpu_filter_tri_cluster(list, i);
+            if (cl >= 0) {
+                const RD_CLUSTER* c = rd_gpu_filter_cluster(cl);
+                const RD_STATE* cs = &rd_frame->states[c->state];
+                RD_TRI qt;
+                GVTX qg[3];
+                float cl_uvb[4] = { c->u0, c->v0, c->u1, c->v1 };
+                float vx[4] = { c->x0, c->x1, c->x1, c->x0 };
+                float vy[4] = { c->y0, c->y0, c->y1, c->y1 };
+                float vu[4] = { c->u0, c->u1, c->u1, c->u0 };
+                float vv[4] = { c->v0, c->v0, c->v1, c->v1 };
+                static const int tri_idx[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
+                int ti;
+                if (i != c->first_tri) {
+                    continue;
+                }
+                for (ti = 0; ti < 2; ti++) {
+                    for (j = 0; j < 3; j++) {
+                        int vq = tri_idx[ti][j];
+                        qt.v[j].x = vx[vq];
+                        qt.v[j].y = vy[vq];
+                        qt.v[j].z = c->z;
+                        qt.v[j].u = vu[vq];
+                        qt.v[j].v = vv[vq];
+                        qt.v[j].base = c->base;
+                        qt.v[j].offset = c->offset;
+                    }
+                    if (cull(cs, &qt.v[0], &qt.v[1], &qt.v[2])) {
+                        continue;
+                    }
+                    for (j = 0; j < 3; j++) {
+                        put_vertex(&qg[j], &qt.v[j], &qt.v[j], cs, *zscale, (float)i);
+                        qg[j].cf[3] = 5.0f;
+                        memcpy(qg[j].uvb, cl_uvb, sizeof cl_uvb);
+                    }
+                    k = put_triangle(&verts[n], qg, &qt, EDGE_MARGIN);
+                    if (k > 0) {
+                        add_batch(list, n, k, c->state, cl);
+                        n += k;
+                    }
+                }
+                continue;
+            }
+            if (cur_aspect == RD_ASPECT_16_9 && s->tex == NULL &&
+                t->v[0].z == t->v[1].z && t->v[1].z == t->v[2].z) {
+                float mx0 = min3(t->v[0].x, t->v[1].x, t->v[2].x);
+                float mx1 = max3(t->v[0].x, t->v[1].x, t->v[2].x);
+                float my0 = min3(t->v[0].y, t->v[1].y, t->v[2].y);
+                float my1 = max3(t->v[0].y, t->v[1].y, t->v[2].y);
+                if (mx0 <= 2.0f && mx1 >= RD_WIDTH - 2.0f && my0 <= 2.0f && my1 >= RD_HEIGHT - 2.0f) {
+                    wide_tri = *t;
+                    for (j = 0; j < 3; j++) {
+                        if (wide_tri.v[j].x <= 2.0f) {
+                            wide_tri.v[j].x = view_x0;
+                        } else if (wide_tri.v[j].x >= RD_WIDTH - 2.0f) {
+                            wide_tri.v[j].x = view_x0 + view_w;
+                        }
+                    }
+                    t = o = &wide_tri;
+                }
+            }
             if (cull(s, &t->v[0], &t->v[1], &t->v[2])) {
                 continue;
             }
-            if (scale > 1 && !blocks) {
+            /* Preserve full floating-point sub-pixel vertices for 3D scene geometry at high resolutions. */
+            snap_geom = as_sprite || s->origin != RD_SCENE;
+            if (scale > 1 && !blocks && snap_geom) {
                 /* drawn larger: corners on a sixteenth of a game pixel, so neighbours a float's rounding apart meet,
                    and sprites' corners (and the corners they share) on whole ones, so sprites side by side meet as
                    they do at 640 by 480 (texel: on whole pixels drawn) */
@@ -1368,7 +1544,7 @@ static int build(float* zscale) {
             }
             k = put_triangle(&verts[n], g, t, blocks ? BLOCK_MARGIN : EDGE_MARGIN);
             if (k > 0) {
-                add_batch(list, n, k, t->state);
+                add_batch(list, n, k, t->state, -1);
                 n += k;
             }
         }
@@ -1377,9 +1553,16 @@ static int build(float* zscale) {
     return n;
 }
 
+static int target_matches(int origin) {
+    return cur_ftarget == RD_FTARGET_ALL ||
+           (cur_ftarget == RD_FTARGET_SPRITES && origin != RD_SCENE) ||
+           (cur_ftarget == RD_FTARGET_3D && origin == RD_SCENE);
+}
+
 static void draw_values(DRAW* d, const RD_STATE* s, int list, int mode) {
     static const float bias[16] = { 0, -4, -2, -1 };
     memset(d, 0, sizeof *d);
+    d->tex_uv_scale = 1.0f;
     d->mode = mode;
     d->flags = (s->use_alpha ? F_USE_ALPHA : 0) | (s->offset ? F_OFFSET : 0) | (list == RD_PUNCH ? F_PUNCH : 0);
     if (s->fog == RD_FOG_TABLE && fog_on) {
@@ -1399,9 +1582,11 @@ static void draw_values(DRAW* d, const RD_STATE* s, int list, int mode) {
 }
 
 static SDL_GPUTexture* bound_tex[BINDINGS];
+static SDL_GPUSampler* bound_sampler[BINDINGS];
 
 /* the texture, the palette and the peeling's (t2-t6), when they change */
-static void bind_textures(SDL_GPURenderPass* rp, SDL_GPUTexture* tex, SDL_GPUTexture* const* keys) {
+static void bind_textures(SDL_GPURenderPass* rp, SDL_GPUTexture* tex, SDL_GPUSampler* tex_samp,
+                          SDL_GPUTexture* const* keys) {
     SDL_GPUTextureSamplerBinding tb[BINDINGS];
     int j, same = 1;
     for (j = 0; j < BINDINGS; j++) {
@@ -1413,11 +1598,15 @@ static void bind_textures(SDL_GPURenderPass* rp, SDL_GPUTexture* tex, SDL_GPUTex
     }
     if (tex != NULL) {
         tb[0].texture = tex;
+        if (tex_samp != NULL) {
+            tb[0].sampler = tex_samp;
+        }
     }
     tb[1].texture = pal_tex;
     for (j = 0; j < BINDINGS; j++) {
-        same &= tb[j].texture == bound_tex[j];
+        same &= tb[j].texture == bound_tex[j] && tb[j].sampler == bound_sampler[j];
         bound_tex[j] = tb[j].texture;
+        bound_sampler[j] = tb[j].sampler;
     }
     if (!same) {
         SDL_BindGPUFragmentSamplers(rp, 0, tb, BINDINGS);
@@ -1434,7 +1623,7 @@ static void draw_keys(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* rp, int mode
         return;
     }
     SDL_BindGPUGraphicsPipeline(rp, p);
-    bind_textures(rp, NULL, keys);
+    bind_textures(rp, NULL, point, keys);
     memset(&d, 0, sizeof d);
     d.mode = mode;
     SDL_PushGPUFragmentUniformData(cmd, 0, &d, sizeof d);
@@ -1449,6 +1638,8 @@ static void draw_list(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* rp, int list
         const BATCH* b = &batches[list][i];
         const RD_STATE* s = &rd_frame->states[b->state];
         SDL_GPUGraphicsPipeline* p;
+        SDL_GPUTexture* tex = state_tex[b->state];
+        SDL_GPUSampler* samp = point;
         DRAW d;
         if (kind == P_OPAQUE) {
             p = pipeline(P_OPAQUE, s->depth, s->zwrite);
@@ -1462,8 +1653,61 @@ static void draw_list(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* rp, int list
             SDL_BindGPUGraphicsPipeline(rp, p);
             bound = p;
         }
-        bind_textures(rp, state_tex[b->state], keys);
         draw_values(&d, s, list, mode);
+        if (b->cluster_idx >= 0) {
+            const RD_CLUSTER* cl = rd_gpu_filter_cluster(b->cluster_idx);
+            if (cl == NULL || cl->tex == NULL) {
+                continue;
+            }
+            tex = cl->tex;
+            d.flags = (d.flags & ~(F_PAL | (15u * F_UV))) | (3u * F_UV);
+            d.width = cl->tex_w;
+            d.height = cl->tex_h;
+            d.levels = 0;
+            d.tex_filter = cur_filter == RD_FILTER_BILINEAR ? 1
+                         : cur_filter == RD_FILTER_CUBIC    ? 2 : 3;
+            if (cur_filter == RD_FILTER_NNEDI3 && cl->eff_scale > 1) {
+                float noff = cl->eff_scale == 4 ? -0.375f : -0.25f;
+                d.tex_off_x = noff / (float)cl->orig_w;
+                d.tex_off_y = noff / (float)cl->orig_h;
+            }
+        } else if (s->tex != NULL) {
+            int targeted = target_matches(s->origin);
+            int use_aniso = s->origin == RD_SCENE && cur_aniso;
+            if (targeted && cur_filter >= RD_FILTER_XBR && state_up[b->state].tex != NULL) {
+                int eff_w = (s->tex->corner > 0 && s->tex->corner < s->tex->width) ? s->tex->corner : s->tex->width;
+                int eff_h = (s->tex->corner > 0 && s->tex->corner < s->tex->height) ? s->tex->corner : s->tex->height;
+                tex = state_up[b->state].tex;
+                d.flags &= ~F_PAL;
+                if (eff_w != s->tex->width || eff_h != s->tex->height) {
+                    d.flags = (d.flags & ~(15u * F_UV)) | (3u * F_UV);
+                    d.tex_uv_scale = (float)s->tex->width / (float)eff_w;
+                }
+                d.width = state_up[b->state].w;
+                d.height = state_up[b->state].h;
+                d.levels = 0;
+                d.tex_filter = 3;
+                if (cur_filter == RD_FILTER_NNEDI3) {
+                    float noff = state_up[b->state].eff_scale == 4 ? -0.375f : -0.25f;
+                    d.tex_off_x = noff / (float)eff_w;
+                    d.tex_off_y = noff / (float)eff_h;
+                }
+            } else if (targeted && cur_filter == RD_FILTER_CUBIC) {
+                d.tex_filter = 2;
+            } else if (targeted && cur_filter == RD_FILTER_BILINEAR && !use_aniso) {
+                d.tex_filter = 1;
+            } else if (use_aniso) {
+                if (!(d.flags & F_PAL)) {
+                    int ua = (s->uv_mode & 2) ? 1 : (s->uv_mode & 8) ? 2 : 0;
+                    int va = (s->uv_mode & 1) ? 1 : (s->uv_mode & 4) ? 2 : 0;
+                    samp = aniso_samplers[ua][va];
+                    d.tex_filter = 4;
+                } else {
+                    d.tex_filter = 5;
+                }
+            }
+        }
+        bind_textures(rp, tex, samp, keys);
         SDL_PushGPUFragmentUniformData(cmd, 0, &d, sizeof d);
         SDL_DrawGPUPrimitives(rp, (Uint32)b->count, 1, (Uint32)b->first, 0);
     }
@@ -1488,6 +1732,7 @@ static SDL_GPURenderPass* begin(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* color
     dt.clear_depth = 0.0f;
     rp = SDL_BeginGPURenderPass(cmd, &ct, 1, &dt);
     memset(bound_tex, 0, sizeof bound_tex);
+    memset(bound_sampler, 0, sizeof bound_sampler);
     vb.buffer = vbuf;
     vb.offset = 0;
     SDL_BindGPUVertexBuffers(rp, 0, &vb, 1);
@@ -1508,7 +1753,7 @@ static SDL_GPUTexture* finish(SDL_GPUCommandBuffer* cmd) {
             memset(&d, 0, sizeof d);
             d.flags = F_USE_ALPHA;
             SDL_BindGPUGraphicsPipeline(irp, p);
-            bind_textures(irp, NULL, NULL);
+            bind_textures(irp, NULL, point, NULL);
             SDL_PushGPUFragmentUniformData(cmd, 0, &d, sizeof d);
             SDL_DrawGPUPrimitives(irp, 6, 1, 6, 0);
             SDL_EndGPURenderPass(irp);
@@ -1540,6 +1785,7 @@ SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd) {
     SDL_GPUCopyPass* copy;
     SDL_GPURenderPass* rp;
     FRAMEU fu;
+    VIEWU vu;
     float zscale;
     int n, i, layer, f = 0;
     /* the translucent layers peeled */
@@ -1549,6 +1795,10 @@ SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd) {
         evict();
     }
     fit_view();
+    rd_gpu_filter_begin_frame(frame_no);
+    if (rd_frame->nstates > 0) {
+        memset(state_up, 0, (size_t)rd_frame->nstates * sizeof state_up[0]);
+    }
     n = build(&zscale);
     for (i = 0; i < rd_frame->nstates; i++) {
         const RD_TEXTURE* t = rd_frame->states[i].tex;
@@ -1566,7 +1816,42 @@ SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd) {
     }
     upload_pending(copy, rd_palette_serial != pal_serial ? rd_palette : NULL);
     pal_serial = rd_palette_serial;
+    rd_gpu_filter_prepare_uploads(copy);
     SDL_EndGPUCopyPass(copy);
+
+    /* Run GPU pre-filters / upscalers BEFORE the scene render pass begins. */
+    rd_gpu_filter_run_clusters(cmd, cur_filter, cur_fscale);
+    if (cur_filter >= RD_FILTER_XBR) {
+        int l, bi;
+        for (l = 0; l < RD_LISTS; l++) {
+            for (bi = 0; bi < nbatches[l]; bi++) {
+                const BATCH* b = &batches[l][bi];
+                const RD_STATE* st = &rd_frame->states[b->state];
+                if (b->cluster_idx < 0 && state_tex[b->state] != NULL &&
+                    state_up[b->state].tex == NULL && target_matches(st->origin)) {
+                    int j, is_pal = st->tex->format == RD_PAL4 || st->tex->format == RD_PAL8;
+                    for (j = 0; j < b->state; j++) {
+                        if (state_up[j].tex != NULL && rd_frame->states[j].tex == st->tex &&
+                            (!is_pal || rd_frame->states[j].palette == st->palette)) {
+                            state_up[b->state] = state_up[j];
+                            break;
+                        }
+                    }
+                    if (state_up[b->state].tex == NULL) {
+                        state_up[b->state].tex = rd_gpu_filter_upscale_tex(
+                            cmd, state_tex[b->state], pal_tex, st->tex, st->palette,
+                            cur_filter, cur_fscale,
+                            &state_up[b->state].w, &state_up[b->state].h, &state_up[b->state].eff_scale);
+                    }
+                }
+            }
+        }
+    }
+
+    memset(&vu, 0, sizeof vu);
+    vu.view_x0 = view_x0;
+    vu.inv_half_w = 2.0f / view_w;
+    SDL_PushGPUVertexUniformData(cmd, 0, &vu, sizeof vu);
 
     memset(&fu, 0, sizeof fu);
     memcpy(fu.fog_table, rd_fog.table, sizeof fu.fog_table);
@@ -1575,6 +1860,8 @@ SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd) {
     fu.fog_density = rd_fog.density;
     fu.inv_scale = 1.0f / scale;
     fu.sprite_mode = sprite_mode;
+    fu.view_x0 = view_x0;
+    fu.aniso_3d = cur_aniso;
     SDL_PushGPUFragmentUniformData(cmd, 1, &fu, sizeof fu);
 
     rp = begin(cmd, frame_tex[0], 1, 0.0f, 1);
@@ -1585,7 +1872,7 @@ SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd) {
         d.flags = F_USE_ALPHA;
         if (p != NULL) {
             SDL_BindGPUGraphicsPipeline(rp, p);
-            bind_textures(rp, NULL, NULL);
+            bind_textures(rp, NULL, point, NULL);
             SDL_PushGPUFragmentUniformData(cmd, 0, &d, sizeof d);
             SDL_DrawGPUPrimitives(rp, 6, 1, 0, 0);
         }
@@ -1693,16 +1980,25 @@ static const uint8_t* download(SDL_GPUTexture* t, int w, int h) {
    screenshots */
 bool rd_gpu_read(uint32_t* argb) {
     const uint8_t* p = download(frame_tex[0], frame_w, frame_h);
+    float ox = -view_x0 * scale;
     int x, y, i, j, c, n, pitch = frame_w * 4;
     if (p == NULL) {
         return false;
     }
     for (y = 0; y < RD_HEIGHT; y++) {
         int y0 = (int)ceilf(y * scale - 0.5f), y1 = (int)ceilf((y + 1) * scale - 0.5f);
+        y0 = y0 < 0 ? 0 : y0;
+        y1 = y1 > frame_h ? frame_h : y1;
         for (x = 0; x < RD_WIDTH; x++) {
-            int x0 = (int)ceilf(x * scale - 0.5f), x1 = (int)ceilf((x + 1) * scale - 0.5f);
+            int x0 = (int)ceilf(x * scale + ox - 0.5f), x1 = (int)ceilf((x + 1) * scale + ox - 0.5f);
             uint32_t sum[4] = { 0, 0, 0, 0 };
+            x0 = x0 < 0 ? 0 : x0;
+            x1 = x1 > frame_w ? frame_w : x1;
             n = (y1 - y0) * (x1 - x0);
+            if (n <= 0) {
+                argb[y * RD_WIDTH + x] = 0;
+                continue;
+            }
             for (j = y0; j < y1; j++) {
                 const uint8_t* q = p + (size_t)j * pitch + (size_t)x0 * 4;
                 for (i = 0; i < (x1 - x0) * 4; i++) {

@@ -26,9 +26,15 @@ struct VOut {
     nointerpolation float4 uvb : TEXCOORD7;
 };
 
+cbuffer View : register(b0, space1) {
+    float v_view_x0;
+    float v_inv_half_w;
+    float2 v_pad;
+};
+
 VOut vs_main(VIn v) {
     VOut o;
-    o.pos = float4(v.pos.x / 320.0 - 1.0, 1.0 - v.pos.y / 240.0, v.depth_q.x, 1.0);
+    o.pos = float4((v.pos.x - v_view_x0) * v_inv_half_w - 1.0, 1.0 - v.pos.y / 240.0, v.depth_q.x, 1.0);
     o.q = v.depth_q.y;
     o.uv = v.uv;
     o.base = v.base;
@@ -70,6 +76,10 @@ cbuffer Draw : register(b0, space3) {
     int mode;           /* 0 shade, 1 the nearest 1/w past the last layer, 2 the first place at it,
                            3 shade that fragment and blend it over under */
     int blend;          /* source factor + 16 * destination factor */
+    int tex_filter;     /* 0 default, 1 bilinear, 2 cubic, 3 pre-upscaled linear, 4 hw aniso, 5 sw aniso pal */
+    float tex_off_x;    /* NNEDI3 texel-center offset correction */
+    float tex_off_y;
+    float tex_uv_scale;
 };
 
 cbuffer Frame : register(b1, space3) {
@@ -80,6 +90,9 @@ cbuffer Frame : register(b1, space3) {
     float inv_scale;    /* the game's pixels a pixel drawn */
     int sprite_mode;    /* drawn larger, a flat triangle's texture: 0 as the game has it, 1 sharp, 2 the nearest texel,
                            3 smooth, 4 texel (sharp where its texels fall) */
+    float f_view_x0;    /* game X at framebuffer x = 0 (0 in 4:3, -106.6667 in 16:9) */
+    int aniso_3d;
+    float2 frame_pad;
 };
 
 #define F_TEX 1
@@ -179,6 +192,125 @@ int4 sample_tex(int k, float u, float v, int smode, float2 fw, float4 uvb) {
         }
     }
     return c;
+}
+
+float2 clamp_sprite_uv(float2 s, int w, int h, bool clamp_uvb, float4 uvb) {
+    if (clamp_uvb) {
+        float2 lo = uvb.xy * float2(w, h) + 0.5;
+        float2 hi = uvb.zw * float2(w, h) - 0.5;
+        s = clamp(s, min(lo, hi), max(lo, hi));
+    }
+    return s;
+}
+
+/* Continuous alpha-weighted bilinear sample (prevents dark halos on transparent borders). */
+int4 sample_smooth_bi(int k, float u, float v, bool clamp_uvb, float4 uvb) {
+    uint uvm = flags / F_UV & 15;
+    bool cv = (uvm & 1) != 0, cu = (uvm & 2) != 0, fv = (uvm & 4) != 0, fu = (uvm & 8) != 0;
+    int w = max((uint)width >> k, 1), h = max((uint)height >> k, 1);
+    float2 s = clamp_sprite_uv(float2(u * w, v * h), w, h, clamp_uvb, uvb);
+    int x = (int)floor(s.x - 0.5), y = (int)floor(s.y - 0.5);
+    float ax = s.x - 0.5 - x, ay = s.y - 0.5 - y;
+    int x0 = wrap(x, w, cu, fu), x1 = wrap(x + 1, w, cu, fu);
+    int y0 = wrap(y, h, cv, fv), y1 = wrap(y + 1, h, cv, fv);
+    float4 c00 = texel(x0, y0, k), c10 = texel(x1, y0, k), c01 = texel(x0, y1, k), c11 = texel(x1, y1, k);
+    float4 w4 = float4((1.0 - ax) * (1.0 - ay), ax * (1.0 - ay), (1.0 - ax) * ay, ax * ay);
+    float a = c00.x * w4.x + c10.x * w4.y + c01.x * w4.z + c11.x * w4.w;
+    int4 res;
+    res.x = clamp((int)(a + 0.5), 0, 255);
+    if (a > 0.5) {
+        float4 aw = w4 * float4(c00.x, c10.x, c01.x, c11.x);
+        float asum = aw.x + aw.y + aw.z + aw.w;
+        float3 rgb = (asum > 1.0e-3)
+            ? (c00.yzw * aw.x + c10.yzw * aw.y + c01.yzw * aw.z + c11.yzw * aw.w) / asum
+            : (c00.yzw * w4.x + c10.yzw * w4.y + c01.yzw * w4.z + c11.yzw * w4.w);
+        res.yzw = clamp((int3)(rgb + 0.5), 0, 255);
+    } else {
+        float3 rgb = c00.yzw * w4.x + c10.yzw * w4.y + c01.yzw * w4.z + c11.yzw * w4.w;
+        res.yzw = clamp((int3)(rgb + 0.5), 0, 255);
+    }
+    return res;
+}
+
+float4 cubic_weights(float f) {
+    float f2 = f * f, f3 = f2 * f;
+    return float4(
+        -0.5 * f3 +       f2 - 0.5 * f,
+         1.5 * f3 - 2.5 * f2 + 1.0,
+        -1.5 * f3 + 2.0 * f2 + 0.5 * f,
+         0.5 * f3 - 0.5 * f2
+    );
+}
+
+/* 16-tap Catmull-Rom bicubic sample (premultiplied RGB to avoid halos on alpha boundaries). */
+int4 sample_cubic(int k, float u, float v, bool clamp_uvb, float4 uvb) {
+    uint uvm = flags / F_UV & 15;
+    bool cv = (uvm & 1) != 0, cu = (uvm & 2) != 0, fv = (uvm & 4) != 0, fu = (uvm & 8) != 0;
+    int w = max((uint)width >> k, 1), h = max((uint)height >> k, 1);
+    float2 s = clamp_sprite_uv(float2(u * w, v * h), w, h, clamp_uvb, uvb);
+    float2 sc = s - 0.5;
+    int ix = (int)floor(sc.x), iy = (int)floor(sc.y);
+    float4 wx = cubic_weights(sc.x - ix), wy = cubic_weights(sc.y - iy);
+    int2 lo_i = int2(0, 0), hi_i = int2(w - 1, h - 1);
+    if (clamp_uvb) {
+        float2 b0 = min(uvb.xy, uvb.zw) * float2(w, h);
+        float2 b1 = max(uvb.xy, uvb.zw) * float2(w, h);
+        lo_i = clamp((int2)floor(b0 + 1.0e-4), int2(0, 0), int2(w - 1, h - 1));
+        hi_i = clamp((int2)ceil(b1 - 1.0e-4) - 1, lo_i, int2(w - 1, h - 1));
+    }
+    float asum = 0.0;
+    float3 prgb = float3(0.0, 0.0, 0.0);
+    float3 urgb = float3(0.0, 0.0, 0.0);
+    [loop] for (int j = 0; j < 4; j++) {
+        int yy = clamp_uvb ? clamp(iy + j - 1, lo_i.y, hi_i.y) : wrap(iy + j - 1, h, cv, fv);
+        float row_a = 0.0;
+        float3 row_p = float3(0.0, 0.0, 0.0);
+        float3 row_u = float3(0.0, 0.0, 0.0);
+        [unroll] for (int ii = 0; ii < 4; ii++) {
+            int xx = clamp_uvb ? clamp(ix + ii - 1, lo_i.x, hi_i.x) : wrap(ix + ii - 1, w, cu, fu);
+            float4 c = (float4)texel(xx, yy, k);
+            float wt = wx[ii];
+            row_a += c.x * wt;
+            row_p += c.yzw * (c.x * wt);
+            row_u += c.yzw * wt;
+        }
+        asum += row_a * wy[j];
+        prgb += row_p * wy[j];
+        urgb += row_u * wy[j];
+    }
+    int4 res;
+    res.x = clamp((int)(asum + 0.5), 0, 255);
+    res.yzw = asum > 0.5
+        ? clamp((int3)(prgb / asum + 0.5), 0, 255)
+        : clamp((int3)(urgb + 0.5), 0, 255);
+    return res;
+}
+
+/* 8-tap software anisotropic trilinear sampling for paletted 3D scene textures. */
+int4 sample_aniso_pal(float u, float v, float2 dux, float2 duy) {
+    float2 dtx = dux * float2(width, height);
+    float2 dty = duy * float2(width, height);
+    float lx = dot(dtx, dtx), ly = dot(dty, dty);
+    float maj2 = max(lx, ly), min2 = min(lx, ly);
+    float ratio = clamp(sqrt(maj2 / max(min2, 1.0e-8)), 1.0, 8.0);
+    int ntaps = clamp((int)ceil(ratio), 1, 8);
+    float2 maj = lx >= ly ? dux : duy;
+    float lod = clamp(0.5 * log2(max(maj2 / (ratio * ratio), 1.0e-8)) + mip_bias, 0.0, (float)levels);
+    int k0 = clamp((int)floor(lod), 0, levels);
+    int k1 = min(k0 + 1, levels);
+    float kf = lod - (float)k0;
+    float4 acc0 = 0, acc1 = 0;
+    [loop] for (int t_i = 0; t_i < ntaps; t_i++) {
+        float off = ((float)t_i + 0.5) / (float)ntaps - 0.5;
+        float2 uv_t = float2(u, v) + maj * off;
+        acc0 += (float4)sample_smooth_bi(k0, uv_t.x, uv_t.y, false, 0);
+        if (k1 != k0) {
+            acc1 += (float4)sample_smooth_bi(k1, uv_t.x, uv_t.y, false, 0);
+        }
+    }
+    float inv_n = 1.0 / (float)ntaps;
+    float4 blended = (k1 != k0) ? lerp(acc0 * inv_n, acc1 * inv_n, kf) : (acc0 * inv_n);
+    return clamp((int4)(blended + 0.5), 0, 255);
 }
 
 /* rd_soft.c's mip_level */
@@ -295,7 +427,7 @@ bool past_last(float q, float order, int2 p) {
 
 float4 ps_main(VOut i) : SV_Target0 {
     int2 p = int2(i.pos.xy);
-    float2 at = i.pos.xy * inv_scale;   /* the pixel's centre in the game's pixels */
+    float2 at = float2(i.pos.x * inv_scale + f_view_x0, i.pos.y * inv_scale);   /* the pixel's centre in the game's pixels */
     float z = i.q;
     /* the helper pixels carry the steps past the edges */
     float2 uvz_x = ddx_fine(i.uv), uvz_y = ddy_fine(i.uv);
@@ -368,7 +500,26 @@ float4 ps_main(VOut i) : SV_Target0 {
         float2 m = (abs(jx) + abs(jy)) * float2(width, height);
         int4 t;
         bool bilinear = (flags & F_BILINEAR) != 0;
-        [branch] if (texel_space) {
+        float uv_s = tex_uv_scale > 0.0 ? tex_uv_scale : 1.0;
+        u = u * uv_s + tex_off_x;
+        v = v * uv_s + tex_off_y;
+        float4 uvb_s = i.uvb * uv_s;
+        float2 uv_f = float2(u, v);
+        float2 dux = (uvz_x - uv * z_x) * rz * uv_s;
+        float2 duy = (uvz_y - uv * z_y) * rz * uv_s;
+        [branch] if (tex_filter == 4) {
+            float bias_s = exp2(mip_bias);
+            float4 s4 = tex.SampleGrad(s0, uv_f, dux * bias_s, duy * bias_s);
+            t = int4(s4.a * 255.0 + 0.5, s4.r * 255.0 + 0.5, s4.g * 255.0 + 0.5, s4.b * 255.0 + 0.5);
+        } else if (tex_filter == 5) {
+            t = sample_aniso_pal(u, v, dux, duy);
+        } else if (tex_filter == 1) {
+            t = sample_smooth_bi(k, u, v, sprite && i.cf.w != 5, uvb_s);
+        } else if (tex_filter == 2) {
+            t = sample_cubic(k, u, v, sprite && i.cf.w != 5, uvb_s);
+        } else if (tex_filter == 3) {
+            t = sample_smooth_bi(0, u, v, sprite && i.cf.w != 5, uvb_s);
+        } else if (texel_space) {
             /* each pixel the mean of the texels under it, where the game puts them */
             t = sample_tex(k, u, v, 5, fw, i.uvb);
         } else if (i.cf.w == 2) {

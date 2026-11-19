@@ -15,6 +15,9 @@
 
 enum { RD_SPRITES_ARCADE, RD_SPRITES_SHARP, RD_SPRITES_PIXEL, RD_SPRITES_SMOOTH, RD_SPRITES_TEXEL };
 enum { RD_HUD_SHARP, RD_HUD_SMOOTH, RD_HUD_ARCADE };
+enum { RD_ASPECT_4_3, RD_ASPECT_16_9 };
+enum { RD_FILTER_OFF, RD_FILTER_BILINEAR, RD_FILTER_CUBIC, RD_FILTER_XBR, RD_FILTER_NNEDI3, RD_FILTER_ARTCNN };
+enum { RD_FTARGET_ALL, RD_FTARGET_SPRITES, RD_FTARGET_3D };
 
 bool rd_gpu_init(SDL_GPUDevice* device);
 /* From the next frame: drawn at resolution times the game's 640 by 480 (0: enough for h, times aa; exactly h times aa
@@ -29,6 +32,12 @@ void rd_gpu_hud(int mode);
 /* texel: each character sprite on its own texels' lattice (0), or (the default) every one on one grid of the CPS2's pixels, 5/3 by
    15/7 of the game's from the screen's corner, so that a character's parts drawn apart meet as its art does (1) */
 void rd_gpu_texel_grid(int shared);
+/* 16:9 Hor+ widescreen (RD_ASPECT_16_9) or standard 4:3 (RD_ASPECT_4_3) */
+void rd_gpu_aspect(int aspect);
+/* post-decode texture filter (RD_FILTER_*), target scope (RD_FTARGET_*), and upscale factor (2 or 4) */
+void rd_gpu_filter(int filter, int target, int scale);
+/* 8x anisotropic trilinear filtering for 3D scene polygons (1 on, 0 off) */
+void rd_gpu_aniso(int on);
 /* the frame drawn by cmd into the back end's texture (R8G8B8A8), in place of rd_end_frame */
 SDL_GPUTexture* rd_gpu_end_frame(SDL_GPUCommandBuffer* cmd);
 /* cmd submitted, once the frame two before it is done: a hidden or minimised window's swapchain holds nothing
