@@ -134,6 +134,19 @@ static void dc_training_get_points( MVC2_TRAINING_POINTS *out )
 	out->stage_right = scr_work.stage_right ;
 }
 
+/* the side's point character is free on the ground and not attacking */
+static int dc_training_side_idle( int side )
+{
+	PLAYER_WORK *pw ;
+
+	if( side < 0 || side > 1 || dc_training_state() != MVC2_TRAINING_FIGHT ) return 0 ;
+	pw = vs_sys_work.team_w[side][0] ;
+	if( pw == NULL ) return 0 ;
+	return pw->routine_0 == PL_FIGHT && pw->routine_1 == PL_NORM &&
+	       ( pw->act_st == N_STAND || pw->act_st == N_CROUCHING ) &&
+	       pw->guard_timer == 0 && pw->hit_stop <= 0 ;
+}
+
 const MVC2_TRAINING_API dc_training_api = {
 	dc_training_state,
 	dc_training_get_points,
@@ -141,6 +154,7 @@ const MVC2_TRAINING_API dc_training_api = {
 	dc_training_reset_pending,
 	stream_is_playing,
 	stream_started_count,
+	dc_training_side_idle,
 } ;
 #endif
 #endif

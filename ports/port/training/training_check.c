@@ -225,6 +225,37 @@ static void filter_p1(uint32_t p1, HOST_INPUT* out) {
     training_filter_input(out);
 }
 
+/* at the start of the fight both point characters stand free; one that attacks is not idle */
+static int check_side_idle(const MVC2_TRAINING_API* api) {
+    int i, busy = 0;
+
+    if (!api->side_idle(0) || !api->side_idle(1)) {
+        host_log("TRAINING_CHECK FAIL side_idle: not idle at the start (%d, %d)", api->side_idle(0), api->side_idle(1));
+        return 1;
+    }
+    if (api->side_idle(2) || api->side_idle(-1)) {
+        host_log("TRAINING_CHECK FAIL side_idle: a side outside 0 and 1 was idle");
+        return 1;
+    }
+    for (i = 0; i < 12 && !busy; i++) {
+        step_sim_frame(i == 0 ? JVS_B1 : 0u, 0u);
+        busy = !api->side_idle(0);
+    }
+    if (!busy) {
+        host_log("TRAINING_CHECK FAIL side_idle: still idle after a punch");
+        return 1;
+    }
+    for (i = 0; i < 90 && !(api->side_idle(0) && api->side_idle(1)); i++) {
+        step_sim_frame(0u, 0u);
+    }
+    if (!api->side_idle(0) || !api->side_idle(1)) {
+        host_log("TRAINING_CHECK FAIL side_idle: never idle again after the punch");
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS side_idle");
+    return 0;
+}
+
 /* a reset leaves the background music playing, without starting the song again */
 static int check_reset_music(const MVC2_TRAINING_API* api) {
     unsigned starts;
@@ -1079,6 +1110,9 @@ int training_run_check_cli(void) {
         return 1;
     }
     api = prog->training;
+    if (check_side_idle(api) != 0) {
+        return 1;
+    }
     if (check_reset_music(api) != 0) {
         return 1;
     }

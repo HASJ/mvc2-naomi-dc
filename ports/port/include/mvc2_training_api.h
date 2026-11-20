@@ -26,6 +26,7 @@ typedef struct MVC2_TRAINING_API {
     int  (*reset_pending)(void);                    /* Task 2 */
     int  (*music_stat)(void);                       /* the music stream's ADXT_STAT_* (3 = playing), -1 without one */
     unsigned (*music_starts)(void);                 /* songs started since boot: a reset must not add one */
+    int  (*side_idle)(int side);                    /* the side's point character is free, on the ground, not attacking */
 } MVC2_TRAINING_API;
 
 #endif
