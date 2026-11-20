@@ -219,25 +219,31 @@ static int check_reset_twice(const MVC2_TRAINING_API* api) {
     return 0;
 }
 
+static void filter_p1(uint32_t p1, HOST_INPUT* out) {
+    memset(out, 0, sizeof *out);
+    out->player[0] = p1;
+    training_filter_input(out);
+}
+
 static int check_reset_hold(const MVC2_TRAINING_API* api) {
     int i;
 
     training_note_state(MVC2_TRAINING_FIGHT);
-    if (training_key(SDL_SCANCODE_DELETE, JVS_LEFT) != TR_KEY_DONE) {
-        host_log("TRAINING_CHECK FAIL reset_hold: Delete+Left did not return TR_KEY_DONE");
+    if (training_key(SDL_SCANCODE_DELETE, JVS_DOWN) != TR_KEY_DONE) {
+        host_log("TRAINING_CHECK FAIL reset_hold: Delete+Down did not return TR_KEY_DONE");
         return 1;
     }
     if (!run_instant_reset(api, "reset_hold_1", NULL)) {
         return 1;
     }
     for (i = 0; i < 14; i++) {
-        training_note_held(JVS_LEFT);
+        training_note_held(1);
         if (api->reset_pending() != 0) {
             host_log("TRAINING_CHECK FAIL reset_hold: triggered early at tick %d", i + 1);
             return 1;
         }
     }
-    training_note_held(JVS_LEFT);
+    training_note_held(1);
     if (api->reset_pending() != 1) {
         host_log("TRAINING_CHECK FAIL reset_hold: expected reset_pending()==1 on 15th tick, got %d",
                  api->reset_pending());
@@ -246,7 +252,7 @@ static int check_reset_hold(const MVC2_TRAINING_API* api) {
     if (!run_instant_reset(api, "reset_hold_2", NULL)) {
         return 1;
     }
-    if (assert_positions(api, "reset_hold", MVC2_TRAINING_PLACE_LEFT, 1, "swapped") != 0) {
+    if (assert_positions(api, "reset_hold", MVC2_TRAINING_PLACE_CENTER, 1, "swapped") != 0) {
         return 1;
     }
     training_note_state(MVC2_TRAINING_OFF);
@@ -255,27 +261,28 @@ static int check_reset_hold(const MVC2_TRAINING_API* api) {
 }
 
 static int check_reset_tap(const MVC2_TRAINING_API* api) {
+    HOST_INPUT in;
     int i;
 
     training_note_state(MVC2_TRAINING_FIGHT);
-    if (training_key(SDL_SCANCODE_DELETE, JVS_LEFT) != TR_KEY_DONE) {
-        host_log("TRAINING_CHECK FAIL reset_tap: Delete+Left did not return TR_KEY_DONE");
+    if (training_key(SDL_SCANCODE_DELETE, JVS_DOWN) != TR_KEY_DONE) {
+        host_log("TRAINING_CHECK FAIL reset_tap: Delete+Down did not return TR_KEY_DONE");
         return 1;
     }
     if (!run_instant_reset(api, "reset_tap", NULL)) {
         return 1;
     }
     for (i = 0; i < 3; i++) {
-        training_note_held(JVS_LEFT);
+        training_note_held(1);
     }
     for (i = 0; i < 20; i++) {
-        training_note_held(0u);
+        filter_p1(JVS_DOWN, &in);
     }
     if (api->reset_pending() != 0) {
         host_log("TRAINING_CHECK FAIL reset_tap: unexpected reset_pending()==%d after release", api->reset_pending());
         return 1;
     }
-    if (assert_positions(api, "reset_tap", MVC2_TRAINING_PLACE_LEFT, 0, "kept") != 0) {
+    if (assert_positions(api, "reset_tap", MVC2_TRAINING_PLACE_CENTER, 0, "kept") != 0) {
         return 1;
     }
     training_note_state(MVC2_TRAINING_OFF);
@@ -310,12 +317,6 @@ static int check_reset_repeat(const MVC2_TRAINING_API* api) {
     training_note_state(MVC2_TRAINING_OFF);
     host_log("TRAINING_CHECK PASS reset_repeat");
     return 0;
-}
-
-static void filter_p1(uint32_t p1, HOST_INPUT* out) {
-    memset(out, 0, sizeof *out);
-    out->player[0] = p1;
-    training_filter_input(out);
 }
 
 static int pad_fail(const char* why) {
@@ -384,11 +385,17 @@ static int check_pad_chord(const MVC2_TRAINING_API* api) {
     if (in.player[0] & JVS_START) {
         return pad_fail("a Start tap followed a chord");
     }
+    for (i = 0; i < 20; i++) {
+        filter_p1(JVS_LEFT, &in);
+        if (api->reset_pending()) {
+            return pad_fail("holding direction without Start still swapped");
+        }
+    }
     filter_p1(0u, &in);
     if (api->reset_pending()) {
         return pad_fail("releasing early still swapped");
     }
-    /* Left first, then Start, works too; holding Down 15 ticks swaps at the center */
+    /* Left first, then Start, works too; holding Start 15 ticks swaps at the center */
     filter_p1(JVS_DOWN, &in);
     filter_p1(JVS_DOWN | JVS_START, &in);
     if (api->reset_pending() != 1) {
@@ -398,19 +405,19 @@ static int check_pad_chord(const MVC2_TRAINING_API* api) {
         return 1;
     }
     for (i = 0; i < 14; i++) {
-        filter_p1(JVS_DOWN | JVS_START, &in);
+        filter_p1(JVS_START, &in);
         if (api->reset_pending()) {
             return pad_fail("the swap fired before 15 ticks");
         }
     }
-    filter_p1(JVS_DOWN | JVS_START, &in);
+    filter_p1(JVS_START, &in);
     if (api->reset_pending() != 1) {
-        return pad_fail("holding Down 15 ticks did not swap");
+        return pad_fail("holding Start 15 ticks did not swap");
     }
     if (!run_instant_reset(api, "pad_chord_swap", NULL)) {
         return 1;
     }
-    if (assert_positions(api, "pad_chord", MVC2_TRAINING_PLACE_CENTER, 1, "start+down held") != 0) {
+    if (assert_positions(api, "pad_chord", MVC2_TRAINING_PLACE_CENTER, 1, "start held") != 0) {
         return 1;
     }
     filter_p1(0u, &in);

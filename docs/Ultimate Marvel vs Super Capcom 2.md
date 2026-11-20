@@ -141,7 +141,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Frame advance: pause and step one frame at a time
 - [] Save states
   - [x] Multiple slots
-  - [x] Position reset, instant: reset + `4`/`6` puts the dummy's back to that wall with the player close in front, `2` the center; holding the direction swaps them; reset alone repeats the last one
+  - [x] Position reset, instant: reset + `4`/`6` puts the dummy's back to that wall with the player close in front, `2` the center; holding the reset button swaps them; reset alone repeats the last one
   - [x] Pad position reset: Start + `4`/`6`/`2`, no repeat; Start alone still pauses, on release
   - [x] 16 slots
   - [] Load a save state from any replay frame (moved to session recording: replays run on a patch DLL)

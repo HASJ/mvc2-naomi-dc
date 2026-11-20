@@ -38,7 +38,10 @@ static char tr_toast[64];
 static uint64_t tr_toast_until_ms;
 static int tr_last_place = MVC2_TRAINING_PLACE_CENTER;
 static int tr_hold_place = MVC2_TRAINING_PLACE_CENTER;
-static uint32_t tr_hold_dir = 0;
+#define TR_HOLD_NONE 0
+#define TR_HOLD_KEY  1
+#define TR_HOLD_PAD  2
+static int tr_hold_source = TR_HOLD_NONE;
 static int tr_hold_ticks = 0;
 static int tr_hold_player = 0;
 
@@ -86,20 +89,17 @@ const MVC2_TRAINING_API* training_api(void) {
     return prog != NULL ? prog->training : NULL;
 }
 
-static int reset_dir_from_bits(uint32_t p1_bits, int* out_place, uint32_t* out_dir) {
+static int reset_dir_from_bits(uint32_t p1_bits, int* out_place) {
     if ((p1_bits & JVS_LEFT) && !(p1_bits & JVS_RIGHT)) {
         *out_place = MVC2_TRAINING_PLACE_LEFT;
-        *out_dir = JVS_LEFT;
         return 1;
     }
     if ((p1_bits & JVS_RIGHT) && !(p1_bits & JVS_LEFT)) {
         *out_place = MVC2_TRAINING_PLACE_RIGHT;
-        *out_dir = JVS_RIGHT;
         return 1;
     }
     if (p1_bits & JVS_DOWN) {
         *out_place = MVC2_TRAINING_PLACE_CENTER;
-        *out_dir = JVS_DOWN;
         return 1;
     }
     return 0;
@@ -115,8 +115,8 @@ static const char* reset_toast_name(int place, int swap) {
     return swap ? "RESET CENTER SWAP" : "RESET CENTER";
 }
 
-/* request a reset at place; a direction keeps it armed for the hold-to-swap */
-static int begin_reset(int place, uint32_t dir, int player) {
+/* request a reset at place; holding the reset source arms the hold-to-swap */
+static int begin_reset(int place, int hold_source, int player) {
     const MVC2_TRAINING_API* api = training_api();
     int busy;
     if (api == NULL || api->request_reset == NULL) {
@@ -129,8 +129,8 @@ static int begin_reset(int place, uint32_t dir, int player) {
     }
     tr_last_place = place;
     tr_hold_place = place;
-    tr_hold_dir = dir;
-    tr_hold_ticks = dir != 0 ? 15 : 0;
+    tr_hold_source = hold_source;
+    tr_hold_ticks = hold_source != TR_HOLD_NONE ? 15 : 0;
     tr_hold_player = player;
     set_toast(reset_toast_name(place, 0));
     return 1;
@@ -140,7 +140,7 @@ void training_note_state(int state) {
     if (tr_state == MVC2_TRAINING_OFF && state != MVC2_TRAINING_OFF) {
         clear_slots();
         tr_last_place = MVC2_TRAINING_PLACE_CENTER;
-        tr_hold_dir = 0;
+        tr_hold_source = TR_HOLD_NONE;
         tr_hold_ticks = 0;
     }
     if (state == MVC2_TRAINING_OFF) {
@@ -152,30 +152,28 @@ void training_note_state(int state) {
         tr_toast[0] = 0;
         tr_toast_until_ms = 0;
         tr_last_place = MVC2_TRAINING_PLACE_CENTER;
-        tr_hold_dir = 0;
+        tr_hold_source = TR_HOLD_NONE;
         tr_hold_ticks = 0;
     }
     tr_state = state;
 }
 
-void training_note_held(uint32_t p1_bits) {
-    int cur_place;
-    uint32_t cur_dir = 0;
-    if (tr_hold_ticks <= 0 || tr_hold_dir == 0) {
+void training_note_held(int reset_held) {
+    if (tr_hold_ticks <= 0 || tr_hold_source == TR_HOLD_NONE) {
         return;
     }
     if (tr_state != MVC2_TRAINING_FIGHT) {
         return;
     }
-    if (!reset_dir_from_bits(p1_bits, &cur_place, &cur_dir) || cur_dir != tr_hold_dir) {
-        tr_hold_dir = 0;
+    if (!reset_held) {
+        tr_hold_source = TR_HOLD_NONE;
         tr_hold_ticks = 0;
         return;
     }
     if (--tr_hold_ticks == 0) {
         const MVC2_TRAINING_API* api = training_api();
         int place = tr_hold_place;
-        tr_hold_dir = 0;
+        tr_hold_source = TR_HOLD_NONE;
         if (api != NULL && api->request_reset != NULL) {
             int busy = api->reset_pending != NULL && api->reset_pending();
             api->request_reset(place, 1);
@@ -227,8 +225,10 @@ void training_filter_input(HOST_INPUT* in) {
     if (in == NULL) {
         return;
     }
-    if (tr_hold_dir != 0) {
-        training_note_held(in->player[tr_hold_player]);
+    if (tr_hold_source == TR_HOLD_KEY) {
+        training_note_held(key_held(SDL_SCANCODE_DELETE));
+    } else if (tr_hold_source == TR_HOLD_PAD) {
+        training_note_held((in->player[tr_hold_player] & JVS_START) != 0);
     }
     for (p = 0; p < 2; p++) {
         uint32_t bits = in->player[p];
@@ -249,8 +249,7 @@ void training_filter_input(HOST_INPUT* in) {
         }
         if (tr_chord[p] == TR_CHORD_WAIT && tr_state == MVC2_TRAINING_FIGHT) {
             int place;
-            uint32_t dir = 0;
-            if (reset_dir_from_bits(bits, &place, &dir) && begin_reset(place, dir, p)) {
+            if (reset_dir_from_bits(bits, &place) && begin_reset(place, TR_HOLD_PAD, p)) {
                 tr_chord[p] = TR_CHORD_DONE;
             }
         }
@@ -483,14 +482,13 @@ int training_key(int scancode, uint32_t p1_bits) {
         return TR_KEY_DONE;
     case SDL_SCANCODE_DELETE: {
         int place;
-        uint32_t dir = 0;
         if (tr_state != MVC2_TRAINING_FIGHT) {
             return TR_KEY_NONE;
         }
-        if (!reset_dir_from_bits(p1_bits, &place, &dir)) {
+        if (!reset_dir_from_bits(p1_bits, &place)) {
             place = tr_last_place;
         }
-        begin_reset(place, dir, 0);
+        begin_reset(place, TR_HOLD_KEY, 0);
         return TR_KEY_DONE;
     }
     case SDL_SCANCODE_P:
