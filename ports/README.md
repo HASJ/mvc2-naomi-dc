@@ -125,6 +125,14 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   `--session-verify`, so move editor edits show in the next training session and old sessions still play back on
   the data they were recorded on; `MVC2_ARCHIVE=0` turns the archive off. The session also records a hash of the
   patch's `dc_game.dll`, and `--session-verify` refuses a session whose patch id has a different DLL now;
+- `--play-session FILE` (Dreamcast) plays a `.mvc2t` session back on the build and character data it was recorded on:
+  it opens by running the whole session once (with a progress screen), which checks every recorded hash and refuses a
+  session that does not re-simulate; then Up and Down move through a list of its chapters and notes, Enter jumps to the
+  selected one, PageUp and PageDown to the previous and next, Space pauses, `.` steps a frame, Left and Right seek a
+  second, and `T` switches between real time (the recorded 60 frames a second) and instant (as fast as it can run);
+  `--play-instant` starts in instant. A jump lands after the load or reset that opened the chapter. The keys are
+  `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `left`, `right`, `up`, `down`, `enter`, `prev`,
+  `next`, `instant`);
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks.

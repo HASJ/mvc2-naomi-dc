@@ -151,10 +151,14 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Every training session is recorded, with chapter marks about every minute when both point characters are idle (also on every load and reset)
   - [x] Notes hotkey (F6): bookmark, screenshot and a line of text, also written to `notes.md`
   - [x] Build archive: old sessions play back on the build that recorded them (the signed patch for its id, and its character data kept in `archive/`)
+  - [x] Playback: `--play-session FILE` opens a session with a list of its chapters and notes to jump to (Up/Down, Enter, PageUp/PageDown), pause, frame step and one-second seeks; real-time or instant pace (`T`, `--play-instant`); a session that does not re-simulate is refused
+  - [] Takeover and derived sessions from a played session; the main-menu "Training" routed through the recorded start
 - [] Recordings
   - [] 6+ slots
   - [] Playback in a loop, at random or weighted
   - [] Playback triggers: on block, on hit, on wakeup and on tech
+  - [] Playback as a reversal: the recording starts on the first actionable frame after the dummy recovers from hit stun, block stun or a knockdown
+  - [] Playback timing options "at the time of recording" and "instantly" (to confirm what each means for a dummy recording)
   - [] Record assist calls, active tags and DHCs
   - [] Export and import recording files
 - [] Dummy
