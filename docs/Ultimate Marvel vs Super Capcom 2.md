@@ -142,6 +142,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [] Save states
   - [x] Multiple slots
   - [x] Position reset, instant: reset + `4`/`6` puts the dummy's back to that wall with the player close in front, `2` the center; holding the direction swaps them; reset alone repeats the last one
+  - [x] Pad position reset: Start + `4`/`6`/`2`, no repeat; Start alone still pauses, on release
+  - [x] 16 slots
   - [] Load a save state from any replay frame (moved to session recording: replays run on a patch DLL)
 - [] Session recording
   - [] Every training session is recorded, with chapter marks about every minute when both point characters are idle
@@ -180,6 +182,9 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [-] Combo trials, lessons and missions
   - Stored as data files, so the community can write, record from training mode and share them
   - To be uploaded, trials have to be validated by manual execution before being accepted.
+- [] Extra buttons, stage 1 (port controls screen): [2026-11-20-v0.6-extra-buttons.md](superpowers/plans/2026-11-20-v0.6-extra-buttons.md)
+  - [] L1, R1, L2, R2, L3, R3 and Select on a pad, and 7 matching keys, each assigned one action
+  - [] Actions: LP, LK, HP, HK, A1, A2, Up+A1, Down+A1, Up+A2, Down+A2, Dash, Superjump, the two-button shortcuts (LP+HP, LK+HK, LP+LK, HP+HK, A1+A2) and taunt
 - [] Character movelists
   - [] Generated from the move editor's move catalog for every character
   - [] Frame data in the move list: computed from the character data first, then measured in-game, with a list of moves where the two disagree
@@ -205,6 +210,11 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 
 - [] Redo the game's UI/UX completely
 - [] Integrate the options into the new UI, such as netplay and graphical options
+- [] Extra buttons, stage 2: the game's own button config assigns actions to the extra buttons (deferred from v0.6)
+  - The Dreamcast pad's 7 spare digital bits (C, Z, D, second D-pad) can carry the 7 buttons into the game; Z and C act as A1 and A2 today
+  - The VMU save holds `key_config[2][6]`, so the new buttons need their own saved block
+  - The option screen's button page is a 3D pad model; the pause menu's text button config is the easier place
+  - If the game does the mapping, the netplay input and `.mvc2r` formats must grow (16-bit input has about 3 free bits)
 - [] Update the text textures
 
 ## Graphics
