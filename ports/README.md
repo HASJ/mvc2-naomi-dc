@@ -110,7 +110,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 - `MVC2_TRAINING_KEYS=tick:name,...` (test runs only) fires training actions (`save`, `load`, `slotprev`,
   `slotnext`, `reset`, `resetleft`, `resetright`, `resetcenter`, `pause`, `step`, `slower`, `faster`, `speed100`) at display
   tick `tick`;
-- `--training` (Dreamcast, Windows) boots straight into training mode; `--training-check` runs the headless
+- `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
