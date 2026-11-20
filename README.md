@@ -18,7 +18,7 @@ See [docs/Ultimate Marvel vs Super Capcom 2.md](docs/Ultimate%20Marvel%20vs%20Su
   - **Active Tag & Counter-Tag:** Tag mechanics and counter-tag support (`src/pl_team.c`, `src/pl_main.c`).
   - **Expanded Assists:** Double assists, extra assists with directional input checks, and special-move assist calls.
   - **Ground & Wall Bounces:** Data-driven ground/wall bounce system and data-driven cancel rule table.
-  - **Super Hop:** Holding `1`/`2`/`3` eases a rising superjump to a stop over 5 frames, with fresh stops on air jumps and wall jumps.
+  - **Super Hop:** Holding `1`/`2`/`3` eases a rising superjump to a stop over 5 frames, with fresh stops on air jumps and wall jumps. After a hop, the next one is blocked for 2 seconds counted from the landing (a tag-in clears it).
   - **Input & Defense Fixes:** Two-button Dash and Super Jump shortcuts, dedicated Dash/Super Jump bindings on PC, kara cancels, and fixes for air-dash blocking and repeated air guards in normal jumps.
 - **Character Reworks & Balance**
   - Balance and move-set updates (including Akuma, Ken, and Magneto) plus a move editor GUI in `tools/`.
