@@ -64,10 +64,23 @@ void mvc2r_init(MVC2R_FILE* r) {
     r->hdr.checksum_interval = REPLAY_CHECKSUM_INTERVAL;
 }
 
+static int push_chapter(MVC2R_FILE* r, const MVC2R_CHAPTER* c) {
+    if (r->chapter_count == r->chapter_cap) {
+        uint32_t cap = r->chapter_cap ? r->chapter_cap * 2u : 16u;
+        MVC2R_CHAPTER* n = (MVC2R_CHAPTER*)realloc(r->chapters, cap * sizeof *n);
+        if (n == NULL) return 0;
+        r->chapters = n;
+        r->chapter_cap = cap;
+    }
+    r->chapters[r->chapter_count++] = *c;
+    return 1;
+}
+
 void mvc2r_free(MVC2R_FILE* r) {
     if (r == NULL) return;
     free(r->frames);
     free(r->checksums);
+    free(r->chapters);
     memset(r, 0, sizeof *r);
 }
 
@@ -244,6 +257,53 @@ static int read_hdr_bytes(const uint8_t in[MVC2R_HEADER_BYTES], MVC2R_HEADER* h)
     return 1;
 }
 
+/* "MVC2RCH1", a count, then frame u32, kind, side, slot, char_id per chapter; in frame order, none past the end */
+static const char CH_TAG[8] = { 'M', 'V', 'C', '2', 'R', 'C', 'H', '1' };
+
+static int write_chapters(const MVC2R_FILE* r, FILE* f) {
+    uint32_t i, n = 0;
+    uint8_t b[8];
+
+    for (i = 0; i < r->chapter_count; i++) {
+        n += r->chapters[i].frame <= r->hdr.duration_frames;
+    }
+    if (n == 0) return 1;
+    put_u32(b, n);
+    if (fwrite(CH_TAG, 1, 8, f) != 8 || fwrite(b, 1, 4, f) != 4) return 0;
+    for (i = 0; i < r->chapter_count; i++) {
+        const MVC2R_CHAPTER* c = &r->chapters[i];
+        if (c->frame > r->hdr.duration_frames) continue;
+        put_u32(b, c->frame);
+        b[4] = c->kind;
+        b[5] = c->side;
+        b[6] = c->slot;
+        b[7] = c->char_id;
+        if (fwrite(b, 1, 8, f) != 8) return 0;
+    }
+    return 1;
+}
+
+/* optional: a file without the section, or with a damaged one, has no chapters */
+static void read_chapters(MVC2R_FILE* r, FILE* f) {
+    uint8_t tag[8], b[8];
+    uint32_t n, i;
+
+    if (fread(tag, 1, 8, f) != 8 || memcmp(tag, CH_TAG, 8) != 0 || fread(b, 1, 4, f) != 4) return;
+    n = get_u32(b);
+    if (n == 0 || n > 100000u) return;
+    for (i = 0; i < n; i++) {
+        MVC2R_CHAPTER c;
+        if (fread(b, 1, 8, f) != 8) break;
+        c.frame = get_u32(b);
+        c.kind = b[4];
+        c.side = b[5];
+        c.slot = b[6];
+        c.char_id = b[7];
+        if (c.frame > r->hdr.duration_frames || (c.kind != MVC2R_CH_MATCH && c.kind != MVC2R_CH_KO)) continue;
+        push_chapter(r, &c);
+    }
+}
+
 int mvc2r_save(const MVC2R_FILE* r, const char* path) {
     uint8_t hdr_buf[MVC2R_HEADER_BYTES];
     uint8_t* payload = NULL;
@@ -275,6 +335,10 @@ int mvc2r_save(const MVC2R_FILE* r, const char* path) {
             fclose(f);
             return 0;
         }
+    }
+    if (!write_chapters(r, f)) {
+        fclose(f);
+        return 0;
     }
     fclose(f);
     return 1;
@@ -331,6 +395,7 @@ int mvc2r_load(MVC2R_FILE* r, const char* path) {
             r->checksums[i] = get_u64(b);
         }
     }
+    read_chapters(r, f);
     fclose(f);
     return 1;
 }
@@ -355,6 +420,7 @@ static void poll_match_into_hdr(MVC2R_HEADER* hdr) {
     MVC2_MATCH_INFO mi;
     int side, s;
     if (prog == NULL || prog->match == NULL) return;
+    memset(&mi, 0, sizeof mi);      /* an older patch fills less of it */
     prog->match->get_info(&mi);
     if (mi.in_fight || mi.match_over) {
         for (s = 0; s < 3; s++) {
@@ -426,6 +492,15 @@ static MVC2R_FILE rec_file;
 static char rec_path[1024];
 static int rec_active;
 
+#define KO_TAKE_BACK_FRAMES 30u     /* longer than any rollback: a KO flag that falls later is the next match's reset */
+
+static struct {
+    int in_fight;
+    int have_match;
+    uint32_t match_first;           /* the index of this match's chapter */
+    uint8_t ko[2][3];
+} live;
+
 int replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match_seed, int64_t timestamp_utc,
                      uint8_t start_mode, uint8_t is_ranked, const char* p1_id, const char* p2_id,
                      const char* p1_name, const char* p2_name, uint16_t p1_rating, uint16_t p2_rating) {
@@ -445,12 +520,76 @@ int replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match_
     rec_file.hdr.p1_rating = p1_rating;
     rec_file.hdr.p2_rating = p2_rating;
     rec_file.hdr.played_at_utc = (uint32_t)time(NULL);
+    memset(&live, 0, sizeof live);
     rec_active = 1;
     return 1;
 }
 
 int replay_rec_is_active(void) {
     return rec_active;
+}
+
+static int find_ko(int side, int slot) {
+    uint32_t i;
+    for (i = live.match_first + 1u; i < rec_file.chapter_count; i++) {
+        const MVC2R_CHAPTER* c = &rec_file.chapters[i];
+        if (c->kind == MVC2R_CH_KO && c->side == side && c->slot == slot) return (int)i;
+    }
+    return -1;
+}
+
+static void note_live_info(uint32_t frame, const MVC2_MATCH_INFO* info) {
+    MVC2_MATCH_INFO mi = *info;
+    int side, s;
+
+    if (mi.in_fight && !live.in_fight) {
+        MVC2R_CHAPTER c;
+        memset(&c, 0, sizeof c);
+        c.frame = frame;
+        c.kind = MVC2R_CH_MATCH;
+        live.match_first = rec_file.chapter_count;
+        live.have_match = push_chapter(&rec_file, &c);
+        memset(live.ko, 0, sizeof live.ko);
+    }
+    live.in_fight = mi.in_fight;
+    if (!live.have_match) return;
+    for (side = 0; side < 2; side++) {
+        for (s = 0; s < 3; s++) {
+            uint8_t ko = (side == 0 ? mi.p1_ko[s] : mi.p2_ko[s]) != 0;
+            int at;
+            if (ko == live.ko[side][s]) continue;
+            live.ko[side][s] = ko;
+            at = find_ko(side, s);
+            if (ko && mi.in_fight) {
+                if (at >= 0) {
+                    rec_file.chapters[at].frame = frame;    /* a rollback moved it */
+                } else {
+                    MVC2R_CHAPTER c;
+                    c.frame = frame;
+                    c.kind = MVC2R_CH_KO;
+                    c.side = (uint8_t)side;
+                    c.slot = (uint8_t)s;
+                    c.char_id = side == 0 ? mi.p1_char[s] : mi.p2_char[s];
+                    push_chapter(&rec_file, &c);
+                }
+            } else if (!ko && at >= 0 && frame <= rec_file.chapters[at].frame + KO_TAKE_BACK_FRAMES) {
+                /* a rollback undid it */
+                memmove(&rec_file.chapters[at], &rec_file.chapters[at + 1],
+                        (rec_file.chapter_count - (uint32_t)at - 1u) * sizeof rec_file.chapters[0]);
+                rec_file.chapter_count--;
+            }
+        }
+    }
+}
+
+void replay_rec_note_live(uint32_t frame) {
+    const HOST_PROGRAM* prog = board_program();
+    MVC2_MATCH_INFO mi;
+
+    if (!rec_active || prog == NULL || prog->match == NULL) return;
+    memset(&mi, 0, sizeof mi);      /* an older patch fills less of it */
+    prog->match->get_info(&mi);
+    note_live_info(frame, &mi);
 }
 
 void replay_rec_push_frame(uint16_t p1, uint16_t p2, uint64_t state_hash) {
@@ -470,11 +609,25 @@ void replay_rec_poll_match_info(void) {
     if (rec_active) poll_match_into_hdr(&rec_file.hdr);
 }
 
+/* a rollback can move a KO after a later one: frame order for the file */
+static void sort_chapters(MVC2R_FILE* r) {
+    uint32_t i, j;
+    for (i = 1; i < r->chapter_count; i++) {
+        MVC2R_CHAPTER c = r->chapters[i];
+        for (j = i; j > 0 && r->chapters[j - 1].frame > c.frame; j--) {
+            r->chapters[j] = r->chapters[j - 1];
+        }
+        r->chapters[j] = c;
+    }
+}
+
 int replay_rec_finish_and_save(void) {
     int ok;
     if (!rec_active) return 0;
     poll_match_into_hdr(&rec_file.hdr);
+    sort_chapters(&rec_file);
     ok = mvc2r_save(&rec_file, rec_path);
+    host_log("replay: saved %s (frames=%u chapters=%u)", rec_path, rec_file.hdr.duration_frames, rec_file.chapter_count);
     rec_active = 0;
     mvc2r_free(&rec_file);
     return ok;
@@ -767,6 +920,97 @@ int replay_run_sets_check_cli(void) {
     return 0;
 }
 
+/* ---- Chapters check ---- */
+
+#define CH_CHECK_PATH "chapter_check.tmp.mvc2r"
+
+static int ch_fail(const char* why) {
+    host_log("REPLAY_CHAPTERS FAIL: %s", why);
+    remove(CH_CHECK_PATH);
+    return 1;
+}
+
+static int has_chapter(const MVC2R_FILE* r, uint32_t i, uint32_t frame, uint8_t kind, uint8_t side, uint8_t slot) {
+    return i < r->chapter_count && r->chapters[i].frame == frame && r->chapters[i].kind == kind &&
+           (kind != MVC2R_CH_KO || (r->chapters[i].side == side && r->chapters[i].slot == slot));
+}
+
+/* the recorder fed by hand (a rollback that undoes a KO, one that moves it, the next match's reset), the section
+   through a file, a file without one, and a real recorded match with its chapter at the fight's start */
+int replay_run_chapter_check_cli(void) {
+    MVC2_MATCH_INFO mi;
+    MVC2R_FILE r;
+    uint32_t f, matches = 0, kos = 0, i;
+    int ok;
+
+    replay_rec_begin(CH_CHECK_PATH, "chapter-check", 1u, 946684800LL, MVC2R_START_CHAR_SELECT, 0, "P-A", "P-B", "A",
+                     "B", 1500, 1500);
+    memset(&mi, 0, sizeof mi);
+    for (f = 1; f <= 1300u; f++) {
+        mi.in_fight = (f >= 10u && f < 900u) || f >= 1200u;
+        if (f == 100u) mi.p2_ko[0] = 1;         /* a KO ... */
+        if (f == 105u) mi.p2_ko[0] = 0;         /* ... that a rollback undoes */
+        if (f == 108u) mi.p2_ko[0] = 1;         /* and the real one */
+        if (f == 500u) mi.p1_ko[1] = 1;
+        if (f == 1000u) memset(mi.p1_ko, 0, 3), memset(mi.p2_ko, 0, 3);    /* the next match's reset: kept */
+        mi.p2_char[0] = 0x11;
+        note_live_info(f, &mi);
+        rec_file.hdr.duration_frames = f;
+    }
+    rec_file.frames = (uint32_t*)calloc(1301u, sizeof(uint32_t));
+    rec_file.frame_cap = 1301u;
+    sort_chapters(&rec_file);
+    ok = rec_file.frames != NULL && mvc2r_save(&rec_file, CH_CHECK_PATH);
+    rec_active = 0;
+    mvc2r_free(&rec_file);
+    mvc2r_init(&r);
+    if (!ok || !mvc2r_load(&r, CH_CHECK_PATH)) return ch_fail("the file did not save and load");
+    if (r.chapter_count != 4 || !has_chapter(&r, 0, 10u, MVC2R_CH_MATCH, 0, 0) ||
+        !has_chapter(&r, 1, 108u, MVC2R_CH_KO, 1, 0) || r.chapters[1].char_id != 0x11 ||
+        !has_chapter(&r, 2, 500u, MVC2R_CH_KO, 0, 1) || !has_chapter(&r, 3, 1200u, MVC2R_CH_MATCH, 0, 0)) {
+        for (i = 0; i < r.chapter_count; i++) {
+            host_log("REPLAY_CHAPTERS got %u: frame=%u kind=%u side=%u slot=%u", i, r.chapters[i].frame,
+                     r.chapters[i].kind, r.chapters[i].side, r.chapters[i].slot);
+        }
+        mvc2r_free(&r);
+        return ch_fail("the chapters are not the expected four");
+    }
+    /* a file without the section (as every older one) has none */
+    free(r.chapters);
+    r.chapters = NULL;
+    r.chapter_count = r.chapter_cap = 0;
+    ok = mvc2r_save(&r, CH_CHECK_PATH);
+    mvc2r_free(&r);
+    mvc2r_init(&r);
+    if (!ok || !mvc2r_load(&r, CH_CHECK_PATH) || r.chapter_count != 0) {
+        mvc2r_free(&r);
+        return ch_fail("a file without chapters did not load with none");
+    }
+    mvc2r_free(&r);
+    host_log("REPLAY_CHAPTERS PASS recorder");
+
+    /* a real match: the canonical versus and the scripted inputs reach the fight once */
+    if (replay_run_record_cli(CH_CHECK_PATH, 1500, 0x12345678u) != 0) return ch_fail("the recording failed");
+    mvc2r_init(&r);
+    if (!mvc2r_load(&r, CH_CHECK_PATH)) return ch_fail("the recording did not load");
+    for (i = 0; i < r.chapter_count; i++) {
+        matches += r.chapters[i].kind == MVC2R_CH_MATCH;
+        kos += r.chapters[i].kind == MVC2R_CH_KO;
+    }
+    if (matches != 1 || (r.hdr.teams[0][0].char_id == 0 && r.hdr.teams[1][0].char_id == 0)) {
+        host_log("REPLAY_CHAPTERS real match: %u match chapters, %u KOs, teams %u/%u", matches, kos,
+                 r.hdr.teams[0][0].char_id, r.hdr.teams[1][0].char_id);
+        mvc2r_free(&r);
+        return ch_fail("the recorded match does not have one match chapter and its teams");
+    }
+    host_log("REPLAY_CHAPTERS PASS real match (fight at frame %u, %u KOs, teams %u/%u)", r.chapters[0].frame, kos,
+             r.hdr.teams[0][0].char_id, r.hdr.teams[1][0].char_id);
+    mvc2r_free(&r);
+    remove(CH_CHECK_PATH);
+    host_log("REPLAY_CHAPTERS PASS all");
+    return 0;
+}
+
 /* ---- CLI / Automated Verification ---- */
 
 static void scripted_match_inputs(int frame, uint16_t* out_p1, uint16_t* out_p2) {
@@ -819,6 +1063,7 @@ int replay_run_record_cli(const char* out_path, int frames, uint32_t seed) {
         scripted_match_inputs(f, &p1, &p2);
         step_one_frame_with_inputs(p1, p2, 1);
         replay_rec_push_frame(p1, p2, 0);
+        replay_rec_note_live((uint32_t)f + 1u);
     }
     if (!replay_rec_finish_and_save()) {
         host_log("REPLAY_RECORD FAIL: failed to write %s", out_path);

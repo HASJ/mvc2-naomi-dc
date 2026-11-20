@@ -680,6 +680,7 @@ int ggpo_glue_step_frame(uint32_t local_p1_jvs, uint32_t local_p2_jvs) {
 
     gg.current_rb_depth = 0;
     naomi_run_frame();
+    replay_rec_note_live((uint32_t)gg.forward_frames + 1u);    /* the match's start and each KO, for its chapters */
     if (!host_is_headless()) {
         sdl_audio_frame();
     } else {

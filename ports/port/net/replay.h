@@ -44,12 +44,26 @@ typedef struct MVC2R_HEADER {
     uint32_t played_at_utc;     /* the wall clock when recording began (bytes 210-213); 0 in older files */
 } MVC2R_HEADER;
 
+/* chapters, written after the checksums as an optional tagged section that older readers skip */
+#define MVC2R_CH_MATCH 1u       /* a fight began */
+#define MVC2R_CH_KO    2u       /* a character was KO'd: side, slot, char_id */
+
+typedef struct MVC2R_CHAPTER {
+    uint32_t frame;             /* the position after this many frames */
+    uint8_t kind;
+    uint8_t side;
+    uint8_t slot;
+    uint8_t char_id;
+} MVC2R_CHAPTER;
+
 typedef struct MVC2R_FILE {
     MVC2R_HEADER hdr;
     uint32_t* frames;       /* packed (p1_u16 | ((uint32_t)p2_u16 << 16)) per frame */
     uint32_t frame_cap;
     uint64_t* checksums;    /* savestate_hash() every checksum_interval frames */
     uint32_t checksum_cap;
+    MVC2R_CHAPTER* chapters;
+    uint32_t chapter_count, chapter_cap;
 } MVC2R_FILE;
 
 typedef struct REPLAY_STATUS {
@@ -83,6 +97,10 @@ int  replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match
 int  replay_rec_is_active(void);
 void replay_rec_push_frame(uint16_t p1, uint16_t p2, uint64_t state_hash);
 void replay_rec_poll_match_info(void);
+/* the live game after `frame` frames: marks the fight's start and each KO. Under rollback the live state can be a
+   prediction, so a KO that a rollback undoes is taken back, and one that moves is moved. */
+void replay_rec_note_live(uint32_t frame);
+const MVC2R_CHAPTER* replay_session_chapters(uint32_t* count);
 int  replay_rec_finish_and_save(void);
 
 /* Playback, Scrubbing & Replay Takeover session */
@@ -113,6 +131,7 @@ typedef struct REPLAY_SET_ITEM {
 /* items must be sorted by played_at_utc; out_set[i] gets 1, 2, ... for the set of item i, or 0 for an undated one */
 void replay_group_sets(const REPLAY_SET_ITEM* items, int count, int* out_set);
 int  replay_run_sets_check_cli(void);
+int  replay_run_chapter_check_cli(void);
 
 /* CLI / automated verification runners (return process exit code 0 on success) */
 int  replay_boot_canonical_match(const char* patch_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode);
