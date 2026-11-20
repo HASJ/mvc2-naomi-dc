@@ -64,6 +64,17 @@ Asked for on 2026-11-20. Decisions the author made:
   saved coroutine state in 4, every one a pointer into the host exe's image, all moved by 0x1000 (the exe grew a
   page). The game is the same; the hash is not.
 - The same holds for `.mvc2r` replays and netplay's checks between two different exes.
+- The words were three game variables holding the port's Dreamcast library handles: `port_peri` (pdGetPeripheral),
+  `adxt` (ADXT_Create) and `gd_sys_hn` (gdFsGetSysHn). The shims now note every handle they return
+  (`ports/port/sys/host_handles.c`, also gdFsOpen's), and the game's `.data` and `.bss` hash with a word equal to a
+  noted handle as zero. Masking by range (any value inside the exe's image) was tried first and is wrong: the game's
+  16.16 fixed-point values fall in that range, and which ones get masked moved with the exe's size.
+- The game coroutine's stack holds the port's own frames (the game yields through host code), whose contents change
+  with the build, so the training session hash (`trsess_hash`) is now the RAM, `.data` and `.bss` only.
+- Checked: sessions with saves, loads and resets recorded on a clean build verify on one padded with 64 KB and 4 KB of
+  code and 1 MB of data, and the other way round; a 3 MB heap shift at startup changes nothing.
+- Not done: `.mvc2r` checks still use the full `savestate_hash` (coroutine stack, renderer, sound), so a replay checks
+  only on the exe that recorded it. Netplay compares those hashes between peers, which run the same build.
 
 ## Stage C: one file per match (to design with the author)
 
