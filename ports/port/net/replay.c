@@ -1,5 +1,5 @@
 /*
- * replay.c  .mvc2r v1 binary replay recording, 120f sparse keyframes, and Replay Takeover
+ * replay.c  .mvc2r v1 binary replay recording, and the replay session (seeking and Replay Takeover) on playback.c
  */
 
 #include <stdio.h>
@@ -12,6 +12,7 @@
 #endif
 
 #include "replay.h"
+#include "playback.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
 #include "patch_dll.h"
@@ -22,18 +23,6 @@ extern void sdl_audio_step_silent(void);
 extern void sdl_audio_notify_rollback(void);
 
 #define MVC2R_HEADER_BYTES 216u
-
-static double now_ms(void) {
-#ifdef _WIN32
-    static LARGE_INTEGER freq;
-    LARGE_INTEGER t;
-    if (freq.QuadPart == 0) QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&t);
-    return (double)t.QuadPart * 1000.0 / (double)freq.QuadPart;
-#else
-    return 0.0;
-#endif
-}
 
 static void put_u16(uint8_t* p, uint16_t v) {
     p[0] = (uint8_t)(v & 0xFFu);
@@ -487,23 +476,7 @@ int replay_rec_finish_and_save(void) {
     return ok;
 }
 
-/* ---- Playback, Keyframe Scrubbing & Replay Takeover Session ---- */
-
-static struct {
-    int active;
-    MVC2R_FILE file;
-    SAVESTATE** keyframes;
-    uint32_t keyframe_count;
-    SAVESTATE* takeover_checkpoint;
-    uint32_t cur_frame;
-    int paused;
-    int step_once;
-    int takeover_slot; /* -1, 0, or 1 */
-    int32_t bookmark_frame;
-    int32_t takeover_mark_frame;
-    uint32_t checksum_mismatches;
-    double last_seek_ms;
-} sess;
+/* ---- Playback, Scrubbing & Replay Takeover Session (on the shared engine, playback.c) ---- */
 
 static void step_one_frame_with_inputs(uint16_t p1, uint16_t p2, int silent_audio) {
     HOST_INPUT in;
@@ -515,224 +488,171 @@ static void step_one_frame_with_inputs(uint16_t p1, uint16_t p2, int silent_audi
     if (silent_audio) sdl_audio_step_silent();
 }
 
-static int ensure_keyframe(uint32_t kf_idx) {
-    if (kf_idx >= sess.keyframe_count) return 0;
-    if (sess.keyframes[kf_idx] != NULL) return 1;
-    sess.keyframes[kf_idx] = savestate_alloc();
-    if (sess.keyframes[kf_idx] == NULL) return 0;
-    return savestate_save(sess.keyframes[kf_idx]);
+static void replay_on_desync(uint32_t frame) {
+    SAVESTATE_HASHES d;
+    savestate_hash_detail(&d);
+    host_log("REPLAY_HASH[verify f=%u]: ram=%016llX data=%016llX bss=%016llX coro=%016llX board=%016llX nl=%016llX tex=%016llX rd=%016llX dc=%016llX snd=%016llX aica_ram=%016llX",
+             frame, (unsigned long long)d.ram, (unsigned long long)d.data,
+             (unsigned long long)d.bss, (unsigned long long)d.coro, (unsigned long long)d.board,
+             (unsigned long long)d.nl, (unsigned long long)d.tex, (unsigned long long)d.rd,
+             (unsigned long long)d.dc, (unsigned long long)d.snd, (unsigned long long)d.aica_ram);
+}
+
+static struct {
+    MVC2R_HEADER hdr;       /* the names and the patch, for the HUD */
+    int32_t bookmark_frame;
+} sess = { { { 0 } }, -1 };
+
+static void replay_on_close(void) {
+    memset(&sess, 0, sizeof sess);
+    sess.bookmark_frame = -1;
+}
+
+/* the check interval comes from the file, so the source is filled in when one opens */
+static PB_SOURCE replay_src = { "REPLAY", REPLAY_KEYFRAME_INTERVAL, REPLAY_CHECKSUM_INTERVAL, savestate_hash, NULL,
+                                replay_on_desync, replay_on_close };
+
+/* a .mvc2r as the engine's log: the packed words unpacked as the game reads them, a check per interval */
+static int mvc2r_to_log(const MVC2R_FILE* r, TRSESS* log) {
+    uint32_t i, n = r->hdr.duration_frames;
+
+    trsess_init(log);
+    snprintf(log->build_id, sizeof log->build_id, "%s", r->hdr.patch_id);
+    log->seed = r->hdr.match_seed;
+    log->timestamp_utc = r->hdr.timestamp_utc;
+    log->start_mode = r->hdr.start_mode;
+    log->p1 = (uint32_t*)calloc(n + 1u, sizeof(uint32_t));
+    log->p2 = (uint32_t*)calloc(n + 1u, sizeof(uint32_t));
+    log->misc = (uint32_t*)calloc(n + 1u, sizeof(uint32_t));
+    log->checks = (TRSESS_CHECK*)calloc(r->hdr.checksum_count + 1u, sizeof(TRSESS_CHECK));
+    if (log->p1 == NULL || log->p2 == NULL || log->misc == NULL || log->checks == NULL) {
+        trsess_free(log);
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        log->p1[i] = net_unpack_input((uint16_t)(r->frames[i] & 0xFFFFu));
+        log->p2[i] = net_unpack_input((uint16_t)(r->frames[i] >> 16));
+    }
+    log->frame_count = n;
+    log->frame_cap = n + 1u;
+    for (i = 0; i < r->hdr.checksum_count; i++) {
+        log->checks[i].frame = (i + 1u) * r->hdr.checksum_interval;
+        log->checks[i].hash = r->checksums[i];
+    }
+    log->check_count = r->hdr.checksum_count;
+    log->check_cap = r->hdr.checksum_count + 1u;
+    return 1;
 }
 
 void replay_session_close(void) {
-    uint32_t i;
-    if (sess.keyframes != NULL) {
-        for (i = 0; i < sess.keyframe_count; i++) {
-            savestate_free(sess.keyframes[i]);
-        }
-        free(sess.keyframes);
+    if (replay_session_is_active()) {
+        pb_close();
     }
-    savestate_free(sess.takeover_checkpoint);
-    mvc2r_free(&sess.file);
-    memset(&sess, 0, sizeof sess);
-    sess.takeover_slot = -1;
-    sess.bookmark_frame = -1;
-    sess.takeover_mark_frame = -1;
 }
 
 int replay_session_open(const char* path) {
+    MVC2R_FILE file;
+    TRSESS log;
+
     replay_session_close();
-    if (!mvc2r_load(&sess.file, path)) {
+    mvc2r_init(&file);
+    if (!mvc2r_load(&file, path)) {
         host_log("replay: failed to open %s", path ? path : "(null)");
         return 0;
     }
-    if (!boot_dc_match_canonical(sess.file.hdr.patch_id, sess.file.hdr.match_seed,
-                                 sess.file.hdr.timestamp_utc, sess.file.hdr.start_mode)) {
-        host_log("replay: failed to boot canonical patch %s", sess.file.hdr.patch_id);
-        replay_session_close();
+    if (!boot_dc_match_canonical(file.hdr.patch_id, file.hdr.match_seed, file.hdr.timestamp_utc, file.hdr.start_mode)) {
+        host_log("replay: failed to boot canonical patch %s", file.hdr.patch_id);
+        mvc2r_free(&file);
         return 0;
     }
-    sess.keyframe_count = (sess.file.hdr.duration_frames / REPLAY_KEYFRAME_INTERVAL) + 1u;
-    sess.keyframes = (SAVESTATE**)calloc(sess.keyframe_count, sizeof(SAVESTATE*));
-    sess.takeover_checkpoint = savestate_alloc();
-    if (sess.keyframes == NULL || sess.takeover_checkpoint == NULL || !ensure_keyframe(0)) {
-        replay_session_close();
+    if (!mvc2r_to_log(&file, &log)) {
+        mvc2r_free(&file);
         return 0;
     }
-    sess.cur_frame = 0;
-    sess.paused = 0;
-    sess.step_once = 0;
-    sess.takeover_slot = -1;
+    replay_src.check_interval = file.hdr.checksum_interval;
+    if (!pb_open(&log, &replay_src, 0, NULL)) {
+        trsess_free(&log);
+        mvc2r_free(&file);
+        return 0;
+    }
+    sess.hdr = file.hdr;
     sess.bookmark_frame = -1;
-    sess.takeover_mark_frame = -1;
-    sess.active = 1;
-    host_log("replay: opened %s (frames=%u patch=%s keyframes=%u)",
-             path, sess.file.hdr.duration_frames, sess.file.hdr.patch_id, sess.keyframe_count);
+    host_log("replay: opened %s (frames=%u patch=%s keyframes every %u frames)", path, file.hdr.duration_frames,
+             file.hdr.patch_id, pb_interval());
+    mvc2r_free(&file);
     return 1;
 }
 
 int replay_session_is_active(void) {
-    return sess.active;
+    return pb_source() == &replay_src;
 }
 
 int replay_session_seek(uint32_t target_frame, double* out_ms) {
-    uint32_t kf_idx;
-    int saved_discard;
-    double t0;
-    if (!sess.active) return 0;
-    if (target_frame > sess.file.hdr.duration_frames) {
-        target_frame = sess.file.hdr.duration_frames;
-    }
-    t0 = now_ms();
-    kf_idx = target_frame / REPLAY_KEYFRAME_INTERVAL;
-    while (kf_idx > 0 && sess.keyframes[kf_idx] == NULL) {
-        kf_idx--;
-    }
-    if (!savestate_load(sess.keyframes[kf_idx])) {
-        return 0;
-    }
-    sess.cur_frame = kf_idx * REPLAY_KEYFRAME_INTERVAL;
-    saved_discard = rd_discard;
-    rd_discard = 1;
-    while (sess.cur_frame < target_frame) {
-        uint32_t word = sess.file.frames[sess.cur_frame];
-        uint16_t p1 = (uint16_t)(word & 0xFFFFu);
-        uint16_t p2 = (uint16_t)(word >> 16);
-        step_one_frame_with_inputs(p1, p2, 1);
-        sess.cur_frame++;
-        if ((sess.cur_frame % REPLAY_KEYFRAME_INTERVAL) == 0) {
-            ensure_keyframe(sess.cur_frame / REPLAY_KEYFRAME_INTERVAL);
-        }
-    }
-    rd_discard = saved_discard;
-    sdl_audio_notify_rollback();
-    sess.takeover_slot = -1;
-    sess.last_seek_ms = now_ms() - t0;
-    if (out_ms != NULL) *out_ms = sess.last_seek_ms;
+    if (!replay_session_is_active() || !pb_seek(target_frame)) return 0;
+    if (out_ms != NULL) *out_ms = pb_last_seek_ms();
     return 1;
 }
 
 int replay_session_step_frame(uint16_t live_p1, uint16_t live_p2) {
-    uint16_t p1 = 0, p2 = 0;
-    uint32_t word;
-    if (!sess.active) return 0;
-    if (sess.paused && !sess.step_once) {
-        return 1;
-    }
-    sess.step_once = 0;
-    if (sess.cur_frame >= sess.file.hdr.duration_frames) {
-        if (sess.takeover_slot >= 0) {
-            p1 = sess.takeover_slot == 0 ? live_p1 : 0;
-            p2 = sess.takeover_slot == 1 ? live_p2 : 0;
-            step_one_frame_with_inputs(p1, p2, host_is_headless());
-            sess.cur_frame++;
-            return 1;
-        }
-        sess.paused = 1;
-        return 1;
-    }
-    word = sess.file.frames[sess.cur_frame];
-    p1 = (sess.takeover_slot == 0) ? live_p1 : (uint16_t)(word & 0xFFFFu);
-    p2 = (sess.takeover_slot == 1) ? live_p2 : (uint16_t)(word >> 16);
-    step_one_frame_with_inputs(p1, p2, host_is_headless());
-    sess.cur_frame++;
-    if (sess.takeover_slot < 0) {
-        if ((sess.cur_frame % REPLAY_KEYFRAME_INTERVAL) == 0) {
-            ensure_keyframe(sess.cur_frame / REPLAY_KEYFRAME_INTERVAL);
-        }
-        if (sess.file.hdr.checksum_interval > 0 && (sess.cur_frame % sess.file.hdr.checksum_interval) == 0) {
-            uint32_t cidx = (sess.cur_frame / sess.file.hdr.checksum_interval) - 1u;
-            if (cidx < sess.file.hdr.checksum_count) {
-                uint64_t h = savestate_hash();
-                if (h != sess.file.checksums[cidx]) {
-                    sess.checksum_mismatches++;
-                    if (sess.checksum_mismatches == 1u) {
-                        SAVESTATE_HASHES d;
-                        savestate_hash_detail(&d);
-                        host_log("REPLAY_HASH[verify f=%u]: ram=%016llX data=%016llX bss=%016llX coro=%016llX board=%016llX nl=%016llX tex=%016llX rd=%016llX dc=%016llX snd=%016llX aica_ram=%016llX",
-                                 sess.cur_frame, (unsigned long long)d.ram, (unsigned long long)d.data,
-                                 (unsigned long long)d.bss, (unsigned long long)d.coro, (unsigned long long)d.board,
-                                 (unsigned long long)d.nl, (unsigned long long)d.tex, (unsigned long long)d.rd,
-                                 (unsigned long long)d.dc, (unsigned long long)d.snd, (unsigned long long)d.aica_ram);
-                    }
-                    host_log("REPLAY DESYNC at frame=%u: got %016llX != expected %016llX",
-                             sess.cur_frame, (unsigned long long)h,
-                             (unsigned long long)sess.file.checksums[cidx]);
-                }
-            }
-        }
-    }
+    if (!replay_session_is_active()) return 0;
+    pb_step(net_unpack_input(live_p1), net_unpack_input(live_p2));
     return 1;
 }
 
 void replay_session_toggle_pause(void) {
-    if (sess.active) sess.paused = !sess.paused;
+    if (replay_session_is_active()) pb_toggle_pause();
 }
 
 void replay_session_step_once(void) {
-    if (sess.active) {
-        sess.paused = 1;
-        sess.step_once = 1;
-    }
+    if (replay_session_is_active()) pb_step_once();
 }
 
 void replay_session_set_bookmark(int32_t frame) {
-    if (!sess.active) return;
+    if (!replay_session_is_active()) return;
     if (frame < 0) {
-        sess.bookmark_frame = (int32_t)sess.cur_frame;
-    } else if ((uint32_t)frame <= sess.file.hdr.duration_frames) {
+        sess.bookmark_frame = (int32_t)pb_cur();
+    } else if ((uint32_t)frame <= pb_frame_count()) {
         sess.bookmark_frame = frame;
     }
 }
 
 int replay_session_enter_takeover(int slot) {
-    if (!sess.active || (slot != 0 && slot != 1)) return 0;
-    if (sess.bookmark_frame >= 0 && (uint32_t)sess.bookmark_frame != sess.cur_frame) {
-        if (!replay_session_seek((uint32_t)sess.bookmark_frame, NULL)) return 0;
+    if (!replay_session_is_active() || (slot != 0 && slot != 1)) return 0;
+    if (sess.bookmark_frame >= 0 && (uint32_t)sess.bookmark_frame != pb_cur()) {
+        if (!pb_seek((uint32_t)sess.bookmark_frame)) return 0;
     }
-    if (!savestate_save(sess.takeover_checkpoint)) return 0;
-    sess.takeover_mark_frame = (int32_t)sess.cur_frame;
-    sess.takeover_slot = slot;
-    sess.paused = 0;
-    host_log("replay: takeover P%d at frame %d", slot + 1, sess.takeover_mark_frame);
-    return 1;
+    return pb_enter_takeover(slot);
 }
 
 int replay_session_reset_takeover(void) {
-    if (!sess.active || sess.takeover_mark_frame < 0) return 0;
-    if (!savestate_load(sess.takeover_checkpoint)) return 0;
-    sdl_audio_notify_rollback();
-    sess.cur_frame = (uint32_t)sess.takeover_mark_frame;
-    if (sess.takeover_slot < 0) sess.takeover_slot = 0;
-    sess.paused = 0;
-    return 1;
+    return replay_session_is_active() && pb_reset_takeover();
 }
 
 void replay_session_exit_takeover(void) {
-    if (!sess.active) return;
-    sess.takeover_slot = -1;
+    if (replay_session_is_active()) pb_exit_takeover();
 }
 
 void replay_session_get_status(REPLAY_STATUS* out) {
     if (out == NULL) return;
     memset(out, 0, sizeof *out);
-    out->active = sess.active;
-    if (!sess.active) {
+    out->active = replay_session_is_active();
+    if (!out->active) {
         out->takeover_slot = -1;
         out->bookmark_frame = -1;
         out->takeover_mark_frame = -1;
         return;
     }
-    out->cur_frame = sess.cur_frame;
-    out->duration_frames = sess.file.hdr.duration_frames;
-    out->paused = sess.paused;
-    out->takeover_slot = sess.takeover_slot;
+    out->cur_frame = pb_cur();
+    out->duration_frames = pb_frame_count();
+    out->paused = pb_paused();
+    out->takeover_slot = pb_takeover();
     out->bookmark_frame = sess.bookmark_frame;
-    out->takeover_mark_frame = sess.takeover_mark_frame;
-    out->checksum_mismatches = sess.checksum_mismatches;
-    out->last_seek_ms = sess.last_seek_ms;
-    snprintf(out->patch_id, sizeof out->patch_id, "%s", sess.file.hdr.patch_id);
-    snprintf(out->p1_name, sizeof out->p1_name, "%s", sess.file.hdr.p1_name);
-    snprintf(out->p2_name, sizeof out->p2_name, "%s", sess.file.hdr.p2_name);
+    out->takeover_mark_frame = pb_takeover_mark();
+    out->checksum_mismatches = pb_mismatches();
+    out->last_seek_ms = pb_last_seek_ms();
+    snprintf(out->patch_id, sizeof out->patch_id, "%s", sess.hdr.patch_id);
+    snprintf(out->p1_name, sizeof out->p1_name, "%s", sess.hdr.p1_name);
+    snprintf(out->p2_name, sizeof out->p2_name, "%s", sess.hdr.p2_name);
 }
 
 /* ---- CLI / Automated Verification ---- */
