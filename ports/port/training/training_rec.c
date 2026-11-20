@@ -16,6 +16,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#ifdef _WIN32
+#include <direct.h>
+#define MKDIR(p) _mkdir(p)
+#else
+#include <sys/stat.h>
+#define MKDIR(p) mkdir(p, 0777)
+#endif
 
 #include "training_rec.h"
 #include "training.h"
@@ -331,8 +339,26 @@ done:
 static TRSESS rec;
 static int rec_on;
 
+/* the game program's own state; the renderer and audio parts of savestate_hash differ between a drawn
+   live run and a headless re-simulation without the game differing */
 uint64_t trsess_hash(void) {
-    return savestate_hash();
+    SAVESTATE_HASHES d;
+    uint64_t h = 1469598103934665603ull;
+    int i;
+    savestate_hash_detail(&d);
+    {
+        uint64_t v[4];
+        v[0] = d.ram;
+        v[1] = d.data;
+        v[2] = d.bss;
+        v[3] = d.coro;
+        for (i = 0; i < 4; i++) {
+            h ^= v[i];
+            h *= 1099511628211ull;
+            h ^= h >> 29;
+        }
+    }
+    return h;
 }
 
 int trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode) {
@@ -402,6 +428,54 @@ TRSESS* trsess_rec_take(void) {
     trsess_init(&rec);
     rec_on = 0;
     return s;
+}
+
+/* ---- Live sessions ---- */
+
+#define TRSESS_LIVE_SEED 1u
+#define TRSESS_LIVE_TIME 946684800LL
+
+/* the canonical boot a live training session starts from; call it instead of booting by hand */
+int trsess_live_begin(void) {
+    const char* id = patch_dll_active_id();
+    if (!replay_boot_canonical_match(id, TRSESS_LIVE_SEED, TRSESS_LIVE_TIME, MVC2R_START_FIGHT)) {
+        return 0;
+    }
+    training_clear_slots();
+    return trsess_rec_begin(id, TRSESS_LIVE_SEED, TRSESS_LIVE_TIME, MVC2R_START_FIGHT);
+}
+
+/* writes replays/training/<date_time>/session.mvc2t and stops recording */
+void trsess_live_end(void) {
+    char dir[256], path[300];
+    time_t now = time(NULL);
+    struct tm* tm = localtime(&now);
+    uint32_t frames;
+    TRSESS* s;
+
+    if (!rec_on) {
+        return;
+    }
+    s = trsess_rec_take();
+    if (s == NULL) {
+        return;
+    }
+    frames = s->frame_count;
+    if (frames > 0 && tm != NULL) {
+        MKDIR("replays");
+        MKDIR("replays/training");
+        strftime(dir, sizeof dir, "replays/training/%Y-%m-%d_%H%M%S", tm);
+        MKDIR(dir);
+        snprintf(path, sizeof path, "%s/session.mvc2t", dir);
+        if (trsess_save(s, path)) {
+            host_log("training session saved: %s (frames=%u events=%u checks=%u)", path, frames, s->event_count,
+                     s->check_count);
+        } else {
+            host_log("training session NOT saved: could not write %s", path);
+        }
+    }
+    trsess_free(s);
+    free(s);
 }
 
 /* ---- Re-simulation ---- */

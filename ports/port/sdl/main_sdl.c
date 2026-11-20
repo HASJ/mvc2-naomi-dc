@@ -1047,6 +1047,7 @@ int main(int argc, char** argv) {
     test_run = frames_left >= 0 || getenv("MVC2_HEADLESS") != NULL || has_arg(argc, argv, "--headless") ||
                has_arg(argc, argv, "--savestate-check") || has_arg(argc, argv, "--patch-check") ||
                has_arg(argc, argv, "--training-check") || has_arg(argc, argv, "--input-check") ||
+               has_arg(argc, argv, "--session-check") || has_arg(argc, argv, "--session-verify") ||
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
                has_arg(argc, argv, "--ui-smoke-test") ||
                has_arg(argc, argv, "--synctest") || getenv("MVC2_SYNCTEST") != NULL;
@@ -1108,9 +1109,14 @@ int main(int argc, char** argv) {
     }
     if (cli_has_flag("training")) {
         const HOST_PROGRAM* prog = board_program();
-        if (prog == NULL || prog->training == NULL ||
-            !replay_boot_canonical_match(NULL, 1u, 0, MVC2R_START_FIGHT)) {
+        if (prog == NULL || prog->training == NULL) {
             host_log("training: direct launch failed");
+        } else if (!trsess_live_begin()) {
+            /* no patch to boot through: train without recording */
+            host_log("training: session recording is off (canonical boot through the patch failed)");
+            if (!replay_boot_canonical_match(NULL, 1u, 0, MVC2R_START_FIGHT)) {
+                host_log("training: direct launch failed");
+            }
         }
     }
     if (cli_has_flag("savestate-check") || getenv("MVC2_SAVESTATE_TEST") != NULL) {
@@ -1127,6 +1133,12 @@ int main(int argc, char** argv) {
     }
     if (cli_has_flag("training-check")) {
         int test_rc = training_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
+    if (cli_get_opt("session-verify") != NULL) {
+        int test_rc = trsess_verify_cli(cli_get_opt("session-verify"));
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;
@@ -1260,6 +1272,7 @@ int main(int argc, char** argv) {
         training_filter_input(&input);
         if (switch_req) {
             switch_req = 0;
+            trsess_live_end();
             if (!switch_game()) {
                 quit = 1;
                 continue;
@@ -1283,7 +1296,9 @@ int main(int argc, char** argv) {
             } else {
                 training_run_pending_reset();
                 if (training_gate_frame()) {
+                    trsess_rec_frame();
                     naomi_run_frame();
+                    trsess_rec_frame_done();
                     if (host_is_headless() || training_slow()) {
                         sdl_audio_step_silent();
                     } else {
@@ -1335,6 +1350,7 @@ int main(int argc, char** argv) {
         ggpo_glue_finish_and_log();
         exit_rc = ggpo_glue_exit_code();
     }
+    trsess_live_end();
     replay_session_close();
     uri_ipc_listen_stop();
     shutdown_front();

@@ -65,6 +65,9 @@ int  trsess_rec_finish(const char* path);   /* saves (path may be NULL) and free
 TRSESS* trsess_rec_take(void);              /* hands the session to the caller, who frees it */
 uint64_t trsess_hash(void);
 
+int  trsess_live_begin(void);               /* canonical boot through the patch id, then start recording */
+void trsess_live_end(void);                 /* save replays/training/<stamp>/session.mvc2t and stop */
+
 /* canonical boot, then the log run again through the same training code; returns the number of
    mismatches against src (0 = exact) and fills out with the new recording */
 int  trsess_resim(const TRSESS* src, TRSESS* out);
