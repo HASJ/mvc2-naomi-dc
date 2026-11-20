@@ -1234,7 +1234,6 @@ int main(int argc, char** argv) {
             shutdown_front();
             return 1;
         }
-        trplay_set_instant(cli_has_flag("play-instant"));
     }
     while (!quit) {
         SDL_Event e;
@@ -1369,10 +1368,9 @@ int main(int argc, char** argv) {
                     sdl_audio_step_silent();
                 }
             } else if (trplay_active()) {
-                int ran = trplay_step();
-                if (ran == TRPLAY_RAN_NOTHING) {
+                if (!trplay_step()) {
                     present_still();
-                } else if (ran == TRPLAY_RAN_AUDIO && !host_is_headless()) {
+                } else if (!host_is_headless()) {
                     sdl_audio_frame();
                 }
             } else {

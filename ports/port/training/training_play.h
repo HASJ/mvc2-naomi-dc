@@ -22,18 +22,11 @@ int  trplay_open(const char* path, TRPLAY_PROGRESS progress);
 void trplay_close(void);
 int  trplay_active(void);
 
-/* what trplay_step did, for the main loop */
-#define TRPLAY_RAN_NOTHING 0    /* paused or at the end: show the last picture again */
-#define TRPLAY_RAN_AUDIO   1    /* ran a frame at the recorded pace: the main loop plays its sound */
-#define TRPLAY_RAN_QUIET   2    /* ran frames as fast as it could: no sound */
-
-/* one tick of the main loop: plays on at the pace set, unless paused */
+/* one frame of the main loop: runs the next input frame unless paused; returns 1 if a frame ran */
 int  trplay_step(void);
 int  trplay_seek(uint32_t frame);       /* lands with every event tagged <= frame applied */
 void trplay_toggle_pause(void);
 void trplay_step_once(void);
-void trplay_set_instant(int on);        /* 0: the recorded pace (60 frames a second); 1: as fast as it can run */
-int  trplay_instant(void);
 int  trplay_key(int scancode);          /* 1 if the key was used */
 void trplay_inject_keys(unsigned display_tick);     /* MVC2_PLAY_KEYS=tick:name,... in a headless run */
 

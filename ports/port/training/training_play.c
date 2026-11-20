@@ -32,7 +32,6 @@ extern void sdl_audio_notify_rollback(void);
 extern void sdl_audio_step_silent(void);
 
 #define MARK_BOOKMARK 4u
-#define INSTANT_BUDGET_MS 10.0  /* compute per display tick when playing as fast as it can */
 
 typedef struct KEY {
     SAVESTATE* st;
@@ -59,7 +58,6 @@ static struct {
     uint32_t mismatches;
     uint32_t first_bad;
     int paused, step_once;
-    int instant;
     uint32_t interval;      /* frames between keyframes */
     uint32_t sel;
     double last_seek_ms;
@@ -346,50 +344,24 @@ int trplay_seek(uint32_t target) {
     rd_discard = saved_discard;
     sdl_audio_notify_rollback();
     P.last_seek_ms = now_ms() - t0;
-    if (P.last_seek_ms > 1000.0) {
-        host_log("PLAY slow seek to frame %u from keyframe %u: %.0f ms", target, k, P.last_seek_ms);
-    }
+    host_log("PLAY seek to frame %u from keyframe %u: %.1f ms", target, k, P.last_seek_ms);
     return 1;
 }
 
 int trplay_step(void) {
-    int single;
-
     if (!P.active) {
-        return TRPLAY_RAN_NOTHING;
+        return 0;
     }
     if (P.paused && !P.step_once) {
-        return TRPLAY_RAN_NOTHING;
+        return 0;
     }
-    single = P.step_once;
     P.step_once = 0;
     if (P.cur >= P.s.frame_count) {
         P.paused = 1;
-        return TRPLAY_RAN_NOTHING;
-    }
-    if (P.instant && !single) {
-        /* as many frames as fit in a slice of the display tick, the last one drawn; no sound */
-        double t0 = now_ms();
-        int saved = rd_discard;
-
-        while (P.cur + 1u < P.s.frame_count && now_ms() - t0 < INSTANT_BUDGET_MS) {
-            rd_discard = 1;
-            step_frame(1);
-        }
-        rd_discard = saved;
-        step_frame(1);
-        return TRPLAY_RAN_QUIET;
+        return 0;
     }
     step_frame(host_is_headless());
-    return TRPLAY_RAN_AUDIO;
-}
-
-void trplay_set_instant(int on) {
-    P.instant = on != 0;
-}
-
-int trplay_instant(void) {
-    return P.instant;
+    return 1;
 }
 
 void trplay_toggle_pause(void) {
@@ -439,9 +411,6 @@ int trplay_key(int scancode) {
     case SDL_SCANCODE_PERIOD:
         trplay_step_once();
         return 1;
-    case SDL_SCANCODE_T:
-        trplay_set_instant(!P.instant);
-        return 1;
     case SDL_SCANCODE_LEFT:
         trplay_seek(P.cur > 60u ? P.cur - 60u : 0u);
         return 1;
@@ -484,7 +453,6 @@ void trplay_inject_keys(unsigned display_tick) {
     } map[] = {
         { "pause", SDL_SCANCODE_SPACE }, { "step", SDL_SCANCODE_PERIOD }, { "left", SDL_SCANCODE_LEFT },
         { "right", SDL_SCANCODE_RIGHT }, { "up", SDL_SCANCODE_UP },       { "down", SDL_SCANCODE_DOWN },
-        { "instant", SDL_SCANCODE_T },
         { "enter", SDL_SCANCODE_RETURN }, { "prev", SDL_SCANCODE_PAGEUP }, { "next", SDL_SCANCODE_PAGEDOWN },
     };
     const char* p;
@@ -624,9 +592,8 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
             fill(argb, w, h, mx, h - 43, 2, 12, P.marks[i].kind == MARK_BOOKMARK ? 0xFFFFD040u : 0xFFFFFFFFu);
         }
     }
-    snprintf(line, sizeof line, "%u:%02u / %u:%02u  F%u  %s  %s", P.cur / 3600u, (P.cur / 60u) % 60u,
-             P.s.frame_count / 3600u, (P.s.frame_count / 60u) % 60u, P.cur, P.paused ? "PAUSED" : "PLAYING",
-             P.instant ? "INSTANT" : "REAL TIME");
+    snprintf(line, sizeof line, "%u:%02u / %u:%02u  F%u  %s", P.cur / 3600u, (P.cur / 60u) % 60u,
+             P.s.frame_count / 3600u, (P.s.frame_count / 60u) % 60u, P.cur, P.paused ? "PAUSED" : "PLAYING");
     if (P.mismatches > 0) {
         size_t n = strlen(line);
         snprintf(line + n, sizeof line - n, "  DESYNC");
@@ -636,7 +603,7 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
         snprintf(line + n, sizeof line - n, "  CH %u/%u %s", nth, ch_total, kind_name(P.marks[cur_mark].kind));
     }
     text(argb, w, h, 12, h - 30, line, P.mismatches > 0 ? 0xFFFF6060u : 0xFFFFFFFFu);
-    text(argb, w, h, 12, h - 18, "SPACE PAUSE  . STEP  T REAL TIME/INSTANT  LEFT/RIGHT 1S  UP/DOWN LIST  ENTER JUMP", 0xFFB0B8C8u);
+    text(argb, w, h, 12, h - 18, "SPACE PAUSE  . STEP  LEFT/RIGHT 1S  UP/DOWN LIST  ENTER JUMP  PGUP/PGDN CHAPTER", 0xFFB0B8C8u);
 
     /* the list of chapters and notes */
     if (P.mark_count == 0) {
