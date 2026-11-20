@@ -115,6 +115,10 @@ typedef struct REPLAY_ITEM {
     uint8_t p2_c[3];
     uint8_t p1_a[3];
     uint8_t p2_a[3];
+    uint32_t played_at_utc;     /* local replays: when it was played, 0 if unknown */
+    char p1_id[16];
+    char p2_id[16];
+    int set_no;                 /* local replays: 1, 2, ... for its set (replay_group_sets), 0 for none */
 } REPLAY_ITEM;
 
 static struct {
@@ -381,6 +385,30 @@ static void ensure_dir_exists(const char* path) {
 #endif
 }
 
+static int by_played_at(const void* a, const void* b) {
+    const REPLAY_ITEM* x = (const REPLAY_ITEM*)a;
+    const REPLAY_ITEM* y = (const REPLAY_ITEM*)b;
+    return x->played_at_utc < y->played_at_utc ? -1 : (x->played_at_utc > y->played_at_utc ? 1 : 0);
+}
+
+/* oldest first, each match tagged with its set: the same two players with less than 30 minutes between matches */
+static void group_local_sets(void) {
+    REPLAY_SET_ITEM in[64];
+    int set[64], i;
+
+    qsort(ui.rep_items, (size_t)ui.rep_count, sizeof ui.rep_items[0], by_played_at);
+    for (i = 0; i < ui.rep_count; i++) {
+        in[i].played_at_utc = ui.rep_items[i].played_at_utc;
+        in[i].duration_frames = (uint32_t)ui.rep_items[i].duration_frames;
+        in[i].p1_id = ui.rep_items[i].p1_id;
+        in[i].p2_id = ui.rep_items[i].p2_id;
+    }
+    replay_group_sets(in, ui.rep_count, set);
+    for (i = 0; i < ui.rep_count; i++) {
+        ui.rep_items[i].set_no = set[i];
+    }
+}
+
 static void scan_local_replays(void) {
     char rep_dir[512];
     const char* dirs[2];
@@ -422,12 +450,18 @@ static void scan_local_replays(void) {
                     it->p1_c[s] = rf.hdr.teams[0][s].char_id;
                     it->p2_c[s] = rf.hdr.teams[1][s].char_id;
                 }
+                it->played_at_utc = rf.hdr.played_at_utc;
+                memcpy(it->p1_id, rf.hdr.p1_id, sizeof it->p1_id);
+                memcpy(it->p2_id, rf.hdr.p2_id, sizeof it->p2_id);
+                it->p1_id[sizeof it->p1_id - 1] = 0;
+                it->p2_id[sizeof it->p2_id - 1] = 0;
             }
             mvc2r_free(&rf);
         } while (ui.rep_count < 64 && FindNextFileA(h, &fd));
         FindClose(h);
 #endif
     }
+    group_local_sets();
 }
 
 static void append_chars_param(char* qs, size_t cap, const char* key, const int arr[3]) {
@@ -1776,7 +1810,11 @@ void net_ui_draw_overlay(uint32_t* frame, int w, int h) {
         draw_str(frame, w, h, 28, 184, "[SEARCH / REFRESH REPLAYS]", ui.row == 6 ? C_YELLOW : C_GREEN);
         for (i = 0; i < 8 && ui.rep_scroll + i < ui.rep_count; i++) {
             const REPLAY_ITEM* it = &ui.rep_items[ui.rep_scroll + i];
-            snprintf(line, sizeof line, "%s %s/%s/%s %s vs %s/%s/%s %s (%df)",
+            char set_tag[8] = "   ";
+            if (it->is_local && it->set_no > 0) {
+                snprintf(set_tag, sizeof set_tag, "S%-2d", it->set_no);
+            }
+            snprintf(line, sizeof line, "%s %s %s/%s/%s %s vs %s/%s/%s %s (%df)", set_tag,
                      it->winner_side == 0 ? "W" : " ",
                      fighter_code(it->p1_c[0]), fighter_code(it->p1_c[1]), fighter_code(it->p1_c[2]), it->p1_name,
                      fighter_code(it->p2_c[0]), fighter_code(it->p2_c[1]), fighter_code(it->p2_c[2]), it->p2_name,

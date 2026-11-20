@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -203,6 +204,7 @@ static void write_hdr_bytes(const MVC2R_HEADER* h, uint32_t payload_bytes, uint8
     put_u32(out + 198, h->checksum_interval);
     put_u32(out + 202, h->checksum_count);
     put_u32(out + 206, payload_bytes);
+    put_u32(out + 210, h->played_at_utc);
 }
 
 static int read_hdr_bytes(const uint8_t in[MVC2R_HEADER_BYTES], MVC2R_HEADER* h) {
@@ -238,6 +240,7 @@ static int read_hdr_bytes(const uint8_t in[MVC2R_HEADER_BYTES], MVC2R_HEADER* h)
     h->checksum_interval = get_u32(in + 198);
     h->checksum_count = get_u32(in + 202);
     h->payload_bytes = get_u32(in + 206);
+    h->played_at_utc = get_u32(in + 210);
     return 1;
 }
 
@@ -441,6 +444,7 @@ int replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match_
     if (p2_name) snprintf(rec_file.hdr.p2_name, sizeof rec_file.hdr.p2_name, "%s", p2_name);
     rec_file.hdr.p1_rating = p1_rating;
     rec_file.hdr.p2_rating = p2_rating;
+    rec_file.hdr.played_at_utc = (uint32_t)time(NULL);
     rec_active = 1;
     return 1;
 }
@@ -653,6 +657,114 @@ void replay_session_get_status(REPLAY_STATUS* out) {
     snprintf(out->patch_id, sizeof out->patch_id, "%s", sess.hdr.patch_id);
     snprintf(out->p1_name, sizeof out->p1_name, "%s", sess.hdr.p1_name);
     snprintf(out->p2_name, sizeof out->p2_name, "%s", sess.hdr.p2_name);
+}
+
+/* ---- Sets ---- */
+
+static int same_pair(const REPLAY_SET_ITEM* a, const REPLAY_SET_ITEM* b) {
+    const char* a1 = a->p1_id != NULL ? a->p1_id : "";
+    const char* a2 = a->p2_id != NULL ? a->p2_id : "";
+    const char* b1 = b->p1_id != NULL ? b->p1_id : "";
+    const char* b2 = b->p2_id != NULL ? b->p2_id : "";
+    return (strcmp(a1, b1) == 0 && strcmp(a2, b2) == 0) || (strcmp(a1, b2) == 0 && strcmp(a2, b1) == 0);
+}
+
+void replay_group_sets(const REPLAY_SET_ITEM* items, int count, int* out_set) {
+    int i, j, sets = 0;
+
+    for (i = 0; i < count; i++) {
+        out_set[i] = 0;
+    }
+    for (i = 0; i < count; i++) {
+        int last = -1;
+        if (items[i].played_at_utc == 0) {
+            continue;
+        }
+        /* the latest earlier match of the same two players: its set goes on if this one began soon enough after it */
+        for (j = i - 1; j >= 0; j--) {
+            if (items[j].played_at_utc != 0 && same_pair(&items[i], &items[j])) {
+                last = j;
+                break;
+            }
+        }
+        if (last >= 0) {
+            uint32_t end = items[last].played_at_utc + items[last].duration_frames / 60u;
+            if (items[i].played_at_utc < end + REPLAY_SET_GAP_SECONDS) {
+                out_set[i] = out_set[last];
+                continue;
+            }
+        }
+        out_set[i] = ++sets;
+    }
+}
+
+/* the author's example: 10 matches within 30 minutes, 4 hours later 5 within 15 minutes; another pair in between */
+int replay_run_sets_check_cli(void) {
+    REPLAY_SET_ITEM it[17];
+    int set[17], i, n = 0;
+    uint32_t t = 1763600000u;       /* a day in 2025 */
+
+    for (i = 0; i < 10; i++) {      /* 2-minute matches, a minute apart */
+        it[n].played_at_utc = t;
+        it[n].duration_frames = 7200u;
+        it[n].p1_id = (i % 2) ? "P-DUMBASS" : "P-BRICKHOUSE";     /* sides swap: still the same pair */
+        it[n].p2_id = (i % 2) ? "P-BRICKHOUSE" : "P-DUMBASS";
+        n++;
+        t += 180u;
+    }
+    it[n].played_at_utc = t;        /* someone else, in between */
+    it[n].duration_frames = 3600u;
+    it[n].p1_id = "P-OTHER1";
+    it[n].p2_id = "P-OTHER2";
+    n++;
+    t += 4u * 3600u;
+    for (i = 0; i < 5; i++) {
+        it[n].played_at_utc = t;
+        it[n].duration_frames = 5400u;
+        it[n].p1_id = "P-BRICKHOUSE";
+        it[n].p2_id = "P-DUMBASS";
+        n++;
+        t += 150u;
+    }
+    it[n].played_at_utc = 0;        /* an old replay with no date */
+    it[n].duration_frames = 3600u;
+    it[n].p1_id = "P-BRICKHOUSE";
+    it[n].p2_id = "P-DUMBASS";
+    n++;
+    replay_group_sets(it, n, set);
+    for (i = 0; i < 10; i++) {
+        if (set[i] != 1) {
+            host_log("REPLAY_SETS FAIL: match %d is in set %d, not 1", i + 1, set[i]);
+            return 1;
+        }
+    }
+    if (set[10] != 2) {
+        host_log("REPLAY_SETS FAIL: the other pair's match is in set %d, not 2", set[10]);
+        return 1;
+    }
+    for (i = 11; i < 16; i++) {
+        if (set[i] != 3) {
+            host_log("REPLAY_SETS FAIL: match %d after the 4-hour gap is in set %d, not 3", i, set[i]);
+            return 1;
+        }
+    }
+    if (set[16] != 0) {
+        host_log("REPLAY_SETS FAIL: an undated replay was grouped");
+        return 1;
+    }
+    /* the gap is measured from the end of the match: 29 minutes after a 10-minute match's start is still the set */
+    it[0].played_at_utc = 1000000u;
+    it[0].duration_frames = 36000u;
+    it[1].played_at_utc = 1000000u + 600u + 29u * 60u;
+    it[1].p1_id = it[0].p1_id;
+    it[1].p2_id = it[0].p2_id;
+    replay_group_sets(it, 2, set);
+    if (set[1] != set[0]) {
+        host_log("REPLAY_SETS FAIL: the gap was not measured from the end of the previous match");
+        return 1;
+    }
+    host_log("REPLAY_SETS PASS");
+    return 0;
 }
 
 /* ---- CLI / Automated Verification ---- */

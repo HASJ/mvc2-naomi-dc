@@ -41,6 +41,7 @@ typedef struct MVC2R_HEADER {
     uint32_t checksum_interval;
     uint32_t checksum_count;
     uint32_t payload_bytes;
+    uint32_t played_at_utc;     /* the wall clock when recording began (bytes 210-213); 0 in older files */
 } MVC2R_HEADER;
 
 typedef struct MVC2R_FILE {
@@ -97,6 +98,21 @@ int  replay_session_enter_takeover(int slot);
 int  replay_session_reset_takeover(void);
 void replay_session_exit_takeover(void);
 void replay_session_get_status(REPLAY_STATUS* out);
+
+/* Sets: consecutive matches of the same two players with less than REPLAY_SET_GAP_SECONDS between one's end and
+   the next one's start. A replay is one match; a set is only this grouping. */
+#define REPLAY_SET_GAP_SECONDS (30u * 60u)
+
+typedef struct REPLAY_SET_ITEM {
+    uint32_t played_at_utc;     /* 0: unknown, never grouped */
+    uint32_t duration_frames;
+    const char* p1_id;
+    const char* p2_id;
+} REPLAY_SET_ITEM;
+
+/* items must be sorted by played_at_utc; out_set[i] gets 1, 2, ... for the set of item i, or 0 for an undated one */
+void replay_group_sets(const REPLAY_SET_ITEM* items, int count, int* out_set);
+int  replay_run_sets_check_cli(void);
 
 /* CLI / automated verification runners (return process exit code 0 on success) */
 int  replay_boot_canonical_match(const char* patch_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode);

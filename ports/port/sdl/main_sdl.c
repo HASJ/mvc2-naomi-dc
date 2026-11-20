@@ -1169,6 +1169,12 @@ int main(int argc, char** argv) {
         shutdown_front();
         return test_rc;
     }
+    if (cli_has_flag("replay-sets-check")) {
+        int test_rc = replay_run_sets_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
     if (cli_has_flag("input-check")) {
         int test_rc = input_run_check_cli();
         uri_ipc_listen_stop();
