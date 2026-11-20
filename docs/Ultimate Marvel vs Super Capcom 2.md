@@ -158,7 +158,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [] Playback in a loop, at random or weighted
   - [] Playback triggers: on block, on hit, on wakeup and on tech
   - [] Playback as a reversal: the recording starts on the first actionable frame after the dummy recovers from hit stun, block stun or a knockdown
-  - [] Playback timing options "at the time of recording" and "instantly" (to confirm what each means for a dummy recording)
+  - [] Playback timing: "at the time of recording" plays every frame as recorded, lead-in and slow gaps included; "instantly" erases the lead-in so the move comes out at once, as if buffered
   - [] Record assist calls, active tags and DHCs
   - [] Export and import recording files
 - [] Dummy
