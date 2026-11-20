@@ -47,6 +47,16 @@ static void build_sample(TRSESS* s) {
             trsess_push_event(s, TRSESS_EV_RESET, 2, 1);
             trsess_push_event(s, TRSESS_EV_RESET, 1, 0);
         }
+        if (i == 1500u) {
+            trsess_push_chapter(s, TRSESS_CH_IDLE);
+            trsess_push_bookmark(s, "a note");
+            trsess_push_bookmark(s, "");
+            trsess_push_bookmark(s, "a long note that fills the field right up to the last character it can hold .......... end");
+        }
+        if (i == 2000u) {
+            trsess_push_chapter(s, TRSESS_CH_LOAD);
+            trsess_push_chapter(s, TRSESS_CH_RESET);
+        }
         if (i % 60u == 59u) {
             trsess_push_check(s, ((uint64_t)i << 40) ^ 0xFEDCBA9876543210ull);
         }
@@ -57,7 +67,8 @@ static int same(const TRSESS* a, const TRSESS* b) {
     uint32_t i;
     if (strcmp(a->build_id, b->build_id) != 0 || a->seed != b->seed || a->timestamp_utc != b->timestamp_utc ||
         a->start_mode != b->start_mode || a->frame_count != b->frame_count ||
-        a->event_count != b->event_count || a->check_count != b->check_count) {
+        a->event_count != b->event_count || a->check_count != b->check_count ||
+        a->chapter_count != b->chapter_count || a->bookmark_count != b->bookmark_count) {
         return 0;
     }
     if (a->frame_count > 0 && (memcmp(a->p1, b->p1, a->frame_count * 4u) != 0 ||
@@ -73,6 +84,17 @@ static int same(const TRSESS* a, const TRSESS* b) {
     }
     for (i = 0; i < a->check_count; i++) {
         if (a->checks[i].frame != b->checks[i].frame || a->checks[i].hash != b->checks[i].hash) {
+            return 0;
+        }
+    }
+    for (i = 0; i < a->chapter_count; i++) {
+        if (a->chapters[i].frame != b->chapters[i].frame || a->chapters[i].kind != b->chapters[i].kind) {
+            return 0;
+        }
+    }
+    for (i = 0; i < a->bookmark_count; i++) {
+        if (a->bookmarks[i].frame != b->bookmarks[i].frame ||
+            strcmp(a->bookmarks[i].text, b->bookmarks[i].text) != 0) {
             return 0;
         }
     }
@@ -126,7 +148,7 @@ static int check_reject(void) {
     long size;
     FILE* f;
     size_t cut;
-    static const size_t cuts[] = { 0, 5, 40, 77, 78, 90, 200, 0 };
+    static const size_t cuts[] = { 0, 5, 40, 85, 86, 100, 200, 0 };
     size_t i;
 
     build_sample(&a);

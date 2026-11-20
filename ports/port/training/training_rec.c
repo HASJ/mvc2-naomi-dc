@@ -8,9 +8,12 @@
  *   42  timestamp_utc i64
  *   50  start_mode u8, 3 bytes reserved
  *   54  frame_count, event_count, check_count, p1_bytes, p2_bytes, misc_bytes (u32 each)
- *   78  p1, p2 and misc payloads (mvc2r_encode_payload streams)
+ *   78  chapter_count, bookmark_count (u32 each)
+ *   86  p1, p2 and misc payloads (mvc2r_encode_payload streams)
  *   ..  events: frame u32, kind u8, a u8, b u8, 1 reserved   (8 bytes each)
  *   ..  checks: frame u32, hash u64                         (12 bytes each)
+ *   ..  chapters: frame u32, kind u8, 3 reserved             (8 bytes each)
+ *   ..  bookmarks: frame u32, text[96]                       (100 bytes each)
  */
 
 #include <stdio.h>
@@ -36,7 +39,9 @@
 
 extern void sdl_audio_step_silent(void);
 
-#define TRSESS_HEADER_BYTES 78u
+#define TRSESS_HEADER_BYTES 86u
+#define TRSESS_MAX_CHAPTERS 100000u
+#define TRSESS_MAX_BOOKMARKS 100000u
 #define TRSESS_MAX_FRAMES   4000000u
 #define TRSESS_MAX_EVENTS   1000000u
 #define TRSESS_MAX_CHECKS   1000000u
@@ -81,6 +86,8 @@ void trsess_free(TRSESS* s) {
     free(s->misc);
     free(s->events);
     free(s->checks);
+    free(s->chapters);
+    free(s->bookmarks);
     memset(s, 0, sizeof *s);
 }
 
@@ -159,6 +166,36 @@ int trsess_push_check(TRSESS* s, uint64_t hash) {
     return 1;
 }
 
+int trsess_push_chapter(TRSESS* s, uint8_t kind) {
+    void* buf = s->chapters;
+    TRSESS_CHAPTER* c;
+    if (s->chapter_count >= TRSESS_MAX_CHAPTERS || !grow(&buf, &s->chapter_cap, s->chapter_count + 1u, sizeof *c)) {
+        return 0;
+    }
+    s->chapters = (TRSESS_CHAPTER*)buf;
+    c = &s->chapters[s->chapter_count++];
+    c->frame = s->frame_count;
+    c->kind = kind;
+    return 1;
+}
+
+int trsess_push_bookmark(TRSESS* s, const char* text) {
+    void* buf = s->bookmarks;
+    TRSESS_BOOKMARK* b;
+    if (s->bookmark_count >= TRSESS_MAX_BOOKMARKS ||
+        !grow(&buf, &s->bookmark_cap, s->bookmark_count + 1u, sizeof *b)) {
+        return 0;
+    }
+    s->bookmarks = (TRSESS_BOOKMARK*)buf;
+    b = &s->bookmarks[s->bookmark_count++];
+    memset(b, 0, sizeof *b);
+    b->frame = s->frame_count;
+    if (text != NULL) {
+        snprintf(b->text, sizeof b->text, "%s", text);
+    }
+    return 1;
+}
+
 int trsess_save(const TRSESS* s, const char* path) {
     uint8_t hdr[TRSESS_HEADER_BYTES];
     uint8_t *pay1 = NULL, *pay2 = NULL, *pay3 = NULL, *rec = NULL;
@@ -190,6 +227,8 @@ int trsess_save(const TRSESS* s, const char* path) {
     put_u32(hdr + 66, len1);
     put_u32(hdr + 70, len2);
     put_u32(hdr + 74, len3);
+    put_u32(hdr + 78, s->chapter_count);
+    put_u32(hdr + 82, s->bookmark_count);
     f = fopen(path, "wb");
     if (f == NULL) {
         free(pay1);
@@ -214,6 +253,20 @@ int trsess_save(const TRSESS* s, const char* path) {
         uint8_t r[12];
         put_u32(r, s->checks[i].frame);
         put_u64(r + 4, s->checks[i].hash);
+        ok = fwrite(r, 1, sizeof r, f) == sizeof r;
+    }
+    for (i = 0; ok && i < s->chapter_count; i++) {
+        uint8_t r[8];
+        memset(r, 0, sizeof r);
+        put_u32(r, s->chapters[i].frame);
+        r[4] = s->chapters[i].kind;
+        ok = fwrite(r, 1, sizeof r, f) == sizeof r;
+    }
+    for (i = 0; ok && i < s->bookmark_count; i++) {
+        uint8_t r[4 + TRSESS_NOTE_LEN];
+        memset(r, 0, sizeof r);
+        put_u32(r, s->bookmarks[i].frame);
+        memcpy(r + 4, s->bookmarks[i].text, TRSESS_NOTE_LEN - 1u);
         ok = fwrite(r, 1, sizeof r, f) == sizeof r;
     }
     ok = (fclose(f) == 0) && ok;
@@ -256,8 +309,11 @@ int trsess_load(TRSESS* s, const char* path) {
     len1 = get_u32(hdr + 66);
     len2 = get_u32(hdr + 70);
     len3 = get_u32(hdr + 74);
+    s->chapter_count = get_u32(hdr + 78);
+    s->bookmark_count = get_u32(hdr + 82);
     if (s->frame_count > TRSESS_MAX_FRAMES || s->event_count > TRSESS_MAX_EVENTS ||
-        s->check_count > TRSESS_MAX_CHECKS || len1 > s->frame_count * 5u + 16u ||
+        s->check_count > TRSESS_MAX_CHECKS || s->chapter_count > TRSESS_MAX_CHAPTERS ||
+        s->bookmark_count > TRSESS_MAX_BOOKMARKS || len1 > s->frame_count * 5u + 16u ||
         len2 > s->frame_count * 5u + 16u || len3 > s->frame_count * 5u + 16u) {
         goto done;
     }
@@ -314,6 +370,47 @@ int trsess_load(TRSESS* s, const char* path) {
             s->checks[i].frame = get_u32(rec);
             s->checks[i].hash = get_u64(rec + 4);
             if (s->checks[i].frame > s->frame_count) {
+                goto done;
+            }
+        }
+    }
+    free(rec);
+    rec = NULL;
+    if (s->chapter_count > 0) {
+        s->chapters = (TRSESS_CHAPTER*)malloc((size_t)s->chapter_count * sizeof(TRSESS_CHAPTER));
+        rec = (uint8_t*)malloc(8u);
+        if (s->chapters == NULL || rec == NULL) {
+            goto done;
+        }
+        s->chapter_cap = s->chapter_count;
+        for (i = 0; i < s->chapter_count; i++) {
+            if (fread(rec, 1, 8, f) != 8) {
+                goto done;
+            }
+            s->chapters[i].frame = get_u32(rec);
+            s->chapters[i].kind = rec[4];
+            if (s->chapters[i].frame > s->frame_count) {
+                goto done;
+            }
+        }
+        free(rec);
+        rec = NULL;
+    }
+    if (s->bookmark_count > 0) {
+        s->bookmarks = (TRSESS_BOOKMARK*)malloc((size_t)s->bookmark_count * sizeof(TRSESS_BOOKMARK));
+        rec = (uint8_t*)malloc(4u + TRSESS_NOTE_LEN);
+        if (s->bookmarks == NULL || rec == NULL) {
+            goto done;
+        }
+        s->bookmark_cap = s->bookmark_count;
+        for (i = 0; i < s->bookmark_count; i++) {
+            if (fread(rec, 1, 4u + TRSESS_NOTE_LEN, f) != 4u + TRSESS_NOTE_LEN) {
+                goto done;
+            }
+            memset(&s->bookmarks[i], 0, sizeof s->bookmarks[i]);
+            s->bookmarks[i].frame = get_u32(rec);
+            memcpy(s->bookmarks[i].text, rec + 4, TRSESS_NOTE_LEN - 1u);
+            if (s->bookmarks[i].frame > s->frame_count) {
                 goto done;
             }
         }

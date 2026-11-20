@@ -15,6 +15,12 @@
 #define TRSESS_EV_RESET 3   /* a = place (MVC2_TRAINING_PLACE_*), b = swap: a request_reset call */
 #define TRSESS_EV_RUN   4   /* a pending reset ran to its end (the frames it steps are not input frames) */
 
+#define TRSESS_CH_IDLE  1   /* TRSESS_CHAPTER_GAP frames since the last mark and both sides idle */
+#define TRSESS_CH_LOAD  2   /* a slot was loaded */
+#define TRSESS_CH_RESET 3   /* a reset ran */
+#define TRSESS_CHAPTER_GAP 3600u    /* a minute of frames */
+#define TRSESS_NOTE_LEN 96
+
 #define TRSESS_MISC_COIN 1u
 #define TRSESS_MISC_TEST 2u
 
@@ -24,6 +30,16 @@ typedef struct TRSESS_EVENT {
     uint8_t a;
     uint8_t b;
 } TRSESS_EVENT;
+
+typedef struct TRSESS_CHAPTER {
+    uint32_t frame;
+    uint8_t kind;
+} TRSESS_CHAPTER;
+
+typedef struct TRSESS_BOOKMARK {
+    uint32_t frame;
+    char text[TRSESS_NOTE_LEN];
+} TRSESS_BOOKMARK;
 
 typedef struct TRSESS_CHECK {
     uint32_t frame;         /* input frames run when the hash was taken */
@@ -44,6 +60,10 @@ typedef struct TRSESS {
     uint32_t event_count, event_cap;
     TRSESS_CHECK* checks;
     uint32_t check_count, check_cap;
+    TRSESS_CHAPTER* chapters;
+    uint32_t chapter_count, chapter_cap;
+    TRSESS_BOOKMARK* bookmarks;
+    uint32_t bookmark_count, bookmark_cap;
 } TRSESS;
 
 void trsess_init(TRSESS* s);
@@ -51,6 +71,8 @@ void trsess_free(TRSESS* s);
 int  trsess_push_frame(TRSESS* s, uint32_t p1, uint32_t p2, uint32_t misc);
 int  trsess_push_event(TRSESS* s, uint8_t kind, uint8_t a, uint8_t b);
 int  trsess_push_check(TRSESS* s, uint64_t hash);
+int  trsess_push_chapter(TRSESS* s, uint8_t kind);
+int  trsess_push_bookmark(TRSESS* s, const char* text);
 int  trsess_save(const TRSESS* s, const char* path);
 int  trsess_load(TRSESS* s, const char* path);
 
