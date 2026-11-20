@@ -182,9 +182,9 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [-] Combo trials, lessons and missions
   - Stored as data files, so the community can write, record from training mode and share them
   - To be uploaded, trials have to be validated by manual execution before being accepted.
-- [] Extra buttons, stage 1 (port controls screen): [2026-11-20-v0.6-extra-buttons.md](superpowers/plans/2026-11-20-v0.6-extra-buttons.md)
-  - [] L1, R1, L2, R2, L3, R3 and Select on a pad, and 7 matching keys, each assigned one action
-  - [] Actions: LP, LK, HP, HK, A1, A2, Up+A1, Down+A1, Up+A2, Down+A2, Dash, Superjump, the two-button shortcuts (LP+HP, LK+HK, LP+LK, HP+HK, A1+A2) and taunt
+- [x] Extra buttons, stage 1 (port controls screen): [2026-11-20-v0.6-extra-buttons.md](superpowers/plans/2026-11-20-v0.6-extra-buttons.md)
+  - [x] L1, R1, L2, R2, L3, R3 and Select on a pad, and 7 matching keys, each assigned one action
+  - [x] Actions: LP, LK, HP, HK, A1, A2, Up+A1, Down+A1, Up+A2, Down+A2, Dash, Superjump, the two-button shortcuts (LP+HP, LK+HK, LP+LK, HP+HK, A1+A2) and taunt
 - [] Character movelists
   - [] Generated from the move editor's move catalog for every character
   - [] Frame data in the move list: computed from the character data first, then measured in-game, with a list of moves where the two disagree
