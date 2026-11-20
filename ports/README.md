@@ -129,9 +129,12 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   it opens by running the whole session once (with a progress screen), which checks every recorded hash and refuses a
   session that does not re-simulate; then Up and Down move through a list of its chapters and notes, Enter jumps to the
   selected one, PageUp and PageDown to the previous and next, Space pauses, `.` steps a frame, Left and Right seek a
-  second. A jump lands after the load or reset that opened the chapter. The keys are
-  `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `left`, `right`, `up`, `down`, `enter`, `prev`,
-  `next`);
+  second. A jump lands after the load or reset that opened the chapter. F5 or F6 takes over P1 or P2 from the position
+  shown (the pads, 32-bit as the game reads them, replace that side; the other side keeps playing the log, whose events
+  and checks stop applying); F7 goes back to where the takeover began, and F5 or F6 again, or a seek, leaves it and
+  returns there. Only `--training` sessions are recorded: a training session entered from the game's own menu is not.
+  The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `left`, `right`, `up`, `down`, `enter`,
+  `prev`, `next`, `take1`, `take2`, `takereset`);
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks.

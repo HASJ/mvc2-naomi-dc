@@ -298,29 +298,29 @@
         },
         {
           "path": "docs/superpowers/plans/2026-11-20-v0.6-session-recording.md",
-          "sha256": "9e1c91afde95c3cf879448ca1285b70b5c7a8ba08bcb3e046ee5ceca2ae145ec"
+          "sha256": "b307a2eb675257c6a4422d52fc09d209b37bdc23d0cf0f6a9e9c163bef1e5f0c"
         }
       ],
-      "verified_at": "2026-11-20T21:02:06Z"
+      "verified_at": "2026-11-20T21:17:56Z"
     },
     {
       "id": "training-session-playback",
-      "text": "--play-session FILE (ports/port/training/training_play.c) plays a .mvc2t. It is its own module, not the .mvc2r replay session: it has its own active flag (trplay_active), and the main loop skips training_tick, training_filter_input, training_key and the pending-reset call while it is active. Open runs the whole session once (trsess_boot, then step and apply events), takes a keyframe every max(120, frames/400) frames and a snapshot per SAVE event, and checks every recorded hash; a session that does not re-simulate is refused. A LOAD is applied from playback's own SAVE snapshot, because the training slots are not in a keyframe and seeking back over a slot overwrite would load the wrong one. Invariant: after a step or a seek to frame N every event tagged <= N is applied, and a keyframe is taken after them. Measured: about 1,600 frames a second to open, 1.27 MB of address space a keyframe (the pool count is only 0.25), hence the 400-keyframe cap; seeks 3 to 137 ms. Check: --session-check case playback.",
+      "text": "--play-session FILE (ports/port/training/training_play.c) plays a .mvc2t. It is its own module, not the .mvc2r replay session: it has its own active flag (trplay_active), and the main loop skips training_tick, training_filter_input, training_key and the pending-reset call while it is active. Open runs the whole session once (trsess_boot, then step and apply events), takes a keyframe every max(120, frames/400) frames and a snapshot per SAVE event, and checks every recorded hash; a session that does not re-simulate is refused. A LOAD is applied from playback's own SAVE snapshot, because the training slots are not in a keyframe and seeking back over a slot overwrite would load the wrong one. Invariant: after a step or a seek to frame N every event tagged <= N is applied, and a keyframe is taken after them. Measured: about 1,600 frames a second to open, 1.27 MB of address space a keyframe (the pool count is only 0.25), hence the 400-keyframe cap; seeks 3 to 137 ms. F5/F6/F7 take over a side (trplay_enter_takeover; events and checks stop while it lasts). Only --training sessions are recorded. Check: --session-check cases playback and takeover.",
       "sources": [
         {
           "path": "ports/port/training/training_play.c",
-          "sha256": "7df3e0433a245aae432f32efec8c609138f9948d2fbb4776fa72d01c06dffb02"
+          "sha256": "4dca150d079577f1e69598ddabe4d742949f38f1dd95dd5b39c99bf4951e0aca"
         },
         {
           "path": "ports/port/training/training_rec_check.c",
-          "sha256": "eab2f50903dcd3aa4d82a6cd2d52beb41a3dbc405452c8759529e7ce4462bccc"
+          "sha256": "1255c518eb2c3332ef24b1d5bf2c12da9abe61323530a8a75fc36ea311d7a412"
         },
         {
           "path": "docs/superpowers/plans/2026-11-20-v0.6-session-recording.md",
-          "sha256": "9e1c91afde95c3cf879448ca1285b70b5c7a8ba08bcb3e046ee5ceca2ae145ec"
+          "sha256": "b307a2eb675257c6a4422d52fc09d209b37bdc23d0cf0f6a9e9c163bef1e5f0c"
         }
       ],
-      "verified_at": "2026-11-20T21:02:06Z"
+      "verified_at": "2026-11-20T21:17:56Z"
     }
   ]
 }
