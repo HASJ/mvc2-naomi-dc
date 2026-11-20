@@ -647,6 +647,41 @@ static int record_overwrite(TRSESS* out) {
     return 1;
 }
 
+/* instant playback runs the same session in fewer ticks, with the same recorded hashes */
+static int check_instant(uint32_t frames) {
+    uint32_t calls = 0;
+
+    if (trplay_paused()) {
+        trplay_toggle_pause();
+    }
+    trplay_set_instant(1);
+    if (!trplay_seek(0)) {
+        return fail("playback", "seek failed");
+    }
+    while (trplay_cur() < frames && trplay_step() == TRPLAY_RAN_QUIET) {
+        calls++;
+    }
+    trplay_set_instant(0);
+    if (trplay_cur() != frames || calls > frames / 2u || trplay_mismatches() != 0) {
+        host_log("SESSION_CHECK playback: instant play reached frame %u in %u ticks, mismatches=%u", trplay_cur(), calls,
+                 trplay_mismatches());
+        return fail("playback", "instant playback did not run the session through cleanly and quickly");
+    }
+    /* a single step while instant is still one frame */
+    if (!trplay_seek(300)) {
+        return fail("playback", "seek failed");
+    }
+    trplay_set_instant(1);
+    trplay_step_once();
+    if (trplay_step() != TRPLAY_RAN_AUDIO || trplay_cur() != 301u) {
+        trplay_set_instant(0);
+        return fail("playback", "a frame step while instant did not run exactly one frame");
+    }
+    trplay_set_instant(0);
+    host_log("SESSION_CHECK PASS playback instant (%u ticks for %u frames)", calls, frames);
+    return 1;
+}
+
 /* playback: a straight run, then seeks back and forth over the overwrite, to every chapter and note */
 static int check_playback(void) {
     TRSESS a, b;
@@ -769,6 +804,11 @@ static int check_playback(void) {
     }
     host_log("SESSION_CHECK playback: %u targets, %u keyframes, last seek %.1f ms", n, trplay_keyframes(),
              trplay_last_seek_ms());
+    if (!check_instant(a.frame_count)) {
+        trplay_close();
+        trsess_free(&a);
+        return 0;
+    }
     trplay_close();
     /* a session that does not re-simulate is refused */
     if (!trsess_load(&b, CHECK_PATH)) {
