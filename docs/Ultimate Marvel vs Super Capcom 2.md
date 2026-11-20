@@ -89,6 +89,7 @@ Items that belong to no version yet are under Unscheduled.
 - [x] Super Hop
   - [x] Control superjump height by pressing or holding `1`, `2` or `3` while rising, easing the rise to a stop over 5 frames while keeping superjump maneuverability
   - [x] Works on air jumps and wall jumps chained from a superjump
+  - [x] 2 second cooldown, counted from the landing after a hop; a tag-in clears it
 - [x] Allow calling both assists in one combo
 - [x] Allow calling both assists at the same time but increase their cooldown
 - [x] Allow calling assists after a superjump during a combo
@@ -141,7 +142,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Frame advance: pause and step one frame at a time
 - [] Save states
   - [x] Multiple slots
-  - [x] Position reset, instant: reset + `4`/`6` puts the dummy's back to that wall with the player close in front, `2` the center; holding the reset button swaps them; reset alone repeats the last one
+  - [x] Position reset, instant: reset + `4`/`6` puts the dummy's back to that wall with the player close in front, `2` the center; holding the reset button swaps them; reset alone repeats the last one; the background music plays on through a reset
   - [x] Pad position reset: Start + `4`/`6`/`2`, no repeat; Start alone still pauses, on release
   - [x] 16 slots
   - [] Load a save state from any replay frame (moved to session recording: replays run on a patch DLL)

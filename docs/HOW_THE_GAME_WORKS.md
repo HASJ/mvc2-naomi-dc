@@ -389,7 +389,11 @@ walk. Two of the rules behind them:
   at the top of `pl_sjump_ctrl` (so it runs before the early returns and during air attacks and air jumps) and in
   `act_jump_air` (`src/pl_main.c`) for wall jumps that kept `sjump_flag`. Normal jumps (`sjump_flag == 0`), the
   computer (`cpu_flag`), and Felicia's custom wall jump (`TBL_TJUMP`) are excluded, and `hop_stop_cnt` resets when a
-  new jump, wall jump, air recovery, hit, landing or tag-in starts.
+  new jump, wall jump, air recovery, hit, landing or tag-in starts. A hop that begins its stop also starts a
+  cooldown, `PLAYER_WORK.hop_cool_cnt`: `pl_hop_cool_ck` (called every frame from `pl_move_fight`) holds `0xFF` until
+  the fighter's first frame on the ground, then counts `HOP_COOL_FRAMES` (120, 2 s) down whether or not the fighter
+  stays grounded. `pl_hop_ck` ignores a new down press until it reaches 0 (a stop already under way finishes). A
+  tag-in and a new round clear it.
 
 **Chains and the missing medium buttons.** A light button gives a light attack. Each normal attack sets a small table,
 `chain_tbl`, that says what each button gives *next* if it is pressed while this attack has connected. These are Ryu's:
