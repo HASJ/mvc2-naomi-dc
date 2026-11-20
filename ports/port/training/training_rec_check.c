@@ -682,13 +682,44 @@ static int check_instant(uint32_t frames) {
     return 1;
 }
 
+/* seeks in a zigzag (the far end, the start, then in from both sides) and backward one target at a time; each must
+   land on the state the straight run had */
+static int landings_ok(const uint32_t* targets, const uint64_t* want, uint32_t n) {
+    uint32_t lo = 0, hi = n - 1u, i;
+
+    while (lo <= hi) {
+        for (i = 0; i < 2; i++) {
+            uint32_t at = i == 0 ? hi : lo;
+            if (i == 1 && lo == hi) {
+                break;
+            }
+            if (!trplay_seek(targets[at]) || trplay_cur() != targets[at] || trsess_hash() != want[at]) {
+                host_log("SESSION_CHECK playback: seek to frame %u landed at %u with the wrong state", targets[at],
+                         trplay_cur());
+                return 0;
+            }
+        }
+        if (hi == 0) {
+            break;
+        }
+        lo++;
+        hi--;
+    }
+    for (i = n; i-- > 0;) {
+        if (!trplay_seek(targets[i]) || trsess_hash() != want[i]) {
+            host_log("SESSION_CHECK playback: a backward seek to frame %u landed with the wrong state", targets[i]);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* playback: a straight run, then seeks back and forth over the overwrite, to every chapter and note */
 static int check_playback(void) {
     TRSESS a, b;
     uint32_t targets[512], hashes_n = 0, i, ti = 0, n = 0;
     uint64_t want[512];
     int saves = 0;
-    uint32_t zig[512];
 
     if (!record_overwrite(&a)) {
         return 0;
@@ -757,37 +788,16 @@ static int check_playback(void) {
         trsess_free(&a);
         return fail("playback", "the straight run did not play through cleanly");
     }
-    /* seeks in a zigzag: the far end, the start, then in from both sides */
-    {
-        uint32_t lo = 0, hi = n - 1u, z = 0;
-        while (lo <= hi && z < 512) {
-            zig[z++] = hi;
-            if (lo != hi) {
-                zig[z++] = lo;
-            }
-            if (hi == 0) {
-                break;
-            }
-            lo++;
-            hi--;
-        }
-        for (i = 0; i < z; i++) {
-            if (!trplay_seek(targets[zig[i]]) || trplay_cur() != targets[zig[i]] || trsess_hash() != want[zig[i]]) {
-                host_log("SESSION_CHECK playback: seek to frame %u landed at %u with the wrong state", targets[zig[i]],
-                         trplay_cur());
-                trplay_close();
-                trsess_free(&a);
-                return fail("playback", "a seek did not land on the recorded state");
-            }
-        }
+    if (trplay_interval() != TRPLAY_KEYFRAME_INTERVAL || trplay_interval_for(216000u) < 500u ||
+        216000u / trplay_interval_for(216000u) > TRPLAY_MAX_KEYFRAMES) {
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "the keyframe interval does not grow with the session");
     }
-    /* backward one target at a time (each load is restored from a snapshot taken at the first pass) */
-    for (i = n; i-- > 0;) {
-        if (!trplay_seek(targets[i]) || trsess_hash() != want[i]) {
-            trplay_close();
-            trsess_free(&a);
-            return fail("playback", "a backward seek did not land on the recorded state");
-        }
+    if (!landings_ok(targets, want, n)) {
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "a seek did not land on the recorded state");
     }
     /* seek back before the first load, then play through the later loads by stepping */
     if (!trplay_seek(a.frame_count / 3u)) {
@@ -804,6 +814,29 @@ static int check_playback(void) {
     }
     host_log("SESSION_CHECK playback: %u targets, %u keyframes, last seek %.1f ms", n, trplay_keyframes(),
              trplay_last_seek_ms());
+    /* the same landings with keyframes a long way apart, as a long session has them */
+    trplay_close();
+    trplay_set_max_keyframes(4u);
+    if (!trplay_open(CHECK_PATH, NULL) || trplay_interval() < a.frame_count / 4u) {
+        trplay_set_max_keyframes(0);
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "a session did not open with widely spaced keyframes");
+    }
+    if (!landings_ok(targets, want, n) || trplay_mismatches() != 0) {
+        trplay_set_max_keyframes(0);
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "a seek with widely spaced keyframes did not land on the recorded state");
+    }
+    host_log("SESSION_CHECK playback: %u frames between keyframes, last seek %.1f ms", trplay_interval(),
+             trplay_last_seek_ms());
+    trplay_close();
+    trplay_set_max_keyframes(0);
+    if (!trplay_open(CHECK_PATH, NULL)) {
+        trsess_free(&a);
+        return fail("playback", "a session did not open again");
+    }
     if (!check_instant(a.frame_count)) {
         trplay_close();
         trsess_free(&a);

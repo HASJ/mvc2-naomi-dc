@@ -13,6 +13,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "training_play.h"
 #include "training_rec.h"
@@ -57,12 +60,41 @@ static struct {
     uint32_t first_bad;
     int paused, step_once;
     int instant;
+    uint32_t interval;      /* frames between keyframes */
     uint32_t sel;
     double last_seek_ms;
 } P;
 
 static double now_ms(void) {
     return (double)SDL_GetPerformanceCounter() * 1000.0 / (double)SDL_GetPerformanceFrequency();
+}
+
+/* address space in use, in MB: the snapshot pool does not count the buffers every snapshot also allocates */
+static double used_mb(void) {
+#ifdef _WIN32
+    MEMORYSTATUSEX m;
+    memset(&m, 0, sizeof m);
+    m.dwLength = sizeof m;
+    if (GlobalMemoryStatusEx(&m)) {
+        return (double)(m.ullTotalVirtual - m.ullAvailVirtual) / 1048576.0;
+    }
+#endif
+    return 0.0;
+}
+
+static uint32_t max_keys = TRPLAY_MAX_KEYFRAMES;
+
+void trplay_set_max_keyframes(uint32_t n) {
+    max_keys = n != 0 ? n : TRPLAY_MAX_KEYFRAMES;
+}
+
+uint32_t trplay_interval_for(uint32_t frames) {
+    uint32_t iv = (frames + max_keys - 1u) / max_keys;
+    return iv > TRPLAY_KEYFRAME_INTERVAL ? iv : TRPLAY_KEYFRAME_INTERVAL;
+}
+
+uint32_t trplay_interval(void) {
+    return P.interval;
 }
 
 static void verify(uint32_t frame) {
@@ -151,8 +183,8 @@ static void step_frame(int silent_audio) {
         verify(P.cur);
     }
     apply_events();
-    if ((P.cur % TRPLAY_KEYFRAME_INTERVAL) == 0) {
-        ensure_key(P.cur / TRPLAY_KEYFRAME_INTERVAL);
+    if ((P.cur % P.interval) == 0) {
+        ensure_key(P.cur / P.interval);
     }
 }
 
@@ -210,6 +242,7 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
     int32_t last_save[TR_SLOTS];
     double t0 = now_ms();
     size_t pool0 = savestate_pool_bytes();
+    double used0 = used_mb();
 
     trplay_close();
     if (path == NULL || !trsess_load(&P.s, path)) {
@@ -223,7 +256,8 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
         return 0;
     }
     P.active = 1;   /* the archive is mounted from here: close unmounts it */
-    P.key_count = P.s.frame_count / TRPLAY_KEYFRAME_INTERVAL + 1u;
+    P.interval = trplay_interval_for(P.s.frame_count);
+    P.key_count = P.s.frame_count / P.interval + 1u;
     P.keys = (KEY*)calloc(P.key_count, sizeof(KEY));
     P.saves = (SAVESTATE**)calloc(P.s.event_count + 1u, sizeof(SAVESTATE*));
     P.load_src = (int32_t*)calloc(P.s.event_count + 1u, sizeof(int32_t));
@@ -271,9 +305,10 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
     }
     P.last_seek_ms = 0.0;
     P.paused = 0;
-    host_log("PLAY opened %s (frames=%u events=%u chapters=%u notes=%u keyframes=%u, %.0f ms, %.1f MB of snapshots)",
-             path, P.s.frame_count, P.s.event_count, P.s.chapter_count, P.s.bookmark_count, trplay_keyframes(),
-             now_ms() - t0, (double)(savestate_pool_bytes() - pool0) / 1048576.0);
+    host_log("PLAY opened %s (frames=%u events=%u chapters=%u notes=%u keyframes=%u every %u frames, %.0f ms, %.1f MB in "
+             "the snapshot pool, %.1f MB of address space more than before)",
+             path, P.s.frame_count, P.s.event_count, P.s.chapter_count, P.s.bookmark_count, trplay_keyframes(), P.interval,
+             now_ms() - t0, (double)(savestate_pool_bytes() - pool0) / 1048576.0, used_mb() - used0);
     return 1;
 }
 
@@ -294,14 +329,14 @@ int trplay_seek(uint32_t target) {
     }
     t0 = now_ms();
     /* the last frame is drawn, so that a seek while paused shows where it landed; it needs one frame to run */
-    k = target > 0 ? (target - 1u) / TRPLAY_KEYFRAME_INTERVAL : 0u;
+    k = target > 0 ? (target - 1u) / P.interval : 0u;
     while (k > 0 && P.keys[k].st == NULL) {
         k--;
     }
     if (P.keys[k].st == NULL || !savestate_load(P.keys[k].st)) {
         return 0;
     }
-    P.cur = k * TRPLAY_KEYFRAME_INTERVAL;
+    P.cur = k * P.interval;
     P.ev_next = P.keys[k].ev_next;
     P.chk_next = P.keys[k].chk_next;
     while (P.cur < target) {

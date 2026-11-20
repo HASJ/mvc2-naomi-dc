@@ -7,7 +7,11 @@
 
 #include <stdint.h>
 
-#define TRPLAY_KEYFRAME_INTERVAL 120u   /* input frames between in-memory keyframes (2 seconds) */
+#define TRPLAY_KEYFRAME_INTERVAL 120u   /* input frames between in-memory keyframes (2 seconds), at least */
+/* A keyframe costs about 1.3 MB of address space (a 36,000-frame session held 301 of them in 381 MB, of which the
+   snapshot pool's own count was 76 MB), so a long session spaces them further apart to stay near 500 MB. The
+   worst seek is then one interval of frames run again. */
+#define TRPLAY_MAX_KEYFRAMES 400u
 
 /* called now and then while a session opens; done is the frames run so far, total all of them */
 typedef void (*TRPLAY_PROGRESS)(uint32_t done, uint32_t total);
@@ -42,6 +46,9 @@ int  trplay_paused(void);
 uint32_t trplay_selected(void);
 double trplay_last_seek_ms(void);
 uint32_t trplay_keyframes(void);        /* keyframes held */
+uint32_t trplay_interval(void);         /* frames between them in the session that is open */
+uint32_t trplay_interval_for(uint32_t frames);
+void trplay_set_max_keyframes(uint32_t n);      /* tests; 0 restores TRPLAY_MAX_KEYFRAMES */
 uint32_t trplay_mismatches(void);       /* recorded hashes that did not match, over every step and seek */
 
 int  trplay_has_hud(void);
