@@ -129,6 +129,32 @@ static uint64_t hash_block(const void* ptr, size_t n) {
     return fnv_mix_bytes(14695981039346656037ULL, ptr, n);
 }
 
+/* The game keeps the port's library handles (host_handles.c) in its .data and .bss; their addresses move with every
+   build of the exe though the game is the same, so a word equal to one of them hashes as zero, and a recording made
+   on one build checks the same on the next. */
+static uint64_t hash_block_hostless(const void* ptr, size_t n) {
+    const uint8_t* b = (const uint8_t*)ptr;
+    uint64_t h = 14695981039346656037ULL;
+    size_t i;
+    int any = host_handle_count() > 0;
+
+    for (i = 0; i + 4u <= n; i += 4u) {
+        uint32_t w;
+        memcpy(&w, b + i, 4);
+        if (any && w != 0 && host_handle_is(w)) {
+            w = 0;
+        }
+        h ^= w;
+        h *= 0x9E3779B97F4A7C15ULL;
+        h ^= h >> 30;
+    }
+    for (; i < n; i++) {
+        h ^= b[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
 static int is_zero_page(const uint8_t* p, size_t n) {
     size_t i;
     if (n == SS_PAGE_SIZE && ((uintptr_t)p & 7u) == 0) {
@@ -704,8 +730,8 @@ void savestate_hash_detail(SAVESTATE_HASHES* out) {
         return;
     }
     out->ram = hash_block((const void*)(uintptr_t)NAOMI_RAM_BASE, NAOMI_RAM_SIZE);
-    out->data = hash_block(prog->span.data, (size_t)(prog->span.data_end - prog->span.data));
-    out->bss = hash_block(prog->span.bss, (size_t)(prog->span.bss_end - prog->span.bss));
+    out->data = hash_block_hostless(prog->span.data, (size_t)(prog->span.data_end - prog->span.data));
+    out->bss = hash_block_hostless(prog->span.bss, (size_t)(prog->span.bss_end - prog->span.bss));
 
     clen = coro_state_save(gc, tmp_coro, sizeof tmp_coro);
     out->coro = clen > 0 ? hash_block(tmp_coro, clen) : 0;

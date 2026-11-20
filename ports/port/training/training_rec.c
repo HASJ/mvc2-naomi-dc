@@ -445,20 +445,21 @@ static TRSESS rec;
 static int rec_on;
 static uint32_t rec_last_mark;     /* the frame of the last chapter mark */
 
-/* the game program's own state; the renderer and audio parts of savestate_hash differ between a drawn
-   live run and a headless re-simulation without the game differing */
+/* the game program's own state: the emulated RAM and the program's .data and .bss. The renderer and audio parts of
+   savestate_hash differ between a drawn live run and a headless re-simulation without the game differing, and the
+   game coroutine's stack holds the port's own frames (the yield goes through host code), which change with every
+   build of the exe; neither is in it */
 uint64_t trsess_hash(void) {
     SAVESTATE_HASHES d;
     uint64_t h = 1469598103934665603ull;
     int i;
     savestate_hash_detail(&d);
     {
-        uint64_t v[4];
+        uint64_t v[3];
         v[0] = d.ram;
         v[1] = d.data;
         v[2] = d.bss;
-        v[3] = d.coro;
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < 3; i++) {
             h ^= v[i];
             h *= 1099511628211ull;
             h ^= h >> 29;

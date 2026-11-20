@@ -739,6 +739,7 @@ ADXT ADXT_Create(Sint32 maxnch, void* work, Sint32 worksize) {
     (void)maxnch;
     (void)work;
     (void)worksize;
+    host_handle_note(&player);
     return &player;
 }
 

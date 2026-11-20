@@ -5,12 +5,15 @@
  */
 
 #include "shinobi.h"
+#include "naomi_host.h"
 
 static PDS_PERIPHERALINFO none_info;
 static PDS_PERIPHERAL none = { 0, 0, 0, 0xFFFFFFFF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, &none_info };
 
 PDS_PERIPHERAL* pdGetPeripheral(Uint32 port) {
     (void)port;
+    host_handle_note(&none);
+    host_handle_note(&none_info);
     return &none;
 }
 

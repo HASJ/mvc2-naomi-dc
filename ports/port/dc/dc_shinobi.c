@@ -172,7 +172,10 @@ void pdExecPeripheralServer(void) {
 /* a port's first socket (A0, B0, C0, D0) is its controller; the sockets after it hold nothing */
 PDS_PERIPHERAL* pdGetPeripheral(Uint32 port) {
     static PDS_PERIPHERAL none = { 0, 0, 0, 0xFFFFFFFF, 0, 0, 0, 0, 0, 0, 0, 0, NULL, NULL, 0, &none_info };
-    return port % 6 == 0 && port < 24 ? &pads[port / 6] : &none;
+    PDS_PERIPHERAL* p = port % 6 == 0 && port < 24 ? &pads[port / 6] : &none;
+    host_handle_note(p);
+    host_handle_note(p->info);
+    return p;
 }
 
 PDS_PERIPHERALINFO* pdGetPeripheralInfo(Uint32 port) {

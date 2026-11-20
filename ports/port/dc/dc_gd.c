@@ -857,6 +857,7 @@ GDFS gdFsOpen(const char* fname, void* dirrec) {
     uint64_t t = fl_now();
     GDFS r = gdFsOpen_body(fname, dirrec);
     fl.open_ns += fl_now() - t;
+    host_handle_note(r);
     return r;
 }
 
@@ -1089,6 +1090,7 @@ Sint32 gdFsGetStat(GDFS gd) {
 }
 
 GDFS gdFsGetSysHn(void) {
+    host_handle_note(&sys_handle);
     return &sys_handle;
 }
 
