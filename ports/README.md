@@ -159,8 +159,9 @@ controllers SDL doesn't know.
 | Escape                       | quit                                                              |
 | Insert                       | training: save state to the selected slot                         |
 | Home                         | training: load the selected slot                                  |
-| Page Up / Page Down          | training: previous / next save slot                               |
+| Page Up / Page Down          | training: previous / next save slot (16 slots)                    |
 | Delete                       | training: reset positions (Left/Right corner, Down center, none repeats; hold to swap) |
+| Start + Left/Right/Down (pad) | training: reset positions as with Delete; Start alone still pauses, on release |
 | P                            | training: pause / unpause                                         |
 | .                            | training: step one frame while paused                             |
 | - / =                        | training: game speed -10% / +10% (10% to 100%)                    |

@@ -15,7 +15,7 @@
         },
         {
           "path": "ports/port/sdl/main_sdl.c",
-          "sha256": "2264fac4ed6028e6b1c8aefaeceed7d10dcb16964ecf2f9f5a102eb2ab95ac9c"
+          "sha256": "5b2e34923e56acca16342a998e2c11dae67627966a438c393ac7db9ca229196c"
         }
       ],
       "verified_at": "2026-11-18T13:41:50Z"
@@ -56,7 +56,7 @@
       "sources": [
         {
           "path": "ports/port/sdl/main_sdl.c",
-          "sha256": "2264fac4ed6028e6b1c8aefaeceed7d10dcb16964ecf2f9f5a102eb2ab95ac9c"
+          "sha256": "5b2e34923e56acca16342a998e2c11dae67627966a438c393ac7db9ca229196c"
         }
       ],
       "verified_at": "2026-11-18T13:41:50Z"
@@ -255,7 +255,7 @@
     },
     {
       "id": "training-bridge-v06",
-      "text": "v0.6 training tools (PC port, Dreamcast mode): HOST_PROGRAM.training (last field) points at dc_training_api (src/dc/training_api.c, HOST_PORT) with state() OFF/MODE/FIGHT (FIGHT = home_mode HOME_TRAINING, task_no 2, task_step 1, scene_no 2 = game_play, routine_0 3, vs_st VS_FIGHT, no native pause, no reset pending), get_points, request_reset/reset_pending. Patch DLLs export mvc2_patch_abi()==2; older DLLs are wrapped by patch_dll_activate into a legacy HOST_PROGRAM with training NULL. Native training_restart() returns to character select, so resets use training_restart_host() (src/pl_sw.c) + stream_req(stage_no), then place fighters (dummy at stage_left/right+-35, player TR_CLOSE_GAP 120 in front; swap reverses) and snap the camera via scr_eye_x_set/scr_target_x_set/scr_edge_set; the port fast-forwards the ~300-frame intro undrawn in training_run_pending_reset (~48 ms). Port module ports/port/training/ owns 4 in-memory slots (program-checked), speed gate 10-100%, pause/step, hotkeys (Insert/Home/PgUp/PgDn/Delete+4/6/2 held=swap/P/./-/=/0), HUD. CLI: --training boots canonical training; --training-check self-test; MVC2_TRAINING_KEYS injects keys in test runs.",
+      "text": "v0.6 training tools (PC port, Dreamcast mode): HOST_PROGRAM.training (last field) points at dc_training_api (src/dc/training_api.c, HOST_PORT) with state() OFF/MODE/FIGHT (FIGHT = home_mode HOME_TRAINING, task_no 2, task_step 1, scene_no 2 = game_play, routine_0 3, vs_st VS_FIGHT, no native pause, no reset pending), get_points, request_reset/reset_pending. Patch DLLs export mvc2_patch_abi()==2; older DLLs are wrapped by patch_dll_activate into a legacy HOST_PROGRAM with training NULL. Native training_restart() returns to character select, so resets use training_restart_host() (src/pl_sw.c) + stream_req(stage_no), then place fighters (dummy at stage_left/right+-35, player TR_CLOSE_GAP 120 in front; swap reverses) and snap the camera via scr_eye_x_set/scr_target_x_set/scr_edge_set; the port fast-forwards the ~300-frame intro undrawn in training_run_pending_reset (~48 ms). Port module ports/port/training/ owns 16 in-memory slots (program-checked; pages are shared, 16 slots add ~1 MB), speed gate 10-100%, pause/step, hotkeys (Insert/Home/PgUp/PgDn/Delete+4/6/2 held=swap/P/./-/=/0), pad Start+4/6/2 via training_filter_input (Start held back in FIGHT, tapped on release; a button with Start passes it through), HUD. CLI: --training boots canonical training; --training-check self-test; MVC2_TRAINING_KEYS injects keys in test runs.",
       "sources": [
         {
           "path": "ports/port/include/mvc2_training_api.h",
@@ -263,15 +263,15 @@
         },
         {
           "path": "src/dc/training_api.c",
-          "sha256": "36dc59ca73b8e0719df90972f8a8dd54de888046fd962d7c862824daf947f4d9"
+          "sha256": "59160f6368b9a8a6f61247f440efda9780d8220c0f19ff25d43501c71520d737"
         },
         {
           "path": "ports/port/training/training.c",
-          "sha256": "ccfc8a222b0aa03265c5f71b07edc3e5a96ea391ae69c72703bb42a0537ce2c5"
+          "sha256": "3573c2a7def7c3a32fd923866e8210945190b174cdf93dc859ee45a150c3601d"
         },
         {
           "path": "ports/port/training/training_check.c",
-          "sha256": "b88dc9fb4b1b4791218d560cba6d430a48fad8c4bb762d8f6523ede817b3aa40"
+          "sha256": "229a7b486f3961bfc558a07d3aa7f64933e4ed70d0e5bddebd929a2d0746a99c"
         },
         {
           "path": "ports/port/sys/patch_dll.c",
@@ -279,10 +279,10 @@
         },
         {
           "path": "ports/port/sdl/main_sdl.c",
-          "sha256": "e0b2fba24d5819cf4558f63f5b63c1ab4bf52bcd35109150ad1fb84c696ea47c"
+          "sha256": "5b2e34923e56acca16342a998e2c11dae67627966a438c393ac7db9ca229196c"
         }
       ],
-      "verified_at": "2026-11-19T21:30:00Z"
+      "verified_at": "2026-11-20T12:00:00Z"
     }
   ]
 }
