@@ -954,6 +954,7 @@ static void training_restart( void )
 extern void pl_init( void ) ;
 extern void stage_set( void ) ;
 extern void bg_init( void ) ;
+extern void sound_all_off_keep_bgm( void ) ;
 
 void training_restart_host( void )
 {
@@ -979,9 +980,8 @@ void training_restart_host( void )
 	training_rule_set( &training_work ) ;
 	pause_end( &pause_work ) ;
 	back_color_set( 0xff000000 ) ;
-	sound_all_off() ;
+	sound_all_off_keep_bgm() ;	/* the music plays on through a reset */
 	se_all_off() ;
-	stream_stop() ;
 	load_stop() ;
 }
 #endif

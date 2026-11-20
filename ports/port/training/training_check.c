@@ -225,6 +225,39 @@ static void filter_p1(uint32_t p1, HOST_INPUT* out) {
     training_filter_input(out);
 }
 
+/* a reset leaves the background music playing, without starting the song again */
+static int check_reset_music(const MVC2_TRAINING_API* api) {
+    unsigned starts;
+    int i;
+
+    for (i = 0; i < 900 && api->music_stat() != 3; i++) {   /* the stream takes a while to get going */
+        step_sim_frame(0u, 0u);
+    }
+    starts = api->music_starts();
+    if (api->music_stat() != 3) {
+        host_log("TRAINING_CHECK FAIL reset_music: no music was playing before the reset (starts=%u stat=%d)", starts, api->music_stat());
+        return 1;
+    }
+    api->request_reset(MVC2_TRAINING_PLACE_CENTER, 0);
+    if (!run_instant_reset(api, "reset_music", NULL)) {
+        return 1;
+    }
+    for (i = 0; i < 120; i++) {
+        step_sim_frame(0u, 0u);
+    }
+    if (api->music_stat() != 3) {
+        host_log("TRAINING_CHECK FAIL reset_music: the music stopped across the reset");
+        return 1;
+    }
+    if (api->music_starts() != starts) {
+        host_log("TRAINING_CHECK FAIL reset_music: the song was started again (%u -> %u)", starts,
+                 api->music_starts());
+        return 1;
+    }
+    host_log("TRAINING_CHECK PASS reset_music");
+    return 0;
+}
+
 static int check_reset_hold(const MVC2_TRAINING_API* api) {
     int i;
 
@@ -1046,6 +1079,9 @@ int training_run_check_cli(void) {
         return 1;
     }
     api = prog->training;
+    if (check_reset_music(api) != 0) {
+        return 1;
+    }
     if (check_reset_case(api, "reset_left", MVC2_TRAINING_PLACE_LEFT, 0, 1) != 0) {
         return 1;
     }

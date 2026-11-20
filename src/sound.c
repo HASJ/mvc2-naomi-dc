@@ -190,6 +190,16 @@ void sound_all_off( void )
 #endif
 }
 
+#ifdef HOST_PORT
+/****************************************************************/
+/*	Everything off but the music, for the training reset		*/
+/****************************************************************/
+void sound_all_off_keep_bgm( void )
+{
+	nlsndSystemControl( 0, SND_ALL_SOUND_OFF, 0 ) ;
+}
+#endif
+
 /****************************************************************/
 void port_sound_off( Sint8 port )
 {
@@ -472,6 +482,21 @@ void sound_vsync( void )
 }
 
 #ifdef TARGET_DC
+#ifdef HOST_PORT
+/* for the training check: how many songs have been started, and the stream's ADXT_STAT_* */
+static Uint32 stream_start_count = 0 ;
+
+Uint32 stream_started_count( void )
+{
+	return stream_start_count ;
+}
+
+Sint32 stream_is_playing( void )
+{
+	return adxt == NULL ? -1 : ADXT_GetStat( adxt ) ;	/* ADXT_STAT_*, -1 without a player */
+}
+#endif
+
 /****************************************************************/
 /*			Stops the music and keeps the next song's file		*/
 /*			for stream_start									*/
@@ -504,6 +529,9 @@ void stream_start( void )
 					stream_start_flag = 1 ;
 					ADXT_SetOutVol( adxt, vol ) ;
 					ADXT_StartFname( adxt, file_name_tbl[stream_no] ) ;
+#ifdef HOST_PORT
+					stream_start_count ++ ;
+#endif
 				}
 				stream_no = -1 ;
 			}

@@ -6,8 +6,8 @@
 #define TR_CLOSE_GAP 120.0f
 
 extern void training_restart_host( void ) ;
-extern void stream_req( Sint8 no ) ;
-extern Uint8 stage_no ;
+extern Uint32 stream_started_count( void ) ;
+extern Sint32 stream_is_playing( void ) ;
 extern void scr_eye_x_set( int no, int spd ) ;
 extern void scr_target_x_set( int no, int spd ) ;
 extern void scr_edge_set( void ) ;
@@ -101,7 +101,6 @@ int training_host_frame( void )
 		tr_req = 0 ;
 		tr_seen_not_fight = 0 ;
 		training_restart_host() ;
-		stream_req( stage_no ) ;
 		return 1 ;
 	}
 	if( tr_place_pending ){
@@ -140,6 +139,8 @@ const MVC2_TRAINING_API dc_training_api = {
 	dc_training_get_points,
 	dc_training_request_reset,
 	dc_training_reset_pending,
+	stream_is_playing,
+	stream_started_count,
 } ;
 #endif
 #endif
