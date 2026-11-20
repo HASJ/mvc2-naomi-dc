@@ -808,7 +808,10 @@ static int open_window(void) {
     r = cfg_or_env("MVC2_RENDERER", "renderer");
     i = make_renderer(r != NULL ? strcmp(r, "soft") != 0 : !test_run);
 #if defined(MVC2_SDL3) && defined(_WIN32)
-    if (test_run) {
+    /* A test run's window stays hidden: shots and checks read the frame buffer, and a shown window, even minimized
+       without activation, came back restored and in front of the user's work a moment later. MVC2_SHOW_TEST_WINDOW=1
+       shows it minimized, for a run that needs a window on screen. */
+    if (test_run && getenv("MVC2_SHOW_TEST_WINDOW") != NULL) {
         HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window),
                                                  SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
         if (hwnd != NULL) {
