@@ -116,6 +116,10 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   the inputs the game read, the slot saves and loads, the resets, and a checksum every 60 frames and after each event;
   `--session-verify FILE` re-simulates one and reports `SESSION_VERIFY PASS` or the first desync; `--session-check`
   runs the headless self-test of the file format, the recorder and the re-simulation;
+- in a session's folder, next to `session.mvc2t`: `notes.md` and `note_<n>.bmp`. F6 in training pauses, saves a
+  screenshot and opens a one-line text field (Enter keeps the note, Esc cancels). Chapter marks go on every load,
+  every reset and the first idle frame a minute after the last mark, and `notes.md` lists them with the notes;
+  `MVC2_TRAINING_KEYS=tick:note` with `MVC2_TRAINING_NOTE=text` adds a note in a test run;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks.
