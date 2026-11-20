@@ -31,6 +31,7 @@
 #include "net_ui.h"
 #include "savestate.h"
 #include "training.h"
+#include "training_rec.h"
 #include "hunt.h"
 
 void sdl_audio_open(void);         /* sdl_audio.c */
@@ -1126,6 +1127,12 @@ int main(int argc, char** argv) {
     }
     if (cli_has_flag("training-check")) {
         int test_rc = training_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
+    if (cli_has_flag("session-check")) {
+        int test_rc = trsess_run_check_cli();
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;
