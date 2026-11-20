@@ -545,6 +545,7 @@ function(mvc2_executable TARGET)
             ${PORT}/training/training.c
             ${PORT}/training/training_check.c
             ${PORT}/training/training_rec.c
+            ${PORT}/training/training_play.c
             ${PORT}/training/training_archive.c
             ${PORT}/training/training_rec_check.c)
         if("dc" IN_LIST ARGN)

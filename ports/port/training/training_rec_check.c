@@ -15,6 +15,7 @@
 #endif
 
 #include "training_rec.h"
+#include "training_play.h"
 #include "training.h"
 #include "training_archive.h"
 #include "naomi_host.h"
@@ -603,6 +604,192 @@ static int check_resim(void) {
     return 1;
 }
 
+
+/* a session that saves slot 1 twice, loads it after each save, and resets: the second save overwrites the first */
+static int record_overwrite(TRSESS* out) {
+    const MVC2_TRAINING_API* api;
+    TRSESS* got;
+    int f;
+
+    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
+        return fail("playback", "canonical boot failed");
+    }
+    api = training_api();
+    training_clear_slots();
+    rd_discard = 1;
+    trsess_rec_begin(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT);
+    for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
+        live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    if (api->state() != MVC2_TRAINING_FIGHT) {
+        trsess_rec_finish(NULL);
+        return fail("playback", "never reached the fight");
+    }
+    run_frames(100, 0);
+    training_key(SDL_SCANCODE_INSERT, 0);       /* save slot 1: the first snapshot */
+    run_frames(150, 7);
+    training_key(SDL_SCANCODE_HOME, 0);         /* load it */
+    run_frames(80, 3);
+    training_key(SDL_SCANCODE_INSERT, 0);       /* save slot 1 again, somewhere else */
+    run_frames(170, 11);
+    training_key(SDL_SCANCODE_HOME, 0);         /* load the second one */
+    run_frames(90, 5);
+    training_key(SDL_SCANCODE_DELETE, JVS_RIGHT);
+    run_frames(140, 2);
+    training_key(SDL_SCANCODE_HOME, 0);         /* and the second one again, after a reset */
+    run_frames(200, 9);
+    got = trsess_rec_take();
+    if (got == NULL) {
+        return fail("playback", "no session");
+    }
+    *out = *got;
+    free(got);
+    return 1;
+}
+
+/* playback: a straight run, then seeks back and forth over the overwrite, to every chapter and note */
+static int check_playback(void) {
+    TRSESS a, b;
+    uint32_t targets[512], hashes_n = 0, i, ti = 0, n = 0;
+    uint64_t want[512];
+    int saves = 0;
+    uint32_t zig[512];
+
+    if (!record_overwrite(&a)) {
+        return 0;
+    }
+    for (i = 0; i < a.event_count; i++) {
+        saves += a.events[i].kind == TRSESS_EV_SAVE && a.events[i].a == 0;
+    }
+    if (saves != 2 || count_kind(&a, TRSESS_EV_LOAD) != 3 || count_kind(&a, TRSESS_EV_RUN) < 1) {
+        trsess_free(&a);
+        return fail("playback", "the script did not produce two saves of slot 1, three loads and a reset");
+    }
+    if (!trsess_save(&a, CHECK_PATH)) {
+        trsess_free(&a);
+        return fail("playback", "cannot write the session");
+    }
+    if (!trplay_open(CHECK_PATH, NULL)) {
+        trsess_free(&a);
+        return fail("playback", "a recorded session did not open");
+    }
+    /* targets: every chapter mark, and every 97 frames */
+    for (i = 0; i < trplay_mark_count() && n < 400; i++) {
+        targets[n++] = trplay_mark_frame(i);
+    }
+    for (i = 0; i < a.frame_count && n < 500; i += 97u) {
+        targets[n++] = i;
+    }
+    targets[n++] = a.frame_count;
+    for (i = 1; i < n; i++) {       /* sorted, no duplicates */
+        uint32_t v = targets[i], j = i;
+        while (j > 0 && targets[j - 1] > v) {
+            targets[j] = targets[j - 1];
+            j--;
+        }
+        targets[j] = v;
+    }
+    {
+        uint32_t m = 0;
+        for (i = 0; i < n; i++) {
+            if (m == 0 || targets[m - 1] != targets[i]) {
+                targets[m++] = targets[i];
+            }
+        }
+        n = m;
+    }
+    if (!trplay_seek(0) || trplay_cur() != 0) {
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "seek to the start failed");
+    }
+    /* straight run: the hash at every target as the session plays through */
+    while (ti < n && targets[ti] == 0) {
+        want[ti++] = trsess_hash();
+    }
+    while (trplay_cur() < a.frame_count) {
+        if (!trplay_step()) {
+            break;
+        }
+        while (ti < n && targets[ti] == trplay_cur()) {
+            want[ti++] = trsess_hash();
+        }
+    }
+    hashes_n = ti;
+    if (hashes_n != n || trplay_mismatches() != 0) {
+        host_log("SESSION_CHECK playback: reached %u of %u targets, mismatches=%u", hashes_n, n, trplay_mismatches());
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "the straight run did not play through cleanly");
+    }
+    /* seeks in a zigzag: the far end, the start, then in from both sides */
+    {
+        uint32_t lo = 0, hi = n - 1u, z = 0;
+        while (lo <= hi && z < 512) {
+            zig[z++] = hi;
+            if (lo != hi) {
+                zig[z++] = lo;
+            }
+            if (hi == 0) {
+                break;
+            }
+            lo++;
+            hi--;
+        }
+        for (i = 0; i < z; i++) {
+            if (!trplay_seek(targets[zig[i]]) || trplay_cur() != targets[zig[i]] || trsess_hash() != want[zig[i]]) {
+                host_log("SESSION_CHECK playback: seek to frame %u landed at %u with the wrong state", targets[zig[i]],
+                         trplay_cur());
+                trplay_close();
+                trsess_free(&a);
+                return fail("playback", "a seek did not land on the recorded state");
+            }
+        }
+    }
+    /* backward one target at a time (each load is restored from a snapshot taken at the first pass) */
+    for (i = n; i-- > 0;) {
+        if (!trplay_seek(targets[i]) || trsess_hash() != want[i]) {
+            trplay_close();
+            trsess_free(&a);
+            return fail("playback", "a backward seek did not land on the recorded state");
+        }
+    }
+    /* seek back before the first load, then play through the later loads by stepping */
+    if (!trplay_seek(a.frame_count / 3u)) {
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "seek failed");
+    }
+    while (trplay_cur() < a.frame_count && trplay_step()) {
+    }
+    if (trplay_mismatches() != 0) {
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "playing on from a keyframe desynced");
+    }
+    host_log("SESSION_CHECK playback: %u targets, %u keyframes, last seek %.1f ms", n, trplay_keyframes(),
+             trplay_last_seek_ms());
+    trplay_close();
+    /* a session that does not re-simulate is refused */
+    if (!trsess_load(&b, CHECK_PATH)) {
+        trsess_free(&a);
+        return fail("playback", "cannot reload the session");
+    }
+    b.p1[b.frame_count - 120u] = JVS_LEFT | JVS_B3;
+    b.p2[b.frame_count - 120u] = JVS_RIGHT | JVS_B6;
+    trsess_save(&b, CHECK_PATH);
+    trsess_free(&b);
+    if (trplay_open(CHECK_PATH, NULL) || trplay_active()) {
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "a session that does not re-simulate was opened");
+    }
+    trsess_free(&a);
+    remove(CHECK_PATH);
+    host_log("SESSION_CHECK PASS playback");
+    return 1;
+}
+
 int trsess_run_check_cli(void) {
     const HOST_PROGRAM* prog = board_program();
     if (!check_roundtrip() || !check_reject()) {
@@ -612,7 +799,7 @@ int trsess_run_check_cli(void) {
         host_log("SESSION_CHECK FAIL: no training bridge (run with the Dreamcast version)");
         return 1;
     }
-    if (!check_archive() || !check_resim() || !check_idle_chapters() || !check_notes()) {
+    if (!check_archive() || !check_resim() || !check_idle_chapters() || !check_notes() || !check_playback()) {
         return 1;
     }
     host_log("SESSION_CHECK PASS all");
