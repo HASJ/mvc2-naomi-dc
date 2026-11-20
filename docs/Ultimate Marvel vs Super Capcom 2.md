@@ -150,7 +150,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Stage 1: a `--training` session is recorded (inputs, save, load and reset events, checksums) and re-simulates exactly in headless runs; the real renderer and audio path still needs the author's check: [plan](superpowers/plans/2026-11-20-v0.6-session-recording.md)
   - [x] Every training session is recorded, with chapter marks about every minute when both point characters are idle (also on every load and reset)
   - [x] Notes hotkey (F6): bookmark, screenshot and a line of text, also written to `notes.md`
-  - [] Build archive: old sessions play back on the build that recorded them
+  - [x] Build archive: old sessions play back on the build that recorded them (the signed patch for its id, and its character data kept in `archive/`)
 - [] Recordings
   - [] 6+ slots
   - [] Playback in a loop, at random or weighted
