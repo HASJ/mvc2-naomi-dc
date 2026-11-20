@@ -102,6 +102,10 @@ unsigned trsess_note_count(void);                     /* bookmarks kept so far *
 /* canonical boot, then the log run again through the same training code; returns the number of
    mismatches against src (0 = exact) and fills out with the new recording */
 int  trsess_resim(const TRSESS* src, TRSESS* out);
+/* what a re-simulation and a playback both start from: the archived character data mounted, the canonical boot
+   through the session's patch, the dc_game.dll hash checked, the slots cleared; 0 (and unmounted) on failure */
+int  trsess_boot(const TRSESS* src);
+void trsess_set_input(const TRSESS* src, uint32_t f);      /* the host input the game read at input frame f */
 int  trsess_verify_cli(const char* path);
 
 int  trsess_run_check_cli(void);

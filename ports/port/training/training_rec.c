@@ -796,6 +796,37 @@ static int compare(const TRSESS* src, const TRSESS* got, uint32_t* first_frame) 
     return (int)bad;
 }
 
+int trsess_boot(const TRSESS* src) {
+    tra_unmount();
+    if (src->disc_id[0] != 0 && !tra_mount(src->disc_id)) {
+        host_log("SESSION_RESIM the character data %s is not in the archive", src->disc_id);
+        return 0;
+    }
+    if (!replay_boot_canonical_match(src->build_id, src->seed, src->timestamp_utc, src->start_mode)) {
+        host_log("SESSION_RESIM boot failed for %s", src->build_id);
+        tra_unmount();
+        return 0;
+    }
+    if (src->dll_hash != 0 && trsess_dll_hash() != src->dll_hash) {
+        host_log("SESSION_RESIM the game changed since this session was recorded: patch %s has a different dc_game.dll",
+                 src->build_id);
+        tra_unmount();
+        return 0;
+    }
+    training_clear_slots();
+    return 1;
+}
+
+void trsess_set_input(const TRSESS* src, uint32_t f) {
+    HOST_INPUT in;
+    memset(&in, 0, sizeof in);
+    in.player[0] = src->p1[f];
+    in.player[1] = src->p2[f];
+    in.coin = (src->misc[f] & TRSESS_MISC_COIN) != 0;
+    in.test = (src->misc[f] & TRSESS_MISC_TEST) != 0;
+    host_set_input(&in);
+}
+
 int trsess_resim(const TRSESS* src, TRSESS* out) {
     uint32_t f, ev = 0, first;
     int saved_discard = rd_discard, bad;
@@ -804,23 +835,9 @@ int trsess_resim(const TRSESS* src, TRSESS* out) {
     if (src == NULL || out == NULL) {
         return -1;
     }
-    tra_unmount();
-    if (src->disc_id[0] != 0 && !tra_mount(src->disc_id)) {
-        host_log("SESSION_RESIM the character data %s is not in the archive", src->disc_id);
+    if (!trsess_boot(src)) {
         return -1;
     }
-    if (!replay_boot_canonical_match(src->build_id, src->seed, src->timestamp_utc, src->start_mode)) {
-        host_log("SESSION_RESIM boot failed for %s", src->build_id);
-        tra_unmount();
-        return -1;
-    }
-    if (src->dll_hash != 0 && trsess_dll_hash() != src->dll_hash) {
-        host_log("SESSION_RESIM the game changed since this session was recorded: patch %s has a different dc_game.dll",
-                 src->build_id);
-        tra_unmount();
-        return -1;
-    }
-    training_clear_slots();
     rd_discard = 1;
     trsess_rec_begin(src->build_id, src->seed, src->timestamp_utc, src->start_mode);
     for (f = 0;; f++) {
@@ -833,15 +850,7 @@ int trsess_resim(const TRSESS* src, TRSESS* out) {
         if (f >= src->frame_count) {
             break;
         }
-        {
-            HOST_INPUT in;
-            memset(&in, 0, sizeof in);
-            in.player[0] = src->p1[f];
-            in.player[1] = src->p2[f];
-            in.coin = (src->misc[f] & TRSESS_MISC_COIN) != 0;
-            in.test = (src->misc[f] & TRSESS_MISC_TEST) != 0;
-            host_set_input(&in);
-        }
+        trsess_set_input(src, f);
         trsess_rec_frame();
         naomi_run_frame();
         sdl_audio_step_silent();
