@@ -418,6 +418,7 @@ void input_read(HOST_INPUT* in) {
                 }
             }
         }
+        in->player[pl] = input_socd(in->player[pl]);
         in->player[pl] = extra_apply(in->player[pl], held, extra_action[pl], &c);
         if (c) {
             coin = 1;

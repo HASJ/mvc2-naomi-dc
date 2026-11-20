@@ -28,6 +28,7 @@ extern const char* const extra_slot_names[INPUT_EXTRAS];    /* "l1","r1","l2","r
 extern const char* const extra_slot_labels[INPUT_EXTRAS];   /* "L1","R1","L2","R2","L3","R3","SELECT" */
 
 int extra_action_find(const char* name);                    /* index, or -1 */
+uint32_t input_socd(uint32_t bits);
 uint32_t extra_apply(uint32_t bits, const int held[INPUT_EXTRAS], const int action[INPUT_EXTRAS], int* coin);
 
 #endif

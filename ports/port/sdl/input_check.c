@@ -438,6 +438,27 @@ static int check_screen_render(void) {
     return 0;
 }
 
+static int check_socd(void) {
+    if (input_socd(JVS_DOWN | JVS_LEFT | JVS_RIGHT) != JVS_DOWN) {
+        host_log("INPUT_CHECK FAIL socd: down+left+right did not clean to down");
+        return 1;
+    }
+    if (input_socd(JVS_LEFT | JVS_RIGHT) != 0u) {
+        host_log("INPUT_CHECK FAIL socd: left+right did not clean to neutral");
+        return 1;
+    }
+    if (input_socd(JVS_UP | JVS_DOWN | JVS_LEFT) != JVS_LEFT) {
+        host_log("INPUT_CHECK FAIL socd: up+down+left did not clean to left");
+        return 1;
+    }
+    if (input_socd(JVS_UP | JVS_LEFT | JVS_B4) != (JVS_UP | JVS_LEFT | JVS_B4)) {
+        host_log("INPUT_CHECK FAIL socd: non-opposing directions modified");
+        return 1;
+    }
+    host_log("INPUT_CHECK PASS socd");
+    return 0;
+}
+
 int input_run_check_cli(void) {
     int fails = 0;
 
@@ -446,6 +467,7 @@ int input_run_check_cli(void) {
     fails += check_wire();
     fails += check_vertical();
     fails += check_coin();
+    fails += check_socd();
     fails += check_defaults();
     fails += check_unique();
     fails += check_dedupe();

@@ -52,6 +52,16 @@ int extra_action_find(const char* name) {
     return -1;
 }
 
+uint32_t input_socd(uint32_t bits) {
+    if ((bits & (JVS_LEFT | JVS_RIGHT)) == (JVS_LEFT | JVS_RIGHT)) {
+        bits &= ~(uint32_t)(JVS_LEFT | JVS_RIGHT);
+    }
+    if ((bits & (JVS_UP | JVS_DOWN)) == (JVS_UP | JVS_DOWN)) {
+        bits &= ~(uint32_t)(JVS_UP | JVS_DOWN);
+    }
+    return bits;
+}
+
 uint32_t extra_apply(uint32_t bits, const int held[INPUT_EXTRAS], const int action[INPUT_EXTRAS], int* coin) {
     uint32_t add = 0;
     int i, want_up = 0, want_down = 0;
