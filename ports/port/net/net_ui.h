@@ -30,4 +30,7 @@ int  net_ui_is_p2p_hosting(void);
 
 int  net_ui_run_smoke_test(void);
 
+/* the three-letter code of a character id ("---" for none, "???" for an unknown one) */
+const char* net_ui_fighter_code(int id);
+
 #endif

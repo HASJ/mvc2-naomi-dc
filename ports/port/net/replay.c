@@ -14,6 +14,8 @@
 
 #include "replay.h"
 #include "playback.h"
+#include "playback_marks.h"
+#include "net_ui.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
 #include "patch_dll.h"
@@ -663,6 +665,32 @@ static struct {
 static void replay_on_close(void) {
     memset(&sess, 0, sizeof sess);
     sess.bookmark_frame = -1;
+    pbm_clear();
+}
+
+/* the file's chapters for the shared list: each match, and its KOs under it */
+static void set_marks(const MVC2R_FILE* r) {
+    PB_MARK* m;
+    uint32_t i, matches = 0;
+
+    if (r->chapter_count == 0) return;
+    m = (PB_MARK*)calloc(r->chapter_count, sizeof *m);
+    if (m == NULL) return;
+    for (i = 0; i < r->chapter_count; i++) {
+        const MVC2R_CHAPTER* c = &r->chapters[i];
+        m[i].frame = c->frame;
+        if (c->kind == MVC2R_CH_MATCH) {
+            m[i].chapter = 1;
+            m[i].color = 0xFFE0E6F0u;
+            snprintf(m[i].label, sizeof m[i].label, "MATCH %u", ++matches);
+        } else {
+            m[i].sub = 1;
+            m[i].color = 0xFFFF8070u;
+            snprintf(m[i].label, sizeof m[i].label, "P%u %s KO", c->side + 1u, net_ui_fighter_code(c->char_id));
+        }
+    }
+    pbm_set(m, r->chapter_count);
+    free(m);
 }
 
 /* the check interval comes from the file, so the source is filled in when one opens */
@@ -734,6 +762,7 @@ int replay_session_open(const char* path) {
     }
     sess.hdr = file.hdr;
     sess.bookmark_frame = -1;
+    set_marks(&file);
     host_log("replay: opened %s (frames=%u patch=%s keyframes every %u frames)", path, file.hdr.duration_frames,
              file.hdr.patch_id, pb_interval());
     mvc2r_free(&file);

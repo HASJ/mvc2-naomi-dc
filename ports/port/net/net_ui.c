@@ -19,6 +19,7 @@
 #include "net_transport.h"
 #include "patch_dll.h"
 #include "replay.h"
+#include "playback_marks.h"
 #include "menu_sdl.h"
 #include "input_sdl.h"
 #include "naomi_host.h"
@@ -236,6 +237,10 @@ static const char* fighter_code(int id) {
         if (MVC2_FIGHTERS[i].id == (uint8_t)id) return MVC2_FIGHTERS[i].code;
     }
     return "???";
+}
+
+const char* net_ui_fighter_code(int id) {
+    return fighter_code(id);
 }
 
 static void fill_rect(uint32_t* buf, int w, int h, int x, int y, int rw, int rh, uint32_t col) {
@@ -1587,6 +1592,11 @@ int net_ui_event(const SDL_Event* e) {
                 show_toast("BOOKMARK SET (F5/F6 TAKEOVER)");
                 return 1;
             }
+            if (k == SDLK_UP) return pbm_action(PBM_UP) || 1;
+            if (k == SDLK_DOWN) return pbm_action(PBM_DOWN) || 1;
+            if (k == SDLK_RETURN || k == SDLK_KP_ENTER) return pbm_action(PBM_JUMP) || 1;
+            if (k == SDLK_PAGEUP) return pbm_action(PBM_PREV) || 1;
+            if (k == SDLK_PAGEDOWN) return pbm_action(PBM_NEXT) || 1;
             if (k == SDLK_LEFT || k == SDLK_RIGHT) {
                 int step = 20;
                 uint32_t target = st.cur_frame;
@@ -1895,6 +1905,8 @@ void net_ui_draw_hud(uint32_t* argb, int w, int h) {
         }
         fill_rect(argb, w, h, bar_x, h - 46, bar_w, 6, 0xFF28344Cu);
         fill_rect(argb, w, h, bar_x, h - 46, fill_w, 6, rs.takeover_slot >= 0 ? C_GREEN : C_CYAN);
+        pbm_draw_ticks(argb, w, h, bar_x, h - 46, bar_w, rs.duration_frames);
+        pbm_draw_list(argb, w, h, "MATCHES AND KOS");
         if (rs.bookmark_frame >= 0 && rs.duration_frames > 0) {
             int bx = bar_x + (int)((uint64_t)rs.bookmark_frame * (uint64_t)bar_w / (uint64_t)rs.duration_frames);
             fill_rect(argb, w, h, bx, h - 48, 3, 10, C_YELLOW);
@@ -1904,7 +1916,7 @@ void net_ui_draw_hud(uint32_t* argb, int w, int h) {
                  rs.paused ? "[PAUSED]" : "[PLAYING]",
                  rs.takeover_slot == 0 ? "TAKEOVER P1" : rs.takeover_slot == 1 ? "TAKEOVER P2" : "WATCH");
         draw_str(argb, w, h, 18, h - 34, line, C_WHITE);
-        draw_str(argb, w, h, 18, h - 20, "SPACE:PLAY  ,/.:-1/+1F  L/R:SEEK  B:MARK  F5:P1  F6:P2  F7:RESET  F8:HUD", C_GREY);
+        draw_str(argb, w, h, 18, h - 20, "SPACE:PLAY  ,/.:-1/+1F  L/R:SEEK  UP/DN/ENTER:CHAPTERS  B:MARK  F5/F6:TAKE  F7:RESET", C_GREY);
     }
 
     if (ui.toast[0] && ui_now_ms() < ui.toast_until_ms && !ui.open) {

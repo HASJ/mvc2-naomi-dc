@@ -17,6 +17,7 @@
 #include "training_rec.h"
 #include "training_play.h"
 #include "playback.h"
+#include "playback_marks.h"
 #include "training.h"
 #include "training_archive.h"
 #include "naomi_host.h"
@@ -771,8 +772,8 @@ static int check_playback(void) {
         return fail("playback", "a recorded session did not open");
     }
     /* targets: every chapter mark, and every 97 frames */
-    for (i = 0; i < trplay_mark_count() && n < 400; i++) {
-        targets[n++] = trplay_mark_frame(i);
+    for (i = 0; i < pbm_count() && n < 400; i++) {
+        targets[n++] = pbm_get(i)->frame;
     }
     for (i = 0; i < a.frame_count && n < 500; i += 97u) {
         targets[n++] = i;

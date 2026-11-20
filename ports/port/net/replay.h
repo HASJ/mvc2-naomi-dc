@@ -100,7 +100,7 @@ void replay_rec_poll_match_info(void);
 /* the live game after `frame` frames: marks the fight's start and each KO. Under rollback the live state can be a
    prediction, so a KO that a rollback undoes is taken back, and one that moves is moved. */
 void replay_rec_note_live(uint32_t frame);
-const MVC2R_CHAPTER* replay_session_chapters(uint32_t* count);
+
 int  replay_rec_finish_and_save(void);
 
 /* Playback, Scrubbing & Replay Takeover session */
