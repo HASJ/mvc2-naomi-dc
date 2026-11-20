@@ -1368,7 +1368,7 @@ int main(int argc, char** argv) {
                     sdl_audio_step_silent();
                 }
             } else if (trplay_active()) {
-                if (!trplay_step()) {
+                if (!trplay_step(input.player[0], input.player[1])) {
                     present_still();
                 } else if (!host_is_headless()) {
                     sdl_audio_frame();

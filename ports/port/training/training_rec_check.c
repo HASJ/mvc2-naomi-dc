@@ -679,6 +679,71 @@ static int landings_ok(const uint32_t* targets, const uint64_t* want, uint32_t n
     return 1;
 }
 
+/* takeover: a pad that sends what the log has changes nothing, another input does, and reset and leaving go back */
+static int check_takeover(const TRSESS* a) {
+    uint32_t s, f, e;
+    uint64_t h_end, h_start;
+    int clear;
+
+    for (s = 301; s + 70u < a->frame_count; s += 7) {   /* a stretch with no event in it */
+        clear = 1;
+        for (e = 0; e < a->event_count; e++) {
+            clear &= !(a->events[e].frame >= s && a->events[e].frame <= s + 61u);
+        }
+        if (clear) {
+            break;
+        }
+    }
+    if (s + 70u >= a->frame_count) {
+        return fail("takeover", "no stretch of the session without an event");
+    }
+    if (trplay_paused()) {
+        trplay_toggle_pause();
+    }
+    if (!trplay_seek(s) || (h_start = trsess_hash(), !trplay_seek(s + 60u))) {
+        return fail("takeover", "seek failed");
+    }
+    h_end = trsess_hash();
+    if (!trplay_seek(s) || trplay_takeover() != -1 || !trplay_enter_takeover(0) || trplay_takeover() != 0) {
+        return fail("takeover", "could not take over P1");
+    }
+    for (f = 0; f < 60u; f++) {
+        if (!trplay_step(a->p1[s + f], 0u)) {
+            return fail("takeover", "a takeover frame did not run");
+        }
+
+    }
+    if (trplay_cur() != s + 60u || trsess_hash() != h_end) {
+        return fail("takeover", "a pad sending the logged inputs did not match the log");
+    }
+    if (!trplay_reset_takeover() || trplay_cur() != s || trsess_hash() != h_start || trplay_takeover() != 0) {
+        return fail("takeover", "reset did not go back to where the takeover began");
+    }
+    for (f = 0; f < 60u; f++) {
+        trplay_step(JVS_DOWN | JVS_B2 | JVS_B5, 0u);
+    }
+    if (trsess_hash() == h_end) {
+        return fail("takeover", "other inputs on the pad changed nothing");
+    }
+    trplay_exit_takeover();
+    if (trplay_takeover() != -1 || trplay_cur() != s || trsess_hash() != h_start) {
+        return fail("takeover", "leaving did not go back to where the takeover began");
+    }
+    /* and the log plays on from there without a desync, P2 taken the same way */
+    if (!trplay_enter_takeover(1)) {
+        return fail("takeover", "could not take over P2");
+    }
+    trplay_step(0u, a->p2[s]);
+    trplay_exit_takeover();
+    while (trplay_cur() < a->frame_count && trplay_step(0, 0)) {
+    }
+    if (trplay_mismatches() != 0 || trplay_cur() != a->frame_count) {
+        return fail("takeover", "the log did not play on cleanly after a takeover");
+    }
+    host_log("SESSION_CHECK PASS takeover (frames %u to %u)", s, s + 60u);
+    return 1;
+}
+
 /* playback: a straight run, then seeks back and forth over the overwrite, to every chapter and note */
 static int check_playback(void) {
     TRSESS a, b;
@@ -739,7 +804,7 @@ static int check_playback(void) {
         want[ti++] = trsess_hash();
     }
     while (trplay_cur() < a.frame_count) {
-        if (!trplay_step()) {
+        if (!trplay_step(0, 0)) {
             break;
         }
         while (ti < n && targets[ti] == trplay_cur()) {
@@ -770,7 +835,7 @@ static int check_playback(void) {
         trsess_free(&a);
         return fail("playback", "seek failed");
     }
-    while (trplay_cur() < a.frame_count && trplay_step()) {
+    while (trplay_cur() < a.frame_count && trplay_step(0, 0)) {
     }
     if (trplay_mismatches() != 0) {
         trplay_close();
@@ -779,6 +844,11 @@ static int check_playback(void) {
     }
     host_log("SESSION_CHECK playback: %u targets, %u keyframes, last seek %.1f ms", n, trplay_keyframes(),
              trplay_last_seek_ms());
+    if (!check_takeover(&a)) {
+        trplay_close();
+        trsess_free(&a);
+        return 0;
+    }
     /* the same landings with keyframes a long way apart, as a long session has them */
     trplay_close();
     trplay_set_max_keyframes(4u);

@@ -22,8 +22,17 @@ int  trplay_open(const char* path, TRPLAY_PROGRESS progress);
 void trplay_close(void);
 int  trplay_active(void);
 
-/* one frame of the main loop: runs the next input frame unless paused; returns 1 if a frame ran */
-int  trplay_step(void);
+/* one frame of the main loop: runs the next input frame unless paused; returns 1 if a frame ran. The live words are
+   the pads' (32-bit, as the game reads them); they are used only for the side being taken over. */
+int  trplay_step(uint32_t live_p1, uint32_t live_p2);
+
+/* Takeover, as the replay session's: from the position shown, one side follows the pad instead of the log and the
+   other side keeps playing the log. The log's events and checks are not applied while it lasts (the game is no
+   longer where the log was). Leaving it, or seeking, goes back to the position it began at. */
+int  trplay_enter_takeover(int slot);   /* 0 = P1, 1 = P2; 1 on success */
+int  trplay_reset_takeover(void);       /* back to the state it began at, still taken over */
+void trplay_exit_takeover(void);
+int  trplay_takeover(void);             /* -1 none, else 0 or 1 */
 int  trplay_seek(uint32_t frame);       /* lands with every event tagged <= frame applied */
 void trplay_toggle_pause(void);
 void trplay_step_once(void);

@@ -58,6 +58,10 @@ static struct {
     uint32_t mismatches;
     uint32_t first_bad;
     int paused, step_once;
+    int take_slot;          /* meaningful only while take_on */
+    int take_on;
+    uint32_t take_mark;     /* the position the takeover began at */
+    SAVESTATE* take_cp;     /* and its state */
     uint32_t interval;      /* frames between keyframes */
     uint32_t sel;
     double last_seek_ms;
@@ -199,6 +203,7 @@ void trplay_close(void) {
             savestate_free(P.saves[i]);
         }
     }
+    savestate_free(P.take_cp);
     free(P.keys);
     free(P.saves);
     free(P.load_src);
@@ -325,6 +330,7 @@ int trplay_seek(uint32_t target) {
     if (target > P.s.frame_count) {
         target = P.s.frame_count;
     }
+    P.take_on = 0;
     t0 = now_ms();
     /* the last frame is drawn, so that a seek while paused shows where it landed; it needs one frame to run */
     k = target > 0 ? (target - 1u) / P.interval : 0u;
@@ -348,7 +354,23 @@ int trplay_seek(uint32_t target) {
     return 1;
 }
 
-int trplay_step(void) {
+/* a frame with one side on the pad: no events, no checks, no keyframes */
+static void step_taken(uint32_t live_p1, uint32_t live_p2) {
+    HOST_INPUT in;
+    int logged = P.cur < P.s.frame_count;
+
+    memset(&in, 0, sizeof in);
+    in.player[0] = P.take_slot == 0 ? live_p1 : (logged ? P.s.p1[P.cur] : 0u);
+    in.player[1] = P.take_slot == 1 ? live_p2 : (logged ? P.s.p2[P.cur] : 0u);
+    host_set_input(&in);
+    naomi_run_frame();
+    if (host_is_headless()) {
+        sdl_audio_step_silent();
+    }
+    P.cur++;
+}
+
+int trplay_step(uint32_t live_p1, uint32_t live_p2) {
     if (!P.active) {
         return 0;
     }
@@ -356,12 +378,55 @@ int trplay_step(void) {
         return 0;
     }
     P.step_once = 0;
+    if (P.take_on) {
+        step_taken(live_p1, live_p2);
+        return 1;
+    }
     if (P.cur >= P.s.frame_count) {
         P.paused = 1;
         return 0;
     }
     step_frame(host_is_headless());
     return 1;
+}
+
+int trplay_enter_takeover(int slot) {
+    if (!P.active || (slot != 0 && slot != 1)) {
+        return 0;
+    }
+    if (P.take_cp == NULL) {
+        P.take_cp = savestate_alloc();
+    }
+    if (P.take_cp == NULL || !savestate_save(P.take_cp)) {
+        return 0;
+    }
+    P.take_mark = P.cur;
+    P.take_slot = slot;
+    P.take_on = 1;
+    P.paused = 0;
+    host_log("PLAY takeover P%d at frame %u", slot + 1, P.cur);
+    return 1;
+}
+
+int trplay_reset_takeover(void) {
+    if (!P.active || !P.take_on || !savestate_load(P.take_cp)) {
+        return 0;
+    }
+    sdl_audio_notify_rollback();
+    P.cur = P.take_mark;
+    P.paused = 0;
+    return 1;
+}
+
+void trplay_exit_takeover(void) {
+    uint32_t mark = P.take_mark;
+    if (P.active && P.take_on) {
+        trplay_seek(mark);      /* the game is not where the log was: back to where it began */
+    }
+}
+
+int trplay_takeover(void) {
+    return P.active && P.take_on ? P.take_slot : -1;
 }
 
 void trplay_toggle_pause(void) {
@@ -411,6 +476,18 @@ int trplay_key(int scancode) {
     case SDL_SCANCODE_PERIOD:
         trplay_step_once();
         return 1;
+    case SDL_SCANCODE_F5:
+    case SDL_SCANCODE_F6:
+        m = scancode == SDL_SCANCODE_F5 ? 0 : 1;
+        if (P.take_on && P.take_slot == m) {
+            trplay_exit_takeover();
+        } else {
+            trplay_enter_takeover(m);
+        }
+        return 1;
+    case SDL_SCANCODE_F7:
+        trplay_reset_takeover();
+        return 1;
     case SDL_SCANCODE_LEFT:
         trplay_seek(P.cur > 60u ? P.cur - 60u : 0u);
         return 1;
@@ -453,6 +530,7 @@ void trplay_inject_keys(unsigned display_tick) {
     } map[] = {
         { "pause", SDL_SCANCODE_SPACE }, { "step", SDL_SCANCODE_PERIOD }, { "left", SDL_SCANCODE_LEFT },
         { "right", SDL_SCANCODE_RIGHT }, { "up", SDL_SCANCODE_UP },       { "down", SDL_SCANCODE_DOWN },
+        { "take1", SDL_SCANCODE_F5 }, { "take2", SDL_SCANCODE_F6 }, { "takereset", SDL_SCANCODE_F7 },
         { "enter", SDL_SCANCODE_RETURN }, { "prev", SDL_SCANCODE_PAGEUP }, { "next", SDL_SCANCODE_PAGEDOWN },
     };
     const char* p;
@@ -594,6 +672,10 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
     }
     snprintf(line, sizeof line, "%u:%02u / %u:%02u  F%u  %s", P.cur / 3600u, (P.cur / 60u) % 60u,
              P.s.frame_count / 3600u, (P.s.frame_count / 60u) % 60u, P.cur, P.paused ? "PAUSED" : "PLAYING");
+    if (P.take_on) {
+        size_t n = strlen(line);
+        snprintf(line + n, sizeof line - n, "  TAKEOVER P%d", P.take_slot + 1);
+    }
     if (P.mismatches > 0) {
         size_t n = strlen(line);
         snprintf(line + n, sizeof line - n, "  DESYNC");
@@ -603,7 +685,7 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
         snprintf(line + n, sizeof line - n, "  CH %u/%u %s", nth, ch_total, kind_name(P.marks[cur_mark].kind));
     }
     text(argb, w, h, 12, h - 30, line, P.mismatches > 0 ? 0xFFFF6060u : 0xFFFFFFFFu);
-    text(argb, w, h, 12, h - 18, "SPACE PAUSE  . STEP  LEFT/RIGHT 1S  UP/DOWN LIST  ENTER JUMP  PGUP/PGDN CHAPTER", 0xFFB0B8C8u);
+    text(argb, w, h, 12, h - 18, "SPACE PAUSE  . STEP  LEFT/RIGHT 1S  UP/DOWN LIST  ENTER JUMP  F5/F6 TAKE P1/P2  F7 RESET", 0xFFB0B8C8u);
 
     /* the list of chapters and notes */
     if (P.mark_count == 0) {
