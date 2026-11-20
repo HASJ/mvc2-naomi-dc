@@ -284,6 +284,65 @@ static int record_script(TRSESS* out) {
     return 1;
 }
 
+static int count_chapters(const TRSESS* s, uint8_t kind) {
+    uint32_t i;
+    int n = 0;
+    for (i = 0; i < s->chapter_count; i++) {
+        n += s->chapters[i].kind == kind;
+    }
+    return n;
+}
+
+/* a minute of nothing marks one idle chapter, and the marks are re-simulated */
+static int check_idle_chapters(void) {
+    const MVC2_TRAINING_API* api;
+    TRSESS* got;
+    TRSESS a, b;
+    int f, bad;
+
+    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
+        return fail("chapters", "canonical boot failed");
+    }
+    api = training_api();
+    training_clear_slots();
+    rd_discard = 1;
+    trsess_rec_begin(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT);
+    for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
+        live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    for (f = 0; f < 7400; f++) {
+        live_frame(0u, 0u);
+    }
+    got = trsess_rec_take();
+    if (got == NULL) {
+        return fail("chapters", "no session");
+    }
+    a = *got;
+    free(got);
+    if (count_chapters(&a, TRSESS_CH_IDLE) != 2 || a.chapters[0].frame < TRSESS_CHAPTER_GAP ||
+        a.chapters[1].frame - a.chapters[0].frame < TRSESS_CHAPTER_GAP) {
+        host_log("SESSION_CHECK chapters: idle=%d first=%u", count_chapters(&a, TRSESS_CH_IDLE),
+                 a.chapter_count > 0 ? a.chapters[0].frame : 0u);
+        trsess_free(&a);
+        return fail("chapters", "expected two idle chapters at least a minute apart");
+    }
+    bad = trsess_resim(&a, &b);
+    trsess_free(&b);
+    if (bad != 0) {
+        trsess_free(&a);
+        return fail("chapters", "re-simulation does not match");
+    }
+    a.chapters[0].frame += 1u;      /* a moved chapter mark must be caught */
+    bad = trsess_resim(&a, &b);
+    trsess_free(&b);
+    trsess_free(&a);
+    if (bad <= 0) {
+        return fail("chapters", "a moved chapter was not detected");
+    }
+    host_log("SESSION_CHECK PASS chapters");
+    return 1;
+}
+
 static int check_resim(void) {
     TRSESS a, loaded, got;
     int bad;
@@ -298,6 +357,11 @@ static int check_resim(void) {
                  a.frame_count);
         trsess_free(&a);
         return fail("resim", "the script did not produce the expected events");
+    }
+    if (count_chapters(&a, TRSESS_CH_LOAD) != count_kind(&a, TRSESS_EV_LOAD) ||
+        count_chapters(&a, TRSESS_CH_RESET) != count_kind(&a, TRSESS_EV_RUN)) {
+        trsess_free(&a);
+        return fail("resim", "loads and resets did not each mark a chapter");
     }
     bad = trsess_resim(&a, &got);
     if (bad != 0) {
@@ -343,7 +407,7 @@ int trsess_run_check_cli(void) {
         host_log("SESSION_CHECK FAIL: no training bridge (run with the Dreamcast version)");
         return 1;
     }
-    if (!check_resim()) {
+    if (!check_resim() || !check_idle_chapters()) {
         return 1;
     }
     host_log("SESSION_CHECK PASS all");

@@ -435,6 +435,7 @@ done:
 
 static TRSESS rec;
 static int rec_on;
+static uint32_t rec_last_mark;     /* the frame of the last chapter mark */
 
 /* the game program's own state; the renderer and audio parts of savestate_hash differ between a drawn
    live run and a headless re-simulation without the game differing */
@@ -466,6 +467,7 @@ int trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc,
     rec.timestamp_utc = timestamp_utc;
     rec.start_mode = start_mode;
     rec_on = 1;
+    rec_last_mark = 0;
     return 1;
 }
 
@@ -483,7 +485,19 @@ void trsess_rec_frame(void) {
                       (in->coin ? TRSESS_MISC_COIN : 0u) | (in->test ? TRSESS_MISC_TEST : 0u));
 }
 
+static void rec_mark(uint8_t kind) {
+    if (trsess_push_chapter(&rec, kind)) {
+        rec_last_mark = rec.frame_count;
+    }
+}
+
 void trsess_rec_frame_done(void) {
+    if (rec_on && rec.frame_count - rec_last_mark >= TRSESS_CHAPTER_GAP) {
+        const MVC2_TRAINING_API* api = training_api();
+        if (api != NULL && api->side_idle != NULL && api->side_idle(0) && api->side_idle(1)) {
+            rec_mark(TRSESS_CH_IDLE);
+        }
+    }
     if (rec_on && rec.frame_count > 0 && (rec.frame_count % TRSESS_CHECK_INTERVAL) == 0) {
         trsess_push_check(&rec, trsess_hash());
     }
@@ -496,6 +510,11 @@ void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b) {
     trsess_push_event(&rec, kind, a, b);
     if (kind != TRSESS_EV_RESET) {      /* a request changes nothing until it runs */
         trsess_push_check(&rec, trsess_hash());
+    }
+    if (kind == TRSESS_EV_LOAD) {
+        rec_mark(TRSESS_CH_LOAD);
+    } else if (kind == TRSESS_EV_RUN) {
+        rec_mark(TRSESS_CH_RESET);
     }
 }
 
@@ -611,6 +630,19 @@ static int compare(const TRSESS* src, const TRSESS* got, uint32_t* first_frame) 
             got->events[i].a != src->events[i].a || got->events[i].b != src->events[i].b) {
             host_log("SESSION_RESIM event %u differs (frame %u kind %u)", i, src->events[i].frame,
                      src->events[i].kind);
+            bad++;
+            break;
+        }
+    }
+    if (got->chapter_count != src->chapter_count) {
+        host_log("SESSION_RESIM chapters %u != %u", got->chapter_count, src->chapter_count);
+        bad++;
+    }
+    n = got->chapter_count < src->chapter_count ? got->chapter_count : src->chapter_count;
+    for (i = 0; i < n; i++) {
+        if (got->chapters[i].frame != src->chapters[i].frame || got->chapters[i].kind != src->chapters[i].kind) {
+            host_log("SESSION_RESIM chapter %u differs (frame %u kind %u)", i, src->chapters[i].frame,
+                     src->chapters[i].kind);
             bad++;
             break;
         }
