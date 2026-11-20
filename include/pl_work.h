@@ -483,7 +483,8 @@ typedef struct PLAYER_WORK {
 	Uint8	pic_buff_no;		/* 55c: on the Dreamcast, which of pic_adrs_tbl's buffers the player's files use */
 	Uint8	hop_stop_cnt;	/* 55d: Super Hop (pl_hop_ck): frames left of the rise easing to a stop, 0x80 a press waiting for the minimum height, 0 neither */
 	Uint8	hop_cool_cnt;	/* 55e: Super Hop cooldown (pl_hop_cool_ck): 0 ready, 0xFF a hop was used and the fighter hasn't landed yet, else frames left (counted from the landing) */
-	Uint8	unk_55f[0x5a4 - 0x55f];
+	Uint8	hop_down_cnt;	/* 55f: Super Hop: frames KEY_DOWN has been held in a row (pl_hop_cool_ck), up to 255; a stop needs HOP_HOLD_FRAMES of them */
+	Uint8	unk_560[0x5a4 - 0x560];
 } PLAYER_WORK;
 
 /* pl_tbl: a character's routines */
