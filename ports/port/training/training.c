@@ -154,6 +154,9 @@ void training_note_state(int state) {
         tr_hold_source = TR_HOLD_NONE;
         tr_hold_ticks = 0;
     }
+    if (state != tr_state && trsess_rec_active()) {
+        host_log("training: state %d -> %d", tr_state, state);
+    }
     if (state == MVC2_TRAINING_OFF && tr_state != MVC2_TRAINING_OFF) {
         trsess_live_end();      /* leaving training ends the session */
     }
