@@ -554,7 +554,7 @@ int replay_session_open(const char* path) {
     MVC2R_FILE file;
     TRSESS log;
 
-    replay_session_close();
+    pb_close();         /* whatever is open, a training session too, goes before the boot */
     mvc2r_init(&file);
     if (!mvc2r_load(&file, path)) {
         host_log("replay: failed to open %s", path ? path : "(null)");

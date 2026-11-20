@@ -129,7 +129,7 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
     uint32_t i;
     int32_t last_save[TR_SLOTS];
 
-    trplay_close();
+    pb_close();         /* whatever is open, a replay too, goes before the boot */
     if (path == NULL || !trsess_load(&s, path)) {
         host_log("PLAY cannot open %s", path != NULL ? path : "(null)");
         return 0;
