@@ -685,6 +685,15 @@ static void gpu_restart(int stop) {
 #define gpu_restart(stop)
 #endif
 
+static void sdl_restart_hook(int after) {
+    if (!after) {
+        gpu_restart(1);
+    } else {
+        gpu_restart(0);
+        rd_quality(config_get("render"));
+    }
+}
+
 static int make_renderer(int want_gpu) {
 #ifdef MVC2_SDL3
     if (want_gpu) {
@@ -1077,6 +1086,7 @@ int main(int argc, char** argv) {
         sdl_audio_open();
     }
     host_keep_start();
+    host_restart_hook = sdl_restart_hook;
     if (!test_run || has_arg(argc, argv, "--register-uri")) {
         uri_ipc_register_protocol();
     }
@@ -1243,13 +1253,10 @@ int main(int argc, char** argv) {
         training_filter_input(&input);
         if (switch_req) {
             switch_req = 0;
-            gpu_restart(1);
             if (!switch_game()) {
                 quit = 1;
                 continue;
             }
-            gpu_restart(0);
-            rd_quality(config_get("render"));   /* reset by the switch */
             SDL_SetWindowTitle(window, game_title());
             rd_begin_frame();
         }

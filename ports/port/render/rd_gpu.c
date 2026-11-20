@@ -813,6 +813,9 @@ void rd_gpu_quit(void) {
     SDL_GPUGraphicsPipeline** p = &pipes[0][0][0][0];
     size_t i;
     int ua, va;
+    if (dev == NULL) {
+        return;
+    }
     wait_flight(0), wait_flight(1);
     rd_gpu_filter_quit();
     for (ua = 0; ua < 3; ua++) {
@@ -876,6 +879,7 @@ void rd_gpu_quit(void) {
     }
     memset(pipes, 0, sizeof pipes);
     gtex = NULL, ngtex = maxgtex = 0, vbuf = NULL, vtrans = NULL, vcap = 0, pal_serial = 0xFFFFFFFFu;
+    dev = NULL;
 }
 
 static int cull(const RD_STATE* s, const RD_VTX* a, const RD_VTX* b, const RD_VTX* c) {
