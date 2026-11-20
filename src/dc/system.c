@@ -1515,6 +1515,8 @@ static void dc_match_get_info( MVC2_MATCH_INFO *out )
 		out->p2_char[i] = ( unsigned char )pl_work[i * 2 + 1].load_type ;
 		out->p2_assist[i] = ( unsigned char )pl_work[i * 2 + 1].pl_personal ;
 		out->p2_color[i] = ( unsigned char )pl_work[i * 2 + 1].load_color ;
+		out->p1_ko[i] = ( unsigned char )( pl_work[i * 2].ko_flag ? 1 : 0 ) ;
+		out->p2_ko[i] = ( unsigned char )( pl_work[i * 2 + 1].ko_flag ? 1 : 0 ) ;
 	}
 }
 

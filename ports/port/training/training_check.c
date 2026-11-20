@@ -79,6 +79,7 @@ static int check_bridge(const HOST_PROGRAM* prog) {
     }
     if (!reach_fight(api, 3000)) {
         MVC2_MATCH_INFO info;
+        memset(&info, 0, sizeof info);
         prog->match->get_info(&info);
         host_log("TRAINING_CHECK FAIL bridge: did not reach FIGHT within 3000 frames (state=%d r0=%u r1=%u vs=%u sel=%u fight=%u)",
                  api->state(), info.routine_0, info.routine_1, info.vs_st, info.in_select, info.in_fight);

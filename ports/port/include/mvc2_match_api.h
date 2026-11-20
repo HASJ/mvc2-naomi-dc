@@ -21,6 +21,10 @@ typedef struct MVC2_MATCH_INFO {
     unsigned char p2_char[3];
     unsigned char p2_assist[3];
     unsigned char p2_color[3];
+    /* added for replay chapters: 1 once that team slot's character is KO'd (ko_flag). An older patch does not fill
+       them, so the host clears the struct before every call */
+    unsigned char p1_ko[3];
+    unsigned char p2_ko[3];
 } MVC2_MATCH_INFO;
 
 typedef struct MVC2_MATCH_API {
