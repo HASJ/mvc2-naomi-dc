@@ -206,6 +206,8 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
     uint32_t i, next_report = 0;
     int saved_discard = rd_discard;
     int32_t last_save[TR_SLOTS];
+    double t0 = now_ms();
+    size_t pool0 = savestate_pool_bytes();
 
     trplay_close();
     if (path == NULL || !trsess_load(&P.s, path)) {
@@ -267,8 +269,9 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
     }
     P.last_seek_ms = 0.0;
     P.paused = 0;
-    host_log("PLAY opened %s (frames=%u events=%u chapters=%u notes=%u keyframes=%u)", path, P.s.frame_count,
-             P.s.event_count, P.s.chapter_count, P.s.bookmark_count, trplay_keyframes());
+    host_log("PLAY opened %s (frames=%u events=%u chapters=%u notes=%u keyframes=%u, %.0f ms, %.1f MB of snapshots)",
+             path, P.s.frame_count, P.s.event_count, P.s.chapter_count, P.s.bookmark_count, trplay_keyframes(),
+             now_ms() - t0, (double)(savestate_pool_bytes() - pool0) / 1048576.0);
     return 1;
 }
 
@@ -306,6 +309,7 @@ int trplay_seek(uint32_t target) {
     rd_discard = saved_discard;
     sdl_audio_notify_rollback();
     P.last_seek_ms = now_ms() - t0;
+    host_log("PLAY seek to frame %u from keyframe %u: %.1f ms", target, k, P.last_seek_ms);
     return 1;
 }
 

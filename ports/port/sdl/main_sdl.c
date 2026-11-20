@@ -32,6 +32,7 @@
 #include "savestate.h"
 #include "training.h"
 #include "training_rec.h"
+#include "training_play.h"
 #include "hunt.h"
 
 void sdl_audio_open(void);         /* sdl_audio.c */
@@ -500,7 +501,7 @@ static void show(SDL_Texture* t) {
     SDL_RenderTexture(renderer, t, NULL, NULL);
     {
         int net_hud = net_ui_has_hud() && !net_ui_is_open();
-        int tr_hud = training_has_hud() && !menu_active() && !net_ui_is_open();
+        int tr_hud = (training_has_hud() || trplay_has_hud()) && !menu_active() && !net_ui_is_open();
         if (net_hud || tr_hud) {
             if (hud_tex == NULL) {
                 hud_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, RD_WIDTH, RD_HEIGHT);
@@ -518,6 +519,7 @@ static void show(SDL_Texture* t) {
                 }
                 if (tr_hud) {
                     training_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
+                    trplay_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
                 }
                 SDL_UpdateTexture(hud_tex, NULL, hud_buf, RD_WIDTH * 4);
 #ifdef MVC2_SDL3
@@ -910,8 +912,25 @@ static void present_still(void) {
         memcpy(shown, frame, sizeof shown);
     }
     training_draw_hud(shown, RD_WIDTH, RD_HEIGHT);
+    trplay_draw_hud(shown, RD_WIDTH, RD_HEIGHT);
     presented++;
     screenshot_buf(shown);
+    SDL_UpdateTexture(screen, NULL, shown, RD_WIDTH * 4);
+    show(screen);
+}
+
+/* shown while a session opens and runs once through: the window stays alive and says how far along it is */
+static void play_progress(uint32_t done, uint32_t total) {
+    static uint32_t shown[RD_WIDTH * RD_HEIGHT];
+    char line[48];
+
+    if (host_is_headless()) {
+        return;
+    }
+    SDL_PumpEvents();       /* the events stay queued for the main loop */
+    memset(shown, 0, sizeof shown);
+    snprintf(line, sizeof line, "OPENING SESSION %u%%", total > 0 ? (unsigned)((uint64_t)done * 100u / total) : 100u);
+    menu_text(shown, RD_WIDTH, RD_HEIGHT, RD_WIDTH / 2 - (int)strlen(line) * 6, RD_HEIGHT / 2 - 8, line, 0xFFFFFFFFu, 2);
     SDL_UpdateTexture(screen, NULL, shown, RD_WIDTH * 4);
     show(screen);
 }
@@ -1209,6 +1228,13 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+    if (!ggpo_glue_is_active() && cli_get_opt("play-session") != NULL) {
+        if (!trplay_open(cli_get_opt("play-session"), play_progress)) {
+            uri_ipc_listen_stop();
+            shutdown_front();
+            return 1;
+        }
+    }
     while (!quit) {
         SDL_Event e;
         char uri_buf[1024];
@@ -1244,7 +1270,13 @@ int main(int argc, char** argv) {
                 }
                 continue;
             }
-            if (!menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
+            if (trplay_active() && !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
+                (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD || key_scancode(&e) == SDL_SCANCODE_UP ||
+                 key_scancode(&e) == SDL_SCANCODE_DOWN) &&
+                trplay_key(key_scancode(&e))) {
+                continue;
+            }
+            if (!trplay_active() && !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
                 (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD)) {
                 int tk = training_key(key_scancode(&e), input.player[0]);
                 if (tk == TR_KEY_SAVED) {
@@ -1264,7 +1296,8 @@ int main(int argc, char** argv) {
             if (e.type == SDL_EVENT_QUIT || (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_ESCAPE)) {
                 quit = 1;
             }
-            if (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_F9 && !e.key.repeat) {
+            if (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_F9 && !e.key.repeat &&
+                !trplay_active()) {
                 switch_req = 1;
             }
         }
@@ -1282,9 +1315,12 @@ int main(int argc, char** argv) {
             }
             continue;
         }
-        training_tick();
+        if (!trplay_active()) {     /* a playing session is the log's, not the training module's */
+            training_tick();
+        }
         if (test_run) {
             training_inject_keys(presented);
+            trplay_inject_keys(presented);
         }
         {
             /* the notes hotkey's screenshot, and the text field's start and stop */
@@ -1305,7 +1341,9 @@ int main(int argc, char** argv) {
             }
         }
         read_input();
-        training_filter_input(&input);
+        if (!trplay_active()) {
+            training_filter_input(&input);
+        }
         if (switch_req) {
             switch_req = 0;
             trsess_live_end();
@@ -1328,6 +1366,12 @@ int main(int argc, char** argv) {
                     sdl_audio_frame();
                 } else {
                     sdl_audio_step_silent();
+                }
+            } else if (trplay_active()) {
+                if (!trplay_step()) {
+                    present_still();
+                } else if (!host_is_headless()) {
+                    sdl_audio_frame();
                 }
             } else {
                 training_run_pending_reset();
@@ -1387,6 +1431,7 @@ int main(int argc, char** argv) {
         exit_rc = ggpo_glue_exit_code();
     }
     trsess_live_end();
+    trplay_close();
     replay_session_close();
     uri_ipc_listen_stop();
     shutdown_front();
