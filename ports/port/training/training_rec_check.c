@@ -5,6 +5,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <direct.h>
+#define RMDIR(p) _rmdir(p)
+#else
+#include <unistd.h>
+#define RMDIR(p) rmdir(p)
+#endif
 
 #include "training_rec.h"
 #include "training.h"
@@ -343,6 +350,71 @@ static int check_idle_chapters(void) {
     return 1;
 }
 
+/* the notes field: text typed, backspace, keep and cancel, and the pause put back */
+static int check_notes(void) {
+    const MVC2_TRAINING_API* api;
+    TRSESS* got;
+    char dir[256], path[300], line[512];
+    FILE* f;
+    int f2, ok = 0;
+
+    if (!trsess_live_begin()) {
+        return fail("notes", "live begin failed");
+    }
+    snprintf(dir, sizeof dir, "%s", trsess_live_dir());
+    api = training_api();
+    rd_discard = 1;
+    for (f2 = 0; f2 < 3000 && api->state() != MVC2_TRAINING_FIGHT; f2++) {
+        live_frame((f2 % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    run_frames(30, 0);
+    if (!training_note_begin() || !training_paused() || training_note_begin()) {
+        return fail("notes", "the hotkey did not open the field once and pause");
+    }
+    training_note_text("ab\xC3\xA9");      /* a non-ASCII letter is dropped */
+    training_note_text("c");
+    training_note_backspace();
+    training_note_commit();
+    if (training_note_active() || training_paused() || trsess_note_count() != 1u) {
+        return fail("notes", "keeping a note did not close the field, resume and keep one bookmark");
+    }
+    training_toggle_pause();                   /* already paused when the hotkey comes: stays paused */
+    if (!training_note_begin()) {
+        return fail("notes", "the hotkey did not open while paused");
+    }
+    training_note_text("never kept");
+    training_note_cancel();
+    if (training_note_active() || !training_paused() || trsess_note_count() != 1u) {
+        return fail("notes", "canceling a note changed the pause or kept a bookmark");
+    }
+    training_toggle_pause();
+    got = trsess_rec_take();
+    if (got == NULL || got->bookmark_count != 1u || strcmp(got->bookmarks[0].text, "ab") != 0) {
+        free(got);
+        return fail("notes", "the bookmark does not hold the typed text");
+    }
+    trsess_live_write_notes();                 /* recorder already taken: nothing to write, must not crash */
+    trsess_free(got);
+    free(got);
+    snprintf(path, sizeof path, "%s/notes.md", dir);
+    f = fopen(path, "r");
+    ok = f != NULL;
+    if (f != NULL) {
+        ok = 0;
+        while (fgets(line, sizeof line, f) != NULL) {
+            ok |= strstr(line, ": ab ![](note_1.bmp)") != NULL;
+        }
+        fclose(f);
+    }
+    remove(path);
+    RMDIR(dir);
+    if (!ok) {
+        return fail("notes", "notes.md is missing or lacks the note");
+    }
+    host_log("SESSION_CHECK PASS notes");
+    return 1;
+}
+
 static int check_resim(void) {
     TRSESS a, loaded, got;
     int bad;
@@ -407,7 +479,7 @@ int trsess_run_check_cli(void) {
         host_log("SESSION_CHECK FAIL: no training bridge (run with the Dreamcast version)");
         return 1;
     }
-    if (!check_resim() || !check_idle_chapters()) {
+    if (!check_resim() || !check_idle_chapters() || !check_notes()) {
         return 1;
     }
     host_log("SESSION_CHECK PASS all");

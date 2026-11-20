@@ -1226,6 +1226,24 @@ int main(int argc, char** argv) {
             if (window_key(&e)) {
                 continue;
             }
+            if (training_note_active()) {
+                /* the notes field takes every key and the text typed */
+                if (e.type == SDL_EVENT_TEXT_INPUT) {
+                    training_note_text(e.text.text);
+                } else if (e.type == SDL_EVENT_KEY_DOWN) {
+                    if (key_sym(&e) == SDLK_RETURN || key_sym(&e) == SDLK_KP_ENTER) {
+                        training_note_commit();
+                    } else if (key_sym(&e) == SDLK_ESCAPE) {
+                        training_note_cancel();
+                    } else if (key_sym(&e) == SDLK_BACKSPACE) {
+                        training_note_backspace();
+                    }
+                }
+                if (e.type == SDL_EVENT_QUIT) {
+                    quit = 1;
+                }
+                continue;
+            }
             if (!menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
                 (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD)) {
                 int tk = training_key(key_scancode(&e), input.player[0]);
@@ -1267,6 +1285,24 @@ int main(int argc, char** argv) {
         training_tick();
         if (test_run) {
             training_inject_keys(presented);
+        }
+        {
+            /* the notes hotkey's screenshot, and the text field's start and stop */
+            static int note_was_active;
+            char note_shot[300];
+            if (training_note_shot_request(note_shot, sizeof note_shot)) {
+                read_frame();
+                save_bmp(note_shot, frame, RD_WIDTH, RD_HEIGHT);
+            }
+            training_note_finish_headless();
+            if (training_note_active() != note_was_active) {
+                note_was_active = training_note_active();
+                if (note_was_active) {
+                    SDL_StartTextInput(window);
+                } else {
+                    SDL_StopTextInput(window);
+                }
+            }
         }
         read_input();
         training_filter_input(&input);

@@ -5,6 +5,7 @@
 #ifndef TRAINING_H
 #define TRAINING_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include "mvc2_training_api.h"
 #include "naomi_input.h"
@@ -30,6 +31,14 @@ void training_run_pending_reset(void);
 void training_request_reset(int place, int swap);
 void training_clear_slots(void);
 int  training_state(void);
+int  training_note_active(void);
+int  training_note_begin(void);
+int  training_note_shot_request(char* path, size_t cap);
+void training_note_text(const char* utf8);
+void training_note_backspace(void);
+void training_note_commit(void);
+void training_note_cancel(void);
+void training_note_finish_headless(void);
 int  training_gate_frame(void);
 int  training_slow(void);
 void training_set_speed(int pct);

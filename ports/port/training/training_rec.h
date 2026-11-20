@@ -5,6 +5,7 @@
 #ifndef TRAINING_REC_H
 #define TRAINING_REC_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #define TRSESS_BUILD_ID_LEN 32
@@ -88,7 +89,12 @@ TRSESS* trsess_rec_take(void);              /* hands the session to the caller, 
 uint64_t trsess_hash(void);
 
 int  trsess_live_begin(void);               /* canonical boot through the patch id, then start recording */
-void trsess_live_end(void);                 /* save replays/training/<stamp>/session.mvc2t and stop */
+void trsess_live_end(void);
+const char* trsess_live_dir(void);          /* the folder of the session being recorded, or "" */
+int  trsess_live_next_shot(char* out, size_t cap);   /* path of the screenshot the next bookmark will own */
+int  trsess_live_bookmark(const char* text);         /* keeps a bookmark at this frame and rewrites notes.md */
+void trsess_live_write_notes(void);
+unsigned trsess_note_count(void);                     /* bookmarks kept so far */                 /* save replays/training/<stamp>/session.mvc2t and stop */
 
 /* canonical boot, then the log run again through the same training code; returns the number of
    mismatches against src (0 = exact) and fills out with the new recording */

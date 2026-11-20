@@ -551,6 +551,88 @@ TRSESS* trsess_rec_take(void) {
 #define TRSESS_LIVE_SEED 1u
 #define TRSESS_LIVE_TIME 946684800LL
 
+static char live_dir[256];
+static char live_stamp[40];
+
+const char* trsess_live_dir(void) {
+    return rec_on ? live_dir : "";
+}
+
+int trsess_live_next_shot(char* out, size_t cap) {
+    if (!rec_on || live_dir[0] == 0) {
+        return 0;
+    }
+    snprintf(out, cap, "%s/note_%u.bmp", live_dir, rec.bookmark_count + 1u);
+    return 1;
+}
+
+static const char* chapter_name(uint8_t kind) {
+    return kind == TRSESS_CH_LOAD ? "load" : (kind == TRSESS_CH_RESET ? "reset" : "idle");
+}
+
+/* notes.md: one line per bookmark, with its time, the chapter it falls in and its screenshot */
+static void write_notes(const TRSESS* s) {
+    char path[300];
+    FILE* f;
+    uint32_t i, k;
+
+    if (live_dir[0] == 0 || s == NULL) {
+        return;
+    }
+    snprintf(path, sizeof path, "%s/notes.md", live_dir);
+    f = fopen(path, "w");
+    if (f == NULL) {
+        return;
+    }
+    fprintf(f, "# Training session %s\n\nBuild: %s\n\nFrames: %u (%u:%02u)\n\n", live_stamp, s->build_id, s->frame_count,
+            s->frame_count / 3600u, (s->frame_count / 60u) % 60u);
+    fprintf(f, "## Notes\n\n");
+    if (s->bookmark_count == 0) {
+        fprintf(f, "None.\n\n");
+    }
+    for (i = 0; i < s->bookmark_count; i++) {
+        const TRSESS_BOOKMARK* b = &s->bookmarks[i];
+        int ch = -1;
+        for (k = 0; k < s->chapter_count; k++) {
+            if (s->chapters[k].frame <= b->frame) {
+                ch = (int)k;
+            }
+        }
+        fprintf(f, "%u. %u:%02u (frame %u)", i + 1u, b->frame / 3600u, (b->frame / 60u) % 60u, b->frame);
+        if (ch >= 0) {
+            fprintf(f, ", chapter %d (%s)", ch + 1, chapter_name(s->chapters[ch].kind));
+        }
+        fprintf(f, ": %s ![](note_%u.bmp)\n", b->text[0] != 0 ? b->text : "(no text)", i + 1u);
+    }
+    fprintf(f, "\n## Chapters\n\n");
+    if (s->chapter_count == 0) {
+        fprintf(f, "None.\n");
+    }
+    for (i = 0; i < s->chapter_count; i++) {
+        fprintf(f, "%u. %u:%02u (frame %u), %s\n", i + 1u, s->chapters[i].frame / 3600u,
+                (s->chapters[i].frame / 60u) % 60u, s->chapters[i].frame, chapter_name(s->chapters[i].kind));
+    }
+    fclose(f);
+}
+
+unsigned trsess_note_count(void) {
+    return rec_on ? rec.bookmark_count : 0u;
+}
+
+void trsess_live_write_notes(void) {
+    if (rec_on) {
+        write_notes(&rec);
+    }
+}
+
+int trsess_live_bookmark(const char* text) {
+    if (!rec_on || live_dir[0] == 0 || !trsess_push_bookmark(&rec, text)) {
+        return 0;
+    }
+    write_notes(&rec);
+    return 1;
+}
+
 /* the canonical boot a live training session starts from; call it instead of booting by hand */
 int trsess_live_begin(void) {
     const char* id = patch_dll_active_id();
@@ -558,14 +640,27 @@ int trsess_live_begin(void) {
         return 0;
     }
     training_clear_slots();
-    return trsess_rec_begin(id, TRSESS_LIVE_SEED, TRSESS_LIVE_TIME, MVC2R_START_FIGHT);
+    if (!trsess_rec_begin(id, TRSESS_LIVE_SEED, TRSESS_LIVE_TIME, MVC2R_START_FIGHT)) {
+        return 0;
+    }
+    {
+        time_t now = time(NULL);
+        struct tm* tm = localtime(&now);
+        live_dir[0] = 0;
+        if (tm != NULL) {
+            strftime(live_stamp, sizeof live_stamp, "%Y-%m-%d_%H%M%S", tm);
+            MKDIR("replays");
+            MKDIR("replays/training");
+            snprintf(live_dir, sizeof live_dir, "replays/training/%s", live_stamp);
+            MKDIR(live_dir);
+        }
+    }
+    return 1;
 }
 
-/* writes replays/training/<date_time>/session.mvc2t and stops recording */
+/* writes the session into its folder and stops recording */
 void trsess_live_end(void) {
-    char dir[256], path[300];
-    time_t now = time(NULL);
-    struct tm* tm = localtime(&now);
+    char path[300];
     uint32_t frames;
     TRSESS* s;
 
@@ -577,19 +672,17 @@ void trsess_live_end(void) {
         return;
     }
     frames = s->frame_count;
-    if (frames > 0 && tm != NULL) {
-        MKDIR("replays");
-        MKDIR("replays/training");
-        strftime(dir, sizeof dir, "replays/training/%Y-%m-%d_%H%M%S", tm);
-        MKDIR(dir);
-        snprintf(path, sizeof path, "%s/session.mvc2t", dir);
+    if (frames > 0 && live_dir[0] != 0) {
+        snprintf(path, sizeof path, "%s/session.mvc2t", live_dir);
         if (trsess_save(s, path)) {
-            host_log("training session saved: %s (frames=%u events=%u checks=%u)", path, frames, s->event_count,
-                     s->check_count);
+            write_notes(s);
+            host_log("training session saved: %s (frames=%u events=%u checks=%u chapters=%u notes=%u)", path, frames,
+                     s->event_count, s->check_count, s->chapter_count, s->bookmark_count);
         } else {
             host_log("training session NOT saved: could not write %s", path);
         }
     }
+    live_dir[0] = 0;
     trsess_free(s);
     free(s);
 }

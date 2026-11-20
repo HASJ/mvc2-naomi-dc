@@ -46,6 +46,13 @@ static int tr_hold_source = TR_HOLD_NONE;
 static int tr_hold_ticks = 0;
 static int tr_hold_player = 0;
 
+/* the notes hotkey: pauses, wants a screenshot, takes one line of text */
+static int tr_note_active;
+static int tr_note_prev_paused;
+static int tr_note_shot_req;
+static char tr_note_buf[TRSESS_NOTE_LEN];
+static int tr_note_commit_pending;     /* a headless note, committed after its screenshot */
+
 /* Start + direction on a pad: Start is held back from the game until it is
    released; a direction while it is held resets, and a bare press reaches the
    game as one Start tap on release. A button held with Start passes Start
@@ -228,6 +235,13 @@ void training_run_pending_reset(void) {
     trsess_rec_event(TRSESS_EV_RUN, 0, 0);
 }
 
+void training_note_finish_headless(void) {
+    if (tr_note_commit_pending) {
+        tr_note_commit_pending = 0;
+        training_note_commit();
+    }
+}
+
 void training_tick(void) {
     const MVC2_TRAINING_API* api = training_api();
     int state = MVC2_TRAINING_OFF;
@@ -278,6 +292,87 @@ void training_filter_input(HOST_INPUT* in) {
             in->player[p] |= JVS_START;
         }
     }
+}
+
+int training_note_active(void) {
+    return tr_note_active;
+}
+
+int training_note_begin(void) {
+    if (tr_note_active || tr_state == MVC2_TRAINING_OFF || !trsess_rec_active()) {
+        return 0;
+    }
+    tr_note_active = 1;
+    tr_note_prev_paused = tr_paused;
+    tr_paused = 1;
+    tr_step = 0;
+    tr_note_buf[0] = 0;
+    tr_note_shot_req = 1;
+    return 1;
+}
+
+/* the screenshot path to save, once, after the hotkey */
+int training_note_shot_request(char* path, size_t cap) {
+    if (!tr_note_shot_req) {
+        return 0;
+    }
+    tr_note_shot_req = 0;
+    return trsess_live_next_shot(path, cap);
+}
+
+void training_note_text(const char* utf8) {
+    size_t n;
+    if (!tr_note_active || utf8 == NULL) {
+        return;
+    }
+    n = strlen(tr_note_buf);
+    for (; *utf8 != 0 && n + 1 < sizeof tr_note_buf; utf8++) {
+        if ((unsigned char)*utf8 >= 0x20 && (unsigned char)*utf8 < 0x7F) {
+            tr_note_buf[n++] = *utf8;
+        }
+    }
+    tr_note_buf[n] = 0;
+}
+
+void training_note_backspace(void) {
+    size_t n = strlen(tr_note_buf);
+    if (tr_note_active && n > 0) {
+        tr_note_buf[n - 1] = 0;
+    }
+}
+
+static void note_end(void) {
+    tr_note_active = 0;
+    tr_paused = tr_note_prev_paused;
+    tr_step = 0;
+    tr_still = NULL;
+}
+
+void training_note_commit(void) {
+    char msg[64];
+    if (!tr_note_active) {
+        return;
+    }
+    if (trsess_live_bookmark(tr_note_buf)) {
+        snprintf(msg, sizeof msg, "NOTE %u SAVED", trsess_note_count());
+    } else {
+        snprintf(msg, sizeof msg, "NOTE FAILED");
+    }
+    set_toast(msg);
+    note_end();
+}
+
+void training_note_cancel(void) {
+    char path[300];
+    if (!tr_note_active) {
+        return;
+    }
+    if (tr_note_shot_req == 0 && trsess_live_next_shot(path, sizeof path)) {
+        remove(path);
+    }
+    tr_note_shot_req = 0;
+    set_toast("NOTE CANCELED");
+    note_end();
 }
 
 int training_state(void) {
@@ -511,6 +606,8 @@ int training_key(int scancode, uint32_t p1_bits) {
         begin_reset(place, TR_HOLD_KEY, 0);
         return TR_KEY_DONE;
     }
+    case SDL_SCANCODE_F6:
+        return training_note_begin() ? TR_KEY_DONE : TR_KEY_NONE;
     case SDL_SCANCODE_P:
         training_toggle_pause();
         return TR_KEY_DONE;
@@ -550,6 +647,7 @@ void training_inject_keys(unsigned display_tick) {
         { "slower", SDL_SCANCODE_MINUS, 0u },
         { "faster", SDL_SCANCODE_EQUALS, 0u },
         { "speed100", SDL_SCANCODE_0, 0u },
+        { "note", SDL_SCANCODE_F6, 0u },
     };
     const char* p;
 
@@ -565,6 +663,11 @@ void training_inject_keys(unsigned display_tick) {
             for (i = 0; i < sizeof map / sizeof map[0]; i++) {
                 if (strcmp(name, map[i].name) == 0) {
                     training_key(map[i].scancode, map[i].bits);
+                    if (map[i].scancode == SDL_SCANCODE_F6 && tr_note_active) {
+                        const char* text = getenv("MVC2_TRAINING_NOTE");
+                        training_note_text(text != NULL ? text : "");
+                        tr_note_commit_pending = 1;
+                    }
                     break;
                 }
             }
@@ -578,7 +681,7 @@ int training_has_hud(void) {
     if (tr_state == MVC2_TRAINING_OFF) {
         return 0;
     }
-    return tr_paused || tr_speed != 100 || toast_active();
+    return tr_note_active || tr_paused || tr_speed != 100 || toast_active();
 }
 
 static void draw_centered_text(uint32_t* argb, int w, int h, int y, const char* s, uint32_t color, int scale) {
@@ -610,5 +713,13 @@ void training_draw_hud(uint32_t* argb, int w, int h) {
     }
     if (toast_active()) {
         draw_centered_text(argb, w, h, 28, tr_toast, 0xFFFFFFFFu, 2);
+    }
+    if (tr_note_active) {
+        char line[80];
+        size_t n = strlen(tr_note_buf);
+        const char* tail = n > 38 ? tr_note_buf + (n - 38) : tr_note_buf;
+        snprintf(line, sizeof line, "NOTE: %s_", tail);
+        draw_centered_text(argb, w, h, 52, line, 0xFF80FF80u, 2);
+        draw_centered_text(argb, w, h, 76, "ENTER KEEPS  ESC CANCELS", 0xFFC0C0C0u, 2);
     }
 }
