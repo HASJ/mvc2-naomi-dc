@@ -286,18 +286,41 @@
     },
     {
       "id": "training-session-recording",
-      "text": "A --training run is recorded from its canonical boot to replays/training/<date_time>/session.mvc2t (ports/port/training/training_rec.c). The boot must go through replay_boot_canonical_match(patch_dll_active_id(),...): a boot with no patch id runs the static program, while re-simulation loads the patch DLL, and their game state differs. Session checksums hash only ram, data, bss and coro, because the renderer and audio parts of savestate_hash differ between a drawn run and a headless re-simulation. Events: SAVE, LOAD, RESET (a request_reset call) and RUN (a pending reset ran). --session-verify FILE re-simulates a file; --session-check is the self-test. New value options must be listed in ports/port/sdl/start.c or the value is read as the disc folder. Stage 2: the session folder is made when recording starts; F6 opens the notes field (training.c training_note_*, main_sdl.c routes keys and SDL text input to it), bookmarks and chapters (idle minute via the bridge's side_idle, every load, every reset) live in the .mvc2t, and notes.md plus note_<n>.bmp sit beside it. Chapters are re-simulated and compared; bookmarks are not. Stage 3: a session snapshots the 59 PLxx_DAT.BIN files by SHA-256 into archive/ (training_archive.c), mounts that set in front of the disc via patch_dll_set_overlay_override for the session and for --session-verify, and records the snapshot id plus a hash of the active dc_game.dll in the .mvc2t header; the patch id only hashes src/ and include/ .c and .h files, so the DLL hash is what catches other build changes. MVC2_ARCHIVE=0 turns it off.",
+      "text": "A --training run is recorded from its canonical boot to replays/training/<date_time>/session.mvc2t (ports/port/training/training_rec.c). Boot through replay_boot_canonical_match(patch_dll_active_id(),...): a boot with no patch id runs the static program, whose game state differs from the patch DLL's. Session checksums (trsess_hash) hash only ram, data, bss and coro: the renderer and audio parts of savestate_hash differ between a drawn run and a headless re-simulation. Events: SAVE, LOAD, RESET (a request_reset call), RUN (a pending reset ran). --session-verify FILE re-simulates a file; --session-check is the self-test. New value options must be listed in ports/port/sdl/start.c or the value is read as the disc folder. F6 opens the notes field (training.c training_note_*); bookmarks and chapters (an idle minute via the bridge's side_idle, every load, every reset) live in the .mvc2t; chapters are re-simulated and compared, bookmarks are not. Each session snapshots the 59 PLxx_DAT.BIN files by SHA-256 into archive/ (training_archive.c), mounts them in front of the disc, and records the snapshot id and a hash of dc_game.dll in its header; the patch id only hashes src/ and include/ sources. MVC2_ARCHIVE=0 turns it off.",
       "sources": [
         {
-          "path": "ports/port/training/training_rec.c"
+          "path": "ports/port/training/training_rec.c",
+          "sha256": "804467d376942ca6f85cc3c5f8164889cb3be3f20825c7d76a0bbe3c2b0db47a"
         },
         {
-          "path": "ports/port/sdl/start.c"
+          "path": "ports/port/sdl/start.c",
+          "sha256": "740b9eec01a1f53c0c4b24ebb6c510de8d6766909ffc66933ef2220ce78ba2c5"
         },
         {
-          "path": "docs/superpowers/plans/2026-11-20-v0.6-session-recording.md"
+          "path": "docs/superpowers/plans/2026-11-20-v0.6-session-recording.md",
+          "sha256": "102628e005bcf6e86eec0ade5d8598dd776e251464908a96d81b2d65a2e57def"
         }
-      ]
+      ],
+      "verified_at": "2026-11-20T20:33:09Z"
+    },
+    {
+      "id": "training-session-playback",
+      "text": "--play-session FILE (ports/port/training/training_play.c) plays a .mvc2t. It is its own module, not the .mvc2r replay session: it has its own active flag (trplay_active), and the main loop skips training_tick, training_filter_input, training_key and the pending-reset call while it is active. Open runs the whole session once (trsess_boot, then step and apply events), takes a keyframe every 120 frames and a snapshot per SAVE event, and checks every recorded hash; a session that does not re-simulate is refused. A LOAD is applied from playback's own SAVE snapshot, because the training slots are not in a keyframe and seeking back over a slot overwrite would load the wrong one. Invariant: after a step or a seek to frame N every event tagged <= N is applied, and a keyframe is taken after them. T switches real time and instant. Measured: about 1,600 frames a second to open, 0.25 MB a keyframe, seeks 3 to 137 ms. Check: --session-check case playback.",
+      "sources": [
+        {
+          "path": "ports/port/training/training_play.c",
+          "sha256": "4b5cd387fb065f0b1638d98403180ec1e890f1540d42c22b6ea788a3219f8f8d"
+        },
+        {
+          "path": "ports/port/training/training_rec_check.c",
+          "sha256": "c5fbdd6a90382bbcbd72d70c3bdc3b8741f591f0d7c09137c22df36f51449501"
+        },
+        {
+          "path": "docs/superpowers/plans/2026-11-20-v0.6-session-recording.md",
+          "sha256": "102628e005bcf6e86eec0ade5d8598dd776e251464908a96d81b2d65a2e57def"
+        }
+      ],
+      "verified_at": "2026-11-20T20:33:09Z"
     }
   ]
 }
