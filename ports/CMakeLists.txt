@@ -545,6 +545,7 @@ function(mvc2_executable TARGET)
             ${PORT}/training/training.c
             ${PORT}/training/training_check.c
             ${PORT}/training/training_rec.c
+            ${PORT}/training/training_archive.c
             ${PORT}/training/training_rec_check.c)
         if("dc" IN_LIST ARGN)
             list(APPEND EXTRA_FRONT ${GEN}/patch_api/host_api_fill.c)

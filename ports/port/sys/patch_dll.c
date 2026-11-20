@@ -37,6 +37,15 @@ static void* active_hmod;
 static const HOST_PROGRAM* active_prog;
 static char active_patch_id[64] = MVC2_DEFAULT_PATCH_ID;
 static char active_overlay_dir[1280];
+static char overlay_override[1280];     /* a mounted archive of character data, over the patch's own overlay */
+static char active_patch_dir[1200];
+
+static const char* current_overlay(void) {
+    if (overlay_override[0] != 0) {
+        return overlay_override;
+    }
+    return active_overlay_dir[0] != 0 ? active_overlay_dir : NULL;
+}
 
 typedef const HOST_PROGRAM* (*mvc2_patch_bind_fn)(const MVC2_HOST_API* api);
 typedef int (*mvc2_patch_abi_fn)(void);
@@ -440,6 +449,7 @@ void patch_dll_unload(void) {
         active_hmod = NULL;
     }
     active_overlay_dir[0] = 0;
+    active_patch_dir[0] = 0;
     dc_gd_set_overlay_dir(NULL);
     snprintf(active_patch_id, sizeof active_patch_id, "%s", MVC2_DEFAULT_PATCH_ID);
     savestate_reset_pools();
@@ -519,7 +529,8 @@ int patch_dll_activate(const char* patch_id) {
     } else {
         active_overlay_dir[0] = 0;
     }
-    dc_gd_set_overlay_dir(active_overlay_dir);
+    dc_gd_set_overlay_dir(current_overlay());
+    snprintf(active_patch_dir, sizeof active_patch_dir, "%s", patch_dir);
     savestate_reset_pools();
     host_log("patch_dll: activated %s (%s)", active_patch_id, dll_path);
     return 1;
@@ -546,7 +557,23 @@ const HOST_PROGRAM* patch_dll_program(const HOST_PROGRAM* builtin_dc) {
 }
 
 void patch_dll_apply_overlay(void) {
-    dc_gd_set_overlay_dir(active_overlay_dir[0] != 0 ? active_overlay_dir : NULL);
+    dc_gd_set_overlay_dir(current_overlay());
+}
+
+/* a folder of files that stand in for the disc's, in front of the patch's own overlay; NULL puts things back */
+void patch_dll_set_overlay_override(const char* dir) {
+    snprintf(overlay_override, sizeof overlay_override, "%s", dir != NULL ? dir : "");
+    patch_dll_apply_overlay();
+}
+
+/* the active patch's dc_game.dll, or "" when the built-in program runs */
+const char* patch_dll_active_dll_path(void) {
+    static char path[1300];
+    if (active_hmod == NULL || active_patch_dir[0] == 0) {
+        return "";
+    }
+    snprintf(path, sizeof path, "%s/dc_game.dll", active_patch_dir);
+    return path;
 }
 
 #ifdef _WIN32

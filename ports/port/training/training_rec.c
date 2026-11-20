@@ -9,7 +9,8 @@
  *   50  start_mode u8, 3 bytes reserved
  *   54  frame_count, event_count, check_count, p1_bytes, p2_bytes, misc_bytes (u32 each)
  *   78  chapter_count, bookmark_count (u32 each)
- *   86  p1, p2 and misc payloads (mvc2r_encode_payload streams)
+ *   86  disc_id[16] (no NUL), dll_hash u64
+ *   110 p1, p2 and misc payloads (mvc2r_encode_payload streams)
  *   ..  events: frame u32, kind u8, a u8, b u8, 1 reserved   (8 bytes each)
  *   ..  checks: frame u32, hash u64                         (12 bytes each)
  *   ..  chapters: frame u32, kind u8, 3 reserved             (8 bytes each)
@@ -30,6 +31,8 @@
 
 #include "training_rec.h"
 #include "training.h"
+#include "training_archive.h"
+#include "ed25519_verify.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
 #include "patch_dll.h"
@@ -39,7 +42,7 @@
 
 extern void sdl_audio_step_silent(void);
 
-#define TRSESS_HEADER_BYTES 86u
+#define TRSESS_HEADER_BYTES 110u
 #define TRSESS_MAX_CHAPTERS 100000u
 #define TRSESS_MAX_BOOKMARKS 100000u
 #define TRSESS_MAX_FRAMES   4000000u
@@ -229,6 +232,8 @@ int trsess_save(const TRSESS* s, const char* path) {
     put_u32(hdr + 74, len3);
     put_u32(hdr + 78, s->chapter_count);
     put_u32(hdr + 82, s->bookmark_count);
+    memcpy(hdr + 86, s->disc_id, TRA_ID_LEN);
+    put_u64(hdr + 102, s->dll_hash);
     f = fopen(path, "wb");
     if (f == NULL) {
         free(pay1);
@@ -311,6 +316,9 @@ int trsess_load(TRSESS* s, const char* path) {
     len3 = get_u32(hdr + 74);
     s->chapter_count = get_u32(hdr + 78);
     s->bookmark_count = get_u32(hdr + 82);
+    memcpy(s->disc_id, hdr + 86, TRA_ID_LEN);
+    s->disc_id[TRA_ID_LEN] = 0;
+    s->dll_hash = get_u64(hdr + 102);
     if (s->frame_count > TRSESS_MAX_FRAMES || s->event_count > TRSESS_MAX_EVENTS ||
         s->check_count > TRSESS_MAX_CHECKS || s->chapter_count > TRSESS_MAX_CHAPTERS ||
         s->bookmark_count > TRSESS_MAX_BOOKMARKS || len1 > s->frame_count * 5u + 16u ||
@@ -457,6 +465,20 @@ uint64_t trsess_hash(void) {
         }
     }
     return h;
+}
+
+uint64_t trsess_dll_hash(void) {
+    const char* path = patch_dll_active_dll_path();
+    uint8_t dig[32];
+    uint64_t v = 0;
+    int i;
+    if (path == NULL || path[0] == 0 || !sha256_file(path, dig)) {
+        return 0;
+    }
+    for (i = 0; i < 8; i++) {
+        v |= (uint64_t)dig[i] << (i * 8);
+    }
+    return v;
 }
 
 int trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode) {
@@ -636,13 +658,26 @@ int trsess_live_bookmark(const char* text) {
 /* the canonical boot a live training session starts from; call it instead of booting by hand */
 int trsess_live_begin(void) {
     const char* id = patch_dll_active_id();
+    char disc[TRA_ID_LEN + 1];
+
+    /* the character data this session reads is snapshotted first and mounted, so that the session runs on the
+       snapshot and plays back on it, whatever the move editor writes in the meantime */
+    if (!tra_snapshot(disc) || !tra_mount(disc)) {
+        host_log("training: could not archive the character data; recording is off");
+        tra_unmount();
+        return 0;
+    }
     if (!replay_boot_canonical_match(id, TRSESS_LIVE_SEED, TRSESS_LIVE_TIME, MVC2R_START_FIGHT)) {
+        tra_unmount();
         return 0;
     }
     training_clear_slots();
     if (!trsess_rec_begin(id, TRSESS_LIVE_SEED, TRSESS_LIVE_TIME, MVC2R_START_FIGHT)) {
+        tra_unmount();
         return 0;
     }
+    memcpy(rec.disc_id, disc, sizeof rec.disc_id);
+    rec.dll_hash = trsess_dll_hash();
     {
         time_t now = time(NULL);
         struct tm* tm = localtime(&now);
@@ -683,6 +718,7 @@ void trsess_live_end(void) {
         }
     }
     live_dir[0] = 0;
+    tra_unmount();      /* the disc is the live one again */
     trsess_free(s);
     free(s);
 }
@@ -768,8 +804,20 @@ int trsess_resim(const TRSESS* src, TRSESS* out) {
     if (src == NULL || out == NULL) {
         return -1;
     }
+    tra_unmount();
+    if (src->disc_id[0] != 0 && !tra_mount(src->disc_id)) {
+        host_log("SESSION_RESIM the character data %s is not in the archive", src->disc_id);
+        return -1;
+    }
     if (!replay_boot_canonical_match(src->build_id, src->seed, src->timestamp_utc, src->start_mode)) {
         host_log("SESSION_RESIM boot failed for %s", src->build_id);
+        tra_unmount();
+        return -1;
+    }
+    if (src->dll_hash != 0 && trsess_dll_hash() != src->dll_hash) {
+        host_log("SESSION_RESIM the game changed since this session was recorded: patch %s has a different dc_game.dll",
+                 src->build_id);
+        tra_unmount();
         return -1;
     }
     training_clear_slots();
@@ -800,6 +848,7 @@ int trsess_resim(const TRSESS* src, TRSESS* out) {
         trsess_rec_frame_done();
     }
     rd_discard = saved_discard;
+    tra_unmount();
     got = trsess_rec_take();
     if (got == NULL) {
         return -1;

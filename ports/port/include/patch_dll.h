@@ -18,6 +18,8 @@ void patch_dll_unload(void);
 
 const HOST_PROGRAM* patch_dll_program(const HOST_PROGRAM* builtin_dc);
 void patch_dll_apply_overlay(void);
+void patch_dll_set_overlay_override(const char* dir);
+const char* patch_dll_active_dll_path(void);
 
 int patch_dll_run_self_test(void);
 

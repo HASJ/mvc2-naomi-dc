@@ -52,6 +52,8 @@ typedef struct TRSESS {
     uint32_t seed;
     int64_t timestamp_utc;
     uint8_t start_mode;
+    char disc_id[17];       /* the archived character data it ran on (training_archive.h), or "" */
+    uint64_t dll_hash;      /* first 8 bytes of the SHA-256 of the patch's dc_game.dll, 0 for none */
     uint32_t frame_count;
     uint32_t* p1;           /* the words the game read, per frame */
     uint32_t* p2;
@@ -87,6 +89,7 @@ void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b);
 int  trsess_rec_finish(const char* path);   /* saves (path may be NULL) and frees */
 TRSESS* trsess_rec_take(void);              /* hands the session to the caller, who frees it */
 uint64_t trsess_hash(void);
+uint64_t trsess_dll_hash(void);             /* of the active patch's dc_game.dll */
 
 int  trsess_live_begin(void);               /* canonical boot through the patch id, then start recording */
 void trsess_live_end(void);

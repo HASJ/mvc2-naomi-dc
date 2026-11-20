@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#include <windows.h>
 #include <direct.h>
 #define RMDIR(p) _rmdir(p)
 #else
@@ -15,6 +16,7 @@
 
 #include "training_rec.h"
 #include "training.h"
+#include "training_archive.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
 #include "patch_dll.h"
@@ -39,6 +41,8 @@ static void build_sample(TRSESS* s) {
     s->seed = 0xFFFFFFFFu;
     s->timestamp_utc = 946684800LL;
     s->start_mode = 1;
+    snprintf(s->disc_id, sizeof s->disc_id, "%s", "0123456789abcdef");
+    s->dll_hash = 0x1122334455667788ull;
     for (i = 0; i < 3000u; i++) {
         uint32_t a = (i / 40u) % 7u == 0 ? 0u : (i * 2654435761u);
         uint32_t b = (i % 250u) < 100u ? 0xFFFFFFFFu : (i & 0x3FFu);
@@ -73,7 +77,7 @@ static void build_sample(TRSESS* s) {
 static int same(const TRSESS* a, const TRSESS* b) {
     uint32_t i;
     if (strcmp(a->build_id, b->build_id) != 0 || a->seed != b->seed || a->timestamp_utc != b->timestamp_utc ||
-        a->start_mode != b->start_mode || a->frame_count != b->frame_count ||
+        a->start_mode != b->start_mode || strcmp(a->disc_id, b->disc_id) != 0 || a->dll_hash != b->dll_hash || a->frame_count != b->frame_count ||
         a->event_count != b->event_count || a->check_count != b->check_count ||
         a->chapter_count != b->chapter_count || a->bookmark_count != b->bookmark_count) {
         return 0;
@@ -155,7 +159,7 @@ static int check_reject(void) {
     long size;
     FILE* f;
     size_t cut;
-    static const size_t cuts[] = { 0, 5, 40, 85, 86, 100, 200, 0 };
+    static const size_t cuts[] = { 0, 5, 40, 85, 86, 109, 110, 150, 250, 0 };
     size_t i;
 
     build_sample(&a);
@@ -358,9 +362,12 @@ static int check_notes(void) {
     FILE* f;
     int f2, ok = 0;
 
+    _putenv("MVC2_ARCHIVE=0");       /* this check does not archive the real character data */
     if (!trsess_live_begin()) {
+        _putenv("MVC2_ARCHIVE=");
         return fail("notes", "live begin failed");
     }
+    _putenv("MVC2_ARCHIVE=");
     snprintf(dir, sizeof dir, "%s", trsess_live_dir());
     api = training_api();
     rd_discard = 1;
@@ -415,6 +422,111 @@ static int check_notes(void) {
     return 1;
 }
 
+#define ARCH_ROOT "session_check_archive"
+#define ARCH_DISC "session_check_disc"
+
+static void rm_tree(const char* dir) {
+#ifdef _WIN32
+    WIN32_FIND_DATAA fd;
+    char pat[400], p[400];
+    HANDLE h;
+    snprintf(pat, sizeof pat, "%s/*", dir);
+    h = FindFirstFileA(pat, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) {
+                continue;
+            }
+            snprintf(p, sizeof p, "%s/%s", dir, fd.cFileName);
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                rm_tree(p);
+            } else {
+                remove(p);
+            }
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    RMDIR(dir);
+#else
+    (void)dir;
+#endif
+}
+
+static void write_fake(const char* name, unsigned char fill, int n) {
+    char p[300];
+    unsigned char buf[256];
+    FILE* f;
+    snprintf(p, sizeof p, ARCH_DISC "/%s", name);
+    memset(buf, fill, sizeof buf);
+    f = fopen(p, "wb");
+    if (f != NULL) {
+        fwrite(buf, 1, (size_t)n, f);
+        fclose(f);
+    }
+}
+
+static int archive_fail(const char* why) {
+    tra_unmount();
+    rm_tree(ARCH_ROOT);
+    rm_tree(ARCH_DISC);
+    return fail("archive", why);
+}
+
+/* a snapshot is kept by content: the same files give the same id, a changed file a new one and one more blob,
+   and a mounted set stands in front of the disc until it is unmounted */
+static int check_archive(void) {
+    char id1[TRA_ID_LEN + 1], id2[TRA_ID_LEN + 1], id3[TRA_ID_LEN + 1], p[400], mounted[400];
+    unsigned char b = 0;
+    FILE* f;
+
+    rm_tree(ARCH_ROOT);
+    rm_tree(ARCH_DISC);
+    _mkdir(ARCH_DISC);
+    tra_set_root(ARCH_ROOT);
+    write_fake("PL00_DAT.BIN", 0x11, 200);
+    write_fake("PL01_DAT.BIN", 0x22, 150);
+    write_fake("PL3A_DAT.BIN", 0x33, 100);
+    if (!tra_snapshot_dir(ARCH_DISC, id1) || strlen(id1) != TRA_ID_LEN || tra_count_blobs() != 3) {
+        return archive_fail("the first snapshot is wrong");
+    }
+    if (!tra_snapshot_dir(ARCH_DISC, id2) || strcmp(id1, id2) != 0 || tra_count_blobs() != 3) {
+        return archive_fail("the same files did not give the same id and blobs");
+    }
+    write_fake("PL01_DAT.BIN", 0x23, 150);
+    if (!tra_snapshot_dir(ARCH_DISC, id3) || strcmp(id1, id3) == 0 || tra_count_blobs() != 4) {
+        return archive_fail("a changed file did not give a new id and exactly one new blob");
+    }
+    if (!tra_mount(id1)) {
+        return archive_fail("mounting the first snapshot failed");
+    }
+    snprintf(mounted, sizeof mounted, "%s", dc_gd_path("PL01_DAT.BIN"));
+    if (strstr(mounted, ARCH_ROOT) == NULL) {
+        return archive_fail("the mounted snapshot is not in front of the disc");
+    }
+    f = fopen(mounted, "rb");
+    if (f == NULL || fread(&b, 1, 1, f) != 1 || b != 0x22) {
+        if (f != NULL) {
+            fclose(f);
+        }
+        return archive_fail("the mounted file is not the first snapshot's");
+    }
+    fclose(f);
+    tra_unmount();
+    snprintf(p, sizeof p, "%s", dc_gd_path("PL01_DAT.BIN"));
+    if (strstr(p, ARCH_ROOT) != NULL) {
+        return archive_fail("unmounting left the snapshot in front of the disc");
+    }
+    if (tra_mount("ffffffffffffffff") || tra_mount("../../etc/passwd") || tra_mount("0123456789ABCDEF")) {
+        return archive_fail("a missing or malformed id mounted");
+    }
+    tra_unmount();
+    rm_tree(ARCH_ROOT);
+    rm_tree(ARCH_DISC);
+    tra_set_root(NULL);
+    host_log("SESSION_CHECK PASS archive");
+    return 1;
+}
+
 static int check_resim(void) {
     TRSESS a, loaded, got;
     int bad;
@@ -455,6 +567,27 @@ static int check_resim(void) {
         return fail("resim", "re-simulation of the loaded file does not match");
     }
     host_log("SESSION_CHECK PASS resim frames=%u events=%u checks=%u", a.frame_count, a.event_count, a.check_count);
+    /* a session recorded on another dc_game.dll is refused, not replayed wrong */
+    loaded.dll_hash = trsess_dll_hash();
+    if (loaded.dll_hash != 0) {
+        bad = trsess_resim(&loaded, &got);
+        trsess_free(&got);
+        if (bad != 0) {
+            trsess_free(&a);
+            trsess_free(&loaded);
+            return fail("dllhash", "a matching dc_game.dll hash did not re-simulate");
+        }
+        loaded.dll_hash ^= 1u;
+        bad = trsess_resim(&loaded, &got);
+        trsess_free(&got);
+        if (bad >= 0) {
+            trsess_free(&a);
+            trsess_free(&loaded);
+            return fail("dllhash", "a changed dc_game.dll hash was not refused");
+        }
+        loaded.dll_hash = 0;
+        host_log("SESSION_CHECK PASS dllhash");
+    }
     /* one changed input must be caught */
     loaded.p1[loaded.frame_count - 110u] = JVS_RIGHT | JVS_B3 | JVS_B6;
     loaded.p2[loaded.frame_count - 110u] = JVS_LEFT | JVS_B1;
@@ -479,7 +612,7 @@ int trsess_run_check_cli(void) {
         host_log("SESSION_CHECK FAIL: no training bridge (run with the Dreamcast version)");
         return 1;
     }
-    if (!check_resim() || !check_idle_chapters() || !check_notes()) {
+    if (!check_archive() || !check_resim() || !check_idle_chapters() || !check_notes()) {
         return 1;
     }
     host_log("SESSION_CHECK PASS all");
