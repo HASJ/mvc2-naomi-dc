@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include "mvc2_training_api.h"
+#include "naomi_input.h"
 
 #define TR_SLOTS 16
 #define TR_LOAD_OK 0
@@ -22,6 +23,7 @@ int training_run_check_cli(void);
 
 const MVC2_TRAINING_API* training_api(void);
 void training_tick(void);
+void training_filter_input(HOST_INPUT* in);
 void training_note_state(int state);
 void training_note_held(uint32_t p1_bits);
 void training_run_pending_reset(void);

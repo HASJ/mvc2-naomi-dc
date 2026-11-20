@@ -40,6 +40,21 @@ static int tr_last_place = MVC2_TRAINING_PLACE_CENTER;
 static int tr_hold_place = MVC2_TRAINING_PLACE_CENTER;
 static uint32_t tr_hold_dir = 0;
 static int tr_hold_ticks = 0;
+static int tr_hold_player = 0;
+
+/* Start + direction on a pad: Start is held back from the game until it is
+   released; a direction while it is held resets, and a bare press reaches the
+   game as one Start tap on release. A button held with Start passes Start
+   through, so the taunt (Start+LK) and the reset keys (Start+attacks) still work. */
+#define TR_PAD_BUTTONS (JVS_B1 | JVS_B2 | JVS_B3 | JVS_B4 | JVS_B5 | JVS_B6)
+#define TR_PAD_DIRS (JVS_UP | JVS_DOWN | JVS_LEFT | JVS_RIGHT)
+#define TR_CHORD_IDLE 0
+#define TR_CHORD_WAIT 1
+#define TR_CHORD_DONE 2
+#define TR_CHORD_PASS 3
+static int tr_chord[2];
+static int tr_start_prev[2];
+static int tr_start_tap[2];
 
 static void set_toast(const char* msg) {
     snprintf(tr_toast, sizeof tr_toast, "%s", msg != NULL ? msg : "");
@@ -98,6 +113,27 @@ static const char* reset_toast_name(int place, int swap) {
         return swap ? "RESET RIGHT SWAP" : "RESET RIGHT";
     }
     return swap ? "RESET CENTER SWAP" : "RESET CENTER";
+}
+
+/* request a reset at place; a direction keeps it armed for the hold-to-swap */
+static int begin_reset(int place, uint32_t dir, int player) {
+    const MVC2_TRAINING_API* api = training_api();
+    int busy;
+    if (api == NULL || api->request_reset == NULL) {
+        return 0;
+    }
+    busy = api->reset_pending != NULL && api->reset_pending();
+    api->request_reset(place, 0);
+    if (busy || api->reset_pending == NULL || !api->reset_pending()) {
+        return 0;
+    }
+    tr_last_place = place;
+    tr_hold_place = place;
+    tr_hold_dir = dir;
+    tr_hold_ticks = dir != 0 ? 15 : 0;
+    tr_hold_player = player;
+    set_toast(reset_toast_name(place, 0));
+    return 1;
 }
 
 void training_note_state(int state) {
@@ -183,14 +219,67 @@ void training_tick(void) {
         state = api->state();
     }
     training_note_state(state);
-    training_note_held(host_input()->player[0]);
+}
+
+void training_filter_input(HOST_INPUT* in) {
+    int p;
+
+    if (in == NULL) {
+        return;
+    }
+    if (tr_hold_dir != 0) {
+        training_note_held(in->player[tr_hold_player]);
+    }
+    for (p = 0; p < 2; p++) {
+        uint32_t bits = in->player[p];
+        int start = (bits & JVS_START) != 0;
+        int fresh = start && !tr_start_prev[p];
+        tr_start_prev[p] = start;
+        if (tr_chord[p] == TR_CHORD_IDLE) {
+            if (fresh && tr_state == MVC2_TRAINING_FIGHT) {
+                tr_chord[p] = (bits & TR_PAD_BUTTONS) ? TR_CHORD_PASS : TR_CHORD_WAIT;
+            }
+        } else if (!start) {
+            if (tr_chord[p] == TR_CHORD_WAIT && tr_state == MVC2_TRAINING_FIGHT) {
+                tr_start_tap[p] = 1;
+            }
+            tr_chord[p] = TR_CHORD_IDLE;
+        } else if (tr_chord[p] == TR_CHORD_WAIT && (bits & TR_PAD_BUTTONS)) {
+            tr_chord[p] = TR_CHORD_PASS;
+        }
+        if (tr_chord[p] == TR_CHORD_WAIT && tr_state == MVC2_TRAINING_FIGHT) {
+            int place;
+            uint32_t dir = 0;
+            if (reset_dir_from_bits(bits, &place, &dir) && begin_reset(place, dir, p)) {
+                tr_chord[p] = TR_CHORD_DONE;
+            }
+        }
+        if (tr_chord[p] == TR_CHORD_WAIT || tr_chord[p] == TR_CHORD_DONE) {
+            in->player[p] &= ~(uint32_t)(JVS_START | TR_PAD_DIRS);
+        }
+        if (tr_start_tap[p]) {
+            in->player[p] |= JVS_START;
+        }
+    }
 }
 
 int training_state(void) {
     return tr_state;
 }
 
+static int gate_open(void);
+
+/* a Start tap is held until a game frame has run with it */
 int training_gate_frame(void) {
+    int run = gate_open();
+    if (run) {
+        tr_start_tap[0] = 0;
+        tr_start_tap[1] = 0;
+    }
+    return run;
+}
+
+static int gate_open(void) {
     if (tr_state == MVC2_TRAINING_OFF) {
         tr_still = NULL;
         return 1;
@@ -393,33 +482,15 @@ int training_key(int scancode, uint32_t p1_bits) {
         set_toast(msg);
         return TR_KEY_DONE;
     case SDL_SCANCODE_DELETE: {
-        const MVC2_TRAINING_API* api;
-        int place, has_dir;
+        int place;
         uint32_t dir = 0;
         if (tr_state != MVC2_TRAINING_FIGHT) {
             return TR_KEY_NONE;
         }
-        has_dir = reset_dir_from_bits(p1_bits, &place, &dir);
-        if (!has_dir) {
+        if (!reset_dir_from_bits(p1_bits, &place, &dir)) {
             place = tr_last_place;
         }
-        api = training_api();
-        if (api != NULL && api->request_reset != NULL) {
-            int busy = api->reset_pending != NULL && api->reset_pending();
-            api->request_reset(place, 0);
-            if (!busy) {
-                tr_last_place = place;
-                if (has_dir) {
-                    tr_hold_place = place;
-                    tr_hold_dir = dir;
-                    tr_hold_ticks = 15;
-                } else {
-                    tr_hold_dir = 0;
-                    tr_hold_ticks = 0;
-                }
-                set_toast(reset_toast_name(place, 0));
-            }
-        }
+        begin_reset(place, dir, 0);
         return TR_KEY_DONE;
     }
     case SDL_SCANCODE_P:

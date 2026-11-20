@@ -312,6 +312,145 @@ static int check_reset_repeat(const MVC2_TRAINING_API* api) {
     return 0;
 }
 
+static void filter_p1(uint32_t p1, HOST_INPUT* out) {
+    memset(out, 0, sizeof *out);
+    out->player[0] = p1;
+    training_filter_input(out);
+}
+
+static int pad_fail(const char* why) {
+    host_log("TRAINING_CHECK FAIL pad_chord: %s", why);
+    return 1;
+}
+
+static int check_pad_chord(const MVC2_TRAINING_API* api) {
+    HOST_INPUT in;
+    int i;
+
+    training_note_state(MVC2_TRAINING_FIGHT);
+    /* Start alone is held back, then reaches the game as one tap on release */
+    for (i = 0; i < 3; i++) {
+        filter_p1(JVS_START, &in);
+        if (in.player[0] & JVS_START) {
+            return pad_fail("Start reached the game while held alone");
+        }
+    }
+    filter_p1(0u, &in);
+    if (!(in.player[0] & JVS_START) || api->reset_pending()) {
+        return pad_fail("releasing Start alone gave no tap, or reset");
+    }
+    if (!training_gate_frame()) {
+        return pad_fail("gate closed at 100% speed");
+    }
+    filter_p1(0u, &in);
+    if (in.player[0] & JVS_START) {
+        return pad_fail("the tap outlived the game frame that ran it");
+    }
+    /* a tap waits for a game frame while the gate is closed */
+    training_toggle_pause();
+    filter_p1(JVS_START, &in);
+    filter_p1(0u, &in);
+    if (training_gate_frame()) {
+        return pad_fail("gate open while paused");
+    }
+    filter_p1(0u, &in);
+    if (!(in.player[0] & JVS_START)) {
+        return pad_fail("the tap was lost while the gate was closed");
+    }
+    training_toggle_pause();
+    if (!training_gate_frame()) {
+        return pad_fail("gate closed after unpausing");
+    }
+    filter_p1(0u, &in);
+    if (in.player[0] & JVS_START) {
+        return pad_fail("the tap outlived the unpaused frame");
+    }
+    /* Start + Left resets with the dummy at the left wall; Start and Left stay masked, no tap */
+    filter_p1(JVS_START, &in);
+    filter_p1(JVS_START | JVS_LEFT, &in);
+    if (api->reset_pending() != 1) {
+        return pad_fail("Start+Left did not request a reset");
+    }
+    if (in.player[0] & (JVS_START | JVS_LEFT)) {
+        return pad_fail("Start+Left reached the game");
+    }
+    if (!run_instant_reset(api, "pad_chord_left", NULL)) {
+        return 1;
+    }
+    if (assert_positions(api, "pad_chord", MVC2_TRAINING_PLACE_LEFT, 0, "start+left") != 0) {
+        return 1;
+    }
+    filter_p1(JVS_LEFT, &in);
+    if (in.player[0] & JVS_START) {
+        return pad_fail("a Start tap followed a chord");
+    }
+    filter_p1(0u, &in);
+    if (api->reset_pending()) {
+        return pad_fail("releasing early still swapped");
+    }
+    /* Left first, then Start, works too; holding Down 15 ticks swaps at the center */
+    filter_p1(JVS_DOWN, &in);
+    filter_p1(JVS_DOWN | JVS_START, &in);
+    if (api->reset_pending() != 1) {
+        return pad_fail("Down then Start did not request a reset");
+    }
+    if (!run_instant_reset(api, "pad_chord_center", NULL)) {
+        return 1;
+    }
+    for (i = 0; i < 14; i++) {
+        filter_p1(JVS_DOWN | JVS_START, &in);
+        if (api->reset_pending()) {
+            return pad_fail("the swap fired before 15 ticks");
+        }
+    }
+    filter_p1(JVS_DOWN | JVS_START, &in);
+    if (api->reset_pending() != 1) {
+        return pad_fail("holding Down 15 ticks did not swap");
+    }
+    if (!run_instant_reset(api, "pad_chord_swap", NULL)) {
+        return 1;
+    }
+    if (assert_positions(api, "pad_chord", MVC2_TRAINING_PLACE_CENTER, 1, "start+down held") != 0) {
+        return 1;
+    }
+    filter_p1(0u, &in);
+    if (in.player[0] & JVS_START) {
+        return pad_fail("a Start tap followed the held chord");
+    }
+    /* Start already held when the fight resumes (closing the pause menu) is not a chord */
+    training_note_state(MVC2_TRAINING_MODE);
+    filter_p1(JVS_START, &in);
+    training_note_state(MVC2_TRAINING_FIGHT);
+    filter_p1(JVS_START | JVS_LEFT, &in);
+    if (!(in.player[0] & JVS_START) || api->reset_pending()) {
+        return pad_fail("a Start held over from the menu was taken as a chord");
+    }
+    filter_p1(0u, &in);
+    if (in.player[0] & JVS_START) {
+        return pad_fail("a Start held over from the menu tapped on release");
+    }
+    /* a button with Start passes Start through, for the taunt and the reset keys */
+    filter_p1(JVS_START, &in);
+    filter_p1(JVS_START | JVS_B4, &in);
+    if ((in.player[0] & (JVS_START | JVS_B4)) != (JVS_START | JVS_B4)) {
+        return pad_fail("Start+LK did not pass through");
+    }
+    filter_p1(JVS_START | JVS_B4 | JVS_LEFT, &in);
+    if (api->reset_pending()) {
+        return pad_fail("a direction after Start+LK reset");
+    }
+    filter_p1(0u, &in);
+    if (in.player[0] & JVS_START) {
+        return pad_fail("Start+LK tapped Start on release");
+    }
+    if (!training_gate_frame()) {
+        return pad_fail("gate closed at the end");
+    }
+    training_note_state(MVC2_TRAINING_OFF);
+    host_log("TRAINING_CHECK PASS pad_chord");
+    return 0;
+}
+
 static int check_gate_speed(void) {
     int i, ones;
 
@@ -913,6 +1052,9 @@ int training_run_check_cli(void) {
         return 1;
     }
     if (check_reset_repeat(api) != 0) {
+        return 1;
+    }
+    if (check_pad_chord(api) != 0) {
         return 1;
     }
     if (check_gate_speed() != 0) {

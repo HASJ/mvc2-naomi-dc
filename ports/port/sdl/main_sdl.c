@@ -1234,6 +1234,7 @@ int main(int argc, char** argv) {
             training_inject_keys(presented);
         }
         read_input();
+        training_filter_input(&input);
         if (switch_req) {
             switch_req = 0;
             gpu_restart(1);
