@@ -1,0 +1,67 @@
+/*
+ * playback.h  The playback engine shared by match replays (.mvc2r, replay.c) and training sessions (.mvc2t,
+ * training_play.c): keyframes, seeking, pause, frame step, takeover and the recorded hash checks
+ */
+
+#ifndef PLAYBACK_H
+#define PLAYBACK_H
+
+#include <stdint.h>
+#include "training_rec.h"
+
+/* A keyframe costs about 1.3 MB of address space (a 36,000-frame session held 301 of them in 381 MB, of which the
+   snapshot pool's own count was 76 MB), so a long log spaces them further apart to stay near 500 MB. The worst
+   seek is then one interval of frames run again. */
+#define PB_MAX_KEYFRAMES 400u
+
+typedef void (*PB_PROGRESS)(uint32_t done, uint32_t total);
+
+/* what differs between the two kinds of log */
+typedef struct PB_SOURCE {
+    const char* tag;                /* for the log: "REPLAY", "PLAY" */
+    uint32_t min_interval;          /* frames between keyframes, at least */
+    uint32_t check_interval;        /* the recorder's periodic hash check, in frames */
+    uint64_t (*hash)(void);         /* the hash the recorder took */
+    /* applies event i of the log; returns 1 when the recorder took a check right after it. NULL: no events */
+    int (*apply_event)(const TRSESS* log, uint32_t i);
+    void (*on_desync)(uint32_t frame);  /* optional: the first mismatch */
+    void (*on_close)(void);             /* optional */
+} PB_SOURCE;
+
+/* Takes the log (it is freed on close). The game must already be booted as the log was recorded. With prepass, the
+   whole log runs once first: every keyframe is built and every hash checked, and a log that does not re-simulate is
+   refused (0); without it, keyframes are built as the playback passes them. */
+int  pb_open(TRSESS* log, const PB_SOURCE* src, int prepass, PB_PROGRESS progress);
+void pb_close(void);
+int  pb_active(void);
+const PB_SOURCE* pb_source(void);   /* which kind is open, or NULL */
+const TRSESS* pb_log(void);
+
+/* One tick: runs the next frame unless paused; returns 1 if a frame ran. The live words (32-bit, as the game reads
+   them) are used only for the side being taken over. At the end of the log it pauses, unless taken over. */
+int  pb_step(uint32_t live_p1, uint32_t live_p2);
+/* After a step or a seek to frame N every event tagged <= N has been applied. A seek ends a takeover where it is and
+   draws its last frame, so a seek while paused shows where it landed. */
+int  pb_seek(uint32_t frame);
+void pb_toggle_pause(void);
+void pb_step_once(void);
+int  pb_paused(void);
+
+/* Takeover: from the position shown, one side follows the pad and the other keeps playing the log; the log's events,
+   checks and keyframes are not applied while it lasts. */
+int  pb_enter_takeover(int slot);   /* 0 = P1, 1 = P2: saves a checkpoint here */
+int  pb_reset_takeover(void);       /* back to the checkpoint, taken over again */
+void pb_exit_takeover(void);        /* leaves it and seeks back to where it began */
+int  pb_takeover(void);             /* -1 none, else the side */
+int32_t pb_takeover_mark(void);     /* where the last takeover began, or -1 */
+
+uint32_t pb_cur(void);
+uint32_t pb_frame_count(void);
+uint32_t pb_mismatches(void);       /* over every step and seek */
+uint32_t pb_keyframes(void);        /* held */
+uint32_t pb_interval(void);         /* frames between them */
+uint32_t pb_interval_for(uint32_t frames, uint32_t min_interval);
+void pb_set_max_keyframes(uint32_t n);      /* tests; 0 restores PB_MAX_KEYFRAMES */
+double pb_last_seek_ms(void);
+
+#endif

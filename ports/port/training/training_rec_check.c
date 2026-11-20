@@ -16,6 +16,7 @@
 
 #include "training_rec.h"
 #include "training_play.h"
+#include "playback.h"
 #include "training.h"
 #include "training_archive.h"
 #include "naomi_host.h"
@@ -658,9 +659,9 @@ static int landings_ok(const uint32_t* targets, const uint64_t* want, uint32_t n
             if (i == 1 && lo == hi) {
                 break;
             }
-            if (!trplay_seek(targets[at]) || trplay_cur() != targets[at] || trsess_hash() != want[at]) {
+            if (!pb_seek(targets[at]) || pb_cur() != targets[at] || trsess_hash() != want[at]) {
                 host_log("SESSION_CHECK playback: seek to frame %u landed at %u with the wrong state", targets[at],
-                         trplay_cur());
+                         pb_cur());
                 return 0;
             }
         }
@@ -671,7 +672,7 @@ static int landings_ok(const uint32_t* targets, const uint64_t* want, uint32_t n
         hi--;
     }
     for (i = n; i-- > 0;) {
-        if (!trplay_seek(targets[i]) || trsess_hash() != want[i]) {
+        if (!pb_seek(targets[i]) || trsess_hash() != want[i]) {
             host_log("SESSION_CHECK playback: a backward seek to frame %u landed with the wrong state", targets[i]);
             return 0;
         }
@@ -697,47 +698,47 @@ static int check_takeover(const TRSESS* a) {
     if (s + 70u >= a->frame_count) {
         return fail("takeover", "no stretch of the session without an event");
     }
-    if (trplay_paused()) {
-        trplay_toggle_pause();
+    if (pb_paused()) {
+        pb_toggle_pause();
     }
-    if (!trplay_seek(s) || (h_start = trsess_hash(), !trplay_seek(s + 60u))) {
+    if (!pb_seek(s) || (h_start = trsess_hash(), !pb_seek(s + 60u))) {
         return fail("takeover", "seek failed");
     }
     h_end = trsess_hash();
-    if (!trplay_seek(s) || trplay_takeover() != -1 || !trplay_enter_takeover(0) || trplay_takeover() != 0) {
+    if (!pb_seek(s) || pb_takeover() != -1 || !pb_enter_takeover(0) || pb_takeover() != 0) {
         return fail("takeover", "could not take over P1");
     }
     for (f = 0; f < 60u; f++) {
-        if (!trplay_step(a->p1[s + f], 0u)) {
+        if (!pb_step(a->p1[s + f], 0u)) {
             return fail("takeover", "a takeover frame did not run");
         }
 
     }
-    if (trplay_cur() != s + 60u || trsess_hash() != h_end) {
+    if (pb_cur() != s + 60u || trsess_hash() != h_end) {
         return fail("takeover", "a pad sending the logged inputs did not match the log");
     }
-    if (!trplay_reset_takeover() || trplay_cur() != s || trsess_hash() != h_start || trplay_takeover() != 0) {
+    if (!pb_reset_takeover() || pb_cur() != s || trsess_hash() != h_start || pb_takeover() != 0) {
         return fail("takeover", "reset did not go back to where the takeover began");
     }
     for (f = 0; f < 60u; f++) {
-        trplay_step(JVS_DOWN | JVS_B2 | JVS_B5, 0u);
+        pb_step(JVS_DOWN | JVS_B2 | JVS_B5, 0u);
     }
     if (trsess_hash() == h_end) {
         return fail("takeover", "other inputs on the pad changed nothing");
     }
-    trplay_exit_takeover();
-    if (trplay_takeover() != -1 || trplay_cur() != s || trsess_hash() != h_start) {
+    pb_exit_takeover();
+    if (pb_takeover() != -1 || pb_cur() != s || trsess_hash() != h_start) {
         return fail("takeover", "leaving did not go back to where the takeover began");
     }
     /* and the log plays on from there without a desync, P2 taken the same way */
-    if (!trplay_enter_takeover(1)) {
+    if (!pb_enter_takeover(1)) {
         return fail("takeover", "could not take over P2");
     }
-    trplay_step(0u, a->p2[s]);
-    trplay_exit_takeover();
-    while (trplay_cur() < a->frame_count && trplay_step(0, 0)) {
+    pb_step(0u, a->p2[s]);
+    pb_exit_takeover();
+    while (pb_cur() < a->frame_count && pb_step(0, 0)) {
     }
-    if (trplay_mismatches() != 0 || trplay_cur() != a->frame_count) {
+    if (pb_mismatches() != 0 || pb_cur() != a->frame_count) {
         return fail("takeover", "the log did not play on cleanly after a takeover");
     }
     host_log("SESSION_CHECK PASS takeover (frames %u to %u)", s, s + 60u);
@@ -794,7 +795,7 @@ static int check_playback(void) {
         }
         n = m;
     }
-    if (!trplay_seek(0) || trplay_cur() != 0) {
+    if (!pb_seek(0) || pb_cur() != 0) {
         trplay_close();
         trsess_free(&a);
         return fail("playback", "seek to the start failed");
@@ -803,23 +804,23 @@ static int check_playback(void) {
     while (ti < n && targets[ti] == 0) {
         want[ti++] = trsess_hash();
     }
-    while (trplay_cur() < a.frame_count) {
-        if (!trplay_step(0, 0)) {
+    while (pb_cur() < a.frame_count) {
+        if (!pb_step(0, 0)) {
             break;
         }
-        while (ti < n && targets[ti] == trplay_cur()) {
+        while (ti < n && targets[ti] == pb_cur()) {
             want[ti++] = trsess_hash();
         }
     }
     hashes_n = ti;
-    if (hashes_n != n || trplay_mismatches() != 0) {
-        host_log("SESSION_CHECK playback: reached %u of %u targets, mismatches=%u", hashes_n, n, trplay_mismatches());
+    if (hashes_n != n || pb_mismatches() != 0) {
+        host_log("SESSION_CHECK playback: reached %u of %u targets, mismatches=%u", hashes_n, n, pb_mismatches());
         trplay_close();
         trsess_free(&a);
         return fail("playback", "the straight run did not play through cleanly");
     }
-    if (trplay_interval() != TRPLAY_KEYFRAME_INTERVAL || trplay_interval_for(216000u) < 500u ||
-        216000u / trplay_interval_for(216000u) > TRPLAY_MAX_KEYFRAMES) {
+    if (pb_interval() != TRPLAY_KEYFRAME_INTERVAL || pb_interval_for(216000u, TRPLAY_KEYFRAME_INTERVAL) < 500u ||
+        216000u / pb_interval_for(216000u, TRPLAY_KEYFRAME_INTERVAL) > PB_MAX_KEYFRAMES) {
         trplay_close();
         trsess_free(&a);
         return fail("playback", "the keyframe interval does not grow with the session");
@@ -830,20 +831,20 @@ static int check_playback(void) {
         return fail("playback", "a seek did not land on the recorded state");
     }
     /* seek back before the first load, then play through the later loads by stepping */
-    if (!trplay_seek(a.frame_count / 3u)) {
+    if (!pb_seek(a.frame_count / 3u)) {
         trplay_close();
         trsess_free(&a);
         return fail("playback", "seek failed");
     }
-    while (trplay_cur() < a.frame_count && trplay_step(0, 0)) {
+    while (pb_cur() < a.frame_count && pb_step(0, 0)) {
     }
-    if (trplay_mismatches() != 0) {
+    if (pb_mismatches() != 0) {
         trplay_close();
         trsess_free(&a);
         return fail("playback", "playing on from a keyframe desynced");
     }
-    host_log("SESSION_CHECK playback: %u targets, %u keyframes, last seek %.1f ms", n, trplay_keyframes(),
-             trplay_last_seek_ms());
+    host_log("SESSION_CHECK playback: %u targets, %u keyframes, last seek %.1f ms", n, pb_keyframes(),
+             pb_last_seek_ms());
     if (!check_takeover(&a)) {
         trplay_close();
         trsess_free(&a);
@@ -851,23 +852,23 @@ static int check_playback(void) {
     }
     /* the same landings with keyframes a long way apart, as a long session has them */
     trplay_close();
-    trplay_set_max_keyframes(4u);
-    if (!trplay_open(CHECK_PATH, NULL) || trplay_interval() < a.frame_count / 4u) {
-        trplay_set_max_keyframes(0);
+    pb_set_max_keyframes(4u);
+    if (!trplay_open(CHECK_PATH, NULL) || pb_interval() < a.frame_count / 4u) {
+        pb_set_max_keyframes(0);
         trplay_close();
         trsess_free(&a);
         return fail("playback", "a session did not open with widely spaced keyframes");
     }
-    if (!landings_ok(targets, want, n) || trplay_mismatches() != 0) {
-        trplay_set_max_keyframes(0);
+    if (!landings_ok(targets, want, n) || pb_mismatches() != 0) {
+        pb_set_max_keyframes(0);
         trplay_close();
         trsess_free(&a);
         return fail("playback", "a seek with widely spaced keyframes did not land on the recorded state");
     }
-    host_log("SESSION_CHECK playback: %u frames between keyframes, last seek %.1f ms", trplay_interval(),
-             trplay_last_seek_ms());
+    host_log("SESSION_CHECK playback: %u frames between keyframes, last seek %.1f ms", pb_interval(),
+             pb_last_seek_ms());
     trplay_close();
-    trplay_set_max_keyframes(0);
+    pb_set_max_keyframes(0);
     trplay_close();
     /* a session that does not re-simulate is refused */
     if (!trsess_load(&b, CHECK_PATH)) {

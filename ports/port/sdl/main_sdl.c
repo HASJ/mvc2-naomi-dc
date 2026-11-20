@@ -33,6 +33,7 @@
 #include "training.h"
 #include "training_rec.h"
 #include "training_play.h"
+#include "playback.h"
 #include "hunt.h"
 
 void sdl_audio_open(void);         /* sdl_audio.c */
@@ -1368,7 +1369,7 @@ int main(int argc, char** argv) {
                     sdl_audio_step_silent();
                 }
             } else if (trplay_active()) {
-                if (!trplay_step(input.player[0], input.player[1])) {
+                if (!pb_step(input.player[0], input.player[1])) {
                     present_still();
                 } else if (!host_is_headless()) {
                     sdl_audio_frame();
