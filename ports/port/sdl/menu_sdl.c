@@ -110,7 +110,8 @@ static const char* const labels[ACTIONS] = {
 };
 
 enum {
-    ROW_RENDERER = ACTIONS,
+    ROW_EXTRAS = ACTIONS,
+    ROW_RENDERER,
     ROW_PICTURE,
     ROW_SPRITES,
     ROW_HUD,
@@ -122,6 +123,12 @@ enum {
     ROW_DEFAULTS,
     ROW_DONE,
     ROWS
+};
+
+enum {
+    EXTRA_ROW_DEFAULTS = INPUT_EXTRAS,
+    EXTRA_ROW_BACK,
+    EXTRA_ROWS
 };
 
 static int row_line(int a) {
@@ -310,7 +317,7 @@ static const char* setting(int a, char* buf, size_t size) {
     return buf;
 }
 
-static int open_, player, row, waiting;
+static int open_, page, player, row, waiting;
 static int nav_axis[2];     /* so a push moves once */
 
 int menu_active(void) {
@@ -339,19 +346,59 @@ static const char* shown(const BINDING* b, char* buf, size_t size) {
     return buf;
 }
 
+static void draw_bindings_line(int col, int line_num, const BINDING row_bindings[MAX_BINDINGS], uint32_t color) {
+    char line[200], one[60];
+    int i, n = 0;
+    line[0] = 0;
+    for (i = 0; i < MAX_BINDINGS && row_bindings[i].type != BIND_NONE; i++) {
+        n += snprintf(line + n, sizeof line - n, "%s%s", i > 0 ? ", " : "",
+                      shown(&row_bindings[i], one, sizeof one));
+    }
+    draw_text(col, line_num, n > 0 ? line : "-", color);
+}
+
 void menu_draw(uint32_t* frame, int w, int h) {
     char line[200], one[60];
     SDL_Gamepad* pad = input_pad(player);
-    int i, a, n;
+    int i, a;
     dst = frame, dst_w = w, dst_h = h;
     for (i = 0; i < w * h; i++) {
         frame[i] = 0xFF000000u | ((frame[i] >> 2) & 0x3F3F3Fu);
+    }
+    if (page == 1) {
+        snprintf(line, sizeof line, "EXTRA BUTTONS   PLAYER %d", player + 1);
+        draw_text(0, 0, line, WHITE);
+        draw_text(0, 1, pad != NULL ? SDL_GetGamepadName(pad) : "NO CONTROLLER", GREY);
+        for (a = 0; a < INPUT_EXTRAS; a++) {
+            uint32_t color = a == row ? YELLOW : WHITE;
+            int act_idx = extra_action[player][a];
+            if (act_idx < 0 || act_idx >= XA_COUNT) {
+                act_idx = XA_NONE;
+            }
+            draw_text(0, row_line(a), extra_slot_labels[a], color);
+            snprintf(line, sizeof line, "< %s >", extra_actions[act_idx].label);
+            draw_text(8, row_line(a), line, color);
+            if (waiting && a == row) {
+                draw_text(24, row_line(a), "PRESS A KEY/BUTTON (ESC)", YELLOW);
+            } else {
+                draw_bindings_line(24, row_line(a), extra_bindings[player][a], color);
+            }
+        }
+        draw_text(0, row_line(EXTRA_ROW_DEFAULTS), "SET TO DEFAULT", row == EXTRA_ROW_DEFAULTS ? YELLOW : WHITE);
+        draw_text(0, row_line(EXTRA_ROW_BACK), "BACK", row == EXTRA_ROW_BACK ? YELLOW : WHITE);
+        draw_text(0, row_line(EXTRA_ROWS) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT ACTION", GREY);
+        draw_text(0, row_line(EXTRA_ROWS) + 2, "ENTER/A SET   DEL/X DEFAULT   ESC/B BACK", GREY);
+        return;
     }
     snprintf(line, sizeof line, "CONTROLS     < PLAYER %d >", player + 1);
     draw_text(0, 0, line, WHITE);
     draw_text(0, 1, pad != NULL ? SDL_GetGamepadName(pad) : "NO CONTROLLER", GREY);
     for (a = 0; a < ROWS; a++) {
         uint32_t color = a == row ? YELLOW : WHITE;
+        if (a == ROW_EXTRAS) {
+            draw_text(0, row_line(a), "EXTRA BUTTONS >", color);
+            continue;
+        }
         if (a == ROW_DEFAULTS) {
             draw_text(0, row_line(a), "SET TO DEFAULT", color);
             continue;
@@ -375,13 +422,7 @@ void menu_draw(uint32_t* frame, int w, int h) {
             draw_text(15, row_line(a), "PRESS A KEY OR BUTTON (ESC: NO CHANGE)", YELLOW);
             continue;
         }
-        n = 0;
-        line[0] = 0;
-        for (i = 0; i < MAX_BINDINGS && bindings[player][a][i].type != BIND_NONE; i++) {
-            n += snprintf(line + n, sizeof line - n, "%s%s", i > 0 ? ", " : "",
-                          shown(&bindings[player][a][i], one, sizeof one));
-        }
-        draw_text(15, row_line(a), n > 0 ? line : "-", color);
+        draw_bindings_line(15, row_line(a), bindings[player][a], color);
     }
     draw_text(0, row_line(ROWS), "UP/DOWN CHOOSE   LEFT/RIGHT PLAYER OR SETTING", GREY);
     draw_text(0, row_line(ROWS) + 1, "ENTER/A SET   DEL/X DEFAULT   ESC/B DONE", GREY);
@@ -390,17 +431,44 @@ void menu_draw(uint32_t* frame, int w, int h) {
 
 static void close_menu(void) {
     open_ = 0;
+    page = 0;
+    waiting = 0;
     input_save(0);
     input_save(1);
 }
 
 static void take(const BINDING* b) {
-    input_set(player, row, b);
+    if (page == 1) {
+        input_extra_set(player, row, b);
+    } else {
+        input_set(player, row, b);
+    }
     waiting = 0;
 }
 
 static void act(int up, int down, int left, int right, int enter, int reset, int back) {
     int a;
+    if (page == 1) {
+        if (up) {
+            row = (row + EXTRA_ROWS - 1) % EXTRA_ROWS;
+        } else if (down) {
+            row = (row + 1) % EXTRA_ROWS;
+        } else if ((left || right) && row < INPUT_EXTRAS) {
+            extra_action[player][row] = (extra_action[player][row] + (right ? 1 : -1) + XA_COUNT) % XA_COUNT;
+        } else if (back || (enter && row == EXTRA_ROW_BACK)) {
+            page = 0;
+            row = ROW_EXTRAS;
+        } else if (enter && row == EXTRA_ROW_DEFAULTS) {
+            for (a = 0; a < INPUT_EXTRAS; a++) {
+                input_extra_defaults(player, a);
+            }
+        } else if (enter && row < INPUT_EXTRAS) {
+            waiting = 1;
+        } else if (reset && row < INPUT_EXTRAS) {
+            input_extra_defaults(player, row);
+        }
+        return;
+    }
     if (up) {
         row = (row + ROWS - 1) % ROWS;
     } else if (down) {
@@ -429,11 +497,18 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         player ^= 1;
     } else if (back) {
         close_menu();
+    } else if (enter && row == ROW_EXTRAS) {
+        page = 1;
+        row = 0;
+        waiting = 0;
     } else if (enter && row == ROW_DONE) {
         close_menu();
     } else if (enter && row == ROW_DEFAULTS) {
         for (a = 0; a < ACTIONS; a++) {
             input_defaults(player, a);
+        }
+        for (a = 0; a < INPUT_EXTRAS; a++) {
+            input_extra_defaults(player, a);
         }
     } else if (enter) {
         waiting = 1;
@@ -442,17 +517,35 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
     }
 }
 
+void menu_test_render(int p, int pl, uint32_t* argb) {
+    int saved_page = page, saved_player = player, saved_row = row, saved_waiting = waiting;
+    page = p;
+    player = pl;
+    row = 0;
+    waiting = 0;
+    menu_draw(argb, RD_WIDTH, RD_HEIGHT);
+    page = saved_page;
+    player = saved_player;
+    row = saved_row;
+    waiting = saved_waiting;
+}
+
+int menu_test_bottom(int p) {
+    int last = p == 0 ? row_line(ROWS) + 2 : row_line(EXTRA_ROWS) + 2;
+    return TOP + last * CH + 7 * SCALE;
+}
+
 /* 1 when it took the event */
 int menu_event(const SDL_Event* e) {
     if (!open_) {
         int pl;
         if (e->type == SDL_EVENT_KEY_DOWN && key_scancode(e) == SDL_SCANCODE_F1 && !e->key.repeat) {
-            open_ = 1, player = 0, row = 0, waiting = 0;
+            open_ = 1, page = 0, player = 0, row = 0, waiting = 0;
             return 1;
         }
         if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && (pl = input_pad_player(e->gbutton.which)) >= 0 &&
             input_menu_combo(pl)) {
-            open_ = 1, player = pl, row = 0, waiting = 0;
+            open_ = 1, page = 0, player = pl, row = 0, waiting = 0;
             return 1;
         }
         return 0;
@@ -477,10 +570,14 @@ int menu_event(const SDL_Event* e) {
     }
     if (e->type == SDL_EVENT_KEY_DOWN) {
         SDL_Scancode k = key_scancode(e);
+        if (k == SDL_SCANCODE_F1 && !e->key.repeat) {
+            close_menu();
+            return 1;
+        }
         act(k == SDL_SCANCODE_UP, k == SDL_SCANCODE_DOWN, k == SDL_SCANCODE_LEFT, k == SDL_SCANCODE_RIGHT,
             (k == SDL_SCANCODE_RETURN || k == SDL_SCANCODE_KP_ENTER) && !e->key.repeat,
             k == SDL_SCANCODE_DELETE || k == SDL_SCANCODE_BACKSPACE,
-            (k == SDL_SCANCODE_ESCAPE || k == SDL_SCANCODE_F1) && !e->key.repeat);
+            k == SDL_SCANCODE_ESCAPE && !e->key.repeat);
     } else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         int b = e->gbutton.button;
         act(b == SDL_GAMEPAD_BUTTON_DPAD_UP, b == SDL_GAMEPAD_BUTTON_DPAD_DOWN,

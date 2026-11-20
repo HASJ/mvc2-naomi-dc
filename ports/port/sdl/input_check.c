@@ -3,11 +3,14 @@
  */
 
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "rd.h"
 #include "input_sdl.h"
+#include "menu_sdl.h"
 
 static int binding_eq(const BINDING* a, const BINDING* b) {
     return a->type == b->type && a->code == b->code && a->dir == b->dir;
@@ -366,6 +369,75 @@ static int check_dedupe(void) {
     return 0;
 }
 
+static int save_argb_bmp(const char* path, uint32_t* buf) {
+#ifdef MVC2_SDL3
+    SDL_Surface* surf = SDL_CreateSurfaceFrom(RD_WIDTH, RD_HEIGHT, SDL_PIXELFORMAT_ARGB8888, buf, RD_WIDTH * 4);
+    int ok = surf != NULL && SDL_SUCCEEDED(SDL_SaveBMP(surf, path));
+    if (surf != NULL) {
+        SDL_DestroySurface(surf);
+    }
+    return ok;
+#else
+    SDL_Surface* surf = SDL_CreateRGBSurfaceWithFormatFrom(buf, RD_WIDTH, RD_HEIGHT, 32, RD_WIDTH * 4,
+                                                          SDL_PIXELFORMAT_ARGB8888);
+    int ok = surf != NULL && SDL_SUCCEEDED(SDL_SaveBMP(surf, path));
+    if (surf != NULL) {
+        SDL_FreeSurface(surf);
+    }
+    return ok;
+#endif
+}
+
+static int check_screen_fits(void) {
+    int b0 = menu_test_bottom(0);
+    int b1 = menu_test_bottom(1);
+    if (b0 <= 0 || b0 > RD_HEIGHT || b1 <= 0 || b1 > RD_HEIGHT) {
+        host_log("INPUT_CHECK FAIL screen_fits: bottom0=%d bottom1=%d height=%d", b0, b1, RD_HEIGHT);
+        return 1;
+    }
+    host_log("INPUT_CHECK PASS screen_fits");
+    return 0;
+}
+
+static int check_screen_render(void) {
+    size_t count = (size_t)RD_WIDTH * RD_HEIGHT;
+    uint32_t* buf = (uint32_t*)malloc(count * sizeof *buf);
+    size_t i;
+    int ok0, ok1, has_text = 0;
+
+    if (buf == NULL) {
+        host_log("INPUT_CHECK FAIL screen_render: out of memory");
+        return 1;
+    }
+    reset_all_defaults();
+
+    for (i = 0; i < count; i++) {
+        buf[i] = 0xFF203050u;
+    }
+    menu_test_render(0, 0, buf);
+    ok0 = save_argb_bmp("input_check_controls.bmp", buf);
+
+    for (i = 0; i < count; i++) {
+        buf[i] = 0xFF203050u;
+    }
+    menu_test_render(1, 0, buf);
+    for (i = 0; i < count; i++) {
+        if (buf[i] == 0xFFFFFFFFu || buf[i] == 0xFFFFE040u) {
+            has_text = 1;
+            break;
+        }
+    }
+    ok1 = save_argb_bmp("input_check_extras.bmp", buf);
+    free(buf);
+
+    if (!has_text || !ok0 || !ok1) {
+        host_log("INPUT_CHECK FAIL screen_render: has_text=%d ok0=%d ok1=%d", has_text, ok0, ok1);
+        return 1;
+    }
+    host_log("INPUT_CHECK PASS screen_render");
+    return 0;
+}
+
 int input_run_check_cli(void) {
     int fails = 0;
 
@@ -377,6 +449,8 @@ int input_run_check_cli(void) {
     fails += check_defaults();
     fails += check_unique();
     fails += check_dedupe();
+    fails += check_screen_fits();
+    fails += check_screen_render();
 
     reset_all_defaults();
     if (fails == 0) {

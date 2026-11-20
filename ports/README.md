@@ -111,7 +111,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   `slotnext`, `reset`, `resetleft`, `resetright`, `resetcenter`, `pause`, `step`, `slower`, `faster`, `speed100`) at display
   tick `tick`;
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
-  training self-test;
+  training self-test; `--input-check` runs the headless input and controls-screen self-test;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks.
@@ -120,28 +120,33 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 
 The keyboard:
 
-|                | Player 1 | Player 2 |
-|----------------|----------|----------|
-| move           | arrows   | I J K L  |
-| punch (L, H)   | A S      | R T      |
-| assist 1       | D        | Y        |
-| kick (L, H)    | Z X      | F G      |
-| assist 2       | C        | H        |
-| start          | 1        | 2        |
-| coin           | 5        |          |
+|                | Player 1               | Player 2 |
+|----------------|------------------------|----------|
+| move           | arrows                 | I J K L  |
+| punch (L, H)   | A S                    | R T      |
+| assist 1       | D                      | Y        |
+| kick (L, H)    | Z X                    | F G      |
+| assist 2       | C                      | H        |
+| start          | 1                      | 2        |
+| coin           | 5                      |          |
+| extra L1, R1   | Q, W (default: A1)     |          |
+| extra L2, R2   | E, 3 (default: A2)     |          |
+| extra L3, R3   | 4, 6 (default: none)   |          |
+| extra Select   | 7 (default: coin)      |          |
 
 Controllers: the first plugged in is player 1's, the second player 2's. Each button is named by its place, with
 the Xbox letter after it:
 
-| Button                 |                    |
-|------------------------|--------------------|
-| d-pad, left stick      | move               |
-| West (X), North (Y)    | light, heavy punch |
-| South (A), East (B)    | light, heavy kick  |
-| left or right shoulder | assist 1           |
-| left or right trigger  | assist 2           |
-| Start                  | start              |
-| Back                   | coin               |
+| Button                         |                            |
+|--------------------------------|----------------------------|
+| d-pad, left stick              | move                       |
+| West (X), North (Y)            | light, heavy punch         |
+| South (A), East (B)            | light, heavy kick          |
+| Start                          | start                      |
+| L1, R1 (left/right shoulder)   | extra button (default: A1) |
+| L2, R2 (left/right trigger)    | extra button (default: A2) |
+| L3, R3 (left/right stick click) | extra button (default: none) |
+| Select (Back)                  | extra button (default: coin) |
 
 So an arcade stick's top row punches and its bottom row kicks, as on the cabinet. On the Dreamcast, the six
 buttons (light punch to assist 2) are its X Y L A B R. `gamecontrollerdb.txt` beside the executable adds
@@ -168,8 +173,11 @@ controllers SDL doesn't know.
 | 0                            | training: restore game speed to 100%                              |
 
 On the controls screen, Enter sets a control from the next key or button, Delete puts its default back, and
-Escape closes; it also switches the renderer and the picture quality. `mvc2.cfg` keeps the controls, a line
-each (`p1 b1 = key:A, pad:x`), and the settings, the scaling and the window's size.
+Escape closes; it also switches the renderer and the picture quality, and opens `EXTRA BUTTONS` (where Left/Right
+cycles each of `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select` through `none`, `lp`, `lk`, `hp`, `hk`, `a1`, `a2`,
+`up+a1`, `down+a1`, `up+a2`, `down+a2`, `dash`, `superjump`, `lp+hp`, `lk+hk`, `lp+lk`, `hp+hk`, `a1+a2`, `taunt`,
+`coin`). `mvc2.cfg` keeps the controls (`p1 b1 = key:A, pad:x`; extra slots as `p1 l1 = key:Q, pad:leftshoulder` and
+`p1 l1 action = up+a1`), and the settings, the scaling and the window's size.
 
 `unlock = all` in `mvc2.cfg` (or `MVC2_UNLOCK=1`) offers every character, colour and stage. Only the select
 scene sees it (a `HOST_PORT` arm in the decomp's `select.c`), so the saved unlocks stay the game's own.
