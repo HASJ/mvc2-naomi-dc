@@ -1503,9 +1503,10 @@ static void dc_match_get_info( MVC2_MATCH_INFO *out )
 	out->stage_no = ( unsigned char )stage_no ;
 	out->vs_st = ( unsigned char )vs_sys_work.vs_st ;
 	out->winner_side = ( signed char )vs_sys_work.winner_id ;
-	out->in_select = ( unsigned char )( Sys->task_no == 2 && Sys->scene_no == 0 && Sys->routine_0 == 1 ) ;
-	out->in_fight = ( unsigned char )( Sys->task_no == 2 && Sys->scene_no == 0 && Sys->routine_0 == 3 ) ;
-	out->match_over = ( unsigned char )( Sys->task_no == 2 && Sys->scene_no == 0 &&
+	/* the Dreamcast's game task: scene 1 is the character select, scene 2 the fight (routine_0 3 while it is fought) */
+	out->in_select = ( unsigned char )( Sys->task_no == 2 && Sys->scene_no == 1 ) ;
+	out->in_fight = ( unsigned char )( Sys->task_no == 2 && Sys->scene_no == 2 && Sys->routine_0 == 3 ) ;
+	out->match_over = ( unsigned char )( Sys->task_no == 2 && Sys->scene_no == 2 &&
 		( ( Sys->routine_0 == 3 && ( Sys->routine_1 == 3 || vs_sys_work.vs_st >= VS_EXIT ) ) || Sys->routine_0 == 4 ) ) ;
 	for( i = 0 ; i < 3 ; i ++ ){
 		out->p1_char[i] = ( unsigned char )pl_work[i * 2].load_type ;
