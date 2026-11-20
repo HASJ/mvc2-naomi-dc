@@ -813,7 +813,7 @@ static void stand_kick_move( PLAYER_WORK *pl_w )
 			if( !pl_w->cg_type ) pl_char_move( pl_w ) ;
 			if( pl_w->cg_type ){
 				pl_w->routine_3 ++ ;
-				pl_w->pl_stance = STANCE_AIR ;
+				pl_air_set( pl_w ) ;	/* a fresh jump's allowances, so a stale jump_com_cnt can't block the air cancels */
 				pl_w->spd.x = pl_w->pl_dir ? DOT_X( 4.0f ) : -DOT_X( 4.0f ) ;
 				pl_w->acc.x = 0.0f ;
 				pl_w->spd.y = DOT_Y( 3.0f ) ;
