@@ -89,6 +89,8 @@ int snd_enabled(void) {
             sound_on = atoi(e) != 0;
         } else {
             int keep_snd = cli_has_flag("savestate-check") || cli_has_flag("patch-check") ||
+                           cli_has_flag("training-check") || cli_has_flag("session-check") ||
+                           cli_get_opt("session-verify") != NULL ||
                            cli_get_opt("replay-verify") != NULL || cli_get_opt("takeover-test") != NULL ||
                            cli_get_opt("record") != NULL || cli_get_opt("replay") != NULL ||
                            cli_has_flag("synctest") || cli_get_opt("synctest") != NULL ||
