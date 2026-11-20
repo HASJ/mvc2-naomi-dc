@@ -8,10 +8,15 @@
 #include <stdint.h>
 
 #define TRSESS_BUILD_ID_LEN 32
+#define TRSESS_CHECK_INTERVAL 60u
 
 #define TRSESS_EV_SAVE  1   /* a = slot */
 #define TRSESS_EV_LOAD  2   /* a = slot */
-#define TRSESS_EV_RESET 3   /* a = place (MVC2_TRAINING_PLACE_*), b = swap */
+#define TRSESS_EV_RESET 3   /* a = place (MVC2_TRAINING_PLACE_*), b = swap: a request_reset call */
+#define TRSESS_EV_RUN   4   /* a pending reset ran to its end (the frames it steps are not input frames) */
+
+#define TRSESS_MISC_COIN 1u
+#define TRSESS_MISC_TEST 2u
 
 typedef struct TRSESS_EVENT {
     uint32_t frame;         /* applied after this many input frames, before the next one runs */
@@ -33,6 +38,7 @@ typedef struct TRSESS {
     uint32_t frame_count;
     uint32_t* p1;           /* the words the game read, per frame */
     uint32_t* p2;
+    uint32_t* misc;         /* TRSESS_MISC_* per frame */
     uint32_t frame_cap;
     TRSESS_EVENT* events;
     uint32_t event_count, event_cap;
@@ -42,11 +48,27 @@ typedef struct TRSESS {
 
 void trsess_init(TRSESS* s);
 void trsess_free(TRSESS* s);
-int  trsess_push_frame(TRSESS* s, uint32_t p1, uint32_t p2);
+int  trsess_push_frame(TRSESS* s, uint32_t p1, uint32_t p2, uint32_t misc);
 int  trsess_push_event(TRSESS* s, uint8_t kind, uint8_t a, uint8_t b);
 int  trsess_push_check(TRSESS* s, uint64_t hash);
 int  trsess_save(const TRSESS* s, const char* path);
 int  trsess_load(TRSESS* s, const char* path);
+
+/* the recorder: one session at a time, fed by the main loop and the training module */
+struct HOST_INPUT;
+int  trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode);
+int  trsess_rec_active(void);
+void trsess_rec_frame(void);                /* before naomi_run_frame: records host_input() */
+void trsess_rec_frame_done(void);           /* after it: a checksum every TRSESS_CHECK_INTERVAL frames */
+void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b);
+int  trsess_rec_finish(const char* path);   /* saves (path may be NULL) and frees */
+TRSESS* trsess_rec_take(void);              /* hands the session to the caller, who frees it */
+uint64_t trsess_hash(void);
+
+/* canonical boot, then the log run again through the same training code; returns the number of
+   mismatches against src (0 = exact) and fills out with the new recording */
+int  trsess_resim(const TRSESS* src, TRSESS* out);
+int  trsess_verify_cli(const char* path);
 
 int  trsess_run_check_cli(void);
 

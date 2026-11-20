@@ -27,6 +27,8 @@ void training_filter_input(HOST_INPUT* in);
 void training_note_state(int state);
 void training_note_held(int reset_held);
 void training_run_pending_reset(void);
+void training_request_reset(int place, int swap);
+void training_clear_slots(void);
 int  training_state(void);
 int  training_gate_frame(void);
 int  training_slow(void);

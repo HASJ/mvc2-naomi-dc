@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "training.h"
+#include "training_rec.h"
 #include "ggpo_glue.h"
 #include "menu_sdl.h"
 #include "naomi_host.h"
@@ -68,7 +69,7 @@ static int toast_active(void) {
     return tr_toast[0] != 0 && (uint64_t)SDL_GetTicks() < tr_toast_until_ms;
 }
 
-static void clear_slots(void) {
+void training_clear_slots(void) {
     int i;
     tr_still = NULL;
     tr_selected_slot = 0;
@@ -115,6 +116,16 @@ static const char* reset_toast_name(int place, int swap) {
     return swap ? "RESET CENTER SWAP" : "RESET CENTER";
 }
 
+/* every request_reset call goes through here so a session log sees it */
+void training_request_reset(int place, int swap) {
+    const MVC2_TRAINING_API* api = training_api();
+    if (api == NULL || api->request_reset == NULL) {
+        return;
+    }
+    api->request_reset(place, swap);
+    trsess_rec_event(TRSESS_EV_RESET, (uint8_t)place, (uint8_t)swap);
+}
+
 /* request a reset at place; holding the reset source arms the hold-to-swap */
 static int begin_reset(int place, int hold_source, int player) {
     const MVC2_TRAINING_API* api = training_api();
@@ -123,7 +134,7 @@ static int begin_reset(int place, int hold_source, int player) {
         return 0;
     }
     busy = api->reset_pending != NULL && api->reset_pending();
-    api->request_reset(place, 0);
+    training_request_reset(place, 0);
     if (busy || api->reset_pending == NULL || !api->reset_pending()) {
         return 0;
     }
@@ -138,7 +149,7 @@ static int begin_reset(int place, int hold_source, int player) {
 
 void training_note_state(int state) {
     if (tr_state == MVC2_TRAINING_OFF && state != MVC2_TRAINING_OFF) {
-        clear_slots();
+        training_clear_slots();
         tr_last_place = MVC2_TRAINING_PLACE_CENTER;
         tr_hold_source = TR_HOLD_NONE;
         tr_hold_ticks = 0;
@@ -176,7 +187,7 @@ void training_note_held(int reset_held) {
         tr_hold_source = TR_HOLD_NONE;
         if (api != NULL && api->request_reset != NULL) {
             int busy = api->reset_pending != NULL && api->reset_pending();
-            api->request_reset(place, 1);
+            training_request_reset(place, 1);
             if (!busy) {
                 set_toast(reset_toast_name(place, 1));
             }
@@ -208,6 +219,7 @@ void training_run_pending_reset(void) {
     sdl_audio_step_silent();
     host_set_input(&saved_in);
     sdl_audio_notify_rollback();
+    trsess_rec_event(TRSESS_EV_RUN, 0, 0);
 }
 
 void training_tick(void) {
@@ -365,6 +377,7 @@ int training_slot_save(int slot) {
     }
     s->prog = prog;
     s->used = 1;
+    trsess_rec_event(TRSESS_EV_SAVE, (uint8_t)slot, 0);
     if (tr_still == s->shot) {
         tr_still = NULL;
     }
@@ -390,6 +403,7 @@ int training_slot_load(int slot) {
     }
     sdl_audio_notify_rollback();
     tr_still = tr_paused ? s->shot : NULL;
+    trsess_rec_event(TRSESS_EV_LOAD, (uint8_t)slot, 0);
     return TR_LOAD_OK;
 }
 

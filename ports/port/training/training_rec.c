@@ -7,8 +7,8 @@
  *   38  seed u32
  *   42  timestamp_utc i64
  *   50  start_mode u8, 3 bytes reserved
- *   54  frame_count, event_count, check_count, p1_bytes, p2_bytes (u32 each)
- *   74  p1 payload, p2 payload (mvc2r_encode_payload streams)
+ *   54  frame_count, event_count, check_count, p1_bytes, p2_bytes, misc_bytes (u32 each)
+ *   78  p1, p2 and misc payloads (mvc2r_encode_payload streams)
  *   ..  events: frame u32, kind u8, a u8, b u8, 1 reserved   (8 bytes each)
  *   ..  checks: frame u32, hash u64                         (12 bytes each)
  */
@@ -18,10 +18,17 @@
 #include <string.h>
 
 #include "training_rec.h"
+#include "training.h"
 #include "naomi_host.h"
+#include "naomi_input.h"
+#include "patch_dll.h"
+#include "rd.h"
 #include "replay.h"
+#include "savestate.h"
 
-#define TRSESS_HEADER_BYTES 74u
+extern void sdl_audio_step_silent(void);
+
+#define TRSESS_HEADER_BYTES 78u
 #define TRSESS_MAX_FRAMES   4000000u
 #define TRSESS_MAX_EVENTS   1000000u
 #define TRSESS_MAX_CHECKS   1000000u
@@ -63,6 +70,7 @@ void trsess_free(TRSESS* s) {
     }
     free(s->p1);
     free(s->p2);
+    free(s->misc);
     free(s->events);
     free(s->checks);
     memset(s, 0, sizeof *s);
@@ -87,25 +95,30 @@ static int grow(void** buf, uint32_t* cap, uint32_t need, size_t elem) {
     return 1;
 }
 
-int trsess_push_frame(TRSESS* s, uint32_t p1, uint32_t p2) {
-    uint32_t cap = s->frame_cap;
+int trsess_push_frame(TRSESS* s, uint32_t p1, uint32_t p2, uint32_t misc) {
+    uint32_t cap1 = s->frame_cap, cap2 = s->frame_cap, cap3 = s->frame_cap;
     void* a = s->p1;
     void* b = s->p2;
+    void* m = s->misc;
     if (s->frame_count >= TRSESS_MAX_FRAMES) {
         return 0;
     }
-    if (!grow(&a, &cap, s->frame_count + 1u, sizeof(uint32_t))) {
+    if (!grow(&a, &cap1, s->frame_count + 1u, sizeof(uint32_t))) {
         return 0;
     }
     s->p1 = (uint32_t*)a;
-    cap = s->frame_cap;
-    if (!grow(&b, &cap, s->frame_count + 1u, sizeof(uint32_t))) {
+    if (!grow(&b, &cap2, s->frame_count + 1u, sizeof(uint32_t))) {
         return 0;
     }
     s->p2 = (uint32_t*)b;
-    s->frame_cap = cap;
+    if (!grow(&m, &cap3, s->frame_count + 1u, sizeof(uint32_t))) {
+        return 0;
+    }
+    s->misc = (uint32_t*)m;
+    s->frame_cap = cap1;
     s->p1[s->frame_count] = p1;
     s->p2[s->frame_count] = p2;
+    s->misc[s->frame_count] = misc;
     s->frame_count++;
     return 1;
 }
@@ -140,8 +153,8 @@ int trsess_push_check(TRSESS* s, uint64_t hash) {
 
 int trsess_save(const TRSESS* s, const char* path) {
     uint8_t hdr[TRSESS_HEADER_BYTES];
-    uint8_t *pay1 = NULL, *pay2 = NULL, *rec = NULL;
-    uint32_t len1 = 0, len2 = 0, i;
+    uint8_t *pay1 = NULL, *pay2 = NULL, *pay3 = NULL, *rec = NULL;
+    uint32_t len1 = 0, len2 = 0, len3 = 0, i;
     FILE* f;
     int ok = 0;
 
@@ -149,9 +162,11 @@ int trsess_save(const TRSESS* s, const char* path) {
         return 0;
     }
     if (!mvc2r_encode_payload(s->p1, s->frame_count, &pay1, &len1) ||
-        !mvc2r_encode_payload(s->p2, s->frame_count, &pay2, &len2)) {
+        !mvc2r_encode_payload(s->p2, s->frame_count, &pay2, &len2) ||
+        !mvc2r_encode_payload(s->misc, s->frame_count, &pay3, &len3)) {
         free(pay1);
         free(pay2);
+        free(pay3);
         return 0;
     }
     memset(hdr, 0, sizeof hdr);
@@ -166,15 +181,18 @@ int trsess_save(const TRSESS* s, const char* path) {
     put_u32(hdr + 62, s->check_count);
     put_u32(hdr + 66, len1);
     put_u32(hdr + 70, len2);
+    put_u32(hdr + 74, len3);
     f = fopen(path, "wb");
     if (f == NULL) {
         free(pay1);
         free(pay2);
+        free(pay3);
         return 0;
     }
     ok = fwrite(hdr, 1, sizeof hdr, f) == sizeof hdr &&
          (len1 == 0 || fwrite(pay1, 1, len1, f) == len1) &&
-         (len2 == 0 || fwrite(pay2, 1, len2, f) == len2);
+         (len2 == 0 || fwrite(pay2, 1, len2, f) == len2) &&
+         (len3 == 0 || fwrite(pay3, 1, len3, f) == len3);
     for (i = 0; ok && i < s->event_count; i++) {
         uint8_t r[8];
         memset(r, 0, sizeof r);
@@ -193,16 +211,18 @@ int trsess_save(const TRSESS* s, const char* path) {
     ok = (fclose(f) == 0) && ok;
     free(pay1);
     free(pay2);
+    free(pay3);
     free(rec);
     return ok;
 }
 
 int trsess_load(TRSESS* s, const char* path) {
     uint8_t hdr[TRSESS_HEADER_BYTES];
-    uint8_t *pay1 = NULL, *pay2 = NULL, *rec = NULL;
-    uint32_t len1, len2, i;
+    uint8_t *pay1 = NULL, *pay2 = NULL, *pay3 = NULL, *rec = NULL;
+    uint32_t len1, len2, len3, i;
     uint32_t* f1 = NULL;
     uint32_t* f2 = NULL;
+    uint32_t* f3 = NULL;
     FILE* f;
     int ok = 0;
 
@@ -227,23 +247,28 @@ int trsess_load(TRSESS* s, const char* path) {
     s->check_count = get_u32(hdr + 62);
     len1 = get_u32(hdr + 66);
     len2 = get_u32(hdr + 70);
+    len3 = get_u32(hdr + 74);
     if (s->frame_count > TRSESS_MAX_FRAMES || s->event_count > TRSESS_MAX_EVENTS ||
         s->check_count > TRSESS_MAX_CHECKS || len1 > s->frame_count * 5u + 16u ||
-        len2 > s->frame_count * 5u + 16u) {
+        len2 > s->frame_count * 5u + 16u || len3 > s->frame_count * 5u + 16u) {
         goto done;
     }
     pay1 = (uint8_t*)malloc(len1 + 1u);
     pay2 = (uint8_t*)malloc(len2 + 1u);
-    if (pay1 == NULL || pay2 == NULL || fread(pay1, 1, len1, f) != len1 || fread(pay2, 1, len2, f) != len2) {
+    pay3 = (uint8_t*)malloc(len3 + 1u);
+    if (pay1 == NULL || pay2 == NULL || pay3 == NULL || fread(pay1, 1, len1, f) != len1 ||
+        fread(pay2, 1, len2, f) != len2 || fread(pay3, 1, len3, f) != len3) {
         goto done;
     }
     if (!mvc2r_decode_payload(pay1, len1, s->frame_count, &f1) ||
-        !mvc2r_decode_payload(pay2, len2, s->frame_count, &f2)) {
+        !mvc2r_decode_payload(pay2, len2, s->frame_count, &f2) ||
+        !mvc2r_decode_payload(pay3, len3, s->frame_count, &f3)) {
         goto done;
     }
     s->p1 = f1;
     s->p2 = f2;
-    f1 = f2 = NULL;
+    s->misc = f3;
+    f1 = f2 = f3 = NULL;
     s->frame_cap = s->frame_count;
     if (s->event_count > 0) {
         s->events = (TRSESS_EVENT*)malloc((size_t)s->event_count * sizeof(TRSESS_EVENT));
@@ -290,11 +315,222 @@ done:
     fclose(f);
     free(pay1);
     free(pay2);
+    free(pay3);
     free(rec);
     free(f1);
     free(f2);
+    free(f3);
     if (!ok) {
         trsess_free(s);
     }
     return ok;
+}
+
+/* ---- Recorder ---- */
+
+static TRSESS rec;
+static int rec_on;
+
+uint64_t trsess_hash(void) {
+    return savestate_hash();
+}
+
+int trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode) {
+    trsess_free(&rec);
+    trsess_init(&rec);
+    snprintf(rec.build_id, sizeof rec.build_id, "%s", build_id != NULL ? build_id : "");
+    rec.seed = seed;
+    rec.timestamp_utc = timestamp_utc;
+    rec.start_mode = start_mode;
+    rec_on = 1;
+    return 1;
+}
+
+int trsess_rec_active(void) {
+    return rec_on;
+}
+
+void trsess_rec_frame(void) {
+    const HOST_INPUT* in;
+    if (!rec_on) {
+        return;
+    }
+    in = host_input();
+    trsess_push_frame(&rec, in->player[0], in->player[1],
+                      (in->coin ? TRSESS_MISC_COIN : 0u) | (in->test ? TRSESS_MISC_TEST : 0u));
+}
+
+void trsess_rec_frame_done(void) {
+    if (rec_on && rec.frame_count > 0 && (rec.frame_count % TRSESS_CHECK_INTERVAL) == 0) {
+        trsess_push_check(&rec, trsess_hash());
+    }
+}
+
+void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b) {
+    if (!rec_on) {
+        return;
+    }
+    trsess_push_event(&rec, kind, a, b);
+    if (kind != TRSESS_EV_RESET) {      /* a request changes nothing until it runs */
+        trsess_push_check(&rec, trsess_hash());
+    }
+}
+
+int trsess_rec_finish(const char* path) {
+    int ok = 1;
+    if (!rec_on) {
+        return 0;
+    }
+    if (path != NULL) {
+        ok = trsess_save(&rec, path);
+    }
+    trsess_free(&rec);
+    rec_on = 0;
+    return ok;
+}
+
+TRSESS* trsess_rec_take(void) {
+    TRSESS* s;
+    if (!rec_on) {
+        return NULL;
+    }
+    s = (TRSESS*)malloc(sizeof *s);
+    if (s == NULL) {
+        return NULL;
+    }
+    *s = rec;
+    trsess_init(&rec);
+    rec_on = 0;
+    return s;
+}
+
+/* ---- Re-simulation ---- */
+
+static int apply_event(const TRSESS_EVENT* e) {
+    switch (e->kind) {
+    case TRSESS_EV_SAVE:
+        return training_slot_save(e->a);
+    case TRSESS_EV_LOAD:
+        return training_slot_load(e->a) == TR_LOAD_OK;
+    case TRSESS_EV_RESET:
+        training_request_reset(e->a, e->b);
+        return 1;
+    case TRSESS_EV_RUN:
+        training_run_pending_reset();
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+static int compare(const TRSESS* src, const TRSESS* got, uint32_t* first_frame) {
+    uint32_t i, n, bad = 0;
+    *first_frame = 0;
+    if (got->frame_count != src->frame_count) {
+        host_log("SESSION_RESIM frames %u != %u", got->frame_count, src->frame_count);
+        bad++;
+    }
+    if (got->event_count != src->event_count) {
+        host_log("SESSION_RESIM events %u != %u", got->event_count, src->event_count);
+        bad++;
+    }
+    n = got->event_count < src->event_count ? got->event_count : src->event_count;
+    for (i = 0; i < n; i++) {
+        if (got->events[i].frame != src->events[i].frame || got->events[i].kind != src->events[i].kind ||
+            got->events[i].a != src->events[i].a || got->events[i].b != src->events[i].b) {
+            host_log("SESSION_RESIM event %u differs (frame %u kind %u)", i, src->events[i].frame,
+                     src->events[i].kind);
+            bad++;
+            break;
+        }
+    }
+    if (got->check_count != src->check_count) {
+        host_log("SESSION_RESIM checks %u != %u", got->check_count, src->check_count);
+        bad++;
+    }
+    n = got->check_count < src->check_count ? got->check_count : src->check_count;
+    for (i = 0; i < n; i++) {
+        if (got->checks[i].frame != src->checks[i].frame || got->checks[i].hash != src->checks[i].hash) {
+            if (bad == 0 || *first_frame == 0) {
+                *first_frame = src->checks[i].frame;
+            }
+            host_log("SESSION_RESIM DESYNC at frame %u: got %016llX != expected %016llX",
+                     src->checks[i].frame, (unsigned long long)got->checks[i].hash,
+                     (unsigned long long)src->checks[i].hash);
+            bad++;
+            break;
+        }
+    }
+    return (int)bad;
+}
+
+int trsess_resim(const TRSESS* src, TRSESS* out) {
+    uint32_t f, ev = 0, first;
+    int saved_discard = rd_discard, bad;
+    TRSESS* got;
+
+    if (src == NULL || out == NULL) {
+        return -1;
+    }
+    if (!replay_boot_canonical_match(src->build_id, src->seed, src->timestamp_utc, src->start_mode)) {
+        host_log("SESSION_RESIM boot failed for %s", src->build_id);
+        return -1;
+    }
+    training_clear_slots();
+    rd_discard = 1;
+    trsess_rec_begin(src->build_id, src->seed, src->timestamp_utc, src->start_mode);
+    for (f = 0;; f++) {
+        while (ev < src->event_count && src->events[ev].frame == f) {
+            if (!apply_event(&src->events[ev])) {
+                host_log("SESSION_RESIM event %u (kind %u) did not apply at frame %u", ev, src->events[ev].kind, f);
+            }
+            ev++;
+        }
+        if (f >= src->frame_count) {
+            break;
+        }
+        {
+            HOST_INPUT in;
+            memset(&in, 0, sizeof in);
+            in.player[0] = src->p1[f];
+            in.player[1] = src->p2[f];
+            in.coin = (src->misc[f] & TRSESS_MISC_COIN) != 0;
+            in.test = (src->misc[f] & TRSESS_MISC_TEST) != 0;
+            host_set_input(&in);
+        }
+        trsess_rec_frame();
+        naomi_run_frame();
+        sdl_audio_step_silent();
+        trsess_rec_frame_done();
+    }
+    rd_discard = saved_discard;
+    got = trsess_rec_take();
+    if (got == NULL) {
+        return -1;
+    }
+    bad = compare(src, got, &first);
+    *out = *got;
+    free(got);
+    return bad;
+}
+
+int trsess_verify_cli(const char* path) {
+    TRSESS src, got;
+    int bad;
+    if (path == NULL || !trsess_load(&src, path)) {
+        host_log("SESSION_VERIFY FAIL: cannot open %s", path != NULL ? path : "(null)");
+        return 1;
+    }
+    bad = trsess_resim(&src, &got);
+    if (bad != 0) {
+        host_log("SESSION_VERIFY FAIL mismatches=%d path=%s", bad, path);
+        trsess_free(&src);
+        trsess_free(&got);
+        return 1;
+    }
+    host_log("SESSION_VERIFY PASS frames=%u events=%u checks=%u build=%s", src.frame_count, src.event_count,
+             src.check_count, src.build_id);
+    trsess_free(&src);
+    trsess_free(&got);
+    return 0;
 }

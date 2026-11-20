@@ -7,7 +7,15 @@
 #include <string.h>
 
 #include "training_rec.h"
+#include "training.h"
 #include "naomi_host.h"
+#include "naomi_input.h"
+#include "patch_dll.h"
+#include "rd.h"
+#include "replay.h"
+#include "sdl_front.h"
+
+extern void sdl_audio_step_silent(void);
 
 #define CHECK_PATH "session_check.tmp.mvc2t"
 
@@ -27,7 +35,7 @@ static void build_sample(TRSESS* s) {
     for (i = 0; i < 3000u; i++) {
         uint32_t a = (i / 40u) % 7u == 0 ? 0u : (i * 2654435761u);
         uint32_t b = (i % 250u) < 100u ? 0xFFFFFFFFu : (i & 0x3FFu);
-        trsess_push_frame(s, a, b);
+        trsess_push_frame(s, a, b, i % 97u == 0 ? TRSESS_MISC_COIN | TRSESS_MISC_TEST : 0u);
         if (i == 100u) {
             trsess_push_event(s, TRSESS_EV_SAVE, 0, 0);
         }
@@ -53,7 +61,8 @@ static int same(const TRSESS* a, const TRSESS* b) {
         return 0;
     }
     if (a->frame_count > 0 && (memcmp(a->p1, b->p1, a->frame_count * 4u) != 0 ||
-                               memcmp(a->p2, b->p2, a->frame_count * 4u) != 0)) {
+                               memcmp(a->p2, b->p2, a->frame_count * 4u) != 0 ||
+                               memcmp(a->misc, b->misc, a->frame_count * 4u) != 0)) {
         return 0;
     }
     for (i = 0; i < a->event_count; i++) {
@@ -117,7 +126,7 @@ static int check_reject(void) {
     long size;
     FILE* f;
     size_t cut;
-    static const size_t cuts[] = { 0, 5, 40, 73, 74, 90, 200, 0 };
+    static const size_t cuts[] = { 0, 5, 40, 77, 78, 90, 200, 0 };
     size_t i;
 
     build_sample(&a);
@@ -172,8 +181,147 @@ static int check_reject(void) {
     return 1;
 }
 
+/* one pass of the main loop's training branch, as it runs with the gate open */
+static void live_frame(uint32_t p1, uint32_t p2) {
+    HOST_INPUT in;
+    memset(&in, 0, sizeof in);
+    in.player[0] = p1;
+    in.player[1] = p2;
+    host_set_input(&in);
+    training_tick();
+    training_run_pending_reset();
+    trsess_rec_frame();
+    naomi_run_frame();
+    sdl_audio_step_silent();
+    trsess_rec_frame_done();
+}
+
+static void run_frames(int n, int seed) {
+    int i;
+    for (i = 0; i < n; i++) {
+        int t = (i + seed) % 90;
+        uint32_t p1 = t < 20 ? JVS_RIGHT : (t < 24 ? JVS_B1 : (t < 50 ? JVS_LEFT : (t < 56 ? (JVS_DOWN | JVS_B4) : 0u)));
+        uint32_t p2 = t < 30 ? 0u : (t < 36 ? JVS_B2 : (t < 60 ? JVS_RIGHT : 0u));
+        live_frame(p1, p2);
+    }
+}
+
+static int count_kind(const TRSESS* s, uint8_t kind) {
+    uint32_t i;
+    int n = 0;
+    for (i = 0; i < s->event_count; i++) {
+        n += s->events[i].kind == kind;
+    }
+    return n;
+}
+
+/* records a scripted session through the real key and reset paths */
+static int record_script(TRSESS* out) {
+    const MVC2_TRAINING_API* api;
+    TRSESS* got;
+    int f, i;
+
+    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
+        return fail("record", "canonical boot failed");
+    }
+    api = training_api();       /* the booted program's, which a patch boot replaces */
+    training_clear_slots();
+    rd_discard = 1;
+    trsess_rec_begin(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT);
+    for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
+        live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    if (api->state() != MVC2_TRAINING_FIGHT) {
+        trsess_rec_finish(NULL);
+        return fail("record", "never reached the fight");
+    }
+    run_frames(120, 0);
+    training_key(SDL_SCANCODE_INSERT, 0);       /* save slot 1 */
+    run_frames(90, 7);
+    training_key(SDL_SCANCODE_HOME, 0);         /* load it */
+    run_frames(60, 3);
+    training_key(SDL_SCANCODE_DELETE, JVS_LEFT);
+    run_frames(60, 11);
+    training_key(SDL_SCANCODE_PAGEDOWN, 0);
+    training_key(SDL_SCANCODE_INSERT, 0);       /* save slot 2 */
+    run_frames(40, 5);
+    training_key(SDL_SCANCODE_DELETE, JVS_RIGHT);
+    for (i = 0; i < 20; i++) {                  /* the hold-to-swap request, 15 ticks later (one is skipped while the reset runs) */
+        training_note_held(1);
+        live_frame(0u, 0u);
+    }
+    run_frames(100, 2);
+    training_key(SDL_SCANCODE_HOME, 0);         /* load slot 2 */
+    run_frames(130, 9);
+    got = trsess_rec_take();
+    if (got == NULL) {
+        return fail("record", "no session");
+    }
+    *out = *got;
+    free(got);
+    return 1;
+}
+
+static int check_resim(void) {
+    TRSESS a, loaded, got;
+    int bad;
+
+    if (!record_script(&a)) {
+        return 0;
+    }
+    if (count_kind(&a, TRSESS_EV_SAVE) != 2 || count_kind(&a, TRSESS_EV_LOAD) != 2 ||
+        count_kind(&a, TRSESS_EV_RESET) < 3 || count_kind(&a, TRSESS_EV_RUN) < 3) {
+        host_log("SESSION_CHECK events: save=%d load=%d reset=%d run=%d frames=%u", count_kind(&a, TRSESS_EV_SAVE),
+                 count_kind(&a, TRSESS_EV_LOAD), count_kind(&a, TRSESS_EV_RESET), count_kind(&a, TRSESS_EV_RUN),
+                 a.frame_count);
+        trsess_free(&a);
+        return fail("resim", "the script did not produce the expected events");
+    }
+    bad = trsess_resim(&a, &got);
+    if (bad != 0) {
+        trsess_free(&a);
+        trsess_free(&got);
+        return fail("resim", "re-simulation does not match");
+    }
+    trsess_free(&got);
+    /* through a file */
+    if (!trsess_save(&a, CHECK_PATH) || !trsess_load(&loaded, CHECK_PATH)) {
+        trsess_free(&a);
+        return fail("resim", "file round trip failed");
+    }
+    bad = trsess_resim(&loaded, &got);
+    trsess_free(&got);
+    if (bad != 0) {
+        trsess_free(&a);
+        trsess_free(&loaded);
+        return fail("resim", "re-simulation of the loaded file does not match");
+    }
+    host_log("SESSION_CHECK PASS resim frames=%u events=%u checks=%u", a.frame_count, a.event_count, a.check_count);
+    /* one changed input must be caught */
+    loaded.p1[loaded.frame_count - 110u] = JVS_RIGHT | JVS_B3 | JVS_B6;
+    loaded.p2[loaded.frame_count - 110u] = JVS_LEFT | JVS_B1;
+    bad = trsess_resim(&loaded, &got);
+    trsess_free(&got);
+    trsess_free(&a);
+    trsess_free(&loaded);
+    if (bad <= 0) {
+        return fail("diverge", "a changed input was not detected");
+    }
+    remove(CHECK_PATH);
+    host_log("SESSION_CHECK PASS diverge");
+    return 1;
+}
+
 int trsess_run_check_cli(void) {
+    const HOST_PROGRAM* prog = board_program();
     if (!check_roundtrip() || !check_reject()) {
+        return 1;
+    }
+    if (prog == NULL || prog->training == NULL || prog->match == NULL) {
+        host_log("SESSION_CHECK FAIL: no training bridge (run with the Dreamcast version)");
+        return 1;
+    }
+    if (!check_resim()) {
         return 1;
     }
     host_log("SESSION_CHECK PASS all");
