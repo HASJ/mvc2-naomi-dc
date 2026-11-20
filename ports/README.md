@@ -112,6 +112,10 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   tick `tick`;
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--input-check` runs the headless input and controls-screen self-test;
+- a `--training` session is recorded from its canonical boot (through the patch DLL) to `replays/training/<date_time>/session.mvc2t`:
+  the inputs the game read, the slot saves and loads, the resets, and a checksum every 60 frames and after each event;
+  `--session-verify FILE` re-simulates one and reports `SESSION_VERIFY PASS` or the first desync; `--session-check`
+  runs the headless self-test of the file format, the recorder and the re-simulation;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks.

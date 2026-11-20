@@ -283,6 +283,21 @@
         }
       ],
       "verified_at": "2026-11-20T12:00:00Z"
+    },
+    {
+      "id": "training-session-recording",
+      "text": "A --training run is recorded from its canonical boot to replays/training/<date_time>/session.mvc2t (ports/port/training/training_rec.c). The boot must go through replay_boot_canonical_match(patch_dll_active_id(),...): a boot with no patch id runs the static program, while re-simulation loads the patch DLL, and their game state differs. Session checksums hash only ram, data, bss and coro, because the renderer and audio parts of savestate_hash differ between a drawn run and a headless re-simulation. Events: SAVE, LOAD, RESET (a request_reset call) and RUN (a pending reset ran). --session-verify FILE re-simulates a file; --session-check is the self-test. New value options must be listed in ports/port/sdl/start.c or the value is read as the disc folder.",
+      "sources": [
+        {
+          "path": "ports/port/training/training_rec.c"
+        },
+        {
+          "path": "ports/port/sdl/start.c"
+        },
+        {
+          "path": "docs/superpowers/plans/2026-11-20-v0.6-session-recording.md"
+        }
+      ]
     }
   ]
 }

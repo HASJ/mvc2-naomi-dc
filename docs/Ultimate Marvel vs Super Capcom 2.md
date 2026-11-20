@@ -145,7 +145,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Pad position reset: Start + `4`/`6`/`2`, no repeat; Start alone still pauses, on release
   - [x] 16 slots
   - [] Load a save state from any replay frame (moved to session recording: replays run on a patch DLL)
-- [] Session recording
+- [/] Session recording
+  - [x] Stage 1: a `--training` session is recorded (inputs, save, load and reset events, checksums) and re-simulates exactly: [plan](superpowers/plans/2026-11-20-v0.6-session-recording.md)
   - [] Every training session is recorded, with chapter marks about every minute when both point characters are idle
   - [] Notes hotkey: bookmark, screenshot and a line of text, also written to a notes file
   - [] Build archive: old sessions play back on the build that recorded them
