@@ -450,22 +450,7 @@ static uint32_t rec_last_mark;     /* the frame of the last chapter mark */
    game coroutine's stack holds the port's own frames (the yield goes through host code), which change with every
    build of the exe; neither is in it */
 uint64_t trsess_hash(void) {
-    SAVESTATE_HASHES d;
-    uint64_t h = 1469598103934665603ull;
-    int i;
-    savestate_hash_detail(&d);
-    {
-        uint64_t v[3];
-        v[0] = d.ram;
-        v[1] = d.data;
-        v[2] = d.bss;
-        for (i = 0; i < 3; i++) {
-            h ^= v[i];
-            h *= 1099511628211ull;
-            h ^= h >> 29;
-        }
-    }
-    return h;
+    return savestate_game_hash();
 }
 
 uint64_t trsess_dll_hash(void) {

@@ -770,6 +770,26 @@ void savestate_hash_detail(SAVESTATE_HASHES* out) {
     out->total = h;
 }
 
+uint64_t savestate_game_hash_of(const SAVESTATE_HASHES* d) {
+    uint64_t v[3], h = 1469598103934665603ull;
+    int i;
+    v[0] = d->ram;
+    v[1] = d->data;
+    v[2] = d->bss;
+    for (i = 0; i < 3; i++) {
+        h ^= v[i];
+        h *= 1099511628211ull;
+        h ^= h >> 29;
+    }
+    return h;
+}
+
+uint64_t savestate_game_hash(void) {
+    SAVESTATE_HASHES d;
+    savestate_hash_detail(&d);
+    return savestate_game_hash_of(&d);
+}
+
 uint64_t savestate_hash(void) {
     SAVESTATE_HASHES d;
     savestate_hash_detail(&d);

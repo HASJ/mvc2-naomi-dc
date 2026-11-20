@@ -104,7 +104,7 @@ int mvc2r_push_frame(MVC2R_FILE* r, uint16_t p1, uint16_t p2, const uint64_t* op
             r->checksums = nc;
             r->checksum_cap = ccap;
         }
-        r->checksums[r->hdr.checksum_count++] = opt_checksum != NULL ? *opt_checksum : savestate_hash();
+        r->checksums[r->hdr.checksum_count++] = opt_checksum != NULL ? *opt_checksum : savestate_game_hash();
     }
     return 1;
 }
@@ -599,7 +599,7 @@ void replay_rec_push_frame(uint16_t p1, uint16_t p2, uint64_t state_hash) {
     if (!rec_active) return;
     next_idx = rec_file.hdr.duration_frames + 1u;
     if (rec_file.hdr.checksum_interval > 0 && (next_idx % rec_file.hdr.checksum_interval) == 0) {
-        uint64_t h = state_hash != 0 ? state_hash : savestate_hash();
+        uint64_t h = state_hash != 0 ? state_hash : savestate_game_hash();
         mvc2r_push_frame(&rec_file, p1, p2, &h);
     } else {
         mvc2r_push_frame(&rec_file, p1, p2, NULL);
@@ -694,7 +694,7 @@ static void set_marks(const MVC2R_FILE* r) {
 }
 
 /* the check interval comes from the file, so the source is filled in when one opens */
-static PB_SOURCE replay_src = { "REPLAY", REPLAY_KEYFRAME_INTERVAL, REPLAY_CHECKSUM_INTERVAL, savestate_hash, NULL,
+static PB_SOURCE replay_src = { "REPLAY", REPLAY_KEYFRAME_INTERVAL, REPLAY_CHECKSUM_INTERVAL, savestate_game_hash, NULL,
                                 replay_on_desync, replay_on_close };
 
 /* a .mvc2r as the engine's log: the packed words unpacked as the game reads them, a check per interval */

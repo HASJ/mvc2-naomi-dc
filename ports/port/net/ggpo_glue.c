@@ -63,6 +63,7 @@ static struct {
     /* Ring indexed by frame & (HASH_RING - 1) storing 64-bit savestate_hash at multiples of 60 */
     uint32_t h_frame[HASH_RING];
     uint64_t h_val[HASH_RING];
+    uint64_t h_game[HASH_RING];     /* savestate_game_hash of the same frame: what a replay records */
     SAVESTATE_HASHES h_detail[HASH_RING];
 
     /* Peer checksum ring awaiting comparison (in case packet arrives out-of-order/before confirm) */
@@ -118,6 +119,15 @@ static void record_60f_hash(int frame) {
     savestate_hash_detail(&gg.h_detail[slot]);
     gg.h_frame[slot] = (uint32_t)frame;
     gg.h_val[slot] = gg.h_detail[slot].total;
+    gg.h_game[slot] = savestate_game_hash_of(&gg.h_detail[slot]);
+}
+
+static uint64_t lookup_60f_game_hash(int frame) {
+    uint32_t slot = ((uint32_t)frame / REPLAY_CHECKSUM_INTERVAL) & (HASH_RING - 1u);
+    if (gg.h_frame[slot] != (uint32_t)frame) {
+        record_60f_hash(frame);
+    }
+    return gg.h_game[slot];
 }
 
 static uint64_t lookup_60f_hash(int frame) {
@@ -325,7 +335,7 @@ static void __cdecl on_confirmed_frame(int frame, const void* inputs, int input_
             net_transport_send_checksum(next_idx, h64);
         }
         if (gg.rec_enabled) {
-            replay_rec_push_frame(p1, p2, h64);
+            replay_rec_push_frame(p1, p2, lookup_60f_game_hash((int)next_idx));
         }
     } else if (gg.rec_enabled) {
         replay_rec_push_frame(p1, p2, 0ULL);
