@@ -24,23 +24,46 @@ Asked for on 2026-11-20. Decisions the author made:
 
 ## Stage A: when a match was played, and sets
 
-- [ ] Header `played_at` (u32, UTC seconds, offset 210): the wall clock when recording starts. 0 in old files.
-- [ ] The local replay list sorts by `played_at` and groups sets: same two player ids in either order, the next match
+- [x] Header `played_at` (u32, UTC seconds, offset 210): the wall clock when recording starts. 0 in old files.
+- [x] The local replay list sorts by `played_at` and groups sets: same two player ids in either order, the next match
   starting less than 30 minutes after the previous one ended (`played_at + duration / 60`). Old files (no date) are
   not grouped.
-- [ ] Check: a `--replay-sets-check` (or a case of an existing check) builds headers with the example's times and
+- [x] Check: a `--replay-sets-check` (or a case of an existing check) builds headers with the example's times and
   expects two sets of 10 and 5.
 
 ## Stage B: match chapters and KO subchapters
 
-- [ ] Bridge: `MVC2_MATCH_INFO` gains `p1_ko[3]` and `p2_ko[3]`, filled from `ko_flag`; the host clears the struct
+- [x] Bridge: `MVC2_MATCH_INFO` gains `p1_ko[3]` and `p2_ko[3]`, filled from `ko_flag`; the host clears the struct
   before every call, so an older patch reports no KOs.
-- [ ] Recorder: a chapter where `in_fight` rises (the match), a subchapter where a KO flag rises (side, slot,
+- [x] Recorder: a chapter where `in_fight` rises (the match), a subchapter where a KO flag rises (side, slot,
   character). Written after the checksums as a tagged section; read back by `mvc2r_load`.
-- [ ] Playback: the replay session gets the chapter list the training sessions have, with KOs under their match. The
+- [x] Playback: the replay session gets the chapter list the training sessions have, with KOs under their match. The
   list, its keys and its drawing move out of `training_play.c` into code both use.
-- [ ] Checks: a recorded headless match with a KO has the chapter and the subchapter at the frames the bridge
+- [/] Checks: a recorded headless match with a KO has the chapter and the subchapter at the frames the bridge
   reported; the section round-trips; an old file loads with none; `--replay-verify` and `--takeover-test` pass.
+
+## Results (2026-11-20)
+
+- `--replay-sets-check`: the author's example (10 matches in 30 minutes, 5 more four hours later, sides swapping,
+  another pair in between, an undated file) gives the expected sets, and the gap counts from the end of a match.
+- The match bridge's `in_select`, `in_fight` and `match_over` used scene 0; on the Dreamcast the select is scene 1
+  and the fight scene 2 (found by logging `scene_no` and `task_no`). They never fired, so replay headers never got
+  their teams or winner. Fixed; a recorded match now has its teams.
+- `--replay-chapter-check`: the recorder fed by hand (a KO a rollback undoes, a KO that moves, the next match's reset)
+  gives the expected chapters through a file; a file without the section loads with none; a real recorded match has
+  its fight chapter (frame 926). No real KO was seen: the scripted match never KOs a character, so the KO flag from
+  the bridge is checked only by reading the code.
+- The chapter list is one module (`net/playback_marks.c`) for replays (MATCHES AND KOS) and sessions (CHAPTERS AND
+  NOTES).
+
+## Found on the way: recorded hashes are not portable across builds of the exe
+
+- Every training session recorded before today's later changes desyncs at its first check on the current exe,
+  with the same patch DLL. A bisect in a worktree put it on `886eea1`, which only grew the exe.
+- At frame 60 the game's RAM and `.data` hash the same on both exes; the DLL's `.bss` differs in 6 words and the
+  saved coroutine state in 4, every one a pointer into the host exe's image, all moved by 0x1000 (the exe grew a
+  page). The game is the same; the hash is not.
+- The same holds for `.mvc2r` replays and netplay's checks between two different exes.
 
 ## Stage C: one file per match (to design with the author)
 
