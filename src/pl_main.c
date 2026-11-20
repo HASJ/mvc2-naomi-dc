@@ -249,6 +249,7 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 	pl_wait_com_ck( pl_w ) ;
 	if( pl_w->delay_flag ) pl_delay_hyper_ck( pl_w ) ;
 	if( pl_w->unk_23f ) pl_w->unk_23f -- ;
+	pl_hop_cool_ck( pl_w ) ;
 	if( pl_w->target_w->fly_screen_flag ) pl_stage_end_ck( pl_w ) ;
 	if( pl_w->change_req ) return ;
 	pl_w->pl_tbl[TBL_MAIN]( pl_w ) ;

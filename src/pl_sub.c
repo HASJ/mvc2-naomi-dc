@@ -308,6 +308,7 @@ static void pl_work_set( PLAYER_WORK *pl_w )
 		*pl_w->gauge_level = 1 ;
 	}
 	pl_w->gauge_no = 0 ;
+	pl_w->hop_cool_cnt = 0 ;
 	em_round_init( pl_w ) ;
 	pl_work_init( pl_w ) ;
 }
@@ -841,8 +842,8 @@ static void hop_trace( PLAYER_WORK *pl_w )
 
 	if( on < 0 ) on = host_env_on( "MVC2_HOP_TRACE" ) ;
 	if( !on || pl_w->team_no || pl_w->pl_no != 0 ) return ;
-	host_log( "HOPTRACE n=%u f=%u pl=%02x act=%d sj=%d y=%.2f sx=%.3f sy=%.3f cnt=%d", seq ++, host_frame(), pl_w->pl_type, pl_w->act_st, pl_w->sjump_flag,
-		pl_w->pos.y - pl_w->ground_y, pl_w->spd.x, pl_w->spd.y, pl_w->hop_stop_cnt ) ;
+	host_log( "HOPTRACE n=%u f=%u pl=%02x act=%d sj=%d y=%.2f sx=%.3f sy=%.3f cnt=%d cool=%d", seq ++, host_frame(), pl_w->pl_type, pl_w->act_st, pl_w->sjump_flag,
+		pl_w->pos.y - pl_w->ground_y, pl_w->spd.x, pl_w->spd.y, pl_w->hop_stop_cnt, pl_w->hop_cool_cnt ) ;
 }
 #endif
 
@@ -901,6 +902,26 @@ void pl_jump_move( PLAYER_WORK *pl_w )
 #define HOP_PENDING		0x80
 #define HOP_MIN_RISE	60.0f
 
+/****************************************************************/
+/*			Super Hop cooldown: a hop that starts its stop		*/
+/*			sets HOP_COOL_WAIT. The fighter's first frame on	*/
+/*			the ground turns that into HOP_COOL_FRAMES (2 s),	*/
+/*			which then counts down whether or not the fighter	*/
+/*			stays grounded. No new hop starts until it is 0.	*/
+/*			A tag-in and a new round clear it					*/
+/****************************************************************/
+#define HOP_COOL_FRAMES	120
+#define HOP_COOL_WAIT	0xFF
+
+void pl_hop_cool_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->hop_cool_cnt == HOP_COOL_WAIT ){
+		if( pl_w->pos.y <= pl_w->ground_y ) pl_w->hop_cool_cnt = HOP_COOL_FRAMES ;
+	} else if( pl_w->hop_cool_cnt ){
+		pl_w->hop_cool_cnt -- ;
+	}
+}
+
 void pl_hop_ck( PLAYER_WORK *pl_w )
 {
 	if( !pl_w->sjump_flag || pl_w->cpu_flag ) return ;
@@ -909,12 +930,13 @@ void pl_hop_ck( PLAYER_WORK *pl_w )
 		return ;
 	}
 	if( !pl_w->hop_stop_cnt ){
-		if( !( pl_w->pl_sw_new & KEY_DOWN ) ) return ;
+		if( pl_w->hop_cool_cnt || !( pl_w->pl_sw_new & KEY_DOWN ) ) return ;
 		pl_w->hop_stop_cnt = HOP_PENDING ;
 	}
 	if( pl_w->hop_stop_cnt == HOP_PENDING ){
 		if( pl_w->pos.y - pl_w->ground_y < HOP_MIN_RISE ) return ;
 		pl_w->hop_stop_cnt = HOP_STOP_FRAMES ;
+		pl_w->hop_cool_cnt = HOP_COOL_WAIT ;
 	}
 	pl_w->spd.y *= ( Float )( pl_w->hop_stop_cnt - 1 ) / ( Float )pl_w->hop_stop_cnt ;
 	pl_w->hop_stop_cnt -- ;
