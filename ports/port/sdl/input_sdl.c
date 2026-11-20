@@ -20,6 +20,8 @@ const INPUT_ACTION input_actions[ACTIONS] = {
 };
 
 BINDING bindings[2][ACTIONS][MAX_BINDINGS];
+BINDING extra_bindings[2][INPUT_EXTRAS][MAX_BINDINGS];
+int extra_action[2][INPUT_EXTRAS];
 
 static SDL_Gamepad* pads[2];
 
@@ -27,7 +29,6 @@ static SDL_Gamepad* pads[2];
 #define BUTTON(b) { BIND_BUTTON, SDL_GAMEPAD_BUTTON_##b, 0 }
 #define AXIS(a, dir) { BIND_AXIS, SDL_GAMEPAD_AXIS_##a, dir }
 
-/* shoulders and triggers last, so an arcade stick's two rows match the cabinet's */
 static const BINDING pad_defaults[ACTIONS][4] = {
     { BUTTON(DPAD_UP), AXIS(LEFTY, -1) },
     { BUTTON(DPAD_DOWN), AXIS(LEFTY, 1) },
@@ -35,12 +36,12 @@ static const BINDING pad_defaults[ACTIONS][4] = {
     { BUTTON(DPAD_RIGHT), AXIS(LEFTX, 1) },
     { BUTTON(WEST) },
     { BUTTON(NORTH) },
-    { BUTTON(RIGHT_SHOULDER), BUTTON(LEFT_SHOULDER) },
+    { { BIND_NONE } },
     { BUTTON(SOUTH) },
     { BUTTON(EAST) },
-    { AXIS(RIGHT_TRIGGER, 1), AXIS(LEFT_TRIGGER, 1) },
+    { { BIND_NONE } },
     { BUTTON(START) },
-    { BUTTON(BACK) },
+    { { BIND_NONE } },
     { { BIND_NONE } },
     { { BIND_NONE } },
 };
@@ -48,6 +49,22 @@ static const BINDING pad_defaults[ACTIONS][4] = {
 static const BINDING key_defaults[2][ACTIONS] = {
     { KEY(UP), KEY(DOWN), KEY(LEFT), KEY(RIGHT), KEY(A), KEY(S), KEY(D), KEY(Z), KEY(X), KEY(C), KEY(1), KEY(5), KEY(F), KEY(V) },
     { KEY(I), KEY(K), KEY(J), KEY(L), KEY(R), KEY(T), KEY(Y), KEY(B), KEY(G), KEY(H), KEY(2), { BIND_NONE }, { BIND_NONE }, { BIND_NONE } },
+};
+
+static const BINDING extra_pad_defaults[INPUT_EXTRAS] = {
+    BUTTON(LEFT_SHOULDER), BUTTON(RIGHT_SHOULDER),
+    AXIS(LEFT_TRIGGER, 1), AXIS(RIGHT_TRIGGER, 1),
+    BUTTON(LEFT_STICK), BUTTON(RIGHT_STICK),
+    BUTTON(BACK),
+};
+
+static const BINDING extra_key_defaults[2][INPUT_EXTRAS] = {
+    { KEY(Q), KEY(W), KEY(E), KEY(3), KEY(4), KEY(6), KEY(7) },
+    { { BIND_NONE }, { BIND_NONE }, { BIND_NONE }, { BIND_NONE }, { BIND_NONE }, { BIND_NONE }, { BIND_NONE } },
+};
+
+static const int extra_action_defaults[INPUT_EXTRAS] = {
+    XA_A1, XA_A1, XA_A2, XA_A2, XA_NONE, XA_NONE, XA_COIN,
 };
 
 void input_defaults(int pl, int action) {
@@ -61,11 +78,26 @@ void input_defaults(int pl, int action) {
     }
 }
 
+void input_extra_defaults(int pl, int slot) {
+    int n = 0;
+    memset(extra_bindings[pl][slot], 0, sizeof extra_bindings[pl][slot]);
+    if (extra_key_defaults[pl][slot].type != BIND_NONE) {
+        extra_bindings[pl][slot][n++] = extra_key_defaults[pl][slot];
+    }
+    if (extra_pad_defaults[slot].type != BIND_NONE && n < MAX_BINDINGS) {
+        extra_bindings[pl][slot][n++] = extra_pad_defaults[slot];
+    }
+    extra_action[pl][slot] = extra_action_defaults[slot];
+}
+
 void input_init(void) {
-    int pl, a;
+    int pl, a, s;
     for (pl = 0; pl < 2; pl++) {
         for (a = 0; a < ACTIONS; a++) {
             input_defaults(pl, a);
+        }
+        for (s = 0; s < INPUT_EXTRAS; s++) {
+            input_extra_defaults(pl, s);
         }
     }
     /* layouts SDL lacks */
@@ -120,86 +152,186 @@ static int binding_parse(const char* s, size_t n, BINDING* b) {
     return b->code != SDL_GAMEPAD_BUTTON_INVALID;
 }
 
+static int binding_equal(const BINDING* a, const BINDING* b) {
+    return a->type == b->type && a->code == b->code && a->dir == b->dir;
+}
+
+static void parse_binding_list(const char* v, BINDING row[MAX_BINDINGS]) {
+    int n = 0;
+    memset(row, 0, sizeof(BINDING) * MAX_BINDINGS);
+    /* split at ", " before key: or pad:, since a key's name can hold either */
+    while (*v != 0 && n < MAX_BINDINGS) {
+        const char* end = v;
+        while ((end = strstr(end + 1, ", ")) != NULL && strncmp(end + 2, "key:", 4) != 0 &&
+               strncmp(end + 2, "pad:", 4) != 0) {
+        }
+        if (end == NULL) {
+            end = v + strlen(v);
+        }
+        if (binding_parse(v, (size_t)(end - v), &row[n])) {
+            n++;
+        } else {
+            memset(&row[n], 0, sizeof row[n]);
+        }
+        v = *end != 0 ? end + 2 : end;
+    }
+}
+
+static void format_binding_list(const BINDING row[MAX_BINDINGS], char* buf, size_t size) {
+    int i;
+    size_t len = 0;
+    buf[0] = 0;
+    for (i = 0; i < MAX_BINDINGS && row[i].type != BIND_NONE; i++) {
+        char one[40];
+        binding_name(&row[i], one, sizeof one);
+        if (len < size) {
+            int n = snprintf(buf + len, size - len, "%s%s", i > 0 ? ", " : "", one);
+            if (n > 0) {
+                len += (size_t)n;
+            }
+        }
+    }
+    if (i == 0) {
+        snprintf(buf, size, "none");
+    }
+}
+
 static void setting_name(int pl, int action, char* buf, size_t size) {
     snprintf(buf, size, "p%d %s", pl + 1, input_actions[action].name);
 }
 
+static void extra_setting_name(int pl, int slot, const char* suffix, char* buf, size_t size) {
+    snprintf(buf, size, "p%d %s%s", pl + 1, extra_slot_names[slot], suffix);
+}
+
+static void strip_from_row(BINDING row[MAX_BINDINGS], const BINDING* b, int drop_device, int pad) {
+    int i, j;
+    for (i = j = 0; i < MAX_BINDINGS && row[i].type != BIND_NONE; i++) {
+        const BINDING* o = &row[i];
+        if (!binding_equal(o, b) && !(drop_device && (o->type != BIND_KEY) == pad)) {
+            row[j++] = *o;
+        }
+    }
+    for (; j < MAX_BINDINGS; j++) {
+        memset(&row[j], 0, sizeof row[j]);
+    }
+}
+
+static void apply_binding(int pl, BINDING target[MAX_BINDINGS], const BINDING* b) {
+    int a, s, i;
+    int pad = b->type != BIND_KEY;
+    for (a = 0; a < ACTIONS; a++) {
+        strip_from_row(bindings[pl][a], b, bindings[pl][a] == target, pad);
+    }
+    for (s = 0; s < INPUT_EXTRAS; s++) {
+        strip_from_row(extra_bindings[pl][s], b, extra_bindings[pl][s] == target, pad);
+    }
+    for (i = 0; i < MAX_BINDINGS - 1 && target[i].type != BIND_NONE; i++) {
+    }
+    target[i] = *b;
+}
+
+void input_extras_dedupe(int pl, const int has_line[INPUT_EXTRAS]) {
+    int s, a, i;
+    for (s = 0; s < INPUT_EXTRAS; s++) {
+        if (has_line != NULL && has_line[s]) {
+            continue;
+        }
+        for (a = 0; a < ACTIONS; a++) {
+            for (i = 0; i < MAX_BINDINGS && bindings[pl][a][i].type != BIND_NONE; i++) {
+                strip_from_row(extra_bindings[pl][s], &bindings[pl][a][i], 0, 0);
+            }
+        }
+    }
+}
+
 void input_load(void) {
-    int pl, a;
+    int pl, a, s;
     for (pl = 0; pl < 2; pl++) {
+        int has_line[INPUT_EXTRAS] = { 0 };
         for (a = 0; a < ACTIONS; a++) {
             char key[32];
             const char* v;
-            int n = 0;
             setting_name(pl, a, key, sizeof key);
             v = config_get(key);
-            if (v == NULL) {
-                continue;
-            }
-            memset(bindings[pl][a], 0, sizeof bindings[pl][a]);
-            /* split at ", " before key: or pad:, since a key's name can hold either */
-            while (*v != 0 && n < MAX_BINDINGS) {
-                const char* end = v;
-                while ((end = strstr(end + 1, ", ")) != NULL && strncmp(end + 2, "key:", 4) != 0 &&
-                       strncmp(end + 2, "pad:", 4) != 0) {
-                }
-                if (end == NULL) {
-                    end = v + strlen(v);
-                }
-                if (binding_parse(v, end - v, &bindings[pl][a][n])) {
-                    n++;
-                } else {
-                    memset(&bindings[pl][a][n], 0, sizeof bindings[pl][a][n]);
-                }
-                v = *end != 0 ? end + 2 : end;
+            if (v != NULL) {
+                parse_binding_list(v, bindings[pl][a]);
             }
         }
+        for (s = 0; s < INPUT_EXTRAS; s++) {
+            char key[32];
+            const char* v;
+            extra_setting_name(pl, s, "", key, sizeof key);
+            v = config_get(key);
+            if (v != NULL) {
+                has_line[s] = 1;
+                parse_binding_list(v, extra_bindings[pl][s]);
+            }
+            extra_setting_name(pl, s, " action", key, sizeof key);
+            v = config_get(key);
+            if (v != NULL) {
+                int act = extra_action_find(v);
+                if (act >= 0) {
+                    extra_action[pl][s] = act;
+                }
+            }
+        }
+        input_extras_dedupe(pl, has_line);
     }
 }
 
 /* those changed, and those mvc2.cfg has already */
 void input_save(int pl) {
-    int a, i;
+    int a, s, same;
     for (a = 0; a < ACTIONS; a++) {
-        char key[32], value[MAX_BINDINGS * 40], one[40];
+        char key[32], value[MAX_BINDINGS * 48];
         BINDING now[MAX_BINDINGS];
-        size_t len = 0;
         setting_name(pl, a, key, sizeof key);
         memcpy(now, bindings[pl][a], sizeof now);
         input_defaults(pl, a);
-        i = memcmp(now, bindings[pl][a], sizeof now) == 0;
+        same = memcmp(now, bindings[pl][a], sizeof now) == 0;
         memcpy(bindings[pl][a], now, sizeof now);
-        if (i && config_get(key) == NULL) {
+        if (same && config_get(key) == NULL) {
             continue;
         }
-        value[0] = 0;
-        for (i = 0; i < MAX_BINDINGS && bindings[pl][a][i].type != BIND_NONE; i++) {
-            len += snprintf(value + len, sizeof value - len, "%s%s", i > 0 ? ", " : "",
-                            binding_name(&bindings[pl][a][i], one, sizeof one));
+        format_binding_list(bindings[pl][a], value, sizeof value);
+        config_set(key, value);
+    }
+    for (s = 0; s < INPUT_EXTRAS; s++) {
+        char key[32], value[MAX_BINDINGS * 48];
+        BINDING now_b[MAX_BINDINGS];
+        int now_a, same_b, same_a;
+        memcpy(now_b, extra_bindings[pl][s], sizeof now_b);
+        now_a = extra_action[pl][s];
+        input_extra_defaults(pl, s);
+        same_b = memcmp(now_b, extra_bindings[pl][s], sizeof now_b) == 0;
+        same_a = now_a == extra_action[pl][s];
+        memcpy(extra_bindings[pl][s], now_b, sizeof now_b);
+        extra_action[pl][s] = now_a;
+
+        extra_setting_name(pl, s, "", key, sizeof key);
+        if (!same_b || config_get(key) != NULL) {
+            format_binding_list(extra_bindings[pl][s], value, sizeof value);
+            config_set(key, value);
         }
-        config_set(key, i > 0 ? value : "none");
+        extra_setting_name(pl, s, " action", key, sizeof key);
+        if (!same_a || config_get(key) != NULL) {
+            int act = extra_action[pl][s];
+            if (act < 0 || act >= XA_COUNT) {
+                act = XA_NONE;
+            }
+            config_set(key, extra_actions[act].name);
+        }
     }
 }
 
 /* a key replaces the action's keys, a button or axis its controller's */
 void input_set(int pl, int action, const BINDING* b) {
-    int a, i, j;
-    int pad = b->type != BIND_KEY;
-    for (a = 0; a < ACTIONS; a++) {
-        for (i = j = 0; i < MAX_BINDINGS && bindings[pl][a][i].type != BIND_NONE; i++) {
-            const BINDING* o = &bindings[pl][a][i];
-            int same = o->type == b->type && o->code == b->code && o->dir == b->dir;
-            if (!same && !(a == action && (o->type != BIND_KEY) == pad)) {
-                bindings[pl][a][j++] = *o;
-            }
-        }
-        for (; j < MAX_BINDINGS; j++) {
-            memset(&bindings[pl][a][j], 0, sizeof bindings[pl][a][j]);
-        }
-    }
-    for (i = 0; i < MAX_BINDINGS - 1 && bindings[pl][action][i].type != BIND_NONE; i++) {
-    }
-    bindings[pl][action][i] = *b;
+    apply_binding(pl, bindings[pl][action], b);
+}
+
+void input_extra_set(int pl, int slot, const BINDING* b) {
+    apply_binding(pl, extra_bindings[pl][slot], b);
 }
 
 void input_event(const SDL_Event* e) {
@@ -263,8 +395,10 @@ int input_held(int pl, const BINDING* b) {
 
 void input_read(HOST_INPUT* in) {
     static int coin_held;
-    int pl, a, i, coin = 0;
+    int pl, a, s, i, coin = 0;
     for (pl = 0; pl < 2; pl++) {
+        int held[INPUT_EXTRAS] = { 0 };
+        int c = 0;
         for (a = 0; a < ACTIONS; a++) {
             for (i = 0; i < MAX_BINDINGS && bindings[pl][a][i].type != BIND_NONE; i++) {
                 if (input_held(pl, &bindings[pl][a][i])) {
@@ -275,6 +409,18 @@ void input_read(HOST_INPUT* in) {
                     }
                 }
             }
+        }
+        for (s = 0; s < INPUT_EXTRAS; s++) {
+            for (i = 0; i < MAX_BINDINGS && extra_bindings[pl][s][i].type != BIND_NONE; i++) {
+                if (input_held(pl, &extra_bindings[pl][s][i])) {
+                    held[s] = 1;
+                    break;
+                }
+            }
+        }
+        in->player[pl] = extra_apply(in->player[pl], held, extra_action[pl], &c);
+        if (c) {
+            coin = 1;
         }
     }
     for (pl = 0; pl < 2; pl++) {

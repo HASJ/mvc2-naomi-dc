@@ -8,6 +8,7 @@
 #include "sdl_front.h"
 
 #include "naomi_input.h"
+#include "input_extra.h"
 
 enum { ACTIONS = 14, MAX_BINDINGS = 6 };
 
@@ -26,9 +27,12 @@ typedef struct {
 
 extern const INPUT_ACTION input_actions[ACTIONS];
 extern BINDING bindings[2][ACTIONS][MAX_BINDINGS];     /* ended by BIND_NONE */
+extern BINDING extra_bindings[2][INPUT_EXTRAS][MAX_BINDINGS];   /* ended by BIND_NONE */
+extern int extra_action[2][INPUT_EXTRAS];                       /* XA_* */
 
 void input_init(void);
 void input_defaults(int pl, int action);
+void input_extra_defaults(int pl, int slot);
 void input_event(const SDL_Event* e);
 SDL_Gamepad* input_pad(int pl);
 int input_pad_player(SDL_JoystickID id);
@@ -38,6 +42,9 @@ void input_read(HOST_INPUT* in);
 void input_load(void);
 void input_save(int pl);
 void input_set(int pl, int action, const BINDING* b);
+void input_extra_set(int pl, int slot, const BINDING* b);
+void input_extras_dedupe(int pl, const int has_line[INPUT_EXTRAS]);
+int input_run_check_cli(void);
 const char* binding_name(const BINDING* b, char* buf, size_t size);
 
 #endif

@@ -51,7 +51,11 @@ static const int built[MODES] = {
 #endif
 };
 
+#if defined(__3DS__) || defined(__PSP__)
 #define CONFIG_KEYS 64
+#else
+#define CONFIG_KEYS 128
+#endif
 static struct {
     char key[32];
     char value[1024];

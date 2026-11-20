@@ -443,6 +443,15 @@ static int check_pad_chord(const MVC2_TRAINING_API* api) {
     if (in.player[0] & JVS_START) {
         return pad_fail("Start+LK tapped Start on release");
     }
+    /* Taunt extra: Start and LK arrive on the same frame from IDLE */
+    filter_p1(JVS_START | JVS_B4, &in);
+    if ((in.player[0] & (JVS_START | JVS_B4)) != (JVS_START | JVS_B4) || api->reset_pending() != 0) {
+        return pad_fail("same-frame Start+LK (taunt) did not pass through or reset");
+    }
+    filter_p1(0u, &in);
+    if (in.player[0] & JVS_START) {
+        return pad_fail("same-frame Start+LK tapped Start on release");
+    }
     if (!training_gate_frame()) {
         return pad_fail("gate closed at the end");
     }

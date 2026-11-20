@@ -1036,7 +1036,7 @@ int main(int argc, char** argv) {
 
     test_run = frames_left >= 0 || getenv("MVC2_HEADLESS") != NULL || has_arg(argc, argv, "--headless") ||
                has_arg(argc, argv, "--savestate-check") || has_arg(argc, argv, "--patch-check") ||
-               has_arg(argc, argv, "--training-check") ||
+               has_arg(argc, argv, "--training-check") || has_arg(argc, argv, "--input-check") ||
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
                has_arg(argc, argv, "--ui-smoke-test") ||
                has_arg(argc, argv, "--synctest") || getenv("MVC2_SYNCTEST") != NULL;
@@ -1116,6 +1116,12 @@ int main(int argc, char** argv) {
     }
     if (cli_has_flag("training-check")) {
         int test_rc = training_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
+    if (cli_has_flag("input-check")) {
+        int test_rc = input_run_check_cli();
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;
