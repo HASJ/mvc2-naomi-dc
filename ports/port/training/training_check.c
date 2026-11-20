@@ -487,6 +487,37 @@ static int check_slots_cleared(void) {
     return 0;
 }
 
+static int check_slots_all(void) {
+    uint64_t hashes[TR_SLOTS];
+    size_t before = savestate_pool_bytes();
+    int slot, i, rc;
+
+    training_note_state(MVC2_TRAINING_FIGHT);
+    for (slot = 0; slot < TR_SLOTS; slot++) {
+        for (i = 0; i < 20; i++) {
+            step_sim_frame((slot & 1) ? JVS_LEFT : JVS_RIGHT, 0u);
+        }
+        if (training_slot_save(slot) != 1) {
+            host_log("TRAINING_CHECK FAIL slots_all: save(%d) failed", slot);
+            return 1;
+        }
+        hashes[slot] = savestate_hash();
+    }
+    for (slot = TR_SLOTS - 1; slot >= 0; slot--) {
+        rc = training_slot_load(slot);
+        if (rc != TR_LOAD_OK || savestate_hash() != hashes[slot]) {
+            host_log("TRAINING_CHECK FAIL slots_all: slot %d load rc=%d or hash mismatch", slot, rc);
+            return 1;
+        }
+    }
+    host_log("TRAINING_CHECK slots_all: %d slots, save-state pool %u KB before, %u KB after", TR_SLOTS,
+             (unsigned)(before >> 10), (unsigned)(savestate_pool_bytes() >> 10));
+    training_note_state(MVC2_TRAINING_OFF);
+    training_note_state(MVC2_TRAINING_MODE);
+    host_log("TRAINING_CHECK PASS slots_all");
+    return 0;
+}
+
 static int check_reset_keeps_slots(const MVC2_TRAINING_API* api) {
     int f, finished = 0;
 
@@ -639,8 +670,8 @@ static int check_keys_map(const MVC2_TRAINING_API* api) {
             return 1;
         }
     }
-    if (training_selected_slot() != 1) {
-        host_log("TRAINING_CHECK FAIL keys_map: slot after PageDown x5 was %d, expected 1", training_selected_slot());
+    if (training_selected_slot() != 5) {
+        host_log("TRAINING_CHECK FAIL keys_map: slot after PageDown x5 was %d, expected 5", training_selected_slot());
         return 1;
     }
     for (i = 0; i < 2; i++) {
@@ -655,6 +686,14 @@ static int check_keys_map(const MVC2_TRAINING_API* api) {
     }
     if (training_key(SDL_SCANCODE_INSERT, 0u) != TR_KEY_SAVED || !training_slot_used(3)) {
         host_log("TRAINING_CHECK FAIL keys_map: Insert did not save slot 3");
+        return 1;
+    }
+    for (i = 0; i < 4; i++) {
+        training_key(SDL_SCANCODE_PAGEUP, 0u);
+    }
+    if (training_selected_slot() != TR_SLOTS - 1) {
+        host_log("TRAINING_CHECK FAIL keys_map: slot after PageUp past 0 was %d, expected %d",
+                 training_selected_slot(), TR_SLOTS - 1);
         return 1;
     }
     if (training_key(SDL_SCANCODE_DELETE, JVS_LEFT | JVS_DOWN) != TR_KEY_DONE || api->reset_pending() != 1) {
@@ -895,6 +934,9 @@ int training_run_check_cli(void) {
         return 1;
     }
     if (check_slots_cleared() != 0) {
+        return 1;
+    }
+    if (check_slots_all() != 0) {
         return 1;
     }
     if (check_reset_keeps_slots(api) != 0) {

@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include "mvc2_training_api.h"
 
-#define TR_SLOTS 4
+#define TR_SLOTS 16
 #define TR_LOAD_OK 0
 #define TR_LOAD_EMPTY 1
 #define TR_LOAD_OTHER_BUILD 2
