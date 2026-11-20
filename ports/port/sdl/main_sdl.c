@@ -1362,11 +1362,10 @@ int main(int argc, char** argv) {
                     quit = 1;
                 }
             } else if (replay_session_is_active()) {
+                /* headless, the step already ran the sound silently */
                 replay_session_step_frame(net_pack_input(input.player[0]), net_pack_input(input.player[1]));
                 if (!host_is_headless()) {
                     sdl_audio_frame();
-                } else {
-                    sdl_audio_step_silent();
                 }
             } else if (trplay_active()) {
                 if (!pb_step(input.player[0], input.player[1])) {
