@@ -1380,6 +1380,7 @@ void pl_sw_config_sub2( int side )
 
 #ifdef HOST_PORT
 #include "mvc2_match_api.h"
+#include "vs_menu.h"
 
 extern void entry_init( PLAYER_WORK *pl_w ) ;
 extern void bright_init( void ) ;
@@ -1505,6 +1506,7 @@ static void dc_match_get_info( MVC2_MATCH_INFO *out )
 	out->home_mode = ( unsigned char )Sys->home_mode ;
 	out->has_home_mode = 1 ;
 	out->has_carry = 1 ;
+	out->task_no = ( unsigned char )Sys->task_no ;
 	out->winner_side = ( signed char )vs_sys_work.winner_id ;
 	/* the Dreamcast's game task: scene 1 is the character select, scene 2 the fight (routine_0 3 while it is fought) */
 	out->in_select = ( unsigned char )( Sys->task_no == 2 && Sys->scene_no == 1 ) ;
@@ -1523,9 +1525,12 @@ static void dc_match_get_info( MVC2_MATCH_INFO *out )
 	}
 }
 
-/* the carried state: a version byte, option_w, then each side's vs_record[3], win_cnt and win_max */
-#define DC_CARRY_VERSION 1
-#define DC_CARRY_BYTES ( 1 + ( int )sizeof( OPTION_WORK ) + 2 * 5 )
+/* the carried state: a version byte, option_w, each side's vs_record[3], win_cnt and win_max, then the rematch
+   (vs_menu.c): kept, pending, each side's lock, and per player work its character, type, assist, colour, order and
+   handicap, then the stage */
+#define DC_CARRY_VERSION 3
+#define DC_CARRY_REMATCH ( 4 + 6 * 6 + 1 )
+#define DC_CARRY_BYTES ( 1 + ( int )sizeof( OPTION_WORK ) + 2 * 5 + DC_CARRY_REMATCH )
 
 static int dc_match_get_carry( unsigned char *out, int cap )
 {
@@ -1541,6 +1546,19 @@ static int dc_match_get_carry( unsigned char *out, int cap )
 		out[n ++] = ( unsigned char )pl_work[i].win_cnt ;
 		out[n ++] = ( unsigned char )pl_work[i].win_max ;
 	}
+	out[n ++] = vs_rematch.kept ;
+	out[n ++] = vs_rematch.pending ;
+	out[n ++] = vs_rematch.lock[0] ;
+	out[n ++] = vs_rematch.lock[1] ;
+	for( i = 0 ; i < 6 ; i ++ ){
+		out[n ++] = ( unsigned char )vs_rematch.type[i] ;
+		out[n ++] = vs_rematch.pl_type[i] ;
+		out[n ++] = ( unsigned char )vs_rematch.personal[i] ;
+		out[n ++] = ( unsigned char )vs_rematch.color[i] ;
+		out[n ++] = vs_rematch.order[i] ;
+		out[n ++] = vs_rematch.handicap[i] ;
+	}
+	out[n ++] = vs_rematch.stage ;
 	return n ;
 }
 
@@ -1570,6 +1588,19 @@ static void dc_match_set_carry( const unsigned char *in, int len )
 		pl_work[i].win_cnt = ( Sint8 )in[n ++] ;
 		pl_work[i].win_max = ( Sint8 )in[n ++] ;
 	}
+	vs_rematch.kept = in[n ++] ;
+	vs_rematch.pending = in[n ++] ;
+	vs_rematch.lock[0] = in[n ++] ;
+	vs_rematch.lock[1] = in[n ++] ;
+	for( i = 0 ; i < 6 ; i ++ ){
+		vs_rematch.type[i] = ( Sint8 )in[n ++] ;
+		vs_rematch.pl_type[i] = in[n ++] ;
+		vs_rematch.personal[i] = ( Sint8 )in[n ++] ;
+		vs_rematch.color[i] = ( Sint8 )in[n ++] ;
+		vs_rematch.order[i] = in[n ++] ;
+		vs_rematch.handicap[i] = in[n ++] ;
+	}
+	vs_rematch.stage = in[n ++] ;
 }
 
 const MVC2_MATCH_API dc_match_api = {
