@@ -891,6 +891,66 @@ static int check_playback(void) {
     return 1;
 }
 
+/* a slot kept through what leaving and coming back to training does (a normal boot to the menu, then the canonical
+   boot into training) loads the same state, and the same inputs from it give the same state as before */
+static int check_kept_slot(void) {
+    const MVC2_TRAINING_API* api;
+    uint64_t h0, h1;
+    int f;
+
+    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
+        return fail("keptslot", "canonical boot failed");
+    }
+    api = training_api();
+    training_clear_slots();
+    rd_discard = 1;
+    for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
+        live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    if (api->state() != MVC2_TRAINING_FIGHT) {
+        return fail("keptslot", "never reached the fight");
+    }
+    run_frames(100, 0);
+    if (training_slot_save(0) != 1) {
+        return fail("keptslot", "save failed");
+    }
+    h0 = trsess_hash();
+    run_frames(120, 3);
+    h1 = trsess_hash();
+    if (training_slot_load(0) != TR_LOAD_OK || trsess_hash() != h0) {
+        return fail("keptslot", "the slot does not load in its own boot");
+    }
+    run_frames(120, 3);
+    if (trsess_hash() != h1) {
+        return fail("keptslot", "the same inputs from the slot gave another state in its own boot");
+    }
+    if (!replay_boot_normal_menu()) {
+        return fail("keptslot", "the normal boot to the menu failed");
+    }
+    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
+        return fail("keptslot", "the second canonical boot failed");
+    }
+    f = training_slot_load(0);
+    if (f != TR_LOAD_OK) {
+        host_log("SESSION_CHECK keptslot: load returned %d", f);
+        return fail("keptslot", "the kept slot does not load after the boots");
+    }
+    if (trsess_hash() != h0) {
+        host_log("SESSION_CHECK keptslot: %016llX != %016llX", (unsigned long long)trsess_hash(),
+                 (unsigned long long)h0);
+        return fail("keptslot", "the kept slot loads another state after the boots");
+    }
+    run_frames(120, 3);
+    if (trsess_hash() != h1) {
+        host_log("SESSION_CHECK keptslot: %016llX != %016llX after 120 frames", (unsigned long long)trsess_hash(),
+                 (unsigned long long)h1);
+        return fail("keptslot", "the same inputs from the kept slot gave another state after the boots");
+    }
+    training_clear_slots();
+    host_log("SESSION_CHECK PASS keptslot");
+    return 1;
+}
+
 int trsess_run_check_cli(void) {
     const HOST_PROGRAM* prog = board_program();
     if (!check_roundtrip() || !check_reject()) {
@@ -900,9 +960,22 @@ int trsess_run_check_cli(void) {
         host_log("SESSION_CHECK FAIL: no training bridge (run with the Dreamcast version)");
         return 1;
     }
-    if (!check_archive() || !check_resim() || !check_idle_chapters() || !check_notes() || !check_playback()) {
-        return 1;
+    {
+        static const struct {
+            const char* name;
+            int (*run)(void);
+        } cases[] = {
+            { "archive", check_archive },   { "resim", check_resim },       { "chapters", check_idle_chapters },
+            { "notes", check_notes },       { "playback", check_playback }, { "keptslot", check_kept_slot },
+        };
+        const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
+        size_t i;
+        for (i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+            if ((only == NULL || strcmp(only, cases[i].name) == 0) && !cases[i].run()) {
+                return 1;
+            }
+        }
+        host_log(only == NULL ? "SESSION_CHECK PASS all" : "SESSION_CHECK PASS (only %s)", only);
     }
-    host_log("SESSION_CHECK PASS all");
     return 0;
 }
