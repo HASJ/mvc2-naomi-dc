@@ -4,6 +4,7 @@
 #include "select.h"
 #include "load.h"
 #include "sel_pose.h"
+#include "vs_menu.h"
 
 #define SEL_FILE_PART( p, n )	( ( void * )&( ( Uint8 * )( p ) )[( ( Sint32 * )( p ) )[n]] )
 
@@ -735,6 +736,10 @@ static void sel_in_init( void )
 	if( sel_w.pick_flag[0] != 7 ) pl_work[0].route_no = nlRand() % 4 ;
 	if( sel_w.pick_flag[1] != 7 ) pl_work[1].route_no = nlRand() % 4 ;
 	stage_decide() ;
+#ifdef TARGET_DC
+	/* a versus rematch: the last select's teams and stage, and straight out (vs_menu.c, a mod addition) */
+	if( Sys->home_mode == HOME_VERSUS ) vs_rematch_take() ;
+#endif
 }
 
 /*--------------------------------------------------------------*/
@@ -1201,6 +1206,18 @@ static void sel_pl_pick_char( PLAYER_WORK *pl_w )
 {
 	sel_char_w = &pl_work[pl_w->timer1 * 2 + pl_w->pl_index] ;
 	sel_char_old = sel_char_w->load_type ;
+#ifdef TARGET_DC
+	/* the side answered REMATCH and the other CHARACTER SELECT: its last character, taken at once; only the assist
+	   is chosen (vs_menu.c, a mod addition) */
+	if( Sys->home_mode == HOME_VERSUS && vs_rematch_member( sel_char_w, pl_w->pl_index, pl_w->timer1 ) ){
+		tex_req_flag = 1 ;
+		tex_req_no |= pl_w->pl_index + 1 ;
+		face_tex_set( pl_w->timer1 * 2 + pl_w->pl_index ) ;
+		face2_tex_set( pl_w->timer1 * 2 + pl_w->pl_index ) ;
+		sel_sw_on[pl_w->pl_index] = KEY_LP ;
+		goto decide ;
+	}
+#endif
 	if( sel_w.sel_timer == 0 ){
 		sel_sw_on[pl_w->pl_index] = KEY_LP ;
 		sel_char_w->pl_type = sel_char_w->load_type ;
@@ -1282,6 +1299,9 @@ decide :
 	pl_cnt_up( sel_char_w->load_type ) ;
 #endif
 	sel_char_w->load_color = sel_color_get( pl_w, sel_char_w, sel_sw_on[pl_w->pl_index] ) ;
+#ifdef TARGET_DC
+	if( Sys->home_mode == HOME_VERSUS ) vs_rematch_member_color( sel_char_w, pl_w->pl_index, pl_w->timer1 ) ;
+#endif
 }
 
 /*==============================================================*/
@@ -1866,6 +1886,9 @@ static void sel_cpu_fade( void )
 /*==============================================================*/
 static void sel_exit( void )
 {
+#ifdef TARGET_DC
+	if( Sys->home_mode == HOME_VERSUS ) vs_rematch_keep() ;
+#endif
 	Sys->scene_no ++ ;
 	Sys->routine_0 = 0 ;
 	Sys->routine_1 = 0 ;

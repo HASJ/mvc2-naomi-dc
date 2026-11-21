@@ -1,6 +1,7 @@
 /* The game scene: setting up the players, the select, each fight and its end, and the attract
    demo's fight. */
 #include "player.h"
+#include "vs_menu.h"
 
 extern void pl_work_clear( void ) ;
 extern void pl_init( void ) ;
@@ -489,7 +490,9 @@ static void play_end( void )
 			d_point_add( pt * ( Sys->cpu_renda_level + 1 ) ) ;
 		}
 		break ;
-	case 1 :
+	case 1 :	/* the versus asks what next (vs_menu.c, a mod addition) */
+		vs_menu_start() ;
+		break ;
 	case 2 :
 		game_reset() ;
 		break ;
@@ -522,6 +525,26 @@ static void play_end( void )
 /*--------------------------------------------------------------*/
 static void game_ranking( void )
 {
+#ifdef TARGET_DC
+	/* the versus: the fight's last picture under the prompt, until a player answers it */
+	if( Sys->home_mode == HOME_VERSUS ){
+		int choice = vs_menu_move() ;
+
+		disp_prio_clr() ;
+		pl_work_disp() ;
+		work_list_disp( W_PLS ) ;
+		work_list_disp( W_PLS_ST ) ;
+		work_list_disp( W_SHL ) ;
+		work_list_disp( W_SHL_ST ) ;
+		SysTransSet( game_disp ) ;
+		if( choice == VS_MENU_REMATCH || choice == VS_MENU_SELECT ) game_reset() ;
+		else if( choice == VS_MENU_QUIT ){
+			Sys->scene_no = 6 ;	/* game_end: back to the mode menu */
+			Sys->routine_0 = 0 ;
+		}
+		return ;
+	}
+#endif
 #if BUILD_DATE >= 20000412
 	if( Sys->home_mode != HOME_NETWORK )	/* a network game has no ranking */
 #endif
