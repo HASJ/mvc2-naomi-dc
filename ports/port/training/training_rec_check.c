@@ -931,6 +931,67 @@ static int check_playback(void) {
     return 1;
 }
 
+/* a session recorded and opened for playback, for the cases that drive its keys */
+static int open_played(const char* name, TRSESS* a) {
+    if (!record_overwrite(a)) {
+        return 0;
+    }
+    if (!trsess_save(a, CHECK_PATH) || !trplay_open(CHECK_PATH, NULL)) {
+        trsess_free(a);
+        remove(CHECK_PATH);
+        return fail(name, "a recorded session did not open");
+    }
+    return 1;
+}
+
+static int played_fail(TRSESS* a, const char* name, const char* why) {
+    trplay_close();
+    trsess_free(a);
+    remove(CHECK_PATH);
+    return fail(name, why);
+}
+
+/* during a takeover the playback keys are not used (the arrows and the rest are the game's) and the position moves only
+   by the frames played; F5 leaves it, and the playback keys work again */
+static int check_takeover_keys(void) {
+    static const int keys[] = {
+        SDL_SCANCODE_LEFT,   SDL_SCANCODE_RIGHT,    SDL_SCANCODE_UP,       SDL_SCANCODE_DOWN,  SDL_SCANCODE_SPACE,
+        SDL_SCANCODE_P,      SDL_SCANCODE_PERIOD,   SDL_SCANCODE_COMMA,    SDL_SCANCODE_RETURN, SDL_SCANCODE_PAGEUP,
+        SDL_SCANCODE_PAGEDOWN, SDL_SCANCODE_INSERT, SDL_SCANCODE_MINUS,    SDL_SCANCODE_EQUALS, SDL_SCANCODE_0,
+        SDL_SCANCODE_BACKSPACE,
+    };
+    TRSESS a;
+    uint32_t at, i;
+
+    if (!open_played("takekeys", &a)) {
+        return 0;
+    }
+    at = pb_start() + (a.frame_count - pb_start()) / 2u;       /* in the fight, which is all a seek key reaches */
+    if (!pb_seek(at) || !pb_enter_takeover(0)) {
+        return played_fail(&a, "takekeys", "cannot seek or take over");
+    }
+    for (i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+        if (trplay_key(keys[i]) || pb_takeover() != 0 || pb_cur() != at) {
+            host_log("SESSION_CHECK takekeys: scancode %d was used during a takeover", keys[i]);
+            return played_fail(&a, "takekeys", "a playback key was used during a takeover");
+        }
+    }
+    if (!pb_step(0u, 0u) || pb_cur() != at + 1u) {
+        return played_fail(&a, "takekeys", "a takeover frame did not run");
+    }
+    if (!trplay_key(SDL_SCANCODE_F5) || pb_takeover() != -1 || pb_cur() != at) {
+        return played_fail(&a, "takekeys", "F5 did not leave the takeover where it began");
+    }
+    if (!trplay_key(SDL_SCANCODE_RIGHT) || pb_cur() != at + 60u) {
+        return played_fail(&a, "takekeys", "the playback keys did not come back after the takeover");
+    }
+    trplay_close();
+    trsess_free(&a);
+    remove(CHECK_PATH);
+    host_log("SESSION_CHECK PASS takekeys");
+    return 1;
+}
+
 #define DERIVED_A "session_check_a.tmp.mvc2t"
 #define DERIVED_B "session_check_b.tmp.mvc2t"
 #define DERIVED_C "session_check_c.tmp.mvc2t"
@@ -1665,7 +1726,8 @@ int trsess_run_check_cli(void) {
             int (*run)(void);
         } cases[] = {
             { "archive", check_archive },   { "resim", check_resim },       { "chapters", check_idle_chapters },
-            { "notes", check_notes },       { "playback", check_playback }, { "keptslot", check_kept_slot },
+            { "notes", check_notes },       { "playback", check_playback }, { "takekeys", check_takeover_keys },
+            { "keptslot", check_kept_slot },
             { "derived", check_derived },   { "derivedlive", check_derived_live },
             { "playcopy", check_play_copy }, { "keeptake", check_keep_takeover },
             { "leadin", check_lead_in },     { "carry", check_carry },

@@ -143,8 +143,9 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   selected one, PageUp and PageDown to the previous and next, Space pauses, `.` steps a frame, Left and Right seek a
   second. A jump lands after the load or reset that opened the chapter. F5 or F6 takes over P1 or P2 from the position
   shown (the pads, 32-bit as the game reads them, replace that side; the other side keeps playing the log, whose events
-  and checks stop applying); F7 goes back to where the takeover began, and F5 or F6 again, or a seek, leaves it and
-  returns there. A `--training` launch records a session, and so does training entered from the game's own menu (a
+  and checks stop applying). During a takeover the playback's keys, bar and list are off and hidden, so the keyboard's
+  keys, the arrows too, are the game's: F7 goes back to where the takeover began, Home keeps it (below), and F5 or F6
+  again leaves it and returns there. A `--training` launch records a session, and so does training entered from the game's own menu (a
   canonical boot into training at its select, Dreamcast); leaving training saves the session and starts the game
   normally to the mode menu. A session is shown from the fight: the select and loading before it are kept in the file
   (`.mvc2t` version 3, as its lead-in) only to rebuild the fight, so playback opens at the fight, its seeks and jumps

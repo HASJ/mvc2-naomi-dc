@@ -34,6 +34,8 @@ static char play_path[TRSESS_SRC_PATH_LEN];     /* the file being played, as it 
 static char play_msg[48];
 static uint64_t play_msg_until;
 
+static uint64_t take_hint_until;     /* the takeover's keys are shown for a while after it begins */
+
 static void say(const char* msg) {
     snprintf(play_msg, sizeof play_msg, "%s", msg);
     play_msg_until = (uint64_t)SDL_GetTicks() + 2000u;
@@ -315,10 +317,19 @@ int trplay_key(int scancode) {
     return used;
 }
 
+/* the keys a takeover keeps: leave or switch it, start it again, keep it */
+static int takeover_key(int scancode) {
+    return scancode == SDL_SCANCODE_F5 || scancode == SDL_SCANCODE_F6 || scancode == SDL_SCANCODE_F7 ||
+           scancode == SDL_SCANCODE_HOME;
+}
+
 static int play_key(int scancode) {
     int m, was;
     uint32_t cur = pb_cur();
 
+    if (pb_takeover() >= 0 && !takeover_key(scancode)) {
+        return 0;       /* the playback keys wait until F5/F6 leaves it; the arrows and the rest are the game's */
+    }
     switch (scancode) {
     case SDL_SCANCODE_SPACE:
     case SDL_SCANCODE_P:
@@ -331,6 +342,7 @@ static int play_key(int scancode) {
     case SDL_SCANCODE_F6:
         m = scancode == SDL_SCANCODE_F5 ? 0 : 1;
         was = pb_takeover();
+        take_hint_until = (uint64_t)SDL_GetTicks() + 3000u;
         if (was == m) {
             pb_exit_takeover();
         } else if (was >= 0) {
@@ -442,6 +454,26 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
     int bar_x = 12, bar_w = w - 24, ch;
 
     if (!trplay_active() || argb == NULL || w <= 0 || h <= 0) {
+        return;
+    }
+    if (pb_takeover() >= 0) {
+        /* the game is the player's: the playback's bar, keys and list are hidden, and a tag under the timer says
+           which side is taken; for a while after it begins, and with a message, the takeover's keys too */
+        uint64_t now = (uint64_t)SDL_GetTicks();
+        int tw;
+        snprintf(line, sizeof line, "TAKEOVER P%d", pb_takeover() + 1);
+        tw = menu_text_width(line, 1);
+        fill(argb, w, h, (w - tw) / 2 - 4, 66, tw + 8, 12, 0xA00C1222u);
+        text(argb, w, h, (w - tw) / 2, 68, line, 0xFFFFD040u);
+        if (now < take_hint_until || (play_msg[0] != 0 && now < play_msg_until)) {
+            snprintf(line, sizeof line, "F%d LEAVE  F7 RESTART  HOME KEEP", pb_takeover() == 0 ? 5 : 6);
+            if (play_msg[0] != 0 && now < play_msg_until) {
+                snprintf(line, sizeof line, "%s", play_msg);
+            }
+            tw = menu_text_width(line, 1);
+            fill(argb, w, h, (w - tw) / 2 - 4, 80, tw + 8, 12, 0xA00C1222u);
+            text(argb, w, h, (w - tw) / 2, 82, line, 0xFFB0B8C8u);
+        }
         return;
     }
     ch = pbm_chapter_at(pb_cur(), &nth, &total);
