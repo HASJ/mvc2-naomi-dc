@@ -81,11 +81,18 @@ void* host_keep_block(size_t size) {
 
 void (*host_restart_hook)(int after);
 
+static int restarts;
+
+int host_restart_count(void) {
+    return restarts;
+}
+
 void host_restart(void) {
     void* saved_log = NULL;
     int saved_log_init = 0;
     int saved_ww = 0;
     int i;
+    restarts++;
     board_preserve_restart(0, &saved_log, &saved_log_init, &saved_ww);
     board_stop();
     if (host_restart_hook != NULL) {

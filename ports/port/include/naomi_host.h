@@ -204,6 +204,7 @@ void host_keep_start(void);         /* first thing, before any of them runs */
 void host_keep_program(const HOST_PROGRAM* program);   /* before it first runs */
 void host_forget_program(const HOST_SPAN* span);
 void host_restart(void);            /* with the board stopped */
+int  host_restart_count(void);      /* the restarts so far: a snapshot from before the last one is no longer good */
 /* the port's objects handed to the game as Dreamcast library handles (sys/host_handles.c): the recordings' hashes
    skip them, since their addresses move with every build of the exe */
 void host_handle_note(const void* p);
