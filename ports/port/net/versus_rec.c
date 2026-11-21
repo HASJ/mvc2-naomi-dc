@@ -274,8 +274,8 @@ static int play_match(int choice1, int choice2, int vary_p2, char* out_path, siz
                 if (v & JVS_B1) {
                     v = (v & ~(uint32_t)JVS_B1) | JVS_B2;   /* HP for LP: another colour */
                 }
-                if (f % 12 == 6) {
-                    v |= JVS_RIGHT;                         /* the cursor kept moving: other characters */
+                if (f % 12 == 6 || (f < 45 && f % 2 == 0)) {
+                    v |= JVS_RIGHT;     /* the cursor kept moving: other characters, and the handicap at the stage */
                 }
                 p2 = net_pack_input(v);
             }
@@ -346,6 +346,7 @@ static int resim(const char* path, uint32_t* out_kos, uint8_t* out_carry, uint32
 /* the record bytes of a carried state: side 0's wins, losses and draws, then side 1's (after the version and the
    options; see dc_match_get_carry) */
 #define CARRY_REC(c, side, k) ((c)[1 + 64 + (side) * 5 + (k)])
+#define REMATCH_HANDICAP(w) (1 + 64 + 10 + 4 + (w) * 6 + 5)
 #define CARRY_GAMES(c, side) (CARRY_REC(c, side, 0) + CARRY_REC(c, side, 1) + CARRY_REC(c, side, 2))
 
 /* a versus select reached without the canonical boot (as from the menu), with options and a record already set. The
@@ -360,7 +361,8 @@ int versus_rec_run_check_cli(void) {
     /* each player's answer after each match: both rematch; P1 character select and P2 rematch; P1 quit */
     static const int choice[3][2] = { { 0, 0 }, { 1, 0 }, { 2, -1 } };
     uint8_t live[MVC2R_CARRY_MAX], c[3][MVC2R_CARRY_MAX];
-    uint32_t live_len, c_len[3] = { 0, 0, 0 }, kos[3] = { 0, 0, 0 };
+    uint32_t live_len, c_len[3] = { 0, 0, 0 }, kos[3] = { 0, 0, 0 }, after_len = 0;
+    uint8_t after[MVC2R_CARRY_MAX];
     char path[3][600] = { "", "", "" };
     MVC2R_HEADER h[3];
 
@@ -407,6 +409,7 @@ int versus_rec_run_check_cli(void) {
             run_frame(0, 0);
         }
     }
+    after_len = replay_carry_get(after, sizeof after);     /* the last select's result, kept by the game */
     get_info(&mi);
     if (ok && (V.on || V.ready != NULL || mi.task_no == 2)) {
         host_log("VERSUS_REC FAIL: QUIT did not end the session (recording %d, snapshot %d, task %u)", V.on,
@@ -457,6 +460,12 @@ int versus_rec_run_check_cli(void) {
             return 1;
         }
     }
+    /* the rematch section: kept, pending, two locks, then per player work six bytes, the handicap last */
+    if (after_len != live_len || after[REMATCH_HANDICAP(1)] != c[2][REMATCH_HANDICAP(1)]) {
+        host_log("VERSUS_REC FAIL: P2 answered REMATCH but their handicap changed (%u to %u)",
+                 c[2][REMATCH_HANDICAP(1)], after_len ? after[REMATCH_HANDICAP(1)] : 0);
+        return 1;
+    }
     if (h[1].duration_frames >= h[0].duration_frames) {
         host_log("VERSUS_REC FAIL: the rematch (%u frames) is not shorter than the match with a select (%u)",
                  h[1].duration_frames, h[0].duration_frames);
@@ -473,6 +482,8 @@ int versus_rec_run_check_cli(void) {
              h[2].teams[1][1].color, h[2].teams[1][2].color, h[2].teams[1][0].assist_type,
              h[2].teams[1][1].assist_type, h[2].teams[1][2].assist_type, h[1].teams[1][0].assist_type,
              h[1].teams[1][1].assist_type, h[1].teams[1][2].assist_type);
+    host_log("VERSUS_REC: P2's handicap %u before the locked select and %u after", c[2][REMATCH_HANDICAP(1)],
+             after[REMATCH_HANDICAP(1)]);
     host_log("VERSUS_REC: KO chapters %u, %u, %u; frames %u, %u (rematch), %u; P1 record at the third %u-%u-%u",
              kos[0], kos[1], kos[2], h[0].duration_frames, h[1].duration_frames, h[2].duration_frames,
              CARRY_REC(c[2], 0, 0), CARRY_REC(c[2], 0, 1), CARRY_REC(c[2], 0, 2));
