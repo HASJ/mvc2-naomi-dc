@@ -259,6 +259,14 @@ else()
     endif()
     set(FRONT_SOURCES ${PORT}/sdl/main_sdl.c ${PORT}/sdl/hunt.c ${PORT}/sdl/start.c ${PORT}/sdl/input_sdl.c
         ${PORT}/sdl/input_extra.c ${PORT}/sdl/input_check.c ${PORT}/sdl/menu_sdl.c ${PORT}/sdl/sdl_audio.c)
+    # the overlays' glyphs past ASCII, from GNU Unifont (port/font; menu_sdl.c draws them)
+    set(UNIFONT_C ${CMAKE_BINARY_DIR}/gen/unifont_data.c)
+    set(UNIFONT_FILES ${PORT}/font/unifont-18.0.01.hex.gz ${PORT}/font/unifont-combining-18.0.01.txt)
+    add_custom_command(OUTPUT ${UNIFONT_C}
+        COMMAND Python3::Interpreter -I ${PORT}/tools/gen_unifont.py ${UNIFONT_FILES} ${UNIFONT_C}
+        DEPENDS ${UNIFONT_FILES} ${PORT}/tools/gen_unifont.py
+        COMMENT "Making the overlays' glyph table from GNU Unifont")
+    list(APPEND FRONT_SOURCES ${UNIFONT_C})
 endif()
 if(NINTENDO_3DS)
     list(APPEND FRONT_SOURCES ${PORT}/ctr/ctr_audio.c ${PORT}/ctr/ctr_code.c)    # the sound out and its translator's code memory
@@ -738,6 +746,7 @@ elseif(NOT NINTENDO_3DS AND NOT PSP)
 endif()
 if(NOT NINTENDO_3DS AND NOT PSP)
     install(FILES ${PORT}/dist/PLAYING.md DESTINATION .)
+    install(FILES ${PORT}/font/README.md ${PORT}/font/OFL-1.1.txt DESTINATION licenses/unifont)
     install(CODE "if(NOT EXISTS \"\${CMAKE_INSTALL_PREFIX}/mvc2.cfg\")
         file(INSTALL \"${PORT}/dist/mvc2.cfg\" DESTINATION \"\${CMAKE_INSTALL_PREFIX}\")
     endif()")
