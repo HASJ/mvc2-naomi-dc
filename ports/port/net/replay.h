@@ -145,6 +145,8 @@ int  replay_boot_canonical_match(const char* patch_id, uint32_t seed, int64_t ti
    boot), then the match's start from that state */
 int  replay_boot_canonical_ready(const char* patch_id, int64_t timestamp_utc);
 int  replay_canonical_start(uint32_t seed, uint8_t start_mode);
+/* a normal start (memory card, clock, unlocks) run unseen to the mode menu, after a recorded local session */
+int  replay_boot_normal_menu(void);
 /* the carried state (mvc2_match_api.h): from the running game, and into it right after the canonical start */
 uint32_t replay_carry_get(uint8_t* out, uint32_t cap);
 void replay_carry_apply(const uint8_t* in, uint32_t len);

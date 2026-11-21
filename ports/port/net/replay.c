@@ -509,6 +509,57 @@ static int boot_dc_canonical_ready(const char* patch_id, int64_t timestamp_utc) 
     return prog->match->is_ready();
 }
 
+/* the game started again as a player starts it: the memory card read, the real clock, the unlocks as set. The boot
+   runs unseen up to the home title, where START leads to the mode menu. On the card screen at start-up START only
+   answers "no card" and "card full", which go on without saving; a card with room and no file asks whether to make
+   one, and that is left to the player: the boot stops there, shown. Nonzero once at the menu */
+int replay_boot_normal_menu(void) {
+    const HOST_PROGRAM* prog;
+    int f, saved_discard = rd_discard, last_task = -1, last_step = -1, asked = 0;
+    dc_vmu_set_netplay_lock(0);
+    host_set_netplay_canonical(0);
+    host_clock_set_override(0, 0);
+    host_restart();
+    rd_begin_frame();
+    if (!start_game()) {
+        return 0;
+    }
+    prog = board_program();
+    if (prog == NULL || prog->match == NULL) {
+        return 0;
+    }
+    rd_discard = 1;
+    for (f = 0; f < 4000; f++) {
+        MVC2_MATCH_INFO mi;
+        HOST_INPUT in;
+        memset(&mi, 0, sizeof mi);
+        prog->match->get_info(&mi);
+        if (mi.ready && mi.task_no == 1 && mi.task_step == 8 && mi.scene_no == 3 && ++asked > 120) {
+            break;      /* the card asks to make a file: the player answers */
+        }
+        if (mi.task_no != last_task || mi.task_step != last_step) {
+            host_log("replay: normal boot at frame %d: task %u step %u", f, mi.task_no, mi.task_step);
+            last_task = mi.task_no;
+            last_step = mi.task_step;
+        }
+        if (mi.ready && mi.task_no == 3) {
+            break;
+        }
+        memset(&in, 0, sizeof in);
+        if (mi.ready && mi.task_no == 1 && f % 20 == 0 &&
+            (mi.task_step == 7 || (mi.task_step == 8 && (mi.scene_no == 4 || mi.scene_no == 5)))) {
+            in.player[0] = JVS_START;
+        }
+        host_set_input(&in);
+        naomi_run_frame();
+        sdl_audio_step_silent();
+    }
+    rd_discard = saved_discard;
+    host_log("replay: normal boot %s after %d frames", asked > 120 ? "stopped at the card's question" :
+             f < 4000 ? "reached the mode menu" : "stopped short of the menu", f);
+    return f < 4000 && asked <= 120;
+}
+
 static int canonical_start(uint32_t seed, uint8_t start_mode) {
     const HOST_PROGRAM* prog = board_program();
     if (prog == NULL || prog->match == NULL || !prog->match->is_ready()) {
