@@ -155,6 +155,12 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Takeover in a played session (F5/F6 take P1/P2, F7 back to where it began), like the replay session's
   - [x] Only `--training` is recorded; training entered from the game's own menu is not (decided 2026-11-20)
   - [] Derived sessions: a slot loaded from outside the session starts a new session that records its source
+- [/] Replays
+  - [x] Dated, and grouped into sets in the replay list (the same two players, less than 30 minutes between matches)
+  - [x] A chapter at each match's start and a subchapter at each KO, recorded in the file (no real KO seen in a test yet)
+  - [x] Local versus from the menu is recorded, one file per match (Dreamcast)
+  - [x] Replays and sessions check the game's own state, the same on any build of the exe
+  - [] Netplay: one file per match (both peers reboot after each match)
 - [] Recordings
   - [] 6+ slots
   - [] Playback in a loop, at random or weighted

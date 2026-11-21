@@ -76,6 +76,28 @@ Asked for on 2026-11-20. Decisions the author made:
 - Not done: `.mvc2r` checks still use the full `savestate_hash` (coroutine stack, renderer, sound), so a replay checks
   only on the exe that recorded it. Netplay compares those hashes between peers, which run the same build.
 
+## Replays checked with the game's own state (2026-11-20)
+
+- `savestate_game_hash` (RAM, `.data`, `.bss` with the library handles skipped) is what replays and training sessions
+  record and check; netplay records it beside the full hash it compares between peers (`record_60f_hash`). A replay
+  recorded through `--synctest --record` re-simulates with no mismatch.
+- Found: `--synctest 2` with `MVC2_FRAMES=1500` aborts in GGPO's `SyncTestBackend::RaiseSyncError` (a rollback
+  desync, after frame 600, likely once the fight starts). The build before today's work does the same, so it is older
+  than these changes. Not fixed.
+
+## Local versus from the menu (2026-11-20)
+
+- The author asked for local versus matches started from the menu to be recorded. `net/versus_rec.c`: when the game
+  is at a versus select (the bridge now reports `home_mode`) and nothing records, the port boots canonically into the
+  same select and records from there, one `.mvc2r` per match (`replays/local_<date_time>.mvc2r`): the file ends back
+  at the select or out of versus, and a select left without a fight keeps nothing.
+- Checked headless from the real menu (Start, Right to VS MODE, Start, the select): the recording starts at the VS
+  select, a 10,871-frame match that times out is saved and re-simulates with no mismatch, and the next select starts
+  the next file. `--versus-rec-check` does the same from a versus select reached without the canonical boot.
+- Cost: each match starts from a fresh boot, so VS MODE's win and lose counts on its first screen show 0 every match,
+  and there is a short pause at each select. Off in test runs unless `MVC2_RECORD_LOCAL=1` (the reboot would change a
+  scripted run's flow). Dreamcast only: the arcade program has no match bridge.
+
 ## Stage C: one file per match (to design with the author)
 
 - When a match ends on a confirmed frame, both peers stop at the same frame, write the file, reboot and start the

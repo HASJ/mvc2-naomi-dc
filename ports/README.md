@@ -136,6 +136,12 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   returns there. Only `--training` sessions are recorded: a training session entered from the game's own menu is not.
   The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `left`, `right`, `up`, `down`, `enter`,
   `prev`, `next`, `take1`, `take2`, `takereset`);
+- a local versus match (Dreamcast, VS MODE from the game's menu) is recorded to `replays/local_<date_time>.mvc2r`,
+  one file per match: at the versus select the port boots canonically into the same select (a short pause) and
+  records from there; the file ends when the game is back at the select or leaves versus, and a select with no fight
+  keeps nothing. Off in test runs unless `MVC2_RECORD_LOCAL=1`; `--versus-rec-check` is its self-test. Replays and
+  training sessions are checked with the game's own state (RAM, `.data`, `.bss`), so they check the same on any build
+  of the exe;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks.
