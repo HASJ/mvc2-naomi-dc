@@ -992,6 +992,112 @@ static int check_takeover_keys(void) {
     return 1;
 }
 
+#define RATE_SPAN 260u
+
+/* the playback rate: fast and slow ticks land on the frames they should, a rewind lands one frame back a tick through
+   two keyframe intervals with the state the straight run had, frame back steps one, and a rewind stops at the fight */
+static int check_rate(void) {
+    static uint64_t want[RATE_SPAN + 1u];
+    static const int ladder[] = { 200, 400, 800, 800, 400, 200, 100, 50, 25, 10, 10 };
+    TRSESS a;
+    uint32_t s, i, t, ran;
+    double worst = 0.0, sum = 0.0;
+
+#define RATE_AT(f) ((f) >= s && (f) <= s + RATE_SPAN && trsess_hash() == want[(f) - s])
+    if (!open_played("rate", &a)) {
+        return 0;
+    }
+    s = pb_start() + 100u;
+    if (s + RATE_SPAN > a.frame_count || pb_interval() * 2u > RATE_SPAN) {
+        return played_fail(&a, "rate", "the session is too short for the check");
+    }
+    /* the ladder of pb_rate_step */
+    for (i = 0; i < sizeof ladder / sizeof ladder[0]; i++) {
+        pb_rate_step(i < 4 ? 1 : -1);
+        if (pb_rate() != ladder[i]) {
+            return played_fail(&a, "rate", "the speed keys do not go through 10, 25, 50, 100, 200, 400 and 800");
+        }
+    }
+    /* the straight run */
+    pb_set_rate(100);
+    if (!pb_seek(s)) {
+        return played_fail(&a, "rate", "seek failed");
+    }
+    want[0] = trsess_hash();
+    for (i = 1; i <= RATE_SPAN; i++) {
+        if (!pb_step(0u, 0u)) {
+            return played_fail(&a, "rate", "the straight run stopped");
+        }
+        want[i] = trsess_hash();
+    }
+    /* forward at 2x, 4x and 8x, sound stepped silently */
+    pb_seek(s);
+    for (t = 200, i = 0; t <= 800; t *= 2) {
+        pb_set_rate((int)t);
+        for (ran = 0; ran < 3; ran++) {
+            i += t / 100u;
+            if (!pb_step(0u, 0u) || pb_cur() != s + i || !RATE_AT(pb_cur()) || !pb_sound_done()) {
+                return played_fail(&a, "rate", "a fast tick did not land on the frames it ran");
+            }
+        }
+    }
+    /* 25%: one frame every 4 ticks */
+    pb_set_rate(25);
+    for (ran = 0, t = 0; t < 16; t++) {
+        ran += (uint32_t)pb_step(0u, 0u);
+    }
+    if (ran != 4 || pb_cur() != s + i + 4u || !RATE_AT(pb_cur())) {
+        return played_fail(&a, "rate", "slow motion at 25% did not run one frame every 4 ticks");
+    }
+    /* rewind at 100% from the far end, one frame a tick, through two keyframe intervals */
+    pb_set_rate(100);
+    pb_seek(s + RATE_SPAN);
+    pb_set_rewind(1);
+    for (t = s + RATE_SPAN; t-- > s + 1u;) {
+        if (!pb_step(0u, 0u) || pb_cur() != t || !RATE_AT(t) || !pb_rewinding() || !pb_sound_done()) {
+            host_log("SESSION_CHECK rate: rewind to frame %u landed at %u", t, pb_cur());
+            return played_fail(&a, "rate", "a rewind tick did not land one frame back on the recorded state");
+        }
+        sum += pb_last_seek_ms();
+        if (pb_last_seek_ms() > worst) {
+            worst = pb_last_seek_ms();
+        }
+    }
+    /* rewind at 4x, then frame back */
+    pb_set_rate(400);
+    pb_seek(s + 200u);
+    if (!pb_step(0u, 0u) || pb_cur() != s + 196u || !RATE_AT(pb_cur())) {
+        return played_fail(&a, "rate", "a rewind at 4x did not go 4 frames back");
+    }
+    pb_set_rewind(0);
+    pb_set_rate(100);
+    if (!pb_step_back() || pb_cur() != s + 195u || !RATE_AT(pb_cur()) || !pb_paused()) {
+        return played_fail(&a, "rate", "frame back did not go one frame back, paused");
+    }
+    pb_toggle_pause();
+    /* a rewind stops at the fight's start, paused, going forward again */
+    pb_seek(pb_start() + 3u);
+    pb_set_rewind(1);
+    for (t = 0; t < 6; t++) {
+        pb_step(0u, 0u);
+    }
+    if (pb_cur() != pb_start() || pb_rewinding() || !pb_paused() || pb_step_back()) {
+        return played_fail(&a, "rate", "a rewind did not stop at the fight's start");
+    }
+    if (pb_mismatches() != 0) {
+        return played_fail(&a, "rate", "the playback desynced");
+    }
+    host_log("SESSION_CHECK rate: rewind ticks %.2f ms on average, %.1f ms at most (%u frames between keyframes, a "
+             "dense snapshot every %u)", sum / (RATE_SPAN - 1u), worst, pb_interval(),
+             (pb_interval() + PB_DENSE_MAX) / (PB_DENSE_MAX + 1u));
+    trplay_close();
+    trsess_free(&a);
+    remove(CHECK_PATH);
+    host_log("SESSION_CHECK PASS rate");
+    return 1;
+#undef RATE_AT
+}
+
 #define DERIVED_A "session_check_a.tmp.mvc2t"
 #define DERIVED_B "session_check_b.tmp.mvc2t"
 #define DERIVED_C "session_check_c.tmp.mvc2t"
@@ -1727,6 +1833,7 @@ int trsess_run_check_cli(void) {
         } cases[] = {
             { "archive", check_archive },   { "resim", check_resim },       { "chapters", check_idle_chapters },
             { "notes", check_notes },       { "playback", check_playback }, { "takekeys", check_takeover_keys },
+            { "rate", check_rate },
             { "keptslot", check_kept_slot },
             { "derived", check_derived },   { "derivedlive", check_derived_live },
             { "playcopy", check_play_copy }, { "keeptake", check_keep_takeover },

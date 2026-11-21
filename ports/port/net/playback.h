@@ -38,9 +38,26 @@ int  pb_active(void);
 const PB_SOURCE* pb_source(void);   /* which kind is open, or NULL */
 const TRSESS* pb_log(void);
 
-/* One tick: runs the next frame unless paused; returns 1 if a frame ran. The live words (32-bit, as the game reads
-   them) are used only for the side being taken over. At the end of the log it pauses, unless taken over. */
+/* A rewind runs back from a small set of snapshots taken inside the keyframe interval it is in, PB_DENSE_MAX at most,
+   so a rewound frame costs a few frames run again, not an interval; entering the next interval back runs it once. */
+#define PB_DENSE_MAX 24u
+
+/* One tick: runs the frames due at the playback rate unless paused; returns 1 if a frame ran (in a rewind, the frame
+   shown changed). The live words (32-bit, as the game reads them) are used only for the side being taken over. At the
+   end of the log it pauses, unless taken over; a rewind that reaches the fight's start pauses there, going forward. */
 int  pb_step(uint32_t live_p1, uint32_t live_p2);
+/* 1 when the last pb_step ran its frames' sound itself, silently (headless, or any rate but 100% forward): the caller
+   then plays none for it. A takeover always runs at 100% */
+int  pb_sound_done(void);
+/* The rate, in percent of normal speed: 10 to 800. pb_rate_step goes to the next of 10, 25, 50, 100, 200, 400 and 800,
+   up (dir > 0) or down. A rewind plays at the same rate, backward. */
+void pb_set_rate(int pct);
+int  pb_rate(void);
+void pb_rate_step(int dir);
+void pb_set_rewind(int on);
+int  pb_rewinding(void);
+/* one frame back, paused; 0 at the fight's start */
+int  pb_step_back(void);
 /* After a step or a seek to frame N every event tagged <= N has been applied. A seek ends a takeover where it is and
    draws its last frame, so a seek while paused shows where it landed. */
 int  pb_seek(uint32_t frame);

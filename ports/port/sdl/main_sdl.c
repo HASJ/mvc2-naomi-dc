@@ -1380,8 +1380,8 @@ int main(int argc, char** argv) {
                 }
             }
             if (trplay_active() && !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
-                (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD || key_scancode(&e) == SDL_SCANCODE_UP ||
-                 key_scancode(&e) == SDL_SCANCODE_DOWN) &&
+                (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD || key_scancode(&e) == SDL_SCANCODE_COMMA ||
+                 key_scancode(&e) == SDL_SCANCODE_UP || key_scancode(&e) == SDL_SCANCODE_DOWN) &&
                 trplay_key(key_scancode(&e))) {
                 continue;
             }
@@ -1484,8 +1484,8 @@ int main(int argc, char** argv) {
             } else if (trplay_active()) {
                 if (!pb_step(input.player[0], input.player[1])) {
                     present_still();
-                } else if (!host_is_headless()) {
-                    sdl_audio_frame();
+                } else if (!host_is_headless() && !pb_sound_done()) {
+                    sdl_audio_frame();      /* at another rate or in a rewind the step ran the sound silently */
                 }
             } else {
                 training_run_pending_reset();

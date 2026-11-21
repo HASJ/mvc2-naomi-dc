@@ -5,6 +5,11 @@
  * periodic check if one falls on the new frame, then applies the events tagged with it, in that order (the order the
  * recorder saw). A keyframe is taken after those events and remembers the next event and the next check, so a seek
  * loads the keyframe before the target and runs the frames in between with drawing off.
+ *
+ * The rate runs several frames a tick (drawing only the last) or one frame every few ticks, with the sound stepped
+ * silently. A rewind seeks back each tick; the frames it lands on come from the dense snapshots: when it enters a
+ * keyframe interval, the run from its keyframe to the target saves one every few frames, and the later targets, all
+ * before that one, start from the nearest of them.
  */
 
 #include <stdio.h>
@@ -44,7 +49,22 @@ static struct {
     int32_t take_mark;      /* -1 until a takeover saves its checkpoint */
     SAVESTATE* take_cp;
     double last_seek_ms;
+    int rate, accum;        /* percent of normal speed; the ticks' share of a frame, in percent */
+    int rewind;
+    int sound_done;
 } E;
+
+/* the dense snapshots of one keyframe interval, in frame order */
+static struct {
+    SAVESTATE* st[PB_DENSE_MAX];
+    KEY at[PB_DENSE_MAX];       /* the events and checks when each was taken (.st unused) */
+    uint32_t frame[PB_DENSE_MAX];
+    uint32_t n;
+    int32_t block;              /* the keyframe they start from, or -1 */
+} D = { .block = -1 };
+
+static const int rates[] = { 10, 25, 50, 100, 200, 400, 800 };
+#define RATE_N ((int)(sizeof rates / sizeof rates[0]))
 
 static uint32_t max_keys = PB_MAX_KEYFRAMES;
 
@@ -166,6 +186,12 @@ void pb_close(void) {
     const PB_SOURCE* src = E.src;
     int was = E.active;
 
+    for (i = 0; i < PB_DENSE_MAX; i++) {
+        savestate_free(D.st[i]);
+        D.st[i] = NULL;
+    }
+    D.n = 0;
+    D.block = -1;
     if (E.keys != NULL) {
         for (i = 0; i < E.key_count; i++) {
             savestate_free(E.keys[i].st);
@@ -196,6 +222,7 @@ int pb_open(TRSESS* log, const PB_SOURCE* src, int prepass, PB_PROGRESS progress
     E.src = src;
     E.active = 1;
     E.take_mark = -1;
+    E.rate = 100;
     E.interval = pb_interval_for(E.log.frame_count, src->min_interval);
     E.key_count = E.log.frame_count / E.interval + 1u;
     E.keys = (KEY*)calloc(E.key_count, sizeof(KEY));
@@ -247,9 +274,34 @@ const TRSESS* pb_log(void) {
     return E.active ? &E.log : NULL;
 }
 
-int pb_seek(uint32_t target) {
-    uint32_t k;
-    int saved_discard = rd_discard;
+/* frames between dense snapshots: about PB_DENSE_MAX of them over an interval */
+static uint32_t dense_spacing(void) {
+    uint32_t sp = (E.interval + PB_DENSE_MAX) / (PB_DENSE_MAX + 1u);
+    return sp > 0 ? sp : 1u;
+}
+
+static void dense_save(uint32_t base) {
+    if (D.n >= PB_DENSE_MAX || (E.cur - base) % dense_spacing() != 0 || (D.n > 0 && D.frame[D.n - 1u] >= E.cur)) {
+        return;
+    }
+    if (D.st[D.n] == NULL) {
+        D.st[D.n] = savestate_alloc();
+    }
+    if (D.st[D.n] == NULL || !savestate_save(D.st[D.n])) {
+        return;
+    }
+    D.frame[D.n] = E.cur;
+    D.at[D.n].ev_next = E.ev_next;
+    D.at[D.n].chk_next = E.chk_next;
+    D.n++;
+}
+
+/* to target: from the keyframe before it, or from the nearest dense snapshot before it when they are of that
+   keyframe's interval. With dense, the run saves that interval's dense snapshots on the way (starting them over when
+   it is another interval's) */
+static int seek_to(uint32_t target, int dense) {
+    uint32_t k, base, j;
+    int saved_discard = rd_discard, from_dense = 0;
     double t0;
 
     if (!E.active) {
@@ -264,15 +316,41 @@ int pb_seek(uint32_t target) {
     while (k > 0 && E.keys[k].st == NULL) {
         k--;
     }
-    if (E.keys[k].st == NULL || !savestate_load(E.keys[k].st)) {
+    if (E.keys[k].st == NULL) {
         return 0;
     }
-    E.cur = k * E.interval;
-    E.ev_next = E.keys[k].ev_next;
-    E.chk_next = E.keys[k].chk_next;
+    base = k * E.interval;
+    if (D.block == (int32_t)k) {
+        for (j = D.n; j-- > 0;) {
+            if (D.frame[j] < target) {
+                if (!savestate_load(D.st[j])) {
+                    return 0;
+                }
+                E.cur = D.frame[j];
+                E.ev_next = D.at[j].ev_next;
+                E.chk_next = D.at[j].chk_next;
+                from_dense = 1;
+                break;
+            }
+        }
+    } else if (dense) {
+        D.block = (int32_t)k;
+        D.n = 0;
+    }
+    if (!from_dense) {
+        if (!savestate_load(E.keys[k].st)) {
+            return 0;
+        }
+        E.cur = base;
+        E.ev_next = E.keys[k].ev_next;
+        E.chk_next = E.keys[k].chk_next;
+    }
     while (E.cur < target) {
         rd_discard = (E.cur + 1u == target) ? saved_discard : 1;
         step_frame(1);
+        if (dense && E.cur < target) {
+            dense_save(base);
+        }
     }
     rd_discard = saved_discard;
     sdl_audio_notify_rollback();
@@ -283,24 +361,128 @@ int pb_seek(uint32_t target) {
     return 1;
 }
 
+int pb_seek(uint32_t target) {
+    return seek_to(target, 0);
+}
+
+/* frames forward at a rate other than 100%: every one silent, only the last drawn */
+static void run_forward(uint32_t n) {
+    int saved_discard = rd_discard;
+    uint32_t i;
+
+    for (i = 0; i < n && E.cur < E.log.frame_count; i++) {
+        rd_discard = (i + 1u < n && E.cur + 1u < E.log.frame_count) ? 1 : saved_discard;
+        step_frame(1);
+    }
+    rd_discard = saved_discard;
+}
+
 int pb_step(uint32_t live_p1, uint32_t live_p2) {
+    uint32_t n, start = pb_start();
+
+    E.sound_done = 0;
     if (!E.active) {
         return 0;
     }
     if (E.paused && !E.step_once) {
         return 0;
     }
-    E.step_once = 0;
     if (E.take_on) {
+        E.step_once = 0;
         step_taken(live_p1, live_p2);
+        E.sound_done = host_is_headless();
         return 1;
     }
-    if (E.cur >= E.log.frame_count) {
+    if (E.step_once) {      /* a frame step goes one frame forward, whatever the rate */
+        E.step_once = 0;
+        if (E.cur >= E.log.frame_count) {
+            return 0;
+        }
+        step_frame(host_is_headless());
+        E.sound_done = host_is_headless();
+        return 1;
+    }
+    if (E.rewind) {
+        if (E.cur <= start) {
+            E.rewind = 0;       /* at the fight's start: paused, and Space plays it forward */
+            E.paused = 1;
+            return 0;
+        }
+    } else if (E.cur >= E.log.frame_count) {
         E.paused = 1;
         return 0;
     }
-    step_frame(host_is_headless());
+    E.accum += E.rate;
+    n = (uint32_t)(E.accum / 100);
+    E.accum %= 100;
+    if (n == 0) {
+        return 0;
+    }
+    if (E.rewind) {
+        if (!seek_to(E.cur > start + n ? E.cur - n : start, 1)) {
+            return 0;
+        }
+        E.sound_done = 1;
+        if (E.cur <= start) {
+            E.rewind = 0;
+            E.paused = 1;
+        }
+        return 1;
+    }
+    if (E.rate == 100) {
+        step_frame(host_is_headless());
+        E.sound_done = host_is_headless();
+        return 1;
+    }
+    run_forward(n);
+    E.sound_done = 1;
     return 1;
+}
+
+int pb_sound_done(void) {
+    return E.sound_done;
+}
+
+void pb_set_rate(int pct) {
+    E.rate = pct < rates[0] ? rates[0] : (pct > rates[RATE_N - 1] ? rates[RATE_N - 1] : pct);
+    E.accum = 0;
+}
+
+int pb_rate(void) {
+    return E.active ? E.rate : 100;
+}
+
+void pb_rate_step(int dir) {
+    int i;
+
+    if (dir > 0) {
+        for (i = 0; i < RATE_N && rates[i] <= E.rate; i++) {
+        }
+        pb_set_rate(i < RATE_N ? rates[i] : rates[RATE_N - 1]);
+    } else {
+        for (i = RATE_N - 1; i >= 0 && rates[i] >= E.rate; i--) {
+        }
+        pb_set_rate(i >= 0 ? rates[i] : rates[0]);
+    }
+}
+
+void pb_set_rewind(int on) {
+    if (E.active) {
+        E.rewind = on != 0;
+        E.accum = 0;
+    }
+}
+
+int pb_rewinding(void) {
+    return E.active && E.rewind;
+}
+
+int pb_step_back(void) {
+    if (!E.active || E.cur <= pb_start()) {
+        return 0;
+    }
+    E.paused = 1;
+    return seek_to(E.cur - 1u, 1);
 }
 
 void pb_toggle_pause(void) {
