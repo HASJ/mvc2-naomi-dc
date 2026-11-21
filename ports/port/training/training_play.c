@@ -353,10 +353,10 @@ static int play_key(int scancode) {
         }
         return 1;
     case SDL_SCANCODE_LEFT:
-        pb_seek(cur > 60u ? cur - 60u : 0u);
+        pb_seek_shown(cur > 60u ? cur - 60u : 0u);
         return 1;
     case SDL_SCANCODE_RIGHT:
-        pb_seek(cur + 60u);
+        pb_seek_shown(cur + 60u);
         return 1;
     case SDL_SCANCODE_UP:
         return pbm_action(PBM_UP) || 1;
@@ -432,13 +432,14 @@ int trplay_has_hud(void) {
 
 void trplay_draw_hud(uint32_t* argb, int w, int h) {
     char line[128];
-    uint32_t nth = 0, total = 0, cur = pb_cur(), frames = pb_frame_count();
+    /* shown from the fight's first frame: the lead-in before it is never on screen */
+    uint32_t nth = 0, total = 0, start = pb_start(), cur = pb_cur() - start, frames = pb_frame_count() - start;
     int bar_x = 12, bar_w = w - 24, ch;
 
     if (!trplay_active() || argb == NULL || w <= 0 || h <= 0) {
         return;
     }
-    ch = pbm_chapter_at(cur, &nth, &total);
+    ch = pbm_chapter_at(pb_cur(), &nth, &total);
     fill(argb, w, h, 6, h - 48, w - 12, 42, 0xD00C1222u);
     fill(argb, w, h, bar_x, h - 40, bar_w, 6, 0xFF28344Cu);
     if (frames > 0) {

@@ -96,14 +96,14 @@ int pbm_action(int action) {
         }
         return 1;
     case PBM_JUMP:
-        pb_seek(marks[sel].frame);
+        pb_seek_shown(marks[sel].frame);
         return 1;
     case PBM_PREV:
     case PBM_NEXT:
         m = towards(action == PBM_PREV ? -1 : 1);
         if (m >= 0) {
             sel = (uint32_t)m;
-            pb_seek(marks[m].frame);
+            pb_seek_shown(marks[m].frame);
         }
         return 1;
     default:
@@ -146,12 +146,13 @@ static void text(uint32_t* argb, int w, int h, int x, int y, const char* s, uint
 }
 
 void pbm_draw_ticks(uint32_t* argb, int w, int h, int bar_x, int bar_y, int bar_w, uint32_t frames) {
-    uint32_t i;
+    uint32_t i, start = pb_start();
     if (frames == 0) {
         return;
     }
     for (i = 0; i < mark_count; i++) {
-        int mx = bar_x + (int)((uint64_t)marks[i].frame * (uint64_t)bar_w / (uint64_t)frames);
+        uint32_t at = marks[i].frame > start ? marks[i].frame - start : 0u;
+        int mx = bar_x + (int)((uint64_t)at * (uint64_t)bar_w / (uint64_t)frames);
         fill(argb, w, h, mx, bar_y - (marks[i].sub ? 1 : 3), 2, marks[i].sub ? 8 : 12, marks[i].color);
     }
 }
@@ -178,8 +179,9 @@ void pbm_draw_list(uint32_t* argb, int w, int h, const char* title) {
     y = 24;
     for (i = first; i < mark_count && i < first + ROWS; i++) {
         const PB_MARK* m = &marks[i];
+        uint32_t t = m->frame > pb_start() ? m->frame - pb_start() : 0u;    /* from the fight */
         snprintf(line, sizeof line, "%c%c%s %2u:%02u %s", i == sel ? '>' : ' ', (int)i == at ? '*' : ' ',
-                 m->sub ? "  " : "", m->frame / 3600u, (m->frame / 60u) % 60u, m->label);
+                 m->sub ? "  " : "", t / 3600u, (t / 60u) % 60u, m->label);
         text(argb, w, h, w - PANEL_W, y, line, i == sel ? 0xFFFFFF60u : m->color);
         y += 11;
     }

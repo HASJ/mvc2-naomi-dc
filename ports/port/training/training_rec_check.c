@@ -50,6 +50,9 @@ static void build_sample(TRSESS* s) {
     s->src_frame = 123456u;
     s->src_event = 42u;
     s->src_hash = 0x8877665544332211ull;
+    s->lead_in = 1234u;
+    s->carry_len = 5u;
+    memcpy(s->carry, "þÿ", 5);
     for (i = 0; i < 3000u; i++) {
         uint32_t a = (i / 40u) % 7u == 0 ? 0u : (i * 2654435761u);
         uint32_t b = (i % 250u) < 100u ? 0xFFFFFFFFu : (i & 0x3FFu);
@@ -86,7 +89,8 @@ static int same(const TRSESS* a, const TRSESS* b) {
     if (strcmp(a->build_id, b->build_id) != 0 || a->seed != b->seed || a->timestamp_utc != b->timestamp_utc ||
         a->start_mode != b->start_mode || strcmp(a->disc_id, b->disc_id) != 0 || a->dll_hash != b->dll_hash ||
         strcmp(a->src_path, b->src_path) != 0 || a->src_frame != b->src_frame || a->src_event != b->src_event ||
-        a->src_hash != b->src_hash || a->frame_count != b->frame_count ||
+        a->src_hash != b->src_hash || a->lead_in != b->lead_in || a->carry_len != b->carry_len ||
+        memcmp(a->carry, b->carry, a->carry_len) != 0 || a->frame_count != b->frame_count ||
         a->event_count != b->event_count || a->check_count != b->check_count ||
         a->chapter_count != b->chapter_count || a->bookmark_count != b->bookmark_count) {
         return 0;
@@ -150,16 +154,18 @@ static int check_roundtrip(void) {
         if (f != NULL) {
             fclose(f);
         }
-        ok = n > 110u + 276u && buf[5] == 2;
+        ok = n > 110u + 410u && buf[5] == 3;     /* version 3 adds 276 bytes, then 134 */
         if (ok) {
             buf[5] = 1;
-            memmove(buf + 110, buf + 110 + 276, n - 110u - 276u);
-            ok = write_bytes(CHECK_PATH, buf, n - 276u) && trsess_load(&b, CHECK_PATH);
+            memmove(buf + 110, buf + 110 + 410, n - 110u - 410u);
+            ok = write_bytes(CHECK_PATH, buf, n - 410u) && trsess_load(&b, CHECK_PATH);
         }
         free(buf);
         a.src_path[0] = 0;
         a.src_frame = a.src_event = 0;
         a.src_hash = 0;
+        a.lead_in = 0;
+        a.carry_len = 0;
         if (!ok || !same(&a, &b)) {
             trsess_free(&a);
             trsess_free(&b);
@@ -1435,6 +1441,81 @@ static int check_keep_takeover(void) {
     return 1;
 }
 
+/* a live session's lead-in ends at the fight's first frame; playback opens there, and the player's seeks and jumps
+   stop there; a session that never reaches the fight is not kept */
+static int check_lead_in(void) {
+    const MVC2_TRAINING_API* api;
+    TRSESS s;
+    char path[300], dir[256];
+    uint32_t first_fight = 0, f;
+    int ok;
+
+    live_dirs_n = 0;
+    training_clear_slots();
+    rd_discard = 1;
+    if (!trsess_live_begin()) {
+        return live_fail("live begin failed");
+    }
+    note_live_dir();
+    api = training_api();
+    for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
+        live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    first_fight = f;
+    if (api->state() != MVC2_TRAINING_FIGHT || !trsess_rec_fight_seen()) {
+        return live_fail("the fight was not reached, or the recorder did not see it");
+    }
+    run_frames(300, 4);
+    trsess_live_end();
+    snprintf(path, sizeof path, "%s/session.mvc2t", live_dirs[0]);
+    if (!trsess_load(&s, path)) {
+        return live_fail("the session was not written");
+    }
+    ok = s.lead_in == first_fight && s.frame_count == first_fight + 300u;
+    host_log("SESSION_CHECK leadin: the fight starts at frame %u of %u (state FIGHT after %u)", s.lead_in, s.frame_count,
+             first_fight);
+    trsess_free(&s);
+    if (!ok) {
+        return live_fail("the lead-in does not end at the fight's first frame");
+    }
+    if (!trplay_open(path, NULL)) {
+        return live_fail("the session does not open");
+    }
+    ok = pb_start() == first_fight && pb_cur() == first_fight && api->state() == MVC2_TRAINING_FIGHT;
+    trplay_key(SDL_SCANCODE_LEFT);
+    ok = ok && pb_cur() == first_fight;
+    trplay_key(SDL_SCANCODE_RIGHT);
+    trplay_key(SDL_SCANCODE_PAGEUP);
+    ok = ok && pb_cur() >= first_fight;
+    trplay_close();
+    if (!ok) {
+        return live_fail("playback does not open at the fight, or a seek went before it");
+    }
+    remove_live_dirs();
+    /* never reaching the fight: nothing is kept */
+    if (!trsess_live_begin()) {
+        return live_fail("second live begin failed");
+    }
+    snprintf(dir, sizeof dir, "%s", trsess_live_dir());
+    for (f = 0; f < 200; f++) {
+        live_frame(0u, 0u);
+    }
+    trsess_live_end();
+    snprintf(path, sizeof path, "%s/session.mvc2t", dir);
+    {
+        FILE* fp = fopen(path, "rb");
+        if (fp != NULL) {
+            fclose(fp);
+            rm_tree(dir);
+            return live_fail("a session that never reached the fight was kept");
+        }
+    }
+    rm_tree(dir);
+    training_clear_slots();
+    host_log("SESSION_CHECK PASS leadin");
+    return 1;
+}
+
 /* a slot kept through what leaving and coming back to training does (a normal boot to the menu, then the canonical
    boot into training) loads the same state, and the same inputs from it give the same state as before */
 static int check_kept_slot(void) {
@@ -1513,6 +1594,7 @@ int trsess_run_check_cli(void) {
             { "notes", check_notes },       { "playback", check_playback }, { "keptslot", check_kept_slot },
             { "derived", check_derived },   { "derivedlive", check_derived_live },
             { "playcopy", check_play_copy }, { "keeptake", check_keep_takeover },
+            { "leadin", check_lead_in },
         };
         const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
         size_t i;

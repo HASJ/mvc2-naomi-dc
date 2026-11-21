@@ -219,18 +219,16 @@ int pb_open(TRSESS* log, const PB_SOURCE* src, int prepass, PB_PROGRESS progress
         }
     }
     rd_discard = saved_discard;
-    if (prepass) {
-        if (E.mismatches > 0) {
-            host_log("%s refused: the log does not re-simulate (%u mismatches)", src->tag, E.mismatches);
-            pb_close();
-            return 0;
-        }
-        if (!pb_seek(0)) {
-            pb_close();
-            return 0;
-        }
-        E.last_seek_ms = 0.0;
+    if (prepass && E.mismatches > 0) {
+        host_log("%s refused: the log does not re-simulate (%u mismatches)", src->tag, E.mismatches);
+        pb_close();
+        return 0;
     }
+    if ((prepass || pb_start() > 0) && !pb_seek(pb_start())) {     /* opens at the fight */
+        pb_close();
+        return 0;
+    }
+    E.last_seek_ms = 0.0;
     host_log("%s opened (frames=%u events=%u keyframes=%u every %u frames, %.0f ms, %.1f MB in the snapshot pool, %.1f "
              "MB of address space more than before)", src->tag, E.log.frame_count, E.log.event_count, pb_keyframes(),
              E.interval, now_ms() - t0, (double)(savestate_pool_bytes() - pool0) / 1048576.0, used_mb() - used0);
@@ -367,6 +365,17 @@ int32_t pb_takeover_mark(void) {
 
 uint32_t pb_events_applied(void) {
     return E.ev_next;
+}
+
+uint32_t pb_start(void) {
+    if (!E.active) {
+        return 0;
+    }
+    return E.log.lead_in < E.log.frame_count ? E.log.lead_in : E.log.frame_count;
+}
+
+int pb_seek_shown(uint32_t frame) {
+    return pb_seek(frame > pb_start() ? frame : pb_start());
 }
 
 uint32_t pb_cur(void) {

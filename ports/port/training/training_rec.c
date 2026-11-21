@@ -2,7 +2,7 @@
  * training_rec.c  .mvc2t training session file: input log, events and checksums
  *
  * Layout (little endian):
- *   0   magic "MVC2T" and the version, 1 or 2
+ *   0   magic "MVC2T" and the version, 1 to 3
  *   6   build_id[32]
  *   38  seed u32
  *   42  timestamp_utc i64
@@ -10,8 +10,9 @@
  *   54  frame_count, event_count, check_count, p1_bytes, p2_bytes, misc_bytes (u32 each)
  *   78  chapter_count, bookmark_count (u32 each)
  *   86  disc_id[16] (no NUL), dll_hash u64
- *   110 version 2 only: the source of a derived session, src_path[260] (NUL-terminated, "" for none),
+ *   110 version 2 on: the source of a derived session, src_path[260] (NUL-terminated, "" for none),
  *       src_frame u32, src_event u32, src_hash u64 (276 bytes)
+ *   386 version 3 on: lead_in u32, carry_len u16, carry[128] (134 bytes)
  *   ..  p1, p2 and misc payloads (mvc2r_encode_payload streams)
  *   ..  events: frame u32, kind u8, a u8, b u8, 1 reserved   (8 bytes each)
  *   ..  checks: frame u32, hash u64                         (12 bytes each)
@@ -26,9 +27,12 @@
 #ifdef _WIN32
 #include <direct.h>
 #define MKDIR(p) _mkdir(p)
+#define RMDIR(p) _rmdir(p)
 #else
 #include <sys/stat.h>
+#include <unistd.h>
 #define MKDIR(p) mkdir(p, 0777)
+#define RMDIR(p) rmdir(p)
 #endif
 
 #include "training_rec.h"
@@ -46,6 +50,7 @@ extern void sdl_audio_step_silent(void);
 
 #define TRSESS_HEADER_BYTES 110u
 #define TRSESS_SOURCE_BYTES (TRSESS_SRC_PATH_LEN + 16u)
+#define TRSESS_V3_BYTES (6u + TRSESS_CARRY_MAX)
 #define TRSESS_MAX_CHAPTERS 100000u
 #define TRSESS_MAX_BOOKMARKS 100000u
 #define TRSESS_MAX_FRAMES   4000000u
@@ -203,7 +208,7 @@ int trsess_push_bookmark(TRSESS* s, const char* text) {
 }
 
 int trsess_save(const TRSESS* s, const char* path) {
-    uint8_t hdr[TRSESS_HEADER_BYTES + TRSESS_SOURCE_BYTES];
+    uint8_t hdr[TRSESS_HEADER_BYTES + TRSESS_SOURCE_BYTES + TRSESS_V3_BYTES];
     uint8_t *pay1 = NULL, *pay2 = NULL, *pay3 = NULL, *rec = NULL;
     uint32_t len1 = 0, len2 = 0, len3 = 0, i;
     FILE* f;
@@ -221,7 +226,7 @@ int trsess_save(const TRSESS* s, const char* path) {
         return 0;
     }
     memset(hdr, 0, sizeof hdr);
-    memcpy(hdr, "MVC2T\x02", 6);
+    memcpy(hdr, "MVC2T\x03", 6);
     memcpy(hdr + 6, s->build_id, TRSESS_BUILD_ID_LEN);
     hdr[6 + TRSESS_BUILD_ID_LEN - 1] = 0;
     put_u32(hdr + 38, s->seed);
@@ -241,6 +246,14 @@ int trsess_save(const TRSESS* s, const char* path) {
     put_u32(hdr + TRSESS_HEADER_BYTES + TRSESS_SRC_PATH_LEN, s->src_frame);
     put_u32(hdr + TRSESS_HEADER_BYTES + TRSESS_SRC_PATH_LEN + 4u, s->src_event);
     put_u64(hdr + TRSESS_HEADER_BYTES + TRSESS_SRC_PATH_LEN + 8u, s->src_hash);
+    {
+        uint8_t* v3 = hdr + TRSESS_HEADER_BYTES + TRSESS_SOURCE_BYTES;
+        uint16_t n = s->carry_len <= TRSESS_CARRY_MAX ? s->carry_len : 0u;
+        put_u32(v3, s->lead_in);
+        v3[4] = (uint8_t)(n & 0xFFu);
+        v3[5] = (uint8_t)(n >> 8);
+        memcpy(v3 + 6, s->carry, n);
+    }
     f = fopen(path, "wb");
     if (f == NULL) {
         free(pay1);
@@ -307,7 +320,7 @@ int trsess_load(TRSESS* s, const char* path) {
     if (f == NULL) {
         return 0;
     }
-    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "MVC2T", 5) != 0 || hdr[5] < 1 || hdr[5] > 2) {
+    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "MVC2T", 5) != 0 || hdr[5] < 1 || hdr[5] > 3) {
         goto done;
     }
     if (hdr[5] >= 2) {
@@ -320,6 +333,18 @@ int trsess_load(TRSESS* s, const char* path) {
         s->src_frame = get_u32(src + TRSESS_SRC_PATH_LEN);
         s->src_event = get_u32(src + TRSESS_SRC_PATH_LEN + 4u);
         s->src_hash = get_u64(src + TRSESS_SRC_PATH_LEN + 8u);
+    }
+    if (hdr[5] >= 3) {
+        uint8_t v3[TRSESS_V3_BYTES];
+        if (fread(v3, 1, sizeof v3, f) != sizeof v3) {
+            goto done;
+        }
+        s->lead_in = get_u32(v3);
+        s->carry_len = (uint16_t)(v3[4] | (v3[5] << 8));
+        if (s->carry_len > TRSESS_CARRY_MAX) {
+            goto done;
+        }
+        memcpy(s->carry, v3 + 6, s->carry_len);
     }
     memcpy(s->build_id, hdr + 6, TRSESS_BUILD_ID_LEN);
     s->build_id[TRSESS_BUILD_ID_LEN - 1] = 0;
@@ -360,6 +385,9 @@ int trsess_load(TRSESS* s, const char* path) {
     s->misc = f3;
     f1 = f2 = f3 = NULL;
     s->frame_cap = s->frame_count;
+    if (s->lead_in > s->frame_count) {
+        goto done;
+    }
     if (s->event_count > 0) {
         s->events = (TRSESS_EVENT*)malloc((size_t)s->event_count * sizeof(TRSESS_EVENT));
         rec = (uint8_t*)malloc(8u);
@@ -463,6 +491,7 @@ static TRSESS rec;
 static int rec_on;
 static uint32_t rec_serial;
 static uint32_t rec_last_mark;     /* the frame of the last chapter mark */
+static int rec_fight;              /* the fight has been reached: lead_in is set */
 
 /* the game program's own state: the emulated RAM and the program's .data and .bss. The renderer and audio parts of
    savestate_hash differ between a drawn live run and a headless re-simulation without the game differing, and the
@@ -496,7 +525,12 @@ int trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc,
     rec_on = 1;
     rec_serial++;
     rec_last_mark = 0;
+    rec_fight = 0;
     return 1;
+}
+
+int trsess_rec_fight_seen(void) {
+    return rec_on && rec_fight;
 }
 
 uint32_t trsess_rec_serial(void) {
@@ -541,7 +575,15 @@ static void rec_mark(uint8_t kind) {
 }
 
 void trsess_rec_frame_done(void) {
-    if (rec_on && rec.frame_count - rec_last_mark >= TRSESS_CHAPTER_GAP) {
+    if (rec_on && !rec_fight) {
+        const MVC2_TRAINING_API* api = training_api();
+        if (api != NULL && api->state() == MVC2_TRAINING_FIGHT) {
+            rec_fight = 1;                      /* the session is shown from here */
+            rec.lead_in = rec.frame_count;
+            rec_last_mark = rec.frame_count;    /* the first idle chapter a minute into the fight */
+        }
+    }
+    if (rec_on && rec_fight && rec.frame_count - rec_last_mark >= TRSESS_CHAPTER_GAP) {
         const MVC2_TRAINING_API* api = training_api();
         if (api != NULL && api->side_idle != NULL && api->side_idle(0) && api->side_idle(1)) {
             rec_mark(TRSESS_CH_IDLE);
@@ -575,6 +617,8 @@ void trsess_rec_set_source(const char* path, uint32_t frame, uint32_t events, ui
     rec.src_frame = frame;
     rec.src_event = events;
     rec.src_hash = hash;
+    rec.lead_in = 0;
+    rec_fight = 1;      /* a derived session starts where its source was, in the fight: no lead-in */
 }
 
 int trsess_rec_finish(const char* path) {
@@ -629,25 +673,42 @@ static const char* chapter_name(uint8_t kind) {
     return kind == TRSESS_CH_LOAD ? "load" : (kind == TRSESS_CH_RESET ? "reset" : "idle");
 }
 
-/* notes.md: one line per bookmark, with its time, the chapter it falls in and its screenshot */
+/* a frame as the session shows it: counted from the fight's first frame */
+static uint32_t shown(const TRSESS* s, uint32_t frame) {
+    return frame > s->lead_in ? frame - s->lead_in : 0u;
+}
+
+static void put_time(FILE* f, uint32_t frame) {
+    fprintf(f, "%u:%02u (frame %u)", frame / 3600u, (frame / 60u) % 60u, frame);
+}
+
+/* notes.md: one line per bookmark, with its time in the fight, the chapter it falls in and its screenshot */
 static void write_notes(const TRSESS* s) {
     char path[300];
     FILE* f;
-    uint32_t i, k;
+    uint32_t i, k, fight;
 
     if (live_dir[0] == 0 || s == NULL) {
         return;
     }
+    fight = shown(s, s->frame_count);
     snprintf(path, sizeof path, "%s/notes.md", live_dir);
     f = fopen(path, "w");
     if (f == NULL) {
         return;
     }
-    fprintf(f, "# Training session %s\n\nBuild: %s\n\nFrames: %u (%u:%02u)\n\n", live_stamp, s->build_id, s->frame_count,
-            s->frame_count / 3600u, (s->frame_count / 60u) % 60u);
+    fprintf(f, "# Training session %s\n\nBuild: %s\n\nLength: %u:%02u (%u frames of fight)\n\n", live_stamp,
+            s->build_id, fight / 3600u, (fight / 60u) % 60u, fight);
     if (s->src_path[0] != 0) {
-        fprintf(f, "Continues `%s` from %u:%02u (frame %u).\n\n", s->src_path, s->src_frame / 3600u,
-                (s->src_frame / 60u) % 60u, s->src_frame);
+        TRSESS up;
+        fprintf(f, "Continues `%s` from ", s->src_path);
+        if (trsess_load(&up, s->src_path)) {
+            put_time(f, shown(&up, s->src_frame));
+            trsess_free(&up);
+        } else {
+            fprintf(f, "frame %u after its boot", s->src_frame);
+        }
+        fprintf(f, ".\n\n");
     }
     fprintf(f, "## Notes\n\n");
     if (s->bookmark_count == 0) {
@@ -661,7 +722,12 @@ static void write_notes(const TRSESS* s) {
                 ch = (int)k;
             }
         }
-        fprintf(f, "%u. %u:%02u (frame %u)", i + 1u, b->frame / 3600u, (b->frame / 60u) % 60u, b->frame);
+        fprintf(f, "%u. ", i + 1u);
+        if (b->frame < s->lead_in) {
+            fprintf(f, "before the fight");
+        } else {
+            put_time(f, shown(s, b->frame));
+        }
         if (ch >= 0) {
             fprintf(f, ", chapter %d (%s)", ch + 1, chapter_name(s->chapters[ch].kind));
         }
@@ -672,8 +738,9 @@ static void write_notes(const TRSESS* s) {
         fprintf(f, "None.\n");
     }
     for (i = 0; i < s->chapter_count; i++) {
-        fprintf(f, "%u. %u:%02u (frame %u), %s\n", i + 1u, s->chapters[i].frame / 3600u,
-                (s->chapters[i].frame / 60u) % 60u, s->chapters[i].frame, chapter_name(s->chapters[i].kind));
+        fprintf(f, "%u. ", i + 1u);
+        put_time(f, shown(s, s->chapters[i].frame));
+        fprintf(f, ", %s\n", chapter_name(s->chapters[i].kind));
     }
     fclose(f);
 }
@@ -786,19 +853,25 @@ int trsess_live_begin_derived(const TRSESS_POINT* from) {
 void trsess_live_end(void) {
     char path[300];
     uint32_t frames;
-    int saved;
+    int saved, fight;
     TRSESS* s;
 
     if (!rec_on) {
         return;
     }
+    fight = rec_fight;
     s = trsess_rec_take();
     if (s == NULL) {
         return;
     }
     frames = s->frame_count;
     saved = 0;
-    if (frames > 0 && live_dir[0] != 0) {
+    if (!fight) {
+        host_log("training session not kept: it never reached the fight");
+        if (live_dir[0] != 0) {
+            RMDIR(live_dir);    /* empty: notes and their screenshots come with the fight */
+        }
+    } else if (frames > 0 && live_dir[0] != 0) {
         snprintf(path, sizeof path, "%s/session.mvc2t", live_dir);
         if (trsess_save(s, path)) {
             saved = 1;
@@ -844,6 +917,10 @@ static int compare(const TRSESS* src, const TRSESS* got, uint32_t* first_frame) 
     }
     if (got->event_count != src->event_count) {
         host_log("SESSION_RESIM events %u != %u", got->event_count, src->event_count);
+        bad++;
+    }
+    if (got->lead_in != src->lead_in) {
+        host_log("SESSION_RESIM the fight starts at frame %u, not %u", got->lead_in, src->lead_in);
         bad++;
     }
     n = got->event_count < src->event_count ? got->event_count : src->event_count;
@@ -1042,6 +1119,9 @@ int trsess_resim(const TRSESS* src, TRSESS* out) {
     }
     rd_discard = 1;
     trsess_rec_begin(src->build_id, src->seed, src->timestamp_utc, src->start_mode);
+    if (src->src_path[0] != 0) {
+        trsess_rec_set_source(src->src_path, src->src_frame, src->src_event, src->src_hash);
+    }
     run_log(src, src->frame_count, src->event_count, 0);
     rd_discard = saved_discard;
     tra_unmount();

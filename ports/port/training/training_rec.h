@@ -10,6 +10,7 @@
 
 #define TRSESS_BUILD_ID_LEN 32
 #define TRSESS_SRC_PATH_LEN 260
+#define TRSESS_CARRY_MAX 128
 #define TRSESS_CHECK_INTERVAL 60u
 
 #define TRSESS_EV_SAVE  1   /* a = slot */
@@ -62,6 +63,13 @@ typedef struct TRSESS {
     uint32_t src_frame;
     uint32_t src_event;
     uint64_t src_hash;
+    /* the input frames before the fight (the select, the loading and the round's intro): they rebuild it, and the
+       session is shown from the frame after them. Every frame stored in a session counts from the boot */
+    uint32_t lead_in;
+    /* the game's settings put back right after the canonical boot (options, button config, the training menu's), as
+       the training bridge gave them (get_settings); none for a session that does not boot */
+    uint16_t carry_len;
+    uint8_t carry[TRSESS_CARRY_MAX];
     uint32_t frame_count;
     uint32_t* p1;           /* the words the game read, per frame */
     uint32_t* p2;
@@ -106,6 +114,7 @@ typedef struct TRSESS_POINT {
 struct HOST_INPUT;
 int  trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode);
 int  trsess_rec_active(void);
+int  trsess_rec_fight_seen(void);           /* the recording has reached the fight (its lead-in is over) */
 void trsess_rec_frame(void);                /* before naomi_run_frame: records host_input() */
 void trsess_rec_frame_done(void);           /* after it: a checksum every TRSESS_CHECK_INTERVAL frames */
 void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b);
