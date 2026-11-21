@@ -323,6 +323,13 @@ static int takeover_key(int scancode) {
            scancode == SDL_SCANCODE_HOME;
 }
 
+/* a speed or direction key plays at it, from a pause too (the end of the session pauses) */
+static void play_on(void) {
+    if (pb_paused()) {
+        pb_toggle_pause();
+    }
+}
+
 static int play_key(int scancode) {
     int m, was;
     uint32_t cur = pb_cur();
@@ -337,6 +344,23 @@ static int play_key(int scancode) {
         return 1;
     case SDL_SCANCODE_PERIOD:
         pb_step_once();
+        return 1;
+    case SDL_SCANCODE_COMMA:
+        pb_step_back();
+        return 1;
+    case SDL_SCANCODE_MINUS:
+    case SDL_SCANCODE_EQUALS:
+        pb_rate_step(scancode == SDL_SCANCODE_EQUALS ? 1 : -1);
+        play_on();
+        return 1;
+    case SDL_SCANCODE_0:
+        pb_set_rate(100);
+        pb_set_rewind(0);
+        play_on();
+        return 1;
+    case SDL_SCANCODE_BACKSPACE:
+        pb_set_rewind(!pb_rewinding());
+        play_on();
         return 1;
     case SDL_SCANCODE_F5:
     case SDL_SCANCODE_F6:
@@ -400,7 +424,9 @@ void trplay_inject_keys(unsigned display_tick) {
         { "right", SDL_SCANCODE_RIGHT }, { "up", SDL_SCANCODE_UP },       { "down", SDL_SCANCODE_DOWN },
         { "take1", SDL_SCANCODE_F5 }, { "take2", SDL_SCANCODE_F6 }, { "takereset", SDL_SCANCODE_F7 },
         { "enter", SDL_SCANCODE_RETURN }, { "prev", SDL_SCANCODE_PAGEUP }, { "next", SDL_SCANCODE_PAGEDOWN },
-        { "copy", SDL_SCANCODE_INSERT }, { "train", SDL_SCANCODE_HOME },
+        { "copy", SDL_SCANCODE_INSERT }, { "train", SDL_SCANCODE_HOME }, { "back", SDL_SCANCODE_COMMA },
+        { "slower", SDL_SCANCODE_MINUS }, { "faster", SDL_SCANCODE_EQUALS }, { "normal", SDL_SCANCODE_0 },
+        { "rewind", SDL_SCANCODE_BACKSPACE },
     };
     const char* p;
 
@@ -477,18 +503,22 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
         return;
     }
     ch = pbm_chapter_at(pb_cur(), &nth, &total);
-    fill(argb, w, h, 6, h - 48, w - 12, 42, 0xD00C1222u);
-    fill(argb, w, h, bar_x, h - 40, bar_w, 6, 0xFF28344Cu);
+    fill(argb, w, h, 6, h - 60, w - 12, 54, 0xD00C1222u);
+    fill(argb, w, h, bar_x, h - 52, bar_w, 6, 0xFF28344Cu);
     if (frames > 0) {
-        fill(argb, w, h, bar_x, h - 40, (int)((uint64_t)(cur < frames ? cur : frames) * (uint64_t)bar_w / frames), 6,
+        fill(argb, w, h, bar_x, h - 52, (int)((uint64_t)(cur < frames ? cur : frames) * (uint64_t)bar_w / frames), 6,
              0xFF40C0E0u);
-        pbm_draw_ticks(argb, w, h, bar_x, h - 40, bar_w, frames);
+        pbm_draw_ticks(argb, w, h, bar_x, h - 52, bar_w, frames);
     }
     snprintf(line, sizeof line, "%u:%02u / %u:%02u  F%u  %s", cur / 3600u, (cur / 60u) % 60u, frames / 3600u,
-             (frames / 60u) % 60u, cur, pb_paused() ? "PAUSED" : "PLAYING");
-    if (pb_takeover() >= 0) {
+             (frames / 60u) % 60u, cur, pb_paused() ? "PAUSED" : (pb_rewinding() ? "REWIND" : "PLAYING"));
+    if (pb_rate() != 100) {
         size_t n = strlen(line);
-        snprintf(line + n, sizeof line - n, "  TAKEOVER P%d", pb_takeover() + 1);
+        if (pb_rate() > 100) {
+            snprintf(line + n, sizeof line - n, " %dX", pb_rate() / 100);
+        } else {
+            snprintf(line + n, sizeof line - n, " %d%%", pb_rate());
+        }
     }
     if (pb_mismatches() > 0) {
         size_t n = strlen(line);
@@ -502,8 +532,10 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
         size_t n = strlen(line);
         snprintf(line + n, sizeof line - n, "  %s", play_msg);
     }
-    text(argb, w, h, 12, h - 30, line, pb_mismatches() > 0 ? 0xFFFF6060u : 0xFFFFFFFFu);
-    text(argb, w, h, 12, h - 18, "SPACE PAUSE . STEP L/R 1S UP/DN LIST ENTER JUMP F5/F6 TAKE F7 RESET INS COPY HOME TRAIN",
+    text(argb, w, h, 12, h - 42, line, pb_mismatches() > 0 ? 0xFFFF6060u : 0xFFFFFFFFu);
+    text(argb, w, h, 12, h - 30, "SPACE PAUSE  ,/. FRAME BACK/ON  -/= SLOWER/FASTER  0 NORMAL  BKSP REWIND  L/R 1S",
+         0xFFB0B8C8u);
+    text(argb, w, h, 12, h - 18, "UP/DN LIST  ENTER JUMP  PGUP/PGDN PREV/NEXT  F5/F6 TAKE OVER  INS COPY  HOME TRAIN",
          0xFFB0B8C8u);
     pbm_draw_list(argb, w, h, "CHAPTERS AND NOTES");
 }

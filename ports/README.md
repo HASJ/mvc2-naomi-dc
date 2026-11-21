@@ -140,8 +140,12 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 - `--play-session FILE` (Dreamcast) plays a `.mvc2t` session back on the build and character data it was recorded on:
   it opens by running the whole session once (with a progress screen), which checks every recorded hash and refuses a
   session that does not re-simulate; then Up and Down move through a list of its chapters and notes, Enter jumps to the
-  selected one, PageUp and PageDown to the previous and next, Space pauses, `.` steps a frame, Left and Right seek a
-  second. A jump lands after the load or reset that opened the chapter. F5 or F6 takes over P1 or P2 from the position
+  selected one, PageUp and PageDown to the previous and next, Space pauses, `.` and `,` step a frame on or back, Left
+  and Right seek a second. `-` and `=` play slower or faster (10%, 25%, 50%, 100%, 2x, 4x, 8x), `0` goes back to 100%,
+  and Backspace rewinds at the speed chosen, or plays forward again; a speed key also ends a pause, and a rewind stops
+  paused at the fight's start. The sound plays only at 100% forward. A rewind starts from snapshots taken every few
+  frames in the keyframe interval it is in, so each frame back costs a few frames run again; entering the next interval
+  back runs that interval once (about 0.1 s, every 2 seconds rewound at 1x). A jump lands after the load or reset that opened the chapter. F5 or F6 takes over P1 or P2 from the position
   shown (the pads, 32-bit as the game reads them, replace that side; the other side keeps playing the log, whose events
   and checks stop applying). During a takeover the playback's keys, bar and list are off and hidden, so the keyboard's
   keys, the arrows too, are the game's: F7 goes back to where the takeover began, Home keeps it (below), and F5 or F6
@@ -153,8 +157,8 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   character select after the fight saves the session, and the next fight is recorded as a new one. The options with
   the button config, and the training menu's settings, are carried through each session's canonical boot and kept in
   its file.
-  The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `left`, `right`, `up`, `down`, `enter`,
-  `prev`, `next`, `take1`, `take2`, `takereset`, `copy`, `train`);
+  The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `back`, `slower`, `faster`, `normal`,
+  `rewind`, `left`, `right`, `up`, `down`, `enter`, `prev`, `next`, `take1`, `take2`, `takereset`, `copy`, `train`);
 - save slots are kept from one training session to the next. Loading a slot saved in an earlier session writes the
   current session and records a **derived session** from the slot's point: its file names the source session, the
   frame, the events applied there and the state's hash, and `--session-verify` and `--play-session` run the source
