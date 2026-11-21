@@ -163,6 +163,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
     - [] The memory card is off after a recorded versus session until the game is started again
   - [x] After a console versus fight, each player answers REMATCH, CHARACTER SELECT or QUIT above their gauge
     - Both REMATCH: same teams and stage, no select; one REMATCH: that side keeps its team and picks assists only
+  - [x] SELECT at the local versus select enters a player's name or player ID, kept in the local replays
+  - [] Synced replays: a local replay's player ID that exists on the server is assigned to that account
   - [x] Replays and sessions check the game's own state, the same on any build of the exe
   - [] Netplay: one file per match (both peers reboot after each match)
 - [] Recordings

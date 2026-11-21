@@ -152,6 +152,11 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   Both on REMATCH: the same teams, assists, colours, handicaps and stage, with no select. One on REMATCH and the other
   on CHARACTER SELECT: the select, where the REMATCH side keeps its characters and colours and picks only the assists.
   QUIT from either goes back to the mode menu;
+- at the console versus select a player's SELECT (the pad's BACK, or 7 on player 1's keys) opens a box over their
+  side for a name or a netplay player ID (`P-` and 8 hex digits): the stick moves on the letters, LP types, HP
+  deletes, START keeps it, SELECT again closes it unchanged; the game gets none of that player's input meanwhile. The
+  local replays carry it: an ID as the player's ID, a name as `L-NAME`, so the replay list's sets keep named players
+  apart. `--vs-names-check` is its self-test, and `select` is a key in `MVC2_PRESS`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks;
 - `MVC2_SYNC_DIAG=1` with `--synctest N` logs (`sync_diag:`) which savestate parts differ when a frame is
   re-simulated.
