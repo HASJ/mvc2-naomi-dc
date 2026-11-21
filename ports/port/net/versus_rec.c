@@ -51,6 +51,17 @@ static void drop_ready(void) {
     }
 }
 
+/* the versus session is over (QUIT, another mode, a game switch): its canonical clock and its forced unlocks end
+   with it. The memory card stays off until the next start: the game booted with no card and must not save over
+   one it never read */
+static void end_session(void) {
+    if (V.ready != NULL) {
+        host_set_netplay_canonical(0);
+        host_clock_set_override(0, 0);
+    }
+    drop_ready();
+}
+
 /* the canonical state before the match's start: a boot the first time in a session, the kept snapshot after */
 static int reach_ready(const char* id) {
     if (V.ready != NULL && V.ready_restarts == host_restart_count() && strcmp(V.ready_patch, id) == 0 &&
@@ -179,18 +190,18 @@ void versus_rec_after_frame(void) {
     if (mi.in_fight) {
         V.seen_fight = 1;
     }
-    /* back at the select after a fight, or out of versus: this match is over */
+    /* back at the select after a fight (character select or a rematch), or out of versus: this match is over */
     if (V.seen_fight && mi.in_select) {
         finish();
-    } else if (mi.has_home_mode && mi.home_mode != HOME_VERSUS_MODE) {
+    } else if ((mi.has_home_mode && mi.home_mode != HOME_VERSUS_MODE) || (mi.has_carry && mi.task_no != 2)) {
         finish();
-        drop_ready();       /* the session is over: its next one boots again */
+        end_session();      /* the next versus boots again */
     }
 }
 
 void versus_rec_stop(void) {
     finish();
-    drop_ready();
+    end_session();
 }
 
 /* ---- check ---- */
@@ -218,21 +229,49 @@ static void run_frame(uint16_t p1, uint16_t p2) {
     versus_rec_after_frame();
 }
 
-/* one match from the select: the select's scripted picks, then the attack until the game is back at a select (the
-   recorder has then closed the file); 0 if it never got there */
-static int play_match(char* out_path, size_t cap, int* out_fought) {
-    int f, fight_t = -1;
+/* the prompt after the fight: a moment, then DOWN as many times as the choice and LP (0 rematch, 1 character
+   select, 2 quit) */
+static uint16_t prompt_input(int t, int choice) {
+    if (t < 60) return 0;
+    t -= 60;
+    if (t / 8 < choice) return t % 8 == 0 ? net_pack_input(JVS_DOWN) : 0;
+    t -= choice * 8;
+    return t >= 4 && t < 8 ? net_pack_input(JVS_B1) : 0;
+}
+
+/* one match from the select (or a rematch's skipped select): the select's scripted picks, the attack, then each
+   player's prompt answered with their choice (-1: no answer), until the recorder has closed the file; 0 if it never
+   did */
+static int play_match(int choice1, int choice2, int vary_p2, char* out_path, size_t cap, int* out_fought) {
+    int f, fight_t = -1, prompt_t = -1;
     MVC2_MATCH_INFO mi;
     for (f = 0; f < 12000; f++) {
         uint16_t p1 = 0, p2 = 0;
-        int was_on;
-        if (fight_t < 0 && get_info(&mi) && mi.in_fight) {
+        int was_on, have = get_info(&mi);
+        if (fight_t < 0 && have && mi.in_fight) {
             fight_t = 0;
         }
-        if (fight_t >= 0) {
+        if (fight_t >= 0 && prompt_t < 0 && have && mi.match_over && !mi.in_fight) {
+            prompt_t = 0;
+        }
+        if (prompt_t >= 0) {
+            p1 = choice1 >= 0 ? prompt_input(prompt_t, choice1) : 0;
+            p2 = choice2 >= 0 ? prompt_input(prompt_t + 20, choice2) : 0;     /* a little before P1 */
+            prompt_t++;
+        } else if (fight_t >= 0) {
             p1 = attack_input(fight_t++);
         } else {
             replay_scripted_match_inputs(f, &p1, &p2);     /* its picks, then the presses that finish the select */
+            if (vary_p2) {
+                uint32_t v = net_unpack_input(p2);
+                if (v & JVS_B1) {
+                    v = (v & ~(uint32_t)JVS_B1) | JVS_B2;   /* HP for LP: another colour */
+                }
+                if (f % 12 == 6) {
+                    v |= JVS_RIGHT;                         /* the cursor kept moving: other characters */
+                }
+                p2 = net_pack_input(v);
+            }
         }
         was_on = V.on;
         run_frame(p1, p2);
@@ -245,12 +284,26 @@ static int play_match(char* out_path, size_t cap, int* out_fought) {
         }
         if (was_on && !V.on) {
             *out_fought = fight_t >= 0;
-            host_log("VERSUS_REC: a match ended after %d frames (fight %d frames)", f + 1, fight_t);
+            host_log("VERSUS_REC: a match ended after %d frames (fight %d frames, prompt %d frames)", f + 1, fight_t,
+                     prompt_t);
             return 1;
         }
     }
     host_log("VERSUS_REC FAIL: the match did not end in %d frames", f);
     return 0;
+}
+
+static int same_teams(const MVC2R_HEADER* a, const MVC2R_HEADER* b) {
+    return memcmp(a->teams, b->teams, sizeof a->teams) == 0 && a->stage_no == b->stage_no;
+}
+
+static int load_hdr(const char* path, MVC2R_HEADER* out) {
+    MVC2R_FILE file;
+    mvc2r_init(&file);
+    if (!mvc2r_load(&file, path)) return 0;
+    *out = file.hdr;
+    mvc2r_free(&file);
+    return 1;
 }
 
 static int resim(const char* path, uint32_t* out_kos, uint8_t* out_carry, uint32_t* out_carry_len) {
@@ -286,17 +339,23 @@ static int resim(const char* path, uint32_t* out_kos, uint8_t* out_carry, uint32
 /* the record bytes of a carried state: side 0's wins, losses and draws, then side 1's (after the version and the
    options; see dc_match_get_carry) */
 #define CARRY_REC(c, side, k) ((c)[1 + 64 + (side) * 5 + (k)])
+#define CARRY_GAMES(c, side) (CARRY_REC(c, side, 0) + CARRY_REC(c, side, 1) + CARRY_REC(c, side, 2))
 
-/* a versus select reached without the canonical boot (as from the menu), with options and a record already set: the
-   recorder boots canonically once, records two matches (the second from the kept snapshot, no boot), carries the
-   round time and the record into both, and each file re-simulates with no mismatch */
+/* a versus select reached without the canonical boot (as from the menu), with options and a record already set. The
+   recorder boots canonically once and records three matches: the first; then both players answer REMATCH (no
+   select, the same teams and stage); then P1 answers CHARACTER SELECT and P2 REMATCH (a select where P2 keeps their
+   characters and colours); then P1 answers QUIT, which ends the session. The round time and the record carry into
+   every file, KOs are captured, and each file re-simulates with no mismatch */
 int versus_rec_run_check_cli(void) {
     const HOST_PROGRAM* prog = board_program();
     MVC2_MATCH_INFO mi;
-    int f, fought1 = 0, fought2 = 0, ok = 0;
-    uint8_t live[MVC2R_CARRY_MAX], c1[MVC2R_CARRY_MAX], c2[MVC2R_CARRY_MAX];
-    uint32_t live_len, c1_len = 0, c2_len = 0, kos1 = 0, kos2 = 0;
-    char path1[600] = "", path2[600] = "";
+    int f, m, ok = 1, fought[3] = { 0, 0, 0 };
+    /* each player's answer after each match: both rematch; P1 character select and P2 rematch; P1 quit */
+    static const int choice[3][2] = { { 0, 0 }, { 1, 0 }, { 2, -1 } };
+    uint8_t live[MVC2R_CARRY_MAX], c[3][MVC2R_CARRY_MAX];
+    uint32_t live_len, c_len[3] = { 0, 0, 0 }, kos[3] = { 0, 0, 0 };
+    char path[3][600] = { "", "", "" };
+    MVC2R_HEADER h[3];
 
     if (prog == NULL || prog->match == NULL) {
         host_log("VERSUS_REC FAIL: no match bridge (run the Dreamcast version)");
@@ -333,47 +392,91 @@ int versus_rec_run_check_cli(void) {
     V.forced = 1;
     V.boots = 0;
     rd_discard = 1;
-    if (play_match(path1, sizeof path1, &fought1) && play_match(path2, sizeof path2, &fought2)) {
-        ok = 1;
+    for (m = 0; m < 3 && ok; m++) {
+        ok = play_match(choice[m][0], choice[m][1], m == 2, path[m], sizeof path[m], &fought[m]);
+    }
+    if (ok) {
+        for (f = 0; f < 30; f++) {      /* the mode menu after QUIT */
+            run_frame(0, 0);
+        }
+    }
+    get_info(&mi);
+    if (ok && (V.on || V.ready != NULL || mi.task_no == 2)) {
+        host_log("VERSUS_REC FAIL: QUIT did not end the session (recording %d, snapshot %d, task %u)", V.on,
+                 V.ready != NULL, mi.task_no);
+        ok = 0;
     }
     versus_rec_stop();
     V.forced = 0;
     if (!ok) {
         return 1;
     }
-    if (!fought1 || !fought2) {
-        host_log("VERSUS_REC FAIL: a scripted match never reached the fight (%d %d)", fought1, fought2);
+    if (!fought[0] || !fought[1] || !fought[2]) {
+        host_log("VERSUS_REC FAIL: a match never reached the fight (%d %d %d)", fought[0], fought[1], fought[2]);
         return 1;
     }
     if (V.boots != 1) {
-        host_log("VERSUS_REC FAIL: %d canonical boots for two matches (want 1)", V.boots);
+        host_log("VERSUS_REC FAIL: %d canonical boots for three matches (want 1)", V.boots);
         return 1;
     }
-    if (!resim(path1, &kos1, c1, &c1_len) || !resim(path2, &kos2, c2, &c2_len)) {
+    for (m = 0; m < 3; m++) {
+        if (!load_hdr(path[m], &h[m]) || !resim(path[m], &kos[m], c[m], &c_len[m])) {
+            return 1;
+        }
+        if (c_len[m] != live_len || c[m][2] != 0 || CARRY_GAMES(c[m], 0) != 3 + m || CARRY_GAMES(c[m], 1) != 3 + m) {
+            host_log("VERSUS_REC FAIL: file %d does not carry the round time and the record (len=%u time=%u games "
+                     "%u/%u, want %d)", m + 1, c_len[m], c_len[m] > 2 ? c[m][2] : 0, CARRY_GAMES(c[m], 0),
+                     CARRY_GAMES(c[m], 1), 3 + m);
+            return 1;
+        }
+    }
+    if (CARRY_REC(c[0], 0, 0) != 2 || CARRY_REC(c[0], 0, 1) != 1) {
+        host_log("VERSUS_REC FAIL: the first file's record is not the one set (%u-%u)", CARRY_REC(c[0], 0, 0),
+                 CARRY_REC(c[0], 0, 1));
         return 1;
     }
-    if (c1_len != live_len || c1[2] != 0 || CARRY_REC(c1, 0, 0) != 2 || CARRY_REC(c1, 0, 1) != 1) {
-        host_log("VERSUS_REC FAIL: the first file does not carry the options and the record (len=%u time=%u rec=%u-%u)",
-                 c1_len, c1_len > 2 ? c1[2] : 0, CARRY_REC(c1, 0, 0), CARRY_REC(c1, 0, 1));
+    if (!same_teams(&h[0], &h[1])) {
+        host_log("VERSUS_REC FAIL: the rematch's teams or stage differ (P1 %u/%u/%u vs %u/%u/%u, stage %u vs %u)",
+                 h[0].teams[0][0].char_id, h[0].teams[0][1].char_id, h[0].teams[0][2].char_id,
+                 h[1].teams[0][0].char_id, h[1].teams[0][1].char_id, h[1].teams[0][2].char_id, h[0].stage_no,
+                 h[1].stage_no);
         return 1;
     }
-    /* the second starts from the first's record and its result: one more win, loss or draw for each side */
-    if (c2_len != live_len || c2[2] != 0 ||
-        CARRY_REC(c2, 0, 0) + CARRY_REC(c2, 0, 1) + CARRY_REC(c2, 0, 2) != 4 ||
-        CARRY_REC(c2, 1, 0) + CARRY_REC(c2, 1, 1) + CARRY_REC(c2, 1, 2) != 4) {
-        host_log("VERSUS_REC FAIL: the second file's record is not the first's plus its result "
-                 "(P1 %u-%u-%u, P2 %u-%u-%u)", CARRY_REC(c2, 0, 0), CARRY_REC(c2, 0, 1), CARRY_REC(c2, 0, 2),
-                 CARRY_REC(c2, 1, 0), CARRY_REC(c2, 1, 1), CARRY_REC(c2, 1, 2));
+    for (m = 0; m < 3; m++) {
+        if (h[2].teams[1][m].char_id != h[1].teams[1][m].char_id || h[2].teams[1][m].color != h[1].teams[1][m].color) {
+            host_log("VERSUS_REC FAIL: P2 answered REMATCH but their member %d changed (%u/%u to %u/%u)", m,
+                     h[1].teams[1][m].char_id, h[1].teams[1][m].color, h[2].teams[1][m].char_id,
+                     h[2].teams[1][m].color);
+            return 1;
+        }
+    }
+    if (h[1].duration_frames >= h[0].duration_frames) {
+        host_log("VERSUS_REC FAIL: the rematch (%u frames) is not shorter than the match with a select (%u)",
+                 h[1].duration_frames, h[0].duration_frames);
         return 1;
     }
-    host_log("VERSUS_REC: KO chapters %u and %u; second match's record P1 %u-%u-%u", kos1, kos2, CARRY_REC(c2, 0, 0),
-             CARRY_REC(c2, 0, 1), CARRY_REC(c2, 0, 2));
-    if (kos1 + kos2 == 0) {
-        host_log("VERSUS_REC FAIL: no KO was captured in either match");
+    for (m = 0; m < 3; m++) {
+        host_log("VERSUS_REC: match %d P1 %u/%u/%u P2 %u/%u/%u colours %u/%u/%u", m + 1, h[m].teams[0][0].char_id,
+                 h[m].teams[0][1].char_id, h[m].teams[0][2].char_id, h[m].teams[1][0].char_id,
+                 h[m].teams[1][1].char_id, h[m].teams[1][2].char_id, h[m].teams[1][0].color, h[m].teams[1][1].color,
+                 h[m].teams[1][2].color);
+    }
+    host_log("VERSUS_REC: P2 at the third: %u/%u/%u colours %u/%u/%u assists %u/%u/%u (at the second %u/%u/%u)",
+             h[2].teams[1][0].char_id, h[2].teams[1][1].char_id, h[2].teams[1][2].char_id, h[2].teams[1][0].color,
+             h[2].teams[1][1].color, h[2].teams[1][2].color, h[2].teams[1][0].assist_type,
+             h[2].teams[1][1].assist_type, h[2].teams[1][2].assist_type, h[1].teams[1][0].assist_type,
+             h[1].teams[1][1].assist_type, h[1].teams[1][2].assist_type);
+    host_log("VERSUS_REC: KO chapters %u, %u, %u; frames %u, %u (rematch), %u; P1 record at the third %u-%u-%u",
+             kos[0], kos[1], kos[2], h[0].duration_frames, h[1].duration_frames, h[2].duration_frames,
+             CARRY_REC(c[2], 0, 0), CARRY_REC(c[2], 0, 1), CARRY_REC(c[2], 0, 2));
+    if (kos[0] + kos[1] + kos[2] == 0) {
+        host_log("VERSUS_REC FAIL: no KO was captured");
         return 1;
     }
-    remove(path1);
-    remove(path2);
-    host_log("VERSUS_REC PASS (one boot for two matches, options and record carried, KOs captured, both re-simulate)");
+    for (m = 0; m < 3; m++) {
+        remove(path[m]);
+    }
+    host_log("VERSUS_REC PASS (one boot for three matches: both rematch, one rematch with the other at the select, "
+             "quit; options and record carried; KOs captured; all re-simulate)");
     return 0;
 }
