@@ -383,7 +383,9 @@ walk. Two of the rules behind them:
   an attack out. Holding back with nothing coming is just walking back.
 - **Normal attacks.** `pl_nml_atck_ck` takes the button, then gives the throw the first chance: if the character's throw
   check finds someone in reach, the button becomes a throw.
-- **Super Hop.** Pressing down (`1`, `2` or `3`, checked via `KEY_DOWN` in `pl_sw_new`) while rising in a super jump
+- **Super Hop.** Holding down (`1`, `2` or `3`, checked via `KEY_DOWN` in `pl_sw_new`) for `HOP_HOLD_FRAMES` (5) frames
+  in a row (`PLAYER_WORK.hop_down_cnt`, counted every frame in `pl_hop_cool_ck`, so a quarter circle or a tap never
+  counts) while rising in a super jump
   (`sjump_flag != 0` and `spd.y > 0`) calls `pl_hop_ck` (`src/pl_sub.c`) to ease `spd.y` down to zero over
   `HOP_STOP_FRAMES` (5) frames after passing `HOP_MIN_RISE` (60.0 units), tracked in `PLAYER_WORK.hop_stop_cnt`. It hooks
   at the top of `pl_sjump_ctrl` (so it runs before the early returns and during air attacks and air jumps) and in
@@ -393,7 +395,13 @@ walk. Two of the rules behind them:
   cooldown, `PLAYER_WORK.hop_cool_cnt`: `pl_hop_cool_ck` (called every frame from `pl_move_fight`) holds `0xFF` until
   the fighter's first frame on the ground, then counts `HOP_COOL_FRAMES` (120, 2 s) down whether or not the fighter
   stays grounded. `pl_hop_ck` ignores a new down press until it reaches 0 (a stop already under way finishes). A
-  tag-in and a new round clear it.
+  tag-in and a new round clear it. A hit the fighter lands in a super jump locks the hop out: `pl_damage`
+  (`src/pl_dmg.c`), after the guard branch, so a guarded hit doesn't, calls `pl_hop_lock_set` on `dm_at_w` (the
+  attacker, or the owner of its shot), which sets `hop_stop_cnt` to `HOP_LOCK` (0x40) unless a press has already
+  been counted, and `pl_hop_ck` returns at once while it is set. The lock goes with `hop_stop_cnt`'s resets (an air
+  jump or wall jump, a hit taken, a tag-in) and on the fighter's first frame on the ground. A launcher doesn't lock it:
+  it hits from the ground, before `sjump_flag` is set. `MVC2_HOP_TRACE` also logs `down`, `hit` (the fighter's
+  `hit_flag`), `dx` and `ey` (the opponent's distance and height) for these tests.
 
 **Chains and the missing medium buttons.** A light button gives a light attack. Each normal attack sets a small table,
 `chain_tbl`, that says what each button gives *next* if it is pressed while this attack has connected. These are Ryu's:
