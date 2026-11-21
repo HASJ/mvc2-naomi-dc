@@ -3,7 +3,8 @@
 Asked for on 2026-11-20. Decisions the author made:
 
 - **Sets are not files.** A replay is one match; a set is guessed from metadata. Consecutive matches of the same two
-  players belong to one set while the gap between them is under 30 minutes. Example: 10 matches within 30 minutes,
+  players belong to one set while the gap between them is under 30 minutes. (Since 2026-11-21 each set also has a
+  folder; see "Set folders".) Example: 10 matches within 30 minutes,
   then 4 hours later 5 matches within 15 minutes: matches 1 to 10 are set 1, 11 to 15 set 2.
 - **Chapters are recorded in the file**, not found on open: a chapter where the fight starts, a subchapter at each
   character KO. Existing replays get none.
@@ -131,7 +132,41 @@ Asked for on 2026-11-20. Decisions the author made:
   unlocked. Checked in screenshots from the real menu: the prompts, the rematch's VS screen and fight ("WINS 1"
   carried), and the select with P2's kept team waiting on its assist.
 
+## Set folders (2026-11-21)
+
+Asked for on 2026-11-21: "The replay files should also be grouped into sets (Player1 vs Player2\YYYY-MM-DD_HHMMSS_ReplayID)".
+The author chose:
+
+- a folder per set inside a folder per pair: `replays/<P1> vs <P2>/<stamp>_<id>/<stamp>_<id>.mvc2r`, the set's folder
+  named after its first match;
+- the id: the server's `R-xxxxxxxx` for a download, else 8 hex digits of the file's SHA-256 (no prefix);
+- the list: sets first, then a set's matches;
+- the files older versions left in `replays/`: moved into their folders.
+
+Done:
+
+- [x] One set rule for the list and the folders, `replay_set_continues` (`replay.c`); it needs the second match to
+  begin no earlier than the first, or a later match would be put on a set that came after it in time.
+- [x] `net/replay_store.c`: `replay_store_file` reads the header only (`mvc2r_load_info`), finds the pair's folder in
+  either order and a set in it with a match just before or after, and moves the file (a copy already filed is
+  removed); `replay_store_migrate` files the loose ones oldest first; `replay_store_visit` lists filed replays (only
+  folders whose names hold " vs ", so `replays/training/` is never read); names Windows refuses are made safe
+  (`<>:"/\|?*` and control characters to `_`, trailing dots and spaces cut, `CON` and the like get a `_`, 24
+  characters at most).
+- [x] Local versus files each match after saving it; a download is filed under its server id, and one downloaded
+  before is opened from its folder.
+- [x] The list (`net_ui.c`): up to 256 replays, the newest kept; a filed replay's set is its folder, online and loose
+  ones are grouped by time with the same rule (online by `created_at` less the match's length: the upload time, so
+  only close). Each set shows its date, players, matches and score (each player's wins, on whichever side).
+- [x] Checks: `--replay-store-check` (two matches minutes apart, sides swapped, a set after the gap, a copy, a
+  server id, unsafe names, migration, the training folder left alone, the check's folder removed);
+  `--versus-rec-check` files its three matches under a folder of its own and checks they are one set;
+  `--ui-smoke-test` groups filed, online and undated items and draws both views. The 18 older local files in
+  `build-dist/replays` were migrated as a copy: one set of 15 and one of 3, and a second pass moved nothing.
+
 ## Stage C: one file per match (to design with the author)
+
+- Netplay replays, once recorded per match, are filed with `replay_store_file` like local ones.
 
 - When a match ends on a confirmed frame, both peers stop at the same frame, write the file, reboot and start the
   next match's session with a seed derived from the first. The open questions: agreeing on the stop frame under

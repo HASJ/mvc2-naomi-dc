@@ -158,6 +158,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Sessions are shown from the fight: the select and loading only rebuild it; going back to the character select starts a new session; the options, button config and training menu settings carry over
 - [/] Replays
   - [x] Dated, and grouped into sets in the replay list (the same two players, less than 30 minutes between matches)
+    - [x] Kept in folders by set: `replays/<P1> vs <P2>/<date_time>_<id>/`, older files moved in when the list opens
+    - [x] The list shows sets (date, players, matches, score); Enter opens a set's matches
   - [x] A chapter at each match's start and a subchapter at each KO, recorded in the file
   - [x] Local versus from the menu is recorded, one file per match (Dreamcast), with one boot per versus session
     - [x] The options and each side's WIN/LOSE/DRAW record carry into every match and its file

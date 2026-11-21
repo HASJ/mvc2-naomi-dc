@@ -149,8 +149,17 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   to that point first (chains up to 16). In session playback, Insert copies the frame shown into the selected slot
   and Home leaves for live training at that slot; Home during a takeover keeps the takeover as live training, from
   where it began. A slot saved while nothing was recorded is refused in a recording ("NOT RECORDED");
-- a local versus match (Dreamcast, VS MODE from the game's menu) is recorded to `replays/local_<date_time>.mvc2r`,
-  one file per match. At the session's first versus select the port boots canonically into the same select once (a
+- replays are kept in a folder per pair of players and in it a folder per set:
+  `replays/<P1> vs <P2>/<YYYY-MM-DD_HHMMSS>_<id>/<YYYY-MM-DD_HHMMSS>_<id>.mvc2r`. The stamp is when the match began,
+  in local time; the id is a downloaded replay's server id (`R-` and 8 hex digits), or else the first 8 hex digits of
+  the file's SHA-256. A set's folder is named after its first match, and a match goes on a set by the replay list's
+  rule (the same two players on either side, less than 30 minutes after the last match ended). Opening the replay
+  list moves the files older versions left in `replays/` into their folders (`replays/training/` is not touched).
+  The list shows the sets, newest first, with their date, players, number of matches and score; Enter opens a set's
+  matches, and its first row goes back. Online results are grouped by the same rule from their upload time.
+  `--replay-store-check` is the self-test of the folders;
+- a local versus match (Dreamcast, VS MODE from the game's menu) is recorded to its set's folder (above), one file
+  per match. At the session's first versus select the port boots canonically into the same select once (a
   short pause) and keeps that state; each later match starts from it with no boot. The options (round time, speed,
   button config), each side's WIN/LOSE/DRAW record and a pending rematch are carried into every match and kept in its
   file. The file ends when the game is back at the select (after the prompt) or leaves versus, and a select with no
