@@ -414,3 +414,16 @@ int pl_bounce_dm_move( PLAYER_WORK *pl_w )
 		return 0 ;
 	}
 }
+
+#ifdef HOST_PORT
+void pl_bounce_used_get( int work_no, int *gb, int *wb )
+{
+	if( work_no < 0 || work_no >= 6 ){
+		if( gb ) *gb = 0 ;
+		if( wb ) *wb = 0 ;
+		return ;
+	}
+	if( gb ) *gb = bounce_state[work_no].gb_used ? 1 : 0 ;
+	if( wb ) *wb = bounce_state[work_no].wb_used ? 1 : 0 ;
+}
+#endif

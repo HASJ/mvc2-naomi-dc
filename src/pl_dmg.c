@@ -132,6 +132,9 @@ static void dm_vital_disp( PLAYER_WORK *pl_w, Sint16 dmg );
 void vital_red_timer( void );
 void def_plus_set( PLAYER_WORK *pl_w, int time, int pow );
 void speed_up_set( PLAYER_WORK *pl_w, int time );
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+extern void training_note_damage_host( int at_side, int dmg, int is_chip ) ;
+#endif
 static void abyss_damage( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
 static void armor_hit_wait( PLAYER_WORK *pl_w );
 static void armor_hit_shake( PLAYER_WORK *pl_w );
@@ -343,6 +346,9 @@ static void dm_data_set( register PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 			}
 		}
 		dm_vital_disp( dm_w, dmg ) ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+		training_note_damage_host( at_w->pl_no & 1, dmg, 0 ) ;
+#endif
 #ifdef TARGET_DC
 		team_ko_set( dm_w ) ;
 #endif
@@ -1068,6 +1074,9 @@ static void guard_ef_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 		}
 	}
 	dm_vital_disp( dm_w, dmg ) ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	training_note_damage_host( at_w->pl_no & 1, dmg, 1 ) ;
+#endif
 #ifdef TARGET_DC
 	team_ko_set( dm_w ) ;
 #endif
@@ -2109,6 +2118,9 @@ void vital_add_dmg( PLAYER_WORK *pl_w, Sint16 no )
 			if( d < 0 ){
 				vital_sub( pl_w, no ) ;
 				dm_vital_disp( pl_w, no ) ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+				training_note_damage_host( ( pl_w->pl_no ^ 1 ) & 1, -no, 0 ) ;
+#endif
 			} else {
 				if( ( pl_w->vital_new += no ) > 144 ) pl_w->vital_new = 144 ;
 				if( pl_w->vital_new > pl_w->vital_red ) pl_w->vital_new = pl_w->vital_red ;
@@ -2146,6 +2158,9 @@ void vital_add_dmg2( PLAYER_WORK *pl_w, Sint16 no )
 	vital_add( pl_w, no ) ;
 	if( pl_w->vital_new <= 0 ) pl_w->vital_new = pl_w->vital_red = 1 ;
 	dm_vital_disp( pl_w, no ) ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( no < 0 ) training_note_damage_host( ( pl_w->pl_no ^ 1 ) & 1, -no, 0 ) ;
+#endif
 #ifdef TARGET_DC
 	team_ko_set( pl_w ) ;
 #endif
@@ -2174,6 +2189,9 @@ void hold_damage( PLAYER_WORK *pl_w, Sint16 no )
 		pl_voice_req( pl_w, 0 ) ;
 	}
 	dm_vital_disp( pl_w, no ) ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	if( no < 0 ) training_note_damage_host( ( pl_w->pl_no ^ 1 ) & 1, -no, 0 ) ;
+#endif
 #ifdef TARGET_DC
 	team_ko_set( pl_w ) ;
 #endif

@@ -2,6 +2,9 @@
    the end of a round, added up in BCD. */
 #include "player.h"
 #include "pl_bounce.h"
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+extern void training_note_combo_reset_host( int at_side ) ;
+#endif
 
 static Uint8 bcd_add( Uint8 a, Uint8 b );
 static Uint32 bcd_conv( Sint32 n );
@@ -120,6 +123,9 @@ void combo_reset( PLAYER_WORK *pl_w )
 	if( ( Uint8 )( vs_sys_work.team_w[pl_w->pl_no][0]->combo_reset_flag
 	  | vs_sys_work.team_w[pl_w->pl_no][1]->combo_reset_flag
 	  | vs_sys_work.team_w[pl_w->pl_no][2]->combo_reset_flag ) ) return ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	training_note_combo_reset_host( pl_w->pl_no ^ 1 ) ;
+#endif
 	at_w->combo_cnt = 0 ;
 	at_w->combo_kind = 0 ;
 	at_w->air_combo_cnt = 0 ;

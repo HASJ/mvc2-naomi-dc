@@ -1081,6 +1081,186 @@ static int check_reset_projectile(const MVC2_TRAINING_API* api) {
     return 0;
 }
 
+extern void nlScreenPoint(float x, float y, float z, float* sx, float* sy, float* sz);
+
+static int check_snapshot_proj(const MVC2_TRAINING_API* api) {
+    static const int places[3] = {
+        MVC2_TRAINING_PLACE_CENTER,
+        MVC2_TRAINING_PLACE_LEFT,
+        MVC2_TRAINING_PLACE_RIGHT,
+    };
+    int k;
+
+    for (k = 0; k < 3; k++) {
+        MVC2_TRAINING_SNAPSHOT snap;
+        MVC2_TRAINING_POINTS pt;
+        float sx[2], sy[2], sz[2];
+        float px_cx[2] = { 0.0f, 0.0f };
+        int found_push[2] = { 0, 0 };
+        int i;
+
+        api->request_reset(places[k], 0);
+        if (!run_instant_reset(api, "snapshot_proj", NULL)) {
+            return 1;
+        }
+        step_sim_frame(0u, 0u);
+        if (!api->get_snapshot(&snap)) {
+            host_log("TRAINING_CHECK FAIL snapshot_proj: get_snapshot returned 0 (place=%d)", places[k]);
+            return 1;
+        }
+        api->get_points(&pt);
+        for (i = 0; i < 2; i++) {
+            int wn = snap.sides[i].point_work_no;
+            if (wn >= 6 || !snap.fighters[wn].active_slot) {
+                host_log("TRAINING_CHECK FAIL snapshot_proj: invalid point_work_no=%d", wn);
+                return 1;
+            }
+            if (fabsf(snap.fighters[wn].x - pt.x[i]) > 0.01f || snap.fighters[wn].dir != pt.dir[i]) {
+                host_log("TRAINING_CHECK FAIL snapshot_proj: fighter %d mismatch x=%.2f vs %.2f",
+                         i, snap.fighters[wn].x, pt.x[i]);
+                return 1;
+            }
+            nlScreenPoint(snap.fighters[wn].x, snap.fighters[wn].y, 0.0f, &sx[i], &sy[i], &sz[i]);
+        }
+        for (i = 0; i < snap.box_count; i++) {
+            const MVC2_TR_BOX* b = &snap.boxes[i];
+            if (b->kind == MVC2_TR_BOX_PUSH && b->side < 2 && !found_push[b->side]) {
+                found_push[b->side] = 1;
+                px_cx[b->side] = 0.5f * (b->x0 + b->x1);
+                if (!(b->x0 < b->x1 && b->y0 < b->y1)) {
+                    host_log("TRAINING_CHECK FAIL snapshot_proj: inverted push box");
+                    return 1;
+                }
+            }
+        }
+        if (!found_push[0] || !found_push[1]) {
+            host_log("TRAINING_CHECK FAIL snapshot_proj: missing push box (%d, %d)", found_push[0], found_push[1]);
+            return 1;
+        }
+        if (fabsf(px_cx[0] - sx[0]) > 20.0f || fabsf(px_cx[1] - sx[1]) > 20.0f) {
+            host_log("TRAINING_CHECK FAIL snapshot_proj: push cx vs nlScreenPoint diff (%.2f vs %.2f, %.2f vs %.2f)",
+                     px_cx[0], sx[0], px_cx[1], sx[1]);
+            return 1;
+        }
+        host_log("TRAINING_CHECK INFO snapshot_proj place=%d p0=(%.2f vs nl=%.2f) p1=(%.2f vs nl=%.2f)",
+                 places[k], px_cx[0], sx[0], px_cx[1], sx[1]);
+    }
+    host_log("TRAINING_CHECK PASS snapshot_proj");
+    return 0;
+}
+
+static int check_snapshot(const MVC2_TRAINING_API* api) {
+    MVC2_TRAINING_SNAPSHOT snap;
+    int f, p0, saw_attack = 0, saw_box = 0, saw_hurt = 0, saw_hit = 0, saw_proj = 0;
+
+    api->request_reset(MVC2_TRAINING_PLACE_CENTER, 0);
+    if (!run_instant_reset(api, "snapshot_prep", NULL)) {
+        return 1;
+    }
+    if (!api->get_snapshot(&snap)) {
+        host_log("TRAINING_CHECK FAIL snapshot: get_snapshot returned 0");
+        return 1;
+    }
+    p0 = snap.sides[0].point_work_no;
+    if (!snap.fighters[p0].actionable) {
+        host_log("TRAINING_CHECK FAIL snapshot: point not initially actionable (act_st=%d)",
+                 snap.fighters[p0].act_st);
+        return 1;
+    }
+    for (f = 0; f < snap.box_count; f++) {
+        if (snap.boxes[f].kind == MVC2_TR_BOX_HURT && snap.boxes[f].side == 0) {
+            saw_hurt = 1;
+            break;
+        }
+    }
+    if (!saw_hurt) {
+        host_log("TRAINING_CHECK FAIL snapshot: missing initial P1 hurtbox");
+        return 1;
+    }
+
+    for (f = 0; f < 180; f++) {
+        MVC2_TRAINING_POINTS pt;
+        api->get_points(&pt);
+        if (fabsf(pt.x[1] - pt.x[0]) < 120.0f) {
+            break;
+        }
+        step_sim_frame(JVS_RIGHT, 0u);
+    }
+    for (f = 0; f < 25; f++) {
+        int b;
+        step_sim_frame(f < 2 ? JVS_B1 : 0u, 0u);
+        api->get_snapshot(&snap);
+        if (snap.fighters[p0].is_attacking) {
+            saw_attack = 1;
+        }
+        if (snap.fighters[p0].has_atck_box) {
+            saw_box = 1;
+        }
+        for (b = 0; b < snap.box_count; b++) {
+            if ((snap.boxes[b].kind == MVC2_TR_BOX_ATCK || snap.boxes[b].kind == MVC2_TR_BOX_THROW) &&
+                snap.boxes[b].side == 0 && snap.boxes[b].active) {
+                saw_box |= 2;
+            }
+        }
+        if (snap.sides[0].combo_count > 0 && snap.sides[0].combo_damage > 0 && snap.sides[0].last_hit_damage > 0) {
+            saw_hit = 1;
+        }
+    }
+    if (!saw_attack || (saw_box & 3) != 3 || !saw_hit) {
+        host_log("TRAINING_CHECK FAIL snapshot: attack=%d box=0x%x hit=%d", saw_attack, saw_box, saw_hit);
+        return 1;
+    }
+
+    for (f = 0; f < 90 && !(api->side_idle(0) && api->side_idle(1)); f++) {
+        step_sim_frame(0u, 0u);
+    }
+    api->request_reset(MVC2_TRAINING_PLACE_LEFT, 0);
+    if (!run_instant_reset(api, "snapshot_proj_move", NULL)) {
+        return 1;
+    }
+    for (f = 0; f < 8; f++) {
+        step_sim_frame(0u, 0u);
+    }
+    {
+        /* Ruby Heart Sublimation (236+K), then Fantome (214+K), then Team Hyper (A1+A2) */
+        uint32_t seq[10] = {
+            JVS_DOWN, JVS_DOWN,
+            JVS_DOWN | JVS_RIGHT, JVS_DOWN | JVS_RIGHT,
+            JVS_RIGHT, JVS_RIGHT,
+            JVS_RIGHT | JVS_B4, JVS_B4, 0u, 0u
+        };
+        int saw_sp = 0, max_box_kind = -1;
+        for (f = 0; f < 160; f++) {
+            int b;
+            uint32_t in = (f < 10) ? seq[f] : ((f == 60 || f == 61) ? (JVS_B3 | JVS_B6) : 0u);
+            step_sim_frame(in, 0u);
+            api->get_snapshot(&snap);
+            if (snap.fighters[p0].act_st == 21 || snap.fighters[p0].act_st == 29) {
+                saw_sp = (int)snap.fighters[p0].act_st;
+            }
+            for (b = 0; b < snap.box_count; b++) {
+                if ((int)snap.boxes[b].kind > max_box_kind) {
+                    max_box_kind = (int)snap.boxes[b].kind;
+                }
+                if (snap.boxes[b].kind == MVC2_TR_BOX_PROJ_ATCK && snap.boxes[b].side == 0) {
+                    saw_proj = 1;
+                    break;
+                }
+            }
+        }
+        if (!saw_proj) {
+            api->get_snapshot(&snap);
+            host_log("TRAINING_CHECK FAIL snapshot: missing PROJ_ATCK (char=%u act=%u saw_sp=%d max_kind=%d boxes=%d)",
+                     (unsigned)snap.fighters[snap.sides[0].point_work_no].char_no,
+                     (unsigned)snap.fighters[snap.sides[0].point_work_no].act_st,
+                     saw_sp, max_box_kind, snap.box_count);
+            return 1;
+        }
+    }
+    host_log("TRAINING_CHECK PASS snapshot");
+    return 0;
+}
+
 static int check_reset_facing_right(const MVC2_TRAINING_API* api) {
     MVC2_TRAINING_POINTS pt;
 
@@ -1195,6 +1375,12 @@ int training_run_check_cli(void) {
         return 1;
     }
     if (check_reset_facing_right(api) != 0) {
+        return 1;
+    }
+    if (check_snapshot(api) != 0) {
+        return 1;
+    }
+    if (check_snapshot_proj(api) != 0) {
         return 1;
     }
     host_log("TRAINING_CHECK PASS all");

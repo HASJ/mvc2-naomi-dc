@@ -1204,3 +1204,23 @@ static void hyper_bg_se_ck( void )
 /*	End of File.												*/
 /*==============================================================*/
 /* "pl_team.c" End of File	*/
+
+#ifdef HOST_PORT
+int pl_team_active_tag_lockout_get( int work_no )
+{
+	if( work_no < 0 || work_no >= 6 ) return 0 ;
+	return ( active_tag_no_retag[work_no] || active_tag_out_pending[work_no] || counter_tag_out_pending[work_no] ) ? 1 : 0 ;
+}
+
+int pl_team_counter_tag_used_get( int work_no )
+{
+	if( work_no < 0 || work_no >= 6 ) return 0 ;
+	return counter_tag_used[work_no] ? 1 : 0 ;
+}
+
+int pl_team_active_tag_pending_get( int side )
+{
+	if( side < 0 || side > 1 ) return 0 ;
+	return active_tag_req[side] ? 1 : 0 ;
+}
+#endif
