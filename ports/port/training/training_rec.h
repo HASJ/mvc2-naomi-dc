@@ -94,6 +94,9 @@ int  trsess_rec_active(void);
 void trsess_rec_frame(void);                /* before naomi_run_frame: records host_input() */
 void trsess_rec_frame_done(void);           /* after it: a checksum every TRSESS_CHECK_INTERVAL frames */
 void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b);
+/* makes the session being recorded a derived one: it starts at frame `frame` of the session in `path`, with `events`
+   of its events applied, where the state hashed to `hash` */
+void trsess_rec_set_source(const char* path, uint32_t frame, uint32_t events, uint64_t hash);
 int  trsess_rec_finish(const char* path);   /* saves (path may be NULL) and frees */
 TRSESS* trsess_rec_take(void);              /* hands the session to the caller, who frees it */
 uint64_t trsess_hash(void);
@@ -113,6 +116,15 @@ int  trsess_resim(const TRSESS* src, TRSESS* out);
 /* what a re-simulation and a playback both start from: the archived character data mounted, the canonical boot
    through the session's patch, the dc_game.dll hash checked, the slots cleared; 0 (and unmounted) on failure */
 int  trsess_boot(const TRSESS* src);
+/* A derived session's boot runs its source (and that one's, up to TRSESS_MAX_CHAIN) up to the point it starts from,
+   checks the state there against src_hash, and refuses (0) a source that is missing, on another build or does not
+   reach that state. The progress callback, if set, sees each source run */
+#define TRSESS_MAX_CHAIN 16
+typedef void (*TRSESS_PROGRESS)(uint32_t done, uint32_t total);
+void trsess_set_boot_progress(TRSESS_PROGRESS progress);
+/* runs src's log from the state its boot left, to input frame `frame` with its first `events` events applied (at
+   that frame, events stop at that count): where the recorder was then. 0 if that point is not in the log */
+int  trsess_run_to(const TRSESS* src, uint32_t frame, uint32_t events);
 void trsess_set_input(const TRSESS* src, uint32_t f);      /* the host input the game read at input frame f */
 int  trsess_verify_cli(const char* path);
 

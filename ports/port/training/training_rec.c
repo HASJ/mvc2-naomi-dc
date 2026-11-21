@@ -544,6 +544,16 @@ void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b) {
     }
 }
 
+void trsess_rec_set_source(const char* path, uint32_t frame, uint32_t events, uint64_t hash) {
+    if (!rec_on) {
+        return;
+    }
+    snprintf(rec.src_path, sizeof rec.src_path, "%s", path != NULL ? path : "");
+    rec.src_frame = frame;
+    rec.src_event = events;
+    rec.src_hash = hash;
+}
+
 int trsess_rec_finish(const char* path) {
     int ok = 1;
     if (!rec_on) {
@@ -800,25 +810,134 @@ static int compare(const TRSESS* src, const TRSESS* got, uint32_t* first_frame) 
     return (int)bad;
 }
 
-int trsess_boot(const TRSESS* src) {
-    tra_unmount();
-    if (src->disc_id[0] != 0 && !tra_mount(src->disc_id)) {
-        host_log("SESSION_RESIM the character data %s is not in the archive", src->disc_id);
+static TRSESS_PROGRESS boot_progress;
+
+void trsess_set_boot_progress(TRSESS_PROGRESS progress) {
+    boot_progress = progress;
+}
+
+/* the point (frame, events applied) is one the recorder passed through */
+static int point_ok(const TRSESS* s, uint32_t frame, uint32_t events) {
+    if (frame > s->frame_count || events > s->event_count) {
         return 0;
     }
-    if (!replay_boot_canonical_match(src->build_id, src->seed, src->timestamp_utc, src->start_mode)) {
-        host_log("SESSION_RESIM boot failed for %s", src->build_id);
-        tra_unmount();
+    if (events > 0 && s->events[events - 1u].frame > frame) {
         return 0;
     }
-    if (src->dll_hash != 0 && trsess_dll_hash() != src->dll_hash) {
-        host_log("SESSION_RESIM the game changed since this session was recorded: patch %s has a different dc_game.dll",
-                 src->build_id);
-        tra_unmount();
+    return events == s->event_count || s->events[events].frame >= frame;
+}
+
+/* input frames and events from the boot state, recording when the recorder is on */
+static void run_log(const TRSESS* src, uint32_t frame, uint32_t events, int report) {
+    uint32_t f, ev = 0, next_report = 0;
+
+    for (f = 0;; f++) {
+        while (ev < events && src->events[ev].frame == f) {
+            if (!apply_event(&src->events[ev])) {
+                host_log("SESSION_RESIM event %u (kind %u) did not apply at frame %u", ev, src->events[ev].kind, f);
+            }
+            ev++;
+        }
+        if (f >= frame) {
+            break;
+        }
+        trsess_set_input(src, f);
+        trsess_rec_frame();
+        naomi_run_frame();
+        sdl_audio_step_silent();
+        trsess_rec_frame_done();
+        if (report && boot_progress != NULL && f >= next_report) {
+            boot_progress(f, frame);
+            next_report = f + 600u;
+        }
+    }
+}
+
+int trsess_run_to(const TRSESS* src, uint32_t frame, uint32_t events) {
+    int saved_discard = rd_discard;
+    if (src == NULL || !point_ok(src, frame, events)) {
         return 0;
     }
-    training_clear_slots();
+    rd_discard = 1;
+    run_log(src, frame, events, 0);
+    rd_discard = saved_discard;
     return 1;
+}
+
+static int boot_depth(const TRSESS* src, int depth) {
+    TRSESS up;
+    int saved_discard, same_disc;
+
+    if (src->src_path[0] == 0) {
+        tra_unmount();
+        if (src->disc_id[0] != 0 && !tra_mount(src->disc_id)) {
+            host_log("SESSION_RESIM the character data %s is not in the archive", src->disc_id);
+            return 0;
+        }
+        if (!replay_boot_canonical_match(src->build_id, src->seed, src->timestamp_utc, src->start_mode)) {
+            host_log("SESSION_RESIM boot failed for %s", src->build_id);
+            tra_unmount();
+            return 0;
+        }
+        if (src->dll_hash != 0 && trsess_dll_hash() != src->dll_hash) {
+            host_log("SESSION_RESIM the game changed since this session was recorded: patch %s has a different "
+                     "dc_game.dll", src->build_id);
+            tra_unmount();
+            return 0;
+        }
+        training_clear_slots();
+        return 1;
+    }
+    /* a derived session: its source first, up to where this one starts */
+    if (depth >= TRSESS_MAX_CHAIN) {
+        host_log("SESSION_RESIM more than %d sessions in a chain of derived sessions", TRSESS_MAX_CHAIN);
+        return 0;
+    }
+    if (!trsess_load(&up, src->src_path)) {
+        host_log("SESSION_RESIM the session this one continues cannot be read: %s", src->src_path);
+        return 0;
+    }
+    if (strcmp(up.build_id, src->build_id) != 0 || up.dll_hash != src->dll_hash) {
+        host_log("SESSION_RESIM the session this one continues ran on another build: %s", src->src_path);
+        trsess_free(&up);
+        return 0;
+    }
+    if (!point_ok(&up, src->src_frame, src->src_event)) {
+        host_log("SESSION_RESIM %s has no frame %u with %u events applied", src->src_path, src->src_frame,
+                 src->src_event);
+        trsess_free(&up);
+        return 0;
+    }
+    if (!boot_depth(&up, depth + 1)) {
+        trsess_free(&up);
+        return 0;
+    }
+    host_log("SESSION_RESIM running %s to frame %u (%u events) first", src->src_path, src->src_frame, src->src_event);
+    saved_discard = rd_discard;
+    rd_discard = 1;
+    run_log(&up, src->src_frame, src->src_event, 1);
+    rd_discard = saved_discard;
+    same_disc = strcmp(up.disc_id, src->disc_id) == 0;
+    trsess_free(&up);
+    if (trsess_hash() != src->src_hash) {
+        host_log("SESSION_RESIM the session this one continues does not reach the state it starts from (%016llX != "
+                 "%016llX): %s", (unsigned long long)trsess_hash(), (unsigned long long)src->src_hash, src->src_path);
+        tra_unmount();
+        return 0;
+    }
+    if (!same_disc) {   /* the derived session read its own character data from then on */
+        tra_unmount();
+        if (src->disc_id[0] != 0 && !tra_mount(src->disc_id)) {
+            host_log("SESSION_RESIM the character data %s is not in the archive", src->disc_id);
+            return 0;
+        }
+    }
+    training_clear_slots();     /* the source's slots are not this session's */
+    return 1;
+}
+
+int trsess_boot(const TRSESS* src) {
+    return src != NULL && boot_depth(src, 0);
 }
 
 void trsess_set_input(const TRSESS* src, uint32_t f) {
@@ -832,7 +951,7 @@ void trsess_set_input(const TRSESS* src, uint32_t f) {
 }
 
 int trsess_resim(const TRSESS* src, TRSESS* out) {
-    uint32_t f, ev = 0, first;
+    uint32_t first;
     int saved_discard = rd_discard, bad;
     TRSESS* got;
 
@@ -844,22 +963,7 @@ int trsess_resim(const TRSESS* src, TRSESS* out) {
     }
     rd_discard = 1;
     trsess_rec_begin(src->build_id, src->seed, src->timestamp_utc, src->start_mode);
-    for (f = 0;; f++) {
-        while (ev < src->event_count && src->events[ev].frame == f) {
-            if (!apply_event(&src->events[ev])) {
-                host_log("SESSION_RESIM event %u (kind %u) did not apply at frame %u", ev, src->events[ev].kind, f);
-            }
-            ev++;
-        }
-        if (f >= src->frame_count) {
-            break;
-        }
-        trsess_set_input(src, f);
-        trsess_rec_frame();
-        naomi_run_frame();
-        sdl_audio_step_silent();
-        trsess_rec_frame_done();
-    }
+    run_log(src, src->frame_count, src->event_count, 0);
     rd_discard = saved_discard;
     tra_unmount();
     got = trsess_rec_take();

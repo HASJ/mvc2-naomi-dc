@@ -925,6 +925,215 @@ static int check_playback(void) {
     return 1;
 }
 
+#define DERIVED_A "session_check_a.tmp.mvc2t"
+#define DERIVED_B "session_check_b.tmp.mvc2t"
+#define DERIVED_C "session_check_c.tmp.mvc2t"
+
+/* a source session where, at one frame, slot 2 is saved and then slot 1 is loaded; the point between the two is where
+   a derived session starts (frame, events applied) */
+static int record_source(TRSESS* out, uint32_t* at_frame, uint32_t* at_events) {
+    const MVC2_TRAINING_API* api;
+    TRSESS* got;
+    uint32_t i;
+    int f;
+
+    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
+        return fail("derived", "canonical boot failed");
+    }
+    api = training_api();
+    training_clear_slots();
+    rd_discard = 1;
+    trsess_rec_begin(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT);
+    for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
+        live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    if (api->state() != MVC2_TRAINING_FIGHT) {
+        trsess_rec_finish(NULL);
+        return fail("derived", "never reached the fight");
+    }
+    run_frames(100, 0);
+    training_slot_save(0);
+    run_frames(90, 7);
+    training_slot_save(1);
+    training_slot_load(0);
+    run_frames(150, 3);
+    got = trsess_rec_take();
+    if (got == NULL) {
+        return fail("derived", "no source session");
+    }
+    *out = *got;
+    free(got);
+    for (i = 0; i + 1u < out->event_count; i++) {
+        if (out->events[i].kind == TRSESS_EV_SAVE && out->events[i].a == 1 &&
+            out->events[i + 1u].kind == TRSESS_EV_LOAD && out->events[i + 1u].frame == out->events[i].frame) {
+            *at_frame = out->events[i].frame;
+            *at_events = i + 1u;
+            return 1;
+        }
+    }
+    trsess_free(out);
+    return fail("derived", "the source has no save followed by a load at the same frame");
+}
+
+/* a session derived from the one in path at (frame, events): that one booted and run there, then frames with a save and
+   a load of its own */
+static int record_derived(const char* path, uint32_t frame, uint32_t events, int seed, TRSESS* out) {
+    TRSESS src;
+    TRSESS* got;
+
+    if (!trsess_load(&src, path)) {
+        return fail("derived", "cannot read the source");
+    }
+    if (!trsess_boot(&src) || !trsess_run_to(&src, frame, events)) {
+        trsess_free(&src);
+        return fail("derived", "cannot run the source to the point");
+    }
+    rd_discard = 1;
+    trsess_rec_begin(src.build_id, src.seed, src.timestamp_utc, src.start_mode);
+    trsess_rec_set_source(path, frame, events, trsess_hash());
+    trsess_free(&src);
+    run_frames(80, seed);
+    training_slot_save(2);
+    run_frames(70, seed + 1);
+    training_slot_load(2);
+    run_frames(90, seed + 2);
+    got = trsess_rec_take();
+    if (got == NULL) {
+        return fail("derived", "no derived session");
+    }
+    *out = *got;
+    free(got);
+    return 1;
+}
+
+static uint64_t hash_at(const TRSESS* s, uint32_t frame, uint32_t events) {
+    if (!trsess_boot(s) || !trsess_run_to(s, frame, events)) {
+        return 0;
+    }
+    return trsess_hash();
+}
+
+static int resim_rc(const char* path, const TRSESS* edited) {
+    TRSESS s, got;
+    int bad;
+
+    if (edited == NULL) {
+        if (!trsess_load(&s, path)) {
+            return -2;
+        }
+        bad = trsess_resim(&s, &got);
+        trsess_free(&s);
+    } else {
+        bad = trsess_resim(edited, &got);
+    }
+    trsess_free(&got);
+    return bad;
+}
+
+static int derived_fail(TRSESS* a, TRSESS* b, TRSESS* c, const char* why) {
+    trsess_free(a);
+    trsess_free(b);
+    trsess_free(c);
+    remove(DERIVED_A);
+    remove(DERIVED_B);
+    remove(DERIVED_C);
+    return fail("derived", why);
+}
+
+/* a derived session re-simulates and plays back through its source, a chain of two does too, and a source that is
+   missing, changed or does not reach the recorded state is refused */
+static int check_derived(void) {
+    TRSESS a, b, c, edit;
+    uint32_t fa = 0, ea = 0, i, jb = 0;
+    uint64_t h_between, h_after;
+    int found = 0;
+
+    trsess_init(&b);
+    trsess_init(&c);
+    if (!record_source(&a, &fa, &ea)) {
+        return 0;
+    }
+    if (!trsess_save(&a, DERIVED_A)) {
+        return derived_fail(&a, &b, &c, "cannot write the source");
+    }
+    h_between = hash_at(&a, fa, ea);
+    h_after = hash_at(&a, fa, ea + 1u);
+    if (h_between == 0 || h_after == 0 || h_between == h_after) {
+        return derived_fail(&a, &b, &c, "the save and the load at one frame leave one state: the point proves nothing");
+    }
+    if (!record_derived(DERIVED_A, fa, ea, 5, &b) || !trsess_save(&b, DERIVED_B)) {
+        return derived_fail(&a, &b, &c, "cannot record the derived session");
+    }
+    if (b.src_hash != h_between) {
+        return derived_fail(&a, &b, &c, "the derived session does not start between the save and the load");
+    }
+    if (resim_rc(DERIVED_B, NULL) != 0) {
+        return derived_fail(&a, &b, &c, "the derived session does not re-simulate");
+    }
+    /* a chain of two: derived from the derived one, right after its own save */
+    for (i = 0; i < b.event_count; i++) {
+        if (b.events[i].kind == TRSESS_EV_SAVE) {
+            jb = i;
+            found = 1;
+            break;
+        }
+    }
+    if (!found || !record_derived(DERIVED_B, b.events[jb].frame, jb + 1u, 13, &c) || !trsess_save(&c, DERIVED_C)) {
+        return derived_fail(&a, &b, &c, "cannot record the second derived session");
+    }
+    if (resim_rc(DERIVED_C, NULL) != 0) {
+        return derived_fail(&a, &b, &c, "a chain of two derived sessions does not re-simulate");
+    }
+    if (!trplay_open(DERIVED_C, NULL) || pb_frame_count() != c.frame_count) {
+        trplay_close();
+        return derived_fail(&a, &b, &c, "a chain of two derived sessions does not open for playback");
+    }
+    if (!pb_seek(0) || trsess_hash() != c.src_hash) {
+        trplay_close();
+        return derived_fail(&a, &b, &c, "playback of the derived session does not start where it was recorded");
+    }
+    trplay_close();
+    host_log("SESSION_CHECK derived: source frame %u events %u, chain %u + %u + %u frames", fa, ea, a.frame_count,
+             b.frame_count, c.frame_count);
+    /* refusals */
+    if (!trsess_load(&edit, DERIVED_B)) {
+        return derived_fail(&a, &b, &c, "cannot read the derived session back");
+    }
+    edit.src_hash ^= 1u;
+    if (resim_rc(NULL, &edit) >= 0) {
+        trsess_free(&edit);
+        return derived_fail(&a, &b, &c, "a source state that does not match was not refused");
+    }
+    edit.src_hash ^= 1u;
+    edit.src_event = ea + 1u;   /* past the load: another state */
+    if (resim_rc(NULL, &edit) >= 0) {
+        trsess_free(&edit);
+        return derived_fail(&a, &b, &c, "a point one event late was not refused");
+    }
+    edit.src_event = ea;
+    snprintf(edit.src_path, sizeof edit.src_path, "%s", "session_check_missing.tmp.mvc2t");
+    if (resim_rc(NULL, &edit) >= 0) {
+        trsess_free(&edit);
+        return derived_fail(&a, &b, &c, "a missing source was not refused");
+    }
+    snprintf(edit.src_path, sizeof edit.src_path, "%s", DERIVED_C);     /* a file that continues itself */
+    edit.src_frame = 0;
+    edit.src_event = 0;
+    if (!trsess_save(&edit, DERIVED_C) || resim_rc(DERIVED_C, NULL) >= 0) {
+        trsess_free(&edit);
+        return derived_fail(&a, &b, &c, "a session that continues itself was not refused");
+    }
+    trsess_free(&edit);
+    trsess_free(&a);
+    trsess_free(&b);
+    trsess_free(&c);
+    remove(DERIVED_A);
+    remove(DERIVED_B);
+    remove(DERIVED_C);
+    host_log("SESSION_CHECK PASS derived");
+    return 1;
+}
+
 /* a slot kept through what leaving and coming back to training does (a normal boot to the menu, then the canonical
    boot into training) loads the same state, and the same inputs from it give the same state as before */
 static int check_kept_slot(void) {
@@ -1001,6 +1210,7 @@ int trsess_run_check_cli(void) {
         } cases[] = {
             { "archive", check_archive },   { "resim", check_resim },       { "chapters", check_idle_chapters },
             { "notes", check_notes },       { "playback", check_playback }, { "keptslot", check_kept_slot },
+            { "derived", check_derived },
         };
         const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
         size_t i;

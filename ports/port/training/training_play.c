@@ -131,11 +131,14 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
         host_log("PLAY cannot open %s", path != NULL ? path : "(null)");
         return 0;
     }
+    trsess_set_boot_progress(progress);     /* a derived session runs its source first */
     if (!trsess_boot(&s)) {     /* mounts the session's character data; on_close unmounts it */
+        trsess_set_boot_progress(NULL);
         host_log("PLAY cannot boot %s", path);
         trsess_free(&s);
         return 0;
     }
+    trsess_set_boot_progress(NULL);
     memset(&P, 0, sizeof P);
     P.event_count = s.event_count;
     P.saves = (SAVESTATE**)calloc(s.event_count + 1u, sizeof(SAVESTATE*));
