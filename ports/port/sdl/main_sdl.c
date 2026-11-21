@@ -38,6 +38,7 @@
 #include "vs_names.h"
 #include "playback.h"
 #include "hunt.h"
+#include "mod_version.h"
 
 void sdl_audio_open(void);         /* sdl_audio.c */
 void sdl_audio_frame(void);
@@ -801,6 +802,13 @@ int renderer_set_gpu(int on) {
 }
 
 /* sizes in pixels, so a whole multiple stays sharp at any display scaling */
+/* the game's title and the mod's version */
+static const char* window_title(void) {
+    static char title[128];
+    snprintf(title, sizeof title, "%s - UMvSC2 %s", game_title(), mvc2_mod_version);
+    return title;
+}
+
 static int open_window(void) {
     const char* size = config_get("window");
     const char* full = config_get("fullscreen");
@@ -816,9 +824,10 @@ static int open_window(void) {
     }
     w = w < RD_WIDTH / 2 ? RD_WIDTH / 2 : w;
     h = h < RD_HEIGHT / 2 ? RD_HEIGHT / 2 : h;
+    host_log("UMvSC2 %s", mvc2_mod_version);
 #ifdef MVC2_SDL3
     window = SDL_CreateWindow(
-        game_title(), w, h,
+        window_title(), w, h,
 #ifdef _WIN32
         SDL_WINDOW_RESIZABLE | (test_run ? SDL_WINDOW_HIDDEN : 0) |
 #else
@@ -830,7 +839,7 @@ static int open_window(void) {
     }
     SDL_SetWindowMinimumSize(window, RD_WIDTH / 2, RD_HEIGHT / 2);
 #else
-    window = SDL_CreateWindow(game_title(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h,
+    window = SDL_CreateWindow(window_title(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h,
                               SDL_WINDOW_RESIZABLE | (test_run ? SDL_WINDOW_MINIMIZED : 0) |
                                   (full != NULL && strcmp(full, "yes") == 0 ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     if (window == NULL) {
@@ -1039,7 +1048,7 @@ static int missing_screen(int argc, char** argv) {
             }
             if (e.type == SDL_EVENT_KEY_DOWN && (key_sym(&e) == SDLK_RETURN || key_sym(&e) == SDLK_KP_ENTER)) {
                 if (pick_game(argc, argv)) {
-                    SDL_SetWindowTitle(window, game_title());
+                    SDL_SetWindowTitle(window, window_title());
                     return 1;
                 }
                 if (pick_message()[0] == 0) {
@@ -1457,7 +1466,7 @@ int main(int argc, char** argv) {
                 quit = 1;
                 continue;
             }
-            SDL_SetWindowTitle(window, game_title());
+            SDL_SetWindowTitle(window, window_title());
             rd_begin_frame();
         }
         {

@@ -6,8 +6,8 @@
 1 24 "@RC_MANIFEST@"
 
 1 VERSIONINFO
-FILEVERSION @RC_V1@,@RC_V2@,@RC_V3@,0
-PRODUCTVERSION @RC_V1@,@RC_V2@,@RC_V3@,0
+FILEVERSION @RC_V1@,@RC_V2@,@RC_V3@,@RC_V4@
+PRODUCTVERSION @RC_V1@,@RC_V2@,@RC_V3@,@RC_V4@
 FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
 FILEFLAGS 0
 FILEOS VOS_NT_WINDOWS32
@@ -20,11 +20,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "mvc2-naomi-dc"
             VALUE "FileDescription", "@RC_DESCRIPTION@"
-            VALUE "FileVersion", "@MVC2_VERSION@"
+            VALUE "FileVersion", "@SHOWN_VERSION@"
             VALUE "InternalName", "@TARGET@"
             VALUE "OriginalFilename", "@TARGET@.exe"
             VALUE "ProductName", "mvc2-naomi-dc"
-            VALUE "ProductVersion", "@MVC2_VERSION@"
+            VALUE "ProductVersion", "@SHOWN_VERSION@"
             VALUE "Comments", "A fan port built from the mvc2-naomi-dc decompilation. Not affiliated with Capcom or Sega. No game data included."
         END
     END
