@@ -164,7 +164,7 @@ static void folder_name(const char* name, size_t name_cap, const char* id, size_
         }
         if (cl <= 1) {
             unsigned char c = src[i];
-            out[n++] = (cl == 0 || c < 0x20 || c == 0x7f || strchr("<>:\"/\|?*", c) != NULL) ? '_' : (char)c;
+            out[n++] = (cl == 0 || c < 0x20 || c == 0x7f || strchr("<>:\"/\\|?*", c) != NULL) ? '_' : (char)c;
             i++;
         } else {
             memcpy(out + n, src + i, (size_t)cl);
@@ -617,7 +617,7 @@ int replay_store_run_check_cli(void) {
     }
     /* a download keeps its server id; names Windows refuses are made safe */
     snprintf(p, sizeof p, "%s/R-0a1b2c3d.mvc2r", root);
-    ok = ok && make_replay(p, "P-11111111", "P-22222222", "A:B?", "con", t0 + 600, 600);
+    ok = ok && make_replay(p, "P-11111111", "P-22222222", "A:B\\", "con", t0 + 600, 600);
     ok = ok && replay_store_file(p, got, sizeof got);
     if (ok) {
         expect_name(root, "A_B_ vs con_", t0 + 600, NULL, "R-0a1b2c3d", want, sizeof want);
