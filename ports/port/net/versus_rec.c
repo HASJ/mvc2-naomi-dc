@@ -19,6 +19,7 @@
 
 #include "versus_rec.h"
 #include "replay.h"
+#include "replay_store.h"
 #include "playback.h"
 #include "ggpo_glue.h"
 #include "training_rec.h"
@@ -159,7 +160,7 @@ static void start(void) {
         return;
     }
     replay_carry_apply(carry, carry_len);
-    snprintf(dir, sizeof dir, "%s", host_config_path("replays"));
+    snprintf(dir, sizeof dir, "%s", replay_store_root());    /* written here, then filed in its set's folder */
     MKDIR(dir);
     strftime(stamp, sizeof stamp, "%Y-%m-%d_%H%M%S", &when);
     snprintf(V.path, sizeof V.path, "%s/local_%s.mvc2r", dir, stamp);
@@ -184,7 +185,9 @@ static void finish(void) {
             vs_names_for_replay(side, id[side], sizeof id[side], name[side], sizeof name[side]);
         }
         replay_rec_set_players(id[0], id[1], name[0], name[1]);
-        replay_rec_finish_and_save();
+        if (replay_rec_finish_and_save()) {
+            replay_store_file(V.path, V.path, sizeof V.path);
+        }
     } else {
         replay_rec_discard();       /* left the select without a fight: nothing worth keeping */
         host_log("versus: no fight in %s; not kept", V.path);
@@ -345,6 +348,7 @@ static int play_match(int choice1, int choice2, int vary_p2, char* out_path, siz
             snprintf(out_path, cap, "%s", V.path);
         }
         if (was_on && !V.on) {
+            snprintf(out_path, cap, "%s", V.path);      /* where it was filed */
             *out_fought = fight_t >= 0;
             host_log("VERSUS_REC: a match ended after %d frames (fight %d frames, prompt %d frames)", f + 1, fight_t,
                      prompt_t);
@@ -463,7 +467,41 @@ static int check_training(void) {
    characters and colours); then P1 answers QUIT, which ends the session and starts the game normally to the mode
    menu. The round time and the record carry into every file, KOs are captured, and each file re-simulates with no
    mismatch. Then training from the menu records a session until the game leaves it */
+static void dir_of(const char* path, char* out, size_t cap) {
+    char* s;
+    snprintf(out, cap, "%s", path);
+    s = strrchr(out, '/');
+    if (s == NULL || (strrchr(out, '\\') != NULL && strrchr(out, '\\') > s)) {
+        s = strrchr(out, '\\');
+    }
+    if (s != NULL) {
+        *s = 0;
+    } else {
+        out[0] = 0;
+    }
+}
+
+static int run_check(void);
+
+/* the check's replays are filed under a folder of its own, removed when it passes */
 int versus_rec_run_check_cli(void) {
+    char root[600], set_dir[600], pair_dir[600];
+    int rc;
+    snprintf(root, sizeof root, "%s", host_config_path("versus_rec_check"));
+    replay_store_set_root(root);
+    rc = run_check();
+    replay_store_set_root(NULL);
+    if (rc == 0) {
+        dir_of(V.path, set_dir, sizeof set_dir);      /* the last match's, the set's */
+        dir_of(set_dir, pair_dir, sizeof pair_dir);
+        RMDIR(set_dir);
+        RMDIR(pair_dir);
+        RMDIR(root);
+    }
+    return rc;
+}
+
+static int run_check(void) {
     const HOST_PROGRAM* prog = board_program();
     MVC2_MATCH_INFO mi;
     int f, m, ok = 1, fought[3] = { 0, 0, 0 };
@@ -605,6 +643,23 @@ int versus_rec_run_check_cli(void) {
     if (kos[0] + kos[1] + kos[2] == 0) {
         host_log("VERSUS_REC FAIL: no KO was captured");
         return 1;
+    }
+    {
+        char d0[600], d[600];
+        dir_of(path[0], d0, sizeof d0);
+        for (m = 1; m < 3; m++) {
+            dir_of(path[m], d, sizeof d);
+            if (strcmp(d, d0) != 0) {
+                host_log("VERSUS_REC FAIL: match %d is filed in %s, not with the first in %s", m + 1, d, d0);
+                return 1;
+            }
+        }
+        dir_of(d0, d, sizeof d);
+        if (strstr(d, " vs ") == NULL || strncmp(d0, replay_store_root(), strlen(replay_store_root())) != 0) {
+            host_log("VERSUS_REC FAIL: the set's folder %s is not in a pair's folder of %s", d0, replay_store_root());
+            return 1;
+        }
+        host_log("VERSUS_REC: the three matches are one set, filed in %s", d0);
     }
     for (m = 0; m < 3; m++) {
         remove(path[m]);
