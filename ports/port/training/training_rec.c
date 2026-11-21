@@ -751,27 +751,35 @@ int trsess_live_begin(void) {
     return 1;
 }
 
-int trsess_live_begin_derived(const TRSESS_POINT* from) {
-    if (rec_on || from == NULL || from->path[0] == 0) {
-        return 0;
-    }
-    tra_unmount();
-    if (from->disc_id[0] != 0 && !tra_mount(from->disc_id)) {
-        host_log("training: the character data %s of %s is not in the archive; this is not recorded", from->disc_id,
-                 from->path);
-        return 0;
-    }
-    if (!trsess_rec_begin(from->build_id, from->seed, from->timestamp_utc, from->start_mode)) {
-        tra_unmount();
+int trsess_rec_begin_derived(const TRSESS_POINT* from) {
+    if (rec_on || from == NULL || from->path[0] == 0 ||
+        !trsess_rec_begin(from->build_id, from->seed, from->timestamp_utc, from->start_mode)) {
         return 0;
     }
     memcpy(rec.disc_id, from->disc_id, sizeof rec.disc_id);
     rec.dll_hash = from->dll_hash;
     trsess_rec_set_source(from->path, from->frame, from->events, from->hash);
-    make_live_dir();
-    host_log("training: recording a session derived from %s at frame %u (%u events)", from->path, from->frame,
-             from->events);
     return 1;
+}
+
+int trsess_live_adopt(void) {
+    if (!rec_on) {
+        return 0;
+    }
+    tra_unmount();
+    if (rec.disc_id[0] != 0 && !tra_mount(rec.disc_id)) {
+        host_log("training: the character data %s is not in the archive; this is not recorded", rec.disc_id);
+        trsess_rec_finish(NULL);
+        return 0;
+    }
+    make_live_dir();
+    host_log("training: recording a session derived from %s at frame %u (%u events)", rec.src_path, rec.src_frame,
+             rec.src_event);
+    return 1;
+}
+
+int trsess_live_begin_derived(const TRSESS_POINT* from) {
+    return trsess_rec_begin_derived(from) && trsess_live_adopt();
 }
 
 /* writes the session into its folder and stops recording */

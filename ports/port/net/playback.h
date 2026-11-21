@@ -26,6 +26,7 @@ typedef struct PB_SOURCE {
     int (*apply_event)(const TRSESS* log, uint32_t i);
     void (*on_desync)(uint32_t frame);  /* optional: the first mismatch */
     void (*on_close)(void);             /* optional */
+    int take_records;       /* a takeover feeds the session recorder (training_rec.h), which may be on to keep it */
 } PB_SOURCE;
 
 /* Takes the log (it is freed on close). The game must already be booted as the log was recorded. With prepass, the

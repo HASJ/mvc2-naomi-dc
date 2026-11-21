@@ -1355,6 +1355,86 @@ static int check_play_copy(void) {
     return 1;
 }
 
+/* a takeover in session playback is kept with Home: F7 starts it again from where it began, and the live session
+   that follows is derived from that point, the takeover's frames first */
+static int check_keep_takeover(void) {
+    TRSESS a, d;
+    uint32_t fa = 0, ea = 0, at;
+    int ok, i;
+
+    live_dirs_n = 0;
+    if (!record_source(&a, &fa, &ea)) {
+        return 0;
+    }
+    ok = trsess_save(&a, DERIVED_A);
+    trsess_free(&a);
+    training_clear_slots();
+    if (!ok || !trplay_open(DERIVED_A, NULL)) {
+        remove(DERIVED_A);
+        return fail("keeptake", "the source does not open for playback");
+    }
+    at = fa + 20u;
+    pb_seek(at);
+    trplay_key(SDL_SCANCODE_F5);
+    if (pb_takeover() != 0 || !trsess_rec_active()) {
+        trplay_close();
+        remove(DERIVED_A);
+        return fail("keeptake", "a takeover did not record");
+    }
+    for (i = 0; i < 50; i++) {
+        pb_step((i % 20) < 8 ? JVS_RIGHT : JVS_B2, 0u);
+    }
+    trplay_key(SDL_SCANCODE_F7);    /* back where it began; the recording starts again */
+    for (i = 0; i < 70; i++) {
+        pb_step((i % 25) < 10 ? JVS_LEFT : ((i % 25) < 13 ? JVS_B1 : 0u), 0u);
+    }
+    trplay_key(SDL_SCANCODE_HOME);
+    if (trplay_active() || !trsess_rec_active() || trsess_live_dir()[0] == 0) {
+        trplay_close();
+        remove(DERIVED_A);
+        return live_fail("Home during a takeover did not keep it as a live session");
+    }
+    note_live_dir();
+    run_frames(60, 23);
+    trsess_live_end();
+    if (live_dirs_n != 1 || !file_resims(live_dirs[0], &d)) {
+        remove(DERIVED_A);
+        return live_fail("the kept takeover does not re-simulate");
+    }
+    ok = strcmp(d.src_path, DERIVED_A) == 0 && d.src_frame == at && d.frame_count == 130u;
+    host_log("SESSION_CHECK keeptake: %s continues %s at frame %u, %u frames", live_dirs[0], d.src_path, d.src_frame,
+             d.frame_count);
+    trsess_free(&d);
+    remove(DERIVED_A);
+    if (!ok) {
+        return live_fail("the kept takeover does not start where the takeover began, or kept the frames before F7");
+    }
+    /* leaving a takeover drops its recording */
+    if (!record_source(&a, &fa, &ea) || !trsess_save(&a, DERIVED_A)) {
+        trsess_free(&a);
+        return live_fail("cannot record the source again");
+    }
+    trsess_free(&a);
+    if (!trplay_open(DERIVED_A, NULL)) {
+        remove(DERIVED_A);
+        return live_fail("the source does not open again");
+    }
+    pb_seek(fa);
+    trplay_key(SDL_SCANCODE_F6);
+    pb_step(0u, JVS_B3);
+    trplay_key(SDL_SCANCODE_F6);    /* leaves it */
+    ok = !trsess_rec_active();
+    trplay_close();
+    remove(DERIVED_A);
+    if (!ok) {
+        return live_fail("a takeover that was left still records");
+    }
+    remove_live_dirs();
+    training_clear_slots();
+    host_log("SESSION_CHECK PASS keeptake");
+    return 1;
+}
+
 /* a slot kept through what leaving and coming back to training does (a normal boot to the menu, then the canonical
    boot into training) loads the same state, and the same inputs from it give the same state as before */
 static int check_kept_slot(void) {
@@ -1432,7 +1512,7 @@ int trsess_run_check_cli(void) {
             { "archive", check_archive },   { "resim", check_resim },       { "chapters", check_idle_chapters },
             { "notes", check_notes },       { "playback", check_playback }, { "keptslot", check_kept_slot },
             { "derived", check_derived },   { "derivedlive", check_derived_live },
-            { "playcopy", check_play_copy },
+            { "playcopy", check_play_copy }, { "keeptake", check_keep_takeover },
         };
         const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
         size_t i;

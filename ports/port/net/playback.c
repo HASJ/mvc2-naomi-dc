@@ -148,7 +148,13 @@ static void step_taken(uint32_t live_p1, uint32_t live_p2) {
     in.player[0] = E.take_slot == 0 ? live_p1 : (logged ? E.log.p1[E.cur] : 0u);
     in.player[1] = E.take_slot == 1 ? live_p2 : (logged ? E.log.p2[E.cur] : 0u);
     host_set_input(&in);
+    if (E.src->take_records) {
+        trsess_rec_frame();     /* a takeover that may be kept records itself (training_play.c) */
+    }
     naomi_run_frame();
+    if (E.src->take_records) {
+        trsess_rec_frame_done();
+    }
     if (host_is_headless()) {
         sdl_audio_step_silent();
     }

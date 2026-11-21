@@ -90,13 +90,15 @@ static void on_close(void) {
 }
 
 static const PB_SOURCE session_src = { "PLAY", TRPLAY_KEYFRAME_INTERVAL, TRSESS_CHECK_INTERVAL, trsess_hash,
-                                       apply_event, NULL, on_close };
+                                       apply_event, NULL, on_close, 1 };
+static void take_rec_stop(void);
 
 int trplay_active(void) {
     return pb_source() == &session_src;
 }
 
 void trplay_close(void) {
+    take_rec_stop();
     if (trplay_active()) {
         pb_close();
     }
@@ -181,10 +183,76 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
     return 1;
 }
 
+/* the frame shown as a point of the session being played; 0 if it has no file path that fits */
+static int point_here(TRSESS_POINT* at) {
+    const TRSESS* log = pb_log();
+
+    if (log == NULL || strlen(play_path) >= sizeof at->path - 1u) {
+        return 0;
+    }
+    memset(at, 0, sizeof *at);
+    snprintf(at->path, sizeof at->path, "%s", play_path);
+    at->frame = pb_cur();
+    at->events = pb_events_applied();
+    at->hash = trsess_hash();
+    memcpy(at->build_id, log->build_id, sizeof at->build_id);
+    memcpy(at->disc_id, log->disc_id, sizeof at->disc_id);
+    at->dll_hash = log->dll_hash;
+    at->seed = log->seed;
+    at->timestamp_utc = log->timestamp_utc;
+    at->start_mode = log->start_mode;
+    return 1;
+}
+
+/* A takeover is recorded as a session derived from the point it began at, so that Home can keep it: the recorder runs
+   while it lasts (the engine feeds it), F7 starts the recording again, and leaving the takeover drops it. A takeover
+   whose side was switched began off the log and cannot be kept */
+static int take_rec;
+static TRSESS_POINT take_from;
+
+static void take_rec_stop(void) {
+    if (take_rec) {
+        trsess_rec_finish(NULL);
+        take_rec = 0;
+    }
+}
+
+static void take_rec_start(void) {
+    take_rec_stop();
+    if (!trsess_rec_active() && trsess_rec_begin_derived(&take_from)) {
+        take_rec = 1;
+    }
+}
+
+/* after any key: a takeover that ended (a seek, F5/F6 again) is not kept */
+static void take_rec_sync(void) {
+    if (take_rec && pb_takeover() < 0) {
+        take_rec_stop();
+    }
+}
+
+static void keep_takeover(void) {
+    char msg[48];
+    int side = pb_takeover();
+
+    if (!take_rec) {
+        say("THIS TAKEOVER CANNOT BE KEPT");
+        return;
+    }
+    take_rec = 0;       /* the recording is the live session's now */
+    pb_close();
+    if (!trsess_live_adopt()) {
+        training_toast("TAKEOVER NOT RECORDED");
+        return;
+    }
+    snprintf(msg, sizeof msg, "TAKEOVER KEPT: LIVE TRAINING");
+    host_log("PLAY kept the takeover of P%d from frame %u as live training", side + 1, take_from.frame);
+    training_toast(msg);
+}
+
 /* the frame shown, into the selected save slot, as that point of the session: loading it in live training continues
    the session from there as a derived session */
 static void copy_frame(void) {
-    const TRSESS* log = pb_log();
     TRSESS_POINT at;
     char msg[48];
     int slot = training_selected_slot();
@@ -193,21 +261,10 @@ static void copy_frame(void) {
         say("LEAVE TAKEOVER TO COPY");      /* the game is not on the log */
         return;
     }
-    if (strlen(play_path) >= sizeof at.path - 1u) {
+    if (!point_here(&at)) {
         say("PATH TOO LONG TO COPY");
         return;
     }
-    memset(&at, 0, sizeof at);
-    snprintf(at.path, sizeof at.path, "%s", play_path);
-    at.frame = pb_cur();
-    at.events = pb_events_applied();
-    at.hash = trsess_hash();
-    memcpy(at.build_id, log->build_id, sizeof at.build_id);
-    memcpy(at.disc_id, log->disc_id, sizeof at.disc_id);
-    at.dll_hash = log->dll_hash;
-    at.seed = log->seed;
-    at.timestamp_utc = log->timestamp_utc;
-    at.start_mode = log->start_mode;
     if (training_slot_copy(slot, &at)) {
         snprintf(msg, sizeof msg, "COPIED TO SLOT %d", slot + 1);
         host_log("PLAY copied frame %u (%u events) of %s to slot %d", at.frame, at.events, play_path, slot + 1);
@@ -240,13 +297,23 @@ static void train_from_slot(void) {
     training_toast(msg);
 }
 
+static int play_key(int scancode);
+
 int trplay_key(int scancode) {
-    int m;
-    uint32_t cur = pb_cur();
+    int used;
 
     if (!trplay_active()) {
         return 0;
     }
+    used = play_key(scancode);
+    take_rec_sync();
+    return used;
+}
+
+static int play_key(int scancode) {
+    int m, was;
+    uint32_t cur = pb_cur();
+
     switch (scancode) {
     case SDL_SCANCODE_SPACE:
     case SDL_SCANCODE_P:
@@ -258,20 +325,32 @@ int trplay_key(int scancode) {
     case SDL_SCANCODE_F5:
     case SDL_SCANCODE_F6:
         m = scancode == SDL_SCANCODE_F5 ? 0 : 1;
-        if (pb_takeover() == m) {
+        was = pb_takeover();
+        if (was == m) {
             pb_exit_takeover();
+        } else if (was >= 0) {
+            take_rec_stop();        /* switched sides: this takeover began off the log */
+            pb_enter_takeover(m);
+        } else if (point_here(&take_from) && pb_enter_takeover(m)) {
+            take_rec_start();
         } else {
             pb_enter_takeover(m);
         }
         return 1;
     case SDL_SCANCODE_F7:
-        pb_reset_takeover();
+        if (pb_reset_takeover() && take_rec) {
+            take_rec_start();       /* back where it began: the recording too */
+        }
         return 1;
     case SDL_SCANCODE_INSERT:
         copy_frame();
         return 1;
     case SDL_SCANCODE_HOME:
-        train_from_slot();
+        if (pb_takeover() >= 0) {
+            keep_takeover();
+        } else {
+            train_from_slot();
+        }
         return 1;
     case SDL_SCANCODE_LEFT:
         pb_seek(cur > 60u ? cur - 60u : 0u);

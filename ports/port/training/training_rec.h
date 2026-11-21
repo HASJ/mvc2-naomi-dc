@@ -123,6 +123,11 @@ int  trsess_live_begin(void);               /* canonical boot through the patch 
 /* the game stands at `from` (a point in a written session): records a derived session from there, on that session's
    build and character data, in a new folder; no boot. 0 while recording, or if its character data is missing */
 int  trsess_live_begin_derived(const TRSESS_POINT* from);
+/* records a session derived from `from` without mounting or a folder (a takeover in session playback); 0 while
+   recording */
+int  trsess_rec_begin_derived(const TRSESS_POINT* from);
+/* the recording becomes the live session: its character data mounted and its folder made (a kept takeover) */
+int  trsess_live_adopt(void);
 void trsess_live_end(void);
 const char* trsess_live_dir(void);          /* the folder of the session being recorded, or "" */
 int  trsess_live_next_shot(char* out, size_t cap);   /* path of the screenshot the next bookmark will own */
