@@ -340,6 +340,29 @@
         }
       ],
       "verified_at": "2026-11-21T11:58:02Z"
+    },
+    {
+      "id": "replay-set-folders",
+      "text": "Replays live in replays/<P1> vs <P2>/<stamp>_<id>/<stamp>_<id>.mvc2r (net/replay_store.c). id = server R-xxxxxxxx (from the file name) or 8 hex of the file's SHA-256; stamp = played_at in local time (mtime if 0). The set rule is replay_set_continues in replay.c, shared with the list; it needs b to start no earlier than a. Only folders whose names hold ' vs ' are pair folders, so replays/training/ is never touched. Opening the F4 replay list (scan_local_replays) migrates loose replays/*.mvc2r first. Local versus files after replay_rec_finish_and_save; downloads are filed under their server id. Tests: --replay-store-check uses its own root (replay_store_set_root), and --versus-rec-check files under versus_rec_check/ and removes it on PASS.",
+      "sources": [
+        {
+          "path": "ports/port/net/replay_store.c",
+          "sha256": "e24e9cae5d9f7185abeb5cd9a310bb371669afd517634f439d9b2f73be91fe62"
+        },
+        {
+          "path": "ports/port/net/replay.c",
+          "sha256": "cab2d2984fbf56a5eaebca4b29f663900a8459daf6d4a1d01c8205374e4e944f"
+        },
+        {
+          "path": "ports/port/net/net_ui.c",
+          "sha256": "ae52e636811f2d1aaea8fbe707a5c6908f68e0461e14fa42e7493ba23431bd0c"
+        },
+        {
+          "path": "ports/port/net/versus_rec.c",
+          "sha256": "638b8abe5188e2b46878a329c7351d3f5cb12f34785e28ec939c2e78dd2b7d21"
+        }
+      ],
+      "verified_at": "2026-11-21T12:29:03Z"
     }
   ]
 }
