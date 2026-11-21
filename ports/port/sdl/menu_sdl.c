@@ -142,15 +142,63 @@ static void draw_glyph(int x, int y, int g, uint32_t color, int scale) {
     }
 }
 
+/* the first and last rows of Unifont glyph g with a pixel set (16 and -1 when it has none) */
+static void glyph_rows(int g, int* top, int* bot) {
+    const uint8_t* bits = unifont_bits + (unifont_info[g] >> 4);
+    int wide = (int)(unifont_info[g] & 1u), r;
+    *top = 16, *bot = -1;
+    for (r = 0; r < 16; r++) {
+        if (wide ? (bits[r * 2] | bits[r * 2 + 1]) != 0 : bits[r] != 0) {
+            if (*top == 16) {
+                *top = r;
+            }
+            *bot = r;
+        }
+    }
+}
+
+/* the first row of ASCII c's 5 by 7 glyph with a pixel set, in Unifont's rows (the 5 by 7 font starts at row 7) */
+static int ascii_top(char c) {
+    size_t i;
+    int r;
+    if (c >= 'a' && c <= 'z') {
+        c -= 'a' - 'A';
+    }
+    for (i = 0; i < sizeof font / sizeof font[0] && font[i].c != c; i++) {
+    }
+    for (r = 0; i < sizeof font / sizeof font[0] && r < 7; r++) {
+        if (font[i].row[r] != 0) {
+            return 7 + r;
+        }
+    }
+    return 7;
+}
+
+/* combining glyph g over the character that ends at x (its advance prev): Unifont's shift after its own glyphs,
+   the 6 pixels of ASCII less one. A mark above (all in rows 0 to 7) is moved to end one row over *base_top, the top
+   row of what is under it, which is lower on the 5 by 7 font than Unifont puts it; then *base_top is the mark's */
+static void draw_mark(int x, int y, int g, int prev, int* base_top, uint32_t color, int scale) {
+    int comb = (int)(unifont_info[g] >> 1 & 7u), top, bot, down = 0;
+    int back = prev == 6 * scale ? 7 * scale : (comb - 1) * 4 * scale;
+    glyph_rows(g, &top, &bot);
+    if (bot >= 0 && bot < 8) {
+        down = *base_top - 2 - bot;
+        *base_top = top + down;
+    }
+    draw_glyph(x - back, y + (down - 7) * scale, g, color, scale);
+}
+
 /* s's first n bytes from x, y: ASCII in the 5 by 7 font (6 pixels a character, times scale), any other character
    in Unifont (8 or 16), on the same base line: Unifont's is under its row 13, the 5 by 7 font's under its row 6, so
-   a Unifont glyph reaches 7 rows (times scale) above y. A combining character goes over the one before it; a byte
-   that is not UTF-8, or a character Unifont lacks, is U+FFFD. With draw 0 it only measures. It stops before a
-   character that would end past right (right < 0: never), and gives the pen's end; *used: the bytes it took */
+   a Unifont glyph reaches 7 rows (times scale) above y. A combining character goes over the one before it
+   (draw_mark); a byte that is not UTF-8, or a character Unifont lacks, is U+FFFD. With draw 0 it only measures. It
+   stops before a character that would end past right (right < 0: never), and gives the pen's end; *used: the bytes
+   it took */
 static int text_run(int x, int y, const char* s, size_t n, uint32_t color, int scale, int draw, int right,
                     size_t* used) {
     size_t i = 0;
     int prev = 0;           /* the advance of the character before, for a combining one */
+    int base_top = 7;       /* the top row (in Unifont's rows) of what is drawn there, for a mark above */
     while (i < n && s[i] != 0) {
         int len, g = -1, adv, comb = 0;
         uint32_t cp = utf8_decode(s + i, n - i, &len);
@@ -170,12 +218,13 @@ static int text_run(int x, int y, const char* s, size_t n, uint32_t color, int s
         if (draw) {
             if (cp < 0x80) {
                 draw_char(x, y, (char)cp, color, scale);
+                base_top = ascii_top((char)cp);
             } else if (comb != 0) {
-                /* over the character before: Unifont's shift after its own glyphs, the 6 pixels of ASCII less one */
-                int back = prev == 6 * scale ? 7 * scale : (comb - 1) * 4 * scale;
-                draw_glyph(x - back, y - 7 * scale, g, color, scale);
+                draw_mark(x, y, g, prev, &base_top, color, scale);
             } else {
+                int bot;
                 draw_glyph(x, y - 7 * scale, g, color, scale);
+                glyph_rows(g, &base_top, &bot);
             }
         }
         if (adv != 0) {
@@ -227,7 +276,7 @@ int menu_text_run_check_cli(void) {
         { "AB", 12 }, { "\xC3\x89", 8 }, { "\xE8\xAA\x9E", 16 }, { "e\xCC\x81", 6 }, { "\xFF", 8 },
         { "\xF0\x9F\x98\x80", 8 }, { "A\xC3\xA9\xE8\xAA\x9E", 30 },
     };
-    uint32_t px[32 * 32];
+    static uint32_t px[32 * 32];
     size_t i;
     int found = 0;
 
@@ -254,13 +303,30 @@ int menu_text_run_check_cli(void) {
         menu_text_fit("e\xCC\x81" "x", 6, 1) != 3) {
         return host_log("TEXT_CHECK FAIL: upper case or fitting"), 1;
     }
-    /* drawn: e acute's accent (its row 0, pixels 4 and 5) 7 rows above y; the A of the 5 by 7 font from y */
+    /* drawn: the top row of U+8A9E (its pixel 2) 7 rows above y; the A of the 5 by 7 font from y */
     memset(px, 0, sizeof px);
-    menu_text(px, 32, 32, 2, 10, "\xC3\x89" "A", 0xFFFFFFFFu, 1);
-    found = px[3 * 32 + 2 + 4] != 0 && px[3 * 32 + 2 + 5] != 0 && px[3 * 32 + 2 + 3] == 0 &&
-            px[10 * 32 + 10 + 1] != 0 && px[9 * 32 + 10 + 1] == 0;
+    menu_text(px, 32, 32, 2, 10, "\xE8\xAA\x9E" "A", 0xFFFFFFFFu, 1);
+    found = px[3 * 32 + 2 + 2] != 0 && px[3 * 32 + 2 + 1] == 0 && px[3 * 32 + 2 + 3] == 0 &&
+            px[10 * 32 + 18 + 1] != 0 && px[9 * 32 + 18 + 1] == 0;
     if (!found) {
         host_log("TEXT_CHECK FAIL: the glyphs are not where the base line puts them");
+        return 1;
+    }
+    /* a combining accent over an ASCII letter: its last row one row over the letter's top (y), not 7 rows up */
+    memset(px, 0, sizeof px);
+    menu_text(px, 32, 32, 2, 10, "e\xCC\x81", 0xFFFFFFFFu, 1);
+    for (i = 0, found = px[10 * 32 + 2] != 0; found && i < 32; i++) {
+        if (px[9 * 32 + i] != 0 || px[3 * 32 + i] != 0) {
+            found = 0;
+        }
+    }
+    for (i = 0, found = found ? 2 : 0; found == 2 && i < 32; i++) {
+        if (px[8 * 32 + i] != 0) {
+            found = 1;
+        }
+    }
+    if (found != 1) {
+        host_log("TEXT_CHECK FAIL: a combining accent is not just over the letter before it");
         return 1;
     }
     host_log("TEXT_CHECK PASS (UTF-8 read strictly and cut between characters; %u Unifont glyphs, upper case, "
