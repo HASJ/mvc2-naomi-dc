@@ -25,6 +25,10 @@ typedef struct MVC2_MATCH_INFO {
        them, so the host clears the struct before every call */
     unsigned char p1_ko[3];
     unsigned char p2_ko[3];
+    /* added for local versus recordings: the game's mode (HOME_ARCADE 0, HOME_VERSUS 1, HOME_TRAINING 2), and 1 when
+       the info comes from a patch that fills this field (older ones leave it 0) */
+    unsigned char home_mode;
+    unsigned char has_home_mode;
 } MVC2_MATCH_INFO;
 
 typedef struct MVC2_MATCH_API {
