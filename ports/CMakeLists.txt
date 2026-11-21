@@ -477,7 +477,7 @@ if(WIN32 AND NOT NINTENDO_3DS AND NOT PSP)
     add_custom_command(
         OUTPUT ${PATCH_GEN}/patch_api_gen.h ${PATCH_GEN}/host_api_fill.c ${PATCH_GEN}/dll_thunks.c ${PATCH_GEN}/patch_id.txt
         COMMAND Python3::Interpreter ${PORT}/tools/gen_patch_api.py
-                ${CMAKE_NM} ${CMAKE_BINARY_DIR}/dc.o ${PATCH_GEN} ${GAME} ${UNDERSCORE}
+                ${CMAKE_NM} ${CMAKE_BINARY_DIR}/dc.o ${PATCH_GEN} ${UNDERSCORE}
         DEPENDS ${CMAKE_BINARY_DIR}/dc.o ${PORT}/tools/gen_patch_api.py
         COMMENT "Generating MVC2_HOST_API table and dc_game.dll thunks")
     add_custom_target(mvc2_patch_api_gen
