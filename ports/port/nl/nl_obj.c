@@ -1253,12 +1253,14 @@ int nlObjPutLoadTexture(int* obj, const NLthd* thd) {
     return 0;
 }
 
+/* last_face is not in it: drawing alone sets it (put returns before its groups while rd_discard is set), so a frame
+   re-simulated undrawn after a rollback would leave it unlike the frame first played, and every checksum with it. It
+   only colours the next drawn groups, so it stays as the last drawn frame left it */
 typedef struct {
     NLV3 light;
     float global_ambience;
     int trnsl_blend;
     float near_w;
-    float last_face[8][4];
 } NL_OBJ_STATE;
 
 size_t nl_obj_state_size(void) {
@@ -1272,7 +1274,6 @@ void nl_obj_state_save(void* out) {
     s.global_ambience = global_ambience;
     s.trnsl_blend = trnsl_blend;
     s.near_w = near_w;
-    memcpy(s.last_face, last_face, sizeof last_face);
     memcpy(out, &s, sizeof s);
 }
 
@@ -1283,5 +1284,4 @@ void nl_obj_state_load(const void* in) {
     global_ambience = s.global_ambience;
     trnsl_blend = s.trnsl_blend;
     near_w = s.near_w;
-    memcpy(last_face, s.last_face, sizeof last_face);
 }
