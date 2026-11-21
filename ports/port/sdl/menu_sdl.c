@@ -248,6 +248,9 @@ static int text_run(int x, int y, const char* s, size_t n, uint32_t color, int s
                 int bot;
                 draw_glyph(x, y - 7 * scale, g, color, scale);
                 glyph_rows(g, &base_top, &bot);
+                if (bot < 0) {
+                    base_top = 7;   /* a blank (a no-break space): a mark goes where it would over a space */
+                }
             }
         }
         if (adv != 0) {
@@ -354,6 +357,18 @@ int menu_text_run_check_cli(void) {
     }
     if (found != 1) {
         host_log("TEXT_CHECK FAIL: a combining accent is not just over the letter before it");
+        return 1;
+    }
+    /* over a no-break space (a blank Unifont glyph) the accent goes where it would over a space, not under the line */
+    memset(px, 0, sizeof px);
+    menu_text(px, 32, 32, 2, 10, "\xC2\xA0\xCC\x81", 0xFFFFFFFFu, 1);
+    for (i = 0, found = 0; i < 32 * 32; i++) {
+        if (px[i] != 0) {
+            found = i / 32 == 8 ? (found | 1) : i / 32 > 8 ? 2 : found;
+        }
+    }
+    if (found != 1) {
+        host_log("TEXT_CHECK FAIL: a combining accent over a no-break space");
         return 1;
     }
     host_log("TEXT_CHECK PASS (UTF-8 read strictly and cut between characters; %u Unifont glyphs, upper case, "
