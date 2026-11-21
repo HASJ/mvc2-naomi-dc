@@ -5,6 +5,7 @@
 #ifndef MENU_SDL_H
 #define MENU_SDL_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "sdl_front.h"
@@ -14,7 +15,11 @@ int menu_event(const SDL_Event* e);         /* 1 when it took the event */
 int renderer_gpu(void);                     /* main_sdl.c */
 int renderer_set_gpu(int on);
 void view_settings(void);                   /* the GPU's picture, from mvc2.cfg */
+/* UTF-8 text from x, y, scale times 6 pixels an ASCII character and 8 or 16 any other (GNU Unifont, reaching
+   7 times scale above y); a-z and other cased letters drawn upper case */
 void menu_text(uint32_t* buf, int w, int h, int x, int y, const char* s, uint32_t color, int scale);
+int  menu_text_width(const char* s, int scale);             /* its pixels across */
+size_t menu_text_fit(const char* s, int max_w, int scale);  /* the bytes of its longest start that fits max_w */
 int  menu_text_run_check_cli(void);         /* --text-check */
 void menu_draw(uint32_t* frame, int w, int h);
 void menu_test_render(int page, int pl, uint32_t* argb);  /* page 0 controls, 1 extras; RD_WIDTH x RD_HEIGHT */

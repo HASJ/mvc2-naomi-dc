@@ -12,6 +12,7 @@
 #include "input_sdl.h"
 #include "menu_sdl.h"
 #include "utf8.h"
+#include "unifont.h"
 
 /* 5 by 7: rows from the top, bit 4 the left column */
 static const struct {
@@ -61,9 +62,21 @@ enum { SCALE = 2, CW = 6 * SCALE, CH = 15, LEFT = 32, TOP = 6 };
 static uint32_t* dst;
 static int dst_w, dst_h;
 
+static void plot(int x, int y, uint32_t color, int scale) {
+    int sy, sx;
+    for (sy = 0; sy < scale; sy++) {
+        for (sx = 0; sx < scale; sx++) {
+            int px = x + sx, py = y + sy;
+            if (px >= 0 && px < dst_w && py >= 0 && py < dst_h) {
+                dst[py * dst_w + px] = color;
+            }
+        }
+    }
+}
+
 static void draw_char(int x, int y, char c, uint32_t color, int scale) {
     size_t i;
-    int r, b, sy, sx;
+    int r, b;
     if (c >= 'a' && c <= 'z') {
         c -= 'a' - 'A';
     }
@@ -74,42 +87,184 @@ static void draw_char(int x, int y, char c, uint32_t color, int scale) {
     }
     for (r = 0; r < 7; r++) {
         for (b = 0; b < 5; b++) {
-            if (!(font[i].row[r] & (0x10 >> b))) {
-                continue;
-            }
-            for (sy = 0; sy < scale; sy++) {
-                for (sx = 0; sx < scale; sx++) {
-                    int px = x + b * scale + sx, py = y + r * scale + sy;
-                    if (px >= 0 && px < dst_w && py >= 0 && py < dst_h) {
-                        dst[py * dst_w + px] = color;
-                    }
-                }
+            if (font[i].row[r] & (0x10 >> b)) {
+                plot(x + b * scale, y + r * scale, color, scale);
             }
         }
     }
 }
 
-static void draw_text(int col, int line, const char* s, uint32_t color) {
-    int x = LEFT + col * CW;
-    for (; *s != 0 && x + CW <= dst_w - LEFT / 2; s++, x += CW) {
-        draw_char(x, TOP + line * CH, *s, color, SCALE);
+/* the index of cp's Unifont glyph, or -1 */
+static int glyph_of(uint32_t cp) {
+    int lo = 0, hi = (int)unifont_count - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (unifont_cp[mid] == cp) {
+            return mid;
+        }
+        if (unifont_cp[mid] < cp) {
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return -1;
+}
+
+/* a cased letter in upper case, as the 5 by 7 font has it */
+static uint32_t upper_of(uint32_t cp) {
+    int lo = 0, hi = (int)unifont_upper_count - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (unifont_upper[mid][0] == cp) {
+            return unifont_upper[mid][1];
+        }
+        if (unifont_upper[mid][0] < cp) {
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return cp;
+}
+
+/* Unifont glyph g, its top row at y: 16 rows, bit 7 of each row's byte the left pixel */
+static void draw_glyph(int x, int y, int g, uint32_t color, int scale) {
+    const uint8_t* bits = unifont_bits + (unifont_info[g] >> 4);
+    int wide = (int)(unifont_info[g] & 1u), r, b;
+    for (r = 0; r < 16; r++) {
+        unsigned row = wide ? (unsigned)(bits[r * 2] << 8 | bits[r * 2 + 1]) : (unsigned)bits[r] << 8;
+        for (b = 0; b < (wide ? 16 : 8); b++) {
+            if (row & (0x8000u >> b)) {
+                plot(x + b * scale, y + r * scale, color, scale);
+            }
+        }
     }
 }
 
-/* each glyph 6 by 10 pixels, times scale */
+/* s's first n bytes from x, y: ASCII in the 5 by 7 font (6 pixels a character, times scale), any other character
+   in Unifont (8 or 16), on the same base line: Unifont's is under its row 13, the 5 by 7 font's under its row 6, so
+   a Unifont glyph reaches 7 rows (times scale) above y. A combining character goes over the one before it; a byte
+   that is not UTF-8, or a character Unifont lacks, is U+FFFD. With draw 0 it only measures. It stops before a
+   character that would end past right (right < 0: never), and gives the pen's end; *used: the bytes it took */
+static int text_run(int x, int y, const char* s, size_t n, uint32_t color, int scale, int draw, int right,
+                    size_t* used) {
+    size_t i = 0;
+    int prev = 0;           /* the advance of the character before, for a combining one */
+    while (i < n && s[i] != 0) {
+        int len, g = -1, adv, comb = 0;
+        uint32_t cp = utf8_decode(s + i, n - i, &len);
+        if (cp < 0x80) {
+            adv = 6 * scale;
+        } else {
+            g = glyph_of(upper_of(cp));
+            if (g < 0) {
+                g = glyph_of(UTF8_BAD);
+            }
+            comb = (int)(unifont_info[g] >> 1 & 7u);
+            adv = comb != 0 ? 0 : ((unifont_info[g] & 1u) ? 16 : 8) * scale;
+        }
+        if (right >= 0 && x + adv > right) {
+            break;
+        }
+        if (draw) {
+            if (cp < 0x80) {
+                draw_char(x, y, (char)cp, color, scale);
+            } else if (comb != 0) {
+                /* over the character before: Unifont's shift after its own glyphs, the 6 pixels of ASCII less one */
+                int back = prev == 6 * scale ? 7 * scale : (comb - 1) * 4 * scale;
+                draw_glyph(x - back, y - 7 * scale, g, color, scale);
+            } else {
+                draw_glyph(x, y - 7 * scale, g, color, scale);
+            }
+        }
+        if (adv != 0) {
+            prev = adv;
+        }
+        x += adv;
+        i += (size_t)len;
+    }
+    if (used != NULL) {
+        *used = i;
+    }
+    return x;
+}
+
+static void draw_text(int col, int line, const char* s, uint32_t color) {
+    text_run(LEFT + col * CW, TOP + line * CH, s, strlen(s), color, SCALE, 1, dst_w - LEFT / 2, NULL);
+}
+
 void menu_text(uint32_t* buf, int w, int h, int x, int y, const char* s, uint32_t color, int scale) {
     dst = buf, dst_w = w, dst_h = h;
-    for (; *s != 0; s++, x += 6 * scale) {
-        draw_char(x, y, *s, color, scale);
-    }
+    text_run(x, y, s, strlen(s), color, scale, 1, -1, NULL);
 }
 
-/* --text-check: UTF-8 reading and cutting */
+int menu_text_width(const char* s, int scale) {
+    return text_run(0, 0, s, strlen(s), 0, scale, 0, -1, NULL);
+}
+
+size_t menu_text_fit(const char* s, int max_w, int scale) {
+    size_t used;
+    text_run(0, 0, s, strlen(s), 0, scale, 0, max_w < 0 ? 0 : max_w, &used);
+    return used;
+}
+
+/* --text-check: UTF-8 reading and cutting, the glyphs found and drawn, widths */
 int menu_text_run_check_cli(void) {
+    static const struct {
+        uint32_t cp;
+        uint8_t first[4];   /* its first rows, from unifont-18.0.01.hex */
+        int wide;
+    } glyphs[] = {
+        { 0x00C9, { 0x0C, 0x30, 0x00, 0x00 }, 0 }, { 0x0416, { 0x00, 0x00, 0x00, 0x00 }, 0 },
+        { 0x3042, { 0x00, 0x00, 0x04, 0x00 }, 1 }, { 0x8A9E, { 0x20, 0x00, 0x13, 0xFC }, 1 },
+        { 0xAC00, { 0x00, 0x00, 0x00, 0x00 }, 1 },
+    };
+    static const struct {
+        const char* s;
+        int w;
+    } widths[] = {
+        { "AB", 12 }, { "\xC3\x89", 8 }, { "\xE8\xAA\x9E", 16 }, { "e\xCC\x81", 6 }, { "\xFF", 8 },
+        { "\xF0\x9F\x98\x80", 8 }, { "A\xC3\xA9\xE8\xAA\x9E", 30 },
+    };
+    uint32_t px[32 * 32];
+    size_t i;
+    int found = 0;
+
     if (utf8_run_check() != 0) {
         return 1;
     }
-    host_log("TEXT_CHECK PASS (UTF-8 read strictly, cut between characters)");
+    for (i = 0; i < sizeof glyphs / sizeof glyphs[0]; i++) {
+        int g = glyph_of(glyphs[i].cp);
+        if (g < 0 || (int)(unifont_info[g] & 1u) != glyphs[i].wide ||
+            memcmp(unifont_bits + (unifont_info[g] >> 4), glyphs[i].first, 4) != 0) {
+            host_log("TEXT_CHECK FAIL: the glyph of U+%04X", (unsigned)glyphs[i].cp);
+            return 1;
+        }
+    }
+    for (i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+        if (menu_text_width(widths[i].s, 1) != widths[i].w || menu_text_width(widths[i].s, 2) != widths[i].w * 2) {
+            host_log("TEXT_CHECK FAIL: width %d of vector %u, not %d", menu_text_width(widths[i].s, 1), (unsigned)i,
+                     widths[i].w);
+            return 1;
+        }
+    }
+    if (upper_of(0xE9) != 0xC9 || upper_of(0x0436) != 0x0416 || upper_of(0x3042) != 0x3042 ||
+        menu_text_fit("AB\xE8\xAA\x9E" "C", 30, 1) != 5 || menu_text_fit("AB\xE8\xAA\x9E" "C", 27, 1) != 2 ||
+        menu_text_fit("e\xCC\x81" "x", 6, 1) != 3) {
+        return host_log("TEXT_CHECK FAIL: upper case or fitting"), 1;
+    }
+    /* drawn: e acute's accent (its row 0, pixels 4 and 5) 7 rows above y; the A of the 5 by 7 font from y */
+    memset(px, 0, sizeof px);
+    menu_text(px, 32, 32, 2, 10, "\xC3\x89" "A", 0xFFFFFFFFu, 1);
+    found = px[3 * 32 + 2 + 4] != 0 && px[3 * 32 + 2 + 5] != 0 && px[3 * 32 + 2 + 3] == 0 &&
+            px[10 * 32 + 10 + 1] != 0 && px[9 * 32 + 10 + 1] == 0;
+    if (!found) {
+        host_log("TEXT_CHECK FAIL: the glyphs are not where the base line puts them");
+        return 1;
+    }
+    host_log("TEXT_CHECK PASS (UTF-8 read strictly and cut between characters; %u Unifont glyphs, upper case, "
+             "widths, fitting, drawn on the base line)", (unsigned)unifont_count);
     return 0;
 }
 
