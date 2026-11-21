@@ -120,8 +120,11 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 - `MVC2_PRESS=n:key,...` has player 1 press start, up, down, left, right or b1 to b6 at frame n, and
   `n:coin` and `n:switch` put a coin in or switch versions;
 - `MVC2_TRAINING_KEYS=tick:name,...` (test runs only) fires training actions (`save`, `load`, `slotprev`,
-  `slotnext`, `reset`, `resetleft`, `resetright`, `resetcenter`, `pause`, `step`, `slower`, `faster`, `speed100`) at display
-  tick `tick`;
+  `slotnext`, `reset`, `resetleft`, `resetright`, `resetcenter`, `pause`, `step`, `slower`, `faster`, `speed100`,
+  `boxes`, `meter`, `inputs`, `readouts`) at display tick `tick`;
+- `MVC2_DISPLAYS=all` or a comma-separated list (`boxes`, `meter`, `inputs`, `readouts`) enables training displays
+  for a headless/test run (ignoring `mvc2.cfg`); `--display-check` runs the headless self-test for hitboxes, frame
+  meter, input display, readouts, toggles, and `--replay` overlay rendering;
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--input-check` runs the headless input and controls-screen self-test;
 - a `--training` session is recorded from its canonical boot (through the patch DLL) to `replays/training/<date_time>/session.mvc2t`:
@@ -159,7 +162,8 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   the button config, and the training menu's settings, are carried through each session's canonical boot and kept in
   its file.
   The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `back`, `slower`, `faster`, `normal`,
-  `up`, `down`, `enter`, `prev`, `next`, `take1`, `take2`, `takereset`, `copy`, `train`);
+  `up`, `down`, `enter`, `prev`, `next`, `take1`, `take2`, `takereset`, `copy`, `train`, `boxes`, `meter`, `inputs`,
+  `readouts`);
 - save slots are kept from one training session to the next. Loading a slot saved in an earlier session writes the
   current session and records a **derived session** from the slot's point: its file names the source session, the
   frame, the events applied there and the state's hash, and `--session-verify` and `--play-session` run the source
@@ -262,9 +266,14 @@ controllers SDL doesn't know.
 | .                            | training: step one frame while paused                             |
 | - / =                        | training: game speed -10% / +10% (10% to 100%)                    |
 | 0                            | training: restore game speed to 100%                              |
+| F12                          | training displays: toggle hitboxes / hurtboxes (training, playback, and replays) |
+| Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4 | training displays: toggle hitboxes / frame meter / input display / combat readouts |
 
 On the controls screen, Enter sets a control from the next key or button, Delete puts its default back, and
-Escape closes; it also switches the renderer and the picture quality, and opens `EXTRA BUTTONS` (where Left/Right
+Escape closes; it also switches the renderer and the picture quality, opens `TRAINING DISPLAYS >` (where each of the
+four displays — `HITBOXES`, `FRAME METER`, `INPUT DISPLAY`, `COMBAT READOUTS` — can be toggled by keyboard or gamepad
+and persisted in `mvc2.cfg` as `tr_disp_boxes`, `tr_disp_meter`, `tr_disp_inputs`, `tr_disp_readouts`), and opens
+`EXTRA BUTTONS` (where Left/Right
 cycles each of `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select` through `none`, `lp`, `lk`, `hp`, `hk`, `a1`, `a2`,
 `up+a1`, `down+a1`, `up+a2`, `down+a2`, `dash`, `superjump`, `lp+hp`, `lk+hk`, `lp+lk`, `hp+hk`, `a1+a2`, `taunt`,
 `coin`). `mvc2.cfg` keeps the controls (`p1 b1 = key:A, pad:x`; extra slots as `p1 l1 = key:Q, pad:leftshoulder` and

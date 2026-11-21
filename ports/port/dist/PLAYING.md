@@ -34,10 +34,13 @@ it says what and where; put it there and press Enter.
 5 is a coin, 9 service, F2 the arcade's test menu.
 
 - F1: the controls screen (or Back with the right shoulder held). Enter sets a control from the next key
-  or button, Delete puts it back, Escape closes. It also sets the renderer, the picture, the sprites and the HUD.
+  or button, Delete puts it back, Escape closes. It also sets the renderer, the picture, the sprites, the HUD, and
+  `TRAINING DISPLAYS >`.
 - F3: frame times.
 - F9: switch between the arcade and the Dreamcast.
 - F10: scaling (aspect, integer, stretch). F11 or Alt+Enter: full screen.
+- F12: toggle hitbox/hurtbox display (in training mode, session playback, and replays).
+- Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4: toggle hitboxes, frame meter, input display, and combat readouts (also under F1 -> `TRAINING DISPLAYS >`).
 - Escape: quit.
 
 Controllers: the first plugged in is player 1's, the second player 2's.

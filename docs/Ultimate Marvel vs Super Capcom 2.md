@@ -184,19 +184,19 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [] Playback timing: "at the time of recording" plays every frame as recorded, lead-in and slow gaps included; "instantly" erases the lead-in so the move comes out at once, as if buffered
   - [] Record assist calls, active tags and DHCs
   - [] Export and import recording files
-- [] Dummy
+- [-] Dummy
   - [] Guard like a human: hold one direction, so unblockable setups can be tested
   - [] Air and ground tech direction
   - [] Incoming character option: block, roll or attack
   - [] Pushblock and Variable Counter
   - [] Call assists: which partner, which type (α/β/γ), and on block, on hit or at random
-- [] Displays
-  - [] Hitbox and hurtbox viewer, also in replays
-  - [] Frame meter, with one row per on-screen assist and super freezes marked
-  - [] Input display with a frame count per input
-  - [] Readouts: combo damage, damage scaling, red health, assist cooldowns and gauge costs
-    - [] Mod rules: anti-TOD floor active, bounces used, active-tag and counter-tag lockouts, counter-tags left
-- [] Character-specific settings
+- [x] Displays
+  - [x] Hitbox and hurtbox viewer, also in replays
+  - [x] Frame meter, with rows for each point character and up to two on-screen assists per side (since both assists can be called at once), and super freezes marked
+  - [x] Input display with facing-relative directional arrows instead of numbers, a frame count per input, and direction + button inputs within 3 frames merged only with the latest direction onto a single line
+  - [x] Readouts: combo damage, damage scaling, red health, assist cooldowns and gauge costs
+    - [x] Mod rules: bounces used (`GB`/`WB`), active-tag and counter-tag lockouts, counter-tags left (`CT`); anti-TOD floor readout `[-]` deferred until anti-TOD is implemented
+- [-] Character-specific settings
   - Ruby Heart's γ buff: type, level and timer
   - Sentinel's unfly mode on or off
   - Rogue's stolen buff
@@ -226,7 +226,9 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 
 # v0.7: All characters modified
-
+- [] Allow assist calling during throws
+  - [] Costs 25% gauge units
+  - [] Active tag possible
 - [] Every character gets their planned changes
   - The changes are tracked per character in [Ultimate Marvel vs Super Capcom 2 - Character balance.md](Ultimate%20Marvel%20vs%20Super%20Capcom%202%20-%20Character%20balance.md)
 
