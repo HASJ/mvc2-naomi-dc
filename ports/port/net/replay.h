@@ -64,7 +64,7 @@ typedef struct MVC2R_FILE {
     uint32_t carry_len;                 /* 0: none (netplay, training) */
     uint32_t* frames;       /* packed (p1_u16 | ((uint32_t)p2_u16 << 16)) per frame */
     uint32_t frame_cap;
-    uint64_t* checksums;    /* savestate_hash() every checksum_interval frames */
+    uint64_t* checksums;    /* savestate_game_hash() every checksum_interval frames */
     uint32_t checksum_cap;
     MVC2R_CHAPTER* chapters;
     uint32_t chapter_count, chapter_cap;
