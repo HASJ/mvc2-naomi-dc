@@ -83,7 +83,12 @@ Asked for on 2026-11-20. Decisions the author made:
   recorded through `--synctest --record` re-simulates with no mismatch.
 - Found: `--synctest 2` with `MVC2_FRAMES=1500` aborts in GGPO's `SyncTestBackend::RaiseSyncError` (a rollback
   desync, after frame 600, likely once the fight starts). The build before today's work does the same, so it is older
-  than these changes. Not fixed.
+  than these changes.
+- Fixed 2026-11-21. `MVC2_SYNC_DIAG=1` showed frame 929 (the fight's start) re-simulated with only `nl_obj` unlike
+  the first pass: its `last_face` (the face colour a later group may reuse) is set only while drawing, and frames
+  re-simulated after a rollback are not drawn. It is drawn-only state, so it left the saved state. `--synctest 2` for
+  3000 frames and `--synctest 7` for 1500 frames now end with exit 0 and no differing part. The same part was in the
+  full hash netplay peers compare, so it could also have reported a false desync after a rollback.
 
 ## Local versus from the menu (2026-11-20)
 

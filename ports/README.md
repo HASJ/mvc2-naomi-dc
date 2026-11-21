@@ -152,7 +152,9 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   Both on REMATCH: the same teams, assists, colours, handicaps and stage, with no select. One on REMATCH and the other
   on CHARACTER SELECT: the select, where the REMATCH side keeps its characters and colours and picks only the assists.
   QUIT from either goes back to the mode menu;
-- `MVC2_CLOCK=seconds` (UTC) fixes the clocks.
+- `MVC2_CLOCK=seconds` (UTC) fixes the clocks;
+- `MVC2_SYNC_DIAG=1` with `--synctest N` logs (`sync_diag:`) which savestate parts differ when a frame is
+  re-simulated.
 
 ### Controls
 
