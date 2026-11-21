@@ -135,7 +135,12 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   and checks stop applying); F7 goes back to where the takeover began, and F5 or F6 again, or a seek, leaves it and
   returns there. A `--training` launch records a session, and so does training entered from the game's own menu (a
   canonical boot into training at its select, Dreamcast); leaving training saves the session and starts the game
-  normally to the mode menu.
+  normally to the mode menu. A session is shown from the fight: the select and loading before it are kept in the file
+  (`.mvc2t` version 3, as its lead-in) only to rebuild the fight, so playback opens at the fight, its seeks and jumps
+  stop there, and times count from it; a session that never reaches the fight is not kept. Going back to the
+  character select after the fight saves the session, and the next fight is recorded as a new one. The options with
+  the button config, and the training menu's settings, are carried through each session's canonical boot and kept in
+  its file.
   The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `left`, `right`, `up`, `down`, `enter`,
   `prev`, `next`, `take1`, `take2`, `takereset`, `copy`, `train`);
 - save slots are kept from one training session to the next. Loading a slot saved in an earlier session writes the
@@ -153,7 +158,9 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   unseen, to the mode menu, so the memory card, the clock, the unlocks and saving are back; START is pressed for it
   only at the title and on the card screens that go on without saving (no card, card full), and a card that asks to
   make a file stops there for the player. Off in test
-  runs unless `MVC2_RECORD_LOCAL=1`; `--versus-rec-check` is its self-test. Replays and
+  runs unless `MVC2_RECORD_LOCAL=1`; `--versus-rec-check` is its self-test. The replay viewer opens a replay at its
+  first match chapter (the match's intro): the select and loading before it run but are not shown, the seeks stop
+  there, and the bar, the frame count and the replay list count from it. Replays and
   training sessions are checked with the game's own state (RAM, `.data`, `.bss`), so they check the same on any build
   of the exe;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);

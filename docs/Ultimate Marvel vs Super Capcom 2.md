@@ -155,6 +155,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Takeover in a played session (F5/F6 take P1/P2, F7 back to where it began), like the replay session's
   - [x] `--training` and training entered from the game's own menu are both recorded (changed 2026-11-21)
   - [x] Derived sessions: a slot loaded from outside the session starts a new session that records its source; slots are kept across sessions, and a takeover in playback can be kept as live training (Home)
+  - [x] Sessions are shown from the fight: the select and loading only rebuild it; going back to the character select starts a new session; the options, button config and training menu settings carry over
 - [/] Replays
   - [x] Dated, and grouped into sets in the replay list (the same two players, less than 30 minutes between matches)
   - [x] A chapter at each match's start and a subchapter at each KO, recorded in the file
@@ -168,6 +169,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
     - Deferred 2026-11-21: uploads have no sign-in, so anyone could attach replays to anyone's ID, and waiting for
       the owner to confirm could leave a replay never saved. To be decided later
   - [x] Replays and sessions check the game's own state, the same on any build of the exe
+  - [x] Replays open at the first match's fight, not at the select
   - [] Netplay: one file per match (both peers reboot after each match)
 - [] Recordings
   - [] 6+ slots
