@@ -141,8 +141,8 @@ typedef struct REPLAY_SET_ITEM {
     const char* p2_id;
 } REPLAY_SET_ITEM;
 
-/* b goes on a's set: the same two players (in either side), both dated, and b began less than REPLAY_SET_GAP_SECONDS
-   after a ended. The one rule for the replay list and for the set folders (replay_store.c) */
+/* b goes on a's set: the same two players (in either side), both dated, and b began no earlier than a and less than
+   REPLAY_SET_GAP_SECONDS after a ended. The one rule for the replay list and for the set folders (replay_store.c) */
 int  replay_set_continues(const REPLAY_SET_ITEM* a, const REPLAY_SET_ITEM* b);
 /* items must be sorted by played_at_utc; out_set[i] gets 1, 2, ... for the set of item i, or 0 for an undated one */
 void replay_group_sets(const REPLAY_SET_ITEM* items, int count, int* out_set);

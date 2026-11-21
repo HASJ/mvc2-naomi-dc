@@ -1023,8 +1023,8 @@ static int same_pair(const REPLAY_SET_ITEM* a, const REPLAY_SET_ITEM* b) {
 
 int replay_set_continues(const REPLAY_SET_ITEM* a, const REPLAY_SET_ITEM* b) {
     uint32_t end;
-    if (a->played_at_utc == 0 || b->played_at_utc == 0 || !same_pair(a, b)) {
-        return 0;
+    if (a->played_at_utc == 0 || b->played_at_utc < a->played_at_utc || !same_pair(a, b)) {
+        return 0;       /* undated, or b came first */
     }
     end = a->played_at_utc + a->duration_frames / 60u;
     return b->played_at_utc < end + REPLAY_SET_GAP_SECONDS;
