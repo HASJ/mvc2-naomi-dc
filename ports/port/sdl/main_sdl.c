@@ -33,6 +33,7 @@
 #include "training.h"
 #include "training_rec.h"
 #include "training_play.h"
+#include "versus_rec.h"
 #include "playback.h"
 #include "hunt.h"
 
@@ -1172,6 +1173,12 @@ int main(int argc, char** argv) {
         shutdown_front();
         return test_rc;
     }
+    if (cli_has_flag("versus-rec-check")) {
+        int test_rc = versus_rec_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
     if (cli_has_flag("replay-chapter-check")) {
         int test_rc = replay_run_chapter_check_cli();
         uri_ipc_listen_stop();
@@ -1363,6 +1370,7 @@ int main(int argc, char** argv) {
         if (switch_req) {
             switch_req = 0;
             trsess_live_end();
+            versus_rec_stop();
             if (!switch_game()) {
                 quit = 1;
                 continue;
@@ -1391,9 +1399,11 @@ int main(int argc, char** argv) {
             } else {
                 training_run_pending_reset();
                 if (training_gate_frame()) {
+                    versus_rec_before_frame();      /* a local versus match from the menu: one replay per match */
                     trsess_rec_frame();
                     naomi_run_frame();
                     trsess_rec_frame_done();
+                    versus_rec_after_frame();
                     if (host_is_headless() || training_slow()) {
                         sdl_audio_step_silent();
                     } else {
@@ -1446,6 +1456,7 @@ int main(int argc, char** argv) {
         exit_rc = ggpo_glue_exit_code();
     }
     trsess_live_end();
+    versus_rec_stop();
     trplay_close();
     replay_session_close();
     uri_ipc_listen_stop();

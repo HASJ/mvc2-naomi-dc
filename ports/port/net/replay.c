@@ -623,6 +623,11 @@ static void sort_chapters(MVC2R_FILE* r) {
     }
 }
 
+void replay_rec_discard(void) {
+    rec_active = 0;
+    mvc2r_free(&rec_file);
+}
+
 int replay_rec_finish_and_save(void) {
     int ok;
     if (!rec_active) return 0;

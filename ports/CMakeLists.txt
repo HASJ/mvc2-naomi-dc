@@ -538,6 +538,7 @@ function(mvc2_executable TARGET)
             ${PORT}/net/replay.c
             ${PORT}/net/playback.c
             ${PORT}/net/playback_marks.c
+            ${PORT}/net/versus_rec.c
             ${PORT}/net/net_transport.c
             ${PORT}/net/ggpo_glue.c
             ${PORT}/net/uri_ipc.c

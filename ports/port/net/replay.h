@@ -102,6 +102,7 @@ void replay_rec_poll_match_info(void);
 void replay_rec_note_live(uint32_t frame);
 
 int  replay_rec_finish_and_save(void);
+void replay_rec_discard(void);          /* stops recording and keeps nothing */
 
 /* Playback, Scrubbing & Replay Takeover session */
 int  replay_session_open(const char* path);
