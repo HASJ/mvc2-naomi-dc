@@ -316,6 +316,13 @@ static uint32_t max_raw(const IMG* g) {
 
 /* ---- The journal, while recording ---- */
 
+/* MVC2_JOURNAL_VERIFY=1 (0: off) makes every record also compare every page; by default only in a test run */
+static int journal_verify_wanted(void) {
+    const char* e = getenv("MVC2_JOURNAL_VERIFY");
+
+    return e != NULL ? atoi(e) != 0 : host_is_headless();
+}
+
 /* A record is built on the game thread (the page compare and copy, the raw bytes) and handed to a writer thread, which
    deflates it and writes it. The queue is a FIFO of jobs, bounded by the raw bytes queued; a record is never dropped,
    as the file is a chain of deltas and a missing record would spoil every later one. */
@@ -332,6 +339,11 @@ static struct {
     char path[260];
     IMG shadow;             /* the state of the record before, to find the pages that changed */
     uint32_t* idx;          /* scratch: the changed pages */
+    int use_ww;             /* the RAM pages to compare come from the write watch (else all of them) */
+    uint8_t* dirty;         /* scratch: the RAM pages written since the record before, one byte each */
+    uint8_t* raw_dbss;      /* the live bytes of the data and bss pages as of the record before (handles not zeroed) */
+    uint32_t handles;       /* host_handle_count() at the record before: more handles change what a page reads as */
+    int verify;             /* every record also compares every page, to catch one the fast compare missed */
     SDL_AtomicInt bad;      /* a write failed: the file is not usable (set by either thread) */
     /* the queue, under mu */
     SDL_Mutex* mu;
@@ -345,6 +357,7 @@ static struct {
     /* game thread statistics */
     uint32_t records, base_frame, last_frame;
     double ms, ms_worst, wait_ms;
+    uint64_t ram_compared;  /* RAM pages compared in the records after the base */
     /* writer statistics: read only after the thread is joined */
     uint32_t written;
     uint64_t bytes;
@@ -469,26 +482,71 @@ static int journal_enqueue(uint8_t* raw, uint32_t raw_len, uint32_t check, uint3
     return 1;
 }
 
-/* the pages of the live state that differ from the shadow (updated to match), as one record for the writer */
+/* does the live page p differ from the shadow's? Then the shadow takes it and the record lists it */
+static void journal_page(uint32_t p, uint8_t* tmp, uint32_t* n) {
+    const uint8_t* src = live_page(&J.shadow, p, tmp);
+    uint8_t* dst = J.shadow.mem + (size_t)p * PAGE;
+
+    if (memcmp(src, dst, PAGE) != 0) {
+        memcpy(dst, src, PAGE);
+        J.idx[(*n)++] = p;
+    }
+}
+
+/* the pages of the live state that differ from the shadow (updated to match), as one record for the writer.
+   The base compares every page. A later record compares only the RAM pages the write watch says were written since
+   the record before, and the data and bss pages whose live bytes differ from those of the record before. */
 static int journal_record(uint32_t check, uint32_t frame) {
     uint8_t tmp[PAGE];
     uint8_t* raw;
-    uint32_t p, n = 0, raw_len;
-    double t0 = now_ms(), dt;
+    const uint32_t ram_end = J.shadow.ram_pg, dbss_end = J.shadow.ram_pg + J.shadow.data_pg + J.shadow.bss_pg;
+    uint32_t p, n = 0, raw_len, handles = (uint32_t)host_handle_count();
+    int fast = 0;
+    double t0 = now_ms(), dt, verify_ms = 0.0;
 
-    for (p = 0; p < J.shadow.pages; p++) {
-        const uint8_t* src = live_page(&J.shadow, p, tmp);
-        uint8_t* dst = J.shadow.mem + (size_t)p * PAGE;
-        if (memcmp(src, dst, PAGE) != 0) {
-            memcpy(dst, src, PAGE);
-            J.idx[n++] = p;
+    if (J.use_ww) {
+        /* taken first, so a write while the compare runs shows in the next record; the base only clears it */
+        fast = naomi_ram_dirty_take(NAOMI_DIRTY_JOURNAL, J.dirty) && J.records > 0 && ram_end <= NAOMI_RAM_PAGES;
+    }
+    for (p = 0; p < ram_end; p++) {
+        if (fast && !J.dirty[p]) {
+            continue;
         }
+        if (J.records > 0) {
+            J.ram_compared++;
+        }
+        journal_page(p, tmp, &n);
+    }
+    for (; p < dbss_end; p++) {
+        PGREF r = page_ref(&J.shadow, p);
+        uint8_t* was = J.raw_dbss + (size_t)(p - ram_end) * PAGE;
+
+        if (J.records > 0 && handles == J.handles && memcmp(r.live, was, r.len) == 0) {
+            continue;
+        }
+        memcpy(was, r.live, r.len);     /* the rest of the page stays zero, as in the image */
+        journal_page(p, tmp, &n);
+    }
+    J.handles = handles;
+    for (; p < J.shadow.pages; p++) {
+        journal_page(p, tmp, &n);
+    }
+    if (J.verify) {
+        /* the shadow now matches the live state, or the fast compare missed a page */
+        double v0 = now_ms();
+        for (p = 0; p < J.shadow.pages; p++) {
+            if (memcmp(live_page(&J.shadow, p, tmp), J.shadow.mem + (size_t)p * PAGE, PAGE) != 0) {
+                host_log("JOURNAL fast compare missed page %u at check %u", p, check);
+                return 0;
+            }
+        }
+        verify_ms = now_ms() - v0;
     }
     raw = raw_build(&J.shadow, J.idx, n, &raw_len);
     if (raw == NULL || !journal_enqueue(raw, raw_len, check, frame, n)) {
         return 0;
     }
-    dt = now_ms() - t0;
+    dt = now_ms() - t0 - verify_ms;
     if (J.records == 0) {
         J.base_frame = frame;
     }
@@ -563,16 +621,22 @@ void trrs_journal_close(int keep) {
 
         host_log("JOURNAL %s: %u records, %llu bytes (%.1f MB), %.1f MB per minute of fight (%u frames); game thread "
                  "%.1f ms per record (worst %.1f ms, %.0f ms waiting on a full queue); writer %.0f ms (worst %.1f ms "
-                 "per record)%s",
+                 "per record); %.0f of %u RAM pages compared per record after the base (%s)%s",
                  J.path, J.records, (unsigned long long)J.bytes, mb, per_min, frames,
                  J.records > 0 ? J.ms / (double)J.records : 0.0, J.ms_worst, J.wait_ms, J.w_ms, J.w_worst,
-                 journal_is_bad() ? ", FAILED" : "");
+                 J.records > 1 ? (double)J.ram_compared / (double)(J.records - 1u) : 0.0, J.shadow.ram_pg,
+                 J.use_ww ? "write watch" : "no write watch", journal_is_bad() ? ", FAILED" : "");
     }
     if (!keep || journal_is_bad()) {
         remove(J.path);
     }
+    if (J.use_ww) {
+        naomi_ram_dirty_disable(NAOMI_DIRTY_JOURNAL);
+    }
     img_free(&J.shadow);
     free(J.idx);
+    free(J.dirty);
+    free(J.raw_dbss);
     memset(&J, 0, sizeof J);
 }
 
@@ -588,13 +652,22 @@ int trsess_rec_journal(const char* path) {
         return 0;
     }
     J.idx = (uint32_t*)malloc((size_t)J.shadow.pages * sizeof(uint32_t));
-    J.f = J.idx != NULL ? fopen(path, "wb") : NULL;
+    J.dirty = (uint8_t*)malloc(NAOMI_RAM_PAGES);
+    J.raw_dbss = (uint8_t*)calloc((size_t)J.shadow.data_pg + J.shadow.bss_pg + 1u, PAGE);
+    J.f = J.idx != NULL && J.dirty != NULL && J.raw_dbss != NULL ? fopen(path, "wb") : NULL;
     if (J.f == NULL) {
         img_free(&J.shadow);
         free(J.idx);
+        free(J.dirty);
+        free(J.raw_dbss);
         memset(&J, 0, sizeof J);
         return 0;
     }
+    J.use_ww = naomi_ram_has_write_watch();
+    if (J.use_ww) {
+        naomi_ram_dirty_enable(NAOMI_DIRTY_JOURNAL);
+    }
+    J.verify = journal_verify_wanted();
     snprintf(J.path, sizeof J.path, "%s", path);
     memcpy(hdr, "MVC2J\x01", 6);
     put_u32(hdr + 6, J.shadow.ram_n);
