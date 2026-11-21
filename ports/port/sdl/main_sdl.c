@@ -26,6 +26,7 @@
 #include "menu_sdl.h"
 #include "patch_dll.h"
 #include "replay.h"
+#include "replay_store.h"
 #include "ggpo_glue.h"
 #include "uri_ipc.h"
 #include "net_ui.h"
@@ -1223,6 +1224,12 @@ int main(int argc, char** argv) {
     }
     if (cli_has_flag("replay-chapter-check")) {
         int test_rc = replay_run_chapter_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
+    if (cli_has_flag("replay-store-check")) {
+        int test_rc = replay_store_run_check_cli();
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;

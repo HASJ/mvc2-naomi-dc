@@ -536,6 +536,7 @@ function(mvc2_executable TARGET)
         list(APPEND EXTRA_FRONT
             ${PORT}/net/ed25519_verify.c
             ${PORT}/net/replay.c
+            ${PORT}/net/replay_store.c
             ${PORT}/net/playback.c
             ${PORT}/net/playback_marks.c
             ${PORT}/net/versus_rec.c
