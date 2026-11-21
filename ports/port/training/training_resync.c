@@ -316,28 +316,165 @@ static uint32_t max_raw(const IMG* g) {
 
 /* ---- The journal, while recording ---- */
 
+/* A record is built on the game thread (the page compare and copy, the raw bytes) and handed to a writer thread, which
+   deflates it and writes it. The queue is a FIFO of jobs, bounded by the raw bytes queued; a record is never dropped,
+   as the file is a chain of deltas and a missing record would spoil every later one. */
+#define JOURNAL_QUEUE_BYTES (128u * 1024u * 1024u)
+
+typedef struct JOB {
+    struct JOB* next;
+    uint8_t* raw;
+    uint32_t check, frame, pages, raw_len;
+} JOB;
+
 static struct {
     FILE* f;
     char path[260];
     IMG shadow;             /* the state of the record before, to find the pages that changed */
     uint32_t* idx;          /* scratch: the changed pages */
-    int bad;                /* a write failed: the file is not usable */
-    uint32_t records;
+    SDL_AtomicInt bad;      /* a write failed: the file is not usable (set by either thread) */
+    /* the queue, under mu */
+    SDL_Mutex* mu;
+    SDL_Condition* job_cv;  /* the writer waits here for a job */
+    SDL_Condition* room_cv; /* the game thread waits here for room in the queue */
+    JOB *head, *tail;
+    uint64_t queued;        /* raw bytes of the jobs queued and the one being written */
+    int closing;            /* no more jobs will come */
+    int discard;            /* the file is going to be deleted: drop the jobs without writing them */
+    SDL_Thread* th;
+    /* game thread statistics */
+    uint32_t records, base_frame, last_frame;
+    double ms, ms_worst, wait_ms;
+    /* writer statistics: read only after the thread is joined */
+    uint32_t written;
     uint64_t bytes;
-    double ms, ms_worst;
+    double w_ms, w_worst;
 } J;
 
 int trrs_journal_active(void) {
     return J.f != NULL;
 }
 
-/* the pages of the live state that differ from the shadow (updated to match), as one record */
-static int journal_record(uint32_t check, uint32_t frame) {
-    uint8_t tmp[PAGE], hdr[RECORD_BYTES];
-    uint8_t *raw, *comp;
-    uint32_t p, n = 0, raw_len, comp_len;
-    double t0 = now_ms(), dt;
+static void journal_mark_bad(void) {
+    SDL_SetAtomicInt(&J.bad, 1);
+}
+
+static int journal_is_bad(void) {
+    return SDL_GetAtomicInt(&J.bad) != 0;
+}
+
+/* deflates and writes one job */
+static int journal_write(const JOB* job) {
+    uint8_t hdr[RECORD_BYTES];
+    uint32_t comp_len = 0;
+    uint8_t* comp = pack(job->raw, job->raw_len, JOURNAL_LEVEL, &comp_len);
     int ok;
+
+    if (comp == NULL) {
+        return 0;
+    }
+    put_u32(hdr, job->check);
+    put_u32(hdr + 4, job->frame);
+    put_u32(hdr + 8, job->pages);
+    put_u32(hdr + 12, job->raw_len);
+    put_u32(hdr + 16, comp_len);
+    ok = fwrite(hdr, 1, sizeof hdr, J.f) == sizeof hdr && fwrite(comp, 1, comp_len, J.f) == comp_len;
+    free(comp);
+    J.bytes += RECORD_BYTES + comp_len;
+    return ok;
+}
+
+static int SDLCALL journal_writer(void* arg) {
+    (void)arg;
+    for (;;) {
+        JOB* job;
+        int skip;
+
+        SDL_LockMutex(J.mu);
+        while (J.head == NULL && !J.closing) {
+            SDL_WaitCondition(J.job_cv, J.mu);
+        }
+        job = J.head;
+        if (job == NULL) {
+            SDL_UnlockMutex(J.mu);
+            break;
+        }
+        J.head = job->next;
+        if (J.head == NULL) {
+            J.tail = NULL;
+        }
+        skip = J.discard;
+        SDL_UnlockMutex(J.mu);
+
+        if (!skip && !journal_is_bad()) {
+            double t0 = now_ms(), dt;
+            if (!journal_write(job)) {
+                journal_mark_bad();
+            }
+            dt = now_ms() - t0;
+            J.written++;
+            J.w_ms += dt;
+            if (dt > J.w_worst) {
+                J.w_worst = dt;
+            }
+        }
+        SDL_LockMutex(J.mu);
+        J.queued -= job->raw_len;
+        SDL_BroadcastCondition(J.room_cv);
+        SDL_UnlockMutex(J.mu);
+        free(job->raw);
+        free(job);
+    }
+    return 0;
+}
+
+/* queues a record (takes the raw bytes); waits while the queue is full; 0 if it could not be queued */
+static int journal_enqueue(uint8_t* raw, uint32_t raw_len, uint32_t check, uint32_t frame, uint32_t pages) {
+    JOB* job = (JOB*)malloc(sizeof *job);
+
+    if (job == NULL) {
+        free(raw);
+        return 0;
+    }
+    job->next = NULL;
+    job->raw = raw;
+    job->raw_len = raw_len;
+    job->check = check;
+    job->frame = frame;
+    job->pages = pages;
+    SDL_LockMutex(J.mu);
+    /* a job is always admitted into an empty queue, even one larger than the bound */
+    if (J.queued > 0 && J.queued + raw_len > JOURNAL_QUEUE_BYTES && !journal_is_bad()) {
+        double t0 = now_ms();
+        while (J.queued > 0 && J.queued + raw_len > JOURNAL_QUEUE_BYTES && !journal_is_bad()) {
+            SDL_WaitCondition(J.room_cv, J.mu);
+        }
+        J.wait_ms += now_ms() - t0;
+    }
+    if (journal_is_bad()) {
+        SDL_UnlockMutex(J.mu);
+        free(raw);
+        free(job);
+        return 0;
+    }
+    if (J.tail != NULL) {
+        J.tail->next = job;
+    } else {
+        J.head = job;
+    }
+    J.tail = job;
+    J.queued += raw_len;
+    SDL_SignalCondition(J.job_cv);
+    SDL_UnlockMutex(J.mu);
+    return 1;
+}
+
+/* the pages of the live state that differ from the shadow (updated to match), as one record for the writer */
+static int journal_record(uint32_t check, uint32_t frame) {
+    uint8_t tmp[PAGE];
+    uint8_t* raw;
+    uint32_t p, n = 0, raw_len;
+    double t0 = now_ms(), dt;
 
     for (p = 0; p < J.shadow.pages; p++) {
         const uint8_t* src = live_page(&J.shadow, p, tmp);
@@ -348,48 +485,90 @@ static int journal_record(uint32_t check, uint32_t frame) {
         }
     }
     raw = raw_build(&J.shadow, J.idx, n, &raw_len);
-    comp = raw != NULL ? pack(raw, raw_len, JOURNAL_LEVEL, &comp_len) : NULL;
-    free(raw);
-    if (comp == NULL) {
+    if (raw == NULL || !journal_enqueue(raw, raw_len, check, frame, n)) {
         return 0;
     }
-    put_u32(hdr, check);
-    put_u32(hdr + 4, frame);
-    put_u32(hdr + 8, n);
-    put_u32(hdr + 12, raw_len);
-    put_u32(hdr + 16, comp_len);
-    ok = fwrite(hdr, 1, sizeof hdr, J.f) == sizeof hdr && fwrite(comp, 1, comp_len, J.f) == comp_len;
-    free(comp);
     dt = now_ms() - t0;
+    if (J.records == 0) {
+        J.base_frame = frame;
+    }
+    J.last_frame = frame;
     J.records++;
-    J.bytes += RECORD_BYTES + comp_len;
     J.ms += dt;
     if (dt > J.ms_worst) {
         J.ms_worst = dt;
     }
-    return ok;
+    return 1;
 }
 
 void trrs_journal_note(uint32_t check, uint32_t frame) {
-    if (J.f == NULL || J.bad) {
+    if (J.f == NULL || journal_is_bad()) {
         return;
     }
     if (!journal_record(check, frame)) {
-        J.bad = 1;
+        journal_mark_bad();
+    }
+    if (journal_is_bad()) {
         host_log("JOURNAL write failed at check %u", check);
     }
+}
+
+/* ends the writer thread, which writes what is queued, or drops it if `discard`; frees the queue */
+static void journal_stop_writer(int discard) {
+    JOB* job;
+
+    if (J.mu != NULL) {
+        SDL_LockMutex(J.mu);
+        J.closing = 1;
+        J.discard = discard;
+        SDL_BroadcastCondition(J.job_cv);
+        SDL_UnlockMutex(J.mu);
+    }
+    if (J.th != NULL) {
+        SDL_WaitThread(J.th, NULL);
+        J.th = NULL;
+    }
+    while ((job = J.head) != NULL) {     /* only if the thread never ran */
+        J.head = job->next;
+        free(job->raw);
+        free(job);
+    }
+    J.tail = NULL;
+    if (J.job_cv != NULL) {
+        SDL_DestroyCondition(J.job_cv);
+    }
+    if (J.room_cv != NULL) {
+        SDL_DestroyCondition(J.room_cv);
+    }
+    if (J.mu != NULL) {
+        SDL_DestroyMutex(J.mu);
+    }
+    J.job_cv = NULL;
+    J.room_cv = NULL;
+    J.mu = NULL;
 }
 
 void trrs_journal_close(int keep) {
     if (J.f == NULL) {
         return;
     }
+    journal_stop_writer(!keep);
     if (fclose(J.f) != 0) {
-        J.bad = 1;
+        journal_mark_bad();
     }
-    host_log("JOURNAL %s: %u records, %llu bytes, %.0f ms writing (worst %.1f ms)%s", J.path, J.records,
-             (unsigned long long)J.bytes, J.ms, J.ms_worst, J.bad ? ", FAILED" : "");
-    if (!keep || J.bad) {
+    if (keep) {
+        uint32_t frames = J.last_frame > J.base_frame ? J.last_frame - J.base_frame : 0;
+        double mb = (double)J.bytes / 1048576.0;
+        double per_min = frames > 0 ? mb / ((double)frames / 3600.0) : 0.0;
+
+        host_log("JOURNAL %s: %u records, %llu bytes (%.1f MB), %.1f MB per minute of fight (%u frames); game thread "
+                 "%.1f ms per record (worst %.1f ms, %.0f ms waiting on a full queue); writer %.0f ms (worst %.1f ms "
+                 "per record)%s",
+                 J.path, J.records, (unsigned long long)J.bytes, mb, per_min, frames,
+                 J.records > 0 ? J.ms / (double)J.records : 0.0, J.ms_worst, J.wait_ms, J.w_ms, J.w_worst,
+                 journal_is_bad() ? ", FAILED" : "");
+    }
+    if (!keep || journal_is_bad()) {
         remove(J.path);
     }
     img_free(&J.shadow);
@@ -421,8 +600,12 @@ int trsess_rec_journal(const char* path) {
     put_u32(hdr + 6, J.shadow.ram_n);
     put_u32(hdr + 10, J.shadow.data_n);
     put_u32(hdr + 14, J.shadow.bss_n);
-    if (fwrite(hdr, 1, sizeof hdr, J.f) != sizeof hdr || !journal_record(JOURNAL_BASE, at.frame)) {
-        J.bad = 1;
+    J.mu = SDL_CreateMutex();
+    J.job_cv = SDL_CreateCondition();
+    J.room_cv = SDL_CreateCondition();
+    if (J.mu == NULL || J.job_cv == NULL || J.room_cv == NULL || fwrite(hdr, 1, sizeof hdr, J.f) != sizeof hdr ||
+        (J.th = SDL_CreateThread(journal_writer, "journal", NULL)) == NULL || !journal_record(JOURNAL_BASE, at.frame)) {
+        journal_mark_bad();
         trrs_journal_close(0);
         return 0;
     }
@@ -430,7 +613,7 @@ int trsess_rec_journal(const char* path) {
     if (img_hash(&J.shadow) != at.hash) {
         host_log("JOURNAL the image's hash %016llX is not the recording's %016llX", (unsigned long long)img_hash(&J.shadow),
                  (unsigned long long)at.hash);
-        J.bad = 1;
+        journal_mark_bad();
         trrs_journal_close(0);
         return 0;
     }
