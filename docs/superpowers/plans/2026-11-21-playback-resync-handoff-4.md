@@ -44,6 +44,18 @@ decisions and the design), then handoff 3 for the journal's background. This han
 - Not tested: the Linux and 3DS builds, non-ASCII paths in the spawner, a failed save or rename in
   `trsess_live_end`, a crash during the seal, the menu-started training path.
 
+## Status (later on 2026-11-21)
+
+Items 1 to 3 below are done. Item 4 is still open.
+
+- 1: the user chose the fastest answer. `--session-verify` is unchanged, and the docs name `--session-playcheck` as
+  the check for a sealed session.
+- 2: `v0.6.17.2.2` (`469fb4d`), `trsess_clean_stale_journals` (`training_rec.c`, Windows only), called in `main_sdl.c`
+  after `start_game` and not in the seal. The self-test case `stale` passes, and so does the full `--session-check`
+  (`PASS all`). A boot removed planted files. Not tested: two instances racing for real, and the Linux and 3DS
+  builds.
+- 3: `v0.6.17.2.3` (`0a25436`), `ports/README.md`, the roadmap, and the knowledge record.
+
 ## Open
 
 1. **`--session-verify` on a sealed session that needed points fails.** It gives `SESSION_VERIFY FAIL mismatches=1`:
