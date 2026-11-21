@@ -1504,6 +1504,7 @@ static void dc_match_get_info( MVC2_MATCH_INFO *out )
 	out->vs_st = ( unsigned char )vs_sys_work.vs_st ;
 	out->home_mode = ( unsigned char )Sys->home_mode ;
 	out->has_home_mode = 1 ;
+	out->has_carry = 1 ;
 	out->winner_side = ( signed char )vs_sys_work.winner_id ;
 	/* the Dreamcast's game task: scene 1 is the character select, scene 2 the fight (routine_0 3 while it is fought) */
 	out->in_select = ( unsigned char )( Sys->task_no == 2 && Sys->scene_no == 1 ) ;
@@ -1522,10 +1523,61 @@ static void dc_match_get_info( MVC2_MATCH_INFO *out )
 	}
 }
 
+/* the carried state: a version byte, option_w, then each side's vs_record[3], win_cnt and win_max */
+#define DC_CARRY_VERSION 1
+#define DC_CARRY_BYTES ( 1 + ( int )sizeof( OPTION_WORK ) + 2 * 5 )
+
+static int dc_match_get_carry( unsigned char *out, int cap )
+{
+	int i, n = 0 ;
+	if( !out || cap < DC_CARRY_BYTES || !dc_match_is_ready() ) return 0 ;
+	out[n ++] = DC_CARRY_VERSION ;
+	memcpy( out + n, &option_w, sizeof( OPTION_WORK ) ) ;
+	n += ( int )sizeof( OPTION_WORK ) ;
+	for( i = 0 ; i < 2 ; i ++ ){
+		out[n ++] = pl_work[i].vs_record[0] ;
+		out[n ++] = pl_work[i].vs_record[1] ;
+		out[n ++] = pl_work[i].vs_record[2] ;
+		out[n ++] = ( unsigned char )pl_work[i].win_cnt ;
+		out[n ++] = ( unsigned char )pl_work[i].win_max ;
+	}
+	return n ;
+}
+
+/* the options as the menu's versus start sets them (home_menu.c: sys_set_load, then the versus rules), and the
+   records the game would have kept had it not started again */
+static void dc_match_set_carry( const unsigned char *in, int len )
+{
+	int i, n = 1 ;
+	OPTION_WORK *ow = &option_w ;
+	if( !in || len < DC_CARRY_BYTES || in[0] != DC_CARRY_VERSION || !dc_match_is_ready() ) return ;
+	memcpy( ow, in + n, sizeof( OPTION_WORK ) ) ;
+	n += ( int )sizeof( OPTION_WORK ) ;
+	conf_difficulty = ow->difficulty ;
+	conf_round_time = ow->round_time ;
+	conf_damage_level = ow->damage_level ;
+	conf_speed_fix = ow->speed_fix ;
+	conf_stereo = ow->stereo ;
+	sys_set_load() ;
+	if( Sys->home_mode == HOME_VERSUS ){
+		Sys->event_flag = 1 ;
+		Sys->damage_level = 1 ;
+	}
+	for( i = 0 ; i < 2 ; i ++ ){
+		pl_work[i].vs_record[0] = in[n ++] ;
+		pl_work[i].vs_record[1] = in[n ++] ;
+		pl_work[i].vs_record[2] = in[n ++] ;
+		pl_work[i].win_cnt = ( Sint8 )in[n ++] ;
+		pl_work[i].win_max = ( Sint8 )in[n ++] ;
+	}
+}
+
 const MVC2_MATCH_API dc_match_api = {
 	dc_match_is_ready,
 	dc_match_start_versus,
 	dc_match_start_training,
 	dc_match_get_info,
+	dc_match_get_carry,
+	dc_match_set_carry,
 } ;
 #endif

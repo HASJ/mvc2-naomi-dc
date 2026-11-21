@@ -29,13 +29,22 @@ typedef struct MVC2_MATCH_INFO {
        the info comes from a patch that fills this field (older ones leave it 0) */
     unsigned char home_mode;
     unsigned char has_home_mode;
+    /* 1 when the patch has get_carry and set_carry below (an older one's table ends before them) */
+    unsigned char has_carry;
 } MVC2_MATCH_INFO;
+
+/* the state a local versus match carries in from the one before it, which a canonical start would lose: the options
+   (round time, speed, the button config) and each side's versus record (wins, losses, draws, the wins in a row). The
+   game owns the bytes; the host stores them in the replay and gives them back after the same canonical start */
+#define MVC2_CARRY_MAX 128
 
 typedef struct MVC2_MATCH_API {
     int (*is_ready)(void);
     void (*start_versus)(unsigned int seed);
     void (*start_training)(void);
     void (*get_info)(MVC2_MATCH_INFO* out);
+    int (*get_carry)(unsigned char* out, int cap);     /* the bytes written, 0 if it cannot */
+    void (*set_carry)(const unsigned char* in, int len);   /* right after start_versus */
 } MVC2_MATCH_API;
 
 #endif
