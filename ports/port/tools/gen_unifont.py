@@ -8,6 +8,9 @@ The table (unifont.h):
   unifont_bits     16 rows a glyph, 1 byte a row (2 when wide, the left byte first), bit 7 the left pixel
   unifont_upper    pairs of a lower-case letter and its upper case, sorted: the 5 by 7 font is upper case only, so
                    Latin, Greek, Cyrillic and Armenian letters are drawn in upper case too
+  unifont_decomp   a letter (sorted), its ASCII letter and one or two combining marks, 0 for none: drawn so, an
+                   accented Latin letter is as tall as the 5 by 7 font's (from Python's Unicode decompositions;
+                   a mark above is moved down to the letter, see menu_sdl.c's draw_mark)
 """
 
 import gzip
@@ -16,6 +19,9 @@ import unicodedata
 
 # the scripts with case drawn upper case: Latin, Greek, Cyrillic, Armenian, the Latin and Greek additions, fullwidth
 CASED = [(0x00A0, 0x058F), (0x1E00, 0x1FFF), (0x2C60, 0x2C7F), (0xA640, 0xA69F), (0xA720, 0xA7FF), (0xFF41, 0xFF5A)]
+
+# the horn of Vietnamese O and U sits on the letter's right side, not over it: those letters keep Unifont's glyph
+HORN = 0x031B
 
 
 def main():
@@ -59,10 +65,18 @@ def main():
             if len(u) == 1 and ord(u) != cp and ord(u) in glyphs and cp in glyphs:
                 upper.append((cp, ord(u)))
 
+    decomp = []
+    for cp in cps:
+        d = unicodedata.normalize('NFD', chr(cp))
+        if (len(d) in (2, 3) and d[0].isascii() and d[0].isalpha() and
+                all(ord(m) in shift and ord(m) in glyphs and ord(m) != HORN for m in d[1:])):
+            decomp.append((cp, ord(d[0]), ord(d[1]), ord(d[2]) if len(d) == 3 else 0))
+
     out = ['/* made by port/tools/gen_unifont.py from GNU Unifont (port/font, SIL OFL 1.1): not to be edited */',
            '#include "unifont.h"', '',
            'const uint32_t unifont_count = %d;' % len(cps),
-           'const uint32_t unifont_upper_count = %d;' % len(upper), '',
+           'const uint32_t unifont_upper_count = %d;' % len(upper),
+           'const uint32_t unifont_decomp_count = %d;' % len(decomp), '',
            'const uint16_t unifont_cp[] = {']
     for i in range(0, len(cps), 16):
         out.append('    ' + ','.join('0x%04X' % c for c in cps[i:i + 16]) + ',')
@@ -75,6 +89,9 @@ def main():
     out += ['};', '', 'const uint16_t unifont_upper[][2] = {']
     for i in range(0, len(upper), 8):
         out.append('    ' + ','.join('{0x%04X,0x%04X}' % p for p in upper[i:i + 8]) + ',')
+    out += ['};', '', 'const uint16_t unifont_decomp[][4] = {']
+    for i in range(0, len(decomp), 6):
+        out.append('    ' + ','.join('{0x%04X,0x%02X,0x%04X,0x%04X}' % d for d in decomp[i:i + 6]) + ',')
     out += ['};', '']
     with open(out_path, 'w', encoding='ascii', newline='\n') as f:
         f.write('\n'.join(out))

@@ -128,6 +128,23 @@ static uint32_t upper_of(uint32_t cp) {
     return cp;
 }
 
+/* an accented letter's ASCII letter and marks (unifont_decomp's row), or NULL */
+static const uint16_t* decomp_of(uint32_t cp) {
+    int lo = 0, hi = (int)unifont_decomp_count - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (unifont_decomp[mid][0] == cp) {
+            return unifont_decomp[mid];
+        }
+        if (unifont_decomp[mid][0] < cp) {
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return NULL;
+}
+
 /* Unifont glyph g, its top row at y: 16 rows, bit 7 of each row's byte the left pixel */
 static void draw_glyph(int x, int y, int g, uint32_t color, int scale) {
     const uint8_t* bits = unifont_bits + (unifont_info[g] >> 4);
@@ -190,10 +207,10 @@ static void draw_mark(int x, int y, int g, int prev, int* base_top, uint32_t col
 
 /* s's first n bytes from x, y: ASCII in the 5 by 7 font (6 pixels a character, times scale), any other character
    in Unifont (8 or 16), on the same base line: Unifont's is under its row 13, the 5 by 7 font's under its row 6, so
-   a Unifont glyph reaches 7 rows (times scale) above y. A combining character goes over the one before it
-   (draw_mark); a byte that is not UTF-8, or a character Unifont lacks, is U+FFFD. With draw 0 it only measures. It
-   stops before a character that would end past right (right < 0: never), and gives the pen's end; *used: the bytes
-   it took */
+   a Unifont glyph reaches 7 rows (times scale) above y. An accented Latin letter is its ASCII letter with Unifont's
+   marks over or under it, and a combining character goes over the one before it (draw_mark); a byte that is not
+   UTF-8, or a character Unifont lacks, is U+FFFD. With draw 0 it only measures. It stops before a character that
+   would end past right (right < 0: never), and gives the pen's end; *used: the bytes it took */
 static int text_run(int x, int y, const char* s, size_t n, uint32_t color, int scale, int draw, int right,
                     size_t* used) {
     size_t i = 0;
@@ -202,7 +219,8 @@ static int text_run(int x, int y, const char* s, size_t n, uint32_t color, int s
     while (i < n && s[i] != 0) {
         int len, g = -1, adv, comb = 0;
         uint32_t cp = utf8_decode(s + i, n - i, &len);
-        if (cp < 0x80) {
+        const uint16_t* dec = cp < 0x80 ? NULL : decomp_of(upper_of(cp));
+        if (cp < 0x80 || dec != NULL) {
             adv = 6 * scale;
         } else {
             g = glyph_of(upper_of(cp));
@@ -216,9 +234,14 @@ static int text_run(int x, int y, const char* s, size_t n, uint32_t color, int s
             break;
         }
         if (draw) {
-            if (cp < 0x80) {
-                draw_char(x, y, (char)cp, color, scale);
-                base_top = ascii_top((char)cp);
+            if (cp < 0x80 || dec != NULL) {
+                char c = dec != NULL ? (char)dec[1] : (char)cp;
+                int k;
+                draw_char(x, y, c, color, scale);
+                base_top = ascii_top(c);
+                for (k = 2; dec != NULL && k < 4 && dec[k] != 0; k++) {
+                    draw_mark(x + adv, y, glyph_of(dec[k]), adv, &base_top, color, scale);
+                }
             } else if (comb != 0) {
                 draw_mark(x, y, g, prev, &base_top, color, scale);
             } else {
@@ -273,10 +296,10 @@ int menu_text_run_check_cli(void) {
         const char* s;
         int w;
     } widths[] = {
-        { "AB", 12 }, { "\xC3\x89", 8 }, { "\xE8\xAA\x9E", 16 }, { "e\xCC\x81", 6 }, { "\xFF", 8 },
-        { "\xF0\x9F\x98\x80", 8 }, { "A\xC3\xA9\xE8\xAA\x9E", 30 },
+        { "AB", 12 }, { "\xC3\x89", 6 }, { "\xE8\xAA\x9E", 16 }, { "e\xCC\x81", 6 }, { "\xFF", 8 },
+        { "\xF0\x9F\x98\x80", 8 }, { "A\xC3\xA9\xE8\xAA\x9E", 28 }, { "\xC5\x81", 8 },
     };
-    static uint32_t px[32 * 32];
+    static uint32_t px[32 * 32], px2[32 * 32];
     size_t i;
     int found = 0;
 
@@ -312,10 +335,14 @@ int menu_text_run_check_cli(void) {
         host_log("TEXT_CHECK FAIL: the glyphs are not where the base line puts them");
         return 1;
     }
-    /* a combining accent over an ASCII letter: its last row one row over the letter's top (y), not 7 rows up */
+    /* a combining accent over an ASCII letter: its last row one row over the letter's top (y), not 7 rows up; and
+       E acute drawn just the same, as the E of the 5 by 7 font */
+    memset(px, 0, sizeof px);
+    menu_text(px, 32, 32, 2, 10, "\xC3\x89", 0xFFFFFFFFu, 1);
+    memcpy(px2, px, sizeof px);
     memset(px, 0, sizeof px);
     menu_text(px, 32, 32, 2, 10, "e\xCC\x81", 0xFFFFFFFFu, 1);
-    for (i = 0, found = px[10 * 32 + 2] != 0; found && i < 32; i++) {
+    for (i = 0, found = memcmp(px, px2, sizeof px) == 0 && px[10 * 32 + 2] != 0; found && i < 32; i++) {
         if (px[9 * 32 + i] != 0 || px[3 * 32 + i] != 0) {
             found = 0;
         }
