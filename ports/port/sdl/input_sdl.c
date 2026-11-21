@@ -391,10 +391,25 @@ int input_menu_combo(int pl) {
            SDL_GetGamepadButton(pads[pl], SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
 }
 
+static int keys_off;
+
+void input_keys_off(int off) {
+    int n, i;
+    const bool* st;
+    if (off || !keys_off) {
+        keys_off = off;
+        return;
+    }
+    st = SDL_GetKeyboardState(&n);
+    for (i = 0; i < n && !st[i]; i++) {
+    }
+    keys_off = i < n;       /* on again once no key is held, so a key that closed a name box does not reach the game */
+}
+
 int input_held(int pl, const BINDING* b) {
     switch (b->type) {
     case BIND_KEY:
-        return key_held(b->code);
+        return !keys_off && key_held(b->code);
     case BIND_BUTTON:
         return pads[pl] != NULL && SDL_GetGamepadButton(pads[pl], b->code);
     case BIND_AXIS:

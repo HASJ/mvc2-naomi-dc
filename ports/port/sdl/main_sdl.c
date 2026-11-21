@@ -143,6 +143,7 @@ static void read_input(void) {
     input.coin = 0;
     input.test = 0;
     if (!test_run) {
+        input_keys_off(vs_names_wants_text());     /* a name box types with the keyboard */
         input_read(&input);
         if (key_held(SDL_SCANCODE_9)) {
             input.player[0] |= JVS_SERVICE;
@@ -972,7 +973,8 @@ static void play_progress(uint32_t done, uint32_t total) {
     SDL_PumpEvents();       /* the events stay queued for the main loop */
     memset(shown, 0, sizeof shown);
     snprintf(line, sizeof line, "OPENING SESSION %u%%", total > 0 ? (unsigned)((uint64_t)done * 100u / total) : 100u);
-    menu_text(shown, RD_WIDTH, RD_HEIGHT, RD_WIDTH / 2 - (int)strlen(line) * 6, RD_HEIGHT / 2 - 8, line, 0xFFFFFFFFu, 2);
+    menu_text(shown, RD_WIDTH, RD_HEIGHT, (RD_WIDTH - menu_text_width(line, 2)) / 2, RD_HEIGHT / 2 - 8, line,
+              0xFFFFFFFFu, 2);
     SDL_UpdateTexture(screen, NULL, shown, RD_WIDTH * 4);
     show(screen);
 }
@@ -1348,6 +1350,26 @@ int main(int argc, char** argv) {
                 }
                 continue;
             }
+            if (vs_names_wants_text() && !menu_active() && !net_ui_is_open()) {
+                /* a name box: the text typed, ENTER keeps, ESC closes unchanged, BACKSPACE deletes */
+                SDL_Keycode k = e.type == SDL_EVENT_KEY_DOWN ? key_sym(&e) : 0;
+                if (e.type == SDL_EVENT_TEXT_INPUT) {
+                    vs_names_text(e.text.text);
+                    continue;
+                }
+                if ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && !e.key.repeat) {
+                    vs_names_key(VS_NAMES_KEY_OK);
+                    continue;
+                }
+                if (k == SDLK_ESCAPE && !e.key.repeat) {
+                    vs_names_key(VS_NAMES_KEY_CANCEL);
+                    continue;
+                }
+                if (k == SDLK_BACKSPACE) {
+                    vs_names_key(VS_NAMES_KEY_DEL);
+                    continue;
+                }
+            }
             if (trplay_active() && !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
                 (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD || key_scancode(&e) == SDL_SCANCODE_UP ||
                  key_scancode(&e) == SDL_SCANCODE_DOWN) &&
@@ -1379,6 +1401,19 @@ int main(int argc, char** argv) {
                 switch_req = 1;
             }
         }
+        {
+            /* the text fields take typed text (and the IME's) while one is open */
+            static int text_on;
+            int want = training_note_active() || (!menu_active() && !net_ui_is_open() && vs_names_wants_text());
+            if (want != text_on) {
+                text_on = want;
+                if (want) {
+                    SDL_StartTextInput(window);
+                } else {
+                    SDL_StopTextInput(window);
+                }
+            }
+        }
         if (menu_active()) {
             present_menu();
             if (frames_left > 0 && --frames_left == 0) {
@@ -1401,22 +1436,13 @@ int main(int argc, char** argv) {
             trplay_inject_keys(presented);
         }
         {
-            /* the notes hotkey's screenshot, and the text field's start and stop */
-            static int note_was_active;
+            /* the notes hotkey's screenshot */
             char note_shot[300];
             if (training_note_shot_request(note_shot, sizeof note_shot)) {
                 read_frame();
                 save_bmp(note_shot, frame, RD_WIDTH, RD_HEIGHT);
             }
             training_note_finish_headless();
-            if (training_note_active() != note_was_active) {
-                note_was_active = training_note_active();
-                if (note_was_active) {
-                    SDL_StartTextInput(window);
-                } else {
-                    SDL_StopTextInput(window);
-                }
-            }
         }
         read_input();
         if (!trplay_active()) {

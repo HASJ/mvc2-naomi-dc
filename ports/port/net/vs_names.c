@@ -10,8 +10,9 @@
 #include "mvc2_match_api.h"
 #include "naomi_host.h"
 #include "menu_sdl.h"
+#include "utf8.h"
 
-#define NAME_MAX 13             /* "L-" and the name fit a replay's 16-byte ID */
+#define NAME_CAP 32             /* a replay header's name, with its end */
 #define COLS 10
 
 static const char GRID[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.";
@@ -22,10 +23,21 @@ static const char GRID[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.";
 static struct {
     int open;
     int cur;
-    char text[NAME_MAX + 1];
+    char text[NAME_CAP];
     uint32_t last;              /* the bits of the frame before, for presses */
 } box[2];
-static char kept[2][NAME_MAX + 1];
+static char kept[2][NAME_CAP];
+static int typed = -1;          /* the box the keyboard types in: the one opened last */
+
+static void close_box(int side, int keep) {
+    if (keep) {
+        memcpy(kept[side], box[side].text, sizeof kept[side]);
+    }
+    box[side].open = 0;
+    if (typed == side) {
+        typed = box[!side].open ? !side : -1;
+    }
+}
 
 static int at_versus_select(void) {
     const HOST_PROGRAM* prog = board_program();
@@ -41,13 +53,10 @@ static int at_versus_select(void) {
 static void type_cell(int side) {
     size_t n = strlen(box[side].text);
     if (box[side].cur == CELL_DEL) {
-        if (n > 0) {
-            box[side].text[n - 1] = 0;
-        }
+        utf8_pop(box[side].text);
     } else if (box[side].cur == CELL_OK) {
-        memcpy(kept[side], box[side].text, sizeof kept[side]);
-        box[side].open = 0;
-    } else if (n < NAME_MAX) {
+        close_box(side, 1);
+    } else if (n + 1 < sizeof box[side].text) {
         box[side].text[n] = GRID[box[side].cur];
         box[side].text[n + 1] = 0;
     }
@@ -81,6 +90,7 @@ void vs_names_frame(HOST_INPUT* in, const int select[2]) {
             }
             box[side].open = 1;
             box[side].cur = 0;
+            typed = side;
             memcpy(box[side].text, kept[side], sizeof box[side].text);
             box[side].last = in->player[side];  /* what is already held does not type */
             in->player[side] = 0;
@@ -88,7 +98,7 @@ void vs_names_frame(HOST_INPUT* in, const int select[2]) {
             continue;
         }
         if (select[side] || (here < 0 && !(here = at_versus_select())) || here == 0) {
-            box[side].open = 0;                 /* SELECT again, or the select is over: unchanged */
+            close_box(side, 0);                 /* SELECT again, or the select is over: unchanged */
             in->player[side] = 0;
             in->coin = 0;
             continue;
@@ -101,8 +111,8 @@ void vs_names_frame(HOST_INPUT* in, const int select[2]) {
         if (on & JVS_UP) move_cursor(side, 0, -1);
         if (on & JVS_DOWN) move_cursor(side, 0, 1);
         if (on & JVS_B1) type_cell(side);
-        if ((on & JVS_B2) && box[side].text[0] != 0) {
-            box[side].text[strlen(box[side].text) - 1] = 0;
+        if (on & JVS_B2) {
+            utf8_pop(box[side].text);
         }
         if (on & JVS_START) {
             box[side].cur = CELL_OK;
@@ -115,6 +125,28 @@ void vs_names_frame(HOST_INPUT* in, const int select[2]) {
 
 int vs_names_has_hud(void) {
     return box[0].open || box[1].open;
+}
+
+int vs_names_wants_text(void) {
+    return typed >= 0 && box[typed].open;
+}
+
+void vs_names_text(const char* utf8) {
+    if (vs_names_wants_text() && utf8 != NULL) {
+        utf8_append_typed(box[typed].text, sizeof box[typed].text, utf8, 0);
+    }
+}
+
+int vs_names_key(int key) {
+    if (!vs_names_wants_text()) {
+        return 0;
+    }
+    if (key == VS_NAMES_KEY_DEL) {
+        utf8_pop(box[typed].text);
+    } else {
+        close_box(typed, key == VS_NAMES_KEY_OK);
+    }
+    return 1;
 }
 
 static void fill(uint32_t* argb, int w, int h, int x, int y, int rw, int rh, uint32_t color) {
@@ -134,17 +166,18 @@ static void text(uint32_t* argb, int w, int h, int x, int y, const char* s, uint
 void vs_names_draw(uint32_t* argb, int w, int h) {
     int side;
     for (side = 0; side < 2; side++) {
-        int bw = 228, bh = 132, x = side ? w - bw - 16 : 16, y = 150, i;
-        char line[48];
+        int bw = 228, bh = 144, x = side ? w - bw - 16 : 16, y = 150, i;
+        char line[NAME_CAP + 8];
         if (!box[side].open) {
             continue;
         }
         fill(argb, w, h, x, y, bw, bh, 0xE00C1222u);
         snprintf(line, sizeof line, "P%d NAME OR PLAYER ID", side + 1);
         text(argb, w, h, x + 8, y + 6, line, 0xFFFFD040u);
+        /* the field tall enough for a Unifont glyph, 7 rows above the text's y and 9 below its 7 */
         snprintf(line, sizeof line, "%s_", box[side].text);
-        fill(argb, w, h, x + 8, y + 20, bw - 16, 14, 0xFF28344Cu);
-        text(argb, w, h, x + 12, y + 23, line, 0xFFFFFFFFu);
+        fill(argb, w, h, x + 8, y + 18, bw - 16, 18, side == typed ? 0xFF34466Au : 0xFF28344Cu);
+        text(argb, w, h, x + 12, y + 26, line, 0xFFFFFFFFu);
         for (i = 0; i < CELLS; i++) {
             int cx = x + 10 + (i % COLS) * 21, cy = y + 42 + (i / COLS) * 16;
             const char* label;
@@ -162,7 +195,10 @@ void vs_names_draw(uint32_t* argb, int w, int h) {
             }
             text(argb, w, h, cx, cy, label, i == box[side].cur ? 0xFF000000u : 0xFFE0E8F0u);
         }
-        text(argb, w, h, x + 8, y + bh - 14, "LP TYPE  HP DEL  START OK", 0xFFB0B8C8u);
+        text(argb, w, h, x + 8, y + bh - 26, "LP TYPE  HP DEL  START OK", 0xFFB0B8C8u);
+        if (side == typed) {
+            text(argb, w, h, x + 8, y + bh - 14, "OR KEYBOARD: ENTER OK  ESC", 0xFFB0B8C8u);
+        }
     }
 }
 
@@ -188,9 +224,22 @@ void vs_names_for_replay(int side, char* id, size_t id_cap, char* name, size_t n
     } else if (is_player_id(k)) {
         snprintf(id, id_cap, "%s", k);
         snprintf(name, name_cap, "%s", k);
-    } else {
+    } else if (strlen(k) + 3 <= id_cap || id_cap < 9) {
         snprintf(id, id_cap, "L-%s", k);
-        snprintf(name, name_cap, "%s", k);
+        utf8_drop_partial(id);
+        utf8_copy(name, name_cap, k);
+    } else {
+        /* a name longer than the ID: its start, cut between characters, and a hash of all of it, so two long
+           names that begin alike stay two players */
+        char head[16];
+        uint32_t hash = 2166136261u;
+        const unsigned char* c;
+        for (c = (const unsigned char*)k; *c != 0; c++) {
+            hash = (hash ^ *c) * 16777619u;
+        }
+        utf8_copy(head, id_cap - 7 < sizeof head ? id_cap - 7 : sizeof head, k);
+        snprintf(id, id_cap, "L-%s~%04X", head, (unsigned)((hash ^ (hash >> 16)) & 0xFFFFu));
+        utf8_copy(name, name_cap, k);
     }
 }
 
@@ -272,6 +321,41 @@ int vs_names_run_check_cli(void) {
         host_log("VS_NAMES FAIL: a box stayed open");
         return 1;
     }
+    /* the keyboard: P2 opens after P1, so P2's box takes the text; ESC keeps P2 unchanged and P1's box takes it */
+    taken &= press(0, 0, 1);
+    taken &= press(1, 0, 1);
+    vs_names_text("X");
+    if (!vs_names_key(VS_NAMES_KEY_CANCEL) || !box[0].open || box[1].open) {
+        host_log("VS_NAMES FAIL: ESC did not close the box opened last, unchanged");
+        return 1;
+    }
+    box[0].text[0] = 0;
+    vs_names_text("Jos\xC3\xA9 \xE8\xAA\x9E\x01!");    /* any language; a control character dropped */
+    vs_names_key(VS_NAMES_KEY_DEL);                             /* the "!" */
+    vs_names_key(VS_NAMES_KEY_DEL);                             /* the whole of the last character */
+    vs_names_text("\xE8\xAA\x9E");
+    if (!vs_names_key(VS_NAMES_KEY_OK) || box[0].open || vs_names_wants_text()) {
+        host_log("VS_NAMES FAIL: ENTER did not keep the name and close the box");
+        return 1;
+    }
+    vs_names_for_replay(0, id, sizeof id, name, sizeof name);
+    if (strcmp(name, "Jos\xC3\xA9 \xE8\xAA\x9E") != 0 || strcmp(id, "L-Jos\xC3\xA9 \xE8\xAA\x9E") != 0) {
+        host_log("VS_NAMES FAIL: the typed name is %s / %s", id, name);
+        return 1;
+    }
+    /* a name longer than the ID: cut between characters, with the whole name's hash */
+    {
+        char id2[16];
+        memcpy(kept[0], "\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E", 16);
+        vs_names_for_replay(0, id, sizeof id, name, sizeof name);
+        kept[0][14] = 'x';
+        vs_names_for_replay(0, id2, sizeof id2, name, sizeof name);
+        if (strncmp(id, "L-\xE8\xAA\x9E\xE8\xAA\x9E~", 9) != 0 || strlen(id) != 13 || strcmp(id, id2) == 0) {
+            host_log("VS_NAMES FAIL: a long name's ID is %s (and %s)", id, id2);
+            return 1;
+        }
+        memcpy(kept[0], "BOB", 4);
+    }
     vs_names_for_replay(0, id, sizeof id, name, sizeof name);
     if (strcmp(id, "L-BOB") != 0 || strcmp(name, "BOB") != 0) {
         host_log("VS_NAMES FAIL: P1 is %s / %s (want L-BOB / BOB)", id, name);
@@ -282,6 +366,7 @@ int vs_names_run_check_cli(void) {
         host_log("VS_NAMES FAIL: P2's ID is %s (want P-0A1B2C3D)", id);
         return 1;
     }
-    host_log("VS_NAMES PASS (P1 L-BOB, P2 P-0A1B2C3D, input kept from the game while open, SELECT closes unchanged)");
+    host_log("VS_NAMES PASS (P1 L-BOB, P2 P-0A1B2C3D, input kept from the game while open, SELECT closes unchanged, "
+             "the keyboard types UTF-8 in the box opened last, a long name's ID cut with a hash)");
     return 0;
 }

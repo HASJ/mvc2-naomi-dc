@@ -39,6 +39,7 @@ int input_pad_player(SDL_JoystickID id);
 int input_menu_combo(int pl);
 int input_select_held(int pl);          /* the SELECT slot's bindings */
 int input_held(int pl, const BINDING* b);
+void input_keys_off(int off);           /* the keyboard is no player's while on (a name box takes it as text) */
 void input_read(HOST_INPUT* in);
 void input_load(void);
 void input_save(int pl);
