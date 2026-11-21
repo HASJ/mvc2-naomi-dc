@@ -21,6 +21,7 @@
 #include "patch_dll.h"
 #include "rd.h"
 #include "savestate.h"
+#include "utf8.h"
 
 extern void sdl_audio_step_silent(void);
 extern void sdl_audio_notify_rollback(void);
@@ -658,8 +659,8 @@ int replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match_
     rec_file.hdr.start_mode = start_mode;
     if (p1_id) snprintf(rec_file.hdr.p1_id, sizeof rec_file.hdr.p1_id, "%s", p1_id);
     if (p2_id) snprintf(rec_file.hdr.p2_id, sizeof rec_file.hdr.p2_id, "%s", p2_id);
-    if (p1_name) snprintf(rec_file.hdr.p1_name, sizeof rec_file.hdr.p1_name, "%s", p1_name);
-    if (p2_name) snprintf(rec_file.hdr.p2_name, sizeof rec_file.hdr.p2_name, "%s", p2_name);
+    if (p1_name) utf8_copy(rec_file.hdr.p1_name, sizeof rec_file.hdr.p1_name, p1_name);
+    if (p2_name) utf8_copy(rec_file.hdr.p2_name, sizeof rec_file.hdr.p2_name, p2_name);
     rec_file.hdr.p1_rating = p1_rating;
     rec_file.hdr.p2_rating = p2_rating;
     rec_file.hdr.played_at_utc = (uint32_t)time(NULL);
@@ -777,8 +778,8 @@ void replay_rec_set_players(const char* p1_id, const char* p2_id, const char* p1
     if (p2_name) memset(rec_file.hdr.p2_name, 0, sizeof rec_file.hdr.p2_name);
     if (p1_id) snprintf(rec_file.hdr.p1_id, sizeof rec_file.hdr.p1_id, "%s", p1_id);
     if (p2_id) snprintf(rec_file.hdr.p2_id, sizeof rec_file.hdr.p2_id, "%s", p2_id);
-    if (p1_name) snprintf(rec_file.hdr.p1_name, sizeof rec_file.hdr.p1_name, "%s", p1_name);
-    if (p2_name) snprintf(rec_file.hdr.p2_name, sizeof rec_file.hdr.p2_name, "%s", p2_name);
+    if (p1_name) utf8_copy(rec_file.hdr.p1_name, sizeof rec_file.hdr.p1_name, p1_name);
+    if (p2_name) utf8_copy(rec_file.hdr.p2_name, sizeof rec_file.hdr.p2_name, p2_name);
 }
 
 void replay_rec_discard(void) {
