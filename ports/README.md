@@ -63,7 +63,18 @@ The game's C, symbols and pointer tables come from the folder above. For a separ
 decompilation, pass `-DMVC2_DECOMP=FOLDER` and make its tables with `tools/pointers.py` (and `PROGRAM=dc`).
 
 `cmake --install build --prefix FOLDER` makes a folder to play from: the two executables, SDL's DLL,
-`PLAYING.md` and a sample `mvc2.cfg` (kept if the folder has one), from `port/dist`.
+`PLAYING.md` and a sample `mvc2.cfg` (kept if the folder has one), from `port/dist`, and `licenses/unifont/`.
+
+The SDL builds' own screens (the controls screen, the training HUD and notes, the name boxes, the playback list and the
+netplay menu) draw text in any language. ASCII is the 5 by 7 font; every other character is GNU Unifont 18.0.01's
+(`port/font`, under the SIL Open Font License 1.1), which `port/tools/gen_unifont.py` makes into a table at build
+time. Letters are drawn upper case, as the 5 by 7 font is; an accented Latin letter is the 5 by 7 font's letter with
+Unifont's marks (the table comes from the build's Python and its Unicode decompositions), and a combining mark goes over the
+character before it. Characters past U+FFFF (emoji) and bytes that are not UTF-8 show as U+FFFD, and scripts whose
+letters join or reorder (Arabic, the Indic scripts) are drawn letter by letter, unshaped. Typed text comes from the
+keyboard and the IME through SDL's text input, and Backspace removes a whole character. `--text-check` is the
+self-test of the UTF-8 handling, the glyphs and their placement. The game's own text is pictures in its textures and
+stays as it is.
 
 Both versions run at their boards' own 59.94 frames a second, whatever the monitor's refresh rate (both drive
 VGA from a 27 MHz clock, 858 by 525). `MVC2_FPS=n` sets another rate, and `MVC2_FPS=0` runs as fast as it can.
@@ -118,7 +129,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   `--session-verify FILE` re-simulates one and reports `SESSION_VERIFY PASS` or the first desync; `--session-check`
   runs the headless self-test of the file format, the recorder and the re-simulation;
 - in a session's folder, next to `session.mvc2t`: `notes.md` and `note_<n>.bmp`. F6 in training pauses, saves a
-  screenshot and opens a one-line text field (Enter keeps the note, Esc cancels). Chapter marks go on every load,
+  screenshot and opens a one-line text field, typed in any language (Enter keeps the note, Esc cancels). Chapter marks go on every load,
   every reset and the first idle frame a minute after the last mark, and `notes.md` lists them with the notes;
   `MVC2_TRAINING_KEYS=tick:note` with `MVC2_TRAINING_NOTE=text` adds a note in a test run;
 - a session runs on a snapshot of the 59 `PLxx_DAT.BIN` files taken when it starts, kept by SHA-256 in `archive/`
@@ -181,8 +192,11 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 - at the console versus select a player's SELECT (the pad's BACK, or 7 on player 1's keys) opens a box over their
   side for a name or a netplay player ID (`P-` and 8 hex digits): the stick moves on the letters, LP types, HP
   deletes, START keeps it, SELECT again closes it unchanged; the game gets none of that player's input meanwhile. The
-  local replays carry it: an ID as the player's ID, a name as `L-NAME`, so the replay list's sets keep named players
-  apart. `--vs-names-check` is its self-test, and `select` is a key in `MVC2_PRESS`;
+  keyboard and IME also type into the box opened last, in any language (Enter keeps, Esc closes unchanged, Backspace
+  deletes), and no key reaches the game while a box is open. A name holds up to 31 bytes of UTF-8. The local replays
+  carry it: an ID as the player's ID, a name as `L-NAME`, so the replay list's sets keep named players apart (a name
+  too long for the 16-byte ID is cut between characters, with a hash of the whole name after a `~`).
+  `--vs-names-check` is its self-test, and `select` is a key in `MVC2_PRESS`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks;
 - `MVC2_SYNC_DIAG=1` with `--synctest N` logs (`sync_diag:`) which savestate parts differ when a frame is
   re-simulated.
