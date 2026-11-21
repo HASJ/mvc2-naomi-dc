@@ -192,6 +192,43 @@ static bool __cdecl cb_begin_game(const char* game) {
     return true;
 }
 
+/* MVC2_SYNC_DIAG=1: each frame's checksum parts as first saved; a later save of the same frame (a synctest's
+   re-simulation) logs the parts that differ */
+#define DIAG_RING 64
+static struct {
+    int frame;
+    uint64_t parts[SAVESTATE_PARTS];
+} diag[DIAG_RING];
+static int diag_logged;
+
+static void sync_diag(const SAVESTATE* s, int frame) {
+    static const char* const name[SAVESTATE_PARTS] = {
+        "ram", "data", "bss", "aica_ram", "coro", "board", "nl_rng", "nlproj", "nl_am", "nl_work", "nl_sys",
+        "nl_sprite", "nl_strip", "nl_xmtr", "nl_obj", "rd", "nl_tex", "dc_gd", "dc_shinobi", "dc_vmu", "dc_adx", "aica",
+        "arm7", "snd_nl", "s3l", "data_bytes", "bss_bytes"
+    };
+    uint64_t parts[SAVESTATE_PARTS];
+    int k, slot = frame & (DIAG_RING - 1);
+    static int on = -1;
+    if (on < 0) on = getenv("MVC2_SYNC_DIAG") != NULL;
+    if (!on) return;
+    savestate_checksum_parts(s, parts);
+    if (diag[slot].frame == frame + 1) {
+        if (diag_logged < 8 && memcmp(parts, diag[slot].parts, sizeof parts) != 0) {
+            char buf[512];
+            int n = 0;
+            for (k = 0; k < SAVESTATE_PARTS; k++) {
+                if (parts[k] != diag[slot].parts[k]) n += snprintf(buf + n, sizeof buf - (size_t)n, " %s", name[k]);
+            }
+            host_log("sync_diag: frame %d re-simulated differs in:%s", frame, buf);
+            diag_logged++;
+        }
+        return;
+    }
+    diag[slot].frame = frame + 1;
+    memcpy(diag[slot].parts, parts, sizeof parts);
+}
+
 static bool __cdecl cb_save_game_state(unsigned char** buffer, int* len, int* checksum, int frame) {
     int i, idx = -1;
     uint64_t fast_h;
@@ -210,6 +247,7 @@ static bool __cdecl cb_save_game_state(unsigned char** buffer, int* len, int* ch
     }
     gg.slot_used[idx] = 1;
     fast_h = savestate_fast_checksum(gg.pool[idx]);
+    sync_diag(gg.pool[idx], frame);
     *buffer = (unsigned char*)gg.pool[idx];
     *len = (int)sizeof(SAVESTATE*);
     *checksum = (int)(fast_h ^ (fast_h >> 32));

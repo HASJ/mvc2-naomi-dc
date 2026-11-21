@@ -827,9 +827,14 @@ static uint64_t hash_cow_array(COW_PAGE* const* arr, size_t n) {
 
 /* Sub-100us checksum over a captured SAVESTATE using cached COW_PAGE hashes and flat buffers. */
 uint64_t savestate_fast_checksum(const SAVESTATE* s) {
-    uint64_t vec[27];
-    uint64_t aica_h;
+    uint64_t vec[SAVESTATE_PARTS];
     if (!s) return 0ULL;
+    savestate_checksum_parts(s, vec);
+    return hash_block(vec, sizeof vec);
+}
+
+void savestate_checksum_parts(const SAVESTATE* s, uint64_t vec[SAVESTATE_PARTS]) {
+    uint64_t aica_h;
     aica_h = aica_state_struct_hash(s->aica_st);
     vec[0]  = hash_cow_array(s->ram, RAM_PAGES);
     vec[1]  = hash_cow_array(s->data, s->data_pages);
@@ -858,7 +863,6 @@ uint64_t savestate_fast_checksum(const SAVESTATE* s) {
     vec[24] = (s->s3l_buf && s->s3l_sz) ? hash_block(s->s3l_buf, s->s3l_sz) : 0ULL;
     vec[25] = (uint64_t)s->data_bytes;
     vec[26] = (uint64_t)s->bss_bytes;
-    return hash_block(vec, sizeof vec);
 }
 
 static double now_ms(void) {

@@ -41,6 +41,11 @@ uint64_t savestate_hash(void);
 uint64_t savestate_game_hash(void);
 uint64_t savestate_game_hash_of(const SAVESTATE_HASHES* d);
 uint64_t savestate_fast_checksum(const SAVESTATE* s);
+/* the checksum's parts, in order: ram, data, bss, aica ram, coro, board, nl rng, nlproj, nl_am, nl_work, nl_sys,
+   nl_sprite, nl_strip, nl_xmtr, nl_obj, rd, nl_tex, dc_gd, dc_shinobi, dc_vmu, dc_adx, aica, arm7, snd_nl, s3l, the
+   data and bss sizes */
+#define SAVESTATE_PARTS 27
+void savestate_checksum_parts(const SAVESTATE* s, uint64_t vec[SAVESTATE_PARTS]);
 void savestate_hash_detail(SAVESTATE_HASHES* out);
 void savestate_reset_pools(void);
 size_t savestate_pool_bytes(void);
