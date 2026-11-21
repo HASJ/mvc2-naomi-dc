@@ -93,6 +93,8 @@ int  mvc2r_encode_payload(const uint32_t* frames, uint32_t count, uint8_t** out_
 int  mvc2r_decode_payload(const uint8_t* buf, uint32_t len, uint32_t expected_frames, uint32_t** out_frames);
 int  mvc2r_save(const MVC2R_FILE* r, const char* path);
 int  mvc2r_load(MVC2R_FILE* r, const char* path);
+/* the header, the carry and the chapters only: the inputs and checksums are skipped (frames and checksums NULL) */
+int  mvc2r_load_info(MVC2R_FILE* r, const char* path);
 int  mvc2r_compare_inputs(const MVC2R_FILE* a, const MVC2R_FILE* b);
 /* the frame the first match's fight begins (its chapter), or 0 for a file without one: the select and loading before
    it are a lead-in that playback runs but does not show */
@@ -139,6 +141,9 @@ typedef struct REPLAY_SET_ITEM {
     const char* p2_id;
 } REPLAY_SET_ITEM;
 
+/* b goes on a's set: the same two players (in either side), both dated, and b began less than REPLAY_SET_GAP_SECONDS
+   after a ended. The one rule for the replay list and for the set folders (replay_store.c) */
+int  replay_set_continues(const REPLAY_SET_ITEM* a, const REPLAY_SET_ITEM* b);
 /* items must be sorted by played_at_utc; out_set[i] gets 1, 2, ... for the set of item i, or 0 for an undated one */
 void replay_group_sets(const REPLAY_SET_ITEM* items, int count, int* out_set);
 int  replay_run_sets_check_cli(void);

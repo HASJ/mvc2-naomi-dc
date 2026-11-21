@@ -442,6 +442,25 @@ int mvc2r_load(MVC2R_FILE* r, const char* path) {
     return 1;
 }
 
+int mvc2r_load_info(MVC2R_FILE* r, const char* path) {
+    uint8_t hdr_buf[MVC2R_HEADER_BYTES];
+    FILE* f;
+
+    if (r == NULL || path == NULL) return 0;
+    mvc2r_free(r);
+    f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    if (fread(hdr_buf, 1, sizeof hdr_buf, f) != sizeof hdr_buf || !read_hdr_bytes(hdr_buf, &r->hdr) ||
+        r->hdr.duration_frames > 360000u || r->hdr.payload_bytes > (16u << 20) || r->hdr.checksum_count > 64000u ||
+        fseek(f, (long)(r->hdr.payload_bytes + r->hdr.checksum_count * 8u), SEEK_CUR) != 0) {
+        fclose(f);
+        return 0;
+    }
+    read_sections(r, f);
+    fclose(f);
+    return 1;
+}
+
 int mvc2r_compare_inputs(const MVC2R_FILE* a, const MVC2R_FILE* b) {
     if (a == NULL || b == NULL) return 0;
     if (a->hdr.duration_frames != b->hdr.duration_frames) return 0;
@@ -1002,6 +1021,15 @@ static int same_pair(const REPLAY_SET_ITEM* a, const REPLAY_SET_ITEM* b) {
     return (strcmp(a1, b1) == 0 && strcmp(a2, b2) == 0) || (strcmp(a1, b2) == 0 && strcmp(a2, b1) == 0);
 }
 
+int replay_set_continues(const REPLAY_SET_ITEM* a, const REPLAY_SET_ITEM* b) {
+    uint32_t end;
+    if (a->played_at_utc == 0 || b->played_at_utc == 0 || !same_pair(a, b)) {
+        return 0;
+    }
+    end = a->played_at_utc + a->duration_frames / 60u;
+    return b->played_at_utc < end + REPLAY_SET_GAP_SECONDS;
+}
+
 void replay_group_sets(const REPLAY_SET_ITEM* items, int count, int* out_set) {
     int i, j, sets = 0;
 
@@ -1020,12 +1048,9 @@ void replay_group_sets(const REPLAY_SET_ITEM* items, int count, int* out_set) {
                 break;
             }
         }
-        if (last >= 0) {
-            uint32_t end = items[last].played_at_utc + items[last].duration_frames / 60u;
-            if (items[i].played_at_utc < end + REPLAY_SET_GAP_SECONDS) {
-                out_set[i] = out_set[last];
-                continue;
-            }
+        if (last >= 0 && replay_set_continues(&items[last], &items[i])) {
+            out_set[i] = out_set[last];
+            continue;
         }
         out_set[i] = ++sets;
     }
