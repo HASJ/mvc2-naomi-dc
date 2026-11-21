@@ -239,6 +239,7 @@ static size_t cur_bss_bytes;
 static COW_PAGE** cur_aica;
 static size_t cur_aica_pages;
 static size_t cur_aica_bytes;
+static const uint8_t* cur_aica_base;
 
 static void* ww_addrs[RAM_PAGES];
 static uint8_t ww_bitmap[RAM_PAGES];
@@ -334,6 +335,7 @@ void savestate_reset_pools(void) {
     cur_aica = NULL;
     cur_aica_pages = 0;
     cur_aica_bytes = 0;
+    cur_aica_base = NULL;
     naomi_ram_reset_write_watch();
 }
 
@@ -429,11 +431,10 @@ void savestate_free(SAVESTATE* s) {
     free(s);
 }
 
-static int cow_sync_region(const uint8_t* live, size_t bytes, COW_PAGE*** cur_ptr, size_t* cur_pages,
-                           const uint8_t** cur_base, size_t* cur_bytes, COW_PAGE*** dst_ptr, size_t* dst_pages,
-                           size_t* dst_bytes) {
+/* the pages last known to be live for a region, made empty (nothing known) when there are none or the region moved */
+static int cow_cur_ensure(const uint8_t* live, size_t bytes, COW_PAGE*** cur_ptr, size_t* cur_pages,
+                          const uint8_t** cur_base, size_t* cur_bytes) {
     size_t pages = page_span_count(bytes);
-    size_t i;
     if (*cur_ptr != NULL && (*cur_base != live || *cur_bytes != bytes)) {
         cow_array_free(*cur_ptr, *cur_pages);
         *cur_ptr = NULL;
@@ -446,6 +447,17 @@ static int cow_sync_region(const uint8_t* live, size_t bytes, COW_PAGE*** cur_pt
         *cur_pages = pages;
         *cur_base = live;
         *cur_bytes = bytes;
+    }
+    return 1;
+}
+
+static int cow_sync_region(const uint8_t* live, size_t bytes, COW_PAGE*** cur_ptr, size_t* cur_pages,
+                           const uint8_t** cur_base, size_t* cur_bytes, COW_PAGE*** dst_ptr, size_t* dst_pages,
+                           size_t* dst_bytes) {
+    size_t pages = page_span_count(bytes);
+    size_t i;
+    if (!cow_cur_ensure(live, bytes, cur_ptr, cur_pages, cur_base, cur_bytes)) {
+        return 0;
     }
     if (*dst_ptr != NULL && *dst_pages != pages) {
         cow_array_free(*dst_ptr, *dst_pages);
@@ -604,8 +616,7 @@ int savestate_save(SAVESTATE* s) {
     }
     aica_len = aica_ram_size();
     if (aica_len > 0 && aica_ram != NULL) {
-        static const uint8_t* aica_dummy_base;
-        if (!cow_sync_region(aica_ram, aica_len, &cur_aica, &cur_aica_pages, &aica_dummy_base, &cur_aica_bytes,
+        if (!cow_sync_region(aica_ram, aica_len, &cur_aica, &cur_aica_pages, &cur_aica_base, &cur_aica_bytes,
                              &s->aica, &s->aica_pages, &s->aica_bytes)) {
             return 0;
         }
@@ -662,14 +673,19 @@ int savestate_load(const SAVESTATE* s) {
     if (s->data_bytes != data_len || s->bss_bytes != bss_len) {
         return 0;
     }
-    if (cur_data != NULL && cur_data_bytes == data_len) {
-        cow_load_region((uint8_t*)prog->span.data, data_len, cur_data, s->data, s->data_pages);
+    /* with no save since the pools were reset (a snapshot kept from before), nothing is known live: every page is
+       compared and copied */
+    if (!cow_cur_ensure((const uint8_t*)prog->span.data, data_len, &cur_data, &cur_data_pages, &cur_data_base,
+                        &cur_data_bytes) ||
+        !cow_cur_ensure((const uint8_t*)prog->span.bss, bss_len, &cur_bss, &cur_bss_pages, &cur_bss_base,
+                        &cur_bss_bytes)) {
+        return 0;
     }
-    if (cur_bss != NULL && cur_bss_bytes == bss_len) {
-        cow_load_region((uint8_t*)prog->span.bss, bss_len, cur_bss, s->bss, s->bss_pages);
-    }
+    cow_load_region((uint8_t*)prog->span.data, data_len, cur_data, s->data, s->data_pages);
+    cow_load_region((uint8_t*)prog->span.bss, bss_len, cur_bss, s->bss, s->bss_pages);
     aica_len = aica_ram_size();
-    if (aica_len > 0 && aica_ram != NULL && s->aica_bytes == aica_len && cur_aica != NULL) {
+    if (aica_len > 0 && aica_ram != NULL && s->aica_bytes == aica_len &&
+        cow_cur_ensure(aica_ram, aica_len, &cur_aica, &cur_aica_pages, &cur_aica_base, &cur_aica_bytes)) {
         if (cow_load_region(aica_ram, aica_len, cur_aica, s->aica, s->aica_pages)) {
             arm7_code_written(0, 0x20000u);
         }
