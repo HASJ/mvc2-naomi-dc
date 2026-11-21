@@ -27,6 +27,11 @@ typedef struct MVC2_TRAINING_API {
     int  (*music_stat)(void);                       /* the music stream's ADXT_STAT_* (3 = playing), -1 without one */
     unsigned (*music_starts)(void);                 /* songs started since boot: a reset must not add one */
     int  (*side_idle)(int side);                    /* the side's point character is free, on the ground, not attacking */
+    /* the settings a canonical boot would lose (the options with the button config, and the training menu's when the
+       game is in training mode), kept through it; get returns the bytes written (0 if cap is short), and set takes
+       them back at the training select. Absent from a patch built before them: call only through a new program */
+    int  (*get_settings)(unsigned char* out, int cap);
+    void (*set_settings)(const unsigned char* in, int len);
 } MVC2_TRAINING_API;
 
 #endif

@@ -1516,6 +1516,80 @@ static int check_lead_in(void) {
     return 1;
 }
 
+/* the settings a canonical boot would lose (options, button config, the training menu's) are carried into the next
+   session's boot, as at a team change, kept in its file, and needed to re-simulate it */
+static int check_carry(void) {
+    const MVC2_TRAINING_API* api;
+    uint8_t got[TRSESS_CARRY_MAX], want[TRSESS_CARRY_MAX];
+    int n, n2, tr, f, bad;
+    char path[300];
+    TRSESS s, out;
+
+    live_dirs_n = 0;
+    training_clear_slots();
+    rd_discard = 1;
+    if (!trsess_live_begin() || !live_to_fight()) {
+        return live_fail("session 1 did not reach the fight");
+    }
+    note_live_dir();
+    api = training_api();
+    if (api->get_settings == NULL || (n = api->get_settings(want, (int)sizeof want)) <= 0 || want[1] != 1) {
+        return live_fail("the bridge gives no training settings in training");
+    }
+    tr = n - 11;                        /* the training menu's bytes, at the end */
+    want[tr + 2] = 2;                   /* the dummy always guards */
+    want[tr + 8] = 2;                   /* game speed */
+    want[tr + 9] = 1;                   /* the gauges fill themselves */
+    {
+        uint8_t t0 = want[n - 11 - 24], t1 = want[n - 11 - 24 + 1];      /* P1's first two buttons swapped */
+        want[n - 11 - 24] = want[n - 11 - 22];
+        want[n - 11 - 24 + 1] = want[n - 11 - 22 + 1];
+        want[n - 11 - 22] = t0;
+        want[n - 11 - 22 + 1] = t1;
+    }
+    api->set_settings(want, n);
+    n2 = api->get_settings(got, (int)sizeof got);
+    if (n2 != n || memcmp(got, want, (size_t)n) != 0) {
+        return live_fail("the bridge does not give back the settings it was set");
+    }
+    run_frames(60, 2);
+    trsess_live_end();
+    /* the next session, as after a team change: the canonical boot, the settings put back */
+    if (!trsess_live_begin()) {
+        return live_fail("session 2 did not begin");
+    }
+    note_live_dir();
+    api = training_api();
+    n2 = api->get_settings(got, (int)sizeof got);
+    if (n2 != n || memcmp(got, want, (size_t)n) != 0) {
+        return live_fail("the settings were not carried through the canonical boot");
+    }
+    for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
+        live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    run_frames(200, 6);
+    trsess_live_end();
+    snprintf(path, sizeof path, "%s/session.mvc2t", live_dirs[1]);
+    if (!file_resims(live_dirs[1], &s)) {
+        return live_fail("the session with carried settings does not re-simulate");
+    }
+    if (s.carry_len != (uint16_t)n || memcmp(s.carry, want, (size_t)n) != 0) {
+        trsess_free(&s);
+        return live_fail("the file does not keep the carried settings");
+    }
+    s.carry_len = 0;                    /* without them, it must not re-simulate */
+    bad = trsess_resim(&s, &out);
+    trsess_free(&out);
+    trsess_free(&s);
+    if (bad == 0) {
+        return live_fail("the session re-simulates without its carried settings: the check proves nothing");
+    }
+    remove_live_dirs();
+    training_clear_slots();
+    host_log("SESSION_CHECK PASS carry (%d bytes)", n);
+    return 1;
+}
+
 /* a slot kept through what leaving and coming back to training does (a normal boot to the menu, then the canonical
    boot into training) loads the same state, and the same inputs from it give the same state as before */
 static int check_kept_slot(void) {
@@ -1594,7 +1668,7 @@ int trsess_run_check_cli(void) {
             { "notes", check_notes },       { "playback", check_playback }, { "keptslot", check_kept_slot },
             { "derived", check_derived },   { "derivedlive", check_derived_live },
             { "playcopy", check_play_copy }, { "keeptake", check_keep_takeover },
-            { "leadin", check_lead_in },
+            { "leadin", check_lead_in },     { "carry", check_carry },
         };
         const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
         size_t i;

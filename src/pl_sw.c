@@ -951,6 +951,12 @@ static void training_restart( void )
 }
 
 #ifdef HOST_PORT
+/* the training menu's settings to Sys, for the port's training bridge (src/dc/training_api.c) */
+void training_rule_set_host( void )
+{
+	training_rule_set( &training_work ) ;
+}
+
 extern void pl_init( void ) ;
 extern void stage_set( void ) ;
 extern void bg_init( void ) ;

@@ -11,6 +11,8 @@ extern Sint32 stream_is_playing( void ) ;
 extern void scr_eye_x_set( int no, int spd ) ;
 extern void scr_target_x_set( int no, int spd ) ;
 extern void scr_edge_set( void ) ;
+extern void sys_set_load( void ) ;
+extern void training_rule_set_host( void ) ;
 
 static int tr_req = 0 ;
 static int tr_swap = 0 ;
@@ -147,6 +149,80 @@ static int dc_training_side_idle( int side )
 	       pw->guard_timer == 0 && pw->hit_stop <= 0 ;
 }
 
+/* version, flags (1: the training menu's settings follow), the options, the button config, the training menu's */
+#define TR_SETTINGS_VERSION 1
+#define TR_SETTINGS_BYTES ( 2 + ( int )sizeof( OPTION_WORK ) + 24 + 11 )
+
+static int dc_training_get_settings( unsigned char *out, int cap )
+{
+	TRAINING_WORK *tw = &training_work ;
+	int i, j, n = 0 ;
+
+	if( out == NULL || cap < TR_SETTINGS_BYTES || Sys == NULL ) return 0 ;
+	out[n ++] = TR_SETTINGS_VERSION ;
+	out[n ++] = ( unsigned char )( Sys->home_mode == HOME_TRAINING ? 1 : 0 ) ;
+	memcpy( out + n, &option_w, sizeof( OPTION_WORK ) ) ;
+	n += ( int )sizeof( OPTION_WORK ) ;
+	for( i = 0 ; i < 2 ; i ++ ){
+		for( j = 0 ; j < 6 ; j ++ ){
+			out[n ++] = ( unsigned char )( button_cfg[i][j] & 0xff ) ;
+			out[n ++] = ( unsigned char )( button_cfg[i][j] >> 8 ) ;
+		}
+	}
+	out[n ++] = ( unsigned char )tw->dummy_mode ;
+	out[n ++] = ( unsigned char )tw->stance ;
+	out[n ++] = ( unsigned char )tw->dummy_guard ;
+	out[n ++] = ( unsigned char )tw->dummy_air_recover ;
+	out[n ++] = ( unsigned char )tw->dummy_change ;
+	out[n ++] = ( unsigned char )tw->damage_disp ;
+	out[n ++] = ( unsigned char )tw->renda_level ;
+	out[n ++] = ( unsigned char )tw->damage_level ;
+	out[n ++] = ( unsigned char )tw->game_speed ;
+	out[n ++] = ( unsigned char )tw->auto_gauge ;
+	out[n ++] = ( unsigned char )tw->delay_hyper_free ;
+	return n ;
+}
+
+/* the options as sys_set_load reads them (like the versus carry, system.c), then the training menu's over them */
+static void dc_training_set_settings( const unsigned char *in, int len )
+{
+	TRAINING_WORK *tw = &training_work ;
+	OPTION_WORK *ow = &option_w ;
+	int i, j, n = 2 ;
+
+	if( in == NULL || len < TR_SETTINGS_BYTES || in[0] != TR_SETTINGS_VERSION || Sys == NULL ) return ;
+	memcpy( ow, in + n, sizeof( OPTION_WORK ) ) ;
+	n += ( int )sizeof( OPTION_WORK ) ;
+	conf_difficulty = ow->difficulty ;
+	conf_round_time = ow->round_time ;
+	conf_damage_level = ow->damage_level ;
+	conf_speed_fix = ow->speed_fix ;
+	conf_stereo = ow->stereo ;
+	sys_set_load() ;
+	for( i = 0 ; i < 2 ; i ++ ){
+		for( j = 0 ; j < 6 ; j ++ ){
+			button_cfg[i][j] = ( Uint16 )( in[n] | ( in[n + 1] << 8 ) ) ;
+			n += 2 ;
+		}
+	}
+	if( in[1] & 1 ){
+		tw->dummy_mode = ( Sint8 )in[n ++] ;
+		tw->stance = ( Sint8 )in[n ++] ;
+		tw->dummy_guard = ( Sint8 )in[n ++] ;
+		tw->dummy_air_recover = ( Sint8 )in[n ++] ;
+		tw->dummy_change = ( Sint8 )in[n ++] ;
+		tw->damage_disp = ( Sint8 )in[n ++] ;
+		tw->renda_level = ( Sint8 )in[n ++] ;
+		tw->damage_level = ( Sint8 )in[n ++] ;
+		tw->game_speed = ( Sint8 )in[n ++] ;
+		tw->auto_gauge = ( Sint8 )in[n ++] ;
+		tw->delay_hyper_free = ( Sint8 )in[n ++] ;
+	}
+	if( Sys->home_mode == HOME_TRAINING ){
+		training_rule_set_host() ;	/* to Sys, over what sys_set_load put there */
+	}
+}
+
 const MVC2_TRAINING_API dc_training_api = {
 	dc_training_state,
 	dc_training_get_points,
@@ -155,6 +231,8 @@ const MVC2_TRAINING_API dc_training_api = {
 	stream_is_playing,
 	stream_started_count,
 	dc_training_side_idle,
+	dc_training_get_settings,
+	dc_training_set_settings,
 } ;
 #endif
 #endif

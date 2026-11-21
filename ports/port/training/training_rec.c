@@ -796,6 +796,14 @@ static void make_live_dir(void) {
 int trsess_live_begin(void) {
     const char* id = patch_dll_active_id();
     char disc[TRA_ID_LEN + 1];
+    const MVC2_TRAINING_API* api = training_api();
+    uint8_t carry[TRSESS_CARRY_MAX];
+    int carry_len = 0;
+
+    /* the player's settings, from the game as it is, before the canonical boot forgets them */
+    if (api != NULL && api->get_settings != NULL) {
+        carry_len = api->get_settings(carry, (int)sizeof carry);
+    }
 
     /* the character data this session reads is snapshotted first and mounted, so that the session runs on the
        snapshot and plays back on it, whatever the move editor writes in the meantime */
@@ -808,10 +816,18 @@ int trsess_live_begin(void) {
         tra_unmount();
         return 0;
     }
+    api = training_api();       /* the booted program's */
+    if (carry_len > 0 && api != NULL && api->set_settings != NULL) {
+        api->set_settings(carry, carry_len);
+    } else {
+        carry_len = 0;
+    }
     if (!trsess_rec_begin(id, TRSESS_LIVE_SEED, TRSESS_LIVE_TIME, MVC2R_START_FIGHT)) {
         tra_unmount();
         return 0;
     }
+    rec.carry_len = (uint16_t)carry_len;
+    memcpy(rec.carry, carry, (size_t)carry_len);
     memcpy(rec.disc_id, disc, sizeof rec.disc_id);
     rec.dll_hash = trsess_dll_hash();
     make_live_dir();
@@ -1040,6 +1056,15 @@ static int boot_depth(const TRSESS* src, int depth) {
                      "dc_game.dll", src->build_id);
             tra_unmount();
             return 0;
+        }
+        if (src->carry_len > 0) {       /* the settings the live session put back after its boot */
+            const MVC2_TRAINING_API* api = training_api();
+            if (api == NULL || api->set_settings == NULL) {
+                host_log("SESSION_RESIM this session carries settings its patch cannot take back");
+                tra_unmount();
+                return 0;
+            }
+            api->set_settings(src->carry, src->carry_len);
         }
         training_clear_slots();
         return 1;
