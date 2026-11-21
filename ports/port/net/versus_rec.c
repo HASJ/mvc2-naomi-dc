@@ -25,6 +25,7 @@
 #include "patch_dll.h"
 #include "rd.h"
 #include "savestate.h"
+#include "vs_names.h"
 
 #define HOME_VERSUS_MODE 1u     /* HOME_VERSUS in include/system.h */
 #define CANON_TIME 946684800LL
@@ -146,6 +147,12 @@ static void finish(void) {
     }
     V.on = 0;
     if (V.seen_fight) {
+        char id[2][16], name[2][32];
+        int side;
+        for (side = 0; side < 2; side++) {     /* entered at this match's select, or before */
+            vs_names_for_replay(side, id[side], sizeof id[side], name[side], sizeof name[side]);
+        }
+        replay_rec_set_players(id[0], id[1], name[0], name[1]);
         replay_rec_finish_and_save();
     } else {
         replay_rec_discard();       /* left the select without a fight: nothing worth keeping */

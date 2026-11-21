@@ -34,6 +34,7 @@
 #include "training_rec.h"
 #include "training_play.h"
 #include "versus_rec.h"
+#include "vs_names.h"
 #include "playback.h"
 #include "hunt.h"
 
@@ -68,6 +69,7 @@ void host_set_input(const HOST_INPUT* in) {
 static unsigned presented;
 static int switch_req;      /* F9 */
 static int coin_req;
+static int select_req[2];   /* a test run's "select" press */
 static int test_run;        /* MVC2_FRAMES or headless run: no focus steal, press list only */
 
 int host_is_headless(void) {
@@ -111,6 +113,8 @@ static void pressed(uint32_t out_bits[2]) {
                 switch_req = 1;
             } else if (presented == at && strcmp(keyname, "coin") == 0) {
                 coin_req = 1;
+            } else if (presented == at && strcmp(keyname, "select") == 0) {
+                select_req[pl] = 1;
             } else if (presented >= at && presented < at + dur) {
                 size_t i;
                 for (i = 0; i < sizeof keys / sizeof keys[0]; i++) {
@@ -147,6 +151,18 @@ static void read_input(void) {
     if (coin_req) {
         input.coin = 1;
         coin_req = 0;
+    }
+    {
+        /* SELECT at the versus select: a player's name box (vs_names.c) */
+        static int select_was[2];
+        int sel[2], pl;
+        for (pl = 0; pl < 2; pl++) {
+            int held = !test_run && input_select_held(pl);
+            sel[pl] = select_req[pl] || (held && !select_was[pl]);
+            select_was[pl] = held;
+            select_req[pl] = 0;
+        }
+        vs_names_frame(&input, sel);
     }
 }
 
@@ -202,22 +218,29 @@ static void read_frame(void) {
 }
 
 /* MVC2_SHOT=n,m,...: frames saved as shot_n.bmp */
-static void screenshot_buf(const uint32_t* custom_buf) {
+static int shot_due(void) {
     const char* list = getenv("MVC2_SHOT");
-    char want[16], name[32];
+    char want[16];
     if (list == NULL) {
-        return;
+        return 0;
     }
     snprintf(want, sizeof want, "%u", presented);
     for (;;) {
         size_t n = strcspn(list, ",");
         if (n == strlen(want) && strncmp(list, want, n) == 0) {
-            break;
+            return 1;
         }
         if (list[n] == 0) {
-            return;
+            return 0;
         }
         list += n + 1;
+    }
+}
+
+static void screenshot_buf(const uint32_t* custom_buf) {
+    char name[32];
+    if (!shot_due()) {
+        return;
     }
     snprintf(name, sizeof name, "shot_%u.bmp", presented);
     if (custom_buf != NULL) {
@@ -242,7 +265,18 @@ static void screenshot_buf(const uint32_t* custom_buf) {
     save_bmp(name, frame, RD_WIDTH, RD_HEIGHT);
 }
 
+/* the HUDs are their own layer over the picture: a shot taken under one gets them drawn in */
 static void screenshot(void) {
+    static uint32_t with_hud[RD_WIDTH * RD_HEIGHT];
+    if (shot_due() && (training_has_hud() || trplay_has_hud() || vs_names_has_hud())) {
+        read_frame();
+        memcpy(with_hud, frame, sizeof with_hud);
+        training_draw_hud(with_hud, RD_WIDTH, RD_HEIGHT);
+        trplay_draw_hud(with_hud, RD_WIDTH, RD_HEIGHT);
+        vs_names_draw(with_hud, RD_WIDTH, RD_HEIGHT);
+        screenshot_buf(with_hud);
+        return;
+    }
     screenshot_buf(NULL);
 }
 
@@ -503,7 +537,8 @@ static void show(SDL_Texture* t) {
     SDL_RenderTexture(renderer, t, NULL, NULL);
     {
         int net_hud = net_ui_has_hud() && !net_ui_is_open();
-        int tr_hud = (training_has_hud() || trplay_has_hud()) && !menu_active() && !net_ui_is_open();
+        int tr_hud = (training_has_hud() || trplay_has_hud() || vs_names_has_hud()) && !menu_active() &&
+                     !net_ui_is_open();
         if (net_hud || tr_hud) {
             if (hud_tex == NULL) {
                 hud_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, RD_WIDTH, RD_HEIGHT);
@@ -522,6 +557,7 @@ static void show(SDL_Texture* t) {
                 if (tr_hud) {
                     training_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
                     trplay_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
+                    vs_names_draw(hud_buf, RD_WIDTH, RD_HEIGHT);
                 }
                 SDL_UpdateTexture(hud_tex, NULL, hud_buf, RD_WIDTH * 4);
 #ifdef MVC2_SDL3
@@ -1169,6 +1205,12 @@ int main(int argc, char** argv) {
     }
     if (cli_has_flag("session-check")) {
         int test_rc = trsess_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
+    if (cli_has_flag("vs-names-check")) {
+        int test_rc = vs_names_run_check_cli();
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;

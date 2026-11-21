@@ -376,6 +376,16 @@ int input_pad_player(SDL_JoystickID id) {
     return -1;
 }
 
+int input_select_held(int pl) {
+    int i;
+    for (i = 0; i < MAX_BINDINGS && extra_bindings[pl][INPUT_EXTRAS - 1][i].type != BIND_NONE; i++) {
+        if (input_held(pl, &extra_bindings[pl][INPUT_EXTRAS - 1][i])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int input_menu_combo(int pl) {
     return pads[pl] != NULL && SDL_GetGamepadButton(pads[pl], SDL_GAMEPAD_BUTTON_BACK) &&
            SDL_GetGamepadButton(pads[pl], SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
