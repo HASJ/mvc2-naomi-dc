@@ -7,17 +7,30 @@
 #include "shinobi.h"
 #include "naomi_host.h"
 
-static PDS_PERIPHERALINFO none_info;
-static PDS_PERIPHERAL none = { 0, 0, 0, 0xFFFFFFFF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, &none_info };
+/* the game keeps these objects' addresses, so they sit in a fixed slot (host_handles.c) */
+static struct pd_objects {
+    PDS_PERIPHERALINFO none_info;
+    PDS_PERIPHERAL none;
+} pd_fallback, *pd;
+
+static struct pd_objects* pd_get(void) {
+    if (pd == NULL) {
+        pd = host_handle_slot(HOST_SLOT_PD_ARCADE, sizeof *pd, &pd_fallback);
+        pd->none.off = 0xFFFFFFFF;
+        pd->none.info = &pd->none_info;
+    }
+    return pd;
+}
 
 PDS_PERIPHERAL* pdGetPeripheral(Uint32 port) {
+    struct pd_objects* o = pd_get();
     (void)port;
-    host_handle_note(&none);
-    host_handle_note(&none_info);
-    return &none;
+    host_handle_note(&o->none);
+    host_handle_note(&o->none_info);
+    return &o->none;
 }
 
 PDS_PERIPHERALINFO* pdGetPeripheralInfo(Uint32 port) {
     (void)port;
-    return &none_info;
+    return &pd_get()->none_info;
 }

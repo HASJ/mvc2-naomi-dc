@@ -144,6 +144,7 @@ void host_stub_report(void) {
 uint32_t host_ram_size = NAOMI_RAM_SIZE;
 
 int naomi_map_ram(void) {
+    host_handles_map();
 #ifdef _WIN32
     void* p = VirtualAlloc((void*)(uintptr_t)NAOMI_RAM_BASE, NAOMI_RAM_SIZE,
                            MEM_RESERVE | MEM_COMMIT | MEM_WRITE_WATCH, PAGE_READWRITE);

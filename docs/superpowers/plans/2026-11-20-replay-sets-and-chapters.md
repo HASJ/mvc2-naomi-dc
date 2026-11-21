@@ -74,6 +74,13 @@ Asked for on 2026-11-20. Decisions the author made:
   with the build, so the training session hash (`trsess_hash`) is now the RAM, `.data` and `.bss` only.
 - Checked: sessions with saves, loads and resets recorded on a clean build verify on one padded with 64 KB and 4 KB of
   code and 1 MB of data, and the other way round; a 3 MB heap shift at startup changes nothing.
+- Found 2026-11-21: skipping by value still left the hash depending on the build. A game word that happens to equal
+  a handle's value is skipped too, and the values moved with the exe. A session recorded at 12:22 failed to verify on
+  a build whose pad info sat at 0x00786400, a value the select screen's character data (`sel_preview_buf`) holds
+  from frame 1440 to 1860. On Windows and Linux the handle objects now sit in slots at fixed addresses
+  (`HOST_HANDLE_BASE` in `naomi_host.h`), so a word is skipped on every build alike. Each object is skewed into its
+  slot (0x6D48), because a round address is a likely data value: with pad info at 0x1F000000, that value was in the
+  game's `.bss` by frame 180. The 3DS and the PSP keep the objects in the exe.
 - Not done: `.mvc2r` checks still use the full `savestate_hash` (coroutine stack, renderer, sound), so a replay checks
   only on the exe that recorded it. Netplay compares those hashes between peers, which run the same build.
 

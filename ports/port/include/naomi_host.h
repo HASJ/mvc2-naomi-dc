@@ -210,6 +210,13 @@ int  host_restart_count(void);      /* the restarts so far: a snapshot from befo
 void host_handle_note(const void* p);
 int  host_handle_is(uint32_t v);
 int  host_handle_count(void);
+/* ... and the objects themselves at fixed addresses on Windows and Linux, so that their values are the same on every
+   build: one slot each, mapped first thing in main() (naomi_map_ram). A slot comes back zeroed, in the exe's
+   fallback if nothing is mapped there; a module takes its slot again after a restart has cleared its .bss. */
+#define HOST_HANDLE_BASE 0x1E5B0000u    /* a multiple of 64 KB; the slots are 128 KB each */
+enum { HOST_SLOT_PD_DC, HOST_SLOT_PD_ARCADE, HOST_SLOT_GD, HOST_SLOT_ADX, HOST_SLOTS };
+void  host_handles_map(void);
+void* host_handle_slot(int slot, size_t size, void* fallback);
 void board_preserve_restart(int restore, void** out_log, int* out_log_init, int* out_ww);
 extern void (*host_restart_hook)(int after);   /* the front end's settings in the layers taken before it (0), given back after (1) */
 void* host_keep_block(size_t size); /* memory kept through restarts (the sound's RAM), or NULL */

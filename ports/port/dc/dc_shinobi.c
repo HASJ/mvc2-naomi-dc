@@ -116,9 +116,29 @@ Sint32 syRtcGetDate(SYS_RTC_DATE* date) {
 
 /* ---- the controllers ---- */
 
-static PDS_PERIPHERALINFO pad_info = { PDD_DEVTYPE_CONTROLLER };
-static PDS_PERIPHERALINFO none_info;
-static PDS_PERIPHERAL pads[4];
+/* the game keeps these objects' addresses, so they sit in a fixed slot (host_handles.c) */
+static struct pd_objects {
+    PDS_PERIPHERALINFO pad_info, none_info;
+    PDS_PERIPHERAL pads[4];
+    PDS_PERIPHERAL none;        /* a socket with nothing in it */
+} pd_fallback, *pd;
+
+static struct pd_objects* pd_get(void) {
+    if (pd == NULL) {
+        pd = host_handle_slot(HOST_SLOT_PD_DC, sizeof *pd, &pd_fallback);
+        pd->pad_info.type = PDD_DEVTYPE_CONTROLLER;
+        pd->none.off = 0xFFFFFFFF;
+        pd->none.info = &pd->none_info;
+    }
+    return pd;
+}
+
+static void pd_link_info(struct pd_objects* o) {
+    int i;
+    for (i = 0; i < 4; i++) {
+        o->pads[i].info = i < 2 ? &o->pad_info : &o->none_info;
+    }
+}
 
 /* a player's JVS switches as a pad's buttons: B1 to B6 are X, Y, L, A, B and R, the game's
    punches, kicks and assists in the arcade's order */
@@ -131,14 +151,12 @@ static const struct {
 };
 
 void pdInitPeripheral(Sint32 logic, void* recvbuf, void* sendbuf) {
-    int i;
+    struct pd_objects* o = pd_get();
     (void)logic;
     (void)recvbuf;
     (void)sendbuf;
-    memset(pads, 0, sizeof pads);
-    for (i = 0; i < 4; i++) {
-        pads[i].info = i < 2 ? &pad_info : &none_info;
-    }
+    memset(o->pads, 0, sizeof o->pads);
+    pd_link_info(o);
 }
 
 void pdExitPeripheral(void) {
@@ -150,7 +168,7 @@ void pdExecPeripheralServer(void) {
     int i;
     size_t b;
     for (i = 0; i < 2; i++) {
-        PDS_PERIPHERAL* p = &pads[i];
+        PDS_PERIPHERAL* p = &pd_get()->pads[i];
         Uint32 on = 0;
         for (b = 0; b < sizeof button_map / sizeof button_map[0]; b++) {
             if (in->player[i] & button_map[b].jvs) {
@@ -171,8 +189,8 @@ void pdExecPeripheralServer(void) {
 
 /* a port's first socket (A0, B0, C0, D0) is its controller; the sockets after it hold nothing */
 PDS_PERIPHERAL* pdGetPeripheral(Uint32 port) {
-    static PDS_PERIPHERAL none = { 0, 0, 0, 0xFFFFFFFF, 0, 0, 0, 0, 0, 0, 0, 0, NULL, NULL, 0, &none_info };
-    PDS_PERIPHERAL* p = port % 6 == 0 && port < 24 ? &pads[port / 6] : &none;
+    struct pd_objects* o = pd_get();
+    PDS_PERIPHERAL* p = port % 6 == 0 && port < 24 ? &o->pads[port / 6] : &o->none;
     host_handle_note(p);
     host_handle_note(p->info);
     return p;
@@ -257,7 +275,7 @@ void dc_shinobi_state_save(void* out) {
     int i;
     memset(&s, 0, sizeof s);
     s.sound_mode = sound_mode;
-    memcpy(s.pads, pads, sizeof pads);
+    memcpy(s.pads, pd_get()->pads, sizeof s.pads);
     for (i = 0; i < 4; i++) {
         s.pads[i].info = NULL;
     }
@@ -266,13 +284,11 @@ void dc_shinobi_state_save(void* out) {
 
 void dc_shinobi_state_load(const void* in) {
     DC_SHINOBI_STATE s;
-    int i;
+    struct pd_objects* o = pd_get();
     memcpy(&s, in, sizeof s);
     sound_mode = s.sound_mode;
-    memcpy(pads, s.pads, sizeof pads);
-    for (i = 0; i < 4; i++) {
-        pads[i].info = i < 2 ? &pad_info : &none_info;
-    }
+    memcpy(o->pads, s.pads, sizeof o->pads);
+    pd_link_info(o);
 }
 
 uint64_t dc_shinobi_state_hash(void) {

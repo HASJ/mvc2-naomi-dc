@@ -48,8 +48,21 @@ static void open_test(void);
 static int no_buf = -1;
 #endif
 static int trace;
-static struct GDS_FS_HANDLE files[GD_MAX_OPEN];
-static struct GDS_FS_HANDLE sys_handle = { NULL, 0, 0, GDD_STAT_COMPLETE };
+/* the game keeps these handles' addresses, so they sit in a fixed slot (host_handles.c); used on the game thread */
+static struct gd_objects {
+    struct GDS_FS_HANDLE files[GD_MAX_OPEN];
+    struct GDS_FS_HANDLE sys;
+} gd_fallback, *gd_objs;
+
+static struct gd_objects* gd_get(void) {
+    if (gd_objs == NULL) {
+        gd_objs = host_handle_slot(HOST_SLOT_GD, sizeof *gd_objs, &gd_fallback);
+        gd_objs->sys.stat = GDD_STAT_COMPLETE;
+    }
+    return gd_objs;
+}
+#define gd_files (gd_get()->files)
+#define sys_handle (gd_get()->sys)
 
 /* the USA disc is told by its program's size and a few of the files it reads first */
 static const struct {
@@ -845,9 +858,9 @@ void gdFsFinish(void) {
     keep_close_all();
 #endif
     for (i = 0; i < GD_MAX_OPEN; i++) {
-        if (files[i].f != NULL) {
-            dc_file_close(files[i].f);
-            files[i].f = NULL;
+        if (gd_files[i].f != NULL) {
+            dc_file_close(gd_files[i].f);
+            gd_files[i].f = NULL;
         }
     }
 }
@@ -879,8 +892,8 @@ static GDFS gdFsOpen_body(const char* fname, void* dirrec) {
     }
 #endif
     for (i = 0; i < GD_MAX_OPEN; i++) {
-        if (files[i].f == NULL) {
-            GDFS gd = &files[i];
+        if (gd_files[i].f == NULL) {
+            GDFS gd = &gd_files[i];
 #ifdef GD_READER
             PROF_START(t0);
             long n = 0;
@@ -1123,8 +1136,8 @@ int dc_gd_handle_index(GDFS gd) {
     if (gd == &sys_handle) {
         return GD_MAX_OPEN;
     }
-    if (gd >= &files[0] && gd < &files[GD_MAX_OPEN]) {
-        return (int)(gd - &files[0]);
+    if (gd >= &gd_files[0] && gd < &gd_files[GD_MAX_OPEN]) {
+        return (int)(gd - &gd_files[0]);
     }
     return -1;
 }
@@ -1134,7 +1147,7 @@ GDFS dc_gd_handle_at(int idx) {
         return &sys_handle;
     }
     if (idx >= 0 && idx < GD_MAX_OPEN) {
-        return &files[idx];
+        return &gd_files[idx];
     }
     return NULL;
 }
@@ -1148,12 +1161,12 @@ void dc_gd_state_save(void* out) {
     int i;
     memset(&s, 0, sizeof s);
     for (i = 0; i < GD_MAX_OPEN; i++) {
-        s.open[i] = files[i].f != NULL ? 1 : 0;
+        s.open[i] = gd_files[i].f != NULL ? 1 : 0;
         if (s.open[i]) {
-            snprintf(s.name[i], sizeof s.name[i], "%s", files[i].name);
-            s.size[i] = files[i].size;
-            s.pos[i] = files[i].pos;
-            s.stat[i] = files[i].stat;
+            snprintf(s.name[i], sizeof s.name[i], "%s", gd_files[i].name);
+            s.size[i] = gd_files[i].size;
+            s.pos[i] = gd_files[i].pos;
+            s.stat[i] = gd_files[i].stat;
         }
     }
     s.sys_stat = sys_handle.stat;
@@ -1166,28 +1179,28 @@ void dc_gd_state_load(const void* in) {
     memcpy(&s, in, sizeof s);
     for (i = 0; i < GD_MAX_OPEN; i++) {
         if (!s.open[i]) {
-            if (files[i].f != NULL) {
-                dc_file_close(files[i].f);
-                files[i].f = NULL;
+            if (gd_files[i].f != NULL) {
+                dc_file_close(gd_files[i].f);
+                gd_files[i].f = NULL;
             }
-            files[i].size = 0;
-            files[i].pos = 0;
-            files[i].stat = 0;
-            files[i].name[0] = 0;
+            gd_files[i].size = 0;
+            gd_files[i].pos = 0;
+            gd_files[i].stat = 0;
+            gd_files[i].name[0] = 0;
             continue;
         }
-        if (files[i].f == NULL || strcmp(files[i].name, s.name[i]) != 0) {
+        if (gd_files[i].f == NULL || strcmp(gd_files[i].name, s.name[i]) != 0) {
             Sint32 dummy_sz = 0;
-            if (files[i].f != NULL) {
-                dc_file_close(files[i].f);
-                files[i].f = NULL;
+            if (gd_files[i].f != NULL) {
+                dc_file_close(gd_files[i].f);
+                gd_files[i].f = NULL;
             }
-            files[i].f = open_file(s.name[i], &dummy_sz);
-            snprintf(files[i].name, sizeof files[i].name, "%s", s.name[i]);
+            gd_files[i].f = open_file(s.name[i], &dummy_sz);
+            snprintf(gd_files[i].name, sizeof gd_files[i].name, "%s", s.name[i]);
         }
-        files[i].size = s.size[i];
-        files[i].pos = s.pos[i];
-        files[i].stat = s.stat[i];
+        gd_files[i].size = s.size[i];
+        gd_files[i].pos = s.pos[i];
+        gd_files[i].stat = s.stat[i];
     }
     sys_handle.stat = s.sys_stat;
 }

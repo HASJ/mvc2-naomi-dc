@@ -63,7 +63,16 @@ struct _adx_talk {
 #endif
 };
 
-static struct _adx_talk player;
+/* the game keeps the player's address, so it sits in a fixed slot (host_handles.c): taken on the game thread, by
+   ADXT_Init before the sound thread mixes it */
+static struct _adx_talk player_fallback, *player_at;
+
+static ADXT adx_player(void) {
+    if (player_at == NULL) {
+        player_at = host_handle_slot(HOST_SLOT_ADX, sizeof *player_at, &player_fallback);
+    }
+    return player_at;
+}
 
 static uint32_t be16(const uint8_t* p) {
     return (uint32_t)p[0] << 8 | p[1];
@@ -534,7 +543,7 @@ static int head_ready(ADXT p);
 #endif
 
 static void adx_mix(int16_t* buf, int n) {
-    ADXT p = &player;
+    ADXT p = adx_player();
     int i, c;
     if (p->stat != ADXT_STAT_PLAYING || p->pause) {
         return;
@@ -584,13 +593,13 @@ static void settle(ADXT p) {
 
 static void adx_mix_locked(int16_t* buf, int n) {
     ahead_report();
-    settle(&player);
+    settle(adx_player());
     FILL_LOCK();
     if (!fill.threaded) {
         adx_mix(buf, n);
     }
     FILL_UNLOCK();
-    settle(&player);
+    settle(adx_player());
 }
 
 /* the sound thread's: the music for the game's frame, with MVC2_ADX_THREAD, in place of what the game's thread
@@ -610,7 +619,7 @@ static void adx_mix_late(int16_t* buf, int n) {
 static int adx_extra(int16_t* buf, int n) {
     static Sint32 x_vol = 0;
     static int32_t x_g = 32768;
-    ADXT p = &player;
+    ADXT p = adx_player();
     int ok = 1;
     if (LightLock_TryLock(&fill.lock) != 0) {
         __atomic_fetch_add(&fill.busy, 1, __ATOMIC_RELAXED);
@@ -704,6 +713,7 @@ static int head_ready(ADXT p) {
 #endif
 
 void ADXT_Init(void) {
+    adx_player();
 #ifdef __3DS__
     static int once;
     if (!once) {
@@ -732,15 +742,15 @@ void ADXT_Init(void) {
 }
 
 void ADXT_Finish(void) {
-    halt(&player);
+    halt(adx_player());
 }
 
 ADXT ADXT_Create(Sint32 maxnch, void* work, Sint32 worksize) {
     (void)maxnch;
     (void)work;
     (void)worksize;
-    host_handle_note(&player);
-    return &player;
+    host_handle_note(adx_player());
+    return adx_player();
 }
 
 void ADXT_SetAutoRcvr(ADXT adxt, Sint32 rmode) {
@@ -883,8 +893,8 @@ size_t dc_adx_state_size(void) {
 void dc_adx_state_save(void* out) {
     DC_ADX_STATE s;
     memset(&s, 0, sizeof s);
-    s.player = player;
-    s.gd_index = dc_gd_handle_index(player.gd);
+    s.player = *adx_player();
+    s.gd_index = dc_gd_handle_index(adx_player()->gd);
     s.player.gd = NULL;
     s.g_vol = adx_g_vol;
     s.g = adx_g;
@@ -894,8 +904,8 @@ void dc_adx_state_save(void* out) {
 void dc_adx_state_load(const void* in) {
     DC_ADX_STATE s;
     memcpy(&s, in, sizeof s);
-    player = s.player;
-    player.gd = dc_gd_handle_at(s.gd_index);
+    *adx_player() = s.player;
+    adx_player()->gd = dc_gd_handle_at(s.gd_index);
     adx_g_vol = s.g_vol;
     adx_g = s.g;
 }
