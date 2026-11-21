@@ -224,6 +224,7 @@ void pl_damage( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	}
 	pl_color_set( dm_w, 1 ) ;
 	dm_w->guard_cnt = 0 ;
+	pl_hop_lock_set( dm_w->dm_at_w ) ;	/* a hit, not a guard: its owner can no longer Super Hop in this super jump */
 	combo_hit2( dm_w, at_w, hd ) ;
 	dm_w->combo_reset_flag = 0xff ;
 	dm_data_set( dm_w, at_w ) ;

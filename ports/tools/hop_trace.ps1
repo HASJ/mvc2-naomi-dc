@@ -50,6 +50,16 @@
       2 at 4910 mid-SJ -> wall    SJ cut at 298.9; wall jump rises fresh (+94.7 to 393.6, cnt=0)
       -Point 05 Strider normal+air jump into wall ('4600+250:left,4900+5:up,4910+3:up,4920+6:right'):
         491.1 (sj-seen=False, cnt=0) with or without '4926+40:down'
+  - 5-frame hold and the hit lock (Ruby Heart 13 for the hold, -Point 06 Cyclops for the lock; MVC2_PRESS counts host
+    frames, about 1.2 game frames each, so read the 'down' column of the trace for the game frames held):
+      superjump '4900+3:down,4903+5:up' then down from 4906 for +2 / +3 host frames: no hop (apex 719.3)
+      down from 4906 for +4 / +5 / +6: hop, apex 191.5 (7 frames to it; the stop starts when 'down' reaches 5)
+      Cyclops launcher and chase '4500+100:right,4610+3:down,4610+3:right,4611+3:b5,4622+4:up,4622+25:right,4630+3:b1'
+      (the b5 on 4611 is 3HK; the b1 on 4630 is j.LP, which hits at about 4636):
+        no down                         apex 542.1, cnt 0 until the hit, then 64 (HOP_LOCK)
+        '+4650+8:down' after the hit    apex 542.1, cnt stays 64: the momentum isn't stopped
+        '+4626+8:down' before the hit   apex 220.8, cnt 4..1: the stop goes ahead, no lock
+        '+4650+8:down' then a fresh superjump '4700+3:down,4703+5:up,4712+8:down': the first apex 542.1, the second hops (cnt 4..1)
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Press,

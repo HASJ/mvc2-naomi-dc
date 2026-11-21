@@ -309,6 +309,7 @@ static void pl_work_set( PLAYER_WORK *pl_w )
 	}
 	pl_w->gauge_no = 0 ;
 	pl_w->hop_cool_cnt = 0 ;
+	pl_w->hop_down_cnt = 0 ;
 	em_round_init( pl_w ) ;
 	pl_work_init( pl_w ) ;
 }
@@ -842,8 +843,8 @@ static void hop_trace( PLAYER_WORK *pl_w )
 
 	if( on < 0 ) on = host_env_on( "MVC2_HOP_TRACE" ) ;
 	if( !on || pl_w->team_no || pl_w->pl_no != 0 ) return ;
-	host_log( "HOPTRACE n=%u f=%u pl=%02x act=%d sj=%d y=%.2f sx=%.3f sy=%.3f cnt=%d cool=%d", seq ++, host_frame(), pl_w->pl_type, pl_w->act_st, pl_w->sjump_flag,
-		pl_w->pos.y - pl_w->ground_y, pl_w->spd.x, pl_w->spd.y, pl_w->hop_stop_cnt, pl_w->hop_cool_cnt ) ;
+	host_log( "HOPTRACE n=%u f=%u pl=%02x act=%d sj=%d y=%.2f sx=%.3f sy=%.3f cnt=%d cool=%d down=%d hit=%02x dx=%.1f ey=%.1f", seq ++, host_frame(), pl_w->pl_type, pl_w->act_st, pl_w->sjump_flag,
+		pl_w->pos.y - pl_w->ground_y, pl_w->spd.x, pl_w->spd.y, pl_w->hop_stop_cnt, pl_w->hop_cool_cnt, pl_w->hop_down_cnt, ( Uint8 )pl_w->hit_flag, pl_w->target_w->pos.x - pl_w->pos.x, pl_w->target_w->pos.y - pl_w->target_w->ground_y ) ;
 }
 #endif
 
@@ -913,8 +914,38 @@ void pl_jump_move( PLAYER_WORK *pl_w )
 #define HOP_COOL_FRAMES	120
 #define HOP_COOL_WAIT	0xFF
 
+/****************************************************************/
+/*			Super Hop needs down held HOP_HOLD_FRAMES frames	*/
+/*			in a row, so a quarter circle (236) or a brief		*/
+/*			tap of down never stops the rise. hop_down_cnt		*/
+/*			counts them every frame in pl_hop_cool_ck			*/
+/****************************************************************/
+#define HOP_HOLD_FRAMES	5
+#define HOP_LOCK		0x40
+
+/****************************************************************/
+/*			A hit the fighter lands in a super jump locks the	*/
+/*			hop out (HOP_LOCK in hop_stop_cnt), so down held	*/
+/*			to cancel an air attack doesn't stop the rise of	*/
+/*			a combo that follows a launcher. The lock goes		*/
+/*			with hop_stop_cnt's resets: a new rise, a landing,	*/
+/*			a hit taken, a tag-in. A press already counted		*/
+/*			when the hit lands (a stop under way, or waiting	*/
+/*			for the minimum height) is not cancelled			*/
+/****************************************************************/
+void pl_hop_lock_set( PLAYER_WORK *pl_w )
+{
+	if( pl_w->sjump_flag && !pl_w->hop_stop_cnt ) pl_w->hop_stop_cnt = HOP_LOCK ;
+}
+
 void pl_hop_cool_ck( PLAYER_WORK *pl_w )
 {
+	if( pl_w->pl_sw_new & KEY_DOWN ){
+		if( pl_w->hop_down_cnt < 0xFF ) pl_w->hop_down_cnt ++ ;
+	} else {
+		pl_w->hop_down_cnt = 0 ;
+	}
+	if( pl_w->hop_stop_cnt == HOP_LOCK && pl_w->pos.y <= pl_w->ground_y ) pl_w->hop_stop_cnt = 0 ;
 	if( pl_w->hop_cool_cnt == HOP_COOL_WAIT ){
 		if( pl_w->pos.y <= pl_w->ground_y ) pl_w->hop_cool_cnt = HOP_COOL_FRAMES ;
 	} else if( pl_w->hop_cool_cnt ){
@@ -924,13 +955,13 @@ void pl_hop_cool_ck( PLAYER_WORK *pl_w )
 
 void pl_hop_ck( PLAYER_WORK *pl_w )
 {
-	if( !pl_w->sjump_flag || pl_w->cpu_flag ) return ;
+	if( !pl_w->sjump_flag || pl_w->cpu_flag || pl_w->hop_stop_cnt == HOP_LOCK ) return ;
 	if( !( pl_w->spd.y > 0.0f ) ){
 		pl_w->hop_stop_cnt = 0 ;
 		return ;
 	}
 	if( !pl_w->hop_stop_cnt ){
-		if( pl_w->hop_cool_cnt || !( pl_w->pl_sw_new & KEY_DOWN ) ) return ;
+		if( pl_w->hop_cool_cnt || pl_w->hop_down_cnt < HOP_HOLD_FRAMES ) return ;
 		pl_w->hop_stop_cnt = HOP_PENDING ;
 	}
 	if( pl_w->hop_stop_cnt == HOP_PENDING ){
