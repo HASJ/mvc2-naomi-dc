@@ -28,6 +28,17 @@ See [docs/Ultimate Marvel vs Super Capcom 2.md](docs/Ultimate%20Marvel%20vs%20Su
 - **Menus & Quality of Life**
   - Faster boot and menu transitions, live character previews on Character Select, pick undo, direct assist-type selection, and move name labels on assist pillars.
 
+## Versions
+
+Every commit bumps the mod's version, **v0.A.B.C.D**, kept in [`VERSION`](VERSION):
+
+- **A** is the roadmap version (v0.6 is the training mode);
+- **B** counts major changes: a new system or roadmap item;
+- **C** counts minor changes: any other feature or change of behaviour;
+- **D** counts everything else: bug fixes, docs, build, refactors, tests and chores.
+
+A bump sets the numbers after it to 0, and none of them carries into the one before. `python tools/version.py bump roadmap|major|minor|fix` writes the new version; the commit's subject starts with it (`v0.6.16.5.0 feat: ...`), and `python tools/version.py tag` then tags the commit. The PC port shows the version in its window's title, writes it in `mvc2.log` and puts it in the executables' version information. The `0.x` tags without a `v` are upstream's port releases, not this numbering.
+
 ## Upstream Decompilation Base
 
 The sections below come from the upstream [gibletto/mvc2-naomi-dc](https://github.com/gibletto/mvc2-naomi-dc) project and document the original decompilation, layout, compiler toolchain, and PC/3DS ports. Note that because this fork modifies game code and data, the original retail ROM/disc SHA-1 checks apply to upstream rather than modified builds.
