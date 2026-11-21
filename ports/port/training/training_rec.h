@@ -152,6 +152,7 @@ int  trsess_rec_begin_derived(const TRSESS_POINT* from);
 /* the recording becomes the live session: its character data mounted and its folder made (a kept takeover) */
 int  trsess_live_adopt(void);
 void trsess_live_end(void);
+void trsess_clean_stale_journals(void);     /* startup: journals a crashed session left, Windows only */
 const char* trsess_live_dir(void);          /* the folder of the session being recorded, or "" */
 int  trsess_live_next_shot(char* out, size_t cap);   /* path of the screenshot the next bookmark will own */
 int  trsess_live_bookmark(const char* text);         /* keeps a bookmark at this frame and rewrites notes.md */

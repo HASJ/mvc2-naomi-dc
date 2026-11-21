@@ -1193,6 +1193,9 @@ int main(int argc, char** argv) {
         shutdown_front();
         return 1;
     }
+    if (cli_get_opt("session-seal") == NULL) {
+        trsess_clean_stale_journals();     /* what a crashed session left behind; the seal runs beside a live one */
+    }
     if (cli_has_flag("training")) {
         const HOST_PROGRAM* prog = board_program();
         if (prog == NULL || prog->training == NULL) {

@@ -29,6 +29,7 @@
 #include <string.h>
 #include <time.h>
 #ifdef _WIN32
+#include <windows.h>
 #include <direct.h>
 #define MKDIR(p) _mkdir(p)
 #define RMDIR(p) _rmdir(p)
@@ -985,6 +986,51 @@ int trsess_live_adopt(void) {
 
 int trsess_live_begin_derived(const TRSESS_POINT* from) {
     return trsess_rec_begin_derived(from) && trsess_live_adopt();
+}
+
+/* A crash in the middle of a session leaves its journal (about 23 MB a minute of fight) with no session.mvc2t beside it,
+   and a derived one may leave the temporary journal: nothing else ever removes them. A journal beside a session.mvc2t
+   stays: a seal that crashed can be run again from it (--session-seal). Another instance may be recording right now; its open journal cannot be
+   deleted on Windows (sharing violation), so a refused delete just leaves it. Runs once at startup, not in the seal. */
+void trsess_clean_stale_journals(void) {
+#ifdef _WIN32
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+    char path[400], dir[400];
+
+    if (remove(TRSESS_DERIVED_JOURNAL) == 0) {
+        host_log("training: removed stale journal %s", TRSESS_DERIVED_JOURNAL);
+    }
+    h = FindFirstFileA("replays/training/*", &fd);
+    if (h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || strcmp(fd.cFileName, ".") == 0 ||
+            strcmp(fd.cFileName, "..") == 0) {
+            continue;
+        }
+        snprintf(dir, sizeof dir, "replays/training/%s", fd.cFileName);
+        snprintf(path, sizeof path, "%s/session.mvc2t", dir);
+        if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
+            continue;       /* saved: its journal is kept for a seal */
+        }
+        snprintf(path, sizeof path, "%s/session.journal", dir);
+        if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) {
+            continue;
+        }
+        if (remove(path) == 0) {
+            host_log("training: removed stale journal %s", path);
+            RMDIR(dir);     /* fails while notes or their screenshots are there: they stay */
+        } else {
+            host_log("training: stale journal %s is in use; left it", path);
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+#else
+    /* on POSIX an open file can be unlinked, which would destroy another instance's live journal; the seal is
+       Windows-only anyway */
+#endif
 }
 
 /* writes the session into its folder and stops recording */

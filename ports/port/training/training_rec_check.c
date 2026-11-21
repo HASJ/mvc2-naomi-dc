@@ -1950,6 +1950,96 @@ static int check_lead_in(void) {
     return 1;
 }
 
+/* trsess_clean_stale_journals: what a crashed session left behind goes, what a seal may still need stays */
+#define STALE_ROOT "replays/training"
+#define STALE_DERIVED STALE_ROOT "/derived.tmp.journal"
+
+static const char* const stale_dirs[] = { STALE_ROOT "/stale_check_a", STALE_ROOT "/stale_check_b",
+                                          STALE_ROOT "/stale_check_c", STALE_ROOT "/stale_check_d",
+                                          STALE_ROOT "/stale_check_e" };
+
+static int stale_put(const char* dir, const char* name, const char* bytes) {
+    char path[300];
+    FILE* f;
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    f = fopen(path, "wb");
+    if (f == NULL) {
+        return 0;
+    }
+    fputs(bytes, f);
+    fclose(f);
+    return 1;
+}
+
+static int stale_has(const char* dir, const char* name) {
+    char path[300];
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    return path_exists(path);
+}
+
+static int stale_end(const char* why) {
+    size_t i;
+    for (i = 0; i < sizeof stale_dirs / sizeof stale_dirs[0]; i++) {
+        rm_tree(stale_dirs[i]);
+    }
+    remove(STALE_DERIVED);
+    return why == NULL ? 1 : fail("stale", why);
+}
+
+static int check_stale(void) {
+#ifdef _WIN32
+    char heldpath[300];
+    FILE* held;
+    size_t i;
+    _mkdir("replays");
+    _mkdir(STALE_ROOT);
+    for (i = 0; i < sizeof stale_dirs / sizeof stale_dirs[0]; i++) {
+        rm_tree(stale_dirs[i]);
+        if (_mkdir(stale_dirs[i]) != 0) {
+            return stale_end("could not plant a folder");
+        }
+    }
+    if (!stale_put(stale_dirs[0], "session.journal", "j") ||
+        !stale_put(stale_dirs[1], "session.journal", "j") || !stale_put(stale_dirs[1], "session.mvc2t", "s") ||
+        !stale_put(stale_dirs[4], "session.journal", "j") || !stale_put(stale_dirs[4], "notes.md", "n") ||
+        !stale_put(STALE_ROOT, "derived.tmp.journal", "d")) {
+        return stale_end("could not plant the files");
+    }
+    snprintf(heldpath, sizeof heldpath, "%s/session.journal", stale_dirs[3]);
+    held = fopen(heldpath, "wb");       /* another instance recording: its journal is open */
+    if (held == NULL) {
+        return stale_end("could not open the held journal");
+    }
+    fputs("j", held);
+    fflush(held);
+    trsess_clean_stale_journals();
+    if (!path_exists(heldpath)) {
+        fclose(held);
+        return stale_end("(d) an open journal was deleted");
+    }
+    fclose(held);
+    if (stale_has(stale_dirs[0], "session.journal") ||
+        GetFileAttributesA(stale_dirs[0]) != INVALID_FILE_ATTRIBUTES) {
+        return stale_end("(a) a lone journal or its folder was kept");
+    }
+    if (!stale_has(stale_dirs[1], "session.journal") || !stale_has(stale_dirs[1], "session.mvc2t")) {
+        return stale_end("(b) a journal beside its session was deleted");
+    }
+    if (path_exists(STALE_DERIVED)) {
+        return stale_end("(c) derived.tmp.journal was kept");
+    }
+    if (stale_has(stale_dirs[4], "session.journal") || !stale_has(stale_dirs[4], "notes.md")) {
+        return stale_end("(e) the journal stayed or notes.md went");
+    }
+    stale_end(NULL);
+    host_log("SESSION_CHECK PASS stale");
+    return 1;
+#else
+    host_log("SESSION_CHECK PASS stale (skipped: Windows only)");
+    return 1;
+#endif
+}
+
 /* the settings a canonical boot would lose (options, button config, the training menu's) are carried into the next
    session's boot, as at a team change, kept in its file, and needed to re-simulate it */
 static int check_carry(void) {
@@ -2106,6 +2196,7 @@ int trsess_run_check_cli(void) {
             { "derived", check_derived },   { "derivedlive", check_derived_live },
             { "playcopy", check_play_copy }, { "keeptake", check_keep_takeover },
             { "leadin", check_lead_in },     { "carry", check_carry },
+            { "stale", check_stale },
         };
         const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
         size_t i;
