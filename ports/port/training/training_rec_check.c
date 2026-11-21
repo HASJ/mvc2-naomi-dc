@@ -15,6 +15,7 @@
 #endif
 
 #include "training_rec.h"
+#include "training_resync.h"
 #include "training_play.h"
 #include "playback.h"
 #include "playback_marks.h"
@@ -648,7 +649,7 @@ static int check_resim(void) {
 
 
 /* a session that saves slot 1 twice, loads it after each save, and resets: the second save overwrites the first */
-static int record_overwrite(TRSESS* out) {
+static int record_overwrite(TRSESS* out, const char* journal) {
     const MVC2_TRAINING_API* api;
     TRSESS* got;
     int f;
@@ -660,6 +661,10 @@ static int record_overwrite(TRSESS* out) {
     training_clear_slots();
     rd_discard = 1;
     trsess_rec_begin(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT);
+    if (journal != NULL && !trsess_rec_journal(journal)) {
+        trsess_rec_finish(NULL);
+        return fail("resync", "the journal did not start");
+    }
     for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
         live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
     }
@@ -793,7 +798,7 @@ static int check_playback(void) {
     uint64_t want[512];
     int saves = 0;
 
-    if (!record_overwrite(&a)) {
+    if (!record_overwrite(&a, NULL)) {
         return 0;
     }
     for (i = 0; i < a.event_count; i++) {
@@ -945,9 +950,155 @@ static int check_playback(void) {
     return 1;
 }
 
+/* ---- Resync: a session that does not re-simulate is sealed with recorded states and then plays back clean ---- */
+
+#define CHECK_JOURNAL "session_check.tmp.journal"
+
+static int resync_fail(const char* why) {
+    remove(CHECK_JOURNAL);
+    return fail("resync", why);
+}
+
+/* the targets of a straight run: every 97 frames and the end */
+static uint32_t resync_targets(const TRSESS* a, uint32_t* targets, uint32_t cap) {
+    uint32_t i, n = 0;
+    for (i = 0; i < a->frame_count && n + 1u < cap; i += 97u) {
+        targets[n++] = i;
+    }
+    targets[n++] = a->frame_count;
+    return n;
+}
+
+/* opens CHECK_PATH, plays it from frame 0 to its end and keeps the hash at every target; the session stays open.
+   Returns the targets reached */
+static uint32_t resync_run(const TRSESS* a, const uint32_t* targets, uint64_t* got, uint32_t n) {
+    uint32_t ti = 0;
+    if (!trplay_open(CHECK_PATH, NULL) || !pb_seek(0) || pb_cur() != 0) {
+        return 0;
+    }
+    while (ti < n && targets[ti] == 0) {
+        got[ti++] = trsess_hash();
+    }
+    while (pb_cur() < a->frame_count && pb_step(0, 0)) {
+        while (ti < n && targets[ti] == pb_cur()) {
+            got[ti++] = trsess_hash();
+        }
+    }
+    return ti;
+}
+
+static int check_resync(void) {
+    TRSESS a, b;
+    uint32_t targets[512], n, i, x, first_check, k;
+    uint64_t want[512], got[512];
+    int sealed;
+
+    if (!record_overwrite(&a, CHECK_JOURNAL)) {
+        return resync_fail("recording failed");
+    }
+    if (!trsess_save(&a, CHECK_PATH)) {
+        trsess_free(&a);
+        return resync_fail("cannot write the session");
+    }
+    /* the session as recorded: its straight run is what every later one is compared with */
+    n = resync_targets(&a, targets, 512);
+    if (resync_run(&a, targets, want, n) != n || pb_mismatches() != 0) {
+        host_log("SESSION_CHECK resync: the unchanged session: mismatches=%u", pb_mismatches());
+        trplay_close();
+        trsess_free(&a);
+        return resync_fail("the unchanged session did not play through cleanly");
+    }
+    trplay_close();
+    /* an unchanged session needs no point: the file stays as it is (version 3, no resync) */
+    sealed = trsess_seal(CHECK_PATH, CHECK_JOURNAL);
+    if (sealed != 0) {
+        host_log("SESSION_CHECK resync: sealing the unchanged session returned %d", sealed);
+        trsess_free(&a);
+        return resync_fail("trsess_seal of an unchanged session did not return 0");
+    }
+    if (!trsess_load(&b, CHECK_PATH) || b.resync_count != 0) {
+        trsess_free(&a);
+        return resync_fail("sealing an unchanged session changed the file");
+    }
+    /* one input changed in the middle of the fight: the log no longer reproduces the recorded states */
+    x = b.lead_in + (b.frame_count - b.lead_in) / 2u;
+    b.p1[x] = JVS_LEFT | JVS_B3;
+    b.p2[x] = JVS_RIGHT | JVS_B6;
+    if (!trsess_save(&b, CHECK_PATH)) {
+        trsess_free(&b);
+        trsess_free(&a);
+        return resync_fail("cannot write the changed session");
+    }
+    for (i = 0; i < b.check_count && b.checks[i].frame <= x; i++) {
+    }
+    if (i == b.check_count) {
+        trsess_free(&b);
+        trsess_free(&a);
+        return resync_fail("no check after the changed frame");
+    }
+    first_check = b.checks[i].frame;
+    trsess_free(&b);
+    sealed = trsess_seal(CHECK_PATH, CHECK_JOURNAL);
+    if (sealed < 1) {
+        host_log("SESSION_CHECK resync: sealing the changed session (input at frame %u) returned %d", x, sealed);
+        trsess_free(&a);
+        return resync_fail("trsess_seal of a changed session found no point");
+    }
+    if (!trsess_load(&b, CHECK_PATH) || b.resync_count != (uint32_t)sealed) {
+        host_log("SESSION_CHECK resync: sealed %d points, the file holds %u", sealed, b.resync_count);
+        trsess_free(&b);
+        trsess_free(&a);
+        return resync_fail("the sealed file does not hold the points sealing returned");
+    }
+    trsess_free(&b);
+    /* plays back with no mismatch, and from the first check after the change on it is the unchanged session's state */
+    if (resync_run(&a, targets, got, n) != n || pb_mismatches() != 0 || pb_resyncs() < 1) {
+        host_log("SESSION_CHECK resync: sealed session: mismatches=%u resyncs=%u", pb_mismatches(), pb_resyncs());
+        trplay_close();
+        trsess_free(&a);
+        return resync_fail("a sealed session did not play through with a resync and no mismatch");
+    }
+    for (k = 0; k < n && targets[k] < first_check; k++) {
+    }
+    for (i = k; i < n; i++) {
+        if (got[i] != want[i]) {
+            host_log("SESSION_CHECK resync: frame %u (changed input at %u, first check after it %u)", targets[i], x,
+                     first_check);
+            trplay_close();
+            trsess_free(&a);
+            return resync_fail("after a resync the state is not the unchanged session's");
+        }
+    }
+    if (k < n && !landings_ok(targets + k, want + k, n - k)) {
+        trplay_close();
+        trsess_free(&a);
+        return resync_fail("a seek after a resync did not land on the unchanged session's state");
+    }
+    /* back before the change and through it again: it resyncs again, still no mismatch */
+    if (!pb_seek(x - 1u)) {
+        trplay_close();
+        trsess_free(&a);
+        return resync_fail("seek to before the change failed");
+    }
+    while (pb_cur() < a.frame_count && pb_step(0, 0)) {
+    }
+    if (pb_mismatches() != 0) {
+        host_log("SESSION_CHECK resync: mismatches=%u after playing through the change again", pb_mismatches());
+        trplay_close();
+        trsess_free(&a);
+        return resync_fail("playing through the change again showed a mismatch");
+    }
+    trplay_close();
+    trsess_free(&a);
+    remove(CHECK_PATH);
+    remove(CHECK_JOURNAL);
+    host_log("SESSION_CHECK PASS resync");
+    return 1;
+}
+
 /* a session recorded and opened for playback, for the cases that drive its keys */
 static int open_played(const char* name, TRSESS* a) {
-    if (!record_overwrite(a)) {
+    if (!record_overwrite(a, NULL)) {
         return 0;
     }
     if (!trsess_save(a, CHECK_PATH) || !trplay_open(CHECK_PATH, NULL)) {
@@ -1873,7 +2024,8 @@ int trsess_run_check_cli(void) {
             int (*run)(void);
         } cases[] = {
             { "archive", check_archive },   { "resim", check_resim },       { "chapters", check_idle_chapters },
-            { "notes", check_notes },       { "playback", check_playback }, { "takekeys", check_takeover_keys },
+            { "notes", check_notes },       { "playback", check_playback }, { "resync", check_resync },
+            { "takekeys", check_takeover_keys },
             { "rate", check_rate },
             { "keptslot", check_kept_slot },
             { "derived", check_derived },   { "derivedlive", check_derived_live },

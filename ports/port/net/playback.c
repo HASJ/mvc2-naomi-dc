@@ -621,6 +621,11 @@ uint32_t pb_mismatches(void) {
     return E.mismatches;
 }
 
+/* stub: the resync hook is not built yet */
+uint32_t pb_resyncs(void) {
+    return 0;
+}
+
 uint32_t pb_keyframes(void) {
     uint32_t i, n = 0;
     for (i = 0; i < E.key_count; i++) {

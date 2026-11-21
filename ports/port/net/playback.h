@@ -90,6 +90,8 @@ int  pb_seek_shown(uint32_t frame);
 uint32_t pb_events_applied(void);   /* the log's events applied so far: every one tagged <= pb_cur() */
 uint32_t pb_frame_count(void);
 uint32_t pb_mismatches(void);       /* over every step and seek */
+uint32_t pb_resyncs(void);          /* checks that did not match but were put right from a recorded state, over every step
+                                       and seek */
 uint32_t pb_keyframes(void);        /* held */
 uint32_t pb_interval(void);         /* frames between them */
 uint32_t pb_interval_for(uint32_t frames, uint32_t min_interval);

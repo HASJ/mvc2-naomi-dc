@@ -99,6 +99,13 @@ void trsess_free(TRSESS* s) {
     free(s->checks);
     free(s->chapters);
     free(s->bookmarks);
+    if (s->resync != NULL) {
+        uint32_t i;
+        for (i = 0; i < s->resync_count; i++) {
+            free(s->resync[i].comp);
+        }
+        free(s->resync);
+    }
     memset(s, 0, sizeof *s);
 }
 
