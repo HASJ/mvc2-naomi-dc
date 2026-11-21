@@ -1404,7 +1404,8 @@ int main(int argc, char** argv) {
         {
             /* the text fields take typed text (and the IME's) while one is open */
             static int text_on;
-            int want = training_note_active() || (!menu_active() && !net_ui_is_open() && vs_names_wants_text());
+            int want = training_note_active() ||
+                       (!menu_active() && (net_ui_wants_text() || (!net_ui_is_open() && vs_names_wants_text())));
             if (want != text_on) {
                 text_on = want;
                 if (want) {

@@ -16,6 +16,7 @@ void net_ui_open(void);
 int  net_ui_is_open(void);
 int  net_ui_has_hud(void);
 int  net_ui_event(const SDL_Event* e);
+int  net_ui_wants_text(void);       /* a text field is being edited: start text input */
 void net_ui_tick(void);
 
 void net_ui_draw_overlay(uint32_t* frame, int w, int h);

@@ -286,6 +286,16 @@ static void draw_str(uint32_t* buf, int w, int h, int x, int y, const char* s, u
     menu_text(buf, w, h, x, y, s, col, 1);
 }
 
+/* s in a column cells characters of the 5 by 7 font across (6 pixels each), cut between characters to fit; the x
+   after the column */
+static int draw_col(uint32_t* buf, int w, int h, int x, int y, const char* s, int cells, uint32_t col) {
+    char cut[160];
+    utf8_copy(cut, sizeof cut, s);
+    cut[menu_text_fit(cut, cells * 6, 1)] = 0;
+    draw_str(buf, w, h, x, y, cut, col);
+    return x + cells * 6;
+}
+
 /* ---- Minimal flat JSON extraction helpers ---- */
 
 static const char* skip_ws_j(const char* p) {
@@ -1564,32 +1574,50 @@ static void act_pin_pad(int pin_val) {
     }
 }
 
-static void handle_text_char(char ch) {
-    char* dst = NULL;
-    size_t cap = 0;
-    if (ui.editing_field == 1) { dst = ui.display_name; cap = sizeof ui.display_name; }
-    else if (ui.editing_field == 2) { dst = ui.server_url; cap = sizeof ui.server_url; }
-    else if (ui.editing_field == 4) { dst = ui.join_code_buf; cap = sizeof ui.join_code_buf; }
-    else if (ui.editing_field == 5) { dst = ui.filter_player; cap = sizeof ui.filter_player; }
-    else if (ui.editing_field == 7) {
+/* the text field being edited, its size, and whether it takes ASCII only (a URL, an address, a join code) */
+static char* edit_field(size_t* cap, int* ascii) {
+    *ascii = 1;
+    if (ui.editing_field == 1) { *cap = sizeof ui.display_name; *ascii = 0; return ui.display_name; }
+    if (ui.editing_field == 2) { *cap = sizeof ui.server_url; return ui.server_url; }
+    if (ui.editing_field == 4) { *cap = sizeof ui.join_code_buf; return ui.join_code_buf; }
+    if (ui.editing_field == 5) { *cap = sizeof ui.filter_player; *ascii = 0; return ui.filter_player; }
+    if (ui.editing_field == 7) {
         if (ui.tab == TAB_LOBBIES && ui.row == 7) {
-            dst = ui.p2p_host_addr;
-            cap = sizeof ui.p2p_host_addr;
-        } else {
-            dst = ui.p2p_join_buf;
-            cap = sizeof ui.p2p_join_buf;
+            *cap = sizeof ui.p2p_host_addr;
+            return ui.p2p_host_addr;
         }
+        *cap = sizeof ui.p2p_join_buf;
+        return ui.p2p_join_buf;
     }
+    return NULL;
+}
+
+int net_ui_wants_text(void) {
+    size_t cap;
+    int ascii;
+    return ui.inited && ui.open && edit_field(&cap, &ascii) != NULL;
+}
+
+/* typed text (UTF-8) onto the field: a name in any language, the rest ASCII; a join code in upper case */
+static void handle_text_input(const char* utf8) {
+    size_t cap, n;
+    int ascii;
+    char* dst = edit_field(&cap, &ascii);
     if (!dst) return;
-    {
-        size_t n = strlen(dst);
-        if (ch == '\b') {
-            if (n > 0) dst[n - 1] = 0;
-        } else if (n + 1 < cap && ch >= 32 && ch < 127) {
-            dst[n++] = ch;
-            dst[n] = 0;
+    n = strlen(dst);
+    utf8_append_typed(dst, cap, utf8, ascii);
+    if (ui.editing_field == 4) {
+        for (; dst[n] != 0; n++) {
+            if (dst[n] >= 'a' && dst[n] <= 'z') dst[n] = (char)(dst[n] - 'a' + 'A');
         }
     }
+}
+
+static void handle_text_backspace(void) {
+    size_t cap;
+    int ascii;
+    char* dst = edit_field(&cap, &ascii);
+    if (dst) utf8_pop(dst);
 }
 
 static void join_p2p_spec(const char* raw) {
@@ -1910,6 +1938,10 @@ int net_ui_event(const SDL_Event* e) {
         return 0;
     }
 
+    if (e->type == SDL_EVENT_TEXT_INPUT) {
+        if (net_ui_wants_text()) handle_text_input(e->text.text);
+        return 1;
+    }
     if (e->type == SDL_EVENT_KEY_DOWN) {
         SDL_Keycode k = key_sym(e);
         if (ui.editing_field == 3 && !e->key.repeat) {
@@ -1921,23 +1953,11 @@ int net_ui_event(const SDL_Event* e) {
             if (k == SDLK_6) { act_pin_pad(PIN_A2); return 1; }
             if (k == SDLK_BACKSPACE && ui.pin_len > 0) { ui.pin_len--; return 1; }
         }
-        if (ui.editing_field == 1 || ui.editing_field == 2 || ui.editing_field == 4 || ui.editing_field == 5 || ui.editing_field == 7) {
-            int shift = (e->key.mod & SDL_KMOD_SHIFT) != 0;
-            if (k == SDLK_BACKSPACE) { handle_text_char('\b'); return 1; }
-            if (k >= SDLK_A && k <= SDLK_Z) {
-                char base = (ui.editing_field == 7 && !shift) ? 'a' : 'A';
-                handle_text_char((char)(base + (k - SDLK_A)));
-                return 1;
-            }
-            if (k >= SDLK_0 && k <= SDLK_9) {
-                handle_text_char((ui.editing_field == 7 && shift && k == SDLK_7) ? '&' : (char)('0' + (k - SDLK_0)));
-                return 1;
-            }
-            if (k == SDLK_MINUS) { handle_text_char(shift ? '_' : '-'); return 1; }
-            if (k == SDLK_PERIOD) { handle_text_char('.'); return 1; }
-            if (k == SDLK_SLASH) { handle_text_char(shift ? '?' : '/'); return 1; }
-            if (k == SDLK_SEMICOLON) { handle_text_char(':'); return 1; }
-            if (k == SDLK_EQUALS) { handle_text_char('='); return 1; }
+        if (net_ui_wants_text()) {
+            /* a text field: the characters come as text (SDL_EVENT_TEXT_INPUT, the IME's too); the keys that
+               type them are not the menu's, so only ENTER and ESC (and F4) end the field */
+            if (k == SDLK_BACKSPACE) { handle_text_backspace(); return 1; }
+            if (k != SDLK_RETURN && k != SDLK_KP_ENTER && k != SDLK_ESCAPE) return 1;
         }
         tab_action(k == SDLK_UP, k == SDLK_DOWN, k == SDLK_LEFT, k == SDLK_RIGHT,
                    (k == SDLK_RETURN || k == SDLK_KP_ENTER) && !e->key.repeat,
@@ -2006,8 +2026,10 @@ static void draw_replay_list(uint32_t* frame, int w, int h) {
             const REPLAY_SET_ROW* set = &ui.rep_sets[top + i];
             const REPLAY_ITEM* first = &ui.rep_items[set->first];
             rep_date(set->played_at, when, sizeof when);
-            snprintf(line, sizeof line, "%s  %.14s vs %.14s  %d %s  %d-%d", when, first->p1_name, first->p2_name,
-                     set->count, set->count == 1 ? "MATCH" : "MATCHES", set->wins[0], set->wins[1]);
+            snprintf(line, sizeof line, "%s  %.*s vs %.*s  %d %s  %d-%d", when, (int)utf8_prefix(first->p1_name, 14),
+                     first->p1_name, (int)utf8_prefix(first->p2_name, 14), first->p2_name, set->count,
+                     set->count == 1 ? "MATCH" : "MATCHES", set->wins[0], set->wins[1]);
+            line[menu_text_fit(line, w - 36, 1)] = 0;
             draw_str(frame, w, h, 28, 212 + i * 16, line,
                      (ui.row == 7 && top + i == ui.rep_set_scroll) ? C_YELLOW : C_WHITE);
         }
@@ -2021,16 +2043,19 @@ static void draw_replay_list(uint32_t* frame, int w, int h) {
             int r = top + i;
             if (r == 0) {
                 rep_date(set->played_at, when, sizeof when);
-                snprintf(line, sizeof line, "< BACK TO SETS     %.14s vs %.14s  %s  %d-%d", first->p1_name,
+                snprintf(line, sizeof line, "< BACK TO SETS     %.*s vs %.*s  %s  %d-%d",
+                         (int)utf8_prefix(first->p1_name, 14), first->p1_name, (int)utf8_prefix(first->p2_name, 14),
                          first->p2_name, when, set->wins[0], set->wins[1]);
             } else {
                 const REPLAY_ITEM* it = &ui.rep_items[set->first + r - 1];
-                snprintf(line, sizeof line, "M%-2d %s %s/%s/%s %.12s vs %s %s/%s/%s %.12s (%df)", r,
+                snprintf(line, sizeof line, "M%-2d %s %s/%s/%s %.*s vs %s %s/%s/%s %.*s (%df)", r,
                          it->winner_side == 0 ? "W" : " ", fighter_code(it->p1_c[0]), fighter_code(it->p1_c[1]),
-                         fighter_code(it->p1_c[2]), it->p1_name, it->winner_side == 1 ? "W" : " ",
-                         fighter_code(it->p2_c[0]), fighter_code(it->p2_c[1]), fighter_code(it->p2_c[2]),
-                         it->p2_name, it->duration_frames - it->lead_frames);
+                         fighter_code(it->p1_c[2]), (int)utf8_prefix(it->p1_name, 12), it->p1_name,
+                         it->winner_side == 1 ? "W" : " ", fighter_code(it->p2_c[0]), fighter_code(it->p2_c[1]),
+                         fighter_code(it->p2_c[2]), (int)utf8_prefix(it->p2_name, 12), it->p2_name,
+                         it->duration_frames - it->lead_frames);
             }
+            line[menu_text_fit(line, w - 36, 1)] = 0;
             draw_str(frame, w, h, 28, 212 + i * 16, line,
                      (ui.row == 7 && r == ui.rep_scroll) ? C_YELLOW : (r == 0 ? C_CYAN : C_WHITE));
         }
@@ -2119,10 +2144,13 @@ void net_ui_draw_overlay(uint32_t* frame, int w, int h) {
             draw_str(frame, w, h, 28, 220, line, ui.row == 8 ? C_YELLOW : C_CYAN);
         }
         for (i = 0; i < ui.pub_lobby_count && i < 5; i++) {
-            snprintf(line, sizeof line, "%s  %-18s  %d/%d  FT%d", ui.pub_lobbies[i].code,
-                     ui.pub_lobbies[i].name, ui.pub_lobbies[i].player_count, ui.pub_lobbies[i].max_players,
-                     ui.pub_lobbies[i].ft_target);
+            int x;
+            snprintf(line, sizeof line, "%s  ", ui.pub_lobbies[i].code);
             draw_str(frame, w, h, 36, 244 + i * 16, line, C_GREY);
+            x = draw_col(frame, w, h, 36 + menu_text_width(line, 1), 244 + i * 16, ui.pub_lobbies[i].name, 18, C_GREY);
+            snprintf(line, sizeof line, "  %d/%d  FT%d", ui.pub_lobbies[i].player_count, ui.pub_lobbies[i].max_players,
+                     ui.pub_lobbies[i].ft_target);
+            draw_str(frame, w, h, x, 244 + i * 16, line, C_GREY);
         }
     } else if (ui.tab == TAB_LEADERBOARD) {
         draw_str(frame, w, h, 28, 72, "GLICKO-2 RANKED LEADERBOARD (ENTER/A: VIEW REPLAYS)", C_CYAN);
@@ -2132,10 +2160,14 @@ void net_ui_draw_overlay(uint32_t* frame, int w, int h) {
         for (i = 0; i < 12 && ui.lb_scroll + i < ui.lb_count; i++) {
             const LB_ITEM* it = &ui.lb_items[ui.lb_scroll + i];
             int y = 136 + i * 16;
-            snprintf(line, sizeof line, "%3d  %-14.14s  %-10s  %4.0f  %3d-%-3d  %s/%s/%s",
-                     it->rank, it->display_name, it->player_id, it->rating, it->wins, it->losses,
-                     fighter_code(it->mains[0]), fighter_code(it->mains[1]), fighter_code(it->mains[2]));
-            draw_str(frame, w, h, 28, y, line, (ui.row >= 2 && i == 0) ? C_YELLOW : C_WHITE);
+            uint32_t col = (ui.row >= 2 && i == 0) ? C_YELLOW : C_WHITE;
+            int x;
+            snprintf(line, sizeof line, "%3d  ", it->rank);
+            draw_str(frame, w, h, 28, y, line, col);
+            x = draw_col(frame, w, h, 28 + 5 * 6, y, it->display_name, 14, col);
+            snprintf(line, sizeof line, "  %-10s  %4.0f  %3d-%-3d  %s/%s/%s", it->player_id, it->rating, it->wins,
+                     it->losses, fighter_code(it->mains[0]), fighter_code(it->mains[1]), fighter_code(it->mains[2]));
+            draw_str(frame, w, h, x, y, line, col);
         }
     } else if (ui.tab == TAB_REPLAYS) {
         draw_str(frame, w, h, 28, 72, "REPLAY THEATRE & MATCH DATABASE", C_CYAN);
@@ -2355,12 +2387,15 @@ static int check_replay_sets(uint32_t* buf) {
     return 1;
 }
 
-/* names in any language: JSON in and out, and the player filter's URL */
-static int check_text(void) {
+/* names in any language: JSON in and out, the player filter's URL, typing in the fields, and the list drawn */
+static int check_text(uint32_t* buf) {
     static const char json[] =
         "{\"n\":\"Jo\\u00e3o \\ud83d\\ude00 \\u8A9E \\\"q\\\" A\\u0026B \xE8\xAA\x9E\\n\",\"lone\":\"\\ud800x\","
         "\"short\":\"ab\xE8\xAA\x9E\"}";
     char out[64], esc[64], url[64] = "?p=";
+    SDL_Event e;
+    char saved_name[sizeof ui.display_name], saved_code[sizeof ui.join_code_buf], saved_url[sizeof ui.server_url];
+    int saved_tab = ui.tab, saved_row = ui.row, ok = 1;
 
     if (!j_get_str(json, NULL, "n", out, sizeof out) ||
         strcmp(out, "Jo\xC3\xA3o \xF0\x9F\x98\x80 \xE8\xAA\x9E \"q\" A&B \xE8\xAA\x9E\n") != 0) {
@@ -2382,7 +2417,54 @@ static int check_text(void) {
         return 0;
     }
 
-    host_log("UI_SMOKE_TEST PASS text (JSON escapes and \\u in UTF-8, the filter's URL)");
+    memcpy(saved_name, ui.display_name, sizeof saved_name);
+    memcpy(saved_code, ui.join_code_buf, sizeof saved_code);
+    memcpy(saved_url, ui.server_url, sizeof saved_url);
+    ui.open = 1;
+    ui.tab = TAB_PROFILE;
+    ui.row = 1;
+    ui.editing_field = 1;
+    ui.display_name[0] = 0;
+    memset(&e, 0, sizeof e);
+    e.type = SDL_EVENT_TEXT_INPUT;
+    e.text.text = "Jos\xC3\xA9 \xE8\xAA\x9E\x01";
+    net_ui_event(&e);
+    memset(&e, 0, sizeof e);
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.key = SDLK_X;                         /* a typing key is not the menu's X */
+    ok &= net_ui_event(&e) && ui.editing_field == 1 && net_ui_wants_text();
+    ok &= strcmp(ui.display_name, "Jos\xC3\xA9 \xE8\xAA\x9E") == 0;
+    e.key.key = SDLK_BACKSPACE;
+    net_ui_event(&e);
+    ok &= strcmp(ui.display_name, "Jos\xC3\xA9 ") == 0;
+    ui.editing_field = 4;
+    ui.join_code_buf[0] = 0;
+    handle_text_input("ab1\xC3\xA9z");      /* a join code: ASCII, upper case */
+    ok &= strcmp(ui.join_code_buf, "AB1Z") == 0;
+    ui.editing_field = 2;
+    snprintf(ui.server_url, sizeof ui.server_url, "http://");
+    handle_text_input("\xC3\xA9x");
+    ok &= strcmp(ui.server_url, "http://x") == 0;
+    ui.editing_field = 0;
+    ok &= !net_ui_wants_text();
+    if (ok) {
+        /* the leaderboard's name column and the replay list, drawn with names past ASCII */
+        ui.tab = TAB_PROFILE;
+        net_ui_draw_overlay(buf, 640, 480);
+    }
+    memcpy(ui.display_name, saved_name, sizeof saved_name);
+    memcpy(ui.join_code_buf, saved_code, sizeof saved_code);
+    memcpy(ui.server_url, saved_url, sizeof saved_url);
+    ui.tab = saved_tab;
+    ui.row = saved_row;
+    ui.open = 0;
+    if (!ok) {
+        host_log("UI_SMOKE_TEST FAIL: typing in the fields (name %s, code %s, url %s)", ui.display_name,
+                 ui.join_code_buf, ui.server_url);
+        return 0;
+    }
+    host_log("UI_SMOKE_TEST PASS text (JSON escapes and \\u in UTF-8, the filter's URL, typing any language in a name, "
+             "ASCII in a code or URL)");
     return 1;
 }
 
@@ -2437,7 +2519,7 @@ int net_ui_run_smoke_test(void) {
         ui.p2p_hosting = 0;
     }
 
-    if (!check_replay_sets(scratch_buf) || !check_text()) {
+    if (!check_replay_sets(scratch_buf) || !check_text(scratch_buf)) {
         net_ui_shutdown();
         return 1;
     }
