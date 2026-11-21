@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #define TRSESS_BUILD_ID_LEN 32
+#define TRSESS_SRC_PATH_LEN 260
 #define TRSESS_CHECK_INTERVAL 60u
 
 #define TRSESS_EV_SAVE  1   /* a = slot */
@@ -54,6 +55,13 @@ typedef struct TRSESS {
     uint8_t start_mode;
     char disc_id[17];       /* the archived character data it ran on (training_archive.h), or "" */
     uint64_t dll_hash;      /* first 8 bytes of the SHA-256 of the patch's dc_game.dll, 0 for none */
+    /* a derived session starts where another session's log reached, not from the canonical boot: the source file
+       (src_path, "" for none) run up to input frame src_frame with its first src_event events applied, where
+       trsess_hash was src_hash */
+    char src_path[TRSESS_SRC_PATH_LEN];
+    uint32_t src_frame;
+    uint32_t src_event;
+    uint64_t src_hash;
     uint32_t frame_count;
     uint32_t* p1;           /* the words the game read, per frame */
     uint32_t* p2;

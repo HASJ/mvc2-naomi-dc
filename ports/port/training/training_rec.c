@@ -2,7 +2,7 @@
  * training_rec.c  .mvc2t training session file: input log, events and checksums
  *
  * Layout (little endian):
- *   0   magic "MVC2T\x01"
+ *   0   magic "MVC2T" and the version, 1 or 2
  *   6   build_id[32]
  *   38  seed u32
  *   42  timestamp_utc i64
@@ -10,7 +10,9 @@
  *   54  frame_count, event_count, check_count, p1_bytes, p2_bytes, misc_bytes (u32 each)
  *   78  chapter_count, bookmark_count (u32 each)
  *   86  disc_id[16] (no NUL), dll_hash u64
- *   110 p1, p2 and misc payloads (mvc2r_encode_payload streams)
+ *   110 version 2 only: the source of a derived session, src_path[260] (NUL-terminated, "" for none),
+ *       src_frame u32, src_event u32, src_hash u64 (276 bytes)
+ *   ..  p1, p2 and misc payloads (mvc2r_encode_payload streams)
  *   ..  events: frame u32, kind u8, a u8, b u8, 1 reserved   (8 bytes each)
  *   ..  checks: frame u32, hash u64                         (12 bytes each)
  *   ..  chapters: frame u32, kind u8, 3 reserved             (8 bytes each)
@@ -43,6 +45,7 @@
 extern void sdl_audio_step_silent(void);
 
 #define TRSESS_HEADER_BYTES 110u
+#define TRSESS_SOURCE_BYTES (TRSESS_SRC_PATH_LEN + 16u)
 #define TRSESS_MAX_CHAPTERS 100000u
 #define TRSESS_MAX_BOOKMARKS 100000u
 #define TRSESS_MAX_FRAMES   4000000u
@@ -200,7 +203,7 @@ int trsess_push_bookmark(TRSESS* s, const char* text) {
 }
 
 int trsess_save(const TRSESS* s, const char* path) {
-    uint8_t hdr[TRSESS_HEADER_BYTES];
+    uint8_t hdr[TRSESS_HEADER_BYTES + TRSESS_SOURCE_BYTES];
     uint8_t *pay1 = NULL, *pay2 = NULL, *pay3 = NULL, *rec = NULL;
     uint32_t len1 = 0, len2 = 0, len3 = 0, i;
     FILE* f;
@@ -218,7 +221,7 @@ int trsess_save(const TRSESS* s, const char* path) {
         return 0;
     }
     memset(hdr, 0, sizeof hdr);
-    memcpy(hdr, "MVC2T\x01", 6);
+    memcpy(hdr, "MVC2T\x02", 6);
     memcpy(hdr + 6, s->build_id, TRSESS_BUILD_ID_LEN);
     hdr[6 + TRSESS_BUILD_ID_LEN - 1] = 0;
     put_u32(hdr + 38, s->seed);
@@ -234,6 +237,10 @@ int trsess_save(const TRSESS* s, const char* path) {
     put_u32(hdr + 82, s->bookmark_count);
     memcpy(hdr + 86, s->disc_id, TRA_ID_LEN);
     put_u64(hdr + 102, s->dll_hash);
+    memcpy(hdr + TRSESS_HEADER_BYTES, s->src_path, TRSESS_SRC_PATH_LEN - 1u);
+    put_u32(hdr + TRSESS_HEADER_BYTES + TRSESS_SRC_PATH_LEN, s->src_frame);
+    put_u32(hdr + TRSESS_HEADER_BYTES + TRSESS_SRC_PATH_LEN + 4u, s->src_event);
+    put_u64(hdr + TRSESS_HEADER_BYTES + TRSESS_SRC_PATH_LEN + 8u, s->src_hash);
     f = fopen(path, "wb");
     if (f == NULL) {
         free(pay1);
@@ -300,8 +307,19 @@ int trsess_load(TRSESS* s, const char* path) {
     if (f == NULL) {
         return 0;
     }
-    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "MVC2T\x01", 6) != 0) {
+    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "MVC2T", 5) != 0 || hdr[5] < 1 || hdr[5] > 2) {
         goto done;
+    }
+    if (hdr[5] >= 2) {
+        uint8_t src[TRSESS_SOURCE_BYTES];
+        if (fread(src, 1, sizeof src, f) != sizeof src) {
+            goto done;
+        }
+        memcpy(s->src_path, src, TRSESS_SRC_PATH_LEN - 1u);
+        s->src_path[TRSESS_SRC_PATH_LEN - 1u] = 0;
+        s->src_frame = get_u32(src + TRSESS_SRC_PATH_LEN);
+        s->src_event = get_u32(src + TRSESS_SRC_PATH_LEN + 4u);
+        s->src_hash = get_u64(src + TRSESS_SRC_PATH_LEN + 8u);
     }
     memcpy(s->build_id, hdr + 6, TRSESS_BUILD_ID_LEN);
     s->build_id[TRSESS_BUILD_ID_LEN - 1] = 0;

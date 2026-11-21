@@ -46,6 +46,10 @@ static void build_sample(TRSESS* s) {
     s->start_mode = 1;
     snprintf(s->disc_id, sizeof s->disc_id, "%s", "0123456789abcdef");
     s->dll_hash = 0x1122334455667788ull;
+    snprintf(s->src_path, sizeof s->src_path, "%s", "replays/training/2026-11-21_120000/session.mvc2t");
+    s->src_frame = 123456u;
+    s->src_event = 42u;
+    s->src_hash = 0x8877665544332211ull;
     for (i = 0; i < 3000u; i++) {
         uint32_t a = (i / 40u) % 7u == 0 ? 0u : (i * 2654435761u);
         uint32_t b = (i % 250u) < 100u ? 0xFFFFFFFFu : (i & 0x3FFu);
@@ -80,7 +84,9 @@ static void build_sample(TRSESS* s) {
 static int same(const TRSESS* a, const TRSESS* b) {
     uint32_t i;
     if (strcmp(a->build_id, b->build_id) != 0 || a->seed != b->seed || a->timestamp_utc != b->timestamp_utc ||
-        a->start_mode != b->start_mode || strcmp(a->disc_id, b->disc_id) != 0 || a->dll_hash != b->dll_hash || a->frame_count != b->frame_count ||
+        a->start_mode != b->start_mode || strcmp(a->disc_id, b->disc_id) != 0 || a->dll_hash != b->dll_hash ||
+        strcmp(a->src_path, b->src_path) != 0 || a->src_frame != b->src_frame || a->src_event != b->src_event ||
+        a->src_hash != b->src_hash || a->frame_count != b->frame_count ||
         a->event_count != b->event_count || a->check_count != b->check_count ||
         a->chapter_count != b->chapter_count || a->bookmark_count != b->bookmark_count) {
         return 0;
@@ -115,6 +121,8 @@ static int same(const TRSESS* a, const TRSESS* b) {
     return 1;
 }
 
+static int write_bytes(const char* path, const uint8_t* buf, size_t n);
+
 static int check_roundtrip(void) {
     TRSESS a, b, empty, e2;
     trsess_init(&b);
@@ -131,6 +139,32 @@ static int check_roundtrip(void) {
         trsess_free(&a);
         trsess_free(&b);
         return fail("roundtrip", "loaded session differs");
+    }
+    trsess_free(&b);
+    /* a version 1 file (no source block) still loads, as a session with no source */
+    {
+        FILE* f = fopen(CHECK_PATH, "rb");
+        uint8_t* buf = (uint8_t*)malloc(1u << 20);
+        size_t n = f != NULL && buf != NULL ? fread(buf, 1, 1u << 20, f) : 0;
+        int ok;
+        if (f != NULL) {
+            fclose(f);
+        }
+        ok = n > 110u + 276u && buf[5] == 2;
+        if (ok) {
+            buf[5] = 1;
+            memmove(buf + 110, buf + 110 + 276, n - 110u - 276u);
+            ok = write_bytes(CHECK_PATH, buf, n - 276u) && trsess_load(&b, CHECK_PATH);
+        }
+        free(buf);
+        a.src_path[0] = 0;
+        a.src_frame = a.src_event = 0;
+        a.src_hash = 0;
+        if (!ok || !same(&a, &b)) {
+            trsess_free(&a);
+            trsess_free(&b);
+            return fail("roundtrip", "a version 1 file does not load as one with no source");
+        }
     }
     trsess_free(&a);
     trsess_free(&b);
