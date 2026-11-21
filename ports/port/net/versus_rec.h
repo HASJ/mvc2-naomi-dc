@@ -1,12 +1,14 @@
 /*
  * versus_rec.h  Recording of local versus matches started from the game's own menu (Dreamcast)
  *
- * A replay has to start from the canonical boot to play back exactly. When a versus match reaches the character
- * select and nothing is recording, the port boots canonically into the same versus select and records from there;
- * the player sees a short pause on the select screen. Each match is its own .mvc2r (in the replays folder, named
- * local_<date_time>.mvc2r): the file ends when the game is back at the select, or leaves versus, and the next select
- * starts the next file. Netplay, replays, session playback and training are left alone. Off in headless test runs
- * unless MVC2_RECORD_LOCAL=1, since the reboot would change a scripted run's flow.
+ * A replay has to start from the canonical boot to play back exactly. At a session's first versus select, when
+ * nothing records, the port boots canonically once into the same versus select (a short pause on the select screen)
+ * and keeps the state from just before the match's start; each later match of the session loads it and starts from
+ * there with no boot. The game's carried state (the options, each side's record, a pending rematch) is read before
+ * the start, given back after it and kept in the file. Each match is its own .mvc2r (in the replays folder, named
+ * local_<date_time>.mvc2r): the file ends when the game is back at the select or leaves versus. Leaving the game's
+ * task (QUIT, another mode) ends the session. Netplay, replays, session playback and training are left alone. Off in
+ * headless test runs unless MVC2_RECORD_LOCAL=1, since the boot would change a scripted run's flow.
  */
 
 #ifndef VERSUS_REC_H

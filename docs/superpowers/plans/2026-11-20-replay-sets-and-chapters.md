@@ -94,9 +94,30 @@ Asked for on 2026-11-20. Decisions the author made:
 - Checked headless from the real menu (Start, Right to VS MODE, Start, the select): the recording starts at the VS
   select, a 10,871-frame match that times out is saved and re-simulates with no mismatch, and the next select starts
   the next file. `--versus-rec-check` does the same from a versus select reached without the canonical boot.
-- Cost: each match starts from a fresh boot, so VS MODE's win and lose counts on its first screen show 0 every match,
-  and there is a short pause at each select. Off in test runs unless `MVC2_RECORD_LOCAL=1` (the reboot would change a
-  scripted run's flow). Dreamcast only: the arcade program has no match bridge.
+- Superseded on 2026-11-21 (below): each match no longer boots, and the counts carry.
+- Off in test runs unless `MVC2_RECORD_LOCAL=1` (the boot would change a scripted run's flow). Dreamcast only: the
+  arcade program has no match bridge.
+
+## One boot per versus session, the carried state, and the prompt (2026-11-21)
+
+- The author found the boot at every match a waste of time. Now the first versus select of a session boots
+  canonically once, and the state just before the match's start (`replay_boot_canonical_ready`) is kept as a
+  snapshot; each later match loads it and starts from there (`replay_canonical_start`), which takes no time.
+  `savestate_load` had to restore `.data`, `.bss` and the sound RAM when no save had happened since the pools were
+  reset (it skipped them).
+- The carried state (`MVC2_MATCH_API.get_carry/set_carry`, a "MVC2RCS1" section in the replay): `option_w`, each
+  side's `vs_record`, `win_cnt` and `win_max`, and a pending rematch. Read from the game before the start, given back
+  right after it, in recording and in playback alike.
+- After a versus fight each player answers a prompt above their gauge (`src/vs_menu.c`, game code, so a recording
+  plays it back): both REMATCH gives the last select's teams, assists, colours, handicaps and stage back at the
+  select's first step; one REMATCH locks that side's characters and colours in the select, where it picks assists
+  only; QUIT from either goes to the mode menu (`game_end`). The recorder ends the session when the game leaves its
+  task, and turns the canonical clock and unlocks off; the memory card stays locked (the boot read no card).
+- `--versus-rec-check`: three matches with one boot (both rematch, then P1 character select with P2 rematch, then P1
+  quit), the round time and record carried into every file, 3 KO chapters each, each file re-simulates with no
+  mismatch, the rematch has the same teams and stage, and P2's locked team holds against inputs that change it when
+  unlocked. Checked in screenshots from the real menu: the prompts, the rematch's VS screen and fight ("WINS 1"
+  carried), and the select with P2's kept team waiting on its assist.
 
 ## Stage C: one file per match (to design with the author)
 

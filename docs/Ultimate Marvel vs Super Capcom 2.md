@@ -157,8 +157,12 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [] Derived sessions: a slot loaded from outside the session starts a new session that records its source
 - [/] Replays
   - [x] Dated, and grouped into sets in the replay list (the same two players, less than 30 minutes between matches)
-  - [x] A chapter at each match's start and a subchapter at each KO, recorded in the file (no real KO seen in a test yet)
-  - [x] Local versus from the menu is recorded, one file per match (Dreamcast)
+  - [x] A chapter at each match's start and a subchapter at each KO, recorded in the file
+  - [x] Local versus from the menu is recorded, one file per match (Dreamcast), with one boot per versus session
+    - [x] The options and each side's WIN/LOSE/DRAW record carry into every match and its file
+    - [] The memory card is off after a recorded versus session until the game is started again
+  - [x] After a console versus fight, each player answers REMATCH, CHARACTER SELECT or QUIT above their gauge
+    - Both REMATCH: same teams and stage, no select; one REMATCH: that side keeps its team and picks assists only
   - [x] Replays and sessions check the game's own state, the same on any build of the exe
   - [] Netplay: one file per match (both peers reboot after each match)
 - [] Recordings
