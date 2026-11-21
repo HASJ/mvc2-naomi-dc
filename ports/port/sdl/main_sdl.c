@@ -32,6 +32,7 @@
 #include "net_ui.h"
 #include "savestate.h"
 #include "training.h"
+#include "training_displays.h"
 #include "training_rec.h"
 #include "training_play.h"
 #include "versus_rec.h"
@@ -268,15 +269,41 @@ static void screenshot_buf(const uint32_t* custom_buf) {
     save_bmp(name, frame, RD_WIDTH, RD_HEIGHT);
 }
 
+static void draw_hud_layers(uint32_t* buf) {
+    training_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
+    trplay_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
+    vs_names_draw(buf, RD_WIDTH, RD_HEIGHT);
+    training_displays_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
+}
+
 /* the HUDs are their own layer over the picture: a shot taken under one gets them drawn in */
 static void screenshot(void) {
     static uint32_t with_hud[RD_WIDTH * RD_HEIGHT];
-    if (shot_due() && (training_has_hud() || trplay_has_hud() || vs_names_has_hud())) {
+    int want_hud = training_has_hud() || trplay_has_hud() || vs_names_has_hud() || training_displays_has_hud();
+    if (shot_due() && want_hud) {
+#ifdef MVC2_SDL3
+        if (gpu && getenv("MVC2_SHOTVIEW") != NULL) {
+            static uint32_t hud_only[RD_WIDTH * RD_HEIGHT];
+            int w, h;
+            uint32_t* big;
+            char name[32];
+            memset(hud_only, 0, sizeof hud_only);
+            draw_hud_layers(hud_only);
+            rd_gpu_frame_size(&w, &h);
+            big = malloc((size_t)w * h * 4);
+            if (big != NULL && rd_gpu_read_view(big)) {
+                training_displays_draw_view_argb(big, w, h, hud_only, RD_WIDTH, RD_HEIGHT);
+                snprintf(name, sizeof name, "shot_%u.bmp", presented);
+                save_bmp(name, big, w, h);
+            }
+            free(big);
+            return;
+        }
+#endif
         read_frame();
         memcpy(with_hud, frame, sizeof with_hud);
-        training_draw_hud(with_hud, RD_WIDTH, RD_HEIGHT);
-        trplay_draw_hud(with_hud, RD_WIDTH, RD_HEIGHT);
-        vs_names_draw(with_hud, RD_WIDTH, RD_HEIGHT);
+        training_displays_draw_boxes_argb(with_hud, RD_WIDTH, RD_HEIGHT);
+        draw_hud_layers(with_hud);
         screenshot_buf(with_hud);
         return;
     }
@@ -540,8 +567,11 @@ static void show(SDL_Texture* t) {
     SDL_RenderTexture(renderer, t, NULL, NULL);
     {
         int net_hud = net_ui_has_hud() && !net_ui_is_open();
-        int tr_hud = (training_has_hud() || trplay_has_hud() || vs_names_has_hud()) && !menu_active() &&
-                     !net_ui_is_open();
+        int tr_hud = (training_has_hud() || trplay_has_hud() || vs_names_has_hud() || training_displays_has_hud()) &&
+                     !menu_active() && !net_ui_is_open();
+        if (!menu_active() && !net_ui_is_open()) {
+            training_displays_draw_boxes_sdl(renderer, gpu && view_aspect == RD_ASPECT_16_9);
+        }
         if (net_hud || tr_hud) {
             if (hud_tex == NULL) {
                 hud_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, RD_WIDTH, RD_HEIGHT);
@@ -558,9 +588,7 @@ static void show(SDL_Texture* t) {
                     net_ui_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
                 }
                 if (tr_hud) {
-                    training_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
-                    trplay_draw_hud(hud_buf, RD_WIDTH, RD_HEIGHT);
-                    vs_names_draw(hud_buf, RD_WIDTH, RD_HEIGHT);
+                    draw_hud_layers(hud_buf);
                 }
                 SDL_UpdateTexture(hud_tex, NULL, hud_buf, RD_WIDTH * 4);
 #ifdef MVC2_SDL3
@@ -601,6 +629,7 @@ void host_present(void) {
     }
     rd_begin_frame();
     presented++;
+    training_displays_tick();
     screenshot();
     if (!gpu) {
         SDL_UpdateTexture(screen, NULL, frame, RD_WIDTH * 4);
@@ -867,6 +896,8 @@ static int open_window(void) {
         }
     }
 #endif
+    training_displays_set_persist(keep_settings);
+    training_displays_init();
     return i;
 }
 
@@ -967,10 +998,16 @@ static void present_still(void) {
         read_frame();
         memcpy(shown, frame, sizeof shown);
     }
-    training_draw_hud(shown, RD_WIDTH, RD_HEIGHT);
-    trplay_draw_hud(shown, RD_WIDTH, RD_HEIGHT);
     presented++;
-    screenshot_buf(shown);
+    if (still == NULL) {
+        screenshot();
+    } else if (shot_due()) {
+        static uint32_t shot_buf[RD_WIDTH * RD_HEIGHT];
+        memcpy(shot_buf, still, sizeof shot_buf);
+        training_displays_draw_boxes_argb(shot_buf, RD_WIDTH, RD_HEIGHT);
+        draw_hud_layers(shot_buf);
+        screenshot_buf(shot_buf);
+    }
     SDL_UpdateTexture(screen, NULL, shown, RD_WIDTH * 4);
     show(screen);
 }
@@ -1249,6 +1286,12 @@ int main(int argc, char** argv) {
         shutdown_front();
         return test_rc;
     }
+    if (cli_has_flag("display-check")) {
+        int test_rc = training_displays_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
     if (cli_has_flag("replay-store-check")) {
         int test_rc = replay_store_run_check_cli();
         uri_ipc_listen_stop();
@@ -1383,6 +1426,10 @@ int main(int argc, char** argv) {
                     continue;
                 }
             }
+            if (!menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
+                training_displays_key(key_scancode(&e), key_ctrl(&e), e.key.repeat)) {
+                continue;
+            }
             if (trplay_active() && !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
                 (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD || key_scancode(&e) == SDL_SCANCODE_COMMA ||
                  key_scancode(&e) == SDL_SCANCODE_UP || key_scancode(&e) == SDL_SCANCODE_DOWN) &&
@@ -1485,15 +1532,19 @@ int main(int argc, char** argv) {
                 replay_session_step_frame(net_pack_input(input.player[0]), net_pack_input(input.player[1]));
                 if (!pb_ran()) {
                     present_still();        /* paused, or a slow tick: the frame again, at the display's pace */
-                } else if (!host_is_headless() && !pb_sound_done()) {
-                    sdl_audio_frame();
+                } else {
+                    if (!host_is_headless() && !pb_sound_done()) {
+                        sdl_audio_frame();
+                    }
                 }
             } else if (trplay_active()) {
                 pb_hold_pad(input.player[0] | input.player[1]);     /* Left or Right held: rewind or forward */
                 if (!pb_step(input.player[0], input.player[1])) {
                     present_still();
-                } else if (!host_is_headless() && !pb_sound_done()) {
-                    sdl_audio_frame();      /* at another rate or in a rewind the step ran the sound silently */
+                } else {
+                    if (!host_is_headless() && !pb_sound_done()) {
+                        sdl_audio_frame();      /* at another rate or in a rewind the step ran the sound silently */
+                    }
                 }
             } else {
                 training_run_pending_reset();

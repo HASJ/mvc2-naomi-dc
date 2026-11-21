@@ -11,6 +11,7 @@
 #include "rd.h"
 #include "input_sdl.h"
 #include "menu_sdl.h"
+#include "training_displays.h"
 #include "utf8.h"
 #include "unifont.h"
 
@@ -53,7 +54,7 @@ static const struct {
     { '~', { 0x00, 0x00, 0x0C, 0x15, 0x06, 0x00, 0x00 } }, { '$', { 0x04, 0x0F, 0x14, 0x0E, 0x05, 0x1E, 0x04 } },
 };
 
-enum { SCALE = 2, CW = 6 * SCALE, CH = 15, LEFT = 32, TOP = 6 };
+enum { SCALE = 2, CW = 6 * SCALE, CH = 14, LEFT = 32, TOP = 6 };
 
 #define WHITE 0xFFFFFFFFu
 #define YELLOW 0xFFFFE040u
@@ -384,6 +385,7 @@ static const char* const labels[ACTIONS] = {
 
 enum {
     ROW_EXTRAS = ACTIONS,
+    ROW_DISPLAYS,
     ROW_RENDERER,
     ROW_PICTURE,
     ROW_SPRITES,
@@ -396,6 +398,16 @@ enum {
     ROW_DEFAULTS,
     ROW_DONE,
     ROWS
+};
+
+enum {
+    DISP_ROW_BOXES = 0,
+    DISP_ROW_METER,
+    DISP_ROW_INPUTS,
+    DISP_ROW_READOUTS,
+    DISP_ROW_DEFAULTS,
+    DISP_ROW_BACK,
+    DISP_ROWS
 };
 
 enum {
@@ -638,6 +650,25 @@ void menu_draw(uint32_t* frame, int w, int h) {
     for (i = 0; i < w * h; i++) {
         frame[i] = 0xFF000000u | ((frame[i] >> 2) & 0x3F3F3Fu);
     }
+    if (page == 2) {
+        static const char* const hints[TD_COUNT] = {
+            "F12 / CTRL+1", "CTRL+2", "CTRL+3", "CTRL+4"
+        };
+        draw_text(0, 0, "TRAINING DISPLAYS", WHITE);
+        draw_text(0, 1, "WORK IN TRAINING MODE AND REPLAYS", GREY);
+        for (a = 0; a < TD_COUNT; a++) {
+            uint32_t color = a == row ? YELLOW : WHITE;
+            int on = training_displays_get((TD_FLAG)a);
+            draw_text(0, row_line(a), training_displays_label((TD_FLAG)a), color);
+            draw_text(20, row_line(a), on ? "< ON  >" : "< OFF >", color);
+            draw_text(30, row_line(a), hints[a], GREY);
+        }
+        draw_text(0, row_line(DISP_ROW_DEFAULTS), "SET TO DEFAULT", row == DISP_ROW_DEFAULTS ? YELLOW : WHITE);
+        draw_text(0, row_line(DISP_ROW_BACK), "BACK", row == DISP_ROW_BACK ? YELLOW : WHITE);
+        draw_text(0, row_line(DISP_ROWS) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT/ENTER TOGGLE", GREY);
+        draw_text(0, row_line(DISP_ROWS) + 2, "DEL/X OFF   ESC/B BACK", GREY);
+        return;
+    }
     if (page == 1) {
         snprintf(line, sizeof line, "EXTRA BUTTONS   PLAYER %d", player + 1);
         draw_text(0, 0, line, WHITE);
@@ -670,6 +701,10 @@ void menu_draw(uint32_t* frame, int w, int h) {
         uint32_t color = a == row ? YELLOW : WHITE;
         if (a == ROW_EXTRAS) {
             draw_text(0, row_line(a), "EXTRA BUTTONS >", color);
+            continue;
+        }
+        if (a == ROW_DISPLAYS) {
+            draw_text(0, row_line(a), "TRAINING DISPLAYS >", color);
             continue;
         }
         if (a == ROW_DEFAULTS) {
@@ -721,6 +756,25 @@ static void take(const BINDING* b) {
 
 static void act(int up, int down, int left, int right, int enter, int reset, int back) {
     int a;
+    if (page == 2) {
+        if (up) {
+            row = (row + DISP_ROWS - 1) % DISP_ROWS;
+        } else if (down) {
+            row = (row + 1) % DISP_ROWS;
+        } else if ((left || right || enter) && row < TD_COUNT) {
+            training_displays_toggle((TD_FLAG)row);
+        } else if (reset && row < TD_COUNT) {
+            training_displays_set((TD_FLAG)row, 0);
+        } else if (enter && row == DISP_ROW_DEFAULTS) {
+            for (a = 0; a < TD_COUNT; a++) {
+                training_displays_set((TD_FLAG)a, 0);
+            }
+        } else if (back || (enter && row == DISP_ROW_BACK)) {
+            page = 0;
+            row = ROW_DISPLAYS;
+        }
+        return;
+    }
     if (page == 1) {
         if (up) {
             row = (row + EXTRA_ROWS - 1) % EXTRA_ROWS;
@@ -774,6 +828,10 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         page = 1;
         row = 0;
         waiting = 0;
+    } else if (enter && row == ROW_DISPLAYS) {
+        page = 2;
+        row = 0;
+        waiting = 0;
     } else if (enter && row == ROW_DONE) {
         close_menu();
     } else if (enter && row == ROW_DEFAULTS) {
@@ -804,7 +862,7 @@ void menu_test_render(int p, int pl, uint32_t* argb) {
 }
 
 int menu_test_bottom(int p) {
-    int last = p == 0 ? row_line(ROWS) + 2 : row_line(EXTRA_ROWS) + 2;
+    int last = p == 0 ? row_line(ROWS) + 2 : (p == 2 ? row_line(DISP_ROWS) + 2 : row_line(EXTRA_ROWS) + 2);
     return TOP + last * CH + 7 * SCALE;
 }
 

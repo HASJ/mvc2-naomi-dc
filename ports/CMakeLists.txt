@@ -572,6 +572,9 @@ function(mvc2_executable TARGET)
             ${PORT}/sys/patch_dll.c
             ${PORT}/training/training.c
             ${PORT}/training/training_check.c
+            ${PORT}/training/frame_meter.c
+            ${PORT}/training/input_display.c
+            ${PORT}/training/training_displays.c
             ${PORT}/training/training_rec.c
             ${PORT}/training/training_play.c
             ${PORT}/training/training_archive.c

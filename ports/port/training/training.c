@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "training.h"
+#include "training_displays.h"
 #include "training_rec.h"
 #include "ggpo_glue.h"
 #include "menu_sdl.h"
@@ -736,15 +737,17 @@ void training_inject_keys(unsigned display_tick) {
         char name[32];
         if (sscanf(p, "%u:%31[^,]", &at, name) == 2 && display_tick == at) {
             size_t i;
-            for (i = 0; i < sizeof map / sizeof map[0]; i++) {
-                if (strcmp(name, map[i].name) == 0) {
-                    training_key(map[i].scancode, map[i].bits);
-                    if (map[i].scancode == SDL_SCANCODE_F6 && tr_note_active) {
-                        const char* text = getenv("MVC2_TRAINING_NOTE");
-                        training_note_text(text != NULL ? text : "");
-                        tr_note_commit_pending = 1;
+            if (!training_displays_action(name)) {
+                for (i = 0; i < sizeof map / sizeof map[0]; i++) {
+                    if (strcmp(name, map[i].name) == 0) {
+                        training_key(map[i].scancode, map[i].bits);
+                        if (map[i].scancode == SDL_SCANCODE_F6 && tr_note_active) {
+                            const char* text = getenv("MVC2_TRAINING_NOTE");
+                            training_note_text(text != NULL ? text : "");
+                            tr_note_commit_pending = 1;
+                        }
+                        break;
                     }
-                    break;
                 }
             }
         }

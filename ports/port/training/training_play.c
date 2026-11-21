@@ -16,6 +16,7 @@
 #include "training_play.h"
 #include "training_rec.h"
 #include "training.h"
+#include "training_displays.h"
 #include "training_archive.h"
 #include "playback.h"
 #include "playback_marks.h"
@@ -426,10 +427,12 @@ void trplay_inject_keys(unsigned display_tick) {
         char name[32];
         if (sscanf(p, "%u:%31[^,]", &at, name) == 2 && display_tick == at) {
             size_t i;
-            for (i = 0; i < sizeof map / sizeof map[0]; i++) {
-                if (strcmp(name, map[i].name) == 0) {
-                    trplay_key(map[i].scancode);
-                    break;
+            if (!training_displays_action(name)) {
+                for (i = 0; i < sizeof map / sizeof map[0]; i++) {
+                    if (strcmp(name, map[i].name) == 0) {
+                        trplay_key(map[i].scancode);
+                        break;
+                    }
                 }
             }
         }
