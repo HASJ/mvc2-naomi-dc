@@ -7,8 +7,10 @@
  * there with no boot. The game's carried state (the options, each side's record, a pending rematch) is read before
  * the start, given back after it and kept in the file. Each match is its own .mvc2r (in the replays folder, named
  * local_<date_time>.mvc2r): the file ends when the game is back at the select or leaves versus. Leaving the game's
- * task (QUIT, another mode) ends the session. Netplay, replays, session playback and training are left alone. Off in
- * headless test runs unless MVC2_RECORD_LOCAL=1, since the boot would change a scripted run's flow.
+ * task (QUIT, another mode) ends the session, and the game starts again normally to the mode menu (the memory card,
+ * clock and unlocks back). Training entered from the menu records a session the same way as --training, which ends,
+ * with the same normal start, when the game leaves training. Netplay, replays and session playback are left alone.
+ * Off in headless test runs unless MVC2_RECORD_LOCAL=1, since the boot would change a scripted run's flow.
  */
 
 #ifndef VERSUS_REC_H

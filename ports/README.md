@@ -133,7 +133,9 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   second. A jump lands after the load or reset that opened the chapter. F5 or F6 takes over P1 or P2 from the position
   shown (the pads, 32-bit as the game reads them, replace that side; the other side keeps playing the log, whose events
   and checks stop applying); F7 goes back to where the takeover began, and F5 or F6 again, or a seek, leaves it and
-  returns there. Only `--training` sessions are recorded: a training session entered from the game's own menu is not.
+  returns there. A `--training` launch records a session, and so does training entered from the game's own menu (a
+  canonical boot into training at its select, Dreamcast); leaving training saves the session and starts the game
+  normally to the mode menu.
   The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `left`, `right`, `up`, `down`, `enter`,
   `prev`, `next`, `take1`, `take2`, `takereset`);
 - a local versus match (Dreamcast, VS MODE from the game's menu) is recorded to `replays/local_<date_time>.mvc2r`,
@@ -141,8 +143,10 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   short pause) and keeps that state; each later match starts from it with no boot. The options (round time, speed,
   button config), each side's WIN/LOSE/DRAW record and a pending rematch are carried into every match and kept in its
   file. The file ends when the game is back at the select (after the prompt) or leaves versus, and a select with no
-  fight keeps nothing. After the session the clock and the unlocks are the normal ones again; the memory card stays
-  off until the game is started again (the canonical boot read no card, so it must not save over one). Off in test
+  fight keeps nothing. When the session leaves for the menus (QUIT, the reset keys), the game starts again normally,
+  unseen, to the mode menu, so the memory card, the clock, the unlocks and saving are back; START is pressed for it
+  only at the title and on the card screens that go on without saving (no card, card full), and a card that asks to
+  make a file stops there for the player. Off in test
   runs unless `MVC2_RECORD_LOCAL=1`; `--versus-rec-check` is its self-test. Replays and
   training sessions are checked with the game's own state (RAM, `.data`, `.bss`), so they check the same on any build
   of the exe;

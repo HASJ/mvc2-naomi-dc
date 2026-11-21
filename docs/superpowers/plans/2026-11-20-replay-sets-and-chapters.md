@@ -118,6 +118,13 @@ Asked for on 2026-11-20. Decisions the author made:
   select's first step; one REMATCH locks that side's characters and colours in the select, where it picks assists
   only; QUIT from either goes to the mode menu (`game_end`). The recorder ends the session when the game leaves its
   task, and turns the canonical clock and unlocks off; the memory card stays locked (the boot read no card).
+- Changed the same day at the author's request: leaving the session for the menus starts the game normally to the
+  mode menu (`replay_boot_normal_menu`), unseen, about 120 frames: the card, clock, unlocks and saving come back.
+  START is pressed only at the title and on the start-up card screens "no card" and "card full" (both go on without
+  saving); a card with room and no file asks to make one, so the boot stops there for the player. Re-entering versus
+  boots canonically again, and training from the menu records a session. `--versus-rec-check` checks both: QUIT ends
+  at the mode menu with the card unlocked and canonical off, and training entered after it records and saves a
+  session, which the reset keys end with another normal start.
 - `--versus-rec-check`: three matches with one boot (both rematch, then P1 character select with P2 rematch, then P1
   quit), the round time and record carried into every file, 3 KO chapters each, each file re-simulates with no
   mismatch, the rematch has the same teams and stage, and P2's locked team holds against inputs that change it when

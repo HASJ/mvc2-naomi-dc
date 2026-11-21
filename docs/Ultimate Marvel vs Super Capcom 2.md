@@ -153,18 +153,20 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Build archive: old sessions play back on the build that recorded them (the signed patch for its id, and its character data kept in `archive/`)
   - [x] Playback: `--play-session FILE` opens a session with a list of its chapters and notes to jump to (Up/Down, Enter, PageUp/PageDown), pause, frame step and one-second seeks; a session that does not re-simulate is refused
   - [x] Takeover in a played session (F5/F6 take P1/P2, F7 back to where it began), like the replay session's
-  - [x] Only `--training` is recorded; training entered from the game's own menu is not (decided 2026-11-20)
+  - [x] `--training` and training entered from the game's own menu are both recorded (changed 2026-11-21)
   - [] Derived sessions: a slot loaded from outside the session starts a new session that records its source
 - [/] Replays
   - [x] Dated, and grouped into sets in the replay list (the same two players, less than 30 minutes between matches)
   - [x] A chapter at each match's start and a subchapter at each KO, recorded in the file
   - [x] Local versus from the menu is recorded, one file per match (Dreamcast), with one boot per versus session
     - [x] The options and each side's WIN/LOSE/DRAW record carry into every match and its file
-    - [] The memory card is off after a recorded versus session until the game is started again
+    - [x] Leaving a recorded session starts the game normally to the mode menu: card, clock, unlocks and saving back
   - [x] After a console versus fight, each player answers REMATCH, CHARACTER SELECT or QUIT above their gauge
     - Both REMATCH: same teams and stage, no select; one REMATCH: that side keeps its team and picks assists only
   - [x] SELECT at the local versus select enters a player's name or player ID, kept in the local replays
-  - [] Synced replays: a local replay's player ID that exists on the server is assigned to that account
+  - [-] Synced replays: a local replay's player ID that exists on the server is assigned to that account
+    - Deferred 2026-11-21: uploads have no sign-in, so anyone could attach replays to anyone's ID, and waiting for
+      the owner to confirm could leave a replay never saved. To be decided later
   - [x] Replays and sessions check the game's own state, the same on any build of the exe
   - [] Netplay: one file per match (both peers reboot after each match)
 - [] Recordings
