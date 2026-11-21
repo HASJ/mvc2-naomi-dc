@@ -738,7 +738,7 @@ static void sel_in_init( void )
 	stage_decide() ;
 #ifdef TARGET_DC
 	/* a versus rematch: the last select's teams and stage, and straight out (vs_menu.c, a mod addition) */
-	if( Sys->home_mode == HOME_VERSUS ) vs_rematch_take() ;
+	if( Sys->home_mode == HOME_VERSUS && !vs_rematch_take() ) vs_rematch_lock_start() ;
 #endif
 }
 
@@ -831,7 +831,12 @@ static int sel_stage_move( PLAYER_WORK *pl_w )
 		if( sel_sw_on[pl_w->pl_index] & KEY_UP ) sel_w.stage_cur = ( sel_w.stage_cur + max - 1 ) % max ;
 		if( sel_sw_on[pl_w->pl_index] & KEY_DOWN ) sel_w.stage_cur = ( sel_w.stage_cur + max + 1 ) % max ;
 	}
-	if( sel_sw_on[pl_w->pl_index] & ( KEY_LEFT | KEY_RIGHT ) ){
+	if( ( sel_sw_on[pl_w->pl_index] & ( KEY_LEFT | KEY_RIGHT ) )
+#ifdef TARGET_DC
+		/* a side that answered REMATCH keeps its handicap (vs_menu.c) */
+		&& !( Sys->home_mode == HOME_VERSUS && vs_rematch_locked( pl_w->pl_index ) )
+#endif
+	){
 		na_req( 4 ) ;
 		if( sel_sw_on[pl_w->pl_index] & KEY_LEFT ) pl_w->handicap = ( pl_w->handicap + 5 - 1 ) % 5 ;
 		if( sel_sw_on[pl_w->pl_index] & KEY_RIGHT ) pl_w->handicap = ( pl_w->handicap + 5 + 1 ) % 5 ;

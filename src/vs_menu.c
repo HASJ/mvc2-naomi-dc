@@ -88,6 +88,20 @@ int vs_rematch_member( PLAYER_WORK *w, int side, int member )
 	return 1 ;
 }
 
+int vs_rematch_locked( int side )
+{
+	return vs_rematch.kept && vs_rematch.lock[side & 1] ;
+}
+
+void vs_rematch_lock_start( void )
+{
+	int side ;
+
+	for( side = 0 ; side < 2 ; side ++ ){
+		if( vs_rematch_locked( side ) ) pl_work[side].handicap = vs_rematch.handicap[side] ;
+	}
+}
+
 /* and its colour, given back after the pick has set one from the button */
 void vs_rematch_member_color( PLAYER_WORK *w, int side, int member )
 {
