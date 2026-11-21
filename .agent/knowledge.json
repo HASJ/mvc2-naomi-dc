@@ -370,7 +370,7 @@
       "sources": [
         {
           "path": "ports/port/sdl/menu_sdl.c",
-          "sha256": "06f9d8e8f3ee69013e703da65b68e4da3dd7191d809f644de15bff6ee5aa579b"
+          "sha256": "3087c0e9a4a1a16fc82dc7ca24a62fff3159182f8595e51db5dac759f0299a6c"
         },
         {
           "path": "ports/port/tools/gen_unifont.py",
@@ -385,7 +385,7 @@
           "sha256": "330bec1764fba9c2e70142d7890eaba453c715e374aa31825956d9e4c786634e"
         }
       ],
-      "verified_at": "2026-11-21T14:08:50Z"
+      "verified_at": "2026-11-21T14:10:55Z"
     }
   ]
 }
