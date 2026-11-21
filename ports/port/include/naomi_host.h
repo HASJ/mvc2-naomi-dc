@@ -96,8 +96,18 @@ void board_stop(void);              /* the game and what it holds let go, RAM cl
 const HOST_PROGRAM* board_program(void);
 struct coro* board_game_coro(void);
 int naomi_ram_has_write_watch(void);
-int naomi_ram_get_dirty_pages(void** out_pages, unsigned long* inout_count);
-void naomi_ram_reset_write_watch(void);
+/* Which RAM pages were written, for each consumer on its own (the OS record is global, so each has a bitmap). The
+   savestates are enabled whenever there is a write watch; any other consumer enables itself and starts with every page
+   dirty. take copies the consumer's bitmap (one byte per page, NAOMI_RAM_PAGES of them: 1 written since its last take
+   or clear) and clears it; it returns 0 where nothing is known (no write watch, or it would not say): compare every
+   page then. clear forgets the consumer's pages, not the others'. */
+#define NAOMI_RAM_PAGE  4096u
+#define NAOMI_RAM_PAGES (NAOMI_RAM_SIZE / NAOMI_RAM_PAGE)
+enum { NAOMI_DIRTY_SAVESTATE, NAOMI_DIRTY_JOURNAL, NAOMI_DIRTY_USERS };
+void naomi_ram_dirty_enable(int user);
+void naomi_ram_dirty_disable(int user);
+int naomi_ram_dirty_take(int user, uint8_t* out);
+void naomi_ram_dirty_clear(int user);
 size_t naomi_board_state_size(void);
 void naomi_board_state_save(void* out);
 void naomi_board_state_load(const void* in);
@@ -210,7 +220,7 @@ int  host_restart_count(void);      /* the restarts so far: a snapshot from befo
 void host_handle_note(const void* p);
 int  host_handle_is(uint32_t v);
 int  host_handle_count(void);
-void board_preserve_restart(int restore, void** out_log, int* out_log_init, int* out_ww);
+void board_preserve_restart(int restore, void** out_log, int* out_log_init, int* out_ww, unsigned* out_dirty_users);
 extern void (*host_restart_hook)(int after);   /* the front end's settings in the layers taken before it (0), given back after (1) */
 void* host_keep_block(size_t size); /* memory kept through restarts (the sound's RAM), or NULL */
 

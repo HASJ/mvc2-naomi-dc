@@ -89,7 +89,7 @@ extern uint64_t s3l_state_hash(void);
 extern void sdl_audio_step_silent(void);
 extern void sdl_audio_notify_rollback(void);
 
-#define SS_PAGE_SIZE 4096u
+#define SS_PAGE_SIZE NAOMI_RAM_PAGE     /* the write watch's page, 4096 */
 #define RAM_PAGES (NAOMI_RAM_SIZE / SS_PAGE_SIZE)
 
 typedef struct COW_PAGE {
@@ -241,8 +241,7 @@ static size_t cur_aica_pages;
 static size_t cur_aica_bytes;
 static const uint8_t* cur_aica_base;
 
-static void* ww_addrs[RAM_PAGES];
-static uint8_t ww_bitmap[RAM_PAGES];
+static uint8_t ww_bitmap[RAM_PAGES];    /* the RAM pages written since the last save or load */
 
 struct SAVESTATE {
     COW_PAGE** ram;
@@ -336,7 +335,7 @@ void savestate_reset_pools(void) {
     cur_aica_pages = 0;
     cur_aica_bytes = 0;
     cur_aica_base = NULL;
-    naomi_ram_reset_write_watch();
+    naomi_ram_dirty_clear(NAOMI_DIRTY_SAVESTATE);
 }
 
 size_t savestate_pool_bytes(void) {
@@ -525,23 +524,20 @@ static int ram_save_cow(SAVESTATE* s) {
             cow_page_replace(&s->ram[p], cur_ram[p]);
         }
         cur_ram_valid = 1;
-        naomi_ram_reset_write_watch();
+        naomi_ram_dirty_clear(NAOMI_DIRTY_SAVESTATE);
         return 1;
     }
 
     {
-        unsigned long cnt = RAM_PAGES;
-        unsigned long i;
-        if (!naomi_ram_get_dirty_pages(ww_addrs, &cnt)) {
+        if (!naomi_ram_dirty_take(NAOMI_DIRTY_SAVESTATE, ww_bitmap)) {
             cur_ram_valid = 0;
             return ram_save_cow(s);
         }
-        for (i = 0; i < cnt; i++) {
-            uintptr_t a = (uintptr_t)ww_addrs[i];
-            if (a >= NAOMI_RAM_BASE && a < NAOMI_RAM_BASE + NAOMI_RAM_SIZE) {
-                p = (a - NAOMI_RAM_BASE) / SS_PAGE_SIZE;
-                if (memcmp(cur_ram[p]->data, (const void*)a, SS_PAGE_SIZE) != 0) {
-                    COW_PAGE* np = cow_page_create((const uint8_t*)a, SS_PAGE_SIZE);
+        for (p = 0; p < RAM_PAGES; p++) {
+            if (ww_bitmap[p]) {
+                const uint8_t* pg = base + p * SS_PAGE_SIZE;
+                if (memcmp(cur_ram[p]->data, pg, SS_PAGE_SIZE) != 0) {
+                    COW_PAGE* np = cow_page_create(pg, SS_PAGE_SIZE);
                     if (np == NULL) {
                         return 0;
                     }
@@ -561,15 +557,7 @@ static void ram_load_cow(const SAVESTATE* s) {
     uint8_t* base = (uint8_t*)(uintptr_t)NAOMI_RAM_BASE;
     size_t p;
     if (cur_ram_valid && naomi_ram_has_write_watch()) {
-        unsigned long cnt = RAM_PAGES, i;
-        if (naomi_ram_get_dirty_pages(ww_addrs, &cnt)) {
-            memset(ww_bitmap, 0, sizeof ww_bitmap);
-            for (i = 0; i < cnt; i++) {
-                uintptr_t a = (uintptr_t)ww_addrs[i];
-                if (a >= NAOMI_RAM_BASE && a < NAOMI_RAM_BASE + NAOMI_RAM_SIZE) {
-                    ww_bitmap[(a - NAOMI_RAM_BASE) / SS_PAGE_SIZE] = 1;
-                }
-            }
+        if (naomi_ram_dirty_take(NAOMI_DIRTY_SAVESTATE, ww_bitmap)) {
             for (p = 0; p < RAM_PAGES; p++) {
                 if (ww_bitmap[p] || cur_ram[p] != s->ram[p]) {
                     uint8_t* dst = base + p * SS_PAGE_SIZE;
@@ -579,7 +567,7 @@ static void ram_load_cow(const SAVESTATE* s) {
                     cow_page_replace(&cur_ram[p], s->ram[p]);
                 }
             }
-            naomi_ram_reset_write_watch();
+            naomi_ram_dirty_clear(NAOMI_DIRTY_SAVESTATE);
             return;
         }
     }
@@ -591,7 +579,7 @@ static void ram_load_cow(const SAVESTATE* s) {
         cow_page_replace(&cur_ram[p], s->ram[p]);
     }
     cur_ram_valid = 1;
-    naomi_ram_reset_write_watch();
+    naomi_ram_dirty_clear(NAOMI_DIRTY_SAVESTATE);
 }
 
 int savestate_save(SAVESTATE* s) {
