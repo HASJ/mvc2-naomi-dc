@@ -219,7 +219,12 @@ static void dc_training_set_settings( const unsigned char *in, int len )
 		tw->delay_hyper_free = ( Sint8 )in[n ++] ;
 	}
 	if( Sys->home_mode == HOME_TRAINING ){
-		training_rule_set_host() ;	/* to Sys, over what sys_set_load put there */
+		/* training's own rules over what sys_set_load put there, as the menu's training start sets them after it
+		   (home_menu.c): no speed prompt and no timer at the select, no challenger */
+		Sys->no_challenge_flag = -1 ;
+		Sys->round_time_no = 3 ;
+		Sys->speed_fix = 1 ;
+		training_rule_set_host() ;	/* then the training menu's settings */
 	}
 }
 
