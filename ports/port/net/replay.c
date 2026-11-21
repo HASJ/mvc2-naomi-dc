@@ -376,6 +376,16 @@ int mvc2r_save(const MVC2R_FILE* r, const char* path) {
     return 1;
 }
 
+uint32_t mvc2r_fight_start(const MVC2R_FILE* r) {
+    uint32_t i;
+    for (i = 0; i < r->chapter_count; i++) {
+        if (r->chapters[i].kind == MVC2R_CH_MATCH && r->chapters[i].frame <= r->hdr.duration_frames) {
+            return r->chapters[i].frame;        /* chapters are saved in frame order */
+        }
+    }
+    return 0;
+}
+
 int mvc2r_load(MVC2R_FILE* r, const char* path) {
     uint8_t hdr_buf[MVC2R_HEADER_BYTES];
     uint8_t* payload = NULL;
@@ -860,6 +870,7 @@ static int mvc2r_to_log(const MVC2R_FILE* r, TRSESS* log) {
     }
     log->check_count = r->hdr.checksum_count;
     log->check_cap = r->hdr.checksum_count + 1u;
+    log->lead_in = mvc2r_fight_start(r);       /* playback opens at the fight */
     return 1;
 }
 
@@ -898,8 +909,8 @@ int replay_session_open(const char* path) {
     sess.hdr = file.hdr;
     sess.bookmark_frame = -1;
     set_marks(&file);
-    host_log("replay: opened %s (frames=%u patch=%s keyframes every %u frames)", path, file.hdr.duration_frames,
-             file.hdr.patch_id, pb_interval());
+    host_log("replay: opened %s (frames=%u, the fight from %u; patch=%s keyframes every %u frames)", path,
+             file.hdr.duration_frames, pb_start(), file.hdr.patch_id, pb_interval());
     mvc2r_free(&file);
     return 1;
 }
@@ -912,6 +923,10 @@ int replay_session_seek(uint32_t target_frame, double* out_ms) {
     if (!replay_session_is_active() || !pb_seek(target_frame)) return 0;
     if (out_ms != NULL) *out_ms = pb_last_seek_ms();
     return 1;
+}
+
+int replay_session_seek_shown(uint32_t target_frame) {
+    return replay_session_is_active() && pb_seek_shown(target_frame);
 }
 
 int replay_session_step_frame(uint16_t live_p1, uint16_t live_p2) {
@@ -965,6 +980,7 @@ void replay_session_get_status(REPLAY_STATUS* out) {
     }
     out->cur_frame = pb_cur();
     out->duration_frames = pb_frame_count();
+    out->start_frame = pb_start();
     out->paused = pb_paused();
     out->takeover_slot = pb_takeover();
     out->bookmark_frame = sess.bookmark_frame;

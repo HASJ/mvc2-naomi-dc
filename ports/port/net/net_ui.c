@@ -450,7 +450,7 @@ static void scan_local_replays(void) {
                 it->p1_rating = rf.hdr.p1_rating;
                 it->p2_rating = rf.hdr.p2_rating;
                 it->winner_side = rf.hdr.winner_side;
-                it->duration_frames = (int)rf.hdr.duration_frames;
+                it->duration_frames = (int)(rf.hdr.duration_frames - mvc2r_fight_start(&rf));  /* from the fight */
                 for (int s = 0; s < 3; s++) {
                     it->p1_c[s] = rf.hdr.teams[0][s].char_id;
                     it->p2_c[s] = rf.hdr.teams[1][s].char_id;
@@ -1584,7 +1584,7 @@ int net_ui_event(const SDL_Event* e) {
             REPLAY_STATUS st;
             replay_session_get_status(&st);
             if (k == SDLK_COMMA) {
-                if (st.cur_frame > 0) replay_session_seek(st.cur_frame - 1u, NULL);
+                if (st.cur_frame > st.start_frame) replay_session_seek_shown(st.cur_frame - 1u);
                 return 1;
             }
             if (k == SDLK_B) {
@@ -1602,7 +1602,7 @@ int net_ui_event(const SDL_Event* e) {
                 uint32_t target = st.cur_frame;
                 if (k == SDLK_LEFT) target = (st.cur_frame > (uint32_t)step) ? st.cur_frame - (uint32_t)step : 0u;
                 else target = st.cur_frame + (uint32_t)step;
-                replay_session_seek(target, NULL);
+                replay_session_seek_shown(target);      /* not before the fight */
                 return 1;
             }
         }
@@ -1898,6 +1898,13 @@ void net_ui_draw_hud(uint32_t* argb, int w, int h) {
         REPLAY_STATUS rs;
         int bar_x = 18, bar_w = w - 36, fill_w = 0;
         replay_session_get_status(&rs);
+        /* shown from the first fight: the select and loading before it are never on screen */
+        rs.duration_frames -= rs.start_frame;
+        rs.cur_frame = rs.cur_frame > rs.start_frame ? rs.cur_frame - rs.start_frame : 0u;
+        if (rs.bookmark_frame >= 0) {
+            rs.bookmark_frame = (uint32_t)rs.bookmark_frame > rs.start_frame
+                                    ? rs.bookmark_frame - (int32_t)rs.start_frame : 0;
+        }
         draw_border_box(argb, w, h, 8, h - 54, w - 16, 48, 0xD80C1222u, C_BORDER);
         if (rs.duration_frames > 0) {
             fill_w = (int)((uint64_t)rs.cur_frame * (uint64_t)bar_w / (uint64_t)rs.duration_frames);

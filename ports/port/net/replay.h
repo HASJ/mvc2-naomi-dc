@@ -74,6 +74,7 @@ typedef struct REPLAY_STATUS {
     int active;
     uint32_t cur_frame;
     uint32_t duration_frames;
+    uint32_t start_frame;   /* the first match's fight: what is shown starts here, the select before it is not */
     int paused;
     int takeover_slot;      /* -1 = none, 0 = P1, 1 = P2 */
     int32_t bookmark_frame; /* -1 = none */
@@ -93,6 +94,9 @@ int  mvc2r_decode_payload(const uint8_t* buf, uint32_t len, uint32_t expected_fr
 int  mvc2r_save(const MVC2R_FILE* r, const char* path);
 int  mvc2r_load(MVC2R_FILE* r, const char* path);
 int  mvc2r_compare_inputs(const MVC2R_FILE* a, const MVC2R_FILE* b);
+/* the frame the first match's fight begins (its chapter), or 0 for a file without one: the select and loading before
+   it are a lead-in that playback runs but does not show */
+uint32_t mvc2r_fight_start(const MVC2R_FILE* r);
 
 /* Active recording helper */
 int  replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match_seed, int64_t timestamp_utc,
@@ -113,7 +117,8 @@ void replay_rec_set_players(const char* p1_id, const char* p2_id, const char* p1
 int  replay_session_open(const char* path);
 void replay_session_close(void);
 int  replay_session_is_active(void);
-int  replay_session_seek(uint32_t target_frame, double* out_ms);
+int  replay_session_seek(uint32_t target_frame, double* out_ms);       /* any frame (tests) */
+int  replay_session_seek_shown(uint32_t target_frame);                  /* the player's: stops at the fight */
 int  replay_session_step_frame(uint16_t live_p1, uint16_t live_p2);
 void replay_session_toggle_pause(void);
 void replay_session_step_once(void);
