@@ -2230,6 +2230,35 @@ static int check_replay_sets(uint32_t* buf) {
     ui.rep_in_set = 3;
     ui.rep_scroll = 1;
     net_ui_draw_overlay(buf, 640, 480);
+    /* row 7: the sets' cursor stops at the last; enter opens a set at its first match; the matches' cursor stops at
+       the last and at BACK TO SETS, and enter there goes back to the sets */
+    ui.rep_in_set = 0;
+    ui.rep_set_scroll = 0;
+    for (k = 0; k < 5; k++) {
+        tab_action(0, 0, 0, 1, 0, 0, 0);
+    }
+    s = ui.rep_set_scroll;
+    ui.rep_set_scroll = 2;
+    tab_action(0, 0, 0, 0, 1, 0, 0);
+    if (s != 3 || ui.rep_in_set != 3 || ui.rep_scroll != 1) {
+        host_log("UI_SMOKE_TEST FAIL: the sets' cursor went to %d (want 3), enter opened set %d at row %d (want 3, 1)",
+                 s, ui.rep_in_set, ui.rep_scroll);
+        return 0;
+    }
+    for (k = 0; k < 5; k++) {
+        tab_action(0, 0, 0, 1, 0, 0, 0);
+    }
+    s = ui.rep_scroll;
+    for (k = 0; k < 5; k++) {
+        tab_action(0, 0, 1, 0, 0, 0, 0);
+    }
+    k = ui.rep_scroll;
+    tab_action(0, 0, 0, 0, 1, 0, 0);
+    if (s != 3 || k != 0 || ui.rep_in_set != 0) {
+        host_log("UI_SMOKE_TEST FAIL: the matches' cursor went to %d and %d (want 3 and 0), and BACK left set %d", s, k,
+                 ui.rep_in_set);
+        return 0;
+    }
     ui.rep_in_set = 0;
     ui.open = 0;
     ui.rep_count = 0;
