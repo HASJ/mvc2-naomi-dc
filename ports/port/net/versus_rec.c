@@ -87,7 +87,7 @@ static void training_frame(const MVC2_MATCH_INFO* mi) {
     if (!mi->has_home_mode || mi->home_mode != HOME_TRAINING_MODE || !mi->in_select || !training_allowed()) {
         return;
     }
-    host_log("training: entered from the menu; recording a session");
+    host_log("training: at the select; recording a session");
     if (!trsess_live_begin()) {
         host_log("training: the canonical boot failed; this training is not recorded");
         V.disabled = 1;
@@ -231,6 +231,12 @@ void versus_rec_after_frame(void) {
             host_log("training: left training; the session is saved and the game starts again");
             trsess_live_end();
             V.menu_boot = 1;
+        } else if (trsess_rec_active() && !pb_active() && trsess_rec_fight_seen() && get_info(&mi) && mi.in_select &&
+                   mi.home_mode == HOME_TRAINING_MODE) {
+            /* back at the select to change the team: this session is saved, and the select starts the next one (a
+               canonical boot there, with the settings carried; training_frame) */
+            host_log("training: back at the select; the session is saved and the next fight starts a new one");
+            trsess_live_end();
         }
         return;
     }
