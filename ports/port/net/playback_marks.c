@@ -145,6 +145,21 @@ static void text(uint32_t* argb, int w, int h, int x, int y, const char* s, uint
     menu_text(argb, w, h, x, y, s, color, 1);
 }
 
+void pbm_draw_takeover(uint32_t* argb, int w, int h, int side, const char* line) {
+    char tag[16];
+    int tw;
+
+    snprintf(tag, sizeof tag, "TAKEOVER P%d", side + 1);
+    tw = menu_text_width(tag, 1);
+    fill(argb, w, h, (w - tw) / 2 - 4, 66, tw + 8, 12, 0xA00C1222u);
+    text(argb, w, h, (w - tw) / 2, 68, tag, 0xFFFFD040u);
+    if (line != NULL) {
+        tw = menu_text_width(line, 1);
+        fill(argb, w, h, (w - tw) / 2 - 4, 80, tw + 8, 12, 0xA00C1222u);
+        text(argb, w, h, (w - tw) / 2, 82, line, 0xFFB0B8C8u);
+    }
+}
+
 void pbm_draw_ticks(uint32_t* argb, int w, int h, int bar_x, int bar_y, int bar_w, uint32_t frames) {
     uint32_t i, start = pb_start();
     if (frames == 0) {

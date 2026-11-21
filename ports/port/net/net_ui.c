@@ -21,6 +21,7 @@
 #include "patch_dll.h"
 #include "replay.h"
 #include "replay_store.h"
+#include "playback.h"
 #include "playback_marks.h"
 #include "menu_sdl.h"
 #include "input_sdl.h"
@@ -1890,11 +1891,26 @@ int net_ui_event(const SDL_Event* e) {
                 return 1;
             }
         }
-        if (replay_session_is_active() && !ui.open) {
+        /* during a takeover the playback's keys are off: the arrows and the rest are the game's */
+        if (replay_session_is_active() && !ui.open && pb_takeover() < 0) {
             REPLAY_STATUS st;
             replay_session_get_status(&st);
             if (k == SDLK_COMMA) {
-                if (st.cur_frame > st.start_frame) replay_session_seek_shown(st.cur_frame - 1u);
+                pb_step_back();
+                return 1;
+            }
+            if (k == SDLK_MINUS || k == SDLK_EQUALS || k == SDLK_0 || k == SDLK_BACKSPACE) {
+                if (k == SDLK_MINUS || k == SDLK_EQUALS) {
+                    pb_rate_step(k == SDLK_EQUALS ? 1 : -1);
+                } else if (k == SDLK_0) {
+                    pb_set_rate(100);
+                    pb_set_rewind(0);
+                } else {
+                    pb_set_rewind(!pb_rewinding());
+                }
+                if (pb_paused()) {
+                    replay_session_toggle_pause();      /* a speed key plays at it, from a pause too */
+                }
                 return 1;
             }
             if (k == SDLK_B) {
@@ -2253,7 +2269,19 @@ void net_ui_draw_hud(uint32_t* argb, int w, int h) {
     if (replay_session_is_active() && ui.show_replay_hud && !ui.open) {
         REPLAY_STATUS rs;
         int bar_x = 18, bar_w = w - 36, fill_w = 0;
+        static int last_take = -1;
+        static uint64_t take_hint_until;
         replay_session_get_status(&rs);
+        if (rs.takeover_slot != last_take) {
+            last_take = rs.takeover_slot;
+            take_hint_until = ui_now_ms() + 3000u;
+        }
+        if (rs.takeover_slot >= 0) {
+            /* the game is the player's: the bar, keys and list are hidden; the takeover's keys for a while */
+            snprintf(line, sizeof line, "F%d LEAVE  F7 RESTART", rs.takeover_slot == 0 ? 5 : 6);
+            pbm_draw_takeover(argb, w, h, rs.takeover_slot, ui_now_ms() < take_hint_until ? line : NULL);
+            goto toast;
+        }
         /* shown from the first fight: the select and loading before it are never on screen */
         rs.duration_frames -= rs.start_frame;
         rs.cur_frame = rs.cur_frame > rs.start_frame ? rs.cur_frame - rs.start_frame : 0u;
@@ -2261,27 +2289,26 @@ void net_ui_draw_hud(uint32_t* argb, int w, int h) {
             rs.bookmark_frame = (uint32_t)rs.bookmark_frame > rs.start_frame
                                     ? rs.bookmark_frame - (int32_t)rs.start_frame : 0;
         }
-        draw_border_box(argb, w, h, 8, h - 54, w - 16, 48, 0xD80C1222u, C_BORDER);
+        draw_border_box(argb, w, h, 8, h - 66, w - 16, 60, 0xD80C1222u, C_BORDER);
         if (rs.duration_frames > 0) {
             fill_w = (int)((uint64_t)rs.cur_frame * (uint64_t)bar_w / (uint64_t)rs.duration_frames);
             if (fill_w > bar_w) fill_w = bar_w;
         }
-        fill_rect(argb, w, h, bar_x, h - 46, bar_w, 6, 0xFF28344Cu);
-        fill_rect(argb, w, h, bar_x, h - 46, fill_w, 6, rs.takeover_slot >= 0 ? C_GREEN : C_CYAN);
-        pbm_draw_ticks(argb, w, h, bar_x, h - 46, bar_w, rs.duration_frames);
+        fill_rect(argb, w, h, bar_x, h - 58, bar_w, 6, 0xFF28344Cu);
+        fill_rect(argb, w, h, bar_x, h - 58, fill_w, 6, rs.takeover_slot >= 0 ? C_GREEN : C_CYAN);
+        pbm_draw_ticks(argb, w, h, bar_x, h - 58, bar_w, rs.duration_frames);
         pbm_draw_list(argb, w, h, "MATCHES AND KOS");
         if (rs.bookmark_frame >= 0 && rs.duration_frames > 0) {
             int bx = bar_x + (int)((uint64_t)rs.bookmark_frame * (uint64_t)bar_w / (uint64_t)rs.duration_frames);
-            fill_rect(argb, w, h, bx, h - 48, 3, 10, C_YELLOW);
+            fill_rect(argb, w, h, bx, h - 60, 3, 10, C_YELLOW);
         }
-        snprintf(line, sizeof line, "F%u/%u %s | %s",
-                 rs.cur_frame, rs.duration_frames,
-                 rs.paused ? "[PAUSED]" : "[PLAYING]",
-                 rs.takeover_slot == 0 ? "TAKEOVER P1" : rs.takeover_slot == 1 ? "TAKEOVER P2" : "WATCH");
-        draw_str(argb, w, h, 18, h - 34, line, C_WHITE);
-        draw_str(argb, w, h, 18, h - 20, "SPACE:PLAY  ,/.:-1/+1F  L/R:SEEK  UP/DN/ENTER:CHAPTERS  B:MARK  F5/F6:TAKE  F7:RESET", C_GREY);
+        snprintf(line, sizeof line, "F%u/%u [%s]", rs.cur_frame, rs.duration_frames, pb_state_label());
+        draw_str(argb, w, h, 18, h - 46, line, C_WHITE);
+        draw_str(argb, w, h, 18, h - 32, "SPACE:PLAY  ,/.:-1/+1F  -/=:SPEED  0:NORMAL  BKSP:REWIND  L/R:SEEK", C_GREY);
+        draw_str(argb, w, h, 18, h - 20, "UP/DN/ENTER:CHAPTERS  B:MARK  F5/F6:TAKE OVER  F8:HIDE", C_GREY);
     }
 
+toast:
     if (ui.toast[0] && ui_now_ms() < ui.toast_until_ms && !ui.open) {
         draw_border_box(argb, w, h, 14, 28, w - 28, 18, 0xE0183424u, C_GREEN);
         draw_str(argb, w, h, 24, 33, ui.toast, C_YELLOW);

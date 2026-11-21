@@ -483,23 +483,15 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
         return;
     }
     if (pb_takeover() >= 0) {
-        /* the game is the player's: the playback's bar, keys and list are hidden, and a tag under the timer says
-           which side is taken; for a while after it begins, and with a message, the takeover's keys too */
+        /* the game is the player's: the playback's bar, keys and list are hidden; for a while after it begins, and
+           with a message, the takeover's keys under its tag */
         uint64_t now = (uint64_t)SDL_GetTicks();
-        int tw;
-        snprintf(line, sizeof line, "TAKEOVER P%d", pb_takeover() + 1);
-        tw = menu_text_width(line, 1);
-        fill(argb, w, h, (w - tw) / 2 - 4, 66, tw + 8, 12, 0xA00C1222u);
-        text(argb, w, h, (w - tw) / 2, 68, line, 0xFFFFD040u);
-        if (now < take_hint_until || (play_msg[0] != 0 && now < play_msg_until)) {
-            snprintf(line, sizeof line, "F%d LEAVE  F7 RESTART  HOME KEEP", pb_takeover() == 0 ? 5 : 6);
-            if (play_msg[0] != 0 && now < play_msg_until) {
-                snprintf(line, sizeof line, "%s", play_msg);
-            }
-            tw = menu_text_width(line, 1);
-            fill(argb, w, h, (w - tw) / 2 - 4, 80, tw + 8, 12, 0xA00C1222u);
-            text(argb, w, h, (w - tw) / 2, 82, line, 0xFFB0B8C8u);
+        snprintf(line, sizeof line, "F%d LEAVE  F7 RESTART  HOME KEEP", pb_takeover() == 0 ? 5 : 6);
+        if (play_msg[0] != 0 && now < play_msg_until) {
+            snprintf(line, sizeof line, "%s", play_msg);
         }
+        pbm_draw_takeover(argb, w, h, pb_takeover(),
+                          now < take_hint_until || (play_msg[0] != 0 && now < play_msg_until) ? line : NULL);
         return;
     }
     ch = pbm_chapter_at(pb_cur(), &nth, &total);
@@ -511,15 +503,7 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
         pbm_draw_ticks(argb, w, h, bar_x, h - 52, bar_w, frames);
     }
     snprintf(line, sizeof line, "%u:%02u / %u:%02u  F%u  %s", cur / 3600u, (cur / 60u) % 60u, frames / 3600u,
-             (frames / 60u) % 60u, cur, pb_paused() ? "PAUSED" : (pb_rewinding() ? "REWIND" : "PLAYING"));
-    if (pb_rate() != 100) {
-        size_t n = strlen(line);
-        if (pb_rate() > 100) {
-            snprintf(line + n, sizeof line - n, " %dX", pb_rate() / 100);
-        } else {
-            snprintf(line + n, sizeof line - n, " %d%%", pb_rate());
-        }
-    }
+             (frames / 60u) % 60u, cur, pb_state_label());
     if (pb_mismatches() > 0) {
         size_t n = strlen(line);
         snprintf(line + n, sizeof line - n, "  DESYNC");

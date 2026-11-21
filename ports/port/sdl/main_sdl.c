@@ -905,17 +905,21 @@ static int window_key(const SDL_Event* e) {
         return 1;
     }
     if (replay_session_is_active()) {
-        if (key_sym(e) == SDLK_F5) {
-            replay_session_enter_takeover(0);
-            return 1;
-        }
-        if (key_sym(e) == SDLK_F6) {
-            replay_session_enter_takeover(1);
+        if (key_sym(e) == SDLK_F5 || key_sym(e) == SDLK_F6) {
+            int side = key_sym(e) == SDLK_F5 ? 0 : 1;
+            if (pb_takeover() == side) {
+                replay_session_exit_takeover();     /* the same key again leaves it */
+            } else {
+                replay_session_enter_takeover(side);
+            }
             return 1;
         }
         if (key_sym(e) == SDLK_F7) {
             replay_session_reset_takeover();
             return 1;
+        }
+        if (pb_takeover() >= 0) {
+            return 0;       /* the playback's keys wait until the takeover is left: they are the game's */
         }
         if (key_sym(e) == SDLK_SPACE || key_sym(e) == SDLK_P) {
             replay_session_toggle_pause();
@@ -1478,7 +1482,9 @@ int main(int argc, char** argv) {
             } else if (replay_session_is_active()) {
                 /* headless, the step already ran the sound silently */
                 replay_session_step_frame(net_pack_input(input.player[0]), net_pack_input(input.player[1]));
-                if (!host_is_headless()) {
+                if (!pb_ran()) {
+                    present_still();        /* paused, or a slow tick: the frame again, at the display's pace */
+                } else if (!host_is_headless() && !pb_sound_done()) {
                     sdl_audio_frame();
                 }
             } else if (trplay_active()) {

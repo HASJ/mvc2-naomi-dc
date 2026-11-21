@@ -51,7 +51,7 @@ static struct {
     double last_seek_ms;
     int rate, accum;        /* percent of normal speed; the ticks' share of a frame, in percent */
     int rewind;
-    int sound_done;
+    int sound_done, ran;
 } E;
 
 /* the dense snapshots of one keyframe interval, in frame order */
@@ -377,7 +377,32 @@ static void run_forward(uint32_t n) {
     rd_discard = saved_discard;
 }
 
+static int step(uint32_t live_p1, uint32_t live_p2);
+
 int pb_step(uint32_t live_p1, uint32_t live_p2) {
+    E.ran = step(live_p1, live_p2);
+    return E.ran;
+}
+
+int pb_ran(void) {
+    return E.ran;
+}
+
+const char* pb_state_label(void) {
+    static char s[24];
+    const char* what = E.paused ? "PAUSED" : (E.rewind ? "REWIND" : "PLAYING");
+
+    if (!E.active || E.rate == 100) {
+        snprintf(s, sizeof s, "%s", what);
+    } else if (E.rate > 100) {
+        snprintf(s, sizeof s, "%s %dX", what, E.rate / 100);
+    } else {
+        snprintf(s, sizeof s, "%s %d%%", what, E.rate);
+    }
+    return s;
+}
+
+static int step(uint32_t live_p1, uint32_t live_p2) {
     uint32_t n, start = pb_start();
 
     E.sound_done = 0;

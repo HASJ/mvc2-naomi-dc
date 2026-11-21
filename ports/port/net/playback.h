@@ -49,6 +49,9 @@ int  pb_step(uint32_t live_p1, uint32_t live_p2);
 /* 1 when the last pb_step ran its frames' sound itself, silently (headless, or any rate but 100% forward): the caller
    then plays none for it. A takeover always runs at 100% */
 int  pb_sound_done(void);
+int  pb_ran(void);                  /* what the last pb_step returned */
+/* "PAUSED", "PLAYING" or "REWIND", and the speed when it is not 100% ("PLAYING 2X", "REWIND 50%"), for the bars */
+const char* pb_state_label(void);
 /* The rate, in percent of normal speed: 10 to 800. pb_rate_step goes to the next of 10, 25, 50, 100, 200, 400 and 800,
    up (dir > 0) or down. A rewind plays at the same rate, backward. */
 void pb_set_rate(int pct);

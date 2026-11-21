@@ -35,5 +35,8 @@ int  pbm_chapter_at(uint32_t frame, uint32_t* nth, uint32_t* total);
 
 void pbm_draw_list(uint32_t* argb, int w, int h, const char* title);
 void pbm_draw_ticks(uint32_t* argb, int w, int h, int bar_x, int bar_y, int bar_w, uint32_t frames);
+/* during a takeover, in place of the playback's bar: a tag under the timer naming the side, and a line under it
+   (the takeover's keys, a message) unless NULL */
+void pbm_draw_takeover(uint32_t* argb, int w, int h, int side, const char* line);
 
 #endif
