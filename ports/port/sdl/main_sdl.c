@@ -975,7 +975,8 @@ static void present_still(void) {
     show(screen);
 }
 
-/* shown while a session opens and runs once through: the window stays alive and says how far along it is */
+/* shown while a derived session runs its source to open, and in a long seek of a session or a replay (a jump past what
+   has been played): the window stays alive and says how far along it is */
 static void play_progress(uint32_t done, uint32_t total) {
     static uint32_t shown[RD_WIDTH * RD_HEIGHT];
     char line[48];
@@ -985,7 +986,7 @@ static void play_progress(uint32_t done, uint32_t total) {
     }
     SDL_PumpEvents();       /* the events stay queued for the main loop */
     memset(shown, 0, sizeof shown);
-    snprintf(line, sizeof line, "OPENING SESSION %u%%", total > 0 ? (unsigned)((uint64_t)done * 100u / total) : 100u);
+    snprintf(line, sizeof line, "LOADING %u%%", total > 0 ? (unsigned)((uint64_t)done * 100u / total) : 100u);
     menu_text(shown, RD_WIDTH, RD_HEIGHT, (RD_WIDTH - menu_text_width(line, 2)) / 2, RD_HEIGHT / 2 - 8, line,
               0xFFFFFFFFu, 2);
     SDL_UpdateTexture(screen, NULL, shown, RD_WIDTH * 4);
@@ -1314,6 +1315,7 @@ int main(int argc, char** argv) {
         shutdown_front();
         return test_rc;
     }
+    pb_set_progress(play_progress);
     if (!ggpo_glue_is_active() && cli_get_opt("replay") != NULL) {
         if (!replay_session_open(cli_get_opt("replay"))) {
             uri_ipc_listen_stop();

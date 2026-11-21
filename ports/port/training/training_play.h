@@ -14,8 +14,9 @@
 
 typedef void (*TRPLAY_PROGRESS)(uint32_t done, uint32_t total);
 
-/* Loads the file, boots as it was recorded and runs the whole session once, building the keyframes and the slot
-   snapshots and checking every recorded hash. A session that does not re-simulate is refused (0). */
+/* Loads the file, boots as it was recorded (progress: while a derived session runs its source) and opens at the
+   fight. The keyframes and the slot snapshots are taken and the recorded hashes checked as the frames first run, so a
+   session that does not re-simulate opens and shows DESYNC where its first mismatch is reached. 0 if it cannot boot. */
 int  trplay_open(const char* path, TRPLAY_PROGRESS progress);
 void trplay_close(void);
 int  trplay_active(void);               /* a training session is the engine's log */

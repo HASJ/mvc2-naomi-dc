@@ -4,7 +4,8 @@
  * The log is a TRSESS: per-frame input words, events, and hash checks. A step runs a frame, takes the recorder's
  * periodic check if one falls on the new frame, then applies the events tagged with it, in that order (the order the
  * recorder saw). A keyframe is taken after those events and remembers the next event and the next check, so a seek
- * loads the keyframe before the target and runs the frames in between with drawing off.
+ * loads the keyframe before the target and runs the frames in between with drawing off. The keyframes are taken as the
+ * frames first run, whether played, held forward or sought past, so a seek ahead of the furthest one runs from it.
  *
  * The rate plays slow motion: one frame every few ticks. A held direction plays forward or rewinds at 1x to 5x, running
  * several frames a tick (drawing only the last); away from 1x forward the sound is stepped silently. A rewind seeks
@@ -68,6 +69,11 @@ static const int rates[] = { 10, 25, 50, 100 };
 #define RATE_N ((int)(sizeof rates / sizeof rates[0]))
 
 static uint32_t max_keys = PB_MAX_KEYFRAMES;
+static PB_PROGRESS seek_progress;
+
+void pb_set_progress(PB_PROGRESS progress) {
+    seek_progress = progress;
+}
 
 static double now_ms(void) {
     return (double)SDL_GetPerformanceCounter() * 1000.0 / (double)SDL_GetPerformanceFrequency();
@@ -208,8 +214,7 @@ void pb_close(void) {
     }
 }
 
-int pb_open(TRSESS* log, const PB_SOURCE* src, int prepass, PB_PROGRESS progress) {
-    uint32_t next_report = 0;
+int pb_open(TRSESS* log, const PB_SOURCE* src) {
     int saved_discard = rd_discard;
     double t0 = now_ms(), used0 = used_mb();
     size_t pool0 = savestate_pool_bytes();
@@ -234,25 +239,8 @@ int pb_open(TRSESS* log, const PB_SOURCE* src, int prepass, PB_PROGRESS progress
     rd_discard = 1;
     apply_events();         /* the ones tagged 0 */
     ensure_key(0);
-    if (prepass) {
-        while (E.cur < E.log.frame_count) {
-            step_frame(1);
-            if (progress != NULL && E.cur >= next_report) {
-                progress(E.cur, E.log.frame_count);
-                next_report = E.cur + 600u;
-            }
-        }
-        if (progress != NULL) {
-            progress(E.log.frame_count, E.log.frame_count);
-        }
-    }
     rd_discard = saved_discard;
-    if (prepass && E.mismatches > 0) {
-        host_log("%s refused: the log does not re-simulate (%u mismatches)", src->tag, E.mismatches);
-        pb_close();
-        return 0;
-    }
-    if ((prepass || pb_start() > 0) && !pb_seek(pb_start())) {     /* opens at the fight */
+    if (pb_start() > 0 && !pb_seek(pb_start())) {     /* opens at the fight */
         pb_close();
         return 0;
     }
@@ -301,8 +289,8 @@ static void dense_save(uint32_t base) {
    keyframe's interval. With dense, the run saves that interval's dense snapshots on the way (starting them over when
    it is another interval's) */
 static int seek_to(uint32_t target, int dense) {
-    uint32_t k, base, j;
-    int saved_discard = rd_discard, from_dense = 0;
+    uint32_t k, base, j, from;
+    int saved_discard = rd_discard, from_dense = 0, report;
     double t0;
 
     if (!E.active) {
@@ -346,11 +334,16 @@ static int seek_to(uint32_t target, int dense) {
         E.ev_next = E.keys[k].ev_next;
         E.chk_next = E.keys[k].chk_next;
     }
+    from = E.cur;
+    report = seek_progress != NULL && target - from >= PB_PROGRESS_MIN;
     while (E.cur < target) {
         rd_discard = (E.cur + 1u == target) ? saved_discard : 1;
         step_frame(1);
         if (dense && E.cur < target) {
             dense_save(base);
+        }
+        if (report && (E.cur - from) % 300u == 0) {
+            seek_progress(E.cur - from, target - from);
         }
     }
     rd_discard = saved_discard;

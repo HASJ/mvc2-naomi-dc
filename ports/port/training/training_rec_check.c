@@ -811,6 +811,15 @@ static int check_playback(void) {
         trsess_free(&a);
         return fail("playback", "a recorded session did not open");
     }
+    /* opening runs only the lead-in: the keyframes after it are taken as playback first runs their frames */
+    if (pb_cur() != pb_start() || pb_keyframes() > pb_start() / pb_interval() + 1u ||
+        pb_keyframes() * pb_interval() >= a.frame_count) {
+        host_log("SESSION_CHECK playback: opened at %u (fight at %u) with %u keyframes every %u frames", pb_cur(),
+                 pb_start(), pb_keyframes(), pb_interval());
+        trplay_close();
+        trsess_free(&a);
+        return fail("playback", "opening ran more than the lead-in");
+    }
     /* targets: every chapter mark, and every 97 frames */
     for (i = 0; i < pbm_count() && n < 400; i++) {
         targets[n++] = pbm_get(i)->frame;
@@ -911,7 +920,7 @@ static int check_playback(void) {
     trplay_close();
     pb_set_max_keyframes(0);
     trplay_close();
-    /* a session that does not re-simulate is refused */
+    /* a session that does not re-simulate opens, clean up to the changed frame, and its mismatch is found there */
     if (!trsess_load(&b, CHECK_PATH)) {
         trsess_free(&a);
         return fail("playback", "cannot reload the session");
@@ -919,12 +928,17 @@ static int check_playback(void) {
     b.p1[b.frame_count - 120u] = JVS_LEFT | JVS_B3;
     b.p2[b.frame_count - 120u] = JVS_RIGHT | JVS_B6;
     trsess_save(&b, CHECK_PATH);
-    trsess_free(&b);
-    if (trplay_open(CHECK_PATH, NULL) || trplay_active()) {
+    if (!trplay_open(CHECK_PATH, NULL) || pb_mismatches() != 0 || !pb_seek(b.frame_count - 120u) ||
+        pb_mismatches() != 0 || !pb_seek(b.frame_count) || pb_mismatches() == 0) {
+        host_log("SESSION_CHECK playback: the changed session has %u mismatches at frame %u", pb_mismatches(),
+                 pb_cur());
         trplay_close();
+        trsess_free(&b);
         trsess_free(&a);
-        return fail("playback", "a session that does not re-simulate was opened");
+        return fail("playback", "a session that does not re-simulate did not open and show its mismatch where it is");
     }
+    trplay_close();
+    trsess_free(&b);
     trsess_free(&a);
     remove(CHECK_PATH);
     host_log("SESSION_CHECK PASS playback");

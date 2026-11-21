@@ -921,7 +921,7 @@ int replay_session_open(const char* path) {
         return 0;
     }
     replay_src.check_interval = file.hdr.checksum_interval;
-    if (!pb_open(&log, &replay_src, 0, NULL)) {
+    if (!pb_open(&log, &replay_src)) {
         trsess_free(&log);
         mvc2r_free(&file);
         return 0;

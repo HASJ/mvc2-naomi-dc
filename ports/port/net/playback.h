@@ -14,8 +14,6 @@
    seek is then one interval of frames run again. */
 #define PB_MAX_KEYFRAMES 400u
 
-typedef void (*PB_PROGRESS)(uint32_t done, uint32_t total);
-
 /* what differs between the two kinds of log */
 typedef struct PB_SOURCE {
     const char* tag;                /* for the log: "REPLAY", "PLAY" */
@@ -29,10 +27,10 @@ typedef struct PB_SOURCE {
     int take_records;       /* a takeover feeds the session recorder (training_rec.h), which may be on to keep it */
 } PB_SOURCE;
 
-/* Takes the log (it is freed on close). The game must already be booted as the log was recorded. With prepass, the
-   whole log runs once first: every keyframe is built and every hash checked, and a log that does not re-simulate is
-   refused (0); without it, keyframes are built as the playback passes them. */
-int  pb_open(TRSESS* log, const PB_SOURCE* src, int prepass, PB_PROGRESS progress);
+/* Takes the log (it is freed on close). The game must already be booted as the log was recorded. It runs only the
+   lead-in: keyframes are built and hashes checked as the frames first run, so a log that does not re-simulate opens and
+   shows its first mismatch where it is reached (pb_mismatches). */
+int  pb_open(TRSESS* log, const PB_SOURCE* src);
 void pb_close(void);
 int  pb_active(void);
 const PB_SOURCE* pb_source(void);   /* which kind is open, or NULL */
@@ -67,6 +65,11 @@ int  pb_step_back(void);
 /* After a step or a seek to frame N every event tagged <= N has been applied. A seek ends a takeover where it is and
    draws its last frame, so a seek while paused shows where it landed. */
 int  pb_seek(uint32_t frame);
+/* Called during a seek that runs PB_PROGRESS_MIN frames or more (a jump past the furthest keyframe, into what has not
+   been played yet), every few hundred frames, so the window stays alive; kept across opens */
+#define PB_PROGRESS_MIN 1200u
+typedef void (*PB_PROGRESS)(uint32_t done, uint32_t total);
+void pb_set_progress(PB_PROGRESS progress);
 void pb_toggle_pause(void);
 void pb_step_once(void);
 int  pb_paused(void);
