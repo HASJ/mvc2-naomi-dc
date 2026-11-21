@@ -2,6 +2,9 @@
 
 1 ICON "@RC_ICON@"
 
+/* 24 = RT_MANIFEST, 1 = the process's manifest: UTF-8 as the code page */
+1 24 "@RC_MANIFEST@"
+
 1 VERSIONINFO
 FILEVERSION @RC_V1@,@RC_V2@,@RC_V3@,0
 PRODUCTVERSION @RC_V1@,@RC_V2@,@RC_V3@,0
