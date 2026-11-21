@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -121,8 +122,17 @@ typedef struct REPLAY_ITEM {
     uint32_t played_at_utc;     /* local replays: when it was played, 0 if unknown */
     char p1_id[16];
     char p2_id[16];
-    int set_no;                 /* local replays: 1, 2, ... for its set (replay_group_sets), 0 for none */
+    char set_key[160];          /* its set: a filed replay's pair and set folders, else "#n" by time (build_rep_sets) */
+    int set_idx;                /* its row in rep_sets */
 } REPLAY_ITEM;
+
+#define REP_MAX 256
+
+typedef struct REPLAY_SET_ROW {
+    int first, count;           /* its matches: rep_items[first .. first + count - 1], the first match first */
+    uint32_t played_at;         /* its first match's, 0 if undated */
+    int wins[2];                /* the first match's P1 and P2, on whichever side each played later */
+} REPLAY_SET_ROW;
 
 static struct {
     int inited;
@@ -190,9 +200,13 @@ static struct {
 
     /* Replays & Filter */
     int rep_online_tab; /* 0=local, 1=online */
-    REPLAY_ITEM rep_items[64];
+    REPLAY_ITEM rep_items[REP_MAX];
     int rep_count;
-    int rep_scroll;
+    REPLAY_SET_ROW rep_sets[REP_MAX];
+    int rep_set_count;
+    int rep_set_scroll;     /* the sets: the one at the cursor */
+    int rep_in_set;         /* 0: the list of sets; n: the matches of set n - 1 */
+    int rep_scroll;         /* a set's matches: 0 is BACK TO SETS, 1.. its matches */
     int filter_team_a[3];
     int filter_team_b[3];
     int filter_assist;      /* -1=any, 0,1,2 */
@@ -392,41 +406,198 @@ static void ensure_dir_exists(const char* path) {
 #endif
 }
 
+static const char* base_name_of(const char* p) {
+    const char* b = p;
+    for (; *p; p++) {
+        if (*p == '/' || *p == '\\') {
+            b = p + 1;
+        }
+    }
+    return b;
+}
+
 static int by_played_at(const void* a, const void* b) {
     const REPLAY_ITEM* x = (const REPLAY_ITEM*)a;
     const REPLAY_ITEM* y = (const REPLAY_ITEM*)b;
-    return x->played_at_utc < y->played_at_utc ? -1 : (x->played_at_utc > y->played_at_utc ? 1 : 0);
+    if (x->played_at_utc != y->played_at_utc) {
+        return x->played_at_utc < y->played_at_utc ? -1 : 1;
+    }
+    return strcmp(x->path, y->path);
 }
 
-/* oldest first, each match tagged with its set: the same two players with less than 30 minutes between matches */
-static void group_local_sets(void) {
-    REPLAY_SET_ITEM in[64];
-    int set[64], i;
+static int by_played_at_newest(const void* a, const void* b) {
+    return by_played_at(b, a);
+}
+
+/* the newest set first, and in a set its first match first */
+static int by_set_then_time(const void* a, const void* b) {
+    const REPLAY_ITEM* x = (const REPLAY_ITEM*)a;
+    const REPLAY_ITEM* y = (const REPLAY_ITEM*)b;
+    if (x->set_idx != y->set_idx) {
+        uint32_t sx = ui.rep_sets[x->set_idx].played_at, sy = ui.rep_sets[y->set_idx].played_at;
+        if (sx != sy) {
+            return sx > sy ? -1 : 1;
+        }
+        return x->set_idx < y->set_idx ? -1 : 1;
+    }
+    return by_played_at(a, b);
+}
+
+static const char* player_key(const char* id, const char* name) {
+    return id[0] ? id : name;
+}
+
+/* the list's sets: a filed replay is on its set folder's set; the others (online, loose) are grouped by time with
+   the same rule (replay_group_sets) */
+static void build_rep_sets(void) {
+    static REPLAY_SET_ITEM in[REP_MAX];
+    static int idx[REP_MAX], set[REP_MAX];
+    static REPLAY_SET_ROW sorted[REP_MAX];
+    int i, k, n = 0, s;
 
     qsort(ui.rep_items, (size_t)ui.rep_count, sizeof ui.rep_items[0], by_played_at);
     for (i = 0; i < ui.rep_count; i++) {
-        in[i].played_at_utc = ui.rep_items[i].played_at_utc;
-        in[i].duration_frames = (uint32_t)ui.rep_items[i].duration_frames;
-        in[i].p1_id = ui.rep_items[i].p1_id;
-        in[i].p2_id = ui.rep_items[i].p2_id;
+        REPLAY_ITEM* it = &ui.rep_items[i];
+        if (it->set_key[0]) {
+            continue;
+        }
+        idx[n] = i;
+        in[n].played_at_utc = it->played_at_utc;
+        in[n].duration_frames = (uint32_t)it->duration_frames;
+        in[n].p1_id = it->p1_id;
+        in[n].p2_id = it->p2_id;
+        n++;
     }
-    replay_group_sets(in, ui.rep_count, set);
+    replay_group_sets(in, n, set);
+    for (k = 0; k < n; k++) {
+        REPLAY_ITEM* it = &ui.rep_items[idx[k]];
+        if (set[k] > 0) {
+            snprintf(it->set_key, sizeof it->set_key, "#%d", set[k]);
+        } else {
+            snprintf(it->set_key, sizeof it->set_key, "#u%d", k);     /* undated: a set of its own */
+        }
+    }
+    ui.rep_set_count = 0;
     for (i = 0; i < ui.rep_count; i++) {
-        ui.rep_items[i].set_no = set[i];
+        REPLAY_ITEM* it = &ui.rep_items[i];
+        for (s = 0; s < ui.rep_set_count; s++) {
+            if (strcmp(ui.rep_items[ui.rep_sets[s].first].set_key, it->set_key) == 0) {
+                break;
+            }
+        }
+        if (s == ui.rep_set_count) {
+            memset(&ui.rep_sets[s], 0, sizeof ui.rep_sets[s]);
+            ui.rep_sets[s].first = i;       /* oldest first: its first match */
+            ui.rep_sets[s].played_at = it->played_at_utc;
+            ui.rep_set_count++;
+        }
+        it->set_idx = s;
+        ui.rep_sets[s].count++;
     }
+    qsort(ui.rep_items, (size_t)ui.rep_count, sizeof ui.rep_items[0], by_set_then_time);
+    for (i = 0, s = -1, k = -1; i < ui.rep_count; i++) {
+        REPLAY_ITEM* it = &ui.rep_items[i];
+        if (it->set_idx != k) {         /* the next set's first match */
+            k = it->set_idx;
+            sorted[++s] = ui.rep_sets[k];
+            sorted[s].first = i;
+        }
+        it->set_idx = s;
+    }
+    memcpy(ui.rep_sets, sorted, sizeof sorted[0] * (size_t)ui.rep_set_count);
+    for (s = 0; s < ui.rep_set_count; s++) {
+        REPLAY_SET_ROW* row = &ui.rep_sets[s];
+        const REPLAY_ITEM* first = &ui.rep_items[row->first];
+        const char* a = player_key(first->p1_id, first->p1_name);
+        row->wins[0] = row->wins[1] = 0;
+        for (k = 0; k < row->count; k++) {
+            const REPLAY_ITEM* m = &ui.rep_items[row->first + k];
+            const char* won;
+            if (m->winner_side != 0 && m->winner_side != 1) {
+                continue;
+            }
+            won = m->winner_side == 0 ? player_key(m->p1_id, m->p1_name) : player_key(m->p2_id, m->p2_name);
+            row->wins[strcmp(won, a) == 0 ? 0 : 1]++;
+        }
+    }
+    ui.rep_in_set = 0;
+    ui.rep_set_scroll = 0;
+    ui.rep_scroll = 0;
+}
+
+typedef struct REP_SCAN {
+    REPLAY_ITEM* items;
+    int count, cap;
+} REP_SCAN;
+
+static void scan_add(REP_SCAN* sc, const char* path, const char* name, const char* set_key) {
+    MVC2R_FILE rf;
+    REPLAY_ITEM* it;
+    if (sc->count == sc->cap) {
+        int ncap = sc->cap ? sc->cap * 2 : 128;
+        REPLAY_ITEM* n = (REPLAY_ITEM*)realloc(sc->items, (size_t)ncap * sizeof *n);
+        if (n == NULL) {
+            return;
+        }
+        sc->items = n;
+        sc->cap = ncap;
+    }
+    mvc2r_init(&rf);
+    if (mvc2r_load_info(&rf, path)) {
+        it = &sc->items[sc->count++];
+        memset(it, 0, sizeof *it);
+        it->is_local = 1;
+        snprintf(it->replay_id, sizeof it->replay_id, "%s", name);
+        snprintf(it->path, sizeof it->path, "%s", path);
+        snprintf(it->set_key, sizeof it->set_key, "%s", set_key);
+        snprintf(it->patch_id, sizeof it->patch_id, "%s", rf.hdr.patch_id);
+        snprintf(it->p1_name, sizeof it->p1_name, "%.*s", (int)sizeof rf.hdr.p1_name, rf.hdr.p1_name);
+        snprintf(it->p2_name, sizeof it->p2_name, "%.*s", (int)sizeof rf.hdr.p2_name, rf.hdr.p2_name);
+        it->p1_rating = rf.hdr.p1_rating;
+        it->p2_rating = rf.hdr.p2_rating;
+        it->winner_side = rf.hdr.winner_side;
+        it->duration_frames = (int)rf.hdr.duration_frames;    /* the whole file: the sets' gaps use it */
+        it->lead_frames = (int)mvc2r_fight_start(&rf);
+        for (int s = 0; s < 3; s++) {
+            it->p1_c[s] = rf.hdr.teams[0][s].char_id;
+            it->p2_c[s] = rf.hdr.teams[1][s].char_id;
+        }
+        it->played_at_utc = rf.hdr.played_at_utc;
+        memcpy(it->p1_id, rf.hdr.p1_id, sizeof it->p1_id);
+        memcpy(it->p2_id, rf.hdr.p2_id, sizeof it->p2_id);
+        it->p1_id[sizeof it->p1_id - 1] = 0;
+        it->p2_id[sizeof it->p2_id - 1] = 0;
+    }
+    mvc2r_free(&rf);
+}
+
+/* a filed replay's set: its pair's folder and its set's folder, the last two parts of set_dir */
+static void scan_filed(const char* path, const char* set_dir, void* ctx) {
+    const char* p = set_dir + strlen(set_dir);
+    int seps = 0;
+    while (p > set_dir) {
+        if ((p[-1] == '/' || p[-1] == '\\') && ++seps == 2) {
+            break;
+        }
+        p--;
+    }
+    scan_add((REP_SCAN*)ctx, path, base_name_of(path), p);
 }
 
 static void scan_local_replays(void) {
-    char rep_dir[512];
+    REP_SCAN sc;
     const char* dirs[2];
+    char rep_dir[512];
     int d;
-    ui.rep_count = 0;
-    snprintf(rep_dir, sizeof rep_dir, "%s", host_config_path("replays"));
-    ensure_dir_exists(rep_dir);
-    dirs[0] = rep_dir;
-    dirs[1] = host_config_dir();
 
-    for (d = 0; d < 2 && ui.rep_count < 64; d++) {
+    memset(&sc, 0, sizeof sc);
+    snprintf(rep_dir, sizeof rep_dir, "%s", replay_store_root());
+    ensure_dir_exists(rep_dir);
+    replay_store_migrate();         /* older versions' loose files, into their sets' folders */
+    replay_store_visit(scan_filed, &sc);
+    dirs[0] = rep_dir;              /* what could not be filed */
+    dirs[1] = host_config_dir();    /* --record's */
+    for (d = 0; d < 2; d++) {
 #ifdef _WIN32
         char pat[600];
         WIN32_FIND_DATAA fd;
@@ -435,41 +606,25 @@ static void scan_local_replays(void) {
         h = FindFirstFileA(pat, &fd);
         if (h == INVALID_HANDLE_VALUE) continue;
         do {
-            MVC2R_FILE rf;
             char full[600];
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
             snprintf(full, sizeof full, "%s/%s", dirs[d], fd.cFileName);
-            mvc2r_init(&rf);
-            if (mvc2r_load(&rf, full)) {
-                REPLAY_ITEM* it = &ui.rep_items[ui.rep_count++];
-                memset(it, 0, sizeof *it);
-                it->is_local = 1;
-                snprintf(it->replay_id, sizeof it->replay_id, "%s", fd.cFileName);
-                snprintf(it->path, sizeof it->path, "%s", full);
-                snprintf(it->patch_id, sizeof it->patch_id, "%s", rf.hdr.patch_id);
-                snprintf(it->p1_name, sizeof it->p1_name, "%s", rf.hdr.p1_name);
-                snprintf(it->p2_name, sizeof it->p2_name, "%s", rf.hdr.p2_name);
-                it->p1_rating = rf.hdr.p1_rating;
-                it->p2_rating = rf.hdr.p2_rating;
-                it->winner_side = rf.hdr.winner_side;
-                it->duration_frames = (int)rf.hdr.duration_frames;    /* the whole file: the sets' gaps use it */
-                it->lead_frames = (int)mvc2r_fight_start(&rf);
-                for (int s = 0; s < 3; s++) {
-                    it->p1_c[s] = rf.hdr.teams[0][s].char_id;
-                    it->p2_c[s] = rf.hdr.teams[1][s].char_id;
-                }
-                it->played_at_utc = rf.hdr.played_at_utc;
-                memcpy(it->p1_id, rf.hdr.p1_id, sizeof it->p1_id);
-                memcpy(it->p2_id, rf.hdr.p2_id, sizeof it->p2_id);
-                it->p1_id[sizeof it->p1_id - 1] = 0;
-                it->p2_id[sizeof it->p2_id - 1] = 0;
-            }
-            mvc2r_free(&rf);
-        } while (ui.rep_count < 64 && FindNextFileA(h, &fd));
+            scan_add(&sc, full, fd.cFileName, "");
+        } while (FindNextFileA(h, &fd));
         FindClose(h);
 #endif
     }
-    group_local_sets();
+    /* the newest REP_MAX */
+    if (sc.count > REP_MAX) {
+        qsort(sc.items, (size_t)sc.count, sizeof sc.items[0], by_played_at_newest);
+        sc.count = REP_MAX;
+    }
+    ui.rep_count = sc.count;
+    if (sc.count > 0) {
+        memcpy(ui.rep_items, sc.items, (size_t)sc.count * sizeof sc.items[0]);
+    }
+    free(sc.items);
+    build_rep_sets();
 }
 
 static void append_chars_param(char* qs, size_t cap, const char* key, const int arr[3]) {
@@ -774,7 +929,7 @@ static void parse_replays_json(const char* js) {
     ui.rep_count = 0;
     if (!j_find_key(js, NULL, "replays", &arr) || *arr != '[') return;
     p = arr + 1;
-    while (*p && *p != ']' && ui.rep_count < 64) {
+    while (*p && *p != ']' && ui.rep_count < REP_MAX) {
         p = skip_ws_j(p);
         if (*p == ',') { p++; continue; }
         if (*p != '{') break;
@@ -803,6 +958,14 @@ static void parse_replays_json(const char* js) {
             j_get_int(start, p, "p2_rating", &it->p2_rating);
             j_get_int(start, p, "winner_side", &it->winner_side);
             j_get_int(start, p, "duration_frames", &it->duration_frames);
+            j_get_str(start, p, "p1_id", it->p1_id, sizeof it->p1_id);
+            j_get_str(start, p, "p2_id", it->p2_id, sizeof it->p2_id);
+            {
+                int created = 0;    /* when it was uploaded, at the match's end: it began a duration before */
+                if (j_get_int(start, p, "created_at", &created) && created > it->duration_frames / 60) {
+                    it->played_at_utc = (uint32_t)created - (uint32_t)(it->duration_frames / 60);
+                }
+            }
             if (j_find_key(start, p, "teams", &ta)) {
                 const char* tp = ta;
                 int idx = 0;
@@ -946,6 +1109,7 @@ static void handle_http_response(const HTTP_EVENT* ev) {
         break;
     case TAG_SEARCH_REPLAYS:
         parse_replays_json(js);
+        build_rep_sets();
         show_toast("ONLINE REPLAYS UPDATED");
         break;
     case TAG_DL_REPLAY: {
@@ -1565,10 +1729,19 @@ static void tab_action(int up, int down, int left, int right, int enter, int bac
         } else if (ui.row == 6 && enter) {
             if (ui.rep_online_tab) trigger_online_replay_search();
             else scan_local_replays();
+        } else if (ui.row == 7 && ui.rep_in_set == 0) {
+            if (left && ui.rep_set_scroll > 0) ui.rep_set_scroll--;
+            else if (right && ui.rep_set_scroll + 1 < ui.rep_set_count) ui.rep_set_scroll++;
+            else if (enter && ui.rep_set_scroll < ui.rep_set_count) {
+                ui.rep_in_set = ui.rep_set_scroll + 1;     /* its matches, the first one at the cursor */
+                ui.rep_scroll = 1;
+            }
         } else if (ui.row == 7) {
+            const REPLAY_SET_ROW* set = &ui.rep_sets[ui.rep_in_set - 1];
             if (left && ui.rep_scroll > 0) ui.rep_scroll--;
-            else if (right && ui.rep_scroll + 1 < ui.rep_count) ui.rep_scroll++;
-            else if (enter && ui.rep_scroll < ui.rep_count) open_or_fetch_replay(&ui.rep_items[ui.rep_scroll]);
+            else if (right && ui.rep_scroll < set->count) ui.rep_scroll++;
+            else if (enter && ui.rep_scroll == 0) ui.rep_in_set = 0;
+            else if (enter) open_or_fetch_replay(&ui.rep_items[set->first + ui.rep_scroll - 1]);
         }
     }
 }
@@ -1723,6 +1896,58 @@ int net_ui_event(const SDL_Event* e) {
 #define C_RED      0xFFFF5050u
 #define C_GREY     0xFFA0A8B8u
 
+static void rep_date(uint32_t t, char* out, size_t cap) {
+    time_t tt = (time_t)t;
+    struct tm* tm = t ? localtime(&tt) : NULL;
+    if (tm == NULL || strftime(out, cap, "%Y-%m-%d %H:%M", tm) == 0) {
+        snprintf(out, cap, "%-16s", "UNDATED");
+    }
+}
+
+/* the Replays tab's list (row 7): its sets, newest first, or one set's matches */
+static void draw_replay_list(uint32_t* frame, int w, int h) {
+    char line[200], when[24];
+    int i;
+    if (ui.rep_in_set == 0) {
+        int top = ui.rep_set_scroll > 7 ? ui.rep_set_scroll - 7 : 0;
+        if (ui.rep_set_count == 0) {
+            draw_str(frame, w, h, 28, 212, "NO REPLAYS", C_GREY);
+        }
+        for (i = 0; i < 8 && top + i < ui.rep_set_count; i++) {
+            const REPLAY_SET_ROW* set = &ui.rep_sets[top + i];
+            const REPLAY_ITEM* first = &ui.rep_items[set->first];
+            rep_date(set->played_at, when, sizeof when);
+            snprintf(line, sizeof line, "%s  %.14s vs %.14s  %d %s  %d-%d", when, first->p1_name, first->p2_name,
+                     set->count, set->count == 1 ? "MATCH" : "MATCHES", set->wins[0], set->wins[1]);
+            draw_str(frame, w, h, 28, 212 + i * 16, line,
+                     (ui.row == 7 && top + i == ui.rep_set_scroll) ? C_YELLOW : C_WHITE);
+        }
+        return;
+    }
+    {
+        const REPLAY_SET_ROW* set = &ui.rep_sets[ui.rep_in_set - 1];
+        const REPLAY_ITEM* first = &ui.rep_items[set->first];
+        int top = ui.rep_scroll > 7 ? ui.rep_scroll - 7 : 0;
+        for (i = 0; i < 8 && top + i <= set->count; i++) {
+            int r = top + i;
+            if (r == 0) {
+                rep_date(set->played_at, when, sizeof when);
+                snprintf(line, sizeof line, "< BACK TO SETS     %.14s vs %.14s  %s  %d-%d", first->p1_name,
+                         first->p2_name, when, set->wins[0], set->wins[1]);
+            } else {
+                const REPLAY_ITEM* it = &ui.rep_items[set->first + r - 1];
+                snprintf(line, sizeof line, "M%-2d %s %s/%s/%s %.12s vs %s %s/%s/%s %.12s (%df)", r,
+                         it->winner_side == 0 ? "W" : " ", fighter_code(it->p1_c[0]), fighter_code(it->p1_c[1]),
+                         fighter_code(it->p1_c[2]), it->p1_name, it->winner_side == 1 ? "W" : " ",
+                         fighter_code(it->p2_c[0]), fighter_code(it->p2_c[1]), fighter_code(it->p2_c[2]),
+                         it->p2_name, it->duration_frames - it->lead_frames);
+            }
+            draw_str(frame, w, h, 28, 212 + i * 16, line,
+                     (ui.row == 7 && r == ui.rep_scroll) ? C_YELLOW : (r == 0 ? C_CYAN : C_WHITE));
+        }
+    }
+}
+
 void net_ui_draw_overlay(uint32_t* frame, int w, int h) {
     static const char* const tab_names[NUM_TABS] = {
         "PROFILE", "RANKED", "LOBBIES", "LADDER", "REPLAYS"
@@ -1840,19 +2065,7 @@ void net_ui_draw_overlay(uint32_t* frame, int w, int h) {
                  ui.filter_winner_only ? "YES (WINNER ONLY)" : "NO (ANY RESULT)", ui.filter_player[0] ? ui.filter_player : "ANY");
         draw_str(frame, w, h, 28, 166, line, ui.row == 5 ? C_YELLOW : C_WHITE);
         draw_str(frame, w, h, 28, 184, "[SEARCH / REFRESH REPLAYS]", ui.row == 6 ? C_YELLOW : C_GREEN);
-        for (i = 0; i < 8 && ui.rep_scroll + i < ui.rep_count; i++) {
-            const REPLAY_ITEM* it = &ui.rep_items[ui.rep_scroll + i];
-            char set_tag[8] = "   ";
-            if (it->is_local && it->set_no > 0) {
-                snprintf(set_tag, sizeof set_tag, "S%-2d", it->set_no);
-            }
-            snprintf(line, sizeof line, "%s %s %s/%s/%s %s vs %s/%s/%s %s (%df)", set_tag,
-                     it->winner_side == 0 ? "W" : " ",
-                     fighter_code(it->p1_c[0]), fighter_code(it->p1_c[1]), fighter_code(it->p1_c[2]), it->p1_name,
-                     fighter_code(it->p2_c[0]), fighter_code(it->p2_c[1]), fighter_code(it->p2_c[2]), it->p2_name,
-                     it->duration_frames - it->lead_frames);
-            draw_str(frame, w, h, 28, 212 + i * 16, line, (ui.row == 7 && i == 0) ? C_YELLOW : C_WHITE);
-        }
+        draw_replay_list(frame, w, h);
     }
 
     /* 56-Character Filter Picker Modal */
@@ -1954,6 +2167,76 @@ void net_ui_draw_hud(uint32_t* argb, int w, int h) {
     }
 }
 
+static void put_item(REPLAY_ITEM* it, const char* p1_id, const char* p2_id, uint32_t at, int winner,
+                     const char* set_key) {
+    memset(it, 0, sizeof *it);
+    snprintf(it->p1_id, sizeof it->p1_id, "%s", p1_id);
+    snprintf(it->p2_id, sizeof it->p2_id, "%s", p2_id);
+    snprintf(it->p1_name, sizeof it->p1_name, "%s", p1_id + 2);
+    snprintf(it->p2_name, sizeof it->p2_name, "%s", p2_id + 2);
+    snprintf(it->path, sizeof it->path, "m%u", at);
+    snprintf(it->set_key, sizeof it->set_key, "%s", set_key);
+    it->played_at_utc = at;
+    it->duration_frames = 3600;
+    it->winner_side = winner;
+}
+
+/* the list's sets: filed ones by folder (the score counted per player, on whichever side), the others by time; the
+   newest set first, and each set's matches together, the first match first */
+static int check_replay_sets(uint32_t* buf) {
+    const uint32_t t = 1763700000u;
+    int s, k;
+    REPLAY_ITEM* m = ui.rep_items;
+    put_item(&m[0], "L-ANN", "L-BOB", t + 200, 0, "BOB vs ANN/s1");     /* ANN won, on the left */
+    put_item(&m[1], "L-BOB", "L-ANN", t, 0, "BOB vs ANN/s1");
+    put_item(&m[2], "P-CY", "P-DEE", t + 20000, 1, "");
+    put_item(&m[3], "L-BOB", "L-ANN", t + 400, 0, "BOB vs ANN/s1");
+    put_item(&m[4], "P-CY", "P-DEE", t + 5300, 1, "");
+    put_item(&m[5], "P-CY", "P-DEE", t + 5000, 0, "");
+    put_item(&m[6], "L-EVE", "L-FAY", 0, -1, "");
+    ui.rep_count = 7;
+    build_rep_sets();
+    if (ui.rep_set_count != 4 || ui.rep_sets[0].played_at != t + 20000 || ui.rep_sets[1].count != 2 ||
+        ui.rep_sets[2].count != 3 || ui.rep_sets[3].played_at != 0) {
+        host_log("UI_SMOKE_TEST FAIL: %d replay sets (want 4: one, two and three matches and an undated one, newest "
+                 "first)", ui.rep_set_count);
+        for (s = 0; s < ui.rep_set_count; s++) {
+            host_log("UI_SMOKE_TEST: set %d at %u, %d matches from %d (%s)", s, ui.rep_sets[s].played_at,
+                     ui.rep_sets[s].count, ui.rep_sets[s].first, ui.rep_items[ui.rep_sets[s].first].set_key);
+        }
+        return 0;
+    }
+    for (s = 0; s < ui.rep_set_count; s++) {
+        const REPLAY_SET_ROW* set = &ui.rep_sets[s];
+        for (k = 0; k < set->count; k++) {
+            const REPLAY_ITEM* it = &ui.rep_items[set->first + k];
+            if (it->set_idx != s || (k > 0 && it->played_at_utc < it[-1].played_at_utc)) {
+                host_log("UI_SMOKE_TEST FAIL: set %d's matches are not together, the first match first", s);
+                return 0;
+            }
+        }
+    }
+    if (ui.rep_sets[2].wins[0] != 2 || ui.rep_sets[2].wins[1] != 1 ||
+        strcmp(ui.rep_items[ui.rep_sets[2].first].p1_id, "L-BOB") != 0 || ui.rep_sets[1].wins[0] != 1 ||
+        ui.rep_sets[1].wins[1] != 1) {
+        host_log("UI_SMOKE_TEST FAIL: set scores %d-%d and %d-%d (want 2-1 for BOB, and 1-1)", ui.rep_sets[2].wins[0],
+                 ui.rep_sets[2].wins[1], ui.rep_sets[1].wins[0], ui.rep_sets[1].wins[1]);
+        return 0;
+    }
+    ui.open = 1;
+    ui.tab = TAB_REPLAYS;
+    ui.row = 7;
+    net_ui_draw_overlay(buf, 640, 480);
+    ui.rep_in_set = 3;
+    ui.rep_scroll = 1;
+    net_ui_draw_overlay(buf, 640, 480);
+    ui.rep_in_set = 0;
+    ui.open = 0;
+    ui.rep_count = 0;
+    ui.rep_set_count = 0;
+    return 1;
+}
+
 int net_ui_run_smoke_test(void) {
     static uint32_t scratch_buf[640 * 480];
     int t;
@@ -2003,6 +2286,11 @@ int net_ui_run_smoke_test(void) {
         net_ui_draw_hud(scratch_buf, 640, 480);
         net_transport_close();
         ui.p2p_hosting = 0;
+    }
+
+    if (!check_replay_sets(scratch_buf)) {
+        net_ui_shutdown();
+        return 1;
     }
 
     /* Sanity check MVC2_FIGHTERS table covers all 56 unique IDs */
