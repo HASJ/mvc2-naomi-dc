@@ -958,7 +958,6 @@ static int check_takeover_keys(void) {
         SDL_SCANCODE_LEFT,   SDL_SCANCODE_RIGHT,    SDL_SCANCODE_UP,       SDL_SCANCODE_DOWN,  SDL_SCANCODE_SPACE,
         SDL_SCANCODE_P,      SDL_SCANCODE_PERIOD,   SDL_SCANCODE_COMMA,    SDL_SCANCODE_RETURN, SDL_SCANCODE_PAGEUP,
         SDL_SCANCODE_PAGEDOWN, SDL_SCANCODE_INSERT, SDL_SCANCODE_MINUS,    SDL_SCANCODE_EQUALS, SDL_SCANCODE_0,
-        SDL_SCANCODE_BACKSPACE,
     };
     TRSESS a;
     uint32_t at, i;
@@ -982,7 +981,7 @@ static int check_takeover_keys(void) {
     if (!trplay_key(SDL_SCANCODE_F5) || pb_takeover() != -1 || pb_cur() != at) {
         return played_fail(&a, "takekeys", "F5 did not leave the takeover where it began");
     }
-    if (!trplay_key(SDL_SCANCODE_RIGHT) || pb_cur() != at + 60u) {
+    if (!trplay_key(SDL_SCANCODE_COMMA) || pb_cur() != at - 1u) {
         return played_fail(&a, "takekeys", "the playback keys did not come back after the takeover");
     }
     trplay_close();
@@ -994,11 +993,20 @@ static int check_takeover_keys(void) {
 
 #define RATE_SPAN 260u
 
-/* the playback rate: fast and slow ticks land on the frames they should, a rewind lands one frame back a tick through
-   two keyframe intervals with the state the straight run had, frame back steps one, and a rewind stops at the fight */
+/* the playback speeds: a held Right plays forward, paused or not, at 1x, 1.5x (LP), 3x (HP) and 5x (LP+HP); slow motion
+   runs one frame every few ticks; a held Left rewinds one frame a tick through two keyframe intervals, and at 3x; every
+   landing has the state the straight run had; frame back steps one; a rewind stops at the fight; a takeover ignores it */
 static int check_rate(void) {
     static uint64_t want[RATE_SPAN + 1u];
-    static const int ladder[] = { 200, 400, 800, 800, 400, 200, 100, 50, 25, 10, 10 };
+    static const struct {
+        int dir;
+        int want;
+    } ladder[] = { { 1, 100 }, { -1, 50 }, { -1, 25 }, { -1, 10 }, { -1, 10 }, { 1, 25 } };
+    static const struct {
+        uint32_t pad;
+        uint32_t frames;        /* in two ticks */
+    } fwd[] = { { JVS_RIGHT, 2u }, { JVS_RIGHT | JVS_B1, 3u }, { JVS_RIGHT | JVS_B2, 6u },
+                { JVS_RIGHT | JVS_B1 | JVS_B2, 10u } };
     TRSESS a;
     uint32_t s, i, t, ran;
     double worst = 0.0, sum = 0.0;
@@ -1011,11 +1019,10 @@ static int check_rate(void) {
     if (s + RATE_SPAN > a.frame_count || pb_interval() * 2u > RATE_SPAN) {
         return played_fail(&a, "rate", "the session is too short for the check");
     }
-    /* the ladder of pb_rate_step */
     for (i = 0; i < sizeof ladder / sizeof ladder[0]; i++) {
-        pb_rate_step(i < 4 ? 1 : -1);
-        if (pb_rate() != ladder[i]) {
-            return played_fail(&a, "rate", "the speed keys do not go through 10, 25, 50, 100, 200, 400 and 800");
+        pb_rate_step(ladder[i].dir);
+        if (pb_rate() != ladder[i].want) {
+            return played_fail(&a, "rate", "slow motion does not go through 10%, 25%, 50% and 100%");
         }
     }
     /* the straight run */
@@ -1030,29 +1037,39 @@ static int check_rate(void) {
         }
         want[i] = trsess_hash();
     }
-    /* forward at 2x, 4x and 8x, sound stepped silently */
+    /* Right held, from a pause */
     pb_seek(s);
-    for (t = 200, i = 0; t <= 800; t *= 2) {
-        pb_set_rate((int)t);
-        for (ran = 0; ran < 3; ran++) {
-            i += t / 100u;
-            if (!pb_step(0u, 0u) || pb_cur() != s + i || !RATE_AT(pb_cur()) || !pb_sound_done()) {
-                return played_fail(&a, "rate", "a fast tick did not land on the frames it ran");
-            }
+    if (!pb_paused()) {
+        pb_toggle_pause();
+    }
+    for (t = 0, i = 0; t < sizeof fwd / sizeof fwd[0]; t++) {
+        pb_hold_pad(fwd[t].pad);
+        pb_step(0u, 0u);
+        pb_step(0u, 0u);
+        i += fwd[t].frames;
+        if (pb_cur() != s + i || !RATE_AT(pb_cur()) || !pb_sound_done() || pb_rewinding()) {
+            host_log("SESSION_CHECK rate: pad %08X held two ticks landed at %u, not %u", fwd[t].pad, pb_cur(), s + i);
+            return played_fail(&a, "rate", "Right held did not play the frames of its speed");
         }
     }
-    /* 25%: one frame every 4 ticks */
+    pb_hold_pad(JVS_LEFT | JVS_RIGHT | JVS_B2);     /* both: neither */
+    if (pb_step(0u, 0u) || pb_cur() != s + i || !pb_paused()) {
+        return played_fail(&a, "rate", "Left and Right held together moved, or a release did not keep the pause");
+    }
+    pb_hold_pad(0u);
+    /* slow motion at 25%: one frame every 4 ticks */
+    pb_toggle_pause();
     pb_set_rate(25);
     for (ran = 0, t = 0; t < 16; t++) {
         ran += (uint32_t)pb_step(0u, 0u);
     }
-    if (ran != 4 || pb_cur() != s + i + 4u || !RATE_AT(pb_cur())) {
+    if (ran != 4 || pb_cur() != s + i + 4u || !RATE_AT(pb_cur()) || !pb_sound_done()) {
         return played_fail(&a, "rate", "slow motion at 25% did not run one frame every 4 ticks");
     }
-    /* rewind at 100% from the far end, one frame a tick, through two keyframe intervals */
     pb_set_rate(100);
+    /* Left held at 1x from the far end, one frame a tick, through two keyframe intervals */
     pb_seek(s + RATE_SPAN);
-    pb_set_rewind(1);
+    pb_hold_pad(JVS_LEFT);
     for (t = s + RATE_SPAN; t-- > s + 1u;) {
         if (!pb_step(0u, 0u) || pb_cur() != t || !RATE_AT(t) || !pb_rewinding() || !pb_sound_done()) {
             host_log("SESSION_CHECK rate: rewind to frame %u landed at %u", t, pb_cur());
@@ -1063,27 +1080,37 @@ static int check_rate(void) {
             worst = pb_last_seek_ms();
         }
     }
-    /* rewind at 4x, then frame back */
-    pb_set_rate(400);
+    /* with HP, 3 frames a tick; released, frame back */
     pb_seek(s + 200u);
-    if (!pb_step(0u, 0u) || pb_cur() != s + 196u || !RATE_AT(pb_cur())) {
-        return played_fail(&a, "rate", "a rewind at 4x did not go 4 frames back");
+    pb_hold_pad(JVS_LEFT | JVS_B2);
+    if (!pb_step(0u, 0u) || pb_cur() != s + 197u || !RATE_AT(pb_cur())) {
+        return played_fail(&a, "rate", "a rewind with HP did not go 3 frames back");
     }
-    pb_set_rewind(0);
-    pb_set_rate(100);
-    if (!pb_step_back() || pb_cur() != s + 195u || !RATE_AT(pb_cur()) || !pb_paused()) {
+    pb_hold_pad(0u);
+    if (!pb_step_back() || pb_cur() != s + 196u || !RATE_AT(pb_cur()) || !pb_paused()) {
         return played_fail(&a, "rate", "frame back did not go one frame back, paused");
     }
-    pb_toggle_pause();
-    /* a rewind stops at the fight's start, paused, going forward again */
+    /* a rewind stops at the fight's start */
     pb_seek(pb_start() + 3u);
-    pb_set_rewind(1);
+    pb_hold_pad(JVS_LEFT);
     for (t = 0; t < 6; t++) {
         pb_step(0u, 0u);
     }
-    if (pb_cur() != pb_start() || pb_rewinding() || !pb_paused() || pb_step_back()) {
+    if (pb_cur() != pb_start() || pb_step(0u, 0u) || pb_step_back()) {
         return played_fail(&a, "rate", "a rewind did not stop at the fight's start");
     }
+    /* a takeover plays the pad, not the hold */
+    pb_hold_pad(0u);
+    pb_seek(s);
+    if (!pb_enter_takeover(0)) {
+        return played_fail(&a, "rate", "cannot take over");
+    }
+    pb_hold_pad(JVS_LEFT);
+    if (pb_rewinding() || !pb_step(JVS_LEFT, 0u) || pb_cur() != s + 1u) {
+        return played_fail(&a, "rate", "a held Left rewound during a takeover");
+    }
+    pb_exit_takeover();
+    pb_hold_pad(0u);
     if (pb_mismatches() != 0) {
         return played_fail(&a, "rate", "the playback desynced");
     }

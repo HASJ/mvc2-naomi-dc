@@ -323,7 +323,7 @@ static int takeover_key(int scancode) {
            scancode == SDL_SCANCODE_HOME;
 }
 
-/* a speed or direction key plays at it, from a pause too (the end of the session pauses) */
+/* a speed key plays at it, from a pause too */
 static void play_on(void) {
     if (pb_paused()) {
         pb_toggle_pause();
@@ -332,7 +332,6 @@ static void play_on(void) {
 
 static int play_key(int scancode) {
     int m, was;
-    uint32_t cur = pb_cur();
 
     if (pb_takeover() >= 0 && !takeover_key(scancode)) {
         return 0;       /* the playback keys wait until F5/F6 leaves it; the arrows and the rest are the game's */
@@ -355,11 +354,6 @@ static int play_key(int scancode) {
         return 1;
     case SDL_SCANCODE_0:
         pb_set_rate(100);
-        pb_set_rewind(0);
-        play_on();
-        return 1;
-    case SDL_SCANCODE_BACKSPACE:
-        pb_set_rewind(!pb_rewinding());
         play_on();
         return 1;
     case SDL_SCANCODE_F5:
@@ -393,12 +387,6 @@ static int play_key(int scancode) {
             train_from_slot();
         }
         return 1;
-    case SDL_SCANCODE_LEFT:
-        pb_seek_shown(cur > 60u ? cur - 60u : 0u);
-        return 1;
-    case SDL_SCANCODE_RIGHT:
-        pb_seek_shown(cur + 60u);
-        return 1;
     case SDL_SCANCODE_UP:
         return pbm_action(PBM_UP) || 1;
     case SDL_SCANCODE_DOWN:
@@ -420,13 +408,12 @@ void trplay_inject_keys(unsigned display_tick) {
         const char* name;
         int scancode;
     } map[] = {
-        { "pause", SDL_SCANCODE_SPACE }, { "step", SDL_SCANCODE_PERIOD }, { "left", SDL_SCANCODE_LEFT },
-        { "right", SDL_SCANCODE_RIGHT }, { "up", SDL_SCANCODE_UP },       { "down", SDL_SCANCODE_DOWN },
+        { "pause", SDL_SCANCODE_SPACE }, { "step", SDL_SCANCODE_PERIOD }, { "up", SDL_SCANCODE_UP },
+        { "down", SDL_SCANCODE_DOWN },
         { "take1", SDL_SCANCODE_F5 }, { "take2", SDL_SCANCODE_F6 }, { "takereset", SDL_SCANCODE_F7 },
         { "enter", SDL_SCANCODE_RETURN }, { "prev", SDL_SCANCODE_PAGEUP }, { "next", SDL_SCANCODE_PAGEDOWN },
         { "copy", SDL_SCANCODE_INSERT }, { "train", SDL_SCANCODE_HOME }, { "back", SDL_SCANCODE_COMMA },
         { "slower", SDL_SCANCODE_MINUS }, { "faster", SDL_SCANCODE_EQUALS }, { "normal", SDL_SCANCODE_0 },
-        { "rewind", SDL_SCANCODE_BACKSPACE },
     };
     const char* p;
 
@@ -495,12 +482,12 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
         return;
     }
     ch = pbm_chapter_at(pb_cur(), &nth, &total);
-    fill(argb, w, h, 6, h - 60, w - 12, 54, 0xD00C1222u);
-    fill(argb, w, h, bar_x, h - 52, bar_w, 6, 0xFF28344Cu);
+    fill(argb, w, h, 6, h - 72, w - 12, 66, 0xD00C1222u);
+    fill(argb, w, h, bar_x, h - 64, bar_w, 6, 0xFF28344Cu);
     if (frames > 0) {
-        fill(argb, w, h, bar_x, h - 52, (int)((uint64_t)(cur < frames ? cur : frames) * (uint64_t)bar_w / frames), 6,
+        fill(argb, w, h, bar_x, h - 64, (int)((uint64_t)(cur < frames ? cur : frames) * (uint64_t)bar_w / frames), 6,
              0xFF40C0E0u);
-        pbm_draw_ticks(argb, w, h, bar_x, h - 52, bar_w, frames);
+        pbm_draw_ticks(argb, w, h, bar_x, h - 64, bar_w, frames);
     }
     snprintf(line, sizeof line, "%u:%02u / %u:%02u  F%u  %s", cur / 3600u, (cur / 60u) % 60u, frames / 3600u,
              (frames / 60u) % 60u, cur, pb_state_label());
@@ -516,9 +503,9 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
         size_t n = strlen(line);
         snprintf(line + n, sizeof line - n, "  %s", play_msg);
     }
-    text(argb, w, h, 12, h - 42, line, pb_mismatches() > 0 ? 0xFFFF6060u : 0xFFFFFFFFu);
-    text(argb, w, h, 12, h - 30, "SPACE PAUSE  ,/. FRAME BACK/ON  -/= SLOWER/FASTER  0 NORMAL  BKSP REWIND  L/R 1S",
-         0xFFB0B8C8u);
+    text(argb, w, h, 12, h - 54, line, pb_mismatches() > 0 ? 0xFFFF6060u : 0xFFFFFFFFu);
+    text(argb, w, h, 12, h - 42, "HOLD LEFT/RIGHT REWIND/FORWARD 1X, WITH LP 1.5X, HP 3X, LP+HP 5X", 0xFFB0B8C8u);
+    text(argb, w, h, 12, h - 30, "SPACE PAUSE  ,/. FRAME BACK/ON  -/= SLOW MOTION  0 NORMAL SPEED", 0xFFB0B8C8u);
     text(argb, w, h, 12, h - 18, "UP/DN LIST  ENTER JUMP  PGUP/PGDN PREV/NEXT  F5/F6 TAKE OVER  INS COPY  HOME TRAIN",
          0xFFB0B8C8u);
     pbm_draw_list(argb, w, h, "CHAPTERS AND NOTES");

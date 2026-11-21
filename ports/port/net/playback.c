@@ -6,8 +6,9 @@
  * recorder saw). A keyframe is taken after those events and remembers the next event and the next check, so a seek
  * loads the keyframe before the target and runs the frames in between with drawing off.
  *
- * The rate runs several frames a tick (drawing only the last) or one frame every few ticks, with the sound stepped
- * silently. A rewind seeks back each tick; the frames it lands on come from the dense snapshots: when it enters a
+ * The rate plays slow motion: one frame every few ticks. A held direction plays forward or rewinds at 1x to 5x, running
+ * several frames a tick (drawing only the last); away from 1x forward the sound is stepped silently. A rewind seeks
+ * back each tick; the frames it lands on come from the dense snapshots: when it enters a
  * keyframe interval, the run from its keyframe to the target saves one every few frames, and the later targets, all
  * before that one, start from the nearest of them.
  */
@@ -49,8 +50,8 @@ static struct {
     int32_t take_mark;      /* -1 until a takeover saves its checkpoint */
     SAVESTATE* take_cp;
     double last_seek_ms;
-    int rate, accum;        /* percent of normal speed; the ticks' share of a frame, in percent */
-    int rewind;
+    int rate, accum;        /* percent of normal speed (10 to 100); the ticks' share of a frame, in percent */
+    int hold_dir, hold_rate;    /* a held direction: -1 rewinds, 1 plays forward, at hold_rate percent */
     int sound_done, ran;
 } E;
 
@@ -63,7 +64,7 @@ static struct {
     int32_t block;              /* the keyframe they start from, or -1 */
 } D = { .block = -1 };
 
-static const int rates[] = { 10, 25, 50, 100, 200, 400, 800 };
+static const int rates[] = { 10, 25, 50, 100 };
 #define RATE_N ((int)(sizeof rates / sizeof rates[0]))
 
 static uint32_t max_keys = PB_MAX_KEYFRAMES;
@@ -390,16 +391,25 @@ int pb_ran(void) {
 
 const char* pb_state_label(void) {
     static char s[24];
-    const char* what = E.paused ? "PAUSED" : (E.rewind ? "REWIND" : "PLAYING");
+    int r = E.hold_rate;
 
-    if (!E.active || E.rate == 100) {
-        snprintf(s, sizeof s, "%s", what);
-    } else if (E.rate > 100) {
-        snprintf(s, sizeof s, "%s %dX", what, E.rate / 100);
+    if (E.active && E.hold_dir != 0) {
+        snprintf(s, sizeof s, "%s %d%sX", E.hold_dir < 0 ? "REWIND" : "FORWARD", r / 100, r % 100 != 0 ? ".5" : "");
+    } else if (!E.active || E.rate == 100) {
+        snprintf(s, sizeof s, "%s", E.paused ? "PAUSED" : "PLAYING");
     } else {
-        snprintf(s, sizeof s, "%s %d%%", what, E.rate);
+        snprintf(s, sizeof s, "%s %d%%", E.paused ? "PAUSED" : "PLAYING", E.rate);
     }
     return s;
+}
+
+/* frames due this tick at a rate */
+static uint32_t due(int rate) {
+    uint32_t n;
+    E.accum += rate;
+    n = (uint32_t)(E.accum / 100);
+    E.accum %= 100;
+    return n;
 }
 
 static int step(uint32_t live_p1, uint32_t live_p2) {
@@ -409,53 +419,49 @@ static int step(uint32_t live_p1, uint32_t live_p2) {
     if (!E.active) {
         return 0;
     }
-    if (E.paused && !E.step_once) {
-        return 0;
-    }
     if (E.take_on) {
+        if (E.paused && !E.step_once) {
+            return 0;
+        }
         E.step_once = 0;
         step_taken(live_p1, live_p2);
         E.sound_done = host_is_headless();
         return 1;
     }
-    if (E.step_once) {      /* a frame step goes one frame forward, whatever the rate */
-        E.step_once = 0;
-        if (E.cur >= E.log.frame_count) {
-            return 0;
-        }
-        step_frame(host_is_headless());
-        E.sound_done = host_is_headless();
-        return 1;
-    }
-    if (E.rewind) {
-        if (E.cur <= start) {
-            E.rewind = 0;       /* at the fight's start: paused, and Space plays it forward */
-            E.paused = 1;
-            return 0;
-        }
-    } else if (E.cur >= E.log.frame_count) {
-        E.paused = 1;
-        return 0;
-    }
-    E.accum += E.rate;
-    n = (uint32_t)(E.accum / 100);
-    E.accum %= 100;
-    if (n == 0) {
-        return 0;
-    }
-    if (E.rewind) {
-        if (!seek_to(E.cur > start + n ? E.cur - n : start, 1)) {
+    if (E.hold_dir < 0) {       /* held back: a rewind, paused or not, that stops at the fight's start */
+        n = due(E.hold_rate);
+        if (n == 0 || E.cur <= start || !seek_to(E.cur > start + n ? E.cur - n : start, 1)) {
             return 0;
         }
         E.sound_done = 1;
-        if (E.cur <= start) {
-            E.rewind = 0;
-            E.paused = 1;
-        }
         return 1;
     }
-    if (E.rate == 100) {
-        step_frame(host_is_headless());
+    if (E.hold_dir > 0) {       /* held forward: plays, paused or not, to the end */
+        n = due(E.hold_rate);
+        if (n == 0 || E.cur >= E.log.frame_count) {
+            return 0;
+        }
+    } else {
+        if (E.paused && !E.step_once) {
+            return 0;
+        }
+        if (E.cur >= E.log.frame_count) {
+            E.step_once = 0;
+            E.paused = 1;
+            return 0;
+        }
+        if (E.step_once) {      /* a frame step goes one frame forward, whatever the rate */
+            E.step_once = 0;
+            step_frame(host_is_headless());
+            E.sound_done = host_is_headless();
+            return 1;
+        }
+        if ((n = due(E.rate)) == 0) {
+            return 0;
+        }
+    }
+    if (n == 1 && (E.hold_dir > 0 ? E.hold_rate : E.rate) == 100) {
+        step_frame(host_is_headless());     /* 1x forward: with its sound */
         E.sound_done = host_is_headless();
         return 1;
     }
@@ -491,15 +497,40 @@ void pb_rate_step(int dir) {
     }
 }
 
-void pb_set_rewind(int on) {
-    if (E.active) {
-        E.rewind = on != 0;
+void pb_hold_pad(uint32_t pad) {
+    int dir = 0, rate = 100;
+
+    if (!E.active || E.take_on) {
+        dir = 0;
+    } else if ((pad & (JVS_LEFT | JVS_RIGHT)) == JVS_LEFT) {
+        dir = -1;
+    } else if ((pad & (JVS_LEFT | JVS_RIGHT)) == JVS_RIGHT) {
+        dir = 1;
+    }
+    if (dir != 0) {
+        switch (pad & (JVS_B1 | JVS_B2)) {
+        case JVS_B1:
+            rate = 150;
+            break;
+        case JVS_B2:
+            rate = 300;
+            break;
+        case JVS_B1 | JVS_B2:
+            rate = 500;
+            break;
+        default:
+            break;
+        }
+    }
+    if (dir != E.hold_dir || (dir != 0 && rate != E.hold_rate)) {
+        E.hold_dir = dir;
+        E.hold_rate = dir != 0 ? rate : 0;
         E.accum = 0;
     }
 }
 
 int pb_rewinding(void) {
-    return E.active && E.rewind;
+    return E.active && E.hold_dir < 0;
 }
 
 int pb_step_back(void) {

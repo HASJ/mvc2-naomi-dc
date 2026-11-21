@@ -1481,6 +1481,7 @@ int main(int argc, char** argv) {
                 }
             } else if (replay_session_is_active()) {
                 /* headless, the step already ran the sound silently */
+                pb_hold_pad(input.player[0] | input.player[1]);     /* Left or Right held: rewind or forward */
                 replay_session_step_frame(net_pack_input(input.player[0]), net_pack_input(input.player[1]));
                 if (!pb_ran()) {
                     present_still();        /* paused, or a slow tick: the frame again, at the display's pace */
@@ -1488,6 +1489,7 @@ int main(int argc, char** argv) {
                     sdl_audio_frame();
                 }
             } else if (trplay_active()) {
+                pb_hold_pad(input.player[0] | input.player[1]);     /* Left or Right held: rewind or forward */
                 if (!pb_step(input.player[0], input.player[1])) {
                     present_still();
                 } else if (!host_is_headless() && !pb_sound_done()) {

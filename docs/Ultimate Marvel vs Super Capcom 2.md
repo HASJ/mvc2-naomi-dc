@@ -152,7 +152,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Notes hotkey (F6): bookmark, screenshot and a line of text, also written to `notes.md`
   - [x] Build archive: old sessions play back on the build that recorded them (the signed patch for its id, and its character data kept in `archive/`)
   - [x] Playback: `--play-session FILE` opens a session with a list of its chapters and notes to jump to (Up/Down, Enter, PageUp/PageDown), pause, frame step and one-second seeks; a session that does not re-simulate is refused
-  - [x] Playback speeds: slow motion (10%, 25%, 50%), fast-forward (2x, 4x, 8x), rewind at any of them and a frame back
+  - [x] Playback speeds: Left/Right held rewinds/plays forward at 1x (LP 1.5x, HP 3x, LP+HP 5x), slow motion with
+    `-`/`=` (10%, 25%, 50%), a frame back with `,`; in session playback and the replay viewer
   - [x] Takeover in a played session (F5/F6 take P1/P2, F7 back to where it began), like the replay session's
     - [x] The playback's keys are off and hidden until F5/F6 leaves the takeover, so the keyboard plays the game
   - [x] `--training` and training entered from the game's own menu are both recorded (changed 2026-11-21)

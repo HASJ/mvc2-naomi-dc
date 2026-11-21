@@ -42,23 +42,26 @@ const TRSESS* pb_log(void);
    so a rewound frame costs a few frames run again, not an interval; entering the next interval back runs it once. */
 #define PB_DENSE_MAX 24u
 
-/* One tick: runs the frames due at the playback rate unless paused; returns 1 if a frame ran (in a rewind, the frame
-   shown changed). The live words (32-bit, as the game reads them) are used only for the side being taken over. At the
-   end of the log it pauses, unless taken over; a rewind that reaches the fight's start pauses there, going forward. */
+/* One tick: runs the frames due at the playback rate unless paused, or those of a held direction; returns 1 if a frame
+   ran (in a rewind, the frame shown changed). The live words (32-bit, as the game reads them) are used only for the
+   side being taken over. At the end of the log it pauses, unless taken over or held; a rewind stops at the fight's
+   start. */
 int  pb_step(uint32_t live_p1, uint32_t live_p2);
-/* 1 when the last pb_step ran its frames' sound itself, silently (headless, or any rate but 100% forward): the caller
-   then plays none for it. A takeover always runs at 100% */
+/* 1 when the last pb_step ran its frames' sound itself, silently (headless, or any speed but 1x forward): the caller
+   then plays none for it. A takeover always runs at 1x */
 int  pb_sound_done(void);
 int  pb_ran(void);                  /* what the last pb_step returned */
 /* "PAUSED", "PLAYING" or "REWIND", and the speed when it is not 100% ("PLAYING 2X", "REWIND 50%"), for the bars */
 const char* pb_state_label(void);
-/* The rate, in percent of normal speed: 10 to 800. pb_rate_step goes to the next of 10, 25, 50, 100, 200, 400 and 800,
-   up (dir > 0) or down. A rewind plays at the same rate, backward. */
+/* The rate of playing, slow motion: 10 to 100 percent of normal speed. pb_rate_step goes to the next of 10, 25, 50 and
+   100, up (dir > 0) or down */
 void pb_set_rate(int pct);
 int  pb_rate(void);
 void pb_rate_step(int dir);
-void pb_set_rewind(int on);
-int  pb_rewinding(void);
+/* Called every tick with the pads (both players' words, or'ed; ignored in a takeover): Left held rewinds and Right
+   held plays forward, paused or not, at 1x; with LP at 1.5x, with HP at 3x, with LP and HP at 5x */
+void pb_hold_pad(uint32_t pad);
+int  pb_rewinding(void);            /* Left is held */
 /* one frame back, paused; 0 at the fight's start */
 int  pb_step_back(void);
 /* After a step or a seek to frame N every event tagged <= N has been applied. A seek ends a takeover where it is and

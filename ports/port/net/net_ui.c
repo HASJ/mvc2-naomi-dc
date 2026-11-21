@@ -1899,14 +1899,11 @@ int net_ui_event(const SDL_Event* e) {
                 pb_step_back();
                 return 1;
             }
-            if (k == SDLK_MINUS || k == SDLK_EQUALS || k == SDLK_0 || k == SDLK_BACKSPACE) {
-                if (k == SDLK_MINUS || k == SDLK_EQUALS) {
-                    pb_rate_step(k == SDLK_EQUALS ? 1 : -1);
-                } else if (k == SDLK_0) {
+            if (k == SDLK_MINUS || k == SDLK_EQUALS || k == SDLK_0) {
+                if (k == SDLK_0) {
                     pb_set_rate(100);
-                    pb_set_rewind(0);
                 } else {
-                    pb_set_rewind(!pb_rewinding());
+                    pb_rate_step(k == SDLK_EQUALS ? 1 : -1);
                 }
                 if (pb_paused()) {
                     replay_session_toggle_pause();      /* a speed key plays at it, from a pause too */
@@ -1923,14 +1920,6 @@ int net_ui_event(const SDL_Event* e) {
             if (k == SDLK_RETURN || k == SDLK_KP_ENTER) return pbm_action(PBM_JUMP) || 1;
             if (k == SDLK_PAGEUP) return pbm_action(PBM_PREV) || 1;
             if (k == SDLK_PAGEDOWN) return pbm_action(PBM_NEXT) || 1;
-            if (k == SDLK_LEFT || k == SDLK_RIGHT) {
-                int step = 20;
-                uint32_t target = st.cur_frame;
-                if (k == SDLK_LEFT) target = (st.cur_frame > (uint32_t)step) ? st.cur_frame - (uint32_t)step : 0u;
-                else target = st.cur_frame + (uint32_t)step;
-                replay_session_seek_shown(target);      /* not before the fight */
-                return 1;
-            }
         }
     }
 
@@ -2289,22 +2278,23 @@ void net_ui_draw_hud(uint32_t* argb, int w, int h) {
             rs.bookmark_frame = (uint32_t)rs.bookmark_frame > rs.start_frame
                                     ? rs.bookmark_frame - (int32_t)rs.start_frame : 0;
         }
-        draw_border_box(argb, w, h, 8, h - 66, w - 16, 60, 0xD80C1222u, C_BORDER);
+        draw_border_box(argb, w, h, 8, h - 78, w - 16, 72, 0xD80C1222u, C_BORDER);
         if (rs.duration_frames > 0) {
             fill_w = (int)((uint64_t)rs.cur_frame * (uint64_t)bar_w / (uint64_t)rs.duration_frames);
             if (fill_w > bar_w) fill_w = bar_w;
         }
-        fill_rect(argb, w, h, bar_x, h - 58, bar_w, 6, 0xFF28344Cu);
-        fill_rect(argb, w, h, bar_x, h - 58, fill_w, 6, rs.takeover_slot >= 0 ? C_GREEN : C_CYAN);
-        pbm_draw_ticks(argb, w, h, bar_x, h - 58, bar_w, rs.duration_frames);
+        fill_rect(argb, w, h, bar_x, h - 70, bar_w, 6, 0xFF28344Cu);
+        fill_rect(argb, w, h, bar_x, h - 70, fill_w, 6, rs.takeover_slot >= 0 ? C_GREEN : C_CYAN);
+        pbm_draw_ticks(argb, w, h, bar_x, h - 70, bar_w, rs.duration_frames);
         pbm_draw_list(argb, w, h, "MATCHES AND KOS");
         if (rs.bookmark_frame >= 0 && rs.duration_frames > 0) {
             int bx = bar_x + (int)((uint64_t)rs.bookmark_frame * (uint64_t)bar_w / (uint64_t)rs.duration_frames);
-            fill_rect(argb, w, h, bx, h - 60, 3, 10, C_YELLOW);
+            fill_rect(argb, w, h, bx, h - 72, 3, 10, C_YELLOW);
         }
         snprintf(line, sizeof line, "F%u/%u [%s]", rs.cur_frame, rs.duration_frames, pb_state_label());
-        draw_str(argb, w, h, 18, h - 46, line, C_WHITE);
-        draw_str(argb, w, h, 18, h - 32, "SPACE:PLAY  ,/.:-1/+1F  -/=:SPEED  0:NORMAL  BKSP:REWIND  L/R:SEEK", C_GREY);
+        draw_str(argb, w, h, 18, h - 58, line, C_WHITE);
+        draw_str(argb, w, h, 18, h - 44, "HOLD LEFT/RIGHT:REWIND/FORWARD 1X  +LP:1.5X  +HP:3X  +LP+HP:5X", C_GREY);
+        draw_str(argb, w, h, 18, h - 32, "SPACE:PLAY  ,/.:-1/+1F  -/=:SLOW MOTION  0:NORMAL SPEED", C_GREY);
         draw_str(argb, w, h, 18, h - 20, "UP/DN/ENTER:CHAPTERS  B:MARK  F5/F6:TAKE OVER  F8:HIDE", C_GREY);
     }
 
