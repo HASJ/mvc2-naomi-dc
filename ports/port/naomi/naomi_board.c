@@ -89,9 +89,14 @@ void host_log(const char* fmt, ...) {
 #endif
 #if !defined(__3DS__) && !defined(__PSP__)
     if (!log_init) {
+        /* MVC2_LOG: "0" writes no log file; a value other than "0" and "1" is the path of the log file (a process that
+           runs beside the game, like the background seal, keeps its own and leaves mvc2.log alone); otherwise
+           mvc2.log in the save folder */
         const char* env = getenv("MVC2_LOG");
         log_init = 1;
-        if (env == NULL || strcmp(env, "0") != 0) {
+        if (env != NULL && env[0] != 0 && strcmp(env, "0") != 0 && strcmp(env, "1") != 0) {
+            log_file = fopen(env, "w");
+        } else if (env == NULL || strcmp(env, "0") != 0) {
             log_file = fopen(host_save_path("mvc2.log"), "w");
         }
     }

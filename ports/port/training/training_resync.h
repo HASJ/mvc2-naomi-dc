@@ -24,6 +24,20 @@ int trsess_rec_journal(const char* path);
    journal: the caller does (a test seals twice from one journal). */
 int trsess_seal(const char* path, const char* journal_path);
 
+/* The `--session-seal <session> --journal <journal>` mode: seals, deletes the journal when it did, and logs
+   `SESSION_SEAL PASS points=N` or `SESSION_SEAL FAIL`. 0 if sealed, 1 if not (the journal stays) */
+int trsess_seal_cli(const char* path, const char* journal_path);
+
+/* `--session-playcheck <session>`: plays the session through the playback engine as it is (with its resync points, if
+   it has any) and logs `SESSION_PLAYCHECK PASS mismatches=0 resyncs=N` or `FAIL`. 0 if it played with no mismatch.
+   --session-verify re-simulates the input log instead, which a session that needed points does not survive */
+int trsess_playcheck_cli(const char* path);
+
+/* After a session was saved with a journal: starts that mode as a process of its own (hidden, no focus, its own log
+   seal.log beside the session), not waited for. Not started in a test run unless MVC2_SEAL_AFTER=1, nor on a system
+   without it. 1 if started */
+int trsess_seal_spawn(const char* session_path, const char* journal_path);
+
 /* the recorder's side (training_rec.c) */
 int  trrs_journal_active(void);
 /* the recording pushed check number `check`, at input frame `frame`: keeps the state it hashed */

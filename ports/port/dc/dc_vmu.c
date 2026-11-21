@@ -157,7 +157,7 @@ static void format(void) {
 static void save_card(void) {
     char tmp[1110];
     FILE* f;
-    if (!keep || netplay_locked) {
+    if (!keep || netplay_locked || host_no_save) {
         return;
     }
     if (later) {

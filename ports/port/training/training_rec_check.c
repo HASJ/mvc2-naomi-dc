@@ -989,6 +989,39 @@ static uint32_t resync_run(const TRSESS* a, const uint32_t* targets, uint64_t* g
     return ti;
 }
 
+static int copy_file(const char* from, const char* to) {
+    FILE* in = fopen(from, "rb");
+    FILE* out = in != NULL ? fopen(to, "wb") : NULL;
+    char buf[65536];
+    size_t n;
+    int ok = in != NULL && out != NULL;
+    while (ok && (n = fread(buf, 1, sizeof buf, in)) > 0) {
+        ok = fwrite(buf, 1, n, out) == n;
+    }
+    if (in != NULL) {
+        fclose(in);
+    }
+    if (out != NULL) {
+        ok = fclose(out) == 0 && ok;
+    }
+    return ok;
+}
+
+/* MVC2_RESYNC_KEEP=<name>: the changed session and its journal, before they are sealed, are copied to <name>.mvc2t and
+   <name>.journal, so that the seal process (--session-seal) can be tried on a session that needs points */
+static void keep_resync_pair(void) {
+    const char* name = getenv("MVC2_RESYNC_KEEP");
+    char to[300];
+    if (name == NULL || name[0] == 0) {
+        return;
+    }
+    snprintf(to, sizeof to, "%s.mvc2t", name);
+    copy_file(CHECK_PATH, to);
+    snprintf(to, sizeof to, "%s.journal", name);
+    copy_file(CHECK_JOURNAL, to);
+    host_log("SESSION_CHECK resync: kept the changed session and its journal as %s.*", name);
+}
+
 static int check_resync(void) {
     TRSESS a, b;
     uint32_t targets[512], n, i, x, first_check, k;
@@ -1040,6 +1073,7 @@ static int check_resync(void) {
     }
     first_check = b.checks[i].frame;
     trsess_free(&b);
+    keep_resync_pair();
     sealed = trsess_seal(CHECK_PATH, CHECK_JOURNAL);
     if (sealed < 1) {
         host_log("SESSION_CHECK resync: sealing the changed session (input at frame %u) returned %d", x, sealed);

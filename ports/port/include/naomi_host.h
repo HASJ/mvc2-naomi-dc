@@ -240,8 +240,12 @@ void config_set(const char* key, const char* value); /* and saves mvc2.cfg */
 int start_game(void);
 int switch_game(void);              /* to the other one, when its data was found */
 const char* game_title(void);
+int game_is_dc(void);               /* the mode that runs is the Dreamcast version (not the arcade one) */
 void pace_set_rate_scale(double scale);
 int host_is_headless(void);
+/* nonzero in a process that must write nothing the game that started it owns (the background seal): the user backup
+   and EEPROM files and the memory card file are left as they are */
+extern int host_no_save;
 void host_netplay_open(void);
 void host_front_open_netplay(void);
 /* memory the caller can do without: NULL when there is none. On the 3DS any other allocation that fails stops

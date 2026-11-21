@@ -1062,3 +1062,211 @@ int trsess_seal(const char* path, const char* journal_path) {
     seal_clear();
     return (int)count;
 }
+
+/* ---- The seal as a process of its own ---- */
+
+/* `--session-seal <session> --journal <journal>`: seals the session (the caller has booted the game, as any run
+   does) and deletes the journal when it did. 0 when sealed (also with no point: a session that matched throughout needs
+   none), 1 when not; a journal that could not be used stays */
+int trsess_seal_cli(const char* path, const char* journal_path) {
+    int points;
+
+    if (path == NULL || path[0] == 0 || journal_path == NULL || journal_path[0] == 0) {
+        host_log("SESSION_SEAL FAIL: needs --session-seal <session.mvc2t> --journal <session.journal>");
+        return 1;
+    }
+    points = trsess_seal(path, journal_path);
+    if (points < 0) {
+        host_log("SESSION_SEAL FAIL path=%s journal=%s (the journal stays)", path, journal_path);
+        return 1;
+    }
+    if (remove(journal_path) != 0) {
+        host_log("SESSION_SEAL could not delete the journal %s", journal_path);
+    }
+    host_log("SESSION_SEAL PASS points=%d", points);
+    return 0;
+}
+
+int trsess_playcheck_cli(const char* path) {
+    uint32_t mism, resyncs;
+    int ok;
+
+    ok = path != NULL && trplay_open(path, NULL) && pb_seek(pb_frame_count());
+    mism = ok ? pb_mismatches() : 0u;
+    resyncs = ok ? pb_resyncs() : 0u;
+    if (ok) {
+        trplay_close();
+    }
+    if (!ok || mism != 0) {
+        host_log("SESSION_PLAYCHECK FAIL %s: %s mismatches=%u", path != NULL ? path : "(null)",
+                 ok ? "played with" : "could not play;", mism);
+        return 1;
+    }
+    host_log("SESSION_PLAYCHECK PASS mismatches=0 resyncs=%u", resyncs);
+    return 0;
+}
+
+#ifdef _WIN32
+/* appends one argument to a command line, quoted as CommandLineToArgvW reads it back */
+static void quote_arg(wchar_t* out, size_t cap, const wchar_t* arg) {
+    size_t n = wcslen(out), i, slashes = 0;
+    if (n + 2 >= cap) {
+        return;
+    }
+    out[n++] = L'"';
+    for (i = 0; arg[i] != 0 && n + 4 < cap; i++) {
+        if (arg[i] == L'\\') {
+            slashes++;
+            out[n++] = L'\\';
+            continue;
+        }
+        if (arg[i] == L'"') {
+            for (; slashes > 0 && n + 4 < cap; slashes--) {
+                out[n++] = L'\\';
+            }
+            out[n++] = L'\\';
+        }
+        slashes = 0;
+        out[n++] = arg[i];
+    }
+    for (; slashes > 0 && n + 4 < cap; slashes--) {
+        out[n++] = L'\\';
+    }
+    out[n++] = L'"';
+    out[n] = 0;
+}
+
+static int widen(wchar_t* out, size_t cap, const char* utf8) {
+    return MultiByteToWideChar(CP_UTF8, 0, utf8, -1, out, (int)cap) > 0;
+}
+
+static int env_name_is(const wchar_t* entry, const wchar_t* name) {
+    size_t n = wcslen(name);
+    return _wcsnicmp(entry, name, n) == 0 && entry[n] == L'=';
+}
+
+/* the current environment without the variables the seal sets itself, MVC2_FRAMES (the seal is not a test run of a
+   length) and MVC2_SEAL_AFTER, and with the three the seal needs: a block of strings ending in an empty one. Free it */
+static wchar_t* seal_env(const wchar_t* log_path) {
+    static const wchar_t* const own[] = { L"MVC2_HEADLESS", L"SDL_WINDOW_ACTIVATE_WHEN_SHOWN", L"MVC2_LOG",
+                                          L"MVC2_FRAMES", L"MVC2_SEAL_AFTER" };
+    wchar_t* cur = GetEnvironmentStringsW();
+    wchar_t* block;
+    wchar_t* p;
+    size_t total = 0, add, i;
+    wchar_t extra[3][1200];
+
+    if (cur == NULL) {
+        return NULL;
+    }
+    swprintf(extra[0], 1200, L"MVC2_HEADLESS=1");
+    swprintf(extra[1], 1200, L"SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0");
+    swprintf(extra[2], 1200, L"MVC2_LOG=%ls", log_path);
+    for (p = cur; *p != 0; p += wcslen(p) + 1) {
+        total += wcslen(p) + 1;
+    }
+    add = wcslen(extra[0]) + wcslen(extra[1]) + wcslen(extra[2]) + 3;
+    block = (wchar_t*)malloc((total + add + 1) * sizeof(wchar_t));
+    if (block == NULL) {
+        FreeEnvironmentStringsW(cur);
+        return NULL;
+    }
+    total = 0;
+    for (p = cur; *p != 0; p += wcslen(p) + 1) {
+        int skip = 0;
+        if (*p != L'=') {   /* an entry that starts with '=' is a drive's current directory: it stays */
+            for (i = 0; i < sizeof own / sizeof own[0]; i++) {
+                skip |= env_name_is(p, own[i]);
+            }
+        }
+        if (!skip) {
+            size_t n = wcslen(p) + 1;
+            memcpy(block + total, p, n * sizeof(wchar_t));
+            total += n;
+        }
+    }
+    FreeEnvironmentStringsW(cur);
+    for (i = 0; i < 3; i++) {
+        size_t n = wcslen(extra[i]) + 1;
+        memcpy(block + total, extra[i], n * sizeof(wchar_t));
+        total += n;
+    }
+    block[total] = 0;
+    return block;
+}
+#endif
+
+/* Starts the seal of a saved session as a process of its own: the same program, hidden, with no focus and no sound, and
+   a log of its own (seal.log beside the session), below the game in priority. Not started in a test run, where the
+   folders are the test's own (MVC2_SEAL_AFTER=1 starts it there too, for the check of this very thing). 1 if it was
+   started; it is not waited for */
+int trsess_seal_spawn(const char* session_path, const char* journal_path) {
+#ifdef _WIN32
+    wchar_t exe[1100], cwd[1100], sess[1100], jour[1100], log_path[1100], cmd[4400], tmp[1100];
+    wchar_t* env;
+    wchar_t* slash;
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    const char* cfg;
+    DWORD n;
+
+    if (session_path == NULL || journal_path == NULL) {
+        return 0;
+    }
+    if (host_is_headless() && !host_env_on("MVC2_SEAL_AFTER")) {
+        return 0;
+    }
+    n = GetModuleFileNameW(NULL, exe, 1100);
+    if (n == 0 || n >= 1100 || GetCurrentDirectoryW(1100, cwd) == 0 || !widen(tmp, 1100, session_path) ||
+        GetFullPathNameW(tmp, 1100, sess, NULL) == 0 || !widen(tmp, 1100, journal_path) ||
+        GetFullPathNameW(tmp, 1100, jour, NULL) == 0) {
+        host_log("training: could not start the seal of %s (its paths); the journal stays", session_path);
+        return 0;
+    }
+    wcscpy(log_path, sess);
+    slash = wcsrchr(log_path, L'\\');
+    if (slash == NULL || slash + 1 + 9 >= log_path + 1100) {
+        return 0;
+    }
+    wcscpy(slash + 1, L"seal.log");
+    cmd[0] = 0;
+    quote_arg(cmd, 4400, exe);
+    wcscat(cmd, game_is_dc() ? L" --dc" : L" --arcade");
+    cfg = cli_get_opt("config");
+    if (cfg != NULL && cfg[0] != 0 && widen(tmp, 1100, cfg)) {
+        wcscat(cmd, L" --config ");
+        quote_arg(cmd, 4400, tmp);
+    }
+    wcscat(cmd, L" --session-seal ");
+    quote_arg(cmd, 4400, sess);
+    wcscat(cmd, L" --journal ");
+    quote_arg(cmd, 4400, jour);
+    env = seal_env(log_path);
+    if (env == NULL) {
+        return 0;
+    }
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    memset(&pi, 0, sizeof pi);
+    if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE,
+                        CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS, env, cwd, &si,
+                        &pi)) {
+        host_log("training: could not start the seal of %s (error %lu); the journal stays", session_path,
+                 (unsigned long)GetLastError());
+        free(env);
+        return 0;
+    }
+    free(env);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    host_log("training: sealing %s in the background (process %lu)", session_path, (unsigned long)pi.dwProcessId);
+    return 1;
+#else
+    (void)session_path;
+    (void)journal_path;
+    host_log("training: the background seal is not started on this system; the journal stays");
+    return 0;
+#endif
+}

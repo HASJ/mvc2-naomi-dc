@@ -156,9 +156,14 @@ static int load_file(const char* name, char* p, int size) {
 }
 
 /* through a temporary file, never half written */
+int host_no_save;
+
 void host_save_file(const char* name, const void* p, int size) {
     char tmp[256];
     FILE* f;
+    if (host_no_save) {
+        return;
+    }
     snprintf(tmp, sizeof tmp, "%s.tmp", name);
     f = fopen(tmp, "wb");
     if (f == NULL) {

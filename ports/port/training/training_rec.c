@@ -1040,12 +1040,19 @@ void trsess_live_end(void) {
     if (jpath[0] != 0) {
         if (!saved) {
             remove(jpath);
-        } else if (jtmp) {
+        } else {
             char dest[300];
+            FILE* have;
             snprintf(dest, sizeof dest, "%s/session.journal", live_dir);
-            if (rename(jpath, dest) != 0) {
+            if (jtmp && rename(jpath, dest) != 0) {
                 host_log("training: could not move the session journal to %s", dest);
                 remove(jpath);
+            }
+            /* the journal is in the folder: the seal runs in the background, the session as it plays now until it ends */
+            have = fopen(dest, "rb");
+            if (have != NULL) {
+                fclose(have);
+                trsess_seal_spawn(path, dest);
             }
         }
     }
