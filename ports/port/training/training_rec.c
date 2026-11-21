@@ -712,6 +712,8 @@ void trsess_rec_set_source(const char* path, uint32_t frame, uint32_t events, ui
     rec_fight = 1;      /* a derived session starts where its source was, in the fight: no lead-in */
 }
 
+static int journal_at_tmp;      /* the journal of a derived session is at the temporary path, not in a folder yet */
+
 int trsess_rec_finish(const char* path) {
     int ok = 1;
     if (!rec_on) {
@@ -721,6 +723,7 @@ int trsess_rec_finish(const char* path) {
         ok = trsess_save(&rec, path);
     }
     trrs_journal_close(path != NULL);
+    journal_at_tmp = 0;
     trsess_free(&rec);
     rec_on = 0;
     return ok;
@@ -884,6 +887,16 @@ static void make_live_dir(void) {
     live_dir[0] = 0;
 }
 
+/* a derived session's folder is not made until it is adopted, so its journal is written to a fixed temporary path and
+   moved into the folder when the session is kept (it cannot move while the writer holds it open) */
+#define TRSESS_DERIVED_JOURNAL "replays/training/derived.tmp.journal"
+
+static void live_journal_begin(const char* path) {
+    if (!trsess_rec_journal(path)) {
+        host_log("training: could not start the session journal %s; recording goes on without one", path);
+    }
+}
+
 /* the canonical boot a live training session starts from; call it instead of booting by hand. Save slots are kept:
    the ones saved in an earlier session load as a derived session (training.c) */
 int trsess_live_begin(void) {
@@ -924,6 +937,12 @@ int trsess_live_begin(void) {
     memcpy(rec.disc_id, disc, sizeof rec.disc_id);
     rec.dll_hash = trsess_dll_hash();
     make_live_dir();
+    journal_at_tmp = 0;
+    if (live_dir[0] != 0) {
+        char jpath[300];
+        snprintf(jpath, sizeof jpath, "%s/session.journal", live_dir);
+        live_journal_begin(jpath);
+    }
     return 1;
 }
 
@@ -935,6 +954,16 @@ int trsess_rec_begin_derived(const TRSESS_POINT* from) {
     memcpy(rec.disc_id, from->disc_id, sizeof rec.disc_id);
     rec.dll_hash = from->dll_hash;
     trsess_rec_set_source(from->path, from->frame, from->events, from->hash);
+    /* the journal starts with the recording, not when a takeover is kept: the checks recorded in between need records */
+    journal_at_tmp = 0;
+    MKDIR("replays");
+    MKDIR("replays/training");
+    if (trsess_rec_journal(TRSESS_DERIVED_JOURNAL)) {
+        journal_at_tmp = 1;
+    } else {
+        host_log("training: could not start the session journal %s; recording goes on without one",
+                 TRSESS_DERIVED_JOURNAL);
+    }
     return 1;
 }
 
@@ -961,22 +990,39 @@ int trsess_live_begin_derived(const TRSESS_POINT* from) {
 /* writes the session into its folder and stops recording */
 void trsess_live_end(void) {
     char path[300];
+    char jpath[300];
     uint32_t frames;
-    int saved, fight;
+    int saved, fight, jtmp;
     TRSESS* s;
 
     if (!rec_on) {
         return;
     }
     fight = rec_fight;
+    /* where the journal is, before take closes it (the journal module forgets its path then) */
+    jtmp = journal_at_tmp;
+    journal_at_tmp = 0;
+    if (jtmp) {
+        snprintf(jpath, sizeof jpath, "%s", TRSESS_DERIVED_JOURNAL);
+    } else if (live_dir[0] != 0) {
+        snprintf(jpath, sizeof jpath, "%s/session.journal", live_dir);
+    } else {
+        jpath[0] = 0;
+    }
     s = trsess_rec_take();
     if (s == NULL) {
+        if (jpath[0] != 0) {
+            remove(jpath);
+        }
         return;
     }
     frames = s->frame_count;
     saved = 0;
     if (!fight) {
         host_log("training session not kept: it never reached the fight");
+        if (jpath[0] != 0) {
+            remove(jpath);
+        }
         if (live_dir[0] != 0) {
             RMDIR(live_dir);    /* empty: notes and their screenshots come with the fight */
         }
@@ -989,6 +1035,18 @@ void trsess_live_end(void) {
                      s->event_count, s->check_count, s->chapter_count, s->bookmark_count);
         } else {
             host_log("training session NOT saved: could not write %s", path);
+        }
+    }
+    if (jpath[0] != 0) {
+        if (!saved) {
+            remove(jpath);
+        } else if (jtmp) {
+            char dest[300];
+            snprintf(dest, sizeof dest, "%s/session.journal", live_dir);
+            if (rename(jpath, dest) != 0) {
+                host_log("training: could not move the session journal to %s", dest);
+                remove(jpath);
+            }
         }
     }
     training_slots_session_saved(rec_serial, saved ? path : NULL);

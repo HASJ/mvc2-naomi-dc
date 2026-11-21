@@ -458,6 +458,8 @@ static int check_notes(void) {
         fclose(f);
     }
     remove(path);
+    snprintf(path, sizeof path, "%s/session.journal", dir);     /* taken, not ended: the journal was kept for a seal */
+    remove(path);
     RMDIR(dir);
     if (!ok) {
         return fail("notes", "notes.md is missing or lacks the note");
@@ -1517,6 +1519,30 @@ static void remove_live_dirs(void) {
     live_dirs_n = 0;
 }
 
+static int path_exists(const char* path) {
+    FILE* f = fopen(path, "rb");
+    if (f != NULL) {
+        fclose(f);
+    }
+    return f != NULL;
+}
+
+/* after a session ended: its journal is <dir>/session.journal if it was kept and gone if it was not, and the
+   temporary one a derived session writes first never stays */
+static int journal_ok(const char* dir, int kept) {
+    char path[300];
+    snprintf(path, sizeof path, "%s/session.journal", dir);
+    if (path_exists(path) != kept) {
+        host_log("SESSION_CHECK journal: %s %s", path, kept ? "is missing" : "was left behind");
+        return 0;
+    }
+    if (path_exists("replays/training/derived.tmp.journal")) {
+        host_log("SESSION_CHECK journal: replays/training/derived.tmp.journal was left behind");
+        return 0;
+    }
+    return 1;
+}
+
 static int live_fail(const char* why) {
     trsess_live_end();
     remove_live_dirs();
@@ -1618,6 +1644,11 @@ static int check_derived_live(void) {
     if (live_dirs_n != 4) {
         return live_fail("four sessions were not written");
     }
+    for (i = 0; i < 4; i++) {
+        if (!journal_ok(live_dirs[i], 1)) {
+            return live_fail("a kept session has no journal in its folder, or a temporary journal was left behind");
+        }
+    }
     for (i = 0; i < 2; i++) {
         if (!file_resims(live_dirs[i], NULL)) {
             return live_fail("a session does not re-simulate");
@@ -1706,6 +1737,11 @@ static int check_play_copy(void) {
         remove(DERIVED_A);
         return live_fail("the session trained from the copied frame does not re-simulate");
     }
+    if (!journal_ok(live_dirs[0], 1)) {
+        trsess_free(&d);
+        remove(DERIVED_A);
+        return live_fail("the session trained from the copied frame has no journal in its folder");
+    }
     ok = strcmp(d.src_path, DERIVED_A) == 0 && d.src_frame == at;
     host_log("SESSION_CHECK playcopy: %s continues %s at frame %u (%u events)", live_dirs[0], d.src_path, d.src_frame,
              d.src_event);
@@ -1766,6 +1802,11 @@ static int check_keep_takeover(void) {
         remove(DERIVED_A);
         return live_fail("the kept takeover does not re-simulate");
     }
+    if (!journal_ok(live_dirs[0], 1)) {
+        trsess_free(&d);
+        remove(DERIVED_A);
+        return live_fail("the kept takeover has no journal in its folder, or a temporary journal was left behind");
+    }
     ok = strcmp(d.src_path, DERIVED_A) == 0 && d.src_frame == at && d.frame_count == 130u;
     host_log("SESSION_CHECK keeptake: %s continues %s at frame %u, %u frames", live_dirs[0], d.src_path, d.src_frame,
              d.frame_count);
@@ -1791,8 +1832,8 @@ static int check_keep_takeover(void) {
     ok = !trsess_rec_active();
     trplay_close();
     remove(DERIVED_A);
-    if (!ok) {
-        return live_fail("a takeover that was left still records");
+    if (!ok || path_exists("replays/training/derived.tmp.journal")) {
+        return live_fail("a takeover that was left still records, or left a journal");
     }
     remove_live_dirs();
     training_clear_slots();
@@ -1830,6 +1871,10 @@ static int check_lead_in(void) {
     if (!trsess_load(&s, path)) {
         return live_fail("the session was not written");
     }
+    if (!journal_ok(live_dirs[0], 1)) {
+        trsess_free(&s);
+        return live_fail("a kept live session has no journal in its folder");
+    }
     ok = s.lead_in == first_fight && s.frame_count == first_fight + 300u;
     host_log("SESSION_CHECK leadin: the fight starts at frame %u of %u (state FIGHT after %u)", s.lead_in, s.frame_count,
              first_fight);
@@ -1861,13 +1906,9 @@ static int check_lead_in(void) {
     }
     trsess_live_end();
     snprintf(path, sizeof path, "%s/session.mvc2t", dir);
-    {
-        FILE* fp = fopen(path, "rb");
-        if (fp != NULL) {
-            fclose(fp);
-            rm_tree(dir);
-            return live_fail("a session that never reached the fight was kept");
-        }
+    if (path_exists(path) || !journal_ok(dir, 0)) {
+        rm_tree(dir);
+        return live_fail("a session that never reached the fight was kept, or left its journal");
     }
     rm_tree(dir);
     training_clear_slots();
