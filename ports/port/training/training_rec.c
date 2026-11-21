@@ -935,7 +935,9 @@ static int compare(const TRSESS* src, const TRSESS* got, uint32_t* first_frame) 
         host_log("SESSION_RESIM events %u != %u", got->event_count, src->event_count);
         bad++;
     }
-    if (got->lead_in != src->lead_in) {
+    /* a file from before version 3 has no lead-in (0), and a derived session none either; only a recorded one is
+       checked */
+    if (src->lead_in != 0 && got->lead_in != src->lead_in) {
         host_log("SESSION_RESIM the fight starts at frame %u, not %u", got->lead_in, src->lead_in);
         bad++;
     }
