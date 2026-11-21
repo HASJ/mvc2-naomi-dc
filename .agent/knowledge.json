@@ -305,22 +305,22 @@
     },
     {
       "id": "training-session-playback",
-      "text": "One playback engine, ports/port/net/playback.c (pb_*), runs both .mvc2r replays and .mvc2t training sessions: keyframes, seek, pause, step, takeover, hash checks. Its log is a TRSESS; a PB_SOURCE gives what differs (tag, min keyframe interval 20 or 120, check interval, savestate_hash or trsess_hash, event/desync/close hooks). replay.c converts a .mvc2r and wraps it as replay_session_*; training_play.c (--play-session) adds the archive mount, slot snapshots per SAVE event (training slots are not in keyframes, so a LOAD after seeking back over an overwrite would otherwise restore the wrong one), the chapter/note list, keys and HUD. Sessions open with a prepass that checks every hash and refuses a desync; replays build keyframes as they play. Invariant: after a step or a seek to frame N every event tagged <= N is applied. A keyframe costs about 1.3 MB of address space (the pool count shows only 0.25), so the interval is max(min, frames/400). The main loop skips training_tick, training_filter_input and training_key while a session plays. Only --training is recorded. Checks: --session-check (playback, takeover), --replay-verify, --takeover-test.",
+      "text": "Replays (.mvc2r, net/replay.c) and training sessions (.mvc2t, training/training_play.c) play on one engine, ports/port/net/playback.c (pb_*): keyframes every interval (TRPLAY 120 / REPLAY 20 frames, wider for long logs, PB_MAX_KEYFRAMES 400), seek = keyframe + frames run with rd_discard. --play-session runs the whole session once first (prepass: every keyframe built, every hash checked, refused if it does not re-simulate; about 0.57 ms per frame); replays open without one. Speeds: pb_hold_pad(pad) each tick from main_sdl.c, Left/Right held rewinds/plays forward at 1x, LP (JVS_B1) 1.5x, HP (JVS_B2) 3x, both 5x; pb_set_rate/pb_rate_step slow motion 10-100% (- and = keys); pb_step_back for comma. A rewind loads dense snapshots (PB_DENSE_MAX 24 per keyframe interval, built on entering it). Away from 1x forward the engine steps sound silently and pb_sound_done() tells main_sdl.c not to call sdl_audio_frame. Takeover (F5/F6, F7 reset, Home keeps it in sessions): the fronts ignore every other playback key so the keyboard plays the game; pbm_draw_takeover shows the tag. Checks: --session-check cases playback, takekeys, rate, keeptake. Replay viewer keys are SDL events (main_sdl.c window_key, net_ui.c) and cannot be driven headless.",
       "sources": [
         {
           "path": "ports/port/net/playback.c",
-          "sha256": "ff16393e4b92a98de1b155cc79e5b390f28902b2ba69909154d882a062a56c24"
+          "sha256": "dc69663065301127eb922fa16d39f6e2723bb896aa97d180f8a2913c066a01df"
         },
         {
           "path": "ports/port/training/training_play.c",
-          "sha256": "bfe01efc6d63a9b6d275f75ff1bd5977113ee280b25eb2e5948e6dc62f1d416a"
+          "sha256": "a8615ba885560f918959fac8e6f602d889a24521c5554f73a8db73439be929a5"
         },
         {
-          "path": "ports/port/net/replay.c",
-          "sha256": "00633543393b1379514c495fa4240435923e2ae552fb3b27a59213c3898d7729"
+          "path": "ports/port/net/net_ui.c",
+          "sha256": "b379ef83ee62c1b6fb5a9a6c32319b38a381758e351614576158810c0bfda2cf"
         }
       ],
-      "verified_at": "2026-11-20T21:34:14Z"
+      "verified_at": "2026-11-21T16:17:51Z"
     },
     {
       "id": "patch-id-derivation",
