@@ -398,8 +398,8 @@ static int resim(const char* path, uint32_t* out_kos, uint8_t* out_carry, uint32
 #define REMATCH_HANDICAP(w) (1 + 64 + 10 + 4 + (w) * 6 + 5)
 #define CARRY_GAMES(c, side) (CARRY_REC(c, side, 0) + CARRY_REC(c, side, 1) + CARRY_REC(c, side, 2))
 
-/* training from the mode menu records a session, and leaving it (the game's own reset: START and the four attack
-   buttons) saves the session and starts the game normally to the menu again */
+/* training from the mode menu records a session through its fight, and leaving it (the game's own reset: START and
+   the four attack buttons) saves the session and starts the game normally to the menu again */
 static int check_training(void) {
     const HOST_PROGRAM* prog = board_program();
     MVC2_MATCH_INFO mi;
@@ -415,7 +415,15 @@ static int check_training(void) {
         return 0;
     }
     snprintf(dir, sizeof dir, "%s", trsess_live_dir());
-    for (f = 0; f < 600; f++) {
+    /* through the select to the fight (a session that never reaches it is not kept), then a while in it */
+    for (f = 0; f < 3000 && !trsess_rec_fight_seen(); f++) {
+        run_frame(net_pack_input((f % 30) < 2 ? JVS_B1 : 0u), 0);
+    }
+    if (!trsess_rec_fight_seen()) {
+        host_log("VERSUS_REC FAIL: training from the menu did not reach the fight");
+        return 0;
+    }
+    for (f = 0; f < 300; f++) {
         run_frame(0, 0);
     }
     run_frame(net_pack_input(JVS_START | JVS_B1 | JVS_B2 | JVS_B4 | JVS_B5), 0);  /* held longer, it resets the menu too */
