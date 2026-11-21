@@ -56,8 +56,12 @@ typedef struct MVC2R_CHAPTER {
     uint8_t char_id;
 } MVC2R_CHAPTER;
 
+#define MVC2R_CARRY_MAX 128u     /* MVC2_CARRY_MAX */
+
 typedef struct MVC2R_FILE {
     MVC2R_HEADER hdr;
+    uint8_t carry[MVC2R_CARRY_MAX];     /* the game's carried state, given back after the canonical start ("MVC2RCS1") */
+    uint32_t carry_len;                 /* 0: none (netplay, training) */
     uint32_t* frames;       /* packed (p1_u16 | ((uint32_t)p2_u16 << 16)) per frame */
     uint32_t frame_cap;
     uint64_t* checksums;    /* savestate_hash() every checksum_interval frames */
@@ -136,6 +140,14 @@ int  replay_run_chapter_check_cli(void);
 
 /* CLI / automated verification runners (return process exit code 0 on success) */
 int  replay_boot_canonical_match(const char* patch_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode);
+/* the same boot in two halves: up to the game being ready (a snapshot taken here starts later matches without a
+   boot), then the match's start from that state */
+int  replay_boot_canonical_ready(const char* patch_id, int64_t timestamp_utc);
+int  replay_canonical_start(uint32_t seed, uint8_t start_mode);
+/* the carried state (mvc2_match_api.h): from the running game, and into it right after the canonical start */
+uint32_t replay_carry_get(uint8_t* out, uint32_t cap);
+void replay_carry_apply(const uint8_t* in, uint32_t len);
+void replay_rec_set_carry(const uint8_t* in, uint32_t len);     /* the recording's, kept in its file */
 void replay_scripted_match_inputs(int frame, uint16_t* out_p1, uint16_t* out_p2);
 int  replay_run_record_cli(const char* out_path, int frames, uint32_t seed);
 int  replay_run_verify_cli(const char* path);

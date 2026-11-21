@@ -285,14 +285,24 @@ static int write_chapters(const MVC2R_FILE* r, FILE* f) {
     return 1;
 }
 
-/* optional: a file without the section, or with a damaged one, has no chapters */
-static void read_chapters(MVC2R_FILE* r, FILE* f) {
-    uint8_t tag[8], b[8];
+/* "MVC2RCS1", a length, then the game's carried state as it gave it */
+static const char CS_TAG[8] = { 'M', 'V', 'C', '2', 'R', 'C', 'S', '1' };
+
+static int write_carry(const MVC2R_FILE* r, FILE* f) {
+    uint8_t b[4];
+    if (r->carry_len == 0) return 1;
+    put_u32(b, r->carry_len);
+    return fwrite(CS_TAG, 1, 8, f) == 8 && fwrite(b, 1, 4, f) == 4 &&
+           fwrite(r->carry, 1, r->carry_len, f) == r->carry_len;
+}
+
+static int read_chapter_body(MVC2R_FILE* r, FILE* f) {
+    uint8_t b[8];
     uint32_t n, i;
 
-    if (fread(tag, 1, 8, f) != 8 || memcmp(tag, CH_TAG, 8) != 0 || fread(b, 1, 4, f) != 4) return;
+    if (fread(b, 1, 4, f) != 4) return 0;
     n = get_u32(b);
-    if (n == 0 || n > 100000u) return;
+    if (n == 0 || n > 100000u) return 0;
     for (i = 0; i < n; i++) {
         MVC2R_CHAPTER c;
         if (fread(b, 1, 8, f) != 8) break;
@@ -303,6 +313,26 @@ static void read_chapters(MVC2R_FILE* r, FILE* f) {
         c.char_id = b[7];
         if (c.frame > r->hdr.duration_frames || (c.kind != MVC2R_CH_MATCH && c.kind != MVC2R_CH_KO)) continue;
         push_chapter(r, &c);
+    }
+    return 1;
+}
+
+/* the tagged sections after the checksums, each optional; a damaged one ends them */
+static void read_sections(MVC2R_FILE* r, FILE* f) {
+    uint8_t tag[8], b[4];
+    for (;;) {
+        if (fread(tag, 1, 8, f) != 8) return;
+        if (memcmp(tag, CH_TAG, 8) == 0) {
+            if (!read_chapter_body(r, f)) return;
+        } else if (memcmp(tag, CS_TAG, 8) == 0) {
+            uint32_t n;
+            if (fread(b, 1, 4, f) != 4) return;
+            n = get_u32(b);
+            if (n == 0 || n > MVC2R_CARRY_MAX || fread(r->carry, 1, n, f) != n) return;
+            r->carry_len = n;
+        } else {
+            return;
+        }
     }
 }
 
@@ -338,7 +368,7 @@ int mvc2r_save(const MVC2R_FILE* r, const char* path) {
             return 0;
         }
     }
-    if (!write_chapters(r, f)) {
+    if (!write_carry(r, f) || !write_chapters(r, f)) {
         fclose(f);
         return 0;
     }
@@ -397,7 +427,7 @@ int mvc2r_load(MVC2R_FILE* r, const char* path) {
             r->checksums[i] = get_u64(b);
         }
     }
-    read_chapters(r, f);
+    read_sections(r, f);
     fclose(f);
     return 1;
 }
@@ -439,7 +469,7 @@ static void poll_match_into_hdr(MVC2R_HEADER* hdr) {
     }
 }
 
-static int boot_dc_match_canonical(const char* patch_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode) {
+static int boot_dc_canonical_ready(const char* patch_id, int64_t timestamp_utc) {
     const HOST_PROGRAM* prog;
     int boot = 0, k, saved_discard = rd_discard;
     if (patch_id != NULL && patch_id[0] != 0) {
@@ -476,7 +506,12 @@ static int boot_dc_match_canonical(const char* patch_id, uint32_t seed, int64_t 
         sdl_audio_step_silent();
     }
     rd_discard = saved_discard;
-    if (!prog->match->is_ready()) {
+    return prog->match->is_ready();
+}
+
+static int canonical_start(uint32_t seed, uint8_t start_mode) {
+    const HOST_PROGRAM* prog = board_program();
+    if (prog == NULL || prog->match == NULL || !prog->match->is_ready()) {
         return 0;
     }
     if (start_mode == MVC2R_START_CHAR_SELECT) {
@@ -487,6 +522,32 @@ static int boot_dc_match_canonical(const char* patch_id, uint32_t seed, int64_t 
     savestate_reset_pools();
     return 1;
 }
+
+static int boot_dc_match_canonical(const char* patch_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode) {
+    return boot_dc_canonical_ready(patch_id, timestamp_utc) && canonical_start(seed, start_mode);
+}
+
+static int patch_has_carry(void) {
+    const HOST_PROGRAM* prog = board_program();
+    MVC2_MATCH_INFO mi;
+    if (prog == NULL || prog->match == NULL) return 0;
+    memset(&mi, 0, sizeof mi);
+    prog->match->get_info(&mi);
+    return mi.has_carry;
+}
+
+uint32_t replay_carry_get(uint8_t* out, uint32_t cap) {
+    int n;
+    if (out == NULL || !patch_has_carry()) return 0;
+    n = board_program()->match->get_carry(out, (int)(cap < MVC2R_CARRY_MAX ? cap : MVC2R_CARRY_MAX));
+    return n > 0 ? (uint32_t)n : 0u;
+}
+
+void replay_carry_apply(const uint8_t* in, uint32_t len) {
+    if (in == NULL || len == 0 || !patch_has_carry()) return;
+    board_program()->match->set_carry(in, (int)len);
+}
+
 
 /* ---- Active Recording ---- */
 
@@ -525,6 +586,12 @@ int replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match_
     memset(&live, 0, sizeof live);
     rec_active = 1;
     return 1;
+}
+
+void replay_rec_set_carry(const uint8_t* in, uint32_t len) {
+    if (in == NULL || len > MVC2R_CARRY_MAX) len = 0;
+    if (len > 0) memcpy(rec_file.carry, in, len);
+    rec_file.carry_len = len;
 }
 
 int replay_rec_is_active(void) {
@@ -755,6 +822,7 @@ int replay_session_open(const char* path) {
         mvc2r_free(&file);
         return 0;
     }
+    replay_carry_apply(file.carry, file.carry_len);     /* before the first keyframe */
     if (!mvc2r_to_log(&file, &log)) {
         mvc2r_free(&file);
         return 0;
@@ -1074,6 +1142,14 @@ static void scripted_match_inputs(int frame, uint16_t* out_p1, uint16_t* out_p2)
 
 int replay_boot_canonical_match(const char* patch_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode) {
     return boot_dc_match_canonical(patch_id, seed, timestamp_utc, start_mode);
+}
+
+int replay_boot_canonical_ready(const char* patch_id, int64_t timestamp_utc) {
+    return boot_dc_canonical_ready(patch_id, timestamp_utc);
+}
+
+int replay_canonical_start(uint32_t seed, uint8_t start_mode) {
+    return canonical_start(seed, start_mode);
 }
 
 void replay_scripted_match_inputs(int frame, uint16_t* out_p1, uint16_t* out_p2) {
