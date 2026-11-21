@@ -806,6 +806,16 @@ uint64_t savestate_game_hash(void) {
     return savestate_game_hash_of(&d);
 }
 
+uint64_t savestate_game_hash_blocks(const void* ram, size_t ram_n, const void* data, size_t data_n, const void* bss,
+                                    size_t bss_n) {
+    SAVESTATE_HASHES d;
+    memset(&d, 0, sizeof d);
+    d.ram = hash_block(ram, ram_n);
+    d.data = hash_block_hostless(data, data_n);
+    d.bss = hash_block_hostless(bss, bss_n);
+    return savestate_game_hash_of(&d);
+}
+
 uint64_t savestate_hash(void) {
     SAVESTATE_HASHES d;
     savestate_hash_detail(&d);

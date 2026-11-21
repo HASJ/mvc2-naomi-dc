@@ -40,6 +40,10 @@ uint64_t savestate_hash(void);
    it; netplay's peer checks keep the full savestate_hash. */
 uint64_t savestate_game_hash(void);
 uint64_t savestate_game_hash_of(const SAVESTATE_HASHES* d);
+/* savestate_game_hash of regions held elsewhere (a recorded state's image, training_resync.c): the same value the
+   live state gives when each region holds its bytes, with the library handles in data and bss as zero or as they are */
+uint64_t savestate_game_hash_blocks(const void* ram, size_t ram_n, const void* data, size_t data_n, const void* bss,
+                                    size_t bss_n);
 uint64_t savestate_fast_checksum(const SAVESTATE* s);
 /* the checksum's parts, in order: ram, data, bss, aica ram, coro, board, nl rng, nlproj, nl_am, nl_work, nl_sys,
    nl_sprite, nl_strip, nl_xmtr, nl_obj, rd, nl_tex, dc_gd, dc_shinobi, dc_vmu, dc_adx, aica, arm7, snd_nl, s3l, the

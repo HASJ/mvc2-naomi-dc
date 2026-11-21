@@ -96,6 +96,7 @@ typedef struct TRSESS {
     uint32_t bookmark_count, bookmark_cap;
     TRSESS_RESYNC* resync;  /* in check order; none in a session that re-simulates */
     uint32_t resync_count;
+    uint32_t resync_ram, resync_data, resync_bss;   /* the bytes of each region of the images in resync */
 } TRSESS;
 
 void trsess_init(TRSESS* s);

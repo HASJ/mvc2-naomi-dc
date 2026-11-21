@@ -2,7 +2,7 @@
  * training_rec.c  .mvc2t training session file: input log, events and checksums
  *
  * Layout (little endian):
- *   0   magic "MVC2T" and the version, 1 to 3
+ *   0   magic "MVC2T" and the version, 1 to 4
  *   6   build_id[32]
  *   38  seed u32
  *   42  timestamp_utc i64
@@ -18,6 +18,10 @@
  *   ..  checks: frame u32, hash u64                         (12 bytes each)
  *   ..  chapters: frame u32, kind u8, 3 reserved             (8 bytes each)
  *   ..  bookmarks: frame u32, text[96]                       (100 bytes each)
+ *   ..  version 4 only (a session with resync points, training_resync.h): point_count, ram_bytes, data_bytes,
+ *       bss_bytes (u32 each), then per point: check u32, frame u32, full u8, 3 reserved, raw_len u32, comp_len u32,
+ *       the deflated pages (comp_len bytes). raw: page_count u32, page_count page indexes u32, then 4096 bytes per page.
+ *       The pages are those of the three regions, then one of port state (training_resync.c)
  */
 
 #include <stdio.h>
@@ -38,6 +42,7 @@
 #include "training_rec.h"
 #include "training.h"
 #include "training_archive.h"
+#include "training_resync.h"
 #include "ed25519_verify.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
@@ -56,6 +61,7 @@ extern void sdl_audio_step_silent(void);
 #define TRSESS_MAX_FRAMES   4000000u
 #define TRSESS_MAX_EVENTS   1000000u
 #define TRSESS_MAX_CHECKS   1000000u
+#define TRSESS_MAX_REGION   0x10000000u     /* bytes of one region of a resync image */
 
 static void put_u32(uint8_t* p, uint32_t v) {
     p[0] = (uint8_t)(v & 0xFFu);
@@ -234,6 +240,7 @@ int trsess_save(const TRSESS* s, const char* path) {
     }
     memset(hdr, 0, sizeof hdr);
     memcpy(hdr, "MVC2T\x03", 6);
+    hdr[5] = s->resync_count > 0 ? 4u : 3u;     /* version 4 adds the resync points */
     memcpy(hdr + 6, s->build_id, TRSESS_BUILD_ID_LEN);
     hdr[6 + TRSESS_BUILD_ID_LEN - 1] = 0;
     put_u32(hdr + 38, s->seed);
@@ -301,12 +308,78 @@ int trsess_save(const TRSESS* s, const char* path) {
         memcpy(r + 4, s->bookmarks[i].text, TRSESS_NOTE_LEN - 1u);
         ok = fwrite(r, 1, sizeof r, f) == sizeof r;
     }
+    if (ok && s->resync_count > 0) {
+        uint8_t h[16];
+        put_u32(h, s->resync_count);
+        put_u32(h + 4, s->resync_ram);
+        put_u32(h + 8, s->resync_data);
+        put_u32(h + 12, s->resync_bss);
+        ok = fwrite(h, 1, sizeof h, f) == sizeof h;
+    }
+    for (i = 0; ok && i < s->resync_count; i++) {
+        const TRSESS_RESYNC* p = &s->resync[i];
+        uint8_t r[20];
+        memset(r, 0, sizeof r);
+        put_u32(r, p->check);
+        put_u32(r + 4, p->frame);
+        r[8] = p->full ? 1u : 0u;
+        put_u32(r + 12, p->raw_len);
+        put_u32(r + 16, p->comp_len);
+        ok = fwrite(r, 1, sizeof r, f) == sizeof r &&
+             (p->comp_len == 0 || fwrite(p->comp, 1, p->comp_len, f) == p->comp_len);
+    }
     ok = (fclose(f) == 0) && ok;
     free(pay1);
     free(pay2);
     free(pay3);
     free(rec);
     return ok;
+}
+
+/* the resync section of a version 4 file; the counts and lengths are bounded before anything is allocated */
+static int load_resync(TRSESS* s, FILE* f) {
+    uint8_t h[16], r[20];
+    uint32_t i, pages, max_raw;
+
+    if (fread(h, 1, sizeof h, f) != sizeof h) {
+        return 0;
+    }
+    s->resync_count = get_u32(h);
+    s->resync_ram = get_u32(h + 4);
+    s->resync_data = get_u32(h + 8);
+    s->resync_bss = get_u32(h + 12);
+    if (s->resync_count == 0 || s->resync_count > s->check_count || s->resync_ram > TRSESS_MAX_REGION ||
+        s->resync_data > TRSESS_MAX_REGION || s->resync_bss > TRSESS_MAX_REGION) {
+        s->resync_count = 0;
+        return 0;
+    }
+    pages = (s->resync_ram + 4095u) / 4096u + (s->resync_data + 4095u) / 4096u + (s->resync_bss + 4095u) / 4096u + 1u;
+    max_raw = 4u + pages * 4100u;
+    s->resync = (TRSESS_RESYNC*)calloc(s->resync_count, sizeof(TRSESS_RESYNC));
+    if (s->resync == NULL) {
+        s->resync_count = 0;
+        return 0;
+    }
+    for (i = 0; i < s->resync_count; i++) {
+        TRSESS_RESYNC* p = &s->resync[i];
+        if (fread(r, 1, sizeof r, f) != sizeof r) {
+            return 0;
+        }
+        p->check = get_u32(r);
+        p->frame = get_u32(r + 4);
+        p->full = r[8] != 0;
+        p->raw_len = get_u32(r + 12);
+        p->comp_len = get_u32(r + 16);
+        if (p->check >= s->check_count || (i > 0 && p->check <= s->resync[i - 1u].check) || p->raw_len < 4u ||
+            p->raw_len > max_raw || p->comp_len == 0 || p->comp_len > max_raw + max_raw / 8u + 1024u) {
+            return 0;
+        }
+        p->comp = (uint8_t*)malloc(p->comp_len);
+        if (p->comp == NULL || fread(p->comp, 1, p->comp_len, f) != p->comp_len) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 int trsess_load(TRSESS* s, const char* path) {
@@ -327,7 +400,7 @@ int trsess_load(TRSESS* s, const char* path) {
     if (f == NULL) {
         return 0;
     }
-    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "MVC2T", 5) != 0 || hdr[5] < 1 || hdr[5] > 3) {
+    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "MVC2T", 5) != 0 || hdr[5] < 1 || hdr[5] > 4) {
         goto done;
     }
     if (hdr[5] >= 2) {
@@ -476,6 +549,9 @@ int trsess_load(TRSESS* s, const char* path) {
             }
         }
     }
+    if (hdr[5] >= 4 && !load_resync(s, f)) {
+        goto done;
+    }
     ok = 1;
 done:
     fclose(f);
@@ -523,6 +599,7 @@ uint64_t trsess_dll_hash(void) {
 }
 
 int trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode) {
+    trrs_journal_close(0);      /* a journal of a recording not kept goes with it */
     trsess_free(&rec);
     trsess_init(&rec);
     snprintf(rec.build_id, sizeof rec.build_id, "%s", build_id != NULL ? build_id : "");
@@ -581,6 +658,13 @@ static void rec_mark(uint8_t kind) {
     }
 }
 
+/* a check at the frame the recording stands at; the journal, if one is open, keeps the state it hashes */
+static void rec_check(void) {
+    if (trsess_push_check(&rec, trsess_hash()) && trrs_journal_active()) {
+        trrs_journal_note(rec.check_count - 1u, rec.frame_count);
+    }
+}
+
 void trsess_rec_frame_done(void) {
     if (rec_on && !rec_fight) {
         const MVC2_TRAINING_API* api = training_api();
@@ -597,7 +681,7 @@ void trsess_rec_frame_done(void) {
         }
     }
     if (rec_on && rec.frame_count > 0 && (rec.frame_count % TRSESS_CHECK_INTERVAL) == 0) {
-        trsess_push_check(&rec, trsess_hash());
+        rec_check();
     }
 }
 
@@ -607,7 +691,7 @@ void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b) {
     }
     trsess_push_event(&rec, kind, a, b);
     if (kind != TRSESS_EV_RESET) {      /* a request changes nothing until it runs */
-        trsess_push_check(&rec, trsess_hash());
+        rec_check();
     }
     if (kind == TRSESS_EV_LOAD) {
         rec_mark(TRSESS_CH_LOAD);
@@ -636,6 +720,7 @@ int trsess_rec_finish(const char* path) {
     if (path != NULL) {
         ok = trsess_save(&rec, path);
     }
+    trrs_journal_close(path != NULL);
     trsess_free(&rec);
     rec_on = 0;
     return ok;
@@ -653,6 +738,7 @@ TRSESS* trsess_rec_take(void) {
     *s = rec;
     trsess_init(&rec);
     rec_on = 0;
+    trrs_journal_close(1);      /* the session goes on to be saved: its journal stays for the seal */
     return s;
 }
 
