@@ -107,6 +107,7 @@ void replay_rec_note_live(uint32_t frame);
 
 int  replay_rec_finish_and_save(void);
 void replay_rec_discard(void);          /* stops recording and keeps nothing */
+void replay_rec_set_players(const char* p1_id, const char* p2_id, const char* p1_name, const char* p2_name);
 
 /* Playback, Scrubbing & Replay Takeover session */
 int  replay_session_open(const char* path);

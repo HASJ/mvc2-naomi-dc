@@ -690,6 +690,17 @@ static void sort_chapters(MVC2R_FILE* r) {
     }
 }
 
+void replay_rec_set_players(const char* p1_id, const char* p2_id, const char* p1_name, const char* p2_name) {
+    if (p1_id) memset(rec_file.hdr.p1_id, 0, sizeof rec_file.hdr.p1_id);
+    if (p2_id) memset(rec_file.hdr.p2_id, 0, sizeof rec_file.hdr.p2_id);
+    if (p1_name) memset(rec_file.hdr.p1_name, 0, sizeof rec_file.hdr.p1_name);
+    if (p2_name) memset(rec_file.hdr.p2_name, 0, sizeof rec_file.hdr.p2_name);
+    if (p1_id) snprintf(rec_file.hdr.p1_id, sizeof rec_file.hdr.p1_id, "%s", p1_id);
+    if (p2_id) snprintf(rec_file.hdr.p2_id, sizeof rec_file.hdr.p2_id, "%s", p2_id);
+    if (p1_name) snprintf(rec_file.hdr.p1_name, sizeof rec_file.hdr.p1_name, "%s", p1_name);
+    if (p2_name) snprintf(rec_file.hdr.p2_name, sizeof rec_file.hdr.p2_name, "%s", p2_name);
+}
+
 void replay_rec_discard(void) {
     rec_active = 0;
     mvc2r_free(&rec_file);
