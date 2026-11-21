@@ -26,6 +26,7 @@
 #include "input_sdl.h"
 #include "naomi_host.h"
 #include "rd.h"
+#include "utf8.h"
 
 enum {
     TAB_PROFILE = 0,
@@ -341,18 +342,99 @@ static int j_find_key(const char* json, const char* end, const char* key, const 
     return 0;
 }
 
+/* the 4 hex digits at v (before end), or -1 */
+static long j_hex4(const char* v, const char* end) {
+    long cp = 0;
+    int i;
+    for (i = 0; i < 4; i++) {
+        char c = v[i];
+        if (c == 0 || (end && v + i >= end)) return -1;
+        cp <<= 4;
+        if (c >= '0' && c <= '9') cp |= c - '0';
+        else if (c >= 'a' && c <= 'f') cp |= c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') cp |= c - 'A' + 10;
+        else return -1;
+    }
+    return cp;
+}
+
+/* a string's value: its escapes read (\uXXXX in UTF-8, a surrogate pair as one character, a lone half as U+FFFD),
+   cut between characters to cap */
 static int j_get_str(const char* json, const char* end, const char* key, char* out, size_t cap) {
     const char* v;
     size_t n = 0;
-    if (!j_find_key(json, end, key, &v) || *v != '"') return 0;
+    if (cap == 0 || !j_find_key(json, end, key, &v) || *v != '"') return 0;
     v++;
     while (*v && *v != '"' && (!end || v < end)) {
-        char c = *v++;
-        if (c == '\\' && *v) c = *v++;
-        if (n + 1 < cap) out[n++] = c;
+        char enc[4];
+        int len = 1;
+        if (*v == '\\' && v[1]) {
+            char c = v[1];
+            v += 2;
+            if (c == 'u') {
+                long cp = j_hex4(v, end), lo;
+                if (cp < 0) {
+                    cp = UTF8_BAD;
+                } else {
+                    v += 4;
+                    if (cp >= 0xD800 && cp <= 0xDBFF && v[0] == '\\' && v[1] == 'u' &&
+                        (lo = j_hex4(v + 2, end)) >= 0xDC00 && lo <= 0xDFFF) {
+                        cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                        v += 6;
+                    } else if (cp == 0 || (cp >= 0xD800 && cp <= 0xDFFF)) {
+                        cp = UTF8_BAD;
+                    }
+                }
+                len = utf8_encode((uint32_t)cp, enc);
+            } else {
+                enc[0] = c == 'n' ? '\n' : c == 't' ? '\t' : c == 'r' ? '\r' : c == 'b' ? '\b' : c == 'f' ? '\f' : c;
+            }
+        } else {
+            enc[0] = *v++;
+        }
+        if (n + (size_t)len >= cap) break;
+        memcpy(out + n, enc, (size_t)len);
+        n += (size_t)len;
     }
     out[n] = 0;
+    utf8_drop_partial(out);
     return 1;
+}
+
+/* s inside a JSON string: the quote, the backslash and control characters escaped, the rest (UTF-8) as it is */
+static const char* j_esc(char* out, size_t cap, const char* s) {
+    size_t n = 0;
+    for (; *s != 0 && n + 7 < cap; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\') {
+            out[n++] = '\\';
+            out[n++] = (char)c;
+        } else if (c < 0x20) {
+            n += (size_t)snprintf(out + n, cap - n, "\\u%04x", c);
+        } else {
+            out[n++] = (char)c;
+        }
+    }
+    if (cap > 0) {
+        out[n] = 0;
+        utf8_drop_partial(out);
+    }
+    return out;
+}
+
+/* s onto a URL's query, percent-encoded but for the unreserved characters */
+static void url_append_enc(char* url, size_t cap, const char* s) {
+    size_t n = strlen(url);
+    for (; *s != 0 && n + 4 < cap; s++) {
+        unsigned char c = (unsigned char)*s;
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' ||
+            c == '.' || c == '~') {
+            url[n++] = (char)c;
+        } else {
+            n += (size_t)snprintf(url + n, cap - n, "%%%02X", c);
+        }
+    }
+    url[n] = 0;
 }
 
 static int j_get_double(const char* json, const char* end, const char* key, double* out) {
@@ -390,7 +472,7 @@ static void load_profile_cfg(void) {
         } else if (strncmp(line, "player_id=", 10) == 0) {
             snprintf(ui.player_id, sizeof ui.player_id, "%s", line + 10);
         } else if (strncmp(line, "display_name=", 13) == 0) {
-            snprintf(ui.display_name, sizeof ui.display_name, "%s", line + 13);
+            utf8_copy(ui.display_name, sizeof ui.display_name, line + 13);
         } else if (strncmp(line, "access_token=", 13) == 0) {
             snprintf(ui.access_token, sizeof ui.access_token, "%s", line + 13);
         } else if (strncmp(line, "rating=", 7) == 0) {
@@ -653,7 +735,8 @@ static void trigger_online_replay_search(void) {
         snprintf(url + strlen(url), sizeof url - strlen(url), "&winner_only=1");
     }
     if (ui.filter_player[0]) {
-        snprintf(url + strlen(url), sizeof url - strlen(url), "&player=%s", ui.filter_player);
+        snprintf(url + strlen(url), sizeof url - strlen(url), "&player=");
+        url_append_enc(url, sizeof url, ui.filter_player);
     }
     http_client_request("GET", url, ui.access_token, NULL, 0, NULL, NULL, TAG_SEARCH_REPLAYS);
     show_toast("SEARCHING ONLINE REPLAYS...");
@@ -662,7 +745,7 @@ static void trigger_online_replay_search(void) {
 /* ---- Actions ---- */
 
 static void send_auth_request(int is_register) {
-    char body[256];
+    char body[320], esc[200];
     if (ui.pin_len != 6) {
         show_toast("ENTER ALL 6 ARCADE PIN INPUTS FIRST!");
         return;
@@ -671,7 +754,7 @@ static void send_auth_request(int is_register) {
     if (is_register) {
         snprintf(body, sizeof body,
                  "{\"display_name\":\"%s\",\"pin_inputs\":[%d,%d,%d,%d,%d,%d]}",
-                 ui.display_name[0] ? ui.display_name : "PLAYER",
+                 j_esc(esc, sizeof esc, ui.display_name[0] ? ui.display_name : "PLAYER"),
                  ui.pin_inputs[0], ui.pin_inputs[1], ui.pin_inputs[2],
                  ui.pin_inputs[3], ui.pin_inputs[4], ui.pin_inputs[5]);
         http_client_request("POST", "/api/v1/auth/register", NULL, body, strlen(body), "application/json", NULL, TAG_REGISTER);
@@ -684,7 +767,7 @@ static void send_auth_request(int is_register) {
         }
         snprintf(body, sizeof body,
                  "{\"player_id\":\"%s\",\"pin_inputs\":[%d,%d,%d,%d,%d,%d]}",
-                 id,
+                 j_esc(esc, sizeof esc, id),
                  ui.pin_inputs[0], ui.pin_inputs[1], ui.pin_inputs[2],
                  ui.pin_inputs[3], ui.pin_inputs[4], ui.pin_inputs[5]);
         http_client_request("POST", "/api/v1/auth/login", NULL, body, strlen(body), "application/json", NULL, TAG_LOGIN);
@@ -1001,10 +1084,10 @@ static void handle_ws_message(const char* js) {
             j_get_double(js, NULL, "p1_rating", &p1r);
             j_get_double(js, NULL, "p2_rating", &p2r);
             if (strcmp(p1_id, ui.player_id) == 0) {
-                snprintf(ui.pending_opp_name, sizeof ui.pending_opp_name, "%s", p2n);
+                utf8_copy(ui.pending_opp_name, sizeof ui.pending_opp_name, p2n);
                 ui.pending_opp_rating = p2r;
             } else {
-                snprintf(ui.pending_opp_name, sizeof ui.pending_opp_name, "%s", p1n);
+                utf8_copy(ui.pending_opp_name, sizeof ui.pending_opp_name, p1n);
                 ui.pending_opp_rating = p1r;
             }
         }
@@ -1385,7 +1468,7 @@ static int parse_p2p_uri(const char* after_p2p, P2P_URI_ARGS* out) {
 }
 
 void net_ui_handle_join_uri(const char* uri) {
-    char code[16] = "", key[128] = "", path[128], body[256];
+    char code[16] = "", key[128] = "", path[128], body[512], esc[200];
     const char* p;
     const char* q;
     if (!uri || !ui.inited) return;
@@ -1438,8 +1521,10 @@ void net_ui_handle_join_uri(const char* uri) {
         return;
     }
     http_client_set_base_url(ui.server_url);
-    snprintf(path, sizeof path, "/api/v1/lobbies/%s/join", code);
-    snprintf(body, sizeof body, "{\"invite_key\":\"%s\"}", key);
+    snprintf(path, sizeof path, "/api/v1/lobbies/");
+    url_append_enc(path, sizeof path, code);           /* the link's code, kept to the path's one segment */
+    snprintf(path + strlen(path), sizeof path - strlen(path), "/join");
+    snprintf(body, sizeof body, "{\"invite_key\":\"%s\"}", j_esc(esc, sizeof esc, key));
     http_client_request("POST", path, ui.access_token, body, strlen(body), "application/json", NULL, TAG_JOIN_LOBBY);
     show_toast("JOINING INVITED LOBBY...");
 }
@@ -1594,8 +1679,8 @@ static void tab_action(int up, int down, int left, int right, int enter, int bac
         if (ui.row == 1 && enter) ui.editing_field = 1;
         else if (ui.row == 2 && enter) {
             if (ui.access_token[0]) {
-                char body[96];
-                snprintf(body, sizeof body, "{\"display_name\":\"%s\"}", ui.display_name);
+                char body[256], esc[200];
+                snprintf(body, sizeof body, "{\"display_name\":\"%s\"}", j_esc(esc, sizeof esc, ui.display_name));
                 http_client_request("PATCH", "/api/v1/profile", ui.access_token, body, strlen(body), "application/json", NULL, TAG_PATCH_NAME);
             } else {
                 ui.editing_field = 3;
@@ -1624,10 +1709,10 @@ static void tab_action(int up, int down, int left, int right, int enter, int bac
         } else if (ui.row == 2 && (left || right || enter)) {
             if (left || right) ui.create_private = !ui.create_private;
             else {
-                char body[256];
+                char body[384], esc[200];
                 snprintf(body, sizeof body,
                          "{\"name\":\"%s's Room\",\"is_private\":%s,\"ft_target\":%d,\"patch_id\":\"%s\"}",
-                         ui.display_name[0] ? ui.display_name : "UMvSC2",
+                         j_esc(esc, sizeof esc, ui.display_name[0] ? ui.display_name : "UMvSC2"),
                          ui.create_private ? "true" : "false",
                          ui.create_ft, patch_dll_active_id());
                 http_client_request("POST", "/api/v1/lobbies", ui.access_token, body, strlen(body), "application/json", NULL, TAG_CREATE_LOBBY);
@@ -1762,8 +1847,10 @@ int net_ui_event(const SDL_Event* e) {
         }
         if (ui.match_found_modal && !ui.open) {
             if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
-                char msg[96];
-                snprintf(msg, sizeof msg, "{\"type\":\"accept\",\"match_id\":\"%s\"}", ui.pending_match_id);
+                char msg[160];
+                char esc[96];
+                snprintf(msg, sizeof msg, "{\"type\":\"accept\",\"match_id\":\"%s\"}",
+                         j_esc(esc, sizeof esc, ui.pending_match_id));
                 http_client_ws_send(msg);
                 show_toast("MATCH ACCEPTED - WAITING FOR OPPONENT");
                 return 1;
@@ -1806,8 +1893,10 @@ int net_ui_event(const SDL_Event* e) {
     if (!ui.open) {
         if (ui.match_found_modal && e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
             if (e->gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH || e->gbutton.button == SDL_GAMEPAD_BUTTON_START) {
-                char msg[96];
-                snprintf(msg, sizeof msg, "{\"type\":\"accept\",\"match_id\":\"%s\"}", ui.pending_match_id);
+                char msg[160];
+                char esc[96];
+                snprintf(msg, sizeof msg, "{\"type\":\"accept\",\"match_id\":\"%s\"}",
+                         j_esc(esc, sizeof esc, ui.pending_match_id));
                 http_client_ws_send(msg);
                 return 1;
             }
@@ -2266,6 +2355,37 @@ static int check_replay_sets(uint32_t* buf) {
     return 1;
 }
 
+/* names in any language: JSON in and out, and the player filter's URL */
+static int check_text(void) {
+    static const char json[] =
+        "{\"n\":\"Jo\\u00e3o \\ud83d\\ude00 \\u8A9E \\\"q\\\" A\\u0026B \xE8\xAA\x9E\\n\",\"lone\":\"\\ud800x\","
+        "\"short\":\"ab\xE8\xAA\x9E\"}";
+    char out[64], esc[64], url[64] = "?p=";
+
+    if (!j_get_str(json, NULL, "n", out, sizeof out) ||
+        strcmp(out, "Jo\xC3\xA3o \xF0\x9F\x98\x80 \xE8\xAA\x9E \"q\" A&B \xE8\xAA\x9E\n") != 0) {
+        host_log("UI_SMOKE_TEST FAIL: JSON string read as %s", out);
+        return 0;
+    }
+    if (!j_get_str(json, NULL, "lone", out, sizeof out) || strcmp(out, "\xEF\xBF\xBDx") != 0 ||
+        !j_get_str(json, NULL, "short", out, 5) || strcmp(out, "ab") != 0) {
+        host_log("UI_SMOKE_TEST FAIL: a lone surrogate or a cut string read as %s", out);
+        return 0;
+    }
+    if (strcmp(j_esc(esc, sizeof esc, "a\"b\\c\x01\xC3\xA9"), "a\\\"b\\\\c\\u0001\xC3\xA9") != 0) {
+        host_log("UI_SMOKE_TEST FAIL: JSON escaped as %s", esc);
+        return 0;
+    }
+    url_append_enc(url, sizeof url, "Jos\xC3\xA9 \xE8\xAA\x9E&");
+    if (strcmp(url, "?p=Jos%C3%A9%20%E8%AA%9E%26") != 0) {
+        host_log("UI_SMOKE_TEST FAIL: the filter's URL is %s", url);
+        return 0;
+    }
+
+    host_log("UI_SMOKE_TEST PASS text (JSON escapes and \\u in UTF-8, the filter's URL)");
+    return 1;
+}
+
 int net_ui_run_smoke_test(void) {
     static uint32_t scratch_buf[640 * 480];
     int t;
@@ -2317,7 +2437,7 @@ int net_ui_run_smoke_test(void) {
         ui.p2p_hosting = 0;
     }
 
-    if (!check_replay_sets(scratch_buf)) {
+    if (!check_replay_sets(scratch_buf) || !check_text()) {
         net_ui_shutdown();
         return 1;
     }
