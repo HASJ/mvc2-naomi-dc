@@ -102,7 +102,7 @@ static int snapshot(READ_FN read, const char* dir, char* id) {
     size_t tlen = 0;
     unsigned ch;
     uint8_t dig[32];
-    char hex[65], name[16], p[400];
+    char hex[65], name[32], p[400];
 
     id[0] = 0;
     if (!tra_enabled()) {
@@ -197,7 +197,7 @@ static int link_or_copy(const char* from, const char* to) {
 }
 
 int tra_mount(const char* id) {
-    char setp[300], mdir[300], name[16], hex[80], blob[400], dest[400], full[600];
+    char setp[300], mdir[300], name[32], hex[80], blob[400], dest[400], full[600];
     char* text;
     FILE* f;
     long size;
@@ -214,6 +214,12 @@ int tra_mount(const char* id) {
     snprintf(name, sizeof name, "%s.txt", id);
     path_of(setp, sizeof setp, "sets", name);
     f = fopen(setp, "rb");
+    if (f == NULL) {
+        /* an older build's 16-byte buffer cut the set's name to the id's first 15 characters, with no .txt */
+        snprintf(name, sizeof name, "%.*s", TRA_ID_LEN - 1, id);
+        path_of(setp, sizeof setp, "sets", name);
+        f = fopen(setp, "rb");
+    }
     if (f == NULL) {
         host_log("archive: no snapshot %s in %s", id, root);
         return 0;
