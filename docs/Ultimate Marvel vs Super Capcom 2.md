@@ -152,6 +152,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Notes hotkey (F6): bookmark, screenshot and a line of text, also written to `notes.md`
   - [x] Build archive: old sessions play back on the build that recorded them (the signed patch for its id, and its character data kept in `archive/`)
   - [x] Playback: `--play-session FILE` opens a session with a list of its chapters and notes to jump to (Up/Down, Enter, PageUp/PageDown), pause and frame step; it opens at the fight without running the whole session first, and a session that does not re-simulate shows DESYNC on its bar where the first mismatch is reached
+    - [x] Resync: a session records a journal of its state at each check, and after it is saved a hidden background seal keeps the recorded state as a resync point wherever the log does not reproduce it, so playback is corrected there instead of showing DESYNC; a session played before its seal ends, or with no journal, plays as before: [plan](superpowers/plans/2026-11-21-playback-resync-plan.md)
+    - [] Match replays (`.mvc2r`) get the same journal and seal
   - [x] Playback speeds: Left/Right held rewinds/plays forward at 1x (LP 1.5x, HP 3x, LP+HP 5x), slow motion with
     `-`/`=` (10%, 25%, 50%), a frame back with `,`; in session playback and the replay viewer
   - [x] Takeover in a played session (F5/F6 take P1/P2, F7 back to where it began), like the replay session's
