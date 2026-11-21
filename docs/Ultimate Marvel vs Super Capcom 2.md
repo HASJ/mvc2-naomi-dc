@@ -211,7 +211,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [x] Text in any language on the port's screens (training notes, player names, the netplay menu, the playback list), typed with the keyboard or an IME
   - Non-ASCII characters are drawn with GNU Unifont; accented Latin letters are as tall as the overlays' 5 by 7 ASCII letters
   - Arabic and the Indic scripts are drawn unshaped, and emoji show as a replacement mark
-  - [] Not covered: the game's own text (pictures in its textures); the Dreamcast network screens' Shift-JIS font could take Unifont later
+  - Not covered: the game's own text (pictures in its textures). Offered, not decided: the Dreamcast network screens' Shift-JIS font could take Unifont
 - [x] Extra buttons, stage 1 (port controls screen): [2026-11-20-v0.6-extra-buttons.md](superpowers/plans/2026-11-20-v0.6-extra-buttons.md)
   - [x] L1, R1, L2, R2, L3, R3 and Select on a pad, and 7 matching keys, each assigned one action
   - [x] Actions: LP, LK, HP, HK, A1, A2, Up+A1, Down+A1, Up+A2, Down+A2, Dash, Superjump, the two-button shortcuts (LP+HP, LK+HK, LP+LK, HP+HK, A1+A2) and taunt
