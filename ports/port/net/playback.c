@@ -359,6 +359,10 @@ int32_t pb_takeover_mark(void) {
     return E.active ? E.take_mark : -1;
 }
 
+uint32_t pb_events_applied(void) {
+    return E.ev_next;
+}
+
 uint32_t pb_cur(void) {
     return E.cur;
 }

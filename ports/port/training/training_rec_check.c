@@ -1291,6 +1291,70 @@ static int check_derived_live(void) {
     return 1;
 }
 
+/* in session playback, Insert copies the frame shown into the selected slot (not during a takeover) and Home leaves
+   for live training at that slot, recording a session derived from the played one at that frame */
+static int check_play_copy(void) {
+    TRSESS a, d;
+    uint32_t fa = 0, ea = 0, at;
+    int ok;
+
+    live_dirs_n = 0;
+    if (!record_source(&a, &fa, &ea)) {
+        return 0;
+    }
+    ok = trsess_save(&a, DERIVED_A);
+    trsess_free(&a);
+    training_clear_slots();
+    if (!ok || !trplay_open(DERIVED_A, NULL)) {
+        remove(DERIVED_A);
+        return fail("playcopy", "the source does not open for playback");
+    }
+    at = fa + 37u;
+    if (!pb_seek(at) || !pb_enter_takeover(0)) {
+        trplay_close();
+        remove(DERIVED_A);
+        return fail("playcopy", "cannot seek or take over");
+    }
+    trplay_key(SDL_SCANCODE_INSERT);
+    if (training_slot_used(0)) {
+        trplay_close();
+        remove(DERIVED_A);
+        return fail("playcopy", "a frame was copied during a takeover");
+    }
+    pb_seek(at);        /* leaves the takeover, back on the log */
+    trplay_key(SDL_SCANCODE_INSERT);
+    if (!training_slot_used(0)) {
+        trplay_close();
+        remove(DERIVED_A);
+        return fail("playcopy", "Insert did not copy the frame");
+    }
+    trplay_key(SDL_SCANCODE_HOME);
+    if (trplay_active() || !trsess_rec_active()) {
+        trplay_close();
+        remove(DERIVED_A);
+        return live_fail("Home did not leave playback for a recorded live session");
+    }
+    note_live_dir();
+    run_frames(120, 19);
+    trsess_live_end();
+    if (live_dirs_n != 1 || !file_resims(live_dirs[0], &d)) {
+        remove(DERIVED_A);
+        return live_fail("the session trained from the copied frame does not re-simulate");
+    }
+    ok = strcmp(d.src_path, DERIVED_A) == 0 && d.src_frame == at;
+    host_log("SESSION_CHECK playcopy: %s continues %s at frame %u (%u events)", live_dirs[0], d.src_path, d.src_frame,
+             d.src_event);
+    trsess_free(&d);
+    remove(DERIVED_A);
+    if (!ok) {
+        return live_fail("the derived session does not start at the copied frame of the played file");
+    }
+    remove_live_dirs();
+    training_clear_slots();
+    host_log("SESSION_CHECK PASS playcopy");
+    return 1;
+}
+
 /* a slot kept through what leaving and coming back to training does (a normal boot to the menu, then the canonical
    boot into training) loads the same state, and the same inputs from it give the same state as before */
 static int check_kept_slot(void) {
@@ -1368,6 +1432,7 @@ int trsess_run_check_cli(void) {
             { "archive", check_archive },   { "resim", check_resim },       { "chapters", check_idle_chapters },
             { "notes", check_notes },       { "playback", check_playback }, { "keptslot", check_kept_slot },
             { "derived", check_derived },   { "derivedlive", check_derived_live },
+            { "playcopy", check_play_copy },
         };
         const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
         size_t i;

@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include "mvc2_training_api.h"
 #include "naomi_input.h"
+#include "training_rec.h"
 
 #define TR_SLOTS 16
 #define TR_LOAD_OK 0
@@ -34,6 +35,9 @@ void training_request_reset(int place, int swap);
 void training_clear_slots(void);
 /* the recording `serial` was written to path (NULL: it was not): the slots saved in it now point into the file */
 void training_slots_session_saved(uint32_t serial, const char* path);
+/* the game's state now into a slot, as the state at `at` in a written session (copied from session playback) */
+int  training_slot_copy(int slot, const TRSESS_POINT* at);
+void training_toast(const char* msg);
 int  training_state(void);
 int  training_note_active(void);
 int  training_note_begin(void);

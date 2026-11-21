@@ -81,6 +81,10 @@ static void set_toast(const char* msg) {
     tr_toast_until_ms = (uint64_t)SDL_GetTicks() + 2000u;
 }
 
+void training_toast(const char* msg) {
+    set_toast(msg);
+}
+
 static int toast_active(void) {
     return tr_toast[0] != 0 && (uint64_t)SDL_GetTicks() < tr_toast_until_ms;
 }
@@ -521,6 +525,15 @@ static int slot_save(int slot, int keep_shot) {
 
 int training_slot_save(int slot) {
     return slot_save(slot, 0);
+}
+
+int training_slot_copy(int slot, const TRSESS_POINT* at) {
+    if (at == NULL || at->path[0] == 0 || !slot_save(slot, 0)) {
+        return 0;
+    }
+    tr_slots[slot].origin = TR_ORIGIN_FILE;
+    tr_slots[slot].at = *at;
+    return 1;
 }
 
 /* a slot from an earlier session: the session being recorded ends where it is, and a session derived from the

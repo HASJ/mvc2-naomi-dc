@@ -56,6 +56,7 @@ int  pb_takeover(void);             /* -1 none, else the side */
 int32_t pb_takeover_mark(void);     /* where the last takeover began, or -1 */
 
 uint32_t pb_cur(void);
+uint32_t pb_events_applied(void);   /* the log's events applied so far: every one tagged <= pb_cur() */
 uint32_t pb_frame_count(void);
 uint32_t pb_mismatches(void);       /* over every step and seek */
 uint32_t pb_keyframes(void);        /* held */

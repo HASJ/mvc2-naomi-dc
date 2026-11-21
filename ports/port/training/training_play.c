@@ -29,6 +29,15 @@ extern void sdl_audio_notify_rollback(void);
 #define COLOR_CHAPTER 0xFFE0E6F0u
 #define COLOR_NOTE    0xFFFFD040u
 
+static char play_path[TRSESS_SRC_PATH_LEN];     /* the file being played, as it was given */
+static char play_msg[48];
+static uint64_t play_msg_until;
+
+static void say(const char* msg) {
+    snprintf(play_msg, sizeof play_msg, "%s", msg);
+    play_msg_until = (uint64_t)SDL_GetTicks() + 2000u;
+}
+
 static struct {
     SAVESTATE** saves;      /* per event: the snapshot a SAVE took */
     int32_t* load_src;      /* per event: for a LOAD, the SAVE event whose snapshot it restores, else -1 */
@@ -167,8 +176,68 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
         host_log("PLAY refused %s: it does not re-simulate", path);
         return 0;
     }
+    snprintf(play_path, sizeof play_path, "%s", path);
     host_log("PLAY opened %s (chapters=%u notes=%u)", path, pb_log()->chapter_count, pb_log()->bookmark_count);
     return 1;
+}
+
+/* the frame shown, into the selected save slot, as that point of the session: loading it in live training continues
+   the session from there as a derived session */
+static void copy_frame(void) {
+    const TRSESS* log = pb_log();
+    TRSESS_POINT at;
+    char msg[48];
+    int slot = training_selected_slot();
+
+    if (pb_takeover() >= 0) {
+        say("LEAVE TAKEOVER TO COPY");      /* the game is not on the log */
+        return;
+    }
+    if (strlen(play_path) >= sizeof at.path - 1u) {
+        say("PATH TOO LONG TO COPY");
+        return;
+    }
+    memset(&at, 0, sizeof at);
+    snprintf(at.path, sizeof at.path, "%s", play_path);
+    at.frame = pb_cur();
+    at.events = pb_events_applied();
+    at.hash = trsess_hash();
+    memcpy(at.build_id, log->build_id, sizeof at.build_id);
+    memcpy(at.disc_id, log->disc_id, sizeof at.disc_id);
+    at.dll_hash = log->dll_hash;
+    at.seed = log->seed;
+    at.timestamp_utc = log->timestamp_utc;
+    at.start_mode = log->start_mode;
+    if (training_slot_copy(slot, &at)) {
+        snprintf(msg, sizeof msg, "COPIED TO SLOT %d", slot + 1);
+        host_log("PLAY copied frame %u (%u events) of %s to slot %d", at.frame, at.events, play_path, slot + 1);
+    } else {
+        snprintf(msg, sizeof msg, "COPY FAILED");
+    }
+    say(msg);
+}
+
+/* leaves playback for live training at the selected slot: the slot loads there and a derived session records */
+static void train_from_slot(void) {
+    int slot = training_selected_slot(), rc;
+    char msg[48];
+
+    if (!training_slot_used(slot)) {
+        snprintf(msg, sizeof msg, "SLOT %d EMPTY: INSERT COPIES", slot + 1);
+        say(msg);
+        return;
+    }
+    pb_close();     /* the game stays where it is shown, and the slot puts it at its own point */
+    rc = training_slot_load(slot);
+    if (rc == TR_LOAD_DERIVED) {
+        snprintf(msg, sizeof msg, "TRAINING FROM SLOT %d", slot + 1);
+    } else if (rc == TR_LOAD_OK) {
+        snprintf(msg, sizeof msg, "LOADED %d: NOT RECORDED", slot + 1);
+    } else {
+        snprintf(msg, sizeof msg, "LOAD %d FAILED", slot + 1);
+    }
+    host_log("PLAY left for live training at slot %d (load %d)", slot + 1, rc);
+    training_toast(msg);
 }
 
 int trplay_key(int scancode) {
@@ -197,6 +266,12 @@ int trplay_key(int scancode) {
         return 1;
     case SDL_SCANCODE_F7:
         pb_reset_takeover();
+        return 1;
+    case SDL_SCANCODE_INSERT:
+        copy_frame();
+        return 1;
+    case SDL_SCANCODE_HOME:
+        train_from_slot();
         return 1;
     case SDL_SCANCODE_LEFT:
         pb_seek(cur > 60u ? cur - 60u : 0u);
@@ -229,6 +304,7 @@ void trplay_inject_keys(unsigned display_tick) {
         { "right", SDL_SCANCODE_RIGHT }, { "up", SDL_SCANCODE_UP },       { "down", SDL_SCANCODE_DOWN },
         { "take1", SDL_SCANCODE_F5 }, { "take2", SDL_SCANCODE_F6 }, { "takereset", SDL_SCANCODE_F7 },
         { "enter", SDL_SCANCODE_RETURN }, { "prev", SDL_SCANCODE_PAGEUP }, { "next", SDL_SCANCODE_PAGEDOWN },
+        { "copy", SDL_SCANCODE_INSERT }, { "train", SDL_SCANCODE_HOME },
     };
     const char* p;
 
@@ -276,7 +352,7 @@ int trplay_has_hud(void) {
 }
 
 void trplay_draw_hud(uint32_t* argb, int w, int h) {
-    char line[96];
+    char line[128];
     uint32_t nth = 0, total = 0, cur = pb_cur(), frames = pb_frame_count();
     int bar_x = 12, bar_w = w - 24, ch;
 
@@ -305,7 +381,12 @@ void trplay_draw_hud(uint32_t* argb, int w, int h) {
         size_t n = strlen(line);
         snprintf(line + n, sizeof line - n, "  CH %u/%u %s", nth, total, pbm_get((uint32_t)ch)->label);
     }
+    if (play_msg[0] != 0 && (uint64_t)SDL_GetTicks() < play_msg_until) {
+        size_t n = strlen(line);
+        snprintf(line + n, sizeof line - n, "  %s", play_msg);
+    }
     text(argb, w, h, 12, h - 30, line, pb_mismatches() > 0 ? 0xFFFF6060u : 0xFFFFFFFFu);
-    text(argb, w, h, 12, h - 18, "SPACE PAUSE  . STEP  LEFT/RIGHT 1S  UP/DOWN LIST  ENTER JUMP  F5/F6 TAKE P1/P2  F7 RESET", 0xFFB0B8C8u);
+    text(argb, w, h, 12, h - 18, "SPACE PAUSE . STEP L/R 1S UP/DN LIST ENTER JUMP F5/F6 TAKE F7 RESET INS COPY HOME TRAIN",
+         0xFFB0B8C8u);
     pbm_draw_list(argb, w, h, "CHAPTERS AND NOTES");
 }
