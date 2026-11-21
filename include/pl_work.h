@@ -481,7 +481,7 @@ typedef struct PLAYER_WORK {
 	void	*prg_adrs;		/* 554: on the Dreamcast, where the character's program file is read to */
 	Uint32	play_time;	/* 558: frames the side has played in the arcade */
 	Uint8	pic_buff_no;		/* 55c: on the Dreamcast, which of pic_adrs_tbl's buffers the player's files use */
-	Uint8	hop_stop_cnt;	/* 55d: Super Hop (pl_hop_ck): frames left of the rise easing to a stop, 0x80 a press waiting for the minimum height, 0 neither */
+	Uint8	hop_stop_cnt;	/* 55d: Super Hop (pl_hop_ck): frames left of the rise easing to a stop, 0x80 a press waiting for the minimum height, 0x40 locked out by a hit landed in this super jump (pl_hop_lock_set), 0 none of these */
 	Uint8	hop_cool_cnt;	/* 55e: Super Hop cooldown (pl_hop_cool_ck): 0 ready, 0xFF a hop was used and the fighter hasn't landed yet, else frames left (counted from the landing) */
 	Uint8	hop_down_cnt;	/* 55f: Super Hop: frames KEY_DOWN has been held in a row (pl_hop_cool_ck), up to 255; a stop needs HOP_HOLD_FRAMES of them */
 	Uint8	unk_560[0x5a4 - 0x560];
