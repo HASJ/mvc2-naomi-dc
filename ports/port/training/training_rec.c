@@ -461,6 +461,7 @@ done:
 
 static TRSESS rec;
 static int rec_on;
+static uint32_t rec_serial;
 static uint32_t rec_last_mark;     /* the frame of the last chapter mark */
 
 /* the game program's own state: the emulated RAM and the program's .data and .bss. The renderer and audio parts of
@@ -493,7 +494,29 @@ int trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc,
     rec.timestamp_utc = timestamp_utc;
     rec.start_mode = start_mode;
     rec_on = 1;
+    rec_serial++;
     rec_last_mark = 0;
+    return 1;
+}
+
+uint32_t trsess_rec_serial(void) {
+    return rec_serial;
+}
+
+int trsess_rec_point(TRSESS_POINT* out) {
+    if (!rec_on || out == NULL) {
+        return 0;
+    }
+    memset(out, 0, sizeof *out);
+    out->frame = rec.frame_count;
+    out->events = rec.event_count;
+    out->hash = trsess_hash();
+    memcpy(out->build_id, rec.build_id, sizeof out->build_id);
+    memcpy(out->disc_id, rec.disc_id, sizeof out->disc_id);
+    out->dll_hash = rec.dll_hash;
+    out->seed = rec.seed;
+    out->timestamp_utc = rec.timestamp_utc;
+    out->start_mode = rec.start_mode;
     return 1;
 }
 
@@ -622,6 +645,10 @@ static void write_notes(const TRSESS* s) {
     }
     fprintf(f, "# Training session %s\n\nBuild: %s\n\nFrames: %u (%u:%02u)\n\n", live_stamp, s->build_id, s->frame_count,
             s->frame_count / 3600u, (s->frame_count / 60u) % 60u);
+    if (s->src_path[0] != 0) {
+        fprintf(f, "Continues `%s` from %u:%02u (frame %u).\n\n", s->src_path, s->src_frame / 3600u,
+                (s->src_frame / 60u) % 60u, s->src_frame);
+    }
     fprintf(f, "## Notes\n\n");
     if (s->bookmark_count == 0) {
         fprintf(f, "None.\n\n");
@@ -669,7 +696,36 @@ int trsess_live_bookmark(const char* text) {
     return 1;
 }
 
-/* the canonical boot a live training session starts from; call it instead of booting by hand */
+/* replays/training/<date_time>/ for the session being recorded, made new: a derived session can begin in the same
+   second the one before it was written, so a taken name gets _2, _3 and so on */
+static void make_live_dir(void) {
+    time_t now = time(NULL);
+    struct tm* tm = localtime(&now);
+    char stamp[sizeof live_stamp];
+    int n;
+    live_dir[0] = 0;
+    if (tm == NULL) {
+        return;
+    }
+    strftime(stamp, sizeof stamp, "%Y-%m-%d_%H%M%S", tm);
+    MKDIR("replays");
+    MKDIR("replays/training");
+    for (n = 1; n < 100; n++) {
+        if (n == 1) {
+            snprintf(live_stamp, sizeof live_stamp, "%s", stamp);
+        } else {
+            snprintf(live_stamp, sizeof live_stamp, "%s_%d", stamp, n);
+        }
+        snprintf(live_dir, sizeof live_dir, "replays/training/%s", live_stamp);
+        if (MKDIR(live_dir) == 0) {
+            return;
+        }
+    }
+    live_dir[0] = 0;
+}
+
+/* the canonical boot a live training session starts from; call it instead of booting by hand. Save slots are kept:
+   the ones saved in an earlier session load as a derived session (training.c) */
 int trsess_live_begin(void) {
     const char* id = patch_dll_active_id();
     char disc[TRA_ID_LEN + 1];
@@ -685,25 +741,36 @@ int trsess_live_begin(void) {
         tra_unmount();
         return 0;
     }
-    training_clear_slots();
     if (!trsess_rec_begin(id, TRSESS_LIVE_SEED, TRSESS_LIVE_TIME, MVC2R_START_FIGHT)) {
         tra_unmount();
         return 0;
     }
     memcpy(rec.disc_id, disc, sizeof rec.disc_id);
     rec.dll_hash = trsess_dll_hash();
-    {
-        time_t now = time(NULL);
-        struct tm* tm = localtime(&now);
-        live_dir[0] = 0;
-        if (tm != NULL) {
-            strftime(live_stamp, sizeof live_stamp, "%Y-%m-%d_%H%M%S", tm);
-            MKDIR("replays");
-            MKDIR("replays/training");
-            snprintf(live_dir, sizeof live_dir, "replays/training/%s", live_stamp);
-            MKDIR(live_dir);
-        }
+    make_live_dir();
+    return 1;
+}
+
+int trsess_live_begin_derived(const TRSESS_POINT* from) {
+    if (rec_on || from == NULL || from->path[0] == 0) {
+        return 0;
     }
+    tra_unmount();
+    if (from->disc_id[0] != 0 && !tra_mount(from->disc_id)) {
+        host_log("training: the character data %s of %s is not in the archive; this is not recorded", from->disc_id,
+                 from->path);
+        return 0;
+    }
+    if (!trsess_rec_begin(from->build_id, from->seed, from->timestamp_utc, from->start_mode)) {
+        tra_unmount();
+        return 0;
+    }
+    memcpy(rec.disc_id, from->disc_id, sizeof rec.disc_id);
+    rec.dll_hash = from->dll_hash;
+    trsess_rec_set_source(from->path, from->frame, from->events, from->hash);
+    make_live_dir();
+    host_log("training: recording a session derived from %s at frame %u (%u events)", from->path, from->frame,
+             from->events);
     return 1;
 }
 
@@ -711,6 +778,7 @@ int trsess_live_begin(void) {
 void trsess_live_end(void) {
     char path[300];
     uint32_t frames;
+    int saved;
     TRSESS* s;
 
     if (!rec_on) {
@@ -721,9 +789,11 @@ void trsess_live_end(void) {
         return;
     }
     frames = s->frame_count;
+    saved = 0;
     if (frames > 0 && live_dir[0] != 0) {
         snprintf(path, sizeof path, "%s/session.mvc2t", live_dir);
         if (trsess_save(s, path)) {
+            saved = 1;
             write_notes(s);
             host_log("training session saved: %s (frames=%u events=%u checks=%u chapters=%u notes=%u)", path, frames,
                      s->event_count, s->check_count, s->chapter_count, s->bookmark_count);
@@ -731,6 +801,7 @@ void trsess_live_end(void) {
             host_log("training session NOT saved: could not write %s", path);
         }
     }
+    training_slots_session_saved(rec_serial, saved ? path : NULL);
     live_dir[0] = 0;
     tra_unmount();      /* the disc is the live one again */
     trsess_free(s);
@@ -744,7 +815,7 @@ static int apply_event(const TRSESS_EVENT* e) {
     case TRSESS_EV_SAVE:
         return training_slot_save(e->a);
     case TRSESS_EV_LOAD:
-        return training_slot_load(e->a) == TR_LOAD_OK;
+        return training_slot_load(e->a) == TR_LOAD_OK;     /* every slot a log loads was saved in it */
     case TRSESS_EV_RESET:
         training_request_reset(e->a, e->b);
         return 1;

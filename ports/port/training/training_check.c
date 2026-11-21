@@ -692,18 +692,20 @@ static int check_slot_other_build(void) {
     return 0;
 }
 
-static int check_slots_cleared(void) {
+/* slots are kept from one stay in training to the next (one from an earlier session loads as a derived session) */
+static int check_slots_kept(void) {
     if (training_slot_save(2) != 1 || training_slot_used(2) != 1) {
-        host_log("TRAINING_CHECK FAIL slots_cleared: save(2) failed");
+        host_log("TRAINING_CHECK FAIL slots_kept: save(2) failed");
         return 1;
     }
     training_note_state(MVC2_TRAINING_OFF);
     training_note_state(MVC2_TRAINING_MODE);
-    if (training_slot_used(2) != 0) {
-        host_log("TRAINING_CHECK FAIL slots_cleared: slot 2 still used after re-entering training");
+    if (training_slot_used(2) != 1) {
+        host_log("TRAINING_CHECK FAIL slots_kept: slot 2 empty after re-entering training");
         return 1;
     }
-    host_log("TRAINING_CHECK PASS slots_cleared");
+    training_clear_slots();
+    host_log("TRAINING_CHECK PASS slots_kept");
     return 0;
 }
 
@@ -1162,7 +1164,7 @@ int training_run_check_cli(void) {
     if (check_slot_other_build() != 0) {
         return 1;
     }
-    if (check_slots_cleared() != 0) {
+    if (check_slots_kept() != 0) {
         return 1;
     }
     if (check_slots_all() != 0) {

@@ -15,6 +15,8 @@
 #define TR_LOAD_EMPTY 1
 #define TR_LOAD_OTHER_BUILD 2
 #define TR_LOAD_FAILED 3
+#define TR_LOAD_UNRECORDED 4    /* saved while nothing was recorded: no session can reach it */
+#define TR_LOAD_DERIVED 5       /* from an earlier session: loaded, and a derived session began */
 
 #define TR_KEY_NONE  0
 #define TR_KEY_DONE  1
@@ -30,6 +32,8 @@ void training_note_held(int reset_held);
 void training_run_pending_reset(void);
 void training_request_reset(int place, int swap);
 void training_clear_slots(void);
+/* the recording `serial` was written to path (NULL: it was not): the slots saved in it now point into the file */
+void training_slots_session_saved(uint32_t serial, const char* path);
 int  training_state(void);
 int  training_note_active(void);
 int  training_note_begin(void);

@@ -1134,6 +1134,163 @@ static int check_derived(void) {
     return 1;
 }
 
+/* a live session's folder, kept to check and remove its file afterwards */
+static int live_dirs_n;
+static char live_dirs[8][256];
+
+static void note_live_dir(void) {
+    if (live_dirs_n < 8 && trsess_live_dir()[0] != 0) {
+        snprintf(live_dirs[live_dirs_n++], sizeof live_dirs[0], "%s", trsess_live_dir());
+    }
+}
+
+static void remove_live_dirs(void) {
+    int i;
+    for (i = 0; i < live_dirs_n; i++) {
+        rm_tree(live_dirs[i]);
+    }
+    live_dirs_n = 0;
+}
+
+static int live_fail(const char* why) {
+    trsess_live_end();
+    remove_live_dirs();
+    training_clear_slots();
+    return fail("derivedlive", why);
+}
+
+static int live_to_fight(void) {
+    const MVC2_TRAINING_API* api = training_api();
+    int f;
+    for (f = 0; f < 3000 && api != NULL && api->state() != MVC2_TRAINING_FIGHT; f++) {
+        live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    return api != NULL && api->state() == MVC2_TRAINING_FIGHT;
+}
+
+static int file_resims(const char* dir, TRSESS* keep) {
+    char path[300];
+    TRSESS s, got;
+    int bad;
+    snprintf(path, sizeof path, "%s/session.mvc2t", dir);
+    if (!trsess_load(&s, path)) {
+        host_log("SESSION_CHECK derivedlive: cannot read %s", path);
+        return 0;
+    }
+    bad = trsess_resim(&s, &got);
+    trsess_free(&got);
+    if (bad != 0) {
+        host_log("SESSION_CHECK derivedlive: %s does not re-simulate (%d)", path, bad);
+        trsess_free(&s);
+        return 0;
+    }
+    if (keep != NULL) {
+        *keep = s;
+    } else {
+        trsess_free(&s);
+    }
+    return 1;
+}
+
+/* through the live paths: session 1 saves slot 1 and ends; session 2 saves slot 2, then loads slot 1, which writes
+   session 2 and begins session 3 derived from session 1; loading slot 1 again is an ordinary load in session 3;
+   loading slot 2 (session 2's) begins session 4 derived from session 2. Every file re-simulates through its source */
+static int check_derived_live(void) {
+    TRSESS s3, s4;
+    char p1[300], p2[300];
+    uint32_t serial;
+    int rc, i;
+
+    live_dirs_n = 0;
+    training_clear_slots();
+    rd_discard = 1;
+    if (!trsess_live_begin() || !live_to_fight()) {
+        return live_fail("session 1 did not reach the fight");
+    }
+    note_live_dir();
+    run_frames(100, 0);
+    if (training_slot_save(0) != 1) {
+        return live_fail("session 1 could not save");
+    }
+    run_frames(90, 7);
+    trsess_live_end();
+    snprintf(p1, sizeof p1, "%s/session.mvc2t", live_dirs[0]);
+    if (!trsess_live_begin() || !live_to_fight()) {
+        return live_fail("session 2 did not reach the fight");
+    }
+    note_live_dir();
+    if (strcmp(live_dirs[0], live_dirs[1]) == 0) {
+        return live_fail("session 2 took session 1's folder");
+    }
+    run_frames(60, 3);
+    if (training_slot_save(1) != 1) {
+        return live_fail("session 2 could not save");
+    }
+    run_frames(30, 5);
+    if (training_slot_load(1) != TR_LOAD_OK) {
+        return live_fail("session 2's own slot did not load as an ordinary load");
+    }
+    run_frames(40, 9);
+    rc = training_slot_load(0);
+    if (rc != TR_LOAD_DERIVED || !trsess_rec_active()) {
+        host_log("SESSION_CHECK derivedlive: load returned %d", rc);
+        return live_fail("session 1's slot did not begin a derived session");
+    }
+    note_live_dir();
+    snprintf(p2, sizeof p2, "%s/session.mvc2t", live_dirs[1]);
+    serial = trsess_rec_serial();
+    run_frames(80, 11);
+    if (training_slot_load(0) != TR_LOAD_OK || trsess_rec_serial() != serial) {
+        return live_fail("loading the slot again began another session");
+    }
+    run_frames(50, 13);
+    if (training_slot_load(1) != TR_LOAD_DERIVED) {
+        return live_fail("session 2's slot did not begin a derived session after session 2 was written");
+    }
+    note_live_dir();
+    run_frames(70, 17);
+    trsess_live_end();
+    if (live_dirs_n != 4) {
+        return live_fail("four sessions were not written");
+    }
+    for (i = 0; i < 2; i++) {
+        if (!file_resims(live_dirs[i], NULL)) {
+            return live_fail("a session does not re-simulate");
+        }
+    }
+    if (!file_resims(live_dirs[2], &s3)) {
+        return live_fail("the first derived session does not re-simulate");
+    }
+    if (!file_resims(live_dirs[3], &s4)) {
+        trsess_free(&s3);
+        return live_fail("the second derived session does not re-simulate");
+    }
+    rc = strcmp(s3.src_path, p1) == 0 && strcmp(s4.src_path, p2) == 0 && s3.event_count > 0 &&
+         s3.events[0].frame == 0 && s3.events[0].kind == TRSESS_EV_SAVE && s3.events[0].a == 0;
+    host_log("SESSION_CHECK derivedlive: %s continues %s at %u, %s continues %s at %u", live_dirs[2], s3.src_path,
+             s3.src_frame, live_dirs[3], s4.src_path, s4.src_frame);
+    trsess_free(&s3);
+    trsess_free(&s4);
+    if (!rc) {
+        return live_fail("the derived sessions do not name their sources, or do not begin with the slot's save");
+    }
+    /* a slot saved while nothing was recorded cannot be loaded into a recording */
+    training_clear_slots();
+    if (training_slot_save(2) != 1) {
+        return live_fail("could not save outside a recording");
+    }
+    trsess_rec_begin(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT);
+    rc = training_slot_load(2);
+    trsess_rec_finish(NULL);
+    if (rc != TR_LOAD_UNRECORDED) {
+        return live_fail("a slot saved outside a recording loaded into one");
+    }
+    remove_live_dirs();
+    training_clear_slots();
+    host_log("SESSION_CHECK PASS derivedlive");
+    return 1;
+}
+
 /* a slot kept through what leaving and coming back to training does (a normal boot to the menu, then the canonical
    boot into training) loads the same state, and the same inputs from it give the same state as before */
 static int check_kept_slot(void) {
@@ -1210,7 +1367,7 @@ int trsess_run_check_cli(void) {
         } cases[] = {
             { "archive", check_archive },   { "resim", check_resim },       { "chapters", check_idle_chapters },
             { "notes", check_notes },       { "playback", check_playback }, { "keptslot", check_kept_slot },
-            { "derived", check_derived },
+            { "derived", check_derived },   { "derivedlive", check_derived_live },
         };
         const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
         size_t i;

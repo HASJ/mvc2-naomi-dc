@@ -87,6 +87,21 @@ int  trsess_push_bookmark(TRSESS* s, const char* text);
 int  trsess_save(const TRSESS* s, const char* path);
 int  trsess_load(TRSESS* s, const char* path);
 
+/* a point in a session's log: the file (path, "" while it is the one being recorded), the input frame, the events
+   applied and the state's hash there, with what a session continuing from it runs on */
+typedef struct TRSESS_POINT {
+    char path[TRSESS_SRC_PATH_LEN];
+    uint32_t frame;
+    uint32_t events;
+    uint64_t hash;
+    char build_id[TRSESS_BUILD_ID_LEN];
+    char disc_id[17];
+    uint64_t dll_hash;
+    uint32_t seed;
+    int64_t timestamp_utc;
+    uint8_t start_mode;
+} TRSESS_POINT;
+
 /* the recorder: one session at a time, fed by the main loop and the training module */
 struct HOST_INPUT;
 int  trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode);
@@ -99,10 +114,15 @@ void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b);
 void trsess_rec_set_source(const char* path, uint32_t frame, uint32_t events, uint64_t hash);
 int  trsess_rec_finish(const char* path);   /* saves (path may be NULL) and frees */
 TRSESS* trsess_rec_take(void);              /* hands the session to the caller, who frees it */
+uint32_t trsess_rec_serial(void);           /* changes with every recording begun */
+int  trsess_rec_point(TRSESS_POINT* out);   /* where the recording stands now (path ""); 0 when off */
 uint64_t trsess_hash(void);
 uint64_t trsess_dll_hash(void);             /* of the active patch's dc_game.dll */
 
 int  trsess_live_begin(void);               /* canonical boot through the patch id, then start recording */
+/* the game stands at `from` (a point in a written session): records a derived session from there, on that session's
+   build and character data, in a new folder; no boot. 0 while recording, or if its character data is missing */
+int  trsess_live_begin_derived(const TRSESS_POINT* from);
 void trsess_live_end(void);
 const char* trsess_live_dir(void);          /* the folder of the session being recorded, or "" */
 int  trsess_live_next_shot(char* out, size_t cap);   /* path of the screenshot the next bookmark will own */

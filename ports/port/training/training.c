@@ -20,11 +20,20 @@
 extern void sdl_audio_notify_rollback(void);
 extern void sdl_audio_step_silent(void);
 
+/* where a slot's state is in a session's log, so that loading it can be re-simulated. Slots are kept from one session
+   to the next; one saved in an earlier session starts a derived session when it is loaded */
+#define TR_ORIGIN_NONE 0    /* saved while nothing was recorded */
+#define TR_ORIGIN_LIVE 1    /* saved in the recording `serial` */
+#define TR_ORIGIN_FILE 2    /* in a written session: at.path */
+
 typedef struct TR_SLOT {
     SAVESTATE* st;
     const HOST_PROGRAM* prog;
     uint32_t* shot;
     int used;
+    int origin;
+    uint32_t serial;
+    TRSESS_POINT at;
 } TR_SLOT;
 
 static TR_SLOT tr_slots[TR_SLOTS];
@@ -89,6 +98,22 @@ void training_clear_slots(void) {
         tr_slots[i].shot = NULL;
         tr_slots[i].prog = NULL;
         tr_slots[i].used = 0;
+        tr_slots[i].origin = TR_ORIGIN_NONE;
+    }
+}
+
+void training_slots_session_saved(uint32_t serial, const char* path) {
+    int i;
+    for (i = 0; i < TR_SLOTS; i++) {
+        TR_SLOT* s = &tr_slots[i];
+        if (s->used && s->origin == TR_ORIGIN_LIVE && s->serial == serial) {
+            if (path != NULL) {
+                s->origin = TR_ORIGIN_FILE;
+                snprintf(s->at.path, sizeof s->at.path, "%s", path);
+            } else {
+                s->origin = TR_ORIGIN_NONE;
+            }
+        }
     }
 }
 
@@ -156,7 +181,6 @@ static int begin_reset(int place, int hold_source, int player) {
 
 void training_note_state(int state) {
     if (tr_state == MVC2_TRAINING_OFF && state != MVC2_TRAINING_OFF) {
-        training_clear_slots();
         tr_last_place = MVC2_TRAINING_PLACE_CENTER;
         tr_hold_source = TR_HOLD_NONE;
         tr_hold_ticks = 0;
@@ -460,7 +484,7 @@ void training_select_slot(int delta) {
     tr_selected_slot = next;
 }
 
-int training_slot_save(int slot) {
+static int slot_save(int slot, int keep_shot) {
     const HOST_PROGRAM* prog = board_program();
     TR_SLOT* s;
     if (slot < 0 || slot >= TR_SLOTS || prog == NULL) {
@@ -479,12 +503,48 @@ int training_slot_save(int slot) {
     s->prog = prog;
     s->used = 1;
     trsess_rec_event(TRSESS_EV_SAVE, (uint8_t)slot, 0);
-    if (tr_still == s->shot) {
-        tr_still = NULL;
+    if (trsess_rec_point(&s->at)) {
+        s->origin = TR_ORIGIN_LIVE;
+        s->serial = trsess_rec_serial();
+    } else {
+        s->origin = TR_ORIGIN_NONE;
     }
-    free(s->shot);
-    s->shot = NULL;
+    if (!keep_shot) {
+        if (tr_still == s->shot) {
+            tr_still = NULL;
+        }
+        free(s->shot);
+        s->shot = NULL;
+    }
     return 1;
+}
+
+int training_slot_save(int slot) {
+    return slot_save(slot, 0);
+}
+
+/* a slot from an earlier session: the session being recorded ends where it is, and a session derived from the
+   slot's point begins, its first event a save of that slot, so that loading it again is an ordinary load */
+static int slot_load_derived(int slot) {
+    TR_SLOT* s = &tr_slots[slot];
+    TRSESS_POINT at = s->at;
+
+    trsess_live_end();
+    if (!savestate_load(s->st)) {
+        return TR_LOAD_FAILED;
+    }
+    sdl_audio_notify_rollback();
+    tr_still = tr_paused ? s->shot : NULL;
+    if (trsess_hash() != at.hash) {
+        host_log("training: slot %d does not hold the state %s had at frame %u; this is not recorded", slot + 1,
+                 at.path, at.frame);
+        return TR_LOAD_OK;
+    }
+    if (!trsess_live_begin_derived(&at)) {
+        return TR_LOAD_OK;
+    }
+    slot_save(slot, 1);
+    return TR_LOAD_DERIVED;
 }
 
 int training_slot_load(int slot) {
@@ -498,6 +558,12 @@ int training_slot_load(int slot) {
     }
     if (s->prog != board_program()) {
         return TR_LOAD_OTHER_BUILD;
+    }
+    if (s->origin == TR_ORIGIN_FILE) {
+        return slot_load_derived(slot);
+    }
+    if (trsess_rec_active() && (s->origin != TR_ORIGIN_LIVE || s->serial != trsess_rec_serial())) {
+        return TR_LOAD_UNRECORDED;
     }
     if (!savestate_load(s->st)) {
         return TR_LOAD_FAILED;
@@ -575,6 +641,10 @@ int training_key(int scancode, uint32_t p1_bits) {
         rc = training_slot_load(tr_selected_slot);
         if (rc == TR_LOAD_OK) {
             snprintf(msg, sizeof msg, "LOADED %d", tr_selected_slot + 1);
+        } else if (rc == TR_LOAD_DERIVED) {
+            snprintf(msg, sizeof msg, "LOADED %d: NEW SESSION", tr_selected_slot + 1);
+        } else if (rc == TR_LOAD_UNRECORDED) {
+            snprintf(msg, sizeof msg, "SLOT %d NOT RECORDED", tr_selected_slot + 1);
         } else if (rc == TR_LOAD_EMPTY) {
             snprintf(msg, sizeof msg, "SLOT %d EMPTY", tr_selected_slot + 1);
         } else if (rc == TR_LOAD_OTHER_BUILD) {
