@@ -286,11 +286,11 @@
     },
     {
       "id": "training-session-recording",
-      "text": "A --training run is recorded from its canonical boot to replays/training/<date_time>/session.mvc2t (ports/port/training/training_rec.c). Boot through replay_boot_canonical_match(patch_dll_active_id(),...): a boot with no patch id runs the static program, whose game state differs from the patch DLL's. Session checksums (trsess_hash) hash only ram, data, bss and coro: the renderer and audio parts of savestate_hash differ between a drawn run and a headless re-simulation. Events: SAVE, LOAD, RESET (a request_reset call), RUN (a pending reset ran). --session-verify FILE re-simulates a file; --session-check is the self-test. New value options must be listed in ports/port/sdl/start.c or the value is read as the disc folder. F6 opens the notes field (training.c training_note_*); bookmarks and chapters (an idle minute via the bridge's side_idle, every load, every reset) live in the .mvc2t; chapters are re-simulated and compared, bookmarks are not. Each session snapshots the 59 PLxx_DAT.BIN files by SHA-256 into archive/ (training_archive.c), mounts them in front of the disc, and records the snapshot id and a hash of dc_game.dll in its header; the patch id only hashes src/ and include/ sources. MVC2_ARCHIVE=0 turns it off.",
+      "text": "A training session is recorded from a canonical boot (replay_boot_canonical_match with patch_dll_active_id()) to replays/training/<date_time>/session.mvc2t (ports/port/training/training_rec.c). Training entered from the menu and --training both record. .mvc2t v3 keeps lead_in (first MVC2_TRAINING_FIGHT frame; playback opens there, pb_seek_shown clamps seeks) and the settings carry (training API get_settings/set_settings, patch ABI 3). Back at the select after a fight ends the session; a session without a fight is not kept. Session checksums (trsess_hash) hash ram, data, bss and coro. Derived sessions name a source point (file, frame, events, hash). --session-verify FILE re-simulates; --session-check is the self-test (MVC2_SESSION_CHECK_ONLY=<case>). Each session snapshots the 59 PLxx_DAT.BIN files into archive/ and records a hash of dc_game.dll. New value options must be listed in ports/port/sdl/start.c.",
       "sources": [
         {
           "path": "ports/port/training/training_rec.c",
-          "sha256": "804467d376942ca6f85cc3c5f8164889cb3be3f20825c7d76a0bbe3c2b0db47a"
+          "sha256": "a649e273a45af6fedab639f1eced20b8ada0c27c705c707d27654e75253286d6"
         },
         {
           "path": "ports/port/sdl/start.c",
@@ -298,10 +298,10 @@
         },
         {
           "path": "docs/superpowers/plans/2026-11-20-v0.6-session-recording.md",
-          "sha256": "d03ff2c9435f8aaf584bc935c77e2f888723e2311e824423d7cde77fd4528aee"
+          "sha256": "5165d3f7eb51de0f22e6d962eee4c245ce62900e09f2baddbbfec8b2532caa2f"
         }
       ],
-      "verified_at": "2026-11-20T21:34:14Z"
+      "verified_at": "2026-11-21T11:58:02Z"
     },
     {
       "id": "training-session-playback",
@@ -321,6 +321,25 @@
         }
       ],
       "verified_at": "2026-11-20T21:34:14Z"
+    },
+    {
+      "id": "patch-id-derivation",
+      "text": "The patch id (umvsc2-20000529-<8 hex>) is the SHA-256 of dc.o and the generated dll_thunks.c (ports/port/tools/gen_patch_api.py compute_patch_id), what dc_game.dll is linked from. dc.o has no COFF timestamp, so a rebuild of the same code keeps the id and any code or data change in the DLL (game src/ or port files compiled into it) gives a new one. cmake --install writes patches/<id>/. Character data is not in the id: sessions archive it by content (archive/). An older patch's training bridge is wrapped by patch_dll.c by its mvc2_patch_abi (2: no settings calls).",
+      "sources": [
+        {
+          "path": "ports/port/tools/gen_patch_api.py",
+          "sha256": "4a9a6845a145d78cb0baacc2ae7f979a99e4edb83b0cdf71a88cae131a6d3208"
+        },
+        {
+          "path": "ports/port/sys/patch_dll.c",
+          "sha256": "a302b3c040ee5c46277100f74e7c2affc5abc51b8daef813f2435f60f6e416de"
+        },
+        {
+          "path": "ports/CMakeLists.txt",
+          "sha256": "5029cd17a9680caeb9b45ef520dd3517bd39c72b107c41461888fb3b4523fec2"
+        }
+      ],
+      "verified_at": "2026-11-21T11:58:02Z"
     }
   ]
 }
