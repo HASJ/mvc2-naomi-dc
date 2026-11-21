@@ -160,7 +160,7 @@ void pbm_draw_ticks(uint32_t* argb, int w, int h, int bar_x, int bar_y, int bar_
 void pbm_draw_list(uint32_t* argb, int w, int h, const char* title) {
     char line[96];
     uint32_t i, first, cur = pb_cur();
-    int at = -1, y;
+    int at = -1, y, lh = 11;
 
     if (mark_count == 0 || argb == NULL) {
         return;
@@ -174,15 +174,25 @@ void pbm_draw_list(uint32_t* argb, int w, int h, const char* title) {
     if (first + ROWS > mark_count) {
         first = mark_count > ROWS ? mark_count - ROWS : 0u;
     }
-    fill(argb, w, h, w - PANEL_W - 6, 6, PANEL_W, 14 + ROWS * 11 + 2, 0xC00C1222u);
+    /* rows 11 pixels apart, or 16 when a label shown has a character past ASCII (a Unifont glyph is 16 tall) */
+    for (i = first; i < mark_count && i < first + ROWS; i++) {
+        const unsigned char* c = (const unsigned char*)marks[i].label;
+        for (; *c != 0 && *c < 0x80; c++) {
+        }
+        if (*c != 0) {
+            lh = 16;
+        }
+    }
+    fill(argb, w, h, w - PANEL_W - 6, 6, PANEL_W, 14 + ROWS * lh + 2, 0xC00C1222u);
     text(argb, w, h, w - PANEL_W, 10, title, 0xFF40C0E0u);
-    y = 24;
+    y = lh == 16 ? 28 : 24;
     for (i = first; i < mark_count && i < first + ROWS; i++) {
         const PB_MARK* m = &marks[i];
         uint32_t t = m->frame > pb_start() ? m->frame - pb_start() : 0u;    /* from the fight */
         snprintf(line, sizeof line, "%c%c%s %2u:%02u %s", i == sel ? '>' : ' ', (int)i == at ? '*' : ' ',
                  m->sub ? "  " : "", t / 3600u, (t / 60u) % 60u, m->label);
+        line[menu_text_fit(line, PANEL_W - 12, 1)] = 0;     /* cut between characters to the panel */
         text(argb, w, h, w - PANEL_W, y, line, i == sel ? 0xFFFFFF60u : m->color);
-        y += 11;
+        y += lh;
     }
 }

@@ -421,9 +421,9 @@ static int check_notes(void) {
     if (!training_note_begin() || !training_paused() || training_note_begin()) {
         return fail("notes", "the hotkey did not open the field once and pause");
     }
-    training_note_text("ab\xC3\xA9");      /* a non-ASCII letter is dropped */
-    training_note_text("c");
-    training_note_backspace();
+    training_note_text("ab\xC3\xA9\x01");  /* any language; a control character is dropped */
+    training_note_text("\xE8\xAA\x9E");
+    training_note_backspace();                 /* the whole character */
     training_note_commit();
     if (training_note_active() || training_paused() || trsess_note_count() != 1u) {
         return fail("notes", "keeping a note did not close the field, resume and keep one bookmark");
@@ -439,7 +439,7 @@ static int check_notes(void) {
     }
     training_toggle_pause();
     got = trsess_rec_take();
-    if (got == NULL || got->bookmark_count != 1u || strcmp(got->bookmarks[0].text, "ab") != 0) {
+    if (got == NULL || got->bookmark_count != 1u || strcmp(got->bookmarks[0].text, "ab\xC3\xA9") != 0) {
         free(got);
         return fail("notes", "the bookmark does not hold the typed text");
     }
@@ -452,7 +452,7 @@ static int check_notes(void) {
     if (f != NULL) {
         ok = 0;
         while (fgets(line, sizeof line, f) != NULL) {
-            ok |= strstr(line, ": ab ![](note_1.bmp)") != NULL;
+            ok |= strstr(line, ": ab\xC3\xA9 ![](note_1.bmp)") != NULL;
         }
         fclose(f);
     }

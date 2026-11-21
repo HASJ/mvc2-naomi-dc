@@ -16,6 +16,7 @@
 #include "replay.h"
 #include "savestate.h"
 #include "sdl_front.h"
+#include "utf8.h"
 
 extern void sdl_audio_notify_rollback(void);
 extern void sdl_audio_step_silent(void);
@@ -348,24 +349,16 @@ int training_note_shot_request(char* path, size_t cap) {
     return trsess_live_next_shot(path, cap);
 }
 
+/* the text typed, in any language: whole characters while they fit, not control characters */
 void training_note_text(const char* utf8) {
-    size_t n;
-    if (!tr_note_active || utf8 == NULL) {
-        return;
+    if (tr_note_active && utf8 != NULL) {
+        utf8_append_typed(tr_note_buf, sizeof tr_note_buf, utf8, 0);
     }
-    n = strlen(tr_note_buf);
-    for (; *utf8 != 0 && n + 1 < sizeof tr_note_buf; utf8++) {
-        if ((unsigned char)*utf8 >= 0x20 && (unsigned char)*utf8 < 0x7F) {
-            tr_note_buf[n++] = *utf8;
-        }
-    }
-    tr_note_buf[n] = 0;
 }
 
 void training_note_backspace(void) {
-    size_t n = strlen(tr_note_buf);
-    if (tr_note_active && n > 0) {
-        tr_note_buf[n - 1] = 0;
+    if (tr_note_active) {
+        utf8_pop(tr_note_buf);
     }
 }
 
@@ -768,7 +761,7 @@ int training_has_hud(void) {
 }
 
 static void draw_centered_text(uint32_t* argb, int w, int h, int y, const char* s, uint32_t color, int scale) {
-    int tw = (int)strlen(s) * 6 * scale;
+    int tw = menu_text_width(s, scale);
     int x = (w - tw) / 2;
     if (x < 2) {
         x = 2;
@@ -798,11 +791,18 @@ void training_draw_hud(uint32_t* argb, int w, int h) {
         draw_centered_text(argb, w, h, 28, tr_toast, 0xFFFFFFFFu, 2);
     }
     if (tr_note_active) {
-        char line[80];
-        size_t n = strlen(tr_note_buf);
-        const char* tail = n > 38 ? tr_note_buf + (n - 38) : tr_note_buf;
+        /* the end of the text that fits the screen, from a character's start; a line low enough that a glyph
+           past ASCII (7 rows times the scale above it) clears the toast */
+        char line[sizeof tr_note_buf + 16];
+        const char* tail = tr_note_buf;
+        int room = w - 16 - menu_text_width("NOTE: _", 2);
+        while (*tail != 0 && menu_text_width(tail, 2) > room) {
+            int len;
+            utf8_decode(tail, strlen(tail), &len);
+            tail += len;
+        }
         snprintf(line, sizeof line, "NOTE: %s_", tail);
-        draw_centered_text(argb, w, h, 52, line, 0xFF80FF80u, 2);
-        draw_centered_text(argb, w, h, 76, "ENTER KEEPS  ESC CANCELS", 0xFFC0C0C0u, 2);
+        draw_centered_text(argb, w, h, 56, line, 0xFF80FF80u, 2);
+        draw_centered_text(argb, w, h, 80, "ENTER KEEPS  ESC CANCELS", 0xFFC0C0C0u, 2);
     }
 }

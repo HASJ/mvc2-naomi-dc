@@ -23,6 +23,7 @@
 #include "naomi_host.h"
 #include "savestate.h"
 #include "sdl_front.h"
+#include "utf8.h"
 
 extern void sdl_audio_notify_rollback(void);
 
@@ -126,7 +127,11 @@ static void set_marks(const TRSESS* s) {
         const char* t = s->bookmarks[i].text;
         m[n].frame = s->bookmarks[i].frame;
         m[n].color = COLOR_NOTE;
-        snprintf(m[n].label, sizeof m[n].label, "NOTE %.28s", t[0] != 0 ? t : "(no text)");
+        if (t[0] == 0) {
+            t = "(no text)";
+        }
+        snprintf(m[n].label, sizeof m[n].label, "NOTE %.*s", (int)utf8_prefix(t, 28), t);
+        utf8_drop_partial(m[n].label);
     }
     pbm_set(m, n);      /* sorted by frame there; a chapter comes before a note at the same frame */
     free(m);
