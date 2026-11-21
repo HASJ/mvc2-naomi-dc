@@ -363,6 +363,29 @@
         }
       ],
       "verified_at": "2026-11-21T12:29:03Z"
+    },
+    {
+      "id": "overlay-text-utf8",
+      "text": "Port overlay text is UTF-8 (the exe's manifest sets the UTF-8 code page). menu_sdl.c text_run draws ASCII in the 5x7 font (6 px advance, from y) and other characters from GNU Unifont 18.0.01 (port/font, OFL), built into gen/unifont_data.c by port/tools/gen_unifont.py (BMP only, upper-case pairs, decompositions of accented Latin letters to ASCII plus marks; Unifont glyph top at y-7*scale). Measure with menu_text_width/menu_text_fit, never strlen*6. utf8.h (sys/utf8.c) has strict decode, cut-between-characters copy, typed-text append and pop. SDL text input is started and stopped in one place after the event poll in main_sdl.c (training note, net_ui fields, vs_names boxes). Self-test: --text-check. Test runs drop SDL events, so the real keyboard/IME path is untested headless.",
+      "sources": [
+        {
+          "path": "ports/port/sdl/menu_sdl.c",
+          "sha256": "06f9d8e8f3ee69013e703da65b68e4da3dd7191d809f644de15bff6ee5aa579b"
+        },
+        {
+          "path": "ports/port/tools/gen_unifont.py",
+          "sha256": "5feb599ec8242997f354c5650c43433dcab64fe99363de8576161863af8388e2"
+        },
+        {
+          "path": "ports/port/sys/utf8.c",
+          "sha256": "c7e1e09849709d223d66c18826d7a200616924ec45e080ed36d8b6d6f69a9fe7"
+        },
+        {
+          "path": "ports/port/sdl/main_sdl.c",
+          "sha256": "330bec1764fba9c2e70142d7890eaba453c715e374aa31825956d9e4c786634e"
+        }
+      ],
+      "verified_at": "2026-11-21T14:08:50Z"
     }
   ]
 }
