@@ -16,7 +16,8 @@
 #include "ed25519_verify.h"
 #include "naomi_host.h"
 
-#define NAME_MAX_CHARS 24
+#define NAME_MAX_CHARS 24      /* characters, not bytes */
+#define FOLDER_NAME_CAP (NAME_MAX_CHARS * 4 + 2)
 #define PATH_CAP 700
 
 static char store_root[PATH_CAP];
@@ -106,35 +107,78 @@ static void stamp_of(const MVC2R_HEADER* h, const char* path, char out[32]) {
     }
 }
 
-/* a name Windows takes as a folder name */
-static void folder_name(const char* name, size_t name_cap, const char* id, size_t id_cap, int side, char out[40]) {
+/* the length of the UTF-8 character at s (n bytes there), 0 if it is not well formed, or -1 if it is cut short */
+static int utf8_char_len(const unsigned char* s, size_t n) {
+    unsigned cp;
+    int len, i;
+    if (s[0] < 0x80) {
+        return 1;
+    } else if (s[0] >= 0xC2 && s[0] <= 0xDF) {
+        len = 2;
+        cp = s[0] & 0x1Fu;
+    } else if (s[0] >= 0xE0 && s[0] <= 0xEF) {
+        len = 3;
+        cp = s[0] & 0x0Fu;
+    } else if (s[0] >= 0xF0 && s[0] <= 0xF4) {
+        len = 4;
+        cp = s[0] & 0x07u;
+    } else {
+        return 0;
+    }
+    for (i = 1; i < len; i++) {
+        if ((size_t)i >= n) {
+            return -1;
+        }
+        if ((s[i] & 0xC0) != 0x80) {
+            return 0;
+        }
+        cp = (cp << 6) | (s[i] & 0x3Fu);
+    }
+    if ((len == 3 && cp < 0x800) || (len == 4 && (cp < 0x10000 || cp > 0x10FFFF)) || (cp >= 0xD800 && cp <= 0xDFFF)) {
+        return 0;
+    }
+    return len;
+}
+
+/* a name Windows takes as a folder name: UTF-8 (the process's code page), at most NAME_MAX_CHARS characters, cut
+   between characters; bytes that are not UTF-8 and the characters Windows refuses become '_' */
+static void folder_name(const char* name, size_t name_cap, const char* id, size_t id_cap, int side,
+                        char out[FOLDER_NAME_CAP]) {
     static const char* reserved[] = { "CON", "PRN", "AUX", "NUL" };
-    char src[40];
-    size_t i, n = 0, len;
+    const unsigned char* src = (const unsigned char*)name;
+    size_t i = 0, n = 0, len, chars = 0;
     int k;
 
     len = strnlen(name, name_cap);
     if (len == 0) {
-        name = id;
+        src = (const unsigned char*)id;
         len = strnlen(id, id_cap);
     }
-    if (len > sizeof src - 1) {
-        len = sizeof src - 1;
+    while (i < len && src[i] == ' ') {
+        i++;
     }
-    memcpy(src, name, len);
-    src[len] = 0;
-    for (i = 0; src[i] && src[i] == ' '; i++) {
-    }
-    for (; src[i] && n < NAME_MAX_CHARS; i++) {
-        unsigned char c = (unsigned char)src[i];
-        out[n++] = (c < 0x20 || c == 0x7f || strchr("<>:\"/\\|?*", c) != NULL) ? '_' : (char)c;
+    while (i < len && chars < NAME_MAX_CHARS) {
+        int cl = utf8_char_len(src + i, len - i);
+        if (cl < 0) {
+            break;      /* the header's field cut a character: drop it */
+        }
+        if (cl <= 1) {
+            unsigned char c = src[i];
+            out[n++] = (cl == 0 || c < 0x20 || c == 0x7f || strchr("<>:\"/\|?*", c) != NULL) ? '_' : (char)c;
+            i++;
+        } else {
+            memcpy(out + n, src + i, (size_t)cl);
+            n += (size_t)cl;
+            i += (size_t)cl;
+        }
+        chars++;
     }
     while (n > 0 && (out[n - 1] == ' ' || out[n - 1] == '.')) {
         n--;
     }
     out[n] = 0;
     if (n == 0) {
-        snprintf(out, 40, "P%d", side + 1);
+        snprintf(out, FOLDER_NAME_CAP, "P%d", side + 1);
         return;
     }
     for (k = 0; k < 4; k++) {
@@ -222,7 +266,7 @@ static int same_path(const char* a, const char* b) {
 
 int replay_store_file(const char* path, char* out, size_t cap) {
     const char* root = replay_store_root();
-    char src[PATH_CAP], id[11], stamp[32], n1[40], n2[40];
+    char src[PATH_CAP], id[11], stamp[32], n1[FOLDER_NAME_CAP], n2[FOLDER_NAME_CAP];
     char pair_dir[PATH_CAP], set_dir[PATH_CAP], dest[PATH_CAP + 64];
     int made_pair = 0, made_set = 0;
     MVC2R_FILE r;
@@ -495,6 +539,17 @@ static int check_at(const char* what, const char* got, const char* want) {
     return 1;
 }
 
+/* the file is on disk under this UTF-8 name, asked for in UTF-16 (whatever the process's code page) */
+static int is_file_utf8(const char* path) {
+    wchar_t w[PATH_CAP];
+    DWORD a;
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, w, PATH_CAP) == 0) {
+        return 0;
+    }
+    a = GetFileAttributesW(w);
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
 static void count_visit(const char* path, const char* set_dir, void* ctx) {
     (void)path;
     (void)set_dir;
@@ -572,6 +627,38 @@ int replay_store_run_check_cli(void) {
             ok = 0;
         }
     }
+    /* names in any language: the folders are named in UTF-8, cut between characters (the header's 32 bytes cut the
+       eleventh character here), and bytes that are not UTF-8 become '_' */
+    if (ok && GetACP() != CP_UTF8) {
+        host_log("REPLAY_STORE FAIL: the process's code page is %u, not UTF-8 (65001): the manifest is missing",
+                 GetACP());
+        ok = 0;
+    }
+    snprintf(p, sizeof p, "%s/local_u1.mvc2r", root);
+    ok = ok && make_replay(p, "L-JOAO", "L-NIHON", "JO\xC3\x83O",
+                           "\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E"
+                           "\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E", t0 + 900, 600);
+    ok = ok && file_id(p, id) && replay_store_file(p, got, sizeof got);
+    if (ok) {
+        expect_name(root, "JO\xC3\x83O vs \xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E"
+                    "\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E\xE8\xAA\x9E", t0 + 900, NULL, id, want, sizeof want);
+        ok = check_at("the match with Portuguese and Japanese names", got, want);
+        if (ok && !is_file_utf8(want)) {
+            host_log("REPLAY_STORE FAIL: %s is not on disk under its UTF-8 name", want);
+            ok = 0;
+        }
+    }
+    snprintf(p, sizeof p, "%s/local_u2.mvc2r", root);
+    ok = ok && make_replay(p, "L-AB", "L-E", "A\xFF" "B", "\xC3\x89", t0 + 1200, 600);
+    ok = ok && file_id(p, id) && replay_store_file(p, got, sizeof got);
+    if (ok) {
+        expect_name(root, "A_B vs \xC3\x89", t0 + 1200, NULL, id, want, sizeof want);
+        ok = check_at("the match with a name that is not UTF-8", got, want);
+        if (ok && !is_file_utf8(want)) {
+            host_log("REPLAY_STORE FAIL: %s is not on disk under its UTF-8 name", want);
+            ok = 0;
+        }
+    }
     /* older versions' loose files are filed, oldest first; a training session is left alone */
     snprintf(train, sizeof train, "%s/training", root);
     _mkdir(train);
@@ -597,8 +684,8 @@ int replay_store_run_check_cli(void) {
     }
     if (ok) {
         n = replay_store_visit(count_visit, &seen);
-        if (n != 7 || seen != 7) {
-            host_log("REPLAY_STORE FAIL: %d filed replays listed (want 7; training sessions are not replays)", n);
+        if (n != 9 || seen != 9) {
+            host_log("REPLAY_STORE FAIL: %d filed replays listed (want 9; training sessions are not replays)", n);
             ok = 0;
         }
     }
@@ -612,6 +699,7 @@ int replay_store_run_check_cli(void) {
         return 1;
     }
     host_log("REPLAY_STORE PASS (one set for matches minutes apart, either side; a new set after the gap; a copy "
-             "removed; a server id kept; unsafe names made safe; loose files filed; training left alone)");
+             "removed; a server id kept; unsafe names made safe; names in UTF-8 on disk; loose files filed; training left "
+             "alone)");
     return 0;
 }
