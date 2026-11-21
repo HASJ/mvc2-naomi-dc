@@ -137,7 +137,13 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   canonical boot into training at its select, Dreamcast); leaving training saves the session and starts the game
   normally to the mode menu.
   The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `left`, `right`, `up`, `down`, `enter`,
-  `prev`, `next`, `take1`, `take2`, `takereset`);
+  `prev`, `next`, `take1`, `take2`, `takereset`, `copy`, `train`);
+- save slots are kept from one training session to the next. Loading a slot saved in an earlier session writes the
+  current session and records a **derived session** from the slot's point: its file names the source session, the
+  frame, the events applied there and the state's hash, and `--session-verify` and `--play-session` run the source
+  to that point first (chains up to 16). In session playback, Insert copies the frame shown into the selected slot
+  and Home leaves for live training at that slot; Home during a takeover keeps the takeover as live training, from
+  where it began. A slot saved while nothing was recorded is refused in a recording ("NOT RECORDED");
 - a local versus match (Dreamcast, VS MODE from the game's menu) is recorded to `replays/local_<date_time>.mvc2r`,
   one file per match. At the session's first versus select the port boots canonically into the same select once (a
   short pause) and keeps that state; each later match starts from it with no boot. The options (round time, speed,

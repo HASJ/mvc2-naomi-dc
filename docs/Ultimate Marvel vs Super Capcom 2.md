@@ -145,7 +145,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Position reset, instant: reset + `4`/`6` puts the dummy's back to that wall with the player close in front, `2` the center; holding the reset button swaps them; reset alone repeats the last one; the background music plays on through a reset
   - [x] Pad position reset: Start + `4`/`6`/`2`, no repeat; Start alone still pauses, on release
   - [x] 16 slots
-  - [] Load a save state from any replay frame (moved to session recording: replays run on a patch DLL)
+  - [x] Load a save state from any replay frame (moved to session recording: replays run on a patch DLL): Insert in session playback copies the frame, Home trains from it; versus replays are not training, so they are not sources
 - [/] Session recording
   - [x] Stage 1: a `--training` session is recorded (inputs, save, load and reset events, checksums) and re-simulates exactly in headless runs; the real renderer and audio path still needs the author's check: [plan](superpowers/plans/2026-11-20-v0.6-session-recording.md)
   - [x] Every training session is recorded, with chapter marks about every minute when both point characters are idle (also on every load and reset)
@@ -154,7 +154,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Playback: `--play-session FILE` opens a session with a list of its chapters and notes to jump to (Up/Down, Enter, PageUp/PageDown), pause, frame step and one-second seeks; a session that does not re-simulate is refused
   - [x] Takeover in a played session (F5/F6 take P1/P2, F7 back to where it began), like the replay session's
   - [x] `--training` and training entered from the game's own menu are both recorded (changed 2026-11-21)
-  - [] Derived sessions: a slot loaded from outside the session starts a new session that records its source
+  - [x] Derived sessions: a slot loaded from outside the session starts a new session that records its source; slots are kept across sessions, and a takeover in playback can be kept as live training (Home)
 - [/] Replays
   - [x] Dated, and grouped into sets in the replay list (the same two players, less than 30 minutes between matches)
   - [x] A chapter at each match's start and a subchapter at each KO, recorded in the file
