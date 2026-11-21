@@ -509,7 +509,8 @@ int patch_dll_activate(const char* patch_id) {
     }
     {
         mvc2_patch_abi_fn abi_fn = (mvc2_patch_abi_fn)(void*)GetProcAddress(hm, "mvc2_patch_abi");
-        if (abi_fn == NULL || abi_fn() < 2) {
+        int abi = abi_fn != NULL ? abi_fn() : 0;
+        if (abi < 2) {
             static HOST_PROGRAM legacy_prog;
             legacy_prog.main = prog->main;
             legacy_prog.reloc = prog->reloc;
@@ -517,6 +518,16 @@ int patch_dll_activate(const char* patch_id) {
             legacy_prog.match = prog->match;
             legacy_prog.training = NULL;
             prog = &legacy_prog;
+        } else if (abi < 3 && prog->training != NULL) {
+            /* a bridge built before the settings calls ends before them: the host's copy has them NULL, so nothing
+               reads past the patch's struct */
+            static HOST_PROGRAM abi2_prog;
+            static MVC2_TRAINING_API abi2_training;
+            memset(&abi2_training, 0, sizeof abi2_training);
+            memcpy(&abi2_training, prog->training, offsetof(MVC2_TRAINING_API, get_settings));
+            abi2_prog = *prog;
+            abi2_prog.training = &abi2_training;
+            prog = &abi2_prog;
         }
     }
     active_hmod = hm;

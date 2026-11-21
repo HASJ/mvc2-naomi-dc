@@ -201,7 +201,7 @@ def main():
         "}",
         "",
         "__declspec(dllexport) int mvc2_patch_abi(void) {",
-        "    return 2;",
+        "    return 3;      /* 2: the training bridge; 3: its get_settings and set_settings */",
         "}",
         "",
         '__asm__(".text\\n"',
