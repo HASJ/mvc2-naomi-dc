@@ -19,6 +19,7 @@
 #include "net_transport.h"
 #include "patch_dll.h"
 #include "replay.h"
+#include "replay_store.h"
 #include "playback_marks.h"
 #include "menu_sdl.h"
 #include "input_sdl.h"
@@ -561,6 +562,8 @@ static void enter_ranked_queue(void) {
     show_toast("RANKED QUEUE STARTED - PRACTICE IN TRAINING!");
 }
 
+static void start_verified_patch_download_or_open(void);
+
 static void open_or_fetch_replay(const REPLAY_ITEM* it) {
     char dir[512], out_path[512];
     if (!it) return;
@@ -574,7 +577,22 @@ static void open_or_fetch_replay(const REPLAY_ITEM* it) {
         }
         return;
     }
-    snprintf(dir, sizeof dir, "%s", host_config_path("replays"));
+    if (replay_store_find_id(it->replay_id, out_path, sizeof out_path)) {
+        MVC2R_FILE rf;      /* downloaded before: filed in its set's folder */
+        mvc2r_init(&rf);
+        if (mvc2r_load_info(&rf, out_path)) {
+            snprintf(ui.pending_rep_path, sizeof ui.pending_rep_path, "%s", out_path);
+            snprintf(ui.pending_rep_patch, sizeof ui.pending_rep_patch, "%s", rf.hdr.patch_id);
+            mvc2r_free(&rf);
+            ui.pending_dl_active = 1;
+            ui.patch_dl_mask = 0;
+            ui.patch_dl_err = 0;
+            start_verified_patch_download_or_open();
+            return;
+        }
+        mvc2r_free(&rf);
+    }
+    snprintf(dir, sizeof dir, "%s", replay_store_root());
     ensure_dir_exists(dir);
     snprintf(out_path, sizeof out_path, "%s/%s.mvc2r", dir, it->replay_id);
     snprintf(ui.pending_rep_path, sizeof ui.pending_rep_path, "%s", out_path);
@@ -936,6 +954,8 @@ static void handle_http_response(const HTTP_EVENT* ev) {
         if (mvc2r_load(&rf, ui.pending_rep_path)) {
             snprintf(ui.pending_rep_patch, sizeof ui.pending_rep_patch, "%s", rf.hdr.patch_id);
             mvc2r_free(&rf);
+            /* kept in its set's folder, under the server's id */
+            replay_store_file(ui.pending_rep_path, ui.pending_rep_path, sizeof ui.pending_rep_path);
             start_verified_patch_download_or_open();
         } else {
             mvc2r_free(&rf);
