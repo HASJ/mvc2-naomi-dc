@@ -33,6 +33,10 @@ typedef struct MVC2_MATCH_INFO {
        the game's task (1 the menus, 2 a game: its select and fights) */
     unsigned char has_carry;
     unsigned char task_no;
+    unsigned char task_step;    /* the task's step: in the attract (task 1), 7 is the title that START leaves and 8
+                                   the memory card's screen at start-up */
+    unsigned char scene_no;     /* the step's scene: on the card screen 3 offers to make a file, 4 (card full) and 5
+                                   (no card) only go on without saving */
 } MVC2_MATCH_INFO;
 
 /* the state a local versus match carries in from the one before it, which a canonical start would lose: the options

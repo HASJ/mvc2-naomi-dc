@@ -1507,6 +1507,8 @@ static void dc_match_get_info( MVC2_MATCH_INFO *out )
 	out->has_home_mode = 1 ;
 	out->has_carry = 1 ;
 	out->task_no = ( unsigned char )Sys->task_no ;
+	out->task_step = ( unsigned char )Sys->task_step ;
+	out->scene_no = ( unsigned char )Sys->scene_no ;
 	out->winner_side = ( signed char )vs_sys_work.winner_id ;
 	/* the Dreamcast's game task: scene 1 is the character select, scene 2 the fight (routine_0 3 while it is fought) */
 	out->in_select = ( unsigned char )( Sys->task_no == 2 && Sys->scene_no == 1 ) ;
