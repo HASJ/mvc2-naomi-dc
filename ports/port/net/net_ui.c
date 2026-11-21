@@ -112,6 +112,7 @@ typedef struct REPLAY_ITEM {
     int p2_rating;
     int winner_side;
     int duration_frames;
+    int lead_frames;            /* local replays: before the first fight, not shown (the list counts from the fight) */
     uint8_t p1_c[3];
     uint8_t p2_c[3];
     uint8_t p1_a[3];
@@ -450,7 +451,8 @@ static void scan_local_replays(void) {
                 it->p1_rating = rf.hdr.p1_rating;
                 it->p2_rating = rf.hdr.p2_rating;
                 it->winner_side = rf.hdr.winner_side;
-                it->duration_frames = (int)(rf.hdr.duration_frames - mvc2r_fight_start(&rf));  /* from the fight */
+                it->duration_frames = (int)rf.hdr.duration_frames;    /* the whole file: the sets' gaps use it */
+                it->lead_frames = (int)mvc2r_fight_start(&rf);
                 for (int s = 0; s < 3; s++) {
                     it->p1_c[s] = rf.hdr.teams[0][s].char_id;
                     it->p2_c[s] = rf.hdr.teams[1][s].char_id;
@@ -1828,7 +1830,7 @@ void net_ui_draw_overlay(uint32_t* frame, int w, int h) {
                      it->winner_side == 0 ? "W" : " ",
                      fighter_code(it->p1_c[0]), fighter_code(it->p1_c[1]), fighter_code(it->p1_c[2]), it->p1_name,
                      fighter_code(it->p2_c[0]), fighter_code(it->p2_c[1]), fighter_code(it->p2_c[2]), it->p2_name,
-                     it->duration_frames);
+                     it->duration_frames - it->lead_frames);
             draw_str(frame, w, h, 28, 212 + i * 16, line, (ui.row == 7 && i == 0) ? C_YELLOW : C_WHITE);
         }
     }
