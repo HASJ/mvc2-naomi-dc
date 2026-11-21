@@ -1228,6 +1228,12 @@ int main(int argc, char** argv) {
         shutdown_front();
         return test_rc;
     }
+    if (cli_has_flag("text-check")) {
+        int test_rc = menu_text_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
     if (cli_has_flag("replay-store-check")) {
         int test_rc = replay_store_run_check_cli();
         uri_ipc_listen_stop();

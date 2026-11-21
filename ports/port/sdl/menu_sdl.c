@@ -11,6 +11,7 @@
 #include "rd.h"
 #include "input_sdl.h"
 #include "menu_sdl.h"
+#include "utf8.h"
 
 /* 5 by 7: rows from the top, bit 4 the left column */
 static const struct {
@@ -101,6 +102,15 @@ void menu_text(uint32_t* buf, int w, int h, int x, int y, const char* s, uint32_
     for (; *s != 0; s++, x += 6 * scale) {
         draw_char(x, y, *s, color, scale);
     }
+}
+
+/* --text-check: UTF-8 reading and cutting */
+int menu_text_run_check_cli(void) {
+    if (utf8_run_check() != 0) {
+        return 1;
+    }
+    host_log("TEXT_CHECK PASS (UTF-8 read strictly, cut between characters)");
+    return 0;
 }
 
 static const char* const labels[ACTIONS] = {

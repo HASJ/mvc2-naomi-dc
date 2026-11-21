@@ -15,6 +15,7 @@
 #include "replay.h"
 #include "ed25519_verify.h"
 #include "naomi_host.h"
+#include "utf8.h"
 
 #define NAME_MAX_CHARS 24      /* characters, not bytes */
 #define FOLDER_NAME_CAP (NAME_MAX_CHARS * 4 + 2)
@@ -107,39 +108,6 @@ static void stamp_of(const MVC2R_HEADER* h, const char* path, char out[32]) {
     }
 }
 
-/* the length of the UTF-8 character at s (n bytes there), 0 if it is not well formed, or -1 if it is cut short */
-static int utf8_char_len(const unsigned char* s, size_t n) {
-    unsigned cp;
-    int len, i;
-    if (s[0] < 0x80) {
-        return 1;
-    } else if (s[0] >= 0xC2 && s[0] <= 0xDF) {
-        len = 2;
-        cp = s[0] & 0x1Fu;
-    } else if (s[0] >= 0xE0 && s[0] <= 0xEF) {
-        len = 3;
-        cp = s[0] & 0x0Fu;
-    } else if (s[0] >= 0xF0 && s[0] <= 0xF4) {
-        len = 4;
-        cp = s[0] & 0x07u;
-    } else {
-        return 0;
-    }
-    for (i = 1; i < len; i++) {
-        if ((size_t)i >= n) {
-            return -1;
-        }
-        if ((s[i] & 0xC0) != 0x80) {
-            return 0;
-        }
-        cp = (cp << 6) | (s[i] & 0x3Fu);
-    }
-    if ((len == 3 && cp < 0x800) || (len == 4 && (cp < 0x10000 || cp > 0x10FFFF)) || (cp >= 0xD800 && cp <= 0xDFFF)) {
-        return 0;
-    }
-    return len;
-}
-
 /* a name Windows takes as a folder name: UTF-8 (the process's code page), at most NAME_MAX_CHARS characters, cut
    between characters; bytes that are not UTF-8 and the characters Windows refuses become '_' */
 static void folder_name(const char* name, size_t name_cap, const char* id, size_t id_cap, int side,
@@ -158,7 +126,7 @@ static void folder_name(const char* name, size_t name_cap, const char* id, size_
         i++;
     }
     while (i < len && chars < NAME_MAX_CHARS) {
-        int cl = utf8_char_len(src + i, len - i);
+        int cl = utf8_char_len((const char*)src + i, len - i);
         if (cl < 0) {
             break;      /* the header's field cut a character: drop it */
         }
