@@ -389,23 +389,23 @@
     },
     {
       "id": "training-dummy-abi5-bridge",
-      "text": "ABI 5 training bridge (mvc2_patch_abi=5 in ports/port/tools/gen_patch_api.py, abi<5 backward compat in ports/port/sys/patch_dll.c) extends MVC2_TRAINING_API (ports/port/include/mvc2_training_api.h, src/dc/training_api.c) with set_dummy_bypass(int) -> tr_dummy_bypass_host, get_dummy_info(MVC2_TR_DUMMY_INFO*) exposing per-slot incoming/can_pushblock/can_air_tech/can_ground_tech/guard_timer/down_timer/anim_remain/stun_remain, and set_char_state/get_char_state for 10 MVC2_CS_* states (Ruby Heart buff, Sentinel unfly, Rogue buff, Strider Ouroboros, Wolverine charge, Juggernaut powerup, Silver Samurai install, Zangief mech, Colossus armor, Spiral install). Native training overrides in src/pl_sw.c (pl_sw_copy), src/pl_dmg.c (dummy_guard_ck / auto_guard_timer), and src/pl_com.c check !tr_dummy_bypass_host under #if defined(HOST_PORT) && defined(TARGET_DC).",
+      "text": "Training bridge ABI 5 and 6 (mvc2_patch_abi() returns 6 in ports/port/tools/gen_patch_api.py; abi<5 backward compat in ports/port/sys/patch_dll.c) extends MVC2_TRAINING_API (ports/port/include/mvc2_training_api.h, src/dc/training_api.c). ABI 5: set_dummy_bypass(int) -> tr_dummy_bypass_host, get_dummy_info(MVC2_TR_DUMMY_INFO*) exposing per-slot incoming/can_pushblock/can_air_tech/can_ground_tech/guard_timer/down_timer/anim_remain/stun_remain, and set_char_state/get_char_state for 10 MVC2_CS_* states (Ruby Heart buff, Sentinel unfly, Rogue buff, Strider Ouroboros, Wolverine charge, Juggernaut powerup, Silver Samurai install, Zangief mech, Colossus armor, Spiral install). ABI 6: set_turbo_bypass(int) -> tr_turbo_bypass_host (used by the movelist measurement). Native training overrides in src/pl_sw.c (pl_sw_copy), src/pl_dmg.c (dummy_guard_ck / auto_guard_timer), and src/pl_com.c check !tr_dummy_bypass_host under #if defined(HOST_PORT) && defined(TARGET_DC).",
       "sources": [
         {
           "path": "ports/port/include/mvc2_training_api.h",
-          "sha256": "60f57d4b2871b0ab0f637284a3bad781db70e1150904c4d4676cb41e3cee384d"
+          "sha256": "d40832d4462f24c36a881ad797da5837cf9a72d522ae9cfda0f80838efede6f6"
         },
         {
           "path": "src/dc/training_api.c",
-          "sha256": "56c7893c9d0d5e358581dd7cc151d4b30d56ad8c8c00fea376266d4e2350cfd3"
+          "sha256": "c2bd49c034e9a5c5cc42a1037042d3caa9b118392a11b3cdf212be1d8df72539"
         },
         {
           "path": "ports/port/tools/gen_patch_api.py",
-          "sha256": "4d45fa73832b64e7f8e9caf1dd15cbbb1d637d42ff828f919e032701ca213308"
+          "sha256": "ddb2a14687965748576391dc9ec595047fa18c69d538f8f7790c887a329f9a96"
         },
         {
           "path": "ports/port/sys/patch_dll.c",
-          "sha256": "03b39f0e2421afdb02fa210350fbee200b78d9b89e220bdeaf45cc6f47c94bd7"
+          "sha256": "aed56d1f4b41a6c9a24e491359ced53bbd94442b9f405fbdf5a65aa6e8779eba"
         },
         {
           "path": "src/pl_sw.c",
@@ -420,7 +420,7 @@
           "sha256": "18da98e65da1d41c46cb260f8e3b353a2c621076cd20dd2293d2ddb1b8b27888"
         }
       ],
-      "verified_at": "2026-11-22T05:10:38Z"
+      "verified_at": "2026-11-22T12:00:41Z"
     },
     {
       "id": "training-dummy-controller",
@@ -483,6 +483,98 @@
         }
       ],
       "verified_at": "2026-11-22T05:10:39Z"
+    },
+    {
+      "id": "movelist-generator",
+      "text": "tools/gen_movelists.py builds the 59 movelist pages from the move editor's data (frame_data.py) plus tools/move_editor/move_overrides/char_XX.json, and writes ports/port/dist/movelists/char_XX.ml (tab-separated CHAR/ASSIST/TRAIT/MOVE/NOTE records; MOVE columns name,input,startup,active,recovery,hit,block,src C|M,props), docs/movelists/*.txt + INDEX, tools/movelist_measure_jobs.txt and docs/movelists/mismatches.md/json. It merges tools/movelist_measured.txt automatically (measured wins, marked M; computed is C). --check verifies all outputs (PASS 59). cmake --install copies the .ml files to build-dist/movelists/. Override keys: full_page, traits, assists.<slot>, command_normals, throw_names, notes, and per move moves.<sp_key>.{name,properties,measure.<v|*>.{input,distance,setup,non_attack,attack},followups}. An explicit measure with distance/setup/attack un-skips a row that has no static timing (and sets its guard to auto). Specials are derived from the com_* arrays, so variants reached by one command (Ken/Gambit air versions) get no row of their own. A hitbox counts only when atck_box2 > 0 (src/hit.c:91). Moves are skipped (not measured) when they need Rogue's Power Drain, hold a direction on a wall (Strider Wall Climb) or are air throws.",
+      "sources": [
+        {
+          "path": "tools/gen_movelists.py",
+          "sha256": "db4759e60792a17d45599036660400026c376723b193df287340cb63cdce6934"
+        },
+        {
+          "path": "tools/move_editor/frame_data.py",
+          "sha256": "61db290d17f26d4f879d19c4055a24f2aa9f304fd7797e53c4dd5cc057fcf2e7"
+        },
+        {
+          "path": "tools/move_editor/move_overrides/char_05.json",
+          "sha256": "f2f62da1a0328adb49d16d4971cb35dc9f01b16273d95fb922ed49766cd34f5c"
+        },
+        {
+          "path": "ports/CMakeLists.txt",
+          "sha256": "325d2f16278f531cd4d04cef75c23d8a0fddb36a9e130f277470b696d8b2c1dd"
+        }
+      ],
+      "verified_at": "2026-11-22T12:00:40Z"
+    },
+    {
+      "id": "movelist-measure-harness",
+      "text": "Headless frame-data measurement: python tools/measure_movelists.py --all|--chars 00,05 [--batch N] runs mvc2dc.exe --measure-movelist=<jobs> --measure-out=<out> from ports/build-dist (no window focus, results only in the out file and mvc2.log; the exit code is always 0) and merges RES rows into tools/movelist_measured.txt. Job: JOB move_id sec input guard setup. Setup tokens: close, mid, left, air:N, charge_back:50, charge_down:50, gauge:3, non_attack, skip, pre:<input>|<wait> (enter a stance first, e.g. Strider Kabe Hari Tsuki). Input tokens: [2]8+LP (charge), [LP] (hold), w:N (idle N frames mid-input, needed for Skull Diver and Cajun Escape), air 214+LK. Statuses OK/SKIP/NO_ATTACK/TIMEOUT/UNSELECTABLE; notes keep_st/keep_act/keep_rec (a bad measurement keeps the static value), non_attack, whiffed, input_not_accepted. Charge commands use com_tame_ck, so a back-charge move needs forward alone in the lever step. ABI 6 set_turbo_bypass (tr_turbo_bypass_host, cleared outside a training fight) stops the speed catch-up ticks so one displayed frame is one tick. The Abyss forms 18/19/1a are UNSELECTABLE. Last full run: 1522 OK, 161 SKIP, 19 NO_ATTACK, 3 TIMEOUT over the 56 playable characters; those 22 stay computed.",
+      "sources": [
+        {
+          "path": "ports/port/training/training_measure.c",
+          "sha256": "da17b09d0ba8d76e0823e2b4dea6e6c41a391b81bf968a1e7a29d1d66284ba95"
+        },
+        {
+          "path": "tools/measure_movelists.py",
+          "sha256": "f17695281ad0648822a4cd5f60993662c164f40ee1675db70031c202acc35e92"
+        },
+        {
+          "path": "src/dc/training_api.c",
+          "sha256": "c2bd49c034e9a5c5cc42a1037042d3caa9b118392a11b3cdf212be1d8df72539"
+        },
+        {
+          "path": "ports/port/include/mvc2_training_api.h",
+          "sha256": "d40832d4462f24c36a881ad797da5837cf9a72d522ae9cfda0f80838efede6f6"
+        }
+      ],
+      "verified_at": "2026-11-22T12:00:40Z"
+    },
+    {
+      "id": "movelist-overlay",
+      "text": "In-training movelist overlay (ports/port/training/training_movelist.c): Ctrl+5 or Ctrl+M (also F1 -> TRAINING DISPLAYS > MOVELIST) toggles it, only in a live training fight (ml_allowed: not netplay, session playback or replay). Up/Down scroll, PageUp/PageDown page, Left/Right tabs ALL/NORMALS/SPECIALS/HYPERS/INFO, Esc closes; main_sdl.c gives it the arrow keys while it is open. It follows the P1 point character, loads movelists/char_XX.ml beside the exe, and never writes mvc2.cfg. Page text buffers: ML_TEXT 256 for traits and notes (160 clipped Strider's 172-char trait), ML_LINE 120 per drawn row after row_wrapped wraps by pixel width (menu_text_fit). --movelist-check is the self-test (it also fails if a trait or note fills its buffer).",
+      "sources": [
+        {
+          "path": "ports/port/training/training_movelist.c",
+          "sha256": "c645b921fbb4768bb77b9f5c226689aee3002420134fc4d4c2f1a462e83240d2"
+        },
+        {
+          "path": "ports/port/sdl/menu_sdl.c",
+          "sha256": "4a02d75542fe7a1b047b59d7c24c3a5a6903d5a1a35e75f10cf83ddc22940a31"
+        },
+        {
+          "path": "ports/port/sdl/main_sdl.c",
+          "sha256": "cfbfea8130f34ccd6cab7f6b5071441ceec50ac03621698561b9480d388e9317"
+        },
+        {
+          "path": "ports/CMakeLists.txt",
+          "sha256": "325d2f16278f531cd4d04cef75c23d8a0fddb36a9e130f277470b696d8b2c1dd"
+        }
+      ],
+      "verified_at": "2026-11-22T12:00:40Z"
+    },
+    {
+      "id": "training-fixes-hitbox-rnd",
+      "text": "Two fixes behind the movelist work. (1) Active hitboxes: src/hit.c:91 treats atck_box2 as a second attack box only when atck_box2 > 0; the move editor timeline (frame_data.py) and the training API snapshot (training_api.c) use the same rule (commits 48cada0, b894461). (2) rnd_set() in src/o_sub1.c no longer lands on Rnd() fixed points: Rnd() has 86 length-1 fixed points (0x0000..0x0055, including seed 1 used by canonical training/replay boots) and short cycles, so it re-inits to 0x01c3 and steps a seed-derived 0..1023 times to stay on the 43,534-state main cycle (this fixed Magnetic Tempest in training).",
+      "sources": [
+        {
+          "path": "src/hit.c",
+          "sha256": "f9411bdf404d808e312510f52bd8f6616401d1a78e0db4e4e60db7a7334fcb23"
+        },
+        {
+          "path": "src/o_sub1.c",
+          "sha256": "cf37bb997637c99228e86f8401ca3f6032074cbf26e256745f5d6f933f205dc8"
+        },
+        {
+          "path": "tools/move_editor/frame_data.py",
+          "sha256": "61db290d17f26d4f879d19c4055a24f2aa9f304fd7797e53c4dd5cc057fcf2e7"
+        },
+        {
+          "path": "src/dc/training_api.c",
+          "sha256": "c2bd49c034e9a5c5cc42a1037042d3caa9b118392a11b3cdf212be1d8df72539"
+        }
+      ],
+      "verified_at": "2026-11-22T12:00:40Z"
     }
   ]
 }

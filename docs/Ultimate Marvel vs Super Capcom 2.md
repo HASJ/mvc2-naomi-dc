@@ -221,10 +221,11 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [x] Extra buttons, stage 1 (port controls screen): [2026-11-20-v0.6-extra-buttons.md](superpowers/plans/2026-11-20-v0.6-extra-buttons.md)
   - [x] L1, R1, L2, R2, L3, R3 and Select on a pad, and 7 matching keys, each assigned one action
   - [x] Actions: LP, LK, HP, HK, A1, A2, Up+A1, Down+A1, Up+A2, Down+A2, Dash, Superjump, the two-button shortcuts (LP+HP, LK+HK, LP+LK, HP+HK, A1+A2) and taunt
-- [] Character movelists
-  - [] Generated from the move editor's move catalog for every character
-  - [] Frame data in the move list: computed from the character data first, then measured in-game, with a list of moves where the two disagree
-  - [] Full pages for Ken, Akuma, Ryu, Strider, Bison, Nash, Captain Commando, Cable, Magneto, Rogue, Cyclops and Gambit
+- [x] Character movelists (Ctrl+5 or Ctrl+M in a training fight, or `F1 -> TRAINING DISPLAYS >` -> `MOVELIST`): [2026-11-22-v0.6-movelists.md](superpowers/plans/2026-11-22-v0.6-movelists.md)
+  - [x] Generated from the move editor's move catalog for every character: 59 `movelists/char_XX.ml` pages, with `docs/movelists/*.txt` copies, by `tools/gen_movelists.py`
+  - [x] Frame data in the move list: computed from the character data first, then measured in-game (`tools/measure_movelists.py`), with a list of moves where the two disagree (`docs/movelists/mismatches.md`)
+    - Measured: 1522 of 1705 rows on the 56 playable characters; 22 moves the harness cannot measure keep their computed timing, marked `[C]`
+  - [x] Full pages for Ken, Akuma, Ryu, Strider, Bison, Nash (Charlie), Captain Commando, Cable, Magneto, Rogue, Cyclops and Gambit: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 

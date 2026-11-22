@@ -50,7 +50,7 @@ typedef struct MlAssist {
     char props[112];
 } MlAssist;
 
-#define ML_TEXT 160
+#define ML_TEXT 256
 
 typedef struct MlPage {
     int id;
@@ -885,6 +885,19 @@ int training_movelist_run_check_cli(void) {
         }
         if (pg->n_notes > max_notes) {
             max_notes = pg->n_notes;
+        }
+        {
+            int t;
+            for (t = 0; t < pg->n_traits; t++) {
+                if (strlen(pg->traits[t]) >= ML_TEXT - 1) {
+                    return ck_fail("clip", "a trait fills its buffer, so it may have been cut short");
+                }
+            }
+            for (t = 0; t < pg->n_notes; t++) {
+                if (strlen(pg->notes[t]) >= ML_TEXT - 1) {
+                    return ck_fail("clip", "a note fills its buffer, so it may have been cut short");
+                }
+            }
         }
     }
     if (ml_get(0)->n_moves < 10 || strcmp(ml_get(0)->name, "Ryu") != 0 || ml_get(0)->n_assists != 3 ||
