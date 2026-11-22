@@ -276,16 +276,42 @@ def load_char_binary(repo_root: Path, char_id: int, disc_dir: Optional[Path] = N
 
 
 def _from_source(repo_root: Path, char_id: int) -> PlDatCharData:
-    cd = c_data.load_character(repo_root, char_id)
+    return from_char_data(char_id, c_data.load_character(repo_root, char_id))
+
+
+def from_char_data(char_id: int, cd: c_data.CharSourceData) -> PlDatCharData:
+    """Frame-data view of an in-memory `c_data.CharSourceData` (the editor's data, edits included).
+
+    The frame boxes and hit rows are shared with `cd`, not copied, so a later edit shows in the view."""
     anims: Dict[Tuple[int, int], List[CGFrame]] = {}
     group_tables: Dict[int, List[int]] = {}
+    # a sequence without END_OF_DATA runs into the next sequence of the C file, up to the next one a group table
+    # points at (as `_read_frames` does with `limit` in the binary)
+    seq_order = [n for kind, n in cd.decl_order if kind == "seq"]
+    seq_pos = {n: i for i, n in enumerate(seq_order)}
+    referenced = {s for t in cd.char_tbl if t in cd.group_tables for s in cd.group_tables[t] if s != "0"}
+
+    def run(ssym: str) -> List[CGFrame]:
+        out: List[CGFrame] = []
+        i = seq_pos.get(ssym)
+        cur = ssym
+        while True:
+            for fr in cd.sequences[cur].frames():
+                out.append(fr)
+                if fr.end & 0x80:
+                    return out
+            i = None if i is None else i + 1
+            if i is None or i >= len(seq_order) or seq_order[i] in referenced or seq_order[i] not in cd.sequences:
+                return out
+            cur = seq_order[i]
+
     for g, tsym in enumerate(cd.char_tbl):
         if tsym == "0" or tsym not in cd.group_tables:
             continue
         group_tables[g] = [0] * len(cd.group_tables[tsym])
         for a, ssym in enumerate(cd.group_tables[tsym]):
             if ssym != "0" and ssym in cd.sequences:
-                frames = cd.sequences[ssym].frames()
+                frames = run(ssym)
                 if frames:
                     anims[(g, a)] = frames
     return PlDatCharData(

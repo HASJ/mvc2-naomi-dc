@@ -114,6 +114,11 @@ class Row:
     measured_note: str = ""
     non_attack: bool = False  # a move with no hitbox (a warp, a buff): measured as the time until P1 can act again
     child: bool = False  # a follow-up of a stance move, listed right under it with an indented name
+    # what the timing was computed from, for the move editor (it re-runs the timing on edited data, see `refill`)
+    states: List[Tuple[int, int, bool]] = field(default_factory=list)  # (group, anim, played by an effect object)
+    atck_no: Optional[int] = None  # the hit row the damage and advantage come from
+    unused: bool = False  # the override file marks the move "skip": the game never starts it
+    recipe: Dict[str, object] = field(default_factory=dict)  # kind, air, extra props, defence flags, ... (see `refill`)
 
     def values(self) -> Dict[str, str]:
         return {"st": self.st, "act": self.act, "rec": self.rec, "hit": self.hit, "blk": self.blk}
@@ -194,6 +199,8 @@ def fill_timing(
     extra_props: Sequence[str] = (),
     invuln: bool = True,
 ) -> None:
+    row.states = [(g, a, bool(e)) for g, a, e in states]
+    row.atck_no = atck_no
     hit = data.hit(atck_no) if atck_no is not None else None
     timing = fd.compute_move_timing(data, states, has_hit=hit is not None)
     props: List[str] = []
@@ -391,6 +398,7 @@ def build_normals(data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rul
                 bounce_rules,
                 (extra.get(_normalize_key(inp)) or {}).get("properties", []),
             )
+            row.recipe = {"kind": "norm", "air": air, "extra": list((extra.get(_normalize_key(inp)) or {}).get("properties", []))}
             row.setup = setup_for("", air, False)
             if row.src == "-":
                 # a placeholder animation (no hit, no timing): its empty hurtboxes are not an invulnerability
@@ -429,6 +437,7 @@ def build_command_normals(
             row, data, [(cn.group, cn.anim, False)], cn.atck_no, air, ref_damage, bounce_rules,
             (extra.get(_normalize_key(cn.command)) or {}).get("properties", []),
         )
+        row.recipe = {"kind": "cmd", "air": air, "extra": list((extra.get(_normalize_key(cn.command)) or {}).get("properties", []))}
         row.setup = setup_for(cn.command, air, False, "close")
         if row.src == "-":
             row.setup = "skip"
@@ -445,6 +454,7 @@ def build_command_normals(
         row.measure_input = meas.get("input") or _measure_command(cn.get("command", ""))
         air = str(cn.get("command", "")).startswith("j.")
         fill_timing(row, data, [(g, a, False)], atck, air, ref_damage, bounce_rules, cn.get("properties", []))
+        row.recipe = {"kind": "cmd", "air": air, "extra": list(cn.get("properties", []))}
         row.setup = meas.get("setup") or setup_for(cn.get("command", ""), air, False, meas.get("distance", "close"))
         if row.src == "-":
             if meas.get("distance") or meas.get("setup"):
@@ -463,6 +473,7 @@ def build_throw_rows(throws: Sequence[fd.ExtraThrow], names: Optional[Dict[str, 
         row.setup = "skip"
         row.measure_input = _measure_command(t.command)
         row.computed = row.values()
+        row.recipe = {"kind": "throw"}
         rows.append(row)
     return rows
 
@@ -477,6 +488,7 @@ def build_combo_rows(
         g, a, atck = c.last
         row = Row("CMD", f"{title} ({len(c.steps) + 1} hits)", c.notation, move_id=_cmd_id("combo_", c.notation))
         fill_timing(row, data, [(g, a, False)], atck, False, ref_damage, bounce_rules, ["Chain"])
+        row.recipe = {"kind": "combo", "air": False, "extra": ["Chain"]}
         row.setup = "skip"
         row.notes.append(f"{c.notation}: the timing is the last hit's (the whole route is not measured)")
         n = seen.get(row.move_id, 0)
@@ -514,6 +526,16 @@ def build_followups(
             states.append((g, a, False))
         atck = int(str(fu["atck_no"]), 0) if fu.get("atck_no") not in (None, "") else None
         fill_timing(row, data, states, atck, bool(fu.get("air")), ref_damage, bounce_rules, fu.get("properties", []))
+        row.recipe = {
+            "kind": "followup",
+            "air": bool(fu.get("air")),
+            "extra": list(fu.get("properties", [])),
+            "non_attack_ov": bool(fu.get("non_attack")),
+            "key": parent.recipe.get("key", ""),
+            "vkey": parent.recipe.get("vkey", ""),
+            "parent": parent.move_id,
+        }
+        row.unused = bool(fu.get("skip"))
         meas = fu.get("measure") or {}
         row.measure_input = meas.get("input") or ""
         row.setup = meas.get("setup") or "left"
@@ -580,7 +602,19 @@ def build_moves(
             if label:
                 row.props = [p for p in row.props if not p.startswith("Dur:")] + [label]
             row.measured_note = ""
-            for flag in next((defence[t] for t in m.sp_types if t in defence), []):
+            flags = next((defence[t] for t in m.sp_types if t in defence), [])
+            row.recipe = {
+                "kind": "hyper" if hyper else "spec",
+                "key": m.key,
+                "vkey": vkey,
+                "air": air,
+                "extra": list(extra_props),
+                "attack_ov": bool(ov.get("attack")),
+                "non_attack_ov": bool(mo.get("non_attack") or ov.get("non_attack")),
+                "dur": label,
+                "defence": list(flags),
+            }
+            for flag in flags:
                 prop = code_defence_prop(flag, row.props)
                 if prop and prop not in row.props:
                     row.props.append(prop)
@@ -593,6 +627,7 @@ def build_moves(
                 force_non_attack(row)
             if mo.get("skip"):
                 # a move whose command is never checked (the same input starts another move): listed, never measured
+                row.unused = True
                 row.setup = "skip"
                 row.guard = "none"
                 row._forced = False  # type: ignore[attr-defined]
@@ -629,6 +664,45 @@ def build_moves(
         if mo.get("followups") and chosen:
             rows += build_followups(data, chosen[-1], mo["followups"], ref_damage, bounce_rules)
     return rows
+
+
+def refill(row: Row, data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rules: Sequence) -> Row:
+    """A fresh copy of `row` with its timing computed again from `data` (the move editor's live readout).
+
+    Replays `fill_timing` and the steps the builders apply after it (a placeholder normal drops `Invuln`, a special
+    takes its `Dur:` and code-level defence, an override can force "no hitbox"), from `row.states`, `row.atck_no`
+    and `row.recipe`. For unchanged data the values and properties equal the page row's. A throw has no timing."""
+    r = row.recipe
+    kind = r.get("kind")
+    new = Row(
+        row.sec, row.name, row.input, move_id=row.move_id, measure_input=row.measure_input, guard=row.guard,
+        setup=row.setup, child=row.child, unused=row.unused, recipe=r,
+    )
+    if kind in (None, "throw"):
+        new.st, new.act, new.rec, new.hit, new.blk, new.src = row.st, row.act, row.rec, row.hit, row.blk, row.src
+        new.props, new.states, new.atck_no, new.computed = list(row.props), list(row.states), row.atck_no, row.values()
+        return new
+    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or ())  # type: ignore[arg-type]
+    if kind == "norm":
+        if new.src == "-":
+            new.props = [p for p in new.props if not p.startswith("Invuln")]
+            new.computed = new.values()
+    elif kind in ("spec", "hyper"):
+        if r.get("attack_ov") and new.non_attack:
+            new.non_attack = False
+            new.src = "-"
+            new.rec = "-"
+            new.computed = new.values()
+        label = str(r.get("dur") or "")
+        if label:
+            new.props = [p for p in new.props if not p.startswith("Dur:")] + [label]
+        for flag in r.get("defence") or []:  # type: ignore[attr-defined]
+            prop = code_defence_prop(flag, new.props)
+            if prop and prop not in new.props:
+                new.props.append(prop)
+    if r.get("non_attack_ov"):
+        force_non_attack(new)
+    return new
 
 
 def _assist_version(m: mc.MoveEntry, level: Optional[int]) -> str:
@@ -717,9 +791,15 @@ def build_page(
     disc: Optional[Path],
     ref_damage: Dict[int, int],
     bounce_rules: Sequence,
+    data: Optional[fd.PlDatCharData] = None,
+    cat: Optional[mc.CharCatalog] = None,
 ) -> CharPage:
-    data = fd.load_char_binary(root, char_id, disc)
-    cat = mc.build_catalog(root, char_id)
+    """The page of one character. `data` and `cat` default to the character's PLXX_DAT.BIN and a fresh catalog;
+    the move editor passes its in-memory data and its catalog."""
+    if data is None:
+        data = fd.load_char_binary(root, char_id, disc)
+    if cat is None:
+        cat = mc.build_catalog(root, char_id)
     over = mc.load_overrides(char_id)
     page = CharPage(char_id, char_name(char_id), full=bool(over.get("full_page")))
     page.traits = [clean(t) for t in over.get("traits", [])]
