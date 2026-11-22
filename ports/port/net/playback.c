@@ -45,7 +45,7 @@ static struct {
     uint32_t key_count;
     uint32_t interval;
     uint32_t cur, ev_next, chk_next;
-    uint32_t mismatches, resyncs;
+    uint32_t mismatches;
     int paused, step_once;
     int take_on, take_slot;
     int32_t take_mark;      /* -1 until a takeover saves its checkpoint */
@@ -114,13 +114,6 @@ static void verify(uint32_t frame) {
     c = &E.log.checks[E.chk_next];
     h = E.src->hash();
     if (c->frame != frame || c->hash != h) {
-        if (c->frame == frame && E.src->resync != NULL && E.src->resync(E.chk_next, frame, c->hash) &&
-            E.src->hash() == c->hash) {
-            E.resyncs++;        /* put right from the recorded state: nothing to show */
-            host_log("%s RESYNC at frame=%u (check %u)", E.src->tag, frame, E.chk_next);
-            E.chk_next++;
-            return;
-        }
         if (E.mismatches++ == 0) {
             if (E.src->on_desync != NULL) {
                 E.src->on_desync(frame);
@@ -626,10 +619,6 @@ uint32_t pb_frame_count(void) {
 
 uint32_t pb_mismatches(void) {
     return E.mismatches;
-}
-
-uint32_t pb_resyncs(void) {
-    return E.resyncs;
 }
 
 uint32_t pb_keyframes(void) {

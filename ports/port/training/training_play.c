@@ -17,7 +17,6 @@
 #include "training_rec.h"
 #include "training.h"
 #include "training_archive.h"
-#include "training_resync.h"
 #include "playback.h"
 #include "playback_marks.h"
 #include "menu_sdl.h"
@@ -89,13 +88,12 @@ static void on_close(void) {
     free(P.saves);
     free(P.load_src);
     memset(&P, 0, sizeof P);
-    trrs_play_free();
     pbm_clear();
     tra_unmount();      /* the archive stays mounted while a session plays: every seek runs it again */
 }
 
 static const PB_SOURCE session_src = { "PLAY", TRPLAY_KEYFRAME_INTERVAL, TRSESS_CHECK_INTERVAL, trsess_hash,
-                                       apply_event, NULL, on_close, 1, trrs_resync };
+                                       apply_event, NULL, on_close, 1 };
 static void take_rec_stop(void);
 
 int trplay_active(void) {

@@ -49,17 +49,6 @@ typedef struct TRSESS_CHECK {
     uint64_t hash;
 } TRSESS_CHECK;
 
-/* a resync point (training_resync.h): the game state at one recorded check, kept where a re-run found the log does not
-   reproduce it. full: every non-zero page of the image; otherwise the pages that differ from the point before. comp is
-   the deflated pages, raw_len their size before it */
-typedef struct TRSESS_RESYNC {
-    uint32_t check;         /* index in checks */
-    uint32_t frame;         /* that check's frame */
-    uint8_t full;
-    uint32_t raw_len, comp_len;
-    uint8_t* comp;
-} TRSESS_RESYNC;
-
 typedef struct TRSESS {
     char build_id[TRSESS_BUILD_ID_LEN];
     uint32_t seed;
@@ -94,9 +83,6 @@ typedef struct TRSESS {
     uint32_t chapter_count, chapter_cap;
     TRSESS_BOOKMARK* bookmarks;
     uint32_t bookmark_count, bookmark_cap;
-    TRSESS_RESYNC* resync;  /* in check order; none in a session that re-simulates */
-    uint32_t resync_count;
-    uint32_t resync_ram, resync_data, resync_bss;   /* the bytes of each region of the images in resync */
 } TRSESS;
 
 void trsess_init(TRSESS* s);
@@ -152,7 +138,6 @@ int  trsess_rec_begin_derived(const TRSESS_POINT* from);
 /* the recording becomes the live session: its character data mounted and its folder made (a kept takeover) */
 int  trsess_live_adopt(void);
 void trsess_live_end(void);
-void trsess_clean_stale_journals(void);     /* startup: journals a crashed session left, Windows only */
 const char* trsess_live_dir(void);          /* the folder of the session being recorded, or "" */
 int  trsess_live_next_shot(char* out, size_t cap);   /* path of the screenshot the next bookmark will own */
 int  trsess_live_bookmark(const char* text);         /* keeps a bookmark at this frame and rewrites notes.md */

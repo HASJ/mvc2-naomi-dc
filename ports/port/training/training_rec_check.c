@@ -15,7 +15,6 @@
 #endif
 
 #include "training_rec.h"
-#include "training_resync.h"
 #include "training_play.h"
 #include "playback.h"
 #include "playback_marks.h"
@@ -458,8 +457,6 @@ static int check_notes(void) {
         fclose(f);
     }
     remove(path);
-    snprintf(path, sizeof path, "%s/session.journal", dir);     /* taken, not ended: the journal was kept for a seal */
-    remove(path);
     RMDIR(dir);
     if (!ok) {
         return fail("notes", "notes.md is missing or lacks the note");
@@ -651,7 +648,7 @@ static int check_resim(void) {
 
 
 /* a session that saves slot 1 twice, loads it after each save, and resets: the second save overwrites the first */
-static int record_overwrite(TRSESS* out, const char* journal) {
+static int record_overwrite(TRSESS* out) {
     const MVC2_TRAINING_API* api;
     TRSESS* got;
     int f;
@@ -663,10 +660,6 @@ static int record_overwrite(TRSESS* out, const char* journal) {
     training_clear_slots();
     rd_discard = 1;
     trsess_rec_begin(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT);
-    if (journal != NULL && !trsess_rec_journal(journal)) {
-        trsess_rec_finish(NULL);
-        return fail("resync", "the journal did not start");
-    }
     for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
         live_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
     }
@@ -800,7 +793,7 @@ static int check_playback(void) {
     uint64_t want[512];
     int saves = 0;
 
-    if (!record_overwrite(&a, NULL)) {
+    if (!record_overwrite(&a)) {
         return 0;
     }
     for (i = 0; i < a.event_count; i++) {
@@ -952,189 +945,9 @@ static int check_playback(void) {
     return 1;
 }
 
-/* ---- Resync: a session that does not re-simulate is sealed with recorded states and then plays back clean ---- */
-
-#define CHECK_JOURNAL "session_check.tmp.journal"
-
-static int resync_fail(const char* why) {
-    remove(CHECK_JOURNAL);
-    return fail("resync", why);
-}
-
-/* the targets of a straight run: every 97 frames and the end */
-static uint32_t resync_targets(const TRSESS* a, uint32_t* targets, uint32_t cap) {
-    uint32_t i, n = 0;
-    for (i = 0; i < a->frame_count && n + 1u < cap; i += 97u) {
-        targets[n++] = i;
-    }
-    targets[n++] = a->frame_count;
-    return n;
-}
-
-/* opens CHECK_PATH, plays it from frame 0 to its end and keeps the hash at every target; the session stays open.
-   Returns the targets reached */
-static uint32_t resync_run(const TRSESS* a, const uint32_t* targets, uint64_t* got, uint32_t n) {
-    uint32_t ti = 0;
-    if (!trplay_open(CHECK_PATH, NULL) || !pb_seek(0) || pb_cur() != 0) {
-        return 0;
-    }
-    while (ti < n && targets[ti] == 0) {
-        got[ti++] = trsess_hash();
-    }
-    while (pb_cur() < a->frame_count && pb_step(0, 0)) {
-        while (ti < n && targets[ti] == pb_cur()) {
-            got[ti++] = trsess_hash();
-        }
-    }
-    return ti;
-}
-
-static int copy_file(const char* from, const char* to) {
-    FILE* in = fopen(from, "rb");
-    FILE* out = in != NULL ? fopen(to, "wb") : NULL;
-    char buf[65536];
-    size_t n;
-    int ok = in != NULL && out != NULL;
-    while (ok && (n = fread(buf, 1, sizeof buf, in)) > 0) {
-        ok = fwrite(buf, 1, n, out) == n;
-    }
-    if (in != NULL) {
-        fclose(in);
-    }
-    if (out != NULL) {
-        ok = fclose(out) == 0 && ok;
-    }
-    return ok;
-}
-
-/* MVC2_RESYNC_KEEP=<name>: the changed session and its journal, before they are sealed, are copied to <name>.mvc2t and
-   <name>.journal, so that the seal process (--session-seal) can be tried on a session that needs points */
-static void keep_resync_pair(void) {
-    const char* name = getenv("MVC2_RESYNC_KEEP");
-    char to[300];
-    if (name == NULL || name[0] == 0) {
-        return;
-    }
-    snprintf(to, sizeof to, "%s.mvc2t", name);
-    copy_file(CHECK_PATH, to);
-    snprintf(to, sizeof to, "%s.journal", name);
-    copy_file(CHECK_JOURNAL, to);
-    host_log("SESSION_CHECK resync: kept the changed session and its journal as %s.*", name);
-}
-
-static int check_resync(void) {
-    TRSESS a, b;
-    uint32_t targets[512], n, i, x, first_check, k;
-    uint64_t want[512], got[512];
-    int sealed;
-
-    if (!record_overwrite(&a, CHECK_JOURNAL)) {
-        return resync_fail("recording failed");
-    }
-    if (!trsess_save(&a, CHECK_PATH)) {
-        trsess_free(&a);
-        return resync_fail("cannot write the session");
-    }
-    /* the session as recorded: its straight run is what every later one is compared with */
-    n = resync_targets(&a, targets, 512);
-    if (resync_run(&a, targets, want, n) != n || pb_mismatches() != 0) {
-        host_log("SESSION_CHECK resync: the unchanged session: mismatches=%u", pb_mismatches());
-        trplay_close();
-        trsess_free(&a);
-        return resync_fail("the unchanged session did not play through cleanly");
-    }
-    trplay_close();
-    /* an unchanged session needs no point: the file stays as it is (version 3, no resync) */
-    sealed = trsess_seal(CHECK_PATH, CHECK_JOURNAL);
-    if (sealed != 0) {
-        host_log("SESSION_CHECK resync: sealing the unchanged session returned %d", sealed);
-        trsess_free(&a);
-        return resync_fail("trsess_seal of an unchanged session did not return 0");
-    }
-    if (!trsess_load(&b, CHECK_PATH) || b.resync_count != 0) {
-        trsess_free(&a);
-        return resync_fail("sealing an unchanged session changed the file");
-    }
-    /* one input changed in the middle of the fight: the log no longer reproduces the recorded states */
-    x = b.lead_in + (b.frame_count - b.lead_in) / 2u;
-    b.p1[x] = JVS_LEFT | JVS_B3;
-    b.p2[x] = JVS_RIGHT | JVS_B6;
-    if (!trsess_save(&b, CHECK_PATH)) {
-        trsess_free(&b);
-        trsess_free(&a);
-        return resync_fail("cannot write the changed session");
-    }
-    for (i = 0; i < b.check_count && b.checks[i].frame <= x; i++) {
-    }
-    if (i == b.check_count) {
-        trsess_free(&b);
-        trsess_free(&a);
-        return resync_fail("no check after the changed frame");
-    }
-    first_check = b.checks[i].frame;
-    trsess_free(&b);
-    keep_resync_pair();
-    sealed = trsess_seal(CHECK_PATH, CHECK_JOURNAL);
-    if (sealed < 1) {
-        host_log("SESSION_CHECK resync: sealing the changed session (input at frame %u) returned %d", x, sealed);
-        trsess_free(&a);
-        return resync_fail("trsess_seal of a changed session found no point");
-    }
-    if (!trsess_load(&b, CHECK_PATH) || b.resync_count != (uint32_t)sealed) {
-        host_log("SESSION_CHECK resync: sealed %d points, the file holds %u", sealed, b.resync_count);
-        trsess_free(&b);
-        trsess_free(&a);
-        return resync_fail("the sealed file does not hold the points sealing returned");
-    }
-    trsess_free(&b);
-    /* plays back with no mismatch, and from the first check after the change on it is the unchanged session's state */
-    if (resync_run(&a, targets, got, n) != n || pb_mismatches() != 0 || pb_resyncs() < 1) {
-        host_log("SESSION_CHECK resync: sealed session: mismatches=%u resyncs=%u", pb_mismatches(), pb_resyncs());
-        trplay_close();
-        trsess_free(&a);
-        return resync_fail("a sealed session did not play through with a resync and no mismatch");
-    }
-    for (k = 0; k < n && targets[k] < first_check; k++) {
-    }
-    for (i = k; i < n; i++) {
-        if (got[i] != want[i]) {
-            host_log("SESSION_CHECK resync: frame %u (changed input at %u, first check after it %u)", targets[i], x,
-                     first_check);
-            trplay_close();
-            trsess_free(&a);
-            return resync_fail("after a resync the state is not the unchanged session's");
-        }
-    }
-    if (k < n && !landings_ok(targets + k, want + k, n - k)) {
-        trplay_close();
-        trsess_free(&a);
-        return resync_fail("a seek after a resync did not land on the unchanged session's state");
-    }
-    /* back before the change and through it again: it resyncs again, still no mismatch */
-    if (!pb_seek(x - 1u)) {
-        trplay_close();
-        trsess_free(&a);
-        return resync_fail("seek to before the change failed");
-    }
-    while (pb_cur() < a.frame_count && pb_step(0, 0)) {
-    }
-    if (pb_mismatches() != 0) {
-        host_log("SESSION_CHECK resync: mismatches=%u after playing through the change again", pb_mismatches());
-        trplay_close();
-        trsess_free(&a);
-        return resync_fail("playing through the change again showed a mismatch");
-    }
-    trplay_close();
-    trsess_free(&a);
-    remove(CHECK_PATH);
-    remove(CHECK_JOURNAL);
-    host_log("SESSION_CHECK PASS resync");
-    return 1;
-}
-
 /* a session recorded and opened for playback, for the cases that drive its keys */
 static int open_played(const char* name, TRSESS* a) {
-    if (!record_overwrite(a, NULL)) {
+    if (!record_overwrite(a)) {
         return 0;
     }
     if (!trsess_save(a, CHECK_PATH) || !trplay_open(CHECK_PATH, NULL)) {
@@ -1553,30 +1366,6 @@ static void remove_live_dirs(void) {
     live_dirs_n = 0;
 }
 
-static int path_exists(const char* path) {
-    FILE* f = fopen(path, "rb");
-    if (f != NULL) {
-        fclose(f);
-    }
-    return f != NULL;
-}
-
-/* after a session ended: its journal is <dir>/session.journal if it was kept and gone if it was not, and the
-   temporary one a derived session writes first never stays */
-static int journal_ok(const char* dir, int kept) {
-    char path[300];
-    snprintf(path, sizeof path, "%s/session.journal", dir);
-    if (path_exists(path) != kept) {
-        host_log("SESSION_CHECK journal: %s %s", path, kept ? "is missing" : "was left behind");
-        return 0;
-    }
-    if (path_exists("replays/training/derived.tmp.journal")) {
-        host_log("SESSION_CHECK journal: replays/training/derived.tmp.journal was left behind");
-        return 0;
-    }
-    return 1;
-}
-
 static int live_fail(const char* why) {
     trsess_live_end();
     remove_live_dirs();
@@ -1678,11 +1467,6 @@ static int check_derived_live(void) {
     if (live_dirs_n != 4) {
         return live_fail("four sessions were not written");
     }
-    for (i = 0; i < 4; i++) {
-        if (!journal_ok(live_dirs[i], 1)) {
-            return live_fail("a kept session has no journal in its folder, or a temporary journal was left behind");
-        }
-    }
     for (i = 0; i < 2; i++) {
         if (!file_resims(live_dirs[i], NULL)) {
             return live_fail("a session does not re-simulate");
@@ -1771,11 +1555,6 @@ static int check_play_copy(void) {
         remove(DERIVED_A);
         return live_fail("the session trained from the copied frame does not re-simulate");
     }
-    if (!journal_ok(live_dirs[0], 1)) {
-        trsess_free(&d);
-        remove(DERIVED_A);
-        return live_fail("the session trained from the copied frame has no journal in its folder");
-    }
     ok = strcmp(d.src_path, DERIVED_A) == 0 && d.src_frame == at;
     host_log("SESSION_CHECK playcopy: %s continues %s at frame %u (%u events)", live_dirs[0], d.src_path, d.src_frame,
              d.src_event);
@@ -1836,11 +1615,6 @@ static int check_keep_takeover(void) {
         remove(DERIVED_A);
         return live_fail("the kept takeover does not re-simulate");
     }
-    if (!journal_ok(live_dirs[0], 1)) {
-        trsess_free(&d);
-        remove(DERIVED_A);
-        return live_fail("the kept takeover has no journal in its folder, or a temporary journal was left behind");
-    }
     ok = strcmp(d.src_path, DERIVED_A) == 0 && d.src_frame == at && d.frame_count == 130u;
     host_log("SESSION_CHECK keeptake: %s continues %s at frame %u, %u frames", live_dirs[0], d.src_path, d.src_frame,
              d.frame_count);
@@ -1866,8 +1640,8 @@ static int check_keep_takeover(void) {
     ok = !trsess_rec_active();
     trplay_close();
     remove(DERIVED_A);
-    if (!ok || path_exists("replays/training/derived.tmp.journal")) {
-        return live_fail("a takeover that was left still records, or left a journal");
+    if (!ok) {
+        return live_fail("a takeover that was left still records");
     }
     remove_live_dirs();
     training_clear_slots();
@@ -1905,10 +1679,6 @@ static int check_lead_in(void) {
     if (!trsess_load(&s, path)) {
         return live_fail("the session was not written");
     }
-    if (!journal_ok(live_dirs[0], 1)) {
-        trsess_free(&s);
-        return live_fail("a kept live session has no journal in its folder");
-    }
     ok = s.lead_in == first_fight && s.frame_count == first_fight + 300u;
     host_log("SESSION_CHECK leadin: the fight starts at frame %u of %u (state FIGHT after %u)", s.lead_in, s.frame_count,
              first_fight);
@@ -1940,104 +1710,18 @@ static int check_lead_in(void) {
     }
     trsess_live_end();
     snprintf(path, sizeof path, "%s/session.mvc2t", dir);
-    if (path_exists(path) || !journal_ok(dir, 0)) {
-        rm_tree(dir);
-        return live_fail("a session that never reached the fight was kept, or left its journal");
+    {
+        FILE* fp = fopen(path, "rb");
+        if (fp != NULL) {
+            fclose(fp);
+            rm_tree(dir);
+            return live_fail("a session that never reached the fight was kept");
+        }
     }
     rm_tree(dir);
     training_clear_slots();
     host_log("SESSION_CHECK PASS leadin");
     return 1;
-}
-
-/* trsess_clean_stale_journals: what a crashed session left behind goes, what a seal may still need stays */
-#define STALE_ROOT "replays/training"
-#define STALE_DERIVED STALE_ROOT "/derived.tmp.journal"
-
-static const char* const stale_dirs[] = { STALE_ROOT "/stale_check_a", STALE_ROOT "/stale_check_b",
-                                          STALE_ROOT "/stale_check_c", STALE_ROOT "/stale_check_d",
-                                          STALE_ROOT "/stale_check_e" };
-
-static int stale_put(const char* dir, const char* name, const char* bytes) {
-    char path[300];
-    FILE* f;
-    snprintf(path, sizeof path, "%s/%s", dir, name);
-    f = fopen(path, "wb");
-    if (f == NULL) {
-        return 0;
-    }
-    fputs(bytes, f);
-    fclose(f);
-    return 1;
-}
-
-static int stale_has(const char* dir, const char* name) {
-    char path[300];
-    snprintf(path, sizeof path, "%s/%s", dir, name);
-    return path_exists(path);
-}
-
-static int stale_end(const char* why) {
-    size_t i;
-    for (i = 0; i < sizeof stale_dirs / sizeof stale_dirs[0]; i++) {
-        rm_tree(stale_dirs[i]);
-    }
-    remove(STALE_DERIVED);
-    return why == NULL ? 1 : fail("stale", why);
-}
-
-static int check_stale(void) {
-#ifdef _WIN32
-    char heldpath[300];
-    FILE* held;
-    size_t i;
-    _mkdir("replays");
-    _mkdir(STALE_ROOT);
-    for (i = 0; i < sizeof stale_dirs / sizeof stale_dirs[0]; i++) {
-        rm_tree(stale_dirs[i]);
-        if (_mkdir(stale_dirs[i]) != 0) {
-            return stale_end("could not plant a folder");
-        }
-    }
-    if (!stale_put(stale_dirs[0], "session.journal", "j") ||
-        !stale_put(stale_dirs[1], "session.journal", "j") || !stale_put(stale_dirs[1], "session.mvc2t", "s") ||
-        !stale_put(stale_dirs[4], "session.journal", "j") || !stale_put(stale_dirs[4], "notes.md", "n") ||
-        !stale_put(STALE_ROOT, "derived.tmp.journal", "d")) {
-        return stale_end("could not plant the files");
-    }
-    snprintf(heldpath, sizeof heldpath, "%s/session.journal", stale_dirs[3]);
-    held = fopen(heldpath, "wb");       /* another instance recording: its journal is open */
-    if (held == NULL) {
-        return stale_end("could not open the held journal");
-    }
-    fputs("j", held);
-    fflush(held);
-    trsess_clean_stale_journals();
-    if (!path_exists(heldpath)) {
-        fclose(held);
-        return stale_end("(d) an open journal was deleted");
-    }
-    fclose(held);
-    if (stale_has(stale_dirs[0], "session.journal") ||
-        GetFileAttributesA(stale_dirs[0]) != INVALID_FILE_ATTRIBUTES) {
-        return stale_end("(a) a lone journal or its folder was kept");
-    }
-    if (!stale_has(stale_dirs[1], "session.journal") || !stale_has(stale_dirs[1], "session.mvc2t")) {
-        return stale_end("(b) a journal beside its session was deleted");
-    }
-    if (path_exists(STALE_DERIVED)) {
-        return stale_end("(c) derived.tmp.journal was kept");
-    }
-    if (stale_has(stale_dirs[4], "session.journal") || !stale_has(stale_dirs[4], "notes.md")) {
-        return stale_end("(e) the journal stayed or notes.md went");
-    }
-    stale_end(NULL);
-    host_log("SESSION_CHECK PASS stale");
-    return 1;
-#else
-    host_log("SESSION_CHECK PASS stale (skipped: Windows only)");
-    return 1;
-#endif
 }
 
 /* the settings a canonical boot would lose (options, button config, the training menu's) are carried into the next
@@ -2189,14 +1873,12 @@ int trsess_run_check_cli(void) {
             int (*run)(void);
         } cases[] = {
             { "archive", check_archive },   { "resim", check_resim },       { "chapters", check_idle_chapters },
-            { "notes", check_notes },       { "playback", check_playback }, { "resync", check_resync },
-            { "takekeys", check_takeover_keys },
+            { "notes", check_notes },       { "playback", check_playback }, { "takekeys", check_takeover_keys },
             { "rate", check_rate },
             { "keptslot", check_kept_slot },
             { "derived", check_derived },   { "derivedlive", check_derived_live },
             { "playcopy", check_play_copy }, { "keeptake", check_keep_takeover },
             { "leadin", check_lead_in },     { "carry", check_carry },
-            { "stale", check_stale },
         };
         const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
         size_t i;

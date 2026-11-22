@@ -25,10 +25,6 @@ typedef struct PB_SOURCE {
     void (*on_desync)(uint32_t frame);  /* optional: the first mismatch */
     void (*on_close)(void);             /* optional */
     int take_records;       /* a takeover feeds the session recorder (training_rec.h), which may be on to keep it */
-    /* optional: called when check number `check` (taken at `frame`, expecting `want`) does not match, to load the
-       state the recorder had there; returns 1 if it did. The engine then counts a resync, not a mismatch, if the
-       state hashes to `want` */
-    int (*resync)(uint32_t check, uint32_t frame, uint64_t want);
 } PB_SOURCE;
 
 /* Takes the log (it is freed on close). The game must already be booted as the log was recorded. It runs only the
@@ -94,8 +90,6 @@ int  pb_seek_shown(uint32_t frame);
 uint32_t pb_events_applied(void);   /* the log's events applied so far: every one tagged <= pb_cur() */
 uint32_t pb_frame_count(void);
 uint32_t pb_mismatches(void);       /* over every step and seek */
-uint32_t pb_resyncs(void);          /* checks that did not match but were put right from a recorded state, over every step
-                                       and seek */
 uint32_t pb_keyframes(void);        /* held */
 uint32_t pb_interval(void);         /* frames between them */
 uint32_t pb_interval_for(uint32_t frames, uint32_t min_interval);

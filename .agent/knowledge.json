@@ -305,26 +305,22 @@
     },
     {
       "id": "training-session-playback",
-      "text": "Replays (.mvc2r, net/replay.c) and training sessions (.mvc2t, training/training_play.c) play on one engine, net/playback.c (pb_*): keyframes every interval (TRPLAY 120 / REPLAY 20 frames, PB_MAX_KEYFRAMES 400). pb_open runs only the lead-in (no prepass): keyframes are built and hashes checked as frames first run; DESYNC shows where reached unless a resync point (PB_SOURCE.resync = trrs_resync) loads the recorded state. Resync (training_resync.c): a live session journals its state per check to <folder>/session.journal (derived: replays/training/derived.tmp.journal, moved in by trsess_live_end); writer thread, per-consumer write watch (NAOMI_DIRTY_JOURNAL), ~23 MB/min of fight. trsess_live_end then spawns a hidden --session-seal (trsess_seal_spawn, Windows; test runs only with MVC2_SEAL_AFTER=1) that writes points (.mvc2t v4) and deletes the journal. trsess_clean_stale_journals at startup removes crash leftovers. --session-verify ignores points and fails on a session that needed them (kept so by decision); --session-playcheck is the check. Speeds: pb_hold_pad, LP 1.5x/HP 3x/both 5x, pb_set_rate 10-100%, pb_step_back; rewind from dense snapshots (PB_DENSE_MAX 24). Takeover F5/F6, F7, Home keeps it. Checks: --session-check cases playback, resync, takekeys, rate, keeptake, stale; --takeover-test FILE.mvc2r. Replay viewer keys are SDL events, not drivable headless.",
+      "text": "Replays (.mvc2r, net/replay.c) and training sessions (.mvc2t, training/training_play.c) play on one engine, ports/port/net/playback.c (pb_*): keyframes every interval (TRPLAY 120 / REPLAY 20 frames, wider for long logs, PB_MAX_KEYFRAMES 400). pb_open(log, src) runs only the lead-in (no prepass since v0.6.16.10.0): keyframes are built and hashes checked as frames first run, so a session that does not re-simulate opens and its bar shows DESYNC where reached; a seek past the furthest keyframe runs from it (about 0.57 ms/frame) and calls the pb_set_progress callback (main_sdl.c play_progress) from PB_PROGRESS_MIN 1200 frames. Speeds: pb_hold_pad(pad) each tick, Left/Right held rewinds/plays forward at 1x, LP 1.5x, HP 3x, both 5x; pb_set_rate/pb_rate_step slow motion 10-100% (- and =); pb_step_back for comma. Rewind loads dense snapshots (PB_DENSE_MAX 24 per interval, built on entering it). Away from 1x forward sound is stepped silently (pb_sound_done). Takeover (F5/F6, F7 reset, Home keeps it in sessions) disables the other playback keys; pbm_draw_takeover shows the tag. Checks: --session-check cases playback, takekeys, rate, keeptake; --takeover-test FILE.mvc2r. Replay viewer keys are SDL events and cannot be driven headless.",
       "sources": [
         {
           "path": "ports/port/net/playback.c",
-          "sha256": "cb40b82274b7988fa670e489a06b2939b1dae39330b75ebb3be68d4272344766"
+          "sha256": "44557704aeedfdc9003bec7d62861eb0787f311d45296624adca544852a41557"
         },
         {
           "path": "ports/port/training/training_play.c",
-          "sha256": "853705a557783e3e8078a06496be365f6095470e640f1679febc7385aadf184a"
+          "sha256": "ac1ca0a838f6c617873848c786011cf7aa1984b77bbc813aeb24214f819a81e4"
         },
         {
-          "path": "ports/port/training/training_resync.c",
-          "sha256": "6c9b7fc6ea43825c857bd64d45f8b8eeaef53231a1a0fa725e33f10bc6ba6d43"
-        },
-        {
-          "path": "ports/port/training/training_rec.c",
-          "sha256": "924086b483b07569790402a79515faa159d7e07bb95073e2f14de9b2d1aa632c"
+          "path": "ports/port/net/net_ui.c",
+          "sha256": "b379ef83ee62c1b6fb5a9a6c32319b38a381758e351614576158810c0bfda2cf"
         }
       ],
-      "verified_at": "2026-11-21T22:47:34Z"
+      "verified_at": "2026-11-21T16:35:03Z"
     },
     {
       "id": "patch-id-derivation",

@@ -117,8 +117,6 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 
 - `MVC2_FRAMES=n` stops after n frames; `MVC2_SHOT=n,m,...` saves those frames as `shot_n.bmp`; a test run keeps
   its window hidden (`MVC2_SHOW_TEST_WINDOW=1` shows it minimized, without taking focus);
-- `MVC2_LOG=0` writes no `mvc2.log`; any value other than `0` and `1` is the path of the log file instead (the
-  background seal below keeps its own log this way and leaves `mvc2.log` alone);
 - `MVC2_PRESS=n:key,...` has player 1 press start, up, down, left, right or b1 to b6 at frame n, and
   `n:coin` and `n:switch` put a coin in or switch versions;
 - `MVC2_TRAINING_KEYS=tick:name,...` (test runs only) fires training actions (`save`, `load`, `slotprev`,
@@ -127,34 +125,9 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--input-check` runs the headless input and controls-screen self-test;
 - a `--training` session is recorded from its canonical boot (through the patch DLL) to `replays/training/<date_time>/session.mvc2t`:
-  the inputs the game read, the slot saves and loads, the resets, a checksum every 60 frames and after each event,
-  and the resync points its seal added (below). `--session-verify FILE` re-simulates the input log from the start
-  and reports `SESSION_VERIFY PASS` or the first desync. It ignores resync points, so a session whose seal added any
-  fails it: `--session-playcheck FILE` is the check for those. It plays the session as it is, with its points, and
-  logs `SESSION_PLAYCHECK PASS mismatches=0 resyncs=N`. `--session-check` runs the headless self-test of the file
-  format, the recorder, the re-simulation, the journal and the seal;
-- while a session records, a **journal** beside it (`session.journal`) keeps the game's state at each check, about
-  23 MB per minute of fight. A derived session writes `replays/training/derived.tmp.journal` from the start of its
-  recording and moves it into its folder when the session is kept; a session that is dropped, never reaches the fight
-  or fails to save deletes its journal. On Windows the game thread compares only the RAM pages the write watch marks
-  as written since the record before (savestates and the journal each have their own bitmap of dirty pages), and a
-  writer thread deflates and writes the records, so a record costs the game thread about 1.5 ms; the 3DS and Linux
-  builds have no write watch and compare every page. A test run also compares every page on each record and fails
-  the journal if the fast compare missed one (`JOURNAL fast compare missed page`); `MVC2_JOURNAL_VERIFY=1` or `0`
-  turns that on or off for any run;
-- when a session with a journal is saved, the game starts itself again (Windows) as `--session-seal <session>
-  --journal <journal>`: hidden, without focus, below normal priority, with its log in `seal.log` in the session's
-  folder, and writing none of the game's own files (`backup.bin`, `eeprom.bin`, the memory card, the URI port). The
-  seal plays the session back, and where a check does not match it keeps the recorded state there as a **resync
-  point** in the file (`.mvc2t` version 4), so playback goes on from the recorded state instead of showing DESYNC. It
-  logs `SESSION_SEAL PASS points=N` and deletes the journal, or `SESSION_SEAL FAIL`, keeps the journal and exits 1.
-  The caller picks the program (`--dc`); the seal does not read it from the file. A session played before its seal
-  ends, or one with no journal, plays as before: DESYNC from the first mismatch. Test runs start no seal unless
-  `MVC2_SEAL_AFTER=1`;
-- at startup the game deletes the journals a crash left behind: `replays/training/derived.tmp.journal`, and a
-  `session.journal` whose folder has no `session.mvc2t` (then the folder too, if nothing else is in it). A journal
-  that another running game has open stays. A journal beside a `session.mvc2t` is kept, for a seal that did not
-  finish: run `--session-seal` on it by hand. Windows only: elsewhere an open journal could be deleted;
+  the inputs the game read, the slot saves and loads, the resets, and a checksum every 60 frames and after each event;
+  `--session-verify FILE` re-simulates one and reports `SESSION_VERIFY PASS` or the first desync; `--session-check`
+  runs the headless self-test of the file format, the recorder and the re-simulation;
 - in a session's folder, next to `session.mvc2t`: `notes.md` and `note_<n>.bmp`. F6 in training pauses, saves a
   screenshot and opens a one-line text field, typed in any language (Enter keeps the note, Esc cancels). Chapter marks go on every load,
   every reset and the first idle frame a minute after the last mark, and `notes.md` lists them with the notes;
@@ -167,8 +140,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 - `--play-session FILE` (Dreamcast) plays a `.mvc2t` session back on the build and character data it was recorded on:
   it opens at the fight, having run only the select and loading before it. The keyframes are taken and the recorded
   hashes checked as the frames first run (played, held forward or jumped past), so a session that does not
-  re-simulate still opens and its bar shows DESYNC in red from the first mismatch, unless its seal kept a resync
-  point there (above), which loads the recorded state and plays on; a jump past what has been played
+  re-simulate still opens and its bar shows DESYNC in red from the first mismatch; a jump past what has been played
   runs the frames up to it (about 0.6 ms each, with a progress screen when it is long). Up and Down move through a list of its chapters and notes, Enter jumps to the
   selected one, PageUp and PageDown to the previous and next, Space pauses, `.` and `,` step a frame on or back. Left
   held on either pad (or the keyboard's stick keys) rewinds and Right held plays forward, paused or not, at 1x; with LP

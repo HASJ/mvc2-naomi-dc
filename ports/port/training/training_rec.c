@@ -2,7 +2,7 @@
  * training_rec.c  .mvc2t training session file: input log, events and checksums
  *
  * Layout (little endian):
- *   0   magic "MVC2T" and the version, 1 to 4
+ *   0   magic "MVC2T" and the version, 1 to 3
  *   6   build_id[32]
  *   38  seed u32
  *   42  timestamp_utc i64
@@ -18,10 +18,6 @@
  *   ..  checks: frame u32, hash u64                         (12 bytes each)
  *   ..  chapters: frame u32, kind u8, 3 reserved             (8 bytes each)
  *   ..  bookmarks: frame u32, text[96]                       (100 bytes each)
- *   ..  version 4 only (a session with resync points, training_resync.h): point_count, ram_bytes, data_bytes,
- *       bss_bytes (u32 each), then per point: check u32, frame u32, full u8, 3 reserved, raw_len u32, comp_len u32,
- *       the deflated pages (comp_len bytes). raw: page_count u32, page_count page indexes u32, then 4096 bytes per page.
- *       The pages are those of the three regions, then one of port state (training_resync.c)
  */
 
 #include <stdio.h>
@@ -29,7 +25,6 @@
 #include <string.h>
 #include <time.h>
 #ifdef _WIN32
-#include <windows.h>
 #include <direct.h>
 #define MKDIR(p) _mkdir(p)
 #define RMDIR(p) _rmdir(p)
@@ -43,7 +38,6 @@
 #include "training_rec.h"
 #include "training.h"
 #include "training_archive.h"
-#include "training_resync.h"
 #include "ed25519_verify.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
@@ -62,7 +56,6 @@ extern void sdl_audio_step_silent(void);
 #define TRSESS_MAX_FRAMES   4000000u
 #define TRSESS_MAX_EVENTS   1000000u
 #define TRSESS_MAX_CHECKS   1000000u
-#define TRSESS_MAX_REGION   0x10000000u     /* bytes of one region of a resync image */
 
 static void put_u32(uint8_t* p, uint32_t v) {
     p[0] = (uint8_t)(v & 0xFFu);
@@ -106,13 +99,6 @@ void trsess_free(TRSESS* s) {
     free(s->checks);
     free(s->chapters);
     free(s->bookmarks);
-    if (s->resync != NULL) {
-        uint32_t i;
-        for (i = 0; i < s->resync_count; i++) {
-            free(s->resync[i].comp);
-        }
-        free(s->resync);
-    }
     memset(s, 0, sizeof *s);
 }
 
@@ -241,7 +227,6 @@ int trsess_save(const TRSESS* s, const char* path) {
     }
     memset(hdr, 0, sizeof hdr);
     memcpy(hdr, "MVC2T\x03", 6);
-    hdr[5] = s->resync_count > 0 ? 4u : 3u;     /* version 4 adds the resync points */
     memcpy(hdr + 6, s->build_id, TRSESS_BUILD_ID_LEN);
     hdr[6 + TRSESS_BUILD_ID_LEN - 1] = 0;
     put_u32(hdr + 38, s->seed);
@@ -309,78 +294,12 @@ int trsess_save(const TRSESS* s, const char* path) {
         memcpy(r + 4, s->bookmarks[i].text, TRSESS_NOTE_LEN - 1u);
         ok = fwrite(r, 1, sizeof r, f) == sizeof r;
     }
-    if (ok && s->resync_count > 0) {
-        uint8_t h[16];
-        put_u32(h, s->resync_count);
-        put_u32(h + 4, s->resync_ram);
-        put_u32(h + 8, s->resync_data);
-        put_u32(h + 12, s->resync_bss);
-        ok = fwrite(h, 1, sizeof h, f) == sizeof h;
-    }
-    for (i = 0; ok && i < s->resync_count; i++) {
-        const TRSESS_RESYNC* p = &s->resync[i];
-        uint8_t r[20];
-        memset(r, 0, sizeof r);
-        put_u32(r, p->check);
-        put_u32(r + 4, p->frame);
-        r[8] = p->full ? 1u : 0u;
-        put_u32(r + 12, p->raw_len);
-        put_u32(r + 16, p->comp_len);
-        ok = fwrite(r, 1, sizeof r, f) == sizeof r &&
-             (p->comp_len == 0 || fwrite(p->comp, 1, p->comp_len, f) == p->comp_len);
-    }
     ok = (fclose(f) == 0) && ok;
     free(pay1);
     free(pay2);
     free(pay3);
     free(rec);
     return ok;
-}
-
-/* the resync section of a version 4 file; the counts and lengths are bounded before anything is allocated */
-static int load_resync(TRSESS* s, FILE* f) {
-    uint8_t h[16], r[20];
-    uint32_t i, pages, max_raw;
-
-    if (fread(h, 1, sizeof h, f) != sizeof h) {
-        return 0;
-    }
-    s->resync_count = get_u32(h);
-    s->resync_ram = get_u32(h + 4);
-    s->resync_data = get_u32(h + 8);
-    s->resync_bss = get_u32(h + 12);
-    if (s->resync_count == 0 || s->resync_count > s->check_count || s->resync_ram > TRSESS_MAX_REGION ||
-        s->resync_data > TRSESS_MAX_REGION || s->resync_bss > TRSESS_MAX_REGION) {
-        s->resync_count = 0;
-        return 0;
-    }
-    pages = (s->resync_ram + 4095u) / 4096u + (s->resync_data + 4095u) / 4096u + (s->resync_bss + 4095u) / 4096u + 1u;
-    max_raw = 4u + pages * 4100u;
-    s->resync = (TRSESS_RESYNC*)calloc(s->resync_count, sizeof(TRSESS_RESYNC));
-    if (s->resync == NULL) {
-        s->resync_count = 0;
-        return 0;
-    }
-    for (i = 0; i < s->resync_count; i++) {
-        TRSESS_RESYNC* p = &s->resync[i];
-        if (fread(r, 1, sizeof r, f) != sizeof r) {
-            return 0;
-        }
-        p->check = get_u32(r);
-        p->frame = get_u32(r + 4);
-        p->full = r[8] != 0;
-        p->raw_len = get_u32(r + 12);
-        p->comp_len = get_u32(r + 16);
-        if (p->check >= s->check_count || (i > 0 && p->check <= s->resync[i - 1u].check) || p->raw_len < 4u ||
-            p->raw_len > max_raw || p->comp_len == 0 || p->comp_len > max_raw + max_raw / 8u + 1024u) {
-            return 0;
-        }
-        p->comp = (uint8_t*)malloc(p->comp_len);
-        if (p->comp == NULL || fread(p->comp, 1, p->comp_len, f) != p->comp_len) {
-            return 0;
-        }
-    }
-    return 1;
 }
 
 int trsess_load(TRSESS* s, const char* path) {
@@ -401,7 +320,7 @@ int trsess_load(TRSESS* s, const char* path) {
     if (f == NULL) {
         return 0;
     }
-    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "MVC2T", 5) != 0 || hdr[5] < 1 || hdr[5] > 4) {
+    if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "MVC2T", 5) != 0 || hdr[5] < 1 || hdr[5] > 3) {
         goto done;
     }
     if (hdr[5] >= 2) {
@@ -550,9 +469,6 @@ int trsess_load(TRSESS* s, const char* path) {
             }
         }
     }
-    if (hdr[5] >= 4 && !load_resync(s, f)) {
-        goto done;
-    }
     ok = 1;
 done:
     fclose(f);
@@ -600,7 +516,6 @@ uint64_t trsess_dll_hash(void) {
 }
 
 int trsess_rec_begin(const char* build_id, uint32_t seed, int64_t timestamp_utc, uint8_t start_mode) {
-    trrs_journal_close(0);      /* a journal of a recording not kept goes with it */
     trsess_free(&rec);
     trsess_init(&rec);
     snprintf(rec.build_id, sizeof rec.build_id, "%s", build_id != NULL ? build_id : "");
@@ -659,13 +574,6 @@ static void rec_mark(uint8_t kind) {
     }
 }
 
-/* a check at the frame the recording stands at; the journal, if one is open, keeps the state it hashes */
-static void rec_check(void) {
-    if (trsess_push_check(&rec, trsess_hash()) && trrs_journal_active()) {
-        trrs_journal_note(rec.check_count - 1u, rec.frame_count);
-    }
-}
-
 void trsess_rec_frame_done(void) {
     if (rec_on && !rec_fight) {
         const MVC2_TRAINING_API* api = training_api();
@@ -682,7 +590,7 @@ void trsess_rec_frame_done(void) {
         }
     }
     if (rec_on && rec.frame_count > 0 && (rec.frame_count % TRSESS_CHECK_INTERVAL) == 0) {
-        rec_check();
+        trsess_push_check(&rec, trsess_hash());
     }
 }
 
@@ -692,7 +600,7 @@ void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b) {
     }
     trsess_push_event(&rec, kind, a, b);
     if (kind != TRSESS_EV_RESET) {      /* a request changes nothing until it runs */
-        rec_check();
+        trsess_push_check(&rec, trsess_hash());
     }
     if (kind == TRSESS_EV_LOAD) {
         rec_mark(TRSESS_CH_LOAD);
@@ -713,8 +621,6 @@ void trsess_rec_set_source(const char* path, uint32_t frame, uint32_t events, ui
     rec_fight = 1;      /* a derived session starts where its source was, in the fight: no lead-in */
 }
 
-static int journal_at_tmp;      /* the journal of a derived session is at the temporary path, not in a folder yet */
-
 int trsess_rec_finish(const char* path) {
     int ok = 1;
     if (!rec_on) {
@@ -723,8 +629,6 @@ int trsess_rec_finish(const char* path) {
     if (path != NULL) {
         ok = trsess_save(&rec, path);
     }
-    trrs_journal_close(path != NULL);
-    journal_at_tmp = 0;
     trsess_free(&rec);
     rec_on = 0;
     return ok;
@@ -742,7 +646,6 @@ TRSESS* trsess_rec_take(void) {
     *s = rec;
     trsess_init(&rec);
     rec_on = 0;
-    trrs_journal_close(1);      /* the session goes on to be saved: its journal stays for the seal */
     return s;
 }
 
@@ -888,16 +791,6 @@ static void make_live_dir(void) {
     live_dir[0] = 0;
 }
 
-/* a derived session's folder is not made until it is adopted, so its journal is written to a fixed temporary path and
-   moved into the folder when the session is kept (it cannot move while the writer holds it open) */
-#define TRSESS_DERIVED_JOURNAL "replays/training/derived.tmp.journal"
-
-static void live_journal_begin(const char* path) {
-    if (!trsess_rec_journal(path)) {
-        host_log("training: could not start the session journal %s; recording goes on without one", path);
-    }
-}
-
 /* the canonical boot a live training session starts from; call it instead of booting by hand. Save slots are kept:
    the ones saved in an earlier session load as a derived session (training.c) */
 int trsess_live_begin(void) {
@@ -938,12 +831,6 @@ int trsess_live_begin(void) {
     memcpy(rec.disc_id, disc, sizeof rec.disc_id);
     rec.dll_hash = trsess_dll_hash();
     make_live_dir();
-    journal_at_tmp = 0;
-    if (live_dir[0] != 0) {
-        char jpath[300];
-        snprintf(jpath, sizeof jpath, "%s/session.journal", live_dir);
-        live_journal_begin(jpath);
-    }
     return 1;
 }
 
@@ -955,16 +842,6 @@ int trsess_rec_begin_derived(const TRSESS_POINT* from) {
     memcpy(rec.disc_id, from->disc_id, sizeof rec.disc_id);
     rec.dll_hash = from->dll_hash;
     trsess_rec_set_source(from->path, from->frame, from->events, from->hash);
-    /* the journal starts with the recording, not when a takeover is kept: the checks recorded in between need records */
-    journal_at_tmp = 0;
-    MKDIR("replays");
-    MKDIR("replays/training");
-    if (trsess_rec_journal(TRSESS_DERIVED_JOURNAL)) {
-        journal_at_tmp = 1;
-    } else {
-        host_log("training: could not start the session journal %s; recording goes on without one",
-                 TRSESS_DERIVED_JOURNAL);
-    }
     return 1;
 }
 
@@ -988,87 +865,25 @@ int trsess_live_begin_derived(const TRSESS_POINT* from) {
     return trsess_rec_begin_derived(from) && trsess_live_adopt();
 }
 
-/* A crash in the middle of a session leaves its journal (about 23 MB a minute of fight) with no session.mvc2t beside it,
-   and a derived one may leave the temporary journal: nothing else ever removes them. A journal beside a session.mvc2t
-   stays: a seal that crashed can be run again from it (--session-seal). Another instance may be recording right now; its open journal cannot be
-   deleted on Windows (sharing violation), so a refused delete just leaves it. Runs once at startup, not in the seal. */
-void trsess_clean_stale_journals(void) {
-#ifdef _WIN32
-    WIN32_FIND_DATAA fd;
-    HANDLE h;
-    char path[400], dir[400];
-
-    if (remove(TRSESS_DERIVED_JOURNAL) == 0) {
-        host_log("training: removed stale journal %s", TRSESS_DERIVED_JOURNAL);
-    }
-    h = FindFirstFileA("replays/training/*", &fd);
-    if (h == INVALID_HANDLE_VALUE) {
-        return;
-    }
-    do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || strcmp(fd.cFileName, ".") == 0 ||
-            strcmp(fd.cFileName, "..") == 0) {
-            continue;
-        }
-        snprintf(dir, sizeof dir, "replays/training/%s", fd.cFileName);
-        snprintf(path, sizeof path, "%s/session.mvc2t", dir);
-        if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
-            continue;       /* saved: its journal is kept for a seal */
-        }
-        snprintf(path, sizeof path, "%s/session.journal", dir);
-        if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) {
-            continue;
-        }
-        if (remove(path) == 0) {
-            host_log("training: removed stale journal %s", path);
-            RMDIR(dir);     /* fails while notes or their screenshots are there: they stay */
-        } else {
-            host_log("training: stale journal %s is in use; left it", path);
-        }
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
-#else
-    /* on POSIX an open file can be unlinked, which would destroy another instance's live journal; the seal is
-       Windows-only anyway */
-#endif
-}
-
 /* writes the session into its folder and stops recording */
 void trsess_live_end(void) {
     char path[300];
-    char jpath[300];
     uint32_t frames;
-    int saved, fight, jtmp;
+    int saved, fight;
     TRSESS* s;
 
     if (!rec_on) {
         return;
     }
     fight = rec_fight;
-    /* where the journal is, before take closes it (the journal module forgets its path then) */
-    jtmp = journal_at_tmp;
-    journal_at_tmp = 0;
-    if (jtmp) {
-        snprintf(jpath, sizeof jpath, "%s", TRSESS_DERIVED_JOURNAL);
-    } else if (live_dir[0] != 0) {
-        snprintf(jpath, sizeof jpath, "%s/session.journal", live_dir);
-    } else {
-        jpath[0] = 0;
-    }
     s = trsess_rec_take();
     if (s == NULL) {
-        if (jpath[0] != 0) {
-            remove(jpath);
-        }
         return;
     }
     frames = s->frame_count;
     saved = 0;
     if (!fight) {
         host_log("training session not kept: it never reached the fight");
-        if (jpath[0] != 0) {
-            remove(jpath);
-        }
         if (live_dir[0] != 0) {
             RMDIR(live_dir);    /* empty: notes and their screenshots come with the fight */
         }
@@ -1081,25 +896,6 @@ void trsess_live_end(void) {
                      s->event_count, s->check_count, s->chapter_count, s->bookmark_count);
         } else {
             host_log("training session NOT saved: could not write %s", path);
-        }
-    }
-    if (jpath[0] != 0) {
-        if (!saved) {
-            remove(jpath);
-        } else {
-            char dest[300];
-            FILE* have;
-            snprintf(dest, sizeof dest, "%s/session.journal", live_dir);
-            if (jtmp && rename(jpath, dest) != 0) {
-                host_log("training: could not move the session journal to %s", dest);
-                remove(jpath);
-            }
-            /* the journal is in the folder: the seal runs in the background, the session as it plays now until it ends */
-            have = fopen(dest, "rb");
-            if (have != NULL) {
-                fclose(have);
-                trsess_seal_spawn(path, dest);
-            }
         }
     }
     training_slots_session_saved(rec_serial, saved ? path : NULL);

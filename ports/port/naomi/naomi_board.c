@@ -37,30 +37,6 @@ static int ram_write_watch;
 static void (*stop_fn)(void);
 static void (*frame_fn)(void);
 static int arcade;              /* the cartridge's program, not the Dreamcast's */
-
-/* the dirty-page consumers (see naomi_ram_dirty_take) */
-static unsigned dirty_users;                            /* bit per enabled consumer */
-#ifdef _WIN32
-#define DIRTY_PAGES NAOMI_RAM_PAGES
-static void* dirty_addrs[NAOMI_RAM_PAGES];
-#else
-#define DIRTY_PAGES 1u                  /* no write watch: nothing to hold */
-#endif
-static uint8_t dirty_map[NAOMI_DIRTY_USERS][DIRTY_PAGES];
-
-static void dirty_fill(int user) {
-    memset(dirty_map[user], 1, DIRTY_PAGES);
-}
-
-static void dirty_fill_all(void) {
-    int u;
-    for (u = 0; u < NAOMI_DIRTY_USERS; u++) {
-        if (dirty_users & (1u << u)) {
-            dirty_fill(u);
-        }
-    }
-}
-
 #ifdef __3DS__
 int ctr_log_line(const char* fmt, va_list ap);  /* port/ctr/ctr_log.c: queued for a thread to write */
 #endif
@@ -89,14 +65,9 @@ void host_log(const char* fmt, ...) {
 #endif
 #if !defined(__3DS__) && !defined(__PSP__)
     if (!log_init) {
-        /* MVC2_LOG: "0" writes no log file; a value other than "0" and "1" is the path of the log file (a process that
-           runs beside the game, like the background seal, keeps its own and leaves mvc2.log alone); otherwise
-           mvc2.log in the save folder */
         const char* env = getenv("MVC2_LOG");
         log_init = 1;
-        if (env != NULL && env[0] != 0 && strcmp(env, "0") != 0 && strcmp(env, "1") != 0) {
-            log_file = fopen(env, "w");
-        } else if (env == NULL || strcmp(env, "0") != 0) {
+        if (env == NULL || strcmp(env, "0") != 0) {
             log_file = fopen(host_save_path("mvc2.log"), "w");
         }
     }
@@ -178,7 +149,6 @@ int naomi_map_ram(void) {
                            MEM_RESERVE | MEM_COMMIT | MEM_WRITE_WATCH, PAGE_READWRITE);
     if (p == (void*)(uintptr_t)NAOMI_RAM_BASE) {
         ram_write_watch = 1;
-        naomi_ram_dirty_enable(NAOMI_DIRTY_SAVESTATE);
     } else {
         p = VirtualAlloc((void*)(uintptr_t)NAOMI_RAM_BASE, NAOMI_RAM_SIZE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
         ram_write_watch = 0;
@@ -296,9 +266,7 @@ void board_stop(void) {
     arcade = 0;
 }
 
-/* a restart clears this file's variables: the write watch flag and the dirty consumers are carried across, and a
-   restored consumer starts with every page dirty, as RAM was cleared and loaded behind its back */
-void board_preserve_restart(int restore, void** out_log, int* out_log_init, int* out_ww, unsigned* out_dirty_users) {
+void board_preserve_restart(int restore, void** out_log, int* out_log_init, int* out_ww) {
     if (!restore) {
 #ifndef __3DS__
         *out_log = log_file;
@@ -308,15 +276,12 @@ void board_preserve_restart(int restore, void** out_log, int* out_log_init, int*
         *out_log_init = 0;
 #endif
         *out_ww = ram_write_watch;
-        *out_dirty_users = dirty_users;
     } else {
 #ifndef __3DS__
         log_file = (FILE*)(*out_log);
         log_init = *out_log_init;
 #endif
         ram_write_watch = *out_ww;
-        dirty_users = *out_dirty_users;
-        dirty_fill_all();
     }
 }
 
@@ -466,68 +431,27 @@ int naomi_ram_has_write_watch(void) {
     return ram_write_watch;
 }
 
-/* The OS write watch is one global record: reading it with a reset clears it for everyone. So each consumer has a
-   bitmap of its own (one byte per page). A collect reads the OS record, resets it and ORs the pages into the bitmap of
-   every enabled consumer; a consumer reads and clears only its own, so none can hide a page from another. */
-/* the pages written since the last collect go to every consumer; 0 if the OS would not say (then every page is dirty
-   for everyone: nothing is known) */
-static int dirty_collect(void) {
+int naomi_ram_get_dirty_pages(void** out_pages, unsigned long* inout_count) {
 #ifdef _WIN32
-    ULONG_PTR cnt = NAOMI_RAM_PAGES, i;
     ULONG gran = 0;
-    if (!ram_write_watch) {
+    if (!ram_write_watch || out_pages == NULL || inout_count == NULL) {
         return 0;
     }
-    if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, (void*)(uintptr_t)NAOMI_RAM_BASE, NAOMI_RAM_SIZE, dirty_addrs, &cnt,
-                      &gran) != 0) {
-        dirty_fill_all();
-        return 0;
-    }
-    for (i = 0; i < cnt; i++) {
-        uintptr_t a = (uintptr_t)dirty_addrs[i];
-        if (a >= NAOMI_RAM_BASE && a < NAOMI_RAM_BASE + NAOMI_RAM_SIZE) {
-            uint32_t pg = (uint32_t)((a - NAOMI_RAM_BASE) / NAOMI_RAM_PAGE);
-            int u;
-            for (u = 0; u < NAOMI_DIRTY_USERS; u++) {
-                if (dirty_users & (1u << u)) {
-                    dirty_map[u][pg] = 1;
-                }
-            }
-        }
-    }
-    return 1;
+    return GetWriteWatch(WRITE_WATCH_FLAG_RESET, (void*)(uintptr_t)NAOMI_RAM_BASE, NAOMI_RAM_SIZE, out_pages,
+                         inout_count, &gran) == 0;
 #else
+    (void)out_pages;
+    (void)inout_count;
     return 0;
 #endif
 }
 
-void naomi_ram_dirty_enable(int user) {
-    dirty_users |= 1u << user;
-    dirty_fill(user);                   /* nothing is known about the pages yet */
-}
-
-void naomi_ram_dirty_disable(int user) {
-    dirty_users &= ~(1u << user);
-}
-
-int naomi_ram_dirty_take(int user, uint8_t* out) {
-    if (!(dirty_users & (1u << user)) || !ram_write_watch || out == NULL) {
-        return 0;
+void naomi_ram_reset_write_watch(void) {
+#ifdef _WIN32
+    if (ram_write_watch) {
+        ResetWriteWatch((void*)(uintptr_t)NAOMI_RAM_BASE, NAOMI_RAM_SIZE);
     }
-    if (!dirty_collect()) {
-        memset(dirty_map[user], 0, DIRTY_PAGES);    /* the caller compares everything, so it is in step */
-        return 0;
-    }
-    memcpy(out, dirty_map[user], DIRTY_PAGES);
-    memset(dirty_map[user], 0, DIRTY_PAGES);
-    return 1;
-}
-
-void naomi_ram_dirty_clear(int user) {
-    if ((dirty_users & (1u << user)) && ram_write_watch) {
-        dirty_collect();                /* the others keep the pages written until now */
-    }
-    memset(dirty_map[user], 0, DIRTY_PAGES);
+#endif
 }
 
 size_t naomi_board_state_size(void) {

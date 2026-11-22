@@ -465,13 +465,12 @@ mvc2_program(dc PROGRAM dc SOURCES ${DC_SOURCES} DEFINITIONS TARGET_DC BUILD_DAT
              HOST mvc2_port mvc2_lib mvc2_dc)
 target_sources(mvc2_dc PRIVATE ${PORT}/dc/dc_image.c)
 # libchdr (port/ext/libchdr), for a disc image in a CHD: its codecs, with dr_flac, and its own LZMA, miniz and zstd;
-# only the sectors' data is read, so no ECC, subcode or CRC. Its miniz also deflates, for the resync points
-# (training_resync.c)
+# only the sectors' data is read, so no ECC, subcode or CRC
 set(CHDR ${PORT}/ext/libchdr)
 file(GLOB CHDR_SOURCES ${CHDR}/src/*.c)
 add_library(mvc2_chdr STATIC ${CHDR_SOURCES} ${CHDR}/deps/lzma-26.02/src/LzmaDec.c ${CHDR}/deps/miniz-3.1.2/miniz.c
             ${CHDR}/deps/zstd-1.5.7/zstddeclib.c)
-target_compile_definitions(mvc2_chdr PRIVATE MINIZ_NO_ARCHIVE_APIS MINIZ_NO_STDIO MINIZ_NO_TIME
+target_compile_definitions(mvc2_chdr PRIVATE MINIZ_NO_ARCHIVE_APIS MINIZ_NO_DEFLATE_APIS MINIZ_NO_STDIO MINIZ_NO_TIME
                            WANT_RAW_DATA_SECTOR=0 WANT_SUBCODE=0 VERIFY_BLOCK_CRC=0 LOWRAM_TARGET=0)
 target_compile_options(mvc2_chdr PRIVATE -O2 -w ${HOST_ABI} ${HOST_FLOAT})
 
@@ -576,7 +575,6 @@ function(mvc2_executable TARGET)
             ${PORT}/training/training_rec.c
             ${PORT}/training/training_play.c
             ${PORT}/training/training_archive.c
-            ${PORT}/training/training_resync.c
             ${PORT}/training/training_rec_check.c)
         if("dc" IN_LIST ARGN)
             list(APPEND EXTRA_FRONT ${GEN}/patch_api/host_api_fill.c)
@@ -584,16 +582,15 @@ function(mvc2_executable TARGET)
     endif()
     add_executable(${TARGET} ${OBJECTS} ${FRONT_SOURCES} ${EXTRA_FRONT} ${PORT}/sys/restart.c ${PORT}/sys/host_handles.c
         ${PORT}/sys/utf8.c ${MOD_VERSION_C})
-    target_include_directories(${TARGET} PRIVATE ${PORT}/include ${PORT}/render ${PORT}/snd ${PORT}/net ${PORT}/sdl ${PORT}/training
-                               ${PORT}/ext/libchdr/deps/miniz-3.1.2)
+    target_include_directories(${TARGET} PRIVATE ${PORT}/include ${PORT}/render ${PORT}/snd ${PORT}/net ${PORT}/sdl ${PORT}/training)
     if(WIN32 AND NOT NINTENDO_3DS AND NOT PSP)
         target_include_directories(${TARGET} PRIVATE ${CMAKE_SOURCE_DIR}/third_party/ggpo/include)
         add_dependencies(${TARGET} mvc2_patch_api_gen)
         target_include_directories(${TARGET} PRIVATE ${GEN}/patch_api)
     endif()
     target_compile_definitions(${TARGET} PRIVATE ${DEFS})
-    if("dc" IN_LIST ARGN OR (WIN32 AND NOT NINTENDO_3DS AND NOT PSP))
-        target_link_libraries(${TARGET} PRIVATE mvc2_chdr)      # the Windows front end deflates resync points too
+    if("dc" IN_LIST ARGN)
+        target_link_libraries(${TARGET} PRIVATE mvc2_chdr)
     endif()
     target_compile_options(${TARGET} PRIVATE -O2 -std=gnu17 -Wall ${HOST_FLOAT})
     foreach(p ${ARGN})
