@@ -453,7 +453,7 @@ static int option_arity(const char* a) {
         { "--host-p2p", 1 },
         { "--config", 1 }, { "--join", 1 }, { "--connect", 1 }, { "--host", 1 },
         { "--relay", 1 }, { "--relay-token", 1 }, { "--delay", 1 }, { "--server", 1 },
-        { "--replay", 1 }, { "--replay-verify", 1 }, { "--session-verify", 1 }, { "--session-seal", 1 }, { "--session-playcheck", 1 }, { "--replay-seal", 1 }, { "--replay-playcheck", 1 }, { "--journal", 1 }, { "--play-session", 1 }, { "--takeover-test", 1 }, { "--record", 1 },
+        { "--replay", 1 }, { "--replay-verify", 1 }, { "--session-verify", 1 }, { "--session-seal", 1 }, { "--session-playcheck", 1 }, { "--journal", 1 }, { "--play-session", 1 }, { "--takeover-test", 1 }, { "--record", 1 },
         { "--patch", 1 }, { "--synctest", 1 }, { "--netsim", 1 }, { "--local-port", 1 },
         { "--peer-port", 1 }, { "--takeover-frame", 1 }, { "--seed", 1 }, { "--match-seed", 1 },
         { "--token", 1 }, { "--match-id", 1 }, { "--lobby", 1 },

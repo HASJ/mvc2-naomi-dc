@@ -8,8 +8,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "training_rec.h"
-
 #define MVC2R_START_CHAR_SELECT 0u
 #define MVC2R_START_FIGHT       1u
 #define REPLAY_CHECKSUM_INTERVAL 60u
@@ -70,11 +68,6 @@ typedef struct MVC2R_FILE {
     uint32_t checksum_cap;
     MVC2R_CHAPTER* chapters;
     uint32_t chapter_count, chapter_cap;
-    /* the resync points a seal made (training_resync.h), in check order; none in a file as recorded ("MVC2RRS1", and
-       the file version is 2 when there are any) */
-    TRSESS_RESYNC* resync;
-    uint32_t resync_count;
-    uint32_t resync_ram, resync_data, resync_bss;   /* the bytes of each region of the images in resync */
 } MVC2R_FILE;
 
 typedef struct REPLAY_STATUS {
@@ -120,25 +113,11 @@ void replay_rec_note_live(uint32_t frame);
 
 int  replay_rec_finish_and_save(void);
 void replay_rec_discard(void);          /* stops recording and keeps nothing */
-/* On the recording now active (a local match), starts a journal at `path`: the game's state now, then one record per
-   recorded check (training_resync.h). It is closed, and deleted if the recording is not saved, with the recording. 1 if
-   it started */
-int  replay_rec_journal(const char* path);
 void replay_rec_set_players(const char* p1_id, const char* p2_id, const char* p1_name, const char* p2_name);
 
 /* Playback, Scrubbing & Replay Takeover session */
 int  replay_session_open(const char* path);
 void replay_session_close(void);
-/* Re-runs the replay at `path` through the playback engine, loading the state the journal at `journal_path` recorded at
-   each check that does not match, and writes the points made into the file. Returns as trsess_seal does: the number of
-   points written (0: the file is unchanged), -1 on failure. It does not delete the journal */
-int  replay_seal(const char* path, const char* journal_path);
-/* the `--replay-seal <replay> --journal <journal>` mode: seals, deletes the journal when it did, logs
-   `REPLAY_SEAL PASS points=N` or `REPLAY_SEAL FAIL`. 0 if sealed, 1 if not */
-int  replay_seal_cli(const char* path, const char* journal_path);
-/* `--replay-playcheck <replay>`: plays it as it is, with its points, and logs `REPLAY_PLAYCHECK PASS mismatches=0
-   resyncs=N` or `FAIL`. 0 if it played with no mismatch */
-int  replay_playcheck_cli(const char* path);
 int  replay_session_is_active(void);
 int  replay_session_seek(uint32_t target_frame, double* out_ms);       /* any frame (tests) */
 int  replay_session_seek_shown(uint32_t target_frame);                  /* the player's: stops at the fight */

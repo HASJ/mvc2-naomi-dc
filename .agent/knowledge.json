@@ -390,29 +390,6 @@
         }
       ],
       "verified_at": "2026-11-21T14:10:55Z"
-    },
-    {
-      "id": "match-replay-resync",
-      "text": "Local versus replays (.mvc2r) resync like training sessions, through the generic trrs_* core in training/training_resync.c (trrs_journal_begin, trrs_seal_run with open/close/write steps, trrs_seal_cli, trrs_playcheck_cli, trrs_seal_spawn). versus_rec.c start() calls replay_rec_journal(<root>/local_<stamp>.journal); replay_rec_push_frame notes each check; finish() files the .mvc2r, then seal_filed() renames the journal beside it (same name, .journal) and spawns hidden --replay-seal <file> --journal <j> (log: set folder seal.log; test runs spawn none unless MVC2_SEAL_AFTER=1). Netplay never journals. Points live in section MVC2RRS1 (last; ram,data,bss,count then per point check,frame,full,raw_len,comp_len,bytes) and make the magic MVC2R\\x02; no points stays \\x01; both read; mvc2r_load_info stops at the section. mvc2r_to_log moves points into the TRSESS log, replay_src.resync = trrs_resync, replay_on_close calls trrs_play_free. --replay-verify plays through the viewer and uses points (unlike --session-verify); --replay-playcheck logs resyncs. replay_clean_stale_journals (replay_store.c, startup, not in seal modes) deletes root/set journals with no .mvc2r beside. A sealed point is ~9 MB. --versus-rec-check covers seal (0 points byte-identical, changed input -> points, plays clean), both CLIs and stale cleanup; MVC2_RESYNC_KEEP=<name> keeps a pair that needs points.",
-      "sources": [
-        {
-          "path": "ports/port/net/replay.c",
-          "sha256": "73d132431ffe264d9150591a04dbb2258bf947392a14236c8d529ebc187e91f2"
-        },
-        {
-          "path": "ports/port/net/versus_rec.c",
-          "sha256": "f8d3487b7f384df5e6bef99745ba7ac240e57976341a9aee5148437b87738adc"
-        },
-        {
-          "path": "ports/port/net/replay_store.c",
-          "sha256": "55110d86d7f1ac0dcf9a453ebbf8b48d7381eaf2c0f4ec6c826c2bfda1308dc4"
-        },
-        {
-          "path": "ports/port/training/training_resync.c",
-          "sha256": "49138215223b201e625f4b745eb42e6f533d821bd1f418874a0e288678af6da0"
-        }
-      ],
-      "verified_at": "2026-11-22T02:44:43Z"
     }
   ]
 }

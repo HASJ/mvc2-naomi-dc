@@ -23,7 +23,6 @@
 #include "playback.h"
 #include "ggpo_glue.h"
 #include "training_rec.h"
-#include "training_resync.h"
 #include "mvc2_match_api.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
@@ -45,7 +44,6 @@ static struct {
     uint32_t frame;
     uint16_t p1, p2;        /* this frame's input, as the game reads it */
     char path[600];
-    char journal[600];      /* its journal while it is recorded, "" if it has none */
     /* the canonical boot's state before the match starts, kept for the session's later matches: one boot per session */
     SAVESTATE* ready;
     int ready_restarts;     /* host_restart_count() when it was taken */
@@ -169,44 +167,10 @@ static void start(void) {
     replay_rec_begin(V.path, id, seed, CANON_TIME, MVC2R_START_CHAR_SELECT, 0, "LOCAL-P1", "LOCAL-P2", "P1", "P2",
                      0, 0);
     replay_rec_set_carry(carry, carry_len);
-    snprintf(V.journal, sizeof V.journal, "%s/local_%s.journal", dir, stamp);
-    if (!replay_rec_journal(V.journal)) {
-        V.journal[0] = 0;       /* no journal: the replay is kept as it is, with no resync points */
-    }
     V.on = 1;
     V.seen_fight = 0;
     V.frame = 0;
     host_log("versus: recording %s", V.path);
-}
-
-static void journal_of(const char* path, char* out, size_t cap);
-static int file_exists(const char* path);
-
-/* the match is filed: its journal goes beside it, and a seal process turns the two into a replay with resync points.
-   Whatever fails, the journal is deleted, and the replay stays as it was recorded */
-static void seal_filed(void) {
-    char target[600];
-
-    if (V.journal[0] == 0) {
-        return;
-    }
-    journal_of(V.path, target, sizeof target);
-    if (strcmp(target, V.journal) != 0) {
-        if (file_exists(target) || rename(V.journal, target) != 0) {
-            remove(V.journal);      /* one is there already, or it cannot be moved */
-            V.journal[0] = 0;
-            return;
-        }
-        snprintf(V.journal, sizeof V.journal, "%s", target);
-    }
-    if (!file_exists(V.journal)) {      /* the journal went bad while it was written */
-        V.journal[0] = 0;
-        return;
-    }
-    if (!trrs_seal_spawn("--replay-seal", "versus", V.path, V.journal, "seal.log")) {
-        host_log("versus: the seal did not start; the journal stays beside %s", V.path);
-    }
-    V.journal[0] = 0;
 }
 
 static void finish(void) {
@@ -223,17 +187,10 @@ static void finish(void) {
         replay_rec_set_players(id[0], id[1], name[0], name[1]);
         if (replay_rec_finish_and_save()) {
             replay_store_file(V.path, V.path, sizeof V.path);
-            seal_filed();
-        } else if (V.journal[0] != 0) {
-            remove(V.journal);      /* the replay was not saved */
         }
     } else {
         replay_rec_discard();       /* left the select without a fight: nothing worth keeping */
         host_log("versus: no fight in %s; not kept", V.path);
-    }
-    if (V.journal[0] != 0) {
-        remove(V.journal);          /* no way out of finish keeps a journal that nothing will seal */
-        V.journal[0] = 0;
     }
 }
 
@@ -524,234 +481,6 @@ static void dir_of(const char* path, char* out, size_t cap) {
     }
 }
 
-/* ---- the resync case: each filed match has a journal beside it, which a seal turns into points ---- */
-
-/* the journal of a filed replay: the same name with .journal */
-static void journal_of(const char* path, char* out, size_t cap) {
-    char* dot;
-    snprintf(out, cap, "%.599s", path);     /* a path is at most 600 bytes here */
-    dot = strrchr(out, '.');
-    if (dot != NULL && strcmp(dot, ".mvc2r") == 0) {
-        *dot = 0;
-    }
-    snprintf(out + strlen(out), cap - strlen(out), ".journal");
-}
-
-static int file_exists(const char* path) {
-    FILE* f = fopen(path, "rb");
-    if (f == NULL) return 0;
-    fclose(f);
-    return 1;
-}
-
-/* the whole file in memory (free it), or NULL */
-static uint8_t* read_all(const char* path, size_t* out_len) {
-    FILE* f = fopen(path, "rb");
-    uint8_t* buf = NULL;
-    long len;
-    *out_len = 0;
-    if (f == NULL) return NULL;
-    if (fseek(f, 0, SEEK_END) == 0 && (len = ftell(f)) > 0 && fseek(f, 0, SEEK_SET) == 0) {
-        buf = (uint8_t*)malloc((size_t)len);
-        if (buf != NULL && fread(buf, 1, (size_t)len, f) != (size_t)len) {
-            free(buf);
-            buf = NULL;
-        }
-        if (buf != NULL) *out_len = (size_t)len;
-    }
-    fclose(f);
-    return buf;
-}
-
-static int same_bytes(const uint8_t* a, size_t a_len, const uint8_t* b, size_t b_len) {
-    return a != NULL && b != NULL && a_len == b_len && memcmp(a, b, a_len) == 0;
-}
-
-/* the file's magic is MVC2R and this version byte */
-static int has_magic(const char* path, uint8_t version) {
-    uint8_t want[6] = { 'M', 'V', 'C', '2', 'R', 0 };
-    uint8_t got[6] = { 0 };
-    FILE* f = fopen(path, "rb");
-    want[5] = version;
-    if (f == NULL) return 0;
-    if (fread(got, 1, sizeof got, f) != sizeof got) memset(got, 0, sizeof got);
-    fclose(f);
-    return memcmp(got, want, sizeof want) == 0;
-}
-
-static int copy_to(const char* from, const char* to) {
-    size_t len = 0;
-    uint8_t* b = read_all(from, &len);
-    FILE* f = b != NULL ? fopen(to, "wb") : NULL;
-    int ok = f != NULL && fwrite(b, 1, len, f) == len;
-    if (f != NULL) ok = fclose(f) == 0 && ok;
-    free(b);
-    return ok;
-}
-
-/* MVC2_RESYNC_KEEP=<name>: the changed replay and its journal, before they are sealed, are copied to <name>.mvc2r and
-   <name>.journal, so that the seal process (--replay-seal) can be tried on a replay that needs points */
-static void keep_resync_pair(const char* path, const char* journal) {
-    const char* name = getenv("MVC2_RESYNC_KEEP");
-    char to[300];
-    if (name == NULL || name[0] == 0) return;
-    snprintf(to, sizeof to, "%s.mvc2r", name);
-    copy_to(path, to);
-    snprintf(to, sizeof to, "%s.journal", name);
-    copy_to(journal, to);
-    host_log("VERSUS_REC resync: kept the changed replay and its journal as %s.*", name);
-}
-
-static int resync_fail(const char* why);
-
-/* the startup cleaning of journals a crash left: with no replay beside them they go, beside one they stay, and one that is
-   open (another instance recording) is left. Planted at the root and in the set's folder */
-static int check_stale_journals(const char* set_dir) {
-    const char* root = replay_store_root();
-    char name[8][700];
-    FILE* busy;
-    int i, ok;
-
-    snprintf(name[0], sizeof name[0], "%s/stale_a.journal", root);              /* goes */
-    snprintf(name[1], sizeof name[1], "%s/stale_b.journal", root);              /* stays: its replay is beside it */
-    snprintf(name[2], sizeof name[2], "%s/stale_b.mvc2r", root);
-    snprintf(name[3], sizeof name[3], "%s/stale_c.journal", set_dir);           /* goes */
-    snprintf(name[4], sizeof name[4], "%s/stale_d.journal", set_dir);           /* stays */
-    snprintf(name[5], sizeof name[5], "%s/stale_d.mvc2r", set_dir);
-    snprintf(name[6], sizeof name[6], "%s/stale_e.journal", set_dir);           /* stays: it is open */
-    snprintf(name[7], sizeof name[7], "%s/stale_f.txt", root);                  /* stays: not a journal */
-    for (i = 0; i < 8; i++) {
-        FILE* f = fopen(name[i], "wb");
-        if (f == NULL) {
-            return resync_fail("cannot plant the stale journals");
-        }
-        fputs("x", f);
-        fclose(f);
-    }
-    busy = fopen(name[6], "wb");
-    replay_clean_stale_journals();
-    if (busy != NULL) {
-        fclose(busy);
-    }
-    ok = !file_exists(name[0]) && file_exists(name[1]) && file_exists(name[2]) && !file_exists(name[3]) &&
-         file_exists(name[4]) && file_exists(name[5]) && (busy == NULL || file_exists(name[6])) && file_exists(name[7]);
-    if (ok) {
-        host_log("VERSUS_REC stale journals: the ones with no replay beside them are deleted, at the root and in a set; "
-                 "one beside its replay, one that is open and a file that is not a journal are left");
-    }
-    for (i = 0; i < 8; i++) {
-        remove(name[i]);
-    }
-    return ok ? 1 : resync_fail("the cleaning of stale journals deleted or kept the wrong ones");
-}
-
-static int resync_fail(const char* why) {
-    host_log("VERSUS_REC FAIL (resync): %s", why);
-    return 0;
-}
-
-/* Match 1 is sealed from its journal: unchanged, it needs no point and the file stays as it is (MVC2R 1); with one
-   input changed in the middle of the fight it needs some, the file becomes MVC2R 2 with them, and plays through with no
-   mismatch. Match 2 goes through the seal's command line mode, which deletes the journal, and the sealed match 1
-   through the playcheck's */
-static int check_resync(char path[3][600]) {
-    char jr[3][700], set_dir[600], log_path[700];
-    uint8_t *before = NULL, *after = NULL;
-    size_t before_len = 0, after_len = 0;
-    MVC2R_FILE file;
-    uint32_t x, start, mismatches, resyncs;
-    int m, sealed, ok;
-
-    for (m = 0; m < 3; m++) {
-        journal_of(path[m], jr[m], sizeof jr[m]);
-        if (!file_exists(jr[m])) {
-            host_log("VERSUS_REC resync: no journal beside %s", path[m]);
-            return resync_fail("a filed match has no journal beside it");
-        }
-    }
-    host_log("VERSUS_REC resync: each of the three matches has its journal beside it");
-    dir_of(path[0], set_dir, sizeof set_dir);
-    snprintf(log_path, sizeof log_path, "%s/seal.log", set_dir);
-
-    before = read_all(path[0], &before_len);
-    sealed = replay_seal(path[0], jr[0]);
-    after = read_all(path[0], &after_len);
-    ok = sealed == 0 && same_bytes(before, before_len, after, after_len) && has_magic(path[0], 1);
-    free(before);
-    free(after);
-    if (!ok) {
-        host_log("VERSUS_REC resync: sealing the unchanged match returned %d", sealed);
-        return resync_fail("sealing an unchanged match did not return 0 and leave the file as it was");
-    }
-    host_log("VERSUS_REC resync: the unchanged match sealed with 0 points and the file is as it was");
-
-    mvc2r_init(&file);
-    if (!mvc2r_load(&file, path[0])) {
-        return resync_fail("cannot load match 1");
-    }
-    start = mvc2r_fight_start(&file);
-    x = start + (file.hdr.duration_frames - start) / 2u;
-    file.frames[x] = (uint32_t)net_pack_input(JVS_LEFT | JVS_B3) | ((uint32_t)net_pack_input(JVS_RIGHT | JVS_B6) << 16);
-    ok = mvc2r_save(&file, path[0]);
-    mvc2r_free(&file);
-    if (!ok) {
-        return resync_fail("cannot write the changed match 1");
-    }
-    keep_resync_pair(path[0], jr[0]);
-    sealed = replay_seal(path[0], jr[0]);
-    if (sealed < 1) {
-        host_log("VERSUS_REC resync: sealing the changed match (input at frame %u) returned %d", x, sealed);
-        return resync_fail("sealing a changed match found no point");
-    }
-    if (!has_magic(path[0], 2)) {
-        return resync_fail("a sealed file with points is not MVC2R 2");
-    }
-    mvc2r_init(&file);
-    if (!mvc2r_load(&file, path[0]) || file.resync_count != (uint32_t)sealed) {
-        host_log("VERSUS_REC resync: sealed %d points, the file holds %u", sealed, file.resync_count);
-        mvc2r_free(&file);
-        return resync_fail("the sealed file does not hold the points sealing returned");
-    }
-    mvc2r_free(&file);
-    host_log("VERSUS_REC resync: the changed match (input at frame %u) sealed with %d points, magic MVC2R 2", x, sealed);
-
-    if (!replay_session_open(path[0])) {
-        return resync_fail("the sealed match does not open");
-    }
-    while (pb_cur() < pb_frame_count() && pb_step(0, 0)) {
-    }
-    mismatches = pb_mismatches();
-    resyncs = pb_resyncs();
-    replay_session_close();
-    if (mismatches != 0 || resyncs < 1) {
-        host_log("VERSUS_REC resync: the sealed match played with %u mismatches and %u resyncs", mismatches, resyncs);
-        return resync_fail("a sealed match did not play through with a resync and no mismatch");
-    }
-    host_log("VERSUS_REC resync: the sealed match plays through: mismatches=%u resyncs=%u", mismatches, resyncs);
-
-    before = read_all(path[1], &before_len);
-    if (replay_seal_cli(path[1], jr[1]) != 0 || file_exists(jr[1])) {
-        free(before);
-        return resync_fail("--replay-seal on an unchanged match did not succeed and delete the journal");
-    }
-    after = read_all(path[1], &after_len);
-    ok = same_bytes(before, before_len, after, after_len);
-    free(before);
-    free(after);
-    if (!ok) {
-        return resync_fail("--replay-seal on an unchanged match changed the file");
-    }
-    if (replay_playcheck_cli(path[0]) != 0) {
-        return resync_fail("--replay-playcheck of the sealed match failed");
-    }
-    host_log("VERSUS_REC resync: the seal's mode deleted the journal; the playcheck's mode passed");
-    for (m = 0; m < 3; m++) {
-        remove(jr[m]);
-    }
-    remove(log_path);
-    return 1;
-}
-
 static int run_check(void);
 
 /* the check's replays are filed under a folder of its own, removed when it passes */
@@ -931,16 +660,6 @@ static int run_check(void) {
             return 1;
         }
         host_log("VERSUS_REC: the three matches are one set, filed in %s", d0);
-    }
-    if (!check_resync(path)) {
-        return 1;
-    }
-    {
-        char set_dir[600];
-        dir_of(path[0], set_dir, sizeof set_dir);
-        if (!check_stale_journals(set_dir)) {
-            return 1;
-        }
     }
     for (m = 0; m < 3; m++) {
         remove(path[m]);

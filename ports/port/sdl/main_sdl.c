@@ -1127,11 +1127,10 @@ int main(int argc, char** argv) {
                has_arg(argc, argv, "--training-check") || has_arg(argc, argv, "--input-check") ||
                has_arg(argc, argv, "--session-check") || has_arg(argc, argv, "--session-verify") ||
                has_arg(argc, argv, "--session-seal") || has_arg(argc, argv, "--session-playcheck") ||
-               has_arg(argc, argv, "--replay-seal") || has_arg(argc, argv, "--replay-playcheck") ||
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
                has_arg(argc, argv, "--ui-smoke-test") ||
                has_arg(argc, argv, "--synctest") || getenv("MVC2_SYNCTEST") != NULL;
-    if (has_arg(argc, argv, "--session-seal") || has_arg(argc, argv, "--replay-seal")) {
+    if (has_arg(argc, argv, "--session-seal")) {
         host_no_save = 1;
     }
     hunting = test_run && hunt_init();
@@ -1177,7 +1176,7 @@ int main(int argc, char** argv) {
     }
     /* the seal runs beside a game that is open: it must not take over its URI listener (the port file it writes is the
        game's, and removed when this process ends) */
-    if (cli_get_opt("session-seal") == NULL && cli_get_opt("replay-seal") == NULL) {
+    if (cli_get_opt("session-seal") == NULL) {
         uri_ipc_listen_start();
     }
     net_ui_init();
@@ -1194,9 +1193,8 @@ int main(int argc, char** argv) {
         shutdown_front();
         return 1;
     }
-    if (cli_get_opt("session-seal") == NULL && cli_get_opt("replay-seal") == NULL) {
+    if (cli_get_opt("session-seal") == NULL) {
         trsess_clean_stale_journals();     /* what a crashed session left behind; the seal runs beside a live one */
-        replay_clean_stale_journals();     /* and a crashed match recording */
     }
     if (cli_has_flag("training")) {
         const HOST_PROGRAM* prog = board_program();
@@ -1242,18 +1240,6 @@ int main(int argc, char** argv) {
     }
     if (cli_get_opt("session-playcheck") != NULL) {
         int test_rc = trsess_playcheck_cli(cli_get_opt("session-playcheck"));
-        uri_ipc_listen_stop();
-        shutdown_front();
-        return test_rc;
-    }
-    if (cli_get_opt("replay-seal") != NULL) {
-        int test_rc = replay_seal_cli(cli_get_opt("replay-seal"), cli_get_opt("journal"));
-        uri_ipc_listen_stop();
-        shutdown_front();
-        return test_rc;
-    }
-    if (cli_get_opt("replay-playcheck") != NULL) {
-        int test_rc = replay_playcheck_cli(cli_get_opt("replay-playcheck"));
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;

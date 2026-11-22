@@ -25,11 +25,6 @@ int replay_store_file(const char* path, char* out, size_t cap);
 /* files the replays left loose at the root by older versions, oldest first; gives how many were filed */
 int replay_store_migrate(void);
 
-/* deletes the journals a crashed recording left: <root>/X.journal and <root>/<pair>/<set>/X.journal with no X.mvc2r
-   beside them (a journal beside its replay stays: a seal that was cut short can be run again from it). A journal that is
-   open in another instance cannot be deleted on Windows: it is logged and left. Runs once at startup, not in a seal */
-void replay_clean_stale_journals(void);
-
 /* every filed replay: its path and its set folder */
 typedef void (*REPLAY_STORE_VISIT)(const char* path, const char* set_dir, void* ctx);
 int replay_store_visit(REPLAY_STORE_VISIT fn, void* ctx);
