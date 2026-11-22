@@ -5,11 +5,13 @@ from __future__ import annotations
 import copy
 import math
 import os
+import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import tkinter as tk
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -295,6 +297,11 @@ class MoveEditorApp:
         self._drag_moved: bool = False
         self._test_proc: Optional[subprocess.Popen] = None
         self._test_backup: Optional[Tuple[List[Tuple[Path, Path]], tempfile.TemporaryDirectory]] = None
+        self._test_ml_backup: Optional[_ed.MlBackup] = None  # the game folder's char_XX.ml while Test in Game shows the edited page
+        # "Measure & Update Movelist": the worker thread only puts ("line", text) / ("done", ok, msg) on the queue
+        self._measure_thread: Optional[threading.Thread] = None
+        self._measure_queue: "queue.Queue[Tuple]" = queue.Queue()
+        self._measure_char: int = 0x00
 
         # Playback state
         self.is_playing: bool = False
@@ -334,6 +341,7 @@ class MoveEditorApp:
         self.var_move = tk.StringVar(value="(All / None)")
         self.var_version = tk.StringVar(value="All versions")
         self.var_sync_action_hit = tk.BooleanVar(value=True)
+        self.var_update_ml = tk.BooleanVar(value=False)
         self.var_atck = tk.StringVar()
         self.var_move_timing = tk.StringVar(value="Select a Move to see chained states and code timers.")
         self.var_move_notes = tk.StringVar(value="")
@@ -595,6 +603,16 @@ class MoveEditorApp:
         ttk.Button(top2, text="Rebuild EXE", command=self._on_rebuild_exe).pack(side="right", padx=2)
         ttk.Button(top2, text="Git Commit...", command=self._open_git_dialog).pack(side="right", padx=2)
         ttk.Button(top2, text="Backups / Restore...", command=self._open_backup_dialog).pack(side="right", padx=2)
+
+        # A third row, so the buttons above keep their room at the minimum window width
+        top3 = ttk.Frame(self.root, padding=(6, 0, 6, 2))
+        top3.pack(fill="x")
+        self.btn_measure = ttk.Button(top3, text="Measure & Update Movelist", command=self.measure_movelist)
+        self.btn_measure.pack(side="left", padx=(0, 6))
+        attach_tooltip(self.btn_measure, FIELD_TOOLTIPS["measure_movelist"])
+        self.chk_update_ml = ttk.Checkbutton(top3, text="Update movelist (.ml) on Save", variable=self.var_update_ml)
+        self.chk_update_ml.pack(side="left")
+        attach_tooltip(self.chk_update_ml, FIELD_TOOLTIPS["update_ml_on_save"])
 
         # Main Split Pane: Left (Hitbox & Animation Viewer) | Right (Move Properties)
         paned = ttk.PanedWindow(self.root, orient="horizontal")
@@ -3672,6 +3690,9 @@ class MoveEditorApp:
     def save_all(self) -> None:
         if not self.char_data:
             return
+        if self._measure_running():
+            self._error_dialog("Save", "A measurement is running in the game folder. Wait for it to finish, then save.")
+            return
         if not self.no_active_hit_data:
             self._on_hit_data_changed()
         if self.src_stage is not None and self.src_stage.ops:
@@ -3775,7 +3796,100 @@ class MoveEditorApp:
         else:
             self.set_status(f"Saved C sources, patched PL{HX}_DAT.BIN, and kept backup '{snap.backup_dir.name}'.")
 
+        self._measure_after_save(dat_path.exists())
+
+    def _measure_after_save(self, bin_installed: bool) -> None:
+        """The 'Update movelist (.ml) on Save' checkbox: measure the saved character once the save is done."""
+        if not self.var_update_ml.get() or not bin_installed:
+            return
+        if self.dirty_src_c:  # src/ edits are not in the executables yet: a measurement would show the old behaviour
+            self.set_status(self.var_status.get() + " Movelist not updated: rebuild the EXE first, then use Measure & Update Movelist.")
+            return
+        self._start_measure(self.char_id)
+
+    # ------------------------------------------------------------------
+    # Measure & Update Movelist (worker thread)
+    # ------------------------------------------------------------------
+
+    def _measure_running(self) -> bool:
+        return self._measure_thread is not None and self._measure_thread.is_alive()
+
+    def measure_movelist(self) -> None:
+        """Toolbar button: measure the current character in the game, then regenerate its movelist page."""
+        if not self.char_data:
+            return
+        if self._measure_running():
+            self.set_status("A measurement is already running.")
+            return
+        if self._test_proc is not None and self._test_proc.poll() is None:
+            self._error_dialog("Measure & Update Movelist", "Close the test game first: the measurement starts the game from the same folder.")
+            return
+        if not (self.repo_root / "ports" / "build-dist" / "mvc2dc.exe").exists():
+            self._error_dialog("Measure & Update Movelist", "Could not find ports/build-dist/mvc2dc.exe.\nBuild and install the PC port first.")
+            return
+        if self.dirty_data and not self._confirm(
+            "Unsaved changes",
+            "The measurement uses the installed PLXX_DAT.BIN, which does not have your unsaved edits.\n\nSave first (turn on 'Update movelist (.ml) on Save' to measure after saving). Measure the installed data anyway?",
+        ):
+            return
+        self._start_measure(self.char_id)
+
+    def _start_measure(self, char_id: int) -> None:
+        """Run `editor_data.measure_and_sync` on a worker thread; the Tk side polls a queue (no Tk call from the thread)."""
+        if self._measure_running():
+            return
+        self._measure_char = char_id
+        self._measure_queue = q = queue.Queue()
+        repo_root = self.repo_root
+
+        def work() -> None:
+            try:
+                ok, msg = _ed.measure_and_sync(repo_root, char_id, on_line=lambda ln: q.put(("line", ln)))
+            except Exception as exc:  # a crash in the pipeline must reach the user, not die in the thread
+                ok, msg = False, f"{type(exc).__name__}: {exc}"
+            q.put(("done", ok, msg))
+
+        self.btn_measure.configure(state="disabled", text="Measuring...")
+        self.set_status(f"Measuring pl{char_id:02x} in the game (takes minutes; the game window stays minimized)...")
+        self._measure_thread = threading.Thread(target=work, name="measure_movelist", daemon=True)
+        self._measure_thread.start()
+        self.root.after(200, self._poll_measure)
+
+    def _poll_measure(self) -> None:
+        """Show the latest output line in the status bar; when the worker is done, finish on the Tk thread."""
+        done: Optional[Tuple[bool, str]] = None
+        last = ""
+        while True:
+            try:
+                item = self._measure_queue.get_nowait()
+            except queue.Empty:
+                break
+            if item[0] == "line":
+                last = item[1]
+            else:
+                done = (item[1], item[2])
+        if done is not None:
+            self._finish_measure(*done)
+            return
+        if last.strip():
+            self.set_status(f"Measuring pl{self._measure_char:02x}: {last.strip()[:140]}")
+        self.root.after(200, self._poll_measure)
+
+    def _finish_measure(self, ok: bool, msg: str) -> None:
+        self.btn_measure.configure(state="normal", text="Measure & Update Movelist")
+        cid = self._measure_char
+        self.set_status(f"pl{cid:02x} movelist {'updated' if ok else 'NOT updated'}: {msg}")
+        if cid == self.char_id and self.char_data:
+            self._flush_live_readout()  # load_measured dropped its cache: show the new [M] now
+        if ok:
+            messagebox.showinfo("Measure & Update Movelist", f"pl{cid:02x}: {msg}")
+        else:
+            self._error_dialog("Measure & Update Movelist", f"pl{cid:02x}: {msg}")
+
     def _on_rebuild_exe(self) -> None:
+        if self._measure_running():
+            self._error_dialog("Rebuild EXE", "A measurement is using mvc2dc.exe. Wait for it to finish, then rebuild.")
+            return
         self.set_status("Rebuilding mvc2.exe and mvc2dc.exe...")
         self.root.update_idletasks()
         ok, msg = rebuild_pc_port(self.repo_root)
@@ -3973,6 +4087,15 @@ class MoveEditorApp:
 
         _bak(dat_path, "dat")
 
+        # The training movelist overlay (Ctrl+5 / Ctrl+M in the game) shows the edited page, not the one on disk.
+        # Render it BEFORE patching PLXX_DAT.BIN: a measured value stays on a row only while the row's computed values
+        # equal those of the installed data, and the patched file would make every edited row look unchanged.
+        try:
+            self._test_ml_backup = _ed.write_temp_ml(self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules)
+        except Exception as exc:  # the test game still runs with the edited PLXX_DAT.BIN
+            self._test_ml_backup = None
+            self.set_status(f"Test in Game: the movelist page was not updated ({type(exc).__name__}: {exc}).")
+
         p5 = compile_char_bin(self.char_data)
         p6 = compile_frame_box_bin(self.char_data.frame_boxes)
         p7 = compile_hit_box_bin(self.char_data.hit_boxes)
@@ -4029,9 +4152,17 @@ class MoveEditorApp:
         return dat_path, None
 
     def _restore_temp_test_patch(self) -> bool:
-        """Restore PLXX_DAT.BIN and any temporary test EXEs from backup and clean up."""
+        """Restore PLXX_DAT.BIN, any temporary test EXEs and the game folder's movelist page from backup and clean up."""
+        ml_restored = False
+        if self._test_ml_backup is not None:
+            ml_backup, self._test_ml_backup = self._test_ml_backup, None
+            try:
+                _ed.restore_ml(ml_backup)
+                ml_restored = True
+            except OSError as exc:
+                self.set_status(f"Could not restore {ml_backup.path}: {exc}")
         if self._test_backup is None:
-            return False
+            return ml_restored
         bak_files, td = self._test_backup
         self._test_backup = None
         try:
@@ -4058,6 +4189,10 @@ class MoveEditorApp:
             self._restore_temp_test_patch()
             self.btn_test_game.configure(text="Test in Game")
             self.set_status("Stopped test game and restored original files (unsaved changes remain in editor).")
+            return
+
+        if self._measure_running():
+            self._error_dialog("Test in Game", "A measurement is running in the game folder. Wait for it to finish, then test.")
             return
 
         dist_dir = self.repo_root / "ports" / "build-dist"
@@ -4101,6 +4236,11 @@ class MoveEditorApp:
         self.var_status.set(msg)
 
     def _on_close(self) -> None:
+        if self._measure_running() and not self._confirm(
+            "Measurement running",
+            "A measurement is still running. Closing the editor does not stop the game or the scripts it started, and the last step (copying the page into the game folder) would be skipped.\n\nClose anyway?",
+        ):
+            return
         if self._test_proc is not None and self._test_proc.poll() is None:
             try:
                 self._test_proc.terminate()

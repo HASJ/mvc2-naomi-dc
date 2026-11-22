@@ -6,13 +6,18 @@ import shutil
 import struct
 import sys
 import tempfile
+import threading
+import time
 import tkinter as tk
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from move_editor import app as app_mod
 from move_editor import backup_git, c_data, constants, pl_dat
+from move_editor import editor_data as _ed
 from move_editor import frame_data as fd
 from move_editor import src_stage
 from move_editor.src_patch import SrcPatchError
@@ -895,6 +900,217 @@ class MoveEditorVerificationTests(unittest.TestCase):
             self.assertEqual(app.src_stage.ops, [])
             self.assertEqual(fd.extract_timer_durations(tmp, 0x07)["pl07_sp_charge"].frames, old + 30)
             self.assertEqual(self._real_src_bytes(0x07), before)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+
+    # ---- V5: Measure & Update Movelist, Update-on-Save, Test in Game movelist page ----
+
+    def _spin_until(self, tk_root: tk.Tk, cond, seconds: float = 10.0) -> None:
+        end = time.time() + seconds
+        while not cond() and time.time() < end:
+            tk_root.update()
+            time.sleep(0.01)
+        self.assertTrue(cond(), "timed out waiting for the GUI")
+
+    def test_27_measure_button_runs_on_a_worker_thread_and_refreshes(self) -> None:
+        """The button disables while the worker runs, the status shows its latest line, a second start and the
+        game-folder writers are refused meanwhile, and the end re-enables the button and refreshes [M]."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        release = threading.Event()
+        calls = []
+
+        def fake(root, cid, on_line=None, timeout=900):
+            calls.append((threading.current_thread() is threading.main_thread(), cid))
+            on_line("running job 3/9")
+            release.wait(10)
+            return True, "measured 9 jobs; char_00.ml copied"
+
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            if not (self.repo / "ports" / "build-dist" / "mvc2dc.exe").exists():
+                self.skipTest("ports/build-dist/mvc2dc.exe is not installed")
+            shown, infos, flushed = [], [], []
+            app._error_dialog = lambda title, msg: shown.append((title, msg))  # type: ignore[method-assign]
+            app._confirm = lambda title, msg: self.fail("no unsaved edits: nothing to confirm")  # type: ignore[method-assign]
+            real_flush = app._flush_live_readout
+            app._flush_live_readout = lambda: (flushed.append(1), real_flush())  # type: ignore[method-assign]
+            with mock.patch.object(_ed, "measure_and_sync", fake), mock.patch.object(
+                app_mod.messagebox, "showinfo", lambda title, msg, **kw: infos.append(msg)
+            ):
+                app.measure_movelist()
+                self.assertTrue(app._measure_running())
+                self.assertEqual(str(app.btn_measure.cget("state")), "disabled")
+                self._spin_until(tk_root, lambda: "running job 3/9" in app.var_status.get())
+                self.assertEqual(calls, [(False, 0x00)])  # not the Tk thread
+
+                app.measure_movelist()  # already running: no second thread
+                self.assertEqual(len(calls), 1)
+                app.save_all()
+                app.test_in_game()
+                app._on_rebuild_exe()
+                self.assertEqual([t for t, _ in shown], ["Save", "Test in Game", "Rebuild EXE"])
+
+                release.set()
+                self._spin_until(tk_root, lambda: not app._measure_running() and infos)
+                tk_root.update()
+            self.assertEqual(str(app.btn_measure.cget("state")), "normal")
+            self.assertEqual(app.btn_measure.cget("text"), "Measure & Update Movelist")
+            self.assertIn("pl00 movelist updated", app.var_status.get())
+            self.assertEqual(flushed, [1])
+            self.assertEqual(len(infos), 1)
+            app.stop_play()
+        finally:
+            release.set()
+            tk_root.destroy()
+
+    def test_28_measure_failure_is_shown_and_unsaved_edits_are_confirmed(self) -> None:
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            if not (self.repo / "ports" / "build-dist" / "mvc2dc.exe").exists():
+                self.skipTest("ports/build-dist/mvc2dc.exe is not installed")
+            shown, asked = [], []
+            app._error_dialog = lambda title, msg: shown.append((title, msg))  # type: ignore[method-assign]
+            app._confirm = lambda title, msg: (asked.append(title), False)[1]  # type: ignore[method-assign]
+            app.dirty_data = True
+            with mock.patch.object(_ed, "measure_and_sync", lambda *a, **k: self.fail("declined: must not start")):
+                app.measure_movelist()
+            self.assertEqual(asked, ["Unsaved changes"])
+            self.assertFalse(app._measure_running())
+            self.assertEqual(str(app.btn_measure.cget("state")), "normal")
+
+            app._confirm = lambda title, msg: True  # type: ignore[method-assign]
+
+            def boom(root, cid, on_line=None, timeout=900):
+                return False, "mvc2dc.exe exited with code 3"
+
+            with mock.patch.object(_ed, "measure_and_sync", boom):
+                app.measure_movelist()
+                self._spin_until(tk_root, lambda: shown)
+            self.assertEqual(shown[0][0], "Measure & Update Movelist")
+            self.assertIn("mvc2dc.exe exited with code 3", shown[0][1])
+            self.assertIn("NOT updated", app.var_status.get())
+            self.assertEqual(str(app.btn_measure.cget("state")), "normal")
+
+            def crash(root, cid, on_line=None, timeout=900):
+                raise RuntimeError("no python")
+
+            shown.clear()
+            with mock.patch.object(_ed, "measure_and_sync", crash):
+                app.measure_movelist()
+                self._spin_until(tk_root, lambda: shown)
+            self.assertIn("RuntimeError: no python", shown[0][1])
+            app.dirty_data = False
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_29_update_on_save_measures_only_when_checked_and_rebuilt(self) -> None:
+        """_measure_after_save (the tail of save_all): off by default; with src/ edits not yet rebuilt it explains
+        instead of measuring on a stale EXE; otherwise it starts one measurement of the saved character."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        started = []
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            app._start_measure = lambda cid: started.append(cid)  # type: ignore[method-assign]
+            self.assertFalse(app.var_update_ml.get())
+            app._measure_after_save(True)
+            self.assertEqual(started, [])
+            app.var_update_ml.set(True)
+            app._measure_after_save(False)  # no PLXX_DAT.BIN installed: nothing was measured data
+            self.assertEqual(started, [])
+            app.dirty_src_c = True
+            app.set_status("Saved.")
+            app._measure_after_save(True)
+            self.assertEqual(started, [])
+            self.assertIn("rebuild the EXE first", app.var_status.get())
+            app.dirty_src_c = False
+            app._measure_after_save(True)
+            self.assertEqual(started, [0x00])
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_30_test_in_game_shows_the_edited_page_and_restores_the_old_one(self) -> None:
+        """Test in Game writes the edited char_XX.ml into the game folder (a scratch folder here) and puts the old
+        bytes back, or removes the file when there was none."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        dat_path = self.disc / "PL00_DAT.BIN"
+        if not dat_path.exists():
+            self.skipTest("PL00_DAT.BIN is not installed")
+        orig_bin = dat_path.read_bytes()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            with tempfile.TemporaryDirectory() as td:
+                game_ml = Path(td)
+                ml_path = game_ml / "char_00.ml"
+                with mock.patch.object(_ed, "dist_movelist_dir", lambda root: game_ml):
+                    untouched = _ed.render_temp_ml(self.repo, 0x00, app.char_data, app.char_catalog, app.bounce_rules)
+                    # an edit that changes Ryu 5LP's startup
+                    pick_move(app, move_id="norm_5lp")
+                    app.current_frame_idx = 0
+                    app.var_fr_ctr.set(app._current_frame().ctr + 3)  # type: ignore[union-attr]
+                    app._on_frame_fields_changed()
+
+                    for old in (b"old page\n", None):  # a page was installed / none was
+                        if old is not None:
+                            ml_path.write_bytes(old)
+                        else:
+                            ml_path.unlink(missing_ok=True)
+                        patched, err = app._prepare_temp_test_patch(include_src_c=False)
+                        self.assertIsNone(err)
+                        self.assertEqual(patched, dat_path)
+                        self.assertTrue(ml_path.exists())
+                        edited = ml_path.read_text(encoding="utf-8")
+                        self.assertNotEqual(edited, untouched)
+                        self.assertNotEqual(dat_path.read_bytes(), orig_bin)
+                        self.assertTrue(app._restore_temp_test_patch())
+                        self.assertIsNone(app._test_ml_backup)
+                        self.assertEqual(dat_path.read_bytes(), orig_bin)
+                        if old is not None:
+                            self.assertEqual(ml_path.read_bytes(), old)
+                        else:
+                            self.assertFalse(ml_path.exists())
+                    # a second restore has nothing left to do
+                    self.assertFalse(app._restore_temp_test_patch())
+            app.stop_play()
+        finally:
+            if dat_path.read_bytes() != orig_bin:
+                dat_path.write_bytes(orig_bin)
+            tk_root.destroy()
+
+    def test_31_test_in_game_launches_the_dreamcast_exe(self) -> None:
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        launched = []
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            if not (self.repo / "ports" / "build-dist" / "mvc2dc.exe").exists():
+                self.skipTest("ports/build-dist/mvc2dc.exe is not installed")
+            app._prepare_temp_test_patch = lambda include_src_c=True: (Path("x"), None)  # type: ignore[method-assign]
+
+            class _Proc:
+                def poll(self):
+                    return 0
+
+            def popen(cmd, cwd=None, **kw):
+                launched.append((Path(cmd[0]).name, Path(cwd).name))
+                return _Proc()
+
+            with mock.patch.object(app_mod.subprocess, "Popen", popen):
+                app.test_in_game()
+            self.assertEqual(launched, [("mvc2dc.exe", "build-dist")])
             app.stop_play()
         finally:
             tk_root.destroy()

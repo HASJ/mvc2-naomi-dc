@@ -97,7 +97,9 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "undo": "Undo the last edit to animations, hitboxes, move hit data, bounce rules, or whiff meter (Ctrl+Z).",
     "redo": "Redo the last undone edit (Ctrl+Shift+Z).",
     "discard_action": "Revert all unsaved changes made to the currently selected Action/State (its frames, its used FrameBoxes/HitBoxes, and its linked Hit Data) back to the last saved state. This action itself can be undone with Ctrl+Z.",
-    "test_in_game": "Temporarily patch PLXX_DAT.BIN in-memory/temp and launch mvc2.exe to test your unsaved animation, hitbox, and Move Hit Data changes without saving to C files. Automatically restores PLXX_DAT.BIN when the game closes.",
+    "test_in_game": "Temporarily patch PLXX_DAT.BIN in-memory/temp and launch mvc2dc.exe (the Dreamcast program: the edited character data and the training movelist exist only there) to test your unsaved animation, hitbox, and Move Hit Data changes without saving to C files. The movelist page in the game (Ctrl+5 / Ctrl+M in training) shows your edited frame data. Automatically restores PLXX_DAT.BIN and the movelist page when the game closes.",
+    "measure_movelist": "Measure this character's moves in the game (mvc2dc.exe, started minimized without taking focus), merge the results into tools/movelist_measured.txt, regenerate its movelist page and copy it to ports/build-dist/movelists/. It takes minutes and runs in the background. The measurement uses the installed PLXX_DAT.BIN, so Save first.",
+    "update_ml_on_save": "After Save, measure this character and update its movelist page (same as the Measure & Update Movelist button). It takes minutes, so it is off by default. Skipped while src/ edits are not yet rebuilt into the EXE.",
 
     # Viewer & Hitbox editor
     "zoom": "Canvas zoom multiplier (1x..8x).",
