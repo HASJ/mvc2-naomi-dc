@@ -29,6 +29,7 @@ MOVE	NORM	Jump HK	j.HK	9	11	11	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Forward Heavy Punch	6+HP	13	4	20	+1	-6	M	
 MOVE	CMD	Forward Heavy Kick (slide)	6+HK	10	8	11	+6	-1	M	
 MOVE	CMD	Back Heavy Kick (hop)	4+HK	23	10	17	-8	-13	M	Overhead
+MOVE	CMD	Down + LK in the air	j.2LK	5	10	6	-	-	C	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Sonic Boom	[4]6+P	9	1	29	-14	-20	M	Projectile
 MOVE	SPEC	Somersault Shell (LK)	[2]8+LK	7	15	42	Launch	-24	M	Invuln:1-6F

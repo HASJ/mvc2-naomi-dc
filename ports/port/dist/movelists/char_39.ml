@@ -26,6 +26,8 @@ MOVE	NORM	Jump HP	j.HP	7	4	20	-3	-8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	13	8	-8	-9	M	Overhead
 MOVE	NORM	Jump MK	j.MK	4	4	6	+2	+1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	28(16)	8	+18	+13	M	Overhead,AirFin
+MOVE	CMD	Crouch Forward HP	3+HP	7	15	22	KD	-19	C	Low
+MOVE	CMD	Jump Down HK (high)	j.2HK	13	2	-	-	-	C	Overhead
 MOVE	CMD	Drill Claw	HP+LK	13	24	1	Launch	-30	M	AirFin
 MOVE	SPEC	Tornado Claw (LP)	623+LP	7	23	25	Launch	-26	M	
 MOVE	SPEC	Tornado Claw (HP)	623+HP	7	25	39	Launch	-42	M	
@@ -37,3 +39,4 @@ MOVE	HYPER	Weapon X	623+PP	40	91(21)	105	KD	-9	M
 MOVE	HYPER	Berserker Barrage X	236+PP	74	4	52	KD	-38	M	
 MOVE	HYPER	Fatal Claw (not used)	623+KK	2	-	43	KD	-26	C	Projectile
 MOVE	HYPER	Berserker Charge (not used)	236+KK	14	2	24	Launch	-8	C	Dur:480F
+NOTE	Jump Down HK (high): recovery continues in a later state, so it is not listed

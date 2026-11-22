@@ -40,6 +40,13 @@ Normals
   Jump MK   | j.MK  | 4  | 4      | 6   | +2     | +1  | [M] | Overhead
   Jump HK   | j.HK  | 7  | 28(16) | 8   | +18    | +13 | [M] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------+-------+----+-----+-----+-----+-----+-----+-----------
+  Crouch Forward HP   | 3+HP  | 7  | 15  | 22  | KD  | -19 | [C] | Low
+  Jump Down HK (high) | j.2HK | 8  | 4   | -   | -   | -   | [C] | Overhead
+
 Specials
 --------
   Move                   | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
@@ -61,3 +68,7 @@ Hypers
   Berserker Charge    | 236+KK | 13 | 2      | 24  | Launch | -7  | [M] | Dur:480F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Jump Down HK (high): recovery continues in a later state, so it is not listed

@@ -42,9 +42,10 @@ Normals
 
 Command Normals
 ---------------
-  Move      | Input       | St | Act | Rec | Hit | Blk | Src | Properties
-  ----------+-------------+----+-----+-----+-----+-----+-----+-----------
-  Air Throw | j.4/6+HP/HK | -  | -   | -   | -   | -   | [-] | Throw
+  Move                | Input       | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------+-------------+----+-----+-----+-----+-----+-----+----------------------
+  Jump Down HK (high) | j.2HK       | 13 | 12  | -   | KD  | -   | [C] | Overhead,Air Finisher
+  Air Throw           | j.4/6+HP/HK | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------
@@ -65,3 +66,7 @@ Hypers
   Sphere Flame  | 236+KK   | 15 | 3      | 70  | Launch | -51 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Jump Down HK (high): recovery continues in a later state, so it is not listed

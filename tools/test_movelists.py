@@ -489,7 +489,8 @@ class CommandMoveExtractionTests(unittest.TestCase):
         self.assertEqual(sorted(self.cmds(0x2E)), sorted(["j.8HP", "j.2HP", "j.2HK", "j.8HK"]))
 
     def test_akuma_forward_normals_and_throws(self):
-        self.assertEqual(self.cmds(0x1E), ["6+HP", "6+HK"])
+        # j.8MK / j.8HK: Up + MK/HK are other animations (12:1, 12:2) than the plain jump kicks (20:4, 20:5)
+        self.assertEqual(self.cmds(0x1E), ["6+HP", "6+HK", "j.8MK", "j.8HK"])
         throws = {t.command: t.kind for t in fd.extract_extra_throws(REPO, 0x1E)}
         self.assertIn("63214+HK", throws)
         self.assertIn("j.4/6+HP", throws)

@@ -42,9 +42,11 @@ Normals
 
 Command Normals
 ---------------
-  Move       | Input | St | Act | Rec | Hit    | Blk | Src | Properties
-  -----------+-------+----+-----+-----+--------+-----+-----+-------------
-  Drill Claw | HP+LK | 13 | 24  | 1   | Launch | -30 | [M] | Air Finisher
+  Move                | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  --------------------+-------+----+-----+-----+--------+-----+-----+-------------
+  Crouch Forward HP   | 3+HP  | 7  | 15  | 22  | KD     | -19 | [C] | Low
+  Jump Down HK (high) | j.2HK | 13 | 2   | -   | -      | -   | [C] | Overhead
+  Drill Claw          | HP+LK | 13 | 24  | 1   | Launch | -30 | [M] | Air Finisher
 
 Specials
 --------
@@ -67,3 +69,7 @@ Hypers
   Berserker Charge (not used) | 236+KK | 14 | 2      | 24  | Launch | -8  | [C] | Dur:480F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Jump Down HK (high): recovery continues in a later state, so it is not listed

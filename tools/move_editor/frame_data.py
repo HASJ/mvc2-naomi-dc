@@ -1278,6 +1278,7 @@ class CommandNormal:
     atck_no: Optional[int]
     atck_sym: str = ""
     chain_tbl: str = ""  # the chain table the branch sets ("" when it leaves the default)
+    condition: str = ""  # a test besides the stick that the move needs: "high" for a height test on pos.y / ground_y
 
     @property
     def button(self) -> str:
@@ -1396,10 +1397,86 @@ def _state_of(body: str, fgrp: int, case: int, defs) -> Tuple[int, int]:
     return grp, anim
 
 
+def _without_negated(cond: str) -> str:
+    """`cond` without its `!( ... )` groups: a direction tested there means "not this direction"."""
+    out, i = [], 0
+    while i < len(cond):
+        m = re.compile(r"!\s*\(").match(cond, i)
+        if not m:
+            out.append(cond[i])
+            i += 1
+            continue
+        depth, j = 0, m.end() - 1
+        while j < len(cond):
+            depth += cond[j] == "("
+            depth -= cond[j] == ")"
+            j += 1
+            if depth == 0:
+                break
+        i = j
+    return "".join(out)
+
+
 def _lever_keys(cond: str) -> Tuple[str, ...]:
-    if cond.lstrip().startswith("!"):
-        return ()
+    """The directions a lever condition asks for. `!( lever & KEY_X )` asks for none (it is the plain normal's test);
+    a condition that merely starts with `!` (`!pl_w->cpu_flag && ( lever & KEY_BACK )`) still asks for KEY_BACK."""
+    cond = _without_negated(cond)
     return tuple(k for k in _KEY_ORDER if re.search(r"\b%s\b" % k, cond))
+
+
+# A local variable a normal function sets in a branch and reads after its switch (`atck = 19 ; no = 5 ;` ...
+# `pl_w->atck_no = atck ; pl_char_set( pl_w, Char_Jump_K, no ) ;`): any plain `name = token ;`, never a field.
+_LOCAL_ASSIGN_RE = re.compile(r"(?<![\w.>])(\w+)\s*=\s*(-?\w+)\s*;")
+_ATCK_NO_RE = re.compile(r"\batck_no\s*=\s*(\w+)")
+_CHAR_GRP_RE = re.compile(r"char_no\.b\.grp\s*=\s*(\w+)")
+_CHAR_NO_RE = re.compile(r"char_no\.b\.no\s*=\s*(\w+)")
+
+
+def _switch_tail(text: str) -> str:
+    """What a normal function runs after its `switch( pl_w->nml_no )`: the code every case falls out to."""
+    m = re.search(r"switch\s*\(\s*pl_w->nml_no\s*\)\s*\{", text)
+    return text[_balanced(text, m.end() - 1) :] if m else ""
+
+
+@dataclass
+class _Pick:
+    group: int
+    anim: int
+    atck_sym: str  # the attack token as written, a local followed to what it was last set to ("" when nothing sets it)
+    atck_no: Optional[int]
+
+
+def _pick(scope: str, tail: str, fgrp: int, case: int, defs) -> _Pick:
+    """What `scope` (the code that runs for one case; the last assignment wins) and then `tail` (the code after the
+    switch) select. A local variable is followed to the constant it was last assigned."""
+    env = {m.group(1): m.group(2) for m in _LOCAL_ASSIGN_RE.finditer(scope)}
+
+    def follow(tok: str) -> str:
+        seen = set()
+        while tok in env and tok not in seen:
+            seen.add(tok)
+            tok = env[tok]
+        return tok
+
+    def last(rx: "re.Pattern[str]") -> str:
+        found = rx.findall(scope)
+        return follow(found[-1]) if found else ""
+
+    grp, anim = fgrp, case
+    v = _num_or_sym(last(_CHAR_GRP_RE), defs) if last(_CHAR_GRP_RE) else None
+    grp = v if v is not None else grp
+    v = _num_or_sym(last(_CHAR_NO_RE), defs) if last(_CHAR_NO_RE) else None
+    anim = v if v is not None else anim
+    cs = list(_CHAR_SET_RE.finditer(scope)) or list(_CHAR_SET_RE.finditer(tail))
+    if cs:
+        g, a = _num_or_sym(follow(cs[-1].group(1)), defs), _num_or_sym(follow(cs[-1].group(2)), defs)
+        grp = g if g is not None else grp
+        anim = a if a is not None else anim
+    sym = last(_ATCK_NO_RE)
+    if not sym:
+        m = _ATCK_NO_RE.search(tail)
+        sym = follow(m.group(1)) if m else ""
+    return _Pick(grp, anim, sym, _num_or_sym(sym, defs) if sym else None)
 
 
 def _digits(stance: str, keys: Sequence[str]) -> str:
@@ -1421,22 +1498,36 @@ def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal
         fn = src.funcs.get(fname)
         if fn is None:
             continue
+        tail = _switch_tail(fn.text)
         for case, block in sorted(_switch_cases(fn.text).items()):
             if case > 2:
                 continue
             pos = 0
+            branches: List[Tuple[Tuple[str, ...], str, str]] = []
+            common: List[str] = []  # the case's code that runs whichever way the stick is
+            plain_only: List[str] = []  # the `else` of a command branch: it runs only when the stick is not that way
             for m in _IF_LEVER_RE.finditer(block):
                 if m.start() < pos:
                     continue  # nested inside the branch just read
                 keys = _lever_keys(m.group(1))
+                common.append(block[pos : m.start()])
                 body, pos = _branch_body(block, m.end())
                 if not keys:
+                    common.append(body)  # a test for "not this direction": its body is the plain normal
                     continue
-                grp, anim = _state_of(body, fgrp, case, src.defs)
-                ma = re.search(r"\batck_no\s*=\s*(\w+)", body)
-                atck_sym = ma.group(1) if ma else ""
-                atck_no = _num_or_sym(atck_sym, src.defs) if atck_sym else None
-                if (grp, anim) == (fgrp, case):
+                branches.append((keys, body, m.group(1)))
+                em = re.compile(r"\s*else\b(?!\s*if\b)\s*").match(block, pos)
+                if em:
+                    else_body, pos = _branch_body(block, em.end())
+                    plain_only.append(else_body)
+            common.append(block[pos:])
+            common_text = "\n".join(common)
+            plain = _pick(common_text + "\n" + "\n".join(plain_only), tail, fgrp, case, src.defs)
+            for keys, body, cond in branches:
+                # The branch overrides what the case sets for every direction; what it leaves alone stays the same.
+                got = _pick(common_text + "\n" + body, tail, fgrp, case, src.defs)
+                grp, anim, atck_sym, atck_no = got.group, got.anim, got.atck_sym, got.atck_no
+                if (grp, anim, atck_sym) == (plain.group, plain.anim, plain.atck_sym):
                     continue  # the plain normal
                 digits = _digits(stance, keys)
                 btn = _LEVELS[case] + "PK"[pk]
@@ -1445,10 +1536,11 @@ def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal
                     continue
                 seen.add((command, grp, anim))
                 tbl = re.search(r"\bchain_tbl\s*=\s*(\w+)", body)
+                condition = "high" if _height_test(f"if( {cond} ) {{ {body} }}") else ""
                 out.append(
                     CommandNormal(
                         command,
-                        _cmd_name(src, atck_sym, atck_no, stance, keys, btn),
+                        _cmd_name(src, atck_sym, atck_no, stance, keys, btn, condition),
                         fname,
                         case,
                         stance,
@@ -1459,24 +1551,41 @@ def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal
                         atck_no,
                         atck_sym,
                         tbl.group(1) if tbl else "",
+                        condition,
                     )
                 )
     return out
 
 
 _KEY_WORD = {"KEY_FORWARD": "Forward", "KEY_BACK": "Back", "KEY_UP": "Up", "KEY_DOWN": "Down"}
+_HEIGHT_IF_RE = re.compile(r"\bif\s*\(([^{};]*)\)")
 
 
-def _cmd_name(src: _NmlSource, sym: str, value: Optional[int], stance: str, keys: Sequence[str], btn: str) -> str:
+def _height_test(text: str) -> bool:
+    """True when the text has a condition that needs the fighter to be above the ground by some height (`pos.y - ground_y
+    > 240`, `pos.y > ground_y + DOT_Y( 64 )`): Wolverine's dive, Doom's hover kick. A clamp to the ground
+    (`pos.y < ground_y`) is not one."""
+    for m in _HEIGHT_IF_RE.finditer(text):
+        c = m.group(1).replace("->", ".")
+        if "ground_y" in c and (re.search(r"\bpos\.y\b[^<>]*>", c) or re.search(r"<[^<>]*\bpos\.y\b", c)):
+            return True
+    return False
+
+
+def _cmd_name(
+    src: _NmlSource, sym: str, value: Optional[int], stance: str, keys: Sequence[str], btn: str, condition: str = ""
+) -> str:
     name = src.names.get(sym) if sym else None
     if not name and value is not None and sym:
         cmt = src.defs.at_by_value.get(value)
         if cmt and cmt[1]:
             name = re.sub(r"\s*\(.*", "", re.split(r"[;,:]", cmt[1])[0]).strip()
     if name:
-        return re.split(r"\s+(?:when|but|while|if|so|and then)\s+", name)[0].strip()
-    lever = " / ".join(_KEY_WORD[k] for k in keys)
-    return f"{'Jump ' if stance == 'jump' else 'Crouch ' if stance == 'crouch' else ''}{lever} {btn}".strip()
+        name = re.split(r"\s+(?:when|but|while|if|so|and then)\s+", name)[0].strip()
+    else:
+        lever = " / ".join(_KEY_WORD[k] for k in keys)
+        name = f"{'Jump ' if stance == 'jump' else 'Crouch ' if stance == 'crouch' else ''}{lever} {btn}".strip()
+    return f"{name} ({condition})" if condition and condition not in name.lower() else name
 
 
 # --- extra throws ------------------------------------------------------------

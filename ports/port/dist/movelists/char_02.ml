@@ -32,6 +32,7 @@ MOVE	CMD	Back Light Kick	4+LK	6	7	20	-2	-9	M
 MOVE	CMD	Back Heavy Kick	4+HK	12	6	16	-3	-8	M	
 MOVE	CMD	Forward Heavy Kick	6+HK	16	6	18	+1	-6	M	
 MOVE	CMD	Jump HP, stick up	j.8HP	9	4	10	+16	+11	M	Overhead,AirFin
+MOVE	CMD	Jump Up LK	j.8LK	5	10	10	-	-	C	Overhead
 MOVE	CMD	Jump MK, stick up	j.8MK	5	2	8	+0	-1	M	Overhead
 MOVE	CMD	Jump HK, stick up	j.8HK	8	5	13	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Air Throw (punch or kick)	j.2/4/6+HP/HK	-	-	-	-	-	-	Throw

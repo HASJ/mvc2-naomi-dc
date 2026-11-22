@@ -20,6 +20,8 @@ JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
 JOB	cmd_6_hp	CMD	6+HP	stand	close
 JOB	cmd_6_hk	CMD	6+HK	auto	close
+JOB	cmd_j_8mk	CMD	j.8MK	stand	close,air:12
+JOB	cmd_j_8hk	CMD	j.8HK	stand	close,air:12
 JOB	throw_j_4_6_hk	CMD	j.4+HK	none	skip
 JOB	sp_hadou:LP	SPEC	236+LP	auto	close
 JOB	sp_hadou:HP	SPEC	236+HP	auto	close
@@ -99,6 +101,7 @@ JOB	cmd_4_lk	CMD	4+LK	auto	close
 JOB	cmd_4_hk	CMD	4+HK	auto	close
 JOB	cmd_6_hk	CMD	6+HK	auto	close
 JOB	cmd_j_8hp	CMD	j.8HP	stand	close,air:12
+JOB	cmd_j_8lk	CMD	j.8LK	stand	close,air:12
 JOB	cmd_j_8mk	CMD	j.8MK	stand	close,air:12
 JOB	cmd_j_8hk	CMD	j.8HK	stand	close,air:12
 JOB	throw_j_2_4_6_hp_hk	CMD	j.2+HP/HK	none	skip
@@ -284,6 +287,8 @@ JOB	norm_jhp	NORM	j.HP	stand	close,air:12
 JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_3_hp	CMD	3+HP	crouch	close
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
 JOB	sp_tornado:LP	SPEC	623+LP	auto	close
 JOB	sp_tornado:HP	SPEC	623+HP	auto	close
 JOB	sp_barrage:LP	SPEC	236+LP	auto	close
@@ -526,6 +531,7 @@ JOB	norm_jhp	NORM	j.HP	none	skip
 JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
 JOB	throw_j_4_6_hp_hk	CMD	j.4+HP/HK	none	skip
 JOB	sp_plasma:LP	SPEC	236+LP	auto	close
 JOB	sp_plasma:HP	SPEC	236+HP	auto	close
@@ -882,6 +888,7 @@ JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	auto	close,air:12
 JOB	cmd_6_hp	CMD	6+HP	auto	close
+JOB	cmd_1_hk	CMD	1+HK	stand	close
 JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
 JOB	cmd_j_6hk	CMD	j.6HK	stand	close,air:12
 JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
@@ -976,6 +983,8 @@ JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
 JOB	cmd_6_hp	CMD	6+HP	stand	close
 JOB	cmd_6_hk	CMD	6+HK	auto	close
+JOB	cmd_j_8mk	CMD	j.8MK	stand	close,air:12
+JOB	cmd_j_8hk	CMD	j.8HK	stand	close,air:12
 JOB	throw_63214_hk	CMD	63214+HK	none	skip
 JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
 JOB	sp_hadou:LP	SPEC	236+LP	auto	close
@@ -1023,6 +1032,8 @@ JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	none	skip
 JOB	cmd_4_6_hp	CMD	4+HP	auto	close
+JOB	cmd_6_hk	CMD	6+HK	auto	close
+JOB	cmd_1_hk	CMD	1+HK	none	skip
 JOB	sp02:*	SPEC	63214+LP	auto	close
 JOB	sp_shyness:*	SPEC	214+LP	auto	close
 JOB	sp_cheer:LP	SPEC	623+LP	auto	close
@@ -1092,6 +1103,7 @@ JOB	norm_jhk	NORM	j.HK	stand	close,air:12
 JOB	cmd_6_hp	CMD	6+HP	auto	close
 JOB	cmd_6_hk	CMD	6+HK	auto	close
 JOB	cmd_4_hk	CMD	4+HK	stand	close
+JOB	cmd_j_2lk	CMD	j.2LK	stand	close,air:12
 JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
 JOB	sp_sonic:*	SPEC	[4]6+LP	auto	close,charge_back:50
 JOB	sp_smr:LK	SPEC	[2]8+LK	auto	close,charge_down:50
@@ -1314,6 +1326,8 @@ JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
 JOB	cmd_6_hk	CMD	6+HK	stand	close
+JOB	cmd_j_8mk	CMD	j.8MK	stand	close,air:12
+JOB	cmd_j_8hk	CMD	j.8HK	stand	close,air:12
 JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
 JOB	sp_hadou:LP	SPEC	236+LP	auto	close
 JOB	sp_hadou:HP	SPEC	236+HP	auto	close
@@ -1828,6 +1842,8 @@ JOB	norm_jhp	NORM	j.HP	stand	close,air:12
 JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_3_hp	CMD	3+HP	crouch	close
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
 JOB	cmd_hp_lk	CMD	HP+LK	auto	close
 JOB	sp_tornado:LP	SPEC	623+LP	auto	close
 JOB	sp_tornado:HP	SPEC	623+HP	auto	close
