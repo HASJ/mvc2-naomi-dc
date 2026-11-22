@@ -7,7 +7,9 @@
  * deflated raw bytes. raw: page_count u32, page_count page indexes u32, then 4096 bytes per page. The pages are those
  * of ram, data and bss, then one of port state (the nlmath random word). The base holds every non-zero page of the
  * state when the journal began; a record holds the pages that differ from the record before.
- * A resync point in a session file has the same raw layout.
+ * A resync point in a session file has the same raw layout. The journal, the seal and the spawn are generic (trrs_*)
+ * and take what differs per kind of file (how to play it, how to write the points back) as arguments; the trsess_*
+ * functions are the session's use of them.
  */
 
 #include <stdio.h>
@@ -640,15 +642,11 @@ void trrs_journal_close(int keep) {
     memset(&J, 0, sizeof J);
 }
 
-int trsess_rec_journal(const char* path) {
+int trrs_journal_begin(const char* path, uint32_t frame, uint64_t hash) {
     uint8_t hdr[18];
-    TRSESS_POINT at;
 
     trrs_journal_close(0);
-    if (path == NULL || !trsess_rec_active() || !trsess_rec_point(&at)) {
-        return 0;
-    }
-    if (!img_alloc(&J.shadow)) {
+    if (path == NULL || !img_alloc(&J.shadow)) {
         return 0;
     }
     J.idx = (uint32_t*)malloc((size_t)J.shadow.pages * sizeof(uint32_t));
@@ -677,15 +675,15 @@ int trsess_rec_journal(const char* path) {
     J.job_cv = SDL_CreateCondition();
     J.room_cv = SDL_CreateCondition();
     if (J.mu == NULL || J.job_cv == NULL || J.room_cv == NULL || fwrite(hdr, 1, sizeof hdr, J.f) != sizeof hdr ||
-        (J.th = SDL_CreateThread(journal_writer, "journal", NULL)) == NULL || !journal_record(JOURNAL_BASE, at.frame)) {
+        (J.th = SDL_CreateThread(journal_writer, "journal", NULL)) == NULL || !journal_record(JOURNAL_BASE, frame)) {
         journal_mark_bad();
         trrs_journal_close(0);
         return 0;
     }
     /* what the image would hash to must be what the recorder hashes, or no record could be matched to a check */
-    if (img_hash(&J.shadow) != at.hash) {
+    if (img_hash(&J.shadow) != hash) {
         host_log("JOURNAL the image's hash %016llX is not the recording's %016llX", (unsigned long long)img_hash(&J.shadow),
-                 (unsigned long long)at.hash);
+                 (unsigned long long)hash);
         journal_mark_bad();
         trrs_journal_close(0);
         return 0;
@@ -693,10 +691,21 @@ int trsess_rec_journal(const char* path) {
     return 1;
 }
 
+int trsess_rec_journal(const char* path) {
+    TRSESS_POINT at;
+
+    trrs_journal_close(0);
+    if (path == NULL || !trsess_rec_active() || !trsess_rec_point(&at)) {
+        return 0;
+    }
+    return trrs_journal_begin(path, at.frame, at.hash);
+}
+
 /* ---- Resync from the journal (the seal) and from the points in the file (playback) ---- */
 
 static struct {
     int on;
+    const char* tag;        /* the log prefix of the seal path (SESSION_SEAL, REPLAY_SEAL) */
     /* the journal being read: its image is the state after record `at` (-1: the base) */
     FILE* jf;
     char jpath[260];
@@ -784,7 +793,7 @@ static int journal_open(void) {
         return 0;
     }
     if (live.ram_n != get_u32(hdr + 6) || live.data_n != get_u32(hdr + 10) || live.bss_n != get_u32(hdr + 14)) {
-        host_log("SESSION_SEAL the journal's regions are not this program's");
+        host_log("%s the journal's regions are not this program's", S.tag);
         return 0;
     }
     if (S.jimg.mem == NULL) {
@@ -815,13 +824,13 @@ static const IMG* seal_image(uint32_t check, uint32_t frame) {
     }
     while (S.at < (int64_t)check) {
         if (!journal_next(&c, &f) || (int64_t)c != S.at + 1) {
-            host_log("SESSION_SEAL the journal has no record for check %u", check);
+            host_log("%s the journal has no record for check %u", S.tag, check);
             S.at = (int64_t)check + 1;      /* what it holds is not any check's state */
             return NULL;
         }
         S.at = c;
         if (c == check && f != frame) {
-            host_log("SESSION_SEAL the journal's check %u is at frame %u, the session's at %u", check, f, frame);
+            host_log("%s the journal's check %u is at frame %u, the session's at %u", S.tag, check, f, frame);
             return NULL;
         }
     }
@@ -867,7 +876,7 @@ static int seal_point(uint32_t check, uint32_t frame, const IMG* g) {
     }
     S.n++;
     S.bytes += pt->comp_len;
-    host_log("SESSION_SEAL resync at frame %u (check %u, %u pages, %u bytes)", frame, check, n, pt->comp_len);
+    host_log("%s resync at frame %u (check %u, %u pages, %u bytes)", S.tag, frame, check, n, pt->comp_len);
     return 1;
 }
 
@@ -958,7 +967,7 @@ int trrs_resync(uint32_t check, uint32_t frame, uint64_t want) {
     }
     if (img_hash(g) != want) {
         host_log("%s the recorded state for check %u (frame %u) does not hash to what was recorded",
-                 S.on ? "SESSION_SEAL" : "PLAY", check, frame);
+                 S.on ? S.tag : "PLAY", check, frame);
         return 0;
     }
     img_apply(g);
@@ -967,39 +976,11 @@ int trrs_resync(uint32_t check, uint32_t frame, uint64_t want) {
 
 /* ---- The seal ---- */
 
-/* replaces the resync points of the session at `path` with S's, through a temporary file */
-static int seal_write(const char* path) {
-    TRSESS s;
-    char tmp[300];
+/* replaces the file at `path` with the one at `tmp`; the file may be held open for a moment (a player, a scanner), so
+   it tries for a second. 1 if it did; the temporary file is gone if not */
+static int replace_file(const char* tmp, const char* path) {
     int ok = 0, tries;
 
-    if (!trsess_load(&s, path)) {
-        host_log("SESSION_SEAL cannot read %s", path);
-        return 0;
-    }
-    snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    if (s.resync != NULL) {
-        uint32_t i;
-        for (i = 0; i < s.resync_count; i++) {
-            free(s.resync[i].comp);
-        }
-        free(s.resync);
-    }
-    s.resync = S.pts;
-    s.resync_count = S.n;
-    s.resync_ram = S.jimg.ram_n;
-    s.resync_data = S.jimg.data_n;
-    s.resync_bss = S.jimg.bss_n;
-    ok = trsess_save(&s, tmp);
-    s.resync = NULL;        /* the points stay S's, which frees them */
-    s.resync_count = 0;
-    trsess_free(&s);
-    if (!ok) {
-        host_log("SESSION_SEAL cannot write %s", tmp);
-        remove(tmp);
-        return 0;
-    }
-    ok = 0;
     for (tries = 0; tries < 20 && !ok; tries++) {
 #ifdef _WIN32
         ok = MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING) != 0;
@@ -1011,13 +992,47 @@ static int seal_write(const char* path) {
 #endif
     }
     if (!ok) {
-        host_log("SESSION_SEAL cannot replace %s", path);
         remove(tmp);
     }
     return ok;
 }
 
-int trsess_seal(const char* path, const char* journal_path) {
+/* the session's write step: a copy of the session at `src` with the points as its resync points, at `tmp`. The points
+   stay the seal's: they are lent to the struct and taken back before it is freed */
+static int session_write(const char* src, const char* tmp, TRSESS_RESYNC* pts, uint32_t n, uint32_t ram, uint32_t data,
+                         uint32_t bss) {
+    TRSESS s;
+    int ok;
+
+    if (!trsess_load(&s, src)) {
+        host_log("SESSION_SEAL cannot read %s", src);
+        return 0;
+    }
+    if (s.resync != NULL) {
+        uint32_t i;
+        for (i = 0; i < s.resync_count; i++) {
+            free(s.resync[i].comp);
+        }
+        free(s.resync);
+    }
+    s.resync = pts;
+    s.resync_count = n;
+    s.resync_ram = ram;
+    s.resync_data = data;
+    s.resync_bss = bss;
+    ok = trsess_save(&s, tmp);
+    s.resync = NULL;        /* the points stay the seal's, which frees them */
+    s.resync_count = 0;
+    trsess_free(&s);
+    if (!ok) {
+        host_log("SESSION_SEAL cannot write %s", tmp);
+        remove(tmp);
+    }
+    return ok;
+}
+
+int trrs_seal_run(const char* tag, const char* path, const char* journal_path, int (*open_fn)(const char* path),
+                  void (*close_fn)(void), TRRS_WRITE_FN write_fn) {
     uint32_t mism, count;
     double t0 = now_ms();
     int ok;
@@ -1026,6 +1041,7 @@ int trsess_seal(const char* path, const char* journal_path) {
         return -1;
     }
     seal_clear();
+    S.tag = tag;
     snprintf(S.jpath, sizeof S.jpath, "%s", journal_path);
     if (!img_shape_live(&S.prev)) {
         return -1;
@@ -1033,77 +1049,104 @@ int trsess_seal(const char* path, const char* journal_path) {
     S.prev.mem = (uint8_t*)calloc(S.prev.pages, PAGE);
     S.idx = (uint32_t*)malloc((size_t)S.prev.pages * sizeof(uint32_t));
     if (S.prev.mem == NULL || S.idx == NULL || !journal_open()) {
-        host_log("SESSION_SEAL cannot read the journal %s", journal_path);
+        host_log("%s cannot read the journal %s", tag, journal_path);
         seal_clear();
         return -1;
     }
     S.on = 1;
-    ok = trplay_open(path, NULL) && pb_seek(pb_frame_count());
+    ok = open_fn(path) && pb_seek(pb_frame_count());
     mism = pb_mismatches();
-    trplay_close();
+    close_fn();     /* also after an open that failed: the closers do nothing when nothing is open */
     S.on = 0;
     if (!ok) {
-        host_log("SESSION_SEAL could not play %s", path);
+        host_log("%s could not play %s", tag, path);
         seal_clear();
         return -1;
     }
     if (mism > 0) {
-        host_log("SESSION_SEAL %s: %u mismatches the journal could not put right", path, mism);
+        host_log("%s %s: %u mismatches the journal could not put right", tag, path, mism);
         seal_clear();
         return -1;
     }
     count = S.n;
-    if (count > 0 && !seal_write(path)) {
-        seal_clear();
-        return -1;
+    if (count > 0) {
+        char tmp[300];
+
+        snprintf(tmp, sizeof tmp, "%s.tmp", path);
+        if (!write_fn(path, tmp, S.pts, S.n, S.jimg.ram_n, S.jimg.data_n, S.jimg.bss_n)) {
+            seal_clear();
+            return -1;
+        }
+        if (!replace_file(tmp, path)) {
+            host_log("%s cannot replace %s", tag, path);
+            seal_clear();
+            return -1;
+        }
     }
-    host_log("SESSION_SEAL %s: %u points, %llu bytes, %.0f ms", path, count, (unsigned long long)S.bytes,
-             now_ms() - t0);
+    host_log("%s %s: %u points, %llu bytes, %.0f ms", tag, path, count, (unsigned long long)S.bytes, now_ms() - t0);
     seal_clear();
     return (int)count;
 }
 
+static int open_session(const char* path) {
+    return trplay_open(path, NULL);
+}
+
+int trsess_seal(const char* path, const char* journal_path) {
+    return trrs_seal_run("SESSION_SEAL", path, journal_path, open_session, trplay_close, session_write);
+}
+
 /* ---- The seal as a process of its own ---- */
 
-/* `--session-seal <session> --journal <journal>`: seals the session (the caller has booted the game, as any run
-   does) and deletes the journal when it did. 0 when sealed (also with no point: a session that matched throughout needs
-   none), 1 when not; a journal that could not be used stays */
-int trsess_seal_cli(const char* path, const char* journal_path) {
+/* `--session-seal <session> --journal <journal>` (and a replay's): seals the file (the caller has booted the game, as
+   any run does) and deletes the journal when it did. 0 when sealed (also with no point: a file that matched throughout
+   needs none), 1 when not; a journal that could not be used stays */
+int trrs_seal_cli(const char* tag, const char* usage, int (*seal_fn)(const char* path, const char* journal_path),
+                  const char* path, const char* journal_path) {
     int points;
 
     if (path == NULL || path[0] == 0 || journal_path == NULL || journal_path[0] == 0) {
-        host_log("SESSION_SEAL FAIL: needs --session-seal <session.mvc2t> --journal <session.journal>");
+        host_log("%s FAIL: needs %s", tag, usage);
         return 1;
     }
-    points = trsess_seal(path, journal_path);
+    points = seal_fn(path, journal_path);
     if (points < 0) {
-        host_log("SESSION_SEAL FAIL path=%s journal=%s (the journal stays)", path, journal_path);
+        host_log("%s FAIL path=%s journal=%s (the journal stays)", tag, path, journal_path);
         return 1;
     }
     if (remove(journal_path) != 0) {
-        host_log("SESSION_SEAL could not delete the journal %s", journal_path);
+        host_log("%s could not delete the journal %s", tag, journal_path);
     }
-    host_log("SESSION_SEAL PASS points=%d", points);
+    host_log("%s PASS points=%d", tag, points);
+    return 0;
+}
+
+int trsess_seal_cli(const char* path, const char* journal_path) {
+    return trrs_seal_cli("SESSION_SEAL", "--session-seal <session.mvc2t> --journal <session.journal>", trsess_seal,
+                         path, journal_path);
+}
+
+int trrs_playcheck_cli(const char* tag, const char* path, int (*open_fn)(const char* path), void (*close_fn)(void)) {
+    uint32_t mism, resyncs;
+    int ok;
+
+    ok = path != NULL && open_fn(path) && pb_seek(pb_frame_count());
+    mism = ok ? pb_mismatches() : 0u;
+    resyncs = ok ? pb_resyncs() : 0u;
+    if (ok) {
+        close_fn();
+    }
+    if (!ok || mism != 0) {
+        host_log("%s FAIL %s: %s mismatches=%u", tag, path != NULL ? path : "(null)",
+                 ok ? "played with" : "could not play;", mism);
+        return 1;
+    }
+    host_log("%s PASS mismatches=0 resyncs=%u", tag, resyncs);
     return 0;
 }
 
 int trsess_playcheck_cli(const char* path) {
-    uint32_t mism, resyncs;
-    int ok;
-
-    ok = path != NULL && trplay_open(path, NULL) && pb_seek(pb_frame_count());
-    mism = ok ? pb_mismatches() : 0u;
-    resyncs = ok ? pb_resyncs() : 0u;
-    if (ok) {
-        trplay_close();
-    }
-    if (!ok || mism != 0) {
-        host_log("SESSION_PLAYCHECK FAIL %s: %s mismatches=%u", path != NULL ? path : "(null)",
-                 ok ? "played with" : "could not play;", mism);
-        return 1;
-    }
-    host_log("SESSION_PLAYCHECK PASS mismatches=0 resyncs=%u", resyncs);
-    return 0;
+    return trrs_playcheck_cli("SESSION_PLAYCHECK", path, open_session, trplay_close);
 }
 
 #ifdef _WIN32
@@ -1196,13 +1239,15 @@ static wchar_t* seal_env(const wchar_t* log_path) {
 }
 #endif
 
-/* Starts the seal of a saved session as a process of its own: the same program, hidden, with no focus and no sound, and
-   a log of its own (seal.log beside the session), below the game in priority. Not started in a test run, where the
-   folders are the test's own (MVC2_SEAL_AFTER=1 starts it there too, for the check of this very thing). 1 if it was
-   started; it is not waited for */
-int trsess_seal_spawn(const char* session_path, const char* journal_path) {
+/* Starts the seal of a saved file as a process of its own: the same program run as `<mode_flag> <file> --journal
+   <journal>`, hidden, with no focus and no sound, and a log of its own (`log_name` beside the file), below the game in
+   priority. `what` names the kind of file in the log lines (training). Not started in a test run, where the folders are
+   the test's own (MVC2_SEAL_AFTER=1 starts it there too, for the check of this very thing). 1 if it was started; it is
+   not waited for */
+int trrs_seal_spawn(const char* mode_flag, const char* what, const char* file_path, const char* journal_path,
+                    const char* log_name) {
 #ifdef _WIN32
-    wchar_t exe[1100], cwd[1100], sess[1100], jour[1100], log_path[1100], cmd[4400], tmp[1100];
+    wchar_t exe[1100], cwd[1100], sess[1100], jour[1100], log_path[1100], cmd[4400], tmp[1100], flag[64], logw[64];
     wchar_t* env;
     wchar_t* slash;
     STARTUPINFOW si;
@@ -1210,25 +1255,25 @@ int trsess_seal_spawn(const char* session_path, const char* journal_path) {
     const char* cfg;
     DWORD n;
 
-    if (session_path == NULL || journal_path == NULL) {
+    if (mode_flag == NULL || what == NULL || file_path == NULL || journal_path == NULL || log_name == NULL) {
         return 0;
     }
     if (host_is_headless() && !host_env_on("MVC2_SEAL_AFTER")) {
         return 0;
     }
     n = GetModuleFileNameW(NULL, exe, 1100);
-    if (n == 0 || n >= 1100 || GetCurrentDirectoryW(1100, cwd) == 0 || !widen(tmp, 1100, session_path) ||
+    if (n == 0 || n >= 1100 || GetCurrentDirectoryW(1100, cwd) == 0 || !widen(tmp, 1100, file_path) ||
         GetFullPathNameW(tmp, 1100, sess, NULL) == 0 || !widen(tmp, 1100, journal_path) ||
-        GetFullPathNameW(tmp, 1100, jour, NULL) == 0) {
-        host_log("training: could not start the seal of %s (its paths); the journal stays", session_path);
+        GetFullPathNameW(tmp, 1100, jour, NULL) == 0 || !widen(flag, 64, mode_flag) || !widen(logw, 64, log_name)) {
+        host_log("%s: could not start the seal of %s (its paths); the journal stays", what, file_path);
         return 0;
     }
     wcscpy(log_path, sess);
     slash = wcsrchr(log_path, L'\\');
-    if (slash == NULL || slash + 1 + 9 >= log_path + 1100) {
+    if (slash == NULL || slash + 1 + wcslen(logw) + 1 >= log_path + 1100) {
         return 0;
     }
-    wcscpy(slash + 1, L"seal.log");
+    wcscpy(slash + 1, logw);
     cmd[0] = 0;
     quote_arg(cmd, 4400, exe);
     wcscat(cmd, game_is_dc() ? L" --dc" : L" --arcade");
@@ -1237,7 +1282,9 @@ int trsess_seal_spawn(const char* session_path, const char* journal_path) {
         wcscat(cmd, L" --config ");
         quote_arg(cmd, 4400, tmp);
     }
-    wcscat(cmd, L" --session-seal ");
+    wcscat(cmd, L" ");
+    wcscat(cmd, flag);
+    wcscat(cmd, L" ");
     quote_arg(cmd, 4400, sess);
     wcscat(cmd, L" --journal ");
     quote_arg(cmd, 4400, jour);
@@ -1253,7 +1300,7 @@ int trsess_seal_spawn(const char* session_path, const char* journal_path) {
     if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE,
                         CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS, env, cwd, &si,
                         &pi)) {
-        host_log("training: could not start the seal of %s (error %lu); the journal stays", session_path,
+        host_log("%s: could not start the seal of %s (error %lu); the journal stays", what, file_path,
                  (unsigned long)GetLastError());
         free(env);
         return 0;
@@ -1261,12 +1308,18 @@ int trsess_seal_spawn(const char* session_path, const char* journal_path) {
     free(env);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    host_log("training: sealing %s in the background (process %lu)", session_path, (unsigned long)pi.dwProcessId);
+    host_log("%s: sealing %s in the background (process %lu)", what, file_path, (unsigned long)pi.dwProcessId);
     return 1;
 #else
-    (void)session_path;
+    (void)mode_flag;
+    (void)file_path;
     (void)journal_path;
-    host_log("training: the background seal is not started on this system; the journal stays");
+    (void)log_name;
+    host_log("%s: the background seal is not started on this system; the journal stays", what);
     return 0;
 #endif
+}
+
+int trsess_seal_spawn(const char* session_path, const char* journal_path) {
+    return trrs_seal_spawn("--session-seal", "training", session_path, journal_path, "seal.log");
 }
