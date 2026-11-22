@@ -121,12 +121,17 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   `n:coin` and `n:switch` put a coin in or switch versions;
 - `MVC2_TRAINING_KEYS=tick:name,...` (test runs only) fires training actions (`save`, `load`, `slotprev`,
   `slotnext`, `reset`, `resetleft`, `resetright`, `resetcenter`, `pause`, `step`, `slower`, `faster`, `speed100`,
-  `boxes`, `meter`, `inputs`, `readouts`) at display tick `tick`;
+  `boxes`, `meter`, `inputs`, `readouts`, `drec`, `dplay`, `dslot-`, `dslot+`, `dguard`, `dstop`, `dclear`, `dtrig`,
+  `dmode`, `dtiming`, plus headless menu/state actions `menu0`, `dsub0`..`dsub2`, `menuclose`, `dcs_<side>_<kind>_<a>`)
+  at display tick `tick`;
 - `MVC2_DISPLAYS=all` or a comma-separated list (`boxes`, `meter`, `inputs`, `readouts`) enables training displays
   for a headless/test run (ignoring `mvc2.cfg`); `--display-check` runs the headless self-test for hitboxes, frame
   meter, input display, readouts, toggles, and `--replay` overlay rendering;
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
-  training self-test; `--input-check` runs the headless input and controls-screen self-test;
+  training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
+  menu layout, and isolation self-test; `--dummy-rec-check` runs the headless 8-slot dummy recording, facing,
+  `.mvc2d` file validation, and frame-1 reversal self-test; `--input-check` runs the headless input and
+  controls-screen self-test;
 - a `--training` session is recorded from its canonical boot (through the patch DLL) to `replays/training/<date_time>/session.mvc2t`:
   the inputs the game read, the slot saves and loads, the resets, and a checksum every 60 frames and after each event;
   `--session-verify FILE` re-simulates one and reports `SESSION_VERIFY PASS` or the first desync; `--session-check`
@@ -268,12 +273,24 @@ controllers SDL doesn't know.
 | 0                            | training: restore game speed to 100%                              |
 | F12                          | training displays: toggle hitboxes / hurtboxes (training, playback, and replays) |
 | Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4 | training displays: toggle hitboxes / frame meter / input display / combat readouts |
+| Ctrl+G                       | training dummy: toggle scripted guard on/off (restoring last non-off guard mode) |
+| Ctrl+R / Ctrl+P              | training dummy: record (P1 pad drives P2) / play back active dummy recording slot |
+| Ctrl+[ / Ctrl+]              | training dummy: select previous / next dummy recording slot (`Slot 1`..`Slot 8`) |
 
 On the controls screen, Enter sets a control from the next key or button, Delete puts its default back, and
 Escape closes; it also switches the renderer and the picture quality, opens `TRAINING DISPLAYS >` (where each of the
 four displays — `HITBOXES`, `FRAME METER`, `INPUT DISPLAY`, `COMBAT READOUTS` — can be toggled by keyboard or gamepad
-and persisted in `mvc2.cfg` as `tr_disp_boxes`, `tr_disp_meter`, `tr_disp_inputs`, `tr_disp_readouts`), and opens
-`EXTRA BUTTONS` (where Left/Right
+and persisted in `mvc2.cfg` as `tr_disp_boxes`, `tr_disp_meter`, `tr_disp_inputs`, `tr_disp_readouts`), opens
+`TRAINING DUMMY >` (Page 3 in `port/sdl/menu_sdl.c`, with three sub-pages switched by `L1`/`R1` or `SUBPAGE`: `SCRIPTED (1/3)` in `port/training/training_dummy.c/.h` for
+guard/pushblock/air & ground tech/incoming/variable counter/assist calls persisted as `td_*`; `RECORDINGS (2/3)` in `port/training/training_dummy_rec.c/.h`
+for 8 facing-normalized slots, `ONCE`/`LOOP`/`RANDOM`/`WEIGHTED` playback, `AS RECORDED`/`INSTANT` timing,
+`MANUAL`/`ON BLOCK`/`ON HIT`/`ON WAKEUP`/`ON TECH` reversal triggers, per-slot weights `0..10` as `td_rec_*`, and
+`.mvc2d` export/import in `recordings/slot_1.mvc2d`..`slot_8.mvc2d`; and `CHARACTERS (3/3)` for the 10
+character-specific states `MVC2_CS_*` — Ruby Heart buff, Sentinel unfly, Rogue buff, Strider Ouroboros, Wolverine
+charge, Juggernaut power-up, Silver Samurai install, Zangief mech, Colossus armor, Spiral install — logged as
+`TRSESS_EV_CHAR_STATE` via ABI 5 `port/include/mvc2_training_api.h` / `src/dc/training_api.c`, with native dummy
+bypass `tr_dummy_bypass_host` in `src/pl_sw.c`, `src/pl_dmg.c`, and `src/pl_com.c`, tested by
+`port/training/training_dummy_check.c` and `port/training/training_dummy_rec_check.c`), and opens `EXTRA BUTTONS` (where Left/Right
 cycles each of `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select` through `none`, `lp`, `lk`, `hp`, `hk`, `a1`, `a2`,
 `up+a1`, `down+a1`, `up+a2`, `down+a2`, `dash`, `superjump`, `lp+hp`, `lk+hk`, `lp+lk`, `hp+hk`, `a1+a2`, `taunt`,
 `coin`). `mvc2.cfg` keeps the controls (`p1 b1 = key:A, pad:x`; extra slots as `p1 l1 = key:Q, pad:leftshoulder` and

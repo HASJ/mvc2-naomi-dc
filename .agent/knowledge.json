@@ -386,6 +386,103 @@
         }
       ],
       "verified_at": "2026-11-21T14:10:55Z"
+    },
+    {
+      "id": "training-dummy-abi5-bridge",
+      "text": "ABI 5 training bridge (mvc2_patch_abi=5 in ports/port/tools/gen_patch_api.py, abi<5 backward compat in ports/port/sys/patch_dll.c) extends MVC2_TRAINING_API (ports/port/include/mvc2_training_api.h, src/dc/training_api.c) with set_dummy_bypass(int) -> tr_dummy_bypass_host, get_dummy_info(MVC2_TR_DUMMY_INFO*) exposing per-slot incoming/can_pushblock/can_air_tech/can_ground_tech/guard_timer/down_timer/anim_remain/stun_remain, and set_char_state/get_char_state for 10 MVC2_CS_* states (Ruby Heart buff, Sentinel unfly, Rogue buff, Strider Ouroboros, Wolverine charge, Juggernaut powerup, Silver Samurai install, Zangief mech, Colossus armor, Spiral install). Native training overrides in src/pl_sw.c (pl_sw_copy), src/pl_dmg.c (dummy_guard_ck / auto_guard_timer), and src/pl_com.c check !tr_dummy_bypass_host under #if defined(HOST_PORT) && defined(TARGET_DC).",
+      "sources": [
+        {
+          "path": "ports/port/include/mvc2_training_api.h",
+          "sha256": "60f57d4b2871b0ab0f637284a3bad781db70e1150904c4d4676cb41e3cee384d"
+        },
+        {
+          "path": "src/dc/training_api.c",
+          "sha256": "56c7893c9d0d5e358581dd7cc151d4b30d56ad8c8c00fea376266d4e2350cfd3"
+        },
+        {
+          "path": "ports/port/tools/gen_patch_api.py",
+          "sha256": "4d45fa73832b64e7f8e9caf1dd15cbbb1d637d42ff828f919e032701ca213308"
+        },
+        {
+          "path": "ports/port/sys/patch_dll.c",
+          "sha256": "03b39f0e2421afdb02fa210350fbee200b78d9b89e220bdeaf45cc6f47c94bd7"
+        },
+        {
+          "path": "src/pl_sw.c",
+          "sha256": "c182b34a6474c3d18ca52321ec850707f7d8573da30a3d3523c760ff3230cc63"
+        },
+        {
+          "path": "src/pl_dmg.c",
+          "sha256": "8ccbc90a93488491575c60c9e3bc8438681902c9140406d72921c0593b2108fd"
+        },
+        {
+          "path": "src/pl_com.c",
+          "sha256": "18da98e65da1d41c46cb260f8e3b353a2c621076cd20dd2293d2ddb1b8b27888"
+        }
+      ],
+      "verified_at": "2026-11-22T05:10:38Z"
+    },
+    {
+      "id": "training-dummy-controller",
+      "text": "Part 4 scripted P2 dummy and 8-slot recordings live in ports/port/training/training_dummy.c/.h and training_dummy_rec.c/.h (hooked via TrainingDummyHook). Injects HOST_INPUT.player[dummy_side] right before trsess_rec_frame() during live MVC2_TRAINING_FIGHT only (strictly isolated from .mvc2t/.mvc2r playback and GGPO). Supports Guard (stand/crouch/auto/after-hit with crossup tracking), Pushblock (instant/late/random), Air/Ground Tech, Incoming (block/roll/attack), Variable Counter, Assist Calls (slot/alpha-beta-gamma/trigger), 8 facing-normalized recording slots (single-controller P1->P2 swap on Ctrl+R, playback Ctrl+P, slot Ctrl+[/], guard Ctrl+G, ONCE/LOOP/RANDOM/WEIGHTED, AS_RECORDED/INSTANT, MANUAL/ON_BLOCK/ON_HIT/ON_WAKEUP/ON_TECH frame-1 reversals via stun_remain, .mvc2d v1 files in recordings/slot_1..8.mvc2d), and F1 -> TRAINING DUMMY > Page 3 (SCRIPTED/RECORDINGS/CHARACTERS sub-pages in menu_sdl.c). Verified by --dummy-check and --dummy-rec-check.",
+      "sources": [
+        {
+          "path": "ports/port/training/training_dummy.c",
+          "sha256": "90621e03fc62f8176c2ef96788cae9963c55fb72cbb1398802f15425e94d3283"
+        },
+        {
+          "path": "ports/port/training/training_dummy.h",
+          "sha256": "ad6d525656141b5a8c74abc018f74a1fa8e3840417b11d23e95a7e27f4eb212a"
+        },
+        {
+          "path": "ports/port/training/training_dummy_rec.c",
+          "sha256": "f3dffc448bb3e29aab8552c2c9ead3aa124faf1765aaa1c75c03bf32e52d1690"
+        },
+        {
+          "path": "ports/port/training/training_dummy_rec.h",
+          "sha256": "04a156d4479fae29a4336bc192c91a7699f556ec0f5aa66c38e342fdea6d3054"
+        },
+        {
+          "path": "ports/port/training/training_dummy_check.c",
+          "sha256": "008a3f32cf33960f2afbe56a8aaa9c769d3239b83aeb0f35a3f977a6f55e8ed2"
+        },
+        {
+          "path": "ports/port/training/training_dummy_rec_check.c",
+          "sha256": "4322f2d708ec8234c97e5b821c375cda42f3ba8cd9d1feb1cf71ef145b19e687"
+        },
+        {
+          "path": "ports/port/sdl/menu_sdl.c",
+          "sha256": "5ca4af2d139755a1d52e10effab2ab6847a5baee5ac55f5f30f22207a7c41ca4"
+        },
+        {
+          "path": "ports/port/sdl/main_sdl.c",
+          "sha256": "a7e254285604395f7777583eb21c380ddca1d60aa45f30b615445891ab7a19ed"
+        }
+      ],
+      "verified_at": "2026-11-22T05:10:39Z"
+    },
+    {
+      "id": "training-dummy-determinism",
+      "text": "Part 4 dummy determinism: scripted dummy P2 outputs and recordings are injected into HOST_INPUT before trsess_rec_frame(), so .mvc2t logs them as standard frame inputs; bypass transitions and character-specific state changes log TRSESS_EV_DUMMY_BYPASS (5) and TRSESS_EV_CHAR_STATE (6) in training_rec.h/.c and replay identically in trsess_resim (--session-verify/--session-check) and training_play.c (--play-session). Tested in training_rec_check.c.",
+      "sources": [
+        {
+          "path": "ports/port/training/training_rec.h",
+          "sha256": "48ffec9785a3eafacff7443fe46ad8a244bdf3380e925f4d56f32131dbb0c50c"
+        },
+        {
+          "path": "ports/port/training/training_rec.c",
+          "sha256": "b2287b4d26db4292b6e52ebddaec34b75384dbf333e756995de2f0b549fb90fa"
+        },
+        {
+          "path": "ports/port/training/training_play.c",
+          "sha256": "48d2189bb05c3861a31fe99fc7a824443eede967cda695b29ddc0cac34f9fe23"
+        },
+        {
+          "path": "ports/port/training/training_rec_check.c",
+          "sha256": "c1b84297c19a9cb47886873d4bb8fb74c66cc1d3e377ee962a9b8a868e35d64a"
+        }
+      ],
+      "verified_at": "2026-11-22T05:10:39Z"
     }
   ]
 }

@@ -176,38 +176,38 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Replays and sessions check the game's own state, the same on any build of the exe
   - [x] Replays open at the first match's fight, not at the select
   - [] Netplay: one file per match (both peers reboot after each match)
-- [] Recordings
-  - [] 6+ slots
-  - [] Playback in a loop, at random or weighted
-  - [] Playback triggers: on block, on hit, on wakeup and on tech
-  - [] Playback as a reversal: the recording starts on the first actionable frame after the dummy recovers from hit stun, block stun or a knockdown
-  - [] Playback timing: "at the time of recording" plays every frame as recorded, lead-in and slow gaps included; "instantly" erases the lead-in so the move comes out at once, as if buffered
-  - [] Record assist calls, active tags and DHCs
-  - [] Export and import recording files
-- [-] Dummy
-  - [] Guard like a human: hold one direction, so unblockable setups can be tested
-  - [] Air and ground tech direction
-  - [] Incoming character option: block, roll or attack
-  - [] Pushblock and Variable Counter
-  - [] Call assists: which partner, which type (α/β/γ), and on block, on hit or at random
+- [x] Recordings ([plan](superpowers/plans/2026-11-21-v0.6-dummy.md))
+  - [x] 8 slots (`Ctrl+[` / `Ctrl+]` to select, `Ctrl+R` swaps P1 onto the dummy to record, `Ctrl+P` plays/stops)
+  - [x] Playback in a loop, at random or weighted (`ONCE`, `LOOP`, `RANDOM`, `WEIGHTED` with per-slot weights 0–10)
+  - [x] Playback triggers: `MANUAL`, `ON BLOCK`, `ON HIT`, `ON WAKEUP`, and `ON TECH`
+  - [x] Playback as a reversal: the recording starts on the first actionable frame after the dummy recovers from hit stun, block stun or a knockdown (with early motion pre-buffering via `stun_remain`)
+  - [x] Playback timing: "at the time of recording" (`AS RECORDED`) plays every frame as recorded, lead-in and slow gaps included; "instantly" (`INSTANT`) erases the lead-in so the move comes out at once, as if buffered
+  - [x] Record assist calls, active tags and DHCs (inputs are normalized to a right-facing dummy and flipped on playback by `pl_dir`)
+  - [x] Export and import recording files (`recordings/slot_1.mvc2d`..`slot_8.mvc2d` with `MVC2DREC` header and FNV-1a checksum)
+- [x] Dummy ([plan](superpowers/plans/2026-11-21-v0.6-dummy.md); `F1 -> TRAINING DUMMY >`, `Ctrl+G` toggles guard)
+  - [x] Guard like a human: hold one direction (`STAND`, `CROUCH`, `AUTO`, `AFTER HIT STAND`, `AFTER HIT CROUCH`), bypassing the native `dummy_guard`/`pl_sw_copy` overrides so unblockable setups and crossups can be tested
+  - [x] Air (`FORWARD`, `BACK`, `RANDOM`) and ground (`ROLL`, `RANDOM`) tech direction
+  - [x] Incoming character option: `BLOCK`, `ROLL`, or `ATTACK`
+  - [x] Pushblock (`INSTANT`, `LATE`, `RANDOM`) and Variable Counter (`A1`, `A2`, `RANDOM`)
+  - [x] Call assists: which partner (`A1`, `A2`, `RANDOM`), which type (`DEFAULT`, `ALPHA`, `BETA`, `GAMMA`), and when (`ALWAYS`, `ON BLOCK`, `ON HIT`, `RANDOM`)
 - [x] Displays
   - [x] Hitbox and hurtbox viewer, also in replays
   - [x] Frame meter, with rows for each point character and up to two on-screen assists per side (since both assists can be called at once), and super freezes marked
   - [x] Input display with facing-relative directional arrows instead of numbers, a frame count per input, and direction + button inputs within 3 frames merged only with the latest direction onto a single line
   - [x] Readouts: combo damage, damage scaling, red health, assist cooldowns and gauge costs
     - [x] Mod rules: bounces used (`GB`/`WB`), active-tag and counter-tag lockouts, counter-tags left (`CT`); anti-TOD floor readout `[-]` deferred until anti-TOD is implemented
-- [-] Character-specific settings
-  - Ruby Heart's γ buff: type, level and timer
-  - Sentinel's unfly mode on or off
-  - Rogue's stolen buff
-  - Strider's Ouroboros
-  - Wolverine's Berserker Charge
-  - Juggernaut's Power Up
-  - Silver Samurai's install hyper
-  - Zangief's Mech mode
-  - Colossus's Armored mode
-  - Spiral's install hyper
-  - and more
+- [x] Character-specific settings (`F1 -> TRAINING DUMMY >` sub-page `CHARACTERS (3/3)`, logged as `TRSESS_EV_CHAR_STATE` for deterministic `.mvc2t` playback)
+  - [x] Ruby Heart's γ buff: type (`ATK UP`, `DEF UP`, `SPD UP`, `ARMOR`), level and timer
+  - [x] Sentinel's unfly mode on or off
+  - [x] Rogue's stolen buff (`ATK`, `DEF`, `SPD`, `ARMOR`, `HEAL`, `METER`, `H.ARMOR`, `S.ARMOR`, `ALL UP`)
+  - [x] Strider's Ouroboros
+  - [x] Wolverine's Berserker Charge
+  - [x] Juggernaut's Power Up
+  - [x] Silver Samurai's install hyper (`FIRE`, `ICE`, `THUNDER`)
+  - [x] Zangief's Mech mode
+  - [x] Colossus's Armored mode
+  - [x] Spiral's install hyper (`POWER`, `SPEED`, `MAXSPEED`)
+  - [-] More characters as discovered
 - [-] Combo trials, lessons and missions
   - Stored as data files, so the community can write, record from training mode and share them
   - To be uploaded, trials have to be validated by manual execution before being accepted.

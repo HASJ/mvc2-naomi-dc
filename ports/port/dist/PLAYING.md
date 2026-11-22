@@ -34,13 +34,16 @@ it says what and where; put it there and press Enter.
 5 is a coin, 9 service, F2 the arcade's test menu.
 
 - F1: the controls screen (or Back with the right shoulder held). Enter sets a control from the next key
-  or button, Delete puts it back, Escape closes. It also sets the renderer, the picture, the sprites, the HUD, and
-  `TRAINING DISPLAYS >`.
+  or button, Delete puts it back, Escape closes. It also sets the renderer, the picture, the sprites, the HUD,
+  `TRAINING DISPLAYS >`, and `TRAINING DUMMY >`.
 - F3: frame times.
 - F9: switch between the arcade and the Dreamcast.
 - F10: scaling (aspect, integer, stretch). F11 or Alt+Enter: full screen.
 - F12: toggle hitbox/hurtbox display (in training mode, session playback, and replays).
 - Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4: toggle hitboxes, frame meter, input display, and combat readouts (also under F1 -> `TRAINING DISPLAYS >`).
+- Ctrl+G: toggle scripted dummy guard on/off in a training fight.
+- Ctrl+R / Ctrl+P: record (your P1 controls drive the dummy while P1 stands idle) / play back the active dummy recording slot.
+- Ctrl+[ / Ctrl+]: select previous / next dummy recording slot (`Slot 1`..`Slot 8`).
 - Escape: quit.
 
 Controllers: the first plugged in is player 1's, the second player 2's.
@@ -89,3 +92,22 @@ port. `MVC2_SOUND=0` turns it off; `MVC2_WAV=file` records it.
 
 The Dreamcast's memory card is `vmu_save_A1.bin` beside the executable, the same file Flycast uses. The
 arcade keeps its settings and book-keeping in `eeprom.bin` and `backup.bin` there.
+
+## Training Dummy (`F1 -> TRAINING DUMMY >`)
+
+In Dreamcast training mode (`--training` or Training from the game menu), `F1 -> TRAINING DUMMY >` has three
+sub-pages (switch with `L1`/`R1` or the `SUBPAGE` row):
+
+- **Scripted (`SCRIPTED (1/3)`):** drives Player 2 through real controller inputs so crossups and unblockables work
+  authentically: `GUARD` (`OFF`, `STAND`, `CROUCH`, `AUTO`, `AFTER HIT STAND`, `AFTER HIT CROUCH`), `PUSHBLOCK`
+  (`OFF`, `INSTANT`, `LATE`, `RANDOM`), `AIR TECH` (`OFF`, `FORWARD`, `BACK`, `RANDOM`), `GROUND TECH` (`OFF`, `ROLL`,
+  `RANDOM`), `INCOMING` (`OFF`, `BLOCK`, `ROLL`, `ATTACK`), `VAR COUNTER` (`OFF`, `A1`, `A2`, `RANDOM`), and `ASSIST
+  CALL` / `ASSIST TYPE` / `ASSIST TRIG` (`A1`/`A2`/`RANDOM`, `DEFAULT`/`ALPHA`/`BETA`/`GAMMA`,
+  `ALWAYS`/`ON BLOCK`/`ON HIT`/`RANDOM`).
+- **Recordings (`RECORDINGS (2/3)`):** 8 facing-normalized recording slots (`Ctrl+[` / `Ctrl+]`), single-controller
+  record/play (`Ctrl+R` / `Ctrl+P`), play modes (`ONCE`, `LOOP`, `RANDOM`, `WEIGHTED` with per-slot weights `0..10`),
+  timing (`AS RECORDED` or `INSTANT` stripping neutral lead-in), triggers (`MANUAL`, `ON BLOCK`, `ON HIT`,
+  `ON WAKEUP`, `ON TECH` with frame-1 reversals), and `.mvc2d` export/import (`recordings/slot_1.mvc2d`..`slot_8.mvc2d`).
+- **Characters (`CHARACTERS (3/3)`):** toggles character-specific states for the P1 or P2 point character when active:
+  Ruby Heart buff, Sentinel unfly, Rogue stolen buff, Strider Ouroboros, Wolverine Berserker Charge, Juggernaut Power
+  Up, Silver Samurai install, Zangief Mech mode, Colossus Armor, and Spiral install.
