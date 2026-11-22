@@ -17,39 +17,39 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 5  | 2   | 10  | -1     | -1  | [C] |
-  Stand MP  | 5MP   | 7  | 2   | 18  | -2     | -6  | [C] |
+  Stand LP  | 5LP   | 5  | 2   | 10  | +0     | -1  | [M] |
+  Stand MP  | 5MP   | 7  | 2   | 18  | -1     | -6  | [M] |
   Stand HP  | 5HP   | -  | -   | -   | -      | -   | [-] |
-  Stand LK  | 5LK   | 5  | 4   | 8   | -1     | -1  | [C] |
-  Stand MK  | 5MK   | 7  | 6   | 10  | +2     | -2  | [C] |
+  Stand LK  | 5LK   | 5  | 4   | 8   | +0     | -1  | [M] |
+  Stand MK  | 5MK   | 7  | 6   | 10  | +3     | -2  | [M] |
   Stand HK  | 5HK   | -  | -   | -   | -      | -   | [-] |
-  Crouch LP | 2LP   | 5  | 4   | 4   | +3     | +3  | [C] |
-  Crouch MP | 2MP   | 7  | 6   | 10  | +2     | -2  | [C] |
+  Crouch LP | 2LP   | 5  | 4   | 4   | +4     | +3  | [M] |
+  Crouch MP | 2MP   | 7  | 6   | 10  | +3     | -2  | [M] |
   Crouch HP | 2HP   | -  | -   | -   | -      | -   | [-] | Low,Soft KD
-  Crouch LK | 2LK   | 5  | 4   | 6   | +1     | +1  | [C] | Low
-  Crouch MK | 2MK   | 7  | 6   | 10  | +2     | -2  | [C] | Low
-  Crouch HK | 2HK   | 7  | 8   | 16  | Launch | -6  | [C] | Launcher
+  Crouch LK | 2LK   | 5  | 4   | 6   | +2     | +1  | [M] | Low
+  Crouch MK | 2MK   | 7  | 6   | 10  | +3     | -2  | [M] | Low
+  Crouch HK | 2HK   | 7  | 8   | 16  | Launch | -6  | [M] | Launcher
   Jump LP   | j.LP  | -  | -   | -   | -      | -   | [-] | Overhead
-  Jump MP   | j.MP  | 8  | 4   | 17  | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 9  | 2   | 24  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 5  | 10  | 6   | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 8  | 3   | 18  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 10 | 4   | 16  | -      | -   | [C] | Overhead,Air Finisher
+  Jump MP   | j.MP  | 5  | 2   | 10  | +0     | -1  | [M] | Overhead
+  Jump HP   | j.HP  | 9  | 2   | 24  | +14    | +9  | [M] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 5  | 10  | 6   | -4     | -5  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 4   | 8   | +0     | -1  | [M] | Overhead
+  Jump HK   | j.HK  | 10 | 4   | 16  | +9     | +8  | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move                           | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   -------------------------------+----------+----+-----+-----+-----+-----+-----+----------------------
   Jumping HP with the stick down | j.2HP    | -  | -   | -   | -   | -   | [-] | Air Finisher
-  Jumping HK with the stick down | j.2HK    | 11 | 8   | 10  | -   | -   | [C] | Overhead,Air Finisher
+  Jumping HK with the stick down | j.2HK    | 11 | 8   | 10  | +10 | +9  | [M] | Overhead,Air Finisher
   Air Throw                      | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------
   Move                      | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
   --------------------------+------------+----+-----+-----+--------+-----+-----+-----------
-  Ice Avalanche (LK)        | 236+LK     | 13 | -   | 91  | Launch | -74 | [C] | Projectile
-  Ice Avalanche (HK)        | 236+HK     | 13 | -   | 91  | Launch | -74 | [C] | Projectile
+  Ice Avalanche (LK)        | 236+LK     | 31 | 1   | 72  | Launch | -74 | [M] | Projectile
+  Ice Avalanche (HK)        | 236+HK     | 31 | 1   | 72  | Launch | -74 | [M] | Projectile
   Ice Beam (LP)             | 236+LP     | -  | -   | -   | -      | -   | [-] |
   Ice Beam (HP)             | 236+HP     | -  | -   | -   | -      | -   | [-] |
   Ice Fist                  | 214+P      | -  | -   | -   | -      | -   | [-] | Projectile
@@ -58,8 +58,8 @@ Specials
 
 Hypers
 ------
-  Move          | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
-  --------------+--------+----+-----+-----+--------+------+-----+-----------
-  Arctic Attack | 236+PP | 1  | -   | 129 | Launch | -112 | [C] | Projectile
+  Move          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Arctic Attack | 236+PP | 16 | 1   | 153 | KD  | -41 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

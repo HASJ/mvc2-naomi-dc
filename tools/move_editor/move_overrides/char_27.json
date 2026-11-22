@@ -1,0 +1,50 @@
+{
+  "full_page": true,
+  "traits": [
+    "Only one ground Hadouken can be on screen at a time; the air Hadouken is separate.",
+    "Shouryuuken hits several times; the hits left differ between hit and block.",
+    "Tatsumaki Senpuukyaku spins three times and can be done in the air with the same command.",
+    "Zenpou Tenshin is a hop forward (longer with the heavy punch) and has no hitbox.",
+    "Shippuu Jinraikyaku is a run of kicks, longer for the buttons pressed while it goes on."
+  ],
+  "command_normals": [
+    {
+      "name": "Inazuma Kick (Forward Heavy Kick)",
+      "command": "6+HK",
+      "state": "20:0",
+      "atck_no": "0x12"
+    }
+  ],
+  "moves": {
+    "sp_hadou": {
+      "name": "Hadouken"
+    },
+    "sp_shouryuu": {
+      "name": "Shouryuuken"
+    },
+    "sp_tatsumaki": {
+      "name": "Tatsumaki Senpuukyaku"
+    },
+    "sp_jtatsumaki": {
+      "name": "Tatsumaki Senpuukyaku in the air"
+    },
+    "sp_zenpou": {
+      "name": "Zenpou Tenshin",
+      "measure": {
+        "*": {
+          "distance": "mid",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_reppa": {
+      "name": "Shouryuu Reppa"
+    },
+    "sp_shinryuu": {
+      "name": "Shinryuuken"
+    },
+    "sp_shippu": {
+      "name": "Shippuu Jinraikyaku"
+    }
+  }
+}

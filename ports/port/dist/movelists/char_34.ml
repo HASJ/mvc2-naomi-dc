@@ -3,29 +3,28 @@ CHAR	34	Sentinel	auto
 ASSIST	alpha	Rocket Punch (L)	Projectile	Hyper Sentinel Force	Pos:-16,Dmg:6,Mid
 ASSIST	beta	Standing HK (L)	Launcher	Hyper Sentinel Force	Pos:-48,Dmg:18,Mid,Launch,Launcher
 ASSIST	gamma	Sentinel Force (L)	Ground	Hyper Sentinel Force	Pos:+384,Dmg:8,Mid,Projectile
-MOVE	NORM	Stand LP	5LP	9	4	12	-5	+2	C	
-MOVE	NORM	Stand MP	5MP	7	12(9)	29	-14	-14	C	
+MOVE	NORM	Stand LP	5LP	9	4	12	-4	+2	M	
+MOVE	NORM	Stand MP	5MP	1	12(9)	29	-13	-14	M	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	
-MOVE	NORM	Stand LK	5LK	7	2	17	-8	-1	C	
-MOVE	NORM	Stand MK	5MK	10	3	18	-3	-3	C	
-MOVE	NORM	Stand HK	5HK	13	6	35	Launch	-23	C	Launcher
-MOVE	NORM	Crouch LP	2LP	8	2	16	-7	+0	C	
-MOVE	NORM	Crouch MP	2MP	13	9(6)	28	-13	-13	C	
+MOVE	NORM	Stand LK	5LK	7	2	17	-7	-1	M	
+MOVE	NORM	Stand MK	5MK	10	3	18	-2	-3	M	
+MOVE	NORM	Stand HK	5HK	13	6	35	Launch	-15	M	Launcher
+MOVE	NORM	Crouch LP	2LP	8	2	16	-6	+0	M	
+MOVE	NORM	Crouch MP	2MP	1	9(6)	28	-38	-13	M	
 MOVE	NORM	Crouch HP	2HP	-	-	-	-	-	-	
-MOVE	NORM	Crouch LK	2LK	9	3	20	-12	-5	C	Low
-MOVE	NORM	Crouch MK	2MK	12	13(4)	28	-12	-12	C	Low
-MOVE	NORM	Crouch HK	2HK	12	19(6)	36	-14	-20	C	Low
-MOVE	NORM	Jump LP	j.LP	6	4	16	-	-	C	Overhead
-MOVE	NORM	Jump MP	j.MP	8	3	22	-	-	C	Overhead
-MOVE	NORM	Jump HP	j.HP	12	4	34	-	-	C	Overhead,AirFin
-MOVE	NORM	Jump LK	j.LK	6	5	21	-	-	C	Overhead
-MOVE	NORM	Jump MK	j.MK	9	4	28	-	-	C	Overhead
-MOVE	NORM	Jump HK	j.HK	11	5	23	-	-	C	Overhead,AirFin
+MOVE	NORM	Crouch LK	2LK	9	3	20	-11	-5	M	Low
+MOVE	NORM	Crouch MK	2MK	1	13(4)	28	-10	-11	M	Low
+MOVE	NORM	Crouch HK	2HK	12	19(6)	36	KD	-19	M	Low
+MOVE	NORM	Jump LP	j.LP	6	4	16	-8	-2	M	Overhead
+MOVE	NORM	Jump MP	j.MP	9	4	12	-4	+2	M	Overhead
+MOVE	NORM	Jump HP	j.HP	12	4	34	-	-	M	Overhead,AirFin
+MOVE	NORM	Jump LK	j.LK	6	5	21	-7	-1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	2	17	-7	-1	M	Overhead
+MOVE	NORM	Jump HK	j.HK	11	5	23	-3	-10	M	Overhead,AirFin
 MOVE	SPEC	Rocket Punch (LP)	236+LP	-	-	-	-	-	-	
 MOVE	SPEC	Rocket Punch (HP)	236+HP	-	-	-	-	-	-	
-MOVE	SPEC	Sentinel Force	236+K	1	-	9	+14	+8	C	Projectile
-MOVE	SPEC	Flight	214+KK	-	-	14	-	-	C	
-MOVE	HYPER	Plasma Storm	236+PP	14	-	38	Launch	-21	C	Projectile
+MOVE	SPEC	Sentinel Force	236+K	10	1	70	+26	+19	M	Projectile
+MOVE	SPEC	Flight	214+KK	-	-	16	-	-	M	
+MOVE	HYPER	Plasma Storm	236+PP	22	1	120	Launch	-16	M	Projectile
 MOVE	HYPER	Hyper Sentinel Force	236+KK	-	-	-	-	-	-	Soft KD
-MOVE	HYPER	Hard Drive	air 236+PP	10	8	-	Launch	-	C	
-NOTE	Hard Drive: recovery continues in a later state, so it is not listed
+MOVE	HYPER	Hard Drive	air 236+PP	9	32	13	KD	+9	M	

@@ -223,6 +223,15 @@
           "skip": true
         }
       ]
+    },
+    "sp_formation_b": {
+      "name": "Formation B (Send Panther)",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
     }
   },
   "state_labels": {

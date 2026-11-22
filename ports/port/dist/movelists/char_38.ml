@@ -1,32 +1,37 @@
 MVC2ML 1
-CHAR	38	Captain Commando	auto
+CHAR	38	Captain Commando	full
 ASSIST	alpha	Captain Fire (H)	Ground	Captain Sword	Pos:+96,Dmg:12,Mid,Launch
 ASSIST	beta	Captain Corridor (H)	Anti-air	Captain Sword	Pos:-48,Dmg:22,Mid,Launch,Invuln:1-9F
 ASSIST	gamma	Captain Kick (H)	Expansion	Captain Sword	Pos:+80,Dmg:6,Mid,Launch
-MOVE	NORM	Stand LP	5LP	3	4	6	+1	+1	C	
-MOVE	NORM	Stand MP	5MP	6	2	21	-5	-9	C	
-MOVE	NORM	Stand HP	5HP	12	8	28	Launch	-18	C	
-MOVE	NORM	Stand LK	5LK	4	2	12	-3	-3	C	
-MOVE	NORM	Stand MK	5MK	7	6	21	-9	-13	C	
-MOVE	NORM	Stand HK	5HK	11	4	91	Launch	-77	C	
-MOVE	NORM	Crouch LP	2LP	4	3	9	-1	-1	C	
-MOVE	NORM	Crouch MP	2MP	7	4	23	Launch	-13	C	Launcher
-MOVE	NORM	Crouch HP	2HP	9	8	25	-9	-15	C	
-MOVE	NORM	Crouch LK	2LK	6	2	12	-3	-3	C	Low
-MOVE	NORM	Crouch MK	2MK	8	6	12	+0	-4	C	Low
-MOVE	NORM	Crouch HK	2HK	10	4	22	KD	-8	C	Low
-MOVE	NORM	Jump LP	j.LP	3	10	12	-	-	C	Overhead
-MOVE	NORM	Jump MP	j.MP	7	11	8	-	-	C	Overhead
-MOVE	NORM	Jump HP	j.HP	9	8	18	-	-	C	Overhead,AirFin
-MOVE	NORM	Jump LK	j.LK	3	10	4	-	-	C	Overhead
-MOVE	NORM	Jump MK	j.MK	6	9	10	-	-	C	Overhead
-MOVE	NORM	Jump HK	j.HK	9	9	10	-	-	C	Overhead,AirFin
-MOVE	SPEC	Captain Fire (LP)	236+LP	-	-	-	-	-	-	
-MOVE	SPEC	Captain Fire (HP)	236+HP	-	-	-	-	-	-	
-MOVE	SPEC	Captain Corridor (LP)	214+LP	-	-	-	-	-	-	Invuln:1-7F
-MOVE	SPEC	Captain Corridor (HP)	214+HP	-	-	-	-	-	-	Invuln:1-9F
-MOVE	SPEC	Commando Strike	236+K	-	-	-	-	-	-	
-MOVE	SPEC	Captain Kick (LK)	214+LK	7	22(13)	6	Launch	+4	C	
-MOVE	SPEC	Captain Kick (HK)	214+HK	7	24(15)	6	Launch	+2	C	
-MOVE	HYPER	Captain Sword	236+PP	-	-	-	-	-	-	
-MOVE	HYPER	Captain Storm	236+KK	42	12	3	KD	+3	C	
+TRAIT	Captain Fire is a flame shot; the air version is a separate shot, and he cannot throw another until a short timer runs out.
+TRAIT	Captain Corridor is invulnerable at the start: 1-7F with the light punch, 1-9F with the heavy one.
+TRAIT	Commando Strike can also be done with HP and LK together.
+TRAIT	Captain Storm is a rush that hits up to five times; Captain Sword is the other hyper.
+TRAIT	5HP steps forward and 5HK hops forward.
+MOVE	NORM	Stand LP	5LP	3	4	6	+2	+1	M	
+MOVE	NORM	Stand MP	5MP	6	2	21	-4	-9	M	
+MOVE	NORM	Stand HP	5HP	12	8	28	Launch	-18	M	
+MOVE	NORM	Stand LK	5LK	4	2	12	-2	-3	M	
+MOVE	NORM	Stand MK	5MK	4	6	21	-2	-7	M	
+MOVE	NORM	Stand HK	5HK	11	4	39	Launch	-25	M	
+MOVE	NORM	Crouch LP	2LP	4	3	9	+0	-1	M	
+MOVE	NORM	Crouch MP	2MP	7	4	23	-22	-23	M	Launcher
+MOVE	NORM	Crouch HP	2HP	9	8	25	-8	-15	M	
+MOVE	NORM	Crouch LK	2LK	6	2	12	-2	-3	M	Low
+MOVE	NORM	Crouch MK	2MK	8	6	12	+3	-2	M	Low
+MOVE	NORM	Crouch HK	2HK	10	4	22	KD	-4	M	Low
+MOVE	NORM	Jump LP	j.LP	3	10	12	+11	+10	M	Overhead
+MOVE	NORM	Jump MP	j.MP	3	4	6	+2	+1	M	Overhead
+MOVE	NORM	Jump HP	j.HP	9	8	18	+18	+13	M	Overhead,AirFin
+MOVE	NORM	Jump LK	j.LK	3	10	4	+10	+9	M	Overhead
+MOVE	NORM	Jump MK	j.MK	4	2	12	-2	-3	M	Overhead
+MOVE	NORM	Jump HK	j.HK	9	9	10	+23	+16	M	Overhead,AirFin
+MOVE	SPEC	Captain Fire (LP)	236+LP	16	1	48	Launch	-23	M	Projectile
+MOVE	SPEC	Captain Fire (HP)	236+HP	16	1	48	KD	-23	M	Projectile
+MOVE	SPEC	Captain Corridor (LP)	214+LP	12	1	51	Launch	-34	M	Invuln:1-7F
+MOVE	SPEC	Captain Corridor (HP)	214+HP	14	1	59	Launch	-42	M	Invuln:1-9F
+MOVE	SPEC	Commando Strike	236+K	21	1	34	Launch	+2	M	
+MOVE	SPEC	Captain Kick (LK)	214+LK	7	22(13)	31	KD	-21	M	
+MOVE	SPEC	Captain Kick (HK)	214+HK	7	24(15)	37	KD	-29	M	
+MOVE	HYPER	Captain Sword	236+PP	22	1	69	KD	-33	M	
+MOVE	HYPER	Captain Storm	236+KK	27	10	175	KD	-31	M	

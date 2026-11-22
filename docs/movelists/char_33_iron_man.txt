@@ -17,53 +17,49 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 4  | 4   | 6   | +1     | +1  | [C] |
-  Stand MP  | 5MP   | 7  | 4   | 9   | +5     | +1  | [C] |
+  Stand LP  | 5LP   | 4  | 4   | 6   | +2     | +1  | [M] |
+  Stand MP  | 5MP   | 7  | 4   | 9   | +6     | +1  | [M] |
   Stand HP  | 5HP   | -  | -   | -   | -      | -   | [-] |
-  Stand LK  | 5LK   | 4  | 4   | 9   | -2     | -2  | [C] |
+  Stand LK  | 5LK   | 4  | 4   | 9   | -1     | -2  | [M] |
   Stand MK  | 5MK   | -  | -   | -   | -      | -   | [-] |
-  Stand HK  | 5HK   | 4  | 13  | 36  | Launch | -31 | [C] | Launcher
-  Crouch LP | 2LP   | 5  | 3   | 7   | +1     | +1  | [C] |
-  Crouch MP | 2MP   | 5  | 4   | 17  | Launch | -7  | [C] |
+  Stand HK  | 5HK   | 4  | 13  | 30  | Launch | -25 | [M] | Launcher
+  Crouch LP | 2LP   | 5  | 3   | 7   | +2     | +1  | [M] |
+  Crouch MP | 2MP   | 5  | 4   | 17  | Launch | -7  | [M] |
   Crouch HP | 2HP   | -  | -   | -   | -      | -   | [-] |
-  Crouch LK | 2LK   | 4  | 4   | 9   | -2     | -2  | [C] | Low
+  Crouch LK | 2LK   | 4  | 4   | 9   | -1     | -2  | [M] | Low
   Crouch MK | 2MK   | -  | -   | -   | -      | -   | [-] | Low,Soft KD
-  Crouch HK | 2HK   | 11 | 3   | 36  | Launch | -21 | [C] |
-  Jump LP   | j.LP  | 4  | 7   | 6   | -      | -   | [C] | Overhead
+  Crouch HK | 2HK   | 11 | 3   | 36  | Launch | -16 | [M] |
+  Jump LP   | j.LP  | 4  | 7   | 6   | -      | -   | [M] | Overhead
   Jump MP   | j.MP  | -  | -   | -   | -      | -   | [-] | Overhead
-  Jump HP   | j.HP  | 9  | 9   | 26  | -      | -   | [C] | Air Finisher
-  Jump LK   | j.LK  | 3  | 9   | 7   | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 7  | 7   | 12  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 13 | 6   | 16  | -      | -   | [C] | Overhead,Air Finisher
+  Jump HP   | j.HP  | 9  | 9   | 24  | +18    | +13 | [M] | Air Finisher
+  Jump LK   | j.LK  | 3  | 9   | 7   | -4     | -5  | [M] | Overhead
+  Jump MK   | j.MK  | 4  | 4   | 9   | -1     | -2  | [M] | Overhead
+  Jump HK   | j.HK  | 13 | 6   | 16  | +10    | +5  | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move                      | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
   --------------------------+----------+----+-----+-----+--------+-----+-----+-------------
-  Air heavy punch with up   | j.8HP    | 9  | 7   | 28  | -      | -   | [C] |
-  Air heavy punch with down | j.2HP    | 9  | 7   | 28  | -      | -   | [C] | Air Finisher
-  Air heavy kick with down  | j.2HK    | 13 | 6   | -   | -      | -   | [C] | Overhead
-  Air heavy kick with up    | j.8HK    | 9  | 8   | 10  | Launch | -   | [C] | Overhead
+  Air heavy punch with up   | j.8HP    | 9  | 7   | 26  | -      | -   | [M] |
+  Air heavy punch with down | j.2HP    | 9  | 7   | 26  | -      | -   | [M] | Air Finisher
+  Air heavy kick with down  | j.2HK    | 12 | 16  | 0   | -26    | -31 | [M] | Overhead
+  Air heavy kick with up    | j.8HK    | 9  | 8   | 10  | Launch | +13 | [M] | Overhead
   Air Throw                 | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
 
 Specials
 --------
-  Move                | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------+----------+----+-----+-----+-----+-----+-----+-----------
-  Repulsor Blast (LP) | 63214+LP | 8  | 3   | 10  | KD  | +5  | [C] |
-  Repulsor Blast (HP) | 63214+HP | 12 | 3   | 10  | KD  | +5  | [C] |
-  Unibeam (LP)        | 236+LP   | 1  | -   | 50  | -40 | -33 | [C] | Projectile
-  Unibeam (HP)        | 236+HP   | 1  | -   | 67  | -57 | -50 | [C] | Projectile
-  Flight              | 214+KK   | -  | -   | 11  | -   | -   | [C] |
+  Move                | Input    | St | Act    | Rec | Hit | Blk | Src | Properties
+  --------------------+----------+----+--------+-----+-----+-----+-----+-----------
+  Repulsor Blast (LP) | 63214+LP | 7  | 68(18) | 8   | KD  | -28 | [M] |
+  Repulsor Blast (HP) | 63214+HP | 11 | 81(21) | 11  | KD  | -36 | [M] |
+  Unibeam (LP)        | 236+LP   | 18 | 1      | 41  | -5  | +1  | [M] | Projectile
+  Unibeam (HP)        | 236+HP   | 25 | 1      | 58  | -6  | +0  | [M] | Projectile
+  Flight              | 214+KK   | -  | -      | 10  | -   | -   | [M] |
 
 Hypers
 ------
-  Move          | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  --------------+--------+----+-----+-----+--------+-----+-----+-----------
-  Proton Cannon | 236+PP | 1  | -   | 86  | Launch | -69 | [C] | Projectile
+  Move          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Proton Cannon | 236+PP | 14 | 1   | 199 | KD  | -31 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Air heavy kick with down: recovery continues in a later state, so it is not listed

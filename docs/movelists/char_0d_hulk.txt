@@ -17,24 +17,24 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 8  | 5   | 31  | -18    | -18 | [C] |
-  Stand MP  | 5MP   | 12 | 7   | 31  | Launch | -20 | [C] |
-  Stand HP  | 5HP   | 14 | 2   | 50  | Launch | -34 | [C] |
-  Stand LK  | 5LK   | 5  | 4   | 22  | -15    | -8  | [C] |
-  Stand MK  | 5MK   | 11 | 4   | 31  | Launch | -17 | [C] |
-  Stand HK  | 5HK   | 18 | 6   | 45  | Launch | -33 | [C] |
-  Crouch LP | 2LP   | 8  | 2   | 30  | -14    | -14 | [C] |
-  Crouch MP | 2MP   | 12 | 4   | 40  | -20    | -26 | [C] |
-  Crouch HP | 2HP   | 11 | 4   | 47  | Launch | -33 | [C] |
-  Crouch LK | 2LK   | 7  | 4   | 28  | -21    | -14 | [C] | Low
-  Crouch MK | 2MK   | 11 | 6   | 32  | -14    | -20 | [C] |
-  Crouch HK | 2HK   | 10 | 4   | 41  | Launch | -27 | [C] |
-  Jump LP   | j.LP  | 7  | 12  | 4   | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 11 | 6   | 14  | -      | -   | [C] | Overhead,Air Finisher
-  Jump HP   | j.HP  | 15 | 9   | 20  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 6  | 10  | 9   | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 9  | 10  | 10  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 16 | 8   | 10  | -      | -   | [C] | Overhead,Air Finisher
+  Stand LP  | 5LP   | 8  | 5   | 31  | -17    | -18 | [M] |
+  Stand MP  | 5MP   | 12 | 7   | 31  | Launch | -32 | [M] |
+  Stand HP  | 5HP   | 14 | 2   | 50  | Launch | -32 | [M] |
+  Stand LK  | 5LK   | 5  | 4   | 22  | -14    | -8  | [M] |
+  Stand MK  | 5MK   | 5  | 4   | 31  | Launch | -13 | [M] |
+  Stand HK  | 5HK   | 18 | 6   | 45  | Launch | -23 | [M] |
+  Crouch LP | 2LP   | 8  | 2   | 30  | -11    | -12 | [M] |
+  Crouch MP | 2MP   | 12 | 4   | 40  | -19    | -26 | [M] |
+  Crouch HP | 2HP   | 11 | 4   | 47  | Launch | -31 | [M] |
+  Crouch LK | 2LK   | 7  | 4   | 28  | -20    | -14 | [M] | Low
+  Crouch MK | 2MK   | 11 | 6   | 32  | -13    | -20 | [M] |
+  Crouch HK | 2HK   | 10 | 4   | 41  | Launch | -23 | [M] |
+  Jump LP   | j.LP  | 7  | 12  | 4   | +11    | +17 | [M] | Overhead
+  Jump MP   | j.MP  | 8  | 5   | 31  | +8     | +16 | [M] | Overhead,Air Finisher
+  Jump HP   | j.HP  | 15 | 9   | 20  | -3     | -4  | [M] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 6  | 10  | 9   | -7     | -1  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 4   | 22  | -14    | -8  | [M] | Overhead
+  Jump HK   | j.HK  | 16 | 8   | 10  | +17    | +16 | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
@@ -46,29 +46,21 @@ Specials
 --------
   Move                      | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
   --------------------------+----------+----+-----+-----+--------+-----+-----+-----------
-  Gamma Charge (LK)         | [4]6+LK  | 12 | 8   | -   | Launch | -   | [C] | Invuln:11F
-  Gamma Charge (HK)         | [4]6+HK  | 12 | 8   | -   | KD     | -   | [C] | Invuln:11F
-  Gamma Slam (LP)           | 236+LP   | 1  | -   | 67  | -44    | -50 | [C] | Projectile
-  Gamma Slam (HP)           | 236+HP   | 1  | -   | 99  | -76    | -82 | [C] | Projectile
-  Gamma Tornado (LP)        | 63214+LP | 18 | 2   | 3   | Launch | +13 | [C] |
-  Gamma Tornado (HP)        | 63214+HP | 22 | 2   | 7   | Launch | +9  | [C] |
-  Gamma Charge, upward (LK) | [2]8+LK  | 5  | 8   | -   | Launch | -   | [C] |
-  Gamma Charge, upward (HK) | [2]8+HK  | 5  | 8   | -   | Launch | -   | [C] |
+  Gamma Charge (LK)         | [4]6+LK  | 11 | 15  | 30  | Launch | -27 | [M] | Invuln:11F
+  Gamma Charge (HK)         | [4]6+HK  | 11 | 35  | 42  | KD     | -59 | [M] | Invuln:11F
+  Gamma Slam (LP)           | 236+LP   | 16 | 1   | 51  | -9     | -16 | [M] | Projectile
+  Gamma Slam (HP)           | 236+HP   | 26 | 1   | 73  | -31    | -38 | [M] | Projectile
+  Gamma Tornado (LP)        | 63214+LP | 17 | 2   | 23  | KD     | +13 | [M] |
+  Gamma Tornado (HP)        | 63214+HP | 21 | 2   | 37  | KD     | +9  | [M] |
+  Gamma Charge, upward (LK) | [2]8+LK  | 4  | 16  | 38  | Launch | -   | [M] |
+  Gamma Charge, upward (HK) | [2]8+HK  | 4  | 32  | 57  | Launch | -   | [M] |
 
 Hypers
 ------
-  Move        | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  ------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Gamma Crush | 214+PP | 16 | 5   | -   | HKD | -   | [C] |
-  Gamma Wave  | 236+PP | 1  | -   | 84  | KD  | -67 | [C] | Projectile
-  Gamma Quake | 236+KK | 19 | 4   | 80  | KD  | -66 | [C] |
+  Move        | Input  | St | Act   | Rec | Hit | Blk  | Src | Properties
+  ------------+--------+----+-------+-----+-----+------+-----+-----------
+  Gamma Crush | 214+PP | 14 | 35    | 100 | KD  | -121 | [M] |
+  Gamma Wave  | 236+PP | 24 | 1     | 59  | KD  | -26  | [M] | Projectile
+  Gamma Quake | 236+KK | 7  | 14(5) | 80  | KD  | -66  | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Gamma Charge (LK): recovery continues in a later state, so it is not listed
-  * Gamma Charge (HK): recovery continues in a later state, so it is not listed
-  * Gamma Crush: recovery continues in a later state, so it is not listed
-  * Gamma Charge, upward (LK): recovery continues in a later state, so it is not listed
-  * Gamma Charge, upward (HK): recovery continues in a later state, so it is not listed

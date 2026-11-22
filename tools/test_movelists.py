@@ -600,6 +600,7 @@ class StarterPageTests(unittest.TestCase):
         gm.main(["--no-measured", "--out-root", str(cls.out)])
         cls.outs = gm.Outputs.under(cls.out)
         cls.jobs = cls.outs.jobs.read_text(encoding="utf-8").splitlines()
+        cls.bison_jobs = cls.jobs[cls.jobs.index("CHAR	26	M. Bison") :]
 
     @classmethod
     def tearDownClass(cls):
@@ -637,7 +638,7 @@ class StarterPageTests(unittest.TestCase):
             self.assertIn("Invuln:18-32F", self.move(0x05, f"Warp (Teleport) ({v})")[-1])
         self.assertIn("Invuln:1-56F", self.move(0x1E, "Ashura Senkuu (forward) (LP)")[-1])
         self.assertIn("Invuln:", self.move(0x25, "Yoga Teleport (L)")[-1])
-        self.assertIn("Invuln:", self.move(0x26, "Bison Warp (L)")[-1])
+        self.assertIn("Invuln:6-34F", self.move(0x26, "Warp (L)")[-1])
 
     def test_armor(self):
         self.assertIn("Armor", self.move(0x0A, "Power Drain (LK)")[-1])
@@ -657,8 +658,8 @@ class StarterPageTests(unittest.TestCase):
         self.assertEqual(fd.invuln_label([]), "")
 
     # --- the six curated pages ----------------------------------------------------------------------
-    def test_six_full_pages(self):
-        for char_id in (0x00, 0x05, 0x06, 0x0A, 0x17, 0x1E):
+    def test_twelve_full_pages(self):
+        for char_id in (0x00, 0x05, 0x06, 0x0A, 0x17, 0x1E, 0x21, 0x26, 0x27, 0x28, 0x2C, 0x38):
             lines = self.ml(char_id)
             self.assertTrue(lines[1].endswith("\tfull"), char_id)
             traits = [l for l in lines if l.startswith("TRAIT\t")]
@@ -671,6 +672,26 @@ class StarterPageTests(unittest.TestCase):
         self.assertEqual(self.move(0x1E, "Hop Kick")[3], "6+HK")
         self.assertEqual(self.move(0x1E, "Jigoku Guruma")[3], "63214+HK")
         self.assertEqual(self.move(0x05, "Slide")[3], "3+HK")
+        self.assertEqual(self.move(0x21, "Forward Heavy Kick (slide)")[3], "6+HK")
+        self.assertEqual(self.move(0x21, "Back Heavy Kick (hop)")[3], "4+HK")
+        self.assertEqual(self.move(0x27, "Inazuma Kick (Forward Heavy Kick)")[3], "6+HK")
+
+    def test_non_attack_stances_are_measured_as_such(self):
+        for char_id, name in ((0x25, "Yoga Float"), (0x26, "Flight"), (0x2C, "Flight")):
+            row = self.move(char_id, name)
+            self.assertEqual(row[4:6], ["-", "-"], (char_id, name))
+        for job in ("sp_warp:L", "sp_warp:H", "sp_fly:*"):
+            self.assertTrue(any(j.startswith("JOB	" + job + "	") and j.endswith("non_attack") for j in self.bison_jobs), job)
+
+    def test_followup_inputs_of_the_new_starters(self):
+        self.assertTrue(any(j.startswith("JOB	sp_skull:*	") and "[2]8+LP,w:12,LP" in j for j in self.jobs))
+        self.assertTrue(any(j.startswith("JOB	sp_escape:*	") and "[2]8+LP,w:30,[LP]" in j for j in self.jobs))
+
+    def test_overrides_make_skipped_moves_measurable(self):
+        for key in ("sp_fire:LP", "sp_corridor:LP", "sp_strike:*", "sp_sword:*", "sp_disrupt:LP", "sp_explosion:*"):
+            rows = [j for j in self.jobs if j.startswith("JOB	" + key + "	")]
+            self.assertTrue(rows, key)
+            self.assertTrue(any(not j.endswith("skip") for j in rows), key)
 
     def test_override_keys_of_strider_are_kept(self):
         over = mc.load_overrides(0x05)

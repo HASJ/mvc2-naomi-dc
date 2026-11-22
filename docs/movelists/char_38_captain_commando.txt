@@ -1,9 +1,13 @@
-Captain Commando (0x38) — Automatic Page
-========================================
+Captain Commando (0x38) — Full Page
+===================================
 
 Unique traits
 -------------
-  (none listed)
+  * Captain Fire is a flame shot; the air version is a separate shot, and he cannot throw another until a short timer runs out.
+  * Captain Corridor is invulnerable at the start: 1-7F with the light punch, 1-9F with the heavy one.
+  * Commando Strike can also be done with HP and LK together.
+  * Captain Storm is a rush that hits up to five times; Captain Sword is the other hyper.
+  * 5HP steps forward and 5HK hops forward.
 
 Assists
 -------
@@ -17,42 +21,42 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 3  | 4   | 6   | +1     | +1  | [C] |
-  Stand MP  | 5MP   | 6  | 2   | 21  | -5     | -9  | [C] |
-  Stand HP  | 5HP   | 12 | 8   | 28  | Launch | -18 | [C] |
-  Stand LK  | 5LK   | 4  | 2   | 12  | -3     | -3  | [C] |
-  Stand MK  | 5MK   | 7  | 6   | 21  | -9     | -13 | [C] |
-  Stand HK  | 5HK   | 11 | 4   | 91  | Launch | -77 | [C] |
-  Crouch LP | 2LP   | 4  | 3   | 9   | -1     | -1  | [C] |
-  Crouch MP | 2MP   | 7  | 4   | 23  | Launch | -13 | [C] | Launcher
-  Crouch HP | 2HP   | 9  | 8   | 25  | -9     | -15 | [C] |
-  Crouch LK | 2LK   | 6  | 2   | 12  | -3     | -3  | [C] | Low
-  Crouch MK | 2MK   | 8  | 6   | 12  | +0     | -4  | [C] | Low
-  Crouch HK | 2HK   | 10 | 4   | 22  | KD     | -8  | [C] | Low
-  Jump LP   | j.LP  | 3  | 10  | 12  | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 7  | 11  | 8   | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 9  | 8   | 18  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 3  | 10  | 4   | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 6  | 9   | 10  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 9  | 9   | 10  | -      | -   | [C] | Overhead,Air Finisher
+  Stand LP  | 5LP   | 3  | 4   | 6   | +2     | +1  | [M] |
+  Stand MP  | 5MP   | 6  | 2   | 21  | -4     | -9  | [M] |
+  Stand HP  | 5HP   | 12 | 8   | 28  | Launch | -18 | [M] |
+  Stand LK  | 5LK   | 4  | 2   | 12  | -2     | -3  | [M] |
+  Stand MK  | 5MK   | 4  | 6   | 21  | -2     | -7  | [M] |
+  Stand HK  | 5HK   | 11 | 4   | 39  | Launch | -25 | [M] |
+  Crouch LP | 2LP   | 4  | 3   | 9   | +0     | -1  | [M] |
+  Crouch MP | 2MP   | 7  | 4   | 23  | -22    | -23 | [M] | Launcher
+  Crouch HP | 2HP   | 9  | 8   | 25  | -8     | -15 | [M] |
+  Crouch LK | 2LK   | 6  | 2   | 12  | -2     | -3  | [M] | Low
+  Crouch MK | 2MK   | 8  | 6   | 12  | +3     | -2  | [M] | Low
+  Crouch HK | 2HK   | 10 | 4   | 22  | KD     | -4  | [M] | Low
+  Jump LP   | j.LP  | 3  | 10  | 12  | +11    | +10 | [M] | Overhead
+  Jump MP   | j.MP  | 3  | 4   | 6   | +2     | +1  | [M] | Overhead
+  Jump HP   | j.HP  | 9  | 8   | 18  | +18    | +13 | [M] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 3  | 10  | 4   | +10    | +9  | [M] | Overhead
+  Jump MK   | j.MK  | 4  | 2   | 12  | -2     | -3  | [M] | Overhead
+  Jump HK   | j.HK  | 9  | 9   | 10  | +23    | +16 | [M] | Overhead,Air Finisher
 
 Specials
 --------
   Move                  | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------------------+--------+----+--------+-----+--------+-----+-----+------------
-  Captain Fire (LP)     | 236+LP | -  | -      | -   | -      | -   | [-] |
-  Captain Fire (HP)     | 236+HP | -  | -      | -   | -      | -   | [-] |
-  Captain Corridor (LP) | 214+LP | -  | -      | -   | -      | -   | [-] | Invuln:1-7F
-  Captain Corridor (HP) | 214+HP | -  | -      | -   | -      | -   | [-] | Invuln:1-9F
-  Commando Strike       | 236+K  | -  | -      | -   | -      | -   | [-] |
-  Captain Kick (LK)     | 214+LK | 7  | 22(13) | 6   | Launch | +4  | [C] |
-  Captain Kick (HK)     | 214+HK | 7  | 24(15) | 6   | Launch | +2  | [C] |
+  Captain Fire (LP)     | 236+LP | 16 | 1      | 48  | Launch | -23 | [M] | Projectile
+  Captain Fire (HP)     | 236+HP | 16 | 1      | 48  | KD     | -23 | [M] | Projectile
+  Captain Corridor (LP) | 214+LP | 12 | 1      | 51  | Launch | -34 | [M] | Invuln:1-7F
+  Captain Corridor (HP) | 214+HP | 14 | 1      | 59  | Launch | -42 | [M] | Invuln:1-9F
+  Commando Strike       | 236+K  | 21 | 1      | 34  | Launch | +2  | [M] |
+  Captain Kick (LK)     | 214+LK | 7  | 22(13) | 31  | KD     | -21 | [M] |
+  Captain Kick (HK)     | 214+HK | 7  | 24(15) | 37  | KD     | -29 | [M] |
 
 Hypers
 ------
   Move          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   --------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Captain Sword | 236+PP | -  | -   | -   | -   | -   | [-] |
-  Captain Storm | 236+KK | 42 | 12  | 3   | KD  | +3  | [C] |
+  Captain Sword | 236+PP | 22 | 1   | 69  | KD  | -33 | [M] |
+  Captain Storm | 236+KK | 27 | 10  | 175 | KD  | -31 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

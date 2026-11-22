@@ -17,24 +17,24 @@ Normals
 -------
   Move      | Input | St | Act   | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-------+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 5  | 4     | 8   | -1     | -1  | [C] |
-  Stand MP  | 5MP   | 9  | 10    | 16  | -8     | -12 | [C] |
-  Stand HP  | 5HP   | 13 | 4     | 24  | Launch | -10 | [C] |
-  Stand LK  | 5LK   | 6  | 4     | 14  | -7     | -7  | [C] |
-  Stand MK  | 5MK   | 7  | 6     | 26  | Launch | -18 | [C] | Launcher
-  Stand HK  | 5HK   | 13 | 10(8) | 20  | +0     | -6  | [C] |
-  Crouch LP | 2LP   | 5  | 3     | 8   | +0     | +0  | [C] |
-  Crouch MP | 2MP   | 7  | 4     | 16  | -2     | -6  | [C] |
-  Crouch HP | 2HP   | 14 | 4     | 32  | Launch | -18 | [C] | Launcher
-  Crouch LK | 2LK   | 5  | 3     | 14  | -6     | -6  | [C] | Low
-  Crouch MK | 2MK   | 7  | 4     | 15  | -1     | -5  | [C] | Low
-  Crouch HK | 2HK   | 9  | 4     | 25  | KD     | -11 | [C] | Low
-  Jump LP   | j.LP  | 5  | 16    | 8   | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 9  | 6     | 24  | -      | -   | [C] | Overhead
+  Stand LP  | 5LP   | 5  | 4     | 8   | +0     | -1  | [M] |
+  Stand MP  | 5MP   | 9  | 10    | 16  | -7     | -12 | [M] |
+  Stand HP  | 5HP   | 13 | 4     | 24  | Launch | -10 | [M] |
+  Stand LK  | 5LK   | 6  | 4     | 14  | -6     | -7  | [M] |
+  Stand MK  | 5MK   | 7  | 6     | 26  | Launch | -16 | [M] | Launcher
+  Stand HK  | 5HK   | 13 | 10(8) | 20  | +1     | -6  | [M] |
+  Crouch LP | 2LP   | 5  | 3     | 8   | +1     | +0  | [M] |
+  Crouch MP | 2MP   | 7  | 4     | 16  | -1     | -6  | [M] |
+  Crouch HP | 2HP   | 14 | 4     | 32  | Launch | -18 | [M] | Launcher
+  Crouch LK | 2LK   | 5  | 3     | 14  | -5     | -6  | [M] | Low
+  Crouch MK | 2MK   | 7  | 4     | 15  | +0     | -5  | [M] | Low
+  Crouch HK | 2HK   | 9  | 4     | 25  | KD     | -11 | [M] | Low
+  Jump LP   | j.LP  | 5  | 16    | 8   | +11    | +10 | [M] | Overhead
+  Jump MP   | j.MP  | 5  | 4     | 8   | +8     | -1  | [M] | Overhead
   Jump HP   | j.HP  | -  | -     | -   | -      | -   | [-] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 5  | 12    | 10  | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 7  | 4     | 16  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 13 | 12    | -   | KD     | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 5  | 12    | 10  | +9     | +8  | [M] | Overhead
+  Jump MK   | j.MK  | 6  | 4     | 14  | +6     | +7  | [M] | Overhead
+  Jump HK   | j.HK  | 13 | 5     | 28  | KD     | -19 | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
@@ -46,23 +46,18 @@ Specials
 --------
   Move             | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
   -----------------+---------+----+-----+-----+--------+-----+-----+-----------
-  Plasma Beam (LP) | 236+LP  | 1  | -   | 113 | Launch | -96 | [C] | Projectile
-  Plasma Beam (HP) | 236+HP  | 1  | -   | 113 | Launch | -96 | [C] | Projectile
-  Photon Shot      | 63214+P | 29 | 4   | 52  | -32    | -38 | [C] |
+  Plasma Beam (LP) | 236+LP  | 20 | 1   | 43  | Launch | -16 | [M] | Projectile
+  Plasma Beam (HP) | 236+HP  | 20 | 1   | 43  | Launch | -16 | [M] | Projectile
+  Photon Shot      | 63214+P | 28 | 4   | 52  | Launch | -31 | [M] |
   Molecular Shield | 63214+K | -  | -   | -   | -      | -   | [-] |
-  Flight           | 214+KK  | -  | -   | 15  | -      | -   | [C] |
+  Flight           | 214+KK  | -  | -   | 14  | -      | -   | [M] |
 
 Hypers
 ------
-  Move          | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
-  --------------+----------+----+-----+-----+--------+-----+-----+-----------
-  Photon Array  | 63214+PP | 31 | 16  | -   | -      | -   | [C] |
-  Electric Cage | 236+PP   | -  | -   | -   | -      | -   | [-] |
-  Sphere Flame  | 236+KK   | 18 | 3   | 14  | Launch | +1  | [C] |
+  Move          | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
+  --------------+----------+----+--------+-----+--------+-----+-----+-----------
+  Photon Array  | 63214+PP | 28 | 89(81) | 21  | KD     | -38 | [M] |
+  Electric Cage | 236+PP   | -  | -      | -   | -      | -   | [-] |
+  Sphere Flame  | 236+KK   | 15 | 3      | 70  | Launch | -51 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Jump HK: recovery continues in a later state, so it is not listed
-  * Photon Array: recovery continues in a later state, so it is not listed

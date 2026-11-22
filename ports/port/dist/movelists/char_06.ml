@@ -35,10 +35,10 @@ MOVE	CMD	Jump HK with the stick down	j.2HK	8	7	12	+7	+0	M	Overhead,AirFin
 MOVE	CMD	Beam Throw	63214+P	-	-	-	-	-	-	Throw
 MOVE	CMD	Crouching Kick Throw	1/3+HK	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Beam Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Optic Blast (LP)	236+LP	19	1	44	-11	-	M	AirFin
+MOVE	SPEC	Optic Blast (LP)	236+LP	19	1	44	-11	-18	M	AirFin
 MOVE	SPEC	Optic Blast (HP)	236+HP	17	1	42	-	-	M	AirFin
 MOVE	SPEC	Gene Splice	623+P	6	20	26	Launch	-28	M	Invuln:1-7F
-MOVE	SPEC	Running Neckbreaker	[4]6+K	-	-	15	-	-	M	Throw
+MOVE	SPEC	Running Neckbreaker	[4]6+K	-	-	74	-	-	M	Throw
 MOVE	SPEC	Cyclone Kick	214+K	11	21(12)	26	-7	-14	M	
 MOVE	SPEC	Optic Sweep	632+P	24	1	44	-	-	M	Soft KD
 MOVE	SPEC	Rapid Punches	[4]6+P	6	2	9	+7	+7	M	

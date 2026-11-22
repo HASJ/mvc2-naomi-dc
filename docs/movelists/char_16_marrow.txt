@@ -17,24 +17,24 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 4  | 4   | 10  | -3     | -3  | [C] |
-  Stand MP  | 5MP   | 7  | 2   | 16  | +0     | -4  | [C] |
-  Stand HP  | 5HP   | 11 | 3   | 16  | Launch | -1  | [C] |
-  Stand LK  | 5LK   | 4  | 2   | 9   | +0     | +0  | [C] |
-  Stand MK  | 5MK   | 6  | 2   | 19  | -3     | -7  | [C] |
-  Stand HK  | 5HK   | 18 | 3   | 20  | +1     | -5  | [C] |
-  Crouch LP | 2LP   | 4  | 2   | 12  | -3     | -3  | [C] |
-  Crouch MP | 2MP   | 7  | 4   | 15  | -1     | -5  | [C] |
-  Crouch HP | 2HP   | 9  | 4   | 32  | Launch | -18 | [C] | Launcher
-  Crouch LK | 2LK   | 4  | 2   | 10  | -1     | -1  | [C] | Low
-  Crouch MK | 2MK   | 6  | 2   | 18  | Launch | -6  | [C] |
-  Crouch HK | 2HK   | 8  | 3   | 24  | KD     | -9  | [C] | Low
-  Jump LP   | j.LP  | 4  | 3   | 14  | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 7  | 2   | 9   | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 9  | 6   | 16  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 4  | 8   | 10  | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 7  | 2   | 15  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 13 | 4   | 17  | -      | -   | [C] | Overhead,Air Finisher
+  Stand LP  | 5LP   | 4  | 4   | 10  | +2     | +1  | [M] |
+  Stand MP  | 5MP   | 7  | 2   | 16  | +5     | +0  | [M] |
+  Stand HP  | 5HP   | 11 | 3   | 32  | Launch | -22 | [M] |
+  Stand LK  | 5LK   | 4  | 2   | 9   | +3     | +2  | [M] |
+  Stand MK  | 5MK   | 6  | 2   | 19  | +2     | -3  | [M] |
+  Stand HK  | 5HK   | 18 | 3   | 20  | +4     | -3  | [M] |
+  Crouch LP | 2LP   | 4  | 2   | 12  | +0     | -1  | [M] |
+  Crouch MP | 2MP   | 7  | 4   | 15  | +2     | -3  | [M] |
+  Crouch HP | 2HP   | 9  | 4   | 32  | Launch | -14 | [M] | Launcher
+  Crouch LK | 2LK   | 4  | 2   | 10  | +2     | +1  | [M] | Low
+  Crouch MK | 2MK   | 6  | 2   | 18  | Launch | +0  | [M] |
+  Crouch HK | 2HK   | 8  | 3   | 24  | KD     | -7  | [M] | Low
+  Jump LP   | j.LP  | 4  | 3   | 14  | -      | -   | [M] | Overhead
+  Jump MP   | j.MP  | 4  | 4   | 10  | +2     | +1  | [M] | Overhead
+  Jump HP   | j.HP  | 9  | 6   | 16  | +17    | +12 | [M] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 4  | 8   | 10  | -      | -   | [M] | Overhead
+  Jump MK   | j.MK  | 4  | 2   | 9   | +3     | +2  | [M] | Overhead
+  Jump HK   | j.HK  | 13 | 4   | 17  | +10    | +9  | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
@@ -46,24 +46,18 @@ Specials
 --------
   Move                | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
   --------------------+---------+----+-----+-----+--------+-----+-----+-----------
-  Bone-merang (LP)    | 236+LP  | 1  | -   | 89  | -66    | -72 | [C] | Projectile
-  Bone-merang (HP)    | 236+HP  | 1  | -   | 89  | -66    | -72 | [C] | Projectile
-  Towering Spine      | 623+P   | 16 | 24  | 30  | Launch | -36 | [C] |
-  Ricochet Slash (LK) | 214+LK  | 41 | 4   | -   | -      | -   | [C] |
-  Ricochet Slash (HK) | 214+HK  | 41 | 4   | -   | -      | -   | [C] |
-  Ride and Slash      | 63214+P | 18 | 4   | -   | -      | -   | [C] |
+  Bone-merang (LP)    | 236+LP  | 37 | 1   | 13  | -66    | -72 | [M] | Projectile
+  Bone-merang (HP)    | 236+HP  | 37 | 1   | 13  | -66    | -72 | [M] | Projectile
+  Towering Spine      | 623+P   | 16 | 24  | 30  | Launch | -36 | [M] |
+  Ricochet Slash (LK) | 214+LK  | 40 | 21  | 16  | -      | -   | [M] |
+  Ricochet Slash (HK) | 214+HK  | 48 | 18  | 52  | KD     | -35 | [M] |
+  Ride and Slash      | 63214+P | 30 | 15  | 16  | KD     | -30 | [M] |
 
 Hypers
 ------
-  Move          | Input  | St  | Act | Rec | Hit | Blk | Src | Properties
-  --------------+--------+-----+-----+-----+-----+-----+-----+-----------
-  Stinger Bones | 236+PP | 106 | -   | 3   | +20 | +14 | [C] | Projectile
-  Bone Burst    | 214+PP | -   | -   | -   | -   | -   | [-] |
+  Move          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Stinger Bones | 236+PP | 28 | 1   | 78  | KD  | -37 | [M] | Projectile
+  Bone Burst    | 214+PP | -  | -   | -   | -   | -   | [-] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Ricochet Slash (LK): recovery continues in a later state, so it is not listed
-  * Ricochet Slash (HK): recovery continues in a later state, so it is not listed
-  * Ride and Slash: recovery continues in a later state, so it is not listed

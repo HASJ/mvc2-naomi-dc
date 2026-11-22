@@ -79,8 +79,9 @@ Specials
   Excalibur (LK)                    | air 236+LK   | 17 | 9   | 20  | Launch | -16 | [M] |
   Excalibur (HK)                    | air 236+HK   | 17 | 24  | 38  | Launch | -20 | [M] |
   Vajra                             | 214+K        | 48 | 17  | 20  | KD     | -   | [M] | Invuln:12-29F
-  Formation C                       | [4]6+K       | 4  | 3   | 9   | Launch | -70 | [M] | Projectile
-  Formation B                       | [4]6+P       | 3  | 4   | 8   | Launch | -18 | [M] | Projectile
+  Formation C                       | [4]6+K       | 50 | 1   | 38  | Launch | -70 | [M] | Projectile
+  Formation B (Send Panther) (LP)   | [4]6+LP      | -  | -   | 36  | -      | -   | [M] | Projectile
+  Formation B (Send Panther) (HP)   | [4]6+HP      | -  | -   | 36  | -      | -   | [M] | Projectile
 
 Hypers
 ------

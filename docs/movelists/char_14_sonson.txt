@@ -15,59 +15,57 @@ Assists
 
 Normals
 -------
-  Move      | Input | St | Act   | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+-------+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 5  | 2     | 13  | -4     | -4  | [C] |
-  Stand MP  | 5MP   | 7  | 12(4) | 23  | -14    | -14 | [C] |
-  Stand HP  | 5HP   | 10 | 2     | 42  | -20    | -26 | [C] |
-  Stand LK  | 5LK   | 5  | 2     | 13  | -4     | -4  | [C] |
-  Stand MK  | 5MK   | 7  | 13(4) | 27  | -18    | -18 | [C] |
-  Stand HK  | 5HK   | 18 | 4     | 32  | Launch | -18 | [C] |
-  Crouch LP | 2LP   | 5  | 2     | 14  | -5     | -5  | [C] |
-  Crouch MP | 2MP   | 7  | 4     | 24  | -17    | -17 | [C] |
-  Crouch HP | 2HP   | 11 | 3     | 28  | KD     | -13 | [C] | Low
-  Crouch LK | 2LK   | 4  | 2     | 15  | -6     | -6  | [C] | Low
-  Crouch MK | 2MK   | 7  | 4     | 18  | Launch | -8  | [C] | Low
-  Crouch HK | 2HK   | 11 | 2     | 32  | Launch | -16 | [C] | Launcher
-  Jump LP   | j.LP  | 5  | 6     | 14  | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 7  | 2     | 17  | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 11 | 6     | 17  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 5  | 8     | 14  | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 7  | 2     | 18  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 9  | 2     | 21  | -      | -   | [C] | Overhead,Air Finisher
+  Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+--------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 5  | 2      | 13  | -1     | -2  | [M] |
+  Stand MP  | 5MP   | 5  | 21(11) | 1   | -12    | -13 | [M] |
+  Stand HP  | 5HP   | 10 | 2      | 42  | -9     | -16 | [M] |
+  Stand LK  | 5LK   | 5  | 2      | 13  | -1     | -2  | [M] |
+  Stand MK  | 5MK   | 7  | 13(4)  | 27  | -8     | -13 | [M] |
+  Stand HK  | 5HK   | 18 | 4      | 32  | Launch | -18 | [M] |
+  Crouch LP | 2LP   | 5  | 2      | 14  | -2     | -3  | [M] |
+  Crouch MP | 2MP   | 5  | 21(11) | 1   | -12    | -13 | [M] |
+  Crouch HP | 2HP   | 11 | 3      | 28  | KD     | -13 | [M] | Low
+  Crouch LK | 2LK   | 4  | 2      | 15  | -1     | -2  | [M] | Low
+  Crouch MK | 2MK   | 7  | 4      | 18  | Launch | -4  | [M] | Low
+  Crouch HK | 2HK   | 11 | 2      | 32  | Launch | -11 | [M] | Launcher
+  Jump LP   | j.LP  | 5  | 6      | 14  | -6     | -7  | [M] | Overhead
+  Jump MP   | j.MP  | 3  | 22(12) | 2   | -36    | -37 | [M] | Overhead
+  Jump HP   | j.HP  | 11 | 6      | 17  | +14    | +9  | [M] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 5  | 8      | 14  | +8     | +7  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 2      | 13  | -1     | -2  | [M] | Overhead
+  Jump HK   | j.HK  | 9  | 2      | 21  | -9     | -10 | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move         | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
   -------------+----------+----+-----+-----+--------+-----+-----+-----------
-  Forward + HP | 6+HP     | 10 | 2   | 31  | Launch | -15 | [C] |
+  Forward + HP | 6+HP     | 10 | 2   | 31  | Launch | -9  | [M] |
   Air Throw    | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
 
 Specials
 --------
-  Move                | Input    | St | Act    | Rec | Hit    | Blk  | Src | Properties
-  --------------------+----------+----+--------+-----+--------+------+-----+-----------
-  Shienbu             | 236+P    | 1  | -      | 121 | -98    | -104 | [C] | Projectile
-  Fuusetsu Zan        | P mash   | 3  | 36(20) | 2   | +14    | +14  | [C] |
-  Seiten Rengeki (LP) | 623+LP   | 8  | 24(20) | 20  | Launch | -10  | [C] |
-  Seiten Rengeki (HP) | 623+HP   | 8  | 24     | 20  | Launch | -26  | [C] |
-  Hofuku Zenshin (LK) | 41236+LK | -  | -      | -   | -      | -    | [-] |
-  Hofuku Zenshin (HK) | 41236+HK | -  | -      | -   | -      | -    | [-] |
-  Kingin no Hisago    | 63214+P  | 17 | 24     | -   | Launch | -    | [C] |
-  Wall Walk           | 214+K    | 55 | 2      | -   | Launch | -    | [C] | Overhead
+  Move                | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
+  --------------------+----------+----+--------+-----+--------+-----+-----+-----------
+  Shienbu             | 236+P    | 26 | 1      | 48  | -17    | -24 | [M] | Projectile
+  Fuusetsu Zan        | P mash   | 5  | 41(17) | 26  | -16    | -17 | [M] |
+  Seiten Rengeki (LP) | 623+LP   | 5  | 28     | 19  | Launch | -28 | [M] |
+  Seiten Rengeki (HP) | 623+HP   | 5  | 28     | 25  | Launch | -33 | [M] |
+  Hofuku Zenshin (LK) | 41236+LK | -  | -      | -   | -      | -   | [-] |
+  Hofuku Zenshin (HK) | 41236+HK | -  | -      | -   | -      | -   | [-] |
+  Kingin no Hisago    | 63214+P  | 17 | 44     | 60  | KD     | -43 | [M] |
+  Wall Walk           | 214+K    | 55 | 2      | -   | Launch | -   | [C] | Overhead
 
 Hypers
 ------
-  Move           | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
-  ---------------+--------+----+-----+-----+-----+------+-----+----------------------
-  Tenchi Tsuukan | 236+PP | 1  | -   | 111 | KD  | -94  | [C] | Projectile
-  Pow            | 236+KK | 1  | -   | 233 | KD  | -216 | [C] | Projectile
-  En'Ou          | 214+PP | 47 | 8   | -   | KD  | -    | [C] | Invuln:5-54F,Dur:240F
+  Move           | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------+--------+----+-----+-----+-----+-----+-----+----------------------
+  Tenchi Tsuukan | 236+PP | 13 | 1   | 95  | KD  | -39 | [M] | Projectile
+  Pow            | 236+KK | 21 | 1   | 237 | KD  | -45 | [M] | Projectile
+  En'Ou          | 214+PP | 48 | 30  | 181 | KD  | -   | [M] | Invuln:5-54F,Dur:240F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Kingin no Hisago: recovery continues in a later state, so it is not listed
-  * En'Ou: recovery continues in a later state, so it is not listed
   * Wall Walk: recovery continues in a later state, so it is not listed

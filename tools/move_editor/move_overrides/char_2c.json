@@ -1,0 +1,53 @@
+{
+  "full_page": true,
+  "traits": [
+    "Flight (214+KK) lets him fly for up to 600F; his jump attacks are not limited while he flies, and pressing it again ends the flight.",
+    "Hyper Grav cannot be used again while one is still out.",
+    "Magnetic Forcefield is a grab: if the opponent hits it, he catches and throws him.",
+    "5MP fires a shot; crouching HK slides and standing HK hits twice.",
+    "Magnetic Blast shoots from the air; the air light kick with down held is a dive."
+  ],
+  "moves": {
+    "sp_disrupt": {
+      "name": "EM Disruptor",
+      "properties": [
+        "Projectile"
+      ],
+      "measure": {
+        "*": {
+          "distance": "mid"
+        }
+      }
+    },
+    "sp_grav": {
+      "name": "Hyper Grav"
+    },
+    "sp_fly": {
+      "name": "Flight",
+      "measure": {
+        "*": {
+          "distance": "mid",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_jblast": {
+      "name": "Magnetic Blast"
+    },
+    "sp_field": {
+      "name": "Magnetic Forcefield",
+      "measure": {
+        "*": {
+          "distance": "mid",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_shock": {
+      "name": "Magnetic Shockwave"
+    },
+    "sp_tempest": {
+      "name": "Magnetic Tempest"
+    }
+  }
+}

@@ -8,59 +8,59 @@ computed from `PLXX_DAT.BIN`.
 | 00 | [Ryu](char_00_ryu.txt) | full | 34 | 33 | 0 |
 | 01 | [Zangief](char_01_zangief.txt) | auto | 39 | 27 | 1 |
 | 02 | [Guile](char_02_guile.txt) | auto | 36 | 35 | 0 |
-| 03 | [Morrigan](char_03_morrigan.txt) | auto | 30 | 0 | 28 |
-| 04 | [Anakaris](char_04_anakaris.txt) | auto | 30 | 0 | 22 |
-| 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 53 | 51 | 1 |
+| 03 | [Morrigan](char_03_morrigan.txt) | auto | 30 | 28 | 0 |
+| 04 | [Anakaris](char_04_anakaris.txt) | auto | 30 | 21 | 1 |
+| 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 54 | 52 | 1 |
 | 06 | [Cyclops](char_06_cyclops.txt) | full | 35 | 30 | 0 |
-| 07 | [Wolverine](char_07_wolverine.txt) | auto | 28 | 0 | 26 |
-| 08 | [Psylocke](char_08_psylocke.txt) | auto | 31 | 0 | 26 |
-| 09 | [Iceman](char_09_iceman.txt) | auto | 29 | 0 | 18 |
+| 07 | [Wolverine](char_07_wolverine.txt) | auto | 28 | 26 | 0 |
+| 08 | [Psylocke](char_08_psylocke.txt) | auto | 31 | 26 | 0 |
+| 09 | [Iceman](char_09_iceman.txt) | auto | 29 | 18 | 0 |
 | 0a | [Rogue](char_0a_rogue.txt) | full | 30 | 26 | 4 |
-| 0b | [Captain America](char_0b_captain_america.txt) | auto | 30 | 0 | 29 |
-| 0c | [Spider-Man](char_0c_spider_man.txt) | auto | 29 | 0 | 28 |
-| 0d | [Hulk](char_0d_hulk.txt) | auto | 30 | 0 | 29 |
-| 0e | [Venom](char_0e_venom.txt) | auto | 26 | 0 | 24 |
-| 0f | [Doctor Doom](char_0f_doctor_doom.txt) | auto | 27 | 0 | 23 |
-| 10 | [Tron Bonne](char_10_tron_bonne.txt) | auto | 25 | 0 | 22 |
-| 11 | [Jill](char_11_jill.txt) | auto | 31 | 0 | 26 |
+| 0b | [Captain America](char_0b_captain_america.txt) | auto | 30 | 29 | 0 |
+| 0c | [Spider-Man](char_0c_spider_man.txt) | auto | 29 | 28 | 0 |
+| 0d | [Hulk](char_0d_hulk.txt) | auto | 30 | 29 | 0 |
+| 0e | [Venom](char_0e_venom.txt) | auto | 26 | 24 | 0 |
+| 0f | [Doctor Doom](char_0f_doctor_doom.txt) | auto | 27 | 23 | 0 |
+| 10 | [Tron Bonne](char_10_tron_bonne.txt) | auto | 25 | 22 | 0 |
+| 11 | [Jill](char_11_jill.txt) | auto | 31 | 25 | 1 |
 | 12 | [Hayato](char_12_hayato.txt) | auto | 37 | 30 | 5 |
-| 13 | [Ruby Heart](char_13_ruby_heart.txt) | auto | 28 | 0 | 27 |
-| 14 | [SonSon](char_14_sonson.txt) | auto | 31 | 0 | 28 |
-| 15 | [Amingo](char_15_amingo.txt) | auto | 27 | 0 | 25 |
-| 16 | [Marrow](char_16_marrow.txt) | auto | 27 | 0 | 25 |
+| 13 | [Ruby Heart](char_13_ruby_heart.txt) | auto | 28 | 26 | 1 |
+| 14 | [SonSon](char_14_sonson.txt) | auto | 31 | 27 | 1 |
+| 15 | [Amingo](char_15_amingo.txt) | auto | 27 | 23 | 2 |
+| 16 | [Marrow](char_16_marrow.txt) | auto | 27 | 25 | 0 |
 | 17 | [Cable](char_17_cable.txt) | full | 30 | 28 | 0 |
 | 18 | [Abyss (Form 1)](char_18_abyss_form_1.txt) | auto | 24 | 0 | 3 |
 | 19 | [Abyss (Form 2)](char_19_abyss_form_2.txt) | auto | 24 | 0 | 6 |
 | 1a | [Abyss (Form 3)](char_1a_abyss_form_3.txt) | auto | 31 | 0 | 13 |
-| 1b | [Chun-Li](char_1b_chun_li.txt) | auto | 33 | 0 | 30 |
-| 1c | [Mega Man](char_1c_mega_man.txt) | auto | 28 | 0 | 23 |
-| 1d | [Roll](char_1d_roll.txt) | auto | 28 | 0 | 24 |
+| 1b | [Chun-Li](char_1b_chun_li.txt) | auto | 33 | 30 | 0 |
+| 1c | [Mega Man](char_1c_mega_man.txt) | auto | 28 | 22 | 1 |
+| 1d | [Roll](char_1d_roll.txt) | auto | 28 | 22 | 2 |
 | 1e | [Akuma](char_1e_akuma.txt) | full | 47 | 45 | 0 |
-| 1f | [B.B. Hood](char_1f_b_b_hood.txt) | auto | 33 | 0 | 30 |
-| 20 | [Felicia](char_20_felicia.txt) | auto | 32 | 0 | 31 |
-| 21 | [Charlie](char_21_charlie.txt) | auto | 30 | 0 | 29 |
-| 22 | [Sakura](char_22_sakura.txt) | auto | 40 | 0 | 39 |
-| 23 | [Dan](char_23_dan.txt) | auto | 37 | 0 | 33 |
-| 24 | [Cammy](char_24_cammy.txt) | auto | 37 | 0 | 33 |
-| 25 | [Dhalsim](char_25_dhalsim.txt) | auto | 34 | 0 | 31 |
-| 26 | [M. Bison](char_26_m_bison.txt) | auto | 31 | 0 | 29 |
-| 27 | [Ken](char_27_ken.txt) | auto | 33 | 0 | 32 |
-| 28 | [Gambit](char_28_gambit.txt) | auto | 29 | 0 | 28 |
-| 29 | [Juggernaut](char_29_juggernaut.txt) | auto | 27 | 0 | 26 |
-| 2a | [Storm](char_2a_storm.txt) | auto | 26 | 0 | 24 |
-| 2b | [Sabretooth](char_2b_sabretooth.txt) | auto | 25 | 0 | 25 |
-| 2c | [Magneto](char_2c_magneto.txt) | auto | 27 | 0 | 24 |
-| 2d | [Shuma-Gorath](char_2d_shuma_gorath.txt) | auto | 25 | 0 | 25 |
+| 1f | [B.B. Hood](char_1f_b_b_hood.txt) | auto | 33 | 29 | 1 |
+| 20 | [Felicia](char_20_felicia.txt) | auto | 32 | 31 | 0 |
+| 21 | [Charlie](char_21_charlie.txt) | full | 30 | 29 | 0 |
+| 22 | [Sakura](char_22_sakura.txt) | auto | 40 | 38 | 1 |
+| 23 | [Dan](char_23_dan.txt) | auto | 37 | 30 | 3 |
+| 24 | [Cammy](char_24_cammy.txt) | auto | 37 | 31 | 2 |
+| 25 | [Dhalsim](char_25_dhalsim.txt) | auto | 34 | 31 | 0 |
+| 26 | [M. Bison](char_26_m_bison.txt) | full | 31 | 30 | 0 |
+| 27 | [Ken](char_27_ken.txt) | full | 33 | 32 | 0 |
+| 28 | [Gambit](char_28_gambit.txt) | full | 29 | 28 | 0 |
+| 29 | [Juggernaut](char_29_juggernaut.txt) | auto | 27 | 26 | 0 |
+| 2a | [Storm](char_2a_storm.txt) | auto | 26 | 24 | 0 |
+| 2b | [Sabretooth](char_2b_sabretooth.txt) | auto | 25 | 24 | 1 |
+| 2c | [Magneto](char_2c_magneto.txt) | full | 27 | 26 | 0 |
+| 2d | [Shuma-Gorath](char_2d_shuma_gorath.txt) | auto | 25 | 24 | 1 |
 | 2e | [War Machine](char_2e_war_machine.txt) | auto | 32 | 26 | 0 |
-| 2f | [Silver Samurai](char_2f_silver_samurai.txt) | auto | 25 | 0 | 25 |
-| 30 | [Omega Red](char_30_omega_red.txt) | auto | 23 | 0 | 18 |
-| 31 | [Spiral](char_31_spiral.txt) | auto | 30 | 0 | 28 |
-| 32 | [Colossus](char_32_colossus.txt) | auto | 26 | 0 | 25 |
-| 33 | [Iron Man](char_33_iron_man.txt) | auto | 29 | 0 | 23 |
-| 34 | [Sentinel](char_34_sentinel.txt) | auto | 25 | 0 | 20 |
-| 35 | [Blackheart](char_35_blackheart.txt) | auto | 24 | 0 | 17 |
-| 36 | [Thanos](char_36_thanos.txt) | auto | 26 | 0 | 26 |
-| 37 | [Jin](char_37_jin.txt) | auto | 28 | 0 | 27 |
-| 38 | [Captain Commando](char_38_captain_commando.txt) | auto | 27 | 0 | 21 |
-| 39 | [Wolverine (Bone)](char_39_wolverine_bone.txt) | auto | 28 | 0 | 26 |
-| 3a | [Servbot](char_3a_servbot.txt) | auto | 26 | 0 | 24 |
+| 2f | [Silver Samurai](char_2f_silver_samurai.txt) | auto | 25 | 25 | 0 |
+| 30 | [Omega Red](char_30_omega_red.txt) | auto | 23 | 18 | 0 |
+| 31 | [Spiral](char_31_spiral.txt) | auto | 30 | 28 | 0 |
+| 32 | [Colossus](char_32_colossus.txt) | auto | 26 | 25 | 0 |
+| 33 | [Iron Man](char_33_iron_man.txt) | auto | 29 | 23 | 0 |
+| 34 | [Sentinel](char_34_sentinel.txt) | auto | 25 | 20 | 0 |
+| 35 | [Blackheart](char_35_blackheart.txt) | auto | 24 | 17 | 0 |
+| 36 | [Thanos](char_36_thanos.txt) | auto | 26 | 26 | 0 |
+| 37 | [Jin](char_37_jin.txt) | auto | 28 | 27 | 0 |
+| 38 | [Captain Commando](char_38_captain_commando.txt) | full | 27 | 27 | 0 |
+| 39 | [Wolverine (Bone)](char_39_wolverine_bone.txt) | auto | 28 | 24 | 2 |
+| 3a | [Servbot](char_3a_servbot.txt) | auto | 26 | 23 | 1 |

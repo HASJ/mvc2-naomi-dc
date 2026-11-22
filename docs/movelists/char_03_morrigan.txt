@@ -17,56 +17,50 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 3  | 3   | 5   | +3     | +3  | [C] |
-  Stand MP  | 5MP   | 7  | 6   | 15  | -3     | -7  | [C] |
-  Stand HP  | 5HP   | 9  | 6   | 22  | -4     | -10 | [C] |
-  Stand LK  | 5LK   | 3  | 2   | 7   | +2     | +2  | [C] |
-  Stand MK  | 5MK   | 6  | 3   | 21  | -6     | -10 | [C] |
-  Stand HK  | 5HK   | 8  | 6   | 27  | -9     | -15 | [C] |
-  Crouch LP | 2LP   | 4  | 4   | 4   | +3     | +3  | [C] |
-  Crouch MP | 2MP   | 4  | 3   | 16  | -1     | -5  | [C] |
-  Crouch HP | 2HP   | 7  | 6   | 24  | Launch | -12 | [C] | Launcher
-  Crouch LK | 2LK   | 5  | 3   | 11  | -3     | -3  | [C] | Low
-  Crouch MK | 2MK   | 7  | 4   | 17  | -3     | -7  | [C] | Low
-  Crouch HK | 2HK   | 11 | 4   | 24  | KD     | -10 | [C] | Low
-  Jump LP   | j.LP  | 3  | 8   | 16  | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 7  | 6   | 16  | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 12 | 4   | 19  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 4  | 11  | 10  | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 7  | 4   | 13  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 8  | 4   | 21  | -      | -   | [C] | Overhead,Air Finisher
+  Stand LP  | 5LP   | 3  | 3   | 5   | +4     | +3  | [M] |
+  Stand MP  | 5MP   | 7  | 6   | 15  | -2     | -7  | [M] |
+  Stand HP  | 5HP   | 9  | 6   | 22  | -1     | -8  | [M] |
+  Stand LK  | 5LK   | 3  | 2   | 7   | +3     | +2  | [M] |
+  Stand MK  | 5MK   | 3  | 3   | 21  | -2     | -7  | [M] |
+  Stand HK  | 5HK   | 8  | 6   | 27  | -8     | -15 | [M] |
+  Crouch LP | 2LP   | 4  | 4   | 4   | +6     | +5  | [M] |
+  Crouch MP | 2MP   | 1  | 2   | 4   | +6     | -2  | [M] |
+  Crouch HP | 2HP   | 7  | 6   | 24  | Launch | -12 | [M] | Launcher
+  Crouch LK | 2LK   | 5  | 3   | 11  | -2     | -3  | [M] | Low
+  Crouch MK | 2MK   | 5  | 4   | 17  | +2     | -3  | [M] | Low
+  Crouch HK | 2HK   | 11 | 4   | 24  | KD     | -10 | [M] | Low
+  Jump LP   | j.LP  | 3  | 8   | 16  | -6     | -7  | [M] | Overhead
+  Jump MP   | j.MP  | 3  | 3   | 5   | +4     | +3  | [M] | Overhead
+  Jump HP   | j.HP  | 12 | 4   | 19  | +13    | +8  | [M] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 4  | 11  | 10  | +5     | +4  | [M] | Overhead
+  Jump MK   | j.MK  | 3  | 2   | 7   | +18    | +13 | [M] | Overhead
+  Jump HK   | j.HK  | 8  | 4   | 21  | +13    | +8  | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move                            | Input | St | Act | Rec | Hit | Blk | Src | Properties
   --------------------------------+-------+----+-----+-----+-----+-----+-----+----------------------
   Stand HK with the stick forward | 6+HK  | -  | -   | -   | -   | -   | [-] |
-  Crouch HP with the stick back   | 1+HP  | 7  | 4   | 22  | -2  | -8  | [C] |
-  Jump HK with the stick down     | j.2HK | 13 | 13  | -   | -   | -   | [C] | Overhead,Air Finisher
+  Crouch HP with the stick back   | 1+HP  | 7  | 4   | 22  | +3  | -4  | [M] |
+  Jump HK with the stick down     | j.2HK | 13 | 7   | 12  | +18 | +13 | [M] | Overhead,Air Finisher
 
 Specials
 --------
   Move              | Input     | St | Act | Rec | Hit    | Blk | Src | Properties
   ------------------+-----------+----+-----+-----+--------+-----+-----+-----------
-  Soul Fist (LP)    | 236+LP    | 1  | -   | 105 | -82    | -88 | [C] | Projectile
-  Soul Fist (HP)    | 236+HP    | 1  | -   | 105 | -82    | -88 | [C] | Projectile
-  Shadow Blade (LP) | 623+LP    | 4  | 12  | 8   | Launch | -2  | [C] |
-  Shadow Blade (HP) | 623+HP    | 4  | 26  | 8   | Launch | -16 | [C] |
-  Vector Drain      | 63214+P   | -  | -   | 32  | -      | -   | [C] |
-  Shell Kick        | air 214+K | 13 | 6   | -   | -      | -   | [C] | Overhead
+  Soul Fist (LP)    | 236+LP    | 16 | 1   | 35  | +0     | -7  | [M] | Projectile
+  Soul Fist (HP)    | 236+HP    | 16 | 1   | 35  | +0     | -7  | [M] | Projectile
+  Shadow Blade (LP) | 623+LP    | 4  | 12  | 32  | Launch | -26 | [M] |
+  Shadow Blade (HP) | 623+HP    | 4  | 26  | 48  | Launch | -54 | [M] |
+  Vector Drain      | 63214+P   | -  | -   | 32  | -      | -   | [M] |
+  Shell Kick        | air 214+K | 13 | 37  | 0   | +21    | +14 | [M] | Overhead
 
 Hypers
 ------
-  Move              | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
-  ------------------+--------+----+-----+-----+-----+------+-----+-----------
-  Darkness Illusion | 236+KK | 32 | 8   | -   | -   | -    | [C] |
-  Finishing Shower  | 236+PP | 33 | -   | 143 | KD  | -126 | [C] | Projectile
-  Silhouette Blade  | 623+PP | -  | -   | -   | -   | -    | [-] | Soft KD
+  Move              | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  ------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Darkness Illusion | 236+KK | 30 | 1   | 218 | KD  | -39 | [M] |
+  Finishing Shower  | 236+PP | 33 | 1   | 128 | KD  | -40 | [M] | Projectile
+  Silhouette Blade  | 623+PP | -  | -   | -   | -   | -   | [-] | Soft KD
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Jump HK with the stick down: recovery continues in a later state, so it is not listed
-  * Darkness Illusion: recovery continues in a later state, so it is not listed
-  * Shell Kick: recovery continues in a later state, so it is not listed

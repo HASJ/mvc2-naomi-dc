@@ -57,7 +57,7 @@ Specials
   Psimitar (HP)   | 623+HP  | 4  | 10  | 58  | Launch | -50 | [M] | Invuln:1-4F
   Viper Beam (LP) | 236+LP  | 23 | 1   | 52  | -16    | -23 | [M] | Projectile
   Viper Beam (HP) | 236+HP  | 24 | 1   | 78  | -18    | -25 | [M] | Projectile
-  Crackdown (LK)  | 236+LK  | 1  | 0   | 16  | KD     | -14 | [M] | Projectile
+  Crackdown (LK)  | 236+LK  | 1  | -   | 16  | KD     | -14 | [M] | Projectile
   Crackdown (HK)  | 236+HK  | 18 | 2   | 35  | KD     | -19 | [M] | Projectile
   Electrap        | 214+K   | 35 | 1   | 11  | -36    | -29 | [M] | Projectile
 

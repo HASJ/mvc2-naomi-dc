@@ -17,24 +17,24 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 2  | 2   | 9   | +0     | +0  | [C] |
-  Stand MP  | 5MP   | 7  | 3   | 24  | -9     | -13 | [C] |
+  Stand LP  | 5LP   | 2  | 2   | 9   | +1     | +0  | [M] |
+  Stand MP  | 5MP   | 7  | 3   | 24  | -22    | -23 | [M] |
   Stand HP  | 5HP   | -  | -   | -   | -      | -   | [-] |
-  Stand LK  | 5LK   | 2  | 2   | 10  | -1     | -1  | [C] |
-  Stand MK  | 5MK   | 11 | 2   | 19  | -3     | -7  | [C] |
-  Stand HK  | 5HK   | 9  | 6   | 19  | Launch | -7  | [C] | Launcher
-  Crouch LP | 2LP   | 2  | 2   | 9   | +0     | +0  | [C] |
-  Crouch MP | 2MP   | 6  | 3   | 24  | -9     | -13 | [C] |
+  Stand LK  | 5LK   | 2  | 2   | 10  | +0     | -1  | [M] |
+  Stand MK  | 5MK   | 2  | 2   | 19  | +0     | -5  | [M] |
+  Stand HK  | 5HK   | 9  | 6   | 19  | Launch | -5  | [M] | Launcher
+  Crouch LP | 2LP   | 2  | 2   | 9   | +1     | +0  | [M] |
+  Crouch MP | 2MP   | 2  | 3   | 24  | -5     | -10 | [M] |
   Crouch HP | 2HP   | -  | -   | -   | -      | -   | [-] |
-  Crouch LK | 2LK   | 5  | 2   | 14  | -5     | -5  | [C] | Low
-  Crouch MK | 2MK   | 7  | 8   | 12  | -2     | -6  | [C] | Low
-  Crouch HK | 2HK   | 10 | 16  | 20  | KD     | -18 | [C] | Low
-  Jump LP   | j.LP  | 2  | 16  | 6   | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 5  | 13  | 9   | -      | -   | [C] | Overhead
+  Crouch LK | 2LK   | 5  | 2   | 14  | -4     | -5  | [M] | Low
+  Crouch MK | 2MK   | 7  | 8   | 12  | +1     | -4  | [M] | Low
+  Crouch HK | 2HK   | 10 | 16  | 20  | KD     | -18 | [M] | Low
+  Jump LP   | j.LP  | 2  | 16  | 6   | -10    | -11 | [M] | Overhead
+  Jump MP   | j.MP  | 2  | 2   | 9   | +1     | +0  | [M] | Overhead
   Jump HP   | j.HP  | -  | -   | -   | -      | -   | [-] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 3  | 16  | 8   | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 5  | 13  | 8   | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 7  | 11  | 10  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 3  | 16  | 8   | +7     | +6  | [M] | Overhead
+  Jump MK   | j.MK  | 2  | 2   | 10  | +18    | +13 | [M] | Overhead
+  Jump HK   | j.HK  | 7  | 11  | 10  | +12    | +7  | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
@@ -44,14 +44,14 @@ Command Normals
 
 Specials
 --------
-  Move                 | Input          | St | Act | Rec | Hit  | Blk  | Src | Properties
-  ---------------------+----------------+----+-----+-----+------+------+-----+-----------
-  charged Mega Buster  | [HP] release   | 1  | -   | 150 | -127 | -133 | [C] | Projectile
-  Mega Uppercut (LP)   | 623+LP         | -  | -   | -   | -    | -    | [C] |
-  Mega Uppercut (HP)   | 623+HP         | -  | -   | -   | -    | -    | [C] |
-  Weapon Activation    | 236+P          | 1  | -   | 258 | -241 | -241 | [C] | Projectile
-  Summon power-up (LK) | 236/623/214+LK | -  | -   | 28  | -    | -    | [C] |
-  Summon power-up (HK) | 236/623/214+HK | -  | -   | 28  | -    | -    | [C] |
+  Move                 | Input          | St | Act | Rec | Hit    | Blk | Src | Properties
+  ---------------------+----------------+----+-----+-----+--------+-----+-----+-----------
+  charged Mega Buster  | [HP] release   | 9  | 1   | 37  | +0     | -7  | [M] | Projectile
+  Mega Uppercut (LP)   | 623+LP         | -  | -   | 53  | -      | -   | [M] |
+  Mega Uppercut (HP)   | 623+HP         | -  | -   | 66  | -      | -   | [M] |
+  Weapon Activation    | 236+P          | 26 | 1   | 39  | Launch | +1  | [M] | Projectile
+  Summon power-up (LK) | 236/623/214+LK | -  | -   | 27  | -      | -   | [M] |
+  Summon power-up (HK) | 236/623/214+HK | -  | -   | 27  | -      | -   | [M] |
 
 Hypers
 ------
@@ -59,7 +59,7 @@ Hypers
   ---------------+--------+----+-----+-----+-----+------+-----+-------------------------
   Rush Drill     | 236+KK | -  | -   | -   | -   | -    | [-] | Dur:180F
   Beat Plane     | 214+KK | 1  | -   | -   | -   | -    | [C] | Projectile,Dur:180F
-  Hyper Mega Man | 236+PP | 1  | -   | 167 | KD  | -150 | [C] | Projectile,Invuln:10-20F
+  Hyper Mega Man | 236+PP | 20 | 36  | 136 | KD  | -154 | [M] | Projectile,Invuln:10-20F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

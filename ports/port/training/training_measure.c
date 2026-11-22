@@ -299,13 +299,21 @@ static void tm_chain_press(int digit, uint32_t btn) {
 static int tm_run_token(const char* tok, int hyper, int charge_in_setup) {
     char buf[TM_FIELD], digits[16];
     const char* p;
-    int nd = 0, chain = 0, i;
+    int nd = 0, chain = 0, i, back_charge = 0;
     uint32_t btn;
 
     snprintf(buf, sizeof buf, "%s", tok);
     p = buf;
     while (*p == ' ') {
         p++;
+    }
+    if (strncmp(p, "w:", 2) == 0) {
+        /* "w:N" idles N frames inside an input: a follow-up button that must come while the move is in flight
+           (Bison's Somersault Skull Diver, Gambit's Cajun Escape: the dive starts on a second punch in the air) */
+        for (i = atoi(p + 2); i > 0; i--) {
+            tm_tick(0u);
+        }
+        return 1;
     }
     if (strncmp(p, "air ", 4) == 0) {
         p += 4;
@@ -341,6 +349,7 @@ static int tm_run_token(const char* tok, int hyper, int charge_in_setup) {
     }
     if (*p == '[' && p[1] && p[2] == ']') {
         int cd = p[1] - '0';
+        back_charge = cd == 4;
         if (!charge_in_setup) {
             tm_hold(cd == 2 ? 1 : cd, 0, TM_CHARGE_FRAMES);
         }
@@ -361,6 +370,11 @@ static int tm_run_token(const char* tok, int hyper, int charge_in_setup) {
         tm_hold(digits[nd - 1] - '0', 0, 2);
     } else {
         int last = nd > 0 ? digits[nd - 1] - '0' : 5;
+        if (back_charge && nd == 1 && last == 6) {
+            /* a back-forward charge: the game's lever step takes forward only when it is the only key down (com_tame_lever),
+               so forward comes a frame before the button (a real player's press); Sonic Boom came out as a normal without it */
+            tm_hold(6, 0u, 2);
+        }
         tm_hold(last, btn, chain ? 2 : 3);
         if (chain) {
             tm_chain_press(last, btn);
@@ -757,6 +771,11 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         /* the frame meter never saw a startup (a chain normal that comes out already attacking): keep the computed one */
         size_t n = strlen(res->note);
         snprintf(res->note + n, sizeof res->note - n, "%skeep_st", n ? "," : "");
+    }
+    if (res->act <= 0 && !strstr(res->note, "keep_act")) {
+        /* no active frame was seen (a shot that spawns on the last frame of its startup, Cable's Crackdown LK): keep the computed one */
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%skeep_act", n ? "," : "");
     }
     tag = hit.p2_stun ? tm_reaction(&hit) : NULL;
     if (!hit.p2_stun) {

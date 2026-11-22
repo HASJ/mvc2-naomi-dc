@@ -576,6 +576,8 @@ def build_moves(
             row._forced = bool(ov.get("setup") or ov.get("distance") or ov.get("attack"))  # type: ignore[attr-defined]
             if ov.get("setup"):
                 row.setup = ov["setup"]
+            if row._forced and row.src == "-" and not row.non_attack and row.guard == "none":  # type: ignore[attr-defined]
+                row.guard = "auto"  # an override made a move with no static timing measurable: its block is measured too
             if mo.get("non_attack") or ov.get("non_attack"):
                 force_non_attack(row)
             row._sig = (tuple(sts), m.primary_hit(vkey))  # type: ignore[attr-defined]

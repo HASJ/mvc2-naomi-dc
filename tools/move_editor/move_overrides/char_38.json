@@ -1,0 +1,53 @@
+{
+  "full_page": true,
+  "traits": [
+    "Captain Fire is a flame shot; the air version is a separate shot, and he cannot throw another until a short timer runs out.",
+    "Captain Corridor is invulnerable at the start: 1-7F with the light punch, 1-9F with the heavy one.",
+    "Commando Strike can also be done with HP and LK together.",
+    "Captain Storm is a rush that hits up to five times; Captain Sword is the other hyper.",
+    "5HP steps forward and 5HK hops forward."
+  ],
+  "moves": {
+    "sp_fire": {
+      "name": "Captain Fire",
+      "properties": [
+        "Projectile"
+      ],
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_corridor": {
+      "name": "Captain Corridor",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_strike": {
+      "name": "Commando Strike",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_kick": {
+      "name": "Captain Kick"
+    },
+    "sp_sword": {
+      "name": "Captain Sword",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_storm": {
+      "name": "Captain Storm"
+    }
+  }
+}

@@ -34,7 +34,7 @@ MOVE	SPEC	Psimitar (LP)	623+LP	4	10	38	Launch	-30	M	Invuln:1-4F
 MOVE	SPEC	Psimitar (HP)	623+HP	4	10	58	Launch	-50	M	Invuln:1-4F
 MOVE	SPEC	Viper Beam (LP)	236+LP	23	1	52	-16	-23	M	Projectile
 MOVE	SPEC	Viper Beam (HP)	236+HP	24	1	78	-18	-25	M	Projectile
-MOVE	SPEC	Crackdown (LK)	236+LK	1	0	16	KD	-14	M	Projectile
+MOVE	SPEC	Crackdown (LK)	236+LK	1	-	16	KD	-14	M	Projectile
 MOVE	SPEC	Crackdown (HK)	236+HK	18	2	35	KD	-19	M	Projectile
 MOVE	SPEC	Electrap	214+K	35	1	11	-36	-29	M	Projectile
 MOVE	HYPER	Hyper Viper Beam	236+PP	29	1	198	Launch	-61	M	Projectile

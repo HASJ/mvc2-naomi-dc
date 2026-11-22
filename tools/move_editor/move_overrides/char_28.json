@@ -1,0 +1,39 @@
+{
+  "full_page": true,
+  "traits": [
+    "Kinetic Card and Trick Card are thrown on the ground or in the air.",
+    "Cajun Strike and Cajun Escape (charge down, press up) jump to the edge of the screen and off it; with the attack held and bounces left, he jumps off the edge again.",
+    "Cajun Escape ends in a dive at the opponent, which only starts when the punch is held after he reaches the edge.",
+    "Royal Flush is a stream of cards; Cajun Explosion jumps off the edge of the screen and dives back.",
+    "5MP hits again on its animation's mark."
+  ],
+  "moves": {
+    "sp_card": {
+      "name": "Kinetic Card"
+    },
+    "sp_trick": {
+      "name": "Trick Card"
+    },
+    "sp_slash": {
+      "name": "Cajun Slash"
+    },
+    "sp_strike": {
+      "name": "Cajun Strike"
+    },
+    "sp_escape": {
+      "name": "Cajun Escape",
+      "measure": {
+        "*": {
+          "input": "[2]8+LP,w:30,[LP]",
+          "distance": "close"
+        }
+      }
+    },
+    "sp_royal": {
+      "name": "Royal Flush"
+    },
+    "sp_explosion": {
+      "name": "Cajun Explosion"
+    }
+  }
+}

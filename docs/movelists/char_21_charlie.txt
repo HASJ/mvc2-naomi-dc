@@ -1,70 +1,70 @@
-Charlie (0x21) — Automatic Page
-===============================
+Charlie (0x21) — Full Page
+==========================
 
 Unique traits
 -------------
-  (none listed)
+  * Sonic Boom and Somersault Shell are charge moves: hold back (or down), then press forward (or up) with the button.
+  * 6+HK slides forward and 4+HK hops; the hop is an overhead.
+  * Sonic Break throws a run of Sonic Booms, more of them for each button pressed.
+  * Somersault Justice is a rush of hits that ends in a Somersault Shell.
+  * Crossfire Blitz is a dash that grabs the opponent.
 
 Assists
 -------
   Slot  | Assist               | Type       | THC Hyper          | Details
-  ------+----------------------+------------+--------------------+------------------------------------------
+  ------+----------------------+------------+--------------------+----------------------------------------------------------------------------------------
   Alpha | Sonic Boom (H)       | Projectile | Sonic Break        | Pos:+80, Dmg:12, Mid, Projectile
   Beta  | Somersault Shell (H) | Anti-air   | Somersault Justice | Pos:-48, Dmg:10, Mid, Launch, Invuln:1-6F
-  Gamma | Sonic Boom (H)       | Balance    | Sonic Break        | Pos:+80, Dmg:12, Mid, Projectile
+  Gamma | Sonic Boom (H)       | Balance    | Sonic Break        | Pos:+80, Dmg:12, Mid, Projectile, Same Sonic Boom as Alpha; classed as a Balance assist
 
 Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 5  | 3   | 4   | +4     | +4  | [C] |
-  Stand MP  | 5MP   | 6  | 10  | 9   | -1     | -5  | [C] |
-  Stand HP  | 5HP   | 8  | 11  | 9   | +4     | -2  | [C] |
-  Stand LK  | 5LK   | 5  | 3   | 12  | -4     | -4  | [C] |
-  Stand MK  | 5MK   | 8  | 2   | 14  | +2     | -2  | [C] |
-  Stand HK  | 5HK   | 9  | 4   | 22  | -2     | -8  | [C] |
-  Crouch LP | 2LP   | 4  | 2   | 8   | +1     | +1  | [C] |
-  Crouch MP | 2MP   | 6  | 2   | 12  | +4     | +0  | [C] |
-  Crouch HP | 2HP   | 9  | 4   | 21  | Launch | -7  | [C] | Launcher
-  Crouch LK | 2LK   | 4  | 6   | 6   | -1     | -1  | [C] | Low
-  Crouch MK | 2MK   | 6  | 2   | 20  | -4     | -8  | [C] | Low
-  Crouch HK | 2HK   | 8  | 4   | 24  | KD     | -10 | [C] | Low
-  Jump LP   | j.LP  | 5  | 10  | 5   | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 7  | 2   | 11  | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 8  | 4   | 16  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 5  | 10  | 6   | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 7  | 2   | 12  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 9  | 11  | 11  | -      | -   | [C] | Overhead,Air Finisher
+  Stand LP  | 5LP   | 5  | 3   | 4   | +5     | +4  | [M] |
+  Stand MP  | 5MP   | 6  | 10  | 9   | +2     | -5  | [M] |
+  Stand HP  | 5HP   | 8  | 11  | 9   | +5     | -2  | [M] |
+  Stand LK  | 5LK   | 5  | 3   | 12  | -3     | -4  | [M] |
+  Stand MK  | 5MK   | 8  | 2   | 14  | +3     | -2  | [M] |
+  Stand HK  | 5HK   | 9  | 4   | 22  | -1     | -8  | [M] |
+  Crouch LP | 2LP   | 4  | 2   | 8   | +2     | +1  | [M] |
+  Crouch MP | 2MP   | 6  | 2   | 12  | +5     | +0  | [M] |
+  Crouch HP | 2HP   | 9  | 4   | 21  | Launch | -5  | [M] | Launcher
+  Crouch LK | 2LK   | 4  | 6   | 6   | +0     | -1  | [M] | Low
+  Crouch MK | 2MK   | 6  | 2   | 20  | -3     | -8  | [M] | Low
+  Crouch HK | 2HK   | 8  | 4   | 24  | KD     | -10 | [M] | Low
+  Jump LP   | j.LP  | 5  | 10  | 5   | -3     | -4  | [M] | Overhead
+  Jump MP   | j.MP  | 5  | 3   | 4   | +5     | +4  | [M] | Overhead
+  Jump HP   | j.HP  | 8  | 4   | 16  | -      | -   | [M] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 5  | 8   | 6   | -      | -   | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 3   | 12  | -3     | -4  | [M] | Overhead
+  Jump HK   | j.HK  | 9  | 11  | 11  | +16    | +11 | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
-  Move         | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  -------------+----------+----+-----+-----+-----+-----+-----+-----------
-  Forward + HP | 6+HP     | 13 | 4   | 20  | +0  | -6  | [C] |
-  Forward + HK | 6+HK     | 10 | 8   | 11  | +5  | -1  | [C] |
-  Back + HK    | 4+HK     | 23 | 10  | 17  | -9  | -13 | [C] | Overhead
-  Air Throw    | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+  Move                       | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Forward Heavy Punch        | 6+HP     | 13 | 4   | 20  | +1  | -6  | [M] |
+  Forward Heavy Kick (slide) | 6+HK     | 10 | 8   | 11  | +6  | -1  | [M] |
+  Back Heavy Kick (hop)      | 4+HK     | 23 | 10  | 17  | -8  | -13 | [M] | Overhead
+  Air Throw                  | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------
   Move                  | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------------------+------------+----+--------+-----+--------+-----+-----+-------------
-  Sonic Boom            | [4]6+P     | 1  | -      | 37  | -14    | -20 | [C] | Projectile
-  Somersault Shell (LK) | [2]8+LK    | 7  | 15     | 9   | Launch | -6  | [C] | Invuln:1-6F
-  Somersault Shell (HK) | [2]8+HK    | 7  | 18(15) | 6   | Launch | +6  | [C] | Invuln:1-6F
-  Moonsault Slash (LK)  | air 896+LK | 16 | 7      | 4   | KD     | -   | [C] | Air Finisher
-  Moonsault Slash (HK)  | air 896+HK | 18 | 7      | 4   | KD     | -   | [C] | Air Finisher
+  Sonic Boom            | [4]6+P     | 9  | 1      | 29  | -14    | -20 | [M] | Projectile
+  Somersault Shell (LK) | [2]8+LK    | 7  | 15     | 42  | Launch | -24 | [M] | Invuln:1-6F
+  Somersault Shell (HK) | [2]8+HK    | 7  | 18(15) | 55  | Launch | +6  | [M] | Invuln:1-6F
+  Moonsault Slash (LK)  | air 896+LK | 16 | 7      | 4   | KD     | +12 | [M] | Air Finisher
+  Moonsault Slash (HK)  | air 896+HK | 18 | 7      | 4   | KD     | +12 | [M] | Air Finisher
 
 Hypers
 ------
   Move               | Input  | St | Act    | Rec | Hit | Blk | Src | Properties
   -------------------+--------+----+--------+-----+-----+-----+-----+-------------
-  Sonic Break        | 236+PP | 1  | -      | 23  | +0  | -6  | [C] | Projectile
-  Somersault Justice | 214+KK | 10 | 12(10) | 5   | +9  | +9  | [C] | Invuln:6-15F
-  Crossfire Blitz    | 236+KK | 24 | 32     | -   | DM5 | -   | [C] |
+  Sonic Break        | 236+PP | 33 | 1      | 55  | +8  | +9  | [M] | Projectile
+  Somersault Justice | 214+KK | 9  | 77(52) | 49  | KD  | -61 | [M] | Invuln:6-15F
+  Crossfire Blitz    | 236+KK | 23 | 69(43) | 12  | KD  | -3  | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Crossfire Blitz: recovery continues in a later state, so it is not listed

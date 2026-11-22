@@ -1,0 +1,68 @@
+{
+  "full_page": true,
+  "traits": [
+    "Head Press and Somersault Skull Diver are charge moves (hold down, press up with the button).",
+    "Somersault Skull Diver jumps at the opponent and dives when a punch is pressed in the air.",
+    "Warp (623+punch or kick) has no hitbox and is invulnerable while it lasts; Flight (214+KK) is a non-attack too.",
+    "Knee Press Nightmare is two jumping kicks that end in a Psycho Crusher; buttons pressed add hits to the Psycho Crusher.",
+    "5MP fires a shot; 5HP steps forward once its hit lands; 5HK hits twice."
+  ],
+  "moves": {
+    "sp_shot": {
+      "name": "Psycho Shot",
+      "properties": [
+        "Projectile"
+      ]
+    },
+    "sp_knee": {
+      "name": "Double Knee Press"
+    },
+    "sp_warp": {
+      "name": "Warp",
+      "measure": {
+        "*": {
+          "distance": "mid",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_head": {
+      "name": "Head Press"
+    },
+    "sp_skull": {
+      "name": "Somersault Skull Diver",
+      "measure": {
+        "*": {
+          "input": "[2]8+LP,w:12,LP",
+          "distance": "close"
+        }
+      }
+    },
+    "sp_field": {
+      "name": "Psycho Field"
+    },
+    "sp_fly": {
+      "name": "Flight",
+      "measure": {
+        "*": {
+          "distance": "mid",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_nightmare": {
+      "name": "Knee Press Nightmare"
+    },
+    "sp_crusher": {
+      "name": "Psycho Crusher"
+    },
+    "sp_explosion": {
+      "name": "Psycho Explosion",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    }
+  }
+}

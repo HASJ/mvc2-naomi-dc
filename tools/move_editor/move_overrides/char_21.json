@@ -1,0 +1,55 @@
+{
+  "full_page": true,
+  "traits": [
+    "Sonic Boom and Somersault Shell are charge moves: hold back (or down), then press forward (or up) with the button.",
+    "6+HK slides forward and 4+HK hops; the hop is an overhead.",
+    "Sonic Break throws a run of Sonic Booms, more of them for each button pressed.",
+    "Somersault Justice is a rush of hits that ends in a Somersault Shell.",
+    "Crossfire Blitz is a dash that grabs the opponent."
+  ],
+  "assists": {
+    "gamma": {
+      "notes": "Same Sonic Boom as Alpha, classed as a Balance assist"
+    }
+  },
+  "command_normals": [
+    {
+      "name": "Forward Heavy Punch",
+      "command": "6+HP",
+      "state": "7:3",
+      "atck_no": "0x12"
+    },
+    {
+      "name": "Forward Heavy Kick (slide)",
+      "command": "6+HK",
+      "state": "8:4",
+      "atck_no": "0x14"
+    },
+    {
+      "name": "Back Heavy Kick (hop)",
+      "command": "4+HK",
+      "state": "8:3",
+      "atck_no": "0x13"
+    }
+  ],
+  "moves": {
+    "sp_sonic": {
+      "name": "Sonic Boom"
+    },
+    "sp_smr": {
+      "name": "Somersault Shell"
+    },
+    "sp_moonsault": {
+      "name": "Moonsault Slash"
+    },
+    "sp_break": {
+      "name": "Sonic Break"
+    },
+    "sp_justice": {
+      "name": "Somersault Justice"
+    },
+    "sp_blitz": {
+      "name": "Crossfire Blitz"
+    }
+  }
+}

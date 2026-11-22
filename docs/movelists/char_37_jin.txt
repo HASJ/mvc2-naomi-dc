@@ -17,57 +17,52 @@ Normals
 -------
   Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+--------+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 3  | 2      | 13  | -4     | -4  | [C] |
-  Stand MP  | 5MP   | 11 | 2      | 34  | Launch | -18 | [C] | Launcher
-  Stand HP  | 5HP   | 13 | 14     | 29  | Launch | -25 | [C] |
-  Stand LK  | 5LK   | 9  | 4      | 35  | -15    | -21 | [C] |
-  Stand MK  | 5MK   | 10 | 24(8)  | 22  | KD     | -8  | [C] |
-  Stand HK  | 5HK   | 25 | 8      | -   | KD     | -   | [C] |
-  Crouch LP | 2LP   | 3  | 1      | 15  | -5     | -5  | [C] |
-  Crouch MP | 2MP   | 10 | 2      | 27  | -11    | -11 | [C] |
-  Crouch HP | 2HP   | 11 | 4      | 36  | Launch | -22 | [C] |
-  Crouch LK | 2LK   | 13 | 4      | 36  | -16    | -22 | [C] | Low
-  Crouch MK | 2MK   | 11 | 22(10) | 20  | Launch | -6  | [C] |
-  Crouch HK | 2HK   | 15 | 8      | -   | KD     | -   | [C] | Low
-  Jump LP   | j.LP  | 3  | 16     | 8   | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 8  | 6      | 16  | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 13 | 7      | 25  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 6  | 12     | 18  | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 8  | 4      | 18  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 9  | 21(10) | 20  | -      | -   | [C] | Overhead
+  Stand LP  | 5LP   | 3  | 2      | 13  | -2     | -3  | [M] |
+  Stand MP  | 5MP   | 3  | 2      | 34  | Launch | -8  | [M] | Launcher
+  Stand HP  | 5HP   | 13 | 14     | 29  | Launch | -13 | [M] |
+  Stand LK  | 5LK   | 9  | 4      | 34  | -5     | -12 | [M] |
+  Stand MK  | 5MK   | 10 | 24(8)  | 22  | KD     | -11 | [M] |
+  Stand HK  | 5HK   | 23 | 20     | 24  | KD     | -20 | [M] |
+  Crouch LP | 2LP   | 3  | 1      | 15  | -3     | -4  | [M] |
+  Crouch MP | 2MP   | 10 | 2      | 27  | +1     | +0  | [M] |
+  Crouch HP | 2HP   | 11 | 4      | 36  | Launch | -12 | [M] |
+  Crouch LK | 2LK   | 13 | 4      | 36  | -3     | -10 | [M] | Low
+  Crouch MK | 2MK   | 2  | 22(10) | 17  | -22    | -29 | [M] |
+  Crouch HK | 2HK   | 15 | 19     | 24  | KD     | -25 | [M] | Low
+  Jump LP   | j.LP  | 3  | 16     | 8   | +6     | +5  | [M] | Overhead
+  Jump MP   | j.MP  | 3  | 2      | 13  | +18    | +4  | [M] | Overhead
+  Jump HP   | j.HP  | 13 | 6      | 21  | +13    | +12 | [M] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 6  | 12     | 18  | +8     | +7  | [M] | Overhead
+  Jump MK   | j.MK  | 9  | 4      | 34  | +5     | +6  | [M] | Overhead
+  Jump HK   | j.HK  | 9  | 19(10) | 12  | +18    | +17 | [M] | Overhead
 
 Command Normals
 ---------------
   Move                 | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------------+----------+----+-----+-----+-----+-----+-----+-------------
-  Jumping HK with down | j.2HK    | 13 | 8   | -   | -   | -   | [C] | Air Finisher
+  Jumping HK with down | j.2HK    | 13 | 20  | 0   | +24 | +17 | [M] | Air Finisher
   Air Throw            | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------
   Move                  | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------------------+---------+----+-----+-----+--------+-----+-----+------------------------
-  Saotome Typhoon (LP)  | [4]6+LP | 29 | 18  | -   | KD     | -   | [C] | Invuln:26-28F
-  Saotome Typhoon (HP)  | [4]6+HP | 29 | 18  | -   | KD     | -   | [C] | Invuln:26-28F
-  Saotome Dynamite (LP) | [2]8+LP | 1  | -   | 65  | Launch | -48 | [C] | Projectile,Invuln:1-13F
-  Saotome Dynamite (HP) | [2]8+HP | 1  | -   | 65  | Launch | -48 | [C] | Projectile,Invuln:1-13F
-  Saotome Crash         | 63214+K | 25 | 10  | 28  | -14    | -20 | [C] |
+  Saotome Typhoon (LP)  | [4]6+LP | 11 | 32  | 22  | KD     | -5  | [M] | Invuln:26-28F
+  Saotome Typhoon (HP)  | [4]6+HP | 15 | 24  | -   | KD     | -19 | [M] | Invuln:26-28F
+  Saotome Dynamite (LP) | [2]8+LP | 9  | 1   | 65  | Launch | -42 | [M] | Projectile,Invuln:1-13F
+  Saotome Dynamite (HP) | [2]8+HP | 9  | 1   | 65  | Launch | -42 | [M] | Projectile,Invuln:1-13F
+  Saotome Crash         | 63214+K | 24 | 10  | 28  | KD     | -20 | [M] |
 
 Hypers
 ------
-  Move            | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
-  ----------------+--------+----+-----+-----+--------+------+-----+--------------------------
-  Blodia Vulcan   | 214+PP | 1  | -   | 196 | KD     | -179 | [C] | Projectile,Invuln:39-108F
-  Blodia Punch    | 236+PP | 36 | 15  | 19  | -10    | -16  | [C] |
-  Saotome Cyclone | 236+KK | 31 | 34  | -   | Launch | -    | [C] | Invuln:30F
+  Move            | Input  | St | Act   | Rec | Hit | Blk | Src | Properties
+  ----------------+--------+----+-------+-----+-----+-----+-----+--------------------------
+  Blodia Vulcan   | 214+PP | 31 | 1     | 201 | KD  | -94 | [M] | Projectile,Invuln:39-108F
+  Blodia Punch    | 236+PP | 19 | 11(6) | 75  | KD  | -43 | [M] |
+  Saotome Cyclone | 236+KK | 26 | 49    | 28  | KD  | -26 | [M] | Invuln:30F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Stand HK: recovery continues in a later state, so it is not listed
-  * Crouch HK: recovery continues in a later state, so it is not listed
-  * Jumping HK with down: recovery continues in a later state, so it is not listed
-  * Saotome Typhoon (LP): recovery continues in a later state, so it is not listed
   * Saotome Typhoon (HP): recovery continues in a later state, so it is not listed
-  * Saotome Cyclone: recovery continues in a later state, so it is not listed
