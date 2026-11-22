@@ -1643,6 +1643,9 @@ class MoveEditorApp:
         mv = payload  # a catalog move the movelist page does not list
         self.current_editor_move = None
         self.current_move = mv  # type: ignore[assignment]
+        forms = list(self.char_catalog.forms.forms) if self.char_catalog.forms else []
+        if mv.form in forms:  # type: ignore[attr-defined]  # a move of one form: preview that form (form None keeps the pick)
+            self.set_form(forms.index(mv.form))  # type: ignore[attr-defined]
         self._refresh_override_panel()
         self.current_version_key = mv.versions[0].key if mv.versions else "*"  # type: ignore[attr-defined]
         self._refresh_version_dropdown()

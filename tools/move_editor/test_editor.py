@@ -1414,6 +1414,35 @@ class MoveEditorVerificationTests(unittest.TestCase):
         self.assertEqual(app.form_idx, 0)
 
 
+    def _select_other(self, app, key: str, form):
+        """Select the catalog move `key` from the "Other" part of the Move dropdown, tagged with `form`.
+
+        No Sakura move lands in "Other" with a form today, so the entry is tagged here (`MoveEntry.form` is what the
+        catalog sets for a move of one form)."""
+        idx, mv = next((i, p) for i, (k, p) in enumerate(app._move_dd) if k == "other" and p.key == key)
+        with mock.patch.object(mv, "form", form):
+            app.cb_move.current(idx)
+            app._on_move_selected()
+        return mv
+
+    def test_44_a_dark_catalog_move_from_other_switches_the_form(self) -> None:
+        app = self._sakura_app()
+        self.assertEqual(app.form_idx, 0)
+        mv = self._select_other(app, "sp_chouhatsu", "dark")
+        self.assertIs(app.current_move, mv)
+        self.assertEqual(app.form_idx, list(app.char_catalog.forms.forms).index("dark"))
+        self.assertEqual(app.cb_form.current(), 1)
+        self._select_other(app, "sp_snapback", "normal")  # a normal-form move switches back
+        self.assertEqual((app.form_idx, app.cb_form.current()), (0, 0))
+
+    def test_45_a_catalog_move_from_other_without_a_form_leaves_the_selector(self) -> None:
+        app = self._sakura_app()
+        for start in (0, 1):
+            app.set_form(start)
+            self._select_other(app, "sp_chouhatsu", None)
+            self.assertEqual((app.form_idx, app.cb_form.current()), (start, start))
+
+
 def _moves_for(repo: Path, cid: int, over: dict) -> list:
     """The movelist entries of a character as Save would write them with `over` as its override file."""
     cd = c_data.load_character(repo, cid)
