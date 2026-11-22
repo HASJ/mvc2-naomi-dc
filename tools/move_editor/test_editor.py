@@ -1252,6 +1252,25 @@ class MoveEditorVerificationTests(unittest.TestCase):
         finally:
             tk_root.destroy()
 
+    def test_35_command_normal_selects_its_hit_data(self) -> None:
+        """A command normal has no catalog move and its state no atck_no candidate: the page's hit row is selected."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)  # Ryu
+            app.var_sync_action_hit.set(True)
+            for inp in ("6+HP", "6+HK"):  # Collarbone Breaker (20:0), Forward Heavy Kick (20:1)
+                pick_move(app, category="Normals", input="5LP")
+                em = pick_move(app, category="Command Normals", input=inp)
+                self.assertIsNotNone(em.atck_no)
+                self.assertEqual((app.current_action.group, app.current_action.anim_idx), em.states[0][:2])  # type: ignore[union-attr]
+                self.assertFalse(app.no_active_hit_data, inp)
+                self.assertEqual(app.current_atck_no, em.atck_no, inp)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
 
 def _moves_for(repo: Path, cid: int, over: dict) -> list:
     """The movelist entries of a character as Save would write them with `over` as its override file."""

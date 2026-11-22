@@ -1702,7 +1702,14 @@ class MoveEditorApp:
                     if v_hits:
                         chosen = v_hits[0]
                     break
-        # 2) Fallback to ActionEntry's detected candidates
+        # 2) The movelist page's hit row of the move that owns the state (command normals have no catalog move,
+        #    and their states carry no atck_no in the source the candidates are read from)
+        em = self.current_editor_move
+        if chosen is None and em is not None and em.atck_no is not None and any(
+            s[0] == act.group and s[1] == act.anim_idx for s in em.states
+        ):
+            chosen = em.atck_no
+        # 3) Fallback to ActionEntry's detected candidates
         if chosen is None and act.atck_candidates:
             chosen = act.atck_candidates[0]
 
