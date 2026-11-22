@@ -736,6 +736,7 @@ void replay_carry_apply(const uint8_t* in, uint32_t len) {
 static MVC2R_FILE rec_file;
 static char rec_path[1024];
 static int rec_active;
+static int rec_journal;         /* a journal is open for it (replay_rec_journal) */
 
 #define KO_TAKE_BACK_FRAMES 30u     /* longer than any rollback: a KO flag that falls later is the next match's reset */
 
@@ -749,6 +750,10 @@ static struct {
 int replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match_seed, int64_t timestamp_utc,
                      uint8_t start_mode, uint8_t is_ranked, const char* p1_id, const char* p2_id,
                      const char* p1_name, const char* p2_name, uint16_t p1_rating, uint16_t p2_rating) {
+    if (rec_journal) {
+        trrs_journal_close(0);      /* the one of a recording that was never finished */
+        rec_journal = 0;
+    }
     mvc2r_free(&rec_file);
     mvc2r_init(&rec_file);
     snprintf(rec_path, sizeof rec_path, "%s", out_path != NULL ? out_path : "match.mvc2r");
@@ -849,7 +854,11 @@ void replay_rec_push_frame(uint16_t p1, uint16_t p2, uint64_t state_hash) {
     next_idx = rec_file.hdr.duration_frames + 1u;
     if (rec_file.hdr.checksum_interval > 0 && (next_idx % rec_file.hdr.checksum_interval) == 0) {
         uint64_t h = state_hash != 0 ? state_hash : savestate_game_hash();
+        uint32_t checks = rec_file.hdr.checksum_count;
         mvc2r_push_frame(&rec_file, p1, p2, &h);
+        if (rec_journal && rec_file.hdr.checksum_count == checks + 1u) {
+            trrs_journal_note(checks, rec_file.hdr.duration_frames);    /* the state the check hashed */
+        }
     } else {
         mvc2r_push_frame(&rec_file, p1, p2, NULL);
     }
@@ -884,6 +893,10 @@ void replay_rec_set_players(const char* p1_id, const char* p2_id, const char* p1
 }
 
 void replay_rec_discard(void) {
+    if (rec_journal) {
+        trrs_journal_close(0);      /* a journal of a recording not kept goes with it */
+        rec_journal = 0;
+    }
     rec_active = 0;
     mvc2r_free(&rec_file);
 }
@@ -895,6 +908,10 @@ int replay_rec_finish_and_save(void) {
     sort_chapters(&rec_file);
     ok = mvc2r_save(&rec_file, rec_path);
     host_log("replay: saved %s (frames=%u chapters=%u)", rec_path, rec_file.hdr.duration_frames, rec_file.chapter_count);
+    if (rec_journal) {
+        trrs_journal_close(ok);     /* it stays for the seal if the file was saved */
+        rec_journal = 0;
+    }
     rec_active = 0;
     mvc2r_free(&rec_file);
     return ok;
@@ -1088,10 +1105,14 @@ int replay_playcheck_cli(const char* path) {
     return trrs_playcheck_cli("REPLAY_PLAYCHECK", path, replay_session_open, replay_session_close);
 }
 
-/* Not written yet: the journal of a match replay. */
 int replay_rec_journal(const char* path) {
-    (void)path;
-    return 0;
+    if (!rec_active || path == NULL) return 0;
+    if (rec_journal) {
+        trrs_journal_close(0);
+        rec_journal = 0;
+    }
+    rec_journal = trrs_journal_begin(path, rec_file.hdr.duration_frames, savestate_game_hash());
+    return rec_journal;
 }
 
 int replay_session_is_active(void) {

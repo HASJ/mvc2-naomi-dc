@@ -23,6 +23,7 @@
 #include "playback.h"
 #include "ggpo_glue.h"
 #include "training_rec.h"
+#include "training_resync.h"
 #include "mvc2_match_api.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
@@ -44,6 +45,7 @@ static struct {
     uint32_t frame;
     uint16_t p1, p2;        /* this frame's input, as the game reads it */
     char path[600];
+    char journal[600];      /* its journal while it is recorded, "" if it has none */
     /* the canonical boot's state before the match starts, kept for the session's later matches: one boot per session */
     SAVESTATE* ready;
     int ready_restarts;     /* host_restart_count() when it was taken */
@@ -167,10 +169,44 @@ static void start(void) {
     replay_rec_begin(V.path, id, seed, CANON_TIME, MVC2R_START_CHAR_SELECT, 0, "LOCAL-P1", "LOCAL-P2", "P1", "P2",
                      0, 0);
     replay_rec_set_carry(carry, carry_len);
+    snprintf(V.journal, sizeof V.journal, "%s/local_%s.journal", dir, stamp);
+    if (!replay_rec_journal(V.journal)) {
+        V.journal[0] = 0;       /* no journal: the replay is kept as it is, with no resync points */
+    }
     V.on = 1;
     V.seen_fight = 0;
     V.frame = 0;
     host_log("versus: recording %s", V.path);
+}
+
+static void journal_of(const char* path, char* out, size_t cap);
+static int file_exists(const char* path);
+
+/* the match is filed: its journal goes beside it, and a seal process turns the two into a replay with resync points.
+   Whatever fails, the journal is deleted, and the replay stays as it was recorded */
+static void seal_filed(void) {
+    char target[600];
+
+    if (V.journal[0] == 0) {
+        return;
+    }
+    journal_of(V.path, target, sizeof target);
+    if (strcmp(target, V.journal) != 0) {
+        if (file_exists(target) || rename(V.journal, target) != 0) {
+            remove(V.journal);      /* one is there already, or it cannot be moved */
+            V.journal[0] = 0;
+            return;
+        }
+        snprintf(V.journal, sizeof V.journal, "%s", target);
+    }
+    if (!file_exists(V.journal)) {      /* the journal went bad while it was written */
+        V.journal[0] = 0;
+        return;
+    }
+    if (!trrs_seal_spawn("--replay-seal", "versus", V.path, V.journal, "seal.log")) {
+        host_log("versus: the seal did not start; the journal stays beside %s", V.path);
+    }
+    V.journal[0] = 0;
 }
 
 static void finish(void) {
@@ -187,10 +223,17 @@ static void finish(void) {
         replay_rec_set_players(id[0], id[1], name[0], name[1]);
         if (replay_rec_finish_and_save()) {
             replay_store_file(V.path, V.path, sizeof V.path);
+            seal_filed();
+        } else if (V.journal[0] != 0) {
+            remove(V.journal);      /* the replay was not saved */
         }
     } else {
         replay_rec_discard();       /* left the select without a fight: nothing worth keeping */
         host_log("versus: no fight in %s; not kept", V.path);
+    }
+    if (V.journal[0] != 0) {
+        remove(V.journal);          /* no way out of finish keeps a journal that nothing will seal */
+        V.journal[0] = 0;
     }
 }
 
