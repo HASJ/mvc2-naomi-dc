@@ -3,7 +3,7 @@
 computed-versus-measured merge report.
 
     python tools/gen_movelists.py                      # all 59 characters
-    python tools/gen_movelists.py --chars 00,05,1e     # a subset
+    python tools/gen_movelists.py --chars 00,05,1e     # a subset (the shared outputs keep the other characters' parts)
     python tools/gen_movelists.py --merge-measured results.txt
     python tools/gen_movelists.py --no-measured        # computed values only
     python tools/gen_movelists.py --check
@@ -910,7 +910,14 @@ def render_jobs(pages: Sequence[CharPage]) -> str:
     return "\n".join(out) + "\n"
 
 
-def render_index(pages: Sequence[CharPage]) -> str:
+def _index_row(p: CharPage) -> str:
+    m = sum(1 for r in p.rows if r.src == "M")
+    c = sum(1 for r in p.rows if r.src == "C")
+    return f"| {p.char_id:02x} | [{p.name}](char_{p.char_id:02x}_{p.slug}.txt) | {'full' if p.full else 'auto'} | {len(p.rows)} | {m} | {c} |"
+
+
+def render_index(pages: Sequence[CharPage], previous: Optional[str] = None) -> str:
+    """INDEX.md. With the `previous` text (a run on a subset of the characters) the other characters' rows are kept."""
     out = [
         "# Character movelists",
         "",
@@ -920,13 +927,49 @@ def render_index(pages: Sequence[CharPage]) -> str:
         "| ID | Character | Page | Moves | Measured | Computed |",
         "|----|-----------|------|------:|---------:|---------:|",
     ]
-    for p in pages:
-        m = sum(1 for r in p.rows if r.src == "M")
-        c = sum(1 for r in p.rows if r.src == "C")
-        out.append(
-            f"| {p.char_id:02x} | [{p.name}](char_{p.char_id:02x}_{p.slug}.txt) | {'full' if p.full else 'auto'} | {len(p.rows)} | {m} | {c} |"
-        )
+    rows = {p.char_id: _index_row(p) for p in pages}
+    if previous:
+        for line in previous.splitlines():
+            m = re.match(r"\| ([0-9a-f]{2}) \|", line)
+            if m and int(m.group(1), 16) not in rows:
+                rows[int(m.group(1), 16)] = line
+    out += [rows[k] for k in sorted(rows)]
     return "\n".join(out) + "\n"
+
+
+def merge_jobs(pages: Sequence[CharPage], previous: Optional[str]) -> str:
+    """The job manifest of `pages` with the other characters' blocks of the `previous` manifest kept (a subset run)."""
+    blocks: Dict[int, List[str]] = {}
+    if previous:
+        cur: Optional[int] = None
+        for line in previous.splitlines()[1:]:
+            f = line.split("\t")
+            if f[0] == "CHAR" and len(f) == 3:
+                cur = int(f[1], 16)
+                blocks[cur] = [line]
+            elif cur is not None and line:
+                blocks[cur].append(line)
+    for text in render_jobs(pages).splitlines()[1:]:
+        f = text.split("\t")
+        if f[0] == "CHAR":
+            cur = int(f[1], 16)
+            blocks[cur] = [text]
+        else:
+            blocks[cur].append(text)  # type: ignore[index]
+    return "\n".join([JOB_MAGIC] + [line for k in sorted(blocks) for line in blocks[k]]) + "\n"
+
+
+def merge_mismatches(entries: Sequence[dict], previous: Optional[str], chars: Sequence[int]) -> List[dict]:
+    """The report entries of `entries` (those of `chars`) with the other characters' entries of the `previous` JSON kept."""
+    kept: List[dict] = []
+    if previous:
+        try:
+            old = json.loads(previous)
+        except ValueError:
+            old = []
+        mine = {f"{c:02x}" for c in chars}
+        kept = [e for e in old if isinstance(e, dict) and e.get("char") not in mine]
+    return sorted(kept + list(entries), key=lambda e: e.get("char", ""))  # stable: the order inside a character is kept
 
 
 def write_text(path: Path, text: str) -> None:
@@ -952,12 +995,23 @@ class Outputs:
         )
 
 
+def _read_or_none(path: Path) -> Optional[str]:
+    return path.read_text(encoding="utf-8") if path.exists() else None
+
+
 def write_all(pages: Sequence[CharPage], outs: Outputs, subset: bool) -> None:
+    """Writes the characters' pages and the shared files (job manifest, INDEX.md). A `subset` run keeps the other
+    characters' blocks and rows of the shared files, so several runs on different characters do not undo each other."""
     for p in pages:
         write_text(outs.ml_dir / f"char_{p.char_id:02x}.ml", render_ml(p))
         write_text(outs.docs_dir / f"char_{p.char_id:02x}_{p.slug}.txt", render_txt(p))
-    write_text(outs.jobs, render_jobs(pages))
-    write_text(outs.docs_dir / "INDEX.md", render_index(pages))
+    index = outs.docs_dir / "INDEX.md"
+    if subset:
+        write_text(outs.jobs, merge_jobs(pages, _read_or_none(outs.jobs)))
+        write_text(index, render_index(pages, _read_or_none(index)))
+    else:
+        write_text(outs.jobs, render_jobs(pages))
+        write_text(index, render_index(pages))
 
 
 # ---------------------------------------------------------------------------
@@ -1229,10 +1283,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if measured_path is not None:
         mismatches = merge_measured(pages, parse_measured(measured_path))
 
-    write_all(pages, outs, subset=bool(args.chars))
+    subset = bool(args.chars)
+    write_all(pages, outs, subset=subset)
     if mismatches is not None:
-        write_text(outs.docs_dir / "mismatches.md", render_mismatches(mismatches))
-        write_text(outs.docs_dir / "mismatches.json", json.dumps(mismatches, indent=2) + "\n")
+        shown = mismatches
+        if subset:
+            shown = merge_mismatches(mismatches, _read_or_none(outs.docs_dir / "mismatches.json"), chars)
+        write_text(outs.docs_dir / "mismatches.md", render_mismatches(shown))
+        write_text(outs.docs_dir / "mismatches.json", json.dumps(shown, indent=2) + "\n")
 
     rows = sum(len(p.rows) for p in pages)
     msg = f"{len(pages)} characters, {rows} rows"
