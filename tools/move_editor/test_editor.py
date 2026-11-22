@@ -1349,6 +1349,70 @@ class MoveEditorVerificationTests(unittest.TestCase):
         finally:
             tk_root.destroy()
 
+    def _sakura_app(self):
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        self.addCleanup(tk_root.destroy)
+        app = MoveEditorApp(tk_root, self.repo)
+        app.load_char(0x22, prompt_dirty=False)
+        return app
+
+    @staticmethod
+    def _pick(app, form, key, vkey):
+        em = next(m for m in app.editor_moves if m.catalog_key == key and m.vkey == vkey and m.form == form)
+        app._pick_editor_move(em)
+        return em
+
+    def test_40_picking_a_dark_move_switches_the_form_selector_and_the_palette(self) -> None:
+        app = self._sakura_app()
+        self.assertEqual(app.form_idx, 0)
+        self._pick(app, "dark", "sp_hadou@dark", "LP")  # 236+LP, states 21:45..48
+        self.assertEqual(app.form_idx, 1)
+        self.assertEqual(app.cb_form.current(), 1)
+        arc = app.pl_archive
+        seen: list = []
+        real = arc.render_sprite
+
+        def spy(*a, **k):  # type: ignore[no-untyped-def]
+            seen.append(k.get("form"))
+            return real(*a, **k)
+
+        app.sprite_cache.clear()
+        with mock.patch.object(arc, "render_sprite", side_effect=spy):
+            app._redraw_canvas()
+        self.assertEqual(seen, [1])  # the move's own state is drawn with the dark form's palette
+
+    def test_41_picking_a_normal_move_switches_back_to_the_normal_form(self) -> None:
+        app = self._sakura_app()
+        self._pick(app, "dark", "sp_hadou@dark", "LP")
+        self.assertEqual(app.form_idx, 1)
+        self._pick(app, "normal", "sp_hadou", "LP")  # 214+LP
+        self.assertEqual(app.form_idx, 0)
+        self.assertEqual(app.cb_form.current(), 0)
+
+    def test_42_a_shared_move_leaves_the_form_where_it_is_and_a_manual_pick_still_works(self) -> None:
+        app = self._sakura_app()
+        shared = next(m for m in app.editor_moves if m.form_index is None and m.states)
+        for start in (0, 1):
+            app.set_form(start)
+            app._pick_editor_move(shared)
+            self.assertEqual(app.form_idx, start, shared.label)
+        app.cb_form.current(0)  # a manual pick after a dark move wins until the next move is selected
+        self._pick(app, "dark", "sp_hadou@dark", "LP")
+        app.cb_form.current(0)
+        app._on_form_selected()
+        self.assertEqual(app.form_idx, 0)
+
+    def test_43_a_character_without_forms_ignores_the_form_of_a_move(self) -> None:
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        self.addCleanup(tk_root.destroy)
+        app = MoveEditorApp(tk_root, self.repo)
+        app.load_char(0x00, prompt_dirty=False)
+        self.assertTrue(all(m.form_index is None for m in app.editor_moves))
+        app._pick_editor_move(next(m for m in app.editor_moves if m.states))
+        self.assertEqual(app.form_idx, 0)
+
 
 def _moves_for(repo: Path, cid: int, over: dict) -> list:
     """The movelist entries of a character as Save would write them with `over` as its override file."""

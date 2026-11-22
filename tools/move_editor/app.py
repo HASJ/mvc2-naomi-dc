@@ -1658,6 +1658,8 @@ class MoveEditorApp:
         """Select a move of the movelist page: its catalog move and version (specials, hypers, follow-ups, assists)
         fill the version dropdown, then the view jumps to the move's state."""
         self.current_editor_move = em
+        if em.form_index is not None:  # a move of one form: preview it in that form's palette (a shared move keeps the pick)
+            self.set_form(em.form_index)
         self._refresh_override_panel()
         mv = self.char_catalog.move_by_key(em.catalog_key) if self.char_catalog and em.catalog_key else None
         self.current_move = mv
