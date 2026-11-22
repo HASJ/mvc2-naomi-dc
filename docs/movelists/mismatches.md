@@ -13092,7 +13092,7 @@ Input `214+PP`, status OK.
 | blk | - | -70 |  |
 - code timer: `shinkuu_init:2383 timer0 {'*': 0}`
 
-## Sakura (22): Shinkuu Hadouken, dark form `sp_dshinkuu:*`
+## Sakura (22): Dark Shinkuu Hadouken `sp_dshinkuu:*`
 
 Input `236+PP`, status OK.
 
@@ -13143,7 +13143,7 @@ Harness note: non_attack
 - code timer: `shungoku_hit:1338 timer1 {'*': 4}`
 - code timer: `shungoku_hit:1364 timer0 {'*': 64}`
 
-## Sakura (22): Dark Sakura (change to and from the dark form) `sp_dark:*`
+## Sakura (22): Dark Sakura Change `sp_dark:*`
 
 Input `421+LK`, status OK.
 

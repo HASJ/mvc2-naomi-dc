@@ -27,7 +27,7 @@
   },
   "moves": {
     "sp_dark": {
-      "name": "Dark Sakura (change to and from the dark form)"
+      "name": "Dark Sakura Change"
     },
     "sp_shinkuu": {
       "name": "Shinkuu Hadouken",
@@ -50,6 +50,9 @@
           "non_attack": true
         }
       }
+    },
+    "sp_dshinkuu": {
+      "name": "Dark Shinkuu Hadouken"
     }
   }
 }

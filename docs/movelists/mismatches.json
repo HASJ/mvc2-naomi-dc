@@ -27470,7 +27470,7 @@
     "char": "22",
     "name": "Sakura",
     "move_id": "sp_dshinkuu:*",
-    "move": "Shinkuu Hadouken, dark form",
+    "move": "Dark Shinkuu Hadouken",
     "input": "236+PP",
     "status": "OK",
     "computed": {
@@ -27574,7 +27574,7 @@
     "char": "22",
     "name": "Sakura",
     "move_id": "sp_dark:*",
-    "move": "Dark Sakura (change to and from the dark form)",
+    "move": "Dark Sakura Change",
     "input": "421+LK",
     "status": "OK",
     "computed": {

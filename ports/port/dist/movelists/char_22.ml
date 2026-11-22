@@ -39,27 +39,27 @@ MOVE	SPEC	Hadouken in the air (LP)	214+LP	9	1	53	Launch	-4	M	Projectile
 MOVE	SPEC	Hadouken in the air (HP)	214+HP	9	1	69	Launch	-8	M	Projectile
 MOVE	SPEC	Shououken in the air (LP)	236+LP	-	-	47	Launch	-	M	
 MOVE	SPEC	Shououken in the air (HP)	236+HP	-	-	151	Launch	-	M	
-MOVE	SPEC	Shououken (LP) (Dark)	623+LP	5	24	-	-	-	C	
-MOVE	SPEC	Shououken (HP) (Dark)	623+HP	9	24	-	-	-	C	
-MOVE	SPEC	Hadouken (LP) (Dark)	236+LP	1	-	26	-3	-9	C	Projectile
-MOVE	SPEC	Hadouken (HP) (Dark)	236+HP	1	-	26	-3	-9	C	Projectile
-MOVE	SPEC	Hadouken in the air (LP) (Dark)	236+LP	1	-	21	Launch	-4	C	Projectile
-MOVE	SPEC	Hadouken in the air (HP) (Dark)	236+HP	1	-	25	-15	-8	C	Projectile
-MOVE	SPEC	Shououken in the air (LP) (Dark)	623+LP	9	12	-	Launch	-	C	
-MOVE	SPEC	Shououken in the air (HP) (Dark)	623+HP	21	12	-	Launch	-	C	
+MOVE	SPEC	Dark Shououken (LP)	623+LP	5	24	-	-	-	C	
+MOVE	SPEC	Dark Shououken (HP)	623+HP	9	24	-	-	-	C	
+MOVE	SPEC	Dark Hadouken (LP)	236+LP	1	-	26	-3	-9	C	Projectile
+MOVE	SPEC	Dark Hadouken (HP)	236+HP	1	-	26	-3	-9	C	Projectile
+MOVE	SPEC	Dark Hadouken in the air (LP)	236+LP	1	-	21	Launch	-4	C	Projectile
+MOVE	SPEC	Dark Hadouken in the air (HP)	236+HP	1	-	25	-15	-8	C	Projectile
+MOVE	SPEC	Dark Shououken in the air (LP)	623+LP	9	12	-	Launch	-	C	
+MOVE	SPEC	Dark Shououken in the air (HP)	623+HP	21	12	-	Launch	-	C	
 MOVE	SPEC	Ashura Senkuu forward (LP)	623+LP	-	-	13	-	-	M	Invuln:1-46F
 MOVE	SPEC	Ashura Senkuu forward (HP)	623+HP	-	-	39	-	-	M	Invuln:1-46F
 MOVE	SPEC	Ashura Senkuu forward (LK)	623+LK	-	-	16	-	-	M	Invuln:1-46F
 MOVE	SPEC	Ashura Senkuu forward (HK)	623+HK	-	-	26	-	-	M	Invuln:1-46F
 MOVE	HYPER	Haru Ichiban	214+KK	16	54(28)	47	KD	-83	M	
-MOVE	HYPER	Dark Sakura (change to and from the dark form)	421+LK	-	-	81	-	-	M	Invuln:1-24F
+MOVE	HYPER	Dark Sakura Change	421+LK	-	-	81	-	-	M	Invuln:1-24F
 MOVE	HYPER	Midare Zakura	236+PP	26	25	37	KD	-33	M	
 MOVE	HYPER	Shinkuu Hadouken	214+PP	15	1	127	Launch	-70	M	
-MOVE	HYPER	Midare Zakura (Dark)	236+KK	27	24	-	DM6	-	C	
-MOVE	HYPER	Shinkuu Hadouken, dark form	236+PP	26	25	37	KD	-33	M	Projectile
+MOVE	HYPER	Dark Midare Zakura	236+KK	27	24	-	DM6	-	C	
+MOVE	HYPER	Dark Shinkuu Hadouken	236+PP	26	25	37	KD	-33	M	Projectile
 MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	51	-	-	M	Invuln:25-104F,Throw
-NOTE	Shououken (LP) (Dark): recovery continues in a later state, so it is not listed
-NOTE	Shououken (HP) (Dark): recovery continues in a later state, so it is not listed
-NOTE	Midare Zakura (Dark): recovery continues in a later state, so it is not listed
-NOTE	Shououken in the air (LP) (Dark): recovery continues in a later state, so it is not listed
-NOTE	Shououken in the air (HP) (Dark): recovery continues in a later state, so it is not listed
+NOTE	Dark Shououken (LP): recovery continues in a later state, so it is not listed
+NOTE	Dark Shououken (HP): recovery continues in a later state, so it is not listed
+NOTE	Dark Midare Zakura: recovery continues in a later state, so it is not listed
+NOTE	Dark Shououken in the air (LP): recovery continues in a later state, so it is not listed
+NOTE	Dark Shououken in the air (HP): recovery continues in a later state, so it is not listed

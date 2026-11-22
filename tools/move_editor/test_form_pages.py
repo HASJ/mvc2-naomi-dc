@@ -49,9 +49,9 @@ class SakuraPageTests(unittest.TestCase):
     def test_dark_rows_are_named_and_set_up_for_the_form(self) -> None:
         rows = self.rows()
         self.assertEqual(rows["sp_hadou:LP"].name, "Hadouken (LP)")
-        self.assertEqual(rows["sp_hadou@dark:LP"].name, "Hadouken (LP) (Dark)")
-        self.assertEqual(rows["sp_midare@dark:*"].name, "Midare Zakura (Dark)")
-        self.assertNotIn("(Dark)", rows["sp_dshinkuu:*"].name)  # no normal-form move of that name to tell it from
+        self.assertEqual(rows["sp_hadou@dark:LP"].name, "Dark Hadouken (LP)")
+        self.assertEqual(rows["sp_midare@dark:*"].name, "Dark Midare Zakura")
+        self.assertNotIn("Dark Dark", rows["sp_dshinkuu:*"].name)  # no normal-form move of that name to tell it from
         for mid, row in rows.items():
             dark = row.form == "dark" and row.setup != "skip"
             self.assertEqual(row.setup.endswith(",form:dark"), dark, mid)

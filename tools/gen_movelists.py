@@ -43,7 +43,7 @@ OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog alre
                         "dark": {"value": 1, "name": "Dark Sakura", "short": "Dark", "enter": "421+LK", "enter_setup": "gauge:3"}}}
 
 Forms: a move that differs by form is listed once per form, `key@form` for a form that is not the default
-(`sp_hadou@dark:LP`). A non-default form's row is named `Hadouken (LP) (Dark)` when the default form has a move of the
+(`sp_hadou@dark:LP`). A non-default form's row is named `Dark Hadouken (LP)` when the default form has a move of the
 same name, and its measure setup ends with `form:dark` (the harness first puts the fighter in that form). Inside a
 section the rows are in the order shared, default form, other forms.
 """
@@ -582,13 +582,13 @@ def build_moves(
     for m in cat.moves:
         if m.kind not in ("Special", "Hyper") or not m.command or m.key.startswith("__"):
             continue
-        # a form other than the default one is named after its short name when the default form has a move of that name
+        # a form other than the default one is named with its short name in front when the default form has a move of that name (the overlay cuts a long name at the end)
         tag = ""
         entered = ""  # the form the harness must put the fighter in
         if m.form and forms is not None and m.form != forms.default:
             entered = m.form
             if len(forms_of_name.get(m.name, ())) > 1:
-                tag = f" ({forms.forms[m.form].short})"
+                tag = f"{forms.forms[m.form].short} "
         hyper = m.kind == "Hyper"
         mo = move_over.get(m.key) or {}
         air = m.command.startswith("air ")
@@ -600,7 +600,7 @@ def build_moves(
             display, meas_in = input_for(m.command, vkey, hyper)
             if m.alt_commands:
                 display = input_for(combine_inputs(m.command, m.alt_commands), vkey, hyper)[0]
-            name = (m.name if vkey == "*" else f"{m.name} ({vkey})") + tag
+            name = tag + (m.name if vkey == "*" else f"{m.name} ({vkey})")
             row = Row("HYPER" if hyper else "SPEC", clean(name), display)
             row.form = m.form
             sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey)]
