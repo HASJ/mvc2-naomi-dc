@@ -43,6 +43,7 @@ OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog alre
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import re
 import sys
@@ -793,14 +794,17 @@ def build_page(
     bounce_rules: Sequence,
     data: Optional[fd.PlDatCharData] = None,
     cat: Optional[mc.CharCatalog] = None,
+    overrides: Optional[dict] = None,
 ) -> CharPage:
     """The page of one character. `data` and `cat` default to the character's PLXX_DAT.BIN and a fresh catalog;
-    the move editor passes its in-memory data and its catalog."""
+    the move editor passes its in-memory data and its catalog. `overrides` is the content of
+    `move_overrides/char_XX.json` to use instead of the file (`None`: read the file); it is not changed, and a fresh
+    catalog is built with it too."""
     if data is None:
         data = fd.load_char_binary(root, char_id, disc)
     if cat is None:
-        cat = mc.build_catalog(root, char_id)
-    over = mc.load_overrides(char_id)
+        cat = mc.build_catalog(root, char_id, overrides=overrides)
+    over = mc.load_overrides(char_id) if overrides is None else copy.deepcopy(overrides)
     page = CharPage(char_id, char_name(char_id), full=bool(over.get("full_page")))
     page.traits = [clean(t) for t in over.get("traits", [])]
     defs = mc._parse_defs(root, char_id)

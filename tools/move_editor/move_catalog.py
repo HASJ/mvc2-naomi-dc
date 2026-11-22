@@ -16,6 +16,7 @@ best-effort: whatever cannot be evaluated is skipped, never guessed.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -870,11 +871,14 @@ def build_catalog(
     char_id: int,
     actions: Optional[Iterable[Tuple[int, int, str, str]]] = None,
     use_overrides: bool = True,
+    overrides: Optional[dict] = None,
 ) -> CharCatalog:
     """Derive the move catalog for character `char_id`.
 
     `actions` optionally lists the editor's `(group, anim_idx, seq_name, comment)` states; states in the
     special/super/effect groups that no move claims are gathered in a final "Unassigned" entry.
+    `overrides` is the content of the character's overrides file to apply instead of reading `move_overrides/char_XX.json`
+    (`None`: read the file; `{}`: no overrides). It is not changed. It is ignored when `use_overrides` is false.
     """
     defs = _parse_defs(root, char_id)
     cat = CharCatalog(char_id)
@@ -921,7 +925,7 @@ def build_catalog(
                 cat.moves.append(move)
 
     if use_overrides:
-        apply_overrides(cat, char_id)
+        apply_overrides(cat, char_id, overrides)
     if actions is not None:
         _add_unassigned(cat, list(actions))
     return cat
@@ -1004,8 +1008,8 @@ def _ref(v) -> Tuple[int, int]:
     return int(v[0]), int(v[1])
 
 
-def apply_overrides(cat: CharCatalog, char_id: int) -> None:
-    """Apply `move_overrides/char_XX.json`.
+def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = None) -> None:
+    """Apply `move_overrides/char_XX.json`, or `overrides` (same layout; copied, never changed) when it is not `None`.
 
     ```
     {
@@ -1021,7 +1025,7 @@ def apply_overrides(cat: CharCatalog, char_id: int) -> None:
     }
     ```
     """
-    data = load_overrides(char_id)
+    data = load_overrides(char_id) if overrides is None else copy.deepcopy(overrides)
     if not data:
         return
     cat.overrides_used = True

@@ -244,6 +244,45 @@ class TempMlTests(unittest.TestCase):
         self.assertGreater(len(unchanged), len(before) * 0.8)
         self.assertTrue(any(after[k][9] == "M" for k in unchanged))
 
+    def test_overrides_none_is_the_file_for_all_playable(self) -> None:
+        """`overrides=None` reads `move_overrides/char_XX.json`: the page equals the generated one, and an explicit copy
+        of the file gives the same page from the catalog up."""
+        for cid in PLAYABLE:
+            with self.subTest(char=f"{cid:02x}"):
+                want = (REPO / "ports" / "port" / "dist" / "movelists" / f"char_{cid:02x}.ml").read_text(encoding="utf-8")
+                cd = c_data.load_character(REPO, cid)
+                self.assertEqual(ed.render_temp_ml(REPO, cid, cd, None, overrides=None), want)
+                self.assertEqual(ed.render_temp_ml(REPO, cid, cd, None, overrides=mc.load_overrides(cid)), want)
+
+    def test_overrides_argument_renames_a_move_without_touching_the_file(self) -> None:
+        """The new name reaches the page (with a catalog built here or one built with the same overrides, and through
+        `write_temp_ml`); the file on disk, `load_overrides` and the dict that was passed stay as they were."""
+        import copy
+
+        path = mc.override_path(0x00)
+        disk = path.read_bytes()
+        saved = mc.load_overrides(0x00)
+        over = copy.deepcopy(saved)
+        over.setdefault("moves", {}).setdefault("sp_hadou", {})["name"] = "Zzz Renamed Hadou"
+        passed = copy.deepcopy(over)
+        cd = c_data.load_character(REPO, 0x00)
+        plain = ed.render_temp_ml(REPO, 0x00, cd)
+        self.assertNotIn("Zzz Renamed Hadou", plain)
+        self.assertIn("Zzz Renamed Hadou", ed.render_temp_ml(REPO, 0x00, cd, overrides=over))
+        cat = mc.build_catalog(REPO, 0x00, overrides=over)
+        self.assertEqual(cat.move_by_key("sp_hadou").name, "Zzz Renamed Hadou")
+        self.assertIn("Zzz Renamed Hadou", ed.render_temp_ml(REPO, 0x00, cd, cat, overrides=over))
+        moves = ed.build_editor_moves(REPO, 0x00, cd, cat, overrides=over)
+        self.assertTrue(any("Zzz Renamed Hadou" in m.label for m in moves))
+        with tempfile.TemporaryDirectory() as tmp:
+            backup = ed.write_temp_ml(REPO, 0x00, cd, dist_dir=Path(tmp), overrides=over)
+            self.assertIn("Zzz Renamed Hadou", (Path(tmp) / "char_00.ml").read_text(encoding="utf-8"))
+            ed.restore_ml(backup)
+        self.assertEqual(over, passed)
+        self.assertEqual(path.read_bytes(), disk)
+        self.assertEqual(mc.load_overrides(0x00), saved)
+        self.assertEqual(ed.render_temp_ml(REPO, 0x00, cd), plain)  # a later call without it reads the file again
+
     def test_write_and_restore_a_page_that_exists(self) -> None:
         cd, cat, _ = load(0x00)
         with tempfile.TemporaryDirectory() as tmp:

@@ -241,13 +241,16 @@ def build_editor_moves(
     cd: c_data.CharSourceData,
     catalog: mc.CharCatalog,
     bounce: Optional[Sequence] = None,
+    overrides: Optional[dict] = None,
 ) -> List[EditorMove]:
     """Every move the character's movelist page lists, built from the editor's data (edits included), then its
-    assists: grouped by `CATEGORIES`, in page order inside a group. `bounce` defaults to the cached disk rules."""
+    assists: grouped by `CATEGORIES`, in page order inside a group. `bounce` defaults to the cached disk rules.
+    `overrides` replaces the overrides file for the page (`None`: read the file); `catalog` should be built with the same."""
     root = Path(repo_root).resolve()
     data = pl_data_from_char(cd)
     page = gm.build_page(
-        root, char_id, None, ref_damage(root), bounce if bounce is not None else bounce_rules(root), data=data, cat=catalog
+        root, char_id, None, ref_damage(root), bounce if bounce is not None else bounce_rules(root), data=data, cat=catalog,
+        overrides=overrides,
     )
     moves = [_from_row(r) for r in page.rows]
     moves.sort(key=lambda m: CATEGORIES.index(m.category))  # stable: the page order is kept inside a category
@@ -386,18 +389,21 @@ def render_temp_ml(
     cd: c_data.CharSourceData,
     catalog: Optional[mc.CharCatalog] = None,
     bounce: Optional[Sequence] = None,
+    overrides: Optional[dict] = None,
 ) -> str:
-    """The text of `char_XX.ml` for the editor's in-memory character.
+    """The text of `char_XX.ml` for the editor's in-memory character. `overrides` is the editor's working copy of
+    `move_overrides/char_XX.json`, used instead of the file for the page and for a catalog built here (`None`: read the
+    file); it is not changed.
 
     The page is built from `cd` (edits included). A measured result stays on a row ([M]) only when the row's computed
     values equal those of the page built from the installed `PLXX_DAT.BIN`, the data the measurement was made on; an
     edited row shows its new computed values ([C]). For unchanged data this is the page on disk, byte for byte."""
     root = Path(repo_root).resolve()
-    cat = catalog if catalog is not None else mc.build_catalog(root, char_id)
+    cat = catalog if catalog is not None else mc.build_catalog(root, char_id, overrides=overrides)
     rules = bounce if bounce is not None else bounce_rules(root)
     ref = ref_damage(root)
-    page = gm.build_page(root, char_id, None, ref, rules, data=pl_data_from_char(cd), cat=cat)
-    base = gm.build_page(root, char_id, None, ref, rules, cat=cat)
+    page = gm.build_page(root, char_id, None, ref, rules, data=pl_data_from_char(cd), cat=cat, overrides=overrides)
+    base = gm.build_page(root, char_id, None, ref, rules, cat=cat, overrides=overrides)
 
     def computed(row: gm.Row) -> Dict[str, str]:
         return dict(row.computed) if row.computed else row.values()
@@ -420,13 +426,14 @@ def write_temp_ml(
     catalog: Optional[mc.CharCatalog] = None,
     bounce: Optional[Sequence] = None,
     dist_dir: Optional[Path] = None,
+    overrides: Optional[dict] = None,
 ) -> MlBackup:
     """Writes `render_temp_ml` over `char_XX.ml` in the game folder (`dist_dir`, default `ports/build-dist/movelists`),
     so the game's movelist screen shows the editor's data. Returns the backup for `restore_ml`."""
     out_dir = Path(dist_dir) if dist_dir is not None else dist_movelist_dir(repo_root)
     path = out_dir / _ml_name(char_id)
     backup = MlBackup(path, path.read_bytes() if path.exists() else None)
-    gm.write_text(path, render_temp_ml(repo_root, char_id, cd, catalog, bounce))
+    gm.write_text(path, render_temp_ml(repo_root, char_id, cd, catalog, bounce, overrides))
     return backup
 
 
