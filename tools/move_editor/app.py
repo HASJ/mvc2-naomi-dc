@@ -5,12 +5,13 @@ from __future__ import annotations
 import copy
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import tkinter as tk
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 from typing import Callable, Dict, List, Optional, Set, Tuple
@@ -101,11 +102,17 @@ from .editor_data import (
     build_editor_moves,
     live_row,
     load_measured,
+    measured_page_values,
     pl_data_from_char,
     ref_damage,
 )
 from .frame_data import _body_free, compute_sequence_timing, invuln_label, invuln_spans
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
+from .src_patch import SrcPatchError
+from .src_stage import SrcOp, SrcStage
+from . import editor_data as _ed
+from . import frame_data as _fd
+from . import move_catalog as _mc
 from .pl_dat import PlDatArchive, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
 from .tooltip import FIELD_TOOLTIPS, attach_tooltip
 
@@ -158,32 +165,13 @@ TL_THROW_COLOR = "#e040fb"  # bottom bar: atck_box2 & 0x8000 (throw / proximity 
 FRAME_TYPE_SPAWN = 0x80  # CGFrame.ftype bit that spawns the move's projectile
 
 
+ASSIST_LEVELS = {"L": 0, "H": 1}  # atck_level: the light or heavy version of the partner's move
+ASSIST_GREEK = {"alpha": "\u03b1", "beta": "\u03b2", "gamma": "\u03b3"}
+SRC_DEBOUNCE_MS = 500  # a spinbox applies this long after its last click
+
 LIVE_COLS = ("st", "act", "rec", "hit", "blk")  # the frame data columns of the movelist page
 LIVE_DEBOUNCE_MS = 150  # an edit recomputes the readout this long after the last change
 LIVE_DIFF_BG = "#ffb3b3"  # a column where [C] differs from [M]
-
-
-def measured_fields(m: "gm.Measured", computed: Dict[str, str]) -> Dict[str, str]:
-    """The measured st/act/rec/hit/blk as the movelist page prints them (`gen_movelists.merge_measured`): act shows
-    `N(hits)` for a gapped multi-hit, and a field the harness could not observe (`keep_*`, or `-` for hit/blk) keeps
-    the computed value."""
-    act = gm._norm_num(m.act)
-    hits = gm._norm_num(m.act_hits)
-    out = {
-        "st": gm._norm_num(m.st),
-        "act": act if hits in ("-", act) else f"{act}({hits})",
-        "rec": gm._norm_num(m.rec),
-        "hit": gm._norm_num(m.hit),
-        "blk": gm._norm_num(m.blk),
-    }
-    notes = set(m.note.split(","))
-    for k in ("st", "act", "rec"):
-        if f"keep_{k}" in notes:
-            out[k] = computed.get(k, "-")
-    for k in ("hit", "blk"):
-        if out[k] == "-":
-            out[k] = computed.get(k, "-")
-    return out
 
 
 class ScrollableFrame(ttk.Frame):
@@ -244,6 +232,7 @@ class _EditorSnapshot:
     atck_no: int
     no_active_hit_data: bool
     box_slot: str
+    src_ops: Tuple[SrcOp, ...] = ()  # the staged assist / entry / timer edits (src_stage.py)
 
 
 class MoveEditorApp:
@@ -277,6 +266,10 @@ class MoveEditorApp:
         # The Move dropdown lists the movelist page's moves (EditorMove); current_move is the catalog move behind one
         self.editor_moves: List[EditorMove] = []
         self._live_after_id: Optional[str] = None
+        self.src_stage: Optional[SrcStage] = None  # staged assist / entry / timer edits of the loaded character
+        self.assist_widgets: Dict[str, Dict[str, object]] = {}
+        self.timer_vars: Dict[str, tk.StringVar] = {}
+        self._src_after: Dict[str, str] = {}
         self.live_c: Optional["gm.Row"] = None  # the selected move's computed row (None: no move, or an assist)
         self.live_m: Optional["gm.Measured"] = None
         self.live_diff: Set[str] = set()  # the columns where [C] differs from [M]
@@ -1119,6 +1112,22 @@ class MoveEditorApp:
         bind_var_spin(ra3, "Pad [0] (unk_1a[0]):", self.var_hd_unk1a0, 0, 255, 4, "hd_unk1a0")
         bind_var_spin(ra3, "Pad [1] (unk_1a[1]):", self.var_hd_unk1a1, 0, 255, 4, "hd_unk1a1")
 
+        f_as = ttk.LabelFrame(p, text="9. Assists & Timers (src/s_plXX.c, src/chrdef.c, src/sel_light.c)", padding=5)
+        f_as.pack(fill="x", padx=4, pady=3)
+        hint = ttk.Label(
+            f_as,
+            text="Edits are staged: Save writes them to src/ (with a backup), then rebuild the EXE. Undo/Redo cover them.",
+            foreground="#555555",
+            wraplength=640,
+            justify="left",
+        )
+        hint.pack(anchor="w")
+        attach_tooltip(hint, FIELD_TOOLTIPS["assist_panel"])
+        self.assist_box = ttk.Frame(f_as)
+        self.assist_box.pack(fill="x")
+        self.timer_box = ttk.Frame(f_as)
+        self.timer_box.pack(fill="x", pady=(4, 0))
+
     # ------------------------------------------------------------------
     # Undo / Redo & Discard Action
     # ------------------------------------------------------------------
@@ -1149,6 +1158,7 @@ class MoveEditorApp:
             atck_no=self.current_atck_no,
             no_active_hit_data=self.no_active_hit_data,
             box_slot=self.selected_box_slot,
+            src_ops=tuple(self.src_stage.ops) if self.src_stage is not None else (),
         )
 
     def _restore_snapshot(self, snap: _EditorSnapshot) -> None:
@@ -1173,6 +1183,9 @@ class MoveEditorApp:
         self.cancel_dirty = snap.cancel_dirty
         self.normal_whiff_dirty = snap.normal_whiff_dirty
         self.selected_box_slot = snap.box_slot
+        if self.src_stage is not None and tuple(self.src_stage.ops) != tuple(snap.src_ops):
+            self.src_stage.reset(snap.src_ops)
+            self._refresh_assist_panel()
 
         if snap.action_ref is not None:
             self._jump_to_state(snap.action_ref[0], snap.action_ref[1], sync_hit=False)
@@ -1326,8 +1339,12 @@ class MoveEditorApp:
         self.current_version_key = "*"
         self.no_active_hit_data = False
         self.editor_moves = build_editor_moves(self.repo_root, char_id, self.char_data, self.char_catalog, self.bounce_rules)
+        if self.src_stage is not None:
+            self.src_stage.close()
+        self.src_stage = SrcStage(self.repo_root, char_id)
 
         self.var_category.set("All Categories")
+        self._refresh_assist_panel()
         self._refresh_move_dropdown()
         self._refresh_action_list()
         self._refresh_atck_dropdown()
@@ -1683,7 +1700,7 @@ class MoveEditorApp:
             elif meas.status != "OK":
                 measured_txt = f"[M] {meas.status}" + (f" ({meas.note})" if meas.note else "")
             else:
-                m_vals = measured_fields(meas, row.computed or c_vals)
+                m_vals = measured_page_values(meas, row.computed or c_vals)
                 self.live_diff = {k for k in LIVE_COLS if m_vals[k] != c_vals[k]}
                 measured_txt = "[M] OK" + (f" ({meas.note})" if meas.note else "")
                 if self.live_diff:
@@ -3333,11 +3350,336 @@ class MoveEditorApp:
     # Save (C source + PLXX_DAT.BIN + Backups), Restore, Git & Rebuild
     # ------------------------------------------------------------------
 
+    # ------------------------------------------------------------------
+    # Assists & Timers: staged edits of the game's C source (src_stage.py)
+    # ------------------------------------------------------------------
+
+    def _error_dialog(self, title: str, msg: str) -> None:
+        messagebox.showerror(title, msg)
+
+    def _confirm(self, title: str, msg: str) -> bool:
+        return bool(messagebox.askyesno(title, msg))
+
+    def _sp_label(self, macro: str) -> str:
+        name = _fd._move_names(self.repo_root, self.char_id).get(macro) or _mc.humanize(macro)
+        return f"{name} ({macro})"
+
+    @staticmethod
+    def _sp_macro(text: str) -> str:
+        m = re.search(r"\((pl[0-9a-f]{2}_sp_\w+)\)\s*$", text.strip())
+        return m.group(1) if m else text.strip()
+
+    def _sp_choices(self, *current: str) -> List[str]:
+        """Every move of the character a slot can name, as "Name (plXX_sp_macro)", plus the ones it holds now."""
+        prefix = f"pl{self.char_id:02x}_sp_"
+        macros = {m for m in _fd._move_names(self.repo_root, self.char_id) if m.startswith(prefix)}
+        macros.update(m for m in current if m)
+        return sorted((self._sp_label(m) for m in macros), key=str.lower)
+
+    @staticmethod
+    def _level_text(level: Optional[int]) -> str:
+        return "" if level is None else {0: "L", 1: "H"}.get(level, str(level))
+
+    def _refresh_assist_panel(self) -> None:
+        """Rebuild the Assists & Timers section from the staged source (what Save will write)."""
+        if not hasattr(self, "assist_box"):
+            return
+        for box in (self.assist_box, self.timer_box):
+            for w in box.winfo_children():
+                w.destroy()
+        self.assist_widgets = {}
+        self.timer_vars = {}
+        stage = self.src_stage
+        if stage is None or not self.char_data:
+            return
+        infos = stage.assists()
+        entries = stage.unison_entries()
+        type_names = stage.type_names()
+        if not infos:
+            ttk.Label(self.assist_box, text="This character has no assist slots.", foreground="#555555").pack(anchor="w")
+        for idx, slot in enumerate(_fd.ASSIST_NAMES):
+            info = infos.get(slot)
+            if info is None:
+                continue
+            self._build_assist_slot(idx, slot, info, entries, type_names)
+        self._build_timer_rows(stage)
+
+    def _build_assist_slot(self, idx: int, slot: str, info, entries, type_names: List[str]) -> None:
+        w: Dict[str, object] = {}
+        lf = ttk.LabelFrame(self.assist_box, text=f"{ASSIST_GREEK.get(slot, '')} {slot.title()}", padding=4)
+        lf.pack(fill="x", pady=2)
+        choices = self._sp_choices(info.macro, info.counter_macro, *[m for m, _ in entries.values()])
+
+        def level_box(parent, var: tk.StringVar, field: str, entry=None) -> ttk.Combobox:
+            cb = ttk.Combobox(parent, textvariable=var, values=list(ASSIST_LEVELS), width=3, state="readonly")
+            cb.bind("<<ComboboxSelected>>", lambda _e: self._assist_changed(slot, field, entry))
+            return cb
+
+        def move_box(parent, var: tk.StringVar, field: str, entry=None) -> ttk.Combobox:
+            cb = ttk.Combobox(parent, textvariable=var, values=choices, width=40, state="readonly")
+            cb.bind("<<ComboboxSelected>>", lambda _e: self._assist_changed(slot, field, entry))
+            return cb
+
+        r1 = ttk.Frame(lf)
+        r1.pack(fill="x")
+        ttk.Label(r1, text="Assist move:", width=12).pack(side="left")
+        w["move"] = tk.StringVar(value=self._sp_label(info.macro))
+        move_box(r1, w["move"], "move").pack(side="left", padx=(0, 4))
+        w["level"] = tk.StringVar(value=self._level_text(info.level))
+        lb = level_box(r1, w["level"], "level")
+        if info.level is None:
+            lb.configure(state="disabled")
+        lb.pack(side="left", padx=(0, 8))
+        ttk.Button(r1, text="Jump to Assist Move", command=lambda: self._jump_to_assist_move(slot)).pack(side="left")
+
+        r2 = ttk.Frame(lf)
+        r2.pack(fill="x", pady=(2, 0))
+        ttk.Label(r2, text="Type:", width=12).pack(side="left")
+        w["type"] = tk.StringVar(value=info.kind)
+        cb_t = ttk.Combobox(r2, textvariable=w["type"], values=type_names, width=14, state="readonly")
+        cb_t.bind("<<ComboboxSelected>>", lambda _e: self._assist_changed(slot, "type"))
+        cb_t.pack(side="left", padx=(0, 8))
+        ttk.Label(r2, text="Entry offset:").pack(side="left")
+        w["offset"] = tk.StringVar(value="" if info.offset is None else str(info.offset))
+        sp = ttk.Spinbox(r2, from_=-32768, to=32767, textvariable=w["offset"], width=7,
+                         command=lambda: self._defer_src_edit(f"{slot}:offset", lambda: self._assist_changed(slot, "offset")))
+        sp.bind("<Return>", lambda _e: self._assist_changed(slot, "offset"))
+        sp.bind("<FocusOut>", lambda _e: self._assist_changed(slot, "offset"))
+        sp.pack(side="left", padx=(2, 0))
+        attach_tooltip(sp, FIELD_TOOLTIPS["assist_offset"])
+
+        # The team hyper combo hyper(s): one entry per slot, or several for a slot that picks by element
+        thc_keys = sorted(k for k in entries if k >= 2) if idx == 2 and len(entries) > 3 else ([idx] if idx in entries else [])
+        w["thc"] = []
+        for k in thc_keys:
+            macro, level = entries[k]
+            arg = k if len(thc_keys) > 1 else None
+            r3 = ttk.Frame(lf)
+            r3.pack(fill="x", pady=(2, 0))
+            ttk.Label(r3, text="THC hyper:" if arg is None else f"THC hyper {k}:", width=12).pack(side="left")
+            mvar, lvar = tk.StringVar(value=self._sp_label(macro)), tk.StringVar(value=self._level_text(level))
+            move_box(r3, mvar, "thc_move", k).pack(side="left", padx=(0, 4))
+            lb3 = level_box(r3, lvar, "thc_level", k)
+            if level is None:
+                lb3.configure(state="disabled")
+            lb3.pack(side="left", padx=(0, 8))
+            ttk.Button(r3, text="Jump to THC Hyper", command=lambda m=macro, lv=level: self._jump_to_macro(m, lv)).pack(side="left")
+            w["thc"].append((k, arg, mvar, lvar))  # type: ignore[union-attr]
+
+        if info.counter_macro:
+            r4 = ttk.Frame(lf)
+            r4.pack(fill="x", pady=(2, 0))
+            ttk.Label(r4, text="Counter:", width=12).pack(side="left")
+            if info.counter_differs:
+                w["cmove"] = tk.StringVar(value=self._sp_label(info.counter_macro))
+                move_box(r4, w["cmove"], "counter_move").pack(side="left", padx=(0, 4))  # type: ignore[arg-type]
+                w["clevel"] = tk.StringVar(value=self._level_text(info.counter_level))
+                clb = level_box(r4, w["clevel"], "counter_level")  # type: ignore[arg-type]
+                if info.counter_level is None:
+                    clb.configure(state="disabled")
+                clb.pack(side="left", padx=(0, 8))
+                ttk.Label(r4, text="(not the assist's move: edited on its own)", foreground="#555555").pack(side="left")
+            else:
+                ttk.Label(r4, text="same move as the assist (changes with it)", foreground="#555555").pack(side="left")
+
+        em = next((m for m in self.editor_moves if m.assist is not None and m.assist.slot == slot), None)
+        props = ", ".join(em.assist.row.props) if em is not None and em.assist is not None else ""
+        pending = self.src_stage is not None and any(op.key == slot for op in self.src_stage.ops)
+        note = "  [saved source: Save to refresh]" if pending else ""
+        ttk.Label(lf, text=f"Props: {props or '-'}{note}", font=("Consolas", 8), foreground="#555555", wraplength=620,
+                  justify="left").pack(anchor="w", pady=(2, 0))
+        self.assist_widgets[slot] = w
+
+    def _build_timer_rows(self, stage: SrcStage) -> None:
+        timers = stage.timers()
+        if not timers:
+            return
+        ttk.Label(self.timer_box, text="Timers & installs (Timer_Gauge_Set)", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
+        for macro, td in timers.items():
+            row = ttk.Frame(self.timer_box)
+            row.pack(fill="x", pady=1)
+            ttk.Label(row, text=f"{self._sp_label(macro)}  {td.label}  ({td.file}:{td.line})", width=64).pack(side="left")
+            if td.patchable:
+                var = tk.StringVar(value=str(td.frames))
+                sp = ttk.Spinbox(row, from_=1, to=32767, textvariable=var, width=7,
+                                 command=lambda m=macro: self._defer_src_edit(f"timer:{m}", lambda: self._timer_changed(m)))
+                sp.bind("<Return>", lambda _e, m=macro: self._timer_changed(m))
+                sp.bind("<FocusOut>", lambda _e, m=macro: self._timer_changed(m))
+                sp.pack(side="left")
+                ttk.Label(row, text="frames").pack(side="left", padx=2)
+                attach_tooltip(sp, FIELD_TOOLTIPS["timer_frames"])
+                self.timer_vars[macro] = var
+            else:
+                ttk.Label(row, text="no single number to edit in the source", foreground="#555555").pack(side="left")
+
+    def _defer_src_edit(self, key: str, fn: Callable[[], None]) -> None:
+        """A spinbox click applies after a short pause, so a run of clicks stages one edit."""
+        old = self._src_after.pop(key, None)
+        if old is not None:
+            try:
+                self.root.after_cancel(old)
+            except tk.TclError:
+                pass
+        self._src_after[key] = self.root.after(SRC_DEBOUNCE_MS, fn)
+
+    def _assist_changed(self, slot: str, field: str, entry: Optional[int] = None) -> None:
+        """A widget of one assist slot changed: stage the matching writer call."""
+        w = self.assist_widgets.get(slot)
+        stage = self.src_stage
+        if not w or stage is None:
+            return
+        info = stage.assists().get(slot)
+        if info is None:
+            return
+        op: Optional[SrcOp] = None
+        if field in ("move", "level"):
+            twin = bool(info.counter_macro) and not info.counter_differs  # the counter follows unless it is its own move
+            macro = self._sp_macro(str(w["move"].get()))  # type: ignore[union-attr]
+            level = ASSIST_LEVELS.get(str(w["level"].get()))  # type: ignore[union-attr]
+            if field == "move" and macro != info.macro:
+                op = SrcOp("assist", slot, macro=macro, twin=twin)
+            elif field == "level" and level is not None and level != info.level:
+                op = SrcOp("assist", slot, level=level, twin=twin)
+        elif field == "type":
+            names = stage.type_names()
+            text = str(w["type"].get())  # type: ignore[union-attr]
+            if text in names and text != info.kind:
+                op = SrcOp("type", slot, value=names.index(text))
+        elif field == "offset":
+            try:
+                value = int(str(w["offset"].get()).strip())  # type: ignore[union-attr]
+            except ValueError:
+                self._refresh_assist_panel()
+                return
+            if value != info.offset:
+                op = SrcOp("offset", slot, value=value)
+        elif field in ("thc_move", "thc_level"):
+            row = next((r for r in w["thc"] if r[0] == entry), None)  # type: ignore[union-attr]
+            cur = stage.unison_entries().get(entry) if entry is not None else None
+            if row is not None and cur is not None:
+                _k, arg, mvar, lvar = row
+                macro = self._sp_macro(str(mvar.get()))
+                level = ASSIST_LEVELS.get(str(lvar.get()))
+                if field == "thc_move" and macro != cur[0]:
+                    op = SrcOp("unison", slot, macro=macro, entry=arg)
+                elif field == "thc_level" and level is not None and level != cur[1]:
+                    op = SrcOp("unison", slot, level=level, entry=arg)
+        elif field in ("counter_move", "counter_level") and "cmove" in w:
+            macro = self._sp_macro(str(w["cmove"].get()))  # type: ignore[union-attr]
+            level = ASSIST_LEVELS.get(str(w["clevel"].get()))  # type: ignore[union-attr]
+            if field == "counter_move" and macro != info.counter_macro:
+                op = SrcOp("counter", slot, macro=macro)
+            elif field == "counter_level" and level is not None and level != info.counter_level:
+                op = SrcOp("counter", slot, level=level)
+        if op is None:
+            return
+        self._stage_op(op)
+
+    def _timer_changed(self, macro: str) -> None:
+        stage = self.src_stage
+        var = self.timer_vars.get(macro)
+        td = stage.timers().get(macro) if stage is not None else None
+        if stage is None or var is None or td is None:
+            return
+        try:
+            frames = int(var.get().strip())
+        except ValueError:
+            self._refresh_assist_panel()
+            return
+        if frames != td.frames:
+            self._stage_op(SrcOp("timer", macro, value=frames))
+
+    def _stage_op(self, op: SrcOp) -> bool:
+        """Stage one source edit (undoable). A refusal of the writer (`SrcPatchError`) is shown as it is worded, and
+        nothing changes. Returns True when the edit was staged."""
+        stage = self.src_stage
+        if stage is None:
+            return False
+        self._push_undo()
+        pushed = True
+        ok = False
+        try:
+            try:
+                ok = bool(stage.apply(op))
+            except SrcPatchError as exc:
+                if op.kind in ("assist", "unison") and op.twin and "twin=False" in str(exc):
+                    routine = "plXX_sp_assist" if op.kind == "assist" else "plXX_sp_unison"
+                    if self._confirm("Change one routine only?", f"{exc}\n\nChange {routine} alone and leave the twin routine as it is?"):
+                        ok = bool(stage.apply(replace(op, twin=False)))
+                else:
+                    raise
+        except SrcPatchError as exc:
+            self._error_dialog("Cannot change the source", str(exc))
+        if not ok and pushed and self.undo_stack:
+            self.undo_stack.pop()  # nothing changed: no undo step
+            self._update_undo_buttons()
+        if ok:
+            self.dirty_src_c = True
+            self.set_status(f"Staged {op.describe()} (Save writes it to src/ and backs it up; then Rebuild EXE).")
+        self._refresh_assist_panel()
+        return ok
+
+    def _jump_to_assist_move(self, slot: str) -> None:
+        em = next((m for m in self.editor_moves if m.assist is not None and m.assist.slot == slot), None)
+        info = self.src_stage.assists().get(slot) if self.src_stage is not None else None
+        if info is not None:
+            self._jump_to_macro(info.macro, info.level)
+        elif em is not None:
+            self._pick_editor_move(em)
+
+    def _jump_to_macro(self, macro: str, level: Optional[int]) -> None:
+        """Open the animation state of a move named by its macro (what the slot holds, staged edits included)."""
+        if not self.char_catalog:
+            return
+        defs = _mc._parse_defs(self.repo_root, self.char_id)
+        mv = _ed._move_for_macro(self.char_catalog, defs, macro)
+        if mv is None:
+            self.set_status(f"{macro}: no move of that name in the catalog.")
+            return
+        vkey = gm._assist_version(mv, level)
+        listed = [m for m in self.editor_moves if m.catalog_key == mv.key and m.category != "Assists"]
+        em = next((m for m in listed if m.vkey == vkey), listed[0] if listed else None)
+        if em is not None:
+            self._pick_editor_move(em)
+            self._refresh_move_dropdown()
+            return
+        states = mv.states_for(vkey) or mv.states
+        if states:
+            prim = self._pick_primary_state(states)
+            self._jump_to_state(prim.group, prim.anim, sync_hit=self.var_sync_action_hit.get())
+        else:
+            self.set_status(f"{macro}: no animation state of its own.")
+
+    def _write_src_stage(self) -> bool:
+        """Write the staged assist / entry / timer edits to src/ (the caller has backed the files up). True when a
+        file changed. The stage restarts from the files as they are now."""
+        stage = self.src_stage
+        if stage is None or not stage.ops:
+            return False
+        written = stage.commit()
+        stage.reset(())
+        self._refresh_assist_panel()
+        return bool(written)
+
+    def _rebuild_editor_moves(self) -> None:
+        """Read the movelist entries again (an assist's label and properties come from the source just written)."""
+        old = self.current_editor_move
+        key = (old.category, old.move_id, old.input) if old is not None else None
+        self.editor_moves = build_editor_moves(self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules)
+        self.current_editor_move = next((m for m in self.editor_moves if (m.category, m.move_id, m.input) == key), None) if key else None
+        self._refresh_move_dropdown()
+
     def save_all(self) -> None:
         if not self.char_data:
             return
         if not self.no_active_hit_data:
             self._on_hit_data_changed()
+        if self.src_stage is not None and self.src_stage.ops:
+            try:
+                self.src_stage.preflight()  # the staged edits must still apply to the files on disk
+            except SrcPatchError as exc:
+                self._error_dialog("Cannot save the assist and timer edits", f"{exc}\n\nNothing was saved.")
+                return
 
         hx = f"{self.char_id:02x}"
         HX = f"{self.char_id:02X}"
@@ -3364,6 +3706,10 @@ class MoveEditorApp:
             files_to_backup.append(self.repo_root / "src" / "pl_bounce.c")
         if self.cancel_dirty:
             files_to_backup.append(self.repo_root / "src" / "pl_com.c")
+        if self.src_stage is not None:
+            for fp in self.src_stage.backup_files():
+                if fp not in files_to_backup and fp.exists():
+                    files_to_backup.append(fp)
 
         # 1. Original baseline + timestamped snapshot BEFORE writing
         snap = self.backup_mgr.create_snapshot(
@@ -3388,6 +3734,14 @@ class MoveEditorApp:
             save_whiff_gauge_entry(w, amt)
             code_changed = True
         self.edited_whiffs.clear()
+        had_src_ops = self.src_stage is not None and bool(self.src_stage.ops)
+        if had_src_ops:
+            try:
+                if self._write_src_stage():
+                    code_changed = True
+            except SrcPatchError as exc:
+                self._error_dialog("Assist and timer edits not fully written", f"{exc}\n\nSome of them may already be in src/; the backup has the originals.")
+                code_changed = True
         if self.bounce_dirty:
             save_bounce_rules(self.repo_root, self.bounce_rules)
             code_changed = True
@@ -3407,6 +3761,8 @@ class MoveEditorApp:
             self.pl_archive = PlDatArchive(dat_path)
 
         self.dirty_data = False
+        if had_src_ops:
+            self._rebuild_editor_moves()
         self.saved_baseline = self._capture_snapshot()
         if code_changed:
             self.dirty_src_c = True

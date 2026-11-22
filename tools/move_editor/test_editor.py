@@ -13,6 +13,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from move_editor import backup_git, c_data, constants, pl_dat
+from move_editor import frame_data as fd
+from move_editor import src_stage
+from move_editor.src_patch import SrcPatchError
+from move_editor.src_stage import SrcOp
 from move_editor.app import LIVE_DIFF_BG, MoveEditorApp, find_repo_root
 
 
@@ -702,6 +706,195 @@ class MoveEditorVerificationTests(unittest.TestCase):
             app._flush_live_readout()
             after = (app.live_c.values(), list(app.live_c.props))  # type: ignore[union-attr]
             self.assertNotEqual(before, after)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    # ------------------------------------------------------------------
+    # Assists & Timers (V4): metadata, staged source edits, Save
+    # ------------------------------------------------------------------
+
+    def _temp_repo(self, char_id: int) -> Path:
+        """A scratch repo root holding the source files of one character, so a commit never touches the real src/."""
+        tmp = Path(tempfile.mkdtemp(prefix="mvc2_v4_test_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        for rel in src_stage.stage_files(char_id):
+            if (self.repo / rel).exists():
+                (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(self.repo / rel, tmp / rel)
+        return tmp
+
+    def _real_src_bytes(self, char_id: int) -> dict:
+        return {rel: (self.repo / rel).read_bytes() for rel in src_stage.stage_files(char_id) if (self.repo / rel).exists()}
+
+    def test_21_assist_and_timer_metadata_load(self) -> None:
+        """parse_assist_details gives three slots for Ryu; extract_timer_durations finds the Berserker charge and
+        marks a timer with several lengths as not patchable."""
+        infos = fd.parse_assist_details(self.repo, 0x00)
+        self.assertEqual(list(infos), ["alpha", "beta", "gamma"])
+        for slot, info in infos.items():
+            self.assertTrue(info.macro.startswith("pl00_sp_"), slot)
+            self.assertIn(info.level, (0, 1))
+            self.assertIsInstance(info.offset, int)
+            self.assertTrue(info.thc_macros, slot)
+        timers = fd.extract_timer_durations(self.repo, 0x07)
+        self.assertIn("pl07_sp_charge", timers)
+        td = timers["pl07_sp_charge"]
+        self.assertTrue(td.patchable)
+        self.assertGreater(td.frames, 0)
+        self.assertTrue((self.repo / "src" / td.file).exists())
+        unpatchable = [
+            t for cid in fd.TIMER_GAUGE_SOURCES for t in fd.extract_timer_durations(self.repo, cid).values() if not t.patchable
+        ]
+        self.assertTrue(unpatchable, "at least one timer (Rogue's stolen powers) has no single number")
+
+    def test_22_staged_assist_edits_change_the_view_and_undo_redo(self) -> None:
+        """A strength change from the panel is staged on the mirror (real source untouched), shows in the panel, and
+        Undo / Redo move it back and forth."""
+        before = self._real_src_bytes(0x00)
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            self.assertEqual(set(app.assist_widgets), {"alpha", "beta", "gamma"})
+            info = app.src_stage.assists()["alpha"]  # type: ignore[union-attr]
+            want = 1 - info.level
+            app.assist_widgets["alpha"]["level"].set("LH"[want])  # type: ignore[union-attr]
+            app._assist_changed("alpha", "level")
+            self.assertEqual(app.src_stage.assists()["alpha"].level, want)  # type: ignore[union-attr]
+            self.assertEqual(len(app.src_stage.ops), 1)  # type: ignore[union-attr]
+            self.assertTrue(app.dirty_src_c)
+            self.assertEqual(app.assist_widgets["alpha"]["level"].get(), "LH"[want])  # type: ignore[union-attr]
+            self.assertEqual(self._real_src_bytes(0x00), before)
+
+            # offset and select-screen type
+            app.assist_widgets["beta"]["offset"].set("77")  # type: ignore[union-attr]
+            app._assist_changed("beta", "offset")
+            self.assertEqual(app.src_stage.assists()["beta"].offset, 77)  # type: ignore[union-attr]
+            names = app.src_stage.type_names()  # type: ignore[union-attr]
+            other = next(n for n in names if n != app.src_stage.assists()["gamma"].kind)  # type: ignore[union-attr]
+            app.assist_widgets["gamma"]["type"].set(other)  # type: ignore[union-attr]
+            app._assist_changed("gamma", "type")
+            self.assertEqual(app.src_stage.assists()["gamma"].kind, other)  # type: ignore[union-attr]
+            self.assertEqual(len(app.src_stage.ops), 3)  # type: ignore[union-attr]
+
+            app.undo()
+            self.assertEqual(len(app.src_stage.ops), 2)  # type: ignore[union-attr]
+            self.assertNotEqual(app.src_stage.assists()["gamma"].kind, other)  # type: ignore[union-attr]
+            app.undo()
+            app.undo()
+            self.assertEqual(app.src_stage.ops, [])  # type: ignore[union-attr]
+            self.assertEqual(app.src_stage.assists()["alpha"].level, info.level)  # type: ignore[union-attr]
+            app.redo()
+            self.assertEqual(app.src_stage.assists()["alpha"].level, want)  # type: ignore[union-attr]
+            self.assertEqual(self._real_src_bytes(0x00), before)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_23_refusal_text_is_shown_unchanged_and_stages_nothing(self) -> None:
+        """A SrcPatchError reaches the user with str(exc) as its text; the edit is not staged and leaves no undo step."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            shown: list = []
+            app._error_dialog = lambda title, msg: shown.append((title, msg))  # type: ignore[method-assign]
+            app._confirm = lambda title, msg: self.fail("an offset refusal must not ask to retry")  # type: ignore[method-assign]
+            with self.assertRaises(SrcPatchError) as cm:
+                src_stage.run_op(app.src_stage.mirror, 0x00, SrcOp("offset", "beta", value=70000))  # type: ignore[union-attr]
+            depth = len(app.undo_stack)
+            self.assertFalse(app._stage_op(SrcOp("offset", "beta", value=70000)))
+            self.assertEqual(shown, [("Cannot change the source", str(cm.exception))])
+            self.assertEqual(app.src_stage.ops, [])  # type: ignore[union-attr]
+            self.assertEqual(len(app.undo_stack), depth)
+            self.assertFalse(app.dirty_src_c)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_24_counter_that_differs_is_its_own_value(self) -> None:
+        """A slot whose variable counter is another move shows editable counter widgets and edits only the counter;
+        a slot whose counter follows the assist shows none."""
+        cid = next(
+            c for c in range(0x3B)
+            if any(i.counter_differs for i in fd.parse_assist_details(self.repo, c).values())
+        )
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(cid, prompt_dirty=False)
+            infos = app.src_stage.assists()  # type: ignore[union-attr]
+            slot = next(s for s, i in infos.items() if i.counter_differs)
+            self.assertIn("cmove", app.assist_widgets[slot])
+            lvl = infos[slot].counter_level
+            if lvl is not None:
+                app.assist_widgets[slot]["clevel"].set("LH"[1 - lvl])  # type: ignore[union-attr]
+                app._assist_changed(slot, "counter_level")
+                after = app.src_stage.assists()[slot]  # type: ignore[union-attr]
+                self.assertEqual(after.counter_level, 1 - lvl)
+                self.assertEqual(after.level, infos[slot].level)  # the assist itself is unchanged
+                self.assertEqual(after.macro, infos[slot].macro)
+            same = next((s for s, i in infos.items() if i.counter_macro and not i.counter_differs), None)
+            if same is not None:
+                self.assertNotIn("cmove", app.assist_widgets[same])
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_25_stage_preflight_backup_commit_on_a_scratch_repo(self) -> None:
+        """Save's pieces: touched files are listed for the backup, preflight passes, commit writes the changed values,
+        and a file changed behind the stage's back makes preflight refuse with a SrcPatchError."""
+        tmp = self._temp_repo(0x00)
+        stage = src_stage.SrcStage(tmp, 0x00)
+        self.addCleanup(stage.close)
+        orig = (tmp / "src" / "chrdef.c").read_bytes()
+        stage.apply(SrcOp("offset", "beta", value=77))
+        self.assertEqual(stage.backup_files(), [tmp / "src" / "chrdef.c"])
+        self.assertEqual((tmp / "src" / "chrdef.c").read_bytes(), orig)  # staging wrote nothing real
+        stage.preflight()
+        self.assertEqual(stage.commit(), [tmp / "src" / "chrdef.c"])
+        self.assertNotEqual((tmp / "src" / "chrdef.c").read_bytes(), orig)
+        self.assertEqual(fd.parse_assist_details(tmp, 0x00)["beta"].offset, 77)
+        stage.reset(())
+        self.assertEqual(stage.ops, [])
+        self.assertEqual(stage.assists()["beta"].offset, 77)  # the stage restarts from the saved files
+
+        # the source changed since the edit was staged: the slot cannot be found any more
+        stage.apply(SrcOp("offset", "alpha", value=5))
+        (tmp / "src" / "chrdef.c").write_bytes(b"/* emptied */\n")
+        with self.assertRaises(SrcPatchError):
+            stage.preflight()
+
+    def test_26_app_writes_staged_ops_and_timer_spinbox_stages(self) -> None:
+        """A timer spinbox change is staged as one op; _write_src_stage commits to the stage's repo (a scratch copy
+        here) and restarts from the saved files."""
+        tmp = self._temp_repo(0x07)
+        before = self._real_src_bytes(0x07)
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x07, prompt_dirty=False)
+            self.assertIn("pl07_sp_charge", app.timer_vars)
+            old = int(app.timer_vars["pl07_sp_charge"].get())
+            app.timer_vars["pl07_sp_charge"].set(str(old + 30))
+            app._timer_changed("pl07_sp_charge")
+            self.assertEqual(app.src_stage.timers()["pl07_sp_charge"].frames, old + 30)  # type: ignore[union-attr]
+            self.assertEqual(app.src_stage.ops[0].kind, "timer")  # type: ignore[union-attr]
+            self.assertEqual(self._real_src_bytes(0x07), before)
+            # point the stage at the scratch repo and write: only the scratch files change
+            ops = tuple(app.src_stage.ops)  # type: ignore[union-attr]
+            app.src_stage.close()  # type: ignore[union-attr]
+            app.src_stage = src_stage.SrcStage(tmp, 0x07)
+            app.src_stage.reset(ops)
+            self.assertTrue(app._write_src_stage())
+            self.assertEqual(app.src_stage.ops, [])
+            self.assertEqual(fd.extract_timer_durations(tmp, 0x07)["pl07_sp_charge"].frames, old + 30)
+            self.assertEqual(self._real_src_bytes(0x07), before)
             app.stop_play()
         finally:
             tk_root.destroy()

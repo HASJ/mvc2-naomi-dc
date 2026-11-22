@@ -192,4 +192,7 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "hd_unk15": "Unread legacy Hyper Combo / signature-grab ID (1..55 in data tables; never read by the engine).",
     "hd_unk1a0": "Unused 4-byte alignment padding byte 0 (0 on all clean rows; never read by the engine).",
     "hd_unk1a1": "Unused 4-byte alignment padding byte 1 (0 on all clean rows; never read by the engine).",
+    "assist_panel": "Assists and timers of this character, read from src/s_plXX.c, src/chrdef.c and src/sel_light.c. Changes are staged like every other edit: Save backs the files up and writes them, then rebuild the EXE. Undo and Redo cover them.",
+    "assist_offset": "Entry offset (chrdef.c): where the partner appears relative to the point character, as a signed 16-bit number.",
+    "timer_frames": "Length in frames of the timer or install this move sets with Timer_Gauge_Set (the number in the source).",
 }
