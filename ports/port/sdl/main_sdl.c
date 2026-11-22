@@ -35,6 +35,7 @@
 #include "training_displays.h"
 #include "training_dummy.h"
 #include "training_dummy_rec.h"
+#include "training_measure.h"
 #include "training_rec.h"
 #include "training_play.h"
 #include "versus_rec.h"
@@ -1136,6 +1137,17 @@ static int has_arg(int argc, char** argv, const char* flag) {
     return 0;
 }
 
+/* --name=value form of an option (the start.c option table does not know --measure-movelist) */
+static int has_arg_prefix(int argc, char** argv, const char* prefix) {
+    int i;
+    for (i = 1; i < argc; i++) {
+        if (strncmp(argv[i], prefix, strlen(prefix)) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void shutdown_front(void) {
     training_dummy_shutdown();
     net_ui_shutdown();
@@ -1169,7 +1181,7 @@ int main(int argc, char** argv) {
     test_run = frames_left >= 0 || getenv("MVC2_HEADLESS") != NULL || has_arg(argc, argv, "--headless") ||
                has_arg(argc, argv, "--savestate-check") || has_arg(argc, argv, "--patch-check") ||
                has_arg(argc, argv, "--training-check") || has_arg(argc, argv, "--dummy-check") ||
-               has_arg(argc, argv, "--dummy-rec-check") ||
+               has_arg(argc, argv, "--dummy-rec-check") || has_arg_prefix(argc, argv, "--measure-movelist=") ||
                has_arg(argc, argv, "--input-check") ||
                has_arg(argc, argv, "--session-check") || has_arg(argc, argv, "--session-verify") ||
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
@@ -1263,6 +1275,12 @@ int main(int argc, char** argv) {
     }
     if (cli_has_flag("dummy-check")) {
         int test_rc = training_dummy_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
+    if (cli_get_opt("measure-movelist") != NULL) {
+        int test_rc = training_measure_run_cli(cli_get_opt("measure-movelist"), cli_get_opt("measure-out"));
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;

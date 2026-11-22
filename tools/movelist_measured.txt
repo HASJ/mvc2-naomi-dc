@@ -1,0 +1,73 @@
+MVC2MRES 1
+RES	00	norm_5lp	OK	3	2	2	7	+4	+3	
+RES	00	norm_5mp	OK	5	3	3	13	-1	-13	st_from_hit,chain
+RES	00	norm_5hp	OK	7	2	2	13	+5	-1	
+RES	00	norm_5lk	OK	3	2	2	9	+0	-1	
+RES	00	norm_5mk	OK	7	5	5	0	-4	-22	st_from_hit,chain
+RES	00	norm_5hk	OK	7	6	6	15	+0	-6	
+RES	00	norm_2lp	OK	3	2	2	8	+3	+2	
+RES	00	norm_2mp	OK	6	4	4	8	+4	+0	st_from_hit,chain
+RES	00	norm_2hp	OK	8	4	4	17	Launch	-5	
+RES	00	norm_2lk	OK	4	1	1	7	+3	+3	
+RES	00	norm_2mk	OK	5	3	3	10	+2	-2	st_from_hit,chain
+RES	00	norm_2hk	OK	8	3	3	26	KD	-15	
+RES	00	norm_jlp	OK	4	8	8	4	-	-	whiffed,unblocked
+RES	00	norm_jmp	OK	3	3	3	6	+3	+2	chain
+RES	00	norm_jhp	OK	7	4	4	10	-	-	whiffed,unblocked
+RES	00	norm_jlk	OK	6	8	8	0	-	-	whiffed,unblocked
+RES	00	norm_jmk	OK	3	2	2	10	+0	-1	chain
+RES	00	norm_jhk	OK	6	5	5	6	-	-	whiffed,unblocked
+RES	00	sp_hadou:LP	OK	5	1	1	33	-8	-14	
+RES	00	sp_hadou:HP	OK	5	1	1	35	-10	-16	st_from_hit
+RES	00	sp_shouryu:LP	OK	1	8	8	31	Launch	-28	
+RES	00	sp_shouryu:HP	OK	1	14	14	48	Launch	-51	
+RES	00	sp_tatsu:LK	OK	9	3	3	20	Launch	-8	
+RES	00	sp_tatsu:HK	OK	9	22	7	20	Launch	-8	
+RES	00	sp_jtatsu:LK	OK	5	24	7	0	-	-	whiffed,unblocked
+RES	00	sp_jtatsu:HK	OK	5	24	9	0	-	-	whiffed,unblocked
+RES	00	sp_jhadou:LP	OK	9	1	1	39	-	-	whiffed,unblocked
+RES	00	sp_jhadou:HP	OK	9	1	1	43	-	-	whiffed,unblocked
+RES	00	sp_shinkuu:*	OK	23	1	1	88	KD	-13	st_from_hit
+RES	00	sp_shinkuu_tatsu:*	OK	1	9	9	8	KD	-3	
+RES	00	sp_shin_shouryu:*	OK	1	4	4	35	KD	-45	
+RES	05	norm_5lp	OK	2	3	3	7	+0	-1	
+RES	05	norm_5mp	OK	2	1	1	0	+4	+0	st_from_hit,chain
+RES	05	norm_5hp	OK	7	4	4	18	Launch	-2	
+RES	05	norm_5lk	OK	3	2	2	8	+0	-1	
+RES	05	norm_5mk	OK	3	1	1	0	-3	-4	st_from_hit,chain
+RES	05	norm_5hk	OK	9	4	4	18	Launch	-2	
+RES	05	norm_2lp	OK	2	3	3	8	-1	-2	
+RES	05	norm_2mp	OK	2	1	1	0	+2	-2	st_from_hit,chain
+RES	05	norm_2hp	OK	9	3	3	21	Launch	-6	
+RES	05	norm_2lk	OK	3	2	2	8	+0	-1	
+RES	05	norm_2mk	OK	3	1	1	0	+2	-2	st_from_hit,chain
+RES	05	norm_2hk	OK	7	3	3	20	KD	-4	
+RES	05	norm_jlp	OK	2	7	7	8	-	-	whiffed,unblocked
+RES	05	norm_jmp	OK	3	3	3	6	+0	+0	chain
+RES	05	norm_jhp	OK	7	4	4	18	-	-	whiffed,unblocked
+RES	05	norm_jlk	OK	3	6	6	10	-	-	whiffed,unblocked
+RES	05	norm_jmk	OK	3	3	3	7	+0	-1	chain
+RES	05	norm_jhk	OK	8	4	4	17	-	-	whiffed,unblocked
+RES	05	sp_murakumo:LP	OK	1	21	9	25	KD	-14	st_from_hit
+RES	05	sp_murakumo:HP	OK	1	30	18	25	KD	-14	st_from_hit
+RES	05	sp_warp:*	SKIP	-	-	-	-	-	-	
+RES	05	sp_gram:LP	NO_ATTACK	-	-	-	-	-	-	no_hitbox
+RES	05	sp_gram:HP	NO_ATTACK	-	-	-	-	-	-	no_hitbox
+RES	05	sp_lgram:LK	NO_ATTACK	-	-	-	-	-	-	no_hitbox
+RES	05	sp_lgram:HK	NO_ATTACK	-	-	-	-	-	-	no_hitbox
+RES	05	sp_jgram:LP	OK	15	3	3	29	-	-	whiffed,unblocked
+RES	05	sp_jgram:HP	OK	15	3	3	29	-	-	whiffed,unblocked
+RES	05	sp_kabe:LP	OK	1	28	28	253	-	-	whiffed,unblocked
+RES	05	sp_kabe:HP	OK	1	28	28	253	-	-	whiffed,unblocked
+RES	05	sp_formation_a:LK	OK	11	1	1	21	-	-	whiffed,unblocked
+RES	05	sp_formation_a:HK	OK	11	1	1	21	-	-	whiffed,unblocked
+RES	05	sp_jexcalibur:LP	OK	13	26	26	58	-	-	whiffed,unblocked
+RES	05	sp_jexcalibur:HP	OK	13	20	20	40	-	-	whiffed,unblocked
+RES	05	sp_jexcalibur:LK	OK	13	8	8	16	Launch	-17	
+RES	05	sp_jexcalibur:HK	OK	13	20	20	32	-	-	whiffed,unblocked
+RES	05	sp_vajra:*	OK	38	30	30	0	-	-	whiffed,unblocked
+RES	05	sp_formation_c:*	OK	3	3	3	7	-	-	whiffed,unblocked
+RES	05	sp_formation_b:*	OK	3	3	3	6	-	-	whiffed,unblocked
+RES	05	sp_ouroboros:*	OK	1	42	42	0	+186	+190	
+RES	05	sp_legion:*	OK	19	1	1	111	KD	-24	st_from_hit
+RES	05	sp_ragnarok:*	OK	26	208	17	0	KD	-5	st_from_hit

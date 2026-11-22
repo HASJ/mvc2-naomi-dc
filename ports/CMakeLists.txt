@@ -579,6 +579,7 @@ function(mvc2_executable TARGET)
             ${PORT}/training/training_dummy_check.c
             ${PORT}/training/training_dummy_rec.c
             ${PORT}/training/training_dummy_rec_check.c
+            ${PORT}/training/training_measure.c
             ${PORT}/training/training_rec.c
             ${PORT}/training/training_play.c
             ${PORT}/training/training_archive.c

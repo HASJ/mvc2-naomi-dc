@@ -5,12 +5,12 @@ computed from `PLXX_DAT.BIN`.
 
 | ID | Character | Page | Moves | Measured | Computed |
 |----|-----------|------|------:|---------:|---------:|
-| 00 | [Ryu](char_00_ryu.txt) | auto | 31 | 0 | 31 |
+| 00 | [Ryu](char_00_ryu.txt) | auto | 31 | 31 | 0 |
 | 01 | [Zangief](char_01_zangief.txt) | auto | 31 | 0 | 30 |
 | 02 | [Guile](char_02_guile.txt) | auto | 27 | 0 | 27 |
 | 03 | [Morrigan](char_03_morrigan.txt) | auto | 27 | 0 | 26 |
 | 04 | [Anakaris](char_04_anakaris.txt) | auto | 29 | 0 | 27 |
-| 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | auto | 41 | 0 | 40 |
+| 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | auto | 41 | 36 | 4 |
 | 06 | [Cyclops](char_06_cyclops.txt) | auto | 27 | 0 | 20 |
 | 07 | [Wolverine](char_07_wolverine.txt) | auto | 28 | 0 | 26 |
 | 08 | [Psylocke](char_08_psylocke.txt) | auto | 26 | 0 | 22 |

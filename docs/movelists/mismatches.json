@@ -1,0 +1,2152 @@
+[
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_5lp",
+    "move": "Stand LP",
+    "input": "5LP",
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "3",
+      "rec": "8",
+      "hit": "+0",
+      "blk": "+0"
+    },
+    "measured": {
+      "st": "3",
+      "act": "2",
+      "rec": "7",
+      "hit": "+4",
+      "blk": "+3"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -1,
+      "rec": -1,
+      "hit": 4,
+      "blk": 3
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_5mp",
+    "move": "Stand MP",
+    "input": "5MP",
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "6",
+      "rec": "16",
+      "hit": "-4",
+      "blk": "-8"
+    },
+    "measured": {
+      "st": "5",
+      "act": "3",
+      "rec": "13",
+      "hit": "-1",
+      "blk": "-13"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -3,
+      "rec": -3,
+      "hit": 3,
+      "blk": -5
+    },
+    "note": "st_from_hit,chain",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_5hp",
+    "move": "Stand HP",
+    "input": "5HP",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "3",
+      "rec": "16",
+      "hit": "+5",
+      "blk": "-1"
+    },
+    "measured": {
+      "st": "7",
+      "act": "2",
+      "rec": "13",
+      "hit": "+5",
+      "blk": "-1"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -3
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_5lk",
+    "move": "Stand LK",
+    "input": "5LK",
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "2",
+      "rec": "12",
+      "hit": "-3",
+      "blk": "-3"
+    },
+    "measured": {
+      "st": "3",
+      "act": "2",
+      "rec": "9",
+      "hit": "+0",
+      "blk": "-1"
+    },
+    "deltas": {
+      "st": -1,
+      "rec": -3,
+      "hit": 3,
+      "blk": 2
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_5mk",
+    "move": "Stand MK",
+    "input": "5MK",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "10",
+      "rec": "24",
+      "hit": "-16",
+      "blk": "-20"
+    },
+    "measured": {
+      "st": "7",
+      "act": "5",
+      "rec": "0",
+      "hit": "-4",
+      "blk": "-22"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -5,
+      "rec": -24,
+      "hit": 12,
+      "blk": -2
+    },
+    "note": "st_from_hit,chain",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "8",
+      "rec": "18",
+      "hit": "-2",
+      "blk": "-8"
+    },
+    "measured": {
+      "st": "7",
+      "act": "6",
+      "rec": "15",
+      "hit": "+0",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -2,
+      "rec": -3,
+      "hit": 2,
+      "blk": 2
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_2lp",
+    "move": "Crouch LP",
+    "input": "2LP",
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "3",
+      "rec": "9",
+      "hit": "-1",
+      "blk": "-1"
+    },
+    "measured": {
+      "st": "3",
+      "act": "2",
+      "rec": "8",
+      "hit": "+3",
+      "blk": "+2"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -1,
+      "rec": -1,
+      "hit": 4,
+      "blk": 3
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_2mp",
+    "move": "Crouch MP",
+    "input": "2MP",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "4",
+      "rec": "10",
+      "hit": "+4",
+      "blk": "+0"
+    },
+    "measured": {
+      "st": "6",
+      "act": "4",
+      "rec": "8",
+      "hit": "+4",
+      "blk": "+0"
+    },
+    "deltas": {
+      "st": -1,
+      "rec": -2
+    },
+    "note": "st_from_hit,chain",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_2hp",
+    "move": "Crouch HP",
+    "input": "2HP",
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "5",
+      "rec": "21",
+      "hit": "Launch",
+      "blk": "-8"
+    },
+    "measured": {
+      "st": "8",
+      "act": "4",
+      "rec": "17",
+      "hit": "Launch",
+      "blk": "-5"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -4,
+      "blk": 3
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_2lk",
+    "move": "Crouch LK",
+    "input": "2LK",
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "2",
+      "rec": "8",
+      "hit": "+1",
+      "blk": "+1"
+    },
+    "measured": {
+      "st": "4",
+      "act": "1",
+      "rec": "7",
+      "hit": "+3",
+      "blk": "+3"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -1,
+      "rec": -1,
+      "hit": 2,
+      "blk": 2
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_2mk",
+    "move": "Crouch MK",
+    "input": "2MK",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "3",
+      "rec": "13",
+      "hit": "+2",
+      "blk": "-2"
+    },
+    "measured": {
+      "st": "5",
+      "act": "3",
+      "rec": "10",
+      "hit": "+2",
+      "blk": "-2"
+    },
+    "deltas": {
+      "st": -2,
+      "rec": -3
+    },
+    "note": "st_from_hit,chain",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_2hk",
+    "move": "Crouch HK",
+    "input": "2HK",
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "4",
+      "rec": "33",
+      "hit": "KD",
+      "blk": "-19"
+    },
+    "measured": {
+      "st": "8",
+      "act": "3",
+      "rec": "26",
+      "hit": "KD",
+      "blk": "-15"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -7,
+      "blk": 4
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_jlp",
+    "move": "Jump LP",
+    "input": "j.LP",
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "10",
+      "rec": "5",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "4",
+      "act": "8",
+      "rec": "4",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -2,
+      "rec": -1
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "8",
+      "rec": "2",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "3",
+      "act": "3",
+      "rec": "6",
+      "hit": "+3",
+      "blk": "+2"
+    },
+    "deltas": {
+      "st": -3,
+      "act": -5,
+      "rec": 4,
+      "hit": null,
+      "blk": null
+    },
+    "note": "chain",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_jhp",
+    "move": "Jump HP",
+    "input": "j.HP",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "5",
+      "rec": "13",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "4",
+      "rec": "10",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -3
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_jlk",
+    "move": "Jump LK",
+    "input": "j.LK",
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "10",
+      "rec": "4",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "6",
+      "act": "8",
+      "rec": "0",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": 2,
+      "act": -2,
+      "rec": -4
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "4",
+      "rec": "12",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "3",
+      "act": "2",
+      "rec": "10",
+      "hit": "+0",
+      "blk": "-1"
+    },
+    "deltas": {
+      "st": -4,
+      "act": -2,
+      "rec": -2,
+      "hit": null,
+      "blk": null
+    },
+    "note": "chain",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "norm_jhk",
+    "move": "Jump HK",
+    "input": "j.HK",
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "6",
+      "rec": "13",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "6",
+      "act": "5",
+      "rec": "6",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -7
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_hadou:LP",
+    "move": "Hadouken (LP)",
+    "input": "236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "-",
+      "rec": "41",
+      "hit": "-18",
+      "blk": "-24"
+    },
+    "measured": {
+      "st": "5",
+      "act": "1",
+      "rec": "33",
+      "hit": "-8",
+      "blk": "-14"
+    },
+    "deltas": {
+      "st": -2,
+      "act": null,
+      "rec": -8,
+      "hit": 10,
+      "blk": 10
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_hadou:HP",
+    "move": "Hadouken (HP)",
+    "input": "236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "-",
+      "rec": "43",
+      "hit": "-33",
+      "blk": "-26"
+    },
+    "measured": {
+      "st": "5",
+      "act": "1",
+      "rec": "35",
+      "hit": "-10",
+      "blk": "-16"
+    },
+    "deltas": {
+      "st": -2,
+      "act": null,
+      "rec": -8,
+      "hit": 23,
+      "blk": 10
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_shouryu:LP",
+    "move": "Shoryuken (LP)",
+    "input": "623+LP",
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "14",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "-19"
+    },
+    "measured": {
+      "st": "1",
+      "act": "8",
+      "rec": "31",
+      "hit": "Launch",
+      "blk": "-28"
+    },
+    "deltas": {
+      "st": -3,
+      "act": -6,
+      "rec": 8,
+      "blk": -9
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_shouryu:HP",
+    "move": "Shoryuken (HP)",
+    "input": "623+HP",
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "22",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "-27"
+    },
+    "measured": {
+      "st": "1",
+      "act": "14",
+      "rec": "48",
+      "hit": "Launch",
+      "blk": "-51"
+    },
+    "deltas": {
+      "st": -4,
+      "act": -8,
+      "rec": 25,
+      "blk": -24
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_tatsu:LK",
+    "move": "Tatsumaki Senpuukyaku (LK)",
+    "input": "214+LK",
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "3",
+      "rec": "9",
+      "hit": "Launch",
+      "blk": "+6"
+    },
+    "measured": {
+      "st": "9",
+      "act": "3",
+      "rec": "20",
+      "hit": "Launch",
+      "blk": "-8"
+    },
+    "deltas": {
+      "st": -4,
+      "rec": 11,
+      "blk": -14
+    },
+    "note": "",
+    "code_timers": [
+      "tatsu_rise:1256 timer0 {'LK': 0, 'HK': 2}"
+    ]
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_tatsu:HK",
+    "move": "Tatsumaki Senpuukyaku (HK)",
+    "input": "214+HK",
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "3",
+      "rec": "9",
+      "hit": "Launch",
+      "blk": "+6"
+    },
+    "measured": {
+      "st": "9",
+      "act": "22(7)",
+      "rec": "20",
+      "hit": "Launch",
+      "blk": "-8"
+    },
+    "deltas": {
+      "st": -4,
+      "act": null,
+      "rec": 11,
+      "blk": -14
+    },
+    "note": "",
+    "code_timers": [
+      "tatsu_rise:1256 timer0 {'LK': 0, 'HK': 2}"
+    ]
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_jtatsu:LK",
+    "move": "Tatsumaki Senpuukyaku in the air (LK)",
+    "input": "air 214+LK",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "3",
+      "rec": "9",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "24(7)",
+      "rec": "0",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -2,
+      "act": null,
+      "rec": -9
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "jtatsu_init:1350 timer0 {'LK': 0, 'HK': 2}"
+    ]
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_jtatsu:HK",
+    "move": "Tatsumaki Senpuukyaku in the air (HK)",
+    "input": "air 214+HK",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "3",
+      "rec": "9",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "24(9)",
+      "rec": "0",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -2,
+      "act": null,
+      "rec": -9
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "jtatsu_init:1350 timer0 {'LK': 0, 'HK': 2}"
+    ]
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_jhadou:LP",
+    "move": "Hadouken in the air (LP)",
+    "input": "air 236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "-",
+      "rec": "49",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "1",
+      "rec": "39",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -2,
+      "act": null,
+      "rec": -10
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_jhadou:HP",
+    "move": "Hadouken in the air (HP)",
+    "input": "air 236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "-",
+      "rec": "55",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "1",
+      "rec": "43",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -2,
+      "act": null,
+      "rec": -12
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_shinkuu:*",
+    "move": "Shinkuu Hadouken",
+    "input": "236+PP",
+    "status": "OK",
+    "computed": {
+      "st": "28",
+      "act": "-",
+      "rec": "34",
+      "hit": "KD",
+      "blk": "-17"
+    },
+    "measured": {
+      "st": "23",
+      "act": "1",
+      "rec": "88",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "deltas": {
+      "st": -5,
+      "act": null,
+      "rec": 54,
+      "blk": 4
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "pls00_01_init:86 timer0 {'LP': 0, 'HP': 0}",
+      "shinkuu_init:1509 timer0 {'LP': 64, 'HP': 64}"
+    ]
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_shinkuu_tatsu:*",
+    "move": "Shinkuu Tatsumaki Senpuukyaku",
+    "input": "214+KK",
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "12",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "1",
+      "act": "9",
+      "rec": "8",
+      "hit": "KD",
+      "blk": "-3"
+    },
+    "deltas": {
+      "st": -25,
+      "act": -3,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shinkuu_tatsu_rise:1722 timer0 {'LK': 8, 'HK': 8}"
+    ]
+  },
+  {
+    "char": "00",
+    "name": "Ryu",
+    "move_id": "sp_shin_shouryu:*",
+    "move": "Shin Shoryuken",
+    "input": "623+PP",
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "9",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "1",
+      "act": "4",
+      "rec": "35",
+      "hit": "KD",
+      "blk": "-45"
+    },
+    "deltas": {
+      "st": -16,
+      "act": -5,
+      "rec": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shin_shouryu_init:1830 timer0 {'*': 0}",
+      "shin_shouryu_dash:1876 timer1 {'*': 1}",
+      "shin_shouryu_dash:1882 timer1 {'*': 0}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_5lp",
+    "move": "Stand LP",
+    "input": "5LP",
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "4",
+      "rec": "8",
+      "hit": "-1",
+      "blk": "-1"
+    },
+    "measured": {
+      "st": "2",
+      "act": "3",
+      "rec": "7",
+      "hit": "+0",
+      "blk": "-1"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -1,
+      "rec": -1,
+      "hit": 1
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_5mp",
+    "move": "Stand MP",
+    "input": "5MP",
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "6",
+      "rec": "16",
+      "hit": "-4",
+      "blk": "-8"
+    },
+    "measured": {
+      "st": "2",
+      "act": "1",
+      "rec": "0",
+      "hit": "+4",
+      "blk": "+0"
+    },
+    "deltas": {
+      "st": -4,
+      "act": -5,
+      "rec": -16,
+      "hit": 8,
+      "blk": 8
+    },
+    "note": "st_from_hit,chain",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_5hp",
+    "move": "Stand HP",
+    "input": "5HP",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "5",
+      "rec": "22",
+      "hit": "Launch",
+      "blk": "-9"
+    },
+    "measured": {
+      "st": "7",
+      "act": "4",
+      "rec": "18",
+      "hit": "Launch",
+      "blk": "-2"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -4,
+      "blk": 7
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_5lk",
+    "move": "Stand LK",
+    "input": "5LK",
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "3",
+      "rec": "9",
+      "hit": "-1",
+      "blk": "-1"
+    },
+    "measured": {
+      "st": "3",
+      "act": "2",
+      "rec": "8",
+      "hit": "+0",
+      "blk": "-1"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -1,
+      "rec": -1,
+      "hit": 1
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_5mk",
+    "move": "Stand MK",
+    "input": "5MK",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "4",
+      "rec": "18",
+      "hit": "-11",
+      "blk": "-11"
+    },
+    "measured": {
+      "st": "3",
+      "act": "1",
+      "rec": "0",
+      "hit": "-3",
+      "blk": "-4"
+    },
+    "deltas": {
+      "st": -4,
+      "act": -3,
+      "rec": -18,
+      "hit": 8,
+      "blk": 7
+    },
+    "note": "st_from_hit,chain",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "5",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "-10"
+    },
+    "measured": {
+      "st": "9",
+      "act": "4",
+      "rec": "18",
+      "hit": "Launch",
+      "blk": "-2"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -5,
+      "blk": 8
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_2lp",
+    "move": "Crouch LP",
+    "input": "2LP",
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "4",
+      "rec": "9",
+      "hit": "-2",
+      "blk": "-2"
+    },
+    "measured": {
+      "st": "2",
+      "act": "3",
+      "rec": "8",
+      "hit": "-1",
+      "blk": "-2"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -1,
+      "rec": -1,
+      "hit": 1
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_2mp",
+    "move": "Crouch MP",
+    "input": "2MP",
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "5",
+      "rec": "18",
+      "hit": "-5",
+      "blk": "-9"
+    },
+    "measured": {
+      "st": "2",
+      "act": "1",
+      "rec": "0",
+      "hit": "+2",
+      "blk": "-2"
+    },
+    "deltas": {
+      "st": -4,
+      "act": -4,
+      "rec": -18,
+      "hit": 7,
+      "blk": 7
+    },
+    "note": "st_from_hit,chain",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_2hp",
+    "move": "Crouch HP",
+    "input": "2HP",
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "4",
+      "rec": "27",
+      "hit": "Launch",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "9",
+      "act": "3",
+      "rec": "21",
+      "hit": "Launch",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -6,
+      "blk": 7
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_2lk",
+    "move": "Crouch LK",
+    "input": "2LK",
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "3",
+      "rec": "9",
+      "hit": "-1",
+      "blk": "-1"
+    },
+    "measured": {
+      "st": "3",
+      "act": "2",
+      "rec": "8",
+      "hit": "+0",
+      "blk": "-1"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -1,
+      "rec": -1,
+      "hit": 1
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_2mk",
+    "move": "Crouch MK",
+    "input": "2MK",
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "5",
+      "rec": "16",
+      "hit": "-3",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "3",
+      "act": "1",
+      "rec": "0",
+      "hit": "+2",
+      "blk": "-2"
+    },
+    "deltas": {
+      "st": -3,
+      "act": -4,
+      "rec": -16,
+      "hit": 5,
+      "blk": 5
+    },
+    "note": "st_from_hit,chain",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_2hk",
+    "move": "Crouch HK",
+    "input": "2HK",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "25",
+      "hit": "KD",
+      "blk": "-11"
+    },
+    "measured": {
+      "st": "7",
+      "act": "3",
+      "rec": "20",
+      "hit": "KD",
+      "blk": "-4"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -5,
+      "blk": 7
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_jlp",
+    "move": "Jump LP",
+    "input": "j.LP",
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "8",
+      "rec": "10",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "2",
+      "act": "7",
+      "rec": "8",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -1,
+      "rec": -2
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "5",
+      "rec": "20",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "3",
+      "act": "3",
+      "rec": "6",
+      "hit": "+0",
+      "blk": "+0"
+    },
+    "deltas": {
+      "st": -3,
+      "act": -2,
+      "rec": -14,
+      "hit": null,
+      "blk": null
+    },
+    "note": "chain",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_jhp",
+    "move": "Jump HP",
+    "input": "j.HP",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "5",
+      "rec": "31",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "4",
+      "rec": "18",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -13
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_jlk",
+    "move": "Jump LK",
+    "input": "j.LK",
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "8",
+      "rec": "12",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "3",
+      "act": "6",
+      "rec": "10",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -1,
+      "act": -2,
+      "rec": -2
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "5",
+      "rec": "16",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "3",
+      "act": "3",
+      "rec": "7",
+      "hit": "+0",
+      "blk": "-1"
+    },
+    "deltas": {
+      "st": -3,
+      "act": -2,
+      "rec": -9,
+      "hit": null,
+      "blk": null
+    },
+    "note": "chain",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "norm_jhk",
+    "move": "Jump HK",
+    "input": "j.HK",
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "5",
+      "rec": "27",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "4",
+      "rec": "17",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -2,
+      "act": -1,
+      "rec": -10
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_murakumo:LP",
+    "move": "Ame no Murakumo (LP)",
+    "input": "236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "26",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "1",
+      "act": "21(9)",
+      "rec": "25",
+      "hit": "KD",
+      "blk": "-14"
+    },
+    "deltas": {
+      "act": null,
+      "rec": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "murakumo_init:1537 timer0 {'LP': 1, 'HP': 12}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_murakumo:HP",
+    "move": "Ame no Murakumo (HP)",
+    "input": "236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "26",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "1",
+      "act": "30(18)",
+      "rec": "25",
+      "hit": "KD",
+      "blk": "-14"
+    },
+    "deltas": {
+      "act": null,
+      "rec": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "murakumo_init:1537 timer0 {'LP': 1, 'HP': 12}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_gram:LP",
+    "move": "Gram (LP)",
+    "input": "623+LP",
+    "status": "NO_ATTACK",
+    "computed": {
+      "st": "27",
+      "act": "4",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-21"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "no_hitbox",
+    "code_timers": [
+      "gram_init:1764 timer0 {'LP': 15, 'HP': 15}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_gram:HP",
+    "move": "Gram (HP)",
+    "input": "623+HP",
+    "status": "NO_ATTACK",
+    "computed": {
+      "st": "27",
+      "act": "4",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-21"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "no_hitbox",
+    "code_timers": [
+      "gram_init:1764 timer0 {'LP': 15, 'HP': 15}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_lgram:LK",
+    "move": "Low Gram (LK)",
+    "input": "623+LK",
+    "status": "NO_ATTACK",
+    "computed": {
+      "st": "27",
+      "act": "4",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-21"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "no_hitbox",
+    "code_timers": [
+      "lgram_init:1811 timer0 {'LK': 13, 'HK': 13}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_lgram:HK",
+    "move": "Low Gram (HK)",
+    "input": "623+HK",
+    "status": "NO_ATTACK",
+    "computed": {
+      "st": "27",
+      "act": "4",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-21"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "no_hitbox",
+    "code_timers": [
+      "lgram_init:1811 timer0 {'LK': 13, 'HK': 13}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_jgram:LP",
+    "move": "Gram (LP)",
+    "input": "air 623+LP",
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "4",
+      "rec": "36",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "3",
+      "rec": "29",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": 4,
+      "act": -1,
+      "rec": -7
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "jgram_init:1860 timer0 {'LP': 14, 'HP': 14}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_jgram:HP",
+    "move": "Gram (HP)",
+    "input": "air 623+HP",
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "4",
+      "rec": "36",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "3",
+      "rec": "29",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": 4,
+      "act": -1,
+      "rec": -7
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "jgram_init:1860 timer0 {'LP': 14, 'HP': 14}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_kabe:LP",
+    "move": "Kabe Hari Tsuki (LP)",
+    "input": "214+LP",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "36",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "1",
+      "act": "28",
+      "rec": "253",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "act": -8,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "kabe_init:1930 timer0 {'LP': 32, 'HP': 32}",
+      "kabe_stick:1977 timer0 {'LP': 300, 'HP': 300}",
+      "kabe_stick:1978 timer1 {'LP': 0, 'HP': 0}",
+      "stick_dash_stick:2405 timer0 {'LP': 240, 'HP': 240}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_kabe:HP",
+    "move": "Kabe Hari Tsuki (HP)",
+    "input": "214+HP",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "36",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "1",
+      "act": "28",
+      "rec": "253",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "act": -8,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "kabe_init:1930 timer0 {'LP': 32, 'HP': 32}",
+      "kabe_stick:1977 timer0 {'LP': 300, 'HP': 300}",
+      "kabe_stick:1978 timer1 {'LP': 0, 'HP': 0}",
+      "stick_dash_stick:2405 timer0 {'LP': 240, 'HP': 240}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_formation_a:LK",
+    "move": "Formation A (Animal / Robot) (LK)",
+    "input": "236+LK",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "39",
+      "hit": "Launch",
+      "blk": "-22"
+    },
+    "measured": {
+      "st": "11",
+      "act": "1",
+      "rec": "21",
+      "hit": "Launch",
+      "blk": "-22"
+    },
+    "deltas": {
+      "st": 10,
+      "act": null,
+      "rec": -18
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl05_02_0_run:318 timer0 {'LK': 24}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_formation_a:HK",
+    "move": "Formation A (Animal / Robot) (HK)",
+    "input": "236+HK",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "39",
+      "hit": "Launch",
+      "blk": "-22"
+    },
+    "measured": {
+      "st": "11",
+      "act": "1",
+      "rec": "21",
+      "hit": "Launch",
+      "blk": "-22"
+    },
+    "deltas": {
+      "st": 10,
+      "act": null,
+      "rec": -18
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl05_02_0_run:318 timer0 {'LK': 24}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_jexcalibur:LP",
+    "move": "Excalibur (LP)",
+    "input": "air 236+any",
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "8",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "26",
+      "rec": "58",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -4,
+      "act": 18,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "jexcalibur_start:2796 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_jexcalibur:HP",
+    "move": "Excalibur (HP)",
+    "input": "air 236+any",
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "8",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "20",
+      "rec": "40",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -4,
+      "act": 12,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "jexcalibur_start:2796 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_jexcalibur:LK",
+    "move": "Excalibur (LK)",
+    "input": "air 236+any",
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "8",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "8",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "-17"
+    },
+    "deltas": {
+      "st": -4,
+      "rec": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "jexcalibur_start:2796 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_jexcalibur:HK",
+    "move": "Excalibur (HK)",
+    "input": "air 236+any",
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "8",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "20",
+      "rec": "32",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -4,
+      "act": 12,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "jexcalibur_start:2796 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_vajra:*",
+    "move": "Vajra",
+    "input": "214+K",
+    "status": "OK",
+    "computed": {
+      "st": "42",
+      "act": "10",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "38",
+      "act": "30",
+      "rec": "0",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -4,
+      "act": 20,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl05_05_up_init:110 timer0 {'LK': 8, 'HK': 8}",
+      "vajra_init:3148 timer0 {'LK': 15, 'HK': 15}",
+      "vajra_start:3161 timer1 {'LK': 8, 'HK': 8}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_formation_c:*",
+    "move": "Formation C",
+    "input": "[4]6+K",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "87",
+      "hit": "Launch",
+      "blk": "-70"
+    },
+    "measured": {
+      "st": "3",
+      "act": "3",
+      "rec": "7",
+      "hit": "Launch",
+      "blk": "-70"
+    },
+    "deltas": {
+      "st": 2,
+      "act": null,
+      "rec": -80
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl05_03_bird_init:113 timer0 {'LK': 32, 'HK': 64}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_formation_b:*",
+    "move": "Formation B",
+    "input": "[4]6+P",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-18"
+    },
+    "measured": {
+      "st": "3",
+      "act": "3",
+      "rec": "6",
+      "hit": "Launch",
+      "blk": "-18"
+    },
+    "deltas": {
+      "st": 2,
+      "act": null,
+      "rec": -29
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_ouroboros:*",
+    "move": "Ouroboros",
+    "input": "236+PP",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "53",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "1",
+      "act": "42",
+      "rec": "0",
+      "hit": "+186",
+      "blk": "+190"
+    },
+    "deltas": {
+      "act": -11,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl05_00_init:97 timer0 {'LP': 240, 'HP': 240}",
+      "shl05_00_init:107 timer1 {'LP': 2, 'HP': 2}",
+      "shl05_00_move:129 timer0 {'LP': 0, 'HP': 0}",
+      "shl05_00_circle:145 timer0 {'LP': 0, 'HP': 0}",
+      "shl05_00_circle:154 timer1 {'LP': 2, 'HP': 2}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_legion:*",
+    "move": "Legion",
+    "input": "236+KK",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "38",
+      "hit": "KD",
+      "blk": "-21"
+    },
+    "measured": {
+      "st": "19",
+      "act": "1",
+      "rec": "111",
+      "hit": "KD",
+      "blk": "-24"
+    },
+    "deltas": {
+      "st": 18,
+      "act": null,
+      "rec": 73,
+      "blk": -3
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl05_02_hit:563 timer0 {'LK': 24, 'HK': 24}",
+      "legion_wait:2683 timer0 {'LK': 111, 'HK': 111}",
+      "legion_move:2705 timer0 {'LK': 40, 'HK': 40}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_ragnarok:*",
+    "move": "Ragnarok",
+    "input": "623+PP",
+    "status": "OK",
+    "computed": {
+      "st": "34",
+      "act": "18",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "26",
+      "act": "208(17)",
+      "rec": "0",
+      "hit": "KD",
+      "blk": "-5"
+    },
+    "deltas": {
+      "st": -8,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl05_04_init:86 timer0 {'LP': 16, 'HP': 16}",
+      "shl05_04_init:87 timer1 {'LP': 3, 'HP': 3}",
+      "shl05_04_slash:163 timer0 {'LP': 16, 'HP': 16}",
+      "shl05_04_wait:206 timer0 {'LP': 16, 'HP': 16}",
+      "shl05_04_attack:274 timer0 {'LP': 16, 'HP': 16}",
+      "ragnarok_start:2957 timer0 {'LP': 24, 'HP': 24}",
+      "ragnarok_dash:2975 timer0 {'LP': 1, 'HP': 1}",
+      "ragnarok_catch:3030 timer0 {'LP': 12, 'HP': 12}",
+      "ragnarok_up:3061 timer0 {'LP': 192, 'HP': 192}"
+    ]
+  }
+]

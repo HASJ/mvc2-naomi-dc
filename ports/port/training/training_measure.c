@@ -1,0 +1,843 @@
+/*
+ * training_measure.c  Part 5 headless frame-data measurement (--measure-movelist <jobs.txt> <out.txt>)
+ *
+ * Per character: boot canonical training once (P1 = character under test, P2 = Ryu, the reference defender), then for
+ * every job run a hit pass (dummy guard off) and, for blockable moves, a block pass, reading startup / active /
+ * recovery and the advantage from the Part 3 frame meter (frame_meter.c). The scripted dummy supplies P2's guard.
+ *
+ * Input:  MVC2MJOB 1   CHAR <hex> <name>  /  JOB <move_id> <sec> <input> <guard> <setup>
+ * Output: MVC2MRES 1   RES <char> <move_id> <status> <st> <act> <act_hits> <rec> <hit> <blk> <note>
+ * (tab separated; see tools/gen_movelists.py)
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "frame_meter.h"
+#include "naomi_host.h"
+#include "naomi_input.h"
+#include "patch_dll.h"
+#include "rd.h"
+#include "replay.h"
+#include "sdl_front.h"
+#include "training.h"
+#include "training_dummy.h"
+#include "training_measure.h"
+
+extern void sdl_audio_step_silent(void);
+
+#define TM_FIELD 112
+#define TM_PASS_FRAMES 300
+#define TM_ACCEPT_FRAMES 45
+#define TM_CHARGE_FRAMES 50
+
+/* Dreamcast home character select grid (src/ef05_card.c: ef05_home_grid_tbl). The three Abyss fighters are not on it. */
+static const int tm_grid[8][8] = {
+    { -1, 0x20, 0x1c, 0x38, 0x07, 0x2d, 0x36, -1 },
+    { -1, 0x23, 0x02, 0x15, 0x06, 0x39, 0x2e, -1 },
+    { 0x27, 0x1f, 0x00, 0x14, 0x16, 0x08, 0x2f, 0x2b },
+    { 0x21, 0x1e, 0x01, 0x13, 0x17, 0x09, 0x28, 0x35 },
+    { 0x25, 0x37, 0x04, 0x12, 0x0b, 0x0c, 0x29, 0x31 },
+    { 0x26, 0x03, 0x22, 0x10, 0x0f, 0x0e, 0x2c, 0x32 },
+    { -1, 0x24, 0x05, 0x11, 0x0a, 0x0d, 0x33, -1 },
+    { -1, 0x3a, 0x1d, 0x1b, 0x30, 0x2a, 0x34, -1 },
+};
+
+typedef struct TM_JOB {
+    int  char_id;
+    char move_id[TM_FIELD];
+    char sec[12];
+    char input[TM_FIELD];
+    char guard[12];
+    char setup[TM_FIELD];
+} TM_JOB;
+
+typedef struct TM_RESULT {
+    const char* status;
+    int  st, act, hits, rec;
+    char hit[16];
+    char blk[16];
+    char note[48];
+} TM_RESULT;
+
+/* ---- per-run state ---- */
+static const MVC2_TRAINING_API* g_api;
+static MVC2_TRAINING_SNAPSHOT   g_snap;
+static MVC2_TR_DUMMY_INFO       g_di;
+static FM_STATE                 g_fm;
+static int                      g_have_snap;
+static int                      g_p1_wn, g_p2_wn;
+static int                      g_boot_ok;
+static int                      g_trace; /* MVC2_MEASURE_TRACE=1: one stderr line per frame */
+
+typedef struct TM_TRACK {
+    int      p1_attacked;
+    int      p2_stun;
+    int      p2_block;
+    int      saw_air;
+    int      saw_down;
+    unsigned long long dm_mask;
+    int      atck_first;
+    int      chain_ok;   /* the attack number changed after the first one (a MP / MK came out) */
+    int      idle_run;
+} TM_TRACK;
+static TM_TRACK g_tr;
+
+static void tm_log_fail(const char* what, const char* why) {
+    host_log("MEASURE_MOVELIST FAIL %s: %s", what, why);
+    fprintf(stderr, "MEASURE_MOVELIST FAIL %s: %s\n", what, why);
+    fflush(stderr);
+}
+
+/* ---------------------------------------------------------------- stepping */
+
+static void tm_observe(void) {
+    const MVC2_TR_FIGHTER* p1;
+    const MVC2_TR_FIGHTER* p2;
+    const MVC2_TR_DUMMY_FIGHTER* d2;
+
+    g_have_snap = g_api->get_snapshot(&g_snap);
+    if (!g_have_snap) {
+        return;
+    }
+    g_p1_wn = g_snap.sides[0].point_work_no < 6 ? g_snap.sides[0].point_work_no : 0;
+    g_p2_wn = g_snap.sides[1].point_work_no < 6 ? g_snap.sides[1].point_work_no : 1;
+    fm_step(&g_fm, &g_snap);
+    memset(&g_di, 0, sizeof g_di);
+    g_api->get_dummy_info(&g_di);
+    p1 = &g_snap.fighters[g_p1_wn];
+    p2 = &g_snap.fighters[g_p2_wn];
+    d2 = &g_di.fighters[g_p2_wn];
+
+    if (p1->is_attacking) {
+        if (!g_tr.p1_attacked) {
+            g_tr.atck_first = p1->atck_no;
+        }
+        g_tr.p1_attacked = 1;
+        if (p1->atck_no != g_tr.atck_first) {
+            g_tr.chain_ok = 1;
+        }
+    }
+    if (p2->in_hitstun) {
+        g_tr.p2_stun = 1;
+        if (d2->dm_no < 64) {
+            g_tr.dm_mask |= 1ull << d2->dm_no;
+        }
+    }
+    if (p2->in_blockstun) {
+        g_tr.p2_block = 1;
+    }
+    if (g_tr.p2_stun) {
+        if (d2->pl_stance == 2) {
+            g_tr.saw_air = 1;
+        }
+        if (d2->down_timer > 0) {
+            g_tr.saw_down = 1;
+        }
+    }
+}
+
+static void tm_tick(uint32_t p1_bits) {
+    HOST_INPUT in;
+    memset(&in, 0, sizeof in);
+    in.player[0] = p1_bits;
+    training_tick();
+    training_dummy_tick();
+    training_dummy_apply_p2_input(&in);
+    host_set_input(&in);
+    naomi_run_frame();
+    sdl_audio_step_silent();
+    tm_observe();
+    if (g_trace && g_have_snap) {
+        const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
+        const FM_SLOT* sl = &g_fm.slots[g_p1_wn];
+        fprintf(stderr, "T in=%05x st=%d atk=%d box=%d hs=%d act=%d ano=%02x | mv=%d sa=%d hmd=%d su=%d\n", (unsigned)p1_bits,
+                p1->act_st, p1->is_attacking, p1->has_atck_box, p1->in_hitstop, p1->actionable, p1->atck_no, sl->in_move,
+                sl->saw_active, sl->has_move_data, sl->last_startup);
+    }
+}
+
+static uint32_t tm_dir_bits(int digit) {
+    int right = g_have_snap ? (g_snap.fighters[g_p1_wn].dir != 0) : 1;
+    uint32_t fwd = right ? JVS_RIGHT : JVS_LEFT;
+    uint32_t back = right ? JVS_LEFT : JVS_RIGHT;
+    switch (digit) {
+    case 1: return JVS_DOWN | back;
+    case 2: return JVS_DOWN;
+    case 3: return JVS_DOWN | fwd;
+    case 4: return back;
+    case 6: return fwd;
+    case 7: return JVS_UP | back;
+    case 8: return JVS_UP;
+    case 9: return JVS_UP | fwd;
+    default: return 0u;
+    }
+}
+
+static void tm_hold(int digit, uint32_t btn, int frames) {
+    int i;
+    for (i = 0; i < frames; i++) {
+        tm_tick(tm_dir_bits(digit) | btn);
+    }
+}
+
+/* ----------------------------------------------------------------- inputs */
+
+/* Parses "LP", "PP", "LP+HP", "any", "MP" ... into bits. *chain is set to 1 (MP) or 2 (MK): MvC2 has four attack buttons,
+   so a medium normal is the light button pressed again during the light normal. */
+static uint32_t tm_buttons(const char* s, int hyper, int* chain) {
+    uint32_t b = 0u;
+    *chain = 0;
+    while (*s) {
+        if (*s == '+') {
+            s++;
+        } else if (strncmp(s, "LP", 2) == 0) {
+            b |= JVS_B1;
+            s += 2;
+        } else if (strncmp(s, "HP", 2) == 0) {
+            b |= JVS_B2;
+            s += 2;
+        } else if (strncmp(s, "LK", 2) == 0) {
+            b |= JVS_B4;
+            s += 2;
+        } else if (strncmp(s, "HK", 2) == 0) {
+            b |= JVS_B5;
+            s += 2;
+        } else if (strncmp(s, "MP", 2) == 0) {
+            b |= JVS_B1;
+            *chain = 1;
+            s += 2;
+        } else if (strncmp(s, "MK", 2) == 0) {
+            b |= JVS_B4;
+            *chain = 2;
+            s += 2;
+        } else if (strncmp(s, "PP", 2) == 0) {
+            b |= JVS_B1 | JVS_B2;
+            s += 2;
+        } else if (strncmp(s, "KK", 2) == 0) {
+            b |= JVS_B4 | JVS_B5;
+            s += 2;
+        } else if (strncmp(s, "any", 3) == 0) {
+            b |= hyper ? (JVS_B1 | JVS_B2) : JVS_B1;
+            s += 3;
+        } else if (*s == 'P') {
+            b |= hyper ? (JVS_B1 | JVS_B2) : JVS_B1;
+            s++;
+        } else if (*s == 'K') {
+            b |= hyper ? (JVS_B4 | JVS_B5) : JVS_B4;
+            s++;
+        } else {
+            s++;
+        }
+    }
+    return b;
+}
+
+/* The second press of a MP / MK chain: press again until the attack number changes, starting once the light normal's
+   attack box is live (or 6 frames into it). */
+static void tm_chain_press(int digit, uint32_t btn) {
+    int i, since = 0;
+    for (i = 0; i < 40; i++) {
+        const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
+        if (g_tr.p1_attacked) {
+            since++;
+        }
+        if (p1->has_atck_box || since >= 6) {
+            break;
+        }
+        tm_tick(tm_dir_bits(digit));
+    }
+    for (i = 0; i < 24; i++) {
+        const MVC2_TR_FIGHTER* p1;
+        tm_hold(digit, btn, 2);
+        tm_tick(tm_dir_bits(digit));
+        p1 = &g_snap.fighters[g_p1_wn];
+        if (p1->is_attacking && p1->atck_no != g_tr.atck_first) {
+            break;
+        }
+    }
+}
+
+/* One token of an input spec: [charge]motion[+buttons], optional "air " / "j." prefix. Returns 0 if it is empty. */
+static int tm_run_token(const char* tok, int hyper, int charge_in_setup) {
+    char buf[TM_FIELD], digits[16];
+    const char* p;
+    int nd = 0, chain = 0, i;
+    uint32_t btn;
+
+    snprintf(buf, sizeof buf, "%s", tok);
+    p = buf;
+    while (*p == ' ') {
+        p++;
+    }
+    if (strncmp(p, "air ", 4) == 0) {
+        p += 4;
+    }
+    if (strncmp(p, "j.", 2) == 0) {
+        p += 2;
+    }
+    if (*p == '[' && p[1] && p[2] == ']') {
+        int cd = p[1] - '0';
+        if (!charge_in_setup) {
+            tm_hold(cd == 2 ? 1 : cd, 0, TM_CHARGE_FRAMES);
+        }
+        p += 3;
+    }
+    while (*p >= '1' && *p <= '9' && nd < (int)sizeof digits - 1) {
+        digits[nd++] = *p++;
+    }
+    digits[nd] = 0;
+    btn = tm_buttons(p, hyper, &chain);
+    if (nd == 0 && btn == 0u) {
+        return 0;
+    }
+    for (i = 0; i + 1 < nd; i++) {
+        tm_hold(digits[i] - '0', 0, 2);
+    }
+    if (nd > 0 && btn == 0u) {
+        tm_hold(digits[nd - 1] - '0', 0, 2);
+    } else {
+        int last = nd > 0 ? digits[nd - 1] - '0' : 5;
+        tm_hold(last, btn, chain ? 2 : 3);
+        if (chain) {
+            tm_chain_press(last, btn);
+        }
+    }
+    tm_tick(0u);
+    return 1;
+}
+
+static void tm_run_input(const char* input, int hyper, int charge_in_setup) {
+    char buf[TM_FIELD];
+    char* save = NULL;
+    char* tok;
+    snprintf(buf, sizeof buf, "%s", input);
+    for (tok = buf; tok != NULL; tok = save) {
+        char* comma = strchr(tok, ',');
+        if (comma != NULL) {
+            *comma = 0;
+            save = comma + 1;
+        } else {
+            save = NULL;
+        }
+        tm_run_token(tok, hyper, charge_in_setup);
+    }
+}
+
+/* ------------------------------------------------------------------ setup */
+
+static int tm_setup_has(const char* setup, const char* key) {
+    const char* p = strstr(setup, key);
+    return p != NULL && (p == setup || p[-1] == ',');
+}
+
+static int tm_setup_int(const char* setup, const char* key, int dflt) {
+    const char* p = strstr(setup, key);
+    if (p == NULL || (p != setup && p[-1] != ',')) {
+        return dflt;
+    }
+    return atoi(p + strlen(key));
+}
+
+static int tm_reset_and_setup(const TM_JOB* job, int far) {
+    const char* setup = job->setup;
+    int place = (far || tm_setup_has(setup, "mid")) ? MVC2_TRAINING_PLACE_CENTER : MVC2_TRAINING_PLACE_RIGHT;
+    int f, n;
+
+    g_api->request_reset(place, 0);
+    training_run_pending_reset();
+    memset(&g_tr, 0, sizeof g_tr);
+    for (f = 0; f < 10; f++) {
+        tm_tick(0u);
+    }
+    if (g_api->state() != MVC2_TRAINING_FIGHT || !g_have_snap) {
+        return 0;
+    }
+    n = tm_setup_int(setup, "gauge:", 0);
+    for (f = 0; n > 0 && f < 240 && g_snap.sides[0].gauge_level < n; f++) {
+        tm_tick(0u);
+    }
+    if (tm_setup_has(setup, "cs:")) {
+        int kind = 0, a = 0, b = 0;
+        const char* p = strstr(setup, "cs:");
+        if (sscanf(p, "cs:%d:%d:%d", &kind, &a, &b) >= 2) {
+            g_api->set_char_state(0, kind, a, b);
+            tm_tick(0u);
+            tm_tick(0u);
+        }
+    }
+    n = tm_setup_int(setup, "charge_back:", 0);
+    if (n > 0) {
+        tm_hold(4, 0, n);
+    }
+    n = tm_setup_int(setup, "charge_down:", 0);
+    if (n > 0) {
+        tm_hold(1, 0, n);
+    }
+    n = tm_setup_int(setup, "air:", 0);
+    if (n > 0) {
+        tm_hold(8, 0, 3);
+        tm_hold(5, 0, n > 3 ? n - 3 : 1);
+    } else {
+        n = tm_setup_int(setup, "air_fwd:", 0);
+        if (n > 0) {
+            tm_hold(9, 0, 3);
+            tm_hold(5, 0, n > 3 ? n - 3 : 1);
+        }
+    }
+    return 1;
+}
+
+/* ----------------------------------------------------------------- passes */
+
+typedef struct TM_PASS {
+    int started;      /* the frame meter recorded a move */
+    int p1_attacked;
+    int p2_stun, p2_block, saw_air, saw_down;
+    unsigned long long dm_mask;
+    int st, act, hits, rec;
+    int has_adv, adv;
+    int timed_out;
+    int chain_ok;
+} TM_PASS;
+
+static int tm_p2_neutral(void) {
+    const MVC2_TR_FIGHTER* p2 = &g_snap.fighters[g_p2_wn];
+    return !p2->in_hitstun && !p2->in_blockstun && !p2->in_hitstop && p2->actionable &&
+           g_di.fighters[g_p2_wn].down_timer == 0;
+}
+
+static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
+    int hyper = strcmp(job->sec, "HYPER") == 0;
+    int charge_in_setup = tm_setup_has(job->setup, "charge_back:") || tm_setup_has(job->setup, "charge_down:");
+    int f, calm = 0, since_input = 0;
+    const FM_SLOT* slot;
+
+    memset(out, 0, sizeof *out);
+    training_dummy_set_opt(TDUMMY_OPT_GUARD, guard);
+    training_dummy_reset_runtime(0);
+    if (!tm_reset_and_setup(job, far)) {
+        out->timed_out = 1;
+        return;
+    }
+    fm_init(&g_fm);
+    memset(&g_tr, 0, sizeof g_tr);
+    tm_run_input(job->input, hyper, charge_in_setup);
+
+    for (f = 0; f < TM_PASS_FRAMES && g_have_snap; f++) {
+        const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
+        slot = &g_fm.slots[g_p1_wn];
+        since_input++;
+        if (slot->has_move_data && !slot->in_move && p1->actionable && tm_p2_neutral()) {
+            break;
+        }
+        if (!g_tr.p1_attacked && since_input > TM_ACCEPT_FRAMES) {
+            break;
+        }
+        if (g_tr.p1_attacked && !slot->has_move_data && p1->actionable && !slot->in_move) {
+            if (++calm >= 20) {
+                break;
+            }
+        } else {
+            calm = 0;
+        }
+        tm_tick(0u);
+    }
+    out->timed_out = (f >= TM_PASS_FRAMES);
+    slot = &g_fm.slots[g_p1_wn];
+    out->started = slot->has_move_data;
+    out->st = slot->last_startup;
+    out->act = slot->last_active;
+    out->hits = slot->last_active_hits;
+    out->rec = slot->last_recovery;
+    out->p1_attacked = g_tr.p1_attacked;
+    out->p2_stun = g_tr.p2_stun;
+    out->p2_block = g_tr.p2_block;
+    out->saw_air = g_tr.saw_air;
+    out->saw_down = g_tr.saw_down;
+    out->dm_mask = g_tr.dm_mask;
+    out->chain_ok = g_tr.chain_ok;
+    out->has_adv = g_fm.has_advantage[0];
+    out->adv = g_fm.last_advantage[0];
+}
+
+static void tm_signed(char* dst, size_t n, int v) {
+    snprintf(dst, n, "%s%d", v >= 0 ? "+" : "", v);
+}
+
+/* dm_no classification of the hit pass, in the order of the plan */
+static const char* tm_reaction(const TM_PASS* p) {
+    unsigned long long m = p->dm_mask;
+#define DM(n) ((m >> (n)) & 1ull)
+    if (DM(21)) return "HKD";
+    if (DM(12)) return "Snap";
+    if (DM(3) || DM(16)) return "Dizzy";
+    if (DM(9)) return "Freeze";
+    if (DM(2) || DM(4) || DM(8) || DM(17) || DM(18) || p->saw_down) return "KD";
+    if (DM(1) || DM(7) || p->saw_air) return "Launch";
+#undef DM
+    return NULL;
+}
+
+static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
+    TM_PASS whiff, hit, blk;
+    const TM_PASS* src;
+    const char* tag;
+    int do_block, chain, use_whiff, any_started;
+
+    memset(res, 0, sizeof *res);
+    strcpy(res->hit, "-");
+    strcpy(res->blk, "-");
+    if (tm_setup_has(job->setup, "skip")) {
+        res->status = "SKIP";
+        return;
+    }
+    chain = strstr(job->input, "MP") != NULL || strstr(job->input, "MK") != NULL;
+
+    /* The frame meter drops the first active frame when the move connects (hitstop wins over the box check),
+       so startup, active, hits and recovery come from a pass where P2 is out of reach. */
+    tm_run_pass(job, TDUMMY_GUARD_OFF, 1, &whiff);
+    tm_run_pass(job, TDUMMY_GUARD_OFF, 0, &hit);
+    any_started = whiff.started || hit.started;
+    if (!any_started) {
+        if (!hit.p1_attacked && !whiff.p1_attacked) {
+            res->status = "NO_ATTACK";
+            snprintf(res->note, sizeof res->note, "input_not_accepted");
+        } else if (hit.timed_out || whiff.timed_out) {
+            res->status = "TIMEOUT";
+            snprintf(res->note, sizeof res->note, "timeout");
+        } else {
+            res->status = "NO_ATTACK";
+            snprintf(res->note, sizeof res->note, "no_hitbox");
+        }
+        return;
+    }
+    use_whiff = whiff.started && !whiff.p2_stun && (!chain || whiff.chain_ok);
+    src = use_whiff ? &whiff : &hit;
+    res->status = "OK";
+    res->st = src->st;
+    res->act = src->act;
+    res->hits = src->hits;
+    res->rec = src->rec;
+    if (!use_whiff) {
+        snprintf(res->note, sizeof res->note, "st_from_hit");
+    }
+    tag = hit.p2_stun ? tm_reaction(&hit) : NULL;
+    if (!hit.p2_stun) {
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%swhiffed", n ? "," : "");
+    } else if (tag != NULL) {
+        snprintf(res->hit, sizeof res->hit, "%s", tag);
+    } else if (hit.has_adv) {
+        tm_signed(res->hit, sizeof res->hit, hit.adv);
+    }
+    if (chain) {
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%schain", n ? "," : "");
+    }
+
+    do_block = strcmp(job->guard, "none") != 0;
+    if (do_block) {
+        int g = strcmp(job->guard, "stand") == 0   ? TDUMMY_GUARD_STAND
+                : strcmp(job->guard, "crouch") == 0 ? TDUMMY_GUARD_CROUCH
+                                                    : TDUMMY_GUARD_AUTO;
+        tm_run_pass(job, g, 0, &blk);
+        if (blk.p2_block && blk.has_adv) {
+            tm_signed(res->blk, sizeof res->blk, blk.adv);
+        } else if (blk.started && !blk.p2_block) {
+            size_t n = strlen(res->note);
+            snprintf(res->note + n, sizeof res->note - n, "%sunblocked", n ? "," : "");
+        }
+    }
+}
+
+/* -------------------------------------------------------------------- boot */
+
+static int tm_find_grid(int char_id, int* out_r, int* out_c) {
+    int r, c;
+    for (r = 0; r < 8; r++) {
+        for (c = 0; c < 8; c++) {
+            if (tm_grid[r][c] == char_id) {
+                *out_r = r;
+                *out_c = c;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static void tm_step_raw(uint32_t p1) {
+    HOST_INPUT in;
+    memset(&in, 0, sizeof in);
+    in.player[0] = p1;
+    host_set_input(&in);
+    naomi_run_frame();
+    sdl_audio_step_silent();
+}
+
+/* Boots canonical training and picks the two 3v3 teams with real inputs (same sequence as --dummy-check). */
+static int tm_boot(const int p1_team[3], const int p2_team[3]) {
+    const HOST_PROGRAM* prog;
+    MVC2_MATCH_INFO mi;
+    int f, side, slot;
+
+    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
+        tm_log_fail("boot", "canonical boot failed");
+        return 0;
+    }
+    prog = board_program();
+    if (prog == NULL || prog->match == NULL || prog->training == NULL) {
+        tm_log_fail("boot", "missing match or training API");
+        return 0;
+    }
+    g_api = prog->training;
+    rd_discard = 1;
+    training_clear_slots();
+    training_dummy_set_defaults();
+    training_dummy_reset_runtime(1);
+
+    for (f = 0; f < 400; f++) {
+        memset(&mi, 0, sizeof mi);
+        prog->match->get_info(&mi);
+        if (mi.in_select) {
+            break;
+        }
+        tm_step_raw(0u);
+    }
+    if (!mi.in_select) {
+        tm_log_fail("boot", "did not reach character select");
+        return 0;
+    }
+
+    for (side = 0; side < 2; side++) {
+        const int* team = side == 0 ? p1_team : p2_team;
+        for (slot = 0; slot < 3; slot++) {
+            int tr = 0, tc = 0, ready = 0, steps = 0, moves = 0;
+            uint8_t prev;
+            if (!tm_find_grid(team[slot], &tr, &tc)) {
+                tm_log_fail("boot", "unknown char id");
+                return 0;
+            }
+            prog->match->get_info(&mi);
+            prev = side == 0 ? mi.p1_char[slot] : mi.p2_char[slot];
+            for (f = 0; f < 600; f++) {
+                uint8_t cur;
+                tm_step_raw((f % 4 == 0) ? JVS_RIGHT : 0u);
+                prog->match->get_info(&mi);
+                cur = side == 0 ? mi.p1_char[slot] : mi.p2_char[slot];
+                if (cur != prev) {
+                    prev = cur;
+                    if (++moves >= 2) {
+                        ready = 1;
+                        break;
+                    }
+                }
+            }
+            if (!ready) {
+                tm_log_fail("boot", "cursor did not become responsive");
+                return 0;
+            }
+            while (steps++ < 40) {
+                int cr = 0, cc = 0;
+                uint8_t cur;
+                uint32_t move = 0u;
+                prog->match->get_info(&mi);
+                cur = side == 0 ? mi.p1_char[slot] : mi.p2_char[slot];
+                if ((int)cur == team[slot]) {
+                    break;
+                }
+                if (!tm_find_grid((int)cur, &cr, &cc)) {
+                    tm_log_fail("boot", "cursor landed on unmapped char");
+                    return 0;
+                }
+                if (cc != tc && tc >= 1 && tc <= 6) {
+                    move = cc < tc ? JVS_RIGHT : JVS_LEFT;
+                } else if (cr != tr) {
+                    move = cr < tr ? JVS_DOWN : JVS_UP;
+                } else if (cc != tc) {
+                    move = cc < tc ? JVS_RIGHT : JVS_LEFT;
+                }
+                tm_step_raw(move);
+                tm_step_raw(0u);
+            }
+            prog->match->get_info(&mi);
+            if ((int)(side == 0 ? mi.p1_char[slot] : mi.p2_char[slot]) != team[slot]) {
+                tm_log_fail("boot", "failed to reach target character");
+                return 0;
+            }
+            tm_step_raw(JVS_B1);
+            for (f = 0; f < 30; f++) {
+                tm_step_raw(0u);
+            }
+            tm_step_raw(JVS_B1);
+            for (f = 0; f < 24; f++) {
+                tm_step_raw(0u);
+            }
+        }
+    }
+    for (f = 0; f < 1200 && g_api->state() != MVC2_TRAINING_FIGHT; f++) {
+        tm_step_raw(0u);
+    }
+    if (g_api->state() != MVC2_TRAINING_FIGHT) {
+        tm_log_fail("boot", "did not reach MVC2_TRAINING_FIGHT");
+        return 0;
+    }
+    training_tick();
+
+    /* the native training option "auto gauge" keeps the super meter filled for the hyper jobs (no ABI change) */
+    {
+        unsigned char sb[256];
+        int slen = g_api->get_settings != NULL ? g_api->get_settings(sb, (int)sizeof sb) : 0;
+        if (slen >= 13) {
+            sb[1] |= 1u;
+            sb[slen - 2] = 1;
+            g_api->set_settings(sb, slen);
+        }
+    }
+    g_boot_ok = 1;
+    return 1;
+}
+
+/* ------------------------------------------------------------------- files */
+
+static int tm_parse_jobs(const char* path, TM_JOB** out_jobs, int* out_n) {
+    FILE* f = fopen(path, "rb");
+    char line[512];
+    TM_JOB* jobs = NULL;
+    int n = 0, cap = 0, cur = -1, first = 1;
+
+    if (f == NULL) {
+        return 0;
+    }
+    while (fgets(line, sizeof line, f) != NULL) {
+        char* fld[8];
+        int nf = 0;
+        char* p = line;
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
+            line[--len] = 0;
+        }
+        if (first) {
+            first = 0;
+            if (strcmp(line, "MVC2MJOB 1") != 0) {
+                fclose(f);
+                return 0;
+            }
+            continue;
+        }
+        fld[nf++] = p;
+        while (nf < 8 && (p = strchr(p, '\t')) != NULL) {
+            *p++ = 0;
+            fld[nf++] = p;
+        }
+        if (strcmp(fld[0], "CHAR") == 0 && nf >= 2) {
+            cur = (int)strtol(fld[1], NULL, 16);
+        } else if (strcmp(fld[0], "JOB") == 0 && nf >= 6 && cur >= 0) {
+            TM_JOB* j;
+            if (n == cap) {
+                cap = cap ? cap * 2 : 256;
+                jobs = (TM_JOB*)realloc(jobs, (size_t)cap * sizeof *jobs);
+                if (jobs == NULL) {
+                    fclose(f);
+                    return 0;
+                }
+            }
+            j = &jobs[n++];
+            memset(j, 0, sizeof *j);
+            j->char_id = cur;
+            snprintf(j->move_id, sizeof j->move_id, "%s", fld[1]);
+            snprintf(j->sec, sizeof j->sec, "%s", fld[2]);
+            snprintf(j->input, sizeof j->input, "%s", fld[3]);
+            snprintf(j->guard, sizeof j->guard, "%s", fld[4]);
+            snprintf(j->setup, sizeof j->setup, "%s", fld[5]);
+        }
+    }
+    fclose(f);
+    *out_jobs = jobs;
+    *out_n = n;
+    return 1;
+}
+
+static void tm_write_result(FILE* out, const TM_JOB* job, const TM_RESULT* r) {
+    char st[12] = "-", act[12] = "-", hits[12] = "-", rec[12] = "-";
+    if (strcmp(r->status, "OK") == 0) {
+        snprintf(st, sizeof st, "%d", r->st);
+        snprintf(act, sizeof act, "%d", r->act);
+        snprintf(hits, sizeof hits, "%d", r->hits);
+        snprintf(rec, sizeof rec, "%d", r->rec);
+    }
+    fprintf(out, "RES\t%02x\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", job->char_id, job->move_id, r->status, st, act,
+            hits, rec, r->hit, r->blk, r->note);
+    fflush(out);
+}
+
+int training_measure_run_cli(const char* jobs_path, const char* out_path) {
+    TM_JOB* jobs = NULL;
+    int n = 0, i, chars = 0, ok = 0, skip = 0, fail = 0;
+    FILE* out;
+
+    if (jobs_path == NULL || out_path == NULL || !tm_parse_jobs(jobs_path, &jobs, &n)) {
+        tm_log_fail("jobs", "cannot read the job manifest");
+        return 2;
+    }
+    out = fopen(out_path, "wb");
+    if (out == NULL) {
+        tm_log_fail("out", "cannot write the results file");
+        free(jobs);
+        return 2;
+    }
+    fputs("MVC2MRES 1\n", out);
+    training_dummy_set_persist(0);
+    g_trace = getenv("MVC2_MEASURE_TRACE") != NULL;
+
+    for (i = 0; i < n;) {
+        int cid = jobs[i].char_id, j = i, r, c;
+        int p1_team[3], p2_team[3] = { 0x00, 0x05, 0x27 };
+        int on_grid = tm_find_grid(cid, &r, &c);
+        while (j < n && jobs[j].char_id == cid) {
+            j++;
+        }
+        chars++;
+        g_boot_ok = 0;
+        if (on_grid) {
+            p1_team[0] = cid;
+            p1_team[1] = cid == 0x00 ? 0x05 : 0x00;
+            p1_team[2] = cid == 0x27 ? 0x06 : 0x27;
+            tm_boot(p1_team, p2_team);
+            host_log("MEASURE_MOVELIST boot char=%02x ok=%d", cid, g_boot_ok);
+            fprintf(stderr, "boot %02x ok=%d\n", cid, g_boot_ok);
+            fflush(stderr);
+        }
+        for (; i < j; i++) {
+            TM_RESULT res;
+            if (!on_grid || !g_boot_ok) {
+                memset(&res, 0, sizeof res);
+                res.status = "UNSELECTABLE";
+                strcpy(res.hit, "-");
+                strcpy(res.blk, "-");
+                snprintf(res.note, sizeof res.note, "%s", on_grid ? "boot_failed" : "not_on_grid");
+                fail++;
+            } else {
+                tm_measure_job(&jobs[i], &res);
+                host_log("MEASURE_MOVELIST job %02x %s %s", cid, jobs[i].move_id, res.status);
+                fprintf(stderr, "job %02x %s %s\n", cid, jobs[i].move_id, res.status);
+                fflush(stderr);
+                if (strcmp(res.status, "OK") == 0) {
+                    ok++;
+                } else if (strcmp(res.status, "SKIP") == 0) {
+                    skip++;
+                } else {
+                    fail++;
+                }
+            }
+            tm_write_result(out, &jobs[i], &res);
+        }
+    }
+    fclose(out);
+    free(jobs);
+    host_log("MEASURE_MOVELIST PASS chars=%d jobs=%d ok=%d skip=%d fail=%d", chars, n, ok, skip, fail);
+    fprintf(stderr, "MEASURE_MOVELIST PASS chars=%d jobs=%d ok=%d skip=%d fail=%d\n", chars, n, ok, skip, fail);
+    return 0;
+}

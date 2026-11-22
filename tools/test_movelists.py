@@ -23,6 +23,7 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 import gen_movelists as gm  # noqa: E402
+import measure_movelists as mm  # noqa: E402
 from move_editor import frame_data as fd, move_catalog as mc  # noqa: E402
 from move_editor.c_data import CGFrame, FrameBox  # noqa: E402
 
@@ -316,6 +317,115 @@ class InputNotationTests(unittest.TestCase):
         self.assertEqual(gm.setup_for("[4]6+P", False, False), "close,charge_back:50")
         self.assertEqual(gm.setup_for("[2]8+K", False, True), "close,charge_down:50,gauge:3")
         self.assertEqual(gm.setup_for("", True, False), "close,air:12")
+
+
+class AutoMergeTests(unittest.TestCase):
+    """gen_movelists merges <out_root>/tools/movelist_measured.txt on its own."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.out = Path(d.name)
+        (self.out / "tools").mkdir()
+        self.measured = self.out / "tools" / "movelist_measured.txt"
+
+    def rows(self):
+        text = (self.out / "ports/port/dist/movelists/char_00.ml").read_text(encoding="utf-8")
+        return {l.split("\t")[2]: l.split("\t") for l in text.splitlines() if l.startswith("MOVE")}
+
+    def write(self, *lines):
+        self.measured.write_text(gm.RES_MAGIC + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_file_in_out_root_is_merged(self):
+        self.write("RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-3\t-8\t")
+        self.assertEqual(gm.main(["--chars", "00", "--out-root", str(self.out)]), 0)
+        self.assertEqual(self.rows()["Stand MP"][9], "M")
+        self.assertTrue((self.out / "docs/movelists/mismatches.json").exists())
+
+    def test_no_measured_keeps_computed_values(self):
+        self.write("RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-3\t-8\t")
+        self.assertEqual(gm.main(["--chars", "00", "--out-root", str(self.out), "--no-measured"]), 0)
+        self.assertEqual(self.rows()["Stand MP"][9], "C")
+        self.assertFalse((self.out / "docs/movelists/mismatches.json").exists())
+
+    def test_dash_keeps_the_computed_value(self):
+        # hit and blk come back as "-" (no connect, no block): the computed numbers stay, the rest is measured
+        self.write("RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-\t-\twhiffed")
+        self.assertEqual(gm.main(["--chars", "00", "--out-root", str(self.out), "--no-measured"]), 0)
+        computed = self.rows()["Stand MP"]
+        self.assertEqual(gm.main(["--chars", "00", "--out-root", str(self.out)]), 0)
+        merged = self.rows()["Stand MP"]
+        self.assertEqual(merged[9], "M")
+        self.assertEqual(merged[4], "7")
+        self.assertEqual(merged[7:9], computed[7:9])
+
+
+class MeasureRunnerTests(unittest.TestCase):
+    JOBS = (
+        gm.JOB_MAGIC + "\n"
+        "CHAR\t00\tRyu\n"
+        "JOB\tnorm_5lp\tNORM\t5LP\tauto\tclose\n"
+        "JOB\tnorm_5mp\tNORM\t5MP\tauto\tclose\n"
+        "\n"
+        "CHAR\t05\tStrider\n"
+        "JOB\tnorm_5lp\tNORM\t5LP\tauto\tclose\n"
+    )
+
+    def test_parse_jobs_and_batch_text(self):
+        blocks = mm.parse_jobs(self.JOBS)
+        self.assertEqual(sorted(blocks), [0, 5])
+        self.assertEqual(len(blocks[0]), 3)
+        text = mm.batch_text(blocks, [5])
+        self.assertTrue(text.startswith(gm.JOB_MAGIC + "\n"))
+        self.assertIn("Strider", text)
+        self.assertNotIn("Ryu", text)
+
+    def test_parse_jobs_rejects_a_bad_header(self):
+        with self.assertRaises(ValueError):
+            mm.parse_jobs("nope\nCHAR\t00\tRyu\n")
+
+    def test_make_batches(self):
+        self.assertEqual(mm.make_batches([0, 1, 2, 3, 4], 2), [[0, 1], [2, 3], [4]])
+        self.assertEqual(mm.make_batches([0, 1], 0), [[0], [1]])
+        self.assertEqual(mm.make_batches([], 6), [])
+
+    def test_parse_merge_render_results(self):
+        a = gm.RES_MAGIC + "\nRES\t05\tnorm_5lp\tOK\t1\t1\t1\t1\t+0\t+0\t\nRES\t00\tnorm_5lp\tOK\t3\t2\t2\t7\t+4\t+3\t\n"
+        b = gm.RES_MAGIC + "\nRES\t00\tnorm_5lp\tNO_ATTACK\t-\t-\t-\t-\t-\t-\tno_hitbox\n"
+        old, new = mm.parse_results(a), mm.parse_results(b)
+        self.assertEqual(set(old), {(5, "norm_5lp"), (0, "norm_5lp")})
+        self.assertEqual(mm.parse_results("junk\nRES\t00\tx\n"), {})
+        merged = mm.merge_results(old, new)
+        self.assertIn("NO_ATTACK", merged[(0, "norm_5lp")])
+        self.assertIn("\t1\t1\t1\t1\t", merged[(5, "norm_5lp")])
+        lines = mm.render_results(merged).splitlines()
+        self.assertEqual(lines[0], gm.RES_MAGIC)
+        self.assertEqual([l.split("\t")[1] for l in lines[1:]], ["00", "05"])  # characters in order
+
+    def test_summarize(self):
+        rows = ["RES\t00\ta\tOK\t1", "RES\t00\tb\tOK\t1", "RES\t00\tc\tNO_ATTACK\t-", "bad"]
+        self.assertEqual(mm.summarize(rows), {"OK": 2, "NO_ATTACK": 1, "?": 1})
+
+    def test_measure_with_a_fake_runner(self):
+        with tempfile.TemporaryDirectory() as d:
+            dist = Path(d)
+            jobs = dist / "jobs.txt"
+            jobs.write_text(self.JOBS, encoding="utf-8")
+            seen = []
+
+            def runner(dist_, jobs_name, out_name, timeout):
+                seen.append((dist_ / jobs_name).read_text(encoding="utf-8"))
+                chars = [l.split("\t")[1] for l in seen[-1].splitlines() if l.startswith("CHAR")]
+                body = "".join(f"RES\t{c}\tnorm_5lp\tOK\t3\t2\t2\t7\t+4\t+3\t\n" for c in chars if c != "05")
+                (dist_ / out_name).write_text(gm.RES_MAGIC + "\n" + body, encoding="utf-8")
+                return 0, ""
+
+            rows, problems = mm.measure([0, 5, 9], dist, jobs, 1, 10, runner=runner)
+            self.assertEqual(list(rows), [(0, "norm_5lp")])
+            self.assertEqual(len(seen), 2)  # 09 has no jobs, so only 00 and 05 run
+            self.assertTrue(any("09" in p for p in problems))
+            self.assertTrue(any("05" in p and "no results" in p for p in problems))
+            self.assertEqual(sorted(p.name for p in dist.iterdir()), ["jobs.txt"])  # temp files removed
 
 
 if __name__ == "__main__":

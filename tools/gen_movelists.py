@@ -5,7 +5,11 @@ computed-versus-measured merge report.
     python tools/gen_movelists.py                      # all 59 characters
     python tools/gen_movelists.py --chars 00,05,1e     # a subset
     python tools/gen_movelists.py --merge-measured results.txt
+    python tools/gen_movelists.py --no-measured        # computed values only
     python tools/gen_movelists.py --check
+
+When tools/movelist_measured.txt exists (written by tools/measure_movelists.py) it is merged automatically, so a
+regeneration never drops the measured `[M]` rows; `--no-measured` skips it and `--merge-measured PATH` replaces it.
 
 Frame data is computed from each character's `PLXX_DAT.BIN` (`tools/move_editor/frame_data.py`); moves and their
 versions come from `move_catalog.py`; a curated page adds hand-written rows and properties through the optional
@@ -18,7 +22,8 @@ Outputs (under `--out-root`, the repository root by default):
     docs/movelists/char_XX_<slug>.txt        plain-text page
     docs/movelists/INDEX.md
     tools/movelist_measure_jobs.txt          jobs for the in-game measurement harness
-    docs/movelists/mismatches.{md,json}      only with --merge-measured
+    docs/movelists/mismatches.{md,json}      only when measured results are merged
+    tools/movelist_measured.txt              persisted measured results (read, never written, by this script)
 
 OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog already reads)::
 
@@ -53,6 +58,7 @@ from move_editor.constants import CHAR_BY_ID  # noqa: E402
 ML_MAGIC = "MVC2ML 1"
 JOB_MAGIC = "MVC2MJOB 1"
 RES_MAGIC = "MVC2MRES 1"
+MEASURED_NAME = "tools/movelist_measured.txt"
 ALL_CHARS = list(range(0x3B))
 SECTIONS = ("NORM", "CMD", "SPEC", "HYPER")
 SECTION_TITLES = {"NORM": "Normals", "CMD": "Command Normals", "SPEC": "Specials", "HYPER": "Hypers"}
@@ -518,6 +524,7 @@ class Outputs:
     ml_dir: Path
     docs_dir: Path
     jobs: Path
+    measured: Path
 
     @classmethod
     def under(cls, out_root: Path) -> "Outputs":
@@ -525,6 +532,7 @@ class Outputs:
             out_root / "ports" / "port" / "dist" / "movelists",
             out_root / "docs" / "movelists",
             out_root / "tools" / "movelist_measure_jobs.txt",
+            out_root / "tools" / "movelist_measured.txt",
         )
 
 
@@ -597,6 +605,9 @@ def merge_measured(pages: Sequence[CharPage], results: Sequence[Measured]) -> Li
         hits = _norm_num(res.act_hits)
         act_s = act if hits in ("-", act) else f"{act}({hits})"
         measured = {"st": _norm_num(res.st), "act": act_s, "rec": _norm_num(res.rec), "hit": _norm_num(res.hit), "blk": _norm_num(res.blk)}
+        for k in ("hit", "blk"):  # "-" means the advantage was not observed (whiff, unblockable): keep the computed value
+            if measured[k] == "-":
+                measured[k] = computed.get(k, "-")
         for k, v in measured.items():
             if len(v) > MAX_FIELD:
                 measured[k] = v[:MAX_FIELD]
@@ -744,6 +755,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--chars", help="comma-separated hex ids, e.g. 00,05,1e (default: all 59)")
     ap.add_argument("--disc", type=Path, help="folder with PLXX_DAT.BIN (default ports/build-dist/disc)")
     ap.add_argument("--merge-measured", type=Path, metavar="PATH", help="overlay measured results (MVC2MRES 1) and write the mismatch report")
+    ap.add_argument("--no-measured", action="store_true", help=f"do not auto-merge {MEASURED_NAME}")
     ap.add_argument("--check", action="store_true", help="verify the generated outputs; exit 0 when they pass")
     ap.add_argument("--out-root", type=Path, default=REPO_ROOT, help=argparse.SUPPRESS)
     ap.add_argument("--repo-root", type=Path, default=REPO_ROOT, help=argparse.SUPPRESS)
@@ -774,8 +786,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             pages.append(CharPage(cid, char_name(cid), notes=[f"generation failed: {exc}"]))
 
     mismatches: Optional[List[dict]] = None
-    if args.merge_measured:
-        mismatches = merge_measured(pages, parse_measured(args.merge_measured))
+    measured_path = args.merge_measured
+    if measured_path is None and not args.no_measured:
+        auto = outs.measured
+        if auto.exists():
+            measured_path = auto
+    if measured_path is not None:
+        mismatches = merge_measured(pages, parse_measured(measured_path))
 
     write_all(pages, outs, subset=bool(args.chars))
     if mismatches is not None:
