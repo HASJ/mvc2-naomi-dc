@@ -1196,6 +1196,7 @@ int main(int argc, char** argv) {
     }
     if (cli_get_opt("session-seal") == NULL && cli_get_opt("replay-seal") == NULL) {
         trsess_clean_stale_journals();     /* what a crashed session left behind; the seal runs beside a live one */
+        replay_clean_stale_journals();     /* and a crashed match recording */
     }
     if (cli_has_flag("training")) {
         const HOST_PROGRAM* prog = board_program();

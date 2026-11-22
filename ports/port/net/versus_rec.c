@@ -602,6 +602,49 @@ static void keep_resync_pair(const char* path, const char* journal) {
     host_log("VERSUS_REC resync: kept the changed replay and its journal as %s.*", name);
 }
 
+static int resync_fail(const char* why);
+
+/* the startup cleaning of journals a crash left: with no replay beside them they go, beside one they stay, and one that is
+   open (another instance recording) is left. Planted at the root and in the set's folder */
+static int check_stale_journals(const char* set_dir) {
+    const char* root = replay_store_root();
+    char name[8][700];
+    FILE* busy;
+    int i, ok;
+
+    snprintf(name[0], sizeof name[0], "%s/stale_a.journal", root);              /* goes */
+    snprintf(name[1], sizeof name[1], "%s/stale_b.journal", root);              /* stays: its replay is beside it */
+    snprintf(name[2], sizeof name[2], "%s/stale_b.mvc2r", root);
+    snprintf(name[3], sizeof name[3], "%s/stale_c.journal", set_dir);           /* goes */
+    snprintf(name[4], sizeof name[4], "%s/stale_d.journal", set_dir);           /* stays */
+    snprintf(name[5], sizeof name[5], "%s/stale_d.mvc2r", set_dir);
+    snprintf(name[6], sizeof name[6], "%s/stale_e.journal", set_dir);           /* stays: it is open */
+    snprintf(name[7], sizeof name[7], "%s/stale_f.txt", root);                  /* stays: not a journal */
+    for (i = 0; i < 8; i++) {
+        FILE* f = fopen(name[i], "wb");
+        if (f == NULL) {
+            return resync_fail("cannot plant the stale journals");
+        }
+        fputs("x", f);
+        fclose(f);
+    }
+    busy = fopen(name[6], "wb");
+    replay_clean_stale_journals();
+    if (busy != NULL) {
+        fclose(busy);
+    }
+    ok = !file_exists(name[0]) && file_exists(name[1]) && file_exists(name[2]) && !file_exists(name[3]) &&
+         file_exists(name[4]) && file_exists(name[5]) && (busy == NULL || file_exists(name[6])) && file_exists(name[7]);
+    if (ok) {
+        host_log("VERSUS_REC stale journals: the ones with no replay beside them are deleted, at the root and in a set; "
+                 "one beside its replay, one that is open and a file that is not a journal are left");
+    }
+    for (i = 0; i < 8; i++) {
+        remove(name[i]);
+    }
+    return ok ? 1 : resync_fail("the cleaning of stale journals deleted or kept the wrong ones");
+}
+
 static int resync_fail(const char* why) {
     host_log("VERSUS_REC FAIL (resync): %s", why);
     return 0;
@@ -891,6 +934,13 @@ static int run_check(void) {
     }
     if (!check_resync(path)) {
         return 1;
+    }
+    {
+        char set_dir[600];
+        dir_of(path[0], set_dir, sizeof set_dir);
+        if (!check_stale_journals(set_dir)) {
+            return 1;
+        }
     }
     for (m = 0; m < 3; m++) {
         remove(path[m]);
