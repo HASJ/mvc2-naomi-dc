@@ -106,6 +106,8 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "ai_range": "Show AI range detection boxes (range_box / range_box2) if defined on the current Hit Data.",
     "clone_shared": "When ON, editing a FrameBox or HitBox that is shared by multiple animations automatically clones it first so other moves are not accidentally modified.",
     "hb_slot": "Collision box slot on the current frame: atck_box (red), atck_box2 (orange/purple throw), body_box0..3 (blue hurtboxes), catch_box (green throw hurtbox), push_box (yellow).",
+    "hb_throw_prox": "atck_box2 is a signed 16-bit field. With bit 0x8000 set it is a throw range / proximity / counter box read by move code (src/hit.c:84,91 only tests atck_box2 > 0 for a second attack hitbox), so it never hurts anyone as a hitbox. It is drawn purple and dashed here, and it is not counted as an active frame in the timing.",
+    "timeline": "Animation timeline, one cell per frame, width = duration. Red = active attack hitbox, green = ATE recovery, orange = NG, dark red = ATK flag only. Cyan top bar = this frame has no hurtbox (invulnerable; same test as the movelist Invuln:). Yellow diamond = projectile/effect spawns here (type & 0x80). Purple bottom bar = atck_box2 throw/proximity box (0x8000, not a hitbox). Click to jump to a frame.",
     "hb_id": "Index into the character's HIT_BOX table (0 = none, 252..255 = pushboxes).",
     "hb_throw": "Bit 0x8000 on atck_box2: marks this box as a Throw Range Box instead of a normal secondary attack box.",
     "hb_body3": "Collision type bits (0x6000) on body_box3 (Type 4..7, used for special hurtbox flags like projectile invulnerability).",
@@ -127,6 +129,8 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "fr_zoom": "Sprite scale/palette parameter index (into spr_prm_XX).",
     "fr_prm": "Animation script parameter byte (movement/physics cue read by move code).",
     "fr_type": "Animation step type byte (e.g. triggers cg_type events in s_plXX.c).",
+    "fr_spawn": "Bit 0x80 of the type byte: the move's projectile / effect spawns on this frame (frame_data uses the first such frame as the projectile spawn tick; default tick 1). Toggling it edits the type value and shows as a yellow diamond on the timeline.",
+    "fr_flag1_jump": "Selects the Hit Data entry this frame's flag1 names. The engine copies flag1 into cg_flag1 when the frame starts and most characters' move code does atck_no = cg_flag1 (a later hit of a multi-hit move), but a few add a base offset. Enabled when flag1 is non-zero and that Hit Data entry exists; only the Hit Data panel changes, the current state stays.",
     "fr_flag2": "Secondary per-frame flag byte.",
     "fr_rival": "Rival/throw alignment index or extra 16-bit frame parameter.",
 

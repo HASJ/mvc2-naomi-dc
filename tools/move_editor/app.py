@@ -95,7 +95,7 @@ from .constants import (
     BACK_SPD_TBL,
     compute_move_physics,
 )
-from .frame_data import compute_sequence_timing
+from .frame_data import _body_free, compute_sequence_timing, invuln_label, invuln_spans
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
 from .pl_dat import PlDatArchive, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
 from .tooltip import FIELD_TOOLTIPS, attach_tooltip
@@ -134,6 +134,28 @@ BOX_SLOT_ORDER = [
     "catch_box",
     "push_box",
 ]
+
+# atck_box2 with bit 15 set is a throw / proximity / counter box, never an attack hitbox (src/hit.c:91).
+THROW_PROX_LABEL = "atck_box2 (THROW/PROX 0x8000, not a hitbox)"
+THROW_PROX_CANVAS_LABEL = "THROW/PROX 0x8000 (not a hitbox)"
+
+# Timeline marker colours
+TL_INVULN_COLOR = "#00e5ff"  # top bar: the frame has no hurtbox
+TL_SPAWN_COLOR = "#ffd60a"  # diamond: ftype & 0x80, a projectile / effect spawns here
+TL_THROW_COLOR = "#e040fb"  # bottom bar: atck_box2 & 0x8000 (throw / proximity box)
+
+FRAME_TYPE_SPAWN = 0x80  # CGFrame.ftype bit that spawns the move's projectile
+
+
+class _StateFramesView:
+    """Minimal stand-in for frame_data.PlDatCharData so invuln_spans() can run on the editor's in-memory state."""
+
+    def __init__(self, frames: List[CGFrame], frame_boxes: List[FrameBox]) -> None:
+        self._frames = frames
+        self.frame_boxes = frame_boxes
+
+    def frames(self, _group: int, _anim: int) -> List[CGFrame]:
+        return self._frames
 
 
 class ScrollableFrame(ttk.Frame):
@@ -316,11 +338,15 @@ class MoveEditorApp:
         self.var_fr_zoom = tk.IntVar(value=0)
         self.var_fr_prm = tk.IntVar(value=0)
         self.var_fr_type = tk.IntVar(value=0)
+        self.var_fr_spawn = tk.BooleanVar(value=False)  # mirrors bit 0x80 of var_fr_type
+        self.var_flag1_text = tk.StringVar(value="flag1 → atck")
         self.var_fr_flag2 = tk.IntVar(value=0)
         self.var_fr_rival = tk.IntVar(value=0)
 
         # Selected HitBox inspector
-        self.var_hb_slot = tk.StringVar(value="atck_box")
+        self.var_hb_slot = tk.StringVar(value="atck_box")  # slot key (BOX_SLOT_ORDER); the combobox shows var_hb_slot_disp
+        self.var_hb_slot_disp = tk.StringVar(value="atck_box")
+        self.var_hb_slot_note = tk.StringVar(value="")
         self.var_hb_id = tk.IntVar(value=0)
         self.var_hb_x = tk.IntVar(value=0)
         self.var_hb_w = tk.IntVar(value=0)
@@ -613,12 +639,21 @@ class MoveEditorApp:
         hb_frame = ttk.LabelFrame(parent, text="Hitbox Editor (Drag edges/corners on canvas or edit coordinates below)", padding=4)
         hb_frame.pack(fill="x", pady=3)
 
-        hb_r1 = ttk.Frame(hb_frame)
-        hb_r1.pack(fill="x")
-        ttk.Label(hb_r1, text="Slot:").pack(side="left")
-        self.cb_hb_slot = ttk.Combobox(hb_r1, textvariable=self.var_hb_slot, values=BOX_SLOT_ORDER, state="readonly", width=11)
+        hb_r0 = ttk.Frame(hb_frame)
+        hb_r0.pack(fill="x", pady=(0, 3))
+        lbl_slot = ttk.Label(hb_r0, text="Slot:")
+        lbl_slot.pack(side="left")
+        # The combobox lists display labels (atck_box2 is relabelled when its 0x8000 bit is set); var_hb_slot keeps the key.
+        self.cb_hb_slot = ttk.Combobox(hb_r0, textvariable=self.var_hb_slot_disp, values=BOX_SLOT_ORDER, state="readonly", width=40)
         self.cb_hb_slot.pack(side="left", padx=(2, 6))
         self.cb_hb_slot.bind("<<ComboboxSelected>>", self._on_hb_slot_selected)
+        attach_tooltip(self.cb_hb_slot, FIELD_TOOLTIPS["hb_slot"])
+        lbl_note = ttk.Label(hb_r0, textvariable=self.var_hb_slot_note, foreground="#a020c0", font=("Segoe UI", 8, "bold"))
+        lbl_note.pack(side="left")
+        attach_tooltip(lbl_note, FIELD_TOOLTIPS["hb_throw_prox"])
+
+        hb_r1 = ttk.Frame(hb_frame)
+        hb_r1.pack(fill="x")
 
         ttk.Button(hb_r1, text="Add Box", command=self._add_box_to_slot).pack(side="left", padx=2)
         ttk.Button(hb_r1, text="Remove Box", command=self._remove_box_from_slot).pack(side="left", padx=2)
@@ -692,9 +727,10 @@ class MoveEditorApp:
         ttk.Label(stat_row, textvariable=self.var_timing_summary, font=("Consolas", 9)).pack(side="right")
 
         # Visual Timeline Strip
-        self.timeline = tk.Canvas(anim_frame, height=22, bg="#22252c", highlightthickness=1, highlightbackground="#444")
+        self.timeline = tk.Canvas(anim_frame, height=26, bg="#22252c", highlightthickness=1, highlightbackground="#444")
         self.timeline.pack(fill="x", pady=(0, 3))
         self.timeline.bind("<Button-1>", self._on_timeline_click)
+        attach_tooltip(self.timeline, FIELD_TOOLTIPS["timeline"])
 
         # CG_FRAME field editor row
         fr_row1 = ttk.Frame(anim_frame)
@@ -728,6 +764,16 @@ class MoveEditorApp:
             sp = ttk.Spinbox(fr_row2, from_=lo, to=hi, textvariable=var, width=w, command=self._on_frame_fields_changed)
             sp.pack(side="left", padx=(2, 5))
             sp.bind("<Return>", lambda _e: self._on_frame_fields_changed())
+            if lbl == "type:":
+                self.chk_fr_spawn = ttk.Checkbutton(
+                    fr_row2, text="spawn 0x80", variable=self.var_fr_spawn, command=self._on_spawn_toggled
+                )
+                self.chk_fr_spawn.pack(side="left", padx=(0, 6))
+                attach_tooltip(self.chk_fr_spawn, FIELD_TOOLTIPS["fr_spawn"])
+
+        self.btn_flag1_jump = ttk.Button(fr_row2, textvariable=self.var_flag1_text, command=self._jump_to_flag1_atck, state="disabled")
+        self.btn_flag1_jump.pack(side="left", padx=(2, 6))
+        self._tip_flag1_jump = attach_tooltip(self.btn_flag1_jump, FIELD_TOOLTIPS["fr_flag1_jump"])
 
         ttk.Button(fr_row2, text="Duplicate Frame", command=self._duplicate_current_frame).pack(side="right", padx=2)
         ttk.Button(fr_row2, text="Delete Frame", command=self._delete_current_frame).pack(side="right", padx=2)
@@ -1610,13 +1656,38 @@ class MoveEditorApp:
             return
         boxes = self.char_data.frame_boxes if self.char_data else []
         t = compute_sequence_timing(frs, boxes, count_atk_flag=False)
+        inv = invuln_label(self._current_invuln_spans())
+        inv_txt = f" | {inv}" if inv else ""
         if t.startup is not None:
             act_str = f"{t.active}F ({t.active_hits}F hit)" if t.active_gaps > 0 else f"{t.active}F"
             self.var_timing_summary.set(
-                f"Startup: {t.startup}F | Active: {act_str} | Recovery: {t.recovery}F | Total: {t.total}F"
+                f"Startup: {t.startup}F | Active: {act_str} | Recovery: {t.recovery}F | Total: {t.total}F{inv_txt}"
             )
         else:
-            self.var_timing_summary.set(f"Non-attack / Neutral | Frames: {len(frs)} | Total: {t.total}F")
+            self.var_timing_summary.set(f"Non-attack / Neutral | Frames: {len(frs)} | Total: {t.total}F{inv_txt}")
+
+    def _current_state_is_effect(self) -> bool:
+        """True when the selected state is played by a projectile / effect object, not by the fighter."""
+        act = self.current_action
+        if act is None:
+            return False
+        if self.current_move:
+            for st in self.current_move.states:
+                if st.ref == (act.group, act.anim_idx):
+                    return st.effect
+        return act.group == 23  # Char_Effect
+
+    def _current_invuln_spans(self) -> List[Tuple[int, int]]:
+        """1-based inclusive tick spans of the current state with no hurtbox, via frame_data.invuln_spans.
+
+        Effect states (projectiles) are skipped: their empty hurtboxes are not invulnerability.
+        """
+        frs = self._current_frames()
+        act = self.current_action
+        if not frs or act is None or not self.char_data or self._current_state_is_effect():
+            return []
+        view = _StateFramesView(frs, self.char_data.frame_boxes)  # type: ignore[arg-type]
+        return invuln_spans(view, [(act.group, act.anim_idx, False)])  # type: ignore[arg-type]
 
     def _sync_frame_to_ui(self) -> None:
         frs = self._current_frames()
@@ -1648,10 +1719,12 @@ class MoveEditorApp:
             self.var_fr_zoom.set(fr.zoom)
             self.var_fr_prm.set(fr.prm if fr.prm < 128 else fr.prm - 256)
             self.var_fr_type.set(fr.ftype if fr.ftype < 128 else fr.ftype - 256)
+            self.var_fr_spawn.set(bool(fr.ftype & FRAME_TYPE_SPAWN))
             self.var_fr_flag2.set(fr.flag2)
             self.var_fr_rival.set(fr.rival)
         finally:
             self._suppress_callbacks = False
+        self._update_flag1_button(fr)
 
         # Auto-pick meaningful hitbox slot if current has 0
         fb = self._get_frame_box(fr.box)
@@ -1695,6 +1768,59 @@ class MoveEditorApp:
         self._sync_frame_to_ui()
         self._refresh_timeline()
         self._redraw_canvas()
+
+    def _on_spawn_toggled(self) -> None:
+        """The 'spawn 0x80' checkbox sets / clears bit 0x80 of the frame's type byte (var_fr_type is the signed view)."""
+        if self._suppress_callbacks:
+            return
+        cur = int(self.var_fr_type.get()) & 0xFF
+        new = (cur | FRAME_TYPE_SPAWN) if self.var_fr_spawn.get() else (cur & ~FRAME_TYPE_SPAWN & 0xFF)
+        self.var_fr_type.set(new if new < 128 else new - 256)
+        self._on_frame_fields_changed()
+
+    def _flag1_target_atck(self, fr: CGFrame) -> Optional[int]:
+        """The HIT_DATA entry a frame's flag1 selects, or None.
+
+        The engine copies flag1 into cg_flag1 when the frame starts (include/pl_data.h:109, CHAR_DATA) and each
+        character's move code reads it: most do `pl_w->atck_no = pl_w->cg_flag1; HIT_RESET(pl_w);` (a direct
+        atck_no, e.g. s_pl00.c:1630, s_pl0a.c:699, s_pl1e.c:1168); a few add a base (s_pl03.c:1650 +49,
+        s_pl15.c:1132 +0x33, s_pl20.c:1919 +73, s_pl07.c:1511 level*2+75). Here the direct reading is used.
+        """
+        if not self.char_data or not fr.flag1:
+            return None
+        n = fr.flag1
+        if 0 < n < len(self.char_data.hit_data) and not self.char_data.hit_data[n].is_empty():
+            return n
+        return None
+
+    def _update_flag1_button(self, fr: CGFrame) -> None:
+        if not hasattr(self, "btn_flag1_jump"):
+            return
+        n = self._flag1_target_atck(fr)
+        if n is None:
+            self.var_flag1_text.set("flag1 → atck")
+            self.btn_flag1_jump.configure(state="disabled")
+            self._tip_flag1_jump.set_text(FIELD_TOOLTIPS["fr_flag1_jump"])
+            return
+        known = {h.atck_no for h in self.current_move.hits} if self.current_move else set()
+        listed = not known or n in known
+        self.var_flag1_text.set(f"flag1 → atck 0x{n:02X}" + ("" if listed else " (?)"))
+        self.btn_flag1_jump.configure(state="normal")
+        tip = FIELD_TOOLTIPS["fr_flag1_jump"]
+        if not listed:
+            tip += " This atck_no is not listed for the selected move: its code may add a base offset, so check before editing."
+        self._tip_flag1_jump.set_text(tip)
+
+    def _jump_to_flag1_atck(self) -> None:
+        fr = self._current_frame()
+        if fr is None:
+            return
+        n = self._flag1_target_atck(fr)
+        if n is None:
+            return
+        # from_sync=True: only select the Hit Data entry; do not jump away from the state being edited.
+        self._select_atck_no(n, from_sync=True)
+        self.set_status(f"Selected Hit Data 0x{n:02X} ({n}) named by this frame's flag1.")
 
     def _duplicate_current_frame(self) -> None:
         if not self.current_seq:
@@ -1753,9 +1879,10 @@ class MoveEditorApp:
         if not frs:
             return
         w = max(200, self.timeline.winfo_width() or 600)
-        h = max(18, self.timeline.winfo_height() or 22)
+        h = max(18, self.timeline.winfo_height() or 26)
         durs = [self._frame_dur(fr) for fr in frs]
         total = max(1, sum(durs))
+        show_invuln = not self._current_state_is_effect()
         x = 0.0
         for idx, (fr, dur) in enumerate(zip(frs, durs)):
             bw = (dur / total) * w
@@ -1774,7 +1901,19 @@ class MoveEditorApp:
             lw = 2 if idx == self.current_frame_idx else 1
             self.timeline.create_rectangle(x, 1, x + bw, h - 1, fill=col, outline=outline, width=lw)
             if bw >= 16:
-                self.timeline.create_text(x + bw / 2, h / 2, text=f"{dur}", fill="#ffffff", font=("Consolas", 8))
+                self.timeline.create_text(x + bw / 2, h / 2 + 2, text=f"{dur}", fill="#ffffff", font=("Consolas", 8))
+            # No hurtbox (same test as frame_data.invuln_spans): cyan bar along the top.
+            if show_invuln and _body_free(fb):
+                self.timeline.create_rectangle(x + 1, 2, x + bw - 1, 6, fill=TL_INVULN_COLOR, outline="", tags=("invuln_bar",))
+            # atck_box2 with 0x8000 is a throw / proximity box, not an active hitbox: purple bar along the bottom.
+            if (fb.atck_box2 & 0x8000) and (fb.atck_box2 & BOX_MASK):
+                self.timeline.create_rectangle(x + 1, h - 6, x + bw - 1, h - 2, fill=TL_THROW_COLOR, outline="", tags=("throw_bar",))
+            # ftype & 0x80: the projectile / effect spawns on this frame: yellow diamond at its start.
+            if fr.ftype & FRAME_TYPE_SPAWN:
+                cx, cy = x + min(6.0, bw / 2.0), 10.0
+                self.timeline.create_polygon(
+                    cx, cy - 4, cx + 4, cy, cx, cy + 4, cx - 4, cy, fill=TL_SPAWN_COLOR, outline="#111111", tags=("spawn_marker",)
+                )
             x += bw
 
     def _on_timeline_click(self, event) -> None:
@@ -2053,16 +2192,19 @@ class MoveEditorApp:
                 atk_center = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
 
             base_col, _ = BOX_COLORS[slot]
-            if slot == "atck_box2" and (fb.atck_box2 & 0x8000):
-                base_col = "#e040fb"  # Purple for Throw Range Box
+            is_throw2 = slot == "atck_box2" and bool(fb.atck_box2 & 0x8000)
+            if is_throw2:
+                base_col = "#e040fb"  # Purple for Throw / Proximity box (never an attack hitbox)
             is_sel = (slot == self.selected_box_slot)
             width = 3 if is_sel else 2
             dash = () if is_sel else ((4, 3) if slot == "push_box" else ())
+            if is_throw2:
+                dash = (7, 3)  # dashed: visibly not a solid attack box
             self.canvas.create_rectangle(x0, y0, x1, y1, outline=base_col, width=width, dash=dash)
             self.canvas.create_text(
                 x0 + 3,
                 y0 + 2,
-                text=f"{slot}#{hb_idx}",
+                text=f"{slot}#{hb_idx} {THROW_PROX_CANVAS_LABEL}" if is_throw2 else f"{slot}#{hb_idx}",
                 anchor="nw",
                 fill=base_col,
                 font=("Consolas", 8, "bold" if is_sel else "normal"),
@@ -2304,9 +2446,21 @@ class MoveEditorApp:
     # ------------------------------------------------------------------
 
     def _on_hb_slot_selected(self, _evt=None) -> None:
+        idx = self.cb_hb_slot.current()
+        if 0 <= idx < len(BOX_SLOT_ORDER):  # the combobox shows display labels; map back to the slot key
+            self.var_hb_slot.set(BOX_SLOT_ORDER[idx])
         self.selected_box_slot = self.var_hb_slot.get()
         self._sync_hitbox_fields_to_ui()
         self._redraw_canvas()
+
+    def _refresh_hb_slot_selector(self, fb: FrameBox) -> None:
+        """Relabel the slot selector: atck_box2 with bit 0x8000 is a throw / proximity box, not a hitbox."""
+        is_throw2 = bool(fb.atck_box2 & 0x8000)
+        labels = [THROW_PROX_LABEL if (s == "atck_box2" and is_throw2) else s for s in BOX_SLOT_ORDER]
+        self.cb_hb_slot.configure(values=labels)
+        slot = self.var_hb_slot.get()
+        self.var_hb_slot_disp.set(labels[BOX_SLOT_ORDER.index(slot)] if slot in BOX_SLOT_ORDER else slot)
+        self.var_hb_slot_note.set("Throw/proximity box: bit 0x8000 makes the engine ignore it as an attack hitbox." if is_throw2 else "")
 
     def _on_push_stance_changed(self, _evt=None) -> None:
         self.selected_push_stance = max(0, min(3, int(self.var_hb_push_stance.get().split(":")[0])))
@@ -2321,6 +2475,7 @@ class MoveEditorApp:
             return
         fb = self._get_frame_box(fr.box)
         hb_idx, hb = self._resolve_box_for_slot(fb, self.selected_box_slot)
+        self._refresh_hb_slot_selector(fb)
         self._suppress_callbacks = True
         try:
             self.var_hb_id.set(hb_idx)

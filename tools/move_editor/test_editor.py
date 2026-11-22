@@ -389,6 +389,87 @@ class MoveEditorVerificationTests(unittest.TestCase):
         finally:
             tk_root.destroy()
 
+    def test_11_invuln_on_timeline_and_summary(self) -> None:
+        """Ryu Shoryuken has hurtbox-free frames: cyan timeline bars and `Invuln:` in the timing summary."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)  # Ryu
+            sh = app.char_catalog.move_by_key("sp_shouryu")  # type: ignore[union-attr]
+            self.assertIsNotNone(sh)
+            app.cb_move.current(app.char_catalog.moves.index(sh) + 1)  # type: ignore[union-attr]
+            app._on_move_selected()
+            self.assertEqual((app.current_action.group, app.current_action.anim_idx), (21, 2))  # type: ignore[union-attr]
+            self.assertIn("Invuln:1-13F", app.var_timing_summary.get())
+            self.assertEqual(app._current_invuln_spans()[0], (1, 13))
+            app._refresh_timeline()
+            self.assertGreater(len(app.timeline.find_withtag("invuln_bar")), 0)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_12_throw_prox_box_is_labelled_and_not_active(self) -> None:
+        """Strider 21:0 (atck_box2 = 0x8070) is a throw/proximity box: labelled as such, not an active hitbox."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x05, prompt_dirty=False)  # Strider Hiryu
+            app._jump_to_state(21, 0, sync_hit=False)
+            app.current_frame_idx = 0
+            app.current_tick_in_frame = 0
+            app._sync_frame_to_ui()
+            app._refresh_timeline()
+            app.var_hb_slot.set("atck_box2")
+            app._sync_hitbox_fields_to_ui()
+            self.assertIn("THROW/PROX", app.var_hb_slot_disp.get())
+            self.assertIn("not a hitbox", app.var_hb_slot_disp.get())
+            self.assertIn("THROW/PROX", " ".join(app.cb_hb_slot.cget("values")))
+            self.assertTrue(app.var_hb_slot_note.get())
+            self.assertGreater(len(app.timeline.find_withtag("throw_bar")), 0)
+            fr = app._current_frame()
+            self.assertFalse(app._has_attack_hitbox(app._get_frame_box(fr.box)))  # type: ignore[union-attr]
+            fills = {app.timeline.itemcget(i, "fill") for i in app.timeline.find_all() if app.timeline.type(i) == "rectangle"}
+            self.assertNotIn("#d9383a", fills)  # no frame is drawn as an active (red) hitbox
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_13_spawn_checkbox_toggles_bit_0x80_and_undoes(self) -> None:
+        """The spawn checkbox sets/clears ftype bit 0x80, stays in sync with the type spinbox, and undo restores it."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            app._jump_to_state(21, 2, sync_hit=False)
+            fr = app._current_frame()
+            orig = fr.ftype  # type: ignore[union-attr]
+            self.assertFalse(app.var_fr_spawn.get() and not (orig & 0x80))
+            want_on = not (orig & 0x80)
+            app.var_fr_spawn.set(want_on)
+            app._on_spawn_toggled()
+            fr = app._current_frame()
+            self.assertEqual(bool(fr.ftype & 0x80), want_on)  # type: ignore[union-attr]
+            self.assertEqual(int(app.var_fr_type.get()) & 0xFF, fr.ftype)  # type: ignore[union-attr]
+            self.assertEqual(fr.ftype & 0x7F, orig & 0x7F)  # type: ignore[union-attr]
+            self.assertTrue(app.dirty_data)
+            app._refresh_timeline()
+            expected = sum(1 for f in app._current_frames() if f.ftype & 0x80)
+            self.assertEqual(len(app.timeline.find_withtag("spawn_marker")), expected)
+            # type spinbox -> checkbox sync
+            app.var_fr_type.set(0)
+            app._on_frame_fields_changed()
+            self.assertFalse(app.var_fr_spawn.get())
+            app.undo()
+            app.undo()
+            self.assertEqual(app._current_frame().ftype, orig)  # type: ignore[union-attr]
+            self.assertEqual(app.var_fr_spawn.get(), bool(orig & 0x80))
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
