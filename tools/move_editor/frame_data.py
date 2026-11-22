@@ -1499,6 +1499,10 @@ _FUNC_ALIASES = {
 _PLAIN_GROUP = {("stand", 0): 7, ("stand", 1): 8, ("crouch", 0): 9, ("crouch", 1): 10, ("jump", 0): 11, ("jump", 1): 12}
 # Functions that pick the state themselves instead of through a `switch( nml_no )`: `nml_atck`, `jump_atck`
 _DISPATCH_FUNCS = ("nml_atck", "jump_atck")
+# A branch that does not name a strength is taken by the first press of the light (`nml_no` 0) and of the heavy button (2).
+# The medium (1) only comes out as the second press of a chain from a light that hit (`pl_nml_atck_ck`: `chain_tbl` gives
+# the next `nml_no`), so a branch the stick already takes on the first press has no medium of its own.
+_DIRECT_CASES = {0, 2}
 _IF_RE = re.compile(r"\bif\s*\(")
 _ELSE_RE = re.compile(r"\s*else\b(?!\s*if\b)\s*")
 
@@ -1699,7 +1703,7 @@ def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal
                 cases, lpk, lstance = _constraints(leaf.conds, fn.text)
                 if not keys or _copied_power(leaf) or lpk not in (None, pk) or lstance not in (None, stance):
                     continue
-                for case in sorted(cases if cases is not None else {0, 1, 2}):
+                for case in sorted(cases if cases is not None else _DIRECT_CASES):
                     got = _pick(leaf.scope, "", fgrp, case, src.defs)
                     if (got.group, got.anim) != (fgrp, case):
                         add(fname, case, stance, pk, keys, got, "", leaf_height(leaf), diagonal=True)
@@ -1717,7 +1721,7 @@ def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal
                 stance = "jump"
             if not keys or _copied_power(leaf) or pk is None or stance is None:
                 continue  # the button or the stance it is for is not in the conditions
-            for case in sorted(cases if cases is not None else {0, 1, 2}):
+            for case in sorted(cases if cases is not None else _DIRECT_CASES):
                 natural = (_PLAIN_GROUP[(stance, pk)], case)
                 got = _pick(leaf.scope, "", natural[0], case, src.defs)
                 if got.atck_no is None and got.atck_sym:  # `atck_no = atck_no[no]`: a table of the function

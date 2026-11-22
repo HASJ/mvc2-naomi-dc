@@ -28,13 +28,10 @@ MOVE	NORM	Jump MK	j.MK	-	-	-	-	-	-	Overhead
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
 MOVE	CMD	Back LK (overhead)	4+LK	23	9	12	-2	-7	M	Overhead
 MOVE	CMD	Jump Diagonal Kick	j.1/3LK	13	13	0	+1	-4	M	Overhead
-MOVE	CMD	Jump Diagonal Kick	j.1/3MK	13	16	-	-	-	C	Overhead
 MOVE	CMD	Jump Diagonal Kick	j.1/3HK	13	13	0	+1	-4	M	Overhead
 MOVE	CMD	Jump Down Kick	j.2LK	9	11	0	-2	-7	M	Overhead
-MOVE	CMD	Jump Down Kick	j.2MK	9	16	-	-	-	C	Overhead
 MOVE	CMD	Jump Down Kick	j.2HK	9	11	0	-2	-7	M	Overhead
 MOVE	CMD	Jump Forward Kick	j.6LK	13	12	16	+2	-3	M	Overhead,AirFin
-MOVE	CMD	Jump Forward Kick	j.6MK	13	12	-	-	-	C	Overhead,AirFin
 MOVE	CMD	Jump Forward Kick	j.6HK	13	12	16	+2	-3	M	Overhead,AirFin
 MOVE	SPEC	Coffin Dance (L)	22+any	-	-	71	-	-	M	
 MOVE	SPEC	Coffin Dance (H)	22+any	-	-	71	-	-	M	

@@ -166,13 +166,10 @@ JOB	norm_jmk	NORM	j.MK	none	skip
 JOB	norm_jhk	NORM	j.HK	none	skip
 JOB	cmd_4_lk	CMD	4+LK	stand	close
 JOB	cmd_j_1_3lk	CMD	j.1LK	stand	close,air:12
-JOB	cmd_j_1_3mk	CMD	j.1MK	stand	close,air:12
 JOB	cmd_j_1_3hk	CMD	j.1HK	stand	close,air:12
 JOB	cmd_j_2lk	CMD	j.2LK	stand	close,air:12
-JOB	cmd_j_2mk	CMD	j.2MK	stand	close,air:12
 JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
 JOB	cmd_j_6lk	CMD	j.6LK	stand	close,air:12
-JOB	cmd_j_6mk	CMD	j.6MK	stand	close,air:12
 JOB	cmd_j_6hk	CMD	j.6HK	stand	close,air:12
 JOB	sp_coffin:L	SPEC	22+LP	none	close,non_attack
 JOB	sp_coffin:H	SPEC	22+HP	none	close,non_attack
