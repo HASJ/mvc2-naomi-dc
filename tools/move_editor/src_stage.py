@@ -150,14 +150,10 @@ class SrcStage:
     def unison_entries(self) -> Dict[int, Tuple[str, Optional[int]]]:
         """{entry: (move, atck_level)} of `plXX_sp_unison`: one entry per slot, or entries 2.. for a third slot that
         picks among several hypers (Silver Samurai)."""
-        path = self.mirror / "src" / f"s_pl{self.char_id:02x}.c"
-        if not path.exists():
-            return {}
-        body = fd._c_function_body(path.read_text(encoding="latin-1"), f"pl{self.char_id:02x}_sp_unison") or ""
-        return fd._personal_moves(body, self.char_id)
+        return fd.unison_entries(self.mirror, self.char_id)
 
     def type_names(self) -> List[str]:
-        return fd._assist_types(self.mirror)[1]
+        return fd.assist_type_names(self.mirror)
 
     # -- Save -----------------------------------------------------------
 

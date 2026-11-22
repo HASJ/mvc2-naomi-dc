@@ -3361,7 +3361,7 @@ class MoveEditorApp:
         return bool(messagebox.askyesno(title, msg))
 
     def _sp_label(self, macro: str) -> str:
-        name = _fd._move_names(self.repo_root, self.char_id).get(macro) or _mc.humanize(macro)
+        name = _fd.move_names(self.repo_root, self.char_id).get(macro) or _mc.humanize(macro)
         return f"{name} ({macro})"
 
     @staticmethod
@@ -3372,7 +3372,7 @@ class MoveEditorApp:
     def _sp_choices(self, *current: str) -> List[str]:
         """Every move of the character a slot can name, as "Name (plXX_sp_macro)", plus the ones it holds now."""
         prefix = f"pl{self.char_id:02x}_sp_"
-        macros = {m for m in _fd._move_names(self.repo_root, self.char_id) if m.startswith(prefix)}
+        macros = {m for m in _fd.move_names(self.repo_root, self.char_id) if m.startswith(prefix)}
         macros.update(m for m in current if m)
         return sorted((self._sp_label(m) for m in macros), key=str.lower)
 
