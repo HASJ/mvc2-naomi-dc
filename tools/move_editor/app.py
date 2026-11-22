@@ -1416,7 +1416,7 @@ class MoveEditorApp:
         self._acts_meta = acts_meta
         self._overrides_saved = _mc.load_overrides(char_id)
         self.overrides = copy.deepcopy(self._overrides_saved)
-        self.char_catalog = build_catalog(self.repo_root, char_id, acts_meta)
+        self.char_catalog = build_catalog(self.repo_root, char_id, acts_meta, overrides=self.overrides)
         dat_path = self.repo_root / "ports" / "build-dist" / "disc" / f"PL{char_id:02X}_DAT.BIN"
         self.pl_archive = PlDatArchive(dat_path) if dat_path.exists() else None
         self.sprite_cache.clear()
@@ -1432,7 +1432,7 @@ class MoveEditorApp:
         self.current_editor_move = None
         self.current_version_key = "*"
         self.no_active_hit_data = False
-        self.editor_moves = build_editor_moves(self.repo_root, char_id, self.char_data, self.char_catalog, self.bounce_rules)
+        self.editor_moves = build_editor_moves(self.repo_root, char_id, self.char_data, self.char_catalog, self.bounce_rules, overrides=self.overrides)
         if self.src_stage is not None:
             self.src_stage.close()
         self.src_stage = SrcStage(self.repo_root, char_id)
@@ -3805,9 +3805,10 @@ class MoveEditorApp:
         old = self.current_editor_move
         key = (old.category, old.move_id, old.input) if old is not None else None
         mv_key = self.current_move.key if self.current_move is not None else None
-        with _oe.using_overrides(self.char_id, self.overrides):
-            self.char_catalog = build_catalog(self.repo_root, self.char_id, self._acts_meta)
-            self.editor_moves = build_editor_moves(self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules)
+        self.char_catalog = build_catalog(self.repo_root, self.char_id, self._acts_meta, overrides=self.overrides)
+        self.editor_moves = build_editor_moves(
+            self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules, overrides=self.overrides
+        )
         self.current_editor_move = next((m for m in self.editor_moves if (m.category, m.move_id, m.input) == key), None) if key else None
         self.current_move = self.char_catalog.move_by_key(mv_key) if mv_key else None
         self._refresh_move_dropdown()
@@ -3874,7 +3875,9 @@ class MoveEditorApp:
         """Read the movelist entries again (an assist's label and properties come from the source just written)."""
         old = self.current_editor_move
         key = (old.category, old.move_id, old.input) if old is not None else None
-        self.editor_moves = build_editor_moves(self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules)
+        self.editor_moves = build_editor_moves(
+            self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules, overrides=self.overrides
+        )
         self.current_editor_move = next((m for m in self.editor_moves if (m.category, m.move_id, m.input) == key), None) if key else None
         self._refresh_move_dropdown()
 
@@ -4291,7 +4294,9 @@ class MoveEditorApp:
         # Render it BEFORE patching PLXX_DAT.BIN: a measured value stays on a row only while the row's computed values
         # equal those of the installed data, and the patched file would make every edited row look unchanged.
         try:
-            self._test_ml_backup = _ed.write_temp_ml(self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules)
+            self._test_ml_backup = _ed.write_temp_ml(
+                self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules, overrides=self.overrides
+            )
         except Exception as exc:  # the test game still runs with the edited PLXX_DAT.BIN
             self._test_ml_backup = None
             self.set_status(f"Test in Game: the movelist page was not updated ({type(exc).__name__}: {exc}).")

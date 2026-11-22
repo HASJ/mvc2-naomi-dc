@@ -8,8 +8,8 @@ This module hides the mapping from the editor:
     over = move_catalog.load_overrides(cid)             # the editor's working copy (a plain dict)
     fields = describe(em, over)                         # {field: FieldState}: what the panel shows
     set_field(em, over, "name", "Hadoken")              # writes the right place in `over`, drops what became empty
-    with using_overrides(cid, over):                    # builds the catalog and the moves as Save would write them
-        moves = editor_data.build_editor_moves(...)
+    cat = build_catalog(root, cid, acts, overrides=over)           # the catalog and the moves as Save would write them
+    moves = editor_data.build_editor_moves(root, cid, cd, cat, overrides=over)
     move_catalog.save_overrides(cid, over)              # on Save
 
 `em` is an `editor_data.EditorMove`. A field a kind of move has no place for is disabled in `describe` (and
@@ -18,10 +18,9 @@ This module hides the mapping from the editor:
 
 from __future__ import annotations
 
-import contextlib
 import re
 from dataclasses import dataclass
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from . import editor_data as _ed
 from . import move_catalog as _mc
@@ -44,33 +43,6 @@ class FieldState:
     enabled: bool
     value: object = ""  # str for a text field, bool for a flag
     note: str = ""  # where the value is stored when enabled, why it cannot be edited when not
-
-
-# ---------------------------------------------------------------------------
-# The working copy
-# ---------------------------------------------------------------------------
-
-
-@contextlib.contextmanager
-def using_overrides(char_id: int, over: dict) -> Iterator[None]:
-    """Makes `move_catalog.load_overrides(char_id)` return `over` (a copy) while the block runs.
-
-    `build_catalog` and `gen_movelists.build_page` read the file on disk; inside this block they read the editor's
-    working copy instead, so the catalog and the moves built there are what Save would write. Single-threaded use
-    only (it replaces a module attribute)."""
-    import copy
-
-    real = _mc.load_overrides
-    snapshot = copy.deepcopy(over)
-
-    def patched(cid: int) -> dict:
-        return copy.deepcopy(snapshot) if cid == char_id else real(cid)
-
-    _mc.load_overrides = patched  # type: ignore[assignment]
-    try:
-        yield
-    finally:
-        _mc.load_overrides = real  # type: ignore[assignment]
 
 
 # ---------------------------------------------------------------------------

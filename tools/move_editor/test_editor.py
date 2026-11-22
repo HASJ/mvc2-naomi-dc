@@ -1090,6 +1090,37 @@ class MoveEditorVerificationTests(unittest.TestCase):
                 dat_path.write_bytes(orig_bin)
             tk_root.destroy()
 
+    def test_34_test_in_game_page_shows_an_unsaved_rename_and_leaves_the_file_alone(self) -> None:
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        dat_path = self.disc / "PL00_DAT.BIN"
+        if not dat_path.exists():
+            self.skipTest("PL00_DAT.BIN is not installed")
+        orig_bin = dat_path.read_bytes()
+        ov_file = move_catalog.override_path(0x00)
+        ov_bytes = ov_file.read_bytes()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            pick_move(app, category="Specials", catalog_key="sp_hadou", vkey="LP")
+            app.ov_vars["name"].set("Unsaved Fireball")
+            app._override_field_edited("name")
+            self.assertTrue(app._overrides_dirty())
+            with tempfile.TemporaryDirectory() as td:
+                with mock.patch.object(_ed, "dist_movelist_dir", lambda root: Path(td)):
+                    patched, err = app._prepare_temp_test_patch(include_src_c=False)
+                    self.assertIsNone(err)
+                    page = (Path(td) / "char_00.ml").read_text(encoding="utf-8")
+                    self.assertIn("Unsaved Fireball", page)
+                    self.assertTrue(app._restore_temp_test_patch())
+            self.assertEqual(ov_file.read_bytes(), ov_bytes)  # nothing was written to move_overrides/
+            self.assertEqual(dat_path.read_bytes(), orig_bin)
+            app.stop_play()
+        finally:
+            if dat_path.read_bytes() != orig_bin:
+                dat_path.write_bytes(orig_bin)
+            tk_root.destroy()
+
     def test_31_test_in_game_launches_the_dreamcast_exe(self) -> None:
         tk_root = tk.Tk()
         tk_root.withdraw()
@@ -1229,9 +1260,8 @@ def _moves_for(repo: Path, cid: int, over: dict) -> list:
         (a.group, a.anim_idx, a.seq_name, cd.sequences[a.seq_name].comment if a.seq_name in cd.sequences else "")
         for a in cd.actions
     ]
-    with oe.using_overrides(cid, over):
-        cat = move_catalog.build_catalog(repo, cid, acts)
-        return _ed.build_editor_moves(repo, cid, cd, cat, _ed.bounce_rules(repo))
+    cat = move_catalog.build_catalog(repo, cid, acts, overrides=over)
+    return _ed.build_editor_moves(repo, cid, cd, cat, _ed.bounce_rules(repo), overrides=over)
 
 
 class OverrideEditTests(unittest.TestCase):
@@ -1333,18 +1363,13 @@ class OverrideEditTests(unittest.TestCase):
         wd = next(x for x in over5["moves"]["sp_kabe"]["followups"] if x["id"] == "wall_dash")
         self.assertNotIn("properties", wd)
 
-    def test_traits_and_using_overrides_restores_the_loader(self) -> None:
+    def test_traits(self) -> None:
         over: dict = {}
         self.assertTrue(oe.set_traits(over, "Fast\n\n  Weak to grabs \n"))
         self.assertEqual(over["traits"], ["Fast", "Weak to grabs"])
         self.assertFalse(oe.set_traits(over, "Fast\nWeak to grabs"))
         self.assertTrue(oe.set_traits(over, ""))
         self.assertEqual(over, {})
-        real = move_catalog.load_overrides
-        with oe.using_overrides(0x00, {"traits": ["x"]}):
-            self.assertEqual(move_catalog.load_overrides(0x00), {"traits": ["x"]})
-            self.assertEqual(move_catalog.load_overrides(0x01), real(0x01))
-        self.assertIs(move_catalog.load_overrides, real)
 
 
 class _FakeRow:
