@@ -66,8 +66,14 @@
     },
     "sp_ashura_f": {
       "name": "Ashura Senkuu F",
-      "versions_display": ["LP", "LK"],
-      "version_labels": {"LP": "PP", "LK": "KK"},
+      "versions_display": [
+        "LP",
+        "LK"
+      ],
+      "version_labels": {
+        "LP": "PP",
+        "LK": "KK"
+      },
       "measure": {
         "LP": {
           "input": "623+PP",

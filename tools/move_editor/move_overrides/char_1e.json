@@ -27,8 +27,14 @@
   "moves": {
     "sp_ashura": {
       "name": "Ashura Senkuu (forward)",
-      "versions_display": ["LP", "LK"],
-      "version_labels": {"LP": "PP", "LK": "KK"},
+      "versions_display": [
+        "LP",
+        "LK"
+      ],
+      "version_labels": {
+        "LP": "PP",
+        "LK": "KK"
+      },
       "measure": {
         "LP": {
           "input": "623+PP",
@@ -46,8 +52,14 @@
     },
     "sp_ashura_b": {
       "name": "Ashura Senkuu (back)",
-      "versions_display": ["LP", "LK"],
-      "version_labels": {"LP": "PP", "LK": "KK"},
+      "versions_display": [
+        "LP",
+        "LK"
+      ],
+      "version_labels": {
+        "LP": "PP",
+        "LK": "KK"
+      },
       "measure": {
         "LP": {
           "input": "421+PP",
