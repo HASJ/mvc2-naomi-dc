@@ -339,7 +339,7 @@ def frame_duration(fr: CGFrame, hold_dur: int = HOLD_DUR) -> Tuple[int, bool]:
     c = fr.ctr & 0xFF
     if c == 0:
         return 1, False
-    if fr.ctr < 0 or c == 255:
+    if c == 255:  # the C source writes it as -1; any other negative ctr is its unsigned value, as in PLXX_DAT.BIN
         return hold_dur, True
     return c, False
 
