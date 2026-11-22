@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	36	Thanos	auto
+CHAR	36	Thanos	full
 ASSIST	alpha	Death Sphere (L)	Capture	Power Gem	Pos:+80,Dmg:15,Mid,Projectile
 ASSIST	beta	Titan Crush (H)	Dash	Gauntlet Reality	Pos:+384
 ASSIST	gamma	Uppercut (H)	Launcher	Gauntlet Space	Pos:-48,Dmg:8,Mid,Launch
+TRAIT	Titan Crush (236+P) is a charge forward that slows down; it also works in the air, once a jump, and not again too soon after one.
+TRAIT	Death Sphere (236+K) is a ground projectile.
+TRAIT	The four Infinity Gauntlet hypers are Gauntlet Reality (214+PP), Gauntlet Space (236+KK), Power Gem (236+PP) and Soul Gem (214+KK), all on the ground.
+TRAIT	He floats: his dash is a float forward for as long as the stick is held, and his back dash a float back.
+TRAIT	Heavy kick held down in a high jump is a stomp that bounces off; his throw works only standing, with a strong button.
 MOVE	NORM	Stand LP	5LP	7	2	13	-1	-2	M	
 MOVE	NORM	Stand MP	5MP	11	17(4)	20	-1	-6	M	
 MOVE	NORM	Stand HP	5HP	18	8	34	Launch	-24	M	

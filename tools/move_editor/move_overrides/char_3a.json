@@ -1,0 +1,34 @@
+{
+  "full_page": true,
+  "traits": [
+    "Kobun Fire (236+P) works in the air too, once a jump, and not while the last shot is still counting down.",
+    "Paper Planes (236+Start) throws out a shot and ends with a step back; in the port Start goes with LK, the taunt chord.",
+    "Bull Mover (236+K) is a roll along the ground that hits several times; King Kobun (236+KK) is a hyper steered with the stick.",
+    "Lunch Rush (236+PP) is different for each partner type picked: the gamma type's is a burst of pieces, the beta type's pieces from above.",
+    "His dash can be followed by a second one while time is left; his strong punch works standing or in the air."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_fire": {
+      "name": "Kobun Fire",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close"
+        }
+      }
+    },
+    "sp_plane": {
+      "name": "Paper Planes",
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    }
+  }
+}

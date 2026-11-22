@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	2a	Storm	auto
+CHAR	2a	Storm	full
 ASSIST	alpha	Typhoon (H)	Projectile	Lightning Storm	Pos:+80,Dmg:5,Mid,AirFin,Projectile
 ASSIST	beta	Lightning Attack (L)	Expansion	Lightning Storm	Pos:+384
 ASSIST	gamma	Double Typhoon (H)	Variety	Hail Storm	Pos:+80,Dmg:5,Mid,Launch,Projectile
+TRAIT	Typhoon (236+K) works on the ground and in the air, once a jump; in the air she slows to a near stop. Double Typhoon (63214+K) is the same move with its own attack.
+TRAIT	Flight (214+KK) lasts 900 frames. Lightning Attack (HP+LK) is a dash in any of eight directions that can be followed by one more.
+TRAIT	Lightning Sphere (air 214+P) can only be used in the air.
+TRAIT	Lightning Storm (41236+PP) and Hail Storm (214+PP) are hypers kept going by pressing the buttons; Hail Storm rises first and is then kept going.
+TRAIT	Her jump MP changes with the stick: up or down gives a different attack.
 MOVE	NORM	Stand LP	5LP	4	2	6	+4	+3	M	
 MOVE	NORM	Stand MP	5MP	4	4	14	+5	-4	M	
 MOVE	NORM	Stand HP	5HP	11	12	10	Launch	-4	M	
@@ -21,11 +26,14 @@ MOVE	NORM	Jump HP	j.HP	11	6	18	+22	+15	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	7	8	-3	-4	M	Overhead
 MOVE	NORM	Jump MK	j.MK	5	3	8	+1	+0	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	4	22	+21	+14	M	Overhead,AirFin
+MOVE	CMD	Jump MP (stick up)	j.8MP	5	4	5	-	-	M	Overhead
+MOVE	CMD	Jump MP (stick down)	j.2MP	4	2	7	+3	+2	M	Overhead
+MOVE	CMD	Lightning Attack	HP+LK	11	32	27	Launch	-15	M	
 MOVE	SPEC	Typhoon (LK)	236+LK	14	1	63	-20	-27	M	AirFin,Projectile
 MOVE	SPEC	Typhoon (HK)	236+HK	26	1	67	-24	-31	M	AirFin,Projectile
 MOVE	SPEC	Flight	214+KK	-	-	37	-	-	M	
-MOVE	SPEC	Double Typhoon	63214+K	73	1	14	Launch	+16	M	Projectile
+MOVE	SPEC	Double Typhoon	63214+K	73	1	13	Launch	+14	M	Projectile
 MOVE	SPEC	Lightning Sphere (LP)	air 214+LP	19	1	42	-	-	M	Overhead,Projectile
 MOVE	SPEC	Lightning Sphere (HP)	air 214+HP	19	1	36	-	-	M	Overhead,Projectile
-MOVE	HYPER	Lightning Storm	41236+PP	-	-	-	-	-	-	Soft KD,Invuln:1-6F
-MOVE	HYPER	Hail Storm	214+PP	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Lightning Storm	41236+PP	38	1	101	KD	-44	M	Soft KD,Invuln:1-6F
+MOVE	HYPER	Hail Storm	214+PP	49	1	39	KD	+38	M	Soft KD

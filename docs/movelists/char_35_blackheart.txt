@@ -1,9 +1,13 @@
-Blackheart (0x35) — Automatic Page
-==================================
+Blackheart (0x35) — Full Page
+=============================
 
 Unique traits
 -------------
-  (none listed)
+  * Dark Thunder (41236+P) is a ground projectile; Inferno (63214+P) is a ground move that sets off an effect in front of him.
+  * Heart of Darkness (236+PP) and Armageddon (236+KK) are ground hypers; Armageddon rises off the screen.
+  * Judgement Day (214+PP) works on the ground and in the air, once a jump.
+  * His heavy and middle attacks set off their effects as the animation says.
+  * His dash moves in steps the animation gives; he rises out of the floor when he appears.
 
 Assists
 -------
@@ -42,14 +46,14 @@ Specials
   ------------------+----------+----+-----+-----+-----+-----+-----+-----------
   Dark Thunder (LP) | 41236+LP | 18 | 1   | 86  | KD  | -55 | [M] | Projectile
   Dark Thunder (HP) | 41236+HP | 18 | 1   | 86  | KD  | -67 | [M] | Projectile
-  Inferno           | 63214+P  | -  | -   | -   | -   | -   | [-] |
+  Inferno           | 63214+P  | 33 | 1   | 79  | KD  | -59 | [M] |
 
 Hypers
 ------
-  Move              | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
-  ------------------+--------+----+-----+-----+--------+------+-----+-----------
-  Heart of Darkness | 236+PP | 19 | 1   | 155 | Launch | -106 | [M] | Projectile
-  Armageddon        | 236+KK | -  | -   | -   | -      | -    | [-] |
-  Judgement Day     | 214+PP | 20 | 1   | 119 | Launch | -54  | [M] | Projectile
+  Move              | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
+  ------------------+--------+----+-----+-----+--------+-----+-----+-----------
+  Heart of Darkness | 236+PP | 19 | 1   | 155 | Launch | -31 | [M] | Projectile
+  Armageddon        | 236+KK | 29 | 1   | 100 | KD     | +20 | [M] |
+  Judgement Day     | 214+PP | 20 | 1   | 119 | Launch | -54 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

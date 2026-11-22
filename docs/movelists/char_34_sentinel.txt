@@ -1,9 +1,13 @@
-Sentinel (0x34) — Automatic Page
-================================
+Sentinel (0x34) — Full Page
+===========================
 
 Unique traits
 -------------
-  (none listed)
+  * Flight (214+KK) lasts 900 frames; done again, it ends.
+  * Rocket Punch (236+P) works on the ground and in the air, once a jump; 623+P is the same move at its strongest.
+  * Sentinel Force (236+K) and Hyper Sentinel Force (236+KK) send out drones; he cannot start the hyper while one is out.
+  * Plasma Storm (236+PP) is three shots, one every 30 frames; Hard Drive (air 236+PP) is a rush that hits up to nine times, then a fall.
+  * His heavy kick leaves an effect for a while, and his heavy punch fires a shot.
 
 Assists
 -------
@@ -38,19 +42,19 @@ Normals
 
 Specials
 --------
-  Move              | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  ------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Rocket Punch (LP) | 236+LP | -  | -   | -   | -   | -   | [-] |
-  Rocket Punch (HP) | 236+HP | -  | -   | -   | -   | -   | [-] |
-  Sentinel Force    | 236+K  | 10 | 1   | 70  | +26 | +19 | [M] | Projectile
-  Flight            | 214+KK | -  | -   | 16  | -   | -   | [M] |
+  Move              | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
+  ------------------+--------+----+-----+-----+--------+-----+-----+-----------
+  Rocket Punch (LP) | 236+LP | 16 | 1   | 31  | Launch | -4  | [M] |
+  Rocket Punch (HP) | 236+HP | 16 | 1   | 32  | -      | -   | [M] |
+  Sentinel Force    | 236+K  | 10 | 1   | 70  | +26    | +19 | [M] | Projectile
+  Flight            | 214+KK | -  | -   | 16  | -      | -   | [M] |
 
 Hypers
 ------
   Move                 | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+------------+----+-----+-----+--------+-----+-----+-----------
   Plasma Storm         | 236+PP     | 22 | 1   | 120 | Launch | -16 | [M] | Projectile
-  Hyper Sentinel Force | 236+KK     | -  | -   | -   | -      | -   | [-] | Soft KD
+  Hyper Sentinel Force | 236+KK     | 10 | 1   | 78  | KD     | -24 | [M] | Soft KD
   Hard Drive           | air 236+PP | 9  | 32  | 13  | KD     | +9  | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

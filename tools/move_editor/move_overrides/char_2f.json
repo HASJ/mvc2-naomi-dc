@@ -1,0 +1,36 @@
+{
+  "full_page": true,
+  "traits": [
+    "Toki hyper combos (214+P lightning, 214+LK ice, 214+HK fire) put an element on him for 1152 frames; repeating one raises its level, up to 2.",
+    "Each element changes his attack and defence power, ice adds armor, and Raimeiken (236+KK) becomes Hyougaken (ice) or Homuraken (fire).",
+    "Shuriken (236+P) works in the air too; Cho-Shuriken (236+PP) works in the air only with the lightning element.",
+    "Hyakuretsutou (623+P or mash P) can be followed by Running Hyakuretsutou (6,6+P) while its dash timer runs.",
+    "His heavy punch can follow with a lunge, his heavy kick hops, and the crouching light punch chains into a second hit."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "command_normals": [
+    {
+      "name": "Toki-Rai (hyper)",
+      "command": "214+PP",
+      "state": "21:40",
+      "measure": {
+        "setup": "mid,gauge:3,non_attack",
+        "input": "214+PP"
+      }
+    }
+  ],
+  "moves": {
+    "sp_rapid": {
+      "name": "Hyakuretsutou"
+    },
+    "sp_bushin": {
+      "name": "Bushin (not used)",
+      "skip": true
+    },
+    "sp_elem_k": {
+      "name": "Toki-Hyo / Toki-En (LK / HK)"
+    }
+  }
+}

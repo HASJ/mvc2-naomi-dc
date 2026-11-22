@@ -224,8 +224,9 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [x] Character movelists (Ctrl+5 or Ctrl+M in a training fight, or `F1 -> TRAINING DISPLAYS >` -> `MOVELIST`): [2026-11-22-v0.6-movelists.md](superpowers/plans/2026-11-22-v0.6-movelists.md)
   - [x] Generated from the move editor's move catalog for every character: 59 `movelists/char_XX.ml` pages, with `docs/movelists/*.txt` copies, by `tools/gen_movelists.py`
   - [x] Frame data in the move list: computed from the character data first, then measured in-game (`tools/measure_movelists.py`), with a list of moves where the two disagree (`docs/movelists/mismatches.md`)
-    - Measured: 1522 of 1705 rows on the 56 playable characters; 22 moves the harness cannot measure keep their computed timing, marked `[C]`
-  - [x] Full pages for Ken, Akuma, Ryu, Strider, Bison, Nash (Charlie), Captain Commando, Cable, Magneto, Rogue, Cyclops and Gambit: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups
+    - Measured: 1621 of 1721 rows on the 56 playable characters (`[M]`); the 100 moves with no static timing (air and ground throws, charge and beam placeholder normals, moves whose command is never checked) keep their computed timing, marked `[C]` or `[-]`
+  - [x] Full pages (`[FULL]`) for all 56 playable characters: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups; every measurable move has an in-game `[M]` measurement with 0 NO_ATTACK and 0 TIMEOUT rows
+  - [x] The 3 unselectable Abyss forms (18, 19, 1a) keep the automatic `[C]` pages
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 

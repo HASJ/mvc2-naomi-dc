@@ -1,0 +1,33 @@
+{
+  "full_page": true,
+  "traits": [
+    "Flight (214+KK) lasts 900 frames; done again, it ends.",
+    "Rocket Punch (236+P) works on the ground and in the air, once a jump; 623+P is the same move at its strongest.",
+    "Sentinel Force (236+K) and Hyper Sentinel Force (236+KK) send out drones; he cannot start the hyper while one is out.",
+    "Plasma Storm (236+PP) is three shots, one every 30 frames; Hard Drive (air 236+PP) is a rush that hits up to nine times, then a fall.",
+    "His heavy kick leaves an effect for a while, and his heavy punch fires a shot."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_rocket": {
+      "name": "Rocket Punch",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close"
+        }
+      }
+    },
+    "sp_hforce": {
+      "name": "Hyper Sentinel Force",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    }
+  }
+}

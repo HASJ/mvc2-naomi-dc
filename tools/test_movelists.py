@@ -1015,5 +1015,146 @@ class FullPageBatchDTests(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class FullPageBatchETests(unittest.TestCase):
+    """p5-4e: the last sixteen curated pages (Juggernaut to Servbot): all 56 playable characters are [FULL]."""
+
+    PAGES = (0x29, 0x2A, 0x2B, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x39, 0x3A)
+    ABYSS = (0x18, 0x19, 0x1A)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name)
+        gm.main(["--no-measured", "--out-root", str(cls.out)])
+        cls.outs = gm.Outputs.under(cls.out)
+        cls.jobs = cls.outs.jobs.read_text(encoding="utf-8").splitlines()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def ml(self, char_id):
+        return (self.outs.ml_dir / f"char_{char_id:02x}.ml").read_text(encoding="utf-8").splitlines()
+
+    def job(self, char_id, key):
+        start = next(i for i, l in enumerate(self.jobs) if l.startswith(f"CHAR	{char_id:02x}	"))
+        for line in self.jobs[start + 1 :]:
+            if line.startswith("CHAR	"):
+                break
+            if line.startswith("JOB	" + key + "	"):
+                return line
+        self.fail(f"{key} not in {char_id:02x}")
+
+    def test_sixteen_pages_are_full(self):
+        for char_id in self.PAGES:
+            lines = self.ml(char_id)
+            self.assertTrue(lines[1].endswith("	full"), char_id)
+            traits = [l.split("	", 1)[1] for l in lines if l.startswith("TRAIT	")]
+            self.assertTrue(4 <= len(traits) <= 5, (char_id, len(traits)))
+            self.assertTrue(all(len(t) <= 170 for t in traits), char_id)
+            self.assertTrue(any(l.startswith("ASSIST	") for l in lines), char_id)
+
+    def test_all_playable_characters_are_full(self):
+        full = []
+        for char_id in range(0x3B):
+            lines = self.ml(char_id)
+            if lines[1].endswith("	full"):
+                full.append(char_id)
+        self.assertEqual(len(full), 56)
+        self.assertFalse(set(full) & set(self.ABYSS))
+
+    def test_pages_name_their_specials(self):
+        for char_id in self.PAGES:
+            names = {l.split("	")[2] for l in self.ml(char_id) if l.startswith("MOVE	")}
+            over = mc.load_overrides(char_id)
+            for key, mv in over.get("moves", {}).items():
+                if mv.get("name"):
+                    self.assertTrue(any(n.startswith(mv["name"]) for n in names), (char_id, key, mv["name"]))
+            for cn in over.get("command_normals", []):
+                self.assertIn(cn["name"], names, (char_id, cn["name"]))
+
+    def test_command_and_throw_names_reach_the_pages(self):
+        for char_id in self.PAGES:
+            rows = [l.split("	") for l in self.ml(char_id) if l.startswith("MOVE	")]
+            over = mc.load_overrides(char_id)
+            for command, name in (over.get("command_names") or {}).items():
+                self.assertTrue(any(r[3] == command and r[2] == name for r in rows), (char_id, command, name))
+            for r in rows:
+                if r[1] == "CMD":
+                    self.assertNotIn(" in the air", r[2], (char_id, r))
+            # the throw rows come from the measured data, so they are read from the installed pages
+            dist = Path(__file__).resolve().parents[1] / "ports" / "port" / "dist" / "movelists" / f"char_{char_id:02x}.ml"
+            drows = [l.split("	") for l in dist.read_text(encoding="utf-8").splitlines() if l.startswith("MOVE	")]
+            for command, name in (over.get("throw_names") or {}).items():
+                # a character without that throw (no air throw in its data) has no such row, so only a present row is checked
+                for r in drows:
+                    if r[3] == command:
+                        self.assertEqual(r[2], name, (char_id, command))
+
+    def test_busy_time_rows_end_in_non_attack(self):
+        for char_id, key in (
+            (0x29, "sp_powerup:*"),
+            (0x2B, "sp_birdie:LK"),
+            (0x2D, "sp_devital:*"),
+            (0x2E, "cmd_hp_lk"),
+            (0x31, "sp_tele:*"),
+            (0x31, "sp_grapple:*"),
+            (0x31, "sp_power:*"),
+            (0x33, "cmd_hp_lk"),
+            (0x3A, "sp_plane:L"),
+        ):
+            self.assertTrue(self.job(char_id, key).endswith("non_attack"), (char_id, key))
+
+    def test_dead_commands_are_listed_but_skipped(self):
+        for char_id, key in ((0x2F, "sp_bushin:*"), (0x31, "sp_hmetamor:*"), (0x39, "sp_fatal:*"), (0x39, "sp_charge:*")):
+            self.assertTrue(self.job(char_id, key).endswith("skip"), (char_id, key))
+        names = " ".join(l for l in self.ml(0x39) if l.startswith("MOVE	"))
+        self.assertIn("Fatal Claw (not used)", names)
+        self.assertIn("Berserker Charge (not used)", names)
+
+    def test_forced_measures_make_blank_moves_measurable(self):
+        for char_id, key in (
+            (0x2A, "sp_lstorm:*"),
+            (0x2A, "sp_hail:*"),
+            (0x2A, "cmd_hp_lk"),
+            (0x30, "sp_coil:*"),
+            (0x30, "sp_jcoil:*"),
+            (0x30, "sp_strike:*"),
+            (0x30, "sp_destroyer:*"),
+            (0x31, "sp_tobashi:*"),
+            (0x34, "sp_rocket:LP"),
+            (0x34, "sp_hforce:*"),
+            (0x35, "sp_inferno:*"),
+            (0x35, "sp_armageddon:*"),
+            (0x39, "sp_berserker:LP"),
+            (0x39, "cmd_hp_lk"),
+            (0x3A, "sp_fire:LP"),
+        ):
+            self.assertFalse(self.job(char_id, key).endswith("skip"), (char_id, key))
+
+    def test_throw_properties(self):
+        for char_id, name in ((0x2D, "Devitalization"), (0x30, "Carbonadium Coil"), (0x31, "Six-hand Grapple")):
+            rows = [l for l in self.ml(char_id) if l.startswith("MOVE	") and l.split("	")[2].startswith(name)]
+            self.assertTrue(rows and all("Throw" in l for l in rows), (char_id, name))
+
+    def test_measured_file_has_only_the_abyss_unselectable(self):
+        path = Path(__file__).resolve().parent / "movelist_measured.txt"
+        bad = []
+        seen = set()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            f = line.split("	")
+            if f[0] != "RES":
+                continue
+            char_id = int(f[1], 16)
+            if char_id in self.PAGES:
+                seen.add(char_id)
+            if f[3] in ("NO_ATTACK", "TIMEOUT"):
+                bad.append((f[1], f[2], f[3]))
+            if f[3] == "UNSELECTABLE" and char_id not in self.ABYSS:
+                bad.append((f[1], f[2], f[3]))
+        self.assertEqual(seen, set(self.PAGES))
+        self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	37	Jin	auto
+CHAR	37	Jin	full
 ASSIST	alpha	Saotome Typhoon (L)	Expansion	Saotome Cyclone	Pos:-48,Dmg:6,Mid,KD,Invuln:26-28F
 ASSIST	beta	Saotome Dynamite (H)	Anti-air	Blodia Punch	Pos:-48,Dmg:6,Mid,Launch,Projectile,Invuln:1-13F
 ASSIST	gamma	Standing MP (H)	Launcher	Blodia Punch	Pos:-48,Dmg:9,Mid,Launch,Launcher
+TRAIT	Saotome Typhoon ([4]6+P) is a dash that hits again and again; Saotome Dynamite ([2]8+P) is a rising attack with sparks; both are charge moves.
+TRAIT	Saotome Crash (63214+K) is a dash that grabs the opponent, carries them up the screen and down again, and throws.
+TRAIT	Blodia Vulcan (214+PP) rises with the opponent; Blodia Punch (236+PP) is a dash behind a beam; Saotome Cyclone (236+KK) spins forward and catches the opponent.
+TRAIT	Once a round, low on vitality, Saotome Shine comes by itself as a hyper combo of its own.
+TRAIT	His throw needs the stick toward or away and a heavy button: a kick throw or a punch throw (in the air only the punch). Jump HK held down is a three-hit dive.
 MOVE	NORM	Stand LP	5LP	3	2	13	-2	-3	M	
 MOVE	NORM	Stand MP	5MP	3	2	34	Launch	-8	M	Launcher
 MOVE	NORM	Stand HP	5HP	13	14	29	Launch	-13	M	
@@ -21,7 +26,7 @@ MOVE	NORM	Jump HP	j.HP	13	6	21	+13	+12	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	12	18	+8	+7	M	Overhead
 MOVE	NORM	Jump MK	j.MK	9	4	34	+5	+6	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	19(10)	12	+18	+17	M	Overhead
-MOVE	CMD	Jumping HK with down	j.2HK	13	20	0	+24	+17	M	AirFin
+MOVE	CMD	Dive Kick (jump HK, stick down)	j.2HK	13	20	0	+24	+17	M	AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Saotome Typhoon (LP)	[4]6+LP	11	32	22	KD	-5	M	Invuln:26-28F
 MOVE	SPEC	Saotome Typhoon (HP)	[4]6+HP	15	24	-	KD	-19	M	Invuln:26-28F

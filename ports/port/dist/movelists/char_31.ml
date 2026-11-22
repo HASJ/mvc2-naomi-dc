@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	31	Spiral	auto
+CHAR	31	Spiral	full
 ASSIST	alpha	Dancing Sword (L)	Projectile	Stampede Sword	Pos:+80,Dmg:4,Mid,Projectile
 ASSIST	beta	Dancing Sword (H)	Variety	Stampede Sword	Pos:-48,Dmg:4,Mid,Projectile
 ASSIST	gamma	Standing HP (L)	Ground	Hyper Metamorphose	Pos:-48,Dmg:3,Mid
+TRAIT	Dancing Sword (63214+P) puts out swords, up to six; Tsurugi Tobashi (236+button) fires one she has out, stronger with a kick.
+TRAIT	Teleport Dance (214+K) teleports her, and the buttons held pick where she comes back.
+TRAIT	Six-hand Grapple (623+P) is a throw: up, down or neither picks which, and it also works in the air.
+TRAIT	Power Dance (236+KK) and Speed Dance (214+KK) speed her up with a glow; none of her hypers except the swords works while she is sped up.
+TRAIT	Sped up, her punches are different ones, and a sped-up punch throws on its hit; Metamorphose (214+PP) ends in a hyper throw.
 MOVE	NORM	Stand LP	5LP	5	3	6	+3	+2	M	
 MOVE	NORM	Stand MP	5MP	7	5	10	+4	-1	M	
 MOVE	NORM	Stand HP	5HP	15	21(18)	26	-5	-20	M	
@@ -21,15 +26,16 @@ MOVE	NORM	Jump HP	j.HP	11	8	21	-4	-11	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	16	11	-15	-16	M	Overhead
 MOVE	NORM	Jump MK	j.MK	5	5	7	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	4	14	-	-	M	Overhead,AirFin
-MOVE	CMD	Air medium punch with down	j.2MP	5	3	6	+3	+2	M	Overhead
-MOVE	CMD	Air heavy punch with down	j.2HP	11	3	24	-2	-9	M	Overhead,AirFin
-MOVE	CMD	Air medium kick with up	j.8MK	5	3	7	+0	-1	M	Overhead
+MOVE	CMD	Jump MP (stick down)	j.2MP	5	3	6	+3	+2	M	Overhead
+MOVE	CMD	Jump HP (stick down)	j.2HP	11	3	24	-2	-9	M	Overhead,AirFin
+MOVE	CMD	Jump MK (stick up)	j.8MK	5	3	7	+0	-1	M	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Dancing Sword: the swords come out	63214+P	21	1	24	-35	-28	M	Projectile
-MOVE	SPEC	Tsurugi Tobashi	236+any	-	-	-	-	-	-	
+MOVE	SPEC	Tsurugi Tobashi	236+any	1	1	46	-4	-6	M	
 MOVE	SPEC	Teleport Dance	214+K	-	-	64	-	-	M	Invuln:1-24F
-MOVE	SPEC	Six-hand Grapple	623+P	-	-	100	-	-	M	
+MOVE	SPEC	Six-hand Grapple	623+P	-	-	100	-	-	M	Throw
 MOVE	HYPER	Metamorphose	214+PP	9	2	10	Launch	+6	M	Dur:420F
-MOVE	HYPER	Power Dance	236/214+KK	-	-	81	-	-	M	Dur:600F
-MOVE	HYPER	Hyper Metamorphose: the gamma type's team hyper…	236+PP	39	1	126	-17	-89	M	Dur:420F
-MOVE	HYPER	Stampede Sword	236+PP	39	1	126	-17	-24	M	Projectile
+MOVE	HYPER	Power Dance / Speed Dance	236/214+KK	-	-	81	-	-	M	Dur:600F
+MOVE	HYPER	Hyper Metamorphose (not used)	236+PP	22	116	-	-	-	C	Dur:420F
+MOVE	HYPER	Stampede Sword	236+PP	39	1	126	-17	-90	M	Projectile
+NOTE	Hyper Metamorphose (not used): recovery continues in a later state, so it is not listed

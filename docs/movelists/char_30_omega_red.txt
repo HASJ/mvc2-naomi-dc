@@ -1,9 +1,13 @@
-Omega Red (0x30) — Automatic Page
-=================================
+Omega Red (0x30) — Full Page
+============================
 
 Unique traits
 -------------
-  (none listed)
+  * Carbonadium Coil (236+P, both punches for the strong one) is thrown out; if it catches, a punch pulls the opponent in and a kick throws them.
+  * The coil also works in the air (236+P), and Kuuchuu Carbonadium Coil (air 236+K) hooks on so he can swing.
+  * Omega Strike (236+K) throws the coil to hook on and swing: let go with the stick's way, or swing in with a kick.
+  * Omega Destroyer (214+PP, on the ground or in the air) is a dash until the opponent is hit, then the coils grab them.
+  * His heavy attack sweeps with the stick's way, his heavy punch hits again, and the heavy one holds its last frame for a while.
 
 Assists
 -------
@@ -38,17 +42,17 @@ Normals
 
 Specials
 --------
-  Move                     | Input     | St | Act | Rec | Hit | Blk | Src | Properties
-  -------------------------+-----------+----+-----+-----+-----+-----+-----+-----------
-  Carbonadium Coil         | 236+P     | -  | -   | -   | -   | -   | [-] |
-  Kuuchuu Carbonadium Coil | air 236+K | -  | -   | -   | -   | -   | [-] |
-  Omega Strike             | 236+K     | -  | -   | -   | -   | -   | [-] |
+  Move                     | Input     | St | Act | Rec | Hit    | Blk | Src | Properties
+  -------------------------+-----------+----+-----+-----+--------+-----+-----+-----------
+  Carbonadium Coil         | 236+P     | 23 | 4   | 71  | Launch | -10 | [M] | Throw
+  Kuuchuu Carbonadium Coil | air 236+K | 16 | 4   | 55  | -      | -   | [M] |
+  Omega Strike             | 236+K     | 14 | 3   | 25  | Launch | -10 | [M] |
 
 Hypers
 ------
   Move                       | Input      | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------------------+------------+----+-----+-----+-----+-----+-----+-----------
-  Omega Destroyer            | 214+PP     | -  | -   | -   | -   | -   | [-] | Soft KD
+  Omega Destroyer            | 214+PP     | 34 | 1   | 126 | KD  | -64 | [M] | Soft KD
   Omega Destroyer in the air | air 214+PP | 23 | 16  | 12  | DM6 | -   | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

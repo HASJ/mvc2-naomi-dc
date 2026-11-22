@@ -1,0 +1,49 @@
+{
+  "full_page": true,
+  "traits": [
+    "Dancing Sword (63214+P) puts out swords, up to six; Tsurugi Tobashi (236+button) fires one she has out, stronger with a kick.",
+    "Teleport Dance (214+K) teleports her, and the buttons held pick where she comes back.",
+    "Six-hand Grapple (623+P) is a throw: up, down or neither picks which, and it also works in the air.",
+    "Power Dance (236+KK) and Speed Dance (214+KK) speed her up with a glow; none of her hypers except the swords works while she is sped up.",
+    "Sped up, her punches are different ones, and a sped-up punch throws on its hit; Metamorphose (214+PP) ends in a hyper throw."
+  ],
+  "command_names": {
+    "j.2MP": "Jump MP (stick down)",
+    "j.2HP": "Jump HP (stick down)",
+    "j.8MK": "Jump MK (stick up)"
+  },
+  "throw_names": {
+    "j.4/6+HP/HK": "Air Throw"
+  },
+  "moves": {
+    "sp_tobashi": {
+      "name": "Tsurugi Tobashi",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,pre:63214+LP|wait_act",
+          "input": "236+LP"
+        }
+      }
+    },
+    "sp_tele": {
+      "name": "Teleport Dance",
+      "non_attack": true
+    },
+    "sp_grapple": {
+      "name": "Six-hand Grapple",
+      "properties": [
+        "Throw"
+      ],
+      "non_attack": true
+    },
+    "sp_power": {
+      "name": "Power Dance / Speed Dance",
+      "non_attack": true
+    },
+    "sp_hmetamor": {
+      "name": "Hyper Metamorphose (not used)",
+      "skip": true
+    }
+  }
+}

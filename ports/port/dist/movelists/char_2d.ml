@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	2d	Shuma-Gorath	auto
+CHAR	2d	Shuma-Gorath	full
 ASSIST	alpha	Mystic Stare (H)	Projectile	Hyper Mystic Smash	Pos:+80,Dmg:2,Mid,Projectile
 ASSIST	beta	Mystic Smash	Expansion	Hyper Mystic Smash	Pos:+48,Dmg:4,Mid,Launch
 ASSIST	gamma	Mystic Stare (H)	Balance	Hyper Mystic Smash	Pos:+80,Dmg:2,Mid,Projectile
+TRAIT	Mystic Stare ([4]6+P) and Mystic Smash ([4]6+K) are charge moves; only one Stare eye can be out at a time, and Smash homes in on the nearest enemy.
+TRAIT	Devitalization (63214+K) is a grab: he rises carrying the opponent, throws them, and the opponent falls.
+TRAIT	Chaos Dimension (236+PP, 3 gauge levels) is a 500 frame power state: no specials or hypers meanwhile, and a hit with his heavy attacks becomes a grab.
+TRAIT	Hyper Mystic Smash (236+KK) is the one hyper that costs a single level.
+TRAIT	Jump HP with the stick up is a different attack, and jump HK with the stick down, high enough, is a dive.
 MOVE	NORM	Stand LP	5LP	2	6	5	+1	+0	M	
 MOVE	NORM	Stand MP	5MP	6	2	21	-4	-9	M	
 MOVE	NORM	Stand HP	5HP	13	6	23	Launch	-5	M	
@@ -21,11 +26,12 @@ MOVE	NORM	Jump HP	j.HP	8	4(3)	22	Launch	-3	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	9	8	-5	-6	M	Overhead
 MOVE	NORM	Jump MK	j.MK	4	3	7	+2	+1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	8	19	+24	+17	M	Overhead,AirFin
+MOVE	CMD	Jump HP (stick up)	j.8HP	8	4(3)	22	Launch	-	M	Overhead,AirFin
+MOVE	CMD	Dive Kick (jump HK, stick down)	j.2HK	11	8	19	KD	-23	M	Overhead
 MOVE	SPEC	Mystic Stare (LP)	[4]6+LP	12	1	43	-6	-3	M	Projectile
 MOVE	SPEC	Mystic Stare (HP)	[4]6+HP	16	1	47	-8	-4	M	Projectile
 MOVE	SPEC	Mystic Smash (LK)	[4]6+LK	25	13	24	Launch	-22	M	
 MOVE	SPEC	Mystic Smash (HK)	[4]6+HK	24	16	64	Launch	-	M	
-MOVE	SPEC	Devitalization	63214+K	80	8	-	KD	-	C	Invuln:34-87F
+MOVE	SPEC	Devitalization	63214+K	-	-	33	-	-	M	Invuln:34-87F,Throw
 MOVE	HYPER	Chaos Dimension	236+PP	8	13	8	Launch	-10	M	Overhead,Dur:500F
 MOVE	HYPER	Hyper Mystic Smash	236+KK	21	1	135	KD	-36	M	Projectile
-NOTE	Devitalization: recovery continues in a later state, so it is not listed

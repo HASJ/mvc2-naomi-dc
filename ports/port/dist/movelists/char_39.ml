@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	39	Wolverine (Bone)	auto
+CHAR	39	Wolverine (Bone)	full
 ASSIST	alpha	Standing HP (H)	Ground	Berserker Barrage X	Pos:-48,Dmg:20,Mid,Launch
 ASSIST	beta	Standing HK (H)	Launcher	Berserker Barrage X	Pos:-48,Dmg:20,Mid,Launch
 ASSIST	gamma	Sliding Claw (H)	Variety	Berserker Barrage X	Pos:-48,Dmg:20,Low,KD
+TRAIT	Tornado Claw (623+P) is a spinning slash kept going with the buttons; Berserker Slash (214+P) is a lunging slash along the ground.
+TRAIT	Berserker Barrage (236+P) is a flurry of slashes kept going with the buttons.
+TRAIT	Drill Claw (HP+LK) is a dash in one of eight directions picked by the stick; landing or hitting a wall lets a stick direction and a button chain another dash.
+TRAIT	Weapon X (623+PP) is a rush that catches the opponent and carries them up; Berserker Barrage X (236+PP) is a rush of slashes along the ground.
+TRAIT	Fatal Claw (623+KK) and Berserker Charge (236+KK) have their commands defined but never checked, so they cannot be used.
 MOVE	NORM	Stand LP	5LP	3	4	9	+0	-1	M	
 MOVE	NORM	Stand MP	5MP	5	2	18	-1	-6	M	
 MOVE	NORM	Stand HP	5HP	7	4	34	Launch	-16	M	
@@ -21,13 +26,14 @@ MOVE	NORM	Jump HP	j.HP	7	4	20	-3	-8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	13	8	-8	-9	M	Overhead
 MOVE	NORM	Jump MK	j.MK	4	4	6	+2	+1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	28(16)	8	+18	+13	M	Overhead,AirFin
+MOVE	CMD	Drill Claw	HP+LK	13	24	1	Launch	-30	M	AirFin
 MOVE	SPEC	Tornado Claw (LP)	623+LP	7	23	25	Launch	-26	M	
 MOVE	SPEC	Tornado Claw (HP)	623+HP	7	25	39	Launch	-42	M	
-MOVE	SPEC	Berserker Barrage (LP)	236+LP	-	-	-	-	-	-	
-MOVE	SPEC	Berserker Barrage (HP)	236+HP	-	-	-	-	-	-	
+MOVE	SPEC	Berserker Barrage (LP)	236+LP	8	1	34	Launch	-3	M	
+MOVE	SPEC	Berserker Barrage (HP)	236+HP	8	1	40	Launch	-6	M	
 MOVE	SPEC	Berserker Slash (LP)	214+LP	3	4	9	+0	-1	M	Invuln:9-12F
 MOVE	SPEC	Berserker Slash (HP)	214+HP	7	4	34	Launch	-16	M	Invuln:9-12F
 MOVE	HYPER	Weapon X	623+PP	40	91(21)	105	KD	-9	M	
 MOVE	HYPER	Berserker Barrage X	236+PP	74	4	52	KD	-38	M	
-MOVE	HYPER	Fatal Claw	623+KK	2	-	43	KD	-26	C	Projectile
-MOVE	HYPER	Berserker Charge	236+KK	14	2	24	Launch	-8	C	Dur:480F
+MOVE	HYPER	Fatal Claw (not used)	623+KK	2	-	43	KD	-26	C	Projectile
+MOVE	HYPER	Berserker Charge (not used)	236+KK	14	2	24	Launch	-8	C	Dur:480F

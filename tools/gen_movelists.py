@@ -591,6 +591,11 @@ def build_moves(
                 row.guard = "auto"  # an override made a move with no static timing measurable: its block is measured too
             if mo.get("non_attack") or ov.get("non_attack"):
                 force_non_attack(row)
+            if mo.get("skip"):
+                # a move whose command is never checked (the same input starts another move): listed, never measured
+                row.setup = "skip"
+                row.guard = "none"
+                row._forced = False  # type: ignore[attr-defined]
             row._sig = (tuple(sts), m.primary_hit(vkey))  # type: ignore[attr-defined]
             return row
 

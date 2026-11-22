@@ -1,0 +1,33 @@
+{
+  "full_page": true,
+  "traits": [
+    "Dark Thunder (41236+P) is a ground projectile; Inferno (63214+P) is a ground move that sets off an effect in front of him.",
+    "Heart of Darkness (236+PP) and Armageddon (236+KK) are ground hypers; Armageddon rises off the screen.",
+    "Judgement Day (214+PP) works on the ground and in the air, once a jump.",
+    "His heavy and middle attacks set off their effects as the animation says.",
+    "His dash moves in steps the animation gives; he rises out of the floor when he appears."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_inferno": {
+      "name": "Inferno",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close"
+        }
+      }
+    },
+    "sp_armageddon": {
+      "name": "Armageddon",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    }
+  }
+}

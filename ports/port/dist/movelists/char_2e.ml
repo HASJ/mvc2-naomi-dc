@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	2e	War Machine	auto
+CHAR	2e	War Machine	full
 ASSIST	alpha	Shoulder Cannon (L)	Projectile	Proton Cannon	Pos:+96,Dmg:4,Mid,Projectile
 ASSIST	beta	Repulsor Blast (L)	Anti-air	War Destroyer	Pos:-48,Dmg:12,Mid,KD
 ASSIST	gamma	Smart Bomb (L)	Variety	War Destroyer	Pos:-16,Dmg:9,Mid,Projectile
+TRAIT	Flight (214+KK) lasts 480 frames and ends if used again; while flying he can attack freely in the air.
+TRAIT	Shoulder Cannon (236+P) fires three missiles, five with the stronger button, one every four frames; 236+K does it crouching.
+TRAIT	Smart Bomb (HP+LK): the stick forward or back (or neither) picks its strength; one at a time, on the ground or in the air.
+TRAIT	Stand HP fires a shot and holds the pose for 40 frames; crouch HP is a flash then a beam. They have no hitbox of their own.
+TRAIT	Proton Cannon (236+PP) is a beam held for two seconds; War Destroyer (236+KK) rains shots from above.
 MOVE	NORM	Stand LP	5LP	3	3	7	+2	+1	M	
 MOVE	NORM	Stand MP	5MP	9	7	11	+1	-4	M	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	
@@ -21,10 +26,11 @@ MOVE	NORM	Jump HP	j.HP	11	9	18	+18	+13	M	AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	9	-7	-8	M	Overhead
 MOVE	NORM	Jump MK	j.MK	3	3	10	-1	-2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	6	22	+8	+3	M	Overhead,AirFin
-MOVE	CMD	Air heavy punch with up	j.8HP	9	7	22	-	-	M	
-MOVE	CMD	Air heavy punch with down	j.2HP	12	8	22	+17	+12	M	AirFin
-MOVE	CMD	Air heavy kick with down	j.2HK	9	17	0	-26	-31	M	Overhead
-MOVE	CMD	Air heavy kick with up	j.8HK	9	10	19	Launch	+13	M	Overhead
+MOVE	CMD	Jump HP (stick up)	j.8HP	9	7	22	-	-	M	
+MOVE	CMD	Jump HP (stick down)	j.2HP	12	8	22	+17	+12	M	AirFin
+MOVE	CMD	Dive Kick (jump HK, stick down)	j.2HK	9	17	0	-26	-31	M	Overhead
+MOVE	CMD	Jump HK (stick up)	j.8HK	9	10	19	Launch	+13	M	Overhead
+MOVE	CMD	Smart Bomb	HP+LK	-	-	60	-	-	M	
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Repulsor Blast (LP)	63214+LP	7	68(18)	18	KD	-40	M	
 MOVE	SPEC	Repulsor Blast (HP)	63214+HP	11	81(21)	21	KD	-46	M	
@@ -34,4 +40,4 @@ MOVE	SPEC	Flight	214+KK	-	-	13	-	-	M
 MOVE	SPEC	Shoulder Cannon, crouching (LK)	236+LK	14	1	45	-5	-7	M	Projectile
 MOVE	SPEC	Shoulder Cannon, crouching (HK)	236+HK	17	1	58	-11	-12	M	Projectile
 MOVE	HYPER	Proton Cannon	236+PP	29	1	199	KD	-33	M	Projectile
-MOVE	HYPER	War Destroyer	236+KK	20	1	138	KD	-113	M	AirFin,Projectile
+MOVE	HYPER	War Destroyer	236+KK	20	1	138	KD	-22	M	AirFin,Projectile

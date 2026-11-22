@@ -1,0 +1,25 @@
+{
+  "full_page": true,
+  "traits": [
+    "Berserker Claw (236+P) is a ground dash of 20 frames (LP) or 32 (HP) that ends early if guarded, then hops back.",
+    "Birdie (63214+K) sends out a helper effect; Hyper Birdie (63214+KK) does the same and is held until that effect is gone.",
+    "Wild Fang (63214+P) is a leap that throws the opponent if it catches them.",
+    "Berserker Claw X (236+PP) is a rush that becomes a run of blows if it hits; Weapon X Rush (623+PP) is a leap that drags a caught opponent along the ground, hitting.",
+    "His throw needs a stick direction and a punch above light, and also works in the air when he is high enough."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_birdie": {
+      "name": "Birdie",
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    }
+  }
+}

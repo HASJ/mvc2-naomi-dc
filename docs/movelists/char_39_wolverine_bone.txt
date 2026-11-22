@@ -1,9 +1,13 @@
-Wolverine (Bone) (0x39) — Automatic Page
-========================================
+Wolverine (Bone) (0x39) — Full Page
+===================================
 
 Unique traits
 -------------
-  (none listed)
+  * Tornado Claw (623+P) is a spinning slash kept going with the buttons; Berserker Slash (214+P) is a lunging slash along the ground.
+  * Berserker Barrage (236+P) is a flurry of slashes kept going with the buttons.
+  * Drill Claw (HP+LK) is a dash in one of eight directions picked by the stick; landing or hitting a wall lets a stick direction and a button chain another dash.
+  * Weapon X (623+PP) is a rush that catches the opponent and carries them up; Berserker Barrage X (236+PP) is a rush of slashes along the ground.
+  * Fatal Claw (623+KK) and Berserker Charge (236+KK) have their commands defined but never checked, so they cannot be used.
 
 Assists
 -------
@@ -36,24 +40,30 @@ Normals
   Jump MK   | j.MK  | 4  | 4      | 6   | +2     | +1  | [M] | Overhead
   Jump HK   | j.HK  | 7  | 28(16) | 8   | +18    | +13 | [M] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move       | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  -----------+-------+----+-----+-----+--------+-----+-----+-------------
+  Drill Claw | HP+LK | 13 | 24  | 1   | Launch | -30 | [M] | Air Finisher
+
 Specials
 --------
   Move                   | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   -----------------------+--------+----+-----+-----+--------+-----+-----+-------------
   Tornado Claw (LP)      | 623+LP | 7  | 23  | 25  | Launch | -26 | [M] |
   Tornado Claw (HP)      | 623+HP | 7  | 25  | 39  | Launch | -42 | [M] |
-  Berserker Barrage (LP) | 236+LP | -  | -   | -   | -      | -   | [-] |
-  Berserker Barrage (HP) | 236+HP | -  | -   | -   | -      | -   | [-] |
+  Berserker Barrage (LP) | 236+LP | 8  | 1   | 34  | Launch | -3  | [M] |
+  Berserker Barrage (HP) | 236+HP | 8  | 1   | 40  | Launch | -6  | [M] |
   Berserker Slash (LP)   | 214+LP | 3  | 4   | 9   | +0     | -1  | [M] | Invuln:9-12F
   Berserker Slash (HP)   | 214+HP | 7  | 4   | 34  | Launch | -16 | [M] | Invuln:9-12F
 
 Hypers
 ------
-  Move                | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
-  --------------------+--------+----+--------+-----+--------+-----+-----+-----------
-  Weapon X            | 623+PP | 40 | 91(21) | 105 | KD     | -9  | [M] |
-  Berserker Barrage X | 236+PP | 74 | 4      | 52  | KD     | -38 | [M] |
-  Fatal Claw          | 623+KK | 2  | -      | 43  | KD     | -26 | [C] | Projectile
-  Berserker Charge    | 236+KK | 14 | 2      | 24  | Launch | -8  | [C] | Dur:480F
+  Move                        | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------------------------+--------+----+--------+-----+--------+-----+-----+-----------
+  Weapon X                    | 623+PP | 40 | 91(21) | 105 | KD     | -9  | [M] |
+  Berserker Barrage X         | 236+PP | 74 | 4      | 52  | KD     | -38 | [M] |
+  Fatal Claw (not used)       | 623+KK | 2  | -      | 43  | KD     | -26 | [C] | Projectile
+  Berserker Charge (not used) | 236+KK | 14 | 2      | 24  | Launch | -8  | [C] | Dur:480F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

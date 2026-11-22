@@ -1,0 +1,44 @@
+{
+  "full_page": true,
+  "traits": [
+    "Tornado Claw (623+P) is a spinning slash kept going with the buttons; Berserker Slash (214+P) is a lunging slash along the ground.",
+    "Berserker Barrage (236+P) is a flurry of slashes kept going with the buttons.",
+    "Drill Claw (HP+LK) is a dash in one of eight directions picked by the stick; landing or hitting a wall lets a stick direction and a button chain another dash.",
+    "Weapon X (623+PP) is a rush that catches the opponent and carries them up; Berserker Barrage X (236+PP) is a rush of slashes along the ground.",
+    "Fatal Claw (623+KK) and Berserker Charge (236+KK) have their commands defined but never checked, so they cannot be used."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "command_normals": [
+    {
+      "name": "Drill Claw",
+      "command": "HP+LK",
+      "state": "21:8",
+      "atck_no": 88,
+      "measure": {
+        "distance": "close",
+        "input": "HP+LK"
+      }
+    }
+  ],
+  "moves": {
+    "sp_berserker": {
+      "name": "Berserker Barrage",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close"
+        }
+      }
+    },
+    "sp_fatal": {
+      "name": "Fatal Claw (not used)",
+      "skip": true
+    },
+    "sp_charge": {
+      "name": "Berserker Charge (not used)",
+      "skip": true
+    }
+  }
+}

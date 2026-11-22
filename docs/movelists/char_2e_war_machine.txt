@@ -1,9 +1,13 @@
-War Machine (0x2e) — Automatic Page
-===================================
+War Machine (0x2e) — Full Page
+==============================
 
 Unique traits
 -------------
-  (none listed)
+  * Flight (214+KK) lasts 480 frames and ends if used again; while flying he can attack freely in the air.
+  * Shoulder Cannon (236+P) fires three missiles, five with the stronger button, one every four frames; 236+K does it crouching.
+  * Smart Bomb (HP+LK): the stick forward or back (or neither) picks its strength; one at a time, on the ground or in the air.
+  * Stand HP fires a shot and holds the pose for 40 frames; crouch HP is a flash then a beam. They have no hitbox of their own.
+  * Proton Cannon (236+PP) is a beam held for two seconds; War Destroyer (236+KK) rains shots from above.
 
 Assists
 -------
@@ -38,13 +42,14 @@ Normals
 
 Command Normals
 ---------------
-  Move                      | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
-  --------------------------+----------+----+-----+-----+--------+-----+-----+-------------
-  Air heavy punch with up   | j.8HP    | 9  | 7   | 22  | -      | -   | [M] |
-  Air heavy punch with down | j.2HP    | 12 | 8   | 22  | +17    | +12 | [M] | Air Finisher
-  Air heavy kick with down  | j.2HK    | 9  | 17  | 0   | -26    | -31 | [M] | Overhead
-  Air heavy kick with up    | j.8HK    | 9  | 10  | 19  | Launch | +13 | [M] | Overhead
-  Air Throw                 | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
+  Move                            | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
+  --------------------------------+----------+----+-----+-----+--------+-----+-----+-------------
+  Jump HP (stick up)              | j.8HP    | 9  | 7   | 22  | -      | -   | [M] |
+  Jump HP (stick down)            | j.2HP    | 12 | 8   | 22  | +17    | +12 | [M] | Air Finisher
+  Dive Kick (jump HK, stick down) | j.2HK    | 9  | 17  | 0   | -26    | -31 | [M] | Overhead
+  Jump HK (stick up)              | j.8HK    | 9  | 10  | 19  | Launch | +13 | [M] | Overhead
+  Smart Bomb                      | HP+LK    | -  | -   | 60  | -      | -   | [M] |
+  Air Throw                       | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
 
 Specials
 --------
@@ -60,9 +65,9 @@ Specials
 
 Hypers
 ------
-  Move          | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
-  --------------+--------+----+-----+-----+-----+------+-----+------------------------
-  Proton Cannon | 236+PP | 29 | 1   | 199 | KD  | -33  | [M] | Projectile
-  War Destroyer | 236+KK | 20 | 1   | 138 | KD  | -113 | [M] | Air Finisher,Projectile
+  Move          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------+--------+----+-----+-----+-----+-----+-----+------------------------
+  Proton Cannon | 236+PP | 29 | 1   | 199 | KD  | -33 | [M] | Projectile
+  War Destroyer | 236+KK | 20 | 1   | 138 | KD  | -22 | [M] | Air Finisher,Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	2b	Sabretooth	auto
+CHAR	2b	Sabretooth	full
 ASSIST	alpha	Berserker Claw (H)	Expansion	Berserker Claw X	Pos:+384,Dmg:18,Mid,KD
 ASSIST	beta	Birdie (L)	Projectile	Hyper Birdie	Pos:+80,Dmg:6,Mid,Projectile
 ASSIST	gamma	Crouching HP (H)	Launcher	Hyper Birdie	Pos:-48,Dmg:14,Mid,Launch
+TRAIT	Berserker Claw (236+P) is a ground dash of 20 frames (LP) or 32 (HP) that ends early if guarded, then hops back.
+TRAIT	Birdie (63214+K) sends out a helper effect; Hyper Birdie (63214+KK) does the same and is held until that effect is gone.
+TRAIT	Wild Fang (63214+P) is a leap that throws the opponent if it catches them.
+TRAIT	Berserker Claw X (236+PP) is a rush that becomes a run of blows if it hits; Weapon X Rush (623+PP) is a leap that drags a caught opponent along the ground, hitting.
+TRAIT	His throw needs a stick direction and a punch above light, and also works in the air when he is high enough.
 MOVE	NORM	Stand LP	5LP	5	11(4)	8	+4	-6	M	
 MOVE	NORM	Stand MP	5MP	3	2	8	+1	-4	M	
 MOVE	NORM	Stand HP	5HP	11	20(4)	20	Launch	+2	M	
@@ -23,7 +28,8 @@ MOVE	NORM	Jump MK	j.MK	6	2	12	+4	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	4	17	+17	+10	M	Overhead,AirFin
 MOVE	SPEC	Berserker Claw (LP)	236+LP	11	4	36	KD	-15	M	
 MOVE	SPEC	Berserker Claw (HP)	236+HP	19	4	40	KD	-15	M	
-MOVE	SPEC	Birdie	63214+K	1	-	51	-34	-34	C	Projectile
+MOVE	SPEC	Birdie (LK)	63214+LK	-	-	52	-	-	M	Projectile
+MOVE	SPEC	Birdie (HK)	63214+HK	-	-	52	-	-	M	Projectile
 MOVE	SPEC	Wild Fang	63214+P	17	28	16	KD	-20	M	Invuln
 MOVE	HYPER	Berserker Claw X	236+PP	34	99(35)	43	KD	-28	M	
 MOVE	HYPER	Hyper Birdie	63214+KK	49	1	181	-20	-89	M	Projectile

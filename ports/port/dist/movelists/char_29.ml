@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	29	Juggernaut	auto
+CHAR	29	Juggernaut	full
 ASSIST	alpha	Earthquake Punch (L)	Ground	Juggernaut Headcrush	Pos:-32,Dmg:8,Mid
 ASSIST	beta	Juggernaut Punch (H)	Dash	Juggernaut Headcrush	Pos:+384,Dmg:28,Mid,KD
 ASSIST	gamma	Juggernaut Body Press (H)	Variety	Juggernaut Headcrush	Pos:-48,Dmg:22,Overhead,KD
+TRAIT	Super armor: pl29_main refills his timed armor every frame, so he takes hits without flinching.
+TRAIT	Cytorrak Power-up (623+PP) is a 50 frame pose after which his attacks do 1.5 times the damage until a hit uses it up.
+TRAIT	Earthquake Punch (632+P) throws out three pieces of ground, five with HP; Juggernaut Punch (41236+P) dashes forward with HP.
+TRAIT	Juggernaut Body Press (41236+K) is a jump that comes down on the opponent, and can be done in the air.
+TRAIT	Juggernaut Headcrush (236+PP) is a charge that hits again and again; pressing the buttons adds hits, from 3 up to 7.
 MOVE	NORM	Stand LP	5LP	10	3	20	-11	-12	M	
 MOVE	NORM	Stand MP	5MP	11	6	29	-16	-21	M	
 MOVE	NORM	Stand HP	5HP	9	8	41	-24	-31	M	
@@ -21,12 +26,13 @@ MOVE	NORM	Jump HP	j.HP	13	5	15	-	+17	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	7	12	8	+6	+5	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	1	21	+3	+4	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	14	+24	+17	M	Overhead,AirFin
-MOVE	SPEC	Earthquake Punch (LP)	632+LP	14	8	46	-10	-27	M	
+MOVE	CMD	Forward HP	6+HP	13	10	44	Launch	-36	M	
+MOVE	SPEC	Earthquake Punch (LP)	632+LP	14	8	46	+6	-27	M	
 MOVE	SPEC	Earthquake Punch (HP)	632+HP	18	6	56	-20	-37	M	
 MOVE	SPEC	Cytorrak Power-up	623+PP	-	-	50	-	-	M	
 MOVE	SPEC	Juggernaut Punch (LP)	41236+LP	14	12	40	KD	-26	M	
 MOVE	SPEC	Juggernaut Punch (HP)	41236+HP	23	9	62	KD	-48	M	
-MOVE	SPEC	05	214+KK	-	-	-	-	-	-	
+MOVE	SPEC	Unused 214+KK (no effect)	214+KK	-	-	-	-	-	-	
 MOVE	SPEC	Juggernaut Body Press (LK)	41236+LK	11	24	46	KD	-18	M	Overhead
 MOVE	SPEC	Juggernaut Body Press (HK)	41236+HK	15	31	40	KD	-25	M	Overhead
 MOVE	HYPER	Juggernaut Headcrush	236+PP	6	39	44	KD	-46	M	

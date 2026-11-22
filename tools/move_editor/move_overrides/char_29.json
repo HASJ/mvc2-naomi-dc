@@ -1,0 +1,36 @@
+{
+  "full_page": true,
+  "traits": [
+    "Super armor: pl29_main refills his timed armor every frame, so he takes hits without flinching.",
+    "Cytorrak Power-up (623+PP) is a 50 frame pose after which his attacks do 1.5 times the damage until a hit uses it up.",
+    "Earthquake Punch (632+P) throws out three pieces of ground, five with HP; Juggernaut Punch (41236+P) dashes forward with HP.",
+    "Juggernaut Body Press (41236+K) is a jump that comes down on the opponent, and can be done in the air.",
+    "Juggernaut Headcrush (236+PP) is a charge that hits again and again; pressing the buttons adds hits, from 3 up to 7."
+  ],
+  "command_normals": [
+    {
+      "name": "Forward HP",
+      "command": "6+HP",
+      "state": "20:3",
+      "atck_no": 18,
+      "measure": {
+        "distance": "close"
+      }
+    }
+  ],
+  "moves": {
+    "pl_stand_ret": {
+      "name": "Unused 214+KK (no effect)"
+    },
+    "sp_powerup": {
+      "name": "Cytorrak Power-up",
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    }
+  }
+}

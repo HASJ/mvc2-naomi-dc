@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	32	Colossus	auto
+CHAR	32	Colossus	full
 ASSIST	alpha	Power Tackle (L)	Dash	Super Dive	Pos:+384,Dmg:25,Mid,Launch
 ASSIST	beta	Power Tackle (H)	Anti-air	Super Dive	Pos:-48,Dmg:25,Mid,Launch
 ASSIST	gamma	Standing HK (H)	Launcher	Super Dive	Pos:-48,Dmg:16,Mid,Launch,Launcher
+TRAIT	Super Armor (214+PP) gives him armor for 600 frames: a hit only slows him down, and a hyper still goes through the special-move armor.
+TRAIT	Power Tackle (236+K) and Giant Swing (236+P) have their own armor while they last; the armor ends with the move.
+TRAIT	Giant Swing is a rush that grabs the opponent it hits; mashing the buttons makes the throw stronger.
+TRAIT	Super Dive (236+PP) goes up off the screen, then down at an angle.
+TRAIT	His forward heavy punch is a different attack from the standing one.
 MOVE	NORM	Stand LP	5LP	4	4	5	+4	+3	M	
 MOVE	NORM	Stand MP	5MP	10	3	17	-1	-6	M	
 MOVE	NORM	Stand HP	5HP	13	3	25	Launch	-10	M	

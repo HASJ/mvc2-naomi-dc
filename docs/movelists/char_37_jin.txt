@@ -1,9 +1,13 @@
-Jin (0x37) — Automatic Page
-===========================
+Jin (0x37) — Full Page
+======================
 
 Unique traits
 -------------
-  (none listed)
+  * Saotome Typhoon ([4]6+P) is a dash that hits again and again; Saotome Dynamite ([2]8+P) is a rising attack with sparks; both are charge moves.
+  * Saotome Crash (63214+K) is a dash that grabs the opponent, carries them up the screen and down again, and throws.
+  * Blodia Vulcan (214+PP) rises with the opponent; Blodia Punch (236+PP) is a dash behind a beam; Saotome Cyclone (236+KK) spins forward and catches the opponent.
+  * Once a round, low on vitality, Saotome Shine comes by itself as a hyper combo of its own.
+  * His throw needs the stick toward or away and a heavy button: a kick throw or a punch throw (in the air only the punch). Jump HK held down is a three-hit dive.
 
 Assists
 -------
@@ -38,10 +42,10 @@ Normals
 
 Command Normals
 ---------------
-  Move                 | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  ---------------------+----------+----+-----+-----+-----+-----+-----+-------------
-  Jumping HK with down | j.2HK    | 13 | 20  | 0   | +24 | +17 | [M] | Air Finisher
-  Air Throw            | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+  Move                            | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------------------+----------+----+-----+-----+-----+-----+-----+-------------
+  Dive Kick (jump HK, stick down) | j.2HK    | 13 | 20  | 0   | +24 | +17 | [M] | Air Finisher
+  Air Throw                       | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------

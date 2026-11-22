@@ -46,21 +46,21 @@ computed from `PLXX_DAT.BIN`.
 | 26 | [M. Bison](char_26_m_bison.txt) | full | 31 | 30 | 0 |
 | 27 | [Ken](char_27_ken.txt) | full | 33 | 32 | 0 |
 | 28 | [Gambit](char_28_gambit.txt) | full | 29 | 28 | 0 |
-| 29 | [Juggernaut](char_29_juggernaut.txt) | auto | 27 | 26 | 0 |
-| 2a | [Storm](char_2a_storm.txt) | auto | 26 | 24 | 0 |
-| 2b | [Sabretooth](char_2b_sabretooth.txt) | auto | 25 | 24 | 1 |
+| 29 | [Juggernaut](char_29_juggernaut.txt) | full | 28 | 27 | 0 |
+| 2a | [Storm](char_2a_storm.txt) | full | 29 | 29 | 0 |
+| 2b | [Sabretooth](char_2b_sabretooth.txt) | full | 26 | 26 | 0 |
 | 2c | [Magneto](char_2c_magneto.txt) | full | 27 | 26 | 0 |
-| 2d | [Shuma-Gorath](char_2d_shuma_gorath.txt) | auto | 25 | 24 | 1 |
-| 2e | [War Machine](char_2e_war_machine.txt) | auto | 32 | 26 | 0 |
-| 2f | [Silver Samurai](char_2f_silver_samurai.txt) | auto | 25 | 25 | 0 |
-| 30 | [Omega Red](char_30_omega_red.txt) | auto | 23 | 18 | 0 |
-| 31 | [Spiral](char_31_spiral.txt) | auto | 30 | 28 | 0 |
-| 32 | [Colossus](char_32_colossus.txt) | auto | 26 | 25 | 0 |
-| 33 | [Iron Man](char_33_iron_man.txt) | auto | 29 | 23 | 0 |
-| 34 | [Sentinel](char_34_sentinel.txt) | auto | 25 | 20 | 0 |
-| 35 | [Blackheart](char_35_blackheart.txt) | auto | 24 | 17 | 0 |
-| 36 | [Thanos](char_36_thanos.txt) | auto | 26 | 26 | 0 |
-| 37 | [Jin](char_37_jin.txt) | auto | 28 | 27 | 0 |
+| 2d | [Shuma-Gorath](char_2d_shuma_gorath.txt) | full | 27 | 27 | 0 |
+| 2e | [War Machine](char_2e_war_machine.txt) | full | 33 | 27 | 0 |
+| 2f | [Silver Samurai](char_2f_silver_samurai.txt) | full | 26 | 25 | 1 |
+| 30 | [Omega Red](char_30_omega_red.txt) | full | 23 | 22 | 0 |
+| 31 | [Spiral](char_31_spiral.txt) | full | 30 | 28 | 1 |
+| 32 | [Colossus](char_32_colossus.txt) | full | 26 | 25 | 0 |
+| 33 | [Iron Man](char_33_iron_man.txt) | full | 30 | 24 | 0 |
+| 34 | [Sentinel](char_34_sentinel.txt) | full | 25 | 23 | 0 |
+| 35 | [Blackheart](char_35_blackheart.txt) | full | 24 | 19 | 0 |
+| 36 | [Thanos](char_36_thanos.txt) | full | 26 | 26 | 0 |
+| 37 | [Jin](char_37_jin.txt) | full | 28 | 27 | 0 |
 | 38 | [Captain Commando](char_38_captain_commando.txt) | full | 27 | 27 | 0 |
-| 39 | [Wolverine (Bone)](char_39_wolverine_bone.txt) | auto | 28 | 24 | 2 |
-| 3a | [Servbot](char_3a_servbot.txt) | auto | 26 | 23 | 1 |
+| 39 | [Wolverine (Bone)](char_39_wolverine_bone.txt) | full | 29 | 27 | 2 |
+| 3a | [Servbot](char_3a_servbot.txt) | full | 27 | 27 | 0 |

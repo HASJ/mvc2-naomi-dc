@@ -1,0 +1,63 @@
+{
+  "full_page": true,
+  "traits": [
+    "Typhoon (236+K) works on the ground and in the air, once a jump; in the air she slows to a near stop. Double Typhoon (63214+K) is the same move with its own attack.",
+    "Flight (214+KK) lasts 900 frames. Lightning Attack (HP+LK) is a dash in any of eight directions that can be followed by one more.",
+    "Lightning Sphere (air 214+P) can only be used in the air.",
+    "Lightning Storm (41236+PP) and Hail Storm (214+PP) are hypers kept going by pressing the buttons; Hail Storm rises first and is then kept going.",
+    "Her jump MP changes with the stick: up or down gives a different attack."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "command_normals": [
+    {
+      "name": "Jump MP (stick up)",
+      "command": "j.8MP",
+      "state": "11:7",
+      "atck_no": 13,
+      "measure": {
+        "distance": "close"
+      }
+    },
+    {
+      "name": "Jump MP (stick down)",
+      "command": "j.2MP",
+      "state": "11:6",
+      "atck_no": 13,
+      "measure": {
+        "distance": "close"
+      }
+    },
+    {
+      "name": "Lightning Attack",
+      "command": "HP+LK",
+      "state": "22:0",
+      "atck_no": 86,
+      "measure": {
+        "distance": "close",
+        "input": "HP+LK"
+      }
+    }
+  ],
+  "moves": {
+    "sp_lstorm": {
+      "name": "Lightning Storm",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    },
+    "sp_hail": {
+      "name": "Hail Storm",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    }
+  }
+}

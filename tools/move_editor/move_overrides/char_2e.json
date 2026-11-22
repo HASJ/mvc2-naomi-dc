@@ -1,0 +1,32 @@
+{
+  "full_page": true,
+  "traits": [
+    "Flight (214+KK) lasts 480 frames and ends if used again; while flying he can attack freely in the air.",
+    "Shoulder Cannon (236+P) fires three missiles, five with the stronger button, one every four frames; 236+K does it crouching.",
+    "Smart Bomb (HP+LK): the stick forward or back (or neither) picks its strength; one at a time, on the ground or in the air.",
+    "Stand HP fires a shot and holds the pose for 40 frames; crouch HP is a flash then a beam. They have no hitbox of their own.",
+    "Proton Cannon (236+PP) is a beam held for two seconds; War Destroyer (236+KK) rains shots from above."
+  ],
+  "command_names": {
+    "j.8HP": "Jump HP (stick up)",
+    "j.2HP": "Jump HP (stick down)",
+    "j.2HK": "Dive Kick (jump HK, stick down)",
+    "j.8HK": "Jump HK (stick up)"
+  },
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "command_normals": [
+    {
+      "name": "Smart Bomb",
+      "command": "HP+LK",
+      "state": "21:16",
+      "atck_no": 50,
+      "measure": {
+        "setup": "close,non_attack",
+        "input": "HP+LK"
+      }
+    }
+  ],
+  "moves": {}
+}

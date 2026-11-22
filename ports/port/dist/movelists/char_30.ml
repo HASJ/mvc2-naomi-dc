@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	30	Omega Red	auto
+CHAR	30	Omega Red	full
 ASSIST	alpha	Carbonadium Coil	Throw	Omega Destroyer	Pos:+384
 ASSIST	beta	Omega Strike (H)	Anti-air	Omega Destroyer	Pos:-48,Dmg:16,Mid,Launch
 ASSIST	gamma	Burrowing Coil (L)	Ground	Omega Destroyer	Pos:-16,Dmg:6,Mid,Projectile
+TRAIT	Carbonadium Coil (236+P, both punches for the strong one) is thrown out; if it catches, a punch pulls the opponent in and a kick throws them.
+TRAIT	The coil also works in the air (236+P), and Kuuchuu Carbonadium Coil (air 236+K) hooks on so he can swing.
+TRAIT	Omega Strike (236+K) throws the coil to hook on and swing: let go with the stick's way, or swing in with a kick.
+TRAIT	Omega Destroyer (214+PP, on the ground or in the air) is a dash until the opponent is hit, then the coils grab them.
+TRAIT	His heavy attack sweeps with the stick's way, his heavy punch hits again, and the heavy one holds its last frame for a while.
 MOVE	NORM	Stand LP	5LP	4	3	11	-2	-3	M	
 MOVE	NORM	Stand MP	5MP	9	6	16	Launch	-6	M	Launcher
 MOVE	NORM	Stand HP	5HP	13	4	34	-1	-8	M	
@@ -21,8 +26,8 @@ MOVE	NORM	Jump HP	j.HP	15	13	13	+18	+13	M	Overhead
 MOVE	NORM	Jump LK	j.LK	5	4	6	-	-	M	Overhead
 MOVE	NORM	Jump MK	j.MK	5	4	4	+4	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	12	16	+16	+11	M	Overhead,AirFin
-MOVE	SPEC	Carbonadium Coil	236+P	-	-	-	-	-	-	
-MOVE	SPEC	Kuuchuu Carbonadium Coil	air 236+K	-	-	-	-	-	-	
-MOVE	SPEC	Omega Strike	236+K	-	-	-	-	-	-	
-MOVE	HYPER	Omega Destroyer	214+PP	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Carbonadium Coil	236+P	23	4	71	Launch	-10	M	Throw
+MOVE	SPEC	Kuuchuu Carbonadium Coil	air 236+K	16	4	55	-	-	M	
+MOVE	SPEC	Omega Strike	236+K	14	3	25	Launch	-10	M	
+MOVE	HYPER	Omega Destroyer	214+PP	34	1	126	KD	-64	M	Soft KD
 MOVE	HYPER	Omega Destroyer in the air	air 214+PP	23	16	12	DM6	-	M	

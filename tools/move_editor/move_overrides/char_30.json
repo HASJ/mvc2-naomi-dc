@@ -1,0 +1,54 @@
+{
+  "full_page": true,
+  "traits": [
+    "Carbonadium Coil (236+P, both punches for the strong one) is thrown out; if it catches, a punch pulls the opponent in and a kick throws them.",
+    "The coil also works in the air (236+P), and Kuuchuu Carbonadium Coil (air 236+K) hooks on so he can swing.",
+    "Omega Strike (236+K) throws the coil to hook on and swing: let go with the stick's way, or swing in with a kick.",
+    "Omega Destroyer (214+PP, on the ground or in the air) is a dash until the opponent is hit, then the coils grab them.",
+    "His heavy attack sweeps with the stick's way, his heavy punch hits again, and the heavy one holds its last frame for a while."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_coil": {
+      "name": "Carbonadium Coil",
+      "properties": [
+        "Throw"
+      ],
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close"
+        }
+      }
+    },
+    "sp_jcoil": {
+      "name": "Kuuchuu Carbonadium Coil",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,air:12"
+        }
+      }
+    },
+    "sp_strike": {
+      "name": "Omega Strike",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close"
+        }
+      }
+    },
+    "sp_destroyer": {
+      "name": "Omega Destroyer",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    }
+  }
+}

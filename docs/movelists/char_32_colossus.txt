@@ -1,9 +1,13 @@
-Colossus (0x32) — Automatic Page
-================================
+Colossus (0x32) — Full Page
+===========================
 
 Unique traits
 -------------
-  (none listed)
+  * Super Armor (214+PP) gives him armor for 600 frames: a hit only slows him down, and a hyper still goes through the special-move armor.
+  * Power Tackle (236+K) and Giant Swing (236+P) have their own armor while they last; the armor ends with the move.
+  * Giant Swing is a rush that grabs the opponent it hits; mashing the buttons makes the throw stronger.
+  * Super Dive (236+PP) goes up off the screen, then down at an angle.
+  * His forward heavy punch is a different attack from the standing one.
 
 Assists
 -------

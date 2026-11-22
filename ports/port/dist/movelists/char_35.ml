@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	35	Blackheart	auto
+CHAR	35	Blackheart	full
 ASSIST	alpha	Dark Thunder (L)	Ground	Judgement Day	Pos:+384,Dmg:6,Mid,Projectile
 ASSIST	beta	Inferno (H)	Anti-air	Armageddon	Pos:+80,Dmg:6,Mid
 ASSIST	gamma	Launcher (H)	Launcher	Heart of Darkness	Pos:-48,Dmg:15,Mid,Launch
+TRAIT	Dark Thunder (41236+P) is a ground projectile; Inferno (63214+P) is a ground move that sets off an effect in front of him.
+TRAIT	Heart of Darkness (236+PP) and Armageddon (236+KK) are ground hypers; Armageddon rises off the screen.
+TRAIT	Judgement Day (214+PP) works on the ground and in the air, once a jump.
+TRAIT	His heavy and middle attacks set off their effects as the animation says.
+TRAIT	His dash moves in steps the animation gives; he rises out of the floor when he appears.
 MOVE	NORM	Stand LP	5LP	6	4	4	+4	+3	M	
 MOVE	NORM	Stand MP	5MP	13	6	28	Launch	-36	M	Launcher
 MOVE	NORM	Stand HP	5HP	17	2	38	Launch	+12	M	
@@ -23,7 +28,7 @@ MOVE	NORM	Jump MK	j.MK	6	2	6	+7	+3	M	Overhead,AirFin
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	
 MOVE	SPEC	Dark Thunder (LP)	41236+LP	18	1	86	KD	-55	M	Projectile
 MOVE	SPEC	Dark Thunder (HP)	41236+HP	18	1	86	KD	-67	M	Projectile
-MOVE	SPEC	Inferno	63214+P	-	-	-	-	-	-	
-MOVE	HYPER	Heart of Darkness	236+PP	19	1	155	Launch	-106	M	Projectile
-MOVE	HYPER	Armageddon	236+KK	-	-	-	-	-	-	
+MOVE	SPEC	Inferno	63214+P	33	1	79	KD	-59	M	
+MOVE	HYPER	Heart of Darkness	236+PP	19	1	155	Launch	-31	M	Projectile
+MOVE	HYPER	Armageddon	236+KK	29	1	100	KD	+20	M	
 MOVE	HYPER	Judgement Day	214+PP	20	1	119	Launch	-54	M	Projectile

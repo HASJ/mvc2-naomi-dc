@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	2f	Silver Samurai	auto
+CHAR	2f	Silver Samurai	full
 ASSIST	alpha	Hyakuretsutou (H)	Ground	Hyper Hyakuretsutou	Pos:-48,Dmg:4,Mid,Launch,Projectile
 ASSIST	beta	Shuriken (H)	Projectile	Cho-Shuriken	Pos:+80,Dmg:16,Mid,AirFin,Projectile
 ASSIST	gamma	Crouching HP (H)	Launcher	Raimeiken / Hyougaken / Homuraken	Pos:-48,Dmg:13,Mid,Launch,Launcher
+TRAIT	Toki hyper combos (214+P lightning, 214+LK ice, 214+HK fire) put an element on him for 1152 frames; repeating one raises its level, up to 2.
+TRAIT	Each element changes his attack and defence power, ice adds armor, and Raimeiken (236+KK) becomes Hyougaken (ice) or Homuraken (fire).
+TRAIT	Shuriken (236+P) works in the air too; Cho-Shuriken (236+PP) works in the air only with the lightning element.
+TRAIT	Hyakuretsutou (623+P or mash P) can be followed by Running Hyakuretsutou (6,6+P) while its dash timer runs.
+TRAIT	His heavy punch can follow with a lunge, his heavy kick hops, and the crouching light punch chains into a second hit.
 MOVE	NORM	Stand LP	5LP	5	3	20	-11	-12	M	
 MOVE	NORM	Stand MP	5MP	1	4	17	-2	-11	M	
 MOVE	NORM	Stand HP	5HP	11	2	45	-22	-29	M	
@@ -21,11 +26,12 @@ MOVE	NORM	Jump HP	j.HP	10	2	25	-14	-19	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	18	4	+6	+5	M	Overhead
 MOVE	NORM	Jump MK	j.MK	4	4	16	+18	+13	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	1	27	+16	+9	M	Overhead,AirFin
+MOVE	CMD	Toki-Rai (hyper)	214+PP	-	-	95	-	-	M	
 MOVE	SPEC	Shuriken	236+P	14	1	49	-11	-4	M	AirFin,Projectile
 MOVE	SPEC	Hyakuretsutou	P mash	5	53(23)	17	-3	-11	M	Projectile
 MOVE	SPEC	Running Hyakuretsutou	6,6+P	5	3	20	-11	+10	M	
-MOVE	HYPER	Raimeiken	236+KK	21	1	125	Launch	-4	M	Projectile
-MOVE	HYPER	Bushin	214+KK	-	-	95	-	-	M	
+MOVE	HYPER	Raimeiken	236+KK	21	1	125	Launch	-1	M	Projectile
+MOVE	HYPER	Bushin (not used)	214+KK	-	-	22	-	-	C	
 MOVE	HYPER	Cho-Shuriken	236+PP	22	1	77	Launch	-42	M	AirFin,Projectile
-MOVE	HYPER	Toki-Hyo	214+KK	-	-	95	-	-	M	Dur:1152F,Armor
+MOVE	HYPER	Toki-Hyo / Toki-En (LK / HK)	214+KK	-	-	95	-	-	M	Dur:1152F,Armor
 NOTE	Jump HK: start-up or recovery depends on a held button or a code timer

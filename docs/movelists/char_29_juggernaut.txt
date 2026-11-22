@@ -1,9 +1,13 @@
-Juggernaut (0x29) — Automatic Page
-==================================
+Juggernaut (0x29) — Full Page
+=============================
 
 Unique traits
 -------------
-  (none listed)
+  * Super armor: pl29_main refills his timed armor every frame, so he takes hits without flinching.
+  * Cytorrak Power-up (623+PP) is a 50 frame pose after which his attacks do 1.5 times the damage until a hit uses it up.
+  * Earthquake Punch (632+P) throws out three pieces of ground, five with HP; Juggernaut Punch (41236+P) dashes forward with HP.
+  * Juggernaut Body Press (41236+K) is a jump that comes down on the opponent, and can be done in the air.
+  * Juggernaut Headcrush (236+PP) is a charge that hits again and again; pressing the buttons adds hits, from 3 up to 7.
 
 Assists
 -------
@@ -36,16 +40,22 @@ Normals
   Jump MK   | j.MK  | 7  | 1   | 21  | +3     | +4  | [M] | Overhead
   Jump HK   | j.HK  | 13 | 6   | 14  | +24    | +17 | [M] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move       | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  -----------+-------+----+-----+-----+--------+-----+-----+-----------
+  Forward HP | 6+HP  | 13 | 10  | 44  | Launch | -36 | [M] |
+
 Specials
 --------
   Move                       | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------------------+----------+----+-----+-----+-----+-----+-----+-----------
-  Earthquake Punch (LP)      | 632+LP   | 14 | 8   | 46  | -10 | -27 | [M] |
+  Earthquake Punch (LP)      | 632+LP   | 14 | 8   | 46  | +6  | -27 | [M] |
   Earthquake Punch (HP)      | 632+HP   | 18 | 6   | 56  | -20 | -37 | [M] |
   Cytorrak Power-up          | 623+PP   | -  | -   | 50  | -   | -   | [M] |
   Juggernaut Punch (LP)      | 41236+LP | 14 | 12  | 40  | KD  | -26 | [M] |
   Juggernaut Punch (HP)      | 41236+HP | 23 | 9   | 62  | KD  | -48 | [M] |
-  05                         | 214+KK   | -  | -   | -   | -   | -   | [-] |
+  Unused 214+KK (no effect)  | 214+KK   | -  | -   | -   | -   | -   | [-] |
   Juggernaut Body Press (LK) | 41236+LK | 11 | 24  | 46  | KD  | -18 | [M] | Overhead
   Juggernaut Body Press (HK) | 41236+HK | 15 | 31  | 40  | KD  | -25 | [M] | Overhead
 

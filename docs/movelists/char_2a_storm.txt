@@ -1,9 +1,13 @@
-Storm (0x2a) — Automatic Page
-=============================
+Storm (0x2a) — Full Page
+========================
 
 Unique traits
 -------------
-  (none listed)
+  * Typhoon (236+K) works on the ground and in the air, once a jump; in the air she slows to a near stop. Double Typhoon (63214+K) is the same move with its own attack.
+  * Flight (214+KK) lasts 900 frames. Lightning Attack (HP+LK) is a dash in any of eight directions that can be followed by one more.
+  * Lightning Sphere (air 214+P) can only be used in the air.
+  * Lightning Storm (41236+PP) and Hail Storm (214+PP) are hypers kept going by pressing the buttons; Hail Storm rises first and is then kept going.
+  * Her jump MP changes with the stick: up or down gives a different attack.
 
 Assists
 -------
@@ -36,6 +40,14 @@ Normals
   Jump MK   | j.MK  | 5  | 3   | 8   | +1     | +0  | [M] | Overhead
   Jump HK   | j.HK  | 9  | 4   | 22  | +21    | +14 | [M] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                 | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ---------------------+-------+----+-----+-----+--------+-----+-----+-----------
+  Jump MP (stick up)   | j.8MP | 5  | 4   | 5   | -      | -   | [M] | Overhead
+  Jump MP (stick down) | j.2MP | 4  | 2   | 7   | +3     | +2  | [M] | Overhead
+  Lightning Attack     | HP+LK | 11 | 32  | 27  | Launch | -15 | [M] |
+
 Specials
 --------
   Move                  | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
@@ -43,7 +55,7 @@ Specials
   Typhoon (LK)          | 236+LK     | 14 | 1   | 63  | -20    | -27 | [M] | Air Finisher,Projectile
   Typhoon (HK)          | 236+HK     | 26 | 1   | 67  | -24    | -31 | [M] | Air Finisher,Projectile
   Flight                | 214+KK     | -  | -   | 37  | -      | -   | [M] |
-  Double Typhoon        | 63214+K    | 73 | 1   | 14  | Launch | +16 | [M] | Projectile
+  Double Typhoon        | 63214+K    | 73 | 1   | 13  | Launch | +14 | [M] | Projectile
   Lightning Sphere (LP) | air 214+LP | 19 | 1   | 42  | -      | -   | [M] | Overhead,Projectile
   Lightning Sphere (HP) | air 214+HP | 19 | 1   | 36  | -      | -   | [M] | Overhead,Projectile
 
@@ -51,7 +63,7 @@ Hypers
 ------
   Move            | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   ----------------+----------+----+-----+-----+-----+-----+-----+--------------------
-  Lightning Storm | 41236+PP | -  | -   | -   | -   | -   | [-] | Soft KD,Invuln:1-6F
-  Hail Storm      | 214+PP   | -  | -   | -   | -   | -   | [-] | Soft KD
+  Lightning Storm | 41236+PP | 38 | 1   | 101 | KD  | -44 | [M] | Soft KD,Invuln:1-6F
+  Hail Storm      | 214+PP   | 49 | 1   | 39  | KD  | +38 | [M] | Soft KD
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

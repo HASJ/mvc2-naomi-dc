@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1503 move(s) where the in-game measurement differs from the computed frame data.
+1528 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -15824,7 +15824,7 @@ Input `632+LP`, status OK.
 | st | 14 | 14 |  |
 | act | 8 | 8 |  |
 | rec | 4 | 46 | +42 |
-| hit | +12 | -10 | -22 |
+| hit | +12 | +6 | -6 |
 | blk | +6 | -27 | -33 |
 
 Harness note: st_from_hit
@@ -16088,6 +16088,48 @@ Input `j.HK`, status OK.
 | hit | - | +21 |  |
 | blk | - | +14 |  |
 
+## Storm (2a): Jump MP (stick up) `cmd_j_8mp`
+
+Input `j.8MP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 11 | 5 | -6 |
+| act | 4 | 4 |  |
+| rec | 33 | 5 | -28 |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: st_from_hit,keep_act,whiffed,chain,unblocked
+
+## Storm (2a): Jump MP (stick down) `cmd_j_2mp`
+
+Input `j.2MP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 11 | 4 | -7 |
+| act | 4 | 2 | -2 |
+| rec | 39 | 7 | -32 |
+| hit | - | +3 |  |
+| blk | - | +2 |  |
+
+Harness note: chain
+
+## Storm (2a): Lightning Attack `cmd_hp_lk`
+
+Input `HP+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 11 |  |
+| act | - | 32 |  |
+| rec | - | 27 |  |
+| hit | - | Launch |  |
+| blk | - | -15 |  |
+
+Harness note: st_from_hit
+
 ## Storm (2a): Typhoon (LK) `sp_typhoon:LK`
 
 Input `236+LK`, status OK.
@@ -16128,9 +16170,9 @@ Input `63214+K`, status OK.
 |-------|---------:|---------:|------:|
 | st | 1 | 73 | +72 |
 | act | - | 1 |  |
-| rec | 86 | 14 | -72 |
+| rec | 86 | 13 | -73 |
 | hit | Launch | Launch |  |
-| blk | -69 | +16 | +85 |
+| blk | -69 | +14 | +83 |
 
 Harness note: st_from_hit
 - code timer: `shl2a_01_init:110 timer0 {'LK': 60, 'HK': 60}`
@@ -16165,6 +16207,41 @@ Input `air 214+HP`, status OK.
 
 Harness note: whiffed,unblocked
 - code timer: `shl2a_04_init:75 timer0 {'LP': 60, 'HP': 60}`
+
+## Storm (2a): Lightning Storm `sp_lstorm:*`
+
+Input `41236+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 38 |  |
+| act | - | 1 |  |
+| rec | - | 101 |  |
+| hit | - | KD |  |
+| blk | - | -44 |  |
+
+Harness note: st_from_hit
+- code timer: `lstorm_init:913 timer0 {'LP': 48, 'HP': 48}`
+- code timer: `lstorm_init:914 timer1 {'LP': 16, 'HP': 16}`
+
+## Storm (2a): Hail Storm `sp_hail:*`
+
+Input `214+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 49 |  |
+| act | - | 1 |  |
+| rec | - | 39 |  |
+| hit | - | KD |  |
+| blk | - | +38 |  |
+
+Harness note: st_from_hit
+- code timer: `shl2a_03_init:78 timer0 {'LP': 100, 'HP': 100}`
+- code timer: `hail_init:1209 timer0 {'LP': 40, 'HP': 40}`
+- code timer: `hail_wait:1244 timer0 {'LP': 8, 'HP': 8}`
+- code timer: `hail_move:1259 timer0 {'LP': 32, 'HP': 32}`
+- code timer: `hail_move:1260 timer1 {'LP': 16, 'HP': 16}`
 
 ## Sabretooth (2b): Stand LP `norm_5lp`
 
@@ -16404,19 +16481,37 @@ Harness note: st_from_hit
 - code timer: `berserk_init:1007 timer0 {'HP': 32}`
 - code timer: `berserk_move:1040 timer0 {'LP': 1, 'HP': 1}`
 
-## Sabretooth (2b): Birdie `sp_birdie:*`
+## Sabretooth (2b): Birdie (LK) `sp_birdie:LK`
 
-Input `63214+K`, status NO_ATTACK.
+Input `63214+LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | - |  |
+| st | - | - |  |
 | act | - | - |  |
-| rec | 51 | - |  |
-| hit | -34 | - |  |
-| blk | -34 | - |  |
+| rec | 51 | 52 | +1 |
+| hit | - | - |  |
+| blk | - | - |  |
 
-Harness note: no_hitbox
+Harness note: non_attack
+- code timer: `shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}`
+- code timer: `shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}`
+- code timer: `shl2b_00_move:100 timer1 {'LK': 0, 'HK': 1}`
+- code timer: `shl2b_00_move:104 timer0 {'LK': 32, 'HK': 32}`
+
+## Sabretooth (2b): Birdie (HK) `sp_birdie:HK`
+
+Input `63214+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | 51 | 52 | +1 |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
 - code timer: `shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}`
 - code timer: `shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}`
 - code timer: `shl2b_00_move:100 timer1 {'LK': 0, 'HK': 1}`
@@ -17000,6 +17095,32 @@ Input `j.HK`, status OK.
 | hit | - | +24 |  |
 | blk | - | +17 |  |
 
+## Shuma-Gorath (2d): Jump HP (stick up) `cmd_j_8hp`
+
+Input `j.8HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 8 |  |
+| act | 4(3) | 4(3) |  |
+| rec | 23 | 22 | -1 |
+| hit | Launch | Launch |  |
+| blk | - | - |  |
+
+Harness note: whiffed,unblocked
+
+## Shuma-Gorath (2d): Dive Kick (jump HK, stick down) `cmd_j_2hk`
+
+Input `j.2HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 3 | 11 | +8 |
+| act | 9 | 8 | -1 |
+| rec | 34 | 19 | -15 |
+| hit | KD | KD |  |
+| blk | - | -23 |  |
+
 ## Shuma-Gorath (2d): Mystic Stare (LP) `sp_stare:LP`
 
 Input `[4]6+LP`, status OK.
@@ -17076,17 +17197,17 @@ Harness note: st_from_hit,whiffed,unblocked
 
 ## Shuma-Gorath (2d): Devitalization `sp_devital:*`
 
-Input `63214+K`, status NO_ATTACK.
+Input `63214+K`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 80 | - |  |
-| act | 8 | - |  |
-| rec | - | - |  |
-| hit | KD | - |  |
+| st | - | - |  |
+| act | - | - |  |
+| rec | - | 33 |  |
+| hit | - | - |  |
 | blk | - | - |  |
 
-Harness note: no_hitbox
+Harness note: non_attack
 
 ## Shuma-Gorath (2d): Chaos Dimension `sp_chaos:*`
 
@@ -17258,7 +17379,7 @@ Input `j.HK`, status OK.
 | hit | - | +8 |  |
 | blk | - | +3 |  |
 
-## War Machine (2e): Air heavy punch with down `cmd_j_2hp`
+## War Machine (2e): Jump HP (stick down) `cmd_j_2hp`
 
 Input `j.2HP`, status OK.
 
@@ -17270,7 +17391,7 @@ Input `j.2HP`, status OK.
 | hit | - | +17 |  |
 | blk | - | +12 |  |
 
-## War Machine (2e): Air heavy kick with down `cmd_j_2hk`
+## War Machine (2e): Dive Kick (jump HK, stick down) `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -17282,7 +17403,7 @@ Input `j.2HK`, status OK.
 | hit | - | -26 |  |
 | blk | - | -31 |  |
 
-## War Machine (2e): Air heavy kick with up `cmd_j_8hk`
+## War Machine (2e): Jump HK (stick up) `cmd_j_8hk`
 
 Input `j.8HK`, status OK.
 
@@ -17293,6 +17414,20 @@ Input `j.8HK`, status OK.
 | rec | 19 | 19 |  |
 | hit | Launch | Launch |  |
 | blk | - | +13 |  |
+
+## War Machine (2e): Smart Bomb `cmd_hp_lk`
+
+Input `HP+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | - | 60 |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
 
 ## War Machine (2e): Repulsor Blast (LP) `sp_repulsor:LP`
 
@@ -17443,7 +17578,7 @@ Input `236+KK`, status OK.
 | act | - | 1 |  |
 | rec | 59 | 138 | +79 |
 | hit | KD | KD |  |
-| blk | -42 | -113 | -71 |
+| blk | -42 | -22 | +20 |
 
 Harness note: st_from_hit
 - code timer: `pls2e_00_appear_init:94 timer0 {'*': 60}`
@@ -17636,6 +17771,20 @@ Input `j.HK`, status OK.
 | hit | - | +16 |  |
 | blk | - | +9 |  |
 
+## Silver Samurai (2f): Toki-Rai (hyper) `cmd_214_pp`
+
+Input `214+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | 34 | 95 | +61 |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
+
 ## Silver Samurai (2f): Shuriken `sp_shuriken:*`
 
 Input `236+P`, status OK.
@@ -17691,25 +17840,23 @@ Input `236+KK`, status OK.
 | act | - | 1 |  |
 | rec | 51 | 125 | +74 |
 | hit | Launch | Launch |  |
-| blk | -34 | -4 | +30 |
+| blk | -34 | -1 | +33 |
 
 Harness note: st_from_hit
 - code timer: `raimei_init:987 timer0 {'LK': 128, 'HK': 128}`
 - code timer: `raimei_init:988 timer1 {'LK': 30, 'HK': 30}`
 
-## Silver Samurai (2f): Bushin `sp_bushin:*`
+## Silver Samurai (2f): Bushin (not used) `sp_bushin:*`
 
-Input `214+KK`, status OK.
+Input `214+KK`, status SKIP.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 22 | 95 | +73 |
+| rec | 22 | - |  |
 | hit | - | - |  |
 | blk | - | - |  |
-
-Harness note: non_attack
 - code timer: `shl2f_03_init:53 timer0 {'LK': 120, 'HK': 120}`
 - code timer: `shl2f_03_init:54 timer1 {'LK': 8, 'HK': 8}`
 - code timer: `bushin_init:1152 timer0 {'LK': 1, 'HK': 1}`
@@ -17733,7 +17880,7 @@ Harness note: st_from_hit
 - code timer: `shl2f_00_init:92 timer1 {'LP': 100, 'HP': 100}`
 - code timer: `shl2f_00_move:202 timer1 {'LP': 1000, 'HP': 1000}`
 
-## Silver Samurai (2f): Toki-Hyo `sp_elem_k:*`
+## Silver Samurai (2f): Toki-Hyo / Toki-En (LK / HK) `sp_elem_k:*`
 
 Input `214+KK`, status OK.
 
@@ -17955,6 +18102,72 @@ Input `j.HK`, status OK.
 | hit | - | +16 |  |
 | blk | - | +11 |  |
 
+## Omega Red (30): Carbonadium Coil `sp_coil:*`
+
+Input `236+P`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 23 |  |
+| act | - | 4 |  |
+| rec | - | 71 |  |
+| hit | - | Launch |  |
+| blk | - | -10 |  |
+
+## Omega Red (30): Kuuchuu Carbonadium Coil `sp_jcoil:*`
+
+Input `air 236+K`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 16 |  |
+| act | - | 4 |  |
+| rec | - | 55 |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: whiffed,unblocked
+
+## Omega Red (30): Omega Strike `sp_strike:*`
+
+Input `236+K`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 14 |  |
+| act | - | 3 |  |
+| rec | - | 25 |  |
+| hit | - | Launch |  |
+| blk | - | -10 |  |
+
+Harness note: st_from_hit
+- code timer: `shl30_03_move:198 timer0 {'LK': 0, 'HK': 0}`
+- code timer: `shl30_03_head_move:227 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_move:230 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_out:266 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_out:271 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_wind:312 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_wind:317 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_move:345 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_out:386 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_out:392 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_wind:434 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_wind:440 timer0 {'LK': 1, 'HK': 1}`
+
+## Omega Red (30): Omega Destroyer `sp_destroyer:*`
+
+Input `214+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 34 |  |
+| act | - | 1 |  |
+| rec | - | 126 |  |
+| hit | - | KD |  |
+| blk | - | -64 |  |
+
+Harness note: st_from_hit
+
 ## Omega Red (30): Omega Destroyer in the air `sp_jdestroyer:*`
 
 Input `air 214+PP`, status OK.
@@ -18162,7 +18375,7 @@ Input `j.MK`, status OK.
 
 Harness note: chain
 
-## Spiral (31): Air medium punch with down `cmd_j_2mp`
+## Spiral (31): Jump MP (stick down) `cmd_j_2mp`
 
 Input `j.2MP`, status OK.
 
@@ -18176,7 +18389,7 @@ Input `j.2MP`, status OK.
 
 Harness note: chain
 
-## Spiral (31): Air heavy punch with down `cmd_j_2hp`
+## Spiral (31): Jump HP (stick down) `cmd_j_2hp`
 
 Input `j.2HP`, status OK.
 
@@ -18188,7 +18401,7 @@ Input `j.2HP`, status OK.
 | hit | - | -2 |  |
 | blk | - | -9 |  |
 
-## Spiral (31): Air medium kick with up `cmd_j_8mk`
+## Spiral (31): Jump MK (stick up) `cmd_j_8mk`
 
 Input `j.8MK`, status OK.
 
@@ -18217,6 +18430,20 @@ Input `63214+P`, status OK.
 Harness note: whiffed,unblocked
 - code timer: `shl31_00_shake:446 timer0 {'LP': 20, 'HP': 20}`
 - code timer: `shl31_00_shake:447 timer1 {'LP': 7, 'HP': 7}`
+
+## Spiral (31): Tsurugi Tobashi `sp_tobashi:*`
+
+Input `236+any`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 1 |  |
+| act | - | 1 |  |
+| rec | - | 46 |  |
+| hit | - | -4 |  |
+| blk | - | -6 |  |
+
+Harness note: st_from_hit
 
 ## Spiral (31): Teleport Dance `sp_tele:*`
 
@@ -18265,7 +18492,7 @@ Input `214+PP`, status OK.
 | hit | Launch | Launch |  |
 | blk | +6 | +6 |  |
 
-## Spiral (31): Power Dance `sp_power:*`
+## Spiral (31): Power Dance / Speed Dance `sp_power:*`
 
 Input `236/214+KK`, status OK.
 
@@ -18279,19 +18506,17 @@ Input `236/214+KK`, status OK.
 
 Harness note: non_attack
 
-## Spiral (31): Hyper Metamorphose: the gamma type's team hyper… `sp_hmetamor:*`
+## Spiral (31): Hyper Metamorphose (not used) `sp_hmetamor:*`
 
-Input `236+PP`, status OK.
+Input `236+PP`, status SKIP.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 22 | 39 | +17 |
-| act | 116 | 1 | -115 |
-| rec | - | 126 |  |
-| hit | - | -17 |  |
-| blk | - | -89 |  |
-
-Harness note: st_from_hit
+| st | 22 | - |  |
+| act | 116 | - |  |
+| rec | - | - |  |
+| hit | - | - |  |
+| blk | - | - |  |
 
 ## Spiral (31): Stampede Sword `sp_stampede:*`
 
@@ -18303,7 +18528,7 @@ Input `236+PP`, status OK.
 | act | - | 1 |  |
 | rec | 166 | 126 | -40 |
 | hit | -143 | -17 | +126 |
-| blk | -149 | -24 | +125 |
+| blk | -149 | -90 | +59 |
 
 Harness note: st_from_hit
 - code timer: `shl31_01_shake:261 timer0 {'LP': 20, 'HP': 20}`
@@ -18761,7 +18986,7 @@ Input `j.HK`, status OK.
 | hit | - | +10 |  |
 | blk | - | +5 |  |
 
-## Iron Man (33): Air heavy punch with up `cmd_j_8hp`
+## Iron Man (33): Jump HP (stick up) `cmd_j_8hp`
 
 Input `j.8HP`, status OK.
 
@@ -18775,7 +19000,7 @@ Input `j.8HP`, status OK.
 
 Harness note: whiffed,unblocked
 
-## Iron Man (33): Air heavy punch with down `cmd_j_2hp`
+## Iron Man (33): Jump HP (stick down) `cmd_j_2hp`
 
 Input `j.2HP`, status OK.
 
@@ -18789,7 +19014,7 @@ Input `j.2HP`, status OK.
 
 Harness note: whiffed,unblocked
 
-## Iron Man (33): Air heavy kick with down `cmd_j_2hk`
+## Iron Man (33): Dive Kick (jump HK, stick down) `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -18801,7 +19026,7 @@ Input `j.2HK`, status OK.
 | hit | - | -26 |  |
 | blk | - | -31 |  |
 
-## Iron Man (33): Air heavy kick with up `cmd_j_8hk`
+## Iron Man (33): Jump HK (stick up) `cmd_j_8hk`
 
 Input `j.8HK`, status OK.
 
@@ -18812,6 +19037,20 @@ Input `j.8HK`, status OK.
 | rec | 10 | 10 |  |
 | hit | Launch | Launch |  |
 | blk | - | +13 |  |
+
+## Iron Man (33): Smart Bomb `cmd_hp_lk`
+
+Input `HP+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | - | 65 |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
 
 ## Iron Man (33): Repulsor Blast (LP) `sp_repulsor:LP`
 
@@ -19108,6 +19347,34 @@ Input `j.HK`, status OK.
 | hit | - | -3 |  |
 | blk | - | -10 |  |
 
+## Sentinel (34): Rocket Punch (LP) `sp_rocket:LP`
+
+Input `236+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 16 |  |
+| act | - | 1 |  |
+| rec | - | 31 |  |
+| hit | - | Launch |  |
+| blk | - | -4 |  |
+
+Harness note: st_from_hit
+
+## Sentinel (34): Rocket Punch (HP) `sp_rocket:HP`
+
+Input `236+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 16 |  |
+| act | - | 1 |  |
+| rec | - | 32 |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: st_from_hit,whiffed,unblocked
+
 ## Sentinel (34): Sentinel Force `sp_force:*`
 
 Input `236+K`, status OK.
@@ -19152,6 +19419,23 @@ Input `236+PP`, status OK.
 | hit | Launch | Launch |  |
 | blk | -21 | -16 | +5 |
 - code timer: `plasma_wait:1256 timer0 {'LP': 90, 'HP': 90}`
+
+## Sentinel (34): Hyper Sentinel Force `sp_hforce:*`
+
+Input `236+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 10 |  |
+| act | - | 1 |  |
+| rec | - | 78 |  |
+| hit | - | KD |  |
+| blk | - | -24 |  |
+
+Harness note: st_from_hit
+- code timer: `hforce_wait:1557 timer0 {'*': 1}`
+- code timer: `hforce_wait:1558 timer1 {'*': 3}`
+- code timer: `hforce_fire:1584 timer0 {'*': 30}`
 
 ## Sentinel (34): Hard Drive `sp_hdrive:*`
 
@@ -19364,6 +19648,20 @@ Input `41236+HP`, status OK.
 Harness note: unblocked
 - code timer: `thunder_init:1277 timer0 {'LP': 80, 'HP': 80}`
 
+## Blackheart (35): Inferno `sp_inferno:*`
+
+Input `63214+P`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 33 |  |
+| act | - | 1 |  |
+| rec | - | 79 |  |
+| hit | - | KD |  |
+| blk | - | -59 |  |
+- code timer: `inferno_init:1324 timer0 {'*': 112}`
+- code timer: `inferno_move:1341 cancel_timer {'*': 16}`
+
 ## Blackheart (35): Heart of Darkness `sp_heart:*`
 
 Input `236+PP`, status OK.
@@ -19374,10 +19672,25 @@ Input `236+PP`, status OK.
 | act | - | 1 |  |
 | rec | 130 | 155 | +25 |
 | hit | -120 | Launch |  |
-| blk | -120 | -106 | +14 |
+| blk | -120 | -31 | +89 |
 - code timer: `heart_wait:1089 timer0 {'LP': 128, 'HP': 128}`
 - code timer: `heart_wait:1090 timer1 {'LP': 6, 'HP': 6}`
 - code timer: `heart_move:1131 timer1 {'LP': 5, 'HP': 5}`
+
+## Blackheart (35): Armageddon `sp_armageddon:*`
+
+Input `236+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 29 |  |
+| act | - | 1 |  |
+| rec | - | 100 |  |
+| hit | - | KD |  |
+| blk | - | +20 |  |
+
+Harness note: st_from_hit
+- code timer: `armageddon_init:1169 timer0 {'*': 112}`
 
 ## Blackheart (35): Judgement Day `sp_judgement:*`
 
@@ -19942,7 +20255,7 @@ Input `j.HK`, status OK.
 | hit | - | +18 |  |
 | blk | - | +17 |  |
 
-## Jin (37): Jumping HK with down `cmd_j_2hk`
+## Jin (37): Dive Kick (jump HK, stick down) `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -20607,6 +20920,18 @@ Input `j.HK`, status OK.
 | hit | - | +18 |  |
 | blk | - | +13 |  |
 
+## Wolverine (Bone) (39): Drill Claw `cmd_hp_lk`
+
+Input `HP+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 13 |  |
+| act | - | 24 |  |
+| rec | - | 1 |  |
+| hit | - | Launch |  |
+| blk | - | -30 |  |
+
 ## Wolverine (Bone) (39): Tornado Claw (LP) `sp_tornado:LP`
 
 Input `623+LP`, status OK.
@@ -20640,6 +20965,36 @@ Input `623+HP`, status OK.
 - code timer: `tornado_up:1389 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `tornado_keep:1409 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `tornado_sw_ck:1502 timer0 {'LP': 1, 'HP': 1}`
+
+## Wolverine (Bone) (39): Berserker Barrage (LP) `sp_berserker:LP`
+
+Input `236+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 8 |  |
+| act | - | 1 |  |
+| rec | - | 34 |  |
+| hit | - | Launch |  |
+| blk | - | -3 |  |
+- code timer: `berserker_init:1827 timer0 {'LP': 4, 'HP': 8}`
+- code timer: `berserker_init:1828 timer1 {'LP': 0, 'HP': 0}`
+- code timer: `berserker_move:1892 timer0 {'LP': 1, 'HP': 1}`
+
+## Wolverine (Bone) (39): Berserker Barrage (HP) `sp_berserker:HP`
+
+Input `236+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 8 |  |
+| act | - | 1 |  |
+| rec | - | 40 |  |
+| hit | - | Launch |  |
+| blk | - | -6 |  |
+- code timer: `berserker_init:1827 timer0 {'LP': 4, 'HP': 8}`
+- code timer: `berserker_init:1828 timer1 {'LP': 0, 'HP': 0}`
+- code timer: `berserker_move:1892 timer0 {'LP': 1, 'HP': 1}`
 
 ## Wolverine (Bone) (39): Berserker Slash (LP) `sp_slash:LP`
 
@@ -20698,9 +21053,9 @@ Harness note: st_from_hit
 - code timer: `berserker_x_move_init:2379 timer0 {'LP': 17, 'HP': 17}`
 - code timer: `berserker_x_move_init:2380 timer1 {'LP': 0, 'HP': 0}`
 
-## Wolverine (Bone) (39): Fatal Claw `sp_fatal:*`
+## Wolverine (Bone) (39): Fatal Claw (not used) `sp_fatal:*`
 
-Input `623+KK`, status NO_ATTACK.
+Input `623+KK`, status SKIP.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
@@ -20709,16 +21064,14 @@ Input `623+KK`, status NO_ATTACK.
 | rec | 43 | - |  |
 | hit | KD | - |  |
 | blk | -26 | - |  |
-
-Harness note: input_not_accepted
 - code timer: `shl07_02_init:71 timer0 {'LK': 4, 'HK': 4}`
 - code timer: `shl07_02_move:102 timer1 {'LK': 1, 'HK': 1}`
 - code timer: `fatal_wait:2514 timer0 {'LK': 8, 'HK': 8}`
 - code timer: `fatal_wait:2515 timer1 {'LK': 0, 'HK': 0}`
 
-## Wolverine (Bone) (39): Berserker Charge `sp_charge:*`
+## Wolverine (Bone) (39): Berserker Charge (not used) `sp_charge:*`
 
-Input `236+KK`, status NO_ATTACK.
+Input `236+KK`, status SKIP.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
@@ -20727,8 +21080,6 @@ Input `236+KK`, status NO_ATTACK.
 | rec | 24 | - |  |
 | hit | Launch | - |  |
 | blk | -8 | - |  |
-
-Harness note: input_not_accepted
 
 ## Servbot (3a): Crouch MP `norm_2mp`
 
@@ -20870,6 +21221,34 @@ Input `j.HK`, status OK.
 | hit | - | +13 |  |
 | blk | - | +6 |  |
 
+## Servbot (3a): Kobun Fire (LP) `sp_fire:LP`
+
+Input `236+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 18 |  |
+| act | - | 1 |  |
+| rec | - | 67 |  |
+| hit | - | -30 |  |
+| blk | - | -45 |  |
+- code timer: `shl3a_00_init:72 timer1 {'LP': 1, 'HP': 1}`
+- code timer: `fire_init:724 timer0 {'LP': 1, 'HP': 1}`
+
+## Servbot (3a): Kobun Fire (HP) `sp_fire:HP`
+
+Input `236+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 18 |  |
+| act | - | 1 |  |
+| rec | - | 67 |  |
+| hit | - | -30 |  |
+| blk | - | -43 |  |
+- code timer: `shl3a_00_init:72 timer1 {'LP': 1, 'HP': 1}`
+- code timer: `fire_init:724 timer0 {'LP': 1, 'HP': 1}`
+
 ## Servbot (3a): Engo Kougeki, punch `sp_engo:*`
 
 Input `214+P`, status OK.
@@ -20902,23 +21281,6 @@ Harness note: st_from_hit
 - code timer: `shl3a_01_mode_catch_start:849 timer1 {'LP': 60, 'HP': 60}`
 - code timer: `sp_engo:1507 timer0 {'LP': 60, 'HP': 60}`
 - code timer: `sp_engo:1517 cancel_timer {'LP': 16, 'HP': 16}`
-
-## Servbot (3a): Paper Planes `sp_plane:*`
-
-Input `236+Start`, status NO_ATTACK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 1 | - |  |
-| act | - | - |  |
-| rec | 62 | - |  |
-| hit | -52 | - |  |
-| blk | -45 | - |  |
-
-Harness note: no_hitbox
-- code timer: `shl3a_02_init:70 timer0 {'L': 80, 'H': 80}`
-- code timer: `shl3a_02_init:71 timer1 {'L': 30, 'H': 30}`
-- code timer: `shl3a_02_move:104 timer0 {'L': 0, 'H': 0}`
 
 ## Servbot (3a): Bull Mover (LK) `sp_bull:LK`
 

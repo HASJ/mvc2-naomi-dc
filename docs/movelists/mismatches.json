@@ -33415,12 +33415,12 @@
       "st": "14",
       "act": "8",
       "rec": "46",
-      "hit": "-10",
+      "hit": "+6",
       "blk": "-27"
     },
     "deltas": {
       "rec": 42,
-      "hit": -22,
+      "hit": -6,
       "blk": -33
     },
     "note": "st_from_hit",
@@ -33980,6 +33980,96 @@
   {
     "char": "2a",
     "name": "Storm",
+    "move_id": "cmd_j_8mp",
+    "move": "Jump MP (stick up)",
+    "input": "j.8MP",
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "4",
+      "rec": "33",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "4",
+      "rec": "5",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -6,
+      "rec": -28
+    },
+    "note": "st_from_hit,keep_act,whiffed,chain,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "cmd_j_2mp",
+    "move": "Jump MP (stick down)",
+    "input": "j.2MP",
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "4",
+      "rec": "39",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "4",
+      "act": "2",
+      "rec": "7",
+      "hit": "+3",
+      "blk": "+2"
+    },
+    "deltas": {
+      "st": -7,
+      "act": -2,
+      "rec": -32,
+      "hit": null,
+      "blk": null
+    },
+    "note": "chain",
+    "code_timers": []
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "cmd_hp_lk",
+    "move": "Lightning Attack",
+    "input": "HP+LK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "32",
+      "rec": "27",
+      "hit": "Launch",
+      "blk": "-15"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
     "move_id": "sp_typhoon:LK",
     "move": "Typhoon (LK)",
     "input": "236+LK",
@@ -34062,15 +34152,15 @@
     "measured": {
       "st": "73",
       "act": "1",
-      "rec": "14",
+      "rec": "13",
       "hit": "Launch",
-      "blk": "+16"
+      "blk": "+14"
     },
     "deltas": {
       "st": 72,
       "act": null,
-      "rec": -72,
-      "blk": 85
+      "rec": -73,
+      "blk": 83
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -34138,6 +34228,77 @@
     "note": "whiffed,unblocked",
     "code_timers": [
       "shl2a_04_init:75 timer0 {'LP': 60, 'HP': 60}"
+    ]
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "sp_lstorm:*",
+    "move": "Lightning Storm",
+    "input": "41236+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "38",
+      "act": "1",
+      "rec": "101",
+      "hit": "KD",
+      "blk": "-44"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "lstorm_init:913 timer0 {'LP': 48, 'HP': 48}",
+      "lstorm_init:914 timer1 {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "sp_hail:*",
+    "move": "Hail Storm",
+    "input": "214+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "49",
+      "act": "1",
+      "rec": "39",
+      "hit": "KD",
+      "blk": "+38"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2a_03_init:78 timer0 {'LP': 100, 'HP': 100}",
+      "hail_init:1209 timer0 {'LP': 40, 'HP': 40}",
+      "hail_wait:1244 timer0 {'LP': 8, 'HP': 8}",
+      "hail_move:1259 timer0 {'LP': 32, 'HP': 32}",
+      "hail_move:1260 timer1 {'LP': 16, 'HP': 16}"
     ]
   },
   {
@@ -34663,20 +34824,60 @@
   {
     "char": "2b",
     "name": "Sabretooth",
-    "move_id": "sp_birdie:*",
-    "move": "Birdie",
-    "input": "63214+K",
-    "status": "NO_ATTACK",
+    "move_id": "sp_birdie:LK",
+    "move": "Birdie (LK)",
+    "input": "63214+LK",
+    "status": "OK",
     "computed": {
-      "st": "1",
+      "st": "-",
       "act": "-",
       "rec": "51",
-      "hit": "-34",
-      "blk": "-34"
+      "hit": "-",
+      "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "no_hitbox",
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "52",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 1
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}",
+      "shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}",
+      "shl2b_00_move:100 timer1 {'LK': 0, 'HK': 1}",
+      "shl2b_00_move:104 timer0 {'LK': 32, 'HK': 32}"
+    ]
+  },
+  {
+    "char": "2b",
+    "name": "Sabretooth",
+    "move_id": "sp_birdie:HK",
+    "move": "Birdie (HK)",
+    "input": "63214+HK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "51",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "52",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 1
+    },
+    "note": "non_attack",
     "code_timers": [
       "shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}",
       "shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}",
@@ -35935,6 +36136,63 @@
   {
     "char": "2d",
     "name": "Shuma-Gorath",
+    "move_id": "cmd_j_8hp",
+    "move": "Jump HP (stick up)",
+    "input": "j.8HP",
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "4(3)",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "4(3)",
+      "rec": "22",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": -1
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
+    "move_id": "cmd_j_2hk",
+    "move": "Dive Kick (jump HK, stick down)",
+    "input": "j.2HK",
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "9",
+      "rec": "34",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "8",
+      "rec": "19",
+      "hit": "KD",
+      "blk": "-23"
+    },
+    "deltas": {
+      "st": 8,
+      "act": -1,
+      "rec": -15,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
     "move_id": "sp_stare:LP",
     "move": "Mystic Stare (LP)",
     "input": "[4]6+LP",
@@ -36083,17 +36341,25 @@
     "move_id": "sp_devital:*",
     "move": "Devitalization",
     "input": "63214+K",
-    "status": "NO_ATTACK",
+    "status": "OK",
     "computed": {
-      "st": "80",
-      "act": "8",
+      "st": "-",
+      "act": "-",
       "rec": "-",
-      "hit": "KD",
+      "hit": "-",
       "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "no_hitbox",
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "33",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
     "code_timers": []
   },
   {
@@ -36469,7 +36735,7 @@
     "char": "2e",
     "name": "War Machine",
     "move_id": "cmd_j_2hp",
-    "move": "Air heavy punch with down",
+    "move": "Jump HP (stick down)",
     "input": "j.2HP",
     "status": "OK",
     "computed": {
@@ -36498,7 +36764,7 @@
     "char": "2e",
     "name": "War Machine",
     "move_id": "cmd_j_2hk",
-    "move": "Air heavy kick with down",
+    "move": "Dive Kick (jump HK, stick down)",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -36528,7 +36794,7 @@
     "char": "2e",
     "name": "War Machine",
     "move_id": "cmd_j_8hk",
-    "move": "Air heavy kick with up",
+    "move": "Jump HK (stick up)",
     "input": "j.8HK",
     "status": "OK",
     "computed": {
@@ -36549,6 +36815,33 @@
       "blk": null
     },
     "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "cmd_hp_lk",
+    "move": "Smart Bomb",
+    "input": "HP+LK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "60",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
     "code_timers": []
   },
   {
@@ -36848,13 +37141,13 @@
       "act": "1",
       "rec": "138",
       "hit": "KD",
-      "blk": "-113"
+      "blk": "-22"
     },
     "deltas": {
       "st": 19,
       "act": null,
       "rec": 79,
-      "blk": -71
+      "blk": 20
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -37271,6 +37564,33 @@
   {
     "char": "2f",
     "name": "Silver Samurai",
+    "move_id": "cmd_214_pp",
+    "move": "Toki-Rai (hyper)",
+    "input": "214+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "34",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "95",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 61
+    },
+    "note": "non_attack",
+    "code_timers": []
+  },
+  {
+    "char": "2f",
+    "name": "Silver Samurai",
     "move_id": "sp_shuriken:*",
     "move": "Shuriken",
     "input": "236+P",
@@ -37386,13 +37706,13 @@
       "act": "1",
       "rec": "125",
       "hit": "Launch",
-      "blk": "-4"
+      "blk": "-1"
     },
     "deltas": {
       "st": 20,
       "act": null,
       "rec": 74,
-      "blk": 30
+      "blk": 33
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -37404,9 +37724,9 @@
     "char": "2f",
     "name": "Silver Samurai",
     "move_id": "sp_bushin:*",
-    "move": "Bushin",
+    "move": "Bushin (not used)",
     "input": "214+KK",
-    "status": "OK",
+    "status": "SKIP",
     "computed": {
       "st": "-",
       "act": "-",
@@ -37414,17 +37734,9 @@
       "hit": "-",
       "blk": "-"
     },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "95",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 73
-    },
-    "note": "non_attack",
+    "measured": null,
+    "deltas": {},
+    "note": "",
     "code_timers": [
       "shl2f_03_init:53 timer0 {'LK': 120, 'HK': 120}",
       "shl2f_03_init:54 timer1 {'LK': 8, 'HK': 8}",
@@ -37471,7 +37783,7 @@
     "char": "2f",
     "name": "Silver Samurai",
     "move_id": "sp_elem_k:*",
-    "move": "Toki-Hyo",
+    "move": "Toki-Hyo / Toki-En (LK / HK)",
     "input": "214+KK",
     "status": "OK",
     "computed": {
@@ -37950,6 +38262,141 @@
   {
     "char": "30",
     "name": "Omega Red",
+    "move_id": "sp_coil:*",
+    "move": "Carbonadium Coil",
+    "input": "236+P",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "23",
+      "act": "4",
+      "rec": "71",
+      "hit": "Launch",
+      "blk": "-10"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "30",
+    "name": "Omega Red",
+    "move_id": "sp_jcoil:*",
+    "move": "Kuuchuu Carbonadium Coil",
+    "input": "air 236+K",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "4",
+      "rec": "55",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "30",
+    "name": "Omega Red",
+    "move_id": "sp_strike:*",
+    "move": "Omega Strike",
+    "input": "236+K",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "3",
+      "rec": "25",
+      "hit": "Launch",
+      "blk": "-10"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl30_03_move:198 timer0 {'LK': 0, 'HK': 0}",
+      "shl30_03_head_move:227 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_move:230 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_out:266 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_out:271 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_wind:312 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_wind:317 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_move:345 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_out:386 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_out:392 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_wind:434 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_wind:440 timer0 {'LK': 1, 'HK': 1}"
+    ]
+  },
+  {
+    "char": "30",
+    "name": "Omega Red",
+    "move_id": "sp_destroyer:*",
+    "move": "Omega Destroyer",
+    "input": "214+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "34",
+      "act": "1",
+      "rec": "126",
+      "hit": "KD",
+      "blk": "-64"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "30",
+    "name": "Omega Red",
     "move_id": "sp_jdestroyer:*",
     "move": "Omega Destroyer in the air",
     "input": "air 214+PP",
@@ -38396,7 +38843,7 @@
     "char": "31",
     "name": "Spiral",
     "move_id": "cmd_j_2mp",
-    "move": "Air medium punch with down",
+    "move": "Jump MP (stick down)",
     "input": "j.2MP",
     "status": "OK",
     "computed": {
@@ -38426,7 +38873,7 @@
     "char": "31",
     "name": "Spiral",
     "move_id": "cmd_j_2hp",
-    "move": "Air heavy punch with down",
+    "move": "Jump HP (stick down)",
     "input": "j.2HP",
     "status": "OK",
     "computed": {
@@ -38454,7 +38901,7 @@
     "char": "31",
     "name": "Spiral",
     "move_id": "cmd_j_8mk",
-    "move": "Air medium kick with up",
+    "move": "Jump MK (stick up)",
     "input": "j.8MK",
     "status": "OK",
     "computed": {
@@ -38511,6 +38958,37 @@
       "shl31_00_shake:446 timer0 {'LP': 20, 'HP': 20}",
       "shl31_00_shake:447 timer1 {'LP': 7, 'HP': 7}"
     ]
+  },
+  {
+    "char": "31",
+    "name": "Spiral",
+    "move_id": "sp_tobashi:*",
+    "move": "Tsurugi Tobashi",
+    "input": "236+any",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "1",
+      "act": "1",
+      "rec": "46",
+      "hit": "-4",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
   },
   {
     "char": "31",
@@ -38606,7 +39084,7 @@
     "char": "31",
     "name": "Spiral",
     "move_id": "sp_power:*",
-    "move": "Power Dance",
+    "move": "Power Dance / Speed Dance",
     "input": "236/214+KK",
     "status": "OK",
     "computed": {
@@ -38633,9 +39111,9 @@
     "char": "31",
     "name": "Spiral",
     "move_id": "sp_hmetamor:*",
-    "move": "Hyper Metamorphose: the gamma type's team hyper\u2026",
+    "move": "Hyper Metamorphose (not used)",
     "input": "236+PP",
-    "status": "OK",
+    "status": "SKIP",
     "computed": {
       "st": "22",
       "act": "116",
@@ -38643,21 +39121,9 @@
       "hit": "-",
       "blk": "-"
     },
-    "measured": {
-      "st": "39",
-      "act": "1",
-      "rec": "126",
-      "hit": "-17",
-      "blk": "-89"
-    },
-    "deltas": {
-      "st": 17,
-      "act": -115,
-      "rec": null,
-      "hit": null,
-      "blk": null
-    },
-    "note": "st_from_hit",
+    "measured": null,
+    "deltas": {},
+    "note": "",
     "code_timers": []
   },
   {
@@ -38679,14 +39145,14 @@
       "act": "1",
       "rec": "126",
       "hit": "-17",
-      "blk": "-24"
+      "blk": "-90"
     },
     "deltas": {
       "st": 38,
       "act": null,
       "rec": -40,
       "hit": 126,
-      "blk": 125
+      "blk": 59
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -39705,7 +40171,7 @@
     "char": "33",
     "name": "Iron Man",
     "move_id": "cmd_j_8hp",
-    "move": "Air heavy punch with up",
+    "move": "Jump HP (stick up)",
     "input": "j.8HP",
     "status": "OK",
     "computed": {
@@ -39732,7 +40198,7 @@
     "char": "33",
     "name": "Iron Man",
     "move_id": "cmd_j_2hp",
-    "move": "Air heavy punch with down",
+    "move": "Jump HP (stick down)",
     "input": "j.2HP",
     "status": "OK",
     "computed": {
@@ -39759,7 +40225,7 @@
     "char": "33",
     "name": "Iron Man",
     "move_id": "cmd_j_2hk",
-    "move": "Air heavy kick with down",
+    "move": "Dive Kick (jump HK, stick down)",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -39790,7 +40256,7 @@
     "char": "33",
     "name": "Iron Man",
     "move_id": "cmd_j_8hk",
-    "move": "Air heavy kick with up",
+    "move": "Jump HK (stick up)",
     "input": "j.8HK",
     "status": "OK",
     "computed": {
@@ -39811,6 +40277,33 @@
       "blk": null
     },
     "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "33",
+    "name": "Iron Man",
+    "move_id": "cmd_hp_lk",
+    "move": "Smart Bomb",
+    "input": "HP+LK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "65",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
     "code_timers": []
   },
   {
@@ -40445,6 +40938,66 @@
   {
     "char": "34",
     "name": "Sentinel",
+    "move_id": "sp_rocket:LP",
+    "move": "Rocket Punch (LP)",
+    "input": "236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "31",
+      "hit": "Launch",
+      "blk": "-4"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "34",
+    "name": "Sentinel",
+    "move_id": "sp_rocket:HP",
+    "move": "Rocket Punch (HP)",
+    "input": "236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "32",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "st_from_hit,whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "34",
+    "name": "Sentinel",
     "move_id": "sp_force:*",
     "move": "Sentinel Force",
     "input": "236+K",
@@ -40536,6 +41089,41 @@
     "note": "",
     "code_timers": [
       "plasma_wait:1256 timer0 {'LP': 90, 'HP': 90}"
+    ]
+  },
+  {
+    "char": "34",
+    "name": "Sentinel",
+    "move_id": "sp_hforce:*",
+    "move": "Hyper Sentinel Force",
+    "input": "236+KK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "10",
+      "act": "1",
+      "rec": "78",
+      "hit": "KD",
+      "blk": "-24"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "hforce_wait:1557 timer0 {'*': 1}",
+      "hforce_wait:1558 timer1 {'*': 3}",
+      "hforce_fire:1584 timer0 {'*': 30}"
     ]
   },
   {
@@ -41000,6 +41588,40 @@
   {
     "char": "35",
     "name": "Blackheart",
+    "move_id": "sp_inferno:*",
+    "move": "Inferno",
+    "input": "63214+P",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "33",
+      "act": "1",
+      "rec": "79",
+      "hit": "KD",
+      "blk": "-59"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "inferno_init:1324 timer0 {'*': 112}",
+      "inferno_move:1341 cancel_timer {'*': 16}"
+    ]
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
     "move_id": "sp_heart:*",
     "move": "Heart of Darkness",
     "input": "236+PP",
@@ -41016,20 +41638,53 @@
       "act": "1",
       "rec": "155",
       "hit": "Launch",
-      "blk": "-106"
+      "blk": "-31"
     },
     "deltas": {
       "st": 18,
       "act": null,
       "rec": 25,
       "hit": null,
-      "blk": 14
+      "blk": 89
     },
     "note": "",
     "code_timers": [
       "heart_wait:1089 timer0 {'LP': 128, 'HP': 128}",
       "heart_wait:1090 timer1 {'LP': 6, 'HP': 6}",
       "heart_move:1131 timer1 {'LP': 5, 'HP': 5}"
+    ]
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "sp_armageddon:*",
+    "move": "Armageddon",
+    "input": "236+KK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "29",
+      "act": "1",
+      "rec": "100",
+      "hit": "KD",
+      "blk": "+20"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "armageddon_init:1169 timer0 {'*': 112}"
     ]
   },
   {
@@ -42231,7 +42886,7 @@
     "char": "37",
     "name": "Jin",
     "move_id": "cmd_j_2hk",
-    "move": "Jumping HK with down",
+    "move": "Dive Kick (jump HK, stick down)",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -43703,6 +44358,37 @@
   {
     "char": "39",
     "name": "Wolverine (Bone)",
+    "move_id": "cmd_hp_lk",
+    "move": "Drill Claw",
+    "input": "HP+LK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "24",
+      "rec": "1",
+      "hit": "Launch",
+      "blk": "-30"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
     "move_id": "sp_tornado:LP",
     "move": "Tornado Claw (LP)",
     "input": "623+LP",
@@ -43768,6 +44454,76 @@
       "tornado_up:1389 timer0 {'LP': 0, 'HP': 0}",
       "tornado_keep:1409 timer0 {'LP': 0, 'HP': 0}",
       "tornado_sw_ck:1502 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "sp_berserker:LP",
+    "move": "Berserker Barrage (LP)",
+    "input": "236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "1",
+      "rec": "34",
+      "hit": "Launch",
+      "blk": "-3"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "berserker_init:1827 timer0 {'LP': 4, 'HP': 8}",
+      "berserker_init:1828 timer1 {'LP': 0, 'HP': 0}",
+      "berserker_move:1892 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "sp_berserker:HP",
+    "move": "Berserker Barrage (HP)",
+    "input": "236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "1",
+      "rec": "40",
+      "hit": "Launch",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "berserker_init:1827 timer0 {'LP': 4, 'HP': 8}",
+      "berserker_init:1828 timer1 {'LP': 0, 'HP': 0}",
+      "berserker_move:1892 timer0 {'LP': 1, 'HP': 1}"
     ]
   },
   {
@@ -43903,9 +44659,9 @@
     "char": "39",
     "name": "Wolverine (Bone)",
     "move_id": "sp_fatal:*",
-    "move": "Fatal Claw",
+    "move": "Fatal Claw (not used)",
     "input": "623+KK",
-    "status": "NO_ATTACK",
+    "status": "SKIP",
     "computed": {
       "st": "2",
       "act": "-",
@@ -43915,7 +44671,7 @@
     },
     "measured": null,
     "deltas": {},
-    "note": "input_not_accepted",
+    "note": "",
     "code_timers": [
       "shl07_02_init:71 timer0 {'LK': 4, 'HK': 4}",
       "shl07_02_move:102 timer1 {'LK': 1, 'HK': 1}",
@@ -43927,9 +44683,9 @@
     "char": "39",
     "name": "Wolverine (Bone)",
     "move_id": "sp_charge:*",
-    "move": "Berserker Charge",
+    "move": "Berserker Charge (not used)",
     "input": "236+KK",
-    "status": "NO_ATTACK",
+    "status": "SKIP",
     "computed": {
       "st": "14",
       "act": "2",
@@ -43939,7 +44695,7 @@
     },
     "measured": null,
     "deltas": {},
-    "note": "input_not_accepted",
+    "note": "",
     "code_timers": []
   },
   {
@@ -44256,6 +45012,74 @@
   {
     "char": "3a",
     "name": "Servbot",
+    "move_id": "sp_fire:LP",
+    "move": "Kobun Fire (LP)",
+    "input": "236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "18",
+      "act": "1",
+      "rec": "67",
+      "hit": "-30",
+      "blk": "-45"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl3a_00_init:72 timer1 {'LP': 1, 'HP': 1}",
+      "fire_init:724 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_fire:HP",
+    "move": "Kobun Fire (HP)",
+    "input": "236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "18",
+      "act": "1",
+      "rec": "67",
+      "hit": "-30",
+      "blk": "-43"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl3a_00_init:72 timer1 {'LP': 1, 'HP': 1}",
+      "fire_init:724 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
     "move_id": "sp_engo:*",
     "move": "Engo Kougeki, punch",
     "input": "214+P",
@@ -44301,29 +45125,6 @@
       "shl3a_01_mode_catch_start:849 timer1 {'LP': 60, 'HP': 60}",
       "sp_engo:1507 timer0 {'LP': 60, 'HP': 60}",
       "sp_engo:1517 cancel_timer {'LP': 16, 'HP': 16}"
-    ]
-  },
-  {
-    "char": "3a",
-    "name": "Servbot",
-    "move_id": "sp_plane:*",
-    "move": "Paper Planes",
-    "input": "236+Start",
-    "status": "NO_ATTACK",
-    "computed": {
-      "st": "1",
-      "act": "-",
-      "rec": "62",
-      "hit": "-52",
-      "blk": "-45"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "no_hitbox",
-    "code_timers": [
-      "shl3a_02_init:70 timer0 {'L': 80, 'H': 80}",
-      "shl3a_02_init:71 timer1 {'L': 30, 'H': 30}",
-      "shl3a_02_move:104 timer0 {'L': 0, 'H': 0}"
     ]
   },
   {

@@ -1,9 +1,13 @@
-Shuma-Gorath (0x2d) — Automatic Page
-====================================
+Shuma-Gorath (0x2d) — Full Page
+===============================
 
 Unique traits
 -------------
-  (none listed)
+  * Mystic Stare ([4]6+P) and Mystic Smash ([4]6+K) are charge moves; only one Stare eye can be out at a time, and Smash homes in on the nearest enemy.
+  * Devitalization (63214+K) is a grab: he rises carrying the opponent, throws them, and the opponent falls.
+  * Chaos Dimension (236+PP, 3 gauge levels) is a 500 frame power state: no specials or hypers meanwhile, and a hit with his heavy attacks becomes a grab.
+  * Hyper Mystic Smash (236+KK) is the one hyper that costs a single level.
+  * Jump HP with the stick up is a different attack, and jump HK with the stick down, high enough, is a dive.
 
 Assists
 -------
@@ -36,15 +40,22 @@ Normals
   Jump MK   | j.MK  | 4  | 3    | 7   | +2     | +1  | [M] | Overhead
   Jump HK   | j.HK  | 11 | 8    | 19  | +24    | +17 | [M] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                            | Input | St | Act  | Rec | Hit    | Blk | Src | Properties
+  --------------------------------+-------+----+------+-----+--------+-----+-----+----------------------
+  Jump HP (stick up)              | j.8HP | 8  | 4(3) | 22  | Launch | -   | [M] | Overhead,Air Finisher
+  Dive Kick (jump HK, stick down) | j.2HK | 11 | 8    | 19  | KD     | -23 | [M] | Overhead
+
 Specials
 --------
   Move              | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
-  ------------------+---------+----+-----+-----+--------+-----+-----+--------------
+  ------------------+---------+----+-----+-----+--------+-----+-----+--------------------
   Mystic Stare (LP) | [4]6+LP | 12 | 1   | 43  | -6     | -3  | [M] | Projectile
   Mystic Stare (HP) | [4]6+HP | 16 | 1   | 47  | -8     | -4  | [M] | Projectile
   Mystic Smash (LK) | [4]6+LK | 25 | 13  | 24  | Launch | -22 | [M] |
   Mystic Smash (HK) | [4]6+HK | 24 | 16  | 64  | Launch | -   | [M] |
-  Devitalization    | 63214+K | 80 | 8   | -   | KD     | -   | [C] | Invuln:34-87F
+  Devitalization    | 63214+K | -  | -   | 33  | -      | -   | [M] | Invuln:34-87F,Throw
 
 Hypers
 ------
@@ -54,7 +65,3 @@ Hypers
   Hyper Mystic Smash | 236+KK | 21 | 1   | 135 | KD     | -36 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Devitalization: recovery continues in a later state, so it is not listed

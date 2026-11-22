@@ -1,9 +1,13 @@
-Silver Samurai (0x2f) — Automatic Page
-======================================
+Silver Samurai (0x2f) — Full Page
+=================================
 
 Unique traits
 -------------
-  (none listed)
+  * Toki hyper combos (214+P lightning, 214+LK ice, 214+HK fire) put an element on him for 1152 frames; repeating one raises its level, up to 2.
+  * Each element changes his attack and defence power, ice adds armor, and Raimeiken (236+KK) becomes Hyougaken (ice) or Homuraken (fire).
+  * Shuriken (236+P) works in the air too; Cho-Shuriken (236+PP) works in the air only with the lightning element.
+  * Hyakuretsutou (623+P or mash P) can be followed by Running Hyakuretsutou (6,6+P) while its dash timer runs.
+  * His heavy punch can follow with a lunge, his heavy kick hops, and the crouching light punch chains into a second hit.
 
 Assists
 -------
@@ -36,6 +40,12 @@ Normals
   Jump MK   | j.MK  | 4  | 4   | 16  | +18    | +13 | [M] | Overhead
   Jump HK   | j.HK  | 9  | 1   | 27  | +16    | +9  | [M] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move             | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  -----------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Toki-Rai (hyper) | 214+PP | -  | -   | 95  | -   | -   | [M] |
+
 Specials
 --------
   Move                  | Input  | St | Act    | Rec | Hit | Blk | Src | Properties
@@ -46,12 +56,12 @@ Specials
 
 Hypers
 ------
-  Move         | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  -------------+--------+----+-----+-----+--------+-----+-----+------------------------
-  Raimeiken    | 236+KK | 21 | 1   | 125 | Launch | -4  | [M] | Projectile
-  Bushin       | 214+KK | -  | -   | 95  | -      | -   | [M] |
-  Cho-Shuriken | 236+PP | 22 | 1   | 77  | Launch | -42 | [M] | Air Finisher,Projectile
-  Toki-Hyo     | 214+KK | -  | -   | 95  | -      | -   | [M] | Dur:1152F,Armor
+  Move                         | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
+  -----------------------------+--------+----+-----+-----+--------+-----+-----+------------------------
+  Raimeiken                    | 236+KK | 21 | 1   | 125 | Launch | -1  | [M] | Projectile
+  Bushin (not used)            | 214+KK | -  | -   | 22  | -      | -   | [C] |
+  Cho-Shuriken                 | 236+PP | 22 | 1   | 77  | Launch | -42 | [M] | Air Finisher,Projectile
+  Toki-Hyo / Toki-En (LK / HK) | 214+KK | -  | -   | 95  | -      | -   | [M] | Dur:1152F,Armor
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

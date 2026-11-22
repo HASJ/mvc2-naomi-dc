@@ -1,0 +1,45 @@
+{
+  "full_page": true,
+  "traits": [
+    "Mystic Stare ([4]6+P) and Mystic Smash ([4]6+K) are charge moves; only one Stare eye can be out at a time, and Smash homes in on the nearest enemy.",
+    "Devitalization (63214+K) is a grab: he rises carrying the opponent, throws them, and the opponent falls.",
+    "Chaos Dimension (236+PP, 3 gauge levels) is a 500 frame power state: no specials or hypers meanwhile, and a hit with his heavy attacks becomes a grab.",
+    "Hyper Mystic Smash (236+KK) is the one hyper that costs a single level.",
+    "Jump HP with the stick up is a different attack, and jump HK with the stick down, high enough, is a dive."
+  ],
+  "command_normals": [
+    {
+      "name": "Jump HP (stick up)",
+      "command": "j.8HP",
+      "state": "11:2",
+      "atck_no": 19,
+      "measure": {
+        "distance": "close"
+      }
+    },
+    {
+      "name": "Dive Kick (jump HK, stick down)",
+      "command": "j.2HK",
+      "state": "12:5",
+      "atck_no": 18,
+      "measure": {
+        "distance": "close"
+      }
+    }
+  ],
+  "moves": {
+    "sp_devital": {
+      "name": "Devitalization",
+      "properties": [
+        "Throw"
+      ],
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    }
+  }
+}

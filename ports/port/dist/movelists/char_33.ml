@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	33	Iron Man	auto
+CHAR	33	Iron Man	full
 ASSIST	alpha	Unibeam (L)	Projectile	Proton Cannon	Pos:+96,Dmg:4,Mid,Projectile
 ASSIST	beta	Repulsor Blast (H)	Anti-air	Proton Cannon	Pos:-48,Dmg:12,Mid,KD
 ASSIST	gamma	Standing HK (H)	Launcher	Proton Cannon	Pos:-48,Dmg:12,Mid,Launch,Launcher
+TRAIT	Flight (214+KK) lasts as long as his fly timer runs; used again it ends, and while flying he can attack freely in the air.
+TRAIT	Repulsor Blast (63214+P) is a burst of shots; Unibeam (236+P) is a beam held for the frames its animation gives, on the ground or in the air.
+TRAIT	Smart Bomb (HP+LK): the stick forward or back (or neither) picks its strength; one at a time, on the ground or in the air.
+TRAIT	Stand HP is held for 40 frames; the jump HP aims up or down with the stick, and jump HK with the stick down, high enough, is a dive.
+TRAIT	Proton Cannon (236+PP) is a beam held for two seconds.
 MOVE	NORM	Stand LP	5LP	4	4	6	+2	+1	M	
 MOVE	NORM	Stand MP	5MP	7	4	9	+6	+1	M	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	
@@ -21,10 +26,11 @@ MOVE	NORM	Jump HP	j.HP	9	9	24	+18	+13	M	AirFin
 MOVE	NORM	Jump LK	j.LK	3	9	7	-4	-5	M	Overhead
 MOVE	NORM	Jump MK	j.MK	4	4	9	-1	-2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	16	+10	+5	M	Overhead,AirFin
-MOVE	CMD	Air heavy punch with up	j.8HP	9	7	26	-	-	M	
-MOVE	CMD	Air heavy punch with down	j.2HP	9	7	26	-	-	M	AirFin
-MOVE	CMD	Air heavy kick with down	j.2HK	12	16	0	-26	-31	M	Overhead
-MOVE	CMD	Air heavy kick with up	j.8HK	9	8	10	Launch	+13	M	Overhead
+MOVE	CMD	Jump HP (stick up)	j.8HP	9	7	26	-	-	M	
+MOVE	CMD	Jump HP (stick down)	j.2HP	9	7	26	-	-	M	AirFin
+MOVE	CMD	Dive Kick (jump HK, stick down)	j.2HK	12	16	0	-26	-31	M	Overhead
+MOVE	CMD	Jump HK (stick up)	j.8HK	9	8	10	Launch	+13	M	Overhead
+MOVE	CMD	Smart Bomb	HP+LK	-	-	65	-	-	M	
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Repulsor Blast (LP)	63214+LP	7	68(18)	8	KD	-28	M	
 MOVE	SPEC	Repulsor Blast (HP)	63214+HP	11	81(21)	11	KD	-36	M	
