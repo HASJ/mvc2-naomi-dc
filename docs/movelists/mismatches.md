@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1531 move(s) where the in-game measurement differs from the computed frame data.
+1534 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -3532,6 +3532,20 @@ Input `j.HK`, status OK.
 | hit | - | +13 |  |
 | blk | - | +8 |  |
 
+## Psylocke (08): Back Heavy Kick (flip) `cmd_4_hk`
+
+Input `4+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 30 |  |
+| act | - | 9 |  |
+| rec | - | 16 |  |
+| hit | - | +2 |  |
+| blk | - | - |  |
+
+Harness note: unblocked
+
 ## Psylocke (08): Forward Heavy Kick (hop) `cmd_6_hk`
 
 Input `6+HK`, status OK.
@@ -3851,6 +3865,18 @@ Input `j.HK`, status OK.
 | rec | 16 | 16 |  |
 | hit | - | +9 |  |
 | blk | - | +8 |  |
+
+## Iceman (09): Jump HP, stick down `cmd_j_2hp`
+
+Input `j.2HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 19 |  |
+| act | - | 1 |  |
+| rec | - | 21 |  |
+| hit | - | +24 |  |
+| blk | - | +21 |  |
 
 ## Iceman (09): Jump HK, stick down `cmd_j_2hk`
 
@@ -11520,6 +11546,18 @@ Input `j.MK`, status OK.
 | blk | - | -1 |  |
 
 Harness note: chain
+
+## B.B. Hood (1f): Crouch Back HK `cmd_1_hk`
+
+Input `1+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 14 |  |
+| act | - | 1 |  |
+| rec | - | 35 |  |
+| hit | - | Launch |  |
+| blk | - | -10 |  |
 
 ## B.B. Hood (1f): 63214+P (no effect) `sp02:*`
 

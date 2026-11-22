@@ -13,8 +13,8 @@ computed from `PLXX_DAT.BIN`.
 | 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 54 | 52 | 1 |
 | 06 | [Cyclops](char_06_cyclops.txt) | full | 35 | 30 | 0 |
 | 07 | [Wolverine](char_07_wolverine.txt) | full | 30 | 28 | 2 |
-| 08 | [Psylocke](char_08_psylocke.txt) | full | 31 | 29 | 0 |
-| 09 | [Iceman](char_09_iceman.txt) | full | 30 | 24 | 0 |
+| 08 | [Psylocke](char_08_psylocke.txt) | full | 31 | 30 | 0 |
+| 09 | [Iceman](char_09_iceman.txt) | full | 30 | 25 | 0 |
 | 0a | [Rogue](char_0a_rogue.txt) | full | 31 | 26 | 5 |
 | 0b | [Captain America](char_0b_captain_america.txt) | full | 30 | 30 | 0 |
 | 0c | [Spider-Man](char_0c_spider_man.txt) | full | 29 | 29 | 0 |
@@ -36,7 +36,7 @@ computed from `PLXX_DAT.BIN`.
 | 1c | [Mega Man](char_1c_mega_man.txt) | full | 28 | 24 | 0 |
 | 1d | [Roll](char_1d_roll.txt) | full | 29 | 28 | 0 |
 | 1e | [Akuma](char_1e_akuma.txt) | full | 45 | 41 | 2 |
-| 1f | [B.B. Hood](char_1f_b_b_hood.txt) | full | 35 | 31 | 1 |
+| 1f | [B.B. Hood](char_1f_b_b_hood.txt) | full | 35 | 32 | 1 |
 | 20 | [Felicia](char_20_felicia.txt) | full | 32 | 31 | 0 |
 | 21 | [Charlie](char_21_charlie.txt) | full | 31 | 29 | 1 |
 | 22 | [Sakura](char_22_sakura.txt) | full | 48 | 43 | 5 |

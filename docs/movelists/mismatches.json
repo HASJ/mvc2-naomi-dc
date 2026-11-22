@@ -7607,6 +7607,36 @@
   {
     "char": "08",
     "name": "Psylocke",
+    "move_id": "cmd_4_hk",
+    "move": "Back Heavy Kick (flip)",
+    "input": "4+HK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "30",
+      "act": "9",
+      "rec": "16",
+      "hit": "+2",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null
+    },
+    "note": "unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "08",
+    "name": "Psylocke",
     "move_id": "cmd_6_hk",
     "move": "Forward Heavy Kick (hop)",
     "input": "6+HK",
@@ -8296,6 +8326,37 @@
       "blk": "+8"
     },
     "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "cmd_j_2hp",
+    "move": "Jump HP, stick down",
+    "input": "j.2HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "19",
+      "act": "1",
+      "rec": "21",
+      "hit": "+24",
+      "blk": "+21"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
       "hit": null,
       "blk": null
     },
@@ -24198,6 +24259,37 @@
       "blk": null
     },
     "note": "chain",
+    "code_timers": []
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "cmd_1_hk",
+    "move": "Crouch Back HK",
+    "input": "1+HK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-10"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
     "code_timers": []
   },
   {

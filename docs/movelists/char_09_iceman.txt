@@ -43,7 +43,7 @@ Command Normals
 ---------------
   Move                | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   --------------------+----------+----+-----+-----+-----+-----+-----+----------------------
-  Jump HP, stick down | j.2HP    | -  | -   | -   | -   | -   | [-] | Air Finisher
+  Jump HP, stick down | j.2HP    | 19 | 1   | 21  | +24 | +21 | [M] | Air Finisher
   Jump HK, stick down | j.2HK    | 11 | 8   | 10  | +10 | +9  | [M] | Overhead,Air Finisher
   Air Throw           | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 

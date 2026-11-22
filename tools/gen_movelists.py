@@ -451,7 +451,7 @@ def build_command_normals(
         row.recipe = {"kind": "cmd", "air": air, "extra": list((extra.get(_normalize_key(cn.command)) or {}).get("properties", []))}
         row.setup = setup_for(cn.command, air, False, "close")
         if row.src == "-":
-            row.setup = "skip"
+            row.guard = "auto"  # no hit row was found in the data (the attack is set in code): the game measures it, block included
         rows.setdefault(row.move_id, row)
     for cn in over.get("command_normals") or []:
         try:
