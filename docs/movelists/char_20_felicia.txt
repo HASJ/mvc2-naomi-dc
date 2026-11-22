@@ -1,9 +1,13 @@
-Felicia (0x20) — Automatic Page
-===============================
+Felicia (0x20) — Full Page
+==========================
 
 Unique traits
 -------------
-  (none listed)
+  * Delta Kick (623+K) is a kick rising, then diving forward; on the ground, or once a jump in the air.
+  * Rolling Buckler (236+P) is a rolling attack with three follow-ups on another button.
+  * Cat Spike (623+P) is a leap that comes down on the opponent.
+  * Hell Cat (63214+K) is a reach that becomes a throw when it catches.
+  * Dancing Flash (236+PP) is a roll that carries the opponent up into a flurry of hits; Please Help Me (214+KK) cannot be done in the air.
 
 Assists
 -------
@@ -40,7 +44,7 @@ Command Normals
 ---------------
   Move      | Input    | St | Act   | Rec | Hit | Blk | Src | Properties
   ----------+----------+----+-------+-----+-----+-----+-----+-----------
-  Back + HK | 4+HK     | 8  | 10(6) | 22  | +0  | -7  | [M] |
+  Back HK   | 4+HK     | 8  | 10(6) | 22  | +0  | -7  | [M] |
   Air Throw | j.4/6+HP | -  | -     | -   | -   | -   | [-] | Throw
 
 Specials
@@ -55,7 +59,7 @@ Specials
   Sand Splash (HK)     | 236+HK  | 10 | 3      | 33  | Launch | -2  | [M] |
   Cat Spike (LP)       | 623+LP  | 10 | 4      | 29  | KD     | -15 | [M] |
   Cat Spike (HP)       | 623+HP  | 19 | 4      | 26  | KD     | -12 | [M] |
-  Hell Cat             | 63214+K | -  | -      | 26  | -      | -   | [M] |
+  Hell Cat             | 63214+K | -  | -      | 26  | -      | -   | [M] | Throw
 
 Hypers
 ------

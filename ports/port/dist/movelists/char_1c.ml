@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	1c	Mega Man	auto
+CHAR	1c	Mega Man	full
 ASSIST	alpha	Mega Buster	Projectile	Hyper Mega Man	Pos:+80,Dmg:6,Mid,Projectile
 ASSIST	beta	Mega Uppercut (H)	Anti-air	Hyper Mega Man	Pos:-48
 ASSIST	gamma	Mega Buster	Balance	Hyper Mega Man	Pos:+80,Dmg:6,Mid,Projectile
+TRAIT	Mega Buster is a charge shot: hold a P button and let go; in the air it works once a jump.
+TRAIT	Special Weapon Change (236, 623 or 214 + LK/HK) picks one of three items; Weapon Activation (236+P) uses the chosen one, on the ground only while nothing else is out and in the air once a jump.
+TRAIT	Rush Drill (236+KK) is a hyper where Mega Man grows huge and is steered about for 180 frames.
+TRAIT	Beat Plane (214+KK) is a hyper where Mega Man flies about, steered by the stick, for 180 frames.
+TRAIT	Hyper Mega Man (236+PP) hits faster while the hits connect.
 MOVE	NORM	Stand LP	5LP	2	2	9	+1	+0	M	
 MOVE	NORM	Stand MP	5MP	7	3	24	-22	-23	M	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	
@@ -22,13 +27,13 @@ MOVE	NORM	Jump LK	j.LK	3	16	8	+7	+6	M	Overhead
 MOVE	NORM	Jump MK	j.MK	2	2	10	+18	+13	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	11	10	+12	+7	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	charged Mega Buster	[HP] release	9	1	37	+0	-7	M	Projectile
+MOVE	SPEC	Mega Buster (charged)	[HP] release	9	1	37	+0	-7	M	Projectile
 MOVE	SPEC	Mega Uppercut (LP)	623+LP	-	-	53	-	-	M	
 MOVE	SPEC	Mega Uppercut (HP)	623+HP	-	-	66	-	-	M	
 MOVE	SPEC	Weapon Activation	236+P	26	1	39	Launch	+1	M	Projectile
-MOVE	SPEC	Summon power-up (LK)	236/623/214+LK	-	-	27	-	-	M	
-MOVE	SPEC	Summon power-up (HK)	236/623/214+HK	-	-	27	-	-	M	
-MOVE	HYPER	Rush Drill	236+KK	-	-	-	-	-	-	Dur:180F
-MOVE	HYPER	Beat Plane	214+KK	1	-	-	-	-	C	Projectile,Dur:180F
+MOVE	SPEC	Special Weapon Change (LK)	236/623/214+LK	-	-	27	-	-	M	
+MOVE	SPEC	Special Weapon Change (HK)	236/623/214+HK	-	-	27	-	-	M	
+MOVE	HYPER	Rush Drill	236+KK	51	1	207	-	-	M	Dur:180F
+MOVE	HYPER	Beat Plane	214+KK	-	-	324	-	-	M	Projectile,Dur:180F
 MOVE	HYPER	Hyper Mega Man	236+PP	20	36	136	KD	-154	M	Projectile,Invuln:10-20F
 NOTE	Beat Plane: start-up or recovery depends on a held button or a code timer

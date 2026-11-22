@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	23	Dan	auto
+CHAR	23	Dan	full
 ASSIST	alpha	Gadouken (H)	Projectile	Shinkuu Gadouken	Pos:-48,Dmg:12,Mid,Launch,Projectile
 ASSIST	beta	Kouryuuken (H)	Anti-air	Kouryuu Rekka	Pos:-48,Dmg:18,Mid,Launch
 ASSIST	gamma	Premium Sign (H)	Variety	Hisshou Buraiken	Pos:+80,Dmg:2,Mid
+TRAIT	Zenten Chouhatsu (236+Start) and Kouten Chouhatsu (214+Start) are rolling taunts forwards and backwards.
+TRAIT	Chouhatsu Densetsu (236236+Start) is a hyper taunt: a run of taunts, rolls and a jump.
+TRAIT	Premium Sign (236+K) throws a piece that falls and blinks.
+TRAIT	Dankuukyaku (214+K) can be done in the air, once a jump.
+TRAIT	Otoko Michi (HP, LK, 4, LP, LP) is a level 3 hyper: a dash that grabs and explodes.
 MOVE	NORM	Stand LP	5LP	4	4	3	+5	+4	M	
 MOVE	NORM	Stand MP	5MP	5	6	12	+1	-4	M	
 MOVE	NORM	Stand HP	5HP	13	12	8	+5	-2	M	
@@ -24,8 +29,8 @@ MOVE	NORM	Jump HK	j.HK	9	8	10	+14	+9	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gadouken (LP)	236+LP	13	1	33	Launch	-15	M	Projectile
 MOVE	SPEC	Gadouken (HP)	236+HP	13	1	33	Launch	-15	M	Projectile
-MOVE	SPEC	Kouryuuken (LP)	623+LP	-	-	-	-	-	-	
-MOVE	SPEC	Kouryuuken (HP)	623+HP	-	-	-	-	-	-	
+MOVE	SPEC	Kouryuuken (LP)	623+LP	5	14	29	Launch	-25	M	
+MOVE	SPEC	Kouryuuken (HP)	623+HP	5	22	50	Launch	-54	M	
 MOVE	SPEC	Dankuukyaku (LK)	214+LK	-	-	38	-	-	M	
 MOVE	SPEC	Dankuukyaku (HK)	214+HK	-	-	76	-	-	M	
 MOVE	SPEC	Zenten Chouhatsu	236+Start	-	-	104	-	-	M	
@@ -39,4 +44,4 @@ MOVE	HYPER	Kouryuu Rekka	236+KK	6	45(32)	46	KD	-50	M	Invuln:1-6F
 MOVE	HYPER	Hisshou Buraiken	214+KK	19	98(66)	50	KD	-54	M	
 MOVE	HYPER	Chouhatsu Densetsu	236236+Start	-	-	376	-	-	M	
 MOVE	HYPER	Hisshou Buraiken in the air	air 214+KK	5	34(24)	20	-44	-51	M	Overhead
-MOVE	HYPER	Otoko Michi	HP, LK, 4, LP, LP	-	-	-	-	-	-	Hard KD
+MOVE	HYPER	Otoko Michi	HP, LK, 4, LP, LP	-	-	295	-	-	M	Hard KD

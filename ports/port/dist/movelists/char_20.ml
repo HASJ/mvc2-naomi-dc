@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	20	Felicia	auto
+CHAR	20	Felicia	full
 ASSIST	alpha	Delta Kick (H)	Expansion	Super Sand Splash	Pos:-48,Dmg:3,Mid
 ASSIST	beta	Sand Splash (H)	Ground	Super Sand Splash	Pos:+80,Dmg:2,Mid
 ASSIST	gamma	Cat Spike (H)	Variety	Super Sand Splash	Pos:-48,Dmg:16,Mid,KD
+TRAIT	Delta Kick (623+K) is a kick rising, then diving forward; on the ground, or once a jump in the air.
+TRAIT	Rolling Buckler (236+P) is a rolling attack with three follow-ups on another button.
+TRAIT	Cat Spike (623+P) is a leap that comes down on the opponent.
+TRAIT	Hell Cat (63214+K) is a reach that becomes a throw when it catches.
+TRAIT	Dancing Flash (236+PP) is a roll that carries the opponent up into a flurry of hits; Please Help Me (214+KK) cannot be done in the air.
 MOVE	NORM	Stand LP	5LP	4	2	9	+1	+0	M	
 MOVE	NORM	Stand MP	5MP	6	2	18	-1	-6	M	
 MOVE	NORM	Stand HP	5HP	10	11(7)	20	+7	-7	M	
@@ -21,7 +26,7 @@ MOVE	NORM	Jump HP	j.HP	9	5	11	+22	+15	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	9	+3	+2	M	Overhead
 MOVE	NORM	Jump MK	j.MK	4	2	10	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	4	13	+22	+15	M	Overhead,AirFin
-MOVE	CMD	Back + HK	4+HK	8	10(6)	22	+0	-7	M	
+MOVE	CMD	Back HK	4+HK	8	10(6)	22	+0	-7	M	
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Delta Kick (LK)	623+LK	7	34(30)	34	KD	-50	M	
 MOVE	SPEC	Delta Kick (HK)	623+HK	7	40(33)	34	KD	-56	M	
@@ -31,7 +36,7 @@ MOVE	SPEC	Sand Splash (LK)	236+LK	10	3	33	Launch	-2	M
 MOVE	SPEC	Sand Splash (HK)	236+HK	10	3	33	Launch	-2	M	
 MOVE	SPEC	Cat Spike (LP)	623+LP	10	4	29	KD	-15	M	
 MOVE	SPEC	Cat Spike (HP)	623+HP	19	4	26	KD	-12	M	
-MOVE	SPEC	Hell Cat	63214+K	-	-	26	-	-	M	
+MOVE	SPEC	Hell Cat	63214+K	-	-	26	-	-	M	Throw
 MOVE	HYPER	Dancing Flash	236+PP	12	110(35)	41	KD	-28	M	
 MOVE	HYPER	Please Help Me	214+KK	2	1	172	KD	-17	M	Projectile,Invuln:21-84F
 MOVE	HYPER	Super Sand Splash	236+KK	8	3	138	KD	-49	M	

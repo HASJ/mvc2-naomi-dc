@@ -665,10 +665,10 @@ RES	14	sp_shienbu:*	OK	26	1	1	48	-17	-24
 RES	14	sp_fuusetsu:*	OK	5	41	17	26	-16	-17	
 RES	14	sp_seiten:LP	OK	5	28	28	19	Launch	-28	
 RES	14	sp_seiten:HP	OK	5	28	28	25	Launch	-33	
-RES	14	sp_hofuku:LK	SKIP	-	-	-	-	-	-	
-RES	14	sp_hofuku:HK	SKIP	-	-	-	-	-	-	
+RES	14	sp_hofuku:LK	OK	-	-	-	51	-	-	non_attack
+RES	14	sp_hofuku:HK	OK	-	-	-	61	-	-	non_attack
 RES	14	sp_hisago:*	OK	17	44	44	60	KD	-43	
-RES	14	sp_wall:*	NO_ATTACK	-	-	-	-	-	-	no_hitbox
+RES	14	sp_wall:*	OK	-	-	-	130	-	-	non_attack
 RES	14	sp_tenchi:*	OK	13	1	1	95	KD	-39	
 RES	14	sp_pow:*	OK	21	1	1	237	KD	-45	st_from_hit
 RES	14	sp_enou:*	OK	48	30	30	181	KD	-	
@@ -691,14 +691,14 @@ RES	15	norm_jlk	OK	5	10	10	8	+0	-1
 RES	15	norm_jmk	OK	4	3	3	10	+15	+10	chain
 RES	15	norm_jhk	OK	12	18	10	11	+11	+10	
 RES	15	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
-RES	15	sp_daichi_catch:LK	NO_ATTACK	-	-	-	-	-	-	no_hitbox
-RES	15	sp_daichi_catch:HK	NO_ATTACK	-	-	-	-	-	-	no_hitbox
+RES	15	sp_daichi_catch:LK	OK	-	-	-	32	-	-	non_attack
+RES	15	sp_daichi_catch:HK	OK	-	-	-	32	-	-	non_attack
 RES	15	sp_midori:LP	OK	13	35	25	27	KD	-40	
 RES	15	sp_midori:HP	OK	13	27	17	27	KD	-14	
 RES	15	sp_kaze:LP	OK	14	15	9	18	KD	-3	
 RES	15	sp_kaze:HP	OK	14	16	11	37	KD	-20	st_from_hit
 RES	15	sp_taiyou:*	OK	15	66	36	46	KD	-32	
-RES	15	sp_okite:*	SKIP	-	-	-	-	-	-	
+RES	15	sp_okite:*	OK	21	1	1	237	KD	+0	st_from_hit
 RES	16	norm_5lp	OK	4	4	4	10	+2	+1	
 RES	16	norm_5mp	OK	0	0	0	0	+5	+0	st_from_hit,keep_act,keep_rec,keep_st,chain
 RES	16	norm_5hp	OK	11	3	3	32	Launch	-22	
@@ -725,7 +725,7 @@ RES	16	sp_ricochet:LK	OK	40	21	21	16	-	-	whiffed,unblocked
 RES	16	sp_ricochet:HK	OK	48	18	18	52	KD	-35	st_from_hit
 RES	16	sp_ride:*	OK	30	15	15	16	KD	-30	
 RES	16	sp_stinger:*	OK	28	1	1	78	KD	-37	st_from_hit
-RES	16	sp_burst:*	SKIP	-	-	-	-	-	-	
+RES	16	sp_burst:*	OK	29	1	1	50	Launch	-6	st_from_hit
 RES	17	norm_5lp	OK	4	2	2	8	+2	-	unblocked
 RES	17	norm_5mp	OK	4	1	1	0	Launch	-	st_from_hit,keep_act,keep_rec,chain,unblocked
 RES	17	norm_5hp	OK	21	1	1	32	+4	-27	st_from_hit
@@ -853,7 +853,7 @@ RES	1b	norm_jhp	OK	7	4	4	16	-1	-6
 RES	1b	norm_jlk	OK	3	8	8	6	-2	-3	
 RES	1b	norm_jmk	OK	1	9	6	8	Launch	-15	chain
 RES	1b	norm_jhk	OK	7	14	11	17	+16	+11	
-RES	1b	cmd_6_hp	SKIP	-	-	-	-	-	-	
+RES	1b	cmd_6_hp	OK	11	1	1	38	Launch	-14	
 RES	1b	cmd_j_2hk	OK	1	16	16	0	+14	+9	
 RES	1b	cmd_j_6hk	OK	9	8	8	9	+16	+11	
 RES	1b	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
@@ -867,7 +867,7 @@ RES	1b	sp_hyakuretsu:HK	OK	8	40	19	25	Launch	-18
 RES	1b	sp_kikoushou:*	OK	27	1	1	135	KD	-41	
 RES	1b	sp_senretsu:*	OK	27	65	31	40	KD	-26	st_from_hit
 RES	1b	sp_hazan:*	OK	5	74	66	34	KD	-	unblocked
-RES	1b	sp_shichisei:*	SKIP	-	-	-	-	-	-	
+RES	1b	sp_shichisei:*	OK	9	8	8	9	+16	+11	
 RES	1c	norm_5lp	OK	2	2	2	9	+1	+0	
 RES	1c	norm_5mp	OK	7	3	3	24	-22	-23	st_from_hit,keep_act,chain
 RES	1c	norm_5hp	SKIP	-	-	-	-	-	-	
@@ -893,8 +893,8 @@ RES	1c	sp_upper:HP	OK	-	-	-	66	-	-	non_attack
 RES	1c	sp_item:*	OK	26	1	1	39	Launch	+1	
 RES	1c	sp_item_sel:LK	OK	-	-	-	27	-	-	non_attack
 RES	1c	sp_item_sel:HK	OK	-	-	-	27	-	-	non_attack
-RES	1c	sp_drill:*	SKIP	-	-	-	-	-	-	
-RES	1c	sp_beat:*	TIMEOUT	-	-	-	-	-	-	timeout
+RES	1c	sp_drill:*	OK	51	1	1	207	-	-	
+RES	1c	sp_beat:*	OK	-	-	-	324	-	-	non_attack
 RES	1c	sp_hyper_rock:*	OK	20	36	36	136	KD	-154	st_from_hit
 RES	1d	norm_5lp	OK	2	2	2	8	+4	+3	
 RES	1d	norm_5mp	OK	0	0	0	0	+1	-4	st_from_hit,keep_act,keep_rec,keep_st,chain
@@ -916,13 +916,14 @@ RES	1d	norm_jmk	OK	3	10	10	8	+15	+10	chain
 RES	1d	norm_jhk	OK	8	4	4	12	+8	+3	
 RES	1d	cmd_j_8hk	OK	7	14	14	8	+7	+2	
 RES	1d	throw_j_2_4_6_hp	SKIP	-	-	-	-	-	-	
-RES	1d	sp_buster:*	SKIP	-	-	-	-	-	-	
-RES	1d	sp_flower:*	SKIP	-	-	-	-	-	-	
-RES	1d	sp_item:*	NO_ATTACK	-	-	-	-	-	-	no_hitbox
+RES	1d	sp_buster:*	OK	14	1	1	49	-19	-26	st_from_hit
+RES	1d	sp_flower:*	OK	6	1	1	43	+7	-	unblocked
+RES	1d	sp_item:LP	OK	-	-	-	41	-	-	non_attack
+RES	1d	sp_item:HP	OK	-	-	-	41	-	-	non_attack
 RES	1d	sp_item_sel:LK	OK	-	-	-	37	-	-	non_attack
 RES	1d	sp_item_sel:HK	OK	-	-	-	37	-	-	non_attack
-RES	1d	sp_drill:*	SKIP	-	-	-	-	-	-	
-RES	1d	sp_beat:*	TIMEOUT	-	-	-	-	-	-	timeout
+RES	1d	sp_drill:*	OK	67	1	1	191	-	-	
+RES	1d	sp_beat:*	OK	-	-	-	345	-	-	non_attack
 RES	1d	sp_hyper_roll:*	OK	24	40	40	133	KD	-139	st_from_hit
 RES	1e	norm_5lp	OK	5	3	3	3	+6	-	unblocked
 RES	1e	norm_5mp	OK	4	7	7	14	-2	-	st_from_hit,keep_act,chain,unblocked
@@ -990,7 +991,7 @@ RES	1f	norm_jlk	OK	5	10	10	6	-4	-5
 RES	1f	norm_jmk	OK	5	3	3	9	+0	-1	chain
 RES	1f	norm_jhk	SKIP	-	-	-	-	-	-	
 RES	1f	cmd_4_6_hp	OK	13	4	4	19	-	-	whiffed,unblocked
-RES	1f	sp02:*	SKIP	-	-	-	-	-	-	
+RES	1f	sp02:*	OK	18	8	8	39	Launch	-29	
 RES	1f	sp_shyness:*	OK	18	8	8	39	Launch	-29	
 RES	1f	sp_cheer:LP	OK	10	1	1	49	Launch	-	unblocked
 RES	1f	sp_cheer:HP	OK	12	1	1	61	Launch	-	unblocked
@@ -1101,10 +1102,10 @@ RES	22	sp_ashura_f:HP	OK	-	-	-	39	-	-	non_attack
 RES	22	sp_ashura_f:LK	OK	-	-	-	16	-	-	non_attack
 RES	22	sp_ashura_f:HK	OK	-	-	-	26	-	-	non_attack
 RES	22	sp_midare:*	OK	26	25	25	37	KD	-33	
-RES	22	sp_shinkuu:*	SKIP	-	-	-	-	-	-	
+RES	22	sp_shinkuu:*	OK	15	1	1	127	Launch	-70	
 RES	22	sp_dshinkuu:*	OK	26	25	25	37	KD	-33	
 RES	22	sp_haru:*	OK	16	54	28	47	KD	-83	
-RES	22	sp_shungoku:*	NO_ATTACK	-	-	-	-	-	-	non_attack,input_not_accepted
+RES	22	sp_shungoku:*	OK	-	-	-	51	-	-	non_attack
 RES	22	sp_dark:*	OK	-	-	-	81	-	-	non_attack
 RES	23	norm_5lp	OK	4	4	4	3	+5	-	unblocked
 RES	23	norm_5mp	OK	5	6	6	12	+1	-	st_from_hit,keep_act,chain,unblocked
@@ -1127,8 +1128,8 @@ RES	23	norm_jhk	OK	9	8	8	10	+14	+9
 RES	23	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	23	sp_gadou:LP	OK	13	1	1	33	Launch	-15	
 RES	23	sp_gadou:HP	OK	13	1	1	33	Launch	-15	
-RES	23	sp_kouryuu:LP	SKIP	-	-	-	-	-	-	
-RES	23	sp_kouryuu:HP	SKIP	-	-	-	-	-	-	
+RES	23	sp_kouryuu:LP	OK	5	14	14	29	Launch	-25	
+RES	23	sp_kouryuu:HP	OK	5	22	22	50	Launch	-54	
 RES	23	sp_danku:LK	OK	-	-	-	38	-	-	non_attack
 RES	23	sp_danku:HK	OK	-	-	-	76	-	-	non_attack
 RES	23	sp_zenten:*	OK	-	-	-	104	-	-	non_attack
@@ -1142,7 +1143,7 @@ RES	23	sp_rekka:*	OK	6	45	32	46	KD	-50
 RES	23	sp_buraiken:*	OK	19	98	66	50	KD	-54	
 RES	23	sp_densetsu:*	OK	-	-	-	376	-	-	non_attack
 RES	23	sp_jburaiken:*	OK	5	34	24	20	-44	-51	
-RES	23	sp_otoko:*	SKIP	-	-	-	-	-	-	
+RES	23	sp_otoko:*	OK	-	-	-	295	-	-	non_attack
 RES	24	norm_5lp	OK	4	2	2	6	+6	+5	
 RES	24	norm_5mp	OK	0	0	0	0	+4	-1	st_from_hit,keep_act,keep_rec,keep_st,chain
 RES	24	norm_5hp	OK	9	3	3	20	+4	-3	
@@ -1163,22 +1164,22 @@ RES	24	norm_jmk	OK	4	2	2	8	+4	+3	chain
 RES	24	norm_jhk	OK	9	6	6	18	+15	+10	
 RES	24	cmd_4_hk	OK	10	7	7	24	-5	-12	
 RES	24	throw_j_4_6_hp_hk	SKIP	-	-	-	-	-	-	
-RES	24	sp_spike:LK	SKIP	-	-	-	-	-	-	
-RES	24	sp_spike:HK	SKIP	-	-	-	-	-	-	
+RES	24	sp_spike:LK	OK	5	22	22	35	Launch	-43	
+RES	24	sp_spike:HK	OK	5	36	36	49	Launch	-43	
 RES	24	sp_arrow:LK	OK	13	12	12	31	KD	-25	
 RES	24	sp_arrow:HK	OK	13	24	24	30	KD	-36	st_from_hit
 RES	24	sp_knuckle:LP	OK	25	19	19	12	Launch	+0	
 RES	24	sp_knuckle:HP	OK	33	20	20	12	Launch	+0	
 RES	24	sp_hooligan:LK	OK	67	12	12	22	KD	-16	
 RES	24	sp_hooligan:HK	OK	58	11	11	22	KD	-15	st_from_hit
-RES	24	sp_revenge:LP	NO_ATTACK	-	-	-	-	-	-	no_hitbox
-RES	24	sp_revenge:HP	NO_ATTACK	-	-	-	-	-	-	no_hitbox
+RES	24	sp_revenge:LP	OK	-	-	-	66	-	-	non_attack
+RES	24	sp_revenge:HP	OK	-	-	-	56	-	-	non_attack
 RES	24	sp_strike:LK	OK	19	12	12	10	Launch	-2	
 RES	24	sp_strike:HK	OK	21	9	9	10	Launch	+0	
 RES	24	sp_drill:LK	OK	11	12	12	31	KD	-17	
 RES	24	sp_drill:HK	OK	11	24	24	30	KD	-29	
 RES	24	sp_smasher:*	OK	19	64	60	51	KD	-61	st_from_hit
-RES	24	sp_killerbee:*	SKIP	-	-	-	-	-	-	
+RES	24	sp_killerbee:*	OK	41	48	36	95	KD	-45	st_from_hit
 RES	24	sp_shaft:*	OK	14	48	48	76	KD	-101	
 RES	25	norm_5lp	OK	3	2	2	6	+6	+5	
 RES	25	norm_5mp	OK	5	6	6	8	Launch	+0	st_from_hit,keep_act,chain
@@ -1212,7 +1213,7 @@ RES	25	sp_brast:HK	OK	19	1	1	100	KD	-	unblocked
 RES	25	sp_teleport:L	OK	-	-	-	92	-	-	non_attack
 RES	25	sp_teleport:H	OK	-	-	-	92	-	-	non_attack
 RES	25	sp_float:*	OK	-	-	-	20	-	-	non_attack
-RES	25	sp_inferno:*	SKIP	-	-	-	-	-	-	
+RES	25	sp_inferno:*	OK	34	1	1	155	KD	-42	st_from_hit
 RES	25	sp_strike:*	OK	-	-	-	130	-	-	non_attack
 RES	26	norm_5lp	OK	4	2	2	10	+2	+1	
 RES	26	norm_5mp	OK	0	0	0	0	+5	+0	st_from_hit,keep_act,keep_rec,keep_st,chain

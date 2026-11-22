@@ -1,8 +1,12 @@
 MVC2ML 1
-CHAR	16	Marrow	auto
+CHAR	16	Marrow	full
 ASSIST	alpha	Bone-merang (H)	Projectile	Bone Burst	Pos:+80,Dmg:5,Mid,Projectile
 ASSIST	beta	Towering Spine (H)	Anti-air	Bone Burst	Pos:-48,Dmg:4,Mid,Launch
 ASSIST	gamma	Ricochet Slash (H)	Expansion	Stinger Bones	Pos:+16,Dmg:5,Mid
+TRAIT	Bone-merang (236+P) also works in the air, once a jump unless super jumping, and not while one is already out.
+TRAIT	Ricochet Slash (214+K) is a leap to the far side of the screen.
+TRAIT	Ride and Slash (63214+P) is a leap that throws the opponent if it catches them, from the ground or the air.
+TRAIT	Bone Burst (214+PP) is a hyper that works from the ground or the air.
 MOVE	NORM	Stand LP	5LP	4	4	10	+2	+1	M	
 MOVE	NORM	Stand MP	5MP	7	2	16	+5	+0	M	
 MOVE	NORM	Stand HP	5HP	11	3	32	Launch	-22	M	
@@ -29,4 +33,4 @@ MOVE	SPEC	Ricochet Slash (LK)	214+LK	40	21	16	-	-	M
 MOVE	SPEC	Ricochet Slash (HK)	214+HK	48	18	52	KD	-35	M	
 MOVE	SPEC	Ride and Slash	63214+P	30	15	16	KD	-30	M	
 MOVE	HYPER	Stinger Bones	236+PP	28	1	78	KD	-37	M	Projectile
-MOVE	HYPER	Bone Burst	214+PP	-	-	-	-	-	-	
+MOVE	HYPER	Bone Burst	214+PP	29	1	50	Launch	-6	M	

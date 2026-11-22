@@ -1,0 +1,31 @@
+{
+  "full_page": true,
+  "traits": [
+    "Yoga Teleport (623 or 421 + PP/KK) goes four ways by the button: it vanishes and comes out by the opponent, in front or behind, near or far.",
+    "Yoga Float (214+KK) rises and stays in the air for a while.",
+    "Yoga Inferno (236+PP) is a long flame the stick turns up and down; the air version is a separate hyper.",
+    "Yoga Strike (236+KK) leaps and, if it catches the opponent, slams them down.",
+    "The command throw (63214+HP) can be mashed out of until its time runs out."
+  ],
+  "command_names": {
+    "j.2HP": "Jump HP, stick down",
+    "j.2LK": "Jump LK, stick down",
+    "j.2MK": "Jump MK, stick down",
+    "j.2HK": "Jump HK, stick down"
+  },
+  "throw_names": {
+    "63214+HP": "Command Throw",
+    "j.2/4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_inferno": {
+      "name": "Yoga Inferno",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    }
+  }
+}

@@ -1,9 +1,13 @@
-Mega Man (0x1c) — Automatic Page
-================================
+Mega Man (0x1c) — Full Page
+===========================
 
 Unique traits
 -------------
-  (none listed)
+  * Mega Buster is a charge shot: hold a P button and let go; in the air it works once a jump.
+  * Special Weapon Change (236, 623 or 214 + LK/HK) picks one of three items; Weapon Activation (236+P) uses the chosen one, on the ground only while nothing else is out and in the air once a jump.
+  * Rush Drill (236+KK) is a hyper where Mega Man grows huge and is steered about for 180 frames.
+  * Beat Plane (214+KK) is a hyper where Mega Man flies about, steered by the stick, for 180 frames.
+  * Hyper Mega Man (236+PP) hits faster while the hits connect.
 
 Assists
 -------
@@ -44,21 +48,21 @@ Command Normals
 
 Specials
 --------
-  Move                 | Input          | St | Act | Rec | Hit    | Blk | Src | Properties
-  ---------------------+----------------+----+-----+-----+--------+-----+-----+-----------
-  charged Mega Buster  | [HP] release   | 9  | 1   | 37  | +0     | -7  | [M] | Projectile
-  Mega Uppercut (LP)   | 623+LP         | -  | -   | 53  | -      | -   | [M] |
-  Mega Uppercut (HP)   | 623+HP         | -  | -   | 66  | -      | -   | [M] |
-  Weapon Activation    | 236+P          | 26 | 1   | 39  | Launch | +1  | [M] | Projectile
-  Summon power-up (LK) | 236/623/214+LK | -  | -   | 27  | -      | -   | [M] |
-  Summon power-up (HK) | 236/623/214+HK | -  | -   | 27  | -      | -   | [M] |
+  Move                       | Input          | St | Act | Rec | Hit    | Blk | Src | Properties
+  ---------------------------+----------------+----+-----+-----+--------+-----+-----+-----------
+  Mega Buster (charged)      | [HP] release   | 9  | 1   | 37  | +0     | -7  | [M] | Projectile
+  Mega Uppercut (LP)         | 623+LP         | -  | -   | 53  | -      | -   | [M] |
+  Mega Uppercut (HP)         | 623+HP         | -  | -   | 66  | -      | -   | [M] |
+  Weapon Activation          | 236+P          | 26 | 1   | 39  | Launch | +1  | [M] | Projectile
+  Special Weapon Change (LK) | 236/623/214+LK | -  | -   | 27  | -      | -   | [M] |
+  Special Weapon Change (HK) | 236/623/214+HK | -  | -   | 27  | -      | -   | [M] |
 
 Hypers
 ------
   Move           | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
   ---------------+--------+----+-----+-----+-----+------+-----+-------------------------
-  Rush Drill     | 236+KK | -  | -   | -   | -   | -    | [-] | Dur:180F
-  Beat Plane     | 214+KK | 1  | -   | -   | -   | -    | [C] | Projectile,Dur:180F
+  Rush Drill     | 236+KK | 51 | 1   | 207 | -   | -    | [M] | Dur:180F
+  Beat Plane     | 214+KK | -  | -   | 324 | -   | -    | [M] | Projectile,Dur:180F
   Hyper Mega Man | 236+PP | 20 | 36  | 136 | KD  | -154 | [M] | Projectile,Invuln:10-20F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

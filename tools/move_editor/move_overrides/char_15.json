@@ -1,0 +1,33 @@
+{
+  "full_page": true,
+  "traits": [
+    "Daichi no Kodomo (214+K) sends out a seed; she cannot start another while two are out.",
+    "Midori no Kanki (214+P) is a leap that comes down on the opponent and grows her larger as it goes; mashing makes it last longer.",
+    "Shokubutsu no Okite (214+PP) is a hyper that reaches out and, if it catches the opponent, pulls them in.",
+    "Taiyou no Megumi (236+KK) and Kaze no Sakebi (236+P) are her other special moves."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_daichi_catch": {
+      "name": "Daichi no Kodomo",
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_okite": {
+      "name": "Shokubutsu no Okite",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    }
+  }
+}

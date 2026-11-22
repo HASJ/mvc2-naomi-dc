@@ -911,5 +911,109 @@ class MeasureRunnerTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in dist.iterdir()), ["jobs.txt"])  # temp files removed
 
 
+class FullPageBatchDTests(unittest.TestCase):
+    """p5-4d: twelve more curated pages (SonSon to Dhalsim), forced measures and non_attack summon, stance and throw moves."""
+
+    PAGES = (0x14, 0x15, 0x16, 0x1B, 0x1C, 0x1D, 0x1F, 0x20, 0x22, 0x23, 0x24, 0x25)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name)
+        gm.main(["--no-measured", "--out-root", str(cls.out)])
+        cls.outs = gm.Outputs.under(cls.out)
+        cls.jobs = cls.outs.jobs.read_text(encoding="utf-8").splitlines()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def ml(self, char_id):
+        return (self.outs.ml_dir / f"char_{char_id:02x}.ml").read_text(encoding="utf-8").splitlines()
+
+    def job(self, key, block):
+        start = self.jobs.index(block)
+        for line in self.jobs[start + 1 :]:
+            if line.startswith("CHAR	"):
+                break
+            if line.startswith("JOB	" + key + "	"):
+                return line
+        self.fail(f"{key} not in {block}")
+
+    def test_twelve_pages_are_full(self):
+        for char_id in self.PAGES:
+            lines = self.ml(char_id)
+            self.assertTrue(lines[1].endswith("	full"), char_id)
+            traits = [l for l in lines if l.startswith("TRAIT	")]
+            self.assertTrue(4 <= len(traits) <= 5, (char_id, len(traits)))
+            self.assertTrue(any(l.startswith("ASSIST	") for l in lines), char_id)
+
+    def test_pages_name_their_specials(self):
+        for char_id in self.PAGES:
+            names = {l.split("	")[2] for l in self.ml(char_id) if l.startswith("MOVE	")}
+            for key, mv in mc.load_overrides(char_id).get("moves", {}).items():
+                if mv.get("name"):
+                    self.assertTrue(any(n.startswith(mv["name"]) for n in names), (char_id, key, mv["name"]))
+
+    def test_command_and_throw_names_reach_the_pages(self):
+        for char_id in self.PAGES:
+            rows = [l.split("	") for l in self.ml(char_id) if l.startswith("MOVE	")]
+            over = mc.load_overrides(char_id)
+            for command, name in list((over.get("command_names") or {}).items()) + list((over.get("throw_names") or {}).items()):
+                self.assertTrue(any(r[3] == command and r[2] == name for r in rows), (char_id, command, name))
+        for char_id in self.PAGES:  # no generic auto name is left on a command normal
+            for line in self.ml(char_id):
+                if line.startswith("MOVE	") and line.split("	")[1] == "CMD":
+                    self.assertNotIn(" in the air", line.split("	")[2], (char_id, line))
+
+    def test_summon_stance_and_throw_moves_measure_as_busy_time(self):
+        for char_id, name, key in (
+            (0x14, "SonSon", "sp_wall:*"),
+            (0x14, "SonSon", "sp_hofuku:LK"),
+            (0x15, "Amingo", "sp_daichi_catch:LK"),
+            (0x1C, "Mega Man", "sp_beat:*"),
+            (0x1D, "Roll", "sp_item:LP"),
+            (0x1D, "Roll", "sp_beat:*"),
+            (0x20, "Felicia", "sp_hellcat:*"),
+            (0x22, "Sakura", "sp_shungoku:*"),
+            (0x23, "Dan", "sp_otoko:*"),
+            (0x24, "Cammy", "sp_revenge:LP"),
+        ):
+            self.assertTrue(self.job(key, f"CHAR	{char_id:02x}	{name}").endswith("non_attack"), (name, key))
+        self.assertTrue(self.job("sp_shungoku:*", "CHAR	22	Sakura").endswith("close,gauge:3,non_attack"))
+
+    def test_forced_measures_make_blank_moves_measurable(self):
+        for char_id, name, key in (
+            (0x1B, "Chun-Li", "cmd_6_hp"),
+            (0x1B, "Chun-Li", "sp_shichisei:*"),
+            (0x22, "Sakura", "sp_shinkuu:*"),
+            (0x24, "Cammy", "sp_spike:LK"),
+            (0x24, "Cammy", "sp_killerbee:*"),
+            (0x25, "Dhalsim", "sp_inferno:*"),
+            (0x1D, "Roll", "sp_buster:*"),
+            (0x1F, "B.B. Hood", "sp02:*"),
+        ):
+            self.assertFalse(self.job(key, f"CHAR	{char_id:02x}	{name}").endswith("skip"), (name, key))
+
+    def test_counter_and_throw_properties(self):
+        revenge = [l for l in self.ml(0x24) if l.startswith("MOVE	") and "Cannon Revenge" in l]
+        self.assertTrue(revenge and all("Counter" in l for l in revenge))
+        hell = [l for l in self.ml(0x20) if l.startswith("MOVE	") and "Hell Cat" in l]
+        self.assertTrue(hell and all("Throw" in l for l in hell))
+
+    def test_measured_file_has_no_failed_row_for_the_twelve(self):
+        path = Path(__file__).resolve().parent / "movelist_measured.txt"
+        bad = []
+        seen = set()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            f = line.split("	")
+            if f[0] == "RES" and int(f[1], 16) in self.PAGES:
+                seen.add(f[1])
+                if f[3] in ("NO_ATTACK", "TIMEOUT", "UNSELECTABLE"):
+                    bad.append((f[1], f[2], f[3]))
+        self.assertEqual(len(seen), 12)
+        self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main()

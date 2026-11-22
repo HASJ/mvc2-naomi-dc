@@ -1,0 +1,23 @@
+{
+  "full_page": true,
+  "traits": [
+    "Bone-merang (236+P) also works in the air, once a jump unless super jumping, and not while one is already out.",
+    "Ricochet Slash (214+K) is a leap to the far side of the screen.",
+    "Ride and Slash (63214+P) is a leap that throws the opponent if it catches them, from the ground or the air.",
+    "Bone Burst (214+PP) is a hyper that works from the ground or the air."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_burst": {
+      "name": "Bone Burst",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    }
+  }
+}

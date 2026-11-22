@@ -1,9 +1,13 @@
-B.B. Hood (0x1f) — Automatic Page
-=================================
+B.B. Hood (0x1f) — Full Page
+============================
 
 Unique traits
 -------------
-  (none listed)
+  * Cheer & Fire (623+P) also works in the air.
+  * Smile & Missile and Happy are charge moves: [4]6+P or K on the ground and [2]8+P as the air version.
+  * Beautiful Memory (41236+KK) is a hyper that grabs the opponent on its first hit.
+  * Apple for You (63214+KK) is a throwing hyper: a step, the catch, and the throw's own steps.
+  * 63214+P is a command that does nothing of its own: it returns her to standing or jumping.
 
 Assists
 -------
@@ -38,15 +42,15 @@ Normals
 
 Command Normals
 ---------------
-  Move                          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  ------------------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Forward or back + HP standing | 4/6+HP | 13 | 4   | 19  | -5  | -9  | [M] |
+  Move               | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Forward or back HP | 4/6+HP | 13 | 4   | 19  | -5  | -9  | [M] |
 
 Specials
 --------
   Move                 | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+---------+----+-----+-----+--------+-----+-----+-------------------------
-  02                   | 63214+P | -  | -   | -   | -      | -   | [-] |
+  63214+P (no effect)  | 63214+P | 18 | 8   | 39  | Launch | -29 | [M] |
   Shyness & Strike     | 214+P   | 18 | 8   | 39  | Launch | -29 | [M] |
   Cheer & Fire (LP)    | 623+LP  | 10 | 1   | 49  | Launch | -51 | [M] | Projectile
   Cheer & Fire (HP)    | 623+HP  | 12 | 1   | 61  | Launch | -70 | [M] | Projectile

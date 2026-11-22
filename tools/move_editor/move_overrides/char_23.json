@@ -1,0 +1,34 @@
+{
+  "full_page": true,
+  "traits": [
+    "Zenten Chouhatsu (236+Start) and Kouten Chouhatsu (214+Start) are rolling taunts forwards and backwards.",
+    "Chouhatsu Densetsu (236236+Start) is a hyper taunt: a run of taunts, rolls and a jump.",
+    "Premium Sign (236+K) throws a piece that falls and blinks.",
+    "Dankuukyaku (214+K) can be done in the air, once a jump.",
+    "Otoko Michi (HP, LK, 4, LP, LP) is a level 3 hyper: a dash that grabs and explodes."
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_kouryuu": {
+      "name": "Kouryuuken",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close"
+        }
+      }
+    },
+    "sp_otoko": {
+      "name": "Otoko Michi",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3",
+          "non_attack": true
+        }
+      }
+    }
+  }
+}

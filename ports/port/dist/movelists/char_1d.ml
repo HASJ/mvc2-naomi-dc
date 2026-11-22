@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	1d	Roll	auto
+CHAR	1d	Roll	full
 ASSIST	alpha	Roll Buster	Projectile	Hyper Roll	Pos:+80,Dmg:8,Mid
 ASSIST	beta	Flowers (H)	Variety	Hyper Roll	Pos:+384,Dmg:4,Mid
 ASSIST	gamma	Flowers (H)	Balance	Hyper Roll	Pos:+384,Dmg:4,Mid
+TRAIT	Roll Buster (236+P) is a shot standing or in the air; Flowers (623+P) is a thrown shot, not while one is out on the ground and no more than two in the air.
+TRAIT	Special Weapon Change (236, 623 or 214 + LK/HK) picks one of three items; Weapon Activation (214+P) uses the chosen one, on the ground only while nothing else is out and in the air once a jump.
+TRAIT	Rush Drill (236+KK) is a hyper where Roll grows huge and is steered about for 180 frames.
+TRAIT	Beat Plane (214+KK) is a hyper where Roll flies about, steered by the stick, for 180 frames.
+TRAIT	Hyper Roll (236+PP) hits faster while the hits connect.
 MOVE	NORM	Stand LP	5LP	2	2	8	+4	+3	M	
 MOVE	NORM	Stand MP	5MP	5	2	18	+1	-4	M	
 MOVE	NORM	Stand HP	5HP	7	2	18	+5	-2	M	
@@ -21,13 +26,14 @@ MOVE	NORM	Jump HP	j.HP	9	2	18	+6	+1	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	13	8	+2	+1	M	Overhead
 MOVE	NORM	Jump MK	j.MK	3	10	8	+15	+10	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	4	12	+8	+3	M	Overhead,AirFin
-MOVE	CMD	Jumping up + HK	j.8HK	7	14	8	+7	+2	M	Overhead,AirFin
+MOVE	CMD	Jump HK, stick up	j.8HK	7	14	8	+7	+2	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Roll Buster	236+P	-	-	-	-	-	-	
-MOVE	SPEC	Flowers	623+P	-	-	-	-	-	-	
-MOVE	SPEC	Weapon Activation	214+P	1	-	301	-284	-284	C	Projectile
-MOVE	SPEC	Summon power-up (LK)	236/623/214+LK	-	-	37	-	-	M	
-MOVE	SPEC	Summon power-up (HK)	236/623/214+HK	-	-	37	-	-	M	
-MOVE	HYPER	Rush Drill	236+KK	-	-	-	-	-	-	Invuln:25-37F,Dur:180F
-MOVE	HYPER	Beat Plane	214+KK	1	-	170	-160	-153	C	Projectile,Invuln:25-37F,Dur:180F
+MOVE	SPEC	Roll Buster	236+P	14	1	49	-19	-26	M	
+MOVE	SPEC	Flowers	623+P	6	1	43	+7	-	M	
+MOVE	SPEC	Weapon Activation (LP)	214+LP	-	-	41	-	-	M	Projectile
+MOVE	SPEC	Weapon Activation (HP)	214+HP	-	-	41	-	-	M	Projectile
+MOVE	SPEC	Special Weapon Change (LK)	236/623/214+LK	-	-	37	-	-	M	
+MOVE	SPEC	Special Weapon Change (HK)	236/623/214+HK	-	-	37	-	-	M	
+MOVE	HYPER	Rush Drill	236+KK	67	1	191	-	-	M	Invuln:25-37F,Dur:180F
+MOVE	HYPER	Beat Plane	214+KK	-	-	345	-	-	M	Projectile,Invuln:25-37F,Dur:180F
 MOVE	HYPER	Hyper Roll	236+PP	24	40	133	KD	-139	M	Projectile,Invuln:19-24F

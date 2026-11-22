@@ -1,0 +1,46 @@
+{
+  "full_page": true,
+  "traits": [
+    "Mega Buster is a charge shot: hold a P button and let go; in the air it works once a jump.",
+    "Special Weapon Change (236, 623 or 214 + LK/HK) picks one of three items; Weapon Activation (236+P) uses the chosen one, on the ground only while nothing else is out and in the air once a jump.",
+    "Rush Drill (236+KK) is a hyper where Mega Man grows huge and is steered about for 180 frames.",
+    "Beat Plane (214+KK) is a hyper where Mega Man flies about, steered by the stick, for 180 frames.",
+    "Hyper Mega Man (236+PP) hits faster while the hits connect."
+  ],
+  "throw_names": {
+    "j.2/4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_buster": {
+      "name": "Mega Buster (charged)"
+    },
+    "sp_upper": {
+      "name": "Mega Uppercut"
+    },
+    "sp_item": {
+      "name": "Weapon Activation"
+    },
+    "sp_item_sel": {
+      "name": "Special Weapon Change"
+    },
+    "sp_drill": {
+      "name": "Rush Drill",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    },
+    "sp_beat": {
+      "name": "Beat Plane",
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    }
+  }
+}

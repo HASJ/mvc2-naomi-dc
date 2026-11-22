@@ -1,9 +1,13 @@
-Chun-Li (0x1b) — Automatic Page
-===============================
+Chun-Li (0x1b) — Full Page
+==========================
 
 Unique traits
 -------------
-  (none listed)
+  * Hyakuretsukyaku (mash K) works on the ground or in the air, once a jump in the air.
+  * Shichisei Ranka (air 236+KK) is a dash that catches the opponent and throws them away.
+  * Kikoushou (236+PP) is a shot held while the kicks are pressed; Senretsukyaku (236+KK) is longer while the buttons are pressed.
+  * Hazan Tenshoukyaku (623+KK) leaps up kicking.
+  * Forward + HP is Reishiki Kikou Ken; Jump HK with the stick down is a head stomp and with the stick forward is Kaku Yoku Da.
 
 Assists
 -------
@@ -38,12 +42,12 @@ Normals
 
 Command Normals
 ---------------
-  Move                 | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  ---------------------+----------+----+-----+-----+-----+-----+-----+----------------------
-  Forward + HP         | 6+HP     | -  | -   | -   | -   | -   | [-] |
-  Jumping down + HK    | j.2HK    | 1  | 16  | 0   | +14 | +9  | [M] | Overhead
-  Jumping forward + HK | j.6HK    | 9  | 8   | 9   | +16 | +11 | [M] | Overhead,Air Finisher
-  Air Throw            | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+  Move                                  | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
+  --------------------------------------+----------+----+-----+-----+--------+-----+-----+----------------------
+  Reishiki Kikou Ken (forward HP)       | 6+HP     | 11 | 1   | 38  | Launch | -14 | [M] |
+  Head Stomp (jump HK, stick down)      | j.2HK    | 1  | 16  | 0   | +14    | +9  | [M] | Overhead
+  Kaku Yoku Da (jump HK, stick forward) | j.6HK    | 9  | 8   | 9   | +16    | +11 | [M] | Overhead,Air Finisher
+  Air Throw                             | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
 
 Specials
 --------
@@ -64,6 +68,6 @@ Hypers
   Kikoushou          | 236+PP     | 27 | 1      | 135 | KD  | -41 | [M] | Projectile,Invuln:87-97F
   Senretsukyaku      | 236+KK     | 27 | 65(31) | 40  | KD  | -26 | [M] |
   Hazan Tenshoukyaku | 623+KK     | 5  | 74(66) | 34  | KD  | -40 | [M] | Invuln:6-7F;31-33F;39-41F;47-49F;55-57F;63-69F;75-79F
-  Shichisei Ranka    | air 236+KK | -  | -      | -   | -   | -   | [-] | Invuln:1-78F;87-112F
+  Shichisei Ranka    | air 236+KK | 9  | 8      | 9   | +16 | +11 | [M] | Invuln:1-78F;87-112F,Throw
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

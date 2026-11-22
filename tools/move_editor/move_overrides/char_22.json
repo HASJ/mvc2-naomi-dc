@@ -1,0 +1,37 @@
+{
+  "full_page": true,
+  "traits": [
+    "Dark Sakura (421+LK, a level 3 hyper) changes to the dark form and back.",
+    "In the dark form the commands turn round: Hadouken 214+P becomes 236+P, Shououken 236+P becomes 623+P, and Shinkuu Hadouken 214+PP becomes 236+PP.",
+    "Shunpukyaku and Hadouken in the air work once a jump unless she super jumps; the air Shououken is started by the computer only.",
+    "Ashura Senkuu goes forward with 623+attack and back with 421+attack.",
+    "Shun Goku Satsu (LP, LP, 6, LK) is a level 3 throwing hyper."
+  ],
+  "moves": {
+    "sp_dark": {
+      "name": "Dark Sakura (change to and from the dark form)"
+    },
+    "sp_shinkuu": {
+      "name": "Shinkuu Hadouken",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    },
+    "sp_shungoku": {
+      "name": "Shun Goku Satsu",
+      "properties": [
+        "Throw"
+      ],
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3",
+          "non_attack": true
+        }
+      }
+    }
+  }
+}

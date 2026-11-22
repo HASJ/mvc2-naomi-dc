@@ -1,9 +1,13 @@
-SonSon (0x14) — Automatic Page
-==============================
+SonSon (0x14) — Full Page
+=========================
 
 Unique traits
 -------------
-  (none listed)
+  * En'Ou (214+PP) grows SonSon into a giant monkey for 240 frames; the stick and buttons move it, and its attacks have heavy armor.
+  * Pow (236+KK) sends out an effect, jumps on it and rides it.
+  * Wall Walk (214+K) runs up the wall, across the top of the screen and down the other side; a button press jumps off the wall or dives at the opponent.
+  * Fuusetsu Zan (mash P) lasts longer with every press: each press adds 2 frames during its first 30 frames.
+  * Hofuku Zenshin (41236+K) walks forward for 30 frames (LK) or 40 frames (HK) with no hit of its own; an attack button cancels it into a normal attack.
 
 Assists
 -------
@@ -38,10 +42,10 @@ Normals
 
 Command Normals
 ---------------
-  Move         | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
-  -------------+----------+----+-----+-----+--------+-----+-----+-----------
-  Forward + HP | 6+HP     | 10 | 2   | 31  | Launch | -9  | [M] |
-  Air Throw    | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
+  Move       | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
+  -----------+----------+----+-----+-----+--------+-----+-----+-----------
+  Forward HP | 6+HP     | 10 | 2   | 31  | Launch | -9  | [M] |
+  Air Throw  | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
 
 Specials
 --------
@@ -51,21 +55,17 @@ Specials
   Fuusetsu Zan        | P mash   | 5  | 41(17) | 26  | -16    | -17 | [M] |
   Seiten Rengeki (LP) | 623+LP   | 5  | 28     | 19  | Launch | -28 | [M] |
   Seiten Rengeki (HP) | 623+HP   | 5  | 28     | 25  | Launch | -33 | [M] |
-  Hofuku Zenshin (LK) | 41236+LK | -  | -      | -   | -      | -   | [-] |
-  Hofuku Zenshin (HK) | 41236+HK | -  | -      | -   | -      | -   | [-] |
+  Hofuku Zenshin (LK) | 41236+LK | -  | -      | 51  | -      | -   | [M] |
+  Hofuku Zenshin (HK) | 41236+HK | -  | -      | 61  | -      | -   | [M] |
   Kingin no Hisago    | 63214+P  | 17 | 44     | 60  | KD     | -43 | [M] |
-  Wall Walk           | 214+K    | 55 | 2      | -   | Launch | -   | [C] | Overhead
+  Wall Walk           | 214+K    | -  | -      | 130 | -      | -   | [M] | Overhead
 
 Hypers
 ------
-  Move           | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  ---------------+--------+----+-----+-----+-----+-----+-----+----------------------
-  Tenchi Tsuukan | 236+PP | 13 | 1   | 95  | KD  | -39 | [M] | Projectile
-  Pow            | 236+KK | 21 | 1   | 237 | KD  | -45 | [M] | Projectile
-  En'Ou          | 214+PP | 48 | 30  | 181 | KD  | -   | [M] | Invuln:5-54F,Dur:240F
+  Move                  | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------------------+--------+----+-----+-----+-----+-----+-----+----------------------
+  Tenchi Tsuukan        | 236+PP | 13 | 1   | 95  | KD  | -39 | [M] | Projectile
+  Pow (ride the effect) | 236+KK | 21 | 1   | 237 | KD  | -45 | [M] | Projectile
+  En'Ou (giant monkey)  | 214+PP | 48 | 30  | 181 | KD  | -   | [M] | Invuln:5-54F,Dur:240F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Wall Walk: recovery continues in a later state, so it is not listed

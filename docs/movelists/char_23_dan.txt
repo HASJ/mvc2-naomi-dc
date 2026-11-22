@@ -1,9 +1,13 @@
-Dan (0x23) — Automatic Page
-===========================
+Dan (0x23) — Full Page
+======================
 
 Unique traits
 -------------
-  (none listed)
+  * Zenten Chouhatsu (236+Start) and Kouten Chouhatsu (214+Start) are rolling taunts forwards and backwards.
+  * Chouhatsu Densetsu (236236+Start) is a hyper taunt: a run of taunts, rolls and a jump.
+  * Premium Sign (236+K) throws a piece that falls and blinks.
+  * Dankuukyaku (214+K) can be done in the air, once a jump.
+  * Otoko Michi (HP, LK, 4, LP, LP) is a level 3 hyper: a dash that grabs and explodes.
 
 Assists
 -------
@@ -48,8 +52,8 @@ Specials
   ----------------------------+------------+----+-----+-----+--------+-----+-----+-----------
   Gadouken (LP)               | 236+LP     | 13 | 1   | 33  | Launch | -15 | [M] | Projectile
   Gadouken (HP)               | 236+HP     | 13 | 1   | 33  | Launch | -15 | [M] | Projectile
-  Kouryuuken (LP)             | 623+LP     | -  | -   | -   | -      | -   | [-] |
-  Kouryuuken (HP)             | 623+HP     | -  | -   | -   | -      | -   | [-] |
+  Kouryuuken (LP)             | 623+LP     | 5  | 14  | 29  | Launch | -25 | [M] |
+  Kouryuuken (HP)             | 623+HP     | 5  | 22  | 50  | Launch | -54 | [M] |
   Dankuukyaku (LK)            | 214+LK     | -  | -   | 38  | -      | -   | [M] |
   Dankuukyaku (HK)            | 214+HK     | -  | -   | 76  | -      | -   | [M] |
   Zenten Chouhatsu            | 236+Start  | -  | -   | 104 | -      | -   | [M] |
@@ -68,6 +72,6 @@ Hypers
   Hisshou Buraiken            | 214+KK            | 19 | 98(66) | 50  | KD     | -54 | [M] |
   Chouhatsu Densetsu          | 236236+Start      | -  | -      | 376 | -      | -   | [M] |
   Hisshou Buraiken in the air | air 214+KK        | 5  | 34(24) | 20  | -44    | -51 | [M] | Overhead
-  Otoko Michi                 | HP, LK, 4, LP, LP | -  | -      | -   | -      | -   | [-] | Hard KD
+  Otoko Michi                 | HP, LK, 4, LP, LP | -  | -      | 295 | -      | -   | [M] | Hard KD
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

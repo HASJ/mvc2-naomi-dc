@@ -1,0 +1,43 @@
+{
+  "full_page": true,
+  "traits": [
+    "Hyakuretsukyaku (mash K) works on the ground or in the air, once a jump in the air.",
+    "Shichisei Ranka (air 236+KK) is a dash that catches the opponent and throws them away.",
+    "Kikoushou (236+PP) is a shot held while the kicks are pressed; Senretsukyaku (236+KK) is longer while the buttons are pressed.",
+    "Hazan Tenshoukyaku (623+KK) leaps up kicking.",
+    "Forward + HP is Reishiki Kikou Ken; Jump HK with the stick down is a head stomp and with the stick forward is Kaku Yoku Da."
+  ],
+  "command_names": {
+    "6+HP": "Reishiki Kikou Ken (forward HP)",
+    "j.2HK": "Head Stomp (jump HK, stick down)",
+    "j.6HK": "Kaku Yoku Da (jump HK, stick forward)"
+  },
+  "command_normals": [
+    {
+      "name": "Reishiki Kikou Ken (forward HP)",
+      "command": "6+HP",
+      "state": "21:21",
+      "atck_no": 87,
+      "measure": {
+        "distance": "close"
+      }
+    }
+  ],
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_shichisei": {
+      "name": "Shichisei Ranka",
+      "properties": [
+        "Throw"
+      ],
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,air:12,gauge:3"
+        }
+      }
+    }
+  }
+}

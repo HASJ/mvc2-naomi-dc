@@ -1,0 +1,30 @@
+{
+  "full_page": true,
+  "traits": [
+    "Delta Kick (623+K) is a kick rising, then diving forward; on the ground, or once a jump in the air.",
+    "Rolling Buckler (236+P) is a rolling attack with three follow-ups on another button.",
+    "Cat Spike (623+P) is a leap that comes down on the opponent.",
+    "Hell Cat (63214+K) is a reach that becomes a throw when it catches.",
+    "Dancing Flash (236+PP) is a roll that carries the opponent up into a flurry of hits; Please Help Me (214+KK) cannot be done in the air."
+  ],
+  "command_names": {
+    "4+HK": "Back HK"
+  },
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_hellcat": {
+      "name": "Hell Cat",
+      "properties": [
+        "Throw"
+      ],
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    }
+  }
+}

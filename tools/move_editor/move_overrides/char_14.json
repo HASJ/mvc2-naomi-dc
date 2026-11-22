@@ -1,0 +1,44 @@
+{
+  "full_page": true,
+  "traits": [
+    "En'Ou (214+PP) grows SonSon into a giant monkey for 240 frames; the stick and buttons move it, and its attacks have heavy armor.",
+    "Pow (236+KK) sends out an effect, jumps on it and rides it.",
+    "Wall Walk (214+K) runs up the wall, across the top of the screen and down the other side; a button press jumps off the wall or dives at the opponent.",
+    "Fuusetsu Zan (mash P) lasts longer with every press: each press adds 2 frames during its first 30 frames.",
+    "Hofuku Zenshin (41236+K) walks forward for 30 frames (LK) or 40 frames (HK) with no hit of its own; an attack button cancels it into a normal attack."
+  ],
+  "command_names": {
+    "6+HP": "Forward HP"
+  },
+  "throw_names": {
+    "j.4/6+HP": "Air Throw"
+  },
+  "moves": {
+    "sp_wall": {
+      "name": "Wall Walk",
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_hofuku": {
+      "name": "Hofuku Zenshin",
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_pow": {
+      "name": "Pow (ride the effect)"
+    },
+    "sp_enou": {
+      "name": "En'Ou (giant monkey)"
+    }
+  }
+}

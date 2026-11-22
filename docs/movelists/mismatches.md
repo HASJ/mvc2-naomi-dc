@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1483 move(s) where the in-game measurement differs from the computed frame data.
+1503 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -8018,7 +8018,7 @@ Input `j.HK`, status OK.
 | hit | - | -9 |  |
 | blk | - | -10 |  |
 
-## SonSon (14): Forward + HP `cmd_6_hp`
+## SonSon (14): Forward HP `cmd_6_hp`
 
 Input `6+HP`, status OK.
 
@@ -8094,6 +8094,36 @@ Input `623+HP`, status OK.
 | blk | -26 | -33 | -7 |
 - code timer: `seiten_init:1479 timer0 {'LP': 0, 'HP': 0}`
 
+## SonSon (14): Hofuku Zenshin (LK) `sp_hofuku:LK`
+
+Input `41236+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | - | 51 |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
+- code timer: `hofuku_init:1569 timer0 {'LK': 30, 'HK': 40}`
+
+## SonSon (14): Hofuku Zenshin (HK) `sp_hofuku:HK`
+
+Input `41236+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | - | 61 |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
+- code timer: `hofuku_init:1569 timer0 {'LK': 30, 'HK': 40}`
+
 ## SonSon (14): Kingin no Hisago `sp_hisago:*`
 
 Input `63214+P`, status OK.
@@ -8121,17 +8151,17 @@ Input `63214+P`, status OK.
 
 ## SonSon (14): Wall Walk `sp_wall:*`
 
-Input `214+K`, status NO_ATTACK.
+Input `214+K`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 55 | - |  |
-| act | 2 | - |  |
-| rec | - | - |  |
-| hit | Launch | - |  |
+| st | - | - |  |
+| act | - | - |  |
+| rec | - | 130 |  |
+| hit | - | - |  |
 | blk | - | - |  |
 
-Harness note: no_hitbox
+Harness note: non_attack
 - code timer: `wall_run:2756 timer0 {'*': 20}`
 
 ## SonSon (14): Tenchi Tsuukan `sp_tenchi:*`
@@ -8151,7 +8181,7 @@ Input `236+PP`, status OK.
 - code timer: `shl14_01_fall:271 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `shl14_01_land:373 timer0 {'LP': 30, 'HP': 30}`
 
-## SonSon (14): Pow `sp_pow:*`
+## SonSon (14): Pow (ride the effect) `sp_pow:*`
 
 Input `236+KK`, status OK.
 
@@ -8178,7 +8208,7 @@ Harness note: st_from_hit
 - code timer: `pow_fall:2068 timer0 {'LK': 20, 'HK': 20}`
 - code timer: `pow_jump_on:2099 timer0 {'LK': 46, 'HK': 46}`
 
-## SonSon (14): En'Ou `sp_enou:*`
+## SonSon (14): En'Ou (giant monkey) `sp_enou:*`
 
 Input `214+PP`, status OK.
 
@@ -8425,34 +8455,34 @@ Input `j.HK`, status OK.
 
 ## Amingo (15): Daichi no Kodomo (LK) `sp_daichi_catch:LK`
 
-Input `214+LK`, status NO_ATTACK.
+Input `214+LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 23 | - |  |
+| st | - | - |  |
 | act | - | - |  |
-| rec | 9 | - |  |
-| hit | +14 | - |  |
-| blk | +8 | - |  |
+| rec | 9 | 32 | +23 |
+| hit | - | - |  |
+| blk | - | - |  |
 
-Harness note: no_hitbox
+Harness note: non_attack
 - code timer: `shl15_01_open:113 timer0 {'LK': 6, 'HK': 9}`
 - code timer: `shl15_01_t0_hop:155 timer0 {'LK': 20, 'HK': 20}`
 - code timer: `shl15_01_t0_jump:211 timer0 {'LK': 30, 'HK': 30}`
 
 ## Amingo (15): Daichi no Kodomo (HK) `sp_daichi_catch:HK`
 
-Input `214+HK`, status NO_ATTACK.
+Input `214+HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 16 | - |  |
+| st | - | - |  |
 | act | - | - |  |
-| rec | 16 | - |  |
-| hit | +7 | - |  |
-| blk | +1 | - |  |
+| rec | 16 | 32 | +16 |
+| hit | - | - |  |
+| blk | - | - |  |
 
-Harness note: no_hitbox
+Harness note: non_attack
 - code timer: `shl15_01_open:113 timer0 {'LK': 6, 'HK': 9}`
 - code timer: `shl15_01_t0_hop:155 timer0 {'LK': 20, 'HK': 20}`
 - code timer: `shl15_01_t0_jump:211 timer0 {'LK': 30, 'HK': 30}`
@@ -8533,6 +8563,22 @@ Input `236+KK`, status OK.
 - code timer: `pls15_02_wait:110 timer0 {'LK': 21, 'HK': 21}`
 - code timer: `taiyou_init:1249 timer0 {'LK': 60, 'HK': 60}`
 - code timer: `taiyou_init:1250 timer1 {'LK': 40, 'HK': 40}`
+
+## Amingo (15): Shokubutsu no Okite `sp_okite:*`
+
+Input `214+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 21 |  |
+| act | - | 1 |  |
+| rec | - | 237 |  |
+| hit | - | KD |  |
+| blk | - | +0 |  |
+
+Harness note: st_from_hit
+- code timer: `okite_reach_start:1401 timer0 {'LP': 120, 'HP': 120}`
+- code timer: `okite_catch_pull:1467 timer0 {'LP': 24, 'HP': 24}`
 
 ## Marrow (16): Stand LP `norm_5lp`
 
@@ -8840,6 +8886,25 @@ Harness note: st_from_hit
 - code timer: `shl16_03_move:92 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `shl16_03_move:104 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `stinger_move:1566 timer0 {'LP': 0, 'HP': 0}`
+
+## Marrow (16): Bone Burst `sp_burst:*`
+
+Input `214+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 29 |  |
+| act | - | 1 |  |
+| rec | - | 50 |  |
+| hit | - | Launch |  |
+| blk | - | -6 |  |
+
+Harness note: st_from_hit
+- code timer: `shl16_01_init:103 timer1 {'LP': 1, 'HP': 1}`
+- code timer: `shl16_01_init:118 timer0 {'LP': 0, 'HP': 0}`
+- code timer: `shl16_01_move:134 timer1 {'LP': 0, 'HP': 0}`
+- code timer: `burst_init:1644 timer0 {'LP': 16, 'HP': 16}`
+- code timer: `burst_j_init:1754 timer0 {'LP': 16, 'HP': 16}`
 
 ## Cable (17): Stand LP `norm_5lp`
 
@@ -9809,7 +9874,19 @@ Input `j.HK`, status OK.
 | hit | - | +16 |  |
 | blk | - | +11 |  |
 
-## Chun-Li (1b): Jumping down + HK `cmd_j_2hk`
+## Chun-Li (1b): Reishiki Kikou Ken (forward HP) `cmd_6_hp`
+
+Input `6+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 11 |  |
+| act | - | 1 |  |
+| rec | - | 38 |  |
+| hit | - | Launch |  |
+| blk | - | -14 |  |
+
+## Chun-Li (1b): Head Stomp (jump HK, stick down) `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -9821,7 +9898,7 @@ Input `j.2HK`, status OK.
 | hit | - | +14 |  |
 | blk | - | +9 |  |
 
-## Chun-Li (1b): Jumping forward + HK `cmd_j_6hk`
+## Chun-Li (1b): Kaku Yoku Da (jump HK, stick forward) `cmd_j_6hk`
 
 Input `j.6HK`, status OK.
 
@@ -9966,6 +10043,30 @@ Input `623+KK`, status OK.
 
 Harness note: unblocked
 - code timer: `hazan_air:1729 timer0 {'LK': 0, 'HK': 0}`
+
+## Chun-Li (1b): Shichisei Ranka `sp_shichisei:*`
+
+Input `air 236+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 9 |  |
+| act | - | 8 |  |
+| rec | - | 9 |  |
+| hit | - | +16 |  |
+| blk | - | +11 |  |
+- code timer: `shl1b_00_shichisei_init:618 timer0 {'LK': 10, 'HK': 10}`
+- code timer: `shl1b_00_shichisei_init:619 timer1 {'LK': 16, 'HK': 16}`
+- code timer: `shl1b_00_shichisei_wait:646 timer0 {'LK': 2, 'HK': 2}`
+- code timer: `shl1b_00_shichisei_wait:649 timer0 {'LK': 360, 'HK': 360}`
+- code timer: `shl1b_00_shichisei_wait:650 timer1 {'LK': 138, 'HK': 138}`
+- code timer: `shl1b_00_shichisei_count:659 timer0 {'LK': 2, 'HK': 2}`
+- code timer: `shl1b_00_shichisei_count:662 timer0 {'LK': 64, 'HK': 64}`
+- code timer: `shl1b_00_shichisei_count:663 timer1 {'LK': 64, 'HK': 64}`
+- code timer: `shl1b_00_shichisei_hold:672 timer0 {'LK': 2, 'HK': 2}`
+- code timer: `shl1b_00_shichisei_hold:674 timer0 {'LK': 0, 'HK': 0}`
+- code timer: `shichisei_start:1968 timer0 {'LK': 14, 'HK': 14}`
+- code timer: `shichisei_catch:2021 timer0 {'LK': 300, 'HK': 300}`
 
 ## Mega Man (1c): Stand LP `norm_5lp`
 
@@ -10147,7 +10248,7 @@ Input `j.HK`, status OK.
 | hit | - | +12 |  |
 | blk | - | +7 |  |
 
-## Mega Man (1c): charged Mega Buster `sp_buster:*`
+## Mega Man (1c): Mega Buster (charged) `sp_buster:*`
 
 Input `[HP] release`, status OK.
 
@@ -10208,7 +10309,7 @@ Input `236+P`, status OK.
 - code timer: `shl1c_02_a_out:285 timer0 {'LP': 7, 'HP': 7}`
 - code timer: `shl1c_02_chain:349 timer1 {'LP': 0, 'HP': 0}`
 
-## Mega Man (1c): Summon power-up (LK) `sp_item_sel:LK`
+## Mega Man (1c): Special Weapon Change (LK) `sp_item_sel:LK`
 
 Input `236/623/214+LK`, status OK.
 
@@ -10226,7 +10327,7 @@ Harness note: non_attack
 - code timer: `pls1c_04_turn_init:239 timer0 {'LK': 30, 'HK': 30}`
 - code timer: `pls1c_00_t4_init:258 timer0 {'LK': 0, 'HK': 0}`
 
-## Mega Man (1c): Summon power-up (HK) `sp_item_sel:HK`
+## Mega Man (1c): Special Weapon Change (HK) `sp_item_sel:HK`
 
 Input `236/623/214+HK`, status OK.
 
@@ -10244,19 +10345,43 @@ Harness note: non_attack
 - code timer: `pls1c_04_turn_init:239 timer0 {'LK': 30, 'HK': 30}`
 - code timer: `pls1c_00_t4_init:258 timer0 {'LK': 0, 'HK': 0}`
 
-## Mega Man (1c): Beat Plane `sp_beat:*`
+## Mega Man (1c): Rush Drill `sp_drill:*`
 
-Input `214+KK`, status TIMEOUT.
+Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | - |  |
+| st | - | 51 |  |
+| act | - | 1 |  |
+| rec | - | 207 |  |
+| hit | - | - |  |
+| blk | - | - |  |
+- code timer: `shl1c_07_init:92 timer0 {'LK': 0, 'HK': 0}`
+- code timer: `shl1c_07_drill:186 timer1 {'LK': 2, 'HK': 2}`
+- code timer: `shl1c_07_drill:195 timer1 {'LK': 2, 'HK': 2}`
+- code timer: `shl1c_07_bob:426 timer0 {'LK': 15, 'HK': 15}`
+- code timer: `drill_jump_init:2742 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `drill_jump_f_init:2767 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `drill_jump_b_init:2793 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `drill_fall:2837 timer0 {'LK': 10, 'HK': 10}`
+- code timer: `drill_shot_init:2871 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `drill_shot_wait:2886 timer0 {'LK': 24, 'HK': 24}`
+- code timer: `drill_shot_slide:2895 timer0 {'LK': 10, 'HK': 10}`
+- code timer: `drill_shot_stop:2909 timer0 {'LK': 10, 'HK': 10}`
+
+## Mega Man (1c): Beat Plane `sp_beat:*`
+
+Input `214+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
 | act | - | - |  |
-| rec | - | - |  |
+| rec | - | 324 |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
-Harness note: timeout
+Harness note: non_attack
 - code timer: `shl1c_08_init:67 timer0 {'LK': 0, 'HK': 0}`
 
 ## Mega Man (1c): Hyper Mega Man `sp_hyper_rock:*`
@@ -10482,7 +10607,7 @@ Input `j.HK`, status OK.
 | hit | - | +8 |  |
 | blk | - | +3 |  |
 
-## Roll (1d): Jumping up + HK `cmd_j_8hk`
+## Roll (1d): Jump HK, stick up `cmd_j_8hk`
 
 Input `j.8HK`, status OK.
 
@@ -10494,19 +10619,47 @@ Input `j.8HK`, status OK.
 | hit | - | +7 |  |
 | blk | - | +2 |  |
 
-## Roll (1d): Weapon Activation `sp_item:*`
+## Roll (1d): Roll Buster `sp_buster:*`
 
-Input `214+P`, status NO_ATTACK.
+Input `236+P`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | - |  |
-| act | - | - |  |
-| rec | 301 | - |  |
-| hit | -284 | - |  |
-| blk | -284 | - |  |
+| st | - | 14 |  |
+| act | - | 1 |  |
+| rec | - | 49 |  |
+| hit | - | -19 |  |
+| blk | - | -26 |  |
 
-Harness note: no_hitbox
+Harness note: st_from_hit
+
+## Roll (1d): Flowers `sp_flower:*`
+
+Input `623+P`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 6 |  |
+| act | - | 1 |  |
+| rec | - | 43 |  |
+| hit | - | +7 |  |
+| blk | - | - |  |
+
+Harness note: unblocked
+
+## Roll (1d): Weapon Activation (LP) `sp_item:LP`
+
+Input `214+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | 301 | 41 | -260 |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
 - code timer: `shl1c_04_a_init:104 timer0 {'LP': 300, 'HP': 300}`
 - code timer: `shl1c_04_a_hold:185 timer0 {'LP': 16, 'HP': 16}`
 - code timer: `shl1c_02_a_wait:207 timer0 {'LP': 8, 'HP': 8}`
@@ -10514,7 +10667,27 @@ Harness note: no_hitbox
 - code timer: `shl1c_02_a_out:285 timer0 {'LP': 7, 'HP': 7}`
 - code timer: `shl1c_02_chain:349 timer1 {'LP': 0, 'HP': 0}`
 
-## Roll (1d): Summon power-up (LK) `sp_item_sel:LK`
+## Roll (1d): Weapon Activation (HP) `sp_item:HP`
+
+Input `214+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | 301 | 41 | -260 |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
+- code timer: `shl1c_04_a_init:104 timer0 {'LP': 300, 'HP': 300}`
+- code timer: `shl1c_04_a_hold:185 timer0 {'LP': 16, 'HP': 16}`
+- code timer: `shl1c_02_a_wait:207 timer0 {'LP': 8, 'HP': 8}`
+- code timer: `shl1c_02_a_fly:248 timer0 {'LP': 8, 'HP': 8}`
+- code timer: `shl1c_02_a_out:285 timer0 {'LP': 7, 'HP': 7}`
+- code timer: `shl1c_02_chain:349 timer1 {'LP': 0, 'HP': 0}`
+
+## Roll (1d): Special Weapon Change (LK) `sp_item_sel:LK`
 
 Input `236/623/214+LK`, status OK.
 
@@ -10532,7 +10705,7 @@ Harness note: non_attack
 - code timer: `pls1c_04_turn_init:239 timer0 {'LK': 30, 'HK': 30}`
 - code timer: `pls1c_00_t4_init:258 timer0 {'LK': 0, 'HK': 0}`
 
-## Roll (1d): Summon power-up (HK) `sp_item_sel:HK`
+## Roll (1d): Special Weapon Change (HK) `sp_item_sel:HK`
 
 Input `236/623/214+HK`, status OK.
 
@@ -10550,19 +10723,43 @@ Harness note: non_attack
 - code timer: `pls1c_04_turn_init:239 timer0 {'LK': 30, 'HK': 30}`
 - code timer: `pls1c_00_t4_init:258 timer0 {'LK': 0, 'HK': 0}`
 
-## Roll (1d): Beat Plane `sp_beat:*`
+## Roll (1d): Rush Drill `sp_drill:*`
 
-Input `214+KK`, status TIMEOUT.
+Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | - |  |
-| act | - | - |  |
-| rec | 170 | - |  |
-| hit | -160 | - |  |
-| blk | -153 | - |  |
+| st | - | 67 |  |
+| act | - | 1 |  |
+| rec | - | 191 |  |
+| hit | - | - |  |
+| blk | - | - |  |
+- code timer: `shl1c_07_init:92 timer0 {'LK': 0, 'HK': 0}`
+- code timer: `shl1c_07_drill:186 timer1 {'LK': 2, 'HK': 2}`
+- code timer: `shl1c_07_drill:195 timer1 {'LK': 2, 'HK': 2}`
+- code timer: `shl1c_07_bob:426 timer0 {'LK': 15, 'HK': 15}`
+- code timer: `drill_jump_init:2644 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `drill_jump_f_init:2669 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `drill_jump_b_init:2695 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `drill_fall:2739 timer0 {'LK': 10, 'HK': 10}`
+- code timer: `drill_shot_init:2773 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `drill_shot_wait:2788 timer0 {'LK': 24, 'HK': 24}`
+- code timer: `drill_shot_slide:2797 timer0 {'LK': 10, 'HK': 10}`
+- code timer: `drill_shot_stop:2811 timer0 {'LK': 10, 'HK': 10}`
 
-Harness note: timeout
+## Roll (1d): Beat Plane `sp_beat:*`
+
+Input `214+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | 170 | 345 | +175 |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
 - code timer: `shl1c_08_init:67 timer0 {'LK': 0, 'HK': 0}`
 
 ## Roll (1d): Hyper Roll `sp_hyper_roll:*`
@@ -11400,6 +11597,18 @@ Input `j.MK`, status OK.
 
 Harness note: chain
 
+## B.B. Hood (1f): 63214+P (no effect) `sp02:*`
+
+Input `63214+P`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 18 |  |
+| act | - | 8 |  |
+| rec | - | 39 |  |
+| hit | - | Launch |  |
+| blk | - | -29 |  |
+
 ## B.B. Hood (1f): Cheer & Fire (LP) `sp_cheer:LP`
 
 Input `623+LP`, status OK.
@@ -11850,7 +12059,7 @@ Input `j.HK`, status OK.
 | hit | - | +22 |  |
 | blk | - | +15 |  |
 
-## Felicia (20): Back + HK `cmd_4_hk`
+## Felicia (20): Back HK `cmd_4_hk`
 
 Input `4+HK`, status OK.
 
@@ -12860,6 +13069,19 @@ Input `236+PP/KK`, status OK.
 | blk | - | -33 |  |
 - code timer: `midare_init:2123 timer0 {'L': 30, 'H': 30}`
 
+## Sakura (22): Shinkuu Hadouken `sp_shinkuu:*`
+
+Input `214+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 15 |  |
+| act | - | 1 |  |
+| rec | - | 127 |  |
+| hit | - | Launch |  |
+| blk | - | -70 |  |
+- code timer: `shinkuu_init:2383 timer0 {'*': 0}`
+
 ## Sakura (22): Shinkuu Hadouken, dark form `sp_dshinkuu:*`
 
 Input `236+PP`, status OK.
@@ -12893,17 +13115,17 @@ Input `214+KK`, status OK.
 
 ## Sakura (22): Shun Goku Satsu `sp_shungoku:*`
 
-Input `LP, LP, 6, LK`, status NO_ATTACK.
+Input `LP, LP, 6, LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 104 | - |  |
+| rec | 104 | 51 | -53 |
 | hit | - | - |  |
 | blk | - | - |  |
 
-Harness note: non_attack,input_not_accepted
+Harness note: non_attack
 - code timer: `shungoku_init:1230 timer0 {'*': 40}`
 - code timer: `shungoku_dash:1293 timer0 {'*': 16}`
 - code timer: `shungoku_hold:1315 timer0 {'*': 64}`
@@ -12911,7 +13133,7 @@ Harness note: non_attack,input_not_accepted
 - code timer: `shungoku_hit:1338 timer1 {'*': 4}`
 - code timer: `shungoku_hit:1364 timer0 {'*': 64}`
 
-## Sakura (22): The change to and from the dark form `sp_dark:*`
+## Sakura (22): Dark Sakura (change to and from the dark form) `sp_dark:*`
 
 Input `421+LK`, status OK.
 
@@ -13159,6 +13381,30 @@ Input `236+HP`, status OK.
 - code timer: `shl23_00_gadou_init:126 timer0 {'LP': 4}`
 - code timer: `shl23_00_gadou_init:130 timer0 {'HP': 16}`
 
+## Dan (23): Kouryuuken (LP) `sp_kouryuu:LP`
+
+Input `623+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 5 |  |
+| act | - | 14 |  |
+| rec | - | 29 |  |
+| hit | - | Launch |  |
+| blk | - | -25 |  |
+
+## Dan (23): Kouryuuken (HP) `sp_kouryuu:HP`
+
+Input `623+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 5 |  |
+| act | - | 22 |  |
+| rec | - | 50 |  |
+| hit | - | Launch |  |
+| blk | - | -54 |  |
+
 ## Dan (23): Dankuukyaku (LK) `sp_danku:LK`
 
 Input `214+LK`, status OK.
@@ -13343,6 +13589,20 @@ Input `air 214+KK`, status OK.
 | hit | - | -44 |  |
 | blk | - | -51 |  |
 - code timer: `jburaiken_wait:2421 timer0 {'*': 10}`
+
+## Dan (23): Otoko Michi `sp_otoko:*`
+
+Input `HP, LK, 4, LP, LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | - | 295 |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
 
 ## Cammy (24): Stand LP `norm_5lp`
 
@@ -13562,7 +13822,7 @@ Input `j.HK`, status OK.
 | hit | - | +15 |  |
 | blk | - | +10 |  |
 
-## Cammy (24): Back + HK command normal `cmd_4_hk`
+## Cammy (24): Back HK `cmd_4_hk`
 
 Input `4+HK`, status OK.
 
@@ -13573,6 +13833,30 @@ Input `4+HK`, status OK.
 | rec | 24 | 24 |  |
 | hit | -7 | -5 | +2 |
 | blk | -13 | -12 | +1 |
+
+## Cammy (24): Cannon Spike (LK) `sp_spike:LK`
+
+Input `623+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 5 |  |
+| act | - | 22 |  |
+| rec | - | 35 |  |
+| hit | - | Launch |  |
+| blk | - | -43 |  |
+
+## Cammy (24): Cannon Spike (HK) `sp_spike:HK`
+
+Input `623+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 5 |  |
+| act | - | 36 |  |
+| rec | - | 49 |  |
+| hit | - | Launch |  |
+| blk | - | -43 |  |
 
 ## Cammy (24): Spiral Arrow (LK) `sp_arrow:LK`
 
@@ -13652,17 +13936,17 @@ Harness note: st_from_hit
 
 ## Cammy (24): Cannon Revenge (LP) `sp_revenge:LP`
 
-Input `63214+LP`, status NO_ATTACK.
+Input `63214+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 71 | - |  |
-| act | 17 | - |  |
-| rec | - | - |  |
-| hit | Launch | - |  |
+| st | - | - |  |
+| act | - | - |  |
+| rec | - | 66 |  |
+| hit | - | - |  |
 | blk | - | - |  |
 
-Harness note: no_hitbox
+Harness note: non_attack
 - code timer: `revenge_start:1659 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `revenge_start:1660 timer1 {'LP': 8, 'HP': 8}`
 - code timer: `revenge_counter:1670 timer0 {'LP': 1, 'HP': 1}`
@@ -13670,17 +13954,17 @@ Harness note: no_hitbox
 
 ## Cammy (24): Cannon Revenge (HP) `sp_revenge:HP`
 
-Input `63214+HP`, status NO_ATTACK.
+Input `63214+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 65 | - |  |
-| act | 4 | - |  |
-| rec | 22 | - |  |
-| hit | Wall | - |  |
-| blk | -8 | - |  |
+| st | - | - |  |
+| act | - | - |  |
+| rec | 22 | 56 | +34 |
+| hit | - | - |  |
+| blk | - | - |  |
 
-Harness note: no_hitbox
+Harness note: non_attack
 - code timer: `revenge_start:1659 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `revenge_start:1660 timer1 {'LP': 8, 'HP': 8}`
 - code timer: `revenge_counter:1670 timer0 {'LP': 1, 'HP': 1}`
@@ -13747,6 +14031,26 @@ Input `236+KK`, status OK.
 | blk | - | -61 |  |
 
 Harness note: st_from_hit
+
+## Cammy (24): Killer Bee Assault `sp_killerbee:*`
+
+Input `214+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 41 |  |
+| act | - | 48(36) |  |
+| rec | - | 95 |  |
+| hit | - | KD |  |
+| blk | - | -45 |  |
+
+Harness note: st_from_hit
+- code timer: `killerbee_init:2146 timer0 {'*': 32}`
+- code timer: `killerbee_init:2147 timer1 {'*': 0}`
+- code timer: `killerbee_dive:2254 timer1 {'*': 1}`
+- code timer: `killerbee_dive:2268 timer0 {'*': 16}`
+- code timer: `killerbee_catch:2469 timer1 {'*': 8}`
+- code timer: `killerbee_keep:2485 timer1 {'*': 24}`
 
 ## Cammy (24): Reverse Shaft Breaker `sp_shaft:*`
 
@@ -13983,7 +14287,7 @@ Input `j.HK`, status OK.
 
 Harness note: whiffed,unblocked
 
-## Dhalsim (25): Down + HP in the air `cmd_j_2hp`
+## Dhalsim (25): Jump HP, stick down `cmd_j_2hp`
 
 Input `j.2HP`, status OK.
 
@@ -13995,7 +14299,7 @@ Input `j.2HP`, status OK.
 | hit | - | +12 |  |
 | blk | - | +5 |  |
 
-## Dhalsim (25): Down + LK in the air `cmd_j_2lk`
+## Dhalsim (25): Jump LK, stick down `cmd_j_2lk`
 
 Input `j.2LK`, status OK.
 
@@ -14009,7 +14313,7 @@ Input `j.2LK`, status OK.
 
 Harness note: st_from_hit
 
-## Dhalsim (25): Down + MK in the air `cmd_j_2mk`
+## Dhalsim (25): Jump MK, stick down `cmd_j_2mk`
 
 Input `j.2MK`, status OK.
 
@@ -14023,7 +14327,7 @@ Input `j.2MK`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_rec,chain
 
-## Dhalsim (25): Down + HK in the air `cmd_j_2hk`
+## Dhalsim (25): Jump HK, stick down `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -14144,6 +14448,22 @@ Input `623/421+PP/KK`, status OK.
 
 Harness note: non_attack
 - code timer: `teleport_out:1686 timer0 {'L': 16, 'H': 16}`
+
+## Dhalsim (25): Yoga Inferno `sp_inferno:*`
+
+Input `236+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 34 |  |
+| act | - | 1 |  |
+| rec | - | 155 |  |
+| hit | - | KD |  |
+| blk | - | -42 |  |
+
+Harness note: st_from_hit
+- code timer: `inferno_init:1775 timer0 {'*': 3}`
+- code timer: `inferno_init:1776 timer1 {'*': 0}`
 
 ## Dhalsim (25): Yoga Strike `sp_strike:*`
 

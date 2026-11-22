@@ -1,9 +1,13 @@
-Sakura (0x22) — Automatic Page
-==============================
+Sakura (0x22) — Full Page
+=========================
 
 Unique traits
 -------------
-  (none listed)
+  * Dark Sakura (421+LK, a level 3 hyper) changes to the dark form and back.
+  * In the dark form the commands turn round: Hadouken 214+P becomes 236+P, Shououken 236+P becomes 623+P, and Shinkuu Hadouken 214+PP becomes 236+PP.
+  * Shunpukyaku and Hadouken in the air work once a jump unless she super jumps; the air Shououken is started by the computer only.
+  * Ashura Senkuu goes forward with 623+attack and back with 421+attack.
+  * Shun Goku Satsu (LP, LP, 6, LK) is a level 3 throwing hyper.
 
 Assists
 -------
@@ -59,13 +63,13 @@ Specials
 
 Hypers
 ------
-  Move                                 | Input         | St | Act    | Rec | Hit | Blk | Src | Properties
-  -------------------------------------+---------------+----+--------+-----+-----+-----+-----+---------------
-  Midare Zakura                        | 236+PP/KK     | 26 | 25     | 37  | KD  | -33 | [M] |
-  Shinkuu Hadouken                     | 214+PP        | -  | -      | -   | -   | -   | [-] |
-  Shinkuu Hadouken, dark form          | 236+PP        | 26 | 25     | 37  | KD  | -33 | [M] | Projectile
-  Haru Ichiban                         | 214+KK        | 16 | 54(28) | 47  | KD  | -83 | [M] |
-  Shun Goku Satsu                      | LP, LP, 6, LK | -  | -      | 104 | -   | -   | [C] | Invuln:25-104F
-  The change to and from the dark form | 421+LK        | -  | -      | 81  | -   | -   | [M] | Invuln:1-24F
+  Move                                           | Input         | St | Act    | Rec | Hit    | Blk | Src | Properties
+  -----------------------------------------------+---------------+----+--------+-----+--------+-----+-----+---------------------
+  Midare Zakura                                  | 236+PP/KK     | 26 | 25     | 37  | KD     | -33 | [M] |
+  Shinkuu Hadouken                               | 214+PP        | 15 | 1      | 127 | Launch | -70 | [M] |
+  Shinkuu Hadouken, dark form                    | 236+PP        | 26 | 25     | 37  | KD     | -33 | [M] | Projectile
+  Haru Ichiban                                   | 214+KK        | 16 | 54(28) | 47  | KD     | -83 | [M] |
+  Shun Goku Satsu                                | LP, LP, 6, LK | -  | -      | 51  | -      | -   | [M] | Invuln:25-104F,Throw
+  Dark Sakura (change to and from the dark form) | 421+LK        | -  | -      | 81  | -      | -   | [M] | Invuln:1-24F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

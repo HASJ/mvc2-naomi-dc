@@ -1,0 +1,49 @@
+{
+  "full_page": true,
+  "traits": [
+    "Cannon Revenge (63214+P) is a flashing counter stance that ends in a kick or, at its higher level, in Cannon Spike's rise.",
+    "Hooligan Combination (214+K) is a jump that throws or kicks down from the top of its arc.",
+    "Cannon Strike and Cannon Drill are air specials, once a jump unless it is a super jump.",
+    "Killer Bee Assault (214+PP) dives at the opponent from wall to wall, then throws; the next dive aims at the opponent or bounces off the wall when right above them.",
+    "Spin Drive Smasher (236+KK) is a dash, a hit that lifts and a rising kick; Reverse Shaft Breaker (214+KK) is a rising spin that hits again and again."
+  ],
+  "command_names": {
+    "4+HK": "Back HK"
+  },
+  "throw_names": {
+    "j.4/6+HP/HK": "Air Throw"
+  },
+  "moves": {
+    "sp_spike": {
+      "name": "Cannon Spike",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close"
+        }
+      }
+    },
+    "sp_revenge": {
+      "name": "Cannon Revenge",
+      "properties": [
+        "Counter"
+      ],
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_killerbee": {
+      "name": "Killer Bee Assault",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3"
+        }
+      }
+    }
+  }
+}
