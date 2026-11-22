@@ -26901,18 +26901,19 @@
       "blk": "-"
     },
     "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "47",
-      "hit": "-",
-      "blk": "-"
+      "st": "5",
+      "act": "16",
+      "rec": "27",
+      "hit": "Launch",
+      "blk": "-21"
     },
     "deltas": {
-      "st": null,
-      "act": null,
-      "rec": null
+      "act": -8,
+      "rec": null,
+      "hit": null,
+      "blk": null
     },
-    "note": "non_attack",
+    "note": "",
     "code_timers": [
       "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}",
       "shouou_init:1435 timer0 {'LP': 16, 'HP': 40}"
@@ -26933,18 +26934,19 @@
       "blk": "-"
     },
     "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "151",
-      "hit": "-",
-      "blk": "-"
+      "st": "9",
+      "act": "45",
+      "rec": "39",
+      "hit": "Launch",
+      "blk": "-42"
     },
     "deltas": {
-      "st": null,
-      "act": null,
-      "rec": null
+      "act": 21,
+      "rec": null,
+      "hit": null,
+      "blk": null
     },
-    "note": "non_attack",
+    "note": "st_from_hit",
     "code_timers": [
       "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}",
       "shouou_init:1435 timer0 {'LP': 16, 'HP': 40}"
@@ -27122,6 +27124,138 @@
     "code_timers": [
       "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}",
       "jshouou_init:1630 timer0 {'LP': 16, 'HP': 24}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
+    "move_id": "sp_shouou@dark:LP",
+    "move": "Dark Shououken (LP)",
+    "input": "623+LP",
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "24",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "36",
+      "rec": "24",
+      "hit": "Launch",
+      "blk": "-21"
+    },
+    "deltas": {
+      "act": 12,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shouou_init:1435 timer0 {'LP': 16, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
+    "move_id": "sp_shouou@dark:HP",
+    "move": "Dark Shououken (HP)",
+    "input": "623+HP",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "24",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "46",
+      "rec": "39",
+      "hit": "Launch",
+      "blk": "-42"
+    },
+    "deltas": {
+      "act": 22,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shouou_init:1435 timer0 {'LP': 16, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
+    "move_id": "sp_hadou@dark:LP",
+    "move": "Dark Hadouken (LP)",
+    "input": "236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "26",
+      "hit": "-3",
+      "blk": "-9"
+    },
+    "measured": {
+      "st": "9",
+      "act": "1",
+      "rec": "53",
+      "hit": "-19",
+      "blk": "-26"
+    },
+    "deltas": {
+      "st": 8,
+      "act": null,
+      "rec": 27,
+      "hit": -16,
+      "blk": -17
+    },
+    "note": "",
+    "code_timers": [
+      "hadou_init:1806 timer0 {'LP': 50, 'HP': 60}",
+      "hadou_shot:1824 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
+    "move_id": "sp_hadou@dark:HP",
+    "move": "Dark Hadouken (HP)",
+    "input": "236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "26",
+      "hit": "-3",
+      "blk": "-9"
+    },
+    "measured": {
+      "st": "9",
+      "act": "1",
+      "rec": "63",
+      "hit": "-29",
+      "blk": "-36"
+    },
+    "deltas": {
+      "st": 8,
+      "act": null,
+      "rec": 37,
+      "hit": -26,
+      "blk": -27
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "hadou_init:1806 timer0 {'LP': 50, 'HP': 60}",
+      "hadou_shot:1824 cancel_timer {'LP': 16, 'HP': 16}"
     ]
   },
   {
@@ -27425,6 +27559,39 @@
   {
     "char": "22",
     "name": "Sakura",
+    "move_id": "sp_midare@dark:*",
+    "move": "Dark Midare Zakura",
+    "input": "236+KK",
+    "status": "OK",
+    "computed": {
+      "st": "27",
+      "act": "24",
+      "rec": "-",
+      "hit": "DM6",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "26",
+      "act": "25",
+      "rec": "37",
+      "hit": "KD",
+      "blk": "-33"
+    },
+    "deltas": {
+      "st": -1,
+      "act": 1,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "midare_init:2123 timer0 {'LK': 30, 'HK': 30}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
     "move_id": "sp_dshinkuu:*",
     "move": "Dark Shinkuu Hadouken",
     "input": "236+PP",
@@ -27437,19 +27604,19 @@
       "blk": "-36"
     },
     "measured": {
-      "st": "26",
-      "act": "25",
-      "rec": "37",
+      "st": "17",
+      "act": "1",
+      "rec": "82",
       "hit": "KD",
-      "blk": "-33"
+      "blk": "-5"
     },
     "deltas": {
-      "st": 25,
+      "st": 16,
       "act": null,
-      "rec": -16,
-      "blk": 3
+      "rec": 29,
+      "blk": 31
     },
-    "note": "",
+    "note": "st_from_hit",
     "code_timers": [
       "shl22_01_next:139 timer0 {'LP': 2, 'HP': 2}",
       "shl22_01_prev:149 timer0 {'LP': 2, 'HP': 2}",

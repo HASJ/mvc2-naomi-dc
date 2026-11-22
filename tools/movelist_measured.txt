@@ -1085,14 +1085,18 @@ RES	22	sp_shunpu:LK	OK	22	8	8	16	Launch	-6
 RES	22	sp_shunpu:HK	OK	16	39	12	16	Launch	-1	
 RES	22	sp_jshunpu:LK	OK	8	15	6	9	+16	+9	
 RES	22	sp_jshunpu:HK	OK	10	25	7	6	+13	+6	
-RES	22	sp_shouou:LP	OK	-	-	-	47	-	-	non_attack
-RES	22	sp_shouou:HP	OK	-	-	-	151	-	-	non_attack
+RES	22	sp_shouou:LP	OK	5	16	16	27	Launch	-21	
+RES	22	sp_shouou:HP	OK	9	45	45	39	Launch	-42	st_from_hit
 RES	22	sp_hadou:LP	OK	9	1	1	53	Launch	-	unblocked
 RES	22	sp_hadou:HP	OK	9	1	1	69	Launch	-	unblocked
 RES	22	sp_jhadou:LP	OK	12	1	1	38	-12	-13	
 RES	22	sp_jhadou:HP	OK	16	1	1	48	-22	-23	
 RES	22	sp_jshouou:LP	SKIP	-	-	-	-	-	-	
 RES	22	sp_jshouou:HP	SKIP	-	-	-	-	-	-	
+RES	22	sp_shouou@dark:LP	OK	5	36	36	24	Launch	-21	st_from_hit
+RES	22	sp_shouou@dark:HP	OK	9	46	46	39	Launch	-42	st_from_hit
+RES	22	sp_hadou@dark:LP	OK	9	1	1	53	-19	-26	
+RES	22	sp_hadou@dark:HP	OK	9	1	1	63	-29	-36	st_from_hit
 RES	22	sp_jhadou@dark:LP	OK	5	1	1	45	-11	-18	
 RES	22	sp_jhadou@dark:HP	OK	9	1	1	41	-7	-14	st_from_hit
 RES	22	sp_jshouou@dark:LP	SKIP	-	-	-	-	-	-	
@@ -1103,7 +1107,8 @@ RES	22	sp_haru:*	OK	16	54	28	47	KD	-83
 RES	22	sp_dark:*	OK	-	-	-	81	-	-	non_attack
 RES	22	sp_midare:*	OK	26	25	25	37	KD	-33	
 RES	22	sp_shinkuu:*	OK	15	1	1	127	Launch	-70	
-RES	22	sp_dshinkuu:*	OK	26	25	25	37	KD	-33	
+RES	22	sp_midare@dark:*	OK	26	25	25	37	KD	-33	
+RES	22	sp_dshinkuu:*	OK	17	1	1	82	KD	-5	st_from_hit
 RES	22	sp_shungoku:*	OK	-	-	-	51	-	-	non_attack
 RES	23	norm_5lp	OK	4	4	4	3	+5	-	unblocked
 RES	23	norm_5mp	OK	5	6	6	12	+1	-	st_from_hit,keep_act,chain,unblocked

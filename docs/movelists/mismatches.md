@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1526 move(s) where the in-game measurement differs from the computed frame data.
+1531 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -12802,13 +12802,11 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | - |  |
-| act | 24 | - |  |
-| rec | - | 47 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
+| st | 5 | 5 |  |
+| act | 24 | 16 | -8 |
+| rec | - | 27 |  |
+| hit | - | Launch |  |
+| blk | - | -21 |  |
 - code timer: `pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}`
 - code timer: `shouou_init:1435 timer0 {'LP': 16, 'HP': 40}`
 
@@ -12818,13 +12816,13 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 9 | - |  |
-| act | 24 | - |  |
-| rec | - | 151 |  |
-| hit | - | - |  |
-| blk | - | - |  |
+| st | 9 | 9 |  |
+| act | 24 | 45 | +21 |
+| rec | - | 39 |  |
+| hit | - | Launch |  |
+| blk | - | -42 |  |
 
-Harness note: non_attack
+Harness note: st_from_hit
 - code timer: `pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}`
 - code timer: `shouou_init:1435 timer0 {'LP': 16, 'HP': 40}`
 
@@ -12913,6 +12911,66 @@ Input `air 236+HP`, status SKIP.
 | blk | - | - |  |
 - code timer: `pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}`
 - code timer: `jshouou_init:1630 timer0 {'LP': 16, 'HP': 24}`
+
+## Sakura (22): Dark Shououken (LP) `sp_shouou@dark:LP`
+
+Input `623+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 5 |  |
+| act | 24 | 36 | +12 |
+| rec | - | 24 |  |
+| hit | - | Launch |  |
+| blk | - | -21 |  |
+
+Harness note: st_from_hit
+- code timer: `shouou_init:1435 timer0 {'LP': 16, 'HP': 40}`
+
+## Sakura (22): Dark Shououken (HP) `sp_shouou@dark:HP`
+
+Input `623+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | 9 |  |
+| act | 24 | 46 | +22 |
+| rec | - | 39 |  |
+| hit | - | Launch |  |
+| blk | - | -42 |  |
+
+Harness note: st_from_hit
+- code timer: `shouou_init:1435 timer0 {'LP': 16, 'HP': 40}`
+
+## Sakura (22): Dark Hadouken (LP) `sp_hadou@dark:LP`
+
+Input `236+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 1 | 9 | +8 |
+| act | - | 1 |  |
+| rec | 26 | 53 | +27 |
+| hit | -3 | -19 | -16 |
+| blk | -9 | -26 | -17 |
+- code timer: `hadou_init:1806 timer0 {'LP': 50, 'HP': 60}`
+- code timer: `hadou_shot:1824 cancel_timer {'LP': 16, 'HP': 16}`
+
+## Sakura (22): Dark Hadouken (HP) `sp_hadou@dark:HP`
+
+Input `236+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 1 | 9 | +8 |
+| act | - | 1 |  |
+| rec | 26 | 63 | +37 |
+| hit | -3 | -29 | -26 |
+| blk | -9 | -36 | -27 |
+
+Harness note: st_from_hit
+- code timer: `hadou_init:1806 timer0 {'LP': 50, 'HP': 60}`
+- code timer: `hadou_shot:1824 cancel_timer {'LP': 16, 'HP': 16}`
 
 ## Sakura (22): Dark Air Hadouken (LP) `sp_jhadou@dark:LP`
 
@@ -13057,17 +13115,32 @@ Input `214+PP`, status OK.
 | blk | - | -70 |  |
 - code timer: `shinkuu_init:2383 timer0 {'*': 0}`
 
+## Sakura (22): Dark Midare Zakura `sp_midare@dark:*`
+
+Input `236+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 27 | 26 | -1 |
+| act | 24 | 25 | +1 |
+| rec | - | 37 |  |
+| hit | DM6 | KD |  |
+| blk | - | -33 |  |
+- code timer: `midare_init:2123 timer0 {'LK': 30, 'HK': 30}`
+
 ## Sakura (22): Dark Shinkuu Hadouken `sp_dshinkuu:*`
 
 Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 26 | +25 |
-| act | - | 25 |  |
-| rec | 53 | 37 | -16 |
+| st | 1 | 17 | +16 |
+| act | - | 1 |  |
+| rec | 53 | 82 | +29 |
 | hit | KD | KD |  |
-| blk | -36 | -33 | +3 |
+| blk | -36 | -5 | +31 |
+
+Harness note: st_from_hit
 - code timer: `shl22_01_next:139 timer0 {'LP': 2, 'HP': 2}`
 - code timer: `shl22_01_prev:149 timer0 {'LP': 2, 'HP': 2}`
 - code timer: `shl22_01_init:191 timer0 {'LP': 2, 'HP': 2}`

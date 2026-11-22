@@ -54,18 +54,18 @@ Specials
   Shunpukyaku (HK)        | 214+HK     | 16 | 39(12) | 16  | Launch | -1  | [M] |
   Air Shunpukyaku (LK)    | air 214+LK | 8  | 15(6)  | 9   | +16    | +9  | [M] |
   Air Shunpukyaku (HK)    | air 214+HK | 10 | 25(7)  | 6   | +13    | +6  | [M] |
-  Shououken (LP)          | 236+LP     | -  | -      | 47  | -      | -   | [M] |
-  Shououken (HP)          | 236+HP     | -  | -      | 151 | -      | -   | [M] |
+  Shououken (LP)          | 236+LP     | 5  | 16     | 27  | Launch | -21 | [M] |
+  Shououken (HP)          | 236+HP     | 9  | 45     | 39  | Launch | -42 | [M] |
   Hadouken (LP)           | 214+LP     | 9  | 1      | 53  | Launch | -11 | [M] | Projectile
   Hadouken (HP)           | 214+HP     | 9  | 1      | 69  | Launch | -17 | [M] | Projectile
   Air Hadouken (LP)       | air 214+LP | 12 | 1      | 38  | -12    | -13 | [M] | Projectile
   Air Hadouken (HP)       | air 214+HP | 16 | 1      | 48  | -22    | -23 | [M] | Projectile
   Air Shououken (LP)      | air 236+LP | 9  | 12     | -   | Launch | -   | [C] |
   Air Shououken (HP)      | air 236+HP | 21 | 12     | -   | Launch | -   | [C] |
-  Dark Shououken (LP)     | 623+LP     | 5  | 24     | -   | -      | -   | [C] |
-  Dark Shououken (HP)     | 623+HP     | 9  | 24     | -   | -      | -   | [C] |
-  Dark Hadouken (LP)      | 236+LP     | 1  | -      | 26  | -3     | -9  | [C] | Projectile
-  Dark Hadouken (HP)      | 236+HP     | 1  | -      | 26  | -3     | -9  | [C] | Projectile
+  Dark Shououken (LP)     | 623+LP     | 5  | 36     | 24  | Launch | -21 | [M] |
+  Dark Shououken (HP)     | 623+HP     | 9  | 46     | 39  | Launch | -42 | [M] |
+  Dark Hadouken (LP)      | 236+LP     | 9  | 1      | 53  | -19    | -26 | [M] | Projectile
+  Dark Hadouken (HP)      | 236+HP     | 9  | 1      | 63  | -29    | -36 | [M] | Projectile
   Dark Air Hadouken (LP)  | air 236+LP | 5  | 1      | 45  | -11    | -18 | [M] | Projectile
   Dark Air Hadouken (HP)  | air 236+HP | 9  | 1      | 41  | -7     | -14 | [M] | Projectile
   Dark Air Shououken (LP) | air 623+LP | 9  | 12     | -   | Launch | -   | [C] |
@@ -81,17 +81,14 @@ Hypers
   Dark Sakura Change    | 421+LK        | -  | -      | 81  | -      | -   | [M] | Invuln:1-24F
   Midare Zakura         | 236+PP        | 26 | 25     | 37  | KD     | -33 | [M] |
   Shinkuu Hadouken      | 214+PP        | 15 | 1      | 127 | Launch | -70 | [M] |
-  Dark Midare Zakura    | 236+KK        | 27 | 24     | -   | DM6    | -   | [C] |
-  Dark Shinkuu Hadouken | 236+PP        | 26 | 25     | 37  | KD     | -33 | [M] | Projectile
+  Dark Midare Zakura    | 236+KK        | 26 | 25     | 37  | KD     | -33 | [M] |
+  Dark Shinkuu Hadouken | 236+PP        | 17 | 1      | 82  | KD     | -5  | [M] | Projectile
   Shun Goku Satsu       | LP, LP, 6, LK | -  | -      | 51  | -      | -   | [M] | Invuln:25-104F,Throw
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Dark Shououken (LP): recovery continues in a later state, so it is not listed
-  * Dark Shououken (HP): recovery continues in a later state, so it is not listed
-  * Dark Midare Zakura: recovery continues in a later state, so it is not listed
   * Air Shououken (LP): recovery continues in a later state, so it is not listed
   * Air Shououken (HP): recovery continues in a later state, so it is not listed
   * Dark Air Shououken (LP): recovery continues in a later state, so it is not listed
