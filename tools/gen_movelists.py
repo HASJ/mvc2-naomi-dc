@@ -37,7 +37,8 @@ OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog alre
                          "measure": {"input": "6+LP", "distance": "close"}}],
     "normals_extra": {"2HK": {"properties": ["Sweep"]}},
     "moves": {"sp_x": {"properties": [...], "versions_display": ["LP", "HP"],
-                        "measure": {"LP": {"input": "236+LP", "distance": "close"}}}}
+                        "measure": {"LP": {"input": "236+LP", "distance": "close", "display": "236+LP"}},
+                        "version_labels": {"LP": "PP", "LK": "KK"}}}   (a version is named PP: the row says so, the key stays LP)
     "forms": {"var": "obj_flag", "default": "normal",  (a character with forms, see `move_catalog.parse_forms`)
               "forms": {"normal": {"value": 0, "name": "Sakura"},
                         "dark": {"value": 1, "name": "Dark Sakura", "short": "Dark", "enter": "421+LK", "enter_setup": "gauge:3"}}}
@@ -600,12 +601,13 @@ def build_moves(
             display, meas_in = input_for(m.command, vkey, hyper)
             if m.alt_commands:
                 display = input_for(combine_inputs(m.command, m.alt_commands), vkey, hyper)[0]
-            name = tag + (m.name if vkey == "*" else f"{m.name} ({vkey})")
-            row = Row("HYPER" if hyper else "SPEC", clean(name), display)
+            ov = meas_over.get(vkey) or meas_over.get("*") or {}
+            shown_key = (mo.get("version_labels") or {}).get(vkey, vkey)  # e.g. LP -> PP: the move needs both punches
+            name = tag + (m.name if vkey == "*" else f"{m.name} ({shown_key})")
+            row = Row("HYPER" if hyper else "SPEC", clean(name), ov.get("display") or display)
             row.form = m.form
             sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey)]
             fill_timing(row, data, sts, m.primary_hit(vkey), air, ref_damage, bounce_rules, extra_props)
-            ov = meas_over.get(vkey) or meas_over.get("*") or {}
             row.measure_input = ov.get("input") or meas_in
             row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
             if row.non_attack:

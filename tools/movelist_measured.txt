@@ -957,14 +957,10 @@ RES	1e	sp_jtatsumaki:LK	OK	7	15	6	19	+15	+8
 RES	1e	sp_jtatsumaki:HK	OK	7	27	9	7	+15	+8	
 RES	1e	sp_zankuu:LP	OK	9	1	1	31	-2	-9	
 RES	1e	sp_zankuu:HP	OK	9	1	1	33	-4	-11	st_from_hit
-RES	1e	sp_ashura:LP	OK	-	-	-	54	-	-	non_attack
-RES	1e	sp_ashura:HP	OK	-	-	-	88	-	-	non_attack
-RES	1e	sp_ashura:LK	OK	-	-	-	14	-	-	non_attack
-RES	1e	sp_ashura:HK	OK	-	-	-	38	-	-	non_attack
-RES	1e	sp_ashura_b:LP	OK	-	-	-	11	-	-	non_attack
-RES	1e	sp_ashura_b:HP	OK	-	-	-	27	-	-	non_attack
-RES	1e	sp_ashura_b:LK	OK	-	-	-	14	-	-	non_attack
-RES	1e	sp_ashura_b:HK	OK	-	-	-	38	-	-	non_attack
+RES	1e	sp_ashura:LP	OK	-	-	-	68	-	-	non_attack
+RES	1e	sp_ashura:LK	OK	-	-	-	61	-	-	non_attack
+RES	1e	sp_ashura_b:LP	OK	-	-	-	40	-	-	non_attack
+RES	1e	sp_ashura_b:LK	OK	-	-	-	42	-	-	non_attack
 RES	1e	sp_kuujin:LK	OK	13	11	11	12	Launch	+0	
 RES	1e	sp_kuujin:HK	OK	17	11	11	4	+12	+11	
 RES	1e	sp_tenma:*	OK	17	1	1	87	KD	+9	st_from_hit
@@ -1085,28 +1081,26 @@ RES	22	norm_jhp	OK	11	5	5	18	+16	+11
 RES	22	norm_jlk	OK	5	8	8	10	-6	-7	
 RES	22	norm_jmk	OK	6	4	4	7	+1	+0	chain
 RES	22	norm_jhk	OK	9	12	12	20	+11	+6	
-RES	22	sp_shouou:LP	OK	-	-	-	47	-	-	non_attack
-RES	22	sp_shouou:HP	OK	-	-	-	151	-	-	non_attack
 RES	22	sp_shunpu:LK	OK	22	8	8	16	Launch	-6	
 RES	22	sp_shunpu:HK	OK	16	39	12	16	Launch	-1	
+RES	22	sp_jshunpu:LK	OK	22	8	8	16	Launch	-6	
+RES	22	sp_jshunpu:HK	OK	16	39	12	16	Launch	-1	
+RES	22	sp_shouou:LP	OK	-	-	-	47	-	-	non_attack
+RES	22	sp_shouou:HP	OK	-	-	-	151	-	-	non_attack
 RES	22	sp_hadou:LP	OK	9	1	1	53	Launch	-	unblocked
 RES	22	sp_hadou:HP	OK	9	1	1	69	Launch	-	unblocked
 RES	22	sp_jhadou:LP	OK	9	1	1	53	Launch	-	unblocked
 RES	22	sp_jhadou:HP	OK	9	1	1	69	Launch	-	unblocked
-RES	22	sp_jshunpu:LK	OK	22	8	8	16	Launch	-6	
-RES	22	sp_jshunpu:HK	OK	16	39	12	16	Launch	-1	
 RES	22	sp_jshouou:LP	OK	-	-	-	47	-	-	non_attack
 RES	22	sp_jshouou:HP	OK	-	-	-	151	-	-	non_attack
-RES	22	sp_ashura_f:LP	OK	-	-	-	13	-	-	non_attack
-RES	22	sp_ashura_f:HP	OK	-	-	-	39	-	-	non_attack
-RES	22	sp_ashura_f:LK	OK	-	-	-	16	-	-	non_attack
-RES	22	sp_ashura_f:HK	OK	-	-	-	26	-	-	non_attack
+RES	22	sp_ashura_f:LP	OK	-	-	-	64	-	-	non_attack
+RES	22	sp_ashura_f:LK	OK	-	-	-	57	-	-	non_attack
+RES	22	sp_haru:*	OK	16	54	28	47	KD	-83	
+RES	22	sp_dark:*	OK	-	-	-	81	-	-	non_attack
 RES	22	sp_midare:*	OK	26	25	25	37	KD	-33	
 RES	22	sp_shinkuu:*	OK	15	1	1	127	Launch	-70	
 RES	22	sp_dshinkuu:*	OK	26	25	25	37	KD	-33	
-RES	22	sp_haru:*	OK	16	54	28	47	KD	-83	
 RES	22	sp_shungoku:*	OK	-	-	-	51	-	-	non_attack
-RES	22	sp_dark:*	OK	-	-	-	81	-	-	non_attack
 RES	23	norm_5lp	OK	4	4	4	3	+5	-	unblocked
 RES	23	norm_5mp	OK	5	6	6	12	+1	-	st_from_hit,keep_act,chain,unblocked
 RES	23	norm_5hp	OK	13	12	12	8	+5	-2	

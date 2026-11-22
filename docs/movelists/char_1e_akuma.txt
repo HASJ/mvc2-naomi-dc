@@ -5,7 +5,7 @@ Unique traits
 -------------
   * Only one ground Gou Hadouken can be on screen at a time; the air Zankuu Hadouken is separate.
   * Gou Shouryuuken hits several times; the hits left differ between hit and block.
-  * Ashura Senkuu teleports forward or back with any punch or kick; it has no hitbox.
+  * Ashura Senkuu teleports forward (623) or back (421) with both punches or both kicks together (PP or KK); it has no hitbox.
   * Messatsu Gou Hadou lasts longer the more buttons are pressed while the beam is out.
   * Shun Goku Satsu (LP, LP, 6, LK, HP) glides in and, if it catches, becomes a flurry of hits.
 
@@ -65,14 +65,10 @@ Specials
   Tatsumaki Zankuukyaku in the air (HK) | air 214+HK | 7  | 27(9)  | 7   | +15    | +8  | [M] |
   Zankuu Hadouken (LP)                  | air 236+LP | 9  | 1      | 31  | -2     | -9  | [M] | Air Finisher,Ground Bounce,Projectile
   Zankuu Hadouken (HP)                  | air 236+HP | 9  | 1      | 33  | -4     | -11 | [M] | Air Finisher,Ground Bounce,Projectile
-  Ashura Senkuu (forward) (LP)          | 623+LP     | -  | -      | 54  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (forward) (HP)          | 623+HP     | -  | -      | 88  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (forward) (LK)          | 623+LK     | -  | -      | 14  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (forward) (HK)          | 623+HK     | -  | -      | 38  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (back) (LP)             | 421+LP     | -  | -      | 11  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (back) (HP)             | 421+HP     | -  | -      | 27  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (back) (LK)             | 421+LK     | -  | -      | 14  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (back) (HK)             | 421+HK     | -  | -      | 38  | -      | -   | [M] | Invuln:1-56F
+  Ashura Senkuu (forward) (PP)          | 623+PP     | -  | -      | 68  | -      | -   | [M] | Invuln:1-56F
+  Ashura Senkuu (forward) (KK)          | 623+KK     | -  | -      | 61  | -      | -   | [M] | Invuln:1-56F
+  Ashura Senkuu (back) (PP)             | 421+PP     | -  | -      | 40  | -      | -   | [M] | Invuln:1-56F
+  Ashura Senkuu (back) (KK)             | 421+KK     | -  | -      | 42  | -      | -   | [M] | Invuln:1-56F
   Tenma Kuujinkyaku (LK)                | air 236+LK | 13 | 11     | 12  | Launch | +0  | [M] |
   Tenma Kuujinkyaku (HK)                | air 236+HK | 17 | 11     | 4   | +12    | +11 | [M] |
 

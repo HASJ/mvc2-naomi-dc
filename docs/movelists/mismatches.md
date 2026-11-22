@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1528 move(s) where the in-game measurement differs from the computed frame data.
+1522 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -11140,15 +11140,15 @@ Input `air 236+HP`, status OK.
 
 Harness note: st_from_hit
 
-## Akuma (1e): Ashura Senkuu (forward) (LP) `sp_ashura:LP`
+## Akuma (1e): Ashura Senkuu (forward) (PP) `sp_ashura:LP`
 
-Input `623+LP`, status OK.
+Input `623+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | - | 54 |  |
+| rec | - | 68 |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -11161,15 +11161,15 @@ Harness note: non_attack
 - code timer: `ashura_end:1867 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
 - code timer: `ashura_end:1869 cancel_timer {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
 
-## Akuma (1e): Ashura Senkuu (forward) (HP) `sp_ashura:HP`
+## Akuma (1e): Ashura Senkuu (forward) (KK) `sp_ashura:LK`
 
-Input `623+HP`, status OK.
+Input `623+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | - | 88 |  |
+| rec | - | 61 |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -11182,57 +11182,15 @@ Harness note: non_attack
 - code timer: `ashura_end:1867 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
 - code timer: `ashura_end:1869 cancel_timer {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
 
-## Akuma (1e): Ashura Senkuu (forward) (LK) `sp_ashura:LK`
+## Akuma (1e): Ashura Senkuu (back) (PP) `sp_ashura_b:LP`
 
-Input `623+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 14 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `pls1e_02_init:52 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}`
-- code timer: `ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_init:1803 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
-- code timer: `ashura_move:1825 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_stop:1848 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_end:1867 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_end:1869 cancel_timer {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
-
-## Akuma (1e): Ashura Senkuu (forward) (HK) `sp_ashura:HK`
-
-Input `623+HK`, status OK.
+Input `421+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | - | 38 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `pls1e_02_init:52 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}`
-- code timer: `ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_init:1803 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
-- code timer: `ashura_move:1825 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_stop:1848 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_end:1867 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_end:1869 cancel_timer {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
-
-## Akuma (1e): Ashura Senkuu (back) (LP) `sp_ashura_b:LP`
-
-Input `421+LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 11 |  |
+| rec | - | 40 |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -11241,49 +11199,15 @@ Harness note: non_attack
 - code timer: `ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
 - code timer: `ashura_b_init:1901 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
 
-## Akuma (1e): Ashura Senkuu (back) (HP) `sp_ashura_b:HP`
+## Akuma (1e): Ashura Senkuu (back) (KK) `sp_ashura_b:LK`
 
-Input `421+HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 27 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `pls1e_02_init:52 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}`
-- code timer: `ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_b_init:1901 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
-
-## Akuma (1e): Ashura Senkuu (back) (LK) `sp_ashura_b:LK`
-
-Input `421+LK`, status OK.
+Input `421+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | - | 14 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `pls1e_02_init:52 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}`
-- code timer: `ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_b_init:1901 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
-
-## Akuma (1e): Ashura Senkuu (back) (HK) `sp_ashura_b:HK`
-
-Input `421+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 38 |  |
+| rec | - | 42 |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -12822,6 +12746,56 @@ Input `j.HK`, status OK.
 | hit | - | +11 |  |
 | blk | - | +6 |  |
 
+## Sakura (22): Shunpukyaku (LK) `sp_shunpu:LK`
+
+Input `214+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 22 | 22 |  |
+| act | 8 | 8 |  |
+| rec | - | 16 |  |
+| hit | Launch | Launch |  |
+| blk | - | -6 |  |
+
+## Sakura (22): Shunpukyaku (HK) `sp_shunpu:HK`
+
+Input `214+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 16 | 16 |  |
+| act | 3 | 39(12) |  |
+| rec | 6 | 16 | +10 |
+| hit | Launch | Launch |  |
+| blk | +9 | -1 | -10 |
+
+## Sakura (22): Shunpukyaku in the air (LK) `sp_jshunpu:LK`
+
+Input `214+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 22 | +14 |
+| act | 15(6) | 8 |  |
+| rec | 3 | 16 | +13 |
+| hit | +18 | Launch |  |
+| blk | +12 | -6 | -18 |
+- code timer: `jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}`
+
+## Sakura (22): Shunpukyaku in the air (HK) `sp_jshunpu:HK`
+
+Input `214+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 10 | 16 | +6 |
+| act | 15(6) | 39(12) |  |
+| rec | 3 | 16 | +13 |
+| hit | +18 | Launch |  |
+| blk | +12 | -1 | -13 |
+- code timer: `jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}`
+
 ## Sakura (22): Shououken (LP) `sp_shouou:LP`
 
 Input `236+LP`, status OK.
@@ -12853,30 +12827,6 @@ Input `236+HP`, status OK.
 Harness note: non_attack
 - code timer: `pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}`
 - code timer: `shouou_init:1435 timer0 {'LP': 16, 'HP': 40}`
-
-## Sakura (22): Shunpukyaku (LK) `sp_shunpu:LK`
-
-Input `214+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 22 | 22 |  |
-| act | 8 | 8 |  |
-| rec | - | 16 |  |
-| hit | Launch | Launch |  |
-| blk | - | -6 |  |
-
-## Sakura (22): Shunpukyaku (HK) `sp_shunpu:HK`
-
-Input `214+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 16 | 16 |  |
-| act | 3 | 39(12) |  |
-| rec | 6 | 16 | +10 |
-| hit | Launch | Launch |  |
-| blk | +9 | -1 | -10 |
 
 ## Sakura (22): Hadouken (LP) `sp_hadou:LP`
 
@@ -12940,32 +12890,6 @@ Input `214+HP`, status OK.
 Harness note: unblocked
 - code timer: `jhadou_init:1869 timer0 {'LP': 40, 'HP': 54}`
 
-## Sakura (22): Shunpukyaku in the air (LK) `sp_jshunpu:LK`
-
-Input `214+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 22 | +14 |
-| act | 15(6) | 8 |  |
-| rec | 3 | 16 | +13 |
-| hit | +18 | Launch |  |
-| blk | +12 | -6 | -18 |
-- code timer: `jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}`
-
-## Sakura (22): Shunpukyaku in the air (HK) `sp_jshunpu:HK`
-
-Input `214+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 16 | +6 |
-| act | 15(6) | 39(12) |  |
-| rec | 3 | 16 | +13 |
-| hit | +18 | Launch |  |
-| blk | +12 | -1 | -13 |
-- code timer: `jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}`
-
 ## Sakura (22): Shououken in the air (LP) `sp_jshouou:LP`
 
 Input `236+LP`, status OK.
@@ -12998,15 +12922,15 @@ Harness note: non_attack
 - code timer: `pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}`
 - code timer: `jshouou_init:1630 timer0 {'LP': 16, 'HP': 24}`
 
-## Sakura (22): Ashura Senkuu forward (LP) `sp_ashura_f:LP`
+## Sakura (22): Ashura Senkuu F (PP) `sp_ashura_f:LP`
 
-Input `623+LP`, status OK.
+Input `623+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 46 | 13 | -33 |
+| rec | 46 | 64 | +18 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -13015,15 +12939,15 @@ Harness note: non_attack
 - code timer: `ashura_f_color:1124 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
 - code timer: `ashura_f_init:1186 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
 
-## Sakura (22): Ashura Senkuu forward (HP) `sp_ashura_f:HP`
+## Sakura (22): Ashura Senkuu F (KK) `sp_ashura_f:LK`
 
-Input `623+HP`, status OK.
+Input `623+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 46 | 39 | -7 |
+| rec | 46 | 57 | +11 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -13032,39 +12956,32 @@ Harness note: non_attack
 - code timer: `ashura_f_color:1124 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
 - code timer: `ashura_f_init:1186 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
 
-## Sakura (22): Ashura Senkuu forward (LK) `sp_ashura_f:LK`
+## Sakura (22): Haru Ichiban `sp_haru:*`
 
-Input `623+LK`, status OK.
+Input `214+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 17 | 16 | -1 |
+| act | 6(4) | 54(28) |  |
+| rec | - | 47 |  |
+| hit | Launch | KD |  |
+| blk | - | -83 |  |
+- code timer: `haru_wait:2490 timer0 {'*': 60}`
+
+## Sakura (22): Dark Sakura Change `sp_dark:*`
+
+Input `421+LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 46 | 16 | -30 |
+| rec | 36 | 81 | +45 |
 | hit | - | - |  |
 | blk | - | - |  |
 
 Harness note: non_attack
-- code timer: `pls22_00_ashura:466 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}`
-- code timer: `ashura_f_color:1124 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_f_init:1186 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
-
-## Sakura (22): Ashura Senkuu forward (HK) `sp_ashura_f:HK`
-
-Input `623+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 46 | 26 | -20 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `pls22_00_ashura:466 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}`
-- code timer: `ashura_f_color:1124 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
-- code timer: `ashura_f_init:1186 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
 
 ## Sakura (22): Midare Zakura `sp_midare:*`
 
@@ -13110,19 +13027,6 @@ Input `236+PP`, status OK.
 - code timer: `shl22_01_wait:236 timer0 {'LP': 2, 'HP': 2}`
 - code timer: `dshinkuu_init:2610 timer0 {'LP': 48, 'HP': 48}`
 
-## Sakura (22): Haru Ichiban `sp_haru:*`
-
-Input `214+KK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 17 | 16 | -1 |
-| act | 6(4) | 54(28) |  |
-| rec | - | 47 |  |
-| hit | Launch | KD |  |
-| blk | - | -83 |  |
-- code timer: `haru_wait:2490 timer0 {'*': 60}`
-
 ## Sakura (22): Shun Goku Satsu `sp_shungoku:*`
 
 Input `LP, LP, 6, LK`, status OK.
@@ -13142,20 +13046,6 @@ Harness note: non_attack
 - code timer: `shungoku_hold:1316 timer1 {'*': 4}`
 - code timer: `shungoku_hit:1338 timer1 {'*': 4}`
 - code timer: `shungoku_hit:1364 timer0 {'*': 64}`
-
-## Sakura (22): Dark Sakura Change `sp_dark:*`
-
-Input `421+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 36 | 81 | +45 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
 
 ## Dan (23): Stand LP `norm_5lp`
 

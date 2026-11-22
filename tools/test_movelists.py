@@ -637,7 +637,7 @@ class StarterPageTests(unittest.TestCase):
     def test_non_attack_moves_show_their_invuln(self):
         for v in ("LP", "HP", "LK", "HK"):
             self.assertIn("Invuln:18-32F", self.move(0x05, f"Warp (Teleport) ({v})")[-1])
-        self.assertIn("Invuln:1-56F", self.move(0x1E, "Ashura Senkuu (forward) (LP)")[-1])
+        self.assertIn("Invuln:1-56F", self.move(0x1E, "Ashura Senkuu (forward) (PP)")[-1])
         self.assertIn("Invuln:", self.move(0x25, "Yoga Teleport (L)")[-1])
         self.assertIn("Invuln:6-34F", self.move(0x26, "Warp (L)")[-1])
 

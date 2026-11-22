@@ -1007,14 +1007,10 @@ JOB	sp_jtatsumaki:LK	SPEC	air 214+LK	auto	close,air:12
 JOB	sp_jtatsumaki:HK	SPEC	air 214+HK	auto	close,air:12
 JOB	sp_zankuu:LP	SPEC	air 236+LP	auto	close,air:12
 JOB	sp_zankuu:HP	SPEC	air 236+HP	auto	close,air:12
-JOB	sp_ashura:LP	SPEC	623+LP	none	mid,non_attack
-JOB	sp_ashura:HP	SPEC	623+HP	none	mid,non_attack
-JOB	sp_ashura:LK	SPEC	623+LK	none	mid,non_attack
-JOB	sp_ashura:HK	SPEC	623+HK	none	mid,non_attack
-JOB	sp_ashura_b:LP	SPEC	421+LP	none	mid,non_attack
-JOB	sp_ashura_b:HP	SPEC	421+HP	none	mid,non_attack
-JOB	sp_ashura_b:LK	SPEC	421+LK	none	mid,non_attack
-JOB	sp_ashura_b:HK	SPEC	421+HK	none	mid,non_attack
+JOB	sp_ashura:LP	SPEC	623+PP	none	mid,non_attack
+JOB	sp_ashura:LK	SPEC	623+KK	none	mid,non_attack
+JOB	sp_ashura_b:LP	SPEC	421+PP	none	mid,non_attack
+JOB	sp_ashura_b:LK	SPEC	421+KK	none	mid,non_attack
 JOB	sp_kuujin:LK	SPEC	air 236+LK	auto	close,air:12
 JOB	sp_kuujin:HK	SPEC	air 236+HK	auto	close,air:12
 JOB	sp_tenma:*	HYPER	air 236+PP	auto	close,air:12,gauge:3
@@ -1163,10 +1159,8 @@ JOB	sp_jhadou@dark:LP	SPEC	236+LP	auto	close,form:dark
 JOB	sp_jhadou@dark:HP	SPEC	236+HP	auto	close,form:dark
 JOB	sp_jshouou@dark:LP	SPEC	623+LP	auto	close,form:dark
 JOB	sp_jshouou@dark:HP	SPEC	623+HP	auto	close,form:dark
-JOB	sp_ashura_f:LP	SPEC	623+LP	none	mid,non_attack,form:dark
-JOB	sp_ashura_f:HP	SPEC	623+HP	none	mid,non_attack,form:dark
-JOB	sp_ashura_f:LK	SPEC	623+LK	none	mid,non_attack,form:dark
-JOB	sp_ashura_f:HK	SPEC	623+HK	none	mid,non_attack,form:dark
+JOB	sp_ashura_f:LP	SPEC	623+PP	none	mid,non_attack,form:dark
+JOB	sp_ashura_f:LK	SPEC	623+KK	none	mid,non_attack,form:dark
 JOB	sp_haru:*	HYPER	214+KK	auto	close,gauge:3
 JOB	sp_dark:*	HYPER	421+LK	none	mid,gauge:3,non_attack
 JOB	sp_midare:*	HYPER	236+PP	auto	close,gauge:3

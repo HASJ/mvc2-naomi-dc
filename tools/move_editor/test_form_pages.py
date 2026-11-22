@@ -77,6 +77,14 @@ class SakuraPageTests(unittest.TestCase):
         names = [(r.sec, r.name) for r in sakura_page().rows]
         self.assertEqual(len(names), len(set(names)))
 
+    def test_ashura_needs_both_buttons_of_a_pair(self) -> None:
+        rows = self.rows()
+        self.assertEqual(rows["sp_ashura_f:LP"].name, "Ashura Senkuu F (PP)")
+        self.assertEqual(rows["sp_ashura_f:LP"].input, "623+PP")
+        self.assertEqual(rows["sp_ashura_f:LP"].measure_input, "623+PP")
+        self.assertEqual(rows["sp_ashura_f:LK"].measure_input, "623+KK")
+        self.assertNotIn("sp_ashura_f:HP", rows)  # a single button is the Shououken
+
     def test_assist_move_is_the_normal_forms(self) -> None:
         cat = ted.load(SAKURA)[1]
         move = next(m for m in cat.moves if m.key == "sp_hadou")

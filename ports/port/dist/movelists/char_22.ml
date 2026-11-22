@@ -6,7 +6,7 @@ ASSIST	gamma	Shunpukyaku (H)	Expansion	Midare Zakura / Haru Ichiban / Shinkuu Ha
 TRAIT	Dark Sakura (421+LK, a level 3 hyper) changes to the dark form and back.
 TRAIT	In the dark form the commands turn round: Hadouken 214+P becomes 236+P, Shououken 236+P becomes 623+P, and Shinkuu Hadouken 214+PP becomes 236+PP.
 TRAIT	Shunpukyaku and Hadouken in the air work once a jump unless she super jumps; the air Shououken is started by the computer only.
-TRAIT	Ashura Senkuu goes forward with 623+attack and back with 421+attack.
+TRAIT	Ashura Senkuu goes forward with 623+PP or 623+KK and back with 421+PP or 421+KK: both buttons of the pair together, so a single button gives the Shououken.
 TRAIT	Shun Goku Satsu (LP, LP, 6, LK) is a level 3 throwing hyper.
 MOVE	NORM	Stand LP	5LP	5	2	6	+4	+3	M	
 MOVE	NORM	Stand MP	5MP	5	1	16	+3	-2	M	
@@ -47,10 +47,8 @@ MOVE	SPEC	Dark Hadouken in the air (LP)	236+LP	1	-	21	Launch	-4	C	Projectile
 MOVE	SPEC	Dark Hadouken in the air (HP)	236+HP	1	-	25	-15	-8	C	Projectile
 MOVE	SPEC	Dark Shououken in the air (LP)	623+LP	9	12	-	Launch	-	C	
 MOVE	SPEC	Dark Shououken in the air (HP)	623+HP	21	12	-	Launch	-	C	
-MOVE	SPEC	Ashura Senkuu forward (LP)	623+LP	-	-	13	-	-	M	Invuln:1-46F
-MOVE	SPEC	Ashura Senkuu forward (HP)	623+HP	-	-	39	-	-	M	Invuln:1-46F
-MOVE	SPEC	Ashura Senkuu forward (LK)	623+LK	-	-	16	-	-	M	Invuln:1-46F
-MOVE	SPEC	Ashura Senkuu forward (HK)	623+HK	-	-	26	-	-	M	Invuln:1-46F
+MOVE	SPEC	Ashura Senkuu F (PP)	623+PP	-	-	64	-	-	M	Invuln:1-46F
+MOVE	SPEC	Ashura Senkuu F (KK)	623+KK	-	-	57	-	-	M	Invuln:1-46F
 MOVE	HYPER	Haru Ichiban	214+KK	16	54(28)	47	KD	-83	M	
 MOVE	HYPER	Dark Sakura Change	421+LK	-	-	81	-	-	M	Invuln:1-24F
 MOVE	HYPER	Midare Zakura	236+PP	26	25	37	KD	-33	M	

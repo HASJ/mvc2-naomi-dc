@@ -35,11 +35,11 @@ computed from `PLXX_DAT.BIN`.
 | 1b | [Chun-Li](char_1b_chun_li.txt) | full | 34 | 32 | 1 |
 | 1c | [Mega Man](char_1c_mega_man.txt) | full | 28 | 24 | 0 |
 | 1d | [Roll](char_1d_roll.txt) | full | 29 | 28 | 0 |
-| 1e | [Akuma](char_1e_akuma.txt) | full | 49 | 45 | 2 |
+| 1e | [Akuma](char_1e_akuma.txt) | full | 45 | 41 | 2 |
 | 1f | [B.B. Hood](char_1f_b_b_hood.txt) | full | 35 | 31 | 1 |
 | 20 | [Felicia](char_20_felicia.txt) | full | 32 | 31 | 0 |
 | 21 | [Charlie](char_21_charlie.txt) | full | 31 | 29 | 1 |
-| 22 | [Sakura](char_22_sakura.txt) | full | 50 | 40 | 10 |
+| 22 | [Sakura](char_22_sakura.txt) | full | 48 | 38 | 10 |
 | 23 | [Dan](char_23_dan.txt) | full | 37 | 36 | 0 |
 | 24 | [Cammy](char_24_cammy.txt) | full | 37 | 36 | 0 |
 | 25 | [Dhalsim](char_25_dhalsim.txt) | full | 34 | 32 | 0 |

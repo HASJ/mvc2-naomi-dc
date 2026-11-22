@@ -5,7 +5,7 @@ ASSIST	beta	Gou Shouryuuken (H)	Anti-air	Messatsu Gou Shouryuu	Pos:-48,Dmg:16,Mi
 ASSIST	gamma	Tatsumaki Zankuukyaku (H)	Expansion	Messatsu Gou Rasen	Pos:+16,Dmg:5,Mid,KD
 TRAIT	Only one ground Gou Hadouken can be on screen at a time; the air Zankuu Hadouken is separate.
 TRAIT	Gou Shouryuuken hits several times; the hits left differ between hit and block.
-TRAIT	Ashura Senkuu teleports forward or back with any punch or kick; it has no hitbox.
+TRAIT	Ashura Senkuu teleports forward (623) or back (421) with both punches or both kicks together (PP or KK); it has no hitbox.
 TRAIT	Messatsu Gou Hadou lasts longer the more buttons are pressed while the beam is out.
 TRAIT	Shun Goku Satsu (LP, LP, 6, LK, HP) glides in and, if it catches, becomes a flurry of hits.
 MOVE	NORM	Stand LP	5LP	5	3	3	+6	+5	M	
@@ -42,14 +42,10 @@ MOVE	SPEC	Tatsumaki Zankuukyaku in the air (LK)	air 214+LK	7	15(6)	19	+15	+8	M
 MOVE	SPEC	Tatsumaki Zankuukyaku in the air (HK)	air 214+HK	7	27(9)	7	+15	+8	M	
 MOVE	SPEC	Zankuu Hadouken (LP)	air 236+LP	9	1	31	-2	-9	M	AirFin,GB,Projectile
 MOVE	SPEC	Zankuu Hadouken (HP)	air 236+HP	9	1	33	-4	-11	M	AirFin,GB,Projectile
-MOVE	SPEC	Ashura Senkuu (forward) (LP)	623+LP	-	-	54	-	-	M	Invuln:1-56F
-MOVE	SPEC	Ashura Senkuu (forward) (HP)	623+HP	-	-	88	-	-	M	Invuln:1-56F
-MOVE	SPEC	Ashura Senkuu (forward) (LK)	623+LK	-	-	14	-	-	M	Invuln:1-56F
-MOVE	SPEC	Ashura Senkuu (forward) (HK)	623+HK	-	-	38	-	-	M	Invuln:1-56F
-MOVE	SPEC	Ashura Senkuu (back) (LP)	421+LP	-	-	11	-	-	M	Invuln:1-56F
-MOVE	SPEC	Ashura Senkuu (back) (HP)	421+HP	-	-	27	-	-	M	Invuln:1-56F
-MOVE	SPEC	Ashura Senkuu (back) (LK)	421+LK	-	-	14	-	-	M	Invuln:1-56F
-MOVE	SPEC	Ashura Senkuu (back) (HK)	421+HK	-	-	38	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (forward) (PP)	623+PP	-	-	68	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (forward) (KK)	623+KK	-	-	61	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (back) (PP)	421+PP	-	-	40	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (back) (KK)	421+KK	-	-	42	-	-	M	Invuln:1-56F
 MOVE	SPEC	Tenma Kuujinkyaku (LK)	air 236+LK	13	11	12	Launch	+0	M	
 MOVE	SPEC	Tenma Kuujinkyaku (HK)	air 236+HK	17	11	4	+12	+11	M	
 MOVE	HYPER	Tenma Gou Zankuu	air 236+PP	17	1	87	KD	+9	M	Projectile

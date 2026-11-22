@@ -3,7 +3,7 @@
   "traits": [
     "Only one ground Gou Hadouken can be on screen at a time; the air Zankuu Hadouken is separate.",
     "Gou Shouryuuken hits several times; the hits left differ between hit and block.",
-    "Ashura Senkuu teleports forward or back with any punch or kick; it has no hitbox.",
+    "Ashura Senkuu teleports forward (623) or back (421) with both punches or both kicks together (PP or KK); it has no hitbox.",
     "Messatsu Gou Hadou lasts longer the more buttons are pressed while the beam is out.",
     "Shun Goku Satsu (LP, LP, 6, LK, HP) glides in and, if it catches, becomes a flurry of hits."
   ],
@@ -27,8 +27,18 @@
   "moves": {
     "sp_ashura": {
       "name": "Ashura Senkuu (forward)",
+      "versions_display": ["LP", "LK"],
+      "version_labels": {"LP": "PP", "LK": "KK"},
       "measure": {
-        "*": {
+        "LP": {
+          "input": "623+PP",
+          "display": "623+PP",
+          "distance": "mid",
+          "non_attack": true
+        },
+        "LK": {
+          "input": "623+KK",
+          "display": "623+KK",
           "distance": "mid",
           "non_attack": true
         }
@@ -36,8 +46,18 @@
     },
     "sp_ashura_b": {
       "name": "Ashura Senkuu (back)",
+      "versions_display": ["LP", "LK"],
+      "version_labels": {"LP": "PP", "LK": "KK"},
       "measure": {
-        "*": {
+        "LP": {
+          "input": "421+PP",
+          "display": "421+PP",
+          "distance": "mid",
+          "non_attack": true
+        },
+        "LK": {
+          "input": "421+KK",
+          "display": "421+KK",
           "distance": "mid",
           "non_attack": true
         }

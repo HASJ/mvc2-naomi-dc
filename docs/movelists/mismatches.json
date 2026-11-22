@@ -23414,8 +23414,8 @@
     "char": "1e",
     "name": "Akuma",
     "move_id": "sp_ashura:LP",
-    "move": "Ashura Senkuu (forward) (LP)",
-    "input": "623+LP",
+    "move": "Ashura Senkuu (forward) (PP)",
+    "input": "623+PP",
     "status": "OK",
     "computed": {
       "st": "-",
@@ -23427,42 +23427,7 @@
     "measured": {
       "st": "-",
       "act": "-",
-      "rec": "54",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "pls1e_02_init:52 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}",
-      "ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_init:1803 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}",
-      "ashura_move:1825 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_stop:1848 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_end:1867 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_end:1869 cancel_timer {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}"
-    ]
-  },
-  {
-    "char": "1e",
-    "name": "Akuma",
-    "move_id": "sp_ashura:HP",
-    "move": "Ashura Senkuu (forward) (HP)",
-    "input": "623+HP",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "88",
+      "rec": "68",
       "hit": "-",
       "blk": "-"
     },
@@ -23484,8 +23449,8 @@
     "char": "1e",
     "name": "Akuma",
     "move_id": "sp_ashura:LK",
-    "move": "Ashura Senkuu (forward) (LK)",
-    "input": "623+LK",
+    "move": "Ashura Senkuu (forward) (KK)",
+    "input": "623+KK",
     "status": "OK",
     "computed": {
       "st": "-",
@@ -23497,42 +23462,7 @@
     "measured": {
       "st": "-",
       "act": "-",
-      "rec": "14",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "pls1e_02_init:52 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}",
-      "ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_init:1803 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}",
-      "ashura_move:1825 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_stop:1848 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_end:1867 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_end:1869 cancel_timer {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}"
-    ]
-  },
-  {
-    "char": "1e",
-    "name": "Akuma",
-    "move_id": "sp_ashura:HK",
-    "move": "Ashura Senkuu (forward) (HK)",
-    "input": "623+HK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "38",
+      "rec": "61",
       "hit": "-",
       "blk": "-"
     },
@@ -23554,8 +23484,8 @@
     "char": "1e",
     "name": "Akuma",
     "move_id": "sp_ashura_b:LP",
-    "move": "Ashura Senkuu (back) (LP)",
-    "input": "421+LP",
+    "move": "Ashura Senkuu (back) (PP)",
+    "input": "421+PP",
     "status": "OK",
     "computed": {
       "st": "-",
@@ -23567,38 +23497,7 @@
     "measured": {
       "st": "-",
       "act": "-",
-      "rec": "11",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "pls1e_02_init:52 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}",
-      "ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_b_init:1901 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}"
-    ]
-  },
-  {
-    "char": "1e",
-    "name": "Akuma",
-    "move_id": "sp_ashura_b:HP",
-    "move": "Ashura Senkuu (back) (HP)",
-    "input": "421+HP",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "27",
+      "rec": "40",
       "hit": "-",
       "blk": "-"
     },
@@ -23616,8 +23515,8 @@
     "char": "1e",
     "name": "Akuma",
     "move_id": "sp_ashura_b:LK",
-    "move": "Ashura Senkuu (back) (LK)",
-    "input": "421+LK",
+    "move": "Ashura Senkuu (back) (KK)",
+    "input": "421+KK",
     "status": "OK",
     "computed": {
       "st": "-",
@@ -23629,38 +23528,7 @@
     "measured": {
       "st": "-",
       "act": "-",
-      "rec": "14",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "pls1e_02_init:52 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}",
-      "ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_b_init:1901 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}"
-    ]
-  },
-  {
-    "char": "1e",
-    "name": "Akuma",
-    "move_id": "sp_ashura_b:HK",
-    "move": "Ashura Senkuu (back) (HK)",
-    "input": "421+HK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "38",
+      "rec": "42",
       "hit": "-",
       "blk": "-"
     },
@@ -26901,6 +26769,129 @@
   {
     "char": "22",
     "name": "Sakura",
+    "move_id": "sp_shunpu:LK",
+    "move": "Shunpukyaku (LK)",
+    "input": "214+LK",
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "8",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "22",
+      "act": "8",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "-6"
+    },
+    "deltas": {
+      "rec": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
+    "move_id": "sp_shunpu:HK",
+    "move": "Shunpukyaku (HK)",
+    "input": "214+HK",
+    "status": "OK",
+    "computed": {
+      "st": "16",
+      "act": "3",
+      "rec": "6",
+      "hit": "Launch",
+      "blk": "+9"
+    },
+    "measured": {
+      "st": "16",
+      "act": "39(12)",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "-1"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 10,
+      "blk": -10
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
+    "move_id": "sp_jshunpu:LK",
+    "move": "Shunpukyaku in the air (LK)",
+    "input": "214+LK",
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "15(6)",
+      "rec": "3",
+      "hit": "+18",
+      "blk": "+12"
+    },
+    "measured": {
+      "st": "22",
+      "act": "8",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": 14,
+      "act": null,
+      "rec": 13,
+      "hit": null,
+      "blk": -18
+    },
+    "note": "",
+    "code_timers": [
+      "jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
+    "move_id": "sp_jshunpu:HK",
+    "move": "Shunpukyaku in the air (HK)",
+    "input": "214+HK",
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "15(6)",
+      "rec": "3",
+      "hit": "+18",
+      "blk": "+12"
+    },
+    "measured": {
+      "st": "16",
+      "act": "39(12)",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "-1"
+    },
+    "deltas": {
+      "st": 6,
+      "act": null,
+      "rec": 13,
+      "hit": null,
+      "blk": -13
+    },
+    "note": "",
+    "code_timers": [
+      "jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
     "move_id": "sp_shouou:LP",
     "move": "Shououken (LP)",
     "input": "236+LP",
@@ -26961,63 +26952,6 @@
       "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}",
       "shouou_init:1435 timer0 {'LP': 16, 'HP': 40}"
     ]
-  },
-  {
-    "char": "22",
-    "name": "Sakura",
-    "move_id": "sp_shunpu:LK",
-    "move": "Shunpukyaku (LK)",
-    "input": "214+LK",
-    "status": "OK",
-    "computed": {
-      "st": "22",
-      "act": "8",
-      "rec": "-",
-      "hit": "Launch",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "22",
-      "act": "8",
-      "rec": "16",
-      "hit": "Launch",
-      "blk": "-6"
-    },
-    "deltas": {
-      "rec": null,
-      "blk": null
-    },
-    "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "22",
-    "name": "Sakura",
-    "move_id": "sp_shunpu:HK",
-    "move": "Shunpukyaku (HK)",
-    "input": "214+HK",
-    "status": "OK",
-    "computed": {
-      "st": "16",
-      "act": "3",
-      "rec": "6",
-      "hit": "Launch",
-      "blk": "+9"
-    },
-    "measured": {
-      "st": "16",
-      "act": "39(12)",
-      "rec": "16",
-      "hit": "Launch",
-      "blk": "-1"
-    },
-    "deltas": {
-      "act": null,
-      "rec": 10,
-      "blk": -10
-    },
-    "note": "",
-    "code_timers": []
   },
   {
     "char": "22",
@@ -27149,72 +27083,6 @@
   {
     "char": "22",
     "name": "Sakura",
-    "move_id": "sp_jshunpu:LK",
-    "move": "Shunpukyaku in the air (LK)",
-    "input": "214+LK",
-    "status": "OK",
-    "computed": {
-      "st": "8",
-      "act": "15(6)",
-      "rec": "3",
-      "hit": "+18",
-      "blk": "+12"
-    },
-    "measured": {
-      "st": "22",
-      "act": "8",
-      "rec": "16",
-      "hit": "Launch",
-      "blk": "-6"
-    },
-    "deltas": {
-      "st": 14,
-      "act": null,
-      "rec": 13,
-      "hit": null,
-      "blk": -18
-    },
-    "note": "",
-    "code_timers": [
-      "jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}"
-    ]
-  },
-  {
-    "char": "22",
-    "name": "Sakura",
-    "move_id": "sp_jshunpu:HK",
-    "move": "Shunpukyaku in the air (HK)",
-    "input": "214+HK",
-    "status": "OK",
-    "computed": {
-      "st": "10",
-      "act": "15(6)",
-      "rec": "3",
-      "hit": "+18",
-      "blk": "+12"
-    },
-    "measured": {
-      "st": "16",
-      "act": "39(12)",
-      "rec": "16",
-      "hit": "Launch",
-      "blk": "-1"
-    },
-    "deltas": {
-      "st": 6,
-      "act": null,
-      "rec": 13,
-      "hit": null,
-      "blk": -13
-    },
-    "note": "",
-    "code_timers": [
-      "jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}"
-    ]
-  },
-  {
-    "char": "22",
-    "name": "Sakura",
     "move_id": "sp_jshouou:LP",
     "move": "Shououken in the air (LP)",
     "input": "236+LP",
@@ -27280,8 +27148,8 @@
     "char": "22",
     "name": "Sakura",
     "move_id": "sp_ashura_f:LP",
-    "move": "Ashura Senkuu forward (LP)",
-    "input": "623+LP",
+    "move": "Ashura Senkuu F (PP)",
+    "input": "623+PP",
     "status": "OK",
     "computed": {
       "st": "-",
@@ -27293,43 +27161,12 @@
     "measured": {
       "st": "-",
       "act": "-",
-      "rec": "13",
+      "rec": "64",
       "hit": "-",
       "blk": "-"
     },
     "deltas": {
-      "rec": -33
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "pls22_00_ashura:466 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}",
-      "ashura_f_color:1124 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_f_init:1186 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}"
-    ]
-  },
-  {
-    "char": "22",
-    "name": "Sakura",
-    "move_id": "sp_ashura_f:HP",
-    "move": "Ashura Senkuu forward (HP)",
-    "input": "623+HP",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "46",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "39",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": -7
+      "rec": 18
     },
     "note": "non_attack",
     "code_timers": [
@@ -27342,8 +27179,8 @@
     "char": "22",
     "name": "Sakura",
     "move_id": "sp_ashura_f:LK",
-    "move": "Ashura Senkuu forward (LK)",
-    "input": "623+LK",
+    "move": "Ashura Senkuu F (KK)",
+    "input": "623+KK",
     "status": "OK",
     "computed": {
       "st": "-",
@@ -27355,12 +27192,12 @@
     "measured": {
       "st": "-",
       "act": "-",
-      "rec": "16",
+      "rec": "57",
       "hit": "-",
       "blk": "-"
     },
     "deltas": {
-      "rec": -30
+      "rec": 11
     },
     "note": "non_attack",
     "code_timers": [
@@ -27372,33 +27209,62 @@
   {
     "char": "22",
     "name": "Sakura",
-    "move_id": "sp_ashura_f:HK",
-    "move": "Ashura Senkuu forward (HK)",
-    "input": "623+HK",
+    "move_id": "sp_haru:*",
+    "move": "Haru Ichiban",
+    "input": "214+KK",
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "6(4)",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "54(28)",
+      "rec": "47",
+      "hit": "KD",
+      "blk": "-83"
+    },
+    "deltas": {
+      "st": -1,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "haru_wait:2490 timer0 {'*': 60}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
+    "move_id": "sp_dark:*",
+    "move": "Dark Sakura Change",
+    "input": "421+LK",
     "status": "OK",
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "46",
+      "rec": "36",
       "hit": "-",
       "blk": "-"
     },
     "measured": {
       "st": "-",
       "act": "-",
-      "rec": "26",
+      "rec": "81",
       "hit": "-",
       "blk": "-"
     },
     "deltas": {
-      "rec": -20
+      "rec": 45
     },
     "note": "non_attack",
-    "code_timers": [
-      "pls22_00_ashura:466 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}",
-      "ashura_f_color:1124 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}",
-      "ashura_f_init:1186 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}"
-    ]
+    "code_timers": []
   },
   {
     "char": "22",
@@ -27506,39 +27372,6 @@
   {
     "char": "22",
     "name": "Sakura",
-    "move_id": "sp_haru:*",
-    "move": "Haru Ichiban",
-    "input": "214+KK",
-    "status": "OK",
-    "computed": {
-      "st": "17",
-      "act": "6(4)",
-      "rec": "-",
-      "hit": "Launch",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "16",
-      "act": "54(28)",
-      "rec": "47",
-      "hit": "KD",
-      "blk": "-83"
-    },
-    "deltas": {
-      "st": -1,
-      "act": null,
-      "rec": null,
-      "hit": null,
-      "blk": null
-    },
-    "note": "",
-    "code_timers": [
-      "haru_wait:2490 timer0 {'*': 60}"
-    ]
-  },
-  {
-    "char": "22",
-    "name": "Sakura",
     "move_id": "sp_shungoku:*",
     "move": "Shun Goku Satsu",
     "input": "LP, LP, 6, LK",
@@ -27569,33 +27402,6 @@
       "shungoku_hit:1338 timer1 {'*': 4}",
       "shungoku_hit:1364 timer0 {'*': 64}"
     ]
-  },
-  {
-    "char": "22",
-    "name": "Sakura",
-    "move_id": "sp_dark:*",
-    "move": "Dark Sakura Change",
-    "input": "421+LK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "36",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "81",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 45
-    },
-    "note": "non_attack",
-    "code_timers": []
   },
   {
     "char": "23",
