@@ -1337,6 +1337,12 @@ class MoveEditorApp:
         else:
             self._refresh_move_timeline()
 
+    @staticmethod
+    def _has_attack_hitbox(fb: FrameBox) -> bool:
+        """True iff this FrameBox has an active attack hitbox (src/hit.c:84,91: atck_box2 < 0 is a throw/proximity box)."""
+        atck2 = fb.atck_box2 - 0x10000 if fb.atck_box2 >= 0x8000 else fb.atck_box2
+        return bool((fb.atck_box & BOX_MASK) or (atck2 > 0 and (atck2 & BOX_MASK)))
+
     def _pick_primary_state(self, states: List[StateInfo]) -> StateInfo:
         if self.char_data:
             for st in states:
@@ -1346,7 +1352,7 @@ class MoveEditorApp:
                 if act and act.seq_name in self.char_data.sequences:
                     for fr in self.char_data.sequences[act.seq_name].frames():
                         fb = self._get_frame_box(fr.box)
-                        if (fr.atck & ATK) or (fb.atck_box & BOX_MASK) or (fb.atck_box2 & BOX_MASK):
+                        if self._has_attack_hitbox(fb) and not (fr.atck & ATE):
                             return st
         return next((s for s in states if not s.effect), states[0])
 
@@ -1603,14 +1609,14 @@ class MoveEditorApp:
             self.var_timing_summary.set("No frames")
             return
         boxes = self.char_data.frame_boxes if self.char_data else []
-        t = compute_sequence_timing(frs, boxes, count_atk_flag=True)
-        startup, active, recovery, total = t.startup, t.active_hits, t.recovery_legacy, t.total
-        if startup is not None:
+        t = compute_sequence_timing(frs, boxes, count_atk_flag=False)
+        if t.startup is not None:
+            act_str = f"{t.active}F ({t.active_hits}F hit)" if t.active_gaps > 0 else f"{t.active}F"
             self.var_timing_summary.set(
-                f"Startup: {startup}F | Active: {active}F | Recovery: {recovery}F | Total: {total}F"
+                f"Startup: {t.startup}F | Active: {act_str} | Recovery: {t.recovery}F | Total: {t.total}F"
             )
         else:
-            self.var_timing_summary.set(f"Non-attack / Neutral | Frames: {len(frs)} | Total: {total}F")
+            self.var_timing_summary.set(f"Non-attack / Neutral | Frames: {len(frs)} | Total: {t.total}F")
 
     def _sync_frame_to_ui(self) -> None:
         frs = self._current_frames()
@@ -1754,12 +1760,14 @@ class MoveEditorApp:
         for idx, (fr, dur) in enumerate(zip(frs, durs)):
             bw = (dur / total) * w
             fb = self._get_frame_box(fr.box)
-            if (fr.atck & ATK) or (fb.atck_box & BOX_MASK) or (fb.atck_box2 & BOX_MASK):
+            if self._has_attack_hitbox(fb) and not (fr.atck & ATE):
                 col = "#d9383a"
             elif fr.atck & ATE:
                 col = "#2f9e44"
             elif fr.atck & CG_ATCK_NG:
                 col = "#e67700"
+            elif fr.atck & ATK:
+                col = "#8f4a4b"
             else:
                 col = "#495057"
             outline = "#ffffff" if idx == self.current_frame_idx else "#111111"

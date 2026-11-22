@@ -362,6 +362,33 @@ class MoveEditorVerificationTests(unittest.TestCase):
         finally:
             tk_root.destroy()
 
+    def test_10_timing_ignores_atk_flag_and_throw_box2(self) -> None:
+        """Move Editor timing and primary-state picker must ignore ATK wind-up flags and negative (0x8000) atck_box2."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x05, prompt_dirty=False)  # Strider Hiryu
+
+            # Ame no Murakumo: 21:0 is dash (ATK flag + negative atck_box2=0x8070, no attack hitbox);
+            # 21:1 is the actual slash (16F startup, 4F active, 31F recovery, 50F total).
+            mura = app.char_catalog.move_by_key("sp_murakumo")  # type: ignore[union-attr]
+            self.assertIsNotNone(mura)
+            app.cb_move.current(app.char_catalog.moves.index(mura) + 1)  # type: ignore[union-attr]
+            app._on_move_selected()
+            self.assertEqual((app.current_action.group, app.current_action.anim_idx), (21, 1))  # type: ignore[union-attr]
+            self.assertEqual(
+                app.var_timing_summary.get(),
+                "Startup: 16F | Active: 4F | Recovery: 31F | Total: 50F",
+            )
+
+            # Jumping directly to 21:0 (dash with box=1, atck_box2=0x8070) must report non-attack, not 1F/26F.
+            app._jump_to_state(21, 0, sync_hit=False)
+            self.assertIn("Non-attack", app.var_timing_summary.get())
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
