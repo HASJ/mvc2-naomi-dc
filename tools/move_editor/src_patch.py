@@ -11,6 +11,7 @@ What the readers in `frame_data` find, these write back:
   `plXX_sp_assist` / `plXX_sp_unison` (`src/s_plXX.c`). The same slot of the twin routines (`plXX_sp_zero`, the
   variable counter, and `plXX_sp_gattai`, the joiner's team-hyper move) changes in the same write (`twin=True`, the
   default) when the twin is a copy of the main routine; otherwise the writer refuses.
+- `set_counter`: the same for the variable counter's own move (`plXX_sp_zero`) alone.
 - `set_entry_offset`: `change_in_ofs_tbl[char][slot]` (`src/chrdef.c`).
 - `set_assist_type`: `sel_glow_step_tbl[char][slot]` (`src/sel_light.c`).
 - `set_timer_frames`: the length of a `Timer_Gauge_Set` timer (`TimerDuration` from `extract_timer_durations`).
@@ -224,6 +225,16 @@ def set_unison(
     `set_assist`'s. A character whose third slot picks among several hypers by element (Silver Samurai) needs
     `entry`, the index of the one to change (the twin's entry with that index changes too)."""
     return _set_personal(root, char_id, slot, "unison", macro, level, entry, "gattai" if twin else None)
+
+
+def set_counter(
+    root: Path, char_id: int, slot: Union[str, int], macro: Optional[str] = None, level: Optional[int] = None
+) -> List[Path]:
+    """Sets the move and strength of slot `slot` in `plXX_sp_zero` alone: what the partner does as the variable
+    counter (`pl_main.c` act_change_zero_move). For 25 characters this is not the assist's move, and this is the
+    way to edit it. `set_assist` changes both routines when they agree; this changes only the counter, whatever
+    the assist holds. Same refusals as `set_assist` for a shared assignment. Returns the files written."""
+    return _set_personal(root, char_id, slot, "zero", macro, level, None)
 
 
 # ---------------------------------------------------------------------------

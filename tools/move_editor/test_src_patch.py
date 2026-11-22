@@ -1,4 +1,4 @@
-"""Tests of `src_patch` (the writers for assists, entry offsets, assist types and timer lengths) and of
+"""Tests of `src_patch` (the writers for assists, counters, entry offsets, assist types and timer lengths) and of
 `move_catalog.save_overrides`.
 
 Every test patches a temporary copy of the source files it needs and reads the result back with
@@ -458,6 +458,125 @@ class TwinWriterTests(TempRepoCase):
             self.assertEqual(c["diverges"], 0, name)
             self.assertEqual(c["twin shared"], 0, name)
             self.assertGreater(c["changed"], 0, name)
+
+
+class CounterWriterTests(TempRepoCase):
+    """`set_counter` edits `plXX_sp_zero` alone; `AssistInfo.counter_*` shows it."""
+
+    def test_reader_shows_the_counter(self) -> None:
+        self.repo([0x00, 0x02])
+        ryu = fd.parse_assist_details(self.root, 0)["beta"]
+        self.assertEqual((ryu.counter_macro, ryu.counter_level), (ryu.macro, ryu.level))
+        self.assertFalse(ryu.counter_differs)
+        self.assertEqual(ryu.counter_name, ryu.name)
+        g = fd.parse_assist_details(self.root, 2)["gamma"]
+        self.assertEqual((g.macro, g.counter_macro), ("pl02_sp_sonic", "pl02_sp_smr"))
+        self.assertTrue(g.counter_differs)
+        self.assertNotEqual(g.counter_name, g.name)
+        self.assertEqual(g.counter_strength, "H")
+
+    def test_counter_edit_leaves_the_assist(self) -> None:
+        self.repo([0x02])
+        p = self.src("s_pl02.c")
+        before = p.read_bytes()
+        assist = routine_sites(self.root, 2, "assist")
+        self.assertEqual(sp.set_counter(self.root, 2, "gamma", "pl02_sp_sonic", 0), [p])
+        self.assertEqual(routine_sites(self.root, 2, "assist"), assist)
+        self.assertEqual(routine_sites(self.root, 2, "zero")[2], ("pl02_sp_sonic", 0))
+        self.assertEqual(len(changed_lines(before, p.read_bytes())), 2)
+        det = fd.parse_assist_details(self.root, 2)["gamma"]
+        self.assertEqual((det.counter_macro, det.counter_level), ("pl02_sp_sonic", 0))
+        self.assertEqual((det.macro, det.level), tuple(assist[2]))
+
+    def test_editing_the_counter_to_match_unlocks_the_twin(self) -> None:
+        """02 gamma diverges, so `set_assist` refuses; once the counter is brought back to the assist's value the
+        assist and the counter change together."""
+        self.repo([0x02])
+        with self.assertRaisesRegex(sp.SrcPatchError, "pl02_sp_zero holds"):
+            sp.set_assist(self.root, 2, "gamma", "pl02_sp_jsmr")
+        sp.set_counter(self.root, 2, "gamma", "pl02_sp_sonic")
+        self.assertFalse(fd.parse_assist_details(self.root, 2)["gamma"].counter_differs)
+        sp.set_assist(self.root, 2, "gamma", "pl02_sp_jsmr")
+        for routine in ("assist", "zero"):
+            self.assertEqual(routine_sites(self.root, 2, routine)[2][0], "pl02_sp_jsmr", routine)
+
+    def test_level_only_counter_difference(self) -> None:
+        self.repo([0x01])
+        a = fd.parse_assist_details(self.root, 1)["beta"]
+        self.assertEqual((a.level, a.counter_level), (0, 1))
+        self.assertTrue(a.counter_differs)
+        sp.set_counter(self.root, 1, "beta", None, 0)
+        self.assertFalse(fd.parse_assist_details(self.root, 1)["beta"].counter_differs)
+
+    def test_noop_and_refusals(self) -> None:
+        self.repo([0x02, 0x08, 0x00])
+        p2, p8 = self.src("s_pl02.c"), self.src("s_pl08.c")
+        b2, b8 = p2.read_bytes(), p8.read_bytes()
+        self.assertEqual(sp.set_counter(self.root, 2, "gamma", "pl02_sp_smr", 1), [])
+        self.assertEqual(p2.read_bytes(), b2)
+        # 08's counter shares one `pl_sp_type =` between slots 0 and 2
+        with self.assertRaisesRegex(sp.SrcPatchError, r"pl08_sp_zero: slots \[0, 2\] share one `pl_sp_type =`"):
+            sp.set_counter(self.root, 8, "alpha", "pl08_sp_blast")
+        self.assertEqual(p8.read_bytes(), b8)
+        with self.assertRaisesRegex(sp.SrcPatchError, "not a pl02_sp_"):
+            sp.set_counter(self.root, 2, "gamma", "pl00_sp_hadou")
+        with self.assertRaisesRegex(sp.SrcPatchError, "unknown assist slot"):
+            sp.set_counter(self.root, 2, "delta", "pl02_sp_smr")
+        # a character without the routine
+        p = self.src("s_pl00.c")
+        p.write_bytes(p.read_bytes().replace(b"pl00_sp_zero", b"pl00_sp_nada"))
+        fd.clear_source_caches()
+        with self.assertRaisesRegex(sp.SrcPatchError, "no pl00_sp_zero"):
+            sp.set_counter(self.root, 0, "alpha", "pl00_sp_hadou")
+        self.assertEqual(fd.parse_assist_details(self.root, 0)["alpha"].counter_macro, "")
+        self.assertFalse(fd.parse_assist_details(self.root, 0)["alpha"].counter_differs)
+
+    def test_all_59_characters(self) -> None:
+        """The reader finds 34 slots on 25 characters whose counter is not the assist (the survey of the source).
+        `set_counter` can change every slot of every character, or refuses because the counter shares an
+        assignment; it never touches `plXX_sp_assist`."""
+        differing, chars, changed, refused = 0, set(), 0, 0
+        for cid in CHARS:
+            self.repo([cid])
+            det0 = fd.parse_assist_details(self.root, cid)
+            if not det0:
+                continue
+            for slot, info in det0.items():
+                self.assertTrue(info.counter_macro, f"{cid:02x} {slot} has no counter")
+                if info.counter_differs:
+                    differing += 1
+                    chars.add(cid)
+            header = (self.root / "include" / f"pl{cid:02x}_def.h").read_text(encoding="latin-1").splitlines()
+            macros = [
+                ln.split()[1]
+                for ln in header
+                if ln.lstrip().startswith("#define") and len(ln.split()) > 1 and ln.split()[1].startswith(f"pl{cid:02x}_sp_")
+            ]
+            for slot, info in det0.items():
+                new = next(m for m in macros if m != info.counter_macro)
+                with self.subTest(char=f"{cid:02x}", slot=slot):
+                    p = self.src(f"s_pl{cid:02x}.c")
+                    before = p.read_bytes()
+                    assist = routine_sites(self.root, cid, "assist")
+                    try:
+                        sp.set_counter(self.root, cid, slot, new)
+                    except sp.SrcPatchError as exc:
+                        self.assertIn("share one", str(exc))
+                        self.assertEqual(p.read_bytes(), before)
+                        refused += 1
+                        continue
+                    changed += 1
+                    det = fd.parse_assist_details(self.root, cid)
+                    self.assertEqual(det[slot].counter_macro, new)
+                    self.assertEqual(routine_sites(self.root, cid, "assist"), assist)
+                    for other in det0:
+                        if other != slot:
+                            self.assertEqual(det[other].counter_macro, det0[other].counter_macro)
+                    p.write_bytes(before)
+                    fd.clear_source_caches()
+        self.assertEqual((differing, len(chars)), (34, 25))
+        self.assertGreater(changed, 150)
+        self.assertGreater(refused, 0)
 
 
 class TableWriterTests(TempRepoCase):

@@ -815,10 +815,24 @@ class AssistInfo:
     thc_macros: List[str] = field(default_factory=list)  # the hypers the partner does in a team hyper combo
     thc: str = ""  # their names, joined with " / "
     offset: Optional[int] = None  # how far in front (+) or behind (-) the partner lands (change_in_ofs_tbl)
+    # The same slot as a variable counter (`plXX_sp_zero`, `pl_main.c` act_change_zero_move). Empty when the
+    # character has no such routine. For 25 characters it is not the assist's move.
+    counter_macro: str = ""
+    counter_name: str = ""
+    counter_level: Optional[int] = None
 
     @property
     def strength(self) -> str:
         return {0: "L", 1: "H"}.get(self.level, "") if self.level is not None else ""
+
+    @property
+    def counter_strength(self) -> str:
+        return {0: "L", 1: "H"}.get(self.counter_level, "") if self.counter_level is not None else ""
+
+    @property
+    def counter_differs(self) -> bool:
+        """True when the counter is not a copy of the assist for this slot (another move or another strength)."""
+        return bool(self.counter_macro) and (self.counter_macro, self.counter_level) != (self.macro, self.level)
 
 
 _PERSONAL_EVENT_RE = re.compile(
@@ -990,7 +1004,8 @@ THC_NAME_FIX = {
 
 def parse_assist_details(repo_root: Path, char_id: int) -> Dict[str, AssistInfo]:
     """{alpha|beta|gamma: AssistInfo}: the assist's move and strength, its select-screen type, its entry
-    offset and the hypers it does in a team hyper combo (`plXX_sp_unison`, one per slot)."""
+    offset, the hypers it does in a team hyper combo (`plXX_sp_unison`, one per slot) and the move and strength it
+    has as a variable counter (`plXX_sp_zero`)."""
     p = repo_root / "src" / f"s_pl{char_id:02x}.c"
     if not p.exists():
         return {}
@@ -1009,6 +1024,8 @@ def parse_assist_details(repo_root: Path, char_id: int) -> Dict[str, AssistInfo]
     assists = _personal_moves(abody, char_id)
     ubody = _c_function_body(src, "pl%02x_sp_unison" % char_id) or ""
     unison = _personal_moves(ubody, char_id)
+    zbody = _c_function_body(src, "pl%02x_sp_zero" % char_id) or ""
+    counters = _personal_moves(zbody, char_id)
     steps, type_names = _assist_types(repo_root)
     offs = _assist_offsets(repo_root)
     out: Dict[str, AssistInfo] = {}
@@ -1017,6 +1034,9 @@ def parse_assist_details(repo_root: Path, char_id: int) -> Dict[str, AssistInfo]
             continue
         macro, level = assists[idx]
         info = AssistInfo(slot, macro, nm(macro), level)
+        if idx in counters:
+            info.counter_macro, info.counter_level = counters[idx]
+            info.counter_name = nm(info.counter_macro)
         t = steps[char_id * 3 + idx] if char_id * 3 + idx < len(steps) else -1
         if 0 <= t < len(type_names):
             info.kind = type_names[t]
