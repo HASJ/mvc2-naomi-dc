@@ -305,22 +305,22 @@
     },
     {
       "id": "training-session-playback",
-      "text": "Replays (.mvc2r, net/replay.c) and training sessions (.mvc2t, training/training_play.c) play on one engine, ports/port/net/playback.c (pb_*): keyframes every interval (TRPLAY 120 / REPLAY 20 frames, wider for long logs, PB_MAX_KEYFRAMES 400), seek = keyframe + frames run with rd_discard. --play-session runs the whole session once first (prepass: every keyframe built, every hash checked, refused if it does not re-simulate; about 0.57 ms per frame); replays open without one. Speeds: pb_hold_pad(pad) each tick from main_sdl.c, Left/Right held rewinds/plays forward at 1x, LP (JVS_B1) 1.5x, HP (JVS_B2) 3x, both 5x; pb_set_rate/pb_rate_step slow motion 10-100% (- and = keys); pb_step_back for comma. A rewind loads dense snapshots (PB_DENSE_MAX 24 per keyframe interval, built on entering it). Away from 1x forward the engine steps sound silently and pb_sound_done() tells main_sdl.c not to call sdl_audio_frame. Takeover (F5/F6, F7 reset, Home keeps it in sessions): the fronts ignore every other playback key so the keyboard plays the game; pbm_draw_takeover shows the tag. Checks: --session-check cases playback, takekeys, rate, keeptake. Replay viewer keys are SDL events (main_sdl.c window_key, net_ui.c) and cannot be driven headless.",
+      "text": "Replays (.mvc2r, net/replay.c) and training sessions (.mvc2t, training/training_play.c) play on one engine, ports/port/net/playback.c (pb_*): keyframes every interval (TRPLAY 120 / REPLAY 20 frames, wider for long logs, PB_MAX_KEYFRAMES 400). pb_open(log, src) runs only the lead-in (no prepass since v0.6.16.10.0): keyframes are built and hashes checked as frames first run, so a session that does not re-simulate opens and its bar shows DESYNC where reached; a seek past the furthest keyframe runs from it (about 0.57 ms/frame) and calls the pb_set_progress callback (main_sdl.c play_progress) from PB_PROGRESS_MIN 1200 frames. Speeds: pb_hold_pad(pad) each tick, Left/Right held rewinds/plays forward at 1x, LP 1.5x, HP 3x, both 5x; pb_set_rate/pb_rate_step slow motion 10-100% (- and =); pb_step_back for comma. Rewind loads dense snapshots (PB_DENSE_MAX 24 per interval, built on entering it). Away from 1x forward sound is stepped silently (pb_sound_done). Takeover (F5/F6, F7 reset, Home keeps it in sessions) disables the other playback keys; pbm_draw_takeover shows the tag. Checks: --session-check cases playback, takekeys, rate, keeptake; --takeover-test FILE.mvc2r. Replay viewer keys are SDL events and cannot be driven headless.",
       "sources": [
         {
           "path": "ports/port/net/playback.c",
-          "sha256": "dc69663065301127eb922fa16d39f6e2723bb896aa97d180f8a2913c066a01df"
+          "sha256": "44557704aeedfdc9003bec7d62861eb0787f311d45296624adca544852a41557"
         },
         {
           "path": "ports/port/training/training_play.c",
-          "sha256": "a8615ba885560f918959fac8e6f602d889a24521c5554f73a8db73439be929a5"
+          "sha256": "ac1ca0a838f6c617873848c786011cf7aa1984b77bbc813aeb24214f819a81e4"
         },
         {
           "path": "ports/port/net/net_ui.c",
           "sha256": "b379ef83ee62c1b6fb5a9a6c32319b38a381758e351614576158810c0bfda2cf"
         }
       ],
-      "verified_at": "2026-11-21T16:17:51Z"
+      "verified_at": "2026-11-21T16:35:03Z"
     },
     {
       "id": "patch-id-derivation",

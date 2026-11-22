@@ -146,8 +146,10 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   the data they were recorded on; `MVC2_ARCHIVE=0` turns the archive off. The session also records a hash of the
   patch's `dc_game.dll`, and `--session-verify` refuses a session whose patch id has a different DLL now;
 - `--play-session FILE` (Dreamcast) plays a `.mvc2t` session back on the build and character data it was recorded on:
-  it opens by running the whole session once (with a progress screen), which checks every recorded hash and refuses a
-  session that does not re-simulate; then Up and Down move through a list of its chapters and notes, Enter jumps to the
+  it opens at the fight, having run only the select and loading before it. The keyframes are taken and the recorded
+  hashes checked as the frames first run (played, held forward or jumped past), so a session that does not
+  re-simulate still opens and its bar shows DESYNC in red from the first mismatch; a jump past what has been played
+  runs the frames up to it (about 0.6 ms each, with a progress screen when it is long). Up and Down move through a list of its chapters and notes, Enter jumps to the
   selected one, PageUp and PageDown to the previous and next, Space pauses, `.` and `,` step a frame on or back. Left
   held on either pad (or the keyboard's stick keys) rewinds and Right held plays forward, paused or not, at 1x; with LP
   at 1.5x, with HP at 3x, with LP and HP at 5x; a rewind stops at the fight's start. `-` and `=` set the speed of

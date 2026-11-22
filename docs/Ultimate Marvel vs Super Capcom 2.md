@@ -151,7 +151,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Every training session is recorded, with chapter marks about every minute when both point characters are idle (also on every load and reset)
   - [x] Notes hotkey (F6): bookmark, screenshot and a line of text, also written to `notes.md`
   - [x] Build archive: old sessions play back on the build that recorded them (the signed patch for its id, and its character data kept in `archive/`)
-  - [x] Playback: `--play-session FILE` opens a session with a list of its chapters and notes to jump to (Up/Down, Enter, PageUp/PageDown), pause and frame step; a session that does not re-simulate is refused
+  - [x] Playback: `--play-session FILE` opens a session with a list of its chapters and notes to jump to (Up/Down, Enter, PageUp/PageDown), pause and frame step; it opens at the fight without running the whole session first, and a session that does not re-simulate shows DESYNC on its bar where the first mismatch is reached
   - [x] Playback speeds: Left/Right held rewinds/plays forward at 1x (LP 1.5x, HP 3x, LP+HP 5x), slow motion with
     `-`/`=` (10%, 25%, 50%), a frame back with `,`; in session playback and the replay viewer
   - [x] Takeover in a played session (F5/F6 take P1/P2, F7 back to where it began), like the replay session's
@@ -175,6 +175,9 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
       the owner to confirm could leave a replay never saved. To be decided later
   - [x] Replays and sessions check the game's own state, the same on any build of the exe
   - [x] Replays open at the first match's fight, not at the select
+  - [-] Older replays and sessions play on newer builds of the mod
+    - Deferred 2026-11-22 until v0.9: v0.7 and v0.8 change every character and assist, so recordings go out of date
+      daily until then. A recording already re-simulates on the build that made it, since the game is deterministic
   - [] Netplay: one file per match (both peers reboot after each match)
 - [x] Recordings ([plan](superpowers/plans/2026-11-21-v0.6-dummy.md))
   - [x] 8 slots (`Ctrl+[` / `Ctrl+]` to select, `Ctrl+R` swaps P1 onto the dummy to record, `Ctrl+P` plays/stops)

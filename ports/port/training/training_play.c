@@ -1,9 +1,9 @@
 /*
  * training_play.c  Playback of a .mvc2t training session on the shared playback engine (net/playback.c)
  *
- * What is the training session's own: it opens on the build and character data it was recorded on, runs once
- * through (the engine's prepass) and is refused if it does not re-simulate; its save, load and reset events; its
- * chapters and notes in the shared list (net/playback_marks.c); its keys and HUD bar.
+ * What is the training session's own: it opens on the build and character data it was recorded on, at the fight,
+ * with only the lead-in run (a mismatch with a recorded hash shows DESYNC on the bar where it is reached); its save,
+ * load and reset events; its chapters and notes in the shared list (net/playback_marks.c); its keys and HUD bar.
  *
  * Save slots are not in a keyframe, so playback keeps its own snapshot per SAVE event and applies a LOAD from the SAVE
  * event it came from. The training module's slots, tick and keys are not used while a session plays.
@@ -195,10 +195,11 @@ int trplay_open(const char* path, TRPLAY_PROGRESS progress) {
         }
     }
     set_marks(&s);
-    /* the engine takes the log; a session that does not re-simulate is refused, and on_close cleans up */
-    if (!pb_open(&s, &session_src, 1, progress)) {
+    /* the engine takes the log and on_close cleans up; a session that does not re-simulate shows DESYNC on the bar
+       where its first mismatch is reached */
+    if (!pb_open(&s, &session_src)) {
         trsess_free(&s);
-        host_log("PLAY refused %s: it does not re-simulate", path);
+        host_log("PLAY cannot play %s", path);
         return 0;
     }
     snprintf(play_path, sizeof play_path, "%s", path);
