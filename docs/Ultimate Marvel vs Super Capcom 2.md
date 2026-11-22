@@ -250,6 +250,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 
 - [] Redo the game's UI/UX completely
 - [] Integrate the options into the new UI, such as netplay and graphical options
+- [] Integrate character movelists into the game's UI, accessible in Arcade, Local Versus, and Training mode
 - [] Extra buttons, stage 2: the game's own button config assigns actions to the extra buttons (deferred from v0.6)
   - The Dreamcast pad's 7 spare digital bits (C, Z, D, second D-pad) can carry the 7 buttons into the game; Z and C act as A1 and A2 today
   - The VMU save holds `key_config[2][6]`, so the new buttons need their own saved block
