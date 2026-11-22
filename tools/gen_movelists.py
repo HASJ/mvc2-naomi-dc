@@ -996,6 +996,30 @@ def _norm_num(v: str) -> str:
     return v if v else "-"
 
 
+def measured_page_values(res: Measured, computed: Dict[str, str]) -> Dict[str, str]:
+    """The measured st/act/rec/hit/blk of an OK result as the movelist page prints them.
+
+    `act` is `N(hits)` for a multi-hit move whose hits are not all on the first frame. A field the harness could not
+    observe keeps the computed value: `keep_st`/`keep_act`/`keep_rec` in the note, or `-` for hit/blk (a whiff or an
+    unblockable). A value longer than `MAX_FIELD` is cut, as on the page. `computed` is the row's st/act/rec/hit/blk
+    before the measurement (`Row.values()`)."""
+    act = _norm_num(res.act)
+    hits = _norm_num(res.act_hits)
+    act_s = act if hits in ("-", act) else f"{act}({hits})"
+    measured = {"st": _norm_num(res.st), "act": act_s, "rec": _norm_num(res.rec), "hit": _norm_num(res.hit), "blk": _norm_num(res.blk)}
+    notes = set(res.note.split(","))
+    for k in ("st", "act", "rec"):  # the harness could not observe the field: keep the computed value
+        if f"keep_{k}" in notes:
+            measured[k] = computed.get(k, "-")
+    for k in ("hit", "blk"):  # "-" means the advantage was not observed (whiff, unblockable): keep the computed value
+        if measured[k] == "-":
+            measured[k] = computed.get(k, "-")
+    for k, v in measured.items():
+        if len(v) > MAX_FIELD:
+            measured[k] = v[:MAX_FIELD]
+    return measured
+
+
 def merge_measured(pages: Sequence[CharPage], results: Sequence[Measured]) -> List[dict]:
     """Overlay measured values onto the rows; return one entry per measured move that disagrees."""
     by_page = {p.char_id: p for p in pages}
@@ -1013,20 +1037,7 @@ def merge_measured(pages: Sequence[CharPage], results: Sequence[Measured]) -> Li
             if row.src == "C":
                 mismatches.append(_entry(page, row, computed, None, res))
             continue
-        act = _norm_num(res.act)
-        hits = _norm_num(res.act_hits)
-        act_s = act if hits in ("-", act) else f"{act}({hits})"
-        measured = {"st": _norm_num(res.st), "act": act_s, "rec": _norm_num(res.rec), "hit": _norm_num(res.hit), "blk": _norm_num(res.blk)}
-        notes = set(res.note.split(","))
-        for k in ("st", "act", "rec"):  # the harness could not observe the field: keep the computed value
-            if f"keep_{k}" in notes:
-                measured[k] = computed.get(k, "-")
-        for k in ("hit", "blk"):  # "-" means the advantage was not observed (whiff, unblockable): keep the computed value
-            if measured[k] == "-":
-                measured[k] = computed.get(k, "-")
-        for k, v in measured.items():
-            if len(v) > MAX_FIELD:
-                measured[k] = v[:MAX_FIELD]
+        measured = measured_page_values(res, computed)
         row.st, row.act, row.rec, row.hit, row.blk = (measured[k] for k in ("st", "act", "rec", "hit", "blk"))
         row.src = "M"
         if row.rec != "-":

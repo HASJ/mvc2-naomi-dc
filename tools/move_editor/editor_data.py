@@ -104,6 +104,13 @@ def load_measured(repo_root: Path) -> Dict[Tuple[int, str], gm.Measured]:
     return table
 
 
+def measured_page_values(m: gm.Measured, computed: Dict[str, str]) -> Dict[str, str]:
+    """The measured st/act/rec/hit/blk of an OK result exactly as the movelist page prints them (`act` as `N(hits)`,
+    a field the harness did not observe keeps its `computed` value). The one implementation is
+    `gen_movelists.measured_page_values`, which `merge_measured` uses to build the page."""
+    return gm.measured_page_values(m, computed)
+
+
 # ---------------------------------------------------------------------------
 # The moves of one character
 # ---------------------------------------------------------------------------

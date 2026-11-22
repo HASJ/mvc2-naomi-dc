@@ -371,5 +371,68 @@ class MeasuredTests(unittest.TestCase):
         self.assertGreater(joined, len(rows) * 0.8)
 
 
+class MeasuredPageValuesTests(unittest.TestCase):
+    """`measured_page_values` is the one place that turns a measured result into the numbers the page prints."""
+
+    @staticmethod
+    def res(**kw) -> gm.Measured:
+        base = dict(char_id=0, move_id="x", status="OK", st="4", act="3", act_hits="", rec="8", hit="+4", blk="+3", note="")
+        base.update(kw)
+        return gm.Measured(**base)
+
+    COMPUTED = {"st": "5", "act": "2", "rec": "9", "hit": "+1", "blk": "-1"}
+
+    def test_plain_row(self) -> None:
+        out = ed.measured_page_values(self.res(), self.COMPUTED)
+        self.assertEqual(out, {"st": "4", "act": "3", "rec": "8", "hit": "+4", "blk": "+3"})
+
+    def test_gapped_multi_hit_shows_hits(self) -> None:
+        self.assertEqual(ed.measured_page_values(self.res(act="27", act_hits="9"), self.COMPUTED)["act"], "27(9)")
+        # all hits on the first frame, or no hit count: plain
+        self.assertEqual(ed.measured_page_values(self.res(act="3", act_hits="3"), self.COMPUTED)["act"], "3")
+        self.assertEqual(ed.measured_page_values(self.res(act="3", act_hits="-"), self.COMPUTED)["act"], "3")
+
+    def test_unobserved_fields_keep_the_computed_value(self) -> None:
+        out = ed.measured_page_values(self.res(note="keep_st,keep_act,keep_rec,chain"), self.COMPUTED)
+        self.assertEqual((out["st"], out["act"], out["rec"]), ("5", "2", "9"))
+        self.assertEqual((out["hit"], out["blk"]), ("+4", "+3"))
+        out = ed.measured_page_values(self.res(hit="", blk="-", note="whiffed,unblocked"), self.COMPUTED)
+        self.assertEqual((out["hit"], out["blk"]), ("+1", "-1"))
+        # nothing computed either: a dash
+        self.assertEqual(ed.measured_page_values(self.res(hit="", note="keep_st"), {})["hit"], "-")
+        self.assertEqual(ed.measured_page_values(self.res(note="keep_st"), {})["st"], "-")
+
+    def test_empty_values_are_dashes_and_long_ones_are_cut(self) -> None:
+        out = ed.measured_page_values(self.res(rec="", act="123456", act_hits="999"), self.COMPUTED)
+        self.assertEqual(out["rec"], "-")
+        self.assertEqual(out["act"], "123456(")  # 7 = MAX_FIELD
+        self.assertLessEqual(max(len(v) for v in out.values()), gm.MAX_FIELD)
+
+    def test_helper_is_the_one_in_gen_movelists(self) -> None:
+        r = self.res(act="27", act_hits="9")
+        self.assertEqual(ed.measured_page_values(r, self.COMPUTED), gm.measured_page_values(r, self.COMPUTED))
+
+    def test_equals_what_merge_measured_puts_on_the_page(self) -> None:
+        """Every OK result of the real `tools/movelist_measured.txt` of the 56 playable characters: the row that
+        `merge_measured` fills holds exactly the helper's values (computed before the merge)."""
+        ref = ed.ref_damage(REPO)
+        rules = c_data.parse_bounce_rules(REPO)
+        pages = [gm.build_page(REPO, cid, None, ref, rules) for cid in PLAYABLE]
+        results = [r for r in gm.parse_measured(REPO / gm.MEASURED_NAME) if r.status == "OK"]
+        by_page = {pg.char_id: pg for pg in pages}
+        expected = {}
+        for r in results:
+            row = next((x for x in by_page[r.char_id].rows if x.move_id == r.move_id), None) if r.char_id in by_page else None
+            if row is None:
+                continue
+            computed = dict(row.computed) if row.computed else row.values()
+            expected[(r.char_id, r.move_id)] = (row, ed.measured_page_values(r, computed))
+        self.assertGreater(len(expected), 1000)
+        gm.merge_measured(pages, results)
+        for (cid, mid), (row, want) in expected.items():
+            self.assertEqual(row.src, "M", f"{cid:02x} {mid}")
+            self.assertEqual(row.values(), want, f"{cid:02x} {mid}")
+
+
 if __name__ == "__main__":
     unittest.main()
