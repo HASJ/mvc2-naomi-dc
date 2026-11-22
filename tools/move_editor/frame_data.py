@@ -1217,6 +1217,33 @@ def _move_names(repo_root: Path, char_id: int) -> Dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
+# Public accessors for the editor's panels (they must not reach into the private helpers above)
+# ---------------------------------------------------------------------------
+
+
+def move_names(repo_root: Path, char_id: int) -> Dict[str, str]:
+    """{plXX_sp_* macro: display name} of one character, from the comments of `plXX_def.h` and the NAMES table of
+    tools/sel_move_names.py. A copy: the caller may change it."""
+    return dict(_move_names(repo_root, char_id))
+
+
+def unison_entries(repo_root: Path, char_id: int) -> Dict[int, Tuple[str, Optional[int]]]:
+    """{entry: (move macro, atck_level)} of `plXX_sp_unison` under `repo_root`: one entry per slot, or entries 2.. for a
+    third slot that picks among several hypers (Silver Samurai). Empty when the file or the routine is not there."""
+    path = Path(repo_root) / "src" / f"s_pl{char_id:02x}.c"
+    if not path.exists():
+        return {}
+    body = _c_function_body(path.read_text(encoding="latin-1"), f"pl{char_id:02x}_sp_unison") or ""
+    return _personal_moves(body, char_id)
+
+
+def assist_type_names(repo_root: Path) -> List[str]:
+    """`sel_type_name` of src/sel_label.c without the trailing " Type": the select-screen assist types by index.
+    A copy: the caller may change it."""
+    return list(_assist_types(repo_root)[1])
+
+
+# ---------------------------------------------------------------------------
 # Command normals, extra throws and target combos, read from src/s_plXX.c
 # ---------------------------------------------------------------------------
 
