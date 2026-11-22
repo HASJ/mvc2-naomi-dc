@@ -27,31 +27,31 @@
   },
   "command_normals": [
     {
-      "name": "Jump MP with the stick down",
+      "name": "Jump Down MP",
       "command": "j.2MP",
       "state": "11:3",
       "atck_no": "0x12"
     },
     {
-      "name": "Jump HP with the stick down",
+      "name": "Jump Down HP",
       "command": "j.2HP",
       "state": "11:4",
       "atck_no": "0x13"
     },
     {
-      "name": "Jump LK with the stick down",
+      "name": "Jump Down LK",
       "command": "j.2LK",
       "state": "12:3",
       "atck_no": "0x14"
     },
     {
-      "name": "Jump MK with the stick down",
+      "name": "Jump Down MK",
       "command": "j.2MK",
       "state": "12:4",
       "atck_no": "0x15"
     },
     {
-      "name": "Jump HK with the stick down",
+      "name": "Jump Down HK",
       "command": "j.2HK",
       "state": "12:5",
       "atck_no": "0x16"

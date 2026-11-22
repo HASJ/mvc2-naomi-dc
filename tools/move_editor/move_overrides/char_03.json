@@ -9,11 +9,11 @@
   ],
   "command_names": {
     "1+HP": "Down-back Heavy Punch",
-    "j.2HK": "Jump HK, stick down (stops the jump)"
+    "j.2HK": "Jump Down HK (stop)"
   },
   "command_normals": [
     {
-      "name": "Hop Kick (Forward Heavy Kick)",
+      "name": "Hop Kick",
       "command": "6+HK",
       "state": "8:3",
       "atck_no": "0x13",

@@ -510,7 +510,7 @@
     "char": "00",
     "name": "Ryu",
     "move_id": "cmd_6_hk",
-    "move": "Forward Heavy Kick (Jumping Kick)",
+    "move": "Jumping Kick",
     "input": "6+HK",
     "status": "OK",
     "computed": {
@@ -539,7 +539,7 @@
     "char": "00",
     "name": "Ryu",
     "move_id": "cmd_j_8mk",
-    "move": "Jump MK with the stick up",
+    "move": "Jump Up MK",
     "input": "j.8MK",
     "status": "OK",
     "computed": {
@@ -1461,7 +1461,7 @@
     "char": "01",
     "name": "Zangief",
     "move_id": "cmd_j_2lp",
-    "move": "Jump LP, stick down (dive to the floor)",
+    "move": "Jump Down LP (dive)",
     "input": "j.2LP",
     "status": "OK",
     "computed": {
@@ -3220,7 +3220,7 @@
     "char": "03",
     "name": "Morrigan",
     "move_id": "cmd_6_hk",
-    "move": "Hop Kick (Forward Heavy Kick)",
+    "move": "Hop Kick",
     "input": "6+HK",
     "status": "OK",
     "computed": {
@@ -3279,7 +3279,7 @@
     "char": "03",
     "name": "Morrigan",
     "move_id": "cmd_j_2hk",
-    "move": "Jump HK, stick down (stops the jump)",
+    "move": "Jump Down HK (stop)",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -3925,7 +3925,7 @@
     "char": "04",
     "name": "Anakaris",
     "move_id": "cmd_4_lk",
-    "move": "Back Light Kick (overhead)",
+    "move": "Back LK (overhead)",
     "input": "4+LK",
     "status": "OK",
     "computed": {
@@ -6106,7 +6106,7 @@
     "char": "06",
     "name": "Cyclops",
     "move_id": "cmd_j_2mp",
-    "move": "Jump MP with the stick down",
+    "move": "Jump Down MP",
     "input": "j.2MP",
     "status": "OK",
     "computed": {
@@ -6136,7 +6136,7 @@
     "char": "06",
     "name": "Cyclops",
     "move_id": "cmd_j_2hp",
-    "move": "Jump HP with the stick down",
+    "move": "Jump Down HP",
     "input": "j.2HP",
     "status": "OK",
     "computed": {
@@ -6164,7 +6164,7 @@
     "char": "06",
     "name": "Cyclops",
     "move_id": "cmd_j_2lk",
-    "move": "Jump LK with the stick down",
+    "move": "Jump Down LK",
     "input": "j.2LK",
     "status": "OK",
     "computed": {
@@ -6192,7 +6192,7 @@
     "char": "06",
     "name": "Cyclops",
     "move_id": "cmd_j_2mk",
-    "move": "Jump MK with the stick down",
+    "move": "Jump Down MK",
     "input": "j.2MK",
     "status": "OK",
     "computed": {
@@ -6222,7 +6222,7 @@
     "char": "06",
     "name": "Cyclops",
     "move_id": "cmd_j_2hk",
-    "move": "Jump HK with the stick down",
+    "move": "Jump Down HK",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -7755,7 +7755,7 @@
     "char": "08",
     "name": "Psylocke",
     "move_id": "cmd_6_hk",
-    "move": "Forward Heavy Kick (hop)",
+    "move": "Forward HK (hop)",
     "input": "6+HK",
     "status": "OK",
     "computed": {
@@ -7784,7 +7784,7 @@
     "char": "08",
     "name": "Psylocke",
     "move_id": "cmd_j_8hk",
-    "move": "Jump HK, stick up (hits twice)",
+    "move": "Jump Up HK (2 hits)",
     "input": "j.8HK",
     "status": "OK",
     "computed": {
@@ -19542,7 +19542,7 @@
     "char": "17",
     "name": "Cable",
     "move_id": "cmd_6_hk",
-    "move": "Forward Heavy Kick (steps in)",
+    "move": "Forward HK (step in)",
     "input": "6+HK",
     "status": "OK",
     "computed": {
@@ -20905,7 +20905,7 @@
     "char": "1b",
     "name": "Chun-Li",
     "move_id": "cmd_6_hp",
-    "move": "Reishiki Kikou Ken (forward HP)",
+    "move": "Reishiki Kikou Ken",
     "input": "6+HP",
     "status": "OK",
     "computed": {
@@ -20966,7 +20966,7 @@
     "char": "1b",
     "name": "Chun-Li",
     "move_id": "cmd_j_2hk",
-    "move": "Head Stomp (jump HK, stick down)",
+    "move": "Head Stomp",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -20995,7 +20995,7 @@
     "char": "1b",
     "name": "Chun-Li",
     "move_id": "cmd_j_6hk",
-    "move": "Kaku Yoku Da (jump HK, stick forward)",
+    "move": "Kaku Yoku Da",
     "input": "j.6HK",
     "status": "OK",
     "computed": {
@@ -26354,7 +26354,7 @@
     "char": "21",
     "name": "Charlie",
     "move_id": "cmd_6_hk",
-    "move": "Forward Heavy Kick (slide)",
+    "move": "Forward HK (slide)",
     "input": "6+HK",
     "status": "OK",
     "computed": {
@@ -32268,7 +32268,7 @@
     "char": "27",
     "name": "Ken",
     "move_id": "cmd_6_hk",
-    "move": "Inazuma Kick (Forward Heavy Kick)",
+    "move": "Inazuma Kick",
     "input": "6+HK",
     "status": "OK",
     "computed": {
@@ -36686,7 +36686,7 @@
     "char": "2d",
     "name": "Shuma-Gorath",
     "move_id": "cmd_j_2hk",
-    "move": "Dive Kick (jump HK, stick down)",
+    "move": "Dive Kick",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -37286,7 +37286,7 @@
     "char": "2e",
     "name": "War Machine",
     "move_id": "cmd_j_2hk",
-    "move": "Dive Kick (jump HK, stick down)",
+    "move": "Dive Kick",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -40166,7 +40166,7 @@
     "char": "32",
     "name": "Colossus",
     "move_id": "cmd_j_6hp",
-    "move": "Air heavy punch with forward",
+    "move": "Jump Forward HP",
     "input": "j.6HP",
     "status": "OK",
     "computed": {
@@ -40746,7 +40746,7 @@
     "char": "33",
     "name": "Iron Man",
     "move_id": "cmd_j_2hk",
-    "move": "Dive Kick (jump HK, stick down)",
+    "move": "Dive Kick",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -43407,7 +43407,7 @@
     "char": "37",
     "name": "Jin",
     "move_id": "cmd_j_2hk",
-    "move": "Dive Kick (jump HK, stick down)",
+    "move": "Dive Kick",
     "input": "j.2HK",
     "status": "OK",
     "computed": {

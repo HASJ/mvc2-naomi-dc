@@ -9,8 +9,8 @@
   ],
   "command_names": {
     "4+HK": "Back Heavy Kick (flip)",
-    "6+HK": "Forward Heavy Kick (hop)",
-    "j.8HK": "Jump HK, stick up (hits twice)"
+    "6+HK": "Forward HK (hop)",
+    "j.8HK": "Jump Up HK (2 hits)"
   },
   "moves": {
     "sp_blast": {

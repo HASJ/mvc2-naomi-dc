@@ -43,10 +43,10 @@ Normals
 
 Command Normals
 ---------------
-  Move                          | Input      | St | Act | Rec | Hit | Blk | Src | Properties
-  ------------------------------+------------+----+-----+-----+-----+-----+-----+-----------
-  Forward Heavy Kick (steps in) | 6+HK       | 20 | 3   | 28  | -9  | -14 | [M] |
-  Air Throw                     | j.2/4/6+HK | -  | -   | -   | -   | -   | [-] | Throw
+  Move                 | Input      | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------+------------+----+-----+-----+-----+-----+-----+-----------
+  Forward HK (step in) | 6+HK       | 20 | 3   | 28  | -9  | -14 | [M] |
+  Air Throw            | j.2/4/6+HK | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------

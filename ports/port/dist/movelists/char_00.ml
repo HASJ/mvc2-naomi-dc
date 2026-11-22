@@ -27,8 +27,8 @@ MOVE	NORM	Jump LK	j.LK	8	10	0	+7	+6	M	Overhead
 MOVE	NORM	Jump MK	j.MK	4	2	12	+18	+2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	8	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Collarbone Breaker	6+HP	23	8	20	+1	-6	M	Overhead
-MOVE	CMD	Forward Heavy Kick (Jumping Kick)	6+HK	19	2	14	-4	-5	M	
-MOVE	CMD	Jump MK with the stick up	j.8MK	4	2	12	+17	+12	M	Overhead
+MOVE	CMD	Jumping Kick	6+HK	19	2	14	-4	-5	M	
+MOVE	CMD	Jump Up MK	j.8MK	4	2	12	+17	+12	M	Overhead
 MOVE	CMD	Jump Up HK	j.8HK	8	6	13	+5	+4	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Hadouken (LP)	236+LP	7	1	41	-10	-17	M	Projectile

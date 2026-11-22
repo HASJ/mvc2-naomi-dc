@@ -230,7 +230,7 @@ Input `6+HP`, status OK.
 | hit | -10 | +1 | +11 |
 | blk | -14 | -6 | +8 |
 
-## Ryu (00): Forward Heavy Kick (Jumping Kick) `cmd_6_hk`
+## Ryu (00): Jumping Kick `cmd_6_hk`
 
 Input `6+HK`, status OK.
 
@@ -242,7 +242,7 @@ Input `6+HK`, status OK.
 | hit | +5 | -4 | -9 |
 | blk | +5 | -5 | -10 |
 
-## Ryu (00): Jump MK with the stick up `cmd_j_8mk`
+## Ryu (00): Jump Up MK `cmd_j_8mk`
 
 Input `j.8MK`, status OK.
 
@@ -658,7 +658,7 @@ Input `j.HK`, status OK.
 | hit | - | +16 |  |
 | blk | - | +11 |  |
 
-## Zangief (01): Jump LP, stick down (dive to the floor) `cmd_j_2lp`
+## Zangief (01): Jump Down LP (dive) `cmd_j_2lp`
 
 Input `j.2LP`, status OK.
 
@@ -1452,7 +1452,7 @@ Input `j.HK`, status OK.
 | hit | - | +13 |  |
 | blk | - | +8 |  |
 
-## Morrigan (03): Hop Kick (Forward Heavy Kick) `cmd_6_hk`
+## Morrigan (03): Hop Kick `cmd_6_hk`
 
 Input `6+HK`, status OK.
 
@@ -1476,7 +1476,7 @@ Input `1+HP`, status OK.
 | hit | -2 | +3 | +5 |
 | blk | -8 | -4 | +4 |
 
-## Morrigan (03): Jump HK, stick down (stops the jump) `cmd_j_2hk`
+## Morrigan (03): Jump Down HK (stop) `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -1776,7 +1776,7 @@ Input `j.HP`, status OK.
 | hit | - | -14 |  |
 | blk | - | -19 |  |
 
-## Anakaris (04): Back Light Kick (overhead) `cmd_4_lk`
+## Anakaris (04): Back LK (overhead) `cmd_4_lk`
 
 Input `4+LK`, status OK.
 
@@ -2837,7 +2837,7 @@ Input `j.MK`, status OK.
 
 Harness note: chain
 
-## Cyclops (06): Jump MP with the stick down `cmd_j_2mp`
+## Cyclops (06): Jump Down MP `cmd_j_2mp`
 
 Input `j.2MP`, status OK.
 
@@ -2851,7 +2851,7 @@ Input `j.2MP`, status OK.
 
 Harness note: chain
 
-## Cyclops (06): Jump HP with the stick down `cmd_j_2hp`
+## Cyclops (06): Jump Down HP `cmd_j_2hp`
 
 Input `j.2HP`, status OK.
 
@@ -2863,7 +2863,7 @@ Input `j.2HP`, status OK.
 | hit | - | +17 |  |
 | blk | - | +10 |  |
 
-## Cyclops (06): Jump LK with the stick down `cmd_j_2lk`
+## Cyclops (06): Jump Down LK `cmd_j_2lk`
 
 Input `j.2LK`, status OK.
 
@@ -2875,7 +2875,7 @@ Input `j.2LK`, status OK.
 | hit | - | -5 |  |
 | blk | - | -10 |  |
 
-## Cyclops (06): Jump MK with the stick down `cmd_j_2mk`
+## Cyclops (06): Jump Down MK `cmd_j_2mk`
 
 Input `j.2MK`, status OK.
 
@@ -2889,7 +2889,7 @@ Input `j.2MK`, status OK.
 
 Harness note: chain
 
-## Cyclops (06): Jump HK with the stick down `cmd_j_2hk`
+## Cyclops (06): Jump Down HK `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -3596,7 +3596,7 @@ Input `4+HK`, status OK.
 
 Harness note: unblocked
 
-## Psylocke (08): Forward Heavy Kick (hop) `cmd_6_hk`
+## Psylocke (08): Forward HK (hop) `cmd_6_hk`
 
 Input `6+HK`, status OK.
 
@@ -3608,7 +3608,7 @@ Input `6+HK`, status OK.
 | hit | +0 | +3 | +3 |
 | blk | -6 | -4 | +2 |
 
-## Psylocke (08): Jump HK, stick up (hits twice) `cmd_j_8hk`
+## Psylocke (08): Jump Up HK (2 hits) `cmd_j_8hk`
 
 Input `j.8HK`, status OK.
 
@@ -9178,7 +9178,7 @@ Input `j.HK`, status OK.
 | hit | - | +21 |  |
 | blk | - | +14 |  |
 
-## Cable (17): Forward Heavy Kick (steps in) `cmd_6_hk`
+## Cable (17): Forward HK (step in) `cmd_6_hk`
 
 Input `6+HK`, status OK.
 
@@ -9962,7 +9962,7 @@ Input `j.HK`, status OK.
 | hit | - | +16 |  |
 | blk | - | +11 |  |
 
-## Chun-Li (1b): Reishiki Kikou Ken (forward HP) `cmd_6_hp`
+## Chun-Li (1b): Reishiki Kikou Ken `cmd_6_hp`
 
 Input `6+HP`, status OK.
 
@@ -9986,7 +9986,7 @@ Input `1+HK`, status OK.
 | hit | Launch | Launch |  |
 | blk | - | -1 |  |
 
-## Chun-Li (1b): Head Stomp (jump HK, stick down) `cmd_j_2hk`
+## Chun-Li (1b): Head Stomp `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -9998,7 +9998,7 @@ Input `j.2HK`, status OK.
 | hit | - | +14 |  |
 | blk | - | +9 |  |
 
-## Chun-Li (1b): Kaku Yoku Da (jump HK, stick forward) `cmd_j_6hk`
+## Chun-Li (1b): Kaku Yoku Da `cmd_j_6hk`
 
 Input `j.6HK`, status OK.
 
@@ -12542,7 +12542,7 @@ Input `6+HP`, status OK.
 
 Harness note: unblocked
 
-## Charlie (21): Forward Heavy Kick (slide) `cmd_6_hk`
+## Charlie (21): Forward HK (slide) `cmd_6_hk`
 
 Input `6+HK`, status OK.
 
@@ -15266,7 +15266,7 @@ Input `j.HK`, status OK.
 | hit | - | -1 |  |
 | blk | - | -6 |  |
 
-## Ken (27): Inazuma Kick (Forward Heavy Kick) `cmd_6_hk`
+## Ken (27): Inazuma Kick `cmd_6_hk`
 
 Input `6+HK`, status OK.
 
@@ -17318,7 +17318,7 @@ Input `j.8HP`, status OK.
 
 Harness note: whiffed,unblocked
 
-## Shuma-Gorath (2d): Dive Kick (jump HK, stick down) `cmd_j_2hk`
+## Shuma-Gorath (2d): Dive Kick `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -17600,7 +17600,7 @@ Input `j.2HP`, status OK.
 | hit | - | +17 |  |
 | blk | - | +12 |  |
 
-## War Machine (2e): Dive Kick (jump HK, stick down) `cmd_j_2hk`
+## War Machine (2e): Dive Kick `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -18962,7 +18962,7 @@ Input `j.HK`, status OK.
 | hit | - | +21 |  |
 | blk | - | +14 |  |
 
-## Colossus (32): Air heavy punch with forward `cmd_j_6hp`
+## Colossus (32): Jump Forward HP `cmd_j_6hp`
 
 Input `j.6HP`, status OK.
 
@@ -19223,7 +19223,7 @@ Input `j.2HP`, status OK.
 
 Harness note: whiffed,unblocked
 
-## Iron Man (33): Dive Kick (jump HK, stick down) `cmd_j_2hk`
+## Iron Man (33): Dive Kick `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 
@@ -20464,7 +20464,7 @@ Input `j.HK`, status OK.
 | hit | - | +18 |  |
 | blk | - | +17 |  |
 
-## Jin (37): Dive Kick (jump HK, stick down) `cmd_j_2hk`
+## Jin (37): Dive Kick `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
 

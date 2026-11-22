@@ -26,7 +26,7 @@ MOVE	NORM	Jump HP	j.HP	10	7	20	+24	+17	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	6	16	+11	+10	M	Overhead
 MOVE	NORM	Jump MK	j.MK	5	5	8	-1	-2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	12	5	20	+21	+14	M	Overhead,AirFin
-MOVE	CMD	Air heavy punch with forward	j.6HP	8	9	15	+24	+17	M	Overhead,AirFin
+MOVE	CMD	Jump Forward HP	j.6HP	8	9	15	+24	+17	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Power Tackle (LK)	236+LK	11	8	29	Launch	-19	M	
 MOVE	SPEC	Power Tackle (HK)	236+HK	11	26	43	Launch	-19	M	

@@ -8,7 +8,7 @@
     "His throw needs the stick toward or away and a heavy button: a kick throw or a punch throw (in the air only the punch). Jump HK held down is a three-hit dive."
   ],
   "command_names": {
-    "j.2HK": "Dive Kick (jump HK, stick down)"
+    "j.2HK": "Dive Kick"
   },
   "throw_names": {
     "j.4/6+HP": "Air Throw"

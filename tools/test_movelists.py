@@ -673,9 +673,9 @@ class StarterPageTests(unittest.TestCase):
         self.assertEqual(self.move(0x1E, "Hop Kick")[3], "6+HK")
         self.assertEqual(self.move(0x1E, "Jigoku Guruma")[3], "63214+HK")
         self.assertEqual(self.move(0x05, "Slide")[3], "3+HK")
-        self.assertEqual(self.move(0x21, "Forward Heavy Kick (slide)")[3], "6+HK")
+        self.assertEqual(self.move(0x21, "Forward HK (slide)")[3], "6+HK")
         self.assertEqual(self.move(0x21, "Back Heavy Kick (hop)")[3], "4+HK")
-        self.assertEqual(self.move(0x27, "Inazuma Kick (Forward Heavy Kick)")[3], "6+HK")
+        self.assertEqual(self.move(0x27, "Inazuma Kick")[3], "6+HK")
 
     def test_non_attack_stances_are_measured_as_such(self):
         for char_id, name in ((0x25, "Yoga Float"), (0x26, "Flight"), (0x2C, "Flight")):
@@ -1063,6 +1063,16 @@ class FullPageBatchETests(unittest.TestCase):
                 full.append(char_id)
         self.assertEqual(len(full), 56)
         self.assertFalse(set(full) & set(self.ABYSS))
+
+    def test_command_rows_fit_the_overlay(self):
+        """The overlay cuts a move name at 22 characters, so no CMD row (command normal, throw, combo) may be longer."""
+        long_rows = []
+        for char_id in range(0x3B):
+            for line in self.ml(char_id):
+                f = line.split("	")
+                if f[0] == "MOVE" and f[1] == "CMD" and len(f[2]) > 22:
+                    long_rows.append((f"{char_id:02x}", f[2], len(f[2])))
+        self.assertEqual(long_rows, [])
 
     def test_pages_name_their_specials(self):
         for char_id in self.PAGES:

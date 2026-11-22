@@ -26,16 +26,16 @@ MOVE	NORM	Jump HP	j.HP	7	6	27	-14	-19	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	-	-	-	-	-	-	Overhead
 MOVE	NORM	Jump MK	j.MK	-	-	-	-	-	-	Overhead
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
-MOVE	CMD	Back Light Kick (overhead)	4+LK	23	9	12	-2	-7	M	Overhead
-MOVE	CMD	Jump kick with the stick down-forward or down-back	j.1/3LK	13	16	-	-	-	C	Overhead
-MOVE	CMD	Jump kick with the stick down-forward or down-back	j.1/3MK	13	16	-	-	-	C	Overhead
-MOVE	CMD	Jump kick with the stick down-forward or down-back	j.1/3HK	13	16	-	-	-	C	Overhead
-MOVE	CMD	Jump kick with the stick down	j.2LK	9	16	-	-	-	C	Overhead
-MOVE	CMD	Jump kick with the stick down	j.2MK	9	16	-	-	-	C	Overhead
-MOVE	CMD	Jump kick with the stick down	j.2HK	9	16	-	-	-	C	Overhead
-MOVE	CMD	Jump kick with the stick forward only	j.6LK	13	12	-	-	-	C	Overhead,AirFin
-MOVE	CMD	Jump kick with the stick forward only	j.6MK	13	12	-	-	-	C	Overhead,AirFin
-MOVE	CMD	Jump kick with the stick forward only	j.6HK	13	12	-	-	-	C	Overhead,AirFin
+MOVE	CMD	Back LK (overhead)	4+LK	23	9	12	-2	-7	M	Overhead
+MOVE	CMD	Jump Diagonal Kick	j.1/3LK	13	16	-	-	-	C	Overhead
+MOVE	CMD	Jump Diagonal Kick	j.1/3MK	13	16	-	-	-	C	Overhead
+MOVE	CMD	Jump Diagonal Kick	j.1/3HK	13	16	-	-	-	C	Overhead
+MOVE	CMD	Jump Down Kick	j.2LK	9	16	-	-	-	C	Overhead
+MOVE	CMD	Jump Down Kick	j.2MK	9	16	-	-	-	C	Overhead
+MOVE	CMD	Jump Down Kick	j.2HK	9	16	-	-	-	C	Overhead
+MOVE	CMD	Jump Forward Kick	j.6LK	13	12	-	-	-	C	Overhead,AirFin
+MOVE	CMD	Jump Forward Kick	j.6MK	13	12	-	-	-	C	Overhead,AirFin
+MOVE	CMD	Jump Forward Kick	j.6HK	13	12	-	-	-	C	Overhead,AirFin
 MOVE	SPEC	Coffin Dance (L)	22+any	-	-	71	-	-	M	
 MOVE	SPEC	Coffin Dance (H)	22+any	-	-	71	-	-	M	
 MOVE	SPEC	Royal Judgement (air) (LK)	air 236+LK	-	-	59	-	-	M	
@@ -48,12 +48,12 @@ MOVE	HYPER	Pharaoh Magic	HK, LP, 2, LK, HP	-	-	349	-	-	M
 MOVE	HYPER	Pharaoh Cobra Throw	4,6+PP	-	-	224	-	-	M	Projectile
 MOVE	HYPER	Pharaoh Illusion	LP, LP, 6, LK, HP	5	34(12)	235	Launch	-	M	
 MOVE	HYPER	Coffin Fall	22+PP	-	-	332	-	-	M	
-NOTE	Jump kick with the stick down-forward or down-back: recovery continues in a later state, so it is not listed
-NOTE	Jump kick with the stick down-forward or down-back: recovery continues in a later state, so it is not listed
-NOTE	Jump kick with the stick down-forward or down-back: recovery continues in a later state, so it is not listed
-NOTE	Jump kick with the stick down: recovery continues in a later state, so it is not listed
-NOTE	Jump kick with the stick down: recovery continues in a later state, so it is not listed
-NOTE	Jump kick with the stick down: recovery continues in a later state, so it is not listed
-NOTE	Jump kick with the stick forward only: recovery continues in a later state, so it is not listed
-NOTE	Jump kick with the stick forward only: recovery continues in a later state, so it is not listed
-NOTE	Jump kick with the stick forward only: recovery continues in a later state, so it is not listed
+NOTE	Jump Diagonal Kick: recovery continues in a later state, so it is not listed
+NOTE	Jump Diagonal Kick: recovery continues in a later state, so it is not listed
+NOTE	Jump Diagonal Kick: recovery continues in a later state, so it is not listed
+NOTE	Jump Down Kick: recovery continues in a later state, so it is not listed
+NOTE	Jump Down Kick: recovery continues in a later state, so it is not listed
+NOTE	Jump Down Kick: recovery continues in a later state, so it is not listed
+NOTE	Jump Forward Kick: recovery continues in a later state, so it is not listed
+NOTE	Jump Forward Kick: recovery continues in a later state, so it is not listed
+NOTE	Jump Forward Kick: recovery continues in a later state, so it is not listed

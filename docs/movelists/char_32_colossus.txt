@@ -42,10 +42,10 @@ Normals
 
 Command Normals
 ---------------
-  Move                         | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  -----------------------------+----------+----+-----+-----+-----+-----+-----+----------------------
-  Air heavy punch with forward | j.6HP    | 8  | 9   | 15  | +24 | +17 | [M] | Overhead,Air Finisher
-  Air Throw                    | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+  Move            | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------------+----------+----+-----+-----+-----+-----+-----+----------------------
+  Jump Forward HP | j.6HP    | 8  | 9   | 15  | +24 | +17 | [M] | Overhead,Air Finisher
+  Air Throw       | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------

@@ -49,5 +49,8 @@
     "sp_tempest": {
       "name": "Magnetic Tempest"
     }
+  },
+  "command_names": {
+    "j.2LK": "Jump Down LK"
   }
 }

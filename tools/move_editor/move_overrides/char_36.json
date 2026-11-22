@@ -7,5 +7,8 @@
     "He floats: his dash is a float forward for as long as the stick is held, and his back dash a float back.",
     "Heavy kick held down in a high jump is a stomp that bounces off; his throw works only standing, with a strong button."
   ],
-  "moves": {}
+  "moves": {},
+  "command_names": {
+    "j.2HK": "Jump Down HK (high)"
+  }
 }

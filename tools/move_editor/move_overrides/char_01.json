@@ -8,8 +8,8 @@
     "Stand HK hits a second time on the animation's mark; Stand LP with the stick back steps forward, shakes the screen and turns him round."
   ],
   "command_names": {
-    "4+LP": "Back Light Punch (step)",
-    "j.2LP": "Jump LP, stick down (dive to the floor)",
+    "4+LP": "Back LP (step)",
+    "j.2LP": "Jump Down LP (dive)",
     "j.8MP": "Jump MP, stick up",
     "j.6HP": "Jump HP, stick forward",
     "j.2HP": "Jump HP, stick down",

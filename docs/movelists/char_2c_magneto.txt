@@ -42,9 +42,9 @@ Normals
 
 Command Normals
 ---------------
-  Move                     | Input | St | Act | Rec | Hit | Blk | Src | Properties
-  -------------------------+-------+----+-----+-----+-----+-----+-----+-----------
-  Air light kick with down | j.2LK | 3  | 11  | 9   | -   | -   | [C] | Overhead
+  Move         | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------+-------+----+-----+-----+-----+-----+-----+-----------
+  Jump Down LK | j.2LK | 3  | 11  | 9   | -   | -   | [C] | Overhead
 
 Specials
 --------

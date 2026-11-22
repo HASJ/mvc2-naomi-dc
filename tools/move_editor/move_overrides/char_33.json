@@ -10,7 +10,7 @@
   "command_names": {
     "j.8HP": "Jump HP (stick up)",
     "j.2HP": "Jump HP (stick down)",
-    "j.2HK": "Dive Kick (jump HK, stick down)",
+    "j.2HK": "Dive Kick",
     "j.8HK": "Jump HK (stick up)"
   },
   "throw_names": {

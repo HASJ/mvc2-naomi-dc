@@ -11,6 +11,7 @@
     "alpha": { "notes": "Shoryuken as the partner hits several times" },
     "beta": { "notes": "One Hadouken, no second fireball while it is out" }
   },
+  "command_names": { "j.8MK": "Jump Up MK" },
   "command_normals": [
     {
       "name": "Collarbone Breaker",
@@ -19,7 +20,7 @@
       "atck_no": "0x12"
     },
     {
-      "name": "Forward Heavy Kick (Jumping Kick)",
+      "name": "Jumping Kick",
       "command": "6+HK",
       "state": "20:1",
       "atck_no": "0x14"
