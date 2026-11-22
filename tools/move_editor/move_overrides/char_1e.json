@@ -26,7 +26,7 @@
   },
   "moves": {
     "sp_ashura": {
-      "name": "Ashura Senkuu (forward)",
+      "name": "Ashura Senkuu F",
       "versions_display": [
         "LP",
         "LK"
@@ -51,7 +51,7 @@
       }
     },
     "sp_ashura_b": {
-      "name": "Ashura Senkuu (back)",
+      "name": "Ashura Senkuu B",
       "versions_display": [
         "LP",
         "LK"

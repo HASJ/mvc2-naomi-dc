@@ -23710,7 +23710,7 @@
     "char": "1e",
     "name": "Akuma",
     "move_id": "sp_ashura:LP",
-    "move": "Ashura Senkuu (forward) (PP)",
+    "move": "Ashura Senkuu F (PP)",
     "input": "623+PP",
     "status": "OK",
     "computed": {
@@ -23745,7 +23745,7 @@
     "char": "1e",
     "name": "Akuma",
     "move_id": "sp_ashura:LK",
-    "move": "Ashura Senkuu (forward) (KK)",
+    "move": "Ashura Senkuu F (KK)",
     "input": "623+KK",
     "status": "OK",
     "computed": {
@@ -23780,7 +23780,7 @@
     "char": "1e",
     "name": "Akuma",
     "move_id": "sp_ashura_b:LP",
-    "move": "Ashura Senkuu (back) (PP)",
+    "move": "Ashura Senkuu B (PP)",
     "input": "421+PP",
     "status": "OK",
     "computed": {
@@ -23811,7 +23811,7 @@
     "char": "1e",
     "name": "Akuma",
     "move_id": "sp_ashura_b:LK",
-    "move": "Ashura Senkuu (back) (KK)",
+    "move": "Ashura Senkuu B (KK)",
     "input": "421+KK",
     "status": "OK",
     "computed": {

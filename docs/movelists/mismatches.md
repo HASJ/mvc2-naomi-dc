@@ -11266,7 +11266,7 @@ Input `air 236+HP`, status OK.
 
 Harness note: st_from_hit
 
-## Akuma (1e): Ashura Senkuu (forward) (PP) `sp_ashura:LP`
+## Akuma (1e): Ashura Senkuu F (PP) `sp_ashura:LP`
 
 Input `623+PP`, status OK.
 
@@ -11287,7 +11287,7 @@ Harness note: non_attack
 - code timer: `ashura_end:1867 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
 - code timer: `ashura_end:1869 cancel_timer {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
 
-## Akuma (1e): Ashura Senkuu (forward) (KK) `sp_ashura:LK`
+## Akuma (1e): Ashura Senkuu F (KK) `sp_ashura:LK`
 
 Input `623+KK`, status OK.
 
@@ -11308,7 +11308,7 @@ Harness note: non_attack
 - code timer: `ashura_end:1867 cancel_timer {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
 - code timer: `ashura_end:1869 cancel_timer {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
 
-## Akuma (1e): Ashura Senkuu (back) (PP) `sp_ashura_b:LP`
+## Akuma (1e): Ashura Senkuu B (PP) `sp_ashura_b:LP`
 
 Input `421+PP`, status OK.
 
@@ -11325,7 +11325,7 @@ Harness note: non_attack
 - code timer: `ashura_ef_set:1788 timer0 {'LP': 2, 'LK': 2, 'HP': 2, 'HK': 2}`
 - code timer: `ashura_b_init:1901 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}`
 
-## Akuma (1e): Ashura Senkuu (back) (KK) `sp_ashura_b:LK`
+## Akuma (1e): Ashura Senkuu B (KK) `sp_ashura_b:LK`
 
 Input `421+KK`, status OK.
 

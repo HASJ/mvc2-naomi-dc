@@ -65,10 +65,10 @@ Specials
   Tatsumaki Zankuukyaku in the air (HK) | air 214+HK | 7  | 27(9)  | 7   | +15    | +8  | [M] |
   Zankuu Hadouken (LP)                  | air 236+LP | 9  | 1      | 31  | -2     | -9  | [M] | Air Finisher,Ground Bounce,Projectile
   Zankuu Hadouken (HP)                  | air 236+HP | 9  | 1      | 33  | -4     | -11 | [M] | Air Finisher,Ground Bounce,Projectile
-  Ashura Senkuu (forward) (PP)          | 623+PP     | -  | -      | 68  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (forward) (KK)          | 623+KK     | -  | -      | 61  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (back) (PP)             | 421+PP     | -  | -      | 40  | -      | -   | [M] | Invuln:1-56F
-  Ashura Senkuu (back) (KK)             | 421+KK     | -  | -      | 42  | -      | -   | [M] | Invuln:1-56F
+  Ashura Senkuu F (PP)                  | 623+PP     | -  | -      | 68  | -      | -   | [M] | Invuln:1-56F
+  Ashura Senkuu F (KK)                  | 623+KK     | -  | -      | 61  | -      | -   | [M] | Invuln:1-56F
+  Ashura Senkuu B (PP)                  | 421+PP     | -  | -      | 40  | -      | -   | [M] | Invuln:1-56F
+  Ashura Senkuu B (KK)                  | 421+KK     | -  | -      | 42  | -      | -   | [M] | Invuln:1-56F
   Tenma Kuujinkyaku (LK)                | air 236+LK | 13 | 11     | 12  | Launch | +0  | [M] |
   Tenma Kuujinkyaku (HK)                | air 236+HK | 17 | 11     | 4   | +12    | +11 | [M] |
 
