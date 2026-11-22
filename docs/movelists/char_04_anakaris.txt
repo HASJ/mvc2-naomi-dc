@@ -45,15 +45,15 @@ Command Normals
   Move               | Input   | St | Act | Rec | Hit | Blk | Src | Properties
   -------------------+---------+----+-----+-----+-----+-----+-----+----------------------
   Back LK (overhead) | 4+LK    | 23 | 9   | 12  | -2  | -7  | [M] | Overhead
-  Jump Diagonal Kick | j.1/3LK | 13 | 16  | -   | -   | -   | [C] | Overhead
+  Jump Diagonal Kick | j.1/3LK | 13 | 13  | 0   | +1  | -4  | [M] | Overhead
   Jump Diagonal Kick | j.1/3MK | 13 | 16  | -   | -   | -   | [C] | Overhead
-  Jump Diagonal Kick | j.1/3HK | 13 | 16  | -   | -   | -   | [C] | Overhead
-  Jump Down Kick     | j.2LK   | 9  | 16  | -   | -   | -   | [C] | Overhead
+  Jump Diagonal Kick | j.1/3HK | 13 | 13  | 0   | +1  | -4  | [M] | Overhead
+  Jump Down Kick     | j.2LK   | 9  | 11  | 0   | -2  | -7  | [M] | Overhead
   Jump Down Kick     | j.2MK   | 9  | 16  | -   | -   | -   | [C] | Overhead
-  Jump Down Kick     | j.2HK   | 9  | 16  | -   | -   | -   | [C] | Overhead
-  Jump Forward Kick  | j.6LK   | 13 | 12  | -   | -   | -   | [C] | Overhead,Air Finisher
+  Jump Down Kick     | j.2HK   | 9  | 11  | 0   | -2  | -7  | [M] | Overhead
+  Jump Forward Kick  | j.6LK   | 13 | 12  | 16  | +2  | -3  | [M] | Overhead,Air Finisher
   Jump Forward Kick  | j.6MK   | 13 | 12  | -   | -   | -   | [C] | Overhead,Air Finisher
-  Jump Forward Kick  | j.6HK   | 13 | 12  | -   | -   | -   | [C] | Overhead,Air Finisher
+  Jump Forward Kick  | j.6HK   | 13 | 12  | 16  | +2  | -3  | [M] | Overhead,Air Finisher
 
 Specials
 --------
@@ -78,15 +78,3 @@ Hypers
   Coffin Fall         | 22+PP             | -  | -      | 332 | -      | -   | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Jump Diagonal Kick: recovery continues in a later state, so it is not listed
-  * Jump Diagonal Kick: recovery continues in a later state, so it is not listed
-  * Jump Diagonal Kick: recovery continues in a later state, so it is not listed
-  * Jump Down Kick: recovery continues in a later state, so it is not listed
-  * Jump Down Kick: recovery continues in a later state, so it is not listed
-  * Jump Down Kick: recovery continues in a later state, so it is not listed
-  * Jump Forward Kick: recovery continues in a later state, so it is not listed
-  * Jump Forward Kick: recovery continues in a later state, so it is not listed
-  * Jump Forward Kick: recovery continues in a later state, so it is not listed

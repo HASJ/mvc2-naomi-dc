@@ -9,7 +9,7 @@ computed from `PLXX_DAT.BIN`.
 | 01 | [Zangief](char_01_zangief.txt) | full | 39 | 29 | 0 |
 | 02 | [Guile](char_02_guile.txt) | full | 37 | 36 | 0 |
 | 03 | [Morrigan](char_03_morrigan.txt) | full | 30 | 30 | 0 |
-| 04 | [Anakaris](char_04_anakaris.txt) | full | 40 | 28 | 9 |
+| 04 | [Anakaris](char_04_anakaris.txt) | full | 40 | 34 | 3 |
 | 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 54 | 52 | 1 |
 | 06 | [Cyclops](char_06_cyclops.txt) | full | 35 | 30 | 0 |
 | 07 | [Wolverine](char_07_wolverine.txt) | full | 30 | 30 | 0 |
@@ -39,7 +39,7 @@ computed from `PLXX_DAT.BIN`.
 | 1f | [B.B. Hood](char_1f_b_b_hood.txt) | full | 35 | 33 | 0 |
 | 20 | [Felicia](char_20_felicia.txt) | full | 32 | 31 | 0 |
 | 21 | [Charlie](char_21_charlie.txt) | full | 31 | 30 | 0 |
-| 22 | [Sakura](char_22_sakura.txt) | full | 48 | 43 | 5 |
+| 22 | [Sakura](char_22_sakura.txt) | full | 48 | 44 | 4 |
 | 23 | [Dan](char_23_dan.txt) | full | 37 | 36 | 0 |
 | 24 | [Cammy](char_24_cammy.txt) | full | 37 | 36 | 0 |
 | 25 | [Dhalsim](char_25_dhalsim.txt) | full | 34 | 32 | 0 |
@@ -49,7 +49,7 @@ computed from `PLXX_DAT.BIN`.
 | 29 | [Juggernaut](char_29_juggernaut.txt) | full | 28 | 27 | 0 |
 | 2a | [Storm](char_2a_storm.txt) | full | 29 | 29 | 0 |
 | 2b | [Sabretooth](char_2b_sabretooth.txt) | full | 26 | 26 | 0 |
-| 2c | [Magneto](char_2c_magneto.txt) | full | 28 | 26 | 1 |
+| 2c | [Magneto](char_2c_magneto.txt) | full | 28 | 27 | 0 |
 | 2d | [Shuma-Gorath](char_2d_shuma_gorath.txt) | full | 27 | 27 | 0 |
 | 2e | [War Machine](char_2e_war_machine.txt) | full | 33 | 27 | 0 |
 | 2f | [Silver Samurai](char_2f_silver_samurai.txt) | full | 26 | 25 | 1 |
@@ -59,7 +59,7 @@ computed from `PLXX_DAT.BIN`.
 | 33 | [Iron Man](char_33_iron_man.txt) | full | 30 | 24 | 0 |
 | 34 | [Sentinel](char_34_sentinel.txt) | full | 25 | 23 | 0 |
 | 35 | [Blackheart](char_35_blackheart.txt) | full | 24 | 19 | 0 |
-| 36 | [Thanos](char_36_thanos.txt) | full | 28 | 26 | 2 |
+| 36 | [Thanos](char_36_thanos.txt) | full | 28 | 27 | 1 |
 | 37 | [Jin](char_37_jin.txt) | full | 28 | 27 | 0 |
 | 38 | [Captain Commando](char_38_captain_commando.txt) | full | 27 | 27 | 0 |
 | 39 | [Wolverine (Bone)](char_39_wolverine_bone.txt) | full | 31 | 29 | 2 |

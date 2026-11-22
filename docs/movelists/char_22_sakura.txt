@@ -44,7 +44,7 @@ Command Normals
 ---------------
   Move                  | Input | St | Act | Rec | Hit | Blk | Src | Properties
   ----------------------+-------+----+-----+-----+-----+-----+-----+-----------
-  Forward + HK standing | 6+HK  | 29 | 6   | 19  | -7  | -11 | [C] | Overhead
+  Forward + HK standing | 6+HK  | 29 | 6   | 19  | -3  | -8  | [M] | Overhead
 
 Specials
 --------

@@ -160,6 +160,12 @@ RES	04	norm_jlk	SKIP	-	-	-	-	-	-
 RES	04	norm_jmk	SKIP	-	-	-	-	-	-	
 RES	04	norm_jhk	SKIP	-	-	-	-	-	-	
 RES	04	cmd_4_lk	OK	23	9	9	12	-2	-7	
+RES	04	cmd_j_1_3lk	OK	13	13	13	0	+1	-4	
+RES	04	cmd_j_1_3hk	OK	13	13	13	0	+1	-4	
+RES	04	cmd_j_2lk	OK	9	11	11	0	-2	-7	
+RES	04	cmd_j_2hk	OK	9	11	11	0	-2	-7	
+RES	04	cmd_j_6lk	OK	13	12	12	16	+2	-3	
+RES	04	cmd_j_6hk	OK	13	12	12	16	+2	-3	
 RES	04	sp_coffin:L	OK	-	-	-	71	-	-	non_attack
 RES	04	sp_coffin:H	OK	-	-	-	71	-	-	non_attack
 RES	04	sp_judgement:LK	OK	-	-	-	59	-	-	non_attack
@@ -1093,6 +1099,7 @@ RES	22	norm_jhp	OK	11	5	5	18	+16	+11
 RES	22	norm_jlk	OK	5	8	8	10	-6	-7	
 RES	22	norm_jmk	OK	6	4	4	7	+1	+0	chain
 RES	22	norm_jhk	OK	9	12	12	20	+11	+6	
+RES	22	cmd_6_hk	OK	29	6	6	19	-3	-8	
 RES	22	sp_shunpu:LK	OK	22	8	8	16	Launch	-6	
 RES	22	sp_shunpu:HK	OK	16	39	12	16	Launch	-1	
 RES	22	sp_jshunpu:LK	OK	8	15	6	9	+16	+9	
@@ -1426,6 +1433,7 @@ RES	2c	norm_jhp	OK	9	13	13	8	+17	+12
 RES	2c	norm_jlk	OK	3	10	10	11	+9	+8	
 RES	2c	norm_jmk	OK	7	6	6	10	+18	+13	chain
 RES	2c	norm_jhk	OK	7	6	6	15	+11	+6	
+RES	2c	cmd_j_2lk	OK	3	11	11	9	+10	+9	
 RES	2c	sp_disrupt:LP	OK	5	1	1	44	Launch	-13	st_from_hit
 RES	2c	sp_disrupt:HP	OK	12	1	1	50	Launch	-19	st_from_hit
 RES	2c	sp_grav:*	OK	25	1	1	45	Launch	-26	
@@ -1697,6 +1705,7 @@ RES	36	norm_jhp	OK	15	8	8	17	+24	+17
 RES	36	norm_jlk	OK	5	8	8	9	-5	-6	
 RES	36	norm_jmk	OK	5	4	4	12	-4	-5	chain
 RES	36	norm_jhk	OK	10	6	6	22	-3	-10	
+RES	36	cmd_4_hk	OK	9	6	6	23	-4	-	unblocked
 RES	36	sp_titan:LP	OK	-	-	-	69	-	-	non_attack
 RES	36	sp_titan:HP	OK	-	-	-	80	-	-	non_attack
 RES	36	sp_sphere:LK	OK	20	1	1	29	+72	-1	st_from_hit

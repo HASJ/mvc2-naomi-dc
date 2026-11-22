@@ -26,7 +26,7 @@ MOVE	NORM	Jump HP	j.HP	15	8	17	+24	+17	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	9	-5	-6	M	Overhead
 MOVE	NORM	Jump MK	j.MK	5	4	12	-4	-5	M	Overhead
 MOVE	NORM	Jump HK	j.HK	10	6	22	-3	-10	M	Overhead,AirFin
-MOVE	CMD	Back + standing HK	4+HK	9	6	23	-5	-11	C	
+MOVE	CMD	Back + standing HK	4+HK	9	6	23	-4	-11	M	
 MOVE	CMD	Jump Down HK (high)	j.2HK	11	40	-	-	-	C	Overhead,AirFin
 MOVE	SPEC	Titan Crush (LP)	236+LP	-	-	69	-	-	M	
 MOVE	SPEC	Titan Crush (HP)	236+HP	-	-	80	-	-	M	

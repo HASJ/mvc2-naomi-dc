@@ -44,7 +44,7 @@ Command Normals
 ---------------
   Move         | Input | St | Act | Rec | Hit | Blk | Src | Properties
   -------------+-------+----+-----+-----+-----+-----+-----+-----------
-  Jump Down LK | j.2LK | 3  | 11  | 9   | -   | -   | [C] | Overhead
+  Jump Down LK | j.2LK | 3  | 11  | 9   | +10 | +9  | [M] | Overhead
 
 Specials
 --------

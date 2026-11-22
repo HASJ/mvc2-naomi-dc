@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1547 move(s) where the in-game measurement differs from the computed frame data.
+1556 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -1787,6 +1787,78 @@ Input `4+LK`, status OK.
 | rec | 12 | 12 |  |
 | hit | -3 | -2 | +1 |
 | blk | -7 | -7 |  |
+
+## Anakaris (04): Jump Diagonal Kick `cmd_j_1_3lk`
+
+Input `j.1/3LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 13 | 13 |  |
+| act | 16 | 13 | -3 |
+| rec | - | 0 |  |
+| hit | - | +1 |  |
+| blk | - | -4 |  |
+
+## Anakaris (04): Jump Diagonal Kick `cmd_j_1_3hk`
+
+Input `j.1/3HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 13 | 13 |  |
+| act | 16 | 13 | -3 |
+| rec | - | 0 |  |
+| hit | - | +1 |  |
+| blk | - | -4 |  |
+
+## Anakaris (04): Jump Down Kick `cmd_j_2lk`
+
+Input `j.2LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | 9 |  |
+| act | 16 | 11 | -5 |
+| rec | - | 0 |  |
+| hit | - | -2 |  |
+| blk | - | -7 |  |
+
+## Anakaris (04): Jump Down Kick `cmd_j_2hk`
+
+Input `j.2HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | 9 |  |
+| act | 16 | 11 | -5 |
+| rec | - | 0 |  |
+| hit | - | -2 |  |
+| blk | - | -7 |  |
+
+## Anakaris (04): Jump Forward Kick `cmd_j_6lk`
+
+Input `j.6LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 13 | 13 |  |
+| act | 12 | 12 |  |
+| rec | - | 16 |  |
+| hit | - | +2 |  |
+| blk | - | -3 |  |
+
+## Anakaris (04): Jump Forward Kick `cmd_j_6hk`
+
+Input `j.6HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 13 | 13 |  |
+| act | 12 | 12 |  |
+| rec | - | 16 |  |
+| hit | - | +2 |  |
+| blk | - | -3 |  |
 
 ## Anakaris (04): Coffin Dance (L) `sp_coffin:L`
 
@@ -12908,6 +12980,18 @@ Input `j.HK`, status OK.
 | hit | - | +11 |  |
 | blk | - | +6 |  |
 
+## Sakura (22): Forward + HK standing `cmd_6_hk`
+
+Input `6+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 29 | 29 |  |
+| act | 6 | 6 |  |
+| rec | 19 | 19 |  |
+| hit | -7 | -3 | +4 |
+| blk | -11 | -8 | +3 |
+
 ## Sakura (22): Shunpukyaku (LK) `sp_shunpu:LK`
 
 Input `214+LK`, status OK.
@@ -16981,6 +17065,18 @@ Input `j.HK`, status OK.
 | hit | - | +11 |  |
 | blk | - | +6 |  |
 
+## Magneto (2c): Jump Down LK `cmd_j_2lk`
+
+Input `j.2LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 3 | 3 |  |
+| act | 11 | 11 |  |
+| rec | 9 | 9 |  |
+| hit | - | +10 |  |
+| blk | - | +9 |  |
+
 ## Magneto (2c): EM Disruptor (LP) `sp_disrupt:LP`
 
 Input `41236+LP`, status OK.
@@ -20085,6 +20181,20 @@ Input `j.HK`, status OK.
 | rec | 22 | 22 |  |
 | hit | - | -3 |  |
 | blk | - | -10 |  |
+
+## Thanos (36): Back + standing HK `cmd_4_hk`
+
+Input `4+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | 9 |  |
+| act | 6 | 6 |  |
+| rec | 23 | 23 |  |
+| hit | -5 | -4 | +1 |
+| blk | -11 | -11 |  |
+
+Harness note: unblocked
 
 ## Thanos (36): Titan Crush (LP) `sp_titan:LP`
 

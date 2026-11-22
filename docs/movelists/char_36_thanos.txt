@@ -44,7 +44,7 @@ Command Normals
 ---------------
   Move                | Input | St | Act | Rec | Hit | Blk | Src | Properties
   --------------------+-------+----+-----+-----+-----+-----+-----+----------------------
-  Back + standing HK  | 4+HK  | 9  | 6   | 23  | -5  | -11 | [C] |
+  Back + standing HK  | 4+HK  | 9  | 6   | 23  | -4  | -11 | [M] |
   Jump Down HK (high) | j.2HK | 11 | 40  | -   | -   | -   | [C] | Overhead,Air Finisher
 
 Specials

@@ -3951,6 +3951,184 @@
   {
     "char": "04",
     "name": "Anakaris",
+    "move_id": "cmd_j_1_3lk",
+    "move": "Jump Diagonal Kick",
+    "input": "j.1/3LK",
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "16",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "13",
+      "rec": "0",
+      "hit": "+1",
+      "blk": "-4"
+    },
+    "deltas": {
+      "act": -3,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "cmd_j_1_3hk",
+    "move": "Jump Diagonal Kick",
+    "input": "j.1/3HK",
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "16",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "13",
+      "rec": "0",
+      "hit": "+1",
+      "blk": "-4"
+    },
+    "deltas": {
+      "act": -3,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "cmd_j_2lk",
+    "move": "Jump Down Kick",
+    "input": "j.2LK",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "16",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "11",
+      "rec": "0",
+      "hit": "-2",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": -5,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "cmd_j_2hk",
+    "move": "Jump Down Kick",
+    "input": "j.2HK",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "16",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "11",
+      "rec": "0",
+      "hit": "-2",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": -5,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "cmd_j_6lk",
+    "move": "Jump Forward Kick",
+    "input": "j.6LK",
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "12",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "12",
+      "rec": "16",
+      "hit": "+2",
+      "blk": "-3"
+    },
+    "deltas": {
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "cmd_j_6hk",
+    "move": "Jump Forward Kick",
+    "input": "j.6HK",
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "12",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "12",
+      "rec": "16",
+      "hit": "+2",
+      "blk": "-3"
+    },
+    "deltas": {
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
     "move_id": "sp_coffin:L",
     "move": "Coffin Dance (L)",
     "input": "22+any",
@@ -27151,6 +27329,34 @@
   {
     "char": "22",
     "name": "Sakura",
+    "move_id": "cmd_6_hk",
+    "move": "Forward + HK standing",
+    "input": "6+HK",
+    "status": "OK",
+    "computed": {
+      "st": "29",
+      "act": "6",
+      "rec": "19",
+      "hit": "-7",
+      "blk": "-11"
+    },
+    "measured": {
+      "st": "29",
+      "act": "6",
+      "rec": "19",
+      "hit": "-3",
+      "blk": "-8"
+    },
+    "deltas": {
+      "hit": 4,
+      "blk": 3
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
     "move_id": "sp_shunpu:LK",
     "move": "Shunpukyaku (LK)",
     "input": "214+LK",
@@ -35969,6 +36175,34 @@
   {
     "char": "2c",
     "name": "Magneto",
+    "move_id": "cmd_j_2lk",
+    "move": "Jump Down LK",
+    "input": "j.2LK",
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "11",
+      "rec": "9",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "3",
+      "act": "11",
+      "rec": "9",
+      "hit": "+10",
+      "blk": "+9"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2c",
+    "name": "Magneto",
     "move_id": "sp_disrupt:LP",
     "move": "EM Disruptor (LP)",
     "input": "41236+LP",
@@ -42606,6 +42840,33 @@
       "blk": null
     },
     "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "36",
+    "name": "Thanos",
+    "move_id": "cmd_4_hk",
+    "move": "Back + standing HK",
+    "input": "4+HK",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "6",
+      "rec": "23",
+      "hit": "-5",
+      "blk": "-11"
+    },
+    "measured": {
+      "st": "9",
+      "act": "6",
+      "rec": "23",
+      "hit": "-4",
+      "blk": "-11"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "unblocked",
     "code_timers": []
   },
   {
