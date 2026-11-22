@@ -38,6 +38,14 @@ OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog alre
     "normals_extra": {"2HK": {"properties": ["Sweep"]}},
     "moves": {"sp_x": {"properties": [...], "versions_display": ["LP", "HP"],
                         "measure": {"LP": {"input": "236+LP", "distance": "close"}}}}
+    "forms": {"var": "obj_flag", "default": "normal",  (a character with forms, see `move_catalog.parse_forms`)
+              "forms": {"normal": {"value": 0, "name": "Sakura"},
+                        "dark": {"value": 1, "name": "Dark Sakura", "short": "Dark", "enter": "421+LK", "enter_setup": "gauge:3"}}}
+
+Forms: a move that differs by form is listed once per form, `key@form` for a form that is not the default
+(`sp_hadou@dark:LP`). A non-default form's row is named `Hadouken (LP) (Dark)` when the default form has a move of the
+same name, and its measure setup ends with `form:dark` (the harness first puts the fighter in that form). Inside a
+section the rows are in the order shared, default form, other forms.
 """
 
 from __future__ import annotations
@@ -119,6 +127,7 @@ class Row:
     states: List[Tuple[int, int, bool]] = field(default_factory=list)  # (group, anim, played by an effect object)
     atck_no: Optional[int] = None  # the hit row the damage and advantage come from
     unused: bool = False  # the override file marks the move "skip": the game never starts it
+    form: Optional[str] = None  # the character's form (`mc.FormsCfg.forms` id) the move is for; None: the same in every form
     recipe: Dict[str, object] = field(default_factory=dict)  # kind, air, extra props, defence flags, ... (see `refill`)
 
     def values(self) -> Dict[str, str]:
@@ -565,9 +574,21 @@ def build_moves(
     defence = defence or {}
     move_over = over.get("moves") or {}
     used_ids: Dict[str, int] = {}
+    forms = cat.forms
+    forms_of_name: Dict[str, set] = {}  # a move's name -> the forms it has an entry in
+    for m in cat.moves:
+        if m.form:
+            forms_of_name.setdefault(m.name, set()).add(m.form)
     for m in cat.moves:
         if m.kind not in ("Special", "Hyper") or not m.command or m.key.startswith("__"):
             continue
+        # a form other than the default one is named after its short name when the default form has a move of that name
+        tag = ""
+        entered = ""  # the form the harness must put the fighter in
+        if m.form and forms is not None and m.form != forms.default:
+            entered = m.form
+            if len(forms_of_name.get(m.name, ())) > 1:
+                tag = f" ({forms.forms[m.form].short})"
         hyper = m.kind == "Hyper"
         mo = move_over.get(m.key) or {}
         air = m.command.startswith("air ")
@@ -579,8 +600,9 @@ def build_moves(
             display, meas_in = input_for(m.command, vkey, hyper)
             if m.alt_commands:
                 display = input_for(combine_inputs(m.command, m.alt_commands), vkey, hyper)[0]
-            name = m.name if vkey == "*" else f"{m.name} ({vkey})"
+            name = (m.name if vkey == "*" else f"{m.name} ({vkey})") + tag
             row = Row("HYPER" if hyper else "SPEC", clean(name), display)
+            row.form = m.form
             sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey)]
             fill_timing(row, data, sts, m.primary_hit(vkey), air, ref_damage, bounce_rules, extra_props)
             ov = meas_over.get(vkey) or meas_over.get("*") or {}
@@ -614,6 +636,7 @@ def build_moves(
                 "non_attack_ov": bool(mo.get("non_attack") or ov.get("non_attack")),
                 "dur": label,
                 "defence": list(flags),
+                "form": m.form,
             }
             for flag in flags:
                 prop = code_defence_prop(flag, row.props)
@@ -632,6 +655,8 @@ def build_moves(
                 row.setup = "skip"
                 row.guard = "none"
                 row._forced = False  # type: ignore[attr-defined]
+            if entered and row.setup != "skip":
+                row.setup += f",form:{entered}"
             row._sig = (tuple(sts), m.primary_hit(vkey))  # type: ignore[attr-defined]
             return row
 
@@ -663,7 +688,9 @@ def build_moves(
                 r.guard = "none"
             rows.append(r)
         if mo.get("followups") and chosen:
-            rows += build_followups(data, chosen[-1], mo["followups"], ref_damage, bounce_rules)
+            for fr in build_followups(data, chosen[-1], mo["followups"], ref_damage, bounce_rules):
+                fr.form = m.form
+                rows.append(fr)
     return rows
 
 
@@ -738,7 +765,7 @@ def build_assists(
         if a.offset is not None:
             props.append(f"Pos:{a.offset:+d}")
         sp = defs.values.get(a.macro)
-        move = next((m for m in cat.moves if sp in m.sp_types), None)
+        move = cat.move_for_sp(sp)
         if move is not None:
             vkey = _assist_version(move, a.level)
             atck_no = move.primary_hit(vkey)
@@ -828,7 +855,9 @@ def build_page(
             if "depends on" in n or "recovery continues" in n:
                 page.notes.append(n)
         r.notes = [n for n in r.notes]
-    page.rows.sort(key=lambda r: SECTIONS.index(r.sec))
+    form_order = {fid: i + 1 for i, fid in enumerate(cat.forms.forms)} if cat.forms else {}
+    # inside a section: the moves every form shares, then each form's own (the form order of the overrides file)
+    page.rows.sort(key=lambda r: (SECTIONS.index(r.sec), form_order.get(r.form or "", 0)))
     for n in over.get("notes", []):
         page.notes.append(clean(n))
     return page

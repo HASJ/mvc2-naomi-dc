@@ -26903,11 +26903,11 @@
     "name": "Sakura",
     "move_id": "sp_shouou:LP",
     "move": "Shououken (LP)",
-    "input": "236/623+LP",
+    "input": "236+LP",
     "status": "OK",
     "computed": {
-      "st": "-",
-      "act": "-",
+      "st": "5",
+      "act": "24",
       "rec": "-",
       "hit": "-",
       "blk": "-"
@@ -26920,11 +26920,14 @@
       "blk": "-"
     },
     "deltas": {
+      "st": null,
+      "act": null,
       "rec": null
     },
     "note": "non_attack",
     "code_timers": [
-      "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}"
+      "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}",
+      "shouou_init:1435 timer0 {'LP': 16, 'HP': 40}"
     ]
   },
   {
@@ -26932,11 +26935,11 @@
     "name": "Sakura",
     "move_id": "sp_shouou:HP",
     "move": "Shououken (HP)",
-    "input": "236/623+HP",
+    "input": "236+HP",
     "status": "OK",
     "computed": {
-      "st": "-",
-      "act": "-",
+      "st": "9",
+      "act": "24",
       "rec": "-",
       "hit": "-",
       "blk": "-"
@@ -26949,11 +26952,14 @@
       "blk": "-"
     },
     "deltas": {
+      "st": null,
+      "act": null,
       "rec": null
     },
     "note": "non_attack",
     "code_timers": [
-      "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}"
+      "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}",
+      "shouou_init:1435 timer0 {'LP': 16, 'HP': 40}"
     ]
   },
   {
@@ -27018,29 +27024,30 @@
     "name": "Sakura",
     "move_id": "sp_hadou:LP",
     "move": "Hadouken (LP)",
-    "input": "214/236+LP",
+    "input": "214+LP",
     "status": "OK",
     "computed": {
       "st": "1",
       "act": "-",
-      "rec": "-",
+      "rec": "28",
       "hit": "Launch",
-      "blk": "-"
+      "blk": "-11"
     },
     "measured": {
       "st": "9",
       "act": "1",
       "rec": "53",
       "hit": "Launch",
-      "blk": "-"
+      "blk": "-11"
     },
     "deltas": {
       "st": 8,
       "act": null,
-      "rec": null
+      "rec": 25
     },
     "note": "unblocked",
     "code_timers": [
+      "hadou_init:1806 timer0 {'LP': 50, 'HP': 60}",
       "hadou_shot:1824 cancel_timer {'LP': 16, 'HP': 16}"
     ]
   },
@@ -27049,29 +27056,30 @@
     "name": "Sakura",
     "move_id": "sp_hadou:HP",
     "move": "Hadouken (HP)",
-    "input": "214/236+HP",
+    "input": "214+HP",
     "status": "OK",
     "computed": {
       "st": "1",
       "act": "-",
-      "rec": "-",
+      "rec": "34",
       "hit": "Launch",
-      "blk": "-"
+      "blk": "-17"
     },
     "measured": {
       "st": "9",
       "act": "1",
       "rec": "69",
       "hit": "Launch",
-      "blk": "-"
+      "blk": "-17"
     },
     "deltas": {
       "st": 8,
       "act": null,
-      "rec": null
+      "rec": 35
     },
     "note": "unblocked",
     "code_timers": [
+      "hadou_init:1806 timer0 {'LP': 50, 'HP': 60}",
       "hadou_shot:1824 cancel_timer {'LP': 16, 'HP': 16}"
     ]
   },
@@ -27080,7 +27088,7 @@
     "name": "Sakura",
     "move_id": "sp_jhadou:LP",
     "move": "Hadouken in the air (LP)",
-    "input": "214/236+LP",
+    "input": "214+LP",
     "status": "OK",
     "computed": {
       "st": "1",
@@ -27102,14 +27110,16 @@
       "rec": 32
     },
     "note": "unblocked",
-    "code_timers": []
+    "code_timers": [
+      "jhadou_init:1869 timer0 {'LP': 40, 'HP': 54}"
+    ]
   },
   {
     "char": "22",
     "name": "Sakura",
     "move_id": "sp_jhadou:HP",
     "move": "Hadouken in the air (HP)",
-    "input": "214/236+HP",
+    "input": "214+HP",
     "status": "OK",
     "computed": {
       "st": "1",
@@ -27132,7 +27142,9 @@
       "hit": null
     },
     "note": "unblocked",
-    "code_timers": []
+    "code_timers": [
+      "jhadou_init:1869 timer0 {'LP': 40, 'HP': 54}"
+    ]
   },
   {
     "char": "22",
@@ -27163,7 +27175,9 @@
       "blk": -18
     },
     "note": "",
-    "code_timers": []
+    "code_timers": [
+      "jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}"
+    ]
   },
   {
     "char": "22",
@@ -27194,35 +27208,40 @@
       "blk": -13
     },
     "note": "",
-    "code_timers": []
+    "code_timers": [
+      "jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}"
+    ]
   },
   {
     "char": "22",
     "name": "Sakura",
     "move_id": "sp_jshouou:LP",
     "move": "Shououken in the air (LP)",
-    "input": "236/623+LP",
+    "input": "236+LP",
     "status": "OK",
     "computed": {
-      "st": "-",
-      "act": "-",
+      "st": "9",
+      "act": "12",
       "rec": "-",
-      "hit": "-",
+      "hit": "Launch",
       "blk": "-"
     },
     "measured": {
       "st": "-",
       "act": "-",
       "rec": "47",
-      "hit": "-",
+      "hit": "Launch",
       "blk": "-"
     },
     "deltas": {
+      "st": null,
+      "act": null,
       "rec": null
     },
     "note": "non_attack",
     "code_timers": [
-      "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}"
+      "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}",
+      "jshouou_init:1630 timer0 {'LP': 16, 'HP': 24}"
     ]
   },
   {
@@ -27230,28 +27249,31 @@
     "name": "Sakura",
     "move_id": "sp_jshouou:HP",
     "move": "Shououken in the air (HP)",
-    "input": "236/623+HP",
+    "input": "236+HP",
     "status": "OK",
     "computed": {
-      "st": "-",
-      "act": "-",
+      "st": "21",
+      "act": "12",
       "rec": "-",
-      "hit": "-",
+      "hit": "Launch",
       "blk": "-"
     },
     "measured": {
       "st": "-",
       "act": "-",
       "rec": "151",
-      "hit": "-",
+      "hit": "Launch",
       "blk": "-"
     },
     "deltas": {
+      "st": null,
+      "act": null,
       "rec": null
     },
     "note": "non_attack",
     "code_timers": [
-      "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}"
+      "pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}",
+      "jshouou_init:1630 timer0 {'LP': 16, 'HP': 24}"
     ]
   },
   {
@@ -27383,7 +27405,7 @@
     "name": "Sakura",
     "move_id": "sp_midare:*",
     "move": "Midare Zakura",
-    "input": "236+PP/KK",
+    "input": "236+PP",
     "status": "OK",
     "computed": {
       "st": "27",
@@ -27408,7 +27430,7 @@
     },
     "note": "",
     "code_timers": [
-      "midare_init:2123 timer0 {'L': 30, 'H': 30}"
+      "midare_init:2123 timer0 {'LP': 30, 'HP': 30}"
     ]
   },
   {

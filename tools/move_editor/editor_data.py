@@ -151,6 +151,8 @@ class EditorMove:
     setup: str = ""  # the measure setup recipe of the page
     props: List[str] = field(default_factory=list)  # the page row's properties
     row: Optional[gm.Row] = None  # the page row ([C] values); None for an assist
+    form: Optional[str] = None  # the character's form (`mc.FormsCfg.forms` id: "normal", "dark") it is for; None: every form's
+    form_index: Optional[int] = None  # that form's place in the character's forms = its index in `pl_dat.form_labels(char_id)`
     assist: Optional[AssistLink] = None  # set on an assist entry only
 
     @property
@@ -180,12 +182,12 @@ def _from_row(row: gm.Row) -> EditorMove:
         setup=row.setup,
         props=list(row.props),
         row=row,
+        form=row.form,
     )
 
 
 def _move_for_macro(cat: mc.CharCatalog, defs, macro: str) -> Optional[mc.MoveEntry]:
-    sp = defs.values.get(macro)
-    return next((m for m in cat.moves if sp is not None and sp in m.sp_types), None)
+    return cat.move_for_sp(defs.values.get(macro))
 
 
 def _assist_moves(
@@ -253,6 +255,10 @@ def build_editor_moves(
         overrides=overrides,
     )
     moves = [_from_row(r) for r in page.rows]
+    if catalog.forms is not None:
+        order = list(catalog.forms.forms)
+        for m in moves:
+            m.form_index = order.index(m.form) if m.form in order else None
     moves.sort(key=lambda m: CATEGORIES.index(m.category))  # stable: the page order is kept inside a category
     return moves + _assist_moves(root, char_id, catalog, page.assists)
 

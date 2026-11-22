@@ -7,6 +7,24 @@
     "Ashura Senkuu goes forward with 623+attack and back with 421+attack.",
     "Shun Goku Satsu (LP, LP, 6, LK) is a level 3 throwing hyper."
   ],
+  "forms": {
+    "var": "obj_flag",
+    "default": "normal",
+    "forms": {
+      "normal": {
+        "value": 0,
+        "name": "Sakura",
+        "short": "Sakura"
+      },
+      "dark": {
+        "value": 1,
+        "name": "Dark Sakura",
+        "short": "Dark",
+        "enter": "421+LK",
+        "enter_setup": "gauge:3"
+      }
+    }
+  },
   "moves": {
     "sp_dark": {
       "name": "Dark Sakura (change to and from the dark form)"

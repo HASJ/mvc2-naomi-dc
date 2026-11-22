@@ -22,7 +22,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .constants import ANIM_GROUP_MAP, ANIM_GROUP_SYM_TO_ID, ATCK_NAME_TO_ID, STANDARD_ATCK_NAMES
 from .csrc import (
@@ -37,6 +37,7 @@ from .csrc import (
     parse_tables,
     referenced_functions,
     split_top_level,
+    parse_int_tables,
     strip_comments,
 )
 
@@ -112,6 +113,8 @@ class MoveEntry:
     timers: List[CodeTimer] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     alt_commands: List[str] = field(default_factory=list)  # other inputs of the same shape that start the move
+    form: Optional[str] = None  # the form (`FormsCfg.forms` id) the entry is for; None: the same in every form
+    form_label: str = ""  # that form's name, for lists
 
     def version(self, key: str) -> Optional[Version]:
         return next((v for v in self.versions if v.key == key), None)
@@ -133,7 +136,58 @@ class MoveEntry:
 
     def dropdown_label(self) -> str:
         cmd = f"  [{self.command}]" if self.command else ""
-        return f"{self.kind}: {self.name}{cmd}"
+        who = f"  ({self.form_label})" if self.form and self.form_label else ""
+        return f"{self.kind}: {self.name}{cmd}{who}"
+
+
+@dataclass
+class FormInfo:
+    id: str  # "normal" "dark": what keys (`sp_hadou@dark`), move ids and `MoveEntry.form` use
+    value: int  # what the form variable holds in this form
+    name: str  # "Dark Sakura"
+    short: str  # "Dark": the suffix of a split move's name in the movelist
+    enter: str = ""  # the input that puts the character in this form (empty: it is the form she starts in)
+    enter_setup: str = ""  # the measurement setup that input needs (`gauge:3`)
+
+
+@dataclass
+class FormsCfg:
+    """A character with modes that change what her moves are: Sakura's dark form (`obj_flag`), Zangief's armor, ..."""
+
+    var: str  # the fighter field that holds the form
+    default: str  # the form id she starts in
+    forms: Dict[str, FormInfo]
+
+    def env(self, fid: str) -> Dict[str, int]:
+        return {self.var: self.forms[fid].value}
+
+
+def parse_forms(data: Optional[dict]) -> Optional[FormsCfg]:
+    """The `forms` block of an overrides file:
+
+    `{"var": "obj_flag", "default": "normal", "forms": {"normal": {"value": 0, "name": "Sakura"},
+      "dark": {"value": 1, "name": "Dark Sakura", "short": "Dark", "enter": "421+LK", "enter_setup": "gauge:3"}}}`
+
+    Returns None when there is none, or when it does not describe at least two forms."""
+    block = (data or {}).get("forms")
+    if not isinstance(block, dict):
+        return None
+    var = str(block.get("var") or "")
+    raw = block.get("forms")
+    if not var or not isinstance(raw, dict) or len(raw) < 2:
+        return None
+    forms: Dict[str, FormInfo] = {}
+    for fid, fd in raw.items():
+        if not isinstance(fd, dict) or "value" not in fd:
+            return None
+        name = str(fd.get("name") or fid)
+        forms[str(fid)] = FormInfo(
+            str(fid), int(fd["value"]), name, str(fd.get("short") or name), str(fd.get("enter") or ""), str(fd.get("enter_setup") or "")
+        )
+    default = str(block.get("default") or next(iter(forms)))
+    if default not in forms:
+        return None
+    return FormsCfg(var, default, forms)
 
 
 @dataclass
@@ -143,6 +197,16 @@ class CharCatalog:
     hit_names: Dict[int, str] = field(default_factory=dict)  # atck_no -> def.h symbol
     hit_notes: Dict[int, str] = field(default_factory=dict)  # atck_no -> def.h comment
     overrides_used: bool = False
+    forms: Optional["FormsCfg"] = None  # the character's forms (the override file's `forms` block), if it has any
+
+    def move_for_sp(self, sp: Optional[int]) -> Optional[MoveEntry]:
+        """The entry of the `pl_sp_tbl` routine type `sp`; for a character with forms the one in the form she starts in
+        (what an assist partner does), or else the first."""
+        if sp is None:
+            return None
+        found = [m for m in self.moves if sp in m.sp_types]
+        default = self.forms.default if self.forms else None
+        return next((m for m in found if m.form in (None, default)), found[0] if found else None)
 
     def moves_for_state(self, group: int, anim: int) -> List[MoveEntry]:
         return [m for m in self.moves if any(s.ref == (group, anim) for s in m.states)]
@@ -456,16 +520,18 @@ def _parse_commands(
     defs: _Defs,
     funcs: Optional[Dict[str, CFunc]] = None,
     alts: Optional[Dict[int, List[str]]] = None,
+    include: Optional[Callable[[str], bool]] = None,
 ) -> Dict[int, Tuple[str, Set[int], bool, bool]]:
     """sp_type -> (notation, valid atck_pk values, is_hyper, is_air).
 
     Several `com_*` arrays can set the same `pl_sp_type` (Dhalsim's four teleports: 623/421 with punches or
     kicks). The first one is the move's command. A later one of the same shape (stick digits plus a button
     group, same air/hyper kind) is recorded in `alts` and widens the valid buttons; any other one is dropped.
+    `include` (a `com_*` array name -> bool) leaves out the arrays that do not apply, e.g. those of another form.
     """
     out: Dict[int, Tuple[str, Set[int], bool, bool]] = {}
     for c in parse_command_infos(stripped, defs, funcs):
-        if c.sp_type is None:
+        if c.sp_type is None or (include is not None and not include(c.name)):
             continue
         notation = f"air {c.notation}" if c.is_air and c.notation else c.notation
         first = out.get(c.sp_type)
@@ -514,6 +580,7 @@ class _Src:
     stripped: str
     funcs: Dict[str, CFunc]
     tables: Dict[str, CTable]
+    int_tables: Dict[str, list] = field(default_factory=dict)  # file-level integer tables (see `parse_int_tables`)
 
 
 _src_cache: Dict[Tuple[str, float], _Src] = {}
@@ -528,7 +595,13 @@ def _load_src(path: Path) -> Optional[_Src]:
         return hit
     raw = path.read_text(encoding="utf-8", errors="replace")
     stripped = strip_comments(raw)
-    src = _Src(path, stripped, parse_functions(stripped), parse_tables(stripped, raw))
+    funcs = parse_functions(stripped)
+    # the tables outside any function (a function's own `static` tables are read when it is walked)
+    outside = stripped.split("\n")
+    for fn in funcs.values():
+        for ln, _ in fn.lines:
+            outside[ln - 1] = ""
+    src = _Src(path, stripped, funcs, parse_tables(stripped, raw), parse_int_tables("\n".join(outside)))
     _src_cache[key] = src
     return src
 
@@ -551,8 +624,11 @@ def _dfs_collect(
     effect_prefix: str = "",
     depth: int = 0,
     visited_effects: Optional[Set[Tuple]] = None,
+    form_env: Optional[Dict[str, int]] = None,
 ) -> _Collected:
-    walker = FunctionWalker(defs.values, combos, extra)
+    """With `form_env` (the character's form, as `{field: value}`) the walk follows only what that form runs: branches
+    on the field are decided, and a function is visited only when a line that runs names it."""
+    walker = FunctionWalker(defs.values, combos, extra, form_env, src.int_tables if form_env else None)
     out = _Collected()
     visited: Set[str] = set()
     visited_effects = visited_effects if visited_effects is not None else set()
@@ -572,7 +648,8 @@ def _dfs_collect(
                 out.effect_events.append((ev, effect_prefix))
             else:
                 out.events.append(ev)
-        for child in referenced_functions(fn, src.funcs, src.tables, bindings):
+        live = walker.live.get(name, set()) if form_env else None
+        for child in referenced_functions(fn, src.funcs, src.tables, bindings, live):
             visit(child)
 
     for r in roots:
@@ -686,17 +763,18 @@ def _derive_move(
     defs: _Defs,
     sp_types: List[int],
     command: Tuple[str, Set[int], bool, bool],
+    form_env: Optional[Dict[str, int]] = None,
 ) -> MoveEntry:
     notation, pks, is_hyper, _is_air = command
     # first pass over all four strengths to see whether the move cares about the buttons at all
     probe_combos: List[Ver] = [(lv, pk) for lv in (0, 1) for pk in sorted(pks or {0, 1})]
-    texts_probe = _dfs_collect(roots, src, defs, probe_combos)
+    texts_probe = _dfs_collect(roots, src, defs, probe_combos, form_env=form_env)
     all_text = "\n".join(texts_probe.texts.values()) + "\n".join(t for t in texts_probe.texts.values())
     # include projectile code as well
     uses_level = "atck_level" in all_text
     uses_pk = "atck_pk" in all_text
     versions, combos = _version_set(uses_level, uses_pk, pks)
-    col = texts_probe if combos == probe_combos else _dfs_collect(roots, src, defs, combos)
+    col = texts_probe if combos == probe_combos else _dfs_collect(roots, src, defs, combos, form_env=form_env)
 
     move = MoveEntry(key=key, name="", command=notation, sp_types=list(sp_types), versions=versions)
     move.kind = "Hyper" if is_hyper else "Special"
@@ -862,6 +940,52 @@ def _label_hits(move: MoveEntry, char_hit_syms: Dict[int, Tuple[str, str]]) -> N
 
 
 # ---------------------------------------------------------------------------
+# Forms
+# ---------------------------------------------------------------------------
+
+
+def _form_reach(src: _Src, defs: _Defs, cfg: FormsCfg, char_id: int) -> Dict[str, Set[str]]:
+    """form id -> the `com_*` arrays the character's command checkers read in that form.
+
+    Walks `plXX_com_ck` and `plXX_delay_ck` with the form's value bound, so a checker called only from an
+    `if( obj_flag )` block counts for that form only. Empty when the character has neither function."""
+    roots = [n for n in (f"pl{char_id:02x}_com_ck", f"pl{char_id:02x}_delay_ck") if n in src.funcs]
+    out: Dict[str, Set[str]] = {fid: set() for fid in cfg.forms}
+    if not roots:
+        return out
+    for fid in cfg.forms:
+        seen: Set[str] = set()
+        queue = list(roots)
+        while queue:
+            name = queue.pop(0)
+            if name in seen or name not in src.funcs:
+                continue
+            seen.add(name)
+            walker = FunctionWalker(defs.values, [(0, 0)], None, cfg.env(fid), src.int_tables, refs=True)
+            for ev in walker.walk(src.funcs[name]):
+                if ev.kind == "comref":
+                    out[fid].add(ev.name)
+                elif ev.kind == "call" and ev.name in src.funcs:
+                    queue.append(ev.name)
+    return out
+
+
+def _entry_signature(m: MoveEntry) -> Tuple:
+    """Everything that makes one form's entry differ from another's (the key and form fields aside)."""
+    return (
+        m.name,
+        m.kind,
+        m.command,
+        tuple(m.alt_commands),
+        tuple((v.key, v.combos) for v in m.versions),
+        tuple((s.ref, tuple(s.funcs), tuple(sorted(s.versions)), s.effect, s.tags, tuple(sorted((k, tuple(h)) for k, h in s.hits.items()))) for s in m.states),
+        tuple((h.atck_no, tuple(sorted(h.versions)), h.effect, h.variable_counter) for h in m.hits),
+        tuple((t.func, t.line, t.field_name, tuple(sorted(t.values.items()))) for t in m.timers),
+        tuple(m.notes),
+    )
+
+
+# ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
@@ -885,12 +1009,25 @@ def build_catalog(
     cat.hit_names = {v: s for v, (s, _) in defs.at_by_value.items()}
     cat.hit_notes = {v: c for v, (_, c) in defs.at_by_value.items()}
 
+    cfg = parse_forms(load_overrides(char_id) if overrides is None else overrides) if use_overrides else None
+    cat.forms = cfg
     src = _load_src(root / "src" / f"s_pl{char_id:02x}.c")
     if src is not None:
         raw = (root / "src" / f"s_pl{char_id:02x}.c").read_text(encoding="utf-8", errors="replace")
         rows, cmts = _parse_sp_table(raw, src.stripped)
         alt_cmds: Dict[int, List[str]] = {}
         commands = _parse_commands(src.stripped, defs, src.funcs, alt_cmds)
+        form_cmds: Dict[str, Dict[int, Tuple[str, Set[int], bool, bool]]] = {}
+        form_alts: Dict[str, Dict[int, List[str]]] = {}
+        if cfg is not None:
+            reach = _form_reach(src, defs, cfg, char_id)
+            read_anywhere = set().union(*reach.values())
+            for fid in cfg.forms:
+                form_alts[fid] = {}
+                form_cmds[fid] = _parse_commands(
+                    src.stripped, defs, src.funcs, form_alts[fid],
+                    include=lambda n, fid=fid: n in reach[fid] or n not in read_anywhere,
+                )
         if rows:
             groups: Dict[str, List[int]] = {}
             order: List[str] = []
@@ -906,29 +1043,77 @@ def build_catalog(
                     for t in sp_types:
                         if t < len(extra_row) and extra_row[t] != fname and extra_row[t] not in roots:
                             roots.append(extra_row[t])
-                cmd = next((commands[t] for t in sp_types if t in commands), ("", {0, 1}, False, False))
-                alt_list = [a for t in sp_types for a in alt_cmds.get(t, [])]
-                try:
-                    move = _derive_move(fname, roots, src, defs, sp_types, cmd)
-                except Exception as exc:  # best effort: never let one odd routine break the editor
-                    move = MoveEntry(key=fname, name=_title(re.sub(r"^sp_", "", fname)), sp_types=sp_types)
-                    move.notes.append(f"Could not analyse routine `{fname}`: {exc}")
-                if not move.name:
+
+                def make(
+                    cmd: Tuple[str, Set[int], bool, bool],
+                    alt_list: List[str],
+                    form_env: Optional[Dict[str, int]] = None,
+                    fname: str = fname,
+                    sp_types: List[int] = sp_types,
+                    roots: List[str] = roots,
+                ) -> MoveEntry:
+                    try:
+                        move = _derive_move(fname, roots, src, defs, sp_types, cmd, form_env)
+                    except Exception as exc:  # best effort: never let one odd routine break the editor
+                        move = MoveEntry(key=fname, name=_title(re.sub(r"^sp_", "", fname)), sp_types=sp_types)
+                        move.notes.append(f"Could not analyse routine `{fname}`: {exc}")
+                    if not move.name:
+                        _name_move(move, defs, cmts, rows[0])
+                    move.kind = move.kind if move.kind == "Hyper" else (
+                        "Hyper" if any("(hyper)" in (defs.sp_by_value.get(t, ("", ""))[1]).lower() for t in sp_types) else "Special"
+                    )
                     _name_move(move, defs, cmts, rows[0])
-                move.kind = move.kind if move.kind == "Hyper" else (
-                    "Hyper" if any("(hyper)" in (defs.sp_by_value.get(t, ("", ""))[1]).lower() for t in sp_types) else "Special"
-                )
-                _name_move(move, defs, cmts, rows[0])
-                move.alt_commands = alt_list
-                _label_states(move)
-                _label_hits(move, defs.at_by_value)
-                cat.moves.append(move)
+                    move.alt_commands = alt_list
+                    _label_states(move)
+                    _label_hits(move, defs.at_by_value)
+                    return move
+
+                if cfg is None:
+                    cmd = next((commands[t] for t in sp_types if t in commands), ("", {0, 1}, False, False))
+                    cat.moves.append(make(cmd, [a for t in sp_types for a in alt_cmds.get(t, [])]))
+                    continue
+                cat.moves.extend(_form_moves(cfg, sp_types, form_cmds, form_alts, make))
 
     if use_overrides:
         apply_overrides(cat, char_id, overrides)
     if actions is not None:
         _add_unassigned(cat, list(actions))
     return cat
+
+
+def _form_moves(
+    cfg: FormsCfg,
+    sp_types: List[int],
+    form_cmds: Dict[str, Dict[int, Tuple[str, Set[int], bool, bool]]],
+    form_alts: Dict[str, Dict[int, List[str]]],
+    make: Callable[..., MoveEntry],
+) -> List[MoveEntry]:
+    """The entries of one routine for a character with forms.
+
+    The routine is in a form when one of its commands can be read there (one no command reaches is in every form).
+    It is derived once per form it is in. When it is in all of them and the entries are alike, the result is one
+    entry for every form (`form` None). Otherwise there is one entry per form: the default form's keeps the routine's
+    key, another's is `routine@form` (unless the routine is in no other form: then it keeps its key, and only `form`
+    says which)."""
+    anywhere = any(t in form_cmds[fid] for fid in cfg.forms for t in sp_types)
+    present = [fid for fid in cfg.forms if not anywhere or any(t in form_cmds[fid] for t in sp_types)]
+    derived: Dict[str, MoveEntry] = {}
+    for fid in present:
+        cmd = next((form_cmds[fid][t] for t in sp_types if t in form_cmds[fid]), ("", {0, 1}, False, False))
+        alts = [a for t in sp_types for a in form_alts[fid].get(t, [])]
+        derived[fid] = make(cmd, alts, cfg.env(fid))
+    sigs = {_entry_signature(m) for m in derived.values()}
+    if len(present) == len(cfg.forms) and len(sigs) == 1:
+        return [derived[present[0]]]
+    out: List[MoveEntry] = []
+    for fid in present:
+        m = derived[fid]
+        m.form = fid
+        m.form_label = cfg.forms[fid].name
+        if len(present) > 1 and fid != cfg.default:
+            m.key = f"{m.key}@{fid}"
+        out.append(m)
+    return out
 
 
 def _add_unassigned(cat: CharCatalog, actions: List[Tuple[int, int, str, str]]) -> None:
@@ -1015,8 +1200,12 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
     {
       "state_labels": {"21:29": "Shadow clone 0: leaps"},
       "hit_labels":   {"0x4b": "Vajra: dive hit"},
+      "forms": {"var": "obj_flag", "default": "normal",
+                "forms": {"normal": {"value": 0, "name": "Sakura"},
+                          "dark": {"value": 1, "name": "Dark Sakura", "short": "Dark",
+                                   "enter": "421+LK", "enter_setup": "gauge:3"}}},
       "moves": {
-        "sp_warp": {"name": "Warp", "command": "41236+any", "notes": ["..."],
+        "sp_warp": {"name": "Warp", "command": "41236+any", "notes": ["..."], "form": "dark",
                      "states_remove": ["1:3"], "states_add": [["21", 2]],
                      "state_order": ["21:2", "21:3"], "hits_remove": [75]}
       },
@@ -1029,6 +1218,8 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
     if not data:
         return
     cat.overrides_used = True
+    if cat.forms is None:
+        cat.forms = parse_forms(data)
     for key, mo in (data.get("moves") or {}).items():
         move = cat.move_by_key(key)
         if move is None:
@@ -1041,6 +1232,11 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
             _label_hits(move, {})
         if "command" in mo:
             move.command = mo["command"]
+        if "form" in mo:  # tag the entry with a form (or "" for none: it is the same in every form)
+            fid = mo["form"] or None
+            move.form = fid
+            info = (cat.forms.forms.get(fid) if cat.forms and fid else None)
+            move.form_label = info.name if info else ""
         if mo.get("kind"):
             move.kind = mo["kind"]
         for n in mo.get("notes", []):

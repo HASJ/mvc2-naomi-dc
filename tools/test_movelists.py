@@ -979,8 +979,8 @@ class FullPageBatchDTests(unittest.TestCase):
             (0x23, "Dan", "sp_otoko:*"),
             (0x24, "Cammy", "sp_revenge:LP"),
         ):
-            self.assertTrue(self.job(key, f"CHAR	{char_id:02x}	{name}").endswith("non_attack"), (name, key))
-        self.assertTrue(self.job("sp_shungoku:*", "CHAR	22	Sakura").endswith("close,gauge:3,non_attack"))
+            self.assertTrue(self.job(key, f"CHAR	{char_id:02x}	{name}").split(",").__contains__("non_attack"), (name, key))
+        self.assertTrue(self.job("sp_shungoku:*", "CHAR	22	Sakura").endswith("close,gauge:3,non_attack,form:dark"))
 
     def test_forced_measures_make_blank_moves_measurable(self):
         for char_id, name, key in (

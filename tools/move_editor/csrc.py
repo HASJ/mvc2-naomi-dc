@@ -138,9 +138,39 @@ def parse_tables(stripped: str, raw: Optional[str] = None) -> Dict[str, CTable]:
     return out
 
 
+_INT_TABLE_RE = re.compile(
+    r"(?:static\s+)?(?:const\s+)?(?:Uint8|Uint16|Uint32|Sint8|Sint16|Sint32|int|short|char|long|unsigned(?:\s+\w+)?)"
+    r"\s+(\w+)\s*(?:\[[^\]]*\]\s*)+=\s*\{"
+)
+
+
+def _brace_items(body: str) -> list:
+    out: list = []
+    for part in split_top_level(body):
+        if part.startswith("{") and part.endswith("}"):
+            out.append(_brace_items(part[1:-1]))
+        else:
+            out.append(part)
+    return out
+
+
+def parse_int_tables(stripped: str) -> Dict[str, list]:
+    """`static Uint8 name[] = { a, b }` and `Sint16 name[][2] = { { a, b }, { c, d } }`: name -> nested lists of the
+    entries as C expression text (evaluated on use, so symbols from the character's header work)."""
+    out: Dict[str, list] = {}
+    for m in _INT_TABLE_RE.finditer(stripped):
+        start = m.end() - 1
+        end = _match_brace(stripped, start)
+        out[m.group(1)] = _brace_items(stripped[start + 1 : end])
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Expression evaluation
 # ---------------------------------------------------------------------------
+
+
+TABLES_KEY = "__tables__"  # env entry: the integer tables `name[i][j]` may index (name -> nested lists of C expressions)
 
 
 class Unknown(Exception):
@@ -247,8 +277,15 @@ class _Parser:
         if re.match(r"\d", tok):
             raise Unknown("float")
         if re.fullmatch(r"[A-Za-z_]\w*", tok):
-            if self.peek() in ("(", "["):
+            if self.peek() == "(":
                 raise Unknown("call")
+            if self.peek() == "[":
+                idx = []
+                while self.peek() == "[":
+                    self.eat("[")
+                    idx.append(self.ternary())
+                    self.eat("]")
+                return ("idx", tok, idx)
             return ("var", tok)
         raise Unknown(tok)
 
@@ -261,6 +298,18 @@ def _eval(node, env: Dict[str, int]) -> int:
         if node[1] in env:
             return env[node[1]]
         raise Unknown(node[1])
+    if kind == "idx":
+        cur = (env.get(TABLES_KEY) or {}).get(node[1])
+        if cur is None:
+            raise Unknown(node[1])
+        for ix in node[2]:
+            i = _eval(ix, env)
+            if not isinstance(cur, list) or not 0 <= i < len(cur):
+                raise Unknown("index")
+            cur = cur[i]
+        if isinstance(cur, list):
+            raise Unknown("index")
+        return c_eval(cur, env)
     if kind == "un":
         v = _eval(node[2], env)
         return {"-": -v, "!": int(not v), "~": ~v, "+": v}[node[1]]
@@ -294,12 +343,47 @@ def _eval(node, env: Dict[str, int]) -> int:
     }[op]
 
 
+def _split_logic(text: str, op: str) -> List[str]:
+    """`text` cut at the `&&` or `||` that are outside any brackets."""
+    parts: List[str] = []
+    depth = 0
+    start = 0
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0 and text.startswith(op, i):
+            parts.append(text[start:i].strip())
+            start = i + len(op)
+            i += len(op) - 1
+        i += 1
+    parts.append(text[start:].strip())
+    return parts
+
+
 def c_eval(expr: str, env: Dict[str, int]) -> int:
     """Evaluate an integer C expression with names from `env`. Raises `Unknown` if impossible."""
-    toks = _tokenize(normalize_expr(expr))
-    if not toks:
-        raise Unknown("empty")
-    return _eval(_Parser(toks).parse(), env)
+    text = normalize_expr(expr)
+    try:
+        toks = _tokenize(text)
+        if not toks:
+            raise Unknown("empty")
+        return _eval(_Parser(toks).parse(), env)
+    except Unknown:
+        # `0 && f(x)` and `1 || f(x)` are decided by the known operand even when the other cannot be evaluated
+        for op, decisive in (("||", 1), ("&&", 0)):
+            parts = _split_logic(text, op)
+            if len(parts) > 1:
+                for part in parts:
+                    try:
+                        if bool(c_eval(part, env)) == bool(decisive):
+                            return decisive
+                    except Unknown:
+                        pass
+        raise
 
 
 def split_top_level(text: str, sep: str = ",") -> List[str]:
@@ -357,6 +441,7 @@ class Event:
 
 _IF_RE = re.compile(r"^(?:\}\s*)?(?:else\s+)?if\s*\(")
 _ASSIGN_RE = re.compile(r"^(?:(\w+)\s*->\s*)?([A-Za-z_][\w\.]*)\s*(?:->\s*([\w\.]+))?\s*=(?!=)\s*(.+?)\s*;?\s*$")
+_COMPOUND_RE = re.compile(r"^(\w+)\s*(<<|>>|[-+*/%&|^])=\s*(.+?)\s*;?\s*$")
 _CHAR_SET_RE = re.compile(r"\b(?:pl_char_set|ef_char_set|ef_char_set2)\s*\(\s*(\w+)\s*,\s*(.+)\)\s*;")
 _SPAWN_RE = re.compile(r"\b((?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2})(\w*?)_set\s*\(([^;]*)\)\s*;")
 _TIMER_RE = re.compile(r"^(?:\w+\s*->\s*)?(timer\d|cancel_timer)\s*=(?!=)\s*(.+?)\s*;")
@@ -376,10 +461,24 @@ class FunctionWalker:
         defs: Dict[str, int],
         versions: Sequence[Ver],
         extra: Optional[Dict[str, Sequence[int]]] = None,
+        form_env: Optional[Dict[str, int]] = None,
+        tables: Optional[Dict[str, list]] = None,
+        refs: bool = False,
     ) -> None:
+        """`form_env` pins fields of the fighter that never change inside the move (a character's form, `obj_flag`):
+        a condition that reads one is decided here instead of being ignored, an assignment to one is not followed,
+        and the integer `tables` (plus those the function declares) can be indexed. `refs` makes `walk` also report
+        the functions and `com_*` arrays each reachable line names (events `call` / `comref`).
+
+        `live` collects, per function, the lines that run for at least one version in the walked form."""
         self.defs = defs
         self.versions = list(versions)
         self.extra = dict(extra or {})
+        self.form_env = dict(form_env or {})
+        self.tables = dict(tables or {})
+        self.refs = refs
+        self.live: Dict[str, Set[int]] = {}
+        self._tbl: Dict[str, list] = dict(self.tables)
         self.env: Dict[Ver, Dict[str, int]] = {}
         for v in self.versions:
             self.env[v] = {"atck_level": v[0], "atck_pk": v[1]}
@@ -394,11 +493,44 @@ class FunctionWalker:
         e = dict(self.defs)
         e.update(self.env[v])
         e.update(combo)
+        e.update(self.form_env)
+        if self._tbl:
+            e[TABLES_KEY] = self._tbl  # type: ignore[assignment]
         return e
+
+    def _uses_form(self, expr: str) -> bool:
+        if not self.form_env:
+            return False
+        n = normalize_expr(expr)
+        return any(re.search(rf"\b{re.escape(k)}\b", n) for k in self.form_env)
+
+    def _scan_cond_refs(self, cond: str, lineno: int, fn: CFunc, allowed: Set[Ver], events: List[Event]) -> None:
+        """The references in an `if` condition, not counting the operands of `&&` that a false form test skips."""
+        if not self.form_env:
+            self._scan_refs(cond, lineno, fn, allowed, events)
+            return
+        env = {**self.form_env}
+        for part in _split_logic(normalize_expr(cond), "&&"):
+            self._scan_refs(part, lineno, fn, allowed, events)
+            try:
+                if not c_eval(part, env):
+                    return
+            except Unknown:
+                pass
+
+    def _scan_refs(self, text: str, lineno: int, fn: CFunc, allowed: Set[Ver], events: List[Event]) -> None:
+        if not self.refs or not allowed:
+            return
+        v = min(allowed)
+        for m in re.finditer(r"\b(com_\w+)\b", text):
+            events.append(Event("comref", fn.name, lineno, v, name=m.group(1), text=text))
+        for m in re.finditer(r"\b([A-Za-z_]\w*)\s*\(", text):
+            if m.group(1) not in _NOT_FUNC:
+                events.append(Event("call", fn.name, lineno, v, name=m.group(1), text=text))
 
     def _cond_set(self, cond: str) -> Optional[Set[Ver]]:
         """Versions for which `cond` is true, or None if it does not depend on the button (or is unknown)."""
-        if not _uses_version(cond):
+        if not (_uses_version(cond) or self._uses_form(cond)):
             return None
         out: Set[Ver] = set()
         for v in self.versions:
@@ -411,6 +543,7 @@ class FunctionWalker:
 
     def walk(self, fn: CFunc, base_allowed: Optional[Set[Ver]] = None) -> List[Event]:
         events: List[Event] = []
+        self._tbl = {**self.tables, **parse_int_tables(fn.text)} if self.form_env else {}
         allowed_base: Set[Ver] = set(base_allowed) if base_allowed is not None else set(self.versions)
         scopes: List[Tuple[int, Optional[Set[Ver]], Optional[Set[Ver]], bool]] = []  # depth, restrict, cond, has_return
         pending_else: Optional[Set[Ver]] = None
@@ -452,6 +585,9 @@ class FunctionWalker:
                     if m_ei:
                         cond_end = balanced_paren(rest, rest.index("("))
                         cset = self._cond_set(rest[rest.index("(") + 1 : cond_end]) if cond_end > 0 else None
+                        if cond_end > 0 and restrict_else & current_allowed():
+                            self.live.setdefault(fn.name, set()).add(lineno)
+                            self._scan_cond_refs(rest[rest.index("(") + 1 : cond_end], lineno, fn, restrict_else & current_allowed(), events)
                         restrict_else = restrict_else & cset if cset is not None else restrict_else
                     scopes.append((depth + 1, restrict_else, None, False))
                     depth += 1
@@ -488,6 +624,9 @@ class FunctionWalker:
                     cond = line[open_idx + 1 : close_idx]
                     rest = line[close_idx + 1 :].strip()
                     cset = self._cond_set(cond)
+                    if current_allowed():
+                        self.live.setdefault(fn.name, set()).add(lineno)
+                        self._scan_cond_refs(cond, lineno, fn, current_allowed(), events)
                     if rest == "" or rest == "{":
                         scopes.append((depth + 1, cset, cset, False))
                         depth += 1
@@ -546,6 +685,7 @@ class FunctionWalker:
     ) -> None:
         if not allowed:
             return
+        self.live.setdefault(fn.name, set()).add(lineno)
         for stmt in split_top_level(text, ";"):
             stmt = stmt.strip().lstrip("{}").strip()
             if not stmt:
@@ -553,6 +693,7 @@ class FunctionWalker:
             self._handle_statement(stmt + " ;", lineno, fn, allowed, events)
 
     def _handle_statement(self, stmt: str, lineno: int, fn: CFunc, allowed: Set[Ver], events: List[Event]) -> None:
+        self._scan_refs(stmt, lineno, fn, allowed, events)
         m = _CHAR_SET_RE.search(stmt)
         if m:
             obj = m.group(1)
@@ -605,6 +746,10 @@ class FunctionWalker:
                 except Unknown:
                     continue
                 events.append(Event("timer", fn.name, lineno, v, val, name=m.group(1), text=stmt))
+        if self.form_env:
+            mc_ = _COMPOUND_RE.match(stmt)
+            if mc_:  # `no <<= 1` is `no = no << 1`
+                stmt = f"{mc_.group(1)} = {mc_.group(1)} {mc_.group(2)} ( {mc_.group(3)} ) ;"
         m = _ASSIGN_RE.match(stmt)
         if m and not stmt.lstrip().startswith(("if", "for", "while")):
             obj = m.group(1) or ""
@@ -627,6 +772,8 @@ class FunctionWalker:
                 # something other than animation/hit data differs by button (positions, speeds, ...)
                 for v in sorted(allowed):
                     events.append(Event("vercode", fn.name, lineno, v, name=lhs, text=stmt))
+            if lhs in self.form_env:
+                return  # the form is pinned for the whole walk, whatever the move does to it
             for v in sorted(allowed):
                 try:
                     self.env[v][lhs] = c_eval(rhs, self._env_for(v, {}))
@@ -653,8 +800,11 @@ def referenced_functions(
     funcs: Dict[str, CFunc],
     tables: Dict[str, CTable],
     bindings: Optional[Dict[str, Sequence[int]]] = None,
+    live: Optional[Set[int]] = None,
 ) -> List[str]:
     """Same-file functions that `fn` calls or dispatches to, in order of first appearance.
+
+    With `live` (file line numbers) only the references on those lines count.
 
     A jump table indexed by a variable with known candidate values (e.g. `init_jmp[ew->type]`) only yields
     the matching entries; any other index yields the whole table.
@@ -710,6 +860,9 @@ def referenced_functions(
         found.append((m.start(), nm))
 
     found.sort(key=lambda p: p[0])
+    if live is not None:
+        # keep only the references on lines that run (file line numbers, as `FunctionWalker.live` has them)
+        found = [(pos, nm) for pos, nm in found if fn.lines[text.count("\n", 0, pos)][0] in live]
     seen: Set[str] = set()
     ordered: List[str] = []
     for _, nm in found:
