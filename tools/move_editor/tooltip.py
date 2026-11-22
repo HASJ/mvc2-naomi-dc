@@ -202,7 +202,7 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "ov_properties": "Extra combat properties of the move, comma separated (Overhead, Throw, Armor...). They are added to the ones the page detects.",
     "ov_input": "The input the measurement harness performs for this move (numpad notation with +, e.g. 236+LP). Empty uses the move's own command.",
     "ov_distance": "Where the harness puts the dummy: close, or mid (centre of the screen). Empty keeps the automatic choice.",
-    "ov_setup": "Measure setup tokens, comma separated: close, mid, left, air:N, gauge:N, charge_back:N, pre:<input>|<frames or wait_act>, non_attack, skip. Empty uses the automatic recipe.",
+    "ov_setup": "Measure setup tokens, comma separated: close, mid, left, air:N, gauge:N, charge_back:N, pre:<input>|<frames or wait_act>, form:<id> (the character first changes to that form, for example form:dark), non_attack, skip. Empty uses the automatic recipe.",
     "ov_non_attack": "The move has no hitbox (a warp, a buff): the page measures the time until P1 can act again instead of startup and active frames.",
     "ov_attack": "Force the move to be measured as an attack although the data shows no hitbox (cancels an automatic non-attack).",
     "ov_skip": "The game never starts this move: the page lists it as unused and does not measure it.",

@@ -485,6 +485,36 @@ static void tm_prelude(const char* setup) {
     }
 }
 
+/* form:<id> puts P1 in one of the character's forms before the rest of the setup (a pass starts in the form the
+   character spawns in, so every pass of a form's move enters it again). Only Sakura has forms: "dark" is the
+   421+LK level-3 change, which needs three gauge levels (the job's own gauge:N is filled after it). The form token can
+   stand anywhere in the setup list. */
+static void tm_enter_form(const char* setup) {
+    static const struct { const char* id; const char* enter; int gauge; } forms[] = {
+        { "dark", "421+LK", 3 },
+    };
+    const char* p = strstr(setup, "form:");
+    size_t i, n;
+    int f;
+
+    if (p == NULL || (p != setup && p[-1] != ',')) {
+        return;
+    }
+    p += 5;
+    n = strcspn(p, ",");
+    for (i = 0; i < sizeof forms / sizeof forms[0]; i++) {
+        if (strlen(forms[i].id) == n && strncmp(p, forms[i].id, n) == 0) {
+            char pre[48];
+            for (f = 0; f < 240 && g_snap.sides[0].gauge_level < forms[i].gauge; f++) {
+                tm_tick(0u);
+            }
+            snprintf(pre, sizeof pre, "pre:%s|wait_act", forms[i].enter);
+            tm_prelude(pre);
+            return;
+        }
+    }
+}
+
 static int tm_reset_and_setup(const TM_JOB* job, int far) {
     const char* setup = job->setup;
     int place = (far || tm_setup_has(setup, "mid")) ? MVC2_TRAINING_PLACE_CENTER :
@@ -500,6 +530,7 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
     if (g_api->state() != MVC2_TRAINING_FIGHT || !g_have_snap) {
         return 0;
     }
+    tm_enter_form(setup);
     n = tm_setup_int(setup, "gauge:", 0);
     for (f = 0; n > 0 && f < 240 && g_snap.sides[0].gauge_level < n; f++) {
         tm_tick(0u);
