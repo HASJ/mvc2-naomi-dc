@@ -16,7 +16,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from move_editor import app as app_mod
-from move_editor import backup_git, c_data, constants, pl_dat
+from move_editor import backup_git, c_data, constants, move_catalog, pl_dat
+from move_editor import override_edit as oe
 from move_editor import editor_data as _ed
 from move_editor import frame_data as fd
 from move_editor import src_stage
@@ -1114,6 +1115,247 @@ class MoveEditorVerificationTests(unittest.TestCase):
             app.stop_play()
         finally:
             tk_root.destroy()
+
+    def test_32_movelist_page_panel_edits_undo_and_save(self) -> None:
+        import json
+        import types
+
+        tmp = tempfile.TemporaryDirectory()
+        ov_dir = Path(tmp.name)
+        orig = move_catalog.override_path(0x00)
+        shutil.copy2(orig, ov_dir / orig.name)
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        backed_up = []
+        try:
+            with mock.patch.object(move_catalog, "OVERRIDE_DIR", ov_dir):
+                app = MoveEditorApp(tk_root, self.repo)
+                app.load_char(0x00, prompt_dirty=False)
+                before = (ov_dir / orig.name).read_bytes()
+                self.assertFalse(app._overrides_dirty())
+
+                pick_move(app, category="Normals", move_id="norm_5lp")
+                self.assertEqual(str(app.ov_widgets["name"].cget("state")), "disabled")  # a normal's name is fixed
+                self.assertEqual(str(app.ov_widgets["properties"].cget("state")), "normal")
+
+                em = pick_move(app, category="Specials", catalog_key="sp_hadou", vkey="LP")
+                self.assertEqual(str(app.ov_widgets["name"].cget("state")), "normal")
+                self.assertEqual(app.ov_vars["name"].get(), "Hadouken")
+                undo_before = len(app.undo_stack)
+                app.ov_vars["name"].set("Fireball")
+                app._override_field_edited("name")
+                self.assertTrue(app._overrides_dirty())
+                self.assertEqual(len(app.undo_stack), undo_before + 1)
+                self.assertEqual(app.overrides["moves"]["sp_hadou"]["name"], "Fireball")
+                self.assertIn("Fireball (LP)", app.cb_move.cget("values")[app.cb_move.current()])  # shown at once, selection kept
+                app._override_field_edited("name")  # unchanged: no second undo step
+                self.assertEqual(len(app.undo_stack), undo_before + 1)
+
+                app.ov_flags["skip"].set(True)
+                app._override_flag_edited("skip")
+                self.assertTrue(app.overrides["moves"]["sp_hadou"]["skip"])
+                app.txt_traits.delete("1.0", "end")
+                app.txt_traits.insert("1.0", "Fast\nLow health")
+                app._override_traits_edited()
+                self.assertEqual(app.overrides["traits"], ["Fast", "Low health"])
+
+                app.undo()
+                self.assertEqual(app.overrides.get("traits"), app._overrides_saved.get("traits"))
+                app.undo()
+                self.assertNotIn("skip", app.overrides["moves"]["sp_hadou"])
+                app.undo()
+                self.assertEqual(app.overrides["moves"]["sp_hadou"].get("name"), app._overrides_saved["moves"]["sp_hadou"].get("name"))
+                self.assertFalse(app._overrides_dirty())
+                self.assertEqual(app.ov_vars["name"].get(), "Hadouken")
+                app.redo()
+                self.assertEqual(app.overrides["moves"]["sp_hadou"]["name"], "Fireball")
+                self.assertTrue(app._overrides_dirty())
+
+                snap = types.SimpleNamespace(backup_dir=Path("backup_x"))
+
+                def fake_snapshot(cid, label, summary, files):
+                    backed_up.extend(files)
+                    return snap
+
+                app.backup_mgr.create_snapshot = fake_snapshot  # type: ignore[method-assign]
+                writers = ["save_hit_c", "save_frame_box_c", "save_hit_dt_c", "save_char_c", "patch_pl_dat"]
+                with mock.patch.multiple(app_mod, **{n: mock.DEFAULT for n in writers}), mock.patch.object(
+                    app_mod.messagebox, "askyesno", lambda *a, **k: False
+                ):
+                    app.save_all()
+                self.assertIn(ov_dir / orig.name, backed_up)
+                self.assertFalse(app._overrides_dirty())
+                saved = json.loads((ov_dir / orig.name).read_text(encoding="utf-8"))
+                self.assertEqual(saved, app.overrides)
+                self.assertEqual(saved["moves"]["sp_hadou"]["name"], "Fireball")
+                self.assertEqual((ov_dir / orig.name).read_text(encoding="utf-8"), move_catalog.dump_overrides(saved))
+
+                backed_up.clear()  # nothing changed since: the file and the backup list are left alone
+                text = (ov_dir / orig.name).read_bytes()
+                with mock.patch.multiple(app_mod, **{n: mock.DEFAULT for n in writers}), mock.patch.object(
+                    app_mod.messagebox, "askyesno", lambda *a, **k: False
+                ):
+                    app.save_all()
+                self.assertNotIn(ov_dir / orig.name, backed_up)
+                self.assertEqual((ov_dir / orig.name).read_bytes(), text)
+                self.assertNotEqual(text, before)  # the hand-made layout of char_00.json was rewritten once, on the first change
+                app.stop_play()
+        finally:
+            tk_root.destroy()
+            tmp.cleanup()
+
+    def test_33_unsaved_override_edits_count_as_unsaved(self) -> None:
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            app.overrides["traits"] = ["Changed in memory"]
+            asked = []
+            with mock.patch.object(app_mod.messagebox, "askyesno", lambda t, m, **k: (asked.append(t), False)[1]):
+                app.load_char(0x01)
+            self.assertEqual(asked, ["Unsaved Changes"])
+            self.assertEqual(app.char_id, 0x00)  # declined: still on the first character
+            app.overrides = dict(app._overrides_saved)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+
+def _moves_for(repo: Path, cid: int, over: dict) -> list:
+    """The movelist entries of a character as Save would write them with `over` as its override file."""
+    cd = c_data.load_character(repo, cid)
+    acts = [
+        (a.group, a.anim_idx, a.seq_name, cd.sequences[a.seq_name].comment if a.seq_name in cd.sequences else "")
+        for a in cd.actions
+    ]
+    with oe.using_overrides(cid, over):
+        cat = move_catalog.build_catalog(repo, cid, acts)
+        return _ed.build_editor_moves(repo, cid, cd, cat, _ed.bounce_rules(repo))
+
+
+class OverrideEditTests(unittest.TestCase):
+    """override_edit.py: which place in move_overrides/char_XX.json each kind of move's fields live in."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.repo = find_repo_root()
+
+    def _find(self, ems: list, **want: object):
+        return next(m for m in ems if all(getattr(m, k) == v for k, v in want.items()))
+
+    def test_special_name_properties_and_measure_hints(self) -> None:
+        over: dict = {}
+        ems = _moves_for(self.repo, 0x00, over)
+        had = self._find(ems, catalog_key="sp_hadou", vkey="LP")
+        f = oe.describe(had, over)
+        self.assertTrue(all(f[k].enabled for k in oe.FIELDS))
+        self.assertEqual(f["name"].value, "Hadouken")  # no "(LP)": the page adds the version
+        self.assertTrue(oe.set_field(had, over, "name", "Fireball"))
+        self.assertTrue(oe.set_field(had, over, "properties", "Foo, Bar"))
+        self.assertTrue(oe.set_field(had, over, "distance", "mid"))
+        self.assertTrue(oe.set_field(had, over, "setup", "air:3"))
+        self.assertFalse(oe.set_field(had, over, "setup", "air:3"))  # same value: nothing changed
+        self.assertEqual(
+            over,
+            {"moves": {"sp_hadou": {"name": "Fireball", "properties": ["Foo", "Bar"], "measure": {"LP": {"distance": "mid", "setup": "air:3"}}}}},
+        )
+        again = self._find(_moves_for(self.repo, 0x00, over), catalog_key="sp_hadou", vkey="LP")
+        self.assertEqual(again.label, "Fireball (LP)")
+        self.assertEqual(again.setup, "air:3")
+        self.assertEqual(again.props[-2:], ["Foo", "Bar"])
+        self.assertEqual(oe.describe(again, over)["name"].value, "Fireball")
+        with self.assertRaises(ValueError):
+            oe.set_field(had, over, "distance", "far")
+        for field in ("name", "properties", "distance", "setup"):  # emptied fields leave nothing behind
+            oe.set_field(had, over, field, "")
+        self.assertEqual(over, {})
+
+    def test_flags_write_the_move_and_clear_the_measure_entry(self) -> None:
+        over = {"moves": {"sp_x": {"measure": {"*": {"non_attack": True, "setup": "left"}}}}}
+        em = _ed.EditorMove("Specials", "X", "236+P", "sp_x:*", [], None, "sp_x", "*", row=_FakeRow("spec"))
+        self.assertTrue(oe.describe(em, over)["non_attack"].value)  # read from the shared measure entry
+        oe.set_field(em, over, "non_attack", False)
+        self.assertEqual(over, {"moves": {"sp_x": {"measure": {"*": {"setup": "left"}}}}})
+        oe.set_field(em, over, "skip", True)
+        self.assertEqual(over["moves"]["sp_x"]["skip"], True)
+
+    def test_normals_command_normals_throws_combos_and_assists(self) -> None:
+        over: dict = {}
+        ems = _moves_for(self.repo, 0x00, over)
+        norm = self._find(ems, input="5LP")
+        f = oe.describe(norm, over)
+        self.assertEqual([k for k in oe.FIELDS if f[k].enabled], ["properties"])
+        with self.assertRaises(ValueError):
+            oe.set_field(norm, over, "name", "x")
+        oe.set_field(norm, over, "properties", "Sweep")
+        self.assertEqual(over, {"normals_extra": {"5LP": {"properties": ["Sweep"]}}})
+        oe.set_field(norm, over, "properties", "")
+        self.assertEqual(over, {})
+
+        thr = self._find(ems, category="Throws")
+        oe.set_field(thr, over, "name", "Grab")
+        self.assertEqual(over, {"throw_names": {thr.input: "Grab"}})
+        self.assertEqual(self._find(_moves_for(self.repo, 0x00, over), category="Throws", input=thr.input).label, "Grab")
+
+        asst = self._find(ems, category="Assists")
+        oe.set_field(asst, over, "name", "Dragon Punch")
+        self.assertEqual(over["assists"], {asst.input: {"name": "Dragon Punch"}})
+        self.assertEqual([k for k in oe.FIELDS if oe.describe(asst, over)[k].enabled], ["name"])
+
+        over5: dict = {}
+        ems5 = _moves_for(self.repo, 0x05, over5)
+        combo = next((m for m in ems5 if oe._kind(m) == "combo"), None)
+        if combo is not None:
+            oe.set_field(combo, over5, "name", "Plasma")
+            self.assertEqual(over5, {"combo_name": "Plasma"})
+
+    def test_command_normal_from_an_override_entry_and_follow_ups(self) -> None:
+        over = _mc_load(0x00)  # Ryu's file defines command_normals entries
+        ems = _moves_for(self.repo, 0x00, over)
+        cmd = self._find(ems, move_id="cmd_6_hp")
+        f = oe.describe(cmd, over)
+        self.assertTrue(f["input"].enabled and f["setup"].enabled and f["name"].enabled)
+        oe.set_field(cmd, over, "name", "Renamed")
+        self.assertEqual(oe._cmd_entry(cmd, over)["name"], "Renamed")
+
+        over5 = _mc_load(0x05)  # Strider: Kabe Hari Tsuki follow-ups
+        ems5 = _moves_for(self.repo, 0x05, over5)
+        fu = self._find(ems5, move_id="sp_kabe>wall_dash")
+        f = oe.describe(fu, over5)
+        self.assertEqual({k for k in oe.FIELDS if f[k].enabled}, {"name", "properties", "input", "setup", "non_attack", "skip"})
+        self.assertFalse(f["distance"].enabled)
+        self.assertTrue(f["non_attack"].value)
+        oe.set_field(fu, over5, "properties", "Dur:99F")
+        wd = next(x for x in over5["moves"]["sp_kabe"]["followups"] if x["id"] == "wall_dash")
+        self.assertEqual(wd["properties"], ["Dur:99F"])
+        oe.set_field(fu, over5, "properties", "")
+        wd = next(x for x in over5["moves"]["sp_kabe"]["followups"] if x["id"] == "wall_dash")
+        self.assertNotIn("properties", wd)
+
+    def test_traits_and_using_overrides_restores_the_loader(self) -> None:
+        over: dict = {}
+        self.assertTrue(oe.set_traits(over, "Fast\n\n  Weak to grabs \n"))
+        self.assertEqual(over["traits"], ["Fast", "Weak to grabs"])
+        self.assertFalse(oe.set_traits(over, "Fast\nWeak to grabs"))
+        self.assertTrue(oe.set_traits(over, ""))
+        self.assertEqual(over, {})
+        real = move_catalog.load_overrides
+        with oe.using_overrides(0x00, {"traits": ["x"]}):
+            self.assertEqual(move_catalog.load_overrides(0x00), {"traits": ["x"]})
+            self.assertEqual(move_catalog.load_overrides(0x01), real(0x01))
+        self.assertIs(move_catalog.load_overrides, real)
+
+
+class _FakeRow:
+    def __init__(self, kind: str) -> None:
+        self.recipe = {"kind": kind}
+
+
+def _mc_load(cid: int) -> dict:
+    import copy as _copy
+
+    return _copy.deepcopy(move_catalog.load_overrides(cid))
 
 
 if __name__ == "__main__":

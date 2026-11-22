@@ -115,6 +115,7 @@ from .src_stage import SrcOp, SrcStage
 from . import editor_data as _ed
 from . import frame_data as _fd
 from . import move_catalog as _mc
+from . import override_edit as _oe
 from .pl_dat import PlDatArchive, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
 from .tooltip import FIELD_TOOLTIPS, attach_tooltip
 
@@ -235,6 +236,7 @@ class _EditorSnapshot:
     no_active_hit_data: bool
     box_slot: str
     src_ops: Tuple[SrcOp, ...] = ()  # the staged assist / entry / timer edits (src_stage.py)
+    overrides: Optional[dict] = None  # the working copy of move_overrides/char_XX.json (override_edit.py)
 
 
 class MoveEditorApp:
@@ -269,6 +271,13 @@ class MoveEditorApp:
         self.editor_moves: List[EditorMove] = []
         self._live_after_id: Optional[str] = None
         self.src_stage: Optional[SrcStage] = None  # staged assist / entry / timer edits of the loaded character
+        # move_overrides/char_XX.json: the working copy the Movelist Page section edits, and the copy last read/written
+        self.overrides: dict = {}
+        self._overrides_saved: dict = {}
+        self.ov_vars: Dict[str, tk.StringVar] = {}
+        self.ov_flags: Dict[str, tk.BooleanVar] = {}
+        self.ov_widgets: Dict[str, object] = {}
+        self._ov_loading: bool = False  # True while the panel is being filled (its widgets' events are not edits)
         self.assist_widgets: Dict[str, Dict[str, object]] = {}
         self.timer_vars: Dict[str, tk.StringVar] = {}
         self._src_after: Dict[str, str] = {}
@@ -1145,6 +1154,66 @@ class MoveEditorApp:
         self.assist_box.pack(fill="x")
         self.timer_box = ttk.Frame(f_as)
         self.timer_box.pack(fill="x", pady=(4, 0))
+        self._build_override_panel(p)
+
+    def _build_override_panel(self, p) -> None:
+        """Section 10: the hand-written fields of the movelist page (move_overrides/char_XX.json)."""
+        f_ov = ttk.LabelFrame(p, text="10. Movelist Page (tools/move_editor/move_overrides/char_XX.json)", padding=5)
+        f_ov.pack(fill="x", padx=4, pady=3)
+        hint = ttk.Label(
+            f_ov,
+            text="Display name, properties and measure hints of the selected move, and the character's traits. The Move list shows them at once; Save writes the override file (with a backup). Undo/Redo cover them.",
+            foreground="#555555",
+            wraplength=640,
+            justify="left",
+        )
+        hint.pack(anchor="w")
+        attach_tooltip(hint, FIELD_TOOLTIPS["override_panel"])
+
+        rt = ttk.Frame(f_ov)
+        rt.pack(fill="x", pady=(4, 0))
+        ttk.Label(rt, text="Traits:", width=14).pack(side="left", anchor="n")
+        self.txt_traits = tk.Text(rt, height=3, width=60, wrap="word", undo=False)
+        self.txt_traits.pack(side="left", fill="x", expand=True)
+        self.txt_traits.bind("<FocusOut>", lambda _e: self._override_traits_edited())
+        attach_tooltip(self.txt_traits, FIELD_TOOLTIPS["ov_traits"])
+
+        self.var_ov_title = tk.StringVar(value="")
+        ttk.Label(f_ov, textvariable=self.var_ov_title, font=("TkDefaultFont", 9, "bold")).pack(anchor="w", pady=(6, 2))
+        self.var_ov_note = tk.StringVar(value="")
+        for field, label in (
+            ("name", "Name:"),
+            ("properties", "Properties:"),
+            ("input", "Measure input:"),
+            ("distance", "Distance:"),
+            ("setup", "Setup:"),
+        ):
+            row = ttk.Frame(f_ov)
+            row.pack(fill="x", pady=1)
+            ttk.Label(row, text=label, width=14).pack(side="left")
+            var = tk.StringVar()
+            self.ov_vars[field] = var
+            if field == "distance":
+                w: tk.Widget = ttk.Combobox(row, textvariable=var, values=["", *_oe.DISTANCES], width=8, state="readonly")
+                w.bind("<<ComboboxSelected>>", lambda _e: self._override_field_edited("distance"))
+                w.pack(side="left")
+            else:
+                w = ttk.Entry(row, textvariable=var)
+                w.bind("<Return>", lambda _e, f=field: self._override_field_edited(f))
+                w.bind("<FocusOut>", lambda _e, f=field: self._override_field_edited(f))
+                w.pack(side="left", fill="x", expand=True)
+            self.ov_widgets[field] = w
+            attach_tooltip(w, FIELD_TOOLTIPS[f"ov_{field}"])
+        rf = ttk.Frame(f_ov)
+        rf.pack(fill="x", pady=(2, 0))
+        for flag, label in (("non_attack", "No hitbox (non-attack)"), ("attack", "Force attack"), ("skip", "Unused (skip)")):
+            var_b = tk.BooleanVar(value=False)
+            self.ov_flags[flag] = var_b
+            cb = ttk.Checkbutton(rf, text=label, variable=var_b, command=lambda f=flag: self._override_flag_edited(f))
+            cb.pack(side="left", padx=(0, 10))
+            self.ov_widgets[flag] = cb
+            attach_tooltip(cb, FIELD_TOOLTIPS[f"ov_{flag}"])
+        ttk.Label(f_ov, textvariable=self.var_ov_note, foreground="#555555", wraplength=640, justify="left").pack(anchor="w", pady=(3, 0))
 
     # ------------------------------------------------------------------
     # Undo / Redo & Discard Action
@@ -1177,6 +1246,7 @@ class MoveEditorApp:
             no_active_hit_data=self.no_active_hit_data,
             box_slot=self.selected_box_slot,
             src_ops=tuple(self.src_stage.ops) if self.src_stage is not None else (),
+            overrides=copy.deepcopy(self.overrides),
         )
 
     def _restore_snapshot(self, snap: _EditorSnapshot) -> None:
@@ -1204,6 +1274,9 @@ class MoveEditorApp:
         if self.src_stage is not None and tuple(self.src_stage.ops) != tuple(snap.src_ops):
             self.src_stage.reset(snap.src_ops)
             self._refresh_assist_panel()
+        if snap.overrides is not None and snap.overrides != self.overrides:
+            self.overrides = copy.deepcopy(snap.overrides)
+            self._apply_overrides_to_page()
 
         if snap.action_ref is not None:
             self._jump_to_state(snap.action_ref[0], snap.action_ref[1], sync_hit=False)
@@ -1322,7 +1395,7 @@ class MoveEditorApp:
     # ------------------------------------------------------------------
 
     def load_char(self, char_id: int, prompt_dirty: bool = True) -> None:
-        if prompt_dirty and (self.dirty_data or self.dirty_src_c) and self.char_data is not None:
+        if prompt_dirty and (self.dirty_data or self.dirty_src_c or self._overrides_dirty()) and self.char_data is not None:
             if not messagebox.askyesno("Unsaved Changes", "You have unsaved changes. Discard and switch character?"):
                 # Revert char combobox display
                 name, _ = CHAR_BY_ID[self.char_id]
@@ -1340,6 +1413,9 @@ class MoveEditorApp:
             (a.group, a.anim_idx, a.seq_name, self.char_data.sequences[a.seq_name].comment if a.seq_name in self.char_data.sequences else "")
             for a in self.char_data.actions
         ]
+        self._acts_meta = acts_meta
+        self._overrides_saved = _mc.load_overrides(char_id)
+        self.overrides = copy.deepcopy(self._overrides_saved)
         self.char_catalog = build_catalog(self.repo_root, char_id, acts_meta)
         dat_path = self.repo_root / "ports" / "build-dist" / "disc" / f"PL{char_id:02X}_DAT.BIN"
         self.pl_archive = PlDatArchive(dat_path) if dat_path.exists() else None
@@ -1364,6 +1440,7 @@ class MoveEditorApp:
         self.var_category.set("All Categories")
         self._refresh_assist_panel()
         self._refresh_move_dropdown()
+        self._refresh_override_panel()
         self._refresh_action_list()
         self._refresh_atck_dropdown()
         self._center_canvas()
@@ -1518,6 +1595,7 @@ class MoveEditorApp:
             self.current_editor_move = None
             self._refresh_version_dropdown()
             self._refresh_move_timeline()
+            self._refresh_override_panel()
             return
         if kind == "move":
             self._pick_editor_move(payload)  # type: ignore[arg-type]
@@ -1525,6 +1603,7 @@ class MoveEditorApp:
         mv = payload  # a catalog move the movelist page does not list
         self.current_editor_move = None
         self.current_move = mv  # type: ignore[assignment]
+        self._refresh_override_panel()
         self.current_version_key = mv.versions[0].key if mv.versions else "*"  # type: ignore[attr-defined]
         self._refresh_version_dropdown()
         if mv.states:  # type: ignore[attr-defined]
@@ -1539,6 +1618,7 @@ class MoveEditorApp:
         """Select a move of the movelist page: its catalog move and version (specials, hypers, follow-ups, assists)
         fill the version dropdown, then the view jumps to the move's state."""
         self.current_editor_move = em
+        self._refresh_override_panel()
         mv = self.char_catalog.move_by_key(em.catalog_key) if self.char_catalog and em.catalog_key else None
         self.current_move = mv
         if mv is not None and mv.version(em.vkey) is not None:
@@ -1554,6 +1634,7 @@ class MoveEditorApp:
             if self.current_editor_move is not em:  # the state mapped to another entry (shared states): keep the pick
                 self.current_editor_move = em
                 self._refresh_move_dropdown()
+                self._refresh_override_panel()
         else:  # e.g. an air throw: nothing in the animation scripts to show
             self._refresh_move_timeline()
             self.set_status(f"{em.label}: no animation state of its own.")
@@ -3668,6 +3749,116 @@ class MoveEditorApp:
         else:
             self.set_status(f"{macro}: no animation state of its own.")
 
+    # ------------------------------------------------------------------
+    # Movelist Page: move_overrides/char_XX.json (override_edit.py)
+    # ------------------------------------------------------------------
+
+    def _overrides_dirty(self) -> bool:
+        return self.overrides != self._overrides_saved
+
+    def _refresh_override_panel(self) -> None:
+        """Fill section 10 from the working overrides and the selected move; a field the kind of move has no place
+        for is disabled, and the note under the fields says where the enabled ones are stored."""
+        if not hasattr(self, "txt_traits"):
+            return
+        self._ov_loading = True
+        try:
+            self.txt_traits.delete("1.0", "end")
+            self.txt_traits.insert("1.0", _oe.traits_text(self.overrides))
+            em = self.current_editor_move
+            fields = _oe.describe(em, self.overrides) if em is not None else {}
+            if em is not None:
+                self.var_ov_title.set(f"{em.label}  [{em.input}]")
+            elif self.current_move is not None:
+                self.var_ov_title.set(f"{self.current_move.name}: not on the movelist page (pick it from a category)")
+            else:
+                self.var_ov_title.set("Pick a move of the movelist page in the Move list to edit its name and hints.")
+            for f in _oe.TEXT_FIELDS:
+                st = fields.get(f)
+                on = st is not None and st.enabled
+                self.ov_vars[f].set(str(st.value) if on else "")
+                self.ov_widgets[f].configure(state=("readonly" if f == "distance" else "normal") if on else "disabled")  # type: ignore[attr-defined]
+            for f in _oe.FLAG_FIELDS:
+                st = fields.get(f)
+                on = st is not None and st.enabled
+                self.ov_flags[f].set(bool(st.value) if on else False)
+                self.ov_widgets[f].configure(state="normal" if on else "disabled")  # type: ignore[attr-defined]
+            notes: List[str] = []
+            if fields:
+                stored = [f"{f} \u2192 {st.note}" for f, st in fields.items() if st.enabled and f in ("name", "properties")]
+                if stored:
+                    notes.append("Stored in: " + "; ".join(stored))
+                off: Dict[str, List[str]] = {}
+                for f, st in fields.items():
+                    if not st.enabled and st.note:
+                        off.setdefault(st.note, []).append(f)
+                notes.extend(f"{', '.join(fs)}: {why}" for why, fs in off.items())
+            self.var_ov_note.set("\n".join(notes))
+        finally:
+            self._ov_loading = False
+
+    def _apply_overrides_to_page(self) -> None:
+        """Build the catalog and the movelist entries again from the working overrides (what Save writes), so a new
+        name shows in the Move list at once, and keep the selection."""
+        if not self.char_data:
+            return
+        old = self.current_editor_move
+        key = (old.category, old.move_id, old.input) if old is not None else None
+        mv_key = self.current_move.key if self.current_move is not None else None
+        with _oe.using_overrides(self.char_id, self.overrides):
+            self.char_catalog = build_catalog(self.repo_root, self.char_id, self._acts_meta)
+            self.editor_moves = build_editor_moves(self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules)
+        self.current_editor_move = next((m for m in self.editor_moves if (m.category, m.move_id, m.input) == key), None) if key else None
+        self.current_move = self.char_catalog.move_by_key(mv_key) if mv_key else None
+        self._refresh_move_dropdown()
+        self._refresh_version_dropdown()
+        self._refresh_override_panel()
+        self._schedule_live_readout()
+
+    def _commit_overrides(self, trial: dict, status: str, rebuild: bool = True) -> None:
+        """Make `trial` the working overrides (the undo snapshot is the state before) and show the result."""
+        self._push_undo()
+        self.overrides = trial
+        if rebuild:
+            self._apply_overrides_to_page()
+        self.set_status(status)
+
+    def _override_field_edited(self, field: str) -> None:
+        em = self.current_editor_move
+        if self._ov_loading or em is None or not self.char_data:
+            return
+        st = _oe.describe(em, self.overrides).get(field)
+        if st is None or not st.enabled:
+            return
+        if field in _oe.FLAG_FIELDS:
+            value: object = bool(self.ov_flags[field].get())
+        else:
+            value = self.ov_vars[field].get().strip()
+        if value == st.value:
+            return
+        trial = copy.deepcopy(self.overrides)
+        try:
+            changed = _oe.set_field(em, trial, field, value)
+        except ValueError as exc:
+            self.set_status(str(exc))
+            self._refresh_override_panel()
+            return
+        if not changed:
+            self._refresh_override_panel()
+            return
+        self._commit_overrides(trial, f"{em.label}: {field} changed ({st.note}). Save writes it.")
+
+    def _override_flag_edited(self, flag: str) -> None:
+        self._override_field_edited(flag)
+
+    def _override_traits_edited(self) -> None:
+        if self._ov_loading or not self.char_data:
+            return
+        trial = copy.deepcopy(self.overrides)
+        if not _oe.set_traits(trial, self.txt_traits.get("1.0", "end")):
+            return
+        self._commit_overrides(trial, "Traits changed. Save writes them.", rebuild=False)
+
     def _write_src_stage(self) -> bool:
         """Write the staged assist / entry / timer edits to src/ (the caller has backed the files up). True when a
         file changed. The stage restarts from the files as they are now."""
@@ -3731,6 +3922,9 @@ class MoveEditorApp:
             for fp in self.src_stage.backup_files():
                 if fp not in files_to_backup and fp.exists():
                     files_to_backup.append(fp)
+        ov_path = _mc.override_path(self.char_id)
+        if self._overrides_dirty() and ov_path.exists():
+            files_to_backup.append(ov_path)
 
         # 1. Original baseline + timestamped snapshot BEFORE writing
         snap = self.backup_mgr.create_snapshot(
@@ -3763,6 +3957,12 @@ class MoveEditorApp:
             except SrcPatchError as exc:
                 self._error_dialog("Assist and timer edits not fully written", f"{exc}\n\nSome of them may already be in src/; the backup has the originals.")
                 code_changed = True
+        if self._overrides_dirty():
+            try:
+                _mc.save_overrides(self.char_id, self.overrides)
+                self._overrides_saved = copy.deepcopy(self.overrides)
+            except (OSError, TypeError, ValueError) as exc:
+                self._error_dialog("Movelist page not saved", f"{ov_path.name} could not be written: {exc}\n\nThe backup has the original.")
         if self.bounce_dirty:
             save_bounce_rules(self.repo_root, self.bounce_rules)
             code_changed = True
@@ -4249,7 +4449,7 @@ class MoveEditorApp:
                 pass
             self._test_proc = None
         self._restore_temp_test_patch()
-        if (self.dirty_data or self.dirty_src_c):
+        if self.dirty_data or self.dirty_src_c or self._overrides_dirty():
             res = messagebox.askyesnocancel("Unsaved Changes", "Save changes before closing?")
             if res is None:
                 return
