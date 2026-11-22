@@ -1,0 +1,58 @@
+{
+  "full_page": true,
+  "traits": [
+    "Double Lariat (PP) and Quick Double Lariat (KK) work on the ground and in the air; in the air they can be done once per jump unless he super jumps.",
+    "Spinning Pile Driver (360+P) is a command throw on the ground and in the air; in the air it can be done once per jump.",
+    "Flying Powerbomb (41236+K) becomes Atomic Suplex up close; Aerial Russian Slam (623+K) is the other kick grab.",
+    "Iron Body (421+LK, hyper) turns him into Mecha Zangief and back; as Mecha he loses Banishing Flat and Ultra Final Atomic Buster, and gains Vodka Fire (236+P) and Siberian Blizzard (360+KK).",
+    "Stand HK hits a second time on the animation's mark; Stand LP with the stick back steps forward, shakes the screen and turns him round."
+  ],
+  "command_names": {
+    "4+LP": "Back Light Punch (step)",
+    "j.2LP": "Jump LP, stick down (dive to the floor)",
+    "j.8MP": "Jump MP, stick up",
+    "j.6HP": "Jump HP, stick forward",
+    "j.2HP": "Jump HP, stick down",
+    "j.2LK": "Jump LK, stick down"
+  },
+  "throw_names": {
+    "214+LP": "Command Throw",
+    "3+HK": "Crouching Kick Throw",
+    "j.2/4/6+HP": "Air Throw (punch)"
+  },
+  "moves": {
+    "sp_banish": {
+      "name": "Banishing Flat"
+    },
+    "sp_screw": {
+      "name": "Spinning Pile Driver"
+    },
+    "sp_powerbomb": {
+      "name": "Flying Powerbomb"
+    },
+    "sp_russian": {
+      "name": "Aerial Russian Slam"
+    },
+    "sp_vodka": {
+      "name": "Vodka Fire (Mecha Zangief)",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3,pre:421+LK|wait_act"
+        }
+      }
+    },
+    "sp_iron": {
+      "name": "Iron Body (Mecha Zangief and back)"
+    },
+    "sp_blizzard": {
+      "name": "Siberian Blizzard (Mecha Zangief)",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3,pre:421+LK|wait_act"
+        }
+      }
+    }
+  }
+}

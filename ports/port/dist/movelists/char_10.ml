@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	10	Tron Bonne	auto
+CHAR	10	Tron Bonne	full
 ASSIST	alpha	Throw	Throw	Lunch Rush	Pos:-48
 ASSIST	beta	Kick	Anti-air	King Kobun	Pos:-48,Dmg:20,Mid
 ASSIST	gamma	Gustaff Fire	Projectile	King Kobun	Pos:-48,Dmg:15,Mid
+TRAIT	Bonne Strike (236+K, ground or air) is a run of rolling hits; mashing the button speeds them up, and it has a last hit of its own on the ground and in the air.
+TRAIT	Beacon Bomb (236+P, ground) has Tron and a claw that catches the opponent.
+TRAIT	Kobun Launch (623+P, ground) launches a Servbot; King Kobun (214+PP, ground) grows a big Servbot that rushes with later hits.
+TRAIT	Lunch Rush (236+PP, ground) is a short beam.
+TRAIT	Standing LK has a second hit; her assist moves (throw, kick and Gustaff's fire) are not on the move list.
 MOVE	NORM	Stand LP	5LP	5	6	4	+2	+1	M	
 MOVE	NORM	Stand MP	5MP	7	12	17	+2	-3	M	
 MOVE	NORM	Stand HP	5HP	11	34(14)	47	Launch	-54	M	
@@ -26,6 +31,6 @@ MOVE	SPEC	Bonne Strike	236+K	7	18	-	Launch	-16	M
 MOVE	SPEC	Beacon Bomb (LP)	236+LP	44	1	33	+149	-16	M	Projectile
 MOVE	SPEC	Beacon Bomb (HP)	236+HP	44	1	33	+149	-60	M	Projectile
 MOVE	SPEC	Kobun Launch	623+P	20	1	35	-38	-38	M	Projectile
-MOVE	HYPER	King Kobun	214+PP	-	-	-	-	-	-	
+MOVE	HYPER	King Kobun	214+PP	12	1	138	Launch	-88	M	
 MOVE	HYPER	Lunch Rush	236+PP	23	4	96	KD	-82	M	
 NOTE	Bonne Strike: recovery continues in a later state, so it is not listed

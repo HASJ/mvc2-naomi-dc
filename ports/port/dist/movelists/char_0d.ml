@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	0d	Hulk	auto
+CHAR	0d	Hulk	full
 ASSIST	alpha	Gamma Slam (L)	Ground	Gamma Wave	Pos:-48,Dmg:8,Mid,Projectile
 ASSIST	beta	Gamma Charge (L)	Dash	Gamma Crush	Pos:+16,Dmg:21,Mid,Launch,Invuln:11F
 ASSIST	gamma	Gamma Charge (L)	Anti-air	Gamma Quake	Pos:-48,Dmg:21,Mid,Launch,Invuln:11F
+TRAIT	Super armor: pl0d_main refills his timed armor every frame, so he takes hits without flinching.
+TRAIT	Gamma Charge is a charge move: [4]6+K goes forward and [2]8+K goes up; the kick and the stick steer it while it is charged.
+TRAIT	Gamma Slam (236+P) and Gamma Wave (236+PP) send a wave along the ground that throws up a column of rock every few frames.
+TRAIT	Gamma Tornado (63214+P) is a grabbing spin that ends in a throw; Gamma Crush (214+PP) rises and comes down on the opponent.
+TRAIT	Gamma Quake (236+KK) is a pose that drops rocks from the top of the screen.
 MOVE	NORM	Stand LP	5LP	8	5	31	-17	-18	M	
 MOVE	NORM	Stand MP	5MP	12	7	31	Launch	-32	M	
 MOVE	NORM	Stand HP	5HP	14	2	50	Launch	-32	M	
@@ -28,8 +33,8 @@ MOVE	SPEC	Gamma Slam (LP)	236+LP	16	1	51	-9	-16	M	Projectile
 MOVE	SPEC	Gamma Slam (HP)	236+HP	26	1	73	-31	-38	M	Projectile
 MOVE	SPEC	Gamma Tornado (LP)	63214+LP	17	2	23	KD	+13	M	
 MOVE	SPEC	Gamma Tornado (HP)	63214+HP	21	2	37	KD	+9	M	
-MOVE	SPEC	Gamma Charge, upward (LK)	[2]8+LK	4	16	38	Launch	-	M	
-MOVE	SPEC	Gamma Charge, upward (HK)	[2]8+HK	4	32	57	Launch	-	M	
+MOVE	SPEC	Gamma Charge (upward) (LK)	[2]8+LK	4	16	38	Launch	-	M	
+MOVE	SPEC	Gamma Charge (upward) (HK)	[2]8+HK	4	32	57	Launch	-	M	
 MOVE	HYPER	Gamma Crush	214+PP	14	35	100	KD	-121	M	
 MOVE	HYPER	Gamma Wave	236+PP	24	1	59	KD	-26	M	Projectile
 MOVE	HYPER	Gamma Quake	236+KK	7	14(5)	80	KD	-66	M	

@@ -745,6 +745,96 @@ class StarterPageTests(unittest.TestCase):
         self.assertEqual(self.move(0x1E, "Jigoku Guruma")[-1], "Throw")
 
 
+class FullPageBatchCTests(unittest.TestCase):
+    """p5-4c: sixteen more curated pages, `command_names`, Start moves, the PP/KK/Start button guard and the harness fixes."""
+
+    PAGES = (0x01, 0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name)
+        gm.main(["--no-measured", "--out-root", str(cls.out)])
+        cls.outs = gm.Outputs.under(cls.out)
+        cls.jobs = cls.outs.jobs.read_text(encoding="utf-8").splitlines()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def ml(self, char_id):
+        return (self.outs.ml_dir / f"char_{char_id:02x}.ml").read_text(encoding="utf-8").splitlines()
+
+    def job(self, key, block):
+        start = self.jobs.index(block)
+        for line in self.jobs[start + 1 :]:
+            if line.startswith("CHAR	"):
+                break
+            if line.startswith("JOB	" + key + "	"):
+                return line
+        self.fail(f"{key} not in {block}")
+
+    def test_sixteen_pages_are_full(self):
+        for char_id in self.PAGES:
+            lines = self.ml(char_id)
+            self.assertTrue(lines[1].endswith("	full"), char_id)
+            traits = [l for l in lines if l.startswith("TRAIT	")]
+            self.assertTrue(4 <= len(traits) <= 5, (char_id, len(traits)))
+            self.assertTrue(any(l.startswith("ASSIST	") for l in lines), char_id)
+
+    def test_pages_name_their_specials(self):
+        for char_id in self.PAGES:
+            names = {l.split("	")[2] for l in self.ml(char_id) if l.startswith("MOVE	")}
+            for key, mv in mc.load_overrides(char_id).get("moves", {}).items():
+                if mv.get("name"):
+                    self.assertTrue(any(n.startswith(mv["name"]) for n in names), (char_id, key, mv["name"]))
+
+    def test_start_is_a_button_name(self):
+        self.assertEqual(mc._BUTTON_NAMES["KEY_START"][0], "Start")
+        self.assertEqual(gm.input_for("236+Start", "*", False)[1], "236+Start")
+
+    def test_button_guard_never_doubles_a_pair(self):
+        for cmd in ("236+PP", "214+KK", "236+Start"):
+            for vkey in ("*", "LP", "LK"):
+                self.assertEqual(gm.input_for(cmd, vkey, True)[1], cmd, (cmd, vkey))
+        self.assertEqual(gm.input_for("236+P", "*", True)[1], "236+PP")
+        text = "\n".join(self.jobs)
+        for bad in ("PLP", "KLK", "KKK", "PPP"):
+            self.assertNotIn(bad, text)
+
+    def test_dan_taunt_moves_use_start(self):
+        dan = "CHAR	23	Dan"
+        self.assertIn("	236+Start	", self.job("sp_zenten:*", dan))
+        self.assertIn("	214+Start	", self.job("sp_kouten:*", dan))
+        self.assertIn("	236236+Start	", self.job("sp_densetsu:*", dan))
+
+    def test_command_names_and_combo_name(self):
+        for char_id in self.PAGES:
+            rows = [l.split("	") for l in self.ml(char_id) if l.startswith("MOVE	")]
+            for command, name in (mc.load_overrides(char_id).get("command_names") or {}).items():
+                self.assertTrue(any(r[3] == command and r[2] == name for r in rows), (char_id, command, name))
+        self.assertEqual(mc.load_overrides(0x12).get("combo_name"), "Plasma Combo")
+        self.assertTrue(any(l.split("	")[2].startswith("Plasma Combo") for l in self.ml(0x12) if l.startswith("MOVE	")))
+
+    def test_forced_measure_makes_a_static_blank_move_measurable(self):
+        morrigan = "CHAR	03	Morrigan"
+        self.assertFalse(self.job("cmd_6_hk", morrigan).endswith("skip"))
+        self.assertFalse(self.job("sp_silhouette:*", morrigan).endswith("skip"))
+
+    def test_special_cases_of_the_brief(self):
+        self.assertTrue(self.job("sp_cobras:*", "CHAR	04	Anakaris").endswith("non_attack"))
+        self.assertTrue(self.job("sp_return:*", "CHAR	11	Jill").endswith("non_attack"))
+        self.assertTrue(self.job("sp_fantome:LK", "CHAR	13	Ruby Heart").endswith("non_attack"))
+        self.assertIn("pre:421+LK|wait_act", self.job("sp_blizzard:*", "CHAR	01	Zangief"))
+
+    def test_harness_source_has_the_fixes(self):
+        src = (REPO / "ports" / "port" / "training" / "training_measure.c").read_text(encoding="utf-8")
+        self.assertIn("TM_PASS_FRAMES_BUSY 600", src)
+        self.assertIn("non_attack ? TM_PASS_FRAMES_BUSY : TM_PASS_FRAMES", src)
+        self.assertIn("digits[i] == digits[i + 1]", src)  # a neutral between a repeated direction
+        self.assertIn("JVS_START | JVS_B4", src)  # Start goes with LK so the training filter passes it to the game
+
+
 class MergeResultsTests(unittest.TestCase):
     def test_re_measured_character_loses_stale_rows(self):
         old = {(0, "a"): "x", (0, "gone"): "y", (5, "b"): "z"}

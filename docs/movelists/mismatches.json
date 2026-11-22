@@ -1403,7 +1403,7 @@
     "char": "01",
     "name": "Zangief",
     "move_id": "cmd_j_2lp",
-    "move": "Jump LP with the stick down",
+    "move": "Jump LP, stick down (dive to the floor)",
     "input": "j.2LP",
     "status": "OK",
     "computed": {
@@ -1432,7 +1432,7 @@
     "char": "01",
     "name": "Zangief",
     "move_id": "cmd_j_8mp",
-    "move": "Jump MP with the stick up",
+    "move": "Jump MP, stick up",
     "input": "j.8MP",
     "status": "OK",
     "computed": {
@@ -1462,7 +1462,7 @@
     "char": "01",
     "name": "Zangief",
     "move_id": "cmd_j_6hp",
-    "move": "Jump HP with the stick forward",
+    "move": "Jump HP, stick forward",
     "input": "j.6HP",
     "status": "OK",
     "computed": {
@@ -1489,7 +1489,7 @@
     "char": "01",
     "name": "Zangief",
     "move_id": "cmd_j_2hp",
-    "move": "Jump HP with the stick down",
+    "move": "Jump HP, stick down",
     "input": "j.2HP",
     "status": "OK",
     "computed": {
@@ -1519,7 +1519,7 @@
     "char": "01",
     "name": "Zangief",
     "move_id": "cmd_j_2lk",
-    "move": "Jump LK with the stick down",
+    "move": "Jump LK, stick down",
     "input": "j.2LK",
     "status": "OK",
     "computed": {
@@ -1610,8 +1610,38 @@
   {
     "char": "01",
     "name": "Zangief",
+    "move_id": "sp_vodka:*",
+    "move": "Vodka Fire (Mecha Zangief)",
+    "input": "236+P",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "69",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
     "move_id": "sp_iron:*",
-    "move": "Iron Body: Mecha Zangief and back",
+    "move": "Iron Body (Mecha Zangief and back)",
     "input": "421+LK",
     "status": "OK",
     "computed": {
@@ -1638,9 +1668,9 @@
     "char": "01",
     "name": "Zangief",
     "move_id": "sp_blizzard:*",
-    "move": "Siberian Blizzard",
+    "move": "Siberian Blizzard (Mecha Zangief)",
     "input": "360+KK",
-    "status": "TIMEOUT",
+    "status": "OK",
     "computed": {
       "st": "12",
       "act": "34",
@@ -1648,9 +1678,20 @@
       "hit": "Launch",
       "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "timeout",
+    "measured": {
+      "st": "11",
+      "act": "51",
+      "rec": "46",
+      "hit": "Launch",
+      "blk": "-76"
+    },
+    "deltas": {
+      "st": -1,
+      "act": 17,
+      "rec": null,
+      "blk": null
+    },
+    "note": "",
     "code_timers": []
   },
   {
@@ -2133,7 +2174,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "cmd_6_hp",
-    "move": "Stand HP with the stick forward",
+    "move": "Forward Heavy Punch",
     "input": "6+HP",
     "status": "OK",
     "computed": {
@@ -2160,7 +2201,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "cmd_4_hp",
-    "move": "Stand HP with the stick back",
+    "move": "Back Heavy Punch",
     "input": "4+HP",
     "status": "OK",
     "computed": {
@@ -2187,7 +2228,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "cmd_4_lk",
-    "move": "Stand LK with the stick back",
+    "move": "Back Light Kick",
     "input": "4+LK",
     "status": "OK",
     "computed": {
@@ -2216,7 +2257,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "cmd_4_hk",
-    "move": "Stand HK with the stick back",
+    "move": "Back Heavy Kick",
     "input": "4+HK",
     "status": "OK",
     "computed": {
@@ -2243,7 +2284,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "cmd_6_hk",
-    "move": "Stand HK with the stick forward",
+    "move": "Forward Heavy Kick",
     "input": "6+HK",
     "status": "OK",
     "computed": {
@@ -2270,7 +2311,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "cmd_j_8hp",
-    "move": "Jump Up HP",
+    "move": "Jump HP, stick up",
     "input": "j.8HP",
     "status": "OK",
     "computed": {
@@ -2298,7 +2339,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "cmd_j_8mk",
-    "move": "Jump Up MK",
+    "move": "Jump MK, stick up",
     "input": "j.8MK",
     "status": "OK",
     "computed": {
@@ -2328,7 +2369,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "cmd_j_8hk",
-    "move": "Jump Up HK",
+    "move": "Jump HK, stick up",
     "input": "j.8HK",
     "status": "OK",
     "computed": {
@@ -2474,7 +2515,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "sp_jsmr:LK",
-    "move": "Somersault Kick in the air (LK)",
+    "move": "Somersault Kick (air) (LK)",
     "input": "air 28+LK",
     "status": "OK",
     "computed": {
@@ -2503,7 +2544,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "sp_jsmr:HK",
-    "move": "Somersault Kick in the air (HK)",
+    "move": "Somersault Kick (air) (HK)",
     "input": "air 28+HK",
     "status": "OK",
     "computed": {
@@ -2605,7 +2646,7 @@
     "char": "02",
     "name": "Guile",
     "move_id": "sp_crossfire:*",
-    "move": "Crossfire Assault",
+    "move": "Crossfire Assault (air)",
     "input": "air 236+KK",
     "status": "OK",
     "computed": {
@@ -3092,8 +3133,39 @@
   {
     "char": "03",
     "name": "Morrigan",
+    "move_id": "cmd_6_hk",
+    "move": "Hop Kick (Forward Heavy Kick)",
+    "input": "6+HK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "21",
+      "rec": "22",
+      "hit": "-4",
+      "blk": "-11"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "03",
+    "name": "Morrigan",
     "move_id": "cmd_1_hp",
-    "move": "Crouch HP with the stick back",
+    "move": "Down-back Heavy Punch",
     "input": "1+HP",
     "status": "OK",
     "computed": {
@@ -3121,7 +3193,7 @@
     "char": "03",
     "name": "Morrigan",
     "move_id": "cmd_j_2hk",
-    "move": "Jump HK with the stick down",
+    "move": "Jump HK, stick down (stops the jump)",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -3269,7 +3341,7 @@
     "char": "03",
     "name": "Morrigan",
     "move_id": "sp_shell:*",
-    "move": "Shell Kick",
+    "move": "Shell Kick (air)",
     "input": "air 214+K",
     "status": "OK",
     "computed": {
@@ -3368,6 +3440,39 @@
       "shower_init:1859 timer0 {'LP': 114, 'HP': 114}",
       "shower_wait:1882 timer0 {'LP': 44, 'HP': 44}",
       "shower_pose:1909 timer0 {'LP': 70, 'HP': 70}"
+    ]
+  },
+  {
+    "char": "03",
+    "name": "Morrigan",
+    "move_id": "sp_silhouette:*",
+    "move": "Silhouette Blade",
+    "input": "623+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "19",
+      "act": "1",
+      "rec": "74",
+      "hit": "KD",
+      "blk": "-39"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "silhouette_wait:2116 timer0 {'*': 300}"
     ]
   },
   {
@@ -3734,7 +3839,7 @@
     "char": "04",
     "name": "Anakaris",
     "move_id": "cmd_4_lk",
-    "move": "Stand LK with the stick back",
+    "move": "Back Light Kick (overhead)",
     "input": "4+LK",
     "status": "OK",
     "computed": {
@@ -3756,6 +3861,118 @@
     },
     "note": "",
     "code_timers": []
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "sp_coffin:L",
+    "move": "Coffin Dance (L)",
+    "input": "22+any",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "71",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": []
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "sp_coffin:H",
+    "move": "Coffin Dance (H)",
+    "input": "22+any",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "71",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": []
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "sp_judgement:LK",
+    "move": "Royal Judgement (air) (LK)",
+    "input": "air 236+LK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "59",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "sp_judgement:1304 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "sp_judgement:HK",
+    "move": "Royal Judgement (air) (HK)",
+    "input": "air 236+HK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "91",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "sp_judgement:1304 timer0 {'LK': 0, 'HK': 0}"
+    ]
   },
   {
     "char": "04",
@@ -3814,20 +4031,61 @@
   {
     "char": "04",
     "name": "Anakaris",
+    "move_id": "sp_magic:*",
+    "move": "Pharaoh Magic",
+    "input": "HK, LP, 2, LK, HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "349",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "magic_init:1449 timer0 {'*': 0}",
+      "magic_init:1450 timer1 {'*': 0}",
+      "magic_shot:1514 timer1 {'*': 0}",
+      "magic_shot:1522 timer1 {'*': 96}",
+      "magic_wait:1549 timer1 {'*': 43}"
+    ]
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
     "move_id": "sp_cobras:*",
     "move": "Pharaoh Cobra Throw",
     "input": "4,6+PP",
-    "status": "NO_ATTACK",
+    "status": "OK",
     "computed": {
-      "st": "140",
+      "st": "-",
       "act": "-",
       "rec": "39",
-      "hit": "-16",
-      "blk": "-22"
+      "hit": "-",
+      "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "no_hitbox",
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "224",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 185
+    },
+    "note": "non_attack",
     "code_timers": [
       "shl04_03_head_go:196 timer0 {'LP': 8, 'HP': 8}",
       "cobras_init:1585 timer0 {'LP': 0, 'HP': 0}",
@@ -3868,6 +4126,35 @@
       "illusion_init:1756 timer1 {'LP': 0, 'HP': 0}",
       "illusion_rise:1805 timer0 {'LP': 32, 'HP': 32}",
       "illusion_appear:1837 timer0 {'LP': 180, 'HP': 180}"
+    ]
+  },
+  {
+    "char": "04",
+    "name": "Anakaris",
+    "move_id": "sp_coffins:*",
+    "move": "Coffin Fall",
+    "input": "22+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "332",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "coffins_init:1940 timer0 {'*': 0}"
     ]
   },
   {
@@ -6640,6 +6927,76 @@
   {
     "char": "07",
     "name": "Wolverine",
+    "move_id": "sp_barrage:LP",
+    "move": "Berserker Barrage (LP)",
+    "input": "236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "1",
+      "rec": "34",
+      "hit": "Launch",
+      "blk": "-3"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "barrage_init:1858 timer0 {'LP': 4, 'HP': 8}",
+      "barrage_init:1859 timer1 {'LP': 0, 'HP': 0}",
+      "barrage_move:1923 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "07",
+    "name": "Wolverine",
+    "move_id": "sp_barrage:HP",
+    "move": "Berserker Barrage (HP)",
+    "input": "236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "49",
+      "hit": "Launch",
+      "blk": "-15"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "barrage_init:1858 timer0 {'LP': 4, 'HP': 8}",
+      "barrage_init:1859 timer1 {'LP': 0, 'HP': 0}",
+      "barrage_move:1923 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "07",
+    "name": "Wolverine",
     "move_id": "sp_slash:LP",
     "move": "Berserker Slash (LP)",
     "input": "214+LP",
@@ -7253,7 +7610,7 @@
     "char": "08",
     "name": "Psylocke",
     "move_id": "cmd_6_hk",
-    "move": "Standing HK with the stick forward",
+    "move": "Forward Heavy Kick (hop)",
     "input": "6+HK",
     "status": "OK",
     "computed": {
@@ -7282,7 +7639,7 @@
     "char": "08",
     "name": "Psylocke",
     "move_id": "cmd_j_8hk",
-    "move": "Jumping HK with the stick up",
+    "move": "Jump HK, stick up (hits twice)",
     "input": "j.8HK",
     "status": "OK",
     "computed": {
@@ -7305,6 +7662,39 @@
     },
     "note": "",
     "code_timers": []
+  },
+  {
+    "char": "08",
+    "name": "Psylocke",
+    "move_id": "sp_blast:*",
+    "move": "Psy-Blast",
+    "input": "236+P",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "1",
+      "rec": "34",
+      "hit": "+26",
+      "blk": "+25"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl08_00_init:60 timer0 {'LP': 0, 'HP': 0}"
+    ]
   },
   {
     "char": "08",
@@ -7428,7 +7818,7 @@
     "char": "08",
     "name": "Psylocke",
     "move_id": "sp_leap:*",
-    "move": "a leaping slash, LP then back and HK",
+    "move": "Leaping Slash (hidden)",
     "input": "LP, 4, HK",
     "status": "OK",
     "computed": {
@@ -7452,6 +7842,76 @@
       "blk": -47
     },
     "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "08",
+    "name": "Psylocke",
+    "move_id": "sp_butterfly:*",
+    "move": "Kocho-Gakure",
+    "input": "214+KK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "135",
+      "hit": "KD",
+      "blk": "-18"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl08_01_init:81 timer0 {'LK': 0, 'HK': 0}",
+      "shl08_01_move:92 timer0 {'LK': 3, 'HK': 3}",
+      "shl08_01_move:109 timer1 {'LK': 8, 'HK': 8}",
+      "butterfly_init:1588 timer0 {'LK': 80, 'HK': 80}",
+      "butterfly_init:1589 timer1 {'LK': 0, 'HK': 0}",
+      "butterfly_shot:1633 timer0 {'LK': 56, 'HK': 56}",
+      "butterfly_shot:1652 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "08",
+    "name": "Psylocke",
+    "move_id": "sp_thrust:*",
+    "move": "Psy-Thrust",
+    "input": "236+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "25",
+      "act": "45",
+      "rec": "59",
+      "hit": "KD",
+      "blk": "-44"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
     "code_timers": []
   },
   {
@@ -7849,7 +8309,7 @@
     "char": "09",
     "name": "Iceman",
     "move_id": "cmd_j_2hk",
-    "move": "Jumping HK with the stick down",
+    "move": "Jump HK, stick down",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -7950,6 +8410,206 @@
   {
     "char": "09",
     "name": "Iceman",
+    "move_id": "sp_beam:LP",
+    "move": "Ice Beam (LP)",
+    "input": "236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "47",
+      "hit": "Launch",
+      "blk": "-18"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl09_03_color:78 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:204 timer0 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:207 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_move:301 timer0 {'LP': 1, 'HP': 1}",
+      "beam_init:1043 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_beam:HP",
+    "move": "Ice Beam (HP)",
+    "input": "236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "48",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl09_03_color:78 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:204 timer0 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:207 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_move:301 timer0 {'LP': 1, 'HP': 1}",
+      "beam_init:1043 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_fist:LP",
+    "move": "Ice Fist (buff) (LP)",
+    "input": "214+LP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "44",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": []
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_fist:HP",
+    "move": "Ice Fist (buff) (HP)",
+    "input": "214+HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "44",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": []
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_jbeam:LP",
+    "move": "Ice Beam (air) (LP)",
+    "input": "air 236+LP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "47",
+      "hit": "Launch",
+      "blk": "-8"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl09_03_color:78 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:204 timer0 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:207 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_move:301 timer0 {'LP': 1, 'HP': 1}",
+      "jbeam_init:1290 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_jbeam:HP",
+    "move": "Ice Beam (air) (HP)",
+    "input": "air 236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "52",
+      "hit": "Launch",
+      "blk": "-26"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl09_03_color:78 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:204 timer0 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:207 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_move:301 timer0 {'LP': 1, 'HP': 1}",
+      "jbeam_init:1290 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
     "move_id": "sp_arctic:*",
     "move": "Arctic Attack",
     "input": "236+PP",
@@ -7966,14 +8626,14 @@
       "act": "1",
       "rec": "153",
       "hit": "KD",
-      "blk": "-41"
+      "blk": "-116"
     },
     "deltas": {
       "st": 15,
       "act": null,
       "rec": 24,
       "hit": null,
-      "blk": 71
+      "blk": -4
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -9265,7 +9925,7 @@
     "char": "0b",
     "name": "Captain America",
     "move_id": "cmd_j_2hk",
-    "move": "Jumping HK with the stick down",
+    "move": "Jump HK, stick down",
     "input": "j.2HK",
     "status": "OK",
     "computed": {
@@ -9293,7 +9953,7 @@
     "char": "0b",
     "name": "Captain America",
     "move_id": "cmd_j_8hk",
-    "move": "Jumping HK with the stick up",
+    "move": "Jump HK, stick up",
     "input": "j.8HK",
     "status": "OK",
     "computed": {
@@ -9342,6 +10002,37 @@
       "hit": 1
     },
     "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "0b",
+    "name": "Captain America",
+    "move_id": "sp_slash:HP",
+    "move": "Shield Slash (HP)",
+    "input": "236+HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "31",
+      "hit": "+1",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
     "code_timers": []
   },
   {
@@ -10260,6 +10951,41 @@
   {
     "char": "0c",
     "name": "Spider-Man",
+    "move_id": "sp_maximum:*",
+    "move": "Maximum Spider",
+    "input": "236+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "45",
+      "act": "62(42)",
+      "rec": "36",
+      "hit": "KD",
+      "blk": "-44"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "maximum_init:2017 timer0 {'*': 40}",
+      "maximum_dash_start:2155 timer0 {'*': 30}",
+      "maximum_dash_hit:2309 timer0 {'*': 30}"
+    ]
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
     "move_id": "sp_crawler:*",
     "move": "Crawler Assault",
     "input": "236+KK",
@@ -11018,7 +11744,7 @@
     "char": "0d",
     "name": "Hulk",
     "move_id": "sp_ucharge:LK",
-    "move": "Gamma Charge, upward (LK)",
+    "move": "Gamma Charge (upward) (LK)",
     "input": "[2]8+LK",
     "status": "OK",
     "computed": {
@@ -11049,7 +11775,7 @@
     "char": "0d",
     "name": "Hulk",
     "move_id": "sp_ucharge:HK",
-    "move": "Gamma Charge, upward (HK)",
+    "move": "Gamma Charge (upward) (HK)",
     "input": "[2]8+HK",
     "status": "OK",
     "computed": {
@@ -11669,6 +12395,37 @@
       "fang_init:920 timer0 {'LP': 1, 'HP': 1}",
       "fang_move:977 timer0 {'LP': 0, 'HP': 0}"
     ]
+  },
+  {
+    "char": "0e",
+    "name": "Venom",
+    "move_id": "sp_rush:LK",
+    "move": "Venom Rush (LK)",
+    "input": "236+LK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "24",
+      "act": "1",
+      "rec": "56",
+      "hit": "Launch",
+      "blk": "-21"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
   },
   {
     "char": "0e",
@@ -12310,6 +13067,41 @@
   {
     "char": "0f",
     "name": "Doctor Doom",
+    "move_id": "sp_shield:*",
+    "move": "Molecular Shield",
+    "input": "63214+K",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "2",
+      "act": "1",
+      "rec": "129",
+      "hit": "Launch",
+      "blk": "-66"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shield_wait:1538 timer0 {'LK': 36, 'HK': 36}",
+      "shield_wait:1539 timer1 {'LK': 0, 'HK': 0}",
+      "shield_shot:1554 timer0 {'LK': 90, 'HK': 90}"
+    ]
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
     "move_id": "sp_fly:*",
     "move": "Flight",
     "input": "214+KK",
@@ -12370,6 +13162,39 @@
       "array_air_start:1716 timer0 {'LP': 90, 'HP': 90}",
       "array_air_start:1717 timer1 {'LP': 0, 'HP': 0}",
       "array_air_move:1747 timer1 {'LP': 10, 'HP': 10}"
+    ]
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "sp_cage:*",
+    "move": "Electric Cage",
+    "input": "236+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "25",
+      "act": "1",
+      "rec": "93",
+      "hit": "Launch",
+      "blk": "-32"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "cage_move:1854 timer0 {'*': 20}"
     ]
   },
   {
@@ -12987,6 +13812,37 @@
   {
     "char": "10",
     "name": "Tron Bonne",
+    "move_id": "sp_king:*",
+    "move": "King Kobun",
+    "input": "214+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "138",
+      "hit": "Launch",
+      "blk": "-88"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "10",
+    "name": "Tron Bonne",
     "move_id": "sp_lunch:*",
     "move": "Lunch Rush",
     "input": "236+PP",
@@ -13501,6 +14357,71 @@
   {
     "char": "11",
     "name": "Jill",
+    "move_id": "sp_cerberus:*",
+    "move": "Cerberus Escape",
+    "input": "236+LK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "2",
+      "act": "1",
+      "rec": "42",
+      "hit": "Launch",
+      "blk": "+11"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "cerberus_wait:1194 cancel_timer {'*': 16}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_crow:*",
+    "move": "Crow Escape",
+    "input": "236+HK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "2",
+      "act": "1",
+      "rec": "51",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "crow_wait:1310 cancel_timer {'*': 16}",
+      "crow_shot:1324 timer0 {'*': 32}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
     "move_id": "sp_zombie:LK",
     "move": "Zombie Escape (LK)",
     "input": "214+LK",
@@ -13594,17 +14515,25 @@
     "move_id": "sp_return:*",
     "move": "Return Fire",
     "input": "63214+P",
-    "status": "NO_ATTACK",
+    "status": "OK",
     "computed": {
-      "st": "67",
-      "act": "3",
+      "st": "-",
+      "act": "-",
       "rec": "17",
-      "hit": "+4",
-      "blk": "-2"
+      "hit": "-",
+      "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "no_hitbox",
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "60",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 43
+    },
+    "note": "non_attack",
     "code_timers": [
       "return_flash:1457 timer0 {'*': 1}",
       "return_flash:1464 timer0 {'*': 0}",
@@ -13694,6 +14623,64 @@
       "stars_j_start:1650 timer0 {'LP': 15}",
       "stars_j_rush:1683 timer0 {'LP': 1, 'HP': 1}"
     ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_grenade:LP",
+    "move": "Grenade Launcher (LP)",
+    "input": "623+LP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "28",
+      "act": "1",
+      "rec": "49",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_grenade:HP",
+    "move": "Grenade Launcher (HP)",
+    "input": "623+HP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "28",
+      "act": "1",
+      "rec": "49",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
   },
   {
     "char": "11",
@@ -14410,7 +15397,7 @@
     "char": "12",
     "name": "Hayato",
     "move_id": "combo_4lp_lp_lp_lp",
-    "move": "Target Combo (4 hits)",
+    "move": "Plasma Combo (4 hits)",
     "input": "4LP, LP, LP, LP",
     "status": "SKIP",
     "computed": {
@@ -14429,7 +15416,7 @@
     "char": "12",
     "name": "Hayato",
     "move_id": "combo_4lp_lp_lp_hk_lp_lp",
-    "move": "Target Combo (6 hits)",
+    "move": "Plasma Combo (6 hits)",
     "input": "4LP, LP, LP, HK, LP, LP",
     "status": "SKIP",
     "computed": {
@@ -14448,7 +15435,7 @@
     "char": "12",
     "name": "Hayato",
     "move_id": "combo_4lp_lp_hp_hk_lp_lp",
-    "move": "Target Combo (6 hits)",
+    "move": "Plasma Combo (6 hits)",
     "input": "4LP, LP, HP, HK, LP, LP",
     "status": "SKIP",
     "computed": {
@@ -14467,7 +15454,7 @@
     "char": "12",
     "name": "Hayato",
     "move_id": "combo_4hp_lp_hp_hp_hp",
-    "move": "Target Combo (5 hits)",
+    "move": "Plasma Combo (5 hits)",
     "input": "4HP, LP, HP, HP, HP",
     "status": "SKIP",
     "computed": {
@@ -14486,7 +15473,7 @@
     "char": "12",
     "name": "Hayato",
     "move_id": "combo_4hp_lp_hp_lk_hp",
-    "move": "Target Combo (5 hits)",
+    "move": "Plasma Combo (5 hits)",
     "input": "4HP, LP, HP, LK, HP",
     "status": "SKIP",
     "computed": {
@@ -14623,6 +15610,33 @@
       "guren_move:2703 timer0 {'LP': 1, 'HP': 1}",
       "guren_up:2732 timer0 {'LP': 6, 'HP': 6}"
     ]
+  },
+  {
+    "char": "12",
+    "name": "Hayato",
+    "move_id": "sp_byakko:*",
+    "move": "Byakkou Hou",
+    "input": "4,6+PP",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "36",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": []
   },
   {
     "char": "12",
@@ -15304,20 +16318,58 @@
   {
     "char": "13",
     "name": "Ruby Heart",
-    "move_id": "sp_fantome:*",
-    "move": "Fantome",
-    "input": "214+K",
-    "status": "NO_ATTACK",
+    "move_id": "sp_fantome:LK",
+    "move": "Fantome (LK)",
+    "input": "214+LK",
+    "status": "OK",
     "computed": {
-      "st": "1",
+      "st": "-",
       "act": "-",
       "rec": "40",
-      "hit": "-17",
-      "blk": "-23"
+      "hit": "-",
+      "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "no_hitbox",
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "41",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 1
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "ef_fantome_start:804 timer0 {'LK': 10, 'HK': 10}",
+      "ef_fantome_end:821 timer0 {'LK': 10, 'HK': 10}"
+    ]
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "sp_fantome:HK",
+    "move": "Fantome (HK)",
+    "input": "214+HK",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "40",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "41",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 1
+    },
+    "note": "non_attack",
     "code_timers": [
       "ef_fantome_start:804 timer0 {'LK': 10, 'HK': 10}",
       "ef_fantome_end:821 timer0 {'LK': 10, 'HK': 10}"
@@ -23176,7 +24228,7 @@
     "move_id": "sp_tellme:*",
     "move": "Tell Me Why",
     "input": "22+KK",
-    "status": "NO_ATTACK",
+    "status": "OK",
     "computed": {
       "st": "-",
       "act": "-",
@@ -23184,9 +24236,17 @@
       "hit": "-",
       "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "non_attack,input_not_accepted",
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "30",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": -14
+    },
+    "note": "non_attack",
     "code_timers": [
       "tellme_init:2328 timer0 {'*': 21}"
     ]
@@ -26588,8 +27648,8 @@
     "name": "Dan",
     "move_id": "sp_zenten:*",
     "move": "Zenten Chouhatsu",
-    "input": "236",
-    "status": "NO_ATTACK",
+    "input": "236+Start",
+    "status": "OK",
     "computed": {
       "st": "-",
       "act": "-",
@@ -26597,9 +27657,17 @@
       "hit": "-",
       "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "non_attack,input_not_accepted",
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "104",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 44
+    },
+    "note": "non_attack",
     "code_timers": [
       "roll_move:2128 timer0 {'*': 60}"
     ]
@@ -26609,8 +27677,8 @@
     "name": "Dan",
     "move_id": "sp_kouten:*",
     "move": "Kouten Chouhatsu",
-    "input": "214",
-    "status": "NO_ATTACK",
+    "input": "214+Start",
+    "status": "OK",
     "computed": {
       "st": "-",
       "act": "-",
@@ -26618,9 +27686,17 @@
       "hit": "-",
       "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "non_attack,input_not_accepted",
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "104",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 44
+    },
+    "note": "non_attack",
     "code_timers": [
       "roll_move:2128 timer0 {'*': 60}"
     ]
@@ -26845,8 +27921,8 @@
     "name": "Dan",
     "move_id": "sp_densetsu:*",
     "move": "Chouhatsu Densetsu",
-    "input": "236236",
-    "status": "NO_ATTACK",
+    "input": "236236+Start",
+    "status": "OK",
     "computed": {
       "st": "-",
       "act": "-",
@@ -26854,9 +27930,17 @@
       "hit": "-",
       "blk": "-"
     },
-    "measured": null,
-    "deltas": {},
-    "note": "non_attack,input_not_accepted",
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "376",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 108
+    },
+    "note": "non_attack",
     "code_timers": [
       "densetsu_sign_init:2305 timer0 {'*': 60}"
     ]
@@ -42482,7 +43566,7 @@
     "name": "Servbot",
     "move_id": "sp_plane:*",
     "move": "Paper Planes",
-    "input": "236",
+    "input": "236+Start",
     "status": "NO_ATTACK",
     "computed": {
       "st": "1",
@@ -42493,7 +43577,7 @@
     },
     "measured": null,
     "deltas": {},
-    "note": "input_not_accepted",
+    "note": "no_hitbox",
     "code_timers": [
       "shl3a_02_init:70 timer0 {'L': 80, 'H': 80}",
       "shl3a_02_init:71 timer1 {'L': 30, 'H': 30}",

@@ -1,0 +1,43 @@
+{
+  "full_page": true,
+  "combo_name": "Plasma Combo",
+  "traits": [
+    "His normals chain: 4+LP and 4+HP open his target combos (the Plasma Combos), up to six hits.",
+    "Shiden (236+P) is a two-stage slash that dashes in and then dashes again; Guren (623+P) is a rising slash.",
+    "Byakkou Hou (4,6+PP, ground) is a slash that throws the opponent when it connects.",
+    "Black Hayato (LP, HP, 4, LK, HK, ground) is a lunging grab that ends with a last hit on the held opponent.",
+    "Plasma Field (214+KK) is a field that lasts 600 frames; Rasetsu Zan (236+PP) is a run of slashes and Engetsu (236+KK) sends waves."
+  ],
+  "moves": {
+    "sp_shiden": {
+      "name": "Shiden"
+    },
+    "sp_guren": {
+      "name": "Guren"
+    },
+    "sp_byakko": {
+      "name": "Byakkou Hou",
+      "properties": [
+        "Throw"
+      ],
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_engetsu": {
+      "name": "Engetsu"
+    },
+    "sp_rasetsu": {
+      "name": "Rasetsu Zan"
+    },
+    "sp_field": {
+      "name": "Plasma Field"
+    },
+    "sp_black": {
+      "name": "Black Hayato"
+    }
+  }
+}

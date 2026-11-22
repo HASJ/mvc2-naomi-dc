@@ -1,9 +1,13 @@
-Hayato (0x12) — Automatic Page
-==============================
+Hayato (0x12) — Full Page
+=========================
 
 Unique traits
 -------------
-  (none listed)
+  * His normals chain: 4+LP and 4+HP open his target combos (the Plasma Combos), up to six hits.
+  * Shiden (236+P) is a two-stage slash that dashes in and then dashes again; Guren (623+P) is a rising slash.
+  * Byakkou Hou (4,6+PP, ground) is a slash that throws the opponent when it connects.
+  * Black Hayato (LP, HP, 4, LK, HK, ground) is a lunging grab that ends with a last hit on the held opponent.
+  * Plasma Field (214+KK) is a field that lasts 600 frames; Rasetsu Zan (236+PP) is a run of slashes and Engetsu (236+KK) sends waves.
 
 Assists
 -------
@@ -44,11 +48,11 @@ Command Normals
   Back + standing HP    | 4+HP                    | 7  | 3   | 12  | +10    | +5  | [M] |
   Forward + standing HP | 6+HP                    | 17 | 3   | 12  | +10    | +3  | [M] |
   Jumping down + HK     | j.2HK                   | 17 | 9   | 12  | -26    | -33 | [M] | Overhead
-  Target Combo (4 hits) | 4LP, LP, LP, LP         | 16 | 4   | 22  | Launch | -12 | [C] | Chain
-  Target Combo (6 hits) | 4LP, LP, LP, HK, LP, LP | 47 | 4   | 48  | Launch | -34 | [C] | Overhead,Chain
-  Target Combo (6 hits) | 4LP, LP, HP, HK, LP, LP | 47 | 4   | 48  | Launch | -34 | [C] | Overhead,Chain
-  Target Combo (5 hits) | 4HP, LP, HP, HP, HP     | 17 | 6   | 27  | Launch | -15 | [C] | Chain
-  Target Combo (5 hits) | 4HP, LP, HP, LK, HP     | 17 | 6   | 27  | Launch | -15 | [C] | Chain
+  Plasma Combo (4 hits) | 4LP, LP, LP, LP         | 16 | 4   | 22  | Launch | -12 | [C] | Chain
+  Plasma Combo (6 hits) | 4LP, LP, LP, HK, LP, LP | 47 | 4   | 48  | Launch | -34 | [C] | Overhead,Chain
+  Plasma Combo (6 hits) | 4LP, LP, HP, HK, LP, LP | 47 | 4   | 48  | Launch | -34 | [C] | Overhead,Chain
+  Plasma Combo (5 hits) | 4HP, LP, HP, HP, HP     | 17 | 6   | 27  | Launch | -15 | [C] | Chain
+  Plasma Combo (5 hits) | 4HP, LP, HP, LK, HP     | 17 | 6   | 27  | Launch | -15 | [C] | Chain
   Air Throw             | j.4/6+HK                | -  | -   | -   | -      | -   | [-] | Throw
 
 Specials
@@ -59,7 +63,7 @@ Specials
   Shiden (HP) | 236+HP | 11 | 25(6) | 32  | Launch | -39 | [M] |
   Guren (LP)  | 623+LP | 13 | 19    | 27  | Launch | -26 | [M] |
   Guren (HP)  | 623+HP | 16 | 35    | 40  | Launch | -55 | [M] |
-  Byakkou Hou | 4,6+PP | -  | -     | -   | -      | -   | [-] |
+  Byakkou Hou | 4,6+PP | -  | -     | 36  | -      | -   | [M] | Throw
 
 Hypers
 ------

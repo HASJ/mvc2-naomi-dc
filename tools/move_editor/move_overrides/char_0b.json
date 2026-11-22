@@ -1,0 +1,42 @@
+{
+  "full_page": true,
+  "traits": [
+    "Shield Slash (236+P) throws the shield; while it is away he cannot Shield Slash again, and his standing and crouching punches, the jump HP and the crouching launcher use their shield-less hit records.",
+    "The shield guards him during a Charging Star dash (236+K), and during the dash of Hyper Charging Star (236+KK).",
+    "Stars & Stripes (623+P) and Hyper Stars & Stripes (623+PP) are ground-only; Shield Slash works in the air too, once per jump unless he super jumps.",
+    "Final Justice (236+PP, ground) is a dash that catches the opponent, hits him, tosses him up and slams him down.",
+    "Roll (63214+P) is a cartwheel; Standing MK has a second kick if the button is pressed again."
+  ],
+  "command_names": {
+    "j.2HK": "Jump HK, stick down",
+    "j.8HK": "Jump HK, stick up"
+  },
+  "moves": {
+    "sp_slash": {
+      "name": "Shield Slash",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_stars": {
+      "name": "Stars & Stripes"
+    },
+    "sp_cartwheel": {
+      "name": "Roll"
+    },
+    "sp_charge": {
+      "name": "Charging Star"
+    },
+    "sp_hstars": {
+      "name": "Hyper Stars & Stripes"
+    },
+    "sp_justice": {
+      "name": "Final Justice"
+    },
+    "sp_hcharge": {
+      "name": "Hyper Charging Star"
+    }
+  }
+}

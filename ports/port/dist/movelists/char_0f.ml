@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	0f	Doctor Doom	auto
+CHAR	0f	Doctor Doom	full
 ASSIST	alpha	Photon Shot (L)	Variety	Photon Array	Pos:-48,Dmg:6,Mid
 ASSIST	beta	Molecular Shield (L)	Anti-air	Sphere Flame	Pos:+16,Dmg:3,Mid,Launch
 ASSIST	gamma	Plasma Beam (L)	Projectile	Electric Cage	Pos:+96,Dmg:14,Mid,Launch,Projectile
+TRAIT	Flight (214+KK, ground or air) lets him fly for 480 frames; while he flies he can jump-attack freely instead of using up his air attacks.
+TRAIT	Jumping HP fires a beam from his hands (shl0f_04) that keeps going until he stops it.
+TRAIT	Plasma Beam (236+P) and Photon Shot (63214+P) work on the ground and in the air; Molecular Shield (63214+K) is ground only and circles rocks around him that then fly off in random directions.
+TRAIT	Photon Array (63214+PP) is a fan of Photon Shots; Electric Cage (236+PP) and Sphere Flame (236+KK) are ground hypers that hold the opponent with a hit every 8 frames.
+TRAIT	Standing HK has a second hit.
 MOVE	NORM	Stand LP	5LP	5	4	8	+0	-1	M	
 MOVE	NORM	Stand MP	5MP	9	10	16	-7	-12	M	
 MOVE	NORM	Stand HP	5HP	13	4	24	Launch	-10	M	
@@ -25,8 +30,8 @@ MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Plasma Beam (LP)	236+LP	20	1	43	Launch	-16	M	Projectile
 MOVE	SPEC	Plasma Beam (HP)	236+HP	20	1	43	Launch	-16	M	Projectile
 MOVE	SPEC	Photon Shot	63214+P	28	4	52	Launch	-31	M	
-MOVE	SPEC	Molecular Shield	63214+K	-	-	-	-	-	-	
+MOVE	SPEC	Molecular Shield	63214+K	2	1	129	Launch	-66	M	
 MOVE	SPEC	Flight	214+KK	-	-	14	-	-	M	
 MOVE	HYPER	Photon Array	63214+PP	28	89(81)	21	KD	-38	M	
-MOVE	HYPER	Electric Cage	236+PP	-	-	-	-	-	-	
+MOVE	HYPER	Electric Cage	236+PP	25	1	93	Launch	-32	M	
 MOVE	HYPER	Sphere Flame	236+KK	15	3	70	Launch	-51	M	

@@ -6,25 +6,25 @@ computed from `PLXX_DAT.BIN`.
 | ID | Character | Page | Moves | Measured | Computed |
 |----|-----------|------|------:|---------:|---------:|
 | 00 | [Ryu](char_00_ryu.txt) | full | 34 | 33 | 0 |
-| 01 | [Zangief](char_01_zangief.txt) | auto | 39 | 27 | 1 |
-| 02 | [Guile](char_02_guile.txt) | auto | 36 | 35 | 0 |
-| 03 | [Morrigan](char_03_morrigan.txt) | auto | 30 | 28 | 0 |
-| 04 | [Anakaris](char_04_anakaris.txt) | auto | 30 | 21 | 1 |
+| 01 | [Zangief](char_01_zangief.txt) | full | 39 | 29 | 0 |
+| 02 | [Guile](char_02_guile.txt) | full | 36 | 35 | 0 |
+| 03 | [Morrigan](char_03_morrigan.txt) | full | 30 | 30 | 0 |
+| 04 | [Anakaris](char_04_anakaris.txt) | full | 31 | 28 | 0 |
 | 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 54 | 52 | 1 |
 | 06 | [Cyclops](char_06_cyclops.txt) | full | 35 | 30 | 0 |
-| 07 | [Wolverine](char_07_wolverine.txt) | auto | 28 | 26 | 0 |
-| 08 | [Psylocke](char_08_psylocke.txt) | auto | 31 | 26 | 0 |
-| 09 | [Iceman](char_09_iceman.txt) | auto | 29 | 18 | 0 |
+| 07 | [Wolverine](char_07_wolverine.txt) | full | 28 | 28 | 0 |
+| 08 | [Psylocke](char_08_psylocke.txt) | full | 31 | 29 | 0 |
+| 09 | [Iceman](char_09_iceman.txt) | full | 30 | 24 | 0 |
 | 0a | [Rogue](char_0a_rogue.txt) | full | 30 | 26 | 4 |
-| 0b | [Captain America](char_0b_captain_america.txt) | auto | 30 | 29 | 0 |
-| 0c | [Spider-Man](char_0c_spider_man.txt) | auto | 29 | 28 | 0 |
-| 0d | [Hulk](char_0d_hulk.txt) | auto | 30 | 29 | 0 |
-| 0e | [Venom](char_0e_venom.txt) | auto | 26 | 24 | 0 |
-| 0f | [Doctor Doom](char_0f_doctor_doom.txt) | auto | 27 | 23 | 0 |
-| 10 | [Tron Bonne](char_10_tron_bonne.txt) | auto | 25 | 22 | 0 |
-| 11 | [Jill](char_11_jill.txt) | auto | 31 | 25 | 1 |
-| 12 | [Hayato](char_12_hayato.txt) | auto | 37 | 30 | 5 |
-| 13 | [Ruby Heart](char_13_ruby_heart.txt) | auto | 28 | 26 | 1 |
+| 0b | [Captain America](char_0b_captain_america.txt) | full | 30 | 30 | 0 |
+| 0c | [Spider-Man](char_0c_spider_man.txt) | full | 29 | 29 | 0 |
+| 0d | [Hulk](char_0d_hulk.txt) | full | 30 | 29 | 0 |
+| 0e | [Venom](char_0e_venom.txt) | full | 26 | 26 | 0 |
+| 0f | [Doctor Doom](char_0f_doctor_doom.txt) | full | 27 | 25 | 0 |
+| 10 | [Tron Bonne](char_10_tron_bonne.txt) | full | 25 | 23 | 0 |
+| 11 | [Jill](char_11_jill.txt) | full | 31 | 30 | 0 |
+| 12 | [Hayato](char_12_hayato.txt) | full | 37 | 31 | 5 |
+| 13 | [Ruby Heart](char_13_ruby_heart.txt) | full | 29 | 28 | 0 |
 | 14 | [SonSon](char_14_sonson.txt) | auto | 31 | 27 | 1 |
 | 15 | [Amingo](char_15_amingo.txt) | auto | 27 | 23 | 2 |
 | 16 | [Marrow](char_16_marrow.txt) | auto | 27 | 25 | 0 |
@@ -36,11 +36,11 @@ computed from `PLXX_DAT.BIN`.
 | 1c | [Mega Man](char_1c_mega_man.txt) | auto | 28 | 22 | 1 |
 | 1d | [Roll](char_1d_roll.txt) | auto | 28 | 22 | 2 |
 | 1e | [Akuma](char_1e_akuma.txt) | full | 47 | 45 | 0 |
-| 1f | [B.B. Hood](char_1f_b_b_hood.txt) | auto | 33 | 29 | 1 |
+| 1f | [B.B. Hood](char_1f_b_b_hood.txt) | auto | 33 | 30 | 0 |
 | 20 | [Felicia](char_20_felicia.txt) | auto | 32 | 31 | 0 |
 | 21 | [Charlie](char_21_charlie.txt) | full | 30 | 29 | 0 |
 | 22 | [Sakura](char_22_sakura.txt) | auto | 40 | 38 | 1 |
-| 23 | [Dan](char_23_dan.txt) | auto | 37 | 30 | 3 |
+| 23 | [Dan](char_23_dan.txt) | auto | 37 | 33 | 0 |
 | 24 | [Cammy](char_24_cammy.txt) | auto | 37 | 31 | 2 |
 | 25 | [Dhalsim](char_25_dhalsim.txt) | auto | 34 | 31 | 0 |
 | 26 | [M. Bison](char_26_m_bison.txt) | full | 31 | 30 | 0 |

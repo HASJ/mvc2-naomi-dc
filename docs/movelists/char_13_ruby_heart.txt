@@ -1,9 +1,13 @@
-Ruby Heart (0x13) — Automatic Page
-==================================
+Ruby Heart (0x13) — Full Page
+=============================
 
 Unique traits
 -------------
-  (none listed)
+  * Schwarzaile (236+P) is a flight that hits and turns; Flammeile (236+PP) is the hyper version, a flight that turns and hits again.
+  * Fantome (214+K) sends a ghost and Sublimation (236+K) is a strike.
+  * Rafale Cannon (63214+P) catches the opponent with a hand and has invulnerable frames.
+  * Mille Fantomes (214+KK) sends three-hit shots, and Pare-tonn're (236+KK) charges and ends with a last hit and a quake.
+  * Tour De Magie (HK, LP, 2, LK, HP) drops and catches the opponent; standing MK has a second hit.
 
 Assists
 -------
@@ -48,7 +52,8 @@ Specials
   -----------------+---------+----+-----+-----+--------+-----+-----+----------------------------------
   Schwarzaile (LP) | 236+LP  | 12 | 38  | 27  | Launch | -31 | [M] |
   Schwarzaile (HP) | 236+HP  | 12 | 30  | 69  | Launch | -88 | [M] |
-  Fantome          | 214+K   | 1  | -   | 40  | -17    | -23 | [C] | Projectile
+  Fantome (LK)     | 214+LK  | -  | -   | 41  | -      | -   | [M] | Projectile
+  Fantome (HK)     | 214+HK  | -  | -   | 41  | -      | -   | [M] | Projectile
   Sublimation      | 236+K   | 34 | 1   | 15  | Launch | +47 | [M] | Projectile
   Rafale Cannon    | 63214+P | 15 | 1   | 92  | Launch | +0  | [M] | Projectile,Invuln:52-86F;114-145F
 

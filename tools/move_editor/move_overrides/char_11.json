@@ -1,0 +1,64 @@
+{
+  "full_page": true,
+  "traits": [
+    "Return Fire (63214+P, ground) is a counter: she flashes while it waits, and a hit she takes then throws the opponent with a run of hits.",
+    "Cerberus Escape (236+LK) and Crow Escape (236+HK) call a dog along the ground and crows from above; Zombie Escape (214+K) sends a zombie that takes hold of whoever it touches and carries him off.",
+    "Charging Stars (236+P) works in the air as well as on the ground, with a finishing hit when the rush ends; Grenade Launcher (623+P) is ground only.",
+    "Tyrant Escape (214+KK) reaches out a hand that holds the opponent through a run of hits, then asks for a second command that finishes it with a rocket.",
+    "Hyper Charging Stars (236+PP) rushes on the ground and in the air; Rocket Launcher (236+KK) fires rockets."
+  ],
+  "moves": {
+    "sp_cerberus": {
+      "name": "Cerberus Escape",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_crow": {
+      "name": "Crow Escape",
+      "measure": {
+        "*": {
+          "distance": "mid"
+        }
+      }
+    },
+    "sp_zombie": {
+      "name": "Zombie Escape"
+    },
+    "sp_return": {
+      "name": "Return Fire",
+      "properties": [
+        "Counter"
+      ],
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_stars": {
+      "name": "Charging Stars"
+    },
+    "sp_grenade": {
+      "name": "Grenade Launcher",
+      "measure": {
+        "*": {
+          "distance": "mid"
+        }
+      }
+    },
+    "sp_hstars": {
+      "name": "Hyper Charging Stars"
+    },
+    "sp_tyrant": {
+      "name": "Tyrant Escape"
+    },
+    "sp_rocket": {
+      "name": "Rocket Launcher"
+    }
+  }
+}

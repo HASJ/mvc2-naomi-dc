@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	07	Wolverine	auto
+CHAR	07	Wolverine	full
 ASSIST	alpha	Berserker Barrage (H)	Expansion	Berserker Barrage X	Pos:+16,Dmg:6,Mid,Launch
 ASSIST	beta	Tornado Claw (H)	Anti-air	Fatal Claw	Pos:-48,Dmg:16,Mid,Launch
 ASSIST	gamma	Drill Claw (H)	Dash	Fatal Claw	Pos:-48
+TRAIT	Drill Claw (HP+LK with a direction, on the ground and in the air) is a claw dash in the direction of the stick; it has no motion command and so no row of its own.
+TRAIT	Tornado Claw (623+P) is kept going by pressing a punch while it spins.
+TRAIT	Berserker Barrage (236+P) is a run of slashes; Berserker Barrage X (236+PP, hyper) is its hyper version.
+TRAIT	Berserker Charge (236+KK, hyper) makes him faster for 480 frames; Fatal Claw (623+KK) and Weapon X (623+PP) are his other hypers.
+TRAIT	Standing MP and MK have a second hit with the button pressed again; the second MP also exists in a super jump.
 MOVE	NORM	Stand LP	5LP	3	4	9	+0	-1	M	
 MOVE	NORM	Stand MP	5MP	5	2	18	-1	-6	M	
 MOVE	NORM	Stand HP	5HP	7	4	34	Launch	-16	M	
@@ -23,8 +28,8 @@ MOVE	NORM	Jump MK	j.MK	4	4	6	+2	+1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	28(16)	8	+18	+13	M	Overhead,AirFin
 MOVE	SPEC	Tornado Claw (LP)	623+LP	7	23	25	Launch	-26	M	
 MOVE	SPEC	Tornado Claw (HP)	623+HP	7	25	39	Launch	-42	M	
-MOVE	SPEC	Berserker Barrage (LP)	236+LP	-	-	-	-	-	-	
-MOVE	SPEC	Berserker Barrage (HP)	236+HP	-	-	-	-	-	-	
+MOVE	SPEC	Berserker Barrage (LP)	236+LP	8	1	34	Launch	-3	M	
+MOVE	SPEC	Berserker Barrage (HP)	236+HP	16	1	49	Launch	-15	M	
 MOVE	SPEC	Berserker Slash (LP)	214+LP	19	2	36	Launch	-20	M	Invuln:9-12F
 MOVE	SPEC	Berserker Slash (HP)	214+HP	25	2	36	Launch	-20	M	Invuln:15-18F
 MOVE	HYPER	Weapon X	623+PP	40	91(21)	105	KD	-9	M	

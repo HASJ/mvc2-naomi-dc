@@ -1,0 +1,43 @@
+{
+  "full_page": true,
+  "traits": [
+    "Sonic Boom ([4]6+P) and Somersault Kick ([2]8+K) are charge moves; Somersault Kick can also be done in the air (28+K).",
+    "Somersault Kick is invulnerable from its first frame (1-8F on the ground, 1-8F or 1-10F in the air depending on the kick).",
+    "Somersault Strike (214+KK) is a run of kicks that ends with a Somersault Kick crescent; Crossfire Assault (air 236+KK) also leaves a crescent.",
+    "Sonic Hurricane (236+PP) is a long stream of Sonic Booms; most of its six-frame hits come from the shots.",
+    "His kick air throw has a second hit when he lands."
+  ],
+  "command_names": {
+    "6+HP": "Forward Heavy Punch",
+    "4+HP": "Back Heavy Punch",
+    "4+LK": "Back Light Kick",
+    "4+HK": "Back Heavy Kick",
+    "6+HK": "Forward Heavy Kick",
+    "j.8HP": "Jump HP, stick up",
+    "j.8MK": "Jump MK, stick up",
+    "j.8HK": "Jump HK, stick up"
+  },
+  "throw_names": {
+    "j.2/4/6+HP/HK": "Air Throw (punch or kick)"
+  },
+  "moves": {
+    "sp_sonic": {
+      "name": "Sonic Boom"
+    },
+    "sp_smr": {
+      "name": "Somersault Kick"
+    },
+    "sp_jsmr": {
+      "name": "Somersault Kick (air)"
+    },
+    "sp_strike": {
+      "name": "Somersault Strike"
+    },
+    "sp_hurricane": {
+      "name": "Sonic Hurricane"
+    },
+    "sp_crossfire": {
+      "name": "Crossfire Assault (air)"
+    }
+  }
+}

@@ -29,6 +29,9 @@ OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog alre
 
     "full_page": true, "traits": ["..."],
     "assists": {"alpha": {"name": "...", "type": "Projectile", "notes": ""}, "beta": {...}, "gamma": {...}},
+    "command_names": {"4+LP": "Back Light Punch"},     (renames a command normal the source found; timing unchanged)
+    "throw_names": {"214+LP": "Throw name"},        (names an extra throw by its command)
+    "combo_name": "Plasma Combo",                      (the title of the target-combo rows)
     "command_normals": [{"key": "cmd_6mp", "name": "...", "command": "6+MP", "state": "20:0",
                          "atck_no": "0x12", "properties": ["Overhead"],
                          "measure": {"input": "6+LP", "distance": "close"}}],
@@ -278,6 +281,10 @@ def _is_button(cmd: str) -> bool:
     return bool(re.search(r"(?:^|\+)(?:[LMH])?[PK]$|any button$", cmd))
 
 
+# a command whose last button is already named: LP / MK / HK ..., the word PP or KK (COM_ALL_SW), or the taunt button
+_BTN_END_RE = r"(PP|KK|[LMH][PK]|Start)$"
+
+
 def input_for(command: str, vkey: str, hyper: bool) -> Tuple[str, str]:
     """(display input, measurement input) of one version of a move."""
     cmd = command.strip()
@@ -307,16 +314,16 @@ def input_for(command: str, vkey: str, hyper: bool) -> Tuple[str, str]:
         return base, prefix + meas
     if hyper and last in "PK" and not re.search(r"(PP|KK|[LMH][PK])$", meas):
         meas = meas + last
-    elif vkey in ("LP", "HP", "LK", "HK") and last in "PK" and not re.search(r"[LMH][PK]$", meas):
+    elif vkey in ("LP", "HP", "LK", "HK") and last in "PK" and not re.search(_BTN_END_RE, meas):
         meas = meas[:-1] + vkey
-    elif vkey in ("L", "H") and last in "PK" and not re.search(r"[LMH][PK]$", meas):
+    elif vkey in ("L", "H") and last in "PK" and not re.search(_BTN_END_RE, meas):
         meas = meas[:-1] + vkey + last
-    elif vkey == "*" and last in "PK" and not re.search(r"[LMH][PK]$", meas):
+    elif vkey == "*" and last in "PK" and not re.search(_BTN_END_RE, meas):
         meas = meas[:-1] + ("L" + last if not hyper else last + last)
     display = base
     if hyper and not re.search(r"(PP|KK|any)$", display) and display and display[-1] in "PK" and not re.search(r"[LMH][PK]$", display):
         display = display + display[-1]
-    if vkey != "*" and not hyper and display and display[-1] in "PK" and not re.search(r"[LMH][PK]$", display):
+    if vkey != "*" and not hyper and display and display[-1] in "PK" and not re.search(_BTN_END_RE, display):
         display = (display[:-1] + (vkey if len(vkey) == 2 else vkey + display[-1]))
     if vkey in ("LP", "HP", "LK", "HK") and not hyper and display.endswith("any"):
         display = display[:-3] + vkey  # one button row of an any-button move: name the button
@@ -413,8 +420,9 @@ def build_command_normals(
     """Command normals read from the source (`auto`), then the override file's `command_normals` on top."""
     rows: Dict[str, Row] = {}
     extra = {_normalize_key(k): v for k, v in (over.get("normals_extra") or {}).items()}
+    names = over.get("command_names") or {}  # command -> name, for a command normal the source names generically
     for cn in auto:
-        row = Row("CMD", clean(cn.name), cn.command, move_id=_cmd_id("cmd_", cn.command))
+        row = Row("CMD", clean(names.get(cn.command) or cn.name), cn.command, move_id=_cmd_id("cmd_", cn.command))
         row.measure_input = _measure_command(cn.command)
         air = cn.stance == "jump"
         fill_timing(
@@ -437,9 +445,12 @@ def build_command_normals(
         row.measure_input = meas.get("input") or _measure_command(cn.get("command", ""))
         air = str(cn.get("command", "")).startswith("j.")
         fill_timing(row, data, [(g, a, False)], atck, air, ref_damage, bounce_rules, cn.get("properties", []))
-        row.setup = setup_for(cn.get("command", ""), air, False, meas.get("distance", "close"))
+        row.setup = meas.get("setup") or setup_for(cn.get("command", ""), air, False, meas.get("distance", "close"))
         if row.src == "-":
-            row.setup = "skip"
+            if meas.get("distance") or meas.get("setup"):
+                row.guard = "auto"  # an explicit measure makes a move with no static timing measurable, its block included
+            else:
+                row.setup = "skip"
         rows[key] = row  # the override replaces the row the source gave for the same move
     return list(rows.values())
 

@@ -1,0 +1,56 @@
+{
+  "full_page": true,
+  "traits": [
+    "Soul Fist (236+P) and Shadow Blade (623+P) use the same command in the air; the air versions have no row of their own.",
+    "Vector Drain (63214+P) is a command throw that catches the opponent with a drain of its own.",
+    "Shell Kick (air 214+K) is a dive with an overhead hit.",
+    "Darkness Illusion (236+KK) is a dash that hits on the ground and in the air; in the air its last hit is a separate hit.",
+    "Finishing Shower (236+PP) throws a stream of shots; each one's head and tail hit separately."
+  ],
+  "command_names": {
+    "1+HP": "Down-back Heavy Punch",
+    "j.2HK": "Jump HK, stick down (stops the jump)"
+  },
+  "command_normals": [
+    {
+      "name": "Hop Kick (Forward Heavy Kick)",
+      "command": "6+HK",
+      "state": "8:3",
+      "atck_no": "0x13",
+      "measure": {
+        "distance": "close"
+      }
+    }
+  ],
+  "moves": {
+    "sp_soul": {
+      "name": "Soul Fist"
+    },
+    "sp_blade": {
+      "name": "Shadow Blade"
+    },
+    "sp_vector": {
+      "name": "Vector Drain",
+      "properties": [
+        "Throw"
+      ]
+    },
+    "sp_shell": {
+      "name": "Shell Kick (air)"
+    },
+    "sp_illusion": {
+      "name": "Darkness Illusion"
+    },
+    "sp_shower": {
+      "name": "Finishing Shower"
+    },
+    "sp_silhouette": {
+      "name": "Silhouette Blade",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    }
+  }
+}

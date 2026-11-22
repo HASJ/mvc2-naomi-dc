@@ -1,9 +1,13 @@
-Hulk (0x0d) — Automatic Page
-============================
+Hulk (0x0d) — Full Page
+=======================
 
 Unique traits
 -------------
-  (none listed)
+  * Super armor: pl0d_main refills his timed armor every frame, so he takes hits without flinching.
+  * Gamma Charge is a charge move: [4]6+K goes forward and [2]8+K goes up; the kick and the stick steer it while it is charged.
+  * Gamma Slam (236+P) and Gamma Wave (236+PP) send a wave along the ground that throws up a column of rock every few frames.
+  * Gamma Tornado (63214+P) is a grabbing spin that ends in a throw; Gamma Crush (214+PP) rises and comes down on the opponent.
+  * Gamma Quake (236+KK) is a pose that drops rocks from the top of the screen.
 
 Assists
 -------
@@ -44,16 +48,16 @@ Command Normals
 
 Specials
 --------
-  Move                      | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
-  --------------------------+----------+----+-----+-----+--------+-----+-----+-----------
-  Gamma Charge (LK)         | [4]6+LK  | 11 | 15  | 30  | Launch | -27 | [M] | Invuln:11F
-  Gamma Charge (HK)         | [4]6+HK  | 11 | 35  | 42  | KD     | -59 | [M] | Invuln:11F
-  Gamma Slam (LP)           | 236+LP   | 16 | 1   | 51  | -9     | -16 | [M] | Projectile
-  Gamma Slam (HP)           | 236+HP   | 26 | 1   | 73  | -31    | -38 | [M] | Projectile
-  Gamma Tornado (LP)        | 63214+LP | 17 | 2   | 23  | KD     | +13 | [M] |
-  Gamma Tornado (HP)        | 63214+HP | 21 | 2   | 37  | KD     | +9  | [M] |
-  Gamma Charge, upward (LK) | [2]8+LK  | 4  | 16  | 38  | Launch | -   | [M] |
-  Gamma Charge, upward (HK) | [2]8+HK  | 4  | 32  | 57  | Launch | -   | [M] |
+  Move                       | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
+  ---------------------------+----------+----+-----+-----+--------+-----+-----+-----------
+  Gamma Charge (LK)          | [4]6+LK  | 11 | 15  | 30  | Launch | -27 | [M] | Invuln:11F
+  Gamma Charge (HK)          | [4]6+HK  | 11 | 35  | 42  | KD     | -59 | [M] | Invuln:11F
+  Gamma Slam (LP)            | 236+LP   | 16 | 1   | 51  | -9     | -16 | [M] | Projectile
+  Gamma Slam (HP)            | 236+HP   | 26 | 1   | 73  | -31    | -38 | [M] | Projectile
+  Gamma Tornado (LP)         | 63214+LP | 17 | 2   | 23  | KD     | +13 | [M] |
+  Gamma Tornado (HP)         | 63214+HP | 21 | 2   | 37  | KD     | +9  | [M] |
+  Gamma Charge (upward) (LK) | [2]8+LK  | 4  | 16  | 38  | Launch | -   | [M] |
+  Gamma Charge (upward) (HK) | [2]8+HK  | 4  | 32  | 57  | Launch | -   | [M] |
 
 Hypers
 ------

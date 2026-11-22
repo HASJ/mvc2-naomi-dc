@@ -1,0 +1,32 @@
+{
+  "full_page": true,
+  "traits": [
+    "Venom Fang (236+P) works on the ground and in the air; Venom Rush (236+K) is ground only, and he and the symbiote hit along the floor for as long as he stays in the move.",
+    "Web Throw (63214+P, ground) catches the opponent and slams him; mashing the buttons gives the slam a record of its own.",
+    "Venom Web (236+PP, ground) throws four webs; the first one catches, and he then dives onto the webbed opponent.",
+    "Death Bite (236+KK, ground) is a chain of hits, each set ahead of the one before, for as long as he stays in the move and has hits left.",
+    "Standing MK and HK each have a second hit."
+  ],
+  "moves": {
+    "sp_fang": {
+      "name": "Venom Fang"
+    },
+    "sp_rush": {
+      "name": "Venom Rush",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_webthrow": {
+      "name": "Web Throw"
+    },
+    "sp_web": {
+      "name": "Venom Web"
+    },
+    "sp_bite": {
+      "name": "Death Bite"
+    }
+  }
+}

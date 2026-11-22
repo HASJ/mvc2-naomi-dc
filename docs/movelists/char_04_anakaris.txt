@@ -1,9 +1,13 @@
-Anakaris (0x04) — Automatic Page
-================================
+Anakaris (0x04) — Full Page
+===========================
 
 Unique traits
 -------------
-  (none listed)
+  * Coffin Dance (22+any button) drops a coffin in front of him, in the air as well as on the ground; the button sets how far.
+  * Mummy Drop (236+P) sends a mummy that grabs a standing opponent; a crouching opponent is not caught, and the heavy punch sends it further.
+  * Royal Judgement (air 236+K) is an air-only special that fires Royal Judgement shots.
+  * Pharaoh Cobra Throw (4,6+PP, hyper) is steered by the buttons after its flash: LP, HP, LK and HK each launch one row of cobras, and each button works once.
+  * Pharaoh Magic (HK, LP, 2, LK, HP) and Pharaoh Illusion (LP, LP, 6, LK, HP; ground only) use button-sequence commands instead of stick motions.
 
 Assists
 -------
@@ -38,29 +42,30 @@ Normals
 
 Command Normals
 ---------------
-  Move                         | Input | St | Act | Rec | Hit | Blk | Src | Properties
-  -----------------------------+-------+----+-----+-----+-----+-----+-----+-----------
-  Stand LK with the stick back | 4+LK  | 23 | 9   | 12  | -2  | -7  | [M] | Overhead
+  Move                       | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------------+-------+----+-----+-----+-----+-----+-----+-----------
+  Back Light Kick (overhead) | 4+LK  | 23 | 9   | 12  | -2  | -7  | [M] | Overhead
 
 Specials
 --------
-  Move                 | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
-  ---------------------+------------+----+-----+-----+--------+-----+-----+-----------
-  Coffin Dance         | 22+any     | -  | -   | -   | -      | -   | [-] |
-  Royal Judgement (LK) | air 236+LK | -  | -   | -   | -      | -   | [-] |
-  Royal Judgement (HK) | air 236+HK | -  | -   | -   | -      | -   | [-] |
-  Cobra Blow (LP)      | 4,6+LP     | 16 | 11  | 14  | Launch | -7  | [M] |
-  Cobra Blow (HP)      | 4,6+HP     | 22 | 14  | 27  | Launch | -23 | [M] |
-  Mummy Drop (LP)      | 236+LP     | -  | -   | 56  | -      | -   | [M] |
-  Mummy Drop (HP)      | 236+HP     | -  | -   | 56  | -      | -   | [M] |
+  Move                       | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
+  ---------------------------+------------+----+-----+-----+--------+-----+-----+-----------
+  Coffin Dance (L)           | 22+any     | -  | -   | 71  | -      | -   | [M] |
+  Coffin Dance (H)           | 22+any     | -  | -   | 71  | -      | -   | [M] |
+  Royal Judgement (air) (LK) | air 236+LK | -  | -   | 59  | -      | -   | [M] |
+  Royal Judgement (air) (HK) | air 236+HK | -  | -   | 91  | -      | -   | [M] |
+  Cobra Blow (LP)            | 4,6+LP     | 16 | 11  | 14  | Launch | -7  | [M] |
+  Cobra Blow (HP)            | 4,6+HP     | 22 | 14  | 27  | Launch | -23 | [M] |
+  Mummy Drop (LP)            | 236+LP     | -  | -   | 56  | -      | -   | [M] |
+  Mummy Drop (HP)            | 236+HP     | -  | -   | 56  | -      | -   | [M] |
 
 Hypers
 ------
-  Move                | Input             | St  | Act    | Rec | Hit    | Blk | Src | Properties
-  --------------------+-------------------+-----+--------+-----+--------+-----+-----+-----------
-  Pharaoh Magic       | HK, LP, 2, LK, HP | -   | -      | -   | -      | -   | [-] |
-  Pharaoh Cobra Throw | 4,6+PP            | 140 | -      | 39  | -16    | -22 | [C] | Projectile
-  Pharaoh Illusion    | LP, LP, 6, LK, HP | 5   | 34(12) | 235 | Launch | -   | [M] |
-  Coffin Fall         | 22+PP             | -   | -      | -   | -      | -   | [-] |
+  Move                | Input             | St | Act    | Rec | Hit    | Blk | Src | Properties
+  --------------------+-------------------+----+--------+-----+--------+-----+-----+-----------
+  Pharaoh Magic       | HK, LP, 2, LK, HP | -  | -      | 349 | -      | -   | [M] |
+  Pharaoh Cobra Throw | 4,6+PP            | -  | -      | 224 | -      | -   | [M] | Projectile
+  Pharaoh Illusion    | LP, LP, 6, LK, HP | 5  | 34(12) | 235 | Launch | -   | [M] |
+  Coffin Fall         | 22+PP             | -  | -      | 332 | -      | -   | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

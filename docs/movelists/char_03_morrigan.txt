@@ -1,9 +1,13 @@
-Morrigan (0x03) — Automatic Page
-================================
+Morrigan (0x03) — Full Page
+===========================
 
 Unique traits
 -------------
-  (none listed)
+  * Soul Fist (236+P) and Shadow Blade (623+P) use the same command in the air; the air versions have no row of their own.
+  * Vector Drain (63214+P) is a command throw that catches the opponent with a drain of its own.
+  * Shell Kick (air 214+K) is a dive with an overhead hit.
+  * Darkness Illusion (236+KK) is a dash that hits on the ground and in the air; in the air its last hit is a separate hit.
+  * Finishing Shower (236+PP) throws a stream of shots; each one's head and tail hit separately.
 
 Assists
 -------
@@ -38,11 +42,11 @@ Normals
 
 Command Normals
 ---------------
-  Move                            | Input | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------------------+-------+----+-----+-----+-----+-----+-----+----------------------
-  Stand HK with the stick forward | 6+HK  | -  | -   | -   | -   | -   | [-] |
-  Crouch HP with the stick back   | 1+HP  | 7  | 4   | 22  | +3  | -4  | [M] |
-  Jump HK with the stick down     | j.2HK | 13 | 7   | 12  | +18 | +13 | [M] | Overhead,Air Finisher
+  Move                                 | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------------------------------+-------+----+-----+-----+-----+-----+-----+----------------------
+  Hop Kick (Forward Heavy Kick)        | 6+HK  | 14 | 21  | 22  | -4  | -11 | [M] |
+  Down-back Heavy Punch                | 1+HP  | 7  | 4   | 22  | +3  | -4  | [M] |
+  Jump HK, stick down (stops the jump) | j.2HK | 13 | 7   | 12  | +18 | +13 | [M] | Overhead,Air Finisher
 
 Specials
 --------
@@ -52,8 +56,8 @@ Specials
   Soul Fist (HP)    | 236+HP    | 16 | 1   | 35  | +0     | -7  | [M] | Projectile
   Shadow Blade (LP) | 623+LP    | 4  | 12  | 32  | Launch | -26 | [M] |
   Shadow Blade (HP) | 623+HP    | 4  | 26  | 48  | Launch | -54 | [M] |
-  Vector Drain      | 63214+P   | -  | -   | 32  | -      | -   | [M] |
-  Shell Kick        | air 214+K | 13 | 37  | 0   | +21    | +14 | [M] | Overhead
+  Vector Drain      | 63214+P   | -  | -   | 32  | -      | -   | [M] | Throw
+  Shell Kick (air)  | air 214+K | 13 | 37  | 0   | +21    | +14 | [M] | Overhead
 
 Hypers
 ------
@@ -61,6 +65,6 @@ Hypers
   ------------------+--------+----+-----+-----+-----+-----+-----+-----------
   Darkness Illusion | 236+KK | 30 | 1   | 218 | KD  | -39 | [M] |
   Finishing Shower  | 236+PP | 33 | 1   | 128 | KD  | -40 | [M] | Projectile
-  Silhouette Blade  | 623+PP | -  | -   | -   | -   | -   | [-] | Soft KD
+  Silhouette Blade  | 623+PP | 19 | 1   | 74  | KD  | -39 | [M] | Soft KD
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

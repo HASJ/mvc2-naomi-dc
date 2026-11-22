@@ -1,9 +1,13 @@
-Doctor Doom (0x0f) — Automatic Page
-===================================
+Doctor Doom (0x0f) — Full Page
+==============================
 
 Unique traits
 -------------
-  (none listed)
+  * Flight (214+KK, ground or air) lets him fly for 480 frames; while he flies he can jump-attack freely instead of using up his air attacks.
+  * Jumping HP fires a beam from his hands (shl0f_04) that keeps going until he stops it.
+  * Plasma Beam (236+P) and Photon Shot (63214+P) work on the ground and in the air; Molecular Shield (63214+K) is ground only and circles rocks around him that then fly off in random directions.
+  * Photon Array (63214+PP) is a fan of Photon Shots; Electric Cage (236+PP) and Sphere Flame (236+KK) are ground hypers that hold the opponent with a hit every 8 frames.
+  * Standing HK has a second hit.
 
 Assists
 -------
@@ -49,7 +53,7 @@ Specials
   Plasma Beam (LP) | 236+LP  | 20 | 1   | 43  | Launch | -16 | [M] | Projectile
   Plasma Beam (HP) | 236+HP  | 20 | 1   | 43  | Launch | -16 | [M] | Projectile
   Photon Shot      | 63214+P | 28 | 4   | 52  | Launch | -31 | [M] |
-  Molecular Shield | 63214+K | -  | -   | -   | -      | -   | [-] |
+  Molecular Shield | 63214+K | 2  | 1   | 129 | Launch | -66 | [M] |
   Flight           | 214+KK  | -  | -   | 14  | -      | -   | [M] |
 
 Hypers
@@ -57,7 +61,7 @@ Hypers
   Move          | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
   --------------+----------+----+--------+-----+--------+-----+-----+-----------
   Photon Array  | 63214+PP | 28 | 89(81) | 21  | KD     | -38 | [M] |
-  Electric Cage | 236+PP   | -  | -      | -   | -      | -   | [-] |
+  Electric Cage | 236+PP   | 25 | 1      | 93  | Launch | -32 | [M] |
   Sphere Flame  | 236+KK   | 15 | 3      | 70  | Launch | -51 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

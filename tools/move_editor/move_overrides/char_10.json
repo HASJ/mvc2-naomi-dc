@@ -1,0 +1,32 @@
+{
+  "full_page": true,
+  "traits": [
+    "Bonne Strike (236+K, ground or air) is a run of rolling hits; mashing the button speeds them up, and it has a last hit of its own on the ground and in the air.",
+    "Beacon Bomb (236+P, ground) has Tron and a claw that catches the opponent.",
+    "Kobun Launch (623+P, ground) launches a Servbot; King Kobun (214+PP, ground) grows a big Servbot that rushes with later hits.",
+    "Lunch Rush (236+PP, ground) is a short beam.",
+    "Standing LK has a second hit; her assist moves (throw, kick and Gustaff's fire) are not on the move list."
+  ],
+  "moves": {
+    "sp_strike": {
+      "name": "Bonne Strike"
+    },
+    "sp_beacon": {
+      "name": "Beacon Bomb"
+    },
+    "sp_kobun": {
+      "name": "Kobun Launch"
+    },
+    "sp_king": {
+      "name": "King Kobun",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_lunch": {
+      "name": "Lunch Rush"
+    }
+  }
+}

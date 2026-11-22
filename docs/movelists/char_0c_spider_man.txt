@@ -1,9 +1,12 @@
-Spider-Man (0x0c) — Automatic Page
-==================================
+Spider-Man (0x0c) — Full Page
+=============================
 
 Unique traits
 -------------
-  (none listed)
+  * Web Ball (236+P) and Web Swing (214+K) can be done on the ground and in the air.
+  * Web Throw (63214+P, ground) is a web that swings a caught opponent over him; Ultimate Web Throw (214+PP) is the hyper grab.
+  * Spider Sting (623+P) is a ground rising attack that is invulnerable on its first frames.
+  * Maximum Spider (236+PP) works anywhere; Crawler Assault (236+KK) is ground only.
 
 Assists
 -------
@@ -53,7 +56,7 @@ Hypers
 ------
   Move               | Input  | St | Act    | Rec | Hit | Blk | Src | Properties
   -------------------+--------+----+--------+-----+-----+-----+-----+----------------------------------
-  Maximum Spider     | 236+PP | -  | -      | -   | -   | -   | [-] | Soft KD
+  Maximum Spider     | 236+PP | 45 | 62(42) | 36  | KD  | -44 | [M] | Soft KD
   Crawler Assault    | 236+KK | 32 | 61(20) | 37  | KD  | -23 | [M] |
   Ultimate Web Throw | 214+PP | 49 | 1      | 71  | KD  | -54 | [M] | Projectile,Invuln:57-88F;115-138F
 

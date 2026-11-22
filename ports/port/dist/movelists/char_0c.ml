@@ -1,8 +1,12 @@
 MVC2ML 1
-CHAR	0c	Spider-Man	auto
+CHAR	0c	Spider-Man	full
 ASSIST	alpha	Web Ball (H)	Capture	Crawler Assault	Pos:+80,Dmg:14,Mid,Projectile
 ASSIST	beta	Web Swing (H)	Expansion	Crawler Assault	Pos:+16,Dmg:22,Mid,KD,Invuln:1-10F
 ASSIST	gamma	Spider Sting (H)	Anti-air	Crawler Assault	Pos:-48,Dmg:16,Mid,KD,Invuln:1-5F
+TRAIT	Web Ball (236+P) and Web Swing (214+K) can be done on the ground and in the air.
+TRAIT	Web Throw (63214+P, ground) is a web that swings a caught opponent over him; Ultimate Web Throw (214+PP) is the hyper grab.
+TRAIT	Spider Sting (623+P) is a ground rising attack that is invulnerable on its first frames.
+TRAIT	Maximum Spider (236+PP) works anywhere; Crawler Assault (236+KK) is ground only.
 MOVE	NORM	Stand LP	5LP	3	2	11	-1	-2	M	
 MOVE	NORM	Stand MP	5MP	5	3	30	Launch	-19	M	Launcher
 MOVE	NORM	Stand HP	5HP	9	4	33	Launch	-19	M	
@@ -29,6 +33,6 @@ MOVE	SPEC	Web Swing (LK)	214+LK	11	18	28	KD	-24	M	Invuln:1-8F
 MOVE	SPEC	Web Swing (HK)	214+HK	15	15	26	KD	-19	M	Invuln:1-10F
 MOVE	SPEC	Web Throw (LP)	63214+LP	25	1	103	KD	-8	M	Projectile,Invuln:29-56F;81-190F
 MOVE	SPEC	Web Throw (HP)	63214+HP	20	1	40	KD	-210	M	Projectile,Invuln:24-51F;76-185F
-MOVE	HYPER	Maximum Spider	236+PP	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Maximum Spider	236+PP	45	62(42)	36	KD	-44	M	Soft KD
 MOVE	HYPER	Crawler Assault	236+KK	32	61(20)	37	KD	-23	M	
 MOVE	HYPER	Ultimate Web Throw	214+PP	49	1	71	KD	-54	M	Projectile,Invuln:57-88F;115-138F

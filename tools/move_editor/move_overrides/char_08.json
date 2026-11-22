@@ -1,0 +1,56 @@
+{
+  "full_page": true,
+  "traits": [
+    "Ninjutsu (63214+any attack button) vanishes, reappears next to the opponent and dashes in the direction of the stick; the dash ends on a hit, a guard or when its timer runs out.",
+    "Psy-Blast (236+P) can also be done in the air; Psy-Blade (236+K) is invulnerable on its first frames.",
+    "Leaping Slash (LP, then back, then HK) is a hidden move that is not in the game's move list.",
+    "Standing HK with the stick back is a flip and with the stick forward a hop; Jumping HK with the stick up hits twice.",
+    "Kocho-Gakure (214+KK) throws butterfly blades; Psy-Thrust (236+PP) is a dash hyper; Psy-Maelstrom (236+KK, ground) is a spinning hyper that hits many times."
+  ],
+  "command_names": {
+    "4+HK": "Back Heavy Kick (flip)",
+    "6+HK": "Forward Heavy Kick (hop)",
+    "j.8HK": "Jump HK, stick up (hits twice)"
+  },
+  "moves": {
+    "sp_blast": {
+      "name": "Psy-Blast",
+      "measure": {
+        "*": {
+          "distance": "mid"
+        }
+      }
+    },
+    "sp_spin": {
+      "name": "Psy-Blade"
+    },
+    "sp_ninjitsu": {
+      "name": "Ninjutsu"
+    },
+    "sp_chouhatsu": {
+      "name": "Taunt"
+    },
+    "sp_leap": {
+      "name": "Leaping Slash (hidden)"
+    },
+    "sp_butterfly": {
+      "name": "Kocho-Gakure",
+      "measure": {
+        "*": {
+          "distance": "mid"
+        }
+      }
+    },
+    "sp_thrust": {
+      "name": "Psy-Thrust",
+      "measure": {
+        "*": {
+          "distance": "mid"
+        }
+      }
+    },
+    "sp_maelstrom": {
+      "name": "Psy-Maelstrom"
+    }
+  }
+}

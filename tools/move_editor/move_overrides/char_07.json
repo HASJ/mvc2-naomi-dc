@@ -1,0 +1,38 @@
+{
+  "full_page": true,
+  "traits": [
+    "Drill Claw (HP+LK with a direction, on the ground and in the air) is a claw dash in the direction of the stick; it has no motion command and so no row of its own.",
+    "Tornado Claw (623+P) is kept going by pressing a punch while it spins.",
+    "Berserker Barrage (236+P) is a run of slashes; Berserker Barrage X (236+PP, hyper) is its hyper version.",
+    "Berserker Charge (236+KK, hyper) makes him faster for 480 frames; Fatal Claw (623+KK) and Weapon X (623+PP) are his other hypers.",
+    "Standing MP and MK have a second hit with the button pressed again; the second MP also exists in a super jump."
+  ],
+  "moves": {
+    "sp_tornado": {
+      "name": "Tornado Claw"
+    },
+    "sp_barrage": {
+      "name": "Berserker Barrage",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_slash": {
+      "name": "Berserker Slash"
+    },
+    "sp_weapon_x": {
+      "name": "Weapon X"
+    },
+    "sp_barrage_x": {
+      "name": "Berserker Barrage X"
+    },
+    "sp_fatal": {
+      "name": "Fatal Claw"
+    },
+    "sp_charge": {
+      "name": "Berserker Charge"
+    }
+  }
+}

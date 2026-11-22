@@ -1,0 +1,43 @@
+{
+  "full_page": true,
+  "traits": [
+    "Flight (214+KK, ground or air) lets him fly for 480 frames; while he flies he can jump-attack freely instead of using up his air attacks.",
+    "Jumping HP fires a beam from his hands (shl0f_04) that keeps going until he stops it.",
+    "Plasma Beam (236+P) and Photon Shot (63214+P) work on the ground and in the air; Molecular Shield (63214+K) is ground only and circles rocks around him that then fly off in random directions.",
+    "Photon Array (63214+PP) is a fan of Photon Shots; Electric Cage (236+PP) and Sphere Flame (236+KK) are ground hypers that hold the opponent with a hit every 8 frames.",
+    "Standing HK has a second hit."
+  ],
+  "moves": {
+    "sp_plasma": {
+      "name": "Plasma Beam"
+    },
+    "sp_photon": {
+      "name": "Photon Shot"
+    },
+    "sp_shield": {
+      "name": "Molecular Shield",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_fly": {
+      "name": "Flight"
+    },
+    "sp_array": {
+      "name": "Photon Array"
+    },
+    "sp_cage": {
+      "name": "Electric Cage",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_flame": {
+      "name": "Sphere Flame"
+    }
+  }
+}

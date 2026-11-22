@@ -1,0 +1,69 @@
+{
+  "full_page": true,
+  "traits": [
+    "Coffin Dance (22+any button) drops a coffin in front of him, in the air as well as on the ground; the button sets how far.",
+    "Mummy Drop (236+P) sends a mummy that grabs a standing opponent; a crouching opponent is not caught, and the heavy punch sends it further.",
+    "Royal Judgement (air 236+K) is an air-only special that fires Royal Judgement shots.",
+    "Pharaoh Cobra Throw (4,6+PP, hyper) is steered by the buttons after its flash: LP, HP, LK and HK each launch one row of cobras, and each button works once.",
+    "Pharaoh Magic (HK, LP, 2, LK, HP) and Pharaoh Illusion (LP, LP, 6, LK, HP; ground only) use button-sequence commands instead of stick motions."
+  ],
+  "command_names": {
+    "4+LK": "Back Light Kick (overhead)"
+  },
+  "moves": {
+    "sp_coffin": {
+      "name": "Coffin Dance",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_judgement": {
+      "name": "Royal Judgement (air)",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_cobra": {
+      "name": "Cobra Blow"
+    },
+    "sp_mummy": {
+      "name": "Mummy Drop"
+    },
+    "sp_magic": {
+      "name": "Pharaoh Magic",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_cobras": {
+      "name": "Pharaoh Cobra Throw",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_illusion": {
+      "name": "Pharaoh Illusion"
+    },
+    "sp_coffins": {
+      "name": "Coffin Fall",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    }
+  }
+}

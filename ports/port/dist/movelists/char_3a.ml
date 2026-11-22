@@ -24,7 +24,7 @@ MOVE	NORM	Jump HK	j.HK	9	4	28	+13	+6	M	Overhead,AirFin
 MOVE	SPEC	Kobun Fire (LP)	236+LP	-	-	-	-	-	-	Soft KD
 MOVE	SPEC	Kobun Fire (HP)	236+HP	-	-	-	-	-	-	Soft KD
 MOVE	SPEC	Engo Kougeki, punch	214+P	1	1	69	KD	-5	M	Projectile
-MOVE	SPEC	Paper Planes	236	1	-	62	-52	-45	C	Projectile
+MOVE	SPEC	Paper Planes	236+Start	1	-	62	-52	-45	C	Projectile
 MOVE	SPEC	Bull Mover (LK)	236+LK	-	-	158	-	-	M	
 MOVE	SPEC	Bull Mover (HK)	236+HK	-	-	100	-	-	M	
 MOVE	HYPER	Lunch Rush	236+PP	4	2	253	KD	+0	M	

@@ -56,7 +56,7 @@ Specials
   Smile & Missile (HK) | [4]6+HK | 10 | 1   | 27  | KD     | +15 | [M] | Projectile
   Smile & Missile (LP) | [2]8+LP | 23 | 1   | 30  | +1     | +0  | [M] | Projectile,Invuln:12-13F
   Smile & Missile (HP) | [2]8+HP | 23 | 1   | 30  | KD     | +0  | [M] | Projectile,Invuln:12-13F
-  Tell Me Why          | 22+KK   | -  | -   | 44  | -      | -   | [C] |
+  Tell Me Why          | 22+KK   | -  | -   | 30  | -      | -   | [M] |
 
 Hypers
 ------

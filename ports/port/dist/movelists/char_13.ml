@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	13	Ruby Heart	auto
+CHAR	13	Ruby Heart	full
 ASSIST	alpha	Sublimation (L)	Anti-air	Pare-tonn're	Pos:-48,Dmg:4,Mid,Launch,Projectile
 ASSIST	beta	Carry Throw (L)	Capture	Mille Fantomes	Pos:-48,Dmg:10,Mid,Launch,Projectile
 ASSIST	gamma	Power Up (H)	Enhance	Flammeile	Pos:+144,Dmg:4,Mid,Launch,Projectile,Dur:300F
+TRAIT	Schwarzaile (236+P) is a flight that hits and turns; Flammeile (236+PP) is the hyper version, a flight that turns and hits again.
+TRAIT	Fantome (214+K) sends a ghost and Sublimation (236+K) is a strike.
+TRAIT	Rafale Cannon (63214+P) catches the opponent with a hand and has invulnerable frames.
+TRAIT	Mille Fantomes (214+KK) sends three-hit shots, and Pare-tonn're (236+KK) charges and ends with a last hit and a quake.
+TRAIT	Tour De Magie (HK, LP, 2, LK, HP) drops and catches the opponent; standing MK has a second hit.
 MOVE	NORM	Stand LP	5LP	5	3	8	+6	+0	M	
 MOVE	NORM	Stand MP	5MP	8	2	18	+1	-6	M	
 MOVE	NORM	Stand HP	5HP	9	2	34	-4	-11	M	
@@ -24,7 +29,8 @@ MOVE	NORM	Jump HK	j.HK	10	3	6	-	+13	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Schwarzaile (LP)	236+LP	12	38	27	Launch	-31	M	
 MOVE	SPEC	Schwarzaile (HP)	236+HP	12	30	69	Launch	-88	M	
-MOVE	SPEC	Fantome	214+K	1	-	40	-17	-23	C	Projectile
+MOVE	SPEC	Fantome (LK)	214+LK	-	-	41	-	-	M	Projectile
+MOVE	SPEC	Fantome (HK)	214+HK	-	-	41	-	-	M	Projectile
 MOVE	SPEC	Sublimation	236+K	34	1	15	Launch	+47	M	Projectile
 MOVE	SPEC	Rafale Cannon	63214+P	15	1	92	Launch	+0	M	Projectile,Invuln:52-86F;114-145F
 MOVE	HYPER	Flammeile	236+PP	7	38	21	KD	-26	M	

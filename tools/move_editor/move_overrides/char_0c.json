@@ -1,0 +1,37 @@
+{
+  "full_page": true,
+  "traits": [
+    "Web Ball (236+P) and Web Swing (214+K) can be done on the ground and in the air.",
+    "Web Throw (63214+P, ground) is a web that swings a caught opponent over him; Ultimate Web Throw (214+PP) is the hyper grab.",
+    "Spider Sting (623+P) is a ground rising attack that is invulnerable on its first frames.",
+    "Maximum Spider (236+PP) works anywhere; Crawler Assault (236+KK) is ground only."
+  ],
+  "moves": {
+    "sp_sting": {
+      "name": "Spider Sting"
+    },
+    "sp_webball": {
+      "name": "Web Ball"
+    },
+    "sp_swing": {
+      "name": "Web Swing"
+    },
+    "sp_webthrow": {
+      "name": "Web Throw"
+    },
+    "sp_maximum": {
+      "name": "Maximum Spider",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_crawler": {
+      "name": "Crawler Assault"
+    },
+    "sp_hwebthrow": {
+      "name": "Ultimate Web Throw"
+    }
+  }
+}

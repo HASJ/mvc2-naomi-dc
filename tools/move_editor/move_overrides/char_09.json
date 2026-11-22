@@ -1,0 +1,46 @@
+{
+  "full_page": true,
+  "traits": [
+    "Ice Fist (214+P) puts an ice arm on him: while it is on, his punches hit through the ice effect instead of their own hit, and the ice breaks after 3 hits. He cannot cast it again while it is on.",
+    "Ice Beam (236+P) works on the ground and in the air (jbeam); the punch button picks the version.",
+    "Ice Avalanche (236+K) drops a block of ice from above him; it breaks into shards when it lands or is hit. Arctic Attack (236+PP) is his hyper.",
+    "Most of his moves are wrapped in an ice effect that hits with him and goes when the animation changes."
+  ],
+  "command_names": {
+    "j.2HP": "Jump HP, stick down",
+    "j.2HK": "Jump HK, stick down"
+  },
+  "moves": {
+    "sp_avalanche": {
+      "name": "Ice Avalanche"
+    },
+    "sp_beam": {
+      "name": "Ice Beam",
+      "measure": {
+        "*": {
+          "distance": "mid"
+        }
+      }
+    },
+    "sp_jbeam": {
+      "name": "Ice Beam (air)",
+      "measure": {
+        "*": {
+          "distance": "mid"
+        }
+      }
+    },
+    "sp_fist": {
+      "name": "Ice Fist (buff)",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_arctic": {
+      "name": "Arctic Attack"
+    }
+  }
+}

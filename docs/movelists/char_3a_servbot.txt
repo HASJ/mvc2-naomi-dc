@@ -38,14 +38,14 @@ Normals
 
 Specials
 --------
-  Move                | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Kobun Fire (LP)     | 236+LP | -  | -   | -   | -   | -   | [-] | Soft KD
-  Kobun Fire (HP)     | 236+HP | -  | -   | -   | -   | -   | [-] | Soft KD
-  Engo Kougeki, punch | 214+P  | 1  | 1   | 69  | KD  | -5  | [M] | Projectile
-  Paper Planes        | 236    | 1  | -   | 62  | -52 | -45 | [C] | Projectile
-  Bull Mover (LK)     | 236+LK | -  | -   | 158 | -   | -   | [M] |
-  Bull Mover (HK)     | 236+HK | -  | -   | 100 | -   | -   | [M] |
+  Move                | Input     | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------+-----------+----+-----+-----+-----+-----+-----+-----------
+  Kobun Fire (LP)     | 236+LP    | -  | -   | -   | -   | -   | [-] | Soft KD
+  Kobun Fire (HP)     | 236+HP    | -  | -   | -   | -   | -   | [-] | Soft KD
+  Engo Kougeki, punch | 214+P     | 1  | 1   | 69  | KD  | -5  | [M] | Projectile
+  Paper Planes        | 236+Start | 1  | -   | 62  | -52 | -45 | [C] | Projectile
+  Bull Mover (LK)     | 236+LK    | -  | -   | 158 | -   | -   | [M] |
+  Bull Mover (HK)     | 236+HK    | -  | -   | 100 | -   | -   | [M] |
 
 Hypers
 ------

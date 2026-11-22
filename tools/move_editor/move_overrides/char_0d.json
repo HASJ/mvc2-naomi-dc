@@ -1,0 +1,33 @@
+{
+  "full_page": true,
+  "traits": [
+    "Super armor: pl0d_main refills his timed armor every frame, so he takes hits without flinching.",
+    "Gamma Charge is a charge move: [4]6+K goes forward and [2]8+K goes up; the kick and the stick steer it while it is charged.",
+    "Gamma Slam (236+P) and Gamma Wave (236+PP) send a wave along the ground that throws up a column of rock every few frames.",
+    "Gamma Tornado (63214+P) is a grabbing spin that ends in a throw; Gamma Crush (214+PP) rises and comes down on the opponent.",
+    "Gamma Quake (236+KK) is a pose that drops rocks from the top of the screen."
+  ],
+  "moves": {
+    "sp_charge": {
+      "name": "Gamma Charge"
+    },
+    "sp_ucharge": {
+      "name": "Gamma Charge (upward)"
+    },
+    "sp_slam": {
+      "name": "Gamma Slam"
+    },
+    "sp_tornado": {
+      "name": "Gamma Tornado"
+    },
+    "sp_crush": {
+      "name": "Gamma Crush"
+    },
+    "sp_wave": {
+      "name": "Gamma Wave"
+    },
+    "sp_quake": {
+      "name": "Gamma Quake"
+    }
+  }
+}

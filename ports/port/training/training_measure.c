@@ -29,6 +29,7 @@ extern void sdl_audio_step_silent(void);
 
 #define TM_FIELD 112
 #define TM_PASS_FRAMES 300
+#define TM_PASS_FRAMES_BUSY 600
 #define TM_ACCEPT_FRAMES 45
 #define TM_CHARGE_FRAMES 50
 
@@ -254,6 +255,11 @@ static uint32_t tm_buttons(const char* s, int hyper, int* chain) {
         } else if (strncmp(s, "KK", 2) == 0) {
             b |= JVS_B4 | JVS_B5;
             s += 2;
+        } else if (strncmp(s, "Start", 5) == 0) {
+            /* the taunt, the last key of Dan's and Servbot's taunt-motion moves. The training filter keeps a bare Start for its own
+               reset chord (Start + a direction repositions the dummy), so Start goes with LK, the port's taunt chord (input_extra.c) */
+            b |= JVS_START | JVS_B4;
+            s += 5;
         } else if (strncmp(s, "any", 3) == 0) {
             b |= hyper ? (JVS_B1 | JVS_B2) : JVS_B1;
             s += 3;
@@ -365,6 +371,11 @@ static int tm_run_token(const char* tok, int hyper, int charge_in_setup) {
     }
     for (i = 0; i + 1 < nd; i++) {
         tm_hold(digits[i] - '0', 0, 2);
+        if (digits[i] == digits[i + 1]) {
+            /* the same direction twice (22+KK): com_nml_ck wants the stick back at neutral between the two taps (0x0000
+               in B.B. Hood's com_tellme), or it reads one held press */
+            tm_hold(5, 0u, 2);
+        }
     }
     if (nd > 0 && btn == 0u) {
         tm_hold(digits[nd - 1] - '0', 0, 2);
@@ -551,6 +562,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     int charge_in_setup = tm_setup_has(job->setup, "charge_back:") || tm_setup_has(job->setup, "charge_down:");
     int f, calm = 0, since_input = 0;
     int non_attack = tm_setup_has(job->setup, "non_attack");
+    int limit = non_attack ? TM_PASS_FRAMES_BUSY : TM_PASS_FRAMES;  /* a long hyper (Pharaoh Magic) can keep P1 busy past 300 frames */
     const FM_SLOT* slot;
 
     memset(out, 0, sizeof *out);
@@ -564,7 +576,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     memset(&g_tr, 0, sizeof g_tr);
     tm_run_input(job->input, hyper, charge_in_setup);
 
-    for (f = 0; f < TM_PASS_FRAMES && g_have_snap; f++) {
+    for (f = 0; f < limit && g_have_snap; f++) {
         const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
         slot = &g_fm.slots[g_p1_wn];
         since_input++;
@@ -586,7 +598,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
         }
         tm_tick(0u);
     }
-    out->timed_out = (f >= TM_PASS_FRAMES);
+    out->timed_out = (f >= limit);
     slot = &g_fm.slots[g_p1_wn];
     out->started = slot->has_move_data;
     out->st = slot->last_startup;

@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	0b	Captain America	auto
+CHAR	0b	Captain America	full
 ASSIST	alpha	Shield Slash (L)	Projectile	Hyper Charging Star	Pos:+384,Dmg:8,Mid
 ASSIST	beta	Stars & Stripes (H)	Anti-air	Hyper Stars & Stripes	Pos:-48,Dmg:18,Mid,Launch
 ASSIST	gamma	Charging Star (H)	Dash	Hyper Charging Star	Pos:+384,Dmg:7,Mid,Launch
+TRAIT	Shield Slash (236+P) throws the shield; while it is away he cannot Shield Slash again, and his standing and crouching punches, the jump HP and the crouching launcher use their shield-less hit records.
+TRAIT	The shield guards him during a Charging Star dash (236+K), and during the dash of Hyper Charging Star (236+KK).
+TRAIT	Stars & Stripes (623+P) and Hyper Stars & Stripes (623+PP) are ground-only; Shield Slash works in the air too, once per jump unless he super jumps.
+TRAIT	Final Justice (236+PP, ground) is a dash that catches the opponent, hits him, tosses him up and slams him down.
+TRAIT	Roll (63214+P) is a cartwheel; Standing MK has a second kick if the button is pressed again.
 MOVE	NORM	Stand LP	5LP	4	2	11	-1	-2	M	
 MOVE	NORM	Stand MP	5MP	8	3	19	-3	-19	M	
 MOVE	NORM	Stand HP	5HP	14	2	32	Launch	-16	M	
@@ -21,10 +26,10 @@ MOVE	NORM	Jump HP	j.HP	13	2	25	+12	+7	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	9	5	+10	+9	M	Overhead
 MOVE	NORM	Jump MK	j.MK	3	2	10	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	6	18	+17	+12	M	Overhead,AirFin
-MOVE	CMD	Jumping HK with the stick down	j.2HK	10	5	18	-4	-9	M	Overhead,AirFin
-MOVE	CMD	Jumping HK with the stick up	j.8HK	11	16	11	+16	+11	M	Overhead,AirFin
+MOVE	CMD	Jump HK, stick down	j.2HK	10	5	18	-4	-9	M	Overhead,AirFin
+MOVE	CMD	Jump HK, stick up	j.8HK	11	16	11	+16	+11	M	Overhead,AirFin
 MOVE	SPEC	Shield Slash (LP)	236+LP	20	5	32	-12	-19	M	
-MOVE	SPEC	Shield Slash (HP)	236+HP	-	-	-	-	-	-	
+MOVE	SPEC	Shield Slash (HP)	236+HP	14	1	31	+1	-6	M	
 MOVE	SPEC	Stars & Stripes (LP)	623+LP	3	16	30	Launch	-28	M	
 MOVE	SPEC	Stars & Stripes (HP)	623+HP	3	24	47	Launch	-53	M	
 MOVE	SPEC	Roll	63214+P	-	-	31	-	-	M	

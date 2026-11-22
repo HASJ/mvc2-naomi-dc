@@ -1,9 +1,13 @@
-Guile (0x02) — Automatic Page
-=============================
+Guile (0x02) — Full Page
+========================
 
 Unique traits
 -------------
-  (none listed)
+  * Sonic Boom ([4]6+P) and Somersault Kick ([2]8+K) are charge moves; Somersault Kick can also be done in the air (28+K).
+  * Somersault Kick is invulnerable from its first frame (1-8F on the ground, 1-8F or 1-10F in the air depending on the kick).
+  * Somersault Strike (214+KK) is a run of kicks that ends with a Somersault Kick crescent; Crossfire Assault (air 236+KK) also leaves a crescent.
+  * Sonic Hurricane (236+PP) is a long stream of Sonic Booms; most of its six-frame hits come from the shots.
+  * His kick air throw has a second hit when he lands.
 
 Assists
 -------
@@ -38,35 +42,35 @@ Normals
 
 Command Normals
 ---------------
-  Move                            | Input         | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------------------+---------------+----+-----+-----+-----+-----+-----+----------------------
-  Stand HP with the stick forward | 6+HP          | 8  | 6   | 25  | -6  | -13 | [M] |
-  Stand HP with the stick back    | 4+HP          | 10 | 6   | 14  | +5  | -2  | [M] |
-  Stand LK with the stick back    | 4+LK          | 6  | 7   | 20  | -2  | -9  | [M] |
-  Stand HK with the stick back    | 4+HK          | 12 | 6   | 16  | -3  | -8  | [M] |
-  Stand HK with the stick forward | 6+HK          | 16 | 6   | 18  | +1  | -6  | [M] |
-  Jump Up HP                      | j.8HP         | 9  | 4   | 10  | +16 | +11 | [M] | Overhead,Air Finisher
-  Jump Up MK                      | j.8MK         | 5  | 2   | 8   | +0  | -1  | [M] | Overhead
-  Jump Up HK                      | j.8HK         | 8  | 5   | 13  | +16 | +11 | [M] | Overhead,Air Finisher
-  Air Throw                       | j.2/4/6+HP/HK | -  | -   | -   | -   | -   | [-] | Throw
+  Move                      | Input         | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------------+---------------+----+-----+-----+-----+-----+-----+----------------------
+  Forward Heavy Punch       | 6+HP          | 8  | 6   | 25  | -6  | -13 | [M] |
+  Back Heavy Punch          | 4+HP          | 10 | 6   | 14  | +5  | -2  | [M] |
+  Back Light Kick           | 4+LK          | 6  | 7   | 20  | -2  | -9  | [M] |
+  Back Heavy Kick           | 4+HK          | 12 | 6   | 16  | -3  | -8  | [M] |
+  Forward Heavy Kick        | 6+HK          | 16 | 6   | 18  | +1  | -6  | [M] |
+  Jump HP, stick up         | j.8HP         | 9  | 4   | 10  | +16 | +11 | [M] | Overhead,Air Finisher
+  Jump MK, stick up         | j.8MK         | 5  | 2   | 8   | +0  | -1  | [M] | Overhead
+  Jump HK, stick up         | j.8HK         | 8  | 5   | 13  | +16 | +11 | [M] | Overhead,Air Finisher
+  Air Throw (punch or kick) | j.2/4/6+HP/HK | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------
-  Move                            | Input     | St | Act  | Rec | Hit    | Blk | Src | Properties
-  --------------------------------+-----------+----+------+-----+--------+-----+-----+-------------
-  Sonic Boom (LP)                 | [4]6+LP   | 12 | 1    | 22  | -11    | -17 | [M] | Projectile
-  Sonic Boom (HP)                 | [4]6+HP   | 12 | 1    | 22  | +27    | +21 | [M] | Projectile
-  Somersault Kick (LK)            | [2]8+LK   | 7  | 5(4) | 42  | Launch | -18 | [M] | Invuln:1-8F
-  Somersault Kick (HK)            | [2]8+HK   | 7  | 7(6) | 56  | Launch | -45 | [M] | Invuln:1-8F
-  Somersault Kick in the air (LK) | air 28+LK | 9  | 5(4) | 11  | Launch | -   | [M] | Invuln:1-10F
-  Somersault Kick in the air (HK) | air 28+HK | 7  | 7(6) | 19  | Launch | -   | [M] | Invuln:1-8F
+  Move                       | Input     | St | Act  | Rec | Hit    | Blk | Src | Properties
+  ---------------------------+-----------+----+------+-----+--------+-----+-----+-------------
+  Sonic Boom (LP)            | [4]6+LP   | 12 | 1    | 22  | -11    | -17 | [M] | Projectile
+  Sonic Boom (HP)            | [4]6+HP   | 12 | 1    | 22  | +27    | +21 | [M] | Projectile
+  Somersault Kick (LK)       | [2]8+LK   | 7  | 5(4) | 42  | Launch | -18 | [M] | Invuln:1-8F
+  Somersault Kick (HK)       | [2]8+HK   | 7  | 7(6) | 56  | Launch | -45 | [M] | Invuln:1-8F
+  Somersault Kick (air) (LK) | air 28+LK | 9  | 5(4) | 11  | Launch | -   | [M] | Invuln:1-10F
+  Somersault Kick (air) (HK) | air 28+HK | 7  | 7(6) | 19  | Launch | -   | [M] | Invuln:1-8F
 
 Hypers
 ------
-  Move              | Input      | St | Act    | Rec | Hit | Blk | Src | Properties
-  ------------------+------------+----+--------+-----+-----+-----+-----+-------------
-  Somersault Strike | 214+KK     | 9  | 77(55) | 49  | KD  | -61 | [M] | Invuln:6-15F
-  Sonic Hurricane   | 236+PP     | 11 | 1      | 150 | KD  | -18 | [M] | Projectile
-  Crossfire Assault | air 236+KK | 24 | 10     | 24  | DM5 | -   | [M] |
+  Move                    | Input      | St | Act    | Rec | Hit | Blk | Src | Properties
+  ------------------------+------------+----+--------+-----+-----+-----+-----+-------------
+  Somersault Strike       | 214+KK     | 9  | 77(55) | 49  | KD  | -61 | [M] | Invuln:6-15F
+  Sonic Hurricane         | 236+PP     | 11 | 1      | 150 | KD  | -18 | [M] | Projectile
+  Crossfire Assault (air) | air 236+KK | 24 | 10     | 24  | DM5 | -   | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

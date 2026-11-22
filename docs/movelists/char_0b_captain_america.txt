@@ -1,9 +1,13 @@
-Captain America (0x0b) — Automatic Page
-=======================================
+Captain America (0x0b) — Full Page
+==================================
 
 Unique traits
 -------------
-  (none listed)
+  * Shield Slash (236+P) throws the shield; while it is away he cannot Shield Slash again, and his standing and crouching punches, the jump HP and the crouching launcher use their shield-less hit records.
+  * The shield guards him during a Charging Star dash (236+K), and during the dash of Hyper Charging Star (236+KK).
+  * Stars & Stripes (623+P) and Hyper Stars & Stripes (623+PP) are ground-only; Shield Slash works in the air too, once per jump unless he super jumps.
+  * Final Justice (236+PP, ground) is a dash that catches the opponent, hits him, tosses him up and slams him down.
+  * Roll (63214+P) is a cartwheel; Standing MK has a second kick if the button is pressed again.
 
 Assists
 -------
@@ -38,17 +42,17 @@ Normals
 
 Command Normals
 ---------------
-  Move                           | Input | St | Act | Rec | Hit | Blk | Src | Properties
-  -------------------------------+-------+----+-----+-----+-----+-----+-----+----------------------
-  Jumping HK with the stick down | j.2HK | 10 | 5   | 18  | -4  | -9  | [M] | Overhead,Air Finisher
-  Jumping HK with the stick up   | j.8HK | 11 | 16  | 11  | +16 | +11 | [M] | Overhead,Air Finisher
+  Move                | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------+-------+----+-----+-----+-----+-----+-----+----------------------
+  Jump HK, stick down | j.2HK | 10 | 5   | 18  | -4  | -9  | [M] | Overhead,Air Finisher
+  Jump HK, stick up   | j.8HK | 11 | 16  | 11  | +16 | +11 | [M] | Overhead,Air Finisher
 
 Specials
 --------
   Move                 | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+---------+----+-----+-----+--------+-----+-----+-----------
   Shield Slash (LP)    | 236+LP  | 20 | 5   | 32  | -12    | -19 | [M] |
-  Shield Slash (HP)    | 236+HP  | -  | -   | -   | -      | -   | [-] |
+  Shield Slash (HP)    | 236+HP  | 14 | 1   | 31  | +1     | -6  | [M] |
   Stars & Stripes (LP) | 623+LP  | 3  | 16  | 30  | Launch | -28 | [M] |
   Stars & Stripes (HP) | 623+HP  | 3  | 24  | 47  | Launch | -53 | [M] |
   Roll                 | 63214+P | -  | -   | 31  | -      | -   | [M] |

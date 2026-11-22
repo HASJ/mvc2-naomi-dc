@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	12	Hayato	auto
+CHAR	12	Hayato	full
 ASSIST	alpha	Shiden (H)	Expansion	Rasetsu Zan	Pos:+384,Dmg:10,Mid
 ASSIST	beta	Guren (H)	Anti-air	Engetsu	Pos:+64,Dmg:8,Mid,Launch
 ASSIST	gamma	Shiden (H)	Balance	Engetsu	Pos:+384,Dmg:10,Mid
+TRAIT	His normals chain: 4+LP and 4+HP open his target combos (the Plasma Combos), up to six hits.
+TRAIT	Shiden (236+P) is a two-stage slash that dashes in and then dashes again; Guren (623+P) is a rising slash.
+TRAIT	Byakkou Hou (4,6+PP, ground) is a slash that throws the opponent when it connects.
+TRAIT	Black Hayato (LP, HP, 4, LK, HK, ground) is a lunging grab that ends with a last hit on the held opponent.
+TRAIT	Plasma Field (214+KK) is a field that lasts 600 frames; Rasetsu Zan (236+PP) is a run of slashes and Engetsu (236+KK) sends waves.
 MOVE	NORM	Stand LP	5LP	8	3	12	+3	+2	M	
 MOVE	NORM	Stand MP	5MP	8	4	38	-19	-24	M	
 MOVE	NORM	Stand HP	5HP	14	3	22	+3	-4	M	
@@ -25,17 +30,17 @@ MOVE	CMD	Back + standing LP	4+LP	13	2	22	-5	-10	M
 MOVE	CMD	Back + standing HP	4+HP	7	3	12	+10	+5	M	
 MOVE	CMD	Forward + standing HP	6+HP	17	3	12	+10	+3	M	
 MOVE	CMD	Jumping down + HK	j.2HK	17	9	12	-26	-33	M	Overhead
-MOVE	CMD	Target Combo (4 hits)	4LP, LP, LP, LP	16	4	22	Launch	-12	C	Chain
-MOVE	CMD	Target Combo (6 hits)	4LP, LP, LP, HK, LP, LP	47	4	48	Launch	-34	C	Overhead,Chain
-MOVE	CMD	Target Combo (6 hits)	4LP, LP, HP, HK, LP, LP	47	4	48	Launch	-34	C	Overhead,Chain
-MOVE	CMD	Target Combo (5 hits)	4HP, LP, HP, HP, HP	17	6	27	Launch	-15	C	Chain
-MOVE	CMD	Target Combo (5 hits)	4HP, LP, HP, LK, HP	17	6	27	Launch	-15	C	Chain
+MOVE	CMD	Plasma Combo (4 hits)	4LP, LP, LP, LP	16	4	22	Launch	-12	C	Chain
+MOVE	CMD	Plasma Combo (6 hits)	4LP, LP, LP, HK, LP, LP	47	4	48	Launch	-34	C	Overhead,Chain
+MOVE	CMD	Plasma Combo (6 hits)	4LP, LP, HP, HK, LP, LP	47	4	48	Launch	-34	C	Overhead,Chain
+MOVE	CMD	Plasma Combo (5 hits)	4HP, LP, HP, HP, HP	17	6	27	Launch	-15	C	Chain
+MOVE	CMD	Plasma Combo (5 hits)	4HP, LP, HP, LK, HP	17	6	27	Launch	-15	C	Chain
 MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Shiden (LP)	236+LP	8	25(6)	32	Launch	-39	M	
 MOVE	SPEC	Shiden (HP)	236+HP	11	25(6)	32	Launch	-39	M	
 MOVE	SPEC	Guren (LP)	623+LP	13	19	27	Launch	-26	M	
 MOVE	SPEC	Guren (HP)	623+HP	16	35	40	Launch	-55	M	
-MOVE	SPEC	Byakkou Hou	4,6+PP	-	-	-	-	-	-	
+MOVE	SPEC	Byakkou Hou	4,6+PP	-	-	36	-	-	M	Throw
 MOVE	HYPER	Engetsu	236+KK	19	1	107	KD	-93	M	
 MOVE	HYPER	Rasetsu Zan	236+PP	28	83(13)	40	Launch	-24	M	
 MOVE	HYPER	Plasma Field	214+KK	23	1	48	Launch	-25	M	Projectile,Dur:600F

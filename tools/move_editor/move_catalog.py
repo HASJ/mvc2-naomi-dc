@@ -288,6 +288,7 @@ _BUTTON_NAMES = {
     "KEY_LK": ("LK", {1}),
     "KEY_HK": ("HK", {1}),
     "KEY_LIGHT": ("LP/LK", {0, 1}),
+    "KEY_START": ("Start", {0, 1}),  # the taunt button: Dan's and Servbot's taunt-motion moves end on it
 }
 
 

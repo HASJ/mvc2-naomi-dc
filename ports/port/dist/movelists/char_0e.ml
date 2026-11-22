@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	0e	Venom	auto
+CHAR	0e	Venom	full
 ASSIST	alpha	Venom Fang (L)	Expansion	Death Bite	Pos:-48,Dmg:16,Mid,Launch
 ASSIST	beta	Venom Rush (L)	Variety	Death Bite	Pos:-48,Dmg:6,Mid,Launch
 ASSIST	gamma	Launcher (H)	Launcher	Death Bite	Pos:-48,Dmg:10,Mid,Launch
+TRAIT	Venom Fang (236+P) works on the ground and in the air; Venom Rush (236+K) is ground only, and he and the symbiote hit along the floor for as long as he stays in the move.
+TRAIT	Web Throw (63214+P, ground) catches the opponent and slams him; mashing the buttons gives the slam a record of its own.
+TRAIT	Venom Web (236+PP, ground) throws four webs; the first one catches, and he then dives onto the webbed opponent.
+TRAIT	Death Bite (236+KK, ground) is a chain of hits, each set ahead of the one before, for as long as he stays in the move and has hits left.
+TRAIT	Standing MK and HK each have a second hit.
 MOVE	NORM	Stand LP	5LP	4	3	10	-1	-2	M	
 MOVE	NORM	Stand MP	5MP	8	4	20	Launch	-10	M	Launcher
 MOVE	NORM	Stand HP	5HP	13	8	33	Launch	-15	M	
@@ -23,8 +28,8 @@ MOVE	NORM	Jump MK	j.MK	4	3	12	-3	-4	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	12	18	+18	+13	M	Overhead,AirFin
 MOVE	SPEC	Venom Fang (LP)	236+LP	11	19	23	Launch	-8	M	
 MOVE	SPEC	Venom Fang (HP)	236+HP	15	29	23	Launch	-34	M	
-MOVE	SPEC	Venom Rush (LK)	236+LK	-	-	-	-	-	-	
-MOVE	SPEC	Venom Rush (HK)	236+HK	-	-	-	-	-	-	
+MOVE	SPEC	Venom Rush (LK)	236+LK	24	1	56	Launch	-21	M	
+MOVE	SPEC	Venom Rush (HK)	236+HK	-	-	-	-	-	M	
 MOVE	SPEC	Web Throw (LP)	63214+LP	23	1	103	KD	-178	M	Projectile,Invuln:31-106F;140-151F
 MOVE	SPEC	Web Throw (HP)	63214+HP	23	1	49	KD	-178	M	Projectile,Invuln:31-106F;140-151F
 MOVE	HYPER	Venom Web	236+PP	72	59(34)	28	KD	-36	M	

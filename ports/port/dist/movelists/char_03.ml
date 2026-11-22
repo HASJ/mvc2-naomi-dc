@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	03	Morrigan	auto
+CHAR	03	Morrigan	full
 ASSIST	alpha	Shadow Blade (H)	Anti-air	Silhouette Blade	Pos:-48,Dmg:12,Mid,Launch
 ASSIST	beta	Soul Fist (H)	Projectile	Finishing Shower	Pos:+80,Dmg:15,Mid,Projectile
 ASSIST	gamma	Soul Fist (H)	Balance	Silhouette Blade	Pos:+80,Dmg:15,Mid,Projectile
+TRAIT	Soul Fist (236+P) and Shadow Blade (623+P) use the same command in the air; the air versions have no row of their own.
+TRAIT	Vector Drain (63214+P) is a command throw that catches the opponent with a drain of its own.
+TRAIT	Shell Kick (air 214+K) is a dive with an overhead hit.
+TRAIT	Darkness Illusion (236+KK) is a dash that hits on the ground and in the air; in the air its last hit is a separate hit.
+TRAIT	Finishing Shower (236+PP) throws a stream of shots; each one's head and tail hit separately.
 MOVE	NORM	Stand LP	5LP	3	3	5	+4	+3	M	
 MOVE	NORM	Stand MP	5MP	7	6	15	-2	-7	M	
 MOVE	NORM	Stand HP	5HP	9	6	22	-1	-8	M	
@@ -21,15 +26,15 @@ MOVE	NORM	Jump HP	j.HP	12	4	19	+13	+8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	11	10	+5	+4	M	Overhead
 MOVE	NORM	Jump MK	j.MK	3	2	7	+18	+13	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	4	21	+13	+8	M	Overhead,AirFin
-MOVE	CMD	Stand HK with the stick forward	6+HK	-	-	-	-	-	-	
-MOVE	CMD	Crouch HP with the stick back	1+HP	7	4	22	+3	-4	M	
-MOVE	CMD	Jump HK with the stick down	j.2HK	13	7	12	+18	+13	M	Overhead,AirFin
+MOVE	CMD	Hop Kick (Forward Heavy Kick)	6+HK	14	21	22	-4	-11	M	
+MOVE	CMD	Down-back Heavy Punch	1+HP	7	4	22	+3	-4	M	
+MOVE	CMD	Jump HK, stick down (stops the jump)	j.2HK	13	7	12	+18	+13	M	Overhead,AirFin
 MOVE	SPEC	Soul Fist (LP)	236+LP	16	1	35	+0	-7	M	Projectile
 MOVE	SPEC	Soul Fist (HP)	236+HP	16	1	35	+0	-7	M	Projectile
 MOVE	SPEC	Shadow Blade (LP)	623+LP	4	12	32	Launch	-26	M	
 MOVE	SPEC	Shadow Blade (HP)	623+HP	4	26	48	Launch	-54	M	
-MOVE	SPEC	Vector Drain	63214+P	-	-	32	-	-	M	
-MOVE	SPEC	Shell Kick	air 214+K	13	37	0	+21	+14	M	Overhead
+MOVE	SPEC	Vector Drain	63214+P	-	-	32	-	-	M	Throw
+MOVE	SPEC	Shell Kick (air)	air 214+K	13	37	0	+21	+14	M	Overhead
 MOVE	HYPER	Darkness Illusion	236+KK	30	1	218	KD	-39	M	
 MOVE	HYPER	Finishing Shower	236+PP	33	1	128	KD	-40	M	Projectile
-MOVE	HYPER	Silhouette Blade	623+PP	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Silhouette Blade	623+PP	19	1	74	KD	-39	M	Soft KD

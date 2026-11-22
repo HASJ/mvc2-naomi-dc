@@ -1,0 +1,42 @@
+{
+  "full_page": true,
+  "traits": [
+    "Schwarzaile (236+P) is a flight that hits and turns; Flammeile (236+PP) is the hyper version, a flight that turns and hits again.",
+    "Fantome (214+K) sends a ghost and Sublimation (236+K) is a strike.",
+    "Rafale Cannon (63214+P) catches the opponent with a hand and has invulnerable frames.",
+    "Mille Fantomes (214+KK) sends three-hit shots, and Pare-tonn're (236+KK) charges and ends with a last hit and a quake.",
+    "Tour De Magie (HK, LP, 2, LK, HP) drops and catches the opponent; standing MK has a second hit."
+  ],
+  "moves": {
+    "sp_schwarz": {
+      "name": "Schwarzaile"
+    },
+    "sp_fantome": {
+      "name": "Fantome",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_sublimation": {
+      "name": "Sublimation"
+    },
+    "sp_rafale": {
+      "name": "Rafale Cannon"
+    },
+    "sp_flammeile": {
+      "name": "Flammeile"
+    },
+    "sp_mille": {
+      "name": "Mille Fantomes"
+    },
+    "sp_paretonnre": {
+      "name": "Pare-tonn're"
+    },
+    "sp_magie": {
+      "name": "Tour De Magie"
+    }
+  }
+}
