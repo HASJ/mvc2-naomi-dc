@@ -42,18 +42,18 @@ Normals
 
 Command Normals
 ---------------
-  Move                      | Input         | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------------+---------------+----+-----+-----+-----+-----+-----+----------------------
-  Forward Heavy Punch       | 6+HP          | 8  | 6   | 25  | -6  | -13 | [M] |
-  Back Heavy Punch          | 4+HP          | 10 | 6   | 14  | +5  | -2  | [M] |
-  Back Light Kick           | 4+LK          | 6  | 7   | 20  | -2  | -9  | [M] |
-  Back Heavy Kick           | 4+HK          | 12 | 6   | 16  | -3  | -8  | [M] |
-  Forward Heavy Kick        | 6+HK          | 16 | 6   | 18  | +1  | -6  | [M] |
-  Jump HP, stick up         | j.8HP         | 9  | 4   | 10  | +16 | +11 | [M] | Overhead,Air Finisher
-  Jump Up LK                | j.8LK         | 5  | 10  | 10  | -   | -   | [C] | Overhead
-  Jump MK, stick up         | j.8MK         | 5  | 2   | 8   | +0  | -1  | [M] | Overhead
-  Jump HK, stick up         | j.8HK         | 8  | 5   | 13  | +16 | +11 | [M] | Overhead,Air Finisher
-  Air Throw (punch or kick) | j.2/4/6+HP/HK | -  | -   | -   | -   | -   | [-] | Throw
+  Move                | Input         | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------+---------------+----+-----+-----+-----+-----+-----+----------------------
+  Forward Heavy Punch | 6+HP          | 8  | 6   | 25  | -6  | -13 | [M] |
+  Back Heavy Punch    | 4+HP          | 10 | 6   | 14  | +5  | -2  | [M] |
+  Back Light Kick     | 4+LK          | 6  | 7   | 20  | -2  | -9  | [M] |
+  Back Heavy Kick     | 4+HK          | 12 | 6   | 16  | -3  | -8  | [M] |
+  Forward Heavy Kick  | 6+HK          | 16 | 6   | 18  | +1  | -6  | [M] |
+  Jump HP, stick up   | j.8HP         | 9  | 4   | 10  | +16 | +11 | [M] | Overhead,Air Finisher
+  Jump Up LK          | j.8LK         | 5  | 10  | 10  | -   | -   | [C] | Overhead
+  Jump MK, stick up   | j.8MK         | 5  | 2   | 8   | +0  | -1  | [M] | Overhead
+  Jump HK, stick up   | j.8HK         | 8  | 5   | 13  | +16 | +11 | [M] | Overhead,Air Finisher
+  Air Throw           | j.2/4/6+HP/HK | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------

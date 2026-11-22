@@ -26,9 +26,9 @@ MOVE	NORM	Jump HP	j.HP	12	4	19	+13	+8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	11	10	+5	+4	M	Overhead
 MOVE	NORM	Jump MK	j.MK	3	2	7	+18	+13	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	4	21	+13	+8	M	Overhead,AirFin
-MOVE	CMD	Hop Kick (Forward Heavy Kick)	6+HK	14	21	22	-4	-11	M	
+MOVE	CMD	Hop Kick	6+HK	14	21	22	-4	-11	M	
 MOVE	CMD	Down-back Heavy Punch	1+HP	7	4	22	+3	-4	M	
-MOVE	CMD	Jump HK, stick down (stops the jump)	j.2HK	13	7	12	+18	+13	M	Overhead,AirFin
+MOVE	CMD	Jump Down HK (stop)	j.2HK	13	7	12	+18	+13	M	Overhead,AirFin
 MOVE	SPEC	Soul Fist (LP)	236+LP	16	1	35	+0	-7	M	Projectile
 MOVE	SPEC	Soul Fist (HP)	236+HP	16	1	35	+0	-7	M	Projectile
 MOVE	SPEC	Shadow Blade (LP)	623+LP	4	12	32	Launch	-26	M	

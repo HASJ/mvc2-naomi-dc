@@ -27,11 +27,11 @@ MOVE	NORM	Jump HP	j.HP	7	8	18	+18	+13	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	10	12	+9	+8	M	Overhead
 MOVE	NORM	Jump MK	j.MK	4	2	10	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	3	15	-	-	M	Overhead,AirFin
-MOVE	CMD	Jump MP with the stick down	j.2MP	6	2	7	+5	+4	M	Overhead
-MOVE	CMD	Jump HP with the stick down	j.2HP	8	9	7	+17	+10	M	Overhead,AirFin
-MOVE	CMD	Jump LK with the stick down	j.2LK	5	10	14	-5	-10	M	Overhead
-MOVE	CMD	Jump MK with the stick down	j.2MK	6	2	10	+2	-11	M	Overhead
-MOVE	CMD	Jump HK with the stick down	j.2HK	8	7	12	+7	+0	M	Overhead,AirFin
+MOVE	CMD	Jump Down MP	j.2MP	6	2	7	+5	+4	M	Overhead
+MOVE	CMD	Jump Down HP	j.2HP	8	9	7	+17	+10	M	Overhead,AirFin
+MOVE	CMD	Jump Down LK	j.2LK	5	10	14	-5	-10	M	Overhead
+MOVE	CMD	Jump Down MK	j.2MK	6	2	10	+2	-11	M	Overhead
+MOVE	CMD	Jump Down HK	j.2HK	8	7	12	+7	+0	M	Overhead,AirFin
 MOVE	CMD	Beam Throw	63214+P	-	-	-	-	-	-	Throw
 MOVE	CMD	Crouching Kick Throw	1/3+HK	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Beam Throw	j.4/6+HP	-	-	-	-	-	-	Throw

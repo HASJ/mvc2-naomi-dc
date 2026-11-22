@@ -27,7 +27,7 @@ MOVE	NORM	Jump LK	j.LK	5	8	6	-	-	M	Overhead
 MOVE	NORM	Jump MK	j.MK	5	3	12	-3	-4	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	11	11	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Forward Heavy Punch	6+HP	13	4	20	+1	-6	M	
-MOVE	CMD	Forward Heavy Kick (slide)	6+HK	10	8	11	+6	-1	M	
+MOVE	CMD	Forward HK (slide)	6+HK	10	8	11	+6	-1	M	
 MOVE	CMD	Back Heavy Kick (hop)	4+HK	23	10	17	-8	-13	M	Overhead
 MOVE	CMD	Down + LK in the air	j.2LK	5	10	6	-	-	C	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw

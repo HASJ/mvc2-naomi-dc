@@ -42,12 +42,12 @@ Normals
 
 Command Normals
 ---------------
-  Move                           | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
-  -------------------------------+----------+----+--------+-----+--------+-----+-----+-----------
-  Back Heavy Kick (flip)         | 4+HK     | -  | -      | -   | -      | -   | [-] |
-  Forward Heavy Kick (hop)       | 6+HK     | 22 | 7      | 15  | +3     | -4  | [M] |
-  Jump HK, stick up (hits twice) | j.8HK    | 4  | 16(12) | 10  | Launch | +16 | [M] | Overhead
-  Air Throw                      | j.4/6+HK | -  | -      | -   | -      | -   | [-] | Throw
+  Move                   | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
+  -----------------------+----------+----+--------+-----+--------+-----+-----+-----------
+  Back Heavy Kick (flip) | 4+HK     | -  | -      | -   | -      | -   | [-] |
+  Forward HK (hop)       | 6+HK     | 22 | 7      | 15  | +3     | -4  | [M] |
+  Jump Up HK (2 hits)    | j.8HK    | 4  | 16(12) | 10  | Launch | +16 | [M] | Overhead
+  Air Throw              | j.4/6+HK | -  | -      | -   | -      | -   | [-] | Throw
 
 Specials
 --------

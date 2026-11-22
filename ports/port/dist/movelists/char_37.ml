@@ -26,7 +26,7 @@ MOVE	NORM	Jump HP	j.HP	13	6	21	+13	+12	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	12	18	+8	+7	M	Overhead
 MOVE	NORM	Jump MK	j.MK	9	4	34	+5	+6	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	19(10)	12	+18	+17	M	Overhead
-MOVE	CMD	Dive Kick (jump HK, stick down)	j.2HK	13	20	0	+24	+17	M	AirFin
+MOVE	CMD	Dive Kick	j.2HK	13	20	0	+24	+17	M	AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Saotome Typhoon (LP)	[4]6+LP	11	32	22	KD	-5	M	Invuln:26-28F
 MOVE	SPEC	Saotome Typhoon (HP)	[4]6+HP	15	24	-	KD	-19	M	Invuln:26-28F

@@ -42,13 +42,13 @@ Normals
 
 Command Normals
 ---------------
-  Move                                  | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
-  --------------------------------------+----------+----+-----+-----+--------+-----+-----+----------------------
-  Reishiki Kikou Ken (forward HP)       | 6+HP     | 11 | 1   | 38  | Launch | -14 | [M] |
-  Down-back + HK                        | 1+HK     | 33 | 12  | -   | Launch | -   | [C] | Overhead
-  Head Stomp (jump HK, stick down)      | j.2HK    | 1  | 16  | 0   | +14    | +9  | [M] | Overhead
-  Kaku Yoku Da (jump HK, stick forward) | j.6HK    | 9  | 8   | 9   | +16    | +11 | [M] | Overhead,Air Finisher
-  Air Throw                             | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
+  Move               | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
+  -------------------+----------+----+-----+-----+--------+-----+-----+----------------------
+  Reishiki Kikou Ken | 6+HP     | 11 | 1   | 38  | Launch | -14 | [M] |
+  Down-back + HK     | 1+HK     | 33 | 12  | -   | Launch | -   | [C] | Overhead
+  Head Stomp         | j.2HK    | 1  | 16  | 0   | +14    | +9  | [M] | Overhead
+  Kaku Yoku Da       | j.6HK    | 9  | 8   | 9   | +16    | +11 | [M] | Overhead,Air Finisher
+  Air Throw          | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
 
 Specials
 --------

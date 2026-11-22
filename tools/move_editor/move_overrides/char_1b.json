@@ -8,13 +8,13 @@
     "Forward + HP is Reishiki Kikou Ken; Jump HK with the stick down is a head stomp and with the stick forward is Kaku Yoku Da."
   ],
   "command_names": {
-    "6+HP": "Reishiki Kikou Ken (forward HP)",
-    "j.2HK": "Head Stomp (jump HK, stick down)",
-    "j.6HK": "Kaku Yoku Da (jump HK, stick forward)"
+    "6+HP": "Reishiki Kikou Ken",
+    "j.2HK": "Head Stomp",
+    "j.6HK": "Kaku Yoku Da"
   },
   "command_normals": [
     {
-      "name": "Reishiki Kikou Ken (forward HP)",
+      "name": "Reishiki Kikou Ken",
       "command": "6+HP",
       "state": "21:21",
       "atck_no": 87,

@@ -43,16 +43,16 @@ Normals
 
 Command Normals
 ---------------
-  Move                        | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  ----------------------------+----------+----+-----+-----+-----+-----+-----+----------------------
-  Jump MP with the stick down | j.2MP    | 6  | 2   | 7   | +5  | +4  | [M] | Overhead
-  Jump HP with the stick down | j.2HP    | 8  | 9   | 7   | +17 | +10 | [M] | Overhead,Air Finisher
-  Jump LK with the stick down | j.2LK    | 5  | 10  | 14  | -5  | -10 | [M] | Overhead
-  Jump MK with the stick down | j.2MK    | 6  | 2   | 10  | +2  | -11 | [M] | Overhead
-  Jump HK with the stick down | j.2HK    | 8  | 7   | 12  | +7  | +0  | [M] | Overhead,Air Finisher
-  Beam Throw                  | 63214+P  | -  | -   | -   | -   | -   | [-] | Throw
-  Crouching Kick Throw        | 1/3+HK   | -  | -   | -   | -   | -   | [-] | Throw
-  Air Beam Throw              | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+  Move                 | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------+----------+----+-----+-----+-----+-----+-----+----------------------
+  Jump Down MP         | j.2MP    | 6  | 2   | 7   | +5  | +4  | [M] | Overhead
+  Jump Down HP         | j.2HP    | 8  | 9   | 7   | +17 | +10 | [M] | Overhead,Air Finisher
+  Jump Down LK         | j.2LK    | 5  | 10  | 14  | -5  | -10 | [M] | Overhead
+  Jump Down MK         | j.2MK    | 6  | 2   | 10  | +2  | -11 | [M] | Overhead
+  Jump Down HK         | j.2HK    | 8  | 7   | 12  | +7  | +0  | [M] | Overhead,Air Finisher
+  Beam Throw           | 63214+P  | -  | -   | -   | -   | -   | [-] | Throw
+  Crouching Kick Throw | 1/3+HK   | -  | -   | -   | -   | -   | [-] | Throw
+  Air Beam Throw       | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------

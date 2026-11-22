@@ -26,10 +26,10 @@ MOVE	NORM	Jump HP	j.HP	7	4	16	-1	-6	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	8	6	-2	-3	M	Overhead
 MOVE	NORM	Jump MK	j.MK	1	9(6)	8	Launch	-15	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	14(11)	17	+16	+11	M	
-MOVE	CMD	Reishiki Kikou Ken (forward HP)	6+HP	11	1	38	Launch	-14	M	
+MOVE	CMD	Reishiki Kikou Ken	6+HP	11	1	38	Launch	-14	M	
 MOVE	CMD	Down-back + HK	1+HK	33	12	-	Launch	-	C	Overhead
-MOVE	CMD	Head Stomp (jump HK, stick down)	j.2HK	1	16	0	+14	+9	M	Overhead
-MOVE	CMD	Kaku Yoku Da (jump HK, stick forward)	j.6HK	9	8	9	+16	+11	M	Overhead,AirFin
+MOVE	CMD	Head Stomp	j.2HK	1	16	0	+14	+9	M	Overhead
+MOVE	CMD	Kaku Yoku Da	j.6HK	9	8	9	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Kikou Ken	41236+P	22	1	37	-6	-13	M	Projectile
 MOVE	SPEC	Tenshoukyaku (LK)	623+LK	4	21(15)	36	Launch	-35	M	Invuln:4-5F

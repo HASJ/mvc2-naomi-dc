@@ -42,10 +42,10 @@ Normals
 
 Command Normals
 ---------------
-  Move                        | Input | St | Act | Rec | Hit | Blk | Src | Properties
-  ----------------------------+-------+----+-----+-----+-----+-----+-----+----------------------
-  Back + standing HK          | 4+HK  | 9  | 6   | 23  | -5  | -11 | [C] |
-  Jumping HK with down (high) | j.2HK | 11 | 40  | -   | -   | -   | [C] | Overhead,Air Finisher
+  Move                | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------+-------+----+-----+-----+-----+-----+-----+----------------------
+  Back + standing HK  | 4+HK  | 9  | 6   | 23  | -5  | -11 | [C] |
+  Jump Down HK (high) | j.2HK | 11 | 40  | -   | -   | -   | [C] | Overhead,Air Finisher
 
 Specials
 --------
@@ -69,4 +69,4 @@ Hypers
 
 Notes
 -----
-  * Jumping HK with down (high): recovery continues in a later state, so it is not listed
+  * Jump Down HK (high): recovery continues in a later state, so it is not listed

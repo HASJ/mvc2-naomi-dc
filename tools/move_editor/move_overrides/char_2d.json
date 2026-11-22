@@ -18,7 +18,7 @@
       }
     },
     {
-      "name": "Dive Kick (jump HK, stick down)",
+      "name": "Dive Kick",
       "command": "j.2HK",
       "state": "12:5",
       "atck_no": 18,

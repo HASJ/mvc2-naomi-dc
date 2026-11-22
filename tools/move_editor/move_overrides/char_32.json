@@ -10,5 +10,8 @@
   "throw_names": {
     "j.4/6+HP": "Air Throw"
   },
-  "moves": {}
+  "moves": {},
+  "command_names": {
+    "j.6HP": "Jump Forward HP"
+  }
 }

@@ -28,7 +28,7 @@ MOVE	NORM	Jump MK	j.MK	4	4	9	-1	-2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	16	+10	+5	M	Overhead,AirFin
 MOVE	CMD	Jump HP (stick up)	j.8HP	9	7	26	-	-	M	
 MOVE	CMD	Jump HP (stick down)	j.2HP	9	7	26	-	-	M	AirFin
-MOVE	CMD	Dive Kick (jump HK, stick down)	j.2HK	12	16	0	-26	-31	M	Overhead
+MOVE	CMD	Dive Kick	j.2HK	12	16	0	-26	-31	M	Overhead
 MOVE	CMD	Jump HK (stick up)	j.8HK	9	8	10	Launch	+13	M	Overhead
 MOVE	CMD	Smart Bomb	HP+LK	-	-	65	-	-	M	
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw

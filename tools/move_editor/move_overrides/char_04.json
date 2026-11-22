@@ -8,7 +8,16 @@
     "Pharaoh Magic (HK, LP, 2, LK, HP) and Pharaoh Illusion (LP, LP, 6, LK, HP; ground only) use button-sequence commands instead of stick motions."
   ],
   "command_names": {
-    "4+LK": "Back Light Kick (overhead)"
+    "4+LK": "Back LK (overhead)",
+    "j.1/3LK": "Jump Diagonal Kick",
+    "j.2LK": "Jump Down Kick",
+    "j.6LK": "Jump Forward Kick",
+    "j.1/3MK": "Jump Diagonal Kick",
+    "j.2MK": "Jump Down Kick",
+    "j.6MK": "Jump Forward Kick",
+    "j.1/3HK": "Jump Diagonal Kick",
+    "j.2HK": "Jump Down Kick",
+    "j.6HK": "Jump Forward Kick"
   },
   "moves": {
     "sp_coffin": {
