@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1522 move(s) where the in-game measurement differs from the computed frame data.
+1526 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -12770,30 +12770,30 @@ Input `214+HK`, status OK.
 | hit | Launch | Launch |  |
 | blk | +9 | -1 | -10 |
 
-## Sakura (22): Shunpukyaku in the air (LK) `sp_jshunpu:LK`
+## Sakura (22): Air Shunpukyaku (LK) `sp_jshunpu:LK`
 
-Input `214+LK`, status OK.
+Input `air 214+LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 8 | 22 | +14 |
-| act | 15(6) | 8 |  |
-| rec | 3 | 16 | +13 |
-| hit | +18 | Launch |  |
-| blk | +12 | -6 | -18 |
+| st | 8 | 8 |  |
+| act | 15(6) | 15(6) |  |
+| rec | 3 | 9 | +6 |
+| hit | - | +16 |  |
+| blk | - | +9 |  |
 - code timer: `jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}`
 
-## Sakura (22): Shunpukyaku in the air (HK) `sp_jshunpu:HK`
+## Sakura (22): Air Shunpukyaku (HK) `sp_jshunpu:HK`
 
-Input `214+HK`, status OK.
+Input `air 214+HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 10 | 16 | +6 |
-| act | 15(6) | 39(12) |  |
-| rec | 3 | 16 | +13 |
-| hit | +18 | Launch |  |
-| blk | +12 | -1 | -13 |
+| st | 10 | 10 |  |
+| act | 15(6) | 25(7) |  |
+| rec | 3 | 6 | +3 |
+| hit | - | +13 |  |
+| blk | - | +6 |  |
 - code timer: `jshunpu_init:2019 timer0 {'LK': 1, 'HK': 3}`
 
 ## Sakura (22): Shououken (LP) `sp_shouou:LP`
@@ -12860,65 +12860,113 @@ Harness note: unblocked
 - code timer: `hadou_init:1806 timer0 {'LP': 50, 'HP': 60}`
 - code timer: `hadou_shot:1824 cancel_timer {'LP': 16, 'HP': 16}`
 
-## Sakura (22): Hadouken in the air (LP) `sp_jhadou:LP`
+## Sakura (22): Air Hadouken (LP) `sp_jhadou:LP`
 
-Input `214+LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 1 | 9 | +8 |
-| act | - | 1 |  |
-| rec | 21 | 53 | +32 |
-| hit | Launch | Launch |  |
-| blk | -4 | -4 |  |
-
-Harness note: unblocked
-- code timer: `jhadou_init:1869 timer0 {'LP': 40, 'HP': 54}`
-
-## Sakura (22): Hadouken in the air (HP) `sp_jhadou:HP`
-
-Input `214+HP`, status OK.
+Input `air 214+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 9 | +8 |
+| st | 1 | 12 | +11 |
 | act | - | 1 |  |
-| rec | 25 | 69 | +44 |
-| hit | -15 | Launch |  |
-| blk | -8 | -8 |  |
-
-Harness note: unblocked
+| rec | 21 | 38 | +17 |
+| hit | Launch | -12 |  |
+| blk | - | -13 |  |
 - code timer: `jhadou_init:1869 timer0 {'LP': 40, 'HP': 54}`
 
-## Sakura (22): Shououken in the air (LP) `sp_jshouou:LP`
+## Sakura (22): Air Hadouken (HP) `sp_jhadou:HP`
 
-Input `236+LP`, status OK.
+Input `air 214+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 1 | 16 | +15 |
+| act | - | 1 |  |
+| rec | 25 | 48 | +23 |
+| hit | - | -22 |  |
+| blk | - | -23 |  |
+- code timer: `jhadou_init:1869 timer0 {'LP': 40, 'HP': 54}`
+
+## Sakura (22): Air Shououken (LP) `sp_jshouou:LP`
+
+Input `air 236+LP`, status SKIP.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 9 | - |  |
 | act | 12 | - |  |
-| rec | - | 47 |  |
-| hit | Launch | Launch |  |
+| rec | - | - |  |
+| hit | Launch | - |  |
 | blk | - | - |  |
-
-Harness note: non_attack
 - code timer: `pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}`
 - code timer: `jshouou_init:1630 timer0 {'LP': 16, 'HP': 24}`
 
-## Sakura (22): Shououken in the air (HP) `sp_jshouou:HP`
+## Sakura (22): Air Shououken (HP) `sp_jshouou:HP`
 
-Input `236+HP`, status OK.
+Input `air 236+HP`, status SKIP.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 21 | - |  |
 | act | 12 | - |  |
-| rec | - | 151 |  |
-| hit | Launch | Launch |  |
+| rec | - | - |  |
+| hit | Launch | - |  |
 | blk | - | - |  |
+- code timer: `pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}`
+- code timer: `jshouou_init:1630 timer0 {'LP': 16, 'HP': 24}`
 
-Harness note: non_attack
+## Sakura (22): Dark Air Hadouken (LP) `sp_jhadou@dark:LP`
+
+Input `air 236+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 1 | 5 | +4 |
+| act | - | 1 |  |
+| rec | 21 | 45 | +24 |
+| hit | Launch | -11 |  |
+| blk | - | -18 |  |
+- code timer: `jhadou_init:1869 timer0 {'LP': 40, 'HP': 40}`
+
+## Sakura (22): Dark Air Hadouken (HP) `sp_jhadou@dark:HP`
+
+Input `air 236+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 1 | 9 | +8 |
+| act | - | 1 |  |
+| rec | 25 | 41 | +16 |
+| hit | - | -7 |  |
+| blk | - | -14 |  |
+
+Harness note: st_from_hit
+- code timer: `jhadou_init:1869 timer0 {'LP': 40, 'HP': 40}`
+
+## Sakura (22): Dark Air Shououken (LP) `sp_jshouou@dark:LP`
+
+Input `air 623+LP`, status SKIP.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | - |  |
+| act | 12 | - |  |
+| rec | - | - |  |
+| hit | Launch | - |  |
+| blk | - | - |  |
+- code timer: `pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}`
+- code timer: `jshouou_init:1630 timer0 {'LP': 16, 'HP': 24}`
+
+## Sakura (22): Dark Air Shououken (HP) `sp_jshouou@dark:HP`
+
+Input `air 623+HP`, status SKIP.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 21 | - |  |
+| act | 12 | - |  |
+| rec | - | - |  |
+| hit | Launch | - |  |
+| blk | - | - |  |
 - code timer: `pls22_00_armor:420 timer0 {'LP': 32, 'HP': 32}`
 - code timer: `jshouou_init:1630 timer0 {'LP': 16, 'HP': 24}`
 

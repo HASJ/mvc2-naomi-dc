@@ -29,24 +29,24 @@ MOVE	NORM	Jump HK	j.HK	9	12	20	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Forward + HK standing	6+HK	29	6	19	-7	-11	C	Overhead
 MOVE	SPEC	Shunpukyaku (LK)	214+LK	22	8	16	Launch	-6	M	
 MOVE	SPEC	Shunpukyaku (HK)	214+HK	16	39(12)	16	Launch	-1	M	
-MOVE	SPEC	Shunpukyaku in the air (LK)	214+LK	22	8	16	Launch	-6	M	
-MOVE	SPEC	Shunpukyaku in the air (HK)	214+HK	16	39(12)	16	Launch	-1	M	
+MOVE	SPEC	Air Shunpukyaku (LK)	air 214+LK	8	15(6)	9	+16	+9	M	
+MOVE	SPEC	Air Shunpukyaku (HK)	air 214+HK	10	25(7)	6	+13	+6	M	
 MOVE	SPEC	Shououken (LP)	236+LP	-	-	47	-	-	M	
 MOVE	SPEC	Shououken (HP)	236+HP	-	-	151	-	-	M	
 MOVE	SPEC	Hadouken (LP)	214+LP	9	1	53	Launch	-11	M	Projectile
 MOVE	SPEC	Hadouken (HP)	214+HP	9	1	69	Launch	-17	M	Projectile
-MOVE	SPEC	Hadouken in the air (LP)	214+LP	9	1	53	Launch	-4	M	Projectile
-MOVE	SPEC	Hadouken in the air (HP)	214+HP	9	1	69	Launch	-8	M	Projectile
-MOVE	SPEC	Shououken in the air (LP)	236+LP	-	-	47	Launch	-	M	
-MOVE	SPEC	Shououken in the air (HP)	236+HP	-	-	151	Launch	-	M	
+MOVE	SPEC	Air Hadouken (LP)	air 214+LP	12	1	38	-12	-13	M	Projectile
+MOVE	SPEC	Air Hadouken (HP)	air 214+HP	16	1	48	-22	-23	M	Projectile
+MOVE	SPEC	Air Shououken (LP)	air 236+LP	9	12	-	Launch	-	C	
+MOVE	SPEC	Air Shououken (HP)	air 236+HP	21	12	-	Launch	-	C	
 MOVE	SPEC	Dark Shououken (LP)	623+LP	5	24	-	-	-	C	
 MOVE	SPEC	Dark Shououken (HP)	623+HP	9	24	-	-	-	C	
 MOVE	SPEC	Dark Hadouken (LP)	236+LP	1	-	26	-3	-9	C	Projectile
 MOVE	SPEC	Dark Hadouken (HP)	236+HP	1	-	26	-3	-9	C	Projectile
-MOVE	SPEC	Dark Hadouken in the air (LP)	236+LP	1	-	21	Launch	-4	C	Projectile
-MOVE	SPEC	Dark Hadouken in the air (HP)	236+HP	1	-	25	-15	-8	C	Projectile
-MOVE	SPEC	Dark Shououken in the air (LP)	623+LP	9	12	-	Launch	-	C	
-MOVE	SPEC	Dark Shououken in the air (HP)	623+HP	21	12	-	Launch	-	C	
+MOVE	SPEC	Dark Air Hadouken (LP)	air 236+LP	5	1	45	-11	-18	M	Projectile
+MOVE	SPEC	Dark Air Hadouken (HP)	air 236+HP	9	1	41	-7	-14	M	Projectile
+MOVE	SPEC	Dark Air Shououken (LP)	air 623+LP	9	12	-	Launch	-	C	
+MOVE	SPEC	Dark Air Shououken (HP)	air 623+HP	21	12	-	Launch	-	C	
 MOVE	SPEC	Ashura Senkuu F (PP)	623+PP	-	-	64	-	-	M	Invuln:1-46F
 MOVE	SPEC	Ashura Senkuu F (KK)	623+KK	-	-	57	-	-	M	Invuln:1-46F
 MOVE	HYPER	Haru Ichiban	214+KK	16	54(28)	47	KD	-83	M	
@@ -59,5 +59,7 @@ MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	51	-	-	M	Invuln:25-104F,Throw
 NOTE	Dark Shououken (LP): recovery continues in a later state, so it is not listed
 NOTE	Dark Shououken (HP): recovery continues in a later state, so it is not listed
 NOTE	Dark Midare Zakura: recovery continues in a later state, so it is not listed
-NOTE	Dark Shououken in the air (LP): recovery continues in a later state, so it is not listed
-NOTE	Dark Shououken in the air (HP): recovery continues in a later state, so it is not listed
+NOTE	Air Shououken (LP): recovery continues in a later state, so it is not listed
+NOTE	Air Shououken (HP): recovery continues in a later state, so it is not listed
+NOTE	Dark Air Shououken (LP): recovery continues in a later state, so it is not listed
+NOTE	Dark Air Shououken (HP): recovery continues in a later state, so it is not listed

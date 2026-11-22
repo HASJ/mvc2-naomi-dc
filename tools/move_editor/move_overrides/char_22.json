@@ -51,6 +51,19 @@
         }
       }
     },
+    "sp_jhadou": {
+      "name": "Air Hadouken",
+      "command": "air 214+P"
+    },
+    "sp_jshouou": {
+      "name": "Air Shououken",
+      "command": "air 236+P",
+      "skip": true
+    },
+    "sp_jshunpu": {
+      "name": "Air Shunpukyaku",
+      "command": "air 214+K"
+    },
     "sp_ashura_f": {
       "name": "Ashura Senkuu F",
       "versions_display": ["LP", "LK"],
@@ -72,6 +85,15 @@
     },
     "sp_dshinkuu": {
       "name": "Dark Shinkuu Hadouken"
+    },
+    "sp_jhadou@dark": {
+      "name": "Air Hadouken",
+      "command": "air 236+P"
+    },
+    "sp_jshouou@dark": {
+      "name": "Air Shououken",
+      "command": "air 623+P",
+      "skip": true
     }
   }
 }

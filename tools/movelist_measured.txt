@@ -1083,16 +1083,20 @@ RES	22	norm_jmk	OK	6	4	4	7	+1	+0	chain
 RES	22	norm_jhk	OK	9	12	12	20	+11	+6	
 RES	22	sp_shunpu:LK	OK	22	8	8	16	Launch	-6	
 RES	22	sp_shunpu:HK	OK	16	39	12	16	Launch	-1	
-RES	22	sp_jshunpu:LK	OK	22	8	8	16	Launch	-6	
-RES	22	sp_jshunpu:HK	OK	16	39	12	16	Launch	-1	
+RES	22	sp_jshunpu:LK	OK	8	15	6	9	+16	+9	
+RES	22	sp_jshunpu:HK	OK	10	25	7	6	+13	+6	
 RES	22	sp_shouou:LP	OK	-	-	-	47	-	-	non_attack
 RES	22	sp_shouou:HP	OK	-	-	-	151	-	-	non_attack
 RES	22	sp_hadou:LP	OK	9	1	1	53	Launch	-	unblocked
 RES	22	sp_hadou:HP	OK	9	1	1	69	Launch	-	unblocked
-RES	22	sp_jhadou:LP	OK	9	1	1	53	Launch	-	unblocked
-RES	22	sp_jhadou:HP	OK	9	1	1	69	Launch	-	unblocked
-RES	22	sp_jshouou:LP	OK	-	-	-	47	-	-	non_attack
-RES	22	sp_jshouou:HP	OK	-	-	-	151	-	-	non_attack
+RES	22	sp_jhadou:LP	OK	12	1	1	38	-12	-13	
+RES	22	sp_jhadou:HP	OK	16	1	1	48	-22	-23	
+RES	22	sp_jshouou:LP	SKIP	-	-	-	-	-	-	
+RES	22	sp_jshouou:HP	SKIP	-	-	-	-	-	-	
+RES	22	sp_jhadou@dark:LP	OK	5	1	1	45	-11	-18	
+RES	22	sp_jhadou@dark:HP	OK	9	1	1	41	-7	-14	st_from_hit
+RES	22	sp_jshouou@dark:LP	SKIP	-	-	-	-	-	-	
+RES	22	sp_jshouou@dark:HP	SKIP	-	-	-	-	-	-	
 RES	22	sp_ashura_f:LP	OK	-	-	-	64	-	-	non_attack
 RES	22	sp_ashura_f:LK	OK	-	-	-	57	-	-	non_attack
 RES	22	sp_haru:*	OK	16	54	28	47	KD	-83	

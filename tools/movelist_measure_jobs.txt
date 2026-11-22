@@ -1141,24 +1141,24 @@ JOB	norm_jhk	NORM	j.HK	stand	close,air:12
 JOB	cmd_6_hk	CMD	6+HK	stand	close
 JOB	sp_shunpu:LK	SPEC	214+LK	auto	close
 JOB	sp_shunpu:HK	SPEC	214+HK	auto	close
-JOB	sp_jshunpu:LK	SPEC	214+LK	auto	close
-JOB	sp_jshunpu:HK	SPEC	214+HK	auto	close
+JOB	sp_jshunpu:LK	SPEC	air 214+LK	auto	close,air:12
+JOB	sp_jshunpu:HK	SPEC	air 214+HK	auto	close,air:12
 JOB	sp_shouou:LP	SPEC	236+LP	auto	close
 JOB	sp_shouou:HP	SPEC	236+HP	auto	close
 JOB	sp_hadou:LP	SPEC	214+LP	auto	close
 JOB	sp_hadou:HP	SPEC	214+HP	auto	close
-JOB	sp_jhadou:LP	SPEC	214+LP	auto	close
-JOB	sp_jhadou:HP	SPEC	214+HP	auto	close
-JOB	sp_jshouou:LP	SPEC	236+LP	auto	close
-JOB	sp_jshouou:HP	SPEC	236+HP	auto	close
+JOB	sp_jhadou:LP	SPEC	air 214+LP	auto	close,air:12
+JOB	sp_jhadou:HP	SPEC	air 214+HP	auto	close,air:12
+JOB	sp_jshouou:LP	SPEC	air 236+LP	none	skip
+JOB	sp_jshouou:HP	SPEC	air 236+HP	none	skip
 JOB	sp_shouou@dark:LP	SPEC	623+LP	auto	close,form:dark
 JOB	sp_shouou@dark:HP	SPEC	623+HP	auto	close,form:dark
 JOB	sp_hadou@dark:LP	SPEC	236+LP	auto	close,form:dark
 JOB	sp_hadou@dark:HP	SPEC	236+HP	auto	close,form:dark
-JOB	sp_jhadou@dark:LP	SPEC	236+LP	auto	close,form:dark
-JOB	sp_jhadou@dark:HP	SPEC	236+HP	auto	close,form:dark
-JOB	sp_jshouou@dark:LP	SPEC	623+LP	auto	close,form:dark
-JOB	sp_jshouou@dark:HP	SPEC	623+HP	auto	close,form:dark
+JOB	sp_jhadou@dark:LP	SPEC	air 236+LP	auto	close,air:12,form:dark
+JOB	sp_jhadou@dark:HP	SPEC	air 236+HP	auto	close,air:12,form:dark
+JOB	sp_jshouou@dark:LP	SPEC	air 623+LP	none	skip
+JOB	sp_jshouou@dark:HP	SPEC	air 623+HP	none	skip
 JOB	sp_ashura_f:LP	SPEC	623+PP	none	mid,non_attack,form:dark
 JOB	sp_ashura_f:LK	SPEC	623+KK	none	mid,non_attack,form:dark
 JOB	sp_haru:*	HYPER	214+KK	auto	close,gauge:3

@@ -77,6 +77,14 @@ class SakuraPageTests(unittest.TestCase):
         names = [(r.sec, r.name) for r in sakura_page().rows]
         self.assertEqual(len(names), len(set(names)))
 
+    def test_air_moves_are_measured_in_the_air_and_the_computer_only_one_is_not(self) -> None:
+        rows = self.rows()
+        self.assertEqual(rows["sp_jhadou:LP"].input, "air 214+LP")
+        self.assertIn("air:12", rows["sp_jhadou:LP"].setup)
+        self.assertIn("air:12", rows["sp_jhadou@dark:LP"].setup)
+        self.assertEqual(rows["sp_jshouou:LP"].setup, "skip")  # only the computer starts it
+        self.assertEqual(rows["sp_jshouou@dark:HP"].setup, "skip")
+
     def test_ashura_needs_both_buttons_of_a_pair(self) -> None:
         rows = self.rows()
         self.assertEqual(rows["sp_ashura_f:LP"].name, "Ashura Senkuu F (PP)")
@@ -84,6 +92,10 @@ class SakuraPageTests(unittest.TestCase):
         self.assertEqual(rows["sp_ashura_f:LP"].measure_input, "623+PP")
         self.assertEqual(rows["sp_ashura_f:LK"].measure_input, "623+KK")
         self.assertNotIn("sp_ashura_f:HP", rows)  # a single button is the Shououken
+
+    def test_no_name_is_longer_than_the_overlay_shows_but_the_dark_air_shououken(self) -> None:
+        long = sorted(r.name for r in sakura_page().rows if len(r.name) > 22)
+        self.assertEqual(long, ["Dark Air Shououken (HP)", "Dark Air Shououken (LP)"])
 
     def test_assist_move_is_the_normal_forms(self) -> None:
         cat = ted.load(SAKURA)[1]

@@ -98,7 +98,8 @@ class SakuraCatalogTests(unittest.TestCase):
         expect = {
             "sp_hadou": ("normal", "214+P"), "sp_hadou@dark": ("dark", "236+P"),
             "sp_shouou": ("normal", "236+P"), "sp_shouou@dark": ("dark", "623+P"),
-            "sp_jshouou": ("normal", "236+P"), "sp_jshouou@dark": ("dark", "623+P"),
+            "sp_jshouou": ("normal", "air 236+P"), "sp_jshouou@dark": ("dark", "air 623+P"),
+            "sp_jhadou": ("normal", "air 214+P"), "sp_jhadou@dark": ("dark", "air 236+P"),
             "sp_midare": ("normal", "236+PP"), "sp_midare@dark": ("dark", "236+KK"),
         }
         for key, (form, cmd) in expect.items():
