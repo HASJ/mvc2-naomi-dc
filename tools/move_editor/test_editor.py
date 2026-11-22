@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from move_editor import backup_git, c_data, constants, pl_dat
-from move_editor.app import MoveEditorApp, find_repo_root
+from move_editor.app import LIVE_DIFF_BG, MoveEditorApp, find_repo_root
 
 
 def pick_move(app: MoveEditorApp, **want: object) -> object:
@@ -570,6 +570,138 @@ class MoveEditorVerificationTests(unittest.TestCase):
             self.assertEqual((app.current_action.group, app.current_action.anim_idx), asst.primary_state[:2])  # type: ignore[union-attr, attr-defined]
             self.assertIs(app.current_editor_move, asst)
             self.assertEqual(app.current_move.key, asst.catalog_key)  # type: ignore[union-attr]
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    # ------------------------------------------------------------------
+    # Live [C]omputed vs [M]easured readout (V2)
+    # ------------------------------------------------------------------
+
+    def test_18_live_readout_matches_measured_then_edit_highlights_and_undo_clears(self) -> None:
+        """Ryu 2HK: [C] equals [M] (10/4/33/KD/-19), a duration edit changes [C] and highlights the column, undo clears it."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)  # Ryu
+            em = pick_move(app, move_id="norm_2hk")
+            app._flush_live_readout()
+            self.assertIs(app.current_editor_move, em)
+            want = {"st": "10", "act": "4", "rec": "33", "hit": "KD", "blk": "-19"}
+            self.assertEqual(app.live_c.values(), want)  # type: ignore[union-attr]
+            self.assertIsNotNone(app.live_m)
+            for col, v in want.items():
+                self.assertEqual(app.live_cells["C"][col].cget("text"), v)
+                self.assertEqual(app.live_cells["M"][col].cget("text"), v)
+                self.assertEqual(app.live_cells["C"][col].cget("bg"), app._live_default_bg)
+            self.assertEqual(app.live_diff, set())
+            self.assertIn("matches", app.var_live_measured.get())
+            self.assertIn("setup=", app.var_live_recipe.get())
+            self.assertTrue(app.var_live_props.get().startswith("Props:"))
+
+            # An edit is recomputed after a debounce, not synchronously
+            app.current_frame_idx = 0
+            fr = app._current_frame()
+            app.var_fr_ctr.set(fr.ctr + 3)  # type: ignore[union-attr]
+            app._on_frame_fields_changed()
+            self.assertIsNotNone(app._live_after_id)
+            self.assertEqual(app.live_c.values(), want)  # type: ignore[union-attr]  # not recomputed yet
+            app._flush_live_readout()
+            self.assertIsNone(app._live_after_id)
+            self.assertNotEqual(app.live_c.st, "10")  # type: ignore[union-attr]
+            self.assertIn("st", app.live_diff)
+            self.assertEqual(app.live_cells["C"]["st"].cget("bg"), LIVE_DIFF_BG)
+            self.assertEqual(app.live_cells["M"]["st"].cget("bg"), LIVE_DIFF_BG)
+            self.assertEqual(app.live_cells["M"]["st"].cget("text"), "10")  # [M] is the game's, not the edit's
+            self.assertIn("differs", app.var_live_measured.get())
+
+            app.undo()
+            app._flush_live_readout()
+            self.assertEqual(app.live_c.values(), want)  # type: ignore[union-attr]
+            self.assertEqual(app.live_diff, set())
+            self.assertEqual(app.live_cells["C"]["st"].cget("bg"), app._live_default_bg)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_18b_live_readout_highlights_a_real_advantage_mismatch(self) -> None:
+        """Ryu 5LP: [C] st/act/rec = [M] 4/3/8, but the computed advantage (+0/+0) differs from the measured +4/+3."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            pick_move(app, move_id="norm_5lp")
+            app._flush_live_readout()
+            self.assertEqual({k: app.live_cells["M"][k].cget("text") for k in ("st", "act", "rec", "hit", "blk")},
+                             {"st": "4", "act": "3", "rec": "8", "hit": "+4", "blk": "+3"})
+            self.assertEqual({k: app.live_cells["C"][k].cget("text") for k in ("st", "act", "rec")}, {"st": "4", "act": "3", "rec": "8"})
+            self.assertEqual(app.live_diff, {"hit", "blk"})
+            self.assertEqual(app.live_cells["C"]["hit"].cget("bg"), LIVE_DIFF_BG)
+            self.assertEqual(app.live_cells["C"]["st"].cget("bg"), app._live_default_bg)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_19_live_readout_assist_and_unmeasured(self) -> None:
+        """An assist entry has no row: props only. A move without a measurement shows [M] not measured."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)  # Ryu
+            pick_move(app, category="Assists", input="alpha")
+            app._flush_live_readout()
+            self.assertIsNone(app.live_c)
+            self.assertTrue(app.var_live_props.get().startswith("Props:"))
+            self.assertEqual({app.live_cells["C"][c].cget("text") for c in app.live_cells["C"]}, {"-"})
+            self.assertEqual(app.live_diff, set())
+
+            # A move picked with a measured row of a status other than OK reports the status and highlights nothing
+            from move_editor import editor_data as ed
+
+            measured = ed.load_measured(self.repo)
+            skipped = next(
+                (m for m in app.editor_moves if m.row is not None and (0, m.move_id) in measured and measured[(0, m.move_id)].status != "OK"),
+                None,
+            )
+            if skipped is not None:
+                pick_move(app, move_id=skipped.move_id)
+                app._flush_live_readout()
+                self.assertEqual(app.live_diff, set())
+                self.assertIn(measured[(0, skipped.move_id)].status, app.var_live_measured.get())
+
+            # Normals are in the measured file; a move id that is not has [M] not measured
+            em = next(m for m in app.editor_moves if m.row is not None)
+            em.move_id, saved = "no_such_move", em.move_id
+            try:
+                app.current_editor_move = em
+                app._flush_live_readout()
+                self.assertIn("not measured", app.var_live_measured.get())
+                self.assertEqual(app.live_diff, set())
+            finally:
+                em.move_id = saved
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_20_live_readout_follows_hit_data_and_bounce_edits(self) -> None:
+        """A hit-data edit (damage changes the move's properties / advantage inputs) recomputes the readout."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            em = pick_move(app, category="Normals", label="Stand HP")
+            app._flush_live_readout()
+            before = (app.live_c.values(), list(app.live_c.props))  # type: ignore[union-attr]
+            hd = app.char_data.hit_data[em.atck_no]  # type: ignore[index, union-attr]
+            hd.guard_time = (hd.guard_time + 6) & 0xFF
+            app._push_undo()  # what every edit handler does first
+            app._flush_live_readout()
+            after = (app.live_c.values(), list(app.live_c.props))  # type: ignore[union-attr]
+            self.assertNotEqual(before, after)
             app.stop_play()
         finally:
             tk_root.destroy()

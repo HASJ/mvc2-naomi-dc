@@ -90,6 +90,7 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "category": "Filter the Action / State dropdown by animation group (e.g. Standing Punches, Special Moves, Projectiles).",
     "action": "Select a specific animation sequence / state ([Group:Index] Name). Use the Move dropdown to see all states that belong to the same special/hyper move.",
     "move": "The moves of this character's movelist page, grouped by category (Normals, Specials, Hypers, Assists, ...). Picking one opens its animation state; a move the game never starts is tagged [UNUSED IN ENGINE]. Specials and hypers group their projectiles/shadow clones (e.g. Vajra, Warp, Formation A).",
+    "live_cm": "[C] is the selected move's frame data computed from the data in the editor (edits included): startup, active, recovery, advantage on hit and on block. [M] is what the headless harness measured in the game (tools/movelist_measured.txt). A column where they differ is highlighted. Measure: is the recipe the harness used (setup, input, guard).",
     "version": "Select button strength (Light LP/LK vs Heavy HP/HK, or Punch vs Kick). Updates the linked Move Hit Data and highlights which states/timers belong to that version.",
     "sync_toggle": "When ON, selecting an Action/State automatically selects its matching Move Hit Data, and selecting Move Hit Data jumps to its primary Action/State.",
     "atck": "Select the HIT_DATA entry (damage, stun, knockback, guard type, meter gain, etc.) to inspect or edit.",

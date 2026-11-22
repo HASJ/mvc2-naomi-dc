@@ -95,11 +95,21 @@ from .constants import (
     BACK_SPD_TBL,
     compute_move_physics,
 )
-from .editor_data import CATEGORIES, EditorMove, build_editor_moves
+from .editor_data import (
+    CATEGORIES,
+    EditorMove,
+    build_editor_moves,
+    live_row,
+    load_measured,
+    pl_data_from_char,
+    ref_damage,
+)
 from .frame_data import _body_free, compute_sequence_timing, invuln_label, invuln_spans
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
 from .pl_dat import PlDatArchive, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
 from .tooltip import FIELD_TOOLTIPS, attach_tooltip
+
+import gen_movelists as gm  # noqa: E402  (tools/ is on sys.path once editor_data is imported)
 
 
 def find_repo_root(start: Optional[Path] = None) -> Path:
@@ -148,15 +158,32 @@ TL_THROW_COLOR = "#e040fb"  # bottom bar: atck_box2 & 0x8000 (throw / proximity 
 FRAME_TYPE_SPAWN = 0x80  # CGFrame.ftype bit that spawns the move's projectile
 
 
-class _StateFramesView:
-    """Minimal stand-in for frame_data.PlDatCharData so invuln_spans() can run on the editor's in-memory state."""
+LIVE_COLS = ("st", "act", "rec", "hit", "blk")  # the frame data columns of the movelist page
+LIVE_DEBOUNCE_MS = 150  # an edit recomputes the readout this long after the last change
+LIVE_DIFF_BG = "#ffb3b3"  # a column where [C] differs from [M]
 
-    def __init__(self, frames: List[CGFrame], frame_boxes: List[FrameBox]) -> None:
-        self._frames = frames
-        self.frame_boxes = frame_boxes
 
-    def frames(self, _group: int, _anim: int) -> List[CGFrame]:
-        return self._frames
+def measured_fields(m: "gm.Measured", computed: Dict[str, str]) -> Dict[str, str]:
+    """The measured st/act/rec/hit/blk as the movelist page prints them (`gen_movelists.merge_measured`): act shows
+    `N(hits)` for a gapped multi-hit, and a field the harness could not observe (`keep_*`, or `-` for hit/blk) keeps
+    the computed value."""
+    act = gm._norm_num(m.act)
+    hits = gm._norm_num(m.act_hits)
+    out = {
+        "st": gm._norm_num(m.st),
+        "act": act if hits in ("-", act) else f"{act}({hits})",
+        "rec": gm._norm_num(m.rec),
+        "hit": gm._norm_num(m.hit),
+        "blk": gm._norm_num(m.blk),
+    }
+    notes = set(m.note.split(","))
+    for k in ("st", "act", "rec"):
+        if f"keep_{k}" in notes:
+            out[k] = computed.get(k, "-")
+    for k in ("hit", "blk"):
+        if out[k] == "-":
+            out[k] = computed.get(k, "-")
+    return out
 
 
 class ScrollableFrame(ttk.Frame):
@@ -249,6 +276,10 @@ class MoveEditorApp:
         self.current_move: Optional[MoveEntry] = None
         # The Move dropdown lists the movelist page's moves (EditorMove); current_move is the catalog move behind one
         self.editor_moves: List[EditorMove] = []
+        self._live_after_id: Optional[str] = None
+        self.live_c: Optional["gm.Row"] = None  # the selected move's computed row (None: no move, or an assist)
+        self.live_m: Optional["gm.Measured"] = None
+        self.live_diff: Set[str] = set()  # the columns where [C] differs from [M]
         self.current_editor_move: Optional[EditorMove] = None
         self._move_dd: List[Tuple[str, object]] = []  # per dropdown row: ("none"|"head"|"move"|"other", payload)
         self.current_version_key: str = "*"
@@ -313,6 +344,9 @@ class MoveEditorApp:
         self.var_atck = tk.StringVar()
         self.var_move_timing = tk.StringVar(value="Select a Move to see chained states and code timers.")
         self.var_move_notes = tk.StringVar(value="")
+        self.var_live_props = tk.StringVar(value="")
+        self.var_live_measured = tk.StringVar(value="")
+        self.var_live_recipe = tk.StringVar(value="")
 
         # Viewer options
         self.var_zoom = tk.IntVar(value=3)
@@ -798,6 +832,25 @@ class MoveEditorApp:
             b.pack(side="left", padx=1)
             attach_tooltip(b, "Adjust all non-hold frame durations in the currently selected Action/State.")
 
+        # Live [C]omputed vs [M]easured frame data of the selected move (see _refresh_live_readout)
+        live = ttk.Frame(mv_frame)
+        live.pack(fill="x", pady=(3, 0))
+        mono = ("Consolas", 9)
+        for c, col in enumerate(LIVE_COLS, 1):
+            ttk.Label(live, text=col, font=("Consolas", 8, "bold"), anchor="center").grid(row=0, column=c)
+        self.live_cells: Dict[str, Dict[str, tk.Label]] = {"C": {}, "M": {}}
+        for r, tag in enumerate(("C", "M"), 1):
+            ttk.Label(live, text=f"[{tag}]", font=("Consolas", 9, "bold")).grid(row=r, column=0, padx=(0, 4))
+            for c, col in enumerate(LIVE_COLS, 1):
+                lb = tk.Label(live, text="-", width=7, font=mono, relief="groove", bd=1)
+                lb.grid(row=r, column=c, padx=1, pady=1)
+                self.live_cells[tag][col] = lb
+        self._live_default_bg = self.live_cells["C"]["st"].cget("bg")
+        ttk.Label(live, textvariable=self.var_live_props, font=mono).grid(row=1, column=len(LIVE_COLS) + 1, sticky="w", padx=8)
+        ttk.Label(live, textvariable=self.var_live_measured, font=mono).grid(row=2, column=len(LIVE_COLS) + 1, sticky="w", padx=8)
+        ttk.Label(mv_frame, textvariable=self.var_live_recipe, foreground="#555555", font=("Consolas", 8)).pack(anchor="w")
+        attach_tooltip(live, FIELD_TOOLTIPS["live_cm"])
+
         self.move_states_bar = ttk.Frame(mv_frame)
         self.move_states_bar.pack(fill="x", pady=(2, 0))
         ttk.Label(mv_frame, textvariable=self.var_move_notes, foreground="#555555", font=("Segoe UI", 8), wraplength=760, justify="left").pack(anchor="w", pady=(1, 0))
@@ -1136,6 +1189,7 @@ class MoveEditorApp:
         self._update_undo_buttons()
 
     def _push_undo(self) -> None:
+        self._schedule_live_readout()  # every edit pushes undo first; the debounce lets it finish before the recompute
         snap = self._capture_snapshot()
         if snap is None:
             return
@@ -1581,7 +1635,71 @@ class MoveEditorApp:
         self._sync_cancel_to_ui()
         self._redraw_canvas()
 
+    def _schedule_live_readout(self) -> None:
+        """Recompute the [C]/[M] readout shortly after the last change (frame, hit, box and bounce edits, undo/redo)."""
+        if self._live_after_id is not None:
+            try:
+                self.root.after_cancel(self._live_after_id)
+            except tk.TclError:
+                pass
+        self._live_after_id = self.root.after(LIVE_DEBOUNCE_MS, self._flush_live_readout)
+
+    def _flush_live_readout(self) -> None:
+        """Run a scheduled recompute now (the debounce timer's target; tests call it instead of waiting)."""
+        if self._live_after_id is not None:
+            try:
+                self.root.after_cancel(self._live_after_id)
+            except tk.TclError:
+                pass
+            self._live_after_id = None
+        try:
+            self._refresh_live_readout()
+        except tk.TclError:  # the window is going away
+            pass
+
+    def _refresh_live_readout(self) -> None:
+        """[C] st/act/rec/hit/blk + properties of the selected move computed from the edited data, [M] from the
+        measured results, and a highlight on each column where they differ."""
+        em = self.current_editor_move
+        self.live_c, self.live_m, self.live_diff = None, None, set()
+        c_vals = {k: "-" for k in LIVE_COLS}
+        m_vals: Optional[Dict[str, str]] = None
+        props_txt = measured_txt = recipe_txt = ""
+        if em is None or not self.char_data:
+            props_txt = "No move selected"
+        elif em.row is None:  # an assist entry: no frame data row of its own
+            props_txt = "Props: " + (", ".join(em.props) or "-")
+            measured_txt = "Assist entry: no frame data row of its own"
+        else:
+            row = live_row(pl_data_from_char(self.char_data), em, ref_damage(self.repo_root), self.bounce_rules)
+            self.live_c = row
+            c_vals = row.values()
+            props_txt = "Props: " + (", ".join(row.props) or "-")
+            recipe_txt = f"Measure: setup={row.setup or '-'}  input={row.measure_input or row.input or '-'}  guard={row.guard}"
+            meas = load_measured(self.repo_root).get((self.char_id, em.move_id))
+            self.live_m = meas
+            if meas is None:
+                measured_txt = "[M] not measured"
+            elif meas.status != "OK":
+                measured_txt = f"[M] {meas.status}" + (f" ({meas.note})" if meas.note else "")
+            else:
+                m_vals = measured_fields(meas, row.computed or c_vals)
+                self.live_diff = {k for k in LIVE_COLS if m_vals[k] != c_vals[k]}
+                measured_txt = "[M] OK" + (f" ({meas.note})" if meas.note else "")
+                if self.live_diff:
+                    measured_txt += "  differs: " + ", ".join(k for k in LIVE_COLS if k in self.live_diff)
+                else:
+                    measured_txt += "  matches [C]"
+        for col in LIVE_COLS:
+            bg = LIVE_DIFF_BG if col in self.live_diff else self._live_default_bg
+            self.live_cells["C"][col].configure(text=c_vals[col], bg=bg)
+            self.live_cells["M"][col].configure(text=m_vals[col] if m_vals else "-", bg=bg)
+        self.var_live_props.set(props_txt)
+        self.var_live_measured.set(measured_txt)
+        self.var_live_recipe.set(recipe_txt)
+
     def _refresh_move_timeline(self) -> None:
+        self._schedule_live_readout()
         for w in self.move_states_bar.winfo_children():
             w.destroy()
         mv = self.current_move
@@ -1781,8 +1899,7 @@ class MoveEditorApp:
         act = self.current_action
         if not frs or act is None or not self.char_data or self._current_state_is_effect():
             return []
-        view = _StateFramesView(frs, self.char_data.frame_boxes)  # type: ignore[arg-type]
-        return invuln_spans(view, [(act.group, act.anim_idx, False)])  # type: ignore[arg-type]
+        return invuln_spans(pl_data_from_char(self.char_data), [(act.group, act.anim_idx, False)])
 
     def _sync_frame_to_ui(self) -> None:
         frs = self._current_frames()
