@@ -19,6 +19,7 @@
 #include "playback.h"
 #include "playback_marks.h"
 #include "training.h"
+#include "training_dummy.h"
 #include "training_archive.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
@@ -102,7 +103,8 @@ static int same(const TRSESS* a, const TRSESS* b) {
     }
     for (i = 0; i < a->event_count; i++) {
         if (a->events[i].frame != b->events[i].frame || a->events[i].kind != b->events[i].kind ||
-            a->events[i].a != b->events[i].a || a->events[i].b != b->events[i].b) {
+            a->events[i].a != b->events[i].a || a->events[i].b != b->events[i].b ||
+            a->events[i].c != b->events[i].c) {
             return 0;
         }
     }
@@ -1844,6 +1846,135 @@ static int check_kept_slot(void) {
     return 1;
 }
 
+static void live_dummy_frame(uint32_t p1, uint32_t p2) {
+    HOST_INPUT in;
+    memset(&in, 0, sizeof in);
+    in.player[0] = p1;
+    in.player[1] = p2;
+    training_tick();
+    training_run_pending_reset();
+    training_dummy_tick();
+    training_dummy_apply_p2_input(&in);
+    host_set_input(&in);
+    trsess_rec_frame();
+    naomi_run_frame();
+    sdl_audio_step_silent();
+    trsess_rec_frame_done();
+}
+
+static int check_dummy_session(void) {
+    const MVC2_TRAINING_API* api;
+    TRSESS* raw;
+    TRSESS a, loaded, got;
+    int f, bad;
+
+    training_dummy_set_defaults();
+    training_dummy_reset_runtime(1);
+    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
+        return fail("dummy", "canonical boot failed");
+    }
+    api = training_api();
+    training_clear_slots();
+    rd_discard = 1;
+    trsess_rec_begin(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT);
+    for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
+        live_dummy_frame((f % 30) < 2 ? JVS_B1 : 0u, 0u);
+    }
+    if (api->state() != MVC2_TRAINING_FIGHT) {
+        trsess_rec_finish(NULL);
+        return fail("dummy", "never reached the fight");
+    }
+
+    /* Enable scripted dummy Guard + Pushblock so TRSESS_EV_DUMMY_BYPASS + P2 dummy inputs are logged */
+    training_dummy_set_opt(TDUMMY_OPT_GUARD, TDUMMY_GUARD_STAND);
+    training_dummy_set_opt(TDUMMY_OPT_PUSHBLOCK, TDUMMY_PB_INSTANT);
+    for (f = 0; f < 90; f++) {
+        uint32_t p1 = (f < 40) ? JVS_RIGHT : ((f % 6 == 0) ? JVS_B1 : 0u);
+        live_dummy_frame(p1, 0u);
+    }
+
+    /* Toggle Ruby Heart char state ON, step, save slot, toggle OFF, step, load slot, reset */
+    if (!training_dummy_apply_char_state(0, MVC2_CS_RUBY_BUFF, 1, 0)) {
+        trsess_rec_finish(NULL);
+        return fail("dummy", "apply_char_state ON failed");
+    }
+    for (f = 0; f < 60; f++) {
+        live_dummy_frame((f % 10 == 0) ? JVS_B1 : 0u, 0u);
+    }
+    training_key(SDL_SCANCODE_INSERT, 0);
+    if (!training_dummy_apply_char_state(0, MVC2_CS_RUBY_BUFF, 0, 0)) {
+        trsess_rec_finish(NULL);
+        return fail("dummy", "apply_char_state OFF failed");
+    }
+    for (f = 0; f < 60; f++) {
+        live_dummy_frame(0u, 0u);
+    }
+    training_key(SDL_SCANCODE_HOME, 0);
+    for (f = 0; f < 60; f++) {
+        live_dummy_frame((f % 8 == 0) ? JVS_B4 : 0u, 0u);
+    }
+    training_key(SDL_SCANCODE_DELETE, JVS_LEFT);
+    for (f = 0; f < 40; f++) {
+        live_dummy_frame(0u, 0u);
+    }
+    training_dummy_set_defaults();
+    for (f = 0; f < 30; f++) {
+        live_dummy_frame(0u, 0u);
+    }
+
+    raw = trsess_rec_take();
+    training_dummy_set_defaults();
+    training_dummy_reset_runtime(1);
+    if (raw == NULL) {
+        return fail("dummy", "no session recorded");
+    }
+    a = *raw;
+    free(raw);
+
+    if (count_kind(&a, TRSESS_EV_DUMMY_BYPASS) < 2 || count_kind(&a, TRSESS_EV_CHAR_STATE) < 2 ||
+        count_chapters(&a, TRSESS_CH_LOAD) < 1 || count_chapters(&a, TRSESS_CH_RESET) < 1) {
+        host_log("SESSION_CHECK dummy events: bypass=%d char=%d load_ch=%d reset_ch=%d",
+                 count_kind(&a, TRSESS_EV_DUMMY_BYPASS), count_kind(&a, TRSESS_EV_CHAR_STATE),
+                 count_chapters(&a, TRSESS_CH_LOAD), count_chapters(&a, TRSESS_CH_RESET));
+        trsess_free(&a);
+        return fail("dummy", "missing dummy bypass / char state / chapter events");
+    }
+    if (!trsess_save(&a, CHECK_PATH) || !trsess_load(&loaded, CHECK_PATH)) {
+        trsess_free(&a);
+        return fail("dummy", "save/load failed");
+    }
+    bad = trsess_resim(&loaded, &got);
+    trsess_free(&got);
+    trsess_free(&a);
+    if (bad != 0) {
+        trsess_free(&loaded);
+        remove(CHECK_PATH);
+        return fail("dummy", "re-simulation mismatches");
+    }
+    if (!trplay_open(CHECK_PATH, NULL)) {
+        trsess_free(&loaded);
+        remove(CHECK_PATH);
+        return fail("dummy", "playback open failed");
+    }
+    if (pb_paused()) {
+        pb_toggle_pause();
+    }
+    while (pb_cur() < loaded.frame_count && pb_step(0, 0)) {
+    }
+    if (pb_mismatches() != 0 || pb_cur() != loaded.frame_count) {
+        trplay_close();
+        trsess_free(&loaded);
+        remove(CHECK_PATH);
+        return fail("dummy", "playback mismatch");
+    }
+    trplay_close();
+    trsess_free(&loaded);
+    remove(CHECK_PATH);
+    training_clear_slots();
+    host_log("SESSION_CHECK PASS dummy");
+    return 1;
+}
+
 int trsess_run_check_cli(void) {
     const HOST_PROGRAM* prog = board_program();
     if (!check_roundtrip() || !check_reject()) {
@@ -1865,6 +1996,7 @@ int trsess_run_check_cli(void) {
             { "derived", check_derived },   { "derivedlive", check_derived_live },
             { "playcopy", check_play_copy }, { "keeptake", check_keep_takeover },
             { "leadin", check_lead_in },     { "carry", check_carry },
+            { "dummy", check_dummy_session },
         };
         const char* only = getenv("MVC2_SESSION_CHECK_ONLY");     /* one case by name, while working on it */
         size_t i;

@@ -12,6 +12,8 @@
 #include "input_sdl.h"
 #include "menu_sdl.h"
 #include "training_displays.h"
+#include "training_dummy.h"
+#include "training_dummy_rec.h"
 #include "utf8.h"
 #include "unifont.h"
 
@@ -386,6 +388,7 @@ static const char* const labels[ACTIONS] = {
 enum {
     ROW_EXTRAS = ACTIONS,
     ROW_DISPLAYS,
+    ROW_DUMMY,
     ROW_RENDERER,
     ROW_PICTURE,
     ROW_SPRITES,
@@ -398,6 +401,45 @@ enum {
     ROW_DEFAULTS,
     ROW_DONE,
     ROWS
+};
+
+enum {
+    DUMMY_SUB_SCRIPTED = 0,
+    DUMMY_SUB_RECORDINGS,
+    DUMMY_SUB_CHARS,
+    DUMMY_SUBPAGES
+};
+
+enum {
+    DUMMY_A_SUBPAGE = 0,
+    DUMMY_A_OPT0 = 1,
+    DUMMY_A_DEFAULTS = DUMMY_A_OPT0 + TDUMMY_OPT_COUNT,
+    DUMMY_A_BACK,
+    DUMMY_A_ROWS
+};
+
+enum {
+    DUMMY_B_SUBPAGE = 0,
+    DUMMY_B_SLOT,
+    DUMMY_B_REC,
+    DUMMY_B_PLAY,
+    DUMMY_B_CLEAR,
+    DUMMY_B_MODE,
+    DUMMY_B_TIMING,
+    DUMMY_B_TRIGGER,
+    DUMMY_B_WEIGHT,
+    DUMMY_B_EXPORT,
+    DUMMY_B_IMPORT,
+    DUMMY_B_BACK,
+    DUMMY_B_ROWS
+};
+
+enum {
+    DUMMY_C_SUBPAGE = 0,
+    DUMMY_C_SIDE,
+    DUMMY_C_CS0,
+    DUMMY_C_BACK = DUMMY_C_CS0 + 10,
+    DUMMY_C_ROWS
 };
 
 enum {
@@ -603,7 +645,205 @@ static const char* setting(int a, char* buf, size_t size) {
 }
 
 static int open_, page, player, row, waiting;
+static int dummy_subpage, dummy_char_side;
+static char dummy_msg[64];
 static int nav_axis[2];     /* so a push moves once */
+
+static const char* const dummy_sub_labels[DUMMY_SUBPAGES] = {
+    "SCRIPTED (1/3)", "RECORDINGS (2/3)", "CHARACTERS (3/3)"
+};
+
+static const char* const dummy_cs_labels[10] = {
+    "RUBY BUFF",
+    "SENTINEL UNFLY",
+    "ROGUE BUFF",
+    "STRIDER OUROBOROS",
+    "WOLVERINE CHARGE",
+    "JUGGERNAUT POWERUP",
+    "S.SAMURAI INSTALL",
+    "ZANGIEF MECH",
+    "COLOSSUS ARMOR",
+    "SPIRAL INSTALL"
+};
+
+static const int rogue_presets[8] = { 0, 1, 2, 3, 4, 7, 8, 9 };
+
+static const char* char_state_value_label(int kind, int a) {
+    static char buf[24];
+    switch (kind) {
+    case MVC2_CS_RUBY_BUFF:
+        switch (a) {
+        case 0: return "OFF";
+        case 1: return "ATK UP";
+        case 2: return "DEF UP";
+        case 3: return "SPD UP";
+        case 4: return "ARMOR";
+        default: break;
+        }
+        break;
+    case MVC2_CS_ROGUE_BUFF:
+        switch (a) {
+        case 0: return "OFF";
+        case 1: return "ATK";
+        case 2: return "DEF";
+        case 3: return "SPD";
+        case 4: return "ARMOR";
+        case 5: return "HEAL";
+        case 6: return "METER";
+        case 7: return "H.ARMOR";
+        case 8: return "S.ARMOR";
+        case 9: return "ALL UP";
+        default: break;
+        }
+        break;
+    case MVC2_CS_SILVER_SAMURAI_INSTALL:
+        switch (a) {
+        case 0: return "OFF";
+        case 1: return "FIRE";
+        case 2: return "ICE";
+        case 3: return "THUNDER";
+        default: break;
+        }
+        break;
+    case MVC2_CS_SPIRAL_INSTALL:
+        switch (a) {
+        case 0: return "OFF";
+        case 1: return "POWER";
+        case 2: return "SPEED";
+        case 3: return "MAXSPEED";
+        default: break;
+        }
+        break;
+    default:
+        return a ? "ON" : "OFF";
+    }
+    snprintf(buf, sizeof buf, "MODE %d", a);
+    return buf;
+}
+
+static void draw_dummy_page(void) {
+    char line[128];
+    int i, rows;
+
+    draw_text(0, 0, "TRAINING DUMMY", WHITE);
+    draw_text(20, 0, "L1/R1 OR SUBPAGE TO SWITCH", GREY);
+
+    if (dummy_msg[0] != 0) {
+        draw_text(0, 1, dummy_msg, YELLOW);
+    } else if (dummy_subpage == DUMMY_SUB_SCRIPTED) {
+        draw_text(0, 1, "SCRIPTED P2 CONTROLLER (TRAINING FIGHT)", GREY);
+    } else if (dummy_subpage == DUMMY_SUB_RECORDINGS) {
+        draw_text(0, 1, "CTRL+R REC  CTRL+P PLAY  CTRL+[/] SLOT", GREY);
+    } else {
+        draw_text(0, 1, "LIVE FIGHT: POINT CHARACTER STATES", GREY);
+    }
+
+    snprintf(line, sizeof line, "< %s >", dummy_sub_labels[dummy_subpage]);
+    draw_text(0, row_line(0), "SUBPAGE", row == 0 ? YELLOW : WHITE);
+    draw_text(20, row_line(0), line, row == 0 ? YELLOW : WHITE);
+
+    if (dummy_subpage == DUMMY_SUB_SCRIPTED) {
+        for (i = 0; i < TDUMMY_OPT_COUNT; i++) {
+            int r = DUMMY_A_OPT0 + i;
+            uint32_t col = row == r ? YELLOW : WHITE;
+            draw_text(0, row_line(r), training_dummy_opt_name((TDummyOpt)i), col);
+            snprintf(line, sizeof line, "< %s >",
+                     training_dummy_opt_value_label((TDummyOpt)i, training_dummy_get_opt((TDummyOpt)i)));
+            draw_text(20, row_line(r), line, col);
+        }
+        draw_text(0, row_line(DUMMY_A_DEFAULTS), "SET TO DEFAULT", row == DUMMY_A_DEFAULTS ? YELLOW : WHITE);
+        draw_text(0, row_line(DUMMY_A_BACK), "BACK", row == DUMMY_A_BACK ? YELLOW : WHITE);
+        rows = DUMMY_A_ROWS;
+    } else if (dummy_subpage == DUMMY_SUB_RECORDINGS) {
+        int slot = tdrec_cfg.active_slot;
+        int frames = training_dummy_rec_slot_frames(slot);
+        TDRecState st = training_dummy_rec_state();
+        int pslot = training_dummy_rec_playing_slot();
+        int pend = training_dummy_rec_trigger_pending();
+        char stbuf[48];
+
+        if (st == TDREC_RECORDING && pslot == slot) {
+            snprintf(stbuf, sizeof stbuf, "%dF [REC]", frames);
+        } else if (st == TDREC_PLAYING && pslot == slot) {
+            snprintf(stbuf, sizeof stbuf, "%d/%d [PLAY]", training_dummy_rec_cursor(), training_dummy_rec_play_len());
+        } else if (pend) {
+            snprintf(stbuf, sizeof stbuf, "%dF [TRIG]", frames);
+        } else if (frames > 0) {
+            snprintf(stbuf, sizeof stbuf, "%d FRAMES", frames);
+        } else {
+            snprintf(stbuf, sizeof stbuf, "EMPTY");
+        }
+
+        draw_text(0, row_line(DUMMY_B_SLOT), "ACTIVE SLOT", row == DUMMY_B_SLOT ? YELLOW : WHITE);
+        snprintf(line, sizeof line, "< %s >", training_dummy_rec_slot_label(slot));
+        draw_text(20, row_line(DUMMY_B_SLOT), line, row == DUMMY_B_SLOT ? YELLOW : WHITE);
+        draw_text(32, row_line(DUMMY_B_SLOT), stbuf, st != TDREC_IDLE || pend ? YELLOW : GREY);
+
+        draw_text(0, row_line(DUMMY_B_REC), st == TDREC_RECORDING ? "STOP REC" : "RECORD",
+                  row == DUMMY_B_REC ? YELLOW : WHITE);
+        draw_text(20, row_line(DUMMY_B_REC), st == TDREC_RECORDING ? "[REC ACTIVE]" : "[CTRL+R]",
+                  st == TDREC_RECORDING ? YELLOW : GREY);
+
+        draw_text(0, row_line(DUMMY_B_PLAY), st == TDREC_PLAYING ? "STOP PLAY" : "PLAY",
+                  row == DUMMY_B_PLAY ? YELLOW : WHITE);
+        draw_text(20, row_line(DUMMY_B_PLAY), st == TDREC_PLAYING ? "[PLAY ACTIVE]" : "[CTRL+P]",
+                  st == TDREC_PLAYING ? YELLOW : GREY);
+
+        draw_text(0, row_line(DUMMY_B_CLEAR), "CLEAR SLOT", row == DUMMY_B_CLEAR ? YELLOW : WHITE);
+
+        draw_text(0, row_line(DUMMY_B_MODE), "PLAY MODE", row == DUMMY_B_MODE ? YELLOW : WHITE);
+        snprintf(line, sizeof line, "< %s >",
+                 training_dummy_rec_opt_value_label(TDREC_OPT_MODE, training_dummy_rec_get_opt(TDREC_OPT_MODE)));
+        draw_text(20, row_line(DUMMY_B_MODE), line, row == DUMMY_B_MODE ? YELLOW : WHITE);
+
+        draw_text(0, row_line(DUMMY_B_TIMING), "TIMING", row == DUMMY_B_TIMING ? YELLOW : WHITE);
+        snprintf(line, sizeof line, "< %s >",
+                 training_dummy_rec_opt_value_label(TDREC_OPT_TIMING, training_dummy_rec_get_opt(TDREC_OPT_TIMING)));
+        draw_text(20, row_line(DUMMY_B_TIMING), line, row == DUMMY_B_TIMING ? YELLOW : WHITE);
+
+        draw_text(0, row_line(DUMMY_B_TRIGGER), "TRIGGER", row == DUMMY_B_TRIGGER ? YELLOW : WHITE);
+        snprintf(line, sizeof line, "< %s >",
+                 training_dummy_rec_opt_value_label(TDREC_OPT_TRIGGER, training_dummy_rec_get_opt(TDREC_OPT_TRIGGER)));
+        draw_text(20, row_line(DUMMY_B_TRIGGER), line, row == DUMMY_B_TRIGGER ? YELLOW : WHITE);
+
+        draw_text(0, row_line(DUMMY_B_WEIGHT), "SLOT WEIGHT", row == DUMMY_B_WEIGHT ? YELLOW : WHITE);
+        snprintf(line, sizeof line, "< %d >", training_dummy_rec_get_weight(slot));
+        draw_text(20, row_line(DUMMY_B_WEIGHT), line, row == DUMMY_B_WEIGHT ? YELLOW : WHITE);
+
+        draw_text(0, row_line(DUMMY_B_EXPORT), "EXPORT (.MVC2D)", row == DUMMY_B_EXPORT ? YELLOW : WHITE);
+        snprintf(line, sizeof line, "RECORDINGS/SLOT_%d.MVC2D", slot + 1);
+        draw_text(20, row_line(DUMMY_B_EXPORT), line, GREY);
+
+        draw_text(0, row_line(DUMMY_B_IMPORT), "IMPORT (.MVC2D)", row == DUMMY_B_IMPORT ? YELLOW : WHITE);
+        draw_text(20, row_line(DUMMY_B_IMPORT), line, GREY);
+
+        draw_text(0, row_line(DUMMY_B_BACK), "BACK", row == DUMMY_B_BACK ? YELLOW : WHITE);
+        rows = DUMMY_B_ROWS;
+    } else {
+        draw_text(0, row_line(DUMMY_C_SIDE), "TARGET SIDE", row == DUMMY_C_SIDE ? YELLOW : WHITE);
+        draw_text(23, row_line(DUMMY_C_SIDE), dummy_char_side == 0 ? "< P1 >" : "< P2 >",
+                  row == DUMMY_C_SIDE ? YELLOW : WHITE);
+        for (i = 0; i < 10; i++) {
+            int kind = i + 1;
+            int r = DUMMY_C_CS0 + i;
+            int a = 0, b = 0;
+            int avail = training_dummy_query_char_state(dummy_char_side, kind, &a, &b);
+            uint32_t col = row == r ? YELLOW : WHITE;
+            draw_text(0, row_line(r), dummy_cs_labels[i], col);
+            if (!avail) {
+                draw_text(23, row_line(r), "[N/A]", row == r ? YELLOW : GREY);
+            } else {
+                snprintf(line, sizeof line, "< %s >", char_state_value_label(kind, a));
+                draw_text(23, row_line(r), line, col);
+            }
+        }
+        draw_text(0, row_line(DUMMY_C_BACK), "BACK", row == DUMMY_C_BACK ? YELLOW : WHITE);
+        rows = DUMMY_C_ROWS;
+    }
+
+    draw_text(0, row_line(rows) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT/ENTER CHANGE", GREY);
+    draw_text(0, row_line(rows) + 2, "DEL/X RESET   L1/R1 SUBPAGE   ESC/B BACK", GREY);
+}
 
 int menu_active(void) {
     return open_;
@@ -649,6 +889,10 @@ void menu_draw(uint32_t* frame, int w, int h) {
     dst = frame, dst_w = w, dst_h = h;
     for (i = 0; i < w * h; i++) {
         frame[i] = 0xFF000000u | ((frame[i] >> 2) & 0x3F3F3Fu);
+    }
+    if (page == 3) {
+        draw_dummy_page();
+        return;
     }
     if (page == 2) {
         static const char* const hints[TD_COUNT] = {
@@ -707,6 +951,10 @@ void menu_draw(uint32_t* frame, int w, int h) {
             draw_text(0, row_line(a), "TRAINING DISPLAYS >", color);
             continue;
         }
+        if (a == ROW_DUMMY) {
+            draw_text(0, row_line(a), "TRAINING DUMMY >", color);
+            continue;
+        }
         if (a == ROW_DEFAULTS) {
             draw_text(0, row_line(a), "SET TO DEFAULT", color);
             continue;
@@ -741,6 +989,7 @@ static void close_menu(void) {
     open_ = 0;
     page = 0;
     waiting = 0;
+    dummy_msg[0] = 0;
     input_save(0);
     input_save(1);
 }
@@ -754,8 +1003,208 @@ static void take(const BINDING* b) {
     waiting = 0;
 }
 
+static int dummy_sub_rows(int sub) {
+    if (sub == DUMMY_SUB_CHARS) {
+        return DUMMY_C_ROWS;
+    }
+    if (sub == DUMMY_SUB_RECORDINGS) {
+        return DUMMY_B_ROWS;
+    }
+    return DUMMY_A_ROWS;
+}
+
+static void switch_dummy_subpage(int delta) {
+    dummy_subpage = (dummy_subpage + delta + DUMMY_SUBPAGES) % DUMMY_SUBPAGES;
+    row = 0;
+    dummy_msg[0] = 0;
+}
+
+static void act_dummy(int up, int down, int left, int right, int enter, int reset, int back) {
+    int rows = dummy_sub_rows(dummy_subpage);
+    int delta = left ? -1 : 1;
+
+    if (up) {
+        row = (row + rows - 1) % rows;
+        return;
+    }
+    if (down) {
+        row = (row + 1) % rows;
+        return;
+    }
+    if (back) {
+        page = 0;
+        row = ROW_DUMMY;
+        dummy_msg[0] = 0;
+        return;
+    }
+    if (row == 0 && (left || right || enter)) {
+        switch_dummy_subpage(delta);
+        return;
+    }
+
+    if (dummy_subpage == DUMMY_SUB_SCRIPTED) {
+        if (row >= DUMMY_A_OPT0 && row < DUMMY_A_DEFAULTS) {
+            TDummyOpt opt = (TDummyOpt)(row - DUMMY_A_OPT0);
+            if (left || right || enter) {
+                training_dummy_cycle_opt(opt, delta);
+                dummy_msg[0] = 0;
+            } else if (reset) {
+                training_dummy_set_opt(opt, 0);
+                snprintf(dummy_msg, sizeof dummy_msg, "%s RESET", training_dummy_opt_name(opt));
+            }
+        } else if (enter && row == DUMMY_A_DEFAULTS) {
+            int i;
+            for (i = 0; i < TDUMMY_OPT_COUNT; i++) {
+                training_dummy_set_opt((TDummyOpt)i, 0);
+            }
+            snprintf(dummy_msg, sizeof dummy_msg, "SCRIPTED DUMMY DEFAULTS RESTORED");
+        } else if (enter && row == DUMMY_A_BACK) {
+            page = 0;
+            row = ROW_DUMMY;
+            dummy_msg[0] = 0;
+        }
+        return;
+    }
+
+    if (dummy_subpage == DUMMY_SUB_RECORDINGS) {
+        int slot = tdrec_cfg.active_slot;
+        if (row == DUMMY_B_SLOT) {
+            if (left || right || enter) {
+                training_dummy_rec_cycle_opt(TDREC_OPT_SLOT, delta);
+                dummy_msg[0] = 0;
+            } else if (reset) {
+                training_dummy_rec_slot_clear(slot);
+                snprintf(dummy_msg, sizeof dummy_msg, "CLEARED SLOT %d", slot + 1);
+            }
+        } else if (enter && row == DUMMY_B_REC) {
+            TDRecState was = training_dummy_rec_state();
+            TDRecState now = (TDRecState)training_dummy_rec_toggle_record();
+            if (now == TDREC_RECORDING) {
+                snprintf(dummy_msg, sizeof dummy_msg, "RECORDING SLOT %d (F1/ESC TO RESUME)", slot + 1);
+            } else if (was == TDREC_RECORDING) {
+                snprintf(dummy_msg, sizeof dummy_msg, "STOPPED REC SLOT %d (%d FRAMES)",
+                         slot + 1, training_dummy_rec_slot_frames(slot));
+            } else {
+                snprintf(dummy_msg, sizeof dummy_msg, "RECORD REQUIRES LIVE TRAINING FIGHT");
+            }
+        } else if (enter && row == DUMMY_B_PLAY) {
+            TDRecState was = training_dummy_rec_state();
+            TDRecState now = (TDRecState)training_dummy_rec_toggle_play();
+            if (now == TDREC_PLAYING) {
+                snprintf(dummy_msg, sizeof dummy_msg, "PLAYING SLOT %d (F1/ESC TO RESUME)",
+                         training_dummy_rec_playing_slot() + 1);
+            } else if (was == TDREC_PLAYING) {
+                snprintf(dummy_msg, sizeof dummy_msg, "STOPPED PLAYBACK");
+            } else {
+                snprintf(dummy_msg, sizeof dummy_msg, "PLAY FAILED (EMPTY SLOT OR NOT IN FIGHT)");
+            }
+        } else if ((enter || reset) && row == DUMMY_B_CLEAR) {
+            training_dummy_rec_slot_clear(slot);
+            snprintf(dummy_msg, sizeof dummy_msg, "CLEARED SLOT %d", slot + 1);
+        } else if (row == DUMMY_B_MODE) {
+            if (left || right || enter) {
+                training_dummy_rec_cycle_opt(TDREC_OPT_MODE, delta);
+                dummy_msg[0] = 0;
+            } else if (reset) {
+                training_dummy_rec_set_opt(TDREC_OPT_MODE, 0);
+            }
+        } else if (row == DUMMY_B_TIMING) {
+            if (left || right || enter) {
+                training_dummy_rec_cycle_opt(TDREC_OPT_TIMING, delta);
+                dummy_msg[0] = 0;
+            } else if (reset) {
+                training_dummy_rec_set_opt(TDREC_OPT_TIMING, 0);
+            }
+        } else if (row == DUMMY_B_TRIGGER) {
+            if (left || right || enter) {
+                training_dummy_rec_cycle_opt(TDREC_OPT_TRIGGER, delta);
+                dummy_msg[0] = 0;
+            } else if (reset) {
+                training_dummy_rec_set_opt(TDREC_OPT_TRIGGER, 0);
+            }
+        } else if (row == DUMMY_B_WEIGHT) {
+            if (left || right || enter) {
+                training_dummy_rec_cycle_weight(slot, delta);
+                dummy_msg[0] = 0;
+            } else if (reset) {
+                training_dummy_rec_set_weight(slot, 1);
+            }
+        } else if (enter && row == DUMMY_B_EXPORT) {
+            if (training_dummy_rec_export(slot)) {
+                snprintf(dummy_msg, sizeof dummy_msg, "EXPORTED SLOT %d (%dF)",
+                         slot + 1, training_dummy_rec_slot_frames(slot));
+            } else {
+                snprintf(dummy_msg, sizeof dummy_msg, "EXPORT FAILED (SLOT %d EMPTY?)", slot + 1);
+            }
+        } else if (enter && row == DUMMY_B_IMPORT) {
+            if (training_dummy_rec_import(slot)) {
+                snprintf(dummy_msg, sizeof dummy_msg, "IMPORTED SLOT %d (%dF)",
+                         slot + 1, training_dummy_rec_slot_frames(slot));
+            } else {
+                snprintf(dummy_msg, sizeof dummy_msg, "IMPORT FAILED (MISSING OR INVALID .MVC2D)");
+            }
+        } else if (enter && row == DUMMY_B_BACK) {
+            page = 0;
+            row = ROW_DUMMY;
+            dummy_msg[0] = 0;
+        }
+        return;
+    }
+
+    /* DUMMY_SUB_CHARS */
+    if (row == DUMMY_C_SIDE && (left || right || enter)) {
+        dummy_char_side ^= 1;
+        dummy_msg[0] = 0;
+    } else if (row >= DUMMY_C_CS0 && row < DUMMY_C_BACK) {
+        int kind = (row - DUMMY_C_CS0) + 1;
+        int cur_a = 0, cur_b = 0;
+        if (!training_dummy_query_char_state(dummy_char_side, kind, &cur_a, &cur_b)) {
+            if (left || right || enter || reset) {
+                snprintf(dummy_msg, sizeof dummy_msg, "%s: N/A FOR P%d POINT CHAR",
+                         dummy_cs_labels[kind - 1], dummy_char_side + 1);
+            }
+            return;
+        }
+        if (reset) {
+            training_dummy_apply_char_state(dummy_char_side, kind, 0, 0);
+            dummy_msg[0] = 0;
+        } else if (left || right || enter) {
+            int next_a = 0;
+            if (kind == MVC2_CS_RUBY_BUFF) {
+                next_a = (cur_a + delta + 5) % 5;
+            } else if (kind == MVC2_CS_ROGUE_BUFF) {
+                int idx = 0, j;
+                for (j = 0; j < 8; j++) {
+                    if (rogue_presets[j] == cur_a) {
+                        idx = j;
+                        break;
+                    }
+                }
+                next_a = rogue_presets[(idx + delta + 8) % 8];
+            } else if (kind == MVC2_CS_SILVER_SAMURAI_INSTALL || kind == MVC2_CS_SPIRAL_INSTALL) {
+                next_a = (cur_a + delta + 4) % 4;
+            } else {
+                next_a = cur_a ? 0 : 1;
+            }
+            if (!training_dummy_apply_char_state(dummy_char_side, kind, next_a, 0)) {
+                snprintf(dummy_msg, sizeof dummy_msg, "FAILED TO APPLY %s", dummy_cs_labels[kind - 1]);
+            } else {
+                dummy_msg[0] = 0;
+            }
+        }
+    } else if (enter && row == DUMMY_C_BACK) {
+        page = 0;
+        row = ROW_DUMMY;
+        dummy_msg[0] = 0;
+    }
+}
+
 static void act(int up, int down, int left, int right, int enter, int reset, int back) {
     int a;
+    if (page == 3) {
+        act_dummy(up, down, left, right, enter, reset, back);
+        return;
+    }
     if (page == 2) {
         if (up) {
             row = (row + DISP_ROWS - 1) % DISP_ROWS;
@@ -832,6 +1281,11 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         page = 2;
         row = 0;
         waiting = 0;
+    } else if (enter && row == ROW_DUMMY) {
+        page = 3;
+        row = 0;
+        waiting = 0;
+        dummy_msg[0] = 0;
     } else if (enter && row == ROW_DONE) {
         close_menu();
     } else if (enter && row == ROW_DEFAULTS) {
@@ -861,9 +1315,100 @@ void menu_test_render(int p, int pl, uint32_t* argb) {
     waiting = saved_waiting;
 }
 
-int menu_test_bottom(int p) {
-    int last = p == 0 ? row_line(ROWS) + 2 : (p == 2 ? row_line(DISP_ROWS) + 2 : row_line(EXTRA_ROWS) + 2);
+void menu_dummy_test_render(int subpage, uint32_t* argb) {
+    int saved_page = page, saved_sub = dummy_subpage, saved_row = row, saved_waiting = waiting;
+    page = 3;
+    dummy_subpage = (subpage >= 0 && subpage < DUMMY_SUBPAGES) ? subpage : 0;
+    row = 0;
+    waiting = 0;
+    menu_draw(argb, RD_WIDTH, RD_HEIGHT);
+    page = saved_page;
+    dummy_subpage = saved_sub;
+    row = saved_row;
+    waiting = saved_waiting;
+}
+
+int menu_dummy_bottom(int subpage) {
+    int rows = dummy_sub_rows((subpage >= 0 && subpage < DUMMY_SUBPAGES) ? subpage : 0);
+    int last = row_line(rows) + 2;
     return TOP + last * CH + 7 * SCALE;
+}
+
+int menu_test_bottom(int p) {
+    int last;
+    if (p == 3) {
+        return menu_dummy_bottom(dummy_subpage);
+    }
+    last = p == 0 ? row_line(ROWS) + 2 : (p == 2 ? row_line(DISP_ROWS) + 2 : row_line(EXTRA_ROWS) + 2);
+    return TOP + last * CH + 7 * SCALE;
+}
+
+int menu_check_layout(void) {
+    int p, s;
+    for (p = 0; p < 3; p++) {
+        int b = menu_test_bottom(p);
+        if (b <= 0 || b > RD_HEIGHT) {
+            return 0;
+        }
+    }
+    for (s = 0; s < DUMMY_SUBPAGES; s++) {
+        int b = menu_dummy_bottom(s);
+        if (b <= 0 || b > RD_HEIGHT) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int menu_headless_action(const char* name) {
+    if (name == NULL || !host_is_headless()) {
+        return 0;
+    }
+    if (strcmp(name, "menu0") == 0) {
+        open_ = 1;
+        page = 0;
+        row = ROW_DUMMY;
+        waiting = 0;
+        dummy_msg[0] = 0;
+        return 1;
+    }
+    if (strcmp(name, "dsub0") == 0) {
+        open_ = 1;
+        page = 3;
+        dummy_subpage = DUMMY_SUB_SCRIPTED;
+        row = DUMMY_A_OPT0;
+        waiting = 0;
+        dummy_msg[0] = 0;
+        return 1;
+    }
+    if (strcmp(name, "dsub1") == 0) {
+        open_ = 1;
+        page = 3;
+        dummy_subpage = DUMMY_SUB_RECORDINGS;
+        row = DUMMY_B_SLOT;
+        waiting = 0;
+        dummy_msg[0] = 0;
+        return 1;
+    }
+    if (strcmp(name, "dsub2") == 0) {
+        open_ = 1;
+        page = 3;
+        dummy_subpage = DUMMY_SUB_CHARS;
+        row = DUMMY_C_CS0;
+        dummy_char_side = 0;
+        waiting = 0;
+        dummy_msg[0] = 0;
+        return 1;
+    }
+    if (strcmp(name, "menuclose") == 0) {
+        open_ = 0;
+        page = 0;
+        row = 0;
+        waiting = 0;
+        dummy_msg[0] = 0;
+        return 1;
+    }
+    return 0;
 }
 
 /* 1 when it took the event */
@@ -911,6 +1456,10 @@ int menu_event(const SDL_Event* e) {
             k == SDL_SCANCODE_ESCAPE && !e->key.repeat);
     } else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         int b = e->gbutton.button;
+        if (page == 3 && (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
+            switch_dummy_subpage(b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? -1 : 1);
+            return 1;
+        }
         act(b == SDL_GAMEPAD_BUTTON_DPAD_UP, b == SDL_GAMEPAD_BUTTON_DPAD_DOWN,
             b == SDL_GAMEPAD_BUTTON_DPAD_LEFT, b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT, b == SDL_GAMEPAD_BUTTON_SOUTH,
             b == SDL_GAMEPAD_BUTTON_WEST, b == SDL_GAMEPAD_BUTTON_EAST);

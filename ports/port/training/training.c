@@ -8,6 +8,7 @@
 
 #include "training.h"
 #include "training_displays.h"
+#include "training_dummy.h"
 #include "training_rec.h"
 #include "ggpo_glue.h"
 #include "menu_sdl.h"
@@ -194,6 +195,9 @@ void training_note_state(int state) {
     if (state != tr_state && trsess_rec_active()) {
         host_log("training: state %d -> %d", tr_state, state);
     }
+    if (state != MVC2_TRAINING_FIGHT && tr_state == MVC2_TRAINING_FIGHT) {
+        training_dummy_reset_runtime(1);
+    }
     if (state == MVC2_TRAINING_OFF && tr_state != MVC2_TRAINING_OFF) {
         trsess_live_end();      /* leaving training ends the session */
     }
@@ -263,6 +267,7 @@ void training_run_pending_reset(void) {
     host_set_input(&saved_in);
     sdl_audio_notify_rollback();
     trsess_rec_event(TRSESS_EV_RUN, 0, 0);
+    training_dummy_reset_runtime(0);
 }
 
 void training_note_finish_headless(void) {
@@ -545,12 +550,15 @@ static int slot_load_derived(int slot) {
     if (trsess_hash() != at.hash) {
         host_log("training: slot %d does not hold the state %s had at frame %u; this is not recorded", slot + 1,
                  at.path, at.frame);
+        training_dummy_reset_runtime(0);
         return TR_LOAD_OK;
     }
     if (!trsess_live_begin_derived(&at)) {
+        training_dummy_reset_runtime(0);
         return TR_LOAD_OK;
     }
     slot_save(slot, 1);
+    training_dummy_reset_runtime(0);
     return TR_LOAD_DERIVED;
 }
 
@@ -578,6 +586,7 @@ int training_slot_load(int slot) {
     sdl_audio_notify_rollback();
     tr_still = tr_paused ? s->shot : NULL;
     trsess_rec_event(TRSESS_EV_LOAD, (uint8_t)slot, 0);
+    training_dummy_reset_runtime(0);
     return TR_LOAD_OK;
 }
 
@@ -737,7 +746,7 @@ void training_inject_keys(unsigned display_tick) {
         char name[32];
         if (sscanf(p, "%u:%31[^,]", &at, name) == 2 && display_tick == at) {
             size_t i;
-            if (!training_displays_action(name)) {
+            if (!training_displays_action(name) && !training_dummy_action(name) && !menu_headless_action(name)) {
                 for (i = 0; i < sizeof map / sizeof map[0]; i++) {
                     if (strcmp(name, map[i].name) == 0) {
                         training_key(map[i].scancode, map[i].bits);

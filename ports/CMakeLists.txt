@@ -575,6 +575,10 @@ function(mvc2_executable TARGET)
             ${PORT}/training/frame_meter.c
             ${PORT}/training/input_display.c
             ${PORT}/training/training_displays.c
+            ${PORT}/training/training_dummy.c
+            ${PORT}/training/training_dummy_check.c
+            ${PORT}/training/training_dummy_rec.c
+            ${PORT}/training/training_dummy_rec_check.c
             ${PORT}/training/training_rec.c
             ${PORT}/training/training_play.c
             ${PORT}/training/training_archive.c

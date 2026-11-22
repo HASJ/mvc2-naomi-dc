@@ -22,7 +22,11 @@ int  menu_text_width(const char* s, int scale);             /* its pixels across
 size_t menu_text_fit(const char* s, int max_w, int scale);  /* the bytes of its longest start that fits max_w */
 int  menu_text_run_check_cli(void);         /* --text-check */
 void menu_draw(uint32_t* frame, int w, int h);
-void menu_test_render(int page, int pl, uint32_t* argb);  /* page 0 controls, 1 extras; RD_WIDTH x RD_HEIGHT */
+void menu_test_render(int page, int pl, uint32_t* argb);  /* page 0 controls, 1 extras, 2 displays, 3 dummy; RD_WIDTH x RD_HEIGHT */
+void menu_dummy_test_render(int subpage, uint32_t* argb); /* page 3 subpages 0..2 */
 int  menu_test_bottom(int page);                          /* bottom pixel row of the page's last text line */
+int  menu_dummy_bottom(int subpage);                      /* bottom pixel row of page 3 subpages 0..2 */
+int  menu_check_layout(void);                             /* 1 when page 0..2 and all page 3 subpages fit <= 480 */
+int  menu_headless_action(const char* name);              /* headless UI capture actions (MVC2_TRAINING_KEYS) */
 
 #endif

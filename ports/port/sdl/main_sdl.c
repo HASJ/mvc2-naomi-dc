@@ -33,6 +33,8 @@
 #include "savestate.h"
 #include "training.h"
 #include "training_displays.h"
+#include "training_dummy.h"
+#include "training_dummy_rec.h"
 #include "training_rec.h"
 #include "training_play.h"
 #include "versus_rec.h"
@@ -271,6 +273,7 @@ static void screenshot_buf(const uint32_t* custom_buf) {
 
 static void draw_hud_layers(uint32_t* buf) {
     training_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
+    training_dummy_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
     trplay_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
     vs_names_draw(buf, RD_WIDTH, RD_HEIGHT);
     training_displays_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
@@ -279,7 +282,8 @@ static void draw_hud_layers(uint32_t* buf) {
 /* the HUDs are their own layer over the picture: a shot taken under one gets them drawn in */
 static void screenshot(void) {
     static uint32_t with_hud[RD_WIDTH * RD_HEIGHT];
-    int want_hud = training_has_hud() || trplay_has_hud() || vs_names_has_hud() || training_displays_has_hud();
+    int want_hud = training_has_hud() || training_dummy_has_hud() || trplay_has_hud() ||
+                   vs_names_has_hud() || training_displays_has_hud();
     if (shot_due() && want_hud) {
 #ifdef MVC2_SDL3
         if (gpu && getenv("MVC2_SHOTVIEW") != NULL) {
@@ -567,7 +571,8 @@ static void show(SDL_Texture* t) {
     SDL_RenderTexture(renderer, t, NULL, NULL);
     {
         int net_hud = net_ui_has_hud() && !net_ui_is_open();
-        int tr_hud = (training_has_hud() || trplay_has_hud() || vs_names_has_hud() || training_displays_has_hud()) &&
+        int tr_hud = (training_has_hud() || training_dummy_has_hud() || trplay_has_hud() ||
+                      vs_names_has_hud() || training_displays_has_hud()) &&
                      !menu_active() && !net_ui_is_open();
         if (!menu_active() && !net_ui_is_open()) {
             training_displays_draw_boxes_sdl(renderer, gpu && view_aspect == RD_ASPECT_16_9);
@@ -898,6 +903,8 @@ static int open_window(void) {
 #endif
     training_displays_set_persist(keep_settings);
     training_displays_init();
+    training_dummy_set_persist(keep_settings);
+    training_dummy_init();
     return i;
 }
 
@@ -1129,6 +1136,7 @@ static int has_arg(int argc, char** argv, const char* flag) {
 }
 
 static void shutdown_front(void) {
+    training_dummy_shutdown();
     net_ui_shutdown();
     save_window();
     snd_close();
@@ -1159,7 +1167,9 @@ int main(int argc, char** argv) {
 
     test_run = frames_left >= 0 || getenv("MVC2_HEADLESS") != NULL || has_arg(argc, argv, "--headless") ||
                has_arg(argc, argv, "--savestate-check") || has_arg(argc, argv, "--patch-check") ||
-               has_arg(argc, argv, "--training-check") || has_arg(argc, argv, "--input-check") ||
+               has_arg(argc, argv, "--training-check") || has_arg(argc, argv, "--dummy-check") ||
+               has_arg(argc, argv, "--dummy-rec-check") ||
+               has_arg(argc, argv, "--input-check") ||
                has_arg(argc, argv, "--session-check") || has_arg(argc, argv, "--session-verify") ||
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
                has_arg(argc, argv, "--ui-smoke-test") ||
@@ -1246,6 +1256,18 @@ int main(int argc, char** argv) {
     }
     if (cli_has_flag("training-check")) {
         int test_rc = training_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
+    if (cli_has_flag("dummy-check")) {
+        int test_rc = training_dummy_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
+    if (cli_has_flag("dummy-rec-check")) {
+        int test_rc = training_dummy_rec_run_check_cli();
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;
@@ -1430,6 +1452,11 @@ int main(int argc, char** argv) {
                 training_displays_key(key_scancode(&e), key_ctrl(&e), e.key.repeat)) {
                 continue;
             }
+            if (!trplay_active() && !replay_session_is_active() && !ggpo_glue_is_active() &&
+                !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
+                training_dummy_key(key_scancode(&e), key_ctrl(&e), e.key.repeat)) {
+                continue;
+            }
             if (trplay_active() && !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
                 (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD || key_scancode(&e) == SDL_SCANCODE_COMMA ||
                  key_scancode(&e) == SDL_SCANCODE_UP || key_scancode(&e) == SDL_SCANCODE_DOWN) &&
@@ -1437,7 +1464,7 @@ int main(int argc, char** argv) {
                 continue;
             }
             if (!trplay_active() && !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
-                (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD)) {
+                !key_ctrl(&e) && (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD)) {
                 int tk = training_key(key_scancode(&e), input.player[0]);
                 if (tk == TR_KEY_SAVED) {
                     read_frame();
@@ -1474,6 +1501,9 @@ int main(int argc, char** argv) {
                     SDL_StopTextInput(window);
                 }
             }
+        }
+        if (test_run && menu_active()) {
+            training_inject_keys(presented);
         }
         if (menu_active()) {
             present_menu();
@@ -1549,6 +1579,8 @@ int main(int argc, char** argv) {
             } else {
                 training_run_pending_reset();
                 if (training_gate_frame()) {
+                    training_dummy_tick();
+                    training_dummy_apply_p2_input(&input);
                     versus_rec_before_frame();      /* a local versus match from the menu: one replay per match */
                     trsess_rec_frame();
                     naomi_run_frame();
