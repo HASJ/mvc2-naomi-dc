@@ -4061,7 +4061,8 @@ class MoveEditorApp:
             return
 
         dist_dir = self.repo_root / "ports" / "build-dist"
-        exe_path = dist_dir / "mvc2.exe"
+        # PLXX_DAT.BIN edits and the training movelist exist only in the Dreamcast program
+        exe_path = dist_dir / "mvc2dc.exe"
         if not exe_path.exists():
             messagebox.showerror("Test in Game", f"Could not find {exe_path}.\nBuild the PC port first.")
             return
@@ -4075,12 +4076,12 @@ class MoveEditorApp:
             self._test_proc = subprocess.Popen([str(exe_path)], cwd=str(dist_dir))
         except Exception as exc:
             self._restore_temp_test_patch()
-            messagebox.showerror("Test in Game", f"Failed to launch mvc2.exe:\n{exc}")
+            messagebox.showerror("Test in Game", f"Failed to launch {exe_path.name}:\n{exc}")
             return
 
         self.btn_test_game.configure(text="Stop Test & Restore")
         self.set_status(
-            f"Testing unsaved changes in mvc2.exe (C files untouched; will auto-restore when game closes)."
+            f"Testing unsaved changes in {exe_path.name} (C files untouched; will auto-restore when game closes)."
         )
         self.root.after(250, self._poll_test_proc)
 
