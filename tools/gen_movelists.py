@@ -366,10 +366,10 @@ def combine_inputs(command: str, alts: Sequence[str]) -> str:
     return (parts[0].group(1) or "") + "/".join(dirs) + "+" + "/".join(btns)
 
 
-def setup_for(command: str, airborne: bool, hyper: bool, distance: str = "close") -> str:
+def setup_for(command: str, airborne: bool, hyper: bool, distance: str = "close", high: bool = False) -> str:
     toks = [distance]
     if airborne:
-        toks = [distance, "air:12"]
+        toks = [distance, "air:30" if high else "air:12"]  # a move that needs height (`pos.y > ground_y + 80`) is pressed at the top of the jump
     if command.startswith("[4]"):
         toks.append("charge_back:50")
     elif command.startswith("[2]"):
@@ -449,7 +449,7 @@ def build_command_normals(
             (extra.get(_normalize_key(cn.command)) or {}).get("properties", []),
         )
         row.recipe = {"kind": "cmd", "air": air, "extra": list((extra.get(_normalize_key(cn.command)) or {}).get("properties", []))}
-        row.setup = setup_for(cn.command, air, False, "close")
+        row.setup = setup_for(cn.command, air, False, "close", cn.condition == "high")
         if row.src == "-":
             row.guard = "auto"  # no hit row was found in the data (the attack is set in code): the game measures it, block included
         rows.setdefault(row.move_id, row)
