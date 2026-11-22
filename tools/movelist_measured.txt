@@ -112,7 +112,7 @@ RES	02	sp_strike:*	OK	9	77	55	49	KD	-61	st_from_hit
 RES	02	sp_hurricane:*	OK	11	1	1	150	KD	-18	
 RES	02	sp_crossfire:*	OK	24	10	10	24	-	-	whiffed,unblocked
 RES	03	norm_5lp	OK	3	3	3	5	+4	-	unblocked
-RES	03	norm_5mp	OK	7	6	6	15	-2	-	st_from_hit,keep_act,chain,unblocked
+RES	03	norm_5mp	OK	7	6	6	15	-2	-7	st_from_hit,keep_act,chain
 RES	03	norm_5hp	OK	9	6	6	22	-1	-8	
 RES	03	norm_5lk	OK	3	2	2	7	+3	+2	
 RES	03	norm_5mk	OK	3	1	1	0	-2	-7	st_from_hit,keep_act,keep_rec,chain
@@ -1508,7 +1508,7 @@ RES	2f	norm_5lp	OK	5	3	3	20	-11	-	unblocked
 RES	2f	norm_5mp	OK	1	4	4	17	-2	-11	st_from_hit,keep_act,chain
 RES	2f	norm_5hp	OK	11	2	2	45	-22	-29	
 RES	2f	norm_5lk	OK	4	4	4	16	-8	-	unblocked
-RES	2f	norm_5mk	OK	9	5	5	22	-8	-	st_from_hit,keep_act,chain,unblocked
+RES	2f	norm_5mk	OK	9	5	5	22	-8	-25	st_from_hit,keep_act,chain
 RES	2f	norm_5hk	OK	16	1	1	31	Launch	-14	
 RES	2f	norm_2lp	OK	4	3	3	13	-4	-5	
 RES	2f	norm_2mp	OK	1	4	4	17	-2	-36	st_from_hit,keep_act,chain

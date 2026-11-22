@@ -1272,7 +1272,7 @@ Input `5MP`, status OK.
 | hit | -3 | -2 | +1 |
 | blk | -7 | -7 |  |
 
-Harness note: st_from_hit,keep_act,chain,unblocked
+Harness note: st_from_hit,keep_act,chain
 
 ## Morrigan (03): Stand HP `norm_5hp`
 
@@ -17970,9 +17970,9 @@ Input `5MK`, status OK.
 | act | 5 | 5 |  |
 | rec | 22 | 22 |  |
 | hit | -9 | -8 | +1 |
-| blk | -13 | -13 |  |
+| blk | -13 | -25 | -12 |
 
-Harness note: st_from_hit,keep_act,chain,unblocked
+Harness note: st_from_hit,keep_act,chain
 
 ## Silver Samurai (2f): Crouch LP `norm_2lp`
 

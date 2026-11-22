@@ -2802,7 +2802,7 @@
     "deltas": {
       "hit": 1
     },
-    "note": "st_from_hit,keep_act,chain,unblocked",
+    "note": "st_from_hit,keep_act,chain",
     "code_timers": []
   },
   {
@@ -37951,12 +37951,13 @@
       "act": "5",
       "rec": "22",
       "hit": "-8",
-      "blk": "-13"
+      "blk": "-25"
     },
     "deltas": {
-      "hit": 1
+      "hit": 1,
+      "blk": -12
     },
-    "note": "st_from_hit,keep_act,chain,unblocked",
+    "note": "st_from_hit,keep_act,chain",
     "code_timers": []
   },
   {
