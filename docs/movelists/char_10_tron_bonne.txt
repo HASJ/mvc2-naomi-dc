@@ -1,0 +1,57 @@
+Tron Bonne (0x10) — Automatic Page
+==================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Throw
+  Beta   Kick
+  Gamma  Gustaff Fire
+
+Normals
+-------
+  Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+--------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 5  | 6      | 4   | +1     | +1  | [C] |
+  Stand MP  | 5MP   | 7  | 12     | 17  | -11    | -15 | [C] |
+  Stand HP  | 5HP   | 11 | 34(14) | 47  | Launch | -33 | [C] |
+  Stand LK  | 5LK   | 7  | 12     | 28  | -29    | -29 | [C] |
+  Stand MK  | 5MK   | 9  | 32     | 16  | -30    | -34 | [C] |
+  Stand HK  | 5HK   | 13 | 2      | 46  | Launch | -34 | [C] |
+  Crouch LP | 2LP   | 5  | 6      | 4   | +1     | +1  | [C] |
+  Crouch MP | 2MP   | -  | -      | -   | -      | -   | [-] |
+  Crouch HP | 2HP   | 11 | 4      | 38  | Launch | -24 | [C] | Launcher
+  Crouch LK | 2LK   | 6  | 16     | 16  | -21    | -21 | [C] | Low
+  Crouch MK | 2MK   | 11 | 16     | 44  | Launch | -46 | [C] |
+  Crouch HK | 2HK   | 9  | 14     | 14  | KD     | -10 | [C] | Low
+  Jump LP   | j.LP  | 5  | 12     | 4   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 9  | 20     | 8   | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 11 | 34(14) | 47  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 7  | 12     | 16  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 7  | 6      | 10  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 10 | 2      | 20  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move             | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  -----------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Bonne Strike     | 236+K  | 8  | 36  | -   | -   | -   | [C] |
+  Beacon Bomb (LP) | 236+LP | 1  | -   | 77  | -54 | -60 | [C] | Projectile
+  Beacon Bomb (HP) | 236+HP | 1  | -   | 77  | -54 | -60 | [C] | Projectile
+  Kobun Launch     | 623+P  | 1  | -   | 55  | -38 | -38 | [C] | Projectile
+
+Hypers
+------
+  Move       | Input  | St | Act   | Rec | Hit    | Blk  | Src | Properties
+  -----------+--------+----+-------+-----+--------+------+-----+-----------
+  King Kobun | 214+PP | 1  | 172   | 12  | Launch | -166 | [C] |
+  Lunch Rush | 236+PP | 1  | 28(8) | 96  | HKD    | -82  | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Bonne Strike: recovery continues in a later state, so it is not listed

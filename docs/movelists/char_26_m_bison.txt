@@ -1,0 +1,66 @@
+M. Bison (0x26) — Automatic Page
+================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Psycho Shot
+  Beta   Psycho Field
+  Gamma  Double Knee Press
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 4  | 2   | 10  | -1     | -1  | [C] |
+  Stand MP  | 5MP   | 7  | 2   | 14  | +2     | -2  | [C] |
+  Stand HP  | 5HP   | 11 | 4   | 16  | +4     | -2  | [C] |
+  Stand LK  | 5LK   | 4  | 2   | 9   | +0     | +0  | [C] |
+  Stand MK  | 5MK   | 11 | 4   | 12  | -5     | -5  | [C] |
+  Stand HK  | 5HK   | 10 | 8   | 18  | -2     | -8  | [C] |
+  Crouch LP | 2LP   | 3  | 2   | 7   | +2     | +2  | [C] |
+  Crouch MP | 2MP   | 6  | 4   | 10  | +4     | +0  | [C] |
+  Crouch HP | 2HP   | 9  | 6   | 14  | Launch | -2  | [C] | Launcher
+  Crouch LK | 2LK   | 4  | 4   | 8   | -1     | -1  | [C] | Low
+  Crouch MK | 2MK   | 7  | 4   | 9   | +5     | +1  | [C] | Low
+  Crouch HK | 2HK   | 9  | 20  | 26  | KD     | -28 | [C] | Low
+  Jump LP   | j.LP  | 4  | 10  | 8   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 7  | 2   | 12  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 10 | 6   | 15  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 4  | 12  | 4   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 7  | 6   | 12  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 10 | 8   | 18  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                   | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  -----------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Psycho Shot (LP)       | 41236+LP | 1  | -   | 44  | -21 | -27 | [C] | Projectile
+  Psycho Shot (HP)       | 41236+HP | 1  | -   | 44  | -21 | -27 | [C] | Projectile
+  Double Knee Press      | 41236+K  | 10 | 6   | -   | -   | -   | [C] |
+  Bison Warp             | 623+any  | -  | -   | -   | -   | -   | [-] |
+  Head Press             | [2]8+K   | 21 | 4   | -   | -   | -   | [C] |
+  Somersault Skull Diver | [2]8+P   | 45 | 12  | -   | KD  | -   | [C] | Overhead
+  Psycho Field           | 63214+P  | 1  | 4   | 46  | -39 | -32 | [C] |
+  Flight                 | 214+K    | -  | -   | -   | -   | -   | [-] |
+
+Hypers
+------
+  Move                 | Input    | St | Act    | Rec | Hit | Blk | Src | Properties
+  ---------------------+----------+----+--------+-----+-----+-----+-----+-----------
+  Knee Press Nightmare | 236+KK   | 1  | 1      | 7   | +10 | +10 | [C] |
+  Psycho Crusher       | 236+PP   | 1  | 28     | -   | KD  | -   | [C] |
+  Psycho Explosion     | 63214+PP | 52 | 14(11) | -   | -   | -   | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Double Knee Press: recovery continues in a later state, so it is not listed
+  * Head Press: recovery continues in a later state, so it is not listed
+  * Somersault Skull Diver: recovery continues in a later state, so it is not listed
+  * Psycho Crusher: recovery continues in a later state, so it is not listed
+  * Psycho Explosion: recovery continues in a later state, so it is not listed

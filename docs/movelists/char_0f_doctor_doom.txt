@@ -1,0 +1,60 @@
+Doctor Doom (0x0f) — Automatic Page
+===================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Photon Shot
+  Beta   Molecular Shield
+  Gamma  Plasma Beam
+
+Normals
+-------
+  Move      | Input | St | Act   | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 5  | 4     | 8   | -1     | -1  | [C] |
+  Stand MP  | 5MP   | 9  | 10    | 16  | -8     | -12 | [C] |
+  Stand HP  | 5HP   | 13 | 4     | 24  | Launch | -10 | [C] |
+  Stand LK  | 5LK   | 6  | 4     | 14  | -7     | -7  | [C] |
+  Stand MK  | 5MK   | 7  | 6     | 26  | Launch | -18 | [C] | Launcher
+  Stand HK  | 5HK   | 13 | 10(8) | 20  | +0     | -6  | [C] |
+  Crouch LP | 2LP   | 5  | 3     | 8   | +0     | +0  | [C] |
+  Crouch MP | 2MP   | 7  | 4     | 16  | -2     | -6  | [C] |
+  Crouch HP | 2HP   | 14 | 4     | 32  | Launch | -18 | [C] | Launcher
+  Crouch LK | 2LK   | 5  | 3     | 14  | -6     | -6  | [C] | Low
+  Crouch MK | 2MK   | 7  | 4     | 15  | -1     | -5  | [C] | Low
+  Crouch HK | 2HK   | 9  | 4     | 25  | KD     | -11 | [C] | Low
+  Jump LP   | j.LP  | 5  | 16    | 8   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 9  | 6     | 24  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | -  | -     | -   | -      | -   | [-] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 5  | 12    | 10  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 7  | 4     | 16  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 13 | 12    | -   | KD     | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move             | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
+  -----------------+---------+----+-----+-----+--------+-----+-----+-----------
+  Plasma Beam (LP) | 236+LP  | 1  | -   | 113 | Launch | -96 | [C] | Projectile
+  Plasma Beam (HP) | 236+HP  | 1  | -   | 113 | Launch | -96 | [C] | Projectile
+  Photon Shot      | 63214+P | 29 | 4   | 52  | -32    | -38 | [C] |
+  Molecular Shield | 63214+K | -  | -   | -   | -      | -   | [-] |
+  Flight           | 214+K   | -  | -   | -   | -      | -   | [-] |
+
+Hypers
+------
+  Move          | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
+  --------------+----------+----+-----+-----+--------+-----+-----+-----------
+  Photon Array  | 63214+PP | 31 | 16  | -   | -      | -   | [C] |
+  Electric Cage | 236+PP   | -  | -   | -   | -      | -   | [-] |
+  Sphere Flame  | 236+KK   | 18 | 3   | 14  | Launch | +1  | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Jump HK: recovery continues in a later state, so it is not listed
+  * Photon Array: recovery continues in a later state, so it is not listed

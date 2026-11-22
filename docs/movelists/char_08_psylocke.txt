@@ -1,0 +1,59 @@
+Psylocke (0x08) — Automatic Page
+================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Psy-Blade
+  Gamma  Psy-Blast
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 4  | 3   | 12  | -4     | -4  | [C] |
+  Stand MP  | 5MP   | 4  | 4   | 19  | -5     | -9  | [C] |
+  Stand HP  | 5HP   | 6  | 8   | 15  | Launch | -5  | [C] |
+  Stand LK  | 5LK   | 4  | 3   | 15  | -7     | -7  | [C] |
+  Stand MK  | 5MK   | 6  | 4   | 18  | -4     | -8  | [C] |
+  Stand HK  | 5HK   | 8  | 9   | 16  | -1     | -7  | [C] |
+  Crouch LP | 2LP   | 4  | 2   | 9   | +0     | +0  | [C] |
+  Crouch MP | 2MP   | 6  | 6   | 17  | -5     | -9  | [C] |
+  Crouch HP | 2HP   | 5  | 8   | 27  | Launch | -17 | [C] | Launcher
+  Crouch LK | 2LK   | 4  | 2   | 10  | -1     | -1  | [C] | Low
+  Crouch MK | 2MK   | 4  | 7   | 10  | Launch | -3  | [C] |
+  Crouch HK | 2HK   | 5  | 6   | 22  | KD     | -10 | [C] | Low
+  Jump LP   | j.LP  | 5  | 13  | 4   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 5  | 8   | 2   | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 10 | 4   | 17  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 6  | 13  | 9   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 6  | 10  | 7   | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 13 | 8   | -   | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                                 | Input     | St | Act    | Rec | Hit | Blk | Src | Properties
+  -------------------------------------+-----------+----+--------+-----+-----+-----+-----+-----------
+  Psy-Blast                            | 236+P     | -  | -      | -   | -   | -   | [-] |
+  Psy-Blade                            | 236+K     | 4  | 31     | -   | KD  | -   | [C] |
+  Ninjutsu                             | 63214+any | -  | -      | -   | -   | -   | [-] |
+  Taunt                                | 22+K      | 21 | 4      | 28  | -8  | -14 | [C] |
+  a leaping slash, LP then back and HK | 4+HK      | 3  | 17(13) | 8   | KD  | +3  | [C] |
+
+Hypers
+------
+  Move          | Input  | St | Act  | Rec | Hit | Blk | Src | Properties
+  --------------+--------+----+------+-----+-----+-----+-----+-----------
+  Kocho-Gakure  | 214+KK | -  | -    | -   | -   | -   | [-] | Soft KD
+  Psy-Thrust    | 236+PP | -  | -    | -   | -   | -   | [-] | Soft KD
+  Psy-Maelstrom | 236+KK | 12 | 8(6) | 1   | KD  | +15 | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Jump HK: recovery continues in a later state, so it is not listed
+  * Psy-Blade: recovery continues in a later state, so it is not listed

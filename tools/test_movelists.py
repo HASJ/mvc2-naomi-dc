@@ -1,0 +1,322 @@
+"""Tests for the binary frame-data engine (move_editor/frame_data.py) and the movelist generator (gen_movelists.py).
+
+Run from the repository root or from tools/:
+
+    python -m unittest tools/test_movelists.py -v
+    python -m unittest test_movelists -v
+
+Tests that need the disc's PLXX_DAT.BIN files (ports/build-dist/disc) skip themselves when the folder is missing.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+TOOLS = Path(__file__).resolve().parent
+REPO = TOOLS.parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import gen_movelists as gm  # noqa: E402
+from move_editor import frame_data as fd, move_catalog as mc  # noqa: E402
+from move_editor.c_data import CGFrame, FrameBox  # noqa: E402
+
+DISC = fd.default_disc_dir(REPO)
+HAVE_DISC = (DISC / "PL00_DAT.BIN").exists()
+need_disc = unittest.skipUnless(HAVE_DISC, "ports/build-dist/disc is not available")
+
+
+def frame(ctr: int = 1, box: int = 0, ftype: int = 0, atck: int = 0, end: int = 0) -> CGFrame:
+    return CGFrame(0, ftype, ctr, end, 0, 0, 0, atck, 0, 0, 0, 0, 0, 0, box)
+
+
+def boxes(active_rows=()):
+    """Frame boxes where only the rows in `active_rows` carry an attack box."""
+    out = [FrameBox() for _ in range(8)]
+    for r in active_rows:
+        out[r].atck_box = 1
+    return out
+
+
+class SequenceTimingTests(unittest.TestCase):
+    def test_single_hit(self):
+        # 3 start-up ticks, 2 active, 4 recovery
+        frs = [frame(3), frame(2, box=1), frame(4)]
+        t = fd.compute_sequence_timing(frs, boxes([1]), count_atk_flag=False)
+        self.assertEqual((t.startup, t.active, t.active_hits, t.recovery, t.total), (4, 2, 2, 4, 9))
+        self.assertEqual(t.hit_tick, 4)
+        self.assertEqual(t.remaining, 6)
+        self.assertEqual(t.active_gaps, 0)
+
+    def test_multi_hit_with_gap(self):
+        frs = [frame(2), frame(1, box=1), frame(2), frame(1, box=1), frame(3)]
+        t = fd.compute_sequence_timing(frs, boxes([1]), count_atk_flag=False)
+        self.assertEqual(t.startup, 3)
+        self.assertEqual(t.active, 4)  # first to last active frame
+        self.assertEqual(t.active_hits, 2)
+        self.assertEqual(t.active_gaps, 2)
+        self.assertEqual(t.run_count, 2)
+        self.assertEqual(t.hit_tick, 6)  # the last run decides the advantage
+        self.assertEqual(t.recovery, 3)
+
+    def test_hold_sentinel_and_zero_ctr(self):
+        frs = [frame(255), frame(0, box=1), frame(2)]
+        t = fd.compute_sequence_timing(frs, boxes([1]), hold_dur=30, count_atk_flag=False)
+        self.assertTrue(t.hold_before_active)
+        self.assertTrue(t.has_hold)
+        self.assertEqual(t.startup, 31)  # ctr 255 lasts the hold default, ctr 0 lasts one tick
+        self.assertEqual(t.active, 1)
+
+    def test_non_attack(self):
+        t = fd.compute_sequence_timing([frame(4), frame(4)], boxes(), count_atk_flag=False)
+        self.assertFalse(t.is_attack)
+        self.assertIsNone(t.startup)
+        self.assertEqual(t.total, 8)
+
+    def test_atk_flag_only_in_gui_mode(self):
+        # ATK (0x80) marks start-up frames too, so the generator ignores it and the GUI counts it
+        frs = [frame(2, atck=0x80), frame(1, box=1)]
+        gen = fd.compute_sequence_timing(frs, boxes([1]), count_atk_flag=False)
+        gui = fd.compute_sequence_timing(frs, boxes([1]), count_atk_flag=True)
+        self.assertEqual(gen.startup, 3)
+        self.assertEqual(gui.startup, 1)
+
+    def test_format_signed(self):
+        self.assertEqual(fd.format_signed(0), "+0")
+        self.assertEqual(fd.format_signed(5), "+5")
+        self.assertEqual(fd.format_signed(-3), "-3")
+
+
+@need_disc
+class BinaryLoaderTests(unittest.TestCase):
+    def check_char(self, cid: int):
+        b = fd.load_char_binary(REPO, cid)
+        self.assertEqual(b.source, "binary")
+        s = fd._from_source(REPO, cid)
+        for key, sf in s.anims.items():
+            self.assertIn(key, b.anims, f"{cid:02x} {key} missing from the binary")
+            want = [f.to_bytes() for f in sf]
+            got = [f.to_bytes() for f in b.anims[key]]
+            self.assertEqual(got[: len(want)], want, f"{cid:02x} {key}")
+        # the last rows of a part can differ (padding); compare the rest
+        n = max(0, len(s.frame_boxes) - 4)
+        self.assertEqual([x.to_bytes() for x in b.frame_boxes[:n]], [x.to_bytes() for x in s.frame_boxes[:n]])
+        return b, s
+
+    def test_ryu(self):
+        b, _ = self.check_char(0x00)
+        self.assertEqual(len(b.hit_data), 128)
+        dur = fd.damage_durations(b)
+        self.assertEqual([dur[0], dur[1], dur[2]], [11, 18, 24])  # reference hitstun of the three ground hit levels
+
+    def test_strider(self):
+        self.check_char(0x05)
+
+    def test_akuma(self):
+        self.check_char(0x1E)
+
+    def test_sentinel_larger_spr_prm(self):
+        # Sentinel's spr_prm table is 512 bytes, so every group offset shifts; the sequences must still match
+        self.check_char(0x34)
+
+    def test_ryu_known_numbers(self):
+        b = fd.load_char_binary(REPO, 0)
+        t = fd.compute_sequence_timing(b.anims[(7, 0)], b.frame_boxes, count_atk_flag=False)
+        self.assertEqual((t.startup, t.active, t.recovery), (4, 3, 8))
+        adv = fd.compute_advantage(t, b.hit(0), fd.damage_durations(b))
+        self.assertEqual((adv.on_hit, adv.on_block), ("+0", "+0"))
+
+    def test_missing_disc_falls_back_to_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = fd.load_char_binary(REPO, 0, Path(d))
+        self.assertNotEqual(data.source, "binary")
+        self.assertTrue(data.has_anim(7, 0))
+
+
+class OverrideCompatibilityTests(unittest.TestCase):
+    def test_char05_override_still_loads(self):
+        over = mc.load_overrides(0x05)
+        self.assertIn("moves", over)
+        cat = mc.build_catalog(REPO, 0x05)
+        self.assertTrue(any(m.key == "sp_warp" for m in cat.moves))
+
+    def test_unknown_override_keys_are_ignored_by_the_catalog(self):
+        extended = {"full_page": True, "traits": ["x"], "assists": {}, "command_normals": [], "normals_extra": {}}
+        with mock.patch.object(mc, "load_overrides", return_value=extended):
+            cat = mc.build_catalog(REPO, 0x00)
+        self.assertTrue(cat.moves)
+
+
+@need_disc
+class GeneratorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name)
+        cls.rc = gm.main(["--out-root", str(cls.out)])
+        cls.outs = gm.Outputs.under(cls.out)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_all_characters_written(self):
+        self.assertEqual(self.rc, 0)
+        self.assertEqual(len(list(self.outs.ml_dir.glob("char_*.ml"))), 59)
+        self.assertEqual(len(list(self.outs.docs_dir.glob("char_*.txt"))), 59)
+        self.assertTrue((self.outs.docs_dir / "INDEX.md").exists())
+
+    def test_ml_structure(self):
+        lines = (self.outs.ml_dir / "char_00.ml").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines[0], gm.ML_MAGIC)
+        self.assertTrue(lines[1].startswith("CHAR\t00\tRyu\t"))
+        moves = [l.split("\t") for l in lines if l.startswith("MOVE")]
+        self.assertTrue(all(len(m) == 11 for m in moves))
+        lp = next(m for m in moves if m[2] == "Stand LP")
+        self.assertEqual(lp[1:10], ["NORM", "Stand LP", "5LP", "4", "3", "8", "+0", "+0", "C"])
+
+    def test_check_passes(self):
+        self.assertEqual(gm.main(["--out-root", str(self.out), "--check"]), 0)
+
+    def test_check_detects_damage(self):
+        with tempfile.TemporaryDirectory() as d:
+            gm.main(["--chars", "00", "--out-root", d])
+            p = Path(d) / "ports/port/dist/movelists/char_00.ml"
+            p.write_text(p.read_text(encoding="utf-8").replace("\tC\t", "\tZ\t", 1), encoding="utf-8")
+            self.assertEqual(gm.main(["--chars", "00", "--out-root", d, "--check"]), 1)
+
+    def test_jobs_manifest(self):
+        text = self.outs.jobs.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(text[0], gm.JOB_MAGIC)
+        self.assertEqual(sum(1 for l in text if l.startswith("CHAR\t")), 59)
+        jobs = [l.split("\t") for l in text if l.startswith("JOB")]
+        self.assertTrue(all(len(j) == 6 for j in jobs))
+        first = next(j for j in jobs if j[1] == "norm_5lp")
+        self.assertEqual(first[2:], ["NORM", "5LP", "auto", "close"])
+        low = next(j for j in jobs if j[1] == "norm_2lk")
+        self.assertEqual(low[4], "crouch")
+        jump = next(j for j in jobs if j[1] == "norm_jlp")
+        self.assertIn("air:12", jump[5])
+
+    def test_move_ids_unique_per_character(self):
+        cur, seen = None, set()
+        for l in self.outs.jobs.read_text(encoding="utf-8").splitlines():
+            f = l.split("\t")
+            if f[0] == "CHAR":
+                cur, seen = f[1], set()
+            elif f[0] == "JOB":
+                self.assertNotIn(f[1], seen, f"duplicate {f[1]} in {cur}")
+                seen.add(f[1])
+
+    def test_every_character_has_normals(self):
+        for p in self.outs.ml_dir.glob("char_*.ml"):
+            rows = [l for l in p.read_text(encoding="utf-8").splitlines() if l.startswith("MOVE\tNORM")]
+            self.assertGreaterEqual(len(rows), 18, p.name)
+
+    def test_assists_present_for_ryu(self):
+        lines = (self.outs.ml_dir / "char_00.ml").read_text(encoding="utf-8").splitlines()
+        assists = [l.split("\t") for l in lines if l.startswith("ASSIST")]
+        self.assertEqual([a[1] for a in assists], ["alpha", "beta", "gamma"])
+        self.assertEqual(assists[0][2], "Shoryuken")
+
+    def test_subset_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(gm.main(["--chars", "05,1e", "--out-root", d]), 0)
+            self.assertEqual(len(list((Path(d) / "ports/port/dist/movelists").glob("*.ml"))), 2)
+
+    def test_extended_override_fields(self):
+        extended = {
+            "full_page": True,
+            "traits": ["Test trait"],
+            "assists": {"alpha": {"name": "Custom Alpha", "type": "Anti-air"}},
+            "command_normals": [
+                {
+                    "key": "cmd_test",
+                    "name": "Test Overhead",
+                    "command": "6+HP",
+                    "state": "7:2",
+                    "atck_no": "0x02",
+                    "properties": ["Overhead"],
+                    "measure": {"input": "6+HP", "distance": "close"},
+                }
+            ],
+            "normals_extra": {"2HK": {"properties": ["Sweep"]}},
+        }
+        with mock.patch.object(mc, "load_overrides", return_value=extended):
+            with tempfile.TemporaryDirectory() as d:
+                gm.main(["--chars", "00", "--out-root", d])
+                text = (Path(d) / "ports/port/dist/movelists/char_00.ml").read_text(encoding="utf-8")
+                jobs = (Path(d) / "tools/movelist_measure_jobs.txt").read_text(encoding="utf-8")
+        self.assertIn("CHAR\t00\tRyu\tfull", text)
+        self.assertIn("TRAIT\tTest trait", text)
+        self.assertIn("ASSIST\talpha\tCustom Alpha\tAnti-air", text)
+        self.assertIn("MOVE\tCMD\tTest Overhead\t6+HP", text)
+        self.assertRegex(text, r"MOVE\tNORM\tCrouch HK\t2HK\t[^\n]*Low,Sweep")
+        self.assertIn("JOB\tcmd_test\tCMD\t6+HP\tstand\tclose", jobs)
+
+
+@need_disc
+class MergeMeasuredTests(unittest.TestCase):
+    def run_merge(self, result_lines):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        res = Path(d.name) / "measured.txt"
+        res.write_text(gm.RES_MAGIC + "\n" + "\n".join(result_lines) + "\n", encoding="utf-8")
+        out = Path(d.name) / "out"
+        self.assertEqual(gm.main(["--chars", "00", "--out-root", str(out), "--merge-measured", str(res)]), 0)
+        return out
+
+    def test_overlay_and_mismatch_report(self):
+        # norm_5lp matches the computed 4/3/8/+0/+0; norm_5mp differs; norm_5hp could not hit
+        out = self.run_merge(
+            [
+                "RES\t00\tnorm_5lp\tOK\t4\t3\t3\t8\t+0\t+0\t",
+                "RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-3\t-8\t",
+                "RES\t00\tnorm_5hp\tNO_HIT\t\t\t\t\t\t\tdummy out of range",
+            ]
+        )
+        text = (out / "ports/port/dist/movelists/char_00.ml").read_text(encoding="utf-8")
+        rows = {l.split("\t")[2]: l.split("\t") for l in text.splitlines() if l.startswith("MOVE")}
+        self.assertEqual(rows["Stand LP"][9], "M")
+        self.assertEqual(rows["Stand MP"][9], "M")
+        self.assertEqual(rows["Stand MP"][4], "7")
+        self.assertEqual(rows["Stand HP"][9], "C")  # a failed measurement keeps the computed values
+        self.assertEqual(rows["Stand LK"][9], "C")
+        data = json.loads((out / "docs/movelists/mismatches.json").read_text(encoding="utf-8"))
+        ids = {e["move_id"]: e for e in data}
+        self.assertNotIn("norm_5lp", ids)
+        self.assertIn("norm_5mp", ids)
+        self.assertEqual(ids["norm_5mp"]["deltas"]["st"], 1)
+        self.assertEqual(ids["norm_5hp"]["status"], "NO_HIT")
+        md = (out / "docs/movelists/mismatches.md").read_text(encoding="utf-8")
+        self.assertIn("Stand MP", md)
+        self.assertEqual(gm.main(["--chars", "00", "--out-root", str(out), "--check"]), 0)
+
+    def test_bad_header_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "m.txt"
+            p.write_text("nope\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                gm.parse_measured(p)
+
+
+class InputNotationTests(unittest.TestCase):
+    def test_special_versions(self):
+        self.assertEqual(gm.input_for("236+P", "LP", False), ("236+LP", "236+LP"))
+        self.assertEqual(gm.input_for("623+P", "HP", False), ("623+HP", "623+HP"))
+        self.assertEqual(gm.input_for("214+HK", "HK", False)[1], "214+HK")
+
+    def test_hyper_and_charge(self):
+        self.assertEqual(gm.input_for("236+P", "*", True)[0], "236+PP")
+        self.assertEqual(gm.setup_for("[4]6+P", False, False), "close,charge_back:50")
+        self.assertEqual(gm.setup_for("[2]8+K", False, True), "close,charge_down:50,gauge:3")
+        self.assertEqual(gm.setup_for("", True, False), "close,air:12")
+
+
+if __name__ == "__main__":
+    unittest.main()

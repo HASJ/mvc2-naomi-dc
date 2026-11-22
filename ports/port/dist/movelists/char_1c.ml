@@ -1,0 +1,32 @@
+MVC2ML 1
+CHAR	1c	Mega Man	auto
+ASSIST	alpha	Mega Buster	
+ASSIST	beta	Mega Uppercut	
+ASSIST	gamma	Mega Buster	
+MOVE	NORM	Stand LP	5LP	2	2	9	+0	+0	C	
+MOVE	NORM	Stand MP	5MP	7	3	24	-9	-13	C	
+MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	
+MOVE	NORM	Stand LK	5LK	2	2	10	-1	-1	C	
+MOVE	NORM	Stand MK	5MK	11	2	19	-3	-7	C	
+MOVE	NORM	Stand HK	5HK	9	6	19	Launch	-7	C	Launcher
+MOVE	NORM	Crouch LP	2LP	2	2	9	+0	+0	C	
+MOVE	NORM	Crouch MP	2MP	6	3	24	-9	-13	C	
+MOVE	NORM	Crouch HP	2HP	-	-	-	-	-	-	
+MOVE	NORM	Crouch LK	2LK	5	2	14	-5	-5	C	Low
+MOVE	NORM	Crouch MK	2MK	7	8	12	-2	-6	C	Low
+MOVE	NORM	Crouch HK	2HK	10	16	20	KD	-18	C	Low
+MOVE	NORM	Jump LP	j.LP	2	16	6	-	-	C	Overhead
+MOVE	NORM	Jump MP	j.MP	5	13	9	-	-	C	Overhead
+MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
+MOVE	NORM	Jump LK	j.LK	3	16	8	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	5	13	8	-	-	C	Overhead
+MOVE	NORM	Jump HK	j.HK	7	11	10	-	-	C	Overhead,AirFin
+MOVE	SPEC	charged Mega Buster	HP	1	-	150	-127	-133	C	Projectile
+MOVE	SPEC	Mega Uppercut (LP)	623+LP	-	-	-	-	-	-	
+MOVE	SPEC	Mega Uppercut (HP)	623+HP	-	-	-	-	-	-	
+MOVE	SPEC	Weapon Activation	236+P	1	-	258	-241	-241	C	Projectile
+MOVE	SPEC	Summon power-up	236+K	-	-	-	-	-	-	
+MOVE	HYPER	Rush Drill	236+KK	-	-	-	-	-	-	
+MOVE	HYPER	Beat Plane	214+KK	1	-	-	-	-	C	Projectile
+MOVE	HYPER	Hyper Mega Man	236+PP	1	-	167	KD	-150	C	Projectile
+NOTE	Beat Plane: start-up or recovery depends on a held button or a code timer

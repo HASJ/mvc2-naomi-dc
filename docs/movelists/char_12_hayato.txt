@@ -1,0 +1,55 @@
+Hayato (0x12) — Automatic Page
+==============================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Shiden
+  Beta   Guren
+  Gamma  Shiden
+
+Normals
+-------
+  Move      | Input | St | Act   | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 8  | 3     | 12  | -4     | -4  | [C] |
+  Stand MP  | 5MP   | 8  | 4     | 38  | -24    | -28 | [C] |
+  Stand HP  | 5HP   | 14 | 3     | 22  | -1     | -7  | [C] |
+  Stand LK  | 5LK   | 5  | 2     | 18  | -9     | -9  | [C] |
+  Stand MK  | 5MK   | 7  | 2     | 20  | -4     | -8  | [C] |
+  Stand HK  | 5HK   | 13 | 22(5) | 36  | -13    | -19 | [C] |
+  Crouch LP | 2LP   | 8  | 3     | 16  | -8     | -8  | [C] |
+  Crouch MP | 2MP   | 9  | 3     | 47  | -32    | -36 | [C] |
+  Crouch HP | 2HP   | 11 | 4     | 28  | Launch | -14 | [C] | Launcher
+  Crouch LK | 2LK   | 5  | 6     | 4   | +1     | +1  | [C] | Low
+  Crouch MK | 2MK   | 6  | 4     | 16  | -2     | -6  | [C] | Low
+  Crouch HK | 2HK   | 14 | 4     | 37  | KD     | -23 | [C] | Low
+  Jump LP   | j.LP  | 6  | 10    | 8   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 10 | 4     | 14  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 14 | 6     | 12  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 5  | 10    | 6   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 6  | 8     | 11  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 9  | 4     | 14  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move        | Input  | St | Act   | Rec | Hit    | Blk | Src | Properties
+  ------------+--------+----+-------+-----+--------+-----+-----+-----------
+  Shiden (LP) | 236+LP | 8  | 25(6) | 32  | -11    | -17 | [C] |
+  Shiden (HP) | 236+HP | 11 | 25(6) | 32  | -11    | -17 | [C] |
+  Guren (LP)  | 623+LP | 13 | 6     | 27  | Launch | -15 | [C] |
+  Guren (HP)  | 623+HP | 16 | 6     | 33  | Launch | -21 | [C] |
+
+Hypers
+------
+  Move         | Input  | St | Act    | Rec | Hit  | Blk | Src | Properties
+  -------------+--------+----+--------+-----+------+-----+-----+-----------
+  Engetsu      | 236+KK | 62 | 5(3)   | 113 | KD   | -97 | [C] |
+  Rasetsu Zan  | 236+PP | 74 | 85(22) | 41  | -19  | -25 | [C] |
+  Plasma Field | 214+KK | 11 | -      | 83  | Wall | -66 | [C] | Projectile
+  Black Hayato | 4+HK   | 22 | 1      | 1   | +22  | +16 | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -1,0 +1,60 @@
+Magneto (0x2c) — Automatic Page
+===============================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  EM Disruptor
+  Beta   Hyper Grav
+  Gamma  Crouching HP
+
+Normals
+-------
+  Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+--------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 3  | 3      | 9   | -1     | -1  | [C] |
+  Stand MP  | 5MP   | 11 | 11     | 11  | Launch | -8  | [C] | Launcher
+  Stand HP  | 5HP   | 6  | 7      | 24  | Launch | -13 | [C] | Wall Bounce
+  Stand LK  | 5LK   | 7  | 6      | 10  | -5     | -5  | [C] |
+  Stand MK  | 5MK   | 7  | 7      | 19  | -8     | -12 | [C] |
+  Stand HK  | 5HK   | 7  | 20(18) | 16  | Launch | -10 | [C] |
+  Crouch LP | 2LP   | 4  | 3      | 11  | -3     | -3  | [C] |
+  Crouch MP | 2MP   | -  | -      | -   | -      | -   | [-] |
+  Crouch HP | 2HP   | 7  | 8      | 25  | Launch | -15 | [C] | Launcher
+  Crouch LK | 2LK   | 2  | 4      | 9   | -2     | -2  | [C] | Low
+  Crouch MK | 2MK   | 3  | 8      | 21  | -11    | -15 | [C] | Low
+  Crouch HK | 2HK   | 7  | 12     | -   | KD     | -   | [C] | Low
+  Jump LP   | j.LP  | 3  | 8      | 12  | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 5  | 6      | 12  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 9  | 13     | 8   | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 3  | 10     | 11  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 3  | 8      | 23  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 7  | 6      | 15  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                                                  | Input     | St | Act | Rec | Hit | Blk | Src | Properties
+  ------------------------------------------------------+-----------+----+-----+-----+-----+-----+-----+-----------
+  EM Disruptor (LP)                                     | 41236+LP  | -  | -   | -   | -   | -   | [-] |
+  EM Disruptor (HP)                                     | 41236+HP  | -  | -   | -   | -   | -   | [-] |
+  Hyper Grav                                            | 63214+K   | 1  | -   | 65  | -55 | -48 | [C] | Projectile
+  Flight                                                | 214+K     | -  | -   | -   | -   | -   | [-] |
+  Magnetic Blast                                        | air 896+P | 1  | -   | 54  | -   | -   | [C] | Projectile
+  Magnetic Forcefield: catches the one who hits it (LK) | 41236+LK  | -  | -   | -   | -   | -   | [-] |
+  Magnetic Forcefield: catches the one who hits it (HK) | 41236+HK  | -  | -   | -   | -   | -   | [-] |
+
+Hypers
+------
+  Move               | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Magnetic Shockwave | 236+PP | 1  | -   | 71  | KD  | -54 | [C] | Projectile
+  Magnetic Tempest   | 236+KK | 11 | -   | 63  | KD  | -46 | [C] | Projectile
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Crouch HK: recovery continues in a later state, so it is not listed

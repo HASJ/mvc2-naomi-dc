@@ -1,0 +1,69 @@
+Spider-Man (0x0c) — Automatic Page
+==================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Web Ball
+  Beta   Web Swing
+  Gamma  Spider Sting
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 3  | 2   | 11  | -2     | -2  | [C] |
+  Stand MP  | 5MP   | 5  | 3   | 30  | Launch | -19 | [C] | Launcher
+  Stand HP  | 5HP   | 9  | 4   | 33  | Launch | -19 | [C] |
+  Stand LK  | 5LK   | 4  | 3   | 17  | -9     | -9  | [C] |
+  Stand MK  | 5MK   | 7  | 6   | 9   | +3     | -1  | [C] |
+  Stand HK  | 5HK   | 8  | 9   | 20  | -5     | -11 | [C] |
+  Crouch LP | 2LP   | 3  | 3   | 10  | -2     | -2  | [C] |
+  Crouch MP | 2MP   | 6  | 2   | 17  | -1     | -5  | [C] |
+  Crouch HP | 2HP   | 9  | 4   | 25  | -5     | -11 | [C] |
+  Crouch LK | 2LK   | 5  | 2   | 10  | -1     | -1  | [C] | Low
+  Crouch MK | 2MK   | 6  | 2   | 25  | Launch | -13 | [C] |
+  Crouch HK | 2HK   | 10 | 4   | 35  | KD     | -21 | [C] | Low
+  Jump LP   | j.LP  | 3  | 10  | 9   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 5  | 10  | 24  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 8  | 5   | 25  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 3  | 8   | 11  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 5  | 6   | 21  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 8  | 6   | 35  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move              | Input    | St  | Act | Rec | Hit | Blk | Src | Properties
+  ------------------+----------+-----+-----+-----+-----+-----+-----+-----------
+  Spider Sting (LP) | 623+LP   | 5   | 25  | -   | KD  | -   | [C] |
+  Spider Sting (HP) | 623+HP   | 8   | 25  | -   | KD  | -   | [C] |
+  Web Ball (LP)     | 236+LP   | 1   | -   | 37  | -27 | -20 | [C] | Projectile
+  Web Ball (HP)     | 236+HP   | 1   | -   | 65  | -55 | -48 | [C] | Projectile
+  Web Swing (LK)    | 214+LK   | 11  | 10  | -   | KD  | -   | [C] |
+  Web Swing (HK)    | 214+HK   | 15  | 10  | -   | KD  | -   | [C] |
+  Web Throw (LP)    | 63214+LP | 191 | 43  | -   | -   | -   | [C] |
+  Web Throw (HP)    | 63214+HP | 186 | 43  | -   | -   | -   | [C] |
+
+Hypers
+------
+  Move               | Input  | St | Act    | Rec | Hit | Blk | Src | Properties
+  -------------------+--------+----+--------+-----+-----+-----+-----+-----------
+  Maximum Spider     | 236+PP | 1  | 8      | -   | KD  | -   | [C] |
+  Crawler Assault    | 236+KK | 1  | 93(72) | -   | -   | -   | [C] |
+  Ultimate Web Throw | 214+PP | 1  | 35     | 21  | -38 | -38 | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Spider Sting (LP): recovery continues in a later state, so it is not listed
+  * Spider Sting (HP): recovery continues in a later state, so it is not listed
+  * Web Swing (LK): recovery continues in a later state, so it is not listed
+  * Web Swing (HK): recovery continues in a later state, so it is not listed
+  * Web Throw (LP): recovery continues in a later state, so it is not listed
+  * Web Throw (HP): recovery continues in a later state, so it is not listed
+  * Maximum Spider: recovery continues in a later state, so it is not listed
+  * Crawler Assault: recovery continues in a later state, so it is not listed

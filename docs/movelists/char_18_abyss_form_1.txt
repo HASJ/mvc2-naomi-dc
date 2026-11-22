@@ -1,0 +1,57 @@
+Abyss (Form 1) (0x18) — Automatic Page
+======================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Dark Fist
+  Beta   Dark Fist
+  Gamma  Dark Fist
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------+-------+----+-----+-----+-----+-----+-----+----------------------
+  Stand LP  | 5LP   | -  | -   | -   | -   | -   | [-] |
+  Stand MP  | 5MP   | -  | -   | -   | -   | -   | [-] |
+  Stand HP  | 5HP   | -  | -   | -   | -   | -   | [-] |
+  Stand LK  | 5LK   | -  | -   | -   | -   | -   | [-] |
+  Stand MK  | 5MK   | -  | -   | -   | -   | -   | [-] |
+  Stand HK  | 5HK   | -  | -   | -   | -   | -   | [-] |
+  Crouch LP | 2LP   | -  | -   | -   | -   | -   | [-] |
+  Crouch MP | 2MP   | -  | -   | -   | -   | -   | [-] |
+  Crouch HP | 2HP   | -  | -   | -   | -   | -   | [-] | Launcher
+  Crouch LK | 2LK   | -  | -   | -   | -   | -   | [-] | Low
+  Crouch MK | 2MK   | -  | -   | -   | -   | -   | [-] |
+  Crouch HK | 2HK   | -  | -   | -   | -   | -   | [-] | Low,Soft KD
+  Jump LP   | j.LP  | -  | -   | -   | -   | -   | [-] | Overhead
+  Jump MP   | j.MP  | -  | -   | -   | -   | -   | [-] | Overhead
+  Jump HP   | j.HP  | -  | -   | -   | -   | -   | [-] | Overhead,Air Finisher
+  Jump LK   | j.LK  | -  | -   | -   | -   | -   | [-] | Overhead
+  Jump MK   | j.MK  | -  | -   | -   | -   | -   | [-] | Overhead
+  Jump HK   | j.HK  | -  | -   | -   | -   | -   | [-] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                    | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  ------------------------+-------+----+-----+-----+-----+-----+-----+-----------
+  a dark fist thrown out  | 236+P | 95 | 17  | 34  | KD  | -33 | [C] |
+  three homing dark balls | 214+K | -  | -   | -   | -   | -   | [-] |
+  a long sweeping blow    | 214+P | 26 | 13  | 34  | KD  | -29 | [C] |
+  a charging rush         | 236+K | 41 | 6   | -   | -   | -   | [C] |
+
+Hypers
+------
+  Move                               | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  -----------------------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  dark bolts dropped on the opponent | 236+PP | -  | -   | -   | -   | -   | [-] |
+  a row of dark pillars              | 236+KK | -  | -   | -   | -   | -   | [-] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * a charging rush: recovery continues in a later state, so it is not listed

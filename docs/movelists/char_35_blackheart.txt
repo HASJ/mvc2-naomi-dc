@@ -1,0 +1,60 @@
+Blackheart (0x35) — Automatic Page
+==================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Dark Thunder
+  Beta   Inferno
+  Gamma  Launcher
+
+Normals
+-------
+  Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+--------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 6  | 4      | 4   | +3     | +3  | [C] |
+  Stand MP  | 5MP   | 13 | 6      | 28  | Launch | -20 | [C] | Launcher
+  Stand HP  | 5HP   | 17 | 2      | 38  | Launch | -22 | [C] |
+  Stand LK  | 5LK   | 6  | 2      | 6   | +3     | +3  | [C] |
+  Stand MK  | 5MK   | 10 | 8      | 12  | -2     | -6  | [C] |
+  Stand HK  | 5HK   | 11 | 14     | 44  | -34    | -40 | [C] |
+  Crouch LP | 2LP   | 3  | 3      | 6   | +2     | +2  | [C] |
+  Crouch MP | 2MP   | -  | -      | -   | -      | -   | [-] |
+  Crouch HP | 2HP   | 13 | 26(14) | 23  | -7     | -13 | [C] |
+  Crouch LK | 2LK   | 5  | 3      | 8   | +0     | +0  | [C] | Low
+  Crouch MK | 2MK   | 8  | 12     | 7   | -1     | -5  | [C] |
+  Crouch HK | 2HK   | -  | -      | -   | -      | -   | [-] |
+  Jump LP   | j.LP  | 3  | 10     | 3   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | -  | -      | -   | -      | -   | [-] |
+  Jump HP   | j.HP  | -  | -      | -   | -      | -   | [-] |
+  Jump LK   | j.LK  | 5  | 10     | 10  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 8  | 8      | 6   | -      | -   | [C] | Overhead,Air Finisher
+  Jump HK   | j.HK  | -  | -      | -   | -      | -   | [-] |
+
+Specials
+--------
+  Move              | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Dark Thunder (LP) | 41236+LP | 1  | 54  | -   | -   | -   | [C] |
+  Dark Thunder (HP) | 41236+HP | 1  | 54  | -   | -   | -   | [C] |
+  Inferno           | 63214+P  | 1  | 90  | -   | -   | -   | [C] |
+
+Hypers
+------
+  Move              | Input  | St  | Act | Rec | Hit  | Blk  | Src | Properties
+  ------------------+--------+-----+-----+-----+------+------+-----+-----------
+  Heart of Darkness | 236+PP | 1   | -   | 130 | -120 | -120 | [C] | Projectile
+  Armageddon        | 236+KK | 119 | 8   | -   | -    | -    | [C] |
+  Judgement Day     | 214+PP | 1   | -   | 71  | KD   | -54  | [C] | Projectile
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Armageddon: recovery continues in a later state, so it is not listed
+  * Dark Thunder (LP): recovery continues in a later state, so it is not listed
+  * Dark Thunder (HP): recovery continues in a later state, so it is not listed
+  * Inferno: recovery continues in a later state, so it is not listed

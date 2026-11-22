@@ -95,6 +95,7 @@ from .constants import (
     BACK_SPD_TBL,
     compute_move_physics,
 )
+from .frame_data import compute_sequence_timing
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
 from .pl_dat import PlDatArchive, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
 from .tooltip import FIELD_TOOLTIPS, attach_tooltip
@@ -1601,26 +1602,9 @@ class MoveEditorApp:
         if not frs:
             self.var_timing_summary.set("No frames")
             return
-        total = 0
-        startup: Optional[int] = None
-        active = 0
-        recovery = 0
-        seen_active = False
-        cur_tick = 1
-        for i, fr in enumerate(frs):
-            dur = self._frame_dur(fr)
-            fb = self._get_frame_box(fr.box)
-            has_hitbox = bool((fb.atck_box & BOX_MASK) or (fb.atck_box2 & BOX_MASK) or (fr.atck & ATK))
-            is_ate = bool(fr.atck & ATE)
-            if has_hitbox and not is_ate:
-                if startup is None:
-                    startup = cur_tick
-                seen_active = True
-                active += dur
-            elif seen_active or is_ate:
-                recovery += dur
-            total += dur
-            cur_tick += dur
+        boxes = self.char_data.frame_boxes if self.char_data else []
+        t = compute_sequence_timing(frs, boxes, count_atk_flag=True)
+        startup, active, recovery, total = t.startup, t.active_hits, t.recovery_legacy, t.total
         if startup is not None:
             self.var_timing_summary.set(
                 f"Startup: {startup}F | Active: {active}F | Recovery: {recovery}F | Total: {total}F"

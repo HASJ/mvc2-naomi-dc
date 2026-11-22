@@ -1,0 +1,59 @@
+Mega Man (0x1c) — Automatic Page
+================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Mega Buster
+  Beta   Mega Uppercut
+  Gamma  Mega Buster
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 2  | 2   | 9   | +0     | +0  | [C] |
+  Stand MP  | 5MP   | 7  | 3   | 24  | -9     | -13 | [C] |
+  Stand HP  | 5HP   | -  | -   | -   | -      | -   | [-] |
+  Stand LK  | 5LK   | 2  | 2   | 10  | -1     | -1  | [C] |
+  Stand MK  | 5MK   | 11 | 2   | 19  | -3     | -7  | [C] |
+  Stand HK  | 5HK   | 9  | 6   | 19  | Launch | -7  | [C] | Launcher
+  Crouch LP | 2LP   | 2  | 2   | 9   | +0     | +0  | [C] |
+  Crouch MP | 2MP   | 6  | 3   | 24  | -9     | -13 | [C] |
+  Crouch HP | 2HP   | -  | -   | -   | -      | -   | [-] |
+  Crouch LK | 2LK   | 5  | 2   | 14  | -5     | -5  | [C] | Low
+  Crouch MK | 2MK   | 7  | 8   | 12  | -2     | -6  | [C] | Low
+  Crouch HK | 2HK   | 10 | 16  | 20  | KD     | -18 | [C] | Low
+  Jump LP   | j.LP  | 2  | 16  | 6   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 5  | 13  | 9   | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | -  | -   | -   | -      | -   | [-] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 3  | 16  | 8   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 5  | 13  | 8   | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 7  | 11  | 10  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                | Input  | St | Act | Rec | Hit  | Blk  | Src | Properties
+  --------------------+--------+----+-----+-----+------+------+-----+-----------
+  charged Mega Buster | HP     | 1  | -   | 150 | -127 | -133 | [C] | Projectile
+  Mega Uppercut (LP)  | 623+LP | -  | -   | -   | -    | -    | [-] |
+  Mega Uppercut (HP)  | 623+HP | -  | -   | -   | -    | -    | [-] |
+  Weapon Activation   | 236+P  | 1  | -   | 258 | -241 | -241 | [C] | Projectile
+  Summon power-up     | 236+K  | -  | -   | -   | -    | -    | [-] |
+
+Hypers
+------
+  Move           | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
+  ---------------+--------+----+-----+-----+-----+------+-----+-----------
+  Rush Drill     | 236+KK | -  | -   | -   | -   | -    | [-] |
+  Beat Plane     | 214+KK | 1  | -   | -   | -   | -    | [C] | Projectile
+  Hyper Mega Man | 236+PP | 1  | -   | 167 | KD  | -150 | [C] | Projectile
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Beat Plane: start-up or recovery depends on a held button or a code timer

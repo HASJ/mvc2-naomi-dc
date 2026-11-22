@@ -1,0 +1,52 @@
+Omega Red (0x30) — Automatic Page
+=================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Carbonadium Coil
+  Beta   Omega Strike
+  Gamma  Burrowing Coil
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 4  | 3   | 11  | -3     | -3  | [C] |
+  Stand MP  | 5MP   | 9  | 6   | 16  | Launch | -8  | [C] | Launcher
+  Stand HP  | 5HP   | 13 | 4   | 34  | -14    | -20 | [C] |
+  Stand LK  | 5LK   | 5  | 4   | 4   | +3     | +3  | [C] |
+  Stand MK  | 5MK   | 7  | 5   | 18  | -5     | -9  | [C] |
+  Stand HK  | 5HK   | 15 | 2   | 26  | -4     | -10 | [C] |
+  Crouch LP | 2LP   | 4  | 3   | 5   | +3     | +3  | [C] |
+  Crouch MP | 2MP   | 8  | 4   | 21  | -7     | -11 | [C] |
+  Crouch HP | 2HP   | 14 | 36  | 3   | -15    | -21 | [C] |
+  Crouch LK | 2LK   | 4  | 3   | 3   | +5     | +5  | [C] | Low
+  Crouch MK | 2MK   | 7  | 3   | 12  | +3     | -1  | [C] | Low
+  Crouch HK | 2HK   | -  | -   | -   | -      | -   | [-] |
+  Jump LP   | j.LP  | 4  | 6   | 9   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 9  | 8   | 8   | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 15 | 13  | 30  | -      | -   | [C] | Overhead
+  Jump LK   | j.LK  | 5  | 4   | 6   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 5  | 6   | 4   | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 13 | 12  | 16  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                     | Input     | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------------------+-----------+----+-----+-----+-----+-----+-----+-----------
+  Carbonadium Coil         | 236+P     | -  | -   | -   | -   | -   | [-] |
+  Kuuchuu Carbonadium Coil | air 236+K | -  | -   | -   | -   | -   | [-] |
+  Omega Strike             | 236+K     | -  | -   | -   | -   | -   | [-] |
+
+Hypers
+------
+  Move                       | Input      | St | Act | Rec | Hit | Blk  | Src | Properties
+  ---------------------------+------------+----+-----+-----+-----+------+-----+-----------
+  Omega Destroyer            | 214+PP     | 1  | 6   | 155 | KD  | -143 | [C] |
+  Omega Destroyer in the air | air 214+PP | 1  | 19  | 12  | DM6 | -    | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -1,0 +1,69 @@
+Dan (0x23) — Automatic Page
+===========================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Gadouken
+  Beta   Kouryuuken
+  Gamma  Premium Sign
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 4  | 4   | 3   | +4     | +4  | [C] |
+  Stand MP  | 5MP   | 5  | 6   | 12  | +0     | -4  | [C] |
+  Stand HP  | 5HP   | 13 | 12  | 8   | +4     | -2  | [C] |
+  Stand LK  | 5LK   | 5  | 4   | 8   | -1     | -1  | [C] |
+  Stand MK  | 5MK   | 7  | 10  | 12  | -4     | -8  | [C] |
+  Stand HK  | 5HK   | 16 | 4   | 12  | +8     | +2  | [C] |
+  Crouch LP | 2LP   | 4  | 4   | 4   | +3     | +3  | [C] |
+  Crouch MP | 2MP   | 5  | 4   | 16  | -2     | -6  | [C] |
+  Crouch HP | 2HP   | 5  | 12  | 12  | Launch | -6  | [C] | Launcher
+  Crouch LK | 2LK   | 7  | 6   | 8   | -3     | -3  | [C] | Low
+  Crouch MK | 2MK   | 7  | 6   | 8   | +4     | +0  | [C] | Low
+  Crouch HK | 2HK   | 7  | 6   | 26  | KD     | -14 | [C] | Low
+  Jump LP   | j.LP  | 6  | 10  | 10  | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 6  | 8   | 2   | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 15 | 6   | 4   | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 10 | 7   | 9   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 9  | 10  | 4   | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 9  | 8   | 10  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                        | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------------------------+------------+----+-----+-----+--------+-----+-----+-----------
+  Gadouken (LP)               | 236+LP     | 1  | -   | 45  | Launch | -28 | [C] | Projectile
+  Gadouken (HP)               | 236+HP     | 1  | -   | 45  | Launch | -28 | [C] | Projectile
+  Kouryuuken (LP)             | 623+LP     | -  | -   | -   | -      | -   | [-] |
+  Kouryuuken (HP)             | 623+HP     | -  | -   | -   | -      | -   | [-] |
+  Dankuukyaku (LK)            | 214+LK     | -  | -   | -   | -      | -   | [-] |
+  Dankuukyaku (HK)            | 214+HK     | -  | -   | -   | -      | -   | [-] |
+  Zenten Chouhatsu            | 236        | -  | -   | -   | -      | -   | [-] |
+  Kouten Chouhatsu            | 214        | -  | -   | -   | -      | -   | [-] |
+  Dankuukyaku in the air (LK) | air 214+LK | -  | -   | -   | -      | -   | [-] |
+  Dankuukyaku in the air (HK) | air 214+HK | -  | -   | -   | -      | -   | [-] |
+  Premium Sign (LK)           | 236+LK     | 16 | 32  | 66  | -87    | -80 | [C] |
+  Premium Sign (HK)           | 236+HK     | 16 | 32  | 66  | -87    | -80 | [C] |
+
+Hypers
+------
+  Move                        | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------------------------+------------+----+--------+-----+--------+-----+-----+-----------
+  Shinkuu Gadouken            | 236+PP     | 1  | -      | 73  | Launch | -56 | [C] | Projectile
+  Kouryuu Rekka               | 236+KK     | 7  | 45(32) | 24  | -35    | -28 | [C] |
+  Hisshou Buraiken            | 214+KK     | 1  | 80(53) | 3   | DM5    | +13 | [C] |
+  Chouhatsu Densetsu          | 236236     | -  | -      | -   | -      | -   | [-] |
+  Hisshou Buraiken in the air | air 214+KK | 11 | 18(12) | 2   | -      | -   | [C] | Overhead
+  Otoko Michi                 | 4+LP       | 9  | 48     | -   | HKD    | -   | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Otoko Michi: recovery continues in a later state, so it is not listed

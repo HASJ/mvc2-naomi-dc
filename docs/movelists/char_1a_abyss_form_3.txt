@@ -1,0 +1,61 @@
+Abyss (Form 3) (0x1a) — Automatic Page
+======================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  (none)
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------+-------+----+-----+-----+-----+-----+-----+-----------
+  Stand LP  | 5LP   | -  | -   | -   | -   | -   | [-] |
+  Stand MP  | 5MP   | -  | -   | -   | -   | -   | [-] |
+  Stand HP  | 5HP   | -  | -   | -   | -   | -   | [-] |
+  Stand LK  | 5LK   | -  | -   | -   | -   | -   | [-] |
+  Stand MK  | 5MK   | -  | -   | -   | -   | -   | [-] |
+  Stand HK  | 5HK   | -  | -   | -   | -   | -   | [-] |
+  Crouch LP | 2LP   | -  | -   | -   | -   | -   | [-] |
+  Crouch MP | 2MP   | -  | -   | -   | -   | -   | [-] |
+  Crouch HP | 2HP   | -  | -   | -   | -   | -   | [-] |
+  Crouch LK | 2LK   | -  | -   | -   | -   | -   | [-] |
+  Crouch MK | 2MK   | -  | -   | -   | -   | -   | [-] |
+  Crouch HK | 2HK   | -  | -   | -   | -   | -   | [-] |
+  Jump LP   | j.LP  | -  | -   | -   | -   | -   | [-] |
+  Jump MP   | j.MP  | -  | -   | -   | -   | -   | [-] |
+  Jump HP   | j.HP  | -  | -   | -   | -   | -   | [-] |
+  Jump LK   | j.LK  | -  | -   | -   | -   | -   | [-] |
+  Jump MK   | j.MK  | -  | -   | -   | -   | -   | [-] |
+  Jump HK   | j.HK  | -  | -   | -   | -   | -   | [-] |
+
+Specials
+--------
+  Move                                   | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
+  ---------------------------------------+--------+----+-----+-----+--------+------+-----+-----------
+  a leap that comes down on the opponent | 236+HP | 27 | 70  | -   | Launch | -    | [C] |
+  jumps at the opponent, firing          | 236+LK | 1  | -   | 730 | KD     | -713 | [C] | Projectile
+  a shot along the floor                 | 236+HK | 21 | 5   | 29  | Launch | -16  | [C] |
+  shots sprayed out at random            | 214+LP | 1  | -   | 665 | KD     | -648 | [C] | Projectile
+  a lasting blast in front of him        | 214+HP | 3  | -   | 658 | Launch | -641 | [C] | Projectile
+  sinks and comes up before the opponent | 214+HK | -  | -   | -   | -      | -    | [-] |
+  sinks and comes up before the opponent | 632+LP | -  | -   | -   | -      | -    | [-] |
+  grabs, leaps and drops on the opponent | 632+HP | 26 | 24  | 12  | KD     | -18  | [C] |
+  sinks away for a time                  | 632+LK | -  | -   | -   | -      | -    | [-] |
+  fades away                             | 632+HK | -  | -   | -   | -      | -    | [-] |
+  hides in dark flames                   | 623+LP | -  | -   | -   | -      | -    | [-] |
+
+Hypers
+------
+  Move             | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
+  -----------------+--------+----+-----+-----+-----+------+-----+-----------
+  a storm of shots | 236+LP | 1  | -   | 677 | KD  | -660 | [C] | Projectile
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * a leap that comes down on the opponent: start-up or recovery depends on a held button or a code timer

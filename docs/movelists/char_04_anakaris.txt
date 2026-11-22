@@ -1,0 +1,64 @@
+Anakaris (0x04) — Automatic Page
+================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Cobra Blow
+  Beta   Mummy Drop
+  Gamma  Coffin Dance
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 1  | 7   | 14  | -10    | -10 | [C] |
+  Stand MP  | 5MP   | 1  | 10  | 16  | -8     | -12 | [C] |
+  Stand HP  | 5HP   | 1  | 12  | 23  | -11    | -17 | [C] |
+  Stand LK  | 5LK   | 1  | 6   | 8   | -3     | -3  | [C] |
+  Stand MK  | 5MK   | 1  | 12  | 20  | -14    | -18 | [C] |
+  Stand HK  | 5HK   | 1  | 13  | 43  | -32    | -38 | [C] |
+  Crouch LP | 2LP   | 1  | 7   | 12  | -8     | -8  | [C] |
+  Crouch MP | 2MP   | 1  | 14  | 23  | -19    | -23 | [C] |
+  Crouch HP | 2HP   | 1  | 10  | 36  | Launch | -28 | [C] | Launcher
+  Crouch LK | 2LK   | 1  | 6   | 12  | -7     | -7  | [C] | Low
+  Crouch MK | 2MK   | 1  | 13  | 17  | -12    | -16 | [C] | Low
+  Crouch HK | 2HK   | 1  | 12  | 29  | KD     | -23 | [C] | Low
+  Jump LP   | j.LP  | 1  | 21  | 9   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 1  | 10  | 28  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 1  | 12  | 27  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 1  | 37  | 12  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 1  | 37  | 12  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 1  | 37  | 12  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                 | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ---------------------+------------+----+--------+-----+--------+-----+-----+-----------
+  Coffin Dance         | 22+any     | 1  | 35     | 36  | -47    | -53 | [C] |
+  Royal Judgement (LK) | air 236+LK | 1  | 28     | 31  | DM20   | -   | [C] |
+  Royal Judgement (HK) | air 236+HK | 1  | 28     | 63  | DM20   | -   | [C] |
+  Cobra Blow (LP)      | 46+LP      | 1  | 26     | 14  | Launch | -22 | [C] |
+  Cobra Blow (HP)      | 46+HP      | 1  | 35(29) | 27  | Launch | -23 | [C] |
+  Mummy Drop (LP)      | 236+LP     | -  | -      | -   | -      | -   | [-] |
+  Mummy Drop (HP)      | 236+HP     | -  | -      | -   | -      | -   | [-] |
+
+Hypers
+------
+  Move                | Input | St | Act | Rec | Hit  | Blk  | Src | Properties
+  --------------------+-------+----+-----+-----+------+------+-----+-----------
+  Pharaoh Magic       | 2+HP  | 1  | 12  | -   | DM19 | -    | [C] |
+  Pharaoh Cobra Throw | 46+PP | 1  | 171 | 8   | -155 | -161 | [C] |
+  Pharaoh Illusion    | 6+HP  | 1  | 23  | -   | Wall | -    | [C] |
+  Coffin Fall         | 22+PP | 1  | 35  | -   | -    | -    | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Pharaoh Magic: recovery continues in a later state, so it is not listed
+  * Pharaoh Illusion: recovery continues in a later state, so it is not listed
+  * Coffin Fall: recovery continues in a later state, so it is not listed

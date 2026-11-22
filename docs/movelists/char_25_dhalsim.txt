@@ -1,0 +1,61 @@
+Dhalsim (0x25) — Automatic Page
+===============================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Yoga Fire
+  Beta   Yoga Flame
+  Gamma  Yoga Blast
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 5  | 2   | 4   | +5     | +5  | [C] |
+  Stand MP  | 5MP   | 5  | 6   | 8   | Launch | +0  | [C] | Launcher
+  Stand HP  | 5HP   | 7  | 6   | 20  | -2     | -8  | [C] |
+  Stand LK  | 5LK   | 5  | 2   | 6   | +3     | +3  | [C] |
+  Stand MK  | 5MK   | 9  | 4   | 12  | +2     | -2  | [C] |
+  Stand HK  | 5HK   | 7  | 6   | 20  | Launch | -8  | [C] |
+  Crouch LP | 2LP   | 1  | 4   | 4   | +3     | +3  | [C] |
+  Crouch MP | 2MP   | 5  | 4   | 8   | +6     | +2  | [C] |
+  Crouch HP | 2HP   | 1  | 12  | 18  | -6     | -12 | [C] |
+  Crouch LK | 2LK   | 5  | 2   | 6   | +3     | +3  | [C] | Low
+  Crouch MK | 2MK   | 9  | 4   | 12  | +2     | -2  | [C] | Low
+  Crouch HK | 2HK   | 13 | 6   | 18  | KD     | -6  | [C] | Low
+  Jump LP   | j.LP  | 9  | 4   | 8   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 9  | 4   | 8   | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 13 | 4   | 8   | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 4  | 2   | 4   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 7  | 4   | 8   | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 9  | 4   | 8   | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move            | Input    | St | Act    | Rec | Hit | Blk | Src | Properties
+  ----------------+----------+----+--------+-----+-----+-----+-----+------------------------
+  Yoga Fire       | 236+P    | 1  | -      | 55  | -45 | -38 | [C] | Air Finisher,Projectile
+  Yoga Flame (LP) | 63214+LP | 1  | 25     | 10  | KD  | -17 | [C] |
+  Yoga Flame (HP) | 63214+HP | 1  | 31     | 14  | KD  | -27 | [C] |
+  Yoga Blast (LK) | 63214+LK | 1  | 15     | 6   | KD  | -3  | [C] |
+  Yoga Blast (HK) | 63214+HK | 1  | 29(24) | -   | KD  | -   | [C] |
+  Yoga Teleport   | 623+P    | -  | -      | -   | -   | -   | [-] |
+  Yoga Float      | 214+K    | -  | -      | -   | -   | -   | [-] |
+
+Hypers
+------
+  Move         | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------+--------+----+-----+-----+-----+-----+-----+-------------
+  Yoga Inferno | 236+PP | 1  | 66  | -   | -   | -   | [C] | Air Finisher
+  Yoga Strike  | 236+KK | -  | -   | -   | -   | -   | [-] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Yoga Blast (HK): recovery continues in a later state, so it is not listed
+  * Yoga Inferno: recovery continues in a later state, so it is not listed

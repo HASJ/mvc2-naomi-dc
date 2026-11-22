@@ -1,0 +1,794 @@
+#!/usr/bin/env python3
+"""Generate the character movelists: runtime `.ml` files, text exports, the measurement job manifest and the
+computed-versus-measured merge report.
+
+    python tools/gen_movelists.py                      # all 59 characters
+    python tools/gen_movelists.py --chars 00,05,1e     # a subset
+    python tools/gen_movelists.py --merge-measured results.txt
+    python tools/gen_movelists.py --check
+
+Frame data is computed from each character's `PLXX_DAT.BIN` (`tools/move_editor/frame_data.py`); moves and their
+versions come from `move_catalog.py`; a curated page adds hand-written rows and properties through the optional
+fields of `tools/move_editor/move_overrides/char_XX.json` (see `docs/movelists/README.md`-style notes in
+`handoff` and the `OVERRIDE FIELDS` section below).
+
+Outputs (under `--out-root`, the repository root by default):
+
+    ports/port/dist/movelists/char_XX.ml     runtime data, one tab-separated record per line
+    docs/movelists/char_XX_<slug>.txt        plain-text page
+    docs/movelists/INDEX.md
+    tools/movelist_measure_jobs.txt          jobs for the in-game measurement harness
+    docs/movelists/mismatches.{md,json}      only with --merge-measured
+
+OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog already reads)::
+
+    "full_page": true, "traits": ["..."],
+    "assists": {"alpha": {"name": "...", "type": "Projectile", "notes": ""}, "beta": {...}, "gamma": {...}},
+    "command_normals": [{"key": "cmd_6mp", "name": "...", "command": "6+MP", "state": "20:0",
+                         "atck_no": "0x12", "properties": ["Overhead"],
+                         "measure": {"input": "6+LP", "distance": "close"}}],
+    "normals_extra": {"2HK": {"properties": ["Sweep"]}},
+    "moves": {"sp_x": {"properties": [...], "versions_display": ["LP", "HP"],
+                        "measure": {"LP": {"input": "236+LP", "distance": "close"}}}}
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+TOOLS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = TOOLS_DIR.parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from move_editor import c_data, frame_data as fd, move_catalog as mc  # noqa: E402
+from move_editor.constants import CHAR_BY_ID  # noqa: E402
+
+ML_MAGIC = "MVC2ML 1"
+JOB_MAGIC = "MVC2MJOB 1"
+RES_MAGIC = "MVC2MRES 1"
+ALL_CHARS = list(range(0x3B))
+SECTIONS = ("NORM", "CMD", "SPEC", "HYPER")
+SECTION_TITLES = {"NORM": "Normals", "CMD": "Command Normals", "SPEC": "Specials", "HYPER": "Hypers"}
+MAX_FIELD = 7  # widest ST/ACT/REC/HIT/BLK value (the C overlay lays its columns out for this)
+
+SHORT_PROPS = {
+    "Ground Bounce": "GB",
+    "Wall Bounce": "WB",
+    "Air Finisher": "AirFin",
+    "Unblockable": "Unblock",
+}
+
+# (anim group, first hit row, input prefix, name prefix, airborne)
+NORMAL_GROUPS = [
+    (7, 0x00, "5", "Stand", False),
+    (8, 0x03, "5", "Stand", False),
+    (9, 0x06, "2", "Crouch", False),
+    (10, 0x09, "2", "Crouch", False),
+    (11, 0x0C, "j.", "Jump", True),
+    (12, 0x0F, "j.", "Jump", True),
+]
+STRENGTHS = {7: "P", 8: "K", 9: "P", 10: "K", 11: "P", 12: "K"}
+LEVELS = ("L", "M", "H")
+
+
+# ---------------------------------------------------------------------------
+# Data model
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Row:
+    sec: str
+    name: str
+    input: str
+    st: str = "-"
+    act: str = "-"
+    rec: str = "-"
+    hit: str = "-"
+    blk: str = "-"
+    src: str = "-"
+    props: List[str] = field(default_factory=list)
+    move_id: str = ""
+    measure_input: str = ""
+    guard: str = "none"
+    setup: str = "close"
+    timers: List[str] = field(default_factory=list)
+    notes: List[str] = field(default_factory=list)
+    computed: Dict[str, str] = field(default_factory=dict)  # st/act/rec/hit/blk as computed, before a merge
+    measured_note: str = ""
+
+    def values(self) -> Dict[str, str]:
+        return {"st": self.st, "act": self.act, "rec": self.rec, "hit": self.hit, "blk": self.blk}
+
+
+@dataclass
+class CharPage:
+    char_id: int
+    name: str
+    full: bool = False
+    assists: List[Tuple[str, str, str]] = field(default_factory=list)  # (slot, name, note)
+    traits: List[str] = field(default_factory=list)
+    rows: List[Row] = field(default_factory=list)
+    notes: List[str] = field(default_factory=list)
+
+    @property
+    def slug(self) -> str:
+        return re.sub(r"[^a-z0-9]+", "_", self.name.lower()).strip("_")
+
+
+def char_name(char_id: int) -> str:
+    return CHAR_BY_ID.get(char_id, (f"Char {char_id:02X}", ""))[0]
+
+
+def clean(text: object) -> str:
+    """No tab or newline inside a field."""
+    return re.sub(r"[\t\r\n]+", " ", str(text)).strip()
+
+
+# ---------------------------------------------------------------------------
+# Frame data of one row
+# ---------------------------------------------------------------------------
+
+
+def _fmt_active(t: fd.TimingResult) -> str:
+    if t.projectile or not t.is_attack:
+        return "-"
+    if t.active_gaps > 0:
+        return f"{t.active}({t.active_hits})"
+    return str(t.active)
+
+
+def _dash(v: object) -> str:
+    return "-" if v is None else str(v)
+
+
+def fill_timing(
+    row: Row,
+    data: fd.PlDatCharData,
+    states: Sequence[Tuple[int, int, bool]],
+    atck_no: Optional[int],
+    airborne: bool,
+    ref_damage: Dict[int, int],
+    bounce_rules: Sequence,
+    extra_props: Sequence[str] = (),
+) -> None:
+    hit = data.hit(atck_no) if atck_no is not None else None
+    timing = fd.compute_move_timing(data, states, has_hit=hit is not None)
+    props: List[str] = []
+    if hit is not None:
+        props = fd.derive_properties(data.char_id, atck_no, hit, bounce_rules)
+    if timing.projectile:
+        props.append("Projectile")
+    for p in extra_props:
+        if p not in props:
+            props.append(p)
+
+    if not timing.is_attack or hit is None:
+        row.src = "-"
+        row.props = props
+        row.computed = row.values()
+        return
+
+    adv = fd.compute_advantage(timing, hit, ref_damage)
+    hold_start = timing.hold_before_active
+    hold_end = timing.hold_after_active or (timing.projectile and timing.has_hold)
+    row.st = "-" if hold_start else str(timing.startup)
+    row.act = "-" if hold_start else _fmt_active(timing)
+    row.rec = "-" if (hold_start or hold_end) else str(timing.recovery)
+    if not (hold_start or hold_end) and timing.recovery == 0:
+        # the animation ends on an active frame: the recovery runs in another state (landing, follow-up)
+        row.rec = "-"
+        row.notes.append(f"{row.name}: recovery continues in a later state, so it is not listed")
+    if airborne:
+        row.hit = adv.reaction or "-"
+        row.blk = "-"
+    elif hold_start or hold_end or row.rec == "-":
+        row.hit = adv.reaction or "-"
+        row.blk = "-"
+    else:
+        row.hit = adv.on_hit
+        row.blk = adv.on_block
+    row.src = "C"
+    if hold_start or hold_end:
+        row.notes.append(f"{row.name}: start-up or recovery depends on a held button or a code timer")
+    # a reaction tag already shows in the HIT column
+    drop = {"KD": "Soft KD", "HKD": "Hard KD"}.get(row.hit)
+    row.props = [p for p in props if p != drop]
+    row.computed = row.values()
+    if "Low" in row.props:
+        row.guard = "crouch"
+    elif "Overhead" in row.props:
+        row.guard = "stand"
+    elif "Unblockable" in row.props:
+        row.guard = "none"
+    else:
+        row.guard = "auto"
+    if timing.chain_note:
+        row.notes.append(f"{row.name}: states {timing.chain_note}")
+
+
+# ---------------------------------------------------------------------------
+# Inputs
+# ---------------------------------------------------------------------------
+
+
+def _is_button(cmd: str) -> bool:
+    return bool(re.search(r"(?:^|\+)(?:[LMH])?[PK]$|any button$", cmd))
+
+
+def input_for(command: str, vkey: str, hyper: bool) -> Tuple[str, str]:
+    """(display input, measurement input) of one version of a move."""
+    cmd = command.strip()
+    if not cmd:
+        return "", ""
+    base = cmd.replace("any button", "any")
+    meas = cmd.replace("any button", "P")
+    if cmd.startswith("air "):
+        meas = meas[4:]
+    prefix = "air " if cmd.startswith("air ") else ""
+    last = meas[-1]
+    if hyper and last in "PK" and not re.search(r"(PP|KK|[LMH][PK])$", meas):
+        meas = meas + last
+    elif vkey in ("LP", "HP", "LK", "HK") and last in "PK" and not re.search(r"[LMH][PK]$", meas):
+        meas = meas[:-1] + vkey
+    elif vkey in ("L", "H") and last in "PK" and not re.search(r"[LMH][PK]$", meas):
+        meas = meas[:-1] + vkey + last
+    elif vkey == "*" and last in "PK" and not re.search(r"[LMH][PK]$", meas):
+        meas = meas[:-1] + ("L" + last if not hyper else last + last)
+    display = base
+    if hyper and not re.search(r"(PP|KK|any)$", display) and display and display[-1] in "PK" and not re.search(r"[LMH][PK]$", display):
+        display = display + display[-1]
+    if vkey != "*" and not hyper and display and display[-1] in "PK" and not re.search(r"[LMH][PK]$", display):
+        display = (display[:-1] + (vkey if len(vkey) == 2 else vkey + display[-1]))
+    return display, prefix + meas
+
+
+def setup_for(command: str, airborne: bool, hyper: bool, distance: str = "close") -> str:
+    toks = [distance]
+    if airborne:
+        toks = [distance, "air:12"]
+    if command.startswith("[4]"):
+        toks.append("charge_back:50")
+    elif command.startswith("[2]"):
+        toks.append("charge_down:50")
+    if hyper:
+        toks.append("gauge:3")
+    return ",".join(toks)
+
+
+# ---------------------------------------------------------------------------
+# Page builder
+# ---------------------------------------------------------------------------
+
+
+def _normalize_key(key: str) -> str:
+    return key.replace(".", "").upper()
+
+
+def build_normals(data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rules: Sequence, over: dict) -> List[Row]:
+    extra = {_normalize_key(k): v for k, v in (over.get("normals_extra") or {}).items()}
+    rows: List[Row] = []
+    for group, first_hit, prefix, label, air in NORMAL_GROUPS:
+        for i, lvl in enumerate(LEVELS):
+            if not data.has_anim(group, i):
+                continue
+            btn = lvl + STRENGTHS[group]
+            inp = f"{prefix}{btn}"
+            row = Row("NORM", f"{label} {btn}", inp, move_id="norm_" + _normalize_key(inp).lower())
+            row.measure_input = inp
+            fill_timing(
+                row,
+                data,
+                [(group, i, False)],
+                first_hit + i,
+                air,
+                ref_damage,
+                bounce_rules,
+                (extra.get(_normalize_key(inp)) or {}).get("properties", []),
+            )
+            row.setup = setup_for("", air, False)
+            if row.src == "-":
+                row.setup = "skip"
+            rows.append(row)
+    return rows
+
+
+def build_command_normals(data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rules: Sequence, over: dict) -> List[Row]:
+    rows: List[Row] = []
+    for cn in over.get("command_normals") or []:
+        try:
+            g, a = (int(x) for x in str(cn["state"]).split(":"))
+        except (KeyError, ValueError):
+            continue
+        atck = int(str(cn["atck_no"]), 0) if cn.get("atck_no") not in (None, "") else None
+        meas = cn.get("measure") or {}
+        key = cn.get("key") or "cmd_" + re.sub(r"\W+", "_", cn.get("command", "")).lower()
+        row = Row("CMD", clean(cn.get("name", key)), clean(cn.get("command", "")), move_id=key)
+        row.measure_input = meas.get("input") or cn.get("command", "")
+        air = str(cn.get("command", "")).startswith("j.")
+        fill_timing(row, data, [(g, a, False)], atck, air, ref_damage, bounce_rules, cn.get("properties", []))
+        row.setup = setup_for(cn.get("command", ""), air, False, meas.get("distance", "close"))
+        if row.src == "-":
+            row.setup = "skip"
+        rows.append(row)
+    return rows
+
+
+def build_moves(
+    data: fd.PlDatCharData, cat: mc.CharCatalog, ref_damage: Dict[int, int], bounce_rules: Sequence, over: dict
+) -> List[Row]:
+    rows: List[Row] = []
+    move_over = over.get("moves") or {}
+    used_ids: Dict[str, int] = {}
+    for m in cat.moves:
+        if m.kind not in ("Special", "Hyper") or not m.command or m.key.startswith("__"):
+            continue
+        hyper = m.kind == "Hyper"
+        mo = move_over.get(m.key) or {}
+        air = m.command.startswith("air ")
+        extra_props = mo.get("properties", [])
+        meas_over = mo.get("measure") or {}
+        timers = [f"{t.func}:{t.line} {t.field_name} {t.values}" for t in m.timers]
+
+        def one(vkey: str) -> Row:
+            display, meas_in = input_for(m.command, vkey, hyper)
+            name = m.name if vkey == "*" else f"{m.name} ({vkey})"
+            row = Row("HYPER" if hyper else "SPEC", clean(name), display)
+            sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey)]
+            fill_timing(row, data, sts, m.primary_hit(vkey), air, ref_damage, bounce_rules, extra_props)
+            ov = meas_over.get(vkey) or meas_over.get("*") or {}
+            row.measure_input = ov.get("input") or meas_in
+            row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
+            row.timers = timers
+            row.measured_note = ""
+            row._sig = (tuple(sts), m.primary_hit(vkey))  # type: ignore[attr-defined]
+            return row
+
+        vkeys = [v.key for v in m.versions] or ["*"]
+        shown = mo.get("versions_display")
+        built = {vk: one(vk) for vk in vkeys}
+        sigs = {(r._sig, tuple(r.values().items())) for r in built.values()}  # type: ignore[attr-defined]
+        if len(sigs) == 1 and not shown and vkeys != ["*"]:
+            # every strength behaves the same: one row
+            first = one("*")
+            first.measure_input = (meas_over.get("*") or meas_over.get(vkeys[0]) or {}).get("input") or built[vkeys[0]].measure_input
+            first.move_id = f"{m.key}:*"
+            chosen = [first]
+        else:
+            chosen = []
+            for vk in vkeys:
+                if shown and vk not in shown:
+                    continue
+                r = built[vk]
+                r.move_id = f"{m.key}:{vk}"
+                chosen.append(r)
+        for r in chosen:
+            n = used_ids.get(r.move_id, 0)
+            used_ids[r.move_id] = n + 1
+            if n:
+                r.move_id += f"#{n + 1}"
+            if r.src == "-":
+                r.setup = "skip"
+                r.guard = "none"
+            rows.append(r)
+    return rows
+
+
+def build_page(
+    root: Path,
+    char_id: int,
+    disc: Optional[Path],
+    ref_damage: Dict[int, int],
+    bounce_rules: Sequence,
+) -> CharPage:
+    data = fd.load_char_binary(root, char_id, disc)
+    cat = mc.build_catalog(root, char_id)
+    over = mc.load_overrides(char_id)
+    page = CharPage(char_id, char_name(char_id), full=bool(over.get("full_page")))
+    page.traits = [clean(t) for t in over.get("traits", [])]
+    auto = fd.parse_assists(root, char_id)
+    ov_assists = over.get("assists") or {}
+    for slot in fd.ASSIST_NAMES:
+        a = ov_assists.get(slot) or {}
+        name = a.get("name") or (auto.get(slot) or ("", ""))[1]
+        if not name:
+            continue
+        note = a.get("type") or a.get("notes") or ""
+        page.assists.append((slot, clean(name), clean(note)))
+    page.rows = (
+        build_normals(data, ref_damage, bounce_rules, over)
+        + build_command_normals(data, ref_damage, bounce_rules, over)
+        + build_moves(data, cat, ref_damage, bounce_rules, over)
+    )
+    for r in page.rows:
+        for n in r.notes:
+            if "depends on" in n or "recovery continues" in n:
+                page.notes.append(n)
+        r.notes = [n for n in r.notes]
+    page.rows.sort(key=lambda r: SECTIONS.index(r.sec))
+    for n in over.get("notes", []):
+        page.notes.append(clean(n))
+    return page
+
+
+# ---------------------------------------------------------------------------
+# Writers
+# ---------------------------------------------------------------------------
+
+
+def row_props(row: Row, short: bool = True) -> str:
+    props = [SHORT_PROPS.get(p, p) if short else p for p in row.props]
+    return clean(",".join(props))
+
+
+def render_ml(page: CharPage) -> str:
+    out = [ML_MAGIC, f"CHAR\t{page.char_id:02x}\t{clean(page.name)}\t{'full' if page.full else 'auto'}"]
+    for slot, name, note in page.assists:
+        out.append(f"ASSIST\t{slot}\t{clean(name)}\t{clean(note)}")
+    for t in page.traits:
+        out.append(f"TRAIT\t{clean(t)}")
+    for r in page.rows:
+        for f in (r.st, r.act, r.rec, r.hit, r.blk):
+            if len(f) > MAX_FIELD:
+                raise ValueError(f"{page.name}: field {f!r} of {r.name!r} is wider than {MAX_FIELD}")
+        out.append(
+            "MOVE\t" + "\t".join([r.sec, clean(r.name), clean(r.input) or "-", r.st, r.act, r.rec, r.hit, r.blk, r.src, row_props(r)])
+        )
+    for n in page.notes:
+        out.append(f"NOTE\t{clean(n)}")
+    return "\n".join(out) + "\n"
+
+
+def render_txt(page: CharPage) -> str:
+    kind = "Full Page" if page.full else "Automatic Page"
+    title = f"{page.name} (0x{page.char_id:02x}) — {kind}"
+    out = [title, "=" * len(title), ""]
+    out += ["Unique traits", "-------------"]
+    out += [f"  * {t}" for t in page.traits] or ["  (none listed)"]
+    out += ["", "Assists", "-------"]
+    for slot, name, note in page.assists:
+        out.append(f"  {slot.capitalize():<6} {name}" + (f"  [{note}]" if note else ""))
+    if not page.assists:
+        out.append("  (none)")
+    cols = ("Move", "Input", "St", "Act", "Rec", "Hit", "Blk", "Src", "Properties")
+    for sec in SECTIONS:
+        rows = [r for r in page.rows if r.sec == sec]
+        if not rows:
+            continue
+        table = [cols] + [(r.name, r.input or "-", r.st, r.act, r.rec, r.hit, r.blk, f"[{r.src}]", row_props(r, short=False)) for r in rows]
+        widths = [max(len(str(line[i])) for line in table) for i in range(len(cols))]
+        out += ["", SECTION_TITLES[sec], "-" * len(SECTION_TITLES[sec])]
+        for k, line in enumerate(table):
+            out.append("  " + " | ".join(str(v).ljust(w) for v, w in zip(line, widths)).rstrip())
+            if k == 0:
+                out.append("  " + "-+-".join("-" * w for w in widths))
+    out += ["", "[M] = measured in game, [C] = computed from the character data, [-] = no frame data", ""]
+    if page.notes:
+        out += ["Notes", "-----"] + [f"  * {n}" for n in page.notes] + [""]
+    return "\n".join(out)
+
+
+def render_jobs(pages: Sequence[CharPage]) -> str:
+    out = [JOB_MAGIC]
+    for page in pages:
+        out.append(f"CHAR\t{page.char_id:02x}\t{clean(page.name)}")
+        for r in page.rows:
+            inp = r.measure_input or r.input
+            if not inp:
+                continue
+            guard = r.guard if r.setup != "skip" else "none"
+            out.append("JOB\t" + "\t".join([clean(r.move_id), r.sec, clean(inp), guard, r.setup]))
+    return "\n".join(out) + "\n"
+
+
+def render_index(pages: Sequence[CharPage]) -> str:
+    out = [
+        "# Character movelists",
+        "",
+        "Generated by `tools/gen_movelists.py`; do not edit by hand. `[M]` rows are measured in game, `[C]` rows are",
+        "computed from `PLXX_DAT.BIN`.",
+        "",
+        "| ID | Character | Page | Moves | Measured | Computed |",
+        "|----|-----------|------|------:|---------:|---------:|",
+    ]
+    for p in pages:
+        m = sum(1 for r in p.rows if r.src == "M")
+        c = sum(1 for r in p.rows if r.src == "C")
+        out.append(
+            f"| {p.char_id:02x} | [{p.name}](char_{p.char_id:02x}_{p.slug}.txt) | {'full' if p.full else 'auto'} | {len(p.rows)} | {m} | {c} |"
+        )
+    return "\n".join(out) + "\n"
+
+
+def write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+@dataclass
+class Outputs:
+    ml_dir: Path
+    docs_dir: Path
+    jobs: Path
+
+    @classmethod
+    def under(cls, out_root: Path) -> "Outputs":
+        return cls(
+            out_root / "ports" / "port" / "dist" / "movelists",
+            out_root / "docs" / "movelists",
+            out_root / "tools" / "movelist_measure_jobs.txt",
+        )
+
+
+def write_all(pages: Sequence[CharPage], outs: Outputs, subset: bool) -> None:
+    for p in pages:
+        write_text(outs.ml_dir / f"char_{p.char_id:02x}.ml", render_ml(p))
+        write_text(outs.docs_dir / f"char_{p.char_id:02x}_{p.slug}.txt", render_txt(p))
+    write_text(outs.jobs, render_jobs(pages))
+    write_text(outs.docs_dir / "INDEX.md", render_index(pages))
+
+
+# ---------------------------------------------------------------------------
+# Merge of measured results
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Measured:
+    char_id: int
+    move_id: str
+    status: str
+    st: str
+    act: str
+    act_hits: str
+    rec: str
+    hit: str
+    blk: str
+    note: str
+
+
+def parse_measured(path: Path) -> List[Measured]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines or lines[0].strip() != RES_MAGIC:
+        raise ValueError(f"{path}: first line must be {RES_MAGIC!r}")
+    out: List[Measured] = []
+    for n, line in enumerate(lines[1:], 2):
+        if not line.strip() or line.startswith("#"):
+            continue
+        f = line.rstrip("\n").split("\t")
+        if f[0] != "RES":
+            continue
+        f += [""] * (11 - len(f))
+        out.append(Measured(int(f[1], 16), f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10]))
+    return out
+
+
+def _norm_num(v: str) -> str:
+    v = v.strip()
+    return v if v else "-"
+
+
+def merge_measured(pages: Sequence[CharPage], results: Sequence[Measured]) -> List[dict]:
+    """Overlay measured values onto the rows; return one entry per measured move that disagrees."""
+    by_page = {p.char_id: p for p in pages}
+    mismatches: List[dict] = []
+    for res in results:
+        page = by_page.get(res.char_id)
+        if page is None:
+            continue
+        row = next((r for r in page.rows if r.move_id == res.move_id), None)
+        if row is None:
+            continue
+        computed = dict(row.computed) if row.computed else row.values()
+        row.measured_note = res.note
+        if res.status != "OK":
+            if row.src == "C":
+                mismatches.append(_entry(page, row, computed, None, res))
+            continue
+        act = _norm_num(res.act)
+        hits = _norm_num(res.act_hits)
+        act_s = act if hits in ("-", act) else f"{act}({hits})"
+        measured = {"st": _norm_num(res.st), "act": act_s, "rec": _norm_num(res.rec), "hit": _norm_num(res.hit), "blk": _norm_num(res.blk)}
+        for k, v in measured.items():
+            if len(v) > MAX_FIELD:
+                measured[k] = v[:MAX_FIELD]
+        row.st, row.act, row.rec, row.hit, row.blk = (measured[k] for k in ("st", "act", "rec", "hit", "blk"))
+        row.src = "M"
+        if any(measured[k] != computed.get(k, "-") for k in measured):
+            mismatches.append(_entry(page, row, computed, measured, res))
+    return mismatches
+
+
+def _delta(a: str, b: str) -> Optional[int]:
+    try:
+        return int(b) - int(a)
+    except ValueError:
+        return None
+
+
+def _entry(page: CharPage, row: Row, computed: Dict[str, str], measured: Optional[Dict[str, str]], res: Measured) -> dict:
+    deltas = {}
+    if measured:
+        for k in computed:
+            if measured.get(k) != computed[k]:
+                deltas[k] = _delta(computed[k], measured[k])
+    return {
+        "char": f"{page.char_id:02x}",
+        "name": page.name,
+        "move_id": row.move_id,
+        "move": row.name,
+        "input": row.input,
+        "status": res.status,
+        "computed": computed,
+        "measured": measured,
+        "deltas": deltas,
+        "note": res.note,
+        "code_timers": row.timers,
+    }
+
+
+def render_mismatches(entries: Sequence[dict]) -> str:
+    out = ["# Computed versus measured mismatches", "", f"{len(entries)} move(s) where the in-game measurement differs from the computed frame data.", ""]
+    for e in entries:
+        out.append(f"## {e['name']} ({e['char']}): {e['move']} `{e['move_id']}`")
+        out.append("")
+        out.append(f"Input `{e['input']}`, status {e['status']}.")
+        out.append("")
+        out.append("| Field | Computed | Measured | Delta |")
+        out.append("|-------|---------:|---------:|------:|")
+        for k in ("st", "act", "rec", "hit", "blk"):
+            c = e["computed"].get(k, "-")
+            m = e["measured"].get(k, "-") if e["measured"] else "-"
+            d = e["deltas"].get(k)
+            out.append(f"| {k} | {c} | {m} | {'' if d is None else format(d, '+d')} |")
+        if e["note"]:
+            out += ["", f"Harness note: {e['note']}"]
+        for t in e["code_timers"]:
+            out.append(f"- code timer: `{t}`")
+        out.append("")
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------------------
+# Check
+# ---------------------------------------------------------------------------
+
+
+def check_outputs(outs: Outputs, char_ids: Sequence[int]) -> List[str]:
+    errors: List[str] = []
+    jobs_ids: Dict[int, List[str]] = {}
+    if not outs.jobs.exists():
+        errors.append(f"missing {outs.jobs}")
+    else:
+        cur = None
+        lines = outs.jobs.read_text(encoding="utf-8").splitlines()
+        if not lines or lines[0] != JOB_MAGIC:
+            errors.append("jobs: bad header")
+        for n, line in enumerate(lines[1:], 2):
+            f = line.split("\t")
+            if f[0] == "CHAR" and len(f) == 3:
+                cur = int(f[1], 16)
+                jobs_ids[cur] = []
+            elif f[0] == "JOB" and len(f) == 6 and cur is not None:
+                jobs_ids[cur].append(f[1])
+            else:
+                errors.append(f"jobs:{n}: bad line {line!r}")
+    for cid in char_ids:
+        p = outs.ml_dir / f"char_{cid:02x}.ml"
+        if not p.exists():
+            errors.append(f"missing {p}")
+            continue
+        lines = p.read_text(encoding="utf-8").splitlines()
+        if not lines or lines[0] != ML_MAGIC:
+            errors.append(f"{p.name}: bad header")
+            continue
+        move_names = []
+        for n, line in enumerate(lines[1:], 2):
+            f = line.split("\t")
+            kind = f[0]
+            want = {"CHAR": 4, "ASSIST": 4, "TRAIT": 2, "MOVE": 11, "NOTE": 2}.get(kind)
+            if want is None or len(f) != want:
+                errors.append(f"{p.name}:{n}: bad {kind} line ({len(f)} fields)")
+                continue
+            if kind == "CHAR":
+                if int(f[1], 16) != cid:
+                    errors.append(f"{p.name}:{n}: id {f[1]} != {cid:02x}")
+            elif kind == "MOVE":
+                if f[1] not in SECTIONS:
+                    errors.append(f"{p.name}:{n}: section {f[1]}")
+                if f[9] not in ("M", "C", "-"):
+                    errors.append(f"{p.name}:{n}: src {f[9]}")
+                for v in f[4:9]:
+                    if not v or len(v) > MAX_FIELD:
+                        errors.append(f"{p.name}:{n}: field {v!r}")
+                move_names.append(f[2])
+        if not any(l.startswith("CHAR\t") for l in lines):
+            errors.append(f"{p.name}: no CHAR line")
+        if cid in jobs_ids and len(jobs_ids[cid]) != len(set(jobs_ids[cid])):
+            errors.append(f"{p.name}: duplicate move ids in the job manifest")
+        txts = list(outs.docs_dir.glob(f"char_{cid:02x}_*.txt"))
+        if not txts:
+            errors.append(f"char {cid:02x}: no text page")
+    idx = outs.docs_dir / "INDEX.md"
+    if not idx.exists():
+        errors.append("missing INDEX.md")
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# Command line
+# ---------------------------------------------------------------------------
+
+
+def parse_chars(spec: Optional[str]) -> List[int]:
+    if not spec:
+        return list(ALL_CHARS)
+    out = []
+    for tok in spec.split(","):
+        tok = tok.strip()
+        if tok:
+            out.append(int(tok, 16))
+    return out
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--chars", help="comma-separated hex ids, e.g. 00,05,1e (default: all 59)")
+    ap.add_argument("--disc", type=Path, help="folder with PLXX_DAT.BIN (default ports/build-dist/disc)")
+    ap.add_argument("--merge-measured", type=Path, metavar="PATH", help="overlay measured results (MVC2MRES 1) and write the mismatch report")
+    ap.add_argument("--check", action="store_true", help="verify the generated outputs; exit 0 when they pass")
+    ap.add_argument("--out-root", type=Path, default=REPO_ROOT, help=argparse.SUPPRESS)
+    ap.add_argument("--repo-root", type=Path, default=REPO_ROOT, help=argparse.SUPPRESS)
+    args = ap.parse_args(argv)
+
+    root = args.repo_root
+    chars = parse_chars(args.chars)
+    outs = Outputs.under(args.out_root)
+
+    if args.check:
+        errors = check_outputs(outs, chars)
+        for e in errors:
+            print("FAIL", e)
+        print("CHECK", "PASS" if not errors else f"FAIL ({len(errors)} problems)", f"{len(chars)} characters")
+        return 0 if not errors else 1
+
+    disc = args.disc
+    ref_data = fd.load_char_binary(root, 0, disc)
+    ref_damage = fd.damage_durations(ref_data)
+    bounce_rules = c_data.parse_bounce_rules(root)
+
+    pages: List[CharPage] = []
+    for cid in chars:
+        try:
+            pages.append(build_page(root, cid, disc, bounce_rules=bounce_rules, ref_damage=ref_damage))
+        except Exception as exc:  # one bad character must not stop the others
+            print(f"WARN char {cid:02x}: {type(exc).__name__}: {exc}", file=sys.stderr)
+            pages.append(CharPage(cid, char_name(cid), notes=[f"generation failed: {exc}"]))
+
+    mismatches: Optional[List[dict]] = None
+    if args.merge_measured:
+        mismatches = merge_measured(pages, parse_measured(args.merge_measured))
+
+    write_all(pages, outs, subset=bool(args.chars))
+    if mismatches is not None:
+        write_text(outs.docs_dir / "mismatches.md", render_mismatches(mismatches))
+        write_text(outs.docs_dir / "mismatches.json", json.dumps(mismatches, indent=2) + "\n")
+
+    rows = sum(len(p.rows) for p in pages)
+    msg = f"{len(pages)} characters, {rows} rows"
+    if mismatches is not None:
+        msg += f", {len(mismatches)} mismatches"
+    print(msg)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

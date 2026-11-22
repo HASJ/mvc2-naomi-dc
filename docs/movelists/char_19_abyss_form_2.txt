@@ -1,0 +1,56 @@
+Abyss (Form 2) (0x19) — Automatic Page
+======================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  (none)
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------+-------+----+-----+-----+-----+-----+-----+----------------------
+  Stand LP  | 5LP   | -  | -   | -   | -   | -   | [-] |
+  Stand MP  | 5MP   | -  | -   | -   | -   | -   | [-] |
+  Stand HP  | 5HP   | -  | -   | -   | -   | -   | [-] |
+  Stand LK  | 5LK   | -  | -   | -   | -   | -   | [-] |
+  Stand MK  | 5MK   | -  | -   | -   | -   | -   | [-] |
+  Stand HK  | 5HK   | -  | -   | -   | -   | -   | [-] |
+  Crouch LP | 2LP   | -  | -   | -   | -   | -   | [-] |
+  Crouch MP | 2MP   | -  | -   | -   | -   | -   | [-] |
+  Crouch HP | 2HP   | -  | -   | -   | -   | -   | [-] | Launcher
+  Crouch LK | 2LK   | -  | -   | -   | -   | -   | [-] | Low
+  Crouch MK | 2MK   | -  | -   | -   | -   | -   | [-] | Low
+  Crouch HK | 2HK   | -  | -   | -   | -   | -   | [-] | Low,Soft KD
+  Jump LP   | j.LP  | -  | -   | -   | -   | -   | [-] | Overhead
+  Jump MP   | j.MP  | -  | -   | -   | -   | -   | [-] | Overhead
+  Jump HP   | j.HP  | -  | -   | -   | -   | -   | [-] | Overhead,Air Finisher
+  Jump LK   | j.LK  | -  | -   | -   | -   | -   | [-] | Overhead
+  Jump MK   | j.MK  | -  | -   | -   | -   | -   | [-] | Overhead
+  Jump HK   | j.HK  | -  | -   | -   | -   | -   | [-] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                                    | Input  | St | Act | Rec | Hit  | Blk  | Src | Properties
+  ----------------------------------------+--------+----+-----+-----+------+------+-----+-----------------------
+  bubbles that hold whoever they touch    | 214+K  | 1  | -   | 63  | -40  | -    | [C] | Unblockable,Projectile
+  a beam, longer for pressed buttons (LP) | 236+LP | 1  | -   | 99  | -76  | -82  | [C] | Projectile
+  a beam, longer for pressed buttons (HP) | 236+HP | 1  | -   | 125 | -102 | -108 | [C] | Projectile
+  a blast at his side (LK)                | 236+LK | 1  | -   | -   | KD   | -    | [C] | Projectile
+  a blast at his side (HK)                | 236+HK | 1  | -   | -   | KD   | -    | [C] | Projectile
+
+Hypers
+------
+  Move                     | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
+  -------------------------+--------+----+-----+-----+--------+-----+-----+-----------
+  shots in every direction | 214+PP | 1  | -   | 51  | Launch | -34 | [C] | Projectile
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * a blast at his side (LK): recovery continues in a later state, so it is not listed
+  * a blast at his side (HK): recovery continues in a later state, so it is not listed

@@ -1,0 +1,63 @@
+Ruby Heart (0x13) — Automatic Page
+==================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Sublimation
+  Beta   Carry Throw
+  Gamma  Power Up
+
+Normals
+-------
+  Move      | Input | St | Act  | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 5  | 3    | 8   | +0     | +0  | [C] |
+  Stand MP  | 5MP   | 8  | 2    | 18  | -2     | -6  | [C] |
+  Stand HP  | 5HP   | 9  | 2    | 34  | -12    | -18 | [C] |
+  Stand LK  | 5LK   | 6  | 3    | 7   | +1     | +1  | [C] |
+  Stand MK  | 5MK   | 11 | 6(5) | 22  | -6     | -10 | [C] |
+  Stand HK  | 5HK   | 10 | 2    | 28  | -6     | -12 | [C] |
+  Crouch LP | 2LP   | 5  | 3    | 7   | +1     | +1  | [C] |
+  Crouch MP | 2MP   | 5  | 3    | 17  | Launch | -6  | [C] |
+  Crouch HP | 2HP   | 10 | 3    | 36  | Launch | -21 | [C] | Launcher
+  Crouch LK | 2LK   | 6  | 3    | 9   | -1     | -1  | [C] | Low
+  Crouch MK | 2MK   | 7  | 3    | 19  | -4     | -8  | [C] | Low
+  Crouch HK | 2HK   | 13 | 2    | 41  | KD     | -25 | [C] | Low
+  Jump LP   | j.LP  | 5  | 10   | 8   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 9  | 3    | 16  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 13 | 3    | 45  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 6  | 10   | 6   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 9  | 3    | 8   | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 10 | 3    | 6   | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move             | Input   | St | Act | Rec | Hit    | Blk  | Src | Properties
+  -----------------+---------+----+-----+-----+--------+------+-----+-----------
+  Schwarzaile (LP) | 236+LP  | 12 | 12  | -   | Launch | -    | [C] |
+  Schwarzaile (HP) | 236+HP  | 12 | 12  | -   | Launch | -    | [C] |
+  Fantome          | 214+K   | 1  | -   | 40  | -17    | -23  | [C] | Projectile
+  Sublimation      | 236+K   | 14 | -   | 33  | Launch | -16  | [C] | Projectile
+  Rafale Cannon    | 63214+P | 1  | -   | 212 | Launch | -195 | [C] | Projectile
+
+Hypers
+------
+  Move           | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
+  ---------------+--------+----+-----+-----+--------+------+-----+-----------
+  Flammeile      | 236+PP | 14 | 16  | -   | KD     | -    | [C] |
+  Mille Fantomes | 214+KK | 1  | -   | 234 | -211   | -217 | [C] | Projectile
+  Pare-tonn're   | 236+KK | 12 | 43  | -   | Launch | -    | [C] |
+  Tour De Magie  | 2+HP   | 1  | -   | 196 | Launch | -179 | [C] | Projectile
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Schwarzaile (LP): recovery continues in a later state, so it is not listed
+  * Schwarzaile (HP): recovery continues in a later state, so it is not listed
+  * Flammeile: recovery continues in a later state, so it is not listed
+  * Pare-tonn're: recovery continues in a later state, so it is not listed

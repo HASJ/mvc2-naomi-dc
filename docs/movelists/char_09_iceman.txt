@@ -1,0 +1,55 @@
+Iceman (0x09) — Automatic Page
+==============================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Ice Beam
+  Beta   Ice Avalanche
+  Gamma  Ice Beam
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 5  | 2   | 10  | -1     | -1  | [C] |
+  Stand MP  | 5MP   | 7  | 2   | 18  | -2     | -6  | [C] |
+  Stand HP  | 5HP   | -  | -   | -   | -      | -   | [-] |
+  Stand LK  | 5LK   | 5  | 4   | 8   | -1     | -1  | [C] |
+  Stand MK  | 5MK   | 7  | 6   | 10  | +2     | -2  | [C] |
+  Stand HK  | 5HK   | -  | -   | -   | -      | -   | [-] |
+  Crouch LP | 2LP   | 5  | 4   | 4   | +3     | +3  | [C] |
+  Crouch MP | 2MP   | 7  | 6   | 10  | +2     | -2  | [C] |
+  Crouch HP | 2HP   | -  | -   | -   | -      | -   | [-] | Low,Soft KD
+  Crouch LK | 2LK   | 5  | 4   | 6   | +1     | +1  | [C] | Low
+  Crouch MK | 2MK   | 7  | 6   | 10  | +2     | -2  | [C] | Low
+  Crouch HK | 2HK   | 7  | 8   | 16  | Launch | -6  | [C] | Launcher
+  Jump LP   | j.LP  | -  | -   | -   | -      | -   | [-] | Overhead
+  Jump MP   | j.MP  | 8  | 4   | 17  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 9  | 2   | 24  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 5  | 10  | 6   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 8  | 3   | 18  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 10 | 4   | 16  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                      | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
+  --------------------------+------------+----+-----+-----+--------+-----+-----+-----------
+  Ice Avalanche (LK)        | 236+LK     | 13 | -   | 91  | Launch | -74 | [C] | Projectile
+  Ice Avalanche (HK)        | 236+HK     | 13 | -   | 91  | Launch | -74 | [C] | Projectile
+  Ice Beam (LP)             | 236+LP     | 1  | 36  | 32  | Launch | -50 | [C] |
+  Ice Beam (HP)             | 236+HP     | 1  | 32  | 32  | Launch | -46 | [C] |
+  Ice Fist                  | 214+P      | -  | -   | -   | -      | -   | [-] | Projectile
+  Ice Beam, in the air (LP) | air 236+LP | -  | -   | -   | -      | -   | [-] |
+  Ice Beam, in the air (HP) | air 236+HP | -  | -   | -   | -      | -   | [-] |
+
+Hypers
+------
+  Move          | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
+  --------------+--------+----+-----+-----+--------+------+-----+-----------
+  Arctic Attack | 236+PP | 1  | -   | 129 | Launch | -112 | [C] | Projectile
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data

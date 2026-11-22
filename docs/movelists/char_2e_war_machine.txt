@@ -1,0 +1,56 @@
+War Machine (0x2e) — Automatic Page
+===================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Shoulder Cannon
+  Beta   Repulsor Blast
+  Gamma  Smart Bomb
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 3  | 3   | 7   | +1     | +1  | [C] |
+  Stand MP  | 5MP   | 9  | 7   | 11  | +0     | -4  | [C] |
+  Stand HP  | 5HP   | -  | -   | -   | -      | -   | [-] |
+  Stand LK  | 5LK   | 3  | 3   | 10  | -2     | -2  | [C] |
+  Stand MK  | 5MK   | -  | -   | -   | -      | -   | [-] |
+  Stand HK  | 5HK   | 10 | 6   | 35  | Launch | -23 | [C] | Launcher
+  Crouch LP | 2LP   | 4  | 2   | 9   | +0     | +0  | [C] |
+  Crouch MP | 2MP   | 7  | 4   | 14  | Launch | -4  | [C] |
+  Crouch HP | 2HP   | -  | -   | -   | -      | -   | [-] |
+  Crouch LK | 2LK   | 8  | 2   | 13  | -4     | -4  | [C] | Low
+  Crouch MK | 2MK   | -  | -   | -   | -      | -   | [-] | Low,Soft KD
+  Crouch HK | 2HK   | 14 | 3   | 34  | Launch | -19 | [C] |
+  Jump LP   | j.LP  | 4  | 12  | 11  | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | -  | -   | -   | -      | -   | [-] | Overhead
+  Jump HP   | j.HP  | 11 | 9   | 18  | -      | -   | [C] | Air Finisher
+  Jump LK   | j.LK  | 4  | 10  | 9   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 7  | 7   | 12  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 11 | 6   | 22  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                            | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Repulsor Blast (LP)             | 63214+LP | 8  | 3   | 10  | KD  | +5  | [C] |
+  Repulsor Blast (HP)             | 63214+HP | 12 | 3   | 10  | KD  | +5  | [C] |
+  Shoulder Cannon (LP)            | 236+LP   | 1  | -   | 81  | -64 | -64 | [C] | Projectile
+  Shoulder Cannon (HP)            | 236+HP   | 1  | -   | 104 | -87 | -87 | [C] | Projectile
+  Flight                          | 214+K    | -  | -   | -   | -   | -   | [-] |
+  Shoulder Cannon, crouching (LK) | 236+LK   | 1  | -   | 46  | -29 | -29 | [C] | Projectile
+  Shoulder Cannon, crouching (HK) | 236+HK   | 1  | -   | 49  | -32 | -32 | [C] | Projectile
+
+Hypers
+------
+  Move          | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
+  --------------+--------+----+-----+-----+--------+-----+-----+------------------------
+  Proton Cannon | 236+PP | 1  | -   | 93  | Launch | -76 | [C] | Projectile
+  War Destroyer | 236+KK | 1  | -   | 59  | KD     | -42 | [C] | Air Finisher,Projectile
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data

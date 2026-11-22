@@ -1,0 +1,60 @@
+Silver Samurai (0x2f) — Automatic Page
+======================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  (none)
+
+Normals
+-------
+  Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+--------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 1  | 22(14) | 5   | -1     | -1  | [C] |
+  Stand MP  | 5MP   | 8  | 12(4)  | 34  | -18    | -22 | [C] |
+  Stand HP  | 5HP   | 1  | 12(6)  | 45  | -23    | -29 | [C] |
+  Stand LK  | 5LK   | 1  | 23(11) | -   | -      | -   | [C] |
+  Stand MK  | 5MK   | 1  | 35(17) | -   | -      | -   | [C] |
+  Stand HK  | 5HK   | 1  | 16(4)  | 31  | Launch | -14 | [C] |
+  Crouch LP | 2LP   | 4  | 3      | 13  | -5     | -5  | [C] | Low
+  Crouch MP | 2MP   | 11 | 3      | 24  | -9     | -13 | [C] |
+  Crouch HP | 2HP   | 11 | 2      | 37  | Launch | -21 | [C] | Launcher
+  Crouch LK | 2LK   | 5  | 3      | 12  | -4     | -4  | [C] |
+  Crouch MK | 2MK   | 8  | 2      | 22  | Launch | -10 | [C] |
+  Crouch HK | 2HK   | 11 | 3      | 34  | KD     | -19 | [C] | Low
+  Jump LP   | j.LP  | 6  | 10     | 16  | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 6  | 9      | 12  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 10 | 2      | 243 | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 5  | 18     | 4   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 6  | 2      | 14  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 9  | 1      | -   | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                  | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------------------+-------+----+--------+-----+--------+-----+-----+------------------------
+  Shuriken              | 236+P | 1  | -      | -   | -      | -   | [C] | Air Finisher,Projectile
+  Hyakuretsutou         | P     | 1  | -      | -   | Launch | -   | [C] | Projectile
+  Running Hyakuretsutou | 66+P  | 1  | 44(24) | 4   | Launch | +10 | [C] |
+
+Hypers
+------
+  Move         | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
+  -------------+--------+----+-----+-----+--------+-----+-----+------------------------
+  Raimeiken    | 236+KK | 1  | 22  | 12  | Launch | -16 | [C] |
+  Bushin       | 214+KK | -  | -   | -   | -      | -   | [-] |
+  Cho-Shuriken | 236+PP | 15 | -   | 35  | Launch | -18 | [C] | Air Finisher,Projectile
+  Toki-Hyo     | 214+KK | -  | -   | -   | -      | -   | [-] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Stand LK: recovery continues in a later state, so it is not listed
+  * Stand MK: recovery continues in a later state, so it is not listed
+  * Jump HK: start-up or recovery depends on a held button or a code timer
+  * Shuriken: recovery continues in a later state, so it is not listed
+  * Hyakuretsutou: recovery continues in a later state, so it is not listed

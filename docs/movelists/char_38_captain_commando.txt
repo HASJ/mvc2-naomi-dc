@@ -1,0 +1,56 @@
+Captain Commando (0x38) — Automatic Page
+========================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Captain Fire
+  Beta   Captain Corridor
+  Gamma  Captain Kick
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 3  | 4   | 6   | +1     | +1  | [C] |
+  Stand MP  | 5MP   | 6  | 2   | 21  | -5     | -9  | [C] |
+  Stand HP  | 5HP   | 12 | 8   | 28  | Launch | -18 | [C] |
+  Stand LK  | 5LK   | 4  | 2   | 12  | -3     | -3  | [C] |
+  Stand MK  | 5MK   | 7  | 6   | 21  | -9     | -13 | [C] |
+  Stand HK  | 5HK   | 11 | 4   | 91  | Launch | -77 | [C] |
+  Crouch LP | 2LP   | 1  | 6   | 9   | -4     | -4  | [C] |
+  Crouch MP | 2MP   | 7  | 4   | 23  | Launch | -13 | [C] | Launcher
+  Crouch HP | 2HP   | 9  | 8   | 25  | -9     | -15 | [C] |
+  Crouch LK | 2LK   | 6  | 2   | 12  | -3     | -3  | [C] | Low
+  Crouch MK | 2MK   | 8  | 6   | 12  | +0     | -4  | [C] | Low
+  Crouch HK | 2HK   | 10 | 4   | 22  | KD     | -8  | [C] | Low
+  Jump LP   | j.LP  | 3  | 10  | 12  | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 7  | 11  | 8   | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 9  | 8   | 18  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 3  | 10  | 4   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 6  | 9   | 10  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 9  | 9   | 10  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                  | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------------------+--------+----+--------+-----+--------+-----+-----+-----------
+  Captain Fire (LP)     | 236+LP | -  | -      | -   | -      | -   | [-] |
+  Captain Fire (HP)     | 236+HP | -  | -      | -   | -      | -   | [-] |
+  Captain Corridor (LP) | 214+LP | -  | -      | -   | -      | -   | [-] |
+  Captain Corridor (HP) | 214+HP | -  | -      | -   | -      | -   | [-] |
+  Commando Strike       | 236+K  | -  | -      | -   | -      | -   | [-] |
+  Captain Kick (LK)     | 214+LK | 7  | 22(13) | 6   | Launch | +4  | [C] |
+  Captain Kick (HK)     | 214+HK | 7  | 24(15) | 6   | Launch | +2  | [C] |
+
+Hypers
+------
+  Move          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Captain Sword | 236+PP | -  | -   | -   | -   | -   | [-] |
+  Captain Storm | 236+KK | 42 | 12  | 3   | KD  | +3  | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data

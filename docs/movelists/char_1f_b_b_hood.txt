@@ -1,0 +1,68 @@
+B.B. Hood (0x1f) — Automatic Page
+=================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Smile & Missile
+  Beta   Cheer & Fire
+  Gamma  Shyness & Strike
+
+Normals
+-------
+  Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+--------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 4  | 4      | 8   | -1     | -1  | [C] |
+  Stand MP  | 5MP   | 10 | 4      | 16  | -2     | -6  | [C] |
+  Stand HP  | 5HP   | 10 | 38(14) | 26  | -17    | -17 | [C] |
+  Stand LK  | 5LK   | 5  | 3      | 9   | -1     | -1  | [C] |
+  Stand MK  | 5MK   | 6  | 2      | 10  | Launch | +6  | [C] | Launcher
+  Stand HK  | 5HK   | -  | -      | -   | -      | -   | [-] |
+  Crouch LP | 2LP   | 5  | 4      | 8   | -1     | -1  | [C] |
+  Crouch MP | 2MP   | 7  | 6      | 12  | +0     | -4  | [C] |
+  Crouch HP | 2HP   | 10 | 38(14) | 28  | -19    | -19 | [C] |
+  Crouch LK | 2LK   | 4  | 4      | 9   | -2     | -2  | [C] | Low
+  Crouch MK | 2MK   | 5  | 2      | 10  | +6     | +2  | [C] | Low
+  Crouch HK | 2HK   | 7  | 3      | 13  | KD     | +2  | [C] | Low
+  Jump LP   | j.LP  | 4  | 10     | 7   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 6  | 4      | 11  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 8  | 14(6)  | 12  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 5  | 10     | 6   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 6  | 6      | 4   | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | -  | -      | -   | -      | -   | [-] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                 | Input   | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ---------------------+---------+----+--------+-----+--------+-----+-----+-----------
+  02                   | 63214+P | -  | -      | -   | -      | -   | [-] |
+  Shyness & Strike     | 214+P   | 1  | 9      | -   | Launch | -   | [C] |
+  Cheer & Fire (LP)    | 623+LP  | 1  | 11     | 6   | Launch | +1  | [C] |
+  Cheer & Fire (HP)    | 623+HP  | 1  | 13     | 6   | Launch | -1  | [C] |
+  Smile & Missile (LP) | [4]6+LP | 1  | 25     | 12  | -19    | -19 | [C] |
+  Smile & Missile (HP) | [4]6+HP | 1  | 25     | 12  | -19    | -19 | [C] |
+  Smile & Missile (LK) | [4]6+LK | 1  | 25     | 12  | -19    | -19 | [C] |
+  Smile & Missile (HK) | [4]6+HK | 1  | 25     | 12  | -19    | -19 | [C] |
+  Smile & Missile (LP) | [2]8+LP | 1  | 26(24) | 20  | -15    | -15 | [C] |
+  Smile & Missile (HP) | [2]8+HP | 1  | 26(24) | 20  | -15    | -15 | [C] |
+  Tell Me Why          | 22+K    | -  | -      | -   | -      | -   | [-] |
+
+Hypers
+------
+  Move             | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
+  -----------------+----------+----+-----+-----+--------+-----+-----+-----------
+  Beautiful Memory | 41236+KK | 1  | 20  | -   | -      | -   | [C] |
+  Cool Hunting     | 236+PP   | 1  | 48  | -   | HKD    | -   | [C] |
+  Apple for You    | 63214+KK | 1  | 28  | -   | Launch | -   | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Beautiful Memory: recovery continues in a later state, so it is not listed
+  * Cool Hunting: recovery continues in a later state, so it is not listed
+  * Apple for You: recovery continues in a later state, so it is not listed
+  * Shyness & Strike: recovery continues in a later state, so it is not listed

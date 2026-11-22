@@ -1,0 +1,62 @@
+Juggernaut (0x29) — Automatic Page
+==================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Earthquake Punch
+  Beta   Juggernaut Punch
+  Gamma  Juggernaut Body Press
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 10 | 3   | 20  | -12    | -12 | [C] |
+  Stand MP  | 5MP   | 11 | 6   | 29  | -17    | -21 | [C] |
+  Stand HP  | 5HP   | 9  | 8   | 41  | -25    | -31 | [C] |
+  Stand LK  | 5LK   | 7  | 1   | 21  | -11    | -11 | [C] |
+  Stand MK  | 5MK   | 7  | 24  | 22  | -28    | -32 | [C] |
+  Stand HK  | 5HK   | 15 | 3   | 40  | -19    | -25 | [C] |
+  Crouch LP | 2LP   | 10 | 3   | 11  | -3     | -3  | [C] |
+  Crouch MP | 2MP   | 14 | 6   | 32  | -20    | -24 | [C] |
+  Crouch HP | 2HP   | 13 | 6   | 39  | Launch | -27 | [C] | Launcher
+  Crouch LK | 2LK   | 7  | 6   | 14  | -9     | -9  | [C] | Low
+  Crouch MK | 2MK   | 11 | 3   | 35  | KD     | -24 | [C] | Low
+  Crouch HK | 2HK   | 15 | 5   | 44  | -25    | -31 | [C] |
+  Jump LP   | j.LP  | 7  | 14  | 8   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 10 | 5   | 24  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 13 | 5   | 32  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 7  | 12  | 8   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 12 | 5   | 16  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 13 | 6   | 18  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                       | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Earthquake Punch (LP)      | 632+LP   | 14 | 8   | 4   | +12 | +6  | [C] |
+  Earthquake Punch (HP)      | 632+HP   | 18 | 6   | 4   | +14 | +8  | [C] |
+  Cytorrak Power-up          | 623+P    | -  | -   | -   | -   | -   | [-] |
+  Juggernaut Punch (LP)      | 41236+LP | 14 | 12  | 40  | KD  | -34 | [C] |
+  Juggernaut Punch (HP)      | 41236+HP | 23 | 9   | 62  | KD  | -53 | [C] |
+  05                         | 214+K    | -  | -   | -   | -   | -   | [-] |
+  Juggernaut Body Press (LK) | 41236+LK | 11 | 96  | -   | KD  | -   | [C] | Overhead
+  Juggernaut Body Press (HK) | 41236+HK | 15 | 96  | -   | KD  | -   | [C] | Overhead
+
+Hypers
+------
+  Move                 | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Juggernaut Headcrush | 236+PP | 7  | 6   | -   | -   | -   | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Juggernaut Headcrush: recovery continues in a later state, so it is not listed
+  * Juggernaut Body Press (LK): recovery continues in a later state, so it is not listed
+  * Juggernaut Body Press (HK): recovery continues in a later state, so it is not listed

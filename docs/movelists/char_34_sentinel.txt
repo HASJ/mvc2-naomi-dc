@@ -1,0 +1,61 @@
+Sentinel (0x34) — Automatic Page
+================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Rocket Punch
+  Beta   Standing HK
+  Gamma  Sentinel Force
+
+Normals
+-------
+  Move      | Input | St | Act   | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-------+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 9  | 4     | 12  | -5     | +2  | [C] |
+  Stand MP  | 5MP   | 7  | 12(9) | 29  | -14    | -14 | [C] |
+  Stand HP  | 5HP   | -  | -     | -   | -      | -   | [-] |
+  Stand LK  | 5LK   | 7  | 2     | 17  | -8     | -1  | [C] |
+  Stand MK  | 5MK   | 10 | 3     | 18  | -3     | -3  | [C] |
+  Stand HK  | 5HK   | 13 | 6     | 35  | Launch | -23 | [C] | Launcher
+  Crouch LP | 2LP   | 8  | 2     | 16  | -7     | +0  | [C] |
+  Crouch MP | 2MP   | 13 | 9(6)  | 28  | -13    | -13 | [C] |
+  Crouch HP | 2HP   | -  | -     | -   | -      | -   | [-] |
+  Crouch LK | 2LK   | 9  | 3     | 20  | -12    | -5  | [C] | Low
+  Crouch MK | 2MK   | 12 | 13(4) | 28  | -12    | -12 | [C] | Low
+  Crouch HK | 2HK   | 12 | 19(6) | 36  | -14    | -20 | [C] | Low
+  Jump LP   | j.LP  | 6  | 4     | 16  | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 8  | 3     | 22  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 12 | 4     | 34  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 6  | 5     | 21  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 9  | 4     | 28  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 11 | 5     | 23  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move              | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  ------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Rocket Punch (LP) | 236+LP | 38 | 35  | -   | -   | -   | [C] |
+  Rocket Punch (HP) | 236+HP | 38 | 35  | -   | -   | -   | [C] |
+  Sentinel Force    | 236+K  | 1  | -   | 9   | +14 | +8  | [C] | Projectile
+  Flight            | 214+K  | -  | -   | -   | -   | -   | [-] |
+
+Hypers
+------
+  Move                 | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
+  ---------------------+------------+----+-----+-----+--------+-----+-----+-----------
+  Plasma Storm         | 236+PP     | 14 | -   | 38  | Launch | -21 | [C] | Projectile
+  Hyper Sentinel Force | 236+KK     | 27 | 4   | -   | KD     | -   | [C] |
+  Hard Drive           | air 236+PP | 1  | 8   | -   | Launch | -   | [C] |
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Rocket Punch (LP): recovery continues in a later state, so it is not listed
+  * Rocket Punch (HP): recovery continues in a later state, so it is not listed
+  * Hyper Sentinel Force: recovery continues in a later state, so it is not listed
+  * Hard Drive: recovery continues in a later state, so it is not listed

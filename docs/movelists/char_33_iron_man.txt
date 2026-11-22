@@ -1,0 +1,53 @@
+Iron Man (0x33) — Automatic Page
+================================
+
+Unique traits
+-------------
+  (none listed)
+
+Assists
+-------
+  Alpha  Unibeam
+  Beta   Repulsor Blast
+  Gamma  Standing HK
+
+Normals
+-------
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 4  | 4   | 6   | +1     | +1  | [C] |
+  Stand MP  | 5MP   | 7  | 4   | 9   | +5     | +1  | [C] |
+  Stand HP  | 5HP   | -  | -   | -   | -      | -   | [-] |
+  Stand LK  | 5LK   | 4  | 4   | 9   | -2     | -2  | [C] |
+  Stand MK  | 5MK   | -  | -   | -   | -      | -   | [-] |
+  Stand HK  | 5HK   | 4  | 13  | 36  | Launch | -31 | [C] | Launcher
+  Crouch LP | 2LP   | 5  | 3   | 7   | +1     | +1  | [C] |
+  Crouch MP | 2MP   | 5  | 4   | 17  | Launch | -7  | [C] |
+  Crouch HP | 2HP   | -  | -   | -   | -      | -   | [-] |
+  Crouch LK | 2LK   | 4  | 4   | 9   | -2     | -2  | [C] | Low
+  Crouch MK | 2MK   | -  | -   | -   | -      | -   | [-] | Low,Soft KD
+  Crouch HK | 2HK   | 11 | 3   | 36  | Launch | -21 | [C] |
+  Jump LP   | j.LP  | 4  | 7   | 6   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | -  | -   | -   | -      | -   | [-] | Overhead
+  Jump HP   | j.HP  | 9  | 9   | 26  | -      | -   | [C] | Air Finisher
+  Jump LK   | j.LK  | 3  | 9   | 7   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 7  | 7   | 12  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 13 | 6   | 16  | -      | -   | [C] | Overhead,Air Finisher
+
+Specials
+--------
+  Move                | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Repulsor Blast (LP) | 63214+LP | 8  | 3   | 10  | KD  | +5  | [C] |
+  Repulsor Blast (HP) | 63214+HP | 12 | 3   | 10  | KD  | +5  | [C] |
+  Unibeam (LP)        | 236+LP   | 1  | -   | 50  | -40 | -33 | [C] | Projectile
+  Unibeam (HP)        | 236+HP   | 1  | -   | 67  | -57 | -50 | [C] | Projectile
+  Flight              | 214+K    | -  | -   | -   | -   | -   | [-] |
+
+Hypers
+------
+  Move          | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
+  --------------+--------+----+-----+-----+--------+-----+-----+-----------
+  Proton Cannon | 236+PP | 1  | -   | 86  | Launch | -69 | [C] | Projectile
+
+[M] = measured in game, [C] = computed from the character data, [-] = no frame data
