@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	9	3	20	-11	-5	M	Low
 MOVE	NORM	Crouch MK	2MK	1	13(4)	28	-10	-11	M	Low
 MOVE	NORM	Crouch HK	2HK	12	19(6)	36	KD	-19	M	Low
 MOVE	NORM	Jump LP	j.LP	6	4	16	-8	-2	M	Overhead
-MOVE	NORM	Jump MP	j.MP	9	4	12	-4	+2	M	Overhead
+MOVE	NORM	Jump MP	j.MP	9	3	12	-4	+2	M	Overhead
 MOVE	NORM	Jump HP	j.HP	12	4	34	-	-	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	5	21	-7	-1	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	2	17	-7	-1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	4	17	-7	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	5	23	-3	-10	M	Overhead,AirFin
 MOVE	SPEC	Rocket Punch (LP)	236+LP	16	1	31	Launch	-4	M	
 MOVE	SPEC	Rocket Punch (HP)	236+HP	16	1	32	-	-	M	

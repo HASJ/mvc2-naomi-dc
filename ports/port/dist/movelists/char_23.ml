@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	6	6	8	-2	-3	M	Low
 MOVE	NORM	Crouch MK	2MK	6	6	8	+5	+0	M	Low
 MOVE	NORM	Crouch HK	2HK	7	6	26	KD	-14	M	Low
 MOVE	NORM	Jump LP	j.LP	6	10	10	+5	+4	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	4	3	+17	+12	M	Overhead
+MOVE	NORM	Jump MP	j.MP	6	8	2	+17	+12	M	Overhead
 MOVE	NORM	Jump HP	j.HP	15	6	4	+13	+8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	10	7	9	+4	+3	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	4	8	+18	+2	M	Overhead
+MOVE	NORM	Jump MK	j.MK	9	10	4	+18	+2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	8	10	+14	+9	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gadouken (LP)	236+LP	13	1	33	Launch	-15	M	Projectile
@@ -44,4 +44,4 @@ MOVE	HYPER	Kouryuu Rekka	236+KK	6	45(32)	46	KD	-50	M	Invuln:1-6F
 MOVE	HYPER	Hisshou Buraiken	214+KK	19	98(66)	50	KD	-54	M	
 MOVE	HYPER	Chouhatsu Densetsu	236236+Start	-	-	376	-	-	M	
 MOVE	HYPER	Hisshou Buraiken in the air	air 214+KK	5	34(24)	20	-44	-51	M	Overhead
-MOVE	HYPER	Otoko Michi	HP, LK, 4, LP, LP	-	-	295	-	-	M	Hard KD
+MOVE	HYPER	Otoko Michi	HP, LK, 4, LP, LP	-	-	296	-	-	M	Hard KD

@@ -20,10 +20,10 @@ MOVE	NORM	Crouch LK	2LK	5	2	10	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	5	2	25	Launch	-11	M	
 MOVE	NORM	Crouch HK	2HK	10	4	35	KD	-17	M	Low
 MOVE	NORM	Jump LP	j.LP	3	10	9	-7	-8	M	Overhead
-MOVE	NORM	Jump MP	j.MP	3	2	11	-1	-2	M	Overhead
+MOVE	NORM	Jump MP	j.MP	3	10	11	-1	-2	M	Overhead
 MOVE	NORM	Jump HP	j.HP	8	5	25	+12	+7	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	8	11	-7	-8	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	3	17	-8	-9	M	Overhead
+MOVE	NORM	Jump MK	j.MK	4	6	17	-8	-9	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	27	-20	-25	M	Overhead,AirFin
 MOVE	SPEC	Spider Sting (LP)	623+LP	5	17	27	KD	-36	M	Invuln:1-3F
 MOVE	SPEC	Spider Sting (HP)	623+HP	8	24	45	KD	-51	M	Invuln:1-5F

@@ -9,7 +9,7 @@ TRAIT	Wild Fang (63214+P) is a leap that throws the opponent if it catches them.
 TRAIT	Berserker Claw X (236+PP) is a rush that becomes a run of blows if it hits; Weapon X Rush (623+PP) is a leap that drags a caught opponent along the ground, hitting.
 TRAIT	His throw needs a stick direction and a punch above light, and also works in the air when he is high enough.
 MOVE	NORM	Stand LP	5LP	5	11(4)	8	+4	-6	M	
-MOVE	NORM	Stand MP	5MP	3	2	8	+1	-4	M	
+MOVE	NORM	Stand MP	5MP	9	2	22	+1	-4	M	
 MOVE	NORM	Stand HP	5HP	11	20(4)	20	Launch	+2	M	
 MOVE	NORM	Stand LK	5LK	6	2	12	+4	+3	M	
 MOVE	NORM	Stand MK	5MK	8	4	19	+4	-1	M	
@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	5	2	12	+4	+3	M	Low
 MOVE	NORM	Crouch MK	2MK	8	4	21	+0	-5	M	Low
 MOVE	NORM	Crouch HK	2HK	11	7	30	KD	-16	M	Low
 MOVE	NORM	Jump LP	j.LP	5	6	9	-	-	M	Overhead
-MOVE	NORM	Jump MP	j.MP	3	2	8	+4	+3	M	Overhead
+MOVE	NORM	Jump MP	j.MP	5	4	9	+4	+3	M	Overhead
 MOVE	NORM	Jump HP	j.HP	12	4	15	+18	+13	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	12	-	-	M	Overhead
-MOVE	NORM	Jump MK	j.MK	6	2	12	+4	+3	M	Overhead
+MOVE	NORM	Jump MK	j.MK	5	4	8	+4	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	4	17	+17	+10	M	Overhead,AirFin
 MOVE	SPEC	Berserker Claw (LP)	236+LP	11	4	36	KD	-15	M	
 MOVE	SPEC	Berserker Claw (HP)	236+HP	19	4	40	KD	-15	M	
@@ -32,5 +32,5 @@ MOVE	SPEC	Birdie (LK)	63214+LK	-	-	52	-	-	M	Projectile
 MOVE	SPEC	Birdie (HK)	63214+HK	-	-	52	-	-	M	Projectile
 MOVE	SPEC	Wild Fang	63214+P	17	28	16	KD	-20	M	Invuln
 MOVE	HYPER	Berserker Claw X	236+PP	34	99(35)	43	KD	-28	M	
-MOVE	HYPER	Hyper Birdie	63214+KK	49	1	181	-20	-89	M	Projectile
+MOVE	HYPER	Hyper Birdie	63214+KK	49	1	181	-20	-137	M	Projectile
 MOVE	HYPER	Weapon X Rush	623+PP	35	98(12)	95	KD	-25	M	

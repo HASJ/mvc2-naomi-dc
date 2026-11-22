@@ -34,10 +34,10 @@ Normals
   Crouch MK | 2MK   | 11 | 6   | 32  | -13    | -20 | [M] |
   Crouch HK | 2HK   | 10 | 4   | 41  | Launch | -23 | [M] |
   Jump LP   | j.LP  | 7  | 12  | 4   | +11    | +17 | [M] | Overhead
-  Jump MP   | j.MP  | 8  | 5   | 31  | +8     | +16 | [M] | Overhead,Air Finisher
+  Jump MP   | j.MP  | 7  | 6   | 14  | +8     | +16 | [M] | Overhead,Air Finisher
   Jump HP   | j.HP  | 15 | 9   | 20  | -3     | -4  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 6  | 10  | 9   | -7     | -1  | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 4   | 22  | -14    | -8  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 10  | 22  | -14    | -8  | [M] | Overhead
   Jump HK   | j.HK  | 16 | 8   | 10  | +17    | +16 | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -65,6 +65,6 @@ Hypers
   ------------+--------+----+-------+-----+-----+------+-----+-----------
   Gamma Crush | 214+PP | 14 | 35    | 100 | KD  | -121 | [M] |
   Gamma Wave  | 236+PP | 24 | 1     | 59  | KD  | -26  | [M] | Projectile
-  Gamma Quake | 236+KK | 7  | 14(5) | 80  | KD  | -66  | [M] |
+  Gamma Quake | 236+KK | 7  | 14(5) | 80  | KD  | +0   | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

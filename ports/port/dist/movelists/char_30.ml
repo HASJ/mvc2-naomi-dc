@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	4	3	3	+6	+5	M	Low
 MOVE	NORM	Crouch MK	2MK	7	3	12	+4	-1	M	Low
 MOVE	NORM	Crouch HK	2HK	-	-	-	-	-	-	
 MOVE	NORM	Jump LP	j.LP	4	6	9	-3	-4	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	3	11	-2	-3	M	Overhead
+MOVE	NORM	Jump MP	j.MP	4	8	11	-2	-3	M	Overhead
 MOVE	NORM	Jump HP	j.HP	15	13	13	+18	+13	M	Overhead
 MOVE	NORM	Jump LK	j.LK	5	4	6	-	-	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	4	4	+4	+3	M	Overhead
+MOVE	NORM	Jump MK	j.MK	5	6	4	+4	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	12	16	+16	+11	M	Overhead,AirFin
 MOVE	SPEC	Carbonadium Coil	236+P	23	4	71	Launch	-10	M	Throw
 MOVE	SPEC	Kuuchuu Carbonadium Coil	air 236+K	16	4	55	-	-	M	

@@ -22,15 +22,15 @@ MOVE	NORM	Crouch LK	2LK	6	2	10	+2	+1	M	Low
 MOVE	NORM	Crouch MK	2MK	4	6	18	-16	-17	M	
 MOVE	NORM	Crouch HK	2HK	9	2	29	KD	-13	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	14	+10	+9	M	Overhead
-MOVE	NORM	Jump MP	j.MP	6	2	9	+3	+2	M	Overhead
+MOVE	NORM	Jump MP	j.MP	5	6	8	+3	+2	M	Overhead
 MOVE	NORM	Jump HP	j.HP	7	8	18	+18	+13	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	10	12	+9	+8	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	2	10	+0	-1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	4	13	10	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	3	15	-	-	M	Overhead,AirFin
-MOVE	CMD	Jump Down MP	j.2MP	6	2	7	+5	+4	M	Overhead
+MOVE	CMD	Jump Down MP	j.2MP	5	10	8	+5	+4	M	Overhead
 MOVE	CMD	Jump Down HP	j.2HP	8	9	7	+17	+10	M	Overhead,AirFin
 MOVE	CMD	Jump Down LK	j.2LK	5	10	14	-5	-10	M	Overhead
-MOVE	CMD	Jump Down MK	j.2MK	6	2	10	+2	-11	M	Overhead
+MOVE	CMD	Jump Down MK	j.2MK	5	8	8	+2	-11	M	Overhead
 MOVE	CMD	Jump Down HK	j.2HK	8	7	12	+7	+0	M	Overhead,AirFin
 MOVE	CMD	Beam Throw	63214+P	-	-	-	-	-	-	Throw
 MOVE	CMD	Crouching Kick Throw	1/3+HK	-	-	-	-	-	-	Throw
@@ -43,5 +43,5 @@ MOVE	SPEC	Cyclone Kick	214+K	11	21(12)	26	-7	-14	M
 MOVE	SPEC	Optic Sweep	632+P	24	1	44	-	-	M	Soft KD
 MOVE	SPEC	Rapid Punches	[4]6+P	6	2	9	+7	+7	M	
 MOVE	HYPER	Super Optic Blast	236+KK	28	1	80	-3	-	M	
-MOVE	HYPER	Mega Optic Blast	236+PP	35	1	108	KD	-	M	Soft KD
+MOVE	HYPER	Mega Optic Blast	236+PP	35	1	108	KD	-25	M	Soft KD
 NOTE	Cyclone Kick: start-up or recovery depends on a held button or a code timer

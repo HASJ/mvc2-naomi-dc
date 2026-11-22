@@ -34,10 +34,10 @@ Normals
   Crouch MK | 2MK   | 7  | 6   | 15  | -2     | -7  | [M] | Low
   Crouch HK | 2HK   | 11 | 8   | 20  | KD     | -10 | [M] | Low
   Jump LP   | j.LP  | 5  | 8   | 10  | -6     | -7  | [M] | Overhead
-  Jump MP   | j.MP  | 5  | 2   | 6   | +4     | +3  | [M] | Overhead
+  Jump MP   | j.MP  | 5  | 10  | 6   | +4     | +3  | [M] | Overhead
   Jump HP   | j.HP  | 11 | 5   | 18  | +16    | +11 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 8   | 10  | -6     | -7  | [M] | Overhead
-  Jump MK   | j.MK  | 6  | 4   | 7   | +1     | +0  | [M] | Overhead
+  Jump MK   | j.MK  | 6  | 8   | 7   | +1     | +0  | [M] | Overhead
   Jump HK   | j.HK  | 9  | 12  | 20  | +11    | +6  | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -80,7 +80,7 @@ Hypers
   Haru Ichiban          | 214+KK        | 16 | 54(28) | 47  | KD     | -83 | [M] |
   Dark Sakura Change    | 421+LK        | -  | -      | 81  | -      | -   | [M] | Invuln:1-24F
   Midare Zakura         | 236+PP        | 26 | 25     | 37  | KD     | -33 | [M] |
-  Shinkuu Hadouken      | 214+PP        | 15 | 1      | 127 | Launch | -70 | [M] |
+  Shinkuu Hadouken      | 214+PP        | 15 | 1      | 127 | Launch | -60 | [M] |
   Dark Midare Zakura    | 236+KK        | 26 | 25     | 37  | KD     | -33 | [M] |
   Dark Shinkuu Hadouken | 236+PP        | 17 | 1      | 82  | KD     | -5  | [M] | Projectile
   Shun Goku Satsu       | LP, LP, 6, LK | -  | -      | 51  | -      | -   | [M] | Invuln:25-104F,Throw

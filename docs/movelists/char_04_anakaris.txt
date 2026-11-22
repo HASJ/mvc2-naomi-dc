@@ -34,7 +34,7 @@ Normals
   Crouch MK | 2MK   | 9  | 5   | 17  | -3     | -8  | [M] | Low
   Crouch HK | 2HK   | 9  | 4   | 29  | KD     | -15 | [M] | Low
   Jump LP   | j.LP  | 4  | 15  | 12  | -15    | -16 | [M] | Overhead
-  Jump MP   | j.MP  | 5  | 3   | 14  | -5     | -6  | [M] | Overhead
+  Jump MP   | j.MP  | 5  | 5   | 14  | -5     | -6  | [M] | Overhead
   Jump HP   | j.HP  | 7  | 6   | 27  | -14    | -19 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | -  | -   | -   | -      | -   | [-] | Overhead
   Jump MK   | j.MK  | -  | -   | -   | -      | -   | [-] | Overhead
@@ -69,7 +69,7 @@ Hypers
 ------
   Move                | Input             | St | Act    | Rec | Hit    | Blk | Src | Properties
   --------------------+-------------------+----+--------+-----+--------+-----+-----+-----------
-  Pharaoh Magic       | HK, LP, 2, LK, HP | -  | -      | 349 | -      | -   | [M] |
+  Pharaoh Magic       | HK, LP, 2, LK, HP | -  | -      | 350 | -      | -   | [M] |
   Pharaoh Cobra Throw | 4,6+PP            | -  | -      | 224 | -      | -   | [M] | Projectile
   Pharaoh Illusion    | LP, LP, 6, LK, HP | 5  | 34(12) | 235 | Launch | -   | [M] |
   Coffin Fall         | 22+PP             | -  | -      | 332 | -      | -   | [M] |

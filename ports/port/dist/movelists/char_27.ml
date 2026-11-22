@@ -21,13 +21,13 @@ MOVE	NORM	Crouch LK	2LK	5	2	8	+2	+1	M	Low
 MOVE	NORM	Crouch MK	2MK	7	3	13	+3	-2	M	Low
 MOVE	NORM	Crouch HK	2HK	10	4	33	KD	-19	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	5	+6	+5	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	3	8	+17	+12	M	Overhead
+MOVE	NORM	Jump MP	j.MP	6	8	2	+17	+12	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	5	13	+20	+13	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	4	+14	+9	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	2	12	+17	+12	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	12	12	+17	+12	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	14	-1	-6	M	Overhead,AirFin
 MOVE	CMD	Inazuma Kick	6+HK	31	8	12	+3	-2	M	Overhead
-MOVE	CMD	Jump Up MK	j.8MK	4	2	12	+17	+12	M	Overhead
+MOVE	CMD	Jump Up MK	j.8MK	7	12	12	+17	+12	M	Overhead
 MOVE	CMD	Jump Up HK	j.8HK	10	6	13	+19	+12	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Hadouken (LP)	236+LP	12	1	40	-11	-18	M	Projectile

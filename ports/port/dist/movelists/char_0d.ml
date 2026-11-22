@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	7	4	28	-20	-14	M	Low
 MOVE	NORM	Crouch MK	2MK	11	6	32	-13	-20	M	
 MOVE	NORM	Crouch HK	2HK	10	4	41	Launch	-23	M	
 MOVE	NORM	Jump LP	j.LP	7	12	4	+11	+17	M	Overhead
-MOVE	NORM	Jump MP	j.MP	8	5	31	+8	+16	M	Overhead,AirFin
+MOVE	NORM	Jump MP	j.MP	7	6	14	+8	+16	M	Overhead,AirFin
 MOVE	NORM	Jump HP	j.HP	15	9	20	-3	-4	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	10	9	-7	-1	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	4	22	-14	-8	M	Overhead
+MOVE	NORM	Jump MK	j.MK	5	10	22	-14	-8	M	Overhead
 MOVE	NORM	Jump HK	j.HK	16	8	10	+17	+16	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gamma Charge (LK)	[4]6+LK	11	15	30	Launch	-27	M	Invuln:11F
@@ -37,4 +37,4 @@ MOVE	SPEC	Gamma Charge (upward) (LK)	[2]8+LK	4	16	38	Launch	-	M
 MOVE	SPEC	Gamma Charge (upward) (HK)	[2]8+HK	4	32	57	Launch	-	M	
 MOVE	HYPER	Gamma Crush	214+PP	14	35	100	KD	-121	M	
 MOVE	HYPER	Gamma Wave	236+PP	24	1	59	KD	-26	M	Projectile
-MOVE	HYPER	Gamma Quake	236+KK	7	14(5)	80	KD	-66	M	
+MOVE	HYPER	Gamma Quake	236+KK	7	14(5)	80	KD	+0	M	

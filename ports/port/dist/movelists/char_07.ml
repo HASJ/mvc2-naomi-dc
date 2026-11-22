@@ -24,10 +24,10 @@ MOVE	NORM	Jump LP	j.LP	3	10	10	-7	-8	M	Overhead
 MOVE	NORM	Jump MP	j.MP	3	4	9	+0	-1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	7	4	20	-3	-8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	13	8	-8	-9	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	4	6	+2	+1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	4	2	6	+2	+1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	28(16)	8	+18	+13	M	Overhead,AirFin
 MOVE	CMD	Crouch Forward HP	3+HP	7	15	22	KD	-19	M	Low
-MOVE	CMD	Jump Down HK (high)	j.2HK	7	28(16)	8	+24	+17	M	Overhead
+MOVE	CMD	Jump Down HK (high)	j.2HK	8	13	16	+24	+17	M	Overhead
 MOVE	SPEC	Tornado Claw (LP)	623+LP	7	23	25	Launch	-26	M	
 MOVE	SPEC	Tornado Claw (HP)	623+HP	7	25	39	Launch	-42	M	
 MOVE	SPEC	Berserker Barrage (LP)	236+LP	8	1	34	Launch	-3	M	Projectile

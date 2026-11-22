@@ -21,12 +21,12 @@ MOVE	NORM	Crouch LK	2LK	5	2	16	-6	-7	M	Low
 MOVE	NORM	Crouch MK	2MK	5	4	20	-5	-10	M	
 MOVE	NORM	Crouch HK	2HK	11	3	42	KD	-25	M	Low
 MOVE	NORM	Jump LP	j.LP	4	8	4	-	-	M	Overhead
-MOVE	NORM	Jump MP	j.MP	5	2	8	+2	+1	M	Overhead
+MOVE	NORM	Jump MP	j.MP	5	7	8	+2	+1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	6	12	+20	+13	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	10	8	+9	+8	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	3	6	+3	+2	M	Overhead
+MOVE	NORM	Jump MK	j.MK	5	6	6	+3	+2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	10	5	12	+23	+16	M	Overhead,AirFin
-MOVE	CMD	Jump Down HK	j.2HK	13	4	-	-	-	C	Overhead,AirFin
+MOVE	CMD	Jump Down HK	j.2HK	13	11	6	+14	+7	M	Overhead,AirFin
 MOVE	SPEC	Repeating Punches (LP)	236+LP	9	37(22)	28	Launch	-28	M	
 MOVE	SPEC	Repeating Punches (HP)	236+HP	9	52(25)	28	Launch	-28	M	
 MOVE	SPEC	Leap (Ken's power) (LK)	236+LK	-	-	38	-	-	C	Invuln:1-22F
@@ -39,5 +39,4 @@ MOVE	SPEC	Rising Repeating Punches (HP)	623+HP	13	36(24)	29	KD	-47	M	Invuln:13-1
 MOVE	SPEC	Dive Punch	623+K	59	25	28	KD	-11	M	AirFin
 MOVE	HYPER	Goodnight Sugah	236+PP	22	52(30)	137	KD	-13	M	Low,Invuln:18-21F,Armor
 MOVE	HYPER	Shun Goku Satsu (Akuma's power)	LP, LP, 6, LK, HP	-	-	79	-	-	C	Invuln:8-79F
-NOTE	Jump Down HK: recovery continues in a later state, so it is not listed
 NOTE	Leap, Screw Piledriver and Shun Goku Satsu need the matching power from Power Drain: their timing is not measured

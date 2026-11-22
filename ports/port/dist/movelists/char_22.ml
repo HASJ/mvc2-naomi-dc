@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	5	3	9	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	7	6	15	-2	-7	M	Low
 MOVE	NORM	Crouch HK	2HK	11	8	20	KD	-10	M	Low
 MOVE	NORM	Jump LP	j.LP	5	8	10	-6	-7	M	Overhead
-MOVE	NORM	Jump MP	j.MP	5	2	6	+4	+3	M	Overhead
+MOVE	NORM	Jump MP	j.MP	5	10	6	+4	+3	M	Overhead
 MOVE	NORM	Jump HP	j.HP	11	5	18	+16	+11	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	10	-6	-7	M	Overhead
-MOVE	NORM	Jump MK	j.MK	6	4	7	+1	+0	M	Overhead
+MOVE	NORM	Jump MK	j.MK	6	8	7	+1	+0	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	12	20	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Forward + HK standing	6+HK	29	6	19	-3	-8	M	Overhead
 MOVE	SPEC	Shunpukyaku (LK)	214+LK	22	8	16	Launch	-6	M	
@@ -52,7 +52,7 @@ MOVE	SPEC	Ashura Senkuu F (KK)	623+KK	-	-	57	-	-	M	Invuln:1-46F
 MOVE	HYPER	Haru Ichiban	214+KK	16	54(28)	47	KD	-83	M	
 MOVE	HYPER	Dark Sakura Change	421+LK	-	-	81	-	-	M	Invuln:1-24F
 MOVE	HYPER	Midare Zakura	236+PP	26	25	37	KD	-33	M	
-MOVE	HYPER	Shinkuu Hadouken	214+PP	15	1	127	Launch	-70	M	
+MOVE	HYPER	Shinkuu Hadouken	214+PP	15	1	127	Launch	-60	M	
 MOVE	HYPER	Dark Midare Zakura	236+KK	26	25	37	KD	-33	M	
 MOVE	HYPER	Dark Shinkuu Hadouken	236+PP	17	1	82	KD	-5	M	Projectile
 MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	51	-	-	M	Invuln:25-104F,Throw

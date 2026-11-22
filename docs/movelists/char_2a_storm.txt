@@ -34,10 +34,10 @@ Normals
   Crouch MK | 2MK   | 7  | 6   | 30  | KD     | -22 | [M] | Low
   Crouch HK | 2HK   | 9  | 4   | 24  | Launch | -10 | [M] | Launcher
   Jump LP   | j.LP  | 5  | 6   | 5   | -      | -   | [M] | Overhead
-  Jump MP   | j.MP  | 4  | 2   | 6   | +4     | +3  | [M] | Overhead
+  Jump MP   | j.MP  | 4  | 4   | 6   | +4     | +3  | [M] | Overhead
   Jump HP   | j.HP  | 11 | 6   | 18  | +22    | +15 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 4  | 7   | 8   | -3     | -4  | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 3   | 8   | +1     | +0  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 2   | 8   | +1     | +0  | [M] | Overhead
   Jump HK   | j.HK  | 9  | 4   | 22  | +21    | +14 | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -45,7 +45,7 @@ Command Normals
   Move                 | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+-------+----+-----+-----+--------+-----+-----+-----------
   Jump MP (stick up)   | j.8MP | 5  | 4   | 5   | -      | -   | [M] | Overhead
-  Jump MP (stick down) | j.2MP | 4  | 2   | 7   | +3     | +2  | [M] | Overhead
+  Jump MP (stick down) | j.2MP | 4  | 4   | 7   | +3     | +2  | [M] | Overhead
   Lightning Attack     | HP+LK | 11 | 32  | 27  | Launch | -15 | [M] |
 
 Specials
@@ -55,7 +55,7 @@ Specials
   Typhoon (LK)          | 236+LK     | 14 | 1   | 63  | -20    | -27 | [M] | Air Finisher,Projectile
   Typhoon (HK)          | 236+HK     | 26 | 1   | 67  | -24    | -31 | [M] | Air Finisher,Projectile
   Flight                | 214+KK     | -  | -   | 37  | -      | -   | [M] |
-  Double Typhoon        | 63214+K    | 73 | 1   | 13  | Launch | +14 | [M] | Projectile
+  Double Typhoon        | 63214+K    | 73 | 1   | 13  | Launch | +16 | [M] | Projectile
   Lightning Sphere (LP) | air 214+LP | 19 | 1   | 42  | -      | -   | [M] | Overhead,Projectile
   Lightning Sphere (HP) | air 214+HP | 19 | 1   | 36  | -      | -   | [M] | Overhead,Projectile
 
@@ -64,6 +64,6 @@ Hypers
   Move            | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   ----------------+----------+----+-----+-----+-----+-----+-----+--------------------
   Lightning Storm | 41236+PP | 38 | 1   | 101 | KD  | -44 | [M] | Soft KD,Invuln:1-6F
-  Hail Storm      | 214+PP   | 49 | 1   | 39  | KD  | +38 | [M] | Soft KD
+  Hail Storm      | 214+PP   | 49 | 1   | 39  | KD  | +32 | [M] | Soft KD
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -22,7 +22,7 @@ Normals
   Move      | Input | St | Act   | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-------+-----+--------+-----+-----+----------------------
   Stand LP  | 5LP   | 5  | 11(4) | 8   | +4     | -6  | [M] |
-  Stand MP  | 5MP   | 3  | 2     | 8   | +1     | -4  | [M] |
+  Stand MP  | 5MP   | 9  | 2     | 22  | +1     | -4  | [M] |
   Stand HP  | 5HP   | 11 | 20(4) | 20  | Launch | +2  | [M] |
   Stand LK  | 5LK   | 6  | 2     | 12  | +4     | +3  | [M] |
   Stand MK  | 5MK   | 8  | 4     | 19  | +4     | -1  | [M] |
@@ -34,10 +34,10 @@ Normals
   Crouch MK | 2MK   | 8  | 4     | 21  | +0     | -5  | [M] | Low
   Crouch HK | 2HK   | 11 | 7     | 30  | KD     | -16 | [M] | Low
   Jump LP   | j.LP  | 5  | 6     | 9   | -      | -   | [M] | Overhead
-  Jump MP   | j.MP  | 3  | 2     | 8   | +4     | +3  | [M] | Overhead
+  Jump MP   | j.MP  | 5  | 4     | 9   | +4     | +3  | [M] | Overhead
   Jump HP   | j.HP  | 12 | 4     | 15  | +18    | +13 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 8     | 12  | -      | -   | [M] | Overhead
-  Jump MK   | j.MK  | 6  | 2     | 12  | +4     | +3  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 4     | 8   | +4     | +3  | [M] | Overhead
   Jump HK   | j.HK  | 11 | 4     | 17  | +17    | +10 | [M] | Overhead,Air Finisher
 
 Specials
@@ -52,10 +52,10 @@ Specials
 
 Hypers
 ------
-  Move             | Input    | St | Act    | Rec | Hit | Blk | Src | Properties
-  -----------------+----------+----+--------+-----+-----+-----+-----+-----------
-  Berserker Claw X | 236+PP   | 34 | 99(35) | 43  | KD  | -28 | [M] |
-  Hyper Birdie     | 63214+KK | 49 | 1      | 181 | -20 | -89 | [M] | Projectile
-  Weapon X Rush    | 623+PP   | 35 | 98(12) | 95  | KD  | -25 | [M] |
+  Move             | Input    | St | Act    | Rec | Hit | Blk  | Src | Properties
+  -----------------+----------+----+--------+-----+-----+------+-----+-----------
+  Berserker Claw X | 236+PP   | 34 | 99(35) | 43  | KD  | -28  | [M] |
+  Hyper Birdie     | 63214+KK | 49 | 1      | 181 | -20 | -137 | [M] | Projectile
+  Weapon X Rush    | 623+PP   | 35 | 98(12) | 95  | KD  | -25  | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	4	2	10	+2	+1	M	Low
 MOVE	NORM	Crouch MK	2MK	6	4	15	+2	-3	M	Low
 MOVE	NORM	Crouch HK	2HK	9	6	30	KD	-18	M	Low
 MOVE	NORM	Jump LP	j.LP	4	10	10	-8	-9	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	2	6	+6	+5	M	Overhead
+MOVE	NORM	Jump MP	j.MP	4	4	7	+6	+5	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	6	17	+16	+11	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	8	-6	-7	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	2	8	+4	+3	M	Overhead
+MOVE	NORM	Jump MK	j.MK	4	6	7	+4	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	6	18	+15	+10	M	Overhead,AirFin
 MOVE	CMD	Back HK	4+HK	10	7	24	-5	-12	M	
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
@@ -43,5 +43,5 @@ MOVE	SPEC	Cannon Strike (HK)	air 214+HK	21	9	10	Launch	+0	M	AirFin
 MOVE	SPEC	Cannon Drill (LK)	air 236+LK	11	12	31	KD	-17	M	AirFin
 MOVE	SPEC	Cannon Drill (HK)	air 236+HK	11	24	30	KD	-29	M	AirFin
 MOVE	HYPER	Spin Drive Smasher	236+KK	19	64(60)	51	KD	-61	M	
-MOVE	HYPER	Killer Bee Assault	214+PP	41	48(36)	95	KD	-45	M	Soft KD,Invuln:9-16F;21-81F
+MOVE	HYPER	Killer Bee Assault	214+PP	41	63(48)	95	KD	-45	M	Soft KD,Invuln:9-16F;21-81F
 MOVE	HYPER	Reverse Shaft Breaker	214+KK	14	48	76	KD	-101	M	

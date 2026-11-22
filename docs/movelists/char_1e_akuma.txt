@@ -34,10 +34,10 @@ Normals
   Crouch MK | 2MK   | 6  | 6   | 8   | +5     | +0  | [M] | Low
   Crouch HK | 2HK   | 7  | 6   | 26  | KD     | -14 | [M] | Low
   Jump LP   | j.LP  | 6  | 10  | 0   | +10    | +9  | [M] | Overhead
-  Jump MP   | j.MP  | 5  | 3   | 3   | +17    | +12 | [M] | Overhead
+  Jump MP   | j.MP  | 6  | 8   | 2   | +17    | +12 | [M] | Overhead
   Jump HP   | j.HP  | 9  | 6   | 4   | +14    | +9  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 8  | 10  | 0   | +8     | +7  | [M] | Overhead
-  Jump MK   | j.MK  | 7  | 10  | 6   | +2     | +3  | [M] | Overhead
+  Jump MK   | j.MK  | 8  | 12  | 4   | +2     | +3  | [M] | Overhead
   Jump HK   | j.HK  | 8  | 6   | 8   | +11    | +6  | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -46,7 +46,7 @@ Command Normals
   --------------+----------+----+-----+-----+-----+-----+-----+----------------------
   Zugai Hasatsu | 6+HP     | 27 | 8   | 16  | -1  | -6  | [M] | Overhead
   Hop Kick      | 6+HK     | 17 | 2   | 9   | +8  | +3  | [M] |
-  Jump Up MK    | j.8MK    | 7  | 10  | 6   | +16 | +11 | [M] | Overhead
+  Jump Up MK    | j.8MK    | 5  | 12  | 4   | +16 | +11 | [M] | Overhead
   Jump Up HK    | j.8HK    | 13 | 6   | 9   | +13 | +8  | [M] | Overhead,Air Finisher
   Jigoku Guruma | 63214+HK | -  | -   | -   | -   | -   | [-] | Throw
   Air Throw     | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
@@ -76,7 +76,7 @@ Hypers
 ------
   Move                  | Input             | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------------------+-------------------+----+--------+-----+--------+-----+-----+--------------------
-  Tenma Gou Zankuu      | air 236+PP        | 17 | 1      | 87  | KD     | +9  | [M] | Projectile
+  Tenma Gou Zankuu      | air 236+PP        | 17 | 1      | 87  | KD     | -35 | [M] | Projectile
   Shun Goku Satsu       | LP, LP, 6, LK, HP | 5  | 3      | 51  | KD     | -   | [M] | Invuln:54-106F
   Messatsu Gou Shouryuu | 236+PP            | 5  | 58(40) | 64  | Launch | -54 | [M] | Invuln:1-34F;50-55F
   Messatsu Gou Hadou    | 214+PP            | 28 | 1      | 75  | KD     | -8  | [M] | Projectile

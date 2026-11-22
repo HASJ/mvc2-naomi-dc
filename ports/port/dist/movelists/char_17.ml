@@ -25,7 +25,7 @@ MOVE	NORM	Jump LP	j.LP	4	10	11	-	-	M	Overhead
 MOVE	NORM	Jump MP	j.MP	4	2	8	+2	+1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	3	19	-	-	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	2	14	-2	-3	M	Overhead
+MOVE	NORM	Jump MK	j.MK	6	2	14	-2	-3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	18	+21	+14	M	Overhead,AirFin
 MOVE	CMD	Forward HK (step in)	6+HK	20	3	28	-9	-14	M	
 MOVE	CMD	Air Throw	j.2/4/6+HK	-	-	-	-	-	-	Throw

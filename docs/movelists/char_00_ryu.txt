@@ -34,10 +34,10 @@ Normals
   Crouch MK | 2MK   | 7  | 3   | 13  | +3     | -2  | [M] | Low
   Crouch HK | 2HK   | 10 | 4   | 33  | KD     | -19 | [M] | Low
   Jump LP   | j.LP  | 5  | 10  | 5   | +6     | +5  | [M] | Overhead
-  Jump MP   | j.MP  | 4  | 3   | 8   | +2     | +3  | [M] | Overhead
+  Jump MP   | j.MP  | 5  | 8   | 2   | +2     | +3  | [M] | Overhead
   Jump HP   | j.HP  | 9  | 5   | 13  | +11    | +6  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 8  | 10  | 0   | +7     | +6  | [M] | Overhead
-  Jump MK   | j.MK  | 4  | 2   | 12  | +18    | +2  | [M] | Overhead
+  Jump MK   | j.MK  | 10 | 4   | 12  | +18    | +2  | [M] | Overhead
   Jump HK   | j.HK  | 8  | 6   | 8   | +11    | +6  | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -46,7 +46,7 @@ Command Normals
   -------------------+----------+----+-----+-----+-----+-----+-----+----------------------
   Collarbone Breaker | 6+HP     | 23 | 8   | 20  | +1  | -6  | [M] | Overhead
   Jumping Kick       | 6+HK     | 19 | 2   | 14  | -4  | -5  | [M] |
-  Jump Up MK         | j.8MK    | 4  | 2   | 12  | +17 | +12 | [M] | Overhead
+  Jump Up MK         | j.8MK    | 8  | 4   | 12  | +17 | +12 | [M] | Overhead
   Jump Up HK         | j.8HK    | 8  | 6   | 13  | +5  | +4  | [M] | Overhead,Air Finisher
   Air Throw          | j.4/6+HK | -  | -   | -   | -   | -   | [-] | Throw
 

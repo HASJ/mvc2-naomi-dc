@@ -24,9 +24,9 @@ MOVE	NORM	Jump LP	j.LP	4	16	10	-14	-15	M	Overhead
 MOVE	NORM	Jump MP	j.MP	5	3	6	+3	+2	M	Overhead
 MOVE	NORM	Jump HP	j.HP	11	8	21	-4	-11	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	16	11	-15	-16	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	5	7	+0	-1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	5	3	7	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	4	14	-	-	M	Overhead,AirFin
-MOVE	CMD	Jump MP (stick down)	j.2MP	5	3	6	+3	+2	M	Overhead
+MOVE	CMD	Jump MP (stick down)	j.2MP	5	7	6	+3	+2	M	Overhead
 MOVE	CMD	Jump HP (stick down)	j.2HP	11	3	24	-2	-9	M	Overhead,AirFin
 MOVE	CMD	Jump MK (stick up)	j.8MK	5	3	7	+0	-1	M	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
@@ -37,5 +37,5 @@ MOVE	SPEC	Six-hand Grapple	623+P	-	-	100	-	-	M	Throw
 MOVE	HYPER	Metamorphose	214+PP	9	2	10	Launch	+6	M	Dur:420F
 MOVE	HYPER	Power Dance / Speed Dance	236/214+KK	-	-	81	-	-	M	Dur:600F
 MOVE	HYPER	Hyper Metamorphose (not used)	236+PP	22	116	-	-	-	C	Dur:420F
-MOVE	HYPER	Stampede Sword	236+PP	39	1	126	-17	-90	M	Projectile
+MOVE	HYPER	Stampede Sword	236+PP	39	1	126	-18	-24	M	Projectile
 NOTE	Hyper Metamorphose (not used): recovery continues in a later state, so it is not listed

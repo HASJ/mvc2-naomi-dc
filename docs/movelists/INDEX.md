@@ -9,13 +9,13 @@ computed from `PLXX_DAT.BIN`.
 | 01 | [Zangief](char_01_zangief.txt) | full | 39 | 29 | 0 |
 | 02 | [Guile](char_02_guile.txt) | full | 37 | 36 | 0 |
 | 03 | [Morrigan](char_03_morrigan.txt) | full | 30 | 30 | 0 |
-| 04 | [Anakaris](char_04_anakaris.txt) | full | 40 | 34 | 3 |
+| 04 | [Anakaris](char_04_anakaris.txt) | full | 37 | 34 | 0 |
 | 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 54 | 52 | 1 |
 | 06 | [Cyclops](char_06_cyclops.txt) | full | 35 | 30 | 0 |
 | 07 | [Wolverine](char_07_wolverine.txt) | full | 30 | 30 | 0 |
 | 08 | [Psylocke](char_08_psylocke.txt) | full | 31 | 30 | 0 |
 | 09 | [Iceman](char_09_iceman.txt) | full | 30 | 25 | 0 |
-| 0a | [Rogue](char_0a_rogue.txt) | full | 31 | 26 | 5 |
+| 0a | [Rogue](char_0a_rogue.txt) | full | 31 | 27 | 4 |
 | 0b | [Captain America](char_0b_captain_america.txt) | full | 30 | 30 | 0 |
 | 0c | [Spider-Man](char_0c_spider_man.txt) | full | 29 | 29 | 0 |
 | 0d | [Hulk](char_0d_hulk.txt) | full | 30 | 29 | 0 |
@@ -59,7 +59,7 @@ computed from `PLXX_DAT.BIN`.
 | 33 | [Iron Man](char_33_iron_man.txt) | full | 30 | 24 | 0 |
 | 34 | [Sentinel](char_34_sentinel.txt) | full | 25 | 23 | 0 |
 | 35 | [Blackheart](char_35_blackheart.txt) | full | 24 | 19 | 0 |
-| 36 | [Thanos](char_36_thanos.txt) | full | 28 | 27 | 1 |
+| 36 | [Thanos](char_36_thanos.txt) | full | 28 | 28 | 0 |
 | 37 | [Jin](char_37_jin.txt) | full | 28 | 27 | 0 |
 | 38 | [Captain Commando](char_38_captain_commando.txt) | full | 27 | 27 | 0 |
 | 39 | [Wolverine (Bone)](char_39_wolverine_bone.txt) | full | 31 | 29 | 2 |

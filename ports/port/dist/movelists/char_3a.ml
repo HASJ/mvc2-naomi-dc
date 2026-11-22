@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	7	6	21	-15	-16	M	Low
 MOVE	NORM	Crouch MK	2MK	7	6	21	-8	-23	M	Low
 MOVE	NORM	Crouch HK	2HK	13	4	32	KD	-6	M	Low
 MOVE	NORM	Jump LP	j.LP	5	6	12	+1	+0	M	Overhead
-MOVE	NORM	Jump MP	j.MP	7	4	4	+13	+8	M	Overhead
+MOVE	NORM	Jump MP	j.MP	5	4	1	+13	+8	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	4	28	+14	+7	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	4	24	-6	-7	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	4	4	+4	+3	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	8	4	+4	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	4	28	+13	+6	M	Overhead,AirFin
 MOVE	SPEC	Kobun Fire (LP)	236+LP	18	1	67	-30	-45	M	Soft KD
 MOVE	SPEC	Kobun Fire (HP)	236+HP	18	1	67	-30	-43	M	Soft KD

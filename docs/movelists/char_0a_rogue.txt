@@ -34,17 +34,17 @@ Normals
   Crouch MK | 2MK   | 5  | 4   | 20  | -5     | -10 | [M] |
   Crouch HK | 2HK   | 11 | 3   | 42  | KD     | -25 | [M] | Low
   Jump LP   | j.LP  | 4  | 8   | 4   | -      | -   | [M] | Overhead
-  Jump MP   | j.MP  | 5  | 2   | 8   | +2     | +1  | [M] | Overhead
+  Jump MP   | j.MP  | 5  | 7   | 8   | +2     | +1  | [M] | Overhead
   Jump HP   | j.HP  | 9  | 6   | 12  | +20    | +13 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 6  | 10  | 8   | +9     | +8  | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 3   | 6   | +3     | +2  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 6   | 6   | +3     | +2  | [M] | Overhead
   Jump HK   | j.HK  | 10 | 5   | 12  | +23    | +16 | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move         | Input | St | Act | Rec | Hit | Blk | Src | Properties
   -------------+-------+----+-----+-----+-----+-----+-----+----------------------
-  Jump Down HK | j.2HK | 13 | 4   | -   | -   | -   | [C] | Overhead,Air Finisher
+  Jump Down HK | j.2HK | 13 | 11  | 6   | +14 | +7  | [M] | Overhead,Air Finisher
 
 Specials
 --------
@@ -72,5 +72,4 @@ Hypers
 
 Notes
 -----
-  * Jump Down HK: recovery continues in a later state, so it is not listed
   * Leap, Screw Piledriver and Shun Goku Satsu need the matching power from Power Drain: their timing is not measured

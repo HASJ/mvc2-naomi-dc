@@ -54,7 +54,7 @@ Specials
   Schwarzaile (HP) | 236+HP  | 12 | 30  | 69  | Launch | -88 | [M] |
   Fantome (LK)     | 214+LK  | -  | -   | 41  | -      | -   | [M] | Projectile
   Fantome (HK)     | 214+HK  | -  | -   | 41  | -      | -   | [M] | Projectile
-  Sublimation      | 236+K   | 34 | 1   | 15  | Launch | +47 | [M] | Projectile
+  Sublimation      | 236+K   | 34 | 1   | 15  | Launch | +39 | [M] | Projectile
   Rafale Cannon    | 63214+P | 15 | 1   | 92  | Launch | +0  | [M] | Projectile,Invuln:52-86F;114-145F
 
 Hypers

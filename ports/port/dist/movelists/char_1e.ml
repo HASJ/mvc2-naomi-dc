@@ -21,14 +21,14 @@ MOVE	NORM	Crouch LK	2LK	5	6	4	+2	+1	M	Low
 MOVE	NORM	Crouch MK	2MK	6	6	8	+5	+0	M	Low
 MOVE	NORM	Crouch HK	2HK	7	6	26	KD	-14	M	Low
 MOVE	NORM	Jump LP	j.LP	6	10	0	+10	+9	M	Overhead
-MOVE	NORM	Jump MP	j.MP	5	3	3	+17	+12	M	Overhead
+MOVE	NORM	Jump MP	j.MP	6	8	2	+17	+12	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	6	4	+14	+9	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	8	10	0	+8	+7	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	10	6	+2	+3	M	Overhead
+MOVE	NORM	Jump MK	j.MK	8	12	4	+2	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	8	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Zugai Hasatsu	6+HP	27	8	16	-1	-6	M	Overhead
 MOVE	CMD	Hop Kick	6+HK	17	2	9	+8	+3	M	
-MOVE	CMD	Jump Up MK	j.8MK	7	10	6	+16	+11	M	Overhead
+MOVE	CMD	Jump Up MK	j.8MK	5	12	4	+16	+11	M	Overhead
 MOVE	CMD	Jump Up HK	j.8HK	13	6	9	+13	+8	M	Overhead,AirFin
 MOVE	CMD	Jigoku Guruma	63214+HK	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
@@ -48,7 +48,7 @@ MOVE	SPEC	Ashura Senkuu B (PP)	421+PP	-	-	40	-	-	M	Invuln:1-56F
 MOVE	SPEC	Ashura Senkuu B (KK)	421+KK	-	-	42	-	-	M	Invuln:1-56F
 MOVE	SPEC	Tenma Kuujinkyaku (LK)	air 236+LK	13	11	12	Launch	+0	M	
 MOVE	SPEC	Tenma Kuujinkyaku (HK)	air 236+HK	17	11	4	+12	+11	M	
-MOVE	HYPER	Tenma Gou Zankuu	air 236+PP	17	1	87	KD	+9	M	Projectile
+MOVE	HYPER	Tenma Gou Zankuu	air 236+PP	17	1	87	KD	-35	M	Projectile
 MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK, HP	5	3	51	KD	-	M	Invuln:54-106F
 MOVE	HYPER	Messatsu Gou Shouryuu	236+PP	5	58(40)	64	Launch	-54	M	Invuln:1-34F;50-55F
 MOVE	HYPER	Messatsu Gou Hadou	214+PP	28	1	75	KD	-8	M	Projectile

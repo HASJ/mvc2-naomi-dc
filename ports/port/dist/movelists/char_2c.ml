@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	2	4	9	-1	-2	M	Low
 MOVE	NORM	Crouch MK	2MK	2	8	21	-2	-7	M	Low
 MOVE	NORM	Crouch HK	2HK	7	35	8	KD	-25	M	Low
 MOVE	NORM	Jump LP	j.LP	3	8	12	+9	+8	M	Overhead
-MOVE	NORM	Jump MP	j.MP	3	3	9	+2	+1	M	Overhead
+MOVE	NORM	Jump MP	j.MP	3	6	9	+2	+1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	13	8	+17	+12	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	10	11	+9	+8	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	6	10	+18	+13	M	Overhead
+MOVE	NORM	Jump MK	j.MK	3	8	23	+18	+13	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	6	15	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Jump Down LK	j.2LK	3	11	9	+10	+9	M	Overhead
 MOVE	SPEC	EM Disruptor (LP)	41236+LP	5	1	44	Launch	-13	M	Projectile
@@ -35,4 +35,4 @@ MOVE	SPEC	Magnetic Blast	air 896+P	14	1	40	-6	-13	M	Projectile
 MOVE	SPEC	Magnetic Forcefield (LK)	41236+LK	-	-	61	-	-	M	
 MOVE	SPEC	Magnetic Forcefield (HK)	41236+HK	-	-	57	-	-	M	
 MOVE	HYPER	Magnetic Shockwave	236+PP	24	1	87	KD	-51	M	Projectile
-MOVE	HYPER	Magnetic Tempest	236+KK	34	1	121	KD	+3	M	Projectile
+MOVE	HYPER	Magnetic Tempest	236+KK	36	1	119	KD	+11	M	Projectile

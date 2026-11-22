@@ -37,14 +37,14 @@ Normals
   Jump MP   | j.MP  | 5  | 3      | 6   | +3     | +2  | [M] | Overhead
   Jump HP   | j.HP  | 11 | 8      | 21  | -4     | -11 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 16     | 11  | -15    | -16 | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 5      | 7   | +0     | -1  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 3      | 7   | +0     | -1  | [M] | Overhead
   Jump HK   | j.HK  | 11 | 4      | 14  | -      | -   | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move                 | Input       | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------------+-------------+----+-----+-----+-----+-----+-----+----------------------
-  Jump MP (stick down) | j.2MP       | 5  | 3   | 6   | +3  | +2  | [M] | Overhead
+  Jump MP (stick down) | j.2MP       | 5  | 7   | 6   | +3  | +2  | [M] | Overhead
   Jump HP (stick down) | j.2HP       | 11 | 3   | 24  | -2  | -9  | [M] | Overhead,Air Finisher
   Jump MK (stick up)   | j.8MK       | 5  | 3   | 7   | +0  | -1  | [M] | Overhead
   Air Throw            | j.4/6+HP/HK | -  | -   | -   | -   | -   | [-] | Throw
@@ -65,7 +65,7 @@ Hypers
   Metamorphose                  | 214+PP     | 9  | 2   | 10  | Launch | +6  | [M] | Dur:420F
   Power Dance / Speed Dance     | 236/214+KK | -  | -   | 81  | -      | -   | [M] | Dur:600F
   Hyper Metamorphose (not used) | 236+PP     | 22 | 116 | -   | -      | -   | [C] | Dur:420F
-  Stampede Sword                | 236+PP     | 39 | 1   | 126 | -17    | -90 | [M] | Projectile
+  Stampede Sword                | 236+PP     | 39 | 1   | 126 | -18    | -24 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

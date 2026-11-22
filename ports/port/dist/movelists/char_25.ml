@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	5	13	8	+4	+3	M	Low
 MOVE	NORM	Crouch MK	2MK	9	4	12	+3	-2	M	Low
 MOVE	NORM	Crouch HK	2HK	5	17	10	KD	-6	M	Low
 MOVE	NORM	Jump LP	j.LP	7	2	8	-	-	M	Overhead
-MOVE	NORM	Jump MP	j.MP	3	2	6	+6	+5	M	Overhead
+MOVE	NORM	Jump MP	j.MP	5	4	4	+6	+5	M	Overhead
 MOVE	NORM	Jump HP	j.HP	13	6	24	-	-	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	8	5	9	+6	+5	M	Overhead
-MOVE	NORM	Jump MK	j.MK	6	5	8	+4	+3	M	Overhead
+MOVE	NORM	Jump MK	j.MK	5	4	6	+4	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	10	9	13	-	-	M	Overhead,AirFin
 MOVE	CMD	Jump HP, stick down	j.2HP	15	37	1	+12	+5	M	Overhead
 MOVE	CMD	Jump LK, stick down	j.2LK	15	30	6	+0	-1	M	Overhead

@@ -12,19 +12,19 @@ MOVE	NORM	Stand LP	5LP	3	3	9	+3	+2	M
 MOVE	NORM	Stand MP	5MP	5	5	13	+1	-4	M	
 MOVE	NORM	Stand HP	5HP	8	4	17	-9	-3	M	
 MOVE	NORM	Stand LK	5LK	4	4	9	-1	-2	M	
-MOVE	NORM	Stand MK	5MK	9	9(6)	21	Launch	-6	M	
+MOVE	NORM	Stand MK	5MK	9	4	21	Launch	-6	M	
 MOVE	NORM	Stand HK	5HK	8	9	28	Launch	-14	M	Launcher
 MOVE	NORM	Crouch LP	2LP	3	4	8	+0	-1	M	
 MOVE	NORM	Crouch MP	2MP	6	4	12	+3	-2	M	
 MOVE	NORM	Crouch HP	2HP	8	4	17	-9	-3	M	
 MOVE	NORM	Crouch LK	2LK	5	4	11	-3	-4	M	Low
-MOVE	NORM	Crouch MK	2MK	9	9(6)	21	Launch	-6	M	Low
+MOVE	NORM	Crouch MK	2MK	9	4	21	Launch	-6	M	Low
 MOVE	NORM	Crouch HK	2HK	9	4	23	KD	-9	M	Low
 MOVE	NORM	Jump LP	j.LP	3	9	4	-1	-2	M	Overhead
-MOVE	NORM	Jump MP	j.MP	3	3	9	+3	+2	M	Overhead
+MOVE	NORM	Jump MP	j.MP	3	6	4	+3	+2	M	Overhead
 MOVE	NORM	Jump HP	j.HP	7	4	16	-1	-6	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	8	6	-2	-3	M	Overhead
-MOVE	NORM	Jump MK	j.MK	1	9(6)	8	Launch	-15	M	Overhead
+MOVE	NORM	Jump MK	j.MK	1	10	8	Launch	-15	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	14(11)	17	+16	+11	M	
 MOVE	CMD	Reishiki Kikou Ken	6+HP	11	1	38	Launch	-14	M	
 MOVE	CMD	Down-back + HK	1+HK	34	18	4	Launch	-1	M	Overhead

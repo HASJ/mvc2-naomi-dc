@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	6	3	12	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	8	5	18	-4	-9	M	
 MOVE	NORM	Crouch HK	2HK	11	4	27	KD	-13	M	Low
 MOVE	NORM	Jump LP	j.LP	4	10	8	-	-	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	3	10	-1	-2	M	Overhead
+MOVE	NORM	Jump MP	j.MP	4	8	10	-1	-2	M	Overhead
 MOVE	NORM	Jump HP	j.HP	12	9	20	+18	+13	M	Overhead
 MOVE	NORM	Jump LK	j.LK	4	9	8	-5	-6	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	3	12	-3	-4	M	Overhead
+MOVE	NORM	Jump MK	j.MK	4	9	12	-3	-4	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	12	18	+18	+13	M	Overhead,AirFin
 MOVE	SPEC	Venom Fang (LP)	236+LP	11	19	23	Launch	-8	M	
 MOVE	SPEC	Venom Fang (HP)	236+HP	15	29	23	Launch	-34	M	

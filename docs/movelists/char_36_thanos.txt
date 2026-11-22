@@ -34,10 +34,10 @@ Normals
   Crouch MK | 2MK   | 7  | 2     | 17  | KD     | -5  | [M] | Low
   Crouch HK | 2HK   | 10 | 2     | 27  | Launch | -11 | [M] |
   Jump LP   | j.LP  | 4  | 10    | 8   | -      | -   | [M] | Overhead
-  Jump MP   | j.MP  | 7  | 2     | 13  | -1     | -2  | [M] | Overhead
+  Jump MP   | j.MP  | 4  | 8     | 8   | -1     | -2  | [M] | Overhead
   Jump HP   | j.HP  | 15 | 8     | 17  | +24    | +17 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 8     | 9   | -5     | -6  | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 4     | 12  | -4     | -5  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 8     | 12  | -4     | -5  | [M] | Overhead
   Jump HK   | j.HK  | 10 | 6     | 22  | -3     | -10 | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -45,7 +45,7 @@ Command Normals
   Move                | Input | St | Act | Rec | Hit | Blk | Src | Properties
   --------------------+-------+----+-----+-----+-----+-----+-----+----------------------
   Back + standing HK  | 4+HK  | 9  | 6   | 23  | -4  | -11 | [M] |
-  Jump Down HK (high) | j.2HK | 11 | 40  | -   | -   | -   | [C] | Overhead,Air Finisher
+  Jump Down HK (high) | j.2HK | 11 | 14  | 0   | -26 | -33 | [M] | Overhead,Air Finisher
 
 Specials
 --------
@@ -61,12 +61,8 @@ Hypers
   Move             | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
   -----------------+--------+----+-----+-----+--------+------+-----+-----------
   Gauntlet Reality | 214+PP | 16 | 1   | 176 | KD     | -143 | [M] | Projectile
-  Gauntlet Space   | 236+KK | 27 | 1   | 172 | KD     | -42  | [M] | Projectile
+  Gauntlet Space   | 236+KK | 27 | 1   | 172 | KD     | -40  | [M] | Projectile
   Power Gem        | 236+PP | 13 | 1   | 70  | Launch | +13  | [M] | Projectile
   Soul Gem         | 214+KK | 13 | 1   | 210 | KD     | -57  | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Jump Down HK (high): recovery continues in a later state, so it is not listed
