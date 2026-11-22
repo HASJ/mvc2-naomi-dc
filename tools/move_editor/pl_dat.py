@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 import struct
 import zlib
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .constants import DOT_X_SCALE, DOT_Y_SCALE
 
@@ -129,11 +131,41 @@ def scale_rgba_nearest(
     return new_w, new_h, bytes(out), origin_x * scale_x, origin_y * scale_y
 
 
+@dataclass(frozen=True)
+class CharForms:
+    """A character whose palette changes with a form flag (src/pl_char.c:get_pl_col_adrs).
+
+    The form's line replaces the costume's bank 0 line only (pl_color_set copies one line from
+    get_pl_col_adrs; banks 1-7 are still the costume's). It lives in the special block that starts
+    EF_COL_ADRS = col_adrs + (col_cnt * 128 + 0x300) words in, i.e. at line 48 + 8 * col_cnt.
+    """
+
+    col_cnt: int  # col_cnt_tbl[char] in src/pl_data_tbl.c
+    labels: Tuple[str, ...]  # labels[0] is the normal form
+    ef_line: Tuple[Callable[[int], int], ...]  # per form >= 1: costume colour -> line within the EF block
+
+
+FORM_PALETTES: Dict[int, CharForms] = {
+    # PL_SAKURA: obj_flag (dark form), EF + (pl_color + 20) * 16
+    0x22: CharForms(col_cnt=1, labels=("Sakura", "Dark Sakura"), ef_line=(lambda c: c + 20,)),
+}
+# Same function, not selectable yet: PL_ZANGIEF armor_flag EF + (c + 8) * 16 (col_cnt 1),
+# PL_SONSON armor_flag EF + (c + 6) * 16 (col_cnt 1), PL_JIN lw[8] EF + c * 6 * 16 (col_cnt 2).
+
+
+def form_labels(char_id: int) -> Tuple[str, ...]:
+    """Form names of a character in selector order, or () when it has a single form."""
+    cf = FORM_PALETTES.get(char_id)
+    return cf.labels if cf else ()
+
+
 class PlDatArchive:
     """Reader and sprite renderer for a character's PLXX_DAT.BIN file."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        m = re.fullmatch(r"PL([0-9A-F]{2})_DAT\.BIN", path.name, re.IGNORECASE)
+        self.char_id: Optional[int] = int(m.group(1), 16) if m else None
         self.raw = path.read_bytes()
         if len(self.raw) < 64:
             raise ValueError(f"{path} is too small ({len(self.raw)} bytes)")
@@ -224,8 +256,24 @@ class PlDatArchive:
         self._cell_cache[cell_no] = res
         return res
 
-    def _palette_line(self, attr: int, color_idx: int, spr_flag: bool = True) -> List[Tuple[int, int, int, int]]:
+    def form_palette_line(self, form: Optional[int], color_idx: int) -> List[Tuple[int, int, int, int]]:
+        """The character's bank 0 line for a form (0/None: the costume's own line)."""
+        cf = FORM_PALETTES.get(self.char_id) if self.char_id is not None else None
+        color = color_idx % 6
+        if cf is None or not form or form >= len(cf.labels):
+            idx = color * 8
+        else:
+            idx = 48 + 8 * cf.col_cnt + cf.ef_line[form - 1](color)
+        if 0 <= idx < len(self._palettes):
+            return self._palettes[idx]
+        return self._palettes[0] if self._palettes else [(0, 0, 0, 0)] * 16
+
+    def _palette_line(
+        self, attr: int, color_idx: int, spr_flag: bool = True, form: Optional[int] = None
+    ) -> List[Tuple[int, int, int, int]]:
         bank = (attr & 0x03FF) >> 4
+        if form and spr_flag and bank == 0:
+            return self.form_palette_line(form, color_idx)
         if spr_flag and bank < 8:
             idx = (color_idx % 6) * 8 + bank
         elif bank >= 8:
@@ -245,11 +293,13 @@ class PlDatArchive:
         color_idx: int = 0,
         flip_h: bool = False,
         spr_prm: Optional[Tuple[int, int, int, int, int, int, int, int]] = None,
+        form: Optional[int] = None,
     ) -> Optional[Tuple[int, int, bytes, float, float]]:
         """Render sprite (using spr_no & 0x7fff) to (width, height, rgba_bytes, origin_x, origin_y).
 
         Coordinates are in native CPS2 dot pixels relative to the character origin (0, 0).
         If flip_h is True, the sprite is mirrored around x=0 (facing Right / P1 view).
+        `form` selects a form's palette (FORM_PALETTES); None or 0 is the normal form.
         """
         if spr_no < 0:
             return None
@@ -284,7 +334,7 @@ class PlDatArchive:
                 continue
             cell_flip_h = bool(attr & 0x8000)
             cell_flip_v = bool(attr & 0x4000)
-            pal = self._palette_line(attr, color_idx)
+            pal = self._palette_line(attr, color_idx, form=form)
             placed.append((ox, oy, w_draw, h_draw, idx_bytes, cell_flip_h, cell_flip_v, pal))
             min_x = min(min_x, ox)
             min_y = min(min_y, oy)

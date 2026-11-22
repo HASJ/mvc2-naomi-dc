@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import struct
 import sys
@@ -1268,6 +1269,83 @@ class MoveEditorVerificationTests(unittest.TestCase):
                 self.assertFalse(app.no_active_hit_data, inp)
                 self.assertEqual(app.current_atck_no, em.atck_no, inp)
             app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_36_sakura_dark_palette_line_comes_from_the_ef_block(self) -> None:
+        """Dark Sakura's character line is the engine's EF line: (col_cnt*128 + 0x300 + (color+20)*16) words in."""
+        src = (self.repo / "src" / "pl_data_tbl.c").read_text(encoding="utf-8", errors="replace")
+        tbl = re.search(r"col_cnt_tbl\[60\]\s*=\s*\{([^}]*)\}", src).group(1)  # type: ignore[union-attr]
+        col_cnt = [int(v) for v in re.findall(r"\d+", tbl)]
+        self.assertEqual(pl_dat.FORM_PALETTES[0x22].col_cnt, col_cnt[0x22])
+        arc = pl_dat.PlDatArchive(self.disc / "PL22_DAT.BIN")
+        self.assertEqual(pl_dat.form_labels(0x22), ("Sakura", "Dark Sakura"))
+        self.assertEqual(pl_dat.form_labels(0x00), ())
+        for color in range(6):
+            words = struct.unpack_from("<16H", arc.col_adrs, (col_cnt[0x22] * 128 + 0x300 + (color + 20) * 16) * 2)
+            want = [(0, 0, 0, 0)] + [pl_dat.argb4444_to_rgba(w) for w in words[1:]]
+            self.assertEqual(arc.form_palette_line(1, color), want, color)
+        self.assertNotEqual(arc.form_palette_line(1, 0), arc.form_palette_line(0, 0))
+        self.assertEqual(arc.form_palette_line(0, 0), arc._palette_line(0, 0))
+
+    def test_37_dark_form_replaces_only_bank_zero_and_never_effect_banks(self) -> None:
+        """pl_color_set copies the EF line to line 0 only: banks 1-7 keep the costume, banks >= 8 are effect lines."""
+        arc = pl_dat.PlDatArchive(self.disc / "PL22_DAT.BIN")
+        for bank in (1, 5, 7, 8, 12):
+            attr = bank << 4
+            self.assertEqual(arc._palette_line(attr, 2, form=1), arc._palette_line(attr, 2), bank)
+        self.assertEqual(arc._palette_line(0, 2, form=1), arc.form_palette_line(1, 2))
+        self.assertEqual(arc._palette_line(0, 2, form=None), arc._palette_line(0, 2))
+
+    def test_38_form_selector_exists_only_for_characters_with_forms(self) -> None:
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)  # Ryu
+            self.assertEqual(app.frm_form.winfo_manager(), "")
+            app.load_char(0x22, prompt_dirty=False)  # Sakura
+            self.assertEqual(app.frm_form.winfo_manager(), "pack")
+            self.assertEqual(tuple(app.cb_form.cget("values")), ("Sakura", "Dark Sakura"))
+            self.assertEqual(app.form_idx, 0)
+            app.cb_form.current(1)
+            app._on_form_selected()
+            self.assertEqual(app.form_idx, 1)
+            app.load_char(0x00, prompt_dirty=False)
+            self.assertEqual(app.form_idx, 0)
+            self.assertEqual(app.frm_form.winfo_manager(), "")
+        finally:
+            tk_root.destroy()
+
+    def test_39_form_selector_changes_the_rendered_sprite(self) -> None:
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x22, prompt_dirty=False)
+            self.assertIsNotNone(app.pl_archive)
+            arc = app.pl_archive
+            seen: list[bytes] = []
+            real = arc.render_sprite
+
+            def spy(*a, **k):  # type: ignore[no-untyped-def]
+                res = real(*a, **k)
+                if res is not None:
+                    seen.append(res[2])
+                return res
+
+            fr = app._current_frame()
+            self.assertIsNotNone(fr)
+            self.assertGreaterEqual(fr.spr, 0)  # type: ignore[union-attr]
+            app.sprite_cache.clear()
+            with mock.patch.object(arc, "render_sprite", side_effect=spy):
+                app._redraw_canvas()
+                self.assertEqual(len(seen), 1)
+                app.cb_form.current(1)
+                app._on_form_selected()  # must not reuse the normal form's cached image
+                self.assertEqual(len(seen), 2)
+            self.assertNotEqual(seen[0], seen[1])
+            self.assertEqual(len({k[2] for k in app.sprite_cache}), 1)
         finally:
             tk_root.destroy()
 

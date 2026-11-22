@@ -116,7 +116,7 @@ from . import editor_data as _ed
 from . import frame_data as _fd
 from . import move_catalog as _mc
 from . import override_edit as _oe
-from .pl_dat import PlDatArchive, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
+from .pl_dat import PlDatArchive, form_labels, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
 from .tooltip import FIELD_TOOLTIPS, attach_tooltip
 
 import gen_movelists as gm  # noqa: E402  (tools/ is on sys.path once editor_data is imported)
@@ -255,6 +255,7 @@ class MoveEditorApp:
         # Data state
         self.char_id: int = 0x00
         self.palette_idx: int = 0
+        self.form_idx: int = 0  # index into pl_dat.form_labels(char_id); 0 is the normal form
         self.char_data: Optional[CharSourceData] = None
         self.char_catalog: Optional[CharCatalog] = None
         self.pl_archive: Optional[PlDatArchive] = None
@@ -345,6 +346,7 @@ class MoveEditorApp:
     def _init_vars(self) -> None:
         self.var_char = tk.StringVar()
         self.var_palette = tk.StringVar(value="Color 1 (LP)")
+        self.var_form = tk.StringVar(value="")
         self.var_category = tk.StringVar(value="All Categories")
         self.var_action = tk.StringVar()
         self.var_move = tk.StringVar(value="(All / None)")
@@ -549,7 +551,16 @@ class MoveEditorApp:
         self.cb_pal.bind("<<ComboboxSelected>>", self._on_palette_selected)
         attach_tooltip(self.cb_pal, FIELD_TOOLTIPS["palette"])
 
-        ttk.Label(top, text="Category:").pack(side="left")
+        # Form: shown only for characters whose palette changes with a form flag (pl_dat.FORM_PALETTES)
+        self.frm_form = ttk.Frame(top)
+        ttk.Label(self.frm_form, text="Form:").pack(side="left")
+        self.cb_form = ttk.Combobox(self.frm_form, textvariable=self.var_form, values=[], state="readonly", width=12)
+        self.cb_form.pack(side="left", padx=(2, 6))
+        self.cb_form.bind("<<ComboboxSelected>>", self._on_form_selected)
+        attach_tooltip(self.cb_form, FIELD_TOOLTIPS["form"])
+
+        self.lbl_cat = ttk.Label(top, text="Category:")
+        self.lbl_cat.pack(side="left")
         cat_vals = ["All Categories"] + [f"{g:02d}: {sym} ({desc})" for g, sym, desc in ANIM_GROUPS]
         self.cb_cat = ttk.Combobox(top, textvariable=self.var_category, values=cat_vals, state="readonly", width=24)
         self.cb_cat.current(0)
@@ -1420,6 +1431,7 @@ class MoveEditorApp:
         dat_path = self.repo_root / "ports" / "build-dist" / "disc" / f"PL{char_id:02X}_DAT.BIN"
         self.pl_archive = PlDatArchive(dat_path) if dat_path.exists() else None
         self.sprite_cache.clear()
+        self._refresh_form_selector()
         self.dirty_data = False
         self.dirty_src_c = False
         self.bounce_dirty = False
@@ -1461,6 +1473,34 @@ class MoveEditorApp:
         self.palette_idx = max(0, min(5, idx))
         self.sprite_cache.clear()
         self._redraw_canvas()
+
+    def _refresh_form_selector(self) -> None:
+        """Show the Form selector for a character with forms, reset to its normal form, and hide it otherwise."""
+        labels = form_labels(self.char_id)
+        self.form_idx = 0
+        if labels:
+            self.cb_form.configure(values=list(labels))
+            self.cb_form.current(0)
+            if not self.frm_form.winfo_manager():
+                self.frm_form.pack(side="left", before=self.lbl_cat)
+        else:
+            self.var_form.set("")
+            self.frm_form.pack_forget()
+
+    def set_form(self, form_idx: int) -> None:
+        """Preview a form's palette. The hook for per-form moves: picking one will call this."""
+        labels = form_labels(self.char_id)
+        if not labels:
+            return
+        form_idx = max(0, min(len(labels) - 1, form_idx))
+        self.cb_form.current(form_idx)
+        if form_idx != self.form_idx:
+            self.form_idx = form_idx
+            self.sprite_cache.clear()
+            self._redraw_canvas()
+
+    def _on_form_selected(self, _evt=None) -> None:
+        self.set_form(self.cb_form.current())
 
     def _action_dropdown_label(self, act: ActionEntry) -> str:
         if self.char_catalog:
@@ -2473,10 +2513,12 @@ class MoveEditorApp:
         face_right = self.var_face_right.get()
         if self.pl_archive and fr.spr >= 0:
             prm = self.char_data.spr_prm[fr.zoom] if 0 <= fr.zoom < len(self.char_data.spr_prm) else None
-            key = (fr.spr, self.palette_idx, face_right, fr.zoom, round(sx, 3), round(sy, 3))
+            key = (fr.spr, self.palette_idx, self.form_idx, face_right, fr.zoom, round(sx, 3), round(sy, 3))
             img = self.sprite_cache.get(key)
             if img is None:
-                rendered = self.pl_archive.render_sprite(fr.spr, self.palette_idx, flip_h=face_right, spr_prm=prm)
+                rendered = self.pl_archive.render_sprite(
+                    fr.spr, self.palette_idx, flip_h=face_right, spr_prm=prm, form=self.form_idx
+                )
                 if rendered is not None:
                     rw, rh, rgba, rox, roy = rendered
                     rw_s, rh_s, rgba_s, _, _ = scale_rgba_nearest(rw, rh, rgba, rox, roy, sx, sy)

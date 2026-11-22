@@ -87,6 +87,7 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     # Top navigation
     "char": "Select the character (00..3A) to load its animations, hitboxes, and move hit data.",
     "palette": "Preview palette (Color 1-6) used when rendering character sprites on the canvas.",
+    "form": "Which form's palette the preview shows (Sakura / Dark Sakura). Only characters with forms have this.",
     "category": "Filter the Action / State dropdown by animation group (e.g. Standing Punches, Special Moves, Projectiles).",
     "action": "Select a specific animation sequence / state ([Group:Index] Name). Use the Move dropdown to see all states that belong to the same special/hyper move.",
     "move": "The moves of this character's movelist page, grouped by category (Normals, Specials, Hypers, Assists, ...). Picking one opens its animation state; a move the game never starts is tagged [UNUSED IN ENGINE]. Specials and hypers group their projectiles/shadow clones (e.g. Vajra, Warp, Formation A).",
