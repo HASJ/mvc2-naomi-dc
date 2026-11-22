@@ -21,6 +21,7 @@
 #include "patch_dll.h"
 #include "rd.h"
 #include "savestate.h"
+#include "training_resync.h"
 #include "utf8.h"
 
 extern void sdl_audio_step_silent(void);
@@ -79,11 +80,25 @@ static int push_chapter(MVC2R_FILE* r, const MVC2R_CHAPTER* c) {
     return 1;
 }
 
+static void free_resync(MVC2R_FILE* r) {
+    uint32_t i;
+    if (r->resync != NULL) {
+        for (i = 0; i < r->resync_count; i++) {
+            free(r->resync[i].comp);
+        }
+        free(r->resync);
+    }
+    r->resync = NULL;
+    r->resync_count = 0;
+    r->resync_ram = r->resync_data = r->resync_bss = 0;
+}
+
 void mvc2r_free(MVC2R_FILE* r) {
     if (r == NULL) return;
     free(r->frames);
     free(r->checksums);
     free(r->chapters);
+    free_resync(r);
     memset(r, 0, sizeof *r);
 }
 
@@ -225,7 +240,7 @@ static void write_hdr_bytes(const MVC2R_HEADER* h, uint32_t payload_bytes, uint8
 
 static int read_hdr_bytes(const uint8_t in[MVC2R_HEADER_BYTES], MVC2R_HEADER* h) {
     int side, s;
-    if (memcmp(in, "MVC2R\x01", 6) != 0) return 0;
+    if (memcmp(in, "MVC2R", 5) != 0 || (in[5] != 1 && in[5] != 2)) return 0;     /* 2: it has resync points */
     memset(h, 0, sizeof *h);
     memcpy(h->magic, in + 0, 6);
     memcpy(h->patch_id, in + 6, 32);
@@ -318,11 +333,96 @@ static int read_chapter_body(MVC2R_FILE* r, FILE* f) {
     return 1;
 }
 
-/* the tagged sections after the checksums, each optional; a damaged one ends them */
-static void read_sections(MVC2R_FILE* r, FILE* f) {
+/* "MVC2RRS1", the bytes of the ram, data and bss regions of each image, a count (u32 each), then per point the check,
+   its frame, full (u8), the raw and the compressed length (u32 each) and the compressed bytes: the resync points a seal
+   made (training_resync.h), in check order. Written last, only when there are some, and the file's version is then 2 */
+static const char RS_TAG[8] = { 'M', 'V', 'C', '2', 'R', 'R', 'S', '1' };
+#define RS_MAX_REGION 0x10000000u       /* bytes of one region of an image, as for a session's points */
+
+static int write_resync(const MVC2R_FILE* r, FILE* f) {
+    uint8_t b[17];
+    uint32_t i;
+
+    if (r->resync_count == 0) return 1;
+    put_u32(b, r->resync_ram);
+    put_u32(b + 4, r->resync_data);
+    put_u32(b + 8, r->resync_bss);
+    put_u32(b + 12, r->resync_count);
+    if (fwrite(RS_TAG, 1, 8, f) != 8 || fwrite(b, 1, 16, f) != 16) return 0;
+    for (i = 0; i < r->resync_count; i++) {
+        const TRSESS_RESYNC* p = &r->resync[i];
+        put_u32(b, p->check);
+        put_u32(b + 4, p->frame);
+        b[8] = p->full ? 1u : 0u;
+        put_u32(b + 9, p->raw_len);
+        put_u32(b + 13, p->comp_len);
+        if (fwrite(b, 1, 17, f) != 17 || (p->comp_len > 0 && fwrite(p->comp, 1, p->comp_len, f) != p->comp_len)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* the section's body; its counts and lengths are bounded before anything is allocated. A damaged section leaves the
+   file with no points (the rest of it is still good, and plays as a file that was never sealed) */
+static int read_resync_body(MVC2R_FILE* r, FILE* f) {
+    uint8_t b[17];
+    uint32_t i, pages, max_raw;
+
+    free_resync(r);         /* a second section replaces the first */
+    if (fread(b, 1, 16, f) != 16) return 0;
+    r->resync_ram = get_u32(b);
+    r->resync_data = get_u32(b + 4);
+    r->resync_bss = get_u32(b + 8);
+    r->resync_count = get_u32(b + 12);
+    if (r->resync_count == 0 || r->resync_count > r->hdr.checksum_count || r->resync_ram > RS_MAX_REGION ||
+        r->resync_data > RS_MAX_REGION || r->resync_bss > RS_MAX_REGION) {
+        free_resync(r);
+        return 0;
+    }
+    pages = (r->resync_ram + 4095u) / 4096u + (r->resync_data + 4095u) / 4096u + (r->resync_bss + 4095u) / 4096u + 1u;
+    max_raw = 4u + pages * 4100u;
+    r->resync = (TRSESS_RESYNC*)calloc(r->resync_count, sizeof(TRSESS_RESYNC));
+    if (r->resync == NULL) {
+        free_resync(r);
+        return 0;
+    }
+    for (i = 0; i < r->resync_count; i++) {
+        TRSESS_RESYNC* p = &r->resync[i];
+        if (fread(b, 1, 17, f) != 17) {
+            free_resync(r);
+            return 0;
+        }
+        p->check = get_u32(b);
+        p->frame = get_u32(b + 4);
+        p->full = b[8] != 0;
+        p->raw_len = get_u32(b + 9);
+        p->comp_len = get_u32(b + 13);
+        if (p->check >= r->hdr.checksum_count || (i > 0 && p->check <= r->resync[i - 1u].check) ||
+            p->frame != (p->check + 1u) * r->hdr.checksum_interval || p->raw_len < 4u || p->raw_len > max_raw ||
+            p->comp_len == 0 || p->comp_len > max_raw + max_raw / 8u + 1024u) {
+            free_resync(r);
+            return 0;
+        }
+        p->comp = (uint8_t*)malloc(p->comp_len);
+        if (p->comp == NULL || fread(p->comp, 1, p->comp_len, f) != p->comp_len) {
+            free_resync(r);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* the tagged sections after the checksums, each optional; a damaged one ends them. `points` is 0 for a read of the
+   header and chapters only, which stops at the points (they are the last section) without reading them */
+static void read_sections(MVC2R_FILE* r, FILE* f, int points) {
     uint8_t tag[8], b[4];
     for (;;) {
         if (fread(tag, 1, 8, f) != 8) return;
+        if (memcmp(tag, RS_TAG, 8) == 0) {
+            if (points) read_resync_body(r, f);
+            return;
+        }
         if (memcmp(tag, CH_TAG, 8) == 0) {
             if (!read_chapter_body(r, f)) return;
         } else if (memcmp(tag, CS_TAG, 8) == 0) {
@@ -350,6 +450,7 @@ int mvc2r_save(const MVC2R_FILE* r, const char* path) {
         return 0;
     }
     write_hdr_bytes(&r->hdr, payload_len, hdr_buf);
+    hdr_buf[5] = r->resync_count > 0 ? 2u : 1u;     /* the version is what the file holds, not what it was loaded as */
     if (fwrite(hdr_buf, 1, sizeof hdr_buf, f) != sizeof hdr_buf) {
         fclose(f);
         free(payload);
@@ -369,7 +470,7 @@ int mvc2r_save(const MVC2R_FILE* r, const char* path) {
             return 0;
         }
     }
-    if (!write_carry(r, f) || !write_chapters(r, f)) {
+    if (!write_carry(r, f) || !write_chapters(r, f) || !write_resync(r, f)) {
         fclose(f);
         return 0;
     }
@@ -438,7 +539,7 @@ int mvc2r_load(MVC2R_FILE* r, const char* path) {
             r->checksums[i] = get_u64(b);
         }
     }
-    read_sections(r, f);
+    read_sections(r, f, 1);
     fclose(f);
     return 1;
 }
@@ -457,7 +558,7 @@ int mvc2r_load_info(MVC2R_FILE* r, const char* path) {
         fclose(f);
         return 0;
     }
-    read_sections(r, f);
+    read_sections(r, f, 0);
     fclose(f);
     return 1;
 }
@@ -829,6 +930,7 @@ static struct {
 static void replay_on_close(void) {
     memset(&sess, 0, sizeof sess);
     sess.bookmark_frame = -1;
+    trrs_play_free();
     pbm_clear();
 }
 
@@ -859,10 +961,11 @@ static void set_marks(const MVC2R_FILE* r) {
 
 /* the check interval comes from the file, so the source is filled in when one opens */
 static PB_SOURCE replay_src = { "REPLAY", REPLAY_KEYFRAME_INTERVAL, REPLAY_CHECKSUM_INTERVAL, savestate_game_hash, NULL,
-                                replay_on_desync, replay_on_close };
+                                replay_on_desync, replay_on_close, 0, trrs_resync };
 
-/* a .mvc2r as the engine's log: the packed words unpacked as the game reads them, a check per interval */
-static int mvc2r_to_log(const MVC2R_FILE* r, TRSESS* log) {
+/* a .mvc2r as the engine's log: the packed words unpacked as the game reads them, a check per interval. The log takes
+   the file's resync points (the file has none after it, and the log's owner frees them) */
+static int mvc2r_to_log(MVC2R_FILE* r, TRSESS* log) {
     uint32_t i, n = r->hdr.duration_frames;
 
     trsess_init(log);
@@ -891,6 +994,14 @@ static int mvc2r_to_log(const MVC2R_FILE* r, TRSESS* log) {
     log->check_count = r->hdr.checksum_count;
     log->check_cap = r->hdr.checksum_count + 1u;
     log->lead_in = mvc2r_fight_start(r);       /* playback opens at the fight */
+    log->resync = r->resync;
+    log->resync_count = r->resync_count;
+    log->resync_ram = r->resync_ram;
+    log->resync_data = r->resync_data;
+    log->resync_bss = r->resync_bss;
+    r->resync = NULL;
+    r->resync_count = 0;
+    r->resync_ram = r->resync_data = r->resync_bss = 0;
     return 1;
 }
 
@@ -935,24 +1046,49 @@ int replay_session_open(const char* path) {
     return 1;
 }
 
-/* Not written yet: the seal and the journal of a match replay. */
+/* the seal's write step: a copy of the replay at `src` with the points as its resync points, at `tmp`. The points stay
+   the seal's: they are lent to the struct and taken back before it is freed */
+static int replay_write(const char* src, const char* tmp, TRSESS_RESYNC* pts, uint32_t n, uint32_t ram, uint32_t data,
+                        uint32_t bss) {
+    MVC2R_FILE file;
+    int ok;
+
+    mvc2r_init(&file);
+    if (!mvc2r_load(&file, src)) {
+        host_log("REPLAY_SEAL cannot read %s", src);
+        return 0;
+    }
+    free_resync(&file);     /* those of an earlier seal */
+    file.resync = pts;
+    file.resync_count = n;
+    file.resync_ram = ram;
+    file.resync_data = data;
+    file.resync_bss = bss;
+    ok = mvc2r_save(&file, tmp);
+    file.resync = NULL;
+    file.resync_count = 0;
+    mvc2r_free(&file);
+    if (!ok) {
+        host_log("REPLAY_SEAL cannot write %s", tmp);
+        remove(tmp);
+    }
+    return ok;
+}
+
 int replay_seal(const char* path, const char* journal_path) {
-    (void)path;
-    (void)journal_path;
-    return -1;
+    return trrs_seal_run("REPLAY_SEAL", path, journal_path, replay_session_open, replay_session_close, replay_write);
 }
 
 int replay_seal_cli(const char* path, const char* journal_path) {
-    (void)path;
-    (void)journal_path;
-    return 1;
+    return trrs_seal_cli("REPLAY_SEAL", "--replay-seal <replay.mvc2r> --journal <journal>", replay_seal, path,
+                         journal_path);
 }
 
 int replay_playcheck_cli(const char* path) {
-    (void)path;
-    return 1;
+    return trrs_playcheck_cli("REPLAY_PLAYCHECK", path, replay_session_open, replay_session_close);
 }
 
+/* Not written yet: the journal of a match replay. */
 int replay_rec_journal(const char* path) {
     (void)path;
     return 0;
