@@ -73,6 +73,21 @@ static int apply_event(const TRSESS* log, uint32_t i) {
     case TRSESS_EV_RUN:
         training_run_pending_reset();
         return 1;
+    case TRSESS_EV_DUMMY_BYPASS: {
+        const MVC2_TRAINING_API* api = training_api();
+        if (api != NULL && api->set_dummy_bypass != NULL) {
+            api->set_dummy_bypass(e->a != 0);
+            return 1;
+        }
+        return 0;
+    }
+    case TRSESS_EV_CHAR_STATE: {
+        const MVC2_TRAINING_API* api = training_api();
+        if (api != NULL && api->set_char_state != NULL) {
+            return api->set_char_state((e->a >> 7) & 1, e->a & 0x7F, e->b, e->c);
+        }
+        return 0;
+    }
     default:
         return 0;
     }

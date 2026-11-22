@@ -1,7 +1,15 @@
 #ifdef HOST_PORT
 #ifdef TARGET_DC
 #include "player.h"
+#include "pl05_def.h"
+#include "pl0a_def.h"
+#include "pl2f_def.h"
+#include "pl31_def.h"
+#include "pl32_def.h"
+#include "pl34_def.h"
 #include "mvc2_training_api.h"
+
+int tr_dummy_bypass_host = 0 ;
 
 #define TR_CLOSE_GAP 120.0f
 #define TR_DEG_ANG( n ) ( ( Sint32 )( ( n ) * 65536.0f / 360.0f + 0.5f ) & 0xffff )
@@ -19,6 +27,20 @@ extern int pl_team_active_tag_lockout_get( int work_no ) ;
 extern int pl_team_counter_tag_used_get( int work_no ) ;
 extern int pl_team_active_tag_pending_get( int side ) ;
 extern void pl_bounce_used_get( int work_no, int *gb, int *wb ) ;
+extern void atck_plus_set( PLAYER_WORK *pl_w, int time, int pow ) ;
+extern void def_plus_set( PLAYER_WORK *pl_w, int time, int pow ) ;
+extern void armor_set( PLAYER_WORK *pl_w, Sint16 a, Sint8 b, Uint8 c ) ;
+extern void armor_init( PLAYER_WORK *pl_w ) ;
+extern void speed_up_set( PLAYER_WORK *pl_w, int time ) ;
+extern void Timer_Gauge_Set( PLAYER_WORK *pl_w, Sint16 *timer, int no ) ;
+extern void pl_color_set( PLAYER_WORK *pl_w, int no ) ;
+extern void pl_gauge_add( PLAYER_WORK *pl_w, Sint16 no ) ;
+extern void work_free( PLAYER_WORK *w ) ;
+extern void *shl05_00_set( PLAYER_WORK *pl_w ) ;
+extern void *pls2f_01_set( PLAYER_WORK *pl_w ) ;
+extern void *pls2f_02_set( PLAYER_WORK *pl_w ) ;
+extern void *pls2f_03_set( PLAYER_WORK *pl_w ) ;
+extern void *pls2f_04_set( PLAYER_WORK *pl_w ) ;
 
 static int tr_req = 0 ;
 static int tr_swap = 0 ;
@@ -126,6 +148,7 @@ int training_host_frame( void )
 		tr_swap = 0 ;
 		tr_place_pending = 0 ;
 		tr_seen_not_fight = 0 ;
+		tr_dummy_bypass_host = 0 ;
 		return 0 ;
 	}
 	if( tr_req && vs_sys_work.vs_st == VS_FIGHT ){
@@ -438,8 +461,9 @@ static int tr_fighter_actionable( const PLAYER_WORK *w )
 		if( w->pl_type == PL_BLACKHEART && !w->cg_prm ) return 0 ;
 		return 1 ;
 	case N_GUARD :
+		return ( w->guard_back_flag >= 0 && w->routine_2 != 3 ) ? 1 : 0 ;
 	case N_AIR_GUARD :
-		return w->guard_back_flag >= 0 ? 1 : 0 ;
+		return ( w->guard_back_flag >= 0 && w->routine_2 != 2 ) ? 1 : 0 ;
 	default :
 		return 0 ;
 	}
@@ -673,6 +697,679 @@ static int dc_training_get_snapshot( MVC2_TRAINING_SNAPSHOT *out )
 	return 1 ;
 }
 
+static void tr_dummy_sides( int *out_dummy, int *out_player )
+{
+	int dummy = ( training_work.side > 0 )
+		? ( 2 - training_work.side )
+		: ( ( Sys != NULL && ( Sys->play_side & 1 ) ) ? 1 : 0 ) ;
+	if( dummy < 0 || dummy > 1 ) dummy = 1 ;
+	if( out_dummy ) *out_dummy = dummy ;
+	if( out_player ) *out_player = 1 - dummy ;
+}
+
+static short tr_anim_remain( const PLAYER_WORK *w )
+{
+	const Sint8 *adrs ;
+	int rem ;
+	int end_flag ;
+	int steps ;
+
+	if( w == NULL || !w->be_flag || w->cg_adrs == NULL || w->char_adrs == NULL ) return 0 ;
+	adrs = w->cg_adrs ;
+	rem = ( w->cg_ctr > 0 ) ? ( int )( Uint8 )w->cg_ctr : 0 ;
+	end_flag = ( int )( Uint8 )w->cg_end_flag ;
+	steps = 0 ;
+	while( !( end_flag & CG_END ) && rem < 120 && steps < 64 ){
+		int ctr ;
+		adrs += sizeof( CHAR_DATA ) ;
+		ctr = ( int )( Uint8 )adrs[2] ;
+		end_flag = ( int )( Uint8 )adrs[3] ;
+		rem += ctr ;
+		steps++ ;
+	}
+	if( rem > 120 ) rem = 120 ;
+	return ( short )rem ;
+}
+
+static short tr_anim_total_frames( const PLAYER_WORK *w, int group, int no )
+{
+	const Uint32 *tbl ;
+	const Sint8 *adrs ;
+	int ctr ;
+	int end_flag ;
+	int total ;
+	int steps ;
+
+	if( w == NULL || w->char_adrs == NULL ) return 0 ;
+	tbl = ( const Uint32 * )( w->char_adrs + w->char_ofs ) ;
+	tbl = ( const Uint32 * )( w->char_adrs + tbl[group] ) ;
+	adrs = ( const Sint8 * )( tbl[( Uint8 )no] + w->char_adrs ) ;
+	ctr = ( int )( Uint8 )adrs[2] ;
+	end_flag = ( int )( Uint8 )adrs[3] ;
+	steps = 0 ;
+	while( ctr == 0 && !( end_flag & CG_END ) && steps < 64 ){
+		adrs += sizeof( CHAR_DATA ) ;
+		ctr = ( int )( Uint8 )adrs[2] ;
+		end_flag = ( int )( Uint8 )adrs[3] ;
+		steps++ ;
+	}
+	total = ctr ;
+	while( !( end_flag & CG_END ) && total < 120 && steps < 64 ){
+		adrs += sizeof( CHAR_DATA ) ;
+		ctr = ( int )( Uint8 )adrs[2] ;
+		end_flag = ( int )( Uint8 )adrs[3] ;
+		total += ctr ;
+		steps++ ;
+	}
+	if( total > 120 ) total = 120 ;
+	return ( short )total ;
+}
+
+static short tr_dummy_stun_remain( const PLAYER_WORK *w, short anim_remain )
+{
+	if( w == NULL || !w->be_flag ) return 0 ;
+	if( w->routine_0 != PL_FIGHT || w->vital_new <= 0 || w->ko_flag ) return -1 ;
+	if( tr_fighter_actionable( w ) ) return 0 ;
+
+	if( w->routine_1 == PL_NORM && ( w->act_st == N_GUARD || w->act_st == N_AIR_GUARD ) ){
+		if( w->act_st == N_GUARD && w->routine_2 == 3 ){
+			int rem = ( w->timer0 < 27 ) ? ( 27 - w->timer0 ) : 0 ;
+			return ( short )( rem + w->hit_stop ) ;
+		}
+		if( w->act_st == N_AIR_GUARD && w->routine_2 == 2 ){
+			int rem = ( w->timer0 > 0 ) ? ( int )w->timer0 : 0 ;
+			return ( short )( rem + w->hit_stop ) ;
+		}
+		if( w->guard_back_flag < 0 && w->guard_timer > 0 ){
+			return ( short )( w->hit_stop + ( w->act_st == N_GUARD ? 28 : 29 ) ) ;
+		}
+		if( w->guard_timer > 0 ) return ( short )( w->guard_timer + w->hit_stop ) ;
+		if( w->hit_stop > 0 ) return ( short )w->hit_stop ;
+		if( w->guard_back_flag < 0 ) return anim_remain ;
+		if( w->auto_guard_timer > 0 ) return ( short )w->auto_guard_timer ;
+		return 0 ;
+	}
+	if( w->routine_1 == PL_DAMAGE ){
+		if( w->dm_no == 0 || w->dm_no == 13 ){
+			int rem = ( anim_remain > 0 ) ? ( int )( anim_remain - 1 ) : 0 ;
+			return ( short )( rem + w->hit_stop + ( w->routine_2 == 0 ? 1 : 0 ) ) ;
+		}
+		return -1 ;
+	}
+	if( w->routine_1 == PL_NORM && w->act_st == N_DOWN ){
+		if( w->routine_2 == 0 && !ABYSS_CK( w ) ){
+			int down_rem = ( w->renda_cnt && w->down_timer > 0 ) ? ( int )w->down_timer : 1 ;
+			int wakeup = ( int )tr_anim_total_frames( w, Char_Get_Up, 0 ) ;
+			int total = down_rem + wakeup - 2 ;
+			return ( short )( total > 0 ? total : 0 ) ;
+		}
+		return -1 ;
+	}
+	if( w->routine_1 == PL_NORM && w->act_st == N_GET_UP ){
+		if( w->routine_2 == 0 ){
+			int wakeup = ( int )tr_anim_total_frames( w, Char_Get_Up, 0 ) ;
+			return ( short )( wakeup > 0 ? wakeup - 1 : 0 ) ;
+		}
+		return ( short )( anim_remain > 0 ? anim_remain - 1 : 0 ) ;
+	}
+	return -1 ;
+}
+
+static void dc_training_set_dummy_bypass( int on )
+{
+	tr_dummy_bypass_host = on ? 1 : 0 ;
+}
+
+static int dc_training_get_dummy_info( MVC2_TR_DUMMY_INFO *out )
+{
+	int dummy_side, player_side ;
+	int i, l ;
+	int opp_atk = 0 ;
+	static const int lists[4] = { W_SHL, W_SHL_ST, W_PLS, W_PLS_ST } ;
+
+	if( out == NULL || Sys == NULL ) return 0 ;
+	{
+		unsigned char *p = ( unsigned char * )out ;
+		for( i = 0 ; i < ( int )sizeof( *out ) ; i++ ) p[i] = 0 ;
+	}
+	if( dc_training_state() != MVC2_TRAINING_FIGHT ) return 0 ;
+
+	tr_dummy_sides( &dummy_side, &player_side ) ;
+	out->dummy_side = ( unsigned char )dummy_side ;
+	out->player_side = ( unsigned char )player_side ;
+
+	for( i = 0 ; i < 6 ; i++ ){
+		const PLAYER_WORK *w = &pl_work[i] ;
+		MVC2_TR_DUMMY_FIGHTER *f = &out->fighters[i] ;
+		short anim_rem = tr_anim_remain( w ) ;
+
+		f->pl_stance = ( unsigned char )w->pl_stance ;
+		f->dm_no = ( unsigned char )w->dm_no ;
+		f->change_type = ( unsigned char )w->change_type ;
+		f->routine_2 = ( unsigned char )w->routine_2 ;
+		f->incoming = ( unsigned char )(
+			( w->be_flag && w->team_no == 0 && w->routine_0 == PL_FIGHT &&
+			  w->routine_1 == PL_NORM && w->act_st == N_JUMP_AIR &&
+			  w->team_type == 2 && w->routine_3 == 1 ) ? 1 : 0 ) ;
+		f->can_pushblock = ( unsigned char )( ( w->guard_back_flag > 0 && w->guard_timer > 0 ) ? 1 : 0 ) ;
+		f->can_air_tech = ( unsigned char )(
+			( w->be_flag && w->vital_new > 0 && w->routine_0 == PL_FIGHT &&
+			  ( w->routine_1 == PL_DAMAGE || w->routine_1 == PL_CAUGHT ) &&
+			  w->pl_stance == STANCE_AIR && !w->recover_ng_flag && w->recover_timer <= 0 ) ? 1 : 0 ) ;
+		f->can_ground_tech = ( unsigned char )(
+			( w->be_flag && w->vital_new > 0 && w->routine_0 == PL_FIGHT &&
+			  ( w->routine_1 == PL_DAMAGE || w->routine_1 == PL_CAUGHT ) &&
+			  w->ukemi_flag > 0 && !w->fly_screen_flag ) ? 1 : 0 ) ;
+		f->pl_personal = ( signed char )w->pl_personal ;
+		f->guard_timer = ( short )w->guard_timer ;
+		f->hit_stop = ( short )w->hit_stop ;
+		f->down_timer = ( unsigned short )w->down_timer ;
+		f->recover_timer = ( short )w->recover_timer ;
+		f->anim_remain = anim_rem ;
+		f->stun_remain = tr_dummy_stun_remain( w, anim_rem ) ;
+
+		if( w->be_flag && w->pl_no == player_side && w->routine_0 == PL_FIGHT ){
+			if( w->routine_1 == PL_CATCH ||
+			    w->act_st == N_NML_ATCK || w->act_st == N_SPECIAL ||
+			    w->act_st == N_SUPER || w->act_st == N_CMD_ATCK ||
+			    ( w->act_st == N_CHANGE && w->team_type == 8 ) ||
+			    ( w->cg_atck_flag & CG_ATCK_ALL ) ){
+				opp_atk = 1 ;
+			}
+		}
+	}
+
+	if( !opp_atk ){
+		for( l = 0 ; l < 4 && !opp_atk ; l++ ){
+			const PLAYER_WORK *ew ;
+			for( ew = work_top[lists[l]] ; ew != NULL ; ew = ew->behind_w ){
+				if( ew->pl_no == player_side && ew->atck_flag != 0 && !ew->hit_flag ){
+					opp_atk = 1 ;
+					break ;
+				}
+			}
+		}
+	}
+	out->opp_attacking = ( unsigned char )opp_atk ;
+	return 1 ;
+}
+
+typedef struct TR_PL29_LOCAL_W {
+	Uint8	rush_col ;
+	Sint8	flash ;
+	Sint8	pw_timer ;
+	Uint8	unk_03 ;
+	Uint8	pw_on ;
+	Uint8	pw_set ;
+	Sint8	pw_used ;
+	Sint8	pw_glow ;
+	Uint8	unk_08[2] ;
+	Sint16	rush_time ;
+	Sint8	rush_hits ;
+} TR_PL29_LOCAL_W ;
+
+static void tr_clear_ruby_buff( PLAYER_WORK *w )
+{
+	w->atck_plus_timer = 0 ;
+	w->atck_plus = 0 ;
+	w->def_plus_timer = 0 ;
+	w->def_plus = 0 ;
+	w->speed_plus_timer = 0 ;
+	if( w->speed_up_timer <= 0 ) w->speed_up_flag = 0 ;
+	if( w->armor_timer_flag || ( !w->armor_flag && w->armor_timer > 0 ) ){
+		w->armor_timer_flag = 0 ;
+		w->armor_timer = 0 ;
+		armor_init( w ) ;
+	}
+}
+
+static void tr_clear_rogue_buff( PLAYER_WORK *w )
+{
+	w->armor_flag = 0 ;
+	w->armor_timer = 0 ;
+	w->armor_timer_flag = 0 ;
+	armor_init( w ) ;
+	w->atck_pow = 0 ;
+	w->def_pow = 0 ;
+	if( w->speed_plus_timer <= 0 ) w->speed_up_flag = 0 ;
+	w->speed_up_timer = 0 ;
+	w->obj_flag = 0 ;
+	w->tlocal[TM_WAIT] = 0 ;
+	w->tlocal[TM_POWER_1] = 0 ;
+	w->tlocal[TM_POWER_2] = 0 ;
+	w->tlocal[TM_POWER_3] = 0 ;
+	w->tlocal[TM_POWER_4] = 0 ;
+	w->tlocal[TM_POWER_5] = 0 ;
+	w->tlocal[TM_POWER_7] = 0 ;
+	w->tlocal[TM_POWER_8] = 0 ;
+	w->tlocal[TM_POWER_9] = 0 ;
+}
+
+static void tr_clear_strider_orbs( PLAYER_WORK *w )
+{
+	PLAYER_WORK *ew = work_top[W_SHL] ;
+	while( ew != NULL ){
+		PLAYER_WORK *next = ew->behind_w ;
+		if( ew->master_w == w && ew->ef_no == 0x500 ){
+			ew->timer0 = 0 ;
+			ew->disp_flag = 0 ;
+			work_free( ew ) ;
+		}
+		ew = next ;
+	}
+	( ( PL05_LOCAL_W * )w->tlocal )->option_flag = 0 ;
+}
+
+static PLAYER_WORK *tr_point_fighter( int side )
+{
+	PLAYER_WORK *w ;
+	if( side < 0 || side > 1 || dc_training_state() != MVC2_TRAINING_FIGHT ) return NULL ;
+	w = vs_sys_work.team_w[side][0] ;
+	if( w == NULL || !w->be_flag ) return NULL ;
+	return w ;
+}
+
+static int dc_training_set_char_state( int side, int kind, int a, int b )
+{
+	PLAYER_WORK *w = tr_point_fighter( side ) ;
+	if( w == NULL ) return 0 ;
+
+	switch( kind ){
+	case MVC2_CS_RUBY_BUFF : {
+		int dur = ( b <= 0 ) ? 300 : ( b <= 30 ? b * 60 : b ) ;
+		tr_clear_ruby_buff( w ) ;
+		if( a == 0 ) return 1 ;
+		if( a == 1 ){
+			atck_plus_set( w, dur, 40 ) ;
+			Timer_Gauge_Set( w, &w->atck_plus_timer, 0 ) ;
+			return 1 ;
+		}
+		if( a == 2 ){
+			def_plus_set( w, dur, 16 ) ;
+			Timer_Gauge_Set( w, &w->def_plus_timer, 1 ) ;
+			return 1 ;
+		}
+		if( a == 3 ){
+			speed_up_set( w, dur ) ;
+			Timer_Gauge_Set( w, &w->speed_plus_timer, 2 ) ;
+			return 1 ;
+		}
+		if( a == 4 ){
+			armor_set( w, ( Sint16 )dur, 0, 0 ) ;
+			w->armor_timer_flag = 1 ;
+			Timer_Gauge_Set( w, &w->armor_timer, 3 ) ;
+			return 1 ;
+		}
+		return 0 ;
+	}
+	case MVC2_CS_SENTINEL_UNFLY :
+		if( w->pl_type != PL_SENTINEL ) return 0 ;
+		if( a ){
+			w->jump_atk_cnt = -1 ;
+			w->jump_com_cnt = 0 ;
+			w->air_guard_cnt = 0 ;
+		} else {
+			w->jump_atk_cnt = JATK_ONE ;
+		}
+		return 1 ;
+	case MVC2_CS_ROGUE_BUFF : {
+		Sint32 *tm = NULL ;
+		int disp = 0 ;
+		int dur = ( b > 0 ) ? b : 0 ;
+		if( w->pl_type != PL_ROGUE ) return 0 ;
+		tr_clear_rogue_buff( w ) ;
+		if( a <= 0 ) return 1 ;
+		if( a > 9 ) return 0 ;
+		switch( a ){
+		case 1 :
+			w->tlocal[TM_POWER_1] = dur ? dur : 900 ;
+			w->atck_pow = 40 ;
+			tm = &w->tlocal[TM_POWER_1] ;
+			disp = 0 ;
+			break ;
+		case 2 :
+			w->tlocal[TM_POWER_2] = dur ? dur : 900 ;
+			w->def_pow = 16 ;
+			tm = &w->tlocal[TM_POWER_2] ;
+			disp = 1 ;
+			break ;
+		case 3 :
+			w->tlocal[TM_POWER_3] = dur ? dur : 600 ;
+			w->speed_up_flag = 1 ;
+			w->speed_up_timer = 3 ;
+			tm = &w->tlocal[TM_POWER_3] ;
+			disp = 2 ;
+			break ;
+		case 4 : {
+			int d = dur ? dur : 900 ;
+			w->tlocal[TM_POWER_4] = d ;
+			armor_set( w, ( Sint16 )d, 0, 0 ) ;
+			tm = &w->tlocal[TM_POWER_4] ;
+			disp = 3 ;
+			break ;
+		}
+		case 5 : {
+			int d = dur ? dur : ( w->vital_red - w->vital_new ) * 8 ;
+			if( d <= 0 ) return 1 ;
+			w->tlocal[TM_POWER_5] = d ;
+			tm = &w->tlocal[TM_POWER_5] ;
+			disp = 4 ;
+			break ;
+		}
+		case 6 :
+			pl_gauge_add( w, 0x90 ) ;
+			return 1 ;
+		case 7 :
+			w->tlocal[TM_POWER_7] = dur ? dur : 900 ;
+			w->armor_flag |= ARMOR_HEAVY ;
+			tm = &w->tlocal[TM_POWER_7] ;
+			disp = 8 ;
+			break ;
+		case 8 :
+			w->tlocal[TM_POWER_8] = dur ? dur : 900 ;
+			w->armor_flag = ARMOR_ON ;
+			tm = &w->tlocal[TM_POWER_8] ;
+			disp = 7 ;
+			break ;
+		case 9 : {
+			int d = dur ? dur : 900 ;
+			w->tlocal[TM_POWER_9] = d ;
+			w->atck_pow = 40 ;
+			w->def_pow = 40 ;
+			armor_set( w, ( Sint16 )d, 0, 0 ) ;
+			tm = &w->tlocal[TM_POWER_9] ;
+			disp = 9 ;
+			break ;
+		}
+		}
+		w->obj_flag = ( Uint32 )a ;
+		w->tlocal[TM_WAIT] = 10 ;
+		Timer_Gauge_Set( w, ( Sint16 * )tm, disp ) ;
+		return 1 ;
+	}
+	case MVC2_CS_STRIDER_OUROBOROS :
+		if( w->pl_type != PL_STRIDER ) return 0 ;
+		tr_clear_strider_orbs( w ) ;
+		if( a ){
+			shl05_00_set( w ) ;
+			( ( PL05_LOCAL_W * )w->tlocal )->option_flag = 1 ;
+		}
+		return 1 ;
+	case MVC2_CS_WOLVERINE_CHARGE : {
+		int dur = ( b > 0 ) ? b : 480 ;
+		if( w->pl_type != PL_WOLVERINE && w->pl_type != PL_BONE_WOLVERINE ) return 0 ;
+		if( a ){
+			w->speed_up_flag = 1 ;
+			w->speed_up_timer = ( Sint16 )dur ;
+			w->atck_pow = 24 ;
+			Timer_Gauge_Set( w, &w->speed_up_timer, 2 ) ;
+		} else {
+			w->speed_up_flag = 0 ;
+			w->speed_up_timer = 0 ;
+			w->atck_pow = 0 ;
+		}
+		return 1 ;
+	}
+	case MVC2_CS_JUGGERNAUT_POWERUP : {
+		TR_PL29_LOCAL_W *lw = ( TR_PL29_LOCAL_W * )w->tlocal ;
+		if( w->pl_type != PL_JUGGERNAUT ) return 0 ;
+		lw->pw_used = 0 ;
+		lw->pw_glow = 0 ;
+		if( a ){
+			lw->pw_set = 1 ;
+			lw->pw_on = 1 ;
+			w->atck_pow = 48 ;
+		} else {
+			lw->pw_set = 0 ;
+			lw->pw_on = 0 ;
+			w->atck_pow = 0 ;
+			pl_color_set( w, PC_DEFAULT ) ;
+		}
+		return 1 ;
+	}
+	case MVC2_CS_SILVER_SAMURAI_INSTALL : {
+		static const Uint8 ss_atck_tbl[3][4] = {
+			{ 0x00, 0x10, 0x10, 0x28 },
+			{ 0x00, 0x18, 0x18, 0x28 },
+			{ 0x00, 0x18, 0x20, 0x30 },
+		} ;
+		static const Uint8 ss_def_tbl[3][4] = {
+			{ 0x00, 0x28, 0x10, 0x30 },
+			{ 0x00, 0x28, 0x10, 0x28 },
+			{ 0x00, 0x20, 0x10, 0x20 },
+		} ;
+		PL2F_LOCAL_W *lw = ( PL2F_LOCAL_W * )w->tlocal ;
+		int old_elem = lw->elem ;
+		int elem = 0 ;
+		int lv = ( b <= 0 ) ? 0 : ( b > 2 ? 2 : b ) ;
+
+		if( w->pl_type != PL_SILVER_SAMURAI ) return 0 ;
+		if( a < 0 || a > 3 ) return 0 ;
+		if( a == 1 ) elem = 3 ;      /* fire -> elem 3 (ATR_FIRE) */
+		else if( a == 2 ) elem = 2 ; /* ice -> elem 2 (ATR_ICE) */
+		else if( a == 3 ) elem = 1 ; /* thunder -> elem 1 (ATR_THUNDER) */
+
+		w->armor_flag = 0 ;
+		w->armor_timer = 0 ;
+		w->armor_timer_flag = 0 ;
+		armor_init( w ) ;
+
+		if( elem == 0 ){
+			lw->elem = 0 ;
+			lw->elem_flag = 0 ;
+			lw->elem_timer = 0 ;
+			lw->elem_lv = 0 ;
+			w->atck_pow = 0 ;
+			w->def_pow = 0 ;
+			pl_color_set( w, PC_DEFAULT ) ;
+			return 1 ;
+		}
+		lw->elem = elem ;
+		lw->elem_flag = 0xff ;
+		lw->elem_lv = lv ;
+		lw->elem_timer = 0x480 ;
+		w->atck_pow = ss_atck_tbl[lv][elem] ;
+		w->def_pow = ss_def_tbl[lv][elem] ;
+		if( old_elem != elem ) pls2f_04_set( w ) ;
+		switch( elem ){
+		case 1 :
+			pls2f_03_set( w ) ;
+			break ;
+		case 2 :
+			pls2f_02_set( w ) ;
+			if( lv < 2 ) armor_set( w, 0x480, 0, 0 ) ;
+			else w->armor_flag = ARMOR_ON ;
+			break ;
+		case 3 :
+			pls2f_01_set( w ) ;
+			break ;
+		}
+		Timer_Gauge_Set( w, ( Sint16 * )&lw->elem_timer, lv + 10 ) ;
+		pl_color_set( w, 1 ) ;
+		return 1 ;
+	}
+	case MVC2_CS_ZANGIEF_MECH :
+		if( w->pl_type != PL_ZANGIEF ) return 0 ;
+		if( a ){
+			w->armor_flag = ARMOR_HEAVY ;
+		} else {
+			w->armor_flag = 0 ;
+			w->armor_timer = 0 ;
+			w->armor_timer_flag = 0 ;
+			armor_init( w ) ;
+		}
+		pl_color_set( w, PC_DEFAULT ) ;
+		return 1 ;
+	case MVC2_CS_COLOSSUS_ARMOR : {
+		PL32_LOCAL_W *lw = ( PL32_LOCAL_W * )w->tlocal ;
+		int dur = ( b > 0 ) ? b : 600 ;
+		if( w->pl_type != PL_COLOSSUS ) return 0 ;
+		lw->armor_col = 0 ;
+		if( a ){
+			w->armor_flag = ARMOR_ON ;
+			lw->armor_timer = ( Sint16 )dur ;
+			Timer_Gauge_Set( w, &lw->armor_timer, 7 ) ;
+		} else {
+			w->armor_flag = 0 ;
+			w->armor_timer = 0 ;
+			w->armor_timer_flag = 0 ;
+			armor_init( w ) ;
+			lw->armor_timer = 0 ;
+			pl_color_set( w, PC_DEFAULT ) ;
+		}
+		return 1 ;
+	}
+	case MVC2_CS_SPIRAL_INSTALL : {
+		PL31_LOCAL_W *lw = ( PL31_LOCAL_W * )w->tlocal ;
+		int dur = ( b > 0 ) ? b : ( a == 3 ? 420 : 600 ) ;
+		if( w->pl_type != PL_SPIRAL ) return 0 ;
+		if( a < 0 || a > 3 ) return 0 ;
+		lw->glow = 0 ;
+		lw->glow_timer = 0 ;
+		lw->col_timer = 0 ;
+		lw->glow_col = 0 ;
+		lw->maxspeed_flag = 0 ;
+		w->atck_plus_timer = 0 ;
+		w->atck_plus = 0 ;
+		w->speed_up_timer = 0 ;
+		w->speed_up_flag = 0 ;
+		w->speed_plus_timer = 0 ;
+		if( a == 0 ){
+			pl_color_set( w, PC_DEFAULT ) ;
+			return 1 ;
+		}
+		if( a == 1 ){
+			lw->glow = 1 ;
+			lw->glow_timer = ( Sint16 )dur ;
+			atck_plus_set( w, dur, 40 ) ;
+			Timer_Gauge_Set( w, &lw->glow_timer, 0 ) ;
+		} else if( a == 2 ){
+			lw->glow = 2 ;
+			lw->glow_timer = ( Sint16 )dur ;
+			w->speed_up_timer = ( Sint16 )dur ;
+			Timer_Gauge_Set( w, &lw->glow_timer, 2 ) ;
+		} else {
+			lw->glow = 3 ;
+			lw->glow_timer = ( Sint16 )dur ;
+			lw->maxspeed_flag = 1 ;
+			Timer_Gauge_Set( w, &lw->glow_timer, 6 ) ;
+		}
+		return 1 ;
+	}
+	default :
+		return 0 ;
+	}
+}
+
+static int dc_training_get_char_state( int side, int kind, int *out_a, int *out_b )
+{
+	PLAYER_WORK *w = tr_point_fighter( side ) ;
+	int a = 0, b = 0 ;
+
+	if( out_a ) *out_a = 0 ;
+	if( out_b ) *out_b = 0 ;
+	if( w == NULL ) return 0 ;
+
+	switch( kind ){
+	case MVC2_CS_RUBY_BUFF :
+		if( w->atck_plus_timer > 0 ){ a = 1 ; b = w->atck_plus_timer ; }
+		else if( w->def_plus_timer > 0 ){ a = 2 ; b = w->def_plus_timer ; }
+		else if( w->speed_plus_timer > 0 ){ a = 3 ; b = w->speed_plus_timer ; }
+		else if( w->armor_timer_flag && w->armor_timer > 0 ){ a = 4 ; b = w->armor_timer ; }
+		break ;
+	case MVC2_CS_SENTINEL_UNFLY :
+		if( w->pl_type != PL_SENTINEL ) return 0 ;
+		a = ( ( ( ( Uint8 )w->jump_atk_cnt ) & JATK_P_MASK ) > 1 ||
+		      ( ( ( Uint8 )w->jump_atk_cnt ) & JATK_K_MASK ) > 0x10 ) ? 1 : 0 ;
+		b = ( int )( Uint8 )w->jump_atk_cnt ;
+		break ;
+	case MVC2_CS_ROGUE_BUFF :
+		if( w->pl_type != PL_ROGUE ) return 0 ;
+		a = ( int )w->obj_flag ;
+		switch( a ){
+		case 1 : b = w->tlocal[TM_POWER_1] ; break ;
+		case 2 : b = w->tlocal[TM_POWER_2] ; break ;
+		case 3 : b = w->tlocal[TM_POWER_3] ; break ;
+		case 4 : b = w->tlocal[TM_POWER_4] ; break ;
+		case 5 : b = w->tlocal[TM_POWER_5] ; break ;
+		case 7 : b = w->tlocal[TM_POWER_7] ; break ;
+		case 8 : b = w->tlocal[TM_POWER_8] ; break ;
+		case 9 : b = w->tlocal[TM_POWER_9] ; break ;
+		default : a = 0 ; b = 0 ; break ;
+		}
+		if( b <= 0 ){ a = 0 ; b = 0 ; }
+		break ;
+	case MVC2_CS_STRIDER_OUROBOROS :
+		if( w->pl_type != PL_STRIDER ) return 0 ;
+		if( ( ( PL05_LOCAL_W * )w->tlocal )->option_flag ){
+			PLAYER_WORK *ew ;
+			a = 1 ;
+			b = 240 ;
+			for( ew = work_top[W_SHL] ; ew != NULL ; ew = ew->behind_w ){
+				if( ew->master_w == w && ew->ef_no == 0x500 && ew->timer0 > 0 ){
+					b = ew->timer0 ;
+					break ;
+				}
+			}
+		}
+		break ;
+	case MVC2_CS_WOLVERINE_CHARGE :
+		if( w->pl_type != PL_WOLVERINE && w->pl_type != PL_BONE_WOLVERINE ) return 0 ;
+		if( w->speed_up_flag && w->speed_up_timer > 0 ){
+			a = 1 ;
+			b = w->speed_up_timer ;
+		}
+		break ;
+	case MVC2_CS_JUGGERNAUT_POWERUP : {
+		const TR_PL29_LOCAL_W *lw = ( const TR_PL29_LOCAL_W * )w->tlocal ;
+		if( w->pl_type != PL_JUGGERNAUT ) return 0 ;
+		a = ( lw->pw_on || lw->pw_set ) ? 1 : 0 ;
+		break ;
+	}
+	case MVC2_CS_SILVER_SAMURAI_INSTALL : {
+		PL2F_LOCAL_W *lw = ( PL2F_LOCAL_W * )w->tlocal ;
+		if( w->pl_type != PL_SILVER_SAMURAI ) return 0 ;
+		if( lw->elem_flag && lw->elem_timer > 0 ){
+			if( lw->elem == 3 ) a = 1 ;
+			else if( lw->elem == 2 ) a = 2 ;
+			else if( lw->elem == 1 ) a = 3 ;
+			b = a ? lw->elem_lv : 0 ;
+		}
+		break ;
+	}
+	case MVC2_CS_ZANGIEF_MECH :
+		if( w->pl_type != PL_ZANGIEF ) return 0 ;
+		a = w->armor_flag ? 1 : 0 ;
+		break ;
+	case MVC2_CS_COLOSSUS_ARMOR : {
+		PL32_LOCAL_W *lw = ( PL32_LOCAL_W * )w->tlocal ;
+		if( w->pl_type != PL_COLOSSUS ) return 0 ;
+		if( w->armor_flag && lw->armor_timer > 0 ){
+			a = 1 ;
+			b = lw->armor_timer ;
+		}
+		break ;
+	}
+	case MVC2_CS_SPIRAL_INSTALL : {
+		PL31_LOCAL_W *lw = ( PL31_LOCAL_W * )w->tlocal ;
+		if( w->pl_type != PL_SPIRAL ) return 0 ;
+		if( lw->glow >= 1 && lw->glow <= 3 && lw->glow_timer > 0 ){
+			a = lw->glow ;
+			b = lw->glow_timer ;
+		} else if( lw->maxspeed_flag ){
+			a = 3 ;
+			b = lw->glow_timer ;
+		}
+		break ;
+	}
+	default :
+		return 0 ;
+	}
+	if( out_a ) *out_a = a ;
+	if( out_b ) *out_b = b ;
+	return 1 ;
+}
+
 const MVC2_TRAINING_API dc_training_api = {
 	dc_training_state,
 	dc_training_get_points,
@@ -684,6 +1381,10 @@ const MVC2_TRAINING_API dc_training_api = {
 	dc_training_get_settings,
 	dc_training_set_settings,
 	dc_training_get_snapshot,
+	dc_training_set_dummy_bypass,
+	dc_training_get_dummy_info,
+	dc_training_set_char_state,
+	dc_training_get_char_state,
 } ;
 #endif
 #endif

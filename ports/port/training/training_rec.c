@@ -149,7 +149,7 @@ int trsess_push_frame(TRSESS* s, uint32_t p1, uint32_t p2, uint32_t misc) {
     return 1;
 }
 
-int trsess_push_event(TRSESS* s, uint8_t kind, uint8_t a, uint8_t b) {
+int trsess_push_event3(TRSESS* s, uint8_t kind, uint8_t a, uint8_t b, uint8_t c) {
     void* buf = s->events;
     TRSESS_EVENT* e;
     if (s->event_count >= TRSESS_MAX_EVENTS || !grow(&buf, &s->event_cap, s->event_count + 1u, sizeof *e)) {
@@ -161,7 +161,12 @@ int trsess_push_event(TRSESS* s, uint8_t kind, uint8_t a, uint8_t b) {
     e->kind = kind;
     e->a = a;
     e->b = b;
+    e->c = c;
     return 1;
+}
+
+int trsess_push_event(TRSESS* s, uint8_t kind, uint8_t a, uint8_t b) {
+    return trsess_push_event3(s, kind, a, b, 0);
 }
 
 int trsess_push_check(TRSESS* s, uint64_t hash) {
@@ -272,6 +277,7 @@ int trsess_save(const TRSESS* s, const char* path) {
         r[4] = s->events[i].kind;
         r[5] = s->events[i].a;
         r[6] = s->events[i].b;
+        r[7] = s->events[i].c;
         ok = fwrite(r, 1, sizeof r, f) == sizeof r;
     }
     for (i = 0; ok && i < s->check_count; i++) {
@@ -403,6 +409,7 @@ int trsess_load(TRSESS* s, const char* path) {
             s->events[i].kind = rec[4];
             s->events[i].a = rec[5];
             s->events[i].b = rec[6];
+            s->events[i].c = rec[7];
             if (s->events[i].frame > s->frame_count || (i > 0 && s->events[i].frame < s->events[i - 1].frame)) {
                 goto done;
             }
@@ -595,10 +602,14 @@ void trsess_rec_frame_done(void) {
 }
 
 void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b) {
+    trsess_rec_event3(kind, a, b, 0);
+}
+
+void trsess_rec_event3(uint8_t kind, uint8_t a, uint8_t b, uint8_t c) {
     if (!rec_on) {
         return;
     }
-    trsess_push_event(&rec, kind, a, b);
+    trsess_push_event3(&rec, kind, a, b, c);
     if (kind != TRSESS_EV_RESET) {      /* a request changes nothing until it runs */
         trsess_push_check(&rec, trsess_hash());
     }
@@ -919,6 +930,26 @@ static int apply_event(const TRSESS_EVENT* e) {
     case TRSESS_EV_RUN:
         training_run_pending_reset();
         return 1;
+    case TRSESS_EV_DUMMY_BYPASS: {
+        const MVC2_TRAINING_API* api = training_api();
+        if (api != NULL && api->set_dummy_bypass != NULL) {
+            api->set_dummy_bypass(e->a != 0);
+            trsess_rec_event3(TRSESS_EV_DUMMY_BYPASS, e->a, e->b, e->c);
+            return 1;
+        }
+        return 0;
+    }
+    case TRSESS_EV_CHAR_STATE: {
+        const MVC2_TRAINING_API* api = training_api();
+        if (api != NULL && api->set_char_state != NULL) {
+            int ok = api->set_char_state((e->a >> 7) & 1, e->a & 0x7F, e->b, e->c);
+            if (ok) {
+                trsess_rec_event3(TRSESS_EV_CHAR_STATE, e->a, e->b, e->c);
+            }
+            return ok;
+        }
+        return 0;
+    }
     default:
         return 0;
     }
@@ -944,7 +975,8 @@ static int compare(const TRSESS* src, const TRSESS* got, uint32_t* first_frame) 
     n = got->event_count < src->event_count ? got->event_count : src->event_count;
     for (i = 0; i < n; i++) {
         if (got->events[i].frame != src->events[i].frame || got->events[i].kind != src->events[i].kind ||
-            got->events[i].a != src->events[i].a || got->events[i].b != src->events[i].b) {
+            got->events[i].a != src->events[i].a || got->events[i].b != src->events[i].b ||
+            got->events[i].c != src->events[i].c) {
             host_log("SESSION_RESIM event %u differs (frame %u kind %u)", i, src->events[i].frame,
                      src->events[i].kind);
             bad++;

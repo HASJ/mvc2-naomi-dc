@@ -101,6 +101,46 @@ typedef struct MVC2_TRAINING_POINTS {
     signed char dir[2];             /* each point character's pl_dir (1 = right) */
 } MVC2_TRAINING_POINTS;
 
+typedef struct MVC2_TR_DUMMY_FIGHTER {
+    unsigned char pl_stance;
+    unsigned char dm_no;
+    unsigned char change_type;
+    unsigned char routine_2;
+    unsigned char incoming;         /* 1 while jumping in as incoming replacement */
+    unsigned char can_pushblock;    /* guard_back_flag > 0 && guard_timer > 0 */
+    unsigned char can_air_tech;
+    unsigned char can_ground_tech;
+    signed char   pl_personal;      /* assist type 0..2 (alpha/beta/gamma) */
+    unsigned char reserved[3];
+    short         guard_timer;
+    short         hit_stop;
+    unsigned short down_timer;
+    short         recover_timer;
+    short         anim_remain;      /* read-only remaining frames in current non-looping animation, capped at 120 */
+    short         stun_remain;      /* estimated exact remaining frames until actionable, or -1 if unknown/air-juggle */
+} MVC2_TR_DUMMY_FIGHTER;
+
+typedef struct MVC2_TR_DUMMY_INFO {
+    unsigned char dummy_side;
+    unsigned char player_side;
+    unsigned char opp_attacking;
+    unsigned char reserved;
+    MVC2_TR_DUMMY_FIGHTER fighters[6];
+} MVC2_TR_DUMMY_INFO;
+
+typedef enum MVC2_TR_CHAR_STATE {
+    MVC2_CS_RUBY_BUFF = 1,             /* a = 0 none / 1..4 buff type; b = timer/level */
+    MVC2_CS_SENTINEL_UNFLY = 2,        /* a = 0 off / 1 on */
+    MVC2_CS_ROGUE_BUFF = 3,            /* a = 0 off or stolen power preset */
+    MVC2_CS_STRIDER_OUROBOROS = 4,     /* a = 0 off / 1 on */
+    MVC2_CS_WOLVERINE_CHARGE = 5,      /* a = 0 off / 1 on */
+    MVC2_CS_JUGGERNAUT_POWERUP = 6,    /* a = 0 off / 1 on */
+    MVC2_CS_SILVER_SAMURAI_INSTALL = 7,/* a = 0 off / 1 fire / 2 ice / 3 thunder */
+    MVC2_CS_ZANGIEF_MECH = 8,          /* a = 0 off / 1 on */
+    MVC2_CS_COLOSSUS_ARMOR = 9,        /* a = 0 off / 1 on */
+    MVC2_CS_SPIRAL_INSTALL = 10        /* a = 0 off / 1 power / 2 speed / 3 maxspeed */
+} MVC2_TR_CHAR_STATE;
+
 typedef struct MVC2_TRAINING_API {
     int  (*state)(void);                            /* MVC2_TRAINING_* */
     void (*get_points)(MVC2_TRAINING_POINTS* out);  /* zeros unless state() == FIGHT */
@@ -116,6 +156,12 @@ typedef struct MVC2_TRAINING_API {
     void (*set_settings)(const unsigned char* in, int len);
     /* Read-only snapshot for training displays & replays (ABI 4). Returns 1 while a fight is live (vs_st == 4). */
     int  (*get_snapshot)(MVC2_TRAINING_SNAPSHOT* out);
+
+    /* ABI 5: dummy bypass & state inspection, plus character-specific state setters/getters. */
+    void (*set_dummy_bypass)(int on);
+    int  (*get_dummy_info)(MVC2_TR_DUMMY_INFO* out);
+    int  (*set_char_state)(int side, int kind, int a, int b);
+    int  (*get_char_state)(int side, int kind, int* out_a, int* out_b);
 } MVC2_TRAINING_API;
 
 #endif

@@ -17,6 +17,8 @@
 #define TRSESS_EV_LOAD  2   /* a = slot */
 #define TRSESS_EV_RESET 3   /* a = place (MVC2_TRAINING_PLACE_*), b = swap: a request_reset call */
 #define TRSESS_EV_RUN   4   /* a pending reset ran to its end (the frames it steps are not input frames) */
+#define TRSESS_EV_DUMMY_BYPASS 5 /* a = on (0/1) */
+#define TRSESS_EV_CHAR_STATE   6 /* a = ((side & 1) << 7) | (kind & 0x7F), b = a, c = b */
 
 #define TRSESS_CH_IDLE  1   /* TRSESS_CHAPTER_GAP frames since the last mark and both sides idle */
 #define TRSESS_CH_LOAD  2   /* a slot was loaded */
@@ -32,6 +34,7 @@ typedef struct TRSESS_EVENT {
     uint8_t kind;
     uint8_t a;
     uint8_t b;
+    uint8_t c;
 } TRSESS_EVENT;
 
 typedef struct TRSESS_CHAPTER {
@@ -89,6 +92,7 @@ void trsess_init(TRSESS* s);
 void trsess_free(TRSESS* s);
 int  trsess_push_frame(TRSESS* s, uint32_t p1, uint32_t p2, uint32_t misc);
 int  trsess_push_event(TRSESS* s, uint8_t kind, uint8_t a, uint8_t b);
+int  trsess_push_event3(TRSESS* s, uint8_t kind, uint8_t a, uint8_t b, uint8_t c);
 int  trsess_push_check(TRSESS* s, uint64_t hash);
 int  trsess_push_chapter(TRSESS* s, uint8_t kind);
 int  trsess_push_bookmark(TRSESS* s, const char* text);
@@ -118,6 +122,7 @@ int  trsess_rec_fight_seen(void);           /* the recording has reached the fig
 void trsess_rec_frame(void);                /* before naomi_run_frame: records host_input() */
 void trsess_rec_frame_done(void);           /* after it: a checksum every TRSESS_CHECK_INTERVAL frames */
 void trsess_rec_event(uint8_t kind, uint8_t a, uint8_t b);
+void trsess_rec_event3(uint8_t kind, uint8_t a, uint8_t b, uint8_t c);
 /* makes the session being recorded a derived one: it starts at frame `frame` of the session in `path`, with `events`
    of its events applied, where the state hashed to `hash` */
 void trsess_rec_set_source(const char* path, uint32_t frame, uint32_t events, uint64_t hash);

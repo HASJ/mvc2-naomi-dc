@@ -22,6 +22,9 @@ extern void pl_counter_tag_req_set( Uint8 pl_no, Uint8 team_idx, Uint8 pos_kind 
 /* the frames more that a command's steps are waited for: the home game's option gives each side
    some, but not over the network */
 #ifdef TARGET_DC
+#if defined(HOST_PORT)
+extern int tr_dummy_bypass_host;
+#endif
 #define COM_TIME_ADD( pl_w )	( Sys->home_mode != HOME_NETWORK ? option_w.com_time[( pl_w )->pl_no] * 10 : 0 )
 #else
 #define COM_TIME_ADD( pl_w )	0
@@ -266,7 +269,11 @@ Uint8 pl_sjump_ck( PLAYER_WORK *pl_w )
 	if( pl_w->routine_1 != PL_NORM ) return sjump_ukemi_ck( pl_w ) ;
 	if( !pl_w->hit_stop ) cw->ok_flag = 0 ;
 #ifdef TARGET_DC	/* the training's dummy, set to super jump */
+#ifdef HOST_PORT
+	if( !tr_dummy_bypass_host && Sys->home_mode == HOME_TRAINING && training_work.stance == 3 && training_work.side == 2 - ( pl_w->pl_index & 1 ) ){
+#else
 	if( Sys->home_mode == HOME_TRAINING && training_work.stance == 3 && training_work.side == 2 - ( pl_w->pl_index & 1 ) ){
+#endif
 		cw->step = 0 ;
 		cw->ok_flag = 2 ;
 		return 1 ;
@@ -302,7 +309,11 @@ static Uint8 sjump_ukemi_ck( PLAYER_WORK *pl_w )
 {
 	if( pl_w->ukemi_flag > 0 ){
 #ifdef TARGET_DC	/* the training's dummy recovers by itself */
+#ifdef HOST_PORT
+		if( Sys->dummy_air_recover && !( tr_dummy_bypass_host && pl_w->pl_no == ( training_work.side > 0 ? 2 - training_work.side : ( ( Sys->play_side & 1 ) ? 1 : 0 ) ) ) ){
+#else
 		if( Sys->dummy_air_recover ){
+#endif
 			pl_w->ukemi_flag = -1 ;
 			pl_w->atck_level = 1 ;
 			return 0 ;
@@ -623,7 +634,11 @@ Uint8 pl_change_ck( PLAYER_WORK *pl_w )
 		no = cpu_partner_sel( pl_w ) ;
 	} else {
 #ifdef TARGET_DC	/* the training's dummy, set to change partners when its vital is low */
+#ifdef HOST_PORT
+		if( !tr_dummy_bypass_host && Sys->no_ko_flag && training_work.side > 0 && !( training_work.side & 1 << pl_w->pl_no ) && Sys->dummy_change ){
+#else
 		if( Sys->no_ko_flag && training_work.side > 0 && !( training_work.side & 1 << pl_w->pl_no ) && Sys->dummy_change ){
+#endif
 			if( pl_w->vital_new > 20 ) return 0 ;
 			no = ( Rnd() & 1 ) + 1 ;
 		} else

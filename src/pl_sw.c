@@ -13,6 +13,9 @@ extern void vib_req( int pl_no, int no ) ;
 extern void vib_stop( void ) ;
 extern void fight_load_start( int no ) ;
 extern void load_stop( void ) ;
+#if defined(HOST_PORT) && defined(TARGET_DC)
+extern int tr_dummy_bypass_host ;
+#endif
 
 /* the training menu's objects */
 extern void pause_yn_win_set( void ) ;
@@ -136,7 +139,11 @@ void pl_sw_copy( void )
 
 	for( i = 0 ; i < 6 ; i ++ ) pl_work[i].side_sw = sw_work[i & 1] ;
 	pl_sw_config() ;
+#if defined(HOST_PORT) && defined(TARGET_DC)
+	if( training_work.side > 0 && !tr_dummy_bypass_host ){
+#else
 	if( training_work.side > 0 ){
+#endif
 		pl_w = &pl_work[2 - training_work.side] ;
 		switch( training_work.stance ){
 		case 0 :

@@ -22,6 +22,9 @@ extern Uint8 damage_level_tbl[];	/* the damage rate by the test menu's level */
 extern Uint8 cpu_atck_rate_tbl[];	/* the computer's attack rate by its level */
 #ifdef TARGET_DC
 extern Uint8 handicap_tbl[];	/* the damage rate by the attacker's handicap */
+#ifdef HOST_PORT
+extern int tr_dummy_bypass_host;
+#endif
 #endif
 extern Uint8 cpu_def_rate_tbl[];	/* the computer's defence rate by its level */
 extern Uint8 dm_hit_rate_tbl[][20];	/* the damage rate by the hits in a combo */
@@ -207,7 +210,11 @@ void pl_damage( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	}
 	if( !dm_w->fly_flag && !( dm_w->armor_flag & ARMOR_HEAVY ) ){
 #ifdef TARGET_DC	/* the training's dummy, set to guard every hit */
+#ifdef HOST_PORT
+		if( !tr_dummy_bypass_host && Sys->dummy_guard == 2 && dummy_guard_ck( dm_w, at_w ) ){
+#else
 		if( Sys->dummy_guard == 2 && dummy_guard_ck( dm_w, at_w ) ){
+#endif
 			guard_set( dm_w, at_w ) ;
 			if( dm_w->vital_new ) return ;
 		}
@@ -280,7 +287,11 @@ armor:
 	if( dm_w->pl_stance != STANCE_DOWN ) pl_dir_set( dm_w ) ;
 	if( !( Rnd() & 1 ) ) dm_voice_req( dm_w ) ;
 #ifdef TARGET_DC	/* the training's dummy, set to guard after the first hit */
+#ifdef HOST_PORT
+	if( !( tr_dummy_bypass_host && dm_w->pl_no == ( training_work.side > 0 ? 2 - training_work.side : ( ( Sys->play_side & 1 ) ? 1 : 0 ) ) ) && Sys->dummy_guard == 1 ) dm_w->auto_guard_timer = 63 ;
+#else
 	if( Sys->dummy_guard == 1 ) dm_w->auto_guard_timer = 63 ;
+#endif
 #endif
 	if( dm_w->down_lift_flag ){
 		dm_w->down_lift_flag = 0 ;
