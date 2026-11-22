@@ -34,6 +34,13 @@ Normals
   Jump MK   | j.MK  | 7  | 12  | 12  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 10 | 6   | 13  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                        | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Forward + HK command normal | 6+HK     | 31 | 8   | 12  | -2  | -6  | [C] | Overhead
+  Air Throw                   | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move                                  | Input      | St | Act | Rec | Hit | Blk | Src | Properties
@@ -46,7 +53,8 @@ Specials
   Tatsumaki Senpuukyaku (HK)            | 214+HK     | 3  | 2   | 8   | KD  | +8  | [C] |
   Tatsumaki Senpuukyaku in the air (LK) | air 214+LK | 7  | 2   | 6   | -   | -   | [C] |
   Tatsumaki Senpuukyaku in the air (HK) | air 214+HK | 7  | 2   | 6   | -   | -   | [C] |
-  Zenpou Tenshin                        | 214+P      | -  | -   | -   | -   | -   | [-] |
+  Zenpou Tenshin (LP)                   | 214+LP     | -  | -   | 40  | -   | -   | [C] |
+  Zenpou Tenshin (HP)                   | 214+HP     | -  | -   | 40  | -   | -   | [C] |
 
 Hypers
 ------

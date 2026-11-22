@@ -21,6 +21,7 @@ MOVE	NORM	Jump HP	j.HP	1	14	24	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	1	15	14	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	1	13	14	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	1	22	15	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Cerberus Escape	236+LK	1	12	-	Launch	-	C	
 MOVE	SPEC	Crow Escape	236+HK	1	12	-	-	-	C	
 MOVE	SPEC	Zombie Escape (LK)	214+LK	1	44	-	-	-	C	

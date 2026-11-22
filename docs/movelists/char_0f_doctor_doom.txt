@@ -34,6 +34,12 @@ Normals
   Jump MK   | j.MK  | 7  | 4     | 16  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 13 | 12    | -   | KD     | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move      | Input       | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------+-------------+----+-----+-----+-----+-----+-----+-----------
+  Air Throw | j.4/6+HP/HK | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move             | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
@@ -42,7 +48,7 @@ Specials
   Plasma Beam (HP) | 236+HP  | 1  | -   | 113 | Launch | -96 | [C] | Projectile
   Photon Shot      | 63214+P | 29 | 4   | 52  | -32    | -38 | [C] |
   Molecular Shield | 63214+K | -  | -   | -   | -      | -   | [-] |
-  Flight           | 214+K   | -  | -   | -   | -      | -   | [-] |
+  Flight           | 214+KK  | -  | -   | 15  | -      | -   | [C] |
 
 Hypers
 ------

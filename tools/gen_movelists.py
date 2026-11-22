@@ -109,6 +109,7 @@ class Row:
     notes: List[str] = field(default_factory=list)
     computed: Dict[str, str] = field(default_factory=dict)  # st/act/rec/hit/blk as computed, before a merge
     measured_note: str = ""
+    non_attack: bool = False  # a move with no hitbox (a warp, a buff): measured as the time until P1 can act again
 
     def values(self) -> Dict[str, str]:
         return {"st": self.st, "act": self.act, "rec": self.rec, "hit": self.hit, "blk": self.blk}
@@ -176,6 +177,26 @@ def fill_timing(
         if p not in props:
             props.append(p)
 
+    if hit is None and not timing.projectile and (not timing.is_attack or atck_no is None) and states:
+        # no hit row: a warp, a buff, a flight: the time the fighter is busy is the length of its own states
+        total, hold = 0, False
+        for g, a, eff in states:
+            fr = data.frames(g, a)
+            if fr and not eff:
+                seq = fd.compute_sequence_timing(fr, data.frame_boxes, fd.HOLD_DUR, count_atk_flag=False)
+                total += seq.total
+                hold = hold or seq.has_hold
+        row.non_attack = total > 0
+        if not row.non_attack:
+            row.src = "-"
+            row.props = props
+            row.computed = row.values()
+            return
+        row.src = "C"
+        row.rec = "-" if hold else str(total)
+        row.props = props
+        row.computed = row.values()
+        return
     if not timing.is_attack or hit is None:
         row.src = "-"
         row.props = props
@@ -236,10 +257,26 @@ def input_for(command: str, vkey: str, hyper: bool) -> Tuple[str, str]:
         return "", ""
     base = cmd.replace("any button", "any")
     meas = cmd.replace("any button", "P")
+    if cmd.endswith(" mash"):  # rapid presses: the button, tapped enough times for com_renda_ck
+        btn = cmd.split()[0]
+        if vkey in ("LP", "HP", "LK", "HK") and len(btn) == 1:
+            btn = vkey
+        elif len(btn) == 1:
+            btn = "L" + btn
+        return cmd, ",".join([btn] * 8)
+    if cmd.endswith(" release"):  # a held button, then let go
+        btn = cmd[1:cmd.index("]")]
+        return cmd, f"[{btn}]"
+    if "," in cmd:  # a sequence: every element is its own press
+        meas = meas.replace(", ", ",")
+        if re.search(r"(?:^|[,+])(?:[LMH][PK])$|(?:PP|KK)$", meas):
+            return base, meas
     if cmd.startswith("air "):
         meas = meas[4:]
     prefix = "air " if cmd.startswith("air ") else ""
     last = meas[-1]
+    if re.search(r"(PP|KK)$", meas) and not hyper:  # COM_ALL_SW: both buttons of the word, whatever the strength
+        return base, prefix + meas
     if hyper and last in "PK" and not re.search(r"(PP|KK|[LMH][PK])$", meas):
         meas = meas + last
     elif vkey in ("LP", "HP", "LK", "HK") and last in "PK" and not re.search(r"[LMH][PK]$", meas):
@@ -253,6 +290,8 @@ def input_for(command: str, vkey: str, hyper: bool) -> Tuple[str, str]:
         display = display + display[-1]
     if vkey != "*" and not hyper and display and display[-1] in "PK" and not re.search(r"[LMH][PK]$", display):
         display = (display[:-1] + (vkey if len(vkey) == 2 else vkey + display[-1]))
+    if vkey in ("LP", "HP", "LK", "HK") and not hyper and display.endswith("any"):
+        display = display[:-3] + vkey  # one button row of an any-button move: name the button
     return display, prefix + meas
 
 
@@ -306,8 +345,37 @@ def build_normals(data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rul
     return rows
 
 
-def build_command_normals(data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rules: Sequence, over: dict) -> List[Row]:
-    rows: List[Row] = []
+def _measure_command(command: str) -> str:
+    """`4/6+HP` is two stick directions for one throw: measure the first."""
+    return re.sub(r"(\d)(?:/\d)+", chr(92) + "1", command)
+
+
+def _cmd_id(prefix: str, command: str) -> str:
+    return prefix + re.sub(r"\W+", "_", command).strip("_").lower()
+
+
+def build_command_normals(
+    data: fd.PlDatCharData,
+    ref_damage: Dict[int, int],
+    bounce_rules: Sequence,
+    over: dict,
+    auto: Sequence[fd.CommandNormal] = (),
+) -> List[Row]:
+    """Command normals read from the source (`auto`), then the override file's `command_normals` on top."""
+    rows: Dict[str, Row] = {}
+    extra = {_normalize_key(k): v for k, v in (over.get("normals_extra") or {}).items()}
+    for cn in auto:
+        row = Row("CMD", clean(cn.name), cn.command, move_id=_cmd_id("cmd_", cn.command))
+        row.measure_input = _measure_command(cn.command)
+        air = cn.stance == "jump"
+        fill_timing(
+            row, data, [(cn.group, cn.anim, False)], cn.atck_no, air, ref_damage, bounce_rules,
+            (extra.get(_normalize_key(cn.command)) or {}).get("properties", []),
+        )
+        row.setup = setup_for(cn.command, air, False, "close")
+        if row.src == "-":
+            row.setup = "skip"
+        rows.setdefault(row.move_id, row)
     for cn in over.get("command_normals") or []:
         try:
             g, a = (int(x) for x in str(cn["state"]).split(":"))
@@ -315,14 +383,46 @@ def build_command_normals(data: fd.PlDatCharData, ref_damage: Dict[int, int], bo
             continue
         atck = int(str(cn["atck_no"]), 0) if cn.get("atck_no") not in (None, "") else None
         meas = cn.get("measure") or {}
-        key = cn.get("key") or "cmd_" + re.sub(r"\W+", "_", cn.get("command", "")).lower()
+        key = cn.get("key") or _cmd_id("cmd_", cn.get("command", ""))
         row = Row("CMD", clean(cn.get("name", key)), clean(cn.get("command", "")), move_id=key)
-        row.measure_input = meas.get("input") or cn.get("command", "")
+        row.measure_input = meas.get("input") or _measure_command(cn.get("command", ""))
         air = str(cn.get("command", "")).startswith("j.")
         fill_timing(row, data, [(g, a, False)], atck, air, ref_damage, bounce_rules, cn.get("properties", []))
         row.setup = setup_for(cn.get("command", ""), air, False, meas.get("distance", "close"))
         if row.src == "-":
             row.setup = "skip"
+        rows[key] = row  # the override replaces the row the source gave for the same move
+    return list(rows.values())
+
+
+def build_throw_rows(throws: Sequence[fd.ExtraThrow]) -> List[Row]:
+    """Throws no frame data is computed for (the throw box is not a hit box): listed so the input is known."""
+    rows: List[Row] = []
+    for t in throws:
+        row = Row("CMD", t.name, t.command, move_id=_cmd_id("throw_", t.command), props=["Throw"])
+        row.setup = "skip"
+        row.measure_input = _measure_command(t.command)
+        row.computed = row.values()
+        rows.append(row)
+    return rows
+
+
+def build_combo_rows(
+    data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rules: Sequence, combos: Sequence[fd.TargetCombo], title: str
+) -> List[Row]:
+    """One row per target-combo route. Timing is the route's last hit; the route is not measured."""
+    rows: List[Row] = []
+    seen: Dict[str, int] = {}
+    for c in combos:
+        g, a, atck = c.last
+        row = Row("CMD", f"{title} ({len(c.steps) + 1} hits)", c.notation, move_id=_cmd_id("combo_", c.notation))
+        fill_timing(row, data, [(g, a, False)], atck, False, ref_damage, bounce_rules, ["Chain"])
+        row.setup = "skip"
+        row.notes.append(f"{c.notation}: the timing is the last hit's (the whole route is not measured)")
+        n = seen.get(row.move_id, 0)
+        seen[row.move_id] = n + 1
+        if n:
+            row.move_id += f"#{n + 1}"
         rows.append(row)
     return rows
 
@@ -352,6 +452,9 @@ def build_moves(
             ov = meas_over.get(vkey) or meas_over.get("*") or {}
             row.measure_input = ov.get("input") or meas_in
             row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
+            if row.non_attack:
+                row.guard = "none"
+                row.setup = setup_for(m.command, air, hyper, ov.get("distance", "mid")) + ",non_attack"
             row.timers = timers
             row.measured_note = ""
             row._sig = (tuple(sts), m.primary_hit(vkey))  # type: ignore[attr-defined]
@@ -361,8 +464,8 @@ def build_moves(
         shown = mo.get("versions_display")
         built = {vk: one(vk) for vk in vkeys}
         sigs = {(r._sig, tuple(r.values().items())) for r in built.values()}  # type: ignore[attr-defined]
-        if len(sigs) == 1 and not shown and vkeys != ["*"]:
-            # every strength behaves the same: one row
+        if len(sigs) == 1 and not shown and vkeys != ["*"] and not (not hyper and any(r.non_attack for r in built.values())):
+            # every strength behaves the same: one row (not for a move with no hitbox: its length can differ by button)
             first = one("*")
             first.measure_input = (meas_over.get("*") or meas_over.get(vkeys[0]) or {}).get("input") or built[vkeys[0]].measure_input
             first.move_id = f"{m.key}:*"
@@ -408,9 +511,14 @@ def build_page(
             continue
         note = a.get("type") or a.get("notes") or ""
         page.assists.append((slot, clean(name), clean(note)))
+    auto_cmds = fd.extract_command_normals(root, char_id)
     page.rows = (
         build_normals(data, ref_damage, bounce_rules, over)
-        + build_command_normals(data, ref_damage, bounce_rules, over)
+        + build_command_normals(data, ref_damage, bounce_rules, over, auto_cmds)
+        + build_combo_rows(
+            data, ref_damage, bounce_rules, fd.extract_target_combos(root, char_id, auto_cmds), over.get("combo_name") or "Target Combo"
+        )
+        + build_throw_rows(fd.extract_extra_throws(root, char_id))
         + build_moves(data, cat, ref_damage, bounce_rules, over)
     )
     for r in page.rows:
@@ -605,6 +713,10 @@ def merge_measured(pages: Sequence[CharPage], results: Sequence[Measured]) -> Li
         hits = _norm_num(res.act_hits)
         act_s = act if hits in ("-", act) else f"{act}({hits})"
         measured = {"st": _norm_num(res.st), "act": act_s, "rec": _norm_num(res.rec), "hit": _norm_num(res.hit), "blk": _norm_num(res.blk)}
+        notes = set(res.note.split(","))
+        for k in ("st", "act", "rec"):  # the harness could not observe the field: keep the computed value
+            if f"keep_{k}" in notes:
+                measured[k] = computed.get(k, "-")
         for k in ("hit", "blk"):  # "-" means the advantage was not observed (whiff, unblockable): keep the computed value
             if measured[k] == "-":
                 measured[k] = computed.get(k, "-")

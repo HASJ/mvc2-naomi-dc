@@ -1137,7 +1137,7 @@ static int has_arg(int argc, char** argv, const char* flag) {
     return 0;
 }
 
-/* --name=value form of an option (the start.c option table does not know --measure-movelist) */
+/* a command line holds an option starting with the prefix (--name or --name=value) */
 static int has_arg_prefix(int argc, char** argv, const char* prefix) {
     int i;
     for (i = 1; i < argc; i++) {
@@ -1181,7 +1181,7 @@ int main(int argc, char** argv) {
     test_run = frames_left >= 0 || getenv("MVC2_HEADLESS") != NULL || has_arg(argc, argv, "--headless") ||
                has_arg(argc, argv, "--savestate-check") || has_arg(argc, argv, "--patch-check") ||
                has_arg(argc, argv, "--training-check") || has_arg(argc, argv, "--dummy-check") ||
-               has_arg(argc, argv, "--dummy-rec-check") || has_arg_prefix(argc, argv, "--measure-movelist=") ||
+               has_arg(argc, argv, "--dummy-rec-check") || has_arg_prefix(argc, argv, "--measure-movelist") ||
                has_arg(argc, argv, "--input-check") ||
                has_arg(argc, argv, "--session-check") || has_arg(argc, argv, "--session-verify") ||
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
@@ -1280,7 +1280,9 @@ int main(int argc, char** argv) {
         return test_rc;
     }
     if (cli_get_opt("measure-movelist") != NULL) {
-        int test_rc = training_measure_run_cli(cli_get_opt("measure-movelist"), cli_get_opt("measure-out"));
+        /* both --measure-movelist <jobs> <out> and --measure-movelist=<jobs> --measure-out=<out> */
+        const char* out_path = cli_get_opt("measure-out") != NULL ? cli_get_opt("measure-out") : cli_get_opt_n("measure-movelist", 1);
+        int test_rc = training_measure_run_cli(cli_get_opt("measure-movelist"), out_path);
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;

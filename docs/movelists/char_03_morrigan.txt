@@ -34,6 +34,14 @@ Normals
   Jump MK   | j.MK  | 7  | 4   | 13  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 8  | 4   | 21  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                            | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------------------+-------+----+-----+-----+-----+-----+-----+----------------------
+  Stand HK with the stick forward | 6+HK  | 1  | 13  | -   | -   | -   | [C] |
+  Crouch HP with the stick back   | 1+HP  | 7  | 4   | 22  | -2  | -8  | [C] |
+  Jump HK with the stick down     | j.2HK | 13 | 13  | -   | -   | -   | [C] | Overhead,Air Finisher
+
 Specials
 --------
   Move              | Input     | St | Act | Rec | Hit    | Blk | Src | Properties
@@ -42,7 +50,7 @@ Specials
   Soul Fist (HP)    | 236+HP    | 1  | -   | 105 | -82    | -88 | [C] | Projectile
   Shadow Blade (LP) | 623+LP    | 4  | 12  | 8   | Launch | -2  | [C] |
   Shadow Blade (HP) | 623+HP    | 4  | 26  | 8   | Launch | -16 | [C] |
-  Vector Drain      | 63214+P   | -  | -   | -   | -      | -   | [-] |
+  Vector Drain      | 63214+P   | -  | -   | 32  | -      | -   | [C] |
   Shell Kick        | air 214+K | 13 | 6   | -   | -      | -   | [C] | Overhead
 
 Hypers
@@ -57,6 +65,8 @@ Hypers
 
 Notes
 -----
+  * Stand HK with the stick forward: recovery continues in a later state, so it is not listed
+  * Jump HK with the stick down: recovery continues in a later state, so it is not listed
   * Darkness Illusion: recovery continues in a later state, so it is not listed
   * Silhouette Blade: recovery continues in a later state, so it is not listed
   * Shell Kick: recovery continues in a later state, so it is not listed

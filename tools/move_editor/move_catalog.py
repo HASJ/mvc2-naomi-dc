@@ -290,64 +290,170 @@ _BUTTON_NAMES = {
 }
 
 
-def _parse_commands(stripped: str, defs: _Defs) -> Dict[int, Tuple[str, Set[int], bool, bool]]:
-    """sp_type -> (notation, valid atck_pk values, is_hyper, is_air)."""
-    out: Dict[int, Tuple[str, Set[int], bool, bool]] = {}
+@dataclass
+class CommandInfo:
+    """One `com_*[]` command array, as read by one of the six checkers in `pl_com.c`."""
+
+    name: str  # com_xxx
+    kind: str  # nml / tame / seq / rot / renda / hold
+    sp_type: Optional[int]  # None: no pl_sp_type is set for it (a command throw)
+    sp_sym: str
+    notation: str
+    pks: Set[int]
+    is_hyper: bool
+    is_air: bool
+    func: str = ""  # the function that calls the checker
+    window: int = 0
+
+
+_CHECKER_KIND = {"nml": "nml", "tame": "tame", "seq": "seq", "rot": "rot", "renda": "renda", "hold": "hold"}
+_CHECK_CALL_RE = re.compile(r"\bcom_(nml|tame|seq|rot|renda|hold)_ck\s*\(\s*\w+\s*,\s*(com_\w+)")
+_SP_TYPE_SET_RE = re.compile(r"\b(?:delay_sp_type|pl_sp_type)\s*=\s*(\w+)")
+_ALL_SW_NAMES = {"KEY_PUNCH": "PP", "KEY_KICK": "KK", "KEY_ATCK": "PP/KK"}
+
+
+def _key_token(parts: List[str]) -> Optional[str]:
+    """One stick-and-buttons element of a command array as a numpad digit or a button name."""
+    btn = [p for p in parts if p in _BUTTON_NAMES]
+    if btn:
+        return _BUTTON_NAMES[btn[0]][0] if len(btn) == 1 else "+".join(_BUTTON_NAMES[b][0] for b in btn)
+    dirs = {p for p in parts if p in KEY_TO_DIGIT}
+    if not dirs:
+        return None
+    if dirs == {"KEY_DOWN", "KEY_FORWARD"}:
+        return "3"
+    if dirs == {"KEY_DOWN", "KEY_BACK"}:
+        return "1"
+    if dirs == {"KEY_UP", "KEY_FORWARD"}:
+        return "9"
+    if dirs == {"KEY_UP", "KEY_BACK"}:
+        return "7"
+    if len(dirs) == 1:
+        return str(KEY_TO_DIGIT[next(iter(dirs))])
+    return None
+
+
+def _all_sw_button(parts: List[str]) -> Optional[str]:
+    """COM_ALL_SW: every button of the word at once, so a punch word is PP and a kick word KK."""
+    for p in parts:
+        if p in _ALL_SW_NAMES:
+            return _ALL_SW_NAMES[p]
+    btn = [p for p in parts if p in _BUTTON_NAMES]
+    if len(btn) > 1:
+        return "+".join(_BUTTON_NAMES[b][0] for b in btn)
+    return None
+
+
+def _format_command(kind: str, window: int, flags: str, keys: List[List[str]]) -> Tuple[str, Set[int]]:
+    all_sw = "COM_ALL_SW" in flags
+    pks: Set[int] = {0, 1}
+    buttons = ""
+    if kind == "seq":
+        toks: List[str] = []
+        for parts in keys:
+            t = _key_token(parts)
+            if t is None:
+                continue
+            toks.append(t)
+            btn = [p for p in parts if p in _BUTTON_NAMES]
+            if btn:
+                pks = set(_BUTTON_NAMES[btn[0]][1])
+        return ", ".join(toks), pks
+    digits: List[str] = []
+    for parts in keys:
+        btn = [p for p in parts if p in _BUTTON_NAMES]
+        if btn:
+            name, pk = _BUTTON_NAMES[btn[0]]
+            buttons = (_all_sw_button(parts) if all_sw else None) or name
+            pks = set()
+            for b in btn:
+                pks |= _BUTTON_NAMES[b][1]
+            if "KEY_ATCK" in btn:
+                pks = {0, 1}
+            continue
+        t = _key_token(parts)
+        if t is not None:
+            digits.append(t)
+    if kind == "rot":
+        motion = f"{window * 90}"
+    elif kind == "tame" and digits:
+        motion = "[" + digits[0] + "]" + "".join(digits[1:])
+    elif kind == "nml" and len(digits) == 2 and all(d in "46" for d in digits):
+        motion = ",".join(digits)  # a back-forward or a dash is two taps, not one motion
+    else:
+        motion = "".join(digits)
+    if kind == "renda":
+        return f"{buttons} mash".strip(), pks
+    if kind == "hold":
+        return f"[{buttons}] release" if buttons else "", pks
+    if buttons == "P/K":
+        buttons = "any button"
+    return (f"{motion}+{buttons}" if motion and buttons else motion or buttons).strip(), pks
+
+
+def parse_command_infos(stripped: str, defs: _Defs, funcs: Optional[Dict[str, CFunc]] = None) -> List[CommandInfo]:
+    """Every `com_*[]` array with the checker that reads it and the pl_sp_type it starts.
+
+    An array whose slot 2 is 0 gets its type from the function that calls the checker (`pl_w->pl_sp_type = ...`);
+    one that sets none is a command throw (`sp_type` None).
+    """
+    calls: Dict[str, Tuple[str, str]] = {}
+    sets: Dict[str, str] = {}
+    for fname, fn in (funcs or {}).items():
+        text = fn.text
+        for m in _CHECK_CALL_RE.finditer(text):
+            calls.setdefault(m.group(2), (m.group(1), fname))
+            if m.group(2) not in sets:
+                # the type the function sets after a successful check (first assignment that follows the call)
+                tail = text[m.end():]
+                nxt = _CHECK_CALL_RE.search(tail)
+                seg = tail[: nxt.start()] if nxt else tail
+                s = _SP_TYPE_SET_RE.search(seg)
+                if s:
+                    sets[m.group(2)] = s.group(1)
+    out: List[CommandInfo] = []
     for m in _COM_RE.finditer(stripped):
+        name = m.group(1)
         items = [t.strip() for t in m.group(2).split(",") if t.strip()]
         if len(items) < 5:
             continue
-        window, flags, spsym = items[0], items[1], items[2]
-        sp_type = defs.values.get(spsym)
+        window_s, flags, spsym = items[0], items[1], items[2]
+        try:
+            window = int(window_s, 0)
+        except ValueError:
+            window = 0
+        kind, fname = calls.get(name, ("nml", ""))
+        sym = spsym
+        sp_type: Optional[int] = defs.values.get(sym)
         if sp_type is None:
             try:
-                sp_type = int(spsym, 0)
+                sp_type = int(sym, 0)
+                sym = ""  # a number, not a symbol
             except ValueError:
-                continue
-        keys = items[4:]
-        digits: List[str] = []
-        buttons = ""
-        pks: Set[int] = {0, 1}
-        for k in keys:
-            parts = [p.strip() for p in k.split("|")]
-            btn = [p for p in parts if p in _BUTTON_NAMES]
-            dirs = [p for p in parts if p in KEY_TO_DIGIT]
-            if btn:
-                name, pk = _BUTTON_NAMES[btn[0]]
-                buttons = name
-                pks = set(pk)
-                continue
-            if dirs:
-                s = set(dirs)
-                d = None
-                if s == {"KEY_DOWN", "KEY_FORWARD"}:
-                    d = 3
-                elif s == {"KEY_DOWN", "KEY_BACK"}:
-                    d = 1
-                elif s == {"KEY_UP", "KEY_FORWARD"}:
-                    d = 9
-                elif s == {"KEY_UP", "KEY_BACK"}:
-                    d = 7
-                elif len(s) == 1:
-                    d = KEY_TO_DIGIT[dirs[0]]
-                if d is not None:
-                    digits.append(str(d))
-        try:
-            charge = int(window, 0) > 8
-        except ValueError:
-            charge = False
-        if charge and digits:
-            motion = "[" + digits[0] + "]" + "".join(digits[1:])
-        else:
-            motion = "".join(digits)
-        if buttons == "P/K":
-            buttons = "any button"
-        notation = (f"{motion}+{buttons}" if motion and buttons else motion or buttons).strip()
-        is_hyper = "COM_HYPER" in flags
-        is_air = "COM_AIR" in flags
-        if is_air and notation:
-            notation = f"air {notation}"
-        out.setdefault(sp_type, (notation, pks, is_hyper, is_air))
+                sp_type = None
+        if sp_type is not None and sym == "" and sp_type == 0:
+            sp_type = None  # slot 2 is 0: the calling function sets pl_sp_type
+        if sp_type is None and name in sets:
+            sp_type = defs.values.get(sets[name])
+            sym = sets[name]
+        keys = [[p.strip() for p in k.split("|")] for k in items[4:]]
+        notation, pks = _format_command(kind, window, flags, keys)
+        out.append(
+            CommandInfo(name, kind, sp_type, sym, notation, pks, "COM_HYPER" in flags, "COM_AIR" in flags, fname, window)
+        )
+    return out
+
+
+def _parse_commands(
+    stripped: str, defs: _Defs, funcs: Optional[Dict[str, CFunc]] = None
+) -> Dict[int, Tuple[str, Set[int], bool, bool]]:
+    """sp_type -> (notation, valid atck_pk values, is_hyper, is_air)."""
+    out: Dict[int, Tuple[str, Set[int], bool, bool]] = {}
+    for c in parse_command_infos(stripped, defs, funcs):
+        if c.sp_type is None:
+            continue
+        notation = f"air {c.notation}" if c.is_air and c.notation else c.notation
+        out.setdefault(c.sp_type, (notation, c.pks, c.is_hyper, c.is_air))
     return out
 
 
@@ -752,7 +858,7 @@ def build_catalog(
     if src is not None:
         raw = (root / "src" / f"s_pl{char_id:02x}.c").read_text(encoding="utf-8", errors="replace")
         rows, cmts = _parse_sp_table(raw, src.stripped)
-        commands = _parse_commands(src.stripped, defs)
+        commands = _parse_commands(src.stripped, defs, src.funcs)
         if rows:
             groups: Dict[str, List[int]] = {}
             order: List[str] = []

@@ -21,9 +21,15 @@ MOVE	NORM	Jump HP	j.HP	9	9	26	-	-	C	AirFin
 MOVE	NORM	Jump LK	j.LK	3	9	7	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	7	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	16	-	-	C	Overhead,AirFin
+MOVE	CMD	Air heavy punch with up	j.8HP	9	7	28	-	-	C	
+MOVE	CMD	Air heavy punch with down	j.2HP	9	7	28	-	-	C	AirFin
+MOVE	CMD	Air heavy kick with down	j.2HK	13	6	-	-	-	C	Overhead
+MOVE	CMD	Air heavy kick with up	j.8HK	9	8	10	Launch	-	C	Overhead
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Repulsor Blast (LP)	63214+LP	8	3	10	KD	+5	C	
 MOVE	SPEC	Repulsor Blast (HP)	63214+HP	12	3	10	KD	+5	C	
 MOVE	SPEC	Unibeam (LP)	236+LP	1	-	50	-40	-33	C	Projectile
 MOVE	SPEC	Unibeam (HP)	236+HP	1	-	67	-57	-50	C	Projectile
-MOVE	SPEC	Flight	214+K	-	-	-	-	-	-	
+MOVE	SPEC	Flight	214+KK	-	-	11	-	-	C	
 MOVE	HYPER	Proton Cannon	236+PP	1	-	86	Launch	-69	C	Projectile
+NOTE	Air heavy kick with down: recovery continues in a later state, so it is not listed

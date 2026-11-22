@@ -24,7 +24,7 @@ MOVE	NORM	Jump HK	j.HK	11	5	23	-	-	C	Overhead,AirFin
 MOVE	SPEC	Rocket Punch (LP)	236+LP	38	35	-	-	-	C	
 MOVE	SPEC	Rocket Punch (HP)	236+HP	38	35	-	-	-	C	
 MOVE	SPEC	Sentinel Force	236+K	1	-	9	+14	+8	C	Projectile
-MOVE	SPEC	Flight	214+K	-	-	-	-	-	-	
+MOVE	SPEC	Flight	214+KK	-	-	14	-	-	C	
 MOVE	HYPER	Plasma Storm	236+PP	14	-	38	Launch	-21	C	Projectile
 MOVE	HYPER	Hyper Sentinel Force	236+KK	27	4	-	KD	-	C	
 MOVE	HYPER	Hard Drive	air 236+PP	1	8	-	Launch	-	C	

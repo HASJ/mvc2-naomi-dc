@@ -21,8 +21,8 @@ MOVE	NORM	Jump HP	j.HP	11	5	18	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	10	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	4	8	5	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	12	20	-	-	C	Overhead,AirFin
-MOVE	SPEC	Shououken (LP)	236+LP	-	-	-	-	-	-	
-MOVE	SPEC	Shououken (HP)	236+HP	-	-	-	-	-	-	
+MOVE	SPEC	Shououken (LP)	236+LP	-	-	-	-	-	C	
+MOVE	SPEC	Shououken (HP)	236+HP	-	-	-	-	-	C	
 MOVE	SPEC	Shunpukyaku (LK)	214+LK	22	8	-	Launch	-	C	
 MOVE	SPEC	Shunpukyaku (HK)	214+HK	16	3	6	Launch	+9	C	
 MOVE	SPEC	Hadouken (LP)	214+LP	1	-	-	Launch	-	C	Projectile
@@ -31,15 +31,18 @@ MOVE	SPEC	Hadouken in the air (LP)	214+LP	1	-	21	Launch	-4	C	Projectile
 MOVE	SPEC	Hadouken in the air (HP)	214+HP	1	-	25	-15	-8	C	Projectile
 MOVE	SPEC	Shunpukyaku in the air (LK)	214+LK	1	22(19)	3	+15	+9	C	
 MOVE	SPEC	Shunpukyaku in the air (HK)	214+HK	1	27(24)	-	-	-	C	
-MOVE	SPEC	Shououken in the air (LP)	236+LP	-	-	-	-	-	-	
-MOVE	SPEC	Shououken in the air (HP)	236+HP	-	-	-	-	-	-	
-MOVE	SPEC	Ashura Senkuu forward	623+any	-	-	-	-	-	-	
+MOVE	SPEC	Shououken in the air (LP)	236+LP	-	-	-	-	-	C	
+MOVE	SPEC	Shououken in the air (HP)	236+HP	-	-	-	-	-	C	
+MOVE	SPEC	Ashura Senkuu forward (LP)	623+LP	-	-	46	-	-	C	
+MOVE	SPEC	Ashura Senkuu forward (HP)	623+HP	-	-	46	-	-	C	
+MOVE	SPEC	Ashura Senkuu forward (LK)	623+LK	-	-	46	-	-	C	
+MOVE	SPEC	Ashura Senkuu forward (HK)	623+HK	-	-	46	-	-	C	
 MOVE	HYPER	Midare Zakura	236+PP	27	24	-	DM6	-	C	
 MOVE	HYPER	Shinkuu Hadouken	214+PP	1	29	-	Launch	-	C	
 MOVE	HYPER	Shinkuu Hadouken, dark form	236+PP	1	18	-	KD	-	C	
 MOVE	HYPER	Haru Ichiban	214+KK	1	22(16)	-	Launch	-	C	
-MOVE	HYPER	Shun Goku Satsu	6+LK	-	-	-	-	-	-	
-MOVE	HYPER	The change to and from the dark form	421+LK	-	-	-	-	-	-	
+MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	104	-	-	C	
+MOVE	HYPER	The change to and from the dark form	421+LK	-	-	36	-	-	C	
 NOTE	Shunpukyaku (LK): recovery continues in a later state, so it is not listed
 NOTE	Hadouken (LP): recovery continues in a later state, so it is not listed
 NOTE	Hadouken (HP): recovery continues in a later state, so it is not listed

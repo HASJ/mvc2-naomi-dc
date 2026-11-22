@@ -41,7 +41,7 @@ Specials
   Rocket Punch (LP) | 236+LP | 38 | 35  | -   | -   | -   | [C] |
   Rocket Punch (HP) | 236+HP | 38 | 35  | -   | -   | -   | [C] |
   Sentinel Force    | 236+K  | 1  | -   | 9   | +14 | +8  | [C] | Projectile
-  Flight            | 214+K  | -  | -   | -   | -   | -   | [-] |
+  Flight            | 214+KK | -  | -   | 14  | -   | -   | [C] |
 
 Hypers
 ------

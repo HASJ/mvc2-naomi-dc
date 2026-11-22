@@ -21,22 +21,23 @@ MOVE	NORM	Jump HP	j.HP	15	6	4	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	10	7	9	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	9	10	4	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	8	10	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gadouken (LP)	236+LP	1	-	45	Launch	-28	C	Projectile
 MOVE	SPEC	Gadouken (HP)	236+HP	1	-	45	Launch	-28	C	Projectile
 MOVE	SPEC	Kouryuuken (LP)	623+LP	-	-	-	-	-	-	
 MOVE	SPEC	Kouryuuken (HP)	623+HP	-	-	-	-	-	-	
-MOVE	SPEC	Dankuukyaku (LK)	214+LK	-	-	-	-	-	-	
-MOVE	SPEC	Dankuukyaku (HK)	214+HK	-	-	-	-	-	-	
-MOVE	SPEC	Zenten Chouhatsu	236	-	-	-	-	-	-	
-MOVE	SPEC	Kouten Chouhatsu	214	-	-	-	-	-	-	
-MOVE	SPEC	Dankuukyaku in the air (LK)	air 214+LK	-	-	-	-	-	-	
-MOVE	SPEC	Dankuukyaku in the air (HK)	air 214+HK	-	-	-	-	-	-	
+MOVE	SPEC	Dankuukyaku (LK)	214+LK	-	-	76	-	-	C	
+MOVE	SPEC	Dankuukyaku (HK)	214+HK	-	-	110	-	-	C	
+MOVE	SPEC	Zenten Chouhatsu	236	-	-	60	-	-	C	
+MOVE	SPEC	Kouten Chouhatsu	214	-	-	60	-	-	C	
+MOVE	SPEC	Dankuukyaku in the air (LK)	air 214+LK	-	-	34	-	-	C	
+MOVE	SPEC	Dankuukyaku in the air (HK)	air 214+HK	-	-	74	-	-	C	
 MOVE	SPEC	Premium Sign (LK)	236+LK	16	32	66	-87	-80	C	
 MOVE	SPEC	Premium Sign (HK)	236+HK	16	32	66	-87	-80	C	
 MOVE	HYPER	Shinkuu Gadouken	236+PP	1	-	73	Launch	-56	C	Projectile
 MOVE	HYPER	Kouryuu Rekka	236+KK	7	45(32)	24	-35	-28	C	
 MOVE	HYPER	Hisshou Buraiken	214+KK	1	80(53)	3	DM5	+13	C	
-MOVE	HYPER	Chouhatsu Densetsu	236236	-	-	-	-	-	-	
+MOVE	HYPER	Chouhatsu Densetsu	236236	-	-	268	-	-	C	
 MOVE	HYPER	Hisshou Buraiken in the air	air 214+KK	11	18(12)	2	-	-	C	Overhead
-MOVE	HYPER	Otoko Michi	4+LP	9	48	-	HKD	-	C	
+MOVE	HYPER	Otoko Michi	HP, LK, 4, LP, LP	9	48	-	HKD	-	C	
 NOTE	Otoko Michi: recovery continues in a later state, so it is not listed

@@ -20,7 +20,7 @@ MOVE	NORM	Jump MK	j.MK	1	10	15	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	1	12	22	-	-	C	Overhead,AirFin
 MOVE	SPEC	Typhoon (LK)	236+LK	1	-	77	-54	-60	C	AirFin,Projectile
 MOVE	SPEC	Typhoon (HK)	236+HK	1	-	93	-70	-76	C	AirFin,Projectile
-MOVE	SPEC	Flight	214+K	-	-	-	-	-	-	
+MOVE	SPEC	Flight	214+KK	-	-	37	-	-	C	
 MOVE	SPEC	Double Typhoon	63214+K	1	-	86	Launch	-69	C	Projectile
 MOVE	SPEC	Lightning Sphere (LP)	air 214+LP	1	15	47	-	-	C	Overhead
 MOVE	SPEC	Lightning Sphere (HP)	air 214+HP	1	15	41	-	-	C	Overhead

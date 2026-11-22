@@ -36,8 +36,8 @@ Specials
 --------
   Move              | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Titan Crush (LP)  | 236+LP | -  | -   | -   | -   | -   | [-] |
-  Titan Crush (HP)  | 236+HP | -  | -   | -   | -   | -   | [-] |
+  Titan Crush (LP)  | 236+LP | -  | -   | 63  | -   | -   | [C] |
+  Titan Crush (HP)  | 236+HP | -  | -   | 76  | -   | -   | [C] |
   Death Sphere (LK) | 236+LK | 1  | -   | 49  | -26 | -32 | [C] | Projectile
   Death Sphere (HK) | 236+HK | 1  | -   | 58  | -35 | -41 | [C] | Projectile
 

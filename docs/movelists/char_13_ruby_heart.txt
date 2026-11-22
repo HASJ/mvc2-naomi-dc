@@ -34,6 +34,12 @@ Normals
   Jump MK   | j.MK  | 9  | 3    | 8   | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 10 | 3    | 6   | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move      | Input      | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------+------------+----+-----+-----+-----+-----+-----+-----------
+  Air Throw | j.2/4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move             | Input   | St | Act | Rec | Hit    | Blk  | Src | Properties
@@ -46,12 +52,12 @@ Specials
 
 Hypers
 ------
-  Move           | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
-  ---------------+--------+----+-----+-----+--------+------+-----+-----------
-  Flammeile      | 236+PP | 14 | 16  | -   | KD     | -    | [C] |
-  Mille Fantomes | 214+KK | 1  | -   | 234 | -211   | -217 | [C] | Projectile
-  Pare-tonn're   | 236+KK | 12 | 43  | -   | Launch | -    | [C] |
-  Tour De Magie  | 2+HP   | 1  | -   | 196 | Launch | -179 | [C] | Projectile
+  Move           | Input             | St | Act | Rec | Hit    | Blk  | Src | Properties
+  ---------------+-------------------+----+-----+-----+--------+------+-----+-----------
+  Flammeile      | 236+PP            | 14 | 16  | -   | KD     | -    | [C] |
+  Mille Fantomes | 214+KK            | 1  | -   | 234 | -211   | -217 | [C] | Projectile
+  Pare-tonn're   | 236+KK            | 12 | 43  | -   | Launch | -    | [C] |
+  Tour De Magie  | HK, LP, 2, LK, HP | 1  | -   | 196 | Launch | -179 | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

@@ -20,6 +20,9 @@ extern void game_disp( void ) ;
 extern void s_play_ef0_set( int no ) ;
 extern void hyper_bg_set( void ) ;
 extern void stage_set( void ) ;
+#if defined(HOST_PORT) && defined(TARGET_DC)
+extern int tr_turbo_bypass_host ;
+#endif
 #ifdef TARGET_DC
 extern void pl_data_load( PLAYER_WORK *pl_w, int no ) ;	/* a player's files into buffer no */
 extern void pl_data_no_init( int side ) ;
@@ -345,7 +348,11 @@ again:
 		hit_ck0() ;
 		vs_sys_move() ;
 		flash_move() ;
+#if defined(HOST_PORT) && defined(TARGET_DC)
+		if( !tr_turbo_bypass_host && vs_sys_w->speed_rate && !vs_sys_w->speed_cnt ){	/* only the headless movelist measurement sets it */
+#else
 		if( vs_sys_w->speed_rate && !vs_sys_w->speed_cnt ){
+#endif
 			vs_sys_w->speed_cnt = vs_sys_w->speed_rate ;
 			vs_sys_w->speed_flag = 0xff ;
 			goto again ;

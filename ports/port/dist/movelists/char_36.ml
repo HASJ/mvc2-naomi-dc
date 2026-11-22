@@ -18,8 +18,8 @@ MOVE	NORM	Jump HP	j.HP	15	8	27	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	9	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	8	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	10	6	22	-	-	C	Overhead,AirFin
-MOVE	SPEC	Titan Crush (LP)	236+LP	-	-	-	-	-	-	
-MOVE	SPEC	Titan Crush (HP)	236+HP	-	-	-	-	-	-	
+MOVE	SPEC	Titan Crush (LP)	236+LP	-	-	63	-	-	C	
+MOVE	SPEC	Titan Crush (HP)	236+HP	-	-	76	-	-	C	
 MOVE	SPEC	Death Sphere (LK)	236+LK	1	-	49	-26	-32	C	Projectile
 MOVE	SPEC	Death Sphere (HK)	236+HK	1	-	58	-35	-41	C	Projectile
 MOVE	HYPER	Gauntlet Reality	214+PP	5	-	16	Launch	+1	C	Projectile

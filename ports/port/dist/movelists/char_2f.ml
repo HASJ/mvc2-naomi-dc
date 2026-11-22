@@ -19,12 +19,12 @@ MOVE	NORM	Jump LK	j.LK	5	18	4	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	6	2	14	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	1	-	-	-	C	Overhead,AirFin
 MOVE	SPEC	Shuriken	236+P	1	-	-	-	-	C	AirFin,Projectile
-MOVE	SPEC	Hyakuretsutou	P	1	-	-	Launch	-	C	Projectile
-MOVE	SPEC	Running Hyakuretsutou	66+P	1	44(24)	4	Launch	+10	C	
+MOVE	SPEC	Hyakuretsutou	P mash	1	-	-	Launch	-	C	Projectile
+MOVE	SPEC	Running Hyakuretsutou	6,6+P	1	44(24)	4	Launch	+10	C	
 MOVE	HYPER	Raimeiken	236+KK	1	22	12	Launch	-16	C	
-MOVE	HYPER	Bushin	214+KK	-	-	-	-	-	-	
+MOVE	HYPER	Bushin	214+KK	-	-	22	-	-	C	
 MOVE	HYPER	Cho-Shuriken	236+PP	15	-	35	Launch	-18	C	AirFin,Projectile
-MOVE	HYPER	Toki-Hyo	214+KK	-	-	-	-	-	-	
+MOVE	HYPER	Toki-Hyo	214+KK	-	-	52	-	-	C	
 NOTE	Stand LK: recovery continues in a later state, so it is not listed
 NOTE	Stand MK: recovery continues in a later state, so it is not listed
 NOTE	Jump HK: start-up or recovery depends on a held button or a code timer

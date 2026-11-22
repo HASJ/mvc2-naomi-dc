@@ -34,6 +34,12 @@ Normals
   Jump MK   | j.MK  | 6  | 6      | 4   | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | -  | -      | -   | -      | -   | [-] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  ------------------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Forward or back + HP standing | 4/6+HP | 13 | 4   | 19  | -5  | -9  | [C] |
+
 Specials
 --------
   Move                 | Input   | St | Act    | Rec | Hit    | Blk | Src | Properties
@@ -48,7 +54,7 @@ Specials
   Smile & Missile (HK) | [4]6+HK | 1  | 25     | 12  | -19    | -19 | [C] |
   Smile & Missile (LP) | [2]8+LP | 1  | 26(24) | 20  | -15    | -15 | [C] |
   Smile & Missile (HP) | [2]8+HP | 1  | 26(24) | 20  | -15    | -15 | [C] |
-  Tell Me Why          | 22+K    | -  | -      | -   | -      | -   | [-] |
+  Tell Me Why          | 22+KK   | -  | -      | 44  | -      | -   | [C] |
 
 Hypers
 ------

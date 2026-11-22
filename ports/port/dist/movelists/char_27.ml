@@ -21,6 +21,8 @@ MOVE	NORM	Jump HP	j.HP	9	5	13	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	4	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	12	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	10	6	13	-	-	C	Overhead,AirFin
+MOVE	CMD	Forward + HK command normal	6+HK	31	8	12	-2	-6	C	Overhead
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Hadouken (LP)	236+LP	12	-	40	-17	-23	C	Projectile
 MOVE	SPEC	Hadouken (HP)	236+HP	12	-	43	-20	-26	C	Projectile
 MOVE	SPEC	Shouryuuken (LP)	623+LP	5	18	21	KD	-21	C	
@@ -29,7 +31,8 @@ MOVE	SPEC	Tatsumaki Senpuukyaku (LK)	214+LK	3	2	8	KD	+8	C
 MOVE	SPEC	Tatsumaki Senpuukyaku (HK)	214+HK	3	2	8	KD	+8	C	
 MOVE	SPEC	Tatsumaki Senpuukyaku in the air (LK)	air 214+LK	7	2	6	-	-	C	
 MOVE	SPEC	Tatsumaki Senpuukyaku in the air (HK)	air 214+HK	7	2	6	-	-	C	
-MOVE	SPEC	Zenpou Tenshin	214+P	-	-	-	-	-	-	
+MOVE	SPEC	Zenpou Tenshin (LP)	214+LP	-	-	40	-	-	C	
+MOVE	SPEC	Zenpou Tenshin (HP)	214+HP	-	-	40	-	-	C	
 MOVE	HYPER	Shouryuu Reppa	236+PP	7	62(38)	33	-33	-33	C	
 MOVE	HYPER	Shinryuuken	236+KK	11	60	-	Launch	-	C	
 MOVE	HYPER	Shippuu Jinraikyaku	214+KK	29	51(23)	10	KD	+4	C	

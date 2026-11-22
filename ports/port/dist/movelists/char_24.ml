@@ -21,6 +21,8 @@ MOVE	NORM	Jump HP	j.HP	9	6	17	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	8	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	6	16	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	6	18	-	-	C	Overhead,AirFin
+MOVE	CMD	Back + HK command normal	4+HK	10	7	24	-7	-13	C	
+MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Cannon Spike (LK)	623+LK	-	-	-	-	-	-	
 MOVE	SPEC	Cannon Spike (HK)	623+HK	-	-	-	-	-	-	
 MOVE	SPEC	Spiral Arrow (LK)	236+LK	13	8	-	KD	-	C	

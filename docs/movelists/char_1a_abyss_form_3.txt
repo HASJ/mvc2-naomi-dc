@@ -41,12 +41,13 @@ Specials
   a shot along the floor                 | 236+HK | 21 | 5   | 29  | Launch | -16  | [C] |
   shots sprayed out at random            | 214+LP | 1  | -   | 665 | KD     | -648 | [C] | Projectile
   a lasting blast in front of him        | 214+HP | 3  | -   | 658 | Launch | -641 | [C] | Projectile
-  sinks and comes up before the opponent | 214+HK | -  | -   | -   | -      | -    | [-] |
-  sinks and comes up before the opponent | 632+LP | -  | -   | -   | -      | -    | [-] |
+  sinks and comes up before the opponent | 214+HK | -  | -   | 288 | -      | -    | [C] |
+  sinks and comes up before the opponent | 632+LP | -  | -   | 300 | -      | -    | [C] |
   grabs, leaps and drops on the opponent | 632+HP | 26 | 24  | 12  | KD     | -18  | [C] |
-  sinks away for a time                  | 632+LK | -  | -   | -   | -      | -    | [-] |
-  fades away                             | 632+HK | -  | -   | -   | -      | -    | [-] |
-  hides in dark flames                   | 623+LP | -  | -   | -   | -      | -    | [-] |
+  sinks away for a time (LK)             | 632+LK | -  | -   | -   | -      | -    | [C] |
+  sinks away for a time (HK)             | 632+LK | -  | -   | -   | -      | -    | [C] |
+  fades away                             | 632+HK | -  | -   | -   | -      | -    | [C] |
+  hides in dark flames                   | 623+LP | -  | -   | 576 | -      | -    | [C] |
 
 Hypers
 ------

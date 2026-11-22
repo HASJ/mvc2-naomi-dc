@@ -34,6 +34,13 @@ Normals
   Jump MK   | j.MK  | 6  | 5   | 23  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 12 | 5   | 22  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                         | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  -----------------------------+----------+----+-----+-----+-----+-----+-----+----------------------
+  Air heavy punch with forward | j.6HP    | 8  | 9   | 15  | -   | -   | [C] | Overhead,Air Finisher
+  Air Throw                    | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move              | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
@@ -47,7 +54,7 @@ Hypers
 ------
   Move        | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Super Armor | 214+PP | -  | -   | -   | -   | -   | [-] |
+  Super Armor | 214+PP | -  | -   | 14  | -   | -   | [C] |
   Super Dive  | 236+PP | 9  | 4   | -   | HKD | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -3,33 +3,42 @@ CHAR	02	Guile	auto
 ASSIST	alpha	Somersault Kick	
 ASSIST	beta	Sonic Boom	
 ASSIST	gamma	Sonic Boom	
-MOVE	NORM	Stand LP	5LP	4	2	9	+0	+0	C	
-MOVE	NORM	Stand MP	5MP	6	3	16	-1	-5	C	
-MOVE	NORM	Stand HP	5HP	9	4	21	-1	-7	C	
-MOVE	NORM	Stand LK	5LK	5	4	8	-1	-1	C	
-MOVE	NORM	Stand MK	5MK	7	3	15	+0	-4	C	
-MOVE	NORM	Stand HK	5HK	9	3	26	-5	-11	C	
-MOVE	NORM	Crouch LP	2LP	4	1	7	+3	+3	C	
-MOVE	NORM	Crouch MP	2MP	6	4	13	+1	-3	C	
-MOVE	NORM	Crouch HP	2HP	8	16	12	Launch	-10	C	Launcher
-MOVE	NORM	Crouch LK	2LK	7	2	10	-1	-1	C	Low
-MOVE	NORM	Crouch MK	2MK	8	5	20	-7	-11	C	Low
-MOVE	NORM	Crouch HK	2HK	8	38(10)	12	KD	+1	C	Low
-MOVE	NORM	Jump LP	j.LP	3	10	10	-	-	C	Overhead
-MOVE	NORM	Jump MP	j.MP	6	8	6	-	-	C	Overhead
-MOVE	NORM	Jump HP	j.HP	9	4	10	-	-	C	Overhead,AirFin
-MOVE	NORM	Jump LK	j.LK	5	10	10	-	-	C	Overhead
-MOVE	NORM	Jump MK	j.MK	10	5	15	-	-	C	Overhead
-MOVE	NORM	Jump HK	j.HK	8	5	13	-	-	C	Overhead,AirFin
-MOVE	SPEC	Sonic Boom (LP)	[4]6+LP	1	-	34	-11	-17	C	Projectile
-MOVE	SPEC	Sonic Boom (HP)	[4]6+HP	1	-	34	-11	-17	C	Projectile
-MOVE	SPEC	Somersault Kick (LK)	[2]8+LK	9	5(4)	11	Launch	+5	C	
-MOVE	SPEC	Somersault Kick (HK)	[2]8+HK	9	7(6)	17	Launch	-3	C	
-MOVE	SPEC	Somersault Kick in the air (LK)	air 28+LK	11	5(4)	11	Launch	-	C	
-MOVE	SPEC	Somersault Kick in the air (HK)	air 28+HK	9	7(6)	17	Launch	-	C	
-MOVE	HYPER	Somersault Strike	214+KK	1	5	-	-	-	C	
-MOVE	HYPER	Sonic Hurricane	236+PP	1	15	-	-	-	C	
-MOVE	HYPER	Crossfire Assault	air 236+KK	1	54	-	DM5	-	C	
+MOVE	NORM	Stand LP	5LP	4	2	9	+1	+0	M	
+MOVE	NORM	Stand MP	5MP	6	3	16	+1	-5	M	
+MOVE	NORM	Stand HP	5HP	9	4	21	+4	-3	M	
+MOVE	NORM	Stand LK	5LK	5	4	8	+0	-1	M	
+MOVE	NORM	Stand MK	5MK	8	3	12	+3	-13	M	
+MOVE	NORM	Stand HK	5HK	9	3	26	-4	-11	M	
+MOVE	NORM	Crouch LP	2LP	4	1	7	+4	+3	M	
+MOVE	NORM	Crouch MP	2MP	6	4	13	+2	-3	M	
+MOVE	NORM	Crouch HP	2HP	8	16	12	Launch	-10	M	Launcher
+MOVE	NORM	Crouch LK	2LK	7	2	10	+0	-1	M	Low
+MOVE	NORM	Crouch MK	2MK	8	5	20	-6	-11	M	Low
+MOVE	NORM	Crouch HK	2HK	8	38(10)	12	KD	-32	M	Low
+MOVE	NORM	Jump LP	j.LP	3	10	10	-8	-9	M	Overhead
+MOVE	NORM	Jump MP	j.MP	4	2	9	+1	+0	M	Overhead
+MOVE	NORM	Jump HP	j.HP	9	4	10	+13	+8	M	Overhead,AirFin
+MOVE	NORM	Jump LK	j.LK	5	10	6	+5	+4	M	Overhead
+MOVE	NORM	Jump MK	j.MK	5	4	8	+2	+3	M	Overhead
+MOVE	NORM	Jump HK	j.HK	8	5	13	+15	+10	M	Overhead,AirFin
+MOVE	CMD	Stand HP with the stick forward	6+HP	8	6	25	-6	-13	M	
+MOVE	CMD	Stand HP with the stick back	4+HP	10	6	14	+5	-2	M	
+MOVE	CMD	Stand LK with the stick back	4+LK	6	7	20	-2	-9	M	
+MOVE	CMD	Stand HK with the stick back	4+HK	12	6	16	-3	-8	M	
+MOVE	CMD	Stand HK with the stick forward	6+HK	16	6	18	+1	-6	M	
+MOVE	CMD	Jump Up HP	j.8HP	9	4	10	+16	+11	M	Overhead,AirFin
+MOVE	CMD	Jump Up MK	j.8MK	5	2	8	+0	-1	M	Overhead
+MOVE	CMD	Jump Up HK	j.8HK	8	5	13	+16	+11	M	Overhead,AirFin
+MOVE	CMD	Air Throw	j.2/4/6+HP/HK	-	-	-	-	-	-	Throw
+MOVE	SPEC	Sonic Boom (LP)	[4]6+LP	4	2	9	-11	-17	M	Projectile
+MOVE	SPEC	Sonic Boom (HP)	[4]6+HP	8	6	25	-11	-17	M	Projectile
+MOVE	SPEC	Somersault Kick (LK)	[2]8+LK	7	5(4)	42	Launch	-18	M	
+MOVE	SPEC	Somersault Kick (HK)	[2]8+HK	7	7(6)	56	Launch	-45	M	
+MOVE	SPEC	Somersault Kick in the air (LK)	air 28+LK	9	5(4)	11	Launch	-	M	
+MOVE	SPEC	Somersault Kick in the air (HK)	air 28+HK	7	7(6)	19	Launch	-	M	
+MOVE	HYPER	Somersault Strike	214+KK	1	85(59)	49	KD	-61	M	
+MOVE	HYPER	Sonic Hurricane	236+PP	1	13	148	KD	-18	M	
+MOVE	HYPER	Crossfire Assault	air 236+KK	1	57	0	DM5	-	M	
 NOTE	Somersault Strike: recovery continues in a later state, so it is not listed
 NOTE	Sonic Hurricane: recovery continues in a later state, so it is not listed
 NOTE	Crossfire Assault: recovery continues in a later state, so it is not listed

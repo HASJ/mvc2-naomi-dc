@@ -21,6 +21,7 @@ MOVE	NORM	Jump HP	j.HP	8	14(6)	12	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	10	6	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	6	6	4	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
+MOVE	CMD	Forward or back + HP standing	4/6+HP	13	4	19	-5	-9	C	
 MOVE	SPEC	02	63214+P	-	-	-	-	-	-	
 MOVE	SPEC	Shyness & Strike	214+P	1	9	-	Launch	-	C	
 MOVE	SPEC	Cheer & Fire (LP)	623+LP	1	11	6	Launch	+1	C	
@@ -31,7 +32,7 @@ MOVE	SPEC	Smile & Missile (LK)	[4]6+LK	1	25	12	-19	-19	C
 MOVE	SPEC	Smile & Missile (HK)	[4]6+HK	1	25	12	-19	-19	C	
 MOVE	SPEC	Smile & Missile (LP)	[2]8+LP	1	26(24)	20	-15	-15	C	
 MOVE	SPEC	Smile & Missile (HP)	[2]8+HP	1	26(24)	20	-15	-15	C	
-MOVE	SPEC	Tell Me Why	22+K	-	-	-	-	-	-	
+MOVE	SPEC	Tell Me Why	22+KK	-	-	44	-	-	C	
 MOVE	HYPER	Beautiful Memory	41236+KK	1	20	-	-	-	C	
 MOVE	HYPER	Cool Hunting	236+PP	1	48	-	HKD	-	C	
 MOVE	HYPER	Apple for You	63214+KK	1	28	-	Launch	-	C	

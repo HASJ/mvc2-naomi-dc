@@ -449,6 +449,7 @@ static int option_arity(const char* a) {
         int n;
     } opts[] = {
         { "--p2p", 3 },
+        { "--measure-movelist", 2 },
         { "--spectate", 2 },
         { "--host-p2p", 1 },
         { "--config", 1 }, { "--join", 1 }, { "--connect", 1 }, { "--host", 1 },

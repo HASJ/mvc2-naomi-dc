@@ -22,7 +22,8 @@ MOVE	SPEC	Kobun Fire (LP)	236+LP	1	85	-	KD	-	C
 MOVE	SPEC	Kobun Fire (HP)	236+HP	1	85	-	KD	-	C	
 MOVE	SPEC	Engo Kougeki, punch	214+P	1	12	-	Wall	-	C	
 MOVE	SPEC	Paper Planes	236	1	63	-	-	-	C	
-MOVE	SPEC	Bull Mover	236+K	-	-	-	-	-	-	
+MOVE	SPEC	Bull Mover (LK)	236+LK	-	-	50	-	-	C	
+MOVE	SPEC	Bull Mover (HK)	236+HK	-	-	50	-	-	C	
 MOVE	HYPER	Lunch Rush	236+PP	31	6	12	KD	+0	C	
 MOVE	HYPER	King Kobun	236+KK	1	66(61)	1	Wall	+2	C	
 NOTE	Kobun Fire (LP): recovery continues in a later state, so it is not listed

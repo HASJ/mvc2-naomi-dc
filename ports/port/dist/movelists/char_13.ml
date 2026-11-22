@@ -21,6 +21,7 @@ MOVE	NORM	Jump HP	j.HP	13	3	45	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	10	6	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	9	3	8	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	10	3	6	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Schwarzaile (LP)	236+LP	12	12	-	Launch	-	C	
 MOVE	SPEC	Schwarzaile (HP)	236+HP	12	12	-	Launch	-	C	
 MOVE	SPEC	Fantome	214+K	1	-	40	-17	-23	C	Projectile
@@ -29,7 +30,7 @@ MOVE	SPEC	Rafale Cannon	63214+P	1	-	212	Launch	-195	C	Projectile
 MOVE	HYPER	Flammeile	236+PP	14	16	-	KD	-	C	
 MOVE	HYPER	Mille Fantomes	214+KK	1	-	234	-211	-217	C	Projectile
 MOVE	HYPER	Pare-tonn're	236+KK	12	43	-	Launch	-	C	
-MOVE	HYPER	Tour De Magie	2+HP	1	-	196	Launch	-179	C	Projectile
+MOVE	HYPER	Tour De Magie	HK, LP, 2, LK, HP	1	-	196	Launch	-179	C	Projectile
 NOTE	Schwarzaile (LP): recovery continues in a later state, so it is not listed
 NOTE	Schwarzaile (HP): recovery continues in a later state, so it is not listed
 NOTE	Flammeile: recovery continues in a later state, so it is not listed

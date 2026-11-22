@@ -34,6 +34,13 @@ Normals
   Jump MK   | j.MK  | 8  | 4      | 18  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 9  | 21(10) | 20  | -      | -   | [C] | Overhead
 
+Command Normals
+---------------
+  Move                 | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------+----------+----+-----+-----+-----+-----+-----+-------------
+  Jumping HK with down | j.2HK    | 13 | 8   | -   | -   | -   | [C] | Air Finisher
+  Air Throw            | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move                  | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
@@ -58,6 +65,7 @@ Notes
 -----
   * Stand HK: recovery continues in a later state, so it is not listed
   * Crouch HK: recovery continues in a later state, so it is not listed
+  * Jumping HK with down: recovery continues in a later state, so it is not listed
   * Saotome Typhoon (LP): recovery continues in a later state, so it is not listed
   * Saotome Typhoon (HP): recovery continues in a later state, so it is not listed
   * Saotome Cyclone: recovery continues in a later state, so it is not listed

@@ -34,14 +34,22 @@ Normals
   Jump MK   | j.MK  | 7  | 5   | 10  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 8  | 4   | 12  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move            | Input      | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------------+------------+----+-----+-----+-----+-----+-----+----------------------
+  Jumping up + HK | j.8HK      | 7  | 14  | 8   | -   | -   | [C] | Overhead,Air Finisher
+  Air Throw       | j.2/4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
-  Move              | Input | St | Act | Rec | Hit  | Blk  | Src | Properties
-  ------------------+-------+----+-----+-----+------+------+-----+-----------
-  Roll Buster       | 236+P | -  | -   | -   | -    | -    | [-] |
-  Flowers           | 623+P | -  | -   | -   | -    | -    | [-] |
-  Weapon Activation | 214+P | 1  | -   | 301 | -284 | -284 | [C] | Projectile
-  Summon power-up   | 236+K | -  | -   | -   | -    | -    | [-] |
+  Move                 | Input  | St | Act | Rec | Hit  | Blk  | Src | Properties
+  ---------------------+--------+----+-----+-----+------+------+-----+-----------
+  Roll Buster          | 236+P  | -  | -   | -   | -    | -    | [-] |
+  Flowers              | 623+P  | -  | -   | -   | -    | -    | [-] |
+  Weapon Activation    | 214+P  | 1  | -   | 301 | -284 | -284 | [C] | Projectile
+  Summon power-up (LK) | 236+LK | -  | -   | 41  | -    | -    | [C] |
+  Summon power-up (HK) | 236+HK | -  | -   | 41  | -    | -    | [C] |
 
 Hypers
 ------

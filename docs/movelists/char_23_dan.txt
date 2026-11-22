@@ -34,6 +34,12 @@ Normals
   Jump MK   | j.MK  | 9  | 10  | 4   | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 9  | 8   | 10  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move      | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------+----------+----+-----+-----+-----+-----+-----+-----------
+  Air Throw | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move                        | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
@@ -42,25 +48,25 @@ Specials
   Gadouken (HP)               | 236+HP     | 1  | -   | 45  | Launch | -28 | [C] | Projectile
   Kouryuuken (LP)             | 623+LP     | -  | -   | -   | -      | -   | [-] |
   Kouryuuken (HP)             | 623+HP     | -  | -   | -   | -      | -   | [-] |
-  Dankuukyaku (LK)            | 214+LK     | -  | -   | -   | -      | -   | [-] |
-  Dankuukyaku (HK)            | 214+HK     | -  | -   | -   | -      | -   | [-] |
-  Zenten Chouhatsu            | 236        | -  | -   | -   | -      | -   | [-] |
-  Kouten Chouhatsu            | 214        | -  | -   | -   | -      | -   | [-] |
-  Dankuukyaku in the air (LK) | air 214+LK | -  | -   | -   | -      | -   | [-] |
-  Dankuukyaku in the air (HK) | air 214+HK | -  | -   | -   | -      | -   | [-] |
+  Dankuukyaku (LK)            | 214+LK     | -  | -   | 76  | -      | -   | [C] |
+  Dankuukyaku (HK)            | 214+HK     | -  | -   | 110 | -      | -   | [C] |
+  Zenten Chouhatsu            | 236        | -  | -   | 60  | -      | -   | [C] |
+  Kouten Chouhatsu            | 214        | -  | -   | 60  | -      | -   | [C] |
+  Dankuukyaku in the air (LK) | air 214+LK | -  | -   | 34  | -      | -   | [C] |
+  Dankuukyaku in the air (HK) | air 214+HK | -  | -   | 74  | -      | -   | [C] |
   Premium Sign (LK)           | 236+LK     | 16 | 32  | 66  | -87    | -80 | [C] |
   Premium Sign (HK)           | 236+HK     | 16 | 32  | 66  | -87    | -80 | [C] |
 
 Hypers
 ------
-  Move                        | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------------------------+------------+----+--------+-----+--------+-----+-----+-----------
-  Shinkuu Gadouken            | 236+PP     | 1  | -      | 73  | Launch | -56 | [C] | Projectile
-  Kouryuu Rekka               | 236+KK     | 7  | 45(32) | 24  | -35    | -28 | [C] |
-  Hisshou Buraiken            | 214+KK     | 1  | 80(53) | 3   | DM5    | +13 | [C] |
-  Chouhatsu Densetsu          | 236236     | -  | -      | -   | -      | -   | [-] |
-  Hisshou Buraiken in the air | air 214+KK | 11 | 18(12) | 2   | -      | -   | [C] | Overhead
-  Otoko Michi                 | 4+LP       | 9  | 48     | -   | HKD    | -   | [C] |
+  Move                        | Input             | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------------------------+-------------------+----+--------+-----+--------+-----+-----+-----------
+  Shinkuu Gadouken            | 236+PP            | 1  | -      | 73  | Launch | -56 | [C] | Projectile
+  Kouryuu Rekka               | 236+KK            | 7  | 45(32) | 24  | -35    | -28 | [C] |
+  Hisshou Buraiken            | 214+KK            | 1  | 80(53) | 3   | DM5    | +13 | [C] |
+  Chouhatsu Densetsu          | 236236            | -  | -      | 268 | -      | -   | [C] |
+  Hisshou Buraiken in the air | air 214+KK        | 11 | 18(12) | 2   | -      | -   | [C] | Overhead
+  Otoko Michi                 | HP, LK, 4, LP, LP | 9  | 48     | -   | HKD    | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

@@ -34,6 +34,13 @@ Normals
   Jump MK   | j.MK  | 6  | 3     | 10  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 9  | 4     | 13  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move      | Input    | St | Act   | Rec | Hit | Blk | Src | Properties
+  ----------+----------+----+-------+-----+-----+-----+-----+-----------
+  Back + HK | 4+HK     | 8  | 10(6) | 22  | -1  | -7  | [C] |
+  Air Throw | j.4/6+HP | -  | -     | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move                 | Input   | St | Act | Rec | Hit | Blk | Src | Properties
@@ -46,7 +53,7 @@ Specials
   Sand Splash (HK)     | 236+HK  | 1  | 25  | 20  | -21 | -27 | [C] |
   Cat Spike (LP)       | 623+LP  | 1  | 13  | 12  | KD  | -7  | [C] |
   Cat Spike (HP)       | 623+HP  | 1  | 22  | 14  | KD  | -18 | [C] |
-  Hell Cat             | 63214+K | -  | -   | -   | -   | -   | [-] |
+  Hell Cat             | 63214+K | -  | -   | 26  | -   | -   | [C] |
 
 Hypers
 ------

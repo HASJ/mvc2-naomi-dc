@@ -21,11 +21,12 @@ MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	12	10	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	4	16	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	13	12	-	KD	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Plasma Beam (LP)	236+LP	1	-	113	Launch	-96	C	Projectile
 MOVE	SPEC	Plasma Beam (HP)	236+HP	1	-	113	Launch	-96	C	Projectile
 MOVE	SPEC	Photon Shot	63214+P	29	4	52	-32	-38	C	
 MOVE	SPEC	Molecular Shield	63214+K	-	-	-	-	-	-	
-MOVE	SPEC	Flight	214+K	-	-	-	-	-	-	
+MOVE	SPEC	Flight	214+KK	-	-	15	-	-	C	
 MOVE	HYPER	Photon Array	63214+PP	31	16	-	-	-	C	
 MOVE	HYPER	Electric Cage	236+PP	-	-	-	-	-	-	
 MOVE	HYPER	Sphere Flame	236+KK	18	3	14	Launch	+1	C	

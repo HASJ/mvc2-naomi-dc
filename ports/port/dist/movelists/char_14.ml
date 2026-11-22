@@ -21,8 +21,10 @@ MOVE	NORM	Jump HP	j.HP	11	6	17	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	14	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	2	18	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	2	21	-	-	C	Overhead,AirFin
+MOVE	CMD	Forward + HP	6+HP	10	2	31	Launch	-15	C	
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Shienbu	236+P	1	-	121	-98	-104	C	Projectile
-MOVE	SPEC	Fuusetsu Zan	P	3	36(20)	2	+14	+14	C	
+MOVE	SPEC	Fuusetsu Zan	P mash	3	36(20)	2	+14	+14	C	
 MOVE	SPEC	Seiten Rengeki (LP)	623+LP	8	24(20)	20	Launch	-10	C	
 MOVE	SPEC	Seiten Rengeki (HP)	623+HP	8	24	20	Launch	-26	C	
 MOVE	SPEC	Hofuku Zenshin (LK)	41236+LK	1	30	-	-	-	C	

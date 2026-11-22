@@ -318,6 +318,12 @@ class InputNotationTests(unittest.TestCase):
         self.assertEqual(gm.setup_for("[2]8+K", False, True), "close,charge_down:50,gauge:3")
         self.assertEqual(gm.setup_for("", True, False), "close,air:12")
 
+    def test_any_button_rows_name_their_button(self):
+        self.assertEqual(gm.input_for("421+any button", "LP", False), ("421+LP", "421+LP"))
+        self.assertEqual(gm.input_for("623+any button", "HP", False)[0], "623+HP")
+        self.assertEqual(gm.input_for("air 236+any button", "HK", False)[0], "air 236+HK")
+        self.assertEqual(gm.input_for("421+any button", "*", False)[0], "421+any")  # the collapsed row keeps `any`
+
 
 class AutoMergeTests(unittest.TestCase):
     """gen_movelists merges <out_root>/tools/movelist_measured.txt on its own."""
@@ -358,6 +364,132 @@ class AutoMergeTests(unittest.TestCase):
         self.assertEqual(merged[9], "M")
         self.assertEqual(merged[4], "7")
         self.assertEqual(merged[7:9], computed[7:9])
+
+    def test_keep_st_keeps_the_computed_startup(self):
+        self.write("RES	00	norm_5mp	OK	0	0	0	0	-3	-8	st_from_hit,keep_act,keep_rec,keep_st,chain")
+        self.assertEqual(gm.main(["--chars", "00", "--out-root", str(self.out), "--no-measured"]), 0)
+        computed = self.rows()["Stand MP"]
+        self.assertEqual(gm.main(["--chars", "00", "--out-root", str(self.out)]), 0)
+        merged = self.rows()["Stand MP"]
+        self.assertEqual(merged[4:7], computed[4:7])  # st, act and rec stay computed
+
+
+class CommandMoveExtractionTests(unittest.TestCase):
+    """The command normals, extra throws and target combos read from `s_plXX.c`."""
+
+    def cmds(self, char_id):
+        return [c.command for c in fd.extract_command_normals(REPO, char_id)]
+
+    def test_war_machine_air_normals(self):
+        self.assertEqual(sorted(self.cmds(0x2E)), sorted(["j.8HP", "j.2HP", "j.2HK", "j.8HK"]))
+
+    def test_akuma_forward_normals_and_throws(self):
+        self.assertEqual(self.cmds(0x1E), ["6+HP", "6+HK"])
+        throws = {t.command: t.kind for t in fd.extract_extra_throws(REPO, 0x1E)}
+        self.assertIn("63214+HK", throws)
+        self.assertIn("j.4/6+HP", throws)
+
+    def test_hayato_back_normals_and_target_combos(self):
+        cmds = self.cmds(0x12)
+        self.assertIn("4+LP", cmds)
+        self.assertIn("4+HP", cmds)
+        combos = [c.notation for c in fd.extract_target_combos(REPO, 0x12)]
+        self.assertEqual(len(combos), 5)
+        self.assertEqual(
+            sorted(combos),
+            sorted(
+                [
+                    "4LP, LP, LP, LP",
+                    "4LP, LP, LP, HK, LP, LP",
+                    "4LP, LP, HP, HK, LP, LP",
+                    "4HP, LP, HP, HP, HP",
+                    "4HP, LP, HP, LK, HP",
+                ]
+            ),
+        )
+
+    def test_other_characters_have_no_target_combos(self):
+        self.assertEqual(fd.extract_target_combos(REPO, 0x2E), [])
+        self.assertEqual(fd.extract_target_combos(REPO, 0x00), [])
+
+    def test_zangief_command_moves(self):
+        cmds = self.cmds(0x01)
+        self.assertIn("4+LP", cmds)
+        self.assertIn("j.2HP", cmds)
+        throws = {t.command for t in fd.extract_extra_throws(REPO, 0x01)}
+        self.assertIn("3+HK", throws)
+
+    def test_every_character_parses(self):
+        for cid in range(0x3B):
+            for c in fd.extract_command_normals(REPO, cid):
+                self.assertTrue(c.command and c.name, (cid, c))
+
+
+@need_disc
+class CommandRowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name)
+        gm.main(["--out-root", str(cls.out)])
+        cls.outs = gm.Outputs.under(cls.out)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def text(self, char_id):
+        return next(self.outs.docs_dir.glob(f"char_{char_id:02x}_*.txt")).read_text(encoding="utf-8")
+
+    def jobs(self):
+        return self.outs.jobs.read_text(encoding="utf-8").splitlines()
+
+    def test_rows_in_pages(self):
+        self.assertIn("j.8HP", self.text(0x2E))
+        self.assertIn("6+HK", self.text(0x1E))
+        self.assertIn("LP, LP, 6, LK, HP", self.text(0x1E))
+        hayato = self.text(0x12)
+        for s in ("Byakkou Hou", "LP, HP, 4, LK, HK", "4+LP", "4+HP", "4HP, LP, HP, LK, HP"):
+            self.assertIn(s, hayato)
+        zangief = self.text(0x01)
+        for s in ("4+LP", "j.2HP", "3+HK", "360+P"):
+            self.assertIn(s, zangief)
+        guile = self.text(0x02)
+        self.assertIn("[4]6+LP", guile)
+        self.assertIn("[2]8+LK", guile)
+
+    def test_no_720_rotation_exists(self):
+        for char_id in (0x01,):
+            self.assertNotIn("720", self.text(char_id))
+
+    def test_jobs_for_air_and_charge_moves(self):
+        jobs = self.jobs()
+        self.assertTrue(any(j.startswith("JOB\tcmd_j_8hp\tCMD\tj.8HP\t") and j.endswith("close,air:12") for j in jobs))
+        self.assertTrue(any("\t[4]6+LP\t" in j and "charge_back" in j for j in jobs))
+        self.assertTrue(any("\t[2]8+LK\t" in j and "charge_down" in j for j in jobs))
+
+    def test_target_combos_and_unmeasurable_throws_are_skipped(self):
+        for j in self.jobs():
+            f = j.split("\t")
+            if len(f) > 1 and (f[1].startswith("combo_") or f[1].startswith("throw_")):
+                self.assertEqual(f[-1], "skip", j)
+
+    def test_non_attack_specials_are_measured(self):
+        jobs = self.jobs()
+        for prefix in ("JOB	sp_warp:", "JOB	sp_ashura:"):
+            rows = [j for j in jobs if j.startswith(prefix)]
+            self.assertTrue(rows, prefix)
+            for j in rows:
+                self.assertTrue(j.endswith(",non_attack") and "	none	" in j, j)
+        self.assertIn("Warp (Teleport)", self.text(0x05))
+
+
+class MergeResultsTests(unittest.TestCase):
+    def test_re_measured_character_loses_stale_rows(self):
+        old = {(0, "a"): "x", (0, "gone"): "y", (5, "b"): "z"}
+        new = {(0, "a"): "x2"}
+        merged = mm.merge_results(old, new)
+        self.assertEqual(merged, {(0, "a"): "x2", (5, "b"): "z"})
 
 
 class MeasureRunnerTests(unittest.TestCase):

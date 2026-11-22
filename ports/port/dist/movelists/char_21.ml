@@ -21,6 +21,10 @@ MOVE	NORM	Jump HP	j.HP	8	4	16	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	10	6	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	2	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	11	11	-	-	C	Overhead,AirFin
+MOVE	CMD	Forward + HP	6+HP	13	4	20	+0	-6	C	
+MOVE	CMD	Forward + HK	6+HK	10	8	11	+5	-1	C	
+MOVE	CMD	Back + HK	4+HK	23	10	17	-9	-13	C	Overhead
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Sonic Boom	[4]6+P	1	-	37	-14	-20	C	Projectile
 MOVE	SPEC	Somersault Shell (LK)	[2]8+LK	7	15	9	Launch	-6	C	
 MOVE	SPEC	Somersault Shell (HK)	[2]8+HK	7	18(15)	6	Launch	+6	C	

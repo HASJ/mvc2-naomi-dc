@@ -10,6 +10,7 @@
 #include "mvc2_training_api.h"
 
 int tr_dummy_bypass_host = 0 ;
+int tr_turbo_bypass_host = 0 ;
 
 #define TR_CLOSE_GAP 120.0f
 #define TR_DEG_ANG( n ) ( ( Sint32 )( ( n ) * 65536.0f / 360.0f + 0.5f ) & 0xffff )
@@ -149,6 +150,7 @@ int training_host_frame( void )
 		tr_place_pending = 0 ;
 		tr_seen_not_fight = 0 ;
 		tr_dummy_bypass_host = 0 ;
+		tr_turbo_bypass_host = 0 ;
 		return 0 ;
 	}
 	if( tr_req && vs_sys_work.vs_st == VS_FIGHT ){
@@ -820,6 +822,11 @@ static void dc_training_set_dummy_bypass( int on )
 	tr_dummy_bypass_host = on ? 1 : 0 ;
 }
 
+static void dc_training_set_turbo_bypass( int on )
+{
+	tr_turbo_bypass_host = on ? 1 : 0 ;
+}
+
 static int dc_training_get_dummy_info( MVC2_TR_DUMMY_INFO *out )
 {
 	int dummy_side, player_side ;
@@ -1385,6 +1392,7 @@ const MVC2_TRAINING_API dc_training_api = {
 	dc_training_get_dummy_info,
 	dc_training_set_char_state,
 	dc_training_get_char_state,
+	dc_training_set_turbo_bypass,
 } ;
 #endif
 #endif

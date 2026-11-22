@@ -34,15 +34,22 @@ Normals
   Jump MK   | j.MK  | 5  | 13  | 8   | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 7  | 11  | 10  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move      | Input      | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------+------------+----+-----+-----+-----+-----+-----+-----------
+  Air Throw | j.2/4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
-  Move                | Input  | St | Act | Rec | Hit  | Blk  | Src | Properties
-  --------------------+--------+----+-----+-----+------+------+-----+-----------
-  charged Mega Buster | HP     | 1  | -   | 150 | -127 | -133 | [C] | Projectile
-  Mega Uppercut (LP)  | 623+LP | -  | -   | -   | -    | -    | [-] |
-  Mega Uppercut (HP)  | 623+HP | -  | -   | -   | -    | -    | [-] |
-  Weapon Activation   | 236+P  | 1  | -   | 258 | -241 | -241 | [C] | Projectile
-  Summon power-up     | 236+K  | -  | -   | -   | -    | -    | [-] |
+  Move                 | Input        | St | Act | Rec | Hit  | Blk  | Src | Properties
+  ---------------------+--------------+----+-----+-----+------+------+-----+-----------
+  charged Mega Buster  | [HP] release | 1  | -   | 150 | -127 | -133 | [C] | Projectile
+  Mega Uppercut (LP)   | 623+LP       | -  | -   | -   | -    | -    | [C] |
+  Mega Uppercut (HP)   | 623+HP       | -  | -   | -   | -    | -    | [C] |
+  Weapon Activation    | 236+P        | 1  | -   | 258 | -241 | -241 | [C] | Projectile
+  Summon power-up (LK) | 236+LK       | -  | -   | 28  | -    | -    | [C] |
+  Summon power-up (HK) | 236+HK       | -  | -   | 28  | -    | -    | [C] |
 
 Hypers
 ------

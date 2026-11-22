@@ -34,6 +34,15 @@ Normals
   Jump MK   | j.MK  | 4  | 10     | 10  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 7  | 14(11) | 17  | -      | -   | [C] |
 
+Command Normals
+---------------
+  Move                 | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------+----------+----+-----+-----+-----+-----+-----+----------------------
+  Forward + HP         | 6+HP     | -  | -   | -   | -   | -   | [-] |
+  Jumping down + HK    | j.2HK    | 1  | 16  | -   | -   | -   | [C] | Overhead
+  Jumping forward + HK | j.6HK    | 9  | 8   | 9   | -   | -   | [C] | Overhead,Air Finisher
+  Air Throw            | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move                 | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
@@ -43,8 +52,8 @@ Specials
   Tenshoukyaku (HK)    | 623+HK   | 1  | 39(27) | 9   | Launch | +1  | [C] |
   Sen'en Shuu (LK)     | 63214+LK | 41 | 3      | 19  | KD     | -4  | [C] | Overhead
   Sen'en Shuu (HK)     | 63214+HK | 25 | 3      | 23  | KD     | -8  | [C] | Overhead
-  Hyakuretsukyaku (LK) | LK       | 9  | 27(15) | -   | Launch | -   | [C] |
-  Hyakuretsukyaku (HK) | HK       | 9  | 9(5)   | -   | Launch | -   | [C] |
+  Hyakuretsukyaku (LK) | K mash   | 9  | 27(15) | -   | Launch | -   | [C] |
+  Hyakuretsukyaku (HK) | K mash   | 9  | 9(5)   | -   | Launch | -   | [C] |
 
 Hypers
 ------
@@ -59,6 +68,7 @@ Hypers
 
 Notes
 -----
+  * Jumping down + HK: recovery continues in a later state, so it is not listed
   * Senretsukyaku: recovery continues in a later state, so it is not listed
   * Hazan Tenshoukyaku: recovery continues in a later state, so it is not listed
   * Hyakuretsukyaku (LK): recovery continues in a later state, so it is not listed

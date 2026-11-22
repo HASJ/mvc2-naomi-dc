@@ -21,6 +21,8 @@ MOVE	NORM	Jump HP	j.HP	9	5	11	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	9	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	6	3	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	4	13	-	-	C	Overhead,AirFin
+MOVE	CMD	Back + HK	4+HK	8	10(6)	22	-1	-7	C	
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Delta Kick (LK)	623+LK	3	8	-	-	-	C	
 MOVE	SPEC	Delta Kick (HK)	623+HK	3	8	-	-	-	C	
 MOVE	SPEC	Rolling Buckler (LP)	236+LP	1	20	-	-	-	C	
@@ -29,7 +31,7 @@ MOVE	SPEC	Sand Splash (LK)	236+LK	1	25	20	-21	-27	C
 MOVE	SPEC	Sand Splash (HK)	236+HK	1	25	20	-21	-27	C	
 MOVE	SPEC	Cat Spike (LP)	623+LP	1	13	12	KD	-7	C	
 MOVE	SPEC	Cat Spike (HP)	623+HP	1	22	14	KD	-18	C	
-MOVE	SPEC	Hell Cat	63214+K	-	-	-	-	-	-	
+MOVE	SPEC	Hell Cat	63214+K	-	-	26	-	-	C	
 MOVE	HYPER	Dancing Flash	236+PP	1	21	-	-	-	C	
 MOVE	HYPER	Please Help Me	214+KK	1	20	-	DM5	-	C	
 MOVE	HYPER	Super Sand Splash	236+KK	1	32	-	-	-	C	

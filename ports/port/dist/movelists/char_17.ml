@@ -21,6 +21,7 @@ MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	3	19	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	8	2	19	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	18	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.2/4/6+HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Psy-Charge	63214+P	15	5	-	-	-	C	
 MOVE	SPEC	Psimitar (LP)	623+LP	5	4	-	Launch	-	C	
 MOVE	SPEC	Psimitar (HP)	623+HP	5	4	-	Launch	-	C	

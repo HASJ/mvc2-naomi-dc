@@ -34,6 +34,12 @@ Normals
   Jump MK   | j.MK  | 7  | 6   | 12  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 10 | 8   | 18  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move      | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------+----------+----+-----+-----+-----+-----+-----+-----------
+  Air Throw | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move                   | Input    | St | Act | Rec | Hit | Blk | Src | Properties
@@ -41,11 +47,12 @@ Specials
   Psycho Shot (LP)       | 41236+LP | 1  | -   | 44  | -21 | -27 | [C] | Projectile
   Psycho Shot (HP)       | 41236+HP | 1  | -   | 44  | -21 | -27 | [C] | Projectile
   Double Knee Press      | 41236+K  | 10 | 6   | -   | -   | -   | [C] |
-  Bison Warp             | 623+any  | -  | -   | -   | -   | -   | [-] |
+  Bison Warp (L)         | 623+any  | -  | -   | 52  | -   | -   | [C] |
+  Bison Warp (H)         | 623+any  | -  | -   | 52  | -   | -   | [C] |
   Head Press             | [2]8+K   | 21 | 4   | -   | -   | -   | [C] |
   Somersault Skull Diver | [2]8+P   | 45 | 12  | -   | KD  | -   | [C] | Overhead
   Psycho Field           | 63214+P  | 1  | 4   | 46  | -39 | -32 | [C] |
-  Flight                 | 214+K    | -  | -   | -   | -   | -   | [-] |
+  Flight                 | 214+KK   | -  | -   | 20  | -   | -   | [C] |
 
 Hypers
 ------

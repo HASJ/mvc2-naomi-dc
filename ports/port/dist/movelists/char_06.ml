@@ -21,10 +21,17 @@ MOVE	NORM	Jump HP	j.HP	7	8	18	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	10	12	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	4	13	6	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	7	3	15	-	-	C	Overhead,AirFin
+MOVE	CMD	Jumping M punch	j.2MP	6	10	3	-	-	C	Overhead
+MOVE	CMD	Jumping HP with the stick down	j.2HP	8	9	7	-	-	C	Overhead,AirFin
+MOVE	CMD	Jumping LK with the stick down	j.2LK	5	10	14	-	-	C	Overhead
+MOVE	CMD	Jumping M kick	j.2MK	7	8	10	-	-	C	Overhead
+MOVE	CMD	Jumping HK with the stick down	j.2HK	8	7	12	-	-	C	Overhead,AirFin
+MOVE	CMD	Crouching Throw	1/3+HK	-	-	-	-	-	-	Throw
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Optic Blast (LP)	236+LP	-	-	-	-	-	-	AirFin
 MOVE	SPEC	Optic Blast (HP)	236+HP	-	-	-	-	-	-	AirFin
 MOVE	SPEC	Gene Splice	623+P	6	20	5	Launch	-7	C	
-MOVE	SPEC	Running Neckbreaker	[4]6+K	-	-	-	-	-	-	
+MOVE	SPEC	Running Neckbreaker	[4]6+K	-	-	47	-	-	C	
 MOVE	SPEC	Cyclone Kick	214+K	11	6	-	-	-	C	
 MOVE	SPEC	Optic Sweep	632+P	-	-	-	KD	-	C	
 MOVE	SPEC	Rapid Punches	[4]6+P	1	28	-	-	-	C	

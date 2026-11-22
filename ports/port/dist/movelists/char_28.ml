@@ -21,6 +21,7 @@ MOVE	NORM	Jump HP	j.HP	13	5	21	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	8	12	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	8	5	18	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	8	14	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Kinetic Card (LP)	236+LP	1	-	107	DM15	-90	C	AirFin,Projectile
 MOVE	SPEC	Kinetic Card (HP)	236+HP	1	-	121	DM15	-104	C	AirFin,Projectile
 MOVE	SPEC	Trick Card (LP)	214+LP	1	-	57	DM15	-40	C	AirFin,Projectile

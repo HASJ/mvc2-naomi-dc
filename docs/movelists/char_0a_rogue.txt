@@ -36,22 +36,23 @@ Specials
 --------
   Move                                      | Input  | St | Act | Rec | Hit  | Blk | Src | Properties
   ------------------------------------------+--------+----+-----+-----+------+-----+-----+-------------
-  Repeating Punches (LP)                    | 236+LP | -  | -   | -   | -    | -   | [-] |
-  Repeating Punches (HP)                    | 236+HP | -  | -   | -   | -    | -   | [-] |
-  Ken's power: a leap forward and down (LK) | 236+LK | -  | -   | -   | -    | -   | [-] |
-  Ken's power: a leap forward and down (HK) | 236+HK | -  | -   | -   | -    | -   | [-] |
-  Power Drain                               | 214+K  | -  | -   | -   | -    | -   | [-] |
-  Screw Piledriver, Zangief's power         | P      | -  | -   | -   | -    | -   | [-] |
-  Rising Repeating Punches (LP)             | 623+LP | -  | -   | -   | -    | -   | [-] |
-  Rising Repeating Punches (HP)             | 623+HP | -  | -   | -   | -    | -   | [-] |
+  Repeating Punches (LP)                    | 236+LP | -  | -   | 79  | -    | -   | [C] |
+  Repeating Punches (HP)                    | 236+HP | -  | -   | 94  | -    | -   | [C] |
+  Ken's power: a leap forward and down (LK) | 236+LK | -  | -   | 38  | -    | -   | [C] |
+  Ken's power: a leap forward and down (HK) | 236+HK | -  | -   | 56  | -    | -   | [C] |
+  Power Drain (LK)                          | 214+LK | -  | -   | 20  | -    | -   | [C] |
+  Power Drain (HK)                          | 214+HK | -  | -   | 20  | -    | -   | [C] |
+  Screw Piledriver, Zangief's power         | 360+P  | -  | -   | 38  | -    | -   | [C] |
+  Rising Repeating Punches (LP)             | 623+LP | -  | -   | 51  | -    | -   | [C] |
+  Rising Repeating Punches (HP)             | 623+HP | -  | -   | 60  | -    | -   | [C] |
   Dive Punch                                | 623+K  | 1  | 6   | -   | Wall | -   | [C] | Air Finisher
 
 Hypers
 ------
-  Move                           | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  -------------------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Goodnight Sugah                | 236+PP | 22 | 6   | -   | -   | -   | [C] | Low
-  Shun Goku Satsu, Akuma's power | 6+HP   | -  | -   | -   | -   | -   | [-] |
+  Move                           | Input             | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------------------------+-------------------+----+-----+-----+-----+-----+-----+-----------
+  Goodnight Sugah                | 236+PP            | 22 | 6   | -   | -   | -   | [C] | Low
+  Shun Goku Satsu, Akuma's power | LP, LP, 6, LK, HP | -  | -   | 79  | -   | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

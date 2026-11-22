@@ -34,6 +34,13 @@ Normals
   Jump MK   | j.MK  | 8  | 7   | 12  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 9  | 6   | 18  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                           | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------------------------+-------+----+-----+-----+-----+-----+-----+----------------------
+  Jumping HK with the stick down | j.2HK | 1  | 14  | 18  | -   | -   | [C] | Overhead,Air Finisher
+  Jumping HK with the stick up   | j.8HK | 1  | 26  | 11  | -   | -   | [C] | Overhead,Air Finisher
+
 Specials
 --------
   Move                 | Input   | St | Act    | Rec | Hit    | Blk | Src | Properties
@@ -42,7 +49,7 @@ Specials
   Shield Slash (HP)    | 236+HP  | -  | -      | -   | -      | -   | [-] |
   Stars & Stripes (LP) | 623+LP  | 3  | 16     | 15  | Launch | -13 | [C] |
   Stars & Stripes (HP) | 623+HP  | 3  | 24     | 16  | Launch | -22 | [C] |
-  Roll                 | 63214+P | -  | -      | -   | -      | -   | [-] |
+  Roll                 | 63214+P | -  | -      | 31  | -      | -   | [C] |
   Charging Star (LK)   | 236+LK  | 1  | 25(19) | 32  | Launch | -30 | [C] |
   Charging Star (HK)   | 236+HK  | 1  | 39(31) | 36  | Launch | -46 | [C] |
 

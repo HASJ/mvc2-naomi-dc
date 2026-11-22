@@ -24,10 +24,10 @@ MOVE	NORM	Jump HK	j.HK	7	6	15	-	-	C	Overhead,AirFin
 MOVE	SPEC	EM Disruptor (LP)	41236+LP	-	-	-	-	-	-	
 MOVE	SPEC	EM Disruptor (HP)	41236+HP	-	-	-	-	-	-	
 MOVE	SPEC	Hyper Grav	63214+K	1	-	65	-55	-48	C	Projectile
-MOVE	SPEC	Flight	214+K	-	-	-	-	-	-	
+MOVE	SPEC	Flight	214+KK	-	-	25	-	-	C	
 MOVE	SPEC	Magnetic Blast	air 896+P	1	-	54	-	-	C	Projectile
-MOVE	SPEC	Magnetic Forcefield: catches the one who hits it (LK)	41236+LK	-	-	-	-	-	-	
-MOVE	SPEC	Magnetic Forcefield: catches the one who hits it (HK)	41236+HK	-	-	-	-	-	-	
+MOVE	SPEC	Magnetic Forcefield: catches the one who hits it (LK)	41236+LK	-	-	76	-	-	C	
+MOVE	SPEC	Magnetic Forcefield: catches the one who hits it (HK)	41236+HK	-	-	92	-	-	C	
 MOVE	HYPER	Magnetic Shockwave	236+PP	1	-	71	KD	-54	C	Projectile
 MOVE	HYPER	Magnetic Tempest	236+KK	11	-	63	KD	-46	C	Projectile
 NOTE	Crouch HK: recovery continues in a later state, so it is not listed

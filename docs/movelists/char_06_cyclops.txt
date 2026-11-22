@@ -34,6 +34,18 @@ Normals
   Jump MK   | j.MK  | 4  | 13  | 6   | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 7  | 3   | 15  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                           | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------------------------+----------+----+-----+-----+-----+-----+-----+----------------------
+  Jumping M punch                | j.2MP    | 6  | 10  | 3   | -   | -   | [C] | Overhead
+  Jumping HP with the stick down | j.2HP    | 8  | 9   | 7   | -   | -   | [C] | Overhead,Air Finisher
+  Jumping LK with the stick down | j.2LK    | 5  | 10  | 14  | -   | -   | [C] | Overhead
+  Jumping M kick                 | j.2MK    | 7  | 8   | 10  | -   | -   | [C] | Overhead
+  Jumping HK with the stick down | j.2HK    | 8  | 7   | 12  | -   | -   | [C] | Overhead,Air Finisher
+  Crouching Throw                | 1/3+HK   | -  | -   | -   | -   | -   | [-] | Throw
+  Air Throw                      | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move                | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
@@ -41,7 +53,7 @@ Specials
   Optic Blast (LP)    | 236+LP | -  | -   | -   | -      | -   | [-] | Air Finisher
   Optic Blast (HP)    | 236+HP | -  | -   | -   | -      | -   | [-] | Air Finisher
   Gene Splice         | 623+P  | 6  | 20  | 5   | Launch | -7  | [C] |
-  Running Neckbreaker | [4]6+K | -  | -   | -   | -      | -   | [-] |
+  Running Neckbreaker | [4]6+K | -  | -   | 47  | -      | -   | [C] |
   Cyclone Kick        | 214+K  | 11 | 6   | -   | -      | -   | [C] |
   Optic Sweep         | 632+P  | -  | -   | -   | KD     | -   | [C] |
   Rapid Punches       | [4]6+P | 1  | 28  | -   | -      | -   | [C] |

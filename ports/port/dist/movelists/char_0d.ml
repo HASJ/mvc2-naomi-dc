@@ -21,6 +21,7 @@ MOVE	NORM	Jump HP	j.HP	15	9	20	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	10	9	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	9	10	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	16	8	10	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gamma Charge (LK)	[4]6+LK	12	8	-	Launch	-	C	
 MOVE	SPEC	Gamma Charge (HK)	[4]6+HK	12	8	-	KD	-	C	
 MOVE	SPEC	Gamma Slam (LP)	236+LP	1	-	67	-44	-50	C	Projectile

@@ -21,6 +21,8 @@ MOVE	NORM	Jump HP	j.HP	13	7	25	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	12	18	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	8	4	18	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	21(10)	20	-	-	C	Overhead
+MOVE	CMD	Jumping HK with down	j.2HK	13	8	-	-	-	C	AirFin
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Saotome Typhoon (LP)	[4]6+LP	29	18	-	KD	-	C	
 MOVE	SPEC	Saotome Typhoon (HP)	[4]6+HP	29	18	-	KD	-	C	
 MOVE	SPEC	Saotome Dynamite (LP)	[2]8+LP	1	-	65	Launch	-48	C	Projectile
@@ -31,6 +33,7 @@ MOVE	HYPER	Blodia Punch	236+PP	36	15	19	-10	-16	C
 MOVE	HYPER	Saotome Cyclone	236+KK	31	34	-	Launch	-	C	
 NOTE	Stand HK: recovery continues in a later state, so it is not listed
 NOTE	Crouch HK: recovery continues in a later state, so it is not listed
+NOTE	Jumping HK with down: recovery continues in a later state, so it is not listed
 NOTE	Saotome Typhoon (LP): recovery continues in a later state, so it is not listed
 NOTE	Saotome Typhoon (HP): recovery continues in a later state, so it is not listed
 NOTE	Saotome Cyclone: recovery continues in a later state, so it is not listed

@@ -40,7 +40,8 @@ Specials
   Kobun Fire (HP)     | 236+HP | 1  | 85  | -   | KD   | -   | [C] |
   Engo Kougeki, punch | 214+P  | 1  | 12  | -   | Wall | -   | [C] |
   Paper Planes        | 236    | 1  | 63  | -   | -    | -   | [C] |
-  Bull Mover          | 236+K  | -  | -   | -   | -    | -   | [-] |
+  Bull Mover (LK)     | 236+LK | -  | -   | 50  | -    | -   | [C] |
+  Bull Mover (HK)     | 236+HK | -  | -   | 50  | -    | -   | [C] |
 
 Hypers
 ------

@@ -20,6 +20,7 @@ MOVE	NORM	Jump HP	j.HP	1	15	17	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	1	22	-	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	1	14(10)	24	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	1	29	13	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Daichi no Kodomo (LK)	214+LK	1	32	-	-	-	C	
 MOVE	SPEC	Daichi no Kodomo (HK)	214+HK	1	32	-	-	-	C	
 MOVE	SPEC	Midori no Kanki (LP)	214+LP	1	18	8	Launch	-8	C	

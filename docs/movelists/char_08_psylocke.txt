@@ -33,15 +33,25 @@ Normals
   Jump MK   | j.MK  | 6  | 10  | 7   | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 13 | 8   | -   | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                               | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
+  -----------------------------------+----------+----+--------+-----+--------+-----+-----+-----------
+  Standing HK with the stick back    | 4+HK     | -  | -      | -   | -      | -   | [-] |
+  Standing HK with the stick forward | 6+HK     | 22 | 7      | 17  | +0     | -6  | [C] |
+  Jumping HK with the stick up       | j.8HK    | 4  | 17(13) | 10  | Launch | -   | [C] | Overhead
+  Air Throw                          | j.4/6+HK | -  | -      | -   | -      | -   | [-] | Throw
+
 Specials
 --------
   Move                                 | Input     | St | Act    | Rec | Hit | Blk | Src | Properties
   -------------------------------------+-----------+----+--------+-----+-----+-----+-----+-----------
   Psy-Blast                            | 236+P     | -  | -      | -   | -   | -   | [-] |
   Psy-Blade                            | 236+K     | 4  | 31     | -   | KD  | -   | [C] |
-  Ninjutsu                             | 63214+any | -  | -      | -   | -   | -   | [-] |
+  Ninjutsu (L)                         | 63214+any | -  | -      | 78  | -   | -   | [C] |
+  Ninjutsu (H)                         | 63214+any | -  | -      | 78  | -   | -   | [C] |
   Taunt                                | 22+K      | 21 | 4      | 28  | -8  | -14 | [C] |
-  a leaping slash, LP then back and HK | 4+HK      | 3  | 17(13) | 8   | KD  | +3  | [C] |
+  a leaping slash, LP then back and HK | LP, 4, HK | 3  | 17(13) | 8   | KD  | +3  | [C] |
 
 Hypers
 ------

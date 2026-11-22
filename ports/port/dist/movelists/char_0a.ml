@@ -18,16 +18,17 @@ MOVE	NORM	Jump HP	j.HP	9	6	12	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	10	8	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	6	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	10	5	12	-	-	C	Overhead,AirFin
-MOVE	SPEC	Repeating Punches (LP)	236+LP	-	-	-	-	-	-	
-MOVE	SPEC	Repeating Punches (HP)	236+HP	-	-	-	-	-	-	
-MOVE	SPEC	Ken's power: a leap forward and down (LK)	236+LK	-	-	-	-	-	-	
-MOVE	SPEC	Ken's power: a leap forward and down (HK)	236+HK	-	-	-	-	-	-	
-MOVE	SPEC	Power Drain	214+K	-	-	-	-	-	-	
-MOVE	SPEC	Screw Piledriver, Zangief's power	P	-	-	-	-	-	-	
-MOVE	SPEC	Rising Repeating Punches (LP)	623+LP	-	-	-	-	-	-	
-MOVE	SPEC	Rising Repeating Punches (HP)	623+HP	-	-	-	-	-	-	
+MOVE	SPEC	Repeating Punches (LP)	236+LP	-	-	79	-	-	C	
+MOVE	SPEC	Repeating Punches (HP)	236+HP	-	-	94	-	-	C	
+MOVE	SPEC	Ken's power: a leap forward and down (LK)	236+LK	-	-	38	-	-	C	
+MOVE	SPEC	Ken's power: a leap forward and down (HK)	236+HK	-	-	56	-	-	C	
+MOVE	SPEC	Power Drain (LK)	214+LK	-	-	20	-	-	C	
+MOVE	SPEC	Power Drain (HK)	214+HK	-	-	20	-	-	C	
+MOVE	SPEC	Screw Piledriver, Zangief's power	360+P	-	-	38	-	-	C	
+MOVE	SPEC	Rising Repeating Punches (LP)	623+LP	-	-	51	-	-	C	
+MOVE	SPEC	Rising Repeating Punches (HP)	623+HP	-	-	60	-	-	C	
 MOVE	SPEC	Dive Punch	623+K	1	6	-	Wall	-	C	AirFin
 MOVE	HYPER	Goodnight Sugah	236+PP	22	6	-	-	-	C	Low
-MOVE	HYPER	Shun Goku Satsu, Akuma's power	6+HP	-	-	-	-	-	-	
+MOVE	HYPER	Shun Goku Satsu, Akuma's power	LP, LP, 6, LK, HP	-	-	79	-	-	C	
 NOTE	Goodnight Sugah: recovery continues in a later state, so it is not listed
 NOTE	Dive Punch: recovery continues in a later state, so it is not listed

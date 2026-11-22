@@ -21,10 +21,13 @@ MOVE	NORM	Jump HP	j.HP	9	2	18	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	13	8	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	5	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	8	4	12	-	-	C	Overhead,AirFin
+MOVE	CMD	Jumping up + HK	j.8HK	7	14	8	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Roll Buster	236+P	-	-	-	-	-	-	
 MOVE	SPEC	Flowers	623+P	-	-	-	-	-	-	
 MOVE	SPEC	Weapon Activation	214+P	1	-	301	-284	-284	C	Projectile
-MOVE	SPEC	Summon power-up	236+K	-	-	-	-	-	-	
+MOVE	SPEC	Summon power-up (LK)	236+LK	-	-	41	-	-	C	
+MOVE	SPEC	Summon power-up (HK)	236+HK	-	-	41	-	-	C	
 MOVE	HYPER	Rush Drill	236+KK	1	24	13	-26	-19	C	
 MOVE	HYPER	Beat Plane	214+KK	1	24	13	-26	-19	C	
 MOVE	HYPER	Hyper Roll	236+PP	1	18	6	KD	-6	C	

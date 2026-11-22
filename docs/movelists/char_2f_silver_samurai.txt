@@ -34,20 +34,20 @@ Normals
 
 Specials
 --------
-  Move                  | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------------------+-------+----+--------+-----+--------+-----+-----+------------------------
-  Shuriken              | 236+P | 1  | -      | -   | -      | -   | [C] | Air Finisher,Projectile
-  Hyakuretsutou         | P     | 1  | -      | -   | Launch | -   | [C] | Projectile
-  Running Hyakuretsutou | 66+P  | 1  | 44(24) | 4   | Launch | +10 | [C] |
+  Move                  | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------------------+--------+----+--------+-----+--------+-----+-----+------------------------
+  Shuriken              | 236+P  | 1  | -      | -   | -      | -   | [C] | Air Finisher,Projectile
+  Hyakuretsutou         | P mash | 1  | -      | -   | Launch | -   | [C] | Projectile
+  Running Hyakuretsutou | 6,6+P  | 1  | 44(24) | 4   | Launch | +10 | [C] |
 
 Hypers
 ------
   Move         | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   -------------+--------+----+-----+-----+--------+-----+-----+------------------------
   Raimeiken    | 236+KK | 1  | 22  | 12  | Launch | -16 | [C] |
-  Bushin       | 214+KK | -  | -   | -   | -      | -   | [-] |
+  Bushin       | 214+KK | -  | -   | 22  | -      | -   | [C] |
   Cho-Shuriken | 236+PP | 15 | -   | 35  | Launch | -18 | [C] | Air Finisher,Projectile
-  Toki-Hyo     | 214+KK | -  | -   | -   | -      | -   | [-] |
+  Toki-Hyo     | 214+KK | -  | -   | 52  | -      | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

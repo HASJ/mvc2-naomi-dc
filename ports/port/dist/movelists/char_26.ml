@@ -21,14 +21,16 @@ MOVE	NORM	Jump HP	j.HP	10	6	15	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	12	4	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	6	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	10	8	18	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Psycho Shot (LP)	41236+LP	1	-	44	-21	-27	C	Projectile
 MOVE	SPEC	Psycho Shot (HP)	41236+HP	1	-	44	-21	-27	C	Projectile
 MOVE	SPEC	Double Knee Press	41236+K	10	6	-	-	-	C	
-MOVE	SPEC	Bison Warp	623+any	-	-	-	-	-	-	
+MOVE	SPEC	Bison Warp (L)	623+any	-	-	52	-	-	C	
+MOVE	SPEC	Bison Warp (H)	623+any	-	-	52	-	-	C	
 MOVE	SPEC	Head Press	[2]8+K	21	4	-	-	-	C	
 MOVE	SPEC	Somersault Skull Diver	[2]8+P	45	12	-	KD	-	C	Overhead
 MOVE	SPEC	Psycho Field	63214+P	1	4	46	-39	-32	C	
-MOVE	SPEC	Flight	214+K	-	-	-	-	-	-	
+MOVE	SPEC	Flight	214+KK	-	-	20	-	-	C	
 MOVE	HYPER	Knee Press Nightmare	236+KK	1	1	7	+10	+10	C	
 MOVE	HYPER	Psycho Crusher	236+PP	1	28	-	KD	-	C	
 MOVE	HYPER	Psycho Explosion	63214+PP	52	14(11)	-	-	-	C	

@@ -21,11 +21,13 @@ MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	16	8	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	5	13	8	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	7	11	10	-	-	C	Overhead,AirFin
-MOVE	SPEC	charged Mega Buster	HP	1	-	150	-127	-133	C	Projectile
-MOVE	SPEC	Mega Uppercut (LP)	623+LP	-	-	-	-	-	-	
-MOVE	SPEC	Mega Uppercut (HP)	623+HP	-	-	-	-	-	-	
+MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
+MOVE	SPEC	charged Mega Buster	[HP] release	1	-	150	-127	-133	C	Projectile
+MOVE	SPEC	Mega Uppercut (LP)	623+LP	-	-	-	-	-	C	
+MOVE	SPEC	Mega Uppercut (HP)	623+HP	-	-	-	-	-	C	
 MOVE	SPEC	Weapon Activation	236+P	1	-	258	-241	-241	C	Projectile
-MOVE	SPEC	Summon power-up	236+K	-	-	-	-	-	-	
+MOVE	SPEC	Summon power-up (LK)	236+LK	-	-	28	-	-	C	
+MOVE	SPEC	Summon power-up (HK)	236+HK	-	-	28	-	-	C	
 MOVE	HYPER	Rush Drill	236+KK	-	-	-	-	-	-	
 MOVE	HYPER	Beat Plane	214+KK	1	-	-	-	-	C	Projectile
 MOVE	HYPER	Hyper Mega Man	236+PP	1	-	167	KD	-150	C	Projectile

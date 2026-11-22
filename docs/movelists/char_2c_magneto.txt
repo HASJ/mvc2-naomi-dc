@@ -41,10 +41,10 @@ Specials
   EM Disruptor (LP)                                     | 41236+LP  | -  | -   | -   | -   | -   | [-] |
   EM Disruptor (HP)                                     | 41236+HP  | -  | -   | -   | -   | -   | [-] |
   Hyper Grav                                            | 63214+K   | 1  | -   | 65  | -55 | -48 | [C] | Projectile
-  Flight                                                | 214+K     | -  | -   | -   | -   | -   | [-] |
+  Flight                                                | 214+KK    | -  | -   | 25  | -   | -   | [C] |
   Magnetic Blast                                        | air 896+P | 1  | -   | 54  | -   | -   | [C] | Projectile
-  Magnetic Forcefield: catches the one who hits it (LK) | 41236+LK  | -  | -   | -   | -   | -   | [-] |
-  Magnetic Forcefield: catches the one who hits it (HK) | 41236+HK  | -  | -   | -   | -   | -   | [-] |
+  Magnetic Forcefield: catches the one who hits it (LK) | 41236+LK  | -  | -   | 76  | -   | -   | [C] |
+  Magnetic Forcefield: catches the one who hits it (HK) | 41236+HK  | -  | -   | 92  | -   | -   | [C] |
 
 Hypers
 ------

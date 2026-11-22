@@ -21,6 +21,7 @@ MOVE	NORM	Jump HP	j.HP	11	34(14)	47	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	7	12	16	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	6	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	10	2	20	-	-	C	Overhead,AirFin
+MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Bonne Strike	236+K	8	36	-	-	-	C	
 MOVE	SPEC	Beacon Bomb (LP)	236+LP	1	-	77	-54	-60	C	Projectile
 MOVE	SPEC	Beacon Bomb (HP)	236+HP	1	-	77	-54	-60	C	Projectile

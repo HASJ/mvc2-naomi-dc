@@ -34,12 +34,19 @@ Normals
   Jump MK   | j.MK  | 7  | 2     | 18  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 9  | 2     | 21  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move         | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
+  -------------+----------+----+-----+-----+--------+-----+-----+-----------
+  Forward + HP | 6+HP     | 10 | 2   | 31  | Launch | -15 | [C] |
+  Air Throw    | j.4/6+HP | -  | -   | -   | -      | -   | [-] | Throw
+
 Specials
 --------
   Move                | Input    | St | Act    | Rec | Hit    | Blk  | Src | Properties
   --------------------+----------+----+--------+-----+--------+------+-----+-----------
   Shienbu             | 236+P    | 1  | -      | 121 | -98    | -104 | [C] | Projectile
-  Fuusetsu Zan        | P        | 3  | 36(20) | 2   | +14    | +14  | [C] |
+  Fuusetsu Zan        | P mash   | 3  | 36(20) | 2   | +14    | +14  | [C] |
   Seiten Rengeki (LP) | 623+LP   | 8  | 24(20) | 20  | Launch | -10  | [C] |
   Seiten Rengeki (HP) | 623+HP   | 8  | 24     | 20  | Launch | -26  | [C] |
   Hofuku Zenshin (LK) | 41236+LK | 1  | 30     | -   | -      | -    | [C] |

@@ -23,10 +23,10 @@ MOVE	NORM	Jump MK	j.MK	12	5	16	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	18	-	-	C	Overhead,AirFin
 MOVE	SPEC	Earthquake Punch (LP)	632+LP	14	8	4	+12	+6	C	
 MOVE	SPEC	Earthquake Punch (HP)	632+HP	18	6	4	+14	+8	C	
-MOVE	SPEC	Cytorrak Power-up	623+P	-	-	-	-	-	-	
+MOVE	SPEC	Cytorrak Power-up	623+PP	-	-	4	-	-	C	
 MOVE	SPEC	Juggernaut Punch (LP)	41236+LP	14	12	40	KD	-34	C	
 MOVE	SPEC	Juggernaut Punch (HP)	41236+HP	23	9	62	KD	-53	C	
-MOVE	SPEC	05	214+K	-	-	-	-	-	-	
+MOVE	SPEC	05	214+KK	-	-	-	-	-	-	
 MOVE	SPEC	Juggernaut Body Press (LK)	41236+LK	11	96	-	KD	-	C	Overhead
 MOVE	SPEC	Juggernaut Body Press (HK)	41236+HK	15	96	-	KD	-	C	Overhead
 MOVE	HYPER	Juggernaut Headcrush	236+PP	7	6	-	-	-	C	

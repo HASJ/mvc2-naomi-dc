@@ -34,6 +34,12 @@ Normals
   Jump MK   | j.MK  | 8  | 5      | 18  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 9  | 8      | 14  | -      | -   | [C] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move      | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------+----------+----+-----+-----+-----+-----+-----+-----------
+  Air Throw | j.4/6+HK | -  | -   | -   | -   | -   | [-] | Throw
+
 Specials
 --------
   Move              | Input  | St | Act    | Rec | Hit  | Blk  | Src | Properties

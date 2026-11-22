@@ -162,6 +162,10 @@ typedef struct MVC2_TRAINING_API {
     int  (*get_dummy_info)(MVC2_TR_DUMMY_INFO* out);
     int  (*set_char_state)(int side, int kind, int a, int b);
     int  (*get_char_state)(int side, int kind, int* out_a, int* out_b);
+
+    /* ABI 6: the headless movelist measurement stops the speed-rate catch-up ticks (Turbo), so one displayed frame is
+       one game tick. Cleared whenever the game is not in a training fight; no other code sets it. */
+    void (*set_turbo_bypass)(int on);
 } MVC2_TRAINING_API;
 
 #endif

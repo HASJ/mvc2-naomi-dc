@@ -463,7 +463,11 @@ def compute_move_timing(
         eff = effects[0]
     if eff is None:
         total = sum(item[3].total for item in fighter)
-        return TimingResult(total=total, frame_count=sum(item[3].frame_count for item in fighter))
+        return TimingResult(
+            total=total,
+            frame_count=sum(item[3].frame_count for item in fighter),
+            has_hold=any(item[3].has_hold for item in fighter),
+        )
     # projectile: find the spawn tick in the fighter's own states
     spawn_tick = 1
     elapsed = 0
@@ -685,3 +689,433 @@ def _move_names(repo_root: Path, char_id: int) -> Dict[str, str]:
         for ch, rows in sel_move_names.read_moves().items():
             _NAME_CACHE[ch] = {macro: name for macro, name, _ in rows}
     return _NAME_CACHE.get(char_id, {})
+
+
+# ---------------------------------------------------------------------------
+# Command normals, extra throws and target combos, read from src/s_plXX.c
+# ---------------------------------------------------------------------------
+
+# function -> (animation group of the plain normal, stance, atck_pk)
+NORMAL_FUNCS = {
+    "stand_punch": (7, "stand", 0),
+    "stand_kick": (8, "stand", 1),
+    "crouch_punch": (9, "crouch", 0),
+    "crouch_kick": (10, "crouch", 1),
+    "jump_punch": (11, "jump", 0),
+    "jump_kick": (12, "jump", 1),
+}
+_LEVELS = "LMH"
+_LEVER_DIGIT = {"KEY_UP": "8", "KEY_DOWN": "2", "KEY_FORWARD": "6", "KEY_BACK": "4"}
+_CROUCH_DIGIT = {"KEY_FORWARD": "3", "KEY_BACK": "1", "KEY_UP": "8", "KEY_DOWN": "2"}
+_KEY_ORDER = ("KEY_BACK", "KEY_FORWARD", "KEY_UP", "KEY_DOWN")
+
+
+@dataclass
+class CommandNormal:
+    """A normal that a stick direction changes: `6+HP`, `j.2HK`, ..."""
+
+    command: str  # numpad notation, e.g. 6+HP / j.8HK
+    name: str
+    func: str
+    case: int  # nml_no: 0 L, 1 M, 2 H
+    stance: str  # stand / crouch / jump
+    pk: int  # 0 punch, 1 kick
+    keys: Tuple[str, ...]  # the KEY_* the lever condition tests
+    group: int
+    anim: int
+    atck_no: Optional[int]
+    atck_sym: str = ""
+    chain_tbl: str = ""  # the chain table the branch sets ("" when it leaves the default)
+
+    @property
+    def button(self) -> str:
+        return _LEVELS[self.case] + "PK"[self.pk]
+
+    @property
+    def state(self) -> str:
+        return f"{self.group}:{self.anim}"
+
+
+@dataclass
+class _NmlSource:
+    funcs: Dict[str, "object"]
+    tables: Dict[str, List[int]]
+    defs: "object"
+    names: Dict[str, str]
+
+
+_NML_CACHE: Dict[Tuple[str, int], Optional[_NmlSource]] = {}
+
+
+def _nml_source(repo_root: Path, char_id: int) -> Optional[_NmlSource]:
+    key = (str(repo_root), char_id)
+    if key in _NML_CACHE:
+        return _NML_CACHE[key]
+    from . import move_catalog as mc  # lazy: move_catalog does not import this module
+    from .csrc import parse_functions, strip_comments
+
+    p = repo_root / "src" / f"s_pl{char_id:02x}.c"
+    out: Optional[_NmlSource] = None
+    if p.exists():
+        raw = p.read_text(encoding="latin-1")
+        stripped = strip_comments(raw)
+        tables: Dict[str, List[int]] = {}
+        for m in re.finditer(r"\bSint8\s+(\w+)\s*\[\s*4\s*\]\s*=\s*\{([^}]*)\}", stripped):
+            try:
+                tables[m.group(1)] = [int(x.strip(), 0) for x in m.group(2).split(",") if x.strip()]
+            except ValueError:
+                continue
+        out = _NmlSource(parse_functions(stripped), tables, mc._parse_defs(repo_root, char_id), _move_names(repo_root, char_id))
+    _NML_CACHE[key] = out
+    return out
+
+
+def _balanced(text: str, open_idx: int) -> int:
+    """Index just past the `}` that closes the `{` at open_idx."""
+    depth = 0
+    for i in range(open_idx, len(text)):
+        c = text[i]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+    return len(text)
+
+
+_CHAR_SET_RE = re.compile(r"pl_char_set\s*\(\s*pl_w\s*,\s*(\w+)\s*,\s*([\w>.\-]+)\s*\)")
+_IF_LEVER_RE = re.compile(r"\bif\s*\(([^{};]*\batck_lever\b[^{};]*)\)")
+_CASE_RE = re.compile(r"\bcase\s+(0x[0-9a-fA-F]+|\d+)\s*:")
+
+
+def _switch_cases(text: str) -> Dict[int, str]:
+    """`case N:` bodies of the first `switch( pl_w->nml_no )` (a body runs to the next case or the switch's end)."""
+    m = re.search(r"switch\s*\(\s*pl_w->nml_no\s*\)\s*\{", text)
+    if not m:
+        return {}
+    end = _balanced(text, m.end() - 1)
+    body = text[m.end() : end - 1]
+    cases: Dict[int, str] = {}
+    marks = list(_CASE_RE.finditer(body))
+    for i, cm in enumerate(marks):
+        stop = marks[i + 1].start() if i + 1 < len(marks) else len(body)
+        cases[int(cm.group(1), 0)] = body[cm.end() : stop]
+    return cases
+
+
+def _branch_body(block: str, after: int) -> Tuple[str, int]:
+    """The statement or `{...}` block that follows an `if(...)` ending at `after`."""
+    i = after
+    while i < len(block) and block[i].isspace():
+        i += 1
+    if i < len(block) and block[i] == "{":
+        end = _balanced(block, i)
+        return block[i + 1 : end - 1], end
+    j = block.find(";", i)
+    j = len(block) if j < 0 else j + 1
+    return block[i:j], j
+
+
+def _num_or_sym(tok: str, defs) -> Optional[int]:
+    tok = tok.strip()
+    if tok in defs.values:
+        return defs.values[tok]
+    try:
+        return int(tok, 0)
+    except ValueError:
+        return None
+
+
+def _state_of(body: str, fgrp: int, case: int, defs) -> Tuple[int, int]:
+    """(group, anim) a branch or a case selects: `char_no.b.grp/no`, then `pl_char_set( pl_w, G, N )` over them."""
+    grp, anim = fgrp, case
+    mg = re.search(r"char_no\.b\.grp\s*=\s*(\w+)", body)
+    ma = re.search(r"char_no\.b\.no\s*=\s*(\w+)", body)
+    if mg and _num_or_sym(mg.group(1), defs) is not None:
+        grp = _num_or_sym(mg.group(1), defs)
+    if ma and _num_or_sym(ma.group(1), defs) is not None:
+        anim = _num_or_sym(ma.group(1), defs)
+    cs = _CHAR_SET_RE.search(body)
+    if cs:
+        g, a = _num_or_sym(cs.group(1), defs), _num_or_sym(cs.group(2), defs)
+        grp = g if g is not None else grp
+        anim = a if a is not None else anim
+    return grp, anim
+
+
+def _lever_keys(cond: str) -> Tuple[str, ...]:
+    if cond.lstrip().startswith("!"):
+        return ()
+    return tuple(k for k in _KEY_ORDER if re.search(r"\b%s\b" % k, cond))
+
+
+def _digits(stance: str, keys: Sequence[str]) -> str:
+    table = _CROUCH_DIGIT if stance == "crouch" else _LEVER_DIGIT
+    return "/".join(sorted(table[k] for k in keys))
+
+
+def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal]:
+    """Every `atck_lever` branch of the six normal functions that picks another animation than the plain normal.
+
+    Only `case 0..2` (L, M, H) are read: the cases from 3 up are chain steps (`extract_target_combos`).
+    """
+    src = _nml_source(repo_root, char_id)
+    if src is None:
+        return []
+    out: List[CommandNormal] = []
+    seen = set()
+    for fname, (fgrp, stance, pk) in NORMAL_FUNCS.items():
+        fn = src.funcs.get(fname)
+        if fn is None:
+            continue
+        for case, block in sorted(_switch_cases(fn.text).items()):
+            if case > 2:
+                continue
+            pos = 0
+            for m in _IF_LEVER_RE.finditer(block):
+                if m.start() < pos:
+                    continue  # nested inside the branch just read
+                keys = _lever_keys(m.group(1))
+                body, pos = _branch_body(block, m.end())
+                if not keys:
+                    continue
+                grp, anim = _state_of(body, fgrp, case, src.defs)
+                ma = re.search(r"\batck_no\s*=\s*(\w+)", body)
+                atck_sym = ma.group(1) if ma else ""
+                atck_no = _num_or_sym(atck_sym, src.defs) if atck_sym else None
+                if (grp, anim) == (fgrp, case):
+                    continue  # the plain normal
+                digits = _digits(stance, keys)
+                btn = _LEVELS[case] + "PK"[pk]
+                command = f"j.{digits}{btn}" if stance == "jump" else f"{digits}+{btn}"
+                if (command, grp, anim) in seen:
+                    continue
+                seen.add((command, grp, anim))
+                tbl = re.search(r"\bchain_tbl\s*=\s*(\w+)", body)
+                out.append(
+                    CommandNormal(
+                        command,
+                        _cmd_name(src, atck_sym, atck_no, stance, keys, btn),
+                        fname,
+                        case,
+                        stance,
+                        pk,
+                        keys,
+                        grp,
+                        anim,
+                        atck_no,
+                        atck_sym,
+                        tbl.group(1) if tbl else "",
+                    )
+                )
+    return out
+
+
+_KEY_WORD = {"KEY_FORWARD": "Forward", "KEY_BACK": "Back", "KEY_UP": "Up", "KEY_DOWN": "Down"}
+
+
+def _cmd_name(src: _NmlSource, sym: str, value: Optional[int], stance: str, keys: Sequence[str], btn: str) -> str:
+    name = src.names.get(sym) if sym else None
+    if not name and value is not None and sym:
+        cmt = src.defs.at_by_value.get(value)
+        if cmt and cmt[1]:
+            name = re.sub(r"\s*\(.*", "", re.split(r"[;,:]", cmt[1])[0]).strip()
+    if name:
+        return re.split(r"\s+(?:when|but|while|if|so|and then)\s+", name)[0].strip()
+    lever = " / ".join(_KEY_WORD[k] for k in keys)
+    return f"{'Jump ' if stance == 'jump' else 'Crouch ' if stance == 'crouch' else ''}{lever} {btn}".strip()
+
+
+# --- extra throws ------------------------------------------------------------
+
+
+@dataclass
+class ExtraThrow:
+    command: str
+    name: str
+    kind: str  # command / crouch / air
+    func: str
+
+
+def extract_extra_throws(repo_root: Path, char_id: int) -> List[ExtraThrow]:
+    """The throws a character has besides the universal `4/6+HP`/`4/6+HK` ground throws.
+
+    * a command throw: a `com_*[]` array read by `com_nml_ck` in a function that goes on to `pl_catch_ck`
+      and sets no `pl_sp_type` (Akuma's `63214+HK`, Zangief's `214+LP`);
+    * a crouching or an air throw in `plXX_catch_ck` (or the per-stance helpers it dispatches to).
+    """
+    from . import move_catalog as mc
+    from .csrc import parse_functions, strip_comments
+
+    p = repo_root / "src" / f"s_pl{char_id:02x}.c"
+    if not p.exists():
+        return []
+    src = _nml_source(repo_root, char_id)
+    stripped = strip_comments(p.read_text(encoding="latin-1"))
+    out: List[ExtraThrow] = []
+    for c in mc.parse_command_infos(stripped, src.defs, src.funcs):
+        fn = src.funcs.get(c.func)
+        if c.kind != "nml" or c.sp_type is not None or fn is None or "pl_catch_ck" not in fn.text:
+            continue
+        if not c.name.startswith("com_catch") or not c.notation:
+            continue
+        out.append(ExtraThrow(c.notation, "Command Throw", "command", c.func))
+    catch = src.funcs.get(f"pl{char_id:02x}_catch_ck")
+    if catch is None:
+        return out
+    text = catch.text
+    stances: Dict[str, str] = {}
+    for m in re.finditer(r"\bcase\s+STANCE_(AIR|CROUCH)\s*:(.*?)(?=\bcase\s|\bdefault\s*:|\Z)", text, re.S):
+        stances["air" if m.group(1) == "AIR" else "crouch"] = m.group(2)
+    jmp = re.search(r"catch_ck_jmp\s*\[\s*\]\s*\)?\s*\([^)]*\)\s*=\s*\{([^}]*)\}", text)
+    if jmp:
+        names = [x.strip() for x in jmp.group(1).split(",") if x.strip()]
+        for idx, stance in ((1, "crouch"), (2, "air")):
+            if idx < len(names) and names[idx] in src.funcs and names[0] != names[idx]:
+                stances[stance] = src.funcs[names[idx]].text
+    for stance, body in stances.items():
+        if "pl_catch_ck" not in body:
+            continue
+        keys = [k for k in _KEY_ORDER if re.search(r"\b%s\b" % k, body)]
+        if stance == "crouch":
+            keys = [k for k in keys if k != "KEY_DOWN"]
+        pk = _throw_buttons(body)
+        if not keys or not pk:
+            continue
+        digits = _digits("crouch" if stance == "crouch" else "jump", keys)
+        out.append(
+            ExtraThrow(
+                f"j.{digits}+{pk}" if stance == "air" else f"{digits}+{pk}",
+                "Air Throw" if stance == "air" else "Crouching Throw",
+                stance,
+                catch.name,
+            )
+        )
+    return out
+
+
+def _throw_buttons(body: str) -> str:
+    """HP / HK / HP/HK from the `atck_pk` tests of one stance of a catch check."""
+    if re.search(r"atck_pk\s*!=\s*0\s*\)\s*return", body):
+        return "HP"
+    if re.search(r"(?:!\s*pl_w->atck_pk|atck_pk\s*==\s*0)\s*\)\s*return", body):
+        return "HK"
+    kick = bool(re.search(r"atck_pk\s*==\s*1", body))
+    punch = bool(re.search(r"atck_pk\s*==\s*0|!\s*pl_w->atck_pk", body))
+    return "HP/HK" if kick and punch else "HK" if kick else "HP" if punch else ""
+
+
+# --- target combos -----------------------------------------------------------
+
+
+@dataclass
+class ComboStep:
+    button: str  # LP / HP / LK / HK
+    group: int
+    anim: int
+    atck_no: Optional[int]
+    atck_sym: str
+
+
+@dataclass
+class TargetCombo:
+    starter: str  # 4+LP, or LP for a plain normal
+    notation: str  # 4LP, LP, LP, LP
+    starter_func: str
+    steps: List[ComboStep]  # the hits after the starter, in order
+    start_group: int
+    start_anim: int
+    start_atck: Optional[int]
+
+    @property
+    def last(self) -> Tuple[int, int, Optional[int]]:
+        if self.steps:
+            s = self.steps[-1]
+            return s.group, s.anim, s.atck_no
+        return self.start_group, self.start_anim, self.start_atck
+
+
+_COLS = ("LP", "HP", "LK", "HK")
+
+
+def _case_info(src: _NmlSource, fname: str) -> Dict[int, dict]:
+    """case >= 3 of a stand function: (group, anim, atck_no, chain_tbl)."""
+    fn = src.funcs.get(fname)
+    out: Dict[int, dict] = {}
+    if fn is None:
+        return out
+    fgrp = NORMAL_FUNCS[fname][0]
+    for case, block in _switch_cases(fn.text).items():
+        grp, anim = _state_of(block, fgrp, case, src.defs)
+        at = re.search(r"\batck_no\s*=\s*(\w+)", block)
+        tbl = re.search(r"\bchain_tbl\s*=\s*(\w+)", block)
+        out[case] = {
+            "group": grp,
+            "anim": anim,
+            "atck_sym": at.group(1) if at else "",
+            "atck_no": _num_or_sym(at.group(1), src.defs) if at else None,
+            "tbl": tbl.group(1) if tbl else "",
+        }
+    return out
+
+
+def extract_target_combos(repo_root: Path, char_id: int, commands: Optional[Sequence[CommandNormal]] = None) -> List[TargetCombo]:
+    """Every maximal route through the `chain_tbl` graph that uses a chain table entry of 3 or more.
+
+    A chain table is `Sint8 t[4] = { LP, HP, LK, HK }` and an entry is the `nml_no` the next hit runs as:
+    0..2 are the ordinary L/M/H normals (the plain chain rules), 3 and up are `case N:` of `stand_punch`
+    (the LP and HP columns) or `stand_kick` (LK and HK). A route starts at a normal or a command normal whose
+    table has such an entry and runs until no unvisited step is left.
+    """
+    src = _nml_source(repo_root, char_id)
+    if src is None:
+        return []
+    info = {"P": _case_info(src, "stand_punch"), "K": _case_info(src, "stand_kick")}
+    starters: List[Tuple[str, str, str, int, int, Optional[int]]] = []  # (label, table, func, grp, anim, atck)
+    for cn in commands if commands is not None else extract_command_normals(repo_root, char_id):
+        if cn.chain_tbl and _has_target(src.tables.get(cn.chain_tbl, [])):
+            starters.append((cn.command, cn.chain_tbl, cn.func, cn.group, cn.anim, cn.atck_no))
+    for fname in ("stand_punch", "stand_kick", "crouch_punch", "crouch_kick"):
+        fn = src.funcs.get(fname)
+        if fn is None:
+            continue
+        for case, block in _switch_cases(fn.text).items():
+            if case > 2:
+                continue
+            plain = re.sub(r"\bif\s*\([^{};]*atck_lever[^{};]*\)\s*\{.*?\}", "", block, flags=re.S)
+            tbl = re.search(r"\bchain_tbl\s*=\s*(\w+)", plain)
+            if tbl and _has_target(src.tables.get(tbl.group(1), [])):
+                grp = NORMAL_FUNCS[fname][0]
+                pre = "" if fname.startswith("stand") else "2"
+                starters.append((f"{pre}{_LEVELS[case]}{'PK'[NORMAL_FUNCS[fname][2]]}", tbl.group(1), fname, grp, case, None))
+    combos: List[TargetCombo] = []
+    for label, tbl, fname, grp, anim, atck in starters:
+        found: List[List[ComboStep]] = []
+
+        def walk(table: str, path: List[ComboStep], visited: Tuple[Tuple[str, int], ...]) -> None:
+            moved = False
+            for col, val in enumerate(src.tables.get(table, [])):
+                if val < 3:
+                    continue
+                kind = "P" if col < 2 else "K"
+                node = (kind, val)
+                ci = info[kind].get(val)
+                if ci is None or node in visited:
+                    continue
+                moved = True
+                step = ComboStep(_COLS[col], ci["group"], ci["anim"], ci["atck_no"], ci["atck_sym"])
+                walk(ci["tbl"], path + [step], visited + (node,))
+            if not moved and path:
+                found.append(path)
+
+        walk(tbl, [], ())
+        for steps in found:
+            head = label.replace("+", "") if label[0].isdigit() else label
+            notation = ", ".join([head] + [s.button for s in steps])
+            combos.append(TargetCombo(label, notation, fname, steps, grp, anim, atck))
+    return combos
+
+
+def _has_target(table: Sequence[int]) -> bool:
+    return any(v >= 3 for v in table)

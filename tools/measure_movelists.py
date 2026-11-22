@@ -89,8 +89,9 @@ def parse_results(text: str) -> Dict[Key, str]:
 
 
 def merge_results(old: Dict[Key, str], new: Dict[Key, str]) -> Dict[Key, str]:
-    """New rows replace old rows with the same key; everything else is kept."""
-    merged = dict(old)
+    """A character measured again loses its old rows (a move id that is gone must not linger); the rest is kept."""
+    fresh = {k[0] for k in new}
+    merged = {k: v for k, v in old.items() if k[0] not in fresh}
     merged.update(new)
     return merged
 

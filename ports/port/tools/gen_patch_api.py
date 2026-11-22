@@ -202,7 +202,7 @@ def make_thunks(syms, prefix):
         "}",
         "",
         "__declspec(dllexport) int mvc2_patch_abi(void) {",
-        "    return 5;      /* 2: training bridge; 3: get_settings/set_settings; 4: get_snapshot; 5: dummy bypass/info + char_state */",
+        "    return 6;      /* 2: training bridge; 3: get_settings/set_settings; 4: get_snapshot; 5: dummy bypass/info + char_state; 6: turbo bypass */",
         "}",
         "",
         '__asm__(".text\\n"',

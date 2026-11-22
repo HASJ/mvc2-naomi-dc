@@ -40,10 +40,10 @@ Specials
   ---------------------------+----------+----+-----+-----+-----+-----+-----+-----------
   Earthquake Punch (LP)      | 632+LP   | 14 | 8   | 4   | +12 | +6  | [C] |
   Earthquake Punch (HP)      | 632+HP   | 18 | 6   | 4   | +14 | +8  | [C] |
-  Cytorrak Power-up          | 623+P    | -  | -   | -   | -   | -   | [-] |
+  Cytorrak Power-up          | 623+PP   | -  | -   | 4   | -   | -   | [C] |
   Juggernaut Punch (LP)      | 41236+LP | 14 | 12  | 40  | KD  | -34 | [C] |
   Juggernaut Punch (HP)      | 41236+HP | 23 | 9   | 62  | KD  | -53 | [C] |
-  05                         | 214+K    | -  | -   | -   | -   | -   | [-] |
+  05                         | 214+KK   | -  | -   | -   | -   | -   | [-] |
   Juggernaut Body Press (LK) | 41236+LK | 11 | 96  | -   | KD  | -   | [C] | Overhead
   Juggernaut Body Press (HK) | 41236+HK | 15 | 96  | -   | KD  | -   | [C] | Overhead
 

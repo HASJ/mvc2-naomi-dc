@@ -81,8 +81,18 @@ typedef struct TM_TRACK {
     int      atck_first;
     int      chain_ok;   /* the attack number changed after the first one (a MP / MK came out) */
     int      idle_run;
+    int      atk_frames;     /* frames P1 was attacking in this pass */
+    int      first_box_idx;  /* the attack frame (1-based) of the first attack box, hitstop or not; 0 = none */
+    int      move_frames;    /* attacking frames outside hitstop and a super freeze (the move's own clock) */
+    int      move_first_box; /* move_frames at the first attack box; 0 = none */
+    int      move_last_box;  /* move_frames at the last attack box (a multi-part move: its last hit) */
+    int      box_frames;     /* attacking frames with a box on them, outside hitstop and a freeze */
+    int      busy_frames;    /* frames P1 was not actionable from the first such frame (a move with no hitbox) */
+    int      busy_started;
+    int      busy_done;      /* P1 was actionable again after being busy */
 } TM_TRACK;
 static TM_TRACK g_tr;
+static int      g_in_input; /* tm_run_input is still feeding tokens: a short busy run between two of them is not the move */
 
 static void tm_log_fail(const char* what, const char* why) {
     host_log("MEASURE_MOVELIST FAIL %s: %s", what, why);
@@ -110,11 +120,34 @@ static void tm_observe(void) {
     p2 = &g_snap.fighters[g_p2_wn];
     d2 = &g_di.fighters[g_p2_wn];
 
+    if (!p1->actionable && !g_tr.busy_done) {
+        g_tr.busy_started = 1;
+        g_tr.busy_frames++;
+    } else if (g_tr.busy_started && g_tr.busy_frames >= 2 && !g_in_input) {
+        g_tr.busy_done = 1;
+    } else {
+        g_tr.busy_started = 0;
+        g_tr.busy_frames = 0;
+    }
     if (p1->is_attacking) {
         if (!g_tr.p1_attacked) {
             g_tr.atck_first = p1->atck_no;
         }
         g_tr.p1_attacked = 1;
+        g_tr.atk_frames++;
+        if (p1->has_atck_box && g_tr.first_box_idx == 0) {
+            g_tr.first_box_idx = g_tr.atk_frames;
+        }
+        if (!p1->in_hitstop && !g_snap.hyper_stop) {
+            g_tr.move_frames++;
+            if (p1->has_atck_box) {
+                if (g_tr.move_first_box == 0) {
+                    g_tr.move_first_box = g_tr.move_frames;
+                }
+                g_tr.move_last_box = g_tr.move_frames;
+                g_tr.box_frames++;
+            }
+        }
         if (p1->atck_no != g_tr.atck_first) {
             g_tr.chain_ok = 1;
         }
@@ -146,6 +179,9 @@ static void tm_tick(uint32_t p1_bits) {
     training_dummy_tick();
     training_dummy_apply_p2_input(&in);
     host_set_input(&in);
+    if (g_api != NULL && g_api->set_turbo_bypass != NULL) {
+        g_api->set_turbo_bypass(1); /* one displayed frame is one game tick (no speed-rate catch-up) */
+    }
     naomi_run_frame();
     sdl_audio_step_silent();
     tm_observe();
@@ -277,6 +313,32 @@ static int tm_run_token(const char* tok, int hyper, int charge_in_setup) {
     if (strncmp(p, "j.", 2) == 0) {
         p += 2;
     }
+    if (*p >= '3' && *p <= '9' && p[1] >= '0' && p[1] <= '9' && p[2] == '0' && (p[3] == '+' || p[3] == 0)) {
+        /* a rotation (360, 720): the four ways in turning order, the buttons with the last */
+        static const int rot[4] = { 6, 2, 4, 8 };
+        int steps = atoi(p) / 90, n;
+        p += 3;
+        if (*p == '+') {
+            p++;
+        }
+        btn = tm_buttons(p, hyper, &chain);
+        for (n = 0; n < steps; n++) {
+            tm_hold(rot[n & 3], n == steps - 1 ? btn : 0u, n == steps - 1 ? 3 : 2);
+        }
+        tm_tick(0u);
+        return 1;
+    }
+    if (*p == '[' && p[1] && p[1] != '2' && p[1] != '4' && p[1] != '1' && p[1] != '8' && p[1] != '6' && p[1] != '3' && p[1] != '9' && strchr(p, ']') != NULL) {
+        /* a button held and let go: "[HP]" */
+        const char* close = strchr(p, ']');
+        char name[8];
+        size_t len = (size_t)(close - p - 1);
+        snprintf(name, sizeof name, "%.*s", (int)(len < sizeof name - 1 ? len : sizeof name - 1), p + 1);
+        btn = tm_buttons(name, hyper, &chain);
+        tm_hold(5, btn, 100);
+        tm_tick(0u);
+        return 1;
+    }
     if (*p == '[' && p[1] && p[2] == ']') {
         int cd = p[1] - '0';
         if (!charge_in_setup) {
@@ -313,6 +375,7 @@ static void tm_run_input(const char* input, int hyper, int charge_in_setup) {
     char* save = NULL;
     char* tok;
     snprintf(buf, sizeof buf, "%s", input);
+    g_in_input = 1;
     for (tok = buf; tok != NULL; tok = save) {
         char* comma = strchr(tok, ',');
         if (comma != NULL) {
@@ -323,6 +386,7 @@ static void tm_run_input(const char* input, int hyper, int charge_in_setup) {
         }
         tm_run_token(tok, hyper, charge_in_setup);
     }
+    g_in_input = 0;
 }
 
 /* ------------------------------------------------------------------ setup */
@@ -400,6 +464,8 @@ typedef struct TM_PASS {
     int has_adv, adv;
     int timed_out;
     int chain_ok;
+    int first_box_idx, move_frames, move_first_box, move_last_box, box_frames;
+    int busy_started, busy_done, busy_frames;
 } TM_PASS;
 
 static int tm_p2_neutral(void) {
@@ -412,6 +478,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     int hyper = strcmp(job->sec, "HYPER") == 0;
     int charge_in_setup = tm_setup_has(job->setup, "charge_back:") || tm_setup_has(job->setup, "charge_down:");
     int f, calm = 0, since_input = 0;
+    int non_attack = tm_setup_has(job->setup, "non_attack");
     const FM_SLOT* slot;
 
     memset(out, 0, sizeof *out);
@@ -432,7 +499,10 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
         if (slot->has_move_data && !slot->in_move && p1->actionable && tm_p2_neutral()) {
             break;
         }
-        if (!g_tr.p1_attacked && since_input > TM_ACCEPT_FRAMES) {
+        if (non_attack && g_tr.busy_done) {
+            break;
+        }
+        if (!g_tr.p1_attacked && !g_tr.busy_started && since_input > TM_ACCEPT_FRAMES) {
             break;
         }
         if (g_tr.p1_attacked && !slot->has_move_data && p1->actionable && !slot->in_move) {
@@ -458,8 +528,63 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     out->saw_down = g_tr.saw_down;
     out->dm_mask = g_tr.dm_mask;
     out->chain_ok = g_tr.chain_ok;
+    out->first_box_idx = g_tr.first_box_idx;
+    out->move_frames = g_tr.move_frames;
+    out->move_first_box = g_tr.move_first_box;
+    out->move_last_box = g_tr.move_last_box;
+    out->box_frames = g_tr.box_frames;
+    out->busy_started = g_tr.busy_started;
+    out->busy_done = g_tr.busy_done;
+    out->busy_frames = g_tr.busy_frames;
     out->has_adv = g_fm.has_advantage[0];
     out->adv = g_fm.last_advantage[0];
+}
+
+/* A jump-in must reach P2: for an air job the hit and block passes try forward jumps, attacking late in the jump (the
+   normal lands on P2) and early, until one connects. The whiff pass keeps the job's own (neutral) jump. */
+static void tm_air_job(const TM_JOB* in, int delay, TM_JOB* out) {
+    char tmp[TM_FIELD];
+    char* tok;
+    char* save = NULL;
+    size_t n = 0;
+
+    *out = *in;
+    snprintf(tmp, sizeof tmp, "%s", in->setup);
+    out->setup[0] = 0;
+    for (tok = tmp; tok != NULL; tok = save) {
+        char* comma = strchr(tok, ',');
+        if (comma != NULL) {
+            *comma = 0;
+            save = comma + 1;
+        } else {
+            save = NULL;
+        }
+        if (strncmp(tok, "air:", 4) == 0 || strncmp(tok, "air_fwd:", 8) == 0) {
+            continue;
+        }
+        n = strlen(out->setup);
+        snprintf(out->setup + n, sizeof out->setup - n, "%s%.100s", n ? "," : "", tok);
+    }
+    n = strlen(out->setup);
+    snprintf(out->setup + n, sizeof out->setup - n, "%sair_fwd:%d", n ? "," : "", delay);
+}
+
+static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
+    static const int delays[] = { 30, 4, 36, 24 };
+    size_t i;
+
+    if (!tm_setup_has(job->setup, "air:") && !tm_setup_has(job->setup, "air_fwd:")) {
+        tm_run_pass(job, guard, 0, out);
+        return;
+    }
+    for (i = 0; i < sizeof delays / sizeof delays[0]; i++) {
+        TM_JOB aj;
+        tm_air_job(job, delays[i], &aj);
+        tm_run_pass(&aj, guard, 0, out);
+        if (guard == TDUMMY_GUARD_OFF ? out->p2_stun : out->p2_block) {
+            return;
+        }
+    }
 }
 
 static void tm_signed(char* dst, size_t n, int v) {
@@ -493,13 +618,43 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         res->status = "SKIP";
         return;
     }
+    if (tm_setup_has(job->setup, "non_attack")) {
+        /* no hitbox (a warp, a buff, a teleport): the time from the first frame P1 cannot act until it can again */
+        TM_PASS np;
+        tm_run_pass(job, TDUMMY_GUARD_OFF, 0, &np);
+        if (np.busy_done) {
+            res->status = "OK";
+            res->st = res->act = res->hits = -1;
+            res->rec = np.busy_frames;
+            snprintf(res->note, sizeof res->note, "non_attack");
+        } else if (np.busy_started || np.timed_out) {
+            res->status = "TIMEOUT";
+            snprintf(res->note, sizeof res->note, "non_attack,timeout");
+        } else {
+            res->status = "NO_ATTACK";
+            snprintf(res->note, sizeof res->note, "non_attack,input_not_accepted");
+        }
+        return;
+    }
     chain = strstr(job->input, "MP") != NULL || strstr(job->input, "MK") != NULL;
 
     /* The frame meter drops the first active frame when the move connects (hitstop wins over the box check),
        so startup, active, hits and recovery come from a pass where P2 is out of reach. */
     tm_run_pass(job, TDUMMY_GUARD_OFF, 1, &whiff);
-    tm_run_pass(job, TDUMMY_GUARD_OFF, 0, &hit);
+    tm_run_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
     any_started = whiff.started || hit.started;
+    if (!any_started && (whiff.first_box_idx > 0 || hit.first_box_idx > 0)) {
+        /* the move connects on its first attack frame, so hitstop hides it from the frame meter (Strider's Gram dashes
+           into P2 from any distance): the startup is the attack frame of the first box, the rest is not observed */
+        const TM_PASS* sp = whiff.first_box_idx > 0 ? &whiff : &hit;
+        res->status = "OK";
+        res->st = sp->first_box_idx;
+        snprintf(res->note, sizeof res->note, "st_only,keep_act,keep_rec");
+        if (hit.p2_stun && tm_reaction(&hit) != NULL) {
+            snprintf(res->hit, sizeof res->hit, "%s", tm_reaction(&hit));
+        }
+        return;
+    }
     if (!any_started) {
         if (!hit.p1_attacked && !whiff.p1_attacked) {
             res->status = "NO_ATTACK";
@@ -520,8 +675,30 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     res->act = src->act;
     res->hits = src->hits;
     res->rec = src->rec;
+    if (!chain && src->chain_ok && src->move_first_box > 0) {
+        /* a multi-part move (Shoryuken, an overhead with a second hit): the frame meter starts a new move whenever the
+           attack number changes, so its last hit overwrites the startup. Read the whole move from the move's own clock
+           (hitstop and a super freeze do not count), first box to last box. */
+        res->st = src->move_first_box;
+        res->act = src->move_last_box - src->move_first_box + 1;
+        res->hits = src->box_frames;
+        res->rec = src->move_frames - src->move_last_box;
+    }
     if (!use_whiff) {
+        /* from the hit pass the contact ends the active frames (hitstop), and a move cut short can read 0 recovery:
+           the generator keeps its computed value for a field flagged keep_<field> */
         snprintf(res->note, sizeof res->note, "st_from_hit");
+        if (chain) {
+            strncat(res->note, ",keep_act", sizeof res->note - strlen(res->note) - 1);
+        }
+        if (src->rec == 0) {
+            strncat(res->note, ",keep_rec", sizeof res->note - strlen(res->note) - 1);
+        }
+    }
+    if (res->st <= 0) {
+        /* the frame meter never saw a startup (a chain normal that comes out already attacking): keep the computed one */
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%skeep_st", n ? "," : "");
     }
     tag = hit.p2_stun ? tm_reaction(&hit) : NULL;
     if (!hit.p2_stun) {
@@ -542,7 +719,7 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         int g = strcmp(job->guard, "stand") == 0   ? TDUMMY_GUARD_STAND
                 : strcmp(job->guard, "crouch") == 0 ? TDUMMY_GUARD_CROUCH
                                                     : TDUMMY_GUARD_AUTO;
-        tm_run_pass(job, g, 0, &blk);
+        tm_run_contact_pass(job, g, &blk);
         if (blk.p2_block && blk.has_adv) {
             tm_signed(res->blk, sizeof res->blk, blk.adv);
         } else if (blk.started && !blk.p2_block) {
@@ -763,9 +940,11 @@ static int tm_parse_jobs(const char* path, TM_JOB** out_jobs, int* out_n) {
 static void tm_write_result(FILE* out, const TM_JOB* job, const TM_RESULT* r) {
     char st[12] = "-", act[12] = "-", hits[12] = "-", rec[12] = "-";
     if (strcmp(r->status, "OK") == 0) {
-        snprintf(st, sizeof st, "%d", r->st);
-        snprintf(act, sizeof act, "%d", r->act);
-        snprintf(hits, sizeof hits, "%d", r->hits);
+        if (r->st >= 0) {
+            snprintf(st, sizeof st, "%d", r->st);
+            snprintf(act, sizeof act, "%d", r->act);
+            snprintf(hits, sizeof hits, "%d", r->hits);
+        }
         snprintf(rec, sizeof rec, "%d", r->rec);
     }
     fprintf(out, "RES\t%02x\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", job->char_id, job->move_id, r->status, st, act,
@@ -837,6 +1016,9 @@ int training_measure_run_cli(const char* jobs_path, const char* out_path) {
     }
     fclose(out);
     free(jobs);
+    if (g_api != NULL && g_api->set_turbo_bypass != NULL) {
+        g_api->set_turbo_bypass(0);
+    }
     host_log("MEASURE_MOVELIST PASS chars=%d jobs=%d ok=%d skip=%d fail=%d", chars, n, ok, skip, fail);
     fprintf(stderr, "MEASURE_MOVELIST PASS chars=%d jobs=%d ok=%d skip=%d fail=%d\n", chars, n, ok, skip, fail);
     return 0;
