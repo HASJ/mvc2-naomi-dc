@@ -175,6 +175,9 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
       the owner to confirm could leave a replay never saved. To be decided later
   - [x] Replays and sessions check the game's own state, the same on any build of the exe
   - [x] Replays open at the first match's fight, not at the select
+  - [-] Older replays and sessions play on newer builds of the mod
+    - Deferred 2026-11-22 until v0.9: v0.7 and v0.8 change every character and assist, so recordings go out of date
+      daily until then. A recording already re-simulates on the build that made it, since the game is deterministic
   - [] Netplay: one file per match (both peers reboot after each match)
 - [] Recordings
   - [] 6+ slots
