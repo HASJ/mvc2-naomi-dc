@@ -783,7 +783,9 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         }
         return;
     }
-    use_whiff = whiff.started && !whiff.p2_stun && (!chain || whiff.chain_ok);
+    /* a chain needs a hit: on a whiff the second press just starts another plain attack, whose number differs from the
+       first, so whiff.chain_ok proves nothing. A chain job always reads the hit pass. */
+    use_whiff = whiff.started && !whiff.p2_stun && !chain;
     src = use_whiff ? &whiff : &hit;
     res->status = "OK";
     res->st = src->st;
