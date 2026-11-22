@@ -935,6 +935,29 @@ int replay_session_open(const char* path) {
     return 1;
 }
 
+/* Not written yet: the seal and the journal of a match replay. */
+int replay_seal(const char* path, const char* journal_path) {
+    (void)path;
+    (void)journal_path;
+    return -1;
+}
+
+int replay_seal_cli(const char* path, const char* journal_path) {
+    (void)path;
+    (void)journal_path;
+    return 1;
+}
+
+int replay_playcheck_cli(const char* path) {
+    (void)path;
+    return 1;
+}
+
+int replay_rec_journal(const char* path) {
+    (void)path;
+    return 0;
+}
+
 int replay_session_is_active(void) {
     return pb_source() == &replay_src;
 }
