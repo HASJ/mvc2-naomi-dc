@@ -219,6 +219,24 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   there, and the bar, the frame count and the replay list count from it. Replays and
   training sessions are checked with the game's own state (RAM, `.data`, `.bss`), so they check the same on any build
   of the exe;
+- a local versus match has the training sessions' journal and seal (above); netplay matches have neither. While it
+  records, a journal `replays/local_<stamp>.journal` keeps the game's state at each check (about 23 MB per minute of
+  fight). When the match is saved and filed, the journal moves beside its `.mvc2r` (same name, `.journal`), and the
+  game starts itself again, hidden and below normal priority, as `--replay-seal <replay> --journal <journal>`, with
+  its log in the set folder's `seal.log`. The seal saves nothing, and it starts neither the URI listener nor the
+  startup cleanups. Where a check does not match, it keeps the recorded state as a resync point, and only then does
+  it rewrite the file: `.mvc2r` version 2, with the points in a last section `MVC2RRS1` (each about 9 MB, so a sealed
+  match grows from kilobytes to megabytes). A file with no points stays version 1, and the filed name and id stay as
+  they were. This build reads both versions. It logs `REPLAY_SEAL PASS points=N` and deletes the journal; every other
+  way out of a match deletes it too. The replay viewer loads the state at a point and plays on with no DESYNC. Unlike
+  `--session-verify`, `--replay-verify` plays through the viewer, points and all, so a sealed replay passes it;
+  `--replay-playcheck FILE` plays it the same way and also logs how many points it loaded,
+  `REPLAY_PLAYCHECK PASS mismatches=0 resyncs=N`. At startup the game deletes `replays/local_*.journal` and any
+  set folder's journal that has no `.mvc2r` of its name beside it. A journal beside its replay stays, for a seal that
+  did not finish (run `--replay-seal` on it by hand), and so does one that another running game has open (Windows
+  only). Two seals in one set at once share its `seal.log`. `--versus-rec-check` covers the seal of an unchanged
+  match (0 points, the file byte for byte as it was), a changed one (points, version 2, plays clean), both modes and
+  the startup cleanup;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
 - after a console versus fight each player answers a prompt above their gauge: REMATCH, CHARACTER SELECT or QUIT.
