@@ -25,9 +25,14 @@ void rnd_init( void )
 
 void rnd_set( Uint32 seed )
 {
-	rnd_hi = ( Uint8 )( ( seed >> 8 ) & 0xff ) ;
-	rnd_lo = ( Uint8 )( seed & 0xff ) ;
-	if( !rnd_hi && !rnd_lo ) rnd_init() ;
+	Uint32 steps ;
+
+	/* Rnd() is a bijection with 86 length-1 fixed points (0x0000..0x0055, including seed=1u used by
+	   canonical training/replay boots) and 2,086 states in short cycles. Starting from rnd_init()
+	   (0x01c3) and stepping deterministically keeps every 32-bit seed on the 43,534-state main cycle. */
+	rnd_init() ;
+	steps = ( seed ^ ( seed >> 11 ) ^ ( seed >> 22 ) ) & 0x3ffu ;
+	while( steps -- ) Rnd() ;
 }
 
 /****************************************************************/
