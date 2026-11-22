@@ -6,6 +6,8 @@ Run from tools/:  python -m unittest move_editor.test_editor_data
 from __future__ import annotations
 
 import sys
+import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -160,6 +162,209 @@ class LiveRowTests(unittest.TestCase):
         self.assertNotEqual(again.blk, after.blk)
         # and the page row did not move: a live row is a new object
         self.assertEqual(m.row.st, "4")
+
+
+# Rows whose page (built from PLXX_DAT.BIN) has no timing but whose source view has: they play a projectile animation
+# of group 27, which `frame_data.read_char_part` drops (it keeps groups 0..26 only; the character table has 0..27,
+# `ef_char_set( ew, 27, ... )` plays them). Keep this list exact: when the reader is fixed these rows agree and the
+# test below fails until the list is emptied.
+BINARY_GAP_ROWS = {
+    (0x07, "sp_barrage:LP"),
+    (0x07, "sp_barrage:HP"),
+    (0x08, "sp_blast:*"),
+    (0x08, "sp_thrust:*"),
+    (0x15, "sp_okite:*"),
+    (0x26, "sp_explosion:*"),
+    (0x30, "sp_strike:*"),
+    (0x39, "sp_berserker:LP"),
+    (0x39, "sp_berserker:HP"),
+}
+
+
+class BinaryPageTests(unittest.TestCase):
+    def test_live_row_matches_binary_page_except_the_group_27_rows(self) -> None:
+        """The page the pipeline ships is built from PLXX_DAT.BIN; a live row from the source view equals it."""
+        ref, rules = ed.ref_damage(REPO), ed.bounce_rules(REPO)
+        differ = set()
+        total = 0
+        for cid in PLAYABLE:
+            cd, cat, moves = load(cid)
+            pl = ed.pl_data_from_char(cd)
+            page = gm.build_page(REPO, cid, None, ref, rules, cat=cat)
+            binary = {r.move_id: r for r in page.rows}
+            for m in moves:
+                if m.row is None:
+                    continue
+                total += 1
+                self.assertIn(m.move_id, binary, f"{cid:02x} {m.move_id}")
+                if signature(ed.live_row(pl, m, ref, rules)) != signature(binary[m.move_id]):
+                    differ.add((cid, m.move_id))
+        self.assertGreater(total, 1700)
+        self.assertEqual(differ, BINARY_GAP_ROWS)
+
+
+def _page_rows(text: str) -> dict:
+    """{move name + input: the MOVE line's fields} of an .ml text."""
+    out = {}
+    for line in text.splitlines():
+        f = line.split("\t")
+        if f[0] == "MOVE":
+            out[(f[1], f[2], f[3])] = f
+    return out
+
+
+class TempMlTests(unittest.TestCase):
+    def test_unchanged_data_renders_the_page_on_disk(self) -> None:
+        """For data that did not change the page is byte for byte the generated one (measured values included)."""
+        for cid in (0x00, 0x05, 0x12, 0x3A):
+            with self.subTest(char=f"{cid:02x}"):
+                want = (REPO / "ports" / "port" / "dist" / "movelists" / f"char_{cid:02x}.ml").read_bytes()
+                cd, cat, _ = load(cid)
+                self.assertEqual(ed.render_temp_ml(REPO, cid, cd, cat).encode("utf-8"), want)
+
+    def test_unchanged_data_equals_disk_for_all_playable_but_the_gap_rows(self) -> None:
+        gap_chars = {c for c, _ in BINARY_GAP_ROWS}
+        for cid in PLAYABLE:
+            want = (REPO / "ports" / "port" / "dist" / "movelists" / f"char_{cid:02x}.ml").read_text(encoding="utf-8")
+            cd, cat, _ = load(cid)
+            got = ed.render_temp_ml(REPO, cid, cd, cat)
+            if cid not in gap_chars:
+                self.assertEqual(got, want, f"{cid:02x}")
+            else:
+                a, b = got.splitlines(), want.splitlines()
+                self.assertEqual(len(a), len(b))
+                changed = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+                # only the rows (and assists) that play a group 27 animation: values stay, the property list differs
+                self.assertTrue(changed and all(a[i].split("\t")[0] in ("MOVE", "ASSIST") for i in changed), f"{cid:02x}")
+                self.assertLessEqual(len(changed), 5)
+                for i in changed:  # the last field: the properties / the assist's details
+                    self.assertEqual(a[i].split("\t")[:-1], b[i].split("\t")[:-1], f"{cid:02x} line {i}")
+
+    def test_edited_row_loses_its_measurement_and_others_keep_it(self) -> None:
+        cd = c_data.load_character(REPO, 0x00)
+        cat = mc.build_catalog(REPO, 0x00)
+        moves = ed.build_editor_moves(REPO, 0x00, cd, cat)
+        before = _page_rows(ed.render_temp_ml(REPO, 0x00, cd, cat))
+        m = next(x for x in moves if x.move_id == "norm_5lp")
+        g, a, _ = m.states[0]
+        cd.sequences[cd.group_tables[cd.char_tbl[g]][a]].frames()[0].ctr += 2
+        after = _page_rows(ed.render_temp_ml(REPO, 0x00, cd, cat))
+        self.assertEqual(before.keys(), after.keys())
+        key = next(k for k in before if k[2] == "5LP")
+        self.assertEqual(before[key][9], "M")
+        self.assertEqual(after[key][9], "C")
+        self.assertEqual((before[key][4], after[key][4]), ("4", "6"))  # st
+        unchanged = [k for k in before if k != key and before[k] == after[k]]
+        self.assertGreater(len(unchanged), len(before) * 0.8)
+        self.assertTrue(any(after[k][9] == "M" for k in unchanged))
+
+    def test_write_and_restore_a_page_that_exists(self) -> None:
+        cd, cat, _ = load(0x00)
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            page = dist / "char_00.ml"
+            page.write_bytes(b"MVC2ML 1\r\nold page\r\n")
+            backup = ed.write_temp_ml(REPO, 0x00, cd, cat, dist_dir=dist)
+            self.assertEqual(backup.path, page)
+            self.assertEqual(page.read_bytes(), ed.render_temp_ml(REPO, 0x00, cd, cat).encode("utf-8"))
+            self.assertNotEqual(page.read_bytes(), backup.data)
+            ed.restore_ml(backup)
+            self.assertEqual(page.read_bytes(), b"MVC2ML 1\r\nold page\r\n")
+
+    def test_write_and_restore_a_page_that_is_missing(self) -> None:
+        cd, cat, _ = load(0x00)
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp) / "movelists"  # the folder is created too
+            backup = ed.write_temp_ml(REPO, 0x00, cd, cat, dist_dir=dist)
+            self.assertIsNone(backup.data)
+            self.assertTrue((dist / "char_00.ml").exists())
+            ed.restore_ml(backup)
+            self.assertFalse((dist / "char_00.ml").exists())
+
+    def test_default_folder_is_the_installed_game(self) -> None:
+        self.assertEqual(ed.dist_movelist_dir(REPO), (REPO / "ports" / "build-dist" / "movelists").resolve())
+
+
+_GEN_STUB = "print('stub gen')\n"
+_MEASURE_STUB = """\
+import sys
+from pathlib import Path
+root = Path(sys.argv[sys.argv.index('--repo-root') + 1])
+chars = sys.argv[sys.argv.index('--chars') + 1]
+print('batch 0: ' + chars + ' ...', flush=True)
+out = root / 'ports' / 'port' / 'dist' / 'movelists'
+out.mkdir(parents=True, exist_ok=True)
+(out / ('char_' + chars + '.ml')).write_text('MVC2ML 1\\nfresh ' + chars + '\\n', encoding='utf-8', newline='\\n')
+(root / 'tools' / 'movelist_measured.txt').write_text('MVC2MRES 1\\n', encoding='utf-8', newline='\\n')
+print('measured 3 rows for 1 characters; movelist_measured.txt now holds 3')
+%s
+sys.exit(%d)
+"""
+
+
+def _fake_repo(tmp: str, extra: str = "", code: int = 0) -> Path:
+    root = Path(tmp)
+    (root / "tools").mkdir()
+    (root / "tools" / "gen_movelists.py").write_text(_GEN_STUB, encoding="utf-8")
+    (root / "tools" / "measure_movelists.py").write_text(_MEASURE_STUB % (extra, code), encoding="utf-8")
+    (root / "tools" / "movelist_measured.txt").write_text("MVC2MRES 1\n", encoding="utf-8")
+    return root
+
+
+class MeasureAndSyncTests(unittest.TestCase):
+    """The game is not started: the scripts under tools/ of a temp folder stand in for the real ones."""
+
+    def test_streams_lines_copies_the_page_and_drops_the_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_repo(tmp)
+            self.assertEqual(ed.load_measured(root), {})
+            self.assertIn(root.resolve() / gm.MEASURED_NAME, ed._measured_cache)
+            lines: list = []
+            threads: set = set()
+            result: list = []
+
+            def work() -> None:  # a worker thread, as the editor calls it
+                def on_line(s: str) -> None:
+                    threads.add(threading.current_thread().name)
+                    lines.append(s)
+
+                result.append(ed.measure_and_sync(root, 0x00, on_line))
+
+            t = threading.Thread(target=work, name="worker")
+            t.start()
+            t.join(60)
+            ok, msg = result[0]
+            self.assertTrue(ok, msg)
+            self.assertIn("stub gen", lines)
+            self.assertIn("batch 0: 00 ...", lines)
+            self.assertLess(lines.index("stub gen"), lines.index("batch 0: 00 ..."))
+            self.assertEqual(threads, {"worker"})
+            self.assertIn("measured 3 rows", msg)
+            self.assertEqual((root / "ports" / "build-dist" / "movelists" / "char_00.ml").read_text(encoding="utf-8"), "MVC2ML 1\nfresh 00\n")
+            self.assertNotIn(root.resolve() / gm.MEASURED_NAME, ed._measured_cache)
+
+    def test_problem_lines_make_it_not_ok_but_the_page_is_still_copied(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_repo(tmp, extra="print('PROBLEM character 00: no results')", code=1)
+            ok, msg = ed.measure_and_sync(root, 0x00)
+            self.assertFalse(ok)
+            self.assertIn("character 00: no results", msg)
+            self.assertTrue((root / "ports" / "build-dist" / "movelists" / "char_00.ml").exists())
+
+    def test_a_failed_script_copies_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fake_repo(tmp, extra="print('FAIL no exe')", code=2)
+            ok, msg = ed.measure_and_sync(root, 0x00)
+            self.assertFalse(ok)
+            self.assertIn("exit code 2", msg)
+            self.assertIn("FAIL no exe", msg)
+            self.assertFalse((root / "ports" / "build-dist").exists())
+
+    def test_a_missing_script_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ok, msg = ed.measure_and_sync(Path(tmp), 0x00)
+            self.assertFalse(ok)
+            self.assertIn("is missing", msg)
 
 
 class MeasuredTests(unittest.TestCase):

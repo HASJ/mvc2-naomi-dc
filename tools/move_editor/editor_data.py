@@ -11,16 +11,25 @@ lists, and re-compute a move's frame data after each edit (`live_row`) without t
     row = live_row(pl, moves[0], ref_damage(root), bounce_rules(root))   # per edit
     measured = load_measured(root).get((0x00, moves[0].move_id))
 
+    ok, msg = measure_and_sync(root, 0x00, on_line=print)    # re-measure in game (worker thread, no Tk)
+    backup = write_temp_ml(root, 0x00, cd)                   # the game's movelist screen shows the in-memory page
+    ...
+    restore_ml(backup)                                       # put the disk page back
+
 The row builders live in `gen_movelists.py`; each row carries the recipe `gen_movelists.refill` replays, so a
 live row equals the page row for unchanged data.
 """
 
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 import sys
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 # gen_movelists.py is in tools/, next to this package; tools/ is on sys.path when run from there, not always elsewhere
 _TOOLS_DIR = Path(__file__).resolve().parent.parent
@@ -246,3 +255,180 @@ def live_row(
     if move.row is None:
         raise ValueError(f"{move.label!r} is an assist entry: it has no frame data row of its own")
     return gm.refill(move.row, pl_data, ref_damage, bounce_rules)
+
+
+# ---------------------------------------------------------------------------
+# The movelist pages in the game folder
+# ---------------------------------------------------------------------------
+
+_DIST = ("ports", "build-dist")
+
+
+def dist_movelist_dir(repo_root: Path) -> Path:
+    """Where the installed game reads its movelist pages: `ports/build-dist/movelists/`."""
+    return Path(repo_root).resolve().joinpath(*_DIST, "movelists")
+
+
+def _ml_name(char_id: int) -> str:
+    return f"char_{char_id:02x}.ml"
+
+
+def _hidden_child_kwargs() -> dict:
+    """A child process with no console window (Windows) and no focus."""
+    if os.name != "nt":
+        return {}
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = 7  # SW_SHOWMINNOACTIVE
+    return {"creationflags": subprocess.CREATE_NO_WINDOW, "startupinfo": si}
+
+
+def _run_streaming(cmd: List[str], cwd: Path, on_line: Optional[Callable[[str], None]], timeout: float) -> Tuple[int, List[str]]:
+    """Runs `cmd` hidden and hands each output line to `on_line` as it arrives; returns (exit code, all lines).
+    The exit code is -1 after `timeout` seconds (the child is killed). Safe to call from a worker thread."""
+    env = dict(os.environ)
+    env["SDL_WINDOW_ACTIVATE_WHEN_SHOWN"] = "0"  # the measure script starts the game minimized, never activated
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(cwd),
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        **_hidden_child_kwargs(),
+    )
+    timed_out = threading.Event()
+
+    def kill() -> None:
+        timed_out.set()
+        proc.kill()
+
+    timer = threading.Timer(timeout, kill)
+    timer.start()
+    lines: List[str] = []
+    try:
+        assert proc.stdout is not None
+        for raw in proc.stdout:
+            line = raw.decode("utf-8", "replace").rstrip("\r\n")
+            lines.append(line)
+            if on_line is not None:
+                on_line(line)
+        proc.wait()
+    finally:
+        timer.cancel()
+        if proc.stdout is not None:
+            proc.stdout.close()
+    return (-1 if timed_out.is_set() else proc.returncode), lines
+
+
+def measure_and_sync(
+    repo_root: Path,
+    char_id: int,
+    on_line: Optional[Callable[[str], None]] = None,
+    timeout: float = 900,
+) -> Tuple[bool, str]:
+    """Measures one character in game and puts its page in the game folder. Returns (ok, message).
+
+    Runs `tools/gen_movelists.py` (the job manifest follows the installed `PLXX_DAT.BIN`), then
+    `tools/measure_movelists.py --chars XX` (the game starts minimized without focus, the results merge into
+    `tools/movelist_measured.txt`, the pages are generated again), as hidden child processes. Each output line goes
+    to `on_line`. Then `ports/port/dist/movelists/char_XX.ml` is copied to `ports/build-dist/movelists/` and the
+    `load_measured` cache is dropped. It takes minutes: call it from a worker thread. It touches no Tk object, and
+    `on_line` runs on the calling thread."""
+    root = Path(repo_root).resolve()
+    tools = root / "tools"
+    gen, measure = tools / "gen_movelists.py", tools / "measure_movelists.py"
+    for script in (gen, measure):
+        if not script.exists():
+            return False, f"{script} is missing"
+    py = sys.executable
+    rc, lines = _run_streaming([py, "-u", str(gen), "--repo-root", str(root), "--out-root", str(root)], root, on_line, timeout)
+    if rc != 0:
+        return False, f"gen_movelists.py failed (exit code {rc}): {lines[-1] if lines else ''}".rstrip(": ")
+    rc, lines = _run_streaming([py, "-u", str(measure), "--chars", f"{char_id:02x}", "--repo-root", str(root)], root, on_line, timeout)
+    summary = next((ln for ln in reversed(lines) if ln.startswith("measured ")), "")
+    problems = [ln[len("PROBLEM "):] for ln in lines if ln.startswith("PROBLEM ")]
+    if rc not in (0, 1):  # 1: some jobs had no result; the rest was merged and the pages were generated
+        return False, f"measure_movelists.py failed (exit code {rc}): {lines[-1] if lines else ''}".rstrip(": ")
+    src = root / "ports" / "port" / "dist" / "movelists" / _ml_name(char_id)
+    if not src.exists():
+        return False, f"{src} was not generated"
+    dst_dir = dist_movelist_dir(root)
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dst_dir / src.name)
+    _measured_cache.pop(root / gm.MEASURED_NAME, None)
+    msg = f"{summary}; {src.name} copied to {dst_dir}".lstrip("; ")
+    if problems:
+        return False, msg + "; " + "; ".join(problems)
+    return True, msg
+
+
+@dataclass
+class MlBackup:
+    """What a page in the game folder held before `write_temp_ml`: `restore_ml` puts it back."""
+
+    path: Path
+    data: Optional[bytes]  # None: the file did not exist
+
+
+def render_temp_ml(
+    repo_root: Path,
+    char_id: int,
+    cd: c_data.CharSourceData,
+    catalog: Optional[mc.CharCatalog] = None,
+    bounce: Optional[Sequence] = None,
+) -> str:
+    """The text of `char_XX.ml` for the editor's in-memory character.
+
+    The page is built from `cd` (edits included). A measured result stays on a row ([M]) only when the row's computed
+    values equal those of the same character loaded fresh from `data/*.c`, what the measurement was made on (the
+    editor saves it next to `PLXX_DAT.BIN`); an edited row shows its new computed values ([C]). For unchanged data
+    this is the page on disk, byte for byte, except the properties of the 9 moves that play a group 27 animation
+    (see `BinaryPageTests` in `test_editor_data.py`): `PLXX_DAT.BIN`'s reader drops that group, this view has it."""
+    root = Path(repo_root).resolve()
+    cat = catalog if catalog is not None else mc.build_catalog(root, char_id)
+    rules = bounce if bounce is not None else bounce_rules(root)
+    ref = ref_damage(root)
+    page = gm.build_page(root, char_id, None, ref, rules, data=pl_data_from_char(cd), cat=cat)
+    base = gm.build_page(root, char_id, None, ref, rules, data=pl_data_from_char(c_data.load_character(root, char_id)), cat=cat)
+
+    def computed(row: gm.Row) -> Dict[str, str]:
+        return dict(row.computed) if row.computed else row.values()
+
+    base_vals = {r.move_id: computed(r) for r in base.rows}
+    live_vals = {r.move_id: computed(r) for r in page.rows}
+    keep = [
+        m
+        for (cid, move_id), m in load_measured(root).items()
+        if cid == char_id and move_id in live_vals and live_vals[move_id] == base_vals.get(move_id)
+    ]
+    gm.merge_measured([page], keep)
+    return gm.render_ml(page)
+
+
+def write_temp_ml(
+    repo_root: Path,
+    char_id: int,
+    cd: c_data.CharSourceData,
+    catalog: Optional[mc.CharCatalog] = None,
+    bounce: Optional[Sequence] = None,
+    dist_dir: Optional[Path] = None,
+) -> MlBackup:
+    """Writes `render_temp_ml` over `char_XX.ml` in the game folder (`dist_dir`, default `ports/build-dist/movelists`),
+    so the game's movelist screen shows the editor's data. Returns the backup for `restore_ml`."""
+    out_dir = Path(dist_dir) if dist_dir is not None else dist_movelist_dir(repo_root)
+    path = out_dir / _ml_name(char_id)
+    backup = MlBackup(path, path.read_bytes() if path.exists() else None)
+    gm.write_text(path, render_temp_ml(repo_root, char_id, cd, catalog, bounce))
+    return backup
+
+
+def restore_ml(backup: MlBackup) -> None:
+    """Puts back what `write_temp_ml` replaced: the old bytes, or no file when there was none."""
+    if backup.data is None:
+        backup.path.unlink(missing_ok=True)
+    else:
+        backup.path.parent.mkdir(parents=True, exist_ok=True)
+        backup.path.write_bytes(backup.data)
