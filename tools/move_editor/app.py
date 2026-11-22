@@ -95,6 +95,7 @@ from .constants import (
     BACK_SPD_TBL,
     compute_move_physics,
 )
+from .editor_data import CATEGORIES, EditorMove, build_editor_moves
 from .frame_data import _body_free, compute_sequence_timing, invuln_label, invuln_spans
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
 from .pl_dat import PlDatArchive, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
@@ -246,6 +247,10 @@ class MoveEditorApp:
         self.current_action: Optional[ActionEntry] = None
         self.current_seq: Optional[CharSequence] = None
         self.current_move: Optional[MoveEntry] = None
+        # The Move dropdown lists the movelist page's moves (EditorMove); current_move is the catalog move behind one
+        self.editor_moves: List[EditorMove] = []
+        self.current_editor_move: Optional[EditorMove] = None
+        self._move_dd: List[Tuple[str, object]] = []  # per dropdown row: ("none"|"head"|"move"|"other", payload)
         self.current_version_key: str = "*"
         self.current_frame_idx: int = 0
         self.current_tick_in_frame: int = 0
@@ -515,7 +520,7 @@ class MoveEditorApp:
         attach_tooltip(self.cb_action, FIELD_TOOLTIPS["action"])
 
         ttk.Label(top, text="Move:").pack(side="left")
-        self.cb_move = ttk.Combobox(top, textvariable=self.var_move, state="readonly", width=26)
+        self.cb_move = ttk.Combobox(top, textvariable=self.var_move, state="readonly", width=34)
         self.cb_move.pack(side="left", padx=(2, 4))
         self.cb_move.bind("<<ComboboxSelected>>", self._on_move_selected)
         attach_tooltip(self.cb_move, FIELD_TOOLTIPS["move"])
@@ -1263,8 +1268,10 @@ class MoveEditorApp:
         self.undo_stack.clear()
         self.redo_stack.clear()
         self.current_move = None
+        self.current_editor_move = None
         self.current_version_key = "*"
         self.no_active_hit_data = False
+        self.editor_moves = build_editor_moves(self.repo_root, char_id, self.char_data, self.char_catalog, self.bounce_rules)
 
         self.var_category.set("All Categories")
         self._refresh_move_dropdown()
@@ -1343,12 +1350,59 @@ class MoveEditorApp:
             self.cb_move.configure(values=["(None)"])
             self.var_move.set("(None)")
             return
-        vals = ["(All / None)"] + [m.dropdown_label() for m in self.char_catalog.moves]
+        # Rows: (All / None), then a non-selectable header per category with its moves, then the catalog moves the
+        # movelist page does not list (taunts, unassigned states, ...) so every catalog move stays reachable.
+        rows: List[Tuple[str, object]] = [("none", None)]
+        vals = ["(All / None)"]
+        for cat_name in CATEGORIES:
+            group = [m for m in self.editor_moves if m.category == cat_name]
+            if not group:
+                continue
+            rows.append(("head", cat_name))
+            vals.append(f"── {cat_name} ──")
+            for m in group:
+                rows.append(("move", m))
+                vals.append(self._editor_move_label(m))
+        listed = {m.catalog_key for m in self.editor_moves if m.catalog_key}
+        others = [m for m in self.char_catalog.moves if m.key not in listed]
+        if others:
+            rows.append(("head", "Other"))
+            vals.append("── Other ──")
+            for m in others:
+                rows.append(("other", m))
+                vals.append("  " + m.dropdown_label())
+        self._move_dd = rows
         self.cb_move.configure(values=vals)
-        if self.current_move and self.current_move in self.char_catalog.moves:
-            self.cb_move.current(self.char_catalog.moves.index(self.current_move) + 1)
-        else:
-            self.cb_move.current(0)
+        pick = 0
+        if self.current_editor_move is not None:
+            pick = next((i for i, (k, p) in enumerate(rows) if k == "move" and p is self.current_editor_move), 0)
+        elif self.current_move is not None:
+            pick = next((i for i, (k, p) in enumerate(rows) if k == "other" and p is self.current_move), 0)
+        self.cb_move.current(pick)
+
+    @staticmethod
+    def _editor_move_label(m: EditorMove) -> str:
+        tag = "  [UNUSED IN ENGINE]" if m.unused else ""
+        return f"  {m.label}  [{m.input}]{tag}"
+
+    def _editor_move_for_state(self, group: int, anim: int) -> Optional[EditorMove]:
+        """The move a state belongs to: the selected one when it owns the state, else the best match for the
+        selected catalog move and version, else the first one in dropdown order."""
+        pool = [m for m in self.editor_moves if any(s[0] == group and s[1] == anim for s in m.states)]
+        if not pool:
+            return None
+        key = self.current_move.key if self.current_move else ""
+        cur = self.current_editor_move
+        if cur is not None and cur in pool and cur.catalog_key == key:
+            return cur
+        for keep in (
+            lambda m: m.catalog_key == key,
+            lambda m: m.vkey == self.current_version_key,
+        ):
+            narrowed = [m for m in pool if keep(m)]
+            if narrowed:
+                pool = narrowed
+        return pool[0]
 
     def _refresh_version_dropdown(self) -> None:
         if not self.current_move or not self.current_move.versions:
@@ -1366,22 +1420,54 @@ class MoveEditorApp:
         if not self.char_catalog:
             return
         idx = self.cb_move.current()
-        if idx <= 0:
+        kind, payload = self._move_dd[idx] if 0 <= idx < len(self._move_dd) else ("none", None)
+        if kind == "head":  # a category header is a label, not a choice: put the previous selection back
+            self._refresh_move_dropdown()
+            return
+        if kind == "none":
             self.current_move = None
+            self.current_editor_move = None
             self._refresh_version_dropdown()
             self._refresh_move_timeline()
             return
-        mv = self.char_catalog.moves[idx - 1]
-        self.current_move = mv
-        self.current_version_key = mv.versions[0].key if mv.versions else "*"
+        if kind == "move":
+            self._pick_editor_move(payload)  # type: ignore[arg-type]
+            return
+        mv = payload  # a catalog move the movelist page does not list
+        self.current_editor_move = None
+        self.current_move = mv  # type: ignore[assignment]
+        self.current_version_key = mv.versions[0].key if mv.versions else "*"  # type: ignore[attr-defined]
         self._refresh_version_dropdown()
-        if mv.states:
+        if mv.states:  # type: ignore[attr-defined]
             # Prefer first non-effect state with attack frames, else first state
             v_states = mv.states_for(self.current_version_key) or mv.states
             prim = self._pick_primary_state(v_states)
             self._jump_to_state(prim.group, prim.anim, sync_hit=self.var_sync_action_hit.get())
         else:
             self._refresh_move_timeline()
+
+    def _pick_editor_move(self, em: EditorMove) -> None:
+        """Select a move of the movelist page: its catalog move and version (specials, hypers, follow-ups, assists)
+        fill the version dropdown, then the view jumps to the move's state."""
+        self.current_editor_move = em
+        mv = self.char_catalog.move_by_key(em.catalog_key) if self.char_catalog and em.catalog_key else None
+        self.current_move = mv
+        if mv is not None and mv.version(em.vkey) is not None:
+            self.current_version_key = em.vkey
+        else:
+            self.current_version_key = mv.versions[0].key if mv is not None and mv.versions else "*"
+        self._refresh_version_dropdown()
+        states = [StateInfo(g, a, effect=eff) for g, a, eff in em.states]
+        if states:
+            # The first state with an attack hitbox, else the move's primary state (a dash into a slash opens the slash)
+            prim = self._pick_primary_state(states)
+            self._jump_to_state(prim.group, prim.anim, sync_hit=self.var_sync_action_hit.get())
+            if self.current_editor_move is not em:  # the state mapped to another entry (shared states): keep the pick
+                self.current_editor_move = em
+                self._refresh_move_dropdown()
+        else:  # e.g. an air throw: nothing in the animation scripts to show
+            self._refresh_move_timeline()
+            self.set_status(f"{em.label}: no animation state of its own.")
 
     @staticmethod
     def _has_attack_hitbox(fb: FrameBox) -> bool:
@@ -1408,6 +1494,14 @@ class MoveEditorApp:
         idx = self.cb_version.current()
         if 0 <= idx < len(self.current_move.versions):
             self.current_version_key = self.current_move.versions[idx].key
+            # The version picks the matching entry of the Move dropdown (Hadouken (LP) -> Hadouken (HP))
+            cur = self.current_editor_move
+            if cur is not None:
+                same = [m for m in self.editor_moves if m.catalog_key == self.current_move.key and m.vkey == self.current_version_key]
+                same = [m for m in same if m.category == cur.category] or same
+                if same and cur not in same and cur.category in ("Specials", "Hypers", "Assists"):
+                    self.current_editor_move = same[0]
+                    self._refresh_move_dropdown()
             # If current state isn't valid for this version, switch to matching state
             if self.current_action:
                 cur_ref = (self.current_action.group, self.current_action.anim_idx)
@@ -1471,6 +1565,7 @@ class MoveEditorApp:
             else:
                 self.current_move = None
                 self.current_version_key = "*"
+            self.current_editor_move = self._editor_move_for_state(act.group, act.anim_idx)
             self._refresh_move_dropdown()
             self._refresh_version_dropdown()
 

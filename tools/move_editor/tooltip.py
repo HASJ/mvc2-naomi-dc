@@ -89,7 +89,7 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "palette": "Preview palette (Color 1-6) used when rendering character sprites on the canvas.",
     "category": "Filter the Action / State dropdown by animation group (e.g. Standing Punches, Special Moves, Projectiles).",
     "action": "Select a specific animation sequence / state ([Group:Index] Name). Use the Move dropdown to see all states that belong to the same special/hyper move.",
-    "move": "Group special moves, hypers, and their projectiles/shadow clones into a single named move (e.g. Vajra, Warp, Formation A).",
+    "move": "The moves of this character's movelist page, grouped by category (Normals, Specials, Hypers, Assists, ...). Picking one opens its animation state; a move the game never starts is tagged [UNUSED IN ENGINE]. Specials and hypers group their projectiles/shadow clones (e.g. Vajra, Warp, Formation A).",
     "version": "Select button strength (Light LP/LK vs Heavy HP/HK, or Punch vs Kick). Updates the linked Move Hit Data and highlights which states/timers belong to that version.",
     "sync_toggle": "When ON, selecting an Action/State automatically selects its matching Move Hit Data, and selecting Move Hit Data jumps to its primary Action/State.",
     "atck": "Select the HIT_DATA entry (damage, stun, knockback, guard type, meter gain, etc.) to inspect or edit.",

@@ -16,6 +16,16 @@ from move_editor import backup_git, c_data, constants, pl_dat
 from move_editor.app import MoveEditorApp, find_repo_root
 
 
+def pick_move(app: MoveEditorApp, **want: object) -> object:
+    """Select the first Move dropdown entry whose EditorMove fields equal `want` (category=, catalog_key=, vkey=, label=)."""
+    for i, (kind, em) in enumerate(app._move_dd):
+        if kind == "move" and all(getattr(em, k) == v for k, v in want.items()):
+            app.cb_move.current(i)
+            app._on_move_selected()
+            return em
+    raise AssertionError(f"no Move dropdown entry for {want}")
+
+
 class MoveEditorVerificationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -256,9 +266,7 @@ class MoveEditorVerificationTests(unittest.TestCase):
             # 1. Ame no Murakumo: LP -> 0x30, HP -> 0x32
             mura = app.char_catalog.move_by_key("sp_murakumo")  # type: ignore[union-attr]
             self.assertIsNotNone(mura)
-            idx_mura = app.char_catalog.moves.index(mura) + 1  # type: ignore[union-attr]
-            app.cb_move.current(idx_mura)
-            app._on_move_selected()
+            pick_move(app, catalog_key="sp_murakumo", vkey="LP")
             self.assertEqual(app.current_atck_no, 0x30)
             hp_idx = next(i for i, v in enumerate(mura.versions) if v.key == "HP")  # type: ignore[union-attr]
             app.cb_version.current(hp_idx)
@@ -266,9 +274,7 @@ class MoveEditorVerificationTests(unittest.TestCase):
             self.assertEqual(app.current_atck_no, 0x32)
 
             # 2. Warp: no attack hitbox -> no_active_hit_data=True
-            warp = app.char_catalog.move_by_key("sp_warp")  # type: ignore[union-attr]
-            app.cb_move.current(app.char_catalog.moves.index(warp) + 1)  # type: ignore[union-attr]
-            app._on_move_selected()
+            pick_move(app, catalog_key="sp_warp", vkey="LP")
             self.assertTrue(app.no_active_hit_data)
             self.assertIn("No Attack Hitbox", app.var_hd_summary.get())
 
@@ -344,9 +350,7 @@ class MoveEditorVerificationTests(unittest.TestCase):
             self.assertIn("HP", st_txt)
 
             # Gram (sp_gram)
-            gram = app.char_catalog.move_by_key("sp_gram")  # type: ignore[union-attr]
-            app.cb_move.current(app.char_catalog.moves.index(gram) + 1)  # type: ignore[union-attr]
-            app._on_move_selected()
+            pick_move(app, catalog_key="sp_gram", vkey="LP")
             self.assertIn("Special Move", app.var_cancel_status.get())
 
             app.var_cancel_jump.set(True)
@@ -372,10 +376,7 @@ class MoveEditorVerificationTests(unittest.TestCase):
 
             # Ame no Murakumo: 21:0 is dash (ATK flag + negative atck_box2=0x8070, no attack hitbox);
             # 21:1 is the actual slash (16F startup, 4F active, 31F recovery, 50F total).
-            mura = app.char_catalog.move_by_key("sp_murakumo")  # type: ignore[union-attr]
-            self.assertIsNotNone(mura)
-            app.cb_move.current(app.char_catalog.moves.index(mura) + 1)  # type: ignore[union-attr]
-            app._on_move_selected()
+            pick_move(app, catalog_key="sp_murakumo", vkey="LP")
             self.assertEqual((app.current_action.group, app.current_action.anim_idx), (21, 1))  # type: ignore[union-attr]
             self.assertEqual(
                 app.var_timing_summary.get(),
@@ -396,10 +397,7 @@ class MoveEditorVerificationTests(unittest.TestCase):
         try:
             app = MoveEditorApp(tk_root, self.repo)
             app.load_char(0x00, prompt_dirty=False)  # Ryu
-            sh = app.char_catalog.move_by_key("sp_shouryu")  # type: ignore[union-attr]
-            self.assertIsNotNone(sh)
-            app.cb_move.current(app.char_catalog.moves.index(sh) + 1)  # type: ignore[union-attr]
-            app._on_move_selected()
+            pick_move(app, catalog_key="sp_shouryu", vkey="LP")
             self.assertEqual((app.current_action.group, app.current_action.anim_idx), (21, 2))  # type: ignore[union-attr]
             self.assertIn("Invuln:1-13F", app.var_timing_summary.get())
             self.assertEqual(app._current_invuln_spans()[0], (1, 13))
@@ -466,6 +464,112 @@ class MoveEditorVerificationTests(unittest.TestCase):
             app.undo()
             self.assertEqual(app._current_frame().ftype, orig)  # type: ignore[union-attr]
             self.assertEqual(app.var_fr_spawn.get(), bool(orig & 0x80))
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    # ------------------------------------------------------------------
+    # Move dropdown (V3): the movelist page's moves, grouped by category
+    # ------------------------------------------------------------------
+
+    def _headers(self, app: MoveEditorApp) -> list:
+        return [p for k, p in app._move_dd if k == "head"]
+
+    def test_14_move_dropdown_groups_by_category_in_order(self) -> None:
+        """Ryu lists his moves under category headers, in CATEGORIES order; a header is not a choice."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)  # Ryu
+            heads = self._headers(app)
+            self.assertEqual(heads[:6], ["Normals", "Command Normals", "Throws", "Specials", "Hypers", "Assists"])
+            self.assertEqual(heads[6:], ["Other"])  # catalog moves the page does not list stay reachable, last
+            values = list(app.cb_move.cget("values"))
+            self.assertEqual(len(values), len(app._move_dd))
+            self.assertIn("── Normals ──", values)
+            # Every row of a category sits after its own header and before the next one
+            seen = None
+            for (kind, p) in app._move_dd:
+                if kind == "head":
+                    seen = p
+                elif kind == "move":
+                    self.assertEqual(p.category, seen)  # type: ignore[attr-defined]
+            # Picking a header puts the previous selection back and changes nothing
+            before = (app.current_action, app.current_editor_move, app.var_move.get())
+            app.cb_move.current(next(i for i, (k, _p) in enumerate(app._move_dd) if k == "head"))
+            app._on_move_selected()
+            self.assertEqual((app.current_action, app.current_editor_move, app.var_move.get()), before)
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_15_unused_move_is_tagged(self) -> None:
+        """Bone Wolverine's Fatal Claw (sp_fatal) is marked unused by the overrides: tagged, the others are not."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x39, prompt_dirty=False)  # Wolverine (Bone)
+            values = list(app.cb_move.cget("values"))
+            fatal = [v for (k, p), v in zip(app._move_dd, values) if k == "move" and p.catalog_key == "sp_fatal"]  # type: ignore[attr-defined]
+            self.assertEqual(len(fatal), 1)
+            self.assertIn("[UNUSED IN ENGINE]", fatal[0])
+            tagged = [v for v in values if "[UNUSED IN ENGINE]" in v]
+            self.assertEqual(len(tagged), sum(1 for k, p in app._move_dd if k == "move" and p.unused))  # type: ignore[attr-defined]
+            self.assertLess(len(tagged), sum(1 for k, _p in app._move_dd if k == "move"))
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_16_strider_followups_between_specials_and_hypers(self) -> None:
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x05, prompt_dirty=False)  # Strider Hiryu
+            heads = self._headers(app)
+            self.assertEqual(heads.index("Follow-ups") - 1, heads.index("Specials"))
+            self.assertEqual(heads.index("Follow-ups") + 1, heads.index("Hypers"))
+            # A follow-up opens its own state, not the whole Kabe Hari Tsuki
+            em = pick_move(app, category="Follow-ups", label="Wall Punch")
+            self.assertEqual((app.current_action.group, app.current_action.anim_idx), em.primary_state[:2])  # type: ignore[union-attr, attr-defined]
+            self.assertIs(app.current_editor_move, em)
+            self.assertEqual(app.current_move.key, "sp_kabe")  # type: ignore[union-attr]
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
+    def test_17_picking_a_move_opens_its_state_and_a_state_maps_back(self) -> None:
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)  # Ryu
+            # A normal opens its state and has no catalog move
+            em = pick_move(app, category="Normals", label="Stand LP")
+            self.assertEqual((app.current_action.group, app.current_action.anim_idx), (7, 0))  # type: ignore[union-attr]
+            self.assertIsNone(app.current_move)
+            self.assertIn("Stand LP", app.var_move.get())
+            # A special: the version dropdown keeps working, and follows the Move dropdown
+            pick_move(app, catalog_key="sp_hadou", vkey="HP")
+            self.assertEqual(app.current_version_key, "HP")
+            self.assertEqual(app.var_version.get(), next(v.label for v in app.current_move.versions if v.key == "HP"))  # type: ignore[union-attr]
+            lp = next(i for i, v in enumerate(app.current_move.versions) if v.key == "LP")  # type: ignore[union-attr]
+            app.cb_version.current(lp)
+            app._on_version_selected()
+            self.assertEqual((app.current_editor_move.catalog_key, app.current_editor_move.vkey), ("sp_hadou", "LP"))  # type: ignore[union-attr]
+            self.assertIn("Hadouken (LP)", app.var_move.get())
+            # Picking a state somewhere else maps back to its move
+            app._jump_to_state(7, 2)
+            self.assertEqual(app.current_editor_move.label, "Stand HP")  # type: ignore[union-attr]
+            app._jump_to_state(21, 3)
+            self.assertEqual(app.current_editor_move.label, "Shoryuken (HP)")  # type: ignore[union-attr]
+            # An assist entry opens the assist move's state, and stays selected there
+            asst = pick_move(app, category="Assists", input="alpha")
+            self.assertEqual((app.current_action.group, app.current_action.anim_idx), asst.primary_state[:2])  # type: ignore[union-attr, attr-defined]
+            self.assertIs(app.current_editor_move, asst)
+            self.assertEqual(app.current_move.key, asst.catalog_key)  # type: ignore[union-attr]
             app.stop_play()
         finally:
             tk_root.destroy()
