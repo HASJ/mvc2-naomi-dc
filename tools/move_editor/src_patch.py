@@ -8,7 +8,9 @@ slots share one assignment, the source has no such number) raises `SrcPatchError
 What the readers in `frame_data` find, these write back:
 
 - `set_assist` / `set_unison`: the move (`pl_sp_type`) and strength (`atck_level`) of one `pl_personal` slot in
-  `plXX_sp_assist` / `plXX_sp_unison` (`src/s_plXX.c`).
+  `plXX_sp_assist` / `plXX_sp_unison` (`src/s_plXX.c`). The same slot of the twin routines (`plXX_sp_zero`, the
+  variable counter, and `plXX_sp_gattai`, the joiner's team-hyper move) changes in the same write (`twin=True`, the
+  default) when the twin is a copy of the main routine; otherwise the writer refuses.
 - `set_entry_offset`: `change_in_ofs_tbl[char][slot]` (`src/chrdef.c`).
 - `set_assist_type`: `sel_glow_step_tbl[char][slot]` (`src/sel_light.c`).
 - `set_timer_frames`: the length of a `Timer_Gauge_Set` timer (`TimerDuration` from `extract_timer_durations`).
@@ -98,6 +100,7 @@ def _set_personal(
     macro: Optional[str],
     level: Optional[int],
     entry: Optional[int],
+    twin_routine: Optional[str] = None,
 ) -> List[Path]:
     root = Path(root)
     _check_char(char_id)
@@ -136,17 +139,74 @@ def _set_personal(
         if shared:
             raise SrcPatchError(f"{func}: slots {[key] + shared} share one `atck_level`; one slot cannot change alone")
         edits.append((span[0] + site.level_span[0], span[0] + site.level_span[1], str(int(level))))
+    if twin_routine and edits:
+        edits += _twin_edits(text, char_id, key, routine, twin_routine, site, macro, level, edits)
     return _write(path, text, _apply(text, edits))
 
 
+def _twin_edits(
+    text: str,
+    char_id: int,
+    key: int,
+    routine: str,
+    twin_routine: str,
+    site: fd.PersonalSite,
+    macro: Optional[str],
+    level: Optional[int],
+    main_edits: List[Tuple[int, int, str]],
+) -> List[Tuple[int, int, str]]:
+    """The edits that give the twin routine's slot the same change as the main routine's slot, or a
+    `SrcPatchError` when the twin is not a copy of it: it does not exist, its slot holds another move or strength,
+    or it shares an assignment with other slots where the main routine does not."""
+    func, tfunc = f"pl{char_id:02x}_sp_{routine}", f"pl{char_id:02x}_sp_{twin_routine}"
+    hint = f"; twin=False changes {routine} alone"
+    tspan = fd._c_function_span(text, tfunc)
+    if tspan is None:
+        raise SrcPatchError(f"{tfunc} does not exist{hint}")
+    tsites = fd._personal_sites(text[tspan[0] : tspan[1]], char_id)
+    tsite = tsites.get(key)
+    if tsite is None:
+        raise SrcPatchError(f"{tfunc} names no move for slot {key}, {func} does{hint}")
+    if (tsite.macro, tsite.level) != (site.macro, site.level):
+        raise SrcPatchError(
+            f"slot {key}: {func} holds ({site.macro}, {site.level}) but {tfunc} holds ({tsite.macro}, {tsite.level}){hint}"
+        )
+    out: List[Tuple[int, int, str]] = []
+    changes_macro = macro is not None and macro != site.macro
+    changes_level = level is not None and int(level) != site.level
+    if changes_macro:
+        shared = sorted(n for n, s in tsites.items() if n != key and s.macro_span == tsite.macro_span)
+        if shared:
+            raise SrcPatchError(f"{tfunc}: slots {[key] + shared} share one `pl_sp_type =`, {func} does not{hint}")
+        out.append((tspan[0] + tsite.macro_span[0], tspan[0] + tsite.macro_span[1], macro))
+    if changes_level:
+        if tsite.level_span is None:
+            raise SrcPatchError(f"{tfunc}: slot {key} has no `atck_level` number to change{hint}")
+        shared = sorted(n for n, s in tsites.items() if n != key and s.level_span == tsite.level_span)
+        if shared:
+            raise SrcPatchError(f"{tfunc}: slots {[key] + shared} share one `atck_level`, {func} does not{hint}")
+        out.append((tspan[0] + tsite.level_span[0], tspan[0] + tsite.level_span[1], str(int(level))))
+    return out
+
+
 def set_assist(
-    root: Path, char_id: int, slot: Union[str, int], macro: Optional[str] = None, level: Optional[int] = None
+    root: Path,
+    char_id: int,
+    slot: Union[str, int],
+    macro: Optional[str] = None,
+    level: Optional[int] = None,
+    twin: bool = True,
 ) -> List[Path]:
     """Sets the move (`macro`, a `plXX_sp_*` name) and the strength (`level`, `atck_level`) the partner does as
     assist `slot` (alpha, beta or gamma; or 0..2) in `plXX_sp_assist`. `None` leaves that value as it is.
-    `plXX_sp_zero` (the same slot's move as a variable counter, `pl_main.c` act_change_zero_move) is a separate
-    routine and is not touched. Returns the files written."""
-    return _set_personal(root, char_id, slot, "assist", macro, level, None)
+
+    The same slot's move as a variable counter is a second routine, `plXX_sp_zero` (`pl_main.c`
+    act_change_zero_move). With `twin=True` (the default) it gets the same change in the same write, so the
+    counter keeps pointing at the assist's move. That needs `plXX_sp_zero` to be a copy of the assist for this
+    slot: if it does not exist, holds another move or strength, or shares an assignment with other slots where
+    `plXX_sp_assist` does not, nothing is written and `SrcPatchError` is raised. (When nothing would change, the
+    twin is not looked at.) `twin=False` changes `plXX_sp_assist` alone. Returns the files written."""
+    return _set_personal(root, char_id, slot, "assist", macro, level, None, "zero" if twin else None)
 
 
 def set_unison(
@@ -156,12 +216,14 @@ def set_unison(
     macro: Optional[str] = None,
     level: Optional[int] = None,
     entry: Optional[int] = None,
+    twin: bool = True,
 ) -> List[Path]:
-    """Same as `set_assist` for the hyper the partner does in a team hyper combo (`plXX_sp_unison`).
-    `plXX_sp_gattai` (the hyper of a partner who joins a team hyper combo, `pl_main.c` act_change_gattai_move) is a
-    separate routine and is not touched. A character whose third slot picks among several
-    hypers by element (Silver Samurai) needs `entry`, the index of the one to change."""
-    return _set_personal(root, char_id, slot, "unison", macro, level, entry)
+    """Same as `set_assist` for the hyper the partner does in a team hyper combo (`plXX_sp_unison`). Its twin is
+    `plXX_sp_gattai`, the hyper of a partner who joins a team hyper combo (`pl_main.c` act_change_gattai_move):
+    with `twin=True` (the default) it gets the same change in the same write, under the same conditions as
+    `set_assist`'s. A character whose third slot picks among several hypers by element (Silver Samurai) needs
+    `entry`, the index of the one to change (the twin's entry with that index changes too)."""
+    return _set_personal(root, char_id, slot, "unison", macro, level, entry, "gattai" if twin else None)
 
 
 # ---------------------------------------------------------------------------

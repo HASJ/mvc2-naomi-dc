@@ -15,7 +15,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Iterable, List
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -39,6 +40,27 @@ def copy_repo(dest: Path, chars: Iterable[int] = (), files: Iterable[str] = ASSI
     for name in files:
         shutil.copy2(REPO / "src" / name, dest / "src")
     return dest
+
+
+def routine_sites(root: Path, char_id: int, routine: str) -> Dict[int, Tuple[str, Optional[int]]]:
+    """{entry: (macro, level)} of `plXX_sp_<routine>` as the reader sees it (empty when the routine is not there)."""
+    text = (root / "src" / f"s_pl{char_id:02x}.c").read_text(encoding="latin-1")
+    body = fd._c_function_body(text, f"pl{char_id:02x}_sp_{routine}")
+    if body is None:
+        return {}
+    return {k: (s.macro, s.level) for k, s in fd._personal_sites(body, char_id).items()}
+
+
+def rewrite_function(path: Path, func: str, edit: Callable[[str], str]) -> None:
+    """Applies `edit` to the text of one function of a (temporary) source file; the edit must change it."""
+    text = path.read_bytes().decode("latin-1")
+    span = fd._c_function_span(text, func)
+    assert span is not None, func
+    body = text[span[0] : span[1]]
+    new = edit(body)
+    assert new != body, f"the edit of {func} changed nothing"
+    path.write_bytes((text[: span[0]] + new + text[span[1] :]).encode("latin-1"))
+    fd.clear_source_caches()
 
 
 def changed_lines(old: bytes, new: bytes) -> List[int]:
@@ -71,12 +93,12 @@ class AssistWriterTests(TempRepoCase):
         before = p.read_bytes()
         det0 = fd.parse_assist_details(self.root, 0)
         self.assertEqual((det0["alpha"].macro, det0["alpha"].level), ("pl00_sp_shouryu", 1))
-        touched = sp.set_assist(self.root, 0, "alpha", "pl00_sp_hadou", 0)
+        touched = sp.set_assist(self.root, 0, "alpha", "pl00_sp_hadou", 0, twin=False)
         self.assertEqual(touched, [p])
         det = fd.parse_assist_details(self.root, 0)
         self.assertEqual((det["alpha"].macro, det["alpha"].level), ("pl00_sp_hadou", 0))
         self.assertEqual((det["beta"].macro, det["gamma"].macro), (det0["beta"].macro, det0["gamma"].macro))
-        # two numbers/names changed in two lines; plXX_sp_zero (another routine with the same text) is untouched
+        # two numbers/names changed in two lines; with twin=False plXX_sp_zero (the same text) is untouched
         self.assertEqual(len(changed_lines(before, p.read_bytes())), 2)
         after = p.read_text(encoding="latin-1")
         zero = fd._c_function_body(after, "pl00_sp_zero")
@@ -87,7 +109,7 @@ class AssistWriterTests(TempRepoCase):
         self.repo([0x00])
         p = self.src("s_pl00.c")
         before = p.read_bytes()
-        sp.set_assist(self.root, 0, 1, "pl00_sp_tatsu", 0)  # beta: pl00_sp_hadou, 1
+        sp.set_assist(self.root, 0, 1, "pl00_sp_tatsu", 0, twin=False)  # beta: pl00_sp_hadou, 1
         after = p.read_bytes()
         lines_before, lines_after = before.split(b"\n"), after.split(b"\n")
         changed = changed_lines(before, after)
@@ -113,7 +135,7 @@ class AssistWriterTests(TempRepoCase):
         p = self.src("s_pl2f.c")
         before = p.read_bytes()
         det0 = fd.parse_assist_details(self.root, 0x2F)
-        sp.set_assist(self.root, 0x2F, "beta", "pl2f_sp_rapid", 0)
+        sp.set_assist(self.root, 0x2F, "beta", "pl2f_sp_rapid", 0, twin=False)
         det = fd.parse_assist_details(self.root, 0x2F)
         self.assertEqual((det["beta"].macro, det["beta"].level), ("pl2f_sp_rapid", 0))
         self.assertEqual(det["alpha"].macro, det0["alpha"].macro)
@@ -148,7 +170,7 @@ class AssistWriterTests(TempRepoCase):
             sp.set_assist(self.root, 8, "alpha", None, 0)
         self.assertEqual(p.read_bytes(), before)
         # a slot that owns its assignment still works
-        sp.set_assist(self.root, 8, "alpha", "pl08_sp_blast")
+        sp.set_assist(self.root, 8, "alpha", "pl08_sp_blast", twin=False)
         self.assertEqual(fd.parse_assist_details(self.root, 8)["alpha"].macro, "pl08_sp_blast")
 
     def test_element_slot_needs_an_entry(self) -> None:
@@ -178,6 +200,8 @@ class AssistWriterTests(TempRepoCase):
             with self.subTest(args=args):
                 with self.assertRaisesRegex(sp.SrcPatchError, msg):
                     sp.set_assist(self.root, 0, *args)
+                with self.assertRaisesRegex(sp.SrcPatchError, msg):
+                    sp.set_unison(self.root, 0, *args, twin=False)
         with self.assertRaisesRegex(sp.SrcPatchError, "outside 0x00-0x3a"):
             sp.set_assist(self.root, 0x40, "alpha", None, 1)
         with self.assertRaisesRegex(sp.SrcPatchError, "cannot read"):
@@ -195,49 +219,245 @@ class AssistWriterTests(TempRepoCase):
         self.assertEqual(after.count(b"\n"), after.count(b"\r\n"))
         self.assertEqual(fd.parse_assist_details(self.root, 0)["alpha"].macro, "pl00_sp_hadou")
 
-    def test_every_slot_of_every_character(self) -> None:
-        """For all 59 characters: each slot either takes a new move and shows it on re-read (the other slots stay),
-        or is refused because another slot shares its assignment. The writers' site search agrees with the reader."""
-        changed = refused = 0
+
+class TwinWriterTests(TempRepoCase):
+    """`twin=True`: `plXX_sp_zero` (the counter) follows `plXX_sp_assist`, `plXX_sp_gattai` follows `plXX_sp_unison`."""
+
+    def test_assist_change_reaches_the_counter(self) -> None:
+        self.repo([0x00])
+        p = self.src("s_pl00.c")
+        before = p.read_bytes()
+        self.assertEqual(routine_sites(self.root, 0, "zero"), routine_sites(self.root, 0, "assist"))
+        with mock.patch.object(sp, "_write", wraps=sp._write) as write:
+            touched = sp.set_assist(self.root, 0, "alpha", "pl00_sp_hadou", 0)
+        self.assertEqual(touched, [p])
+        self.assertEqual(write.call_count, 1)  # both routines go out in one write
+        for routine in ("assist", "zero"):
+            sites = routine_sites(self.root, 0, routine)
+            self.assertEqual(sites[0], ("pl00_sp_hadou", 0), routine)
+            self.assertEqual((sites[1], sites[2]), (("pl00_sp_hadou", 1), ("pl00_sp_tatsu", 1)), routine)
+        self.assertEqual(len(changed_lines(before, p.read_bytes())), 4)  # macro and level, in each routine
+        fd.clear_source_caches()
+        det = fd.parse_assist_details(self.root, 0)
+        self.assertEqual((det["alpha"].macro, det["alpha"].level), ("pl00_sp_hadou", 0))
+
+    def test_unison_change_reaches_gattai(self) -> None:
+        self.repo([0x00])
+        p = self.src("s_pl00.c")
+        before = routine_sites(self.root, 0, "unison")
+        self.assertEqual(routine_sites(self.root, 0, "gattai"), before)
+        self.assertEqual(sp.set_unison(self.root, 0, "beta", "pl00_sp_shin_shouryu"), [p])
+        for routine in ("unison", "gattai"):
+            sites = routine_sites(self.root, 0, routine)
+            self.assertEqual(sites[1][0], "pl00_sp_shin_shouryu", routine)
+            self.assertEqual((sites[0], sites[2]), (before[0], before[2]), routine)
+
+    def test_element_entry_reaches_the_same_entry_of_gattai(self) -> None:
+        """Silver Samurai's third hyper: `entry` names the element's entry in both routines."""
+        self.repo([0x2F])
+        before = routine_sites(self.root, 0x2F, "gattai")
+        self.assertEqual(before, routine_sites(self.root, 0x2F, "unison"))
+        sp.set_unison(self.root, 0x2F, "gamma", "pl2f_sp_homura", entry=3)
+        for routine in ("unison", "gattai"):
+            sites = routine_sites(self.root, 0x2F, routine)
+            self.assertEqual(sites[3][0], "pl2f_sp_homura", routine)
+            self.assertEqual({k: v for k, v in sites.items() if k != 3}, {k: v for k, v in before.items() if k != 3})
+
+    def test_twin_false_leaves_the_twin_alone(self) -> None:
+        self.repo([0x00])
+        zero = routine_sites(self.root, 0, "zero")
+        gattai = routine_sites(self.root, 0, "gattai")
+        sp.set_assist(self.root, 0, "alpha", "pl00_sp_hadou", 0, twin=False)
+        sp.set_unison(self.root, 0, "alpha", "pl00_sp_tatsu", twin=False)
+        self.assertEqual(routine_sites(self.root, 0, "assist")[0], ("pl00_sp_hadou", 0))
+        self.assertEqual(routine_sites(self.root, 0, "zero"), zero)
+        self.assertEqual(routine_sites(self.root, 0, "gattai"), gattai)
+
+    def test_diverging_twin_is_refused(self) -> None:
+        """Slot 02 gamma is Sonic Wave in the assist and Super Mega Rate in the counter; 01 beta is the same move
+        with strength 0 in the assist and 1 in the counter. Any change is refused and nothing is written;
+        twin=False still changes the assist."""
+        self.repo([0x01, 0x02])
+        self.assertEqual(routine_sites(self.root, 2, "assist")[2], ("pl02_sp_sonic", 1))
+        self.assertEqual(routine_sites(self.root, 2, "zero")[2], ("pl02_sp_smr", 1))
+        self.assertEqual(routine_sites(self.root, 1, "assist")[1], ("pl01_sp_powerbomb", 0))
+        self.assertEqual(routine_sites(self.root, 1, "zero")[1], ("pl01_sp_powerbomb", 1))
+        cases = [
+            (2, "gamma", {"macro": "pl02_sp_smr"}, r"holds \(pl02_sp_smr, 1\)"),
+            (2, "gamma", {"level": 0}, r"holds \(pl02_sp_smr, 1\)"),
+            (1, "beta", {"level": 1}, r"holds \(pl01_sp_powerbomb, 1\)"),
+            (1, "beta", {"macro": "pl01_sp_lariat"}, r"holds \(pl01_sp_powerbomb, 1\)"),
+        ]
+        for cid, slot, kw, holds in cases:
+            with self.subTest(char=cid, slot=slot, **kw):
+                p = self.src(f"s_pl{cid:02x}.c")
+                before = p.read_bytes()
+                with self.assertRaisesRegex(sp.SrcPatchError, rf"pl{cid:02x}_sp_zero {holds}"):
+                    sp.set_assist(self.root, cid, slot, **kw)
+                self.assertEqual(p.read_bytes(), before)
+        sp.set_assist(self.root, 2, "gamma", "pl02_sp_smr", twin=False)
+        self.assertEqual(routine_sites(self.root, 2, "assist")[2][0], "pl02_sp_smr")
+        self.assertEqual(routine_sites(self.root, 2, "zero")[2][0], "pl02_sp_smr")
+
+    def test_noop_does_not_look_at_the_twin(self) -> None:
+        self.repo([0x02])
+        a, z = routine_sites(self.root, 2, "assist")[2], routine_sites(self.root, 2, "zero")[2]
+        self.assertNotEqual(a, z)
+        self.assertEqual(sp.set_assist(self.root, 2, "gamma", a[0], a[1]), [])
+
+    def test_missing_twin_is_refused(self) -> None:
+        self.repo([0x00])
+        p = self.src("s_pl00.c")
+        p.write_bytes(p.read_bytes().replace(b"pl00_sp_zero", b"pl00_sp_nada").replace(b"pl00_sp_gattai", b"pl00_sp_nada2"))
+        fd.clear_source_caches()
+        before = p.read_bytes()
+        with self.assertRaisesRegex(sp.SrcPatchError, "pl00_sp_zero does not exist"):
+            sp.set_assist(self.root, 0, "alpha", "pl00_sp_hadou")
+        with self.assertRaisesRegex(sp.SrcPatchError, "pl00_sp_gattai does not exist"):
+            sp.set_unison(self.root, 0, "alpha", "pl00_sp_tatsu")
+        self.assertEqual(p.read_bytes(), before)
+        sp.set_assist(self.root, 0, "alpha", "pl00_sp_hadou", twin=False)
+        sp.set_unison(self.root, 0, "alpha", "pl00_sp_tatsu", twin=False)
+        self.assertEqual(routine_sites(self.root, 0, "assist")[0][0], "pl00_sp_hadou")
+        self.assertEqual(routine_sites(self.root, 0, "unison")[0][0], "pl00_sp_tatsu")
+
+    def test_twin_sharing_where_the_main_routine_does_not(self) -> None:
+        """Ryu with a counter whose slots 1 and 2 are one `case 1: case 2:` group (and the assist's beta and gamma
+        hold the same move): the assist's slot owns its assignment, the counter's does not."""
+        self.repo([0x00])
+        p = self.src("s_pl00.c")
+        rewrite_function(p, "pl00_sp_assist", lambda b: b.replace("pl00_sp_tatsu", "pl00_sp_hadou"))
+        rewrite_function(
+            p,
+            "pl00_sp_zero",
+            lambda b: b.replace(
+                "\tcase 1:\n\t\tpl_w->pl_sp_type = pl00_sp_hadou ;\n\t\tpl_w->atck_level = 1 ;\n\t\tbreak ;\n"
+                "\tcase 2:\n\t\tpl_w->pl_sp_type = pl00_sp_tatsu ;\n\t\tpl_w->atck_level = 1 ;\n\t\tbreak ;\n",
+                "\tcase 1:\n\tcase 2:\n\t\tpl_w->pl_sp_type = pl00_sp_hadou ;\n\t\tpl_w->atck_level = 1 ;\n\t\tbreak ;\n",
+            ),
+        )
+        self.assertEqual(routine_sites(self.root, 0, "assist"), routine_sites(self.root, 0, "zero"))
+        before = p.read_bytes()
+        with self.assertRaisesRegex(sp.SrcPatchError, r"pl00_sp_zero: slots \[1, 2\] share one `pl_sp_type =`"):
+            sp.set_assist(self.root, 0, "beta", "pl00_sp_tatsu")
+        with self.assertRaisesRegex(sp.SrcPatchError, r"pl00_sp_zero: slots \[1, 2\] share one `atck_level`"):
+            sp.set_assist(self.root, 0, "beta", None, 0)
+        self.assertEqual(p.read_bytes(), before)
+        sp.set_assist(self.root, 0, "beta", "pl00_sp_tatsu", 0, twin=False)
+        self.assertEqual(routine_sites(self.root, 0, "assist")[1], ("pl00_sp_tatsu", 0))
+
+    def test_crlf_and_spacing_survive_in_both_routines(self) -> None:
+        self.repo([0x00])
+        p = self.src("s_pl00.c")
+        p.write_bytes(p.read_bytes().replace(b"\n", b"\r\n"))
+        before = p.read_bytes()
+        sp.set_assist(self.root, 0, "gamma", "pl00_sp_hadou", 0)
+        after = p.read_bytes()
+        self.assertEqual(after.count(b"\r\n"), before.count(b"\r\n"))
+        self.assertEqual(after.count(b"\n"), after.count(b"\r\n"))
+        self.assertEqual(len(changed_lines(before, after)), 4)
+        for routine in ("assist", "zero"):
+            self.assertEqual(routine_sites(self.root, 0, routine)[2], ("pl00_sp_hadou", 0), routine)
+
+    def _sweep(
+        self,
+        main: str,
+        twin: str,
+        call: Callable[..., List[Path]],
+        key: str,
+        newvalue: Callable[[int, Tuple[str, Optional[int]], List[str]], Optional[object]],
+    ) -> Dict[str, int]:
+        """Changes `key` (macro or level) of every entry of `plXX_sp_<main>` of every character with twin=True and
+        checks the outcome against what the reader says about the two routines: it works only when the twin holds the
+        same (macro, level) and shares nothing the main routine does not; a success shows in both routines and
+        changes nothing else; every refusal leaves the file as it was."""
+        count = {"changed": 0, "main shared": 0, "twin shared": 0, "diverges": 0}
         for cid in CHARS:
             self.repo([cid])
-            det0 = fd.parse_assist_details(self.root, cid)
-            if not det0:
+            fm, ft = f"pl{cid:02x}_sp_{main}", f"pl{cid:02x}_sp_{twin}"
+            msites = routine_sites(self.root, cid, main)
+            if not msites:
                 continue
+            tsites = routine_sites(self.root, cid, twin)
+            self.assertEqual(set(msites), set(tsites), f"{cid:02x}: {main} and {twin} have different entries")
+            header = (self.root / "include" / f"pl{cid:02x}_def.h").read_text(encoding="latin-1").splitlines()
             macros = [
-                m
-                for m in (
-                    line.split()[1]
-                    for line in (self.root / "include" / f"pl{cid:02x}_def.h").read_text(encoding="latin-1").splitlines()
-                    if line.lstrip().startswith("#define") and len(line.split()) > 1
-                )
-                if m.startswith(f"pl{cid:02x}_sp_")
+                ln.split()[1]
+                for ln in header
+                if ln.lstrip().startswith("#define") and len(ln.split()) > 1 and ln.split()[1].startswith(f"pl{cid:02x}_sp_")
             ]
-            for slot, info in det0.items():
-                new = next((m for m in macros if m != info.macro), None)
-                self.assertIsNotNone(new, f"{cid:02x} has no second move to try")
-                with self.subTest(char=f"{cid:02x}", slot=slot):
+            for k, cur in sorted(msites.items()):
+                new = newvalue(cid, cur, macros)
+                if new is None:
+                    continue  # e.g. a level on a slot without one
+                with self.subTest(char=f"{cid:02x}", entry=k, change=key):
                     p = self.src(f"s_pl{cid:02x}.c")
                     before = p.read_bytes()
+                    args = {key: new}
                     try:
-                        sp.set_assist(self.root, cid, slot, new)
+                        files = call(cid, k, **args)
                     except sp.SrcPatchError as exc:
-                        self.assertIn("share one", str(exc))
-                        self.assertEqual(p.read_bytes(), before)
-                        refused += 1
+                        msg = str(exc)
+                        self.assertEqual(p.read_bytes(), before, msg)
+                        if "share one" in msg and msg.startswith(fm + ":"):
+                            count["main shared"] += 1
+                        elif "share one" in msg and msg.startswith(ft + ":"):
+                            count["twin shared"] += 1
+                            self.assertEqual(cur, tsites[k])
+                        elif msg.startswith("slot ") and ft in msg and "holds" in msg:
+                            count["diverges"] += 1
+                            self.assertNotEqual(cur, tsites[k])
+                        elif "no `atck_level` number" in msg:
+                            self.assertIsNone(cur[1])
+                        else:
+                            self.fail(f"{cid:02x} entry {k}: unexpected refusal: {msg}")
                         continue
-                    changed += 1
-                    det = fd.parse_assist_details(self.root, cid)
-                    self.assertEqual(det[slot].macro, new)
-                    for other in det0:
-                        if other != slot:
-                            self.assertEqual(det[other].macro, det0[other].macro)
-                            self.assertEqual(det[other].level, det0[other].level)
-                    self.assertEqual(det[slot].level, info.level)
+                    count["changed"] += 1
+                    self.assertEqual(files, [p])
+                    self.assertEqual(cur, tsites[k], "a twin that differed must have been refused")
+                    for routine in (main, twin):
+                        now = routine_sites(self.root, cid, routine)
+                        old = msites if routine == main else tsites
+                        expect = dict(old)
+                        expect[k] = (new, cur[1]) if key == "macro" else (cur[0], new)
+                        self.assertEqual(now, expect, f"{cid:02x} {routine} after changing entry {k}")
                     p.write_bytes(before)
                     fd.clear_source_caches()
-        self.assertGreater(changed, 150)
-        self.assertGreater(refused, 0)
+        return count
+
+    @staticmethod
+    def _other_macro(cid: int, cur: Tuple[str, Optional[int]], macros: List[str]) -> Optional[str]:
+        return next((m for m in macros if m != cur[0]), None)
+
+    @staticmethod
+    def _other_level(cid: int, cur: Tuple[str, Optional[int]], macros: List[str]) -> Optional[int]:
+        return None if cur[1] is None else (cur[1] + 1) % 5
+
+    def test_sweep_assist_against_zero(self) -> None:
+        """All 59 characters, every assist entry: a new move, then a new strength."""
+        def call(cid, k, **kw):
+            return sp.set_assist(self.root, cid, min(k, 2), **kw)
+
+        macro = self._sweep("assist", "zero", call, "macro", self._other_macro)
+        level = self._sweep("assist", "zero", call, "level", self._other_level)
+        self.assertGreater(macro["changed"], 100)
+        self.assertGreater(level["changed"], 100)
+        self.assertGreater(macro["diverges"], 15)  # the counter often differs from the assist
+        self.assertGreater(level["diverges"], 10)
+        self.assertGreater(macro["main shared"], 0)
+
+    def test_sweep_unison_against_gattai(self) -> None:
+        """All 59 characters, every unison entry: the partner's team hyper and the joiner's hyper never differ in the
+        source, so nothing is refused for that."""
+        def call(cid, k, **kw):
+            return sp.set_unison(self.root, cid, min(k, 2), entry=k, **kw)
+
+        macro = self._sweep("unison", "gattai", call, "macro", self._other_macro)
+        level = self._sweep("unison", "gattai", call, "level", self._other_level)
+        for name, c in (("macro", macro), ("level", level)):
+            self.assertEqual(c["diverges"], 0, name)
+            self.assertEqual(c["twin shared"], 0, name)
+            self.assertGreater(c["changed"], 0, name)
 
 
 class TableWriterTests(TempRepoCase):
