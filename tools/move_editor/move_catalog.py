@@ -17,6 +17,7 @@ best-effort: whatever cannot be evaluated is skipped, never guessed.
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -959,6 +960,41 @@ def load_overrides(char_id: int) -> dict:
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def dump_overrides(data: dict) -> str:
+    """The text of an overrides file: 2-space-indented JSON, keys in the order given, no ASCII escaping, one
+    trailing newline. This is the layout of the `move_overrides/char_XX.json` files."""
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def save_overrides(char_id: int, data: dict) -> List[Path]:
+    """Writes `data` as `move_overrides/char_XX.json` and returns the files it wrote.
+
+    A file that already holds exactly `data` is left alone (nothing is written, `[]` is returned), so loading and
+    saving an unchanged file keeps its bytes, hand-made layout included (`char_00.json`). Otherwise the file is
+    written in the `dump_overrides` layout, replaced in one step (a crash cannot leave half a file). Empty `data`
+    with no file on disk writes nothing."""
+    if not isinstance(data, dict):
+        raise TypeError("overrides must be a dict")
+    path = override_path(char_id)
+    text = dump_overrides(data)  # raises before anything is touched when `data` is not JSON
+    if path.exists():
+        try:
+            if json.loads(path.read_text(encoding="utf-8")) == data:
+                return []
+        except (OSError, ValueError):
+            pass  # unreadable or broken: write it again
+    elif not data:
+        return []
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_bytes(text.encode("utf-8"))
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return [path]
 
 
 def _ref(v) -> Tuple[int, int]:

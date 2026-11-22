@@ -826,7 +826,8 @@ _PERSONAL_EVENT_RE = re.compile(
 )
 
 
-def _c_function_body(src: str, name: str) -> Optional[str]:
+def _c_function_span(src: str, name: str) -> Optional[Tuple[int, int]]:
+    """(start, end) of a `void name(...)` function's body in `src`: just after its `{`, just after its `}`."""
     m = re.search(r"\bvoid\s*%s\s*\([^)]*\)\s*\{" % re.escape(name), src)
     if not m:
         return None
@@ -834,7 +835,12 @@ def _c_function_body(src: str, name: str) -> Optional[str]:
     while depth and i < len(src):
         depth += {"{": 1, "}": -1}.get(src[i], 0)
         i += 1
-    return src[m.end() : i]
+    return m.end(), i
+
+
+def _c_function_body(src: str, name: str) -> Optional[str]:
+    span = _c_function_span(src, name)
+    return src[span[0] : span[1]] if span else None
 
 
 def _brace_text(text: str, start: int) -> str:
@@ -848,25 +854,50 @@ def _brace_text(text: str, start: int) -> str:
     return text[start + 1 : i - 1]
 
 
-def _personal_moves(body: str, char_id: int) -> Dict[int, Tuple[str, Optional[int]]]:
-    """pl_personal -> (move macro, atck_level) from a `sp_assist` / `sp_unison` routine.
+@dataclass
+class PersonalSite:
+    """Where a `sp_assist` / `sp_unison` routine names the move and strength of one `pl_personal` slot.
+
+    The spans are (start, end) offsets of the macro name and of the strength digits in the text the routine
+    was parsed from. Slots that share one assignment (`case 1: case 2:`, or a single `atck_level` after the
+    switch) have the same span."""
+
+    macro: str
+    macro_span: Tuple[int, int]
+    level: Optional[int] = None
+    level_span: Optional[Tuple[int, int]] = None
+
+
+def _personal_sites(body: str, char_id: int) -> Dict[int, PersonalSite]:
+    """pl_personal -> PersonalSite from a `sp_assist` / `sp_unison` routine (the text of `_c_function_body`).
 
     Two layouts exist: `switch( pl_w->pl_personal )` (cases may fall through, `atck_level` may follow the
     switch) and a static table indexed by `pl_personal` (`{ move, level }` pairs, or bare moves).
     """
     pre = r"pl%02x_sp_\w+" % char_id
-    out: Dict[int, Tuple[str, Optional[int]]] = {}
     tm = re.search(r"static\s+Uint8\s+\w+\s*\[[^\]]*\](?:\s*\[\s*\d+\s*\])?\s*=\s*\{", body)
     if tm:
+        base = tm.end()
         inner = _brace_text(body, tm.end() - 1)
-        pairs = re.findall(r"\{\s*(%s)\s*,\s*(\d+)\s*\}" % pre, inner)
+        pairs = list(re.finditer(r"\{\s*(%s)\s*,\s*(\d+)\s*\}" % pre, inner))
         if pairs:
-            return {i: (m, int(lv)) for i, (m, lv) in enumerate(pairs)}
-        macros = re.findall(r"\b(%s)\b" % pre, inner)
-        return {i: (m, None) for i, m in enumerate(macros)}
+            return {
+                i: PersonalSite(
+                    m.group(1),
+                    (base + m.start(1), base + m.end(1)),
+                    int(m.group(2)),
+                    (base + m.start(2), base + m.end(2)),
+                )
+                for i, m in enumerate(pairs)
+            }
+        macros = list(re.finditer(r"\b(%s)\b" % pre, inner))
+        return {i: PersonalSite(m.group(1), (base + m.start(1), base + m.end(1))) for i, m in enumerate(macros)}
+    # slot -> [macro, macro span, level, level span]
+    out: Dict[int, list] = {}
     pending: List[int] = []
     closed = True
     glob_level: Optional[int] = None
+    glob_span: Optional[Tuple[int, int]] = None
     for m in _PERSONAL_EVENT_RE.finditer(body):
         if m.group(1) is not None:
             if closed:
@@ -874,22 +905,46 @@ def _personal_moves(body: str, char_id: int) -> Dict[int, Tuple[str, Optional[in
             pending.append(int(m.group(1)))
         elif m.group(2) is not None:
             for n in pending:
-                out[n] = (m.group(2), out.get(n, ("", None))[1])
+                cur = out.setdefault(n, ["", (0, 0), None, None])
+                cur[0], cur[1] = m.group(2), m.span(2)
         elif m.group(3) is not None:
             if closed or not pending:
-                glob_level = int(m.group(3))
+                glob_level, glob_span = int(m.group(3)), m.span(3)
             else:
                 for n in pending:
-                    out[n] = (out.get(n, ("", None))[0], int(m.group(3)))
+                    cur = out.setdefault(n, ["", (0, 0), None, None])
+                    cur[2], cur[3] = int(m.group(3)), m.span(3)
         elif m.group(4):
             closed = True
     if out:
-        return {n: (mac, lv if lv is not None else glob_level) for n, (mac, lv) in out.items() if mac}
+        return {
+            n: PersonalSite(
+                mac,
+                mspan,
+                lv if lv is not None else glob_level,
+                lspan if lv is not None else glob_span,
+            )
+            for n, (mac, mspan, lv, lspan) in out.items()
+            if mac
+        }
     mm = re.search(r"pl_sp_type\s*=\s*(%s)" % pre, body)
     if mm:  # one move for every slot (no switch)
         lv = re.search(r"atck_level\s*=\s*(\d+)", body)
-        return {i: (mm.group(1), int(lv.group(1)) if lv else None) for i in range(3)}
+        return {
+            i: PersonalSite(
+                mm.group(1),
+                mm.span(1),
+                int(lv.group(1)) if lv else None,
+                lv.span(1) if lv else None,
+            )
+            for i in range(3)
+        }
     return {}
+
+
+def _personal_moves(body: str, char_id: int) -> Dict[int, Tuple[str, Optional[int]]]:
+    """pl_personal -> (move macro, atck_level) from a `sp_assist` / `sp_unison` routine."""
+    return {n: (s.macro, s.level) for n, s in _personal_sites(body, char_id).items()}
 
 
 _SEL_TYPE_CACHE: Dict[str, object] = {}
@@ -907,6 +962,13 @@ def _assist_types(repo_root: Path) -> Tuple[List[int], List[str]]:
         names = re.findall(r'"([^"]+)"', _brace_text(label, m.end() - 1)) if m else []
         _SEL_TYPE_CACHE[key] = (steps, [re.sub(r"\s+Type$", "", n) for n in names])
     return _SEL_TYPE_CACHE[key]  # type: ignore[return-value]
+
+
+def clear_source_caches() -> None:
+    """Forget what was read from `src/` (the select-screen tables, the command normals): call it after the source
+    files change, so the next read sees them."""
+    _SEL_TYPE_CACHE.clear()
+    _NML_CACHE.clear()
 
 
 def _assist_offsets(repo_root: Path) -> List[int]:
@@ -994,6 +1056,16 @@ class TimerDuration:
     field: str
     frames: int
     frames_max: Optional[int] = None  # set when the buff has several lengths (Rogue's stolen powers)
+    # where the number `frames` is written in `file` (src/<file>): its line (1-based) and column (0-based) and its
+    # width in characters. value_line is 0 when there is no single number to write (`frames_max` is set).
+    value_line: int = 0
+    value_col: int = 0
+    value_len: int = 0
+
+    @property
+    def patchable(self) -> bool:
+        """True when `src_patch.set_timer_frames` can change the duration (one number holds it)."""
+        return self.value_line > 0
 
     @property
     def label(self) -> str:
@@ -1076,25 +1148,31 @@ def extract_timer_durations(repo_root: Path, char_id: int) -> Dict[str, TimerDur
         field_name = fm.group(1)
         before = body[: call.start()]
         lo = hi = None
+        vline = vcol = vlen = 0
         if field_name == "tm":
             vals = [_timer_number(v) for v in re.findall(r"TM_POWER_\d+\s*\]\s*=\s*(0x[0-9a-fA-F]+|\d+)\s*;", body)]
             vals = [v for v in vals if v]
             if vals:
                 lo, hi = min(vals), max(vals)
         else:
-            cands: List[Tuple[int, int]] = []
+            cands: List[Tuple[int, int, int, int]] = []  # (where the statement starts, frames, number span)
             for m in re.finditer(r"\b%s\s*\]?\s*=\s*(0x[0-9a-fA-F]+|\d+)\s*;" % re.escape(field_name), before):
-                cands.append((m.start(), _timer_number(m.group(1))))
+                cands.append((m.start(), _timer_number(m.group(1)), m.start(1), m.end(1)))
             for m in re.finditer(r"\b(?:atck_plus_set|def_plus_set)\s*\(\s*[^,]+,\s*(\d+)\s*,", before):
-                cands.append((m.start(), int(m.group(1))))
+                cands.append((m.start(), int(m.group(1)), m.start(1), m.end(1)))
             cands = [c for c in cands if c[1]]
             if cands:
-                lo = max(cands)[1]
+                best = max(cands)
+                lo = best[1]
+                at = span[0] + best[2]  # offset of the number in `src`
+                vline = src.count("\n", 0, at) + 1
+                vcol = at - (src.rfind("\n", 0, at) + 1)
+                vlen = best[3] - best[2]
         if lo is None:
             continue
         line = src.count("\n", 0, span[0] + call.start()) + 1
         for macro in macros:
-            out[macro] = TimerDuration(func, fname, line, field_name, lo, hi)
+            out[macro] = TimerDuration(func, fname, line, field_name, lo, hi, vline, vcol, vlen)
     return out
 
 
