@@ -16,6 +16,8 @@ int tr_turbo_bypass_host = 0 ;
 #define TR_DEG_ANG( n ) ( ( Sint32 )( ( n ) * 65536.0f / 360.0f + 0.5f ) & 0xffff )
 
 extern void training_restart_host( void ) ;
+extern void rnd_set( Uint32 seed ) ;
+extern void nlRandomSeed( int seed ) ;
 extern Uint32 stream_started_count( void ) ;
 extern Sint32 stream_is_playing( void ) ;
 extern void scr_eye_x_set( int no, int spd ) ;
@@ -161,6 +163,11 @@ int training_host_frame( void )
 		tr_last_dmg[0] = tr_last_dmg[1] = 0 ;
 		tr_last_chip[0] = tr_last_chip[1] = 0 ;
 		tr_combo_sealed[0] = tr_combo_sealed[1] = 1 ;
+		if( tr_turbo_bypass_host ){	/* the headless measurement: every pass starts from the same random state, so a move's result does not depend on the passes before it */
+			rnd_set( 1u ) ;
+			nlRandomSeed( 1 ) ;
+			Sys->game_timer0 = 0 ;
+		}
 		training_restart_host() ;
 		return 1 ;
 	}
