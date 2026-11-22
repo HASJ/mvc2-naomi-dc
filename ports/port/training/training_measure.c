@@ -588,6 +588,11 @@ static int tm_p2_neutral(void) {
            g_di.fighters[g_p2_wn].down_timer == 0;
 }
 
+/* Idle frames before the input. The training reset pins Sys->game_timer0 to 0, and the game's processing order (pl_team.c)
+   follows its parity, so a move whose first hit lands only at marginal range connects or whiffs by the parity of the frame
+   it is pressed on. One idle frame flips it. */
+static int g_lead_ticks;
+
 static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     int hyper = strcmp(job->sec, "HYPER") == 0;
     int charge_in_setup = tm_setup_has(job->setup, "charge_back:") || tm_setup_has(job->setup, "charge_down:");
@@ -605,6 +610,9 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     }
     fm_init(&g_fm);
     memset(&g_tr, 0, sizeof g_tr);
+    for (f = 0; f < g_lead_ticks; f++) {
+        tm_tick(0u);
+    }
     tm_run_input(job->input, hyper, charge_in_setup);
 
     for (f = 0; f < limit && g_have_snap; f++) {
@@ -690,6 +698,17 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
 
     if (!tm_setup_has(job->setup, "air:") && !tm_setup_has(job->setup, "air_fwd:")) {
         tm_run_pass(job, guard, 0, out);
+        if (guard != TDUMMY_GUARD_OFF && out->started && !out->p2_block && !out->p2_stun) {
+            /* the move came out and touched nothing: at marginal range the contact depends on the timer parity of the
+               press (see g_lead_ticks), so press one frame later and keep that pass if it is blocked */
+            TM_PASS again;
+            g_lead_ticks = 1;
+            tm_run_pass(job, guard, 0, &again);
+            g_lead_ticks = 0;
+            if (again.p2_block) {
+                *out = again;
+            }
+        }
         return;
     }
     for (i = 0; i < sizeof delays / sizeof delays[0]; i++) {
