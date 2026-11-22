@@ -25,8 +25,8 @@ MOVE	SPEC	Tornado Claw (LP)	623+LP	7	11	-	Launch	-	C
 MOVE	SPEC	Tornado Claw (HP)	623+HP	7	11	-	Launch	-	C	
 MOVE	SPEC	Berserker Barrage (LP)	236+LP	-	-	-	-	-	-	
 MOVE	SPEC	Berserker Barrage (HP)	236+HP	-	-	-	-	-	-	
-MOVE	SPEC	Berserker Slash (LP)	214+LP	1	3	5	Launch	+10	C	
-MOVE	SPEC	Berserker Slash (HP)	214+HP	1	3	5	Launch	+10	C	
+MOVE	SPEC	Berserker Slash (LP)	214+LP	20	2	20	Launch	-4	C	
+MOVE	SPEC	Berserker Slash (HP)	214+HP	20	2	20	Launch	-4	C	
 MOVE	HYPER	Weapon X	623+PP	41	12	-	-	-	C	
 MOVE	HYPER	Berserker Barrage X	236+PP	22	4	52	-32	-38	C	
 MOVE	HYPER	Fatal Claw	623+KK	2	-	43	KD	-26	C	Projectile

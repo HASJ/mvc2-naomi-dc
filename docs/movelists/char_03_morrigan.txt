@@ -38,7 +38,7 @@ Command Normals
 ---------------
   Move                            | Input | St | Act | Rec | Hit | Blk | Src | Properties
   --------------------------------+-------+----+-----+-----+-----+-----+-----+----------------------
-  Stand HK with the stick forward | 6+HK  | 1  | 13  | -   | -   | -   | [C] |
+  Stand HK with the stick forward | 6+HK  | -  | -   | -   | -   | -   | [-] |
   Crouch HP with the stick back   | 1+HP  | 7  | 4   | 22  | -2  | -8  | [C] |
   Jump HK with the stick down     | j.2HK | 13 | 13  | -   | -   | -   | [C] | Overhead,Air Finisher
 
@@ -57,16 +57,14 @@ Hypers
 ------
   Move              | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
   ------------------+--------+----+-----+-----+-----+------+-----+-----------
-  Darkness Illusion | 236+KK | 1  | 29  | -   | -   | -    | [C] |
+  Darkness Illusion | 236+KK | 32 | 8   | -   | -   | -    | [C] |
   Finishing Shower  | 236+PP | 33 | -   | 143 | KD  | -126 | [C] | Projectile
-  Silhouette Blade  | 623+PP | 1  | 48  | -   | KD  | -    | [C] |
+  Silhouette Blade  | 623+PP | -  | -   | -   | -   | -    | [-] | Soft KD
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Stand HK with the stick forward: recovery continues in a later state, so it is not listed
   * Jump HK with the stick down: recovery continues in a later state, so it is not listed
   * Darkness Illusion: recovery continues in a later state, so it is not listed
-  * Silhouette Blade: recovery continues in a later state, so it is not listed
   * Shell Kick: recovery continues in a later state, so it is not listed

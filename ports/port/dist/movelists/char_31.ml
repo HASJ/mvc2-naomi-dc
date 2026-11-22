@@ -25,14 +25,12 @@ MOVE	CMD	Air medium punch with down	j.2MP	7	7	6	-	-	C	Overhead
 MOVE	CMD	Air heavy punch with down	j.2HP	11	3	24	-	-	C	Overhead,AirFin
 MOVE	CMD	Air medium kick with up	j.8MK	7	3	17	-	-	C	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
-MOVE	SPEC	Dancing Sword: the swords come out	63214+P	1	46	-	-	-	C	
-MOVE	SPEC	Tsurugi Tobashi	236+any	1	29	19	-37	-30	C	
+MOVE	SPEC	Dancing Sword: the swords come out	63214+P	1	-	45	-35	-28	C	Projectile
+MOVE	SPEC	Tsurugi Tobashi	236+any	-	-	-	-	-	-	
 MOVE	SPEC	Teleport Dance	214+K	-	-	62	-	-	C	
 MOVE	SPEC	Six-hand Grapple	623+P	-	-	78	-	-	C	
-MOVE	HYPER	Metamorphose	214+PP	1	12	10	Launch	-4	C	
+MOVE	HYPER	Metamorphose	214+PP	11	2	10	Launch	+6	C	
 MOVE	HYPER	Power Dance	236+KK	-	-	36	-	-	C	
-MOVE	HYPER	Hyper Metamorphose: the gamma type's team hyper…	236+PP	1	137	-	-	-	C	
-MOVE	HYPER	Stampede Sword	236+PP	1	167	-	-	-	C	
-NOTE	Dancing Sword: the swords come out: recovery continues in a later state, so it is not listed
+MOVE	HYPER	Hyper Metamorphose: the gamma type's team hyper…	236+PP	22	116	-	-	-	C	
+MOVE	HYPER	Stampede Sword	236+PP	1	-	166	-143	-149	C	Projectile
 NOTE	Hyper Metamorphose: the gamma type's team hyper…: recovery continues in a later state, so it is not listed
-NOTE	Stampede Sword: recovery continues in a later state, so it is not listed

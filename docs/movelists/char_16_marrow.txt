@@ -53,10 +53,10 @@ Specials
 
 Hypers
 ------
-  Move          | Input  | St  | Act | Rec | Hit    | Blk | Src | Properties
-  --------------+--------+-----+-----+-----+--------+-----+-----+-----------
-  Stinger Bones | 236+PP | 106 | -   | 3   | +20    | +14 | [C] | Projectile
-  Bone Burst    | 214+PP | 45  | 8   | -   | Launch | -   | [C] |
+  Move          | Input  | St  | Act | Rec | Hit | Blk | Src | Properties
+  --------------+--------+-----+-----+-----+-----+-----+-----+-----------
+  Stinger Bones | 236+PP | 106 | -   | 3   | +20 | +14 | [C] | Projectile
+  Bone Burst    | 214+PP | -   | -   | -   | -   | -   | [-] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
@@ -65,4 +65,3 @@ Notes
   * Ricochet Slash (LK): recovery continues in a later state, so it is not listed
   * Ricochet Slash (HK): recovery continues in a later state, so it is not listed
   * Ride and Slash: recovery continues in a later state, so it is not listed
-  * Bone Burst: recovery continues in a later state, so it is not listed

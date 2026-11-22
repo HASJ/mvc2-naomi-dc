@@ -21,17 +21,17 @@ MOVE	NORM	Jump HP	j.HP	10	4	17	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	9	5	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	8	7	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	6	18	-	-	C	Overhead,AirFin
-MOVE	CMD	Jumping HK with the stick down	j.2HK	1	14	18	-	-	C	Overhead,AirFin
-MOVE	CMD	Jumping HK with the stick up	j.8HK	1	26	11	-	-	C	Overhead,AirFin
+MOVE	CMD	Jumping HK with the stick down	j.2HK	10	5	18	-	-	C	Overhead,AirFin
+MOVE	CMD	Jumping HK with the stick up	j.8HK	11	16	11	-	-	C	Overhead,AirFin
 MOVE	SPEC	Shield Slash (LP)	236+LP	20	5	32	-13	-19	C	
 MOVE	SPEC	Shield Slash (HP)	236+HP	-	-	-	-	-	-	
 MOVE	SPEC	Stars & Stripes (LP)	623+LP	3	16	15	Launch	-13	C	
 MOVE	SPEC	Stars & Stripes (HP)	623+HP	3	24	16	Launch	-22	C	
 MOVE	SPEC	Roll	63214+P	-	-	31	-	-	C	
-MOVE	SPEC	Charging Star (LK)	236+LK	1	25(19)	32	Launch	-30	C	
-MOVE	SPEC	Charging Star (HK)	236+HK	1	39(31)	36	Launch	-46	C	
+MOVE	SPEC	Charging Star (LK)	236+LK	10	16	32	Launch	-30	C	
+MOVE	SPEC	Charging Star (HK)	236+HK	12	28	36	Launch	-46	C	
 MOVE	HYPER	Hyper Stars & Stripes	623+PP	13	64(38)	14	-12	-18	C	
 MOVE	HYPER	Final Justice	236+PP	29	16	-	KD	-	C	
-MOVE	HYPER	Hyper Charging Star	236+KK	1	20	-	Launch	-	C	
+MOVE	HYPER	Hyper Charging Star	236+KK	25	6	-	Launch	-	C	
 NOTE	Final Justice: recovery continues in a later state, so it is not listed
 NOTE	Hyper Charging Star: recovery continues in a later state, so it is not listed

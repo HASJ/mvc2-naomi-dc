@@ -29,8 +29,8 @@ MOVE	SPEC	Hadouken (LP)	214+LP	1	-	-	Launch	-	C	Projectile
 MOVE	SPEC	Hadouken (HP)	214+HP	1	-	-	Launch	-	C	Projectile
 MOVE	SPEC	Hadouken in the air (LP)	214+LP	1	-	21	Launch	-4	C	Projectile
 MOVE	SPEC	Hadouken in the air (HP)	214+HP	1	-	25	-15	-8	C	Projectile
-MOVE	SPEC	Shunpukyaku in the air (LK)	214+LK	1	22(19)	3	+15	+9	C	
-MOVE	SPEC	Shunpukyaku in the air (HK)	214+HK	1	27(24)	-	-	-	C	
+MOVE	SPEC	Shunpukyaku in the air (LK)	214+LK	8	15(6)	3	+18	+12	C	
+MOVE	SPEC	Shunpukyaku in the air (HK)	214+HK	10	15(6)	3	+18	+12	C	
 MOVE	SPEC	Shououken in the air (LP)	236+LP	-	-	-	-	-	C	
 MOVE	SPEC	Shououken in the air (HP)	236+HP	-	-	-	-	-	C	
 MOVE	SPEC	Ashura Senkuu forward (LP)	623+LP	-	-	46	-	-	C	
@@ -38,16 +38,13 @@ MOVE	SPEC	Ashura Senkuu forward (HP)	623+HP	-	-	46	-	-	C
 MOVE	SPEC	Ashura Senkuu forward (LK)	623+LK	-	-	46	-	-	C	
 MOVE	SPEC	Ashura Senkuu forward (HK)	623+HK	-	-	46	-	-	C	
 MOVE	HYPER	Midare Zakura	236+PP	27	24	-	DM6	-	C	
-MOVE	HYPER	Shinkuu Hadouken	214+PP	1	29	-	Launch	-	C	
-MOVE	HYPER	Shinkuu Hadouken, dark form	236+PP	1	18	-	KD	-	C	
-MOVE	HYPER	Haru Ichiban	214+KK	1	22(16)	-	Launch	-	C	
+MOVE	HYPER	Shinkuu Hadouken	214+PP	-	-	-	-	-	-	
+MOVE	HYPER	Shinkuu Hadouken, dark form	236+PP	1	-	53	KD	-36	C	Projectile
+MOVE	HYPER	Haru Ichiban	214+KK	17	6(4)	-	Launch	-	C	
 MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	104	-	-	C	
 MOVE	HYPER	The change to and from the dark form	421+LK	-	-	36	-	-	C	
 NOTE	Shunpukyaku (LK): recovery continues in a later state, so it is not listed
 NOTE	Hadouken (LP): recovery continues in a later state, so it is not listed
 NOTE	Hadouken (HP): recovery continues in a later state, so it is not listed
 NOTE	Midare Zakura: recovery continues in a later state, so it is not listed
-NOTE	Shinkuu Hadouken: recovery continues in a later state, so it is not listed
-NOTE	Shinkuu Hadouken, dark form: recovery continues in a later state, so it is not listed
-NOTE	Shunpukyaku in the air (HK): recovery continues in a later state, so it is not listed
 NOTE	Haru Ichiban: recovery continues in a later state, so it is not listed

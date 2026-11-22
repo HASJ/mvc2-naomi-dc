@@ -36,9 +36,6 @@ MOVE	SPEC	Somersault Kick (LK)	[2]8+LK	7	5(4)	42	Launch	-18	M
 MOVE	SPEC	Somersault Kick (HK)	[2]8+HK	7	7(6)	56	Launch	-45	M	
 MOVE	SPEC	Somersault Kick in the air (LK)	air 28+LK	9	5(4)	11	Launch	-	M	
 MOVE	SPEC	Somersault Kick in the air (HK)	air 28+HK	7	7(6)	19	Launch	-	M	
-MOVE	HYPER	Somersault Strike	214+KK	1	85(59)	49	KD	-61	M	
-MOVE	HYPER	Sonic Hurricane	236+PP	1	13	148	KD	-18	M	
-MOVE	HYPER	Crossfire Assault	air 236+KK	1	57	0	DM5	-	M	
-NOTE	Somersault Strike: recovery continues in a later state, so it is not listed
-NOTE	Sonic Hurricane: recovery continues in a later state, so it is not listed
-NOTE	Crossfire Assault: recovery continues in a later state, so it is not listed
+MOVE	HYPER	Somersault Strike	214+KK	9	77(55)	49	KD	-61	M	
+MOVE	HYPER	Sonic Hurricane	236+PP	11	1	150	KD	-18	M	Projectile
+MOVE	HYPER	Crossfire Assault	air 236+KK	24	10	24	DM5	-	M	

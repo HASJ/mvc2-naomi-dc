@@ -47,24 +47,22 @@ Specials
 --------
   Move                               | Input   | St | Act | Rec | Hit | Blk | Src | Properties
   -----------------------------------+---------+----+-----+-----+-----+-----+-----+-----------
-  Dancing Sword: the swords come out | 63214+P | 1  | 46  | -   | -   | -   | [C] |
-  Tsurugi Tobashi                    | 236+any | 1  | 29  | 19  | -37 | -30 | [C] |
+  Dancing Sword: the swords come out | 63214+P | 1  | -   | 45  | -35 | -28 | [C] | Projectile
+  Tsurugi Tobashi                    | 236+any | -  | -   | -   | -   | -   | [-] |
   Teleport Dance                     | 214+K   | -  | -   | 62  | -   | -   | [C] |
   Six-hand Grapple                   | 623+P   | -  | -   | 78  | -   | -   | [C] |
 
 Hypers
 ------
-  Move                                             | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  -------------------------------------------------+--------+----+-----+-----+--------+-----+-----+-----------
-  Metamorphose                                     | 214+PP | 1  | 12  | 10  | Launch | -4  | [C] |
-  Power Dance                                      | 236+KK | -  | -   | 36  | -      | -   | [C] |
-  Hyper Metamorphose: the gamma type's team hyper… | 236+PP | 1  | 137 | -   | -      | -   | [C] |
-  Stampede Sword                                   | 236+PP | 1  | 167 | -   | -      | -   | [C] |
+  Move                                             | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
+  -------------------------------------------------+--------+----+-----+-----+--------+------+-----+-----------
+  Metamorphose                                     | 214+PP | 11 | 2   | 10  | Launch | +6   | [C] |
+  Power Dance                                      | 236+KK | -  | -   | 36  | -      | -    | [C] |
+  Hyper Metamorphose: the gamma type's team hyper… | 236+PP | 22 | 116 | -   | -      | -    | [C] |
+  Stampede Sword                                   | 236+PP | 1  | -   | 166 | -143   | -149 | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Dancing Sword: the swords come out: recovery continues in a later state, so it is not listed
   * Hyper Metamorphose: the gamma type's team hyper…: recovery continues in a later state, so it is not listed
-  * Stampede Sword: recovery continues in a later state, so it is not listed

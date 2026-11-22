@@ -44,9 +44,9 @@ Specials
 
 Hypers
 ------
-  Move                       | Input      | St | Act | Rec | Hit | Blk  | Src | Properties
-  ---------------------------+------------+----+-----+-----+-----+------+-----+-----------
-  Omega Destroyer            | 214+PP     | 1  | 6   | 155 | KD  | -143 | [C] |
-  Omega Destroyer in the air | air 214+PP | 1  | 19  | 12  | DM6 | -    | [C] |
+  Move                       | Input      | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------------+------------+----+-----+-----+-----+-----+-----+-----------
+  Omega Destroyer            | 214+PP     | -  | -   | -   | -   | -   | [-] | Soft KD
+  Omega Destroyer in the air | air 214+PP | 16 | 4   | 12  | DM6 | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -13,8 +13,8 @@ MOVE	NORM	Crouch LP	2LP	5	2	14	-5	-5	C
 MOVE	NORM	Crouch MP	2MP	7	4	24	-17	-17	C	
 MOVE	NORM	Crouch HP	2HP	11	3	28	KD	-13	C	Low
 MOVE	NORM	Crouch LK	2LK	4	2	15	-6	-6	C	Low
-MOVE	NORM	Crouch MK	2MK	1	10(6)	18	Launch	-8	C	Low
-MOVE	NORM	Crouch HK	2HK	1	12(6)	32	Launch	-16	C	Launcher
+MOVE	NORM	Crouch MK	2MK	7	4	18	Launch	-8	C	Low
+MOVE	NORM	Crouch HK	2HK	11	2	32	Launch	-16	C	Launcher
 MOVE	NORM	Jump LP	j.LP	5	6	14	-	-	C	Overhead
 MOVE	NORM	Jump MP	j.MP	7	2	17	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	11	6	17	-	-	C	Overhead,AirFin
@@ -27,16 +27,13 @@ MOVE	SPEC	Shienbu	236+P	1	-	121	-98	-104	C	Projectile
 MOVE	SPEC	Fuusetsu Zan	P mash	3	36(20)	2	+14	+14	C	
 MOVE	SPEC	Seiten Rengeki (LP)	623+LP	8	24(20)	20	Launch	-10	C	
 MOVE	SPEC	Seiten Rengeki (HP)	623+HP	8	24	20	Launch	-26	C	
-MOVE	SPEC	Hofuku Zenshin (LK)	41236+LK	1	30	-	-	-	C	
-MOVE	SPEC	Hofuku Zenshin (HK)	41236+HK	1	30	-	-	-	C	
-MOVE	SPEC	Kingin no Hisago	63214+P	1	40	-	Launch	-	C	
-MOVE	SPEC	Wall Walk	214+K	1	26	-	Launch	-	C	Overhead
+MOVE	SPEC	Hofuku Zenshin (LK)	41236+LK	-	-	-	-	-	-	
+MOVE	SPEC	Hofuku Zenshin (HK)	41236+HK	-	-	-	-	-	-	
+MOVE	SPEC	Kingin no Hisago	63214+P	17	24	-	Launch	-	C	
+MOVE	SPEC	Wall Walk	214+K	55	2	-	Launch	-	C	Overhead
 MOVE	HYPER	Tenchi Tsuukan	236+PP	1	-	111	KD	-94	C	Projectile
-MOVE	HYPER	Pow	236+KK	145	74	-	KD	-	C	
+MOVE	HYPER	Pow	236+KK	1	-	233	KD	-216	C	Projectile
 MOVE	HYPER	En'Ou	214+PP	47	8	-	KD	-	C	
-NOTE	Hofuku Zenshin (LK): recovery continues in a later state, so it is not listed
-NOTE	Hofuku Zenshin (HK): recovery continues in a later state, so it is not listed
 NOTE	Kingin no Hisago: recovery continues in a later state, so it is not listed
-NOTE	Pow: recovery continues in a later state, so it is not listed
 NOTE	En'Ou: recovery continues in a later state, so it is not listed
 NOTE	Wall Walk: recovery continues in a later state, so it is not listed

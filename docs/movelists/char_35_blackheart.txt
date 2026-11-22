@@ -38,23 +38,16 @@ Specials
 --------
   Move              | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   ------------------+----------+----+-----+-----+-----+-----+-----+-----------
-  Dark Thunder (LP) | 41236+LP | 1  | 54  | -   | -   | -   | [C] |
-  Dark Thunder (HP) | 41236+HP | 1  | 54  | -   | -   | -   | [C] |
-  Inferno           | 63214+P  | 1  | 90  | -   | -   | -   | [C] |
+  Dark Thunder (LP) | 41236+LP | 1  | -   | 77  | -67 | -67 | [C] | Projectile
+  Dark Thunder (HP) | 41236+HP | 1  | -   | 77  | -67 | -67 | [C] | Projectile
+  Inferno           | 63214+P  | -  | -   | -   | -   | -   | [-] |
 
 Hypers
 ------
-  Move              | Input  | St  | Act | Rec | Hit  | Blk  | Src | Properties
-  ------------------+--------+-----+-----+-----+------+------+-----+-----------
-  Heart of Darkness | 236+PP | 1   | -   | 130 | -120 | -120 | [C] | Projectile
-  Armageddon        | 236+KK | 119 | 8   | -   | -    | -    | [C] |
-  Judgement Day     | 214+PP | 1   | -   | 71  | KD   | -54  | [C] | Projectile
+  Move              | Input  | St | Act | Rec | Hit  | Blk  | Src | Properties
+  ------------------+--------+----+-----+-----+------+------+-----+-----------
+  Heart of Darkness | 236+PP | 1  | -   | 130 | -120 | -120 | [C] | Projectile
+  Armageddon        | 236+KK | -  | -   | -   | -    | -    | [-] |
+  Judgement Day     | 214+PP | 1  | -   | 71  | KD   | -54  | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Armageddon: recovery continues in a later state, so it is not listed
-  * Dark Thunder (LP): recovery continues in a later state, so it is not listed
-  * Dark Thunder (HP): recovery continues in a later state, so it is not listed
-  * Inferno: recovery continues in a later state, so it is not listed

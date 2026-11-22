@@ -13,26 +13,26 @@ Assists
 
 Normals
 -------
-  Move      | Input | St | Act   | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+-------+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 1  | 5     | 7   | -1     | -1  | [C] |
-  Stand MP  | 5MP   | 1  | 5     | 15  | -2     | -6  | [C] |
-  Stand HP  | 5HP   | 1  | 8     | 18  | -2     | -8  | [C] |
-  Stand LK  | 5LK   | 1  | 5     | 11  | -5     | -5  | [C] |
-  Stand MK  | 5MK   | 1  | 10    | 15  | -7     | -11 | [C] |
-  Stand HK  | 5HK   | 1  | 14(8) | 15  | +4     | -2  | [C] |
-  Crouch LP | 2LP   | 1  | 5     | 8   | -2     | -2  | [C] |
-  Crouch MP | 2MP   | 1  | 5     | 15  | -2     | -6  | [C] |
-  Crouch HP | 2HP   | 1  | 6     | 18  | Launch | -6  | [C] | Launcher
-  Crouch LK | 2LK   | 1  | 5     | 8   | -2     | -2  | [C] | Low
-  Crouch MK | 2MK   | 1  | 8     | 15  | -5     | -9  | [C] | Low
-  Crouch HK | 2HK   | 1  | 18    | 18  | KD     | -18 | [C] | Low
-  Jump LP   | j.LP  | 1  | 15    | 14  | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 1  | 13    | 14  | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 1  | 14    | 24  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 1  | 15    | 14  | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 1  | 13    | 14  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 1  | 22    | 15  | -      | -   | [C] | Overhead,Air Finisher
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 4  | 2   | 7   | +2     | +2  | [C] |
+  Stand MP  | 5MP   | 4  | 2   | 15  | +1     | -3  | [C] |
+  Stand HP  | 5HP   | 7  | 2   | 18  | +4     | -2  | [C] |
+  Stand LK  | 5LK   | 4  | 2   | 11  | -2     | -2  | [C] |
+  Stand MK  | 5MK   | 6  | 5   | 15  | -2     | -6  | [C] |
+  Stand HK  | 5HK   | 10 | 5   | 15  | +4     | -2  | [C] |
+  Crouch LP | 2LP   | 4  | 2   | 8   | +1     | +1  | [C] |
+  Crouch MP | 2MP   | 4  | 2   | 15  | +1     | -3  | [C] |
+  Crouch HP | 2HP   | 5  | 2   | 18  | Launch | -2  | [C] | Launcher
+  Crouch LK | 2LK   | 4  | 2   | 8   | +1     | +1  | [C] | Low
+  Crouch MK | 2MK   | 7  | 2   | 15  | +1     | -3  | [C] | Low
+  Crouch HK | 2HK   | 10 | 9   | 18  | KD     | -9  | [C] | Low
+  Jump LP   | j.LP  | 6  | 10  | 14  | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 6  | 8   | 14  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 11 | 4   | 24  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 6  | 10  | 14  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 6  | 8   | 14  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 14 | 9   | 15  | -      | -   | [C] | Overhead,Air Finisher
 
 Command Normals
 ---------------
@@ -44,35 +44,28 @@ Specials
 --------
   Move                  | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------------------+---------+----+-----+-----+--------+-----+-----+-----------
-  Cerberus Escape       | 236+LK  | 1  | 12  | -   | Launch | -   | [C] |
-  Crow Escape           | 236+HK  | 1  | 12  | -   | -      | -   | [C] |
-  Zombie Escape (LK)    | 214+LK  | 1  | 44  | -   | -      | -   | [C] |
-  Zombie Escape (HK)    | 214+HK  | 1  | 44  | -   | Launch | -   | [C] |
-  Return Fire           | 63214+P | 1  | 60  | -   | -      | -   | [C] |
+  Cerberus Escape       | 236+LK  | -  | -   | -   | -      | -   | [-] |
+  Crow Escape           | 236+HK  | -  | -   | -   | -      | -   | [-] |
+  Zombie Escape (LK)    | 214+LK  | 1  | -   | 43  | -20    | -26 | [C] | Projectile
+  Zombie Escape (HK)    | 214+HK  | 1  | -   | 43  | Launch | -26 | [C] | Projectile
+  Return Fire           | 63214+P | 67 | 3   | 17  | +4     | -2  | [C] |
   Charging Stars (LP)   | 236+LP  | 9  | 4   | -   | Launch | -   | [C] |
   Charging Stars (HP)   | 236+HP  | 17 | 4   | -   | Launch | -   | [C] |
-  Grenade Launcher (LP) | 623+LP  | 1  | 43  | 7   | KD     | -32 | [C] |
-  Grenade Launcher (HP) | 623+HP  | 1  | 43  | 7   | KD     | -32 | [C] |
+  Grenade Launcher (LP) | 623+LP  | -  | -   | -   | -      | -   | [-] | Soft KD
+  Grenade Launcher (HP) | 623+HP  | -  | -   | -   | -      | -   | [-] | Soft KD
 
 Hypers
 ------
-  Move                 | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  ---------------------+--------+----+-----+-----+--------+-----+-----+-----------
-  Hyper Charging Stars | 236+PP | 18 | 4   | -   | Launch | -   | [C] |
-  Tyrant Escape        | 214+KK | 1  | 32  | -   | KD     | -   | [C] |
-  Rocket Launcher      | 236+KK | 1  | 56  | -   | Launch | -   | [C] |
+  Move                 | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
+  ---------------------+--------+----+-----+-----+--------+------+-----+-----------
+  Hyper Charging Stars | 236+PP | 18 | 4   | -   | Launch | -    | [C] |
+  Tyrant Escape        | 214+KK | 21 | -   | 316 | KD     | -299 | [C] | Projectile
+  Rocket Launcher      | 236+KK | 9  | 4   | 44  | Launch | -30  | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Cerberus Escape: recovery continues in a later state, so it is not listed
-  * Crow Escape: recovery continues in a later state, so it is not listed
-  * Zombie Escape (LK): recovery continues in a later state, so it is not listed
-  * Zombie Escape (HK): recovery continues in a later state, so it is not listed
-  * Return Fire: recovery continues in a later state, so it is not listed
   * Charging Stars (LP): recovery continues in a later state, so it is not listed
   * Charging Stars (HP): recovery continues in a later state, so it is not listed
   * Hyper Charging Stars: recovery continues in a later state, so it is not listed
-  * Tyrant Escape: recovery continues in a later state, so it is not listed
-  * Rocket Launcher: recovery continues in a later state, so it is not listed

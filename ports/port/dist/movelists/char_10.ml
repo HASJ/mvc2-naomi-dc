@@ -26,6 +26,6 @@ MOVE	SPEC	Bonne Strike	236+K	8	36	-	-	-	C
 MOVE	SPEC	Beacon Bomb (LP)	236+LP	1	-	77	-54	-60	C	Projectile
 MOVE	SPEC	Beacon Bomb (HP)	236+HP	1	-	77	-54	-60	C	Projectile
 MOVE	SPEC	Kobun Launch	623+P	1	-	55	-38	-38	C	Projectile
-MOVE	HYPER	King Kobun	214+PP	1	172	12	Launch	-166	C	
-MOVE	HYPER	Lunch Rush	236+PP	1	28(8)	96	HKD	-82	C	
+MOVE	HYPER	King Kobun	214+PP	-	-	-	-	-	-	
+MOVE	HYPER	Lunch Rush	236+PP	25	4	96	HKD	-82	C	
 NOTE	Bonne Strike: recovery continues in a later state, so it is not listed

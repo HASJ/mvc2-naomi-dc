@@ -13,48 +13,41 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 1  | 10  | 4   | -3     | -3  | [C] |
-  Stand MP  | 5MP   | 1  | 10  | 4   | +4     | +0  | [C] |
-  Stand HP  | 5HP   | 1  | 12  | 36  | Launch | -30 | [C] | Launcher
-  Stand LK  | 5LK   | 1  | 10  | 4   | -3     | -3  | [C] |
-  Stand MK  | 5MK   | 1  | 10  | 4   | +4     | +0  | [C] |
-  Stand HK  | 5HK   | 1  | 12  | 36  | Launch | -30 | [C] | Launcher
-  Crouch LP | 2LP   | 1  | 12  | 21  | -22    | -22 | [C] |
-  Crouch MP | 2MP   | 1  | 12  | 21  | -15    | -19 | [C] |
-  Crouch HP | 2HP   | 1  | 16  | 32  | KD     | -30 | [C] | Low
-  Crouch LK | 2LK   | 1  | 12  | 21  | -22    | -22 | [C] | Low
-  Crouch MK | 2MK   | 1  | 12  | 21  | -15    | -19 | [C] | Low
-  Crouch HK | 2HK   | 1  | 16  | 32  | KD     | -30 | [C] | Low
-  Jump LP   | j.LP  | 1  | 10  | 12  | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 1  | 9   | 20  | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 1  | 12  | 40  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 1  | 6   | 24  | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 1  | 10  | 28  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 1  | 12  | 40  | -      | -   | [C] | Overhead,Air Finisher
+  Stand LP  | 5LP   | 7  | 4   | 4   | +3     | +3  | [C] |
+  Stand MP  | 5MP   | 7  | 4   | 4   | +10    | +6  | [C] |
+  Stand HP  | 5HP   | 9  | 4   | 36  | Launch | -22 | [C] | Launcher
+  Stand LK  | 5LK   | 7  | 4   | 4   | +3     | +3  | [C] |
+  Stand MK  | 5MK   | 7  | 4   | 4   | +10    | +6  | [C] |
+  Stand HK  | 5HK   | 9  | 4   | 36  | Launch | -22 | [C] | Launcher
+  Crouch LP | 2LP   | 7  | 6   | 21  | -16    | -16 | [C] |
+  Crouch MP | 2MP   | 7  | 6   | 21  | -9     | -13 | [C] |
+  Crouch HP | 2HP   | 13 | 4   | 32  | KD     | -18 | [C] | Low
+  Crouch LK | 2LK   | 7  | 6   | 21  | -16    | -16 | [C] | Low
+  Crouch MK | 2MK   | 7  | 6   | 21  | -9     | -13 | [C] | Low
+  Crouch HK | 2HK   | 13 | 4   | 32  | KD     | -18 | [C] | Low
+  Jump LP   | j.LP  | 5  | 6   | 12  | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 6  | 4   | 20  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 9  | 4   | 40  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 3  | 4   | 24  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 3  | 8   | 28  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 9  | 4   | 40  | -      | -   | [C] | Overhead,Air Finisher
 
 Specials
 --------
   Move                | Input  | St | Act | Rec | Hit  | Blk | Src | Properties
   --------------------+--------+----+-----+-----+------+-----+-----+-----------
-  Kobun Fire (LP)     | 236+LP | 1  | 85  | -   | KD   | -   | [C] |
-  Kobun Fire (HP)     | 236+HP | 1  | 85  | -   | KD   | -   | [C] |
-  Engo Kougeki, punch | 214+P  | 1  | 12  | -   | Wall | -   | [C] |
-  Paper Planes        | 236    | 1  | 63  | -   | -    | -   | [C] |
+  Kobun Fire (LP)     | 236+LP | -  | -   | -   | -    | -   | [-] | Soft KD
+  Kobun Fire (HP)     | 236+HP | -  | -   | -   | -    | -   | [-] | Soft KD
+  Engo Kougeki, punch | 214+P  | 1  | -   | 11  | Wall | +6  | [C] | Projectile
+  Paper Planes        | 236    | 1  | -   | 62  | -52  | -45 | [C] | Projectile
   Bull Mover (LK)     | 236+LK | -  | -   | 50  | -    | -   | [C] |
   Bull Mover (HK)     | 236+HK | -  | -   | 50  | -    | -   | [C] |
 
 Hypers
 ------
-  Move       | Input  | St | Act    | Rec | Hit  | Blk | Src | Properties
-  -----------+--------+----+--------+-----+------+-----+-----+-----------
-  Lunch Rush | 236+PP | 31 | 6      | 12  | KD   | +0  | [C] |
-  King Kobun | 236+KK | 1  | 66(61) | 1   | Wall | +2  | [C] |
+  Move       | Input  | St | Act | Rec | Hit  | Blk | Src | Properties
+  -----------+--------+----+-----+-----+------+-----+-----+-----------
+  Lunch Rush | 236+PP | 31 | 6   | 12  | KD   | +0  | [C] |
+  King Kobun | 236+KK | 52 | 15  | 1   | Wall | +2  | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Kobun Fire (LP): recovery continues in a later state, so it is not listed
-  * Kobun Fire (HP): recovery continues in a later state, so it is not listed
-  * Engo Kougeki, punch: recovery continues in a later state, so it is not listed
-  * Paper Planes: recovery continues in a later state, so it is not listed

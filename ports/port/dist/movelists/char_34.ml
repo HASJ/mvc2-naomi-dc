@@ -21,14 +21,11 @@ MOVE	NORM	Jump HP	j.HP	12	4	34	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	5	21	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	9	4	28	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	11	5	23	-	-	C	Overhead,AirFin
-MOVE	SPEC	Rocket Punch (LP)	236+LP	38	35	-	-	-	C	
-MOVE	SPEC	Rocket Punch (HP)	236+HP	38	35	-	-	-	C	
+MOVE	SPEC	Rocket Punch (LP)	236+LP	-	-	-	-	-	-	
+MOVE	SPEC	Rocket Punch (HP)	236+HP	-	-	-	-	-	-	
 MOVE	SPEC	Sentinel Force	236+K	1	-	9	+14	+8	C	Projectile
 MOVE	SPEC	Flight	214+KK	-	-	14	-	-	C	
 MOVE	HYPER	Plasma Storm	236+PP	14	-	38	Launch	-21	C	Projectile
-MOVE	HYPER	Hyper Sentinel Force	236+KK	27	4	-	KD	-	C	
-MOVE	HYPER	Hard Drive	air 236+PP	1	8	-	Launch	-	C	
-NOTE	Rocket Punch (LP): recovery continues in a later state, so it is not listed
-NOTE	Rocket Punch (HP): recovery continues in a later state, so it is not listed
-NOTE	Hyper Sentinel Force: recovery continues in a later state, so it is not listed
+MOVE	HYPER	Hyper Sentinel Force	236+KK	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Hard Drive	air 236+PP	10	8	-	Launch	-	C	
 NOTE	Hard Drive: recovery continues in a later state, so it is not listed

@@ -27,7 +27,7 @@ MOVE	SPEC	Power Drain (HK)	214+HK	-	-	20	-	-	C
 MOVE	SPEC	Screw Piledriver, Zangief's power	360+P	-	-	38	-	-	C	
 MOVE	SPEC	Rising Repeating Punches (LP)	623+LP	-	-	51	-	-	C	
 MOVE	SPEC	Rising Repeating Punches (HP)	623+HP	-	-	60	-	-	C	
-MOVE	SPEC	Dive Punch	623+K	1	6	-	Wall	-	C	AirFin
+MOVE	SPEC	Dive Punch	623+K	15	12	-	Wall	-	C	AirFin
 MOVE	HYPER	Goodnight Sugah	236+PP	22	6	-	-	-	C	Low
 MOVE	HYPER	Shun Goku Satsu, Akuma's power	LP, LP, 6, LK, HP	-	-	79	-	-	C	
 NOTE	Goodnight Sugah: recovery continues in a later state, so it is not listed

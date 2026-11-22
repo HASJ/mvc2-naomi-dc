@@ -21,8 +21,8 @@ MOVE	NORM	Jump HP	j.HP	14	2	14	-	-	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	7	7	8	+11	+10	M	Overhead
 MOVE	NORM	Jump MK	j.MK	5	2	11	+8	-2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	3	14	+16	+11	M	Overhead,AirFin
-MOVE	CMD	Stand LP with the stick back	4+LP	1	73(30)	0	KD	-37	M	
-MOVE	CMD	Jump LP with the stick down	j.2LP	15	54(33)	0	KD	-32	M	
+MOVE	CMD	Stand LP with the stick back	4+LP	23	2	49	KD	-37	M	
+MOVE	CMD	Jump LP with the stick down	j.2LP	15	9	45	KD	-32	M	
 MOVE	CMD	Jump MP with the stick up	j.8MP	5	2	10	-22	-23	M	Overhead
 MOVE	CMD	Jump HP with the stick forward	j.6HP	12	4	14	-	-	M	Overhead,AirFin
 MOVE	CMD	Jump HP with the stick down	j.2HP	10	20	0	+18	+13	M	Overhead,AirFin
@@ -32,25 +32,14 @@ MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	CMD	Crouching Throw	3+HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Banishing Flat (LP)	623+LP	15	1	35	-5	-6	M	Projectile
 MOVE	SPEC	Banishing Flat (HP)	623+HP	15	1	35	-5	-6	M	Projectile
-MOVE	SPEC	Spinning Pile Driver	360+P	3	4	40	KD	-	M	
-MOVE	SPEC	Flying Powerbomb (LK)	41236+LK	9	33	38	KD	-	M	
-MOVE	SPEC	Flying Powerbomb (HK)	41236+HK	9	155	-	KD	-	M	
-MOVE	SPEC	Aerial Russian Slam (LK)	623+LK	1	28	0	KD	-	M	
-MOVE	SPEC	Aerial Russian Slam (HK)	623+HK	1	44	0	KD	-	M	
-MOVE	SPEC	Vodka Fire	236+P	5	2	10	+0	-1	M	
-MOVE	HYPER	Final Atomic Buster	360+PP	14	27	34	KD	-	M	
-MOVE	HYPER	Ultra Final Atomic Buster	360+KK	12	4	40	KD	-	M	
+MOVE	SPEC	Spinning Pile Driver	360+P	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Flying Powerbomb (LK)	41236+LK	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Flying Powerbomb (HK)	41236+HK	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Aerial Russian Slam (LK)	623+LK	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Aerial Russian Slam (HK)	623+HK	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Vodka Fire	236+P	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Final Atomic Buster	360+PP	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Ultra Final Atomic Buster	360+KK	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Iron Body: Mecha Zangief and back	421+LK	-	-	88	-	-	M	
-MOVE	HYPER	Siberian Blizzard	360+KK	12	4	40	KD	-	M	
-NOTE	Stand LP with the stick back: recovery continues in a later state, so it is not listed
-NOTE	Jump LP with the stick down: recovery continues in a later state, so it is not listed
-NOTE	Jump HP with the stick down: recovery continues in a later state, so it is not listed
-NOTE	Jump LK with the stick down: recovery continues in a later state, so it is not listed
-NOTE	Spinning Pile Driver: recovery continues in a later state, so it is not listed
-NOTE	Flying Powerbomb (LK): recovery continues in a later state, so it is not listed
-NOTE	Flying Powerbomb (HK): recovery continues in a later state, so it is not listed
-NOTE	Final Atomic Buster: recovery continues in a later state, so it is not listed
-NOTE	Aerial Russian Slam (LK): recovery continues in a later state, so it is not listed
-NOTE	Aerial Russian Slam (HK): recovery continues in a later state, so it is not listed
-NOTE	Ultra Final Atomic Buster: recovery continues in a later state, so it is not listed
+MOVE	HYPER	Siberian Blizzard	360+KK	12	34	-	Launch	-	C	
 NOTE	Siberian Blizzard: recovery continues in a later state, so it is not listed

@@ -38,20 +38,20 @@ Command Normals
 ---------------
   Move                           | Input | St | Act | Rec | Hit | Blk | Src | Properties
   -------------------------------+-------+----+-----+-----+-----+-----+-----+----------------------
-  Jumping HK with the stick down | j.2HK | 1  | 14  | 18  | -   | -   | [C] | Overhead,Air Finisher
-  Jumping HK with the stick up   | j.8HK | 1  | 26  | 11  | -   | -   | [C] | Overhead,Air Finisher
+  Jumping HK with the stick down | j.2HK | 10 | 5   | 18  | -   | -   | [C] | Overhead,Air Finisher
+  Jumping HK with the stick up   | j.8HK | 11 | 16  | 11  | -   | -   | [C] | Overhead,Air Finisher
 
 Specials
 --------
-  Move                 | Input   | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ---------------------+---------+----+--------+-----+--------+-----+-----+-----------
-  Shield Slash (LP)    | 236+LP  | 20 | 5      | 32  | -13    | -19 | [C] |
-  Shield Slash (HP)    | 236+HP  | -  | -      | -   | -      | -   | [-] |
-  Stars & Stripes (LP) | 623+LP  | 3  | 16     | 15  | Launch | -13 | [C] |
-  Stars & Stripes (HP) | 623+HP  | 3  | 24     | 16  | Launch | -22 | [C] |
-  Roll                 | 63214+P | -  | -      | 31  | -      | -   | [C] |
-  Charging Star (LK)   | 236+LK  | 1  | 25(19) | 32  | Launch | -30 | [C] |
-  Charging Star (HK)   | 236+HK  | 1  | 39(31) | 36  | Launch | -46 | [C] |
+  Move                 | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
+  ---------------------+---------+----+-----+-----+--------+-----+-----+-----------
+  Shield Slash (LP)    | 236+LP  | 20 | 5   | 32  | -13    | -19 | [C] |
+  Shield Slash (HP)    | 236+HP  | -  | -   | -   | -      | -   | [-] |
+  Stars & Stripes (LP) | 623+LP  | 3  | 16  | 15  | Launch | -13 | [C] |
+  Stars & Stripes (HP) | 623+HP  | 3  | 24  | 16  | Launch | -22 | [C] |
+  Roll                 | 63214+P | -  | -   | 31  | -      | -   | [C] |
+  Charging Star (LK)   | 236+LK  | 10 | 16  | 32  | Launch | -30 | [C] |
+  Charging Star (HK)   | 236+HK  | 12 | 28  | 36  | Launch | -46 | [C] |
 
 Hypers
 ------
@@ -59,7 +59,7 @@ Hypers
   ----------------------+--------+----+--------+-----+--------+-----+-----+-----------
   Hyper Stars & Stripes | 623+PP | 13 | 64(38) | 14  | -12    | -18 | [C] |
   Final Justice         | 236+PP | 29 | 16     | -   | KD     | -   | [C] |
-  Hyper Charging Star   | 236+KK | 1  | 20     | -   | Launch | -   | [C] |
+  Hyper Charging Star   | 236+KK | 25 | 6      | -   | Launch | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

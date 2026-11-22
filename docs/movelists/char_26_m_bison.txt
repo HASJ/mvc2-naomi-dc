@@ -51,16 +51,16 @@ Specials
   Bison Warp (H)         | 623+any  | -  | -   | 52  | -   | -   | [C] |
   Head Press             | [2]8+K   | 21 | 4   | -   | -   | -   | [C] |
   Somersault Skull Diver | [2]8+P   | 45 | 12  | -   | KD  | -   | [C] | Overhead
-  Psycho Field           | 63214+P  | 1  | 4   | 46  | -39 | -32 | [C] |
+  Psycho Field           | 63214+P  | 1  | -   | 49  | -39 | -32 | [C] | Projectile
   Flight                 | 214+KK   | -  | -   | 20  | -   | -   | [C] |
 
 Hypers
 ------
-  Move                 | Input    | St | Act    | Rec | Hit | Blk | Src | Properties
-  ---------------------+----------+----+--------+-----+-----+-----+-----+-----------
-  Knee Press Nightmare | 236+KK   | 1  | 1      | 7   | +10 | +10 | [C] |
-  Psycho Crusher       | 236+PP   | 1  | 28     | -   | KD  | -   | [C] |
-  Psycho Explosion     | 63214+PP | 52 | 14(11) | -   | -   | -   | [C] |
+  Move                 | Input    | St | Act  | Rec | Hit | Blk | Src | Properties
+  ---------------------+----------+----+------+-----+-----+-----+-----+-----------
+  Knee Press Nightmare | 236+KK   | 24 | 6    | -   | -   | -   | [C] |
+  Psycho Crusher       | 236+PP   | 35 | 9(6) | -   | KD  | -   | [C] |
+  Psycho Explosion     | 63214+PP | -  | -    | -   | -   | -   | [-] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
@@ -69,5 +69,5 @@ Notes
   * Double Knee Press: recovery continues in a later state, so it is not listed
   * Head Press: recovery continues in a later state, so it is not listed
   * Somersault Skull Diver: recovery continues in a later state, so it is not listed
+  * Knee Press Nightmare: recovery continues in a later state, so it is not listed
   * Psycho Crusher: recovery continues in a later state, so it is not listed
-  * Psycho Explosion: recovery continues in a later state, so it is not listed

@@ -30,12 +30,10 @@ MOVE	SPEC	Shoryuken (LP)	623+LP	4	14	38	Launch	-34	M
 MOVE	SPEC	Shoryuken (HP)	623+HP	5	22	59	Launch	-63	M	
 MOVE	SPEC	Tatsumaki Senpuukyaku (LK)	214+LK	12	3	25	Launch	-10	M	
 MOVE	SPEC	Tatsumaki Senpuukyaku (HK)	214+HK	12	27(9)	25	Launch	-10	M	
-MOVE	SPEC	Tatsumaki Senpuukyaku in the air (LK)	air 214+LK	7	34(9)	0	Launch	+8	M	AirFin
-MOVE	SPEC	Tatsumaki Senpuukyaku in the air (HK)	air 214+HK	7	34(15)	0	Launch	+8	M	AirFin
+MOVE	SPEC	Tatsumaki Senpuukyaku in the air (LK)	air 214+LK	7	3	31	Launch	+8	M	AirFin
+MOVE	SPEC	Tatsumaki Senpuukyaku in the air (HK)	air 214+HK	7	27(9)	7	Launch	+8	M	AirFin
 MOVE	SPEC	Hadouken in the air (LP)	air 236+LP	11	1	49	-	-	M	AirFin,Projectile
 MOVE	SPEC	Hadouken in the air (HP)	air 236+HP	11	1	55	-	-	M	Projectile
 MOVE	HYPER	Shinkuu Hadouken	236+PP	27	1	111	KD	-16	M	Projectile
 MOVE	HYPER	Shinkuu Tatsumaki Senpuukyaku	214+KK	29	108	11	KD	-4	M	
 MOVE	HYPER	Shin Shoryuken	623+PP	16	42	43	KD	-56	M	
-NOTE	Shinkuu Tatsumaki Senpuukyaku: recovery continues in a later state, so it is not listed
-NOTE	Shin Shoryuken: recovery continues in a later state, so it is not listed

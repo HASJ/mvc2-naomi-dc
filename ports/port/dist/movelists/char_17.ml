@@ -30,9 +30,8 @@ MOVE	SPEC	Viper Beam (HP)	236+HP	1	-	72	-49	-55	C	Projectile
 MOVE	SPEC	Crackdown (LK)	236+LK	1	-	16	KD	+1	C	Projectile
 MOVE	SPEC	Crackdown (HK)	236+HK	1	-	16	KD	+1	C	Projectile
 MOVE	SPEC	Electrap	214+K	1	-	46	-36	-29	C	Projectile
-MOVE	HYPER	Hyper Viper Beam	236+PP	75	5	-	Launch	-	C	
+MOVE	HYPER	Hyper Viper Beam	236+PP	1	-	78	Launch	-61	C	Projectile
 MOVE	HYPER	Time Flip	236+KK	1	-	81	-71	-64	C	Projectile
-NOTE	Hyper Viper Beam: recovery continues in a later state, so it is not listed
 NOTE	Psy-Charge: recovery continues in a later state, so it is not listed
 NOTE	Psimitar (LP): recovery continues in a later state, so it is not listed
 NOTE	Psimitar (HP): recovery continues in a later state, so it is not listed

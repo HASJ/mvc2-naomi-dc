@@ -23,22 +23,20 @@ MOVE	NORM	Jump MK	j.MK	6	3	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	4	13	-	-	C	Overhead,AirFin
 MOVE	CMD	Back + HK	4+HK	8	10(6)	22	-1	-7	C	
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Delta Kick (LK)	623+LK	3	8	-	-	-	C	
-MOVE	SPEC	Delta Kick (HK)	623+HK	3	8	-	-	-	C	
-MOVE	SPEC	Rolling Buckler (LP)	236+LP	1	20	-	-	-	C	
-MOVE	SPEC	Rolling Buckler (HP)	236+HP	1	14	-	-	-	C	
-MOVE	SPEC	Sand Splash (LK)	236+LK	1	25	20	-21	-27	C	
-MOVE	SPEC	Sand Splash (HK)	236+HK	1	25	20	-21	-27	C	
-MOVE	SPEC	Cat Spike (LP)	623+LP	1	13	12	KD	-7	C	
-MOVE	SPEC	Cat Spike (HP)	623+HP	1	22	14	KD	-18	C	
+MOVE	SPEC	Delta Kick (LK)	623+LK	5	6	-	-	-	C	
+MOVE	SPEC	Delta Kick (HK)	623+HK	5	6	-	-	-	C	
+MOVE	SPEC	Rolling Buckler (LP)	236+LP	5	16	-	-	-	C	
+MOVE	SPEC	Rolling Buckler (HP)	236+HP	7	8	-	-	-	C	
+MOVE	SPEC	Sand Splash (LK)	236+LK	10	3	33	-12	-18	C	
+MOVE	SPEC	Sand Splash (HK)	236+HK	10	3	33	-12	-18	C	
+MOVE	SPEC	Cat Spike (LP)	623+LP	10	4	12	KD	+2	C	
+MOVE	SPEC	Cat Spike (HP)	623+HP	19	4	14	KD	+0	C	
 MOVE	SPEC	Hell Cat	63214+K	-	-	26	-	-	C	
-MOVE	HYPER	Dancing Flash	236+PP	1	21	-	-	-	C	
-MOVE	HYPER	Please Help Me	214+KK	1	20	-	DM5	-	C	
-MOVE	HYPER	Super Sand Splash	236+KK	1	32	-	-	-	C	
+MOVE	HYPER	Dancing Flash	236+PP	13	9	-	-	-	C	
+MOVE	HYPER	Please Help Me	214+KK	1	-	83	DM5	-66	C	Projectile
+MOVE	HYPER	Super Sand Splash	236+KK	9	3	21	+0	-6	C	
 NOTE	Delta Kick (LK): recovery continues in a later state, so it is not listed
 NOTE	Delta Kick (HK): recovery continues in a later state, so it is not listed
 NOTE	Rolling Buckler (LP): recovery continues in a later state, so it is not listed
 NOTE	Rolling Buckler (HP): recovery continues in a later state, so it is not listed
 NOTE	Dancing Flash: recovery continues in a later state, so it is not listed
-NOTE	Please Help Me: recovery continues in a later state, so it is not listed
-NOTE	Super Sand Splash: recovery continues in a later state, so it is not listed

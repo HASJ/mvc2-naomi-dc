@@ -26,8 +26,8 @@ MOVE	CMD	Jumping HK with the stick down	j.2HK	11	8	10	-	-	C	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Ice Avalanche (LK)	236+LK	13	-	91	Launch	-74	C	Projectile
 MOVE	SPEC	Ice Avalanche (HK)	236+HK	13	-	91	Launch	-74	C	Projectile
-MOVE	SPEC	Ice Beam (LP)	236+LP	1	36	32	Launch	-50	C	
-MOVE	SPEC	Ice Beam (HP)	236+HP	1	32	32	Launch	-46	C	
+MOVE	SPEC	Ice Beam (LP)	236+LP	-	-	-	-	-	-	
+MOVE	SPEC	Ice Beam (HP)	236+HP	-	-	-	-	-	-	
 MOVE	SPEC	Ice Fist	214+P	-	-	-	-	-	-	Projectile
 MOVE	SPEC	Ice Beam, in the air (LP)	air 236+LP	-	-	-	-	-	-	
 MOVE	SPEC	Ice Beam, in the air (HP)	air 236+HP	-	-	-	-	-	-	

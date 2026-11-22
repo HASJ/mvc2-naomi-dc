@@ -53,18 +53,14 @@ Specials
   Shoulder Cannon (LP)            | 236+LP   | 15 | 1      | 37  | +1  | -64 | [M] | Projectile
   Shoulder Cannon (HP)            | 236+HP   | 22 | 1      | 54  | -8  | -87 | [M] | Projectile
   Flight                          | 214+KK   | -  | -      | 13  | -   | -   | [M] |
-  Shoulder Cannon, crouching (LK) | 236+LK   | 14 | 1      | 45  | -5  | -6  | [M] | Projectile
+  Shoulder Cannon, crouching (LK) | 236+LK   | 14 | 1      | 45  | -5  | -7  | [M] | Projectile
   Shoulder Cannon, crouching (HK) | 236+HK   | 17 | 1      | 58  | -11 | -12 | [M] | Projectile
 
 Hypers
 ------
-  Move          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------+--------+----+-----+-----+-----+-----+-----+------------------------
-  Proton Cannon | 236+PP | 29 | 1   | 199 | KD  | -76 | [M] | Projectile
-  War Destroyer | 236+KK | 20 | 1   | 138 | KD  | -22 | [M] | Air Finisher,Projectile
+  Move          | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
+  --------------+--------+----+-----+-----+-----+------+-----+------------------------
+  Proton Cannon | 236+PP | 29 | 1   | 199 | KD  | -33  | [M] | Projectile
+  War Destroyer | 236+KK | 20 | 1   | 138 | KD  | -113 | [M] | Air Finisher,Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Air heavy kick with down: recovery continues in a later state, so it is not listed

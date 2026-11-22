@@ -23,8 +23,8 @@ MOVE	NORM	Jump MK	j.MK	4	3	9	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	10	5	24	+15	+10	M	Overhead,AirFin
 MOVE	CMD	Crouch HK with the stick forward	3+HK	18	16	16	KD	-14	M	Low
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Ame no Murakumo (LP)	236+LP	1	27(12)	31	KD	-17	M	
-MOVE	SPEC	Ame no Murakumo (HP)	236+HP	1	38(23)	31	KD	-17	M	
+MOVE	SPEC	Ame no Murakumo (LP)	236+LP	24	4	31	KD	-17	M	
+MOVE	SPEC	Ame no Murakumo (HP)	236+HP	35	4	31	KD	-17	M	
 MOVE	SPEC	Warp (Teleport) (LP)	421+LP	-	-	32	-	-	M	
 MOVE	SPEC	Warp (Teleport) (HP)	421+HP	-	-	32	-	-	M	
 MOVE	SPEC	Warp (Teleport) (LK)	421+LK	-	-	66	-	-	M	
@@ -35,29 +35,17 @@ MOVE	SPEC	Low Gram (LK)	623+LK	20	4	35	Launch	-21	M
 MOVE	SPEC	Low Gram (HK)	623+HK	20	4	35	Launch	-21	M	
 MOVE	SPEC	Gram (LP)	air 623+LP	19	4	36	Launch	-13	M	
 MOVE	SPEC	Gram (HP)	air 623+HP	19	4	36	Launch	-13	M	
-MOVE	SPEC	Kabe Hari Tsuki (LP)	214+LP	1	36	268	Launch	-	M	
-MOVE	SPEC	Kabe Hari Tsuki (HP)	214+HP	1	36	268	Launch	-	M	
+MOVE	SPEC	Kabe Hari Tsuki (LP)	214+LP	123	4	20	Launch	-6	C	
+MOVE	SPEC	Kabe Hari Tsuki (HP)	214+HP	123	4	20	Launch	-6	C	
 MOVE	SPEC	Formation A (Animal / Robot) (LK)	236+LK	14	1	26	Launch	-22	M	Projectile
 MOVE	SPEC	Formation A (Animal / Robot) (HK)	236+HK	14	1	26	Launch	-22	M	Projectile
 MOVE	SPEC	Excalibur (LP)	air 236+LP	17	32	72	KD	-	M	
 MOVE	SPEC	Excalibur (HP)	air 236+HP	17	24	49	Launch	-	M	
 MOVE	SPEC	Excalibur (LK)	air 236+LK	17	9	20	Launch	-16	M	
 MOVE	SPEC	Excalibur (HK)	air 236+HK	17	24	38	Launch	-20	M	
-MOVE	SPEC	Vajra	214+K	48	37	0	KD	-	M	
+MOVE	SPEC	Vajra	214+K	48	17	20	KD	-	M	
 MOVE	SPEC	Formation C	[4]6+K	4	3	9	Launch	-70	M	Projectile
 MOVE	SPEC	Formation B	[4]6+P	3	4	8	Launch	-18	M	Projectile
-MOVE	HYPER	Ouroboros	236+PP	1	52	0	-	-	M	
-MOVE	HYPER	Legion	236+KK	24	1	139	KD	-30	M	Projectile
+MOVE	HYPER	Ouroboros	236+PP	29	1	23	-42	-35	M	Projectile
+MOVE	HYPER	Legion	236+KK	24	1	139	KD	-34	M	Projectile
 MOVE	HYPER	Ragnarok	623+PP	33	1	215	KD	-7	M	
-NOTE	Crouch HK with the stick forward: recovery continues in a later state, so it is not listed
-NOTE	Ame no Murakumo (LP): recovery continues in a later state, so it is not listed
-NOTE	Ame no Murakumo (HP): recovery continues in a later state, so it is not listed
-NOTE	Ouroboros: recovery continues in a later state, so it is not listed
-NOTE	Kabe Hari Tsuki (LP): recovery continues in a later state, so it is not listed
-NOTE	Kabe Hari Tsuki (HP): recovery continues in a later state, so it is not listed
-NOTE	Excalibur (LP): recovery continues in a later state, so it is not listed
-NOTE	Excalibur (HP): recovery continues in a later state, so it is not listed
-NOTE	Excalibur (LK): recovery continues in a later state, so it is not listed
-NOTE	Excalibur (HK): recovery continues in a later state, so it is not listed
-NOTE	Ragnarok: recovery continues in a later state, so it is not listed
-NOTE	Vajra: recovery continues in a later state, so it is not listed

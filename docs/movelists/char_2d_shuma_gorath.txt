@@ -42,14 +42,14 @@ Specials
   Mystic Stare (HP) | [4]6+HP | 10 | -   | 42  | -32    | -25 | [C] | Projectile
   Mystic Smash (LK) | [4]6+LK | 49 | 10  | -   | Launch | -   | [C] |
   Mystic Smash (HK) | [4]6+HK | 49 | 10  | -   | Launch | -   | [C] |
-  Devitalization    | 63214+K | 7  | 8   | -   | KD     | -   | [C] |
+  Devitalization    | 63214+K | 80 | 8   | -   | KD     | -   | [C] |
 
 Hypers
 ------
   Move               | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   -------------------+--------+----+-----+-----+--------+-----+-----+-----------
   Chaos Dimension    | 236+PP | 9  | 20  | 8   | Launch | -10 | [C] | Overhead
-  Hyper Mystic Smash | 236+KK | 18 | 4   | -   | KD     | -   | [C] |
+  Hyper Mystic Smash | 236+KK | 1  | -   | 84  | KD     | -67 | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
@@ -58,4 +58,3 @@ Notes
   * Mystic Smash (LK): recovery continues in a later state, so it is not listed
   * Mystic Smash (HK): recovery continues in a later state, so it is not listed
   * Devitalization: recovery continues in a later state, so it is not listed
-  * Hyper Mystic Smash: recovery continues in a later state, so it is not listed

@@ -29,8 +29,7 @@ MOVE	SPEC	Ricochet Slash (LK)	214+LK	41	4	-	-	-	C
 MOVE	SPEC	Ricochet Slash (HK)	214+HK	41	4	-	-	-	C	
 MOVE	SPEC	Ride and Slash	63214+P	18	4	-	-	-	C	
 MOVE	HYPER	Stinger Bones	236+PP	106	-	3	+20	+14	C	Projectile
-MOVE	HYPER	Bone Burst	214+PP	45	8	-	Launch	-	C	
+MOVE	HYPER	Bone Burst	214+PP	-	-	-	-	-	-	
 NOTE	Ricochet Slash (LK): recovery continues in a later state, so it is not listed
 NOTE	Ricochet Slash (HK): recovery continues in a later state, so it is not listed
 NOTE	Ride and Slash: recovery continues in a later state, so it is not listed
-NOTE	Bone Burst: recovery continues in a later state, so it is not listed

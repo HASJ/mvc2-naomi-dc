@@ -21,9 +21,9 @@ Normals
   Stand LK  | 5LK   | 5  | 2   | 6   | +3     | +3  | [C] |
   Stand MK  | 5MK   | 9  | 4   | 12  | +2     | -2  | [C] |
   Stand HK  | 5HK   | 7  | 6   | 20  | Launch | -8  | [C] |
-  Crouch LP | 2LP   | 1  | 4   | 4   | +3     | +3  | [C] |
+  Crouch LP | 2LP   | 3  | 2   | 4   | +5     | +5  | [C] |
   Crouch MP | 2MP   | 5  | 4   | 8   | +6     | +2  | [C] |
-  Crouch HP | 2HP   | 1  | 12  | 18  | -6     | -12 | [C] |
+  Crouch HP | 2HP   | 7  | 6   | 18  | +0     | -6  | [C] |
   Crouch LK | 2LK   | 5  | 2   | 6   | +3     | +3  | [C] | Low
   Crouch MK | 2MK   | 9  | 4   | 12  | +2     | -2  | [C] | Low
   Crouch HK | 2HK   | 13 | 6   | 18  | KD     | -6  | [C] | Low
@@ -47,22 +47,22 @@ Command Normals
 
 Specials
 --------
-  Move               | Input    | St | Act    | Rec | Hit | Blk | Src | Properties
-  -------------------+----------+----+--------+-----+-----+-----+-----+------------------------
-  Yoga Fire          | 236+P    | 1  | -      | 55  | -45 | -38 | [C] | Air Finisher,Projectile
-  Yoga Flame (LP)    | 63214+LP | 1  | 25     | 10  | KD  | -17 | [C] |
-  Yoga Flame (HP)    | 63214+HP | 1  | 31     | 14  | KD  | -27 | [C] |
-  Yoga Blast (LK)    | 63214+LK | 1  | 15     | 6   | KD  | -3  | [C] |
-  Yoga Blast (HK)    | 63214+HK | 1  | 29(24) | -   | KD  | -   | [C] |
-  Yoga Teleport (LP) | 623+PP   | -  | -      | 76  | -   | -   | [C] |
-  Yoga Teleport (HP) | 623+PP   | -  | -      | 76  | -   | -   | [C] |
-  Yoga Float         | 214+KK   | -  | -      | 20  | -   | -   | [C] |
+  Move               | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  -------------------+----------+----+-----+-----+-----+-----+-----+------------------------
+  Yoga Fire          | 236+P    | 1  | -   | 55  | -45 | -38 | [C] | Air Finisher,Projectile
+  Yoga Flame (LP)    | 63214+LP | 1  | -   | 34  | KD  | -17 | [C] | Projectile
+  Yoga Flame (HP)    | 63214+HP | 1  | -   | 44  | KD  | -27 | [C] | Projectile
+  Yoga Blast (LK)    | 63214+LK | 1  | -   | 20  | KD  | -3  | [C] | Projectile
+  Yoga Blast (HK)    | 63214+HK | 1  | -   | 28  | KD  | -11 | [C] | Projectile
+  Yoga Teleport (LP) | 623+PP   | -  | -   | 76  | -   | -   | [C] |
+  Yoga Teleport (HP) | 623+PP   | -  | -   | 76  | -   | -   | [C] |
+  Yoga Float         | 214+KK   | -  | -   | 20  | -   | -   | [C] |
 
 Hypers
 ------
   Move         | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   -------------+--------+----+-----+-----+-----+-----+-----+-------------
-  Yoga Inferno | 236+PP | 1  | 66  | -   | -   | -   | [C] | Air Finisher
+  Yoga Inferno | 236+PP | -  | -   | -   | -   | -   | [-] | Air Finisher
   Yoga Strike  | 236+KK | -  | -   | -   | -   | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
@@ -73,5 +73,3 @@ Notes
   * Down + LK in the air: recovery continues in a later state, so it is not listed
   * Down + MK in the air: recovery continues in a later state, so it is not listed
   * Down + HK in the air: recovery continues in a later state, so it is not listed
-  * Yoga Blast (HK): recovery continues in a later state, so it is not listed
-  * Yoga Inferno: recovery continues in a later state, so it is not listed

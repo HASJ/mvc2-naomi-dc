@@ -21,7 +21,7 @@ MOVE	NORM	Jump HP	j.HP	12	4	19	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	11	10	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	7	4	13	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	8	4	21	-	-	C	Overhead,AirFin
-MOVE	CMD	Stand HK with the stick forward	6+HK	1	13	-	-	-	C	
+MOVE	CMD	Stand HK with the stick forward	6+HK	-	-	-	-	-	-	
 MOVE	CMD	Crouch HP with the stick back	1+HP	7	4	22	-2	-8	C	
 MOVE	CMD	Jump HK with the stick down	j.2HK	13	13	-	-	-	C	Overhead,AirFin
 MOVE	SPEC	Soul Fist (LP)	236+LP	1	-	105	-82	-88	C	Projectile
@@ -30,11 +30,9 @@ MOVE	SPEC	Shadow Blade (LP)	623+LP	4	12	8	Launch	-2	C
 MOVE	SPEC	Shadow Blade (HP)	623+HP	4	26	8	Launch	-16	C	
 MOVE	SPEC	Vector Drain	63214+P	-	-	32	-	-	C	
 MOVE	SPEC	Shell Kick	air 214+K	13	6	-	-	-	C	Overhead
-MOVE	HYPER	Darkness Illusion	236+KK	1	29	-	-	-	C	
+MOVE	HYPER	Darkness Illusion	236+KK	32	8	-	-	-	C	
 MOVE	HYPER	Finishing Shower	236+PP	33	-	143	KD	-126	C	Projectile
-MOVE	HYPER	Silhouette Blade	623+PP	1	48	-	KD	-	C	
-NOTE	Stand HK with the stick forward: recovery continues in a later state, so it is not listed
+MOVE	HYPER	Silhouette Blade	623+PP	-	-	-	-	-	-	Soft KD
 NOTE	Jump HK with the stick down: recovery continues in a later state, so it is not listed
 NOTE	Darkness Illusion: recovery continues in a later state, so it is not listed
-NOTE	Silhouette Blade: recovery continues in a later state, so it is not listed
 NOTE	Shell Kick: recovery continues in a later state, so it is not listed

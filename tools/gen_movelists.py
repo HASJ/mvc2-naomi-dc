@@ -725,6 +725,10 @@ def merge_measured(pages: Sequence[CharPage], results: Sequence[Measured]) -> Li
                 measured[k] = v[:MAX_FIELD]
         row.st, row.act, row.rec, row.hit, row.blk = (measured[k] for k in ("st", "act", "rec", "hit", "blk"))
         row.src = "M"
+        if row.rec != "-":
+            stale = f"{row.name}: recovery continues in a later state, so it is not listed"
+            row.notes = [n for n in row.notes if n != stale]
+            page.notes = [n for n in page.notes if n != stale]
         if any(measured[k] != computed.get(k, "-") for k in measured):
             mismatches.append(_entry(page, row, computed, measured, res))
     return mismatches

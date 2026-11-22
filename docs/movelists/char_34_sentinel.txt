@@ -38,8 +38,8 @@ Specials
 --------
   Move              | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Rocket Punch (LP) | 236+LP | 38 | 35  | -   | -   | -   | [C] |
-  Rocket Punch (HP) | 236+HP | 38 | 35  | -   | -   | -   | [C] |
+  Rocket Punch (LP) | 236+LP | -  | -   | -   | -   | -   | [-] |
+  Rocket Punch (HP) | 236+HP | -  | -   | -   | -   | -   | [-] |
   Sentinel Force    | 236+K  | 1  | -   | 9   | +14 | +8  | [C] | Projectile
   Flight            | 214+KK | -  | -   | 14  | -   | -   | [C] |
 
@@ -48,14 +48,11 @@ Hypers
   Move                 | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+------------+----+-----+-----+--------+-----+-----+-----------
   Plasma Storm         | 236+PP     | 14 | -   | 38  | Launch | -21 | [C] | Projectile
-  Hyper Sentinel Force | 236+KK     | 27 | 4   | -   | KD     | -   | [C] |
-  Hard Drive           | air 236+PP | 1  | 8   | -   | Launch | -   | [C] |
+  Hyper Sentinel Force | 236+KK     | -  | -   | -   | -      | -   | [-] | Soft KD
+  Hard Drive           | air 236+PP | 10 | 8   | -   | Launch | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Rocket Punch (LP): recovery continues in a later state, so it is not listed
-  * Rocket Punch (HP): recovery continues in a later state, so it is not listed
-  * Hyper Sentinel Force: recovery continues in a later state, so it is not listed
   * Hard Drive: recovery continues in a later state, so it is not listed

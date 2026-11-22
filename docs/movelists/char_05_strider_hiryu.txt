@@ -43,53 +43,38 @@ Command Normals
 
 Specials
 --------
-  Move                              | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------------------------------+------------+----+--------+-----+--------+-----+-----+-----------
-  Ame no Murakumo (LP)              | 236+LP     | 1  | 27(12) | 31  | KD     | -17 | [M] |
-  Ame no Murakumo (HP)              | 236+HP     | 1  | 38(23) | 31  | KD     | -17 | [M] |
-  Warp (Teleport) (LP)              | 421+LP     | -  | -      | 32  | -      | -   | [M] |
-  Warp (Teleport) (HP)              | 421+HP     | -  | -      | 32  | -      | -   | [M] |
-  Warp (Teleport) (LK)              | 421+LK     | -  | -      | 66  | -      | -   | [M] |
-  Warp (Teleport) (HK)              | 421+HK     | -  | -      | 66  | -      | -   | [M] |
-  Gram (LP)                         | 623+LP     | 22 | 4      | 35  | Launch | -21 | [M] |
-  Gram (HP)                         | 623+HP     | 22 | 4      | 35  | Launch | -21 | [M] |
-  Low Gram (LK)                     | 623+LK     | 20 | 4      | 35  | Launch | -21 | [M] |
-  Low Gram (HK)                     | 623+HK     | 20 | 4      | 35  | Launch | -21 | [M] |
-  Gram (LP)                         | air 623+LP | 19 | 4      | 36  | Launch | -13 | [M] |
-  Gram (HP)                         | air 623+HP | 19 | 4      | 36  | Launch | -13 | [M] |
-  Kabe Hari Tsuki (LP)              | 214+LP     | 1  | 36     | 268 | Launch | -   | [M] |
-  Kabe Hari Tsuki (HP)              | 214+HP     | 1  | 36     | 268 | Launch | -   | [M] |
-  Formation A (Animal / Robot) (LK) | 236+LK     | 14 | 1      | 26  | Launch | -22 | [M] | Projectile
-  Formation A (Animal / Robot) (HK) | 236+HK     | 14 | 1      | 26  | Launch | -22 | [M] | Projectile
-  Excalibur (LP)                    | air 236+LP | 17 | 32     | 72  | KD     | -   | [M] |
-  Excalibur (HP)                    | air 236+HP | 17 | 24     | 49  | Launch | -   | [M] |
-  Excalibur (LK)                    | air 236+LK | 17 | 9      | 20  | Launch | -16 | [M] |
-  Excalibur (HK)                    | air 236+HK | 17 | 24     | 38  | Launch | -20 | [M] |
-  Vajra                             | 214+K      | 48 | 37     | 0   | KD     | -   | [M] |
-  Formation C                       | [4]6+K     | 4  | 3      | 9   | Launch | -70 | [M] | Projectile
-  Formation B                       | [4]6+P     | 3  | 4      | 8   | Launch | -18 | [M] | Projectile
+  Move                              | Input      | St  | Act | Rec | Hit    | Blk | Src | Properties
+  ----------------------------------+------------+-----+-----+-----+--------+-----+-----+-----------
+  Ame no Murakumo (LP)              | 236+LP     | 24  | 4   | 31  | KD     | -17 | [M] |
+  Ame no Murakumo (HP)              | 236+HP     | 35  | 4   | 31  | KD     | -17 | [M] |
+  Warp (Teleport) (LP)              | 421+LP     | -   | -   | 32  | -      | -   | [M] |
+  Warp (Teleport) (HP)              | 421+HP     | -   | -   | 32  | -      | -   | [M] |
+  Warp (Teleport) (LK)              | 421+LK     | -   | -   | 66  | -      | -   | [M] |
+  Warp (Teleport) (HK)              | 421+HK     | -   | -   | 66  | -      | -   | [M] |
+  Gram (LP)                         | 623+LP     | 22  | 4   | 35  | Launch | -21 | [M] |
+  Gram (HP)                         | 623+HP     | 22  | 4   | 35  | Launch | -21 | [M] |
+  Low Gram (LK)                     | 623+LK     | 20  | 4   | 35  | Launch | -21 | [M] |
+  Low Gram (HK)                     | 623+HK     | 20  | 4   | 35  | Launch | -21 | [M] |
+  Gram (LP)                         | air 623+LP | 19  | 4   | 36  | Launch | -13 | [M] |
+  Gram (HP)                         | air 623+HP | 19  | 4   | 36  | Launch | -13 | [M] |
+  Kabe Hari Tsuki (LP)              | 214+LP     | 123 | 4   | 20  | Launch | -6  | [C] |
+  Kabe Hari Tsuki (HP)              | 214+HP     | 123 | 4   | 20  | Launch | -6  | [C] |
+  Formation A (Animal / Robot) (LK) | 236+LK     | 14  | 1   | 26  | Launch | -22 | [M] | Projectile
+  Formation A (Animal / Robot) (HK) | 236+HK     | 14  | 1   | 26  | Launch | -22 | [M] | Projectile
+  Excalibur (LP)                    | air 236+LP | 17  | 32  | 72  | KD     | -   | [M] |
+  Excalibur (HP)                    | air 236+HP | 17  | 24  | 49  | Launch | -   | [M] |
+  Excalibur (LK)                    | air 236+LK | 17  | 9   | 20  | Launch | -16 | [M] |
+  Excalibur (HK)                    | air 236+HK | 17  | 24  | 38  | Launch | -20 | [M] |
+  Vajra                             | 214+K      | 48  | 17  | 20  | KD     | -   | [M] |
+  Formation C                       | [4]6+K     | 4   | 3   | 9   | Launch | -70 | [M] | Projectile
+  Formation B                       | [4]6+P     | 3   | 4   | 8   | Launch | -18 | [M] | Projectile
 
 Hypers
 ------
   Move      | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ----------+--------+----+-----+-----+-----+-----+-----+-----------
-  Ouroboros | 236+PP | 1  | 52  | 0   | -   | -   | [M] |
-  Legion    | 236+KK | 24 | 1   | 139 | KD  | -30 | [M] | Projectile
+  Ouroboros | 236+PP | 29 | 1   | 23  | -42 | -35 | [M] | Projectile
+  Legion    | 236+KK | 24 | 1   | 139 | KD  | -34 | [M] | Projectile
   Ragnarok  | 623+PP | 33 | 1   | 215 | KD  | -7  | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Crouch HK with the stick forward: recovery continues in a later state, so it is not listed
-  * Ame no Murakumo (LP): recovery continues in a later state, so it is not listed
-  * Ame no Murakumo (HP): recovery continues in a later state, so it is not listed
-  * Ouroboros: recovery continues in a later state, so it is not listed
-  * Kabe Hari Tsuki (LP): recovery continues in a later state, so it is not listed
-  * Kabe Hari Tsuki (HP): recovery continues in a later state, so it is not listed
-  * Excalibur (LP): recovery continues in a later state, so it is not listed
-  * Excalibur (HP): recovery continues in a later state, so it is not listed
-  * Excalibur (LK): recovery continues in a later state, so it is not listed
-  * Excalibur (HK): recovery continues in a later state, so it is not listed
-  * Ragnarok: recovery continues in a later state, so it is not listed
-  * Vajra: recovery continues in a later state, so it is not listed

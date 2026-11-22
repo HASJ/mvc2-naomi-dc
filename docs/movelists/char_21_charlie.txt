@@ -55,16 +55,14 @@ Specials
 
 Hypers
 ------
-  Move               | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  -------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Sonic Break        | 236+PP | 1  | 24  | -   | -   | -   | [C] |
-  Somersault Justice | 214+KK | 1  | 5   | -   | -   | -   | [C] |
-  Crossfire Blitz    | 236+KK | 1  | 55  | -   | DM5 | -   | [C] |
+  Move               | Input  | St | Act    | Rec | Hit | Blk | Src | Properties
+  -------------------+--------+----+--------+-----+-----+-----+-----+-----------
+  Sonic Break        | 236+PP | 1  | -      | 23  | +0  | -6  | [C] | Projectile
+  Somersault Justice | 214+KK | 10 | 12(10) | 5   | +9  | +9  | [C] |
+  Crossfire Blitz    | 236+KK | 24 | 32     | -   | DM5 | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Sonic Break: recovery continues in a later state, so it is not listed
-  * Somersault Justice: recovery continues in a later state, so it is not listed
   * Crossfire Blitz: recovery continues in a later state, so it is not listed

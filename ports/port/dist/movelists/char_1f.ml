@@ -23,20 +23,17 @@ MOVE	NORM	Jump MK	j.MK	6	6	4	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
 MOVE	CMD	Forward or back + HP standing	4/6+HP	13	4	19	-5	-9	C	
 MOVE	SPEC	02	63214+P	-	-	-	-	-	-	
-MOVE	SPEC	Shyness & Strike	214+P	1	9	-	Launch	-	C	
-MOVE	SPEC	Cheer & Fire (LP)	623+LP	1	11	6	Launch	+1	C	
-MOVE	SPEC	Cheer & Fire (HP)	623+HP	1	13	6	Launch	-1	C	
-MOVE	SPEC	Smile & Missile (LP)	[4]6+LP	1	25	12	-19	-19	C	
-MOVE	SPEC	Smile & Missile (HP)	[4]6+HP	1	25	12	-19	-19	C	
-MOVE	SPEC	Smile & Missile (LK)	[4]6+LK	1	25	12	-19	-19	C	
-MOVE	SPEC	Smile & Missile (HK)	[4]6+HK	1	25	12	-19	-19	C	
-MOVE	SPEC	Smile & Missile (LP)	[2]8+LP	1	26(24)	20	-15	-15	C	
-MOVE	SPEC	Smile & Missile (HP)	[2]8+HP	1	26(24)	20	-15	-15	C	
+MOVE	SPEC	Shyness & Strike	214+P	18	8	39	Launch	-29	C	
+MOVE	SPEC	Cheer & Fire (LP)	623+LP	3	-	68	Launch	-51	C	Projectile
+MOVE	SPEC	Cheer & Fire (HP)	623+HP	3	-	87	Launch	-70	C	Projectile
+MOVE	SPEC	Smile & Missile (LP)	[4]6+LP	9	-	28	-11	-11	C	Projectile
+MOVE	SPEC	Smile & Missile (HP)	[4]6+HP	9	-	28	-11	-11	C	Projectile
+MOVE	SPEC	Smile & Missile (LK)	[4]6+LK	9	-	28	-11	-11	C	Projectile
+MOVE	SPEC	Smile & Missile (HK)	[4]6+HK	9	-	28	-11	-11	C	Projectile
+MOVE	SPEC	Smile & Missile (LP)	[2]8+LP	18	-	28	-11	-11	C	Projectile
+MOVE	SPEC	Smile & Missile (HP)	[2]8+HP	18	-	28	-11	-11	C	Projectile
 MOVE	SPEC	Tell Me Why	22+KK	-	-	44	-	-	C	
-MOVE	HYPER	Beautiful Memory	41236+KK	1	20	-	-	-	C	
-MOVE	HYPER	Cool Hunting	236+PP	1	48	-	HKD	-	C	
-MOVE	HYPER	Apple for You	63214+KK	1	28	-	Launch	-	C	
+MOVE	HYPER	Beautiful Memory	41236+KK	21	6	-	-	-	C	
+MOVE	HYPER	Cool Hunting	236+PP	1	-	112	HKD	-95	C	Projectile
+MOVE	HYPER	Apple for You	63214+KK	85	-	253	Launch	-236	C	Projectile
 NOTE	Beautiful Memory: recovery continues in a later state, so it is not listed
-NOTE	Cool Hunting: recovery continues in a later state, so it is not listed
-NOTE	Apple for You: recovery continues in a later state, so it is not listed
-NOTE	Shyness & Strike: recovery continues in a later state, so it is not listed

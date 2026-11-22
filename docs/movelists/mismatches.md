@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-246 move(s) where the in-game measurement differs from the computed frame data.
+236 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -325,8 +325,8 @@ Input `air 214+LK`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 7 | 7 |  |
-| act | 3 | 34(9) |  |
-| rec | 9 | 0 | -9 |
+| act | 3 | 3 |  |
+| rec | 9 | 31 | +22 |
 | hit | Launch | Launch |  |
 | blk | - | +8 |  |
 - code timer: `jtatsu_init:1350 timer0 {'LK': 0, 'HK': 2}`
@@ -338,8 +338,8 @@ Input `air 214+HK`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 7 | 7 |  |
-| act | 3 | 34(15) |  |
-| rec | 9 | 0 | -9 |
+| act | 3 | 27(9) |  |
+| rec | 9 | 7 | -2 |
 | hit | Launch | Launch |  |
 | blk | - | +8 |  |
 - code timer: `jtatsu_init:1350 timer0 {'LK': 0, 'HK': 2}`
@@ -632,18 +632,6 @@ Input `j.HK`, status OK.
 | hit | - | +16 |  |
 | blk | - | +11 |  |
 
-## Zangief (01): Stand LP with the stick back `cmd_4_lp`
-
-Input `4+LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 73(30) | 73(30) |  |
-| rec | - | 0 |  |
-| hit | KD | KD |  |
-| blk | - | -37 |  |
-
 ## Zangief (01): Jump LP with the stick down `cmd_j_2lp`
 
 Input `j.2LP`, status OK.
@@ -651,8 +639,8 @@ Input `j.2LP`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 15 | 15 |  |
-| act | 7 | 54(33) |  |
-| rec | - | 0 |  |
+| act | 7 | 9 | +2 |
+| rec | - | 45 |  |
 | hit | KD | KD |  |
 | blk | - | -32 |  |
 
@@ -732,123 +720,6 @@ Input `623+HP`, status OK.
 | hit | -22 | -5 | +17 |
 | blk | -22 | -6 | +16 |
 
-## Zangief (01): Spinning Pile Driver `sp_screw:*`
-
-Input `360+P`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 4 | 4 |  |
-| rec | - | 40 |  |
-| hit | KD | KD |  |
-| blk | - | - |  |
-
-Harness note: whiffed,unblocked
-
-## Zangief (01): Flying Powerbomb (LK) `sp_powerbomb:LK`
-
-Input `41236+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 21 | 9 | -12 |
-| act | 48 | 33 | -15 |
-| rec | - | 38 |  |
-| hit | KD | KD |  |
-| blk | - | - |  |
-
-Harness note: unblocked
-- code timer: `powerbomb_run:2228 timer1 {'LK': 0, 'HK': 0}`
-- code timer: `powerbomb_run:2230 timer1 {'LK': 1, 'HK': 1}`
-- code timer: `powerbomb_run:2232 timer1 {'LK': 1, 'HK': 1}`
-
-## Zangief (01): Flying Powerbomb (HK) `sp_powerbomb:HK`
-
-Input `41236+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 21 | 9 | -12 |
-| act | 48 | 155 | +107 |
-| rec | - | - |  |
-| hit | KD | KD |  |
-| blk | - | - |  |
-
-Harness note: st_from_hit,keep_rec,unblocked
-- code timer: `powerbomb_run:2228 timer1 {'LK': 0, 'HK': 0}`
-- code timer: `powerbomb_run:2230 timer1 {'LK': 1, 'HK': 1}`
-- code timer: `powerbomb_run:2232 timer1 {'LK': 1, 'HK': 1}`
-
-## Zangief (01): Aerial Russian Slam (LK) `sp_russian:LK`
-
-Input `623+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 12 | 28 | +16 |
-| rec | - | 0 |  |
-| hit | KD | KD |  |
-| blk | - | - |  |
-
-Harness note: whiffed,unblocked
-
-## Zangief (01): Aerial Russian Slam (HK) `sp_russian:HK`
-
-Input `623+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 12 | 44 | +32 |
-| rec | - | 0 |  |
-| hit | KD | KD |  |
-| blk | - | - |  |
-
-Harness note: whiffed,unblocked
-
-## Zangief (01): Vodka Fire `sp_vodka:*`
-
-Input `236+P`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 1 | 5 | +4 |
-| act | 47 | 2 | -45 |
-| rec | 4 | 10 | +6 |
-| hit | KD | +0 |  |
-| blk | -33 | -1 | +32 |
-
-## Zangief (01): Final Atomic Buster `sp_fab:*`
-
-Input `360+PP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 14 | 14 |  |
-| act | 30 | 27 | -3 |
-| rec | - | 34 |  |
-| hit | KD | KD |  |
-| blk | - | - |  |
-
-Harness note: unblocked
-- code timer: `fab_init:2565 timer0 {'*': 40}`
-
-## Zangief (01): Ultra Final Atomic Buster `sp_uab:*`
-
-Input `360+KK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 12 | -1 |
-| act | 4 | 4 |  |
-| rec | - | 40 |  |
-| hit | KD | KD |  |
-| blk | - | - |  |
-
-Harness note: unblocked
-
 ## Zangief (01): Iron Body: Mecha Zangief and back `sp_iron:*`
 
 Input `421+LK`, status OK.
@@ -865,17 +736,17 @@ Harness note: non_attack
 
 ## Zangief (01): Siberian Blizzard `sp_blizzard:*`
 
-Input `360+KK`, status OK.
+Input `360+KK`, status TIMEOUT.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 8 | 12 | +4 |
-| act | 38 | 4 | -34 |
-| rec | - | 40 |  |
-| hit | Launch | KD |  |
+| st | 12 | - |  |
+| act | 34 | - |  |
+| rec | - | - |  |
+| hit | Launch | - |  |
 | blk | - | - |  |
 
-Harness note: unblocked
+Harness note: timeout
 
 ## Guile (02): Stand LP `norm_5lp`
 
@@ -1281,11 +1152,11 @@ Input `214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 5 | 85(59) |  |
-| rec | - | 49 |  |
-| hit | - | KD |  |
-| blk | - | -61 |  |
+| st | 10 | 9 | -1 |
+| act | 12(10) | 77(55) |  |
+| rec | 5 | 49 | +44 |
+| hit | +9 | KD |  |
+| blk | +9 | -61 | -70 |
 
 Harness note: st_from_hit
 - code timer: `strike_init:1457 timer0 {'LK': 0, 'HK': 0}`
@@ -1298,11 +1169,11 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 15 | 13 | -2 |
-| rec | - | 148 |  |
-| hit | - | KD |  |
-| blk | - | -18 |  |
+| st | 1 | 11 | +10 |
+| act | - | 1 |  |
+| rec | 46 | 150 | +104 |
+| hit | -23 | KD |  |
+| blk | -29 | -18 | +11 |
 - code timer: `shl02_01_init:93 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `shl02_01_init:102 timer0 {'LP': 130, 'HP': 130}`
 - code timer: `shl02_01_move:142 timer0 {'LP': 2, 'HP': 2}`
@@ -1315,9 +1186,9 @@ Input `air 236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 54 | 57 | +3 |
-| rec | - | 0 |  |
+| st | 25 | 24 | -1 |
+| act | 30 | 10 | -20 |
+| rec | - | 24 |  |
 | hit | DM5 | DM5 |  |
 | blk | - | - |  |
 
@@ -1563,11 +1434,11 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 26 | 27(12) |  |
-| rec | - | 31 |  |
+| st | 42 | 24 | -18 |
+| act | 4 | 4 |  |
+| rec | 31 | 31 |  |
 | hit | KD | KD |  |
-| blk | - | -17 |  |
+| blk | -17 | -17 |  |
 
 Harness note: st_from_hit
 - code timer: `murakumo_init:1537 timer0 {'LP': 1, 'HP': 12}`
@@ -1578,11 +1449,11 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 26 | 38(23) |  |
-| rec | - | 31 |  |
+| st | 42 | 35 | -7 |
+| act | 4 | 4 |  |
+| rec | 31 | 31 |  |
 | hit | KD | KD |  |
-| blk | - | -17 |  |
+| blk | -17 | -17 |  |
 
 Harness note: st_from_hit
 - code timer: `murakumo_init:1537 timer0 {'LP': 1, 'HP': 12}`
@@ -1735,17 +1606,17 @@ Input `air 623+HP`, status OK.
 
 ## Strider Hiryu (05): Kabe Hari Tsuki (LP) `sp_kabe:LP`
 
-Input `214+LP`, status OK.
+Input `214+LP`, status TIMEOUT.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 36 | 36 |  |
-| rec | - | 268 |  |
-| hit | Launch | Launch |  |
-| blk | - | - |  |
+| st | 123 | - |  |
+| act | 4 | - |  |
+| rec | 20 | - |  |
+| hit | Launch | - |  |
+| blk | -6 | - |  |
 
-Harness note: whiffed,unblocked
+Harness note: timeout
 - code timer: `kabe_init:1930 timer0 {'LP': 32, 'HP': 32}`
 - code timer: `kabe_stick:1977 timer0 {'LP': 300, 'HP': 300}`
 - code timer: `kabe_stick:1978 timer1 {'LP': 0, 'HP': 0}`
@@ -1753,17 +1624,17 @@ Harness note: whiffed,unblocked
 
 ## Strider Hiryu (05): Kabe Hari Tsuki (HP) `sp_kabe:HP`
 
-Input `214+HP`, status OK.
+Input `214+HP`, status TIMEOUT.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 36 | 36 |  |
-| rec | - | 268 |  |
-| hit | Launch | Launch |  |
-| blk | - | - |  |
+| st | 123 | - |  |
+| act | 4 | - |  |
+| rec | 20 | - |  |
+| hit | Launch | - |  |
+| blk | -6 | - |  |
 
-Harness note: whiffed,unblocked
+Harness note: timeout
 - code timer: `kabe_init:1930 timer0 {'LP': 32, 'HP': 32}`
 - code timer: `kabe_stick:1977 timer0 {'LP': 300, 'HP': 300}`
 - code timer: `kabe_stick:1978 timer1 {'LP': 0, 'HP': 0}`
@@ -1862,8 +1733,8 @@ Input `214+K`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 42 | 48 | +6 |
-| act | 10 | 37 | +27 |
-| rec | - | 0 |  |
+| act | 10 | 17 | +7 |
+| rec | - | 20 |  |
 | hit | KD | KD |  |
 | blk | - | - |  |
 
@@ -1907,11 +1778,11 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 53 | 52 | -1 |
-| rec | - | 0 |  |
-| hit | - | - |  |
-| blk | - | - |  |
+| st | 1 | 29 | +28 |
+| act | - | 1 |  |
+| rec | 52 | 23 | -29 |
+| hit | -42 | -42 |  |
+| blk | -35 | -35 |  |
 - code timer: `shl05_00_init:97 timer0 {'LP': 240, 'HP': 240}`
 - code timer: `shl05_00_init:107 timer1 {'LP': 2, 'HP': 2}`
 - code timer: `shl05_00_move:129 timer0 {'LP': 0, 'HP': 0}`
@@ -1928,7 +1799,7 @@ Input `236+KK`, status OK.
 | act | - | 1 |  |
 | rec | 38 | 139 | +101 |
 | hit | KD | KD |  |
-| blk | -21 | -30 | -9 |
+| blk | -21 | -34 | -13 |
 
 Harness note: st_from_hit
 - code timer: `shl05_02_hit:563 timer0 {'LK': 24, 'HK': 24}`
@@ -2217,8 +2088,8 @@ Input `j.2HK`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 17 | 17 |  |
-| act | 5 | 21 | +16 |
-| rec | - | 0 |  |
+| act | 5 | 9 | +4 |
+| rec | - | 12 |  |
 | hit | - | -26 |  |
 | blk | - | -33 |  |
 
@@ -2340,20 +2211,6 @@ Input `623+HP`, status OK.
 - code timer: `guren_move:2703 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `guren_up:2732 timer0 {'LP': 6, 'HP': 6}`
 
-## Hayato (12): Byakkou Hou `sp_byakko:*`
-
-Input `4,6+PP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 2 | 2 |  |
-| rec | 5 | 24 | +19 |
-| hit | +17 | +17 |  |
-| blk | +11 | +11 |  |
-
-Harness note: whiffed,unblocked
-
 ## Hayato (12): Engetsu `sp_engetsu:*`
 
 Input `236+KK`, status OK.
@@ -2375,7 +2232,7 @@ Input `236+PP`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 74 | 28 | -46 |
-| act | 85(22) | 83(20) |  |
+| act | 85(15) | 83(13) |  |
 | rec | 41 | 40 | -1 |
 | hit | -19 | Launch |  |
 | blk | -25 | -24 | +1 |
@@ -2640,8 +2497,8 @@ Input `6+HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 20(6) | 18(4) |  |
+| st | 19 | 17 | -2 |
+| act | 2 | 2 |  |
 | rec | 4 | 9 | +5 |
 | hit | +12 | +8 | -4 |
 | blk | +8 | +3 | -5 |
@@ -2731,8 +2588,8 @@ Input `air 214+LK`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 7 | 7 |  |
-| act | 3 | 34(12) |  |
-| rec | 9 | 0 | -9 |
+| act | 3 | 15(6) |  |
+| rec | 9 | 19 | +10 |
 | hit | - | +15 |  |
 | blk | - | +8 |  |
 - code timer: `jtatsumaki_init:1517 timer0 {'LK': 1, 'HK': 3}`
@@ -2744,8 +2601,8 @@ Input `air 214+HK`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 7 | 7 |  |
-| act | 3 | 34(15) |  |
-| rec | 9 | 0 | -9 |
+| act | 3 | 27(9) |  |
+| rec | 9 | 7 | -2 |
 | hit | - | +15 |  |
 | blk | - | +8 |  |
 - code timer: `jtatsumaki_init:1517 timer0 {'LK': 1, 'HK': 3}`
@@ -2964,7 +2821,7 @@ Input `air 236+PP`, status OK.
 | act | - | 1 |  |
 | rec | 71 | 87 | +16 |
 | hit | KD | KD |  |
-| blk | - | -15 |  |
+| blk | - | +9 |  |
 
 Harness note: st_from_hit
 - code timer: `shl1e_02_init:120 timer0 {'LP': 0, 'HP': 0}`
@@ -3033,8 +2890,8 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 40(22) | 75(40) |  |
+| st | 35 | 34 | -1 |
+| act | 6(4) | 42(22) |  |
 | rec | 2 | 50 | +48 |
 | hit | Launch | KD |  |
 | blk | +14 | -88 | -102 |
@@ -3313,7 +3170,7 @@ Input `236+LK`, status OK.
 | act | - | 1 |  |
 | rec | 46 | 45 | -1 |
 | hit | -29 | -5 | +24 |
-| blk | -29 | -6 | +23 |
+| blk | -29 | -7 | +22 |
 
 Harness note: st_from_hit
 - code timer: `ccannon_move:1596 timer0 {'LK': 0, 'HK': 0}`
@@ -3347,9 +3204,9 @@ Input `236+PP`, status OK.
 | act | - | 1 |  |
 | rec | 93 | 199 | +106 |
 | hit | Launch | KD |  |
-| blk | -76 | -76 |  |
+| blk | -76 | -33 | +43 |
 
-Harness note: unblocked
+Harness note: st_from_hit
 - code timer: `proton_shot:1961 timer0 {'LP': 120, 'HP': 120}`
 - code timer: `proton_shot:1962 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `proton_hold:1983 timer0 {'LP': 10, 'HP': 10}`
@@ -3364,7 +3221,7 @@ Input `236+KK`, status OK.
 | act | - | 1 |  |
 | rec | 59 | 138 | +79 |
 | hit | KD | KD |  |
-| blk | -42 | -22 | +20 |
+| blk | -42 | -113 | -71 |
 
 Harness note: st_from_hit
 - code timer: `pls2e_00_appear_init:94 timer0 {'*': 60}`

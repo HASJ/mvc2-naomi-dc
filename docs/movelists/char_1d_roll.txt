@@ -53,10 +53,10 @@ Specials
 
 Hypers
 ------
-  Move       | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  -----------+--------+----+-----+-----+-----+-----+-----+-----------
-  Rush Drill | 236+KK | 1  | 24  | 13  | -26 | -19 | [C] |
-  Beat Plane | 214+KK | 1  | 24  | 13  | -26 | -19 | [C] |
-  Hyper Roll | 236+PP | 1  | 18  | 6   | KD  | -6  | [C] |
+  Move       | Input  | St | Act | Rec | Hit  | Blk  | Src | Properties
+  -----------+--------+----+-----+-----+------+------+-----+-----------
+  Rush Drill | 236+KK | -  | -   | -   | -    | -    | [-] |
+  Beat Plane | 214+KK | 1  | -   | 170 | -160 | -153 | [C] | Projectile
+  Hyper Roll | 236+PP | 1  | -   | 146 | KD   | -129 | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -29,9 +29,8 @@ MOVE	SPEC	Sublimation	236+K	14	-	33	Launch	-16	C	Projectile
 MOVE	SPEC	Rafale Cannon	63214+P	1	-	212	Launch	-195	C	Projectile
 MOVE	HYPER	Flammeile	236+PP	14	16	-	KD	-	C	
 MOVE	HYPER	Mille Fantomes	214+KK	1	-	234	-211	-217	C	Projectile
-MOVE	HYPER	Pare-tonn're	236+KK	12	43	-	Launch	-	C	
+MOVE	HYPER	Pare-tonn're	236+KK	1	-	85	Launch	-68	C	Projectile
 MOVE	HYPER	Tour De Magie	HK, LP, 2, LK, HP	1	-	196	Launch	-179	C	Projectile
 NOTE	Schwarzaile (LP): recovery continues in a later state, so it is not listed
 NOTE	Schwarzaile (HP): recovery continues in a later state, so it is not listed
 NOTE	Flammeile: recovery continues in a later state, so it is not listed
-NOTE	Pare-tonn're: recovery continues in a later state, so it is not listed

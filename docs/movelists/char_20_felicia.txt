@@ -45,23 +45,23 @@ Specials
 --------
   Move                 | Input   | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------------+---------+----+-----+-----+-----+-----+-----+-----------
-  Delta Kick (LK)      | 623+LK  | 3  | 8   | -   | -   | -   | [C] |
-  Delta Kick (HK)      | 623+HK  | 3  | 8   | -   | -   | -   | [C] |
-  Rolling Buckler (LP) | 236+LP  | 1  | 20  | -   | -   | -   | [C] |
-  Rolling Buckler (HP) | 236+HP  | 1  | 14  | -   | -   | -   | [C] |
-  Sand Splash (LK)     | 236+LK  | 1  | 25  | 20  | -21 | -27 | [C] |
-  Sand Splash (HK)     | 236+HK  | 1  | 25  | 20  | -21 | -27 | [C] |
-  Cat Spike (LP)       | 623+LP  | 1  | 13  | 12  | KD  | -7  | [C] |
-  Cat Spike (HP)       | 623+HP  | 1  | 22  | 14  | KD  | -18 | [C] |
+  Delta Kick (LK)      | 623+LK  | 5  | 6   | -   | -   | -   | [C] |
+  Delta Kick (HK)      | 623+HK  | 5  | 6   | -   | -   | -   | [C] |
+  Rolling Buckler (LP) | 236+LP  | 5  | 16  | -   | -   | -   | [C] |
+  Rolling Buckler (HP) | 236+HP  | 7  | 8   | -   | -   | -   | [C] |
+  Sand Splash (LK)     | 236+LK  | 10 | 3   | 33  | -12 | -18 | [C] |
+  Sand Splash (HK)     | 236+HK  | 10 | 3   | 33  | -12 | -18 | [C] |
+  Cat Spike (LP)       | 623+LP  | 10 | 4   | 12  | KD  | +2  | [C] |
+  Cat Spike (HP)       | 623+HP  | 19 | 4   | 14  | KD  | +0  | [C] |
   Hell Cat             | 63214+K | -  | -   | 26  | -   | -   | [C] |
 
 Hypers
 ------
   Move              | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Dancing Flash     | 236+PP | 1  | 21  | -   | -   | -   | [C] |
-  Please Help Me    | 214+KK | 1  | 20  | -   | DM5 | -   | [C] |
-  Super Sand Splash | 236+KK | 1  | 32  | -   | -   | -   | [C] |
+  Dancing Flash     | 236+PP | 13 | 9   | -   | -   | -   | [C] |
+  Please Help Me    | 214+KK | 1  | -   | 83  | DM5 | -66 | [C] | Projectile
+  Super Sand Splash | 236+KK | 9  | 3   | 21  | +0  | -6  | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
@@ -72,5 +72,3 @@ Notes
   * Rolling Buckler (LP): recovery continues in a later state, so it is not listed
   * Rolling Buckler (HP): recovery continues in a later state, so it is not listed
   * Dancing Flash: recovery continues in a later state, so it is not listed
-  * Please Help Me: recovery continues in a later state, so it is not listed
-  * Super Sand Splash: recovery continues in a later state, so it is not listed

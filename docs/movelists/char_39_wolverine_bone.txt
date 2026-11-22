@@ -42,8 +42,8 @@ Specials
   Tornado Claw (HP)      | 623+HP | 7  | 11  | -   | Launch | -   | [C] |
   Berserker Barrage (LP) | 236+LP | -  | -   | -   | -      | -   | [-] |
   Berserker Barrage (HP) | 236+HP | -  | -   | -   | -      | -   | [-] |
-  Berserker Slash (LP)   | 214+LP | 1  | 3   | 5   | Launch | +10 | [C] |
-  Berserker Slash (HP)   | 214+HP | 1  | 3   | 5   | Launch | +10 | [C] |
+  Berserker Slash (LP)   | 214+LP | 20 | 2   | 20  | Launch | -4  | [C] |
+  Berserker Slash (HP)   | 214+HP | 20 | 2   | 20  | Launch | -4  | [C] |
 
 Hypers
 ------

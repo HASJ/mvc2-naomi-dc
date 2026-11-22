@@ -29,13 +29,13 @@ MOVE	SPEC	Bison Warp (L)	623+any	-	-	52	-	-	C
 MOVE	SPEC	Bison Warp (H)	623+any	-	-	52	-	-	C	
 MOVE	SPEC	Head Press	[2]8+K	21	4	-	-	-	C	
 MOVE	SPEC	Somersault Skull Diver	[2]8+P	45	12	-	KD	-	C	Overhead
-MOVE	SPEC	Psycho Field	63214+P	1	4	46	-39	-32	C	
+MOVE	SPEC	Psycho Field	63214+P	1	-	49	-39	-32	C	Projectile
 MOVE	SPEC	Flight	214+KK	-	-	20	-	-	C	
-MOVE	HYPER	Knee Press Nightmare	236+KK	1	1	7	+10	+10	C	
-MOVE	HYPER	Psycho Crusher	236+PP	1	28	-	KD	-	C	
-MOVE	HYPER	Psycho Explosion	63214+PP	52	14(11)	-	-	-	C	
+MOVE	HYPER	Knee Press Nightmare	236+KK	24	6	-	-	-	C	
+MOVE	HYPER	Psycho Crusher	236+PP	35	9(6)	-	KD	-	C	
+MOVE	HYPER	Psycho Explosion	63214+PP	-	-	-	-	-	-	
 NOTE	Double Knee Press: recovery continues in a later state, so it is not listed
 NOTE	Head Press: recovery continues in a later state, so it is not listed
 NOTE	Somersault Skull Diver: recovery continues in a later state, so it is not listed
+NOTE	Knee Press Nightmare: recovery continues in a later state, so it is not listed
 NOTE	Psycho Crusher: recovery continues in a later state, so it is not listed
-NOTE	Psycho Explosion: recovery continues in a later state, so it is not listed

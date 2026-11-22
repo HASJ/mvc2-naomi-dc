@@ -21,13 +21,9 @@ MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-
 MOVE	NORM	Jump LK	j.LK	5	10	10	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	8	8	6	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	
-MOVE	SPEC	Dark Thunder (LP)	41236+LP	1	54	-	-	-	C	
-MOVE	SPEC	Dark Thunder (HP)	41236+HP	1	54	-	-	-	C	
-MOVE	SPEC	Inferno	63214+P	1	90	-	-	-	C	
+MOVE	SPEC	Dark Thunder (LP)	41236+LP	1	-	77	-67	-67	C	Projectile
+MOVE	SPEC	Dark Thunder (HP)	41236+HP	1	-	77	-67	-67	C	Projectile
+MOVE	SPEC	Inferno	63214+P	-	-	-	-	-	-	
 MOVE	HYPER	Heart of Darkness	236+PP	1	-	130	-120	-120	C	Projectile
-MOVE	HYPER	Armageddon	236+KK	119	8	-	-	-	C	
+MOVE	HYPER	Armageddon	236+KK	-	-	-	-	-	-	
 MOVE	HYPER	Judgement Day	214+PP	1	-	71	KD	-54	C	Projectile
-NOTE	Armageddon: recovery continues in a later state, so it is not listed
-NOTE	Dark Thunder (LP): recovery continues in a later state, so it is not listed
-NOTE	Dark Thunder (HP): recovery continues in a later state, so it is not listed
-NOTE	Inferno: recovery continues in a later state, so it is not listed

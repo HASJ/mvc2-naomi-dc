@@ -473,7 +473,8 @@ static int tr_fighter_actionable( const PLAYER_WORK *w )
 
 static int tr_dc_snapshot_active_atck( const PLAYER_WORK *w, const FRAME_BOX *fb )
 {
-	int has_box = ( ( fb->atck_box & BOX_MASK ) != 0 ) || ( fb->atck_box2 != 0 ) ;
+	/* Match src/hit.c:84,91: negative atck_box2 (0x8000 bit set) is a throw/proximity/counter box, not an attack hitbox. */
+	int has_box = ( ( fb->atck_box & BOX_MASK ) != 0 ) || ( fb->atck_box2 > 0 ) ;
 	if( !has_box ) return 0 ;
 	if( w->cg_atck_flag & CG_ATCK_ALL ) return ( w->cg_atck_flag & CG_ATCK_ON ) ? 1 : 0 ;
 	return ( w->atck_flag != 0 ) ? 1 : 0 ;

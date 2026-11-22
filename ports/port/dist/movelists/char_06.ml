@@ -33,10 +33,8 @@ MOVE	SPEC	Optic Blast (HP)	236+HP	-	-	-	-	-	-	AirFin
 MOVE	SPEC	Gene Splice	623+P	6	20	5	Launch	-7	C	
 MOVE	SPEC	Running Neckbreaker	[4]6+K	-	-	47	-	-	C	
 MOVE	SPEC	Cyclone Kick	214+K	11	6	-	-	-	C	
-MOVE	SPEC	Optic Sweep	632+P	-	-	-	KD	-	C	
-MOVE	SPEC	Rapid Punches	[4]6+P	1	28	-	-	-	C	
+MOVE	SPEC	Optic Sweep	632+P	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Rapid Punches	[4]6+P	10	11(5)	8	+7	+7	C	
 MOVE	HYPER	Super Optic Blast	236+KK	-	-	-	-	-	-	
 MOVE	HYPER	Mega Optic Blast	236+PP	-	-	-	-	-	-	Soft KD
 NOTE	Cyclone Kick: start-up or recovery depends on a held button or a code timer
-NOTE	Optic Sweep: start-up or recovery depends on a held button or a code timer
-NOTE	Rapid Punches: recovery continues in a later state, so it is not listed

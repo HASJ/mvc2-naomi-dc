@@ -14,7 +14,7 @@ MOVE	NORM	Crouch MP	2MP	12	4	40	-20	-26	C
 MOVE	NORM	Crouch HP	2HP	11	4	47	Launch	-33	C	
 MOVE	NORM	Crouch LK	2LK	7	4	28	-21	-14	C	Low
 MOVE	NORM	Crouch MK	2MK	11	6	32	-14	-20	C	
-MOVE	NORM	Crouch HK	2HK	1	13(10)	41	Launch	-27	C	
+MOVE	NORM	Crouch HK	2HK	10	4	41	Launch	-27	C	
 MOVE	NORM	Jump LP	j.LP	7	12	4	-	-	C	Overhead
 MOVE	NORM	Jump MP	j.MP	11	6	14	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump HP	j.HP	15	9	20	-	-	C	Overhead,AirFin

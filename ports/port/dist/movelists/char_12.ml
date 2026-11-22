@@ -24,7 +24,7 @@ MOVE	NORM	Jump HK	j.HK	9	4	14	+21	+14	M	Overhead,AirFin
 MOVE	CMD	Back + standing LP	4+LP	13	2	22	-5	-10	M	
 MOVE	CMD	Back + standing HP	4+HP	7	3	12	+10	+5	M	
 MOVE	CMD	Forward + standing HP	6+HP	17	3	12	+10	+3	M	
-MOVE	CMD	Jumping down + HK	j.2HK	17	21	0	-26	-33	M	Overhead
+MOVE	CMD	Jumping down + HK	j.2HK	17	9	12	-26	-33	M	Overhead
 MOVE	CMD	Target Combo (4 hits)	4LP, LP, LP, LP	16	4	22	Launch	-12	C	Chain
 MOVE	CMD	Target Combo (6 hits)	4LP, LP, LP, HK, LP, LP	47	4	48	Launch	-34	C	Overhead,Chain
 MOVE	CMD	Target Combo (6 hits)	4LP, LP, HP, HK, LP, LP	47	4	48	Launch	-34	C	Overhead,Chain
@@ -35,9 +35,8 @@ MOVE	SPEC	Shiden (LP)	236+LP	8	25(6)	32	Launch	-39	M
 MOVE	SPEC	Shiden (HP)	236+HP	11	25(6)	32	Launch	-39	M	
 MOVE	SPEC	Guren (LP)	623+LP	13	19	27	Launch	-26	M	
 MOVE	SPEC	Guren (HP)	623+HP	16	35	40	Launch	-55	M	
-MOVE	SPEC	Byakkou Hou	4,6+PP	11	2	24	+17	+11	M	
+MOVE	SPEC	Byakkou Hou	4,6+PP	-	-	-	-	-	-	
 MOVE	HYPER	Engetsu	236+KK	19	1	107	KD	-93	M	
-MOVE	HYPER	Rasetsu Zan	236+PP	28	83(20)	40	Launch	-24	M	
+MOVE	HYPER	Rasetsu Zan	236+PP	28	83(13)	40	Launch	-24	M	
 MOVE	HYPER	Plasma Field	214+KK	23	1	48	Launch	-25	M	Projectile
 MOVE	HYPER	Black Hayato	LP, HP, 4, LK, HK	8	29(4)	24	KD	-6	M	
-NOTE	Jumping down + HK: recovery continues in a later state, so it is not listed

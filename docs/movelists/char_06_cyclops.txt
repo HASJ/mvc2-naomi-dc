@@ -48,15 +48,15 @@ Command Normals
 
 Specials
 --------
-  Move                | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  --------------------+--------+----+-----+-----+--------+-----+-----+-------------
-  Optic Blast (LP)    | 236+LP | -  | -   | -   | -      | -   | [-] | Air Finisher
-  Optic Blast (HP)    | 236+HP | -  | -   | -   | -      | -   | [-] | Air Finisher
-  Gene Splice         | 623+P  | 6  | 20  | 5   | Launch | -7  | [C] |
-  Running Neckbreaker | [4]6+K | -  | -   | 47  | -      | -   | [C] |
-  Cyclone Kick        | 214+K  | 11 | 6   | -   | -      | -   | [C] |
-  Optic Sweep         | 632+P  | -  | -   | -   | KD     | -   | [C] |
-  Rapid Punches       | [4]6+P | 1  | 28  | -   | -      | -   | [C] |
+  Move                | Input  | St | Act   | Rec | Hit    | Blk | Src | Properties
+  --------------------+--------+----+-------+-----+--------+-----+-----+-------------
+  Optic Blast (LP)    | 236+LP | -  | -     | -   | -      | -   | [-] | Air Finisher
+  Optic Blast (HP)    | 236+HP | -  | -     | -   | -      | -   | [-] | Air Finisher
+  Gene Splice         | 623+P  | 6  | 20    | 5   | Launch | -7  | [C] |
+  Running Neckbreaker | [4]6+K | -  | -     | 47  | -      | -   | [C] |
+  Cyclone Kick        | 214+K  | 11 | 6     | -   | -      | -   | [C] |
+  Optic Sweep         | 632+P  | -  | -     | -   | -      | -   | [-] | Soft KD
+  Rapid Punches       | [4]6+P | 10 | 11(5) | 8   | +7     | +7  | [C] |
 
 Hypers
 ------
@@ -70,5 +70,3 @@ Hypers
 Notes
 -----
   * Cyclone Kick: start-up or recovery depends on a held button or a code timer
-  * Optic Sweep: start-up or recovery depends on a held button or a code timer
-  * Rapid Punches: recovery continues in a later state, so it is not listed

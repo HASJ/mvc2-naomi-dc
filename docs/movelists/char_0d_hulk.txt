@@ -13,26 +13,26 @@ Assists
 
 Normals
 -------
-  Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+--------+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 8  | 5      | 31  | -18    | -18 | [C] |
-  Stand MP  | 5MP   | 12 | 7      | 31  | Launch | -20 | [C] |
-  Stand HP  | 5HP   | 14 | 2      | 50  | Launch | -34 | [C] |
-  Stand LK  | 5LK   | 5  | 4      | 22  | -15    | -8  | [C] |
-  Stand MK  | 5MK   | 11 | 4      | 31  | Launch | -17 | [C] |
-  Stand HK  | 5HK   | 18 | 6      | 45  | Launch | -33 | [C] |
-  Crouch LP | 2LP   | 8  | 2      | 30  | -14    | -14 | [C] |
-  Crouch MP | 2MP   | 12 | 4      | 40  | -20    | -26 | [C] |
-  Crouch HP | 2HP   | 11 | 4      | 47  | Launch | -33 | [C] |
-  Crouch LK | 2LK   | 7  | 4      | 28  | -21    | -14 | [C] | Low
-  Crouch MK | 2MK   | 11 | 6      | 32  | -14    | -20 | [C] |
-  Crouch HK | 2HK   | 1  | 13(10) | 41  | Launch | -27 | [C] |
-  Jump LP   | j.LP  | 7  | 12     | 4   | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 11 | 6      | 14  | -      | -   | [C] | Overhead,Air Finisher
-  Jump HP   | j.HP  | 15 | 9      | 20  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 6  | 10     | 9   | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 9  | 10     | 10  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 16 | 8      | 10  | -      | -   | [C] | Overhead,Air Finisher
+  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Stand LP  | 5LP   | 8  | 5   | 31  | -18    | -18 | [C] |
+  Stand MP  | 5MP   | 12 | 7   | 31  | Launch | -20 | [C] |
+  Stand HP  | 5HP   | 14 | 2   | 50  | Launch | -34 | [C] |
+  Stand LK  | 5LK   | 5  | 4   | 22  | -15    | -8  | [C] |
+  Stand MK  | 5MK   | 11 | 4   | 31  | Launch | -17 | [C] |
+  Stand HK  | 5HK   | 18 | 6   | 45  | Launch | -33 | [C] |
+  Crouch LP | 2LP   | 8  | 2   | 30  | -14    | -14 | [C] |
+  Crouch MP | 2MP   | 12 | 4   | 40  | -20    | -26 | [C] |
+  Crouch HP | 2HP   | 11 | 4   | 47  | Launch | -33 | [C] |
+  Crouch LK | 2LK   | 7  | 4   | 28  | -21    | -14 | [C] | Low
+  Crouch MK | 2MK   | 11 | 6   | 32  | -14    | -20 | [C] |
+  Crouch HK | 2HK   | 10 | 4   | 41  | Launch | -27 | [C] |
+  Jump LP   | j.LP  | 7  | 12  | 4   | -      | -   | [C] | Overhead
+  Jump MP   | j.MP  | 11 | 6   | 14  | -      | -   | [C] | Overhead,Air Finisher
+  Jump HP   | j.HP  | 15 | 9   | 20  | -      | -   | [C] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 6  | 10  | 9   | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 9  | 10  | 10  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 16 | 8   | 10  | -      | -   | [C] | Overhead,Air Finisher
 
 Command Normals
 ---------------

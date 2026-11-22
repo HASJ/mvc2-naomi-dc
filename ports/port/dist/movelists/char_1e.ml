@@ -22,7 +22,7 @@ MOVE	NORM	Jump LK	j.LK	8	10	0	+8	+7	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	10	6	+2	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	8	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Forward + HP overhead chop	6+HP	27	8	16	-1	-6	M	Overhead
-MOVE	CMD	Forward + HK hop kick	6+HK	1	18(4)	9	+8	+3	M	
+MOVE	CMD	Forward + HK hop kick	6+HK	17	2	9	+8	+3	M	
 MOVE	CMD	Command Throw	63214+HK	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gou Hadouken (LP)	236+LP	13	1	43	-14	-21	M	Projectile
@@ -31,8 +31,8 @@ MOVE	SPEC	Gou Shouryuuken (LP)	623+LP	5	14	36	KD	-32	M
 MOVE	SPEC	Gou Shouryuuken (HP)	623+HP	2	25	62	Launch	-66	M	
 MOVE	SPEC	Tatsumaki Zankuukyaku (LK)	214+LK	3	18(6)	20	KD	-4	M	
 MOVE	SPEC	Tatsumaki Zankuukyaku (HK)	214+HK	3	36(10)	20	KD	-4	M	
-MOVE	SPEC	Tatsumaki Zankuukyaku in the air (LK)	air 214+LK	7	34(12)	0	+15	+8	M	
-MOVE	SPEC	Tatsumaki Zankuukyaku in the air (HK)	air 214+HK	7	34(15)	0	+15	+8	M	
+MOVE	SPEC	Tatsumaki Zankuukyaku in the air (LK)	air 214+LK	7	15(6)	19	+15	+8	M	
+MOVE	SPEC	Tatsumaki Zankuukyaku in the air (HK)	air 214+HK	7	27(9)	7	+15	+8	M	
 MOVE	SPEC	Zankuu Hadouken (LP)	air 236+LP	9	1	31	-2	-9	M	AirFin,GB,Projectile
 MOVE	SPEC	Zankuu Hadouken (HP)	air 236+HP	9	1	33	-4	-11	M	AirFin,GB,Projectile
 MOVE	SPEC	Ashura Senkuu forward (LP)	623+LP	-	-	54	-	-	M	
@@ -45,11 +45,8 @@ MOVE	SPEC	Ashura Senkuu back (LK)	421+LK	-	-	14	-	-	M
 MOVE	SPEC	Ashura Senkuu back (HK)	421+HK	-	-	38	-	-	M	
 MOVE	SPEC	Tenma Kuujinkyaku (LK)	air 236+LK	13	11	12	Launch	+0	M	
 MOVE	SPEC	Tenma Kuujinkyaku (HK)	air 236+HK	17	11	4	+12	+11	M	
-MOVE	HYPER	Tenma Gou Zankuu	air 236+PP	17	1	87	KD	-15	M	Projectile
+MOVE	HYPER	Tenma Gou Zankuu	air 236+PP	17	1	87	KD	+9	M	Projectile
 MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK, HP	-	-	94	-	-	M	
 MOVE	HYPER	Messatsu Gou Shouryuu	236+PP	5	58(40)	64	Launch	-54	M	
 MOVE	HYPER	Messatsu Gou Hadou	214+PP	28	1	75	KD	-8	M	Projectile
-MOVE	HYPER	Messatsu Gou Rasen	236+KK	1	75(40)	50	KD	-88	M	
-NOTE	Jump LP: recovery continues in a later state, so it is not listed
-NOTE	Tenma Kuujinkyaku (LK): recovery continues in a later state, so it is not listed
-NOTE	Tenma Kuujinkyaku (HK): recovery continues in a later state, so it is not listed
+MOVE	HYPER	Messatsu Gou Rasen	236+KK	34	42(22)	50	KD	-88	M	

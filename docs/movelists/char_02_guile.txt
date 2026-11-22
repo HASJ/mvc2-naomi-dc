@@ -63,14 +63,8 @@ Hypers
 ------
   Move              | Input      | St | Act    | Rec | Hit | Blk | Src | Properties
   ------------------+------------+----+--------+-----+-----+-----+-----+-----------
-  Somersault Strike | 214+KK     | 1  | 85(59) | 49  | KD  | -61 | [M] |
-  Sonic Hurricane   | 236+PP     | 1  | 13     | 148 | KD  | -18 | [M] |
-  Crossfire Assault | air 236+KK | 1  | 57     | 0   | DM5 | -   | [M] |
+  Somersault Strike | 214+KK     | 9  | 77(55) | 49  | KD  | -61 | [M] |
+  Sonic Hurricane   | 236+PP     | 11 | 1      | 150 | KD  | -18 | [M] | Projectile
+  Crossfire Assault | air 236+KK | 24 | 10     | 24  | DM5 | -   | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Somersault Strike: recovery continues in a later state, so it is not listed
-  * Sonic Hurricane: recovery continues in a later state, so it is not listed
-  * Crossfire Assault: recovery continues in a later state, so it is not listed

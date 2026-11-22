@@ -51,10 +51,10 @@ Specials
 
 Hypers
 ------
-  Move       | Input  | St | Act   | Rec | Hit    | Blk  | Src | Properties
-  -----------+--------+----+-------+-----+--------+------+-----+-----------
-  King Kobun | 214+PP | 1  | 172   | 12  | Launch | -166 | [C] |
-  Lunch Rush | 236+PP | 1  | 28(8) | 96  | HKD    | -82  | [C] |
+  Move       | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  -----------+--------+----+-----+-----+-----+-----+-----+-----------
+  King Kobun | 214+PP | -  | -   | -   | -   | -   | [-] |
+  Lunch Rush | 236+PP | 25 | 4   | 96  | HKD | -82 | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

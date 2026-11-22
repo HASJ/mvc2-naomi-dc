@@ -36,20 +36,20 @@ Normals
 
 Specials
 --------
-  Move                | Input   | St | Act   | Rec | Hit | Blk | Src | Properties
-  --------------------+---------+----+-------+-----+-----+-----+-----+-----------
-  Berserker Claw (LP) | 236+LP  | 11 | 20    | -   | KD  | -   | [C] |
-  Berserker Claw (HP) | 236+HP  | 19 | 32    | -   | KD  | -   | [C] |
-  Birdie              | 63214+K | 1  | -     | 51  | -34 | -34 | [C] | Projectile
-  Wild Fang           | 63214+P | 1  | 20(8) | -   | -   | -   | [C] |
+  Move                | Input   | St | Act | Rec | Hit | Blk | Src | Properties
+  --------------------+---------+----+-----+-----+-----+-----+-----+-----------
+  Berserker Claw (LP) | 236+LP  | 11 | 20  | -   | KD  | -   | [C] |
+  Berserker Claw (HP) | 236+HP  | 19 | 32  | -   | KD  | -   | [C] |
+  Birdie              | 63214+K | 1  | -   | 51  | -34 | -34 | [C] | Projectile
+  Wild Fang           | 63214+P | 17 | 4   | -   | -   | -   | [C] |
 
 Hypers
 ------
-  Move             | Input    | St | Act   | Rec | Hit | Blk | Src | Properties
-  -----------------+----------+----+-------+-----+-----+-----+-----+-----------
-  Berserker Claw X | 236+PP   | 39 | 20    | -   | DM5 | -   | [C] |
-  Hyper Birdie     | 63214+KK | 1  | -     | 46  | -29 | -29 | [C] | Projectile
-  Weapon X Rush    | 623+PP   | 29 | 11(7) | -   | DM5 | -   | [C] |
+  Move             | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  -----------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Berserker Claw X | 236+PP   | 39 | 20  | -   | DM5 | -   | [C] |
+  Hyper Birdie     | 63214+KK | 1  | -   | 46  | -29 | -29 | [C] | Projectile
+  Weapon X Rush    | 623+PP   | 39 | 1   | -   | DM5 | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

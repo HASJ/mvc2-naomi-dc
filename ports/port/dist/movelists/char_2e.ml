@@ -31,8 +31,7 @@ MOVE	SPEC	Repulsor Blast (HP)	63214+HP	11	81(21)	21	KD	-46	M
 MOVE	SPEC	Shoulder Cannon (LP)	236+LP	15	1	37	+1	-64	M	Projectile
 MOVE	SPEC	Shoulder Cannon (HP)	236+HP	22	1	54	-8	-87	M	Projectile
 MOVE	SPEC	Flight	214+KK	-	-	13	-	-	M	
-MOVE	SPEC	Shoulder Cannon, crouching (LK)	236+LK	14	1	45	-5	-6	M	Projectile
+MOVE	SPEC	Shoulder Cannon, crouching (LK)	236+LK	14	1	45	-5	-7	M	Projectile
 MOVE	SPEC	Shoulder Cannon, crouching (HK)	236+HK	17	1	58	-11	-12	M	Projectile
-MOVE	HYPER	Proton Cannon	236+PP	29	1	199	KD	-76	M	Projectile
-MOVE	HYPER	War Destroyer	236+KK	20	1	138	KD	-22	M	AirFin,Projectile
-NOTE	Air heavy kick with down: recovery continues in a later state, so it is not listed
+MOVE	HYPER	Proton Cannon	236+PP	29	1	199	KD	-33	M	Projectile
+MOVE	HYPER	War Destroyer	236+KK	20	1	138	KD	-113	M	AirFin,Projectile

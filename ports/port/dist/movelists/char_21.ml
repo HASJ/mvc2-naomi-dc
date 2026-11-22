@@ -30,9 +30,7 @@ MOVE	SPEC	Somersault Shell (LK)	[2]8+LK	7	15	9	Launch	-6	C
 MOVE	SPEC	Somersault Shell (HK)	[2]8+HK	7	18(15)	6	Launch	+6	C	
 MOVE	SPEC	Moonsault Slash (LK)	air 896+LK	16	7	4	KD	-	C	AirFin
 MOVE	SPEC	Moonsault Slash (HK)	air 896+HK	18	7	4	KD	-	C	AirFin
-MOVE	HYPER	Sonic Break	236+PP	1	24	-	-	-	C	
-MOVE	HYPER	Somersault Justice	214+KK	1	5	-	-	-	C	
-MOVE	HYPER	Crossfire Blitz	236+KK	1	55	-	DM5	-	C	
-NOTE	Sonic Break: recovery continues in a later state, so it is not listed
-NOTE	Somersault Justice: recovery continues in a later state, so it is not listed
+MOVE	HYPER	Sonic Break	236+PP	1	-	23	+0	-6	C	Projectile
+MOVE	HYPER	Somersault Justice	214+KK	10	12(10)	5	+9	+9	C	
+MOVE	HYPER	Crossfire Blitz	236+KK	24	32	-	DM5	-	C	
 NOTE	Crossfire Blitz: recovery continues in a later state, so it is not listed

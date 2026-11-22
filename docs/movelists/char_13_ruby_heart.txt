@@ -56,7 +56,7 @@ Hypers
   ---------------+-------------------+----+-----+-----+--------+------+-----+-----------
   Flammeile      | 236+PP            | 14 | 16  | -   | KD     | -    | [C] |
   Mille Fantomes | 214+KK            | 1  | -   | 234 | -211   | -217 | [C] | Projectile
-  Pare-tonn're   | 236+KK            | 12 | 43  | -   | Launch | -    | [C] |
+  Pare-tonn're   | 236+KK            | 1  | -   | 85  | Launch | -68  | [C] | Projectile
   Tour De Magie  | HK, LP, 2, LK, HP | 1  | -   | 196 | Launch | -179 | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
@@ -66,4 +66,3 @@ Notes
   * Schwarzaile (LP): recovery continues in a later state, so it is not listed
   * Schwarzaile (HP): recovery continues in a later state, so it is not listed
   * Flammeile: recovery continues in a later state, so it is not listed
-  * Pare-tonn're: recovery continues in a later state, so it is not listed

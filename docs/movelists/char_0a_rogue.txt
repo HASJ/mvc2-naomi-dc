@@ -45,7 +45,7 @@ Specials
   Screw Piledriver, Zangief's power         | 360+P  | -  | -   | 38  | -    | -   | [C] |
   Rising Repeating Punches (LP)             | 623+LP | -  | -   | 51  | -    | -   | [C] |
   Rising Repeating Punches (HP)             | 623+HP | -  | -   | 60  | -    | -   | [C] |
-  Dive Punch                                | 623+K  | 1  | 6   | -   | Wall | -   | [C] | Air Finisher
+  Dive Punch                                | 623+K  | 15 | 12  | -   | Wall | -   | [C] | Air Finisher
 
 Hypers
 ------

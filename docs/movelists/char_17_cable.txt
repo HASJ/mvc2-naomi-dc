@@ -57,14 +57,13 @@ Hypers
 ------
   Move             | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   -----------------+--------+----+-----+-----+--------+-----+-----+-----------
-  Hyper Viper Beam | 236+PP | 75 | 5   | -   | Launch | -   | [C] |
+  Hyper Viper Beam | 236+PP | 1  | -   | 78  | Launch | -61 | [C] | Projectile
   Time Flip        | 236+KK | 1  | -   | 81  | -71    | -64 | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Hyper Viper Beam: recovery continues in a later state, so it is not listed
   * Psy-Charge: recovery continues in a later state, so it is not listed
   * Psimitar (LP): recovery continues in a later state, so it is not listed
   * Psimitar (HP): recovery continues in a later state, so it is not listed

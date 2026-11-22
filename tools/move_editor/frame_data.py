@@ -359,7 +359,10 @@ def compute_sequence_timing(
     for i, fr in enumerate(frames):
         dur, hold = frame_duration(fr, hold_dur)
         fb = frame_boxes[fr.box] if 0 <= fr.box < len(frame_boxes) else FrameBox()
-        has_hitbox = bool((fb.atck_box & BOX_MASK) or (fb.atck_box2 & BOX_MASK))
+        # FRAME_BOX.atck_box2 is a signed Sint16: bit 15 (0x8000) marks a throw/proximity/counter box,
+        # not an attack hitbox (src/hit.c:91 only checks atck_box2 > 0).
+        atck2_signed = fb.atck_box2 - 0x10000 if fb.atck_box2 >= 0x8000 else fb.atck_box2
+        has_hitbox = bool((fb.atck_box & BOX_MASK) or (atck2_signed > 0 and (atck2_signed & BOX_MASK)))
         if count_atk_flag and (fr.atck & ATK):
             has_hitbox = True
         is_ate = bool(fr.atck & ATE)

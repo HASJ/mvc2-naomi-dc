@@ -27,16 +27,13 @@ MOVE	SPEC	Web Ball (LP)	236+LP	1	-	37	-27	-20	C	Projectile
 MOVE	SPEC	Web Ball (HP)	236+HP	1	-	65	-55	-48	C	Projectile
 MOVE	SPEC	Web Swing (LK)	214+LK	11	10	-	KD	-	C	
 MOVE	SPEC	Web Swing (HK)	214+HK	15	10	-	KD	-	C	
-MOVE	SPEC	Web Throw (LP)	63214+LP	191	43	-	-	-	C	
-MOVE	SPEC	Web Throw (HP)	63214+HP	186	43	-	-	-	C	
-MOVE	HYPER	Maximum Spider	236+PP	1	8	-	KD	-	C	
-MOVE	HYPER	Crawler Assault	236+KK	1	93(72)	-	-	-	C	
-MOVE	HYPER	Ultimate Web Throw	214+PP	1	35	21	-38	-38	C	
+MOVE	SPEC	Web Throw (LP)	63214+LP	1	-	232	-222	-215	C	Projectile
+MOVE	SPEC	Web Throw (HP)	63214+HP	1	-	227	-217	-210	C	Projectile
+MOVE	HYPER	Maximum Spider	236+PP	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Crawler Assault	236+KK	33	61(20)	-	-	-	C	
+MOVE	HYPER	Ultimate Web Throw	214+PP	9	-	202	-185	-185	C	Projectile
 NOTE	Spider Sting (LP): recovery continues in a later state, so it is not listed
 NOTE	Spider Sting (HP): recovery continues in a later state, so it is not listed
 NOTE	Web Swing (LK): recovery continues in a later state, so it is not listed
 NOTE	Web Swing (HK): recovery continues in a later state, so it is not listed
-NOTE	Web Throw (LP): recovery continues in a later state, so it is not listed
-NOTE	Web Throw (HP): recovery continues in a later state, so it is not listed
-NOTE	Maximum Spider: recovery continues in a later state, so it is not listed
 NOTE	Crawler Assault: recovery continues in a later state, so it is not listed

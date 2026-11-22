@@ -24,5 +24,5 @@ MOVE	NORM	Jump HK	j.HK	13	12	16	-	-	C	Overhead,AirFin
 MOVE	SPEC	Carbonadium Coil	236+P	-	-	-	-	-	-	
 MOVE	SPEC	Kuuchuu Carbonadium Coil	air 236+K	-	-	-	-	-	-	
 MOVE	SPEC	Omega Strike	236+K	-	-	-	-	-	-	
-MOVE	HYPER	Omega Destroyer	214+PP	1	6	155	KD	-143	C	
-MOVE	HYPER	Omega Destroyer in the air	air 214+PP	1	19	12	DM6	-	C	
+MOVE	HYPER	Omega Destroyer	214+PP	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Omega Destroyer in the air	air 214+PP	16	4	12	DM6	-	C	
