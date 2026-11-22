@@ -46,7 +46,7 @@ Command Normals
 Specials
 --------
   Move                      | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
-  --------------------------+------------+----+-----+-----+--------+-----+-----+-------------
+  --------------------------+------------+----+-----+-----+--------+-----+-----+--------------
   Cannon Spike (LK)         | 623+LK     | -  | -   | -   | -      | -   | [-] |
   Cannon Spike (HK)         | 623+HK     | -  | -   | -   | -      | -   | [-] |
   Spiral Arrow (LK)         | 236+LK     | 13 | 8   | -   | KD     | -   | [C] |
@@ -55,8 +55,8 @@ Specials
   Axle Spin Knuckle (HP)    | 236+HP     | 23 | 20  | 12  | -8     | -14 | [C] |
   Hooligan Combination (LK) | 214+LK     | 45 | 9   | -   | KD     | -   | [C] | Low
   Hooligan Combination (HK) | 214+HK     | 45 | 9   | -   | KD     | -   | [C] | Low
-  Cannon Revenge (LP)       | 63214+LP   | 71 | 17  | -   | Launch | -   | [C] |
-  Cannon Revenge (HP)       | 63214+HP   | 65 | 4   | 22  | Wall   | -8  | [C] |
+  Cannon Revenge (LP)       | 63214+LP   | 71 | 17  | -   | Launch | -   | [C] | Invuln:67-87F
+  Cannon Revenge (HP)       | 63214+HP   | 65 | 4   | 22  | Wall   | -8  | [C] | Invuln:57-90F
   Cannon Strike (LK)        | air 214+LK | 19 | 9   | -   | Launch | -   | [C] | Air Finisher
   Cannon Strike (HK)        | air 214+HK | 21 | 9   | -   | Launch | -   | [C] | Air Finisher
   Cannon Drill (LK)         | air 236+LK | 11 | 8   | -   | KD     | -   | [C] | Air Finisher
@@ -65,9 +65,9 @@ Specials
 Hypers
 ------
   Move                  | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  ----------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  ----------------------+--------+----+-----+-----+-----+-----+-----+----------------------------
   Spin Drive Smasher    | 236+KK | 20 | 12  | -   | -   | -   | [C] |
-  Killer Bee Assault    | 214+PP | -  | -   | -   | -   | -   | [-] | Soft KD
+  Killer Bee Assault    | 214+PP | -  | -   | -   | -   | -   | [-] | Soft KD,Invuln:9-16F;21-81F
   Reverse Shaft Breaker | 214+KK | 15 | 8   | -   | KD  | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

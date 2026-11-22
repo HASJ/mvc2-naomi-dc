@@ -8,10 +8,10 @@ Unique traits
 Assists
 -------
   Slot  | Assist           | Type     | THC Hyper   | Details
-  ------+------------------+----------+-------------+--------------------------------
+  ------+------------------+----------+-------------+-----------------------------------------
   Alpha | Gamma Slam (L)   | Ground   | Gamma Wave  | Pos:-48, Dmg:8, Mid, Projectile
-  Beta  | Gamma Charge (L) | Dash     | Gamma Crush | Pos:+16, Dmg:21, Mid, Launch
-  Gamma | Gamma Charge (L) | Anti-air | Gamma Quake | Pos:-48, Dmg:21, Mid, Launch
+  Beta  | Gamma Charge (L) | Dash     | Gamma Crush | Pos:+16, Dmg:21, Mid, Launch, Invuln:11F
+  Gamma | Gamma Charge (L) | Anti-air | Gamma Quake | Pos:-48, Dmg:21, Mid, Launch, Invuln:11F
 
 Normals
 -------
@@ -46,8 +46,8 @@ Specials
 --------
   Move                      | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
   --------------------------+----------+----+-----+-----+--------+-----+-----+-----------
-  Gamma Charge (LK)         | [4]6+LK  | 12 | 8   | -   | Launch | -   | [C] |
-  Gamma Charge (HK)         | [4]6+HK  | 12 | 8   | -   | KD     | -   | [C] |
+  Gamma Charge (LK)         | [4]6+LK  | 12 | 8   | -   | Launch | -   | [C] | Invuln:11F
+  Gamma Charge (HK)         | [4]6+HK  | 12 | 8   | -   | KD     | -   | [C] | Invuln:11F
   Gamma Slam (LP)           | 236+LP   | 1  | -   | 67  | -44    | -50 | [C] | Projectile
   Gamma Slam (HP)           | 236+HP   | 1  | -   | 99  | -76    | -82 | [C] | Projectile
   Gamma Tornado (LP)        | 63214+LP | 18 | 2   | 3   | Launch | +13 | [C] |

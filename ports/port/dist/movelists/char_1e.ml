@@ -1,8 +1,13 @@
 MVC2ML 1
-CHAR	1e	Akuma	auto
+CHAR	1e	Akuma	full
 ASSIST	alpha	Gou Hadouken (H)	Projectile	Messatsu Gou Hadou	Pos:+80,Dmg:14,Mid,Projectile
-ASSIST	beta	Gou Shouryuuken (H)	Anti-air	Messatsu Gou Shouryuu	Pos:-48,Dmg:16,Mid,Launch
+ASSIST	beta	Gou Shouryuuken (H)	Anti-air	Messatsu Gou Shouryuu	Pos:-48,Dmg:16,Mid,Launch,Invuln:1-18F
 ASSIST	gamma	Tatsumaki Zankuukyaku (H)	Expansion	Messatsu Gou Rasen	Pos:+16,Dmg:5,Mid,KD
+TRAIT	Only one ground Gou Hadouken can be on screen at a time; the air Zankuu Hadouken is separate.
+TRAIT	Gou Shouryuuken hits several times; the hits left differ between hit and block.
+TRAIT	Ashura Senkuu teleports forward or back with any punch or kick; it has no hitbox.
+TRAIT	Messatsu Gou Hadou lasts longer the more buttons are pressed while the beam is out.
+TRAIT	Shun Goku Satsu (LP, LP, 6, LK, HP) glides in and, if it catches, becomes a flurry of hits.
 MOVE	NORM	Stand LP	5LP	5	3	3	+6	+5	M	
 MOVE	NORM	Stand MP	5MP	4	7	14	-2	-7	M	
 MOVE	NORM	Stand HP	5HP	6	8	16	+1	-6	M	
@@ -21,32 +26,32 @@ MOVE	NORM	Jump HP	j.HP	9	6	4	+14	+9	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	8	10	0	+8	+7	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	10	6	+2	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	8	+11	+6	M	Overhead,AirFin
-MOVE	CMD	Forward + HP overhead chop	6+HP	27	8	16	-1	-6	M	Overhead
-MOVE	CMD	Forward + HK hop kick	6+HK	17	2	9	+8	+3	M	
-MOVE	CMD	Command Throw	63214+HK	-	-	-	-	-	-	Throw
+MOVE	CMD	Zugai Hasatsu	6+HP	27	8	16	-1	-6	M	Overhead
+MOVE	CMD	Hop Kick	6+HK	17	2	9	+8	+3	M	
+MOVE	CMD	Jigoku Guruma	63214+HK	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gou Hadouken (LP)	236+LP	13	1	43	-14	-21	M	Projectile
 MOVE	SPEC	Gou Hadouken (HP)	236+HP	12	1	40	-11	-18	M	Projectile
-MOVE	SPEC	Gou Shouryuuken (LP)	623+LP	5	14	36	KD	-32	M	
-MOVE	SPEC	Gou Shouryuuken (HP)	623+HP	2	25	62	Launch	-66	M	
+MOVE	SPEC	Gou Shouryuuken (LP)	623+LP	5	14	36	KD	-32	M	Invuln:1-14F
+MOVE	SPEC	Gou Shouryuuken (HP)	623+HP	2	25	62	Launch	-66	M	Invuln:1-18F
 MOVE	SPEC	Tatsumaki Zankuukyaku (LK)	214+LK	3	18(6)	20	KD	-4	M	
 MOVE	SPEC	Tatsumaki Zankuukyaku (HK)	214+HK	3	36(10)	20	KD	-4	M	
 MOVE	SPEC	Tatsumaki Zankuukyaku in the air (LK)	air 214+LK	7	15(6)	19	+15	+8	M	
 MOVE	SPEC	Tatsumaki Zankuukyaku in the air (HK)	air 214+HK	7	27(9)	7	+15	+8	M	
 MOVE	SPEC	Zankuu Hadouken (LP)	air 236+LP	9	1	31	-2	-9	M	AirFin,GB,Projectile
 MOVE	SPEC	Zankuu Hadouken (HP)	air 236+HP	9	1	33	-4	-11	M	AirFin,GB,Projectile
-MOVE	SPEC	Ashura Senkuu forward (LP)	623+LP	-	-	54	-	-	M	
-MOVE	SPEC	Ashura Senkuu forward (HP)	623+HP	-	-	88	-	-	M	
-MOVE	SPEC	Ashura Senkuu forward (LK)	623+LK	-	-	14	-	-	M	
-MOVE	SPEC	Ashura Senkuu forward (HK)	623+HK	-	-	38	-	-	M	
-MOVE	SPEC	Ashura Senkuu back (LP)	421+LP	-	-	11	-	-	M	
-MOVE	SPEC	Ashura Senkuu back (HP)	421+HP	-	-	27	-	-	M	
-MOVE	SPEC	Ashura Senkuu back (LK)	421+LK	-	-	14	-	-	M	
-MOVE	SPEC	Ashura Senkuu back (HK)	421+HK	-	-	38	-	-	M	
+MOVE	SPEC	Ashura Senkuu (forward) (LP)	623+LP	-	-	54	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (forward) (HP)	623+HP	-	-	88	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (forward) (LK)	623+LK	-	-	14	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (forward) (HK)	623+HK	-	-	38	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (back) (LP)	421+LP	-	-	11	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (back) (HP)	421+HP	-	-	27	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (back) (LK)	421+LK	-	-	14	-	-	M	Invuln:1-56F
+MOVE	SPEC	Ashura Senkuu (back) (HK)	421+HK	-	-	38	-	-	M	Invuln:1-56F
 MOVE	SPEC	Tenma Kuujinkyaku (LK)	air 236+LK	13	11	12	Launch	+0	M	
 MOVE	SPEC	Tenma Kuujinkyaku (HK)	air 236+HK	17	11	4	+12	+11	M	
 MOVE	HYPER	Tenma Gou Zankuu	air 236+PP	17	1	87	KD	+9	M	Projectile
-MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK, HP	-	-	94	-	-	M	
-MOVE	HYPER	Messatsu Gou Shouryuu	236+PP	5	58(40)	64	Launch	-54	M	
+MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK, HP	5	3	51	KD	-	M	Invuln:54-106F
+MOVE	HYPER	Messatsu Gou Shouryuu	236+PP	5	58(40)	64	Launch	-54	M	Invuln:1-34F;50-55F
 MOVE	HYPER	Messatsu Gou Hadou	214+PP	28	1	75	KD	-8	M	Projectile
 MOVE	HYPER	Messatsu Gou Rasen	236+KK	34	42(22)	50	KD	-88	M	

@@ -8,8 +8,8 @@ Unique traits
 Assists
 -------
   Slot  | Assist                    | Type       | THC Hyper      | Details
-  ------+---------------------------+------------+----------------+---------------------------------
-  Alpha | Shouryuuken (H)           | Anti-air   | Shinryuuken    | Pos:-48, Dmg:20, Mid, KD
+  ------+---------------------------+------------+----------------+---------------------------------------
+  Alpha | Shouryuuken (H)           | Anti-air   | Shinryuuken    | Pos:-48, Dmg:20, Mid, KD, Invuln:1-34F
   Beta  | Hadouken (H)              | Projectile | Shouryuu Reppa | Pos:-16, Dmg:12, Mid, Projectile
   Gamma | Tatsumaki Senpuukyaku (H) | Expansion  | Shouryuu Reppa | Pos:-48, Dmg:4, Mid, KD
 
@@ -46,11 +46,11 @@ Command Normals
 Specials
 --------
   Move                                  | Input      | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------------------------+------------+----+-----+-----+-----+-----+-----+-----------
+  --------------------------------------+------------+----+-----+-----+-----+-----+-----+-------------
   Hadouken (LP)                         | 236+LP     | 12 | -   | 40  | -17 | -23 | [C] | Projectile
   Hadouken (HP)                         | 236+HP     | 12 | -   | 43  | -20 | -26 | [C] | Projectile
-  Shouryuuken (LP)                      | 623+LP     | 5  | 18  | 21  | KD  | -21 | [C] |
-  Shouryuuken (HP)                      | 623+HP     | 3  | 32  | 27  | KD  | -41 | [C] |
+  Shouryuuken (LP)                      | 623+LP     | 5  | 18  | 21  | KD  | -21 | [C] | Invuln:1-22F
+  Shouryuuken (HP)                      | 623+HP     | 3  | 32  | 27  | KD  | -41 | [C] | Invuln:1-34F
   Tatsumaki Senpuukyaku (LK)            | 214+LK     | 3  | 2   | 8   | KD  | +8  | [C] |
   Tatsumaki Senpuukyaku (HK)            | 214+HK     | 3  | 2   | 8   | KD  | +8  | [C] |
   Tatsumaki Senpuukyaku in the air (LK) | air 214+LK | 7  | 2   | 6   | -   | -   | [C] |
@@ -61,10 +61,10 @@ Specials
 Hypers
 ------
   Move                | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
-  --------------------+--------+----+--------+-----+--------+-----+-----+-----------
-  Shouryuu Reppa      | 236+PP | 7  | 62(38) | 33  | -33    | -33 | [C] |
-  Shinryuuken         | 236+KK | 11 | 60     | -   | Launch | -   | [C] |
-  Shippuu Jinraikyaku | 214+KK | 29 | 51(23) | 10  | KD     | +4  | [C] |
+  --------------------+--------+----+--------+-----+--------+-----+-----+-------------
+  Shouryuu Reppa      | 236+PP | 7  | 62(38) | 33  | -33    | -33 | [C] | Invuln:1-17F
+  Shinryuuken         | 236+KK | 11 | 60     | -   | Launch | -   | [C] | Invuln:1-70F
+  Shippuu Jinraikyaku | 214+KK | 29 | 51(23) | 10  | KD     | +4  | [C] | Invuln:1-25F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

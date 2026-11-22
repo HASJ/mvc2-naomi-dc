@@ -1,6 +1,6 @@
 MVC2ML 1
 CHAR	02	Guile	auto
-ASSIST	alpha	Somersault Kick (H)	Anti-air	Somersault Strike	Pos:-48,Dmg:18,Mid,Launch
+ASSIST	alpha	Somersault Kick (H)	Anti-air	Somersault Strike	Pos:-48,Dmg:18,Mid,Launch,Invuln:1-8F
 ASSIST	beta	Sonic Boom (H)	Projectile	Sonic Hurricane	Pos:+80,Dmg:12,Mid,Projectile
 ASSIST	gamma	Sonic Boom (H)	Balance	Sonic Hurricane	Pos:+80,Dmg:12,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	4	2	9	+1	+0	M	
@@ -32,10 +32,10 @@ MOVE	CMD	Jump Up HK	j.8HK	8	5	13	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Sonic Boom (LP)	[4]6+LP	4	2	9	-11	-17	M	Projectile
 MOVE	SPEC	Sonic Boom (HP)	[4]6+HP	8	6	25	-11	-17	M	Projectile
-MOVE	SPEC	Somersault Kick (LK)	[2]8+LK	7	5(4)	42	Launch	-18	M	
-MOVE	SPEC	Somersault Kick (HK)	[2]8+HK	7	7(6)	56	Launch	-45	M	
-MOVE	SPEC	Somersault Kick in the air (LK)	air 28+LK	9	5(4)	11	Launch	-	M	
-MOVE	SPEC	Somersault Kick in the air (HK)	air 28+HK	7	7(6)	19	Launch	-	M	
-MOVE	HYPER	Somersault Strike	214+KK	9	77(55)	49	KD	-61	M	
+MOVE	SPEC	Somersault Kick (LK)	[2]8+LK	7	5(4)	42	Launch	-18	M	Invuln:1-8F
+MOVE	SPEC	Somersault Kick (HK)	[2]8+HK	7	7(6)	56	Launch	-45	M	Invuln:1-8F
+MOVE	SPEC	Somersault Kick in the air (LK)	air 28+LK	9	5(4)	11	Launch	-	M	Invuln:1-10F
+MOVE	SPEC	Somersault Kick in the air (HK)	air 28+HK	7	7(6)	19	Launch	-	M	Invuln:1-8F
+MOVE	HYPER	Somersault Strike	214+KK	9	77(55)	49	KD	-61	M	Invuln:6-15F
 MOVE	HYPER	Sonic Hurricane	236+PP	11	1	150	KD	-18	M	Projectile
 MOVE	HYPER	Crossfire Assault	air 236+KK	24	10	24	DM5	-	M	

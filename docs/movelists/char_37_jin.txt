@@ -8,9 +8,9 @@ Unique traits
 Assists
 -------
   Slot  | Assist               | Type      | THC Hyper       | Details
-  ------+----------------------+-----------+-----------------+----------------------------------------
-  Alpha | Saotome Typhoon (L)  | Expansion | Saotome Cyclone | Pos:-48, Dmg:6, Mid, KD
-  Beta  | Saotome Dynamite (H) | Anti-air  | Blodia Punch    | Pos:-48, Dmg:6, Mid, Launch, Projectile
+  ------+----------------------+-----------+-----------------+------------------------------------------------------
+  Alpha | Saotome Typhoon (L)  | Expansion | Saotome Cyclone | Pos:-48, Dmg:6, Mid, KD, Invuln:26-28F
+  Beta  | Saotome Dynamite (H) | Anti-air  | Blodia Punch    | Pos:-48, Dmg:6, Mid, Launch, Projectile, Invuln:1-13F
   Gamma | Standing MP (H)      | Launcher  | Blodia Punch    | Pos:-48, Dmg:9, Mid, Launch, Launcher
 
 Normals
@@ -46,20 +46,20 @@ Command Normals
 Specials
 --------
   Move                  | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------------------+---------+----+-----+-----+--------+-----+-----+-----------
-  Saotome Typhoon (LP)  | [4]6+LP | 29 | 18  | -   | KD     | -   | [C] |
-  Saotome Typhoon (HP)  | [4]6+HP | 29 | 18  | -   | KD     | -   | [C] |
-  Saotome Dynamite (LP) | [2]8+LP | 1  | -   | 65  | Launch | -48 | [C] | Projectile
-  Saotome Dynamite (HP) | [2]8+HP | 1  | -   | 65  | Launch | -48 | [C] | Projectile
+  ----------------------+---------+----+-----+-----+--------+-----+-----+------------------------
+  Saotome Typhoon (LP)  | [4]6+LP | 29 | 18  | -   | KD     | -   | [C] | Invuln:26-28F
+  Saotome Typhoon (HP)  | [4]6+HP | 29 | 18  | -   | KD     | -   | [C] | Invuln:26-28F
+  Saotome Dynamite (LP) | [2]8+LP | 1  | -   | 65  | Launch | -48 | [C] | Projectile,Invuln:1-13F
+  Saotome Dynamite (HP) | [2]8+HP | 1  | -   | 65  | Launch | -48 | [C] | Projectile,Invuln:1-13F
   Saotome Crash         | 63214+K | 25 | 10  | 28  | -14    | -20 | [C] |
 
 Hypers
 ------
   Move            | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
-  ----------------+--------+----+-----+-----+--------+------+-----+-----------
-  Blodia Vulcan   | 214+PP | 1  | -   | 196 | KD     | -179 | [C] | Projectile
+  ----------------+--------+----+-----+-----+--------+------+-----+--------------------------
+  Blodia Vulcan   | 214+PP | 1  | -   | 196 | KD     | -179 | [C] | Projectile,Invuln:39-108F
   Blodia Punch    | 236+PP | 36 | 15  | 19  | -10    | -16  | [C] |
-  Saotome Cyclone | 236+KK | 31 | 34  | -   | Launch | -    | [C] |
+  Saotome Cyclone | 236+KK | 31 | 34  | -   | Launch | -    | [C] | Invuln:30F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

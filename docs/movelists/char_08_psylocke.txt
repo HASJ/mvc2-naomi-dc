@@ -8,8 +8,8 @@ Unique traits
 Assists
 -------
   Slot  | Assist        | Type       | THC Hyper     | Details
-  ------+---------------+------------+---------------+------------------------
-  Alpha | Psy-Blade (H) | Anti-air   | Psy-Maelstrom | Pos:-80, Dmg:7, Mid, KD
+  ------+---------------+------------+---------------+-------------------------------------
+  Alpha | Psy-Blade (H) | Anti-air   | Psy-Maelstrom | Pos:-80, Dmg:7, Mid, KD, Invuln:1-3F
   Beta  | Psy-Blast (H) | Projectile | Kocho-Gakure  | Pos:+80, Dmg:14, Mid
   Gamma | Psy-Blast (H) | Balance    | Psy-Thrust    | Pos:+80, Dmg:14, Mid
 
@@ -48,19 +48,19 @@ Command Normals
 Specials
 --------
   Move                                 | Input     | St | Act    | Rec | Hit | Blk | Src | Properties
-  -------------------------------------+-----------+----+--------+-----+-----+-----+-----+-----------
+  -------------------------------------+-----------+----+--------+-----+-----+-----+-----+--------------
   Psy-Blast                            | 236+P     | -  | -      | -   | -   | -   | [-] |
-  Psy-Blade                            | 236+K     | 4  | 31     | -   | KD  | -   | [C] |
-  Ninjutsu (L)                         | 63214+any | -  | -      | 78  | -   | -   | [C] |
-  Ninjutsu (H)                         | 63214+any | -  | -      | 78  | -   | -   | [C] |
+  Psy-Blade                            | 236+K     | 4  | 31     | -   | KD  | -   | [C] | Invuln:1-3F
+  Ninjutsu (L)                         | 63214+any | -  | -      | 78  | -   | -   | [C] | Invuln:10-37F
+  Ninjutsu (H)                         | 63214+any | -  | -      | 78  | -   | -   | [C] | Invuln:10-37F
   Taunt                                | 22+K      | 21 | 4      | 28  | -8  | -14 | [C] |
   a leaping slash, LP then back and HK | LP, 4, HK | 3  | 17(13) | 8   | KD  | +3  | [C] |
 
 Hypers
 ------
   Move          | Input  | St | Act  | Rec | Hit | Blk | Src | Properties
-  --------------+--------+----+------+-----+-----+-----+-----+-----------
-  Kocho-Gakure  | 214+KK | -  | -    | -   | -   | -   | [-] | Soft KD
+  --------------+--------+----+------+-----+-----+-----+-----+--------------------
+  Kocho-Gakure  | 214+KK | -  | -    | -   | -   | -   | [-] | Soft KD,Invuln:1-6F
   Psy-Thrust    | 236+PP | -  | -    | -   | -   | -   | [-] | Soft KD
   Psy-Maelstrom | 236+KK | 12 | 8(6) | 1   | KD  | +15 | [C] |
 

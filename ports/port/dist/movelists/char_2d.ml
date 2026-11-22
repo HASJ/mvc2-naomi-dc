@@ -25,7 +25,7 @@ MOVE	SPEC	Mystic Stare (LP)	[4]6+LP	10	-	34	-24	-17	C	Projectile
 MOVE	SPEC	Mystic Stare (HP)	[4]6+HP	10	-	42	-32	-25	C	Projectile
 MOVE	SPEC	Mystic Smash (LK)	[4]6+LK	49	10	-	Launch	-	C	
 MOVE	SPEC	Mystic Smash (HK)	[4]6+HK	49	10	-	Launch	-	C	
-MOVE	SPEC	Devitalization	63214+K	80	8	-	KD	-	C	
+MOVE	SPEC	Devitalization	63214+K	80	8	-	KD	-	C	Invuln:34-87F
 MOVE	HYPER	Chaos Dimension	236+PP	9	20	8	Launch	-10	C	Overhead,Dur:500F
 MOVE	HYPER	Hyper Mystic Smash	236+KK	1	-	84	KD	-67	C	Projectile
 NOTE	Mystic Smash (LK): recovery continues in a later state, so it is not listed

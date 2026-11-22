@@ -35,8 +35,8 @@ Normals
 Specials
 --------
   Move                                    | Input  | St | Act | Rec | Hit  | Blk  | Src | Properties
-  ----------------------------------------+--------+----+-----+-----+------+------+-----+-----------------------
-  bubbles that hold whoever they touch    | 214+K  | 1  | -   | 63  | -40  | -    | [C] | Unblockable,Projectile
+  ----------------------------------------+--------+----+-----+-----+------+------+-----+-------------------------------------
+  bubbles that hold whoever they touch    | 214+K  | 1  | -   | 63  | -40  | -    | [C] | Unblockable,Projectile,Invuln:11-48F
   a beam, longer for pressed buttons (LP) | 236+LP | 1  | -   | 99  | -76  | -82  | [C] | Projectile
   a beam, longer for pressed buttons (HP) | 236+HP | 1  | -   | 125 | -102 | -108 | [C] | Projectile
   a blast at his side (LK)                | 236+LK | 1  | -   | -   | KD   | -    | [C] | Projectile

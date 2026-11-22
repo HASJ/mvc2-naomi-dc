@@ -39,20 +39,20 @@ Normals
 Specials
 --------
   Move            | Input    | St | Act | Rec | Hit    | Blk  | Src | Properties
-  ----------------+----------+----+-----+-----+--------+------+-----+-----------
+  ----------------+----------+----+-----+-----+--------+------+-----+-----------------------------------
   Venom Fang (LP) | 236+LP   | 11 | 45  | -   | Launch | -    | [C] |
   Venom Fang (HP) | 236+HP   | 11 | 31  | -   | Launch | -    | [C] |
   Venom Rush (LK) | 236+LK   | -  | -   | -   | -      | -    | [-] |
   Venom Rush (HK) | 236+HK   | -  | -   | -   | -      | -    | [-] |
-  Web Throw (LP)  | 63214+LP | 1  | -   | 195 | -185   | -178 | [C] | Projectile
-  Web Throw (HP)  | 63214+HP | 1  | -   | 195 | KD     | -178 | [C] | Projectile
+  Web Throw (LP)  | 63214+LP | 1  | -   | 195 | -185   | -178 | [C] | Projectile,Invuln:31-106F;140-151F
+  Web Throw (HP)  | 63214+HP | 1  | -   | 195 | KD     | -178 | [C] | Projectile,Invuln:31-106F;140-151F
 
 Hypers
 ------
   Move       | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  -----------+--------+----+-----+-----+-----+-----+-----+-----------
+  -----------+--------+----+-----+-----+-----+-----+-----+--------------
   Venom Web  | 236+PP | -  | -   | -   | -   | -   | [C] |
-  Death Bite | 236+KK | 43 | 2   | 21  | KD  | -5  | [C] |
+  Death Bite | 236+KK | 43 | 2   | 21  | KD  | -5  | [C] | Invuln:43-44F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

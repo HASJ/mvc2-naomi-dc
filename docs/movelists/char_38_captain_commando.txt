@@ -8,9 +8,9 @@ Unique traits
 Assists
 -------
   Slot  | Assist               | Type      | THC Hyper     | Details
-  ------+----------------------+-----------+---------------+-----------------------------
+  ------+----------------------+-----------+---------------+------------------------------------------
   Alpha | Captain Fire (H)     | Ground    | Captain Sword | Pos:+96, Dmg:12, Mid, Launch
-  Beta  | Captain Corridor (H) | Anti-air  | Captain Sword | Pos:-48, Dmg:22, Mid, Launch
+  Beta  | Captain Corridor (H) | Anti-air  | Captain Sword | Pos:-48, Dmg:22, Mid, Launch, Invuln:1-9F
   Gamma | Captain Kick (H)     | Expansion | Captain Sword | Pos:+80, Dmg:6, Mid, Launch
 
 Normals
@@ -39,11 +39,11 @@ Normals
 Specials
 --------
   Move                  | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------------------+--------+----+--------+-----+--------+-----+-----+-----------
+  ----------------------+--------+----+--------+-----+--------+-----+-----+------------
   Captain Fire (LP)     | 236+LP | -  | -      | -   | -      | -   | [-] |
   Captain Fire (HP)     | 236+HP | -  | -      | -   | -      | -   | [-] |
-  Captain Corridor (LP) | 214+LP | -  | -      | -   | -      | -   | [-] |
-  Captain Corridor (HP) | 214+HP | -  | -      | -   | -      | -   | [-] |
+  Captain Corridor (LP) | 214+LP | -  | -      | -   | -      | -   | [-] | Invuln:1-7F
+  Captain Corridor (HP) | 214+HP | -  | -      | -   | -      | -   | [-] | Invuln:1-9F
   Commando Strike       | 236+K  | -  | -      | -   | -      | -   | [-] |
   Captain Kick (LK)     | 214+LK | 7  | 22(13) | 6   | Launch | +4  | [C] |
   Captain Kick (HK)     | 214+HK | 7  | 24(15) | 6   | Launch | +2  | [C] |

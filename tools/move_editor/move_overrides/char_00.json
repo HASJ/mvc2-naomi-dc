@@ -1,0 +1,38 @@
+{
+  "full_page": true,
+  "traits": [
+    "Only one ground Hadouken can be on screen at a time; the air Hadouken is separate.",
+    "Shoryuken hits several times; the number of hits left differs between hit and block.",
+    "Shinkuu Hadouken lasts longer the more buttons are mashed while it is out.",
+    "Shin Shoryuken dashes first; if the dash hits, it turns into the rush and the rising uppercut, otherwise it ends in a jump.",
+    "6+HP is a stepping punch with a second hit on the animation's mark."
+  ],
+  "assists": {
+    "alpha": { "notes": "Shoryuken as the partner hits several times" },
+    "beta": { "notes": "One Hadouken, no second fireball while it is out" }
+  },
+  "command_normals": [
+    {
+      "name": "Collarbone Breaker",
+      "command": "6+HP",
+      "state": "20:0",
+      "atck_no": "0x12"
+    },
+    {
+      "name": "Forward Heavy Kick (Jumping Kick)",
+      "command": "6+HK",
+      "state": "20:1",
+      "atck_no": "0x14"
+    }
+  ],
+  "moves": {
+    "sp_hadou": { "name": "Hadouken" },
+    "sp_shouryu": { "name": "Shoryuken" },
+    "sp_tatsu": { "name": "Tatsumaki Senpuukyaku" },
+    "sp_jtatsu": { "name": "Air Tatsumaki Senpuukyaku" },
+    "sp_jhadou": { "name": "Air Hadouken" },
+    "sp_shinkuu": { "name": "Shinkuu Hadouken" },
+    "sp_shinkuu_tatsu": { "name": "Shinkuu Tatsumaki Senpuukyaku" },
+    "sp_shin_shouryu": { "name": "Shin Shoryuken" }
+  }
+}

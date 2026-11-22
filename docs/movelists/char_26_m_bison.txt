@@ -45,12 +45,12 @@ Command Normals
 Specials
 --------
   Move                   | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  -----------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  -----------------------+----------+----+-----+-----+-----+-----+-----+-------------
   Psycho Shot (LP)       | 41236+LP | 1  | -   | 44  | -21 | -27 | [C] | Projectile
   Psycho Shot (HP)       | 41236+HP | 1  | -   | 44  | -21 | -27 | [C] | Projectile
   Double Knee Press      | 41236+K  | 10 | 6   | -   | -   | -   | [C] |
-  Bison Warp (L)         | 623+any  | -  | -   | 52  | -   | -   | [C] |
-  Bison Warp (H)         | 623+any  | -  | -   | 52  | -   | -   | [C] |
+  Bison Warp (L)         | 623+any  | -  | -   | 52  | -   | -   | [C] | Invuln:6-34F
+  Bison Warp (H)         | 623+any  | -  | -   | 52  | -   | -   | [C] | Invuln:6-34F
   Head Press             | [2]8+K   | 21 | 4   | -   | -   | -   | [C] |
   Somersault Skull Diver | [2]8+P   | 45 | 12  | -   | KD  | -   | [C] | Overhead
   Psycho Field           | 63214+P  | 1  | -   | 49  | -39 | -32 | [C] | Projectile
@@ -59,9 +59,9 @@ Specials
 Hypers
 ------
   Move                 | Input    | St | Act  | Rec | Hit | Blk | Src | Properties
-  ---------------------+----------+----+------+-----+-----+-----+-----+-----------
-  Knee Press Nightmare | 236+KK   | 24 | 6    | -   | -   | -   | [C] |
-  Psycho Crusher       | 236+PP   | 35 | 9(6) | -   | KD  | -   | [C] |
+  ---------------------+----------+----+------+-----+-----+-----+-----+--------------
+  Knee Press Nightmare | 236+KK   | 24 | 6    | -   | -   | -   | [C] | Invuln:2-8F
+  Psycho Crusher       | 236+PP   | 35 | 9(6) | -   | KD  | -   | [C] | Invuln:38-40F
   Psycho Explosion     | 63214+PP | -  | -    | -   | -   | -   | [-] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

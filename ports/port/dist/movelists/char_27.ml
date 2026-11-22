@@ -1,6 +1,6 @@
 MVC2ML 1
 CHAR	27	Ken	auto
-ASSIST	alpha	Shouryuuken (H)	Anti-air	Shinryuuken	Pos:-48,Dmg:20,Mid,KD
+ASSIST	alpha	Shouryuuken (H)	Anti-air	Shinryuuken	Pos:-48,Dmg:20,Mid,KD,Invuln:1-34F
 ASSIST	beta	Hadouken (H)	Projectile	Shouryuu Reppa	Pos:-16,Dmg:12,Mid,Projectile
 ASSIST	gamma	Tatsumaki Senpuukyaku (H)	Expansion	Shouryuu Reppa	Pos:-48,Dmg:4,Mid,KD
 MOVE	NORM	Stand LP	5LP	4	3	8	+0	+0	C	
@@ -25,15 +25,15 @@ MOVE	CMD	Forward + HK command normal	6+HK	31	8	12	-2	-6	C	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Hadouken (LP)	236+LP	12	-	40	-17	-23	C	Projectile
 MOVE	SPEC	Hadouken (HP)	236+HP	12	-	43	-20	-26	C	Projectile
-MOVE	SPEC	Shouryuuken (LP)	623+LP	5	18	21	KD	-21	C	
-MOVE	SPEC	Shouryuuken (HP)	623+HP	3	32	27	KD	-41	C	
+MOVE	SPEC	Shouryuuken (LP)	623+LP	5	18	21	KD	-21	C	Invuln:1-22F
+MOVE	SPEC	Shouryuuken (HP)	623+HP	3	32	27	KD	-41	C	Invuln:1-34F
 MOVE	SPEC	Tatsumaki Senpuukyaku (LK)	214+LK	3	2	8	KD	+8	C	
 MOVE	SPEC	Tatsumaki Senpuukyaku (HK)	214+HK	3	2	8	KD	+8	C	
 MOVE	SPEC	Tatsumaki Senpuukyaku in the air (LK)	air 214+LK	7	2	6	-	-	C	
 MOVE	SPEC	Tatsumaki Senpuukyaku in the air (HK)	air 214+HK	7	2	6	-	-	C	
 MOVE	SPEC	Zenpou Tenshin (LP)	214+LP	-	-	40	-	-	C	
 MOVE	SPEC	Zenpou Tenshin (HP)	214+HP	-	-	40	-	-	C	
-MOVE	HYPER	Shouryuu Reppa	236+PP	7	62(38)	33	-33	-33	C	
-MOVE	HYPER	Shinryuuken	236+KK	11	60	-	Launch	-	C	
-MOVE	HYPER	Shippuu Jinraikyaku	214+KK	29	51(23)	10	KD	+4	C	
+MOVE	HYPER	Shouryuu Reppa	236+PP	7	62(38)	33	-33	-33	C	Invuln:1-17F
+MOVE	HYPER	Shinryuuken	236+KK	11	60	-	Launch	-	C	Invuln:1-70F
+MOVE	HYPER	Shippuu Jinraikyaku	214+KK	29	51(23)	10	KD	+4	C	Invuln:1-25F
 NOTE	Shinryuuken: recovery continues in a later state, so it is not listed

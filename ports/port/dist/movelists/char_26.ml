@@ -25,14 +25,14 @@ MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Psycho Shot (LP)	41236+LP	1	-	44	-21	-27	C	Projectile
 MOVE	SPEC	Psycho Shot (HP)	41236+HP	1	-	44	-21	-27	C	Projectile
 MOVE	SPEC	Double Knee Press	41236+K	10	6	-	-	-	C	
-MOVE	SPEC	Bison Warp (L)	623+any	-	-	52	-	-	C	
-MOVE	SPEC	Bison Warp (H)	623+any	-	-	52	-	-	C	
+MOVE	SPEC	Bison Warp (L)	623+any	-	-	52	-	-	C	Invuln:6-34F
+MOVE	SPEC	Bison Warp (H)	623+any	-	-	52	-	-	C	Invuln:6-34F
 MOVE	SPEC	Head Press	[2]8+K	21	4	-	-	-	C	
 MOVE	SPEC	Somersault Skull Diver	[2]8+P	45	12	-	KD	-	C	Overhead
 MOVE	SPEC	Psycho Field	63214+P	1	-	49	-39	-32	C	Projectile
 MOVE	SPEC	Flight	214+KK	-	-	20	-	-	C	
-MOVE	HYPER	Knee Press Nightmare	236+KK	24	6	-	-	-	C	
-MOVE	HYPER	Psycho Crusher	236+PP	35	9(6)	-	KD	-	C	
+MOVE	HYPER	Knee Press Nightmare	236+KK	24	6	-	-	-	C	Invuln:2-8F
+MOVE	HYPER	Psycho Crusher	236+PP	35	9(6)	-	KD	-	C	Invuln:38-40F
 MOVE	HYPER	Psycho Explosion	63214+PP	-	-	-	-	-	-	
 NOTE	Double Knee Press: recovery continues in a later state, so it is not listed
 NOTE	Head Press: recovery continues in a later state, so it is not listed

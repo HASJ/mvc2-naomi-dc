@@ -56,9 +56,9 @@ Specials
 Hypers
 ------
   Move       | Input  | St | Act | Rec | Hit  | Blk  | Src | Properties
-  -----------+--------+----+-----+-----+------+------+-----+--------------------
-  Rush Drill | 236+KK | -  | -   | -   | -    | -    | [-] | Dur:180F
-  Beat Plane | 214+KK | 1  | -   | 170 | -160 | -153 | [C] | Projectile,Dur:180F
-  Hyper Roll | 236+PP | 1  | -   | 146 | KD   | -129 | [C] | Projectile
+  -----------+--------+----+-----+-----+------+------+-----+----------------------------------
+  Rush Drill | 236+KK | -  | -   | -   | -    | -    | [-] | Invuln:25-37F,Dur:180F
+  Beat Plane | 214+KK | 1  | -   | 170 | -160 | -153 | [C] | Projectile,Invuln:25-37F,Dur:180F
+  Hyper Roll | 236+PP | 1  | -   | 146 | KD   | -129 | [C] | Projectile,Invuln:19-24F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

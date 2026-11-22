@@ -1,4 +1,31 @@
 {
+  "full_page": true,
+  "traits": [
+    "Kabe Hari Tsuki leaps to the wall and clings to it for 300F; from the wall he can punch, kick off, slide down with a kick, dash to the other wall (twice at most) or let go.",
+    "Formation A summons a running tiger with LK or a flying robot with HK; Formation B sends the panther.",
+    "Warp has no hitbox: the button picks where he reappears (LP behind near, HP behind far, LK above near, HK above far).",
+    "Vajra vanishes at the top of a leap and drops on the opponent from above; LK and HK differ only in the horizontal reappear distance.",
+    "Ouroboros lasts 240F."
+  ],
+  "assists": {
+    "alpha": {
+      "notes": "Slash that dashes in"
+    },
+    "beta": {
+      "notes": "Vanishes first and drops in from above"
+    },
+    "gamma": {
+      "notes": "Tiger or robot is the projectile"
+    }
+  },
+  "command_normals": [
+    {
+      "name": "Slide",
+      "command": "3+HK",
+      "state": "10:3",
+      "atck_no": "0x12"
+    }
+  ],
   "moves": {
     "sp_murakumo": {
       "name": "Ame no Murakumo",
@@ -6,7 +33,9 @@
         "LP (0x30) and HP (0x32) share the same animation states (21:00 start-up, 21:01 dash/slash).",
         "Code timer0 (s_pl05.c:1537) sets dash delay: 1F for LP, 12F for HP."
       ],
-      "hits_remove": ["0x34"]
+      "hits_remove": [
+        "0x34"
+      ]
     },
     "sp_warp": {
       "name": "Warp (Teleport)",
@@ -15,7 +44,12 @@
         "Button selects destination: LP = behind near, HP = behind far, LK = above near, HK = above far.",
         "Startup wait uses timer0 = 20F in s_pl05.c:1601; vanish/reappear/land use animation frame durations."
       ],
-      "state_order": ["21:02", "21:03", "21:04", "1:03"]
+      "state_order": [
+        "21:02",
+        "21:03",
+        "21:04",
+        "1:03"
+      ]
     },
     "sp_vajra": {
       "name": "Vajra",
@@ -24,9 +58,24 @@
         "States 21:29, 30, 32, 33, 34, 36, 41, 42, 44, 45, 46, 48 are Strider's 3 shadow clones (visual only, no hitbox/hurtbox)."
       ],
       "state_order": [
-        "21:28", "21:31", "21:35", "21:47", "21:39", "1:03",
-        "21:29", "21:30", "21:32", "21:33", "21:34", "21:36",
-        "21:45", "21:46", "21:48", "21:41", "21:42", "21:44"
+        "21:28",
+        "21:31",
+        "21:35",
+        "21:47",
+        "21:39",
+        "1:03",
+        "21:29",
+        "21:30",
+        "21:32",
+        "21:33",
+        "21:34",
+        "21:36",
+        "21:45",
+        "21:46",
+        "21:48",
+        "21:41",
+        "21:42",
+        "21:44"
       ]
     },
     "sp_formation_a": {
@@ -34,13 +83,145 @@
       "notes": [
         "21:17 is Strider's summon animation. LK spawns the running tiger (23:16..23:21, Hit 0x44); HK spawns the flying robot (23:35, Hit 0x5d)."
       ],
-      "state_order": ["21:17", "23:16", "23:17", "23:18", "23:19", "23:21", "23:35"]
+      "state_order": [
+        "21:17",
+        "23:16",
+        "23:17",
+        "23:18",
+        "23:19",
+        "23:21",
+        "23:35"
+      ]
     },
     "sp_formation_b_shot": {
       "name": "Formation B (Send Panther)",
       "states_add": [
-        [21, 51, "Formation B Shot: ground command"],
-        [21, 52, "Formation B Shot: air command"]
+        [
+          21,
+          51,
+          "Formation B Shot: ground command"
+        ],
+        [
+          21,
+          52,
+          "Formation B Shot: air command"
+        ]
+      ]
+    },
+    "sp_jgram": {
+      "name": "Air Gram"
+    },
+    "sp_kabe": {
+      "name": "Kabe Hari Tsuki",
+      "properties": [
+        "Stance"
+      ],
+      "duration": 300,
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "left",
+          "non_attack": true
+        }
+      },
+      "followups": [
+        {
+          "id": "wall_punch",
+          "name": "Wall Punch",
+          "command": "[Wall] P",
+          "states": [
+            "20:9"
+          ],
+          "atck_no": "0x3f",
+          "measure": {
+            "input": "LP",
+            "setup": "left,pre:214+LP|wait_act"
+          }
+        },
+        {
+          "id": "wall_kick_lk",
+          "name": "Wall Kick (LK)",
+          "command": "[Wall] LK",
+          "states": [
+            "20:10",
+            "20:13"
+          ],
+          "atck_no": "0x40",
+          "measure": {
+            "input": "LK",
+            "setup": "left,pre:214+LP|wait_act"
+          }
+        },
+        {
+          "id": "wall_kick_hk",
+          "name": "Wall Kick (HK)",
+          "command": "[Wall] HK",
+          "states": [
+            "20:12",
+            "20:13"
+          ],
+          "atck_no": "0x42",
+          "measure": {
+            "input": "HK",
+            "setup": "left,pre:214+LP|wait_act"
+          }
+        },
+        {
+          "id": "wall_slide_kick",
+          "name": "Wall Slide Kick",
+          "command": "[Wall] 2+K",
+          "states": [
+            "20:14",
+            "20:15"
+          ],
+          "atck_no": "0x43",
+          "measure": {
+            "input": "2+LK",
+            "setup": "left,pre:214+LP|wait_act"
+          }
+        },
+        {
+          "id": "wall_dash",
+          "name": "Wall Dash",
+          "command": "[Wall] 4,6",
+          "states": [
+            "20:7",
+            "20:8",
+            "20:6"
+          ],
+          "non_attack": true,
+          "properties": [
+            "Dur:240F"
+          ],
+          "measure": {
+            "input": "4,6",
+            "setup": "left,pre:214+LP|wait_act"
+          }
+        },
+        {
+          "id": "wall_release",
+          "name": "Wall Release",
+          "command": "[Wall] 6",
+          "states": [
+            "1:1",
+            "1:3"
+          ],
+          "non_attack": true,
+          "measure": {
+            "input": "6",
+            "setup": "left,pre:214+LP|wait_act"
+          }
+        },
+        {
+          "id": "wall_climb",
+          "name": "Wall Climb Up/Down",
+          "command": "[Wall] 8 / 2",
+          "states": [
+            "20:4",
+            "20:5"
+          ],
+          "skip": true
+        }
       ]
     }
   },

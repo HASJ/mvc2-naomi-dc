@@ -589,6 +589,141 @@ class CommandRowTests(unittest.TestCase):
         self.assertIn("Warp (Teleport)", self.text(0x05))
 
 
+@unittest.skipUnless(HAVE_DISC, "needs the disc data")
+class StarterPageTests(unittest.TestCase):
+    """p5-4a: invulnerability and armour on every row, stance follow-ups, `pre:` jobs and the six curated starter pages."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name)
+        gm.main(["--no-measured", "--out-root", str(cls.out)])
+        cls.outs = gm.Outputs.under(cls.out)
+        cls.jobs = cls.outs.jobs.read_text(encoding="utf-8").splitlines()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def ml(self, char_id):
+        return (self.outs.ml_dir / f"char_{char_id:02x}.ml").read_text(encoding="utf-8").splitlines()
+
+    def move(self, char_id, name):
+        for line in self.ml(char_id):
+            c = line.split("\t")
+            if c[0] == "MOVE" and c[2] == name:
+                return c
+        self.fail(f"MOVE {name} not in char_{char_id:02x}.ml")
+
+    def assist(self, char_id, slot):
+        return next(l for l in self.ml(char_id) if l.startswith("ASSIST\t" + slot + "\t"))
+
+    # --- invulnerability / armour -------------------------------------------------------------------
+    def test_assist_invuln(self):
+        self.assertIn("Invuln:1-14F", self.assist(0x00, "alpha"))
+        self.assertIn("Invuln:1-7F", self.assist(0x06, "beta"))
+        self.assertIn("Invuln:1-9F", self.assist(0x38, "beta"))
+        self.assertIn("Invuln:1-3F", self.assist(0x08, "alpha"))
+
+    def test_move_row_invuln(self):
+        self.assertIn("Invuln:1-13F", self.move(0x00, "Shoryuken (LP)")[-1])
+        self.assertIn("Invuln:1-14F", self.move(0x00, "Shoryuken (HP)")[-1])
+        self.assertIn("Invuln:1-7F", self.move(0x06, "Gene Splice")[-1])
+        self.assertIn("Invuln:1-7F", self.move(0x38, "Captain Corridor (LP)")[-1])
+        self.assertIn("Invuln:1-9F", self.move(0x38, "Captain Corridor (HP)")[-1])
+
+    def test_non_attack_moves_show_their_invuln(self):
+        for v in ("LP", "HP", "LK", "HK"):
+            self.assertIn("Invuln:18-32F", self.move(0x05, f"Warp (Teleport) ({v})")[-1])
+        self.assertIn("Invuln:1-56F", self.move(0x1E, "Ashura Senkuu (forward) (LP)")[-1])
+        self.assertIn("Invuln:", self.move(0x25, "Yoga Teleport (L)")[-1])
+        self.assertIn("Invuln:", self.move(0x26, "Bison Warp (L)")[-1])
+
+    def test_armor(self):
+        self.assertIn("Armor", self.move(0x0A, "Power Drain (LK)")[-1])
+        self.assertIn("Armor", self.assist(0x0A, "gamma"))
+        self.assertIn("Armor", self.move(0x0A, "Goodnight Sugah")[-1])
+
+    def test_plain_normals_never_claim_invuln(self):
+        for char_id in range(0x3B):
+            for line in self.ml(char_id):
+                if line.startswith("MOVE\tNORM"):
+                    self.assertNotIn("Invuln", line, (char_id, line))
+
+    def test_invuln_label_format(self):
+        self.assertEqual(fd.invuln_label([(1, 13)]), "Invuln:1-13F")
+        self.assertEqual(fd.invuln_label([(1, 7), (12, 20)]), "Invuln:1-7F;12-20F")
+        self.assertEqual(fd.invuln_label([(5, 5)]), "Invuln:5F")
+        self.assertEqual(fd.invuln_label([]), "")
+
+    # --- the six curated pages ----------------------------------------------------------------------
+    def test_six_full_pages(self):
+        for char_id in (0x00, 0x05, 0x06, 0x0A, 0x17, 0x1E):
+            lines = self.ml(char_id)
+            self.assertTrue(lines[1].endswith("\tfull"), char_id)
+            traits = [l for l in lines if l.startswith("TRAIT\t")]
+            self.assertTrue(2 <= len(traits) <= 6, (char_id, len(traits)))
+            self.assertTrue(any(l.startswith("ASSIST\t") for l in lines), char_id)
+
+    def test_command_normal_names(self):
+        self.assertEqual(self.move(0x00, "Collarbone Breaker")[3], "6+HP")
+        self.assertEqual(self.move(0x1E, "Zugai Hasatsu")[3], "6+HP")
+        self.assertEqual(self.move(0x1E, "Hop Kick")[3], "6+HK")
+        self.assertEqual(self.move(0x1E, "Jigoku Guruma")[3], "63214+HK")
+        self.assertEqual(self.move(0x05, "Slide")[3], "3+HK")
+
+    def test_override_keys_of_strider_are_kept(self):
+        over = mc.load_overrides(0x05)
+        for key in ("sp_murakumo", "sp_warp", "sp_vajra", "sp_formation_a", "sp_formation_b_shot", "sp_kabe"):
+            self.assertIn(key, over["moves"])
+        self.assertIn("state_labels", over)
+        self.assertIn("hit_labels", over)
+
+    # --- stance follow-ups and prelude jobs ---------------------------------------------------------
+    def test_kabe_hari_tsuki_is_a_stance(self):
+        row = self.move(0x05, "Kabe Hari Tsuki (LP)")
+        self.assertEqual(row[4:6], ["-", "-"])  # no start-up or active frames
+        self.assertIn("Stance", row[-1])
+        self.assertIn("Dur:300F", row[-1])
+        self.assertTrue(any(j.startswith("JOB\tsp_kabe:LP\t") and j.endswith("left,non_attack") for j in self.jobs))
+
+    def test_kabe_followups_follow_their_parent(self):
+        names = [l.split("\t")[2] for l in self.ml(0x05) if l.startswith("MOVE\t")]
+        i = names.index("Kabe Hari Tsuki (HP)")
+        self.assertEqual(
+            [n.strip() for n in names[i + 1 : i + 8]],
+            ["> Wall Punch", "> Wall Kick (LK)", "> Wall Kick (HK)", "> Wall Slide Kick", "> Wall Dash", "> Wall Release", "> Wall Climb Up/Down"],
+        )
+        self.assertTrue(names[i + 1].startswith("  > "))
+        self.assertEqual(self.move(0x05, "  > Wall Punch")[3], "[Wall] P")
+        self.assertIn("Dur:240F", self.move(0x05, "  > Wall Dash")[-1])
+
+    def test_kabe_followup_jobs_use_the_prelude(self):
+        jobs = [j for j in self.jobs if j.startswith("JOB\tsp_kabe>")]
+        self.assertEqual(len(jobs), 7)
+        climb = [j for j in jobs if "wall_climb" in j]
+        self.assertTrue(climb and climb[0].endswith("skip"))  # climb up/down is not measurable
+        for j in jobs:
+            if j not in climb:
+                self.assertIn("left,pre:214+LP|wait_act", j)
+        self.assertTrue(any(j.startswith("JOB\tsp_kabe>wall_dash") and j.endswith("non_attack") for j in jobs))
+
+    def test_rogue_borrowed_moves_are_skipped(self):
+        rogue = self.jobs[self.jobs.index("CHAR\t0a\tRogue") :]
+        for key in ("sp_leap:LK", "sp_screw:*", "sp_shungoku:*"):
+            self.assertTrue(any(j.startswith("JOB\t" + key) and j.endswith("skip") for j in rogue), key)
+
+    def test_attack_override_measures_as_an_attack(self):
+        rows = [j for j in self.jobs if j.startswith("JOB\tsp_repeat:")]
+        self.assertTrue(rows)
+        for j in rows:
+            self.assertNotIn("non_attack", j)
+            self.assertIn("\tauto\t", j)
+
+    def test_throw_names_override(self):
+        self.assertEqual(self.move(0x1E, "Jigoku Guruma")[-1], "Throw")
+
+
 class MergeResultsTests(unittest.TestCase):
     def test_re_measured_character_loses_stale_rows(self):
         old = {(0, "a"): "x", (0, "gone"): "y", (5, "b"): "z"}

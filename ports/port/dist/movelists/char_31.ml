@@ -27,7 +27,7 @@ MOVE	CMD	Air medium kick with up	j.8MK	7	3	17	-	-	C	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Dancing Sword: the swords come out	63214+P	1	-	45	-35	-28	C	Projectile
 MOVE	SPEC	Tsurugi Tobashi	236+any	-	-	-	-	-	-	
-MOVE	SPEC	Teleport Dance	214+K	-	-	62	-	-	C	
+MOVE	SPEC	Teleport Dance	214+K	-	-	62	-	-	C	Invuln:1-24F
 MOVE	SPEC	Six-hand Grapple	623+P	-	-	78	-	-	C	
 MOVE	HYPER	Metamorphose	214+PP	11	2	10	Launch	+6	C	Dur:420F
 MOVE	HYPER	Power Dance	236/214+KK	-	-	36	-	-	C	Dur:600F

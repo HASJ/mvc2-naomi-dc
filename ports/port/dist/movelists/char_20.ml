@@ -33,7 +33,7 @@ MOVE	SPEC	Cat Spike (LP)	623+LP	10	4	12	KD	+2	C
 MOVE	SPEC	Cat Spike (HP)	623+HP	19	4	14	KD	+0	C	
 MOVE	SPEC	Hell Cat	63214+K	-	-	26	-	-	C	
 MOVE	HYPER	Dancing Flash	236+PP	13	9	-	-	-	C	
-MOVE	HYPER	Please Help Me	214+KK	1	-	83	DM5	-66	C	Projectile
+MOVE	HYPER	Please Help Me	214+KK	1	-	83	DM5	-66	C	Projectile,Invuln:21-84F
 MOVE	HYPER	Super Sand Splash	236+KK	9	3	21	+0	-6	C	
 NOTE	Delta Kick (LK): recovery continues in a later state, so it is not listed
 NOTE	Delta Kick (HK): recovery continues in a later state, so it is not listed

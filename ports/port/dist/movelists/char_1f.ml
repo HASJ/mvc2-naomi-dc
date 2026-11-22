@@ -30,10 +30,10 @@ MOVE	SPEC	Smile & Missile (LP)	[4]6+LP	9	-	28	-11	-11	C	Projectile
 MOVE	SPEC	Smile & Missile (HP)	[4]6+HP	9	-	28	-11	-11	C	Projectile
 MOVE	SPEC	Smile & Missile (LK)	[4]6+LK	9	-	28	-11	-11	C	Projectile
 MOVE	SPEC	Smile & Missile (HK)	[4]6+HK	9	-	28	-11	-11	C	Projectile
-MOVE	SPEC	Smile & Missile (LP)	[2]8+LP	18	-	28	-11	-11	C	Projectile
-MOVE	SPEC	Smile & Missile (HP)	[2]8+HP	18	-	28	-11	-11	C	Projectile
+MOVE	SPEC	Smile & Missile (LP)	[2]8+LP	18	-	28	-11	-11	C	Projectile,Invuln:12-13F
+MOVE	SPEC	Smile & Missile (HP)	[2]8+HP	18	-	28	-11	-11	C	Projectile,Invuln:12-13F
 MOVE	SPEC	Tell Me Why	22+KK	-	-	44	-	-	C	
 MOVE	HYPER	Beautiful Memory	41236+KK	21	6	-	-	-	C	
 MOVE	HYPER	Cool Hunting	236+PP	1	-	112	HKD	-95	C	Projectile
-MOVE	HYPER	Apple for You	63214+KK	85	-	253	Launch	-236	C	Projectile
+MOVE	HYPER	Apple for You	63214+KK	85	-	253	Launch	-236	C	Projectile,Invuln:37-172F
 NOTE	Beautiful Memory: recovery continues in a later state, so it is not listed

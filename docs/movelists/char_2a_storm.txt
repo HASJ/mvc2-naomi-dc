@@ -50,8 +50,8 @@ Specials
 Hypers
 ------
   Move            | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  ----------------+----------+----+-----+-----+-----+-----+-----+-----------
-  Lightning Storm | 41236+PP | -  | -   | -   | -   | -   | [-] | Soft KD
+  ----------------+----------+----+-----+-----+-----+-----+-----+--------------------
+  Lightning Storm | 41236+PP | -  | -   | -   | -   | -   | [-] | Soft KD,Invuln:1-6F
   Hail Storm      | 214+PP   | -  | -   | -   | -   | -   | [-] | Soft KD
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

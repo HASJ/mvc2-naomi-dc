@@ -24,7 +24,7 @@ MOVE	NORM	Jump HK	j.HK	11	4	17	-	-	C	Overhead,AirFin
 MOVE	SPEC	Berserker Claw (LP)	236+LP	11	20	-	KD	-	C	
 MOVE	SPEC	Berserker Claw (HP)	236+HP	19	32	-	KD	-	C	
 MOVE	SPEC	Birdie	63214+K	1	-	51	-34	-34	C	Projectile
-MOVE	SPEC	Wild Fang	63214+P	17	4	-	-	-	C	
+MOVE	SPEC	Wild Fang	63214+P	17	4	-	-	-	C	Invuln
 MOVE	HYPER	Berserker Claw X	236+PP	39	20	-	DM5	-	C	
 MOVE	HYPER	Hyper Birdie	63214+KK	1	-	46	-29	-29	C	Projectile
 MOVE	HYPER	Weapon X Rush	623+PP	39	1	-	DM5	-	C	

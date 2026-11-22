@@ -33,7 +33,7 @@ MOVE	SPEC	Kingin no Hisago	63214+P	17	24	-	Launch	-	C
 MOVE	SPEC	Wall Walk	214+K	55	2	-	Launch	-	C	Overhead
 MOVE	HYPER	Tenchi Tsuukan	236+PP	1	-	111	KD	-94	C	Projectile
 MOVE	HYPER	Pow	236+KK	1	-	233	KD	-216	C	Projectile
-MOVE	HYPER	En'Ou	214+PP	47	8	-	KD	-	C	Dur:240F
+MOVE	HYPER	En'Ou	214+PP	47	8	-	KD	-	C	Invuln:5-54F,Dur:240F
 NOTE	Kingin no Hisago: recovery continues in a later state, so it is not listed
 NOTE	En'Ou: recovery continues in a later state, so it is not listed
 NOTE	Wall Walk: recovery continues in a later state, so it is not listed

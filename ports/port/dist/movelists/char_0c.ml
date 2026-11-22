@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	0c	Spider-Man	auto
 ASSIST	alpha	Web Ball (H)	Capture	Crawler Assault	Pos:+80,Dmg:14,Mid,Projectile
-ASSIST	beta	Web Swing (H)	Expansion	Crawler Assault	Pos:+16,Dmg:22,Mid,KD
-ASSIST	gamma	Spider Sting (H)	Anti-air	Crawler Assault	Pos:-48,Dmg:16,Mid,KD
+ASSIST	beta	Web Swing (H)	Expansion	Crawler Assault	Pos:+16,Dmg:22,Mid,KD,Invuln:1-10F
+ASSIST	gamma	Spider Sting (H)	Anti-air	Crawler Assault	Pos:-48,Dmg:16,Mid,KD,Invuln:1-5F
 MOVE	NORM	Stand LP	5LP	3	2	11	-2	-2	C	
 MOVE	NORM	Stand MP	5MP	5	3	30	Launch	-19	C	Launcher
 MOVE	NORM	Stand HP	5HP	9	4	33	Launch	-19	C	
@@ -21,17 +21,17 @@ MOVE	NORM	Jump HP	j.HP	8	5	25	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	8	11	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	5	6	21	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	35	-	-	C	Overhead,AirFin
-MOVE	SPEC	Spider Sting (LP)	623+LP	5	25	-	KD	-	C	
-MOVE	SPEC	Spider Sting (HP)	623+HP	8	25	-	KD	-	C	
+MOVE	SPEC	Spider Sting (LP)	623+LP	5	25	-	KD	-	C	Invuln:1-3F
+MOVE	SPEC	Spider Sting (HP)	623+HP	8	25	-	KD	-	C	Invuln:1-5F
 MOVE	SPEC	Web Ball (LP)	236+LP	1	-	37	-27	-20	C	Projectile
 MOVE	SPEC	Web Ball (HP)	236+HP	1	-	65	-55	-48	C	Projectile
-MOVE	SPEC	Web Swing (LK)	214+LK	11	10	-	KD	-	C	
-MOVE	SPEC	Web Swing (HK)	214+HK	15	10	-	KD	-	C	
-MOVE	SPEC	Web Throw (LP)	63214+LP	1	-	232	-222	-215	C	Projectile
-MOVE	SPEC	Web Throw (HP)	63214+HP	1	-	227	-217	-210	C	Projectile
+MOVE	SPEC	Web Swing (LK)	214+LK	11	10	-	KD	-	C	Invuln:1-8F
+MOVE	SPEC	Web Swing (HK)	214+HK	15	10	-	KD	-	C	Invuln:1-10F
+MOVE	SPEC	Web Throw (LP)	63214+LP	1	-	232	-222	-215	C	Projectile,Invuln:29-56F;81-190F
+MOVE	SPEC	Web Throw (HP)	63214+HP	1	-	227	-217	-210	C	Projectile,Invuln:24-51F;76-185F
 MOVE	HYPER	Maximum Spider	236+PP	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Crawler Assault	236+KK	33	61(20)	-	-	-	C	
-MOVE	HYPER	Ultimate Web Throw	214+PP	9	-	202	-185	-185	C	Projectile
+MOVE	HYPER	Ultimate Web Throw	214+PP	9	-	202	-185	-185	C	Projectile,Invuln:57-88F;115-138F
 NOTE	Spider Sting (LP): recovery continues in a later state, so it is not listed
 NOTE	Spider Sting (HP): recovery continues in a later state, so it is not listed
 NOTE	Web Swing (LK): recovery continues in a later state, so it is not listed

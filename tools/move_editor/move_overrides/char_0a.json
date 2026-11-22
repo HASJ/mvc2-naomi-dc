@@ -1,0 +1,80 @@
+{
+  "full_page": true,
+  "traits": [
+    "Power Drain (and the hyper Goodnight Sugah) takes the power of the opponent's character; her own moves come back when its timer (600-900F) runs out.",
+    "Ken's, Wolverine's and Cammy's power turn 236+K into a leap, a berserker barrage or a cannon spike; Zangief's power gives 360+P Screw Piledriver.",
+    "Akuma's power gives her Shun Goku Satsu (LP, LP, 6, LK, HP), which needs three bars.",
+    "With Ken's or Wolverine's power she also has their team hyper combos.",
+    "Repeating Punches and Rising Repeating Punches are her own; their hits come from the animation's marks."
+  ],
+  "assists": {
+    "gamma": {
+      "notes": "Takes the opponent's power"
+    }
+  },
+  "notes": [
+    "Leap, Screw Piledriver and Shun Goku Satsu need the matching power from Power Drain: their timing is not measured"
+  ],
+  "moves": {
+    "sp_repeat": {
+      "name": "Repeating Punches",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "attack": true
+        }
+      }
+    },
+    "sp_leap": {
+      "name": "Leap (Ken's power)",
+      "measure": {
+        "*": {
+          "setup": "skip"
+        }
+      }
+    },
+    "sp_drain": {
+      "name": "Power Drain",
+      "properties": [
+        "Throw"
+      ],
+      "measure": {
+        "*": {
+          "distance": "close",
+          "non_attack": true
+        }
+      }
+    },
+    "sp_screw": {
+      "name": "Screw Piledriver (Zangief's power)",
+      "measure": {
+        "*": {
+          "setup": "skip"
+        }
+      }
+    },
+    "sp_rising": {
+      "name": "Rising Repeating Punches",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "attack": true
+        }
+      }
+    },
+    "sp_dive": {
+      "name": "Dive Punch"
+    },
+    "sp_sugah": {
+      "name": "Goodnight Sugah"
+    },
+    "sp_shungoku": {
+      "name": "Shun Goku Satsu (Akuma's power)",
+      "measure": {
+        "*": {
+          "setup": "skip"
+        }
+      }
+    }
+  }
+}

@@ -27,7 +27,7 @@ MOVE	SPEC	Power Tackle (LK)	236+LK	12	26	-	Launch	-	C
 MOVE	SPEC	Power Tackle (HK)	236+HK	12	26	-	Launch	-	C	
 MOVE	SPEC	Giant Swing (LP)	236+LP	23	30	-	-	-	C	
 MOVE	SPEC	Giant Swing (HP)	236+HP	23	30	-	-	-	C	
-MOVE	HYPER	Super Armor	214+PP	-	-	14	-	-	C	Dur:600F
+MOVE	HYPER	Super Armor	214+PP	-	-	14	-	-	C	Dur:600F,Armor
 MOVE	HYPER	Super Dive	236+PP	9	4	-	HKD	-	C	
 NOTE	Power Tackle (LK): recovery continues in a later state, so it is not listed
 NOTE	Power Tackle (HK): recovery continues in a later state, so it is not listed

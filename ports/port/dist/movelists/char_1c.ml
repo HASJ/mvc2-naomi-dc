@@ -30,5 +30,5 @@ MOVE	SPEC	Summon power-up (LK)	236/623/214+LK	-	-	28	-	-	C
 MOVE	SPEC	Summon power-up (HK)	236/623/214+HK	-	-	28	-	-	C	
 MOVE	HYPER	Rush Drill	236+KK	-	-	-	-	-	-	Dur:180F
 MOVE	HYPER	Beat Plane	214+KK	1	-	-	-	-	C	Projectile,Dur:180F
-MOVE	HYPER	Hyper Mega Man	236+PP	1	-	167	KD	-150	C	Projectile
+MOVE	HYPER	Hyper Mega Man	236+PP	1	-	167	KD	-150	C	Projectile,Invuln:10-20F
 NOTE	Beat Plane: start-up or recovery depends on a held button or a code timer

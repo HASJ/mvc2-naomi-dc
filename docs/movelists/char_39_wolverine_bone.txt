@@ -39,13 +39,13 @@ Normals
 Specials
 --------
   Move                   | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  -----------------------+--------+----+-----+-----+--------+-----+-----+-----------
+  -----------------------+--------+----+-----+-----+--------+-----+-----+-------------
   Tornado Claw (LP)      | 623+LP | 7  | 11  | -   | Launch | -   | [C] |
   Tornado Claw (HP)      | 623+HP | 7  | 11  | -   | Launch | -   | [C] |
   Berserker Barrage (LP) | 236+LP | -  | -   | -   | -      | -   | [-] |
   Berserker Barrage (HP) | 236+HP | -  | -   | -   | -      | -   | [-] |
-  Berserker Slash (LP)   | 214+LP | 20 | 2   | 20  | Launch | -4  | [C] |
-  Berserker Slash (HP)   | 214+HP | 20 | 2   | 20  | Launch | -4  | [C] |
+  Berserker Slash (LP)   | 214+LP | 20 | 2   | 20  | Launch | -4  | [C] | Invuln:9-12F
+  Berserker Slash (HP)   | 214+HP | 20 | 2   | 20  | Launch | -4  | [C] | Invuln:9-12F
 
 Hypers
 ------

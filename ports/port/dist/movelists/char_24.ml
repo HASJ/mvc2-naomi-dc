@@ -31,14 +31,14 @@ MOVE	SPEC	Axle Spin Knuckle (LP)	236+LP	22	19	12	-7	-13	C
 MOVE	SPEC	Axle Spin Knuckle (HP)	236+HP	23	20	12	-8	-14	C	
 MOVE	SPEC	Hooligan Combination (LK)	214+LK	45	9	-	KD	-	C	Low
 MOVE	SPEC	Hooligan Combination (HK)	214+HK	45	9	-	KD	-	C	Low
-MOVE	SPEC	Cannon Revenge (LP)	63214+LP	71	17	-	Launch	-	C	
-MOVE	SPEC	Cannon Revenge (HP)	63214+HP	65	4	22	Wall	-8	C	
+MOVE	SPEC	Cannon Revenge (LP)	63214+LP	71	17	-	Launch	-	C	Invuln:67-87F
+MOVE	SPEC	Cannon Revenge (HP)	63214+HP	65	4	22	Wall	-8	C	Invuln:57-90F
 MOVE	SPEC	Cannon Strike (LK)	air 214+LK	19	9	-	Launch	-	C	AirFin
 MOVE	SPEC	Cannon Strike (HK)	air 214+HK	21	9	-	Launch	-	C	AirFin
 MOVE	SPEC	Cannon Drill (LK)	air 236+LK	11	8	-	KD	-	C	AirFin
 MOVE	SPEC	Cannon Drill (HK)	air 236+HK	11	8	-	KD	-	C	AirFin
 MOVE	HYPER	Spin Drive Smasher	236+KK	20	12	-	-	-	C	
-MOVE	HYPER	Killer Bee Assault	214+PP	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Killer Bee Assault	214+PP	-	-	-	-	-	-	Soft KD,Invuln:9-16F;21-81F
 MOVE	HYPER	Reverse Shaft Breaker	214+KK	15	8	-	KD	-	C	
 NOTE	Spiral Arrow (LK): recovery continues in a later state, so it is not listed
 NOTE	Spiral Arrow (HK): recovery continues in a later state, so it is not listed

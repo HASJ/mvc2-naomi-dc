@@ -35,7 +35,7 @@ MOVE	SPEC	Dankuukyaku in the air (HK)	air 214+HK	-	-	74	-	-	C
 MOVE	SPEC	Premium Sign (LK)	236+LK	16	32	66	-87	-80	C	
 MOVE	SPEC	Premium Sign (HK)	236+HK	16	32	66	-87	-80	C	
 MOVE	HYPER	Shinkuu Gadouken	236+PP	1	-	73	Launch	-56	C	Projectile
-MOVE	HYPER	Kouryuu Rekka	236+KK	7	45(32)	24	-35	-28	C	
+MOVE	HYPER	Kouryuu Rekka	236+KK	7	45(32)	24	-35	-28	C	Invuln:1-6F
 MOVE	HYPER	Hisshou Buraiken	214+KK	12	69(44)	3	DM5	+13	C	
 MOVE	HYPER	Chouhatsu Densetsu	236236	-	-	268	-	-	C	
 MOVE	HYPER	Hisshou Buraiken in the air	air 214+KK	11	18(12)	2	-	-	C	Overhead

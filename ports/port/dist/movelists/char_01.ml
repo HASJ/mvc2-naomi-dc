@@ -1,6 +1,6 @@
 MVC2ML 1
 CHAR	01	Zangief	auto
-ASSIST	alpha	Double Lariat (H)	Ground	Team Hyper	Pos:-48,Dmg:4,Mid,Launch
+ASSIST	alpha	Double Lariat (H)	Ground	Team Hyper	Pos:-48,Dmg:4,Mid,Launch,Invuln:1-3F
 ASSIST	beta	Flying Powerbomb (L)	Throw	Team Hyper	Pos:+16,Dmg:8,Mid,KD
 ASSIST	gamma	Aerial Russian Slam (H)	Air Throw	Team Hyper	Pos:-48,Dmg:22,Mid,KD
 MOVE	NORM	Stand LP	5LP	5	2	10	+0	-1	M	
@@ -41,5 +41,5 @@ MOVE	SPEC	Vodka Fire	236+P	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Final Atomic Buster	360+PP	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Ultra Final Atomic Buster	360+KK	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Iron Body: Mecha Zangief and back	421+LK	-	-	88	-	-	M	
-MOVE	HYPER	Siberian Blizzard	360+KK	12	34	-	Launch	-	C	
+MOVE	HYPER	Siberian Blizzard	360+KK	12	34	-	Launch	-	C	Invuln:4-7F
 NOTE	Siberian Blizzard: recovery continues in a later state, so it is not listed

@@ -48,10 +48,10 @@ Command Normals
 Specials
 --------
   Move                               | Input   | St | Act | Rec | Hit | Blk | Src | Properties
-  -----------------------------------+---------+----+-----+-----+-----+-----+-----+-----------
+  -----------------------------------+---------+----+-----+-----+-----+-----+-----+-------------
   Dancing Sword: the swords come out | 63214+P | 1  | -   | 45  | -35 | -28 | [C] | Projectile
   Tsurugi Tobashi                    | 236+any | -  | -   | -   | -   | -   | [-] |
-  Teleport Dance                     | 214+K   | -  | -   | 62  | -   | -   | [C] |
+  Teleport Dance                     | 214+K   | -  | -   | 62  | -   | -   | [C] | Invuln:1-24F
   Six-hand Grapple                   | 623+P   | -  | -   | 78  | -   | -   | [C] |
 
 Hypers

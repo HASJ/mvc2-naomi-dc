@@ -24,10 +24,10 @@ MOVE	NORM	Jump HK	j.HK	12	18(10)	13	-	-	C	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Daichi no Kodomo (LK)	214+LK	23	-	9	+14	+8	C	Projectile
 MOVE	SPEC	Daichi no Kodomo (HK)	214+HK	16	-	16	+7	+1	C	Projectile
-MOVE	SPEC	Midori no Kanki (LP)	214+LP	13	2	12	Launch	+4	C	
-MOVE	SPEC	Midori no Kanki (HP)	214+HP	13	2	12	Launch	+4	C	
+MOVE	SPEC	Midori no Kanki (LP)	214+LP	13	2	12	Launch	+4	C	Invuln:19-26F
+MOVE	SPEC	Midori no Kanki (HP)	214+HP	13	2	12	Launch	+4	C	Invuln:19-26F
 MOVE	SPEC	Kaze no Sakebi (LP)	236+LP	15	15(9)	3	+5	+12	C	
 MOVE	SPEC	Kaze no Sakebi (HP)	236+HP	16	16(11)	1	+9	+16	C	
-MOVE	HYPER	Taiyou no Megumi	236+KK	15	2	-	Launch	-	C	
-MOVE	HYPER	Shokubutsu no Okite	214+PP	-	-	-	-	-	-	
+MOVE	HYPER	Taiyou no Megumi	236+KK	15	2	-	Launch	-	C	Invuln:5-14F
+MOVE	HYPER	Shokubutsu no Okite	214+PP	-	-	-	-	-	-	Invuln:33-178F
 NOTE	Taiyou no Megumi: recovery continues in a later state, so it is not listed

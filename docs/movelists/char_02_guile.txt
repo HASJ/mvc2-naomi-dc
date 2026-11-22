@@ -8,8 +8,8 @@ Unique traits
 Assists
 -------
   Slot  | Assist              | Type       | THC Hyper         | Details
-  ------+---------------------+------------+-------------------+---------------------------------
-  Alpha | Somersault Kick (H) | Anti-air   | Somersault Strike | Pos:-48, Dmg:18, Mid, Launch
+  ------+---------------------+------------+-------------------+------------------------------------------
+  Alpha | Somersault Kick (H) | Anti-air   | Somersault Strike | Pos:-48, Dmg:18, Mid, Launch, Invuln:1-8F
   Beta  | Sonic Boom (H)      | Projectile | Sonic Hurricane   | Pos:+80, Dmg:12, Mid, Projectile
   Gamma | Sonic Boom (H)      | Balance    | Sonic Hurricane   | Pos:+80, Dmg:12, Mid, Projectile
 
@@ -53,19 +53,19 @@ Command Normals
 Specials
 --------
   Move                            | Input     | St | Act  | Rec | Hit    | Blk | Src | Properties
-  --------------------------------+-----------+----+------+-----+--------+-----+-----+-----------
+  --------------------------------+-----------+----+------+-----+--------+-----+-----+-------------
   Sonic Boom (LP)                 | [4]6+LP   | 4  | 2    | 9   | -11    | -17 | [M] | Projectile
   Sonic Boom (HP)                 | [4]6+HP   | 8  | 6    | 25  | -11    | -17 | [M] | Projectile
-  Somersault Kick (LK)            | [2]8+LK   | 7  | 5(4) | 42  | Launch | -18 | [M] |
-  Somersault Kick (HK)            | [2]8+HK   | 7  | 7(6) | 56  | Launch | -45 | [M] |
-  Somersault Kick in the air (LK) | air 28+LK | 9  | 5(4) | 11  | Launch | -   | [M] |
-  Somersault Kick in the air (HK) | air 28+HK | 7  | 7(6) | 19  | Launch | -   | [M] |
+  Somersault Kick (LK)            | [2]8+LK   | 7  | 5(4) | 42  | Launch | -18 | [M] | Invuln:1-8F
+  Somersault Kick (HK)            | [2]8+HK   | 7  | 7(6) | 56  | Launch | -45 | [M] | Invuln:1-8F
+  Somersault Kick in the air (LK) | air 28+LK | 9  | 5(4) | 11  | Launch | -   | [M] | Invuln:1-10F
+  Somersault Kick in the air (HK) | air 28+HK | 7  | 7(6) | 19  | Launch | -   | [M] | Invuln:1-8F
 
 Hypers
 ------
   Move              | Input      | St | Act    | Rec | Hit | Blk | Src | Properties
-  ------------------+------------+----+--------+-----+-----+-----+-----+-----------
-  Somersault Strike | 214+KK     | 9  | 77(55) | 49  | KD  | -61 | [M] |
+  ------------------+------------+----+--------+-----+-----+-----+-----+-------------
+  Somersault Strike | 214+KK     | 9  | 77(55) | 49  | KD  | -61 | [M] | Invuln:6-15F
   Sonic Hurricane   | 236+PP     | 11 | 1      | 150 | KD  | -18 | [M] | Projectile
   Crossfire Assault | air 236+KK | 24 | 10     | 24  | DM5 | -   | [M] |
 

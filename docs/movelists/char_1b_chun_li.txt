@@ -8,9 +8,9 @@ Unique traits
 Assists
 -------
   Slot  | Assist           | Type       | THC Hyper          | Details
-  ------+------------------+------------+--------------------+---------------------------------
+  ------+------------------+------------+--------------------+-----------------------------------------
   Alpha | Kikou Ken (H)    | Projectile | Kikoushou          | Pos:+80, Dmg:12, Mid, Projectile
-  Beta  | Tenshoukyaku (H) | Anti-air   | Hazan Tenshoukyaku | Pos:-64, Dmg:5, Mid, Launch
+  Beta  | Tenshoukyaku (H) | Anti-air   | Hazan Tenshoukyaku | Pos:-64, Dmg:5, Mid, Launch, Invuln:4-5F
   Gamma | Sen'en Shuu (H)  | Expansion  | Senretsukyaku      | Pos:+48, Dmg:16, Overhead, KD
 
 Normals
@@ -48,10 +48,10 @@ Command Normals
 Specials
 --------
   Move                 | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ---------------------+----------+----+--------+-----+--------+-----+-----+-----------
+  ---------------------+----------+----+--------+-----+--------+-----+-----+------------
   Kikou Ken            | 41236+P  | 1  | -      | 58  | -35    | -41 | [C] | Projectile
-  Tenshoukyaku (LK)    | 623+LK   | 4  | 21(15) | 8   | Launch | +2  | [C] |
-  Tenshoukyaku (HK)    | 623+HK   | 4  | 36(25) | 9   | Launch | +1  | [C] |
+  Tenshoukyaku (LK)    | 623+LK   | 4  | 21(15) | 8   | Launch | +2  | [C] | Invuln:4-5F
+  Tenshoukyaku (HK)    | 623+HK   | 4  | 36(25) | 9   | Launch | +1  | [C] | Invuln:4-5F
   Sen'en Shuu (LK)     | 63214+LK | 41 | 3      | 19  | KD     | -4  | [C] | Overhead
   Sen'en Shuu (HK)     | 63214+HK | 25 | 3      | 23  | KD     | -8  | [C] | Overhead
   Hyakuretsukyaku (LK) | K mash   | 9  | 27(15) | -   | Launch | -   | [C] |
@@ -60,11 +60,11 @@ Specials
 Hypers
 ------
   Move               | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
-  -------------------+------------+----+--------+-----+--------+-----+-----+-----------
-  Kikoushou          | 236+PP     | 1  | -      | 96  | -73    | -79 | [C] | Projectile
+  -------------------+------------+----+--------+-----+--------+-----+-----+------------------------------------------------------
+  Kikoushou          | 236+PP     | 1  | -      | 96  | -73    | -79 | [C] | Projectile,Invuln:87-97F
   Senretsukyaku      | 236+KK     | 28 | 46(24) | -   | KD     | -   | [C] |
-  Hazan Tenshoukyaku | 623+KK     | 6  | 74(66) | 4   | Launch | -40 | [C] |
-  Shichisei Ranka    | air 236+KK | -  | -      | -   | -      | -   | [-] |
+  Hazan Tenshoukyaku | 623+KK     | 6  | 74(66) | 4   | Launch | -40 | [C] | Invuln:6-7F;31-33F;39-41F;47-49F;55-57F;63-69F;75-79F
+  Shichisei Ranka    | air 236+KK | -  | -      | -   | -      | -   | [-] | Invuln:1-78F;87-112F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

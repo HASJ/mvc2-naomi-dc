@@ -8,8 +8,8 @@ Unique traits
 Assists
 -------
   Slot  | Assist                  | Type      | THC Hyper  | Details
-  ------+-------------------------+-----------+------------+----------------------------
-  Alpha | Double Lariat (H)       | Ground    | Team Hyper | Pos:-48, Dmg:4, Mid, Launch
+  ------+-------------------------+-----------+------------+-----------------------------------------
+  Alpha | Double Lariat (H)       | Ground    | Team Hyper | Pos:-48, Dmg:4, Mid, Launch, Invuln:1-3F
   Beta  | Flying Powerbomb (L)    | Throw     | Team Hyper | Pos:+16, Dmg:8, Mid, KD
   Gamma | Aerial Russian Slam (H) | Air Throw | Team Hyper | Pos:-48, Dmg:22, Mid, KD
 
@@ -66,11 +66,11 @@ Specials
 Hypers
 ------
   Move                              | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------------------------------+--------+----+-----+-----+--------+-----+-----+-----------
+  ----------------------------------+--------+----+-----+-----+--------+-----+-----+------------
   Final Atomic Buster               | 360+PP | -  | -   | -   | -      | -   | [-] | Soft KD
   Ultra Final Atomic Buster         | 360+KK | -  | -   | -   | -      | -   | [-] | Soft KD
   Iron Body: Mecha Zangief and back | 421+LK | -  | -   | 88  | -      | -   | [M] |
-  Siberian Blizzard                 | 360+KK | 12 | 34  | -   | Launch | -   | [C] |
+  Siberian Blizzard                 | 360+KK | 12 | 34  | -   | Launch | -   | [C] | Invuln:4-7F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

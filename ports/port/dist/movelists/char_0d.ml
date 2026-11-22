@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	0d	Hulk	auto
 ASSIST	alpha	Gamma Slam (L)	Ground	Gamma Wave	Pos:-48,Dmg:8,Mid,Projectile
-ASSIST	beta	Gamma Charge (L)	Dash	Gamma Crush	Pos:+16,Dmg:21,Mid,Launch
-ASSIST	gamma	Gamma Charge (L)	Anti-air	Gamma Quake	Pos:-48,Dmg:21,Mid,Launch
+ASSIST	beta	Gamma Charge (L)	Dash	Gamma Crush	Pos:+16,Dmg:21,Mid,Launch,Invuln:11F
+ASSIST	gamma	Gamma Charge (L)	Anti-air	Gamma Quake	Pos:-48,Dmg:21,Mid,Launch,Invuln:11F
 MOVE	NORM	Stand LP	5LP	8	5	31	-18	-18	C	
 MOVE	NORM	Stand MP	5MP	12	7	31	Launch	-20	C	
 MOVE	NORM	Stand HP	5HP	14	2	50	Launch	-34	C	
@@ -22,8 +22,8 @@ MOVE	NORM	Jump LK	j.LK	6	10	9	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	9	10	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	16	8	10	-	-	C	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Gamma Charge (LK)	[4]6+LK	12	8	-	Launch	-	C	
-MOVE	SPEC	Gamma Charge (HK)	[4]6+HK	12	8	-	KD	-	C	
+MOVE	SPEC	Gamma Charge (LK)	[4]6+LK	12	8	-	Launch	-	C	Invuln:11F
+MOVE	SPEC	Gamma Charge (HK)	[4]6+HK	12	8	-	KD	-	C	Invuln:11F
 MOVE	SPEC	Gamma Slam (LP)	236+LP	1	-	67	-44	-50	C	Projectile
 MOVE	SPEC	Gamma Slam (HP)	236+HP	1	-	99	-76	-82	C	Projectile
 MOVE	SPEC	Gamma Tornado (LP)	63214+LP	18	2	3	Launch	+13	C	

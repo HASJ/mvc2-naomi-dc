@@ -33,16 +33,16 @@ MOVE	SPEC	Shunpukyaku in the air (LK)	214+LK	8	15(6)	3	+18	+12	C
 MOVE	SPEC	Shunpukyaku in the air (HK)	214+HK	10	15(6)	3	+18	+12	C	
 MOVE	SPEC	Shououken in the air (LP)	236/623+LP	-	-	-	-	-	C	
 MOVE	SPEC	Shououken in the air (HP)	236/623+HP	-	-	-	-	-	C	
-MOVE	SPEC	Ashura Senkuu forward (LP)	623+LP	-	-	46	-	-	C	
-MOVE	SPEC	Ashura Senkuu forward (HP)	623+HP	-	-	46	-	-	C	
-MOVE	SPEC	Ashura Senkuu forward (LK)	623+LK	-	-	46	-	-	C	
-MOVE	SPEC	Ashura Senkuu forward (HK)	623+HK	-	-	46	-	-	C	
+MOVE	SPEC	Ashura Senkuu forward (LP)	623+LP	-	-	46	-	-	C	Invuln:1-46F
+MOVE	SPEC	Ashura Senkuu forward (HP)	623+HP	-	-	46	-	-	C	Invuln:1-46F
+MOVE	SPEC	Ashura Senkuu forward (LK)	623+LK	-	-	46	-	-	C	Invuln:1-46F
+MOVE	SPEC	Ashura Senkuu forward (HK)	623+HK	-	-	46	-	-	C	Invuln:1-46F
 MOVE	HYPER	Midare Zakura	236+PP/KK	27	24	-	DM6	-	C	
 MOVE	HYPER	Shinkuu Hadouken	214+PP	-	-	-	-	-	-	
 MOVE	HYPER	Shinkuu Hadouken, dark form	236+PP	1	-	53	KD	-36	C	Projectile
 MOVE	HYPER	Haru Ichiban	214+KK	17	6(4)	-	Launch	-	C	
-MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	104	-	-	C	
-MOVE	HYPER	The change to and from the dark form	421+LK	-	-	36	-	-	C	
+MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	104	-	-	C	Invuln:25-104F
+MOVE	HYPER	The change to and from the dark form	421+LK	-	-	36	-	-	C	Invuln:1-24F
 NOTE	Shunpukyaku (LK): recovery continues in a later state, so it is not listed
 NOTE	Hadouken (LP): recovery continues in a later state, so it is not listed
 NOTE	Hadouken (HP): recovery continues in a later state, so it is not listed

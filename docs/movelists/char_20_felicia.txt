@@ -60,9 +60,9 @@ Specials
 Hypers
 ------
   Move              | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  ------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  ------------------+--------+----+-----+-----+-----+-----+-----+-------------------------
   Dancing Flash     | 236+PP | 13 | 9   | -   | -   | -   | [C] |
-  Please Help Me    | 214+KK | 1  | -   | 83  | DM5 | -66 | [C] | Projectile
+  Please Help Me    | 214+KK | 1  | -   | 83  | DM5 | -66 | [C] | Projectile,Invuln:21-84F
   Super Sand Splash | 236+KK | 9  | 3   | 21  | +0  | -6  | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

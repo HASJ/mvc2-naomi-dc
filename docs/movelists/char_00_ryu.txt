@@ -1,16 +1,20 @@
-Ryu (0x00) — Automatic Page
-===========================
+Ryu (0x00) — Full Page
+======================
 
 Unique traits
 -------------
-  (none listed)
+  * Only one ground Hadouken can be on screen at a time; the air Hadouken is separate.
+  * Shoryuken hits several times; the number of hits left differs between hit and block.
+  * Shinkuu Hadouken lasts longer the more buttons are mashed while it is out.
+  * Shin Shoryuken dashes first; if the dash hits, it turns into the rush and the rising uppercut, otherwise it ends in a jump.
+  * 6+HP is a stepping punch with a second hit on the animation's mark.
 
 Assists
 -------
   Slot  | Assist                    | Type       | THC Hyper                     | Details
-  ------+---------------------------+------------+-------------------------------+-----------------------------------------
-  Alpha | Shoryuken (H)             | Anti-air   | Shinkuu Hadouken              | Pos:-48, Dmg:18, Mid, Launch
-  Beta  | Hadouken (H)              | Projectile | Shinkuu Hadouken              | Pos:+80, Dmg:10, Mid, Launch, Projectile
+  ------+---------------------------+------------+-------------------------------+-------------------------------------------------------------------------------------------
+  Alpha | Shoryuken (H)             | Anti-air   | Shinkuu Hadouken              | Pos:-48, Dmg:18, Mid, Launch, Invuln:1-14F, Shoryuken as the partner hits several times
+  Beta  | Hadouken (H)              | Projectile | Shinkuu Hadouken              | Pos:+80, Dmg:10, Mid, Launch, Projectile, One Hadouken; no second fireball while it is out
   Gamma | Tatsumaki Senpuukyaku (H) | Expansion  | Shinkuu Tatsumaki Senpuukyaku | Pos:+16, Dmg:16, Mid, Launch
 
 Normals
@@ -38,33 +42,33 @@ Normals
 
 Command Normals
 ---------------
-  Move                            | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------------------+----------+----+-----+-----+-----+-----+-----+-----------
-  Stand HP with the stick forward | 6+HP     | 23 | 8   | 20  | +1  | -6  | [M] | Overhead
-  Stand HK with the stick forward | 6+HK     | 19 | 2   | 14  | -4  | -5  | [M] |
-  Air Throw                       | j.4/6+HK | -  | -   | -   | -   | -   | [-] | Throw
+  Move                              | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------------------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Collarbone Breaker                | 6+HP     | 23 | 8   | 20  | +1  | -6  | [M] | Overhead
+  Forward Heavy Kick (Jumping Kick) | 6+HK     | 19 | 2   | 14  | -4  | -5  | [M] |
+  Air Throw                         | j.4/6+HK | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------
-  Move                                  | Input      | St | Act   | Rec | Hit    | Blk | Src | Properties
-  --------------------------------------+------------+----+-------+-----+--------+-----+-----+------------------------
-  Hadouken (LP)                         | 236+LP     | 7  | 1     | 41  | -10    | -17 | [M] | Projectile
-  Hadouken (HP)                         | 236+HP     | 7  | 1     | 43  | -12    | -19 | [M] | Projectile
-  Shoryuken (LP)                        | 623+LP     | 4  | 14    | 38  | Launch | -34 | [M] |
-  Shoryuken (HP)                        | 623+HP     | 5  | 22    | 59  | Launch | -63 | [M] |
-  Tatsumaki Senpuukyaku (LK)            | 214+LK     | 12 | 3     | 25  | Launch | -10 | [M] |
-  Tatsumaki Senpuukyaku (HK)            | 214+HK     | 12 | 27(9) | 25  | Launch | -10 | [M] |
-  Tatsumaki Senpuukyaku in the air (LK) | air 214+LK | 7  | 3     | 31  | Launch | +8  | [M] | Air Finisher
-  Tatsumaki Senpuukyaku in the air (HK) | air 214+HK | 7  | 27(9) | 7   | Launch | +8  | [M] | Air Finisher
-  Hadouken in the air (LP)              | air 236+LP | 11 | 1     | 49  | -      | -   | [M] | Air Finisher,Projectile
-  Hadouken in the air (HP)              | air 236+HP | 11 | 1     | 55  | -      | -   | [M] | Projectile
+  Move                           | Input      | St | Act   | Rec | Hit    | Blk | Src | Properties
+  -------------------------------+------------+----+-------+-----+--------+-----+-----+------------------------
+  Hadouken (LP)                  | 236+LP     | 7  | 1     | 41  | -10    | -17 | [M] | Projectile
+  Hadouken (HP)                  | 236+HP     | 7  | 1     | 43  | -12    | -19 | [M] | Projectile
+  Shoryuken (LP)                 | 623+LP     | 4  | 14    | 38  | Launch | -34 | [M] | Invuln:1-13F
+  Shoryuken (HP)                 | 623+HP     | 5  | 22    | 59  | Launch | -63 | [M] | Invuln:1-14F
+  Tatsumaki Senpuukyaku (LK)     | 214+LK     | 12 | 3     | 25  | Launch | -10 | [M] |
+  Tatsumaki Senpuukyaku (HK)     | 214+HK     | 12 | 27(9) | 25  | Launch | -10 | [M] |
+  Air Tatsumaki Senpuukyaku (LK) | air 214+LK | 7  | 3     | 31  | Launch | +8  | [M] | Air Finisher
+  Air Tatsumaki Senpuukyaku (HK) | air 214+HK | 7  | 27(9) | 7   | Launch | +8  | [M] | Air Finisher
+  Air Hadouken (LP)              | air 236+LP | 11 | 1     | 49  | -      | -   | [M] | Air Finisher,Projectile
+  Air Hadouken (HP)              | air 236+HP | 11 | 1     | 55  | -      | -   | [M] | Projectile
 
 Hypers
 ------
   Move                          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  ------------------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  ------------------------------+--------+----+-----+-----+-----+-----+-----+-------------
   Shinkuu Hadouken              | 236+PP | 27 | 1   | 111 | KD  | -16 | [M] | Projectile
   Shinkuu Tatsumaki Senpuukyaku | 214+KK | 29 | 108 | 11  | KD  | -4  | [M] |
-  Shin Shoryuken                | 623+PP | 16 | 42  | 43  | KD  | -56 | [M] |
+  Shin Shoryuken                | 623+PP | 16 | 42  | 43  | KD  | -56 | [M] | Invuln:1-25F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

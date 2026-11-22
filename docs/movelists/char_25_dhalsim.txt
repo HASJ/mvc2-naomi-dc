@@ -56,8 +56,8 @@ Specials
   Yoga Flame (HP)   | 63214+HP      | 1  | -   | 44  | KD  | -27 | [C] | Projectile
   Yoga Blast (LK)   | 63214+LK      | 1  | -   | 20  | KD  | -3  | [C] | Projectile
   Yoga Blast (HK)   | 63214+HK      | 1  | -   | 28  | KD  | -11 | [C] | Projectile
-  Yoga Teleport (L) | 623/421+PP/KK | -  | -   | 76  | -   | -   | [C] |
-  Yoga Teleport (H) | 623/421+PP/KK | -  | -   | 76  | -   | -   | [C] |
+  Yoga Teleport (L) | 623/421+PP/KK | -  | -   | 76  | -   | -   | [C] | Invuln:1-50F
+  Yoga Teleport (H) | 623/421+PP/KK | -  | -   | 76  | -   | -   | [C] | Invuln:1-50F
   Yoga Float        | 214+KK        | -  | -   | 20  | -   | -   | [C] |
 
 Hypers

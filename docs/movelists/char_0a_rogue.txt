@@ -1,66 +1,69 @@
-Rogue (0x0a) — Automatic Page
-=============================
+Rogue (0x0a) — Full Page
+========================
 
 Unique traits
 -------------
-  (none listed)
+  * Power Drain (and the hyper Goodnight Sugah) takes the power of the opponent's character; her own moves come back when its timer (600-900F) runs out.
+  * Ken's, Wolverine's and Cammy's power turn 236+K into a leap, a berserker barrage or a cannon spike; Zangief's power gives 360+P Screw Piledriver.
+  * Akuma's power gives her Shun Goku Satsu (LP, LP, 6, LK, HP), which needs three bars.
+  * With Ken's or Wolverine's power she also has their team hyper combos.
+  * Repeating Punches and Rising Repeating Punches are her own; their hits come from the animation's marks.
 
 Assists
 -------
   Slot  | Assist                       | Type     | THC Hyper  | Details
-  ------+------------------------------+----------+------------+----------------------
-  Alpha | Rising Repeating Punches (H) | Anti-air | Team Hyper | Pos:-48
+  ------+------------------------------+----------+------------+---------------------------------------------------------
+  Alpha | Rising Repeating Punches (H) | Anti-air | Team Hyper | Pos:-48, Invuln:13-14F
   Beta  | Repeating Punches (H)        | Dash     | Team Hyper | Pos:+384
-  Gamma | Power Drain (H)              | Throw    | Team Hyper | Pos:+48, Dur:600-900F
+  Gamma | Power Drain (H)              | Throw    | Team Hyper | Pos:+48, Armor, Dur:600-900F, Takes the opponent's power
 
 Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 5  | 2   | 8   | +1     | +1  | [C] |
-  Stand MP  | 5MP   | 7  | 3   | 17  | -2     | -6  | [C] |
-  Stand HP  | 5HP   | 13 | 2   | 34  | Launch | -18 | [C] |
-  Stand LK  | 5LK   | 5  | 3   | 6   | +2     | +2  | [C] |
-  Stand MK  | 5MK   | 11 | 6   | 14  | -2     | -6  | [C] |
-  Stand HK  | 5HK   | 9  | 2   | 27  | Launch | -11 | [C] | Launcher
-  Crouch LP | 2LP   | 5  | 2   | 6   | +3     | +3  | [C] |
-  Crouch MP | 2MP   | 11 | 10  | 10  | -2     | -2  | [C] |
-  Crouch HP | 2HP   | 9  | 6   | 36  | Launch | -24 | [C] | Launcher
-  Crouch LK | 2LK   | 5  | 2   | 16  | -7     | -7  | [C] | Low
-  Crouch MK | 2MK   | 6  | 4   | 20  | -6     | -10 | [C] |
-  Crouch HK | 2HK   | 11 | 3   | 42  | KD     | -27 | [C] | Low
-  Jump LP   | j.LP  | 4  | 8   | 4   | -      | -   | [C] | Overhead
-  Jump MP   | j.MP  | 3  | 7   | 6   | -      | -   | [C] | Overhead
-  Jump HP   | j.HP  | 9  | 6   | 12  | -      | -   | [C] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 6  | 10  | 8   | -      | -   | [C] | Overhead
-  Jump MK   | j.MK  | 7  | 6   | 12  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 10 | 5   | 12  | -      | -   | [C] | Overhead,Air Finisher
+  Stand LP  | 5LP   | 5  | 2   | 8   | +2     | +1  | [M] |
+  Stand MP  | 5MP   | 5  | 3   | 17  | +4     | -1  | [M] |
+  Stand HP  | 5HP   | 13 | 2   | 34  | Launch | -11 | [M] |
+  Stand LK  | 5LK   | 5  | 3   | 6   | +3     | +2  | [M] |
+  Stand MK  | 5MK   | 11 | 6   | 14  | +1     | -4  | [M] |
+  Stand HK  | 5HK   | 9  | 2   | 27  | Launch | -13 | [M] | Launcher
+  Crouch LP | 2LP   | 5  | 2   | 6   | +4     | +3  | [M] |
+  Crouch MP | 2MP   | 11 | 10  | 10  | -19    | -20 | [M] |
+  Crouch HP | 2HP   | 9  | 6   | 36  | Launch | -24 | [M] | Launcher
+  Crouch LK | 2LK   | 5  | 2   | 16  | -6     | -7  | [M] | Low
+  Crouch MK | 2MK   | 5  | 4   | 20  | -5     | -10 | [M] |
+  Crouch HK | 2HK   | 11 | 3   | 42  | KD     | -25 | [M] | Low
+  Jump LP   | j.LP  | 4  | 8   | 4   | -      | -   | [M] | Overhead
+  Jump MP   | j.MP  | 5  | 2   | 8   | +2     | +1  | [M] | Overhead
+  Jump HP   | j.HP  | 9  | 6   | 12  | +20    | +13 | [M] | Overhead,Air Finisher
+  Jump LK   | j.LK  | 6  | 10  | 8   | +9     | +8  | [M] | Overhead
+  Jump MK   | j.MK  | 5  | 3   | 6   | +3     | +2  | [M] | Overhead
+  Jump HK   | j.HK  | 10 | 5   | 12  | +23    | +16 | [M] | Overhead,Air Finisher
 
 Specials
 --------
-  Move                                      | Input  | St | Act | Rec | Hit  | Blk | Src | Properties
-  ------------------------------------------+--------+----+-----+-----+------+-----+-----+-------------
-  Repeating Punches (LP)                    | 236+LP | -  | -   | 79  | -    | -   | [C] |
-  Repeating Punches (HP)                    | 236+HP | -  | -   | 94  | -    | -   | [C] |
-  Ken's power: a leap forward and down (LK) | 236+LK | -  | -   | 38  | -    | -   | [C] |
-  Ken's power: a leap forward and down (HK) | 236+HK | -  | -   | 56  | -    | -   | [C] |
-  Power Drain (LK)                          | 214+LK | -  | -   | 20  | -    | -   | [C] | Dur:600-900F
-  Power Drain (HK)                          | 214+HK | -  | -   | 20  | -    | -   | [C] | Dur:600-900F
-  Screw Piledriver, Zangief's power         | 360+P  | -  | -   | 38  | -    | -   | [C] |
-  Rising Repeating Punches (LP)             | 623+LP | -  | -   | 51  | -    | -   | [C] |
-  Rising Repeating Punches (HP)             | 623+HP | -  | -   | 60  | -    | -   | [C] |
-  Dive Punch                                | 623+K  | 15 | 12  | -   | Wall | -   | [C] | Air Finisher
+  Move                               | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
+  -----------------------------------+--------+----+--------+-----+--------+-----+-----+-------------------------
+  Repeating Punches (LP)             | 236+LP | 9  | 37(22) | 28  | Launch | -28 | [M] |
+  Repeating Punches (HP)             | 236+HP | 9  | 52(25) | 28  | Launch | -28 | [M] |
+  Leap (Ken's power) (LK)            | 236+LK | -  | -      | 38  | -      | -   | [C] | Invuln:1-22F
+  Leap (Ken's power) (HK)            | 236+HK | -  | -      | 56  | -      | -   | [C] | Invuln:1-40F
+  Power Drain (LK)                   | 214+LK | -  | -      | 47  | -      | -   | [M] | Throw,Dur:600-900F,Armor
+  Power Drain (HK)                   | 214+HK | -  | -      | 47  | -      | -   | [M] | Throw,Dur:600-900F,Armor
+  Screw Piledriver (Zangief's power) | 360+P  | -  | -      | 38  | -      | -   | [C] |
+  Rising Repeating Punches (LP)      | 623+LP | 4  | 36(24) | 29  | KD     | -47 | [M] | Invuln:4-5F
+  Rising Repeating Punches (HP)      | 623+HP | 13 | 36(24) | 29  | KD     | -47 | [M] | Invuln:13-14F
+  Dive Punch                         | 623+K  | 59 | 25     | 28  | KD     | -11 | [M] | Air Finisher
 
 Hypers
 ------
-  Move                           | Input             | St | Act | Rec | Hit | Blk | Src | Properties
-  -------------------------------+-------------------+----+-----+-----+-----+-----+-----+-----------
-  Goodnight Sugah                | 236+PP            | 22 | 6   | -   | -   | -   | [C] | Low
-  Shun Goku Satsu, Akuma's power | LP, LP, 6, LK, HP | -  | -   | 79  | -   | -   | [C] |
+  Move                            | Input             | St | Act    | Rec | Hit | Blk | Src | Properties
+  --------------------------------+-------------------+----+--------+-----+-----+-----+-----+------------------------
+  Goodnight Sugah                 | 236+PP            | 22 | 52(30) | 137 | KD  | -13 | [M] | Low,Invuln:18-21F,Armor
+  Shun Goku Satsu (Akuma's power) | LP, LP, 6, LK, HP | -  | -      | 79  | -   | -   | [C] | Invuln:8-79F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Goodnight Sugah: recovery continues in a later state, so it is not listed
-  * Dive Punch: recovery continues in a later state, so it is not listed
+  * Leap, Screw Piledriver and Shun Goku Satsu need the matching power from Power Drain: their timing is not measured

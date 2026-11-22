@@ -28,6 +28,6 @@ MOVE	SPEC	Flowers	623+P	-	-	-	-	-	-
 MOVE	SPEC	Weapon Activation	214+P	1	-	301	-284	-284	C	Projectile
 MOVE	SPEC	Summon power-up (LK)	236/623/214+LK	-	-	41	-	-	C	
 MOVE	SPEC	Summon power-up (HK)	236/623/214+HK	-	-	41	-	-	C	
-MOVE	HYPER	Rush Drill	236+KK	-	-	-	-	-	-	Dur:180F
-MOVE	HYPER	Beat Plane	214+KK	1	-	170	-160	-153	C	Projectile,Dur:180F
-MOVE	HYPER	Hyper Roll	236+PP	1	-	146	KD	-129	C	Projectile
+MOVE	HYPER	Rush Drill	236+KK	-	-	-	-	-	-	Invuln:25-37F,Dur:180F
+MOVE	HYPER	Beat Plane	214+KK	1	-	170	-160	-153	C	Projectile,Invuln:25-37F,Dur:180F
+MOVE	HYPER	Hyper Roll	236+PP	1	-	146	KD	-129	C	Projectile,Invuln:19-24F

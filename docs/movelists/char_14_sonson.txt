@@ -59,10 +59,10 @@ Specials
 Hypers
 ------
   Move           | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
-  ---------------+--------+----+-----+-----+-----+------+-----+-----------
+  ---------------+--------+----+-----+-----+-----+------+-----+----------------------
   Tenchi Tsuukan | 236+PP | 1  | -   | 111 | KD  | -94  | [C] | Projectile
   Pow            | 236+KK | 1  | -   | 233 | KD  | -216 | [C] | Projectile
-  En'Ou          | 214+PP | 47 | 8   | -   | KD  | -    | [C] | Dur:240F
+  En'Ou          | 214+PP | 47 | 8   | -   | KD  | -    | [C] | Invuln:5-54F,Dur:240F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

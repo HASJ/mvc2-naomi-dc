@@ -1,0 +1,114 @@
+{
+  "full_page": true,
+  "traits": [
+    "Standing and crouching HP fire an optic blast on the animation's mark.",
+    "Standing HK goes on into a second kick while the button is still held.",
+    "Super Optic Blast is aimed with the stick and turns towards it while it fires.",
+    "Mega Optic Blast can be held longer by pressing buttons while it fires.",
+    "Gene Splice adds a hit for each punch pressed while it rises.",
+    "Rapid Punches carries on to the next stage while a button is pressed; the last punch fires the blast."
+  ],
+  "assists": {
+    "beta": {
+      "notes": "Gene Splice: more punches add hits"
+    }
+  },
+  "normals_extra": {
+    "5HP": {
+      "properties": [
+        "Projectile"
+      ]
+    },
+    "2HP": {
+      "properties": [
+        "Projectile"
+      ]
+    }
+  },
+  "command_normals": [
+    {
+      "name": "Jump MP with the stick down",
+      "command": "j.2MP",
+      "state": "11:3",
+      "atck_no": "0x12"
+    },
+    {
+      "name": "Jump HP with the stick down",
+      "command": "j.2HP",
+      "state": "11:4",
+      "atck_no": "0x13"
+    },
+    {
+      "name": "Jump LK with the stick down",
+      "command": "j.2LK",
+      "state": "12:3",
+      "atck_no": "0x14"
+    },
+    {
+      "name": "Jump MK with the stick down",
+      "command": "j.2MK",
+      "state": "12:4",
+      "atck_no": "0x15"
+    },
+    {
+      "name": "Jump HK with the stick down",
+      "command": "j.2HK",
+      "state": "12:5",
+      "atck_no": "0x16"
+    }
+  ],
+  "throw_names": {
+    "63214+P": "Beam Throw",
+    "1/3+HK": "Crouching Kick Throw",
+    "j.4/6+HP": "Air Beam Throw"
+  },
+  "moves": {
+    "sp_blast": {
+      "name": "Optic Blast",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_super": {
+      "name": "Super Optic Blast",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_mega": {
+      "name": "Mega Optic Blast",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_gene": {
+      "name": "Gene Splice"
+    },
+    "sp_neckbreaker": {
+      "name": "Running Neckbreaker",
+      "properties": [
+        "Throw"
+      ]
+    },
+    "sp_cyclone": {
+      "name": "Cyclone Kick"
+    },
+    "sp_sweep": {
+      "name": "Optic Sweep",
+      "measure": {
+        "*": {
+          "distance": "close"
+        }
+      }
+    },
+    "sp_rapid": {
+      "name": "Rapid Punches"
+    }
+  }
+}

@@ -110,6 +110,7 @@ class Row:
     computed: Dict[str, str] = field(default_factory=dict)  # st/act/rec/hit/blk as computed, before a merge
     measured_note: str = ""
     non_attack: bool = False  # a move with no hitbox (a warp, a buff): measured as the time until P1 can act again
+    child: bool = False  # a follow-up of a stance move, listed right under it with an indented name
 
     def values(self) -> Dict[str, str]:
         return {"st": self.st, "act": self.act, "rec": self.rec, "hit": self.hit, "blk": self.blk}
@@ -153,6 +154,20 @@ def clean(text: object) -> str:
 # ---------------------------------------------------------------------------
 
 
+def disp_name(row: Row) -> str:
+    """The move's name as listed: a stance follow-up is indented under its parent."""
+    return ("  > " if row.child else "") + clean(row.name)
+
+
+def code_defence_prop(flag: str, props: Sequence[str]) -> str:
+    """The property a code-level defence flag shows as: `Armor`, or `Invuln` for a move that clears dm_flag."""
+    if flag == "Armor":
+        return "Armor"
+    if flag == "NoHurt":
+        return "" if any(p.startswith("Invuln") for p in props) else "Invuln"
+    return ""
+
+
 def _fmt_active(t: fd.TimingResult) -> str:
     if t.projectile or not t.is_attack:
         return "-"
@@ -174,6 +189,7 @@ def fill_timing(
     ref_damage: Dict[int, int],
     bounce_rules: Sequence,
     extra_props: Sequence[str] = (),
+    invuln: bool = True,
 ) -> None:
     hit = data.hit(atck_no) if atck_no is not None else None
     timing = fd.compute_move_timing(data, states, has_hit=hit is not None)
@@ -182,6 +198,9 @@ def fill_timing(
         props = fd.derive_properties(data.char_id, atck_no, hit, bounce_rules)
     if timing.projectile:
         props.append("Projectile")
+    label = fd.invuln_label(fd.invuln_spans(data, states)) if states and invuln else ""
+    if label:
+        props.append(label)
     for p in extra_props:
         if p not in props:
             props.append(p)
@@ -367,6 +386,9 @@ def build_normals(data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rul
             )
             row.setup = setup_for("", air, False)
             if row.src == "-":
+                # a placeholder animation (no hit, no timing): its empty hurtboxes are not an invulnerability
+                row.props = [p for p in row.props if not p.startswith("Invuln")]
+                row.computed = row.values()
                 row.setup = "skip"
             rows.append(row)
     return rows
@@ -422,11 +444,11 @@ def build_command_normals(
     return list(rows.values())
 
 
-def build_throw_rows(throws: Sequence[fd.ExtraThrow]) -> List[Row]:
+def build_throw_rows(throws: Sequence[fd.ExtraThrow], names: Optional[Dict[str, str]] = None) -> List[Row]:
     """Throws no frame data is computed for (the throw box is not a hit box): listed so the input is known."""
     rows: List[Row] = []
     for t in throws:
-        row = Row("CMD", t.name, t.command, move_id=_cmd_id("throw_", t.command), props=["Throw"])
+        row = Row("CMD", clean((names or {}).get(t.command) or t.name), t.command, move_id=_cmd_id("throw_", t.command), props=["Throw"])
         row.setup = "skip"
         row.measure_input = _measure_command(t.command)
         row.computed = row.values()
@@ -454,6 +476,47 @@ def build_combo_rows(
     return rows
 
 
+def force_non_attack(row: Row) -> None:
+    """A stance entry or a move the override says has no hitbox: listed as the time until P1 can act again."""
+    total = row.rec if row.rec.isdigit() else row.computed.get("rec", "-")
+    row.st = row.act = row.hit = row.blk = "-"
+    row.rec = total if total.isdigit() else "-"
+    row.src = "C"
+    row.non_attack = True
+    row.guard = "none"
+    toks = [t for t in row.setup.split(",") if t not in ("non_attack", "skip")]
+    row.setup = ",".join(toks + ["non_attack"])
+    row.computed = row.values()
+
+
+def build_followups(
+    data: fd.PlDatCharData, parent: Row, followups: Sequence[dict], ref_damage: Dict[int, int], bounce_rules: Sequence
+) -> List[Row]:
+    """The moves a stance move leads to (Strider's wall cling), each listed right under the stance move."""
+    rows: List[Row] = []
+    for fu in followups:
+        fid = str(fu.get("id") or re.sub(r"\W+", "_", str(fu.get("name", ""))).strip("_").lower())
+        row = Row(parent.sec, clean(fu.get("name", fid)), clean(fu.get("command", "")), move_id=f"{parent.move_id.split(':')[0]}>{fid}", child=True)
+        states: List[Tuple[int, int, bool]] = []
+        for st in fu.get("states") or ([fu["state"]] if fu.get("state") else []):
+            g, a = (int(x) for x in str(st).split(":")[:2])
+            states.append((g, a, False))
+        atck = int(str(fu["atck_no"]), 0) if fu.get("atck_no") not in (None, "") else None
+        fill_timing(row, data, states, atck, bool(fu.get("air")), ref_damage, bounce_rules, fu.get("properties", []))
+        meas = fu.get("measure") or {}
+        row.measure_input = meas.get("input") or ""
+        row.setup = meas.get("setup") or "left"
+        if fu.get("non_attack"):
+            force_non_attack(row)
+        if fu.get("skip") or (row.src == "-" and not row.non_attack):
+            row.setup = "skip"
+            row.guard = "none"
+            if row.src != "-":
+                row.computed = row.values()
+        rows.append(row)
+    return rows
+
+
 def build_moves(
     data: fd.PlDatCharData,
     cat: mc.CharCatalog,
@@ -461,9 +524,11 @@ def build_moves(
     bounce_rules: Sequence,
     over: dict,
     durations: Optional[Dict[int, fd.TimerDuration]] = None,
+    defence: Optional[Dict[int, List[str]]] = None,
 ) -> List[Row]:
     rows: List[Row] = []
     durations = durations or {}
+    defence = defence or {}
     move_over = over.get("moves") or {}
     used_ids: Dict[str, int] = {}
     for m in cat.moves:
@@ -490,12 +555,29 @@ def build_moves(
             if row.non_attack:
                 row.guard = "none"
                 row.setup = setup_for(m.command, air, hyper, ov.get("distance", "mid")) + ",non_attack"
+            if ov.get("attack") and row.non_attack:
+                # hits come from the animation's marks, so no hit row is found: measure it as an attack in game
+                row.non_attack = False
+                row.src = "-"
+                row.rec = "-"
+                row.guard = "auto"
+                row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
+                row.computed = row.values()
             row.timers = timers
             dur = next((durations[t] for t in m.sp_types if t in durations), None)
             label = f"Dur:{mo['duration']}F" if mo.get("duration") else dur.label if dur else ""
             if label:
                 row.props = [p for p in row.props if not p.startswith("Dur:")] + [label]
             row.measured_note = ""
+            for flag in next((defence[t] for t in m.sp_types if t in defence), []):
+                prop = code_defence_prop(flag, row.props)
+                if prop and prop not in row.props:
+                    row.props.append(prop)
+            row._forced = bool(ov.get("setup") or ov.get("distance") or ov.get("attack"))  # type: ignore[attr-defined]
+            if ov.get("setup"):
+                row.setup = ov["setup"]
+            if mo.get("non_attack") or ov.get("non_attack"):
+                force_non_attack(row)
             row._sig = (tuple(sts), m.primary_hit(vkey))  # type: ignore[attr-defined]
             return row
 
@@ -522,10 +604,12 @@ def build_moves(
             used_ids[r.move_id] = n + 1
             if n:
                 r.move_id += f"#{n + 1}"
-            if r.src == "-":
+            if r.src == "-" and not getattr(r, "_forced", False):
                 r.setup = "skip"
                 r.guard = "none"
             rows.append(r)
+        if mo.get("followups") and chosen:
+            rows += build_followups(data, chosen[-1], mo["followups"], ref_damage, bounce_rules)
     return rows
 
 
@@ -547,6 +631,7 @@ def build_assists(
     durations: Dict[int, fd.TimerDuration],
     bounce_rules: Sequence,
     over: dict,
+    defence: Optional[Dict[int, List[str]]] = None,
 ) -> List[AssistRow]:
     """One row per assist slot: the move, its type, the team hyper combo hyper and the move's combat properties."""
     ov_assists = over.get("assists") or {}
@@ -587,6 +672,14 @@ def build_assists(
                         props.append(SHORT_PROPS.get(p, p))
                 if timing.projectile:
                     props.append("Projectile")
+            ast = [(s.group, s.anim, s.effect) for s in move.states_for(vkey)]
+            label = fd.invuln_label(fd.invuln_spans(data, ast)) if ast else ""
+            if label:
+                props.append(label)
+            for flag in (defence or {}).get(sp, []):
+                prop = code_defence_prop(flag, props)
+                if prop and prop not in props:
+                    props.append(prop)
         dur = durations.get(sp)
         if ov.get("duration"):
             props.append(f"Dur:{ov['duration']}F")
@@ -616,7 +709,8 @@ def build_page(
     durations = {
         defs.values[macro]: d for macro, d in fd.extract_timer_durations(root, char_id).items() if macro in defs.values
     }
-    page.assists = build_assists(root, char_id, data, cat, defs, durations, bounce_rules, over)
+    defence = {defs.values[macro]: flags for macro, flags in fd.code_defense(root, char_id).items() if macro in defs.values}
+    page.assists = build_assists(root, char_id, data, cat, defs, durations, bounce_rules, over, defence)
     auto_cmds = fd.extract_command_normals(root, char_id)
     page.rows = (
         build_normals(data, ref_damage, bounce_rules, over)
@@ -624,8 +718,8 @@ def build_page(
         + build_combo_rows(
             data, ref_damage, bounce_rules, fd.extract_target_combos(root, char_id, auto_cmds), over.get("combo_name") or "Target Combo"
         )
-        + build_throw_rows(fd.extract_extra_throws(root, char_id))
-        + build_moves(data, cat, ref_damage, bounce_rules, over, durations)
+        + build_throw_rows(fd.extract_extra_throws(root, char_id), over.get("throw_names"))
+        + build_moves(data, cat, ref_damage, bounce_rules, over, durations, defence)
     )
     for r in page.rows:
         for n in r.notes:
@@ -659,7 +753,7 @@ def render_ml(page: CharPage) -> str:
             if len(f) > MAX_FIELD:
                 raise ValueError(f"{page.name}: field {f!r} of {r.name!r} is wider than {MAX_FIELD}")
         out.append(
-            "MOVE\t" + "\t".join([r.sec, clean(r.name), clean(r.input) or "-", r.st, r.act, r.rec, r.hit, r.blk, r.src, row_props(r)])
+            "MOVE\t" + "\t".join([r.sec, disp_name(r), clean(r.input) or "-", r.st, r.act, r.rec, r.hit, r.blk, r.src, row_props(r)])
         )
     for n in page.notes:
         out.append(f"NOTE\t{clean(n)}")
@@ -688,7 +782,7 @@ def render_txt(page: CharPage) -> str:
         rows = [r for r in page.rows if r.sec == sec]
         if not rows:
             continue
-        table = [cols] + [(r.name, r.input or "-", r.st, r.act, r.rec, r.hit, r.blk, f"[{r.src}]", row_props(r, short=False)) for r in rows]
+        table = [cols] + [(disp_name(r), r.input or "-", r.st, r.act, r.rec, r.hit, r.blk, f"[{r.src}]", row_props(r, short=False)) for r in rows]
         widths = [max(len(str(line[i])) for line in table) for i in range(len(cols))]
         out += ["", SECTION_TITLES[sec], "-" * len(SECTION_TITLES[sec])]
         for k, line in enumerate(table):

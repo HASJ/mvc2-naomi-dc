@@ -1,7 +1,7 @@
 MVC2ML 1
 CHAR	38	Captain Commando	auto
 ASSIST	alpha	Captain Fire (H)	Ground	Captain Sword	Pos:+96,Dmg:12,Mid,Launch
-ASSIST	beta	Captain Corridor (H)	Anti-air	Captain Sword	Pos:-48,Dmg:22,Mid,Launch
+ASSIST	beta	Captain Corridor (H)	Anti-air	Captain Sword	Pos:-48,Dmg:22,Mid,Launch,Invuln:1-9F
 ASSIST	gamma	Captain Kick (H)	Expansion	Captain Sword	Pos:+80,Dmg:6,Mid,Launch
 MOVE	NORM	Stand LP	5LP	3	4	6	+1	+1	C	
 MOVE	NORM	Stand MP	5MP	6	2	21	-5	-9	C	
@@ -23,8 +23,8 @@ MOVE	NORM	Jump MK	j.MK	6	9	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	9	10	-	-	C	Overhead,AirFin
 MOVE	SPEC	Captain Fire (LP)	236+LP	-	-	-	-	-	-	
 MOVE	SPEC	Captain Fire (HP)	236+HP	-	-	-	-	-	-	
-MOVE	SPEC	Captain Corridor (LP)	214+LP	-	-	-	-	-	-	
-MOVE	SPEC	Captain Corridor (HP)	214+HP	-	-	-	-	-	-	
+MOVE	SPEC	Captain Corridor (LP)	214+LP	-	-	-	-	-	-	Invuln:1-7F
+MOVE	SPEC	Captain Corridor (HP)	214+HP	-	-	-	-	-	-	Invuln:1-9F
 MOVE	SPEC	Commando Strike	236+K	-	-	-	-	-	-	
 MOVE	SPEC	Captain Kick (LK)	214+LK	7	22(13)	6	Launch	+4	C	
 MOVE	SPEC	Captain Kick (HK)	214+HK	7	24(15)	6	Launch	+2	C	

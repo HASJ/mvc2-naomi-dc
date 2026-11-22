@@ -26,13 +26,13 @@ MOVE	SPEC	Cerberus Escape	236+LK	-	-	-	-	-	-
 MOVE	SPEC	Crow Escape	236+HK	-	-	-	-	-	-	
 MOVE	SPEC	Zombie Escape (LK)	214+LK	1	-	43	-20	-26	C	Projectile
 MOVE	SPEC	Zombie Escape (HK)	214+HK	1	-	43	Launch	-26	C	Projectile
-MOVE	SPEC	Return Fire	63214+P	67	3	17	+4	-2	C	
+MOVE	SPEC	Return Fire	63214+P	67	3	17	+4	-2	C	Invuln:61-86F
 MOVE	SPEC	Charging Stars (LP)	236+LP	9	4	-	Launch	-	C	
 MOVE	SPEC	Charging Stars (HP)	236+HP	17	4	-	Launch	-	C	
 MOVE	SPEC	Grenade Launcher (LP)	623+LP	-	-	-	-	-	-	Soft KD
 MOVE	SPEC	Grenade Launcher (HP)	623+HP	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Hyper Charging Stars	236+PP	18	4	-	Launch	-	C	
-MOVE	HYPER	Tyrant Escape	214+KK	21	-	316	KD	-299	C	Projectile
+MOVE	HYPER	Tyrant Escape	214+KK	21	-	316	KD	-299	C	Projectile,Invuln:33-221F
 MOVE	HYPER	Rocket Launcher	236+KK	9	4	44	Launch	-30	C	
 NOTE	Charging Stars (LP): recovery continues in a later state, so it is not listed
 NOTE	Charging Stars (HP): recovery continues in a later state, so it is not listed

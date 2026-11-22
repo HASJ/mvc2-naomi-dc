@@ -39,12 +39,12 @@ Normals
 Specials
 --------
   Move              | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
-  ------------------+---------+----+-----+-----+--------+-----+-----+-----------
+  ------------------+---------+----+-----+-----+--------+-----+-----+--------------
   Mystic Stare (LP) | [4]6+LP | 10 | -   | 34  | -24    | -17 | [C] | Projectile
   Mystic Stare (HP) | [4]6+HP | 10 | -   | 42  | -32    | -25 | [C] | Projectile
   Mystic Smash (LK) | [4]6+LK | 49 | 10  | -   | Launch | -   | [C] |
   Mystic Smash (HK) | [4]6+HK | 49 | 10  | -   | Launch | -   | [C] |
-  Devitalization    | 63214+K | 80 | 8   | -   | KD     | -   | [C] |
+  Devitalization    | 63214+K | 80 | 8   | -   | KD     | -   | [C] | Invuln:34-87F
 
 Hypers
 ------

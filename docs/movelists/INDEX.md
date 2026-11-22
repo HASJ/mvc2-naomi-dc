@@ -5,17 +5,17 @@ computed from `PLXX_DAT.BIN`.
 
 | ID | Character | Page | Moves | Measured | Computed |
 |----|-----------|------|------:|---------:|---------:|
-| 00 | [Ryu](char_00_ryu.txt) | auto | 34 | 33 | 0 |
+| 00 | [Ryu](char_00_ryu.txt) | full | 34 | 33 | 0 |
 | 01 | [Zangief](char_01_zangief.txt) | auto | 39 | 27 | 1 |
 | 02 | [Guile](char_02_guile.txt) | auto | 36 | 35 | 0 |
 | 03 | [Morrigan](char_03_morrigan.txt) | auto | 30 | 0 | 28 |
 | 04 | [Anakaris](char_04_anakaris.txt) | auto | 30 | 0 | 22 |
-| 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | auto | 46 | 43 | 2 |
-| 06 | [Cyclops](char_06_cyclops.txt) | auto | 34 | 0 | 25 |
+| 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 53 | 51 | 1 |
+| 06 | [Cyclops](char_06_cyclops.txt) | full | 35 | 30 | 0 |
 | 07 | [Wolverine](char_07_wolverine.txt) | auto | 28 | 0 | 26 |
 | 08 | [Psylocke](char_08_psylocke.txt) | auto | 31 | 0 | 26 |
 | 09 | [Iceman](char_09_iceman.txt) | auto | 29 | 0 | 18 |
-| 0a | [Rogue](char_0a_rogue.txt) | auto | 30 | 0 | 30 |
+| 0a | [Rogue](char_0a_rogue.txt) | full | 30 | 26 | 4 |
 | 0b | [Captain America](char_0b_captain_america.txt) | auto | 30 | 0 | 29 |
 | 0c | [Spider-Man](char_0c_spider_man.txt) | auto | 29 | 0 | 28 |
 | 0d | [Hulk](char_0d_hulk.txt) | auto | 30 | 0 | 29 |
@@ -28,14 +28,14 @@ computed from `PLXX_DAT.BIN`.
 | 14 | [SonSon](char_14_sonson.txt) | auto | 31 | 0 | 28 |
 | 15 | [Amingo](char_15_amingo.txt) | auto | 27 | 0 | 25 |
 | 16 | [Marrow](char_16_marrow.txt) | auto | 27 | 0 | 25 |
-| 17 | [Cable](char_17_cable.txt) | auto | 29 | 0 | 27 |
+| 17 | [Cable](char_17_cable.txt) | full | 30 | 28 | 0 |
 | 18 | [Abyss (Form 1)](char_18_abyss_form_1.txt) | auto | 24 | 0 | 3 |
 | 19 | [Abyss (Form 2)](char_19_abyss_form_2.txt) | auto | 24 | 0 | 6 |
 | 1a | [Abyss (Form 3)](char_1a_abyss_form_3.txt) | auto | 31 | 0 | 13 |
 | 1b | [Chun-Li](char_1b_chun_li.txt) | auto | 33 | 0 | 30 |
 | 1c | [Mega Man](char_1c_mega_man.txt) | auto | 28 | 0 | 23 |
 | 1d | [Roll](char_1d_roll.txt) | auto | 28 | 0 | 24 |
-| 1e | [Akuma](char_1e_akuma.txt) | auto | 47 | 45 | 0 |
+| 1e | [Akuma](char_1e_akuma.txt) | full | 47 | 45 | 0 |
 | 1f | [B.B. Hood](char_1f_b_b_hood.txt) | auto | 33 | 0 | 30 |
 | 20 | [Felicia](char_20_felicia.txt) | auto | 32 | 0 | 31 |
 | 21 | [Charlie](char_21_charlie.txt) | auto | 30 | 0 | 29 |

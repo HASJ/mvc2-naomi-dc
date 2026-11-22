@@ -1,7 +1,7 @@
 MVC2ML 1
 CHAR	21	Charlie	auto
 ASSIST	alpha	Sonic Boom (H)	Projectile	Sonic Break	Pos:+80,Dmg:12,Mid,Projectile
-ASSIST	beta	Somersault Shell (H)	Anti-air	Somersault Justice	Pos:-48,Dmg:10,Mid,Launch
+ASSIST	beta	Somersault Shell (H)	Anti-air	Somersault Justice	Pos:-48,Dmg:10,Mid,Launch,Invuln:1-6F
 ASSIST	gamma	Sonic Boom (H)	Balance	Sonic Break	Pos:+80,Dmg:12,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	5	3	4	+4	+4	C	
 MOVE	NORM	Stand MP	5MP	6	10	9	-1	-5	C	
@@ -26,11 +26,11 @@ MOVE	CMD	Forward + HK	6+HK	10	8	11	+5	-1	C
 MOVE	CMD	Back + HK	4+HK	23	10	17	-9	-13	C	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Sonic Boom	[4]6+P	1	-	37	-14	-20	C	Projectile
-MOVE	SPEC	Somersault Shell (LK)	[2]8+LK	7	15	9	Launch	-6	C	
-MOVE	SPEC	Somersault Shell (HK)	[2]8+HK	7	18(15)	6	Launch	+6	C	
+MOVE	SPEC	Somersault Shell (LK)	[2]8+LK	7	15	9	Launch	-6	C	Invuln:1-6F
+MOVE	SPEC	Somersault Shell (HK)	[2]8+HK	7	18(15)	6	Launch	+6	C	Invuln:1-6F
 MOVE	SPEC	Moonsault Slash (LK)	air 896+LK	16	7	4	KD	-	C	AirFin
 MOVE	SPEC	Moonsault Slash (HK)	air 896+HK	18	7	4	KD	-	C	AirFin
 MOVE	HYPER	Sonic Break	236+PP	1	-	23	+0	-6	C	Projectile
-MOVE	HYPER	Somersault Justice	214+KK	10	12(10)	5	+9	+9	C	
+MOVE	HYPER	Somersault Justice	214+KK	10	12(10)	5	+9	+9	C	Invuln:6-15F
 MOVE	HYPER	Crossfire Blitz	236+KK	24	32	-	DM5	-	C	
 NOTE	Crossfire Blitz: recovery continues in a later state, so it is not listed

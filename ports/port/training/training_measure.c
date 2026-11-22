@@ -404,9 +404,66 @@ static int tm_setup_int(const char* setup, const char* key, int dflt) {
     return atoi(p + strlen(key));
 }
 
+/* pre:<input>|<wait> runs an input and settles P1 before the measured input: <wait> is a number of neutral frames or
+   wait_act (until P1 is actionable again, at most 90 frames). ';' stands for ',' inside <input>. A stance move uses it
+   to get P1 into the stance (Strider's Kabe Hari Tsuki) before its follow-ups are measured. */
+static void tm_prelude(const char* setup) {
+    const char* p = strstr(setup, "pre:");
+    char input[TM_FIELD];
+    char wait[24];
+    const char* bar;
+    const char* end;
+    size_t n, i;
+    int frames;
+
+    if (p == NULL || (p != setup && p[-1] != ',')) {
+        return;
+    }
+    p += 4;
+    end = strchr(p, ',');
+    if (end == NULL) {
+        end = p + strlen(p);
+    }
+    bar = memchr(p, '|', (size_t)(end - p));
+    if (bar == NULL) {
+        return;
+    }
+    n = (size_t)(bar - p);
+    if (n >= sizeof input) {
+        n = sizeof input - 1;
+    }
+    memcpy(input, p, n);
+    input[n] = 0;
+    for (i = 0; i < n; i++) {
+        if (input[i] == ';') {
+            input[i] = ',';
+        }
+    }
+    snprintf(wait, sizeof wait, "%.*s", (int)(end - bar - 1), bar + 1);
+    tm_run_input(input, 0, 0);
+    if (strcmp(wait, "wait_act") == 0) {
+        int was_busy = 0;
+        for (frames = 0; frames < 90 && g_have_snap; frames++) {
+            const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
+            if (!p1->actionable) {
+                was_busy = 1;
+            } else if (was_busy) {
+                break;
+            }
+            tm_tick(0u);
+        }
+        tm_tick(0u);
+    } else {
+        for (frames = atoi(wait); frames > 0; frames--) {
+            tm_tick(0u);
+        }
+    }
+}
+
 static int tm_reset_and_setup(const TM_JOB* job, int far) {
     const char* setup = job->setup;
-    int place = (far || tm_setup_has(setup, "mid")) ? MVC2_TRAINING_PLACE_CENTER : MVC2_TRAINING_PLACE_RIGHT;
+    int place = (far || tm_setup_has(setup, "mid")) ? MVC2_TRAINING_PLACE_CENTER :
+                tm_setup_has(setup, "left") ? MVC2_TRAINING_PLACE_LEFT : MVC2_TRAINING_PLACE_RIGHT;
     int f, n;
 
     g_api->request_reset(place, 0);
@@ -450,6 +507,7 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
             tm_hold(5, 0, n > 3 ? n - 3 : 1);
         }
     }
+    tm_prelude(setup);
     return 1;
 }
 

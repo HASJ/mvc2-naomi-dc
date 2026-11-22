@@ -507,6 +507,123 @@ def compute_move_timing(
 
 
 # ---------------------------------------------------------------------------
+# Invincibility: frames with no hurtbox
+# ---------------------------------------------------------------------------
+
+
+def _body_free(fb: FrameBox) -> bool:
+    """True when all four hurtbox slots are empty: nothing can hit the fighter (src/hit.c:104-122)."""
+    return not any((b & BOX_MASK) for b in (fb.body_box0, fb.body_box1, fb.body_box2, fb.body_box3))
+
+
+def move_chain(data: PlDatCharData, states: Sequence[Tuple[int, int, bool]], hold_dur: int = HOLD_DUR) -> List[Tuple[int, int]]:
+    """The fighter states, in order, that `compute_move_timing` puts on the move's clock: the primary state (the
+    first with an active frame) and the quiet states right before it; with no attack, all of the fighter's states."""
+    fighter = []
+    for g, a, eff in states:
+        fr = data.frames(g, a)
+        if fr and not eff:
+            fighter.append((g, a, compute_sequence_timing(fr, data.frame_boxes, hold_dur, count_atk_flag=False)))
+    prim = next((k for k, item in enumerate(fighter) if item[2].is_attack), None)
+    if prim is None:
+        return [(g, a) for g, a, _ in fighter]
+    k = prim - 1
+    pre: List[Tuple[int, int]] = []
+    while k >= 0 and not fighter[k][2].is_attack and not fighter[k][2].has_hold:
+        pre.insert(0, (fighter[k][0], fighter[k][1]))
+        k -= 1
+    return pre + [(fighter[prim][0], fighter[prim][1])]
+
+
+def invuln_spans(data: PlDatCharData, states: Sequence[Tuple[int, int, bool]], hold_dur: int = HOLD_DUR) -> List[Tuple[int, int]]:
+    """Inclusive 1-based `(first, last)` tick spans of the move in which the fighter has no hurtbox."""
+    spans: List[Tuple[int, int]] = []
+    tick = 1
+    for g, a in move_chain(data, states, hold_dur):
+        for fr in data.frames(g, a):
+            dur, _ = frame_duration(fr, hold_dur)
+            fb = data.frame_boxes[fr.box] if 0 <= fr.box < len(data.frame_boxes) else FrameBox()
+            if _body_free(fb) and dur > 0:
+                if spans and spans[-1][1] == tick - 1:
+                    spans[-1] = (spans[-1][0], tick + dur - 1)
+                else:
+                    spans.append((tick, tick + dur - 1))
+            tick += dur
+    return spans
+
+
+def invuln_label(spans: Sequence[Tuple[int, int]]) -> str:
+    """`Invuln:1-13F`, or `Invuln:1-7F;12-20F` for several spans (`;` keeps the property list's commas free)."""
+    if not spans:
+        return ""
+    return "Invuln:" + ";".join(f"{a}F" if a == b else f"{a}-{b}F" for a, b in spans)
+
+
+# ---------------------------------------------------------------------------
+# Code-level defence: armour and a cleared dm_flag
+# ---------------------------------------------------------------------------
+
+_FUNC_HEAD_RE = re.compile(r"^(?:static\s+)?(?:void|int|Uint\d+|Sint\d+)\s+(\w+)\s*\([^)]*\)\s*\{", re.M)
+_ARMOR_SET_RE = re.compile(r"\b(?:pl_w|em_w)\s*->\s*armor_flag\s*(?:\|=|=)\s*(?!0\b)(ARMOR_\w+|\d+)")
+_DM_CLEAR_RE = re.compile(r"\bdm_flag\s*=\s*0\s*;")
+
+
+def _function_bodies(src: str) -> Dict[str, str]:
+    out: Dict[str, str] = {}
+    for m in _FUNC_HEAD_RE.finditer(src):
+        depth, i = 1, m.end()
+        while depth and i < len(src):
+            depth += {"{": 1, "}": -1}.get(src[i], 0)
+            i += 1
+        out[m.group(1)] = src[m.end() : i]
+    return out
+
+
+def code_defense(repo_root: Path, char_id: int, depth: int = 3) -> Dict[str, List[str]]:
+    """{move macro: ["Armor", "NoHurt"]}: what the move's own code sets, read from the routine the special-move table
+    runs for it (`plXX_sp_atck`) and from the routines it calls, up to `depth` calls down. `Armor` is an
+    `armor_flag` set to a non-zero value; `NoHurt` a `dm_flag = 0` (nothing can hit the fighter)."""
+    p = repo_root / "src" / f"s_pl{char_id:02x}.c"
+    d = repo_root / "include" / f"pl{char_id:02x}_def.h"
+    if not p.exists() or not d.exists():
+        return {}
+    src = p.read_text(encoding="latin-1")
+    funcs = _function_bodies(src)
+    table = _c_function_body(src, "pl%02x_sp_atck" % char_id) or ""
+    tm = re.search(r"pl_sp_tbl\s*\[[^\]]*\][^=]*=\s*\{([^}]*)\}", table)
+    if not tm:
+        return {}
+    entries = [e.strip() for e in tm.group(1).split(",") if e.strip()]
+    values: Dict[int, List[str]] = {}
+    for line in d.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = re.match(r"^\s*#\s*define\s+(pl%02x_sp_\w+)\s+(0x[0-9a-fA-F]+|\d+)" % char_id, line)
+        if m:
+            values.setdefault(int(m.group(2), 0), []).append(m.group(1))
+    out: Dict[str, List[str]] = {}
+    for idx, fname in enumerate(entries):
+        flags: List[str] = []
+        seen = set()
+        frontier = [fname]
+        for _ in range(depth + 1):
+            nxt: List[str] = []
+            for f in frontier:
+                if f in seen or f not in funcs:
+                    continue
+                seen.add(f)
+                body = funcs[f]
+                if _ARMOR_SET_RE.search(body) and "Armor" not in flags:
+                    flags.append("Armor")
+                if _DM_CLEAR_RE.search(body) and "NoHurt" not in flags:
+                    flags.append("NoHurt")
+                nxt += [n for n in re.findall(r"\b([A-Za-z_]\w*)\b", body) if n in funcs and n not in seen]
+            frontier = nxt
+        if flags:
+            for macro in values.get(idx, []):
+                out[macro] = flags
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Advantage, reactions, properties
 # ---------------------------------------------------------------------------
 
@@ -1224,7 +1341,7 @@ def extract_extra_throws(repo_root: Path, char_id: int) -> List[ExtraThrow]:
     out: List[ExtraThrow] = []
     for c in mc.parse_command_infos(stripped, src.defs, src.funcs):
         fn = src.funcs.get(c.func)
-        if c.kind != "nml" or c.sp_type is not None or fn is None or "pl_catch_ck" not in fn.text:
+        if c.kind != "nml" or fn is None or "pl_catch_ck" not in fn.text or "pl_sp_type" in fn.text:
             continue
         if not c.name.startswith("com_catch") or not c.notation:
             continue

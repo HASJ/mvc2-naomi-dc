@@ -440,11 +440,19 @@ static void tr_emit_box( MVC2_TRAINING_SNAPSHOT *out, const TR_MTX *mtx, const P
 	dst->reserved = 0 ;
 }
 
+/* Strider hanging still on the wall (Kabe Hari Tsuki, stick_wait in src/s_pl05.c): he can act from here */
+static int tr_stick_wait( const PLAYER_WORK *w )
+{
+	return w->pl_type == PL_STRIDER && w->act_st == N_SPECIAL && w->pl_sp_type == pl05_sp_kabe &&
+	       w->routine_2 == 3 && w->timer1 == 0 ;
+}
+
 static int tr_fighter_actionable( const PLAYER_WORK *w )
 {
 	if( !w->be_flag || w->team_no != 0 || w->vital_new <= 0 || w->ko_flag ) return 0 ;
 	if( w->routine_0 != PL_FIGHT || w->routine_1 != PL_NORM ) return 0 ;
 	if( w->hit_stop || w->auto_guard_timer || w->guard_timer ) return 0 ;
+	if( tr_stick_wait( w ) ) return 1 ;
 	switch( w->act_st ){
 	case N_STAND :
 	case N_WALK :
@@ -580,7 +588,7 @@ static int dc_training_get_snapshot( MVC2_TRAINING_SNAPSHOT *out )
 			f->in_hitstun = ( w->routine_0 == PL_FIGHT && ( w->routine_1 == PL_DAMAGE || w->routine_1 == PL_CAUGHT ) ) ? 1 : 0 ;
 			f->in_blockstun = ( w->routine_0 == PL_FIGHT && w->routine_1 == PL_NORM &&
 			                    ( w->act_st == N_GUARD || w->act_st == N_AIR_GUARD ) && w->guard_timer > 0 ) ? 1 : 0 ;
-			f->is_attacking = ( w->routine_0 == PL_FIGHT &&
+			f->is_attacking = ( w->routine_0 == PL_FIGHT && !tr_stick_wait( w ) &&
 			                    ( w->routine_1 == PL_CATCH ||
 			                      w->act_st == N_NML_ATCK || w->act_st == N_SPECIAL ||
 			                      w->act_st == N_SUPER || w->act_st == N_CMD_ATCK ||

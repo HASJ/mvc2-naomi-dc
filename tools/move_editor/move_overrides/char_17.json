@@ -1,0 +1,52 @@
+{
+  "full_page": true,
+  "traits": [
+    "His beam has a level from 0 to 3: it drops with time and rises with the punch buttons.",
+    "Standing HP keeps firing while the button is pressed.",
+    "Jumping HP fires down and holds him in the air.",
+    "Hyper Viper Beam hits five times; the fifth is the strongest.",
+    "Electrap throws a grenade that bursts when the button is released.",
+    "Psy-Charge grabs the opponent and shocks them before letting go."
+  ],
+  "normals_extra": {
+    "5HP": {
+      "properties": [
+        "Projectile"
+      ]
+    }
+  },
+  "command_normals": [
+    {
+      "name": "Forward Heavy Kick (steps in)",
+      "command": "6+HK",
+      "state": "8:3",
+      "atck_no": "0x12"
+    }
+  ],
+  "throw_names": {
+    "j.2/4/6+HK": "Air Throw"
+  },
+  "moves": {
+    "sp_hviper": {
+      "name": "Hyper Viper Beam"
+    },
+    "sp_timeflip": {
+      "name": "Time Flip"
+    },
+    "sp_psycharge": {
+      "name": "Psy-Charge"
+    },
+    "sp_psimitar": {
+      "name": "Psimitar"
+    },
+    "sp_viper": {
+      "name": "Viper Beam"
+    },
+    "sp_crackdown": {
+      "name": "Crackdown"
+    },
+    "sp_electrap": {
+      "name": "Electrap"
+    }
+  }
+}

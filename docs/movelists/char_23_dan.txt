@@ -62,9 +62,9 @@ Specials
 Hypers
 ------
   Move                        | Input             | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------------------------+-------------------+----+--------+-----+--------+-----+-----+-----------
+  ----------------------------+-------------------+----+--------+-----+--------+-----+-----+------------
   Shinkuu Gadouken            | 236+PP            | 1  | -      | 73  | Launch | -56 | [C] | Projectile
-  Kouryuu Rekka               | 236+KK            | 7  | 45(32) | 24  | -35    | -28 | [C] |
+  Kouryuu Rekka               | 236+KK            | 7  | 45(32) | 24  | -35    | -28 | [C] | Invuln:1-6F
   Hisshou Buraiken            | 214+KK            | 12 | 69(44) | 3   | DM5    | +13 | [C] |
   Chouhatsu Densetsu          | 236236            | -  | -      | 268 | -      | -   | [C] |
   Hisshou Buraiken in the air | air 214+KK        | 11 | 18(12) | 2   | -      | -   | [C] | Overhead

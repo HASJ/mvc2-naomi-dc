@@ -27,7 +27,7 @@ MOVE	SPEC	Running Hyakuretsutou	6,6+P	1	44(24)	4	Launch	+10	C
 MOVE	HYPER	Raimeiken	236+KK	1	-	51	Launch	-34	C	Projectile
 MOVE	HYPER	Bushin	214+KK	-	-	22	-	-	C	
 MOVE	HYPER	Cho-Shuriken	236+PP	15	-	35	Launch	-18	C	AirFin,Projectile
-MOVE	HYPER	Toki-Hyo	214+KK	-	-	52	-	-	C	Dur:1152F
+MOVE	HYPER	Toki-Hyo	214+KK	-	-	52	-	-	C	Dur:1152F,Armor
 NOTE	Jump HK: start-up or recovery depends on a held button or a code timer
 NOTE	Shuriken: recovery continues in a later state, so it is not listed
 NOTE	Hyakuretsutou: recovery continues in a later state, so it is not listed

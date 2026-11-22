@@ -27,5 +27,5 @@ MOVE	SPEC	Flight	214+KK	-	-	37	-	-	C
 MOVE	SPEC	Double Typhoon	63214+K	1	-	86	Launch	-69	C	Projectile
 MOVE	SPEC	Lightning Sphere (LP)	air 214+LP	1	-	61	-	-	C	Overhead,Projectile
 MOVE	SPEC	Lightning Sphere (HP)	air 214+HP	1	-	55	-	-	C	Overhead,Projectile
-MOVE	HYPER	Lightning Storm	41236+PP	-	-	-	-	-	-	Soft KD
+MOVE	HYPER	Lightning Storm	41236+PP	-	-	-	-	-	-	Soft KD,Invuln:1-6F
 MOVE	HYPER	Hail Storm	214+PP	-	-	-	-	-	-	Soft KD

@@ -8,9 +8,9 @@ Unique traits
 Assists
 -------
   Slot  | Assist               | Type       | THC Hyper          | Details
-  ------+----------------------+------------+--------------------+---------------------------------
+  ------+----------------------+------------+--------------------+------------------------------------------
   Alpha | Sonic Boom (H)       | Projectile | Sonic Break        | Pos:+80, Dmg:12, Mid, Projectile
-  Beta  | Somersault Shell (H) | Anti-air   | Somersault Justice | Pos:-48, Dmg:10, Mid, Launch
+  Beta  | Somersault Shell (H) | Anti-air   | Somersault Justice | Pos:-48, Dmg:10, Mid, Launch, Invuln:1-6F
   Gamma | Sonic Boom (H)       | Balance    | Sonic Break        | Pos:+80, Dmg:12, Mid, Projectile
 
 Normals
@@ -50,17 +50,17 @@ Specials
   Move                  | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------------------+------------+----+--------+-----+--------+-----+-----+-------------
   Sonic Boom            | [4]6+P     | 1  | -      | 37  | -14    | -20 | [C] | Projectile
-  Somersault Shell (LK) | [2]8+LK    | 7  | 15     | 9   | Launch | -6  | [C] |
-  Somersault Shell (HK) | [2]8+HK    | 7  | 18(15) | 6   | Launch | +6  | [C] |
+  Somersault Shell (LK) | [2]8+LK    | 7  | 15     | 9   | Launch | -6  | [C] | Invuln:1-6F
+  Somersault Shell (HK) | [2]8+HK    | 7  | 18(15) | 6   | Launch | +6  | [C] | Invuln:1-6F
   Moonsault Slash (LK)  | air 896+LK | 16 | 7      | 4   | KD     | -   | [C] | Air Finisher
   Moonsault Slash (HK)  | air 896+HK | 18 | 7      | 4   | KD     | -   | [C] | Air Finisher
 
 Hypers
 ------
   Move               | Input  | St | Act    | Rec | Hit | Blk | Src | Properties
-  -------------------+--------+----+--------+-----+-----+-----+-----+-----------
+  -------------------+--------+----+--------+-----+-----+-----+-----+-------------
   Sonic Break        | 236+PP | 1  | -      | 23  | +0  | -6  | [C] | Projectile
-  Somersault Justice | 214+KK | 10 | 12(10) | 5   | +9  | +9  | [C] |
+  Somersault Justice | 214+KK | 10 | 12(10) | 5   | +9  | +9  | [C] | Invuln:6-15F
   Crossfire Blitz    | 236+KK | 24 | 32     | -   | DM5 | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

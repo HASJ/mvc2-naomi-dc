@@ -32,8 +32,8 @@ MOVE	SPEC	Yoga Flame (LP)	63214+LP	1	-	34	KD	-17	C	Projectile
 MOVE	SPEC	Yoga Flame (HP)	63214+HP	1	-	44	KD	-27	C	Projectile
 MOVE	SPEC	Yoga Blast (LK)	63214+LK	1	-	20	KD	-3	C	Projectile
 MOVE	SPEC	Yoga Blast (HK)	63214+HK	1	-	28	KD	-11	C	Projectile
-MOVE	SPEC	Yoga Teleport (L)	623/421+PP/KK	-	-	76	-	-	C	
-MOVE	SPEC	Yoga Teleport (H)	623/421+PP/KK	-	-	76	-	-	C	
+MOVE	SPEC	Yoga Teleport (L)	623/421+PP/KK	-	-	76	-	-	C	Invuln:1-50F
+MOVE	SPEC	Yoga Teleport (H)	623/421+PP/KK	-	-	76	-	-	C	Invuln:1-50F
 MOVE	SPEC	Yoga Float	214+KK	-	-	20	-	-	C	
 MOVE	HYPER	Yoga Inferno	236+PP	-	-	-	-	-	-	AirFin
 MOVE	HYPER	Yoga Strike	236+KK	-	-	-	-	-	C	

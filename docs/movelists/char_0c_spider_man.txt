@@ -8,10 +8,10 @@ Unique traits
 Assists
 -------
   Slot  | Assist           | Type      | THC Hyper       | Details
-  ------+------------------+-----------+-----------------+---------------------------------
+  ------+------------------+-----------+-----------------+---------------------------------------
   Alpha | Web Ball (H)     | Capture   | Crawler Assault | Pos:+80, Dmg:14, Mid, Projectile
-  Beta  | Web Swing (H)    | Expansion | Crawler Assault | Pos:+16, Dmg:22, Mid, KD
-  Gamma | Spider Sting (H) | Anti-air  | Crawler Assault | Pos:-48, Dmg:16, Mid, KD
+  Beta  | Web Swing (H)    | Expansion | Crawler Assault | Pos:+16, Dmg:22, Mid, KD, Invuln:1-10F
+  Gamma | Spider Sting (H) | Anti-air  | Crawler Assault | Pos:-48, Dmg:16, Mid, KD, Invuln:1-5F
 
 Normals
 -------
@@ -39,23 +39,23 @@ Normals
 Specials
 --------
   Move              | Input    | St | Act | Rec | Hit  | Blk  | Src | Properties
-  ------------------+----------+----+-----+-----+------+------+-----+-----------
-  Spider Sting (LP) | 623+LP   | 5  | 25  | -   | KD   | -    | [C] |
-  Spider Sting (HP) | 623+HP   | 8  | 25  | -   | KD   | -    | [C] |
+  ------------------+----------+----+-----+-----+------+------+-----+---------------------------------
+  Spider Sting (LP) | 623+LP   | 5  | 25  | -   | KD   | -    | [C] | Invuln:1-3F
+  Spider Sting (HP) | 623+HP   | 8  | 25  | -   | KD   | -    | [C] | Invuln:1-5F
   Web Ball (LP)     | 236+LP   | 1  | -   | 37  | -27  | -20  | [C] | Projectile
   Web Ball (HP)     | 236+HP   | 1  | -   | 65  | -55  | -48  | [C] | Projectile
-  Web Swing (LK)    | 214+LK   | 11 | 10  | -   | KD   | -    | [C] |
-  Web Swing (HK)    | 214+HK   | 15 | 10  | -   | KD   | -    | [C] |
-  Web Throw (LP)    | 63214+LP | 1  | -   | 232 | -222 | -215 | [C] | Projectile
-  Web Throw (HP)    | 63214+HP | 1  | -   | 227 | -217 | -210 | [C] | Projectile
+  Web Swing (LK)    | 214+LK   | 11 | 10  | -   | KD   | -    | [C] | Invuln:1-8F
+  Web Swing (HK)    | 214+HK   | 15 | 10  | -   | KD   | -    | [C] | Invuln:1-10F
+  Web Throw (LP)    | 63214+LP | 1  | -   | 232 | -222 | -215 | [C] | Projectile,Invuln:29-56F;81-190F
+  Web Throw (HP)    | 63214+HP | 1  | -   | 227 | -217 | -210 | [C] | Projectile,Invuln:24-51F;76-185F
 
 Hypers
 ------
   Move               | Input  | St | Act    | Rec | Hit  | Blk  | Src | Properties
-  -------------------+--------+----+--------+-----+------+------+-----+-----------
+  -------------------+--------+----+--------+-----+------+------+-----+----------------------------------
   Maximum Spider     | 236+PP | -  | -      | -   | -    | -    | [-] | Soft KD
   Crawler Assault    | 236+KK | 33 | 61(20) | -   | -    | -    | [C] |
-  Ultimate Web Throw | 214+PP | 9  | -      | 202 | -185 | -185 | [C] | Projectile
+  Ultimate Web Throw | 214+PP | 9  | -      | 202 | -185 | -185 | [C] | Projectile,Invuln:57-88F;115-138F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
