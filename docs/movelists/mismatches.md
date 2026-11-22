@@ -3229,11 +3229,11 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 8 |  |
+| st | 1 | 8 | +7 |
 | act | - | 1 |  |
-| rec | - | 34 |  |
-| hit | - | Launch |  |
-| blk | - | -3 |  |
+| rec | 35 | 34 | -1 |
+| hit | Launch | Launch |  |
+| blk | -18 | -3 | +15 |
 - code timer: `barrage_init:1858 timer0 {'LP': 4, 'HP': 8}`
 - code timer: `barrage_init:1859 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `barrage_move:1923 timer0 {'LP': 1, 'HP': 1}`
@@ -3244,11 +3244,11 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 16 |  |
+| st | 1 | 16 | +15 |
 | act | - | 1 |  |
-| rec | - | 49 |  |
-| hit | - | Launch |  |
-| blk | - | -15 |  |
+| rec | 55 | 49 | -6 |
+| hit | Launch | Launch |  |
+| blk | -38 | -15 | +23 |
 - code timer: `barrage_init:1858 timer0 {'LP': 4, 'HP': 8}`
 - code timer: `barrage_init:1859 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `barrage_move:1923 timer0 {'LP': 1, 'HP': 1}`
@@ -3562,11 +3562,11 @@ Input `236+P`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 8 |  |
+| st | 1 | 8 | +7 |
 | act | - | 1 |  |
-| rec | - | 34 |  |
-| hit | - | +26 |  |
-| blk | - | +25 |  |
+| rec | 42 | 34 | -8 |
+| hit | -19 | +26 | +45 |
+| blk | -25 | +25 | +50 |
 
 Harness note: st_from_hit
 - code timer: `shl08_00_init:60 timer0 {'LP': 0, 'HP': 0}`
@@ -3664,11 +3664,11 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 25 |  |
+| st | 1 | 25 | +24 |
 | act | - | 45 |  |
-| rec | - | 59 |  |
-| hit | - | KD |  |
-| blk | - | -44 |  |
+| rec | 76 | 59 | -17 |
+| hit | KD | KD |  |
+| blk | -59 | -44 | +15 |
 
 Harness note: st_from_hit
 
@@ -8570,11 +8570,11 @@ Input `214+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 21 |  |
+| st | 1 | 21 | +20 |
 | act | - | 1 |  |
-| rec | - | 237 |  |
-| hit | - | KD |  |
-| blk | - | +0 |  |
+| rec | 267 | 237 | -30 |
+| hit | Launch | KD |  |
+| blk | -250 | +0 | +250 |
 
 Harness note: st_from_hit
 - code timer: `okite_reach_start:1401 timer0 {'LP': 120, 'HP': 120}`
@@ -14857,11 +14857,11 @@ Input `63214+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 27 |  |
+| st | 1 | 27 | +26 |
 | act | - | 1 |  |
-| rec | - | 79 |  |
-| hit | - | KD |  |
-| blk | - | -9 |  |
+| rec | 64 | 79 | +15 |
+| hit | -41 | KD |  |
+| blk | -47 | -9 | +38 |
 
 Harness note: st_from_hit
 - code timer: `explosion_shot:2846 timer0 {'LP': 0, 'HP': 0}`
@@ -18134,10 +18134,10 @@ Input `236+K`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 14 |  |
+| st | 1 | 14 | +13 |
 | act | - | 3 |  |
 | rec | - | 25 |  |
-| hit | - | Launch |  |
+| hit | Launch | Launch |  |
 | blk | - | -10 |  |
 
 Harness note: st_from_hit
@@ -20972,11 +20972,11 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 8 |  |
+| st | 1 | 8 | +7 |
 | act | - | 1 |  |
-| rec | - | 34 |  |
-| hit | - | Launch |  |
-| blk | - | -3 |  |
+| rec | 35 | 34 | -1 |
+| hit | Launch | Launch |  |
+| blk | -18 | -3 | +15 |
 - code timer: `berserker_init:1827 timer0 {'LP': 4, 'HP': 8}`
 - code timer: `berserker_init:1828 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `berserker_move:1892 timer0 {'LP': 1, 'HP': 1}`
@@ -20987,11 +20987,11 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 8 |  |
+| st | 1 | 8 | +7 |
 | act | - | 1 |  |
-| rec | - | 40 |  |
-| hit | - | Launch |  |
-| blk | - | -6 |  |
+| rec | 38 | 40 | +2 |
+| hit | Launch | Launch |  |
+| blk | -21 | -6 | +15 |
 - code timer: `berserker_init:1827 timer0 {'LP': 4, 'HP': 8}`
 - code timer: `berserker_init:1828 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `berserker_move:1892 timer0 {'LP': 1, 'HP': 1}`

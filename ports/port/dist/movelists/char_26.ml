@@ -38,4 +38,4 @@ MOVE	SPEC	Psycho Field	63214+P	45	1	5	+27	+33	M	Projectile
 MOVE	SPEC	Flight	214+KK	-	-	20	-	-	M	
 MOVE	HYPER	Knee Press Nightmare	236+KK	31	65(61)	22	KD	-34	M	Invuln:2-8F
 MOVE	HYPER	Psycho Crusher	236+PP	34	20(11)	30	KD	-27	M	Invuln:38-40F
-MOVE	HYPER	Psycho Explosion	63214+PP	27	1	79	KD	-9	M	
+MOVE	HYPER	Psycho Explosion	63214+PP	27	1	79	KD	-9	M	Projectile

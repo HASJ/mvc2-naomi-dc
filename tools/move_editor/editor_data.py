@@ -383,16 +383,14 @@ def render_temp_ml(
     """The text of `char_XX.ml` for the editor's in-memory character.
 
     The page is built from `cd` (edits included). A measured result stays on a row ([M]) only when the row's computed
-    values equal those of the same character loaded fresh from `data/*.c`, what the measurement was made on (the
-    editor saves it next to `PLXX_DAT.BIN`); an edited row shows its new computed values ([C]). For unchanged data
-    this is the page on disk, byte for byte, except the properties of the 9 moves that play a group 27 animation
-    (see `BinaryPageTests` in `test_editor_data.py`): `PLXX_DAT.BIN`'s reader drops that group, this view has it."""
+    values equal those of the page built from the installed `PLXX_DAT.BIN`, the data the measurement was made on; an
+    edited row shows its new computed values ([C]). For unchanged data this is the page on disk, byte for byte."""
     root = Path(repo_root).resolve()
     cat = catalog if catalog is not None else mc.build_catalog(root, char_id)
     rules = bounce if bounce is not None else bounce_rules(root)
     ref = ref_damage(root)
     page = gm.build_page(root, char_id, None, ref, rules, data=pl_data_from_char(cd), cat=cat)
-    base = gm.build_page(root, char_id, None, ref, rules, data=pl_data_from_char(c_data.load_character(root, char_id)), cat=cat)
+    base = gm.build_page(root, char_id, None, ref, rules, cat=cat)
 
     def computed(row: gm.Row) -> Dict[str, str]:
         return dict(row.computed) if row.computed else row.values()

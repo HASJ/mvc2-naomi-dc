@@ -29,8 +29,8 @@ MOVE	NORM	Jump HK	j.HK	7	28(16)	8	+18	+13	M	Overhead,AirFin
 MOVE	CMD	Drill Claw	HP+LK	13	24	1	Launch	-30	M	AirFin
 MOVE	SPEC	Tornado Claw (LP)	623+LP	7	23	25	Launch	-26	M	
 MOVE	SPEC	Tornado Claw (HP)	623+HP	7	25	39	Launch	-42	M	
-MOVE	SPEC	Berserker Barrage (LP)	236+LP	8	1	34	Launch	-3	M	
-MOVE	SPEC	Berserker Barrage (HP)	236+HP	8	1	40	Launch	-6	M	
+MOVE	SPEC	Berserker Barrage (LP)	236+LP	8	1	34	Launch	-3	M	Projectile
+MOVE	SPEC	Berserker Barrage (HP)	236+HP	8	1	40	Launch	-6	M	Projectile
 MOVE	SPEC	Berserker Slash (LP)	214+LP	3	4	9	+0	-1	M	Invuln:9-12F
 MOVE	SPEC	Berserker Slash (HP)	214+HP	7	4	34	Launch	-16	M	Invuln:9-12F
 MOVE	HYPER	Weapon X	623+PP	40	91(21)	105	KD	-9	M	

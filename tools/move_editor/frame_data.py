@@ -60,8 +60,10 @@ SPR_PRM_ROWS = 16
 SPR_PRM_ROW_BYTES = 16
 CG_FRAME_SIZE = 20
 EF_FRAME_SIZE = 8
-ANIM_GROUPS = 27
+ANIM_GROUPS = 29  # char_tbl_XX has groups 0..27 (0..28 for a few characters), then a 0
 GROUP_EFFECT = 23
+FIRST_EXTRA_GROUP = 27  # groups 27 and 28 hold the effect objects' animations (ef_char_set); only 0a and 0b have 28
+EF_GROUPS = (23, 27, 28)  # groups whose sequences may be 8-byte EF_FRAMEs (projectile and effect animations)
 GROUP_DAMAGE = 13
 MAX_FRAMES = 256
 HOLD_DUR = 30
@@ -176,6 +178,12 @@ def _read_group_tables(buf: bytes, char_tbl: Sequence[int]) -> Dict[int, List[in
     return {g: by_off[v] for g, v in enumerate(char_tbl) if v in by_off}
 
 
+def _is_alias_group(group_tables: Dict[int, List[int]], g: int) -> bool:
+    """A group from `FIRST_EXTRA_GROUP` on whose char_tbl entry points at the table of a lower group: padding
+    (characters 12, 13, 24 and 26 fill the slots after group 27 with grp27_tbl or stand_tbl), not animations of its own."""
+    return g >= FIRST_EXTRA_GROUP and any(group_tables.get(h) is group_tables[g] for h in range(g))
+
+
 def read_char_part(buf: bytes, char_id: int):
     """Parse Part 5 into (spr_prm, char_tbl, group_tables, anims)."""
     rows = SPR_PRM_ROWS_SENTINEL if char_id in SPR_CHAR_IDS else SPR_PRM_ROWS
@@ -187,6 +195,8 @@ def read_char_part(buf: bytes, char_id: int):
     # every distinct sequence offset, the groups that use it, and the end bound (next offset)
     users: Dict[int, set] = {}
     for g, entries in group_tables.items():
+        if _is_alias_group(group_tables, g):
+            continue
         for v in entries:
             if 0 < v < len(buf):
                 users.setdefault(v, set()).add(g)
@@ -198,7 +208,7 @@ def read_char_part(buf: bytes, char_id: int):
         limit = limits[off]
         cg = _read_frames(buf, off, CG_FRAME_SIZE, limit)
         pick = cg
-        if GROUP_EFFECT in users[off]:
+        if users[off] & set(EF_GROUPS):
             # Char_Effect rows may be 8-byte EF_FRAMEs. Prefer the parse that ends on END_OF_DATA and leaves the
             # smaller gap (CG_NEXT words) before the next sequence.
             ef = _read_frames(buf, off, EF_FRAME_SIZE, limit)
@@ -209,10 +219,16 @@ def read_char_part(buf: bytes, char_id: int):
                 gap = limit - res[1]
                 return gap if gap % 4 == 0 else None
 
+            def runs_into_next(res: Optional[Tuple[List[CGFrame], int, bool]]) -> bool:
+                # no END_OF_DATA: the sequence ends where the next one starts (it runs into its `_loop` sequence)
+                return res is not None and not res[2] and res[1] == limit
+
             r_cg, r_ef = residual(cg), residual(ef)
             if r_cg is not None and (r_ef is None or r_cg <= r_ef):
                 pick = cg
             elif r_ef is not None:
+                pick = ef
+            elif runs_into_next(ef) and not runs_into_next(cg):
                 pick = ef
             else:
                 pick = cg or ef
@@ -220,7 +236,7 @@ def read_char_part(buf: bytes, char_id: int):
 
     anims: Dict[Tuple[int, int], List[CGFrame]] = {}
     for g, entries in group_tables.items():
-        if g >= ANIM_GROUPS:  # char_tbl entries past the 27 animation groups point at other tables
+        if g >= ANIM_GROUPS or _is_alias_group(group_tables, g):  # past the animation groups: other tables
             continue
         for a, v in enumerate(entries):
             if v in parsed and parsed[v]:

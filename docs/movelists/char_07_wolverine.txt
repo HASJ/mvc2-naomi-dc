@@ -12,8 +12,8 @@ Unique traits
 Assists
 -------
   Slot  | Assist                | Type      | THC Hyper           | Details
-  ------+-----------------------+-----------+---------------------+-----------------------------
-  Alpha | Berserker Barrage (H) | Expansion | Berserker Barrage X | Pos:+16, Dmg:6, Mid, Launch
+  ------+-----------------------+-----------+---------------------+----------------------------------------
+  Alpha | Berserker Barrage (H) | Expansion | Berserker Barrage X | Pos:+16, Dmg:6, Mid, Launch, Projectile
   Beta  | Tornado Claw (H)      | Anti-air  | Fatal Claw          | Pos:-48, Dmg:16, Mid, Launch
   Gamma | Drill Claw (H)        | Dash      | Fatal Claw          | Pos:-48
 
@@ -46,8 +46,8 @@ Specials
   -----------------------+--------+----+-----+-----+--------+-----+-----+--------------
   Tornado Claw (LP)      | 623+LP | 7  | 23  | 25  | Launch | -26 | [M] |
   Tornado Claw (HP)      | 623+HP | 7  | 25  | 39  | Launch | -42 | [M] |
-  Berserker Barrage (LP) | 236+LP | 8  | 1   | 34  | Launch | -3  | [M] |
-  Berserker Barrage (HP) | 236+HP | 16 | 1   | 49  | Launch | -15 | [M] |
+  Berserker Barrage (LP) | 236+LP | 8  | 1   | 34  | Launch | -3  | [M] | Projectile
+  Berserker Barrage (HP) | 236+HP | 16 | 1   | 49  | Launch | -15 | [M] | Projectile
   Berserker Slash (LP)   | 214+LP | 19 | 2   | 36  | Launch | -20 | [M] | Invuln:9-12F
   Berserker Slash (HP)   | 214+HP | 25 | 2   | 36  | Launch | -20 | [M] | Invuln:15-18F
 

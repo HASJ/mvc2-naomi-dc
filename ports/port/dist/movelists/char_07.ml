@@ -1,6 +1,6 @@
 MVC2ML 1
 CHAR	07	Wolverine	full
-ASSIST	alpha	Berserker Barrage (H)	Expansion	Berserker Barrage X	Pos:+16,Dmg:6,Mid,Launch
+ASSIST	alpha	Berserker Barrage (H)	Expansion	Berserker Barrage X	Pos:+16,Dmg:6,Mid,Launch,Projectile
 ASSIST	beta	Tornado Claw (H)	Anti-air	Fatal Claw	Pos:-48,Dmg:16,Mid,Launch
 ASSIST	gamma	Drill Claw (H)	Dash	Fatal Claw	Pos:-48
 TRAIT	Drill Claw (HP+LK with a direction, on the ground and in the air) is a claw dash in the direction of the stick; it has no motion command and so no row of its own.
@@ -28,8 +28,8 @@ MOVE	NORM	Jump MK	j.MK	4	4	6	+2	+1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	28(16)	8	+18	+13	M	Overhead,AirFin
 MOVE	SPEC	Tornado Claw (LP)	623+LP	7	23	25	Launch	-26	M	
 MOVE	SPEC	Tornado Claw (HP)	623+HP	7	25	39	Launch	-42	M	
-MOVE	SPEC	Berserker Barrage (LP)	236+LP	8	1	34	Launch	-3	M	
-MOVE	SPEC	Berserker Barrage (HP)	236+HP	16	1	49	Launch	-15	M	
+MOVE	SPEC	Berserker Barrage (LP)	236+LP	8	1	34	Launch	-3	M	Projectile
+MOVE	SPEC	Berserker Barrage (HP)	236+HP	16	1	49	Launch	-15	M	Projectile
 MOVE	SPEC	Berserker Slash (LP)	214+LP	19	2	36	Launch	-20	M	Invuln:9-12F
 MOVE	SPEC	Berserker Slash (HP)	214+HP	25	2	36	Launch	-20	M	Invuln:15-18F
 MOVE	HYPER	Weapon X	623+PP	40	91(21)	105	KD	-9	M	

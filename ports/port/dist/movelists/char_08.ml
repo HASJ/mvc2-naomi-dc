@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	08	Psylocke	full
 ASSIST	alpha	Psy-Blade (H)	Anti-air	Psy-Maelstrom	Pos:-80,Dmg:7,Mid,KD,Invuln:1-3F
-ASSIST	beta	Psy-Blast (H)	Projectile	Kocho-Gakure	Pos:+80,Dmg:14,Mid
-ASSIST	gamma	Psy-Blast (H)	Balance	Psy-Thrust	Pos:+80,Dmg:14,Mid
+ASSIST	beta	Psy-Blast (H)	Projectile	Kocho-Gakure	Pos:+80,Dmg:14,Mid,Projectile
+ASSIST	gamma	Psy-Blast (H)	Balance	Psy-Thrust	Pos:+80,Dmg:14,Mid,Projectile
 TRAIT	Ninjutsu (63214+any attack button) vanishes, reappears next to the opponent and dashes in the direction of the stick; the dash ends on a hit, a guard or when its timer runs out.
 TRAIT	Psy-Blast (236+P) can also be done in the air; Psy-Blade (236+K) is invulnerable on its first frames.
 TRAIT	Leaping Slash (LP, then back, then HK) is a hidden move that is not in the game's move list.
@@ -30,12 +30,12 @@ MOVE	CMD	Back Heavy Kick (flip)	4+HK	-	-	-	-	-	-
 MOVE	CMD	Forward Heavy Kick (hop)	6+HK	22	7	15	+3	-4	M	
 MOVE	CMD	Jump HK, stick up (hits twice)	j.8HK	4	16(12)	10	Launch	+16	M	Overhead
 MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
-MOVE	SPEC	Psy-Blast	236+P	8	1	34	+26	+25	M	
+MOVE	SPEC	Psy-Blast	236+P	8	1	34	+26	+25	M	Projectile
 MOVE	SPEC	Psy-Blade	236+K	4	14	21	KD	-14	M	Invuln:1-3F
 MOVE	SPEC	Ninjutsu (L)	63214+any	-	-	84	-	-	M	Invuln:10-37F
 MOVE	SPEC	Ninjutsu (H)	63214+any	-	-	84	-	-	M	Invuln:10-37F
 MOVE	SPEC	Taunt	22+K	4	2	10	+0	-1	M	
 MOVE	SPEC	Leaping Slash (hidden)	LP, 4, HK	4	22(15)	46	KD	-44	M	
 MOVE	HYPER	Kocho-Gakure	214+KK	20	1	135	KD	-18	M	Soft KD,Invuln:1-6F
-MOVE	HYPER	Psy-Thrust	236+PP	25	45	59	KD	-44	M	Soft KD
+MOVE	HYPER	Psy-Thrust	236+PP	25	45	59	KD	-44	M	Projectile
 MOVE	HYPER	Psy-Maelstrom	236+KK	12	53(38)	58	KD	-93	M	

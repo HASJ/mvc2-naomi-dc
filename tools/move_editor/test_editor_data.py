@@ -164,28 +164,12 @@ class LiveRowTests(unittest.TestCase):
         self.assertEqual(m.row.st, "4")
 
 
-# Rows whose page (built from PLXX_DAT.BIN) has no timing but whose source view has: they play a projectile animation
-# of group 27, which `frame_data.read_char_part` drops (it keeps groups 0..26 only; the character table has 0..27,
-# `ef_char_set( ew, 27, ... )` plays them). Keep this list exact: when the reader is fixed these rows agree and the
-# test below fails until the list is emptied.
-BINARY_GAP_ROWS = {
-    (0x07, "sp_barrage:LP"),
-    (0x07, "sp_barrage:HP"),
-    (0x08, "sp_blast:*"),
-    (0x08, "sp_thrust:*"),
-    (0x15, "sp_okite:*"),
-    (0x26, "sp_explosion:*"),
-    (0x30, "sp_strike:*"),
-    (0x39, "sp_berserker:LP"),
-    (0x39, "sp_berserker:HP"),
-}
-
-
 class BinaryPageTests(unittest.TestCase):
-    def test_live_row_matches_binary_page_except_the_group_27_rows(self) -> None:
-        """The page the pipeline ships is built from PLXX_DAT.BIN; a live row from the source view equals it."""
+    def test_live_row_matches_the_binary_page_for_every_row(self) -> None:
+        """The page the pipeline ships is built from PLXX_DAT.BIN; a live row from the source view equals it.
+        (Groups 27 and 28, the effect objects' animations, are part of that reader: a shot's move needs them.)"""
         ref, rules = ed.ref_damage(REPO), ed.bounce_rules(REPO)
-        differ = set()
+        differ = []
         total = 0
         for cid in PLAYABLE:
             cd, cat, moves = load(cid)
@@ -198,9 +182,23 @@ class BinaryPageTests(unittest.TestCase):
                 total += 1
                 self.assertIn(m.move_id, binary, f"{cid:02x} {m.move_id}")
                 if signature(ed.live_row(pl, m, ref, rules)) != signature(binary[m.move_id]):
-                    differ.add((cid, m.move_id))
+                    differ.append((cid, m.move_id))
         self.assertGreater(total, 1700)
-        self.assertEqual(differ, BINARY_GAP_ROWS)
+        self.assertEqual(differ, [])
+
+    def test_binary_reader_reads_groups_27_and_28_but_not_padding(self) -> None:
+        """char_tbl slots after group 27 that repeat another group's table (12, 13, 24, 26, 33) are padding."""
+
+        def anims(cid: int):
+            return fd.load_char_binary(REPO, cid).anims
+
+        a07 = anims(0x07)
+        self.assertTrue(any(g == 27 for g, _ in a07))  # Berserker Barrage's shot
+        self.assertFalse(any(g >= 28 for g, _ in a07))  # entry 28 is the closing 0
+        self.assertTrue(any(g == 28 for g, _ in anims(0x0A)))  # a real group 28 (pls0a_02.c)
+        for cid in (0x12, 0x13, 0x24, 0x26):
+            self.assertFalse(any(g >= 28 for g, _ in anims(cid)), f"{cid:02x}")
+        self.assertFalse(any(g == 27 for g, _ in anims(0x33)))  # its group 27 is stand_tbl again
 
 
 def _page_rows(text: str) -> dict:
@@ -222,23 +220,11 @@ class TempMlTests(unittest.TestCase):
                 cd, cat, _ = load(cid)
                 self.assertEqual(ed.render_temp_ml(REPO, cid, cd, cat).encode("utf-8"), want)
 
-    def test_unchanged_data_equals_disk_for_all_playable_but_the_gap_rows(self) -> None:
-        gap_chars = {c for c, _ in BINARY_GAP_ROWS}
+    def test_unchanged_data_equals_disk_for_all_playable(self) -> None:
         for cid in PLAYABLE:
             want = (REPO / "ports" / "port" / "dist" / "movelists" / f"char_{cid:02x}.ml").read_text(encoding="utf-8")
             cd, cat, _ = load(cid)
-            got = ed.render_temp_ml(REPO, cid, cd, cat)
-            if cid not in gap_chars:
-                self.assertEqual(got, want, f"{cid:02x}")
-            else:
-                a, b = got.splitlines(), want.splitlines()
-                self.assertEqual(len(a), len(b))
-                changed = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
-                # only the rows (and assists) that play a group 27 animation: values stay, the property list differs
-                self.assertTrue(changed and all(a[i].split("\t")[0] in ("MOVE", "ASSIST") for i in changed), f"{cid:02x}")
-                self.assertLessEqual(len(changed), 5)
-                for i in changed:  # the last field: the properties / the assist's details
-                    self.assertEqual(a[i].split("\t")[:-1], b[i].split("\t")[:-1], f"{cid:02x} line {i}")
+            self.assertEqual(ed.render_temp_ml(REPO, cid, cd, cat), want, f"{cid:02x}")
 
     def test_edited_row_loses_its_measurement_and_others_keep_it(self) -> None:
         cd = c_data.load_character(REPO, 0x00)
