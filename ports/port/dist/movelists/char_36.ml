@@ -26,6 +26,8 @@ MOVE	NORM	Jump HP	j.HP	15	8	17	+24	+17	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	9	-5	-6	M	Overhead
 MOVE	NORM	Jump MK	j.MK	5	4	12	-4	-5	M	Overhead
 MOVE	NORM	Jump HK	j.HK	10	6	22	-3	-10	M	Overhead,AirFin
+MOVE	CMD	Back + standing HK	4+HK	9	6	23	-5	-11	C	
+MOVE	CMD	Jumping HK with down (high)	j.2HK	11	40	-	-	-	C	Overhead,AirFin
 MOVE	SPEC	Titan Crush (LP)	236+LP	-	-	69	-	-	M	
 MOVE	SPEC	Titan Crush (HP)	236+HP	-	-	80	-	-	M	
 MOVE	SPEC	Death Sphere (LK)	236+LK	20	1	29	+72	-1	M	Projectile
@@ -34,3 +36,4 @@ MOVE	HYPER	Gauntlet Reality	214+PP	16	1	176	KD	-143	M	Projectile
 MOVE	HYPER	Gauntlet Space	236+KK	27	1	172	KD	-42	M	Projectile
 MOVE	HYPER	Power Gem	236+PP	13	1	70	Launch	+13	M	Projectile
 MOVE	HYPER	Soul Gem	214+KK	13	1	210	KD	-57	M	Projectile
+NOTE	Jumping HK with down (high): recovery continues in a later state, so it is not listed

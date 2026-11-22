@@ -42,9 +42,18 @@ Normals
 
 Command Normals
 ---------------
-  Move                       | Input | St | Act | Rec | Hit | Blk | Src | Properties
-  ---------------------------+-------+----+-----+-----+-----+-----+-----+-----------
-  Back Light Kick (overhead) | 4+LK  | 23 | 9   | 12  | -2  | -7  | [M] | Overhead
+  Move                                               | Input   | St | Act | Rec | Hit | Blk | Src | Properties
+  ---------------------------------------------------+---------+----+-----+-----+-----+-----+-----+----------------------
+  Back Light Kick (overhead)                         | 4+LK    | 23 | 9   | 12  | -2  | -7  | [M] | Overhead
+  Jump kick with the stick down-forward or down-back | j.1/3LK | 13 | 16  | -   | -   | -   | [C] | Overhead
+  Jump kick with the stick down-forward or down-back | j.1/3MK | 13 | 16  | -   | -   | -   | [C] | Overhead
+  Jump kick with the stick down-forward or down-back | j.1/3HK | 13 | 16  | -   | -   | -   | [C] | Overhead
+  Jump kick with the stick down                      | j.2LK   | 9  | 16  | -   | -   | -   | [C] | Overhead
+  Jump kick with the stick down                      | j.2MK   | 9  | 16  | -   | -   | -   | [C] | Overhead
+  Jump kick with the stick down                      | j.2HK   | 9  | 16  | -   | -   | -   | [C] | Overhead
+  Jump kick with the stick forward only              | j.6LK   | 13 | 12  | -   | -   | -   | [C] | Overhead,Air Finisher
+  Jump kick with the stick forward only              | j.6MK   | 13 | 12  | -   | -   | -   | [C] | Overhead,Air Finisher
+  Jump kick with the stick forward only              | j.6HK   | 13 | 12  | -   | -   | -   | [C] | Overhead,Air Finisher
 
 Specials
 --------
@@ -69,3 +78,15 @@ Hypers
   Coffin Fall         | 22+PP             | -  | -      | 332 | -      | -   | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Jump kick with the stick down-forward or down-back: recovery continues in a later state, so it is not listed
+  * Jump kick with the stick down-forward or down-back: recovery continues in a later state, so it is not listed
+  * Jump kick with the stick down-forward or down-back: recovery continues in a later state, so it is not listed
+  * Jump kick with the stick down: recovery continues in a later state, so it is not listed
+  * Jump kick with the stick down: recovery continues in a later state, so it is not listed
+  * Jump kick with the stick down: recovery continues in a later state, so it is not listed
+  * Jump kick with the stick forward only: recovery continues in a later state, so it is not listed
+  * Jump kick with the stick forward only: recovery continues in a later state, so it is not listed
+  * Jump kick with the stick forward only: recovery continues in a later state, so it is not listed

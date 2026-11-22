@@ -40,6 +40,12 @@ Normals
   Jump MK   | j.MK  | 6  | 4   | 7   | +1     | +0  | [M] | Overhead
   Jump HK   | j.HK  | 9  | 12  | 20  | +11    | +6  | [M] | Overhead,Air Finisher
 
+Command Normals
+---------------
+  Move                  | Input | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------------------+-------+----+-----+-----+-----+-----+-----+-----------
+  Forward + HK standing | 6+HK  | 29 | 6   | 19  | -7  | -11 | [C] | Overhead
+
 Specials
 --------
   Move                             | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties

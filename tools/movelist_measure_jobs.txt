@@ -165,6 +165,15 @@ JOB	norm_jlk	NORM	j.LK	none	skip
 JOB	norm_jmk	NORM	j.MK	none	skip
 JOB	norm_jhk	NORM	j.HK	none	skip
 JOB	cmd_4_lk	CMD	4+LK	stand	close
+JOB	cmd_j_1_3lk	CMD	j.1LK	stand	close,air:12
+JOB	cmd_j_1_3mk	CMD	j.1MK	stand	close,air:12
+JOB	cmd_j_1_3hk	CMD	j.1HK	stand	close,air:12
+JOB	cmd_j_2lk	CMD	j.2LK	stand	close,air:12
+JOB	cmd_j_2mk	CMD	j.2MK	stand	close,air:12
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
+JOB	cmd_j_6lk	CMD	j.6LK	stand	close,air:12
+JOB	cmd_j_6mk	CMD	j.6MK	stand	close,air:12
+JOB	cmd_j_6hk	CMD	j.6HK	stand	close,air:12
 JOB	sp_coffin:L	SPEC	22+LP	none	close,non_attack
 JOB	sp_coffin:H	SPEC	22+HP	none	close,non_attack
 JOB	sp_judgement:LK	SPEC	air 236+LK	none	close,air:12,non_attack
@@ -381,6 +390,7 @@ JOB	norm_jhp	NORM	j.HP	stand	close,air:12
 JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
 JOB	sp_repeat:LP	SPEC	236+LP	auto	close
 JOB	sp_repeat:HP	SPEC	236+HP	auto	close
 JOB	sp_leap:LK	SPEC	236+LK	none	skip
@@ -1132,6 +1142,7 @@ JOB	norm_jhp	NORM	j.HP	stand	close,air:12
 JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_6_hk	CMD	6+HK	stand	close
 JOB	sp_shunpu:LK	SPEC	214+LK	auto	close
 JOB	sp_shunpu:HK	SPEC	214+HK	auto	close
 JOB	sp_jshunpu:LK	SPEC	214+LK	auto	close
@@ -1477,6 +1488,7 @@ JOB	norm_jhp	NORM	j.HP	stand	close,air:12
 JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_j_2lk	CMD	j.2LK	stand	close,air:12
 JOB	sp_disrupt:LP	SPEC	41236+LP	auto	mid
 JOB	sp_disrupt:HP	SPEC	41236+HP	auto	mid
 JOB	sp_grav:*	SPEC	63214+LK	auto	close
@@ -1758,6 +1770,8 @@ JOB	norm_jhp	NORM	j.HP	stand	close,air:12
 JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_4_hk	CMD	4+HK	auto	close
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
 JOB	sp_titan:LP	SPEC	236+LP	none	mid,non_attack
 JOB	sp_titan:HP	SPEC	236+HP	none	mid,non_attack
 JOB	sp_sphere:LK	SPEC	236+LK	auto	close

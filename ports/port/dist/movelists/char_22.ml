@@ -26,6 +26,7 @@ MOVE	NORM	Jump HP	j.HP	11	5	18	+16	+11	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	10	-6	-7	M	Overhead
 MOVE	NORM	Jump MK	j.MK	6	4	7	+1	+0	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	12	20	+11	+6	M	Overhead,AirFin
+MOVE	CMD	Forward + HK standing	6+HK	29	6	19	-7	-11	C	Overhead
 MOVE	SPEC	Shunpukyaku (LK)	214+LK	22	8	16	Launch	-6	M	
 MOVE	SPEC	Shunpukyaku (HK)	214+HK	16	39(12)	16	Launch	-1	M	
 MOVE	SPEC	Shunpukyaku in the air (LK)	214+LK	22	8	16	Launch	-6	M	

@@ -181,6 +181,72 @@ class CommandNormalTests(unittest.TestCase):
         self.assertNotIn("j.4HK", commands)
         self.assertNotIn("j.6HK", commands)
 
+    # -- normals that pick their state in `nml_atck` / `jump_atck` (V9b) ----------------------------------------
+
+    def test_dispatcher_sakura_forward_hk(self) -> None:
+        # s_pl22.c nml_atck: Forward + HK sets `pl_char_set( Char_Stand_K, 4 )` with pl22_at_fwd_hk.
+        cn = _cmd(0x22, "6+HK")
+        self.assertIsNotNone(cn, "Sakura's 6+HK is missing")
+        self.assertEqual((cn.state, cn.atck_sym), ("8:4", "pl22_at_fwd_hk"))
+
+    def test_dispatcher_character_extra_state(self) -> None:
+        # s_pl29.c nml_atck: Forward + HP is Char_Extra animation 3.
+        cn = _cmd(0x29, "6+HP")
+        self.assertIsNotNone(cn, "6+HP is missing")
+        self.assertEqual((cn.state, cn.atck_sym), ("20:3", "pl29_at_fwd_hp"))
+
+    def test_dispatcher_jump_down_lk(self) -> None:
+        cn = _cmd(0x2C, "j.2LK")  # s_pl2c.c jump_atck
+        self.assertIsNotNone(cn, "j.2LK is missing")
+        self.assertEqual((cn.state, cn.atck_sym), ("12:3", "pl2c_at_jdown_lk"))
+
+    def test_dispatcher_back_hk_and_high_dive(self) -> None:
+        back = _cmd(0x36, "4+HK")
+        self.assertIsNotNone(back)
+        self.assertEqual((back.state, back.atck_sym), ("8:3", "pl36_at_back_hk"))
+        dive = _cmd(0x36, "j.2HK")  # needs `pos.y > ground_y + DOT_Y( 80 )`
+        self.assertIsNotNone(dive)
+        self.assertEqual((dive.state, dive.atck_sym, dive.condition), ("12:5", "pl36_at_jdown_hk", "high"))
+
+    def test_dispatcher_table_lookup_of_the_attack_number(self) -> None:
+        # s_pl0a.c jump_atck: `atck_no = atck_no_tbl[no]`; index 5 is 17.
+        cn = _cmd(0x0A, "j.2HK")
+        self.assertIsNotNone(cn, "j.2HK is missing")
+        self.assertEqual((cn.state, cn.atck_no), ("12:5", 17))
+
+    def test_dispatcher_table_declared_at_file_level(self) -> None:
+        # s_pl2a.c jump_atck: `atck_no = jump_atck_no[no]` with `static Uint8 jump_atck_no[6]` above the function;
+        # Up / Down + MP is Char_Jump_P 7 / 6 (the override rows say the same, attack 13).
+        for command, state in (("j.8MP", "11:7"), ("j.2MP", "11:6")):
+            cn = _cmd(0x2A, command)
+            self.assertIsNotNone(cn, command)
+            self.assertEqual((cn.state, cn.atck_no), (state, 13), command)
+
+    def test_a_copied_power_is_not_a_command_normal(self) -> None:
+        # s_pl0a.c nml_atck: the held-forward heavy punch needs `power_type == 0x29` (Rogue with Juggernaut's power).
+        self.assertIsNone(_cmd(0x0A, "6+HP"))
+
+    def test_dispatcher_plain_normals_are_not_rows(self) -> None:
+        # No dispatcher row may be the plain normal of its button (group = stance and button, anim = strength).
+        for cid in (0x22, 0x29, 0x2C, 0x36, 0x0A):
+            for cn in fd.extract_command_normals(REPO, cid):
+                grp, _, anim = cn.state.partition(":")
+                natural = {"stand": 7, "crouch": 9, "jump": 11}[cn.stance] + cn.pk
+                self.assertNotEqual((int(grp), int(anim)), (natural, cn.case), (cid, cn.command))
+
+    def test_aliased_function_names_cable_forward_hk(self) -> None:
+        # s_pl17.c names its functions kick_s / punch_s / ...; the forward HK is already the 6+HK override row.
+        rows = [c for c in fd.extract_command_normals(REPO, 0x17) if c.command == "6+HK"]
+        self.assertEqual(len(rows), 1, rows)
+        self.assertEqual((rows[0].state, rows[0].atck_sym), ("8:3", "pl17_at_fwd_hk"))
+
+    def test_branches_before_the_switch_anakaris_jump_kicks(self) -> None:
+        # s_pl04.c jump_kick: lever tests before the switch pick Char_Extra for every strength.
+        cmds = {c.command: c for c in fd.extract_command_normals(REPO, 0x04)}
+        self.assertTrue({"j.2LK", "j.6LK"} <= set(cmds), sorted(cmds))
+        self.assertEqual(cmds["j.2LK"].atck_sym, "pl04_at_jdown_k")
+        self.assertEqual(cmds["j.6LK"].atck_sym, "pl04_at_jfwd_k")
+
 
 if __name__ == "__main__":
     unittest.main()

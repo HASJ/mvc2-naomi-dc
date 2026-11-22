@@ -9,13 +9,13 @@ computed from `PLXX_DAT.BIN`.
 | 01 | [Zangief](char_01_zangief.txt) | full | 39 | 29 | 0 |
 | 02 | [Guile](char_02_guile.txt) | full | 37 | 35 | 1 |
 | 03 | [Morrigan](char_03_morrigan.txt) | full | 30 | 30 | 0 |
-| 04 | [Anakaris](char_04_anakaris.txt) | full | 31 | 28 | 0 |
+| 04 | [Anakaris](char_04_anakaris.txt) | full | 40 | 28 | 9 |
 | 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 54 | 52 | 1 |
 | 06 | [Cyclops](char_06_cyclops.txt) | full | 35 | 30 | 0 |
 | 07 | [Wolverine](char_07_wolverine.txt) | full | 30 | 28 | 2 |
 | 08 | [Psylocke](char_08_psylocke.txt) | full | 31 | 29 | 0 |
 | 09 | [Iceman](char_09_iceman.txt) | full | 30 | 24 | 0 |
-| 0a | [Rogue](char_0a_rogue.txt) | full | 30 | 26 | 4 |
+| 0a | [Rogue](char_0a_rogue.txt) | full | 31 | 26 | 5 |
 | 0b | [Captain America](char_0b_captain_america.txt) | full | 30 | 30 | 0 |
 | 0c | [Spider-Man](char_0c_spider_man.txt) | full | 29 | 29 | 0 |
 | 0d | [Hulk](char_0d_hulk.txt) | full | 30 | 29 | 0 |
@@ -39,7 +39,7 @@ computed from `PLXX_DAT.BIN`.
 | 1f | [B.B. Hood](char_1f_b_b_hood.txt) | full | 35 | 31 | 1 |
 | 20 | [Felicia](char_20_felicia.txt) | full | 32 | 31 | 0 |
 | 21 | [Charlie](char_21_charlie.txt) | full | 31 | 29 | 1 |
-| 22 | [Sakura](char_22_sakura.txt) | full | 49 | 40 | 9 |
+| 22 | [Sakura](char_22_sakura.txt) | full | 50 | 40 | 10 |
 | 23 | [Dan](char_23_dan.txt) | full | 37 | 36 | 0 |
 | 24 | [Cammy](char_24_cammy.txt) | full | 37 | 36 | 0 |
 | 25 | [Dhalsim](char_25_dhalsim.txt) | full | 34 | 32 | 0 |
@@ -49,7 +49,7 @@ computed from `PLXX_DAT.BIN`.
 | 29 | [Juggernaut](char_29_juggernaut.txt) | full | 28 | 27 | 0 |
 | 2a | [Storm](char_2a_storm.txt) | full | 29 | 29 | 0 |
 | 2b | [Sabretooth](char_2b_sabretooth.txt) | full | 26 | 26 | 0 |
-| 2c | [Magneto](char_2c_magneto.txt) | full | 27 | 26 | 0 |
+| 2c | [Magneto](char_2c_magneto.txt) | full | 28 | 26 | 1 |
 | 2d | [Shuma-Gorath](char_2d_shuma_gorath.txt) | full | 27 | 27 | 0 |
 | 2e | [War Machine](char_2e_war_machine.txt) | full | 33 | 27 | 0 |
 | 2f | [Silver Samurai](char_2f_silver_samurai.txt) | full | 26 | 25 | 1 |
@@ -59,7 +59,7 @@ computed from `PLXX_DAT.BIN`.
 | 33 | [Iron Man](char_33_iron_man.txt) | full | 30 | 24 | 0 |
 | 34 | [Sentinel](char_34_sentinel.txt) | full | 25 | 23 | 0 |
 | 35 | [Blackheart](char_35_blackheart.txt) | full | 24 | 19 | 0 |
-| 36 | [Thanos](char_36_thanos.txt) | full | 26 | 26 | 0 |
+| 36 | [Thanos](char_36_thanos.txt) | full | 28 | 26 | 2 |
 | 37 | [Jin](char_37_jin.txt) | full | 28 | 27 | 0 |
 | 38 | [Captain Commando](char_38_captain_commando.txt) | full | 27 | 27 | 0 |
 | 39 | [Wolverine (Bone)](char_39_wolverine_bone.txt) | full | 31 | 27 | 4 |

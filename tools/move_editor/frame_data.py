@@ -1295,6 +1295,7 @@ class _NmlSource:
     tables: Dict[str, List[int]]
     defs: "object"
     names: Dict[str, str]
+    text: str = ""  # the file without comments
 
 
 _NML_CACHE: Dict[Tuple[str, int], Optional[_NmlSource]] = {}
@@ -1318,7 +1319,7 @@ def _nml_source(repo_root: Path, char_id: int) -> Optional[_NmlSource]:
                 tables[m.group(1)] = [int(x.strip(), 0) for x in m.group(2).split(",") if x.strip()]
             except ValueError:
                 continue
-        out = _NmlSource(parse_functions(stripped), tables, mc._parse_defs(repo_root, char_id), _move_names(repo_root, char_id))
+        out = _NmlSource(parse_functions(stripped), tables, mc._parse_defs(repo_root, char_id), _move_names(repo_root, char_id), stripped)
     _NML_CACHE[key] = out
     return out
 
@@ -1479,23 +1480,181 @@ def _pick(scope: str, tail: str, fgrp: int, case: int, defs) -> _Pick:
     return _Pick(grp, anim, sym, _num_or_sym(sym, defs) if sym else None)
 
 
-def _digits(stance: str, keys: Sequence[str]) -> str:
+def _digits(stance: str, keys: Sequence[str], diagonal: bool = False) -> str:
+    """The numpad digits of the stick directions. `diagonal`: Down plus a side is a diagonal (1 / 3) outside a crouch."""
     table = _CROUCH_DIGIT if stance == "crouch" else _LEVER_DIGIT
+    if diagonal and stance != "crouch" and "KEY_DOWN" in keys and any(k in keys for k in ("KEY_BACK", "KEY_FORWARD")):
+        return "/".join(sorted(_CROUCH_DIGIT[k] for k in keys if k in ("KEY_BACK", "KEY_FORWARD")))
     return "/".join(sorted(table[k] for k in keys))
 
 
-def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal]:
-    """Every `atck_lever` branch of the six normal functions that picks another animation than the plain normal.
+# Other names a character gives the six normal functions (Cable: `punch_s`, `kick_c`, ...).
+_FUNC_ALIASES = {
+    "stand_punch": ("punch_s",),
+    "stand_kick": ("kick_s",),
+    "crouch_punch": ("punch_c",),
+    "crouch_kick": ("kick_c",),
+}
+# (stance, atck_pk) -> animation group of the plain normal: what a dispatcher's `pl_char_set` formula selects
+_PLAIN_GROUP = {("stand", 0): 7, ("stand", 1): 8, ("crouch", 0): 9, ("crouch", 1): 10, ("jump", 0): 11, ("jump", 1): 12}
+# Functions that pick the state themselves instead of through a `switch( nml_no )`: `nml_atck`, `jump_atck`
+_DISPATCH_FUNCS = ("nml_atck", "jump_atck")
+_IF_RE = re.compile(r"\bif\s*\(")
+_ELSE_RE = re.compile(r"\s*else\b(?!\s*if\b)\s*")
 
-    Only `case 0..2` (L, M, H) are read: the cases from 3 up are chain steps (`extract_target_combos`).
+
+def _paren_end(text: str, open_idx: int) -> int:
+    """Index just past the `)` that closes the `(` at open_idx."""
+    depth = 0
+    for i in range(open_idx, len(text)):
+        depth += text[i] == "("
+        depth -= text[i] == ")"
+        if depth == 0:
+            return i + 1
+    return len(text)
+
+
+def _top_ifs(block: str) -> List[Tuple[int, int, str, str, Optional[str]]]:
+    """The `if` statements of `block` that are not inside another `{ }`: (start, end, condition, body, else body or
+    None). An `else if` is a following `if` of its own."""
+    out = []
+    pos = 0
+    for m in _IF_RE.finditer(block):
+        if m.start() < pos or block.count("{", 0, m.start()) != block.count("}", 0, m.start()):
+            continue
+        close = _paren_end(block, m.end() - 1)
+        body, end = _branch_body(block, close)
+        else_body: Optional[str] = None
+        em = _ELSE_RE.match(block, end)
+        if em:
+            else_body, end = _branch_body(block, em.end())
+        out.append((m.start(), end, block[m.end() : close - 1], body, else_body))
+        pos = end
+    return out
+
+
+def _without_ifs(block: str) -> str:
+    """`block` without its top-level `if` statements: the code that runs whichever way they go."""
+    out, pos = [], 0
+    for start, end, *_ in _top_ifs(block):
+        out.append(block[pos:start])
+        pos = end
+    out.append(block[pos:])
+    return "\n".join(out)
+
+
+@dataclass
+class _Leaf:
+    conds: List[str]  # the conditions on the way in; an `else` is `!( cond )`
+    scope: str  # the code that runs on the way in and inside the branch, the sibling branches left out
+
+
+def _leaves(block: str, outer: str, conds: List[str], out: List[_Leaf]) -> None:
+    """The innermost branches of `block` as `_Leaf`s. `outer` is the straight-line code of the enclosing blocks."""
+    here = outer + "\n" + _without_ifs(block)
+    for _start, _end, cond, body, else_body in _top_ifs(block):
+        for b, c in ((body, cond), (else_body, f"!( {cond} )")):
+            if b is None:
+                continue
+            before = len(out)
+            _leaves(b, here, conds + [c], out)
+            if len(out) == before:
+                out.append(_Leaf(conds + [c], here + "\n" + b))
+
+
+def _copied_power(leaf: _Leaf) -> bool:
+    """True when the branch needs a copied power (`power_type == 0x29`: Rogue holding Juggernaut's): it is not one of
+    the character's own normals."""
+    return any(re.search(r"\bpower_type\b", _without_negated(c)) for c in leaf.conds)
+
+
+def _function_body(text: str) -> str:
+    i = text.find("{")
+    return text[i + 1 : _balanced(text, i) - 1] if i >= 0 else ""
+
+
+def _constraints(conds: Sequence[str], fn_text: str) -> Tuple[Optional[set], Optional[int], Optional[str]]:
+    """(cases, atck_pk, stance) the conditions of a branch pin down, None where they do not. Reads `nml_no == N`,
+    `!nml_no`, `atck_pk`, `pl_stance`, and the local `no` (= nml_no + 3 * atck_pk + 6 * crouch) of a function that
+    builds it from `nml_no`."""
+    text = " && ".join(_without_negated(c) for c in conds)
+    cases: Optional[set] = None
+    pk: Optional[int] = None
+    stance: Optional[str] = None
+    if m := re.search(r"\bnml_no\s*==\s*(\d+)", text):
+        cases = {int(m.group(1))}
+    elif re.search(r"!\s*pl_w->nml_no\b", text):
+        cases = {0}
+    if re.search(r"!\s*pl_w->atck_pk\b", text):
+        pk = 0
+    elif m := re.search(r"\batck_pk\s*==\s*(\d+)", text):
+        pk = int(m.group(1))
+    elif re.search(r"\bpl_w->atck_pk\b", text):
+        pk = 1
+    if re.search(r"!\s*pl_w->pl_stance\b", text):
+        stance = "stand"
+    elif re.search(r"\bpl_stance\b", text):
+        stance = "crouch"
+    if re.search(r"\bno\s*=\s*pl_w->nml_no\b", fn_text):
+        if m := re.search(r"(?<![\w>.])no\s*==\s*(\d+)", text):
+            k = int(m.group(1))
+            cases, pk, stance = {k % 3}, (k % 6) // 3, "crouch" if k >= 6 else "stand"
+    return cases, pk, stance
+
+
+def _indexed_attack(text: str, name: str, index: int) -> str:
+    """`atck_no = name[no]`: element `index` of the `static ... name[N] = { ... }` in `text`, or ""."""
+    m = re.search(r"\b%s\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}" % re.escape(name), text)
+    items = [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []
+    return items[index] if 0 <= index < len(items) else ""
+
+
+def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal]:
+    """Every stick-direction branch of a character's normals that picks another animation than the plain normal.
+
+    * the six normal functions (`stand_punch`, ... or Cable's `punch_s`, ...): `atck_lever` branches inside
+      `case 0..2` (L, M, H; the cases from 3 up are chain steps, `extract_target_combos`), and branches before the
+      switch, which apply to every strength unless their condition names one (Anakaris's jump kicks);
+    * the dispatchers `nml_atck` / `jump_atck` that set the state themselves: the branches that test the stick, with
+      the button and the stance read from their conditions (`atck_pk`, `nml_no`, `pl_stance`, `no == N`).
     """
     src = _nml_source(repo_root, char_id)
     if src is None:
         return []
     out: List[CommandNormal] = []
     seen = set()
+
+    def add(fname, case, stance, pk, keys, pick, chain_tbl, height_text, diagonal=False):
+        digits = _digits(stance, keys, diagonal)
+        btn = _LEVELS[case] + "PK"[pk]
+        command = f"j.{digits}{btn}" if stance == "jump" else f"{digits}+{btn}"
+        if (command, pick.group, pick.anim) in seen:
+            return
+        seen.add((command, pick.group, pick.anim))
+        condition = "high" if _height_test(height_text) else ""
+        out.append(
+            CommandNormal(
+                command,
+                _cmd_name(src, pick.atck_sym, pick.atck_no, stance, keys, btn, condition),
+                fname,
+                case,
+                stance,
+                pk,
+                keys,
+                pick.group,
+                pick.anim,
+                pick.atck_no,
+                pick.atck_sym,
+                chain_tbl,
+                condition,
+            )
+        )
+
+    def leaf_height(leaf: _Leaf) -> str:
+        return " ".join(f"if( {_without_negated(c)} )" for c in leaf.conds)
+
     for fname, (fgrp, stance, pk) in NORMAL_FUNCS.items():
-        fn = src.funcs.get(fname)
+        fn = next((src.funcs[n] for n in (fname, *_FUNC_ALIASES.get(fname, ())) if n in src.funcs), None)
         if fn is None:
             continue
         tail = _switch_tail(fn.text)
@@ -1516,7 +1675,7 @@ def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal
                     common.append(body)  # a test for "not this direction": its body is the plain normal
                     continue
                 branches.append((keys, body, m.group(1)))
-                em = re.compile(r"\s*else\b(?!\s*if\b)\s*").match(block, pos)
+                em = _ELSE_RE.match(block, pos)
                 if em:
                     else_body, pos = _branch_body(block, em.end())
                     plain_only.append(else_body)
@@ -1526,34 +1685,48 @@ def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal
             for keys, body, cond in branches:
                 # The branch overrides what the case sets for every direction; what it leaves alone stays the same.
                 got = _pick(common_text + "\n" + body, tail, fgrp, case, src.defs)
-                grp, anim, atck_sym, atck_no = got.group, got.anim, got.atck_sym, got.atck_no
-                if (grp, anim, atck_sym) == (plain.group, plain.anim, plain.atck_sym):
+                if (got.group, got.anim, got.atck_sym) == (plain.group, plain.anim, plain.atck_sym):
                     continue  # the plain normal
-                digits = _digits(stance, keys)
-                btn = _LEVELS[case] + "PK"[pk]
-                command = f"j.{digits}{btn}" if stance == "jump" else f"{digits}+{btn}"
-                if (command, grp, anim) in seen:
-                    continue
-                seen.add((command, grp, anim))
                 tbl = re.search(r"\bchain_tbl\s*=\s*(\w+)", body)
-                condition = "high" if _height_test(f"if( {cond} ) {{ {body} }}") else ""
-                out.append(
-                    CommandNormal(
-                        command,
-                        _cmd_name(src, atck_sym, atck_no, stance, keys, btn, condition),
-                        fname,
-                        case,
-                        stance,
-                        pk,
-                        keys,
-                        grp,
-                        anim,
-                        atck_no,
-                        atck_sym,
-                        tbl.group(1) if tbl else "",
-                        condition,
-                    )
-                )
+                add(fname, case, stance, pk, keys, got, tbl.group(1) if tbl else "", f"if( {cond} ) {{ {body} }}")
+        # Branches before the switch run for every strength unless their condition names one.
+        sw = re.search(r"switch\s*\(\s*pl_w->nml_no\s*\)\s*\{", fn.text)
+        if sw:
+            leaves: List[_Leaf] = []
+            _leaves(_function_body(fn.text[: sw.start()] + "}"), "", [], leaves)
+            for leaf in leaves:
+                keys = _lever_keys(" && ".join(leaf.conds))
+                cases, lpk, lstance = _constraints(leaf.conds, fn.text)
+                if not keys or _copied_power(leaf) or lpk not in (None, pk) or lstance not in (None, stance):
+                    continue
+                for case in sorted(cases if cases is not None else {0, 1, 2}):
+                    got = _pick(leaf.scope, "", fgrp, case, src.defs)
+                    if (got.group, got.anim) != (fgrp, case):
+                        add(fname, case, stance, pk, keys, got, "", leaf_height(leaf), diagonal=True)
+
+    for fname in _DISPATCH_FUNCS:
+        fn = src.funcs.get(fname)
+        if fn is None or "pl_char_set" not in fn.text:
+            continue
+        leaves = []
+        _leaves(_function_body(fn.text), "", [], leaves)
+        for leaf in leaves:
+            keys = _lever_keys(" && ".join(leaf.conds))
+            cases, pk, stance = _constraints(leaf.conds, fn.text)
+            if fname == "jump_atck":
+                stance = "jump"
+            if not keys or _copied_power(leaf) or pk is None or stance is None:
+                continue  # the button or the stance it is for is not in the conditions
+            for case in sorted(cases if cases is not None else {0, 1, 2}):
+                natural = (_PLAIN_GROUP[(stance, pk)], case)
+                got = _pick(leaf.scope, "", natural[0], case, src.defs)
+                if got.atck_no is None and got.atck_sym:  # `atck_no = atck_no[no]`: a table of the function
+                    idx = case + 3 * pk + (6 if stance == "crouch" else 0)
+                    item = _indexed_attack(fn.text, got.atck_sym, idx) or _indexed_attack(src.text, got.atck_sym, idx)
+                    if item:
+                        got = _Pick(got.group, got.anim, item, _num_or_sym(item, src.defs))
+                if (got.group, got.anim) != natural:
+                    add(fname, case, stance, pk, keys, got, "", leaf_height(leaf), diagonal=True)
     return out
 
 
