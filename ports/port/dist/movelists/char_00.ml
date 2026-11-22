@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	00	Ryu	auto
-ASSIST	alpha	Shoryuken	
-ASSIST	beta	Hadouken	
-ASSIST	gamma	Tatsumaki Senpuukyaku	
+ASSIST	alpha	Shoryuken (H)	Anti-air	Shinkuu Hadouken	Pos:-48,Dmg:18,Mid,Launch
+ASSIST	beta	Hadouken (H)	Projectile	Shinkuu Hadouken	Pos:+80,Dmg:10,Mid,Launch,Projectile
+ASSIST	gamma	Tatsumaki Senpuukyaku (H)	Expansion	Shinkuu Tatsumaki Senpuukyaku	Pos:+16,Dmg:16,Mid,Launch
 MOVE	NORM	Stand LP	5LP	4	3	8	+4	+3	M	
 MOVE	NORM	Stand MP	5MP	6	6	16	-1	-6	M	
 MOVE	NORM	Stand HP	5HP	9	3	16	+6	-1	M	

@@ -7,7 +7,11 @@ Unique traits
 
 Assists
 -------
-  (none)
+  Slot  | Assist                       | Type     | THC Hyper  | Details
+  ------+------------------------------+----------+------------+----------------------
+  Alpha | Rising Repeating Punches (H) | Anti-air | Team Hyper | Pos:-48
+  Beta  | Repeating Punches (H)        | Dash     | Team Hyper | Pos:+384
+  Gamma | Power Drain (H)              | Throw    | Team Hyper | Pos:+48, Dur:600-900F
 
 Normals
 -------
@@ -40,8 +44,8 @@ Specials
   Repeating Punches (HP)                    | 236+HP | -  | -   | 94  | -    | -   | [C] |
   Ken's power: a leap forward and down (LK) | 236+LK | -  | -   | 38  | -    | -   | [C] |
   Ken's power: a leap forward and down (HK) | 236+HK | -  | -   | 56  | -    | -   | [C] |
-  Power Drain (LK)                          | 214+LK | -  | -   | 20  | -    | -   | [C] |
-  Power Drain (HK)                          | 214+HK | -  | -   | 20  | -    | -   | [C] |
+  Power Drain (LK)                          | 214+LK | -  | -   | 20  | -    | -   | [C] | Dur:600-900F
+  Power Drain (HK)                          | 214+HK | -  | -   | 20  | -    | -   | [C] | Dur:600-900F
   Screw Piledriver, Zangief's power         | 360+P  | -  | -   | 38  | -    | -   | [C] |
   Rising Repeating Punches (LP)             | 623+LP | -  | -   | 51  | -    | -   | [C] |
   Rising Repeating Punches (HP)             | 623+HP | -  | -   | 60  | -    | -   | [C] |

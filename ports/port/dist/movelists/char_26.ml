@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	26	M. Bison	auto
-ASSIST	alpha	Psycho Shot	
-ASSIST	beta	Psycho Field	
-ASSIST	gamma	Double Knee Press	
+ASSIST	alpha	Psycho Shot (H)	Projectile	Psycho Crusher	Pos:+80,Dmg:15,Mid,Projectile
+ASSIST	beta	Psycho Field (H)	Variety	Psycho Crusher	Pos:+80,Dmg:5,Mid,Projectile
+ASSIST	gamma	Double Knee Press (H)	Expansion	Knee Press Nightmare	Pos:-48,Dmg:10,Mid
 MOVE	NORM	Stand LP	5LP	4	2	10	-1	-1	C	
 MOVE	NORM	Stand MP	5MP	7	2	14	+2	-2	C	
 MOVE	NORM	Stand HP	5HP	11	4	16	+4	-2	C	

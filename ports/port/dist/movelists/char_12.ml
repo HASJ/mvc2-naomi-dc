@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	12	Hayato	auto
-ASSIST	alpha	Shiden	
-ASSIST	beta	Guren	
-ASSIST	gamma	Shiden	
+ASSIST	alpha	Shiden (H)	Expansion	Rasetsu Zan	Pos:+384,Dmg:10,Mid
+ASSIST	beta	Guren (H)	Anti-air	Engetsu	Pos:+64,Dmg:8,Mid,Launch
+ASSIST	gamma	Shiden (H)	Balance	Engetsu	Pos:+384,Dmg:10,Mid
 MOVE	NORM	Stand LP	5LP	8	3	12	+3	+2	M	
 MOVE	NORM	Stand MP	5MP	8	4	38	-19	-24	M	
 MOVE	NORM	Stand HP	5HP	14	3	22	+3	-4	M	
@@ -38,5 +38,5 @@ MOVE	SPEC	Guren (HP)	623+HP	16	35	40	Launch	-55	M
 MOVE	SPEC	Byakkou Hou	4,6+PP	-	-	-	-	-	-	
 MOVE	HYPER	Engetsu	236+KK	19	1	107	KD	-93	M	
 MOVE	HYPER	Rasetsu Zan	236+PP	28	83(13)	40	Launch	-24	M	
-MOVE	HYPER	Plasma Field	214+KK	23	1	48	Launch	-25	M	Projectile
+MOVE	HYPER	Plasma Field	214+KK	23	1	48	Launch	-25	M	Projectile,Dur:600F
 MOVE	HYPER	Black Hayato	LP, HP, 4, LK, HK	8	29(4)	24	KD	-6	M	

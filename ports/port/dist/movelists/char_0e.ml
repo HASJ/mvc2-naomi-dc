@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	0e	Venom	auto
-ASSIST	alpha	Venom Fang	
-ASSIST	beta	Venom Rush	
-ASSIST	gamma	Launcher	
+ASSIST	alpha	Venom Fang (L)	Expansion	Death Bite	Pos:-48,Dmg:16,Mid,Launch
+ASSIST	beta	Venom Rush (L)	Variety	Death Bite	Pos:-48,Dmg:6,Mid,Launch
+ASSIST	gamma	Launcher (H)	Launcher	Death Bite	Pos:-48,Dmg:10,Mid,Launch
 MOVE	NORM	Stand LP	5LP	4	3	10	-2	-2	C	
 MOVE	NORM	Stand MP	5MP	8	4	20	Launch	-10	C	Launcher
 MOVE	NORM	Stand HP	5HP	13	8	33	Launch	-23	C	

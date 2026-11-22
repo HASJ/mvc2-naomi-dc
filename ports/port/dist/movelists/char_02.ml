@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	02	Guile	auto
-ASSIST	alpha	Somersault Kick	
-ASSIST	beta	Sonic Boom	
-ASSIST	gamma	Sonic Boom	
+ASSIST	alpha	Somersault Kick (H)	Anti-air	Somersault Strike	Pos:-48,Dmg:18,Mid,Launch
+ASSIST	beta	Sonic Boom (H)	Projectile	Sonic Hurricane	Pos:+80,Dmg:12,Mid,Projectile
+ASSIST	gamma	Sonic Boom (H)	Balance	Sonic Hurricane	Pos:+80,Dmg:12,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	4	2	9	+1	+0	M	
 MOVE	NORM	Stand MP	5MP	6	3	16	+1	-5	M	
 MOVE	NORM	Stand HP	5HP	9	4	21	+4	-3	M	

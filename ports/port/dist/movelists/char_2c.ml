@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	2c	Magneto	auto
-ASSIST	alpha	EM Disruptor	
-ASSIST	beta	Hyper Grav	
-ASSIST	gamma	Crouching HP	
+ASSIST	alpha	EM Disruptor (H)	Projectile	Magnetic Shockwave	Pos:+96,Dmg:18,Mid,Launch
+ASSIST	beta	Hyper Grav (H)	Capture	Magnetic Tempest	Pos:-16,Dmg:4,Mid,Projectile
+ASSIST	gamma	Crouching HP (H)	Launcher	Magnetic Tempest	Pos:-48,Dmg:15,Mid,Launch
 MOVE	NORM	Stand LP	5LP	3	3	9	-1	-1	C	
 MOVE	NORM	Stand MP	5MP	11	11	11	Launch	-8	C	Launcher
 MOVE	NORM	Stand HP	5HP	6	7	24	Launch	-13	C	WB

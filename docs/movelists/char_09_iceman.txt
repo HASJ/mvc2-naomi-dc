@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Ice Beam
-  Beta   Ice Avalanche
-  Gamma  Ice Beam
+  Slot  | Assist            | Type       | THC Hyper     | Details
+  ------+-------------------+------------+---------------+-----------------------------------------
+  Alpha | Ice Beam (L)      | Projectile | Arctic Attack | Pos:+96, Dmg:3, Mid, Launch
+  Beta  | Ice Avalanche (L) | Variety    | Arctic Attack | Pos:+80, Dmg:20, Mid, Launch, Projectile
+  Gamma | Ice Beam (L)      | Balance    | Arctic Attack | Pos:+96, Dmg:3, Mid, Launch
 
 Normals
 -------

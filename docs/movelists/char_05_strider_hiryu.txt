@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Ame no Murakumo
-  Beta   Vajra
-  Gamma  Formation A
+  Slot  | Assist              | Type       | THC Hyper | Details
+  ------+---------------------+------------+-----------+-----------------------------------------
+  Alpha | Ame no Murakumo (H) | Ground     | Legion    | Pos:+64, Dmg:14, Mid, KD
+  Beta  | Vajra (H)           | Variety    | Legion    | Pos:+80, Dmg:17, Mid, KD
+  Gamma | Formation A (H)     | Projectile | Legion    | Pos:+80, Dmg:16, Mid, Launch, Projectile
 
 Normals
 -------
@@ -72,8 +74,8 @@ Specials
 Hypers
 ------
   Move      | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  ----------+--------+----+-----+-----+-----+-----+-----+-----------
-  Ouroboros | 236+PP | 29 | 1   | 23  | -42 | -35 | [M] | Projectile
+  ----------+--------+----+-----+-----+-----+-----+-----+--------------------
+  Ouroboros | 236+PP | 29 | 1   | 23  | -42 | -35 | [M] | Projectile,Dur:240F
   Legion    | 236+KK | 24 | 1   | 139 | KD  | -34 | [M] | Projectile
   Ragnarok  | 623+PP | 33 | 1   | 215 | KD  | -7  | [M] |
 

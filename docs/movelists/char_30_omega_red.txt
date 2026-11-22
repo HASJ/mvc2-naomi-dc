@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Carbonadium Coil
-  Beta   Omega Strike
-  Gamma  Burrowing Coil
+  Slot  | Assist             | Type     | THC Hyper       | Details
+  ------+--------------------+----------+-----------------+--------------------------------
+  Alpha | Carbonadium Coil   | Throw    | Omega Destroyer | Pos:+384
+  Beta  | Omega Strike (H)   | Anti-air | Omega Destroyer | Pos:-48, Dmg:16, Mid, Launch
+  Gamma | Burrowing Coil (L) | Ground   | Omega Destroyer | Pos:-16, Dmg:6, Mid, Projectile
 
 Normals
 -------

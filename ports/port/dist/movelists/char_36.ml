@@ -1,5 +1,8 @@
 MVC2ML 1
 CHAR	36	Thanos	auto
+ASSIST	alpha	Death Sphere (L)	Capture	Power Gem	Pos:+80,Dmg:15,Mid,Projectile
+ASSIST	beta	Titan Crush (H)	Dash	Gauntlet Reality	Pos:+384
+ASSIST	gamma	Uppercut (H)	Launcher	Gauntlet Space	Pos:-48,Dmg:8,Mid,Launch
 MOVE	NORM	Stand LP	5LP	7	2	13	-4	-4	C	
 MOVE	NORM	Stand MP	5MP	11	17(4)	20	-4	-8	C	
 MOVE	NORM	Stand HP	5HP	18	8	34	Launch	-24	C	

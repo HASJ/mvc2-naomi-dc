@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Cannon Spike
-  Beta   Spiral Arrow
-  Gamma  Axle Spin Knuckle
+  Slot  | Assist                | Type      | THC Hyper          | Details
+  ------+-----------------------+-----------+--------------------+-----------------------------
+  Alpha | Cannon Spike (H)      | Anti-air  | Spin Drive Smasher | Pos:-48, Dmg:20, Mid, Launch
+  Beta  | Spiral Arrow (H)      | Dash      | Spin Drive Smasher | Pos:+384, Dmg:16, Mid, KD
+  Gamma | Axle Spin Knuckle (H) | Expansion | Killer Bee Assault | Pos:+48, Dmg:8, Mid
 
 Normals
 -------

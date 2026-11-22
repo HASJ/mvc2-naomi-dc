@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Dark Fist
-  Beta   Dark Fist
-  Gamma  Dark Fist
+  Slot  | Assist        | Type       | THC Hyper | Details
+  ------+---------------+------------+-----------+------------------------
+  Alpha | Dark Fist (H) | Projectile | Dark Fist | Pos:+16, Dmg:8, Mid, KD
+  Beta  | Dark Fist (H) | Expansion  | Dark Fist | Pos:+16, Dmg:8, Mid, KD
+  Gamma | Dark Fist (H) | Ground     | Dark Fist | Pos:+16, Dmg:8, Mid, KD
 
 Normals
 -------

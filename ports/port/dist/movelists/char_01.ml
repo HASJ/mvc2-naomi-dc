@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	01	Zangief	auto
-ASSIST	alpha	Double Lariat	
-ASSIST	beta	Flying Powerbomb	
-ASSIST	gamma	Aerial Russian Slam	
+ASSIST	alpha	Double Lariat (H)	Ground	Team Hyper	Pos:-48,Dmg:4,Mid,Launch
+ASSIST	beta	Flying Powerbomb (L)	Throw	Team Hyper	Pos:+16,Dmg:8,Mid,KD
+ASSIST	gamma	Aerial Russian Slam (H)	Air Throw	Team Hyper	Pos:-48,Dmg:22,Mid,KD
 MOVE	NORM	Stand LP	5LP	5	2	10	+0	-1	M	
 MOVE	NORM	Stand MP	5MP	7	3	17	-1	-6	M	
 MOVE	NORM	Stand HP	5HP	17	4	20	+5	-2	M	

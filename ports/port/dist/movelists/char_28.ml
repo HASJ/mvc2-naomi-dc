@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	28	Gambit	auto
-ASSIST	alpha	Kinetic Card	
-ASSIST	beta	Cajun Slash	
-ASSIST	gamma	Crouching HP	
+ASSIST	alpha	Kinetic Card (H)	Projectile	Royal Flush	Pos:+384,Dmg:15,Mid,DM15,AirFin,Projectile
+ASSIST	beta	Cajun Slash (L)	Expansion	Royal Flush	Pos:-48,Dmg:18,Mid,KD
+ASSIST	gamma	Crouching HP (H)	Launcher	Royal Flush	Pos:-48,Dmg:13,Mid,Launch,Launcher
 MOVE	NORM	Stand LP	5LP	3	4	6	+1	+1	C	
 MOVE	NORM	Stand MP	5MP	7	5	20	-7	-11	C	
 MOVE	NORM	Stand HP	5HP	11	5	33	Launch	-20	C	

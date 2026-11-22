@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Shoulder Cannon
-  Beta   Repulsor Blast
-  Gamma  Smart Bomb
+  Slot  | Assist              | Type       | THC Hyper     | Details
+  ------+---------------------+------------+---------------+--------------------------------
+  Alpha | Shoulder Cannon (L) | Projectile | Proton Cannon | Pos:+96, Dmg:4, Mid, Projectile
+  Beta  | Repulsor Blast (L)  | Anti-air   | War Destroyer | Pos:-48, Dmg:12, Mid, KD
+  Gamma | Smart Bomb (L)      | Variety    | War Destroyer | Pos:-16, Dmg:9, Mid, Projectile
 
 Normals
 -------

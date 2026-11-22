@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Captain Fire
-  Beta   Captain Corridor
-  Gamma  Captain Kick
+  Slot  | Assist               | Type      | THC Hyper     | Details
+  ------+----------------------+-----------+---------------+-----------------------------
+  Alpha | Captain Fire (H)     | Ground    | Captain Sword | Pos:+96, Dmg:12, Mid, Launch
+  Beta  | Captain Corridor (H) | Anti-air  | Captain Sword | Pos:-48, Dmg:22, Mid, Launch
+  Gamma | Captain Kick (H)     | Expansion | Captain Sword | Pos:+80, Dmg:6, Mid, Launch
 
 Normals
 -------

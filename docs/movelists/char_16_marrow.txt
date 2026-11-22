@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Bone-merang
-  Beta   Towering Spine
-  Gamma  Ricochet Slash
+  Slot  | Assist             | Type       | THC Hyper     | Details
+  ------+--------------------+------------+---------------+--------------------------------
+  Alpha | Bone-merang (H)    | Projectile | Bone Burst    | Pos:+80, Dmg:5, Mid, Projectile
+  Beta  | Towering Spine (H) | Anti-air   | Bone Burst    | Pos:-48, Dmg:4, Mid, Launch
+  Gamma | Ricochet Slash (H) | Expansion  | Stinger Bones | Pos:+16, Dmg:5, Mid
 
 Normals
 -------

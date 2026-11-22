@@ -12,6 +12,7 @@
 #include "input_sdl.h"
 #include "menu_sdl.h"
 #include "training_displays.h"
+#include "training_movelist.h"
 #include "training_dummy.h"
 #include "training_dummy_rec.h"
 #include "utf8.h"
@@ -447,6 +448,7 @@ enum {
     DISP_ROW_METER,
     DISP_ROW_INPUTS,
     DISP_ROW_READOUTS,
+    DISP_ROW_MOVELIST,
     DISP_ROW_DEFAULTS,
     DISP_ROW_BACK,
     DISP_ROWS
@@ -907,6 +909,12 @@ void menu_draw(uint32_t* frame, int w, int h) {
             draw_text(20, row_line(a), on ? "< ON  >" : "< OFF >", color);
             draw_text(30, row_line(a), hints[a], GREY);
         }
+        {
+            uint32_t color = row == DISP_ROW_MOVELIST ? YELLOW : WHITE;
+            draw_text(0, row_line(DISP_ROW_MOVELIST), "MOVELIST", color);
+            draw_text(20, row_line(DISP_ROW_MOVELIST), training_movelist_is_open() ? "< ON  >" : "< OFF >", color);
+            draw_text(30, row_line(DISP_ROW_MOVELIST), "CTRL+5 / CTRL+M", GREY);
+        }
         draw_text(0, row_line(DISP_ROW_DEFAULTS), "SET TO DEFAULT", row == DISP_ROW_DEFAULTS ? YELLOW : WHITE);
         draw_text(0, row_line(DISP_ROW_BACK), "BACK", row == DISP_ROW_BACK ? YELLOW : WHITE);
         draw_text(0, row_line(DISP_ROWS) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT/ENTER TOGGLE", GREY);
@@ -1212,12 +1220,17 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
             row = (row + 1) % DISP_ROWS;
         } else if ((left || right || enter) && row < TD_COUNT) {
             training_displays_toggle((TD_FLAG)row);
+        } else if ((left || right || enter) && row == DISP_ROW_MOVELIST) {
+            training_movelist_toggle();
         } else if (reset && row < TD_COUNT) {
             training_displays_set((TD_FLAG)row, 0);
+        } else if (reset && row == DISP_ROW_MOVELIST) {
+            training_movelist_set_open(0);
         } else if (enter && row == DISP_ROW_DEFAULTS) {
             for (a = 0; a < TD_COUNT; a++) {
                 training_displays_set((TD_FLAG)a, 0);
             }
+            training_movelist_set_open(0);
         } else if (back || (enter && row == DISP_ROW_BACK)) {
             page = 0;
             row = ROW_DISPLAYS;

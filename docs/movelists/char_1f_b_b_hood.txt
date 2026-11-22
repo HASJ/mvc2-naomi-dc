@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Smile & Missile
-  Beta   Cheer & Fire
-  Gamma  Shyness & Strike
+  Slot  | Assist               | Type       | THC Hyper    | Details
+  ------+----------------------+------------+--------------+----------------------------------------
+  Alpha | Smile & Missile (H)  | Projectile | Cool Hunting | Pos:+80, Dmg:14, Mid, Projectile
+  Beta  | Cheer & Fire (H)     | Anti-air   | Cool Hunting | Pos:-16, Dmg:4, Mid, Launch, Projectile
+  Gamma | Shyness & Strike (H) | Variety    | Cool Hunting | Pos:-32, Dmg:16, Mid, Launch
 
 Normals
 -------

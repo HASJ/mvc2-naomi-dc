@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	0b	Captain America	auto
-ASSIST	alpha	Shield Slash	
-ASSIST	beta	Stars & Stripes	
-ASSIST	gamma	Charging Star	
+ASSIST	alpha	Shield Slash (L)	Projectile	Hyper Charging Star	Pos:+384,Dmg:8,Mid
+ASSIST	beta	Stars & Stripes (H)	Anti-air	Hyper Stars & Stripes	Pos:-48,Dmg:18,Mid,Launch
+ASSIST	gamma	Charging Star (H)	Dash	Hyper Charging Star	Pos:+384,Dmg:7,Mid,Launch
 MOVE	NORM	Stand LP	5LP	4	2	11	-2	-2	C	
 MOVE	NORM	Stand MP	5MP	8	3	19	-4	-8	C	
 MOVE	NORM	Stand HP	5HP	10	4	25	-5	-11	C	

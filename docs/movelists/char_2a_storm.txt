@@ -7,7 +7,11 @@ Unique traits
 
 Assists
 -------
-  (none)
+  Slot  | Assist               | Type       | THC Hyper       | Details
+  ------+----------------------+------------+-----------------+----------------------------------------
+  Alpha | Typhoon (H)          | Projectile | Lightning Storm | Pos:+80, Dmg:5, Mid, AirFin, Projectile
+  Beta  | Lightning Attack (L) | Expansion  | Lightning Storm | Pos:+384
+  Gamma | Double Typhoon (H)   | Variety    | Hail Storm      | Pos:+80, Dmg:5, Mid, Launch, Projectile
 
 Normals
 -------

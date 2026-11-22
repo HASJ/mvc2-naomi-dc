@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	09	Iceman	auto
-ASSIST	alpha	Ice Beam	
-ASSIST	beta	Ice Avalanche	
-ASSIST	gamma	Ice Beam	
+ASSIST	alpha	Ice Beam (L)	Projectile	Arctic Attack	Pos:+96,Dmg:3,Mid,Launch
+ASSIST	beta	Ice Avalanche (L)	Variety	Arctic Attack	Pos:+80,Dmg:20,Mid,Launch,Projectile
+ASSIST	gamma	Ice Beam (L)	Balance	Arctic Attack	Pos:+96,Dmg:3,Mid,Launch
 MOVE	NORM	Stand LP	5LP	5	2	10	-1	-1	C	
 MOVE	NORM	Stand MP	5MP	7	2	18	-2	-6	C	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	

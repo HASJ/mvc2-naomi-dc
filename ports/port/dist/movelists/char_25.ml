@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	25	Dhalsim	auto
-ASSIST	alpha	Yoga Fire	
-ASSIST	beta	Yoga Flame	
-ASSIST	gamma	Yoga Blast	
+ASSIST	alpha	Yoga Fire	Projectile	Yoga Inferno	Pos:+80,Dmg:14,Mid,AirFin,Projectile
+ASSIST	beta	Yoga Flame (L)	Ground	Yoga Inferno	Pos:-32,Dmg:18,Mid,KD,Projectile
+ASSIST	gamma	Yoga Blast (L)	Anti-air	Yoga Inferno	Pos:-16,Dmg:18,Mid,KD,Projectile
 MOVE	NORM	Stand LP	5LP	5	2	4	+5	+5	C	
 MOVE	NORM	Stand MP	5MP	5	6	8	Launch	+0	C	Launcher
 MOVE	NORM	Stand HP	5HP	7	6	20	-2	-8	C	
@@ -32,8 +32,8 @@ MOVE	SPEC	Yoga Flame (LP)	63214+LP	1	-	34	KD	-17	C	Projectile
 MOVE	SPEC	Yoga Flame (HP)	63214+HP	1	-	44	KD	-27	C	Projectile
 MOVE	SPEC	Yoga Blast (LK)	63214+LK	1	-	20	KD	-3	C	Projectile
 MOVE	SPEC	Yoga Blast (HK)	63214+HK	1	-	28	KD	-11	C	Projectile
-MOVE	SPEC	Yoga Teleport (LP)	623+PP	-	-	76	-	-	C	
-MOVE	SPEC	Yoga Teleport (HP)	623+PP	-	-	76	-	-	C	
+MOVE	SPEC	Yoga Teleport (L)	623/421+PP/KK	-	-	76	-	-	C	
+MOVE	SPEC	Yoga Teleport (H)	623/421+PP/KK	-	-	76	-	-	C	
 MOVE	SPEC	Yoga Float	214+KK	-	-	20	-	-	C	
 MOVE	HYPER	Yoga Inferno	236+PP	-	-	-	-	-	-	AirFin
 MOVE	HYPER	Yoga Strike	236+KK	-	-	-	-	-	C	

@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	34	Sentinel	auto
-ASSIST	alpha	Rocket Punch	
-ASSIST	beta	Standing HK	
-ASSIST	gamma	Sentinel Force	
+ASSIST	alpha	Rocket Punch (L)	Projectile	Hyper Sentinel Force	Pos:-16,Dmg:6,Mid
+ASSIST	beta	Standing HK (L)	Launcher	Hyper Sentinel Force	Pos:-48,Dmg:18,Mid,Launch,Launcher
+ASSIST	gamma	Sentinel Force (L)	Ground	Hyper Sentinel Force	Pos:+384,Dmg:8,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	9	4	12	-5	+2	C	
 MOVE	NORM	Stand MP	5MP	7	12(9)	29	-14	-14	C	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	

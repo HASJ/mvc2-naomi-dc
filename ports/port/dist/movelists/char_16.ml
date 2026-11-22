@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	16	Marrow	auto
-ASSIST	alpha	Bone-merang	
-ASSIST	beta	Towering Spine	
-ASSIST	gamma	Ricochet Slash	
+ASSIST	alpha	Bone-merang (H)	Projectile	Bone Burst	Pos:+80,Dmg:5,Mid,Projectile
+ASSIST	beta	Towering Spine (H)	Anti-air	Bone Burst	Pos:-48,Dmg:4,Mid,Launch
+ASSIST	gamma	Ricochet Slash (H)	Expansion	Stinger Bones	Pos:+16,Dmg:5,Mid
 MOVE	NORM	Stand LP	5LP	4	4	10	-3	-3	C	
 MOVE	NORM	Stand MP	5MP	7	2	16	+0	-4	C	
 MOVE	NORM	Stand HP	5HP	11	3	16	Launch	-1	C	

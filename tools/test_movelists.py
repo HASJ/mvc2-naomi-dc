@@ -223,7 +223,11 @@ class GeneratorTests(unittest.TestCase):
         lines = (self.outs.ml_dir / "char_00.ml").read_text(encoding="utf-8").splitlines()
         assists = [l.split("\t") for l in lines if l.startswith("ASSIST")]
         self.assertEqual([a[1] for a in assists], ["alpha", "beta", "gamma"])
-        self.assertEqual(assists[0][2], "Shoryuken")
+        self.assertEqual(assists[0][2], "Shoryuken (H)")
+        self.assertEqual(len(assists[0]), 6)
+        self.assertEqual(assists[0][3], "Anti-air")
+        self.assertEqual(assists[0][4], "Shinkuu Hadouken")
+        self.assertIn("Pos:-48", assists[0][5])
 
     def test_subset_run(self):
         with tempfile.TemporaryDirectory() as d:
@@ -262,6 +266,107 @@ class GeneratorTests(unittest.TestCase):
 
 
 @need_disc
+class TimerAndAssistTests(unittest.TestCase):
+    """Timer_Gauge_Set durations, the rich assist data and the Dhalsim teleport (p5-3)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ml = {}
+        for p in (REPO / "ports/port/dist/movelists").glob("char_*.ml"):
+            cls.ml[int(p.stem[5:], 16)] = [l.split("\t") for l in p.read_text(encoding="utf-8").splitlines()]
+
+    def moves(self, cid, sec=None):
+        return [l for l in self.ml[cid] if l[0] == "MOVE" and (sec is None or l[1] == sec)]
+
+    def assists(self, cid):
+        return [l for l in self.ml[cid] if l[0] == "ASSIST"]
+
+    def test_timer_durations_from_source(self):
+        want = {
+            0x05: ("pl05_sp_ouroboros", "Dur:240F"),
+            0x07: ("pl07_sp_charge", "Dur:480F"),
+            0x39: ("pl39_sp_charge", "Dur:480F"),
+            0x12: ("pl12_sp_field", "Dur:600F"),
+            0x14: ("pl14_sp_enou", "Dur:240F"),
+            0x1C: ("pl1c_sp_drill", "Dur:180F"),
+            0x1D: ("pl1d_sp_drill", "Dur:180F"),
+            0x31: ("pl31_sp_metamor", "Dur:420F"),
+            0x32: ("pl32_sp_armor", "Dur:600F"),
+            0x13: ("pl13_sp_power", "Dur:300F"),
+            0x15: ("pl15_sp_bite", "Dur:360F"),
+            0x2D: ("pl2d_sp_chaos", "Dur:500F"),
+            0x2F: ("pl2f_sp_elem_k", "Dur:1152F"),
+            0x3A: ("pl3a_sp_king", "Dur:600F"),
+        }
+        for cid, (macro, label) in want.items():
+            d = fd.extract_timer_durations(REPO, cid)
+            self.assertEqual(d[macro].label, label, hex(cid))
+        rogue = fd.extract_timer_durations(REPO, 0x0A)["pl0a_sp_drain"]
+        self.assertGreater(rogue.frames_max, rogue.frames)
+
+    def test_durations_in_move_properties(self):
+        for cid, name, label in (
+            (0x05, "Ouroboros", "Dur:240F"),
+            (0x07, "Berserker Charge", "Dur:480F"),
+            (0x12, "Plasma Field", "Dur:600F"),
+            (0x32, "Super Armor", "Dur:600F"),
+        ):
+            rows = [m for m in self.moves(cid) if m[2] == name]
+            self.assertTrue(rows, (cid, name))
+            self.assertIn(label, rows[0][10], (cid, name))
+
+    def test_duration_override(self):
+        extended = {"moves": {"sp_ouroboros": {"duration": 123}}}
+        real = mc.load_overrides
+        with mock.patch.object(mc, "load_overrides", side_effect=lambda c: {**real(c), **extended} if c == 5 else real(c)):
+            with tempfile.TemporaryDirectory() as d:
+                gm.main(["--chars", "05", "--out-root", d])
+                text = (Path(d) / "ports/port/dist/movelists/char_05.ml").read_text(encoding="utf-8")
+        self.assertIn("Dur:123F", text)
+        self.assertNotIn("Dur:240F", text)
+
+    def test_buff_assist_durations(self):
+        self.assertIn("Dur:300F", self.assists(0x13)[2][5])  # Ruby Heart gamma
+        self.assertIn("Dur:360F", self.assists(0x15)[0][5])  # Amingo
+        self.assertRegex(self.assists(0x0A)[2][5], r"Dur:\d+-\d+F")  # Rogue
+
+    def test_rich_assists_for_every_playable_character(self):
+        playable = [c for c in self.ml if c not in (0x19, 0x1A)]  # the second and third Abyss stages have no assists
+        self.assertEqual(len(playable), 57)
+        for cid in playable:
+            rows = self.assists(cid)
+            self.assertEqual([a[1] for a in rows], ["alpha", "beta", "gamma"], hex(cid))
+            for a in rows:
+                self.assertEqual(len(a), 6, (hex(cid), a))
+                self.assertNotIn(a[2], ("", "-"), (hex(cid), a))
+                self.assertNotIn(a[3], ("", "-"), (hex(cid), a))  # type
+                self.assertNotIn(a[4], ("", "-"), (hex(cid), a))  # THC hyper
+                self.assertRegex(a[5], r"Pos:[+-]\d+", (hex(cid), a))
+
+    def test_assist_details(self):
+        ryu = self.assists(0)
+        self.assertEqual([a[3] for a in ryu], ["Anti-air", "Projectile", "Expansion"])
+        self.assertEqual(ryu[1][4], "Shinkuu Hadouken")
+        self.assertIn("Pos:+80", ryu[1][5])
+        silver = self.assists(0x2F)
+        self.assertIn("Homuraken", silver[2][4])  # one slot, three element hypers
+        self.assertTrue(self.assists(0x0A)[0][4])  # Rogue's table-form unison
+
+    def test_assist_table_in_docs(self):
+        text = (REPO / "docs/movelists/char_00_ryu.txt").read_text(encoding="utf-8")
+        self.assertIn("Slot  | Assist", text)
+        self.assertIn("THC Hyper", text)
+
+    def test_dhalsim_teleport_keeps_all_four_commands(self):
+        tele = [m for m in self.moves(0x25) if "Teleport" in m[2]]
+        self.assertTrue(tele)
+        for m in tele:
+            self.assertEqual(m[3], "623/421+PP/KK")
+
+    def test_check_passes(self):
+        self.assertEqual(gm.main(["--check"]), 0)
+
+
 class MergeMeasuredTests(unittest.TestCase):
     def run_merge(self, result_lines):
         d = tempfile.TemporaryDirectory()

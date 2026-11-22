@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Psycho Shot
-  Beta   Psycho Field
-  Gamma  Double Knee Press
+  Slot  | Assist                | Type       | THC Hyper            | Details
+  ------+-----------------------+------------+----------------------+---------------------------------
+  Alpha | Psycho Shot (H)       | Projectile | Psycho Crusher       | Pos:+80, Dmg:15, Mid, Projectile
+  Beta  | Psycho Field (H)      | Variety    | Psycho Crusher       | Pos:+80, Dmg:5, Mid, Projectile
+  Gamma | Double Knee Press (H) | Expansion  | Knee Press Nightmare | Pos:-48, Dmg:10, Mid
 
 Normals
 -------

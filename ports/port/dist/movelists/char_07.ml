@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	07	Wolverine	auto
-ASSIST	alpha	Berserker Barrage	
-ASSIST	beta	Tornado Claw	
-ASSIST	gamma	Drill Claw	
+ASSIST	alpha	Berserker Barrage (H)	Expansion	Berserker Barrage X	Pos:+16,Dmg:6,Mid,Launch
+ASSIST	beta	Tornado Claw (H)	Anti-air	Fatal Claw	Pos:-48,Dmg:16,Mid,Launch
+ASSIST	gamma	Drill Claw (H)	Dash	Fatal Claw	Pos:-48
 MOVE	NORM	Stand LP	5LP	3	4	9	-2	-2	C	
 MOVE	NORM	Stand MP	5MP	5	2	18	-2	-6	C	
 MOVE	NORM	Stand HP	5HP	7	4	34	Launch	-20	C	
@@ -30,7 +30,7 @@ MOVE	SPEC	Berserker Slash (HP)	214+HP	26	2	20	Launch	-4	C
 MOVE	HYPER	Weapon X	623+PP	41	12	-	-	-	C	
 MOVE	HYPER	Berserker Barrage X	236+PP	22	4	52	-32	-38	C	
 MOVE	HYPER	Fatal Claw	623+KK	2	-	46	KD	-29	C	Projectile
-MOVE	HYPER	Berserker Charge	236+KK	14	2	24	Launch	-8	C	
+MOVE	HYPER	Berserker Charge	236+KK	14	2	24	Launch	-8	C	Dur:480F
 NOTE	Tornado Claw (LP): recovery continues in a later state, so it is not listed
 NOTE	Tornado Claw (HP): recovery continues in a later state, so it is not listed
 NOTE	Weapon X: recovery continues in a later state, so it is not listed

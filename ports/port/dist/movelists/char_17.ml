@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	17	Cable	auto
-ASSIST	alpha	Viper Beam	
-ASSIST	beta	Psimitar	
-ASSIST	gamma	Electrap	
+ASSIST	alpha	Viper Beam (L)	Projectile	Hyper Viper Beam	Pos:+96,Dmg:4,Mid,Projectile
+ASSIST	beta	Psimitar (H)	Anti-air	Hyper Viper Beam	Pos:-48,Dmg:8,Mid,Launch
+ASSIST	gamma	Electrap (L)	Variety	Hyper Viper Beam	Pos:+96,Dmg:12,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	4	2	8	+1	+1	C	
 MOVE	NORM	Stand MP	5MP	7	2	13	Launch	-1	C	Launcher
 MOVE	NORM	Stand HP	5HP	9	2	8	+14	+8	C	

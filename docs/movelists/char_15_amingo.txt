@@ -7,8 +7,11 @@ Unique traits
 
 Assists
 -------
-  Beta   Bite
-  Gamma  Kaze no Sakebi
+  Slot  | Assist             | Type    | THC Hyper        | Details
+  ------+--------------------+---------+------------------+--------------------------------------------
+  Alpha | Bite (H)           | Heal    | Taiyou no Megumi | Pos:+160, Dmg:10, Mid, Projectile, Dur:360F
+  Beta  | Bite (H)           | Enhance | Taiyou no Megumi | Pos:+160, Dmg:10, Mid, Projectile, Dur:360F
+  Gamma | Kaze no Sakebi (H) | Balance | Taiyou no Megumi | Pos:+128, Dmg:3, Mid
 
 Normals
 -------

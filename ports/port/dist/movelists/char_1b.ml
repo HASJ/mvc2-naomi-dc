@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	1b	Chun-Li	auto
-ASSIST	alpha	Kikou Ken	
-ASSIST	beta	Tenshoukyaku	
-ASSIST	gamma	Sen'en Shuu	
+ASSIST	alpha	Kikou Ken (H)	Projectile	Kikoushou	Pos:+80,Dmg:12,Mid,Projectile
+ASSIST	beta	Tenshoukyaku (H)	Anti-air	Hazan Tenshoukyaku	Pos:-64,Dmg:5,Mid,Launch
+ASSIST	gamma	Sen'en Shuu (H)	Expansion	Senretsukyaku	Pos:+48,Dmg:16,Overhead,KD
 MOVE	NORM	Stand LP	5LP	3	3	9	-1	-1	C	
 MOVE	NORM	Stand MP	5MP	5	5	13	+0	-4	C	
 MOVE	NORM	Stand HP	5HP	8	4	17	-10	-3	C	

@@ -8,6 +8,7 @@
 
 #include "training.h"
 #include "training_displays.h"
+#include "training_movelist.h"
 #include "training_dummy.h"
 #include "training_rec.h"
 #include "ggpo_glue.h"
@@ -746,7 +747,8 @@ void training_inject_keys(unsigned display_tick) {
         char name[32];
         if (sscanf(p, "%u:%31[^,]", &at, name) == 2 && display_tick == at) {
             size_t i;
-            if (!training_displays_action(name) && !training_dummy_action(name) && !menu_headless_action(name)) {
+            if (!training_displays_action(name) && !training_dummy_action(name) && !training_movelist_action(name) &&
+                !menu_headless_action(name)) {
                 for (i = 0; i < sizeof map / sizeof map[0]; i++) {
                     if (strcmp(name, map[i].name) == 0) {
                         training_key(map[i].scancode, map[i].bits);

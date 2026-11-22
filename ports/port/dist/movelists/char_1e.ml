@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	1e	Akuma	auto
-ASSIST	alpha	Gou Hadouken	
-ASSIST	beta	Gou Shouryuuken	
-ASSIST	gamma	Tatsumaki Zankuukyaku	
+ASSIST	alpha	Gou Hadouken (H)	Projectile	Messatsu Gou Hadou	Pos:+80,Dmg:14,Mid,Projectile
+ASSIST	beta	Gou Shouryuuken (H)	Anti-air	Messatsu Gou Shouryuu	Pos:-48,Dmg:16,Mid,Launch
+ASSIST	gamma	Tatsumaki Zankuukyaku (H)	Expansion	Messatsu Gou Rasen	Pos:+16,Dmg:5,Mid,KD
 MOVE	NORM	Stand LP	5LP	5	3	3	+6	+5	M	
 MOVE	NORM	Stand MP	5MP	4	7	14	-2	-7	M	
 MOVE	NORM	Stand HP	5HP	6	8	16	+1	-6	M	

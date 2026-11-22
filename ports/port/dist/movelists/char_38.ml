@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	38	Captain Commando	auto
-ASSIST	alpha	Captain Fire	
-ASSIST	beta	Captain Corridor	
-ASSIST	gamma	Captain Kick	
+ASSIST	alpha	Captain Fire (H)	Ground	Captain Sword	Pos:+96,Dmg:12,Mid,Launch
+ASSIST	beta	Captain Corridor (H)	Anti-air	Captain Sword	Pos:-48,Dmg:22,Mid,Launch
+ASSIST	gamma	Captain Kick (H)	Expansion	Captain Sword	Pos:+80,Dmg:6,Mid,Launch
 MOVE	NORM	Stand LP	5LP	3	4	6	+1	+1	C	
 MOVE	NORM	Stand MP	5MP	6	2	21	-5	-9	C	
 MOVE	NORM	Stand HP	5HP	12	8	28	Launch	-18	C	

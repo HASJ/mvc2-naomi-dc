@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Venom Fang
-  Beta   Venom Rush
-  Gamma  Launcher
+  Slot  | Assist         | Type      | THC Hyper  | Details
+  ------+----------------+-----------+------------+-----------------------------
+  Alpha | Venom Fang (L) | Expansion | Death Bite | Pos:-48, Dmg:16, Mid, Launch
+  Beta  | Venom Rush (L) | Variety   | Death Bite | Pos:-48, Dmg:6, Mid, Launch
+  Gamma | Launcher (H)   | Launcher  | Death Bite | Pos:-48, Dmg:10, Mid, Launch
 
 Normals
 -------

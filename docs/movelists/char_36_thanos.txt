@@ -7,7 +7,11 @@ Unique traits
 
 Assists
 -------
-  (none)
+  Slot  | Assist           | Type     | THC Hyper        | Details
+  ------+------------------+----------+------------------+---------------------------------
+  Alpha | Death Sphere (L) | Capture  | Power Gem        | Pos:+80, Dmg:15, Mid, Projectile
+  Beta  | Titan Crush (H)  | Dash     | Gauntlet Reality | Pos:+384
+  Gamma | Uppercut (H)     | Launcher | Gauntlet Space   | Pos:-48, Dmg:8, Mid, Launch
 
 Normals
 -------

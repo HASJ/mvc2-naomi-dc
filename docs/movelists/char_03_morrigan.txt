@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Shadow Blade
-  Beta   Soul Fist
-  Gamma  Soul Fist
+  Slot  | Assist           | Type       | THC Hyper        | Details
+  ------+------------------+------------+------------------+---------------------------------
+  Alpha | Shadow Blade (H) | Anti-air   | Silhouette Blade | Pos:-48, Dmg:12, Mid, Launch
+  Beta  | Soul Fist (H)    | Projectile | Finishing Shower | Pos:+80, Dmg:15, Mid, Projectile
+  Gamma | Soul Fist (H)    | Balance    | Silhouette Blade | Pos:+80, Dmg:15, Mid, Projectile
 
 Normals
 -------

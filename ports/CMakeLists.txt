@@ -575,6 +575,7 @@ function(mvc2_executable TARGET)
             ${PORT}/training/frame_meter.c
             ${PORT}/training/input_display.c
             ${PORT}/training/training_displays.c
+            ${PORT}/training/training_movelist.c
             ${PORT}/training/training_dummy.c
             ${PORT}/training/training_dummy_check.c
             ${PORT}/training/training_dummy_rec.c
@@ -774,6 +775,8 @@ elseif(NOT NINTENDO_3DS AND NOT PSP)
 endif()
 if(NOT NINTENDO_3DS AND NOT PSP)
     install(FILES ${PORT}/dist/PLAYING.md DESTINATION .)
+    file(GLOB MOVELIST_FILES ${PORT}/dist/movelists/*.ml)
+    install(FILES ${MOVELIST_FILES} DESTINATION movelists)
     install(FILES ${PORT}/font/README.md ${PORT}/font/OFL-1.1.txt DESTINATION licenses/unifont)
     install(CODE "if(NOT EXISTS \"\${CMAKE_INSTALL_PREFIX}/mvc2.cfg\")
         file(INSTALL \"${PORT}/dist/mvc2.cfg\" DESTINATION \"\${CMAKE_INSTALL_PREFIX}\")

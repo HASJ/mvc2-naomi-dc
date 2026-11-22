@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	1d	Roll	auto
-ASSIST	alpha	Roll Buster	
-ASSIST	beta	Flowers	
-ASSIST	gamma	Flowers	
+ASSIST	alpha	Roll Buster	Projectile	Hyper Roll	Pos:+80,Dmg:8,Mid
+ASSIST	beta	Flowers (H)	Variety	Hyper Roll	Pos:+384,Dmg:4,Mid
+ASSIST	gamma	Flowers (H)	Balance	Hyper Roll	Pos:+384,Dmg:4,Mid
 MOVE	NORM	Stand LP	5LP	2	2	8	+1	+1	C	
 MOVE	NORM	Stand MP	5MP	5	2	18	-2	-6	C	
 MOVE	NORM	Stand HP	5HP	7	2	18	+4	-2	C	
@@ -26,8 +26,8 @@ MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Roll Buster	236+P	-	-	-	-	-	-	
 MOVE	SPEC	Flowers	623+P	-	-	-	-	-	-	
 MOVE	SPEC	Weapon Activation	214+P	1	-	301	-284	-284	C	Projectile
-MOVE	SPEC	Summon power-up (LK)	236+LK	-	-	41	-	-	C	
-MOVE	SPEC	Summon power-up (HK)	236+HK	-	-	41	-	-	C	
-MOVE	HYPER	Rush Drill	236+KK	-	-	-	-	-	-	
-MOVE	HYPER	Beat Plane	214+KK	1	-	170	-160	-153	C	Projectile
+MOVE	SPEC	Summon power-up (LK)	236/623/214+LK	-	-	41	-	-	C	
+MOVE	SPEC	Summon power-up (HK)	236/623/214+HK	-	-	41	-	-	C	
+MOVE	HYPER	Rush Drill	236+KK	-	-	-	-	-	-	Dur:180F
+MOVE	HYPER	Beat Plane	214+KK	1	-	170	-160	-153	C	Projectile,Dur:180F
 MOVE	HYPER	Hyper Roll	236+PP	1	-	146	KD	-129	C	Projectile

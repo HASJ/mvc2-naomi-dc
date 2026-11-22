@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Mystic Stare
-  Beta   Mystic Smash
-  Gamma  Mystic Stare
+  Slot  | Assist           | Type       | THC Hyper          | Details
+  ------+------------------+------------+--------------------+--------------------------------
+  Alpha | Mystic Stare (H) | Projectile | Hyper Mystic Smash | Pos:+80, Dmg:2, Mid, Projectile
+  Beta  | Mystic Smash     | Expansion  | Hyper Mystic Smash | Pos:+48, Dmg:4, Mid, Launch
+  Gamma | Mystic Stare (H) | Balance    | Hyper Mystic Smash | Pos:+80, Dmg:2, Mid, Projectile
 
 Normals
 -------
@@ -47,8 +49,8 @@ Specials
 Hypers
 ------
   Move               | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  -------------------+--------+----+-----+-----+--------+-----+-----+-----------
-  Chaos Dimension    | 236+PP | 9  | 20  | 8   | Launch | -10 | [C] | Overhead
+  -------------------+--------+----+-----+-----+--------+-----+-----+------------------
+  Chaos Dimension    | 236+PP | 9  | 20  | 8   | Launch | -10 | [C] | Overhead,Dur:500F
   Hyper Mystic Smash | 236+KK | 1  | -   | 84  | KD     | -67 | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

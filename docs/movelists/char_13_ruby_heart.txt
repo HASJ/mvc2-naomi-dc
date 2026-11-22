@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Sublimation
-  Beta   Carry Throw
-  Gamma  Power Up
+  Slot  | Assist          | Type     | THC Hyper      | Details
+  ------+-----------------+----------+----------------+---------------------------------------------------
+  Alpha | Sublimation (L) | Anti-air | Pare-tonn're   | Pos:-48, Dmg:4, Mid, Launch, Projectile
+  Beta  | Carry Throw (L) | Capture  | Mille Fantomes | Pos:-48, Dmg:10, Mid, Launch, Projectile
+  Gamma | Power Up (H)    | Enhance  | Flammeile      | Pos:+144, Dmg:4, Mid, Launch, Projectile, Dur:300F
 
 Normals
 -------

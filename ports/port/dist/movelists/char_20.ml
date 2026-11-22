@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	20	Felicia	auto
-ASSIST	alpha	Delta Kick	
-ASSIST	beta	Sand Splash	
-ASSIST	gamma	Cat Spike	
+ASSIST	alpha	Delta Kick (H)	Expansion	Super Sand Splash	Pos:-48,Dmg:3,Mid
+ASSIST	beta	Sand Splash (H)	Ground	Super Sand Splash	Pos:+80,Dmg:2,Mid
+ASSIST	gamma	Cat Spike (H)	Variety	Super Sand Splash	Pos:-48,Dmg:16,Mid,KD
 MOVE	NORM	Stand LP	5LP	5	3	5	+3	+3	C	
 MOVE	NORM	Stand MP	5MP	10	2	10	+6	+2	C	
 MOVE	NORM	Stand HP	5HP	9	6	23	-5	-11	C	

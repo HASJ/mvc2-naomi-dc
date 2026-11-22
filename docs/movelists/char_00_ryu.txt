@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Shoryuken
-  Beta   Hadouken
-  Gamma  Tatsumaki Senpuukyaku
+  Slot  | Assist                    | Type       | THC Hyper                     | Details
+  ------+---------------------------+------------+-------------------------------+-----------------------------------------
+  Alpha | Shoryuken (H)             | Anti-air   | Shinkuu Hadouken              | Pos:-48, Dmg:18, Mid, Launch
+  Beta  | Hadouken (H)              | Projectile | Shinkuu Hadouken              | Pos:+80, Dmg:10, Mid, Launch, Projectile
+  Gamma | Tatsumaki Senpuukyaku (H) | Expansion  | Shinkuu Tatsumaki Senpuukyaku | Pos:+16, Dmg:16, Mid, Launch
 
 Normals
 -------

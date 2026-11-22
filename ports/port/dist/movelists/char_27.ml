@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	27	Ken	auto
-ASSIST	alpha	Shouryuuken	
-ASSIST	beta	Hadouken	
-ASSIST	gamma	Tatsumaki Senpuukyaku	
+ASSIST	alpha	Shouryuuken (H)	Anti-air	Shinryuuken	Pos:-48,Dmg:20,Mid,KD
+ASSIST	beta	Hadouken (H)	Projectile	Shouryuu Reppa	Pos:-16,Dmg:12,Mid,Projectile
+ASSIST	gamma	Tatsumaki Senpuukyaku (H)	Expansion	Shouryuu Reppa	Pos:-48,Dmg:4,Mid,KD
 MOVE	NORM	Stand LP	5LP	4	3	8	+0	+0	C	
 MOVE	NORM	Stand MP	5MP	6	6	16	-4	-8	C	
 MOVE	NORM	Stand HP	5HP	9	3	16	+5	-1	C	

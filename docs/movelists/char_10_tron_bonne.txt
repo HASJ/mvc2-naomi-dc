@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Throw
-  Beta   Kick
-  Gamma  Gustaff Fire
+  Slot  | Assist       | Type       | THC Hyper  | Details
+  ------+--------------+------------+------------+---------------------
+  Alpha | Throw        | Throw      | Lunch Rush | Pos:-48
+  Beta  | Kick         | Anti-air   | King Kobun | Pos:-48, Dmg:20, Mid
+  Gamma | Gustaff Fire | Projectile | King Kobun | Pos:-48, Dmg:15, Mid
 
 Normals
 -------

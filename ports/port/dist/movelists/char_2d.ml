@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	2d	Shuma-Gorath	auto
-ASSIST	alpha	Mystic Stare	
-ASSIST	beta	Mystic Smash	
-ASSIST	gamma	Mystic Stare	
+ASSIST	alpha	Mystic Stare (H)	Projectile	Hyper Mystic Smash	Pos:+80,Dmg:2,Mid,Projectile
+ASSIST	beta	Mystic Smash	Expansion	Hyper Mystic Smash	Pos:+48,Dmg:4,Mid,Launch
+ASSIST	gamma	Mystic Stare (H)	Balance	Hyper Mystic Smash	Pos:+80,Dmg:2,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	2	6	5	+0	+0	C	
 MOVE	NORM	Stand MP	5MP	6	2	21	-5	-9	C	
 MOVE	NORM	Stand HP	5HP	13	12	23	Launch	-17	C	
@@ -26,7 +26,7 @@ MOVE	SPEC	Mystic Stare (HP)	[4]6+HP	10	-	42	-32	-25	C	Projectile
 MOVE	SPEC	Mystic Smash (LK)	[4]6+LK	49	10	-	Launch	-	C	
 MOVE	SPEC	Mystic Smash (HK)	[4]6+HK	49	10	-	Launch	-	C	
 MOVE	SPEC	Devitalization	63214+K	80	8	-	KD	-	C	
-MOVE	HYPER	Chaos Dimension	236+PP	9	20	8	Launch	-10	C	Overhead
+MOVE	HYPER	Chaos Dimension	236+PP	9	20	8	Launch	-10	C	Overhead,Dur:500F
 MOVE	HYPER	Hyper Mystic Smash	236+KK	1	-	84	KD	-67	C	Projectile
 NOTE	Mystic Smash (LK): recovery continues in a later state, so it is not listed
 NOTE	Mystic Smash (HK): recovery continues in a later state, so it is not listed

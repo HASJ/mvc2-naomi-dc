@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Optic Blast
-  Beta   Gene Splice
-  Gamma  Cyclone Kick
+  Slot  | Assist           | Type       | THC Hyper        | Details
+  ------+------------------+------------+------------------+-----------------------------
+  Alpha | Optic Blast (L)  | Projectile | Mega Optic Blast | Pos:+96, Dmg:10, Mid, AirFin
+  Beta  | Gene Splice (H)  | Anti-air   | Mega Optic Blast | Pos:-48, Dmg:6, Mid, Launch
+  Gamma | Cyclone Kick (H) | Expansion  | Mega Optic Blast | Pos:-48, Dmg:14, Mid
 
 Normals
 -------

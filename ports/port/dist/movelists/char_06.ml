@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	06	Cyclops	auto
-ASSIST	alpha	Optic Blast	
-ASSIST	beta	Gene Splice	
-ASSIST	gamma	Cyclone Kick	
+ASSIST	alpha	Optic Blast (L)	Projectile	Mega Optic Blast	Pos:+96,Dmg:10,Mid,AirFin
+ASSIST	beta	Gene Splice (H)	Anti-air	Mega Optic Blast	Pos:-48,Dmg:6,Mid,Launch
+ASSIST	gamma	Cyclone Kick (H)	Expansion	Mega Optic Blast	Pos:-48,Dmg:14,Mid
 MOVE	NORM	Stand LP	5LP	6	2	9	+0	+0	C	
 MOVE	NORM	Stand MP	5MP	10	5	16	Launch	-7	C	Launcher
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	

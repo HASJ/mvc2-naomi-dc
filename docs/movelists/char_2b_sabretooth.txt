@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Berserker Claw
-  Beta   Birdie
-  Gamma  Crouching HP
+  Slot  | Assist             | Type       | THC Hyper        | Details
+  ------+--------------------+------------+------------------+--------------------------------
+  Alpha | Berserker Claw (H) | Expansion  | Berserker Claw X | Pos:+384, Dmg:18, Mid, KD
+  Beta  | Birdie (L)         | Projectile | Hyper Birdie     | Pos:+80, Dmg:6, Mid, Projectile
+  Gamma | Crouching HP (H)   | Launcher   | Hyper Birdie     | Pos:-48, Dmg:14, Mid, Launch
 
 Normals
 -------

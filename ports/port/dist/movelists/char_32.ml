@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	32	Colossus	auto
-ASSIST	alpha	Power Tackle	
-ASSIST	beta	Power Tackle	
-ASSIST	gamma	Standing HK	
+ASSIST	alpha	Power Tackle (L)	Dash	Super Dive	Pos:+384,Dmg:25,Mid,Launch
+ASSIST	beta	Power Tackle (H)	Anti-air	Super Dive	Pos:-48,Dmg:25,Mid,Launch
+ASSIST	gamma	Standing HK (H)	Launcher	Super Dive	Pos:-48,Dmg:16,Mid,Launch,Launcher
 MOVE	NORM	Stand LP	5LP	4	4	5	+2	+2	C	
 MOVE	NORM	Stand MP	5MP	10	3	17	-2	-6	C	
 MOVE	NORM	Stand HP	5HP	13	3	25	Launch	-10	C	
@@ -27,7 +27,7 @@ MOVE	SPEC	Power Tackle (LK)	236+LK	12	26	-	Launch	-	C
 MOVE	SPEC	Power Tackle (HK)	236+HK	12	26	-	Launch	-	C	
 MOVE	SPEC	Giant Swing (LP)	236+LP	23	30	-	-	-	C	
 MOVE	SPEC	Giant Swing (HP)	236+HP	23	30	-	-	-	C	
-MOVE	HYPER	Super Armor	214+PP	-	-	14	-	-	C	
+MOVE	HYPER	Super Armor	214+PP	-	-	14	-	-	C	Dur:600F
 MOVE	HYPER	Super Dive	236+PP	9	4	-	HKD	-	C	
 NOTE	Power Tackle (LK): recovery continues in a later state, so it is not listed
 NOTE	Power Tackle (HK): recovery continues in a later state, so it is not listed

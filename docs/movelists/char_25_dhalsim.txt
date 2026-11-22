@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Yoga Fire
-  Beta   Yoga Flame
-  Gamma  Yoga Blast
+  Slot  | Assist         | Type       | THC Hyper    | Details
+  ------+----------------+------------+--------------+-----------------------------------------
+  Alpha | Yoga Fire      | Projectile | Yoga Inferno | Pos:+80, Dmg:14, Mid, AirFin, Projectile
+  Beta  | Yoga Flame (L) | Ground     | Yoga Inferno | Pos:-32, Dmg:18, Mid, KD, Projectile
+  Gamma | Yoga Blast (L) | Anti-air   | Yoga Inferno | Pos:-16, Dmg:18, Mid, KD, Projectile
 
 Normals
 -------
@@ -47,16 +49,16 @@ Command Normals
 
 Specials
 --------
-  Move               | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  -------------------+----------+----+-----+-----+-----+-----+-----+------------------------
-  Yoga Fire          | 236+P    | 1  | -   | 55  | -45 | -38 | [C] | Air Finisher,Projectile
-  Yoga Flame (LP)    | 63214+LP | 1  | -   | 34  | KD  | -17 | [C] | Projectile
-  Yoga Flame (HP)    | 63214+HP | 1  | -   | 44  | KD  | -27 | [C] | Projectile
-  Yoga Blast (LK)    | 63214+LK | 1  | -   | 20  | KD  | -3  | [C] | Projectile
-  Yoga Blast (HK)    | 63214+HK | 1  | -   | 28  | KD  | -11 | [C] | Projectile
-  Yoga Teleport (LP) | 623+PP   | -  | -   | 76  | -   | -   | [C] |
-  Yoga Teleport (HP) | 623+PP   | -  | -   | 76  | -   | -   | [C] |
-  Yoga Float         | 214+KK   | -  | -   | 20  | -   | -   | [C] |
+  Move              | Input         | St | Act | Rec | Hit | Blk | Src | Properties
+  ------------------+---------------+----+-----+-----+-----+-----+-----+------------------------
+  Yoga Fire         | 236+P         | 1  | -   | 55  | -45 | -38 | [C] | Air Finisher,Projectile
+  Yoga Flame (LP)   | 63214+LP      | 1  | -   | 34  | KD  | -17 | [C] | Projectile
+  Yoga Flame (HP)   | 63214+HP      | 1  | -   | 44  | KD  | -27 | [C] | Projectile
+  Yoga Blast (LK)   | 63214+LK      | 1  | -   | 20  | KD  | -3  | [C] | Projectile
+  Yoga Blast (HK)   | 63214+HK      | 1  | -   | 28  | KD  | -11 | [C] | Projectile
+  Yoga Teleport (L) | 623/421+PP/KK | -  | -   | 76  | -   | -   | [C] |
+  Yoga Teleport (H) | 623/421+PP/KK | -  | -   | 76  | -   | -   | [C] |
+  Yoga Float        | 214+KK        | -  | -   | 20  | -   | -   | [C] |
 
 Hypers
 ------

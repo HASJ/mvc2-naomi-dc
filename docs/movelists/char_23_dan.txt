@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Gadouken
-  Beta   Kouryuuken
-  Gamma  Premium Sign
+  Slot  | Assist           | Type       | THC Hyper        | Details
+  ------+------------------+------------+------------------+-----------------------------------------
+  Alpha | Gadouken (H)     | Projectile | Shinkuu Gadouken | Pos:-48, Dmg:12, Mid, Launch, Projectile
+  Beta  | Kouryuuken (H)   | Anti-air   | Kouryuu Rekka    | Pos:-48, Dmg:18, Mid, Launch
+  Gamma | Premium Sign (H) | Variety    | Hisshou Buraiken | Pos:+80, Dmg:2, Mid
 
 Normals
 -------

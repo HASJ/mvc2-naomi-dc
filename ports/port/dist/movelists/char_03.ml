@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	03	Morrigan	auto
-ASSIST	alpha	Shadow Blade	
-ASSIST	beta	Soul Fist	
-ASSIST	gamma	Soul Fist	
+ASSIST	alpha	Shadow Blade (H)	Anti-air	Silhouette Blade	Pos:-48,Dmg:12,Mid,Launch
+ASSIST	beta	Soul Fist (H)	Projectile	Finishing Shower	Pos:+80,Dmg:15,Mid,Projectile
+ASSIST	gamma	Soul Fist (H)	Balance	Silhouette Blade	Pos:+80,Dmg:15,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	3	3	5	+3	+3	C	
 MOVE	NORM	Stand MP	5MP	7	6	15	-3	-7	C	
 MOVE	NORM	Stand HP	5HP	9	6	22	-4	-10	C	

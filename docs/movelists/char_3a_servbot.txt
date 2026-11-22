@@ -7,7 +7,11 @@ Unique traits
 
 Assists
 -------
-  (none)
+  Slot  | Assist           | Type       | THC Hyper          | Details
+  ------+------------------+------------+--------------------+---------------------------------------
+  Alpha | Engo Kougeki (L) | Projectile | Lunch Rush         | Pos:+384, Dmg:1, Mid, Wall, Projectile
+  Beta  | Kobun Fire (H)   | Anti-air   | Rushing King Kobun | Pos:-16, Dmg:2, Mid, KD
+  Gamma | Kobun Fire (L)   | Balance    | Lunch Rush         | Pos:-16, Dmg:2, Mid, KD
 
 Normals
 -------
@@ -48,6 +52,6 @@ Hypers
   Move       | Input  | St | Act | Rec | Hit  | Blk | Src | Properties
   -----------+--------+----+-----+-----+------+-----+-----+-----------
   Lunch Rush | 236+PP | 31 | 6   | 12  | KD   | +0  | [C] |
-  King Kobun | 236+KK | 52 | 15  | 1   | Wall | +2  | [C] |
+  King Kobun | 236+KK | 52 | 15  | 1   | Wall | +2  | [C] | Dur:600F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

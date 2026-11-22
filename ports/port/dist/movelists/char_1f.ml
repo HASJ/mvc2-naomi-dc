@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	1f	B.B. Hood	auto
-ASSIST	alpha	Smile & Missile	
-ASSIST	beta	Cheer & Fire	
-ASSIST	gamma	Shyness & Strike	
+ASSIST	alpha	Smile & Missile (H)	Projectile	Cool Hunting	Pos:+80,Dmg:14,Mid,Projectile
+ASSIST	beta	Cheer & Fire (H)	Anti-air	Cool Hunting	Pos:-16,Dmg:4,Mid,Launch,Projectile
+ASSIST	gamma	Shyness & Strike (H)	Variety	Cool Hunting	Pos:-32,Dmg:16,Mid,Launch
 MOVE	NORM	Stand LP	5LP	4	4	8	-1	-1	C	
 MOVE	NORM	Stand MP	5MP	10	4	16	-2	-6	C	
 MOVE	NORM	Stand HP	5HP	10	38(14)	26	-17	-17	C	

@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Sonic Boom
-  Beta   Somersault Shell
-  Gamma  Sonic Boom
+  Slot  | Assist               | Type       | THC Hyper          | Details
+  ------+----------------------+------------+--------------------+---------------------------------
+  Alpha | Sonic Boom (H)       | Projectile | Sonic Break        | Pos:+80, Dmg:12, Mid, Projectile
+  Beta  | Somersault Shell (H) | Anti-air   | Somersault Justice | Pos:-48, Dmg:10, Mid, Launch
+  Gamma | Sonic Boom (H)       | Balance    | Sonic Break        | Pos:+80, Dmg:12, Mid, Projectile
 
 Normals
 -------

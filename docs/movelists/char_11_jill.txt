@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Heal
-  Beta   Charging Stars
-  Gamma  Grenade Launcher
+  Slot  | Assist               | Type       | THC Hyper            | Details
+  ------+----------------------+------------+----------------------+-----------------------------
+  Alpha | Heal (H)             | Heal       | Rocket Launcher      | Pos:+112
+  Beta  | Charging Stars (H)   | Dash       | Hyper Charging Stars | Pos:+384, Dmg:8, Mid, Launch
+  Gamma | Grenade Launcher (H) | Projectile | Rocket Launcher      | Pos:+16, Dmg:16, Mid, KD
 
 Normals
 -------

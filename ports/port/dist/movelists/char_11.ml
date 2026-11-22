@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	11	Jill	auto
-ASSIST	alpha	Heal	
-ASSIST	beta	Charging Stars	
-ASSIST	gamma	Grenade Launcher	
+ASSIST	alpha	Heal (H)	Heal	Rocket Launcher	Pos:+112
+ASSIST	beta	Charging Stars (H)	Dash	Hyper Charging Stars	Pos:+384,Dmg:8,Mid,Launch
+ASSIST	gamma	Grenade Launcher (H)	Projectile	Rocket Launcher	Pos:+16,Dmg:16,Mid,KD
 MOVE	NORM	Stand LP	5LP	4	2	7	+2	+2	C	
 MOVE	NORM	Stand MP	5MP	4	2	15	+1	-3	C	
 MOVE	NORM	Stand HP	5HP	7	2	18	+4	-2	C	

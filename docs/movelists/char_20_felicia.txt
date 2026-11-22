@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Delta Kick
-  Beta   Sand Splash
-  Gamma  Cat Spike
+  Slot  | Assist          | Type      | THC Hyper         | Details
+  ------+-----------------+-----------+-------------------+-------------------------
+  Alpha | Delta Kick (H)  | Expansion | Super Sand Splash | Pos:-48, Dmg:3, Mid
+  Beta  | Sand Splash (H) | Ground    | Super Sand Splash | Pos:+80, Dmg:2, Mid
+  Gamma | Cat Spike (H)   | Variety   | Super Sand Splash | Pos:-48, Dmg:16, Mid, KD
 
 Normals
 -------

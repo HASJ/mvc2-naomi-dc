@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	2b	Sabretooth	auto
-ASSIST	alpha	Berserker Claw	
-ASSIST	beta	Birdie	
-ASSIST	gamma	Crouching HP	
+ASSIST	alpha	Berserker Claw (H)	Expansion	Berserker Claw X	Pos:+384,Dmg:18,Mid,KD
+ASSIST	beta	Birdie (L)	Projectile	Hyper Birdie	Pos:+80,Dmg:6,Mid,Projectile
+ASSIST	gamma	Crouching HP (H)	Launcher	Hyper Birdie	Pos:-48,Dmg:14,Mid,Launch
 MOVE	NORM	Stand LP	5LP	5	11(4)	8	+1	+1	C	
 MOVE	NORM	Stand MP	5MP	9	2	22	-6	-10	C	
 MOVE	NORM	Stand HP	5HP	11	20(4)	20	-4	-8	C	

@@ -644,33 +644,298 @@ def _tools_dir() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
-def parse_assists(repo_root: Path, char_id: int) -> Dict[str, Tuple[str, str]]:
-    """{alpha|beta|gamma: (move macro, display name)} from `plXX_sp_assist` in src/s_plXX.c."""
-    p = repo_root / "src" / f"s_pl{char_id:02x}.c"
-    if not p.exists():
-        return {}
-    src = p.read_text(encoding="latin-1")
-    m = re.search(r"void\s+pl%02x_sp_assist\s*\([^)]*\)\s*\{" % char_id, src)
+@dataclass
+class AssistInfo:
+    """One assist slot of a character, read from the game's source."""
+
+    slot: str  # alpha | beta | gamma
+    macro: str  # the move the partner does (pl_sp_type)
+    name: str
+    level: Optional[int] = None  # atck_level: 0 light, 1 heavy
+    kind: str = ""  # the select screen's assist type ("Anti-air", "Projectile", ...)
+    thc_macros: List[str] = field(default_factory=list)  # the hypers the partner does in a team hyper combo
+    thc: str = ""  # their names, joined with " / "
+    offset: Optional[int] = None  # how far in front (+) or behind (-) the partner lands (change_in_ofs_tbl)
+
+    @property
+    def strength(self) -> str:
+        return {0: "L", 1: "H"}.get(self.level, "") if self.level is not None else ""
+
+
+_PERSONAL_EVENT_RE = re.compile(
+    r"\bcase\s+(\d+)\s*:|\bpl_sp_type\s*=\s*(\w+)|\batck_level\s*=\s*(\d+)|\b(break)\s*;|\bdefault\s*:"
+)
+
+
+def _c_function_body(src: str, name: str) -> Optional[str]:
+    m = re.search(r"\bvoid\s*%s\s*\([^)]*\)\s*\{" % re.escape(name), src)
     if not m:
-        return {}
+        return None
     depth, i = 1, m.end()
     while depth and i < len(src):
         depth += {"{": 1, "}": -1}.get(src[i], 0)
         i += 1
-    body = src[m.end() : i]
+    return src[m.end() : i]
+
+
+def _brace_text(text: str, start: int) -> str:
+    """The text inside the braces that open at `start` (the index of the `{`)."""
+    depth, i = 0, start
+    while i < len(text):
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+        if depth == 0:
+            break
+    return text[start + 1 : i - 1]
+
+
+def _personal_moves(body: str, char_id: int) -> Dict[int, Tuple[str, Optional[int]]]:
+    """pl_personal -> (move macro, atck_level) from a `sp_assist` / `sp_unison` routine.
+
+    Two layouts exist: `switch( pl_w->pl_personal )` (cases may fall through, `atck_level` may follow the
+    switch) and a static table indexed by `pl_personal` (`{ move, level }` pairs, or bare moves).
+    """
+    pre = r"pl%02x_sp_\w+" % char_id
+    out: Dict[int, Tuple[str, Optional[int]]] = {}
+    tm = re.search(r"static\s+Uint8\s+\w+\s*\[[^\]]*\](?:\s*\[\s*\d+\s*\])?\s*=\s*\{", body)
+    if tm:
+        inner = _brace_text(body, tm.end() - 1)
+        pairs = re.findall(r"\{\s*(%s)\s*,\s*(\d+)\s*\}" % pre, inner)
+        if pairs:
+            return {i: (m, int(lv)) for i, (m, lv) in enumerate(pairs)}
+        macros = re.findall(r"\b(%s)\b" % pre, inner)
+        return {i: (m, None) for i, m in enumerate(macros)}
+    pending: List[int] = []
+    closed = True
+    glob_level: Optional[int] = None
+    for m in _PERSONAL_EVENT_RE.finditer(body):
+        if m.group(1) is not None:
+            if closed:
+                pending, closed = [], False
+            pending.append(int(m.group(1)))
+        elif m.group(2) is not None:
+            for n in pending:
+                out[n] = (m.group(2), out.get(n, ("", None))[1])
+        elif m.group(3) is not None:
+            if closed or not pending:
+                glob_level = int(m.group(3))
+            else:
+                for n in pending:
+                    out[n] = (out.get(n, ("", None))[0], int(m.group(3)))
+        elif m.group(4):
+            closed = True
+    if out:
+        return {n: (mac, lv if lv is not None else glob_level) for n, (mac, lv) in out.items() if mac}
+    mm = re.search(r"pl_sp_type\s*=\s*(%s)" % pre, body)
+    if mm:  # one move for every slot (no switch)
+        lv = re.search(r"atck_level\s*=\s*(\d+)", body)
+        return {i: (mm.group(1), int(lv.group(1)) if lv else None) for i in range(3)}
+    return {}
+
+
+_SEL_TYPE_CACHE: Dict[str, object] = {}
+
+
+def _assist_types(repo_root: Path) -> Tuple[List[int], List[str]]:
+    """(sel_glow_step_tbl flattened, sel_type_name) from src/sel_light.c and src/sel_label.c."""
+    key = str(repo_root)
+    if key not in _SEL_TYPE_CACHE:
+        light = (repo_root / "src" / "sel_light.c").read_text(encoding="latin-1")
+        m = re.search(r"sel_glow_step_tbl\s*\[\s*\d+\s*\]\s*\[\s*3\s*\]\s*=\s*\{", light)
+        steps = [int(x) for x in re.findall(r"-?\d+", _brace_text(light, m.end() - 1))] if m else []
+        label = (repo_root / "src" / "sel_label.c").read_text(encoding="latin-1")
+        m = re.search(r"sel_type_name\s*\[[^\]]*\]\s*=\s*\{", label)
+        names = re.findall(r'"([^"]+)"', _brace_text(label, m.end() - 1)) if m else []
+        _SEL_TYPE_CACHE[key] = (steps, [re.sub(r"\s+Type$", "", n) for n in names])
+    return _SEL_TYPE_CACHE[key]  # type: ignore[return-value]
+
+
+def _assist_offsets(repo_root: Path) -> List[int]:
+    """change_in_ofs_tbl flattened (3 per character) from src/chrdef.c."""
+    key = str(repo_root) + "#ofs"
+    if key not in _SEL_TYPE_CACHE:
+        text = (repo_root / "src" / "chrdef.c").read_text(encoding="latin-1")
+        m = re.search(r"change_in_ofs_tbl\s*\[[^\]]*\]\s*\[\s*3\s*\]\s*=\s*\{", text)
+        _SEL_TYPE_CACHE[key] = [int(x) for x in re.findall(r"-?\d+", _brace_text(text, m.end() - 1))] if m else []
+    return _SEL_TYPE_CACHE[key]  # type: ignore[return-value]
+
+
+# the move list names these by a sentence ("His part in a team hyper combo"); the hyper itself is
+THC_NAME_FIX = {
+    "pl01_sp_team": "Team Hyper",
+    "pl13_sp_flammeile_team": "Flammeile",
+}
+
+
+def parse_assist_details(repo_root: Path, char_id: int) -> Dict[str, AssistInfo]:
+    """{alpha|beta|gamma: AssistInfo}: the assist's move and strength, its select-screen type, its entry
+    offset and the hypers it does in a team hyper combo (`plXX_sp_unison`, one per slot)."""
+    p = repo_root / "src" / f"s_pl{char_id:02x}.c"
+    if not p.exists():
+        return {}
+    src = p.read_text(encoding="latin-1")
+    abody = _c_function_body(src, "pl%02x_sp_assist" % char_id)
+    if not abody:
+        return {}
     names = _move_names(repo_root, char_id)
-    out: Dict[str, Tuple[str, str]] = {}
-    parts = re.split(r"\bcase\s+(\d+)\s*:", body)
-    if len(parts) > 1:
-        for k in range(1, len(parts), 2):
-            idx = int(parts[k])
-            mm = re.search(r"pl_sp_type\s*=\s*(pl%02x_sp_\w+)" % char_id, parts[k + 1])
-            if mm and idx < 3:
-                out[ASSIST_NAMES[idx]] = (mm.group(1), names.get(mm.group(1)) or _humanize(mm.group(1)))
-    else:
-        mm = re.search(r"pl_sp_type\s*=\s*(pl%02x_sp_\w+)" % char_id, body)
-        if mm:
-            out["alpha"] = (mm.group(1), names.get(mm.group(1)) or _humanize(mm.group(1)))
+
+    def nm(macro: str) -> str:
+        if macro in THC_NAME_FIX:
+            return THC_NAME_FIX[macro]
+        name = names.get(macro) or _humanize(macro)
+        return re.sub(r"\s*\((?:team )?hyper(?![a-z])[^)]*\)?\s*$", "", name, flags=re.I) or name
+
+    assists = _personal_moves(abody, char_id)
+    ubody = _c_function_body(src, "pl%02x_sp_unison" % char_id) or ""
+    unison = _personal_moves(ubody, char_id)
+    steps, type_names = _assist_types(repo_root)
+    offs = _assist_offsets(repo_root)
+    out: Dict[str, AssistInfo] = {}
+    for idx, slot in enumerate(ASSIST_NAMES):
+        if idx not in assists:
+            continue
+        macro, level = assists[idx]
+        info = AssistInfo(slot, macro, nm(macro), level)
+        t = steps[char_id * 3 + idx] if char_id * 3 + idx < len(steps) else -1
+        if 0 <= t < len(type_names):
+            info.kind = type_names[t]
+        if char_id * 3 + idx < len(offs):
+            info.offset = offs[char_id * 3 + idx]
+        if len(unison) > 3 and idx == 2:  # one slot picks by element (Silver Samurai): all its hypers
+            macros = [unison[k][0] for k in sorted(unison) if k >= 2]
+        elif idx in unison:
+            macros = [unison[idx][0]]
+        else:
+            macros = []
+        for mac in macros:
+            if mac not in info.thc_macros:
+                info.thc_macros.append(mac)
+        info.thc = " / ".join(nm(mac) for mac in info.thc_macros)
+        out[slot] = info
+    return out
+
+
+def parse_assists(repo_root: Path, char_id: int) -> Dict[str, Tuple[str, str]]:
+    """{alpha|beta|gamma: (move macro, display name)} from `plXX_sp_assist` in src/s_plXX.c."""
+    return {slot: (a.macro, a.name) for slot, a in parse_assist_details(repo_root, char_id).items()}
+
+
+# ---------------------------------------------------------------------------
+# Timed buffs and installs: Timer_Gauge_Set
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class TimerDuration:
+    """How long the timer bar a move starts (`Timer_Gauge_Set`) lasts, in frames, read from the source."""
+
+    func: str
+    file: str
+    line: int
+    field: str
+    frames: int
+    frames_max: Optional[int] = None  # set when the buff has several lengths (Rogue's stolen powers)
+
+    @property
+    def label(self) -> str:
+        if self.frames_max and self.frames_max != self.frames:
+            return f"Dur:{self.frames}-{self.frames_max}F"
+        return f"Dur:{self.frames}F"
+
+
+# char id -> (source file in src/, function that calls Timer_Gauge_Set, the moves/assists it times)
+TIMER_GAUGE_SOURCES: Dict[int, List[Tuple[str, str, Tuple[str, ...]]]] = {
+    0x05: [("shl05_00.c", "shl05_00_init", ("pl05_sp_ouroboros",))],  # Ouroboros' installed legion
+    0x07: [("s_pl07.c", "charge_wait", ("pl07_sp_charge",))],  # Berserker Charge
+    0x39: [("s_pl39.c", "charge_wait", ("pl39_sp_charge",))],  # Berserker Charge
+    0x12: [("shl12_00.c", "field_grow", ("pl12_sp_field",))],  # Plasma Field
+    0x14: [("s_pl14.c", "enou_grow_end", ("pl14_sp_enou", "pl14_sp_enou_auto"))],  # the giant monkey
+    0x1C: [
+        ("s_pl1c.c", "drill_charge", ("pl1c_sp_drill",)),
+        ("s_pl1c.c", "beat_charge", ("pl1c_sp_beat",)),
+    ],
+    0x1D: [
+        ("s_pl1d.c", "drill_charge", ("pl1d_sp_drill",)),
+        ("s_pl1d.c", "beat_charge", ("pl1d_sp_beat",)),
+    ],
+    0x31: [
+        ("s_pl31.c", "sp_power", ("pl31_sp_power",)),
+        ("s_pl31.c", "sp_speed", ("pl31_sp_speed",)),
+        ("s_pl31.c", "metamor_maxspeed_move", ("pl31_sp_metamor", "pl31_sp_hmetamor")),
+    ],
+    0x32: [("s_pl32.c", "sp_armor_move", ("pl32_sp_armor",))],  # Super Armor
+    0x3A: [("s_pl3a.c", "king_start", ("pl3a_sp_king", "pl3a_sp_rking"))],
+    0x2D: [("s_pl2d.c", "chaos_move", ("pl2d_sp_chaos",))],  # Chaos Dimension
+    0x13: [("shl13_00.c", "ef_power_move", ("pl13_sp_power",))],  # Ruby Heart's power-up assist
+    0x15: [("shl15_00.c", "shl15_00_bite", ("pl15_sp_bite",))],  # Amingo's bite assist
+    0x0A: [("s_pl0a.c", "power_set", ("pl0a_sp_drain",))],  # Rogue's stolen powers
+    0x2F: [("s_pl2f.c", "elem_k_set", ("pl2f_sp_elem_k",))],  # Silver Samurai's element
+}
+
+_TIMER_CALL_RE = re.compile(r"Timer_Gauge_Set\s*\(\s*[^,]+,\s*([^,]+),")
+_TIMER_FIELD_RE = re.compile(r"(\w+)\s*\]?\s*$")
+
+
+def _timer_number(text: str) -> int:
+    return int(text, 16) if text.lower().startswith("0x") else int(text)
+
+
+def _function_span(src: str, name: str) -> Optional[Tuple[int, int]]:
+    m = re.search(r"^(?:static\s+)?(?:void|int|Sint\d+)\s+%s\s*\([^)]*\)\s*\{" % re.escape(name), src, re.M)
+    if not m:
+        return None
+    depth, i = 1, m.end()
+    while depth and i < len(src):
+        depth += {"{": 1, "}": -1}.get(src[i], 0)
+        i += 1
+    return m.end(), i
+
+
+def extract_timer_durations(repo_root: Path, char_id: int) -> Dict[str, TimerDuration]:
+    """{move macro: TimerDuration} for the timed buffs and installs a character's moves start.
+
+    For each listed routine, the first `Timer_Gauge_Set( pl, &<timer>, bar )` names the timer; its length is the
+    last non-zero number assigned to that timer before the call (`x = 240`, `atck_plus_set( p, 300, .. )`,
+    `def_plus_set( p, 360, .. )`). A call through a pointer (Rogue's `tm`) takes the range of the `TM_POWER_n`
+    values the routine assigns."""
+    out: Dict[str, TimerDuration] = {}
+    for fname, func, macros in TIMER_GAUGE_SOURCES.get(char_id, []):
+        path = repo_root / "src" / fname
+        if not path.exists():
+            continue
+        src = path.read_text(encoding="latin-1")
+        span = _function_span(src, func)
+        if span is None:
+            continue
+        body = src[span[0] : span[1]]
+        call = _TIMER_CALL_RE.search(body)
+        if not call:
+            continue
+        fm = _TIMER_FIELD_RE.search(call.group(1).strip())
+        if not fm:
+            continue
+        field_name = fm.group(1)
+        before = body[: call.start()]
+        lo = hi = None
+        if field_name == "tm":
+            vals = [_timer_number(v) for v in re.findall(r"TM_POWER_\d+\s*\]\s*=\s*(0x[0-9a-fA-F]+|\d+)\s*;", body)]
+            vals = [v for v in vals if v]
+            if vals:
+                lo, hi = min(vals), max(vals)
+        else:
+            cands: List[Tuple[int, int]] = []
+            for m in re.finditer(r"\b%s\s*\]?\s*=\s*(0x[0-9a-fA-F]+|\d+)\s*;" % re.escape(field_name), before):
+                cands.append((m.start(), _timer_number(m.group(1))))
+            for m in re.finditer(r"\b(?:atck_plus_set|def_plus_set)\s*\(\s*[^,]+,\s*(\d+)\s*,", before):
+                cands.append((m.start(), int(m.group(1))))
+            cands = [c for c in cands if c[1]]
+            if cands:
+                lo = max(cands)[1]
+        if lo is None:
+            continue
+        line = src.count("\n", 0, span[0] + call.start()) + 1
+        for macro in macros:
+            out[macro] = TimerDuration(func, fname, line, field_name, lo, hi)
     return out
 
 

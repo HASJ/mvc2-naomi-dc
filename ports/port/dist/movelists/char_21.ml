@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	21	Charlie	auto
-ASSIST	alpha	Sonic Boom	
-ASSIST	beta	Somersault Shell	
-ASSIST	gamma	Sonic Boom	
+ASSIST	alpha	Sonic Boom (H)	Projectile	Sonic Break	Pos:+80,Dmg:12,Mid,Projectile
+ASSIST	beta	Somersault Shell (H)	Anti-air	Somersault Justice	Pos:-48,Dmg:10,Mid,Launch
+ASSIST	gamma	Sonic Boom (H)	Balance	Sonic Break	Pos:+80,Dmg:12,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	5	3	4	+4	+4	C	
 MOVE	NORM	Stand MP	5MP	6	10	9	-1	-5	C	
 MOVE	NORM	Stand HP	5HP	8	11	9	+4	-2	C	

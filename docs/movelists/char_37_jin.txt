@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Saotome Typhoon
-  Beta   Saotome Dynamite
-  Gamma  Standing MP
+  Slot  | Assist               | Type      | THC Hyper       | Details
+  ------+----------------------+-----------+-----------------+----------------------------------------
+  Alpha | Saotome Typhoon (L)  | Expansion | Saotome Cyclone | Pos:-48, Dmg:6, Mid, KD
+  Beta  | Saotome Dynamite (H) | Anti-air  | Blodia Punch    | Pos:-48, Dmg:6, Mid, Launch, Projectile
+  Gamma | Standing MP (H)      | Launcher  | Blodia Punch    | Pos:-48, Dmg:9, Mid, Launch, Launcher
 
 Normals
 -------

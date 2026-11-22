@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	2e	War Machine	auto
-ASSIST	alpha	Shoulder Cannon	
-ASSIST	beta	Repulsor Blast	
-ASSIST	gamma	Smart Bomb	
+ASSIST	alpha	Shoulder Cannon (L)	Projectile	Proton Cannon	Pos:+96,Dmg:4,Mid,Projectile
+ASSIST	beta	Repulsor Blast (L)	Anti-air	War Destroyer	Pos:-48,Dmg:12,Mid,KD
+ASSIST	gamma	Smart Bomb (L)	Variety	War Destroyer	Pos:-16,Dmg:9,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	3	3	7	+2	+1	M	
 MOVE	NORM	Stand MP	5MP	9	7	11	+1	-4	M	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	

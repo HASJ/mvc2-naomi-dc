@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Earthquake Punch
-  Beta   Juggernaut Punch
-  Gamma  Juggernaut Body Press
+  Slot  | Assist                    | Type    | THC Hyper            | Details
+  ------+---------------------------+---------+----------------------+------------------------------
+  Alpha | Earthquake Punch (L)      | Ground  | Juggernaut Headcrush | Pos:-32, Dmg:8, Mid
+  Beta  | Juggernaut Punch (H)      | Dash    | Juggernaut Headcrush | Pos:+384, Dmg:28, Mid, KD
+  Gamma | Juggernaut Body Press (H) | Variety | Juggernaut Headcrush | Pos:-48, Dmg:22, Overhead, KD
 
 Normals
 -------

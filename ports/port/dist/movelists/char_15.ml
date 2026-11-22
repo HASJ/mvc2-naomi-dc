@@ -1,7 +1,8 @@
 MVC2ML 1
 CHAR	15	Amingo	auto
-ASSIST	beta	Bite	
-ASSIST	gamma	Kaze no Sakebi	
+ASSIST	alpha	Bite (H)	Heal	Taiyou no Megumi	Pos:+160,Dmg:10,Mid,Projectile,Dur:360F
+ASSIST	beta	Bite (H)	Enhance	Taiyou no Megumi	Pos:+160,Dmg:10,Mid,Projectile,Dur:360F
+ASSIST	gamma	Kaze no Sakebi (H)	Balance	Taiyou no Megumi	Pos:+128,Dmg:3,Mid
 MOVE	NORM	Stand LP	5LP	4	2	12	-3	-3	C	
 MOVE	NORM	Stand MP	5MP	7	3	16	-1	-5	C	
 MOVE	NORM	Stand HP	5HP	8	21(12)	19	+2	-4	C	

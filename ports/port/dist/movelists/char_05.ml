@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	05	Strider Hiryu	auto
-ASSIST	alpha	Ame no Murakumo	
-ASSIST	beta	Vajra	
-ASSIST	gamma	Formation A	
+ASSIST	alpha	Ame no Murakumo (H)	Ground	Legion	Pos:+64,Dmg:14,Mid,KD
+ASSIST	beta	Vajra (H)	Variety	Legion	Pos:+80,Dmg:17,Mid,KD
+ASSIST	gamma	Formation A (H)	Projectile	Legion	Pos:+80,Dmg:16,Mid,Launch,Projectile
 MOVE	NORM	Stand LP	5LP	3	4	8	+0	-1	M	
 MOVE	NORM	Stand MP	5MP	3	6	16	+5	+0	M	
 MOVE	NORM	Stand HP	5HP	9	5	22	Launch	-2	M	
@@ -46,6 +46,6 @@ MOVE	SPEC	Excalibur (HK)	air 236+HK	17	24	38	Launch	-20	M
 MOVE	SPEC	Vajra	214+K	48	17	20	KD	-	M	
 MOVE	SPEC	Formation C	[4]6+K	4	3	9	Launch	-70	M	Projectile
 MOVE	SPEC	Formation B	[4]6+P	3	4	8	Launch	-18	M	Projectile
-MOVE	HYPER	Ouroboros	236+PP	29	1	23	-42	-35	M	Projectile
+MOVE	HYPER	Ouroboros	236+PP	29	1	23	-42	-35	M	Projectile,Dur:240F
 MOVE	HYPER	Legion	236+KK	24	1	139	KD	-34	M	Projectile
 MOVE	HYPER	Ragnarok	623+PP	33	1	215	KD	-7	M	

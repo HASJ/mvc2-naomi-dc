@@ -164,5 +164,7 @@ void training_dummy_draw_hud(uint32_t* argb, int w, int h);
 
 /* --dummy-check CLI verification suite */
 int  training_dummy_run_check_cli(void);
+/* canonical boot into a training fight with exact 3v3 teams (shared by the --dummy-check and --movelist-check suites); 0 = ok */
+int  dummy_check_boot_teams(const int p1_team[3], const int p2_team[3]);
 
 #endif

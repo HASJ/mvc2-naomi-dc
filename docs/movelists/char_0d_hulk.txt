@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Gamma Slam
-  Beta   Gamma Charge
-  Gamma  Gamma Charge
+  Slot  | Assist           | Type     | THC Hyper   | Details
+  ------+------------------+----------+-------------+--------------------------------
+  Alpha | Gamma Slam (L)   | Ground   | Gamma Wave  | Pos:-48, Dmg:8, Mid, Projectile
+  Beta  | Gamma Charge (L) | Dash     | Gamma Crush | Pos:+16, Dmg:21, Mid, Launch
+  Gamma | Gamma Charge (L) | Anti-air | Gamma Quake | Pos:-48, Dmg:21, Mid, Launch
 
 Normals
 -------

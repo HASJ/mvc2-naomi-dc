@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Unibeam
-  Beta   Repulsor Blast
-  Gamma  Standing HK
+  Slot  | Assist             | Type       | THC Hyper     | Details
+  ------+--------------------+------------+---------------+---------------------------------------
+  Alpha | Unibeam (L)        | Projectile | Proton Cannon | Pos:+96, Dmg:4, Mid, Projectile
+  Beta  | Repulsor Blast (H) | Anti-air   | Proton Cannon | Pos:-48, Dmg:12, Mid, KD
+  Gamma | Standing HK (H)    | Launcher   | Proton Cannon | Pos:-48, Dmg:12, Mid, Launch, Launcher
 
 Normals
 -------

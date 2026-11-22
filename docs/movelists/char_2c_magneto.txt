@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  EM Disruptor
-  Beta   Hyper Grav
-  Gamma  Crouching HP
+  Slot  | Assist           | Type       | THC Hyper          | Details
+  ------+------------------+------------+--------------------+--------------------------------
+  Alpha | EM Disruptor (H) | Projectile | Magnetic Shockwave | Pos:+96, Dmg:18, Mid, Launch
+  Beta  | Hyper Grav (H)   | Capture    | Magnetic Tempest   | Pos:-16, Dmg:4, Mid, Projectile
+  Gamma | Crouching HP (H) | Launcher   | Magnetic Tempest   | Pos:-48, Dmg:15, Mid, Launch
 
 Normals
 -------

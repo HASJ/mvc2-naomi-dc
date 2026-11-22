@@ -1,5 +1,8 @@
 MVC2ML 1
 CHAR	2f	Silver Samurai	auto
+ASSIST	alpha	Hyakuretsutou (H)	Ground	Hyper Hyakuretsutou	Pos:-48,Dmg:4,Mid,Launch,Projectile
+ASSIST	beta	Shuriken (H)	Projectile	Cho-Shuriken	Pos:+80,Dmg:16,Mid,AirFin,Projectile
+ASSIST	gamma	Crouching HP (H)	Launcher	Raimeiken / Hyougaken / Homuraken	Pos:-48,Dmg:13,Mid,Launch,Launcher
 MOVE	NORM	Stand LP	5LP	5	3	20	-12	-12	C	
 MOVE	NORM	Stand MP	5MP	8	12(4)	34	-18	-22	C	
 MOVE	NORM	Stand HP	5HP	11	2	45	-23	-29	C	
@@ -24,7 +27,7 @@ MOVE	SPEC	Running Hyakuretsutou	6,6+P	1	44(24)	4	Launch	+10	C
 MOVE	HYPER	Raimeiken	236+KK	1	-	51	Launch	-34	C	Projectile
 MOVE	HYPER	Bushin	214+KK	-	-	22	-	-	C	
 MOVE	HYPER	Cho-Shuriken	236+PP	15	-	35	Launch	-18	C	AirFin,Projectile
-MOVE	HYPER	Toki-Hyo	214+KK	-	-	52	-	-	C	
+MOVE	HYPER	Toki-Hyo	214+KK	-	-	52	-	-	C	Dur:1152F
 NOTE	Jump HK: start-up or recovery depends on a held button or a code timer
 NOTE	Shuriken: recovery continues in a later state, so it is not listed
 NOTE	Hyakuretsutou: recovery continues in a later state, so it is not listed

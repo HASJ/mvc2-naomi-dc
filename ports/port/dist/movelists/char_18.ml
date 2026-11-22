@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	18	Abyss (Form 1)	auto
-ASSIST	alpha	Dark Fist	
-ASSIST	beta	Dark Fist	
-ASSIST	gamma	Dark Fist	
+ASSIST	alpha	Dark Fist (H)	Projectile	Dark Fist	Pos:+16,Dmg:8,Mid,KD
+ASSIST	beta	Dark Fist (H)	Expansion	Dark Fist	Pos:+16,Dmg:8,Mid,KD
+ASSIST	gamma	Dark Fist (H)	Ground	Dark Fist	Pos:+16,Dmg:8,Mid,KD
 MOVE	NORM	Stand LP	5LP	-	-	-	-	-	-	
 MOVE	NORM	Stand MP	5MP	-	-	-	-	-	-	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	

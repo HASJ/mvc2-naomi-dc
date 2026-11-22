@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	0c	Spider-Man	auto
-ASSIST	alpha	Web Ball	
-ASSIST	beta	Web Swing	
-ASSIST	gamma	Spider Sting	
+ASSIST	alpha	Web Ball (H)	Capture	Crawler Assault	Pos:+80,Dmg:14,Mid,Projectile
+ASSIST	beta	Web Swing (H)	Expansion	Crawler Assault	Pos:+16,Dmg:22,Mid,KD
+ASSIST	gamma	Spider Sting (H)	Anti-air	Crawler Assault	Pos:-48,Dmg:16,Mid,KD
 MOVE	NORM	Stand LP	5LP	3	2	11	-2	-2	C	
 MOVE	NORM	Stand MP	5MP	5	3	30	Launch	-19	C	Launcher
 MOVE	NORM	Stand HP	5HP	9	4	33	Launch	-19	C	

@@ -1234,8 +1234,8 @@ JOB	sp_frei:LP	SPEC	63214+LP	auto	close
 JOB	sp_frei:HP	SPEC	63214+HP	auto	close
 JOB	sp_brast:LK	SPEC	63214+LK	auto	close
 JOB	sp_brast:HK	SPEC	63214+HK	auto	close
-JOB	sp_teleport:LP	SPEC	623+PP	none	mid,non_attack
-JOB	sp_teleport:HP	SPEC	623+PP	none	mid,non_attack
+JOB	sp_teleport:L	SPEC	623+PP	none	mid,non_attack
+JOB	sp_teleport:H	SPEC	623+PP	none	mid,non_attack
 JOB	sp_float:*	SPEC	214+KK	none	mid,non_attack
 JOB	sp_inferno:*	HYPER	236+PPP	none	skip
 JOB	sp_strike:*	HYPER	236+KLK	none	mid,gauge:3,non_attack

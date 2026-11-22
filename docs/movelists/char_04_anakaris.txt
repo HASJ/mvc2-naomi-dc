@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Cobra Blow
-  Beta   Mummy Drop
-  Gamma  Coffin Dance
+  Slot  | Assist           | Type    | THC Hyper           | Details
+  ------+------------------+---------+---------------------+-----------------------------
+  Alpha | Cobra Blow (H)   | Ground  | Pharaoh Cobra Throw | Pos:+80, Dmg:18, Mid, Launch
+  Beta  | Mummy Drop (H)   | Throw   | Pharaoh Illusion    | Pos:+48
+  Gamma | Coffin Dance (H) | Variety | Coffin Fall         | Pos:-64, Dmg:20, Mid
 
 Normals
 -------

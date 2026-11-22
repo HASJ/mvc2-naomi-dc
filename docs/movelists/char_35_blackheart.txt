@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Dark Thunder
-  Beta   Inferno
-  Gamma  Launcher
+  Slot  | Assist           | Type     | THC Hyper         | Details
+  ------+------------------+----------+-------------------+---------------------------------
+  Alpha | Dark Thunder (L) | Ground   | Judgement Day     | Pos:+384, Dmg:6, Mid, Projectile
+  Beta  | Inferno (H)      | Anti-air | Armageddon        | Pos:+80, Dmg:6, Mid
+  Gamma | Launcher (H)     | Launcher | Heart of Darkness | Pos:-48, Dmg:15, Mid, Launch
 
 Normals
 -------

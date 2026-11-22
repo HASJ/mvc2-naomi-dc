@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	22	Sakura	auto
-ASSIST	alpha	Shououken	
-ASSIST	beta	Hadouken	
-ASSIST	gamma	Shunpukyaku	
+ASSIST	alpha	Shououken (H)	Dash	Haru Ichiban	Pos:+384
+ASSIST	beta	Hadouken (H)	Projectile	Shinkuu Hadouken	Pos:+80,Dmg:14,Mid,Launch,Projectile
+ASSIST	gamma	Shunpukyaku (H)	Expansion	Midare Zakura / Haru Ichiban / Shinkuu Hadouken	Pos:-16,Dmg:15,Mid,Launch
 MOVE	NORM	Stand LP	5LP	5	2	6	+3	+3	C	
 MOVE	NORM	Stand MP	5MP	7	1	16	+1	-3	C	
 MOVE	NORM	Stand HP	5HP	11	5	22	-3	-9	C	
@@ -21,23 +21,23 @@ MOVE	NORM	Jump HP	j.HP	11	5	18	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	10	-	-	C	Overhead
 MOVE	NORM	Jump MK	j.MK	4	8	5	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	12	20	-	-	C	Overhead,AirFin
-MOVE	SPEC	Shououken (LP)	236+LP	-	-	-	-	-	C	
-MOVE	SPEC	Shououken (HP)	236+HP	-	-	-	-	-	C	
+MOVE	SPEC	Shououken (LP)	236/623+LP	-	-	-	-	-	C	
+MOVE	SPEC	Shououken (HP)	236/623+HP	-	-	-	-	-	C	
 MOVE	SPEC	Shunpukyaku (LK)	214+LK	22	8	-	Launch	-	C	
 MOVE	SPEC	Shunpukyaku (HK)	214+HK	16	3	6	Launch	+9	C	
-MOVE	SPEC	Hadouken (LP)	214+LP	1	-	-	Launch	-	C	Projectile
-MOVE	SPEC	Hadouken (HP)	214+HP	1	-	-	Launch	-	C	Projectile
-MOVE	SPEC	Hadouken in the air (LP)	214+LP	1	-	21	Launch	-4	C	Projectile
-MOVE	SPEC	Hadouken in the air (HP)	214+HP	1	-	25	-15	-8	C	Projectile
+MOVE	SPEC	Hadouken (LP)	214/236+LP	1	-	-	Launch	-	C	Projectile
+MOVE	SPEC	Hadouken (HP)	214/236+HP	1	-	-	Launch	-	C	Projectile
+MOVE	SPEC	Hadouken in the air (LP)	214/236+LP	1	-	21	Launch	-4	C	Projectile
+MOVE	SPEC	Hadouken in the air (HP)	214/236+HP	1	-	25	-15	-8	C	Projectile
 MOVE	SPEC	Shunpukyaku in the air (LK)	214+LK	8	15(6)	3	+18	+12	C	
 MOVE	SPEC	Shunpukyaku in the air (HK)	214+HK	10	15(6)	3	+18	+12	C	
-MOVE	SPEC	Shououken in the air (LP)	236+LP	-	-	-	-	-	C	
-MOVE	SPEC	Shououken in the air (HP)	236+HP	-	-	-	-	-	C	
+MOVE	SPEC	Shououken in the air (LP)	236/623+LP	-	-	-	-	-	C	
+MOVE	SPEC	Shououken in the air (HP)	236/623+HP	-	-	-	-	-	C	
 MOVE	SPEC	Ashura Senkuu forward (LP)	623+LP	-	-	46	-	-	C	
 MOVE	SPEC	Ashura Senkuu forward (HP)	623+HP	-	-	46	-	-	C	
 MOVE	SPEC	Ashura Senkuu forward (LK)	623+LK	-	-	46	-	-	C	
 MOVE	SPEC	Ashura Senkuu forward (HK)	623+HK	-	-	46	-	-	C	
-MOVE	HYPER	Midare Zakura	236+PP	27	24	-	DM6	-	C	
+MOVE	HYPER	Midare Zakura	236+PP/KK	27	24	-	DM6	-	C	
 MOVE	HYPER	Shinkuu Hadouken	214+PP	-	-	-	-	-	-	
 MOVE	HYPER	Shinkuu Hadouken, dark form	236+PP	1	-	53	KD	-36	C	Projectile
 MOVE	HYPER	Haru Ichiban	214+KK	17	6(4)	-	Launch	-	C	

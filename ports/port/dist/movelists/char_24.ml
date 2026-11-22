@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	24	Cammy	auto
-ASSIST	alpha	Cannon Spike	
-ASSIST	beta	Spiral Arrow	
-ASSIST	gamma	Axle Spin Knuckle	
+ASSIST	alpha	Cannon Spike (H)	Anti-air	Spin Drive Smasher	Pos:-48,Dmg:20,Mid,Launch
+ASSIST	beta	Spiral Arrow (H)	Dash	Spin Drive Smasher	Pos:+384,Dmg:16,Mid,KD
+ASSIST	gamma	Axle Spin Knuckle (H)	Expansion	Killer Bee Assault	Pos:+48,Dmg:8,Mid
 MOVE	NORM	Stand LP	5LP	3	3	4	+4	+4	C	
 MOVE	NORM	Stand MP	5MP	5	4	13	+1	-3	C	
 MOVE	NORM	Stand HP	5HP	6	3	15	+6	+0	C	

@@ -33,6 +33,7 @@
 #include "savestate.h"
 #include "training.h"
 #include "training_displays.h"
+#include "training_movelist.h"
 #include "training_dummy.h"
 #include "training_dummy_rec.h"
 #include "training_measure.h"
@@ -154,6 +155,10 @@ static void read_input(void) {
             input.player[0] |= JVS_SERVICE;
         }
         input.test = key_held(SDL_SCANCODE_F2);
+        if (training_movelist_is_open()) {
+            /* the movelist takes the arrow keys to scroll: they are not the fighter's while it is up */
+            input.player[0] &= ~(JVS_UP | JVS_DOWN | JVS_LEFT | JVS_RIGHT);
+        }
     }
     if (coin_req) {
         input.coin = 1;
@@ -278,13 +283,14 @@ static void draw_hud_layers(uint32_t* buf) {
     trplay_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
     vs_names_draw(buf, RD_WIDTH, RD_HEIGHT);
     training_displays_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
+    training_movelist_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
 }
 
 /* the HUDs are their own layer over the picture: a shot taken under one gets them drawn in */
 static void screenshot(void) {
     static uint32_t with_hud[RD_WIDTH * RD_HEIGHT];
     int want_hud = training_has_hud() || training_dummy_has_hud() || trplay_has_hud() ||
-                   vs_names_has_hud() || training_displays_has_hud();
+                   vs_names_has_hud() || training_displays_has_hud() || training_movelist_has_hud();
     if (shot_due() && want_hud) {
 #ifdef MVC2_SDL3
         if (gpu && getenv("MVC2_SHOTVIEW") != NULL) {
@@ -573,7 +579,7 @@ static void show(SDL_Texture* t) {
     {
         int net_hud = net_ui_has_hud() && !net_ui_is_open();
         int tr_hud = (training_has_hud() || training_dummy_has_hud() || trplay_has_hud() ||
-                      vs_names_has_hud() || training_displays_has_hud()) &&
+                      vs_names_has_hud() || training_displays_has_hud() || training_movelist_has_hud()) &&
                      !menu_active() && !net_ui_is_open();
         if (!menu_active() && !net_ui_is_open()) {
             training_displays_draw_boxes_sdl(renderer, gpu && view_aspect == RD_ASPECT_16_9);
@@ -636,6 +642,7 @@ void host_present(void) {
     rd_begin_frame();
     presented++;
     training_displays_tick();
+    training_movelist_tick();
     screenshot();
     if (!gpu) {
         SDL_UpdateTexture(screen, NULL, frame, RD_WIDTH * 4);
@@ -904,6 +911,7 @@ static int open_window(void) {
 #endif
     training_displays_set_persist(keep_settings);
     training_displays_init();
+    training_movelist_init();
     training_dummy_set_persist(keep_settings);
     training_dummy_init();
     return i;
@@ -1182,6 +1190,7 @@ int main(int argc, char** argv) {
                has_arg(argc, argv, "--savestate-check") || has_arg(argc, argv, "--patch-check") ||
                has_arg(argc, argv, "--training-check") || has_arg(argc, argv, "--dummy-check") ||
                has_arg(argc, argv, "--dummy-rec-check") || has_arg_prefix(argc, argv, "--measure-movelist") ||
+               has_arg(argc, argv, "--movelist-check") || has_arg(argc, argv, "--display-check") ||
                has_arg(argc, argv, "--input-check") ||
                has_arg(argc, argv, "--session-check") || has_arg(argc, argv, "--session-verify") ||
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
@@ -1335,6 +1344,12 @@ int main(int argc, char** argv) {
         shutdown_front();
         return test_rc;
     }
+    if (cli_has_flag("movelist-check")) {
+        int test_rc = training_movelist_run_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
     if (cli_has_flag("replay-store-check")) {
         int test_rc = replay_store_run_check_cli();
         uri_ipc_listen_stop();
@@ -1469,6 +1484,10 @@ int main(int argc, char** argv) {
                     vs_names_key(VS_NAMES_KEY_DEL);
                     continue;
                 }
+            }
+            if (!menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
+                training_movelist_key(key_scancode(&e), key_ctrl(&e), e.key.repeat)) {
+                continue;
             }
             if (!menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
                 training_displays_key(key_scancode(&e), key_ctrl(&e), e.key.repeat)) {

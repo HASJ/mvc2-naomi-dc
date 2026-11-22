@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Gou Hadouken
-  Beta   Gou Shouryuuken
-  Gamma  Tatsumaki Zankuukyaku
+  Slot  | Assist                    | Type       | THC Hyper             | Details
+  ------+---------------------------+------------+-----------------------+---------------------------------
+  Alpha | Gou Hadouken (H)          | Projectile | Messatsu Gou Hadou    | Pos:+80, Dmg:14, Mid, Projectile
+  Beta  | Gou Shouryuuken (H)       | Anti-air   | Messatsu Gou Shouryuu | Pos:-48, Dmg:16, Mid, Launch
+  Gamma | Tatsumaki Zankuukyaku (H) | Expansion  | Messatsu Gou Rasen    | Pos:+16, Dmg:5, Mid, KD
 
 Normals
 -------

@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	37	Jin	auto
-ASSIST	alpha	Saotome Typhoon	
-ASSIST	beta	Saotome Dynamite	
-ASSIST	gamma	Standing MP	
+ASSIST	alpha	Saotome Typhoon (L)	Expansion	Saotome Cyclone	Pos:-48,Dmg:6,Mid,KD
+ASSIST	beta	Saotome Dynamite (H)	Anti-air	Blodia Punch	Pos:-48,Dmg:6,Mid,Launch,Projectile
+ASSIST	gamma	Standing MP (H)	Launcher	Blodia Punch	Pos:-48,Dmg:9,Mid,Launch,Launcher
 MOVE	NORM	Stand LP	5LP	3	2	13	-4	-4	C	
 MOVE	NORM	Stand MP	5MP	11	2	34	Launch	-18	C	Launcher
 MOVE	NORM	Stand HP	5HP	13	14	29	Launch	-25	C	

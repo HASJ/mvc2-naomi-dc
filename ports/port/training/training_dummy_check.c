@@ -110,7 +110,7 @@ static int find_grid_pos(int char_id, int* out_r, int* out_c) {
 }
 
 /* Boot canonically into training select and choose exact 3v3 teams via real inputs. */
-static int boot_and_select_teams(const int p1_team[3], const int p2_team[3]) {
+int dummy_check_boot_teams(const int p1_team[3], const int p2_team[3]) {
     const HOST_PROGRAM* prog;
     const MVC2_TRAINING_API* api;
     MVC2_MATCH_INFO mi;
@@ -896,7 +896,7 @@ static int check_all_char_states(void) {
     static const int m2_p1[3] = { 0x2f, 0x01, 0x32 };
     static const int m2_p2[3] = { 0x31, 0x13, 0x34 };
 
-    if (boot_and_select_teams(m1_p1, m1_p2) != 0) {
+    if (dummy_check_boot_teams(m1_p1, m1_p2) != 0) {
         return 1;
     }
     api = training_api();
@@ -916,7 +916,7 @@ static int check_all_char_states(void) {
         return 1;
     }
 
-    if (boot_and_select_teams(m2_p1, m2_p2) != 0) {
+    if (dummy_check_boot_teams(m2_p1, m2_p2) != 0) {
         return 1;
     }
     api = training_api();

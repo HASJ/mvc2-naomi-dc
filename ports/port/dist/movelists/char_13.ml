@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	13	Ruby Heart	auto
-ASSIST	alpha	Sublimation	
-ASSIST	beta	Carry Throw	
-ASSIST	gamma	Power Up	
+ASSIST	alpha	Sublimation (L)	Anti-air	Pare-tonn're	Pos:-48,Dmg:4,Mid,Launch,Projectile
+ASSIST	beta	Carry Throw (L)	Capture	Mille Fantomes	Pos:-48,Dmg:10,Mid,Launch,Projectile
+ASSIST	gamma	Power Up (H)	Enhance	Flammeile	Pos:+144,Dmg:4,Mid,Launch,Projectile,Dur:300F
 MOVE	NORM	Stand LP	5LP	5	3	8	+0	+0	C	
 MOVE	NORM	Stand MP	5MP	8	2	18	-2	-6	C	
 MOVE	NORM	Stand HP	5HP	9	2	34	-12	-18	C	

@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Kinetic Card
-  Beta   Cajun Slash
-  Gamma  Crouching HP
+  Slot  | Assist           | Type       | THC Hyper   | Details
+  ------+------------------+------------+-------------+------------------------------------------------
+  Alpha | Kinetic Card (H) | Projectile | Royal Flush | Pos:+384, Dmg:15, Mid, DM15, AirFin, Projectile
+  Beta  | Cajun Slash (L)  | Expansion  | Royal Flush | Pos:-48, Dmg:18, Mid, KD
+  Gamma | Crouching HP (H) | Launcher   | Royal Flush | Pos:-48, Dmg:13, Mid, Launch, Launcher
 
 Normals
 -------

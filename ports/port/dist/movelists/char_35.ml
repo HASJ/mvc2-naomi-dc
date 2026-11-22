@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	35	Blackheart	auto
-ASSIST	alpha	Dark Thunder	
-ASSIST	beta	Inferno	
-ASSIST	gamma	Launcher	
+ASSIST	alpha	Dark Thunder (L)	Ground	Judgement Day	Pos:+384,Dmg:6,Mid,Projectile
+ASSIST	beta	Inferno (H)	Anti-air	Armageddon	Pos:+80,Dmg:6,Mid
+ASSIST	gamma	Launcher (H)	Launcher	Heart of Darkness	Pos:-48,Dmg:15,Mid,Launch
 MOVE	NORM	Stand LP	5LP	6	4	4	+3	+3	C	
 MOVE	NORM	Stand MP	5MP	13	6	28	Launch	-20	C	Launcher
 MOVE	NORM	Stand HP	5HP	17	2	38	Launch	-22	C	

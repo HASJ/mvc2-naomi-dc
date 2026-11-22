@@ -116,11 +116,20 @@ class Row:
 
 
 @dataclass
+class AssistRow:
+    slot: str  # alpha | beta | gamma
+    name: str  # the move the partner does, with its strength: "Shoryuken (H)"
+    kind: str  # the select screen's type: "Anti-air", "Projectile", ...
+    thc: str  # the hyper the partner does in a team hyper combo
+    props: List[str] = field(default_factory=list)  # Pos:+80, Dmg:.., hit level, reaction, bounces, Dur:..F
+
+
+@dataclass
 class CharPage:
     char_id: int
     name: str
     full: bool = False
-    assists: List[Tuple[str, str, str]] = field(default_factory=list)  # (slot, name, note)
+    assists: List[AssistRow] = field(default_factory=list)
     traits: List[str] = field(default_factory=list)
     rows: List[Row] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
@@ -295,6 +304,24 @@ def input_for(command: str, vkey: str, hyper: bool) -> Tuple[str, str]:
     return display, prefix + meas
 
 
+def combine_inputs(command: str, alts: Sequence[str]) -> str:
+    """One notation for a move that several same-shaped commands start: `623/421+PP/KK`."""
+    if not alts:
+        return command
+    pat = re.compile(r"^(air )?(\d+)\+([PK]{1,2})$")
+    parts = [pat.match(c) for c in [command, *alts]]
+    if not all(parts):
+        return command
+    dirs: List[str] = []
+    btns: List[str] = []
+    for m in parts:
+        if m.group(2) not in dirs:
+            dirs.append(m.group(2))
+        if m.group(3) not in btns:
+            btns.append(m.group(3))
+    return (parts[0].group(1) or "") + "/".join(dirs) + "+" + "/".join(btns)
+
+
 def setup_for(command: str, airborne: bool, hyper: bool, distance: str = "close") -> str:
     toks = [distance]
     if airborne:
@@ -428,9 +455,15 @@ def build_combo_rows(
 
 
 def build_moves(
-    data: fd.PlDatCharData, cat: mc.CharCatalog, ref_damage: Dict[int, int], bounce_rules: Sequence, over: dict
+    data: fd.PlDatCharData,
+    cat: mc.CharCatalog,
+    ref_damage: Dict[int, int],
+    bounce_rules: Sequence,
+    over: dict,
+    durations: Optional[Dict[int, fd.TimerDuration]] = None,
 ) -> List[Row]:
     rows: List[Row] = []
+    durations = durations or {}
     move_over = over.get("moves") or {}
     used_ids: Dict[str, int] = {}
     for m in cat.moves:
@@ -445,6 +478,8 @@ def build_moves(
 
         def one(vkey: str) -> Row:
             display, meas_in = input_for(m.command, vkey, hyper)
+            if m.alt_commands:
+                display = input_for(combine_inputs(m.command, m.alt_commands), vkey, hyper)[0]
             name = m.name if vkey == "*" else f"{m.name} ({vkey})"
             row = Row("HYPER" if hyper else "SPEC", clean(name), display)
             sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey)]
@@ -456,6 +491,10 @@ def build_moves(
                 row.guard = "none"
                 row.setup = setup_for(m.command, air, hyper, ov.get("distance", "mid")) + ",non_attack"
             row.timers = timers
+            dur = next((durations[t] for t in m.sp_types if t in durations), None)
+            label = f"Dur:{mo['duration']}F" if mo.get("duration") else dur.label if dur else ""
+            if label:
+                row.props = [p for p in row.props if not p.startswith("Dur:")] + [label]
             row.measured_note = ""
             row._sig = (tuple(sts), m.primary_hit(vkey))  # type: ignore[attr-defined]
             return row
@@ -490,6 +529,77 @@ def build_moves(
     return rows
 
 
+def _assist_version(m: mc.MoveEntry, level: Optional[int]) -> str:
+    """The version of a move the partner does: atck_level 0 is the light button, 1 the heavy one."""
+    keys = [v.key for v in m.versions]
+    if not keys:
+        return "*"
+    want = "L" if level == 0 else "H"
+    return next((k for k in keys if k.upper().startswith(want)), keys[0])
+
+
+def build_assists(
+    root: Path,
+    char_id: int,
+    data: fd.PlDatCharData,
+    cat: mc.CharCatalog,
+    defs,
+    durations: Dict[int, fd.TimerDuration],
+    bounce_rules: Sequence,
+    over: dict,
+) -> List[AssistRow]:
+    """One row per assist slot: the move, its type, the team hyper combo hyper and the move's combat properties."""
+    ov_assists = over.get("assists") or {}
+    rows: List[AssistRow] = []
+    for slot, a in fd.parse_assist_details(root, char_id).items():
+        ov = ov_assists.get(slot) or {}
+        name = ov.get("name") or a.name
+        if not ov.get("name") and a.strength:
+            name = f"{name} ({a.strength})"
+        props: List[str] = []
+        if a.offset is not None:
+            props.append(f"Pos:{a.offset:+d}")
+        sp = defs.values.get(a.macro)
+        move = next((m for m in cat.moves if sp in m.sp_types), None)
+        if move is not None:
+            vkey = _assist_version(move, a.level)
+            atck_no = move.primary_hit(vkey)
+            hit = data.hit(atck_no) if atck_no is not None else None
+            if hit is not None and hit.damage == 0:  # a projectile move: the damage is in the shot's own hit row
+                for h in move.hits_for(vkey):
+                    cand = data.hit(h.atck_no)
+                    if cand is not None and cand.damage > 0:
+                        atck_no, hit = h.atck_no, cand
+                        break
+            if hit is not None:
+                states = [(s.group, s.anim, s.effect) for s in move.states_for(vkey)]
+                timing = fd.compute_move_timing(data, states, has_hit=True)
+                guard = hit.atck_kind & 0x0F
+                props.append(f"Dmg:{hit.damage}")
+                props.append(
+                    "Overhead" if guard == fd.A_HI else "Low" if guard == fd.A_LO else "Unblockable" if guard == fd.A_GUARD_NG else "Mid"
+                )
+                tag = fd.reaction_tag(hit)
+                if tag:
+                    props.append(tag)
+                for p in fd.derive_properties(char_id, atck_no, hit, bounce_rules):
+                    if p not in props and p not in ("Overhead", "Low", "Unblockable", "Soft KD", "Hard KD"):
+                        props.append(SHORT_PROPS.get(p, p))
+                if timing.projectile:
+                    props.append("Projectile")
+        dur = durations.get(sp)
+        if ov.get("duration"):
+            props.append(f"Dur:{ov['duration']}F")
+        elif dur is not None:
+            props.append(dur.label)
+        if ov.get("notes"):
+            props.append(str(ov["notes"]))
+        rows.append(
+            AssistRow(slot, clean(name), clean(ov.get("type") or a.kind), clean(ov.get("thc") or a.thc), [clean(p).replace(",", ";") for p in props])
+        )
+    return rows
+
+
 def build_page(
     root: Path,
     char_id: int,
@@ -502,15 +612,11 @@ def build_page(
     over = mc.load_overrides(char_id)
     page = CharPage(char_id, char_name(char_id), full=bool(over.get("full_page")))
     page.traits = [clean(t) for t in over.get("traits", [])]
-    auto = fd.parse_assists(root, char_id)
-    ov_assists = over.get("assists") or {}
-    for slot in fd.ASSIST_NAMES:
-        a = ov_assists.get(slot) or {}
-        name = a.get("name") or (auto.get(slot) or ("", ""))[1]
-        if not name:
-            continue
-        note = a.get("type") or a.get("notes") or ""
-        page.assists.append((slot, clean(name), clean(note)))
+    defs = mc._parse_defs(root, char_id)
+    durations = {
+        defs.values[macro]: d for macro, d in fd.extract_timer_durations(root, char_id).items() if macro in defs.values
+    }
+    page.assists = build_assists(root, char_id, data, cat, defs, durations, bounce_rules, over)
     auto_cmds = fd.extract_command_normals(root, char_id)
     page.rows = (
         build_normals(data, ref_damage, bounce_rules, over)
@@ -519,7 +625,7 @@ def build_page(
             data, ref_damage, bounce_rules, fd.extract_target_combos(root, char_id, auto_cmds), over.get("combo_name") or "Target Combo"
         )
         + build_throw_rows(fd.extract_extra_throws(root, char_id))
-        + build_moves(data, cat, ref_damage, bounce_rules, over)
+        + build_moves(data, cat, ref_damage, bounce_rules, over, durations)
     )
     for r in page.rows:
         for n in r.notes:
@@ -544,8 +650,8 @@ def row_props(row: Row, short: bool = True) -> str:
 
 def render_ml(page: CharPage) -> str:
     out = [ML_MAGIC, f"CHAR\t{page.char_id:02x}\t{clean(page.name)}\t{'full' if page.full else 'auto'}"]
-    for slot, name, note in page.assists:
-        out.append(f"ASSIST\t{slot}\t{clean(name)}\t{clean(note)}")
+    for a in page.assists:
+        out.append(f"ASSIST\t{a.slot}\t{clean(a.name)}\t{clean(a.kind) or '-'}\t{clean(a.thc) or '-'}\t{clean(','.join(a.props)) or '-'}")
     for t in page.traits:
         out.append(f"TRAIT\t{clean(t)}")
     for r in page.rows:
@@ -567,9 +673,15 @@ def render_txt(page: CharPage) -> str:
     out += ["Unique traits", "-------------"]
     out += [f"  * {t}" for t in page.traits] or ["  (none listed)"]
     out += ["", "Assists", "-------"]
-    for slot, name, note in page.assists:
-        out.append(f"  {slot.capitalize():<6} {name}" + (f"  [{note}]" if note else ""))
-    if not page.assists:
+    if page.assists:
+        acols = ("Slot", "Assist", "Type", "THC Hyper", "Details")
+        atable = [acols] + [(a.slot.capitalize(), a.name, a.kind or "-", a.thc or "-", ", ".join(a.props) or "-") for a in page.assists]
+        aw = [max(len(str(line[i])) for line in atable) for i in range(len(acols))]
+        for k, line in enumerate(atable):
+            out.append("  " + " | ".join(str(v).ljust(w) for v, w in zip(line, aw)).rstrip())
+            if k == 0:
+                out.append("  " + "-+-".join("-" * w for w in aw))
+    else:
         out.append("  (none)")
     cols = ("Move", "Input", "St", "Act", "Rec", "Hit", "Blk", "Src", "Properties")
     for sec in SECTIONS:
@@ -821,7 +933,7 @@ def check_outputs(outs: Outputs, char_ids: Sequence[int]) -> List[str]:
         for n, line in enumerate(lines[1:], 2):
             f = line.split("\t")
             kind = f[0]
-            want = {"CHAR": 4, "ASSIST": 4, "TRAIT": 2, "MOVE": 11, "NOTE": 2}.get(kind)
+            want = {"CHAR": 4, "ASSIST": 6, "TRAIT": 2, "MOVE": 11, "NOTE": 2}.get(kind)
             if want is None or len(f) != want:
                 errors.append(f"{p.name}:{n}: bad {kind} line ({len(f)} fields)")
                 continue

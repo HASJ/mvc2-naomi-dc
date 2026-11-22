@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	23	Dan	auto
-ASSIST	alpha	Gadouken	
-ASSIST	beta	Kouryuuken	
-ASSIST	gamma	Premium Sign	
+ASSIST	alpha	Gadouken (H)	Projectile	Shinkuu Gadouken	Pos:-48,Dmg:12,Mid,Launch,Projectile
+ASSIST	beta	Kouryuuken (H)	Anti-air	Kouryuu Rekka	Pos:-48,Dmg:18,Mid,Launch
+ASSIST	gamma	Premium Sign (H)	Variety	Hisshou Buraiken	Pos:+80,Dmg:2,Mid
 MOVE	NORM	Stand LP	5LP	4	4	3	+4	+4	C	
 MOVE	NORM	Stand MP	5MP	5	6	12	+0	-4	C	
 MOVE	NORM	Stand HP	5HP	13	12	8	+4	-2	C	

@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	14	SonSon	auto
-ASSIST	alpha	Peach	
-ASSIST	beta	Shienbu	
-ASSIST	gamma	Seiten Rengeki	
+ASSIST	alpha	Peach (L)	Heal	En'Ou	Pos:+112,Dmg:3,Mid
+ASSIST	beta	Shienbu (H)	Projectile	En'Ou	Pos:+80,Dmg:4,Mid,Projectile
+ASSIST	gamma	Seiten Rengeki (H)	Anti-air	Tenchi Tsuukan	Pos:-48,Dmg:14,Mid,Launch
 MOVE	NORM	Stand LP	5LP	5	2	13	-4	-4	C	
 MOVE	NORM	Stand MP	5MP	7	12(4)	23	-14	-14	C	
 MOVE	NORM	Stand HP	5HP	10	2	42	-20	-26	C	
@@ -33,7 +33,7 @@ MOVE	SPEC	Kingin no Hisago	63214+P	17	24	-	Launch	-	C
 MOVE	SPEC	Wall Walk	214+K	55	2	-	Launch	-	C	Overhead
 MOVE	HYPER	Tenchi Tsuukan	236+PP	1	-	111	KD	-94	C	Projectile
 MOVE	HYPER	Pow	236+KK	1	-	233	KD	-216	C	Projectile
-MOVE	HYPER	En'Ou	214+PP	47	8	-	KD	-	C	
+MOVE	HYPER	En'Ou	214+PP	47	8	-	KD	-	C	Dur:240F
 NOTE	Kingin no Hisago: recovery continues in a later state, so it is not listed
 NOTE	En'Ou: recovery continues in a later state, so it is not listed
 NOTE	Wall Walk: recovery continues in a later state, so it is not listed

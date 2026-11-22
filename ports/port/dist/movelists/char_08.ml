@@ -1,7 +1,8 @@
 MVC2ML 1
 CHAR	08	Psylocke	auto
-ASSIST	alpha	Psy-Blade	
-ASSIST	gamma	Psy-Blast	
+ASSIST	alpha	Psy-Blade (H)	Anti-air	Psy-Maelstrom	Pos:-80,Dmg:7,Mid,KD
+ASSIST	beta	Psy-Blast (H)	Projectile	Kocho-Gakure	Pos:+80,Dmg:14,Mid
+ASSIST	gamma	Psy-Blast (H)	Balance	Psy-Thrust	Pos:+80,Dmg:14,Mid
 MOVE	NORM	Stand LP	5LP	4	3	12	-4	-4	C	
 MOVE	NORM	Stand MP	5MP	4	4	19	-5	-9	C	
 MOVE	NORM	Stand HP	5HP	6	8	15	Launch	-5	C	

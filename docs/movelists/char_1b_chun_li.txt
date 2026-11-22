@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Kikou Ken
-  Beta   Tenshoukyaku
-  Gamma  Sen'en Shuu
+  Slot  | Assist           | Type       | THC Hyper          | Details
+  ------+------------------+------------+--------------------+---------------------------------
+  Alpha | Kikou Ken (H)    | Projectile | Kikoushou          | Pos:+80, Dmg:12, Mid, Projectile
+  Beta  | Tenshoukyaku (H) | Anti-air   | Hazan Tenshoukyaku | Pos:-64, Dmg:5, Mid, Launch
+  Gamma | Sen'en Shuu (H)  | Expansion  | Senretsukyaku      | Pos:+48, Dmg:16, Overhead, KD
 
 Normals
 -------

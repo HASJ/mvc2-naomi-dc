@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Power Tackle
-  Beta   Power Tackle
-  Gamma  Standing HK
+  Slot  | Assist           | Type     | THC Hyper  | Details
+  ------+------------------+----------+------------+---------------------------------------
+  Alpha | Power Tackle (L) | Dash     | Super Dive | Pos:+384, Dmg:25, Mid, Launch
+  Beta  | Power Tackle (H) | Anti-air | Super Dive | Pos:-48, Dmg:25, Mid, Launch
+  Gamma | Standing HK (H)  | Launcher | Super Dive | Pos:-48, Dmg:16, Mid, Launch, Launcher
 
 Normals
 -------
@@ -54,7 +56,7 @@ Hypers
 ------
   Move        | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Super Armor | 214+PP | -  | -   | 14  | -   | -   | [C] |
+  Super Armor | 214+PP | -  | -   | 14  | -   | -   | [C] | Dur:600F
   Super Dive  | 236+PP | 9  | 4   | -   | HKD | -   | [C] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

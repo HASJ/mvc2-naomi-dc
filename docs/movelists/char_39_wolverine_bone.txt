@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Standing HP
-  Beta   Standing HK
-  Gamma  Sliding Claw
+  Slot  | Assist           | Type     | THC Hyper           | Details
+  ------+------------------+----------+---------------------+-----------------------------
+  Alpha | Standing HP (H)  | Ground   | Berserker Barrage X | Pos:-48, Dmg:20, Mid, Launch
+  Beta  | Standing HK (H)  | Launcher | Berserker Barrage X | Pos:-48, Dmg:20, Mid, Launch
+  Gamma | Sliding Claw (H) | Variety  | Berserker Barrage X | Pos:-48, Dmg:20, Low, KD
 
 Normals
 -------
@@ -52,7 +54,7 @@ Hypers
   Weapon X            | 623+PP | 41 | 12  | -   | -      | -   | [C] |
   Berserker Barrage X | 236+PP | 22 | 4   | 52  | -32    | -38 | [C] |
   Fatal Claw          | 623+KK | 2  | -   | 43  | KD     | -26 | [C] | Projectile
-  Berserker Charge    | 236+KK | 14 | 2   | 24  | Launch | -8  | [C] |
+  Berserker Charge    | 236+KK | 14 | 2   | 24  | Launch | -8  | [C] | Dur:480F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

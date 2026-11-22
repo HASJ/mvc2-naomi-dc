@@ -1,5 +1,8 @@
 MVC2ML 1
 CHAR	0a	Rogue	auto
+ASSIST	alpha	Rising Repeating Punches (H)	Anti-air	Team Hyper	Pos:-48
+ASSIST	beta	Repeating Punches (H)	Dash	Team Hyper	Pos:+384
+ASSIST	gamma	Power Drain (H)	Throw	Team Hyper	Pos:+48,Dur:600-900F
 MOVE	NORM	Stand LP	5LP	5	2	8	+1	+1	C	
 MOVE	NORM	Stand MP	5MP	7	3	17	-2	-6	C	
 MOVE	NORM	Stand HP	5HP	13	2	34	Launch	-18	C	
@@ -22,8 +25,8 @@ MOVE	SPEC	Repeating Punches (LP)	236+LP	-	-	79	-	-	C
 MOVE	SPEC	Repeating Punches (HP)	236+HP	-	-	94	-	-	C	
 MOVE	SPEC	Ken's power: a leap forward and down (LK)	236+LK	-	-	38	-	-	C	
 MOVE	SPEC	Ken's power: a leap forward and down (HK)	236+HK	-	-	56	-	-	C	
-MOVE	SPEC	Power Drain (LK)	214+LK	-	-	20	-	-	C	
-MOVE	SPEC	Power Drain (HK)	214+HK	-	-	20	-	-	C	
+MOVE	SPEC	Power Drain (LK)	214+LK	-	-	20	-	-	C	Dur:600-900F
+MOVE	SPEC	Power Drain (HK)	214+HK	-	-	20	-	-	C	Dur:600-900F
 MOVE	SPEC	Screw Piledriver, Zangief's power	360+P	-	-	38	-	-	C	
 MOVE	SPEC	Rising Repeating Punches (LP)	623+LP	-	-	51	-	-	C	
 MOVE	SPEC	Rising Repeating Punches (HP)	623+HP	-	-	60	-	-	C	

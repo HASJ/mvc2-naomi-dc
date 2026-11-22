@@ -7,7 +7,11 @@ Unique traits
 
 Assists
 -------
-  (none)
+  Slot  | Assist            | Type       | THC Hyper                         | Details
+  ------+-------------------+------------+-----------------------------------+-----------------------------------------
+  Alpha | Hyakuretsutou (H) | Ground     | Hyper Hyakuretsutou               | Pos:-48, Dmg:4, Mid, Launch, Projectile
+  Beta  | Shuriken (H)      | Projectile | Cho-Shuriken                      | Pos:+80, Dmg:16, Mid, AirFin, Projectile
+  Gamma | Crouching HP (H)  | Launcher   | Raimeiken / Hyougaken / Homuraken | Pos:-48, Dmg:13, Mid, Launch, Launcher
 
 Normals
 -------
@@ -47,7 +51,7 @@ Hypers
   Raimeiken    | 236+KK | 1  | -   | 51  | Launch | -34 | [C] | Projectile
   Bushin       | 214+KK | -  | -   | 22  | -      | -   | [C] |
   Cho-Shuriken | 236+PP | 15 | -   | 35  | Launch | -18 | [C] | Air Finisher,Projectile
-  Toki-Hyo     | 214+KK | -  | -   | 52  | -      | -   | [C] |
+  Toki-Hyo     | 214+KK | -  | -   | 52  | -      | -   | [C] | Dur:1152F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

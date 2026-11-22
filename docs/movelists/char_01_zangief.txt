@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Double Lariat
-  Beta   Flying Powerbomb
-  Gamma  Aerial Russian Slam
+  Slot  | Assist                  | Type      | THC Hyper  | Details
+  ------+-------------------------+-----------+------------+----------------------------
+  Alpha | Double Lariat (H)       | Ground    | Team Hyper | Pos:-48, Dmg:4, Mid, Launch
+  Beta  | Flying Powerbomb (L)    | Throw     | Team Hyper | Pos:+16, Dmg:8, Mid, KD
+  Gamma | Aerial Russian Slam (H) | Air Throw | Team Hyper | Pos:-48, Dmg:22, Mid, KD
 
 Normals
 -------

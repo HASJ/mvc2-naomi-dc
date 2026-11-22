@@ -1,5 +1,8 @@
 MVC2ML 1
 CHAR	3a	Servbot	auto
+ASSIST	alpha	Engo Kougeki (L)	Projectile	Lunch Rush	Pos:+384,Dmg:1,Mid,Wall,Projectile
+ASSIST	beta	Kobun Fire (H)	Anti-air	Rushing King Kobun	Pos:-16,Dmg:2,Mid,KD
+ASSIST	gamma	Kobun Fire (L)	Balance	Lunch Rush	Pos:-16,Dmg:2,Mid,KD
 MOVE	NORM	Stand LP	5LP	7	4	4	+3	+3	C	
 MOVE	NORM	Stand MP	5MP	7	4	4	+10	+6	C	
 MOVE	NORM	Stand HP	5HP	9	4	36	Launch	-22	C	Launcher
@@ -25,4 +28,4 @@ MOVE	SPEC	Paper Planes	236	1	-	62	-52	-45	C	Projectile
 MOVE	SPEC	Bull Mover (LK)	236+LK	-	-	50	-	-	C	
 MOVE	SPEC	Bull Mover (HK)	236+HK	-	-	50	-	-	C	
 MOVE	HYPER	Lunch Rush	236+PP	31	6	12	KD	+0	C	
-MOVE	HYPER	King Kobun	236+KK	52	15	1	Wall	+2	C	
+MOVE	HYPER	King Kobun	236+KK	52	15	1	Wall	+2	C	Dur:600F

@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	30	Omega Red	auto
-ASSIST	alpha	Carbonadium Coil	
-ASSIST	beta	Omega Strike	
-ASSIST	gamma	Burrowing Coil	
+ASSIST	alpha	Carbonadium Coil	Throw	Omega Destroyer	Pos:+384
+ASSIST	beta	Omega Strike (H)	Anti-air	Omega Destroyer	Pos:-48,Dmg:16,Mid,Launch
+ASSIST	gamma	Burrowing Coil (L)	Ground	Omega Destroyer	Pos:-16,Dmg:6,Mid,Projectile
 MOVE	NORM	Stand LP	5LP	4	3	11	-3	-3	C	
 MOVE	NORM	Stand MP	5MP	9	6	16	Launch	-8	C	Launcher
 MOVE	NORM	Stand HP	5HP	13	4	34	-14	-20	C	

@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	0f	Doctor Doom	auto
-ASSIST	alpha	Photon Shot	
-ASSIST	beta	Molecular Shield	
-ASSIST	gamma	Plasma Beam	
+ASSIST	alpha	Photon Shot (L)	Variety	Photon Array	Pos:-48,Dmg:6,Mid
+ASSIST	beta	Molecular Shield (L)	Anti-air	Sphere Flame	Pos:+16,Dmg:3,Mid,Launch
+ASSIST	gamma	Plasma Beam (L)	Projectile	Electric Cage	Pos:+96,Dmg:14,Mid,Launch,Projectile
 MOVE	NORM	Stand LP	5LP	5	4	8	-1	-1	C	
 MOVE	NORM	Stand MP	5MP	9	10	16	-8	-12	C	
 MOVE	NORM	Stand HP	5HP	13	4	24	Launch	-10	C	

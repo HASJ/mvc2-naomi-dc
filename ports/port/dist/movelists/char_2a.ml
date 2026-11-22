@@ -1,5 +1,8 @@
 MVC2ML 1
 CHAR	2a	Storm	auto
+ASSIST	alpha	Typhoon (H)	Projectile	Lightning Storm	Pos:+80,Dmg:5,Mid,AirFin,Projectile
+ASSIST	beta	Lightning Attack (L)	Expansion	Lightning Storm	Pos:+384
+ASSIST	gamma	Double Typhoon (H)	Variety	Hail Storm	Pos:+80,Dmg:5,Mid,Launch,Projectile
 MOVE	NORM	Stand LP	5LP	4	2	6	+3	+3	C	
 MOVE	NORM	Stand MP	5MP	7	4	14	+0	-4	C	
 MOVE	NORM	Stand HP	5HP	11	12	10	Launch	-4	C	

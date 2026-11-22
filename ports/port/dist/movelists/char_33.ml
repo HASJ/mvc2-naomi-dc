@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	33	Iron Man	auto
-ASSIST	alpha	Unibeam	
-ASSIST	beta	Repulsor Blast	
-ASSIST	gamma	Standing HK	
+ASSIST	alpha	Unibeam (L)	Projectile	Proton Cannon	Pos:+96,Dmg:4,Mid,Projectile
+ASSIST	beta	Repulsor Blast (H)	Anti-air	Proton Cannon	Pos:-48,Dmg:12,Mid,KD
+ASSIST	gamma	Standing HK (H)	Launcher	Proton Cannon	Pos:-48,Dmg:12,Mid,Launch,Launcher
 MOVE	NORM	Stand LP	5LP	4	4	6	+1	+1	C	
 MOVE	NORM	Stand MP	5MP	7	4	9	+5	+1	C	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	

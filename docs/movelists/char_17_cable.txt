@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Viper Beam
-  Beta   Psimitar
-  Gamma  Electrap
+  Slot  | Assist         | Type       | THC Hyper        | Details
+  ------+----------------+------------+------------------+---------------------------------
+  Alpha | Viper Beam (L) | Projectile | Hyper Viper Beam | Pos:+96, Dmg:4, Mid, Projectile
+  Beta  | Psimitar (H)   | Anti-air   | Hyper Viper Beam | Pos:-48, Dmg:8, Mid, Launch
+  Gamma | Electrap (L)   | Variety    | Hyper Viper Beam | Pos:+96, Dmg:12, Mid, Projectile
 
 Normals
 -------

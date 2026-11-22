@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Shield Slash
-  Beta   Stars & Stripes
-  Gamma  Charging Star
+  Slot  | Assist              | Type       | THC Hyper             | Details
+  ------+---------------------+------------+-----------------------+-----------------------------
+  Alpha | Shield Slash (L)    | Projectile | Hyper Charging Star   | Pos:+384, Dmg:8, Mid
+  Beta  | Stars & Stripes (H) | Anti-air   | Hyper Stars & Stripes | Pos:-48, Dmg:18, Mid, Launch
+  Gamma | Charging Star (H)   | Dash       | Hyper Charging Star   | Pos:+384, Dmg:7, Mid, Launch
 
 Normals
 -------

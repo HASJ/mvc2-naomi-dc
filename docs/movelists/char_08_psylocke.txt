@@ -7,8 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Psy-Blade
-  Gamma  Psy-Blast
+  Slot  | Assist        | Type       | THC Hyper     | Details
+  ------+---------------+------------+---------------+------------------------
+  Alpha | Psy-Blade (H) | Anti-air   | Psy-Maelstrom | Pos:-80, Dmg:7, Mid, KD
+  Beta  | Psy-Blast (H) | Projectile | Kocho-Gakure  | Pos:+80, Dmg:14, Mid
+  Gamma | Psy-Blast (H) | Balance    | Psy-Thrust    | Pos:+80, Dmg:14, Mid
 
 Normals
 -------

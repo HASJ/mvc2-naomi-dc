@@ -109,6 +109,7 @@ class MoveEntry:
     hits: List[HitInfo] = field(default_factory=list)
     timers: List[CodeTimer] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
+    alt_commands: List[str] = field(default_factory=list)  # other inputs of the same shape that start the move
 
     def version(self, key: str) -> Optional[Version]:
         return next((v for v in self.versions if v.key == key), None)
@@ -444,16 +445,40 @@ def parse_command_infos(stripped: str, defs: _Defs, funcs: Optional[Dict[str, CF
     return out
 
 
+_TWIN_RE = re.compile(r"^(air )?(\d+)\+([PK]{1,2})$")
+
+
 def _parse_commands(
-    stripped: str, defs: _Defs, funcs: Optional[Dict[str, CFunc]] = None
+    stripped: str,
+    defs: _Defs,
+    funcs: Optional[Dict[str, CFunc]] = None,
+    alts: Optional[Dict[int, List[str]]] = None,
 ) -> Dict[int, Tuple[str, Set[int], bool, bool]]:
-    """sp_type -> (notation, valid atck_pk values, is_hyper, is_air)."""
+    """sp_type -> (notation, valid atck_pk values, is_hyper, is_air).
+
+    Several `com_*` arrays can set the same `pl_sp_type` (Dhalsim's four teleports: 623/421 with punches or
+    kicks). The first one is the move's command. A later one of the same shape (stick digits plus a button
+    group, same air/hyper kind) is recorded in `alts` and widens the valid buttons; any other one is dropped.
+    """
     out: Dict[int, Tuple[str, Set[int], bool, bool]] = {}
     for c in parse_command_infos(stripped, defs, funcs):
         if c.sp_type is None:
             continue
         notation = f"air {c.notation}" if c.is_air and c.notation else c.notation
-        out.setdefault(c.sp_type, (notation, c.pks, c.is_hyper, c.is_air))
+        first = out.get(c.sp_type)
+        if first is None:
+            out[c.sp_type] = (notation, set(c.pks), c.is_hyper, c.is_air)
+        elif (
+            alts is not None
+            and _TWIN_RE.match(first[0])
+            and _TWIN_RE.match(notation)
+            and first[2] == c.is_hyper
+            and first[3] == c.is_air
+            and notation != first[0]
+            and notation not in alts.setdefault(c.sp_type, [])
+        ):
+            alts[c.sp_type].append(notation)
+            out[c.sp_type] = (first[0], first[1] | set(c.pks), first[2], first[3])
     return out
 
 
@@ -858,7 +883,8 @@ def build_catalog(
     if src is not None:
         raw = (root / "src" / f"s_pl{char_id:02x}.c").read_text(encoding="utf-8", errors="replace")
         rows, cmts = _parse_sp_table(raw, src.stripped)
-        commands = _parse_commands(src.stripped, defs, src.funcs)
+        alt_cmds: Dict[int, List[str]] = {}
+        commands = _parse_commands(src.stripped, defs, src.funcs, alt_cmds)
         if rows:
             groups: Dict[str, List[int]] = {}
             order: List[str] = []
@@ -875,6 +901,7 @@ def build_catalog(
                         if t < len(extra_row) and extra_row[t] != fname and extra_row[t] not in roots:
                             roots.append(extra_row[t])
                 cmd = next((commands[t] for t in sp_types if t in commands), ("", {0, 1}, False, False))
+                alt_list = [a for t in sp_types for a in alt_cmds.get(t, [])]
                 try:
                     move = _derive_move(fname, roots, src, defs, sp_types, cmd)
                 except Exception as exc:  # best effort: never let one odd routine break the editor
@@ -886,6 +913,7 @@ def build_catalog(
                     "Hyper" if any("(hyper)" in (defs.sp_by_value.get(t, ("", ""))[1]).lower() for t in sp_types) else "Special"
                 )
                 _name_move(move, defs, cmts, rows[0])
+                move.alt_commands = alt_list
                 _label_states(move)
                 _label_hits(move, defs.at_by_value)
                 cat.moves.append(move)

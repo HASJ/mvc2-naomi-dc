@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Peach
-  Beta   Shienbu
-  Gamma  Seiten Rengeki
+  Slot  | Assist             | Type       | THC Hyper      | Details
+  ------+--------------------+------------+----------------+--------------------------------
+  Alpha | Peach (L)          | Heal       | En'Ou          | Pos:+112, Dmg:3, Mid
+  Beta  | Shienbu (H)        | Projectile | En'Ou          | Pos:+80, Dmg:4, Mid, Projectile
+  Gamma | Seiten Rengeki (H) | Anti-air   | Tenchi Tsuukan | Pos:-48, Dmg:14, Mid, Launch
 
 Normals
 -------
@@ -60,7 +62,7 @@ Hypers
   ---------------+--------+----+-----+-----+-----+------+-----+-----------
   Tenchi Tsuukan | 236+PP | 1  | -   | 111 | KD  | -94  | [C] | Projectile
   Pow            | 236+KK | 1  | -   | 233 | KD  | -216 | [C] | Projectile
-  En'Ou          | 214+PP | 47 | 8   | -   | KD  | -    | [C] |
+  En'Ou          | 214+PP | 47 | 8   | -   | KD  | -    | [C] | Dur:240F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

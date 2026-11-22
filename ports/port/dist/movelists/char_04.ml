@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	04	Anakaris	auto
-ASSIST	alpha	Cobra Blow	
-ASSIST	beta	Mummy Drop	
-ASSIST	gamma	Coffin Dance	
+ASSIST	alpha	Cobra Blow (H)	Ground	Pharaoh Cobra Throw	Pos:+80,Dmg:18,Mid,Launch
+ASSIST	beta	Mummy Drop (H)	Throw	Pharaoh Illusion	Pos:+48
+ASSIST	gamma	Coffin Dance (H)	Variety	Coffin Fall	Pos:-64,Dmg:20,Mid
 MOVE	NORM	Stand LP	5LP	5	3	14	-6	-6	C	
 MOVE	NORM	Stand MP	5MP	6	5	16	-3	-7	C	
 MOVE	NORM	Stand HP	5HP	10	3	23	-2	-8	C	

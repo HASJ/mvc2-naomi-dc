@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Berserker Barrage
-  Beta   Tornado Claw
-  Gamma  Drill Claw
+  Slot  | Assist                | Type      | THC Hyper           | Details
+  ------+-----------------------+-----------+---------------------+-----------------------------
+  Alpha | Berserker Barrage (H) | Expansion | Berserker Barrage X | Pos:+16, Dmg:6, Mid, Launch
+  Beta  | Tornado Claw (H)      | Anti-air  | Fatal Claw          | Pos:-48, Dmg:16, Mid, Launch
+  Gamma | Drill Claw (H)        | Dash      | Fatal Claw          | Pos:-48
 
 Normals
 -------
@@ -52,7 +54,7 @@ Hypers
   Weapon X            | 623+PP | 41 | 12  | -   | -      | -   | [C] |
   Berserker Barrage X | 236+PP | 22 | 4   | 52  | -32    | -38 | [C] |
   Fatal Claw          | 623+KK | 2  | -   | 46  | KD     | -29 | [C] | Projectile
-  Berserker Charge    | 236+KK | 14 | 2   | 24  | Launch | -8  | [C] |
+  Berserker Charge    | 236+KK | 14 | 2   | 24  | Launch | -8  | [C] | Dur:480F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

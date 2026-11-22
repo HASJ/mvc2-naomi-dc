@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	0d	Hulk	auto
-ASSIST	alpha	Gamma Slam	
-ASSIST	beta	Gamma Charge	
-ASSIST	gamma	Gamma Charge	
+ASSIST	alpha	Gamma Slam (L)	Ground	Gamma Wave	Pos:-48,Dmg:8,Mid,Projectile
+ASSIST	beta	Gamma Charge (L)	Dash	Gamma Crush	Pos:+16,Dmg:21,Mid,Launch
+ASSIST	gamma	Gamma Charge (L)	Anti-air	Gamma Quake	Pos:-48,Dmg:21,Mid,Launch
 MOVE	NORM	Stand LP	5LP	8	5	31	-18	-18	C	
 MOVE	NORM	Stand MP	5MP	12	7	31	Launch	-20	C	
 MOVE	NORM	Stand HP	5HP	14	2	50	Launch	-34	C	

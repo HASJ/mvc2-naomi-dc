@@ -7,9 +7,11 @@ Unique traits
 
 Assists
 -------
-  Alpha  Photon Shot
-  Beta   Molecular Shield
-  Gamma  Plasma Beam
+  Slot  | Assist               | Type       | THC Hyper     | Details
+  ------+----------------------+------------+---------------+-----------------------------------------
+  Alpha | Photon Shot (L)      | Variety    | Photon Array  | Pos:-48, Dmg:6, Mid
+  Beta  | Molecular Shield (L) | Anti-air   | Sphere Flame  | Pos:+16, Dmg:3, Mid, Launch
+  Gamma | Plasma Beam (L)      | Projectile | Electric Cage | Pos:+96, Dmg:14, Mid, Launch, Projectile
 
 Normals
 -------

@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	29	Juggernaut	auto
-ASSIST	alpha	Earthquake Punch	
-ASSIST	beta	Juggernaut Punch	
-ASSIST	gamma	Juggernaut Body Press	
+ASSIST	alpha	Earthquake Punch (L)	Ground	Juggernaut Headcrush	Pos:-32,Dmg:8,Mid
+ASSIST	beta	Juggernaut Punch (H)	Dash	Juggernaut Headcrush	Pos:+384,Dmg:28,Mid,KD
+ASSIST	gamma	Juggernaut Body Press (H)	Variety	Juggernaut Headcrush	Pos:-48,Dmg:22,Overhead,KD
 MOVE	NORM	Stand LP	5LP	10	3	20	-12	-12	C	
 MOVE	NORM	Stand MP	5MP	11	6	29	-17	-21	C	
 MOVE	NORM	Stand HP	5HP	9	8	41	-25	-31	C	

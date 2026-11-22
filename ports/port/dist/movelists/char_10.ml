@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	10	Tron Bonne	auto
-ASSIST	alpha	Throw	
-ASSIST	beta	Kick	
-ASSIST	gamma	Gustaff Fire	
+ASSIST	alpha	Throw	Throw	Lunch Rush	Pos:-48
+ASSIST	beta	Kick	Anti-air	King Kobun	Pos:-48,Dmg:20,Mid
+ASSIST	gamma	Gustaff Fire	Projectile	King Kobun	Pos:-48,Dmg:15,Mid
 MOVE	NORM	Stand LP	5LP	5	6	4	+1	+1	C	
 MOVE	NORM	Stand MP	5MP	7	12	17	-11	-15	C	
 MOVE	NORM	Stand HP	5HP	11	34(14)	47	Launch	-33	C	
