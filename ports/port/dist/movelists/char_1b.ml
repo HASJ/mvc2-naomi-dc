@@ -27,7 +27,7 @@ MOVE	NORM	Jump LK	j.LK	3	8	6	-2	-3	M	Overhead
 MOVE	NORM	Jump MK	j.MK	1	9(6)	8	Launch	-15	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	14(11)	17	+16	+11	M	
 MOVE	CMD	Reishiki Kikou Ken (forward HP)	6+HP	11	1	38	Launch	-14	M	
-MOVE	CMD	Down-back + HK	1+HK	33	12	-	Launch	-	C	Overhead
+MOVE	CMD	Down-back + HK	1+HK	34	18	4	Launch	-1	M	Overhead
 MOVE	CMD	Head Stomp (jump HK, stick down)	j.2HK	1	16	0	+14	+9	M	Overhead
 MOVE	CMD	Kaku Yoku Da (jump HK, stick forward)	j.6HK	9	8	9	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
@@ -42,4 +42,3 @@ MOVE	HYPER	Kikoushou	236+PP	27	1	135	KD	-41	M	Projectile,Invuln:87-97F
 MOVE	HYPER	Senretsukyaku	236+KK	27	65(31)	40	KD	-26	M	
 MOVE	HYPER	Hazan Tenshoukyaku	623+KK	5	74(66)	34	KD	-40	M	Invuln:6-7F;31-33F;39-41F;47-49F;55-57F;63-69F;75-79F
 MOVE	HYPER	Shichisei Ranka	air 236+KK	9	8	9	+16	+11	M	Invuln:1-78F;87-112F,Throw
-NOTE	Down-back + HK: recovery continues in a later state, so it is not listed

@@ -42,10 +42,10 @@ Normals
 
 Command Normals
 ---------------
-  Move                | Input | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------+-------+----+-----+-----+-----+-----+-----+-----------
-  Crouch Forward HP   | 3+HP  | 7  | 15  | 22  | KD  | -19 | [C] | Low
-  Jump Down HK (high) | j.2HK | 8  | 4   | -   | -   | -   | [C] | Overhead
+  Move                | Input | St | Act    | Rec | Hit | Blk | Src | Properties
+  --------------------+-------+----+--------+-----+-----+-----+-----+-----------
+  Crouch Forward HP   | 3+HP  | 7  | 15     | 22  | KD  | -19 | [M] | Low
+  Jump Down HK (high) | j.2HK | 7  | 28(16) | 8   | +24 | +17 | [M] | Overhead
 
 Specials
 --------
@@ -68,7 +68,3 @@ Hypers
   Berserker Charge    | 236+KK | 13 | 2      | 24  | Launch | -7  | [M] | Dur:480F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Jump Down HK (high): recovery continues in a later state, so it is not listed

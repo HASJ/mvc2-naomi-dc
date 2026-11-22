@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1534 move(s) where the in-game measurement differs from the computed frame data.
+1547 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -241,6 +241,32 @@ Input `6+HK`, status OK.
 | rec | 4 | 14 | +10 |
 | hit | +5 | -4 | -9 |
 | blk | +5 | -5 | -10 |
+
+## Ryu (00): Jump MK with the stick up `cmd_j_8mk`
+
+Input `j.8MK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 7 | 4 | -3 |
+| act | 4 | 2 | -2 |
+| rec | 12 | 12 |  |
+| hit | - | +17 |  |
+| blk | - | +12 |  |
+
+Harness note: chain
+
+## Ryu (00): Jump Up HK `cmd_j_8hk`
+
+Input `j.8HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 8 |  |
+| act | 6 | 6 |  |
+| rec | 13 | 13 |  |
+| hit | - | +5 |  |
+| blk | - | +4 |  |
 
 ## Ryu (00): Hadouken (LP) `sp_hadou:LP`
 
@@ -1049,6 +1075,18 @@ Input `j.8HP`, status OK.
 | rec | 10 | 10 |  |
 | hit | - | +16 |  |
 | blk | - | +11 |  |
+
+## Guile (02): Jump Up LK `cmd_j_8lk`
+
+Input `j.8LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 5 |  |
+| act | 10 | 10 |  |
+| rec | 10 | 10 |  |
+| hit | - | +10 |  |
+| blk | - | +9 |  |
 
 ## Guile (02): Jump MK, stick up `cmd_j_8mk`
 
@@ -3188,6 +3226,18 @@ Input `j.HK`, status OK.
 | rec | 14 | 8 | -6 |
 | hit | - | +18 |  |
 | blk | - | +13 |  |
+
+## Wolverine (07): Jump Down HK (high) `cmd_j_2hk`
+
+Input `j.2HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 7 | -1 |
+| act | 4 | 28(16) |  |
+| rec | - | 8 |  |
+| hit | - | +24 |  |
+| blk | - | +17 |  |
 
 ## Wolverine (07): Tornado Claw (LP) `sp_tornado:LP`
 
@@ -6063,6 +6113,18 @@ Input `j.HK`, status OK.
 | blk | - | -19 |  |
 
 Harness note: st_from_hit
+
+## Doctor Doom (0f): Jump Down HK (high) `cmd_j_2hk`
+
+Input `j.2HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 13 | 13 |  |
+| act | 12 | 20 | +8 |
+| rec | - | 0 |  |
+| hit | KD | KD |  |
+| blk | - | -19 |  |
 
 ## Doctor Doom (0f): Plasma Beam (LP) `sp_plasma:LP`
 
@@ -9912,6 +9974,18 @@ Input `6+HP`, status OK.
 | hit | - | Launch |  |
 | blk | - | -14 |  |
 
+## Chun-Li (1b): Down-back + HK `cmd_1_hk`
+
+Input `1+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 33 | 34 | +1 |
+| act | 12 | 18 | +6 |
+| rec | - | 4 |  |
+| hit | Launch | Launch |  |
+| blk | - | -1 |  |
+
 ## Chun-Li (1b): Head Stomp (jump HK, stick down) `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
@@ -11036,6 +11110,32 @@ Input `6+HK`, status OK.
 | hit | +12 | +8 | -4 |
 | blk | +8 | +3 | -5 |
 
+## Akuma (1e): Jump Up MK `cmd_j_8mk`
+
+Input `j.8MK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 7 | +2 |
+| act | 12 | 10 | -2 |
+| rec | 4 | 6 | +2 |
+| hit | - | +16 |  |
+| blk | - | +11 |  |
+
+Harness note: chain
+
+## Akuma (1e): Jump Up HK `cmd_j_8hk`
+
+Input `j.8HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 13 | 13 |  |
+| act | 6 | 6 |  |
+| rec | 9 | 9 |  |
+| hit | - | +13 |  |
+| blk | - | +8 |  |
+
 ## Akuma (1e): Gou Hadouken (LP) `sp_hadou:LP`
 
 Input `236+LP`, status OK.
@@ -11546,6 +11646,18 @@ Input `j.MK`, status OK.
 | blk | - | -1 |  |
 
 Harness note: chain
+
+## B.B. Hood (1f): Forward HK `cmd_6_hk`
+
+Input `6+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 8 |  |
+| act | 6 | 6 |  |
+| rec | 18 | 18 |  |
+| hit | +0 | +1 | +1 |
+| blk | -6 | -6 |  |
 
 ## B.B. Hood (1f): Crouch Back HK `cmd_1_hk`
 
@@ -12453,6 +12565,18 @@ Input `4+HK`, status OK.
 | rec | 17 | 17 |  |
 | hit | -9 | -8 | +1 |
 | blk | -13 | -13 |  |
+
+## Charlie (21): Down + LK in the air `cmd_j_2lk`
+
+Input `j.2LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 5 |  |
+| act | 10 | 10 |  |
+| rec | 6 | 6 |  |
+| hit | - | +8 |  |
+| blk | - | +7 |  |
 
 ## Charlie (21): Sonic Boom `sp_sonic:*`
 
@@ -15153,6 +15277,32 @@ Input `6+HK`, status OK.
 | rec | 12 | 12 |  |
 | hit | -2 | +3 | +5 |
 | blk | -6 | -2 | +4 |
+
+## Ken (27): Jump Up MK `cmd_j_8mk`
+
+Input `j.8MK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 7 | 4 | -3 |
+| act | 12 | 2 | -10 |
+| rec | 12 | 12 |  |
+| hit | - | +17 |  |
+| blk | - | +12 |  |
+
+Harness note: chain
+
+## Ken (27): Jump Up HK `cmd_j_8hk`
+
+Input `j.8HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 10 | 10 |  |
+| act | 6 | 6 |  |
+| rec | 13 | 13 |  |
+| hit | - | +19 |  |
+| blk | - | +12 |  |
 
 ## Ken (27): Hadouken (LP) `sp_hadou:LP`
 
@@ -20978,6 +21128,18 @@ Input `j.HK`, status OK.
 | rec | 14 | 8 | -6 |
 | hit | - | +18 |  |
 | blk | - | +13 |  |
+
+## Wolverine (Bone) (39): Jump Down HK (high) `cmd_j_2hk`
+
+Input `j.2HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 13 | 7 | -6 |
+| act | 2 | 28(16) |  |
+| rec | - | 8 |  |
+| hit | - | +24 |  |
+| blk | - | +17 |  |
 
 ## Wolverine (Bone) (39): Drill Claw `cmd_hp_lk`
 

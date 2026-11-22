@@ -19,6 +19,8 @@ RES	00	norm_jmk	OK	4	2	2	12	+18	+2	chain
 RES	00	norm_jhk	OK	8	6	6	8	+11	+6	
 RES	00	cmd_6_hp	OK	23	8	8	20	+1	-6	
 RES	00	cmd_6_hk	OK	19	2	2	14	-4	-5	
+RES	00	cmd_j_8mk	OK	4	2	2	12	+17	+12	chain
+RES	00	cmd_j_8hk	OK	8	6	6	13	+5	+4	
 RES	00	throw_j_4_6_hk	SKIP	-	-	-	-	-	-	
 RES	00	sp_hadou:LP	OK	7	1	1	41	-10	-17	
 RES	00	sp_hadou:HP	OK	7	1	1	43	-12	-19	st_from_hit
@@ -96,6 +98,7 @@ RES	02	cmd_4_lk	OK	6	7	7	20	-2	-9
 RES	02	cmd_4_hk	OK	12	6	6	16	-3	-8	
 RES	02	cmd_6_hk	OK	16	6	6	18	+1	-6	
 RES	02	cmd_j_8hp	OK	9	4	4	10	+16	+11	
+RES	02	cmd_j_8lk	OK	5	10	10	10	+10	+9	
 RES	02	cmd_j_8mk	OK	5	4	4	8	+0	-1	st_from_hit,keep_act,chain
 RES	02	cmd_j_8hk	OK	8	5	5	13	+16	+11	
 RES	02	throw_j_2_4_6_hp_hk	SKIP	-	-	-	-	-	-	
@@ -276,6 +279,8 @@ RES	07	norm_jhp	OK	7	4	4	20	-3	-8
 RES	07	norm_jlk	OK	3	13	13	8	-8	-9	
 RES	07	norm_jmk	OK	4	4	4	6	+2	+1	chain
 RES	07	norm_jhk	OK	7	28	16	8	+18	+13	
+RES	07	cmd_3_hp	OK	7	15	15	22	KD	-19	
+RES	07	cmd_j_2hk	OK	7	28	16	8	+24	+17	
 RES	07	sp_tornado:LP	OK	7	23	23	25	Launch	-26	
 RES	07	sp_tornado:HP	OK	7	25	25	39	Launch	-42	
 RES	07	sp_barrage:LP	OK	8	1	1	34	Launch	-3	
@@ -510,6 +515,7 @@ RES	0f	norm_jhp	SKIP	-	-	-	-	-	-
 RES	0f	norm_jlk	OK	5	12	12	10	+9	+8	
 RES	0f	norm_jmk	OK	6	4	4	14	+6	+7	chain
 RES	0f	norm_jhk	OK	13	5	5	28	KD	-19	st_from_hit
+RES	0f	cmd_j_2hk	OK	13	20	20	0	KD	-19	
 RES	0f	throw_j_4_6_hp_hk	SKIP	-	-	-	-	-	-	
 RES	0f	sp_plasma:LP	OK	20	1	1	43	Launch	-16	st_from_hit
 RES	0f	sp_plasma:HP	OK	20	1	1	43	Launch	-16	st_from_hit
@@ -854,6 +860,7 @@ RES	1b	norm_jlk	OK	3	8	8	6	-2	-3
 RES	1b	norm_jmk	OK	1	9	6	8	Launch	-15	chain
 RES	1b	norm_jhk	OK	7	14	11	17	+16	+11	
 RES	1b	cmd_6_hp	OK	11	1	1	38	Launch	-14	
+RES	1b	cmd_1_hk	OK	34	18	18	4	Launch	-1	
 RES	1b	cmd_j_2hk	OK	1	16	16	0	+14	+9	
 RES	1b	cmd_j_6hk	OK	9	8	8	9	+16	+11	
 RES	1b	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
@@ -945,6 +952,8 @@ RES	1e	norm_jmk	OK	7	10	10	6	+2	+3	chain
 RES	1e	norm_jhk	OK	8	6	6	8	+11	+6	
 RES	1e	cmd_6_hp	OK	27	8	8	16	-1	-6	
 RES	1e	cmd_6_hk	OK	17	2	2	9	+8	+3	
+RES	1e	cmd_j_8mk	OK	7	10	10	6	+16	+11	chain
+RES	1e	cmd_j_8hk	OK	13	6	6	9	+13	+8	
 RES	1e	throw_63214_hk	SKIP	-	-	-	-	-	-	
 RES	1e	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	1e	sp_hadou:LP	OK	13	1	1	43	-14	-21	st_from_hit
@@ -987,6 +996,7 @@ RES	1f	norm_jlk	OK	5	10	10	6	-4	-5
 RES	1f	norm_jmk	OK	5	3	3	9	+0	-1	chain
 RES	1f	norm_jhk	SKIP	-	-	-	-	-	-	
 RES	1f	cmd_4_6_hp	OK	13	4	4	19	-	-	whiffed,unblocked
+RES	1f	cmd_6_hk	OK	8	6	6	18	+1	-6	
 RES	1f	cmd_1_hk	OK	14	1	1	35	Launch	-10	
 RES	1f	sp02:*	OK	18	8	8	39	Launch	-29	
 RES	1f	sp_shyness:*	OK	18	8	8	39	Launch	-29	
@@ -1055,6 +1065,7 @@ RES	21	norm_jhk	OK	9	11	11	11	+16	+11
 RES	21	cmd_6_hp	OK	13	4	4	20	+1	-	unblocked
 RES	21	cmd_6_hk	OK	10	8	8	11	+6	-1	
 RES	21	cmd_4_hk	OK	23	10	10	17	-8	-13	
+RES	21	cmd_j_2lk	OK	5	10	10	6	+8	+7	
 RES	21	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	21	sp_sonic:*	OK	9	1	1	29	-	-	whiffed,unblocked
 RES	21	sp_smr:LK	OK	7	15	15	42	Launch	-24	
@@ -1269,6 +1280,8 @@ RES	27	norm_jlk	OK	4	10	10	4	+14	+9
 RES	27	norm_jmk	OK	4	2	2	12	+17	+12	chain
 RES	27	norm_jhk	OK	8	6	6	14	-1	-6	
 RES	27	cmd_6_hk	OK	31	8	8	12	+3	-2	
+RES	27	cmd_j_8mk	OK	4	2	2	12	+17	+12	chain
+RES	27	cmd_j_8hk	OK	10	6	6	13	+19	+12	
 RES	27	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	27	sp_hadou:LP	OK	12	1	1	40	-11	-18	
 RES	27	sp_hadou:HP	OK	12	1	1	43	-14	-21	
@@ -1765,6 +1778,8 @@ RES	39	norm_jhp	OK	7	4	4	20	-3	-8
 RES	39	norm_jlk	OK	3	13	13	8	-8	-9	
 RES	39	norm_jmk	OK	4	4	4	6	+2	+1	chain
 RES	39	norm_jhk	OK	7	28	16	8	+18	+13	
+RES	39	cmd_3_hp	OK	7	15	15	22	KD	-19	
+RES	39	cmd_j_2hk	OK	7	28	16	8	+24	+17	
 RES	39	cmd_hp_lk	OK	13	24	24	1	Launch	-30	
 RES	39	sp_tornado:LP	OK	7	23	23	25	Launch	-26	
 RES	39	sp_tornado:HP	OK	7	25	25	39	Launch	-42	

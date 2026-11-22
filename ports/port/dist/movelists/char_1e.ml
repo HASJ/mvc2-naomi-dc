@@ -28,8 +28,8 @@ MOVE	NORM	Jump MK	j.MK	7	10	6	+2	+3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	8	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Zugai Hasatsu	6+HP	27	8	16	-1	-6	M	Overhead
 MOVE	CMD	Hop Kick	6+HK	17	2	9	+8	+3	M	
-MOVE	CMD	Jump Up MK	j.8MK	5	12	4	-	-	C	Overhead
-MOVE	CMD	Jump Up HK	j.8HK	13	6	9	-	-	C	Overhead,AirFin
+MOVE	CMD	Jump Up MK	j.8MK	7	10	6	+16	+11	M	Overhead
+MOVE	CMD	Jump Up HK	j.8HK	13	6	9	+13	+8	M	Overhead,AirFin
 MOVE	CMD	Jigoku Guruma	63214+HK	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gou Hadouken (LP)	236+LP	13	1	43	-14	-21	M	Projectile

@@ -26,7 +26,7 @@ MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	12	10	+9	+8	M	Overhead
 MOVE	NORM	Jump MK	j.MK	6	4	14	+6	+7	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	5	28	KD	-19	M	Overhead,AirFin
-MOVE	CMD	Jump Down HK (high)	j.2HK	13	12	-	KD	-	C	Overhead,AirFin
+MOVE	CMD	Jump Down HK (high)	j.2HK	13	20	0	KD	-19	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Plasma Beam (LP)	236+LP	20	1	43	Launch	-16	M	Projectile
 MOVE	SPEC	Plasma Beam (HP)	236+HP	20	1	43	Launch	-16	M	Projectile
@@ -36,4 +36,3 @@ MOVE	SPEC	Flight	214+KK	-	-	14	-	-	M
 MOVE	HYPER	Photon Array	63214+PP	28	89(81)	21	KD	-38	M	
 MOVE	HYPER	Electric Cage	236+PP	25	1	93	Launch	-32	M	
 MOVE	HYPER	Sphere Flame	236+KK	15	3	70	Launch	-51	M	
-NOTE	Jump Down HK (high): recovery continues in a later state, so it is not listed

@@ -45,7 +45,7 @@ Command Normals
   Move               | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   -------------------+--------+----+-----+-----+--------+-----+-----+-----------
   Forward or back HP | 4/6+HP | 13 | 4   | 19  | -5     | -9  | [M] |
-  Forward HK         | 6+HK   | 8  | 6   | 18  | +0     | -6  | [C] |
+  Forward HK         | 6+HK   | 8  | 6   | 18  | +1     | -6  | [M] |
   Crouch Back HK     | 1+HK   | 14 | 1   | 35  | Launch | -10 | [M] |
 
 Specials

@@ -47,7 +47,7 @@ Command Normals
   Forward Heavy Punch        | 6+HP     | 13 | 4   | 20  | +1  | -6  | [M] |
   Forward Heavy Kick (slide) | 6+HK     | 10 | 8   | 11  | +6  | -1  | [M] |
   Back Heavy Kick (hop)      | 4+HK     | 23 | 10  | 17  | -8  | -13 | [M] | Overhead
-  Down + LK in the air       | j.2LK    | 5  | 10  | 6   | -   | -   | [C] | Overhead
+  Down + LK in the air       | j.2LK    | 5  | 10  | 6   | +8  | +7  | [M] | Overhead
   Air Throw                  | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials

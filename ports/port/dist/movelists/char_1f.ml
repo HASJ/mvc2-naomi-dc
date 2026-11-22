@@ -27,7 +27,7 @@ MOVE	NORM	Jump LK	j.LK	5	10	6	-4	-5	M	Overhead
 MOVE	NORM	Jump MK	j.MK	5	3	9	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
 MOVE	CMD	Forward or back HP	4/6+HP	13	4	19	-5	-9	M	
-MOVE	CMD	Forward HK	6+HK	8	6	18	+0	-6	C	
+MOVE	CMD	Forward HK	6+HK	8	6	18	+1	-6	M	
 MOVE	CMD	Crouch Back HK	1+HK	14	1	35	Launch	-10	M	
 MOVE	SPEC	63214+P (no effect)	63214+P	18	8	39	Launch	-29	M	
 MOVE	SPEC	Shyness & Strike	214+P	18	8	39	Launch	-29	M	

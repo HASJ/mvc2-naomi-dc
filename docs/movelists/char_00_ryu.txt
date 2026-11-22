@@ -46,8 +46,8 @@ Command Normals
   ----------------------------------+----------+----+-----+-----+-----+-----+-----+----------------------
   Collarbone Breaker                | 6+HP     | 23 | 8   | 20  | +1  | -6  | [M] | Overhead
   Forward Heavy Kick (Jumping Kick) | 6+HK     | 19 | 2   | 14  | -4  | -5  | [M] |
-  Jump MK with the stick up         | j.8MK    | 7  | 4   | 12  | -   | -   | [C] | Overhead
-  Jump Up HK                        | j.8HK    | 8  | 6   | 13  | -   | -   | [C] | Overhead,Air Finisher
+  Jump MK with the stick up         | j.8MK    | 4  | 2   | 12  | +17 | +12 | [M] | Overhead
+  Jump Up HK                        | j.8HK    | 8  | 6   | 13  | +5  | +4  | [M] | Overhead,Air Finisher
   Air Throw                         | j.4/6+HK | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
