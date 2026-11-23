@@ -19,26 +19,44 @@ Assists
 
 Normals
 -------
-  Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 3  | 2   | 6   | +6     | +5  | [M] |
-  Stand MP  | 5MP   | 5  | 6   | 8   | Launch | +0  | [M] | Launcher
-  Stand HP  | 5HP   | 12 | 6   | 20  | -2     | -8  | [M] |
-  Stand LK  | 5LK   | 6  | 5   | 8   | +4     | +3  | [M] |
-  Stand MK  | 5MK   | 9  | 4   | 12  | +3     | -2  | [M] |
-  Stand HK  | 5HK   | 12 | 9   | 19  | Launch | -8  | [M] |
-  Crouch LP | 2LP   | 7  | 2   | 8   | +6     | +5  | [M] |
-  Crouch MP | 2MP   | 5  | 4   | 8   | +7     | +2  | [M] |
-  Crouch HP | 2HP   | 9  | 4   | 20  | +7     | +0  | [M] |
-  Crouch LK | 2LK   | 5  | 13  | 8   | +4     | +3  | [M] | Low
-  Crouch MK | 2MK   | 9  | 4   | 12  | +3     | -2  | [M] | Low
-  Crouch HK | 2HK   | 5  | 17  | 10  | KD     | -6  | [M] | Low
-  Jump LP   | j.LP  | 7  | 2   | 8   | -      | -   | [M] | Overhead
-  Jump MP   | j.MP  | 5  | 4   | 4   | +6     | +5  | [M] | Overhead
-  Jump HP   | j.HP  | 13 | 6   | 24  | -      | -   | [M] | Overhead,Air Finisher
-  Jump LK   | j.LK  | 8  | 5   | 9   | +6     | +5  | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 4   | 6   | +4     | +3  | [M] | Overhead
-  Jump HK   | j.HK  | 10 | 9   | 13  | -      | -   | [M] | Overhead,Air Finisher
+  Move        | Input | St | Act | Rec | Hit    | Blk | Src | Properties
+  ------------+-------+----+-----+-----+--------+-----+-----+----------------------
+  5LP (near)  | 5LP   | 5  | 2   | 4   | +5     | +5  | [C] |
+  5LP (far)   | 5LP   | 3  | 2   | 6   | +3     | +3  | [C] |
+  5MP (near)  | 5MP   | 5  | 6   | 8   | Launch | +0  | [C] | Launcher
+  5MP (far)   | 5MP   | 8  | 7   | 13  | -2     | -6  | [C] |
+  5HP (near)  | 5HP   | 7  | 6   | 20  | -2     | -8  | [C] |
+  5HP (far)   | 5HP   | 12 | 4   | 22  | -2     | -8  | [C] |
+  5LK (near)  | 5LK   | 5  | 2   | 6   | +3     | +3  | [C] |
+  5LK (far)   | 5LK   | 6  | 5   | 8   | -2     | -2  | [C] |
+  5MK (near)  | 5MK   | 9  | 4   | 12  | +2     | -2  | [C] |
+  5MK (far)   | 5MK   | 8  | 7   | 16  | -5     | -9  | [C] |
+  5HK (near)  | 5HK   | 7  | 6   | 20  | Launch | -8  | [C] |
+  5HK (far)   | 5HK   | 12 | 9   | 19  | Launch | -10 | [C] |
+  2LP (near)  | 2LP   | 3  | 2   | 4   | +5     | +5  | [C] |
+  2LP (far)   | 2LP   | 7  | 2   | 8   | +1     | +1  | [C] |
+  2MP (near)  | 2MP   | 5  | 4   | 8   | +6     | +2  | [C] |
+  2MP (far)   | 2MP   | 8  | 7   | 11  | +0     | -4  | [C] |
+  2HP (near)  | 2HP   | 7  | 6   | 18  | +0     | -6  | [C] |
+  2HP (far)   | 2HP   | 9  | 4   | 20  | +0     | -6  | [C] |
+  2LK (near)  | 2LK   | 5  | 2   | 6   | +3     | +3  | [C] | Low
+  2LK (far)   | 2LK   | -  | -   | -   | -      | -   | [C] | Low
+  2MK (near)  | 2MK   | 9  | 4   | 12  | +2     | -2  | [C] | Low
+  2MK (far)   | 2MK   | -  | -   | -   | -      | -   | [C] | Low
+  2HK (near)  | 2HK   | 13 | 6   | 18  | KD     | -6  | [C] | Low
+  2HK (far)   | 2HK   | -  | -   | -   | -      | -   | [C] | Low
+  j.LP (near) | j.LP  | 9  | 4   | 8   | -      | -   | [C] | Overhead
+  j.LP (far)  | j.LP  | 7  | 2   | 8   | -      | -   | [C] | Overhead
+  j.MP (near) | j.MP  | 9  | 4   | 8   | -      | -   | [C] | Overhead
+  j.MP (far)  | j.MP  | 9  | 4   | 16  | -      | -   | [C] | Overhead
+  j.HP (near) | j.HP  | 13 | 4   | 8   | -      | -   | [C] | Overhead,Air Finisher
+  j.HP (far)  | j.HP  | 13 | 6   | 24  | -      | -   | [C] | Overhead,Air Finisher
+  j.LK (near) | j.LK  | 4  | 2   | 4   | -      | -   | [C] | Overhead
+  j.LK (far)  | j.LK  | 8  | 5   | 9   | -      | -   | [C] | Overhead
+  j.MK (near) | j.MK  | 7  | 4   | 8   | -      | -   | [C] | Overhead
+  j.MK (far)  | j.MK  | 8  | 7   | 15  | -      | -   | [C] | Overhead
+  j.HK (near) | j.HK  | 9  | 4   | 8   | -      | -   | [C] | Overhead,Air Finisher
+  j.HK (far)  | j.HK  | 10 | 9   | 13  | -      | -   | [C] | Overhead,Air Finisher
 
 Command Normals
 ---------------
@@ -75,4 +93,7 @@ Hypers
 
 Notes
 -----
+  * 2LK (far): timing depends on the code-controlled slide and follow-up; total timing is unknown
+  * 2MK (far): timing depends on the code-controlled slide and follow-up; total timing is unknown
+  * 2HK (far): timing depends on the code-controlled slide and follow-up; total timing is unknown
   * Jump MK, stick down: recovery continues in a later state, so it is not listed
