@@ -14,7 +14,14 @@ How a state is linked to a move (the rules, in the order they apply):
    walker cannot decide (the stance is not known at edit time), so the catalog skips it. Here the walk is
    repeated with `FunctionWalker(ternary_targets=True)` over the routines the move visited, and both numbers
    are linked, as long as no move claims them by rule 1.
-3. **Nothing else.** A state no rule reaches stays under its raw name, in its group's place in the list. Groups
+3. **Throws.** The game starts a throw with one state and chains the others in code (`plXX_catch_set`, then the
+   throw's routine in `plXX_catch`, by `catch_no`). `throw_states.py` reads that: each throw (ground, crouching,
+   air, command) is one entry of the Throws folder with every `Char_Catch` state it plays and the hit rows it gives
+   the opponent. A state a special or hyper also plays is listed in both and marked shared.
+4. **Chains of a command normal.** The function that picks a command normal's animation (`crouch_kick`) sets only the
+   first one; the move routine (`crouch_kick_move`) sets the rest (Strider's slide: state 4 when the timer ends).
+   `throw_states.extract_chain_states` reads them, and they join the normal's entry (via "chain").
+5. **Nothing else.** A state no rule reaches stays under its raw name, in its group's place in the list. Groups
    below 21 (stand, walk, jump, ...) that a move also uses are shared states: they keep their raw place and
    the catalog's label (`<move>: <state> (common state)`), so they are not copied into a move's block.
 
@@ -24,14 +31,17 @@ Hadouken) is listed under the first move that claims it only, so each state is o
 """
 from __future__ import annotations
 
+import re
+
 from dataclasses import astuple, dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from . import c_data, move_catalog as mc
 from .c_data import ActionEntry
 from .constants import ANIM_GROUP_MAP
 from .csrc import FunctionWalker
+from .throw_states import ThrowSpec
 
 UNASSIGNED_KEY = "__unassigned__"
 SHARED_BELOW = 21  # groups under this number are the common states every character has
@@ -341,7 +351,7 @@ class Item:
     ref: Tuple[int, int]
     name: str  # in words where the code backs them, else the raw name
     raw: str
-    via: str = ""  # how the entry got it: "home", "walk", "ternary", "movelist", "catalog", "unlinked"
+    via: str = ""  # how the entry got it: "home", "walk", "ternary", "throw", "chain", "movelist", "catalog", "unlinked"
     funcs: Tuple[str, ...] = ()  # the routines whose pl_char_set call claimed it (walk, ternary)
     effect: bool = False  # played by a projectile or effect object, not the fighter
     note: str = ""
@@ -438,7 +448,14 @@ def _same_table_as_lower(cd: "c_data.CharSourceData", g: int) -> int:
 
 
 class _Builder:
-    def __init__(self, cd: "c_data.CharSourceData", cat: "mc.CharCatalog", moves: Sequence, links: Dict) -> None:
+    def __init__(self, cd: "c_data.CharSourceData", cat: "mc.CharCatalog", moves: Sequence, links: Dict,
+                 throws: Sequence[ThrowSpec] = (), throw_kinds: Optional[Dict[str, str]] = None,
+                 chains: Optional[Dict[Tuple[int, int], List[Tuple[int, int]]]] = None) -> None:
+        self.chains = chains or {}  # a command normal's first state -> the states its move routine chains after it (rule 4)
+        self.throws = list(throws)
+        self.throw_kinds = throw_kinds or {}  # a movelist throw row's input -> "command" | "crouch" | "air"
+        self.grab_owned: Set[int] = set()  # throw numbers a catalog move took (special / hyper grabs)
+        self.throw_rank: Dict[str, int] = {}  # a throw entry's key -> its place in the folder
         self.cd = cd
         self.cat = cat
         self.moves = list(moves)
@@ -479,8 +496,12 @@ class _Builder:
         e = Entry(editor_key(em), em.label, "move", em.input)
         fighter = [s for s in em.states if not s[2]]
         effects = [s for s in em.states if s[2]]
-        for g, a, eff in fighter + effects:
-            self.add(e, self.anim_item((g, a), "movelist", effect=bool(eff)))
+        for g, a, eff in fighter:
+            self.add(e, self.anim_item((g, a), "movelist"))
+            for ref in self.chains.get((g, a), ()):
+                self.add(e, self.anim_item(ref, "chain"))
+        for g, a, eff in effects:
+            self.add(e, self.anim_item((g, a), "movelist", effect=True))
         if em.atck_no is not None:
             self.add(e, self.hit_item(em.atck_no, "movelist"))
         return e
@@ -498,6 +519,13 @@ class _Builder:
         for em in self.moves:
             if em.catalog_key == m.key and em.category in ("Specials", "Hypers") and em.form == m.form and em.atck_no is not None:
                 self.add(e, self.hit_item(em.atck_no, "movelist"))
+        for sp in self.throws:  # a special or hyper that grabs: its throw's states belong to it (rule 3)
+            if sp.setters and set(sp.setters) & set(m.funcs_seen):
+                self.grab_owned.add(sp.catch_no)
+                for ref in sp.states:
+                    self.add(e, self.anim_item(ref, "throw"))
+                for row in sp.atck_nos:
+                    self.add(e, self.hit_item(row, "throw"))
         # the fighter's own states first, then the effects it spawns, then the hit rows
         e.items.sort(key=lambda i: (i.kind == "hit", i.effect))
         # the versions of the move (Light / Heavy, LP / MP / HP ...) come first; a move with one version has nothing to pick
@@ -505,6 +533,62 @@ class _Builder:
             e.items[:0] = [Item("ver", (n, 0), v.label, f"version {v.key}", "catalog", key=v.key) for n, v in enumerate(m.versions)
                            if v.key != "*"]
         return e
+
+    # -- throws ---------------------------------------------------------------------------------------------------
+    _CODE_WORDS = {"move", "hold", "set", "catch", "throw", "start", "end", "init", "wait", "main", "sub", "ck", "chk"}
+
+    def setter_throw_name(self, func: str) -> str:
+        """A readable name for a grab no catalog move owns, from the function that starts it (`dash_move` -> Dash Throw).
+
+        When a catalog move's name has a word of the function's name (`drain_hold` -> Power Drain), that move's name is used."""
+        words = [w for w in re.split(r"[_\d]+", func) if w and w not in self._CODE_WORDS]
+        for m in self.cat.moves:
+            if m.key != UNASSIGNED_KEY and words and any(w.lower() in re.findall(r"[a-z]+", m.name.lower()) for w in words):
+                return re.sub(r"\s*\(.*\)$", "", m.name) + " Throw"
+        return (" ".join(w.capitalize() for w in words) + " Throw") if words else "Throw"
+
+    _THROW_ORDER = {"ground": 0, "crouch": 1, "air": 2, "command": 3}
+
+    def throw_entries(self) -> None:
+        """Rule 3: one entry per throw input the code can start, with all of the throw's states (see throw_states.py)."""
+        free = {e.key: e for e in self.folders["Throws"].entries}
+        for sp in self.throws:
+            for kind in sp.stances or (["command"] if sp.command else []):
+                e = self._throw_row(sp, kind, free)
+                if e is None:
+                    e = self._new_throw(sp, kind)
+                    self.folders["Throws"].entries.append(e)
+                else:
+                    free.pop(e.key, None)
+                for ref in sp.states:
+                    self.add(e, self.anim_item(ref, "throw"))
+                for row in sp.atck_nos:
+                    self.add(e, self.hit_item(row, "throw"))
+                self.throw_rank[e.key] = self._THROW_ORDER[kind] * 100 + sp.catch_no
+
+    def _throw_row(self, sp: ThrowSpec, kind: str, free: Dict[str, Entry]) -> Optional[Entry]:
+        """The movelist's row of this throw (the extractor found it by its command or stance), or None."""
+        if kind == "ground":
+            return None  # the universal 4/6+HP and 4/6+HK are not on the movelist
+        for e in free.values():
+            if kind == "command":
+                if e.input == sp.command:
+                    return e
+            elif self.throw_kinds.get(e.input) == kind and set(sp.buttons(kind)) & set(e.input.split("+")[-1].split("/")):
+                return e
+        return None
+
+    @staticmethod
+    def _new_throw(sp: ThrowSpec, kind: str) -> Entry:
+        btn = "/".join(sp.buttons(kind)) if kind != "command" else ""
+        key = f"throw:{sp.catch_no}:{kind}"
+        if kind == "ground":
+            return Entry(key, f"Ground Throw ({btn})", "move", f"4/6+{btn}")
+        if kind == "crouch":
+            return Entry(key, f"Crouching Throw ({btn})", "move", f"crouching {btn}")
+        if kind == "air":
+            return Entry(key, f"Air Throw ({btn})", "move", f"jumping {btn}")
+        return Entry(key, "Command Throw", "move", sp.command)
 
     def build(self) -> List[Folder]:
         F = self.folders
@@ -524,6 +608,7 @@ class _Builder:
                 F["Assists & tag"].entries.append(e)
             else:
                 F[_CATEGORY_FOLDER.get(em.category, "Command normals")].entries.append(e)
+        self.throw_entries()
         # the catalog's moves
         taunts: List[Entry] = []
         for m in self.cat.moves:
@@ -537,6 +622,15 @@ class _Builder:
             folder = F["Hypers"] if m.kind == "Hyper" else F["Specials"]
             folder.entries.append(e)
             folder.entries.extend(followups.pop(m.key, []))
+        for sp in self.throws:  # a grab no catalog move owns (the dash throw): an entry of its own in Throws
+            if sp.setters and sp.catch_no not in self.grab_owned and (sp.states or sp.atck_nos):
+                e = Entry(f"throw:{sp.catch_no}:setter", self.setter_throw_name(sp.setters[0]), "move", "")
+                for ref in sp.states:
+                    self.add(e, self.anim_item(ref, "throw"))
+                for row in sp.atck_nos:
+                    self.add(e, self.hit_item(row, "throw"))
+                F["Throws"].entries.append(e)
+                self.throw_rank[e.key] = 400 + sp.catch_no
         for rest in followups.values():  # a follow-up whose parent is not a catalog move
             F["Specials"].entries.extend(rest)
         # the groups with a home, and what no move claimed
@@ -600,6 +694,8 @@ class _Builder:
                 f.entries = [e for e in homes if e.name == "Intro"] + [e for e in homes if e.name == "Win poses"] + moves + \
                     [e for e in homes if e.name not in ("Intro", "Win poses")]
             elif folder in ("Throws", "Assists & tag"):
+                if folder == "Throws":
+                    moves.sort(key=lambda e: self.throw_rank.get(e.key, 1000))  # stable: the unranked keep their order
                 f.entries = (homes + moves) if folder == "Assists & tag" else (moves + homes)
             else:
                 f.entries = homes + moves
@@ -642,4 +738,19 @@ def build_move_tree(
         moves = ed.build_editor_moves(root, char_id, cd, cat)
     if links is None:
         links = ternary_links(root, char_id, cat)
-    return MoveTree(char_id, _Builder(cd, cat, moves, links).build())
+    from . import frame_data as fd, throw_states
+
+    src = fd._nml_source(root, char_id)
+    extras = fd.extract_extra_throws(root, char_id) if src else []
+    specs = (
+        throw_states.extract_throw_specs(src.funcs, src.defs.values, char_id, [(x.command, x.func) for x in extras if x.kind == "command"], src.text)
+        if src
+        else []
+    )
+    kinds = {x.command: x.kind for x in extras}
+    chains: Dict[Tuple[int, int], List[Tuple[int, int]]] = {}
+    for c in fd.extract_command_normals(root, char_id) if src else []:
+        rest = [n for n in throw_states.extract_chain_states(src.funcs, src.defs.values, c.func, c.case, c.group, src.text) if n != c.anim]
+        if rest:
+            chains.setdefault((c.group, c.anim), []).extend((c.group, n) for n in rest if (c.group, n) not in chains.get((c.group, c.anim), []))
+    return MoveTree(char_id, _Builder(cd, cat, moves, links, specs, kinds, chains).build())

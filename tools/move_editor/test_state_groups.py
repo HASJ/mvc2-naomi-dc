@@ -319,9 +319,9 @@ class MoveTreeRyuTests(unittest.TestCase):
             self.assertEqual(i.via, "unlinked")
             self.assertEqual(i.name, i.raw)
 
-    def test_hits_are_linked_only_where_the_catalog_or_the_movelist_says(self) -> None:
+    def test_hits_are_linked_only_where_the_catalog_the_movelist_or_a_throw_says(self) -> None:
         for i in tree_for(RYU).items("hit"):
-            self.assertIn(i.via, ("catalog", "movelist", "unlinked"))
+            self.assertIn(i.via, ("catalog", "movelist", "throw", "unlinked"))
 
     def test_the_hypers_keep_the_links_of_the_dropdown(self) -> None:
         e = next(e for e in tree_for(RYU).folder("Hypers").entries if e.name == "Shinkuu Hadouken")
@@ -374,6 +374,105 @@ class NameTableTests(unittest.TestCase):
         for ref, n in sg.STATE_NAMES.items():
             self.assertNotIn(n.name, seen, f"{ref} and {seen.get(n.name)} share the name {n.name!r}")
             seen[n.name] = ref
+
+
+class CommandNormalChainTests(unittest.TestCase):
+    """A command normal's move routine chains states after the one its start function picks (Strider's slide)."""
+
+    @staticmethod
+    def entry(cid: int, folder: str, name_part: str) -> "sg.Entry":
+        e = tree_for(cid).entry(folder, name_part)
+        assert e is not None, f"no {name_part!r} entry in {folder}"
+        return e
+
+    def test_striders_slide_has_all_of_its_states(self) -> None:
+        e = self.entry(0x05, "Command normals", "Slide")
+        self.assertEqual({i.ref for i in e.anims}, {(10, 3), (10, 4)})
+        self.assertEqual({i.via for i in e.anims if i.ref == (10, 4)}, {"chain"})
+
+    def test_striders_slide_chain_is_not_left_unlinked(self) -> None:
+        unlinked = tree_for(0x05).folder("Unlinked")
+        left = {i.ref for e in unlinked.entries for i in e.anims}
+        self.assertNotIn((10, 4), left)
+
+    def test_striders_only_slide_is_on_3_plus_a_kick(self) -> None:
+        """The user wrote 3+HP: the game has no such normal (3+HK is the slide, the HP button is the Gram special)."""
+        t = tree_for(0x05)
+        inputs = [e.input for f in t.folders for e in f.entries if e.input.startswith("3+")]
+        self.assertEqual(inputs, ["3+HK"])
+
+    def test_chain_states_stay_in_the_normals_group_and_come_after_its_start(self) -> None:
+        e = self.entry(0x00, "Command normals", "6+HK")
+        self.assertEqual([(i.ref, i.via) for i in e.anims], [((20, 1), "movelist"), ((20, 10), "chain")])
+        e = self.entry(0x08, "Command normals", "4+HK")
+        self.assertEqual([i.ref for i in e.anims], [(8, 5), (8, 3), (8, 6)])
+
+
+class ThrowsFolderTests(unittest.TestCase):
+    """A throw is one named entry with every state the game plays for it (the code chains them in plXX_catch),
+    and nothing a throw plays is left in "Other throw animations"."""
+
+    @staticmethod
+    def throw_entries(cid: int) -> Dict[frozenset, "sg.Entry"]:
+        f = tree_for(cid).folder("Throws")
+        return {frozenset(i.ref for i in e.anims): e for e in f.entries if e.kind == "move"}
+
+    @staticmethod
+    def leftovers(cid: int) -> set:
+        f = tree_for(cid).folder("Throws")
+        rest = next((e for e in f.entries if e.kind == "rest"), None)
+        return {i.ref for i in rest.anims} if rest else set()
+
+    def test_ryu_has_one_entry_per_throw(self) -> None:
+        got = self.throw_entries(0x00)
+        for state, button in (((15, 0), "HK"), ((15, 1), "HP"), ((15, 2), "HK")):
+            e = got.get(frozenset([state]))
+            self.assertIsNotNone(e, f"no throw entry holds exactly {state}: {sorted(map(sorted, got))}")
+            self.assertIn("Throw", e.name)
+            self.assertTrue(e.input.endswith(button), (e.name, e.input))
+        self.assertEqual(got[frozenset([(15, 2)])].input, "j.4/6+HK")
+        self.assertEqual(self.leftovers(0x00), set())
+
+    def test_zangiefs_dash_throw_has_a_readable_name(self) -> None:
+        got = self.throw_entries(0x01)
+        dash = next((e for e in got.values() if (15, 5) in {i.ref for i in e.anims} and e.key.endswith(":setter")), None)
+        self.assertIsNotNone(dash, sorted(map(sorted, got)))
+        self.assertEqual(dash.name, "Dash Throw")
+
+    def test_no_throw_entry_is_named_after_a_function(self) -> None:
+        for cid in range(0x3B):
+            for e in tree_for(cid).folder("Throws").entries:
+                self.assertNotIn("Throw from", e.name, (cid, e.name))
+                self.assertNotRegex(e.name, r"[a-z]+_[a-z]+", (cid, e.name))
+
+    def test_strider_throws_hold_all_their_states(self) -> None:
+        got = self.throw_entries(0x05)
+        self.assertIn(frozenset([(15, 0), (15, 1), (15, 2)]), got, "the ground kick throw")
+        self.assertIn(frozenset([(15, 3), (15, 4)]), got, "the air throw")
+        # (15, 5) is also played by a hyper: the punch throw lists it anyway, and it is marked shared
+        punch = got.get(frozenset([(15, 5), (15, 6), (15, 7), (15, 8)]))
+        self.assertIsNotNone(punch, "the ground punch throw")
+        self.assertTrue(next(i for i in punch.anims if i.ref == (15, 5)).shared)
+        self.assertTrue(got[frozenset([(15, 3), (15, 4)])].input.startswith("j."))
+        self.assertEqual(self.leftovers(0x05), set())
+
+    def test_zangief_throws_hold_all_their_states(self) -> None:
+        got = self.throw_entries(0x01)
+        by = {e.input: e for e in got.values()}
+        self.assertEqual({i.ref for i in by["214+LP"].anims}, {(15, 4)}, "the command throw")
+        crouch = next(e for e in got.values() if e.input == "3+HK")
+        self.assertEqual({i.ref for i in crouch.anims}, {(15, 2), (15, 51)})
+        self.assertIn(frozenset([(15, 0)]), got, "the ground punch throw")
+        self.assertIn(frozenset([(15, 1), (15, 50)]), got, "the ground kick throw")
+        self.assertIn(frozenset([(15, 3)]), got, "the air throw")
+        left = self.leftovers(0x01)
+        self.assertFalse(left & {(15, n) for n in (0, 1, 2, 3, 4, 50, 51)}, left)
+
+    def test_a_throw_is_one_entry_not_one_per_state(self) -> None:
+        for cid in (0x00, 0x01, 0x05):
+            f = tree_for(cid).folder("Throws")
+            names = [e.name for e in f.entries if e.kind == "move"]
+            self.assertEqual(len(names), len(set(names)), names)
 
 
 class AllCharactersTests(unittest.TestCase):
