@@ -248,6 +248,9 @@ HOME_GROUPS: Dict[int, Tuple[str, str]] = {
     19: ("Presentation", "Win poses"),
 }
 # group -> (folder, entry). Listed here only when no move claims the animation.
+# Characters whose catch code is stubbed out or never plays Char_Catch: nothing can play their group 15 animations.
+NO_THROW_CODE_CHARS = frozenset({0x04, 0x18, 0x19, 0x1A, 0x34})
+UNUSED_THROWS_NAME = "Unused throw animations"
 LEFTOVER_GROUPS: Dict[int, Tuple[str, str]] = {
     15: ("Throws", "Other throw animations"),
     20: ("Presentation", "Taunt and the other group 20 animations"),
@@ -659,6 +662,10 @@ class _Builder:
             F[folder].entries.append(e)
         F["Presentation"].entries.extend(taunts)
         self._order_homes()
+        if self.cd.char_id in NO_THROW_CODE_CHARS:
+            for e in F["Throws"].entries:
+                if e.key == f"Throws:{LEFTOVER_GROUPS[15][1]}":
+                    e.name = UNUSED_THROWS_NAME
         # unlinked: every animation and hit row nothing above lists
         listed = {i.ref for f in F.values() for e in f.entries for i in e.items if i.kind == "anim"}
         by_group: Dict[int, Entry] = {}

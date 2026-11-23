@@ -433,6 +433,16 @@ class ThrowsFolderTests(unittest.TestCase):
         self.assertEqual(got[frozenset([(15, 2)])].input, "j.4/6+HK")
         self.assertEqual(self.leftovers(0x00), set())
 
+    def test_leftovers_of_a_character_without_throw_code_are_called_unused(self) -> None:
+        for cid in (0x04, 0x18, 0x19, 0x1A, 0x34):
+            f = tree_for(cid).folder("Throws")
+            rest = [e for e in f.entries if e.kind == "rest"]
+            self.assertEqual([e.name for e in rest], ["Unused throw animations"], hex(cid))
+            self.assertTrue(rest[0].anims, hex(cid))
+        # a character whose throw code is live keeps the plain name for what no code reaches
+        rest = next(e for e in tree_for(0x01).folder("Throws").entries if e.kind == "rest")
+        self.assertEqual(rest.name, "Other throw animations")
+
     def test_zangiefs_dash_throw_has_a_readable_name(self) -> None:
         got = self.throw_entries(0x01)
         dash = next((e for e in got.values() if (15, 5) in {i.ref for i in e.anims} and e.key.endswith(":setter")), None)
