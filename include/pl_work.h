@@ -485,7 +485,8 @@ typedef struct PLAYER_WORK {
 	Uint8	hop_cool_cnt;	/* 55e: Super Hop cooldown (pl_hop_cool_ck): 0 ready, 0xFF a hop was used and the fighter hasn't landed yet, else frames left (counted from the landing) */
 	Uint8	hop_down_cnt;	/* 55f: Super Hop: frames KEY_DOWN has been held in a row (pl_hop_cool_ck), up to 255; a stop needs HOP_HOLD_FRAMES of them */
 	Uint32	nml_used[4];	/* 560: the normals used in the current string, a bit per nml_id (pl_act.c): cleared by act_st_set whenever the fighter is not staying in N_NML_ATCK */
-	Uint8	unk_570[0x5a4 - 0x570];
+	Uint8	hop_active;	/* 570: Super Hop (pl_hop_steer_ck): set by pl_hop_ck when the stop starts, cleared by hits, throws and new rises */
+	Uint8	unk_571[0x5a4 - 0x571];
 } PLAYER_WORK;
 
 /* pl_tbl: a character's routines */

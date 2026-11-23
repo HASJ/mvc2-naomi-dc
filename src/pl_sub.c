@@ -80,12 +80,16 @@ extern Sint16 sjump_ctrl_tbl[][3][2];	/* steering a super jump, by direction and
 extern Sint16 sjump_fall_tbl[];	/* the fall from the top of a super jump */
 extern Sint16 hop_min_rise_tbl[];	/* Super Hop: the lowest a hop can stop, in 1/256 dot */
 extern Uint8 hop_stop_tbl[];	/* Super Hop: the frames its rise takes to stop */
+extern Sint16 hop_ctrl_tbl[][3][2];	/* Super Hop: steering a hop, laid out like sjump_ctrl_tbl */
+extern Sint16 hop_limit_tbl[];	/* Super Hop: the sideways speed limits of a hop, like sjump_limit_tbl */
+extern Sint16 hop_limit_up_tbl[];	/* and sped up */
 extern Sint8 renda_rnd_tbl[16];	/* a random part of renda_cnt's mash */
 
 void pl_work_init( PLAYER_WORK *pl_w );
 void pl_tlocal_init( PLAYER_WORK *pl_w );
 void pl_char_init( PLAYER_WORK *pl_w );
 
+static int pl_hop_steer_ck( PLAYER_WORK *pl_w );
 static void pl_work_clear_1p( void );
 static void pl_work_clear_2p( void );
 static void pl_restart_set( PLAYER_WORK *pl_w );
@@ -879,6 +883,9 @@ void pl_jump_move( PLAYER_WORK *pl_w )
 	if( !pl_w->sjump_flag ){
 		if( !pl_w->speed_up_flag ) tbl = jump_limit_tbl ;
 		else tbl = jump_limit_up_tbl ;
+	} else if( pl_hop_steer_ck( pl_w ) ){
+		if( !pl_w->speed_up_flag ) tbl = hop_limit_tbl ;
+		else tbl = hop_limit_up_tbl ;
 	} else {
 		if( !pl_w->speed_up_flag ) tbl = sjump_limit_tbl ;
 		else tbl = sjump_limit_up_tbl ;
@@ -909,10 +916,12 @@ void pl_jump_move( PLAYER_WORK *pl_w )
 /*			waits (HOP_PENDING) until the fighter has risen		*/
 /*			that far, so the lowest hop is about half a			*/
 /*			normal jump. Both tables are the character's own	*/
-/*			(src/chrmove.c); the steering of a hop is the		*/
-/*			super jump's, sjump_ctrl_tbl. Only the rise			*/
-/*			speed changes, and only								*/
-/*			downward, so steering, the fall and air actions		*/
+/*			(src/chrmove.c). From the frame its stop starts a	*/
+/*			hop steers with its own tables, hop_ctrl_tbl,		*/
+/*			hop_limit_tbl and hop_limit_up_tbl, until it lands	*/
+/*			or a new jump starts (pl_hop_steer_ck, hop_active).	*/
+/*			Only the rise speed changes, and only				*/
+/*			downward, so the fall and air actions				*/
 /*			stay as they were. A jump that follows a super		*/
 /*			jump (an air jump, a wall jump) keeps sjump_flag	*/
 /*			and can stop too; a normal jump can't				*/
@@ -987,9 +996,23 @@ void pl_hop_ck( PLAYER_WORK *pl_w )
 		if( !pl_w->hop_stop_cnt ) pl_w->hop_stop_cnt = 1 ;
 		if( pl_w->hop_stop_cnt > HOP_STOP_MAX ) pl_w->hop_stop_cnt = HOP_STOP_MAX ;
 		pl_w->hop_cool_cnt = HOP_COOL_WAIT ;
+		pl_w->hop_active = 1 ;
 	}
 	pl_w->spd.y *= ( Float )( pl_w->hop_stop_cnt - 1 ) / ( Float )pl_w->hop_stop_cnt ;
 	pl_w->hop_stop_cnt -- ;
+}
+
+/****************************************************************/
+/*			Is the fighter in a Super Hop? From the frame the	*/
+/*			stop starts (pl_hop_ck sets hop_active and			*/
+/*			hop_cool_cnt = HOP_COOL_WAIT) until the fighter		*/
+/*			lands, gets hit or thrown, or starts a new rise.	*/
+/*			Hits, throws and new rises clear hop_active.		*/
+/*			Landing, tag-in and a new round reset the cooldown.	*/
+/****************************************************************/
+static int pl_hop_steer_ck( PLAYER_WORK *pl_w )
+{
+	return pl_w->sjump_flag && pl_w->hop_cool_cnt == HOP_COOL_WAIT && pl_w->hop_active ;
 }
 
 /****************************************************************/
@@ -1006,7 +1029,8 @@ void pl_sjump_ctrl( PLAYER_WORK *pl_w )
 		return ;
 	}
 	if( !( pl_w->pl_sw_new & ( KEY_FORWARD | KEY_BACK ) ) ) return ;
-	d = sjump_ctrl_tbl[pl_w->pl_type][pl_w->jump_dir + 1][( pl_w->pl_sw_new & BACK ) >> 10] * 1.6666666f / 256.0f ;
+	if( pl_hop_steer_ck( pl_w ) ) d = hop_ctrl_tbl[pl_w->pl_type][pl_w->jump_dir + 1][( pl_w->pl_sw_new & BACK ) >> 10] * 1.6666666f / 256.0f ;
+	else d = sjump_ctrl_tbl[pl_w->pl_type][pl_w->jump_dir + 1][( pl_w->pl_sw_new & BACK ) >> 10] * 1.6666666f / 256.0f ;
 	if( pl_w->pl_dir ) pl_w->spd.x += -d ;
 	else pl_w->spd.x += d ;
 }

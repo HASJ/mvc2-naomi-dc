@@ -366,6 +366,7 @@ int pl_air_jump_ck( PLAYER_WORK *pl_w )
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_w->hop_stop_cnt = 0 ;	/* a new rise: a Super Hop stop under way doesn't carry over */
+	pl_w->hop_active = 0 ;	/* nor does its steering (pl_hop_steer_ck) */
 	if( pl_w->sjump_flag ){
 		pl_w->sjump_flag = 0 ;
 		pl_air_jump_spd_set( pl_w ) ;
@@ -404,6 +405,7 @@ Uint8 pl_wall_jump_ck( PLAYER_WORK *pl_w )
 	pl_w->acc.x = 0.0f ;
 	act_st_set( pl_w, N_WALL_JUMP ) ;
 	pl_w->hop_stop_cnt = 0 ;	/* a new rise: a Super Hop stop under way doesn't carry over */
+	pl_w->hop_active = 0 ;	/* nor does its steering (pl_hop_steer_ck) */
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	return 1 ;
 }
@@ -1540,6 +1542,7 @@ static void act_sjump( PLAYER_WORK *pl_w )
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->sjump_flag = 1 ;
 	pl_w->hop_stop_cnt = 0 ;
+	pl_w->hop_active = 0 ;	/* a new rise (pl_hop_steer_ck) */
 	pl_w->sjump_cnt = 0 ;
 	pl_w->jump_hit_flag = 0 ;
 	pl_w->jump_com_cnt = 0 ;
@@ -1581,6 +1584,7 @@ static void act_air_recover( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = 2 ;
 	pl_w->sjump_flag = 1 ;
 	pl_w->hop_stop_cnt = 0 ;
+	pl_w->hop_active = 0 ;	/* a new rise (pl_hop_steer_ck) */
 	pl_char_set( pl_w, Char_Damage, 30 ) ;
 	combo_reset( pl_w ) ;
 }

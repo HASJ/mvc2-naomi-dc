@@ -1445,6 +1445,7 @@ static void act_change_out_recover( PLAYER_WORK *pl_w )
 	pl_w->jump_dir = 1 ;
 	pl_w->sjump_flag = 1 ;
 	pl_w->hop_stop_cnt = 0 ;
+	pl_w->hop_active = 0 ;	/* a new rise (pl_hop_steer_ck) */
 	pl_w->pl_stance = STANCE_AIR ;
 	pl_w->acc.y = -DOT_Y( 0.375f ) ;
 	pl_char_set( pl_w, Char_Jump, 11 ) ;
@@ -1892,6 +1893,7 @@ void pl_caught( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *wk ;
 
+	pl_w->hop_active = 0 ;	/* the throw ends Super Hop steering before recovery */
 	pl_w->fly_flag = 0 ;
 	pl_w->push_ng_timer = 1 ;
 	if( pl_w->vital_new && vs_sys_work.vs_st == VS_FIGHT ){
