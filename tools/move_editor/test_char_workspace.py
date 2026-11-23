@@ -80,7 +80,7 @@ class CharacterWorkspaceTests(unittest.TestCase):
 
     def test_groups_are_on_the_page(self) -> None:
         titles = {str(w.cget("text")) for w in _walk(self.app.char_box) if isinstance(w, ttk.LabelFrame)}
-        for want in ("Walk", "Jump", "Super jump", "Air jump", "Air limits", "Air dash", "Dash & flight", "Body"):
+        for want in ("Walk", "Jump", "Super jump", "Air jump", "Super Hop", "Air limits", "Air dash", "Dash & flight", "Body"):
             self.assertIn(want, titles)
         self.assertTrue(any("Shared by every character" in t for t in titles))
 
@@ -133,6 +133,19 @@ class CharacterWorkspaceTests(unittest.TestCase):
         self.assertEqual(app.char_fields["walk_fwd"]["var"].get(), "1100")
         self.assertTrue(app.dirty_src_c)
         self.assertIn("Unsaved: 1 (character properties", app.var_sb_dirty.get())
+
+    def test_super_hop_fields_stage_edits_and_refuse_out_of_range_values(self) -> None:
+        app = self.app
+        self.assertEqual(app.char_fields["hop_min"]["var"].get(), "7168")
+        self.assertEqual(app.char_fields["hop_stop"]["var"].get(), "5")
+        self.assertIn("28", app.char_fields["hop_min"]["equiv"].cget("text"))  # 7168 / 256 dots above the floor
+        self._type("hop_stop", 12)
+        self._type("hop_min", 5120)
+        self.assertEqual(list(app.src_stage.ops), [SrcOp("prop", "hop_stop", value=12), SrcOp("prop", "hop_min", value=5120)])
+        for ident, text in (("hop_stop", 0), ("hop_stop", 64), ("hop_min", -1)):
+            self._type(ident, text)
+            self.assertTrue(app.char_fields[ident]["widget"].instate(["invalid"]), f"{ident}={text}")
+        self.assertEqual(len(app.src_stage.ops), 2)
 
     def test_the_same_value_stages_nothing(self) -> None:
         self._type("walk_fwd", 1024)

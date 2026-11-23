@@ -60,7 +60,8 @@ class Polish14Tests(unittest.TestCase):
         for width, cols in ((900, 1), (1300, 2), (2400, 3)):
             rows = self._layout_at(width)
             groups, wide = rows[:-1], rows[-1][1]
-            self.assertEqual(len(groups), 8)
+            self.assertEqual(len(groups), len(self.app._char_groups))
+            self.assertGreaterEqual(len(groups), 9)  # Walk, three jumps, Super Hop, Air limits, Air dash, Dash & flight, Body
             for i, (_t, info) in enumerate(groups):  # row by row, left to right
                 self.assertEqual((int(info["row"]), int(info["column"])), (i // cols, i % cols), f"{width}px group {i}")
             self.assertEqual(int(wide["columnspan"]), cols)

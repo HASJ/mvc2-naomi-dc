@@ -216,6 +216,13 @@ class CharacterPanelMixin:
                     self._char_spin(f, by[f"sjctrl_{d}_fwd"], r + 2, 1 + k)
                     self._char_spin(f, by[f"sjctrl_{d}_back"], r + 3, 1 + k)
 
+        # Super Hop: a super jump with down held for 5 frames. Its steering tables are its own fields (added with their props)
+        f = self._char_group(self._char_grid, "Super Hop")
+        self._char_label(f, "Lowest stop height", prop_tip(by["hop_min"]), 0, 0)
+        self._char_spin(f, by["hop_min"], 0, 1, equiv=True, span=3)
+        self._char_label(f, "Frames to stop the rise", prop_tip(by["hop_stop"]), 1, 0)
+        self._char_spin(f, by["hop_stop"], 1, 1, equiv=True, span=3)
+
         # Air limits
         f = self._char_group(self._char_grid, "Air limits")
         self._char_label(f, "Toward", by["jlim_min"].description, 0, 1, "Muted.TLabel")
