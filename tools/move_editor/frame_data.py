@@ -1671,6 +1671,19 @@ def extract_plain_normals(repo_root: Path, char_id: int) -> Dict[Tuple[int, int]
     return out
 
 
+def range_normal_variants(char_id: int, group: int, level: int) -> List[Tuple[str, int, int]]:
+    """Range-selected (name, animation, hit row), from Dhalsim's normal dispatch.
+
+    Standing/crouching far animations use rows 3..5; jumping ones use 6..8.
+    Attack rows follow the six groups in include/pl25_def.h:0x30..0x41.
+    """
+    if char_id != 0x25 or group not in range(7, 13) or level not in range(3):
+        return []
+    base_hit = {7: 0, 8: 3, 9: 6, 10: 9, 11: 12, 12: 15}[group]
+    return [('near', level, base_hit + level),
+            ('far', level + (6 if group >= 11 else 3), 0x30 + base_hit + level)]
+
+
 def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal]:
     """Every stick-direction branch of a character's normals that picks another animation than the plain normal.
 

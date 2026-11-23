@@ -403,14 +403,32 @@ def build_normals(
     for group, first_hit, prefix, label, air in NORMAL_GROUPS:
         for i, lvl in enumerate(LEVELS):
             g, a, picked_atck = group, i, None
+            btn = lvl + STRENGTHS[group]
+            inp = f"{prefix}{btn}"
+            variants = fd.range_normal_variants(data.char_id, group, i)
+            if variants:
+                for distance, anim, hit_no in variants:
+                    row = Row("NORM", f"{inp} ({distance})", inp,
+                              move_id="norm_" + _normalize_key(inp).lower() + ":" + distance)
+                    row.measure_input = inp
+                    states = [(group, anim, False)]
+                    code_timed = group == 10 and distance == 'far'
+                    if code_timed:
+                        states.append((group, i + 6, False))
+                    props = list((extra.get(_normalize_key(inp)) or {}).get("properties", []))
+                    fill_timing(row, data, states, hit_no, air, ref_damage, bounce_rules, props)
+                    row.recipe = {"kind": "norm", "air": air, "extra": props, "code_timed": code_timed}
+                    row.setup = setup_for("", air, False) + ",range:" + distance
+                    if code_timed:
+                        _mark_code_timed(row)
+                    rows.append(row)
+                continue
             if (group, i) in plain:
                 pg, pa, _sym, pn = plain[(group, i)]
                 if (pg, pa) != (group, i) and data.has_anim(pg, pa):
                     g, a, picked_atck = pg, pa, pn  # the code plays another animation: the game's, not the catalog's
             if not data.has_anim(g, a):
                 continue
-            btn = lvl + STRENGTHS[group]
-            inp = f"{prefix}{btn}"
             row = Row("NORM", f"{label} {btn}", inp, move_id="norm_" + _normalize_key(inp).lower())
             row.measure_input = inp
             fill_timing(
@@ -432,6 +450,14 @@ def build_normals(
                 row.setup = "skip"
             rows.append(row)
     return rows
+
+
+def _mark_code_timed(row: Row) -> None:
+    """The far slide switches animation when its code-controlled speed reaches zero."""
+    row.st = row.act = row.rec = row.hit = row.blk = "-"
+    row.notes = [n for n in row.notes if "recovery continues" not in n]
+    row.notes.append(f"{row.name}: timing depends on the code-controlled slide and follow-up; total timing is unknown")
+    row.computed = row.values()
 
 
 def _measure_command(command: str) -> str:
@@ -728,6 +754,8 @@ def refill(row: Row, data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_
         return new
     fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or ())  # type: ignore[arg-type]
     if kind == "norm":
+        if r.get("code_timed"):
+            _mark_code_timed(new)
         if new.src == "-":
             new.props = [p for p in new.props if not p.startswith("Invuln")]
             new.computed = new.values()
