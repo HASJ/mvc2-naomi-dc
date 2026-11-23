@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1258 move(s) where the in-game measurement differs from the computed frame data.
+1040 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -90,30 +90,6 @@ Input `2LK`, status OK.
 | hit | +2 | +4 | +2 |
 | blk | +1 | +3 | +2 |
 
-## Ryu (00): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 5 | 5 |  |
-| hit | - | +6 |  |
-| blk | - | +5 |  |
-
-## Ryu (00): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 5 | 5 |  |
-| rec | 13 | 13 |  |
-| hit | - | +11 |  |
-| blk | - | +6 |  |
-
 ## Ryu (00): Jump LK `norm_jlk`
 
 Input `j.LK`, status OK.
@@ -124,32 +100,6 @@ Input `j.LK`, status OK.
 | act | 10 | 10 |  |
 | rec | - | 0 |  |
 | hit | - | +7 |  |
-| blk | - | +6 |  |
-
-## Ryu (00): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 7 | 7 |  |
-| rec | 9 | 9 |  |
-| hit | - | +18 |  |
-| blk | - | - |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain,chain_whiffed
-
-## Ryu (00): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 6 | 6 |  |
-| rec | 8 | 8 |  |
-| hit | - | +11 |  |
 | blk | - | +6 |  |
 
 ## Ryu (00): Collarbone Breaker `cmd_6_hp`
@@ -175,32 +125,6 @@ Input `6+HK`, status OK.
 | rec | 4 | 14 | +10 |
 | hit | +6 | -4 | -10 |
 | blk | +5 | -5 | -10 |
-
-## Ryu (00): Jump Up MK `cmd_j_8mk`
-
-Input `j.8MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 4 | 4 |  |
-| rec | 12 | 12 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Ryu (00): Jump Up HK `cmd_j_8hk`
-
-Input `j.8HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 6 | 6 |  |
-| rec | 13 | 13 |  |
-| hit | - | +5 |  |
-| blk | - | +4 |  |
 
 ## Ryu (00): Hadouken (LP) `sp_hadou:LP`
 
@@ -412,18 +336,6 @@ Input `2HK`, status OK.
 | hit | KD | KD |  |
 | blk | -18 | -14 | +4 |
 
-## Zangief (01): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 4 | 4 |  |
-| rec | 18 | 18 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
-
 ## Zangief (01): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -451,32 +363,6 @@ Input `j.HP`, status OK.
 | blk | - | - |  |
 
 Harness note: whiffed,unblocked
-
-## Zangief (01): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 7 | 7 |  |
-| rec | 8 | 8 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
-
-## Zangief (01): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 6 | 6 |  |
-| rec | 10 | 10 |  |
-| hit | - | - |  |
-| blk | - | -2 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,keep_st,chain,chain_whiffed
 
 ## Zangief (01): Jump HK `norm_jhk`
 
@@ -630,18 +516,6 @@ Input `5HP`, status OK.
 | hit | +0 | +4 | +4 |
 | blk | -7 | -3 | +4 |
 
-## Guile (02): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 10 | 10 |  |
-| rec | 10 | 10 |  |
-| hit | - | -8 |  |
-| blk | - | -9 |  |
-
 ## Guile (02): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -656,42 +530,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Guile (02): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 4 | 4 |  |
-| rec | 10 | 10 |  |
-| hit | - | +13 |  |
-| blk | - | +8 |  |
-
-## Guile (02): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 6 | 6 |  |
-| hit | - | +5 |  |
-| blk | - | +4 |  |
-
-## Guile (02): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 5 | 5 |  |
-| rec | 13 | 13 |  |
-| hit | - | +15 |  |
-| blk | - | +10 |  |
-
 ## Guile (02): Back Light Kick `cmd_4_lk`
 
 Input `4+LK`, status OK.
@@ -703,30 +541,6 @@ Input `4+LK`, status OK.
 | rec | 3 | 20 | +17 |
 | hit | +15 | -2 | -17 |
 | blk | +8 | -9 | -17 |
-
-## Guile (02): Jump HP, stick up `cmd_j_8hp`
-
-Input `j.8HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 4 | 4 |  |
-| rec | 10 | 10 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
-
-## Guile (02): Jump Up LK `cmd_j_8lk`
-
-Input `j.8LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 10 | 10 |  |
-| hit | - | +10 |  |
-| blk | - | +9 |  |
 
 ## Guile (02): Jump MK, stick up `cmd_j_8mk`
 
@@ -741,18 +555,6 @@ Input `j.8MK`, status OK.
 | blk | - | -1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Guile (02): Jump HK, stick up `cmd_j_8hk`
-
-Input `j.8HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 5 | 5 |  |
-| rec | 13 | 13 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
 
 ## Guile (02): Sonic Boom (LP) `sp_sonic:LP`
 
@@ -952,18 +754,6 @@ Input `2MK`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_rec,chain
 
-## Morrigan (03): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 8 | 8 |  |
-| rec | 16 | 16 |  |
-| hit | - | -6 |  |
-| blk | - | -7 |  |
-
 ## Morrigan (03): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -977,56 +767,6 @@ Input `j.MP`, status OK.
 | blk | - | +3 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Morrigan (03): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 12 | 12 |  |
-| act | 4 | 4 |  |
-| rec | 19 | 19 |  |
-| hit | - | +13 |  |
-| blk | - | +8 |  |
-
-## Morrigan (03): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 11 | 11 |  |
-| rec | 10 | 10 |  |
-| hit | - | +5 |  |
-| blk | - | +4 |  |
-
-## Morrigan (03): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 4 | 4 |  |
-| rec | 13 | 13 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Morrigan (03): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 4 | 4 |  |
-| rec | 21 | 21 |  |
-| hit | - | +13 |  |
-| blk | - | +8 |  |
 
 ## Morrigan (03): Hop Kick `cmd_6_hk`
 
@@ -1238,18 +978,6 @@ Input `2MP`, status OK.
 
 Harness note: st_from_hit,keep_act,chain
 
-## Anakaris (04): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 15 | 15 |  |
-| rec | 12 | 12 |  |
-| hit | - | -15 |  |
-| blk | - | -16 |  |
-
 ## Anakaris (04): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -1263,18 +991,6 @@ Input `j.MP`, status OK.
 | blk | - | -6 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Anakaris (04): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 6 | 6 |  |
-| rec | 27 | 27 |  |
-| hit | - | -14 |  |
-| blk | - | -19 |  |
 
 ## Anakaris (04): Jump Diagonal Kick `cmd_j_1_3lk`
 
@@ -1631,18 +1347,6 @@ Input `j.HP`, status OK.
 | rec | 31 | 25 | -6 |
 | hit | - | +12 |  |
 | blk | - | +7 |  |
-
-## Strider Hiryu (05): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 8 | 8 |  |
-| rec | 12 | 12 |  |
-| hit | - | +0 |  |
-| blk | - | -1 |  |
 
 ## Strider Hiryu (05): Jump MK `norm_jmk`
 
@@ -2259,18 +1963,6 @@ Input `2LK`, status OK.
 | hit | +0 | +2 | +2 |
 | blk | -1 | +1 | +2 |
 
-## Cyclops (06): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 14 | 14 |  |
-| hit | - | +10 |  |
-| blk | - | +9 |  |
-
 ## Cyclops (06): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -2284,30 +1976,6 @@ Input `j.MP`, status OK.
 | blk | - | +2 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Cyclops (06): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 8 | 8 |  |
-| rec | 18 | 18 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
-## Cyclops (06): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 12 | 12 |  |
-| hit | - | +9 |  |
-| blk | - | +8 |  |
 
 ## Cyclops (06): Jump MK `norm_jmk`
 
@@ -2337,30 +2005,6 @@ Input `j.2MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Cyclops (06): Jump Down HP `cmd_j_2hp`
-
-Input `j.2HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 9 | 9 |  |
-| rec | 7 | 7 |  |
-| hit | - | +17 |  |
-| blk | - | +10 |  |
-
-## Cyclops (06): Jump Down LK `cmd_j_2lk`
-
-Input `j.2LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 14 | 14 |  |
-| hit | - | -5 |  |
-| blk | - | -10 |  |
-
 ## Cyclops (06): Jump Down MK `cmd_j_2mk`
 
 Input `j.2MK`, status OK.
@@ -2374,18 +2018,6 @@ Input `j.2MK`, status OK.
 | blk | - | - |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain,chain_whiffed
-
-## Cyclops (06): Jump Down HK `cmd_j_2hk`
-
-Input `j.2HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 7 | 7 |  |
-| rec | 12 | 12 |  |
-| hit | - | +7 |  |
-| blk | - | +0 |  |
 
 ## Cyclops (06): Optic Blast (LP) `sp_blast:LP`
 
@@ -2611,18 +2243,6 @@ Input `2LK`, status OK.
 | hit | +0 | +2 | +2 |
 | blk | -1 | +1 | +2 |
 
-## Wolverine (07): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 10 | 10 |  |
-| rec | 10 | 10 |  |
-| hit | - | -7 |  |
-| blk | - | -8 |  |
-
 ## Wolverine (07): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -2636,30 +2256,6 @@ Input `j.MP`, status OK.
 | blk | - | -1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Wolverine (07): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 4 | 4 |  |
-| rec | 20 | 20 |  |
-| hit | - | -3 |  |
-| blk | - | -8 |  |
-
-## Wolverine (07): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 13 | 13 |  |
-| rec | 8 | 8 |  |
-| hit | - | -8 |  |
-| blk | - | -9 |  |
 
 ## Wolverine (07): Jump MK `norm_jmk`
 
@@ -2902,70 +2498,6 @@ Input `5HK`, status OK.
 | hit | +0 | +2 | +2 |
 | blk | -7 | -5 | +2 |
 
-## Psylocke (08): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 13 | 13 |  |
-| rec | 4 | 4 |  |
-| hit | - | +5 |  |
-| blk | - | +4 |  |
-
-## Psylocke (08): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 8 | 8 |  |
-| rec | 2 | 2 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Psylocke (08): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 4 | 4 |  |
-| rec | 17 | 17 |  |
-| hit | - | +12 |  |
-| blk | - | +7 |  |
-
-## Psylocke (08): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 13 | 13 |  |
-| rec | 9 | 9 |  |
-| hit | - | +7 |  |
-| blk | - | +6 |  |
-
-## Psylocke (08): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | 7 | 7 |  |
-| hit | - | +18 |  |
-| blk | - | - |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain,chain_whiffed
-
 ## Psylocke (08): Jump HK `norm_jhk`
 
 Input `j.HK`, status OK.
@@ -3003,18 +2535,6 @@ Input `6+HK`, status OK.
 | rec | 17 | 15 | -2 |
 | hit | +1 | +3 | +2 |
 | blk | -6 | -4 | +2 |
-
-## Psylocke (08): Jump Up HK (2 hits) `cmd_j_8hk`
-
-Input `j.8HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 16(12) | 16(12) |  |
-| rec | 10 | 10 |  |
-| hit | Launch | Launch |  |
-| blk | - | +16 |  |
 
 ## Psylocke (08): Psy-Blast `sp_blast:*`
 
@@ -3158,30 +2678,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Iceman (09): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 2 | 2 |  |
-| rec | 24 | 24 |  |
-| hit | - | +14 |  |
-| blk | - | +9 |  |
-
-## Iceman (09): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 6 | 6 |  |
-| hit | - | -4 |  |
-| blk | - | -5 |  |
-
 ## Iceman (09): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -3196,18 +2692,6 @@ Input `j.MK`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Iceman (09): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 4 | 4 |  |
-| rec | 16 | 16 |  |
-| hit | - | +9 |  |
-| blk | - | +8 |  |
-
 ## Iceman (09): Jump HP, stick down `cmd_j_2hp`
 
 Input `j.2HP`, status OK.
@@ -3219,18 +2703,6 @@ Input `j.2HP`, status OK.
 | rec | - | 21 |  |
 | hit | - | +24 |  |
 | blk | - | +21 |  |
-
-## Iceman (09): Jump HK, stick down `cmd_j_2hk`
-
-Input `j.2HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 8 | 8 |  |
-| rec | 10 | 10 |  |
-| hit | - | +10 |  |
-| blk | - | +9 |  |
 
 ## Iceman (09): Ice Avalanche (LK) `sp_avalanche:LK`
 
@@ -3488,30 +2960,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Rogue (0a): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 6 | 6 |  |
-| rec | 12 | 12 |  |
-| hit | - | +20 |  |
-| blk | - | +13 |  |
-
-## Rogue (0a): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | 8 | 8 |  |
-| hit | - | +9 |  |
-| blk | - | +8 |  |
-
 ## Rogue (0a): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -3525,18 +2973,6 @@ Input `j.MK`, status OK.
 | blk | - | +2 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Rogue (0a): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 5 | 5 |  |
-| rec | 12 | 12 |  |
-| hit | - | +23 |  |
-| blk | - | +16 |  |
 
 ## Rogue (0a): Jump Down HK `cmd_j_2hk`
 
@@ -3776,18 +3212,6 @@ Input `2HP`, status OK.
 | hit | Launch | Launch |  |
 | blk | -13 | -11 | +2 |
 
-## Captain America (0b): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 6 | 6 |  |
-| rec | 10 | 10 |  |
-| hit | - | +2 |  |
-| blk | - | +1 |  |
-
 ## Captain America (0b): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -3814,18 +3238,6 @@ Input `j.HP`, status OK.
 | hit | - | +12 |  |
 | blk | - | +7 |  |
 
-## Captain America (0b): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 9 | 9 |  |
-| rec | 5 | 5 |  |
-| hit | - | +10 |  |
-| blk | - | +9 |  |
-
 ## Captain America (0b): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -3839,42 +3251,6 @@ Input `j.MK`, status OK.
 | blk | - | -1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Captain America (0b): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 6 | 6 |  |
-| rec | 18 | 18 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-## Captain America (0b): Jump HK, stick down `cmd_j_2hk`
-
-Input `j.2HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 5 | 5 |  |
-| rec | 18 | 18 |  |
-| hit | - | -4 |  |
-| blk | - | -9 |  |
-
-## Captain America (0b): Jump HK, stick up `cmd_j_8hk`
-
-Input `j.8HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 16 | 16 |  |
-| rec | 11 | 11 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
 
 ## Captain America (0b): Shield Slash (HP) `sp_slash:HP`
 
@@ -4034,18 +3410,6 @@ Input `2HK`, status OK.
 | hit | KD | KD |  |
 | blk | -21 | -17 | +4 |
 
-## Spider-Man (0c): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 10 | 10 |  |
-| rec | 9 | 9 |  |
-| hit | - | -7 |  |
-| blk | - | -8 |  |
-
 ## Spider-Man (0c): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -4059,30 +3423,6 @@ Input `j.MP`, status OK.
 | blk | - | -2 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Spider-Man (0c): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 5 | 5 |  |
-| rec | 25 | 25 |  |
-| hit | - | +12 |  |
-| blk | - | +7 |  |
-
-## Spider-Man (0c): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 8 | 8 |  |
-| rec | 11 | 11 |  |
-| hit | - | -7 |  |
-| blk | - | -8 |  |
 
 ## Spider-Man (0c): Jump MK `norm_jmk`
 
@@ -4348,42 +3688,6 @@ Input `2HK`, status OK.
 | hit | Launch | Launch |  |
 | blk | -27 | -23 | +4 |
 
-## Hulk (0d): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 12 | 12 |  |
-| rec | 4 | 4 |  |
-| hit | - | +11 |  |
-| blk | - | +17 |  |
-
-## Hulk (0d): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 15 | 15 |  |
-| act | 9 | 9 |  |
-| rec | 20 | 20 |  |
-| hit | - | -3 |  |
-| blk | - | -4 |  |
-
-## Hulk (0d): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | 9 | 9 |  |
-| hit | - | -7 |  |
-| blk | - | -1 |  |
-
 ## Hulk (0d): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -4397,18 +3701,6 @@ Input `j.MK`, status OK.
 | blk | - | -8 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Hulk (0d): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 16 | 16 |  |
-| act | 8 | 8 |  |
-| rec | 10 | 10 |  |
-| hit | - | +17 |  |
-| blk | - | +16 |  |
 
 ## Hulk (0d): Gamma Charge (LK) `sp_charge:LK`
 
@@ -4688,18 +3980,6 @@ Input `j.HP`, status OK.
 | hit | - | +18 |  |
 | blk | - | +13 |  |
 
-## Venom (0e): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 9 | 9 |  |
-| rec | 8 | 8 |  |
-| hit | - | -5 |  |
-| blk | - | -6 |  |
-
 ## Venom (0e): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -4713,18 +3993,6 @@ Input `j.MK`, status OK.
 | blk | - | -4 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Venom (0e): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 12 | 12 |  |
-| rec | 18 | 18 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
 
 ## Venom (0e): Venom Fang (LP) `sp_fang:LP`
 
@@ -4863,44 +4131,6 @@ Input `5MK`, status OK.
 | blk | -18 | -16 | +2 |
 
 Harness note: st_from_hit,keep_act,chain
-
-## Doctor Doom (0f): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 16 | 16 |  |
-| rec | 8 | 8 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
-
-## Doctor Doom (0f): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 6 | 6 |  |
-| rec | 24 | 24 |  |
-| hit | - | - |  |
-| blk | - | -1 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,keep_st,chain,chain_whiffed
-
-## Doctor Doom (0f): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 12 | 12 |  |
-| rec | 10 | 10 |  |
-| hit | - | +9 |  |
-| blk | - | +8 |  |
 
 ## Doctor Doom (0f): Jump HK `norm_jhk`
 
@@ -5148,18 +4378,6 @@ Input `2MK`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_rec,chain
 
-## Tron Bonne (10): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 12 | 12 |  |
-| rec | 4 | 4 |  |
-| hit | - | -4 |  |
-| blk | - | -5 |  |
-
 ## Tron Bonne (10): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -5185,30 +4403,6 @@ Input `j.HP`, status OK.
 | rec | 47 | 0 | -47 |
 | hit | - | +23 |  |
 | blk | - | +16 |  |
-
-## Tron Bonne (10): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 12 | 12 |  |
-| rec | 16 | 16 |  |
-| hit | - | +6 |  |
-| blk | - | +7 |  |
-
-## Tron Bonne (10): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 2 | 2 |  |
-| rec | 20 | 20 |  |
-| hit | - | +3 |  |
-| blk | - | -4 |  |
 
 ## Tron Bonne (10): Bonne Strike `sp_strike:*`
 
@@ -5452,56 +4646,6 @@ Input `2MK`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_rec,chain
 
-## Jill (11): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | 14 | 14 |  |
-| hit | - | +6 |  |
-| blk | - | +5 |  |
-
-## Jill (11): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 8 | 8 |  |
-| rec | 14 | 14 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Jill (11): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 4 | 4 |  |
-| rec | 24 | 24 |  |
-| hit | - | +17 |  |
-| blk | - | +10 |  |
-
-## Jill (11): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | 14 | 14 |  |
-| hit | - | -12 |  |
-| blk | - | -13 |  |
-
 ## Jill (11): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -5515,18 +4659,6 @@ Input `j.MK`, status OK.
 | blk | - | +0 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Jill (11): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 14 | 14 |  |
-| act | 9 | 9 |  |
-| rec | 15 | 15 |  |
-| hit | - | +18 |  |
-| blk | - | +11 |  |
 
 ## Jill (11): Cerberus Escape `sp_cerberus:*`
 
@@ -5866,18 +4998,6 @@ Input `2HK`, status OK.
 | hit | KD | KD |  |
 | blk | -23 | -11 | +12 |
 
-## Hayato (12): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | 8 | 8 |  |
-| hit | - | +9 |  |
-| blk | - | +8 |  |
-
 ## Hayato (12): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -5892,30 +5012,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Hayato (12): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 14 | 14 |  |
-| act | 6 | 6 |  |
-| rec | 12 | 12 |  |
-| hit | - | +22 |  |
-| blk | - | +15 |  |
-
-## Hayato (12): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 6 | 6 |  |
-| hit | - | -4 |  |
-| blk | - | -5 |  |
-
 ## Hayato (12): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -5929,18 +5025,6 @@ Input `j.MK`, status OK.
 | blk | - | -7 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Hayato (12): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 4 | 4 |  |
-| rec | 14 | 14 |  |
-| hit | - | +21 |  |
-| blk | - | +14 |  |
 
 ## Hayato (12): Back + standing HP `cmd_4_hp`
 
@@ -6340,18 +5424,6 @@ Input `j.HP`, status OK.
 | hit | - | - |  |
 | blk | - | +16 |  |
 
-## Ruby Heart (13): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | 6 | 6 |  |
-| hit | - | +10 |  |
-| blk | - | +9 |  |
-
 ## Ruby Heart (13): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -6365,18 +5437,6 @@ Input `j.MK`, status OK.
 | blk | - | +1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Ruby Heart (13): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 3 | 3 |  |
-| rec | 6 | 6 |  |
-| hit | - | - |  |
-| blk | - | +13 |  |
 
 ## Ruby Heart (13): Schwarzaile (LP) `sp_schwarz:LP`
 
@@ -6708,18 +5768,6 @@ Input `2HK`, status OK.
 | hit | Launch | Launch |  |
 | blk | -16 | -11 | +5 |
 
-## SonSon (14): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 6 | 6 |  |
-| rec | 14 | 14 |  |
-| hit | - | -6 |  |
-| blk | - | -7 |  |
-
 ## SonSon (14): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -6734,30 +5782,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,chain
 
-## SonSon (14): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 6 | 6 |  |
-| rec | 17 | 17 |  |
-| hit | - | +14 |  |
-| blk | - | +9 |  |
-
-## SonSon (14): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 8 | 8 |  |
-| rec | 14 | 14 |  |
-| hit | - | +8 |  |
-| blk | - | +7 |  |
-
 ## SonSon (14): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -6771,18 +5795,6 @@ Input `j.MK`, status OK.
 | blk | - | -2 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## SonSon (14): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 2 | 2 |  |
-| rec | 21 | 21 |  |
-| hit | - | -9 |  |
-| blk | - | -10 |  |
 
 ## SonSon (14): Forward HP `cmd_6_hp`
 
@@ -7107,18 +6119,6 @@ Input `2HK`, status OK.
 | hit | KD | KD |  |
 | blk | -3 | -7 | -4 |
 
-## Amingo (15): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 10 | 10 |  |
-| rec | 6 | 6 |  |
-| hit | - | -1 |  |
-| blk | - | -2 |  |
-
 ## Amingo (15): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -7132,30 +6132,6 @@ Input `j.MP`, status OK.
 | blk | - | -3 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Amingo (15): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 12 | 12 |  |
-| act | 4 | 4 |  |
-| rec | 17 | 17 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-## Amingo (15): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 8 | 8 |  |
-| hit | - | +0 |  |
-| blk | - | -1 |  |
 
 ## Amingo (15): Jump MK `norm_jmk`
 
@@ -7476,18 +6452,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Marrow (16): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 6 | 6 |  |
-| rec | 16 | 16 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
 ## Marrow (16): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -7501,18 +6465,6 @@ Input `j.MK`, status OK.
 | blk | - | +2 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Marrow (16): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 4 | 4 |  |
-| rec | 17 | 17 |  |
-| hit | - | +10 |  |
-| blk | - | +9 |  |
 
 ## Marrow (16): Bone-merang (LP) `sp_bone:LP`
 
@@ -7767,18 +6719,6 @@ Input `j.MK`, status OK.
 | blk | - | -3 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Cable (17): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 6 | 6 |  |
-| rec | 18 | 18 |  |
-| hit | - | +21 |  |
-| blk | - | +14 |  |
 
 ## Cable (17): Forward HK (step in) `cmd_6_hk`
 
@@ -8400,18 +7340,6 @@ Input `2MK`, status OK.
 
 Harness note: st_from_hit,keep_act,chain
 
-## Chun-Li (1b): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 9 | 9 |  |
-| rec | 4 | 4 |  |
-| hit | - | -1 |  |
-| blk | - | -2 |  |
-
 ## Chun-Li (1b): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -8426,30 +7354,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Chun-Li (1b): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 4 | 4 |  |
-| rec | 16 | 16 |  |
-| hit | - | -1 |  |
-| blk | - | -6 |  |
-
-## Chun-Li (1b): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 8 | 8 |  |
-| rec | 6 | 6 |  |
-| hit | - | -2 |  |
-| blk | - | -3 |  |
-
 ## Chun-Li (1b): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -8463,18 +7367,6 @@ Input `j.MK`, status OK.
 | blk | - | +7 |  |
 
 Harness note: st_from_hit,keep_act,chain
-
-## Chun-Li (1b): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 14(11) | 14(11) |  |
-| rec | 17 | 17 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
 
 ## Chun-Li (1b): Reishiki Kikou Ken `cmd_6_hp`
 
@@ -8511,18 +7403,6 @@ Input `j.2HK`, status OK.
 | rec | - | 0 |  |
 | hit | - | +14 |  |
 | blk | - | +9 |  |
-
-## Chun-Li (1b): Kaku Yoku Da `cmd_j_6hk`
-
-Input `j.6HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 8 | 8 |  |
-| rec | 9 | 9 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
 
 ## Chun-Li (1b): Kikou Ken `sp_kikou:*`
 
@@ -8735,70 +7615,6 @@ Input `2MK`, status OK.
 | blk | -6 | -4 | +2 |
 
 Harness note: st_from_hit,keep_act,chain
-
-## Mega Man (1c): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 2 | 2 |  |
-| act | 16 | 16 |  |
-| rec | 6 | 6 |  |
-| hit | - | -10 |  |
-| blk | - | -11 |  |
-
-## Mega Man (1c): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 13 | 13 |  |
-| rec | 9 | 9 |  |
-| hit | - | +1 |  |
-| blk | - | +0 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Mega Man (1c): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 16 | 16 |  |
-| rec | 8 | 8 |  |
-| hit | - | +7 |  |
-| blk | - | +6 |  |
-
-## Mega Man (1c): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 13 | 13 |  |
-| rec | 8 | 8 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Mega Man (1c): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 11 | 11 |  |
-| rec | 10 | 10 |  |
-| hit | - | +12 |  |
-| blk | - | +7 |  |
 
 ## Mega Man (1c): Mega Buster (charged) `sp_buster:*`
 
@@ -9043,56 +7859,6 @@ Input `2LK`, status OK.
 | hit | -8 | -6 | +2 |
 | blk | -9 | -7 | +2 |
 
-## Roll (1d): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 19 | 19 |  |
-| rec | 6 | 6 |  |
-| hit | - | +3 |  |
-| blk | - | +2 |  |
-
-## Roll (1d): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 11 | 11 |  |
-| rec | 8 | 8 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Roll (1d): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 2 | 2 |  |
-| rec | 18 | 18 |  |
-| hit | - | +6 |  |
-| blk | - | +1 |  |
-
-## Roll (1d): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 13 | 13 |  |
-| rec | 8 | 8 |  |
-| hit | - | +2 |  |
-| blk | - | +1 |  |
-
 ## Roll (1d): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -9106,30 +7872,6 @@ Input `j.MK`, status OK.
 | blk | - | +10 |  |
 
 Harness note: st_from_hit,keep_act,chain
-
-## Roll (1d): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 4 | 4 |  |
-| rec | 12 | 12 |  |
-| hit | - | +8 |  |
-| blk | - | +3 |  |
-
-## Roll (1d): Jump HK, stick up `cmd_j_8hk`
-
-Input `j.8HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 14 | 14 |  |
-| rec | 8 | 8 |  |
-| hit | - | +7 |  |
-| blk | - | +2 |  |
 
 ## Roll (1d): Roll Buster `sp_buster:*`
 
@@ -9318,32 +8060,6 @@ Input `j.LP`, status OK.
 | hit | - | +10 |  |
 | blk | - | +9 |  |
 
-## Akuma (1e): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 8 | 8 |  |
-| rec | 2 | 2 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Akuma (1e): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 6 | 6 |  |
-| rec | 4 | 4 |  |
-| hit | - | +14 |  |
-| blk | - | +9 |  |
-
 ## Akuma (1e): Jump LK `norm_jlk`
 
 Input `j.LK`, status OK.
@@ -9355,18 +8071,6 @@ Input `j.LK`, status OK.
 | rec | - | 0 |  |
 | hit | - | +8 |  |
 | blk | - | +7 |  |
-
-## Akuma (1e): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 6 | 6 |  |
-| rec | 8 | 8 |  |
-| hit | - | +11 |  |
-| blk | - | +6 |  |
 
 ## Akuma (1e): Zugai Hasatsu `cmd_6_hp`
 
@@ -9391,32 +8095,6 @@ Input `6+HK`, status OK.
 | rec | 4 | 9 | +5 |
 | hit | +13 | +8 | -5 |
 | blk | +8 | +3 | -5 |
-
-## Akuma (1e): Jump Up MK `cmd_j_8mk`
-
-Input `j.8MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 12 | 12 |  |
-| rec | 4 | 4 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Akuma (1e): Jump Up HK `cmd_j_8hk`
-
-Input `j.8HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 6 | 6 |  |
-| rec | 9 | 9 |  |
-| hit | - | +13 |  |
-| blk | - | +8 |  |
 
 ## Akuma (1e): Gou Hadouken (LP) `sp_hadou:LP`
 
@@ -9761,18 +8439,6 @@ Input `2HP`, status OK.
 | hit | -18 | -17 | +1 |
 | blk | -19 | -30 | -11 |
 
-## B.B. Hood (1f): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 10 | 10 |  |
-| rec | 7 | 7 |  |
-| hit | - | -5 |  |
-| blk | - | -6 |  |
-
 ## B.B. Hood (1f): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -9786,30 +8452,6 @@ Input `j.MP`, status OK.
 | blk | - | -1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## B.B. Hood (1f): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 12 | 12 |  |
-| act | 14(6) | 14(6) |  |
-| rec | 18 | 18 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-## B.B. Hood (1f): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 6 | 6 |  |
-| hit | - | -4 |  |
-| blk | - | -5 |  |
 
 ## B.B. Hood (1f): Jump MK `norm_jmk`
 
@@ -10133,18 +8775,6 @@ Input `2HK`, status OK.
 | hit | KD | KD |  |
 | blk | -3 | -1 | +2 |
 
-## Felicia (20): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 7 | 7 |  |
-| hit | - | -5 |  |
-| blk | - | -6 |  |
-
 ## Felicia (20): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -10158,56 +8788,6 @@ Input `j.MP`, status OK.
 | blk | - | +0 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Felicia (20): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 5 | 5 |  |
-| rec | 11 | 11 |  |
-| hit | - | +22 |  |
-| blk | - | +15 |  |
-
-## Felicia (20): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 10 | 10 |  |
-| rec | 9 | 9 |  |
-| hit | - | +3 |  |
-| blk | - | +2 |  |
-
-## Felicia (20): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 3 | 3 |  |
-| rec | 10 | 10 |  |
-| hit | - | +0 |  |
-| blk | - | -1 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Felicia (20): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 4 | 4 |  |
-| rec | 13 | 13 |  |
-| hit | - | +22 |  |
-| blk | - | +15 |  |
 
 ## Felicia (20): Delta Kick (LK) `sp_delta:LK`
 
@@ -10410,18 +8990,6 @@ Input `2HP`, status OK.
 | hit | Launch | Launch |  |
 | blk | -7 | -5 | +2 |
 
-## Charlie (21): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 5 | 5 |  |
-| hit | - | -3 |  |
-| blk | - | -4 |  |
-
 ## Charlie (21): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -10435,44 +9003,6 @@ Input `j.MP`, status OK.
 | blk | - | +4 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Charlie (21): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 2 | 2 |  |
-| rec | 12 | 12 |  |
-| hit | - | -3 |  |
-| blk | - | -4 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Charlie (21): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 11 | 11 |  |
-| rec | 11 | 11 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
-
-## Charlie (21): Down + LK in the air `cmd_j_2lk`
-
-Input `j.2LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 6 | 6 |  |
-| hit | - | +8 |  |
-| blk | - | +7 |  |
 
 ## Charlie (21): Sonic Boom `sp_sonic:*`
 
@@ -10513,30 +9043,6 @@ Input `[2]8+HK`, status OK.
 | blk | +6 | +6 |  |
 
 Harness note: unblocked
-
-## Charlie (21): Moonsault Slash (LK) `sp_moonsault:LK`
-
-Input `air 896+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 16 | 16 |  |
-| act | 7 | 7 |  |
-| rec | 4 | 4 |  |
-| hit | KD | KD |  |
-| blk | - | +12 |  |
-
-## Charlie (21): Moonsault Slash (HK) `sp_moonsault:HK`
-
-Input `air 896+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 18 | 18 |  |
-| act | 7 | 7 |  |
-| rec | 4 | 4 |  |
-| hit | KD | KD |  |
-| blk | - | +12 |  |
 
 ## Charlie (21): Sonic Break `sp_break:*`
 
@@ -10640,18 +9146,6 @@ Input `2HP`, status OK.
 | hit | Launch | Launch |  |
 | blk | -13 | -12 | +1 |
 
-## Sakura (22): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 8 | 8 |  |
-| rec | 10 | 10 |  |
-| hit | - | -6 |  |
-| blk | - | -7 |  |
-
 ## Sakura (22): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -10666,30 +9160,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Sakura (22): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 5 | 5 |  |
-| rec | 18 | 18 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
-
-## Sakura (22): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 8 | 8 |  |
-| rec | 10 | 10 |  |
-| hit | - | -6 |  |
-| blk | - | -7 |  |
-
 ## Sakura (22): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -10703,18 +9173,6 @@ Input `j.MK`, status OK.
 | blk | - | +0 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Sakura (22): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 12 | 12 |  |
-| rec | 20 | 20 |  |
-| hit | - | +11 |  |
-| blk | - | +6 |  |
 
 ## Sakura (22): Forward + HK standing `cmd_6_hk`
 
@@ -11164,82 +9622,6 @@ Input `5MK`, status OK.
 
 Harness note: st_from_hit,keep_act,chain
 
-## Dan (23): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | 10 | 10 |  |
-| hit | - | +5 |  |
-| blk | - | +4 |  |
-
-## Dan (23): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 8 | 8 |  |
-| rec | 2 | 2 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Dan (23): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 15 | 15 |  |
-| act | 6 | 6 |  |
-| rec | 4 | 4 |  |
-| hit | - | +13 |  |
-| blk | - | +8 |  |
-
-## Dan (23): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 7 | 7 |  |
-| rec | 9 | 9 |  |
-| hit | - | +4 |  |
-| blk | - | +3 |  |
-
-## Dan (23): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 10 | 10 |  |
-| rec | 4 | 4 |  |
-| hit | - | +18 |  |
-| blk | - | - |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain,chain_whiffed
-
-## Dan (23): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 8 | 8 |  |
-| rec | 10 | 10 |  |
-| hit | - | +14 |  |
-| blk | - | +9 |  |
-
 ## Dan (23): Gadouken (LP) `sp_gadou:LP`
 
 Input `236+LP`, status OK.
@@ -11621,18 +10003,6 @@ Input `2MK`, status OK.
 
 Harness note: st_from_hit,keep_act,chain
 
-## Cammy (24): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 10 | 10 |  |
-| rec | 10 | 10 |  |
-| hit | - | -8 |  |
-| blk | - | -9 |  |
-
 ## Cammy (24): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -11647,30 +10017,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Cammy (24): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 6 | 6 |  |
-| rec | 17 | 17 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
-
-## Cammy (24): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 10 | 10 |  |
-| rec | 8 | 8 |  |
-| hit | - | -6 |  |
-| blk | - | -7 |  |
-
 ## Cammy (24): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -11684,18 +10030,6 @@ Input `j.MK`, status OK.
 | blk | - | +3 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Cammy (24): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 6 | 6 |  |
-| rec | 18 | 18 |  |
-| hit | - | +15 |  |
-| blk | - | +10 |  |
 
 ## Cammy (24): Back HK `cmd_4_hk`
 
@@ -11966,20 +10300,6 @@ Input `j.2LK`, status OK.
 
 Harness note: st_from_hit
 
-## Dhalsim (25): Jump MK, stick down `cmd_j_2mk`
-
-Input `j.2MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 15 | 15 |  |
-| act | 16 | 16 |  |
-| rec | - | - |  |
-| hit | - | +5 |  |
-| blk | - | +4 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
 ## Dhalsim (25): Jump HK, stick down `cmd_j_2hk`
 
 Input `j.2HK`, status OK.
@@ -12162,104 +10482,6 @@ Input `2HP`, status OK.
 
 Harness note: anim=0905
 
-## Dhalsim (25): j.LP (near) `norm_jlp:near`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 4 | 4 |  |
-| rec | 8 | 8 |  |
-| hit | - | +8 |  |
-| blk | - | +7 |  |
-
-Harness note: anim=0b00
-
-## Dhalsim (25): j.HP (near) `norm_jhp:near`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 4 | 4 |  |
-| rec | 8 | 8 |  |
-| hit | - | +15 |  |
-| blk | - | +10 |  |
-
-Harness note: anim=0b02
-
-## Dhalsim (25): j.HP (far) `norm_jhp:far`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 6 | 6 |  |
-| rec | 24 | 24 |  |
-| hit | - | +17 |  |
-| blk | - | +10 |  |
-
-Harness note: anim=0b08
-
-## Dhalsim (25): j.LK (near) `norm_jlk:near`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 2 | 2 |  |
-| rec | 4 | 4 |  |
-| hit | - | +6 |  |
-| blk | - | +5 |  |
-
-Harness note: anim=0c00
-
-## Dhalsim (25): j.LK (far) `norm_jlk:far`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 5 | 5 |  |
-| rec | 9 | 9 |  |
-| hit | - | +3 |  |
-| blk | - | +2 |  |
-
-Harness note: anim=0c06
-
-## Dhalsim (25): j.HK (near) `norm_jhk:near`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 4 | 4 |  |
-| rec | 8 | 8 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
-
-Harness note: anim=0c02
-
-## Dhalsim (25): j.HK (far) `norm_jhk:far`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 9 | 9 |  |
-| rec | 13 | 13 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-Harness note: anim=0c08
-
 ## M. Bison (26): Stand LP `norm_5lp`
 
 Input `5LP`, status OK.
@@ -12322,18 +10544,6 @@ Input `2HP`, status OK.
 | hit | Launch | Launch |  |
 | blk | -2 | +0 | +2 |
 
-## M. Bison (26): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 10 | 10 |  |
-| rec | 8 | 8 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
-
 ## M. Bison (26): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -12348,30 +10558,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## M. Bison (26): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 6 | 6 |  |
-| rec | 15 | 15 |  |
-| hit | - | +23 |  |
-| blk | - | +16 |  |
-
-## M. Bison (26): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 12 | 12 |  |
-| rec | 4 | 4 |  |
-| hit | - | +9 |  |
-| blk | - | +8 |  |
-
 ## M. Bison (26): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -12385,18 +10571,6 @@ Input `j.MK`, status OK.
 | blk | - | +0 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## M. Bison (26): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 8 | 8 |  |
-| rec | 18 | 18 |  |
-| hit | - | +22 |  |
-| blk | - | +15 |  |
 
 ## M. Bison (26): Psycho Shot (LP) `sp_shot:LP`
 
@@ -12620,82 +10794,6 @@ Input `2HP`, status OK.
 | hit | Launch | Launch |  |
 | blk | -8 | -6 | +2 |
 
-## Ken (27): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 5 | 5 |  |
-| hit | - | +6 |  |
-| blk | - | +5 |  |
-
-## Ken (27): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 8 | 8 |  |
-| rec | 2 | 2 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Ken (27): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 5 | 5 |  |
-| rec | 13 | 13 |  |
-| hit | - | +20 |  |
-| blk | - | +13 |  |
-
-## Ken (27): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 10 | 10 |  |
-| rec | 4 | 4 |  |
-| hit | - | +14 |  |
-| blk | - | +9 |  |
-
-## Ken (27): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 3 | 3 |  |
-| rec | 13 | 13 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Ken (27): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 6 | 6 |  |
-| rec | 14 | 14 |  |
-| hit | - | -1 |  |
-| blk | - | -6 |  |
-
 ## Ken (27): Inazuma Kick `cmd_6_hk`
 
 Input `6+HK`, status OK.
@@ -12707,32 +10805,6 @@ Input `6+HK`, status OK.
 | rec | 12 | 12 |  |
 | hit | -1 | +3 | +4 |
 | blk | -6 | -2 | +4 |
-
-## Ken (27): Jump Up MK `cmd_j_8mk`
-
-Input `j.8MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 12 | 12 |  |
-| rec | 12 | 12 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Ken (27): Jump Up HK `cmd_j_8hk`
-
-Input `j.8HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 6 | 6 |  |
-| rec | 13 | 13 |  |
-| hit | - | +19 |  |
-| blk | - | +12 |  |
 
 ## Ken (27): Hadouken (LP) `sp_hadou:LP`
 
@@ -13005,18 +11077,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Gambit (28): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 5 | 5 |  |
-| rec | 21 | 21 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
-
 ## Gambit (28): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -13030,18 +11090,6 @@ Input `j.MK`, status OK.
 | blk | - | +3 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Gambit (28): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 8 | 8 |  |
-| rec | 14 | 14 |  |
-| hit | - | +15 |  |
-| blk | - | +10 |  |
 
 ## Gambit (28): Kinetic Card (LP) `sp_card:LP`
 
@@ -13312,18 +11360,6 @@ Input `j.HP`, status OK.
 | hit | - | - |  |
 | blk | - | +17 |  |
 
-## Juggernaut (29): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 12 | 12 |  |
-| rec | 8 | 8 |  |
-| hit | - | +6 |  |
-| blk | - | +5 |  |
-
 ## Juggernaut (29): Jump HK `norm_jhk`
 
 Input `j.HK`, status OK.
@@ -13509,30 +11545,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Storm (2a): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 6 | 6 |  |
-| rec | 18 | 18 |  |
-| hit | - | +22 |  |
-| blk | - | +15 |  |
-
-## Storm (2a): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 7 | 7 |  |
-| rec | 8 | 8 |  |
-| hit | - | -3 |  |
-| blk | - | -4 |  |
-
 ## Storm (2a): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -13546,18 +11558,6 @@ Input `j.MK`, status OK.
 | blk | - | +0 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Storm (2a): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 4 | 4 |  |
-| rec | 22 | 22 |  |
-| hit | - | +21 |  |
-| blk | - | +14 |  |
 
 ## Storm (2a): Jump MP (stick up) `cmd_j_8mp`
 
@@ -13880,18 +11880,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Sabretooth (2b): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 12 | 12 |  |
-| act | 4 | 4 |  |
-| rec | 15 | 15 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
 ## Sabretooth (2b): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -13905,18 +11893,6 @@ Input `j.MK`, status OK.
 | blk | - | +3 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Sabretooth (2b): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 4 | 4 |  |
-| rec | 17 | 17 |  |
-| hit | - | +17 |  |
-| blk | - | +10 |  |
 
 ## Sabretooth (2b): Berserker Claw (LP) `sp_berserk:LP`
 
@@ -14129,18 +12105,6 @@ Input `2HK`, status OK.
 | hit | KD | KD |  |
 | blk | - | -25 |  |
 
-## Magneto (2c): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 8 | 8 |  |
-| rec | 12 | 12 |  |
-| hit | - | +9 |  |
-| blk | - | +8 |  |
-
 ## Magneto (2c): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -14154,68 +12118,6 @@ Input `j.MP`, status OK.
 | blk | - | +1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Magneto (2c): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 13 | 13 |  |
-| rec | 8 | 8 |  |
-| hit | - | +17 |  |
-| blk | - | +12 |  |
-
-## Magneto (2c): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 10 | 10 |  |
-| rec | 11 | 11 |  |
-| hit | - | +9 |  |
-| blk | - | +8 |  |
-
-## Magneto (2c): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 8 | 8 |  |
-| rec | 23 | 23 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Magneto (2c): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 6 | 6 |  |
-| rec | 15 | 15 |  |
-| hit | - | +11 |  |
-| blk | - | +6 |  |
-
-## Magneto (2c): Jump Down LK `cmd_j_2lk`
-
-Input `j.2LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 11 | 11 |  |
-| rec | 9 | 9 |  |
-| hit | - | +10 |  |
-| blk | - | +9 |  |
 
 ## Magneto (2c): EM Disruptor (LP) `sp_disrupt:LP`
 
@@ -14428,30 +12330,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Shuma-Gorath (2d): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 4(3) | 4(3) |  |
-| rec | 22 | 22 |  |
-| hit | Launch | Launch |  |
-| blk | - | -3 |  |
-
-## Shuma-Gorath (2d): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 9 | 9 |  |
-| rec | 8 | 8 |  |
-| hit | - | -5 |  |
-| blk | - | -6 |  |
-
 ## Shuma-Gorath (2d): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -14465,18 +12343,6 @@ Input `j.MK`, status OK.
 | blk | - | +1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Shuma-Gorath (2d): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 8 | 8 |  |
-| rec | 19 | 19 |  |
-| hit | - | +24 |  |
-| blk | - | +17 |  |
 
 ## Shuma-Gorath (2d): Dive Kick `cmd_j_2hk`
 
@@ -14622,42 +12488,6 @@ Input `2HK`, status OK.
 | hit | Launch | Launch |  |
 | blk | -19 | -14 | +5 |
 
-## War Machine (2e): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 12 | 12 |  |
-| rec | 11 | 11 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
-
-## War Machine (2e): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 9 | 9 |  |
-| rec | 18 | 18 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
-## War Machine (2e): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 10 | 10 |  |
-| rec | 9 | 9 |  |
-| hit | - | -7 |  |
-| blk | - | -8 |  |
-
 ## War Machine (2e): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -14671,18 +12501,6 @@ Input `j.MK`, status OK.
 | blk | - | -2 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## War Machine (2e): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 6 | 6 |  |
-| rec | 22 | 22 |  |
-| hit | - | +8 |  |
-| blk | - | +3 |  |
 
 ## War Machine (2e): Jump HP (stick down) `cmd_j_2hp`
 
@@ -14707,18 +12525,6 @@ Input `j.2HK`, status OK.
 | rec | - | 0 |  |
 | hit | - | -26 |  |
 | blk | - | -31 |  |
-
-## War Machine (2e): Jump HK (stick up) `cmd_j_8hk`
-
-Input `j.8HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 10 | 10 |  |
-| rec | 19 | 19 |  |
-| hit | Launch | Launch |  |
-| blk | - | +13 |  |
 
 ## War Machine (2e): Smart Bomb `cmd_hp_lk`
 
@@ -14922,18 +12728,6 @@ Input `2MP`, status OK.
 
 Harness note: st_from_hit,keep_act,chain,chain_whiffed
 
-## Silver Samurai (2f): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | 16 | 16 |  |
-| hit | - | -14 |  |
-| blk | - | -15 |  |
-
 ## Silver Samurai (2f): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -14959,32 +12753,6 @@ Input `j.HP`, status OK.
 | rec | 243 | 25 | -218 |
 | hit | - | -14 |  |
 | blk | - | -19 |  |
-
-## Silver Samurai (2f): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 18 | 18 |  |
-| rec | 4 | 4 |  |
-| hit | - | +6 |  |
-| blk | - | +5 |  |
-
-## Silver Samurai (2f): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 2 | 2 |  |
-| rec | 14 | 14 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
 
 ## Silver Samurai (2f): Jump HK `norm_jhk`
 
@@ -15203,18 +12971,6 @@ Input `2HP`, status OK.
 | hit | -14 | +4 | +18 |
 | blk | -21 | -3 | +18 |
 
-## Omega Red (30): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 6 | 6 |  |
-| rec | 9 | 9 |  |
-| hit | - | -3 |  |
-| blk | - | -4 |  |
-
 ## Omega Red (30): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -15240,32 +12996,6 @@ Input `j.HP`, status OK.
 | rec | 30 | 13 | -17 |
 | hit | - | +18 |  |
 | blk | - | +13 |  |
-
-## Omega Red (30): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 6 | 6 |  |
-| rec | 4 | 4 |  |
-| hit | - | +4 |  |
-| blk | - | +3 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Omega Red (30): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 12 | 12 |  |
-| rec | 16 | 16 |  |
-| hit | - | +16 |  |
-| blk | - | +11 |  |
 
 ## Omega Red (30): Carbonadium Coil `sp_coil:*`
 
@@ -15360,56 +13090,6 @@ Input `5HP`, status OK.
 | hit | -18 | -5 | +13 |
 | blk | -23 | -20 | +3 |
 
-## Spiral (31): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 16 | 16 |  |
-| rec | 10 | 10 |  |
-| hit | - | -14 |  |
-| blk | - | -15 |  |
-
-## Spiral (31): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 3 | 3 |  |
-| rec | 6 | 6 |  |
-| hit | - | +3 |  |
-| blk | - | +2 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Spiral (31): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 8 | 8 |  |
-| rec | 21 | 21 |  |
-| hit | - | -4 |  |
-| blk | - | -11 |  |
-
-## Spiral (31): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 16 | 16 |  |
-| rec | 11 | 11 |  |
-| hit | - | -15 |  |
-| blk | - | -16 |  |
-
 ## Spiral (31): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -15423,32 +13103,6 @@ Input `j.MK`, status OK.
 | blk | - | -1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Spiral (31): Jump MP (stick down) `cmd_j_2mp`
-
-Input `j.2MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 7 | 7 |  |
-| rec | 6 | 6 |  |
-| hit | - | +3 |  |
-| blk | - | +2 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Spiral (31): Jump HP (stick down) `cmd_j_2hp`
-
-Input `j.2HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 3 | 3 |  |
-| rec | 24 | 24 |  |
-| hit | - | -2 |  |
-| blk | - | -9 |  |
 
 ## Spiral (31): Jump MK (stick up) `cmd_j_8mk`
 
@@ -15686,18 +13340,6 @@ Input `2HK`, status OK.
 | hit | KD | KD |  |
 | blk | -11 | -10 | +1 |
 
-## Colossus (32): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 17 | 17 |  |
-| rec | 8 | 8 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
-
 ## Colossus (32): Jump HP `norm_jhp`
 
 Input `j.HP`, status OK.
@@ -15709,18 +13351,6 @@ Input `j.HP`, status OK.
 | rec | 23 | 20 | -3 |
 | hit | - | +24 |  |
 | blk | - | +17 |  |
-
-## Colossus (32): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 6 | 6 |  |
-| rec | 16 | 16 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
 
 ## Colossus (32): Jump MK `norm_jmk`
 
@@ -15747,18 +13377,6 @@ Input `j.HK`, status OK.
 | rec | 22 | 20 | -2 |
 | hit | - | +21 |  |
 | blk | - | +14 |  |
-
-## Colossus (32): Jump Forward HP `cmd_j_6hp`
-
-Input `j.6HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 9 | 9 |  |
-| rec | 15 | 15 |  |
-| hit | - | +24 |  |
-| blk | - | +17 |  |
 
 ## Colossus (32): Power Tackle (LK) `sp_tackle:LK`
 
@@ -15867,18 +13485,6 @@ Input `j.HP`, status OK.
 | hit | - | +18 |  |
 | blk | - | +13 |  |
 
-## Iron Man (33): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 9 | 9 |  |
-| rec | 7 | 7 |  |
-| hit | - | -4 |  |
-| blk | - | -5 |  |
-
 ## Iron Man (33): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -15892,18 +13498,6 @@ Input `j.MK`, status OK.
 | blk | - | -2 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Iron Man (33): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 6 | 6 |  |
-| rec | 16 | 16 |  |
-| hit | - | +10 |  |
-| blk | - | +5 |  |
 
 ## Iron Man (33): Jump HP (stick up) `cmd_j_8hp`
 
@@ -15944,18 +13538,6 @@ Input `j.2HK`, status OK.
 | rec | - | 0 |  |
 | hit | - | -26 |  |
 | blk | - | -31 |  |
-
-## Iron Man (33): Jump HK (stick up) `cmd_j_8hk`
-
-Input `j.8HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 8 | 8 |  |
-| rec | 10 | 10 |  |
-| hit | Launch | Launch |  |
-| blk | - | +13 |  |
 
 ## Iron Man (33): Smart Bomb `cmd_hp_lk`
 
@@ -16112,18 +13694,6 @@ Input `2HK`, status OK.
 | hit | -13 | KD |  |
 | blk | -20 | -19 | +1 |
 
-## Sentinel (34): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 4 | 4 |  |
-| rec | 16 | 16 |  |
-| hit | - | -8 |  |
-| blk | - | -2 |  |
-
 ## Sentinel (34): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -16138,18 +13708,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Sentinel (34): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 5 | 5 |  |
-| rec | 21 | 21 |  |
-| hit | - | -7 |  |
-| blk | - | -1 |  |
-
 ## Sentinel (34): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -16163,18 +13721,6 @@ Input `j.MK`, status OK.
 | blk | - | -1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Sentinel (34): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 5 | 5 |  |
-| rec | 23 | 23 |  |
-| hit | - | -3 |  |
-| blk | - | -10 |  |
 
 ## Sentinel (34): Rocket Punch (LP) `sp_rocket:LP`
 
@@ -16319,44 +13865,6 @@ Input `2HP`, status OK.
 | hit | -6 | Launch |  |
 | blk | -13 | +15 | +28 |
 
-## Blackheart (35): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 10 | 10 |  |
-| rec | 3 | 3 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
-
-## Blackheart (35): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 10 | 10 |  |
-| rec | 10 | 10 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
-
-## Blackheart (35): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 8 | 8 |  |
-| rec | 6 | 6 |  |
-| hit | - | - |  |
-| blk | - | +3 |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,keep_st,chain,chain_whiffed
-
 ## Blackheart (35): Dark Thunder (LP) `sp_thunder:LP`
 
 Input `41236+LP`, status OK.
@@ -16490,20 +13998,6 @@ Input `2MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_rec,chain
 
-## Thanos (36): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 8 | 8 |  |
-| rec | 8 | 8 |  |
-| hit | - | -1 |  |
-| blk | - | -2 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,chain
-
 ## Thanos (36): Jump HP `norm_jhp`
 
 Input `j.HP`, status OK.
@@ -16515,44 +14009,6 @@ Input `j.HP`, status OK.
 | rec | 27 | 17 | -10 |
 | hit | - | +24 |  |
 | blk | - | +17 |  |
-
-## Thanos (36): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 8 | 8 |  |
-| rec | 9 | 9 |  |
-| hit | - | -5 |  |
-| blk | - | -6 |  |
-
-## Thanos (36): Jump MK `norm_jmk`
-
-Input `j.MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 8 | 8 |  |
-| rec | 12 | 12 |  |
-| hit | - | -4 |  |
-| blk | - | -5 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Thanos (36): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 10 |  |
-| act | 6 | 6 |  |
-| rec | 22 | 22 |  |
-| hit | - | -3 |  |
-| blk | - | -10 |  |
 
 ## Thanos (36): Jump Down HK (high) `cmd_j_2hk`
 
@@ -16868,32 +14324,6 @@ Input `2HK`, status OK.
 
 Harness note: st_from_hit
 
-## Jin (37): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 16 | 16 |  |
-| rec | 8 | 8 |  |
-| hit | - | +6 |  |
-| blk | - | +5 |  |
-
-## Jin (37): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 6 | 6 |  |
-| rec | 16 | 16 |  |
-| hit | - | +18 |  |
-| blk | - | - |  |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain,chain_whiffed
-
 ## Jin (37): Jump HP `norm_jhp`
 
 Input `j.HP`, status OK.
@@ -16905,18 +14335,6 @@ Input `j.HP`, status OK.
 | rec | 24 | 21 | -3 |
 | hit | - | +13 |  |
 | blk | - | +12 |  |
-
-## Jin (37): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 12 | 12 |  |
-| rec | 18 | 18 |  |
-| hit | - | +8 |  |
-| blk | - | +7 |  |
 
 ## Jin (37): Jump HK `norm_jhk`
 
@@ -17119,18 +14537,6 @@ Input `2HK`, status OK.
 | hit | KD | KD |  |
 | blk | -8 | -4 | +4 |
 
-## Captain Commando (38): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 10 | 10 |  |
-| rec | 12 | 12 |  |
-| hit | - | +11 |  |
-| blk | - | +10 |  |
-
 ## Captain Commando (38): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -17145,30 +14551,6 @@ Input `j.MP`, status OK.
 
 Harness note: st_from_hit,keep_act,keep_st,chain
 
-## Captain Commando (38): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 8 | 8 |  |
-| rec | 18 | 18 |  |
-| hit | - | +18 |  |
-| blk | - | +13 |  |
-
-## Captain Commando (38): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 10 | 10 |  |
-| rec | 4 | 4 |  |
-| hit | - | +10 |  |
-| blk | - | +9 |  |
-
 ## Captain Commando (38): Jump MK `norm_jmk`
 
 Input `j.MK`, status OK.
@@ -17182,18 +14564,6 @@ Input `j.MK`, status OK.
 | blk | - | -3 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Captain Commando (38): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 9 | 9 |  |
-| rec | 10 | 10 |  |
-| hit | - | +23 |  |
-| blk | - | +16 |  |
 
 ## Captain Commando (38): Captain Fire (LP) `sp_fire:LP`
 
@@ -17391,18 +14761,6 @@ Input `2LK`, status OK.
 | hit | +0 | +2 | +2 |
 | blk | -1 | +1 | +2 |
 
-## Wolverine (Bone) (39): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 10 | 10 |  |
-| rec | 10 | 10 |  |
-| hit | - | -7 |  |
-| blk | - | -8 |  |
-
 ## Wolverine (Bone) (39): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -17416,30 +14774,6 @@ Input `j.MP`, status OK.
 | blk | - | -1 |  |
 
 Harness note: st_from_hit,keep_act,keep_st,chain
-
-## Wolverine (Bone) (39): Jump HP `norm_jhp`
-
-Input `j.HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 4 | 4 |  |
-| rec | 20 | 20 |  |
-| hit | - | -3 |  |
-| blk | - | -8 |  |
-
-## Wolverine (Bone) (39): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 13 | 13 |  |
-| rec | 8 | 8 |  |
-| hit | - | -8 |  |
-| blk | - | -9 |  |
 
 ## Wolverine (Bone) (39): Jump MK `norm_jmk`
 
@@ -17664,18 +14998,6 @@ Input `2HK`, status OK.
 | hit | KD | KD |  |
 | blk | -18 | -6 | +12 |
 
-## Servbot (3a): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 6 | 6 |  |
-| rec | 12 | 12 |  |
-| hit | - | +1 |  |
-| blk | - | +0 |  |
-
 ## Servbot (3a): Jump MP `norm_jmp`
 
 Input `j.MP`, status OK.
@@ -17701,18 +15023,6 @@ Input `j.HP`, status OK.
 | rec | 40 | 28 | -12 |
 | hit | - | +14 |  |
 | blk | - | +7 |  |
-
-## Servbot (3a): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 3 | 3 |  |
-| act | 4 | 4 |  |
-| rec | 24 | 24 |  |
-| hit | - | -6 |  |
-| blk | - | -7 |  |
 
 ## Servbot (3a): Jump MK `norm_jmk`
 
