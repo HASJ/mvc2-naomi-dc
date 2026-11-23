@@ -366,6 +366,8 @@ class TimingResult:
     recovery_legacy: int = 0  # the move editor's recovery: every non-active tick after the first active frame
     projectile: bool = False  # the hit comes from a spawned effect, so `active` is not the fighter's own
     chain_note: str = ""  # how a multi-state move was assembled (empty for a single state)
+    rows: Tuple[Tuple[int, int, int], ...] = ()  # every animation row as (ticks, prm, end flag); `hit_stop_gain` walks it
+    hit_row: int = -1  # the index in `rows` of the frame the last hit connects on
 
     @property
     def is_attack(self) -> bool:
@@ -399,6 +401,7 @@ def compute_sequence_timing(
     holds: List[int] = []
     tick = 1
     seen_active = False
+    res.rows = tuple((frame_duration(fr, hold_dur)[0], fr.prm, fr.end) for fr in frames)
     for i, fr in enumerate(frames):
         dur, hold = frame_duration(fr, hold_dur)
         if dur == 0:
@@ -432,12 +435,15 @@ def compute_sequence_timing(
     res.recovery = res.total - res.last_active_end
     runs = 1
     run_start = active_list[0][1]
+    run_start_i = active_list[0][0]
     for (pi, ps, pd), (ci, cs, cd) in zip(active_list, active_list[1:]):
         if cs != ps + pd:
             runs += 1
             run_start = cs
+            run_start_i = ci
     res.run_count = runs
     res.hit_tick = run_start
+    res.hit_row = run_start_i
     first_i = active_list[0][0]
     res.hold_before_active = any(h < first_i for h in holds)
     res.hold_after_active = any(h > last_i for h in holds)
@@ -744,6 +750,44 @@ def damage_durations(data: PlDatCharData) -> Dict[int, int]:
     return out
 
 
+FRAME_JUMP_PRM = 0x80  # a frame prm of exactly this: the animation steps on during hit stop (see `hit_stop_gain`)
+END_OF_ANIM = 0x80  # a frame's end flag: `pl_char_move` goes on from `loop_ofs` (not in the table, not modelled)
+
+
+def hit_stop_gain(rows: Sequence[Tuple[int, int, int]], hit_row: int, stop: int) -> int:
+    """Ticks the attacker's recovery shrinks by while the hit stop runs: the animation does not stand still in it.
+
+    Every tick of a fighter's hit stop `pl_main.c:259-265` calls `pl_frame_jump` (`pl_sub.c:1591-1612`). It returns at
+    once unless the current frame's prm has bit 7 set; then it steps the animation by one tick (`pl_char_move`: `ctr--`,
+    and on to the next row with ticks at 0). The measured advantage (492 ground normals) agrees with this only for a prm
+    of exactly 0x80: a frame 0x81, 0x82 or a forward jump (bit 6) leaves the attacker where it is, although by the code
+    its ctr should run down. That part is taken from the measurement, not from the code. `rows` is `(ticks, prm, end
+    flag)` of every animation row and `hit_row` the frame the hit connects on, at its first tick. An end flag stops the
+    model (`pl_char_move` goes to `loop_ofs`, which the table does not hold)."""
+    if not 0 <= hit_row < len(rows) or stop <= 0:
+        return 0
+    row, left = hit_row, rows[hit_row][0]
+    for _ in range(stop):
+        if rows[row][1] != FRAME_JUMP_PRM:
+            break
+        left -= 1
+        if left:
+            continue
+        nxt = row
+        while True:  # `pl_char_move`: the next row with ticks
+            if rows[nxt][2] & END_OF_ANIM:
+                return 0
+            nxt += 1
+            if nxt >= len(rows):
+                return 0
+            if rows[nxt][0]:
+                break
+        row, left = nxt, rows[nxt][0]
+    before = rows[hit_row][0] + sum(r[0] for r in rows[hit_row + 1:])
+    after = left + sum(r[0] for r in rows[row + 1:])
+    return before - after
+
+
 def format_signed(v: int) -> str:
     return f"+{v}" if v >= 0 else str(v)
 
@@ -763,6 +807,8 @@ def compute_advantage(timing: TimingResult, hit: Optional[HitData], ref_damage: 
         return Advantage(None, None, "-", "-", None)
     ht = hit_tick if hit_tick else timing.hit_tick
     remaining = timing.total - ht + 1
+    if not hit_tick:  # the animation goes on in the hit stop (`hit_stop_gain`)
+        remaining -= hit_stop_gain(timing.rows, timing.hit_row, hit.hit_stop)
     phys = compute_move_physics(
         hit.damage, hit.damage_type, hit.atck_kind, hit.damage_kind, hit.vector, hit.power, hit.guard_time, hit.shc, hit.hit_flag
     )

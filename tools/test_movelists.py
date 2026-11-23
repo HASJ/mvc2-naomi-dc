@@ -149,7 +149,7 @@ class BinaryLoaderTests(unittest.TestCase):
         t = fd.compute_sequence_timing(b.anims[(7, 0)], b.frame_boxes, count_atk_flag=False)
         self.assertEqual((t.startup, t.active, t.recovery), (4, 3, 8))
         adv = fd.compute_advantage(t, b.hit(0), fd.damage_durations(b))
-        self.assertEqual((adv.on_hit, adv.on_block), ("+1", "+0"))  # the hit's +1 is dm_zuri_move's init tick
+        self.assertEqual((adv.on_hit, adv.on_block), ("+4", "+3"))  # the hit's +1 is dm_zuri_move's init tick, +3 the hit stop's ticks the animation steps on
 
     def test_missing_disc_falls_back_to_source(self):
         with tempfile.TemporaryDirectory() as d:
@@ -198,7 +198,7 @@ class GeneratorTests(unittest.TestCase):
         moves = [l.split("\t") for l in lines if l.startswith("MOVE")]
         self.assertTrue(all(len(m) == 11 for m in moves))
         lp = next(m for m in moves if m[2] == "Stand LP")
-        self.assertEqual(lp[1:10], ["NORM", "Stand LP", "5LP", "4", "3", "8", "+1", "+0", "C"])
+        self.assertEqual(lp[1:10], ["NORM", "Stand LP", "5LP", "4", "3", "8", "+4", "+3", "C"])
 
     def test_check_passes(self):
         self.assertEqual(gm.main(["--out-root", str(self.out), "--check"]), 0)
@@ -465,6 +465,68 @@ class HitstunInitTickTests(unittest.TestCase):
         self.assertEqual(fd.damage_durations(self.data0)[0], self.ref_damage[0])  # the table keeps the animation's own length
 
 
+class HitStopProgressTests(unittest.TestCase):
+    """During hit stop `pl_frame_jump` (`pl_sub.c:1591-1612`) keeps stepping the attacker's animation through frames
+    whose prm is 0x80; the ticks it steps are ticks the attacker no longer has to recover."""
+
+    @staticmethod
+    def rows(*spec):
+        return tuple((dur, prm, 0) for dur, prm in spec)
+
+    def test_a_frame_without_prm_0x80_stands_still(self):
+        rows = self.rows((3, 0x00), (4, 0x00), (5, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 1, 10), 0)
+
+    def test_prm_0x80_steps_the_frame_once_per_stop_tick(self):
+        rows = self.rows((3, 0x00), (6, 0x80), (5, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 1, 2), 2)
+        self.assertEqual(fd.hit_stop_gain(rows, 1, 0), 0)
+
+    def test_it_runs_on_into_the_next_frame_and_stops_where_bit_7_is_clear(self):
+        # 2 ticks left in the hit frame, then a plain frame: only 2 ticks advance
+        rows = self.rows((2, 0x80), (4, 0x00), (5, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 10), 2)
+
+    def test_a_next_frame_with_bit_7_set_goes_on(self):
+        rows = self.rows((2, 0x80), (3, 0x80), (5, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 4), 4)
+
+    def test_a_prm_with_a_low_nibble_does_not_step(self):
+        # measured: a frame 0x81 or 0x82 (a jump back in `pl_frame_jump`) leaves the attacker where it is, in all 40
+        # such normals that do not also carry a startup or hit-tick mismatch
+        rows = self.rows((2, 0x80), (5, 0x81), (4, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 10), 2)
+        rows = self.rows((2, 0x82), (4, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 10), 0)
+
+    def test_a_forward_jump_frame_does_not_step(self):
+        rows = self.rows((2, 0x80), (3, 0xD0), (4, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 10), 2)
+
+    def test_the_next_frame_with_the_same_prm_goes_on(self):
+        rows = self.rows((2, 0x80), (3, 0x80), (4, 0x81), (4, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 10), 5)
+
+    def test_an_unmodelled_jump_changes_nothing(self):
+        rows = ((2, 0x80, 0x80), (4, 0x00, 0))  # the end flag goes to loop_ofs, which the table does not hold
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 5), 0)
+
+    @need_disc
+    def test_the_gain_reaches_the_advantage(self):
+        data = fd.load_char_binary(REPO, 0, DISC)
+        frames = data.anims[(7, 2)]
+        t = fd.compute_sequence_timing(frames, data.frame_boxes, count_atk_flag=False)
+        self.assertEqual(len(t.rows), len(frames))
+        self.assertTrue(0 <= t.hit_row < len(t.rows))
+        hit = data.hit(0)
+        gain = fd.hit_stop_gain(t.rows, t.hit_row, hit.hit_stop)
+        with_gain = fd.compute_advantage(t, hit, fd.damage_durations(data))
+        t.rows = ()
+        without = fd.compute_advantage(t, hit, fd.damage_durations(data))
+        self.assertEqual(int(with_gain.on_block) - int(without.on_block), gain)
+        self.assertEqual(int(with_gain.on_hit) - int(without.on_hit), gain)
+
+
 class MergeMeasuredTests(unittest.TestCase):
     def run_merge(self, result_lines):
         d = tempfile.TemporaryDirectory()
@@ -476,10 +538,10 @@ class MergeMeasuredTests(unittest.TestCase):
         return out
 
     def test_overlay_and_mismatch_report(self):
-        # norm_5lp matches the computed 4/3/8/+1/+0; norm_5mp differs; norm_5hp could not hit
+        # norm_5lp matches the computed 4/3/8/+4/+3; norm_5mp differs; norm_5hp could not hit
         out = self.run_merge(
             [
-                "RES\t00\tnorm_5lp\tOK\t4\t3\t3\t8\t+1\t+0\t",
+                "RES\t00\tnorm_5lp\tOK\t4\t3\t3\t8\t+4\t+3\t",
                 "RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-3\t-8\t",
                 "RES\t00\tnorm_5hp\tNO_HIT\t\t\t\t\t\t\tdummy out of range",
             ]
