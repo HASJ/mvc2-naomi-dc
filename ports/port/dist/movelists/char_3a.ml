@@ -31,7 +31,7 @@ MOVE	SPEC	Kobun Fire (HP)	236+HP	18	1	67	-30	-43	M	Soft KD
 MOVE	SPEC	Engo Kougeki, punch	214+P	1	1	69	KD	-5	M	Projectile
 MOVE	SPEC	Paper Planes (L)	236+Start	-	-	62	-	-	M	Projectile
 MOVE	SPEC	Paper Planes (H)	236+Start	-	-	62	-	-	M	Projectile
-MOVE	SPEC	Bull Mover (LK)	236+LK	-	-	158	-	-	M	
-MOVE	SPEC	Bull Mover (HK)	236+HK	-	-	100	-	-	M	
+MOVE	SPEC	Bull Mover (LK)	236+LK	19	61(33)	79	Launch	-105	M	
+MOVE	SPEC	Bull Mover (HK)	236+HK	19	61(33)	19	Launch	-89	M	
 MOVE	HYPER	Lunch Rush	236+PP	4	2	253	KD	+3	M	
 MOVE	HYPER	King Kobun	236+KK	52	5	202	KD	+2	M	Dur:600F

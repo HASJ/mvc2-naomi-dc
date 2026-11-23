@@ -1,7 +1,7 @@
 MVC2ML 1
 CHAR	36	Thanos	full
 ASSIST	alpha	Death Sphere (L)	Capture	Power Gem	Pos:+80,Dmg:15,Mid,Projectile
-ASSIST	beta	Titan Crush (H)	Dash	Gauntlet Reality	Pos:+384
+ASSIST	beta	Titan Crush (H)	Dash	Gauntlet Reality	Pos:+384,Dmg:18,Mid,Launch,AirFin
 ASSIST	gamma	Uppercut (H)	Launcher	Gauntlet Space	Pos:-48,Dmg:8,Mid,Launch
 TRAIT	Titan Crush (236+P) is a charge forward that slows down; it also works in the air, once a jump, and not again too soon after one.
 TRAIT	Death Sphere (236+K) is a ground projectile.
@@ -28,8 +28,8 @@ MOVE	NORM	Jump MK	j.MK	7	8	12	-4	-5	M	Overhead
 MOVE	NORM	Jump HK	j.HK	10	6	22	-3	-10	M	Overhead,AirFin
 MOVE	CMD	Back + standing HK	4+HK	9	6	23	-4	-11	M	
 MOVE	CMD	Jump Down HK (high)	j.2HK	11	14	0	-26	-33	M	Overhead,AirFin
-MOVE	SPEC	Titan Crush (LP)	236+LP	9	16	35	Launch	-33	M	
-MOVE	SPEC	Titan Crush (HP)	236+HP	11	24	36	Launch	-42	M	
+MOVE	SPEC	Titan Crush (LP)	236+LP	9	16	35	Launch	-33	M	AirFin
+MOVE	SPEC	Titan Crush (HP)	236+HP	11	24	36	Launch	-42	M	AirFin
 MOVE	SPEC	Death Sphere (LK)	236+LK	20	1	29	+72	-1	M	Projectile
 MOVE	SPEC	Death Sphere (HK)	236+HK	23	1	35	+66	-7	M	Projectile
 MOVE	HYPER	Gauntlet Reality	214+PP	16	1	176	KD	-112	M	Projectile

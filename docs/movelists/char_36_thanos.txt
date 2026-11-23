@@ -12,9 +12,9 @@ Unique traits
 Assists
 -------
   Slot  | Assist           | Type     | THC Hyper        | Details
-  ------+------------------+----------+------------------+---------------------------------
+  ------+------------------+----------+------------------+--------------------------------------
   Alpha | Death Sphere (L) | Capture  | Power Gem        | Pos:+80, Dmg:15, Mid, Projectile
-  Beta  | Titan Crush (H)  | Dash     | Gauntlet Reality | Pos:+384
+  Beta  | Titan Crush (H)  | Dash     | Gauntlet Reality | Pos:+384, Dmg:18, Mid, Launch, AirFin
   Gamma | Uppercut (H)     | Launcher | Gauntlet Space   | Pos:-48, Dmg:8, Mid, Launch
 
 Normals
@@ -50,9 +50,9 @@ Command Normals
 Specials
 --------
   Move              | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  ------------------+--------+----+-----+-----+--------+-----+-----+-----------
-  Titan Crush (LP)  | 236+LP | 9  | 16  | 35  | Launch | -33 | [M] |
-  Titan Crush (HP)  | 236+HP | 11 | 24  | 36  | Launch | -42 | [M] |
+  ------------------+--------+----+-----+-----+--------+-----+-----+-------------
+  Titan Crush (LP)  | 236+LP | 9  | 16  | 35  | Launch | -33 | [M] | Air Finisher
+  Titan Crush (HP)  | 236+HP | 11 | 24  | 36  | Launch | -42 | [M] | Air Finisher
   Death Sphere (LK) | 236+LK | 20 | 1   | 29  | +72    | -1  | [M] | Projectile
   Death Sphere (HK) | 236+HK | 23 | 1   | 35  | +66    | -7  | [M] | Projectile
 

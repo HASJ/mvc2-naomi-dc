@@ -1,7 +1,7 @@
 MVC2ML 1
 CHAR	1c	Mega Man	full
 ASSIST	alpha	Mega Buster	Projectile	Hyper Mega Man	Pos:+80,Dmg:6,Mid,Projectile
-ASSIST	beta	Mega Uppercut (H)	Anti-air	Hyper Mega Man	Pos:-48
+ASSIST	beta	Mega Uppercut (H)	Anti-air	Hyper Mega Man	Pos:-48,Dmg:16,Mid,Launch
 ASSIST	gamma	Mega Buster	Balance	Hyper Mega Man	Pos:+80,Dmg:6,Mid,Projectile
 TRAIT	Mega Buster is a charge shot: hold a P button and let go; in the air it works once a jump.
 TRAIT	Special Weapon Change (236, 623 or 214 + LK/HK) picks one of three items; Weapon Activation (236+P) uses the chosen one, on the ground only while nothing else is out and in the air once a jump.
@@ -36,4 +36,6 @@ MOVE	SPEC	Special Weapon Change (HK)	236/623/214+HK	-	-	27	-	-	M
 MOVE	HYPER	Rush Drill	236+KK	51	1	207	-	-	M	Dur:180F
 MOVE	HYPER	Beat Plane	214+KK	-	-	324	-	-	M	Projectile,Dur:180F
 MOVE	HYPER	Hyper Mega Man	236+PP	20	36	136	KD	-30	M	Projectile,Invuln:10-20F
+NOTE	Mega Uppercut (LP): start-up or recovery depends on a held button or a code timer
+NOTE	Mega Uppercut (HP): start-up or recovery depends on a held button or a code timer
 NOTE	Beat Plane: start-up or recovery depends on a held button or a code timer

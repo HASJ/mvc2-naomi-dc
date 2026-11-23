@@ -14,7 +14,7 @@ Assists
   Slot  | Assist            | Type       | THC Hyper      | Details
   ------+-------------------+------------+----------------+--------------------------------
   Alpha | Mega Buster       | Projectile | Hyper Mega Man | Pos:+80, Dmg:6, Mid, Projectile
-  Beta  | Mega Uppercut (H) | Anti-air   | Hyper Mega Man | Pos:-48
+  Beta  | Mega Uppercut (H) | Anti-air   | Hyper Mega Man | Pos:-48, Dmg:16, Mid, Launch
   Gamma | Mega Buster       | Balance    | Hyper Mega Man | Pos:+80, Dmg:6, Mid, Projectile
 
 Normals
@@ -69,4 +69,6 @@ Hypers
 
 Notes
 -----
+  * Mega Uppercut (LP): start-up or recovery depends on a held button or a code timer
+  * Mega Uppercut (HP): start-up or recovery depends on a held button or a code timer
   * Beat Plane: start-up or recovery depends on a held button or a code timer

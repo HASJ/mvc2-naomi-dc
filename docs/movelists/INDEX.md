@@ -53,7 +53,7 @@ computed from `PLXX_DAT.BIN`.
 | 2d | [Shuma-Gorath](char_2d_shuma_gorath.txt) | full | 27 | 27 | 0 |
 | 2e | [War Machine](char_2e_war_machine.txt) | full | 33 | 27 | 0 |
 | 2f | [Silver Samurai](char_2f_silver_samurai.txt) | full | 26 | 25 | 1 |
-| 30 | [Omega Red](char_30_omega_red.txt) | full | 23 | 22 | 0 |
+| 30 | [Omega Red](char_30_omega_red.txt) | full | 25 | 24 | 0 |
 | 31 | [Spiral](char_31_spiral.txt) | full | 30 | 28 | 1 |
 | 32 | [Colossus](char_32_colossus.txt) | full | 26 | 25 | 0 |
 | 33 | [Iron Man](char_33_iron_man.txt) | full | 30 | 24 | 0 |
