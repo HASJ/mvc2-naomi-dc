@@ -147,6 +147,34 @@ class CharacterWorkspaceTests(unittest.TestCase):
             self.assertTrue(app.char_fields[ident]["widget"].instate(["invalid"]), f"{ident}={text}")
         self.assertEqual(len(app.src_stage.ops), 2)
 
+    def test_super_hop_steering_and_limits_show_values_and_support_undo(self) -> None:
+        app = self.app
+        cp = char_props.read_character(self.repo, 0x00)
+        ids = [f"hopctrl_{direction}_{stick}" for stick in ("fwd", "back")
+               for direction in ("neutral", "fwd", "back")]
+        ids += [f"{prefix}_{bound}" for prefix in ("hoplim", "hoplim_up") for bound in ("min", "max")]
+        for ident in ids:
+            field = app.char_fields[ident]
+            prop = cp.get(ident)
+            self.assertEqual(field["var"].get(), str(prop.value), ident)
+            self.assertEqual(float(field["widget"].cget("from")), prop.lo, ident)
+            self.assertEqual(float(field["widget"].cget("to")), prop.hi, ident)
+            self.assertIn(prop.unit, field["widget"]._mv_tooltip.text, ident)
+        group = app.char_fields["hop_min"]["widget"].master
+        widgets = [w for w in group.winfo_children() if isinstance(w, ttk.Spinbox)]
+        expected = [app.char_fields[ident]["widget"] for ident in ["hop_min", "hop_stop", *ids]]
+        self.assertEqual(widgets, expected)  # each field appears once, in keyboard traversal order
+        labels = {str(w.cget("text")) for w in group.winfo_children() if isinstance(w, ttk.Label)}
+        self.assertTrue({"Normal", "Sped up", "Toward", "Away"} <= labels)
+        ident = "hopctrl_fwd_back"
+        old = cp.get(ident).value
+        self._type(ident, old + 1)
+        self.assertEqual(list(app.src_stage.ops), [SrcOp("prop", ident, value=old + 1)])
+        app.undo()
+        self.root.update()
+        self.assertEqual(app.src_stage.ops, [])
+        self.assertEqual(app.char_fields[ident]["var"].get(), str(old))
+
     def test_the_same_value_stages_nothing(self) -> None:
         self._type("walk_fwd", 1024)
         self.assertEqual(self.app.src_stage.ops, [])

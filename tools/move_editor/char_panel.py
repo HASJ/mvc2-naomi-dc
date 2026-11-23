@@ -216,12 +216,27 @@ class CharacterPanelMixin:
                     self._char_spin(f, by[f"sjctrl_{d}_fwd"], r + 2, 1 + k)
                     self._char_spin(f, by[f"sjctrl_{d}_back"], r + 3, 1 + k)
 
-        # Super Hop: a super jump with down held for 5 frames. Its steering tables are its own fields (added with their props)
+        # Super Hop: a super jump with down held for 5 frames.
         f = self._char_group(self._char_grid, "Super Hop")
         self._char_label(f, "Lowest stop height", prop_tip(by["hop_min"]), 0, 0)
         self._char_spin(f, by["hop_min"], 0, 1, equiv=True, span=3)
         self._char_label(f, "Frames to stop the rise", prop_tip(by["hop_stop"]), 1, 0)
         self._char_spin(f, by["hop_stop"], 1, 1, equiv=True, span=3)
+        for k, (d, dn) in enumerate(_DIRS):
+            self._char_label(f, f"{dn} jump", FIELD_TOOLTIPS["char_hint"], 2, 1 + k, "Muted.TLabel")
+        for r, (stick, label) in enumerate((("fwd", "Hold forward"), ("back", "Hold back")), start=3):
+            self._char_label(f, label, prop_tip(by[f"hopctrl_neutral_{stick}"]), r, 0)
+            for k, (d, _dn) in enumerate(_DIRS):
+                self._char_spin(f, by[f"hopctrl_{d}_{stick}"], r, 1 + k)
+        self._char_label(f, "Sideways speed limits", FIELD_TOOLTIPS["char_hint"], 5, 0, "Muted.TLabel")
+        self._char_label(f, "Toward", prop_tip(by["hoplim_min"]), 5, 1, "Muted.TLabel")
+        self._char_label(f, "Away", prop_tip(by["hoplim_max"]), 5, 2, "Muted.TLabel")
+        for r, (label, prefix) in enumerate((("Normal", "hoplim"), ("Sped up", "hoplim_up")), start=6):
+            self._char_label(f, label, prop_tip(by[f"{prefix}_min"]), r, 0)
+            self._char_spin(f, by[f"{prefix}_min"], r, 1)
+            self._char_spin(f, by[f"{prefix}_max"], r, 2)
+        self._char_label(f, "Steering is added each frame; limits are speeds. Hover a field for units and details.",
+                         FIELD_TOOLTIPS["char_hint"], 8, 0, "Muted.TLabel", columnspan=4, wraplength=400)
 
         # Air limits
         f = self._char_group(self._char_grid, "Air limits")
