@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1514 move(s) where the in-game measurement differs from the computed frame data.
+1536 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -14289,6 +14289,314 @@ Input `236+KK`, status OK.
 Harness note: non_attack
 - code timer: `strike_jump:2074 timer0 {'LK': 2, 'HK': 2}`
 - code timer: `strike_up:2129 timer1 {'LK': 16, 'HK': 16}`
+
+## Dhalsim (25): 5LP (near) `norm_5lp:near`
+
+Input `5LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 5 |  |
+| act | 2 | 2 |  |
+| rec | 4 | 4 |  |
+| hit | +5 | +6 | +1 |
+| blk | +5 | +5 |  |
+
+Harness note: anim=0700
+
+## Dhalsim (25): 5LP (far) `norm_5lp:far`
+
+Input `5LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 3 | 3 |  |
+| act | 2 | 2 |  |
+| rec | 6 | 6 |  |
+| hit | +3 | +4 | +1 |
+| blk | +3 | +3 |  |
+
+Harness note: unblocked,anim=0703
+
+## Dhalsim (25): 5MP (far) `norm_5mp:far`
+
+Input `5MP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 8 |  |
+| act | 7 | 7 |  |
+| rec | 13 | 13 |  |
+| hit | -2 | -1 | +1 |
+| blk | -6 | -6 |  |
+
+Harness note: st_from_hit,keep_act,chain,unblocked,anim=0704
+
+## Dhalsim (25): 5HP (near) `norm_5hp:near`
+
+Input `5HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 7 | 7 |  |
+| act | 6 | 6 |  |
+| rec | 20 | 20 |  |
+| hit | -2 | +5 | +7 |
+| blk | -8 | -2 | +6 |
+
+Harness note: anim=0702
+
+## Dhalsim (25): 5LK (near) `norm_5lk:near`
+
+Input `5LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 5 |  |
+| act | 2 | 2 |  |
+| rec | 6 | 6 |  |
+| hit | +3 | +4 | +1 |
+| blk | +3 | +3 |  |
+
+Harness note: st_from_hit,anim=0800
+
+## Dhalsim (25): 5LK (far) `norm_5lk:far`
+
+Input `5LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 6 | 6 |  |
+| act | 5 | 5 |  |
+| rec | 8 | 8 |  |
+| hit | -2 | -1 | +1 |
+| blk | -2 | -2 |  |
+
+Harness note: anim=0803
+
+## Dhalsim (25): 5MK (near) `norm_5mk:near`
+
+Input `5MK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | 9 |  |
+| act | 4 | 4 |  |
+| rec | 12 | 12 |  |
+| hit | +2 | +3 | +1 |
+| blk | -2 | -2 |  |
+
+Harness note: st_from_hit,keep_act,chain,anim=0801
+
+## Dhalsim (25): 5MK (far) `norm_5mk:far`
+
+Input `5MK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 8 |  |
+| act | 7 | 7 |  |
+| rec | 16 | 16 |  |
+| hit | -5 | -4 | +1 |
+| blk | -9 | -9 |  |
+
+Harness note: st_from_hit,keep_act,chain,anim=0804
+
+## Dhalsim (25): 2LP (near) `norm_2lp:near`
+
+Input `2LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 3 | 3 |  |
+| act | 2 | 2 |  |
+| rec | 4 | 4 |  |
+| hit | +5 | +6 | +1 |
+| blk | +5 | +5 |  |
+
+Harness note: st_from_hit,anim=0900
+
+## Dhalsim (25): 2LP (far) `norm_2lp:far`
+
+Input `2LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 7 | 7 |  |
+| act | 2 | 2 |  |
+| rec | 8 | 8 |  |
+| hit | +1 | +2 | +1 |
+| blk | +1 | +1 |  |
+
+Harness note: anim=0903
+
+## Dhalsim (25): 2MP (near) `norm_2mp:near`
+
+Input `2MP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 5 |  |
+| act | 4 | 4 |  |
+| rec | 8 | 8 |  |
+| hit | +6 | +7 | +1 |
+| blk | +2 | +2 |  |
+
+Harness note: st_from_hit,keep_act,chain,anim=0901
+
+## Dhalsim (25): 2MP (far) `norm_2mp:far`
+
+Input `2MP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 8 |  |
+| act | 7 | 7 |  |
+| rec | 11 | 11 |  |
+| hit | +0 | +1 | +1 |
+| blk | -4 | -4 |  |
+
+Harness note: st_from_hit,keep_act,chain,anim=0904
+
+## Dhalsim (25): 2HP (far) `norm_2hp:far`
+
+Input `2HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | 9 |  |
+| act | 4 | 4 |  |
+| rec | 20 | 20 |  |
+| hit | +0 | +5 | +5 |
+| blk | -6 | -2 | +4 |
+
+Harness note: anim=0905
+
+## Dhalsim (25): 2LK (near) `norm_2lk:near`
+
+Input `2LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 5 |  |
+| act | 2 | 2 |  |
+| rec | 6 | 6 |  |
+| hit | +3 | +4 | +1 |
+| blk | +3 | +3 |  |
+
+Harness note: st_from_hit,anim=0a00
+
+## Dhalsim (25): 2MK (near) `norm_2mk:near`
+
+Input `2MK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | 9 |  |
+| act | 4 | 4 |  |
+| rec | 12 | 12 |  |
+| hit | +2 | +3 | +1 |
+| blk | -2 | -2 |  |
+
+Harness note: st_from_hit,keep_act,chain,anim=0a01
+
+## Dhalsim (25): j.LP (near) `norm_jlp:near`
+
+Input `j.LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | 9 |  |
+| act | 4 | 4 |  |
+| rec | 8 | 8 |  |
+| hit | - | +8 |  |
+| blk | - | +7 |  |
+
+Harness note: anim=0b00
+
+## Dhalsim (25): j.HP (near) `norm_jhp:near`
+
+Input `j.HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 13 | 13 |  |
+| act | 4 | 4 |  |
+| rec | 8 | 8 |  |
+| hit | - | +15 |  |
+| blk | - | +10 |  |
+
+Harness note: anim=0b02
+
+## Dhalsim (25): j.HP (far) `norm_jhp:far`
+
+Input `j.HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 13 | 13 |  |
+| act | 6 | 6 |  |
+| rec | 24 | 24 |  |
+| hit | - | +17 |  |
+| blk | - | +10 |  |
+
+Harness note: anim=0b08
+
+## Dhalsim (25): j.LK (near) `norm_jlk:near`
+
+Input `j.LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 4 | 4 |  |
+| act | 2 | 2 |  |
+| rec | 4 | 4 |  |
+| hit | - | +6 |  |
+| blk | - | +5 |  |
+
+Harness note: anim=0c00
+
+## Dhalsim (25): j.LK (far) `norm_jlk:far`
+
+Input `j.LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 8 |  |
+| act | 5 | 5 |  |
+| rec | 9 | 9 |  |
+| hit | - | +3 |  |
+| blk | - | +2 |  |
+
+Harness note: anim=0c06
+
+## Dhalsim (25): j.HK (near) `norm_jhk:near`
+
+Input `j.HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | 9 |  |
+| act | 4 | 4 |  |
+| rec | 8 | 8 |  |
+| hit | - | +16 |  |
+| blk | - | +11 |  |
+
+Harness note: anim=0c02
+
+## Dhalsim (25): j.HK (far) `norm_jhk:far`
+
+Input `j.HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 10 | 10 |  |
+| act | 9 | 9 |  |
+| rec | 13 | 13 |  |
+| hit | - | +17 |  |
+| blk | - | +12 |  |
+
+Harness note: anim=0c08
 
 ## M. Bison (26): Stand LP `norm_5lp`
 

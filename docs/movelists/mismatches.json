@@ -29974,6 +29974,609 @@
     ]
   },
   {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_5lp:near",
+    "move": "5LP (near)",
+    "input": "5LP",
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "2",
+      "rec": "4",
+      "hit": "+5",
+      "blk": "+5"
+    },
+    "measured": {
+      "st": "5",
+      "act": "2",
+      "rec": "4",
+      "hit": "+6",
+      "blk": "+5"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "anim=0700",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_5lp:far",
+    "move": "5LP (far)",
+    "input": "5LP",
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "2",
+      "rec": "6",
+      "hit": "+3",
+      "blk": "+3"
+    },
+    "measured": {
+      "st": "3",
+      "act": "2",
+      "rec": "6",
+      "hit": "+4",
+      "blk": "+3"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "unblocked,anim=0703",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_5mp:far",
+    "move": "5MP (far)",
+    "input": "5MP",
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "7",
+      "rec": "13",
+      "hit": "-2",
+      "blk": "-6"
+    },
+    "measured": {
+      "st": "8",
+      "act": "7",
+      "rec": "13",
+      "hit": "-1",
+      "blk": "-6"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "st_from_hit,keep_act,chain,unblocked,anim=0704",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_5hp:near",
+    "move": "5HP (near)",
+    "input": "5HP",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "6",
+      "rec": "20",
+      "hit": "-2",
+      "blk": "-8"
+    },
+    "measured": {
+      "st": "7",
+      "act": "6",
+      "rec": "20",
+      "hit": "+5",
+      "blk": "-2"
+    },
+    "deltas": {
+      "hit": 7,
+      "blk": 6
+    },
+    "note": "anim=0702",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_5lk:near",
+    "move": "5LK (near)",
+    "input": "5LK",
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "2",
+      "rec": "6",
+      "hit": "+3",
+      "blk": "+3"
+    },
+    "measured": {
+      "st": "5",
+      "act": "2",
+      "rec": "6",
+      "hit": "+4",
+      "blk": "+3"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "st_from_hit,anim=0800",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_5lk:far",
+    "move": "5LK (far)",
+    "input": "5LK",
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "5",
+      "rec": "8",
+      "hit": "-2",
+      "blk": "-2"
+    },
+    "measured": {
+      "st": "6",
+      "act": "5",
+      "rec": "8",
+      "hit": "-1",
+      "blk": "-2"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "anim=0803",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_5mk:near",
+    "move": "5MK (near)",
+    "input": "5MK",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "12",
+      "hit": "+2",
+      "blk": "-2"
+    },
+    "measured": {
+      "st": "9",
+      "act": "4",
+      "rec": "12",
+      "hit": "+3",
+      "blk": "-2"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "st_from_hit,keep_act,chain,anim=0801",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_5mk:far",
+    "move": "5MK (far)",
+    "input": "5MK",
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "7",
+      "rec": "16",
+      "hit": "-5",
+      "blk": "-9"
+    },
+    "measured": {
+      "st": "8",
+      "act": "7",
+      "rec": "16",
+      "hit": "-4",
+      "blk": "-9"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "st_from_hit,keep_act,chain,anim=0804",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2lp:near",
+    "move": "2LP (near)",
+    "input": "2LP",
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "2",
+      "rec": "4",
+      "hit": "+5",
+      "blk": "+5"
+    },
+    "measured": {
+      "st": "3",
+      "act": "2",
+      "rec": "4",
+      "hit": "+6",
+      "blk": "+5"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "st_from_hit,anim=0900",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2lp:far",
+    "move": "2LP (far)",
+    "input": "2LP",
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "2",
+      "rec": "8",
+      "hit": "+1",
+      "blk": "+1"
+    },
+    "measured": {
+      "st": "7",
+      "act": "2",
+      "rec": "8",
+      "hit": "+2",
+      "blk": "+1"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "anim=0903",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2mp:near",
+    "move": "2MP (near)",
+    "input": "2MP",
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "4",
+      "rec": "8",
+      "hit": "+6",
+      "blk": "+2"
+    },
+    "measured": {
+      "st": "5",
+      "act": "4",
+      "rec": "8",
+      "hit": "+7",
+      "blk": "+2"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "st_from_hit,keep_act,chain,anim=0901",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2mp:far",
+    "move": "2MP (far)",
+    "input": "2MP",
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "7",
+      "rec": "11",
+      "hit": "+0",
+      "blk": "-4"
+    },
+    "measured": {
+      "st": "8",
+      "act": "7",
+      "rec": "11",
+      "hit": "+1",
+      "blk": "-4"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "st_from_hit,keep_act,chain,anim=0904",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2hp:far",
+    "move": "2HP (far)",
+    "input": "2HP",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "20",
+      "hit": "+0",
+      "blk": "-6"
+    },
+    "measured": {
+      "st": "9",
+      "act": "4",
+      "rec": "20",
+      "hit": "+5",
+      "blk": "-2"
+    },
+    "deltas": {
+      "hit": 5,
+      "blk": 4
+    },
+    "note": "anim=0905",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2lk:near",
+    "move": "2LK (near)",
+    "input": "2LK",
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "2",
+      "rec": "6",
+      "hit": "+3",
+      "blk": "+3"
+    },
+    "measured": {
+      "st": "5",
+      "act": "2",
+      "rec": "6",
+      "hit": "+4",
+      "blk": "+3"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "st_from_hit,anim=0a00",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2mk:near",
+    "move": "2MK (near)",
+    "input": "2MK",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "12",
+      "hit": "+2",
+      "blk": "-2"
+    },
+    "measured": {
+      "st": "9",
+      "act": "4",
+      "rec": "12",
+      "hit": "+3",
+      "blk": "-2"
+    },
+    "deltas": {
+      "hit": 1
+    },
+    "note": "st_from_hit,keep_act,chain,anim=0a01",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_jlp:near",
+    "move": "j.LP (near)",
+    "input": "j.LP",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "8",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "4",
+      "rec": "8",
+      "hit": "+8",
+      "blk": "+7"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "anim=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_jhp:near",
+    "move": "j.HP (near)",
+    "input": "j.HP",
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "4",
+      "rec": "8",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "4",
+      "rec": "8",
+      "hit": "+15",
+      "blk": "+10"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "anim=0b02",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_jhp:far",
+    "move": "j.HP (far)",
+    "input": "j.HP",
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "6",
+      "rec": "24",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "6",
+      "rec": "24",
+      "hit": "+17",
+      "blk": "+10"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "anim=0b08",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_jlk:near",
+    "move": "j.LK (near)",
+    "input": "j.LK",
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "2",
+      "rec": "4",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "4",
+      "act": "2",
+      "rec": "4",
+      "hit": "+6",
+      "blk": "+5"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "anim=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_jlk:far",
+    "move": "j.LK (far)",
+    "input": "j.LK",
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "5",
+      "rec": "9",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "5",
+      "rec": "9",
+      "hit": "+3",
+      "blk": "+2"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "anim=0c06",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_jhk:near",
+    "move": "j.HK (near)",
+    "input": "j.HK",
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "8",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "4",
+      "rec": "8",
+      "hit": "+16",
+      "blk": "+11"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "anim=0c02",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_jhk:far",
+    "move": "j.HK (far)",
+    "input": "j.HK",
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "9",
+      "rec": "13",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "10",
+      "act": "9",
+      "rec": "13",
+      "hit": "+17",
+      "blk": "+12"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "anim=0c08",
+    "code_timers": []
+  },
+  {
     "char": "26",
     "name": "M. Bison",
     "move_id": "norm_5lp",

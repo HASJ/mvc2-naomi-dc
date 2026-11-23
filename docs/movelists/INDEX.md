@@ -42,7 +42,7 @@ computed from `PLXX_DAT.BIN`.
 | 22 | [Sakura](char_22_sakura.txt) | full | 48 | 44 | 4 |
 | 23 | [Dan](char_23_dan.txt) | full | 37 | 36 | 0 |
 | 24 | [Cammy](char_24_cammy.txt) | full | 37 | 36 | 0 |
-| 25 | [Dhalsim](char_25_dhalsim.txt) | full | 52 | 14 | 36 |
+| 25 | [Dhalsim](char_25_dhalsim.txt) | full | 52 | 43 | 7 |
 | 26 | [M. Bison](char_26_m_bison.txt) | full | 31 | 30 | 0 |
 | 27 | [Ken](char_27_ken.txt) | full | 35 | 34 | 0 |
 | 28 | [Gambit](char_28_gambit.txt) | full | 29 | 28 | 0 |
