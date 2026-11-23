@@ -757,13 +757,23 @@ END_OF_ANIM = 0x80  # a frame's end flag: `pl_char_move` goes on from `loop_ofs`
 def hit_stop_gain(rows: Sequence[Tuple[int, int, int]], hit_row: int, stop: int) -> int:
     """Ticks the attacker's recovery shrinks by while the hit stop runs: the animation does not stand still in it.
 
-    Every tick of a fighter's hit stop `pl_main.c:259-265` calls `pl_frame_jump` (`pl_sub.c:1591-1612`). It returns at
-    once unless the current frame's prm has bit 7 set; then it steps the animation by one tick (`pl_char_move`: `ctr--`,
-    and on to the next row with ticks at 0). The measured advantage (492 ground normals) agrees with this only for a prm
-    of exactly 0x80: a frame 0x81, 0x82 or a forward jump (bit 6) leaves the attacker where it is, although by the code
-    its ctr should run down. That part is taken from the measurement, not from the code. `rows` is `(ticks, prm, end
-    flag)` of every animation row and `hit_row` the frame the hit connects on, at its first tick. An end flag stops the
-    model (`pl_char_move` goes to `loop_ofs`, which the table does not hold)."""
+    Every tick of a fighter's hit stop `pl_main.c:259-265` calls `pl_frame_jump` (`pl_sub.c:1591-1612`). With bit 7 of
+    the current frame's prm clear it returns at once. Otherwise it steps the animation one tick (`pl_char_move`,
+    `pl_char.c:97-111`: `ctr--`, and on to the next row with ticks at 0). If the prm of the frame it lands on is the
+    same, that is all. If it differs, a 0x80 frame just goes on; a frame 0x8N (N = 1..15) reloads the row N - 1 above
+    the one it left, with its full ctr, so it loops in the hit stop; a frame with bit 6 (0xD0, 0xF3, ...) jumps forward
+    (prm & 0x3f) * 4 bytes. Only 2 of the 19 such prm values in the 59 characters' data (0xC5, 0xFC) are a whole
+    number of 20-byte rows, so most are not jumps at all: `cg_prm` is also a parameter for the character's own code
+    (`pl_work.h:111`).
+
+    This function models only the 0x80 frames, and a frame with another prm stands still. A tick-by-tick model of the
+    whole of `pl_frame_jump` (replay, jump back, ctr++ and the second `pl_char_move` included) agrees with the measured
+    advantage of 431 of 492 ground normals, this one with 444: the exact model leaves 17 more rows wrong (824 mismatches
+    against 807) and fixes 2. The measurement shows a 0x81..0x83 frame not stepping at all. The code says it should, so
+    something in the hit stop that is not in `pl_frame_jump` stops it; that is not found yet.
+
+    `rows` is `(ticks, prm, end flag)` of every animation row and `hit_row` the frame the hit connects on, at its first
+    tick. An end flag stops the model (`pl_char_move` goes to `loop_ofs`, which the table does not hold)."""
     if not 0 <= hit_row < len(rows) or stop <= 0:
         return 0
     row, left = hit_row, rows[hit_row][0]
