@@ -24,8 +24,9 @@ Advantage: the last hit connects on the first tick of the last active run (`hit_
 tick. So `advantage = stun - remaining` and a normal with startup 3, active 2, recovery 8 against a
 blockstun of 11 is +1. The hit stop freezes both fighters and drops out. For a ground hit, `hitstun` is
 the duration of the Char_Damage animation `pl_dmg.c dm_char_set` picks on the reference defender (Ryu's
-`PL00_DAT.BIN`); any other reaction is reported as a tag (`Launch`, `KD`, `HKD`, ...). One-frame engine
-quirks show up in the measured-versus-computed mismatch report.
+`PL00_DAT.BIN`) plus the one init tick of `pl_dm.c dm_zuri_move` (`DM_ZURI_INIT_TICKS`); any other reaction
+is reported as a tag (`Launch`, `KD`, `HKD`, ...). One-frame engine quirks show up in the
+measured-versus-computed mismatch report.
 """
 
 from __future__ import annotations
@@ -701,6 +702,17 @@ def reaction_tag(hit: HitData) -> Optional[str]:
     return REACTION_TAGS.get(dm, f"DM{dm}")
 
 
+# Ticks the defender is stunned before its Char_Damage animation starts to count down, by `dm_no`.
+# `pl_dmg.c:314` zeroes `routine_2` on every hit, and the first `pl_dm_move` tick (`pl_dm.c:259-265`,
+# `dm_zuri_move`, the routine of `dm_no` 0 and 13: `pl_dm.c:246-247`) only does `routine_2++` and clears the
+# vertical speed, without `pl_char_move`. A ground hit therefore stuns for the animation's duration plus 1.
+# `dm_zuri` (`pl_dmg.c:1226`) resets `dm_no` to 0, so 13 takes the same path, but `reaction_tag` reports it as
+# "DM13" and no move uses it. Every other `dm_no` has its own routine (`dm_buttobi_move`, `dm_piyo_move`, ...)
+# and is reported as a tag, never as a number, so none of them has the tick here. Block stun counts down
+# `guard_timer` (`pl_main.c:951`), which has no init tick.
+DM_ZURI_INIT_TICKS: Dict[int, int] = {0: 1, 13: 1}
+
+
 def damage_anim_no(hit: HitData, crouching: bool = False) -> int:
     """The Char_Damage animation `pl_dmg.c dm_char_set` picks for a ground hit."""
     lv = hit.damage_kind & K_LV_MASK
@@ -759,7 +771,8 @@ def compute_advantage(timing: TimingResult, hit: Optional[HitData], ref_damage: 
     tag = reaction_tag(hit)
     hitstun: Optional[int] = None
     if tag is None:
-        hitstun = ref_damage.get(damage_anim_no(hit))
+        anim = ref_damage.get(damage_anim_no(hit))
+        hitstun = None if anim is None else anim + DM_ZURI_INIT_TICKS[dm_no_of(hit)]
         on_hit = format_signed(hitstun - remaining) if hitstun is not None else "-"
     else:
         on_hit = tag

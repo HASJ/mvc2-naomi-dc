@@ -149,7 +149,7 @@ class BinaryLoaderTests(unittest.TestCase):
         t = fd.compute_sequence_timing(b.anims[(7, 0)], b.frame_boxes, count_atk_flag=False)
         self.assertEqual((t.startup, t.active, t.recovery), (4, 3, 8))
         adv = fd.compute_advantage(t, b.hit(0), fd.damage_durations(b))
-        self.assertEqual((adv.on_hit, adv.on_block), ("+0", "+0"))
+        self.assertEqual((adv.on_hit, adv.on_block), ("+1", "+0"))  # the hit's +1 is dm_zuri_move's init tick
 
     def test_missing_disc_falls_back_to_source(self):
         with tempfile.TemporaryDirectory() as d:
@@ -198,7 +198,7 @@ class GeneratorTests(unittest.TestCase):
         moves = [l.split("\t") for l in lines if l.startswith("MOVE")]
         self.assertTrue(all(len(m) == 11 for m in moves))
         lp = next(m for m in moves if m[2] == "Stand LP")
-        self.assertEqual(lp[1:10], ["NORM", "Stand LP", "5LP", "4", "3", "8", "+0", "+0", "C"])
+        self.assertEqual(lp[1:10], ["NORM", "Stand LP", "5LP", "4", "3", "8", "+1", "+0", "C"])
 
     def test_check_passes(self):
         self.assertEqual(gm.main(["--out-root", str(self.out), "--check"]), 0)
@@ -429,6 +429,42 @@ class PlainNormalPickTests(unittest.TestCase):
             self.assertEqual(anim, "LMH".index(row.name[-2]), row.move_id)
 
 
+@need_disc
+class HitstunInitTickTests(unittest.TestCase):
+    """A ground hit stuns for the Char_Damage animation plus the init tick of `dm_zuri_move` (`pl_dm.c:259-265`);
+    block stun has no such tick. The expected numbers are what the training mode measured on these rows."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data0 = fd.load_char_binary(REPO, 0, DISC)
+        cls.ref_damage = fd.damage_durations(cls.data0)
+        bounce = gm.c_data.parse_bounce_rules(REPO)
+        cls.rows = {}
+        for cid in (0x00, 0x01, 0x02):
+            data = fd.load_char_binary(REPO, cid, DISC)
+            plain = gm.build_normals(data, cls.ref_damage, bounce, {}, fd.extract_plain_normals(REPO, cid))
+            cmds = gm.build_command_normals(data, cls.ref_damage, bounce, {}, fd.extract_command_normals(REPO, cid))
+            cls.rows[cid] = {r.move_id: r for r in plain + cmds}
+
+    def test_hit_includes_the_init_tick(self):
+        # Ryu 5HP, Zangief 2LP (a crouching normal), Guile 6+HP (a command normal)
+        for cid, move_id, hit in ((0x00, "norm_5hp", "+6"), (0x01, "norm_2lp", "+4"), (0x02, "cmd_6_hp", "-6")):
+            with self.subTest(move_id=move_id):
+                self.assertEqual(self.rows[cid][move_id].hit, hit)
+
+    def test_block_has_no_init_tick(self):
+        for cid, move_id, blk in ((0x00, "norm_5hp", "-1"), (0x01, "norm_2lp", "+3"), (0x02, "cmd_6_hp", "-13")):
+            with self.subTest(move_id=move_id):
+                self.assertEqual(self.rows[cid][move_id].blk, blk)
+
+    def test_the_tick_is_added_to_the_animation_duration_only_for_the_dm_zuri_kinds(self):
+        self.assertEqual(fd.DM_ZURI_INIT_TICKS, {0: 1, 13: 1})
+        t = fd.compute_sequence_timing(self.data0.anims[(7, 0)], self.data0.frame_boxes, count_atk_flag=False)
+        adv = fd.compute_advantage(t, self.data0.hit(0), self.ref_damage)
+        self.assertEqual((adv.hitstun, adv.reaction), (self.ref_damage[0] + 1, None))
+        self.assertEqual(fd.damage_durations(self.data0)[0], self.ref_damage[0])  # the table keeps the animation's own length
+
+
 class MergeMeasuredTests(unittest.TestCase):
     def run_merge(self, result_lines):
         d = tempfile.TemporaryDirectory()
@@ -440,10 +476,10 @@ class MergeMeasuredTests(unittest.TestCase):
         return out
 
     def test_overlay_and_mismatch_report(self):
-        # norm_5lp matches the computed 4/3/8/+0/+0; norm_5mp differs; norm_5hp could not hit
+        # norm_5lp matches the computed 4/3/8/+1/+0; norm_5mp differs; norm_5hp could not hit
         out = self.run_merge(
             [
-                "RES\t00\tnorm_5lp\tOK\t4\t3\t3\t8\t+0\t+0\t",
+                "RES\t00\tnorm_5lp\tOK\t4\t3\t3\t8\t+1\t+0\t",
                 "RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-3\t-8\t",
                 "RES\t00\tnorm_5hp\tNO_HIT\t\t\t\t\t\t\tdummy out of range",
             ]
