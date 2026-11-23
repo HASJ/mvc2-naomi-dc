@@ -187,6 +187,8 @@ tables in `src/`, so Save stages them like the timers (a backup, then Rebuild EX
 | Super jump: the same | `sjump_spd_tbl` | `pl_jump_spd_set` |
 | Air sideways speed limits, normal and sped up, jump and super jump | `jump_limit_tbl`, `jump_limit_up_tbl`, `sjump_limit_tbl`, `sjump_limit_up_tbl` | `pl_jump_move` |
 | Super jump fall from the top, and steering | `sjump_fall_tbl`, `sjump_ctrl_tbl` | `pl_sub.c` |
+| Super Hop lowest stop height and frames to stop the rise | `hop_min_rise_tbl`, `hop_stop_tbl` | `pl_hop_ck` |
+| Super Hop steering by jump and stick direction, and sideways speed limits at normal and increased speed | `hop_ctrl_tbl`, `hop_limit_tbl`, `hop_limit_up_tbl` | `pl_sjump_ctrl`, `pl_jump_move` |
 | Ground brake | `brake_acc_tbl` | `pl_act.c` |
 | Air dash height: the lowest height above the ground an air dash can start at | `air_dash_y_tbl` | `pl_air_dash_ck`, `pl_air_dash_sw_ck` (`pl_com.c`) |
 | Air dash speed, acceleration and frames, in the shape of the character's family (see below) | `air_dash_spd_tbl` (`src/chrmove.c`) | `pl_fly.c` take-offs; own `TBL_AIR_DASH` routines are separate |
@@ -197,6 +199,8 @@ tables in `src/`, so Save stages them like the timers (a backup, then Rebuild EX
 
 - Heights and distances are shown in game units and also as what they give: the jump's peak height and time in the
   air, worked out from the speed and gravity the same way `pl_jump_move` steps them.
+- **Super Hop** steering starts when the hop begins slowing the rise. Each character's steering and speed limits
+  default to their super jump values and can be edited independently in the Super Hop group.
 - **Air jumps** used to reuse the normal jump's row, with the count in two character-list macros. Since v0.6.20.25.4
   the code has a per-character `air_jump_max_tbl` and `air_jump_spd_tbl`, filled with the old values, so nothing
   changes until edited (checked by headless jump traces before and after).

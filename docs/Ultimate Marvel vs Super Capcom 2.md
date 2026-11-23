@@ -127,12 +127,9 @@ Items that belong to no version yet are under Unscheduled.
     - Superjump height (UpBack + Tag)
 - [-] Pushblock
   - Changes deferred
-- [/] Super Hop
-  - Find a way to make the move editor be capable of editing an individual character's Super Hop's properties, such as...
-    - Minimum height for Super Hop
-    - Air maneuverability/steering: per-character hop tables of their own, filled at first with each character's super
-      jump steering values, then changed in the editor
-    - Rate of rise momentum's stoppage
+- [x] Super Hop
+  - The Move Editor's Character tab edits each character's minimum stop height, frames to stop the rise, steering,
+    and sideways speed limits. The steering and limits default to that character's super jump values.
 
 # v0.6: Training mode modernization and movelists
 

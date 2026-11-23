@@ -201,42 +201,50 @@
     },
     {
       "id": "super-hop",
-      "text": "Super Hop: pl_hop_ck() in src/pl_sub.c eases rising superjump spd.y to 0 over hop_stop_tbl[pl_type] frames (5) after hop_min_rise_tbl[pl_type] (7168 = 28 dots = 60.0 units), both per-character tables in src/chrmove.c, when KEY_DOWN (1/2/3) is held/pressed, tracked in PLAYER_WORK.hop_stop_cnt (0x55d, HOP_PENDING=0x80; struct stays 0x5a4). Hooks at top of pl_sjump_ctrl() (before early returns, covering ground/chase/air-recovery/tag-in superjumps, air attacks, and air jumps) and act_jump_air() in src/pl_main.c (before pl_jump_move, skipping PL_FELICIA whose wall jump uses TBL_TJUMP). Gated on sjump_flag != 0 and !cpu_flag; hop_stop_cnt resets to 0 on landing, ground/air/wall jump starts, air recovery, hits, and tag-ins. Headless tests use ports/tools/hop_trace.ps1 (MVC2_HOP_TRACE=1, mvc2dc.exe).",
+      "text": "Super Hop starts slowing the rise in pl_hop_ck (src/pl_sub.c) after down has been held five frames and the fighter passes hop_min_rise_tbl (default 28 dots). It slows over hop_stop_tbl frames (default 5). The per-character hop_ctrl_tbl, hop_limit_tbl and hop_limit_up_tbl start as copies of the super-jump tables. Their gate, pl_hop_steer_ck, requires sjump_flag, hop_cool_cnt == HOP_COOL_WAIT and PLAYER_WORK.hop_active (offset 0x570, struct size 0x5a4). Hop steering begins with the stop and ends on landing, damage, a throw, a new jump, or air/tag-out recovery. Tag-in and round initialization reset the cooldown. pl_hop_ck runs before early returns in pl_sjump_ctrl and before pl_jump_move in act_jump_air, except Felicia's custom wall jump. A stop requires a super jump and a human-controlled fighter. The Move Editor Character tab Super Hop group stages hop_min, hop_stop, hopctrl_*, hoplim_* and hoplim_up_* through char_props. Use ports/tools/hop_trace.ps1 (MVC2_HOP_TRACE=1) for headless motion comparisons.",
       "sources": [
         {
           "path": "src/pl_sub.c",
-          "sha256": "0e3d455c7e93e0379d1e081bc9e10af4c20c65281c3dc4e08e960ccf8aaae9ca"
+          "sha256": "9953c2e41f7daa57720dbed7af09a023304f026bb9e4ad98b87d06ca8c26e8fb"
         },
         {
           "path": "src/chrmove.c",
-          "sha256": "b0dc070977ddeab306a6ccddb4c628df1e6718c10521f091354df4f395896227"
+          "sha256": "677e05cb20e2f7a376f1da67fa7e96a4a726c2e42b2eeec4354ea5c912288d6c"
         },
         {
           "path": "include/pl_work.h",
-          "sha256": "bb522824355004cd61d8cc2984b5a2c0526b7456e34b3db2c9e76d7ffcd795b6"
+          "sha256": "b60d447a56c310df6582a8c583af07d39c7db381621d85de5042dc8b92141e60"
         },
         {
           "path": "src/pl_main.c",
-          "sha256": "fdd7688d1a3fccc19e2b30254c4898fbe18819971a78dbcbae2cc36f967c3606"
+          "sha256": "493eba9af42c721433032fa0a7bf391e710ef0901fd4009e0e6fce5e12e0ee6a"
         },
         {
           "path": "src/pl_act.c",
-          "sha256": "7c40740ce1a66ea2876069ade6364abea37cf06054773041b1aae927ac1d8e7a"
+          "sha256": "3f637d25fdc4ddf5a61474383f75b89c1deb4cc8c92e14ade60b6a960b6d74c7"
         },
         {
-          "path": "src/pl_dm.c",
-          "sha256": "58a25e1c0e46d411f7e3fcec7ea567a15b9c3a1b055e71e33b198ea0610cc2f9"
+          "path": "src/pl_dmg.c",
+          "sha256": "33098c14553f08d5b49589262cd73f77278af0f7d5ce38e59c2c7bef184b8c58"
         },
         {
           "path": "src/pl_team.c",
-          "sha256": "03d55e2f2c3ba34ed6e08b7aa58932d7b910a228aa7a46bbb3c1382617d7583f"
+          "sha256": "ff6d76bf88a49744c4c3112bed19e0f8de930884ee025f2e562650f18b03301e"
+        },
+        {
+          "path": "tools/move_editor/char_props.py",
+          "sha256": "a6c78c0bbd151b6ee49d23078d39fdf71cfbc3361fc5aeeea89265ac7660b9a8"
+        },
+        {
+          "path": "tools/move_editor/char_panel.py",
+          "sha256": "b128004404e83f770a448fd2f43b611bef2403163ee16bd2ed23fb334e326cb0"
         },
         {
           "path": "ports/tools/hop_trace.ps1",
           "sha256": "a926fc07654159075b169ce3211900fc9d478d058e27a392d77569f24ba17fd8"
         }
       ],
-      "verified_at": "2026-11-23T14:54:26Z"
+      "verified_at": "2026-11-23T15:49:37Z"
     },
     {
       "id": "gpu-filter-sprite-clusters",

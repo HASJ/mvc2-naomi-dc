@@ -390,9 +390,16 @@ walk. Two of the rules behind them:
   `hop_stop_tbl[pl_type]` frames (5 for everyone today; each frame `spd.y` is multiplied by (n-1)/n with n counting down,
   and the table is held to 1..`HOP_STOP_MAX` (63), since `hop_stop_cnt` also holds `HOP_LOCK` and `HOP_PENDING`) after
   passing `hop_min_rise_tbl[pl_type]` (1/256 dot above the ground, 7168 = 28 dots = the 60.0 units it used to be
-  everywhere), both in `src/chrmove.c`, tracked in `PLAYER_WORK.hop_stop_cnt`. The steering of a hop is the super jump's
-  (`sjump_ctrl_tbl`, `sjump_limit_tbl`): a hop is a super jump whose rise stops early, so it has no tables of its
-  own. `pl_hop_ck` hooks
+  everywhere), both in `src/chrmove.c`, tracked in `PLAYER_WORK.hop_stop_cnt`. A hop steers with its own tables:
+  `hop_ctrl_tbl`, `hop_limit_tbl` and `hop_limit_up_tbl` (`src/chrmove.c`, laid out like `sjump_ctrl_tbl`,
+  `sjump_limit_tbl` and `sjump_limit_up_tbl`, and each a copy of its twin today). They apply from the frame the stop
+  starts (`pl_hop_ck` sets `PLAYER_WORK.hop_active` where it arms `hop_cool_cnt`) until the fighter lands, is hit or
+  thrown, or starts a new rise. `pl_hop_steer_ck` (`src/pl_sub.c`) checks `sjump_flag && hop_cool_cnt == 0xFF && hop_active`.
+  `pl_sjump_ctrl` (steering) and `pl_jump_move` (speed limits) pick the hop's tables when the check passes. Hits,
+  throws, new jumps, and air or tag-out recovery clear `hop_active`. An air jump after a hop uses the super jump's
+  tables. Landing and tag-in end the cooldown's airborne wait. Below `hop_min_rise_tbl`, the jump still uses the
+  super jump tables. The take-off (`sjump_spd_tbl`), vertical fall (`sjump_fall_tbl`), and air jump take-off
+  (`air_jump_spd_tbl`) use their existing tables. `pl_hop_ck` hooks
   at the top of `pl_sjump_ctrl` (so it runs before the early returns and during air attacks and air jumps) and in
   `act_jump_air` (`src/pl_main.c`) for wall jumps that kept `sjump_flag`. Normal jumps (`sjump_flag == 0`), the
   computer (`cpu_flag`), and Felicia's custom wall jump (`TBL_TJUMP`) are excluded, and `hop_stop_cnt` resets when a
