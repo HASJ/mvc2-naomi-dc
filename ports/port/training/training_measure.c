@@ -98,6 +98,19 @@ typedef struct TM_TRACK {
     int      busy_frames;    /* frames P1 was not actionable from the first such frame (a move with no hitbox) */
     int      busy_started;
     int      busy_done;      /* P1 was actionable again after being busy */
+    /* The chained move's own timeline. The frame meter skips hitstop frames, so a chained normal whose first attack box comes
+       out on the frame the contact starts its hitstop (Felicia's 5MK) is never seen as active, and its startup reads as the
+       light normal's. An animation change (anim_no) tells a chained normal apart from a later atck_no change inside one
+       animation (Juggernaut's 2MP), so the chained move is the animation that follows the light normal's. */
+    unsigned short anim_prev;    /* anim_no on the previous attacking frame */
+    int      anim_seg;           /* count of animation changes while attacking: 0 = the first press's animation (the light normal) */
+    int      light_box;          /* the first animation had an attack box */
+    int      light_contact;      /* ...and a hitstop frame at or after it: the light normal touched P2 */
+    int      cur_clock;          /* the current animation's own clock: attacking frames outside hitstop and a super freeze */
+    int      cur_box;            /* its clock at its first attack box, counting a box on a hitstop frame as one past the clock; 0 = none */
+    int      cur_contact;        /* a hitstop frame at or after that box */
+    int      chain_box;          /* cur_box of the last animation after the first one that had a box */
+    int      chain_anim_contact; /* ...and its contact */
 } TM_TRACK;
 static TM_TRACK g_tr;
 static int      g_in_input; /* tm_run_input is still feeding tokens: a short busy run between two of them is not the move */
@@ -156,6 +169,29 @@ static void tm_observe(void) {
                 g_tr.box_frames++;
             }
         }
+        if (g_tr.atk_frames > 1 && p1->anim_no != g_tr.anim_prev) {
+            g_tr.anim_seg++;
+            g_tr.cur_clock = 0;
+            g_tr.cur_box = 0;
+            g_tr.cur_contact = 0;
+        }
+        g_tr.anim_prev = p1->anim_no;
+        if (!p1->in_hitstop && !g_snap.hyper_stop) {
+            g_tr.cur_clock++;
+        }
+        if (p1->has_atck_box && g_tr.cur_box == 0) {
+            g_tr.cur_box = g_tr.cur_clock + ((p1->in_hitstop || g_snap.hyper_stop) ? 1 : 0);
+        }
+        if (p1->in_hitstop && g_tr.cur_box > 0) {
+            g_tr.cur_contact = 1;
+        }
+        if (g_tr.anim_seg == 0) {
+            g_tr.light_box = g_tr.cur_box > 0;
+            g_tr.light_contact = g_tr.cur_contact;
+        } else if (g_tr.cur_box > 0) {
+            g_tr.chain_box = g_tr.cur_box;
+            g_tr.chain_anim_contact = g_tr.cur_contact;
+        }
         if (p1->atck_no != g_tr.atck_first) {
             g_tr.chain_ok = 1;
         }
@@ -209,9 +245,11 @@ static void tm_tick(uint32_t p1_bits) {
     if (g_trace && g_have_snap) {
         const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
         const FM_SLOT* sl = &g_fm.slots[g_p1_wn];
-        fprintf(stderr, "T in=%05x st=%d atk=%d box=%d hs=%d act=%d ano=%02x | mv=%d sa=%d hmd=%d su=%d\n", (unsigned)p1_bits,
-                p1->act_st, p1->is_attacking, p1->has_atck_box, p1->in_hitstop, p1->actionable, p1->atck_no, sl->in_move,
-                sl->saw_active, sl->has_move_data, sl->last_startup);
+        fprintf(stderr, "T in=%05x st=%d atk=%d box=%d hs=%d act=%d ano=%02x anim=%04x | mv=%d sa=%d hmd=%d su=%d | seg=%d clk=%d cbox=%d p2hs=%d p2st=%d p2bl=%d x=%.0f/%.0f\n",
+                (unsigned)p1_bits, p1->act_st, p1->is_attacking, p1->has_atck_box, p1->in_hitstop, p1->actionable, p1->atck_no,
+                (unsigned)p1->anim_no, sl->in_move, sl->saw_active, sl->has_move_data, sl->last_startup, g_tr.anim_seg, g_tr.cur_clock,
+                g_tr.cur_box, g_snap.fighters[g_p2_wn].in_hitstop, g_snap.fighters[g_p2_wn].in_hitstun,
+                g_snap.fighters[g_p2_wn].in_blockstun, p1->x, g_snap.fighters[g_p2_wn].x);
     }
 }
 
@@ -615,7 +653,19 @@ typedef struct TM_PASS {
     int chain_ok, chain_contact;
     int first_box_idx, move_frames, move_first_box, move_last_box, box_frames;
     int busy_started, busy_done, busy_frames;
+    int chain_st; /* the chained move's own startup, from its animation's first attack box; 0 = not proven (see tm_chain_startup) */
 } TM_PASS;
+
+/* The chained move's startup is the clock of its animation's first attack box (a box on a contact-hitstop frame counts), and
+   only when the whole chain is proven: the light normal touched P2 (its box and a hitstop frame), a new animation followed it,
+   and that animation had a box and touched P2 too. Without that the pass proves nothing about the chained move, and the frame
+   meter's startup belongs to whichever normal it last saw (the light one). */
+static int tm_chain_startup(const TM_TRACK* t) {
+    if (t->light_box && t->light_contact && t->anim_seg > 0 && t->chain_box > 0 && t->chain_anim_contact) {
+        return t->chain_box;
+    }
+    return 0;
+}
 
 static int tm_p2_neutral(void) {
     const MVC2_TR_FIGHTER* p2 = &g_snap.fighters[g_p2_wn];
@@ -662,6 +712,10 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     const FM_SLOT* slot;
 
     memset(out, 0, sizeof *out);
+    if (g_trace) {
+        fprintf(stderr, "PASS %s guard=%d far=%d lead=%d tight=%d setup=%s\n", job->move_id, guard, far, g_lead_ticks, g_chain_tight,
+                job->setup);
+    }
     training_dummy_set_opt(TDUMMY_OPT_GUARD, guard);
     training_dummy_reset_runtime(0);
     if (!tm_reset_and_setup(job, far)) {
@@ -723,6 +777,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     out->busy_started = g_tr.busy_started;
     out->busy_done = g_tr.busy_done;
     out->busy_frames = g_tr.busy_frames;
+    out->chain_st = tm_chain_startup(&g_tr);
     out->has_adv = g_fm.has_advantage[0];
     out->adv = g_fm.last_advantage[0];
 }
@@ -912,6 +967,12 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         res->act = src->move_last_box - src->move_first_box + 1;
         res->hits = src->box_frames;
         res->rec = src->move_frames - src->move_last_box;
+    }
+    if (chain) {
+        /* the frame meter's startup is the last normal it saw, and it never sees a chained box that comes out in the contact's
+           hitstop: the light normal's startup would stand in for the chained one. Report the chained animation's own startup
+           when the chain is proven, otherwise none (the generator keeps its computed one). */
+        res->st = src->chain_st;
     }
     if (!use_whiff) {
         /* from the hit pass the contact ends the active frames (hitstop), and a move cut short can read 0 recovery:

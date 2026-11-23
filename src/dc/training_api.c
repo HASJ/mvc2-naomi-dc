@@ -583,6 +583,7 @@ static int dc_training_get_snapshot( MVC2_TRAINING_SNAPSHOT *out )
 		f->dm_flag = ( unsigned char )w->dm_flag ;
 		f->x = w->pos.x ;
 		f->y = w->pos.y ;
+		f->anim_no = ( unsigned short )( ( w->char_no.b.grp << 8 ) | w->char_no.b.no ) ;
 		f->active_tag_lockout = ( unsigned char )pl_team_active_tag_lockout_get( i ) ;
 		f->counter_tag_used = ( unsigned char )pl_team_counter_tag_used_get( i ) ;
 		pl_bounce_used_get( i, &gb, &wb ) ;

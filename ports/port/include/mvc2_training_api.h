@@ -64,6 +64,8 @@ typedef struct MVC2_TR_FIGHTER {
     short         vital_red;
     short         vital_red_wait;    /* >0 while assist/partner cooldown runs */
     float         x, y;              /* stage coordinates */
+    unsigned short anim_no;          /* the animation pl_char_set() last set: group << 8 | number (CHAR_NO). A chained normal is
+                                        a new animation; a later atck_no change inside one animation keeps the same value */
 } MVC2_TR_FIGHTER;
 
 typedef struct MVC2_TR_SIDE {
