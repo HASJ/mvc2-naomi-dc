@@ -415,6 +415,39 @@ static Sint8 hp_tbl[4] = { -1, -1, -1, -1 } ;	/* after a heavy: nothing */
 So the medium attack is a second press of a light button during a light attack that touched. That one table is both the
 chain combo system and the answer to having four attack buttons for six strengths.
 
+**Per-move normal cancel rules (mod).** `pl_nml_atck_ck` (`src/pl_act.c`) is the one place a normal cancels into
+another normal; the attack routines call it each frame (`act_nml_atck` in `pl_main.c`). It runs only while the fighter
+is in `N_NML_ATCK`, has hit or been blocked (`hit_flag`), and the current animation frame does not carry `CG_ATCK_NG`.
+That frame flag lives in the move's `CG_FRAME` rows (`data/char_XX.c`), so a move whose every frame has it, like Ryu's
+`6HP` (`0xb5`, `0xa5`, `0x60`), can never cancel, with a rule or a chain, until the flag is cleared in the move editor.
+
+Below the gate the move can be listed in the rule table in `src/pl_com.c`, between `NML_CANCEL_RULES_BEGIN` and
+`NML_CANCEL_RULES_END` (tool-owned: the move editor rewrites it, see `tools/move_editor/nml_cancels.py`). A row is
+`{ pl_type, src, tgt, dirs }`:
+
+- `src` is the `atck_no` the fighter is in *when the button is pressed*. A multi-hit move changes it at its later hits
+  (`6HP` is `0x12`, then `0x13`), so the rule needs a row for each.
+- `tgt` is `NML_TGT( stance, button kind, strength )`, which equals the shared `atck_no` of the plain normal
+  (`0x00..0x11`: stand, crouch, jump; each LP, MP, HP, LK, MK, HK). A command normal is reached through its plain one:
+  `6HP` is the stand `HP` target pressed with forward.
+- `dirs` is a set of stick classes the press may carry: `NML_DIR_N`, `F`, `B`, and `U`, `D` in the air only.
+
+A source with at least one row is a **whitelist**: its `chain_tbl` is ignored and only the listed targets cancel. A
+source with no row keeps its vanilla chain. The table ships empty, so nothing changes until a rule is saved.
+`pl_nml_rule_level` picks the strength the button gives: a heavy button gives `H` only, and a light button gives `M`
+when a rule allows `M` and `L` otherwise (so a source that allows both `L` and `M` on one button never reaches `L`; the
+editor warns). The chain table has the same shape: the medium comes from a second light press, never from a fresh one.
+
+**The string guard.** Every normal that starts or continues a string (a plain start, a chain, a rule) sets a bit in
+`PLAYER_WORK.nml_used[4]` (offset `0x560`). The bit is the id `((stance * 2 + pk) * 3 + lv) * 5 + dircls`, 0..89, where
+`dircls` is 0 neutral, 1 forward, 2 back, 3 up, 4 down (up and down in the air only), so `6HP` and `5HP` are different
+bits. A rule target that is already in the mask is refused, which stops `A -> B -> A` loops. `act_st_set` clears the
+mask whenever the fighter is not staying in `N_NML_ATCK` (any other action, including a special or a jump), which is the
+single reset point. Chains are not checked against the mask yet. A later "reverse beat" (heavier into lighter) plugs in
+at the `nml_used_ck` call in `pl_nml_atck_ck`: a per-character flag skips the check for it, and the proration reads the
+same bits in the damage pipeline. Akuma's `fwd_hk_cancel_used` is a related one-off that lasts a whole combo: it is
+cleared by `combo_reset` and gated by `combo_cnt`, while the mask lasts one string.
+
 ### One module per character
 
 A character's code is one file, `src/s_plXX.c`, where XX is its number in hexadecimal (`s_pl00.c` is Ryu). Its fireballs
