@@ -12,13 +12,35 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from move_editor import frame_data as fd  # noqa: E402
+from move_editor.app import MoveEditorApp  # noqa: E402
+from move_editor.c_data import CGFrame  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent.parent
 CHARS = range(0x3B)
+
+
+class EditorFrameDurationTests(unittest.TestCase):
+    def test_preview_uses_runtime_zero_and_hold_durations(self):
+        app = MoveEditorApp.__new__(MoveEditorApp)
+        for ctr, expected in ((0, 0), (2, 2), (255, 30), (254, 254)):
+            with self.subTest(ctr=ctr):
+                self.assertEqual(app._frame_dur(CGFrame(0, 0, ctr, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), expected)
+
+    def test_playback_skips_zero_duration_rows(self):
+        app = MoveEditorApp.__new__(MoveEditorApp)
+        frames = [CGFrame(0, 0, n, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) for n in (2, 0, 2)]
+        app._current_frames = lambda: frames
+        app.current_frame_idx = app.current_tick_in_frame = 0
+        app.var_loop = SimpleNamespace(get=lambda: False)
+        app.is_playing = True
+        app._sync_frame_to_ui = app._refresh_timeline = app._redraw_canvas = lambda: None
+        app._advance_ticks(2)
+        self.assertEqual((app.current_frame_idx, app.current_tick_in_frame), (2, 0))
 
 
 def _private_unison(root: Path, char_id: int):

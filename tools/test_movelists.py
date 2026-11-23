@@ -66,12 +66,31 @@ class SequenceTimingTests(unittest.TestCase):
         self.assertEqual(t.recovery, 3)
 
     def test_hold_sentinel_and_zero_ctr(self):
-        frs = [frame(255), frame(0, box=1), frame(2)]
+        frs = [frame(255), frame(0, box=1), frame(2, box=1)]
         t = fd.compute_sequence_timing(frs, boxes([1]), hold_dur=30, count_atk_flag=False)
         self.assertTrue(t.hold_before_active)
         self.assertTrue(t.has_hold)
-        self.assertEqual(t.startup, 31)  # ctr 255 lasts the hold default, ctr 0 lasts one tick
-        self.assertEqual(t.active, 1)
+        self.assertEqual(t.startup, 31)
+        self.assertEqual(t.active, 2)
+
+    def test_zero_rows_do_not_create_or_split_active_runs(self):
+        frs = [frame(2), frame(0, box=1, atck=0x80), frame(2, box=1),
+               frame(0), frame(2, box=1), frame(0, box=1), frame(3)]
+        for count_flag in (False, True):
+            t = fd.compute_sequence_timing(frs, boxes([1]), count_atk_flag=count_flag)
+            self.assertEqual((t.startup, t.active, t.active_hits, t.recovery, t.hit_tick, t.run_count),
+                             (3, 4, 4, 3, 3, 1))
+        t = fd.compute_sequence_timing([frame(0, box=1, atck=0x80)], boxes([1]))
+        self.assertFalse(t.is_attack)
+
+    def test_zero_rows_in_character_animations(self):
+        for cid, state, expected in ((0x1d, (12, 0), (3, 8)),
+                                     (0x23, (10, 0), (6, 8)),
+                                     (0x0b, (7, 4), (14, 32))):
+            with self.subTest(cid=cid):
+                data = fd._from_source(REPO, cid)
+                t = fd.compute_sequence_timing(data.frames(*state), data.frame_boxes, count_atk_flag=False)
+                self.assertEqual((t.startup, t.recovery), expected)
 
     def test_non_attack(self):
         t = fd.compute_sequence_timing([frame(4), frame(4)], boxes(), count_atk_flag=False)
@@ -386,6 +405,10 @@ class PlainNormalPickTests(unittest.TestCase):
         self.assertEqual(plain[(12, 0)][:2], (20, 3))  # j.LK
         self.assertEqual(plain[(12, 1)][:2], (20, 4))  # j.MK
         self.assertEqual(plain[(11, 1)][:2], (20, 2))  # j.MP
+
+    def test_hood_jump_punch_uses_offset_in_shared_tail(self):
+        plain = fd.extract_plain_normals(REPO, 0x1f)
+        self.assertEqual(plain[(11, 2)], (11, 5, 'ATCK_JUMP_HP', 14))
 
     def test_ryu_air_kicks_use_the_animation_the_game_plays(self):
         jlk, jmk = self.rows[0x00]["norm_jlk"], self.rows[0x00]["norm_jmk"]

@@ -109,7 +109,7 @@ from .editor_data import (
     pl_data_from_char,
     ref_damage,
 )
-from .frame_data import _body_free, compute_sequence_timing, invuln_label, invuln_spans
+from .frame_data import _body_free, compute_sequence_timing, frame_duration, invuln_label, invuln_spans
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
 from .state_groups import ActionRow, build_move_tree, editor_key, group_actions, ternary_links
 from .src_patch import SrcPatchError
@@ -2916,12 +2916,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         return frs[self.current_frame_idx]
 
     def _frame_dur(self, fr: CGFrame) -> int:
-        c = fr.ctr & 0xFF
-        if c == 0:
-            return 1
-        if fr.ctr < 0 or c == 255:
-            return 30  # Hold frame sentinel (-1) preview duration
-        return c
+        return frame_duration(fr)[0]
 
     def _compute_timing_summary(self) -> None:
         frs = self._current_frames()
@@ -2971,11 +2966,11 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             return
 
         total_ticks = sum(self._frame_dur(f) for f in frs)
-        tick_pos = sum(self._frame_dur(frs[i]) for i in range(self.current_frame_idx)) + self.current_tick_in_frame + 1
         dur = self._frame_dur(fr)
+        tick_pos = sum(self._frame_dur(frs[i]) for i in range(self.current_frame_idx)) + (self.current_tick_in_frame + 1 if dur else 0)
         hold_note = " (HOLD)" if (fr.ctr & 0xFF) == 255 else ""
         self.var_frame_status.set(
-            f"Step {self.current_frame_idx + 1}/{len(frs)} (step tick {self.current_tick_in_frame + 1}/{dur}{hold_note}) | Total {tick_pos}/{total_ticks}F"
+            f"Step {self.current_frame_idx + 1}/{len(frs)} (step tick {self.current_tick_in_frame + 1 if dur else 0}/{dur}{hold_note}) | Total {tick_pos}/{total_ticks}F"
         )
 
         # If this active frame carries a specific multi-hit atck_no in flag1, display hint/switch if appropriate
@@ -3159,6 +3154,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         tc = self.theme.c
         x = 0.0
         for idx, (fr, dur) in enumerate(zip(frs, durs)):
+            if not dur:
+                continue
             bw = (dur / total) * w
             fb = self._get_frame_box(fr.box)
             if self._has_attack_hitbox(fb) and not (fr.atck & ATE):
@@ -3200,7 +3197,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         target_tick = (event.x / w) * total
         acc = 0
         for idx, dur in enumerate(durs):
-            if target_tick <= acc + dur or idx == len(durs) - 1:
+            if dur and (target_tick < acc + dur or not any(durs[idx + 1:])):
                 self.current_frame_idx = idx
                 self.current_tick_in_frame = max(0, min(dur - 1, int(target_tick - acc)))
                 self._sync_frame_to_ui()
@@ -3258,7 +3255,10 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         if self.current_tick_in_frame > 0:
             self.current_tick_in_frame -= 1
         else:
-            self.current_frame_idx = (self.current_frame_idx - 1) % len(frs)
+            for _ in frs:
+                self.current_frame_idx = (self.current_frame_idx - 1) % len(frs)
+                if self._frame_dur(frs[self.current_frame_idx]):
+                    break
             self.current_tick_in_frame = max(0, self._frame_dur(frs[self.current_frame_idx]) - 1)
         self._sync_frame_to_ui()
         self._refresh_timeline()
@@ -3274,6 +3274,20 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             return
         changed_frame = False
         for _ in range(ticks):
+            if not any(self._frame_dur(fr) for fr in frs):
+                self.stop_play()
+                break
+            while not self._frame_dur(frs[self.current_frame_idx]):
+                if self.current_frame_idx + 1 < len(frs):
+                    self.current_frame_idx += 1
+                elif self.var_loop.get():
+                    self.current_frame_idx = 0
+                else:
+                    self.stop_play()
+                    break
+                changed_frame = True
+            if not self._frame_dur(frs[self.current_frame_idx]):
+                break
             dur = self._frame_dur(frs[self.current_frame_idx])
             self.current_tick_in_frame += 1
             if self.current_tick_in_frame >= dur:
@@ -3285,9 +3299,18 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                     self.current_frame_idx = 0
                     changed_frame = True
                 else:
-                    self.current_tick_in_frame = dur - 1
+                    self.current_tick_in_frame = max(0, dur - 1)
                     self.stop_play()
                     break
+                # Zero-duration rows are crossed in this same tick.
+                while not self._frame_dur(frs[self.current_frame_idx]):
+                    if self.current_frame_idx + 1 < len(frs):
+                        self.current_frame_idx += 1
+                    elif self.var_loop.get():
+                        self.current_frame_idx = 0
+                    else:
+                        self.stop_play()
+                        break
         self._sync_frame_to_ui()
         self._refresh_timeline()
         if changed_frame or not self.is_playing:

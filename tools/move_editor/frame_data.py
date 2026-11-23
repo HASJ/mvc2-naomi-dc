@@ -7,7 +7,7 @@ missing disc file.
 
 Frame-data convention (identical to `ports/port/training/frame_meter.c`):
 
-* tick 1 is the first frame of the animation; every frame lasts `ctr` ticks (`0` lasts 1, `255` is the
+* tick 1 is the first frame of the animation; every frame lasts `ctr` ticks (`0` is skipped, `255` is the
   "hold" sentinel and is given `hold_dur` ticks, 30 by default).
 * `startup` is the 1-based tick of the first active frame, so it counts that frame: 3 frames of wind-up
   and an attack that connects on the 4th tick is startup 4.
@@ -380,7 +380,7 @@ def frame_duration(fr: CGFrame, hold_dur: int = HOLD_DUR) -> Tuple[int, bool]:
     """(ticks, is_hold_sentinel) of one animation row."""
     c = fr.ctr & 0xFF
     if c == 0:
-        return 1, False
+        return 0, False
     if c == 255:  # the C source writes it as -1; any other negative ctr is its unsigned value, as in PLXX_DAT.BIN
         return hold_dur, True
     return c, False
@@ -400,6 +400,8 @@ def compute_sequence_timing(
     seen_active = False
     for i, fr in enumerate(frames):
         dur, hold = frame_duration(fr, hold_dur)
+        if dur == 0:
+            continue
         fb = frame_boxes[fr.box] if 0 <= fr.box < len(frame_boxes) else FrameBox()
         # FRAME_BOX.atck_box2 is a signed Sint16: bit 15 (0x8000) marks a throw/proximity/counter box,
         # not an attack hitbox (src/hit.c:91 only checks atck_box2 > 0).
@@ -430,7 +432,7 @@ def compute_sequence_timing(
     runs = 1
     run_start = active_list[0][1]
     for (pi, ps, pd), (ci, cs, cd) in zip(active_list, active_list[1:]):
-        if ci != pi + 1:
+        if cs != ps + pd:
             runs += 1
             run_start = cs
     res.run_count = runs
@@ -522,7 +524,7 @@ def compute_move_timing(
         tick = 1
         for f in fr:
             dur, _ = frame_duration(f, hold_dur)
-            if f.ftype & 0x80:
+            if dur and f.ftype & 0x80:
                 spawn_tick = elapsed + tick
                 found = True
                 break
@@ -1338,7 +1340,7 @@ def _balanced(text: str, open_idx: int) -> int:
     return len(text)
 
 
-_CHAR_SET_RE = re.compile(r"pl_char_set\s*\(\s*pl_w\s*,\s*(\w+)\s*,\s*([\w>.\-]+)\s*\)")
+_CHAR_SET_RE = re.compile(r"pl_char_set\s*\(\s*pl_w\s*,\s*(\w+)\s*,\s*([\w>.\-]+(?:\s*\+\s*\d+)?)\s*\)")
 _IF_LEVER_RE = re.compile(r"\bif\s*\(([^{};]*\batck_lever\b[^{};]*)\)")
 _CASE_RE = re.compile(r"\bcase\s+(0x[0-9a-fA-F]+|\d+)\s*:")
 
@@ -1470,7 +1472,11 @@ def _pick(scope: str, tail: str, fgrp: int, case: int, defs) -> _Pick:
     anim = v if v is not None else anim
     cs = list(_CHAR_SET_RE.finditer(scope)) or list(_CHAR_SET_RE.finditer(tail))
     if cs:
-        g, a = _num_or_sym(follow(cs[-1].group(1)), defs), _num_or_sym(follow(cs[-1].group(2)), defs)
+        g = _num_or_sym(follow(cs[-1].group(1)), defs)
+        expr = cs[-1].group(2).split('+')
+        a = _num_or_sym(follow(expr[0].strip()), defs)
+        if a is not None and len(expr) == 2:
+            a += int(expr[1])
         grp = g if g is not None else grp
         anim = a if a is not None else anim
     sym = last(_ATCK_NO_RE)
