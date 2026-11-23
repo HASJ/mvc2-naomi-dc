@@ -137,7 +137,7 @@ not to one move, gets its own full-width page.
 ```
 +-----------------------------------------------------------------------------------------------+
 | File Edit Build View      Character [Ryu        v]  Palette [1 v]   Undo Redo Save Test in Game |
-| [ Move ] [ Assists & Timers ] [ Movelist page ] [ Gauge tables ]                              |
+| [ Move ] [ Character ] [ Assists & Timers ] [ Movelist page ] [ Gauge tables ]                |
 +-----------------------------------------------------------------------------------------------+
 
 Assists & Timers:
@@ -173,6 +173,34 @@ Movelist page:
 - Fixes 1 to 6 and keeps per-move and per-character edits apart.
 - Cost: the highest. B's work, plus the movelist table (a `ttk.Treeview` with in-place editing) and moving the assist
   and timer builders (`_build_assist_slot`, `_build_timer_rows`) onto their own page.
+
+### The Character workspace (the user's addition, 2026-11-23)
+
+A fifth workspace, [ Character ], edits the character's physical properties. They are per-character rows of shared
+tables in `src/`, so Save stages them like the timers (a backup, then Rebuild EXE):
+
+| Property | Where | Read by |
+|---|---|---|
+| Walk speed forward / back, sped up, armoured | `walk_spd_tbl`, `walk_spd_up_tbl`, `walk_spd_armor_tbl` (`src/chrmove.c`) | `pl_walk_spd_set`, `pl_act.c` |
+| Jump: rise speed, gravity, sideways speed and acceleration, by direction (back / up / forward) | `jump_spd_tbl` (12 values a character) | `pl_jump_spd_set` |
+| Super jump: the same | `sjump_spd_tbl` | `pl_jump_spd_set` |
+| Air sideways speed limits, normal and sped up, jump and super jump | `jump_limit_tbl`, `jump_limit_up_tbl`, `sjump_limit_tbl`, `sjump_limit_up_tbl` | `pl_jump_move` |
+| Super jump fall from the top, and steering | `sjump_fall_tbl`, `sjump_ctrl_tbl` | `pl_sub.c` |
+| Ground brake | `brake_acc_tbl` | `pl_act.c` |
+| Air dash height | `air_dash_y_tbl` | `pl_com.c` |
+| Weight | `weight_tbl` (`src/chrdef.c`) | `pl_sub.c` (`pl_w->weight`) |
+| Body size (top, bottom, front, back) | `pl_size_tbl` | `pl_sub.c` |
+| Gauge rate, armour (time, max) | `gauge_rate_tbl`, `armor_tbl` | `pl_dmg.c` |
+| Air jumps: how many | `AIR_JUMP_CK`, `AIR_JUMP2_CK` macros (`include/pl_def.h`) | `pl_air_jump_ck` |
+
+- Heights and distances are shown in game units and also as what they give: the jump's peak height and time in the
+  air, worked out from the speed and gravity the same way `pl_jump_move` steps them.
+- **Air jumps** today reuse the normal jump's row, and the count is a character list in two macros. To make both
+  editable, the code gets a per-character `air_jump_max_tbl` and `air_jump_spd_tbl`, filled with today's values so
+  nothing changes until edited (a mod change in `src/`, checked by a headless jump trace before and after).
+- **Dash speed and flight** are in each character's own code (`TBL_DASH`, `src/pl_fly.c`), not in shared tables. The
+  page lists what it finds as constants it can patch, and shows the rest read-only with the file and line.
+- Speed-up multipliers (`x1.25` and so on in `pl_jump_spd_set`) are shared by every character and stay read-only.
 
 ### The browser covers every animation (the user's addition, 2026-11-23)
 
