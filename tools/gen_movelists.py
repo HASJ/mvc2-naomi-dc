@@ -127,6 +127,8 @@ class Row:
     # what the timing was computed from, for the move editor (it re-runs the timing on edited data, see `refill`)
     states: List[Tuple[int, int, bool]] = field(default_factory=list)  # (group, anim, played by an effect object)
     atck_no: Optional[int] = None  # the hit row the damage and advantage come from
+    # the routine that plays each state (`StateInfo.funcs`): states of one routine are alternatives it chooses between
+    routines: Dict[Tuple[int, int], Tuple[str, ...]] = field(default_factory=dict)
     unused: bool = False  # the override file marks the move "skip": the game never starts it
     form: Optional[str] = None  # the character's form (`mc.FormsCfg.forms` id) the move is for; None: the same in every form
     recipe: Dict[str, object] = field(default_factory=dict)  # kind, air, extra props, defence flags, ... (see `refill`)
@@ -213,8 +215,10 @@ def fill_timing(
     bounce_rules: Sequence,
     extra_props: Sequence[str] = (),
     invuln: bool = True,
+    routines: Optional[Dict[Tuple[int, int], Tuple[str, ...]]] = None,
 ) -> None:
     row.states = [(g, a, bool(e)) for g, a, e in states]
+    row.routines = dict(routines or {})
     row.atck_no = atck_no
     hit = data.hit(atck_no) if atck_no is not None else None
     timing = fd.compute_move_timing(data, states, has_hit=hit is not None)
@@ -233,12 +237,18 @@ def fill_timing(
     if hit is None and not timing.projectile and (not timing.is_attack or atck_no is None) and states:
         # no hit row: a warp, a buff, a flight: the time the fighter is busy is the length of its own states
         total, hold = 0, False
+        played: set = set()
         for g, a, eff in states:
             fr = data.frames(g, a)
             if fr and not eff:
                 seq = fd.compute_sequence_timing(fr, data.frame_boxes, fd.HOLD_DUR, count_atk_flag=False)
+                hold = hold or seq.has_hold  # a hold in any alternative still makes the length depend on a button
+                routine = row.routines.get((g, a))
+                if routine:
+                    if routine in played:
+                        continue  # the routine plays one of its animations (a version or a stance picks it), not all of them
+                    played.add(routine)
                 total += seq.total
-                hold = hold or seq.has_hold
         row.non_attack = total > 0
         if not row.non_attack:
             row.src = "-"
@@ -670,7 +680,8 @@ def build_moves(
             row = Row("HYPER" if hyper else "SPEC", clean(name), ov.get("display") or display)
             row.form = m.form
             sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey)]
-            fill_timing(row, data, sts, m.primary_hit(vkey), air, ref_damage, bounce_rules, extra_props)
+            routines = {(s.group, s.anim): tuple(s.funcs) for s in m.states_for(vkey) if s.funcs}
+            fill_timing(row, data, sts, m.primary_hit(vkey), air, ref_damage, bounce_rules, extra_props, routines=routines)
             row.measure_input = ov.get("input") or meas_in
             row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
             if row.non_attack:
@@ -775,7 +786,7 @@ def refill(row: Row, data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_
         new.st, new.act, new.rec, new.hit, new.blk, new.src = row.st, row.act, row.rec, row.hit, row.blk, row.src
         new.props, new.states, new.atck_no, new.computed = list(row.props), list(row.states), row.atck_no, row.values()
         return new
-    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or ())  # type: ignore[arg-type]
+    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or (), routines=row.routines)  # type: ignore[arg-type]
     if kind == "norm":
         if r.get("code_timed"):
             _mark_code_timed(new)
