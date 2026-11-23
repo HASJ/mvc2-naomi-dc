@@ -337,7 +337,7 @@ def hit_raw_name(row: int, atck_name: str = "") -> str:
 class Item:
     """An animation `(group, anim)` or a hit row `(row, 0)` listed in an entry."""
 
-    kind: str  # "anim" | "hit"
+    kind: str  # "anim" | "hit" | "ver" (a version of the move: its ref is (index, 0), its `key` the version key)
     ref: Tuple[int, int]
     name: str  # in words where the code backs them, else the raw name
     raw: str
@@ -347,6 +347,7 @@ class Item:
     note: str = ""
     shared: bool = False  # another entry lists the same item
     shared_with: Tuple[str, ...] = ()  # those entries' names
+    key: str = ""  # a "ver" item: the version's key ("LP", "H", ...)
 
 
 @dataclass
@@ -499,6 +500,10 @@ class _Builder:
                 self.add(e, self.hit_item(em.atck_no, "movelist"))
         # the fighter's own states first, then the effects it spawns, then the hit rows
         e.items.sort(key=lambda i: (i.kind == "hit", i.effect))
+        # the versions of the move (Light / Heavy, LP / MP / HP ...) come first; a move with one version has nothing to pick
+        if len(m.versions) > 1:
+            e.items[:0] = [Item("ver", (n, 0), v.label, f"version {v.key}", "catalog", key=v.key) for n, v in enumerate(m.versions)
+                           if v.key != "*"]
         return e
 
     def build(self) -> List[Folder]:
@@ -605,6 +610,8 @@ class _Builder:
         for f in folders:
             for e in f.entries:
                 for i in e.items:
+                    if i.kind == "ver":
+                        continue  # a version belongs to its own move: two moves' "Light" are not one item
                     where.setdefault((i.kind, i.ref), []).append((e, i))
         for users in where.values():
             if len(users) > 1:

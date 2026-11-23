@@ -55,7 +55,7 @@ class LayoutShellTests(unittest.TestCase):
 
     def test_inspector_tabs(self) -> None:
         names = [self.app.insp.tab(t, "text") for t in self.app.insp.tabs()]
-        self.assertEqual(names, ["Hit", "Guard & Stun", "Knockback", "Bounce", "Gauge", "Cancels", "Other"])
+        self.assertEqual(names, ["Hit, Guard & Stun", "Knockback & Bounce", "Gauge, Cancels & Other"])
 
     def test_menus_hold_the_toolbar_commands(self) -> None:
         menubar = self.root.nametowidget(self.root.cget("menu"))

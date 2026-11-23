@@ -123,6 +123,9 @@ from .tooltip import FIELD_TOOLTIPS, apply_tooltips, attach_tooltip
 from . import keymap
 from . import tooltip as _tip
 from .move_tree_view import MoveTreeView
+from .col_flow import ColumnFlow, WrapFlow
+from .fold_group import FoldGroup
+from .movelist_table import MlRow, MovelistTable
 from .theme import Theme
 from .char_panel import CharacterPanelMixin
 from .key_actions import KeyActionsMixin
@@ -256,16 +259,34 @@ class ScrollableFrame(ttk.Frame):
         )
         self._win_id = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self.canvas.configure(yscrollcommand=self.vbar.set)
-        self.canvas.bind(
-            "<Configure>",
-            lambda e: self.canvas.itemconfigure(self._win_id, width=e.width),
-        )
+        self._track_after: Optional[str] = None
+        self._tracked_w = 0
+        self.canvas.bind("<Configure>", self._on_canvas_configure)
         self.canvas.pack(side="left", fill="both", expand=True)
         self.vbar.pack(side="right", fill="y")
 
         # Mouse wheel scrolling when pointer is over the panel
         self.inner.bind("<Enter>", lambda _e: self._bind_wheel(True))
         self.inner.bind("<Leave>", lambda _e: self._bind_wheel(False))
+
+    def _on_canvas_configure(self, event: tk.Event) -> None:
+        """Make the inner frame as wide as the canvas. Resizing the inner frame re-lays-out and repaints every widget in
+        it (over a second on a full page), and dragging the window edge sends dozens of resizes; so the first width is
+        applied at once and later ones wait until the drag pauses."""
+        self._want_w = event.width
+        if self._tracked_w == 0:
+            self._apply_width()
+            return
+        if self._track_after is not None:
+            self.after_cancel(self._track_after)
+        self._track_after = self.after(60, self._apply_width)
+
+    def _apply_width(self) -> None:
+        self._track_after = None
+        w = getattr(self, "_want_w", 0)
+        if w > 0 and w != self._tracked_w:
+            self._tracked_w = w
+            self.canvas.itemconfigure(self._win_id, width=w)
 
     def recolor(self, bg: str) -> None:
         self.canvas.configure(background=bg)
@@ -411,6 +432,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self._menu_keys: Set[str] = set()  # the keymap ids that have a menu entry showing their accelerator
         self.state_path: Optional[Path] = None  # where the remembered state lives: run_gui sets it, tests leave it unset
         self._saved_sashes: Dict[str, int] = {}
+        self._refreshing_hit_row = False
+        self._folded_groups: Set[str] = set()  # the frame-field groups folded shut (remembered in editor_state.json)
+        self.frame_groups: Dict[str, FoldGroup] = {}
         self._rebuild_thread: Optional[threading.Thread] = None
         self._rebuild_queue: "queue.Queue[Tuple]" = queue.Queue()
         self._bg_t0: float = 0.0  # when the running long command started
@@ -427,6 +451,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self.cb_cat.current(0)
         self.cb_action = _ChoiceModel(self.var_action)
         self.cb_move = _ChoiceModel(self.var_move)
+        self.cb_version = _ChoiceModel(self.var_version)  # the tree's version rows pick it (`_on_version_selected`)
+        self.cb_atck = _ChoiceModel(self.var_atck)  # the tree's hit rows and the Hit row box pick it (`_select_atck_no`)
         self._build_ui()
         self._bind_shortcuts()
         self.theme.listen(self._on_theme)
@@ -450,6 +476,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self.var_sync_action_hit = tk.BooleanVar(value=True)
         self.var_update_ml = tk.BooleanVar(value=False)
         self.var_atck = tk.StringVar()
+        self.var_hit_row = tk.StringVar(value="0")
         self.var_move_timing = tk.StringVar(value="Select a Move to see chained states and code timers.")
         self.var_move_notes = tk.StringVar(value="")
         self.var_live_props = tk.StringVar(value="")
@@ -1212,6 +1239,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
 
         self.move_tree = MoveTreeView(self._pane_tree, self._on_tree_pick)
         self.move_tree.pack(fill="both", expand=True, padx=(0, 3))
+        self._build_tree_foot(self._pane_tree)  # made after the tree (Tab goes tree, then foot), packed above it (pack order)
         attach_tooltip(self.move_tree.view, FIELD_TOOLTIPS["move_tree"])
         attach_tooltip(self.move_tree.status, FIELD_TOOLTIPS["tree_status"])
         self._build_centre(self._pane_centre)
@@ -1237,31 +1265,53 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         except tk.TclError:
             pass
 
-    def _build_centre(self, parent: ttk.Frame) -> None:
-        # Which version of the move, and which hit row
-        strip = ttk.Frame(parent)
-        strip.pack(fill="x", pady=(0, 3))
-        ttk.Label(strip, text="Version:").pack(side="left")
-        self.cb_version = ttk.Combobox(strip, textvariable=self.var_version, state="readonly", width=18)
-        self.cb_version.pack(side="left", padx=(2, 8))
-        self.cb_version.bind("<<ComboboxSelected>>", self._on_version_selected)
-        attach_tooltip(self.cb_version, FIELD_TOOLTIPS["version"])
-        chk_sync = ttk.Checkbutton(strip, text="Sync Action <-> Hit Data", variable=self.var_sync_action_hit, command=self._on_sync_toggled)
-        chk_sync.pack(side="left", padx=(0, 8))
+    def _build_tree_foot(self, parent: ttk.Frame) -> None:
+        """Under the tree: the version and hit row now picked (the tree's version and hit-row rows pick them), a Hit row box
+        for the rows no tree row lists (a new or empty one), and the sync, discard and new-attack controls."""
+        foot = ttk.Frame(parent)
+        foot.pack(side="bottom", fill="x", padx=(0, 3), pady=(4, 0), before=self.move_tree)
+        foot.columnconfigure(1, weight=1)
+        ttk.Label(foot, text="Version:").grid(row=0, column=0, sticky="w")
+        lbl_ver = ttk.Label(foot, textvariable=self.var_version, style="Info.TLabel", wraplength=220, justify="left")
+        lbl_ver.grid(row=0, column=1, columnspan=2, sticky="ew", padx=(4, 0))
+        lbl_ver.bind("<Configure>", lambda e, w=lbl_ver: w.configure(wraplength=max(80, e.width - 4)))
+        attach_tooltip(lbl_ver, FIELD_TOOLTIPS["version"])
+        ttk.Label(foot, text="Hit row:").grid(row=1, column=0, sticky="w", pady=(3, 0))
+        self.sp_hit_row = ttk.Spinbox(foot, from_=0, to=255, textvariable=self.var_hit_row, width=5, command=self._on_hit_row_spin)
+        self.sp_hit_row.grid(row=1, column=1, sticky="w", padx=(4, 0), pady=(3, 0))
+        self._wire_field(self.sp_hit_row, self.var_hit_row, self._on_hit_row_spin, 0, 255, "Hit row")
+        attach_tooltip(self.sp_hit_row, FIELD_TOOLTIPS["atck"])
+        lbl_hit = ttk.Label(foot, textvariable=self.var_atck, style="Info.TLabel", wraplength=220, justify="left")
+        lbl_hit.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(1, 0))
+        lbl_hit.bind("<Configure>", lambda e, w=lbl_hit: w.configure(wraplength=max(80, e.width - 4)))
+        attach_tooltip(lbl_hit, FIELD_TOOLTIPS["atck"])
+        chk_sync = ttk.Checkbutton(foot, text="Sync Action <-> Hit Data", variable=self.var_sync_action_hit, command=self._on_sync_toggled)
+        chk_sync.grid(row=3, column=0, columnspan=3, sticky="w", pady=(3, 0))
         attach_tooltip(chk_sync, FIELD_TOOLTIPS["sync_toggle"])
-        self.btn_discard_action = ttk.Button(strip, text="Discard Action", command=self.discard_selected_action)
-        self.btn_discard_action.pack(side="left", padx=2)
+        btns = ttk.Frame(foot)
+        btns.grid(row=4, column=0, columnspan=3, sticky="w", pady=(3, 0))
+        self.btn_discard_action = ttk.Button(btns, text="Discard Action", command=self.discard_selected_action)
+        self.btn_discard_action.pack(side="left", padx=(0, 4))
         attach_tooltip(self.btn_discard_action, FIELD_TOOLTIPS["discard_action"])
+        ttk.Button(btns, text="+ New Attack", command=self._add_hit_data_entry).pack(side="left")
 
-        strip2 = ttk.Frame(parent)
-        strip2.pack(fill="x", pady=(0, 3))
-        ttk.Label(strip2, text="Move Hit Data (atck_no):").pack(side="left")
-        self.cb_atck = ttk.Combobox(strip2, textvariable=self.var_atck, state="readonly", width=50)
-        self.cb_atck.pack(side="left", padx=(2, 6), fill="x", expand=True)
-        self.cb_atck.bind("<<ComboboxSelected>>", self._on_atck_selected)
-        attach_tooltip(self.cb_atck, FIELD_TOOLTIPS["atck"])
-        ttk.Button(strip2, text="+ New Attack", command=self._add_hit_data_entry).pack(side="left")
+    def _on_hit_row_spin(self) -> None:
+        """The Hit row box: select that hit row (any row of the character, listed in the tree or not)."""
+        if self._refreshing_hit_row or not self.char_data:
+            return
+        try:
+            row = int(str(self.var_hit_row.get()).strip(), 0)
+        except ValueError:
+            return
+        n = len(self.char_data.hit_data)
+        if 0 <= row < n:
+            if row != self.current_atck_no:
+                self._select_atck_no(row, from_sync=False)
+        else:
+            self.set_status(f"Hit row {row}: this character has rows 0 to {n - 1}.")
+            self.var_hit_row.set(str(self.current_atck_no))
 
+    def _build_centre(self, parent: ttk.Frame) -> None:
         # Canvas display options bar
         opts = ttk.Frame(parent)
         opts.pack(fill="x", pady=(0, 2))
@@ -1390,11 +1440,17 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self.insp = ttk.Notebook(parent)
         self.insp.pack(fill="both", expand=True)
 
-        def tab(title: str) -> ttk.Frame:
+        self._insp_flows: List[ColumnFlow] = []
+
+        def tab(title: str) -> ColumnFlow:
+            """A tab of the inspector. Its sections are cells made in reading order (`flow.cell()`): side by side as
+            columns when the pane is wide, one under the other when it is narrow."""
             sf = ScrollableFrame(self.insp)
             self.insp.add(sf, text=title)
             self._scrollers.append(sf)
-            return sf.inner
+            flow = ColumnFlow(sf.inner)
+            self._insp_flows.append(flow)
+            return flow
 
         # Helper to trigger property writeback on spinbox/entry
         def bind_var_spin(parent_w, label: str, var: tk.Variable, lo: int, hi: int, width: int = 6, tip_key: str = ""):
@@ -1415,8 +1471,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                 attach_tooltip(chk, FIELD_TOOLTIPS[tip_key])
             return chk
 
-        # -- Hit: identity, damage and attack class
-        p = tab("Hit")
+        # -- Hit, Guard & Stun: the cells are Hit (identity, damage, attack class) and Guard & Stun
+        t_hit = tab(_session.INSPECTOR_TABS[0])
+        p = t_hit.cell()
         f_id = ttk.LabelFrame(p, text="Attack Identity", padding=5)
         f_id.pack(fill="x", padx=4, pady=3)
         r_id = ttk.Frame(f_id)
@@ -1453,7 +1510,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         add_chk(r3b, "Non-Lethal (No KO)", self.var_hd_no_ko, self._on_hit_data_changed, "hd_no_ko")
 
         # -- Guard & Stun
-        p = tab("Guard & Stun")
+        p = t_hit.cell()
         f_grd = ttk.LabelFrame(p, text="Guard, Strength, Stun & Timing", padding=5)
         f_grd.pack(fill="x", padx=4, pady=3)
         rg1 = ttk.Frame(f_grd)
@@ -1507,8 +1564,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         bind_var_spin(rg5b, "Armor Damage:", self.var_hd_jug, 0, 255, 4, "hd_jug")
         bind_var_spin(rg5b, "Abyss Armor Dmg:", self.var_hd_abyss_jug, 0, 255, 4, "hd_abyss_jug")
 
-        # -- Knockback
-        p = tab("Knockback")
+        # -- Knockback & Bounce: the cells are Knockback and Bounce
+        t_kb = tab(_session.INSPECTOR_TABS[1])
+        p = t_kb.cell()
         f_kb = ttk.LabelFrame(p, text="Knockback, Launch Trajectory & Knockdown (On Hit / On Block)", padding=5)
         f_kb.pack(fill="x", padx=4, pady=3)
 
@@ -1572,7 +1630,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                   style="InfoDark.TLabel").pack(anchor="w", pady=(3, 0))
 
         # -- Bounce
-        p = tab("Bounce")
+        p = t_kb.cell()
         f_bnc = ttk.LabelFrame(p, text="Ground Bounce & Wall Bounce (src/pl_bounce.c)", padding=5)
         f_bnc.pack(fill="x", padx=4, pady=3)
         rb1 = ttk.Frame(f_bnc)
@@ -1596,8 +1654,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self._wire_field(e_bh, self.var_bounce_height, self._on_bounce_changed, name="Bounce Height")
         attach_tooltip(e_bh, FIELD_TOOLTIPS["hd_bounce_height"])
 
-        # -- Gauge
-        p = tab("Gauge")
+        # -- Gauge, Cancels & Other: the cells are Gauge, Cancels and Other
+        t_gauge = tab(_session.INSPECTOR_TABS[2])
+        p = t_gauge.cell()
         f_met = ttk.LabelFrame(p, text="Gauge Generation (On Hit / On Whiff / On Block) [144 = 1 Bar]", padding=5)
         f_met.pack(fill="x", padx=4, pady=3)
         rm1 = ttk.Frame(f_met)
@@ -1626,7 +1685,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                   style="Muted.TLabel", wraplength=480, justify="left").pack(anchor="w", pady=(2, 0))
 
         # -- Cancels
-        p = tab("Cancels")
+        p = t_gauge.cell()
         f_cnc = ttk.LabelFrame(p, text="Cancel Options (Current & Custom Overrides in src/pl_com.c)", padding=5)
         f_cnc.pack(fill="x", padx=4, pady=3)
         ttk.Label(f_cnc, textvariable=self.var_cancel_status, font=("Consolas", 8), justify="left", wraplength=480,
@@ -1640,7 +1699,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         add_chk(rc2, "Grant Hyper Cancel", self.var_cancel_hyper, self._on_cancel_changed, "cancel_hyper", padx=2)
 
         # -- Other
-        p = tab("Other")
+        p = t_gauge.cell()
         f_ai = ttk.LabelFrame(p, text="Hit Spark, Sound, AI & Other Fields", padding=5)
         f_ai.pack(fill="x", padx=4, pady=3)
         ra1 = ttk.Frame(f_ai)
@@ -1711,15 +1770,18 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         attach_tooltip(self.timeline, FIELD_TOOLTIPS["timeline"])
 
         # CG_FRAME fields, in groups: Timing, Look, Boxes, Sound / Attack phase, Signals
-        fields = ttk.Frame(anim_frame)
+        fields = WrapFlow(anim_frame)  # side by side while they fit the width, one under the other when they do not
         fields.pack(fill="x")
-        for col in range(4):
-            fields.columnconfigure(col, weight=1, uniform="frgrp")
+        self.frame_flow = fields
 
-        def group(title: str, row: int, col: int, span: int = 1) -> ttk.LabelFrame:
-            lf = ttk.LabelFrame(fields, text=title, padding=(4, 1))
-            lf.grid(row=row, column=col, columnspan=span, sticky="nsew", padx=2, pady=1)
-            return lf
+        def group(title: str, row: int = 0, col: int = 0, span: int = 1) -> ttk.Frame:
+            lf = FoldGroup(fields, title, on_change=self._on_frame_group_folded)
+            fields.add(lf)
+            self.frame_groups[title] = lf
+            attach_tooltip(lf.header, FIELD_TOOLTIPS["frame_group"])
+            if title in self._folded_groups:
+                lf.set_folded(True, notify=False)
+            return lf.body
 
         def spin(parent_w, lbl: str, var: tk.Variable, lo: int, hi: int, width: int) -> ttk.Spinbox:
             ttk.Label(parent_w, text=lbl).pack(side="left")
@@ -1752,6 +1814,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         attach_tooltip(self.chk_fr_spawn, FIELD_TOOLTIPS["fr_spawn"])
         spin(g_sig, "flag2:", self.var_fr_flag2, 0, 255, 4)
         spin(g_sig, "rival:", self.var_fr_rival, -32768, 65535, 6)
+        fields.request_layout()  # the groups are filled now, so their widths are known
 
         fr_btns = ttk.Frame(anim_frame)
         fr_btns.pack(fill="x", pady=(2, 0))
@@ -1803,6 +1866,10 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self._scrollers.append(sf)
         self.char_box = ttk.Frame(sf.inner)  # filled by _build_character_panel when a character is loaded
         self.char_box.pack(fill="x", anchor="nw")
+        self.char_box.bind("<Configure>", self._char_on_configure)  # 1, 2 or 3 columns by width (char_panel.char_columns)
+        self._char_groups = []
+        self._char_wide = None
+        self._char_cols = 0
         self.char_fields = {}
         self.char_jump_text = {}
         self.char_sig = ()
@@ -1861,26 +1928,37 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
 
     def _build_override_panel(self, p) -> None:
         """The hand-written fields of the movelist page (move_overrides/char_XX.json)."""
-        f_ov = ttk.LabelFrame(p, text="Movelist Page (tools/move_editor/move_overrides/char_XX.json)", padding=5)
-        f_ov.pack(fill="x", pady=3)
+        body = ttk.Frame(p)
+        body.pack(fill="both", expand=True, pady=3)
+        body.columnconfigure(1, weight=1)
+        body.rowconfigure(0, weight=1)
+        # left: the character's traits; right: the table of the page and the fields of the selected move
+        f_tr = ttk.LabelFrame(body, text="Traits", padding=5)
+        f_tr.grid(row=0, column=0, sticky="ns", padx=(0, 6))
         hint = ttk.Label(
-            f_ov,
-            text="Display name, properties and measure hints of the selected move, and the character's traits. The Move list shows them at once; Save writes the override file (with a backup). Undo/Redo cover them.",
+            f_tr,
+            text="The character's traits, shown on the movelist page. Save writes the override file (with a backup). Undo/Redo cover them.",
             style="Muted.TLabel",
-            wraplength=900,
+            wraplength=260,
             justify="left",
         )
         hint.pack(anchor="w")
         attach_tooltip(hint, FIELD_TOOLTIPS["override_panel"])
-
-        rt = ttk.Frame(f_ov)
-        rt.pack(fill="x", pady=(4, 0))
-        ttk.Label(rt, text="Traits:", width=14).pack(side="left", anchor="n")
         # undo=True: Ctrl+Z / Ctrl+Y in this box edit its text (keymap scope "text"); the editor's Undo runs elsewhere
-        self.txt_traits = tk.Text(rt, height=3, width=60, wrap="word", undo=True, maxundo=200)
-        self.txt_traits.pack(side="left", fill="x", expand=True)
+        self.txt_traits = tk.Text(f_tr, height=10, width=34, wrap="word", undo=True, maxundo=200)
+        self.txt_traits.pack(fill="both", expand=True, pady=(4, 0))
         self.txt_traits.bind("<FocusOut>", lambda _e: self._override_traits_edited())
         attach_tooltip(self.txt_traits, FIELD_TOOLTIPS["ov_traits"])
+
+        right = ttk.Frame(body)
+        right.grid(row=0, column=1, sticky="nsew")
+        f_tbl = ttk.LabelFrame(right, text="Moves on the page (tools/move_editor/move_overrides/char_XX.json): double-click a cell, or Enter on a row, to edit", padding=4)
+        f_tbl.pack(fill="both", expand=True)
+        self.ml_table = MovelistTable(f_tbl, self._on_ml_pick, self._on_ml_edit, self._on_ml_blocked)
+        self.ml_table.pack(fill="both", expand=True)
+        attach_tooltip(self.ml_table.view, FIELD_TOOLTIPS["ml_table"])
+        f_ov = ttk.LabelFrame(right, text="Selected move", padding=5)
+        f_ov.pack(fill="x", pady=(4, 0))
 
         self.var_ov_title = tk.StringVar(value="")
         ttk.Label(f_ov, textvariable=self.var_ov_title, font=("TkDefaultFont", 9, "bold")).pack(anchor="w", pady=(6, 2))
@@ -1984,6 +2062,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self._adopt_entry(entry)
         if item.kind == "anim":
             self._jump_to_state(item.ref[0], item.ref[1], sync_hit=sync)
+        elif item.kind == "ver":  # a version of the move: what the Version box did
+            self._set_version(item.key)
         else:
             self._select_atck_no(item.ref[0], from_sync=False)
 
@@ -2062,7 +2142,11 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
 
         if snap.action_ref is not None:
             self._jump_to_state(snap.action_ref[0], snap.action_ref[1], sync_hit=False)
-        self.current_frame_idx = snap.frame_idx
+            # the jump shows frame 0 first, and that frame may have no box in the selected slot, so the slot was moved to
+            # the first one that has: put it back, and `_sync_frame_to_ui` below only moves it when the real frame lacks it
+            self.selected_box_slot = snap.box_slot
+        n_frames = len(self._current_frames())
+        self.current_frame_idx = min(snap.frame_idx, n_frames - 1) if n_frames else snap.frame_idx
         self.current_tick_in_frame = 0
         self.no_active_hit_data = snap.no_active_hit_data
         self.current_atck_no = snap.atck_no
@@ -2496,32 +2580,40 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         return next((s for s in states if not s.effect), states[0])
 
     def _on_version_selected(self, _evt=None) -> None:
+        """The version in the version model changed (`cb_version.current(i)`): select it."""
         if not self.current_move or not self.current_move.versions:
             return
         idx = self.cb_version.current()
         if 0 <= idx < len(self.current_move.versions):
-            self.current_version_key = self.current_move.versions[idx].key
-            # The version picks the matching entry of the Move dropdown (Hadouken (LP) -> Hadouken (HP))
-            cur = self.current_editor_move
-            if cur is not None:
-                same = [m for m in self.editor_moves if m.catalog_key == self.current_move.key and m.vkey == self.current_version_key]
-                same = [m for m in same if m.category == cur.category] or same
-                if same and cur not in same and cur.category in ("Specials", "Hypers", "Assists"):
-                    self.current_editor_move = same[0]
-                    self._refresh_move_dropdown()
-            # If current state isn't valid for this version, switch to matching state
-            if self.current_action:
-                cur_ref = (self.current_action.group, self.current_action.anim_idx)
-                v_states = self.current_move.states_for(self.current_version_key)
-                if v_states and not any(s.ref == cur_ref for s in v_states):
-                    prim = self._pick_primary_state(v_states)
-                    self._jump_to_state(prim.group, prim.anim, sync_hit=self.var_sync_action_hit.get())
-                    return
-            if self.var_sync_action_hit.get():
-                hid = self.current_move.primary_hit(self.current_version_key)
-                if hid is not None:
-                    self._select_atck_no(hid, from_sync=True)
-            self._refresh_move_timeline()
+            self._set_version(self.current_move.versions[idx].key)
+
+    def _set_version(self, vkey: str) -> None:
+        """Select a version of the selected move (a version row of the tree): its matching movelist row, state and hit row."""
+        if not self.current_move or self.current_move.version(vkey) is None:
+            return
+        self.current_version_key = vkey
+        self._refresh_version_dropdown()
+        # The version picks the matching entry of the Move dropdown (Hadouken (LP) -> Hadouken (HP))
+        cur = self.current_editor_move
+        if cur is not None:
+            same = [m for m in self.editor_moves if m.catalog_key == self.current_move.key and m.vkey == self.current_version_key]
+            same = [m for m in same if m.category == cur.category] or same
+            if same and cur not in same and cur.category in ("Specials", "Hypers", "Assists"):
+                self.current_editor_move = same[0]
+                self._refresh_move_dropdown()
+        # If current state isn't valid for this version, switch to matching state
+        if self.current_action:
+            cur_ref = (self.current_action.group, self.current_action.anim_idx)
+            v_states = self.current_move.states_for(self.current_version_key)
+            if v_states and not any(s.ref == cur_ref for s in v_states):
+                prim = self._pick_primary_state(v_states)
+                self._jump_to_state(prim.group, prim.anim, sync_hit=self.var_sync_action_hit.get())
+                return
+        if self.var_sync_action_hit.get():
+            hid = self.current_move.primary_hit(self.current_version_key)
+            if hid is not None:
+                self._select_atck_no(hid, from_sync=True)
+        self._refresh_move_timeline()
 
     def _on_sync_toggled(self) -> None:
         if self.var_sync_action_hit.get() and self.current_action:
@@ -2746,11 +2838,13 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self.cb_atck.configure(values=vals)
         if 0 <= self.current_atck_no < len(vals):
             self.cb_atck.current(self.current_atck_no)
-
-    def _on_atck_selected(self, _evt=None) -> None:
-        idx = self.cb_atck.current()
-        if idx >= 0:
-            self._select_atck_no(idx, from_sync=False)
+        self._refreshing_hit_row = True
+        try:
+            self.var_hit_row.set(str(self.current_atck_no))
+            if hasattr(self, "sp_hit_row"):
+                self.sp_hit_row.configure(to=max(0, len(vals) - 1))
+        finally:
+            self._refreshing_hit_row = False
 
     def _select_atck_no(self, atck_no: int, from_sync: bool = False) -> None:
         if not self.char_data:
@@ -4616,6 +4710,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         if not hasattr(self, "txt_traits"):
             return
         self._ov_loading = True
+        self._refresh_movelist_table()
         try:
             self.txt_traits.delete("1.0", "end")
             self.txt_traits.insert("1.0", _oe.traits_text(self.overrides))
@@ -4650,6 +4745,65 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             self.var_ov_note.set("\n".join(notes))
         finally:
             self._ov_loading = False
+
+    # ---- the table of the movelist page ----
+
+    def _refresh_movelist_table(self) -> None:
+        """Show every row of the page: the override file's value where it has a place for the field, else what the page
+        derives, plus the page input, [C] (the computed st / act / rec) and [M] (the measurement). Select the move's row."""
+        tbl = getattr(self, "ml_table", None)
+        if tbl is None:
+            return
+        rows: List[MlRow] = []
+        if self.char_data:
+            measured = load_measured(self.repo_root)
+            for em in self.editor_moves:
+                st = _oe.describe(em, self.overrides)
+                vals: Dict[str, str] = {}
+                can: Dict[str, bool] = {}
+                for f in ("name", "properties", "input", "setup"):
+                    fs = st.get(f)
+                    can[f] = fs is not None and fs.enabled
+                    vals[f] = str(fs.value) if can[f] else {"name": em.label, "properties": ", ".join(em.props), "input": "", "setup": em.setup}[f]
+                row = em.row
+                vals["c"] = "/".join(row.values()[k] for k in ("st", "act", "rec")) if row is not None else "-"
+                meas = measured.get((self.char_id, em.move_id)) if em.move_id else None
+                vals["m"] = "-" if row is None else ("not measured" if meas is None else meas.status)
+                rows.append(MlRow(editor_key(em), em.category, em.input, vals, can, em))
+        tbl.set_rows(rows)
+        em = self.current_editor_move
+        tbl.select_key(editor_key(em) if em is not None else None)
+
+    def _on_ml_pick(self, row: MlRow) -> None:
+        """A row of the table was picked: select that move in the Move workspace (nothing when it already is the one)."""
+        em = row.ref
+        if em is None or not self.char_data:
+            return
+        cur = self.current_editor_move
+        if cur is not None and editor_key(cur) == row.key:
+            return
+        self._tree_prefer = row.key
+        self._pick_editor_move(em)
+
+    def _on_ml_blocked(self, row: MlRow, field: str) -> None:
+        if field in ("c", "m"):
+            self.set_status("[C] and [M] are results, not fields: Measure & Update Movelist refreshes [M].")
+            return
+        st = _oe.describe(row.ref, self.overrides).get(field) if row.ref is not None else None
+        self.set_status(f"{row.values.get('name', row.key)}: {field} has no place for this kind of move" + (f" ({st.note})." if st is not None and st.note else "."))
+
+    def _on_ml_edit(self, row: MlRow, field: str, text: str) -> None:
+        """A cell was edited in place: select the move, then apply the value as the per-move field would (one undo step)."""
+        em = row.ref
+        if em is None or not self.char_data or field not in self.ov_vars:
+            return
+        self._on_ml_pick(row)
+        em = self.current_editor_move
+        if em is None or editor_key(em) != row.key:
+            return
+        self.ov_vars[field].set(text)
+        self._override_field_edited(field)
+        self._refresh_override_panel()
 
     def _apply_overrides_to_page(self) -> None:
         """Build the catalog and the movelist entries again from the working overrides (what Save writes), so a new
@@ -4735,6 +4889,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         )
         self.current_editor_move = next((m for m in self.editor_moves if (m.category, m.move_id, m.input) == key), None) if key else None
         self._refresh_move_dropdown()
+        self._refresh_movelist_table()
 
     def save_all(self) -> None:
         if not self.char_data:
@@ -5387,6 +5542,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             st["inspector"] = self.insp.tab(self.insp.select(), "text")
         except tk.TclError:
             pass
+        if self._folded_groups:
+            st["folded"] = sorted(self._folded_groups)
         sashes: Dict[str, int] = {}
         try:
             for name, pw, i in (("tree", self._move_top, 0), ("inspector", self._move_top, 1), ("dock", self._move_vp, 0)):
@@ -5428,14 +5585,32 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             self.load_char(cid, prompt_dirty=False)
         if "tree_search" in st:
             self.move_tree.set_search(str(st["tree_search"]))
+        if "folded" in st:
+            self.set_folded_groups(list(st["folded"]))  # type: ignore[call-overload]
         for nb, key in ((self.workspaces, "workspace"), (self.insp, "inspector")):
+            want = _session.inspector_tab_name(st.get(key)) if key == "inspector" else st.get(key)  # an old name maps to its merged tab
             for tab in nb.tabs():
-                if nb.tab(tab, "text") == st.get(key):
+                if nb.tab(tab, "text") == want:
                     nb.select(tab)
         if isinstance(st.get("sashes"), dict):
             self._saved_sashes = dict(st["sashes"])  # type: ignore[arg-type]
             self._apply_saved_sashes()
         return st
+
+    def _on_frame_group_folded(self, group: FoldGroup) -> None:
+        """A frame-field group was folded or unfolded by the user: remember the folded set."""
+        if group.folded:
+            self._folded_groups.add(group.title)
+        else:
+            self._folded_groups.discard(group.title)
+        self.frame_flow.request_layout()
+
+    def set_folded_groups(self, names) -> None:
+        """Fold exactly the frame-field groups in `names` (unknown names are kept for the next run, not shown)."""
+        self._folded_groups = set(names)
+        for title, g in self.frame_groups.items():
+            g.set_folded(title in self._folded_groups, notify=False)
+        self.frame_flow.request_layout()
 
     def _apply_saved_sashes(self) -> bool:
         sh = self._saved_sashes

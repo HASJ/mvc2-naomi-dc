@@ -592,7 +592,7 @@ class TooltipHintTests(_AppCase):
 class SessionTests(unittest.TestCase):
     def test_state_round_trip(self) -> None:
         state = {"window": {"w": 1400, "h": 900, "x": 10, "y": 20, "zoomed": True}, "workspace": "Character",
-                 "inspector": "Bounce", "char": 5, "theme": "dark", "tree_search": "fireball",
+                 "inspector": "Knockback & Bounce", "char": 5, "theme": "dark", "tree_search": "fireball",
                  "sashes": {"tree": 300, "inspector": 1000, "dock": 600}}
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "state.json"
@@ -687,7 +687,7 @@ class RememberedStateTests(unittest.TestCase):
         app.state_path = self.path
         app.load_char(0x01, prompt_dirty=False)
         app.workspaces.select(app.ws_assist)
-        insp = app.insp.tabs()[3]
+        insp = app.insp.tabs()[1]
         app.insp.select(insp)
         app.move_tree.set_search("jump")
         app.set_theme("dark")

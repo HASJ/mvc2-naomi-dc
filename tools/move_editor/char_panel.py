@@ -32,6 +32,15 @@ _WALK = (
 _BODY = ("weight", "size_top", "size_bottom", "size_front", "size_back", "gauge", "armor_time", "armor_max")
 _JUMP_LIVE = {f"{k}_{d}_{c}" for k, _n in _JUMP_KINDS for d, _dn in _DIRS for c in ("rise", "grav")} | {"sjfall"}
 
+# The groups sit in columns that use the width: below COLS_2_FROM pixels one column, below COLS_3_FROM two, else three.
+COLS_2_FROM = 1100
+COLS_3_FROM = 2000
+
+
+def char_columns(width: int) -> int:
+    """How many columns the Character workspace's groups use at `width` pixels (1, 2 or 3)."""
+    return 3 if width >= COLS_3_FROM else 2 if width >= COLS_2_FROM else 1
+
 
 def _int(text: str) -> Optional[int]:
     from .app import _parse_int  # app.py imports this module, so the import waits until it is used
@@ -83,6 +92,9 @@ class CharacterPanelMixin:
         self.char_fields = {}
         self.char_jump_text = {}
         self.char_sig = ()
+        self._char_groups = []
+        self._char_wide = None
+        self._char_cols = 0
 
     def _refresh_character_panel(self, rebuild: bool = False) -> None:
         if not hasattr(self, "char_box"):
@@ -127,7 +139,7 @@ class CharacterPanelMixin:
         attach_tooltip(lbl, tip)
         return lbl
 
-    def _char_spin(self, parent: tk.Misc, p: cpr.Prop, row: int, col: int, equiv: bool = False) -> ttk.Spinbox:
+    def _char_spin(self, parent: tk.Misc, p: cpr.Prop, row: int, col: int, equiv: bool = False, span: int = 1) -> ttk.Spinbox:
         var = tk.StringVar(value=str(p.value))
         sp = ttk.Spinbox(parent, from_=p.lo, to=p.hi, width=7, textvariable=var)
         sp.grid(row=row, column=col, padx=2, pady=1, sticky="w")
@@ -135,7 +147,7 @@ class CharacterPanelMixin:
         attach_tooltip(sp, prop_tip(p))
         f: Dict[str, Any] = {"var": var, "widget": sp, "prop": p, "equiv": None}
         if equiv:
-            f["equiv"] = self._char_label(parent, "", prop_tip(p), row, col + 1, "Muted.TLabel")
+            f["equiv"] = self._char_label(parent, "", prop_tip(p), row, col + 1, "Muted.TLabel", columnspan=span)
         self.char_fields[p.id] = f
         var.trace_add("write", lambda *_a, i=p.id: self._char_typed(i))
         self._char_equiv(f)
@@ -163,10 +175,16 @@ class CharacterPanelMixin:
         )
         hint.pack(anchor="w", padx=6, pady=(2, 4))
         attach_tooltip(hint, FIELD_TOOLTIPS["char_hint"])
+        self._char_hint = hint
+        self._char_grid = ttk.Frame(box)
+        self._char_grid.pack(fill="x")
+        self._char_groups = []
+        self._char_wide = None
+        self._char_cols = 0
         by = {p.id: p for p in cp.props}
 
         # Walk
-        f = self._char_group(box, "Walk")
+        f = self._char_group(self._char_grid, "Walk")
         self._char_label(f, "Forward", by["walk_fwd"].description, 0, 1, "Muted.TLabel")
         self._char_label(f, "Back", by["walk_back"].description, 0, 2, "Muted.TLabel")
         for r, (name, a, b) in enumerate(_WALK, start=1):
@@ -179,19 +197,19 @@ class CharacterPanelMixin:
 
         # Jump, super jump, air jump
         for prefix, title in _JUMP_KINDS:
-            f = self._char_group(box, title)
+            f = self._char_group(self._char_grid, title)
             row0 = 0
             if prefix == "airjump":
                 self._char_label(f, "Air jumps allowed", prop_tip(by["airjump_n"]), 0, 0)
-                self._char_spin(f, by["airjump_n"], 0, 1, equiv=True)
+                self._char_spin(f, by["airjump_n"], 0, 1, equiv=True, span=4)
                 row0 = 1
             self._jump_matrix(f, by, prefix, row0)
             if prefix == "sjump":
-                r = row0 + 5
+                r = row0 + 9
                 self._char_label(f, "Gravity after the top", prop_tip(by["sjfall"]), r, 0)
-                self._char_spin(f, by["sjfall"], r, 1, equiv=True)
+                self._char_spin(f, by["sjfall"], r, 1, equiv=True, span=4)
                 for k, (d, dn) in enumerate(_DIRS):
-                    self._char_label(f, f"Steering, {dn.lower()} jump", FIELD_TOOLTIPS["char_hint"], r + 1, 1 + k, "Muted.TLabel")
+                    self._char_label(f, f"{dn} jump", FIELD_TOOLTIPS["char_hint"], r + 1, 1 + k, "Muted.TLabel")
                 self._char_label(f, "Hold forward", prop_tip(by["sjctrl_neutral_fwd"]), r + 2, 0)
                 self._char_label(f, "Hold back", prop_tip(by["sjctrl_neutral_back"]), r + 3, 0)
                 for k, (d, dn) in enumerate(_DIRS):
@@ -199,7 +217,7 @@ class CharacterPanelMixin:
                     self._char_spin(f, by[f"sjctrl_{d}_back"], r + 3, 1 + k)
 
         # Air limits
-        f = self._char_group(box, "Air limits")
+        f = self._char_group(self._char_grid, "Air limits")
         self._char_label(f, "Toward", by["jlim_min"].description, 0, 1, "Muted.TLabel")
         self._char_label(f, "Away", by["jlim_max"].description, 0, 2, "Muted.TLabel")
         for r, (name, a, b) in enumerate(_LIMITS, start=1):
@@ -209,7 +227,7 @@ class CharacterPanelMixin:
         self._char_label(f, "Sideways speed held between the two numbers, 1/256 dot per frame.", FIELD_TOOLTIPS["char_hint"], 5, 0, "Muted.TLabel", columnspan=4)
 
         # Air dash
-        f = self._char_group(box, "Air dash")
+        f = self._char_group(self._char_grid, "Air dash")
         r = 0
         self._char_label(f, "Lowest start height", prop_tip(by["dash_y"]), r, 0)
         self._char_spin(f, by["dash_y"], r, 1, equiv=True)
@@ -232,45 +250,86 @@ class CharacterPanelMixin:
         r = self._const_rows(f, cp, "Air dash", r)
 
         # Dash and flight
-        f = self._char_group(box, "Dash & flight")
+        f = self._char_group(self._char_grid, "Dash & flight")
         r = self._const_rows(f, cp, "Dash", 0)
         r = self._const_rows(f, cp, "Flight", r)
         if not any(c.group in ("Dash", "Flight") for c in cp.constants) and not any(x.group in ("Dash", "Flight") for x in cp.readonly):
             self._char_label(f, "Nothing found in this character's dash code.", FIELD_TOOLTIPS["char_hint"], r, 0, "Muted.TLabel")
 
         # Body
-        f = self._char_group(box, "Body")
+        f = self._char_group(self._char_grid, "Body")
         for r, ident in enumerate(_BODY):
             p = by[ident]
             self._char_label(f, p.name, prop_tip(p), r, 0)
             self._char_spin(f, p, r, 1, equiv=True)
 
         # Shared values
-        f = self._char_group(box, "Shared by every character (read-only)")
+        f = self._char_group(self._char_grid, "Shared by every character (read-only)", wide=True)
         note = ("Speed-up multipliers: a sped-up character's jump rises x1.25, falls x1.5 and moves sideways x1.1 "
                 "(jump_spd_from, src/pl_sub.c:787-790), and walks x1.25 (pl_walk_spd_set, src/pl_sub.c:825). "
                 "They are the same for every character, so they are not editable here.")
-        self._char_label(f, note, FIELD_TOOLTIPS["char_shared_note"], 0, 0, "Muted.TLabel", wraplength=900, justify="left")
+        self._char_note = self._char_label(f, note, FIELD_TOOLTIPS["char_shared_note"], 0, 0, "Muted.TLabel", wraplength=900, justify="left")
+        self._char_layout(force=True)
 
-    def _char_group(self, parent: tk.Misc, title: str) -> ttk.LabelFrame:
+    def _char_group(self, parent: tk.Misc, title: str, wide: bool = False) -> ttk.LabelFrame:
+        """A titled group, created in reading order (Tab follows creation order) and placed later by `_char_layout`.
+        The `wide` group (the shared note) always spans the whole width, below the others."""
         f = ttk.LabelFrame(parent, text=title, padding=5)
-        f.pack(fill="x", padx=6, pady=3)
+        if wide:
+            self._char_wide = f
+        else:
+            self._char_groups.append(f)
         return f
 
+    def _char_layout(self, force: bool = False) -> None:
+        """Put the groups in 1, 2 or 3 columns by the width of the workspace, row by row, then the wide group across the bottom."""
+        grid = getattr(self, "_char_grid", None)
+        groups: List[ttk.LabelFrame] = getattr(self, "_char_groups", [])
+        if grid is None or not groups or not grid.winfo_exists():
+            return
+        width = self.char_box.winfo_width()
+        if width <= 1:
+            width = self.char_box.winfo_reqwidth()
+        cols = char_columns(width)
+        if cols != self._char_cols or force:
+            for g in groups:
+                g.grid_forget()
+            if self._char_wide is not None:
+                self._char_wide.grid_forget()
+            for c in range(3):
+                grid.columnconfigure(c, weight=1 if c < cols else 0, uniform="chargroup" if c < cols else "")
+            for i, g in enumerate(groups):
+                g.grid(row=i // cols, column=i % cols, sticky="nsew", padx=6, pady=3)
+            if self._char_wide is not None:
+                self._char_wide.grid(row=(len(groups) + cols - 1) // cols, column=0, columnspan=cols, sticky="ew", padx=6, pady=3)
+            self._char_cols = cols
+        wrap = max(300, width - 60)
+        self._char_hint.configure(wraplength=wrap)
+        if getattr(self, "_char_note", None) is not None:
+            self._char_note.configure(wraplength=wrap - 30)
+
+    def _char_on_configure(self, _event: Optional[tk.Event] = None) -> None:
+        self._char_layout()
+
     def _jump_matrix(self, f: ttk.LabelFrame, by: Dict[str, cpr.Prop], prefix: str, row0: int) -> None:
+        f.columnconfigure(4, weight=1)  # the summary lines take what the numbers leave
         for k, (cid, cname) in enumerate(_JUMP_COLS):
             self._char_label(f, cname, by[f"{prefix}_neutral_{cid}"].description, row0, 1 + k, "Muted.TLabel")
-        self._char_label(f, "Peak and time in the air", FIELD_TOOLTIPS["char_jump_summary"], row0, 5, "Muted.TLabel")
         for r, (d, dn) in enumerate(_DIRS, start=row0 + 1):
             self._char_label(f, dn, prop_tip(by[f"{prefix}_{d}_rise"]), r, 0)
             for k, (cid, _cn) in enumerate(_JUMP_COLS):
                 self._char_spin(f, by[f"{prefix}_{d}_{cid}"], r, 1 + k)
+        # the peak and time in the air of each row, one line each under the numbers (a column beside them is clipped when narrow)
+        self._char_label(f, "Peak and time in the air", FIELD_TOOLTIPS["char_jump_summary"], row0 + 4, 0, "Muted.TLabel", columnspan=5)
+        for r, (d, dn) in enumerate(_DIRS, start=row0 + 5):
+            self._char_label(f, dn, FIELD_TOOLTIPS["char_jump_summary"], r, 0, "Muted.TLabel")
             var = tk.StringVar()
-            lbl = ttk.Label(f, textvariable=var)
-            lbl.grid(row=r, column=5, padx=8, sticky="w")
+            lbl = ttk.Label(f, textvariable=var, wraplength=300, justify="left")
+            lbl.grid(row=r, column=1, columnspan=4, padx=3, sticky="ew")
+            lbl.bind("<Configure>", lambda e, w=lbl: w.configure(wraplength=max(120, e.width - 4)))
             attach_tooltip(lbl, FIELD_TOOLTIPS["char_jump_summary"])
             self.char_jump_text[(prefix, d)] = var
-        self._char_label(f, "Speeds in 1/256 dot per frame; gravity is added to the rise speed every frame.", FIELD_TOOLTIPS["char_hint"], row0 + 4, 0, "Muted.TLabel", columnspan=5)
+        self._char_label(f, "Speeds in 1/256 dot per frame; gravity is added to the rise speed every frame.", FIELD_TOOLTIPS["char_hint"], row0 + 8, 0, "Muted.TLabel", columnspan=5)
 
     def _const_rows(self, f: ttk.LabelFrame, cp: cpr.CharProps, group: str, row: int) -> int:
         for c in (x for x in cp.constants if x.group == group):

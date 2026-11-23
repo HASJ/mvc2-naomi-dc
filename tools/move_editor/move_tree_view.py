@@ -21,6 +21,8 @@ def item_terms(item: Item) -> List[str]:
     terms = [item.name, item.raw]
     if item.kind == "anim":
         terms += [f"grp{g}", f"grp{g:02d}", f"{g}:{a}", f"{g:02d}:{a:02d}", f"{g}/{a}", f"anim {a}"]
+    elif item.kind == "ver":
+        terms += ["version", f"version {item.name}", item.key]
     else:
         terms += [f"hit row {g}", f"row {g}", f"{g}", f"0x{g:02x}", f"{g:x}"]
     return [t.lower() for t in terms]
@@ -61,7 +63,7 @@ def match_list(tree: MoveTree, query: str, limit: int = 200) -> List[Tuple[str, 
             for item in items:
                 if q and not any(q in t for t in item_terms(item)):
                     continue  # the entry matched by its own name: its items are only listed when they match too
-                kind = "hit row" if item.kind == "hit" else "animation"
+                kind = "hit row" if item.kind == "hit" else "version" if item.kind == "ver" else "animation"
                 out.append((f"{folder.name}  /  {label}  /  {kind}: {item.name}  ({item.raw})", entry, item))
             if len(out) >= limit:
                 return out[:limit]
@@ -141,7 +143,7 @@ class MoveTreeView(ttk.Frame):
                 self._rows[eid] = ("entry", entry, None)
                 for ii, item in enumerate(items):
                     n_items += 1
-                    text = ("hit  " if item.kind == "hit" else "fx  " if item.effect else "") + item.name
+                    text = ("hit  " if item.kind == "hit" else "version  " if item.kind == "ver" else "fx  " if item.effect else "") + item.name
                     tags: Tuple[str, ...] = ()
                     if item.shared:
                         text = f"{SHARED_MARK} {text}"

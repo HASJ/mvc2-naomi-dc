@@ -22,6 +22,19 @@ MIN_WINDOW = (1200, 740)  # the window's minsize (app.py)
 
 THEMES = ("follow", "light", "dark")
 
+# The Move workspace's inspector has three tabs. Before V14 it had seven, and a state file may still name one of them.
+INSPECTOR_TABS = ("Hit, Guard & Stun", "Knockback & Bounce", "Gauge, Cancels & Other")
+OLD_INSPECTOR_TABS = {
+    "Hit": INSPECTOR_TABS[0], "Guard & Stun": INSPECTOR_TABS[0],
+    "Knockback": INSPECTOR_TABS[1], "Bounce": INSPECTOR_TABS[1],
+    "Gauge": INSPECTOR_TABS[2], "Cancels": INSPECTOR_TABS[2], "Other": INSPECTOR_TABS[2],
+}
+
+
+def inspector_tab_name(name: Any) -> Any:
+    """The current tab a remembered inspector tab name stands for (an old, merged-away name maps to the tab it went into)."""
+    return OLD_INSPECTOR_TABS.get(name, name) if isinstance(name, str) else name
+
 
 def default_path() -> Path:
     """`tools/move_editor/editor_state.json`: next to the editor, ignored by git."""
@@ -52,7 +65,7 @@ def clean_state(raw: Any) -> Dict[str, Any]:
     if isinstance(raw.get("workspace"), str):
         out["workspace"] = raw["workspace"]
     if isinstance(raw.get("inspector"), str):
-        out["inspector"] = raw["inspector"]
+        out["inspector"] = inspector_tab_name(raw["inspector"])
     cid = _int(raw.get("char"), 0, 0x3A)
     if cid is not None:
         out["char"] = cid
@@ -60,6 +73,11 @@ def clean_state(raw: Any) -> Dict[str, Any]:
         out["theme"] = raw["theme"]
     if isinstance(raw.get("tree_search"), str):
         out["tree_search"] = raw["tree_search"][:200]
+    folded = raw.get("folded")
+    if isinstance(folded, list):
+        names = sorted({s[:40] for s in folded if isinstance(s, str) and s.strip()})[:40]
+        if names:
+            out["folded"] = names
     sashes = raw.get("sashes")
     if isinstance(sashes, dict):
         keep = {k: v for k, v in ((k, _int(sashes.get(k), 0, 20000)) for k in ("tree", "inspector", "dock")) if v is not None}
