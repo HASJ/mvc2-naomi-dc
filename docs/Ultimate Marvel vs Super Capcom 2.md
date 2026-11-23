@@ -249,7 +249,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - Hits after a reverse beat get a damage scaling penalty, so rebeat combos deal less than standard routes
   - Per character, set through the move editor: not every character gets it, and each needs fine balance (which normals,
     and the penalty)
-  - Builds on v0.6's per-move normal cancel rules (the Cancels tab), which track the normals already used in a string
+  - Builds on v0.6's per-move normal cancel rules (the Cancels section of the editor's Gauge, Cancels & Other tab), which track the normals already used in a string
 - [] Every character gets their planned changes
   - The changes are tracked per character in [Ultimate Marvel vs Super Capcom 2 - Character balance.md](Ultimate%20Marvel%20vs%20Super%20Capcom%202%20-%20Character%20balance.md)
 

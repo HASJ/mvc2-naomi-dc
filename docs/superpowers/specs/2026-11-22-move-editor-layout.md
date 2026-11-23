@@ -168,8 +168,9 @@ Movelist page:
 - "Gauge tables" holds what is shared by many moves in today's section 3: the whiff gauge table for normals
   (`atck_gauge_tbl`, L / M / H / Ex). Gauge on hit and a special move's whiff gauge (`pl_gauge_add`) stay in the Move
   workspace's Gauge tab.
-- The Move workspace's inspector then only has per-move tabs: Hit, Guard & Stun, Knockback, Bounce, Gauge, Cancels,
-  Other.
+- The Move workspace's inspector then only has per-move tabs. V14 merged the seven (Hit, Guard & Stun, Knockback,
+  Bounce, Gauge, Cancels, Other) into three: "Hit, Guard & Stun", "Knockback & Bounce" and "Gauge, Cancels & Other"
+  (see "V14 polish, as built").
 - Fixes 1 to 6 and keeps per-move and per-character edits apart.
 - Cost: the highest. B's work, plus the movelist table (a `ttk.Treeview` with in-place editing) and moving the assist
   and timer builders (`_build_assist_slot`, `_build_timer_rows`) onto their own page.
@@ -295,6 +296,57 @@ The editor must be usable without the mouse, except for dragging boxes freehand.
   status bar (an activity bar and the elapsed time). Measure runs in a thread already; Rebuild EXE now does too.
   Neither can be cancelled, because the code that runs them (`backup_git.py`, `editor_measure`) has no stop hook;
   closing the window while one runs asks first. Test in Game still rebuilds in the foreground.
+
+## V14 polish, as built (2026-11-23)
+
+Six changes to the layout above, in `app.py`, `char_panel.py`, `col_flow.py`, `fold_group.py`, `movelist_table.py`,
+`move_tree_view.py`, `state_groups.py`, `session.py` and `tooltip.py`; tests in `test_polish14.py`.
+
+1. **Character tab in columns.** The groups sit in 1 column below 1100 px of pane width, 2 below 2000 px and 3 above
+   (`char_panel.char_columns`), and reflow on `<Configure>`. Groups are created in reading order, row by row, left to
+   right, so Tab visits them in that order (the layout-shell test compares creation order with screen position). The
+   jump matrix keeps its summaries under the matrix.
+2. **Collapsible frame-field groups.** Timing, Look, Boxes, Attack phase, Sound and Signals are `FoldGroup`s: a
+   focusable header (Enter, Space or a click toggles; the arrow shows the state) over a body. The folded names are
+   remembered in `editor_state.json` (`folded`, kept by `session.clean_state`). The groups sit in a `col_flow.WrapFlow`:
+   like words in a paragraph, side by side while their natural widths fit and one under the other when they do not,
+   sharing a row's spare width; folding one lets more fit on a row. A folded body is replaced by a 1x1 stub, because Tk
+   keeps a frame's last requested size when its last child is unmanaged.
+3. **Version and Hit row combos moved into the tree.** The strip above the canvas is gone. A move with several
+   versions gets one "version LP / HP ..." child per version, and a hit row is a tree row; picking either selects the
+   same state the combo did. What does not map to a tree row, and how it is kept:
+   - Hit rows past the last non-empty row (an empty or new row) are not tree rows. A minimal "Hit row" spinbox stays in
+     a small footer under the tree (it reaches any row, and refuses an out-of-range one). A row made with "+ New
+     Attack" is reachable through it until the tree is rebuilt.
+   - A move with one version (or "All versions") has no version children, and the editor entries (normals, assists,
+     follow-ups) are already one entry per version.
+   - The sync checkbox, Discard Action and "+ New Attack" moved to the same footer.
+4. **Movelist table.** The Movelist workspace shows every row of the character's page in a `ttk.Treeview`
+   (`movelist_table.py`) beside the Traits text, which stays on the left. Columns: the page input (read-only, in the
+   tree column), Name, Properties, Measure input, Setup, `[C]` (start-up / active / recovery as loaded, not
+   recomputed live) and `[M]` (the measurement status). Rows are grouped under the page's sections. Double-click, Enter
+   or F2 edits a cell (Enter or leaving applies, Esc cancels, Tab applies and goes to the next editable cell); an edit
+   goes through the same override and undo path as the per-move fields (one undo step, none if the text did not
+   change). A cell the kind of move has no place for (a normal has only Properties) is refused with a status
+   message. Selecting or editing a row selects that move in the Move workspace without leaving the Movelist tab. The
+   older per-move fields stay below the table as "Selected move", because they still hold Distance and the flags.
+5. **Undo keeps the selection.** Undo and redo keep the selected box slot and the frame when they still exist (the
+   frame is clamped to the last one otherwise).
+6. **Inspector in three tabs.** "Hit, Guard & Stun", "Knockback & Bounce" and "Gauge, Cancels & Other". Each old tab is
+   a cell: the cells of a tab sit side by side as columns using the width (`col_flow.ColumnFlow`, a column is as wide as
+   the widest cell wants to be, 440 px at least, and never more columns than cells) and fall back to one column when
+   narrow. At the default window the inspector pane is about 540 px, so it shows one column; dragging the pane wider
+   gives two or three. Cells are created in reading order, so
+   Tab goes row by row, left to right. Every field, tooltip and key rule is unchanged; Ctrl+Tab cycles the three. A
+   remembered old tab name ("Hit", "Guard & Stun", "Knockback", "Bounce", "Gauge", "Cancels", "Other") maps to the
+   tab it went into (`session.inspector_tab_name`).
+7. **Boxes scale with the window.** Everything above reflows with the width instead of using fixed columns: the
+   Character groups (`char_columns`), the frame-field groups (`WrapFlow`) and the inspector cells (`ColumnFlow`) go
+   side by side when there is room and fall back to one column when there is not.
+8. **Resizing.** A resize repaints every widget of the page, and Tk draws them one at a time (about 6 ms each inside a
+   scrolling canvas on Windows, over a second for the Character page's 190 widgets; the Python layout code is a small
+   part of it). `ScrollableFrame` therefore applies a new canvas width only once the drag has paused for 60 ms (the
+   first width is applied at once), instead of re-laying out the page on every step of the drag.
 
 ## Theme: follow Windows
 
