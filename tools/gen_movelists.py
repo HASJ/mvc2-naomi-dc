@@ -130,6 +130,9 @@ class Row:
     unused: bool = False  # the override file marks the move "skip": the game never starts it
     form: Optional[str] = None  # the character's form (`mc.FormsCfg.forms` id) the move is for; None: the same in every form
     recipe: Dict[str, object] = field(default_factory=dict)  # kind, air, extra props, defence flags, ... (see `refill`)
+    # the advantage columns ("hit", "blk") the generator leaves at "-" on purpose (an airborne move: its advantage depends
+    # on where it lands). The page shows the measured number there, and a difference is not a mismatch (`merge_measured`).
+    adv_dash: Tuple[str, ...] = ()
 
     def values(self) -> Dict[str, str]:
         return {"st": self.st, "act": self.act, "rec": self.rec, "hit": self.hit, "blk": self.blk}
@@ -262,9 +265,11 @@ def fill_timing(
         # the animation ends on an active frame: the recovery runs in another state (landing, follow-up)
         row.rec = "-"
         row.notes.append(f"{row.name}: recovery continues in a later state, so it is not listed")
+    row.adv_dash = ()
     if airborne:
         row.hit = adv.reaction or "-"
         row.blk = "-"
+        row.adv_dash = ("blk",) if adv.reaction else ("hit", "blk")
     elif hold_start or hold_end or row.rec == "-":
         row.hit = adv.reaction or "-"
         row.blk = "-"
@@ -1175,8 +1180,9 @@ def merge_measured(pages: Sequence[CharPage], results: Sequence[Measured]) -> Li
             stale = f"{row.name}: recovery continues in a later state, so it is not listed"
             row.notes = [n for n in row.notes if n != stale]
             page.notes = [n for n in page.notes if n != stale]
-        if any(measured[k] != computed.get(k, "-") for k in measured):
-            mismatches.append(_entry(page, row, computed, measured, res))
+        skip = _dashed_columns(row, computed)
+        if any(measured[k] != computed.get(k, "-") for k in measured if k not in skip):
+            mismatches.append(_entry(page, row, computed, measured, res, skip))
     return mismatches
 
 
@@ -1187,11 +1193,18 @@ def _delta(a: str, b: str) -> Optional[int]:
         return None
 
 
-def _entry(page: CharPage, row: Row, computed: Dict[str, str], measured: Optional[Dict[str, str]], res: Measured) -> dict:
+def _dashed_columns(row: Row, computed: Dict[str, str]) -> Tuple[str, ...]:
+    """The columns whose computed "-" is by design (`Row.adv_dash`); a column the generator did fill is still compared."""
+    return tuple(k for k in row.adv_dash if computed.get(k, "-") == "-")
+
+
+def _entry(
+    page: CharPage, row: Row, computed: Dict[str, str], measured: Optional[Dict[str, str]], res: Measured, skip: Sequence[str] = ()
+) -> dict:
     deltas = {}
     if measured:
         for k in computed:
-            if measured.get(k) != computed[k]:
+            if k not in skip and measured.get(k) != computed[k]:
                 deltas[k] = _delta(computed[k], measured[k])
     return {
         "char": f"{page.char_id:02x}",

@@ -509,6 +509,48 @@ class MergeMeasuredTests(unittest.TestCase):
                 gm.parse_measured(p)
 
 
+class AirborneAdvantageMergeTests(unittest.TestCase):
+    """An airborne move's computed hit/blk is "-" by design: the page shows the measured number, and only a difference in
+    st/act/rec (or in a column the generator did fill) is a mismatch."""
+
+    @staticmethod
+    def merge(row_values, measured_values, adv_dash=("hit", "blk")):
+        row = gm.Row("Normals", "Jump LK", "j.LK", move_id="norm_jlk", src="C", adv_dash=adv_dash, **row_values)
+        page = gm.CharPage(0, "Ryu", rows=[row])
+        st, act, rec, hit, blk = measured_values
+        res = gm.Measured(0, "norm_jlk", "OK", st, act, "-", rec, hit, blk, "")
+        return row, gm.merge_measured([page], [res])
+
+    def test_a_dash_column_is_not_a_mismatch_and_shows_the_measured_number(self):
+        row, mismatches = self.merge(dict(st="5", act="4", rec="9"), ("5", "4", "9", "+3", "+1"))
+        self.assertEqual(mismatches, [])
+        self.assertEqual((row.src, row.hit, row.blk), ("M", "+3", "+1"))
+
+    def test_a_row_that_differs_elsewhere_stays_a_mismatch_without_the_dash_deltas(self):
+        row, mismatches = self.merge(dict(st="5", act="4", rec="9"), ("5", "4", "12", "+3", "+1"))
+        self.assertEqual(len(mismatches), 1)
+        self.assertEqual(mismatches[0]["deltas"], {"rec": 3})
+        self.assertEqual((row.rec, row.hit, row.blk), ("12", "+3", "+1"))
+
+    def test_a_ground_move_with_a_dash_still_counts(self):
+        _, mismatches = self.merge(dict(st="5", act="4", rec="9"), ("5", "4", "9", "+3", "+1"), adv_dash=())
+        self.assertEqual(mismatches[0]["deltas"], {"hit": None, "blk": None})
+
+    def test_a_filled_column_is_still_compared(self):
+        # an airborne move that knocks down: the hit column is its reaction, only blk is "-" by design
+        _, mismatches = self.merge(dict(st="5", act="4", rec="9", hit="KD"), ("5", "4", "9", "HKD", "+1"), adv_dash=("blk",))
+        self.assertEqual(mismatches[0]["deltas"], {"hit": None})
+
+    @need_disc
+    def test_the_generator_marks_airborne_rows_only(self):
+        data = fd.load_char_binary(REPO, 0, DISC)
+        ref_damage = fd.damage_durations(data)
+        bounce = gm.c_data.parse_bounce_rules(REPO)
+        rows = {r.move_id: r for r in gm.build_normals(data, ref_damage, bounce, {}, fd.extract_plain_normals(REPO, 0))}
+        self.assertEqual(rows["norm_jlk"].adv_dash, ("hit", "blk"))
+        self.assertEqual(rows["norm_5lp"].adv_dash, ())
+
+
 class InputNotationTests(unittest.TestCase):
     def test_special_versions(self):
         self.assertEqual(gm.input_for("236+P", "LP", False), ("236+LP", "236+LP"))
