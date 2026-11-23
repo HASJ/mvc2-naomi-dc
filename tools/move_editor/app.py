@@ -437,6 +437,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self._folded_groups: Set[str] = set()  # the frame-field groups folded shut (remembered in editor_state.json)
         self.frame_groups: Dict[str, FoldGroup] = {}
         self._rebuild_thread: Optional[threading.Thread] = None
+        self._rebuild_pending = False  # a rebuild was started and its result has not been shown yet
         self._rebuild_queue: "queue.Queue[Tuple]" = queue.Queue()
         self._bg_t0: float = 0.0  # when the running long command started
         self._em_by_key: Dict[str, EditorMove] = {}
@@ -5133,7 +5134,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             self._error_dialog("Measure & Update Movelist", f"pl{cid:02x}: {msg}")
 
     def _rebuild_running(self) -> bool:
-        return self._rebuild_thread is not None and self._rebuild_thread.is_alive()
+        """A rebuild is in progress until its result is shown, not only while its thread lives: the thread can end up to
+        250 ms before the poll shows the result, and a second build started in that gap would race the first one's poll."""
+        return self._rebuild_pending or (self._rebuild_thread is not None and self._rebuild_thread.is_alive())
 
     def _on_rebuild_exe(self) -> None:
         """Rebuild the PC port on a worker thread: the window stays live, the status bar shows the elapsed time and an
@@ -5154,6 +5157,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                 ok, msg = False, f"{type(exc).__name__}: {exc}"
             q.put((ok, msg))
 
+        self._rebuild_pending = True
         self._menu_state("rebuild", False)
         self._progress(True)
         self.set_status("Rebuilding mvc2.exe and mvc2dc.exe (0:00)...")
@@ -5168,6 +5172,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             self.set_status(f"Rebuilding mvc2.exe and mvc2dc.exe ({self._elapsed()})...")
             self.root.after(250, self._poll_rebuild)
             return
+        self._rebuild_pending = False
         self._menu_state("rebuild", True)
         self._progress(False)
         if ok:

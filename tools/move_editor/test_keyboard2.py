@@ -861,7 +861,7 @@ class BackgroundCommandTests(unittest.TestCase):
     def _fake_rebuild(self, result):
         def run(repo_root):
             self.calls.append(repo_root)
-            self.gate.wait(5)
+            self.gate.wait(60)  # only a guard against a hung test: a loaded machine must not let the "build" finish early
             if isinstance(result, Exception):
                 raise result
             return result
@@ -901,6 +901,24 @@ class BackgroundCommandTests(unittest.TestCase):
         self.assertEqual(menu.entrycget(i, "state"), "normal")
         self.assertFalse(app.progress_bar.winfo_manager())
         self.assertIn("Built", app.var_status.get())
+
+    def test_a_finished_rebuild_still_counts_as_running_until_its_result_is_shown(self) -> None:
+        """The worker thread can end before the Tk poll (every 250 ms) shows the result: a Ctrl+B in that gap must say
+        "already running", not start a second build whose poll then fights the first one's."""
+        app = self.app
+        with mock.patch("move_editor.app.rebuild_pc_port", self._fake_rebuild((True, "Built and installed."))), \
+                mock.patch("move_editor.app.messagebox.showinfo") as info:
+            self.assertTrue(app.press_key("Control-b"))
+            self.gate.set()
+            app._rebuild_thread.join(5)
+            self.assertFalse(app._rebuild_thread.is_alive(), "the worker is done; nothing has polled its result yet")
+            self.assertTrue(app._rebuild_running())
+            app.press_key("Control-b")
+            self.assertIn("already running", app.var_status.get())
+            self.assertEqual(len(self.calls), 1, "no second build starts before the first one's result is shown")
+            self.assertTrue(self._pump(lambda: info.called))
+            self.assertTrue(self._pump(lambda: not app._rebuild_running()))
+        self.assertEqual(len(self.calls), 1)
 
     def test_a_failed_or_crashed_rebuild_reports_the_error(self) -> None:
         app = self.app
