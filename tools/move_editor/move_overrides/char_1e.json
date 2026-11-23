@@ -83,6 +83,28 @@
           "attack": true
         }
       }
+    },
+    "sp_tatsumaki": {
+      "measure": {
+        "LK": {
+          "loops": {
+            "state": "21:6",
+            "count": 2,
+            "enter": 9,
+            "then": "21:5",
+            "source": "s_pl1e.c:1394,1395,1415,1421,1431,1433 (timer0 = 1)"
+          }
+        },
+        "HK": {
+          "loops": {
+            "state": "21:6",
+            "count": 4,
+            "enter": 9,
+            "then": "21:5",
+            "source": "s_pl1e.c:1394,1395,1415,1421,1431,1433 (timer0 = 3)"
+          }
+        }
+      }
     }
   }
 }

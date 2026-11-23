@@ -28,7 +28,39 @@
       "measure": {
         "*": {
           "distance": "close",
-          "non_attack": true
+          "non_attack": true,
+          "busy_timer": {
+            "ticks": 50,
+            "state": "21:4",
+            "from": 0,
+            "source": "s_pl29.c:977,990"
+          }
+        }
+      }
+    },
+    "sp_quake": {
+      "measure": {
+        "LP": {
+          "busy_timer": {
+            "ticks": 46,
+            "state": "21:0",
+            "from": 18,
+            "then": [
+              "21:3"
+            ],
+            "source": "s_pl29.c:782,795,797"
+          }
+        },
+        "HP": {
+          "busy_timer": {
+            "ticks": 56,
+            "state": "21:2",
+            "from": 20,
+            "then": [
+              "21:3"
+            ],
+            "source": "s_pl29.c:782,795,797"
+          }
         }
       }
     }

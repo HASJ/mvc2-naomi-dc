@@ -15,6 +15,30 @@
           "attack": true
         }
       }
+    },
+    "sp_reality": {
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 181,
+            "state": "21:9",
+            "from": 13,
+            "source": "s_pl36.c:932,960"
+          }
+        }
+      }
+    },
+    "sp_space": {
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 186,
+            "state": "21:10",
+            "from": 15,
+            "source": "s_pl36.c:1031,1061"
+          }
+        }
+      }
     }
   },
   "command_names": {

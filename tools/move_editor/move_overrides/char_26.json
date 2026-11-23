@@ -22,7 +22,11 @@
       "measure": {
         "*": {
           "distance": "mid",
-          "non_attack": true
+          "non_attack": true,
+          "busy_timer": {
+            "ticks": 21,
+            "source": "s_pl26.c:1591,1605"
+          }
         }
       }
     },

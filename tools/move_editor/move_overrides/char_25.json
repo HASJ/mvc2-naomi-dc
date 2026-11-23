@@ -26,6 +26,16 @@
           "setup": "close,gauge:3"
         }
       }
+    },
+    "sp_teleport": {
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 16,
+            "source": "s_pl25.c:1686,1713"
+          }
+        }
+      }
     }
   }
 }

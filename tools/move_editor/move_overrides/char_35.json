@@ -28,6 +28,18 @@
           "setup": "close,gauge:3"
         }
       }
+    },
+    "sp_thunder": {
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 80,
+            "state": "21:1",
+            "from": 0,
+            "source": "s_pl35.c:1277,1287"
+          }
+        }
+      }
     }
   }
 }

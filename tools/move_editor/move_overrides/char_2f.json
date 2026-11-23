@@ -31,6 +31,18 @@
     },
     "sp_elem_k": {
       "name": "Toki-Hyo / Toki-En (LK / HK)"
+    },
+    "sp_raimei": {
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 129,
+            "state": "21:4",
+            "from": 0,
+            "source": "s_pl2f.c:987,1004,1024"
+          }
+        }
+      }
     }
   }
 }

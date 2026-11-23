@@ -39,6 +39,24 @@ OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog alre
     "moves": {"sp_x": {"properties": [...], "versions_display": ["LP", "HP"],
                         "measure": {"LP": {"input": "236+LP", "distance": "close", "display": "236+LP"}},
                         "version_labels": {"LP": "PP", "LK": "KK"}}}   (a version is named PP: the row says so, the key stays LP)
+    "moves.sp_x.measure.<version or *>.busy_timer": {"ticks": 181, "state": "21:9", "from": 13, "source": "s_pl36.c:932,960"}
+                        (a code timer holds the fighter in the move longer than its animations last; the ticks it adds are
+                        added to the recovery, or to the busy time of a move with no hitbox. `ticks` is the number of
+                        passes the routine counts, `state` and `from` say how many of them already lie inside the
+                        listed state's animation (a timer that ends before the animation makes the extra negative), `then`
+                        lists states set after the timer ends that a move timed from its primary state alone does not count,
+                        `source` cites the lines it was read from; see `busy_timer_extra`. Add it only where the value read from
+                        the code reproduces the measurement within a frame. A malformed one stops the build, naming the file
+                        and the move; see `validate_busy_timer`. A move whose routine sets `pl_hyper_start` / `pl_hyper_flash`
+                        and has no hitbox also adds the super freeze, read from `hyper_ef.c` (`super_freeze_ticks`): no
+                        override needed)
+    "moves.sp_x.measure.<version or *>.loops": {"state": "21:6", "count": 2, "enter": 9, "then": "21:5", "source": "s_pl1e.c:1421,1431"}
+                        (the code replays one animation `count` times, Akuma's Tatsumaki: the move rises for `enter` ticks,
+                        plays `state` `count` times and then sets `then`; see `apply_loops`. The same care as `busy_timer`)
+    "moves.sp_x.measure.<version or *>.attack": true
+                        (the fallback for a move that hits but whose hit row the code gives in a way the catalog cannot read:
+                        it is measured as an attack. Dan's Danku (`atck_no = pl_w->cg_flag1`) and the tables indexed by
+                        `atck_level` are read by the generator now, so those rows no longer need it)
     "forms": {"var": "obj_flag", "default": "normal",  (a character with forms, see `move_catalog.parse_forms`)
               "forms": {"normal": {"value": 0, "name": "Sakura"},
                         "dark": {"value": 1, "name": "Dark Sakura", "short": "Dark", "enter": "421+LK", "enter_setup": "gauge:3"}}}
@@ -53,6 +71,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import dataclasses
 import json
 import re
 import sys
@@ -205,6 +224,204 @@ def _dash(v: object) -> str:
     return "-" if v is None else str(v)
 
 
+def busy_timer_extra(
+    data: fd.PlDatCharData, states: Sequence[Tuple[int, int, bool]], busy_timer: Optional[dict], summed: bool = False
+) -> int:
+    """The ticks a code timer keeps the fighter in a move beyond the length of its listed states (the override field
+    `busy_timer`, see `fill_timing`).
+
+    `ticks` is how many ticks the timer holds the move for: the number of times the routine counts it, so a timer set to N
+    and tested with `--t < 0` is N + 1. Without `state` the timer starts when the listed states end and all of `ticks` is extra.
+    With `state` (`"G:A"`, one of the move's own states) the timer starts counting after `from` ticks of that state's
+    animation (default: after its last tick), so the animation's remaining ticks run inside the timer and are not counted twice;
+    a timer that ends before the animation does (Hood's Tell Me, `ticks` 21 in a 35-tick state) makes the extra negative.
+    `then` lists the states the routine sets once the timer ends (`pl_char_set(..., end_tbl[..])`); a move that is timed from its
+    primary state alone (`compute_move_timing`) does not count them, so their lengths are added. `summed` says every state of the
+    move is already added up (a projectile or a move with no hitbox), so `then` adds nothing."""
+    if not isinstance(busy_timer, dict):
+        return 0
+
+    def length(ref) -> int:
+        g, a = (int(x) for x in str(ref).split(":")[:2])
+        fr = data.frames(g, a) if any((sg, sa) == (g, a) and not eff for sg, sa, eff in states) else None
+        return fd.compute_sequence_timing(fr, data.frame_boxes, fd.HOLD_DUR, count_atk_flag=False).total if fr else 0
+
+    ticks = int(busy_timer.get("ticks") or 0)
+    overlap = 0
+    ref = busy_timer.get("state")
+    if ref:
+        total = length(ref)
+        overlap = max(0, total - int(busy_timer.get("from", total))) if total else 0
+    then = 0 if summed else sum(length(r) for r in busy_timer.get("then") or ())
+    return ticks - overlap + then
+
+
+BUSY_TIMER_KEYS = ("ticks", "state", "from", "then", "source")
+_STATE_REF = re.compile(r"\d+:\d+")
+
+
+def validate_busy_timer(bt: object, where: str) -> None:
+    """Raise a ValueError naming `where` (the override file and the move) when a `busy_timer` field is malformed.
+
+    `ticks` (a whole number, 0 or more) is required; `state` is `"G:A"`, `from` (a whole number, 0 or more) needs a `state`,
+    `then` is a list of `"G:A"`, `source` is the text that cites the lines the numbers were read from."""
+    def bad(why: str) -> ValueError:
+        return ValueError(f"{where}: {why} (busy_timer is {json.dumps(bt, ensure_ascii=False)})")
+
+    def whole(v: object) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+    if not isinstance(bt, dict):
+        raise bad("busy_timer must be an object")
+    for k in bt:
+        if k not in BUSY_TIMER_KEYS:
+            raise bad(f"unknown field {k!r} (known: {', '.join(BUSY_TIMER_KEYS)})")
+    if not whole(bt.get("ticks")):
+        raise bad("`ticks` must be a whole number, 0 or more")
+    if "state" in bt and not (isinstance(bt["state"], str) and _STATE_REF.fullmatch(bt["state"])):
+        raise bad("`state` must be a string like \"21:9\" (animation group:animation)")
+    if "from" in bt:
+        if "state" not in bt:
+            raise bad("`from` counts ticks of `state`, so it needs a `state`")
+        if not whole(bt["from"]):
+            raise bad("`from` must be a whole number, 0 or more")
+    if "then" in bt and not (
+        isinstance(bt["then"], list) and all(isinstance(r, str) and _STATE_REF.fullmatch(r) for r in bt["then"])
+    ):
+        raise bad("`then` must be a list of strings like \"21:3\"")
+    if not (isinstance(bt.get("source"), str) and bt["source"].strip()):
+        raise bad("`source` must name the lines the timer was read from")
+
+
+LOOPS_KEYS = ("state", "count", "enter", "then", "source")
+
+
+def validate_loops(lp: object, where: str) -> None:
+    """Raise a ValueError naming `where` when a `loops` field is malformed: `state` (`"G:A"`), `count` (1 or more) and `enter`
+    (0 or more) are required, `then` is an optional `"G:A"`, `source` cites the lines the numbers were read from."""
+    def bad(why: str) -> ValueError:
+        return ValueError(f"{where}: {why} (loops is {json.dumps(lp, ensure_ascii=False)})")
+
+    if not isinstance(lp, dict):
+        raise bad("loops must be an object")
+    for k in lp:
+        if k not in LOOPS_KEYS:
+            raise bad(f"unknown field {k!r} (known: {', '.join(LOOPS_KEYS)})")
+    if not (isinstance(lp.get("state"), str) and _STATE_REF.fullmatch(lp["state"])):
+        raise bad("`state` must be a string like \"21:6\" (animation group:animation)")
+    for k, low in (("count", 1), ("enter", 0)):
+        v = lp.get(k)
+        if not (isinstance(v, int) and not isinstance(v, bool) and v >= low):
+            raise bad(f"`{k}` must be a whole number, {low} or more")
+    if "then" in lp and not (isinstance(lp["then"], str) and _STATE_REF.fullmatch(lp["then"])):
+        raise bad("`then` must be a string like \"21:5\"")
+    if not (isinstance(lp.get("source"), str) and lp["source"].strip()):
+        raise bad("`source` must name the lines the loop was read from")
+
+
+def validate_busy_timers(over: dict, char_id: int) -> None:
+    """Validate every `busy_timer` and `loops` of a character's override (see `validate_busy_timer`, `validate_loops`)."""
+    for key, mv in (over.get("moves") or {}).items():
+        for ver, ov in ((mv or {}).get("measure") or {}).items():
+            if isinstance(ov, dict) and "busy_timer" in ov:
+                validate_busy_timer(ov["busy_timer"], f"char_{char_id:02x}.json: moves.{key}.measure.{ver}.busy_timer")
+            if isinstance(ov, dict) and "loops" in ov:
+                validate_loops(ov["loops"], f"char_{char_id:02x}.json: moves.{key}.measure.{ver}.loops")
+
+
+def apply_loops(
+    data: fd.PlDatCharData, states: Sequence[Tuple[int, int, bool]], timing: fd.TimingResult, loops: Optional[dict]
+) -> fd.TimingResult:
+    """The timing of a move whose code replays one animation a counted number of times (the override field `loops`).
+
+    Akuma's Tatsumaki rises for `enter` ticks, then plays the spin animation (`state`) `count` times: the code sets
+    `timer0 = atck_level * 2 + 1` and `tatsumaki_spin` ends the spin when `--timer0 < 0` at the end of an animation pass
+    (`s_pl1e.c:1421,1431-1433`), so `count` is `timer0 + 1`. `enter` is the code's own length of the rise (`s_pl1e.c:1394-1395,
+    1415`: it goes on while the vertical speed keeps its sign, 3.0 / 0.375 = 8 calls after the init call, then the spin starts on the
+    next tick). `then` is the animation the routine sets after the last pass; it is the whole of the recovery beyond the last pass.
+
+    The primary state's own startup and the active ticks it has before the first pass are kept (the primary must end by `enter`);
+    each pass adds its own active ticks and the span runs to the last active frame of the last pass. The hit-stop table is dropped (the
+    primary's rows are not the ones the last hit connects on). A reference that is not one of the move's own fighter states, or
+    a move that is not an attack, leaves the timing as it is."""
+    if not loops or not timing.is_attack or timing.projectile:
+        return timing
+    g, a = (int(x) for x in str(loops["state"]).split(":")[:2])
+    if not any((sg, sa) == (g, a) and not eff for sg, sa, eff in states):
+        return timing
+    fr = data.frames(g, a)
+    if not fr:
+        return timing
+    seq = fd.compute_sequence_timing(fr, data.frame_boxes, fd.HOLD_DUR, count_atk_flag=False)
+    if not seq.is_attack:
+        return timing
+    count, enter = int(loops["count"]), int(loops["enter"])
+    then = 0
+    if loops.get("then"):
+        tg, ta = (int(x) for x in str(loops["then"]).split(":")[:2])
+        # like `state`, `then` must be one of the move's own fighter states, so a wrong reference adds nothing
+        tfr = data.frames(tg, ta) if any((sg, sa) == (tg, ta) and not eff for sg, sa, eff in states) else None
+        then = fd.compute_sequence_timing(tfr, data.frame_boxes, fd.HOLD_DUR, count_atk_flag=False).total if tfr else 0
+    last_end = enter + (count - 1) * seq.total + seq.last_active_end
+    hits = timing.active_hits + count * seq.active_hits
+    active = last_end - (timing.startup or 0) + 1
+    return dataclasses.replace(
+        timing,
+        active=active,
+        active_hits=hits,
+        active_gaps=active - hits,
+        last_active_end=last_end,
+        recovery=seq.total - seq.last_active_end + then,
+        total=enter + count * seq.total + then,
+        hit_tick=enter + (count - 1) * seq.total + seq.hit_tick,
+        run_count=timing.run_count + count * seq.run_count,
+        rows=(),
+        hit_row=-1,
+    )
+
+
+_FREEZE_CACHE: Dict[Path, int] = {}
+
+
+def super_freeze_ticks(root: Path) -> int:
+    """The ticks the game stands still for a super freeze: the effect `hyper_ef_nml_init` starts counts `timer0 = N` down
+    in `hyper_ef_nml_move` (`--timer0 >= 0`, N passes) after its own first pass, so the game is stopped for N + 1 ticks
+    (`src/hyper_ef.c`). Read from the source, so a change there changes the movelist."""
+    path = Path(root) / "src" / "hyper_ef.c"
+    if path not in _FREEZE_CACHE:
+        m = re.search(r"hyper_ef_nml_init\s*\([^)]*\)\s*\{[^}]*?timer0\s*=\s*(\d+)\s*;", path.read_text(encoding="utf-8", errors="replace"))
+        if not m:
+            raise ValueError(f"{path}: the super freeze length (`timer0 = N` in hyper_ef_nml_init) was not found")
+        _FREEZE_CACHE[path] = int(m.group(1)) + 1
+    return _FREEZE_CACHE[path]
+
+
+def move_hit_row(m: mc.MoveEntry, vkey: str, data: fd.PlDatCharData, states: Sequence[Tuple[int, int, bool]]) -> Optional[int]:
+    """`m.primary_hit(vkey)`, or the animation's own mark for a move whose hit row is `atck_no = pl_w->cg_flag1`."""
+    hit = m.primary_hit(vkey)
+    if hit is None and m.hit_from_mark:
+        hit = mark_hit_row(data, states)
+    return hit
+
+
+def mark_hit_row(data: fd.PlDatCharData, states: Sequence[Tuple[int, int, bool]]) -> Optional[int]:
+    """The hit row a move gets from its animation: the last non-zero `flag1` of its fighter states.
+
+    A routine that does `atck_no = pl_w->cg_flag1` (`MoveEntry.hit_from_mark`; Dankuukyaku, `s_pl23.c:1528-1534`) takes the row of
+    the animation's current frame, so there is no constant for the catalog to find. Each strike of the kick carries its own mark
+    (`PL23` anim 8: 60, 61, 62), and the move's recovery and the advantage follow the last one. The `+ 28` a team_type 3
+    fighter adds (`s_pl23.c:1530`) is not applied: the page lists the normal fighter."""
+    last: Optional[int] = None
+    for g, a, eff in states:
+        fr = data.frames(g, a)
+        if eff or not fr:
+            continue
+        for f in fr:
+            if f.flag1:
+                last = f.flag1
+    return last
+
+
 def fill_timing(
     row: Row,
     data: fd.PlDatCharData,
@@ -216,12 +433,37 @@ def fill_timing(
     extra_props: Sequence[str] = (),
     invuln: bool = True,
     routines: Optional[Dict[Tuple[int, int], Tuple[str, ...]]] = None,
+    busy_timer: Optional[dict] = None,
+    freeze: int = 0,
+    loops: Optional[dict] = None,
 ) -> None:
+    """Fill the row's st/act/rec/hit/blk from the animations of `states`.
+
+    `loops` is the override field of the same name (`apply_loops`): a spin the code plays a counted number of times.
+
+    `freeze` is the length of the super freeze (`super_freeze_ticks`) of a move that stops the game (`MoveEntry.super_freeze`).
+    The time P1 is busy in a move with no hitbox includes it (the harness counts every frame P1 cannot act), while the
+    recovery of an attacking hyper starts after it, so it is added to the no-hitbox path only.
+
+    `busy_timer` is the override field of the same name (`{"ticks": N, "state": "G:A", "from": T, "source": "s_plXX.c:L"}`): a
+    code timer holds the fighter in the move for longer than the animations last (Thanos's Reality counts `timer0 = 180` down
+    in `reality_move`). Its extra ticks (`busy_timer_extra`) are added to the recovery, or to the busy time of a move without
+    a hitbox. The override is hand-written from the routine and cited in `source`."""
     row.states = [(g, a, bool(e)) for g, a, e in states]
     row.routines = dict(routines or {})
     row.atck_no = atck_no
     hit = data.hit(atck_no) if atck_no is not None else None
     timing = fd.compute_move_timing(data, states, has_hit=hit is not None)
+    timing = apply_loops(data, states, timing, loops)
+    # the no-hitbox path below adds up every state of the move, so `then` adds nothing there (also for a hitbox with no hit row)
+    extra_busy = busy_timer_extra(data, states, busy_timer, summed=timing.projectile or not timing.is_attack or hit is None)
+    timer_cut = False
+    if extra_busy and timing.is_attack:
+        # a timer that ends the move inside its animation shortens the recovery, but never below 0; a move that ends that
+        # way has no "later state" to continue in (`timer_cut`)
+        cut = max(extra_busy, -timing.recovery)
+        timer_cut = extra_busy < 0 and timing.recovery + cut == 0
+        timing = dataclasses.replace(timing, recovery=timing.recovery + cut, total=timing.total + cut)
     props: List[str] = []
     if hit is not None:
         props = fd.derive_properties(data.char_id, atck_no, hit, bounce_rules)
@@ -249,6 +491,7 @@ def fill_timing(
                         continue  # the routine plays one of its animations (a version or a stance picks it), not all of them
                     played.add(routine)
                 total += seq.total
+        total += extra_busy + freeze if total else 0
         row.non_attack = total > 0
         if not row.non_attack:
             row.src = "-"
@@ -273,7 +516,7 @@ def fill_timing(
     row.act = "-" if hold_start else _fmt_active(timing)
     row.rec = "-" if (hold_start or hold_end) else str(timing.recovery)
     rec_dash: Tuple[str, ...] = ()
-    if not (hold_start or hold_end) and timing.recovery == 0:
+    if not (hold_start or hold_end) and timing.recovery == 0 and not timer_cut:
         # the animation ends on an active frame: the recovery runs in another state (landing, follow-up)
         row.rec = "-"
         rec_dash = ("rec",)
@@ -578,14 +821,19 @@ def single_animation_total(data: fd.PlDatCharData, states: Sequence[Tuple[int, i
     return None if seq.has_hold or seq.total <= 0 else seq.total
 
 
-def force_non_attack(row: Row, data: Optional[fd.PlDatCharData] = None) -> None:
+def force_non_attack(row: Row, data: Optional[fd.PlDatCharData] = None, busy_timer: Optional[dict] = None, freeze: int = 0) -> None:
     """A stance entry or a move the override says has no hitbox: listed as the time until P1 can act again.
     P1 is busy for the whole animation, so a move of one animation lists its length (the attack path's recovery is
     that length less the start-up frame, and is "-" when no timing was found)."""
     total = row.rec if row.rec.isdigit() else row.computed.get("rec", "-")
     whole = single_animation_total(data, row.states) if data is not None else None
+    if whole is None and data is not None and not row.non_attack:
+        # the row took the attack path, whose recovery leaves out the start-up and the active ticks (and holds the timer's ticks and
+        # no freeze), and the busy time of a move of several states is not known (which of them play depends on the version):
+        # list nothing rather than a recovery in its place
+        total = "-"
     if whole is not None:
-        total = str(whole)
+        total = str(whole + (busy_timer_extra(data, row.states, busy_timer, summed=True) + freeze if data is not None else 0))
     row.st = row.act = row.hit = row.blk = "-"
     row.rec = total if total.isdigit() else "-"
     row.src = "C"
@@ -642,6 +890,7 @@ def build_moves(
     over: dict,
     durations: Optional[Dict[int, fd.TimerDuration]] = None,
     defence: Optional[Dict[int, List[str]]] = None,
+    freeze: int = 0,
 ) -> List[Row]:
     rows: List[Row] = []
     durations = durations or {}
@@ -681,7 +930,7 @@ def build_moves(
             row.form = m.form
             sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey)]
             routines = {(s.group, s.anim): tuple(s.funcs) for s in m.states_for(vkey) if s.funcs}
-            fill_timing(row, data, sts, m.primary_hit(vkey), air, ref_damage, bounce_rules, extra_props, routines=routines)
+            fill_timing(row, data, sts, move_hit_row(m, vkey, data, sts), air, ref_damage, bounce_rules, extra_props, routines=routines, busy_timer=ov.get("busy_timer"), freeze=freeze if m.super_freeze else 0, loops=ov.get("loops"))
             row.measure_input = ov.get("input") or meas_in
             row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
             if row.non_attack:
@@ -710,6 +959,9 @@ def build_moves(
                 "extra": list(extra_props),
                 "attack_ov": bool(ov.get("attack")),
                 "non_attack_ov": bool(mo.get("non_attack") or ov.get("non_attack")),
+                "busy_timer": ov.get("busy_timer"),
+                "freeze": freeze if m.super_freeze else 0,
+                "loops": ov.get("loops"),
                 "dur": label,
                 "defence": list(flags),
                 "form": m.form,
@@ -724,7 +976,7 @@ def build_moves(
             if row._forced and row.src == "-" and not row.non_attack and row.guard == "none":  # type: ignore[attr-defined]
                 row.guard = "auto"  # an override made a move with no static timing measurable: its block is measured too
             if mo.get("non_attack") or ov.get("non_attack"):
-                force_non_attack(row, data)
+                force_non_attack(row, data, ov.get("busy_timer"), freeze if m.super_freeze else 0)
             if mo.get("skip"):
                 # a move whose command is never checked (the same input starts another move): listed, never measured
                 row.unused = True
@@ -733,7 +985,7 @@ def build_moves(
                 row._forced = False  # type: ignore[attr-defined]
             if entered and row.setup != "skip":
                 row.setup += f",form:{entered}"
-            row._sig = (tuple(sts), m.primary_hit(vkey))  # type: ignore[attr-defined]
+            row._sig = (tuple(sts), move_hit_row(m, vkey, data, sts))  # type: ignore[attr-defined]
             return row
 
         vkeys = [v.key for v in m.versions] or ["*"]
@@ -786,7 +1038,7 @@ def refill(row: Row, data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_
         new.st, new.act, new.rec, new.hit, new.blk, new.src = row.st, row.act, row.rec, row.hit, row.blk, row.src
         new.props, new.states, new.atck_no, new.computed = list(row.props), list(row.states), row.atck_no, row.values()
         return new
-    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or (), routines=row.routines)  # type: ignore[arg-type]
+    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or (), routines=row.routines, busy_timer=r.get("busy_timer"), freeze=int(r.get("freeze") or 0), loops=r.get("loops"))  # type: ignore[arg-type]
     if kind == "norm":
         if r.get("code_timed"):
             _mark_code_timed(new)
@@ -807,15 +1059,21 @@ def refill(row: Row, data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_
             if prop and prop not in new.props:
                 new.props.append(prop)
     if r.get("non_attack_ov"):
-        force_non_attack(new, data)
+        force_non_attack(new, data, r.get("busy_timer"), int(r.get("freeze") or 0))  # type: ignore[arg-type]
     return new
 
 
 def _assist_version(m: mc.MoveEntry, level: Optional[int]) -> str:
-    """The version of a move the partner does: atck_level 0 is the light button, 1 the heavy one."""
+    """The version of a move the partner does: atck_level 0 is the light button, 1 the heavy one.
+
+    A move whose command check remaps the level (Omega Red's coil: a light punch enters with 2, a heavy one with 1) is entered by the
+    assist with the level it sets itself, so the version that runs with that level is the one."""
     keys = [v.key for v in m.versions]
     if not keys:
         return "*"
+    own = next((k for k in keys if m.version_levels.get(k) == level), None)
+    if own is not None:
+        return own
     want = "L" if level == 0 else "H"
     return next((k for k in keys if k.upper().startswith(want)), keys[0])
 
@@ -910,6 +1168,7 @@ def build_page(
     if cat is None:
         cat = mc.build_catalog(root, char_id, overrides=overrides)
     over = mc.load_overrides(char_id) if overrides is None else copy.deepcopy(overrides)
+    validate_busy_timers(over, char_id)
     page = CharPage(char_id, char_name(char_id), full=bool(over.get("full_page")))
     page.traits = [clean(t) for t in over.get("traits", [])]
     defs = mc._parse_defs(root, char_id)
@@ -926,7 +1185,7 @@ def build_page(
             data, ref_damage, bounce_rules, fd.extract_target_combos(root, char_id, auto_cmds), over.get("combo_name") or "Target Combo"
         )
         + build_throw_rows(fd.extract_extra_throws(root, char_id), over.get("throw_names"))
-        + build_moves(data, cat, ref_damage, bounce_rules, over, durations, defence)
+        + build_moves(data, cat, ref_damage, bounce_rules, over, durations, defence, super_freeze_ticks(root))
     )
     for r in page.rows:
         for n in r.notes:

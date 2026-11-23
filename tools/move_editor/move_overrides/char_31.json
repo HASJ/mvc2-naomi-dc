@@ -35,7 +35,17 @@
       "properties": [
         "Throw"
       ],
-      "non_attack": true
+      "non_attack": true,
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 91,
+            "state": "21:7",
+            "from": 0,
+            "source": "s_pl31.c:1562,1571"
+          }
+        }
+      }
     },
     "sp_power": {
       "name": "Power Dance / Speed Dance",

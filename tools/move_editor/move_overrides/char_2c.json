@@ -47,7 +47,17 @@
       "name": "Magnetic Shockwave"
     },
     "sp_tempest": {
-      "name": "Magnetic Tempest"
+      "name": "Magnetic Tempest",
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 96,
+            "state": "22:17",
+            "from": 0,
+            "source": "s_pl2c.c:847,868"
+          }
+        }
+      }
     }
   },
   "command_names": {

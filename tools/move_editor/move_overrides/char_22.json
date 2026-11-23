@@ -53,7 +53,25 @@
     },
     "sp_jhadou": {
       "name": "Air Hadouken",
-      "command": "air 214+P"
+      "command": "air 214+P",
+      "measure": {
+        "LP": {
+          "busy_timer": {
+            "ticks": 40,
+            "state": "21:21",
+            "from": 0,
+            "source": "s_pl22.c:87,1869,1890"
+          }
+        },
+        "HP": {
+          "busy_timer": {
+            "ticks": 54,
+            "state": "21:22",
+            "from": 0,
+            "source": "s_pl22.c:87,1869,1890"
+          }
+        }
+      }
     },
     "sp_jshouou": {
       "name": "Air Shououken",
@@ -94,12 +112,70 @@
     },
     "sp_jhadou@dark": {
       "name": "Air Hadouken",
-      "command": "air 236+P"
+      "command": "air 236+P",
+      "measure": {
+        "LP": {
+          "busy_timer": {
+            "ticks": 40,
+            "state": "21:21",
+            "from": 0,
+            "source": "s_pl22.c:87,1869,1890"
+          }
+        },
+        "HP": {
+          "busy_timer": {
+            "ticks": 40,
+            "state": "21:22",
+            "from": 0,
+            "source": "s_pl22.c:87,1869,1890"
+          }
+        }
+      }
     },
     "sp_jshouou@dark": {
       "name": "Air Shououken",
       "command": "air 623+P",
       "skip": true
+    },
+    "sp_hadou": {
+      "measure": {
+        "LP": {
+          "busy_timer": {
+            "ticks": 50,
+            "state": "21:17",
+            "from": 0,
+            "source": "s_pl22.c:86,1806,1826"
+          }
+        },
+        "HP": {
+          "busy_timer": {
+            "ticks": 60,
+            "state": "21:18",
+            "from": 0,
+            "source": "s_pl22.c:86,1806,1826"
+          }
+        }
+      }
+    },
+    "sp_hadou@dark": {
+      "measure": {
+        "LP": {
+          "busy_timer": {
+            "ticks": 50,
+            "state": "21:45",
+            "from": 0,
+            "source": "s_pl22.c:86,1806,1826"
+          }
+        },
+        "HP": {
+          "busy_timer": {
+            "ticks": 60,
+            "state": "21:46",
+            "from": 0,
+            "source": "s_pl22.c:86,1806,1826"
+          }
+        }
+      }
     }
   }
 }

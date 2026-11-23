@@ -116,6 +116,9 @@ class MoveEntry:
     form: Optional[str] = None  # the form (`FormsCfg.forms` id) the entry is for; None: the same in every form
     form_label: str = ""  # that form's name, for lists
     funcs_seen: List[str] = field(default_factory=list)  # the fighter's routines the move's walk visited, in order
+    hit_from_mark: bool = False  # a routine of the move sets `atck_no = pl_w->cg_flag1`: the hit row is the animation's own mark, not a constant
+    version_levels: Dict[str, int] = field(default_factory=dict)  # version key -> the `atck_level` the move runs with, where its command check remaps it (`_ck_level_map`)
+    super_freeze: bool = False  # a routine of the move calls `pl_hyper_start` / `pl_hyper_flash`: the move stops the game with a super freeze
 
     def version(self, key: str) -> Optional[Version]:
         return next((v for v in self.versions if v.key == key), None)
@@ -626,10 +629,19 @@ def _dfs_collect(
     depth: int = 0,
     visited_effects: Optional[Set[Tuple]] = None,
     form_env: Optional[Dict[str, int]] = None,
+    read_tables: bool = True,
+    sp_type: Optional[int] = None,
+    level_map: Optional[Dict[Ver, int]] = None,
 ) -> _Collected:
     """With `form_env` (the character's form, as `{field: value}`) the walk follows only what that form runs: branches
-    on the field are decided, and a function is visited only when a line that runs names it."""
-    walker = FunctionWalker(defs.values, combos, extra, form_env, src.int_tables if form_env else None)
+    on the field are decided, and a function is visited only when a line that runs names it.
+
+    `sp_type` is the `pl_sp_type` of the move walked and `level_map` the `atck_level` its command check enters it with (see
+    `FunctionWalker`); `read_tables` false keeps the walk from reading a hit row out of a table (the level is not known)."""
+    walker = FunctionWalker(
+        defs.values, combos, extra, form_env, src.int_tables if form_env else None,
+        atck_tables=src.int_tables if read_tables else None, sp_type=sp_type, level_map=level_map,
+    )
     out = _Collected()
     visited: Set[str] = set()
     visited_effects = visited_effects if visited_effects is not None else set()
@@ -757,6 +769,49 @@ def _version_key_for_combo(versions: Sequence[Version], combo: Ver) -> str:
     return "*"
 
 
+def _ck_level_map(src: _Src, defs: _Defs, ck_name: str) -> Optional[Dict[Ver, int]]:
+    """The `atck_level` the command check `ck_name` enters the move with, per (level, pk) of the pressed button.
+
+    Omega Red's `coil_ck` turns a heavy punch into 1 and a light one into 2 (`s_pl30.c:155-159`) before the move indexes its tables
+    with it. `{}` when the check never assigns it (the move gets the button's own level), `None` when it does and the value cannot
+    be read: a value that depends on something the walk does not know, two different values for one button, or an assignment in a
+    routine the check calls."""
+    fn = src.funcs.get(ck_name)
+    if fn is None:
+        return {}
+    combos: List[Ver] = [(lv, pk) for lv in (0, 1) for pk in (0, 1)]
+    levels: Dict[Ver, Set[Optional[int]]] = {}
+    for ev in FunctionWalker(defs.values, combos, track_level=True).walk(fn):
+        if ev.kind == "level":
+            levels.setdefault(ev.ver, set()).add(None if ev.name == "unknown" else ev.value)
+    called = [fn.name]
+    for name in called:  # the routines of the same file the check calls (and theirs)
+        for callee in referenced_functions(src.funcs[name], src.funcs, src.tables):
+            if callee not in called:
+                called.append(callee)
+    if any(re.search(r"\batck_level\s*=(?!=)", src.funcs[n].text) for n in called[1:]):
+        return None
+    out: Dict[Ver, int] = {}
+    for ver, vals in levels.items():
+        if len(vals) != 1 or None in vals:
+            return None
+        out[ver] = next(iter(vals))  # type: ignore[arg-type]
+    return out
+
+
+def _entry_type_and_levels(src: _Src, defs: _Defs, sp_types: Sequence[int]) -> Tuple[Optional[int], Optional[Dict[Ver, int]]]:
+    """The `pl_sp_type` the entry is walked for and the `atck_level` map of its command check (`_ck_level_map`).
+
+    The type is the first of the move's `pl_sp_type`s that has a command: it is the command the entry lists (Gambit's Cajun Slash
+    is types 3 and 8, and 8 is the two-button form). A move with no command (an assist's) keeps its first type and the button's own level."""
+    infos = [c for c in parse_command_infos(src.stripped, defs, src.funcs) if c.sp_type is not None]
+    for t in sp_types:
+        cmd = next((c for c in infos if c.sp_type == t), None)
+        if cmd is not None:
+            return t, _ck_level_map(src, defs, cmd.func) if cmd.func else {}
+    return (sp_types[0] if sp_types else None), {}
+
+
 def _derive_move(
     key: str,
     roots: Sequence[str],
@@ -769,17 +824,30 @@ def _derive_move(
     notation, pks, is_hyper, _is_air = command
     # first pass over all four strengths to see whether the move cares about the buttons at all
     probe_combos: List[Ver] = [(lv, pk) for lv in (0, 1) for pk in sorted(pks or {0, 1})]
-    texts_probe = _dfs_collect(roots, src, defs, probe_combos, form_env=form_env)
+    sp_type, level_map = _entry_type_and_levels(src, defs, sp_types)
+    walk_kw = dict(form_env=form_env, read_tables=level_map is not None, sp_type=sp_type, level_map=level_map)
+    texts_probe = _dfs_collect(roots, src, defs, probe_combos, **walk_kw)
     all_text = "\n".join(texts_probe.texts.values()) + "\n".join(t for t in texts_probe.texts.values())
     # include projectile code as well
     uses_level = "atck_level" in all_text
     uses_pk = "atck_pk" in all_text
     versions, combos = _version_set(uses_level, uses_pk, pks)
-    col = texts_probe if combos == probe_combos else _dfs_collect(roots, src, defs, combos, form_env=form_env)
+    col = texts_probe if combos == probe_combos else _dfs_collect(roots, src, defs, combos, **walk_kw)
 
     move = MoveEntry(key=key, name="", command=notation, sp_types=list(sp_types), versions=versions)
     move.kind = "Hyper" if is_hyper else "Special"
     move.funcs_seen = list(col.funcs_seen)
+    if level_map:
+        for v in versions:
+            levels = {level_map.get(c, c[0]) for c in v.combos}
+            if len(levels) == 1:
+                move.version_levels[v.key] = next(iter(levels))
+    move.hit_from_mark = any(re.search(r"\batck_no\s*=\s*pl_w\s*->\s*cg_flag1\s*;", t) for t in col.texts.values())
+    # a command grab (`pl_catch_ck` and `Char_Catch` states: the shungoku of Sakura, Rogue and Akuma) is not a move that freezes
+    # the game and then does nothing: its busy time is the dash plus the catch's own animations, with no freeze added
+    move.super_freeze = any(re.search(r"\bpl_hyper_(?:start|flash)\s*\(", t) for t in col.texts.values()) and not any(
+        re.search(r"\bpl_catch_ck\s*\(", t) for t in col.texts.values()
+    )
 
     states: Dict[Tuple[int, int], StateInfo] = {}
     hit_infos: Dict[int, HitInfo] = {}
@@ -984,6 +1052,8 @@ def _entry_signature(m: MoveEntry) -> Tuple:
         tuple((h.atck_no, tuple(sorted(h.versions)), h.effect, h.variable_counter) for h in m.hits),
         tuple((t.func, t.line, t.field_name, tuple(sorted(t.values.items()))) for t in m.timers),
         tuple(m.notes),
+        m.super_freeze,
+        m.hit_from_mark,
     )
 
 

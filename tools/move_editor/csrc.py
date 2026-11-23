@@ -479,6 +479,63 @@ def _uses_version(expr: str) -> bool:
     return any(v in expr for v in _VER_NAMES)
 
 
+_HEADER_RE = re.compile(r"^(else\s+if|if)\s*\(")
+
+
+def enclosing_guards(fn: CFunc, lineno: int) -> List[Tuple[str, bool]]:
+    """The `if` conditions a statement on line `lineno` of `fn` sits under, each with the truth it needs: `[(cond, True)]` inside
+    `if( cond ){`, `[(cond, False)]` in its `else {`, and an `else if( c2 ){` adds `(cond, False), (c2, True)`.
+
+    Only block forms are read (`if( c ){ ... } else { ... }`; the one-line `if( c ) stmt ;` is the caller's to give). The lines
+    before `lineno` are scanned for `{` `}` and `;`, so a statement after a closed block is not under its condition."""
+    stack: List[Tuple[List[Tuple[str, bool]], Optional[List[Tuple[str, bool]]]]] = []  # per open block: its guards, the chain to continue
+    chain: Dict[int, List[Tuple[str, bool]]] = {}  # depth -> negated conditions of the `if` chain that closed there
+    header: List[str] = []
+    paren = 0
+    for ln, text in fn.lines:
+        if ln >= lineno:
+            break
+        for ch in text + " ":
+            if ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren -= 1
+            elif paren <= 0 and ch == ";":
+                chain.pop(len(stack), None)
+                header = []
+                continue
+            elif paren <= 0 and ch == "{":
+                h = "".join(header).strip()
+                depth = len(stack)
+                m = _HEADER_RE.match(h)
+                guards: List[Tuple[str, bool]] = []
+                neg: Optional[List[Tuple[str, bool]]] = None
+                if m:
+                    end = balanced_paren(h, m.end() - 1)
+                    if end > 0:
+                        cond = h[m.end(): end].strip()
+                        prior = chain.get(depth, []) if m.group(1).startswith("else") else []
+                        guards = prior + [(cond, True)]
+                        neg = prior + [(cond, False)]
+                elif re.fullmatch(r"else", h):
+                    guards = chain.get(depth, [])
+                chain.pop(depth, None)
+                stack.append((guards, neg))
+                header = []
+                continue
+            elif paren <= 0 and ch == "}":
+                if stack:
+                    _, neg = stack.pop()
+                    if neg is not None:
+                        chain[len(stack)] = neg
+                    else:
+                        chain.pop(len(stack), None)
+                header = []
+                continue
+            header.append(ch)
+    return [g for guards, _ in stack for g in guards]
+
+
 class FunctionWalker:
     """Walk one function's lines in order, tracking per-version variable values and branch scopes."""
 
@@ -491,6 +548,10 @@ class FunctionWalker:
         tables: Optional[Dict[str, list]] = None,
         refs: bool = False,
         ternary_targets: bool = False,
+        atck_tables: Optional[Dict[str, list]] = None,
+        sp_type: Optional[int] = None,
+        level_map: Optional[Dict[Ver, int]] = None,
+        track_level: bool = False,
     ) -> None:
         """`ternary_targets` makes a `pl_char_set` whose state number is `cond ? a : b` with an unknown condition
         report both targets (the editor's grouping uses it; the move catalog's claims leave it off).
@@ -498,6 +559,15 @@ class FunctionWalker:
         a condition that reads one is decided here instead of being ignored, an assignment to one is not followed,
         and the integer `tables` (plus those the function declares) can be indexed. `refs` makes `walk` also report
         the functions and `com_*` arrays each reachable line names (events `call` / `comref`).
+
+        `atck_tables` are the integer tables a hit row may be read from (`atck_no = titan_atck[atck_level]`): the walk indexes
+        them for that assignment whatever the mode (the function's own `static` tables are read too). Such a read happens only
+        where the code can reach it for the move being walked: `sp_type` is the move's `pl_sp_type`, and an enclosing `if` that tests
+        `pl_sp_type` (Gambit's `if( pl_sp_type == pl28_sp_slash2 )` before `slash_atck[2]`) must be true for it (an unknown
+        `sp_type`, or a test the walk cannot evaluate, reads no table: the row stays as it was without tables). `level_map` is the
+        `atck_level` the move's command check enters with, per (level, pk) of the button (`coil_ck` turns a heavy punch into 1
+        and a light one into 2); a combo it does not name enters with its own level. `track_level` makes the walk report the
+        command check's own `atck_level = ...` assignments (events `level`), which is how `level_map` is read.
 
         `live` collects, per function, the lines that run for at least one version in the walked form."""
         self.defs = defs
@@ -509,6 +579,12 @@ class FunctionWalker:
         self.ternary_targets = ternary_targets
         self.live: Dict[str, Set[int]] = {}
         self._tbl: Dict[str, list] = dict(self.tables)
+        self.atck_tables = dict(atck_tables or {})
+        self._atck_tbl: Dict[str, list] = dict(self.atck_tables)
+        self.sp_type = sp_type
+        self.level_map = dict(level_map or {})
+        self.track_level = track_level
+        self._inline_guard: Optional[Tuple[str, bool]] = None  # the `if( c )` of the one-line statement being handled
         self.env: Dict[Ver, Dict[str, int]] = {}
         for v in self.versions:
             self.env[v] = {"atck_level": v[0], "atck_pk": v[1]}
@@ -533,6 +609,29 @@ class FunctionWalker:
             return False
         n = normalize_expr(expr)
         return any(re.search(rf"\b{re.escape(k)}\b", n) for k in self.form_env)
+
+    def _guards(self, fn: CFunc, lineno: int) -> List[Tuple[str, bool]]:
+        """The conditions on `pl_sp_type` that the statement being handled sits under (see `enclosing_guards`)."""
+        guards = enclosing_guards(fn, lineno)
+        if self._inline_guard is not None:
+            guards.append(self._inline_guard)
+        return [g for g in guards if re.search(r"\bpl_sp_type\b", normalize_expr(g[0]))]
+
+    def _guards_hold(self, guards: Sequence[Tuple[str, bool]], env: Dict[str, int]) -> bool:
+        """Whether every `pl_sp_type` condition in `guards` has the truth the statement needs for this move. A condition the walk
+        cannot evaluate (the move's `pl_sp_type` is not given, or it names something unknown) does not hold."""
+        if not guards:
+            return True
+        env = dict(env)
+        if self.sp_type is not None:
+            env["pl_sp_type"] = self.sp_type
+        for cond, want in guards:
+            try:
+                if bool(c_eval(cond, env)) != want:
+                    return False
+            except Unknown:
+                return False
+        return True
 
     def _scan_cond_refs(self, cond: str, lineno: int, fn: CFunc, allowed: Set[Ver], events: List[Event]) -> None:
         """The references in an `if` condition, not counting the operands of `&&` that a false form test skips."""
@@ -574,6 +673,7 @@ class FunctionWalker:
     def walk(self, fn: CFunc, base_allowed: Optional[Set[Ver]] = None) -> List[Event]:
         events: List[Event] = []
         self._tbl = {**self.tables, **parse_int_tables(fn.text)} if self.form_env else {}
+        self._atck_tbl = {**self.atck_tables, **parse_int_tables(fn.text)}
         allowed_base: Set[Ver] = set(base_allowed) if base_allowed is not None else set(self.versions)
         scopes: List[Tuple[int, Optional[Set[Ver]], Optional[Set[Ver]], bool]] = []  # depth, restrict, cond, has_return
         pending_else: Optional[Set[Ver]] = None
@@ -670,14 +770,20 @@ class FunctionWalker:
                         else_txt = rest[em.end() :].strip()
                     allowed = current_allowed()
                     if cset is None:
+                        self._inline_guard = (cond, True)
                         self._handle_statement_text(then_txt, lineno, fn, allowed, events)
                         if else_txt:
+                            self._inline_guard = (cond, False)
                             self._handle_statement_text(else_txt, lineno, fn, allowed, events)
+                        self._inline_guard = None
                     else:
+                        self._inline_guard = (cond, True)
                         self._handle_statement_text(then_txt, lineno, fn, allowed & cset, events)
                         if else_txt:
+                            self._inline_guard = (cond, False)
                             self._handle_statement_text(else_txt, lineno, fn, allowed - cset, events)
-                        elif _RETURN_RE.search(then_txt) and len(scopes) == 0:
+                        self._inline_guard = None
+                        if not else_txt and _RETURN_RE.search(then_txt) and len(scopes) == 0:
                             allowed_base &= set(self.versions) - cset
                     pending_else = cset if not else_txt else None
                     continue
@@ -797,16 +903,32 @@ class FunctionWalker:
             lhs = lhs.replace(".", "_")
             rhs = m.group(4).rstrip(";").strip()
             if lhs == "atck_no" and obj not in ("em", "em_w", "target_w", "tw"):
+                from_table = any(t in self._atck_tbl for t in re.findall(r"\b(\w+)\s*\[", rhs))
+                guards = self._guards(fn, lineno) if from_table else []
                 for v in sorted(allowed):
                     for combo in self._combos():
+                        env = self._env_for(v, combo)
+                        if from_table:
+                            env[TABLES_KEY] = {**(env.get(TABLES_KEY) or {}), **self._atck_tbl}  # type: ignore[assignment]
+                            if v in self.level_map:
+                                env["atck_level"] = self.level_map[v]  # the level the command check enters the move with
+                            if not self._guards_hold(guards, env):
+                                continue
                         try:
-                            val = c_eval(rhs, self._env_for(v, combo)) & 0x7F
+                            val = c_eval(rhs, env) & 0x7F
                         except Unknown:
                             continue
                         events.append(Event("atck", fn.name, lineno, v, val, obj=obj or "pl_w", tag=_tag(combo, [rhs], self.extra), text=stmt))
                         self.env[v]["atck_no"] = val
                 return
             if lhs in _VER_NAMES:
+                if self.track_level and lhs == "atck_level" and obj in ("", "pl_w"):
+                    for v in sorted(allowed):
+                        try:
+                            val: Optional[int] = c_eval(rhs, self._env_for(v, {}))
+                        except Unknown:
+                            val = None
+                        events.append(Event("level", fn.name, lineno, v, -1 if val is None else val, name="" if val is not None else "unknown", text=stmt))
                 return
             if _uses_version(rhs) and not re.search(r"\b(?:pl_char_set|pl_)\w*\(", rhs):
                 # something other than animation/hit data differs by button (positions, speeds, ...)

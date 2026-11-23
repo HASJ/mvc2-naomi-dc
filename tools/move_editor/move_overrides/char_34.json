@@ -28,6 +28,16 @@
           "setup": "close,gauge:3"
         }
       }
+    },
+    "sp_force": {
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 72,
+            "source": "s_pl34.c:1320,1340"
+          }
+        }
+      }
     }
   }
 }

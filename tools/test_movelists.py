@@ -11,8 +11,10 @@ Tests that need the disc's PLXX_DAT.BIN files (ports/build-dist/disc) skip thems
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -24,8 +26,8 @@ if str(TOOLS) not in sys.path:
 
 import gen_movelists as gm  # noqa: E402
 import measure_movelists as mm  # noqa: E402
-from move_editor import frame_data as fd, move_catalog as mc  # noqa: E402
-from move_editor.c_data import CGFrame, FrameBox  # noqa: E402
+from move_editor import csrc, frame_data as fd, move_catalog as mc  # noqa: E402
+from move_editor.c_data import CGFrame, FrameBox, HitData  # noqa: E402
 
 DISC = fd.default_disc_dir(REPO)
 HAVE_DISC = (DISC / "PL00_DAT.BIN").exists()
@@ -704,12 +706,55 @@ class NonAttackBusyTimeTests(unittest.TestCase):
         self.assertEqual(self.rows[0x03]["sp_vector:*"].rec, "32")
 
 
+class BusyTimerExtraTests(unittest.TestCase):
+    """`busy_timer` (override field): ticks a code timer holds a move beyond its listed states."""
+
+    class Data:
+        """Two animations: 21:1 lasts 10 ticks, 21:2 lasts 7 ticks."""
+
+        frame_boxes = boxes()
+
+        def frames(self, g, a):
+            return {(21, 1): [frame(ctr=10)], (21, 2): [frame(ctr=7)]}[(g, a)]
+
+    STATES = [(21, 1, False), (21, 2, False)]
+
+    def extra(self, bt, summed=False, states=None):
+        return gm.busy_timer_extra(self.Data(), self.STATES if states is None else states, bt, summed=summed)
+
+    def test_no_field_adds_nothing(self):
+        self.assertEqual(self.extra(None), 0)
+        self.assertEqual(self.extra({}), 0)
+
+    def test_a_timer_that_starts_when_the_states_end_adds_all_its_ticks(self):
+        # Bison warp: warp_wait counts timer0 = 20 with --timer0 < 0 after the vanish animation ends (s_pl26.c:1591,1605)
+        self.assertEqual(self.extra({"ticks": 21}), 21)
+
+    def test_a_timer_started_by_a_mark_overlaps_the_rest_of_the_animation(self):
+        # the timer starts at tick 4 of the 10-tick state, so 6 of its ticks lie inside the animation
+        self.assertEqual(self.extra({"ticks": 20, "state": "21:1", "from": 4}), 14)
+        # no `from`: it starts when the animation ends
+        self.assertEqual(self.extra({"ticks": 20, "state": "21:1"}), 20)
+
+    def test_a_timer_that_ends_before_the_animation_shortens_the_move(self):
+        # Hood Tell Me: a 21-tick timer in a longer state (s_pl1f.c:2328,2350)
+        self.assertEqual(self.extra({"ticks": 3, "state": "21:1", "from": 0}), -7)
+
+    def test_a_state_that_is_not_in_the_move_overlaps_nothing(self):
+        self.assertEqual(self.extra({"ticks": 20, "state": "21:2", "from": 0}, states=[(21, 1, False)]), 20)
+
+    def test_then_adds_the_end_states_only_when_the_move_is_not_summed(self):
+        bt = {"ticks": 20, "state": "21:1", "from": 4, "then": ["21:2"]}
+        self.assertEqual(self.extra(bt), 14 + 7)
+        self.assertEqual(self.extra(bt, summed=True), 14)
+
+    def test_an_effect_state_is_not_counted_as_overlap(self):
+        self.assertEqual(self.extra({"ticks": 20, "state": "21:1", "from": 4}, states=[(21, 1, True)]), 20)
+
+
 @need_disc
-class HitRowFromTablesOrAnimationTests(unittest.TestCase):
-    """These moves hit, but the code that gives them their hit row can't be read as one number: Dan's Danku takes it from
-    the animation's mark (`s_pl23.c:1530,1533` `atck_no = cg_flag1 (+ 28)`), Thanos's Titan Crush (`s_pl36.c:817`) and Mega Man's upper
-    (`s_pl1c.c:2212`, `:2325`) from a table indexed by the power level. The override says "attack", so the page measures
-    them in game instead of listing them as the time P1 is busy."""
+class BusyTimerRowTests(unittest.TestCase):
+    """The rows whose override reads a code timer: the values the training mode measured (movelist_measured.txt)."""
 
     @classmethod
     def setUpClass(cls):
@@ -717,22 +762,380 @@ class HitRowFromTablesOrAnimationTests(unittest.TestCase):
         ref_damage = fd.damage_durations(data0)
         bounce = gm.c_data.parse_bounce_rules(REPO)
         cls.rows = {}
-        for cid in (0x23, 0x36, 0x1C):
+        for cid in (0x01, 0x04, 0x1F, 0x22, 0x25, 0x26, 0x29, 0x2F, 0x31, 0x36):
             page = gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref_damage)
             cls.rows[cid] = {r.move_id: r for r in page.rows}
+
+    def test_rows_land_on_the_measured_busy_time(self):
+        # (character, row, rec measured in game, code evidence)
+        for cid, move_id, rec in (
+            (0x26, "sp_warp:L", "73"),        # s_pl26.c:1591,1605
+            (0x25, "sp_teleport:L", "92"),    # s_pl25.c:1686,1713
+            (0x01, "sp_iron:*", "88"),        # the super freeze (`super_freeze_ticks`, hyper_ef.c:71,84), no override
+            (0x04, "sp_cobras:*", "224"),     # likewise
+            (0x22, "sp_dark:*", "81"),        # likewise
+            (0x31, "sp_power:*", "81"),       # likewise
+            (0x29, "sp_powerup:*", "50"),     # s_pl29.c:977,990 pw_timer = 50
+            (0x1F, "sp_tellme:*", "30"),      # s_pl1f.c:2328,2350: the timer cuts the state short
+            (0x22, "sp_hadou@dark:LP", "53"),  # s_pl22.c:86,1806,1826
+        ):
+            with self.subTest(move_id=move_id):
+                self.assertEqual(self.rows[cid][move_id].computed["rec"], rec)
+
+    def test_the_mark_started_timers_are_within_a_frame(self):
+        # Quake LP measured rec 46, Reality rec 176 (the timer starts on an animation mark, s_pl29.c:782, s_pl36.c:932)
+        for cid, move_id, rec in ((0x29, "sp_quake:LP", 46), (0x36, "sp_reality:*", 176)):
+            with self.subTest(move_id=move_id):
+                self.assertLessEqual(abs(int(self.rows[cid][move_id].computed["rec"]) - rec), 1)
+
+    def test_a_non_attack_hyper_that_calls_the_flash_carries_the_freeze(self):
+        # the routines call `pl_hyper_start` / `pl_hyper_flash` (s_pl01.c:3804, s_pl04.c:1623, s_pl22.c:1115, s_pl31.c:1497)
+        for cid, move_id in ((0x01, "sp_iron:*"), (0x04, "sp_cobras:*"), (0x22, "sp_dark:*"), (0x31, "sp_power:*")):
+            with self.subTest(move_id=move_id):
+                self.assertEqual(self.rows[cid][move_id].recipe["freeze"], gm.super_freeze_ticks(REPO))
+                self.assertTrue(self.rows[cid][move_id].non_attack)
+        # Silver Samurai's Bushin (hyper) never calls it
+        self.assertEqual(self.rows[0x2F]["sp_bushin:*"].recipe["freeze"], 0)
+
+    def test_the_super_freeze_is_read_from_the_source(self):
+        self.assertEqual(gm.super_freeze_ticks(REPO), 45)  # `timer0 = 44` in hyper_ef_nml_init (hyper_ef.c:71), plus its first pass
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "src").mkdir()
+            (Path(tmp) / "src" / "hyper_ef.c").write_text("static void hyper_ef_nml_init( PLAYER_WORK *ew )\n{\n\tew->timer0 = 9 ;\n}\n", encoding="utf-8")
+            self.assertEqual(gm.super_freeze_ticks(Path(tmp)), 10)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "src").mkdir()
+            (Path(tmp) / "src" / "hyper_ef.c").write_text("void other( void ){}\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                gm.super_freeze_ticks(Path(tmp))
+
+    def test_the_catalog_marks_the_moves_that_call_the_flash(self):
+        by_key = {m.key: m for m in mc.build_catalog(REPO, 0x01).moves}
+        self.assertTrue(by_key["sp_iron"].super_freeze)
+        self.assertFalse(by_key["sp_lariat"].super_freeze)
+
+    def test_the_override_files_carry_a_valid_timer_with_a_source_that_exists(self):
+        checked = {"busy_timer": 0, "loops": 0}
+        validate = {"busy_timer": gm.validate_busy_timer, "loops": gm.validate_loops}
+        for path in (REPO / "tools/move_editor/move_overrides").glob("char_*.json"):
+            for key, mv in (json.loads(path.read_text(encoding="utf-8")).get("moves") or {}).items():
+                for ver, ov in (mv.get("measure") or {}).items():
+                    for field in ("busy_timer", "loops"):
+                        entry = ov.get(field) if isinstance(ov, dict) else None
+                        if entry is None:
+                            continue
+                        checked[field] += 1
+                        with self.subTest(file=path.name, move=key, version=ver, field=field):
+                            validate[field](entry, path.name)
+                            # `s_plXX.c:1,2,3; hyper_ef.c:4`: every cited line lies inside its file
+                            for part in entry["source"].split(";"):
+                                name, _, lines = part.strip().partition(":")
+                                text = (REPO / "src" / name).read_text(encoding="utf-8", errors="replace").splitlines()
+                                for n in lines.split(","):
+                                    n = re.sub(r"\s*\(.*$", "", n)  # a note after the last number: `1433 (timer0 = 1)`
+                                    self.assertTrue(1 <= int(n) <= len(text), f"{part}: line {n} is outside {name}")
+        self.assertGreater(checked["busy_timer"], 0)
+        self.assertGreater(checked["loops"], 0)  # Akuma's Tatsumaki
+
+
+class BusyTimerCallSiteTests(unittest.TestCase):
+    """`busy_timer` and the super freeze through `fill_timing`, `force_non_attack` and `refill` (made-up data, no disc)."""
+
+    SRC = "s_pl00.c:1"
+
+    def make_data(self):
+        return fd.PlDatCharData(
+            char_id=0, source="binary", spr_prm=[], char_tbl=[], group_tables={},
+            anims={
+                (21, 1): [frame(5), frame(3, box=1), frame(2)],  # an attack: start-up 6, 3 active, 2 recovery, 10 ticks
+                (21, 2): [frame(7)],                             # no hitbox, 7 ticks
+                (21, 3): [frame(5), frame(3, box=1)],            # an attack that ends on an active frame
+                (22, 1): [frame(10)],                            # no hitbox, 10 ticks
+                (22, 2): [frame(7)],                             # no hitbox, 7 ticks
+            },
+            frame_boxes=boxes([1]), hit_data=[HitData(damage=10)],
+        )
+
+    def fill(self, states, atck_no=None, bt=None, freeze=0):
+        row = gm.Row("SPEC", "Test", "236P")
+        gm.fill_timing(row, self.make_data(), [(g, a, False) for g, a in states], atck_no, False, {}, [], busy_timer=bt, freeze=freeze)
+        return row
+
+    def bt(self, **kw):
+        return dict({"ticks": 20, "source": self.SRC}, **kw)
+
+    def test_a_hitbox_without_a_hit_row_counts_its_then_states_once(self):
+        # the move has a hitbox but no hit row, so it is timed as a move with no hitbox: every state added up (10 + 7 ticks),
+        # and `then` (21:2, already in that sum) adds nothing; the timer starts 4 ticks into the 10-tick state
+        row = self.fill([(21, 1), (21, 2)], None, self.bt(state="21:1", then=["21:2"], **{"from": 4}))
+        self.assertTrue(row.non_attack)
+        self.assertEqual(row.rec, str(10 + 7 + (20 - 6)))
+
+    def test_a_timer_that_ends_in_the_recovery_shortens_it(self):
+        base = self.fill([(21, 1)], 0)
+        self.assertEqual((base.st, base.act, base.rec), ("6", "3", "2"))
+        row = self.fill([(21, 1)], 0, self.bt(ticks=9, state="21:1", **{"from": 0}))  # ends 1 tick early
+        self.assertEqual(row.rec, "1")
+
+    def test_a_timer_that_ends_inside_the_active_frames_leaves_no_negative_recovery(self):
+        row = self.fill([(21, 1)], 0, self.bt(ticks=3, state="21:1", **{"from": 0}))  # 7 ticks early: more than the recovery
+        self.assertEqual(row.rec, "0")
+        self.assertEqual(row.adv_dash, ())
+        self.assertFalse([n for n in row.notes if "later state" in n], "the timer ended the move: no later state continues it")
+        self.assertEqual(row.blk, self.fill([(21, 1)], 0, self.bt(ticks=3, state="21:1", **{"from": 0})).blk)
+        self.assertNotEqual(row.blk, "-")  # an advantage was computed from the clamped recovery
+
+    def test_an_animation_that_ends_on_an_active_frame_still_continues_in_a_later_state(self):
+        row = self.fill([(21, 3)], 0)
+        self.assertEqual(row.rec, "-")
+        self.assertEqual(row.adv_dash, ("rec",))
+        self.assertTrue([n for n in row.notes if "later state" in n])
+
+    def test_the_freeze_is_added_to_a_move_with_no_hitbox(self):
+        self.assertEqual(self.fill([(22, 1), (22, 2)]).rec, "17")
+        self.assertEqual(self.fill([(22, 1), (22, 2)], freeze=45).rec, "62")
+        self.assertEqual(self.fill([(22, 1), (22, 2)], bt=self.bt(ticks=5), freeze=45).rec, "67")
+
+    def test_the_freeze_is_not_added_to_an_attack(self):
+        # an attacking hyper's recovery starts after the freeze
+        self.assertEqual(self.fill([(21, 1)], 0, freeze=45).rec, self.fill([(21, 1)], 0).rec)
+
+    def test_force_non_attack_of_one_animation_adds_the_timer_and_the_freeze_once(self):
+        data = self.make_data()
+        for states, atck in (([(22, 1)], None), ([(21, 1)], 0)):  # the no-hitbox path and the attack path both end the same way
+            with self.subTest(states=states):
+                bt = self.bt(ticks=5)
+                row = self.fill(states, atck, bt, freeze=45)
+                gm.force_non_attack(row, data, bt, 45)
+                self.assertEqual(row.rec, str(10 + 5 + 45))
+                self.assertTrue(row.non_attack)
+
+    def test_force_non_attack_of_several_states_lists_no_recovery_in_place_of_the_busy_time(self):
+        data = self.make_data()
+        states = [(21, 1), (21, 2)]  # two animations of the fighter: which of them play depends on the version
+        plain = self.fill(states, 0)
+        gm.force_non_attack(plain, data)
+        self.assertEqual(plain.rec, "-")  # no timer: the attack path's recovery (2) is not the busy time either
+        row = self.fill(states, 0, self.bt(ticks=5))
+        self.assertEqual(row.rec, "7")  # recovery 2 + the timer's 5, said by the attack path
+        gm.force_non_attack(row, data, self.bt(ticks=5))
+        self.assertEqual(row.rec, "-")
+
+    def test_refill_replays_the_timer_and_the_freeze(self):
+        data = self.make_data()
+        states = [(22, 1), (22, 2)]
+        bt = self.bt(ticks=5)
+        row = self.fill(states, None, bt, freeze=45)
+        row.recipe = {"kind": "spec", "air": False, "extra": [], "busy_timer": bt, "freeze": 45}
+        again = gm.refill(row, data, {}, [])
+        self.assertEqual((again.rec, again.non_attack), (row.rec, True))
+        self.assertEqual(again.rec, "67")
+        # an override that makes a one-animation move non-attack goes through `force_non_attack` with the same numbers
+        one = self.fill([(21, 1)], 0, bt, freeze=45)
+        one.recipe = {"kind": "spec", "air": False, "extra": [], "busy_timer": bt, "freeze": 45, "non_attack_ov": True}
+        self.assertEqual(gm.refill(one, data, {}, []).rec, "60")
+
+    def test_a_malformed_timer_names_the_file_and_the_move(self):
+        good = {"ticks": 21, "state": "21:9", "from": 13, "then": ["21:3"], "source": self.SRC}
+        gm.validate_busy_timer(good, "char_36.json")
+        for name, bad in (
+            ("state as a number", dict(good, state=21)),
+            ("state without a colon", dict(good, state="21")),
+            ("then as a string", dict(good, then="21:3")),
+            ("a then entry that is not a state", dict(good, then=["21:3", 4])),
+            ("from as null", dict(good, **{"from": None})),
+            ("a negative from", dict(good, **{"from": -2})),
+            ("from without a state", {"ticks": 21, "from": 3, "source": self.SRC}),
+            ("ticks as text", dict(good, ticks="21")),
+            ("ticks as a flag", dict(good, ticks=True)),
+            ("no ticks", {"source": self.SRC}),
+            ("a negative ticks", dict(good, ticks=-1)),
+            ("an unknown field", dict(good, tick=21)),
+            ("no source", {"ticks": 21}),
+            ("an empty source", dict(good, source=" ")),
+            ("not an object", [21]),
+        ):
+            with self.subTest(name):
+                over = {"moves": {"sp_reality": {"measure": {"*": {"busy_timer": bad}}}}}
+                with self.assertRaises(ValueError) as cm:
+                    gm.validate_busy_timers(over, 0x36)
+                self.assertIn("char_36.json", str(cm.exception))
+                self.assertIn("sp_reality", str(cm.exception))
+        gm.validate_busy_timers({"moves": {"sp_reality": {"measure": {"*": {"busy_timer": good}}}}}, 0x36)
+
+    @need_disc
+    def test_build_page_stops_on_a_malformed_timer(self):
+        over = mc.load_overrides(0x36)
+        over["moves"]["sp_reality"]["measure"]["*"]["busy_timer"]["from"] = None
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        with self.assertRaises(ValueError) as cm:
+            gm.build_page(REPO, 0x36, DISC, bounce_rules=gm.c_data.parse_bounce_rules(REPO), ref_damage=fd.damage_durations(data0), overrides=over)
+        self.assertIn("char_36.json", str(cm.exception))
+        self.assertIn("sp_reality", str(cm.exception))
+
+
+class LoopsTests(unittest.TestCase):
+    """The override field `loops`: a spin the code plays a counted number of times (Akuma's Tatsumaki, `s_pl1e.c:1421,1431-1433`)."""
+
+    SRC = "s_pl1e.c:1421"
+
+    def make_data(self):
+        return fd.PlDatCharData(
+            char_id=0, source="binary", spr_prm=[], char_tbl=[], group_tables={},
+            anims={
+                (21, 1): [frame(2), frame(2, box=1), frame(3), frame(3)],  # the rise: start-up 3, active 3-4, 10 ticks
+                (21, 2): [frame(2, box=1), frame(3), frame(4)],            # the spin: 9 ticks, 2 of them active, the first two
+                (21, 3): [frame(12)],                                      # the end of the move: 12 ticks
+                (22, 1): [frame(10)],                                      # no hitbox
+            },
+            frame_boxes=boxes([1]), hit_data=[HitData(damage=10)],
+        )
+
+    def lp(self, **kw):
+        return dict({"state": "21:2", "count": 2, "enter": 9, "then": "21:3", "source": self.SRC}, **kw)
+
+    def fill(self, loops, states=((21, 1), (21, 2), (21, 3)), atck_no=0):
+        row = gm.Row("SPEC", "Test", "214K")
+        gm.fill_timing(row, self.make_data(), [(g, a, False) for g, a in states], atck_no, False, {}, [], loops=loops)
+        return row
+
+    def test_without_loops_the_primary_state_alone_is_timed(self):
+        row = self.fill(None)
+        self.assertEqual((row.st, row.act, row.rec), ("3", "2", "6"))
+
+    def test_the_spin_is_played_count_times(self):
+        row = self.fill(self.lp())
+        # active ticks 3-4, then the passes start on tick 10 and 19; the last active tick is the 2nd of the last pass (tick 20)
+        self.assertEqual((row.st, row.act), ("3", "18(6)"))
+        self.assertEqual(row.rec, str(9 - 2 + 12))  # the rest of the last pass and the end state
+        four = self.fill(self.lp(count=4))
+        self.assertEqual((four.st, four.act, four.rec), ("3", "36(10)", "19"))
+
+    def test_a_loop_of_one_pass_and_no_then(self):
+        row = self.fill({k: v for k, v in self.lp(count=1).items() if k != "then"})
+        self.assertEqual((row.act, row.rec), ("9(4)", "7"))
+
+    def test_a_state_that_is_not_part_of_the_move_changes_nothing(self):
+        self.assertEqual(self.fill(self.lp(state="22:1")).values(), self.fill(None).values())
+        self.assertEqual(self.fill(self.lp(state="21:9")).values(), self.fill(None).values())
+
+    def test_a_then_that_is_not_part_of_the_move_adds_nothing(self):
+        # 22:1 is an animation of the character, but not one of the move's states: a wrong reference is ignored, like a wrong `state`
+        no_then = {k: v for k, v in self.lp().items() if k != "then"}
+        self.assertEqual(self.fill(self.lp(then="22:1")).values(), self.fill(no_then).values())
+        self.assertEqual(self.fill(self.lp(then="21:9")).values(), self.fill(no_then).values())
+        self.assertNotEqual(self.fill(self.lp()).values(), self.fill(no_then).values())  # the right one does count
+
+    def test_a_move_with_no_hitbox_ignores_loops(self):
+        row = self.fill(self.lp(), states=[(22, 1)], atck_no=None)
+        self.assertTrue(row.non_attack)
+        self.assertEqual(row.rec, "10")
+
+    def test_refill_replays_the_loops(self):
+        row = self.fill(self.lp())
+        row.recipe = {"kind": "spec", "air": False, "extra": [], "loops": self.lp()}
+        again = gm.refill(row, self.make_data(), {}, [])
+        self.assertEqual(again.values(), row.values())
+
+    def test_a_malformed_loop_names_the_file_and_the_move(self):
+        gm.validate_loops(self.lp(), "char_1e.json")
+        for name, bad in (
+            ("no state", {k: v for k, v in self.lp().items() if k != "state"}),
+            ("state without a colon", self.lp(state="21")),
+            ("count of zero", self.lp(count=0)),
+            ("count as text", self.lp(count="2")),
+            ("a negative enter", self.lp(enter=-1)),
+            ("then as a list", self.lp(then=["21:3"])),
+            ("an unknown field", self.lp(times=2)),
+            ("no source", {k: v for k, v in self.lp().items() if k != "source"}),
+            ("not an object", [2]),
+        ):
+            with self.subTest(name):
+                over = {"moves": {"sp_tatsumaki": {"measure": {"LK": {"loops": bad}}}}}
+                with self.assertRaises(ValueError) as cm:
+                    gm.validate_busy_timers(over, 0x1E)
+                self.assertIn("char_1e.json", str(cm.exception))
+                self.assertIn("sp_tatsumaki", str(cm.exception))
+
+    @need_disc
+    def test_akumas_tatsumaki_matches_the_measured_active_and_recovery(self):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        page = gm.build_page(REPO, 0x1E, DISC, bounce_rules=gm.c_data.parse_bounce_rules(REPO), ref_damage=fd.damage_durations(data0))
+        rows = {r.move_id: r for r in page.rows}
+        measured = {"sp_tatsumaki:LK": ("3", "18(6)", 20), "sp_tatsumaki:HK": ("3", "36(10)", 20)}  # st, act, rec of the in-game runs
+        for move_id, (st, act, rec) in measured.items():
+            with self.subTest(move_id=move_id):
+                row = rows[move_id]
+                self.assertEqual((row.st, row.act), (st, act))
+                self.assertLessEqual(abs(int(row.rec) - rec), 1)
+
+
+@need_disc
+class HitRowFromTablesOrAnimationTests(unittest.TestCase):
+    """These moves hit, but the code that gives them their hit row isn't a constant: Dan's Danku takes it from the animation's
+    mark (`s_pl23.c:1528-1534` `atck_no = cg_flag1`), Thanos's Titan Crush (`s_pl36.c:817`) and Mega Man's upper (`s_pl1c.c:2212`,
+    `:2325`) from a table indexed by the power level. The generator reads both, so it computes them as attacks without the
+    override's `attack` flag, which stays as the fallback (the pages here are built with the flag taken out)."""
+
+    @classmethod
+    def setUpClass(cls):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        ref_damage = fd.damage_durations(data0)
+        bounce = gm.c_data.parse_bounce_rules(REPO)
+        cls.rows = {}
+        cls.rows_with_flag = {}
+        for cid in (0x23, 0x36, 0x1C):
+            ov = mc.load_overrides(cid)
+            bare = json.loads(json.dumps(ov))
+            for mv in bare.get("moves", {}).values():
+                for m in (mv.get("measure") or {}).values():
+                    m.pop("attack", None)
+            page = gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref_damage, overrides=bare)
+            cls.rows[cid] = {r.move_id: r for r in page.rows}
+            page = gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref_damage)
+            cls.rows_with_flag[cid] = {r.move_id: r for r in page.rows}
 
     MOVES = (
         (0x23, "sp_danku:LK"), (0x23, "sp_danku:HK"), (0x23, "sp_jdanku:LK"), (0x23, "sp_jdanku:HK"),
         (0x36, "sp_titan:LP"), (0x36, "sp_titan:HP"), (0x1C, "sp_upper:LP"), (0x1C, "sp_upper:HP"),
     )
 
-    def test_they_are_measured_as_attacks(self):
+    def test_they_are_computed_as_attacks(self):
         for cid, move_id in self.MOVES:
             with self.subTest(move_id=move_id):
                 row = self.rows[cid][move_id]
                 self.assertFalse(row.non_attack)
+                self.assertEqual(row.src, "C")
+                self.assertIsNotNone(row.atck_no)
+                self.assertNotEqual(row.st, "-")
                 self.assertEqual(row.guard, "auto")
                 self.assertNotIn("non_attack", row.setup.split(","))
+
+    def test_the_hit_rows_are_the_tables_and_the_last_mark(self):
+        want = {
+            (0x36, "sp_titan:LP"): 48, (0x36, "sp_titan:HP"): 49,  # `titan_atck` { 48, 49, ..} by atck_level
+            (0x1C, "sp_upper:LP"): 52, (0x1C, "sp_upper:HP"): 56,
+            (0x23, "sp_danku:LK"): 57, (0x23, "sp_danku:HK"): 62,  # the last flag1 of the animation
+            (0x23, "sp_jdanku:LK"): 57, (0x23, "sp_jdanku:HK"): 86,
+        }
+        for (cid, move_id), atck in want.items():
+            with self.subTest(move_id=move_id):
+                self.assertEqual(self.rows[cid][move_id].atck_no, atck)
+
+    def test_the_flag_is_a_no_op_when_the_row_is_computed(self):
+        for cid, move_id in self.MOVES:
+            with self.subTest(move_id=move_id):
+                a, b = self.rows[cid][move_id], self.rows_with_flag[cid][move_id]
+                self.assertEqual((a.st, a.act, a.rec, a.hit, a.blk, a.atck_no), (b.st, b.act, b.rec, b.hit, b.blk, b.atck_no))
+
+    def test_the_catalog_flags_the_move_that_takes_its_row_from_the_mark(self):
+        danku = {m.key: m for m in mc.build_catalog(REPO, 0x23).moves}
+        self.assertTrue(danku["sp_danku"].hit_from_mark)
+        self.assertTrue(danku["sp_jdanku"].hit_from_mark)
+        self.assertFalse(danku["sp_zenten"].hit_from_mark)
+        titan = {m.key: m for m in mc.build_catalog(REPO, 0x36).moves}
+        self.assertFalse(titan["sp_titan"].hit_from_mark)
+        self.assertEqual(titan["sp_titan"].primary_hit("LP"), 48)
 
     def test_the_override_files_load_and_save_unchanged(self):
         for cid in (0x23, 0x36, 0x1C):
@@ -741,41 +1144,257 @@ class HitRowFromTablesOrAnimationTests(unittest.TestCase):
                 self.assertEqual(path.read_text(encoding="utf-8"), mc.dump_overrides(mc.load_overrides(cid)))
 
 
-@need_disc
-class HitRowFromTablesOrAnimationTests(unittest.TestCase):
-    """These moves hit, but the code that gives them their hit row can't be read as one number: Dan's Danku takes it from
-    the animation's mark (`s_pl23.c:1530,1533` `atck_no = cg_flag1 (+ 28)`), Thanos's Titan Crush (`s_pl36.c:817`) and Mega Man's upper
-    (`s_pl1c.c:2212`, `:2325`) from a table indexed by the power level. The override says "attack", so the page measures
-    them in game instead of listing them as the time P1 is busy."""
+class MarkHitRowTests(unittest.TestCase):
+    """`mark_hit_row`: the last non-zero `flag1` of a move's fighter states."""
 
-    @classmethod
-    def setUpClass(cls):
-        data0 = fd.load_char_binary(REPO, 0, DISC)
-        ref_damage = fd.damage_durations(data0)
-        bounce = gm.c_data.parse_bounce_rules(REPO)
-        cls.rows = {}
-        for cid in (0x23, 0x36, 0x1C):
-            page = gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref_damage)
-            cls.rows[cid] = {r.move_id: r for r in page.rows}
+    class _Data:
+        def __init__(self, frames):
+            self._frames = frames
 
-    MOVES = (
-        (0x23, "sp_danku:LK"), (0x23, "sp_danku:HK"), (0x23, "sp_jdanku:LK"), (0x23, "sp_jdanku:HK"),
-        (0x36, "sp_titan:LP"), (0x36, "sp_titan:HP"), (0x1C, "sp_upper:LP"), (0x1C, "sp_upper:HP"),
+        def frames(self, g, a):
+            return self._frames.get((g, a))
+
+    @staticmethod
+    def _frame(flag1):
+        return mock.Mock(flag1=flag1)
+
+    def test_the_last_mark_wins_and_effects_are_skipped(self):
+        data = self._Data({(21, 1): [self._frame(0), self._frame(60), self._frame(0), self._frame(61)],
+                           (21, 2): [self._frame(0), self._frame(62)], (22, 1): [self._frame(99)]})
+        self.assertEqual(gm.mark_hit_row(data, [(21, 1, False)]), 61)
+        self.assertEqual(gm.mark_hit_row(data, [(21, 1, False), (21, 2, False)]), 62)
+        self.assertEqual(gm.mark_hit_row(data, [(21, 1, False), (22, 1, True)]), 61)
+
+    def test_no_mark_means_no_row(self):
+        data = self._Data({(21, 1): [self._frame(0)]})
+        self.assertIsNone(gm.mark_hit_row(data, [(21, 1, False)]))
+        self.assertIsNone(gm.mark_hit_row(data, [(21, 9, False)]))  # an animation that is not there
+        self.assertIsNone(gm.mark_hit_row(data, []))
+
+    def test_a_move_with_a_constant_row_keeps_it(self):
+        m = mock.Mock(hit_from_mark=True)
+        m.primary_hit.return_value = 7
+        self.assertEqual(gm.move_hit_row(m, "LK", self._Data({}), []), 7)
+        m.primary_hit.return_value = None
+        data = self._Data({(1, 1): [self._frame(5)]})
+        self.assertEqual(gm.move_hit_row(m, "LK", data, [(1, 1, False)]), 5)
+        m.hit_from_mark = False
+        self.assertIsNone(gm.move_hit_row(m, "LK", data, [(1, 1, False)]))
+
+
+class GuardedTableReadTests(unittest.TestCase):
+    """A hit row read out of a table (`atck_no = slash_atck[atck_level]`) is read only where the code reaches it for the move:
+    under the `if( pl_sp_type == ... )` guards that hold for the move's `pl_sp_type`, with the `atck_level` its command check
+    enters with (`s_pl28.c:1335-1347` Gambit's Cajun Slash, `s_pl30.c:155-159` Omega Red's coil)."""
+
+    DEFS = {"SLASH": 3, "SLASH2": 8, "OTHER": 5}
+    TABLE = {"tbl": ["53", "54", "58"]}  # the tables hold C expressions, as `parse_int_tables` returns them
+
+    def hits(self, body, sp_type=3, level_map=None, tables=None, versions=((0, 0), (1, 0))):
+        fns = csrc.parse_functions(csrc.strip_comments("static void f( PLAYER_WORK *pl_w )\n{\n" + body + "\n}\n"))
+        walker = csrc.FunctionWalker(self.DEFS, list(versions), atck_tables=self.TABLE if tables is None else tables, sp_type=sp_type, level_map=level_map)
+        out = {}
+        for ev in walker.walk(fns["f"]):
+            if ev.kind == "atck":
+                out.setdefault(ev.ver, []).append(ev.value)
+        return out
+
+    GAMBIT = (
+        "if( pl_w->pl_sp_type == SLASH2 ){\n"
+        "\tpl_w->atck_no = tbl[2] ;\n"
+        "} else {\n"
+        "\tpl_w->atck_no = tbl[pl_w->atck_level] ;\n"
+        "}\n"
     )
 
-    def test_they_are_measured_as_attacks(self):
-        for cid, move_id in self.MOVES:
-            with self.subTest(move_id=move_id):
-                row = self.rows[cid][move_id]
-                self.assertFalse(row.non_attack)
-                self.assertEqual(row.guard, "auto")
-                self.assertNotIn("non_attack", row.setup.split(","))
+    def test_the_branch_of_the_moves_type_is_read(self):
+        # Cajun Slash and the Beta assist (type SLASH): row 53 for the light version, 54 for the heavy one; never the two-button 58
+        self.assertEqual(self.hits(self.GAMBIT, sp_type=3), {(0, 0): [53], (1, 0): [54]})
+        self.assertEqual(self.hits(self.GAMBIT, sp_type=8), {(0, 0): [58], (1, 0): [58]})
 
-    def test_the_override_files_load_and_save_unchanged(self):
-        for cid in (0x23, 0x36, 0x1C):
+    def test_a_guard_that_cannot_be_decided_reads_no_table(self):
+        self.assertEqual(self.hits(self.GAMBIT, sp_type=None), {})
+        self.assertEqual(self.hits(self.GAMBIT.replace("SLASH2", "NOT_DEFINED"), sp_type=3), {})
+
+    def test_else_if_chains_and_one_line_ifs(self):
+        chain = (
+            "if( pl_w->pl_sp_type == OTHER ){\n\tpl_w->atck_no = tbl[0] ;\n"
+            "} else if( pl_w->pl_sp_type == SLASH2 ){\n\tpl_w->atck_no = tbl[2] ;\n"
+            "} else {\n\tpl_w->atck_no = tbl[1] ;\n}\n"
+        )
+        self.assertEqual(self.hits(chain, sp_type=5), {(0, 0): [53], (1, 0): [53]})
+        self.assertEqual(self.hits(chain, sp_type=8), {(0, 0): [58], (1, 0): [58]})
+        self.assertEqual(self.hits(chain, sp_type=3), {(0, 0): [54], (1, 0): [54]})
+        inline = "if( pl_w->pl_sp_type == SLASH2 ) pl_w->atck_no = tbl[2] ; else pl_w->atck_no = tbl[0] ;\n"
+        self.assertEqual(self.hits(inline, sp_type=8), {(0, 0): [58], (1, 0): [58]})
+        self.assertEqual(self.hits(inline, sp_type=3), {(0, 0): [53], (1, 0): [53]})
+
+    def test_a_statement_after_a_closed_block_is_not_under_its_guard(self):
+        body = "if( pl_w->pl_sp_type == SLASH2 ){\n\tpl_w->hit_stop = 1 ;\n}\npl_w->atck_no = tbl[1] ;\n"
+        self.assertEqual(self.hits(body, sp_type=3), {(0, 0): [54], (1, 0): [54]})
+
+    def test_a_guard_that_is_not_about_the_type_is_left_to_the_walk(self):
+        # `team_type` is unknown here and the walk reads both branches, as it always did
+        body = "if( pl_w->team_type == 3 ){\n\tpl_w->atck_no = tbl[2] ;\n} else {\n\tpl_w->atck_no = tbl[0] ;\n}\n"
+        self.assertEqual(self.hits(body, sp_type=None), {(0, 0): [58, 53], (1, 0): [58, 53]})
+
+    def test_the_command_checks_level_indexes_the_table(self):
+        body = "pl_w->atck_no = tbl[pl_w->atck_level] ;\n"
+        self.assertEqual(self.hits(body), {(0, 0): [53], (1, 0): [54]})
+        # coil_ck: a light punch enters with 2, a heavy one with 1
+        self.assertEqual(self.hits(body, level_map={(0, 0): 2, (1, 0): 1}), {(0, 0): [58], (1, 0): [54]})
+
+    def test_enclosing_guards(self):
+        fns = csrc.parse_functions(csrc.strip_comments(
+            "static void f( PLAYER_WORK *pl_w )\n{\n"
+            "if( a == 1 ){\n"     # line 4
+            "\tx = 1 ;\n"         # 5
+            "} else if( b ){\n"   # 6
+            "\tx = 2 ;\n"         # 7
+            "} else {\n"          # 8
+            "\tx = 3 ;\n"         # 9
+            "}\n"                 # 10
+            "x = 4 ;\n"           # 11
+            "}\n"
+        ))
+        fn = fns["f"]
+        self.assertEqual([csrc.enclosing_guards(fn, n) for n in (5, 7, 9, 11)], [
+            [("a == 1", True)],
+            [("a == 1", False), ("b", True)],
+            [("a == 1", False), ("b", False)],
+            [],
+        ])
+
+
+class CommandCheckLevelTests(unittest.TestCase):
+    """`_ck_level_map`: the `atck_level` a command check enters its move with (Omega Red's `coil_ck`, `jcoil_ck`)."""
+
+    DEFS = types.SimpleNamespace(values={})
+
+    def level_map(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "s_pl99.c"
+            path.write_text(text, encoding="utf-8")
+            src = mc._load_src(path)
+            return mc._ck_level_map(src, self.DEFS, "x_ck")
+
+    def test_omega_reds_coil_checks_turn_the_button_into_the_tables_index(self):
+        data = {}
+        for cid in (0x30,):
+            src = mc._load_src(REPO / "src" / f"s_pl{cid:02x}.c")
+            defs = mc._parse_defs(REPO, cid)
+            for name in ("coil_ck", "coil2_ck", "jcoil_ck", "jcoil2_ck"):
+                data[name] = mc._ck_level_map(src, defs, name)
+        self.assertEqual({k: v for k, v in data["coil_ck"].items() if k[1] == 0}, {(0, 0): 2, (1, 0): 1})  # s_pl30.c:155-157
+        self.assertEqual({k: v for k, v in data["jcoil_ck"].items() if k[1] == 0}, {(0, 0): 2, (1, 0): 3})  # s_pl30.c:196-198
+        self.assertEqual({k: v for k, v in data["coil2_ck"].items() if k[1] == 0}, {(0, 0): 0, (1, 0): 0})  # s_pl30.c:176
+
+    def test_a_check_that_never_sets_the_level_is_the_identity(self):
+        self.assertEqual(self.level_map("static int x_ck( PLAYER_WORK *pl_w )\n{\n\tpl_w->pl_sp_type = 3 ;\n\treturn 1 ;\n}\n"), {})
+
+    def test_a_level_that_cannot_be_read_gives_none(self):
+        unknown = "static int x_ck( PLAYER_WORK *pl_w )\n{\n\tpl_w->atck_level = pl_w->something ;\n\treturn 1 ;\n}\n"
+        self.assertIsNone(self.level_map(unknown))
+        two = "static int x_ck( PLAYER_WORK *pl_w )\n{\n\tif( pl_w->flag ) pl_w->atck_level = 1 ;\n\telse pl_w->atck_level = 3 ;\n\treturn 1 ;\n}\n"
+        self.assertIsNone(self.level_map(two))
+        helper = "static void h( PLAYER_WORK *pl_w )\n{\n\tpl_w->atck_level = 2 ;\n}\nstatic int x_ck( PLAYER_WORK *pl_w )\n{\n\th( pl_w ) ;\n\treturn 1 ;\n}\n"
+        self.assertIsNone(self.level_map(helper))
+
+    def test_a_ternary_and_a_local_both_read(self):
+        text = "static int x_ck( PLAYER_WORK *pl_w )\n{\n\tpl_w->atck_level = pl_w->atck_level ? 3 : 2 ;\n\treturn 1 ;\n}\n"
+        self.assertEqual(self.level_map(text)[(1, 0)], 3)
+        self.assertEqual(self.level_map(text)[(0, 0)], 2)
+
+
+class CatalogHitRowsTests(unittest.TestCase):
+    """The hit rows the catalog reads from tables, checked against the code: Gambit's Cajun Slash, Omega Red's coils."""
+
+    def test_cajun_slash_and_its_assist_use_the_one_button_rows(self):
+        # s_pl28.c:1323 slash_atck { 53, 54, 58 }: 58 is the two-button form (`pl_sp_type == pl28_sp_slash2`, :1335)
+        slash = {m.key: m for m in mc.build_catalog(REPO, 0x28).moves}["sp_slash"]
+        self.assertEqual((slash.primary_hit("LP"), slash.primary_hit("HP")), (53, 54))
+        self.assertNotIn(58, [h.atck_no for h in slash.hits])
+
+    def test_the_coils_use_the_level_their_command_check_sets(self):
+        moves = {m.key: m for m in mc.build_catalog(REPO, 0x30).moves}
+        # coil_atck_tbl { 0x33, 0x34, 0x35 }: a light punch enters with 2, a heavy one with 1 (s_pl30.c:155-159)
+        self.assertEqual((moves["sp_coil"].primary_hit("LP"), moves["sp_coil"].primary_hit("HP")), (0x35, 0x34))
+        # jcoil_atck_tbl { 0x33 .. 0x37 }: LK 2, HK 3 (s_pl30.c:196-198)
+        self.assertEqual((moves["sp_jcoil"].primary_hit("LK"), moves["sp_jcoil"].primary_hit("HK")), (0x35, 0x36))
+
+    def test_a_command_check_that_cannot_be_read_leaves_the_table_unread(self):
+        with mock.patch.object(mc, "_ck_level_map", return_value=None):
+            moves = {m.key: m for m in mc.build_catalog(REPO, 0x30).moves}
+        self.assertIsNone(moves["sp_coil"].primary_hit("LP"))
+        self.assertIsNone(moves["sp_jcoil"].primary_hit("LK"))
+
+    @need_disc
+    def test_the_beta_assist_reads_the_light_slash(self):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        page = gm.build_page(REPO, 0x28, DISC, bounce_rules=gm.c_data.parse_bounce_rules(REPO), ref_damage=fd.damage_durations(data0))
+        beta = next(a for a in page.assists if "Cajun Slash" in a.name)
+        self.assertIn("Dmg:18", beta.props)  # the light slash's row 53, not the two-button form's 58 (Dmg 4)
+
+    def test_an_assist_that_sets_the_level_itself_picks_the_version_that_runs_with_it(self):
+        # `pl30_sp_assist` enters sp_coil with atck_level 2 (s_pl30.c:2455), which is what a light punch enters with
+        coil = {m.key: m for m in mc.build_catalog(REPO, 0x30).moves}["sp_coil"]
+        self.assertEqual(gm._assist_version(coil, 2), "LP")
+        self.assertEqual(gm._assist_version(coil, 1), "HP")
+        slash = {m.key: m for m in mc.build_catalog(REPO, 0x28).moves}["sp_slash"]  # no remap: the old rule
+        self.assertEqual((gm._assist_version(slash, 0), gm._assist_version(slash, 1)), ("LP", "HP"))
+
+
+class CommandGrabFreezeTests(unittest.TestCase):
+    """A command grab (`pl_catch_ck`, `Char_Catch` states) is timed by its dash and catch animations: no super freeze is added."""
+
+    def test_the_catalog_does_not_mark_the_grabs(self):
+        for cid, key in ((0x22, "sp_shungoku"), (0x0A, "sp_shungoku"), (0x1E, "sp_shungoku"), (0x25, "sp_strike")):
+            with self.subTest(cid=cid, key=key):
+                moves = {m.key: m for m in mc.build_catalog(REPO, cid).moves}
+                self.assertFalse(moves[key].super_freeze)
+        # a hyper that only flashes still carries it
+        self.assertTrue({m.key: m for m in mc.build_catalog(REPO, 0x22).moves}["sp_dark"].super_freeze)
+
+    @need_disc
+    def test_sakuras_and_rogues_grabs_keep_the_sum_of_their_animations(self):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        ref_damage, bounce = fd.damage_durations(data0), gm.c_data.parse_bounce_rules(REPO)
+        for cid, rec in ((0x22, "104"), (0x0A, "79")):  # 22:18 + 15:6 + 15:7, and 22:5 + 15:9 + 15:10 (Rogue copies Akuma's)
             with self.subTest(cid=cid):
-                path = mc.override_path(cid)
-                self.assertEqual(path.read_text(encoding="utf-8"), mc.dump_overrides(mc.load_overrides(cid)))
+                page = gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref_damage)
+                row = next(r for r in page.rows if r.move_id == "sp_shungoku:*")
+                self.assertEqual(row.recipe["freeze"], 0)
+                self.assertEqual(row.computed["rec"], rec)
+
+
+class ForcedMultiStateRowTests(unittest.TestCase):
+    """`force_non_attack` on a row that took the attack path with several states: its recovery is not the busy time."""
+
+    def data(self):
+        return fd.PlDatCharData(
+            char_id=0, source="binary", spr_prm=[], char_tbl=[], group_tables={},
+            anims={(21, 1): [frame(2), frame(2, box=1), frame(3)], (21, 2): [frame(9)]},
+            frame_boxes=boxes([1]), hit_data=[HitData(damage=10)],
+        )
+
+    def forced(self, states, **kw):
+        row = gm.Row("SPEC", "Test", "214K")
+        data = self.data()
+        gm.fill_timing(row, data, [(g, a, False) for g, a in states], 0, False, {}, [], **kw)
+        was_attack = not row.non_attack
+        gm.force_non_attack(row, data, kw.get("busy_timer"), kw.get("freeze", 0))
+        return row, was_attack
+
+    def test_several_states_on_the_attack_path_list_nothing(self):
+        for kw in ({}, {"freeze": 45}, {"busy_timer": {"ticks": 10, "source": "x"}}):
+            with self.subTest(**kw):
+                row, was_attack = self.forced([(21, 1), (21, 2)], **kw)
+                self.assertTrue(was_attack)
+                self.assertEqual((row.rec, row.src, row.non_attack), ("-", "C", True))
+
+    def test_one_animation_lists_its_length(self):
+        row, _ = self.forced([(21, 2)], freeze=45)
+        self.assertEqual(row.rec, str(9 + 45))
 
 
 class InputNotationTests(unittest.TestCase):
@@ -1495,8 +2114,10 @@ class FullPageBatchETests(unittest.TestCase):
             (0x2A, "sp_lstorm:*"),
             (0x2A, "sp_hail:*"),
             (0x2A, "cmd_hp_lk"),
-            (0x30, "sp_coil:*"),
-            (0x30, "sp_jcoil:*"),
+            (0x30, "sp_coil:LP"),
+            (0x30, "sp_coil:HP"),
+            (0x30, "sp_jcoil:LK"),
+            (0x30, "sp_jcoil:HK"),
             (0x30, "sp_strike:*"),
             (0x30, "sp_destroyer:*"),
             (0x31, "sp_tobashi:*"),

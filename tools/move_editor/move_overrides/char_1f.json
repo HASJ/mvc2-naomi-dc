@@ -21,7 +21,29 @@
       }
     },
     "sp_tellme": {
-      "name": "Tell Me Why"
+      "name": "Tell Me Why",
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 21,
+            "state": "21:11",
+            "from": 0,
+            "source": "s_pl1f.c:2328,2350"
+          }
+        }
+      }
+    },
+    "sp_hunting": {
+      "measure": {
+        "*": {
+          "busy_timer": {
+            "ticks": 129,
+            "state": "22:8",
+            "from": 0,
+            "source": "s_pl1f.c:1490,1521,1535"
+          }
+        }
+      }
     }
   }
 }
