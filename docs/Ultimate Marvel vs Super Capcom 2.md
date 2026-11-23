@@ -130,7 +130,8 @@ Items that belong to no version yet are under Unscheduled.
 - [/] Super Hop
   - Find a way to make the move editor be capable of editing an individual character's Super Hop's properties, such as...
     - Minimum height for Super Hop
-    - Air maneuverability/steering
+    - Air maneuverability/steering: a hop keeps the super jump's own per-character steering (decided 2026-11-23), so
+      it is edited through the super jump's fields, with no table for hops
     - Rate of rise momentum's stoppage
 
 # v0.6: Training mode modernization and movelists
