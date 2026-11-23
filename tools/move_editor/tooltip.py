@@ -14,6 +14,32 @@ def set_tip_colors(bg: str, fg: str) -> None:
     TIP_COLORS["bg"], TIP_COLORS["fg"] = bg, fg
 
 
+def show_tip_window(master: tk.Widget, text: str, x: int, y: int, wrap_px: int = 340) -> tk.Toplevel:
+    """The one tooltip look: a borderless, topmost window at screen place (x, y) with `text` in the theme's tip colours."""
+    win = tk.Toplevel(master)
+    win.wm_overrideredirect(True)
+    win.wm_geometry(f"+{x}+{y}")
+    try:
+        win.attributes("-topmost", True)
+    except Exception:
+        pass
+    lbl = tk.Label(
+        win,
+        text=text,
+        justify="left",
+        wraplength=wrap_px,
+        background=TIP_COLORS["bg"],
+        foreground=TIP_COLORS["fg"],
+        relief="solid",
+        borderwidth=1,
+        padx=6,
+        pady=4,
+        font=("Segoe UI", 9),
+    )
+    lbl.pack()
+    return win
+
+
 class ToolTip:
     """Shows a delayed, readable tooltip popup when hovering over a widget."""
 
@@ -54,28 +80,7 @@ class ToolTip:
             y = self.widget.winfo_rooty() + self.widget.winfo_height() + 4
         except Exception:
             return
-        win = tk.Toplevel(self.widget)
-        win.wm_overrideredirect(True)
-        win.wm_geometry(f"+{x}+{y}")
-        try:
-            win.attributes("-topmost", True)
-        except Exception:
-            pass
-        lbl = tk.Label(
-            win,
-            text=self.text,
-            justify="left",
-            wraplength=self.wrap_px,
-            background=TIP_COLORS["bg"],
-            foreground=TIP_COLORS["fg"],
-            relief="solid",
-            borderwidth=1,
-            padx=6,
-            pady=4,
-            font=("Segoe UI", 9),
-        )
-        lbl.pack()
-        self._win = win
+        self._win = show_tip_window(self.widget, self.text, x, y, self.wrap_px)
 
     def _hide(self, _evt=None) -> None:
         self._cancel()
@@ -85,6 +90,55 @@ class ToolTip:
             except Exception:
                 pass
             self._win = None
+
+
+class PointerTip:
+    """A tooltip for one widget whose text depends on where the pointer is (the rows of a tree). `point` names the
+    spot under the pointer (`key`) and its text; the tip shows after the delay, below the pointer, and goes when the
+    key changes, the text is empty, or `hide` runs. `text` is what the tip shows or is about to show ("" when none)."""
+
+    def __init__(self, widget: tk.Widget, delay_ms: int = 400, wrap_px: int = 340) -> None:
+        self.widget = widget
+        self.delay_ms = delay_ms
+        self.wrap_px = wrap_px
+        self.text = ""
+        self._key: object = None
+        self._at = (0, 0)
+        self._after_id: Optional[str] = None
+        self.window: Optional[tk.Toplevel] = None
+
+    def point(self, key: object, text: str, x_root: int, y_root: int) -> None:
+        if not text:
+            self.hide()
+            return
+        if key == self._key and text == self.text:
+            return  # still on the same spot: keep the tip (or the wait for it)
+        self.hide()
+        wide = getattr(self.widget, "_mv_tooltip", None)  # the widget-wide tip would cover this one
+        if wide is not None:
+            wide._hide()
+        self._key, self.text, self._at = key, text, (x_root + 14, y_root + 18)
+        self._after_id = self.widget.after(self.delay_ms, self._show)
+
+    def _show(self) -> None:
+        self._after_id = None
+        if self.window is None and self.text:
+            self.window = show_tip_window(self.widget, self.text, self._at[0], self._at[1], self.wrap_px)
+
+    def hide(self) -> None:
+        if self._after_id is not None:
+            try:
+                self.widget.after_cancel(self._after_id)
+            except Exception:
+                pass
+            self._after_id = None
+        if self.window is not None:
+            try:
+                self.window.destroy()
+            except Exception:
+                pass
+            self.window = None
+        self._key, self.text = None, ""
 
 
 def attach_tooltip(widget: tk.Widget, text: str) -> ToolTip:

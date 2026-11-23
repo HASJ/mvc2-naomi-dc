@@ -10,6 +10,7 @@ from tkinter import ttk
 from typing import Callable, Dict, List, Optional, Tuple
 
 from .state_groups import Entry, Folder, Item, MoveTree
+from .tooltip import PointerTip
 
 SHARED_MARK = "⇄"  # ⇄ in front of an item another entry lists as well
 PickFn = Callable[[Entry, Optional[Item]], None]
@@ -98,18 +99,37 @@ class MoveTreeView(ttk.Frame):
         self.view.column("#0", width=240, minwidth=140, stretch=True)
         self.view.column("raw", width=170, minwidth=60, stretch=False)
         ys = ttk.Scrollbar(body, orient="vertical", command=self.view.yview)
-        self.view.configure(yscrollcommand=ys.set)
+        self.view.configure(yscrollcommand=self._on_scroll)
+        self._ys = ys
         self.view.pack(side="left", fill="both", expand=True)
         ys.pack(side="right", fill="y")
         self.view.tag_configure("folder", font=("Segoe UI", 9, "bold"))
         self.apply_theme(None)
         self.view.bind("<<TreeviewSelect>>", self._on_select)
+        # The raw column cuts a long note off, so hovering a row with a note shows the whole note (the tip's look is tooltip.py's).
+        self.row_tip = PointerTip(self.view)
+        self.view.bind("<Motion>", self._on_motion, add="+")
+        self.view.bind("<Leave>", lambda _e: self.row_tip.hide(), add="+")
+        self.view.bind("<MouseWheel>", lambda _e: self.row_tip.hide(), add="+")
         self.status = ttk.Label(self, text="", style="Muted.TLabel")
         self.status.pack(fill="x", pady=(3, 0))
 
     def apply_theme(self, theme) -> None:
         """Colour the shared-item rows with the theme's muted role (the default grey before a theme exists)."""
         self.view.tag_configure("shared", foreground=theme.c["muted"] if theme is not None else "#7a8699")
+
+    # -- the note tip --------------------------------------------------
+    def _on_motion(self, event: tk.Event) -> None:
+        """Show the note of the row under the pointer (none for a folder, an entry, a row without a note, or the headings)."""
+        iid = self.view.identify_row(event.y)  # "" over the headings and below the last row
+        row = self._rows.get(iid)
+        item = row[2] if row is not None else None
+        self.row_tip.point(iid, item.note if item is not None else "", event.x_root, event.y_root)
+
+    def _on_scroll(self, first: str, last: str) -> None:
+        """The tree scrolled (wheel, scrollbar, keys): the row under a tip is no longer under the pointer."""
+        self._ys.set(first, last)
+        self.row_tip.hide()
 
     # -- content -------------------------------------------------------
     def set_tree(self, tree: MoveTree) -> None:
@@ -128,6 +148,7 @@ class MoveTreeView(ttk.Frame):
         """Fill the tree from `self.tree` and the search text. The selection is not kept (it is re-set by the editor)."""
         self._after = None
         self._last = None
+        self.row_tip.hide()
         self.view.delete(*self.view.get_children(""))
         self._rows.clear()
         if self.tree is None:
