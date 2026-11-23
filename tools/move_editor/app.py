@@ -110,7 +110,7 @@ from .editor_data import (
 )
 from .frame_data import _body_free, compute_sequence_timing, invuln_label, invuln_spans
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
-from .state_groups import ActionRow, group_actions, ternary_links
+from .state_groups import ActionRow, build_move_tree, editor_key, group_actions, ternary_links
 from .src_patch import SrcPatchError
 from .src_stage import SrcOp, SrcStage
 from . import editor_data as _ed
@@ -119,6 +119,10 @@ from . import move_catalog as _mc
 from . import override_edit as _oe
 from .pl_dat import PlDatArchive, form_labels, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
 from .tooltip import FIELD_TOOLTIPS, apply_tooltips, attach_tooltip
+from . import keymap
+from . import tooltip as _tip
+from .move_tree_view import MoveTreeView
+from .theme import Theme
 
 import gen_movelists as gm  # noqa: E402  (tools/ is on sys.path once editor_data is imported)
 
@@ -178,6 +182,53 @@ LIVE_DEBOUNCE_MS = 150  # an edit recomputes the readout this long after the las
 LIVE_DIFF_BG = "#ffb3b3"  # a column where [C] differs from [M]
 
 
+def _parse_int(text: str) -> Optional[int]:
+    """A whole number as typed: decimal ("007" is 7) or with a 0x / 0b prefix; None when it is not one."""
+    s = text.strip()
+    for base in (10, 0):
+        try:
+            return int(s, base)
+        except ValueError:
+            continue
+    return None
+
+
+class _ChoiceModel:
+    """The list behind a choice the move tree replaced (Category, Action / State, Move): the part of the ttk.Combobox
+    interface the editor's handlers use, with no widget. `current(i)` also sets the linked variable, as a combobox does."""
+
+    def __init__(self, var: Optional[tk.StringVar] = None, values: Optional[List[str]] = None) -> None:
+        self.var = var
+        self._values: List[str] = list(values or [])
+        self._idx = -1
+
+    def configure(self, cnf: Optional[dict] = None, **kw) -> None:
+        opts = dict(cnf or {}, **kw)
+        if "values" in opts:
+            self._values = list(opts["values"])
+            self._idx = -1
+
+    config = configure
+
+    def cget(self, key: str):
+        if key == "values":
+            return tuple(self._values)
+        raise KeyError(key)
+
+    def current(self, index: Optional[int] = None) -> int:
+        if index is None:
+            if 0 <= self._idx < len(self._values) and (self.var is None or self.var.get() == self._values[self._idx]):
+                return self._idx
+            if self.var is not None and self.var.get() in self._values:
+                return self._values.index(self.var.get())
+            return -1
+        if 0 <= index < len(self._values):
+            self._idx = index
+            if self.var is not None:
+                self.var.set(self._values[index])
+        return self._idx
+
+
 class ScrollableFrame(ttk.Frame):
     """Reusable vertical scrollable container for property panels."""
 
@@ -202,6 +253,9 @@ class ScrollableFrame(ttk.Frame):
         # Mouse wheel scrolling when pointer is over the panel
         self.inner.bind("<Enter>", lambda _e: self._bind_wheel(True))
         self.inner.bind("<Leave>", lambda _e: self._bind_wheel(False))
+
+    def recolor(self, bg: str) -> None:
+        self.canvas.configure(background=bg)
 
     def _bind_wheel(self, bind: bool) -> None:
         if bind:
@@ -335,10 +389,29 @@ class MoveEditorApp:
         self._drag_pan_origin: Tuple[float, float] = (0.0, 0.0)
         self._drag_cloned_done: bool = False
 
+        # Theme first: the widgets read its colours as they are made
+        self.theme = Theme(root)
+        self._scrollers: List[ScrollableFrame] = []
+        self._menu_items: Dict[str, Tuple[tk.Menu, int]] = {}
+        self._key_handlers: Dict[str, Callable[[], None]] = {}
+        self._em_by_key: Dict[str, EditorMove] = {}
+        self._cat_by_key: Dict[str, MoveEntry] = {}
+        self._tree_prefer: Optional[str] = None
+        self._live_default_bg: str = self.theme.c["field_bg"]
+
         # Tk variables (initialized before building UI)
         self._init_vars()
+        # The Category / Action / Move boxes became the move tree; these keep their lists for the handlers
+        cat_vals = ["All Categories"] + [f"{g:02d}: {sym} ({desc})" for g, sym, desc in ANIM_GROUPS]
+        self.cb_cat = _ChoiceModel(self.var_category, cat_vals)
+        self.cb_cat.current(0)
+        self.cb_action = _ChoiceModel(self.var_action)
+        self.cb_move = _ChoiceModel(self.var_move)
         self._build_ui()
         self._bind_shortcuts()
+        self.theme.listen(self._on_theme)
+        self._on_theme(self.theme)
+        self.root.bind("<FocusIn>", self._on_root_focus_in, add="+")
         self.load_char(0x00)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -489,19 +562,43 @@ class MoveEditorApp:
         self.var_hd_unk1a1 = tk.IntVar(value=0)
 
         self.var_status = tk.StringVar(value="Ready.")
+        self.var_theme = tk.StringVar(value=self.theme.mode)
         self._suppress_callbacks = False
 
     # ------------------------------------------------------------------
     # UI Construction
     # ------------------------------------------------------------------
 
+    # ------------------------------------------------------------------
+    # Keyboard (every key is in keymap.KEYS; the handlers are named here)
+    # ------------------------------------------------------------------
+
+    def _key_actions(self) -> Dict[str, Callable[[], None]]:
+        return {
+            "undo": self.undo,
+            "redo": self.redo,
+            "redo_alt": self.redo,
+            "save": self.save_all,
+            "test_game": self.test_in_game,
+            "pane_next": lambda: self._cycle_pane(1),
+            "pane_prev": lambda: self._cycle_pane(-1),
+            "play": self.toggle_play,
+            "frame_back": self.prev_frame,
+            "frame_fwd": self.next_frame,
+            "frame_first": self.first_frame,
+            "frame_last": self.last_frame,
+            "state_prev": lambda: self._step_state(-1),
+            "state_next": lambda: self._step_state(1),
+        }
+
     def _bind_shortcuts(self) -> None:
-        self.root.bind_all("<Control-z>", lambda _e: self.undo())
-        self.root.bind_all("<Control-Z>", lambda _e: self.undo())
-        self.root.bind_all("<Control-Shift-Z>", lambda _e: self.redo())
-        self.root.bind_all("<Control-Shift-z>", lambda _e: self.redo())
-        self.root.bind_all("<Control-y>", lambda _e: self.redo())
-        self.root.bind_all("<Control-Y>", lambda _e: self.redo())
+        actions = self._key_actions()
+        self._key_handlers = actions
+        for key in keymap.KEYS:
+            if key.id not in actions:
+                continue  # a Part 2 key: listed in keymap.KEYS, its handler is still to come
+            for seq in key.seqs:
+                self.root.bind_all(seq, lambda e, k=key: self._on_key_event(e, k))
 
         def _step_combobox(event, delta: int):
             w = event.widget
@@ -529,15 +626,331 @@ class MoveEditorApp:
         self.root.bind_class("TCombobox", "<Up>", lambda e: _step_combobox(e, -1))
         self.root.bind_class("TCombobox", "<Down>", lambda e: _step_combobox(e, 1))
 
+    @staticmethod
+    def _widget_class(widget) -> Optional[str]:
+        try:
+            return widget.winfo_class()
+        except (tk.TclError, AttributeError):
+            return None
+
+    def _on_key_event(self, event, key: "keymap.Key") -> Optional[str]:
+        """Run the command of a key when its scope allows it where the focus is. "break" when it ran, so the widget
+        under the focus does not also act on the key (a text box and a number field keep their own keys)."""
+        if not keymap.applies(key, self._widget_class(getattr(event, "widget", None))):
+            return None
+        fn = self._key_handlers.get(key.id)
+        if fn is None:
+            return None
+        fn()
+        return "break"
+
+    def press_key(self, keysym: str, widget=None) -> bool:
+        """What pressing `keysym` does with the focus in `widget` (the canvas by default): the same path as a real key
+        press, for tests and scripts. True when a command ran."""
+        w = widget if widget is not None else self.canvas
+        ev = type("KeyEvent", (), {"widget": w, "keysym": keysym})()
+        for key in keymap.KEYS:
+            if key.id in self._key_handlers and any(f"<{keysym}>" == s or s == keysym for s in key.seqs):
+                return self._on_key_event(ev, key) == "break"
+        return False
+
+    def _panes(self) -> List[Tuple[str, tk.Misc, tk.Misc]]:
+        """The four panes F6 cycles: (name, container, the widget that takes the focus)."""
+        return [
+            ("tree", self._pane_tree, self.move_tree.view),
+            ("canvas", self._pane_centre, self.canvas),
+            ("inspector", self._pane_inspector, self.insp),
+            ("timeline", self._pane_dock, self.timeline),
+        ]
+
+    def _current_pane(self) -> int:
+        try:
+            w = self.root.focus_get()
+        except (KeyError, tk.TclError):
+            w = None
+        panes = self._panes()
+        while w is not None:
+            for i, (_n, box, _t) in enumerate(panes):
+                if w is box:
+                    return i
+            w = getattr(w, "master", None)
+        return -1
+
+    def _cycle_pane(self, delta: int) -> None:
+        if str(self.workspaces.select()) != str(self.ws_move):
+            self.workspaces.select(self.ws_move)
+            self._panes()[0][2].focus_set()
+            return
+        panes = self._panes()
+        cur = self._current_pane()
+        nxt = 0 if cur < 0 else (cur + delta) % len(panes)
+        panes[nxt][2].focus_set()
+        self.set_status(f"Focus: {panes[nxt][0]} pane.")
+
+    def _step_state(self, delta: int) -> None:
+        """[ and ]: the previous / next state of the selected move (of the Action / State list when no move is selected)."""
+        if not self.char_data or self.current_action is None:
+            return
+        cur = (self.current_action.group, self.current_action.anim_idx)
+        refs: List[Tuple[int, int]] = []
+        if self.current_move is not None:
+            states = self.current_move.states_for(self.current_version_key) or self.current_move.states
+            refs = [s.ref for s in states]
+        elif self.current_editor_move is not None:
+            refs = [(g, a) for g, a, _eff in self.current_editor_move.states]
+        if cur not in refs:
+            refs = [(a.group, a.anim_idx) for a in self.filtered_actions]
+        if cur not in refs:
+            return
+        nxt = refs[max(0, min(len(refs) - 1, refs.index(cur) + delta))]
+        if nxt != cur:
+            self._jump_to_state(nxt[0], nxt[1], sync_hit=self.var_sync_action_hit.get())
+
+    def _wire_field(self, w, var: tk.Variable, apply: Callable[[], None], lo: Optional[int] = None,
+                    hi: Optional[int] = None, name: str = "") -> None:
+        """One behaviour for every number or text field: it applies on Enter and when it loses the focus, Escape puts
+        the text back, Shift+Up / Shift+Down step a number by 10, and a value that cannot be used turns the field red
+        with the reason in the status bar (nothing is applied until it is usable)."""
+        numeric = lo is not None and hi is not None
+        label = name or "Value"
+        state: Dict[str, Optional[str]] = {"orig": None}
+
+        def check(text: str) -> Optional[str]:
+            if not numeric:
+                return None
+            v = _parse_int(text)
+            if v is None:
+                return f"{label}: '{text.strip()}' is not a whole number (use {lo} to {hi})."
+            if not lo <= v <= hi:  # type: ignore[operator]
+                return f"{label}: {v} is outside {lo} to {hi}."
+            return None
+
+        def set_invalid(bad: bool) -> None:
+            try:
+                w.state(["invalid"] if bad else ["!invalid"])
+            except (tk.TclError, AttributeError):
+                pass
+
+        def commit(trigger: str) -> None:
+            text = w.get()
+            if trigger == "focusout" and state["orig"] is not None and text == state["orig"]:
+                return  # nothing was typed
+            reason = check(text)
+            if reason:
+                set_invalid(True)
+                self.set_status(reason)
+                return
+            set_invalid(False)
+            state["orig"] = text
+            apply()
+
+        def on_focus_in(_e) -> None:
+            state["orig"] = w.get()
+
+        def on_escape(_e) -> Optional[str]:
+            if state["orig"] is None:
+                return None
+            var.set(state["orig"])
+            set_invalid(False)
+            return "break"
+
+        def step(_e, delta: int) -> str:
+            cur = _parse_int(w.get())
+            if cur is None:
+                cur = int(lo)  # type: ignore[arg-type]
+            var.set(max(lo, min(hi, cur + delta)))  # type: ignore[type-var,arg-type]
+            commit("enter")
+            return "break"
+
+        def on_write(*_a) -> None:
+            try:
+                if check(w.get()) is None:
+                    set_invalid(False)
+            except tk.TclError:
+                pass
+
+        w.bind("<FocusIn>", on_focus_in, add="+")
+        w.bind("<Return>", lambda _e: commit("enter"), add="+")
+        w.bind("<KP_Enter>", lambda _e: commit("enter"), add="+")
+        w.bind("<FocusOut>", lambda _e: commit("focusout"), add="+")
+        w.bind("<Escape>", on_escape, add="+")
+        if numeric:
+            w.bind("<Shift-Up>", lambda e: step(e, 10), add="+")
+            w.bind("<Shift-Down>", lambda e: step(e, -10), add="+")
+            var.trace_add("write", on_write)
+        if isinstance(w, ttk.Spinbox):  # an arrow click applies the same way, and counts as the text being applied
+            w.configure(command=lambda: commit("spin"))
+        w._mv_commit = commit  # type: ignore[attr-defined]  # tests and scripts apply a field like Enter would
+
+    # ------------------------------------------------------------------
+    # Theme
+    # ------------------------------------------------------------------
+
+    def _on_theme(self, th: Theme) -> None:
+        """Re-colour what the ttk styles do not reach: the canvases, the plain Tk widgets, the tooltips, the tree."""
+        c = th.c
+        _tip.set_tip_colors(c["tip_bg"], c["tip_fg"])
+        self._live_default_bg = c["field_bg"]
+        if not hasattr(self, "canvas"):
+            return
+        self.canvas.configure(bg=c["canvas_bg"], highlightbackground=c["canvas_bg"], highlightcolor=c["focus"])
+        self.timeline.configure(bg=c["tl_bg"], highlightbackground=c["tl_edge"], highlightcolor=c["focus"])
+        for sf in self._scrollers:
+            sf.recolor(c["bg"])
+        th.recolor(self.root)
+        self.move_tree.apply_theme(th)
+        self.var_theme.set(th.mode)
+        if self.char_data is None:
+            return
+        try:
+            self._refresh_live_readout()
+            self._refresh_timeline()
+            self._redraw_canvas()
+        except tk.TclError:
+            pass
+
+    def set_theme(self, mode: str) -> None:
+        """View > Theme: follow Windows, or force light or dark."""
+        self.theme.set_mode(mode)
+        self.set_status(f"Theme: {'follow Windows (' + ('dark' if self.theme.dark else 'light') + ')' if mode == 'follow' else mode}.")
+
+    def _on_root_focus_in(self, event) -> None:
+        if event.widget is self.root:
+            self.theme.refresh()
+
+    # ------------------------------------------------------------------
+    # UI Construction
+    # ------------------------------------------------------------------
+
+    def _mcmd(self, menu: tk.Menu, name: str, label: str, command: Callable[[], None], key_id: str = "") -> None:
+        menu.add_command(label=label, command=command, accelerator=keymap.accel(key_id) if key_id else "")
+        self._menu_items[name] = (menu, menu.index("end"))
+
+    def _menu_state(self, name: str, enabled: bool) -> None:
+        item = self._menu_items.get(name)
+        if item is not None:
+            item[0].entryconfigure(item[1], state="normal" if enabled else "disabled")
+
+    def _build_menus(self) -> None:
+        mb = tk.Menu(self.root)
+        self.menubar = mb
+        m_file = tk.Menu(mb, tearoff=False)
+        self._mcmd(m_file, "save", "Save (C + BIN + backup)", self.save_all, "save")
+        self._mcmd(m_file, "reload", "Reload character", lambda: self.load_char(self.char_id, prompt_dirty=True))
+        m_file.add_separator()
+        self._mcmd(m_file, "backups", "Backups / Restore...", self._open_backup_dialog)
+        self._mcmd(m_file, "git", "Git Commit...", self._open_git_dialog)
+        m_file.add_separator()
+        self._mcmd(m_file, "quit", "Quit", self._on_close)
+        mb.add_cascade(label="File", menu=m_file, underline=0)
+
+        m_edit = tk.Menu(mb, tearoff=False)
+        self._mcmd(m_edit, "undo", "Undo", self.undo, "undo")
+        self._mcmd(m_edit, "redo", "Redo", self.redo, "redo")
+        m_edit.add_separator()
+        self._mcmd(m_edit, "discard", "Discard Action", self.discard_selected_action)
+        mb.add_cascade(label="Edit", menu=m_edit, underline=0)
+
+        m_build = tk.Menu(mb, tearoff=False)
+        self._mcmd(m_build, "test_game", "Test in Game", self.test_in_game, "test_game")
+        self._mcmd(m_build, "rebuild", "Rebuild EXE", self._on_rebuild_exe)
+        m_build.add_separator()
+        self._mcmd(m_build, "measure", "Measure & Update Movelist", self.measure_movelist)
+        m_build.add_checkbutton(label="Update movelist (.ml) on Save", variable=self.var_update_ml)
+        mb.add_cascade(label="Build", menu=m_build, underline=0)
+
+        m_view = tk.Menu(mb, tearoff=False)
+        m_theme = tk.Menu(m_view, tearoff=False)
+        for mode, label in (("follow", "Follow Windows"), ("light", "Light"), ("dark", "Dark")):
+            m_theme.add_radiobutton(label=label, value=mode, variable=self.var_theme, command=lambda m=mode: self.set_theme(m))
+        m_view.add_cascade(label="Theme", menu=m_theme)
+        m_view.add_separator()
+        self._mcmd(m_view, "center", "Center View", self._center_canvas)
+        mb.add_cascade(label="View", menu=m_view, underline=0)
+        self.root.configure(menu=mb)
+
+    def _set_test_button(self, running: bool) -> None:
+        """The Test in Game button and its Build menu entry say what a press does now."""
+        text = "Stop Test & Restore" if running else "Test in Game"
+        self.btn_test_game.configure(text=text)
+        item = self._menu_items.get("test_game")
+        if item is not None:
+            item[0].entryconfigure(item[1], label=text)
+
+    def _set_measure_state(self, busy: bool) -> None:
+        self.btn_measure.configure(state="disabled" if busy else "normal", text="Measuring..." if busy else "Measure & Update Movelist")
+        self._menu_state("measure", not busy)
+
+    def _unsaved_areas(self) -> List[str]:
+        """What has unsaved edits: the character data, the source tables and overrides Save writes."""
+        areas: List[str] = []
+        if self.dirty_data:
+            areas.append("character data")
+        if self.dirty_src_c or (self.src_stage is not None and bool(self.src_stage.ops)):
+            areas.append("source")
+        if self.bounce_dirty:
+            areas.append("bounces")
+        if self.cancel_dirty:
+            areas.append("cancels")
+        if self.normal_whiff_dirty or self.edited_whiffs:
+            areas.append("gauge")
+        if self._overrides_dirty():
+            areas.append("movelist page")
+        return areas
+
+    def _refresh_statusbar(self) -> None:
+        if not hasattr(self, "var_sb_char"):
+            return
+        name, _ = CHAR_BY_ID.get(self.char_id, (f"pl{self.char_id:02x}", ""))
+        self.var_sb_char.set(f"{self.char_id:02X}: {name}")
+        try:
+            areas = self._unsaved_areas()
+        except Exception:  # the stage or overrides are mid-load
+            areas = []
+        self.var_sb_dirty.set(f"Unsaved: {len(areas)} ({', '.join(areas)})" if areas else "No unsaved changes")
+
     def _build_ui(self) -> None:
-        # Top Navigation & Persistence Bar
+        self._build_menus()
+        self._build_toolbar()
+        self._build_statusbar()  # packed at the bottom before the workspaces, so it keeps its room
+
+        self.workspaces = ttk.Notebook(self.root)
+        self.workspaces.pack(fill="both", expand=True, padx=6, pady=(2, 2))
+        self.ws_move = ttk.Frame(self.workspaces)
+        self.ws_char = ttk.Frame(self.workspaces, padding=10)
+        self.ws_assist = ttk.Frame(self.workspaces)
+        self.ws_movelist = ttk.Frame(self.workspaces, padding=6)
+        self.ws_gauge = ttk.Frame(self.workspaces, padding=10)
+        for page, title in (
+            (self.ws_move, "Move"),
+            (self.ws_char, "Character"),
+            (self.ws_assist, "Assists & Timers"),
+            (self.ws_movelist, "Movelist"),
+            (self.ws_gauge, "Gauge tables"),
+        ):
+            self.workspaces.add(page, text=title)
+        self.workspace_pages: Dict[str, ttk.Frame] = {
+            "Move": self.ws_move,
+            "Character": self.ws_char,
+            "Assists & Timers": self.ws_assist,
+            "Movelist": self.ws_movelist,
+            "Gauge tables": self.ws_gauge,
+        }
+        self._build_move_workspace(self.ws_move)
+        self._build_character_workspace(self.ws_char)
+        self._build_assist_workspace(self.ws_assist)
+        self._build_movelist_workspace(self.ws_movelist)
+        self._build_gauge_workspace(self.ws_gauge)
+        self._apply_tooltips()
+
+    def _build_toolbar(self) -> None:
         top = ttk.Frame(self.root, padding=(6, 4))
         top.pack(fill="x")
 
         ttk.Label(top, text="Character:").pack(side="left")
         char_vals = [f"{cid:02X}: {name}" for cid, name, _ in CHARACTERS]
         self.cb_char = ttk.Combobox(top, textvariable=self.var_char, values=char_vals, state="readonly", width=20)
-        self.cb_char.pack(side="left", padx=(2, 6))
+        self.cb_char.pack(side="left", padx=(2, 8))
         self.cb_char.bind("<<ComboboxSelected>>", self._on_char_selected)
         attach_tooltip(self.cb_char, FIELD_TOOLTIPS["char"])
 
@@ -550,7 +963,7 @@ class MoveEditorApp:
             width=9,
         )
         self.cb_pal.current(0)
-        self.cb_pal.pack(side="left", padx=(2, 6))
+        self.cb_pal.pack(side="left", padx=(2, 8))
         self.cb_pal.bind("<<ComboboxSelected>>", self._on_palette_selected)
         attach_tooltip(self.cb_pal, FIELD_TOOLTIPS["palette"])
 
@@ -558,104 +971,41 @@ class MoveEditorApp:
         self.frm_form = ttk.Frame(top)
         ttk.Label(self.frm_form, text="Form:").pack(side="left")
         self.cb_form = ttk.Combobox(self.frm_form, textvariable=self.var_form, values=[], state="readonly", width=12)
-        self.cb_form.pack(side="left", padx=(2, 6))
+        self.cb_form.pack(side="left", padx=(2, 8))
         self.cb_form.bind("<<ComboboxSelected>>", self._on_form_selected)
         attach_tooltip(self.cb_form, FIELD_TOOLTIPS["form"])
 
-        self.lbl_cat = ttk.Label(top, text="Category:")
-        self.lbl_cat.pack(side="left")
-        cat_vals = ["All Categories"] + [f"{g:02d}: {sym} ({desc})" for g, sym, desc in ANIM_GROUPS]
-        self.cb_cat = ttk.Combobox(top, textvariable=self.var_category, values=cat_vals, state="readonly", width=24)
-        self.cb_cat.current(0)
-        self.cb_cat.pack(side="left", padx=(2, 6))
-        self.cb_cat.bind("<<ComboboxSelected>>", lambda _e: self._refresh_action_list())
-        attach_tooltip(self.cb_cat, FIELD_TOOLTIPS["category"])
-
-        ttk.Label(top, text="Action / State:").pack(side="left")
-        self.cb_action = ttk.Combobox(top, textvariable=self.var_action, state="readonly", width=36)
-        self.cb_action.pack(side="left", padx=(2, 6), fill="x", expand=True)
-        self.cb_action.bind("<<ComboboxSelected>>", self._on_action_selected)
-        attach_tooltip(self.cb_action, FIELD_TOOLTIPS["action"])
-
-        ttk.Label(top, text="Move:").pack(side="left")
-        self.cb_move = ttk.Combobox(top, textvariable=self.var_move, state="readonly", width=34)
-        self.cb_move.pack(side="left", padx=(2, 4))
-        self.cb_move.bind("<<ComboboxSelected>>", self._on_move_selected)
-        attach_tooltip(self.cb_move, FIELD_TOOLTIPS["move"])
-
-        ttk.Label(top, text="Version:").pack(side="left")
-        self.cb_version = ttk.Combobox(top, textvariable=self.var_version, state="readonly", width=18)
-        self.cb_version.pack(side="left", padx=(2, 2))
-        self.cb_version.bind("<<ComboboxSelected>>", self._on_version_selected)
-        attach_tooltip(self.cb_version, FIELD_TOOLTIPS["version"])
-
-        top2 = ttk.Frame(self.root, padding=(6, 2))
-        top2.pack(fill="x")
-
-        ttk.Label(top2, text="Move Hit Data (atck_no):").pack(side="left")
-        self.cb_atck = ttk.Combobox(top2, textvariable=self.var_atck, state="readonly", width=62)
-        self.cb_atck.pack(side="left", padx=(2, 6))
-        self.cb_atck.bind("<<ComboboxSelected>>", self._on_atck_selected)
-        attach_tooltip(self.cb_atck, FIELD_TOOLTIPS["atck"])
-
-        ttk.Button(top2, text="+ New Attack", command=self._add_hit_data_entry).pack(side="left", padx=(0, 8))
-        chk_sync = ttk.Checkbutton(
-            top2,
-            text="Sync Action <-> Hit Data",
-            variable=self.var_sync_action_hit,
-            command=self._on_sync_toggled,
-        )
-        chk_sync.pack(side="left", padx=(0, 10))
-        attach_tooltip(chk_sync, FIELD_TOOLTIPS["sync_toggle"])
-
-        self.btn_save = ttk.Button(top2, text="Save (C + BIN + Backup)", command=self.save_all)
-        self.btn_save.pack(side="right", padx=2)
-        self.btn_test_game = ttk.Button(top2, text="Test in Game", command=self.test_in_game)
-        self.btn_test_game.pack(side="right", padx=2)
-        attach_tooltip(self.btn_test_game, FIELD_TOOLTIPS["test_in_game"])
-        ttk.Button(top2, text="Reload", command=lambda: self.load_char(self.char_id, prompt_dirty=True)).pack(side="right", padx=2)
-        self.btn_discard_action = ttk.Button(top2, text="Discard Action", command=self.discard_selected_action)
-        self.btn_discard_action.pack(side="right", padx=2)
-        attach_tooltip(self.btn_discard_action, FIELD_TOOLTIPS["discard_action"])
-        self.btn_redo = ttk.Button(top2, text="Redo", command=self.redo, state="disabled")
-        self.btn_redo.pack(side="right", padx=2)
-        attach_tooltip(self.btn_redo, FIELD_TOOLTIPS["redo"])
-        self.btn_undo = ttk.Button(top2, text="Undo", command=self.undo, state="disabled")
-        self.btn_undo.pack(side="right", padx=2)
+        self.btn_undo = ttk.Button(top, text="Undo", command=self.undo, state="disabled")
+        self.btn_undo.pack(side="left", padx=(8, 2))
         attach_tooltip(self.btn_undo, FIELD_TOOLTIPS["undo"])
-        ttk.Button(top2, text="Rebuild EXE", command=self._on_rebuild_exe).pack(side="right", padx=2)
-        ttk.Button(top2, text="Git Commit...", command=self._open_git_dialog).pack(side="right", padx=2)
-        ttk.Button(top2, text="Backups / Restore...", command=self._open_backup_dialog).pack(side="right", padx=2)
+        self.btn_redo = ttk.Button(top, text="Redo", command=self.redo, state="disabled")
+        self.btn_redo.pack(side="left", padx=2)
+        attach_tooltip(self.btn_redo, FIELD_TOOLTIPS["redo"])
+        self.btn_save = ttk.Button(top, text="Save", command=self.save_all)
+        self.btn_save.pack(side="left", padx=(8, 2))
+        self.btn_test_game = ttk.Button(top, text="Test in Game", command=self.test_in_game)
+        self.btn_test_game.pack(side="left", padx=2)
+        attach_tooltip(self.btn_test_game, FIELD_TOOLTIPS["test_in_game"])
 
-        # A third row, so the buttons above keep their room at the minimum window width
-        top3 = ttk.Frame(self.root, padding=(6, 0, 6, 2))
-        top3.pack(fill="x")
-        self.btn_measure = ttk.Button(top3, text="Measure & Update Movelist", command=self.measure_movelist)
-        self.btn_measure.pack(side="left", padx=(0, 6))
-        attach_tooltip(self.btn_measure, FIELD_TOOLTIPS["measure_movelist"])
-        self.chk_update_ml = ttk.Checkbutton(top3, text="Update movelist (.ml) on Save", variable=self.var_update_ml)
-        self.chk_update_ml.pack(side="left")
-        attach_tooltip(self.chk_update_ml, FIELD_TOOLTIPS["update_ml_on_save"])
-
-        # Main Split Pane: Left (Hitbox & Animation Viewer) | Right (Move Properties)
-        paned = ttk.PanedWindow(self.root, orient="horizontal")
-        paned.pack(fill="both", expand=True, padx=6, pady=4)
-
-        left_pane = ttk.Frame(paned)
-        right_pane = ttk.Frame(paned, width=700)
-        paned.add(left_pane, weight=3)
-        paned.add(right_pane, weight=3)
-
-        self._build_left_viewer(left_pane)
-        self._build_right_properties(right_pane)
-
-        # Bottom Status Bar
-        status_bar = ttk.Frame(self.root, padding=(6, 2))
-        status_bar.pack(fill="x", side="bottom")
-        status_lbl = ttk.Label(status_bar, textvariable=self.var_status, relief="sunken", anchor="w")
-        status_lbl.pack(fill="x")
+    def _build_statusbar(self) -> None:
+        bar = ttk.Frame(self.root, padding=(6, 2))
+        bar.pack(fill="x", side="bottom")
+        self.var_sb_char = tk.StringVar(value="")
+        self.var_sb_dirty = tk.StringVar(value="No unsaved changes")
+        self.var_sb_version = tk.StringVar(value=self._mod_version())
+        for var, tip in ((self.var_sb_char, "sb_char"), (self.var_sb_dirty, "sb_dirty"), (self.var_sb_version, "sb_version")):
+            lbl = ttk.Label(bar, textvariable=var, style="Status.TLabel")
+            lbl.pack(side="left", padx=(0, 4))
+            attach_tooltip(lbl, FIELD_TOOLTIPS[tip])
+        status_lbl = ttk.Label(bar, textvariable=self.var_status, style="Status.TLabel", anchor="w")
+        status_lbl.pack(side="left", fill="x", expand=True)
         attach_tooltip(status_lbl, FIELD_TOOLTIPS["status"])
-        self._apply_tooltips()
+
+    def _mod_version(self) -> str:
+        try:
+            return (self.repo_root / "VERSION").read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
 
     def _apply_tooltips(self) -> None:
         """Tooltips for every widget that has none yet (tooltip.apply_tooltips): by variable, then label text, then
@@ -663,11 +1013,74 @@ class MoveEditorApp:
         names = {str(v): k for k, v in vars(self).items() if k.startswith("var_") and isinstance(v, tk.Variable)}
         apply_tooltips(self.root, names)
 
-    def _build_left_viewer(self, parent: ttk.Frame) -> None:
+    # -- Move workspace --------------------------------------------------
+    def _build_move_workspace(self, page: ttk.Frame) -> None:
+        self._move_vp = ttk.PanedWindow(page, orient="vertical")
+        self._move_vp.pack(fill="both", expand=True)
+        self._move_top = ttk.PanedWindow(self._move_vp, orient="horizontal")
+        self._pane_dock = ttk.Frame(self._move_vp, padding=(0, 2, 0, 0))
+        self._move_vp.add(self._move_top, weight=5)
+        self._move_vp.add(self._pane_dock, weight=2)
+        self._pane_tree = ttk.Frame(self._move_top)
+        self._pane_centre = ttk.Frame(self._move_top)
+        self._pane_inspector = ttk.Frame(self._move_top)
+        self._move_top.add(self._pane_tree, weight=2)
+        self._move_top.add(self._pane_centre, weight=5)
+        self._move_top.add(self._pane_inspector, weight=4)
+
+        self.move_tree = MoveTreeView(self._pane_tree, self._on_tree_pick)
+        self.move_tree.pack(fill="both", expand=True, padx=(0, 3))
+        attach_tooltip(self.move_tree.view, FIELD_TOOLTIPS["move_tree"])
+        attach_tooltip(self.move_tree.status, FIELD_TOOLTIPS["tree_status"])
+        self._build_centre(self._pane_centre)
+        self._build_inspector(self._pane_inspector)
+        self._build_dock(self._pane_dock)
+        self._sash_tries = 0
+        self.root.after(80, self._place_sashes)
+
+    def _place_sashes(self) -> None:
+        """Give the tree, the canvas and the inspector their first widths once the window is shown."""
+        try:
+            w, h = self._move_top.winfo_width(), self._move_vp.winfo_height()
+            if w < 500 or h < 300:
+                self._sash_tries += 1
+                if self._sash_tries < 25:
+                    self.root.after(120, self._place_sashes)
+                return
+            self._move_top.sashpos(0, 300)
+            self._move_top.sashpos(1, max(700, w - 560))
+            self._move_vp.sashpos(0, max(300, h - 300))
+        except tk.TclError:
+            pass
+
+    def _build_centre(self, parent: ttk.Frame) -> None:
+        # Which version of the move, and which hit row
+        strip = ttk.Frame(parent)
+        strip.pack(fill="x", pady=(0, 3))
+        ttk.Label(strip, text="Version:").pack(side="left")
+        self.cb_version = ttk.Combobox(strip, textvariable=self.var_version, state="readonly", width=18)
+        self.cb_version.pack(side="left", padx=(2, 8))
+        self.cb_version.bind("<<ComboboxSelected>>", self._on_version_selected)
+        attach_tooltip(self.cb_version, FIELD_TOOLTIPS["version"])
+        chk_sync = ttk.Checkbutton(strip, text="Sync Action <-> Hit Data", variable=self.var_sync_action_hit, command=self._on_sync_toggled)
+        chk_sync.pack(side="left", padx=(0, 8))
+        attach_tooltip(chk_sync, FIELD_TOOLTIPS["sync_toggle"])
+        self.btn_discard_action = ttk.Button(strip, text="Discard Action", command=self.discard_selected_action)
+        self.btn_discard_action.pack(side="left", padx=2)
+        attach_tooltip(self.btn_discard_action, FIELD_TOOLTIPS["discard_action"])
+
+        strip2 = ttk.Frame(parent)
+        strip2.pack(fill="x", pady=(0, 3))
+        ttk.Label(strip2, text="Move Hit Data (atck_no):").pack(side="left")
+        self.cb_atck = ttk.Combobox(strip2, textvariable=self.var_atck, state="readonly", width=50)
+        self.cb_atck.pack(side="left", padx=(2, 6), fill="x", expand=True)
+        self.cb_atck.bind("<<ComboboxSelected>>", self._on_atck_selected)
+        attach_tooltip(self.cb_atck, FIELD_TOOLTIPS["atck"])
+        ttk.Button(strip2, text="+ New Attack", command=self._add_hit_data_entry).pack(side="left")
+
         # Canvas display options bar
         opts = ttk.Frame(parent)
         opts.pack(fill="x", pady=(0, 2))
-
         ttk.Label(opts, text="Zoom:").pack(side="left")
         sp_z = ttk.Spinbox(opts, from_=1, to=8, textvariable=self.var_zoom, width=3, command=self._redraw_canvas)
         sp_z.pack(side="left", padx=(2, 6))
@@ -709,10 +1122,13 @@ class MoveEditorApp:
         # Interactive Canvas
         cwrap = ttk.Frame(parent, relief="sunken", borderwidth=1)
         cwrap.pack(fill="both", expand=True)
-        self.canvas = tk.Canvas(cwrap, bg="#181a20", highlightthickness=0)
+        c = self.theme.c
+        self.canvas = tk.Canvas(cwrap, bg=c["canvas_bg"], highlightthickness=2, highlightbackground=c["canvas_bg"],
+                                highlightcolor=c["focus"], takefocus=True)
         self.canvas.pack(fill="both", expand=True)
         attach_tooltip(self.canvas, FIELD_TOOLTIPS["canvas"])
-        self.canvas.bind("<ButtonPress-1>", self._on_canvas_lpress)
+        self.canvas.bind("<ButtonPress-1>", lambda _e: self.canvas.focus_set())
+        self.canvas.bind("<ButtonPress-1>", self._on_canvas_lpress, add="+")
         self.canvas.bind("<B1-Motion>", self._on_canvas_ldrag)
         self.canvas.bind("<ButtonRelease-1>", self._on_canvas_lrelease)
         self.canvas.bind("<Motion>", self._on_canvas_hover)
@@ -723,25 +1139,23 @@ class MoveEditorApp:
         self.canvas.bind("<Configure>", lambda _e: self._redraw_canvas())
 
         # Hitbox Editor Bar directly under Canvas
-        hb_frame = ttk.LabelFrame(parent, text="Hitbox Editor (Drag edges/corners on canvas or edit coordinates below)", padding=4)
+        hb_frame = ttk.LabelFrame(parent, text="Hitbox Editor (drag edges/corners on the canvas or edit the numbers)", padding=4)
         hb_frame.pack(fill="x", pady=3)
 
         hb_r0 = ttk.Frame(hb_frame)
         hb_r0.pack(fill="x", pady=(0, 3))
-        lbl_slot = ttk.Label(hb_r0, text="Slot:")
-        lbl_slot.pack(side="left")
+        ttk.Label(hb_r0, text="Slot:").pack(side="left")
         # The combobox lists display labels (atck_box2 is relabelled when its 0x8000 bit is set); var_hb_slot keeps the key.
-        self.cb_hb_slot = ttk.Combobox(hb_r0, textvariable=self.var_hb_slot_disp, values=BOX_SLOT_ORDER, state="readonly", width=40)
+        self.cb_hb_slot = ttk.Combobox(hb_r0, textvariable=self.var_hb_slot_disp, values=BOX_SLOT_ORDER, state="readonly", width=34)
         self.cb_hb_slot.pack(side="left", padx=(2, 6))
         self.cb_hb_slot.bind("<<ComboboxSelected>>", self._on_hb_slot_selected)
         attach_tooltip(self.cb_hb_slot, FIELD_TOOLTIPS["hb_slot"])
-        lbl_note = ttk.Label(hb_r0, textvariable=self.var_hb_slot_note, foreground="#a020c0", font=("Segoe UI", 8, "bold"))
+        lbl_note = ttk.Label(hb_r0, textvariable=self.var_hb_slot_note, style="Accent.TLabel", font=("Segoe UI", 8, "bold"))
         lbl_note.pack(side="left")
         attach_tooltip(lbl_note, FIELD_TOOLTIPS["hb_throw_prox"])
 
         hb_r1 = ttk.Frame(hb_frame)
         hb_r1.pack(fill="x")
-
         ttk.Button(hb_r1, text="Add Box", command=self._add_box_to_slot).pack(side="left", padx=2)
         ttk.Button(hb_r1, text="Remove Box", command=self._remove_box_from_slot).pack(side="left", padx=2)
         ttk.Button(hb_r1, text="Clone FrameBox", command=self._clone_current_frame_box).pack(side="left", padx=(2, 8))
@@ -749,8 +1163,7 @@ class MoveEditorApp:
         ttk.Label(hb_r1, text="HitBox ID:").pack(side="left")
         sp_hbid = ttk.Spinbox(hb_r1, from_=0, to=8191, textvariable=self.var_hb_id, width=5, command=self._on_hb_id_changed)
         sp_hbid.pack(side="left", padx=(2, 6))
-        sp_hbid.bind("<Return>", lambda _e: self._on_hb_id_changed())
-        sp_hbid.bind("<FocusOut>", lambda _e: self._on_hb_id_changed())
+        self._wire_field(sp_hbid, self.var_hb_id, self._on_hb_id_changed, 0, 8191, "HitBox ID")
 
         ttk.Checkbutton(hb_r1, text="Throw Box (0x8000)", variable=self.var_hb_throw_bit, command=self._on_hb_flags_changed).pack(side="left", padx=4)
         ttk.Label(hb_r1, text="Body3 Type:").pack(side="left")
@@ -770,8 +1183,7 @@ class MoveEditorApp:
             ttk.Label(hb_r2, text=lbl).pack(side="left")
             sp = ttk.Spinbox(hb_r2, from_=-2048, to=2048, textvariable=var, width=6, command=self._on_hb_coords_changed)
             sp.pack(side="left", padx=(2, 6))
-            sp.bind("<Return>", lambda _e: self._on_hb_coords_changed())
-            sp.bind("<FocusOut>", lambda _e: self._on_hb_coords_changed())
+            self._wire_field(sp, var, self._on_hb_coords_changed, -2048, 2048, lbl.rstrip(":"))
 
         ttk.Label(hb_r2, text="Push Stance:").pack(side="left")
         cb_ps = ttk.Combobox(
@@ -783,11 +1195,303 @@ class MoveEditorApp:
         )
         cb_ps.pack(side="left", padx=(2, 6))
         cb_ps.bind("<<ComboboxSelected>>", self._on_push_stance_changed)
-        ttk.Label(hb_r2, textvariable=self.var_hb_share_info, foreground="#555555").pack(side="left", padx=4)
+        ttk.Label(hb_r2, textvariable=self.var_hb_share_info, style="Muted.TLabel").pack(side="left", padx=4)
 
-        # Animation Playback Bar & Timeline
-        anim_frame = ttk.LabelFrame(parent, text="Animation Player & Frame Data", padding=4)
-        anim_frame.pack(fill="x", pady=(2, 0))
+    # -- Inspector (right) ------------------------------------------------
+    def _build_inspector(self, parent: ttk.Frame) -> None:
+        sum_box = ttk.LabelFrame(parent, text="Move Property Summary", padding=5)
+        sum_box.pack(fill="x", pady=(0, 4))
+        ttk.Label(sum_box, textvariable=self.var_hd_summary, font=("Consolas", 9), justify="left", wraplength=480).pack(fill="x")
+
+        self.insp = ttk.Notebook(parent)
+        self.insp.pack(fill="both", expand=True)
+
+        def tab(title: str) -> ttk.Frame:
+            sf = ScrollableFrame(self.insp)
+            self.insp.add(sf, text=title)
+            self._scrollers.append(sf)
+            return sf.inner
+
+        # Helper to trigger property writeback on spinbox/entry
+        def bind_var_spin(parent_w, label: str, var: tk.Variable, lo: int, hi: int, width: int = 6, tip_key: str = ""):
+            lbl_w = ttk.Label(parent_w, text=label)
+            lbl_w.pack(side="left")
+            sp = ttk.Spinbox(parent_w, from_=lo, to=hi, textvariable=var, width=width, command=self._on_hit_data_changed)
+            sp.pack(side="left", padx=(2, 8))
+            self._wire_field(sp, var, self._on_hit_data_changed, lo, hi, label.rstrip(":"))
+            if tip_key and tip_key in FIELD_TOOLTIPS:
+                attach_tooltip(lbl_w, FIELD_TOOLTIPS[tip_key])
+                attach_tooltip(sp, FIELD_TOOLTIPS[tip_key])
+            return sp
+
+        def add_chk(parent_w, text: str, var: tk.BooleanVar, cmd, tip_key: str = "", padx: int = 2):
+            chk = ttk.Checkbutton(parent_w, text=text, variable=var, command=cmd)
+            chk.pack(side="left", padx=padx)
+            if tip_key and tip_key in FIELD_TOOLTIPS:
+                attach_tooltip(chk, FIELD_TOOLTIPS[tip_key])
+            return chk
+
+        # -- Hit: identity, damage and attack class
+        p = tab("Hit")
+        f_id = ttk.LabelFrame(p, text="Attack Identity", padding=5)
+        f_id.pack(fill="x", padx=4, pady=3)
+        r_id = ttk.Frame(f_id)
+        r_id.pack(fill="x")
+        ttk.Label(r_id, text="Name / Note:").pack(side="left")
+        ent_c = ttk.Entry(r_id, textvariable=self.var_hd_comment)
+        ent_c.pack(side="left", fill="x", expand=True, padx=4)
+        self._wire_field(ent_c, self.var_hd_comment, self._on_hit_data_changed, name="Name / Note")
+        attach_tooltip(ent_c, FIELD_TOOLTIPS["hd_comment"])
+
+        f_dmg = ttk.LabelFrame(p, text="Damage, Chip & Attack Class", padding=5)
+        f_dmg.pack(fill="x", padx=4, pady=3)
+        r1 = ttk.Frame(f_dmg)
+        r1.pack(fill="x")
+        bind_var_spin(r1, "Damage on Hit:", self.var_hd_damage, 0, 255, 6, "hd_damage")
+        ttk.Label(r1, textvariable=self.var_hd_chip_info, style="Info.TLabel").pack(side="left", padx=4)
+
+        r2 = ttk.Frame(f_dmg)
+        r2.pack(fill="x", pady=(3, 0))
+        add_chk(r2, "Special Move (Chip + Meter)", self.var_hd_special, self._on_hit_data_changed, "hd_special")
+        add_chk(r2, "Hyper Combo (Chip + Scaling)", self.var_hd_hyper, self._on_hit_data_changed, "hd_hyper")
+        r2b = ttk.Frame(f_dmg)
+        r2b.pack(fill="x", pady=(3, 0))
+        add_chk(r2b, "Cmd/Throw (0x40)", self.var_hd_cls40, self._on_hit_data_changed, "hd_cls40")
+        add_chk(r2b, "Chip Bit (0x80)", self.var_hd_cls80, self._on_hit_data_changed, "hd_cls80")
+
+        r3 = ttk.Frame(f_dmg)
+        r3.pack(fill="x", pady=(3, 0))
+        add_chk(r3, "No Chip Damage", self.var_hd_no_chip, self._on_hit_data_changed, "hd_no_chip")
+        add_chk(r3, "No Combo Scaling", self.var_hd_no_scale, self._on_hit_data_changed, "hd_no_scale")
+        r3b = ttk.Frame(f_dmg)
+        r3b.pack(fill="x", pady=(3, 0))
+        add_chk(r3b, "Don't Count Combo", self.var_hd_no_combo, self._on_hit_data_changed, "hd_no_combo")
+        add_chk(r3b, "Non-Lethal (No KO)", self.var_hd_no_ko, self._on_hit_data_changed, "hd_no_ko")
+
+        # -- Guard & Stun
+        p = tab("Guard & Stun")
+        f_grd = ttk.LabelFrame(p, text="Guard, Strength, Stun & Timing", padding=5)
+        f_grd.pack(fill="x", padx=4, pady=3)
+        rg1 = ttk.Frame(f_grd)
+        rg1.pack(fill="x")
+        ttk.Label(rg1, text="Guard:").pack(side="left")
+        cb_g = ttk.Combobox(rg1, textvariable=self.var_hd_guard, values=list(GUARD_TYPE_NAMES.values()), state="readonly", width=24)
+        cb_g.pack(side="left", padx=(2, 8))
+        cb_g.bind("<<ComboboxSelected>>", lambda _e: self._on_hit_data_changed())
+        attach_tooltip(cb_g, FIELD_TOOLTIPS["hd_guard"])
+
+        rg1b = ttk.Frame(f_grd)
+        rg1b.pack(fill="x", pady=(3, 0))
+        ttk.Label(rg1b, text="Strength:").pack(side="left")
+        cb_s = ttk.Combobox(rg1b, textvariable=self.var_hd_strength, values=list(STRENGTH_LEVEL_NAMES.values()), state="readonly", width=24)
+        cb_s.pack(side="left", padx=2)
+        cb_s.bind("<<ComboboxSelected>>", lambda _e: self._on_hit_data_changed())
+        attach_tooltip(cb_s, FIELD_TOOLTIPS["hd_strength"])
+
+        rg2 = ttk.Frame(f_grd)
+        rg2.pack(fill="x", pady=(3, 0))
+        add_chk(rg2, "Lower-Body Hit Anim (K_LOW)", self.var_hd_k_low, self._on_hit_data_changed, "hd_k_low")
+        add_chk(rg2, "Max Block Push (K_BACK_MAX)", self.var_hd_k_back_max, self._on_hit_data_changed, "hd_k_back_max", padx=6)
+        rg2b = ttk.Frame(f_grd)
+        rg2b.pack(fill="x", pady=(3, 0))
+        ttk.Label(rg2b, text="Element:").pack(side="left", padx=(0, 2))
+        cb_el = ttk.Combobox(rg2b, textvariable=self.var_hd_element, values=list(ELEMENT_NAMES.values()), state="readonly", width=20)
+        cb_el.pack(side="left")
+        cb_el.bind("<<ComboboxSelected>>", lambda _e: self._on_hit_data_changed())
+        attach_tooltip(cb_el, FIELD_TOOLTIPS["hd_element"])
+
+        rg3 = ttk.Frame(f_grd)
+        rg3.pack(fill="x", pady=(4, 0))
+        bind_var_spin(rg3, "Hitstop:", self.var_hd_hit_stop, 0, 255, 5, "hd_hit_stop")
+        bind_var_spin(rg3, "Blockstun (0=default):", self.var_hd_guard_time, 0, 255, 5, "hd_guard_time")
+        ttk.Label(rg3, textvariable=self.var_hd_guard_time_eff, style="Info.TLabel").pack(side="left")
+
+        rg4 = ttk.Frame(f_grd)
+        rg4.pack(fill="x", pady=(3, 0))
+        bind_var_spin(rg4, "Air Tech Lockout:", self.var_hd_sandbag_time, 0, 255, 5, "hd_sandbag")
+        bind_var_spin(rg4, "Down Time:", self.var_hd_sleep_time, 0, 255, 5, "hd_sleep")
+        rg4b = ttk.Frame(f_grd)
+        rg4b.pack(fill="x", pady=(3, 0))
+        bind_var_spin(rg4b, "Throw Invuln:", self.var_hd_catch_ng, 0, 63, 4, "hd_catch_ng")
+
+        rg5 = ttk.Frame(f_grd)
+        rg5.pack(fill="x", pady=(3, 0))
+        bind_var_spin(rg5, "Dizzy/Stun:", self.var_hd_piyo, 0, 255, 4, "hd_piyo")
+        bind_var_spin(rg5, "Hit Count:", self.var_hd_hit_cnt, 0, 255, 4, "hd_hit_cnt")
+        rg5b = ttk.Frame(f_grd)
+        rg5b.pack(fill="x", pady=(3, 0))
+        bind_var_spin(rg5b, "Armor Damage:", self.var_hd_jug, 0, 255, 4, "hd_jug")
+        bind_var_spin(rg5b, "Abyss Armor Dmg:", self.var_hd_abyss_jug, 0, 255, 4, "hd_abyss_jug")
+
+        # -- Knockback
+        p = tab("Knockback")
+        f_kb = ttk.LabelFrame(p, text="Knockback, Launch Trajectory & Knockdown (On Hit / On Block)", padding=5)
+        f_kb.pack(fill="x", padx=4, pady=3)
+
+        rk0 = ttk.Frame(f_kb)
+        rk0.pack(fill="x")
+        ttk.Label(rk0, text="Knockdown Preset:").pack(side="left")
+        presets = [
+            "Ground Hitstun (ZU = 0)",
+            "Air Launch - Techable (BU_O = 1)",
+            "Soft Knockdown - No Air Tech (dm_no = 2)",
+            "Hard Knockdown - No Air/Ground Tech (dm_no = 21)",
+            "Sweep Knockdown (AS = 4)",
+            "Launcher - Super Jump Cancel (BLACK_COMBO)",
+            "Air Combo Finisher (AERIAL_FINISH)",
+            "Slam - Soft Knockdown (dm_no = 17)",
+            "Dizzy Crumple (dm_no = 16)",
+            "Snapback (dm_no = 12)",
+        ]
+        self.cb_kd_preset = ttk.Combobox(rk0, textvariable=self.var_hd_kd_preset, values=presets, state="readonly", width=34)
+        self.cb_kd_preset.pack(side="left", padx=4)
+        attach_tooltip(self.cb_kd_preset, FIELD_TOOLTIPS["hd_kd_preset"])
+        ttk.Button(rk0, text="Apply Preset", command=self._apply_kd_preset).pack(side="left")
+
+        rk1 = ttk.Frame(f_kb)
+        rk1.pack(fill="x", pady=(4, 0))
+        ttk.Label(rk1, text="Reaction Type:").pack(side="left")
+        dm_vals = [pair[0] for pair in DM_TYPE_NAMES.values()]
+        cb_dm = ttk.Combobox(rk1, textvariable=self.var_hd_dm_no, values=dm_vals, state="readonly", width=38)
+        cb_dm.pack(side="left", padx=4, fill="x", expand=True)
+        cb_dm.bind("<<ComboboxSelected>>", lambda _e: self._on_hit_data_changed())
+        attach_tooltip(cb_dm, FIELD_TOOLTIPS["hd_dm_no"])
+        ttk.Label(f_kb, textvariable=self.var_hd_dm_desc, style="Muted.TLabel", wraplength=480, justify="left").pack(anchor="w", pady=(1, 2))
+
+        rk2 = ttk.Frame(f_kb)
+        rk2.pack(fill="x")
+        add_chk(rk2, "Launcher (Super Jump Cancel)", self.var_hd_black_combo, self._on_hit_data_changed, "hd_black_combo")
+        add_chk(rk2, "Aerial Finisher", self.var_hd_aerial_fin, self._on_hit_data_changed, "hd_aerial_fin")
+        rk2b = ttk.Frame(f_kb)
+        rk2b.pack(fill="x", pady=(2, 0))
+        add_chk(rk2b, "Camera Follow Offscreen", self.var_hd_fly_screen, self._on_hit_data_changed, "hd_fly_screen")
+
+        rk3 = ttk.Frame(f_kb)
+        rk3.pack(fill="x", pady=(2, 0))
+        add_chk(rk3, "Fixed Angle (NO_VEC)", self.var_hd_no_vec, self._on_hit_data_changed, "hd_no_vec")
+        add_chk(rk3, "No Corner Pushback (NO_ZU)", self.var_hd_no_zu, self._on_hit_data_changed, "hd_no_zu")
+        rk3b = ttk.Frame(f_kb)
+        rk3b.pack(fill="x", pady=(2, 0))
+        add_chk(rk3b, "Ignore Weight (NO_WEIGHT)", self.var_hd_no_weight, self._on_hit_data_changed, "hd_no_weight")
+
+        rk4 = ttk.Frame(f_kb)
+        rk4.pack(fill="x", pady=(4, 0))
+        bind_var_spin(rk4, "Knockback Power (0..15):", self.var_hd_power, 0, 15, 5, "hd_power")
+        rk5 = ttk.Frame(f_kb)
+        rk5.pack(fill="x", pady=(3, 0))
+        bind_var_spin(rk5, "Launch Angle (0..31):", self.var_hd_vector, -128, 127, 5, "hd_vector")
+        sc_vec = ttk.Scale(rk5, from_=0, to=31, variable=self.var_hd_vector, orient="horizontal", length=110, command=lambda _v: self._on_vector_slider())
+        sc_vec.pack(side="left", padx=4)
+        attach_tooltip(sc_vec, FIELD_TOOLTIPS["hd_vector"])
+
+        ttk.Label(f_kb, textvariable=self.var_hd_physics_detail, font=("Consolas", 9), justify="left",
+                  style="InfoDark.TLabel").pack(anchor="w", pady=(3, 0))
+
+        # -- Bounce
+        p = tab("Bounce")
+        f_bnc = ttk.LabelFrame(p, text="Ground Bounce & Wall Bounce (src/pl_bounce.c)", padding=5)
+        f_bnc.pack(fill="x", padx=4, pady=3)
+        rb1 = ttk.Frame(f_bnc)
+        rb1.pack(fill="x")
+        ttk.Label(rb1, text="Bounce Property:").pack(side="left")
+        b_vals = [f"{pid}: {sym} ({desc})" for pid, sym, desc in BOUNCE_PROP_NAMES]
+        cb_b = ttk.Combobox(rb1, textvariable=self.var_bounce_prop, values=b_vals, state="readonly", width=36)
+        cb_b.pack(side="left", padx=4)
+        cb_b.bind("<<ComboboxSelected>>", lambda _e: self._on_bounce_changed())
+        attach_tooltip(cb_b, FIELD_TOOLTIPS["hd_bounce_prop"])
+
+        rb2 = ttk.Frame(f_bnc)
+        rb2.pack(fill="x", pady=(3, 0))
+        add_chk(rb2, "Require Airborne Target", self.var_bounce_need_air, self._on_bounce_changed, "hd_bounce_air")
+        add_chk(rb2, "Suppress Offscreen Camera", self.var_bounce_no_fly, self._on_bounce_changed, "hd_bounce_nofly", padx=6)
+        rb3 = ttk.Frame(f_bnc)
+        rb3.pack(fill="x", pady=(3, 0))
+        ttk.Label(rb3, text="Bounce Height:").pack(side="left", padx=(0, 2))
+        e_bh = ttk.Entry(rb3, textvariable=self.var_bounce_height, width=6)
+        e_bh.pack(side="left")
+        self._wire_field(e_bh, self.var_bounce_height, self._on_bounce_changed, name="Bounce Height")
+        attach_tooltip(e_bh, FIELD_TOOLTIPS["hd_bounce_height"])
+
+        # -- Gauge
+        p = tab("Gauge")
+        f_met = ttk.LabelFrame(p, text="Gauge Generation (On Hit / On Whiff / On Block) [144 = 1 Bar]", padding=5)
+        f_met.pack(fill="x", padx=4, pady=3)
+        rm1 = ttk.Frame(f_met)
+        rm1.pack(fill="x")
+        bind_var_spin(rm1, "On Hit Base (0..63):", self.var_hd_shc, 0, 63, 5, "hd_shc")
+        rm1b = ttk.Frame(f_met)
+        rm1b.pack(fill="x", pady=(3, 0))
+        add_chk(rm1b, "No Attacker Meter on Hit", self.var_hd_shc_nogauge, self._on_hit_data_changed, "hd_shc_nogauge", padx=0)
+        ttk.Label(f_met, textvariable=self.var_hd_meter_info, style="Plain.TLabel", wraplength=480, justify="left").pack(anchor="w", pady=(2, 2))
+
+        rm3 = ttk.Frame(f_met)
+        rm3.pack(fill="x", pady=(3, 0))
+        lbl_ws = ttk.Label(rm3, text="On Whiff (Special Move):")
+        lbl_ws.pack(side="left")
+        attach_tooltip(lbl_ws, FIELD_TOOLTIPS["whiff_sp"])
+        sp_ws = ttk.Spinbox(rm3, from_=-144, to=144, textvariable=self.var_whiff_sp_amt, width=5)
+        sp_ws.pack(side="left", padx=4)
+        attach_tooltip(sp_ws, FIELD_TOOLTIPS["whiff_sp"])
+        ttk.Button(rm3, text="Update pl_gauge_add", command=self._apply_special_whiff).pack(side="left", padx=2)
+        ttk.Label(f_met, textvariable=self.var_whiff_sp_label, style="Muted.TLabel", wraplength=480, justify="left").pack(anchor="w", pady=(2, 0))
+        lbl_wn_note = ttk.Label(f_met, text="On Whiff for normals is one table for every character: Gauge tables workspace.",
+                                style="Muted.TLabel", wraplength=480, justify="left")
+        lbl_wn_note.pack(anchor="w", pady=(4, 0))
+        attach_tooltip(lbl_wn_note, FIELD_TOOLTIPS["gauge_note"])
+        ttk.Label(f_met, text="On Block Gain: +0 extra hit meter (block only grants startup whiff gauge if applicable; chip via Guard Flags).",
+                  style="Muted.TLabel", wraplength=480, justify="left").pack(anchor="w", pady=(2, 0))
+
+        # -- Cancels
+        p = tab("Cancels")
+        f_cnc = ttk.LabelFrame(p, text="Cancel Options (Current & Custom Overrides in src/pl_com.c)", padding=5)
+        f_cnc.pack(fill="x", padx=4, pady=3)
+        ttk.Label(f_cnc, textvariable=self.var_cancel_status, font=("Consolas", 8), justify="left", wraplength=480,
+                  style="InfoDark.TLabel").pack(anchor="w", pady=(0, 3))
+        rc1 = ttk.Frame(f_cnc)
+        rc1.pack(fill="x")
+        add_chk(rc1, "Grant Jump Cancel", self.var_cancel_jump, self._on_cancel_changed, "cancel_jump", padx=2)
+        add_chk(rc1, "Grant Special Cancel", self.var_cancel_special, self._on_cancel_changed, "cancel_special", padx=8)
+        rc2 = ttk.Frame(f_cnc)
+        rc2.pack(fill="x", pady=(3, 0))
+        add_chk(rc2, "Grant Hyper Cancel", self.var_cancel_hyper, self._on_cancel_changed, "cancel_hyper", padx=2)
+
+        # -- Other
+        p = tab("Other")
+        f_ai = ttk.LabelFrame(p, text="Hit Spark, Sound, AI & Other Fields", padding=5)
+        f_ai.pack(fill="x", padx=4, pady=3)
+        ra1 = ttk.Frame(f_ai)
+        ra1.pack(fill="x")
+        bind_var_spin(ra1, "Hit Spark:", self.var_hd_mark, 0, 255, 5, "hd_mark")
+        bind_var_spin(ra1, "Hit Sound:", self.var_hd_se, 0, 255, 5, "hd_se")
+        ra1b = ttk.Frame(f_ai)
+        ra1b.pack(fill="x", pady=(3, 0))
+        bind_var_spin(ra1b, "Score:", self.var_hd_score, 0, 255, 5, "hd_score")
+        bind_var_spin(ra1b, "Range Byte:", self.var_hd_range, 0, 255, 5, "hd_range")
+
+        ra2 = ttk.Frame(f_ai)
+        ra2.pack(fill="x", pady=(3, 0))
+        bind_var_spin(ra2, "AI Answer:", self.var_hd_cpu_ans, 0, 255, 5, "hd_cpu_ans")
+        ra2b = ttk.Frame(f_ai)
+        ra2b.pack(fill="x", pady=(3, 0))
+        bind_var_spin(ra2b, "AI Range Box 1:", self.var_hd_rbox1, 0, 255, 5, "hd_rbox1")
+        bind_var_spin(ra2b, "AI Range Box 2:", self.var_hd_rbox2, 0, 255, 5, "hd_rbox2")
+
+        ra3 = ttk.Frame(f_ai)
+        ra3.pack(fill="x", pady=(3, 0))
+        bind_var_spin(ra3, "Special Flag (unk_13):", self.var_hd_unk13, 0, 255, 4, "hd_unk13")
+        bind_var_spin(ra3, "Hyper/Move ID (unk_15):", self.var_hd_unk15, 0, 255, 4, "hd_unk15")
+        ra3b = ttk.Frame(f_ai)
+        ra3b.pack(fill="x", pady=(3, 0))
+        bind_var_spin(ra3b, "Pad [0] (unk_1a[0]):", self.var_hd_unk1a0, 0, 255, 4, "hd_unk1a0")
+        bind_var_spin(ra3b, "Pad [1] (unk_1a[1]):", self.var_hd_unk1a1, 0, 255, 4, "hd_unk1a1")
+
+    # -- Timeline dock (bottom, full width) -------------------------------
+    def _build_dock(self, parent: ttk.Frame) -> None:
+        left = ttk.LabelFrame(parent, text="Animation Player & Frame Data", padding=4)
+        left.pack(side="left", fill="both", expand=True)
+        right = ttk.LabelFrame(parent, text="Move Timeline & Chained States", padding=4)
+        right.pack(side="left", fill="y", padx=(6, 0))
+        anim_frame, mv_frame = left, right
 
         ctrl = ttk.Frame(anim_frame)
         ctrl.pack(fill="x")
@@ -814,67 +1518,71 @@ class MoveEditorApp:
         ttk.Label(stat_row, textvariable=self.var_timing_summary, font=("Consolas", 9)).pack(side="right")
 
         # Visual Timeline Strip
-        self.timeline = tk.Canvas(anim_frame, height=26, bg="#22252c", highlightthickness=1, highlightbackground="#444")
+        c = self.theme.c
+        self.timeline = tk.Canvas(anim_frame, height=26, bg=c["tl_bg"], highlightthickness=1, highlightbackground=c["tl_edge"],
+                                  highlightcolor=c["focus"], takefocus=True)
         self.timeline.pack(fill="x", pady=(0, 3))
-        self.timeline.bind("<Button-1>", self._on_timeline_click)
+        self.timeline.bind("<Button-1>", lambda _e: self.timeline.focus_set())
+        self.timeline.bind("<Button-1>", self._on_timeline_click, add="+")
         attach_tooltip(self.timeline, FIELD_TOOLTIPS["timeline"])
 
-        # CG_FRAME field editor row
-        fr_row1 = ttk.Frame(anim_frame)
-        fr_row1.pack(fill="x")
-        for lbl, var, lo, hi, w in [
-            ("Duration (ctr):", self.var_fr_ctr, -1, 255, 4),
-            ("Sprite:", self.var_fr_spr, -1, 65535, 6),
-            ("FrameBox:", self.var_fr_box, 0, 8191, 5),
-            ("flag1:", self.var_fr_flag1, 0, 255, 4),
-            ("se:", self.var_fr_se, 0, 255, 4),
-            ("zoom:", self.var_fr_zoom, 0, 31, 3),
-        ]:
-            ttk.Label(fr_row1, text=lbl).pack(side="left")
-            sp = ttk.Spinbox(fr_row1, from_=lo, to=hi, textvariable=var, width=w, command=self._on_frame_fields_changed)
+        # CG_FRAME fields, in groups: Timing, Look, Boxes, Sound / Attack phase, Signals
+        fields = ttk.Frame(anim_frame)
+        fields.pack(fill="x")
+        for col in range(4):
+            fields.columnconfigure(col, weight=1, uniform="frgrp")
+
+        def group(title: str, row: int, col: int, span: int = 1) -> ttk.LabelFrame:
+            lf = ttk.LabelFrame(fields, text=title, padding=(4, 1))
+            lf.grid(row=row, column=col, columnspan=span, sticky="nsew", padx=2, pady=1)
+            return lf
+
+        def spin(parent_w, lbl: str, var: tk.Variable, lo: int, hi: int, width: int) -> ttk.Spinbox:
+            ttk.Label(parent_w, text=lbl).pack(side="left")
+            sp = ttk.Spinbox(parent_w, from_=lo, to=hi, textvariable=var, width=width, command=self._on_frame_fields_changed)
             sp.pack(side="left", padx=(2, 5))
-            sp.bind("<Return>", lambda _e: self._on_frame_fields_changed())
+            self._wire_field(sp, var, self._on_frame_fields_changed, lo, hi, lbl.rstrip(":"))
+            return sp
 
-        ttk.Checkbutton(fr_row1, text="ATK", variable=self.var_fr_atk, command=self._on_frame_fields_changed).pack(side="left", padx=2)
-        ttk.Checkbutton(fr_row1, text="ATE", variable=self.var_fr_ate, command=self._on_frame_fields_changed).pack(side="left", padx=2)
-        ttk.Checkbutton(fr_row1, text="NG", variable=self.var_fr_ng, command=self._on_frame_fields_changed).pack(side="left", padx=2)
+        spin(group("Timing", 0, 0), "Duration (ctr):", self.var_fr_ctr, -1, 255, 4)
+        g_look = group("Look", 0, 1)
+        spin(g_look, "Sprite:", self.var_fr_spr, -1, 65535, 6)
+        spin(g_look, "zoom:", self.var_fr_zoom, 0, 31, 3)
+        spin(group("Boxes", 0, 2), "FrameBox:", self.var_fr_box, 0, 8191, 5)
+        spin(group("Sound", 0, 3), "se:", self.var_fr_se, 0, 255, 4)
 
-        fr_row2 = ttk.Frame(anim_frame)
-        fr_row2.pack(fill="x", pady=(2, 0))
-        for lbl, var, lo, hi, w in [
-            ("prm:", self.var_fr_prm, -128, 127, 4),
-            ("type:", self.var_fr_type, -128, 127, 4),
-            ("flag2:", self.var_fr_flag2, 0, 255, 4),
-            ("rival:", self.var_fr_rival, -32768, 65535, 6),
-        ]:
-            ttk.Label(fr_row2, text=lbl).pack(side="left")
-            sp = ttk.Spinbox(fr_row2, from_=lo, to=hi, textvariable=var, width=w, command=self._on_frame_fields_changed)
-            sp.pack(side="left", padx=(2, 5))
-            sp.bind("<Return>", lambda _e: self._on_frame_fields_changed())
-            if lbl == "type:":
-                self.chk_fr_spawn = ttk.Checkbutton(
-                    fr_row2, text="spawn 0x80", variable=self.var_fr_spawn, command=self._on_spawn_toggled
-                )
-                self.chk_fr_spawn.pack(side="left", padx=(0, 6))
-                attach_tooltip(self.chk_fr_spawn, FIELD_TOOLTIPS["fr_spawn"])
-
-        self.btn_flag1_jump = ttk.Button(fr_row2, textvariable=self.var_flag1_text, command=self._jump_to_flag1_atck, state="disabled")
+        g_atk = group("Attack phase", 1, 0, 2)
+        ttk.Checkbutton(g_atk, text="ATK", variable=self.var_fr_atk, command=self._on_frame_fields_changed).pack(side="left", padx=2)
+        ttk.Checkbutton(g_atk, text="ATE", variable=self.var_fr_ate, command=self._on_frame_fields_changed).pack(side="left", padx=2)
+        ttk.Checkbutton(g_atk, text="NG", variable=self.var_fr_ng, command=self._on_frame_fields_changed).pack(side="left", padx=2)
+        spin(g_atk, "flag1:", self.var_fr_flag1, 0, 255, 4)
+        self.btn_flag1_jump = ttk.Button(g_atk, textvariable=self.var_flag1_text, command=self._jump_to_flag1_atck, state="disabled")
         self.btn_flag1_jump.pack(side="left", padx=(2, 6))
         self._tip_flag1_jump = attach_tooltip(self.btn_flag1_jump, FIELD_TOOLTIPS["fr_flag1_jump"])
 
-        ttk.Button(fr_row2, text="Duplicate Frame", command=self._duplicate_current_frame).pack(side="right", padx=2)
-        ttk.Button(fr_row2, text="Delete Frame", command=self._delete_current_frame).pack(side="right", padx=2)
+        g_sig = group("Signals", 1, 2, 2)
+        spin(g_sig, "prm:", self.var_fr_prm, -128, 127, 4)
+        spin(g_sig, "type:", self.var_fr_type, -128, 127, 4)
+        self.chk_fr_spawn = ttk.Checkbutton(g_sig, text="spawn 0x80", variable=self.var_fr_spawn, command=self._on_spawn_toggled)
+        self.chk_fr_spawn.pack(side="left", padx=(0, 6))
+        attach_tooltip(self.chk_fr_spawn, FIELD_TOOLTIPS["fr_spawn"])
+        spin(g_sig, "flag2:", self.var_fr_flag2, 0, 255, 4)
+        spin(g_sig, "rival:", self.var_fr_rival, -32768, 65535, 6)
+
+        fr_btns = ttk.Frame(anim_frame)
+        fr_btns.pack(fill="x", pady=(2, 0))
+        ttk.Button(fr_btns, text="Duplicate Frame", command=self._duplicate_current_frame).pack(side="left", padx=2)
+        ttk.Button(fr_btns, text="Delete Frame", command=self._delete_current_frame).pack(side="left", padx=2)
 
         # Move Timeline & Chained States panel
-        mv_frame = ttk.LabelFrame(parent, text="Move Timeline & Chained States", padding=4)
-        mv_frame.pack(fill="x", pady=(2, 0))
         mv_top = ttk.Frame(mv_frame)
         mv_top.pack(fill="x")
-        ttk.Label(mv_top, textvariable=self.var_move_timing, font=("Consolas", 8, "bold"), foreground="#104e8b").pack(side="left")
+        ttk.Label(mv_top, textvariable=self.var_move_timing, font=("Consolas", 8, "bold"), style="InfoDark.TLabel",
+                  wraplength=440, justify="left").pack(side="left")
 
-        dur_bar = ttk.Frame(mv_top)
-        dur_bar.pack(side="right")
-        ttk.Label(dur_bar, text="State Speed:").pack(side="left", padx=(4, 2))
+        dur_bar = ttk.Frame(mv_frame)
+        dur_bar.pack(fill="x", pady=(2, 0))
+        ttk.Label(dur_bar, text="State Speed:").pack(side="left", padx=(0, 2))
         for txt, mult, delta in [("-25%", 0.75, 0), ("-1F", 1.0, -1), ("+1F", 1.0, 1), ("+25%", 1.25, 0)]:
             b = ttk.Button(dur_bar, text=txt, width=5, command=lambda m=mult, d=delta: self._scale_current_state_duration(m, d))
             b.pack(side="left", padx=1)
@@ -884,102 +1592,74 @@ class MoveEditorApp:
         live = ttk.Frame(mv_frame)
         live.pack(fill="x", pady=(3, 0))
         mono = ("Consolas", 9)
-        for c, col in enumerate(LIVE_COLS, 1):
-            ttk.Label(live, text=col, font=("Consolas", 8, "bold"), anchor="center").grid(row=0, column=c)
+        for col_i, col in enumerate(LIVE_COLS, 1):
+            ttk.Label(live, text=col, font=("Consolas", 8, "bold"), anchor="center").grid(row=0, column=col_i)
         self.live_cells: Dict[str, Dict[str, tk.Label]] = {"C": {}, "M": {}}
         for r, tag in enumerate(("C", "M"), 1):
             ttk.Label(live, text=f"[{tag}]", font=("Consolas", 9, "bold")).grid(row=r, column=0, padx=(0, 4))
-            for c, col in enumerate(LIVE_COLS, 1):
-                lb = tk.Label(live, text="-", width=7, font=mono, relief="groove", bd=1)
-                lb.grid(row=r, column=c, padx=1, pady=1)
+            for col_i, col in enumerate(LIVE_COLS, 1):
+                lb = tk.Label(live, text="-", width=6, font=mono, relief="groove", bd=1, bg=c["field_bg"], fg=c["field_fg"])
+                lb.grid(row=r, column=col_i, padx=1, pady=1)
                 self.live_cells[tag][col] = lb
                 attach_tooltip(lb, FIELD_TOOLTIPS["live_" + col] + "\n" + FIELD_TOOLTIPS["live_row_" + tag.lower()])
-        self._live_default_bg = self.live_cells["C"]["st"].cget("bg")
-        ttk.Label(live, textvariable=self.var_live_props, font=mono).grid(row=1, column=len(LIVE_COLS) + 1, sticky="w", padx=8)
-        ttk.Label(live, textvariable=self.var_live_measured, font=mono).grid(row=2, column=len(LIVE_COLS) + 1, sticky="w", padx=8)
-        ttk.Label(mv_frame, textvariable=self.var_live_recipe, foreground="#555555", font=("Consolas", 8)).pack(anchor="w")
+        self._live_default_bg = c["field_bg"]
+        ttk.Label(live, textvariable=self.var_live_props, font=mono, wraplength=260, justify="left").grid(row=1, column=len(LIVE_COLS) + 1, sticky="w", padx=8)
+        ttk.Label(live, textvariable=self.var_live_measured, font=mono, wraplength=260, justify="left").grid(row=2, column=len(LIVE_COLS) + 1, sticky="w", padx=8)
+        ttk.Label(mv_frame, textvariable=self.var_live_recipe, style="Muted.TLabel", font=("Consolas", 8), wraplength=440, justify="left").pack(anchor="w")
         attach_tooltip(live, FIELD_TOOLTIPS["live_cm"])
 
         self.move_states_bar = ttk.Frame(mv_frame)
         self.move_states_bar.pack(fill="x", pady=(2, 0))
-        ttk.Label(mv_frame, textvariable=self.var_move_notes, foreground="#555555", font=("Segoe UI", 8), wraplength=760, justify="left").pack(anchor="w", pady=(1, 0))
+        ttk.Label(mv_frame, textvariable=self.var_move_notes, style="Muted.TLabel", font=("Segoe UI", 8), wraplength=440, justify="left").pack(anchor="w", pady=(1, 0))
 
-    def _build_right_properties(self, parent: ttk.Frame) -> None:
-        # Live summary banner
-        sum_box = ttk.LabelFrame(parent, text="Move Property Summary", padding=5)
-        sum_box.pack(fill="x", pady=(0, 4))
-        ttk.Label(sum_box, textvariable=self.var_hd_summary, font=("Consolas", 9), justify="left", wraplength=640).pack(fill="x")
+    # -- The other workspaces ----------------------------------------------
+    def _build_character_workspace(self, page: ttk.Frame) -> None:
+        lbl = ttk.Label(page, text="Character settings are coming: per-character values that live outside the animation scripts "
+                                   "(air dash speed and similar) will be edited on this page.", style="Muted.TLabel",
+                        wraplength=640, justify="left")
+        lbl.pack(anchor="nw")
+        attach_tooltip(lbl, FIELD_TOOLTIPS["character_note"])
 
-        sc = ScrollableFrame(parent)
-        sc.pack(fill="both", expand=True)
-        p = sc.inner
+    def _build_assist_workspace(self, page: ttk.Frame) -> None:
+        sf = ScrollableFrame(page)
+        sf.pack(fill="both", expand=True)
+        self._scrollers.append(sf)
+        f_as = ttk.LabelFrame(sf.inner, text="Assists & Timers (src/s_plXX.c, src/chrdef.c, src/sel_light.c)", padding=5)
+        f_as.pack(fill="x", padx=6, pady=4)
+        hint = ttk.Label(
+            f_as,
+            text="Edits are staged: Save writes them to src/ (with a backup), then rebuild the EXE. Undo/Redo cover them.",
+            style="Muted.TLabel",
+            wraplength=900,
+            justify="left",
+        )
+        hint.pack(anchor="w")
+        attach_tooltip(hint, FIELD_TOOLTIPS["assist_panel"])
+        self.assist_box = ttk.Frame(f_as)  # one frame per slot, side by side
+        self.assist_box.pack(fill="x", pady=(4, 0))
+        self.timer_box = ttk.Frame(f_as)  # one row per timer
+        self.timer_box.pack(fill="x", pady=(8, 0))
 
-        # Helper to trigger property writeback on spinbox/entry
-        def bind_var_spin(parent_w, label: str, var: tk.Variable, lo: int, hi: int, width: int = 6, tip_key: str = ""):
-            lbl_w = ttk.Label(parent_w, text=label)
-            lbl_w.pack(side="left")
-            sp = ttk.Spinbox(parent_w, from_=lo, to=hi, textvariable=var, width=width, command=self._on_hit_data_changed)
-            sp.pack(side="left", padx=(2, 8))
-            sp.bind("<Return>", lambda _e: self._on_hit_data_changed())
-            sp.bind("<FocusOut>", lambda _e: self._on_hit_data_changed())
-            if tip_key and tip_key in FIELD_TOOLTIPS:
-                attach_tooltip(lbl_w, FIELD_TOOLTIPS[tip_key])
-                attach_tooltip(sp, FIELD_TOOLTIPS[tip_key])
-            return sp
+    def _build_movelist_workspace(self, page: ttk.Frame) -> None:
+        f_ms = ttk.LabelFrame(page, text="Measure", padding=5)
+        f_ms.pack(fill="x", pady=(0, 4))
+        self.btn_measure = ttk.Button(f_ms, text="Measure & Update Movelist", command=self.measure_movelist)
+        self.btn_measure.pack(side="left", padx=(0, 6))
+        attach_tooltip(self.btn_measure, FIELD_TOOLTIPS["measure_movelist"])
+        self.chk_update_ml = ttk.Checkbutton(f_ms, text="Update movelist (.ml) on Save", variable=self.var_update_ml)
+        self.chk_update_ml.pack(side="left")
+        attach_tooltip(self.chk_update_ml, FIELD_TOOLTIPS["update_ml_on_save"])
+        self._build_override_panel(page)
 
-        def add_chk(parent_w, text: str, var: tk.BooleanVar, cmd, tip_key: str = "", padx: int = 2):
-            chk = ttk.Checkbutton(parent_w, text=text, variable=var, command=cmd)
-            chk.pack(side="left", padx=padx)
-            if tip_key and tip_key in FIELD_TOOLTIPS:
-                attach_tooltip(chk, FIELD_TOOLTIPS[tip_key])
-            return chk
-
-        # Section 0: Comment / Name
-        f_id = ttk.LabelFrame(p, text="1. Attack Identity", padding=5)
-        f_id.pack(fill="x", padx=4, pady=3)
-        r_id = ttk.Frame(f_id)
-        r_id.pack(fill="x")
-        ttk.Label(r_id, text="Name / Note:").pack(side="left")
-        ent_c = ttk.Entry(r_id, textvariable=self.var_hd_comment)
-        ent_c.pack(side="left", fill="x", expand=True, padx=4)
-        ent_c.bind("<Return>", lambda _e: self._on_hit_data_changed())
-        ent_c.bind("<FocusOut>", lambda _e: self._on_hit_data_changed())
-        attach_tooltip(ent_c, FIELD_TOOLTIPS["hd_comment"])
-
-        # Section 1: Damage & Scaling
-        f_dmg = ttk.LabelFrame(p, text="2. Damage, Chip & Attack Class", padding=5)
-        f_dmg.pack(fill="x", padx=4, pady=3)
-        r1 = ttk.Frame(f_dmg)
-        r1.pack(fill="x")
-        bind_var_spin(r1, "Damage on Hit:", self.var_hd_damage, 0, 255, 6, "hd_damage")
-        ttk.Label(r1, textvariable=self.var_hd_chip_info, foreground="#0a58ca").pack(side="left", padx=4)
-
-        r2 = ttk.Frame(f_dmg)
-        r2.pack(fill="x", pady=(3, 0))
-        add_chk(r2, "Special Move (Chip + Meter)", self.var_hd_special, self._on_hit_data_changed, "hd_special")
-        add_chk(r2, "Hyper Combo (Chip + Scaling)", self.var_hd_hyper, self._on_hit_data_changed, "hd_hyper")
-        add_chk(r2, "Cmd/Throw (0x40)", self.var_hd_cls40, self._on_hit_data_changed, "hd_cls40")
-        add_chk(r2, "Chip Bit (0x80)", self.var_hd_cls80, self._on_hit_data_changed, "hd_cls80")
-
-        r3 = ttk.Frame(f_dmg)
-        r3.pack(fill="x", pady=(3, 0))
-        add_chk(r3, "No Chip Damage", self.var_hd_no_chip, self._on_hit_data_changed, "hd_no_chip")
-        add_chk(r3, "No Combo Scaling", self.var_hd_no_scale, self._on_hit_data_changed, "hd_no_scale")
-        add_chk(r3, "Don't Count Combo", self.var_hd_no_combo, self._on_hit_data_changed, "hd_no_combo")
-        add_chk(r3, "Non-Lethal (No KO)", self.var_hd_no_ko, self._on_hit_data_changed, "hd_no_ko")
-
-        # Section 2: Gauge Generation (On Hit, On Whiff, On Block)
-        f_met = ttk.LabelFrame(p, text="3. Gauge Generation (On Hit / On Whiff / On Block) [144 = 1 Bar]", padding=5)
-        f_met.pack(fill="x", padx=4, pady=3)
-
-        rm1 = ttk.Frame(f_met)
-        rm1.pack(fill="x")
-        bind_var_spin(rm1, "On Hit Base (0..63):", self.var_hd_shc, 0, 63, 5, "hd_shc")
-        add_chk(rm1, "No Attacker Meter on Hit", self.var_hd_shc_nogauge, self._on_hit_data_changed, "hd_shc_nogauge", padx=4)
-        ttk.Label(f_met, textvariable=self.var_hd_meter_info, foreground="#333333").pack(anchor="w", pady=(2, 2))
-
-        rm2 = ttk.Frame(f_met)
-        rm2.pack(fill="x", pady=(2, 0))
+    def _build_gauge_workspace(self, page: ttk.Frame) -> None:
+        f = ttk.LabelFrame(page, text="On-whiff gauge of normals (atck_gauge_tbl in src/pl_act.c) [144 = 1 Bar]", padding=8)
+        f.pack(anchor="nw", fill="x")
+        lbl_note = ttk.Label(f, text="One table for every character: the meter a normal grants when it misses, by button strength.",
+                             style="Muted.TLabel", wraplength=700, justify="left")
+        lbl_note.pack(anchor="w", pady=(0, 4))
+        attach_tooltip(lbl_note, FIELD_TOOLTIPS["gauge_note"])
+        rm2 = ttk.Frame(f)
+        rm2.pack(fill="x")
         lbl_wn = ttk.Label(rm2, text="On Whiff (Normals - src/pl_act.c):")
         lbl_wn.pack(side="left")
         attach_tooltip(lbl_wn, FIELD_TOOLTIPS["whiff_normal"])
@@ -990,210 +1670,15 @@ class MoveEditorApp:
             attach_tooltip(sp_wn, FIELD_TOOLTIPS["whiff_normal"])
         ttk.Button(rm2, text="Apply Normals", command=self._apply_normal_whiff_table).pack(side="left", padx=6)
 
-        rm3 = ttk.Frame(f_met)
-        rm3.pack(fill="x", pady=(3, 0))
-        lbl_ws = ttk.Label(rm3, text="On Whiff (Special Move):")
-        lbl_ws.pack(side="left")
-        attach_tooltip(lbl_ws, FIELD_TOOLTIPS["whiff_sp"])
-        sp_ws = ttk.Spinbox(rm3, from_=-144, to=144, textvariable=self.var_whiff_sp_amt, width=5)
-        sp_ws.pack(side="left", padx=4)
-        attach_tooltip(sp_ws, FIELD_TOOLTIPS["whiff_sp"])
-        ttk.Button(rm3, text="Update pl_gauge_add", command=self._apply_special_whiff).pack(side="left", padx=2)
-        ttk.Label(rm3, textvariable=self.var_whiff_sp_label, foreground="#555555").pack(side="left", padx=6)
-
-        ttk.Label(f_met, text="On Block Gain: +0 extra hit meter (block only grants startup whiff gauge if applicable; chip via Guard Flags).", foreground="#555555").pack(anchor="w", pady=(2, 0))
-
-        # Section 3: Guard, Strength, Hitstop & Frame Timing
-        f_grd = ttk.LabelFrame(p, text="4. Guard, Strength, Stun & Timing", padding=5)
-        f_grd.pack(fill="x", padx=4, pady=3)
-
-        rg1 = ttk.Frame(f_grd)
-        rg1.pack(fill="x")
-        ttk.Label(rg1, text="Guard:").pack(side="left")
-        cb_g = ttk.Combobox(rg1, textvariable=self.var_hd_guard, values=list(GUARD_TYPE_NAMES.values()), state="readonly", width=27)
-        cb_g.pack(side="left", padx=(2, 8))
-        cb_g.bind("<<ComboboxSelected>>", lambda _e: self._on_hit_data_changed())
-        attach_tooltip(cb_g, FIELD_TOOLTIPS["hd_guard"])
-
-        ttk.Label(rg1, text="Strength:").pack(side="left")
-        cb_s = ttk.Combobox(rg1, textvariable=self.var_hd_strength, values=list(STRENGTH_LEVEL_NAMES.values()), state="readonly", width=27)
-        cb_s.pack(side="left", padx=2)
-        cb_s.bind("<<ComboboxSelected>>", lambda _e: self._on_hit_data_changed())
-        attach_tooltip(cb_s, FIELD_TOOLTIPS["hd_strength"])
-
-        rg2 = ttk.Frame(f_grd)
-        rg2.pack(fill="x", pady=(3, 0))
-        add_chk(rg2, "Lower-Body Hit Anim (K_LOW)", self.var_hd_k_low, self._on_hit_data_changed, "hd_k_low")
-        add_chk(rg2, "Max Block Push (K_BACK_MAX)", self.var_hd_k_back_max, self._on_hit_data_changed, "hd_k_back_max", padx=6)
-        ttk.Label(rg2, text="Element:").pack(side="left", padx=(6, 2))
-        cb_el = ttk.Combobox(rg2, textvariable=self.var_hd_element, values=list(ELEMENT_NAMES.values()), state="readonly", width=20)
-        cb_el.pack(side="left")
-        cb_el.bind("<<ComboboxSelected>>", lambda _e: self._on_hit_data_changed())
-        attach_tooltip(cb_el, FIELD_TOOLTIPS["hd_element"])
-
-        rg3 = ttk.Frame(f_grd)
-        rg3.pack(fill="x", pady=(4, 0))
-        bind_var_spin(rg3, "Hitstop:", self.var_hd_hit_stop, 0, 255, 5, "hd_hit_stop")
-        bind_var_spin(rg3, "Blockstun (0=default):", self.var_hd_guard_time, 0, 255, 5, "hd_guard_time")
-        ttk.Label(rg3, textvariable=self.var_hd_guard_time_eff, foreground="#0a58ca").pack(side="left")
-
-        rg4 = ttk.Frame(f_grd)
-        rg4.pack(fill="x", pady=(3, 0))
-        bind_var_spin(rg4, "Air Tech Lockout:", self.var_hd_sandbag_time, 0, 255, 5, "hd_sandbag")
-        bind_var_spin(rg4, "Down Time:", self.var_hd_sleep_time, 0, 255, 5, "hd_sleep")
-        bind_var_spin(rg4, "Throw Invuln:", self.var_hd_catch_ng, 0, 63, 4, "hd_catch_ng")
-
-        rg5 = ttk.Frame(f_grd)
-        rg5.pack(fill="x", pady=(3, 0))
-        bind_var_spin(rg5, "Dizzy/Stun:", self.var_hd_piyo, 0, 255, 4, "hd_piyo")
-        bind_var_spin(rg5, "Hit Count:", self.var_hd_hit_cnt, 0, 255, 4, "hd_hit_cnt")
-        bind_var_spin(rg5, "Armor Damage:", self.var_hd_jug, 0, 255, 4, "hd_jug")
-        bind_var_spin(rg5, "Abyss Armor Dmg:", self.var_hd_abyss_jug, 0, 255, 4, "hd_abyss_jug")
-
-        # Section 4: On-Hit / On-Block Launch, Trajectory, Knockback & Knockdown
-        f_kb = ttk.LabelFrame(p, text="5. Knockback, Launch Trajectory & Knockdown (On Hit / On Block)", padding=5)
-        f_kb.pack(fill="x", padx=4, pady=3)
-
-        rk0 = ttk.Frame(f_kb)
-        rk0.pack(fill="x")
-        ttk.Label(rk0, text="Knockdown Preset:").pack(side="left")
-        presets = [
-            "Ground Hitstun (ZU = 0)",
-            "Air Launch - Techable (BU_O = 1)",
-            "Soft Knockdown - No Air Tech (dm_no = 2)",
-            "Hard Knockdown - No Air/Ground Tech (dm_no = 21)",
-            "Sweep Knockdown (AS = 4)",
-            "Launcher - Super Jump Cancel (BLACK_COMBO)",
-            "Air Combo Finisher (AERIAL_FINISH)",
-            "Slam - Soft Knockdown (dm_no = 17)",
-            "Dizzy Crumple (dm_no = 16)",
-            "Snapback (dm_no = 12)",
-        ]
-        self.cb_kd_preset = ttk.Combobox(rk0, textvariable=self.var_hd_kd_preset, values=presets, state="readonly", width=40)
-        self.cb_kd_preset.pack(side="left", padx=4)
-        attach_tooltip(self.cb_kd_preset, FIELD_TOOLTIPS["hd_kd_preset"])
-        ttk.Button(rk0, text="Apply Preset", command=self._apply_kd_preset).pack(side="left")
-
-        rk1 = ttk.Frame(f_kb)
-        rk1.pack(fill="x", pady=(4, 0))
-        ttk.Label(rk1, text="Reaction Type:").pack(side="left")
-        dm_vals = [pair[0] for pair in DM_TYPE_NAMES.values()]
-        cb_dm = ttk.Combobox(rk1, textvariable=self.var_hd_dm_no, values=dm_vals, state="readonly", width=42)
-        cb_dm.pack(side="left", padx=4, fill="x", expand=True)
-        cb_dm.bind("<<ComboboxSelected>>", lambda _e: self._on_hit_data_changed())
-        attach_tooltip(cb_dm, FIELD_TOOLTIPS["hd_dm_no"])
-        ttk.Label(f_kb, textvariable=self.var_hd_dm_desc, foreground="#444444").pack(anchor="w", pady=(1, 2))
-
-        rk2 = ttk.Frame(f_kb)
-        rk2.pack(fill="x")
-        add_chk(rk2, "Launcher (Super Jump Cancel)", self.var_hd_black_combo, self._on_hit_data_changed, "hd_black_combo")
-        add_chk(rk2, "Aerial Finisher", self.var_hd_aerial_fin, self._on_hit_data_changed, "hd_aerial_fin")
-        add_chk(rk2, "Camera Follow Offscreen", self.var_hd_fly_screen, self._on_hit_data_changed, "hd_fly_screen")
-
-        rk3 = ttk.Frame(f_kb)
-        rk3.pack(fill="x", pady=(2, 0))
-        add_chk(rk3, "Fixed Angle (NO_VEC)", self.var_hd_no_vec, self._on_hit_data_changed, "hd_no_vec")
-        add_chk(rk3, "No Corner Pushback (NO_ZU)", self.var_hd_no_zu, self._on_hit_data_changed, "hd_no_zu")
-        add_chk(rk3, "Ignore Weight (NO_WEIGHT)", self.var_hd_no_weight, self._on_hit_data_changed, "hd_no_weight")
-
-        rk4 = ttk.Frame(f_kb)
-        rk4.pack(fill="x", pady=(4, 0))
-        bind_var_spin(rk4, "Knockback Power (0..15):", self.var_hd_power, 0, 15, 5, "hd_power")
-        bind_var_spin(rk4, "Launch Angle (0..31):", self.var_hd_vector, -128, 127, 5, "hd_vector")
-        sc_vec = ttk.Scale(rk4, from_=0, to=31, variable=self.var_hd_vector, orient="horizontal", length=110, command=lambda _v: self._on_vector_slider())
-        sc_vec.pack(side="left", padx=4)
-        attach_tooltip(sc_vec, FIELD_TOOLTIPS["hd_vector"])
-
-        ttk.Label(
-            f_kb,
-            textvariable=self.var_hd_physics_detail,
-            font=("Consolas", 9),
-            justify="left",
-            foreground="#104e8b",
-        ).pack(anchor="w", pady=(3, 0))
-
-        # Section 5: UMvSC2 Custom Ground/Wall Bounce (src/pl_bounce.c)
-        f_bnc = ttk.LabelFrame(p, text="6. Ground Bounce & Wall Bounce (src/pl_bounce.c)", padding=5)
-        f_bnc.pack(fill="x", padx=4, pady=3)
-        rb1 = ttk.Frame(f_bnc)
-        rb1.pack(fill="x")
-        ttk.Label(rb1, text="Bounce Property:").pack(side="left")
-        b_vals = [f"{pid}: {sym} ({desc})" for pid, sym, desc in BOUNCE_PROP_NAMES]
-        cb_b = ttk.Combobox(rb1, textvariable=self.var_bounce_prop, values=b_vals, state="readonly", width=40)
-        cb_b.pack(side="left", padx=4)
-        cb_b.bind("<<ComboboxSelected>>", lambda _e: self._on_bounce_changed())
-        attach_tooltip(cb_b, FIELD_TOOLTIPS["hd_bounce_prop"])
-
-        rb2 = ttk.Frame(f_bnc)
-        rb2.pack(fill="x", pady=(3, 0))
-        add_chk(rb2, "Require Airborne Target", self.var_bounce_need_air, self._on_bounce_changed, "hd_bounce_air")
-        add_chk(rb2, "Suppress Offscreen Camera", self.var_bounce_no_fly, self._on_bounce_changed, "hd_bounce_nofly", padx=6)
-        ttk.Label(rb2, text="Bounce Height:").pack(side="left", padx=(8, 2))
-        e_bh = ttk.Entry(rb2, textvariable=self.var_bounce_height, width=6)
-        e_bh.pack(side="left")
-        e_bh.bind("<Return>", lambda _e: self._on_bounce_changed())
-        e_bh.bind("<FocusOut>", lambda _e: self._on_bounce_changed())
-        attach_tooltip(e_bh, FIELD_TOOLTIPS["hd_bounce_height"])
-
-        # Section 7: Cancel Options (Current & Custom Overrides in src/pl_com.c)
-        f_cnc = ttk.LabelFrame(p, text="7. Cancel Options (Current & Custom Overrides in src/pl_com.c)", padding=5)
-        f_cnc.pack(fill="x", padx=4, pady=3)
-        ttk.Label(f_cnc, textvariable=self.var_cancel_status, font=("Consolas", 8), justify="left", wraplength=620, foreground="#104e8b").pack(anchor="w", pady=(0, 3))
-        rc1 = ttk.Frame(f_cnc)
-        rc1.pack(fill="x")
-        add_chk(rc1, "Grant Jump Cancel", self.var_cancel_jump, self._on_cancel_changed, "cancel_jump", padx=2)
-        add_chk(rc1, "Grant Special Cancel", self.var_cancel_special, self._on_cancel_changed, "cancel_special", padx=8)
-        add_chk(rc1, "Grant Hyper Cancel", self.var_cancel_hyper, self._on_cancel_changed, "cancel_hyper", padx=8)
-
-        # Section 8: Presentation, AI & Unread Bytes
-        f_ai = ttk.LabelFrame(p, text="8. Hit Spark, Sound, AI & Other Fields", padding=5)
-        f_ai.pack(fill="x", padx=4, pady=3)
-        ra1 = ttk.Frame(f_ai)
-        ra1.pack(fill="x")
-        bind_var_spin(ra1, "Hit Spark:", self.var_hd_mark, 0, 255, 5, "hd_mark")
-        bind_var_spin(ra1, "Hit Sound:", self.var_hd_se, 0, 255, 5, "hd_se")
-        bind_var_spin(ra1, "Score:", self.var_hd_score, 0, 255, 5, "hd_score")
-        bind_var_spin(ra1, "Range Byte:", self.var_hd_range, 0, 255, 5, "hd_range")
-
-        ra2 = ttk.Frame(f_ai)
-        ra2.pack(fill="x", pady=(3, 0))
-        bind_var_spin(ra2, "AI Answer:", self.var_hd_cpu_ans, 0, 255, 5, "hd_cpu_ans")
-        bind_var_spin(ra2, "AI Range Box 1:", self.var_hd_rbox1, 0, 255, 5, "hd_rbox1")
-        bind_var_spin(ra2, "AI Range Box 2:", self.var_hd_rbox2, 0, 255, 5, "hd_rbox2")
-
-        ra3 = ttk.Frame(f_ai)
-        ra3.pack(fill="x", pady=(3, 0))
-        bind_var_spin(ra3, "Special Flag (unk_13):", self.var_hd_unk13, 0, 255, 4, "hd_unk13")
-        bind_var_spin(ra3, "Hyper/Move ID (unk_15):", self.var_hd_unk15, 0, 255, 4, "hd_unk15")
-        bind_var_spin(ra3, "Pad [0] (unk_1a[0]):", self.var_hd_unk1a0, 0, 255, 4, "hd_unk1a0")
-        bind_var_spin(ra3, "Pad [1] (unk_1a[1]):", self.var_hd_unk1a1, 0, 255, 4, "hd_unk1a1")
-
-        f_as = ttk.LabelFrame(p, text="9. Assists & Timers (src/s_plXX.c, src/chrdef.c, src/sel_light.c)", padding=5)
-        f_as.pack(fill="x", padx=4, pady=3)
-        hint = ttk.Label(
-            f_as,
-            text="Edits are staged: Save writes them to src/ (with a backup), then rebuild the EXE. Undo/Redo cover them.",
-            foreground="#555555",
-            wraplength=640,
-            justify="left",
-        )
-        hint.pack(anchor="w")
-        attach_tooltip(hint, FIELD_TOOLTIPS["assist_panel"])
-        self.assist_box = ttk.Frame(f_as)
-        self.assist_box.pack(fill="x")
-        self.timer_box = ttk.Frame(f_as)
-        self.timer_box.pack(fill="x", pady=(4, 0))
-        self._build_override_panel(p)
-
     def _build_override_panel(self, p) -> None:
-        """Section 10: the hand-written fields of the movelist page (move_overrides/char_XX.json)."""
-        f_ov = ttk.LabelFrame(p, text="10. Movelist Page (tools/move_editor/move_overrides/char_XX.json)", padding=5)
-        f_ov.pack(fill="x", padx=4, pady=3)
+        """The hand-written fields of the movelist page (move_overrides/char_XX.json)."""
+        f_ov = ttk.LabelFrame(p, text="Movelist Page (tools/move_editor/move_overrides/char_XX.json)", padding=5)
+        f_ov.pack(fill="x", pady=3)
         hint = ttk.Label(
             f_ov,
             text="Display name, properties and measure hints of the selected move, and the character's traits. The Move list shows them at once; Save writes the override file (with a backup). Undo/Redo cover them.",
-            foreground="#555555",
-            wraplength=640,
+            style="Muted.TLabel",
+            wraplength=900,
             justify="left",
         )
         hint.pack(anchor="w")
@@ -1202,7 +1687,8 @@ class MoveEditorApp:
         rt = ttk.Frame(f_ov)
         rt.pack(fill="x", pady=(4, 0))
         ttk.Label(rt, text="Traits:", width=14).pack(side="left", anchor="n")
-        self.txt_traits = tk.Text(rt, height=3, width=60, wrap="word", undo=False)
+        # undo=True: Ctrl+Z / Ctrl+Y in this box edit its text (keymap scope "text"); the editor's Undo runs elsewhere
+        self.txt_traits = tk.Text(rt, height=3, width=60, wrap="word", undo=True, maxundo=200)
         self.txt_traits.pack(side="left", fill="x", expand=True)
         self.txt_traits.bind("<FocusOut>", lambda _e: self._override_traits_edited())
         attach_tooltip(self.txt_traits, FIELD_TOOLTIPS["ov_traits"])
@@ -1228,9 +1714,8 @@ class MoveEditorApp:
                 w.pack(side="left")
             else:
                 w = ttk.Entry(row, textvariable=var)
-                w.bind("<Return>", lambda _e, f=field: self._override_field_edited(f))
-                w.bind("<FocusOut>", lambda _e, f=field: self._override_field_edited(f))
                 w.pack(side="left", fill="x", expand=True)
+                self._wire_field(w, var, lambda f=field: self._override_field_edited(f), name=label.rstrip(":"))
             self.ov_widgets[field] = w
             attach_tooltip(w, FIELD_TOOLTIPS[f"ov_{field}"])
         rf = ttk.Frame(f_ov)
@@ -1242,11 +1727,90 @@ class MoveEditorApp:
             cb.pack(side="left", padx=(0, 10))
             self.ov_widgets[flag] = cb
             attach_tooltip(cb, FIELD_TOOLTIPS[f"ov_{flag}"])
-        ttk.Label(f_ov, textvariable=self.var_ov_note, foreground="#555555", wraplength=640, justify="left").pack(anchor="w", pady=(3, 0))
+        ttk.Label(f_ov, textvariable=self.var_ov_note, style="Muted.TLabel", wraplength=900, justify="left").pack(anchor="w", pady=(3, 0))
 
     # ------------------------------------------------------------------
-    # Undo / Redo & Discard Action
+    # The move tree (what the Category / Action / Move / Hit row boxes were)
     # ------------------------------------------------------------------
+
+    def _populate_move_tree(self) -> None:
+        """Fill the tree for the loaded character and index its entries by key."""
+        self._em_by_key = {editor_key(em): em for em in self.editor_moves}
+        self._cat_by_key = {}
+        if self.char_catalog:
+            for m in self.char_catalog.moves:
+                self._cat_by_key[f"{m.key}@{m.form or ''}"] = m
+        tree = build_move_tree(self.repo_root, self.char_id, self.char_data, self.char_catalog, self.editor_moves, self._state_links)
+        self.move_tree.set_tree(tree)
+
+    def _adopt_entry(self, entry) -> None:
+        """Make the move of a tree entry the selected move (nothing for a group of common animations)."""
+        if not self.char_catalog:
+            return
+        em = self._em_by_key.get(entry.key)
+        if em is not None:
+            self.current_editor_move = em
+            if em.form_index is not None:
+                self.set_form(em.form_index)
+            mv = self.char_catalog.move_by_key(em.catalog_key) if em.catalog_key else None
+            self.current_move = mv
+            if mv is not None and mv.version(em.vkey) is not None:
+                self.current_version_key = em.vkey
+            else:
+                self.current_version_key = mv.versions[0].key if mv is not None and mv.versions else "*"
+            self._refresh_version_dropdown()
+            self._refresh_override_panel()
+            return
+        mv = self._cat_by_key.get(entry.key)
+        if mv is not None:
+            self.current_editor_move = None
+            self.current_move = mv
+            forms = list(self.char_catalog.forms.forms) if self.char_catalog.forms else []
+            if mv.form in forms:
+                self.set_form(forms.index(mv.form))
+            if not any(v.key == self.current_version_key for v in mv.versions):
+                self.current_version_key = mv.versions[0].key if mv.versions else "*"
+            self._refresh_version_dropdown()
+            self._refresh_override_panel()
+
+    def _on_tree_pick(self, entry, item) -> None:
+        """A row of the move tree was picked: select that move, animation state or hit row."""
+        if not self.char_data:
+            return
+        self._tree_prefer = entry.key
+        sync = self.var_sync_action_hit.get()
+        if item is None:
+            em = self._em_by_key.get(entry.key)
+            if em is not None:
+                self._pick_editor_move(em)
+                return
+            mv = self._cat_by_key.get(entry.key)
+            if mv is not None:
+                self._select_catalog_move(mv)
+                return
+            first = next((i for i in entry.items if i.kind == "anim"), None)
+            if first is not None:
+                self._jump_to_state(first.ref[0], first.ref[1], sync_hit=sync)
+            return
+        self._adopt_entry(entry)
+        if item.kind == "anim":
+            self._jump_to_state(item.ref[0], item.ref[1], sync_hit=sync)
+        else:
+            self._select_atck_no(item.ref[0], from_sync=False)
+
+    def _sync_tree_highlight(self) -> None:
+        """Highlight the selected state in the tree (under the entry that was picked, else under the selected move)."""
+        if not hasattr(self, "move_tree") or self.current_action is None:
+            return
+        prefer = self._tree_prefer
+        self._tree_prefer = None
+        if prefer is None:
+            if self.current_editor_move is not None:
+                prefer = editor_key(self.current_editor_move)
+            elif self.current_move is not None:
+                prefer = f"{self.current_move.key}@{self.current_move.form or ''}"
+        iid = self.move_tree.find(kind="anim", ref=(self.current_action.group, self.current_action.anim_idx), prefer_entry=prefer)
+        self.move_tree.highlight(iid)
 
     def _capture_snapshot(self) -> Optional[_EditorSnapshot]:
         if not self.char_data:
@@ -1337,6 +1901,9 @@ class MoveEditorApp:
             self.btn_undo.configure(state="normal" if self.undo_stack else "disabled")
         if hasattr(self, "btn_redo"):
             self.btn_redo.configure(state="normal" if self.redo_stack else "disabled")
+        self._menu_state("undo", bool(self.undo_stack))
+        self._menu_state("redo", bool(self.redo_stack))
+        self._refresh_statusbar()
 
     def undo(self) -> None:
         if not self.undo_stack or not self.char_data:
@@ -1471,6 +2038,7 @@ class MoveEditorApp:
         self.var_category.set("All Categories")
         self._refresh_assist_panel()
         self._refresh_move_dropdown()
+        self._populate_move_tree()
         self._refresh_override_panel()
         self._refresh_action_list()
         self._refresh_atck_dropdown()
@@ -1501,7 +2069,7 @@ class MoveEditorApp:
             self.cb_form.configure(values=list(labels))
             self.cb_form.current(0)
             if not self.frm_form.winfo_manager():
-                self.frm_form.pack(side="left", before=self.lbl_cat)
+                self.frm_form.pack(side="left", after=self.cb_pal)
         else:
             self.var_form.set("")
             self.frm_form.pack_forget()
@@ -1672,16 +2240,19 @@ class MoveEditorApp:
         if kind == "move":
             self._pick_editor_move(payload)  # type: ignore[arg-type]
             return
-        mv = payload  # a catalog move the movelist page does not list
+        self._select_catalog_move(payload)  # type: ignore[arg-type]
+
+    def _select_catalog_move(self, mv: MoveEntry) -> None:
+        """Select a catalog move the movelist page does not list, and show its main state."""
         self.current_editor_move = None
-        self.current_move = mv  # type: ignore[assignment]
-        forms = list(self.char_catalog.forms.forms) if self.char_catalog.forms else []
-        if mv.form in forms:  # type: ignore[attr-defined]  # a move of one form: preview that form (form None keeps the pick)
-            self.set_form(forms.index(mv.form))  # type: ignore[attr-defined]
+        self.current_move = mv
+        forms = list(self.char_catalog.forms.forms) if self.char_catalog and self.char_catalog.forms else []
+        if mv.form in forms:  # a move of one form: preview that form (form None keeps the pick)
+            self.set_form(forms.index(mv.form))
         self._refresh_override_panel()
-        self.current_version_key = mv.versions[0].key if mv.versions else "*"  # type: ignore[attr-defined]
+        self.current_version_key = mv.versions[0].key if mv.versions else "*"
         self._refresh_version_dropdown()
-        if mv.states:  # type: ignore[attr-defined]
+        if mv.states:
             # Prefer first non-effect state with attack frames, else first state
             v_states = mv.states_for(self.current_version_key) or mv.states
             prim = self._pick_primary_state(v_states)
@@ -1826,6 +2397,7 @@ class MoveEditorApp:
         self._sync_frame_to_ui()
         self._refresh_timeline()
         self._refresh_move_timeline()
+        self._sync_tree_highlight()
 
         if sync_hit and self.var_sync_action_hit.get():
             self._sync_hit_from_action(act)
@@ -1891,9 +2463,11 @@ class MoveEditorApp:
                 else:
                     measured_txt += "  matches [C]"
         for col in LIVE_COLS:
-            bg = LIVE_DIFF_BG if col in self.live_diff else self._live_default_bg
-            self.live_cells["C"][col].configure(text=c_vals[col], bg=bg)
-            self.live_cells["M"][col].configure(text=m_vals[col] if m_vals else "-", bg=bg)
+            bad = col in self.live_diff
+            bg = LIVE_DIFF_BG if bad else self._live_default_bg
+            fg = self.theme.c["diff_fg"] if bad else self.theme.c["field_fg"]
+            self.live_cells["C"][col].configure(text=c_vals[col], bg=bg, fg=fg)
+            self.live_cells["M"][col].configure(text=m_vals[col] if m_vals else "-", bg=bg, fg=fg)
         self.var_live_props.set(props_txt)
         self.var_live_measured.set(measured_txt)
         self.var_live_recipe.set(recipe_txt)
@@ -2295,36 +2869,37 @@ class MoveEditorApp:
         durs = [self._frame_dur(fr) for fr in frs]
         total = max(1, sum(durs))
         show_invuln = not self._current_state_is_effect()
+        tc = self.theme.c
         x = 0.0
         for idx, (fr, dur) in enumerate(zip(frs, durs)):
             bw = (dur / total) * w
             fb = self._get_frame_box(fr.box)
             if self._has_attack_hitbox(fb) and not (fr.atck & ATE):
-                col = "#d9383a"
+                col = tc["tl_hit"]
             elif fr.atck & ATE:
-                col = "#2f9e44"
+                col = tc["tl_ate"]
             elif fr.atck & CG_ATCK_NG:
-                col = "#e67700"
+                col = tc["tl_ng"]
             elif fr.atck & ATK:
-                col = "#8f4a4b"
+                col = tc["tl_atk"]
             else:
-                col = "#495057"
-            outline = "#ffffff" if idx == self.current_frame_idx else "#111111"
+                col = tc["tl_idle"]
+            outline = tc["tl_cur"] if idx == self.current_frame_idx else tc["tl_marker_edge"]
             lw = 2 if idx == self.current_frame_idx else 1
             self.timeline.create_rectangle(x, 1, x + bw, h - 1, fill=col, outline=outline, width=lw)
             if bw >= 16:
-                self.timeline.create_text(x + bw / 2, h / 2 + 2, text=f"{dur}", fill="#ffffff", font=("Consolas", 8))
+                self.timeline.create_text(x + bw / 2, h / 2 + 2, text=f"{dur}", fill=tc["tl_text"], font=("Consolas", 8))
             # No hurtbox (same test as frame_data.invuln_spans): cyan bar along the top.
             if show_invuln and _body_free(fb):
-                self.timeline.create_rectangle(x + 1, 2, x + bw - 1, 6, fill=TL_INVULN_COLOR, outline="", tags=("invuln_bar",))
+                self.timeline.create_rectangle(x + 1, 2, x + bw - 1, 6, fill=tc["tl_invuln"], outline="", tags=("invuln_bar",))
             # atck_box2 with 0x8000 is a throw / proximity box, not an active hitbox: purple bar along the bottom.
             if (fb.atck_box2 & 0x8000) and (fb.atck_box2 & BOX_MASK):
-                self.timeline.create_rectangle(x + 1, h - 6, x + bw - 1, h - 2, fill=TL_THROW_COLOR, outline="", tags=("throw_bar",))
+                self.timeline.create_rectangle(x + 1, h - 6, x + bw - 1, h - 2, fill=tc["tl_throw"], outline="", tags=("throw_bar",))
             # ftype & 0x80: the projectile / effect spawns on this frame: yellow diamond at its start.
             if fr.ftype & FRAME_TYPE_SPAWN:
                 cx, cy = x + min(6.0, bw / 2.0), 10.0
                 self.timeline.create_polygon(
-                    cx, cy - 4, cx + 4, cy, cx, cy + 4, cx - 4, cy, fill=TL_SPAWN_COLOR, outline="#111111", tags=("spawn_marker",)
+                    cx, cy - 4, cx + 4, cy, cx, cy + 4, cx - 4, cy, fill=tc["tl_spawn"], outline=tc["tl_marker_edge"], tags=("spawn_marker",)
                 )
             x += bw
 
@@ -2526,21 +3101,22 @@ class MoveEditorApp:
         ox, oy = self.origin_px_x, self.origin_px_y
 
         # Background grid + ground line + origin crosshairs
+        tc = self.theme.c
         step_x = 32 * sx
         step_y = 32 * sy
         if step_x >= 16:
             gx = ox % step_x
             while gx < cw:
-                self.canvas.create_line(gx, 0, gx, ch, fill="#22252e")
+                self.canvas.create_line(gx, 0, gx, ch, fill=tc["grid"])
                 gx += step_x
         if step_y >= 16:
             gy = oy % step_y
             while gy < ch:
-                self.canvas.create_line(0, gy, cw, gy, fill="#22252e")
+                self.canvas.create_line(0, gy, cw, gy, fill=tc["grid"])
                 gy += step_y
 
-        self.canvas.create_line(0, oy, cw, oy, fill="#4c566a", width=2)
-        self.canvas.create_line(ox, 0, ox, ch, fill="#3b4252", dash=(4, 4))
+        self.canvas.create_line(0, oy, cw, oy, fill=tc["ground"], width=2)
+        self.canvas.create_line(ox, 0, ox, ch, fill=tc["axis"], dash=(4, 4))
 
         fr = self._current_frame()
         if not fr or not self.char_data:
@@ -2573,7 +3149,7 @@ class MoveEditorApp:
                 self.canvas.create_image(ox - rox_s, oy - roy_s, image=img, anchor="nw")
 
         # Draw origin marker on top of sprite base
-        self.canvas.create_oval(ox - 4, oy - 4, ox + 4, oy + 4, fill="#eceff4", outline="#181a20")
+        self.canvas.create_oval(ox - 4, oy - 4, ox + 4, oy + 4, fill=tc["origin_fill"], outline=tc["origin_line"])
 
         # Draw collision boxes
         fb = self._get_frame_box(fr.box)
@@ -2629,7 +3205,7 @@ class MoveEditorApp:
                     for hy in (y0, (y0 + y1) / 2, y1):
                         if hx == (x0 + x1) / 2 and hy == (y0 + y1) / 2:
                             continue
-                        self.canvas.create_rectangle(hx - 4, hy - 4, hx + 4, hy + 4, fill="#ffffff", outline=base_col)
+                        self.canvas.create_rectangle(hx - 4, hy - 4, hx + 4, hy + 4, fill=tc["handle_fill"], outline=base_col)
 
         # Optional AI range boxes
         if self.var_show_range.get() and 0 <= self.current_atck_no < len(self.char_data.hit_data):
@@ -2643,7 +3219,7 @@ class MoveEditorApp:
                         oy + dt * sy,
                         ox + dr * sx,
                         oy + db * sy,
-                        outline="#aaaaaa",
+                        outline=tc["range_box"],
                         dash=(3, 4),
                         width=1,
                     )
@@ -2667,7 +3243,7 @@ class MoveEditorApp:
                 arrow_end_y = start_py + disp_vy * 5.0 * sy
                 self.canvas.create_line(
                     start_px, start_py, arrow_end_x, arrow_end_y,
-                    fill="#ff6b6b", width=2, arrow=tk.LAST,
+                    fill=tc["traj"], width=2, arrow=tk.LAST,
                 )
                 # Parabolic arc preview for 45 frames
                 pts = []
@@ -2678,7 +3254,7 @@ class MoveEditorApp:
                     if py_arc > oy + 20:
                         break
                 if len(pts) >= 4:
-                    self.canvas.create_line(*pts, fill="#ffa8a8", dash=(3, 3), width=1, smooth=True)
+                    self.canvas.create_line(*pts, fill=tc["traj_arc"], dash=(3, 3), width=1, smooth=True)
 
     # ------------------------------------------------------------------
     # Mouse Hitbox Resizing & Moving
@@ -3581,7 +4157,7 @@ class MoveEditorApp:
         entries = stage.unison_entries()
         type_names = stage.type_names()
         if not infos:
-            ttk.Label(self.assist_box, text="This character has no assist slots.", foreground="#555555").pack(anchor="w")
+            ttk.Label(self.assist_box, text="This character has no assist slots.", style="Muted.TLabel").pack(anchor="w")
         for idx, slot in enumerate(_fd.ASSIST_NAMES):
             info = infos.get(slot)
             if info is None:
@@ -3593,7 +4169,7 @@ class MoveEditorApp:
     def _build_assist_slot(self, idx: int, slot: str, info, entries, type_names: List[str]) -> None:
         w: Dict[str, object] = {}
         lf = ttk.LabelFrame(self.assist_box, text=f"{ASSIST_GREEK.get(slot, '')} {slot.title()}", padding=4)
-        lf.pack(fill="x", pady=2)
+        lf.pack(side="left", fill="y", anchor="n", padx=2, pady=2)
         choices = self._sp_choices(info.macro, info.counter_macro, *[m for m, _ in entries.values()])
 
         def level_box(parent, var: tk.StringVar, field: str, entry=None) -> ttk.Combobox:
@@ -3602,7 +4178,7 @@ class MoveEditorApp:
             return cb
 
         def move_box(parent, var: tk.StringVar, field: str, entry=None) -> ttk.Combobox:
-            cb = ttk.Combobox(parent, textvariable=var, values=choices, width=40, state="readonly")
+            cb = ttk.Combobox(parent, textvariable=var, values=choices, width=26, state="readonly")
             cb.bind("<<ComboboxSelected>>", lambda _e: self._assist_changed(slot, field, entry))
             return cb
 
@@ -3664,15 +4240,15 @@ class MoveEditorApp:
                 if info.counter_level is None:
                     clb.configure(state="disabled")
                 clb.pack(side="left", padx=(0, 8))
-                ttk.Label(r4, text="(not the assist's move: edited on its own)", foreground="#555555").pack(side="left")
+                ttk.Label(r4, text="(not the assist's move: edited on its own)", style="Muted.TLabel").pack(side="left")
             else:
-                ttk.Label(r4, text="same move as the assist (changes with it)", foreground="#555555").pack(side="left")
+                ttk.Label(r4, text="same move as the assist (changes with it)", style="Muted.TLabel").pack(side="left")
 
         em = next((m for m in self.editor_moves if m.assist is not None and m.assist.slot == slot), None)
         props = ", ".join(em.assist.row.props) if em is not None and em.assist is not None else ""
         pending = self.src_stage is not None and any(op.key == slot for op in self.src_stage.ops)
         note = "  [saved source: Save to refresh]" if pending else ""
-        ttk.Label(lf, text=f"Props: {props or '-'}{note}", font=("Consolas", 8), foreground="#555555", wraplength=620,
+        ttk.Label(lf, text=f"Props: {props or '-'}{note}", font=("Consolas", 8), style="Muted.TLabel", wraplength=420,
                   justify="left").pack(anchor="w", pady=(2, 0))
         self.assist_widgets[slot] = w
 
@@ -3698,7 +4274,7 @@ class MoveEditorApp:
                 attach_tooltip(sp, FIELD_TOOLTIPS["timer_frames"])
                 self.timer_vars[macro] = var
             else:
-                ttk.Label(row, text="no single number to edit in the source", foreground="#555555").pack(side="left")
+                ttk.Label(row, text="no single number to edit in the source", style="Muted.TLabel").pack(side="left")
 
     def _defer_src_edit(self, key: str, fn: Callable[[], None]) -> None:
         """A spinbox click applies after a short pause, so a run of clicks stages one edit."""
@@ -4142,7 +4718,7 @@ class MoveEditorApp:
                 ok, msg = False, f"{type(exc).__name__}: {exc}"
             q.put(("done", ok, msg))
 
-        self.btn_measure.configure(state="disabled", text="Measuring...")
+        self._set_measure_state(True)
         self.set_status(f"Measuring pl{char_id:02x} in the game (takes minutes; the game window stays minimized)...")
         self._measure_thread = threading.Thread(target=work, name="measure_movelist", daemon=True)
         self._measure_thread.start()
@@ -4169,7 +4745,7 @@ class MoveEditorApp:
         self.root.after(200, self._poll_measure)
 
     def _finish_measure(self, ok: bool, msg: str) -> None:
-        self.btn_measure.configure(state="normal", text="Measure & Update Movelist")
+        self._set_measure_state(False)
         cid = self._measure_char
         self.set_status(f"pl{cid:02x} movelist {'updated' if ok else 'NOT updated'}: {msg}")
         if cid == self.char_id and self.char_data:
@@ -4357,7 +4933,7 @@ class MoveEditorApp:
         bot = ttk.Frame(dlg, padding=6)
         bot.pack(fill="x")
         recent = "Recent: " + " | ".join(self.git_mgr.get_recent_commits(3))
-        ttk.Label(bot, text=recent[:95], foreground="#555555").pack(side="left")
+        ttk.Label(bot, text=recent[:95], style="Muted.TLabel").pack(side="left")
         ttk.Button(bot, text="Cancel", command=dlg.destroy).pack(side="right", padx=2)
         ttk.Button(bot, text="Commit Selected Files", command=do_commit).pack(side="right", padx=2)
 
@@ -4482,7 +5058,7 @@ class MoveEditorApp:
                 pass
             self._test_proc = None
             self._restore_temp_test_patch()
-            self.btn_test_game.configure(text="Test in Game")
+            self._set_test_button(False)
             self.set_status("Stopped test game and restored original files (unsaved changes remain in editor).")
             return
 
@@ -4509,7 +5085,7 @@ class MoveEditorApp:
             messagebox.showerror("Test in Game", f"Failed to launch {exe_path.name}:\n{exc}")
             return
 
-        self.btn_test_game.configure(text="Stop Test & Restore")
+        self._set_test_button(True)
         self.set_status(
             f"Testing unsaved changes in {exe_path.name} (C files untouched; will auto-restore when game closes)."
         )
@@ -4523,12 +5099,13 @@ class MoveEditorApp:
             return
         self._test_proc = None
         restored = self._restore_temp_test_patch()
-        self.btn_test_game.configure(text="Test in Game")
+        self._set_test_button(False)
         if restored:
             self.set_status("Test game closed; restored original PLXX_DAT.BIN (unsaved edits kept in editor).")
 
     def set_status(self, msg: str) -> None:
         self.var_status.set(msg)
+        self._refresh_statusbar()
 
     def _on_close(self) -> None:
         if self._measure_running() and not self._confirm(
