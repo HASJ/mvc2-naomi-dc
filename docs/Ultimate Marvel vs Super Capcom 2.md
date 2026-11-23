@@ -238,6 +238,13 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [] Allow assist calling during throws
   - [] Costs 25% gauge units
   - [] Active tag possible
+- [] Reverse beat: cancel a heavier normal into a lighter one, after Melty Blood's Reverse Beat (not in the original game)
+  - Example string: 2LK > 2HK > 2MK > 5LP > 5HP > 2MP, which gives Medium normals more use
+  - Each normal (button and direction) can be used only once per string, in any order
+  - Hits after a reverse beat get a damage scaling penalty, so rebeat combos deal less than standard routes
+  - Per character, set through the move editor: not every character gets it, and each needs fine balance (which normals,
+    and the penalty)
+  - Builds on v0.6's per-move normal cancel rules (the Cancels tab), which track the normals already used in a string
 - [] Every character gets their planned changes
   - The changes are tracked per character in [Ultimate Marvel vs Super Capcom 2 - Character balance.md](Ultimate%20Marvel%20vs%20Super%20Capcom%202%20-%20Character%20balance.md)
 
