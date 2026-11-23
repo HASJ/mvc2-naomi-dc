@@ -668,6 +668,43 @@ class NonAttackBusyTimeTests(unittest.TestCase):
         self.assertEqual(self.rows[0x04]["sp_mummy:LP"].rec, "112")
 
 
+@need_disc
+class HitRowFromTablesOrAnimationTests(unittest.TestCase):
+    """These moves hit, but the code that gives them their hit row can't be read as one number: Dan's Danku takes it from
+    the animation's mark (`s_pl23.c:1530,1533` `atck_no = cg_flag1 (+ 28)`), Thanos's Titan Crush (`s_pl36.c:817`) and Mega Man's upper
+    (`s_pl1c.c:2212`, `:2325`) from a table indexed by the power level. The override says "attack", so the page measures
+    them in game instead of listing them as the time P1 is busy."""
+
+    @classmethod
+    def setUpClass(cls):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        ref_damage = fd.damage_durations(data0)
+        bounce = gm.c_data.parse_bounce_rules(REPO)
+        cls.rows = {}
+        for cid in (0x23, 0x36, 0x1C):
+            page = gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref_damage)
+            cls.rows[cid] = {r.move_id: r for r in page.rows}
+
+    MOVES = (
+        (0x23, "sp_danku:LK"), (0x23, "sp_danku:HK"), (0x23, "sp_jdanku:LK"), (0x23, "sp_jdanku:HK"),
+        (0x36, "sp_titan:LP"), (0x36, "sp_titan:HP"), (0x1C, "sp_upper:LP"), (0x1C, "sp_upper:HP"),
+    )
+
+    def test_they_are_measured_as_attacks(self):
+        for cid, move_id in self.MOVES:
+            with self.subTest(move_id=move_id):
+                row = self.rows[cid][move_id]
+                self.assertFalse(row.non_attack)
+                self.assertEqual(row.guard, "auto")
+                self.assertNotIn("non_attack", row.setup.split(","))
+
+    def test_the_override_files_load_and_save_unchanged(self):
+        for cid in (0x23, 0x36, 0x1C):
+            with self.subTest(cid=cid):
+                path = mc.override_path(cid)
+                self.assertEqual(path.read_text(encoding="utf-8"), mc.dump_overrides(mc.load_overrides(cid)))
+
+
 class InputNotationTests(unittest.TestCase):
     def test_special_versions(self):
         self.assertEqual(gm.input_for("236+P", "LP", False), ("236+LP", "236+LP"))

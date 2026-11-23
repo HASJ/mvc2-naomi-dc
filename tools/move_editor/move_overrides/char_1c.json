@@ -15,7 +15,13 @@
       "name": "Mega Buster (charged)"
     },
     "sp_upper": {
-      "name": "Mega Uppercut"
+      "name": "Mega Uppercut",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "attack": true
+        }
+      }
     },
     "sp_item": {
       "name": "Weapon Activation"

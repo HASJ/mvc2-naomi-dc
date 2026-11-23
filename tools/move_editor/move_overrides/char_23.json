@@ -29,6 +29,22 @@
           "non_attack": true
         }
       }
+    },
+    "sp_danku": {
+      "measure": {
+        "*": {
+          "distance": "close",
+          "attack": true
+        }
+      }
+    },
+    "sp_jdanku": {
+      "measure": {
+        "*": {
+          "distance": "close",
+          "attack": true
+        }
+      }
     }
   }
 }
