@@ -115,6 +115,7 @@ class MoveEntry:
     alt_commands: List[str] = field(default_factory=list)  # other inputs of the same shape that start the move
     form: Optional[str] = None  # the form (`FormsCfg.forms` id) the entry is for; None: the same in every form
     form_label: str = ""  # that form's name, for lists
+    funcs_seen: List[str] = field(default_factory=list)  # the fighter's routines the move's walk visited, in order
 
     def version(self, key: str) -> Optional[Version]:
         return next((v for v in self.versions if v.key == key), None)
@@ -778,6 +779,7 @@ def _derive_move(
 
     move = MoveEntry(key=key, name="", command=notation, sp_types=list(sp_types), versions=versions)
     move.kind = "Hyper" if is_hyper else "Special"
+    move.funcs_seen = list(col.funcs_seen)
 
     states: Dict[Tuple[int, int], StateInfo] = {}
     hit_infos: Dict[int, HitInfo] = {}

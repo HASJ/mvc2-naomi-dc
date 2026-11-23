@@ -404,6 +404,32 @@ def split_top_level(text: str, sep: str = ",") -> List[str]:
     return parts
 
 
+def ternary_branches(expr: str) -> Optional[Tuple[str, str, str]]:
+    """Split a top-level `cond ? a : b` into (cond, a, b), or None when `expr` is not one."""
+    text = expr.strip()
+    while text.startswith("(") and balanced_paren(text, 0) == len(text) - 1:
+        text = text[1:-1].strip()
+    depth = 0
+    q = -1
+    nest = 0
+    for i, ch in enumerate(text):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0 and ch == "?":
+            if q < 0:
+                q = i
+            else:
+                nest += 1
+        elif depth == 0 and ch == ":" and q >= 0:
+            if nest:
+                nest -= 1
+            else:
+                return text[:q].strip(), text[q + 1:i].strip(), text[i + 1:].strip()
+    return None
+
+
 def balanced_paren(text: str, open_idx: int) -> int:
     """Index of the `)` matching the `(` at `open_idx`, or -1."""
     depth = 0
@@ -464,8 +490,11 @@ class FunctionWalker:
         form_env: Optional[Dict[str, int]] = None,
         tables: Optional[Dict[str, list]] = None,
         refs: bool = False,
+        ternary_targets: bool = False,
     ) -> None:
-        """`form_env` pins fields of the fighter that never change inside the move (a character's form, `obj_flag`):
+        """`ternary_targets` makes a `pl_char_set` whose state number is `cond ? a : b` with an unknown condition
+        report both targets (the editor's grouping uses it; the move catalog's claims leave it off).
+        `form_env` pins fields of the fighter that never change inside the move (a character's form, `obj_flag`):
         a condition that reads one is decided here instead of being ignored, an assignment to one is not followed,
         and the integer `tables` (plus those the function declares) can be indexed. `refs` makes `walk` also report
         the functions and `com_*` arrays each reachable line names (events `call` / `comref`).
@@ -477,6 +506,7 @@ class FunctionWalker:
         self.form_env = dict(form_env or {})
         self.tables = dict(tables or {})
         self.refs = refs
+        self.ternary_targets = ternary_targets
         self.live: Dict[str, Set[int]] = {}
         self._tbl: Dict[str, list] = dict(self.tables)
         self.env: Dict[Ver, Dict[str, int]] = {}
@@ -704,12 +734,22 @@ class FunctionWalker:
                         env = self._env_for(v, combo)
                         try:
                             grp = c_eval(parts[0], env)
-                            no = c_eval(parts[1], env)
+                            nos = [c_eval(parts[1], env)]
                         except Unknown:
-                            continue
-                        events.append(
-                            Event("char", fn.name, lineno, v, no, grp, obj=obj, tag=_tag(combo, parts, self.extra), text=stmt)
-                        )
+                            # `cond ? a : b` whose condition is not known here (pl_stance, a work field): the
+                            # call can go to either state, so claim both (derivation rule "ternary targets")
+                            tern = ternary_branches(parts[1]) if self.ternary_targets else None
+                            if tern is None:
+                                continue
+                            try:
+                                grp = c_eval(parts[0], env)
+                                nos = [c_eval(tern[1], env), c_eval(tern[2], env)]
+                            except Unknown:
+                                continue
+                        for no in nos:
+                            events.append(
+                                Event("char", fn.name, lineno, v, no, grp, obj=obj, tag=_tag(combo, parts, self.extra), text=stmt)
+                            )
             return
         m = _SPAWN_RE.search(stmt)
         if m:

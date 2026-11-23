@@ -110,6 +110,7 @@ from .editor_data import (
 )
 from .frame_data import _body_free, compute_sequence_timing, invuln_label, invuln_spans
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
+from .state_groups import ActionRow, group_actions, ternary_links
 from .src_patch import SrcPatchError
 from .src_stage import SrcOp, SrcStage
 from . import editor_data as _ed
@@ -264,7 +265,9 @@ class MoveEditorApp:
         self.chain_tables: Dict[str, List[int]] = {}
         self.atck_gauge_tbl, _ = parse_atck_gauge_tbl(repo_root)
 
-        self.filtered_actions: List[ActionEntry] = []
+        self.filtered_actions: List[ActionEntry] = []  # the selectable rows of the Action / State list, in list order
+        self._action_rows: List[ActionRow] = []  # every row of it, the move headers included
+        self._state_links: Dict[Tuple[int, int], Tuple[str, str]] = {}  # ternary-target links (state_groups.ternary_links)
         self.current_action: Optional[ActionEntry] = None
         self.current_seq: Optional[CharSequence] = None
         self.current_move: Optional[MoveEntry] = None
@@ -1443,6 +1446,7 @@ class MoveEditorApp:
         self._overrides_saved = _mc.load_overrides(char_id)
         self.overrides = copy.deepcopy(self._overrides_saved)
         self.char_catalog = build_catalog(self.repo_root, char_id, acts_meta, overrides=self.overrides)
+        self._state_links = ternary_links(self.repo_root, char_id, self.char_catalog)
         dat_path = self.repo_root / "ports" / "build-dist" / "disc" / f"PL{char_id:02X}_DAT.BIN"
         self.pl_archive = PlDatArchive(dat_path) if dat_path.exists() else None
         self.sprite_cache.clear()
@@ -1524,6 +1528,13 @@ class MoveEditorApp:
                 return f"[{act.group:02d}:{act.anim_idx:02d}] {st_lbl}"
         return act.display_label
 
+    def _action_row_index(self, act: Optional[ActionEntry]) -> int:
+        """The Action / State list row of `act` (-1 when it is not listed)."""
+        for i, row in enumerate(self._action_rows):
+            if row.action is act:
+                return i
+        return -1
+
     def _refresh_action_list(self, keep_current: bool = False) -> None:
         if not self.char_data:
             return
@@ -1531,26 +1542,32 @@ class MoveEditorApp:
         grp_filter: Optional[int] = None
         if cat_str != "All Categories" and ":" in cat_str:
             grp_filter = int(cat_str.split(":", 1)[0])
-        self.filtered_actions = [
-            act for act in self.char_data.actions if grp_filter is None or act.group == grp_filter
-        ]
-        vals = [self._action_dropdown_label(act) for act in self.filtered_actions]
-        self.cb_action.configure(values=vals)
+        shown = [act for act in self.char_data.actions if grp_filter is None or act.group == grp_filter]
+        # a header per move, then its states together (state_groups.py); what no move links keeps its raw name
+        self._action_rows = group_actions(shown, self.char_catalog, self._state_links)
+        self.filtered_actions = [r.action for r in self._action_rows if r.action is not None]
+        self.cb_action.configure(values=[r.text for r in self._action_rows])
         if not self.filtered_actions:
             return
         if keep_current and self.current_action in self.filtered_actions:
-            pick = self.filtered_actions.index(self.current_action)
-            self.cb_action.current(pick)
+            self.cb_action.current(self._action_row_index(self.current_action))
             return
         # Prefer standing idle (0, 0) on fresh load if present
-        pick = next((i for i, a in enumerate(self.filtered_actions) if (a.group, a.anim_idx) == (0, 0)), 0)
-        self.cb_action.current(pick)
-        self._select_action(self.filtered_actions[pick])
+        first = next((a for a in self.filtered_actions if (a.group, a.anim_idx) == (0, 0)), self.filtered_actions[0])
+        self.cb_action.current(self._action_row_index(first))
+        self._select_action(first)
 
     def _on_action_selected(self, _evt=None) -> None:
         idx = self.cb_action.current()
-        if 0 <= idx < len(self.filtered_actions):
-            self._select_action(self.filtered_actions[idx])
+        if not 0 <= idx < len(self._action_rows):
+            return
+        row = self._action_rows[idx]
+        if row.action is None:  # a move header is a label, not a choice: put the previous selection back
+            back = self._action_row_index(self.current_action)
+            if back >= 0:
+                self.cb_action.current(back)
+            return
+        self._select_action(row.action)
 
     def _jump_to_state(self, group: int, anim_idx: int, sync_hit: bool = True) -> bool:
         if not self.char_data:
@@ -1562,7 +1579,7 @@ class MoveEditorApp:
             self.var_category.set("All Categories")
             self._refresh_action_list(keep_current=True)
         if target in self.filtered_actions:
-            self.cb_action.current(self.filtered_actions.index(target))
+            self.cb_action.current(self._action_row_index(target))
         self._select_action(target, sync_hit=sync_hit)
         return True
 
@@ -3878,6 +3895,7 @@ class MoveEditorApp:
         key = (old.category, old.move_id, old.input) if old is not None else None
         mv_key = self.current_move.key if self.current_move is not None else None
         self.char_catalog = build_catalog(self.repo_root, self.char_id, self._acts_meta, overrides=self.overrides)
+        self._state_links = ternary_links(self.repo_root, self.char_id, self.char_catalog)
         self.editor_moves = build_editor_moves(
             self.repo_root, self.char_id, self.char_data, self.char_catalog, self.bounce_rules, overrides=self.overrides
         )

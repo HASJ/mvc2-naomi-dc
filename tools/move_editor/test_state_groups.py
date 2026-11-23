@@ -1,0 +1,390 @@
+"""Tests for the move grouping of the Action / State dropdown (state_groups.py).
+
+Run from tools/:  python -m unittest move_editor.test_state_groups
+
+The expectations come from the character data and source of the repository itself (Ryu, Mega Man), so they
+also pin the linking rules in the module docstring: a state is listed under a move when the move's walk reaches it
+(`pl_char_set`), or when only one branch of a `cond ? a : b` number reaches it, and under no move otherwise.
+"""
+from __future__ import annotations
+
+import re
+import sys
+import unittest
+from pathlib import Path
+from dataclasses import astuple
+from typing import Dict, List, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from move_editor import c_data, frame_data as fd, move_catalog as mc, state_groups as sg
+from move_editor.app import find_repo_root
+
+REPO = find_repo_root()
+RYU = 0x00
+MEGA_MAN = 0x1C
+_cache: Dict[int, tuple] = {}
+
+
+def rows_for(cid: int):
+    """(rows, links, character data) of the whole Action / State list of character `cid`."""
+    if cid not in _cache:
+        d = c_data.load_character(REPO, cid)
+        acts = [(a.group, a.anim_idx, a.seq_name, "") for a in d.actions]
+        cat = mc.build_catalog(REPO, cid, acts)
+        links = sg.ternary_links(REPO, cid, cat)
+        _cache[cid] = (sg.group_actions(d.actions, cat, links), links, d)
+    return _cache[cid]
+
+
+def blocks(rows) -> Dict[str, List["sg.ActionRow"]]:
+    """Header text -> the state rows listed under it (up to the next header or the next unlinked state)."""
+    out: Dict[str, List[sg.ActionRow]] = {}
+    cur = None
+    for r in rows:
+        if r.is_header:
+            cur = out.setdefault(r.text, [])
+        elif r.move_key and cur is not None:
+            cur.append(r)
+        else:
+            cur = None
+    return out
+
+
+def refs(block) -> List[Tuple[int, int]]:
+    return [(r.action.group, r.action.anim_idx) for r in block]
+
+
+def block_named(rows, name: str):
+    found = [(h, b) for h, b in blocks(rows).items() if name in h]
+    assert len(found) == 1, f"{name!r}: {[h for h, _ in found]}"
+    return found[0]
+
+
+class GroupingInvariantTests(unittest.TestCase):
+    def test_every_state_is_one_row_and_headers_are_not_selectable(self) -> None:
+        for cid in (RYU, MEGA_MAN):
+            rows, _links, d = rows_for(cid)
+            seen = [(r.action.group, r.action.anim_idx) for r in rows if r.action is not None]
+            self.assertEqual(len(seen), len(set(seen)), f"pl{cid:02x}: a state is listed twice")
+            self.assertEqual(sorted(seen), sorted((a.group, a.anim_idx) for a in d.actions), f"pl{cid:02x}: states lost")
+            for r in rows:
+                if r.is_header:
+                    self.assertTrue(r.text.startswith("▼ "))
+                    self.assertTrue(r.text.rstrip().endswith(")"), r.text)  # names the groups the move uses
+
+    def test_without_a_catalog_the_list_is_the_raw_one(self) -> None:
+        d = c_data.load_character(REPO, RYU)
+        rows = sg.group_actions(d.actions, None)
+        self.assertEqual([r.text for r in rows], [a.display_label for a in d.actions])
+
+
+class RyuTests(unittest.TestCase):
+    def test_shinkuu_hadouken_is_one_block(self) -> None:
+        rows, _links, _d = rows_for(RYU)
+        head, block = block_named(rows, "Shinkuu Hadouken")
+        self.assertIn("Char_Super", head)
+        self.assertIn("Char_Effect", head)
+        self.assertEqual(
+            sorted(refs(block)), [(22, 4), (22, 5), (22, 6), (22, 7), (23, 0), (23, 2)],
+            "start-up, beam and the effect states of the Shinkuu Hadouken",
+        )
+        # the fighter's own states come first, the effect (shot) states last
+        groups = [g for g, _n in refs(block)]
+        self.assertEqual(groups, sorted(groups))
+
+    def test_ternary_targets_are_marked_and_say_how_they_were_linked(self) -> None:
+        rows, links, _d = rows_for(RYU)
+        self.assertEqual(set(links), {(22, 5), (22, 7)})
+        _head, block = block_named(rows, "Shinkuu Hadouken")
+        by_ref = {(r.action.group, r.action.anim_idx): r for r in block}
+        for ref in ((22, 5), (22, 7)):
+            self.assertEqual(by_ref[ref].via, "ternary")
+            self.assertIn("via shinkuu_beam (either branch of a ?:)", by_ref[ref].text)
+        for ref in ((22, 4), (22, 6)):
+            self.assertEqual(by_ref[ref].via, "walk")
+            self.assertIn("via shinkuu_init", by_ref[ref].text)
+            self.assertNotIn("?:", by_ref[ref].text)
+
+    def test_effect_states_are_named_by_the_move_that_spawns_them(self) -> None:
+        rows, _links, _d = rows_for(RYU)
+        _head, block = block_named(rows, "Shinkuu Hadouken")
+        fx = [r for r in block if r.action.group == 23]
+        self.assertEqual(len(fx), 2)
+        for r in fx:
+            self.assertIn("[projectile/effect]", r.text)
+            self.assertIn("Shinkuu Hadouken", r.text)
+            self.assertIn("via pls00_01_init", r.text)
+
+    def test_hadouken_shot_belongs_to_the_ground_hadouken_only(self) -> None:
+        rows, _links, _d = rows_for(RYU)
+        ground = refs(block_named(rows, "Hadouken  [236+P]")[1])
+        air = refs(block_named(rows, "Air Hadouken")[1])
+        self.assertIn((21, 13), ground)  # the shot both moves spawn: listed once, under the first move
+        self.assertNotIn((21, 13), air)
+        self.assertEqual(sorted(air), [(21, 14), (21, 15)])
+
+    def test_unlinked_states_keep_their_raw_name(self) -> None:
+        rows, _links, _d = rows_for(RYU)
+        grp25 = [r for r in rows if r.action is not None and r.action.group == 25]
+        self.assertTrue(grp25, "Ryu has group 25 states")
+        for r in grp25:
+            self.assertEqual(r.move_key, "")
+            self.assertEqual(r.via, "")
+            self.assertTrue(r.text.startswith(f"[25:{r.action.anim_idx:02d}]"), r.text)
+
+    def test_common_states_the_code_names_are_labelled_in_words(self) -> None:
+        rows, _links, _d = rows_for(RYU)
+        text = {(r.action.group, r.action.anim_idx): r.text for r in rows if r.action is not None}
+        self.assertTrue(text[(0, 2)].startswith("[00:02] Walk forward"), text[(0, 2)])
+        self.assertIn("pl00_stand_02", text[(0, 2)])  # the raw name stays beside it
+        self.assertNotIn("Walk", text[(0, 4)])  # (0,4) is not named by the code: raw label only
+
+    def test_shared_common_states_are_not_copied_into_a_move(self) -> None:
+        rows, _links, _d = rows_for(RYU)
+        for r in rows:
+            if r.action is not None and r.action.group < sg.SHARED_BELOW:
+                self.assertEqual(r.move_key, "", f"{r.text}: a common state belongs to no move")
+
+
+class MegaManTests(unittest.TestCase):
+    """Mega Man's Hyper Mega Man is an install: a start-up, a main phase, an end, a wait pair only a ?: reaches, and
+    the missile and flame effects it spawns, which live in two different groups."""
+
+    def test_hyper_mega_man_lists_all_its_parts_together(self) -> None:
+        rows, links, _d = rows_for(MEGA_MAN)
+        head, block = block_named(rows, "Hyper Mega Man")
+        got = set(refs(block))
+        self.assertTrue({(22, 0), (22, 3), (22, 4), (22, 5), (22, 6)} <= got, "start-up, main and end phases")
+        self.assertTrue({(22, 1), (22, 2)} <= got, "the wait states reached by a ?:")
+        self.assertTrue({(23, 11), (27, 43)} <= got, "the missile and the flame it spawns")
+        self.assertEqual(set(links), {(22, 1), (22, 2)})
+        for syms in ("Char_Super", "Char_Effect", "Group 27"):
+            self.assertIn(syms, head)
+
+    def test_phases_are_named_and_walk_order_is_kept(self) -> None:
+        rows, _links, _d = rows_for(MEGA_MAN)
+        _head, block = block_named(rows, "Hyper Mega Man")
+        text = {(r.action.group, r.action.anim_idx): r.text for r in block}
+        self.assertIn("start-up", text[(22, 0)])
+        self.assertIn("main start-up", text[(22, 3)])
+        self.assertIn("main", text[(22, 4)])
+        self.assertIn("end start-up", text[(22, 5)])
+        order = refs(block)
+        self.assertLess(order.index((22, 0)), order.index((22, 3)))
+        self.assertLess(order.index((22, 3)), order.index((22, 4)))
+        self.assertLess(order.index((22, 6)), order.index((23, 11)), "fighter states before the effect states")
+
+    def test_wait_states_are_linked_by_ternary_only(self) -> None:
+        rows, _links, _d = rows_for(MEGA_MAN)
+        _head, block = block_named(rows, "Hyper Mega Man")
+        for r in block:
+            ref = (r.action.group, r.action.anim_idx)
+            if ref in ((22, 1), (22, 2)):
+                self.assertEqual(r.via, "ternary")
+                self.assertIn("via hyper_rock_wait (either branch of a ?:)", r.text)
+            else:
+                self.assertEqual(r.via, "walk")
+
+    def test_the_neighbouring_move_is_not_mixed_in(self) -> None:
+        rows, _links, _d = rows_for(MEGA_MAN)
+        _h, mm = block_named(rows, "Hyper Mega Man")
+        _h, drill = block_named(rows, "Rush Drill")
+        self.assertFalse(set(refs(mm)) & set(refs(drill)))
+        self.assertIn((22, 7), refs(drill))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The move tree (build_move_tree): every animation and hit row of a character
+# ---------------------------------------------------------------------------------------------------------------------
+_trees: Dict[int, "sg.MoveTree"] = {}
+
+
+def tree_for(cid: int) -> "sg.MoveTree":
+    if cid not in _trees:
+        _trees[cid] = sg.build_move_tree(REPO, cid)
+    return _trees[cid]
+
+
+def c_function_body(text: str, name: str) -> str:
+    """The text of the C function `name` (any return type, static or not), comments removed, whitespace normalised."""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    text = re.sub(r"//[^\n]*", " ", text)
+    pat = r"^[ \t]*(?:static[ \t]+)?[A-Za-z_][\w \t\*]*?\b" + re.escape(name) + r"[ \t]*\([^;{}]*\)[ \t]*\n?[ \t]*\{"
+    m = re.search(pat, text, flags=re.M)
+    assert m, f"{name}: no definition"
+    depth, i = 1, m.end()
+    while depth:
+        c = text[i]
+        depth += (c == "{") - (c == "}")
+        i += 1
+    return " ".join(text[m.end() - 1:i].split())
+
+
+class MoveTreeStructureTests(unittest.TestCase):
+    def test_folders_come_in_the_order_of_the_spec(self) -> None:
+        for cid in (RYU, MEGA_MAN):
+            names = [f.name for f in tree_for(cid).folders]
+            self.assertEqual(names, [n for n in sg.FOLDER_NAMES if n in names], f"pl{cid:02x}: folder order")
+            self.assertEqual(names[0], "Movement")
+            self.assertEqual(names[-1], "Unlinked")
+
+    def test_no_folder_is_empty(self) -> None:
+        for f in tree_for(RYU).folders:
+            self.assertTrue(f.entries, f.name)
+
+    def test_items_have_a_display_name_a_raw_name_and_a_shared_flag(self) -> None:
+        for cid in (RYU, MEGA_MAN):
+            for i in tree_for(cid).items():
+                self.assertTrue(i.name and i.raw, i)
+                self.assertEqual(bool(i.shared_with), i.shared, i)
+                if i.kind == "anim":
+                    self.assertRegex(i.raw, r"^.+ #\d+")
+                else:
+                    self.assertTrue(i.raw.startswith("hit row 0x"), i.raw)
+
+    def test_shared_means_another_entry_lists_the_same_item(self) -> None:
+        t = tree_for(RYU)
+        users: Dict[tuple, int] = {}
+        for f in t.folders:
+            for e in f.entries:
+                for i in e.items:
+                    users[(i.kind, i.ref)] = users.get((i.kind, i.ref), 0) + 1
+        for i in t.items():
+            self.assertEqual(i.shared, users[(i.kind, i.ref)] > 1, i)
+
+    def test_an_item_is_listed_once_in_an_entry(self) -> None:
+        for cid in (RYU, MEGA_MAN):
+            for f in tree_for(cid).folders:
+                for e in f.entries:
+                    keys = [(i.kind, i.ref) for i in e.items]
+                    self.assertEqual(len(keys), len(set(keys)), f"{f.name} / {e.name}")
+
+
+class MoveTreeRyuTests(unittest.TestCase):
+    def test_common_states_have_word_names_the_code_backs(self) -> None:
+        names = {i.ref: i.name for i in tree_for(RYU).items("anim")}
+        self.assertEqual(names[(0, 2)], "Walk forward")
+        self.assertEqual(names[(0, 3)], "Walk back")
+        self.assertEqual(names[(1, 7)], "Super jump, forward")
+        self.assertEqual(names[(5, 7)], "Block hit, crouching")
+
+    def test_states_the_code_does_not_name_keep_their_raw_name(self) -> None:
+        for i in tree_for(RYU).items("anim"):
+            if i.ref in ((0, 4), (2, 2), (19, 3), (25, 0), (11, 3)):
+                self.assertEqual(i.name, i.raw, i.ref)
+
+    def test_the_taunt_is_under_presentation(self) -> None:
+        t = tree_for(RYU)
+        taunt = next(e for e in t.folder("Presentation").entries if e.name.startswith("The taunt"))
+        self.assertEqual([i.ref for i in taunt.anims], [(20, 6)])
+        self.assertFalse([e for e in t.folder("Specials").entries if "taunt" in e.name])
+
+    def test_a_jump_kick_used_by_two_moves_is_shared(self) -> None:
+        cmd = tree_for(RYU).folder("Command normals")
+        e = next(e for e in cmd.entries if e.input == "j.8MK")
+        it = next(i for i in e.anims if i.ref == (12, 1))
+        self.assertTrue(it.shared)
+        self.assertTrue(any("Jump MK" in n for n in it.shared_with), it.shared_with)
+
+    def test_an_assist_shares_the_states_of_its_special(self) -> None:
+        t = tree_for(RYU)
+        assist = next(e for e in t.folder("Assists & tag").entries if e.name.startswith("Assist alpha"))
+        shoryu = next(e for e in t.folder("Specials").entries if e.name == "Shoryuken")
+        self.assertTrue(assist.anims)
+        for i in assist.anims:
+            self.assertTrue(i.shared)
+            self.assertIn(shoryu.name, i.shared_with)
+
+    def test_a_move_listed_under_a_home_group_is_marked_shared_there_too(self) -> None:
+        t = tree_for(RYU)
+        home = next(e for e in t.folder("Movement").entries if e.name.startswith("Jump"))
+        landing = next(i for i in home.items if i.ref == (1, 3))
+        self.assertTrue(landing.shared)
+        self.assertIn("Air Tatsumaki Senpuukyaku", landing.shared_with)
+
+    def test_unlinked_is_by_group_with_raw_names(self) -> None:
+        by_name = {e.name: e for e in tree_for(RYU).folder("Unlinked").entries}
+        self.assertIn("Char_Grp25 (group 25)", by_name)
+        for i in by_name["Char_Grp25 (group 25)"].items:
+            self.assertEqual(i.via, "unlinked")
+            self.assertEqual(i.name, i.raw)
+
+    def test_hits_are_linked_only_where_the_catalog_or_the_movelist_says(self) -> None:
+        for i in tree_for(RYU).items("hit"):
+            self.assertIn(i.via, ("catalog", "movelist", "unlinked"))
+
+    def test_the_hypers_keep_the_links_of_the_dropdown(self) -> None:
+        e = next(e for e in tree_for(RYU).folder("Hypers").entries if e.name == "Shinkuu Hadouken")
+        by_ref = {i.ref: i for i in e.anims}
+        self.assertEqual(by_ref[(22, 5)].via, "ternary")
+        self.assertEqual(by_ref[(22, 4)].via, "walk")
+        self.assertTrue(by_ref[(23, 0)].effect)
+        order = [i.ref for i in e.anims]
+        self.assertLess(order.index((22, 7)), order.index((23, 0)), "fighter states before the effect states")
+
+
+class MoveTreeMegaManTests(unittest.TestCase):
+    def test_hyper_mega_man_is_one_entry_with_its_effects(self) -> None:
+        e = next(e for e in tree_for(MEGA_MAN).folder("Hypers").entries if "Hyper Mega Man" in e.name)
+        got = {i.ref for i in e.anims}
+        self.assertTrue({(22, 0), (22, 1), (22, 2), (22, 3), (22, 4), (22, 5), (22, 6), (23, 11), (27, 43)} <= got)
+
+
+class AliasGroupTests(unittest.TestCase):
+    def test_alias_and_extra_groups_are_not_animations_of_their_own(self) -> None:
+        cd = c_data.load_character(REPO, 0x12)
+        kept = {(a.group, a.anim_idx) for a in sg.model_actions(cd)}
+        self.assertFalse([k for k in kept if k[0] >= sg.ANIM_GROUPS])
+        self.assertLess(len(kept), len(cd.actions) + 1)
+
+    def test_group_26_that_points_at_a_lower_table_goes_to_unlinked_with_a_note(self) -> None:
+        t = tree_for(0x12)
+        if not [i for i in t.items("anim") if i.ref[0] == 26]:
+            self.skipTest("character 12 has no group 26 animation")
+        self.assertFalse([e for e in t.folder("Movement").entries if "Flight" in e.name])
+        entry = next(e for e in t.folder("Unlinked").entries if e.name.endswith("(group 26)"))
+        self.assertIn("the same table as group", entry.raw)
+        self.assertTrue(all(i.note for i in entry.items))
+
+
+class NameTableTests(unittest.TestCase):
+    """Every word name cites the function and the lines of C that say it; if that text changes, the name is stale."""
+
+    def test_every_name_cites_its_code(self) -> None:
+        cache: Dict[str, str] = {}
+        for ref, n in sg.STATE_NAMES.items():
+            self.assertTrue(n.snippets, ref)
+            text = cache.setdefault(n.src, (REPO / n.src).read_text(encoding="utf-8", errors="replace"))
+            body = c_function_body(text, n.func)
+            for sn in n.snippets:
+                self.assertIn(sn, body, f"{ref} {n.name!r}: {n.src}:{n.func} no longer contains {sn!r}")
+
+    def test_names_are_unique(self) -> None:
+        seen: Dict[str, Tuple[int, int]] = {}
+        for ref, n in sg.STATE_NAMES.items():
+            self.assertNotIn(n.name, seen, f"{ref} and {seen.get(n.name)} share the name {n.name!r}")
+            seen[n.name] = ref
+
+
+class AllCharactersTests(unittest.TestCase):
+    """The tree's animations and hit rows are those of PLXX_DAT.BIN, for every character."""
+
+    def test_every_character_matches_its_bin(self) -> None:
+        checked = 0
+        for cid in range(0x3B):
+            if not fd.pl_dat_path(cid, fd.default_disc_dir(REPO)).exists():
+                continue
+            with self.subTest(char=f"{cid:02X}"):
+                b = fd.load_char_binary(REPO, cid)
+                self.assertEqual(b.source, "binary")
+                last = max((i + 1 for i, h in enumerate(b.hit_data) if any(astuple(h))), default=0)
+                t = tree_for(cid)
+                self.assertEqual(sorted(t.anims()), sorted(b.anims), "animations")
+                self.assertEqual(sorted(t.hit_rows()), list(range(last)), "hit rows")
+                checked += 1
+        self.assertGreaterEqual(checked, 1, "no PLXX_DAT.BIN found in ports/build-dist/disc")
+
+
+if __name__ == "__main__":
+    unittest.main()
