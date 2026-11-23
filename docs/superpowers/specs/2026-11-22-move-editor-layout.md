@@ -187,7 +187,8 @@ tables in `src/`, so Save stages them like the timers (a backup, then Rebuild EX
 | Air sideways speed limits, normal and sped up, jump and super jump | `jump_limit_tbl`, `jump_limit_up_tbl`, `sjump_limit_tbl`, `sjump_limit_up_tbl` | `pl_jump_move` |
 | Super jump fall from the top, and steering | `sjump_fall_tbl`, `sjump_ctrl_tbl` | `pl_sub.c` |
 | Ground brake | `brake_acc_tbl` | `pl_act.c` |
-| Air dash height | `air_dash_y_tbl` | `pl_com.c` |
+| Air dash height: the lowest height above the ground an air dash can start at | `air_dash_y_tbl` | `pl_air_dash_ck`, `pl_air_dash_sw_ck` (`pl_com.c`) |
+| Air dash speed, by direction | `air_dash_spd_tbl` (new, see below) | `pl_fly.c` take-offs, own `TBL_AIR_DASH` routines |
 | Weight | `weight_tbl` (`src/chrdef.c`) | `pl_sub.c` (`pl_w->weight`) |
 | Body size (top, bottom, front, back) | `pl_size_tbl` | `pl_sub.c` |
 | Gauge rate, armour (time, max) | `gauge_rate_tbl`, `armor_tbl` | `pl_dmg.c` |
@@ -198,6 +199,14 @@ tables in `src/`, so Save stages them like the timers (a backup, then Rebuild EX
 - **Air jumps** today reuse the normal jump's row, and the count is a character list in two macros. To make both
   editable, the code gets a per-character `air_jump_max_tbl` and `air_jump_spd_tbl`, filled with today's values so
   nothing changes until edited (a mod change in `src/`, checked by a headless jump trace before and after).
+- **Air dash speed** (the user's addition, 2026-11-23) comes from shared take-off code in `src/pl_fly.c`
+  (`pl_fly_start`), one routine per family: the default `fly_start` for most characters, `fly_start2` with
+  `fly_spd_tbl2` for Rogue, `fly_start3` / `fly_spd_tbl3` for Doom, War Machine and Iron Man, `fly_start4` /
+  `fly_spd_tbl4` for Storm, Magneto and Dhalsim, `fly_start5` / `fly_spd_tbl5` for Blackheart. Morrigan, Spider-Man,
+  Venom, Tron, SonSon, Omega Red and Ken run their own `TBL_AIR_DASH` routine. Editing a family table would change the
+  whole family, so the code gets a per-character `air_dash_spd_tbl` (each character's row in its family's shape,
+  filled with today's values; checked by a headless trace before and after). The seven own routines are offered as
+  the constants they contain, the rest read-only with the file and line.
 - **Dash speed and flight** are in each character's own code (`TBL_DASH`, `src/pl_fly.c`), not in shared tables. The
   page lists what it finds as constants it can patch, and shows the rest read-only with the file and line.
 - Speed-up multipliers (`x1.25` and so on in `pl_jump_spd_set`) are shared by every character and stay read-only.
