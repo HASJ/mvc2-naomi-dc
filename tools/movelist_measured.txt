@@ -1226,13 +1226,13 @@ RES	25	norm_jmk	OK	5	2	2	6	+4	+3	st_from_hit,keep_act,chain
 RES	25	norm_jhk	OK	10	9	9	13	-	-	whiffed,unblocked
 RES	25	cmd_j_2hp	OK	15	37	37	1	+12	+5	
 RES	25	cmd_j_2lk	OK	15	30	30	6	+0	-1	st_from_hit
-RES	25	cmd_j_2mk	OK	15	25	25	0	+5	+4	st_from_hit,keep_act,keep_rec,chain
+RES	25	cmd_j_2mk	OK	0	25	25	0	-	-	st_from_hit,keep_act,keep_rec,keep_st,chain,chain_whiffed
 RES	25	cmd_j_2hk	OK	15	20	20	6	-2	-7	
 RES	25	throw_63214_hp	SKIP	-	-	-	-	-	-	
 RES	25	throw_j_2_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	25	sp_fire:*	OK	17	1	1	35	-20	-14	
 RES	25	sp_frei:LP	OK	25	1	1	61	KD	-40	st_from_hit
-RES	25	sp_frei:HP	OK	31	1	1	107	KD	-86	st_from_hit
+RES	25	sp_frei:HP	OK	31	1	1	107	KD	-35	st_from_hit
 RES	25	sp_brast:LK	OK	15	1	1	51	KD	-	unblocked
 RES	25	sp_brast:HK	OK	19	1	1	100	KD	-	unblocked
 RES	25	sp_teleport:L	OK	-	-	-	92	-	-	non_attack

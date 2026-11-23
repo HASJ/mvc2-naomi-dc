@@ -21156,13 +21156,13 @@
       "act": "1",
       "rec": "107",
       "hit": "KD",
-      "blk": "-86"
+      "blk": "-35"
     },
     "deltas": {
       "st": 30,
       "act": null,
       "rec": 63,
-      "blk": -59
+      "blk": -8
     },
     "note": "st_from_hit",
     "code_timers": [

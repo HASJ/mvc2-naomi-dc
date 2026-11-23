@@ -64,7 +64,7 @@ Command Normals
   --------------------+------------+----+-----+-----+-----+-----+-----+-----------
   Jump HP, stick down | j.2HP      | 15 | 37  | 1   | +12 | +5  | [M] | Overhead
   Jump LK, stick down | j.2LK      | 15 | 30  | 6   | +0  | -1  | [M] | Overhead
-  Jump MK, stick down | j.2MK      | 15 | 16  | -   | +5  | +4  | [M] | Overhead
+  Jump MK, stick down | j.2MK      | 15 | 16  | -   | -   | -   | [M] | Overhead
   Jump HK, stick down | j.2HK      | 15 | 20  | 6   | -2  | -7  | [M] | Overhead
   Command Throw       | 63214+HP   | -  | -   | -   | -   | -   | [-] | Throw
   Air Throw           | j.2/4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
@@ -75,7 +75,7 @@ Specials
   ------------------+---------------+----+-----+-----+-----+-----+-----+------------------------
   Yoga Fire         | 236+P         | 17 | 1   | 35  | -20 | -14 | [M] | Air Finisher,Projectile
   Yoga Flame (LP)   | 63214+LP      | 25 | 1   | 61  | KD  | -40 | [M] | Projectile
-  Yoga Flame (HP)   | 63214+HP      | 31 | 1   | 107 | KD  | -86 | [M] | Projectile
+  Yoga Flame (HP)   | 63214+HP      | 31 | 1   | 107 | KD  | -35 | [M] | Projectile
   Yoga Blast (LK)   | 63214+LK      | 15 | 1   | 51  | KD  | -3  | [M] | Projectile
   Yoga Blast (HK)   | 63214+HK      | 19 | 1   | 100 | KD  | -11 | [M] | Projectile
   Yoga Teleport (L) | 623/421+PP/KK | -  | -   | 92  | -   | -   | [M] | Invuln:1-50F

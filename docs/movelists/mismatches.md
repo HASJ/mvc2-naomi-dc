@@ -10351,7 +10351,7 @@ Input `63214+HP`, status OK.
 | act | - | 1 |  |
 | rec | 44 | 107 | +63 |
 | hit | KD | KD |  |
-| blk | -27 | -86 | -59 |
+| blk | -27 | -35 | -8 |
 
 Harness note: st_from_hit
 - code timer: `shl25_01_init:75 timer0 {'HP': 60}`

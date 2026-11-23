@@ -46,13 +46,13 @@ MOVE	NORM	j.HK (near)	j.HK	9	4	8	+16	+11	M	Overhead,AirFin
 MOVE	NORM	j.HK (far)	j.HK	10	9	13	+17	+12	M	Overhead,AirFin
 MOVE	CMD	Jump HP, stick down	j.2HP	15	37	1	+12	+5	M	Overhead
 MOVE	CMD	Jump LK, stick down	j.2LK	15	30	6	+0	-1	M	Overhead
-MOVE	CMD	Jump MK, stick down	j.2MK	15	16	-	+5	+4	M	Overhead
+MOVE	CMD	Jump MK, stick down	j.2MK	15	16	-	-	-	M	Overhead
 MOVE	CMD	Jump HK, stick down	j.2HK	15	20	6	-2	-7	M	Overhead
 MOVE	CMD	Command Throw	63214+HP	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Yoga Fire	236+P	17	1	35	-20	-14	M	AirFin,Projectile
 MOVE	SPEC	Yoga Flame (LP)	63214+LP	25	1	61	KD	-40	M	Projectile
-MOVE	SPEC	Yoga Flame (HP)	63214+HP	31	1	107	KD	-86	M	Projectile
+MOVE	SPEC	Yoga Flame (HP)	63214+HP	31	1	107	KD	-35	M	Projectile
 MOVE	SPEC	Yoga Blast (LK)	63214+LK	15	1	51	KD	-3	M	Projectile
 MOVE	SPEC	Yoga Blast (HK)	63214+HK	19	1	100	KD	-11	M	Projectile
 MOVE	SPEC	Yoga Teleport (L)	623/421+PP/KK	-	-	92	-	-	M	Invuln:1-50F
