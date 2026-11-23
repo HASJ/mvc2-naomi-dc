@@ -59,7 +59,7 @@ Specials
 --------
   Move                       | Input     | St | Act  | Rec | Hit    | Blk | Src | Properties
   ---------------------------+-----------+----+------+-----+--------+-----+-----+-------------
-  Sonic Boom (LP)            | [4]6+LP   | 12 | 1    | 22  | -11    | -17 | [M] | Projectile
+  Sonic Boom (LP)            | [4]6+LP   | 12 | 1    | 22  | -10    | -17 | [M] | Projectile
   Sonic Boom (HP)            | [4]6+HP   | 12 | 1    | 22  | +27    | +21 | [M] | Projectile
   Somersault Kick (LK)       | [2]8+LK   | 7  | 5(4) | 42  | Launch | -18 | [M] | Invuln:1-8F
   Somersault Kick (HK)       | [2]8+HK   | 7  | 7(6) | 56  | Launch | -45 | [M] | Invuln:1-8F

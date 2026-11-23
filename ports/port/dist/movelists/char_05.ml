@@ -59,6 +59,6 @@ MOVE	SPEC	Vajra	214+K	48	17	20	KD	-	M	Invuln:12-29F
 MOVE	SPEC	Formation C	[4]6+K	50	1	38	Launch	-70	M	Projectile
 MOVE	SPEC	Formation B (Send Panther) (LP)	[4]6+LP	-	-	36	-	-	M	Projectile
 MOVE	SPEC	Formation B (Send Panther) (HP)	[4]6+HP	-	-	36	-	-	M	Projectile
-MOVE	HYPER	Ouroboros	236+PP	29	1	23	-42	-35	M	Projectile,Dur:240F
+MOVE	HYPER	Ouroboros	236+PP	29	1	23	-41	-35	M	Projectile,Dur:240F
 MOVE	HYPER	Legion	236+KK	24	1	139	KD	-30	M	Projectile
 MOVE	HYPER	Ragnarok	623+PP	33	1	215	KD	-7	M	

@@ -30,7 +30,7 @@ MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Bonne Strike	236+K	7	18	-	Launch	-16	M	
 MOVE	SPEC	Beacon Bomb (LP)	236+LP	44	1	33	+149	-16	M	Projectile
 MOVE	SPEC	Beacon Bomb (HP)	236+HP	44	1	33	+149	-60	M	Projectile
-MOVE	SPEC	Kobun Launch	623+P	20	1	35	-38	-38	M	Projectile
+MOVE	SPEC	Kobun Launch	623+P	20	1	35	-37	-38	M	Projectile
 MOVE	HYPER	King Kobun	214+PP	12	1	138	Launch	-88	M	
 MOVE	HYPER	Lunch Rush	236+PP	23	4	96	KD	-82	M	
 NOTE	Bonne Strike: recovery continues in a later state, so it is not listed

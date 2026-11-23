@@ -13,7 +13,7 @@ MOVE	NORM	5LP (far)	5LP	3	2	6	+4	+3	M
 MOVE	NORM	5MP (near)	5MP	5	6	8	Launch	+0	M	Launcher
 MOVE	NORM	5MP (far)	5MP	8	7	13	-1	-6	M	
 MOVE	NORM	5HP (near)	5HP	7	6	20	+5	-2	M	
-MOVE	NORM	5HP (far)	5HP	12	4	22	-2	-8	M	
+MOVE	NORM	5HP (far)	5HP	12	4	22	-1	-8	M	
 MOVE	NORM	5LK (near)	5LK	5	2	6	+4	+3	M	
 MOVE	NORM	5LK (far)	5LK	6	5	8	-1	-2	M	
 MOVE	NORM	5MK (near)	5MK	9	4	12	+3	-2	M	
@@ -24,7 +24,7 @@ MOVE	NORM	2LP (near)	2LP	3	2	4	+6	+5	M
 MOVE	NORM	2LP (far)	2LP	7	2	8	+2	+1	M	
 MOVE	NORM	2MP (near)	2MP	5	4	8	+7	+2	M	
 MOVE	NORM	2MP (far)	2MP	8	7	11	+1	-4	M	
-MOVE	NORM	2HP (near)	2HP	7	6	18	+0	-6	M	
+MOVE	NORM	2HP (near)	2HP	7	6	18	+1	-6	M	
 MOVE	NORM	2HP (far)	2HP	9	4	20	+5	-2	M	
 MOVE	NORM	2LK (near)	2LK	5	2	6	+4	+3	M	Low
 MOVE	NORM	2LK (far)	2LK	-	-	-	-	-	C	Low
