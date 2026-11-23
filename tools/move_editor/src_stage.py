@@ -23,6 +23,7 @@ from typing import Dict, List, Optional, Set, Tuple, Union
 
 from . import char_props
 from . import frame_data as fd
+from . import nml_cancels
 from . import src_patch
 from .src_patch import SrcPatchError
 
@@ -35,7 +36,7 @@ def _remove_mirrors() -> None:
         shutil.rmtree(m, ignore_errors=True)
 
 
-KINDS = ("assist", "unison", "counter", "offset", "type", "timer", "prop")
+KINDS = ("assist", "unison", "counter", "offset", "type", "timer", "prop", "nml")
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class SrcOp:
     entry: Optional[int] = None  # unison: the entry of a slot that picks among several hypers (Silver Samurai)
     value: Optional[Union[int, float]] = None  # offset, type (sel_type_name index), timer frames or a property
     twin: bool = True  # assist / unison: change the twin routine (plXX_sp_zero / plXX_sp_gattai) in the same write
+    rules: Optional[Tuple["nml_cancels.NmlRule", ...]] = None  # nml: the character's whole rule list (key "rules")
 
     def describe(self) -> str:
         bits = [f"{self.kind} {self.key}"]
@@ -59,6 +61,8 @@ class SrcOp:
                 bits.append(f"{name}={v}")
         if self.kind in ("assist", "unison") and not self.twin:
             bits.append("twin=False")
+        if self.rules is not None:
+            bits.append(f"{len(self.rules)} rule(s)")
         return " ".join(bits)
 
 
@@ -81,6 +85,8 @@ def run_op(root: Path, char_id: int, op: SrcOp) -> List[Path]:
         return src_patch.set_timer_frames(root, td, op.value)
     if op.kind == "prop" and op.value is not None:
         return char_props.apply_change(root, char_id, op.key, op.value)
+    if op.kind == "nml" and op.rules is not None:
+        return nml_cancels.apply_change(root, char_id, op.rules)
     raise SrcPatchError(f"cannot apply {op.describe()}: not a known change")
 
 
@@ -91,6 +97,7 @@ def stage_files(char_id: int) -> List[str]:
     for fname, _func, _macros in fd.TIMER_GAUGE_SOURCES.get(char_id, []):
         rel.append(f"src/{fname}")
     rel += char_props.files_for(char_id)
+    rel += nml_cancels.files_for()
     return list(dict.fromkeys(rel))
 
 
