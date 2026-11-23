@@ -56,24 +56,26 @@ Command Normals
 
 Specials
 --------
-  Move                       | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  ---------------------------+----------+----+-----+-----+-----+-----+-----+-----------
-  Banishing Flat (LP)        | 623+LP   | 15 | 1   | 35  | -5  | -6  | [M] | Projectile
-  Banishing Flat (HP)        | 623+HP   | 15 | 1   | 35  | -5  | -6  | [M] | Projectile
-  Spinning Pile Driver       | 360+P    | -  | -   | -   | -   | -   | [-] | Soft KD
-  Flying Powerbomb (LK)      | 41236+LK | -  | -   | -   | -   | -   | [-] | Soft KD
-  Flying Powerbomb (HK)      | 41236+HK | -  | -   | -   | -   | -   | [-] | Soft KD
-  Aerial Russian Slam (LK)   | 623+LK   | -  | -   | -   | -   | -   | [-] | Soft KD
-  Aerial Russian Slam (HK)   | 623+HK   | -  | -   | -   | -   | -   | [-] | Soft KD
-  Vodka Fire (Mecha Zangief) | 236+P    | 26 | 1   | 69  | KD  | -   | [M] | Soft KD
+  Move                        | Input    | St | Act | Rec | Hit | Blk | Src | Properties
+  ----------------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  Spinning Pile Driver        | 360+P    | -  | -   | -   | -   | -   | [-] | Soft KD
+  Aerial Russian Slam (LK)    | 623+LK   | -  | -   | -   | -   | -   | [-] | Soft KD
+  Aerial Russian Slam (HK)    | 623+HK   | -  | -   | -   | -   | -   | [-] | Soft KD
+  Banishing Flat (LP)         | 623+LP   | 15 | 1   | 35  | -5  | -6  | [M] | Projectile
+  Banishing Flat (HP)         | 623+HP   | 15 | 1   | 35  | -5  | -6  | [M] | Projectile
+  Flying Powerbomb (LK)       | 41236+LK | -  | -   | -   | -   | -   | [-] | Soft KD
+  Flying Powerbomb (HK)       | 41236+HK | -  | -   | -   | -   | -   | [-] | Soft KD
+  Mecha Flying Powerbomb (LK) | 41236+LK | -  | -   | -   | -   | -   | [-] | Soft KD
+  Mecha Flying Powerbomb (HK) | 41236+HK | -  | -   | -   | -   | -   | [-] | Soft KD
+  Vodka Fire (Mecha Zangief)  | 236+P    | 26 | 1   | 69  | KD  | -   | [M] | Soft KD
 
 Hypers
 ------
   Move                               | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   -----------------------------------+--------+----+-----+-----+--------+-----+-----+------------
   Final Atomic Buster                | 360+PP | -  | -   | -   | -      | -   | [-] | Soft KD
-  Ultra Final Atomic Buster          | 360+KK | -  | -   | -   | -      | -   | [-] | Soft KD
   Iron Body (Mecha Zangief and back) | 421+LK | -  | -   | 88  | -      | -   | [M] |
+  Ultra Final Atomic Buster          | 360+KK | -  | -   | -   | -      | -   | [-] | Soft KD
   Siberian Blizzard (Mecha Zangief)  | 360+KK | 11 | 51  | 46  | Launch | -76 | [M] | Invuln:4-7F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

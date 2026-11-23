@@ -35,15 +35,17 @@ MOVE	CMD	Jump LK, stick down	j.2LK	9	21	0	+18	+13	M	Overhead
 MOVE	CMD	Command Throw	214+LP	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Throw (punch)	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	CMD	Crouching Kick Throw	3+HK	-	-	-	-	-	-	Throw
-MOVE	SPEC	Banishing Flat (LP)	623+LP	15	1	35	-5	-6	M	Projectile
-MOVE	SPEC	Banishing Flat (HP)	623+HP	15	1	35	-5	-6	M	Projectile
 MOVE	SPEC	Spinning Pile Driver	360+P	-	-	-	-	-	-	Soft KD
-MOVE	SPEC	Flying Powerbomb (LK)	41236+LK	-	-	-	-	-	-	Soft KD
-MOVE	SPEC	Flying Powerbomb (HK)	41236+HK	-	-	-	-	-	-	Soft KD
 MOVE	SPEC	Aerial Russian Slam (LK)	623+LK	-	-	-	-	-	-	Soft KD
 MOVE	SPEC	Aerial Russian Slam (HK)	623+HK	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Banishing Flat (LP)	623+LP	15	1	35	-5	-6	M	Projectile
+MOVE	SPEC	Banishing Flat (HP)	623+HP	15	1	35	-5	-6	M	Projectile
+MOVE	SPEC	Flying Powerbomb (LK)	41236+LK	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Flying Powerbomb (HK)	41236+HK	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Mecha Flying Powerbomb (LK)	41236+LK	-	-	-	-	-	-	Soft KD
+MOVE	SPEC	Mecha Flying Powerbomb (HK)	41236+HK	-	-	-	-	-	-	Soft KD
 MOVE	SPEC	Vodka Fire (Mecha Zangief)	236+P	26	1	69	KD	-	M	Soft KD
 MOVE	HYPER	Final Atomic Buster	360+PP	-	-	-	-	-	-	Soft KD
-MOVE	HYPER	Ultra Final Atomic Buster	360+KK	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Iron Body (Mecha Zangief and back)	421+LK	-	-	88	-	-	M	
+MOVE	HYPER	Ultra Final Atomic Buster	360+KK	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Siberian Blizzard (Mecha Zangief)	360+KK	11	51	46	Launch	-76	M	Invuln:4-7F
