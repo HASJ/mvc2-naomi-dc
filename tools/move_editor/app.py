@@ -123,6 +123,7 @@ from . import keymap
 from . import tooltip as _tip
 from .move_tree_view import MoveTreeView
 from .theme import Theme
+from .char_panel import CharacterPanelMixin
 
 import gen_movelists as gm  # noqa: E402  (tools/ is on sys.path once editor_data is imported)
 
@@ -191,6 +192,15 @@ def _parse_int(text: str) -> Optional[int]:
         except ValueError:
             continue
     return None
+
+
+def _parse_float(text: str) -> Optional[float]:
+    """A number as typed (a comma works as the point); None when it is not a finite one."""
+    try:
+        v = float(text.strip().replace(",", "."))
+    except ValueError:
+        return None
+    return v if math.isfinite(v) else None
 
 
 class _ChoiceModel:
@@ -294,7 +304,7 @@ class _EditorSnapshot:
     overrides: Optional[dict] = None  # the working copy of move_overrides/char_XX.json (override_edit.py)
 
 
-class MoveEditorApp:
+class MoveEditorApp(CharacterPanelMixin):
     """Main Move Property, State/Animation & Interactive Hitbox Editor window."""
 
     def __init__(self, root: tk.Tk, repo_root: Path) -> None:
@@ -707,20 +717,22 @@ class MoveEditorApp:
             self._jump_to_state(nxt[0], nxt[1], sync_hit=self.var_sync_action_hit.get())
 
     def _wire_field(self, w, var: tk.Variable, apply: Callable[[], None], lo: Optional[int] = None,
-                    hi: Optional[int] = None, name: str = "") -> None:
+                    hi: Optional[int] = None, name: str = "", real: bool = False) -> None:
         """One behaviour for every number or text field: it applies on Enter and when it loses the focus, Escape puts
         the text back, Shift+Up / Shift+Down step a number by 10, and a value that cannot be used turns the field red
-        with the reason in the status bar (nothing is applied until it is usable)."""
+        with the reason in the status bar (nothing is applied until it is usable). `real` makes it a decimal number (Shift
+        steps it by 1.0, the arrows by the spinbox's own increment)."""
         numeric = lo is not None and hi is not None
+        parse = _parse_float if real else _parse_int
         label = name or "Value"
         state: Dict[str, Optional[str]] = {"orig": None}
 
         def check(text: str) -> Optional[str]:
             if not numeric:
                 return None
-            v = _parse_int(text)
+            v = parse(text)
             if v is None:
-                return f"{label}: '{text.strip()}' is not a whole number (use {lo} to {hi})."
+                return f"{label}: '{text.strip()}' is not {'a number' if real else 'a whole number'} (use {lo:g} to {hi:g})."
             if not lo <= v <= hi:  # type: ignore[operator]
                 return f"{label}: {v} is outside {lo} to {hi}."
             return None
@@ -755,10 +767,13 @@ class MoveEditorApp:
             return "break"
 
         def step(_e, delta: int) -> str:
-            cur = _parse_int(w.get())
+            cur = parse(w.get())
             if cur is None:
-                cur = int(lo)  # type: ignore[arg-type]
-            var.set(max(lo, min(hi, cur + delta)))  # type: ignore[type-var,arg-type]
+                cur = lo  # type: ignore[assignment]
+            if real:
+                var.set(f"{max(lo, min(hi, round(cur + delta / 10, 6))):g}")  # type: ignore[type-var,arg-type]
+            else:
+                var.set(max(lo, min(hi, cur + delta)))  # type: ignore[type-var,arg-type]
             commit("enter")
             return "break"
 
@@ -781,6 +796,10 @@ class MoveEditorApp:
         if isinstance(w, ttk.Spinbox):  # an arrow click applies the same way, and counts as the text being applied
             w.configure(command=lambda: commit("spin"))
         w._mv_commit = commit  # type: ignore[attr-defined]  # tests and scripts apply a field like Enter would
+        # what the key bindings run, for tests (a withdrawn window has no focus to send key events to)
+        w._mv_focus_in = lambda: on_focus_in(None)  # type: ignore[attr-defined]
+        w._mv_escape = lambda: on_escape(None)  # type: ignore[attr-defined]
+        w._mv_step = lambda delta: step(None, delta)  # type: ignore[attr-defined]
 
     # ------------------------------------------------------------------
     # Theme
@@ -886,7 +905,11 @@ class MoveEditorApp:
         areas: List[str] = []
         if self.dirty_data:
             areas.append("character data")
-        if self.dirty_src_c or (self.src_stage is not None and bool(self.src_stage.ops)):
+        staged = self.src_stage.ops if self.src_stage is not None else []
+        props_staged = any(op.kind == "prop" for op in staged)
+        if props_staged:
+            areas.append("character properties")
+        if any(op.kind != "prop" for op in staged) or (self.dirty_src_c and not props_staged):
             areas.append("source")
         if self.bounce_dirty:
             areas.append("bounces")
@@ -1614,11 +1637,16 @@ class MoveEditorApp:
 
     # -- The other workspaces ----------------------------------------------
     def _build_character_workspace(self, page: ttk.Frame) -> None:
-        lbl = ttk.Label(page, text="Character settings are coming: per-character values that live outside the animation scripts "
-                                   "(air dash speed and similar) will be edited on this page.", style="Muted.TLabel",
-                        wraplength=640, justify="left")
-        lbl.pack(anchor="nw")
-        attach_tooltip(lbl, FIELD_TOOLTIPS["character_note"])
+        sf = ScrollableFrame(page)
+        sf.pack(fill="both", expand=True)
+        self._scrollers.append(sf)
+        self.char_box = ttk.Frame(sf.inner)  # filled by _build_character_panel when a character is loaded
+        self.char_box.pack(fill="x", anchor="nw")
+        self.char_fields = {}
+        self.char_jump_text = {}
+        self.char_sig = ()
+        self._char_cp = None
+        self._char_refreshing = False
 
     def _build_assist_workspace(self, page: ttk.Frame) -> None:
         sf = ScrollableFrame(page)
@@ -1866,7 +1894,7 @@ class MoveEditorApp:
         self.selected_box_slot = snap.box_slot
         if self.src_stage is not None and tuple(self.src_stage.ops) != tuple(snap.src_ops):
             self.src_stage.reset(snap.src_ops)
-            self._refresh_assist_panel()
+            self._refresh_src_panels()
         if snap.overrides is not None and snap.overrides != self.overrides:
             self.overrides = copy.deepcopy(snap.overrides)
             self._apply_overrides_to_page()
@@ -2036,7 +2064,7 @@ class MoveEditorApp:
         self.src_stage = SrcStage(self.repo_root, char_id)
 
         self.var_category.set("All Categories")
-        self._refresh_assist_panel()
+        self._refresh_src_panels(rebuild=True)
         self._refresh_move_dropdown()
         self._populate_move_tree()
         self._refresh_override_panel()
@@ -4380,7 +4408,7 @@ class MoveEditorApp:
         if ok:
             self.dirty_src_c = True
             self.set_status(f"Staged {op.describe()} (Save writes it to src/ and backs it up; then Rebuild EXE).")
-        self._refresh_assist_panel()
+        self._refresh_src_panels()
         return ok
 
     def _jump_to_assist_move(self, slot: str) -> None:
@@ -4534,7 +4562,7 @@ class MoveEditorApp:
             return False
         written = stage.commit()
         stage.reset(())
-        self._refresh_assist_panel()
+        self._refresh_src_panels()
         return bool(written)
 
     def _rebuild_editor_moves(self) -> None:
