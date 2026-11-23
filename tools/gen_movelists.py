@@ -130,8 +130,9 @@ class Row:
     unused: bool = False  # the override file marks the move "skip": the game never starts it
     form: Optional[str] = None  # the character's form (`mc.FormsCfg.forms` id) the move is for; None: the same in every form
     recipe: Dict[str, object] = field(default_factory=dict)  # kind, air, extra props, defence flags, ... (see `refill`)
-    # the advantage columns ("hit", "blk") the generator leaves at "-" on purpose (an airborne move: its advantage depends
-    # on where it lands). The page shows the measured number there, and a difference is not a mismatch (`merge_measured`).
+    # the columns ("hit", "blk", "rec") the generator leaves at "-" on purpose (an airborne move: its advantage depends
+    # on where it lands; an animation that ends on an active frame: its recovery runs in a later state). The page shows
+    # the measured number there, and a difference is not a mismatch (`merge_measured`).
     adv_dash: Tuple[str, ...] = ()
 
     def values(self) -> Dict[str, str]:
@@ -261,15 +262,17 @@ def fill_timing(
     row.st = "-" if hold_start else str(timing.startup)
     row.act = "-" if hold_start else _fmt_active(timing)
     row.rec = "-" if (hold_start or hold_end) else str(timing.recovery)
+    rec_dash: Tuple[str, ...] = ()
     if not (hold_start or hold_end) and timing.recovery == 0:
         # the animation ends on an active frame: the recovery runs in another state (landing, follow-up)
         row.rec = "-"
+        rec_dash = ("rec",)
         row.notes.append(f"{row.name}: recovery continues in a later state, so it is not listed")
-    row.adv_dash = ()
+    row.adv_dash = rec_dash
     if airborne:
         row.hit = adv.reaction or "-"
         row.blk = "-"
-        row.adv_dash = ("blk",) if adv.reaction else ("hit", "blk")
+        row.adv_dash = rec_dash + (("blk",) if adv.reaction else ("hit", "blk"))
     elif hold_start or hold_end or row.rec == "-":
         row.hit = adv.reaction or "-"
         row.blk = "-"

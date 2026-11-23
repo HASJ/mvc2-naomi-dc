@@ -541,13 +541,37 @@ class AirborneAdvantageMergeTests(unittest.TestCase):
         _, mismatches = self.merge(dict(st="5", act="4", rec="9", hit="KD"), ("5", "4", "9", "HKD", "+1"), adv_dash=("blk",))
         self.assertEqual(mismatches[0]["deltas"], {"hit": None})
 
+    def test_a_rec_dash_is_not_a_mismatch_and_shows_the_measured_number(self):
+        # the animation ends on an active frame: the generator lists no recovery, the measurement counts the landing
+        row, mismatches = self.merge(dict(st="5", act="4", rec="-"), ("5", "4", "0", "+3", "+1"), adv_dash=("rec", "hit", "blk"))
+        self.assertEqual(mismatches, [])
+        self.assertEqual((row.src, row.rec), ("M", "0"))
+
+    def test_a_rec_dash_does_not_hide_a_difference_in_another_column(self):
+        _, mismatches = self.merge(dict(st="5", act="4", rec="-"), ("5", "6", "7", "+3", "+1"), adv_dash=("rec", "hit", "blk"))
+        self.assertEqual(mismatches[0]["deltas"], {"act": 2})
+
+    def test_a_rec_the_generator_filled_is_still_compared(self):
+        _, mismatches = self.merge(dict(st="5", act="4", rec="9"), ("5", "4", "12", "+3", "+1"), adv_dash=("rec", "hit", "blk"))
+        self.assertEqual(mismatches[0]["deltas"], {"rec": 3})
+
+    @need_disc
+    def test_the_generator_dashes_rec_when_the_animation_ends_on_an_active_frame(self):
+        data = fd.load_char_binary(REPO, 0, DISC)
+        ref_damage = fd.damage_durations(data)
+        bounce = gm.c_data.parse_bounce_rules(REPO)
+        rows = {r.move_id: r for r in gm.build_normals(data, ref_damage, bounce, {}, fd.extract_plain_normals(REPO, 0))}
+        self.assertEqual(rows["norm_jlk"].rec, "-")
+        self.assertEqual(rows["norm_jlk"].adv_dash, ("rec", "hit", "blk"))
+        self.assertNotIn("rec", rows["norm_5lp"].adv_dash)
+
     @need_disc
     def test_the_generator_marks_airborne_rows_only(self):
         data = fd.load_char_binary(REPO, 0, DISC)
         ref_damage = fd.damage_durations(data)
         bounce = gm.c_data.parse_bounce_rules(REPO)
         rows = {r.move_id: r for r in gm.build_normals(data, ref_damage, bounce, {}, fd.extract_plain_normals(REPO, 0))}
-        self.assertEqual(rows["norm_jlk"].adv_dash, ("hit", "blk"))
+        self.assertIn("hit", rows["norm_jlk"].adv_dash)
         self.assertEqual(rows["norm_5lp"].adv_dash, ())
 
 
