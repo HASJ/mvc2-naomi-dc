@@ -13,7 +13,7 @@ MOVE	NORM	Stand MP	5MP	7	12	17	+2	-3	M
 MOVE	NORM	Stand HP	5HP	11	34(14)	47	Launch	-54	M	
 MOVE	NORM	Stand LK	5LK	7	12	28	KD	-17	M	
 MOVE	NORM	Stand MK	5MK	9	32	16	-13	-18	M	
-MOVE	NORM	Stand HK	5HK	31	1	19	Launch	+7	M	
+MOVE	NORM	Stand HK	5HK	13	2	46	Launch	+7	M	
 MOVE	NORM	Crouch LP	2LP	5	6	4	+2	+1	M	
 MOVE	NORM	Crouch MP	2MP	-	-	-	-	-	-	
 MOVE	NORM	Crouch HP	2HP	11	4	38	Launch	-24	M	Launcher

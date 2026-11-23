@@ -31,12 +31,12 @@ MOVE	SPEC	Gadouken (LP)	236+LP	13	1	33	Launch	-15	M	Projectile
 MOVE	SPEC	Gadouken (HP)	236+HP	13	1	33	Launch	-15	M	Projectile
 MOVE	SPEC	Kouryuuken (LP)	623+LP	5	14	29	Launch	-25	M	
 MOVE	SPEC	Kouryuuken (HP)	623+HP	5	22	50	Launch	-54	M	
-MOVE	SPEC	Dankuukyaku (LK)	214+LK	-	-	38	-	-	M	
-MOVE	SPEC	Dankuukyaku (HK)	214+HK	-	-	76	-	-	M	
+MOVE	SPEC	Dankuukyaku (LK)	214+LK	13	8	18	-1	-8	M	
+MOVE	SPEC	Dankuukyaku (HK)	214+HK	9	34(24)	24	KD	-14	M	
 MOVE	SPEC	Zenten Chouhatsu	236+Start	-	-	104	-	-	M	
 MOVE	SPEC	Kouten Chouhatsu	214+Start	-	-	104	-	-	M	
-MOVE	SPEC	Dankuukyaku in the air (LK)	air 214+LK	-	-	26	-	-	M	
-MOVE	SPEC	Dankuukyaku in the air (HK)	air 214+HK	-	-	58	-	-	M	
+MOVE	SPEC	Dankuukyaku in the air (LK)	air 214+LK	9	8	10	-	-	M	
+MOVE	SPEC	Dankuukyaku in the air (HK)	air 214+HK	5	34(24)	20	-44	-51	M	
 MOVE	SPEC	Premium Sign (LK)	236+LK	14	32	66	-13	-7	M	
 MOVE	SPEC	Premium Sign (HK)	236+HK	64	32	66	-13	-7	M	
 MOVE	HYPER	Shinkuu Gadouken	236+PP	26	1	55	Launch	+2	M	Projectile

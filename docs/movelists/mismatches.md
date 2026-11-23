@@ -3342,8 +3342,6 @@ Input `63214+P`, status OK.
 | hit | -31 | Launch |  |
 | blk | -38 | -31 | +7 |
 
-Harness note: st_from_hit
-
 ## Doctor Doom (0f): Molecular Shield `sp_shield:*`
 
 Input `63214+K`, status OK.
@@ -3482,13 +3480,11 @@ Input `5HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 13 | 31 | +18 |
-| act | 2 | 1 | -1 |
-| rec | 46 | 19 | -27 |
+| st | 13 | 13 |  |
+| act | 2 | 2 |  |
+| rec | 46 | 46 |  |
 | hit | Launch | Launch |  |
 | blk | -24 | +7 | +31 |
-
-Harness note: st_from_hit
 
 ## Tron Bonne (10): Crouch LK `norm_2lk`
 
@@ -3894,11 +3890,9 @@ Input `236+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 9 | 9 |  |
 | act | 4 | 4 |  |
-| rec | 44 | 245 | +201 |
+| rec | 44 | 246 | +202 |
 | hit | Launch | KD |  |
 | blk | -30 | -30 |  |
-
-Harness note: st_from_hit
 - code timer: `shl11_02_b_init:261 timer0 {'LK': 4, 'HK': 4}`
 - code timer: `shl11_02_b_fly:291 timer0 {'LK': 4, 'HK': 4}`
 - code timer: `rocket_wait:2163 timer0 {'LK': 7, 'HK': 7}`
@@ -4329,13 +4323,11 @@ Input `HK, LP, 2, LK, HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 13 | 14 | +1 |
-| act | - | 1 |  |
-| rec | 184 | 237 | +53 |
+| st | 13 | 10 | -3 |
+| act | - | 2 |  |
+| rec | 184 | 262 | +78 |
 | hit | Launch | Launch |  |
 | blk | -167 | -59 | +108 |
-
-Harness note: st_from_hit
 - code timer: `ef_magie_fall:1845 timer0 {'LP': 20, 'HP': 20}`
 - code timer: `ef_magie_fall:1854 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `ef_magie_land:1880 timer0 {'LP': 0, 'HP': 0}`
@@ -4626,13 +4618,13 @@ Input `2HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 9 | 21 | +12 |
-| act | 20(8) | 4 |  |
+| st | 9 | 9 |  |
+| act | 20(8) | 20(8) |  |
 | rec | 16 | 16 |  |
 | hit | +9 | -7 | -16 |
 | blk | +2 | +2 |  |
 
-Harness note: st_from_hit
+Harness note: st_from_hit,keep_act
 
 ## Amingo (15): Crouch HK `norm_2hk`
 
@@ -4971,13 +4963,11 @@ Input `5HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 9 | 21 | +12 |
-| act | 2 | 1 | -1 |
-| rec | 8 | 32 | +24 |
+| st | 9 | 9 |  |
+| act | 2 | 2 |  |
+| rec | 8 | 45 | +37 |
 | hit | +17 | +4 | -13 |
 | blk | +10 | -27 | -37 |
-
-Harness note: st_from_hit
 
 ## Cable (17): Jump MP `norm_jmp`
 
@@ -5822,13 +5812,11 @@ Input `623+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 53 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
+| st | - | 12 |  |
+| act | - | 15 |  |
+| rec | - | 27 |  |
+| hit | - | Launch |  |
+| blk | - | -24 |  |
 
 ## Mega Man (1c): Mega Uppercut (HP) `sp_upper:HP`
 
@@ -5836,13 +5824,11 @@ Input `623+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 66 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
+| st | - | 9 |  |
+| act | - | 29 |  |
+| rec | - | 29 |  |
+| hit | - | Launch |  |
+| blk | - | -40 |  |
 
 ## Mega Man (1c): Weapon Activation `sp_item:*`
 
@@ -6892,8 +6878,6 @@ Input `236+LK`, status OK.
 | hit | -11 | Launch |  |
 | blk | -18 | -2 | +16 |
 
-Harness note: st_from_hit
-
 ## Felicia (20): Sand Splash (HK) `sp_sand:HK`
 
 Input `236+HK`, status OK.
@@ -6905,8 +6889,6 @@ Input `236+HK`, status OK.
 | rec | 33 | 33 |  |
 | hit | -11 | Launch |  |
 | blk | -18 | -2 | +16 |
-
-Harness note: st_from_hit
 
 ## Felicia (20): Cat Spike (LP) `sp_spike:LP`
 
@@ -7637,13 +7619,11 @@ Input `214+LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 38 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
+| st | - | 13 |  |
+| act | - | 8 |  |
+| rec | - | 18 |  |
+| hit | - | -1 |  |
+| blk | - | -8 |  |
 
 ## Dan (23): Dankuukyaku (HK) `sp_danku:HK`
 
@@ -7651,13 +7631,13 @@ Input `214+HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 76 |  |
-| hit | - | - |  |
-| blk | - | - |  |
+| st | - | 9 |  |
+| act | - | 34(24) |  |
+| rec | - | 24 |  |
+| hit | - | KD |  |
+| blk | - | -14 |  |
 
-Harness note: non_attack
+Harness note: st_from_hit
 
 ## Dan (23): Zenten Chouhatsu `sp_zenten:*`
 
@@ -7695,13 +7675,13 @@ Input `air 214+LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 26 |  |
+| st | - | 9 |  |
+| act | - | 8 |  |
+| rec | - | 10 |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
-Harness note: non_attack
+Harness note: whiffed,unblocked
 
 ## Dan (23): Dankuukyaku in the air (HK) `sp_jdanku:HK`
 
@@ -7709,13 +7689,11 @@ Input `air 214+HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 58 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
+| st | - | 5 |  |
+| act | - | 34(24) |  |
+| rec | - | 20 |  |
+| hit | - | -44 |  |
+| blk | - | -51 |  |
 
 ## Dan (23): Premium Sign (LK) `sp_sign:LK`
 
@@ -7744,8 +7722,6 @@ Input `236+HK`, status OK.
 | rec | 66 | 66 |  |
 | hit | -86 | -13 | +73 |
 | blk | -80 | -7 | +73 |
-
-Harness note: st_from_hit
 - code timer: `shl23_00_sign_fly:372 timer0 {'LK': 60, 'HK': 60}`
 - code timer: `shl23_00_sign_fly:380 timer0 {'LK': 30, 'HK': 30}`
 - code timer: `sign_init:2479 timer0 {'LK': 10}`
@@ -8940,8 +8916,6 @@ Input `632+LP`, status OK.
 | rec | 4 | 46 | +42 |
 | hit | +13 | +6 | -7 |
 | blk | +6 | -27 | -33 |
-
-Harness note: st_from_hit
 - code timer: `shl29_00_row:114 timer1 {'LP': -1, 'HP': -1}`
 - code timer: `quake_move:782 timer0 {'LP': 46, 'HP': 56}`
 - code timer: `quake_move:787 cancel_timer {'LP': 16, 'HP': 16}`
@@ -8957,8 +8931,6 @@ Input `632+HP`, status OK.
 | rec | 4 | 56 | +52 |
 | hit | +15 | -20 | -35 |
 | blk | +8 | -37 | -45 |
-
-Harness note: st_from_hit
 - code timer: `shl29_00_row:114 timer1 {'LP': -1, 'HP': -1}`
 - code timer: `quake_move:782 timer0 {'LP': 46, 'HP': 56}`
 - code timer: `quake_move:787 cancel_timer {'LP': 16, 'HP': 16}`
@@ -10944,8 +10916,6 @@ Input `5HK`, status OK.
 | hit | -33 | Freeze |  |
 | blk | -40 | +6 | +46 |
 
-Harness note: st_from_hit
-
 ## Blackheart (35): Crouch HP `norm_2hp`
 
 Input `2HP`, status OK.
@@ -11081,13 +11051,13 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 69 |  |
-| hit | - | - |  |
-| blk | - | - |  |
+| st | - | 9 |  |
+| act | - | 16 |  |
+| rec | - | 35 |  |
+| hit | - | Launch |  |
+| blk | - | -33 |  |
 
-Harness note: non_attack
+Harness note: st_from_hit
 
 ## Thanos (36): Titan Crush (HP) `sp_titan:HP`
 
@@ -11095,13 +11065,13 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 80 |  |
-| hit | - | - |  |
-| blk | - | - |  |
+| st | - | 11 |  |
+| act | - | 24 |  |
+| rec | - | 36 |  |
+| hit | - | Launch |  |
+| blk | - | -42 |  |
 
-Harness note: non_attack
+Harness note: st_from_hit
 
 ## Thanos (36): Death Sphere (LK) `sp_sphere:LK`
 

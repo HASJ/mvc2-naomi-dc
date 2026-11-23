@@ -48,20 +48,20 @@ Command Normals
 
 Specials
 --------
-  Move                        | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------------------------+------------+----+-----+-----+--------+-----+-----+-----------
-  Gadouken (LP)               | 236+LP     | 13 | 1   | 33  | Launch | -15 | [M] | Projectile
-  Gadouken (HP)               | 236+HP     | 13 | 1   | 33  | Launch | -15 | [M] | Projectile
-  Kouryuuken (LP)             | 623+LP     | 5  | 14  | 29  | Launch | -25 | [M] |
-  Kouryuuken (HP)             | 623+HP     | 5  | 22  | 50  | Launch | -54 | [M] |
-  Dankuukyaku (LK)            | 214+LK     | -  | -   | 38  | -      | -   | [M] |
-  Dankuukyaku (HK)            | 214+HK     | -  | -   | 76  | -      | -   | [M] |
-  Zenten Chouhatsu            | 236+Start  | -  | -   | 104 | -      | -   | [M] |
-  Kouten Chouhatsu            | 214+Start  | -  | -   | 104 | -      | -   | [M] |
-  Dankuukyaku in the air (LK) | air 214+LK | -  | -   | 26  | -      | -   | [M] |
-  Dankuukyaku in the air (HK) | air 214+HK | -  | -   | 58  | -      | -   | [M] |
-  Premium Sign (LK)           | 236+LK     | 14 | 32  | 66  | -13    | -7  | [M] |
-  Premium Sign (HK)           | 236+HK     | 64 | 32  | 66  | -13    | -7  | [M] |
+  Move                        | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ----------------------------+------------+----+--------+-----+--------+-----+-----+-----------
+  Gadouken (LP)               | 236+LP     | 13 | 1      | 33  | Launch | -15 | [M] | Projectile
+  Gadouken (HP)               | 236+HP     | 13 | 1      | 33  | Launch | -15 | [M] | Projectile
+  Kouryuuken (LP)             | 623+LP     | 5  | 14     | 29  | Launch | -25 | [M] |
+  Kouryuuken (HP)             | 623+HP     | 5  | 22     | 50  | Launch | -54 | [M] |
+  Dankuukyaku (LK)            | 214+LK     | 13 | 8      | 18  | -1     | -8  | [M] |
+  Dankuukyaku (HK)            | 214+HK     | 9  | 34(24) | 24  | KD     | -14 | [M] |
+  Zenten Chouhatsu            | 236+Start  | -  | -      | 104 | -      | -   | [M] |
+  Kouten Chouhatsu            | 214+Start  | -  | -      | 104 | -      | -   | [M] |
+  Dankuukyaku in the air (LK) | air 214+LK | 9  | 8      | 10  | -      | -   | [M] |
+  Dankuukyaku in the air (HK) | air 214+HK | 5  | 34(24) | 20  | -44    | -51 | [M] |
+  Premium Sign (LK)           | 236+LK     | 14 | 32     | 66  | -13    | -7  | [M] |
+  Premium Sign (HK)           | 236+HK     | 64 | 32     | 66  | -13    | -7  | [M] |
 
 Hypers
 ------

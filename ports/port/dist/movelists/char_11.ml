@@ -38,4 +38,4 @@ MOVE	SPEC	Grenade Launcher (LP)	623+LP	28	1	49	-	-	M	Soft KD
 MOVE	SPEC	Grenade Launcher (HP)	623+HP	28	1	49	-	-	M	Soft KD
 MOVE	HYPER	Hyper Charging Stars	236+PP	17	13	32	Launch	-17	M	
 MOVE	HYPER	Tyrant Escape	214+KK	44	1	104	KD	-77	M	Projectile,Invuln:33-221F
-MOVE	HYPER	Rocket Launcher	236+KK	9	4	245	KD	-30	M	
+MOVE	HYPER	Rocket Launcher	236+KK	9	4	246	KD	-30	M	

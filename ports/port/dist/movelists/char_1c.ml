@@ -28,8 +28,8 @@ MOVE	NORM	Jump MK	j.MK	5	13	8	+18	+13	M	Overhead
 MOVE	NORM	Jump HK	j.HK	7	11	10	+12	+7	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Mega Buster (charged)	[HP] release	9	1	37	+0	-7	M	Projectile
-MOVE	SPEC	Mega Uppercut (LP)	623+LP	-	-	53	-	-	M	
-MOVE	SPEC	Mega Uppercut (HP)	623+HP	-	-	66	-	-	M	
+MOVE	SPEC	Mega Uppercut (LP)	623+LP	12	15	27	Launch	-24	M	
+MOVE	SPEC	Mega Uppercut (HP)	623+HP	9	29	29	Launch	-40	M	
 MOVE	SPEC	Weapon Activation	236+P	26	1	39	Launch	+1	M	Projectile
 MOVE	SPEC	Special Weapon Change (LK)	236/623/214+LK	-	-	27	-	-	M	
 MOVE	SPEC	Special Weapon Change (HK)	236/623/214+HK	-	-	27	-	-	M	

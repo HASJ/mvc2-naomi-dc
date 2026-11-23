@@ -51,8 +51,8 @@ Specials
   Move                       | Input          | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------------+----------------+----+-----+-----+--------+-----+-----+-----------
   Mega Buster (charged)      | [HP] release   | 9  | 1   | 37  | +0     | -7  | [M] | Projectile
-  Mega Uppercut (LP)         | 623+LP         | -  | -   | 53  | -      | -   | [M] |
-  Mega Uppercut (HP)         | 623+HP         | -  | -   | 66  | -      | -   | [M] |
+  Mega Uppercut (LP)         | 623+LP         | 12 | 15  | 27  | Launch | -24 | [M] |
+  Mega Uppercut (HP)         | 623+HP         | 9  | 29  | 29  | Launch | -40 | [M] |
   Weapon Activation          | 236+P          | 26 | 1   | 39  | Launch | +1  | [M] | Projectile
   Special Weapon Change (LK) | 236/623/214+LK | -  | -   | 27  | -      | -   | [M] |
   Special Weapon Change (HK) | 236/623/214+HK | -  | -   | 27  | -      | -   | [M] |
