@@ -465,6 +465,35 @@ class HitstunInitTickTests(unittest.TestCase):
         self.assertEqual(fd.damage_durations(self.data0)[0], self.ref_damage[0])  # the table keeps the animation's own length
 
 
+class ProjectileSpawnTickTests(unittest.TestCase):
+    """The tick a projectile move spawns its shot on: the frame whose `type` is the code the character's routine reads."""
+
+    @staticmethod
+    def _data(fighter_types, shot_len=4):
+        def frame(ftype, ctr):
+            return CGFrame(0, ftype, ctr, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        anims = {(21, 0): [frame(t, c) for t, c in fighter_types], (23, 1): [frame(0, shot_len)]}
+        return fd.PlDatCharData(0, "source", [], [], {}, anims, [FrameBox()], [])
+
+    def _spawn(self, fighter_types):
+        data = self._data(fighter_types)
+        t = fd.compute_move_timing(data, [(21, 0, False), (23, 1, True)], has_hit=True)
+        self.assertTrue(t.projectile)
+        return t.startup
+
+    def test_a_0x80_frame_is_the_spawn(self):
+        self.assertEqual(self._spawn([(0, 1), (0, 4), (0x80, 1), (0, 6)]), 6)  # Ryu: 1 + 4 + 1 ticks, then the frame
+
+    def test_another_nonzero_type_spawns_when_there_is_no_0x80(self):
+        self.assertEqual(self._spawn([(0, 4), (0, 6), (0, 4), (1, 3), (0, 3)]), 15)  # Morrigan's Soul Fist: type 1
+
+    def test_a_0x80_frame_wins_over_an_earlier_other_type(self):
+        self.assertEqual(self._spawn([(0, 2), (3, 2), (0, 2), (0x80, 2), (0, 5)]), 7)
+
+    def test_no_signal_at_all_leaves_the_spawn_on_tick_one(self):
+        self.assertEqual(self._spawn([(0, 4), (0, 6)]), 1)
+
+
 class HitStopProgressTests(unittest.TestCase):
     """During hit stop `pl_frame_jump` (`pl_sub.c:1591-1612`) keeps stepping the attacker's animation through frames
     whose prm is 0x80; the ticks it steps are ticks the attacker no longer has to recover."""

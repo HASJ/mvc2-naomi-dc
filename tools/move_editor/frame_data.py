@@ -477,8 +477,11 @@ def compute_move_timing(
       directly before it that have no active frame and no hold sentinel are prepended; nothing is appended,
       so the recovery is the primary state's own.
     * With no active fighter state the move is a projectile: the startup is the tick that spawns the effect
-      (the first fighter frame with `ftype & 0x80`, else tick 1) plus the effect's startup minus one. The
-      projectile's hit is its first active tick, `active` is not defined (`projectile` is set) and the
+      plus the effect's startup minus one. The spawn is the first fighter frame with `ftype & 0x80`, else the first
+      with any `ftype`, else tick 1. `cg_type` is a code the character's own routine reads: Ryu's Hadouken and Morrigan's
+      Soul Fist spawn on any non-zero value (`s_pl00.c:1052-1054`, `s_pl03.c:1481-1483`), another Morrigan shot
+      on exactly 1 (`s_pl03.c:1927`). So no single bit is the signal; 0x80 is the one most characters use and
+      wins when present. The projectile's hit is its first active tick, `active` is not defined (`projectile` is set) and the
       fighter keeps recovering for the rest of its own states. A projectile's animation usually has no attack
       box (its hit box comes from the hit row's `range_box`), so with `has_hit` set the first effect state
       with frames counts as the projectile and is active from its first tick.
@@ -523,22 +526,25 @@ def compute_move_timing(
             has_hold=any(item[3].has_hold for item in fighter),
         )
     # projectile: find the spawn tick in the fighter's own states
-    spawn_tick = 1
-    elapsed = 0
-    found = False
     hold = any(item[3].has_hold for item in fighter)
-    for _, _, fr, t in fighter:
-        tick = 1
-        for f in fr:
-            dur, _ = frame_duration(f, hold_dur)
-            if dur and f.ftype & 0x80:
-                spawn_tick = elapsed + tick
-                found = True
-                break
-            tick += dur
-        if found:
-            break
-        elapsed += t.total
+
+    def first_tick(signal) -> Optional[int]:
+        elapsed = 0
+        for _, _, fr, t in fighter:
+            tick = 1
+            for f in fr:
+                dur, _ = frame_duration(f, hold_dur)
+                if dur and signal(f.ftype):
+                    return elapsed + tick
+                tick += dur
+            elapsed += t.total
+        return None
+
+    spawn_tick = first_tick(lambda ftype: ftype & 0x80)
+    if spawn_tick is None:
+        spawn_tick = first_tick(lambda ftype: ftype)
+    if spawn_tick is None:
+        spawn_tick = 1
     fighter_total = sum(item[3].total for item in fighter)
     startup = spawn_tick + (eff[3].startup or 1) - 1
     out = TimingResult(
