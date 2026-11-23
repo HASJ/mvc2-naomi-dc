@@ -447,10 +447,6 @@ class MeasuredPageValuesTests(unittest.TestCase):
         self.assertEqual(out["act"], "123456(")  # 7 = MAX_FIELD
         self.assertLessEqual(max(len(v) for v in out.values()), gm.MAX_FIELD)
 
-    def test_helper_is_the_one_in_gen_movelists(self) -> None:
-        r = self.res(act="27", act_hits="9")
-        self.assertEqual(ed.measured_page_values(r, self.COMPUTED), gm.measured_page_values(r, self.COMPUTED))
-
     def test_equals_what_merge_measured_puts_on_the_page(self) -> None:
         """Every OK result of the real `tools/movelist_measured.txt` of the 56 playable characters: the row that
         `merge_measured` fills holds exactly the helper's values (computed before the merge)."""

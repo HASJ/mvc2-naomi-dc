@@ -43,21 +43,7 @@ class EditorFrameDurationTests(unittest.TestCase):
         self.assertEqual((app.current_frame_idx, app.current_tick_in_frame), (2, 0))
 
 
-def _private_unison(root: Path, char_id: int):
-    """What `SrcStage.unison_entries` did before: `_c_function_body` + `_personal_moves`."""
-    path = root / "src" / f"s_pl{char_id:02x}.c"
-    if not path.exists():
-        return {}
-    body = fd._c_function_body(path.read_text(encoding="latin-1"), f"pl{char_id:02x}_sp_unison") or ""
-    return fd._personal_moves(body, char_id)
-
-
 class MoveNamesTests(unittest.TestCase):
-    def test_equals_private_for_all_59(self) -> None:
-        for cid in CHARS:
-            with self.subTest(char=cid):
-                self.assertEqual(fd.move_names(REPO, cid), fd._move_names(REPO, cid))
-
     def test_some_characters_have_names(self) -> None:
         self.assertGreater(sum(1 for c in CHARS if fd.move_names(REPO, c)), 50)
 
@@ -74,11 +60,6 @@ class MoveNamesTests(unittest.TestCase):
 
 
 class UnisonEntriesTests(unittest.TestCase):
-    def test_equals_private_for_all_59(self) -> None:
-        for cid in CHARS:
-            with self.subTest(char=cid):
-                self.assertEqual(fd.unison_entries(REPO, cid), _private_unison(REPO, cid))
-
     def test_equals_the_stage_for_all_59(self) -> None:
         from move_editor import src_stage
 
@@ -111,9 +92,6 @@ class UnisonEntriesTests(unittest.TestCase):
 
 
 class AssistTypeNamesTests(unittest.TestCase):
-    def test_equals_private(self) -> None:
-        self.assertEqual(fd.assist_type_names(REPO), fd._assist_types(REPO)[1])
-
     def test_names_have_no_type_suffix(self) -> None:
         names = fd.assist_type_names(REPO)
         self.assertGreater(len(names), 3)

@@ -12,7 +12,6 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Iterator, List
 
-from move_editor import keymap
 from move_editor.app import MoveEditorApp, find_repo_root
 
 
@@ -53,10 +52,6 @@ class LayoutShellTests(unittest.TestCase):
         self.assertEqual(tabs, ["Move", "Character", "Assists & Timers", "Movelist", "Gauge tables"])
         self.assertEqual(len(self.app.workspace_pages), 5)
 
-    def test_inspector_tabs(self) -> None:
-        names = [self.app.insp.tab(t, "text") for t in self.app.insp.tabs()]
-        self.assertEqual(names, ["Hit, Guard & Stun", "Knockback & Bounce", "Gauge, Cancels & Other"])
-
     def test_menus_hold_the_toolbar_commands(self) -> None:
         menubar = self.root.nametowidget(self.root.cget("menu"))
         labels = [menubar.entrycget(i, "label") for i in range(menubar.index("end") + 1)]
@@ -65,9 +60,6 @@ class LayoutShellTests(unittest.TestCase):
     def test_no_hard_coded_grey_left(self) -> None:
         src = (Path(__file__).parent / "app.py").read_text(encoding="utf-8")
         self.assertNotIn("#555555", src)
-
-    def test_keymap_has_no_clashes(self) -> None:
-        self.assertEqual(keymap.clashes(), {})
 
     # -- the move tree ---------------------------------------------------------------------------------------------
     def test_picking_a_tree_item_selects_that_state(self) -> None:

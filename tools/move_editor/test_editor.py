@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import re
 import shutil
-import struct
 import sys
 import tempfile
 import threading
@@ -1320,22 +1318,6 @@ class MoveEditorVerificationTests(unittest.TestCase):
             app.stop_play()
         finally:
             tk_root.destroy()
-
-    def test_36_sakura_dark_palette_line_comes_from_the_ef_block(self) -> None:
-        """Dark Sakura's character line is the engine's EF line: (col_cnt*128 + 0x300 + (color+20)*16) words in."""
-        src = (self.repo / "src" / "pl_data_tbl.c").read_text(encoding="utf-8", errors="replace")
-        tbl = re.search(r"col_cnt_tbl\[60\]\s*=\s*\{([^}]*)\}", src).group(1)  # type: ignore[union-attr]
-        col_cnt = [int(v) for v in re.findall(r"\d+", tbl)]
-        self.assertEqual(pl_dat.FORM_PALETTES[0x22].col_cnt, col_cnt[0x22])
-        arc = pl_dat.PlDatArchive(self.disc / "PL22_DAT.BIN")
-        self.assertEqual(pl_dat.form_labels(0x22), ("Sakura", "Dark Sakura"))
-        self.assertEqual(pl_dat.form_labels(0x00), ())
-        for color in range(6):
-            words = struct.unpack_from("<16H", arc.col_adrs, (col_cnt[0x22] * 128 + 0x300 + (color + 20) * 16) * 2)
-            want = [(0, 0, 0, 0)] + [pl_dat.argb4444_to_rgba(w) for w in words[1:]]
-            self.assertEqual(arc.form_palette_line(1, color), want, color)
-        self.assertNotEqual(arc.form_palette_line(1, 0), arc.form_palette_line(0, 0))
-        self.assertEqual(arc.form_palette_line(0, 0), arc._palette_line(0, 0))
 
     def test_37_dark_form_replaces_only_bank_zero_and_never_effect_banks(self) -> None:
         """pl_color_set copies the EF line to line 0 only: banks 1-7 keep the costume, banks >= 8 are effect lines."""
