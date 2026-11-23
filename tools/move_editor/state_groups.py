@@ -399,6 +399,11 @@ class MoveTree:
         return next((e for e in f.entries if name_part in e.name or name_part == e.input), None) if f else None
 
 
+def editor_key(em) -> str:
+    """The key of the tree entry of a movelist-page move (`Entry.key`)."""
+    return f"em:{em.move_id or em.label}:{em.input}"
+
+
 def model_actions(cd: "c_data.CharSourceData") -> List[ActionEntry]:
     """The character's animations that count: those the BIN reader keeps (not the padding alias groups, not groups
     from `ANIM_GROUPS` on)."""
@@ -470,7 +475,7 @@ class _Builder:
 
     # -- moves ----------------------------------------------------------------------------------------------------
     def editor_entry(self, em) -> Entry:
-        e = Entry(f"em:{em.move_id or em.label}:{em.input}", em.label, "move", em.input)
+        e = Entry(editor_key(em), em.label, "move", em.input)
         fighter = [s for s in em.states if not s[2]]
         effects = [s for s in em.states if s[2]]
         for g, a, eff in fighter + effects:
