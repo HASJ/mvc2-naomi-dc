@@ -240,6 +240,8 @@ class MoveTreeStructureTests(unittest.TestCase):
                 self.assertEqual(bool(i.shared_with), i.shared, i)
                 if i.kind == "anim":
                     self.assertRegex(i.raw, r"^.+ #\d+")
+                elif i.kind == "ver":
+                    self.assertRegex(i.raw, r"^version .+")
                 else:
                     self.assertTrue(i.raw.startswith("hit row 0x"), i.raw)
 
@@ -251,6 +253,9 @@ class MoveTreeStructureTests(unittest.TestCase):
                 for i in e.items:
                     users[(i.kind, i.ref)] = users.get((i.kind, i.ref), 0) + 1
         for i in t.items():
+            if i.kind == "ver":  # a version belongs to its own move and is never shared
+                self.assertFalse(i.shared, i)
+                continue
             self.assertEqual(i.shared, users[(i.kind, i.ref)] > 1, i)
 
     def test_an_item_is_listed_once_in_an_entry(self) -> None:
