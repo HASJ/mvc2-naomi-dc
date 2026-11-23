@@ -127,6 +127,11 @@ Items that belong to no version yet are under Unscheduled.
     - Superjump height (UpBack + Tag)
 - [-] Pushblock
   - Changes deferred
+- [/] Super Hop
+  - Find a way to make the move editor be capable of editing an individual character's Super Hop's properties, such as...
+    - Minimum height for Super Hop
+    - Air maneuverability/steering
+    - Rate of rise momentum's stoppage
 
 # v0.6: Training mode modernization and movelists
 
