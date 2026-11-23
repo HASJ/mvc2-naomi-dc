@@ -332,6 +332,20 @@ class MoveEditorVerificationTests(unittest.TestCase):
         finally:
             tk_root.destroy()
 
+    def test_09b_redirected_normal_shows_its_chain(self) -> None:
+        """Ryu's air LK plays (20, 3), not the catalog's (12, 0): the cancel summary still reads his j_lk_tbl."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            app._jump_to_state(20, 3)
+            self.assertIn("Normal Chain:", app.var_cancel_status.get())
+            app._jump_to_state(20, 1)  # a taunt-group animation that is no normal
+            self.assertNotIn("Normal Chain:", app.var_cancel_status.get())
+        finally:
+            tk_root.destroy()
+
     def test_09_cancel_options_and_overrides(self) -> None:
         """Verify cancel status display (chain/special/hyper/jump) and custom cancel rule toggling + C roundtrip."""
         # 1. C roundtrip in temp dir

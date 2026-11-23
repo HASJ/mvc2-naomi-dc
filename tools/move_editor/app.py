@@ -351,6 +351,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self.bounce_rules: List[BounceRule] = parse_bounce_rules(repo_root)
         self.cancel_rules: List[CancelRule] = parse_cancel_rules(repo_root)
         self.chain_tables: Dict[str, List[int]] = {}
+        self.plain_redirect: Dict[Tuple[int, int], Tuple[int, int]] = {}  # animation a plain normal really plays -> the catalog's (group, level)
         self.atck_gauge_tbl, _ = parse_atck_gauge_tbl(repo_root)
 
         self.filtered_actions: List[ActionEntry] = []  # the selectable rows of the Action / State list, in list order
@@ -2278,6 +2279,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
 
         self.char_data = load_character(self.repo_root, char_id)
         self.chain_tables = parse_chain_tables(self.repo_root, char_id)
+        self.plain_redirect = {
+            (g, a): key for key, (g, a, _sym, _no) in _fd.extract_plain_normals(self.repo_root, char_id).items() if (g, a) != key
+        }
         acts_meta = [
             (a.group, a.anim_idx, a.seq_name, self.char_data.sequences[a.seq_name].comment if a.seq_name in self.char_data.sequences else "")
             for a in self.char_data.actions
@@ -4223,8 +4227,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         hd = None if self.no_active_hit_data else self._current_hit_data()
 
         lines: List[str] = []
-        if act and act.group in (7, 8, 9, 10, 11, 12):
-            # Normal attack: check chain_tbl
+        nml_key = self.plain_redirect.get((act.group, act.anim_idx), (act.group, act.anim_idx)) if act else (-1, -1)
+        if act and nml_key[0] in (7, 8, 9, 10, 11, 12):
+            # Normal attack: check chain_tbl (a normal the code plays another animation for, Ryu's air LK, by its catalog slot)
             tbl_map = {
                 (7, 0): "lp_tbl", (7, 1): "mp_tbl", (7, 2): "hp_tbl",
                 (8, 0): "lk_tbl", (8, 1): "mk_tbl", (8, 2): "hk_tbl",
@@ -4235,7 +4240,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                 (12, 0): "j_lk_tbl", (12, 1): "j_mk_tbl", (12, 2): "j_hk_tbl",
                 (12, 3): "sj_lk_tbl", (12, 4): "sj_mk_tbl", (12, 5): "sj_hk_tbl",
             }
-            tname = tbl_map.get((act.group, act.anim_idx))
+            tname = tbl_map.get(nml_key)
             tbl = self.chain_tables.get(tname) if tname else None
             if tbl:
                 btn_names = ["LP", "HP", "LK", "HK"]

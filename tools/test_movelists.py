@@ -367,6 +367,45 @@ class TimerAndAssistTests(unittest.TestCase):
         self.assertEqual(gm.main(["--check"]), 0)
 
 
+@need_disc
+class PlainNormalPickTests(unittest.TestCase):
+    """A character's code can play another animation than the catalog's group 7..12 / level row for a plain normal
+    (Ryu's air LK, MK and MP are group 20): the catalog follows the code (`fd.extract_plain_normals`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bounce = mc_bounce = gm.c_data.parse_bounce_rules(REPO)
+        cls.ref_damage = fd.damage_durations(fd.load_char_binary(REPO, 0, DISC))
+        cls.rows = {}
+        for cid in (0x00, 0x05):
+            data = fd.load_char_binary(REPO, cid, DISC)
+            cls.rows[cid] = {r.move_id: r for r in gm.build_normals(data, cls.ref_damage, mc_bounce, {}, fd.extract_plain_normals(REPO, cid))}
+
+    def test_ryu_picks_follow_the_code(self):
+        plain = fd.extract_plain_normals(REPO, 0x00)
+        self.assertEqual(plain[(12, 0)][:2], (20, 3))  # j.LK
+        self.assertEqual(plain[(12, 1)][:2], (20, 4))  # j.MK
+        self.assertEqual(plain[(11, 1)][:2], (20, 2))  # j.MP
+
+    def test_ryu_air_kicks_use_the_animation_the_game_plays(self):
+        jlk, jmk = self.rows[0x00]["norm_jlk"], self.rows[0x00]["norm_jmk"]
+        self.assertEqual((jlk.states[0][:2], jlk.st), ((20, 3), "8"))
+        self.assertEqual((jmk.states[0][:2], jmk.st), ((20, 4), "10"))
+
+    def test_ryu_unredirected_normals_keep_their_group(self):
+        r = self.rows[0x00]["norm_5lp"]
+        self.assertEqual((r.states[0][:2], r.st), ((7, 0), "4"))
+
+    def test_character_without_redirects_is_unchanged(self):
+        plain = fd.extract_plain_normals(REPO, 0x05)
+        for (fgrp, case), pick in plain.items():
+            self.assertEqual(pick[:2], (fgrp, case), f"Strider {fgrp},{case}")
+        for row in self.rows[0x05].values():
+            group, anim = row.states[0][:2]
+            self.assertIn(group, (7, 8, 9, 10, 11, 12), row.move_id)
+            self.assertEqual(anim, "LMH".index(row.name[-2]), row.move_id)
+
+
 class MergeMeasuredTests(unittest.TestCase):
     def run_merge(self, result_lines):
         d = tempfile.TemporaryDirectory()

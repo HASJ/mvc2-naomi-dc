@@ -1613,6 +1613,58 @@ def _indexed_attack(text: str, name: str, index: int) -> str:
     return items[index] if 0 <= index < len(items) else ""
 
 
+def _case_branches(block: str, tail: str, fgrp: int, case: int, defs):
+    """One `case` of a normal function: its stick-direction branches `[(keys, body, condition)]`, the code that runs
+    whichever way the stick is, and the `_Pick` of the plain normal (no direction held)."""
+    pos = 0
+    branches: List[Tuple[Tuple[str, ...], str, str]] = []
+    common: List[str] = []  # the case's code that runs whichever way the stick is
+    plain_only: List[str] = []  # the `else` of a command branch: it runs only when the stick is not that way
+    for m in _IF_LEVER_RE.finditer(block):
+        if m.start() < pos:
+            continue  # nested inside the branch just read
+        keys = _lever_keys(m.group(1))
+        common.append(block[pos : m.start()])
+        body, pos = _branch_body(block, m.end())
+        if not keys:
+            common.append(body)  # a test for "not this direction": its body is the plain normal
+            continue
+        branches.append((keys, body, m.group(1)))
+        em = _ELSE_RE.match(block, pos)
+        if em:
+            else_body, pos = _branch_body(block, em.end())
+            plain_only.append(else_body)
+    common.append(block[pos:])
+    common_text = "\n".join(common)
+    plain = _pick(common_text + "\n" + "\n".join(plain_only), tail, fgrp, case, defs)
+    return branches, common_text, plain
+
+
+def extract_plain_normals(repo_root: Path, char_id: int) -> Dict[Tuple[int, int], Tuple[int, int, str, Optional[int]]]:
+    """The animation each plain normal (no stick direction) plays, as the character's code selects it.
+
+    `{(group of the plain normal, level): (group, anim, atck_sym)}`, the key being what the catalog assumes (7..12, 0..2) and the
+    value what `pl_char_set` gets (and the attack token with its number, `atck_no`): Ryu's air LK is `(12, 0)` by the
+    catalog but plays `(20, 3)`. Only the six normal
+    functions are read; a normal the code does not pick in one of them has no entry (the catalog's own row stands).
+    """
+    src = _nml_source(repo_root, char_id)
+    out: Dict[Tuple[int, int], Tuple[int, int, str, Optional[int]]] = {}
+    if src is None:
+        return out
+    for fname, (fgrp, _stance, _pk) in NORMAL_FUNCS.items():
+        fn = next((src.funcs[n] for n in (fname, *_FUNC_ALIASES.get(fname, ())) if n in src.funcs), None)
+        if fn is None:
+            continue
+        tail = _switch_tail(fn.text)
+        for case, block in sorted(_switch_cases(fn.text).items()):
+            if case > 2:
+                continue
+            _branches, _common, plain = _case_branches(block, tail, fgrp, case, src.defs)
+            out[(fgrp, case)] = (plain.group, plain.anim, plain.atck_sym, plain.atck_no)
+    return out
+
+
 def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal]:
     """Every stick-direction branch of a character's normals that picks another animation than the plain normal.
 
@@ -1665,27 +1717,7 @@ def extract_command_normals(repo_root: Path, char_id: int) -> List[CommandNormal
         for case, block in sorted(_switch_cases(fn.text).items()):
             if case > 2:
                 continue
-            pos = 0
-            branches: List[Tuple[Tuple[str, ...], str, str]] = []
-            common: List[str] = []  # the case's code that runs whichever way the stick is
-            plain_only: List[str] = []  # the `else` of a command branch: it runs only when the stick is not that way
-            for m in _IF_LEVER_RE.finditer(block):
-                if m.start() < pos:
-                    continue  # nested inside the branch just read
-                keys = _lever_keys(m.group(1))
-                common.append(block[pos : m.start()])
-                body, pos = _branch_body(block, m.end())
-                if not keys:
-                    common.append(body)  # a test for "not this direction": its body is the plain normal
-                    continue
-                branches.append((keys, body, m.group(1)))
-                em = _ELSE_RE.match(block, pos)
-                if em:
-                    else_body, pos = _branch_body(block, em.end())
-                    plain_only.append(else_body)
-            common.append(block[pos:])
-            common_text = "\n".join(common)
-            plain = _pick(common_text + "\n" + "\n".join(plain_only), tail, fgrp, case, src.defs)
+            branches, common_text, plain = _case_branches(block, tail, fgrp, case, src.defs)
             for keys, body, cond in branches:
                 # The branch overrides what the case sets for every direction; what it leaves alone stays the same.
                 got = _pick(common_text + "\n" + body, tail, fgrp, case, src.defs)

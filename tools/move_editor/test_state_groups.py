@@ -285,12 +285,16 @@ class MoveTreeRyuTests(unittest.TestCase):
         self.assertEqual([i.ref for i in taunt.anims], [(20, 6)])
         self.assertFalse([e for e in t.folder("Specials").entries if "taunt" in e.name])
 
-    def test_a_jump_kick_used_by_two_moves_is_shared(self) -> None:
-        cmd = tree_for(RYU).folder("Command normals")
+    def test_a_command_jump_kick_is_not_shared_with_the_normal_that_plays_another_animation(self) -> None:
+        # Ryu's plain j.MK plays (20, 4), so (12, 1) is the j.8MK's alone (the catalog used to give it to both)
+        t = tree_for(RYU)
+        cmd = t.folder("Command normals")
         e = next(e for e in cmd.entries if e.input == "j.8MK")
         it = next(i for i in e.anims if i.ref == (12, 1))
-        self.assertTrue(it.shared)
-        self.assertTrue(any("Jump MK" in n for n in it.shared_with), it.shared_with)
+        self.assertFalse(it.shared)
+        jmk = next(e for e in t.folder("Normals").entries if e.input == "j.MK")
+        self.assertIn((20, 4), [i.ref for i in jmk.anims])
+        self.assertNotIn((12, 1), [i.ref for i in jmk.anims])
 
     def test_an_assist_shares_the_states_of_its_special(self) -> None:
         t = tree_for(RYU)

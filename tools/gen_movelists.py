@@ -388,12 +388,26 @@ def _normalize_key(key: str) -> str:
     return key.replace(".", "").upper()
 
 
-def build_normals(data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rules: Sequence, over: dict) -> List[Row]:
+def build_normals(
+    data: fd.PlDatCharData,
+    ref_damage: Dict[int, int],
+    bounce_rules: Sequence,
+    over: dict,
+    plain: Optional[Dict[Tuple[int, int], Tuple[int, int, str, Optional[int]]]] = None,
+) -> List[Row]:
+    """The plain normals. `plain` is `fd.extract_plain_normals`: the animation (and hit row) the character's code selects
+    for a normal, which is not always the catalog's group 7..12 and level row (Ryu's air LK is group 20)."""
+    plain = plain or {}
     extra = {_normalize_key(k): v for k, v in (over.get("normals_extra") or {}).items()}
     rows: List[Row] = []
     for group, first_hit, prefix, label, air in NORMAL_GROUPS:
         for i, lvl in enumerate(LEVELS):
-            if not data.has_anim(group, i):
+            g, a, picked_atck = group, i, None
+            if (group, i) in plain:
+                pg, pa, _sym, pn = plain[(group, i)]
+                if (pg, pa) != (group, i) and data.has_anim(pg, pa):
+                    g, a, picked_atck = pg, pa, pn  # the code plays another animation: the game's, not the catalog's
+            if not data.has_anim(g, a):
                 continue
             btn = lvl + STRENGTHS[group]
             inp = f"{prefix}{btn}"
@@ -402,8 +416,8 @@ def build_normals(data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_rul
             fill_timing(
                 row,
                 data,
-                [(group, i, False)],
-                first_hit + i,
+                [(g, a, False)],
+                picked_atck if picked_atck is not None else first_hit + i,
                 air,
                 ref_damage,
                 bounce_rules,
@@ -844,7 +858,7 @@ def build_page(
     page.assists = build_assists(root, char_id, data, cat, defs, durations, bounce_rules, over, defence)
     auto_cmds = fd.extract_command_normals(root, char_id)
     page.rows = (
-        build_normals(data, ref_damage, bounce_rules, over)
+        build_normals(data, ref_damage, bounce_rules, over, fd.extract_plain_normals(root, char_id))
         + build_command_normals(data, ref_damage, bounce_rules, over, auto_cmds)
         + build_combo_rows(
             data, ref_damage, bounce_rules, fd.extract_target_combos(root, char_id, auto_cmds), over.get("combo_name") or "Target Combo"
