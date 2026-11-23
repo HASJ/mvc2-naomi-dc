@@ -148,7 +148,7 @@ class MoveTreeView(ttk.Frame):
                     if item.shared:
                         text = f"{SHARED_MARK} {text}"
                         tags = ("shared",)
-                    iid = self.view.insert(eid, "end", iid=f"f{fi}e{ei}i{ii}", text=text, values=(item.raw,), tags=tags)
+                    iid = self.view.insert(eid, "end", iid=f"f{fi}e{ei}i{ii}", text=text, values=(item.raw + (f"  ({item.note})" if item.note else ""),), tags=tags)
                     self._rows[iid] = ("item", entry, item)
         self.status.configure(text=(f"{n_entries} entries, {n_items} items" + (f" match \"{q}\"" if q else "")
                                     + f"   {SHARED_MARK} = listed by another entry too"))

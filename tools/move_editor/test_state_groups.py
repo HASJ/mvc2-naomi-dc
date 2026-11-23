@@ -433,6 +433,16 @@ class ThrowsFolderTests(unittest.TestCase):
         self.assertEqual(got[frozenset([(15, 2)])].input, "j.4/6+HK")
         self.assertEqual(self.leftovers(0x00), set())
 
+    def test_a_leftover_that_is_another_states_sequence_says_so(self) -> None:
+        f = tree_for(0x1F).folder("Throws")
+        rest = next(e for e in f.entries if e.kind == "rest")
+        notes = {i.ref: i.note for i in rest.anims}
+        self.assertIn("Beautiful Memory", notes[(15, 3)])
+        self.assertTrue(notes[(15, 3)].startswith("same animation as "), notes[(15, 3)])
+        # a leftover nothing else shares says nothing (1 Zangief: the dash grab's neighbours are real states)
+        rest = next(e for e in tree_for(0x01).folder("Throws").entries if e.kind == "rest")
+        self.assertTrue(all(not i.note for i in rest.anims), [(i.ref, i.note) for i in rest.anims])
+
     def test_leftovers_of_a_character_without_throw_code_are_called_unused(self) -> None:
         for cid in (0x04, 0x18, 0x19, 0x1A, 0x34):
             f = tree_for(cid).folder("Throws")

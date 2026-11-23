@@ -687,7 +687,34 @@ class _Builder:
             F["Unlinked"].entries.append(rows)
         folders = [F[n] for n in FOLDER_NAMES]
         self._mark_shared(folders)
+        self._note_twins(folders)
         return [f for f in folders if f.entries]
+
+    def _note_twins(self, folders: List[Folder]) -> None:
+        """A leftover throw animation that is the very same sequence as a state listed elsewhere gets a note saying
+        which: the game plays the other state, so nothing reaches this copy. It stays where it is."""
+        rest_key = f"Throws:{LEFTOVER_GROUPS[15][1]}"
+        homes: Dict[str, List[Tuple[Entry, Item]]] = {}  # sequence name -> the anim items listed outside the leftovers
+        rest: Optional[Entry] = None
+        for f in folders:
+            for e in f.entries:
+                if e.key == rest_key:
+                    rest = e
+                    continue
+                for i in e.items:
+                    act = self.by_ref.get(i.ref) if i.kind == "anim" else None
+                    if act is not None:
+                        homes.setdefault(act.seq_name, []).append((e, i))
+        if rest is None:
+            return
+        for it in rest.items:
+            act = self.by_ref.get(it.ref)
+            users = [(e, i) for e, i in homes.get(act.seq_name, []) if i.ref != it.ref] if act else []
+            # an entry in a real folder says more than one in "Unlinked"
+            users.sort(key=lambda u: u[0].key.startswith("unlinked:"))
+            if users:
+                e, i = users[0]
+                it.note = f"same animation as {i.name} in {e.name}"
 
     def _order_homes(self) -> None:
         """Home entries follow the order of the spec (the groups as listed in HOME_GROUPS / LEFTOVER_GROUPS)."""
