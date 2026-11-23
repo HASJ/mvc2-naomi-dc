@@ -249,6 +249,45 @@ per-character pages are the user's Assists & Timers request done fully, not as o
 the cost matters more, A gets the tabs and the theme in at once, and B or C can follow later without throwing A away
 (the inspector tabs are the same in all three).
 
+## Keyboard (the user's addition, 2026-11-23)
+
+The editor must be usable without the mouse, except for dragging boxes freehand. Today it has two global shortcuts
+(Undo and Redo, `app.py:499-504`) and Enter in each field.
+
+### Part 1, with the layout work (V11)
+
+- **Focus order follows reading order.** Tk tabs through widgets in creation order, so each pane is built top to
+  bottom, left to right. F6 / Shift+F6 cycle the panes: tree, canvas, inspector, timeline. The focused control has a
+  visible outline in both themes.
+- **Every field applies on Enter and on leaving it**, Escape puts the old value back, Shift+Up / Shift+Down step by
+  10. A value that can't be used turns the field red and says why in the status bar instead of being dropped. The
+  frame fields (`app.py:836`, `app.py:853`) apply on Enter only today, so tabbing out loses the edit; that is a bug
+  and is fixed here.
+- **Undo and Redo don't steal text editing.** In a text box (traits, notes) Ctrl+Z / Ctrl+Y edit the text; the
+  editor's Undo / Redo run everywhere else and from the menu.
+- **Playback:** Space plays or pauses, `,` / `.` step one frame back or forward, Home / End go to the first and last
+  frame, `[` / `]` go to the previous or next state of the move. These keys act whenever focus is not in a text or
+  number field.
+
+### Part 2, after the layout work
+
+- **Navigation:** Ctrl+F focuses the move search. Ctrl+P opens a "go to" box that matches move names, inputs, group
+  and anim numbers and hit rows, and Enter selects the match. Ctrl+1 to Ctrl+5 switch workspaces, Ctrl+Tab /
+  Ctrl+Shift+Tab switch inspector tabs. In the tree, Enter selects, Left / Right fold and unfold.
+- **Boxes on the canvas** (when the canvas has focus): Tab / Shift+Tab cycle the frame's boxes, arrow keys move the
+  selected box 1 unit and Shift+arrow 8, Alt+arrow resizes it, Delete removes it, Insert adds one in the current
+  slot, 1 to 9 show or hide the box layers in the order of the layer bar, `+` / `-` zoom.
+- **Commands:** Ctrl+S save, Ctrl+R reload, F5 test in game, Ctrl+B rebuild EXE, Ctrl+M measure and update the
+  movelist, Ctrl+D duplicate the frame, Ctrl+Delete delete the frame.
+- **Finding the keys:** each menu item shows its shortcut, each tooltip ends with its key, and F1 opens a sheet of
+  every shortcut. The keys come from one table in the code, which the menu, the tooltips, the sheet and a test read,
+  and the test fails on a clash.
+- **Window:** DPI awareness on Windows (`SetProcessDpiAwareness`) so the text isn't blurry on scaled displays; the
+  window size, pane widths, workspace, character and move are remembered between runs; closing, reloading or
+  switching character with unsaved changes asks first.
+- **Long commands** (Rebuild EXE, Measure & Update Movelist) run without freezing the window, show progress in the
+  status bar and can be cancelled. Check what they do today first.
+
 ## Theme: follow Windows
 
 - **Reading the setting.** `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, value
