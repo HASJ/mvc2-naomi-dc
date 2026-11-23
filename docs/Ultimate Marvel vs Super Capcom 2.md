@@ -234,10 +234,11 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
     - Measured: 1649 of 1751 rows on the 56 playable characters (`[M]`); the 102 moves with no static timing (air and ground throws, charge and beam placeholder normals, moves whose command is never checked) keep their computed timing, marked `[C]` or `[-]`
     - [/] Computed startup versus the game (Ryu's j.LK 8 against 4, his chained j.MK 10 against 7): the game does not delay jump attacks
       - [x] Some characters' code plays another animation for a plain normal (Ryu's j.LK is group 20 anim 3, not group 12 anim 0), so `[C]` timed the wrong one: `[C]` now follows the code's pick (`extract_plain_normals`), 18 of the 27 changed rows match `[M]`
-      - [] Most medium chain rows (MP/MK after a light) measure the light normal's startup, not the chain move's, so there `[M]` is off, not `[C]`. Traced on Felicia's 5MK: the chained move's first hitbox comes out during the light normal's hitstop, so the harness (`ports/port/training/training_measure.c`) never sees it go active and keeps the light normal's 4 instead of 6. In progress: the harness fix
-      - [] In progress: animation rows with a frame count of 0 are skipped by the game (`pl_char_move`), so `[C]` no longer counts them as a frame or splits an active run on them (3 fewer mismatches)
-    - [] In progress: the frame meter's advantage restarts on each new hit or block stun, so a blocked string reads the last hit's advantage (Ryu's 5MK on block read -28, -10 with the fix). Blackheart's 5MP, Juggernaut's 5MK and 2MP and Rogue's 2MP read wrong the same way
-    - [] Next, the leftover rows: Cable's 5HP (the harness presses HP once and times the gun butt), moves that start from a hit state (Tron's 5HK, Amingo's 2HP, Jin's 5HK, Doom's j.HK), Dhalsim's normals (near and far rows, decided 2026-11-23), and measuring Mecha Zangief's and giant Son Son's own moves in their form
+      - [x] Most medium chain rows (MP/MK after a light) measured the light normal's startup, not the chain move's: the chained move's first hitbox comes out during the light normal's hitstop, so the harness (`ports/port/training/training_measure.c`) never saw it go active. The harness now follows the chained animation (Felicia's 5MK 4 to 6); remeasured, 1537 to 1514 mismatches. Air chains that keep the light's state still can't be timed this way
+      - [x] Animation rows with a frame count of 0 are skipped by the game (`pl_char_move`), so `[C]` no longer counts them as a frame or splits an active run on them (3 fewer mismatches)
+    - [x] The frame meter's advantage restarts on each new hit or block stun, so a blocked string reads the last hit's advantage (Ryu's 5MK on block read -28, -10 with the fix). Blackheart's 5MP, Juggernaut's 5MK and 2MP and Rogue's 2MP read wrong the same way
+    - [] Next, the leftover rows: Cable's 5HP (the harness presses HP once and times the gun butt), moves that start from a hit state (Tron's 5HK, Amingo's 2HP, Jin's 5HK, Doom's j.HK), and measuring Mecha Zangief's and giant Son Son's own moves in their form
+    - [] In progress: Dhalsim's near and far rows are measured with the dummy placed for each (`range:near` / `range:far`); until then they stay `[C]`
     - [x] Silver Samurai's 5MK measured -25 on block against a computed -13: the blocked 5LK pushes him out of reach and the chained 5MK whiffs, and the meter counted the whiff. A chain's hit and block are now only read when the chained attack itself touches P2, after a retry with the fighters pressed together and the second press held from the first frame; otherwise they stay computed (`chain_whiffed`). Silver Samurai's 5MK keeps the computed -13 (it cannot reach a blocking opponent from a 5LK)
   - [x] Full pages (`[FULL]`) for all 56 playable characters: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups; every measurable move has an in-game `[M]` measurement with 0 NO_ATTACK and 0 TIMEOUT rows
   - [x] The 3 unselectable Abyss forms (18, 19, 1a) keep the automatic `[C]` pages
@@ -247,11 +248,11 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Character workspace: each character's movement (air jumps, air dashes) and Super Hop (minimum stop height, frames to stop the rise, steering)
   - [x] Per-move normal-into-normal cancel rules, read and staged in the Gauge, Cancels & Other tab
   - [x] A plain normal's timing follows the animation the character's code plays (2026-11-23)
-  - [] In progress (2026-11-23):
-    - [] Form palettes: Mecha Zangief's, giant Son Son's and burning Jin's moves show that form's palette, as Dark Sakura's already do. Zangief's Double Lariat and Quick Lariat get Mecha entries, like the Flying Powerbomb
-    - [] Strider's 3HP loads all of its frames
-    - [] Throws grouped and named per move, not split frame by frame under "other throw animations": reported for Strider, Zangief and Ryu, fixed for the whole cast
-    - [] Dhalsim's normals get a near and a far row, in the editor and in the movelist
+  - [x] Done 2026-11-23:
+    - [x] Form palettes: Mecha Zangief's, giant Son Son's and burning Jin's moves show that form's palette, as Dark Sakura's already do. Zangief's Double Lariat and Quick Lariat get Mecha entries, like the Flying Powerbomb
+    - [x] Strider's 3+HK slide loads all of its frames
+    - [x] Throws grouped and named per move, not split frame by frame under "other throw animations", for the whole cast. Animations the code picks by table, timer or random number go to their throw; leftovers no code reaches are listed as such, with a note when they copy a played animation; characters with no throw code call theirs unused
+    - [x] Dhalsim's normals get a near and a far row, in the editor and in the movelist
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 
