@@ -1,4 +1,4 @@
-"""Stages the editor's changes to the game's C source (assist moves, entry offsets, timer lengths) until Save.
+"""Stages the editor's changes to the game's C source (assist moves, entry offsets, timer lengths, character properties) until Save.
 
 The writers of `src_patch` change a file on disk at once and make no backup. The editor keeps every other edit in
 memory until Save, so these are staged the same way: `SrcStage` keeps the edits as a list of `SrcOp`s and applies
@@ -19,8 +19,9 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple, Union
 
+from . import char_props
 from . import frame_data as fd
 from . import src_patch
 from .src_patch import SrcPatchError
@@ -34,19 +35,20 @@ def _remove_mirrors() -> None:
         shutil.rmtree(m, ignore_errors=True)
 
 
-KINDS = ("assist", "unison", "counter", "offset", "type", "timer")
+KINDS = ("assist", "unison", "counter", "offset", "type", "timer", "prop")
 
 
 @dataclass(frozen=True)
 class SrcOp:
-    """One staged change. `key` is the assist slot (alpha, beta, gamma), or the move macro of a timer."""
+    """One staged change. `key` is the assist slot (alpha, beta, gamma), the move macro of a timer, or the id of a
+    character property or constant (`char_props`)."""
 
     kind: str  # one of KINDS
     key: str
     macro: Optional[str] = None  # assist / unison / counter: the move (a plXX_sp_* name)
     level: Optional[int] = None  # assist / unison / counter: atck_level
     entry: Optional[int] = None  # unison: the entry of a slot that picks among several hypers (Silver Samurai)
-    value: Optional[int] = None  # offset, type (sel_type_name index) or timer frames
+    value: Optional[Union[int, float]] = None  # offset, type (sel_type_name index), timer frames or a property
     twin: bool = True  # assist / unison: change the twin routine (plXX_sp_zero / plXX_sp_gattai) in the same write
 
     def describe(self) -> str:
@@ -77,6 +79,8 @@ def run_op(root: Path, char_id: int, op: SrcOp) -> List[Path]:
         if td is None:
             raise SrcPatchError(f"{op.key} has no timer in the source any more; read the timers again")
         return src_patch.set_timer_frames(root, td, op.value)
+    if op.kind == "prop" and op.value is not None:
+        return char_props.apply_change(root, char_id, op.key, op.value)
     raise SrcPatchError(f"cannot apply {op.describe()}: not a known change")
 
 
@@ -86,6 +90,7 @@ def stage_files(char_id: int) -> List[str]:
     rel = [f"src/s_pl{hx}.c", "src/chrdef.c", "src/sel_light.c", "src/sel_label.c", f"include/pl{hx}_def.h"]
     for fname, _func, _macros in fd.TIMER_GAUGE_SOURCES.get(char_id, []):
         rel.append(f"src/{fname}")
+    rel += char_props.files_for(char_id)
     return list(dict.fromkeys(rel))
 
 
@@ -151,6 +156,10 @@ class SrcStage:
         """{entry: (move, atck_level)} of `plXX_sp_unison`: one entry per slot, or entries 2.. for a third slot that
         picks among several hypers (Silver Samurai)."""
         return fd.unison_entries(self.mirror, self.char_id)
+
+    def properties(self) -> "char_props.CharProps":
+        """The character's movement and body properties as they will be after Save."""
+        return char_props.read_character(self.mirror, self.char_id)
 
     def type_names(self) -> List[str]:
         return fd.assist_type_names(self.mirror)
