@@ -3,3 +3,5 @@
 /rom/*
 !/rom/README
 __pycache__/
+/tools/move_editor/editor_state.json
+/tools/move_editor/editor_state.json.tmp
