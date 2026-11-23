@@ -424,6 +424,24 @@ Sint16 sjump_ctrl_tbl[59][3][2] = {
 	{ { -144, 16 }, { -144, 16 }, { -144, 16 } },
 	{ { -64, 8 }, { -64, 8 }, { -64, 8 } }
 } ;
+/* Super Hop (pl_hop_ck in pl_sub.c): the lowest a hop can stop, in 1/256 dot above the ground. A down press made lower than
+   this waits until the fighter has risen this far, so the lowest hop is about this high plus what the stop adds. Today every
+   character has 7168, 28 dots, the 60.0 units the game used before this table existed. */
+Sint16 hop_min_rise_tbl[59] = {
+	7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168,
+	7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168,
+	7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168,
+	7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168, 7168
+} ;
+/* Super Hop: the frames the rise takes to ease to a stop once it starts; the rise speed is multiplied each frame by
+   (n-1)/n, n counting down, so 1 stops it at once and a bigger number is a longer, gentler stop and a higher hop. 1 to 63
+   (the game keeps 0x40 and 0x80 in the same counter for the lock and the wait). Today every character has 5. */
+Uint8 hop_stop_tbl[59] = {
+	5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+	5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+	5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+	5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
+} ;
 /* the ground brake on acc.x */
 Sint16 brake_acc_tbl[59] = {
 	-160, -384, -160, -384, -64, -384, -160, -128, -128, -160, -128, -384, -160, -384, -160, -128,

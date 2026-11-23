@@ -78,6 +78,8 @@ extern Sint16 sjump_limit_tbl[];	/* the same in a super jump */
 extern Sint16 sjump_limit_up_tbl[];	/* and sped up */
 extern Sint16 sjump_ctrl_tbl[][3][2];	/* steering a super jump, by direction and stick */
 extern Sint16 sjump_fall_tbl[];	/* the fall from the top of a super jump */
+extern Sint16 hop_min_rise_tbl[];	/* Super Hop: the lowest a hop can stop, in 1/256 dot */
+extern Uint8 hop_stop_tbl[];	/* Super Hop: the frames its rise takes to stop */
 extern Sint8 renda_rnd_tbl[16];	/* a random part of renda_cnt's mash */
 
 void pl_work_init( PLAYER_WORK *pl_w );
@@ -902,19 +904,21 @@ void pl_jump_move( PLAYER_WORK *pl_w )
 /****************************************************************/
 /*			Super Hop: down (1, 2 or 3) while a super jump is	*/
 /*			rising eases the rise to a stop over				*/
-/*			HOP_STOP_FRAMES frames; the later the press, the	*/
-/*			higher the hop. A press below HOP_MIN_RISE waits	*/
-/*			(HOP_PENDING) until the fighter has risen that		*/
-/*			far, so the lowest hop is about half a normal		*/
-/*			jump. Only the rise speed changes, and only			*/
+/*			hop_stop_tbl frames; the later the press, the		*/
+/*			higher the hop. A press below hop_min_rise_tbl		*/
+/*			waits (HOP_PENDING) until the fighter has risen		*/
+/*			that far, so the lowest hop is about half a			*/
+/*			normal jump. Both tables are the character's own	*/
+/*			(src/chrmove.c); the steering of a hop is the		*/
+/*			super jump's, sjump_ctrl_tbl. Only the rise			*/
+/*			speed changes, and only								*/
 /*			downward, so steering, the fall and air actions		*/
 /*			stay as they were. A jump that follows a super		*/
 /*			jump (an air jump, a wall jump) keeps sjump_flag	*/
 /*			and can stop too; a normal jump can't				*/
 /****************************************************************/
-#define HOP_STOP_FRAMES	5
 #define HOP_PENDING		0x80
-#define HOP_MIN_RISE	60.0f
+#define HOP_STOP_MAX	0x3F	/* hop_stop_tbl's top: 0x40 and 0x80 mean the lock and the wait in hop_stop_cnt */
 
 /****************************************************************/
 /*			Super Hop cooldown: a hop that starts its stop		*/
@@ -978,8 +982,10 @@ void pl_hop_ck( PLAYER_WORK *pl_w )
 		pl_w->hop_stop_cnt = HOP_PENDING ;
 	}
 	if( pl_w->hop_stop_cnt == HOP_PENDING ){
-		if( pl_w->pos.y - pl_w->ground_y < HOP_MIN_RISE ) return ;
-		pl_w->hop_stop_cnt = HOP_STOP_FRAMES ;
+		if( pl_w->pos.y - pl_w->ground_y < hop_min_rise_tbl[pl_w->pl_type] * ( 2.142857f / 256.0f ) ) return ;
+		pl_w->hop_stop_cnt = hop_stop_tbl[pl_w->pl_type] ;
+		if( !pl_w->hop_stop_cnt ) pl_w->hop_stop_cnt = 1 ;
+		if( pl_w->hop_stop_cnt > HOP_STOP_MAX ) pl_w->hop_stop_cnt = HOP_STOP_MAX ;
 		pl_w->hop_cool_cnt = HOP_COOL_WAIT ;
 	}
 	pl_w->spd.y *= ( Float )( pl_w->hop_stop_cnt - 1 ) / ( Float )pl_w->hop_stop_cnt ;
