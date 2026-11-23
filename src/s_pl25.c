@@ -575,7 +575,7 @@ static void stand_kick( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
-/*			The close ones go on to a second part				*/
+/*			The far ones go on to a second part					*/
 /*==============================================================*/
 static void crouch_kick( PLAYER_WORK *pl_w )
 {
@@ -853,7 +853,7 @@ static void crouch_kick_move( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
-/*			The close crouching kicks slide forward				*/
+/*			The far crouching kicks slide forward				*/
 /*==============================================================*/
 static void crouch_kick_slide( PLAYER_WORK *pl_w )
 {
