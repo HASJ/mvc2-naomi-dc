@@ -56,8 +56,8 @@ Specials
   Air Shunpukyaku (HK)    | air 214+HK | 10 | 25(7)  | 6   | +13    | +6  | [M] |
   Shououken (LP)          | 236+LP     | 5  | 16     | 27  | Launch | -21 | [M] |
   Shououken (HP)          | 236+HP     | 9  | 45     | 39  | Launch | -42 | [M] |
-  Hadouken (LP)           | 214+LP     | 9  | 1      | 53  | Launch | -11 | [M] | Projectile
-  Hadouken (HP)           | 214+HP     | 9  | 1      | 69  | Launch | -17 | [M] | Projectile
+  Hadouken (LP)           | 214+LP     | 9  | 1      | 53  | Launch | -10 | [M] | Projectile
+  Hadouken (HP)           | 214+HP     | 9  | 1      | 69  | Launch | -16 | [M] | Projectile
   Air Hadouken (LP)       | air 214+LP | 12 | 1      | 38  | -12    | -13 | [M] | Projectile
   Air Hadouken (HP)       | air 214+HP | 16 | 1      | 48  | -22    | -23 | [M] | Projectile
   Air Shououken (LP)      | air 236+LP | 9  | 12     | -   | Launch | -   | [C] |

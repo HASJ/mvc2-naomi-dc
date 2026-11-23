@@ -36,7 +36,7 @@ MOVE	CMD	Jump Up LK	j.8LK	5	10	10	+10	+9	M	Overhead
 MOVE	CMD	Jump MK, stick up	j.8MK	6	2	8	+0	-1	M	Overhead
 MOVE	CMD	Jump HK, stick up	j.8HK	8	5	13	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP/HK	-	-	-	-	-	-	Throw
-MOVE	SPEC	Sonic Boom (LP)	[4]6+LP	12	1	22	-10	-17	M	Projectile
+MOVE	SPEC	Sonic Boom (LP)	[4]6+LP	12	1	22	-5	-12	M	Projectile
 MOVE	SPEC	Sonic Boom (HP)	[4]6+HP	12	1	22	+27	+21	M	Projectile
 MOVE	SPEC	Somersault Kick (LK)	[2]8+LK	7	5(4)	42	Launch	-18	M	Invuln:1-8F
 MOVE	SPEC	Somersault Kick (HK)	[2]8+HK	7	7(6)	56	Launch	-45	M	Invuln:1-8F

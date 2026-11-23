@@ -52,8 +52,8 @@ Specials
   ------------------+--------+----+--------+-----+-----+-----+-----+------------------------
   Kinetic Card (LP) | 236+LP | 23 | 1      | 26  | KD  | -6  | [M] | Air Finisher,Projectile
   Kinetic Card (HP) | 236+HP | 31 | 1      | 26  | KD  | -6  | [M] | Air Finisher,Projectile
-  Trick Card (LP)   | 214+LP | 29 | 1      | 29  | KD  | -40 | [M] | Air Finisher,Projectile
-  Trick Card (HP)   | 214+HP | 37 | 1      | 31  | KD  | -50 | [M] | Air Finisher,Projectile
+  Trick Card (LP)   | 214+LP | 29 | 1      | 29  | KD  | -13 | [M] | Air Finisher,Projectile
+  Trick Card (HP)   | 214+HP | 37 | 1      | 31  | KD  | -15 | [M] | Air Finisher,Projectile
   Cajun Slash (LP)  | 623+LP | 8  | 2      | 32  | KD  | -14 | [M] |
   Cajun Slash (HP)  | 623+HP | 20 | 34(10) | 15  | KD  | +1  | [M] |
   Cajun Strike      | [2]8+K | 40 | 5      | 12  | KD  | -   | [M] |

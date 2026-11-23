@@ -30,8 +30,8 @@ MOVE	SPEC	Venom Fang (LP)	236+LP	11	19	23	Launch	-8	M
 MOVE	SPEC	Venom Fang (HP)	236+HP	15	29	23	Launch	-9	M	
 MOVE	SPEC	Venom Rush (LK)	236+LK	24	1	56	Launch	-21	M	
 MOVE	SPEC	Venom Rush (HK)	236+HK	-	-	-	-	-	M	
-MOVE	SPEC	Web Throw (LP)	63214+LP	23	1	103	KD	-178	M	Projectile,Invuln:31-106F;140-151F
-MOVE	SPEC	Web Throw (HP)	63214+HP	23	1	49	KD	-178	M	Projectile,Invuln:31-106F;140-151F
+MOVE	SPEC	Web Throw (LP)	63214+LP	23	1	103	KD	-148	M	Projectile,Invuln:31-106F;140-151F
+MOVE	SPEC	Web Throw (HP)	63214+HP	23	1	49	KD	-156	M	Projectile,Invuln:31-106F;140-151F
 MOVE	HYPER	Venom Web	236+PP	72	59(34)	28	KD	-36	M	
 MOVE	HYPER	Death Bite	236+KK	18	2	84	KD	-44	M	Invuln:43-44F
 NOTE	Venom Web: start-up or recovery depends on a held button or a code timer

@@ -48,8 +48,8 @@ Specials
   Venom Fang (HP) | 236+HP   | 15 | 29  | 23  | Launch | -9   | [M] |
   Venom Rush (LK) | 236+LK   | 24 | 1   | 56  | Launch | -21  | [M] |
   Venom Rush (HK) | 236+HK   | -  | -   | -   | -      | -    | [M] |
-  Web Throw (LP)  | 63214+LP | 23 | 1   | 103 | KD     | -178 | [M] | Projectile,Invuln:31-106F;140-151F
-  Web Throw (HP)  | 63214+HP | 23 | 1   | 49  | KD     | -178 | [M] | Projectile,Invuln:31-106F;140-151F
+  Web Throw (LP)  | 63214+LP | 23 | 1   | 103 | KD     | -148 | [M] | Projectile,Invuln:31-106F;140-151F
+  Web Throw (HP)  | 63214+HP | 23 | 1   | 49  | KD     | -156 | [M] | Projectile,Invuln:31-106F;140-151F
 
 Hypers
 ------

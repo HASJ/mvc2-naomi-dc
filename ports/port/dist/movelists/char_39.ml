@@ -37,5 +37,5 @@ MOVE	SPEC	Berserker Slash (LP)	214+LP	3	4	9	+0	-1	M	Invuln:9-12F
 MOVE	SPEC	Berserker Slash (HP)	214+HP	7	4	34	Launch	-16	M	Invuln:9-12F
 MOVE	HYPER	Weapon X	623+PP	40	91(21)	105	KD	-9	M	
 MOVE	HYPER	Berserker Barrage X	236+PP	74	4	52	KD	-38	M	
-MOVE	HYPER	Fatal Claw (not used)	623+KK	2	-	43	KD	-26	C	Projectile
+MOVE	HYPER	Fatal Claw (not used)	623+KK	12	-	33	KD	-16	C	Projectile
 MOVE	HYPER	Berserker Charge (not used)	236+KK	14	2	24	Launch	-7	C	Dur:480F

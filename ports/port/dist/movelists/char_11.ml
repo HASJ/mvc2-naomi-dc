@@ -29,8 +29,8 @@ MOVE	NORM	Jump HK	j.HK	14	9	15	+18	+11	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Cerberus Escape	236+LK	2	1	42	Launch	+11	M	
 MOVE	SPEC	Crow Escape	236+HK	2	1	51	-	-	M	
-MOVE	SPEC	Zombie Escape (LK)	214+LK	37	1	7	-19	-26	M	Projectile
-MOVE	SPEC	Zombie Escape (HK)	214+HK	37	1	7	Launch	-26	M	Projectile
+MOVE	SPEC	Zombie Escape (LK)	214+LK	37	1	7	+17	+10	M	Projectile
+MOVE	SPEC	Zombie Escape (HK)	214+HK	37	1	7	Launch	+10	M	Projectile
 MOVE	SPEC	Return Fire	63214+P	-	-	60	-	-	M	Invuln:61-86F,Counter
 MOVE	SPEC	Charging Stars (LP)	236+LP	9	17	23	KD	-7	M	
 MOVE	SPEC	Charging Stars (HP)	236+HP	20	4	23	KD	-7	M	

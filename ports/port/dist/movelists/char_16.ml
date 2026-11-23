@@ -26,8 +26,8 @@ MOVE	NORM	Jump LK	j.LK	4	8	10	-	-	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	2	10	+3	+2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	4	17	+10	+9	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Bone-merang (LP)	236+LP	37	1	13	-65	-72	M	Projectile
-MOVE	SPEC	Bone-merang (HP)	236+HP	37	1	13	-65	-72	M	Projectile
+MOVE	SPEC	Bone-merang (LP)	236+LP	37	1	13	-45	-52	M	Projectile
+MOVE	SPEC	Bone-merang (HP)	236+HP	37	1	13	-45	-52	M	Projectile
 MOVE	SPEC	Towering Spine	623+P	16	24	30	Launch	-36	M	
 MOVE	SPEC	Ricochet Slash (LK)	214+LK	40	21	16	-	-	M	
 MOVE	SPEC	Ricochet Slash (HK)	214+HK	48	18	52	KD	-35	M	

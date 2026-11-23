@@ -37,10 +37,10 @@ Specials
   Move                                   | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
   ---------------------------------------+--------+----+-----+-----+--------+------+-----+-------------------------
   a leap that comes down on the opponent | 236+HP | 27 | 70  | -   | Launch | -    | [C] |
-  jumps at the opponent, firing          | 236+LK | 1  | -   | 730 | KD     | -713 | [C] | Projectile,Invuln:1-155F
+  jumps at the opponent, firing          | 236+LK | 55 | -   | 676 | KD     | -659 | [C] | Projectile,Invuln:1-155F
   a shot along the floor                 | 236+HK | 21 | 5   | 29  | Launch | -16  | [C] |
-  shots sprayed out at random            | 214+LP | 1  | -   | 665 | KD     | -648 | [C] | Projectile
-  a lasting blast in front of him        | 214+HP | 3  | -   | 658 | Launch | -641 | [C] | Projectile
+  shots sprayed out at random            | 214+LP | 29 | -   | 637 | KD     | -620 | [C] | Projectile
+  a lasting blast in front of him        | 214+HP | 19 | -   | 642 | Launch | -625 | [C] | Projectile
   sinks and comes up before the opponent | 214+HK | -  | -   | 288 | -      | -    | [C] | Invuln:1-288F
   sinks and comes up before the opponent | 632+LP | -  | -   | 300 | -      | -    | [C] | Invuln:1-300F
   grabs, leaps and drops on the opponent | 632+HP | 26 | 24  | 12  | KD     | -18  | [C] | Invuln:26-49F
@@ -53,7 +53,7 @@ Hypers
 ------
   Move             | Input  | St | Act | Rec | Hit | Blk  | Src | Properties
   -----------------+--------+----+-----+-----+-----+------+-----+-----------
-  a storm of shots | 236+LP | 1  | -   | 677 | KD  | -660 | [C] | Projectile
+  a storm of shots | 236+LP | 19 | -   | 659 | KD  | -642 | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

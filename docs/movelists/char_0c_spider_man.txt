@@ -50,7 +50,7 @@ Specials
   Web Swing (LK)    | 214+LK   | 11 | 18  | 28  | KD  | -24  | [M] | Invuln:1-8F
   Web Swing (HK)    | 214+HK   | 15 | 15  | 26  | KD  | -19  | [M] | Invuln:1-10F
   Web Throw (LP)    | 63214+LP | 25 | 1   | 103 | KD  | -8   | [M] | Projectile,Invuln:29-56F;81-190F
-  Web Throw (HP)    | 63214+HP | 20 | 1   | 40  | KD  | -210 | [M] | Projectile,Invuln:24-51F;76-185F
+  Web Throw (HP)    | 63214+HP | 20 | 1   | 40  | KD  | -195 | [M] | Projectile,Invuln:24-51F;76-185F
 
 Hypers
 ------

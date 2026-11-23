@@ -30,7 +30,7 @@ MOVE	CMD	Jump MP (stick down)	j.2MP	7	7	6	+3	+2	M	Overhead
 MOVE	CMD	Jump HP (stick down)	j.2HP	11	3	24	-2	-9	M	Overhead,AirFin
 MOVE	CMD	Jump MK (stick up)	j.8MK	7	3	7	+0	-1	M	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
-MOVE	SPEC	Dancing Sword: the swords come out	63214+P	21	1	24	-34	-28	M	Projectile
+MOVE	SPEC	Dancing Sword: the swords come out	63214+P	21	1	24	-28	-22	M	Projectile
 MOVE	SPEC	Tsurugi Tobashi	236+any	1	1	46	-4	-6	M	
 MOVE	SPEC	Teleport Dance	214+K	-	-	64	-	-	M	Invuln:1-24F
 MOVE	SPEC	Six-hand Grapple	623+P	-	-	100	-	-	M	Throw

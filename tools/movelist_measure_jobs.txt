@@ -933,8 +933,8 @@ JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
 JOB	throw_j_2_4_6_hp	CMD	j.2+HP	none	skip
 JOB	sp_buster:*	SPEC	[HP]	auto	close
-JOB	sp_upper:LP	SPEC	623+LP	none	mid,non_attack
-JOB	sp_upper:HP	SPEC	623+HP	none	mid,non_attack
+JOB	sp_upper:LP	SPEC	623+LP	auto	close
+JOB	sp_upper:HP	SPEC	623+HP	auto	close
 JOB	sp_item:*	SPEC	236+LP	auto	close
 JOB	sp_item_sel:LK	SPEC	236+LK	none	mid,non_attack
 JOB	sp_item_sel:HK	SPEC	236+HK	none	mid,non_attack
@@ -1191,12 +1191,12 @@ JOB	sp_gadou:LP	SPEC	236+LP	auto	close
 JOB	sp_gadou:HP	SPEC	236+HP	auto	close
 JOB	sp_kouryuu:LP	SPEC	623+LP	auto	close
 JOB	sp_kouryuu:HP	SPEC	623+HP	auto	close
-JOB	sp_danku:LK	SPEC	214+LK	none	mid,non_attack
-JOB	sp_danku:HK	SPEC	214+HK	none	mid,non_attack
+JOB	sp_danku:LK	SPEC	214+LK	auto	close
+JOB	sp_danku:HK	SPEC	214+HK	auto	close
 JOB	sp_zenten:*	SPEC	236+Start	none	mid,non_attack
 JOB	sp_kouten:*	SPEC	214+Start	none	mid,non_attack
-JOB	sp_jdanku:LK	SPEC	air 214+LK	none	mid,air:12,non_attack
-JOB	sp_jdanku:HK	SPEC	air 214+HK	none	mid,air:12,non_attack
+JOB	sp_jdanku:LK	SPEC	air 214+LK	auto	close,air:12
+JOB	sp_jdanku:HK	SPEC	air 214+HK	auto	close,air:12
 JOB	sp_sign:LK	SPEC	236+LK	auto	close
 JOB	sp_sign:HK	SPEC	236+HK	auto	close
 JOB	sp_shinkuu:*	HYPER	236+PP	auto	close,gauge:3
@@ -1783,8 +1783,8 @@ JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
 JOB	cmd_4_hk	CMD	4+HK	auto	close
 JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:30
-JOB	sp_titan:LP	SPEC	236+LP	none	mid,non_attack
-JOB	sp_titan:HP	SPEC	236+HP	none	mid,non_attack
+JOB	sp_titan:LP	SPEC	236+LP	auto	close
+JOB	sp_titan:HP	SPEC	236+HP	auto	close
 JOB	sp_sphere:LK	SPEC	236+LK	auto	close
 JOB	sp_sphere:HK	SPEC	236+HK	auto	close
 JOB	sp_reality:*	HYPER	214+PP	auto	close,gauge:3

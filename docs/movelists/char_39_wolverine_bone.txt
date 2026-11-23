@@ -65,7 +65,7 @@ Hypers
   ----------------------------+--------+----+--------+-----+--------+-----+-----+-----------
   Weapon X                    | 623+PP | 40 | 91(21) | 105 | KD     | -9  | [M] |
   Berserker Barrage X         | 236+PP | 74 | 4      | 52  | KD     | -38 | [M] |
-  Fatal Claw (not used)       | 623+KK | 2  | -      | 43  | KD     | -26 | [C] | Projectile
+  Fatal Claw (not used)       | 623+KK | 12 | -      | 33  | KD     | -16 | [C] | Projectile
   Berserker Charge (not used) | 236+KK | 14 | 2      | 24  | Launch | -7  | [C] | Dur:480F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
