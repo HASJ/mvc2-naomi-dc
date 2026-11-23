@@ -1871,64 +1871,6 @@
   {
     "char": "04",
     "name": "Anakaris",
-    "move_id": "sp_judgement:LK",
-    "move": "Royal Judgement (air) (LK)",
-    "input": "air 236+LK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "59",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "sp_judgement:1304 timer0 {'LK': 0, 'HK': 0}"
-    ]
-  },
-  {
-    "char": "04",
-    "name": "Anakaris",
-    "move_id": "sp_judgement:HK",
-    "move": "Royal Judgement (air) (HK)",
-    "input": "air 236+HK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "91",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "sp_judgement:1304 timer0 {'LK': 0, 'HK': 0}"
-    ]
-  },
-  {
-    "char": "04",
-    "name": "Anakaris",
     "move_id": "sp_mummy:LP",
     "move": "Mummy Drop (LP)",
     "input": "236+LP",
@@ -2023,7 +1965,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "39",
+      "rec": "179",
       "hit": "-",
       "blk": "-"
     },
@@ -2035,7 +1977,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": 185
+      "rec": 45
     },
     "note": "non_attack",
     "code_timers": [
@@ -2997,60 +2939,6 @@
     "code_timers": [
       "shl05_03_bird_init:113 timer0 {'LK': 32, 'HK': 64}"
     ]
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
-    "move_id": "sp_formation_b:LP",
-    "move": "Formation B (Send Panther) (LP)",
-    "input": "[4]6+LP",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "35",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "36",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 1
-    },
-    "note": "non_attack",
-    "code_timers": []
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
-    "move_id": "sp_formation_b:HP",
-    "move": "Formation B (Send Panther) (HP)",
-    "input": "[4]6+HP",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "35",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "36",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 1
-    },
-    "note": "non_attack",
-    "code_timers": []
   },
   {
     "char": "05",
@@ -4634,7 +4522,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "-",
+      "rec": "45",
       "hit": "-",
       "blk": "-"
     },
@@ -4646,7 +4534,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": null
+      "rec": -1
     },
     "note": "non_attack",
     "code_timers": []
@@ -4661,7 +4549,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "-",
+      "rec": "45",
       "hit": "-",
       "blk": "-"
     },
@@ -4673,7 +4561,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": null
+      "rec": -1
     },
     "note": "non_attack",
     "code_timers": []
@@ -8779,66 +8667,6 @@
   {
     "char": "13",
     "name": "Ruby Heart",
-    "move_id": "sp_fantome:LK",
-    "move": "Fantome (LK)",
-    "input": "214+LK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "40",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "41",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 1
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "ef_fantome_start:804 timer0 {'LK': 10, 'HK': 10}",
-      "ef_fantome_end:821 timer0 {'LK': 10, 'HK': 10}"
-    ]
-  },
-  {
-    "char": "13",
-    "name": "Ruby Heart",
-    "move_id": "sp_fantome:HK",
-    "move": "Fantome (HK)",
-    "input": "214+HK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "40",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "41",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 1
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "ef_fantome_start:804 timer0 {'LK': 10, 'HK': 10}",
-      "ef_fantome_end:821 timer0 {'LK': 10, 'HK': 10}"
-    ]
-  },
-  {
-    "char": "13",
-    "name": "Ruby Heart",
     "move_id": "sp_sublimation:*",
     "move": "Sublimation",
     "input": "236+K",
@@ -9722,68 +9550,6 @@
     },
     "note": "",
     "code_timers": []
-  },
-  {
-    "char": "15",
-    "name": "Amingo",
-    "move_id": "sp_daichi_catch:LK",
-    "move": "Daichi no Kodomo (LK)",
-    "input": "214+LK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "9",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "32",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 23
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "shl15_01_open:113 timer0 {'LK': 6, 'HK': 9}",
-      "shl15_01_t0_hop:155 timer0 {'LK': 20, 'HK': 20}",
-      "shl15_01_t0_jump:211 timer0 {'LK': 30, 'HK': 30}"
-    ]
-  },
-  {
-    "char": "15",
-    "name": "Amingo",
-    "move_id": "sp_daichi_catch:HK",
-    "move": "Daichi no Kodomo (HK)",
-    "input": "214+HK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "16",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "32",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 16
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "shl15_01_open:113 timer0 {'LK': 6, 'HK': 9}",
-      "shl15_01_t0_hop:155 timer0 {'LK': 20, 'HK': 20}",
-      "shl15_01_t0_jump:211 timer0 {'LK': 30, 'HK': 30}"
-    ]
   },
   {
     "char": "15",
@@ -19042,70 +18808,6 @@
   {
     "char": "2b",
     "name": "Sabretooth",
-    "move_id": "sp_birdie:LK",
-    "move": "Birdie (LK)",
-    "input": "63214+LK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "51",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "52",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 1
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}",
-      "shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}",
-      "shl2b_00_move:100 timer1 {'LK': 0, 'HK': 1}",
-      "shl2b_00_move:104 timer0 {'LK': 32, 'HK': 32}"
-    ]
-  },
-  {
-    "char": "2b",
-    "name": "Sabretooth",
-    "move_id": "sp_birdie:HK",
-    "move": "Birdie (HK)",
-    "input": "63214+HK",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "51",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "52",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 1
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}",
-      "shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}",
-      "shl2b_00_move:100 timer1 {'LK': 0, 'HK': 1}",
-      "shl2b_00_move:104 timer0 {'LK': 32, 'HK': 32}"
-    ]
-  },
-  {
-    "char": "2b",
-    "name": "Sabretooth",
     "move_id": "sp_fang:*",
     "move": "Wild Fang",
     "input": "63214+P",
@@ -24517,6 +24219,68 @@
       "shl3a_01_mode_catch_start:849 timer1 {'LP': 60, 'HP': 60}",
       "sp_engo:1507 timer0 {'LP': 60, 'HP': 60}",
       "sp_engo:1517 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_plane:L",
+    "move": "Paper Planes (L)",
+    "input": "236+Start",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "63",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "62",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": -1
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "shl3a_02_init:70 timer0 {'L': 80, 'H': 80}",
+      "shl3a_02_init:71 timer1 {'L': 30, 'H': 30}",
+      "shl3a_02_move:104 timer0 {'L': 0, 'H': 0}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_plane:H",
+    "move": "Paper Planes (H)",
+    "input": "236+Start",
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "63",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "62",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": -1
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "shl3a_02_init:70 timer0 {'L': 80, 'H': 80}",
+      "shl3a_02_init:71 timer1 {'L': 30, 'H': 30}",
+      "shl3a_02_move:104 timer0 {'L': 0, 'H': 0}"
     ]
   },
   {

@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-807 move(s) where the in-game measurement differs from the computed frame data.
+799 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand MK `norm_5mk`
 
@@ -868,36 +868,6 @@ Input `22+any`, status OK.
 
 Harness note: non_attack
 
-## Anakaris (04): Royal Judgement (air) (LK) `sp_judgement:LK`
-
-Input `air 236+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 59 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `sp_judgement:1304 timer0 {'LK': 0, 'HK': 0}`
-
-## Anakaris (04): Royal Judgement (air) (HK) `sp_judgement:HK`
-
-Input `air 236+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 91 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `sp_judgement:1304 timer0 {'LK': 0, 'HK': 0}`
-
 ## Anakaris (04): Mummy Drop (LP) `sp_mummy:LP`
 
 Input `236+LP`, status OK.
@@ -953,7 +923,7 @@ Input `4,6+PP`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 39 | 224 | +185 |
+| rec | 179 | 224 | +45 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -1443,34 +1413,6 @@ Input `[4]6+K`, status OK.
 
 Harness note: whiffed,unblocked
 - code timer: `shl05_03_bird_init:113 timer0 {'LK': 32, 'HK': 64}`
-
-## Strider Hiryu (05): Formation B (Send Panther) (LP) `sp_formation_b:LP`
-
-Input `[4]6+LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 35 | 36 | +1 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-
-## Strider Hiryu (05): Formation B (Send Panther) (HP) `sp_formation_b:HP`
-
-Input `[4]6+HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 35 | 36 | +1 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
 
 ## Strider Hiryu (05): Ouroboros `sp_ouroboros:*`
 
@@ -2246,7 +2188,7 @@ Input `214+LP`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | - | 44 |  |
+| rec | 45 | 44 | -1 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -2260,7 +2202,7 @@ Input `214+HP`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | - | 44 |  |
+| rec | 45 | 44 | -1 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -4310,38 +4252,6 @@ Input `236+HP`, status OK.
 - code timer: `schwarz_init:1285 timer1 {'LP': 3, 'HP': 3}`
 - code timer: `schwarz_next:1445 timer0 {'LP': 30, 'HP': 30}`
 
-## Ruby Heart (13): Fantome (LK) `sp_fantome:LK`
-
-Input `214+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 40 | 41 | +1 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `ef_fantome_start:804 timer0 {'LK': 10, 'HK': 10}`
-- code timer: `ef_fantome_end:821 timer0 {'LK': 10, 'HK': 10}`
-
-## Ruby Heart (13): Fantome (HK) `sp_fantome:HK`
-
-Input `214+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 40 | 41 | +1 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `ef_fantome_start:804 timer0 {'LK': 10, 'HK': 10}`
-- code timer: `ef_fantome_end:821 timer0 {'LK': 10, 'HK': 10}`
-
 ## Ruby Heart (13): Sublimation `sp_sublimation:*`
 
 Input `236+K`, status OK.
@@ -4803,40 +4713,6 @@ Input `j.HK`, status OK.
 | rec | 13 | 11 | -2 |
 | hit | - | +11 |  |
 | blk | - | +10 |  |
-
-## Amingo (15): Daichi no Kodomo (LK) `sp_daichi_catch:LK`
-
-Input `214+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 9 | 32 | +23 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `shl15_01_open:113 timer0 {'LK': 6, 'HK': 9}`
-- code timer: `shl15_01_t0_hop:155 timer0 {'LK': 20, 'HK': 20}`
-- code timer: `shl15_01_t0_jump:211 timer0 {'LK': 30, 'HK': 30}`
-
-## Amingo (15): Daichi no Kodomo (HK) `sp_daichi_catch:HK`
-
-Input `214+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 16 | 32 | +16 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `shl15_01_open:113 timer0 {'LK': 6, 'HK': 9}`
-- code timer: `shl15_01_t0_hop:155 timer0 {'LK': 20, 'HK': 20}`
-- code timer: `shl15_01_t0_jump:211 timer0 {'LK': 30, 'HK': 30}`
 
 ## Amingo (15): Midori no Kanki (LP) `sp_midori:LP`
 
@@ -9467,42 +9343,6 @@ Harness note: st_from_hit
 - code timer: `berserk_init:1007 timer0 {'HP': 32}`
 - code timer: `berserk_move:1040 timer0 {'LP': 1, 'HP': 1}`
 
-## Sabretooth (2b): Birdie (LK) `sp_birdie:LK`
-
-Input `63214+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 51 | 52 | +1 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}`
-- code timer: `shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}`
-- code timer: `shl2b_00_move:100 timer1 {'LK': 0, 'HK': 1}`
-- code timer: `shl2b_00_move:104 timer0 {'LK': 32, 'HK': 32}`
-
-## Sabretooth (2b): Birdie (HK) `sp_birdie:HK`
-
-Input `63214+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 51 | 52 | +1 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}`
-- code timer: `shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}`
-- code timer: `shl2b_00_move:100 timer1 {'LK': 0, 'HK': 1}`
-- code timer: `shl2b_00_move:104 timer0 {'LK': 32, 'HK': 32}`
-
 ## Sabretooth (2b): Wild Fang `sp_fang:*`
 
 Input `63214+P`, status OK.
@@ -12125,6 +11965,40 @@ Harness note: st_from_hit
 - code timer: `shl3a_01_mode_catch_start:849 timer1 {'LP': 60, 'HP': 60}`
 - code timer: `sp_engo:1507 timer0 {'LP': 60, 'HP': 60}`
 - code timer: `sp_engo:1517 cancel_timer {'LP': 16, 'HP': 16}`
+
+## Servbot (3a): Paper Planes (L) `sp_plane:L`
+
+Input `236+Start`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | 63 | 62 | -1 |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
+- code timer: `shl3a_02_init:70 timer0 {'L': 80, 'H': 80}`
+- code timer: `shl3a_02_init:71 timer1 {'L': 30, 'H': 30}`
+- code timer: `shl3a_02_move:104 timer0 {'L': 0, 'H': 0}`
+
+## Servbot (3a): Paper Planes (H) `sp_plane:H`
+
+Input `236+Start`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | 63 | 62 | -1 |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
+- code timer: `shl3a_02_init:70 timer0 {'L': 80, 'H': 80}`
+- code timer: `shl3a_02_init:71 timer1 {'L': 30, 'H': 30}`
+- code timer: `shl3a_02_move:104 timer0 {'L': 0, 'H': 0}`
 
 ## Servbot (3a): Bull Mover (LK) `sp_bull:LK`
 
