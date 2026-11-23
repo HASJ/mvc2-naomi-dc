@@ -117,7 +117,7 @@ from . import frame_data as _fd
 from . import move_catalog as _mc
 from . import override_edit as _oe
 from .pl_dat import PlDatArchive, form_labels, patch_pl_dat, rgba_to_png_bytes, scale_rgba_nearest
-from .tooltip import FIELD_TOOLTIPS, attach_tooltip
+from .tooltip import FIELD_TOOLTIPS, apply_tooltips, attach_tooltip
 
 import gen_movelists as gm  # noqa: E402  (tools/ is on sys.path once editor_data is imported)
 
@@ -649,7 +649,16 @@ class MoveEditorApp:
         # Bottom Status Bar
         status_bar = ttk.Frame(self.root, padding=(6, 2))
         status_bar.pack(fill="x", side="bottom")
-        ttk.Label(status_bar, textvariable=self.var_status, relief="sunken", anchor="w").pack(fill="x")
+        status_lbl = ttk.Label(status_bar, textvariable=self.var_status, relief="sunken", anchor="w")
+        status_lbl.pack(fill="x")
+        attach_tooltip(status_lbl, FIELD_TOOLTIPS["status"])
+        self._apply_tooltips()
+
+    def _apply_tooltips(self) -> None:
+        """Tooltips for every widget that has none yet (tooltip.apply_tooltips): by variable, then label text, then
+        the label before an input. Run again after a panel is rebuilt."""
+        names = {str(v): k for k, v in vars(self).items() if k.startswith("var_") and isinstance(v, tk.Variable)}
+        apply_tooltips(self.root, names)
 
     def _build_left_viewer(self, parent: ttk.Frame) -> None:
         # Canvas display options bar
@@ -683,18 +692,23 @@ class MoveEditorApp:
             f.pack(side="left", padx=3)
             swatch = tk.Label(f, text="  ", bg=color, relief="solid", borderwidth=1)
             swatch.pack(side="left", padx=(0, 2))
-            ttk.Checkbutton(
+            layer_name = slot.replace("body_box", "body").replace("atck_box", "atk")
+            cb_layer = ttk.Checkbutton(
                 f,
-                text=slot.replace("body_box", "body").replace("atck_box", "atk"),
+                text=layer_name,
                 variable=self.var_show_layer[slot],
                 command=self._redraw_canvas,
-            ).pack(side="left")
+            )
+            cb_layer.pack(side="left")
+            attach_tooltip(swatch, FIELD_TOOLTIPS["layer_" + layer_name])
+            attach_tooltip(cb_layer, FIELD_TOOLTIPS["layer_" + layer_name])
 
         # Interactive Canvas
         cwrap = ttk.Frame(parent, relief="sunken", borderwidth=1)
         cwrap.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(cwrap, bg="#181a20", highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
+        attach_tooltip(self.canvas, FIELD_TOOLTIPS["canvas"])
         self.canvas.bind("<ButtonPress-1>", self._on_canvas_lpress)
         self.canvas.bind("<B1-Motion>", self._on_canvas_ldrag)
         self.canvas.bind("<ButtonRelease-1>", self._on_canvas_lrelease)
@@ -876,6 +890,7 @@ class MoveEditorApp:
                 lb = tk.Label(live, text="-", width=7, font=mono, relief="groove", bd=1)
                 lb.grid(row=r, column=c, padx=1, pady=1)
                 self.live_cells[tag][col] = lb
+                attach_tooltip(lb, FIELD_TOOLTIPS["live_" + col] + "\n" + FIELD_TOOLTIPS["live_row_" + tag.lower()])
         self._live_default_bg = self.live_cells["C"]["st"].cget("bg")
         ttk.Label(live, textvariable=self.var_live_props, font=mono).grid(row=1, column=len(LIVE_COLS) + 1, sticky="w", padx=8)
         ttk.Label(live, textvariable=self.var_live_measured, font=mono).grid(row=2, column=len(LIVE_COLS) + 1, sticky="w", padx=8)
@@ -3556,6 +3571,7 @@ class MoveEditorApp:
                 continue
             self._build_assist_slot(idx, slot, info, entries, type_names)
         self._build_timer_rows(stage)
+        self._apply_tooltips()
 
     def _build_assist_slot(self, idx: int, slot: str, info, entries, type_names: List[str]) -> None:
         w: Dict[str, object] = {}
@@ -3651,7 +3667,9 @@ class MoveEditorApp:
         for macro, td in timers.items():
             row = ttk.Frame(self.timer_box)
             row.pack(fill="x", pady=1)
-            ttk.Label(row, text=f"{self._sp_label(macro)}  {td.label}  ({td.file}:{td.line})", width=64).pack(side="left")
+            row_lbl = ttk.Label(row, text=f"{self._sp_label(macro)}  {td.label}  ({td.file}:{td.line})", width=64)
+            row_lbl.pack(side="left")
+            attach_tooltip(row_lbl, FIELD_TOOLTIPS["timer_row"])
             if td.patchable:
                 var = tk.StringVar(value=str(td.frames))
                 sp = ttk.Spinbox(row, from_=1, to=32767, textvariable=var, width=7,

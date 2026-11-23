@@ -16,6 +16,7 @@ class ToolTip:
         self.wrap_px = wrap_px
         self._after_id: Optional[str] = None
         self._win: Optional[tk.Toplevel] = None
+        widget._mv_tooltip = self  # type: ignore[attr-defined]  # lets has_tooltip() find it (the coverage test)
         widget.bind("<Enter>", self._schedule, add="+")
         widget.bind("<Leave>", self._hide, add="+")
         widget.bind("<ButtonPress>", self._hide, add="+")
@@ -82,6 +83,12 @@ def attach_tooltip(widget: tk.Widget, text: str) -> ToolTip:
     return ToolTip(widget, text)
 
 
+def has_tooltip(widget: tk.Widget) -> bool:
+    """True when `widget` has a tooltip with text (set by attach_tooltip)."""
+    tip = getattr(widget, "_mv_tooltip", None)
+    return bool(tip is not None and tip.text)
+
+
 # Human-readable explanations for all editor fields and controls
 FIELD_TOOLTIPS: Dict[str, str] = {
     # Top navigation
@@ -109,37 +116,37 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "traj": "Show predicted launch/knockback velocity vector and parabolic trajectory arc.",
     "ai_range": "Show AI range detection boxes (range_box / range_box2) if defined on the current Hit Data.",
     "clone_shared": "When ON, editing a FrameBox or HitBox that is shared by multiple animations automatically clones it first so other moves are not accidentally modified.",
-    "hb_slot": "Collision box slot on the current frame: atck_box (red), atck_box2 (orange/purple throw), body_box0..3 (blue hurtboxes), catch_box (green throw hurtbox), push_box (yellow).",
-    "hb_throw_prox": "atck_box2 is a signed 16-bit field. With bit 0x8000 set it is a throw range / proximity / counter box read by move code (src/hit.c:84,91 only tests atck_box2 > 0 for a second attack hitbox), so it never hurts anyone as a hitbox. It is drawn purple and dashed here, and it is not counted as an active frame in the timing.",
+    "hb_slot": "Which box of this frame's FrameBox row (include/pl_data.h FRAME_BOX) you are viewing and editing: atck_box (red) and atck_box2 (orange/purple) are attack boxes, body_box0..3 (blue) are the hurtboxes, catch_box (green) is what a throw grabs, push_box (yellow) keeps the two characters apart.\nRead by: src/hit.c:hit_ck_work (atck_box, atck_box2), hit_box_ck_all (body_box0..3), catch_ck (catch_box, catch_box2); src/pl_sub.c:pl_push (the push box).",
+    "hb_throw_prox": "atck_box2 is a signed 16-bit field. With bit 0x8000 set it is negative: hit_ck_work only tests atck_box2 > 0 for a hitbox, so it never hurts anyone, and pl_catch_ck / pl_catch_ck2 read it instead as the throw's reach (no &= 0x1fff) against the target's catch_box. It is drawn purple and dashed here and is not counted as an active frame in the timing.\nRead by: src/hit.c:hit_ck_work, pl_catch_ck, pl_catch_ck2, push_ck.",
     "timeline": "Animation timeline, one cell per frame, width = duration. Red = active attack hitbox, green = ATE recovery, orange = NG, dark red = ATK flag only. Cyan top bar = this frame has no hurtbox (invulnerable; same test as the movelist Invuln:). Yellow diamond = projectile/effect spawns here (type & 0x80). Purple bottom bar = atck_box2 throw/proximity box (0x8000, not a hitbox). Click to jump to a frame.",
-    "hb_id": "Index into the character's HIT_BOX table (0 = none, 252..255 = pushboxes).",
-    "hb_throw": "Bit 0x8000 on atck_box2: marks this box as a Throw Range Box instead of a normal secondary attack box.",
-    "hb_body3": "Collision type bits (0x6000) on body_box3 (Type 4..7, used for special hurtbox flags like projectile invulnerability).",
-    "hb_x": "Box center X offset in dots from character origin (negative = in front of character).",
-    "hb_w": "Box half-width in dots (total width = 2 * Half-W).",
-    "hb_y": "Box center Y offset in dots from ground origin (negative = above ground, except push_box).",
-    "hb_h": "Box half-height in dots (total height = 2 * Half-H).",
-    "hb_push": "Select which global pushbox stance (252 Stand, 253 Crouch, 254 Air, 255 Down) to view/edit.",
+    "hb_id": "Which row of the character's HIT_BOX table (data/hit_XX.c) the selected slot of this frame's FrameBox points to. 0 means no box in that slot. The push box slot works on the global push box rows 252..255 instead.\nRead by: src/hit.c:hit_box_ck and box_ck index the work's hit_box_tbl with it.",
+    "hb_throw": "Bit 0x8000 of atck_box2: makes the box a throw's reach (a negative number) instead of a second attack hitbox. hit_ck_work only hits with atck_box2 > 0; pl_catch_ck and pl_catch_ck2 use a negative atck_box2 (box number in the low 13 bits) to find the opponent's catch_box.\nRead by: src/hit.c:hit_ck_work, pl_catch_ck, pl_catch_ck2.",
+    "hb_body3": "The two bits 0x6000 of body_box3 pick a type 4..7: the hit box number the defender reports (dm_w->hit_box_no = ((body_box3 & 0x6000) >> 13) | 4) when this box is the one hit. The box number itself is the low 13 bits (BOX_MASK). Boxes 0..2 report types 1..3. What the type changes is up to the code that reads hit_box_no.\nRead by: src/hit.c:hit_set (the type is built there).",
+    "hb_x": "Where the box's centre is, in dots, from the fighter's position. The game multiplies it by the fighter's scale and 1.6667, flips its sign when the fighter is turned (disp_dir) and adds the fighter's pos.x, so the number is relative to the facing side.\nRead by: src/hit.c:hit_box_ck, box_ck; include/pl_data.h HIT_BOX.x.",
+    "hb_w": "Half the box's width, in dots. Two boxes overlap when the sum of their half widths (each times scale.x * 1.6667) is greater than the distance between their centres; a defender box of half width 0 never gets hit.\nRead by: src/hit.c:hit_box_ck; include/pl_data.h HIT_BOX.w.",
+    "hb_y": "Where the box's centre is, in dots, from the fighter's position. The game computes the centre as pos.y - y * scale.y * 2.142857 (the sign is flipped before adding), so a larger Y puts the box lower in pos.y terms.\nRead by: src/hit.c:hit_box_ck, box_ck; include/pl_data.h HIT_BOX.y.",
+    "hb_h": "Half the box's height, in dots, scaled by scale.y * 2.142857. The same overlap test as Half-W on the vertical axis; a defender box of half height 0 never gets hit.\nRead by: src/hit.c:hit_box_ck; include/pl_data.h HIT_BOX.h.",
+    "hb_push": "Which of the four global push boxes to view and edit: 252 stand, 253 crouch, 254 air, 255 down (PUSH_BOX = 252 plus the character's pl_stance). They are the body's box that keeps two characters apart.\nRead by: src/pl_sub.c:pl_push (hit_box_tbl + pl_stance + PUSH_BOX); src/sprite.c:hit_box_disp.",
 
     # Frame editor
-    "fr_ctr": "Duration of this animation step in game frames (ticks at 60fps). -1 (255) = hold frame indefinitely until code advances.",
-    "fr_spr": "Sprite index inside PLXX_DAT.BIN (-1 = invisible / no sprite).",
-    "fr_box": "FrameBox index defining all hitboxes/hurtboxes active during this frame.",
-    "fr_atk": "ATK flag (0x80): marks this frame as an active attack frame in animation data.",
-    "fr_ate": "ATE flag (0x40): marks recovery / end of active attack window.",
-    "fr_ng": "CG_ATCK_NG (0x20): disables chain/cancel or attack continuation on this frame.",
-    "fr_flag1": "Per-frame attack sub-index / multi-hit HIT_DATA selector (used by some multi-hit moves).",
-    "fr_se": "Sound effect ID triggered when this animation step begins (0 = none).",
-    "fr_zoom": "Sprite scale/palette parameter index (into spr_prm_XX).",
-    "fr_prm": "Animation script parameter byte (movement/physics cue read by move code).",
-    "fr_type": "Animation step type byte (e.g. triggers cg_type events in s_plXX.c).",
-    "fr_spawn": "Bit 0x80 of the type byte: the move's projectile / effect spawns on this frame (frame_data uses the first such frame as the projectile spawn tick; default tick 1). Toggling it edits the type value and shows as a yellow diamond on the timeline.",
-    "fr_flag1_jump": "Selects the Hit Data entry this frame's flag1 names. The engine copies flag1 into cg_flag1 when the frame starts and most characters' move code does atck_no = cg_flag1 (a later hit of a multi-hit move), but a few add a base offset. Enabled when flag1 is non-zero and that Hit Data entry exists; only the Hit Data panel changes, the current state stays.",
-    "fr_flag2": "Secondary per-frame flag byte.",
-    "fr_rival": "Rival/throw alignment index or extra 16-bit frame parameter.",
+    "fr_ctr": "Duration of this animation frame in game frames (60 per second). The engine loads it into cg_ctr (a signed byte) and counts it down once per tick; when it reaches 0 the next frame is loaded. A frame stored as 0 is skipped (the loader keeps reading until it finds a non-zero one). 255 is stored as -1 and simply counts up to 0, 255 ticks later.\nRead by: src/pl_char.c:pl_char_move / pl_char_set.",
+    "fr_spr": "The sprite drawn on this frame: its number in the character's sprite list (SPR_NO_MASK = low 15 bits). -1 draws nothing.\nRead by: include/pl_data.h CHAR_DATA.spr_no, copied to the work's spr_no by pl_char_set / pl_char_move (src/pl_char.c).",
+    "fr_box": "This frame's entry in the character's FRAME_BOX table (data/frame_box_XX.c): the attack, body and catch boxes active on it. Several frames and moves can share one entry.\nRead by: src/pl_char.c:pl_char_move sets pl_w->frame_box = frame_box_tbl[frame_box_no]; the hit and body checks in src/hit.c read it.",
+    "fr_atk": "ATK (0x80, CG_ATCK_ON): the frames of the attack where its boxes are out. The attack bits (ATK 0x80, ATE 0x40, NG 0x20) together are cg_atck_flag & CG_ATCK_ALL: while any is set the player is 'in an attack', and commands marked COM_ATCK_NG are refused (src/pl_com.c:1242). The jump cancel and the hyper cancel on hit only work while the phase is exactly ATK (src/pl_com.c:405, 1350).\nRead by: src/pl_com.c (command checks), src/pl_act.c:242, src/pl_dmg.c:515,523.",
+    "fr_ate": "ATE (0x40): the frames after the last ATK frame that still count as part of the attack (recovery). Any attack bit makes commands marked COM_ATCK_NG refuse (src/pl_com.c:1242), and the jump and hyper cancels that need exactly ATK (src/pl_com.c:405, 1350) fail on ATE frames. The editor's timeline shows it green and counts it as recovery.\nRead by: cg_atck_flag & CG_ATCK_ALL, include/pl_work.h; src/pl_com.c.",
+    "fr_ng": "CG_ATCK_NG (0x20): on this frame there is no chain, special cancel or hyper cancel; the special and hyper command checks return 0 while it is set, unless a custom cancel rule for the move allows it (src/pl_com.c:1278, 1342; src/pl_act.c:177).\nRead by: src/pl_com.c, src/pl_act.c; include/pl_work.h CG_ATCK_NG.",
+    "fr_flag1": "A number the animation hands to the character's move code (cg_flag1, 'set by the animation'). Most characters' routines read it and reset it to 0: for multi-hit moves it is the next hit's HIT_DATA number (atck_no = cg_flag1, e.g. Ryu's Shinkuu Tatsumaki, src/s_pl00.c:shinkuu_tatsu_hit); for Sentinel, Abyss and heavy-armor forms a non-zero flag1 makes the screen shake (src/pl_sub.c:814). The shared engine gives it no other meaning.\nRead by: the character files src/s_plXX.c and effect files (67 files reference cg_flag1).",
+    "fr_se": "The sound this frame asks for when it starts: 1..63 is a voice line, 0x80 and up a sound effect (se - 0x80 must be at most 80). 0 is none.\nRead by: src/pl_char.c:pl_char_move / pl_char_set call cg_se_req (src/sound.c:cg_se_req).",
+    "fr_zoom": "Index of a SPR_PRM record (data/char_XX.c, SPR_PRM in include/char_tbl.h) that rescales and moves the sprite: width and height in thousandths (zm_x, zm_y), an added angle, the point it turns about (ofs_x, ofs_y) and a flip. 0 uses none.\nRead by: src/disp.c (the w->cg_zoom blocks near lines 512 and 555).",
+    "fr_prm": "A signed byte beside the type code that character code reads as a number (a speed, an attack number, a voice); 0 is none. A negative value (0x80 set) is a frame jump code: when the frame ends, pl_frame_jump steps the animation back or forward (bit 0x40 clear: back by the low 4 bits minus 1 frames; set: forward by (prm & 0x3f) * 4 bytes).\nRead by: src/pl_sub.c:pl_frame_jump (jump code) and the character files src/s_plXX.c (81 files reference cg_prm).",
+    "fr_type": "A signed byte the frame passes to the program (cg_type). The shared engine only tests whether the low 4 bits are non-zero in a few places (src/pl_main.c:531,751, src/pl_act.c:295) and treats cg_type != 0 as a pause for walking heavy characters (src/pl_sub.c:819); every other meaning is character-specific (src/s_plXX.c, src/plsXX_YY.c). Bit 0x80 is the projectile or effect spawn marker the editor uses (spawn 0x80 box).\nRead by: src/pl_main.c:act_jump and act_sjump (low 4 bits), src/pl_act.c:pl_air_jump_ck, src/pl_sub.c:pl_walk_spd_set, and each character's src/s_plXX.c / src/plsXX_YY.c (cg_type).",
+    "fr_spawn": "Bit 0x80 of the type byte: cg_type is a signed byte, so the bit makes it negative. What it does is each move's own code: Ryu's moves test cg_type (nonzero) to start the next hit or spawn the fireball and clear it (docs/HOW_THE_GAME_WORKS.md, the fireball), Tatsumaki counts a spin on cg_type < 0 (src/s_pl00.c:tatsu_spin). The editor marks the frame because frame_data.py treats the first such frame as the projectile's spawn tick.\nRead by: src/s_pl00.c (per move), src/pls1c_00.c, src/pls1e_04.c, src/pls35_02.c (cg_type < 0).",
+    "fr_flag1_jump": "Selects the Hit Data entry this frame's flag1 names. The engine copies flag1 into cg_flag1 when the frame starts, and the character's code decides what it means; most do atck_no = cg_flag1 for a later hit of a multi-hit move, a few add a base. Enabled when flag1 is non-zero and that Hit Data entry exists; only the Hit Data panel changes, the current state stays.\nRead by: include/pl_work.h cg_flag1 ('set by the animation'); the code of each character in src/s_plXX.c.",
+    "fr_flag2": "A second code for the character's effects (cg_flag2). The shared engine never reads it; the effect and shot files that do pick a sub-type from it: src/pls15_02.c, src/pls1f_02.c (which hit kind), src/shl04_02.c, src/shl09_04.c.\nRead by: src/pls15_02.c, src/pls1f_02.c, src/shl04_02.c, src/shl09_04.c only.",
+    "fr_rival": "Two bytes in one value (cg_rival). The low byte is the grip: which CATCH_POS record of the thrower holds the victim (catch_pos_tbl[victim type][low byte], src/pl_dm.c). The high byte is a code for the character's effects (for example src/pls00_00.c, src/pls03_02.c).\nRead by: src/pl_dm.c (low byte), src/pls00_00.c, src/pls00_01.c, src/pls03_02.c (high byte).",
 
     # Hit Data properties
-    "hd_comment": "Human-readable name or note for this HIT_DATA entry (saved as a comment in hit_dtXX.c).",
+    "hd_comment": "A name or note for this HIT_DATA entry. It is saved as a comment in hit_dtXX.c and is only for you.\nRead by: nothing in the game; the editor writes it to data/hit_dtXX.c.",
     "hd_damage": "Raw damage dealt on a clean hit (before combo scaling and guts/defense). Score points = damage / 5.",
     "hd_special": "A_SPECIAL (0x10): marks move as a Special Move (grants chip damage on block and special meter scaling).",
     "hd_hyper": "A_HYPER (0x20): marks move as a Hyper Combo (uses hyper chip/scaling rules, breaks super armor).",
@@ -165,9 +172,9 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "hd_catch_ng": "Frames of throw invulnerability granted to the victim after being hit.",
     "hd_piyo": "Dizzy / stun gauge damage dealt to the victim.",
     "hd_hit_cnt": "Number of combo hits this attack counts for (0 = counts as 1 hit).",
-    "hd_jug": "How many hits this attack subtracts from opponent Super Armor.",
-    "hd_abyss_jug": "How many hits this attack subtracts from Abyss's special armor (0 = uses Armor Jug).",
-    "hd_kd_preset": "Quickly configure Reaction Type and flags for common hit/knockdown behaviors.",
+    "hd_jug": "How much this attack adds to the target's armour hit count (armor_cnt). When armor_cnt reaches the target's armor_max the armour breaks and the hit goes through; below it the hit is absorbed.\nRead by: src/pl_dmg.c:armor_ck (armor_cnt += hd->jug); include/pl_data.h HIT_DATA.jug.",
+    "hd_abyss_jug": "What this attack adds to the armour count of Abyss instead of Armor Damage. 0 means use Armor Damage.\nRead by: src/pl_dmg.c:abyss_damage (no = abyss_jug ? abyss_jug : jug); include/pl_data.h HIT_DATA.abyss_jug.",
+    "hd_kd_preset": "Fills Reaction Type and the knockdown flags (Launcher, Aerial Finisher, Camera Follow, Fixed Angle ...) with a common combination, for the Apply Preset button. It is only a shortcut: the row stores the resulting fields, not the preset. See Reaction Type and each flag for what the game reads.",
     "hd_dm_no": "Reaction handler (dm_no 0..21) determining hitstun, air launch, soft knockdown, hard knockdown, sweep, snapback, etc.",
     "hd_black_combo": "BLACK_COMBO (0x40): launcher flash; allows attacker to super-jump cancel on hit.",
     "hd_aerial_fin": "AERIAL_FINISH (0x80): air combo finisher camera/knockback behavior.",
@@ -186,7 +193,7 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "cancel_hyper": "Grant Hyper Cancel (ignores CG_ATCK_NG and cancel_timer restrictions on hit/block). Stored in src/pl_com.c cancel_rules[].",
     "hd_mark": "Visual hit spark graphic ID (0=Small, 1=Medium, 2=Heavy, 4/5=Slash, 128/255=None).",
     "hd_se": "Hit sound effect ID (played via hit_se_tbl).",
-    "hd_score": "Legacy score index (not used; actual score is damage / 5).",
+    "hd_score": "Not read by the game: include/pl_data.h HIT_DATA.score ('its score, SC100 to SC300; not read: the points come from damage'). Meaning not found in the source beyond that comment; no routine in src/ reads it.",
     "hd_range": "Legacy attack reach byte (not read by engine).",
     "hd_cpu_ans": "AI response index when the CPU is hit/blocked by this attack.",
     "hd_rbox1": "Primary HIT_BOX index used by the CPU AI to measure this attack's reach (0 = none).",
@@ -206,6 +213,295 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "ov_non_attack": "The move has no hitbox (a warp, a buff): the page measures the time until P1 can act again instead of startup and active frames.",
     "ov_attack": "Force the move to be measured as an attack although the data shows no hitbox (cancels an automatic non-attack).",
     "ov_skip": "The game never starts this move: the page lists it as unused and does not measure it.",
-    "assist_offset":"Entry offset (chrdef.c): where the partner appears relative to the point character, as a signed 16-bit number.",
-    "timer_frames": "Length in frames of the timer or install this move sets with Timer_Gauge_Set (the number in the source).",
+    "assist_offset":"Entry offset: dots (signed) added to the assist's x position when it is called in, before it slides in from 640 dots away over 21 frames. The sign is mirrored when it faces the other way, and the offset is skipped when it is against the wall on that side. One value per character and pl_personal (3 per character).\nRead by: src/pl_act.c:pl_assist_in_set (change_in_ofs_tbl in src/chrdef.c).",
+    "timer_frames": "Length in frames of the timer or install this move sets with Timer_Gauge_Set (the number in the source).\nRead by: src/gauge.c:Timer_Gauge_Set shows the timer as a gauge (it keeps the pointer); the move's own code in src/s_plXX.c sets and counts it.",
 }
+
+
+# --- Editor controls: what each button / readout does. These are not game fields, so there is no "Read by". ---
+FIELD_TOOLTIPS.update({
+    "btn_new_attack": "Adds a new HIT_DATA row (damage 10, hitstop 10, hit spark 1, hit sound 6) in the first empty row from 0x12 up, or appends one, and selects it. A row only matters once a move uses it: a work's atck_no picks the row (docs/HOW_THE_GAME_WORKS.md), set by the character's code or by a frame's flag1.",
+    "btn_save": "Writes this character's data/char_XX.c, frame_boxXX.c, hit_XX.c and hit_dtXX.c, the src/ files with staged edits (cancel rules, bounce rules, whiff meter, assists, timers), the movelist page edits, and patches ports/build-dist/disc/PLXX_DAT.BIN, after a pre-save backup. Edits to src/ only reach the game after Rebuild EXE.",
+    "btn_reload": "Loads this character again from the files on disk. Unsaved edits are lost (it asks first when there are some).",
+    "btn_rebuild": "Runs the PC port build (cmake --build ports/build, then cmake --install into ports/build-dist), so edits to src/*.c reach mvc2.exe and mvc2dc.exe. Data edits already reach mvc2dc.exe through PLXX_DAT.BIN.",
+    "btn_git": "Opens a dialog that groups the changed files into commits, shows the diff and commits the files you tick with your message.",
+    "btn_backups": "Opens the list of backups the editor made before each Save, with a button to make one by hand and to restore the original or a snapshot.",
+    "btn_center": "Puts the character's origin back at the usual place in the canvas (45% across, 78% down). The right or middle mouse button drags the view.",
+    "canvas": "The frame as the game draws it, with its boxes over it. Left button: click a box to select its slot, drag its edges or corners to resize or move it (a shared FrameBox is cloned first when 'Clone shared' is on). Right or middle button: pan the view.",
+    "layer_atk": "Show or hide the frame's attack box (atck_box, the first attack hitbox of its FrameBox row).",
+    "layer_atk2": "Show or hide atck_box2, the FrameBox row's second attack box. With bit 0x8000 set it is a throw range or proximity box, not a hitbox.",
+    "layer_body0": "Show or hide body_box0, the first of the four body (hurt) boxes of the FrameBox row.",
+    "layer_body1": "Show or hide body_box1, the second of the four body (hurt) boxes of the FrameBox row.",
+    "layer_body2": "Show or hide body_box2, the third of the four body (hurt) boxes of the FrameBox row.",
+    "layer_body3": "Show or hide body_box3, the fourth body (hurt) box. Its bits 0x6000 hold a type (see Body3 Type).",
+    "layer_catch_box": "Show or hide catch_box, the FrameBox row's box for being thrown.",
+    "layer_push_box": "Show or hide the push box, the body's box from the global push box rows 252..255 (stand, crouch, air, down).",
+    "hb_add": "Gives the selected slot a new box row in the HIT_BOX table (an attack box x -40, half-w 28, y -55, half-h 22; any other slot 0, 26, -50, 30). A shared FrameBox is cloned first when 'Clone shared' is on. Not for the push box.",
+    "hb_remove": "Empties the selected slot of this frame's FrameBox (the slot becomes 0). The box row itself stays in the table. Not for the push box.",
+    "hb_clone": "Copies this frame's FrameBox row into a new row and points the frame at the copy, so the boxes of other frames that share the row are not touched.",
+    "hb_share_info": "How many animations use this frame's FrameBox row, and how many FrameBox rows use the selected HitBox row (counted from the character's data). A higher count means an edit reaches more frames.",
+    "hb_slot_note": "A note on the selected slot: what it is for and, for a throw box, why it is not counted as an attack.",
+    "btn_first": "Jump to the first animation frame of the state.",
+    "btn_prev_frame": "Go back one animation frame (one CG_FRAME row).",
+    "btn_prev_tick": "Go back one tick (one game frame, 1/60 s) inside the animation.",
+    "btn_play": "Plays or pauses the animation at the chosen speed.",
+    "btn_next_tick": "Go forward one tick (one game frame, 1/60 s).",
+    "btn_next_frame": "Go forward one animation frame (one CG_FRAME row).",
+    "btn_last": "Jump to the last animation frame of the state.",
+    "loop": "When on, Play starts again from the first frame after the last one.",
+    "speed": "Playback speed multiplier (1.0 = 60 ticks per second). The buttons, the number and the slider all set it.",
+    "frame_status": "Step n/N: the animation frame shown and how many frames the state has. Step tick a/b: the tick inside that frame and its duration (cg_ctr; HOLD marks a frame stored as 255, which counts to 0 and so lasts 255 ticks). Total t/T F: the tick since the state began and the state's length in ticks.",
+    "timing_summary": "Startup, active, recovery and total frames of this state, computed from the frames' boxes and ATK/ATE flags (the same rules as the movelist), plus invulnerability when the state has frames without a body box.",
+    "fr_flag1_label": "flag1 as an attack number: the same value read as an atck_no (see the flag1 field).",
+    "btn_dup_frame": "Inserts a copy of the selected frame right after it, in this state's animation.",
+    "btn_del_frame": "Removes the selected frame from the state's animation. The last remaining frame cannot be deleted.",
+    "move_timing": "The selected Move's states in order with their summed frame counts (effect states are not counted), and timers started by its code.",
+    "move_notes": "Notes the editor found on the selected Move, such as what it is shared with.",
+    "state_speed": "Scales the durations (cg_ctr) of the frames of the selected state: -25%, -1F, +1F, +25%. Hold frames (255) are left alone.",
+    "live_st": "Startup: ticks before the first active frame, [C] from the data, [M] as measured.",
+    "live_act": "Active: how many ticks the attack hits, [C] from the data, [M] as measured.",
+    "live_rec": "Recovery: ticks after the last active frame until the character can act, [C] from the data, [M] as measured.",
+    "live_hit": "Advantage on hit, in frames (+ means the attacker acts first).",
+    "live_blk": "Advantage on block, in frames (+ means the attacker acts first).",
+    "live_row_c": "[C]: the move's frame data computed by the editor from the data in memory (your edits included).",
+    "live_row_m": "[M]: the frame data the headless harness measured in the game (tools/movelist_measured.txt). A column that differs from [C] is highlighted.",
+    "live_props": "Properties of the move computed from its data (guard height, launch, projectile, invulnerability ...).",
+    "live_measured": "Status of the measured row: OK, not measured, or why it failed; which columns differ from [C].",
+    "live_recipe": "The recipe the harness used to measure the move: setup, input and guard.",
+    "hd_summary": "A summary of the selected HIT_DATA row as the editor computes it from the row: damage and chip, guard height, the reaction on hit, bounce, blockstun and pushback on block, and the meter on hit and whiff.",
+    "hd_chip_info": "Whether and why the attack does chip damage, computed from the row's flags (A_SPECIAL, A_HYPER, class bits, NO_CHIP).",
+    "hd_meter_info": "The hyper combo gauge this row gives the attacker and defender on hit, computed from shc, the attack class and the damage.",
+    "hd_guard_time_eff": "The blockstun the game will use: the Blockstun number when it is not 0, else the default for the strength (18, 14 or 11 frames).",
+    "hd_dm_desc": "What the selected reaction (dm_no) does, as described in the editor's table.",
+    "hd_physics_detail": "The launch angle and speed, peak height, hang time and distance of the knock-back, the ground slide and block pushback, all computed by the editor from vector, power and the reaction. They are an estimate of the game's physics, not a reading of the game.",
+    "hd_block_gain": "Meter on block: the editor's note about what a blocked hit gives. The row itself only holds the hit gauge (Hyper Gauge field).",
+    "whiff_sp_label": "Which pl_gauge_add call the editor matched to this animation, and what its current amount is.",
+    "cancel_status": "Which cancels the move's rule in cancel_rules[] (src/pl_com.c) grants: jump, special, hyper.",
+    "btn_apply_normals": "Stores the four numbers as atck_gauge_tbl in src/pl_act.c (written on Save, in the game after Rebuild EXE).",
+    "btn_apply_whiff": "Stages the number as the pl_gauge_add amount of this move's call in src/s_plXX.c (written on Save, in the game after Rebuild EXE).",
+    "btn_apply_preset": "Sets Reaction Type and the knockdown flags (BLACK_COMBO, AERIAL_FINISH, ...) of the chosen preset on this row.",
+    "ov_title": "Which move of the movelist page the override fields below belong to.",
+    "ov_note": "A note on the selected move's override: what the automatic value would be, or why a field is disabled.",
+    "status": "The editor's last message: what was loaded, staged or saved.",
+    "whiff_L": "Meter the whiff of a Light normal gives: atck_gauge_tbl[0].\nRead by: src/pl_act.c:pl_atck_gauge_add (atck_gauge_tbl[nml_level]).",
+    "whiff_M": "Meter the whiff of a Medium normal gives: atck_gauge_tbl[1].\nRead by: src/pl_act.c:pl_atck_gauge_add (atck_gauge_tbl[nml_level]).",
+    "whiff_H": "Meter the whiff of a Heavy normal gives: atck_gauge_tbl[2].\nRead by: src/pl_act.c:pl_atck_gauge_add (atck_gauge_tbl[nml_level]).",
+    "whiff_Ex": "Meter the whiff of the extra (fourth) normal gives: atck_gauge_tbl[3].\nRead by: src/pl_act.c:pl_atck_gauge_add (atck_gauge_tbl[nml_level]).",
+    "assist_move": "The partner's move when this character is called as an assist in this slot (slot 18, pl_sp_assist; the slot is the assist type picked at the select screen), and its strength.\nRead by: src/s_plXX.c:plXX_sp_assist, run for slot 18 of pl_tbl (docs/HOW_THE_GAME_WORKS.md).",
+    "assist_move_2": "atck_level of the assist's move: L is 0 and H is 1. Disabled when the source gives no level.\nRead by: src/s_plXX.c:plXX_sp_assist.",
+    "assist_type": "The assist type label shown on the select screen (for example Anti-air, Projectile): sel_type_name picked by sel_glow_step_tbl for this character and slot. It is the select screen's label; the move the partner does is set by Assist move.\nRead by: src/sel_light.c (sel_glow_step_tbl), src/sel_label.c (sel_type_name).",
+    "assist_offset_label": "Entry offset: dots (signed) added to the assist's x position when it is called in, before it slides in from 640 dots away over 21 frames. The sign is mirrored when it faces the other way, and the offset is skipped when it is against the wall on that side. One value per character and pl_personal (3 per character).\nRead by: src/pl_act.c:pl_assist_in_set (change_in_ofs_tbl in src/chrdef.c).",
+    "assist_jump": "Selects the assist's move in the Action / State dropdown, so its frames, boxes and hit data show.",
+    "thc_move": "The hyper this partner does in a team hyper combo (both assist buttons together, slot 17, pl_sp_unison), and its strength. Silver Samurai's third slot picks among several by element.\nRead by: src/s_plXX.c:plXX_sp_unison, called from src/pl_com.c:pl_v_combi_ck.",
+    "thc_move_2": "atck_level of the team hyper combo move: L is 0 and H is 1. Disabled when the source gives no level.\nRead by: src/s_plXX.c:plXX_sp_unison.",
+    "thc_jump": "Selects this team hyper combo move in the Action / State dropdown.",
+    "counter_move": "The move this partner does as a variable counter (guard, then back, down-back, down and an assist button; slot 19, pl_sp_zero). Usually the assist's move; when it is not, it has its own fields.\nRead by: src/s_plXX.c:plXX_sp_zero, called through src/pl_com.c:pl_vcounter_ck.",
+    "counter_move_2": "atck_level of the variable counter move: L is 0 and H is 1. Disabled when the source gives no level.\nRead by: src/s_plXX.c:plXX_sp_zero.",
+    "counter_note": "This slot's variable counter does the assist's move, so editing Assist move changes it too.",
+    "assist_props": "Properties of the assist's move as the editor computes them from its data: position, damage, guard height, launch, projectile, invulnerability. A note says when the saved source does not yet match your staged edit.",
+    "timer_title": "Moves of this character that start a timed power-up or install with Timer_Gauge_Set (the gauge keeps a pointer to the timer). Each row shows the move, what the timer is, and the source file:line of the call.",
+    "timer_row": "A move that starts a timer with Timer_Gauge_Set(pl_w, &timer, no) (include/effect.h): the move, the timer, and the source file:line of the call.",
+    "timer_unit": "The timer counts in game frames (60 per second).",
+    "timer_unpatchable": "The source does not hold a single number for this timer (it is computed or has several lengths), so the editor cannot change it.",
+})
+
+# What reads each Hit Data field. Appended to the field's tooltip as "Read by: ..." when its text has none yet.
+READ_BY: Dict[str, str] = {
+    "hd_damage": "src/pl_dmg.c:dm_data_set (damage, strong vibration above 13), guard_ef_set (chip); include/pl_data.h HIT_DATA.damage",
+    "hd_special": "src/pl_dmg.c:dm_calc, dm_gauge_add, guard_ef_set (A_SPECIAL in atck_kind)",
+    "hd_hyper": "src/pl_dmg.c:dm_calc (hyper damage table), dm_gauge_add, guard_ef_set, guard_tbl_get (A_HYPER in atck_kind)",
+    "hd_cls40": "src/pl_dmg.c:dm_gauge_add (atck_kind & 0x40)",
+    "hd_cls80": "src/pl_dmg.c:guard_ef_set (atck_kind & 0xb0)",
+    "hd_no_chip": "src/pl_dmg.c:guard_ef_set (hit_flag & NO_CHIP)",
+    "hd_no_scale": "src/pl_dmg.c:dm_calc (hit_flag & NO_SCALE)",
+    "hd_no_combo": "src/combo.c:combo_hit2 (hit_flag & NO_COMBO)",
+    "hd_no_ko": "src/pl_dmg.c:dm_data_set (hit_flag & NO_KO)",
+    "hd_shc": "src/pl_dmg.c:dm_gauge_add (shc & 63, and 0x40)",
+    "hd_shc_nogauge": "src/pl_dmg.c:dm_gauge_add (shc & 0x40)",
+    "hd_guard": "src/pl_dmg.c:guard_ck (atck_kind & A_GUARD_MASK, A_GUARD_NG)",
+    "hd_strength": "src/pl_dmg.c:guard_char_set, guard_back_set (damage_kind & K_LV_MASK); dm_data_set copies it to dm_kind",
+    "hd_k_low": "src/pl_dmg.c:dm_char_set (dm_kind & K_LOW)",
+    "hd_k_back_max": "src/pl_dmg.c:guard_back_set (damage_kind & K_BACK_MAX)",
+    "hd_element": "src/pl_dmg.c:dm_elem_set (dm_kind & K_ELEM_MASK)",
+    "hd_hit_stop": "src/hit.c:hit_data_set; src/pl_dmg.c:pl_damage",
+    "hd_guard_time": "src/pl_dmg.c:guard_char_set (guard_time, else the default by damage_kind)",
+    "hd_sandbag": "src/pl_dmg.c:dm_data_set (copied to dm_recover_time)",
+    "hd_sleep": "src/pl_dmg.c:dm_data_set (copied to dm_down_time)",
+    "hd_catch_ng": "src/pl_dmg.c:dm_data_set (catch_ng_time & CATCH_NG_MASK to catch_ng_timer)",
+    "hd_piyo": "src/pl_dmg.c:dm_data_set (stun points less a random amount)",
+    "hd_hit_cnt": "src/combo.c:combo_hit2 (hit_cnt, 1 when 0)",
+    "hd_dm_no": "src/pl_dmg.c:dm_data_set (damage_type & DM_NO_MASK to dm_no)",
+    "hd_black_combo": "src/pl_com.c:pl_sjump_set (the super jump after a launcher), src/pl_dmg.c:dm_hitmark_set (the flash)",
+    "hd_aerial_fin": "src/pl_dmg.c:dm_air_combo_ck (hit_flag & AERIAL_FINISH)",
+    "hd_fly_screen": "src/pl_dmg.c:dm_buttobi_ng; src/pl_main.c:caught_blow_init (damage_type & FLY_SCREEN)",
+    "hd_no_vec": "src/pl_dmg.c:dm_back_set, dm_blow_spd_set (damage_type & NO_VEC)",
+    "hd_no_zu": "src/pl_dmg.c:dm_back_move, back_move_wall, dm_blow_move (damage_type & NO_ZU)",
+    "hd_no_weight": "src/pl_dmg.c:dm_back_no_get (hit_flag & NO_WEIGHT)",
+    "hd_power": "src/pl_dmg.c:dm_data_set (copied to dm_lv), guard_back_set",
+    "hd_vector": "src/pl_dmg.c:dm_data_set (copied to dm_dir), dm_hitmark_set (the hit mark's angle)",
+    "hd_bounce_prop": "src/pl_bounce.c:bounce_rule_find, pl_bounce_on_damage_post (called from src/pl_dmg.c)",
+    "hd_bounce_air": "src/pl_bounce.c:pl_bounce_on_damage_post",
+    "hd_bounce_nofly": "src/pl_bounce.c:pl_bounce_on_damage_post (its no_fly_screen argument)",
+    "hd_bounce_height": "src/pl_bounce.c:bounce_launch_set",
+    "cancel_jump": "src/pl_com.c:pl_sjump_set (custom_jump = cancel_rule_flags & 0x01)",
+    "cancel_special": "src/pl_com.c:sp_ok_common_ck (cancel_rule_flags & 0x02)",
+    "cancel_hyper": "src/pl_com.c:sp_ok_hyper_ck (cancel_rule_flags & 0x04)",
+    "hd_mark": "src/pl_dmg.c:dm_hitmark_set (negative = none, else hitmark_set)",
+    "hd_se": "src/sound.c:dm_se_req (hit_se_tbl[hit_se])",
+    "hd_cpu_ans": "src/em_cmd.c:em_answer_sel (a record of cpu_answer_adrs)",
+    "hd_rbox1": "src/em_ck.c:em_atck_near, atck_dist_ck, em_atck_hit_ck (range_box)",
+    "hd_rbox2": "src/em_ck.c:em_atck_near, atck_dist_ck, em_atck_hit_ck (range_box2)",
+    "whiff_normal": "src/pl_act.c:pl_atck_gauge_add (atck_gauge_tbl[nml_level])",
+    "whiff_sp": "src/pl_dmg.c:pl_gauge_add, called from the move's code in src/s_plXX.c",
+}
+
+# Fields whose meaning is not in the source; their tooltip says so. The report lists them.
+UNKNOWN_FIELDS = ("hd_unk13", "hd_unk15", "hd_unk1a0", "hd_unk1a1", "hd_range", "hd_score")
+FIELD_TOOLTIPS["hd_unk13"] = "Meaning not found in the source (include/pl_data.h HIT_DATA.unk_13 has no comment); the only mention is an empty branch, if( hd->unk_13 ){ }, in src/pl_dmg.c:dm_data_set (line 407)."
+FIELD_TOOLTIPS["hd_unk15"] = "Meaning not found in the source (include/pl_data.h HIT_DATA.unk_15 has no comment); no routine in src/ reads it."
+FIELD_TOOLTIPS["hd_unk1a0"] = "Meaning not found in the source: the first of the padding bytes unk_1a[] at the end of HIT_DATA (include/pl_data.h); no routine in src/ reads it."
+FIELD_TOOLTIPS["hd_unk1a1"] = "Meaning not found in the source: the second of the padding bytes unk_1a[] at the end of HIT_DATA (include/pl_data.h); no routine in src/ reads it."
+FIELD_TOOLTIPS["hd_range"] = "atck_range: 'the attack's reach across, for the guard; not read' (include/pl_data.h HIT_DATA.atck_range). Meaning not found in the source beyond that comment; no routine in src/ reads it."
+FIELD_TOOLTIPS["hd_score"] = "Not read by the game: include/pl_data.h HIT_DATA.score ('its score, SC100 to SC300; not read: the points come from damage'). Meaning not found in the source beyond that comment; no routine in src/ reads it."
+
+
+def _with_read_by() -> None:
+    for key, where in READ_BY.items():
+        if not where or key not in FIELD_TOOLTIPS:
+            continue
+        text = FIELD_TOOLTIPS[key]
+        if "Read by:" not in text:
+            FIELD_TOOLTIPS[key] = text + "\nRead by: " + where
+
+
+_with_read_by()
+
+# Label / button text -> key. A tooltip is put on every label, button or checkbutton whose text is here, and on the
+# input after a label (see apply_tooltips).
+TEXT_TIPS: Dict[str, str] = {
+    "Character:": "char", "Palette:": "palette", "Form:": "form", "Category:": "category",
+    "Action / State:": "action", "Move:": "move", "Version:": "version", "Move Hit Data (atck_no):": "atck",
+    "+ New Attack": "btn_new_attack", "Save (C + BIN + Backup)": "btn_save", "Reload": "btn_reload",
+    "Rebuild EXE": "btn_rebuild", "Git Commit...": "btn_git", "Backups / Restore...": "btn_backups",
+    "Zoom:": "zoom", "Center View": "btn_center",
+    "Slot:": "hb_slot", "Add Box": "hb_add", "Remove Box": "hb_remove", "Clone FrameBox": "hb_clone",
+    "HitBox ID:": "hb_id", "Throw Box (0x8000)": "hb_throw", "Body3 Type:": "hb_body3",
+    "X:": "hb_x", "Half-W:": "hb_w", "Y:": "hb_y", "Half-H:": "hb_h", "Push Stance:": "hb_push",
+    "|<": "btn_first", "< Frame": "btn_prev_frame", "< Tick": "btn_prev_tick", "Play": "btn_play", "Pause": "btn_play",
+    "Tick >": "btn_next_tick", "Frame >": "btn_next_frame", ">|": "btn_last", "Loop": "loop", "Speed:": "speed",
+    "0.1x": "speed", "0.25x": "speed", "0.5x": "speed", "1.0x": "speed", "2.0x": "speed",
+    "Duration (ctr):": "fr_ctr", "Sprite:": "fr_spr", "FrameBox:": "fr_box", "flag1:": "fr_flag1", "se:": "fr_se",
+    "zoom:": "fr_zoom", "ATK": "fr_atk", "ATE": "fr_ate", "NG": "fr_ng", "prm:": "fr_prm", "type:": "fr_type",
+    "flag2:": "fr_flag2", "rival:": "fr_rival", "Duplicate Frame": "btn_dup_frame", "Delete Frame": "btn_del_frame",
+    "State Speed:": "state_speed",
+    "st": "live_st", "act": "live_act", "rec": "live_rec", "hit": "live_hit", "blk": "live_blk",
+    "[C]": "live_row_c", "[M]": "live_row_m",
+    "Name / Note:": "hd_comment", "L:": "whiff_L", "M:": "whiff_M", "H:": "whiff_H", "Ex:": "whiff_Ex",
+    "Apply Normals": "btn_apply_normals", "Update pl_gauge_add": "btn_apply_whiff", "Apply Preset": "btn_apply_preset",
+    "Guard:": "hd_guard", "Strength:": "hd_strength", "Element:": "hd_element", "Knockdown Preset:": "hd_kd_preset",
+    "Reaction Type:": "hd_dm_no", "Bounce Property:": "hd_bounce_prop", "Bounce Height:": "hd_bounce_height",
+    "Assist move:": "assist_move", "Type:": "assist_type", "Entry offset:": "assist_offset_label",
+    "THC hyper:": "thc_move", "Counter:": "counter_move", "Jump to Assist Move": "assist_jump",
+    "Jump to THC Hyper": "thc_jump", "same move as the assist (changes with it)": "counter_note",
+    "(not the assist's move: edited on its own)": "counter_note",
+    "Timers & installs (Timer_Gauge_Set)": "timer_title", "frames": "timer_unit",
+    "no single number to edit in the source": "timer_unpatchable",
+    "Traits:": "ov_traits", "Name:": "ov_name", "Properties:": "ov_properties", "Measure input:": "ov_input",
+    "Distance:": "ov_distance", "Setup:": "ov_setup",
+}
+
+# Text starting with one of these gets the key (labels whose text is built at run time).
+PREFIX_TIPS = (
+    ("THC hyper ", "thc_move"), ("Props:", "assist_props"), ("On Block Gain", "hd_block_gain"),
+    ("Chip:", "hd_chip_info"), ("Effective:", "hd_guard_time_eff"), ("Normal uses ", "whiff_sp_label"),
+)
+
+# Variable attribute (without "var_") -> key, where the two differ. Every other var_X uses the key X.
+VAR_ALIASES: Dict[str, str] = {
+    "hb_slot_disp": "hb_slot", "show_traj": "traj", "show_range": "ai_range", "sync_action_hit": "sync_toggle",
+    "update_ml": "update_ml_on_save", "flag1_text": "fr_flag1_jump", "bounce_prop": "hd_bounce_prop",
+    "hd_sandbag_time": "hd_sandbag", "hd_sleep_time": "hd_sleep", "whiff_sp_amt": "whiff_sp",
+}
+
+_INPUT_CLASSES = ("TEntry", "TSpinbox", "TCombobox", "TCheckbutton", "TScale", "Entry", "Spinbox", "Checkbutton", "Scale")
+
+
+def _text_of(w: tk.Widget) -> str:
+    try:
+        return str(w.cget("text"))
+    except tk.TclError:
+        return ""
+
+
+def _var_of(w: tk.Widget) -> str:
+    for opt in ("textvariable", "variable"):
+        try:
+            v = str(w.cget(opt))
+        except tk.TclError:
+            continue
+        if v:
+            return v
+    return ""
+
+
+def _tip_for_text(text: str) -> str:
+    if text in TEXT_TIPS:
+        return TEXT_TIPS[text]
+    for prefix, key in PREFIX_TIPS:
+        if text.startswith(prefix):
+            return key
+    return ""
+
+
+def apply_tooltips(container: tk.Misc, variables: Optional[Dict[str, str]] = None) -> int:
+    """Give every widget under `container` that has no tooltip one, by these rules (the first that applies):
+
+    1. a widget bound to a variable named in `variables` (str(var) -> "var_x" attribute name) gets FIELD_TOOLTIPS[x]
+       (or FIELD_TOOLTIPS[VAR_ALIASES[x]]);
+    2. a label, button or checkbutton whose text is in TEXT_TIPS (or starts with a PREFIX_TIPS prefix) gets that key;
+    3. an input (entry, spinbox, combobox, scale) with none of the above gets the tip of the nearest label before it
+       in the same row; the second input of a row uses "<key>_2" when that key exists (the strength combobox after
+       "Assist move:" is assist_move_2).
+
+    Existing tooltips are never replaced. Returns how many tooltips were added."""
+    added = 0
+    variables = variables or {}
+
+    def attach(w: tk.Widget, key: str) -> bool:
+        text = FIELD_TOOLTIPS.get(key)
+        if not text or has_tooltip(w):
+            return False
+        ToolTip(w, text)
+        return True
+
+    def walk(parent: tk.Misc) -> None:
+        nonlocal added
+        last_key, n_inputs = "", 0
+        for w in parent.winfo_children():
+            cls = w.winfo_class()
+            if w.winfo_children():  # frames, paned windows, scrolled canvases: look inside
+                walk(w)
+            key = ""
+            var = _var_of(w)
+            if var and var in variables:
+                attr = variables[var]
+                name = attr[4:] if attr.startswith("var_") else attr
+                key = VAR_ALIASES.get(name, name)
+                if key not in FIELD_TOOLTIPS:
+                    key = ""
+            if not key and cls in ("TLabel", "Label", "TButton", "Button", "TCheckbutton", "Checkbutton"):
+                key = _tip_for_text(_text_of(w))
+            if not key and cls in _INPUT_CLASSES and last_key:
+                two = last_key + "_2"
+                key = two if n_inputs and two in FIELD_TOOLTIPS else last_key
+            if key and attach(w, key):
+                added += 1
+            if cls in ("TLabel", "Label"):
+                k = _tip_for_text(_text_of(w))
+                if k:
+                    last_key, n_inputs = k, 0
+            elif cls in _INPUT_CLASSES:
+                n_inputs += 1
+
+    walk(container)
+    return added
