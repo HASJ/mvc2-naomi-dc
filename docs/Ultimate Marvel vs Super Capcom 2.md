@@ -138,6 +138,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - Design: [2026-11-19-v0.6-training-mode-design.md](superpowers/specs/2026-11-19-v0.6-training-mode-design.md)
 - The tools live in the PC port's overlay, Dreamcast mode only. The dummy is a scripted controller that presses player 2's buttons
 - Order: save states and speed, session recording, displays, dummy, movelists
+- What is left, in order (set 2026-11-23): finish the move editor work, then the frame-data mismatches, then netplay's one
+  replay file per match (to be designed with the user first). v0.7 items wait until then
 - Native options (Dreamcast training menu, `src/pl_sw.c`): dummy mode, stance, guard, air recovery, dummy change, damage display, delayed hyper free, mash level, damage level, game speed and auto gauge
 - [x] Game speed
   - 10% to 100% in 10% steps, alongside the native Normal, Turbo and Turbo 2
@@ -181,7 +183,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [-] Older replays and sessions play on newer builds of the mod
     - Deferred 2026-11-22 until v0.9: v0.7 and v0.8 change every character and assist, so recordings go out of date
       daily until then. A recording already re-simulates on the build that made it, since the game is deterministic
-  - [] Netplay: one file per match (both peers reboot after each match)
+  - [] Netplay: one file per match (both peers reboot after each match). Next after the frame-data mismatches; today
+    netplay saves one file per session (`replay_rec_finish_and_save` in `ggpo_glue.c`)
 - [x] Recordings ([plan](superpowers/plans/2026-11-21-v0.6-dummy.md))
   - [x] 8 slots (`Ctrl+[` / `Ctrl+]` to select, `Ctrl+R` swaps P1 onto the dummy to record, `Ctrl+P` plays/stops)
   - [x] Playback in a loop, at random or weighted (`ONCE`, `LOOP`, `RANDOM`, `WEIGHTED` with per-slot weights 0–10)
@@ -230,10 +233,24 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
     - Measured: 1649 of 1751 rows on the 56 playable characters (`[M]`); the 102 moves with no static timing (air and ground throws, charge and beam placeholder normals, moves whose command is never checked) keep their computed timing, marked `[C]` or `[-]`
     - [/] Computed startup versus the game (Ryu's j.LK 8 against 4, his chained j.MK 10 against 7): the game does not delay jump attacks
       - [x] Some characters' code plays another animation for a plain normal (Ryu's j.LK is group 20 anim 3, not group 12 anim 0), so `[C]` timed the wrong one: `[C]` now follows the code's pick (`extract_plain_normals`), 18 of the 27 changed rows match `[M]`
-      - [] Most medium chain rows (MP/MK after a light) measure the light normal's startup, not the chain move's, so there `[M]` is off, not `[C]`: being traced in the harness (`ports/port/training/training_measure.c`)
+      - [] Most medium chain rows (MP/MK after a light) measure the light normal's startup, not the chain move's, so there `[M]` is off, not `[C]`. Traced on Felicia's 5MK: the chained move's first hitbox comes out during the light normal's hitstop, so the harness (`ports/port/training/training_measure.c`) never sees it go active and keeps the light normal's 4 instead of 6. In progress: the harness fix
+      - [] In progress: animation rows with a frame count of 0 are skipped by the game (`pl_char_move`), so `[C]` no longer counts them as a frame or splits an active run on them (3 fewer mismatches)
+    - [] In progress: the frame meter's advantage restarts on each new hit or block stun, so a blocked string reads the last hit's advantage (Ryu's 5MK on block read -28, -10 with the fix). Blackheart's 5MP, Juggernaut's 5MK and 2MP and Rogue's 2MP read wrong the same way
+    - [] Next, the leftover rows: Cable's 5HP (the harness presses HP once and times the gun butt), moves that start from a hit state (Tron's 5HK, Amingo's 2HP, Jin's 5HK, Doom's j.HK), Dhalsim's normals (near and far rows, decided 2026-11-23), and measuring Mecha Zangief's and giant Son Son's own moves in their form
     - [x] Silver Samurai's 5MK measured -25 on block against a computed -13: the blocked 5LK pushes him out of reach and the chained 5MK whiffs, and the meter counted the whiff. A chain's hit and block are now only read when the chained attack itself touches P2, after a retry with the fighters pressed together and the second press held from the first frame; otherwise they stay computed (`chain_whiffed`). Silver Samurai's 5MK keeps the computed -13 (it cannot reach a blocking opponent from a 5LK)
   - [x] Full pages (`[FULL]`) for all 56 playable characters: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups; every measurable move has an in-game `[M]` measurement with 0 NO_ATTACK and 0 TIMEOUT rows
   - [x] The 3 unselectable Abyss forms (18, 19, 1a) keep the automatic `[C]` pages
+- [/] Move editor (`tools/move_editor/`): [layout spec](superpowers/specs/2026-11-22-move-editor-layout.md)
+  - [x] Layout C: every animation in the browser, each move's states grouped under it, a searchable move tree, hover help on every control, light and dark themes, and the V14 polish
+  - [x] Keyboard control, parts 1 and 2
+  - [x] Character workspace: each character's movement (air jumps, air dashes) and Super Hop (minimum stop height, frames to stop the rise, steering)
+  - [x] Per-move normal-into-normal cancel rules, read and staged in the Gauge, Cancels & Other tab
+  - [x] A plain normal's timing follows the animation the character's code plays (2026-11-23)
+  - [] In progress (2026-11-23):
+    - [] Form palettes: Mecha Zangief's, giant Son Son's and burning Jin's moves show that form's palette, as Dark Sakura's already do. Zangief's Double Lariat and Quick Lariat get Mecha entries, like the Flying Powerbomb
+    - [] Strider's 3HP loads all of its frames
+    - [] Throws grouped and named per move, not split frame by frame under "other throw animations": reported for Strider, Zangief and Ryu, fixed for the whole cast
+    - [] Dhalsim's normals get a near and a far row, in the editor and in the movelist
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 
