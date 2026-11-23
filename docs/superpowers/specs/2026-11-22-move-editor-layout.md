@@ -273,24 +273,28 @@ The editor must be usable without the mouse, except for dragging boxes freehand.
   frame, `[` / `]` go to the previous or next state of the move. These keys act whenever focus is not in a text or
   number field.
 
-### Part 2, after the layout work
+### Part 2 (V13, implemented in `key_actions.py`, `session.py` and `app.py`)
 
 - **Navigation:** Ctrl+F focuses the move search. Ctrl+P opens a "go to" box that matches move names, inputs, group
   and anim numbers and hit rows, and Enter selects the match. Ctrl+1 to Ctrl+5 switch workspaces, Ctrl+Tab /
   Ctrl+Shift+Tab switch inspector tabs. In the tree, Enter selects, Left / Right fold and unfold.
 - **Boxes on the canvas** (when the canvas has focus): Tab / Shift+Tab cycle the frame's boxes, arrow keys move the
   selected box 1 unit and Shift+arrow 8, Alt+arrow resizes it, Delete removes it, Insert adds one in the current
-  slot, 1 to 9 show or hide the box layers in the order of the layer bar, `+` / `-` zoom.
+  slot, 1 to 8 show or hide the box layers in the order of the layer bar (it has eight), `+` / `-` zoom.
 - **Commands:** Ctrl+S save, Ctrl+R reload, F5 test in game, Ctrl+B rebuild EXE, Ctrl+M measure and update the
-  movelist, Ctrl+D duplicate the frame, Ctrl+Delete delete the frame.
+  movelist, Ctrl+D duplicate the frame, Ctrl+Delete delete the frame (these two leave a text field's own
+  Ctrl+D / Ctrl+Delete alone). Ctrl+F, Ctrl+P and Ctrl+B replace the field's emacs-style cursor keys.
 - **Finding the keys:** each menu item shows its shortcut, each tooltip ends with its key, and F1 opens a sheet of
   every shortcut. The keys come from one table in the code, which the menu, the tooltips, the sheet and a test read,
   and the test fails on a clash.
 - **Window:** DPI awareness on Windows (`SetProcessDpiAwareness`) so the text isn't blurry on scaled displays; the
-  window size, pane widths, workspace, character and move are remembered between runs; closing, reloading or
+  window size, pane widths, workspace, inspector tab, character, theme and tree search are remembered between runs, in
+  `tools/move_editor/editor_state.json` (gitignored); closing, reloading or
   switching character with unsaved changes asks first.
 - **Long commands** (Rebuild EXE, Measure & Update Movelist) run without freezing the window, show progress in the
-  status bar and can be cancelled. Check what they do today first.
+  status bar (an activity bar and the elapsed time). Measure runs in a thread already; Rebuild EXE now does too.
+  Neither can be cancelled, because the code that runs them (`backup_git.py`, `editor_measure`) has no stop hook;
+  closing the window while one runs asks first. Test in Game still rebuilds in the foreground.
 
 ## Theme: follow Windows
 
