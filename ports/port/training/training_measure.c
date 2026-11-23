@@ -59,7 +59,7 @@ typedef struct TM_RESULT {
     int  st, act, hits, rec;
     char hit[16];
     char blk[16];
-    char note[48];
+    char note[80];
 } TM_RESULT;
 
 /* ---- per-run state ---- */
@@ -81,6 +81,13 @@ typedef struct TM_TRACK {
     unsigned long long dm_mask;
     int      atck_first;
     int      chain_ok;   /* the attack number changed after the first one (a MP / MK came out) */
+    int      chain_contact; /* the last attack-number segment with an attack box is a chained one (not the first press's) and touched P2
+                               (hitstop in that segment): a hit or a block. The frame meter starts a new move at every attack-number
+                               change, so its advantage is the last such segment's; a 3-hit chain (Silver Samurai's 5MP) whose last hit
+                               whiffs on block reads a wrong advantage even though an earlier hit was blocked. */
+    int      seg_no;        /* count of attack-number changes in this pass: the number of the segment P1 is in */
+    int      seg_prev_ano;  /* atck_no on the previous attacking frame */
+    int      box_seg;       /* seg_no of the last frame with an attack box (-1 = none yet) */
     int      idle_run;
     int      atk_frames;     /* frames P1 was attacking in this pass */
     int      first_box_idx;  /* the attack frame (1-based) of the first attack box, hitstop or not; 0 = none */
@@ -151,6 +158,19 @@ static void tm_observe(void) {
         }
         if (p1->atck_no != g_tr.atck_first) {
             g_tr.chain_ok = 1;
+        }
+        if (g_tr.atk_frames > 1 && p1->atck_no != g_tr.seg_prev_ano) {
+            g_tr.seg_no++;
+        }
+        g_tr.seg_prev_ano = p1->atck_no;
+        if (p1->has_atck_box) {
+            if (g_tr.box_seg != g_tr.seg_no) {
+                g_tr.box_seg = g_tr.seg_no;
+                g_tr.chain_contact = 0;
+            }
+        }
+        if (p1->in_hitstop && g_tr.box_seg == g_tr.seg_no && g_tr.seg_no > 0) {
+            g_tr.chain_contact = 1;
         }
     }
     if (p2->in_hitstun) {
@@ -276,10 +296,25 @@ static uint32_t tm_buttons(const char* s, int hyper, int* chain) {
     return b;
 }
 
+static int g_chain_tight; /* the chain retry: both fighters pressed together (tm_close_in) and the second press held from the first frame */
+
 /* The second press of a MP / MK chain: press again until the attack number changes, starting once the light normal's
-   attack box is live (or 6 frames into it). */
+   attack box is live (or 6 frames into it). g_chain_tight presses from the first frame instead. */
 static void tm_chain_press(int digit, uint32_t btn) {
     int i, since = 0;
+    if (g_chain_tight) {
+        /* hold the button from the first frame: the game takes the chain (pl_act.c pl_nml_atck_ck) on the first tick it can, the
+           frame the light normal's hitstop ends, with the button still down (pl_now_lvbt) or buffered (pl_stop_now) */
+        for (i = 0; i < 60; i++) {
+            const MVC2_TR_FIGHTER* p1;
+            tm_hold(digit, btn, 1);
+            p1 = &g_snap.fighters[g_p1_wn];
+            if (p1->is_attacking && p1->atck_no != g_tr.atck_first) {
+                break;
+            }
+        }
+        return;
+    }
     for (i = 0; i < 40; i++) {
         const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
         if (g_tr.p1_attacked) {
@@ -577,7 +612,7 @@ typedef struct TM_PASS {
     int st, act, hits, rec;
     int has_adv, adv;
     int timed_out;
-    int chain_ok;
+    int chain_ok, chain_contact;
     int first_box_idx, move_frames, move_first_box, move_last_box, box_frames;
     int busy_started, busy_done, busy_frames;
 } TM_PASS;
@@ -593,6 +628,31 @@ static int tm_p2_neutral(void) {
    it is pressed on. One idle frame flips it. */
 static int g_lead_ticks;
 
+/* Walks P1 forward until the two push boxes touch (the gap stops shrinking), then lets the walk end. The training reset puts P2
+   at the wall with P1 TR_CLOSE_GAP (120) in front, so this is the closest the two can stand. */
+static void tm_close_in(void) {
+    float prev = -1.0f;
+    int f, still = 0;
+    for (f = 0; f < 60 && g_have_snap; f++) {
+        float gap = g_snap.fighters[g_p1_wn].x - g_snap.fighters[g_p2_wn].x;
+        if (gap < 0.0f) {
+            gap = -gap;
+        }
+        if (prev >= 0.0f && gap >= prev - 0.01f) {
+            if (++still >= 2) {
+                break;
+            }
+        } else {
+            still = 0;
+        }
+        prev = gap;
+        tm_tick(tm_dir_bits(6));
+    }
+    for (f = 0; f < 4; f++) {
+        tm_tick(0u);
+    }
+}
+
 static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     int hyper = strcmp(job->sec, "HYPER") == 0;
     int charge_in_setup = tm_setup_has(job->setup, "charge_back:") || tm_setup_has(job->setup, "charge_down:");
@@ -607,6 +667,9 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     if (!tm_reset_and_setup(job, far)) {
         out->timed_out = 1;
         return;
+    }
+    if (g_chain_tight && !tm_setup_has(job->setup, "air:") && !tm_setup_has(job->setup, "air_fwd:")) {
+        tm_close_in();
     }
     fm_init(&g_fm);
     memset(&g_tr, 0, sizeof g_tr);
@@ -651,6 +714,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     out->saw_down = g_tr.saw_down;
     out->dm_mask = g_tr.dm_mask;
     out->chain_ok = g_tr.chain_ok;
+    out->chain_contact = g_tr.chain_contact;
     out->first_box_idx = g_tr.first_box_idx;
     out->move_frames = g_tr.move_frames;
     out->move_first_box = g_tr.move_first_box;
@@ -721,6 +785,31 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
     }
 }
 
+/* A chain job's contact pass: the chained MP / MK has to touch P2 (chain_contact), otherwise its advantage is the whiffed move's
+   and means nothing. Retry with the fighters pressed together and the second press held from the first frame, on both timer
+   parities (g_lead_ticks). Returns whether the chained attack touched P2. */
+static int tm_run_chain_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
+    int lead;
+
+    tm_run_contact_pass(job, guard, out);
+    if (out->chain_contact) {
+        return 1;
+    }
+    g_chain_tight = 1;
+    for (lead = 0; lead < 2; lead++) {
+        TM_PASS again;
+        g_lead_ticks = lead;
+        tm_run_pass(job, guard, 0, &again);
+        if (again.chain_contact) {
+            *out = again;
+            break;
+        }
+    }
+    g_lead_ticks = 0;
+    g_chain_tight = 0;
+    return out->chain_contact;
+}
+
 static void tm_signed(char* dst, size_t n, int v) {
     snprintf(dst, n, "%s%d", v >= 0 ? "+" : "", v);
 }
@@ -743,7 +832,7 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     TM_PASS whiff, hit, blk;
     const TM_PASS* src;
     const char* tag;
-    int do_block, chain, use_whiff, any_started;
+    int do_block, chain, use_whiff, any_started, chain_whiffed = 0;
 
     memset(res, 0, sizeof *res);
     strcpy(res->hit, "-");
@@ -775,7 +864,11 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     /* The frame meter drops the first active frame when the move connects (hitstop wins over the box check),
        so startup, active, hits and recovery come from a pass where P2 is out of reach. */
     tm_run_pass(job, TDUMMY_GUARD_OFF, 1, &whiff);
-    tm_run_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
+    if (chain) {
+        tm_run_chain_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
+    } else {
+        tm_run_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
+    }
     any_started = whiff.started || hit.started;
     if (!any_started && (whiff.first_box_idx > 0 || hit.first_box_idx > 0)) {
         /* the move connects on its first attack frame, so hitstop hides it from the frame meter (Strider's Gram dashes
@@ -845,6 +938,8 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     if (!hit.p2_stun) {
         size_t n = strlen(res->note);
         snprintf(res->note + n, sizeof res->note - n, "%swhiffed", n ? "," : "");
+    } else if (chain && !hit.chain_contact) {
+        chain_whiffed = 1; /* only the light normal connected: its reaction and advantage are not the MP / MK's, so the hit stays "-" */
     } else if (tag != NULL) {
         snprintf(res->hit, sizeof res->hit, "%s", tag);
     } else if (hit.has_adv) {
@@ -860,13 +955,23 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         int g = strcmp(job->guard, "stand") == 0   ? TDUMMY_GUARD_STAND
                 : strcmp(job->guard, "crouch") == 0 ? TDUMMY_GUARD_CROUCH
                                                     : TDUMMY_GUARD_AUTO;
-        tm_run_contact_pass(job, g, &blk);
-        if (blk.p2_block && blk.has_adv) {
+        if (chain) {
+            tm_run_chain_contact_pass(job, g, &blk);
+        } else {
+            tm_run_contact_pass(job, g, &blk);
+        }
+        if (chain && blk.p2_block && !blk.chain_contact) {
+            chain_whiffed = 1; /* the light normal was blocked but the chained attack never touched P2, even close and pressed early: no block advantage to read */
+        } else if (blk.p2_block && blk.has_adv) {
             tm_signed(res->blk, sizeof res->blk, blk.adv);
         } else if (blk.started && !blk.p2_block) {
             size_t n = strlen(res->note);
             snprintf(res->note + n, sizeof res->note - n, "%sunblocked", n ? "," : "");
         }
+    }
+    if (chain_whiffed) {
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%schain_whiffed", n ? "," : "");
     }
 }
 
