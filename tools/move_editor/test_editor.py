@@ -651,17 +651,17 @@ class MoveEditorVerificationTests(unittest.TestCase):
             tk_root.destroy()
 
     def test_18b_live_readout_highlights_a_real_advantage_mismatch(self) -> None:
-        """Ryu 5LP: [C] st/act/rec = [M] 4/3/8, but the computed advantage (+0/+0) differs from the measured +4/+3."""
+        """Ryu 5MK: [C] st/act/rec = [M] 9/10/24, but the computed advantage (-15/-20) differs from the measured -5/-10."""
         tk_root = tk.Tk()
         tk_root.withdraw()
         try:
             app = MoveEditorApp(tk_root, self.repo)
             app.load_char(0x00, prompt_dirty=False)
-            pick_move(app, move_id="norm_5lp")
+            pick_move(app, move_id="norm_5mk")
             app._flush_live_readout()
             self.assertEqual({k: app.live_cells["M"][k].cget("text") for k in ("st", "act", "rec", "hit", "blk")},
-                             {"st": "4", "act": "3", "rec": "8", "hit": "+4", "blk": "+3"})
-            self.assertEqual({k: app.live_cells["C"][k].cget("text") for k in ("st", "act", "rec")}, {"st": "4", "act": "3", "rec": "8"})
+                             {"st": "9", "act": "10", "rec": "24", "hit": "-5", "blk": "-10"})
+            self.assertEqual({k: app.live_cells["C"][k].cget("text") for k in ("st", "act", "rec")}, {"st": "9", "act": "10", "rec": "24"})
             self.assertEqual(app.live_diff, {"hit", "blk"})
             self.assertEqual(app.live_cells["C"]["hit"].cget("bg"), LIVE_DIFF_BG)
             self.assertEqual(app.live_cells["C"]["st"].cget("bg"), app._live_default_bg)
