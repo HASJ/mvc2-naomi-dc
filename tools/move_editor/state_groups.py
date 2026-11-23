@@ -354,7 +354,7 @@ class Item:
     ref: Tuple[int, int]
     name: str  # in words where the code backs them, else the raw name
     raw: str
-    via: str = ""  # how the entry got it: "home", "walk", "ternary", "throw", "chain", "movelist", "catalog", "unlinked"
+    via: str = ""  # how the entry got it: "home", "walk", "ternary", "throw", "chain", "continues" (its sequence carries on into another one), "movelist", "catalog", "unlinked"
     funcs: Tuple[str, ...] = ()  # the routines whose pl_char_set call claimed it (walk, ternary)
     effect: bool = False  # played by a projectile or effect object, not the fighter
     note: str = ""
@@ -555,11 +555,16 @@ class _Builder:
     def throw_entries(self) -> None:
         """Rule 3: one entry per throw input the code can start, with all of the throw's states (see throw_states.py)."""
         free = {e.key: e for e in self.folders["Throws"].entries}
+        made: Dict[Tuple, Entry] = {}  # a throw the code numbers several times for one input (Captain Commando's random pick)
         for sp in self.throws:
             for kind in sp.stances or (["command"] if sp.command else []):
                 e = self._throw_row(sp, kind, free)
-                if e is None:
+                twin = (kind, tuple(sp.buttons(kind)), tuple(sp.states))
+                if e is None and kind != "command" and sp.states and twin in made:
+                    e = made[twin]
+                elif e is None:
                     e = self._new_throw(sp, kind)
+                    made[twin] = e
                     self.folders["Throws"].entries.append(e)
                 else:
                     free.pop(e.key, None)
@@ -567,7 +572,7 @@ class _Builder:
                     self.add(e, self.anim_item(ref, "throw"))
                 for row in sp.atck_nos:
                     self.add(e, self.hit_item(row, "throw"))
-                self.throw_rank[e.key] = self._THROW_ORDER[kind] * 100 + sp.catch_no
+                self.throw_rank[e.key] = min(self.throw_rank.get(e.key, 10**6), self._THROW_ORDER[kind] * 100 + sp.catch_no)
 
     def _throw_row(self, sp: ThrowSpec, kind: str, free: Dict[str, Entry]) -> Optional[Entry]:
         """The movelist's row of this throw (the extractor found it by its command or stance), or None."""
@@ -637,6 +642,7 @@ class _Builder:
                 self.throw_rank[e.key] = 400 + sp.catch_no
         for rest in followups.values():  # a follow-up whose parent is not a catalog move
             F["Specials"].entries.extend(rest)
+        self._follow_continuations()
         # the groups with a home, and what no move claimed
         homes: Dict[Tuple[str, str], Entry] = {}
 
@@ -689,6 +695,33 @@ class _Builder:
         self._mark_shared(folders)
         self._note_twins(folders)
         return [f for f in folders if f.entries]
+
+    def _follow_continuations(self) -> None:
+        """A throw animation whose last frame carries on into another one (`CG_NEXT( other_sequence )`, not its own loop)
+        takes the entry that plays the first: Shuma-Gorath's Power Throw ends each stance's animation in a shared one."""
+        base = lambda n: re.sub(r"_loop$", "", n)
+        g15 = {}  # a sequence's name -> the group 15 animations that are it, not claimed yet
+        for act in self.acts:
+            if act.group == 15 and (15, act.anim_idx) not in self.claimed_anims:
+                g15.setdefault(base(act.seq_name), []).append((15, act.anim_idx))
+        if not g15:
+            return
+        for f in self.folders.values():
+            for e in f.entries:
+                todo = [i.ref for i in e.items if i.kind == "anim" and i.ref[0] == 15]
+                while todo:
+                    ref = todo.pop()
+                    act = self.by_ref.get(ref)
+                    seq = self.cd.sequences.get(act.seq_name) if act else None
+                    if seq is None:
+                        continue
+                    for it in seq.items:
+                        if not isinstance(it, c_data.CGNext) or base(it.target) == base(act.seq_name):
+                            continue
+                        for nxt in g15.get(base(it.target), []):
+                            if not any(i.ref == nxt and i.kind == "anim" for i in e.items):
+                                self.add(e, self.anim_item(nxt, "continues"))
+                                todo.append(nxt)
 
     def _note_twins(self, folders: List[Folder]) -> None:
         """A leftover throw animation that is the very same sequence as a state listed elsewhere gets a note saying

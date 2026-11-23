@@ -185,7 +185,7 @@ def _parse_body(text: str) -> list:
 _TABLE_RE = re.compile(r"(\w+)\s*\[\s*\]\s*\)?\s*\([^)]*\)\s*=\s*\{([^}]*)\}")
 _CALL_RE = re.compile(r"(?<![\w>.])(\w+)\s*\(")
 _INDEX_CALL_RE = re.compile(r"(\w+)\s*\[(.*)\]\s*\(")
-_ASSIGN_RE = re.compile(r"^((?:\w+\s*->\s*)*)(\w+)\s*=(?!=)\s*(.+)$", re.S)
+_ASSIGN_RE = re.compile(r"^((?:\w+\s*->\s*)*)(\w+(?:\.\w+)*)\s*=(?!=)\s*(.+)$", re.S)  # a field may be `char_no.b.no`
 _CHAR_SET_RE = re.compile(r"\bpl_char_set\s*\(\s*\w+\s*,(.+)\)\s*$", re.S)
 _LEAD_ASSIGN = re.compile(r"^\s*(?:\w+\s*->\s*)*\w+\s*=(?!=)\s*(.*)$", re.S)
 _LVALUE_PAREN = re.compile(r"\(\s*(?:\w+\s*->\s*)*\w+\s*=(?!=)")
@@ -217,6 +217,12 @@ _INDEXED = re.compile(r"\b(\w+)((?:\s*\[[^\[\]]*\])+)")
 
 
 # --- the interpreter --------------------------------------------------------------------------------------------------
+
+
+# The values a work field can hold when no code in the file picks one (read from the game's input code, src/pl_com.c).
+# `atck_level` is the strength class of the button a special was started with: com_sw_set writes 0 or 1 only.
+# `pl_stance` of a fighter using a special or hyper is STANCE_STAND, STANCE_CROUCH or STANCE_AIR (include/pl_def.h).
+_DOMAINS: Dict[str, Tuple[int, ...]] = {"atck_level": (0, 1), "pl_stance": (0, 1, 2)}
 
 
 class _Run:
@@ -389,7 +395,20 @@ class _Run:
         v = self.ev(text, env)
         if v is not None:
             return [v]
-        return sorted(self.alts.get(text.strip(), ()))
+        used = [k for k in _DOMAINS if re.search(rf"\b{k}\b", text) and k not in env]
+        if len(used) == 1 and used[0] not in self.alts:
+            vals = {self.ev(text, {**env, used[0]: d}) for d in _DOMAINS[used[0]]}
+            if None not in vals:
+                return sorted(vals)
+        m = re.fullmatch(r"\s*(\w+)\s*\[([^\[\]]*)\]\s*", text)  # `tbl[stick]`: the stick is not known, so any entry of the table
+        if m and isinstance(self.itables.get(m.group(1)), list) and all(isinstance(x, int) for x in self.itables[m.group(1)]):
+            if self.ev(m.group(2), env) is not None:  # an index we know, past the end of the table: no entry
+                return []
+            return sorted(set(self.itables[m.group(1)]))
+        key = re.sub(r"^pl_w\s*->\s*", "", text.strip())
+        if key in env:  # a field with dots (`char_no.b.no`) is no expression the evaluator reads, but a variable we track
+            return [env[key]]
+        return sorted(self.alts.get(key, ()))
 
     def expr(self, text: str, env: Dict[str, int], tables: dict, depth: int) -> None:
         m = _CHAR_SET_RE.search(text)
@@ -429,6 +448,12 @@ class _Run:
                 self.alts.pop(lhs, None)
                 if v is None:
                     env.pop(lhs, None)
+                    if obj == "pl_w":  # the code wrote it, so what the input code would have left there no longer applies
+                        self.alts[lhs] = set(self._values(rhs, env))
+                    if obj == "pl_w" and lhs == "catch_no":  # `catch_no = tbl[Rnd() & 3]`: every number the table holds
+                        for w in self._values(rhs, env):
+                            if (w & _CONSTS["CATCH_NO_MASK"]) not in self.catch_nos:
+                                self.catch_nos.append(w & _CONSTS["CATCH_NO_MASK"])
                 else:
                     env[lhs] = v
                     if obj == "pl_w" and lhs == "catch_no" and (v & _CONSTS["CATCH_NO_MASK"]) not in self.catch_nos:

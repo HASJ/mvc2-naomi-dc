@@ -449,6 +449,57 @@ class ThrowsFolderTests(unittest.TestCase):
             rest = [e for e in f.entries if e.kind == "rest"]
             self.assertEqual([e.name for e in rest], ["Unused throw animations"], hex(cid))
             self.assertTrue(rest[0].anims, hex(cid))
+
+    @staticmethod
+    def states_of(cid: int, key_start: str) -> set:
+        """The group 15 states of the one entry whose key starts with `key_start`, wherever the entry sits."""
+        found = [e for f in tree_for(cid).folders for e in f.entries if e.key.startswith(key_start)]
+        assert len(found) == 1, (key_start, [e.key for e in found])
+        return {i.ref[1] for i in found[0].anims if i.ref[0] == 15}
+
+    @staticmethod
+    def leftover_states(cid: int) -> set:
+        return {r[1] for r in ThrowsFolderTests.leftovers(cid)}
+
+    def test_a_throw_that_picks_its_animation_by_a_work_field_gets_every_one(self) -> None:
+        # Cyclops: the beam throw picks (15, 3), (15, 4) or (15, 5) from `timer0` (read as `pl_w->timer0`)
+        self.assertEqual(self.states_of(0x06, "em:throw_63214_p"), {3, 4, 5})
+        self.assertEqual(self.leftover_states(0x06) & {3, 4, 5}, set())
+        # Hulk: Gamma Tornado starts one of two throws by the strength of its button (atck_level is 0 or 1)
+        self.assertEqual(self.states_of(0x0D, "sp_tornado@"), {2, 3})
+        self.assertEqual(self.leftover_states(0x0D) & {2, 3}, set())
+        # Spiral: the stick picks the air throw's animation; Six-hand Grapple runs the same code
+        self.assertEqual(self.states_of(0x31, "em:throw_j_4_6_hp_hk"), {0, 1, 2, 3})
+        self.assertEqual(self.states_of(0x31, "sp_grapple@"), {1, 2, 3, 6})
+
+    def test_a_throw_numbered_by_a_table_holds_the_animations_that_table_gives(self) -> None:
+        # Magneto: `catch_tbl2[stick]` gives the HK throw 4, 5 and 7 (on the ground and in the air); the HP throw's are 2 and 7 only
+        for kind in ("ground", "air"):
+            self.assertEqual(self.states_of(0x2C, f"throw:1:{kind}"), {2, 4, 5, 7}, kind)
+        self.assertEqual(self.leftover_states(0x2C), {1, 3, 6, 8})
+        hits = {i.ref[0] for f in tree_for(0x2C).folders for e in f.entries if e.key.startswith("throw:1:ground") for i in e.items if i.kind == "hit"}
+        self.assertTrue({34, 35, 36} <= hits, hits)  # `catch_tbl1[stick]` is the hit row of the second throw
+
+    def test_a_grab_the_code_chains_into_another_animation_takes_that_animation_too(self) -> None:
+        # Shuma-Gorath: the powered-up attack grabs with (15, stance + 3), and each of them carries on into (15, 6)
+        self.assertEqual(self.states_of(0x2D, "throw:4:setter"), {3, 4, 5, 6})
+        self.assertEqual(self.leftover_states(0x2D), {8, 9})
+
+    def test_one_input_with_a_random_pick_is_one_entry(self) -> None:
+        # Captain Commando: HP on the ground is one of three throws picked by Rnd(), numbered 0, 4 and 5 by the code
+        f = tree_for(0x38).folder("Throws")
+        moves = [e for e in f.entries if e.kind == "move"]
+        names = [e.name for e in moves]
+        self.assertEqual(len(names), len(set(names)), names)
+        self.assertEqual(self.states_of(0x38, "throw:0:ground"), {0, 8, 9})
+        self.assertEqual(self.leftover_states(0x38), {1, 5, 6, 7})
+
+    def test_animations_no_code_sets_stay_in_the_leftovers(self) -> None:
+        self.assertTrue({5, 6, 7, 8, 9, 10} <= self.leftover_states(0x0C), self.leftover_states(0x0C))  # Spider-Man
+        self.assertEqual(self.leftover_states(0x36), {2})  # Thanos
+        self.assertIn(5, self.leftover_states(0x32))  # Colossus
+        # Sakura's Shun Goku Satsu: its grab's number (0xc3) is past the end of the throw tables, so it takes none of their entries
+        self.assertEqual(self.states_of(0x22, "sp_shungoku@dark"), {1, 4, 6, 7})
         # a character whose throw code is live keeps the plain name for what no code reaches
         rest = next(e for e in tree_for(0x01).folder("Throws").entries if e.kind == "rest")
         self.assertEqual(rest.name, "Other throw animations")
