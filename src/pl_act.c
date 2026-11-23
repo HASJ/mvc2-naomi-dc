@@ -270,8 +270,8 @@ int pl_air_jump_ck( PLAYER_WORK *pl_w )
 {
 	Uint8 max, i ;
 
-	if( AIR_JUMP2_CK( pl_w ) ) max = 2 ;
-	else max = 1 ;
+	max = air_jump_max_tbl[pl_w->pl_type] ;
+	if( !max ) max = 1 ;	/* a character with none still gets one from the code that asks directly */
 	if( ( pl_w->air_jump_cnt & 0x7f ) >= max ) return 0 ;
 	if( pl_w->cpu_flag ){
 		if( !( pl_w->cpu_air_jump_flag & 2 ) ) return 0 ;
@@ -302,10 +302,10 @@ int pl_air_jump_ck( PLAYER_WORK *pl_w )
 	pl_w->hop_stop_cnt = 0 ;	/* a new rise: a Super Hop stop under way doesn't carry over */
 	if( pl_w->sjump_flag ){
 		pl_w->sjump_flag = 0 ;
-		pl_jump_spd_set( pl_w ) ;
+		pl_air_jump_spd_set( pl_w ) ;
 		pl_w->sjump_flag = 1 ;
 		pl_w->acc.y = -DOT_Y( 0.375f ) ;
-	} else pl_jump_spd_set( pl_w ) ;
+	} else pl_air_jump_spd_set( pl_w ) ;
 	return 1 ;
 }
 

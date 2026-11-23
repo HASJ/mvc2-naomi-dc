@@ -185,12 +185,14 @@ static void fly_start( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void fly_start_init( PLAYER_WORK *pl_w )
 {
+	Sint16 *p = air_dash_spd_tbl[pl_w->pl_type] ;	/* speed, acceleration, frames */
+
 	pl_w->routine_2 ++ ;
-	pl_w->timer0 = 16 ;
+	pl_w->timer0 = p[2] ;
 	pl_w->acc.y = -DOT_Y( 0.375f ) ;
 	pl_w->spd.y = 0.0f ;
-	pl_w->spd.x = -DOT_X( 9.5f ) ;
-	pl_w->acc.x = 0.3125f ;
+	pl_w->spd.x = -( p[0] * 1.6666666f / 256.0f ) ;
+	pl_w->acc.x = p[1] * 1.6666666f / 256.0f ;
 	if( pl_w->pl_dir ){
 		pl_w->spd.x = -pl_w->spd.x ;
 		pl_w->acc.x = -pl_w->acc.x ;
@@ -224,14 +226,16 @@ static void fly_start_fall( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void fly_start2_init( PLAYER_WORK *pl_w )
 {
+	Sint16 *p = air_dash_spd_tbl[pl_w->pl_type] ;	/* speed, acceleration, frames */
+
 	pl_w->routine_2 ++ ;
 	pl_w->sp_ng_timer = 10 ;
 	pl_w->atck_ng_timer = 10 ;
-	pl_w->timer0 = 16 ;
+	pl_w->timer0 = p[2] ;
 	pl_w->acc.y = -DOT_Y( 0.375f ) ;
 	pl_w->spd.y = 0.0f ;
-	pl_w->spd.x = -DOT_X( 9.5f ) ;
-	pl_w->acc.x = 0.3125f ;
+	pl_w->spd.x = -( p[0] * 1.6666666f / 256.0f ) ;
+	pl_w->acc.x = p[1] * 1.6666666f / 256.0f ;
 	if( pl_w->pl_dir ){
 		pl_w->spd.x = -pl_w->spd.x ;
 		pl_w->acc.x = -pl_w->acc.x ;
@@ -304,9 +308,11 @@ static void fly_start3_wait( PLAYER_WORK *pl_w )
 {
 	pl_char_move( pl_w ) ;
 	if( -- pl_w->timer0 == 0 ){
+		Sint16 *p = air_dash_spd_tbl[pl_w->pl_type] ;	/* speed, acceleration, frames */
+
 		pl_w->routine_2 ++ ;
-		pl_w->timer0 = 24 ;
-		fly_spd_set( pl_w, 1000, 10 ) ;
+		pl_w->timer0 = p[2] ;
+		fly_spd_set( pl_w, p[0], p[1] ) ;
 	}
 }
 
@@ -379,15 +385,17 @@ static void fly_start5( PLAYER_WORK *pl_w )
 	Float acc ;
 
 	if( !pl_w->routine_2 ){
+		Sint16 *p = air_dash_spd_tbl[pl_w->pl_type] ;	/* speed, acceleration, -, rise speed, fall */
+
 		pl_w->routine_2 ++ ;
-		pl_w->spd.y = DOT_Y( 3.0f ) ;
-		pl_w->acc.y = -DOT_Y( 0.125f ) ;
-		spd = DOT_X( 8.0f ) ;
-		acc = 0.3125f ;
+		pl_w->spd.y = p[3] * 2.142857f / 256.0f ;
+		pl_w->acc.y = p[4] * 2.142857f / 256.0f ;
+		spd = p[0] * 1.6666666f / 256.0f ;
+		acc = p[1] * 1.6666666f / 256.0f ;
 		if( ( pl_w->dir & 3 ) == 1 ) pl_char_set( pl_w, Char_Extra, 3 ) ;
 		else {
-			spd = -DOT_X( 8.0f ) ;
-			acc = -0.3125f ;
+			spd = -spd ;
+			acc = -acc ;
 			pl_char_set( pl_w, Char_Extra, 2 ) ;
 		}
 		if( pl_w->pl_dir ){
@@ -419,9 +427,11 @@ static void fly_start5( PLAYER_WORK *pl_w )
 static void fly_start4( PLAYER_WORK *pl_w )
 {
 	if( !pl_w->routine_2 ){
+		Sint16 *p = air_dash_spd_tbl[pl_w->pl_type] ;	/* speed, acceleration, frames */
+
 		pl_w->routine_2 ++ ;
-		pl_w->timer0 = 24 ;
-		fly_spd_set( pl_w, 1250, 20 ) ;
+		pl_w->timer0 = p[2] ;
+		fly_spd_set( pl_w, p[0], p[1] ) ;
 		fly_dir_set( pl_w, pl_w->dir ) ;
 	}
 	pl_char_move( pl_w ) ;

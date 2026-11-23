@@ -180,6 +180,7 @@ extern void vital_add_dmg( PLAYER_WORK *pl_w, Sint16 no );
 extern void def_plus_set( PLAYER_WORK *pl_w, int time, int pow );
 extern void combo_add( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, Sint16 cnt );
 extern void pl_jump_spd_set( PLAYER_WORK *pl_w );
+extern void pl_air_jump_spd_set( PLAYER_WORK *pl_w );
 extern Uint8 sw_on_ck( PLAYER_WORK *pl_w, Uint16 sw, Uint16 *now );
 extern void combo_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, Sint16 cnt );
 extern void pl_catch_dir_set( PLAYER_WORK *pl_w );

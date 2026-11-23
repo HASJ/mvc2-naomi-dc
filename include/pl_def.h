@@ -41,10 +41,9 @@
 #define SMALL_CK( w )	FLAG_CK( ( w )->pl_bit, PLB0( PL_ROLL ), PLB1( PL_SERVBOT ) )
 /* they jump off the walls */
 #define WALL_JUMP_CK( w )	FLAG_CK( ( w )->pl_bit, PLB0( PL_STRIDER ) | PLB0( PL_WOLVERINE ) | PLB0( PL_SPIDERMAN ) | PLB0( PL_MARROW ) | PLB0( PL_CHUN_LI ) | PLB0( PL_MEGAMAN ), PLB1( PL_FELICIA ) | PLB1( PL_SABRETOOTH ) | PLB1( PL_BONE_WOLVERINE ) )
-/* they jump in the air */
-#define AIR_JUMP_CK( w )	FLAG_CK( ( w )->pl_bit, PLB0( PL_STRIDER ) | PLB0( PL_CYCLOPS ) | PLB0( PL_PSYLOCKE ) | PLB0( PL_CAPTAIN_AMERICA ) | PLB0( PL_MARROW ) | PLB0( PL_CHUN_LI ) | PLB0( PL_ROLL ) | PLB0( PL_BB_HOOD ), PLB1( PL_CAMMY ) )
-/* twice */
-#define AIR_JUMP2_CK( w )	FLAG_CK( ( w )->pl_bit, PLB0( PL_PSYLOCKE ) | PLB0( PL_CHUN_LI ), 0 )
+/* they jump in the air: a character with an air jump or two in air_jump_max_tbl (src/chrmove.c), which
+   pl_air_jump_ck also reads for how many */
+#define AIR_JUMP_CK( w )	( air_jump_max_tbl[( w )->pl_type] != 0 )
 /* they have a speed-up, which slows their gauge */
 #define SPEED_UP_CK( w )	FLAG_CK( ( w )->pl_bit, PLB0( PL_WOLVERINE ) | PLB0( PL_ROGUE ), PLB1( PL_SPIRAL ) | PLB1( PL_BONE_WOLVERINE ) )
 /* the metal bodies */

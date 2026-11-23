@@ -71,6 +71,7 @@ extern void *memcpy( void *dst, const void *src, Uint32 n );
 /* speeds in 1/256 dots, by character */
 extern Sint16 jump_spd_tbl[];	/* a jump's speed and fall, up and sideways, by direction */
 extern Sint16 sjump_spd_tbl[];	/* the same for a super jump */
+extern Sint16 air_jump_spd_tbl[];	/* the same for an air jump */
 extern Sint16 jump_limit_tbl[];	/* the slowest and fastest sideways speed in a jump */
 extern Sint16 jump_limit_up_tbl[];	/* the same, sped up */
 extern Sint16 sjump_limit_tbl[];	/* the same in a super jump */
@@ -768,14 +769,11 @@ void pl_sw_set( PLAYER_WORK *pl_w )
 /****************************************************************/
 /*			A jump's first speeds								*/
 /****************************************************************/
-void pl_jump_spd_set( PLAYER_WORK *pl_w )
+static void jump_spd_from( PLAYER_WORK *pl_w, Sint16 *tbl )
 {
-	Sint16 *tbl ;
 	Sint16 *p ;
 	Float x, ax ;
 
-	if( !pl_w->sjump_flag ) tbl = jump_spd_tbl ;
-	else tbl = sjump_spd_tbl ;
 	p = &tbl[pl_w->pl_type * 12 + ( pl_w->jump_dir + 1 ) * 4] ;
 	pl_w->spd.y = p[0] * 2.142857f / 256.0f ;
 	pl_w->acc.y = p[1] * 2.142857f / 256.0f ;
@@ -794,6 +792,21 @@ void pl_jump_spd_set( PLAYER_WORK *pl_w )
 	if( pl_w->old_act_st == N_DASH && !pl_w->jump_dir ) pl_w->spd.x += x ;
 	else pl_w->spd.x = x ;
 	pl_w->acc.x = ax ;
+}
+
+void pl_jump_spd_set( PLAYER_WORK *pl_w )
+{
+	if( !pl_w->sjump_flag ) jump_spd_from( pl_w, jump_spd_tbl ) ;
+	else jump_spd_from( pl_w, sjump_spd_tbl ) ;
+}
+
+/****************************************************************/
+/*			An air jump's first speeds: the same, from the		*/
+/*			air jump's own table								*/
+/****************************************************************/
+void pl_air_jump_spd_set( PLAYER_WORK *pl_w )
+{
+	jump_spd_from( pl_w, air_jump_spd_tbl ) ;
 }
 
 /****************************************************************/

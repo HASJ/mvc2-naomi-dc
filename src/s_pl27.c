@@ -879,7 +879,7 @@ static void air_dash_move( PLAYER_WORK *pl_w );
 
 /* the air dash's speed in dots a frame, forward and up, by air_dash_dir_tbl's direction
    (dir: 1 back, 2 forward, 4 down, 5 down-back, 6 down-forward, 10 up-forward) */
-static Sint8 air_dash_spd_tbl[16][2] = {
+static Sint8 air_dash_dir_spd_tbl[16][2] = {
 	{  0,  0 }, { -8,  0 }, { 10,  0 }, {  0,  0 },
 	{  0, -9 }, { -6, -6 }, {  7, -7 }, {  0,  0 },
 	{  0,  0 }, {  0,  0 }, {  7,  5 }, {  0,  0 },
@@ -904,14 +904,14 @@ void pl27_air_dash( PLAYER_WORK *pl_w )
 static void air_dash_init( PLAYER_WORK *pl_w )
 {
 	Uint8 dir = pl_w->dir & 15 ;
-	Float x = DOT_X( air_dash_spd_tbl[dir][0] ) ;
+	Float x = DOT_X( air_dash_dir_spd_tbl[dir][0] ) ;
 
 	pl_w->routine_2 ++ ;
 	pl_w->timer0 = 16 ;
 	if( !pl_w->pl_dir ) x = -x ;
 	pl_w->spd.x = x ;
 	pl_w->acc.x = -x / 32.0f ;
-	pl_w->spd.y = DOT_Y( air_dash_spd_tbl[dir][1] ) ;
+	pl_w->spd.y = DOT_Y( air_dash_dir_spd_tbl[dir][1] ) ;
 	pl_w->acc.y = 0.0f ;
 	pl_char_set( pl_w, Char_Dash, 0 ) ;	/* the grounded forward dash's animation, for every direction */
 	pls27_03_set( pl_w ) ;	/* the flame behind him */

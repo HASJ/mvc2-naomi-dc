@@ -185,7 +185,13 @@ Sint16 walk_spd_armor_tbl[59][2] = {
 	{ 768, -640 },
 	{ 1024, -768 }
 } ;
-/* a jump's speed and fall, up and sideways, by direction */
+/* a jump's speed and fall, up and sideways, by direction: 12 numbers a character, pl_type * 12 on (neutral,
+   forward, back; each rise speed, fall, sideways speed, sideways acceleration, in 256ths of a dot; neutral is
+   jump_dir -1, forward 0, back 1). Only the first 708
+   numbers, 59 characters, are read: pl_jump_spd_set stops at pl_type * 12 + 11, below 708. The table is 1416 long
+   because the ROM's is (1ST_READ.BIN holds all 1416, byte for byte): the second 708 are a copy of the first, apart
+   from the row of Omega Red (0x30), which there jumps higher, 2944 / -140 against 2432 / -108. Nothing reads that
+   copy, so editing it does nothing; the row to edit is the first. */
 Sint16 jump_spd_tbl[1416] = {
 	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6, 2304, -136, 0, 0, 2304, -136, -768, 0, 2304, -136, 768, 0,
 	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6, 2688, -116, 0, 0, 2624, -116, -880, 0, 2656, -116, 896, 0,
@@ -431,4 +437,154 @@ Sint16 air_dash_y_tbl[60] = {
 	0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000,
 	0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3800, 0x3000, 0x3800, 0x3000, 0x3000, 0x3000,
 	0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x0000
+} ;
+/* How many air jumps a character has: 0 none, 1 one, 2 two. The stick's air jump (act_jump_air, act_sjump_air in
+   pl_main.c) is tried only for a character with 1 or 2 (AIR_JUMP_CK in pl_def.h reads this). Code that asks
+   pl_air_jump_ck itself, Akuma's s_pl1e.c and the jump cancels in pl_com.c, still gets one jump when this says 0.
+   Today: Psylocke and Chun-Li two; Strider, Cyclops, Captain America, Marrow, Roll, B.B. Hood and Cammy one. */
+Uint8 air_jump_max_tbl[59] = {
+	0, 0, 0, 0, 0, 1, 1, 0, 2, 0, 0, 1, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 1, 0, 1,
+	0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+} ;
+/* The speeds of an air jump, 12 a character laid out like a row of jump_spd_tbl (neutral, forward, back; each rise speed,
+   fall, sideways speed, sideways acceleration), read by pl_air_jump_spd_set in pl_sub.c. It starts as a copy of each
+   character's jump_spd_tbl row, which is what an air jump used before this table existed. A super jump's air jump
+   reads this too (pl_air_jump_ck then overrides the fall with -0.375). */
+Sint16 air_jump_spd_tbl[708] = {
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 00 Ryu */
+	2304, -136, 0, 0, 2304, -136, -768, 0, 2304, -136, 768, 0,	/* 01 Zangief */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 02 Guile */
+	2688, -116, 0, 0, 2624, -116, -880, 0, 2656, -116, 896, 0,	/* 03 Morrigan */
+	688, -15, 0, 0, 896, -20, -640, 0, 896, -20, 640, 0,	/* 04 Anakaris */
+	2816, -128, 0, 0, 2816, -128, -896, 0, 2816, -128, 1024, 0,	/* 05 Strider */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 06 Cyclops */
+	2688, -112, 0, 0, 2688, -112, -896, 0, 2688, -112, 896, 0,	/* 07 Wolverine */
+	2432, -104, 0, 0, 2304, -104, -1024, 5, 2304, -104, 896, -5,	/* 08 Psylocke */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 09 Iceman */
+	2816, -120, 0, 0, 2816, -120, -768, 0, 2816, -120, 768, 0,	/* 0a Rogue */
+	2560, -114, 0, 0, 2560, -114, -896, 0, 2560, -114, 768, 0,	/* 0b Captain America */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 0c Spiderman */
+	2048, -96, 0, 0, 2048, -96, -640, 0, 2048, -96, 640, 0,	/* 0d Hulk */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 0e Venom */
+	2352, -120, 0, 0, 2352, -120, -768, 0, 2352, -120, 768, 0,	/* 0f Doom */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 10 Tron */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 11 Jill */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 12 Hayato */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 13 Ruby Heart */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 14 Sonson */
+	2432, -108, 0, 0, 2464, -108, -768, 6, 2560, -108, 544, -6,	/* 15 Amingo */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 16 Marrow */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 17 Cable */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 18 Abyss1 */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 19 Abyss2 */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 1a Abyss3 */
+	2560, -104, 0, 0, 2560, -104, -704, 0, 2560, -104, 640, 0,	/* 1b Chun Li */
+	2304, -96, 0, 0, 2304, -96, -640, 3, 2304, -96, 640, -3,	/* 1c Megaman */
+	2048, -88, 0, 0, 2048, -88, -640, 2, 2048, -88, 640, -2,	/* 1d Roll */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 1e Akuma */
+	2048, -80, 0, 0, 2048, -80, -1024, 5, 2048, -80, 896, -5,	/* 1f Bb Hood */
+	2688, -120, 0, 0, 2688, -120, -1024, 5, 2688, -120, 1056, -5,	/* 20 Felicia */
+	2432, -108, 0, 0, 2464, -108, -960, 0, 2560, -108, 1056, -6,	/* 21 Charlie */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 22 Sakura */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 23 Dan */
+	2816, -128, 0, 0, 2816, -128, -896, 5, 2816, -128, 1024, -5,	/* 24 Cammy */
+	2000, -72, 0, 0, 2000, -72, -832, 6, 2000, -72, 864, -6,	/* 25 Dhalsim */
+	2816, -128, 0, 0, 2816, -128, -896, 0, 2816, -128, 1024, 0,	/* 26 Bison */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 27 Ken */
+	2912, -112, 0, 0, 2816, -112, -768, 6, 2816, -112, 640, -6,	/* 28 Gambit */
+	1792, -96, 0, 0, 1792, -96, -768, 5, 1792, -96, 768, -5,	/* 29 Juggernaut */
+	2592, -112, 0, 0, 2560, -112, -768, 6, 2624, -112, 800, -6,	/* 2a Storm */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 2b Sabretooth */
+	2352, -120, 0, 0, 2352, -120, -768, 0, 2352, -120, 768, 0,	/* 2c Magneto */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 2d Shuma Gorath */
+	2816, -120, 0, 0, 2816, -120, -768, 0, 2816, -120, 768, 0,	/* 2e War Machine */
+	2496, -120, 0, 0, 2560, -120, -640, 6, 2560, -120, 768, -6,	/* 2f Silver Samurai */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6,	/* 30 Omega Red */
+	2048, -64, 0, 0, 1920, -64, -768, 2, 2048, -64, 768, -2,	/* 31 Spiral */
+	2432, -116, 0, 0, 2432, -116, -640, 6, 2432, -116, 640, -6,	/* 32 Colossus */
+	2816, -120, 0, 0, 2816, -120, -768, 0, 2816, -120, 768, 0,	/* 33 Iron Man */
+	1536, -56, 0, 0, 1536, -56, -896, 2, 1536, -56, 512, -6,	/* 34 Sentinel */
+	2048, -98, 0, 0, 2048, -108, -960, 0, 2048, -98, 672, 0,	/* 35 Blackheart */
+	2304, -104, 0, 0, 2304, -104, -704, 0, 2304, -104, 640, 0,	/* 36 Thanos */
+	2496, -112, 0, 0, 2464, -112, -768, 4, 2464, -112, 736, -4,	/* 37 Jin */
+	2688, -128, 0, 0, 2688, -128, -896, 6, 2688, -128, 768, -6,	/* 38 Captain Commando */
+	2688, -112, 0, 0, 2688, -112, -896, 0, 2688, -112, 896, 0,	/* 39 Bone Wolverine */
+	2432, -108, 0, 0, 2464, -108, -960, 6, 2560, -108, 1056, -6	/* 3a Servbot */
+} ;
+/* An air dash's speed, 5 numbers a character: speed, acceleration, frames, then a rise speed and a fall for the
+   one family that rises. The take-off in pl_fly.c (pl_fly_start) reads the row of its own family, as below, and
+   takes no notice of the other columns:
+     default family (most characters) and Rogue: a hop back. speed and acceleration are in 256ths of a dot (the
+       acceleration slows the hop), frames is how long the hop is controlled, 16.
+     Doom, War Machine, Iron Man: a flight dash toward the stick, after a wind-up of 4 frames. speed and
+       acceleration are fly_spd_set's units: 1/100 of a dot a frame along the stick's angle (up and down 1/125),
+       the acceleration a quarter turn on. frames is how long the dash lasts, 24.
+     Storm, Magneto, Dhalsim: the same, with no wind-up (fly_start4).
+     Blackheart: a jump to the side. speed and acceleration are sideways, in 256ths of a dot; the fourth and fifth
+       numbers are the rise speed and the fall, in 256ths of a dot. The jump ends when its animation does, so
+       frames is not read.
+   Morrigan, Spider-Man, Venom, Tron Bonne, Son Son, Omega Red and Ken run their own TBL_AIR_DASH routine, so their
+   rows are zeros and are not read. (fly_spd_tbl0 to fly_spd_tbl5 in pl_fly.c are not read either.) */
+Sint16 air_dash_spd_tbl[59][5] = {
+	{ 2432, 48, 16, 0, 0 },	/* 00 Ryu */
+	{ 2432, 48, 16, 0, 0 },	/* 01 Zangief */
+	{ 2432, 48, 16, 0, 0 },	/* 02 Guile */
+	{ 0, 0, 0, 0, 0 },	/* 03 Morrigan, own routine */
+	{ 2432, 48, 16, 0, 0 },	/* 04 Anakaris */
+	{ 2432, 48, 16, 0, 0 },	/* 05 Strider */
+	{ 2432, 48, 16, 0, 0 },	/* 06 Cyclops */
+	{ 2432, 48, 16, 0, 0 },	/* 07 Wolverine */
+	{ 2432, 48, 16, 0, 0 },	/* 08 Psylocke */
+	{ 2432, 48, 16, 0, 0 },	/* 09 Iceman */
+	{ 2432, 48, 16, 0, 0 },	/* 0a Rogue, Rogue family */
+	{ 2432, 48, 16, 0, 0 },	/* 0b Captain America */
+	{ 0, 0, 0, 0, 0 },	/* 0c Spiderman, own routine */
+	{ 2432, 48, 16, 0, 0 },	/* 0d Hulk */
+	{ 0, 0, 0, 0, 0 },	/* 0e Venom, own routine */
+	{ 1000, 10, 24, 0, 0 },	/* 0f Doom, Doom family */
+	{ 0, 0, 0, 0, 0 },	/* 10 Tron, own routine */
+	{ 2432, 48, 16, 0, 0 },	/* 11 Jill */
+	{ 2432, 48, 16, 0, 0 },	/* 12 Hayato */
+	{ 2432, 48, 16, 0, 0 },	/* 13 Ruby Heart */
+	{ 0, 0, 0, 0, 0 },	/* 14 Sonson, own routine */
+	{ 2432, 48, 16, 0, 0 },	/* 15 Amingo */
+	{ 2432, 48, 16, 0, 0 },	/* 16 Marrow */
+	{ 2432, 48, 16, 0, 0 },	/* 17 Cable */
+	{ 2432, 48, 16, 0, 0 },	/* 18 Abyss1 */
+	{ 2432, 48, 16, 0, 0 },	/* 19 Abyss2 */
+	{ 2432, 48, 16, 0, 0 },	/* 1a Abyss3 */
+	{ 2432, 48, 16, 0, 0 },	/* 1b Chun Li */
+	{ 2432, 48, 16, 0, 0 },	/* 1c Megaman */
+	{ 2432, 48, 16, 0, 0 },	/* 1d Roll */
+	{ 2432, 48, 16, 0, 0 },	/* 1e Akuma */
+	{ 2432, 48, 16, 0, 0 },	/* 1f Bb Hood */
+	{ 2432, 48, 16, 0, 0 },	/* 20 Felicia */
+	{ 2432, 48, 16, 0, 0 },	/* 21 Charlie */
+	{ 2432, 48, 16, 0, 0 },	/* 22 Sakura */
+	{ 2432, 48, 16, 0, 0 },	/* 23 Dan */
+	{ 2432, 48, 16, 0, 0 },	/* 24 Cammy */
+	{ 1250, 20, 24, 0, 0 },	/* 25 Dhalsim, Storm family */
+	{ 2432, 48, 16, 0, 0 },	/* 26 Bison */
+	{ 0, 0, 0, 0, 0 },	/* 27 Ken, own routine */
+	{ 2432, 48, 16, 0, 0 },	/* 28 Gambit */
+	{ 2432, 48, 16, 0, 0 },	/* 29 Juggernaut */
+	{ 1250, 20, 24, 0, 0 },	/* 2a Storm, Storm family */
+	{ 2432, 48, 16, 0, 0 },	/* 2b Sabretooth */
+	{ 1250, 20, 24, 0, 0 },	/* 2c Magneto, Storm family */
+	{ 2432, 48, 16, 0, 0 },	/* 2d Shuma Gorath */
+	{ 1000, 10, 24, 0, 0 },	/* 2e War Machine, Doom family */
+	{ 2432, 48, 16, 0, 0 },	/* 2f Silver Samurai */
+	{ 0, 0, 0, 0, 0 },	/* 30 Omega Red, own routine */
+	{ 2432, 48, 16, 0, 0 },	/* 31 Spiral */
+	{ 2432, 48, 16, 0, 0 },	/* 32 Colossus */
+	{ 1000, 10, 24, 0, 0 },	/* 33 Iron Man, Doom family */
+	{ 2432, 48, 16, 0, 0 },	/* 34 Sentinel */
+	{ 2048, 48, 0, 768, -32 },	/* 35 Blackheart, Blackheart family */
+	{ 2432, 48, 16, 0, 0 },	/* 36 Thanos */
+	{ 2432, 48, 16, 0, 0 },	/* 37 Jin */
+	{ 2432, 48, 16, 0, 0 },	/* 38 Captain Commando */
+	{ 2432, 48, 16, 0, 0 },	/* 39 Bone Wolverine */
+	{ 2432, 48, 16, 0, 0 }	/* 3a Servbot */
 } ;

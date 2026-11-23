@@ -128,6 +128,12 @@ extern Sint16 walk_spd_tbl[][2];
 extern Sint16 walk_spd_up_tbl[][2];
 extern Sint16 walk_spd_armor_tbl[][2];
 
+/* by character: how many air jumps (0, 1 or 2), and the speeds of one, laid out like a row of jump_spd_tbl */
+extern Uint8 air_jump_max_tbl[59];
+extern Sint16 air_jump_spd_tbl[];
+/* by character: the speed, acceleration, frames and rise of an air dash take-off (pl_fly.c) */
+extern Sint16 air_dash_spd_tbl[][5];
+
 /* each character's files, and where each player work's are loaded */
 extern const Uint16 pl_file_tbl[];	/* the player data file */
 extern const Uint16 pic_file_tbl[];	/* the picture file */
