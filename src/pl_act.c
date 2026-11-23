@@ -11,6 +11,11 @@ static void atck_type_set( PLAYER_WORK *pl_w );
 static Uint8 jump_atck_ck( PLAYER_WORK *pl_w );
 static Uint8 jump_guard_ck( PLAYER_WORK *pl_w );
 static void nml_atck_set( PLAYER_WORK *pl_w );
+static Uint8 nml_stance_pred( const PLAYER_WORK *pl_w );
+static Uint8 nml_dir_cls( const PLAYER_WORK *pl_w );
+static Uint8 nml_id( Uint8 stance, Uint8 pk, Sint8 lv, Uint8 dircls );
+static Uint8 nml_used_ck( const PLAYER_WORK *pl_w, Uint8 id );
+static void nml_used_set( PLAYER_WORK *pl_w, Uint8 id );
 static Uint8 pl_air_guard_req_ck( PLAYER_WORK *pl_w );
 static Uint8 em_atck_out_ck( Uint8 pl_no );
 Uint8 pl_guard_req_ck( PLAYER_WORK *pl_w );
@@ -165,6 +170,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	Sint8 no ;
 	Sint8 *tbl ;
 	PLAYER_WORK *em ;
+	Uint8 rule_src, id ;
 
 	if( pl_w->auto_guard_timer || pl_w->atck_ng_timer ) return 0 ;
 	combo_reset( pl_w ) ;
@@ -173,15 +179,26 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	if( pl_w->act_st == N_NML_ATCK ) sw |= pl_w->pl_stop_now ;
 	if( !( sw &= KEY_ATCK ) ) return 0 ;
 	if( pl_w->act_st == N_NML_ATCK ){
-		if( !pl_w->chain_tbl ) return 0 ;
+		rule_src = pl_nml_rule_src_ck( pl_w ) ;
+		if( !rule_src && !pl_w->chain_tbl ) return 0 ;
 		if( pl_w->cg_atck_flag & CG_ATCK_NG || !pl_w->hit_flag ) return 0 ;
 		if( pl_w->pl_type == PL_AKUMA && pl_w->atck_no == pl1e_at_fwd_hk && pl_w->fwd_hk_cancel_used && pl_w->combo_cnt ) return 0 ;
-		tbl = pl_w->chain_tbl ;
-		if( sw & KEY_LP ){ no = tbl[0] ; bit = KEY_LP ; }
-		if( sw & KEY_LK ){ no = tbl[2] ; bit = KEY_LK ; }
-		if( sw & KEY_HP ){ no = tbl[1] ; bit = KEY_HP ; }
-		if( sw & KEY_HK ){ no = tbl[3] ; bit = KEY_HK ; }
-		if( no == -1 ) return 0 ;
+		if( sw & KEY_LP ) bit = KEY_LP ;
+		if( sw & KEY_LK ) bit = KEY_LK ;
+		if( sw & KEY_HP ) bit = KEY_HP ;
+		if( sw & KEY_HK ) bit = KEY_HK ;
+		if( rule_src ){	/* a normal-cancel rule (pl_com.c): the source's whitelist replaces its chain_tbl */
+			no = pl_nml_rule_level( pl_w, nml_stance_pred( pl_w ), ( bit & KEY_PUNCH ) ? 0 : 1, ( bit & KEY_LIGHT ) ? 0 : 1, nml_dir_cls( pl_w ) ) ;
+			if( no < 0 ) return 0 ;
+			if( nml_used_ck( pl_w, nml_id( nml_stance_pred( pl_w ), ( bit & KEY_PUNCH ) ? 0 : 1, no, nml_dir_cls( pl_w ) ) ) ) return 0 ;
+		} else {
+			tbl = pl_w->chain_tbl ;
+			if( bit == KEY_LP ) no = tbl[0] ;
+			if( bit == KEY_LK ) no = tbl[2] ;
+			if( bit == KEY_HP ) no = tbl[1] ;
+			if( bit == KEY_HK ) no = tbl[3] ;
+			if( no == -1 ) return 0 ;
+		}
 		if( pl_w->hit_flag ){ }
 		pl_w->jump_atk_cnt |= JATK_ONE ;
 	} else {
@@ -205,9 +222,58 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		}
 	}
 	atck_type_set( pl_w ) ;
+	id = nml_id( pl_w->pl_stance, pl_w->atck_pk, no, nml_dir_cls( pl_w ) ) ;
 	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) pl_dir_set( pl_w ) ;
 	nml_atck_set( pl_w ) ;
+	nml_used_set( pl_w, id ) ;
 	return 1 ;
+}
+
+/*==============================================================*/
+/*			The string of normals: which ones have been used	*/
+/*==============================================================*/
+/* A normal is named by the input that starts it, not by atck_no: stance, P or K, strength (0 L, 1 M,
+   2 H) and the stick's direction class, so nml_id is 0 to 89 and fits the four words of nml_used.
+   Every normal that starts through pl_nml_atck_ck is recorded, whether it began the string, was a
+   chain or came from a rule. act_st_set clears the mask whenever the fighter is not staying in
+   N_NML_ATCK, which is the one place a string ends, so nml_used is only ever read inside a string.
+   The normal-cancel rules ask nml_used_ck before they cancel (a rule never enters a normal twice).
+   Reverse beat (v0.7) plugs in here: a per-character flag would let nml_used_ck be skipped for a
+   heavier-into-lighter rule cancel, and the damage penalty for a repeated-string normal would be
+   scaled where it is used, from the same nml_used bit, in the damage pipeline. */
+static Uint8 nml_stance_pred( const PLAYER_WORK *pl_w )
+{
+	if( pl_w->pl_stance == STANCE_AIR ) return STANCE_AIR ;
+	return ( pl_w->pl_new_lvbt & KEY_DOWN ) ? STANCE_CROUCH : STANCE_STAND ;
+}
+
+/* The stick (as atck_lever will hold it): 0 neither forward nor back, 1 forward, 2 back; in the air 3 up, 4 down */
+static Uint8 nml_dir_cls( const PLAYER_WORK *pl_w )
+{
+	Uint16 lv = pl_w->pl_sw_new & KEY_LEVER ;
+
+	if( lv & KEY_FORWARD ) return 1 ;
+	if( lv & KEY_BACK ) return 2 ;
+	if( pl_w->pl_stance == STANCE_AIR ){
+		if( lv & KEY_UP ) return 3 ;
+		if( lv & KEY_DOWN ) return 4 ;
+	}
+	return 0 ;
+}
+
+static Uint8 nml_id( Uint8 stance, Uint8 pk, Sint8 lv, Uint8 dircls )
+{
+	return ( Uint8 )( ( ( stance * 2 + pk ) * 3 + lv ) * 5 + dircls ) ;
+}
+
+static Uint8 nml_used_ck( const PLAYER_WORK *pl_w, Uint8 id )
+{
+	return ( pl_w->nml_used[id >> 5] >> ( id & 31 ) ) & 1 ;
+}
+
+static void nml_used_set( PLAYER_WORK *pl_w, Uint8 id )
+{
+	pl_w->nml_used[id >> 5] |= 1u << ( id & 31 ) ;
 }
 
 /*==============================================================*/
@@ -1150,6 +1216,7 @@ void act_st_set( PLAYER_WORK *pl_w, Uint8 act )
 
 	pl_w->old_act_st = pl_w->act_st ;
 	pl_w->act_st = act ;
+	if( act != N_NML_ATCK || pl_w->old_act_st != N_NML_ATCK ) memset( pl_w->nml_used, 0, sizeof( pl_w->nml_used ) ) ;	/* the string of normals ends: the one reset point */
 	if( act != N_SPECIAL && act != N_SUPER ){
 		if( ( pl_w->old_act_st == N_SPECIAL || pl_w->old_act_st == N_SUPER || pl_w->old_act_st == N_CATCH ) && act != 30
 		 && pl_w->team_type != 8 ) pl_w->team_type = 0 ;

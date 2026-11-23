@@ -363,6 +363,73 @@ static Uint8 cancel_rule_flags( const PLAYER_WORK *pl_w )
 	return out ;
 }
 
+/* Normal-into-normal cancel rules, per character.
+   A source move (atck_no) with any rule here is a whitelist: while it is the move out and has hit
+   or been blocked, only the listed targets may be cancelled into, and its chain_tbl is ignored.
+   A source with no rule keeps its chain_tbl. The empty table changes nothing.
+   A target is the input that starts it, not the move number: the stance (NML_STAND, NML_CROUCH,
+   NML_AIR), P or K, the strength, and the stick directions that count as it. The strength is
+   NML_H for HP/HK; LP/LK give NML_M if the source lists it, else NML_L (the buttons have no medium
+   of their own: it comes only from a chain). A direction a character gives a command normal of its
+   own (6HP, 4HK, j.2HK ...) is left out of its plain normals' NML_DIR_ keys. */
+#define NML_STAND		STANCE_STAND
+#define NML_CROUCH		STANCE_CROUCH
+#define NML_AIR			STANCE_AIR
+#define NML_P			0
+#define NML_K			1
+#define NML_L			0
+#define NML_M			1
+#define NML_H			2
+#define NML_TGT( stance, pk, lv )	( ( ( ( stance ) * 2 + ( pk ) ) * 3 ) + ( lv ) )
+#define NML_DIR_N		0x01	/* neither forward nor back (and not up or down in the air) */
+#define NML_DIR_F		0x02
+#define NML_DIR_B		0x04
+#define NML_DIR_U		0x08	/* in the air only */
+#define NML_DIR_D		0x10	/* in the air only */
+#define NML_DIR_ANY		0x1f
+
+typedef struct NML_CANCEL_RULE {
+	Uint8 pl_type;
+	Uint8 src;	/* the source's atck_no */
+	Uint8 tgt;	/* NML_TGT of the target */
+	Uint8 dirs;	/* the NML_DIR_ keys that give it */
+} NML_CANCEL_RULE;
+
+static const NML_CANCEL_RULE nml_cancel_rules[] = {
+	/* NML_CANCEL_RULES_BEGIN */
+	/* NML_CANCEL_RULES_END */
+	{ 0xff, 0, 0, 0 },
+} ;
+
+Uint8 pl_nml_rule_src_ck( const PLAYER_WORK *pl_w )
+{
+	Uint8 src = ( Uint8 )( pl_w->atck_no & ATCK_NO_MASK ) ;
+	const NML_CANCEL_RULE *r ;
+
+	for( r = nml_cancel_rules ; r->pl_type != 0xff ; r ++ ){
+		if( r->pl_type == pl_w->pl_type && r->src == src ) return 1 ;
+	}
+	return 0 ;
+}
+
+/* The strength the source lets this press cancel into: 0 to 2, -1 if its rules allow nothing here.
+   heavy: HP or HK was pressed. dircls: 0 N, 1 F, 2 B, 3 U, 4 D (pl_act.c nml_dir_cls). */
+Sint8 pl_nml_rule_level( const PLAYER_WORK *pl_w, Uint8 stance, Uint8 pk, Uint8 heavy, Uint8 dircls )
+{
+	Uint8 src = ( Uint8 )( pl_w->atck_no & ATCK_NO_MASK ) ;
+	const NML_CANCEL_RULE *r ;
+	Sint8 lv ;
+
+	for( lv = heavy ? NML_H : NML_M ; lv >= ( heavy ? NML_H : NML_L ) ; lv -- ){
+		for( r = nml_cancel_rules ; r->pl_type != 0xff ; r ++ ){
+			if( r->pl_type != pl_w->pl_type || r->src != src ) continue ;
+			if( r->tgt != NML_TGT( stance, pk, lv ) ) continue ;
+			if( r->dirs & ( 1 << dircls ) ) return lv ;
+		}
+	}
+	return -1 ;
+}
+
 Uint8 pl_cancel_jump_ck( PLAYER_WORK *pl_w )
 {
 	if( pl_w->routine_1 != PL_NORM ) return 0 ;
