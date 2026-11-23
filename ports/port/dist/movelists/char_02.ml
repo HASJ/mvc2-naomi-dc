@@ -12,19 +12,19 @@ MOVE	NORM	Stand LP	5LP	4	2	9	+1	+0	M
 MOVE	NORM	Stand MP	5MP	6	4	16	+1	-6	M	
 MOVE	NORM	Stand HP	5HP	9	4	21	+4	-3	M	
 MOVE	NORM	Stand LK	5LK	5	4	8	+0	-1	M	
-MOVE	NORM	Stand MK	5MK	8	4	12	+3	-13	M	
+MOVE	NORM	Stand MK	5MK	8	4	12	+3	-2	M	
 MOVE	NORM	Stand HK	5HK	9	3	26	-4	-11	M	
 MOVE	NORM	Crouch LP	2LP	4	1	7	+4	+3	M	
 MOVE	NORM	Crouch MP	2MP	6	4	13	+2	-3	M	
 MOVE	NORM	Crouch HP	2HP	8	16	12	Launch	-10	M	Launcher
 MOVE	NORM	Crouch LK	2LK	7	2	10	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	8	5	20	-6	-11	M	Low
-MOVE	NORM	Crouch HK	2HK	8	38(10)	12	KD	-32	M	Low
+MOVE	NORM	Crouch HK	2HK	8	38(10)	12	KD	+1	M	Low
 MOVE	NORM	Jump LP	j.LP	3	10	10	-8	-9	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	8	9	+1	+0	M	Overhead
+MOVE	NORM	Jump MP	j.MP	6	8	9	+1	+0	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	4	10	+13	+8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	10	6	+5	+4	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	5	15	+2	+3	M	Overhead
+MOVE	NORM	Jump MK	j.MK	10	5	15	-	-	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	5	13	+15	+10	M	Overhead,AirFin
 MOVE	CMD	Forward Heavy Punch	6+HP	8	6	25	-6	-13	M	
 MOVE	CMD	Back Heavy Punch	4+HP	10	6	14	+5	-2	M	
@@ -33,7 +33,7 @@ MOVE	CMD	Back Heavy Kick	4+HK	12	6	16	-3	-8	M
 MOVE	CMD	Forward Heavy Kick	6+HK	16	6	18	+1	-6	M	
 MOVE	CMD	Jump HP, stick up	j.8HP	9	4	10	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Jump Up LK	j.8LK	5	10	10	+10	+9	M	Overhead
-MOVE	CMD	Jump MK, stick up	j.8MK	5	2	8	+0	-1	M	Overhead
+MOVE	CMD	Jump MK, stick up	j.8MK	6	2	8	+0	-1	M	Overhead
 MOVE	CMD	Jump HK, stick up	j.8HK	8	5	13	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Sonic Boom (LP)	[4]6+LP	12	1	22	-11	-17	M	Projectile

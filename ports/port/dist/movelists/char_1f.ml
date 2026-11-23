@@ -9,10 +9,10 @@ TRAIT	Beautiful Memory (41236+KK) is a hyper that grabs the opponent on its firs
 TRAIT	Apple for You (63214+KK) is a throwing hyper: a step, the catch, and the throw's own steps.
 TRAIT	63214+P is a command that does nothing of its own: it returns her to standing or jumping.
 MOVE	NORM	Stand LP	5LP	4	4	8	+0	-1	M	
-MOVE	NORM	Stand MP	5MP	10	4	16	-1	-19	M	
+MOVE	NORM	Stand MP	5MP	10	4	16	-1	-6	M	
 MOVE	NORM	Stand HP	5HP	10	38(14)	26	-15	-28	M	
 MOVE	NORM	Stand LK	5LK	5	3	9	+0	-1	M	
-MOVE	NORM	Stand MK	5MK	6	2	10	-6	-7	M	Launcher
+MOVE	NORM	Stand MK	5MK	6	2	10	Launch	+6	M	Launcher
 MOVE	NORM	Stand HK	5HK	-	-	-	-	-	-	
 MOVE	NORM	Crouch LP	2LP	5	4	8	+0	-1	M	
 MOVE	NORM	Crouch MP	2MP	7	6	12	+1	-4	M	
@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	4	4	9	-1	-2	M	Low
 MOVE	NORM	Crouch MK	2MK	5	2	10	+7	+2	M	Low
 MOVE	NORM	Crouch HK	2HK	7	3	13	KD	+2	M	Low
 MOVE	NORM	Jump LP	j.LP	4	10	7	-5	-6	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	3	8	+0	-1	M	Overhead
+MOVE	NORM	Jump MP	j.MP	7	3	8	+0	-1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	12	14(6)	18	+17	+12	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	10	6	-4	-5	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	4	9	+0	-1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	4	9	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
 MOVE	CMD	Forward or back HP	4/6+HP	13	4	19	-5	-9	M	
 MOVE	CMD	Forward HK	6+HK	8	6	18	+1	-6	M	

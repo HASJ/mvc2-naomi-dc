@@ -22,22 +22,22 @@ Normals
   Move      | Input | St | Act   | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-------+-----+--------+-----+-----+----------------------
   Stand LP  | 5LP   | 9  | 4     | 12  | -4     | +2  | [M] |
-  Stand MP  | 5MP   | 1  | 12(9) | 29  | -13    | -14 | [M] |
+  Stand MP  | 5MP   | 7  | 12(9) | 29  | -13    | -14 | [M] |
   Stand HP  | 5HP   | -  | -     | -   | -      | -   | [-] |
   Stand LK  | 5LK   | 7  | 2     | 17  | -7     | -1  | [M] |
   Stand MK  | 5MK   | 10 | 3     | 18  | -2     | -3  | [M] |
   Stand HK  | 5HK   | 13 | 6     | 35  | Launch | -15 | [M] | Launcher
   Crouch LP | 2LP   | 8  | 2     | 16  | -6     | +0  | [M] |
-  Crouch MP | 2MP   | 1  | 9(6)  | 28  | -38    | -13 | [M] |
+  Crouch MP | 2MP   | 13 | 9(6)  | 28  | -12    | -13 | [M] |
   Crouch HP | 2HP   | -  | -     | -   | -      | -   | [-] |
   Crouch LK | 2LK   | 9  | 3     | 20  | -11    | -5  | [M] | Low
-  Crouch MK | 2MK   | 1  | 13(4) | 28  | -10    | -11 | [M] | Low
+  Crouch MK | 2MK   | 12 | 13(4) | 28  | -10    | -11 | [M] | Low
   Crouch HK | 2HK   | 12 | 19(6) | 36  | KD     | -19 | [M] | Low
   Jump LP   | j.LP  | 6  | 4     | 16  | -8     | -2  | [M] | Overhead
-  Jump MP   | j.MP  | 9  | 3     | 12  | -4     | +2  | [M] | Overhead
+  Jump MP   | j.MP  | 8  | 3     | 12  | -4     | +2  | [M] | Overhead
   Jump HP   | j.HP  | 12 | 4     | 34  | -      | -   | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 6  | 5     | 21  | -7     | -1  | [M] | Overhead
-  Jump MK   | j.MK  | 7  | 4     | 17  | -7     | -1  | [M] | Overhead
+  Jump MK   | j.MK  | 9  | 4     | 17  | -7     | -1  | [M] | Overhead
   Jump HK   | j.HK  | 11 | 5     | 23  | -3     | -10 | [M] | Overhead,Air Finisher
 
 Specials
@@ -54,7 +54,7 @@ Hypers
   Move                 | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+------------+----+-----+-----+--------+-----+-----+-----------
   Plasma Storm         | 236+PP     | 22 | 1   | 120 | Launch | -16 | [M] | Projectile
-  Hyper Sentinel Force | 236+KK     | 10 | 1   | 78  | KD     | -24 | [M] | Soft KD
+  Hyper Sentinel Force | 236+KK     | 10 | 1   | 78  | KD     | +5  | [M] | Soft KD
   Hard Drive           | air 236+PP | 9  | 32  | 13  | KD     | +9  | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

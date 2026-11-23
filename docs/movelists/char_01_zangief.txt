@@ -37,7 +37,7 @@ Normals
   Jump MP   | j.MP  | 5  | 4   | 10  | +0     | -1  | [M] | Overhead
   Jump HP   | j.HP  | 14 | 2   | 14  | -      | -   | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 7  | 7   | 8   | +11    | +10 | [M] | Overhead
-  Jump MK   | j.MK  | 7  | 6   | 10  | +8     | -2  | [M] | Overhead
+  Jump MK   | j.MK  | 9  | 6   | 10  | -      | -2  | [M] | Overhead
   Jump HK   | j.HK  | 13 | 3   | 14  | +16    | +11 | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -46,7 +46,7 @@ Command Normals
   -----------------------+------------+----+-----+-----+-----+-----+-----+----------------------
   Back LP (step)         | 4+LP       | 23 | 2   | 49  | KD  | -37 | [M] |
   Jump Down LP (dive)    | j.2LP      | 15 | 9   | 45  | KD  | -32 | [M] |
-  Jump MP, stick up      | j.8MP      | 7  | 2   | 18  | -22 | -23 | [M] | Overhead
+  Jump MP, stick up      | j.8MP      | 8  | 2   | 18  | -   | -   | [M] | Overhead
   Jump HP, stick forward | j.6HP      | 12 | 4   | 14  | -   | -   | [M] | Overhead,Air Finisher
   Jump HP, stick down    | j.2HP      | 10 | 20  | 0   | +18 | +13 | [M] | Overhead,Air Finisher
   Jump LK, stick down    | j.2LK      | 9  | 21  | 0   | +18 | +13 | [M] | Overhead

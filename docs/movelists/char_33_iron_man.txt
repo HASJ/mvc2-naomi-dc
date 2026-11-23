@@ -37,7 +37,7 @@ Normals
   Jump MP   | j.MP  | -  | -   | -   | -      | -   | [-] | Overhead
   Jump HP   | j.HP  | 9  | 9   | 24  | +18    | +13 | [M] | Air Finisher
   Jump LK   | j.LK  | 3  | 9   | 7   | -4     | -5  | [M] | Overhead
-  Jump MK   | j.MK  | 4  | 7   | 9   | -1     | -2  | [M] | Overhead
+  Jump MK   | j.MK  | 7  | 7   | 9   | -1     | -2  | [M] | Overhead
   Jump HK   | j.HK  | 13 | 6   | 16  | +10    | +5  | [M] | Overhead,Air Finisher
 
 Command Normals

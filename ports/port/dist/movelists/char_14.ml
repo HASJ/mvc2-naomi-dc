@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	4	2	15	-1	-2	M	Low
 MOVE	NORM	Crouch MK	2MK	7	4	18	Launch	-4	M	Low
 MOVE	NORM	Crouch HK	2HK	11	2	32	Launch	-11	M	Launcher
 MOVE	NORM	Jump LP	j.LP	5	6	14	-6	-7	M	Overhead
-MOVE	NORM	Jump MP	j.MP	3	2	2	-36	-37	M	Overhead
+MOVE	NORM	Jump MP	j.MP	3	2	2	-10	-11	M	Overhead
 MOVE	NORM	Jump HP	j.HP	11	6	17	+14	+9	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	14	+8	+7	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	2	10	-1	-2	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	2	10	-1	-2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	2	21	-9	-10	M	Overhead,AirFin
 MOVE	CMD	Forward HP	6+HP	10	2	31	Launch	-9	M	
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw

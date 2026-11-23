@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	4	4	8	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	7	4	9	+6	+1	M	Low
 MOVE	NORM	Crouch HK	2HK	9	20	26	KD	-28	M	Low
 MOVE	NORM	Jump LP	j.LP	4	10	8	+11	+10	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	2	7	+2	+1	M	Overhead
+MOVE	NORM	Jump MP	j.MP	7	2	7	+2	+1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	10	6	15	+23	+16	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	12	4	+9	+8	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	6	9	+1	+0	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	6	9	+1	+0	M	Overhead
 MOVE	NORM	Jump HK	j.HK	10	8	18	+22	+15	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Psycho Shot (LP)	41236+LP	22	1	23	-21	-27	M	Projectile

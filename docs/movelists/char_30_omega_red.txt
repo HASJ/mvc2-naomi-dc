@@ -28,13 +28,13 @@ Normals
   Stand MK  | 5MK   | 7  | 5   | 18  | -3     | -8  | [M] |
   Stand HK  | 5HK   | 15 | 2   | 26  | -1     | -8  | [M] |
   Crouch LP | 2LP   | 4  | 3   | 5   | +4     | +3  | [M] |
-  Crouch MP | 2MP   | 4  | 4   | 21  | -2     | -7  | [M] |
+  Crouch MP | 2MP   | 8  | 4   | 21  | -2     | -7  | [M] |
   Crouch HP | 2HP   | 14 | 36  | 3   | +4     | -3  | [M] |
   Crouch LK | 2LK   | 4  | 3   | 3   | +6     | +5  | [M] | Low
   Crouch MK | 2MK   | 7  | 3   | 12  | +4     | -1  | [M] | Low
   Crouch HK | 2HK   | -  | -   | -   | -      | -   | [-] |
   Jump LP   | j.LP  | 4  | 6   | 9   | -3     | -4  | [M] | Overhead
-  Jump MP   | j.MP  | 4  | 8   | 11  | -2     | -3  | [M] | Overhead
+  Jump MP   | j.MP  | 9  | 8   | 11  | -2     | -3  | [M] | Overhead
   Jump HP   | j.HP  | 15 | 13  | 13  | +18    | +13 | [M] | Overhead
   Jump LK   | j.LK  | 5  | 4   | 6   | -      | -   | [M] | Overhead
   Jump MK   | j.MK  | 5  | 6   | 4   | +4     | +3  | [M] | Overhead
@@ -52,7 +52,7 @@ Hypers
 ------
   Move                       | Input      | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------------------+------------+----+-----+-----+-----+-----+-----+-----------
-  Omega Destroyer            | 214+PP     | 34 | 1   | 126 | KD  | -64 | [M] | Soft KD
+  Omega Destroyer            | 214+PP     | 34 | 1   | 126 | KD  | -37 | [M] | Soft KD
   Omega Destroyer in the air | air 214+PP | 23 | 16  | 12  | DM6 | -   | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

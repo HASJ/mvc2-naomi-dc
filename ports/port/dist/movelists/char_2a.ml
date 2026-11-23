@@ -9,25 +9,25 @@ TRAIT	Lightning Sphere (air 214+P) can only be used in the air.
 TRAIT	Lightning Storm (41236+PP) and Hail Storm (214+PP) are hypers kept going by pressing the buttons; Hail Storm rises first and is then kept going.
 TRAIT	Her jump MP changes with the stick: up or down gives a different attack.
 MOVE	NORM	Stand LP	5LP	4	2	6	+4	+3	M	
-MOVE	NORM	Stand MP	5MP	4	4	14	+5	-4	M	
+MOVE	NORM	Stand MP	5MP	7	4	14	+5	-4	M	
 MOVE	NORM	Stand HP	5HP	11	12	10	Launch	-4	M	
 MOVE	NORM	Stand LK	5LK	5	3	8	+1	+0	M	
-MOVE	NORM	Stand MK	5MK	5	4	13	+6	+1	M	
+MOVE	NORM	Stand MK	5MK	8	4	13	+6	+1	M	
 MOVE	NORM	Stand HK	5HK	11	8	16	Launch	-6	M	Launcher
 MOVE	NORM	Crouch LP	2LP	4	2	7	+3	+2	M	
-MOVE	NORM	Crouch MP	2MP	4	6	16	+3	-2	M	
+MOVE	NORM	Crouch MP	2MP	7	6	16	+3	-2	M	
 MOVE	NORM	Crouch HP	2HP	11	5	16	Launch	-3	M	Launcher
 MOVE	NORM	Crouch LK	2LK	4	2	8	+2	+1	M	Low
 MOVE	NORM	Crouch MK	2MK	7	6	30	KD	-22	M	Low
 MOVE	NORM	Crouch HK	2HK	9	4	24	Launch	-10	M	Launcher
 MOVE	NORM	Jump LP	j.LP	5	6	5	-	-	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	4	6	+4	+3	M	Overhead
+MOVE	NORM	Jump MP	j.MP	7	4	6	+4	+3	M	Overhead
 MOVE	NORM	Jump HP	j.HP	11	6	18	+22	+15	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	7	8	-3	-4	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	2	8	+1	+0	M	Overhead
+MOVE	NORM	Jump MK	j.MK	9	2	8	+1	+0	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	4	22	+21	+14	M	Overhead,AirFin
-MOVE	CMD	Jump MP (stick up)	j.8MP	5	4	5	-	-	M	Overhead
-MOVE	CMD	Jump MP (stick down)	j.2MP	4	4	7	+3	+2	M	Overhead
+MOVE	CMD	Jump MP (stick up)	j.8MP	11	4	5	-	-	M	Overhead
+MOVE	CMD	Jump MP (stick down)	j.2MP	11	4	7	+3	+2	M	Overhead
 MOVE	CMD	Lightning Attack	HP+LK	11	32	27	Launch	-15	M	
 MOVE	SPEC	Typhoon (LK)	236+LK	14	1	63	-20	-27	M	AirFin,Projectile
 MOVE	SPEC	Typhoon (HK)	236+HK	26	1	67	-24	-31	M	AirFin,Projectile

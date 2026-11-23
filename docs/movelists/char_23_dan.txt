@@ -25,7 +25,7 @@ Normals
   Stand MP  | 5MP   | 5  | 6   | 12  | +1     | -4  | [M] |
   Stand HP  | 5HP   | 13 | 12  | 8   | +5     | -2  | [M] |
   Stand LK  | 5LK   | 5  | 4   | 8   | +0     | -1  | [M] |
-  Stand MK  | 5MK   | 1  | 10  | 12  | -1     | -6  | [M] |
+  Stand MK  | 5MK   | 7  | 10  | 12  | -1     | -6  | [M] |
   Stand HK  | 5HK   | 16 | 4   | 12  | +9     | +2  | [M] |
   Crouch LP | 2LP   | 4  | 4   | 4   | +4     | +3  | [M] |
   Crouch MP | 2MP   | 5  | 4   | 16  | -1     | -6  | [M] |
@@ -37,7 +37,7 @@ Normals
   Jump MP   | j.MP  | 6  | 8   | 2   | +17    | +12 | [M] | Overhead
   Jump HP   | j.HP  | 15 | 6   | 4   | +13    | +8  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 10 | 7   | 9   | +4     | +3  | [M] | Overhead
-  Jump MK   | j.MK  | 9  | 10  | 4   | +18    | +2  | [M] | Overhead
+  Jump MK   | j.MK  | 9  | 10  | 4   | +18    | -   | [M] | Overhead
   Jump HK   | j.HK  | 9  | 8   | 10  | +14    | +9  | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -60,8 +60,8 @@ Specials
   Kouten Chouhatsu            | 214+Start  | -  | -   | 104 | -      | -   | [M] |
   Dankuukyaku in the air (LK) | air 214+LK | -  | -   | 26  | -      | -   | [M] |
   Dankuukyaku in the air (HK) | air 214+HK | -  | -   | 58  | -      | -   | [M] |
-  Premium Sign (LK)           | 236+LK     | 14 | 32  | 66  | -86    | -7  | [M] |
-  Premium Sign (HK)           | 236+HK     | 64 | 32  | 66  | -86    | -7  | [M] |
+  Premium Sign (LK)           | 236+LK     | 14 | 32  | 66  | -13    | -7  | [M] |
+  Premium Sign (HK)           | 236+HK     | 64 | 32  | 66  | -13    | -7  | [M] |
 
 Hypers
 ------

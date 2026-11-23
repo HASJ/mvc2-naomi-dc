@@ -25,7 +25,7 @@ Normals
   Stand MP  | 5MP   | 6  | 6   | 16  | -1     | -6  | [M] |
   Stand HP  | 5HP   | 9  | 3   | 16  | +6     | -1  | [M] |
   Stand LK  | 5LK   | 4  | 2   | 12  | -2     | -3  | [M] |
-  Stand MK  | 5MK   | 1  | 9   | 20  | -8     | -13 | [M] |
+  Stand MK  | 5MK   | 7  | 9   | 20  | -8     | -13 | [M] |
   Stand HK  | 5HK   | 14 | 4   | 24  | KD     | -10 | [M] | Wall Bounce
   Crouch LP | 2LP   | 4  | 3   | 9   | +0     | -1  | [M] |
   Crouch MP | 2MP   | 7  | 4   | 10  | +5     | +0  | [M] |

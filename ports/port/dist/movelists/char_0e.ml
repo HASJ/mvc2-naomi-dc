@@ -12,22 +12,22 @@ MOVE	NORM	Stand LP	5LP	4	3	10	-1	-2	M
 MOVE	NORM	Stand MP	5MP	8	4	20	Launch	-10	M	Launcher
 MOVE	NORM	Stand HP	5HP	13	8	33	Launch	-15	M	
 MOVE	NORM	Stand LK	5LK	4	3	12	-3	-4	M	
-MOVE	NORM	Stand MK	5MK	1	11	20	-5	-10	M	
+MOVE	NORM	Stand MK	5MK	7	11	20	-5	-10	M	
 MOVE	NORM	Stand HK	5HK	12	14	30	-8	-15	M	
 MOVE	NORM	Crouch LP	2LP	4	3	10	-1	-2	M	
-MOVE	NORM	Crouch MP	2MP	4	5	20	-1	-6	M	
+MOVE	NORM	Crouch MP	2MP	7	5	20	-1	-6	M	
 MOVE	NORM	Crouch HP	2HP	12	8	32	Launch	-14	M	
 MOVE	NORM	Crouch LK	2LK	6	3	12	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	8	5	18	-4	-9	M	
 MOVE	NORM	Crouch HK	2HK	11	4	27	KD	-13	M	Low
 MOVE	NORM	Jump LP	j.LP	4	10	8	-	-	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	8	10	-1	-2	M	Overhead
+MOVE	NORM	Jump MP	j.MP	8	8	10	-1	-2	M	Overhead
 MOVE	NORM	Jump HP	j.HP	12	9	20	+18	+13	M	Overhead
 MOVE	NORM	Jump LK	j.LK	4	9	8	-5	-6	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	9	12	-3	-4	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	9	12	-3	-4	M	Overhead
 MOVE	NORM	Jump HK	j.HK	11	12	18	+18	+13	M	Overhead,AirFin
 MOVE	SPEC	Venom Fang (LP)	236+LP	11	19	23	Launch	-8	M	
-MOVE	SPEC	Venom Fang (HP)	236+HP	15	29	23	Launch	-34	M	
+MOVE	SPEC	Venom Fang (HP)	236+HP	15	29	23	Launch	-9	M	
 MOVE	SPEC	Venom Rush (LK)	236+LK	24	1	56	Launch	-21	M	
 MOVE	SPEC	Venom Rush (HK)	236+HK	-	-	-	-	-	M	
 MOVE	SPEC	Web Throw (LP)	63214+LP	23	1	103	KD	-178	M	Projectile,Invuln:31-106F;140-151F

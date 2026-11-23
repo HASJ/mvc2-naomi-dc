@@ -9,19 +9,19 @@ TRAIT	Shuriken (236+P) works in the air too; Cho-Shuriken (236+PP) works in the 
 TRAIT	Hyakuretsutou (623+P or mash P) can be followed by Running Hyakuretsutou (6,6+P) while its dash timer runs.
 TRAIT	His heavy punch can follow with a lunge, his heavy kick hops, and the crouching light punch chains into a second hit.
 MOVE	NORM	Stand LP	5LP	5	3	20	-11	-12	M	
-MOVE	NORM	Stand MP	5MP	1	12(4)	17	-2	-11	M	
+MOVE	NORM	Stand MP	5MP	10	12(4)	17	-2	-22	M	
 MOVE	NORM	Stand HP	5HP	11	2	45	-22	-29	M	
 MOVE	NORM	Stand LK	5LK	4	4	16	-8	-9	M	
-MOVE	NORM	Stand MK	5MK	9	5	22	-8	-25	M	
+MOVE	NORM	Stand MK	5MK	9	5	22	-8	-13	M	
 MOVE	NORM	Stand HK	5HK	16	1	31	Launch	-14	M	
 MOVE	NORM	Crouch LP	2LP	4	3	13	-4	-5	M	Low
-MOVE	NORM	Crouch MP	2MP	1	3	17	-2	-36	M	
+MOVE	NORM	Crouch MP	2MP	10	3	17	-2	-13	M	
 MOVE	NORM	Crouch HP	2HP	11	2	37	Launch	-21	M	Launcher
 MOVE	NORM	Crouch LK	2LK	5	3	12	-3	-4	M	
 MOVE	NORM	Crouch MK	2MK	8	2	22	Launch	-10	M	
 MOVE	NORM	Crouch HK	2HK	11	3	34	KD	-19	M	Low
 MOVE	NORM	Jump LP	j.LP	6	10	16	-14	-15	M	Overhead
-MOVE	NORM	Jump MP	j.MP	1	9	17	-2	-3	M	Overhead
+MOVE	NORM	Jump MP	j.MP	6	9	17	-2	-3	M	Overhead
 MOVE	NORM	Jump HP	j.HP	10	2	25	-14	-19	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	18	4	+6	+5	M	Overhead
 MOVE	NORM	Jump MK	j.MK	6	2	14	+18	+13	M	Overhead

@@ -26,18 +26,18 @@ Normals
   Stand HP  | 5HP   | 14 | 3     | 22  | +3     | -4  | [M] |
   Stand LK  | 5LK   | 5  | 2     | 18  | -6     | -7  | [M] |
   Stand MK  | 5MK   | 7  | 2     | 20  | -1     | -6  | [M] |
-  Stand HK  | 5HK   | 13 | 22(5) | 36  | -12    | -40 | [M] |
+  Stand HK  | 5HK   | 13 | 22(5) | 36  | -12    | -19 | [M] |
   Crouch LP | 2LP   | 8  | 3     | 16  | -7     | -8  | [M] |
-  Crouch MP | 2MP   | 8  | 3     | 47  | -28    | -33 | [M] |
+  Crouch MP | 2MP   | 9  | 3     | 47  | -28    | -33 | [M] |
   Crouch HP | 2HP   | 11 | 4     | 28  | Launch | -14 | [M] | Launcher
   Crouch LK | 2LK   | 5  | 6     | 4   | +2     | +1  | [M] | Low
   Crouch MK | 2MK   | 6  | 4     | 16  | -1     | -6  | [M] | Low
   Crouch HK | 2HK   | 14 | 4     | 37  | KD     | -11 | [M] | Low
   Jump LP   | j.LP  | 6  | 10    | 8   | +9     | +8  | [M] | Overhead
-  Jump MP   | j.MP  | 6  | 4     | 7   | +3     | +2  | [M] | Overhead
+  Jump MP   | j.MP  | 10 | 4     | 7   | +3     | +2  | [M] | Overhead
   Jump HP   | j.HP  | 14 | 6     | 12  | +22    | +15 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 10    | 6   | -4     | -5  | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 8     | 6   | -6     | -7  | [M] | Overhead
+  Jump MK   | j.MK  | 6  | 8     | 6   | -6     | -7  | [M] | Overhead
   Jump HK   | j.HK  | 9  | 4     | 14  | +21    | +14 | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -59,8 +59,8 @@ Specials
 --------
   Move        | Input  | St | Act   | Rec | Hit    | Blk | Src | Properties
   ------------+--------+----+-------+-----+--------+-----+-----+-----------
-  Shiden (LP) | 236+LP | 8  | 25(6) | 32  | Launch | -39 | [M] |
-  Shiden (HP) | 236+HP | 11 | 25(6) | 32  | Launch | -39 | [M] |
+  Shiden (LP) | 236+LP | 8  | 25(6) | 32  | Launch | -17 | [M] |
+  Shiden (HP) | 236+HP | 11 | 25(6) | 32  | Launch | -17 | [M] |
   Guren (LP)  | 623+LP | 13 | 19    | 27  | Launch | -26 | [M] |
   Guren (HP)  | 623+HP | 16 | 35    | 40  | Launch | -55 | [M] |
   Byakkou Hou | 4,6+PP | -  | -     | 36  | -      | -   | [M] | Throw

@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	6	3	9	+3	+2	M	Low
 MOVE	NORM	Crouch MK	2MK	7	3	19	+0	-5	M	Low
 MOVE	NORM	Crouch HK	2HK	13	2	41	KD	-16	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	8	-	-	M	Overhead
-MOVE	NORM	Jump MP	j.MP	5	3	8	+6	+5	M	Overhead
+MOVE	NORM	Jump MP	j.MP	9	3	8	+6	+5	M	Overhead
 MOVE	NORM	Jump HP	j.HP	13	3	25	-	+16	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	10	6	+10	+9	M	Overhead
-MOVE	NORM	Jump MK	j.MK	6	3	7	+2	+1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	9	3	7	+2	+1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	10	3	6	-	+13	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Schwarzaile (LP)	236+LP	12	38	27	Launch	-31	M	
@@ -34,6 +34,6 @@ MOVE	SPEC	Fantome (HK)	214+HK	-	-	41	-	-	M	Projectile
 MOVE	SPEC	Sublimation	236+K	34	1	15	Launch	+39	M	Projectile
 MOVE	SPEC	Rafale Cannon	63214+P	15	1	92	Launch	+0	M	Projectile,Invuln:52-86F;114-145F
 MOVE	HYPER	Flammeile	236+PP	7	38	21	KD	-26	M	
-MOVE	HYPER	Mille Fantomes	214+KK	61	1	173	Launch	-127	M	Projectile
+MOVE	HYPER	Mille Fantomes	214+KK	61	1	173	Launch	-73	M	Projectile
 MOVE	HYPER	Pare-tonn're	236+KK	12	1	246	Launch	-43	M	Projectile
-MOVE	HYPER	Tour De Magie	HK, LP, 2, LK, HP	14	1	237	Launch	-98	M	Projectile,Invuln:53-107F;171-197F
+MOVE	HYPER	Tour De Magie	HK, LP, 2, LK, HP	14	1	237	Launch	-59	M	Projectile,Invuln:53-107F;171-197F

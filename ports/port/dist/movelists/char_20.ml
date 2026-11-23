@@ -12,7 +12,7 @@ MOVE	NORM	Stand LP	5LP	4	2	9	+1	+0	M
 MOVE	NORM	Stand MP	5MP	6	2	18	-1	-6	M	
 MOVE	NORM	Stand HP	5HP	10	11(7)	20	+7	-7	M	
 MOVE	NORM	Stand LK	5LK	4	2	10	+0	-1	M	
-MOVE	NORM	Stand MK	5MK	4	3	17	+2	-3	M	
+MOVE	NORM	Stand MK	5MK	6	3	17	+2	-3	M	
 MOVE	NORM	Stand HK	5HK	9	5	15	Launch	+3	M	Launcher
 MOVE	NORM	Crouch LP	2LP	4	2	6	+4	+3	M	
 MOVE	NORM	Crouch MP	2MP	6	4	12	+3	-2	M	
@@ -21,15 +21,15 @@ MOVE	NORM	Crouch LK	2LK	4	2	6	+4	+3	M	Low
 MOVE	NORM	Crouch MK	2MK	6	3	16	+0	-5	M	Low
 MOVE	NORM	Crouch HK	2HK	9	2	19	KD	-1	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	7	-5	-6	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	10(8)	9	+1	+0	M	Overhead
+MOVE	NORM	Jump MP	j.MP	7	10(8)	9	+1	+0	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	5	11	+22	+15	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	9	+3	+2	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	3	10	+0	-1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	6	3	10	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	9	4	13	+22	+15	M	Overhead,AirFin
 MOVE	CMD	Back HK	4+HK	8	10(6)	22	+0	-7	M	
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Delta Kick (LK)	623+LK	7	34(30)	34	KD	-50	M	
-MOVE	SPEC	Delta Kick (HK)	623+HK	7	40(33)	34	KD	-56	M	
+MOVE	SPEC	Delta Kick (LK)	623+LK	7	34(30)	34	KD	-20	M	
+MOVE	SPEC	Delta Kick (HK)	623+HK	7	40(33)	34	KD	-25	M	
 MOVE	SPEC	Rolling Buckler (LP)	236+LP	5	5	41	-17	-24	M	
 MOVE	SPEC	Rolling Buckler (HP)	236+HP	7	5	43	-19	-26	M	
 MOVE	SPEC	Sand Splash (LK)	236+LK	10	3	33	Launch	-2	M	

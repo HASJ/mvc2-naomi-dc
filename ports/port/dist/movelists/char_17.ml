@@ -10,7 +10,7 @@ TRAIT	Hyper Viper Beam hits five times; the fifth is the strongest.
 TRAIT	Electrap throws a grenade that bursts when the button is released.
 TRAIT	Psy-Charge grabs the opponent and shocks them before letting go.
 MOVE	NORM	Stand LP	5LP	4	2	8	+2	+1	M	
-MOVE	NORM	Stand MP	5MP	4	2	13	Launch	-1	M	Launcher
+MOVE	NORM	Stand MP	5MP	7	2	13	Launch	-1	M	Launcher
 MOVE	NORM	Stand HP	5HP	21	1	32	+4	-27	M	Projectile
 MOVE	NORM	Stand LK	5LK	5	2	14	-2	-3	M	
 MOVE	NORM	Stand MK	5MK	8	3	21	-4	-9	M	
@@ -22,10 +22,10 @@ MOVE	NORM	Crouch LK	2LK	4	2	12	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	9	2	22	-3	-8	M	
 MOVE	NORM	Crouch HK	2HK	13	3	24	KD	-9	M	Low
 MOVE	NORM	Jump LP	j.LP	4	10	11	-	-	M	Overhead
-MOVE	NORM	Jump MP	j.MP	4	2	8	+2	+1	M	Overhead
+MOVE	NORM	Jump MP	j.MP	8	2	8	+2	+1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	3	19	-	-	M	Overhead
-MOVE	NORM	Jump MK	j.MK	6	2	14	-2	-3	M	Overhead
+MOVE	NORM	Jump MK	j.MK	8	2	14	-2	-3	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	18	+21	+14	M	Overhead,AirFin
 MOVE	CMD	Forward HK (step in)	6+HK	20	3	28	-9	-14	M	
 MOVE	CMD	Air Throw	j.2/4/6+HK	-	-	-	-	-	-	Throw

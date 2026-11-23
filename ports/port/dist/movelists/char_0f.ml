@@ -21,17 +21,17 @@ MOVE	NORM	Crouch LK	2LK	5	3	14	-5	-6	M	Low
 MOVE	NORM	Crouch MK	2MK	7	4	15	+0	-5	M	Low
 MOVE	NORM	Crouch HK	2HK	9	4	25	KD	-11	M	Low
 MOVE	NORM	Jump LP	j.LP	5	16	8	+11	+10	M	Overhead
-MOVE	NORM	Jump MP	j.MP	5	6	24	+8	-1	M	Overhead
+MOVE	NORM	Jump MP	j.MP	9	6	24	-	-1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	12	10	+9	+8	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	4	16	+6	+7	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	4	16	-	-	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	5	28	KD	-19	M	Overhead,AirFin
 MOVE	CMD	Jump Down HK (high)	j.2HK	13	23	0	KD	-19	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Plasma Beam (LP)	236+LP	20	1	43	Launch	-16	M	Projectile
 MOVE	SPEC	Plasma Beam (HP)	236+HP	20	1	43	Launch	-16	M	Projectile
 MOVE	SPEC	Photon Shot	63214+P	28	4	52	Launch	-31	M	
-MOVE	SPEC	Molecular Shield	63214+K	2	1	129	Launch	-66	M	
+MOVE	SPEC	Molecular Shield	63214+K	2	1	129	Launch	-16	M	
 MOVE	SPEC	Flight	214+KK	-	-	14	-	-	M	
 MOVE	HYPER	Photon Array	63214+PP	28	89(81)	21	KD	-38	M	
 MOVE	HYPER	Electric Cage	236+PP	25	1	93	Launch	-32	M	

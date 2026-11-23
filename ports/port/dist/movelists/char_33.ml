@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	4	7	6	-	-	M	Overhead
 MOVE	NORM	Jump MP	j.MP	-	-	-	-	-	-	Overhead
 MOVE	NORM	Jump HP	j.HP	9	9	24	+18	+13	M	AirFin
 MOVE	NORM	Jump LK	j.LK	3	9	7	-4	-5	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	7	9	-1	-2	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	7	9	-1	-2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	16	+10	+5	M	Overhead,AirFin
 MOVE	CMD	Jump HP (stick up)	j.8HP	9	7	26	-	-	M	
 MOVE	CMD	Jump HP (stick down)	j.2HP	9	7	26	-	-	M	AirFin

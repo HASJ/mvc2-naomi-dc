@@ -34,10 +34,10 @@ Normals
   Crouch MK | 2MK   | 7  | 4     | 18  | Launch | -4  | [M] | Low
   Crouch HK | 2HK   | 11 | 2     | 32  | Launch | -11 | [M] | Launcher
   Jump LP   | j.LP  | 5  | 6     | 14  | -6     | -7  | [M] | Overhead
-  Jump MP   | j.MP  | 3  | 2     | 2   | -36    | -37 | [M] | Overhead
+  Jump MP   | j.MP  | 3  | 2     | 2   | -10    | -11 | [M] | Overhead
   Jump HP   | j.HP  | 11 | 6     | 17  | +14    | +9  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 8     | 14  | +8     | +7  | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 2     | 10  | -1     | -2  | [M] | Overhead
+  Jump MK   | j.MK  | 7  | 2     | 10  | -1     | -2  | [M] | Overhead
   Jump HK   | j.HK  | 9  | 2     | 21  | -9     | -10 | [M] | Overhead,Air Finisher
 
 Command Normals

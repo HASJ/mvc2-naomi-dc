@@ -9,22 +9,22 @@ TRAIT	Warp has no hitbox: the button picks where he reappears (LP behind near, H
 TRAIT	Vajra vanishes at the top of a leap and drops on the opponent from above; LK and HK differ only in the horizontal reappear distance.
 TRAIT	Ouroboros lasts 240F.
 MOVE	NORM	Stand LP	5LP	3	4	8	+0	-1	M	
-MOVE	NORM	Stand MP	5MP	3	6	16	+5	+0	M	
+MOVE	NORM	Stand MP	5MP	6	6	16	+5	+0	M	
 MOVE	NORM	Stand HP	5HP	9	5	22	Launch	-2	M	
 MOVE	NORM	Stand LK	5LK	4	3	9	+0	-1	M	
-MOVE	NORM	Stand MK	5MK	4	4	18	-4	-5	M	
+MOVE	NORM	Stand MK	5MK	7	4	18	-4	-5	M	
 MOVE	NORM	Stand HK	5HK	11	5	23	Launch	-3	M	
 MOVE	NORM	Crouch LP	2LP	3	4	9	-1	-2	M	
-MOVE	NORM	Crouch MP	2MP	3	5	18	+3	-2	M	
+MOVE	NORM	Crouch MP	2MP	6	5	18	+3	-2	M	
 MOVE	NORM	Crouch HP	2HP	11	4	27	Launch	-7	M	Launcher
 MOVE	NORM	Crouch LK	2LK	4	3	9	+0	-1	M	Low
-MOVE	NORM	Crouch MK	2MK	4	5	16	+3	-2	M	Low
+MOVE	NORM	Crouch MK	2MK	6	5	16	+3	-2	M	Low
 MOVE	NORM	Crouch HK	2HK	9	4	25	KD	-5	M	Low
 MOVE	NORM	Jump LP	j.LP	3	8	10	-	-	M	Overhead
-MOVE	NORM	Jump MP	j.MP	3	5	8	+0	-1	M	Overhead
+MOVE	NORM	Jump MP	j.MP	6	5	8	+0	-1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	5	25	+12	+7	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	8	12	+0	-1	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	5	9	+0	-1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	6	5	9	+0	-1	M	Overhead
 MOVE	NORM	Jump HK	j.HK	10	5	24	+15	+10	M	Overhead,AirFin
 MOVE	CMD	Slide	3+HK	18	16	16	KD	-14	M	Low
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw

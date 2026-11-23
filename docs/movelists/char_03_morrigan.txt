@@ -25,19 +25,19 @@ Normals
   Stand MP  | 5MP   | 7  | 6   | 15  | -2     | -7  | [M] |
   Stand HP  | 5HP   | 9  | 6   | 22  | -1     | -8  | [M] |
   Stand LK  | 5LK   | 3  | 2   | 7   | +3     | +2  | [M] |
-  Stand MK  | 5MK   | 3  | 3   | 21  | -2     | -7  | [M] |
+  Stand MK  | 5MK   | 6  | 3   | 21  | -2     | -7  | [M] |
   Stand HK  | 5HK   | 8  | 6   | 27  | -8     | -15 | [M] |
   Crouch LP | 2LP   | 4  | 4   | 4   | +6     | +5  | [M] |
-  Crouch MP | 2MP   | 1  | 3   | 4   | +6     | -2  | [M] |
+  Crouch MP | 2MP   | 4  | 3   | 4   | +6     | -2  | [M] |
   Crouch HP | 2HP   | 7  | 6   | 24  | Launch | -12 | [M] | Launcher
   Crouch LK | 2LK   | 5  | 3   | 11  | -2     | -3  | [M] | Low
-  Crouch MK | 2MK   | 5  | 4   | 17  | +2     | -3  | [M] | Low
+  Crouch MK | 2MK   | 7  | 4   | 17  | +2     | -3  | [M] | Low
   Crouch HK | 2HK   | 11 | 4   | 24  | KD     | -10 | [M] | Low
   Jump LP   | j.LP  | 3  | 8   | 16  | -6     | -7  | [M] | Overhead
-  Jump MP   | j.MP  | 3  | 6   | 5   | +4     | +3  | [M] | Overhead
+  Jump MP   | j.MP  | 7  | 6   | 5   | +4     | +3  | [M] | Overhead
   Jump HP   | j.HP  | 12 | 4   | 19  | +13    | +8  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 4  | 11  | 10  | +5     | +4  | [M] | Overhead
-  Jump MK   | j.MK  | 4  | 4   | 13  | +18    | +13 | [M] | Overhead
+  Jump MK   | j.MK  | 7  | 4   | 13  | +18    | +13 | [M] | Overhead
   Jump HK   | j.HK  | 8  | 4   | 21  | +13    | +8  | [M] | Overhead,Air Finisher
 
 Command Normals

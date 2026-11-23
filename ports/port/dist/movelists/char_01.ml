@@ -24,11 +24,11 @@ MOVE	NORM	Jump LP	j.LP	7	4	18	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	5	4	10	+0	-1	M	Overhead
 MOVE	NORM	Jump HP	j.HP	14	2	14	-	-	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	7	7	8	+11	+10	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	6	10	+8	-2	M	Overhead
+MOVE	NORM	Jump MK	j.MK	9	6	10	-	-2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	3	14	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Back LP (step)	4+LP	23	2	49	KD	-37	M	
 MOVE	CMD	Jump Down LP (dive)	j.2LP	15	9	45	KD	-32	M	
-MOVE	CMD	Jump MP, stick up	j.8MP	7	2	18	-22	-23	M	Overhead
+MOVE	CMD	Jump MP, stick up	j.8MP	8	2	18	-	-	M	Overhead
 MOVE	CMD	Jump HP, stick forward	j.6HP	12	4	14	-	-	M	Overhead,AirFin
 MOVE	CMD	Jump HP, stick down	j.2HP	10	20	0	+18	+13	M	Overhead,AirFin
 MOVE	CMD	Jump LK, stick down	j.2LK	9	21	0	+18	+13	M	Overhead

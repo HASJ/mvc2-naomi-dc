@@ -12,19 +12,19 @@ MOVE	NORM	Stand LP	5LP	10	3	20	-11	-12	M
 MOVE	NORM	Stand MP	5MP	11	6	29	-16	-21	M	
 MOVE	NORM	Stand HP	5HP	9	8	41	-24	-31	M	
 MOVE	NORM	Stand LK	5LK	7	1	21	-9	-10	M	
-MOVE	NORM	Stand MK	5MK	7	24	22	-41	-42	M	
+MOVE	NORM	Stand MK	5MK	7	24	22	-19	-24	M	
 MOVE	NORM	Stand HK	5HK	15	3	40	-16	-23	M	
 MOVE	NORM	Crouch LP	2LP	10	3	11	-2	-3	M	
-MOVE	NORM	Crouch MP	2MP	1	6	32	-40	-41	M	
+MOVE	NORM	Crouch MP	2MP	14	6	32	-17	-22	M	
 MOVE	NORM	Crouch HP	2HP	13	6	39	Launch	-27	M	Launcher
 MOVE	NORM	Crouch LK	2LK	7	6	14	-6	-7	M	Low
-MOVE	NORM	Crouch MK	2MK	7	3	35	KD	-21	M	Low
+MOVE	NORM	Crouch MK	2MK	11	3	35	KD	-21	M	Low
 MOVE	NORM	Crouch HK	2HK	15	5	44	-23	-30	M	
 MOVE	NORM	Jump LP	j.LP	7	14	8	-	-	M	Overhead
 MOVE	NORM	Jump MP	j.MP	10	5	20	-11	-12	M	Overhead
 MOVE	NORM	Jump HP	j.HP	13	5	15	-	+17	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	7	12	8	+6	+5	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	5	16	+3	+4	M	Overhead
+MOVE	NORM	Jump MK	j.MK	12	5	16	-	-	M	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	14	+24	+17	M	Overhead,AirFin
 MOVE	CMD	Forward HP	6+HP	13	10	44	Launch	-36	M	
 MOVE	SPEC	Earthquake Punch (LP)	632+LP	14	8	46	+6	-27	M	

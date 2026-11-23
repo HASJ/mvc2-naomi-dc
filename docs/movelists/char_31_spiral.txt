@@ -34,19 +34,19 @@ Normals
   Crouch MK | 2MK   | 7  | 8      | 12  | -1     | -6  | [M] | Low
   Crouch HK | 2HK   | 11 | 4      | 24  | Launch | -10 | [M] | Launcher
   Jump LP   | j.LP  | 4  | 16     | 10  | -14    | -15 | [M] | Overhead
-  Jump MP   | j.MP  | 5  | 3      | 6   | +3     | +2  | [M] | Overhead
+  Jump MP   | j.MP  | 9  | 3      | 6   | +3     | +2  | [M] | Overhead
   Jump HP   | j.HP  | 11 | 8      | 21  | -4     | -11 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 16     | 11  | -15    | -16 | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 3      | 7   | +0     | -1  | [M] | Overhead
+  Jump MK   | j.MK  | 7  | 3      | 7   | +0     | -1  | [M] | Overhead
   Jump HK   | j.HK  | 11 | 4      | 14  | -      | -   | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move                 | Input       | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------------+-------------+----+-----+-----+-----+-----+-----+----------------------
-  Jump MP (stick down) | j.2MP       | 5  | 7   | 6   | +3  | +2  | [M] | Overhead
+  Jump MP (stick down) | j.2MP       | 7  | 7   | 6   | +3  | +2  | [M] | Overhead
   Jump HP (stick down) | j.2HP       | 11 | 3   | 24  | -2  | -9  | [M] | Overhead,Air Finisher
-  Jump MK (stick up)   | j.8MK       | 5  | 3   | 7   | +0  | -1  | [M] | Overhead
+  Jump MK (stick up)   | j.8MK       | 7  | 3   | 7   | +0  | -1  | [M] | Overhead
   Air Throw            | j.4/6+HP/HK | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
