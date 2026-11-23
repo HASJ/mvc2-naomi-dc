@@ -23,8 +23,8 @@ MOVE	SPEC	jumps at the opponent, firing	236+LK	55	-	676	KD	-659	C	Projectile,Inv
 MOVE	SPEC	a shot along the floor	236+HK	21	5	29	Launch	-16	C	
 MOVE	SPEC	shots sprayed out at random	214+LP	29	-	637	KD	-620	C	Projectile
 MOVE	SPEC	a lasting blast in front of him	214+HP	19	-	642	Launch	-625	C	Projectile
-MOVE	SPEC	sinks and comes up before the opponent	214+HK	-	-	288	-	-	C	Invuln:1-288F
-MOVE	SPEC	sinks and comes up before the opponent	632+LP	-	-	300	-	-	C	Invuln:1-300F
+MOVE	SPEC	sinks and comes up before the opponent	214+HK	-	-	84	-	-	C	Invuln:1-288F
+MOVE	SPEC	sinks and comes up before the opponent	632+LP	-	-	84	-	-	C	Invuln:1-300F
 MOVE	SPEC	grabs, leaps and drops on the opponent	632+HP	26	24	12	KD	-18	C	Invuln:26-49F
 MOVE	SPEC	sinks away for a time (LK)	632+LK	-	-	-	-	-	C	Invuln:1-208F
 MOVE	SPEC	sinks away for a time (HK)	632+LK	-	-	-	-	-	C	Invuln:1-208F

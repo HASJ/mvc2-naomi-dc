@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-799 move(s) where the in-game measurement differs from the computed frame data.
+797 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand MK `norm_5mk`
 
@@ -863,34 +863,6 @@ Input `22+any`, status OK.
 | st | - | - |  |
 | act | - | - |  |
 | rec | - | 71 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-
-## Anakaris (04): Mummy Drop (LP) `sp_mummy:LP`
-
-Input `236+LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 112 | 56 | -56 |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-
-## Anakaris (04): Mummy Drop (HP) `sp_mummy:HP`
-
-Input `236+HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | 112 | 56 | -56 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -5457,7 +5429,7 @@ Input `214+HK`, status UNSELECTABLE.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 288 | - |  |
+| rec | 84 | - |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -5471,7 +5443,7 @@ Input `632+LP`, status UNSELECTABLE.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 300 | - |  |
+| rec | 84 | - |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -7824,7 +7796,7 @@ Input `236236+Start`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 268 | 376 | +108 |
+| rec | 233 | 376 | +143 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -9548,7 +9520,7 @@ Input `41236+HK`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 92 | 57 | -35 |
+| rec | 76 | 57 | -19 |
 | hit | - | - |  |
 | blk | - | - |  |
 

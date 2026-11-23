@@ -1867,60 +1867,6 @@
   {
     "char": "04",
     "name": "Anakaris",
-    "move_id": "sp_mummy:LP",
-    "move": "Mummy Drop (LP)",
-    "input": "236+LP",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "112",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "56",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": -56
-    },
-    "note": "non_attack",
-    "code_timers": []
-  },
-  {
-    "char": "04",
-    "name": "Anakaris",
-    "move_id": "sp_mummy:HP",
-    "move": "Mummy Drop (HP)",
-    "input": "236+HP",
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "112",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "56",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": -56
-    },
-    "note": "non_attack",
-    "code_timers": []
-  },
-  {
-    "char": "04",
-    "name": "Anakaris",
     "move_id": "sp_magic:*",
     "move": "Pharaoh Magic",
     "input": "HK, LP, 2, LK, HP",
@@ -10865,7 +10811,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "288",
+      "rec": "84",
       "hit": "-",
       "blk": "-"
     },
@@ -10884,7 +10830,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "300",
+      "rec": "84",
       "hit": "-",
       "blk": "-"
     },
@@ -15593,7 +15539,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "268",
+      "rec": "233",
       "hit": "-",
       "blk": "-"
     },
@@ -15605,7 +15551,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": 108
+      "rec": 143
     },
     "note": "non_attack",
     "code_timers": [
@@ -19180,7 +19126,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "92",
+      "rec": "76",
       "hit": "-",
       "blk": "-"
     },
@@ -19192,7 +19138,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": -35
+      "rec": -19
     },
     "note": "non_attack",
     "code_timers": [
