@@ -143,7 +143,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - 10% to 100% in 10% steps, alongside the native Normal, Turbo and Turbo 2
   - Native speeds are set in `vs_rule_set` (`src/vs_sys.c`)
   - [x] Frame advance: pause and step one frame at a time
-- [] Save states
+- [x] Save states
   - [x] Multiple slots
   - [x] Position reset, instant: reset + `4`/`6` puts the dummy's back to that wall with the player close in front, `2` the center; holding the reset button swaps them; reset alone repeats the last one; the background music plays on through a reset
   - [x] Pad position reset: Start + `4`/`6`/`2`, no repeat; Start alone still pauses, on release
