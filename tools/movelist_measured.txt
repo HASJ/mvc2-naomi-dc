@@ -411,7 +411,7 @@ RES	0b	norm_jmk	OK	0	2	2	10	+0	-1	st_from_hit,keep_act,keep_st,chain
 RES	0b	norm_jhk	OK	9	6	6	18	+17	+12	
 RES	0b	cmd_j_2hk	OK	10	5	5	18	-4	-9	
 RES	0b	cmd_j_8hk	OK	11	16	16	11	+16	+11	
-RES	0b	sp_slash:LP	OK	20	5	5	32	-12	-19	st_from_hit
+RES	0b	sp_slash:LP	OK	20	5	5	32	-12	-19	
 RES	0b	sp_slash:HP	OK	14	1	1	31	+1	-6	
 RES	0b	sp_stars:LP	OK	3	16	16	30	Launch	-28	
 RES	0b	sp_stars:HP	OK	3	24	24	47	Launch	-53	
@@ -482,7 +482,7 @@ RES	0d	sp_wave:*	OK	24	1	1	59	KD	-26	st_from_hit
 RES	0d	sp_quake:*	OK	7	14	5	80	KD	+0	
 RES	0e	norm_5lp	OK	4	3	3	10	-1	-2	
 RES	0e	norm_5mp	OK	8	4	4	20	Launch	-10	st_from_hit,keep_act,chain
-RES	0e	norm_5hp	OK	0	0	0	0	Launch	-15	st_from_hit,keep_rec,keep_st,keep_act
+RES	0e	norm_5hp	OK	13	0	0	0	Launch	-15	st_from_hit,keep_rec,keep_act
 RES	0e	norm_5lk	OK	4	3	3	12	-3	-4	
 RES	0e	norm_5mk	OK	7	4	4	20	-5	-10	st_from_hit,keep_act,chain
 RES	0e	norm_5hk	OK	12	14	14	30	-8	-15	
@@ -528,7 +528,7 @@ RES	0f	cmd_j_2hk	OK	13	23	23	0	KD	-19
 RES	0f	throw_j_4_6_hp_hk	SKIP	-	-	-	-	-	-	
 RES	0f	sp_plasma:LP	OK	20	1	1	43	Launch	-16	st_from_hit
 RES	0f	sp_plasma:HP	OK	20	1	1	43	Launch	-16	st_from_hit
-RES	0f	sp_photon:*	OK	28	4	4	52	Launch	-31	st_from_hit
+RES	0f	sp_photon:*	OK	28	4	4	52	Launch	-31	
 RES	0f	sp_shield:*	OK	2	1	1	129	Launch	-16	st_from_hit
 RES	0f	sp_fly:*	OK	-	-	-	14	-	-	non_attack
 RES	0f	sp_array:*	OK	28	89	81	21	KD	-38	st_from_hit
@@ -539,7 +539,7 @@ RES	10	norm_5mp	OK	7	9	9	17	+2	-3	st_from_hit,keep_act,chain
 RES	10	norm_5hp	OK	11	34	14	47	Launch	-54	
 RES	10	norm_5lk	OK	7	12	12	28	KD	-17	
 RES	10	norm_5mk	OK	9	32	32	16	-13	-18	st_from_hit,keep_act,chain
-RES	10	norm_5hk	OK	31	1	1	19	Launch	+7	st_from_hit
+RES	10	norm_5hk	OK	13	2	2	46	Launch	+7	
 RES	10	norm_2lp	OK	5	6	6	4	+2	+1	
 RES	10	norm_2mp	SKIP	-	-	-	-	-	-	
 RES	10	norm_2hp	OK	11	4	4	38	Launch	-24	
@@ -589,7 +589,7 @@ RES	11	sp_grenade:LP	OK	28	1	1	49	-	-	whiffed,unblocked
 RES	11	sp_grenade:HP	OK	28	1	1	49	-	-	whiffed,unblocked
 RES	11	sp_hstars:*	OK	17	13	13	32	Launch	-17	st_from_hit
 RES	11	sp_tyrant:*	OK	44	1	1	104	KD	-77	
-RES	11	sp_rocket:*	OK	9	4	4	245	KD	-	st_from_hit
+RES	11	sp_rocket:*	OK	9	4	4	246	KD	-	
 RES	12	norm_5lp	OK	8	3	3	12	+3	+2	
 RES	12	norm_5mp	OK	8	0	0	0	-19	-24	st_from_hit,keep_act,keep_rec,chain
 RES	12	norm_5hp	OK	14	3	3	22	+3	-4	
@@ -655,7 +655,7 @@ RES	13	sp_rafale:*	OK	15	1	1	92	Launch	+0	st_from_hit
 RES	13	sp_flammeile:*	OK	7	38	38	21	KD	-26	st_from_hit
 RES	13	sp_mille:*	OK	61	1	1	173	Launch	-73	st_from_hit
 RES	13	sp_paretonnre:*	OK	12	1	1	246	Launch	-43	st_from_hit
-RES	13	sp_magie:*	OK	14	1	1	237	-	-59	st_from_hit
+RES	13	sp_magie:*	OK	10	2	2	262	-	-59	
 RES	14	norm_5lp	OK	5	2	2	13	-1	-2	
 RES	14	norm_5mp	OK	5	21	11	1	-12	-13	st_from_hit,keep_act,chain
 RES	14	norm_5hp	OK	10	2	2	42	-9	-16	
@@ -695,7 +695,7 @@ RES	15	norm_5mk	OK	8	0	0	0	-1	-6	st_from_hit,keep_act,keep_rec,chain
 RES	15	norm_5hk	OK	10	5	5	33	Launch	-20	
 RES	15	norm_2lp	OK	4	3	3	8	+1	+0	
 RES	15	norm_2mp	OK	7	1	1	0	Launch	+4	st_from_hit,keep_act,keep_rec,chain
-RES	15	norm_2hp	OK	21	4	4	16	-7	+2	st_from_hit
+RES	15	norm_2hp	OK	9	0	0	16	-7	+2	st_from_hit,keep_act
 RES	15	norm_2lk	OK	4	3	3	6	+3	+2	
 RES	15	norm_2mk	OK	7	1	1	0	Launch	-6	st_from_hit,keep_act,keep_rec,chain
 RES	15	norm_2hk	OK	10	12	6	18	KD	-7	
@@ -743,7 +743,7 @@ RES	16	sp_stinger:*	OK	28	1	1	78	KD	-37	st_from_hit
 RES	16	sp_burst:*	OK	29	1	1	50	Launch	-6	st_from_hit
 RES	17	norm_5lp	OK	4	2	2	8	+2	-	unblocked
 RES	17	norm_5mp	OK	7	1	1	0	Launch	-	st_from_hit,keep_act,keep_rec,chain,unblocked
-RES	17	norm_5hp	OK	21	1	1	32	+4	-27	st_from_hit
+RES	17	norm_5hp	OK	9	2	2	45	+4	-27	
 RES	17	norm_5lk	OK	5	2	2	14	-2	-3	
 RES	17	norm_5mk	OK	8	2	2	21	-4	-9	st_from_hit,keep_act,chain
 RES	17	norm_5hk	OK	11	3	3	24	-2	-9	
@@ -904,8 +904,8 @@ RES	1c	norm_jmk	OK	5	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
 RES	1c	norm_jhk	OK	7	11	11	10	+12	+7	
 RES	1c	throw_j_2_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	1c	sp_buster:*	OK	9	1	1	37	+0	-7	st_from_hit
-RES	1c	sp_upper:LP	OK	-	-	-	53	-	-	non_attack
-RES	1c	sp_upper:HP	OK	-	-	-	66	-	-	non_attack
+RES	1c	sp_upper:LP	OK	12	15	15	27	Launch	-24	
+RES	1c	sp_upper:HP	OK	9	29	29	29	Launch	-40	
 RES	1c	sp_item:*	OK	26	1	1	39	Launch	+1	
 RES	1c	sp_item_sel:LK	OK	-	-	-	27	-	-	non_attack
 RES	1c	sp_item_sel:HK	OK	-	-	-	27	-	-	non_attack
@@ -1045,8 +1045,8 @@ RES	20	sp_delta:LK	OK	7	34	30	34	KD	-20
 RES	20	sp_delta:HK	OK	7	40	33	34	KD	-25	st_from_hit
 RES	20	sp_rolling:LP	OK	5	5	5	41	-17	-24	st_from_hit
 RES	20	sp_rolling:HP	OK	7	5	5	43	-19	-26	st_from_hit
-RES	20	sp_sand:LK	OK	10	3	3	33	Launch	-2	st_from_hit
-RES	20	sp_sand:HK	OK	10	3	3	33	Launch	-2	st_from_hit
+RES	20	sp_sand:LK	OK	10	3	3	33	Launch	-2	
+RES	20	sp_sand:HK	OK	10	3	3	33	Launch	-2	
 RES	20	sp_spike:LP	OK	10	4	4	29	KD	-15	
 RES	20	sp_spike:HP	OK	19	4	4	26	KD	-12	
 RES	20	sp_hellcat:*	OK	-	-	-	26	-	-	non_attack
@@ -1155,14 +1155,14 @@ RES	23	sp_gadou:LP	OK	13	1	1	33	Launch	-15
 RES	23	sp_gadou:HP	OK	13	1	1	33	Launch	-15	
 RES	23	sp_kouryuu:LP	OK	5	14	14	29	Launch	-25	
 RES	23	sp_kouryuu:HP	OK	5	22	22	50	Launch	-54	
-RES	23	sp_danku:LK	OK	-	-	-	38	-	-	non_attack
-RES	23	sp_danku:HK	OK	-	-	-	76	-	-	non_attack
+RES	23	sp_danku:LK	OK	13	8	8	18	-1	-8	
+RES	23	sp_danku:HK	OK	9	34	24	24	KD	-14	st_from_hit
 RES	23	sp_zenten:*	OK	-	-	-	104	-	-	non_attack
 RES	23	sp_kouten:*	OK	-	-	-	104	-	-	non_attack
-RES	23	sp_jdanku:LK	OK	-	-	-	26	-	-	non_attack
-RES	23	sp_jdanku:HK	OK	-	-	-	58	-	-	non_attack
+RES	23	sp_jdanku:LK	OK	9	8	8	10	-	-	whiffed,unblocked
+RES	23	sp_jdanku:HK	OK	5	34	24	20	-44	-51	
 RES	23	sp_sign:LK	OK	14	32	32	66	-13	-7	
-RES	23	sp_sign:HK	OK	64	32	32	66	-13	-7	st_from_hit
+RES	23	sp_sign:HK	OK	64	32	32	66	-13	-7	
 RES	23	sp_shinkuu:*	OK	26	1	1	55	Launch	+2	
 RES	23	sp_rekka:*	OK	6	45	32	46	KD	-50	
 RES	23	sp_buraiken:*	OK	19	98	66	50	KD	-54	
@@ -1383,8 +1383,8 @@ RES	29	norm_jlk	OK	7	12	12	8	+6	+5
 RES	29	norm_jmk	OK	0	1	1	0	-	-	st_from_hit,keep_act,keep_rec,keep_st,chain,chain_whiffed
 RES	29	norm_jhk	OK	13	6	6	14	+24	+17	
 RES	29	cmd_6_hp	OK	13	10	10	44	Launch	-36	
-RES	29	sp_quake:LP	OK	14	8	8	46	+6	-27	st_from_hit
-RES	29	sp_quake:HP	OK	18	6	6	56	-20	-37	st_from_hit
+RES	29	sp_quake:LP	OK	14	8	8	46	+6	-27	
+RES	29	sp_quake:HP	OK	18	6	6	56	-20	-37	
 RES	29	sp_powerup:*	OK	-	-	-	50	-	-	non_attack
 RES	29	sp_punch:LP	OK	14	12	12	40	KD	-26	
 RES	29	sp_punch:HP	OK	23	9	9	62	KD	-48	st_from_hit
@@ -1700,7 +1700,7 @@ RES	35	norm_5mp	OK	13	6	6	28	Launch	-20	st_from_hit,keep_act,chain
 RES	35	norm_5hp	OK	17	2	2	38	Launch	+12	
 RES	35	norm_5lk	OK	6	2	2	6	+4	+3	
 RES	35	norm_5mk	OK	10	8	8	12	-1	-6	st_from_hit,keep_act,chain
-RES	35	norm_5hk	OK	11	14	14	44	Freeze	+6	st_from_hit
+RES	35	norm_5hk	OK	11	14	14	44	Freeze	+6	
 RES	35	norm_2lp	OK	3	3	3	6	+3	+2	
 RES	35	norm_2mp	SKIP	-	-	-	-	-	-	
 RES	35	norm_2hp	OK	13	26	14	23	Launch	+15	
@@ -1739,8 +1739,8 @@ RES	36	norm_jmk	OK	0	4	4	12	-4	-5	st_from_hit,keep_act,keep_st,chain
 RES	36	norm_jhk	OK	10	6	6	22	-3	-10	
 RES	36	cmd_4_hk	OK	9	6	6	23	-4	-	unblocked
 RES	36	cmd_j_2hk	OK	11	14	14	0	-26	-33	
-RES	36	sp_titan:LP	OK	-	-	-	69	-	-	non_attack
-RES	36	sp_titan:HP	OK	-	-	-	80	-	-	non_attack
+RES	36	sp_titan:LP	OK	9	16	16	35	Launch	-33	st_from_hit
+RES	36	sp_titan:HP	OK	11	24	24	36	Launch	-42	st_from_hit
 RES	36	sp_sphere:LK	OK	20	1	1	29	+72	-1	st_from_hit
 RES	36	sp_sphere:HK	OK	23	1	1	35	+66	-7	st_from_hit
 RES	36	sp_reality:*	OK	16	1	1	176	KD	-112	st_from_hit
