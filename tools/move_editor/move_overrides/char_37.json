@@ -13,5 +13,25 @@
   "throw_names": {
     "j.4/6+HP": "Air Throw"
   },
-  "moves": {}
+  "forms": {
+    "var": "burning_flag",
+    "default": "normal",
+    "forms": {
+      "normal": {
+        "value": 0,
+        "name": "Jin",
+        "short": "Jin"
+      },
+      "burning": {
+        "value": 1,
+        "name": "Burning Jin",
+        "short": "Burning"
+      }
+    }
+  },
+  "moves": {
+    "sp_shine": {
+      "form": "burning"
+    }
+  }
 }

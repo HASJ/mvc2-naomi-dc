@@ -20,7 +20,51 @@
     "3+HK": "Crouching Kick Throw",
     "j.2/4/6+HP": "Air Throw (punch)"
   },
+  "forms": {
+    "var": "armor_flag",
+    "default": "normal",
+    "forms": {
+      "normal": {
+        "value": 0,
+        "name": "Zangief",
+        "short": "Zangief"
+      },
+      "mecha": {
+        "value": 128,
+        "name": "Mecha Zangief",
+        "short": "Mecha",
+        "enter": "421+LK",
+        "enter_setup": "gauge:1"
+      }
+    }
+  },
   "moves": {
+    "sp_lariat": {
+      "form": "normal",
+      "form_variants": {
+        "mecha": {
+          "states_remove": [
+            "21:1"
+          ],
+          "hits_remove": [
+            52
+          ]
+        }
+      }
+    },
+    "sp_qlariat": {
+      "form": "normal",
+      "form_variants": {
+        "mecha": {
+          "states_remove": [
+            "21:3"
+          ],
+          "hits_remove": [
+            53
+          ]
+        }
+      }
+    },
     "sp_banish": {
       "name": "Banishing Flat"
     },

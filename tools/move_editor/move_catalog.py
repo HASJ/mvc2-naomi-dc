@@ -1209,7 +1209,9 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
       "moves": {
         "sp_warp": {"name": "Warp", "command": "41236+any", "notes": ["..."], "form": "dark",
                      "states_remove": ["1:3"], "states_add": [["21", 2]],
-                     "state_order": ["21:2", "21:3"], "hits_remove": [75]}
+                     "state_order": ["21:2", "21:3"], "hits_remove": [75]},
+        "sp_lariat": {"form": "normal",
+                      "form_variants": {"mecha": {"states_remove": ["21:1"], "hits_remove": [52]}}}
       },
       "extra_moves": [{"key": "x", "name": "...", "command": "", "kind": "Special",
                        "states": [["21", 4, "label"]], "hits": [[48, "label"]]}]
@@ -1259,6 +1261,21 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
             no = int(str(h[0]), 0)
             if not any(x.atck_no == no for x in move.hits):
                 move.hits.append(HitInfo(no, label=h[1] if len(h) > 1 else ""))
+        for fid, vo in (mo.get("form_variants") or {}).items():
+            # The same routine started by another form's checker, which the command arrays cannot tell apart (Mecha
+            # Zangief's lariats: mecha_lariat_ck starts pl01_sp_lariat, on the ground only). A copy of the entry as it
+            # now stands, tagged with the form, right after it; `states_remove` / `hits_remove` drop what the form lacks.
+            twin = copy.deepcopy(move)
+            twin.key = f"{key}@{fid}"
+            twin.form = fid
+            info = cat.forms.forms.get(fid) if cat.forms else None
+            twin.form_label = info.name if info else ""
+            trem = {_ref(r) for r in vo.get("states_remove", [])}
+            twin.states = [s for s in twin.states if s.ref not in trem]
+            threm = {int(str(h), 0) for h in vo.get("hits_remove", [])}
+            twin.hits = [h for h in twin.hits if h.atck_no not in threm]
+            twin.notes.extend(vo.get("notes", []))
+            cat.moves.insert(cat.moves.index(move) + 1, twin)
     for em in data.get("extra_moves") or []:
         mv = MoveEntry(key=em["key"], name=em["name"], command=em.get("command", ""), kind=em.get("kind", "Special"))
         mv.versions = [Version("*", "All versions", ((0, 0), (1, 0), (0, 1), (1, 1)))]

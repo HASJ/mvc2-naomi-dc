@@ -146,11 +146,16 @@ class CharForms:
 
 
 FORM_PALETTES: Dict[int, CharForms] = {
+    # PL_ZANGIEF: armor_flag (Mecha Zangief, ARMOR_HEAVY), EF + (pl_color + 8) * 16
+    0x01: CharForms(col_cnt=1, labels=("Zangief", "Mecha Zangief"), ef_line=(lambda c: c + 8,)),
+    # PL_SONSON: armor_flag (the giant of En'Ou, ARMOR_HEAVY), EF + (pl_color + 6) * 16
+    0x14: CharForms(col_cnt=1, labels=("SonSon", "Giant SonSon"), ef_line=(lambda c: c + 6,)),
     # PL_SAKURA: obj_flag (dark form), EF + (pl_color + 20) * 16
     0x22: CharForms(col_cnt=1, labels=("Sakura", "Dark Sakura"), ef_line=(lambda c: c + 20,)),
+    # PL_JIN: lw[8] = burning_flag (Saotome Shine), EF + pl_color * 6 * 16: the first of six lines per costume, the
+    # rest (pl_color * 6 + 1..5) are what pls37_00 cycles bank 0 through while it burns.
+    0x37: CharForms(col_cnt=1, labels=("Jin", "Burning Jin"), ef_line=(lambda c: c * 6,)),
 }
-# Same function, not selectable yet: PL_ZANGIEF armor_flag EF + (c + 8) * 16 (col_cnt 1),
-# PL_SONSON armor_flag EF + (c + 6) * 16 (col_cnt 1), PL_JIN lw[8] EF + c * 6 * 16 (col_cnt 2).
 
 
 def form_labels(char_id: int) -> Tuple[str, ...]:

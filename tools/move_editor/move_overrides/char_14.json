@@ -13,6 +13,24 @@
   "throw_names": {
     "j.4/6+HP": "Air Throw"
   },
+  "forms": {
+    "var": "armor_flag",
+    "default": "normal",
+    "forms": {
+      "normal": {
+        "value": 0,
+        "name": "SonSon",
+        "short": "SonSon"
+      },
+      "giant": {
+        "value": 128,
+        "name": "Giant SonSon",
+        "short": "Giant",
+        "enter": "214+PP",
+        "enter_setup": "gauge:1"
+      }
+    }
+  },
   "moves": {
     "sp_wall": {
       "name": "Wall Walk",
@@ -38,7 +56,11 @@
       "name": "Pow (ride the effect)"
     },
     "sp_enou": {
-      "name": "En'Ou (giant monkey)"
+      "name": "En'Ou (giant monkey)",
+      "form": "giant"
+    },
+    "sp_enou_auto": {
+      "form": "giant"
     }
   }
 }
