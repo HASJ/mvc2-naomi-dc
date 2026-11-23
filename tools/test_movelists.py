@@ -637,6 +637,37 @@ class AirborneAdvantageMergeTests(unittest.TestCase):
         self.assertEqual(rows["norm_5lp"].adv_dash, ())
 
 
+class NonAttackBusyTimeTests(unittest.TestCase):
+    """A move without a hitbox is listed as the time P1 is busy: the length of its one animation (the training mode
+    measured these numbers). A move of several states keeps the sum of them until one state per version is chosen."""
+
+    @classmethod
+    def setUpClass(cls):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        ref_damage = fd.damage_durations(data0)
+        bounce = gm.c_data.parse_bounce_rules(REPO)
+        cls.rows = {}
+        for cid in (0x04, 0x05, 0x13, 0x2B):
+            page = gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref_damage)
+            cls.rows[cid] = {r.move_id: r for r in page.rows}
+
+    def test_a_forced_move_with_one_animation_lists_its_whole_length(self):
+        # Anakaris Royal Judgement: no timing was found (rec "-"), the animation is 59 and 91 frames long
+        for move_id, rec in (("sp_judgement:LK", "59"), ("sp_judgement:HK", "91")):
+            with self.subTest(move_id=move_id):
+                self.assertEqual(self.rows[0x04][move_id].rec, rec)
+
+    def test_the_start_up_frame_is_not_taken_off(self):
+        # Strider Formation B, Ruby Fantome, Sabretooth Birdie: the attack path listed the length minus the start-up frame
+        for cid, move_id, rec in ((0x05, "sp_formation_b:LP", "36"), (0x13, "sp_fantome:LK", "41"), (0x2B, "sp_birdie:LK", "52")):
+            with self.subTest(move_id=move_id):
+                self.assertEqual(self.rows[cid][move_id].rec, rec)
+                self.assertEqual(self.rows[cid][move_id].computed["rec"], rec)
+
+    def test_a_move_of_several_states_is_left_alone(self):
+        self.assertEqual(self.rows[0x04]["sp_mummy:LP"].rec, "112")
+
+
 class InputNotationTests(unittest.TestCase):
     def test_special_versions(self):
         self.assertEqual(gm.input_for("236+P", "LP", False), ("236+LP", "236+LP"))

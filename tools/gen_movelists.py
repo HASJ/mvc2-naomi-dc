@@ -558,9 +558,24 @@ def build_combo_rows(
     return rows
 
 
-def force_non_attack(row: Row) -> None:
-    """A stance entry or a move the override says has no hitbox: listed as the time until P1 can act again."""
+def single_animation_total(data: fd.PlDatCharData, states: Sequence[Tuple[int, int, bool]]) -> Optional[int]:
+    """The length of a move that is one animation (its own states, not the ones an effect object plays), or None when it
+    has several states (which of them play depends on the version) or a hold (its end depends on a button)."""
+    own = [(g, a) for g, a, eff in states if not eff and data.frames(g, a)]
+    if len(own) != 1:
+        return None
+    seq = fd.compute_sequence_timing(data.frames(*own[0]), data.frame_boxes, fd.HOLD_DUR, count_atk_flag=False)
+    return None if seq.has_hold or seq.total <= 0 else seq.total
+
+
+def force_non_attack(row: Row, data: Optional[fd.PlDatCharData] = None) -> None:
+    """A stance entry or a move the override says has no hitbox: listed as the time until P1 can act again.
+    P1 is busy for the whole animation, so a move of one animation lists its length (the attack path's recovery is
+    that length less the start-up frame, and is "-" when no timing was found)."""
     total = row.rec if row.rec.isdigit() else row.computed.get("rec", "-")
+    whole = single_animation_total(data, row.states) if data is not None else None
+    if whole is not None:
+        total = str(whole)
     row.st = row.act = row.hit = row.blk = "-"
     row.rec = total if total.isdigit() else "-"
     row.src = "C"
@@ -599,7 +614,7 @@ def build_followups(
         row.measure_input = meas.get("input") or ""
         row.setup = meas.get("setup") or "left"
         if fu.get("non_attack"):
-            force_non_attack(row)
+            force_non_attack(row, data)
         if fu.get("skip") or (row.src == "-" and not row.non_attack):
             row.setup = "skip"
             row.guard = "none"
@@ -698,7 +713,7 @@ def build_moves(
             if row._forced and row.src == "-" and not row.non_attack and row.guard == "none":  # type: ignore[attr-defined]
                 row.guard = "auto"  # an override made a move with no static timing measurable: its block is measured too
             if mo.get("non_attack") or ov.get("non_attack"):
-                force_non_attack(row)
+                force_non_attack(row, data)
             if mo.get("skip"):
                 # a move whose command is never checked (the same input starts another move): listed, never measured
                 row.unused = True
@@ -781,7 +796,7 @@ def refill(row: Row, data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_
             if prop and prop not in new.props:
                 new.props.append(prop)
     if r.get("non_attack_ov"):
-        force_non_attack(new)
+        force_non_attack(new, data)
     return new
 
 
