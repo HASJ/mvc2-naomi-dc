@@ -1,0 +1,202 @@
+# Move editor layout proposals
+
+Date: 2026-11-22. Status: proposals for the user to pick from. Nothing here is implemented.
+
+The user asked for a more functional and organized editor: Assists & Timers in a tab of their own, the states of one move
+grouped together, hover explanations on every control (task V10, implemented separately) and a theme that follows
+Windows light or dark.
+
+## The layout today (`tools/move_editor/app.py`, `_build_ui`)
+
+```
++-----------------------------------------------------------------------------------------------+
+| Character [v] Palette [v] Form [v] Category [v] Action / State [..........v] Move [v] Version |  row 1
+| Move Hit Data (atck_no) [.................v] +New  [x]Sync   Backups Git Rebuild Undo Redo .. |  row 2
+| Measure & Update Movelist  [x] Update .ml on Save                                             |  row 3
++------------------------------------------------+----------------------------------------------+
+| Zoom [] [x]4:3 [x]Face R [x]Arc [x]AI [x]Clone | Move Property Summary                        |
+| [ ]atk [ ]atk2 [ ]body0 .. layer toggles       +----------------------------------------------+
+| +--------------------------------------------+ | 1. Attack Identity                           |
+| |                                            | | 2. Damage, Chip & Attack Class               |
+| |               canvas                       | | 3. Gauge Generation                          |
+| |                                            | | 4. Guard, Strength, Stun & Timing            |
+| +--------------------------------------------+ | 5. Knockback, Launch & Knockdown             |
+| Hitbox Editor: Slot, Add/Remove/Clone, ID, ... | 6. Ground & Wall Bounce                      |
+| Animation Player: transport, speed, strip,     | 7. Cancel Options                            |
+|   ctr spr FrameBox flag1 se zoom ATK ATE NG    | 8. Hit Spark, Sound, AI & Other              |
+|   prm type spawn flag2 rival [flag1 ->]        | 9. Assists & Timers                          |
+| Move Timeline & Chained States, [C]/[M] grid   | 10. Movelist Page        (one long scroll)   |
++------------------------------------------------+----------------------------------------------+
+| status                                                                                        |
++-----------------------------------------------------------------------------------------------+
+```
+
+What gets in the way:
+
+1. Three toolbar rows mix finding a move (character, category, action, move, version, attack row) with file and build
+   commands (save, reload, undo, backups, git, rebuild, measure). The window's minimum width is set by these rows.
+2. Finding a move takes up to four dropdowns, and the Action / State dropdown is a flat list of raw groups
+   (`char_grp25` instead of Shinkuu Hadouken). One move's states, shots and hit rows are spread over the lists.
+3. The left column stacks the canvas, the hitbox editor, the animation player, two rows of frame fields and the move
+   timeline. The canvas gets whatever height is left, which is little on a 1080p screen.
+4. The right column is one scroll of ten sections. Editing a cancel and then a knockback means scrolling past the
+   gauge and guard sections. Sections 9 (Assists & Timers) and 10 (Movelist page, traits) are per character, not per
+   move, but they sit in the per-move scroll.
+5. The frame fields are a row of unexplained abbreviations in data order (`flag1`, `se`, `zoom`, `prm`, `type`,
+   `flag2`, `rival`) with no grouping by what they do.
+6. Colors are hard-coded for a light window (`#555555`, `#104e8b`, `#0a58ca`, `#a020c0`) next to a dark canvas.
+
+## Shared by all three proposals
+
+- **A menu bar for commands.** File: Save, Reload, Backups / Restore, Git Commit. Edit: Undo, Redo, Discard Action.
+  Build: Rebuild EXE, Test in Game, Measure & Update Movelist, Update .ml on Save. View: zoom, 4:3, facing, arc, AI
+  range, box layers, theme. The buttons used all the time stay on one toolbar row: Undo, Redo, Save, Test in Game.
+  Shortcuts: Ctrl+S, Ctrl+Z, Ctrl+Y, F5 (test in game).
+- **The status bar** shows the character, unsaved changes (`* 3 unsaved`), the mod version and the last message.
+- **Frame fields grouped by what they do**, labelled in words with the data name kept small beside it:
+  Timing (`ctr`), Look (`spr`, `zoom`), Boxes (`box` row), Attack phase (ATK / ATE / NG), Sound (`se`), Signals to the
+  move's code (`type`, spawn, `prm`, `flag1`, `flag2`, `rival`). Each group can be collapsed.
+- **Hit data split by topic** into the inspector tabs listed in each proposal. Every field keeps its tooltip.
+- **Theme** as described at the end.
+
+## Proposal A: tabbed inspector (the smallest change)
+
+The current two columns stay. The right column becomes tabs, and the toolbar becomes a menu plus one row.
+
+```
++-----------------------------------------------------------------------------------------------+
+| File Edit Build View                                                                          |
+| Character [v]  Category [v]  Action / State [...............v]  Move [v]  Hit row [....v] Undo Redo Save Test|
++------------------------------------------------+----------------------------------------------+
+| canvas toolbar: zoom, layers                   | Summary: 5HP  dmg 23  Mid  KD  st 6 act 4 ... |
+| +--------------------------------------------+ | [Hit][Guard & Stun][Knockback][Bounce]       |
+| |                                            | | [Gauge][Cancels][Other][Assists & Timers]    |
+| |               canvas                       | | [Movelist page]                              |
+| |                                            | | +------------------------------------------+ |
+| +--------------------------------------------+ | | the fields of one tab, no scrolling      | |
+| Hitbox: slot, id, x y half-w half-h            | | at 1080p                                 | |
+| Player + strip + grouped frame fields          | |                                          | |
+| Move timeline, [C]/[M]                         | +------------------------------------------+ |
++------------------------------------------------+----------------------------------------------+
+| Ryu  * 2 unsaved   v0.6.20.23.18   Saved char_00.c                                             |
++-----------------------------------------------------------------------------------------------+
+```
+
+- Fixes 1, 4 (no more long scroll) and 5. Leaves 2 (still dropdowns) and 3 (the canvas is still squeezed).
+- Assists & Timers and Movelist page are tabs next to the per-move ones, so per-character and per-move edits share
+  one strip.
+- Cost: low. The section frames move into `ttk.Notebook` pages almost as they are.
+
+## Proposal B: move browser, canvas, inspector
+
+Three panes. A move tree on the left replaces Category, Action / State, Move and Hit row. The timeline is docked
+across the bottom at full width.
+
+```
++-----------------------------------------------------------------------------------------------+
+| File Edit Build View      Character [Ryu        v]  Palette [1 v]   Undo Redo Save Test in Game |
++-------------------+---------------------------------------------+-----------------------------+
+| [search moves   ] | zoom [2] 4:3 face arc AI  layers: atk body  | [Hit][Guard][Knockback]     |
+| ▾ Normals         | +-----------------------------------------+ | [Bounce][Gauge][Cancels]    |
+|   5LP  5MP  5HP   | |                                         | | [Other]                     |
+| ▾ Command normals | |                                         | | +-------------------------+ |
+| ▾ Specials        | |               canvas                    | | | Damage   [23]           | |
+|   Hadouken        | |                                         | | | Guard    [Mid       v]  | |
+| ▾ Hypers          | |                                         | | | Strength [Heavy     v]  | |
+|   ▾ Shinkuu Hadou | +-----------------------------------------+ | | ...                     | |
+|       start  grp25| Hitbox: slot [atk 1 v] id [32]              | |                         | |
+|       fire   grp25|   x [ 40] y [-80] half-w [24] half-h [12]   | |                         | |
+|       shot   shl..| Throw box [ ]  Body3 type [..v]  Push [..v] | +-------------------------+ |
+|       hit row 0x41|                                             | Assists & Timers and the    |
+| ▾ Assists         |                                             | movelist page: see C, or    |
+| ▸ System / other  |                                             | two more tabs here          |
++-------------------+---------------------------------------------+-----------------------------+
+| |< < ▶ > >|  loop  speed [1x]   frame 7/14  tick 3/5    St 6  Act 4  Rec 18  [C] / [M] grid   |
+| [####|####|##|########|######]  strip, click a frame                                          |
+| Timing ctr[3]  Look spr[201] zoom[0]  Boxes row[15]  Attack ATK/ATE/NG  Sound se[0]  Signals ▸ |
+| Chained states:  start > fire > recover                                    Speed -25% -1F +1F |
++-----------------------------------------------------------------------------------------------+
+| Ryu  * 2 unsaved   v0.6.20.23.18   Saved char_00.c                                             |
++-----------------------------------------------------------------------------------------------+
+```
+
+- The tree is where task V10's grouping shows: each move opens into its states, the effect and shot groups it spawns
+  and its hit rows. Unlinked groups go under "System / other" by raw name. A search box filters by name, input or
+  group (`236`, `grp25`, `Shinkuu`).
+- The canvas gets the whole middle column above a compact hitbox row, and the timeline gets the full window width.
+- Fixes 1 to 5. Assists & Timers and the movelist page are either two more inspector tabs (as in A) or go to C.
+- Cost: medium. The Category / Action / Move / Hit row comboboxes give way to a `ttk.Treeview`; their handlers
+  (`_on_action_selected`, `_on_move_selected`, `_on_atck_selected`) are kept and driven by the tree's selection.
+
+## Proposal C: workspaces (B, with per-character pages of their own)
+
+The window has top-level tabs by scope. The Move workspace is proposal B. Everything that belongs to the character,
+not to one move, gets its own full-width page.
+
+```
++-----------------------------------------------------------------------------------------------+
+| File Edit Build View      Character [Ryu        v]  Palette [1 v]   Undo Redo Save Test in Game |
+| [ Move ] [ Assists & Timers ] [ Movelist page ] [ Gauge tables ]                              |
++-----------------------------------------------------------------------------------------------+
+
+Assists & Timers:
++-----------------------------------------------------------------------------------------------+
+| α Alpha: Hadouken         | β Beta: Shoryuken          | γ Gamma: Tatsumaki                  |
+|  move   [Hadouken    v]   |  move   [Shoryuken   v]    |  move   [Tatsumaki   v]             |
+|  offset [  0] [  0]       |  offset ...                |  ...                                |
+|  timings ...              |                            |                                     |
++---------------------------+----------------------------+-------------------------------------+
+| Timers (src/s_pl00.c, chrdef.c, sel_light.c)                                                  |
+|  name                 frames   default   read by                                              |
+|  ...                                                                                          |
++-----------------------------------------------------------------------------------------------+
+| Staged: Save writes src/ with a backup, then Rebuild EXE.                                     |
++-----------------------------------------------------------------------------------------------+
+
+Movelist page:
++-------------------------------+---------------------------------------------------------------+
+| Traits                        | Moves on the page          name / properties / input / setup  |
+| [ text ................. ]    |  5LP   Stand LP                                    [M]        |
+|                               |  ...   (a table of every row, edit in place, [C]/[M] shown)   |
++-------------------------------+---------------------------------------------------------------+
+```
+
+- The three assists sit side by side, so comparing them doesn't take scrolling, and the timers are a table.
+- The movelist page shows every row of the character's page at once instead of one move at a time, which is how it is
+  checked against the game. Editing a row there selects that move in the Move workspace too.
+- "Gauge tables" holds what is shared by many moves in today's section 3: the whiff gauge table for normals
+  (`atck_gauge_tbl`, L / M / H / Ex). Gauge on hit and a special move's whiff gauge (`pl_gauge_add`) stay in the Move
+  workspace's Gauge tab.
+- The Move workspace's inspector then only has per-move tabs: Hit, Guard & Stun, Knockback, Bounce, Gauge, Cancels,
+  Other.
+- Fixes 1 to 6 and keeps per-move and per-character edits apart.
+- Cost: the highest. B's work, plus the movelist table (a `ttk.Treeview` with in-place editing) and moving the assist
+  and timer builders (`_build_assist_slot`, `_build_timer_rows`) onto their own page.
+
+## Recommendation
+
+C. Most of its cost is B's, and B is what fixes the two biggest problems (finding a move and the squeezed canvas). The
+per-character pages are the user's Assists & Timers request done fully, not as one more tab among per-move ones. If
+the cost matters more, A gets the tabs and the theme in at once, and B or C can follow later without throwing A away
+(the inspector tabs are the same in all three).
+
+## Theme: follow Windows
+
+- **Reading the setting.** `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, value
+  `AppsUseLightTheme` (1 light, 0 dark, missing = light). Read at start, and again when the window gets focus, so a
+  change in Windows applies without a restart. View > Theme offers Follow Windows (the default), Light and Dark.
+- **Applying it.** `ttk.Style().theme_use("clam")` (the Windows `vista` theme ignores most colors), then one palette of
+  named roles set on every style: `bg`, `fg`, `field_bg`, `field_fg`, `border`, `select`, `muted` (today's
+  `#555555`), `info` (`#104e8b`, `#0a58ca`), `accent`, `warn` (`#a020c0`). Every hard-coded color in `app.py` becomes a
+  role. Plain Tk widgets (`tk.Text`, `tk.Label` swatches and the live [C]/[M] cells, `tk.Canvas`, `tk.Toplevel`
+  tooltips) get the roles through the option database (`root.option_add`) and a re-color pass on theme change.
+- **The canvas.** The background, grid and axis follow the theme. The box colors (attack red, body blue, ...) stay the
+  same in both themes, because they identify the box type, and are checked for contrast against both backgrounds.
+- **The title bar.** Dark mode sets `DWMWA_USE_IMMERSIVE_DARK_MODE` (attribute 20) through `ctypes` on the window's
+  frame handle (`wm frame`), so the title bar matches. Windows 10 before 20H1 ignores it.
+- **What can't follow.** The Windows menu bar is drawn by the system and stays light (if that looks wrong in dark
+  mode, the menu can be a row of `ttk.Menubutton`s instead). The native file and message dialogs follow Windows on
+  their own. A combobox's drop-down list needs `option_add("*TCombobox*Listbox.background", ...)` set before it is
+  first opened.
+- **Tests.** The existing tests build the editor withdrawn. A test switches the theme both ways and checks that no
+  widget keeps a hard-coded color (no `#555555` and so on left in `app.py`).
