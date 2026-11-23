@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-1040 move(s) where the in-game measurement differs from the computed frame data.
+1027 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand LP `norm_5lp`
 
@@ -89,18 +89,6 @@ Input `2LK`, status OK.
 | rec | 8 | 8 |  |
 | hit | +2 | +4 | +2 |
 | blk | +1 | +3 | +2 |
-
-## Ryu (00): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 10 | 10 |  |
-| rec | - | 0 |  |
-| hit | - | +7 |  |
-| blk | - | +6 |  |
 
 ## Ryu (00): Collarbone Breaker `cmd_6_hp`
 
@@ -1040,30 +1028,6 @@ Input `j.2HK`, status OK.
 | hit | - | -2 |  |
 | blk | - | -7 |  |
 
-## Anakaris (04): Jump Forward Kick `cmd_j_6lk`
-
-Input `j.6LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 12 | 12 |  |
-| rec | - | 16 |  |
-| hit | - | +2 |  |
-| blk | - | -3 |  |
-
-## Anakaris (04): Jump Forward Kick `cmd_j_6hk`
-
-Input `j.6HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 12 | 12 |  |
-| rec | - | 16 |  |
-| hit | - | +2 |  |
-| blk | - | -3 |  |
-
 ## Anakaris (04): Coffin Dance (L) `sp_coffin:L`
 
 Input `22+any`, status OK.
@@ -1599,34 +1563,6 @@ Harness note: non_attack
 - code timer: `kabe_stick:1977 timer0 {'LP': 300, 'HP': 300}`
 - code timer: `kabe_stick:1978 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `stick_dash_stick:2405 timer0 {'LP': 240, 'HP': 240}`
-
-## Strider Hiryu (05): Wall Kick (LK) `sp_kabe>wall_kick_lk`
-
-Input `[Wall] LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 17 | 17 |  |
-| act | 4 | 4 |  |
-| rec | - | 20 |  |
-| hit | Launch | Launch |  |
-| blk | - | - |  |
-
-Harness note: whiffed,unblocked
-
-## Strider Hiryu (05): Wall Kick (HK) `sp_kabe>wall_kick_hk`
-
-Input `[Wall] HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 17 | 17 |  |
-| act | 4 | 4 |  |
-| rec | - | 20 |  |
-| hit | Launch | Launch |  |
-| blk | - | - |  |
-
-Harness note: whiffed,unblocked
 
 ## Strider Hiryu (05): Wall Slide Kick `sp_kabe>wall_slide_kick`
 
@@ -2497,18 +2433,6 @@ Input `5HK`, status OK.
 | rec | 16 | 16 |  |
 | hit | +0 | +2 | +2 |
 | blk | -7 | -5 | +2 |
-
-## Psylocke (08): Jump HK `norm_jhk`
-
-Input `j.HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 8 | 8 |  |
-| rec | - | 8 |  |
-| hit | - | +13 |  |
-| blk | - | +8 |  |
 
 ## Psylocke (08): Back Heavy Kick (flip) `cmd_4_hk`
 
@@ -5927,21 +5851,6 @@ Input `63214+P`, status OK.
 - code timer: `pls14_01_move14_init:977 timer0 {'LP': 120, 'HP': 120}`
 - code timer: `hisago_init:1730 timer0 {'LP': 60, 'HP': 60}`
 
-## SonSon (14): Wall Walk `sp_wall:*`
-
-Input `214+K`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 130 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `wall_run:2756 timer0 {'*': 20}`
-
 ## SonSon (14): Tenchi Tsuukan `sp_tenchi:*`
 
 Input `236+PP`, status OK.
@@ -7392,18 +7301,6 @@ Input `1+HK`, status OK.
 | hit | Launch | Launch |  |
 | blk | - | -1 |  |
 
-## Chun-Li (1b): Head Stomp `cmd_j_2hk`
-
-Input `j.2HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 1 | 1 |  |
-| act | 16 | 16 |  |
-| rec | - | 0 |  |
-| hit | - | +14 |  |
-| blk | - | +9 |  |
-
 ## Chun-Li (1b): Kikou Ken `sp_kikou:*`
 
 Input `41236+P`, status OK.
@@ -8047,30 +7944,6 @@ Input `5MK`, status OK.
 | blk | -10 | +0 | +10 |
 
 Harness note: st_from_hit,keep_act,chain
-
-## Akuma (1e): Jump LP `norm_jlp`
-
-Input `j.LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 10 | 10 |  |
-| rec | - | 0 |  |
-| hit | - | +10 |  |
-| blk | - | +9 |  |
-
-## Akuma (1e): Jump LK `norm_jlk`
-
-Input `j.LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 10 | 10 |  |
-| rec | - | 0 |  |
-| hit | - | +8 |  |
-| blk | - | +7 |  |
 
 ## Akuma (1e): Zugai Hasatsu `cmd_6_hp`
 
@@ -10143,24 +10016,6 @@ Input `214+HK`, status OK.
 
 Harness note: st_from_hit
 
-## Cammy (24): Cannon Revenge (LP) `sp_revenge:LP`
-
-Input `63214+LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 66 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
-- code timer: `revenge_start:1659 timer0 {'LP': 1, 'HP': 1}`
-- code timer: `revenge_start:1660 timer1 {'LP': 8, 'HP': 8}`
-- code timer: `revenge_counter:1670 timer0 {'LP': 1, 'HP': 1}`
-- code timer: `revenge_counter:1673 timer1 {'LP': 8, 'HP': 8}`
-
 ## Cammy (24): Cannon Revenge (HP) `sp_revenge:HP`
 
 Input `63214+HP`, status OK.
@@ -10190,18 +10045,6 @@ Input `air 214+LK`, status OK.
 | rec | - | 10 |  |
 | hit | Launch | Launch |  |
 | blk | - | -2 |  |
-
-## Cammy (24): Cannon Strike (HK) `sp_strike:HK`
-
-Input `air 214+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 21 | 21 |  |
-| act | 9 | 9 |  |
-| rec | - | 10 |  |
-| hit | Launch | Launch |  |
-| blk | - | +0 |  |
 
 ## Cammy (24): Cannon Drill (LK) `sp_drill:LK`
 
@@ -12429,20 +12272,6 @@ Input `[4]6+HK`, status OK.
 | blk | - | - |  |
 
 Harness note: st_from_hit,whiffed,unblocked
-
-## Shuma-Gorath (2d): Devitalization `sp_devital:*`
-
-Input `63214+K`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | - |  |
-| act | - | - |  |
-| rec | - | 33 |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: non_attack
 
 ## Shuma-Gorath (2d): Chaos Dimension `sp_chaos:*`
 
