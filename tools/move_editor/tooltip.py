@@ -6,6 +6,14 @@ import tkinter as tk
 from typing import Dict, Optional
 
 
+TIP_COLORS: Dict[str, str] = {"bg": "#ffffe6", "fg": "#1a1a1a"}  # the tip_bg / tip_fg roles of theme.py
+
+
+def set_tip_colors(bg: str, fg: str) -> None:
+    """The theme sets these; a tip shown after the change uses them."""
+    TIP_COLORS["bg"], TIP_COLORS["fg"] = bg, fg
+
+
 class ToolTip:
     """Shows a delayed, readable tooltip popup when hovering over a widget."""
 
@@ -58,8 +66,8 @@ class ToolTip:
             text=self.text,
             justify="left",
             wraplength=self.wrap_px,
-            background="#ffffe6",
-            foreground="#1a1a1a",
+            background=TIP_COLORS["bg"],
+            foreground=TIP_COLORS["fg"],
             relief="solid",
             borderwidth=1,
             padx=6,
@@ -283,6 +291,14 @@ FIELD_TOOLTIPS.update({
     "ov_title": "Which move of the movelist page the override fields below belong to.",
     "ov_note": "A note on the selected move's override: what the automatic value would be, or why a field is disabled.",
     "status": "The editor's last message: what was loaded, staged or saved.",
+    "sb_char": "The character that is loaded (its ID and name).",
+    "sb_dirty": "How many kinds of edit are waiting for Save: animation and hit data, source edits (assists, timers), bounce rules, cancel rules, whiff meter, movelist page. 'No unsaved changes' when none is.",
+    "sb_version": "The mod's version (the VERSION file at the root of the repository).",
+    "tree_search": "Narrows the move tree. It matches names, inputs (236P), raw names, group and animation numbers (grp04, 4:12) and hit row numbers (12 or 0x0c). Esc clears it.",
+    "move_tree": "Every move and animation of this character, grouped in folders. A move lists the animations it plays and the hit rows it uses; click one to show it in the viewer. An item marked with a double arrow is listed by another entry too (a shared animation or hit row). The raw column is the name in the source.",
+    "tree_status": "How many tree entries and items match the search.",
+    "character_note": "The Character workspace is not built yet: it will hold the per-character values that are not part of a move (for example air dash speed).",
+    "gauge_note": "The whiff meter of normals (atck_gauge_tbl in src/pl_act.c) is one table shared by every character: the same four numbers for all of them.",
     "whiff_L": "Meter the whiff of a Light normal gives: atck_gauge_tbl[0].\nRead by: src/pl_act.c:pl_atck_gauge_add (atck_gauge_tbl[nml_level]).",
     "whiff_M": "Meter the whiff of a Medium normal gives: atck_gauge_tbl[1].\nRead by: src/pl_act.c:pl_atck_gauge_add (atck_gauge_tbl[nml_level]).",
     "whiff_H": "Meter the whiff of a Heavy normal gives: atck_gauge_tbl[2].\nRead by: src/pl_act.c:pl_atck_gauge_add (atck_gauge_tbl[nml_level]).",
@@ -380,8 +396,8 @@ _with_read_by()
 # input after a label (see apply_tooltips).
 TEXT_TIPS: Dict[str, str] = {
     "Character:": "char", "Palette:": "palette", "Form:": "form", "Category:": "category",
-    "Action / State:": "action", "Move:": "move", "Version:": "version", "Move Hit Data (atck_no):": "atck",
-    "+ New Attack": "btn_new_attack", "Save (C + BIN + Backup)": "btn_save", "Reload": "btn_reload",
+    "Action / State:": "action", "Move:": "move", "Version:": "version", "Move Hit Data (atck_no):": "atck", "Find:": "tree_search",
+    "+ New Attack": "btn_new_attack", "Save (C + BIN + Backup)": "btn_save", "Save": "btn_save", "Reload": "btn_reload",
     "Rebuild EXE": "btn_rebuild", "Git Commit...": "btn_git", "Backups / Restore...": "btn_backups",
     "Zoom:": "zoom", "Center View": "btn_center",
     "Slot:": "hb_slot", "Add Box": "hb_add", "Remove Box": "hb_remove", "Clone FrameBox": "hb_clone",
