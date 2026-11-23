@@ -111,6 +111,10 @@ typedef struct TM_TRACK {
     int      cur_contact;        /* a hitstop frame at or after that box */
     int      chain_box;          /* cur_box of the last animation after the first one that had a box */
     int      chain_anim_contact; /* ...and its contact */
+    /* The range proof (range:near / range:far): the animation P1 played on its first attacking frame and how far P2 was then. */
+    unsigned short anim_first;
+    float    gap_first;          /* |P1.x - P2.x| on that frame, stage units */
+    float    dy_first;           /* P1.y - P2.y on that frame */
 } TM_TRACK;
 static TM_TRACK g_tr;
 static int      g_in_input; /* tm_run_input is still feeding tokens: a short busy run between two of them is not the move */
@@ -153,6 +157,9 @@ static void tm_observe(void) {
     if (p1->is_attacking) {
         if (!g_tr.p1_attacked) {
             g_tr.atck_first = p1->atck_no;
+            g_tr.anim_first = p1->anim_no;
+            g_tr.gap_first = p1->x > p2->x ? p1->x - p2->x : p2->x - p1->x;
+            g_tr.dy_first = p1->y - p2->y;
         }
         g_tr.p1_attacked = 1;
         g_tr.atk_frames++;
@@ -502,6 +509,60 @@ static int tm_setup_int(const char* setup, const char* key, int dflt) {
     return atoi(p + strlen(key));
 }
 
+/* range:near / range:far (Dhalsim's close and far normals). The game picks the variant when the attack is set: pl_far_ck and
+   pl_far_xy_ck (src/pl_sub.c) answer "far" once P2 is more than near_range[] away sideways (src/s_pl25.c: DOT_X(112) = 186.67
+   stage units, every normal), and for j.LP / j.HP also when P1 is more than DOT_Y(80) / DOT_Y(96) above P2. So "far" is a gap
+   beyond 186.67 and "near" a gap inside it with P1 not too high. The harness places the fighters by gap only and PROVES the
+   variant from the animation P1 played (anim_no, group << 8 | number): see tm_range_expect. */
+#define TM_RANGE_NONE 0
+#define TM_RANGE_NEAR 1
+#define TM_RANGE_FAR  2
+#define TM_RANGE_FAR_GAP   188.5f /* a contact pass: just beyond the 186.67 limit (the walk goes 1.6 units a frame and stops at the first gap >= this; 188.5 ends at 190.1). A chained far normal is pressed a few frames after the light one, and the gap shrinks by then: at 186.9 it came out near */
+#define TM_RANGE_NEAR_GAP  176.0f /* a whiff pass: just inside the limit, as far from P2 as the near variant can stand */
+
+static int tm_range_tag(const char* setup) {
+    const char* p = strstr(setup, "range:");
+    if (p == NULL || (p != setup && p[-1] != ',')) {
+        return TM_RANGE_NONE;
+    }
+    if (strncmp(p + 6, "near", 4) == 0) {
+        return TM_RANGE_NEAR;
+    }
+    if (strncmp(p + 6, "far", 3) == 0) {
+        return TM_RANGE_FAR;
+    }
+    return TM_RANGE_NONE;
+}
+
+/* The animation (anim_no) a job's range tag must produce, as tools/move_editor/frame_data.range_normal_variants lists it: the
+   normal's group 7..12 (5P 7, 5K 8, 2P 9, 2K 10, j.P 11, j.K 12) and level 0..2 (L, M, H) give near = level and far = level + 3
+   (stand / crouch) or + 6 (jump). -1 = no tag or an input that is not a plain normal. */
+static int tm_range_expect(const TM_JOB* job) {
+    const char* in = job->input;
+    int tag = tm_range_tag(job->setup);
+    int group, level, pk;
+
+    if (tag == TM_RANGE_NONE) {
+        return -1;
+    }
+    if (strncmp(in, "j.", 2) == 0) {
+        group = 11;
+        in += 2;
+    } else if (in[0] == '5' || in[0] == '2') {
+        group = in[0] == '5' ? 7 : 9;
+        in += 1;
+    } else {
+        return -1;
+    }
+    level = in[0] == 'L' ? 0 : in[0] == 'M' ? 1 : in[0] == 'H' ? 2 : -1;
+    pk = in[1] == 'P' ? 0 : in[1] == 'K' ? 1 : -1;
+    if (level < 0 || pk < 0 || in[2] != 0) {
+        return -1;
+    }
+    group += pk; /* 7 -> 8, 9 -> 10, 11 -> 12 */
+    return (group << 8) | (tag == TM_RANGE_NEAR ? level : level + (group >= 11 ? 6 : 3));
+}
+
 /* pre:<input>|<wait> runs an input and settles P1 before the measured input: <wait> is a number of neutral frames or
    wait_act (until P1 is actionable again, at most 90 frames). ';' stands for ',' inside <input>. A stance move uses it
    to get P1 into the stance (Strider's Kabe Hari Tsuki) before its follow-ups are measured. */
@@ -588,9 +649,30 @@ static void tm_enter_form(const char* setup) {
     }
 }
 
+/* Walks P1 backwards until the gap to P2 reaches `goal` stage units, then lets the walk end. */
+static void tm_range_walk_back(float goal) {
+    int f;
+    for (f = 0; f < 90 && g_have_snap; f++) {
+        float gap = g_snap.fighters[g_p1_wn].x - g_snap.fighters[g_p2_wn].x;
+        if (gap < 0.0f) {
+            gap = -gap;
+        }
+        if (gap >= goal) {
+            break;
+        }
+        tm_tick(tm_dir_bits(4));
+    }
+    for (f = 0; f < 6; f++) {
+        tm_tick(0u);
+    }
+}
+
 static int tm_reset_and_setup(const TM_JOB* job, int far) {
     const char* setup = job->setup;
-    int place = (far || tm_setup_has(setup, "mid")) ? MVC2_TRAINING_PLACE_CENTER :
+    int range = tm_range_tag(setup);
+    /* the whiff pass (far) puts P2 out of reach at the center, which is a far gap: a near job keeps the wall placement and backs
+       off to the edge of the near range instead */
+    int place = ((far && range != TM_RANGE_NEAR) || tm_setup_has(setup, "mid")) ? MVC2_TRAINING_PLACE_CENTER :
                 tm_setup_has(setup, "left") ? MVC2_TRAINING_PLACE_LEFT : MVC2_TRAINING_PLACE_RIGHT;
     int f, n;
 
@@ -616,6 +698,11 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
             tm_tick(0u);
             tm_tick(0u);
         }
+    }
+    if (range == TM_RANGE_FAR && !far) {
+        tm_range_walk_back(TM_RANGE_FAR_GAP);
+    } else if (range == TM_RANGE_NEAR && far) {
+        tm_range_walk_back(TM_RANGE_NEAR_GAP);
     }
     n = tm_setup_int(setup, "charge_back:", 0);
     if (n > 0) {
@@ -654,6 +741,10 @@ typedef struct TM_PASS {
     int first_box_idx, move_frames, move_first_box, move_last_box, box_frames;
     int busy_started, busy_done, busy_frames;
     int chain_st; /* the chained move's own startup, from its animation's first attack box; 0 = not proven (see tm_chain_startup) */
+    /* the range proof: the animation the job's tag expects (-1 = no tag) against the one P1 played; for a chain job (MP / MK) the
+       chained animation, which is the last one. anim_seen = -1: nothing to compare (P1 never attacked, or the chain never came out) */
+    int range_exp, anim_seen, range_bad, anim_first;
+    float gap_first, dy_first;
 } TM_PASS;
 
 /* The chained move's startup is the clock of its animation's first attack box (a box on a contact-hitstop frame counts), and
@@ -778,13 +869,38 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     out->busy_done = g_tr.busy_done;
     out->busy_frames = g_tr.busy_frames;
     out->chain_st = tm_chain_startup(&g_tr);
+    out->range_exp = tm_range_expect(job);
+    out->anim_seen = -1;
+    out->gap_first = g_tr.gap_first;
+    out->anim_first = g_tr.anim_first;
+    out->dy_first = g_tr.dy_first;
+    if (out->range_exp >= 0 && g_tr.p1_attacked) {
+        int chain_job = strstr(job->input, "MP") != NULL || strstr(job->input, "MK") != NULL;
+        if (!chain_job) {
+            out->anim_seen = g_tr.anim_first;
+        } else if (g_tr.anim_seg > 0) {
+            /* a chain came out only if the last animation is a medium normal of the expected group: a press after landing is
+               a standing normal, and a second light press is no chain (neither says anything about the chained variant) */
+            int last = g_tr.anim_prev;
+            int lvl = last & 0xff;
+            if ((last >> 8) == (out->range_exp >> 8) && (lvl == 1 || lvl == (out->range_exp & 0xff))) {
+                out->anim_seen = last;
+            }
+        }
+        out->range_bad = out->anim_seen >= 0 && out->anim_seen != out->range_exp;
+    }
+    if (g_trace && out->range_exp >= 0) {
+        fprintf(stderr, "RANGE %s exp=%04x seen=%04x first=%04x gap=%.1f dy=%.1f bad=%d\n", job->move_id, (unsigned)out->range_exp,
+                (unsigned)(out->anim_seen < 0 ? 0 : out->anim_seen), (unsigned)g_tr.anim_first, out->gap_first, out->dy_first,
+                out->range_bad);
+    }
     out->has_adv = g_fm.has_advantage[0];
     out->adv = g_fm.last_advantage[0];
 }
 
 /* A jump-in must reach P2: for an air job the hit and block passes try forward jumps, attacking late in the jump (the
    normal lands on P2) and early, until one connects. The whiff pass keeps the job's own (neutral) jump. */
-static void tm_air_job(const TM_JOB* in, int delay, TM_JOB* out) {
+static void tm_air_job(const TM_JOB* in, int delay, int fwd, TM_JOB* out) {
     char tmp[TM_FIELD];
     char* tok;
     char* save = NULL;
@@ -808,12 +924,20 @@ static void tm_air_job(const TM_JOB* in, int delay, TM_JOB* out) {
         snprintf(out->setup + n, sizeof out->setup - n, "%s%.100s", n ? "," : "", tok);
     }
     n = strlen(out->setup);
-    snprintf(out->setup + n, sizeof out->setup - n, "%sair_fwd:%d", n ? "," : "", delay);
+    snprintf(out->setup + n, sizeof out->setup - n, "%s%s:%d", n ? "," : "", fwd ? "air_fwd" : "air", delay);
 }
 
 static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
     static const int delays[] = { 30, 4, 36, 24 };
+    /* a range-tagged job also tries straight-up jumps, which keep the gap the tag set: a forward jump crosses P2 and the normal
+       is then played from far above it (the vertical test of Dhalsim's far j.LP / j.HP), and one that attacks at once is still
+       on the ground; delays in game frames after the jump press, the attack comes at the height the delay gives (the last four
+       are on the way down, where a near normal can reach P2 from below the vertical limit) */
+    static const int up_delays[] = { 12, 8, 16, 40, 44, 48, 52 };
+    int tagged = tm_range_tag(job->setup) != TM_RANGE_NONE;
     size_t i;
+    TM_PASS ok;
+    int have_ok = 0;
 
     if (!tm_setup_has(job->setup, "air:") && !tm_setup_has(job->setup, "air_fwd:")) {
         tm_run_pass(job, guard, 0, out);
@@ -824,19 +948,27 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
             g_lead_ticks = 1;
             tm_run_pass(job, guard, 0, &again);
             g_lead_ticks = 0;
-            if (again.p2_block) {
+            if (again.p2_block && !again.range_bad) {
                 *out = again;
             }
         }
         return;
     }
-    for (i = 0; i < sizeof delays / sizeof delays[0]; i++) {
+    for (i = 0; i < sizeof delays / sizeof delays[0] + (tagged ? sizeof up_delays / sizeof up_delays[0] : 0); i++) {
         TM_JOB aj;
-        tm_air_job(job, delays[i], &aj);
+        int fwd = i < sizeof delays / sizeof delays[0];
+        tm_air_job(job, fwd ? delays[i] : up_delays[i - sizeof delays / sizeof delays[0]], fwd, &aj);
         tm_run_pass(&aj, guard, 0, out);
-        if (guard == TDUMMY_GUARD_OFF ? out->p2_stun : out->p2_block) {
+        if (!out->range_bad) {
+            ok = *out; /* a pass that played the variant the range tag asked for */
+            have_ok = 1;
+        }
+        if ((guard == TDUMMY_GUARD_OFF ? out->p2_stun : out->p2_block) && !out->range_bad) {
             return;
         }
+    }
+    if (out->range_bad && have_ok) {
+        *out = ok; /* the jump arc left the range for the last tries: keep the last pass that was in range (no contact) */
     }
 }
 
@@ -847,7 +979,7 @@ static int tm_run_chain_contact_pass(const TM_JOB* job, int guard, TM_PASS* out)
     int lead;
 
     tm_run_contact_pass(job, guard, out);
-    if (out->chain_contact) {
+    if (out->chain_contact && !out->range_bad) {
         return 1;
     }
     g_chain_tight = 1;
@@ -855,7 +987,7 @@ static int tm_run_chain_contact_pass(const TM_JOB* job, int guard, TM_PASS* out)
         TM_PASS again;
         g_lead_ticks = lead;
         tm_run_pass(job, guard, 0, &again);
-        if (again.chain_contact) {
+        if (again.chain_contact && !again.range_bad) {
             *out = again;
             break;
         }
@@ -883,11 +1015,51 @@ static const char* tm_reaction(const TM_PASS* p) {
     return NULL;
 }
 
+/* A range-tagged job is a result only if every pass that attacked played the animation its tag expects (tm_range_expect): a pass
+   in the wrong variant (the other one, or a different gap than the tag asked for) fails the whole job. Returns 1 and sets the
+   failed status when one did. */
+static int tm_range_fail(const TM_JOB* job, const TM_PASS* const* passes, int n, TM_RESULT* res) {
+    int i;
+    (void)job;
+    for (i = 0; i < n; i++) {
+        const TM_PASS* p = passes[i];
+        if (i == 0 && p->p1_attacked && p->anim_seen < 0 && p->range_exp >= 0) {
+            /* the pass that gives the numbers never played a move the tag can be checked on (a chain job whose chained normal did not
+               come out: an air chain, or a press after landing): its numbers are some other move's, not a result */
+            res->status = "RANGE_UNPROVEN";
+            snprintf(res->note, sizeof res->note, "no_chained_anim,first=%04x,want=%04x,gap=%.0f", (unsigned)p->anim_first, (unsigned)p->range_exp,
+                     p->gap_first);
+            return 1;
+        }
+        if (p->range_bad) {
+            res->status = "RANGE_MISMATCH";
+            snprintf(res->note, sizeof res->note, "anim=%04x,want=%04x,gap=%.0f,dy=%.0f", (unsigned)p->anim_seen, (unsigned)p->range_exp,
+                     p->gap_first, p->dy_first);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the proof of a range-tagged result: the animation every pass played (they all equal the expected one) */
+static void tm_range_note(TM_RESULT* res, const TM_PASS* const* passes, int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        if (passes[i]->anim_seen >= 0) {
+            size_t len = strlen(res->note);
+            snprintf(res->note + len, sizeof res->note - len, "%sanim=%04x", len ? "," : "", (unsigned)passes[i]->anim_seen);
+            return;
+        }
+    }
+}
+
 static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     TM_PASS whiff, hit, blk;
     const TM_PASS* src;
     const char* tag;
     int do_block, chain, use_whiff, any_started, chain_whiffed = 0;
+    const TM_PASS* checked[3]; /* the passes whose range proof stands for this job (tm_range_fail) */
+    int nchecked = 0;
 
     memset(res, 0, sizeof *res);
     strcpy(res->hit, "-");
@@ -924,6 +1096,13 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     } else {
         tm_run_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
     }
+    if (!chain) {
+        checked[nchecked++] = &whiff;
+    }
+    checked[nchecked++] = &hit;
+    if (tm_range_fail(job, checked, nchecked, res)) {
+        return;
+    }
     any_started = whiff.started || hit.started;
     if (!any_started && (whiff.first_box_idx > 0 || hit.first_box_idx > 0)) {
         /* the move connects on its first attack frame, so hitstop hides it from the frame meter (Strider's Gram dashes
@@ -932,6 +1111,7 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         res->status = "OK";
         res->st = sp->first_box_idx;
         snprintf(res->note, sizeof res->note, "st_only,keep_act,keep_rec");
+        tm_range_note(res, checked, nchecked);
         if (hit.p2_stun && tm_reaction(&hit) != NULL) {
             snprintf(res->hit, sizeof res->hit, "%s", tm_reaction(&hit));
         }
@@ -1033,6 +1213,18 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     if (chain_whiffed) {
         size_t n = strlen(res->note);
         snprintf(res->note + n, sizeof res->note - n, "%schain_whiffed", n ? "," : "");
+    }
+    if (tm_range_expect(job) >= 0) {
+        if (do_block) {
+            checked[nchecked++] = &blk;
+        }
+        if (tm_range_fail(job, checked, nchecked, res)) {
+            res->st = res->act = res->hits = res->rec = 0;
+            strcpy(res->hit, "-");
+            strcpy(res->blk, "-");
+            return;
+        }
+        tm_range_note(res, checked, nchecked);
     }
 }
 
