@@ -1,6 +1,7 @@
 # Move editor layout proposals
 
-Date: 2026-11-22. Status: proposals for the user to pick from. Nothing here is implemented.
+Date: 2026-11-22. Status: the user chose proposal C on 2026-11-23, with every animation group in the browser (see
+"The browser covers every animation"). Not implemented yet.
 
 The user asked for a more functional and organized editor: Assists & Timers in a tab of their own, the states of one move
 grouped together, hover explanations on every control (task V10, implemented separately) and a theme that follows
@@ -172,6 +173,37 @@ Movelist page:
 - Fixes 1 to 6 and keeps per-move and per-character edits apart.
 - Cost: the highest. B's work, plus the movelist table (a `ttk.Treeview` with in-place editing) and moving the assist
   and timer builders (`_build_assist_slot`, `_build_timer_rows`) onto their own page.
+
+### The browser covers every animation (the user's addition, 2026-11-23)
+
+The tree is not only attacks. It lists every animation of the character, walking, blocking, jumping and every other
+group included, so it replaces the Category filter completely and nothing can only be reached through a dropdown.
+Top-level folders, in this order:
+
+```
+▾ Movement         stand and walk (0), crouch (3), turn (4), jump, super jump and landing (1), dash (2), flight (26)
+▾ Blocking         stand and crouch block (5), air block (6)
+▾ Normals          standing, crouching and jumping punches and kicks (7-12), each by its input (5LP, 2MK, j.HP)
+▾ Command normals  by input (6HP, j.2HK), from the move catalog
+▾ Throws           attacker (15); being thrown (16) goes under Getting hit
+▾ Specials         by move name, each opening into its states, shots and hit rows
+▾ Hypers           by move name, the same (Shinkuu Hadouken: its states, char_grp25, the shot, the hit rows)
+▾ Assists & tag    tag in / out and assist entry (24), and the assist moves by slot
+▾ Getting hit      hit reactions and knockdown (13), dizzy (14), being thrown (16), wakeup and tech (17)
+▾ Presentation     intro (18), win poses (19), taunt and the other group 20 entries
+▾ Effects          projectile and effect animations (23, 27, 28) not claimed by a move above
+▾ Unlinked         every animation and hit row no rule above claims, by raw name (char_grp25 anim 3, hit row 0x52)
+```
+
+- Each animation is named in words where the data or the code says what it is (Walk forward, Walk back, Crouch block,
+  Super jump start, Landing), with the raw name small beside it (`grp 0 anim 2`). Where nothing says what it is, the
+  raw name stays alone; no guessed names.
+- An animation used by more than one move appears under each of them, marked as shared, so an edit warns that the
+  other moves change too.
+- Folder order and names are fixed; empty folders are hidden for characters that have none (no flight, no group 28).
+- The search box matches names, inputs, raw group and anim numbers and hit row numbers.
+- Every animation in the character data appears somewhere in the tree. A test checks that, for every character, the
+  tree's animations and hit rows equal those in `PLXX_DAT.BIN`.
 
 ## Recommendation
 
