@@ -454,7 +454,7 @@ class _Builder:
         self.chains = chains or {}  # a command normal's first state -> the states its move routine chains after it (rule 4)
         self.throws = list(throws)
         self.throw_kinds = throw_kinds or {}  # a movelist throw row's input -> "command" | "crouch" | "air"
-        self.grab_owned: Set[int] = set()  # throw numbers a catalog move took (special / hyper grabs)
+        self.grab_owned: Set[str] = set()  # setter functions a catalog move took (special / hyper grabs)
         self.throw_rank: Dict[str, int] = {}  # a throw entry's key -> its place in the folder
         self.cd = cd
         self.cat = cat
@@ -521,7 +521,7 @@ class _Builder:
                 self.add(e, self.hit_item(em.atck_no, "movelist"))
         for sp in self.throws:  # a special or hyper that grabs: its throw's states belong to it (rule 3)
             if sp.setters and set(sp.setters) & set(m.funcs_seen):
-                self.grab_owned.add(sp.catch_no)
+                self.grab_owned.update(set(sp.setters) & set(m.funcs_seen))
                 for ref in sp.states:
                     self.add(e, self.anim_item(ref, "throw"))
                 for row in sp.atck_nos:
@@ -623,8 +623,9 @@ class _Builder:
             folder.entries.append(e)
             folder.entries.extend(followups.pop(m.key, []))
         for sp in self.throws:  # a grab no catalog move owns (the dash throw): an entry of its own in Throws
-            if sp.setters and sp.catch_no not in self.grab_owned and (sp.states or sp.atck_nos):
-                e = Entry(f"throw:{sp.catch_no}:setter", self.setter_throw_name(sp.setters[0]), "move", "")
+            loose = [f for f in sp.setters if f not in self.grab_owned]
+            if loose and (sp.states or sp.atck_nos):
+                e = Entry(f"throw:{sp.catch_no}:setter", self.setter_throw_name(loose[0]), "move", "")
                 for ref in sp.states:
                     self.add(e, self.anim_item(ref, "throw"))
                 for row in sp.atck_nos:

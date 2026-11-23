@@ -445,6 +445,27 @@ class ThrowsFolderTests(unittest.TestCase):
                 self.assertNotIn("Throw from", e.name, (cid, e.name))
                 self.assertNotRegex(e.name, r"[a-z]+_[a-z]+", (cid, e.name))
 
+    def test_a_state_a_throw_routine_sets_after_a_branch_is_not_lost(self) -> None:
+        # 22: nml_p_catch sets (15, 1) inside `if( throw_ok )` after `throw_ok = 0` and an undecidable branch
+        self.assertNotIn((15, 1), self.leftovers(0x22))
+        self.assertTrue(any((15, 1) in k for k in self.throw_entries(0x22)))
+
+    def test_a_grab_whose_special_sets_catch_no_in_a_chained_assignment_keeps_its_state(self) -> None:
+        # 17: psycharge_hit does `pl_w->catch_no = pl_w->target_w->catch_no = 0xc2`, and psycharge_set plays (15, 1)
+        self.assertNotIn((15, 1), self.leftovers(0x17))
+        owner = [e.name for f in tree_for(0x17).folders for e in f.entries if f.name != "Throws" and any(i.ref == (15, 1) for i in e.anims)]
+        self.assertEqual(owner, ["Psy-Charge"], "the special that grabs owns the state")
+
+    def test_a_value_chosen_by_an_undecidable_branch_gives_every_hit_row_it_may_hold(self) -> None:
+        # 2d: k_catch_move does `atck = 37; if( not in the air ){ atck = 33; }  em->atck_no = atck`
+        kick = next(e for k, e in self.throw_entries(0x2D).items() if (15, 2) in k)
+        self.assertTrue({(33, 0), (37, 0)} <= {i.ref for i in kick.items if i.kind == "hit"}, [i.ref for i in kick.items])
+
+    def test_a_grab_shared_by_a_hyper_and_a_loose_setter_keeps_its_own_entry(self) -> None:
+        # 0a: Power Drain's drain_hold and Goodnight Sugah's routine both set catch_no 3; only the hyper is a catalog move
+        names = [e.name for e in tree_for(0x0A).folder("Throws").entries]
+        self.assertIn("Power Drain Throw", names)
+
     def test_strider_throws_hold_all_their_states(self) -> None:
         got = self.throw_entries(0x05)
         self.assertIn(frozenset([(15, 0), (15, 1), (15, 2)]), got, "the ground kick throw")

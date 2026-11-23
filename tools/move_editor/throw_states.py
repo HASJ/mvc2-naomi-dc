@@ -234,6 +234,7 @@ class _Run:
         self.catch_nos: List[int] = []  # every throw number assigned on the way (masked)
         self.partial = False
         self.why: List[str] = []
+        self.alts: Dict[str, set] = {}  # a variable a branch we could not choose wrote: the values it may hold
         self._parsed: Dict[str, list] = {}
 
     def body(self, name: str) -> list:
@@ -344,9 +345,12 @@ class _Run:
             if not self.explore:
                 return self.exec_stmt(st[2], env, fn, tables, depth) if st[2] else None
             outs = []
+            forked = []
             for branch in (st[2], st[3]):
                 if branch:
-                    outs.append(self.exec_stmt(branch, dict(env), fn, tables, depth))
+                    forked.append(dict(env))
+                    outs.append(self.exec_stmt(branch, forked[-1], fn, tables, depth))
+            self._forget_branch_writes(env, forked)
             return "return" if outs and all(o == "return" for o in outs) and st[3] else None
         if kind == "switch":
             v = self.ev(st[1], env)
@@ -364,10 +368,28 @@ class _Run:
                     if r:
                         return r
                 return None
+            forked = []
             for g in groups if self.explore else groups[:1]:
-                self.exec_list(g[1], dict(env), fn, tables, depth)
+                forked.append(dict(env))
+                self.exec_list(g[1], forked[-1], fn, tables, depth)
+            self._forget_branch_writes(env, forked)
             return None
         return None
+
+    def _forget_branch_writes(self, env: Dict[str, int], forked: Sequence[Dict[str, int]]) -> None:
+        """After branches we could not choose between, a variable a branch wrote is unknown (`x = 0; if( ? ) x = 1; if( x )`),
+        but a use that takes any value (`em->atck_no = x`, `pl_char_set( .., x )`) gets each one it may hold."""
+        for k in {k for f in forked for k in set(f) | set(env) if f.get(k) != env.get(k)}:
+            vals = {d[k] for d in (env, *forked) if k in d} | self.alts.get(k, set())
+            self.alts[k] = vals
+            env.pop(k, None)
+
+    def _values(self, text: str, env: Dict[str, int]) -> List[int]:
+        """What an expression may be: its value, or every value a branch left in the variable it names; [] when unknown."""
+        v = self.ev(text, env)
+        if v is not None:
+            return [v]
+        return sorted(self.alts.get(text.strip(), ()))
 
     def expr(self, text: str, env: Dict[str, int], tables: dict, depth: int) -> None:
         m = _CHAR_SET_RE.search(text)
@@ -375,7 +397,7 @@ class _Run:
             parts = split_top_level(m.group(1))
             if len(parts) >= 2:
                 grp = self.ev(parts[0], env)
-                nos = [self.ev(parts[1], env)]
+                nos = self._values(parts[1], env) or [None]
                 if nos[0] is None:
                     t = ternary_branches(parts[1])
                     nos = [self.ev(t[1], env), self.ev(t[2], env)] if t else []
@@ -396,14 +418,15 @@ class _Run:
                 self.expr(rhs, env, tables, depth)
                 rhs = _ASSIGN_RE.match(rhs).group(3).strip()
             if lhs == "atck_no" and obj not in ("", "pl_w"):
-                v = self.ev(rhs, env)
-                if v is not None and (v & 0x7F) not in self.atck:
-                    self.atck.append(v & 0x7F)
+                for v in self._values(rhs, env):
+                    if (v & 0x7F) not in self.atck:
+                        self.atck.append(v & 0x7F)
                 return
             if obj in ("", "pl_w"):
                 if "(" in rhs:
                     self.calls(rhs, env, tables, depth)
                 v = self.ev(rhs, env)
+                self.alts.pop(lhs, None)
                 if v is None:
                     env.pop(lhs, None)
                 else:
@@ -496,8 +519,8 @@ def extract_throw_specs(funcs: Dict[str, "object"], defs: Dict[str, int], char_i
         if fname in own:
             continue
         for m in direct.finditer(fn.text):
-            try:
-                no = c_eval(m.group(1), dict(defs)) & _CONSTS["CATCH_NO_MASK"]
+            try:  # `pl_w->catch_no = pl_w->target_w->catch_no = 0xc2`: the last value is the number
+                no = c_eval(re.split(r"(?<![=!<>])=(?!=)", m.group(1))[-1], dict(defs)) & _CONSTS["CATCH_NO_MASK"]
             except Exception:  # a number the code computes (a variable): not followed
                 continue
             s = spec(no)
