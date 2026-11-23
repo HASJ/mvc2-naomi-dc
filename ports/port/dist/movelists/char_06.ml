@@ -9,7 +9,7 @@ TRAIT	Super Optic Blast is aimed with the stick and turns towards it while it fi
 TRAIT	Mega Optic Blast can be held longer by pressing buttons while it fires.
 TRAIT	Gene Splice adds a hit for each punch pressed while it rises.
 TRAIT	Rapid Punches carries on to the next stage while a button is pressed; the last punch fires the blast.
-MOVE	NORM	Stand LP	5LP	6	2	9	+3	+0	M	
+MOVE	NORM	Stand LP	5LP	6	2	9	+3	+2	M	
 MOVE	NORM	Stand MP	5MP	10	5	16	Launch	-7	M	Launcher
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	Projectile
 MOVE	NORM	Stand LK	5LK	4	2	10	+0	-1	M	
@@ -19,7 +19,7 @@ MOVE	NORM	Crouch LP	2LP	6	2	7	+5	+4	M
 MOVE	NORM	Crouch MP	2MP	7	2	10	+9	+4	M	
 MOVE	NORM	Crouch HP	2HP	-	-	-	-	-	-	Projectile
 MOVE	NORM	Crouch LK	2LK	6	2	10	+2	+1	M	Low
-MOVE	NORM	Crouch MK	2MK	4	6	18	Launch	-10	M	
+MOVE	NORM	Crouch MK	2MK	4	6	18	Launch	-9	M	
 MOVE	NORM	Crouch HK	2HK	9	2	29	KD	-13	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	14	+10	+9	M	Overhead
 MOVE	NORM	Jump MP	j.MP	4	6	8	+3	+2	M	Overhead

@@ -10,7 +10,7 @@ TRAIT	He floats: his dash is a float forward for as long as the stick is held, a
 TRAIT	Heavy kick held down in a high jump is a stomp that bounces off; his throw works only standing, with a strong button.
 MOVE	NORM	Stand LP	5LP	7	2	13	-1	-2	M	
 MOVE	NORM	Stand MP	5MP	11	17(4)	20	-1	-6	M	
-MOVE	NORM	Stand HP	5HP	18	8	34	Launch	-24	M	
+MOVE	NORM	Stand HP	5HP	18	8	34	Launch	-9	M	
 MOVE	NORM	Stand LK	5LK	5	4	12	-4	-5	M	
 MOVE	NORM	Stand MK	5MK	7	6	18	-5	-10	M	
 MOVE	NORM	Stand HK	5HK	8	4	33	-18	-23	M	

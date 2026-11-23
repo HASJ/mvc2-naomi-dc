@@ -9,7 +9,7 @@ TRAIT	Sonic Break throws a run of Sonic Booms, more of them for each button pres
 TRAIT	Somersault Justice is a rush of hits that ends in a Somersault Shell.
 TRAIT	Crossfire Blitz is a dash that grabs the opponent.
 MOVE	NORM	Stand LP	5LP	5	3	4	+5	+4	M	
-MOVE	NORM	Stand MP	5MP	6	10	9	+2	-5	M	
+MOVE	NORM	Stand MP	5MP	6	10	9	+2	-3	M	
 MOVE	NORM	Stand HP	5HP	8	11	9	+5	-2	M	
 MOVE	NORM	Stand LK	5LK	5	3	12	-3	-4	M	
 MOVE	NORM	Stand MK	5MK	8	2	14	+3	-2	M	

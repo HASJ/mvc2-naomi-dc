@@ -21,8 +21,8 @@ Normals
 -------
   Move      | Input | St | Act  | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+------+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 5  | 3    | 8   | +6     | +0  | [M] |
-  Stand MP  | 5MP   | 8  | 2    | 18  | +1     | -6  | [M] |
+  Stand LP  | 5LP   | 5  | 3    | 8   | +6     | +5  | [M] |
+  Stand MP  | 5MP   | 8  | 2    | 18  | +1     | -4  | [M] |
   Stand HP  | 5HP   | 9  | 2    | 34  | -4     | -11 | [M] |
   Stand LK  | 5LK   | 6  | 3    | 7   | +2     | +1  | [M] |
   Stand MK  | 5MK   | 11 | 6(5) | 22  | +5     | +0  | [M] |

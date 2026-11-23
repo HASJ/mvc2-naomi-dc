@@ -25,13 +25,13 @@ Normals
   Stand MP  | 5MP   | 5  | 2   | 18  | +1     | -4  | [M] |
   Stand HP  | 5HP   | 7  | 2   | 18  | +5     | -2  | [M] |
   Stand LK  | 5LK   | 3  | 10  | 8   | -4     | -5  | [M] |
-  Stand MK  | 5MK   | 5  | 6   | 20  | -7     | -12 | [M] |
+  Stand MK  | 5MK   | 5  | 6   | 20  | -5     | -10 | [M] |
   Stand HK  | 5HK   | 11 | 9   | 22  | Launch | -9  | [M] | Launcher
   Crouch LP | 2LP   | 2  | 2   | 13  | +0     | -1  | [M] |
   Crouch MP | 2MP   | 4  | 2   | 19  | Launch | -4  | [M] |
-  Crouch HP | 2HP   | 6  | 2   | 21  | +2     | -5  | [M] |
+  Crouch HP | 2HP   | 6  | 2   | 21  | +5     | -2  | [M] |
   Crouch LK | 2LK   | 5  | 2   | 18  | -6     | -7  | [M] | Low
-  Crouch MK | 2MK   | 7  | 4   | 16  | -1     | -6  | [M] | Low
+  Crouch MK | 2MK   | 7  | 4   | 16  | +3     | -2  | [M] | Low
   Crouch HK | 2HK   | 11 | 12  | 18  | KD     | -12 | [M] | Low
   Jump LP   | j.LP  | 3  | 19  | 6   | +3     | +2  | [M] | Overhead
   Jump MP   | j.MP  | 7  | 11  | 8   | +16    | +11 | [M] | Overhead

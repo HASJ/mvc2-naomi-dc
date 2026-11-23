@@ -9,7 +9,7 @@ TRAIT	Somersault Strike (214+KK) is a run of kicks that ends with a Somersault K
 TRAIT	Sonic Hurricane (236+PP) is a long stream of Sonic Booms; most of its six-frame hits come from the shots.
 TRAIT	His kick air throw has a second hit when he lands.
 MOVE	NORM	Stand LP	5LP	4	2	9	+1	+0	M	
-MOVE	NORM	Stand MP	5MP	6	4	16	+1	-6	M	
+MOVE	NORM	Stand MP	5MP	6	4	16	+1	-4	M	
 MOVE	NORM	Stand HP	5HP	9	4	21	+4	-3	M	
 MOVE	NORM	Stand LK	5LK	5	4	8	+0	-1	M	
 MOVE	NORM	Stand MK	5MK	8	4	12	+3	-2	M	

@@ -10,7 +10,7 @@ TRAIT	Hyper Viper Beam hits five times; the fifth is the strongest.
 TRAIT	Electrap throws a grenade that bursts when the button is released.
 TRAIT	Psy-Charge grabs the opponent and shocks them before letting go.
 MOVE	NORM	Stand LP	5LP	4	2	8	+2	+1	M	
-MOVE	NORM	Stand MP	5MP	7	2	13	Launch	-1	M	Launcher
+MOVE	NORM	Stand MP	5MP	7	2	13	Launch	+1	M	Launcher
 MOVE	NORM	Stand HP	5HP	21	1	32	+4	-27	M	Projectile
 MOVE	NORM	Stand LK	5LK	5	2	14	-2	-3	M	
 MOVE	NORM	Stand MK	5MK	8	3	21	-4	-9	M	

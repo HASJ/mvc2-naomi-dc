@@ -33,5 +33,5 @@ MOVE	SPEC	Paper Planes (L)	236+Start	-	-	62	-	-	M	Projectile
 MOVE	SPEC	Paper Planes (H)	236+Start	-	-	62	-	-	M	Projectile
 MOVE	SPEC	Bull Mover (LK)	236+LK	-	-	158	-	-	M	
 MOVE	SPEC	Bull Mover (HK)	236+HK	-	-	100	-	-	M	
-MOVE	HYPER	Lunch Rush	236+PP	4	2	253	KD	+0	M	
+MOVE	HYPER	Lunch Rush	236+PP	4	2	253	KD	+3	M	
 MOVE	HYPER	King Kobun	236+KK	52	5	202	KD	+2	M	Dur:600F

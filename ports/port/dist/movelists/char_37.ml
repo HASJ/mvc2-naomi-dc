@@ -18,7 +18,7 @@ MOVE	NORM	Crouch LP	2LP	3	1	15	-3	-4	M
 MOVE	NORM	Crouch MP	2MP	10	2	26	+1	+0	M	
 MOVE	NORM	Crouch HP	2HP	11	4	36	Launch	-12	M	
 MOVE	NORM	Crouch LK	2LK	13	4	36	-3	-10	M	Low
-MOVE	NORM	Crouch MK	2MK	11	19(10)	17	Launch	-4	M	
+MOVE	NORM	Crouch MK	2MK	11	19(10)	17	Launch	+2	M	
 MOVE	NORM	Crouch HK	2HK	15	19	24	KD	-25	M	Low
 MOVE	NORM	Jump LP	j.LP	3	16	8	+6	+5	M	Overhead
 MOVE	NORM	Jump MP	j.MP	8	6	16	+18	-	M	Overhead

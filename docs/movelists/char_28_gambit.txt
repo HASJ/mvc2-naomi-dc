@@ -22,8 +22,8 @@ Normals
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
   Stand LP  | 5LP   | 3  | 4   | 6   | +2     | +1  | [M] |
-  Stand MP  | 5MP   | 7  | 5   | 20  | -1     | -11 | [M] |
-  Stand HP  | 5HP   | 11 | 5   | 33  | Launch | -20 | [M] |
+  Stand MP  | 5MP   | 7  | 5   | 20  | -1     | -6  | [M] |
+  Stand HP  | 5HP   | 11 | 5   | 33  | Launch | -13 | [M] |
   Stand LK  | 5LK   | 3  | 3   | 8   | +4     | +3  | [M] |
   Stand MK  | 5MK   | 7  | 4   | 10  | +5     | +0  | [M] |
   Stand HK  | 5HK   | 10 | 5   | 13  | +8     | +1  | [M] |
@@ -57,7 +57,7 @@ Specials
   Cajun Slash (LP)  | 623+LP | 8  | 2      | 32  | KD  | -14 | [M] |
   Cajun Slash (HP)  | 623+HP | 20 | 34(10) | 15  | KD  | +1  | [M] |
   Cajun Strike      | [2]8+K | 40 | 5      | 12  | KD  | -   | [M] |
-  Cajun Escape      | [2]8+P | 38 | 6      | 46  | KD  | +0  | [M] |
+  Cajun Escape      | [2]8+P | 38 | 6      | 46  | KD  | +3  | [M] |
 
 Hypers
 ------

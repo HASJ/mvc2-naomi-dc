@@ -8,8 +8,8 @@ TRAIT	Fantome (214+K) sends a ghost and Sublimation (236+K) is a strike.
 TRAIT	Rafale Cannon (63214+P) catches the opponent with a hand and has invulnerable frames.
 TRAIT	Mille Fantomes (214+KK) sends three-hit shots, and Pare-tonn're (236+KK) charges and ends with a last hit and a quake.
 TRAIT	Tour De Magie (HK, LP, 2, LK, HP) drops and catches the opponent; standing MK has a second hit.
-MOVE	NORM	Stand LP	5LP	5	3	8	+6	+0	M	
-MOVE	NORM	Stand MP	5MP	8	2	18	+1	-6	M	
+MOVE	NORM	Stand LP	5LP	5	3	8	+6	+5	M	
+MOVE	NORM	Stand MP	5MP	8	2	18	+1	-4	M	
 MOVE	NORM	Stand HP	5HP	9	2	34	-4	-11	M	
 MOVE	NORM	Stand LK	5LK	6	3	7	+2	+1	M	
 MOVE	NORM	Stand MK	5MK	11	6(5)	22	+5	+0	M	

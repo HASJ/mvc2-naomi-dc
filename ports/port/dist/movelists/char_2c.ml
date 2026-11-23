@@ -8,9 +8,9 @@ TRAIT	Hyper Grav cannot be used again while one is still out.
 TRAIT	Magnetic Forcefield is a grab: if the opponent hits it, he catches and throws him.
 TRAIT	5MP fires a shot; crouching HK slides and standing HK hits twice.
 TRAIT	Magnetic Blast shoots from the air; the air light kick with down held is a dive.
-MOVE	NORM	Stand LP	5LP	3	3	9	+2	-1	M	
+MOVE	NORM	Stand LP	5LP	3	3	9	+2	+1	M	
 MOVE	NORM	Stand MP	5MP	10	11	11	Launch	-8	M	Launcher
-MOVE	NORM	Stand HP	5HP	6	7	24	Launch	-13	M	WB
+MOVE	NORM	Stand HP	5HP	6	7	24	Launch	-10	M	WB
 MOVE	NORM	Stand LK	5LK	7	6	10	-4	-5	M	
 MOVE	NORM	Stand MK	5MK	7	7	19	+0	-5	M	
 MOVE	NORM	Stand HK	5HK	7	20(18)	16	Launch	-12	M	

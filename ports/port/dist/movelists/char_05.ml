@@ -34,15 +34,15 @@ MOVE	SPEC	Warp (Teleport) (LP)	421+LP	-	-	32	-	-	M	Invuln:18-32F
 MOVE	SPEC	Warp (Teleport) (HP)	421+HP	-	-	32	-	-	M	Invuln:18-32F
 MOVE	SPEC	Warp (Teleport) (LK)	421+LK	-	-	66	-	-	M	Invuln:18-32F
 MOVE	SPEC	Warp (Teleport) (HK)	421+HK	-	-	66	-	-	M	Invuln:18-32F
-MOVE	SPEC	Gram (LP)	623+LP	22	4	35	Launch	-21	M	
-MOVE	SPEC	Gram (HP)	623+HP	22	4	35	Launch	-21	M	
-MOVE	SPEC	Low Gram (LK)	623+LK	20	4	35	Launch	-21	M	
-MOVE	SPEC	Low Gram (HK)	623+HK	20	4	35	Launch	-21	M	
+MOVE	SPEC	Gram (LP)	623+LP	22	4	35	Launch	-13	M	
+MOVE	SPEC	Gram (HP)	623+HP	22	4	35	Launch	-13	M	
+MOVE	SPEC	Low Gram (LK)	623+LK	20	4	35	Launch	-13	M	
+MOVE	SPEC	Low Gram (HK)	623+HK	20	4	35	Launch	-13	M	
 MOVE	SPEC	Air Gram (LP)	air 623+LP	19	4	36	Launch	-13	M	
 MOVE	SPEC	Air Gram (HP)	air 623+HP	19	4	36	Launch	-13	M	
 MOVE	SPEC	Kabe Hari Tsuki (LP)	214+LP	-	-	52	-	-	M	Stance,Dur:300F
 MOVE	SPEC	Kabe Hari Tsuki (HP)	214+HP	-	-	52	-	-	M	Stance,Dur:300F
-MOVE	SPEC	  > Wall Punch	[Wall] P	7	4	20	Launch	-6	M	
+MOVE	SPEC	  > Wall Punch	[Wall] P	7	4	20	Launch	-2	M	
 MOVE	SPEC	  > Wall Kick (LK)	[Wall] LK	17	4	20	Launch	-	M	
 MOVE	SPEC	  > Wall Kick (HK)	[Wall] HK	17	4	20	Launch	-	M	
 MOVE	SPEC	  > Wall Slide Kick	[Wall] 2+K	9	20	14	Launch	-	M	

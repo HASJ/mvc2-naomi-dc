@@ -22,7 +22,7 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 6  | 2   | 9   | +3     | +0  | [M] |
+  Stand LP  | 5LP   | 6  | 2   | 9   | +3     | +2  | [M] |
   Stand MP  | 5MP   | 10 | 5   | 16  | Launch | -7  | [M] | Launcher
   Stand HP  | 5HP   | -  | -   | -   | -      | -   | [-] | Projectile
   Stand LK  | 5LK   | 4  | 2   | 10  | +0     | -1  | [M] |
@@ -32,7 +32,7 @@ Normals
   Crouch MP | 2MP   | 7  | 2   | 10  | +9     | +4  | [M] |
   Crouch HP | 2HP   | -  | -   | -   | -      | -   | [-] | Projectile
   Crouch LK | 2LK   | 6  | 2   | 10  | +2     | +1  | [M] | Low
-  Crouch MK | 2MK   | 4  | 6   | 18  | Launch | -10 | [M] |
+  Crouch MK | 2MK   | 4  | 6   | 18  | Launch | -9  | [M] |
   Crouch HK | 2HK   | 9  | 2   | 29  | KD     | -13 | [M] | Low
   Jump LP   | j.LP  | 5  | 10  | 14  | +10    | +9  | [M] | Overhead
   Jump MP   | j.MP  | 4  | 6   | 8   | +3     | +2  | [M] | Overhead

@@ -40,5 +40,5 @@ MOVE	SPEC	Hyakuretsukyaku (LK)	K mash	4	50(22)	21	Launch	-12	M
 MOVE	SPEC	Hyakuretsukyaku (HK)	K mash	8	40(19)	25	Launch	-18	M	
 MOVE	HYPER	Kikoushou	236+PP	27	1	135	KD	-41	M	Projectile,Invuln:87-97F
 MOVE	HYPER	Senretsukyaku	236+KK	27	65(31)	40	KD	-26	M	
-MOVE	HYPER	Hazan Tenshoukyaku	623+KK	5	74(66)	34	KD	-40	M	Invuln:6-7F;31-33F;39-41F;47-49F;55-57F;63-69F;75-79F
+MOVE	HYPER	Hazan Tenshoukyaku	623+KK	5	74(66)	34	KD	-39	M	Invuln:6-7F;31-33F;39-41F;47-49F;55-57F;63-69F;75-79F
 MOVE	HYPER	Shichisei Ranka	air 236+KK	9	8	9	+16	+11	M	Invuln:1-78F;87-112F,Throw

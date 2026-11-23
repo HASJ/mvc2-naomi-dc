@@ -9,7 +9,7 @@ TRAIT	Lightning Sphere (air 214+P) can only be used in the air.
 TRAIT	Lightning Storm (41236+PP) and Hail Storm (214+PP) are hypers kept going by pressing the buttons; Hail Storm rises first and is then kept going.
 TRAIT	Her jump MP changes with the stick: up or down gives a different attack.
 MOVE	NORM	Stand LP	5LP	4	2	6	+4	+3	M	
-MOVE	NORM	Stand MP	5MP	7	4	14	+5	-4	M	
+MOVE	NORM	Stand MP	5MP	7	4	14	+5	+0	M	
 MOVE	NORM	Stand HP	5HP	11	12	10	Launch	-4	M	
 MOVE	NORM	Stand LK	5LK	5	3	8	+1	+0	M	
 MOVE	NORM	Stand MK	5MK	8	4	13	+6	+1	M	

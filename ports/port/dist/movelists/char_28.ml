@@ -9,8 +9,8 @@ TRAIT	Cajun Escape ends in a dive at the opponent, which only starts when the pu
 TRAIT	Royal Flush is a stream of cards; Cajun Explosion jumps off the edge of the screen and dives back.
 TRAIT	5MP hits again on its animation's mark.
 MOVE	NORM	Stand LP	5LP	3	4	6	+2	+1	M	
-MOVE	NORM	Stand MP	5MP	7	5	20	-1	-11	M	
-MOVE	NORM	Stand HP	5HP	11	5	33	Launch	-20	M	
+MOVE	NORM	Stand MP	5MP	7	5	20	-1	-6	M	
+MOVE	NORM	Stand HP	5HP	11	5	33	Launch	-13	M	
 MOVE	NORM	Stand LK	5LK	3	3	8	+4	+3	M	
 MOVE	NORM	Stand MK	5MK	7	4	10	+5	+0	M	
 MOVE	NORM	Stand HK	5HK	10	5	13	+8	+1	M	
@@ -34,6 +34,6 @@ MOVE	SPEC	Trick Card (HP)	214+HP	37	1	31	KD	-50	M	AirFin,Projectile
 MOVE	SPEC	Cajun Slash (LP)	623+LP	8	2	32	KD	-14	M	
 MOVE	SPEC	Cajun Slash (HP)	623+HP	20	34(10)	15	KD	+1	M	
 MOVE	SPEC	Cajun Strike	[2]8+K	40	5	12	KD	-	M	
-MOVE	SPEC	Cajun Escape	[2]8+P	38	6	46	KD	+0	M	
+MOVE	SPEC	Cajun Escape	[2]8+P	38	6	46	KD	+3	M	
 MOVE	HYPER	Royal Flush	236+PP	5	1	164	KD	-50	M	Projectile
 MOVE	HYPER	Cajun Explosion	214+KK	50	1	34	KD	+11	M	Projectile

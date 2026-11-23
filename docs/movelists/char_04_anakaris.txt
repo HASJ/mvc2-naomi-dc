@@ -26,7 +26,7 @@ Normals
   Stand HP  | 5HP   | 10 | 3   | 23  | +2     | -5  | [M] |
   Stand LK  | 5LK   | 4  | 3   | 8   | +1     | +0  | [M] |
   Stand MK  | 5MK   | 5  | 8   | 20  | -9     | -14 | [M] |
-  Stand HK  | 5HK   | 10 | 4   | 43  | -18    | -29 | [M] |
+  Stand HK  | 5HK   | 10 | 4   | 43  | -18    | -25 | [M] |
   Crouch LP | 2LP   | 4  | 4   | 12  | -4     | -5  | [M] |
   Crouch MP | 2MP   | 5  | 10  | 23  | -12    | -17 | [M] |
   Crouch HP | 2HP   | 7  | 4   | 36  | Launch | -22 | [M] | Launcher
