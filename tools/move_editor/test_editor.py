@@ -983,6 +983,41 @@ class MoveEditorVerificationTests(unittest.TestCase):
             release.set()
             tk_root.destroy()
 
+    def test_27b_a_finished_measurement_still_counts_as_running_until_its_result_is_shown(self) -> None:
+        """The worker thread can end up to 200 ms before the poll shows the result. In that gap a second measurement or a
+        save must still be refused, or a second worker would race the first one's poll."""
+        tk_root = tk.Tk()
+        tk_root.withdraw()
+        calls = []
+
+        def fake(root, cid, on_line=None, timeout=900):
+            calls.append(cid)
+            return True, "measured 9 jobs; char_00.ml copied"
+
+        try:
+            app = MoveEditorApp(tk_root, self.repo)
+            app.load_char(0x00, prompt_dirty=False)
+            shown, infos = [], []
+            app._error_dialog = lambda title, msg: shown.append((title, msg))  # type: ignore[method-assign]
+            with mock.patch.object(_ed, "measure_and_sync", fake), mock.patch.object(
+                app_mod.messagebox, "showinfo", lambda title, msg, **kw: infos.append(msg)
+            ):
+                app._start_measure(0x00)
+                app._measure_thread.join(10)  # the worker is done; the Tk poll has not run
+                self.assertFalse(app._measure_thread.is_alive())
+                self.assertTrue(app._measure_running())
+                app._start_measure(0x00)  # refused: still running until its result is shown
+                app.save_all()
+                self.assertEqual(calls, [0x00])
+                self.assertEqual([t for t, _ in shown], ["Save"])
+
+                self._spin_until(tk_root, lambda: bool(infos))
+                self.assertFalse(app._measure_running())
+                self.assertEqual(str(app.btn_measure.cget("state")), "normal")
+            app.stop_play()
+        finally:
+            tk_root.destroy()
+
     def test_28_measure_failure_is_shown_and_unsaved_edits_are_confirmed(self) -> None:
         tk_root = tk.Tk()
         tk_root.withdraw()

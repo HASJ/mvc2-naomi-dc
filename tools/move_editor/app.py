@@ -402,6 +402,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self._test_ml_backup: Optional[_ed.MlBackup] = None  # the game folder's char_XX.ml while Test in Game shows the edited page
         # "Measure & Update Movelist": the worker thread only puts ("line", text) / ("done", ok, msg) on the queue
         self._measure_thread: Optional[threading.Thread] = None
+        self._measure_pending = False  # a measurement was started and its result has not been shown yet
         self._measure_queue: "queue.Queue[Tuple]" = queue.Queue()
         self._measure_char: int = 0x00
 
@@ -5054,7 +5055,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
     # ------------------------------------------------------------------
 
     def _measure_running(self) -> bool:
-        return self._measure_thread is not None and self._measure_thread.is_alive()
+        """A measurement is in progress until its result is shown, not only while its thread lives: the thread can end up to
+        200 ms before the poll shows the result, and a second one started in that gap would race the first one's poll."""
+        return self._measure_pending or (self._measure_thread is not None and self._measure_thread.is_alive())
 
     def measure_movelist(self) -> None:
         """Toolbar button: measure the current character in the game, then regenerate its movelist page."""
@@ -5095,6 +5098,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                 ok, msg = False, f"{type(exc).__name__}: {exc}"
             q.put(("done", ok, msg))
 
+        self._measure_pending = True
         self._set_measure_state(True)
         self.set_status(f"Measuring pl{char_id:02x} in the game (takes minutes; the game window stays minimized)...")
         self._measure_thread = threading.Thread(target=work, name="measure_movelist", daemon=True)
@@ -5123,6 +5127,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self.root.after(200, self._poll_measure)
 
     def _finish_measure(self, ok: bool, msg: str) -> None:
+        self._measure_pending = False
         self._set_measure_state(False)
         cid = self._measure_char
         self.set_status(f"pl{cid:02x} movelist {'updated' if ok else 'NOT updated'}: {msg}")
