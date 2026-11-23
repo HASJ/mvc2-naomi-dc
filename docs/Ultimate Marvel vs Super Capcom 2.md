@@ -228,10 +228,10 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Generated from the move editor's move catalog for every character: 59 `movelists/char_XX.ml` pages, with `docs/movelists/*.txt` copies, by `tools/gen_movelists.py`
   - [x] Frame data in the move list: computed from the character data first, then measured in-game (`tools/measure_movelists.py`), with a list of moves where the two disagree (`docs/movelists/mismatches.md`)
     - Measured: 1649 of 1751 rows on the 56 playable characters (`[M]`); the 102 moves with no static timing (air and ground throws, charge and beam placeholder normals, moves whose command is never checked) keep their computed timing, marked `[C]` or `[-]`
-    - [-] Computed startup versus the game: air normals start later in game than their animation script says (Ryu's j.LK 8 against 4, his chained j.MK 10 against 7), and chain startups differ from `[C]` by 1 to 4 frames in both directions across characters. The harness counts from the move's own first frame, so the `[M]` values stand and the computed side (`tools/move_editor/frame_data.py`) is what is off
-      - Deferred 2026-11-22: find where the game starts a jump attack's animation, then fix the computed timing
-    - [-] Silver Samurai's 5MK measures -25 on block against a computed -13, the same as before the measurement fixes; the cause has not been looked into
-      - Deferred 2026-11-22
+    - [/] Computed startup versus the game (Ryu's j.LK 8 against 4, his chained j.MK 10 against 7): the game does not delay jump attacks
+      - [x] Some characters' code plays another animation for a plain normal (Ryu's j.LK is group 20 anim 3, not group 12 anim 0), so `[C]` timed the wrong one: `[C]` now follows the code's pick (`extract_plain_normals`), 18 of the 27 changed rows match `[M]`
+      - [] Most medium chain rows (MP/MK after a light) measure the light normal's startup, not the chain move's, so there `[M]` is off, not `[C]`: being traced in the harness (`ports/port/training/training_measure.c`)
+    - [x] Silver Samurai's 5MK measured -25 on block against a computed -13: the blocked 5LK pushes him out of reach and the chained 5MK whiffs, and the meter counted the whiff. A chain's hit and block are now only read when the chained attack itself touches P2, after a retry with the fighters pressed together and the second press held from the first frame; otherwise they stay computed (`chain_whiffed`). Silver Samurai's 5MK keeps the computed -13 (it cannot reach a blocking opponent from a 5LK)
   - [x] Full pages (`[FULL]`) for all 56 playable characters: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups; every measurable move has an in-game `[M]` measurement with 0 NO_ATTACK and 0 TIMEOUT rows
   - [x] The 3 unselectable Abyss forms (18, 19, 1a) keep the automatic `[C]` pages
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
