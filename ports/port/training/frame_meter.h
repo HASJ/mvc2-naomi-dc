@@ -68,6 +68,7 @@ typedef struct FM_ADV_STATE {
 typedef struct FM_STATE {
     int           initialized;
     unsigned int  last_frame_counter;
+    int           idle;            /* the last frame was not recorded (every fighter free): the next recorded one starts fresh */
     FM_SLOT       slots[6];        /* indexed by fixed character work_no (0..5) */
     FM_ADV_STATE  adv;
     int           last_advantage[2];

@@ -67,12 +67,15 @@ static void slot_close_move(FM_SLOT* slot) {
     slot->cur_gap_pending = 0;
 }
 
+/* Advances the slot's move tracking by one game frame and returns the class of that frame in *out_cls. It does not push
+   the cell: fm_step decides, for all six slots together, whether the frame is recorded. */
 static void slot_step(FM_SLOT* slot, const MVC2_TRAINING_SNAPSHOT* snap, const MVC2_TR_FIGHTER* f,
-                      int* out_new_move) {
+                      FM_CLASS* out_cls, int* out_new_move) {
     FM_CLASS cls = FM_NONE;
     int freeze, opp_side;
     int move_started = 0;
 
+    *out_cls = FM_NONE;
     if (out_new_move != NULL) {
         *out_new_move = 0;
     }
@@ -87,7 +90,7 @@ static void slot_step(FM_SLOT* slot, const MVC2_TRAINING_SNAPSHOT* snap, const M
         if (slot->visible_ttl > 0) {
             slot->visible_ttl--;
         }
-        slot_push_cls(slot, FM_NONE);
+        *out_cls = FM_NONE;
         return;
     }
 
@@ -100,24 +103,24 @@ static void slot_step(FM_SLOT* slot, const MVC2_TRAINING_SNAPSHOT* snap, const M
     opp_side = slot->side ^ 1;
     freeze = snap->hyper_stop || (snap->game_stop & (1u << opp_side));
     if (freeze) {
-        slot_push_cls(slot, FM_SUPER_FREEZE);
+        *out_cls = FM_SUPER_FREEZE;
         return;
     }
 
     if (f->in_hitstop) {
-        slot_push_cls(slot, FM_HITSTOP);
+        *out_cls = FM_HITSTOP;
         return;
     }
 
     if (f->in_hitstun) {
         slot_close_move(slot);
-        slot_push_cls(slot, FM_HITSTUN);
+        *out_cls = FM_HITSTUN;
         return;
     }
 
     if (f->in_blockstun) {
         slot_close_move(slot);
-        slot_push_cls(slot, FM_BLOCKSTUN);
+        *out_cls = FM_BLOCKSTUN;
         return;
     }
 
@@ -182,7 +185,7 @@ static void slot_step(FM_SLOT* slot, const MVC2_TRAINING_SNAPSHOT* snap, const M
             slot->cur_gap_pending++;
             slot->last_recovery = slot->cur_gap_pending;
         }
-        slot_push_cls(slot, cls);
+        *out_cls = cls;
         return;
     }
 
@@ -191,7 +194,7 @@ static void slot_step(FM_SLOT* slot, const MVC2_TRAINING_SNAPSHOT* snap, const M
             if (slot->saw_active) {
                 slot->cur_gap_pending++;
                 slot->last_recovery = slot->cur_gap_pending;
-                slot_push_cls(slot, FM_RECOVERY);
+                *out_cls = FM_RECOVERY;
                 return;
             }
         }
@@ -199,7 +202,7 @@ static void slot_step(FM_SLOT* slot, const MVC2_TRAINING_SNAPSHOT* snap, const M
     }
 
     cls = f->actionable ? FM_ACTIONABLE : FM_RECOVERY;
-    slot_push_cls(slot, cls);
+    *out_cls = cls;
 }
 
 static void step_advantage(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap, const int new_move[2]) {
@@ -284,8 +287,21 @@ static void step_advantage(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap, con
     }
 }
 
+/* A projectile or effect with a live attack or body box is in flight: its travel time is part of the sequence. The snapshot
+   lists these boxes (MVC2_TR_BOX_PROJ_ATCK / _PROJ_HURT, from the shot and effect work lists) whoever owns them. */
+static int proj_in_flight(const MVC2_TRAINING_SNAPSHOT* snap) {
+    int i, n = snap->box_count < MVC2_TR_MAX_BOXES ? snap->box_count : MVC2_TR_MAX_BOXES;
+    for (i = 0; i < n; i++) {
+        if (snap->boxes[i].kind == MVC2_TR_BOX_PROJ_ATCK || snap->boxes[i].kind == MVC2_TR_BOX_PROJ_HURT) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void fm_step(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap) {
-    int i, pt_wn[2], new_move[2] = { 0, 0 };
+    int i, pt_wn[2], new_move[2] = { 0, 0 }, active;
+    FM_CLASS cls[6];
 
     if (fm == NULL || snap == NULL || snap->vs_st != 4) {
         return;
@@ -309,9 +325,15 @@ void fm_step(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap) {
     pt_wn[0] = snap->sides[0].point_work_no < 6 ? snap->sides[0].point_work_no : 0;
     pt_wn[1] = snap->sides[1].point_work_no < 6 ? snap->sides[1].point_work_no : 1;
 
+    /* Work the six slots out first, then record all of them or none, so the rows stay aligned. The move tracking and the
+       advantage count run on every frame; only the cells are gated. */
+    active = proj_in_flight(snap);
     for (i = 0; i < 6; i++) {
         int nm = 0;
-        slot_step(&fm->slots[i], snap, &snap->fighters[i], &nm);
+        slot_step(&fm->slots[i], snap, &snap->fighters[i], &cls[i], &nm);
+        if (cls[i] != FM_NONE && cls[i] != FM_ACTIONABLE) {
+            active = 1;
+        }
         if (i == pt_wn[0]) {
             new_move[0] = nm;
         } else if (i == pt_wn[1]) {
@@ -319,6 +341,22 @@ void fm_step(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap) {
         }
     }
     step_advantage(fm, snap, new_move);
+
+    if (!active) {
+        fm->idle = 1; /* everyone is free: the meter holds the last sequence */
+        return;
+    }
+    if (fm->idle) {
+        /* the first recorded frame after an idle stretch starts a new sequence: the old cells go, the numbers stay */
+        for (i = 0; i < 6; i++) {
+            fm->slots[i].head = 0;
+            fm->slots[i].count = 0;
+        }
+        fm->idle = 0;
+    }
+    for (i = 0; i < 6; i++) {
+        slot_push_cls(&fm->slots[i], cls[i]);
+    }
 }
 
 int fm_visible_rows(const FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap,
@@ -513,7 +551,146 @@ int fm_run_check_cli(void) {
                  n, fm.slots[2].last_startup, fm.slots[4].last_startup);
         return 1;
     }
+    /* 4. The meter only records frames that change the frame data. Walking alone records nothing: the rows stay empty. */
+    fm_init(&fm);
+    for (f = 1; f <= 30; f++) {
+        test_init_snap(&snap, (unsigned int)f);
+        snap.fighters[0].act_st = 1; /* walk */
+        fm_step(&fm, &snap);
+    }
+    for (n = 0; n < 6; n++) {
+        if (fm.slots[n].count != 0) {
+            host_log("DISPLAY_CHECK FAIL fm_walk: slot %d has %d cells (want 0)", n, fm.slots[n].count);
+            return 1;
+        }
+    }
+
+    /* 5. A jump: the take-off is recorded; the air drift and the landing are actionable in the snapshot (a plain jump's landing
+       lasts 17 frames and can be cancelled), so they are not. The meter keeps the take-off. P2's row stays aligned with P1's. */
+    fm_init(&fm);
+    for (f = 1; f <= 20; f++) {
+        test_init_snap(&snap, (unsigned int)f);
+        if (f >= 4 && f <= 5) {
+            snap.fighters[0].act_st = 2; /* N_JUMP: the take-off is not actionable */
+            snap.fighters[0].actionable = 0;
+        } else if (f >= 6 && f <= 15) {
+            snap.fighters[0].act_st = 3; /* N_JUMP_AIR */
+        } else if (f >= 16 && f <= 19) {
+            snap.fighters[0].act_st = 4; /* N_LAND */
+        }
+        fm_step(&fm, &snap);
+        if (f == 3 && fm.slots[0].count != 0) {
+            host_log("DISPLAY_CHECK FAIL fm_jump: %d cells before the take-off", fm.slots[0].count);
+            return 1;
+        }
+        if (f == 5 && (fm.slots[0].count != 2 || fm_slot_cell_at(&fm.slots[0], 2, 1) != FM_RECOVERY)) {
+            host_log("DISPLAY_CHECK FAIL fm_jump: take-off cells=%d (want 2 recorded)", fm.slots[0].count);
+            return 1;
+        }
+    }
+    if (fm.slots[0].count != 2 || fm.slots[1].count != 2 || fm_slot_cell_at(&fm.slots[1], 2, 1) != FM_ACTIONABLE) {
+        host_log("DISPLAY_CHECK FAIL fm_jump: after the landing p1=%d p2=%d cells (want the 2 take-off frames in both rows)",
+                 fm.slots[0].count, fm.slots[1].count);
+        return 1;
+    }
+    /* a second jump starts a new sequence: the take-off after the idle stretch clears the first one */
+    for (f = 21; f <= 24; f++) {
+        test_init_snap(&snap, (unsigned int)f);
+        if (f == 22) {
+            snap.fighters[0].act_st = 2;
+            snap.fighters[0].actionable = 0;
+        }
+        fm_step(&fm, &snap);
+    }
+    if (fm.slots[0].count != 1 || fm.slots[1].count != 1) {
+        host_log("DISPLAY_CHECK FAIL fm_jump: second take-off p1=%d p2=%d cells (want 1 and 1)", fm.slots[0].count,
+                 fm.slots[1].count);
+        return 1;
+    }
+
+    /* 6. 5LK, idle, 5LK: the second normal clears the rows and restarts them; the numbers of the first stay until then. */
+    fm_init(&fm);
+    for (f = 1; f <= 40; f++) {
+        int first = f >= 2 && f <= 8, second = f >= 21 && f <= 27;
+        int t = first ? f - 1 : f - 20; /* the move's frame, 1-based */
+        test_init_snap(&snap, (unsigned int)f);
+        if (first || second) {
+            snap.fighters[0].is_attacking = 1;
+            snap.fighters[0].actionable = 0;
+            snap.fighters[0].act_st = 20;
+            snap.fighters[0].atck_no = 1;
+            snap.fighters[0].has_atck_box = (t == 4 || t == 5);
+        }
+        fm_step(&fm, &snap);
+        if (f == 8 && fm.slots[0].count != 7) {
+            host_log("DISPLAY_CHECK FAIL fm_two_normals: first 5LK has %d cells (want 7)", fm.slots[0].count);
+            return 1;
+        }
+        if (f == 20 && (fm.slots[0].count != 7 || fm.slots[0].last_startup != 4 || fm.slots[0].last_recovery != 2)) {
+            host_log("DISPLAY_CHECK FAIL fm_two_normals: idle changed the meter (cells=%d S=%d R=%d)", fm.slots[0].count,
+                     fm.slots[0].last_startup, fm.slots[0].last_recovery);
+            return 1;
+        }
+        if (f == 21 && (fm.slots[0].count != 1 || fm.slots[1].count != 1 || fm_slot_cell_at(&fm.slots[0], 20, 19) != FM_STARTUP ||
+                        fm_slot_cell_at(&fm.slots[0], 20, 18) != FM_NONE || fm.slots[0].last_startup != 4)) {
+            host_log("DISPLAY_CHECK FAIL fm_two_normals: second 5LK did not restart the rows (cells=%d/%d)", fm.slots[0].count,
+                     fm.slots[1].count);
+            return 1;
+        }
+    }
+    if (fm.slots[0].count != 7 || fm.slots[1].count != 7 || fm_slot_cell_at(&fm.slots[0], 20, 12) != FM_NONE ||
+        fm_slot_cell_at(&fm.slots[0], 20, 13) != FM_STARTUP || fm_slot_cell_at(&fm.slots[0], 20, 16) != FM_ACTIVE ||
+        fm_slot_cell_at(&fm.slots[0], 20, 19) != FM_RECOVERY) {
+        host_log("DISPLAY_CHECK FAIL fm_two_normals: second 5LK rows p1=%d p2=%d (want 7 and 7, starting at the clear)",
+                 fm.slots[0].count, fm.slots[1].count);
+        return 1;
+    }
+
+    /* 7. A blockstring where the attacker recovers first: the frames while P2 is still in blockstun are recorded (they show
+       the advantage), and the idle frame that resolves the advantage is not. step_advantage runs on it all the same. */
+    fm_init(&fm);
+    for (f = 1; f <= 20; f++) {
+        test_init_snap(&snap, (unsigned int)f);
+        if (f >= 2 && f <= 8) {
+            snap.fighters[0].is_attacking = 1;
+            snap.fighters[0].actionable = 0;
+            snap.fighters[0].act_st = 20;
+            snap.fighters[0].atck_no = 1;
+            snap.fighters[0].has_atck_box = (f == 4 || f == 5);
+        }
+        if (f >= 4 && f <= 14) {
+            snap.fighters[1].in_blockstun = 1;
+            snap.fighters[1].actionable = 0;
+        }
+        fm_step(&fm, &snap);
+    }
+    if (fm.slots[0].count != 13 || fm_slot_cell_at(&fm.slots[0], 13, 12) != FM_ACTIONABLE ||
+        fm_slot_cell_at(&fm.slots[0], 13, 7) != FM_ACTIONABLE || fm_slot_cell_at(&fm.slots[1], 13, 12) != FM_BLOCKSTUN) {
+        host_log("DISPLAY_CHECK FAIL fm_trailing: cells=%d (want 13: the 6 trailing frames recorded, nothing after)",
+                 fm.slots[0].count);
+        return 1;
+    }
+    if (!fm.has_advantage[0] || fm.last_advantage[0] != 6) {
+        host_log("DISPLAY_CHECK FAIL fm_trailing: adv=%d has=%d (want +6)", fm.last_advantage[0], fm.has_advantage[0]);
+        return 1;
+    }
+
+    /* 8. A projectile in flight is activity: nobody is attacking, yet its travel frames are recorded. */
+    fm_init(&fm);
+    for (f = 1; f <= 20; f++) {
+        test_init_snap(&snap, (unsigned int)f);
+        if (f >= 5 && f <= 14) {
+            snap.box_count = 1;
+            snap.boxes[0].kind = MVC2_TR_BOX_PROJ_ATCK;
+            snap.boxes[0].active = 1;
+        }
+        fm_step(&fm, &snap);
+    }
+    if (fm.slots[0].count != 10 || fm.slots[1].count != 10) {
+        host_log("DISPLAY_CHECK FAIL fm_projectile: cells=%d (want 10 flight frames)", fm.slots[0].count);
+        return 1;
+    }
     rc = 0;
-    host_log("DISPLAY_CHECK PASS frame_meter (normal, multihit_gap, hitstop, adv, double_assists)");
+    host_log("DISPLAY_CHECK PASS frame_meter (normal, multihit_gap, hitstop, adv, double_assists, walk, jump, two_normals, trailing, projectile)");
     return rc;
 }
