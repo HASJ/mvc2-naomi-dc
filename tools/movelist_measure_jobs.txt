@@ -1617,8 +1617,10 @@ JOB	norm_jhp	NORM	j.HP	stand	close,air:12
 JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
-JOB	sp_coil:*	SPEC	236+LP	auto	close
-JOB	sp_jcoil:*	SPEC	air 236+LK	auto	close,air:12
+JOB	sp_coil:LP	SPEC	236+LP	auto	close
+JOB	sp_coil:HP	SPEC	236+HP	auto	close
+JOB	sp_jcoil:LK	SPEC	air 236+LK	auto	close,air:12
+JOB	sp_jcoil:HK	SPEC	air 236+HK	auto	close,air:12
 JOB	sp_strike:*	SPEC	236+LK	auto	close
 JOB	sp_destroyer:*	HYPER	214+PP	auto	close,gauge:3
 JOB	sp_jdestroyer:*	HYPER	air 214+PP	auto	close,air:12,gauge:3
@@ -1904,7 +1906,7 @@ JOB	sp_fire:HP	SPEC	236+HP	auto	close
 JOB	sp_engo:*	SPEC	214+LP	auto	close
 JOB	sp_plane:L	SPEC	236+Start	none	close,non_attack
 JOB	sp_plane:H	SPEC	236+Start	none	close,non_attack
-JOB	sp_bull:LK	SPEC	236+LK	none	mid,non_attack
-JOB	sp_bull:HK	SPEC	236+HK	none	mid,non_attack
+JOB	sp_bull:LK	SPEC	236+LK	auto	close
+JOB	sp_bull:HK	SPEC	236+HK	auto	close
 JOB	sp_lunch:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_king:*	HYPER	236+KK	auto	close,gauge:3

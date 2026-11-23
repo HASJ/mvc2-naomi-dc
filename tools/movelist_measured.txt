@@ -1579,8 +1579,10 @@ RES	30	norm_jhp	OK	15	13	13	13	+18	+13
 RES	30	norm_jlk	OK	5	4	4	6	-	-	whiffed,unblocked
 RES	30	norm_jmk	OK	0	4	4	4	+4	+3	st_from_hit,keep_act,keep_st,chain
 RES	30	norm_jhk	OK	13	12	12	16	+16	+11	
-RES	30	sp_coil:*	OK	23	4	4	71	Launch	-10	
-RES	30	sp_jcoil:*	OK	16	4	4	55	-	-	whiffed,unblocked
+RES	30	sp_coil:LP	OK	23	4	4	71	Launch	-10	
+RES	30	sp_coil:HP	OK	23	4	4	72	-	-	whiffed,unblocked
+RES	30	sp_jcoil:LK	OK	16	4	4	55	-	-	whiffed,unblocked
+RES	30	sp_jcoil:HK	OK	16	4	4	56	-	-	whiffed,unblocked
 RES	30	sp_strike:*	OK	14	3	3	25	Launch	-10	st_from_hit
 RES	30	sp_destroyer:*	OK	34	1	1	126	KD	-37	st_from_hit
 RES	30	sp_jdestroyer:*	OK	23	16	16	12	-	-	whiffed,unblocked
@@ -1856,7 +1858,7 @@ RES	3a	sp_fire:HP	OK	18	1	1	67	-30	-43
 RES	3a	sp_engo:*	OK	1	1	1	69	KD	-5	st_from_hit
 RES	3a	sp_plane:L	OK	-	-	-	62	-	-	non_attack
 RES	3a	sp_plane:H	OK	-	-	-	62	-	-	non_attack
-RES	3a	sp_bull:LK	OK	-	-	-	158	-	-	non_attack
-RES	3a	sp_bull:HK	OK	-	-	-	100	-	-	non_attack
+RES	3a	sp_bull:LK	OK	19	61	33	79	Launch	-105	
+RES	3a	sp_bull:HK	OK	19	61	33	19	Launch	-89	st_from_hit
 RES	3a	sp_lunch:*	OK	4	2	2	253	-	-	st_from_hit
 RES	3a	sp_king:*	OK	52	5	5	202	KD	-	
