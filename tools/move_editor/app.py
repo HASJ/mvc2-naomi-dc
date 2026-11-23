@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import tkinter as tk
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -124,6 +125,8 @@ from . import tooltip as _tip
 from .move_tree_view import MoveTreeView
 from .theme import Theme
 from .char_panel import CharacterPanelMixin
+from .key_actions import KeyActionsMixin
+from . import session as _session
 
 import gen_movelists as gm  # noqa: E402  (tools/ is on sys.path once editor_data is imported)
 
@@ -304,7 +307,7 @@ class _EditorSnapshot:
     overrides: Optional[dict] = None  # the working copy of move_overrides/char_XX.json (override_edit.py)
 
 
-class MoveEditorApp(CharacterPanelMixin):
+class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
     """Main Move Property, State/Animation & Interactive Hitbox Editor window."""
 
     def __init__(self, root: tk.Tk, repo_root: Path) -> None:
@@ -404,6 +407,13 @@ class MoveEditorApp(CharacterPanelMixin):
         self._scrollers: List[ScrollableFrame] = []
         self._menu_items: Dict[str, Tuple[tk.Menu, int]] = {}
         self._key_handlers: Dict[str, Callable[[], None]] = {}
+        self._init_key_state()
+        self._menu_keys: Set[str] = set()  # the keymap ids that have a menu entry showing their accelerator
+        self.state_path: Optional[Path] = None  # where the remembered state lives: run_gui sets it, tests leave it unset
+        self._saved_sashes: Dict[str, int] = {}
+        self._rebuild_thread: Optional[threading.Thread] = None
+        self._rebuild_queue: "queue.Queue[Tuple]" = queue.Queue()
+        self._bg_t0: float = 0.0  # when the running long command started
         self._em_by_key: Dict[str, EditorMove] = {}
         self._cat_by_key: Dict[str, MoveEntry] = {}
         self._tree_prefer: Optional[str] = None
@@ -599,16 +609,58 @@ class MoveEditorApp(CharacterPanelMixin):
             "frame_last": self.last_frame,
             "state_prev": lambda: self._step_state(-1),
             "state_next": lambda: self._step_state(1),
+            "reload": lambda: self.load_char(self.char_id, prompt_dirty=True),
+            "rebuild": self._on_rebuild_exe,
+            "measure": self.measure_movelist,
+            "dup_frame": self._duplicate_current_frame,
+            "del_frame": self._delete_current_frame,
+            "find": self.key_find,
+            "goto": self.key_goto,
+            "insp_next": self.key_inspector_next,
+            "insp_prev": self.key_inspector_prev,
+            "help": self.key_help,
+            "tree_pick": self.key_tree_pick,
+            "tree_fold": self.key_tree_fold,
+            "tree_unfold": self.key_tree_unfold,
+            "box_next": self.key_box_next,
+            "box_prev": self.key_box_prev,
+            "box_move": self.key_box_move,
+            "box_resize": self.key_box_resize,
+            "box_delete": self.key_box_delete,
+            "box_add": self.key_box_add,
+            "layer_toggle": self.key_layer,
+            "zoom_in": self.key_zoom_in,
+            "zoom_out": self.key_zoom_out,
+            **{f"ws_{n}": self.key_workspace_n(n) for n in range(1, 6)},
         }
+
+    # Keys that a text or number field also binds for itself (Tk's emacs-style Ctrl+F / Ctrl+B / Ctrl+P / Ctrl+D, the
+    # notebook's and the text box's Ctrl+Tab): the field's own binding would run first, so the editor's command is bound
+    # on those widget classes too. Ctrl+D / Ctrl+Delete are "nofield" keys: a field keeps them.
+    _CLASS_OVERRIDES = {
+        "find": ("Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox", "Text"),
+        "goto": ("Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox", "Text"),
+        "rebuild": ("Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox", "Text"),
+        "insp_next": ("Text", "TNotebook"),
+        "insp_prev": ("Text", "TNotebook"),
+    }
 
     def _bind_shortcuts(self) -> None:
         actions = self._key_actions()
         self._key_handlers = actions
+        scoped = {"canvas": self.canvas, "tree": self.move_tree.view}  # these keys act only with focus on that widget
         for key in keymap.KEYS:
             if key.id not in actions:
-                continue  # a Part 2 key: listed in keymap.KEYS, its handler is still to come
+                continue
             for seq in key.seqs:
-                self.root.bind_all(seq, lambda e, k=key: self._on_key_event(e, k))
+                handler = lambda e, k=key: self._on_key_event(e, k)  # noqa: E731
+                widget = scoped.get(key.scope)
+                if widget is not None:
+                    widget.bind(seq, handler, add="+")
+                    continue
+                self.root.bind_all(seq, handler)
+                for cls in self._CLASS_OVERRIDES.get(key.id, ()):
+                    self.root.bind_class(cls, seq, handler)  # replaces the class default: a "+" script would follow its `break`
 
         def _step_combobox(event, delta: int):
             w = event.widget
@@ -648,20 +700,34 @@ class MoveEditorApp(CharacterPanelMixin):
         under the focus does not also act on the key (a text box and a number field keep their own keys)."""
         if not keymap.applies(key, self._widget_class(getattr(event, "widget", None))):
             return None
+        state = int(getattr(event, "state", 0) or 0)
+        if key.scope in ("canvas", "tree") and state & 0x4 and not any("Control" in q for q in key.seqs):
+            return None  # Ctrl+Tab, Ctrl+1 ... belong to the global key, not to the plain key under it
         fn = self._key_handlers.get(key.id)
         if fn is None:
             return None
-        fn()
+        self._key_ctx = (str(getattr(event, "keysym", "") or ""), state)
+        try:
+            fn()
+        finally:
+            self._key_ctx = ("", 0)
         return "break"
 
-    def press_key(self, keysym: str, widget=None) -> bool:
-        """What pressing `keysym` does with the focus in `widget` (the canvas by default): the same path as a real key
-        press, for tests and scripts. True when a command ran."""
+    def press_key(self, spec: str, widget=None, state: int = 0) -> bool:
+        """What pressing a key does with the focus in `widget` (the canvas by default): the same path as a real key
+        press, for tests and scripts. `spec` is a keysym ("Left", "space") or a full Tk sequence ("<Alt-Left>",
+        "<Control-Tab>"); `state` adds modifiers the spec does not name (1 = Shift, 4 = Control). True when a command ran."""
         w = widget if widget is not None else self.canvas
-        ev = type("KeyEvent", (), {"widget": w, "keysym": keysym})()
+        where = "canvas" if w is self.canvas else "tree" if w is self.move_tree.view else None
         for key in keymap.KEYS:
-            if key.id in self._key_handlers and any(f"<{keysym}>" == s or s == keysym for s in key.seqs):
-                return self._on_key_event(ev, key) == "break"
+            if key.id not in self._key_handlers or (key.scope in ("canvas", "tree") and key.scope != where):
+                continue
+            for seq in key.seqs:
+                if seq in (spec, f"<{spec}>", f"<Key-{spec}>"):
+                    parts = seq.strip("<>").split("-")
+                    st = state | (1 if "Shift" in parts[:-1] else 0) | (4 if "Control" in parts[:-1] else 0)
+                    ev = type("KeyEvent", (), {"widget": w, "keysym": parts[-1], "state": st})()
+                    return self._on_key_event(ev, key) == "break"
         return False
 
     def _panes(self) -> List[Tuple[str, tk.Misc, tk.Misc]]:
@@ -841,9 +907,15 @@ class MoveEditorApp(CharacterPanelMixin):
     # UI Construction
     # ------------------------------------------------------------------
 
-    def _mcmd(self, menu: tk.Menu, name: str, label: str, command: Callable[[], None], key_id: str = "") -> None:
-        menu.add_command(label=label, command=command, accelerator=keymap.accel(key_id) if key_id else "")
+    def _mcmd(self, menu: tk.Menu, name: str, label: str, command: Callable[[], None], key_id: str = "",
+              accel: Optional[str] = None) -> None:
+        """A menu entry. `key_id` names its keymap entry, which supplies the accelerator shown; `accel` replaces that text
+        for an item that stands for one of several sequences of the same key (the four arrows, the eight layers)."""
+        text = accel if accel is not None else (keymap.accel(key_id) if key_id else "")
+        menu.add_command(label=label, command=command, accelerator=text)
         self._menu_items[name] = (menu, menu.index("end"))
+        if key_id:
+            self._menu_keys.add(key_id)
 
     def _menu_state(self, name: str, enabled: bool) -> None:
         item = self._menu_items.get(name)
@@ -855,7 +927,7 @@ class MoveEditorApp(CharacterPanelMixin):
         self.menubar = mb
         m_file = tk.Menu(mb, tearoff=False)
         self._mcmd(m_file, "save", "Save (C + BIN + backup)", self.save_all, "save")
-        self._mcmd(m_file, "reload", "Reload character", lambda: self.load_char(self.char_id, prompt_dirty=True))
+        self._mcmd(m_file, "reload", "Reload character", lambda: self.load_char(self.char_id, prompt_dirty=True), "reload")
         m_file.add_separator()
         self._mcmd(m_file, "backups", "Backups / Restore...", self._open_backup_dialog)
         self._mcmd(m_file, "git", "Git Commit...", self._open_git_dialog)
@@ -866,26 +938,90 @@ class MoveEditorApp(CharacterPanelMixin):
         m_edit = tk.Menu(mb, tearoff=False)
         self._mcmd(m_edit, "undo", "Undo", self.undo, "undo")
         self._mcmd(m_edit, "redo", "Redo", self.redo, "redo")
+        self._mcmd(m_edit, "redo_alt", "Redo (second key)", self.redo, "redo_alt")
+        m_edit.add_separator()
+        self._mcmd(m_edit, "dup_frame", "Duplicate Frame", self._duplicate_current_frame, "dup_frame")
+        self._mcmd(m_edit, "del_frame", "Delete Frame", self._delete_current_frame, "del_frame")
+        m_edit.add_separator()
+        self._mcmd(m_edit, "find", "Find Move", self.key_find, "find")
+        self._mcmd(m_edit, "goto", "Go to...", self.key_goto, "goto")
         m_edit.add_separator()
         self._mcmd(m_edit, "discard", "Discard Action", self.discard_selected_action)
         mb.add_cascade(label="Edit", menu=m_edit, underline=0)
 
         m_build = tk.Menu(mb, tearoff=False)
         self._mcmd(m_build, "test_game", "Test in Game", self.test_in_game, "test_game")
-        self._mcmd(m_build, "rebuild", "Rebuild EXE", self._on_rebuild_exe)
+        self._mcmd(m_build, "rebuild", "Rebuild EXE", self._on_rebuild_exe, "rebuild")
         m_build.add_separator()
-        self._mcmd(m_build, "measure", "Measure & Update Movelist", self.measure_movelist)
+        self._mcmd(m_build, "measure", "Measure & Update Movelist", self.measure_movelist, "measure")
         m_build.add_checkbutton(label="Update movelist (.ml) on Save", variable=self.var_update_ml)
         mb.add_cascade(label="Build", menu=m_build, underline=0)
 
         m_view = tk.Menu(mb, tearoff=False)
+        m_ws = tk.Menu(m_view, tearoff=False)
+        for n, title in enumerate(("Move", "Character", "Assists & Timers", "Movelist", "Gauge tables"), start=1):
+            self._mcmd(m_ws, f"ws_{n}", title, self.key_workspace_n(n), f"ws_{n}")
+        m_view.add_cascade(label="Workspace", menu=m_ws)
+        m_insp = tk.Menu(m_view, tearoff=False)
+        self._mcmd(m_insp, "insp_next", "Next tab", self.key_inspector_next, "insp_next")
+        self._mcmd(m_insp, "insp_prev", "Previous tab", self.key_inspector_prev, "insp_prev")
+        m_view.add_cascade(label="Inspector", menu=m_insp)
+        m_pane = tk.Menu(m_view, tearoff=False)
+        self._mcmd(m_pane, "pane_next", "Next pane", lambda: self._cycle_pane(1), "pane_next")
+        self._mcmd(m_pane, "pane_prev", "Previous pane", lambda: self._cycle_pane(-1), "pane_prev")
+        m_view.add_cascade(label="Focus pane", menu=m_pane)
+        m_tree = tk.Menu(m_view, tearoff=False)
+        self._mcmd(m_tree, "tree_pick", "Select Move", self.key_tree_pick, "tree_pick")
+        self._mcmd(m_tree, "tree_fold", "Fold Row", self.key_tree_fold, "tree_fold")
+        self._mcmd(m_tree, "tree_unfold", "Unfold Row", self.key_tree_unfold, "tree_unfold")
+        m_view.add_cascade(label="Move tree", menu=m_tree)
+        m_play = tk.Menu(m_view, tearoff=False)
+        for kid, label, fn in (
+            ("play", "Play / Pause", self.toggle_play),
+            ("frame_back", "Frame back", self.prev_frame),
+            ("frame_fwd", "Frame forward", self.next_frame),
+            ("frame_first", "First frame", self.first_frame),
+            ("frame_last", "Last frame", self.last_frame),
+            ("state_prev", "Previous state", lambda: self._step_state(-1)),
+            ("state_next", "Next state", lambda: self._step_state(1)),
+        ):
+            self._mcmd(m_play, kid, label, fn, kid)
+        m_view.add_cascade(label="Playback", menu=m_play)
+        m_view.add_separator()
+        self._mcmd(m_view, "zoom_in", "Zoom In", self.key_zoom_in, "zoom_in")
+        self._mcmd(m_view, "zoom_out", "Zoom Out", self.key_zoom_out, "zoom_out")
+        self._mcmd(m_view, "center", "Center View", self._center_canvas)
         m_theme = tk.Menu(m_view, tearoff=False)
         for mode, label in (("follow", "Follow Windows"), ("light", "Light"), ("dark", "Dark")):
             m_theme.add_radiobutton(label=label, value=mode, variable=self.var_theme, command=lambda m=mode: self.set_theme(m))
         m_view.add_cascade(label="Theme", menu=m_theme)
-        m_view.add_separator()
-        self._mcmd(m_view, "center", "Center View", self._center_canvas)
         mb.add_cascade(label="View", menu=m_view, underline=0)
+
+        m_box = tk.Menu(mb, tearoff=False)
+        self._mcmd(m_box, "box_next", "Next Box", self.key_box_next, "box_next")
+        self._mcmd(m_box, "box_prev", "Previous Box", self.key_box_prev, "box_prev")
+        self._mcmd(m_box, "box_add", "Add Box", self.key_box_add, "box_add")
+        self._mcmd(m_box, "box_delete", "Remove Box", self.key_box_delete, "box_delete")
+        m_box.add_separator()
+        m_mv = tk.Menu(m_box, tearoff=False)
+        m_rs = tk.Menu(m_box, tearoff=False)
+        for sym, word, d in (("Left", "left", (-1, 0)), ("Right", "right", (1, 0)), ("Up", "up", (0, -1)), ("Down", "down", (0, 1))):
+            self._mcmd(m_mv, f"box_move_{sym}", f"Move {word}", lambda d=d: self._nudge_box(d[0], d[1], 0, 0, "move"),
+                       "box_move", keymap.seq_for("box_move", sym))
+            what = {"Left": "Narrow", "Right": "Widen", "Up": "Shorten", "Down": "Heighten"}[sym]
+            self._mcmd(m_rs, f"box_resize_{sym}", what, lambda d=d: self._nudge_box(0, 0, d[0], d[1], "resize"),
+                       "box_resize", keymap.seq_for("box_resize", sym))
+        m_box.add_cascade(label="Move Box", menu=m_mv)
+        m_box.add_cascade(label="Resize Box", menu=m_rs)
+        m_lay = tk.Menu(m_box, tearoff=False)
+        for n, slot in enumerate(BOX_SLOT_ORDER, start=1):
+            self._mcmd(m_lay, f"layer_{n}", f"{slot}", lambda n=n: self.toggle_layer(n), "layer_toggle", str(n))
+        m_box.add_cascade(label="Toggle Layer", menu=m_lay)
+        mb.add_cascade(label="Box", menu=m_box, underline=0)
+
+        m_help = tk.Menu(mb, tearoff=False)
+        self._mcmd(m_help, "help", "Keyboard Shortcuts", self.key_help, "help")
+        mb.add_cascade(label="Help", menu=m_help, underline=0)
         self.root.configure(menu=mb)
 
     def _set_test_button(self, running: bool) -> None:
@@ -899,6 +1035,25 @@ class MoveEditorApp(CharacterPanelMixin):
     def _set_measure_state(self, busy: bool) -> None:
         self.btn_measure.configure(state="disabled" if busy else "normal", text="Measuring..." if busy else "Measure & Update Movelist")
         self._menu_state("measure", not busy)
+        self._progress(busy)
+
+    def _progress(self, busy: bool) -> None:
+        """The status bar's activity bar: it moves while a long command runs in the background."""
+        bar = getattr(self, "progress_bar", None)
+        if bar is None:
+            return
+        if busy:
+            self._bg_t0 = time.monotonic()
+            if not bar.winfo_manager():
+                bar.pack(side="right", padx=(6, 0), before=self._status_lbl)
+            bar.start(18)
+        else:
+            bar.stop()
+            bar.pack_forget()
+
+    def _elapsed(self) -> str:
+        sec = int(time.monotonic() - self._bg_t0)
+        return f"{sec // 60}:{sec % 60:02d}"
 
     def _unsaved_areas(self) -> List[str]:
         """What has unsaved edits: the character data, the source tables and overrides Save writes."""
@@ -965,6 +1120,7 @@ class MoveEditorApp(CharacterPanelMixin):
         self._build_movelist_workspace(self.ws_movelist)
         self._build_gauge_workspace(self.ws_gauge)
         self._apply_tooltips()
+        self._add_key_hints()
 
     def _build_toolbar(self) -> None:
         top = ttk.Frame(self.root, padding=(6, 4))
@@ -1023,6 +1179,9 @@ class MoveEditorApp(CharacterPanelMixin):
         status_lbl = ttk.Label(bar, textvariable=self.var_status, style="Status.TLabel", anchor="w")
         status_lbl.pack(side="left", fill="x", expand=True)
         attach_tooltip(status_lbl, FIELD_TOOLTIPS["status"])
+        self._status_lbl = status_lbl
+        self.progress_bar = ttk.Progressbar(bar, mode="indeterminate", length=120)  # packed only while a long command runs
+        attach_tooltip(self.progress_bar, "A long command (Rebuild EXE, Measure & Update Movelist) is running in the background; the editor stays usable.")
 
     def _mod_version(self) -> str:
         try:
@@ -1069,6 +1228,8 @@ class MoveEditorApp(CharacterPanelMixin):
                 self._sash_tries += 1
                 if self._sash_tries < 25:
                     self.root.after(120, self._place_sashes)
+                return
+            if self._saved_sashes and self._apply_saved_sashes():
                 return
             self._move_top.sashpos(0, 300)
             self._move_top.sashpos(1, max(700, w - 560))
@@ -4718,6 +4879,9 @@ class MoveEditorApp(CharacterPanelMixin):
         if self._measure_running():
             self.set_status("A measurement is already running.")
             return
+        if self._rebuild_running():
+            self._error_dialog("Measure & Update Movelist", "A rebuild is replacing mvc2dc.exe. Wait for it to finish, then measure.")
+            return
         if self._test_proc is not None and self._test_proc.poll() is None:
             self._error_dialog("Measure & Update Movelist", "Close the test game first: the measurement starts the game from the same folder.")
             return
@@ -4736,6 +4900,7 @@ class MoveEditorApp(CharacterPanelMixin):
         if self._measure_running():
             return
         self._measure_char = char_id
+        self._measure_last = ""
         self._measure_queue = q = queue.Queue()
         repo_root = self.repo_root
 
@@ -4769,7 +4934,8 @@ class MoveEditorApp(CharacterPanelMixin):
             self._finish_measure(*done)
             return
         if last.strip():
-            self.set_status(f"Measuring pl{self._measure_char:02x}: {last.strip()[:140]}")
+            self._measure_last = last.strip()[:140]
+        self.set_status(f"Measuring pl{self._measure_char:02x} ({self._elapsed()}): {getattr(self, '_measure_last', 'starting...')}")
         self.root.after(200, self._poll_measure)
 
     def _finish_measure(self, ok: bool, msg: str) -> None:
@@ -4783,13 +4949,44 @@ class MoveEditorApp(CharacterPanelMixin):
         else:
             self._error_dialog("Measure & Update Movelist", f"pl{cid:02x}: {msg}")
 
+    def _rebuild_running(self) -> bool:
+        return self._rebuild_thread is not None and self._rebuild_thread.is_alive()
+
     def _on_rebuild_exe(self) -> None:
+        """Rebuild the PC port on a worker thread: the window stays live, the status bar shows the elapsed time and an
+        activity bar, and the result arrives as a dialog. Only one rebuild runs at a time."""
         if self._measure_running():
             self._error_dialog("Rebuild EXE", "A measurement is using mvc2dc.exe. Wait for it to finish, then rebuild.")
             return
-        self.set_status("Rebuilding mvc2.exe and mvc2dc.exe...")
-        self.root.update_idletasks()
-        ok, msg = rebuild_pc_port(self.repo_root)
+        if self._rebuild_running():
+            self.set_status("A rebuild is already running.")
+            return
+        self._rebuild_queue = q = queue.Queue()
+        repo_root = self.repo_root
+
+        def work() -> None:
+            try:
+                ok, msg = rebuild_pc_port(repo_root)
+            except Exception as exc:  # a crash must reach the user, not die in the thread
+                ok, msg = False, f"{type(exc).__name__}: {exc}"
+            q.put((ok, msg))
+
+        self._menu_state("rebuild", False)
+        self._progress(True)
+        self.set_status("Rebuilding mvc2.exe and mvc2dc.exe (0:00)...")
+        self._rebuild_thread = threading.Thread(target=work, name="rebuild_exe", daemon=True)
+        self._rebuild_thread.start()
+        self.root.after(250, self._poll_rebuild)
+
+    def _poll_rebuild(self) -> None:
+        try:
+            ok, msg = self._rebuild_queue.get_nowait()
+        except queue.Empty:
+            self.set_status(f"Rebuilding mvc2.exe and mvc2dc.exe ({self._elapsed()})...")
+            self.root.after(250, self._poll_rebuild)
+            return
+        self._menu_state("rebuild", True)
+        self._progress(False)
         if ok:
             self.dirty_src_c = False
             self.set_status(msg)
@@ -5136,11 +5333,25 @@ class MoveEditorApp(CharacterPanelMixin):
         self._refresh_statusbar()
 
     def _on_close(self) -> None:
+        """Window close and File > Quit: ask about a running command and about unsaved edits first; nothing is stopped
+        or restored until the user has agreed to close, so Cancel leaves everything as it was."""
         if self._measure_running() and not self._confirm(
             "Measurement running",
             "A measurement is still running. Closing the editor does not stop the game or the scripts it started, and the last step (copying the page into the game folder) would be skipped.\n\nClose anyway?",
         ):
             return
+        if self._rebuild_running() and not self._confirm(
+            "Rebuild running",
+            "A rebuild is still running. Closing the editor does not stop the compiler, so ports/build-dist may be left half installed.\n\nClose anyway?",
+        ):
+            return
+        areas = self._unsaved_areas()
+        save_first = False
+        if areas:
+            res = messagebox.askyesnocancel("Unsaved Changes", "Save changes before closing?\n\nUnsaved: " + ", ".join(areas) + ".")
+            if res is None:
+                return
+            save_first = bool(res)
         if self._test_proc is not None and self._test_proc.poll() is None:
             try:
                 self._test_proc.terminate()
@@ -5149,20 +5360,112 @@ class MoveEditorApp(CharacterPanelMixin):
                 pass
             self._test_proc = None
         self._restore_temp_test_patch()
-        if self.dirty_data or self.dirty_src_c or self._overrides_dirty():
-            res = messagebox.askyesnocancel("Unsaved Changes", "Save changes before closing?")
-            if res is None:
-                return
-            if res:
-                self.save_all()
+        if save_first:
+            self.save_all()
+        self.save_state()
         self.stop_play()
         self.root.destroy()
+
+    # ------------------------------------------------------------------
+    # Remembered state (window, workspace, character, theme, tree search)
+    # ------------------------------------------------------------------
+
+    def state_snapshot(self) -> Dict[str, object]:
+        """What is remembered between runs (session.clean_state keeps what is valid)."""
+        st: Dict[str, object] = {"char": self.char_id, "theme": self.theme.mode, "tree_search": self.move_tree.var_search.get()}
+        m = re.match(r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", self.root.geometry())
+        if m:
+            win: Dict[str, object] = {"w": int(m.group(1)), "h": int(m.group(2)), "x": int(m.group(3)), "y": int(m.group(4))}
+            try:
+                if self.root.state() == "zoomed":
+                    win["zoomed"] = True
+            except tk.TclError:
+                pass
+            st["window"] = win
+        try:
+            st["workspace"] = self.workspaces.tab(self.workspaces.select(), "text")
+            st["inspector"] = self.insp.tab(self.insp.select(), "text")
+        except tk.TclError:
+            pass
+        sashes: Dict[str, int] = {}
+        try:
+            for name, pw, i in (("tree", self._move_top, 0), ("inspector", self._move_top, 1), ("dock", self._move_vp, 0)):
+                v = int(pw.sashpos(i))
+                if v > 0:
+                    sashes[name] = v
+        except tk.TclError:
+            sashes = {}
+        if sashes:
+            st["sashes"] = sashes
+        return st
+
+    def save_state(self) -> bool:
+        """Write the remembered state to `state_path` (nothing when it is unset, as in the tests). False on a write error."""
+        if self.state_path is None:
+            return False
+        try:
+            return _session.save_state(self.state_path, self.state_snapshot())
+        except Exception:  # remembering must never stop the editor from closing
+            return False
+
+    def restore_state(self, state: Optional[Dict[str, object]] = None) -> Dict[str, object]:
+        """Apply the remembered state (read from `state_path`, or the dict given). Returns what was applied."""
+        st = _session.clean_state(state) if state is not None else _session.load_state(self.state_path)
+        if not st:
+            return {}
+        win = st.get("window")
+        if isinstance(win, dict):
+            try:
+                self.root.geometry(_session.fit_geometry(win, self.root.winfo_screenwidth(), self.root.winfo_screenheight()))
+                if win.get("zoomed"):
+                    self.root.state("zoomed")
+            except tk.TclError:
+                pass
+        if st.get("theme") and st["theme"] != self.theme.mode:
+            self.set_theme(str(st["theme"]))
+        cid = st.get("char")
+        if isinstance(cid, int) and cid != self.char_id:
+            self.load_char(cid, prompt_dirty=False)
+        if "tree_search" in st:
+            self.move_tree.set_search(str(st["tree_search"]))
+        for nb, key in ((self.workspaces, "workspace"), (self.insp, "inspector")):
+            for tab in nb.tabs():
+                if nb.tab(tab, "text") == st.get(key):
+                    nb.select(tab)
+        if isinstance(st.get("sashes"), dict):
+            self._saved_sashes = dict(st["sashes"])  # type: ignore[arg-type]
+            self._apply_saved_sashes()
+        return st
+
+    def _apply_saved_sashes(self) -> bool:
+        sh = self._saved_sashes
+        if not sh:
+            return False
+        try:
+            if "tree" in sh:
+                self._move_top.sashpos(0, sh["tree"])
+            if "inspector" in sh:
+                self._move_top.sashpos(1, sh["inspector"])
+            if "dock" in sh:
+                self._move_vp.sashpos(0, sh["dock"])
+        except tk.TclError:
+            return False
+        return True
 
 
 def run_gui(repo_root: Optional[Path] = None, char_id: int = 0x00) -> None:
     root_path = find_repo_root(repo_root)
+    _session.enable_dpi_awareness()  # before the first Tk window exists, or Windows has already scaled the process
     tk_root = tk.Tk()
+    scaling = _session.sane_scaling(tk_root.tk.call("tk", "scaling"))
+    tk_root.tk.call("tk", "scaling", scaling)
     app = MoveEditorApp(tk_root, root_path)
+    f = _session.dpi_factor(scaling)  # the window's pixel sizes were written for 96 dpi: a scaled display gets a larger one
+    if f > 1.0:
+        tk_root.minsize(int(1200 * f), int(740 * f))
+        tk_root.geometry(_session.fit_geometry({"w": int(1580 * f), "h": int(940 * f)}, tk_root.winfo_screenwidth(), tk_root.winfo_screenheight()))
+    app.state_path = _session.default_path()
+    app.restore_state()
     if char_id != 0x00:
-        app.load_char(char_id, prompt_dirty=False)
+        app.load_char(char_id, prompt_dirty=False)  # a character named on the command line beats the remembered one
     tk_root.mainloop()

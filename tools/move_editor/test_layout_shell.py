@@ -60,7 +60,7 @@ class LayoutShellTests(unittest.TestCase):
     def test_menus_hold_the_toolbar_commands(self) -> None:
         menubar = self.root.nametowidget(self.root.cget("menu"))
         labels = [menubar.entrycget(i, "label") for i in range(menubar.index("end") + 1)]
-        self.assertEqual(labels, ["File", "Edit", "Build", "View"])
+        self.assertEqual(labels, ["File", "Edit", "Build", "View", "Box", "Help"])
 
     def test_no_hard_coded_grey_left(self) -> None:
         src = (Path(__file__).parent / "app.py").read_text(encoding="utf-8")

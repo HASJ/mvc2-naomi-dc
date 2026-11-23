@@ -49,6 +49,25 @@ def filter_tree(tree: MoveTree, query: str) -> List[Tuple[Folder, List[Tuple[Ent
     return out
 
 
+def match_list(tree: MoveTree, query: str, limit: int = 200) -> List[Tuple[str, Entry, Optional[Item]]]:
+    """What the "go to" box lists for `query`: [(label, entry, item or None), ...] in tree order, entries first, then
+    the animations and hit rows that match. It reads the same fields the tree search does (`filter_tree`)."""
+    out: List[Tuple[str, Entry, Optional[Item]]] = []
+    for folder, rows in filter_tree(tree, query):
+        for entry, items in rows:
+            label = entry.name + (f"   [{entry.input}]" if entry.input else "")
+            out.append((f"{folder.name}  /  {label}", entry, None))
+            q = query.strip().lower()
+            for item in items:
+                if q and not any(q in t for t in item_terms(item)):
+                    continue  # the entry matched by its own name: its items are only listed when they match too
+                kind = "hit row" if item.kind == "hit" else "animation"
+                out.append((f"{folder.name}  /  {label}  /  {kind}: {item.name}  ({item.raw})", entry, item))
+            if len(out) >= limit:
+                return out[:limit]
+    return out[:limit]
+
+
 class MoveTreeView(ttk.Frame):
     """Search box + tree. `on_pick(entry, item)` runs when the user picks a row (item is None for an entry row)."""
 
@@ -131,6 +150,84 @@ class MoveTreeView(ttk.Frame):
                     self._rows[iid] = ("item", entry, item)
         self.status.configure(text=(f"{n_entries} entries, {n_items} items" + (f" match \"{q}\"" if q else "")
                                     + f"   {SHARED_MARK} = listed by another entry too"))
+
+    # -- the keys ------------------------------------------------------
+    def focus_search(self) -> None:
+        """Ctrl+F: put the cursor in the search box with its text selected."""
+        self.ent_search.focus_set()
+        self.ent_search.selection_range(0, "end")
+        self.ent_search.icursor("end")
+
+    def set_search(self, text: str) -> None:
+        """Set the search text and show the result now (a pending delayed render is dropped)."""
+        self.var_search.set(text)  # its trace queues a delayed render; the one below replaces it
+        if self._after is not None:
+            try:
+                self.after_cancel(self._after)
+            except tk.TclError:
+                pass
+            self._after = None
+        self.render()
+
+    def goto(self, entry: Entry, item: Optional[Item] = None) -> bool:
+        """Select `entry` (or one of its items) as if it were clicked, clearing the search first when it hides the row.
+        True when the row was found."""
+        def locate() -> Optional[str]:
+            if item is None:
+                return self.find(key=entry.key)
+            return self.find(kind=item.kind, ref=item.ref, prefer_entry=entry.key)
+        iid = locate()
+        if iid is None and self.var_search.get().strip():
+            self.set_search("")
+            iid = locate()
+        if iid is None:
+            return False
+        self.view.see(iid)
+        self.pick(iid)
+        return True
+
+    def pick_focused(self) -> None:
+        """Enter: select the row under the cursor (a folder row folds or unfolds)."""
+        iid = self.view.focus() or (self.view.selection() or [""])[0]
+        if not iid:
+            return
+        if iid not in self._rows:
+            self.view.item(iid, open=not self.view.item(iid, "open"))
+            return
+        self._last = None
+        self.view.selection_set(iid)
+        self._on_select()
+
+    def fold(self, opened: bool) -> None:
+        """Left (opened=False) folds an open row, else goes to its parent; Right unfolds a folded row, else goes to its
+        first child. The Treeview's own Left / Right do the first half; this adds the second and keeps it testable."""
+        iid = self.view.focus() or (self.view.selection() or [""])[0]
+        if not iid:
+            kids = self.view.get_children("")
+            if kids:
+                self._go(kids[0])
+            return
+        kids = self.view.get_children(iid)
+        if opened:
+            if kids and not self.view.item(iid, "open"):
+                self.view.item(iid, open=True)
+            elif kids:
+                self._go(kids[0])
+        else:
+            if kids and self.view.item(iid, "open"):
+                self.view.item(iid, open=False)
+            else:
+                parent = self.view.parent(iid)
+                if parent:
+                    self._go(parent)
+
+    def _go(self, iid: str) -> None:
+        """Move the cursor to a row (a move or item row picks it, a folder row only highlights)."""
+        self.view.focus(iid)
+        self.view.see(iid)
+        self._last = None
+        self.view.selection_set(iid)
+        self._on_select()
 
     # -- selection -----------------------------------------------------
     def _on_select(self, _evt=None) -> None:
