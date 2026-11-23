@@ -430,7 +430,7 @@ def _specs() -> List[_Spec]:
             (("src/pl_sub.c", r"hop_min_rise_tbl\[pl_w->pl_type\]"),),
             "A Super Hop (a super jump with down held for 5 frames, pl_hop_ck) can only start to stop once the fighter has "
             "risen this far over the floor: a press made lower waits until then. It sets the lowest hop. The stop itself "
-            "(hop_stop) adds to it, and the steering of a hop is the super jump's (sjctrl, sjlim).",
+            "(hop_stop) adds to it. The hop's steering (hopctrl, hoplim) starts when the stop does.",
             lo=0,
         )
     )
@@ -445,6 +445,34 @@ def _specs() -> List[_Spec]:
             lo=1, hi=63,
         )
     )
+    sp.append(
+        _Spec(
+            "hopctrl", "Super Hop", "hop_ctrl_tbl", "src/chrmove.c", 6, "Sint16",
+            tuple(
+                (f"{d}_{s}", f"Super Hop steering, {dn.lower()} jump, stick {sn}")
+                for d, dn in (("neutral", "neutral"), ("fwd", "forward"), ("back", "back"))
+                for s, sn in (("fwd", "forward"), ("back", "back"))
+            ),
+            "1/256 dot per frame, added each frame", _X256, "dots per frame²",
+            (("src/pl_sub.c", r"hop_ctrl_tbl\[pl_w->pl_type\]"),),
+            "Steering a Super Hop (pl_sjump_ctrl): laid out like the super jump's (sjctrl) and used in its place from the frame "
+            "the hop's stop starts (pl_hop_ck) until the fighter lands or a new jump starts (an air jump or a wall jump is "
+            "a new jump and steers like a super jump). From the 8th frame of the jump, holding forward or back adds this "
+            "much to the sideways speed every frame. It starts as a copy of the super jump's numbers.",
+        )
+    )
+    for prefix, table, label in (("hoplim", "hop_limit_tbl", "Super Hop"), ("hoplim_up", "hop_limit_up_tbl", "Super Hop when sped up")):
+        sp.append(
+            _Spec(
+                prefix, "Super Hop", table, "src/chrmove.c", 2, "Sint16",
+                tuple((i, f"{label}: sideways speed {n}") for i, n in lim), walk_unit, _X256, "dots per frame",
+                (("src/pl_sub.c", r"tbl = %s\b" % table),),
+                "The sideways speed in the air is held between these two numbers while a Super Hop is under way, in place of "
+                "the super jump's (sjlim, pl_jump_move): from the frame the hop's stop starts until the fighter lands or a new "
+                "jump starts. The first number is the limit toward the front (negative), the second the limit away from it "
+                "(positive). It starts as a copy of the super jump's numbers.",
+            )
+        )
     sp.append(
         _Spec(
             "brake", "Walking", "brake_acc_tbl", "src/chrmove.c", 1, "Sint16",

@@ -153,6 +153,41 @@ class TodaysBehaviourTests(unittest.TestCase):
         self.assertEqual((p.get("hop_stop").lo, p.get("hop_stop").hi), (1, 63))
         self.assertNotRegex(sub, r"HOP_STOP_FRAMES\s+\d|HOP_MIN_RISE\s+\d")  # the constants are gone
 
+    def test_08_super_hop_steering_tables_copy_the_super_jump_ones(self) -> None:
+        """hop_ctrl_tbl, hop_limit_tbl and hop_limit_up_tbl start as copies of sjump_ctrl_tbl, sjump_limit_tbl and
+        sjump_limit_up_tbl, for all 59 characters, so a hop steers as it did before it had tables of its own. The game
+        reads them in pl_sub.c, through the one gate pl_hop_steer_ck."""
+        twins = (("hopctrl", "sjctrl", ("neutral_fwd", "neutral_back", "fwd_fwd", "fwd_back", "back_fwd", "back_back")),
+                 ("hoplim", "sjlim", ("min", "max")), ("hoplim_up", "sjlim_up", ("min", "max")))
+        for c in CHARS:
+            r = cp.read_character(REPO, c)
+            for hop, sj, fields in twins:
+                for f in fields:
+                    self.assertEqual(r.get(f"{hop}_{f}").value, r.get(f"{sj}_{f}").value, f"{c:#04x} {hop}_{f}")
+        p = cp.read_character(REPO, 0x13)
+        for pid in ("hopctrl_fwd_back", "hoplim_min", "hoplim_max", "hoplim_up_min", "hoplim_up_max"):
+            self.assertEqual(p.get(pid).group, "Super Hop", pid)
+            self.assertEqual(p.get(pid).read_at[0].split(":")[0], "src/pl_sub.c", pid)
+            self.assertEqual((p.get(pid).lo, p.get(pid).hi), (-32768, 32767), pid)
+        self.assertEqual(p.get("hoplim_min").dots, p.get("sjlim_min").dots)
+        sub = (REPO / "src" / "pl_sub.c").read_text(encoding="latin-1")
+        self.assertRegex(sub, r"static int pl_hop_steer_ck\(\s*PLAYER_WORK \*pl_w\s*\)\s*\{\s*return pl_w->sjump_flag && "
+                              r"pl_w->hop_cool_cnt == HOP_COOL_WAIT && pl_w->hop_active")
+        self.assertEqual(len(re.findall(r"pl_hop_steer_ck\( pl_w \)", sub)), 2)  # pl_jump_move and pl_sjump_ctrl
+        # hop_active is set once, where the stop arms hop_cool_cnt, and cleared at each new rise
+        self.assertEqual(len(re.findall(r"hop_active = 1", sub)), 1)
+        act = (REPO / "src" / "pl_act.c").read_text(encoding="latin-1")
+        main = (REPO / "src" / "pl_main.c").read_text(encoding="latin-1")
+        damage = (REPO / "src" / "pl_dmg.c").read_text(encoding="latin-1")
+        for source, names in ((act, ("pl_air_jump_ck", "pl_wall_jump_ck", "act_sjump", "act_air_recover")),
+                              (main, ("act_change_out_recover", "pl_caught"))):
+            for name in names:
+                with self.subTest(reset=name):
+                    body = re.search(rf"(?ms)^\w[^\n]*\b{name}\([^\n]+\)\n\{{(.*?)^\}}", source)
+                    self.assertIsNotNone(body)
+                    self.assertIn("pl_w->hop_active = 0", body.group(1))
+        self.assertRegex(damage, r"dm_w->guard_cnt = 0\s*;\s*dm_w->hop_active = 0")
+
 
 class PatchTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -222,6 +257,12 @@ class PatchTests(unittest.TestCase):
             cp.set_property(self.tmp, 0x00, "hop_stop", 64)  # 0x40 is the hit lock in hop_stop_cnt
         with self.assertRaises(SrcPatchError):
             cp.set_property(self.tmp, 0x00, "hop_min", -1)
+        with self.assertRaises(SrcPatchError):
+            cp.set_property(self.tmp, 0x00, "hopctrl_fwd_back", 40000)  # does not fit a Sint16
+        with self.assertRaises(SrcPatchError):
+            cp.set_property(self.tmp, 0x00, "hoplim_up_max", 1.5)
+        with self.assertRaises(SrcPatchError):
+            cp.set_property(self.tmp, 0x3B, "hoplim_min", -1)  # no 60th character
         with self.assertRaises(SrcPatchError):
             cp.set_property(self.tmp, 0x00, "airdash_3", 5)  # the default hop does not read this number
         with self.assertRaises(SrcPatchError):
