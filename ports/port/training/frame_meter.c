@@ -218,14 +218,12 @@ static void step_advantage(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap, con
         int just_stunned = (pt[s]->active_slot && (pt[s]->in_hitstun || pt[s]->in_blockstun) && !adv->prev_def_stun[s]);
         if (just_stunned) {
             int att = s ^ 1;
-            if (!adv->active || adv->att_side != att) {
-                adv->active = 1;
-                adv->att_side = att;
-                adv->count = 0;
-                adv->att_finished = 0;
-                adv->def_finished = 0;
-                fm->has_cur_advantage[0] = fm->has_cur_advantage[1] = 0;
-            }
+            adv->active = 1;
+            adv->att_side = att;
+            adv->count = 0;
+            adv->att_finished = 0;
+            adv->def_finished = 0;
+            fm->has_cur_advantage[0] = fm->has_cur_advantage[1] = 0;
         }
         adv->prev_def_stun[s] = (unsigned char)(pt[s]->active_slot && (pt[s]->in_hitstun || pt[s]->in_blockstun));
     }
@@ -465,6 +463,29 @@ int fm_run_check_cli(void) {
             host_log("DISPLAY_CHECK FAIL fm_multihit_gap: gap_cnt=%d (want 3)", gap_cnt);
             return 1;
         }
+    }
+
+    /* A second hit after a stun gap starts a new advantage window. */
+    fm_init(&fm);
+    for (f = 1; f <= 18; f++) {
+        test_init_snap(&snap, (unsigned int)f);
+        if (f >= 2 && f <= 14) {
+            snap.fighters[0].is_attacking = 1;
+            snap.fighters[0].actionable = 0;
+            snap.fighters[0].act_st = 20;
+            snap.fighters[0].atck_no = 1;
+            snap.fighters[0].has_atck_box = (f == 4 || f == 8);
+        }
+        if ((f >= 4 && f <= 5) || (f >= 8 && f <= 12)) {
+            snap.fighters[1].in_blockstun = 1;
+            snap.fighters[1].actionable = 0;
+        }
+        fm_step(&fm, &snap);
+    }
+    if (!fm.has_advantage[0] || fm.last_advantage[0] != -2) {
+        host_log("DISPLAY_CHECK FAIL fm_stun_gap: adv=%d has=%d (want -2)",
+                 fm.last_advantage[0], fm.has_advantage[0]);
+        return 1;
     }
 
     /* 3. Simultaneous both assists on P1 side (work_no 2 and 4 both active alongside point 0 & 1) */
