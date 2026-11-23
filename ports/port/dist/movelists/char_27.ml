@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	5	10	5	+6	+5	M	Overhead
 MOVE	NORM	Jump MP	j.MP	6	8	2	+17	+12	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	5	13	+20	+13	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	4	+14	+9	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	12	12	+17	+12	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	3	13	+17	+12	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	14	-1	-6	M	Overhead,AirFin
 MOVE	CMD	Inazuma Kick	6+HK	31	8	12	+3	-2	M	Overhead
 MOVE	CMD	Jump Up MK	j.8MK	7	12	12	+17	+12	M	Overhead

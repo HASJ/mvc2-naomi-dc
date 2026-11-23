@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	5	2	8	+4	+3	M	Low
 MOVE	NORM	Crouch MK	2MK	7	3	13	+3	-2	M	Low
 MOVE	NORM	Crouch HK	2HK	10	4	33	KD	-19	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	5	+6	+5	M	Overhead
-MOVE	NORM	Jump MP	j.MP	5	8	2	+2	+3	M	Overhead
+MOVE	NORM	Jump MP	j.MP	5	11	-	+2	+3	M	Overhead
 MOVE	NORM	Jump HP	j.HP	9	5	13	+11	+6	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	8	10	0	+7	+6	M	Overhead
-MOVE	NORM	Jump MK	j.MK	10	4	12	+18	+2	M	Overhead
+MOVE	NORM	Jump MK	j.MK	10	7	9	+18	+2	M	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	8	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Collarbone Breaker	6+HP	23	8	20	+1	-6	M	Overhead
 MOVE	CMD	Jumping Kick	6+HK	19	2	14	-4	-5	M	
@@ -44,3 +44,4 @@ MOVE	SPEC	Air Hadouken (HP)	air 236+HP	11	1	55	-	-	M	Projectile
 MOVE	HYPER	Shinkuu Hadouken	236+PP	27	1	111	KD	-16	M	Projectile
 MOVE	HYPER	Shinkuu Tatsumaki Senpuukyaku	214+KK	29	108	11	KD	-4	M	
 MOVE	HYPER	Shin Shoryuken	623+PP	16	42	43	KD	-56	M	Invuln:1-25F
+NOTE	Jump MP: recovery continues in a later state, so it is not listed
