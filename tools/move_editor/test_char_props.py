@@ -135,6 +135,25 @@ class TodaysBehaviourTests(unittest.TestCase):
                     self.assertEqual(r.get(f"airjump_{d}_{f}").value, r.get(f"jump_{d}_{f}").value, f"{c:#04x} {d} {f}")
 
 
+    def test_07_super_hop_tables_keep_the_old_constants(self) -> None:
+        """hop_min_rise_tbl and hop_stop_tbl start as the two constants pl_hop_ck used (HOP_MIN_RISE 60.0 units = 28 dots,
+        HOP_STOP_FRAMES 5), one number each for all 59 characters; the game reads them by pl_type and the stop is clamped
+        to the range the editor allows."""
+        for c in CHARS:
+            r = cp.read_character(REPO, c)
+            self.assertEqual(r.get("hop_min").value, 7168, f"{c:#04x}")
+            self.assertEqual(r.get("hop_stop").value, 5, f"{c:#04x}")
+        p = cp.read_character(REPO, 0x13)
+        self.assertEqual(p.get("hop_min").dots, 28.0)
+        self.assertAlmostEqual(p.get("hop_min").dots * cp.DOT_Y, 60.0, places=4)
+        self.assertEqual(p.get("hop_min").read_at[0].split(":")[0], "src/pl_sub.c")
+        self.assertEqual(p.get("hop_stop").read_at[0].split(":")[0], "src/pl_sub.c")
+        sub = (REPO / "src" / "pl_sub.c").read_text(encoding="latin-1")
+        self.assertRegex(sub, r"#define\s+HOP_STOP_MAX\s+0x3F")
+        self.assertEqual((p.get("hop_stop").lo, p.get("hop_stop").hi), (1, 63))
+        self.assertNotRegex(sub, r"HOP_STOP_FRAMES\s+\d|HOP_MIN_RISE\s+\d")  # the constants are gone
+
+
 class PatchTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = temp_repo(0x00)
@@ -197,6 +216,12 @@ class PatchTests(unittest.TestCase):
             cp.set_property(self.tmp, 0x00, "weight", -1)  # Uint8
         with self.assertRaises(SrcPatchError):
             cp.set_property(self.tmp, 0x00, "airjump_n", 3)
+        with self.assertRaises(SrcPatchError):
+            cp.set_property(self.tmp, 0x00, "hop_stop", 0)  # 0 would divide by zero in pl_hop_ck
+        with self.assertRaises(SrcPatchError):
+            cp.set_property(self.tmp, 0x00, "hop_stop", 64)  # 0x40 is the hit lock in hop_stop_cnt
+        with self.assertRaises(SrcPatchError):
+            cp.set_property(self.tmp, 0x00, "hop_min", -1)
         with self.assertRaises(SrcPatchError):
             cp.set_property(self.tmp, 0x00, "airdash_3", 5)  # the default hop does not read this number
         with self.assertRaises(SrcPatchError):

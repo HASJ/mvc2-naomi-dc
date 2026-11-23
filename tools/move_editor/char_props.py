@@ -299,6 +299,8 @@ class _Spec:
     reads: Tuple[Tuple[str, str], ...]
     desc: str
     rows: int = 59
+    lo: Optional[int] = None  # the lowest number the game can use, when that is above the C type's
+    hi: Optional[int] = None  # and the highest
 
 
 _RANGES = {"Sint16": (-32768, 32767), "Uint8": (0, 255), "Sint8": (-128, 127), "Sint32": (-(2**31), 2**31 - 1)}
@@ -419,6 +421,28 @@ def _specs() -> List[_Spec]:
             (("src/pl_sub.c", r"sjump_ctrl_tbl\[pl_w->pl_type\]"),),
             "Steering a super jump (pl_sjump_ctrl): from the 8th frame, holding forward or back adds this much to the "
             "sideways speed every frame, by the jump's direction and by whether the stick is held forward or back.",
+        )
+    )
+    sp.append(
+        _Spec(
+            "hop_min", "Super Hop", "hop_min_rise_tbl", "src/chrmove.c", 1, "Sint16",
+            (("v", "Super Hop: lowest height it can stop at"),), "1/256 dot", _X256, "dots above the floor",
+            (("src/pl_sub.c", r"hop_min_rise_tbl\[pl_w->pl_type\]"),),
+            "A Super Hop (a super jump with down held for 5 frames, pl_hop_ck) can only start to stop once the fighter has "
+            "risen this far over the floor: a press made lower waits until then. It sets the lowest hop. The stop itself "
+            "(hop_stop) adds to it, and the steering of a hop is the super jump's (sjctrl, sjlim).",
+            lo=0,
+        )
+    )
+    sp.append(
+        _Spec(
+            "hop_stop", "Super Hop", "hop_stop_tbl", "src/chrmove.c", 1, "Uint8",
+            (("v", "Super Hop: frames its rise takes to stop"),), "frames (1 to 63)", None, "",
+            (("src/pl_sub.c", r"hop_stop_tbl\[pl_w->pl_type\]"),),
+            "Once a Super Hop starts to stop (pl_hop_ck), the rise speed is multiplied each frame by (n-1)/n with n counting "
+            "down from this number to 1, so 1 stops the rise at once and a bigger number is a longer, gentler stop that "
+            "climbs higher. The game keeps 0x40 and 0x80 in the same counter for the hit lock and the wait, so it is 1 to 63.",
+            lo=1, hi=63,
         )
     )
     sp.append(
@@ -567,6 +591,8 @@ def _spec_props(root: Path, char_id: int, spec: _Spec) -> List[Prop]:
     tbl = _table(root, spec.file, spec.table)
     reads = [s for s in (_site(root, f, p) for f, p in spec.reads) if s]
     lo, hi = _RANGES[spec.ctype]
+    lo = lo if spec.lo is None else spec.lo
+    hi = hi if spec.hi is None else spec.hi
     out: List[Prop] = []
     for k, (suffix, name) in enumerate(spec.fields):
         idx = char_id * spec.stride + k
