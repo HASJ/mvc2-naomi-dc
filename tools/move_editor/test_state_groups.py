@@ -482,8 +482,15 @@ class ThrowsFolderTests(unittest.TestCase):
 
     def test_a_grab_the_code_chains_into_another_animation_takes_that_animation_too(self) -> None:
         # Shuma-Gorath: the powered-up attack grabs with (15, stance + 3), and each of them carries on into (15, 6)
-        self.assertEqual(self.states_of(0x2D, "throw:4:setter"), {3, 4, 5, 6})
+        self.assertTrue({3, 4, 5, 6} <= self.states_of(0x2D, "sp_chaos@"))
         self.assertEqual(self.leftover_states(0x2D), {8, 9})
+
+    def test_a_grab_that_hands_the_fighter_to_a_special_is_that_specials(self) -> None:
+        # power_catch (src/s_pl2d.c) runs from a strong attack while Chaos Dimension's power-up lasts and sets
+        # `pl_sp_type = pl2d_sp_chaos` and routine_2 = 3, the step of sp_chaos that is its catch: a part of Chaos Dimension
+        self.assertEqual(self.states_of(0x2D, "sp_chaos@"), {3, 4, 5, 6, 7})
+        throws = tree_for(0x2D).folder("Throws")
+        self.assertFalse([e.name for e in throws.entries if e.key.endswith(":setter")], "a setter entry is left in Throws")
 
     def test_one_input_with_a_random_pick_is_one_entry(self) -> None:
         # Captain Commando: HP on the ground is one of three throws picked by Rnd(), numbered 0, 4 and 5 by the code

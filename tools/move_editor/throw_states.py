@@ -498,6 +498,7 @@ class ThrowSpec:
     why: List[str] = field(default_factory=list)
     partial: bool = False  # a routine could not be followed: states of another throw may be listed
     setters: List[str] = field(default_factory=list)  # a special or hyper that sets this number itself: its routines
+    hands_to: List[str] = field(default_factory=list)  # the specials (`sp_chaos`) a setter hands the fighter to, by `pl_sp_type = pl2d_sp_chaos`
 
     @property
     def stances(self) -> List[str]:
@@ -551,6 +552,9 @@ def extract_throw_specs(funcs: Dict[str, "object"], defs: Dict[str, int], char_i
             s = spec(no)
             if not s.inputs and not s.command and fname not in s.setters:
                 s.setters.append(fname)
+                for sp_name in re.findall(r"\bpl_sp_type\s*=(?!=)\s*pl\w\w_(sp_\w+)\s*;", fn.text):
+                    if sp_name not in s.hands_to:
+                        s.hands_to.append(sp_name)
     for no, s in specs.items():
         run = _Run(funcs, defs, explore=True, tables=itables)
         for fname in (pre + "catch_set", pre + "catch", pre + "hold"):

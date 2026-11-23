@@ -632,7 +632,14 @@ class _Builder:
             folder.entries.extend(followups.pop(m.key, []))
         for sp in self.throws:  # a grab no catalog move owns (the dash throw): an entry of its own in Throws
             loose = [f for f in sp.setters if f not in self.grab_owned]
-            if loose and (sp.states or sp.atck_nos):
+            owner = self._move_it_hands_to(sp) if loose else None
+            if owner is not None and (sp.states or sp.atck_nos):  # the grab is a routine of a special: that special's
+                for ref in sp.states:
+                    self.add(owner, self.anim_item(ref, "throw"))
+                for row in sp.atck_nos:
+                    self.add(owner, self.hit_item(row, "throw"))
+                owner.items.sort(key=lambda i: (i.kind == "hit", i.effect))
+            elif loose and (sp.states or sp.atck_nos):
                 e = Entry(f"throw:{sp.catch_no}:setter", self.setter_throw_name(loose[0]), "move", "")
                 for ref in sp.states:
                     self.add(e, self.anim_item(ref, "throw"))
@@ -722,6 +729,13 @@ class _Builder:
                             if not any(i.ref == nxt and i.kind == "anim" for i in e.items):
                                 self.add(e, self.anim_item(nxt, "continues"))
                                 todo.append(nxt)
+
+    def _move_it_hands_to(self, sp: ThrowSpec) -> Optional[Entry]:
+        """The one special or hyper entry that a grab's setter hands the fighter to (`pl_sp_type = pl2d_sp_chaos` -> `sp_chaos`).
+
+        Shuma-Gorath's powered-up attack grabs from a routine no move's walk reaches, then runs Chaos Dimension's catch routines."""
+        found = [e for f in ("Specials", "Hypers") for e in self.folders[f].entries if e.key.split("@")[0] in sp.hands_to]
+        return found[0] if len(found) == 1 else None
 
     def _note_twins(self, folders: List[Folder]) -> None:
         """A leftover throw animation that is the very same sequence as a state listed elsewhere gets a note saying
