@@ -387,7 +387,12 @@ walk. Two of the rules behind them:
   in a row (`PLAYER_WORK.hop_down_cnt`, counted every frame in `pl_hop_cool_ck`, so a quarter circle or a tap never
   counts) while rising in a super jump
   (`sjump_flag != 0` and `spd.y > 0`) calls `pl_hop_ck` (`src/pl_sub.c`) to ease `spd.y` down to zero over
-  `HOP_STOP_FRAMES` (5) frames after passing `HOP_MIN_RISE` (60.0 units), tracked in `PLAYER_WORK.hop_stop_cnt`. It hooks
+  `hop_stop_tbl[pl_type]` frames (5 for everyone today; each frame `spd.y` is multiplied by (n-1)/n with n counting down,
+  and the table is held to 1..`HOP_STOP_MAX` (63), since `hop_stop_cnt` also holds `HOP_LOCK` and `HOP_PENDING`) after
+  passing `hop_min_rise_tbl[pl_type]` (1/256 dot above the ground, 7168 = 28 dots = the 60.0 units it used to be
+  everywhere), both in `src/chrmove.c`, tracked in `PLAYER_WORK.hop_stop_cnt`. The steering of a hop is the super jump's
+  (`sjump_ctrl_tbl`, `sjump_limit_tbl`): a hop is a super jump whose rise stops early, so it has no tables of its
+  own. `pl_hop_ck` hooks
   at the top of `pl_sjump_ctrl` (so it runs before the early returns and during air attacks and air jumps) and in
   `act_jump_air` (`src/pl_main.c`) for wall jumps that kept `sjump_flag`. Normal jumps (`sjump_flag == 0`), the
   computer (`cpu_flag`), and Felicia's custom wall jump (`TBL_TJUMP`) are excluded, and `hop_stop_cnt` resets when a

@@ -31,7 +31,7 @@
   - The game's getenv is a generated stub, so the trace reads MVC2_HOP_TRACE through the port's host_env_on().
   - Task 2, Super Hop on a ground superjump (Ruby Heart 13; launch '4900+3:down,4903+5:up', first air frame 4907):
       no 2                       719.3 (40 frames)      unchanged
-      2 at 4906 (held or tapped)  130.4 (5 frames)       earliest hop: waits for HOP_MIN_RISE, then 5-frame ease-off
+      2 at 4906 (held or tapped)  130.4 (5 frames)       earliest hop: waits for hop_min_rise_tbl (28 dots), then the 5-frame ease-off of hop_stop_tbl
       2 at 4908                   161.4                  1 and 3 give the same
       2 at 4918                   467.3 (19 frames)
       forward superjump +/- hop   spd.x identical frame by frame
