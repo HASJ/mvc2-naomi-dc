@@ -33,6 +33,7 @@ extern void sdl_audio_step_silent(void);
 #define TM_ACCEPT_FRAMES 45
 #define TM_CHARGE_FRAMES 50
 #define TM_AIR_DY 4.0f      /* P1 is in the air when it is this far above P2, who stands on the floor (stage units) */
+#define TM_ACT_SUPER 29     /* N_SUPER (include/pl_def.h): every hyper's routine is entered through act_st_set(pl_w, N_SUPER) (src/pl_main.c:1739) */
 #define TM_EARLY_DELAY 8    /* the proof pass of a box that was still on when P1 landed: the air attack pressed this many frames after the jump */
 
 /* Dreamcast home character select grid (src/ef05_card.c: ef05_home_grid_tbl). The three Abyss fighters are not on it. */
@@ -72,7 +73,15 @@ static FM_STATE                 g_fm;
 static int                      g_have_snap;
 static int                      g_p1_wn, g_p2_wn;
 static int                      g_boot_ok;
-static int                      g_trace; /* MVC2_MEASURE_TRACE=1: one stderr line per frame */
+static int                      g_trace; /* the job being measured is traced: one line per frame (see tm_trace_job) */
+static int                      g_trace_want; /* MVC2_MEASURE_TRACE is set */
+static FILE*                    g_trace_f;    /* MVC2_MEASURE_TRACE=<path>: the trace goes to that file (appended) instead of stderr, which
+                                                 tools/measure_movelists.py keeps only the last line of */
+static const char*              g_trace_jobs; /* MVC2_MEASURE_JOB=<id>[,<id>...]: trace only the jobs whose move id contains one of these */
+
+static FILE* tm_trace_out(void) {
+    return g_trace_f != NULL ? g_trace_f : stderr;
+}
 
 typedef struct TM_TRACK {
     int      p1_attacked;
@@ -133,6 +142,7 @@ typedef struct TM_TRACK {
     int      chain_special;
     int      chain_special_act;  /* ...its act_st */
     unsigned short chain_special_anim; /* ...and its animation */
+    int      saw_super;          /* P1 was in N_SUPER or a super freeze was on after the setup: the hyper the input asked for started */
 } TM_TRACK;
 static TM_TRACK g_tr;
 static int      g_in_input; /* tm_run_input is still feeding tokens: a short busy run between two of them is not the move */
@@ -163,6 +173,9 @@ static void tm_observe(void) {
     p2 = &g_snap.fighters[g_p2_wn];
     d2 = &g_di.fighters[g_p2_wn];
 
+    if (p1->act_st == TM_ACT_SUPER || g_snap.hyper_stop) {
+        g_tr.saw_super = 1;
+    }
     if (!p1->actionable && !g_tr.busy_done) {
         g_tr.busy_started = 1;
         g_tr.busy_frames++;
@@ -296,11 +309,22 @@ static void tm_tick(uint32_t p1_bits) {
     if (g_trace && g_have_snap) {
         const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
         const FM_SLOT* sl = &g_fm.slots[g_p1_wn];
-        fprintf(stderr, "T in=%05x st=%d atk=%d box=%d hs=%d act=%d ano=%02x anim=%04x | mv=%d sa=%d hmd=%d su=%d | seg=%d clk=%d cbox=%d p2hs=%d p2st=%d p2bl=%d x=%.0f/%.0f\n",
+        fprintf(tm_trace_out(), "T in=%05x st=%d atk=%d box=%d hs=%d act=%d ano=%02x anim=%04x | mv=%d sa=%d hmd=%d su=%d | seg=%d clk=%d cbox=%d p2hs=%d p2st=%d p2bl=%d hy=%d x=%.0f/%.0f y=%.0f\n",
                 (unsigned)p1_bits, p1->act_st, p1->is_attacking, p1->has_atck_box, p1->in_hitstop, p1->actionable, p1->atck_no,
                 (unsigned)p1->anim_no, sl->in_move, sl->saw_active, sl->has_move_data, sl->last_startup, g_tr.anim_seg, g_tr.cur_clock,
                 g_tr.cur_box, g_snap.fighters[g_p2_wn].in_hitstop, g_snap.fighters[g_p2_wn].in_hitstun,
-                g_snap.fighters[g_p2_wn].in_blockstun, p1->x, g_snap.fighters[g_p2_wn].x);
+                g_snap.fighters[g_p2_wn].in_blockstun, g_snap.hyper_stop, p1->x, g_snap.fighters[g_p2_wn].x, p1->y);
+        if (p1->has_atck_box) {
+            /* the screen boxes of this frame: P1's attack boxes (A) and P2's hurt boxes (H), x0 y0 x1 y1 */
+            int bi;
+            for (bi = 0; bi < g_snap.box_count && bi < MVC2_TR_MAX_BOXES; bi++) {
+                const MVC2_TR_BOX* b = &g_snap.boxes[bi];
+                if ((b->kind == MVC2_TR_BOX_ATCK && b->side == 0 && b->active) || (b->kind == MVC2_TR_BOX_HURT && b->side == 1)) {
+                    fprintf(tm_trace_out(), "B %c %.0f %.0f %.0f %.0f live=%d fl=%x\n", b->kind == MVC2_TR_BOX_ATCK ? 'A' : 'H', b->x0, b->y0, b->x1, b->y1,
+                            b->active, (unsigned)b->flags);
+                }
+            }
+        }
     }
 }
 
@@ -386,6 +410,9 @@ static uint32_t tm_buttons(const char* s, int hyper, int* chain) {
 }
 
 static int g_chain_tight; /* the chain retry: both fighters pressed together (tm_close_in) and the second press held from the first frame */
+static int g_air_close;   /* an air chain's contact pass starts from the pushed-together stand (tm_run_chain_contact_pass); g_air_close_used: it was the one that touched */
+static int g_air_close_used;
+static int g_air_low;     /* a contact pass of this job touched P2 only from the late, low jumps of tm_run_contact_pass (note token air_low) */
 static int g_mash_waits;  /* the presses of this job that tm_chain_press held back from a mash special (see tm_mash) */
 
 #define TM_N_NML_ATCK 20 /* act_st of a normal attack: N_NML_ATCK, include/pl_def.h:88, set by nml_atck_set (pl_act.c:1032) */
@@ -792,6 +819,44 @@ static void tm_range_walk_back(float goal) {
     }
 }
 
+/* far = 1 is the whiff pass (the center placement, a 427 gap); TM_FAR_APART is the same with P1 then walked back to the widest gap
+   the screen allows, for a move whose body reaches P2 from 427 (see tm_measure_job_passes) */
+#define TM_FAR_APART 2
+/* the widest gap a pass walks to: the screen keeps each fighter within 285 stage units of its center (src/pl_sub.c:1158,1167), so
+   two fighters stand at most 570 apart, and one that outruns the camera is put into a dash (stage_end_l, src/pl_sub.c:1206), so the
+   walk stops a little short of it */
+#define TM_APART_GAP 540.0f
+
+static int tm_job_is_air(const TM_JOB* job);
+static void tm_close_in(void);
+
+/* Walks P1 backwards until the gap to P2 reaches `goal` stage units, or stops growing (the walk is held up), then lets the walk end. */
+static void tm_walk_apart(float goal) {
+    float prev = -1.0f;
+    int f, still = 0;
+    for (f = 0; f < 200 && g_have_snap; f++) {
+        float gap = g_snap.fighters[g_p1_wn].x - g_snap.fighters[g_p2_wn].x;
+        if (gap < 0.0f) {
+            gap = -gap;
+        }
+        if (gap >= goal) {
+            break;
+        }
+        if (prev >= 0.0f && gap <= prev + 0.01f) {
+            if (++still >= 6) {
+                break;
+            }
+        } else {
+            still = 0;
+        }
+        prev = gap;
+        tm_tick(tm_dir_bits(4));
+    }
+    for (f = 0; f < 6; f++) {
+        tm_tick(0u);
+    }
+}
+
 static int tm_reset_and_setup(const TM_JOB* job, int far) {
     const char* setup = job->setup;
     int range = tm_range_tag(setup);
@@ -828,6 +893,15 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
         tm_range_walk_back(TM_RANGE_FAR_GAP);
     } else if (range == TM_RANGE_NEAR && far) {
         tm_range_walk_back(TM_RANGE_NEAR_GAP);
+    }
+    if (far == TM_FAR_APART) {
+        tm_walk_apart(TM_APART_GAP);
+    }
+    if (g_air_close && tm_job_is_air(job)) {
+        /* the last retry of an air chain stands the fighters together before the jump: a chained normal can draw P1 back as it
+           comes out (Chun-Li's j.MK moves her 15 units away in its first frames) and its box ends short of P2's body from the
+           training reset's 120 gap, which a jump from the pushed-together stand reaches */
+        tm_close_in();
     }
     n = tm_setup_int(setup, "charge_back:", 0);
     if (n > 0) {
@@ -891,6 +965,7 @@ typedef struct TM_PASS {
     int range_exp, anim_seen, range_bad, anim_first;
     float gap_first, dy_first;
     int chain_special, chain_special_act, chain_special_anim; /* see TM_TRACK */
+    int saw_super; /* see TM_TRACK */
 } TM_PASS;
 
 /* A far pass in which P2 was hit, but not by P1's own attack: P1 never entered hitstop, and its melee box came out first and
@@ -958,7 +1033,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
 
     memset(out, 0, sizeof *out);
     if (g_trace) {
-        fprintf(stderr, "PASS %s guard=%d far=%d lead=%d tight=%d setup=%s\n", job->move_id, guard, far, g_lead_ticks, g_chain_tight,
+        fprintf(tm_trace_out(), "PASS %s guard=%d far=%d lead=%d tight=%d setup=%s\n", job->move_id, guard, far, g_lead_ticks, g_chain_tight,
                 job->setup);
     }
     training_dummy_set_opt(TDUMMY_OPT_GUARD, guard);
@@ -970,7 +1045,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     if (g_trace && g_api->get_char_state != NULL) {
         int mech = 0, unused = 0;
         if (g_api->get_char_state(0, MVC2_CS_ZANGIEF_MECH, &mech, &unused)) {
-            fprintf(stderr, "FORM zangief_mech=%d\n", mech); /* proves a form:mecha setup: the setup's own Iron Body took */
+            fprintf(tm_trace_out(), "FORM zangief_mech=%d\n", mech); /* proves a form:mecha setup: the setup's own Iron Body took */
         }
     }
     if (g_chain_tight && !tm_setup_has(job->setup, "air:") && !tm_setup_has(job->setup, "air_fwd:")) {
@@ -1045,6 +1120,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     out->chain_special = g_tr.chain_special;
     out->chain_special_act = g_tr.chain_special_act;
     out->chain_special_anim = g_tr.chain_special_anim;
+    out->saw_super = g_tr.saw_super;
     if (out->range_exp >= 0 && g_tr.p1_attacked) {
         if (!tm_job_is_chain(job)) {
             out->anim_seen = g_tr.anim_first;
@@ -1060,7 +1136,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
         out->range_bad = out->anim_seen >= 0 && out->anim_seen != out->range_exp;
     }
     if (g_trace && out->range_exp >= 0) {
-        fprintf(stderr, "RANGE %s exp=%04x seen=%04x first=%04x gap=%.1f dy=%.1f bad=%d\n", job->move_id, (unsigned)out->range_exp,
+        fprintf(tm_trace_out(), "RANGE %s exp=%04x seen=%04x first=%04x gap=%.1f dy=%.1f bad=%d\n", job->move_id, (unsigned)out->range_exp,
                 (unsigned)(out->anim_seen < 0 ? 0 : out->anim_seen), (unsigned)g_tr.anim_first, out->gap_first, out->dy_first,
                 out->range_bad);
     }
@@ -1075,10 +1151,10 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
             row[i] = c >= 0 && c < (int)sizeof kinds - 1 ? kinds[c] : '?';
         }
         row[n] = 0;
-        fprintf(stderr, "METER %s guard=%d far=%d %s\n", job->move_id, guard, far, row);
+        fprintf(tm_trace_out(), "METER %s guard=%d far=%d %s\n", job->move_id, guard, far, row);
     }
     if (g_trace) {
-        fprintf(stderr, "PASSEND %s guard=%d far=%d started=%d st=%d act=%d hits=%d rec=%d p2stun=%d p2blk=%d box1=%d mv1=%d mvlast=%d mvf=%d boxf=%d land=%d/%d/%d dy=%.1f chc=%d\n",
+        fprintf(tm_trace_out(), "PASSEND %s guard=%d far=%d started=%d st=%d act=%d hits=%d rec=%d p2stun=%d p2blk=%d box1=%d mv1=%d mvlast=%d mvf=%d boxf=%d land=%d/%d/%d dy=%.1f chc=%d\n",
                 job->move_id, guard, far, out->started, out->st, out->act, out->hits, out->rec, out->p2_stun, out->p2_block,
                 out->first_box_idx, out->move_first_box, out->move_last_box, out->move_frames, out->box_frames, out->land_seen,
                 out->land_prev_atk, out->land_prev_box, out->dy_first, out->chain_contact);
@@ -1194,6 +1270,26 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
             return;
         }
     }
+    if (!chain && !tagged) {
+        /* No jump above touched P2: an air attack that holds P1's height (a dash, a straight dive) can pass over a standing P2's head
+           from the lowest of those jumps (the attack is pressed in the first frames of the rise, about 94 units up, or higher in
+           the arc). A trace of Guile's Crossfire Assault from that jump (src/hit.c:226 hit_box_ck on the boxes of the frame) has the dash box
+           above the torso box and beside the head box, never inside either. The attack can be pressed once more on the way down,
+           where P1 is still in the air but low enough for the box to meet the body. The pass counts only if it touches P2;
+           otherwise the last pass above stays the result. */
+        static const int low_delays[] = { 40, 42, 44, 46 };
+        TM_PASS last = *out;
+        for (i = 0; i < sizeof low_delays / sizeof low_delays[0]; i++) {
+            TM_JOB aj;
+            tm_air_job(job, low_delays[i], 1, &aj);
+            tm_run_pass(&aj, guard, 0, out);
+            if ((guard == TDUMMY_GUARD_OFF ? out->p2_stun : out->p2_block) && !out->range_bad) {
+                g_air_low = 1;
+                return;
+            }
+        }
+        *out = last;
+    }
     if (out->range_bad && have_ok) {
         *out = ok; /* the jump arc left the range for the last tries: keep the last pass that was in range (no contact) */
     }
@@ -1227,6 +1323,17 @@ static int tm_run_chain_contact_pass(const TM_JOB* job, int guard, TM_PASS* out)
     }
     g_lead_ticks = 0;
     g_chain_tight = 0;
+    if (!out->chain_contact && tm_job_is_air(job)) {
+        /* nothing above had the chained press touch P2: the same jumps and the ordinary press timing, from the pushed-together stand */
+        TM_PASS again;
+        g_air_close = 1;
+        tm_run_contact_pass(job, guard, &again);
+        g_air_close = 0;
+        if (again.chain_contact && !again.range_bad) {
+            *out = again;
+            g_air_close_used = 1;
+        }
+    }
     return out->chain_contact;
 }
 
@@ -1308,6 +1415,8 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     const TM_PASS* src;
     const char* tag;
     int do_block, chain, use_whiff, any_started, chain_whiffed = 0;
+    int far_whiff = 0, far_clock = 0, contact_cut = 0;
+    int hyper = strcmp(job->sec, "HYPER") == 0;
     const TM_PASS* checked[3]; /* the passes whose range proof stands for this job (tm_range_fail) */
     int nchecked = 0;
     TM_PASS early;
@@ -1324,6 +1433,14 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
         /* no hitbox (a warp, a buff, a teleport): the time from the first frame P1 cannot act until it can again */
         TM_PASS np;
         tm_run_pass(job, TDUMMY_GUARD_OFF, 0, &np);
+        if (strcmp(job->sec, "HYPER") == 0 && !np.saw_super) {
+            /* the hyper never started: the busy time is that of the normals its presses came out as (Sakura's Shun Goku Satsu, whose
+               command table the game never completes with four presses: com_shungoku, src/s_pl22.c:78, read by com_seq_sw one word past
+               its end), not of the move */
+            res->status = "NO_ATTACK";
+            snprintf(res->note, sizeof res->note, "non_attack,hyper_not_started");
+            return;
+        }
         if (np.busy_done) {
             res->status = "OK";
             res->st = res->act = res->hits = -1;
@@ -1343,10 +1460,46 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     /* The frame meter drops the first active frame when the move connects (hitstop wins over the box check),
        so startup, active, hits and recovery come from a pass where P2 is out of reach. */
     tm_run_pass(job, TDUMMY_GUARD_OFF, 1, &whiff);
+    if (!chain && tm_range_tag(job->setup) == TM_RANGE_NONE && whiff.started && whiff.p2_stun && whiff.p1_hitstop) {
+        /* P1 itself went into hitstop in the whiff pass: the move's own body reached P2 from the 427 gap (a shot that hits does not
+           stop P1, see TM_TRACK.p1_hitstop), so the pass timed a hit (the frame meter drops the
+           contact's frames, and a move that changes after a hit, Servbot's Bull Charge, runs its hit recovery): measure again from
+           the widest gap the screen allows. A pass that still touches P2 is read from the move's own clock when that clock agrees with
+           the first whiff pass's (far_clock); when it does not, or the pass is not the move, the row is read from the contact pass
+           with its active and recovery frames marked as cut (contact_cut). */
+        TM_PASS apart;
+        int same;
+        tm_run_pass(job, TDUMMY_GUARD_OFF, TM_FAR_APART, &apart);
+        /* The pass counts only if it played the move: its first attacking animation is the one of the 427 pass, the test
+           tm_early_pass makes of its own extra pass. From the widest gap a motion command can come out as the plain normal of its
+           button (Magneto's Disruptor read as the 3/3/3/9 of his 5LP); one way the game drops a motion there is lever_clear
+           (src/pl_sub.c:1164, 1235), which wipes the lever of a fighter held at the camera's edge. */
+        same = apart.started && apart.p1_attacked && apart.anim_first == whiff.anim_first;
+        if (same && (!apart.p2_stun || tm_whiff_stunned_by_shot(&apart))) {
+            whiff = apart;
+            far_whiff = 1;
+        } else if (same && apart.move_first_box > 0 && apart.move_first_box == whiff.move_first_box &&
+                   apart.move_last_box == whiff.move_last_box && apart.move_frames == whiff.move_frames && apart.box_frames == whiff.box_frames) {
+            /* P2 is touched from the widest gap too, but the move's own clock (hitstop and a super freeze do not count) reads the same
+               boxes and the same length from both gaps: the contact, which came at another point of the move each time, does not
+               change it (a dash that carries on through P2). That clock is the move, read as a multi-part move is (far_clock) */
+            whiff = apart;
+            far_clock = 1;
+        } else {
+            contact_cut = 1;
+        }
+    }
     if (chain) {
         tm_run_chain_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
     } else {
         tm_run_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
+    }
+    if (hyper && !whiff.saw_super && !hit.saw_super) {
+        /* neither pass saw a super freeze or N_SUPER after the setup: the input did not start the hyper, so every number the passes
+           read belongs to the normals it came out as */
+        res->status = "NO_ATTACK";
+        snprintf(res->note, sizeof res->note, "hyper_not_started");
+        return;
     }
     if (chain && tm_chain_special_fail(job, &hit, res)) {
         return;
@@ -1387,7 +1540,7 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     }
     /* a chain needs a hit: on a whiff the second press just starts another plain attack, whose number differs from the
        first, so whiff.chain_ok proves nothing. A chain job always reads the hit pass. */
-    use_whiff = whiff.started && (!whiff.p2_stun || tm_whiff_stunned_by_shot(&whiff)) && !chain;
+    use_whiff = whiff.started && (!whiff.p2_stun || tm_whiff_stunned_by_shot(&whiff) || far_clock) && !chain;
     src = use_whiff ? &whiff : &hit;
     if (!chain && use_whiff && src->land_seen && src->land_air && src->land_prev_atk && src->land_prev_box && tm_early_pass(job, src, &early)) {
         if (early.land_seen && early.land_air && early.land_prev_atk && early.land_prev_box) {
@@ -1401,14 +1554,16 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     res->act = src->act;
     res->hits = src->hits;
     res->rec = src->rec;
-    if (!chain && src->chain_ok && src->move_first_box > 0) {
+    if (!chain && (src->chain_ok || far_clock) && src->move_first_box > 0) {
         /* a multi-part move (Shoryuken, an overhead with a second hit): the frame meter starts a new move whenever the
            attack number changes, so its last hit overwrites the startup. Read the whole move from the move's own clock
            (hitstop and a super freeze do not count), first box to last box. */
         res->st = src->move_first_box;
         res->act = src->move_last_box - src->move_first_box + 1;
         res->hits = src->box_frames;
-        res->rec = src->move_frames - src->move_last_box;
+        if (!far_clock) {
+            res->rec = src->move_frames - src->move_last_box;
+        }
     }
     if (!use_whiff && !chain && strcmp(job->sec, "HYPER") != 0 && src == &hit && hit.first_box_st > 0 && hit.first_box_hs && res->st != hit.first_box_st) {
         /* the contact came on the first box's first frame and no box frame followed it: hitstop hid the whole first part from
@@ -1443,6 +1598,26 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
         }
         if (src->rec == 0) {
             strncat(res->note, ",keep_rec", sizeof res->note - strlen(res->note) - 1);
+        }
+        if (contact_cut) {
+            /* the move's body touched P2 from the widest gap too: the contact's hitstop cut the active frames, and the recovery may be a hit
+               branch's, so neither is the whiffed move's (the generator keeps its computed values) */
+            strncat(res->note, ",contact_cut", sizeof res->note - strlen(res->note) - 1);
+            if (!strstr(res->note, "keep_act")) {
+                strncat(res->note, ",keep_act", sizeof res->note - strlen(res->note) - 1);
+            }
+            if (!strstr(res->note, "keep_rec")) {
+                strncat(res->note, ",keep_rec", sizeof res->note - strlen(res->note) - 1);
+            }
+        }
+    } else if (far_whiff || far_clock) {
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%s%s", n ? "," : "", far_clock ? "far_clock" : "far_whiff");
+        if (far_clock && !strstr(res->note, "keep_rec")) {
+            /* the move's clock counts attacking frames only, so it cannot time a recovery made of idle frames: the meter's recovery
+               stands as read and the generator keeps its computed one */
+            n = strlen(res->note);
+            snprintf(res->note + n, sizeof res->note - n, ",keep_rec");
         }
     }
     if (src->land_seen && src->land_prev_atk) {
@@ -1572,12 +1747,47 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     }
 }
 
+/* Whether MVC2_MEASURE_JOB (a list of move id fragments) names this job; with no list every job is traced. */
+static int tm_trace_job(const TM_JOB* job) {
+    const char* p = g_trace_jobs;
+    if (p == NULL || *p == 0) {
+        return 1;
+    }
+    while (*p) {
+        size_t n = strcspn(p, ",");
+        char frag[TM_FIELD];
+        snprintf(frag, sizeof frag, "%.*s", (int)(n < sizeof frag - 1 ? n : sizeof frag - 1), p);
+        if (frag[0] != 0 && strstr(job->move_id, frag) != NULL) {
+            return 1;
+        }
+        p += n;
+        if (*p == ',') {
+            p++;
+        }
+    }
+    return 0;
+}
+
 /* One job. A job in which tm_chain_press held a press back from a mash special carries mash_spaced in its note: its presses
    differ from the 3-tick ones every other chain job has. A wait in any pass of the job marks the row, the whiff pass included,
    although a chain job takes no number from that pass. */
 static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
+    g_trace = g_trace_want && tm_trace_job(job);
+    if (g_trace) {
+        fprintf(tm_trace_out(), "JOB %02x %s input=%s guard=%s setup=%s\n", job->char_id, job->move_id, job->input, job->guard, job->setup);
+    }
     g_mash_waits = 0;
+    g_air_low = 0;
+    g_air_close_used = 0;
     tm_measure_job_passes(job, res);
+    if (g_air_close_used && res->status != NULL && strcmp(res->status, "OK") == 0) {
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%sair_close", n ? "," : "");
+    }
+    if (g_air_low && res->status != NULL && strcmp(res->status, "OK") == 0) {
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%sair_low", n ? "," : "");
+    }
     if (g_mash_waits > 0) {
         size_t n = strlen(res->note);
         snprintf(res->note + n, sizeof res->note - n, "%smash_spaced", n ? "," : "");
@@ -1825,7 +2035,14 @@ int training_measure_run_cli(const char* jobs_path, const char* out_path) {
     }
     fputs("MVC2MRES 1\n", out);
     training_dummy_set_persist(0);
-    g_trace = getenv("MVC2_MEASURE_TRACE") != NULL;
+    {
+        const char* tv = getenv("MVC2_MEASURE_TRACE");
+        g_trace_want = tv != NULL;
+        g_trace_jobs = getenv("MVC2_MEASURE_JOB");
+        if (tv != NULL && tv[0] != 0 && strcmp(tv, "1") != 0) {
+            g_trace_f = fopen(tv, "ab");
+        }
+    }
 
     for (i = 0; i < n;) {
         int cid = jobs[i].char_id, j = i, r, c;
@@ -1872,6 +2089,10 @@ int training_measure_run_cli(const char* jobs_path, const char* out_path) {
     }
     fclose(out);
     free(jobs);
+    if (g_trace_f != NULL) {
+        fclose(g_trace_f);
+        g_trace_f = NULL;
+    }
     if (g_api != NULL && g_api->set_turbo_bypass != NULL) {
         g_api->set_turbo_bypass(0);
     }
