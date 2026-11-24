@@ -292,7 +292,7 @@ FIELD_TOOLTIPS.update({
     "btn_new_attack": "Adds a new HIT_DATA row (damage 10, hitstop 10, hit spark 1, hit sound 6) in the first empty row from 0x12 up, or appends one, and selects it. A row only matters once a move uses it: a work's atck_no picks the row (docs/HOW_THE_GAME_WORKS.md), set by the character's code or by a frame's flag1.",
     "btn_save": "Writes this character's data/char_XX.c, frame_boxXX.c, hit_XX.c and hit_dtXX.c, the src/ files with staged edits (cancel rules, bounce rules, whiff meter, assists, timers), the movelist page edits, and patches ports/build-dist/disc/PLXX_DAT.BIN, after a pre-save backup. Edits to src/ only reach the game after Rebuild EXE.",
     "btn_reload": "Loads this character again from the files on disk. Unsaved edits are lost (it asks first when there are some).",
-    "btn_rebuild": "Runs the PC port build (cmake --build ports/build, then cmake --install into ports/build-dist), so edits to src/*.c reach mvc2.exe and mvc2dc.exe. Data edits already reach mvc2dc.exe through PLXX_DAT.BIN.",
+    "btn_rebuild": "Runs the PC port build (cmake --build ports/build, then cmake --install into ports/build-dist), so edits to src/*.c reach mvc2dc.exe. Data edits already reach it through PLXX_DAT.BIN.",
     "btn_git": "Opens a dialog that groups the changed files into commits, shows the diff and commits the files you tick with your message.",
     "btn_backups": "Opens the list of backups the editor made before each Save, with a button to make one by hand and to restore the original or a snapshot.",
     "btn_center": "Puts the character's origin back at the usual place in the canvas (45% across, 78% down). The right or middle mouse button drags the view.",

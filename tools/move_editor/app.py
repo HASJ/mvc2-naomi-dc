@@ -5064,7 +5064,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             self.set_status(f"Saved C + PL{HX}_DAT.BIN + Backup ({snap.backup_dir.name}). Click 'Rebuild EXE' to compile src/*.c edits.")
             if messagebox.askyesno(
                 "C Code Edited",
-                "Changes were written to src/*.c (bounce rules or whiff meter). Rebuild mvc2.exe & mvc2dc.exe now so the PC port uses them?",
+                "Changes were written to src/*.c (bounce rules or whiff meter). Rebuild mvc2dc.exe now so the PC port uses them?",
             ):
                 self._on_rebuild_exe()
         else:
@@ -5196,7 +5196,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self._rebuild_pending = True
         self._menu_state("rebuild", False)
         self._progress(True)
-        self.set_status("Rebuilding mvc2.exe and mvc2dc.exe (0:00)...")
+        self.set_status("Rebuilding mvc2dc.exe (0:00)...")
         self._rebuild_thread = threading.Thread(target=work, name="rebuild_exe", daemon=True)
         self._rebuild_thread.start()
         self.root.after(250, self._poll_rebuild)
@@ -5205,7 +5205,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         try:
             ok, msg = self._rebuild_queue.get_nowait()
         except queue.Empty:
-            self.set_status(f"Rebuilding mvc2.exe and mvc2dc.exe ({self._elapsed()})...")
+            self.set_status(f"Rebuilding mvc2dc.exe ({self._elapsed()})...")
             self.root.after(250, self._poll_rebuild)
             return
         self._rebuild_pending = False
@@ -5454,7 +5454,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                     save_whiff_gauge_entry(w, amt)
                     w.amount = orig_amt  # keep in-memory object untouched since not saved
 
-                self.set_status("Building temporary test mvc2.exe (bounce/whiff edits, C files will be restored)...")
+                self.set_status("Building temporary test mvc2dc.exe (bounce/whiff edits, C files will be restored)...")
                 self.root.update_idletasks()
                 ok, msg = rebuild_pc_port(self.repo_root)
             finally:
