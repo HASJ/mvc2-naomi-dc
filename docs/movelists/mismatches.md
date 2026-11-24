@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-717 move(s) where the in-game measurement differs from the computed frame data.
+711 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand MK `norm_5mk`
 
@@ -3901,13 +3901,13 @@ Input `5MP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 7 | 5 | -2 |
+| st | 7 | 7 |  |
 | act | 12(4) | 12(4) |  |
-| rec | 23 | 1 | -22 |
-| hit | -9 | -12 | -3 |
-| blk | -10 | -13 | -3 |
+| rec | 23 | 23 |  |
+| hit | -9 | -2 | +7 |
+| blk | -10 | -7 | +3 |
 
-Harness note: st_from_hit,keep_act,chain
+Harness note: st_from_hit,keep_act,keep_rec,chain,mash_spaced
 
 ## SonSon (14): Stand MK `norm_5mk`
 
@@ -3922,34 +3922,6 @@ Input `5MK`, status OK.
 | blk | -16 | -13 | +3 |
 
 Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## SonSon (14): Crouch MP `norm_2mp`
-
-Input `2MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 5 | -2 |
-| act | 4 | 4 |  |
-| rec | 24 | 1 | -23 |
-| hit | -16 | -12 | +4 |
-| blk | -17 | -13 | +4 |
-
-Harness note: st_from_hit,keep_act,chain
-
-## SonSon (14): Jump MP `norm_jmp`
-
-Input `j.MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 3 | -4 |
-| act | 2 | 2 |  |
-| rec | 17 | 2 | -15 |
-| hit | - | -10 |  |
-| blk | - | -11 |  |
-
-Harness note: st_from_hit,keep_act,chain
 
 ## SonSon (14): Shienbu `sp_shienbu:*`
 
@@ -5070,34 +5042,6 @@ Harness note: not_on_grid
 - code timer: `shl1a_00_blast_init:660 timer0 {'LP': 8, 'HP': 8}`
 - code timer: `shl1a_00_blast_move:686 timer0 {'LP': 16, 'HP': 16}`
 
-## Chun-Li (1b): Stand MK `norm_5mk`
-
-Input `5MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 9 | +3 |
-| act | 4 | 4 |  |
-| rec | 14 | 21 | +7 |
-| hit | +1 | Launch |  |
-| blk | -4 | -6 | -2 |
-
-Harness note: st_from_hit,keep_act,chain
-
-## Chun-Li (1b): Crouch MK `norm_2mk`
-
-Input `2MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 9 | +2 |
-| act | 4 | 4 |  |
-| rec | 18 | 21 | +3 |
-| hit | +1 | Launch |  |
-| blk | -4 | -6 | -2 |
-
-Harness note: st_from_hit,keep_act,chain
-
 ## Chun-Li (1b): Jump MP `norm_jmp`
 
 Input `j.MP`, status RANGE_UNPROVEN.
@@ -5114,17 +5058,17 @@ Harness note: chain_not_air,first=0b00
 
 ## Chun-Li (1b): Jump MK `norm_jmk`
 
-Input `j.MK`, status OK.
+Input `j.MK`, status RANGE_UNPROVEN.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 4 | 9 | +5 |
-| act | 10 | 10 |  |
-| rec | 10 | 8 | -2 |
-| hit | - | Launch |  |
-| blk | - | +7 |  |
+| st | 4 | - |  |
+| act | 10 | - |  |
+| rec | 10 | - |  |
+| hit | - | - |  |
+| blk | - | - |  |
 
-Harness note: st_from_hit,keep_act,chain
+Harness note: chain_not_air,first=0c00,mash_spaced
 
 ## Chun-Li (1b): Reishiki Kikou Ken `cmd_6_hp`
 
@@ -9140,34 +9084,6 @@ Harness note: st_from_hit
 - code timer: `destroyer_move:2058 timer0 {'*': 48}`
 - code timer: `destroyer_shot:2084 timer0 {'*': 64}`
 
-## Silver Samurai (2f): Stand MP `norm_5mp`
-
-Input `5MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 10 | +2 |
-| act | 12(4) | 12(4) |  |
-| rec | 34 | 17 | -17 |
-| hit | -17 | -2 | +15 |
-| blk | -22 | -22 |  |
-
-Harness note: st_from_hit,keep_act,chain,chain_whiffed
-
-## Silver Samurai (2f): Crouch MP `norm_2mp`
-
-Input `2MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 10 | -1 |
-| act | 3 | 3 |  |
-| rec | 24 | 17 | -7 |
-| hit | -8 | -2 | +6 |
-| blk | -13 | -13 |  |
-
-Harness note: st_from_hit,keep_act,chain,chain_whiffed
-
 ## Silver Samurai (2f): Jump MP `norm_jmp`
 
 Input `j.MP`, status RANGE_UNPROVEN.
@@ -9180,7 +9096,7 @@ Input `j.MP`, status RANGE_UNPROVEN.
 | hit | - | - |  |
 | blk | - | - |  |
 
-Harness note: chain_not_air,first=0b00
+Harness note: chain_not_air,first=0b00,mash_spaced
 
 ## Silver Samurai (2f): Toki-Rai (hyper) `cmd_214_pp`
 

@@ -19,6 +19,11 @@
   "source": "src/s_pl13.c:2193,2234",
   "kind": "residual"
  },
+ "14:norm_5mp": {
+  "cause": "The stored measurement was the mash special's and is now the 5MP's own (-2 on hit, -7 on block). The routine re-arms the attack on an animation mark, and the model still computes the first hit's advantage (entry 4.2).",
+  "source": "src/s_pl14.c:715-719",
+  "kind": "residual"
+ },
  "14:sp_seiten:HP": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the landing recovery after the rise is not modelled (entry 4.3, unit R8).",
   "source": "src/s_pl14.c:1482",

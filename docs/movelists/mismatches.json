@@ -8210,19 +8210,17 @@
       "blk": "-10"
     },
     "measured": {
-      "st": "5",
+      "st": "7",
       "act": "12(4)",
-      "rec": "1",
-      "hit": "-12",
-      "blk": "-13"
+      "rec": "23",
+      "hit": "-2",
+      "blk": "-7"
     },
     "deltas": {
-      "st": -2,
-      "rec": -22,
-      "hit": -3,
-      "blk": -3
+      "hit": 7,
+      "blk": 3
     },
-    "note": "st_from_hit,keep_act,chain",
+    "note": "st_from_hit,keep_act,keep_rec,chain,mash_spaced",
     "code_timers": []
   },
   {
@@ -8253,68 +8251,6 @@
       "blk": 3
     },
     "note": "st_from_hit,keep_act,keep_rec,chain",
-    "code_timers": []
-  },
-  {
-    "char": "14",
-    "name": "SonSon",
-    "move_id": "norm_2mp",
-    "move": "Crouch MP",
-    "input": "2MP",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "7",
-      "act": "4",
-      "rec": "24",
-      "hit": "-16",
-      "blk": "-17"
-    },
-    "measured": {
-      "st": "5",
-      "act": "4",
-      "rec": "1",
-      "hit": "-12",
-      "blk": "-13"
-    },
-    "deltas": {
-      "st": -2,
-      "rec": -23,
-      "hit": 4,
-      "blk": 4
-    },
-    "note": "st_from_hit,keep_act,chain",
-    "code_timers": []
-  },
-  {
-    "char": "14",
-    "name": "SonSon",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "OK",
-    "computed": {
-      "st": "7",
-      "act": "2",
-      "rec": "17",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "3",
-      "act": "2",
-      "rec": "2",
-      "hit": "-10",
-      "blk": "-11"
-    },
-    "deltas": {
-      "st": -4,
-      "rec": -15
-    },
-    "note": "st_from_hit,keep_act,chain",
     "code_timers": []
   },
   {
@@ -10403,70 +10339,6 @@
   {
     "char": "1b",
     "name": "Chun-Li",
-    "move_id": "norm_5mk",
-    "move": "Stand MK",
-    "input": "5MK",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "6",
-      "act": "4",
-      "rec": "14",
-      "hit": "+1",
-      "blk": "-4"
-    },
-    "measured": {
-      "st": "9",
-      "act": "4",
-      "rec": "21",
-      "hit": "Launch",
-      "blk": "-6"
-    },
-    "deltas": {
-      "st": 3,
-      "rec": 7,
-      "hit": null,
-      "blk": -2
-    },
-    "note": "st_from_hit,keep_act,chain",
-    "code_timers": []
-  },
-  {
-    "char": "1b",
-    "name": "Chun-Li",
-    "move_id": "norm_2mk",
-    "move": "Crouch MK",
-    "input": "2MK",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "7",
-      "act": "4",
-      "rec": "18",
-      "hit": "+1",
-      "blk": "-4"
-    },
-    "measured": {
-      "st": "9",
-      "act": "4",
-      "rec": "21",
-      "hit": "Launch",
-      "blk": "-6"
-    },
-    "deltas": {
-      "st": 2,
-      "rec": 3,
-      "hit": null,
-      "blk": -2
-    },
-    "note": "st_from_hit,keep_act,chain",
-    "code_timers": []
-  },
-  {
-    "char": "1b",
-    "name": "Chun-Li",
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
@@ -10493,7 +10365,7 @@
     "input": "j.MK",
     "kind": "NORM",
     "air": true,
-    "status": "OK",
+    "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "4",
       "act": "10",
@@ -10501,18 +10373,9 @@
       "hit": "-",
       "blk": "-"
     },
-    "measured": {
-      "st": "9",
-      "act": "10",
-      "rec": "8",
-      "hit": "Launch",
-      "blk": "+7"
-    },
-    "deltas": {
-      "st": 5,
-      "rec": -2
-    },
-    "note": "st_from_hit,keep_act,chain",
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00,mash_spaced",
     "code_timers": []
   },
   {
@@ -19147,68 +19010,6 @@
   {
     "char": "2f",
     "name": "Silver Samurai",
-    "move_id": "norm_5mp",
-    "move": "Stand MP",
-    "input": "5MP",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "8",
-      "act": "12(4)",
-      "rec": "34",
-      "hit": "-17",
-      "blk": "-22"
-    },
-    "measured": {
-      "st": "10",
-      "act": "12(4)",
-      "rec": "17",
-      "hit": "-2",
-      "blk": "-22"
-    },
-    "deltas": {
-      "st": 2,
-      "rec": -17,
-      "hit": 15
-    },
-    "note": "st_from_hit,keep_act,chain,chain_whiffed",
-    "code_timers": []
-  },
-  {
-    "char": "2f",
-    "name": "Silver Samurai",
-    "move_id": "norm_2mp",
-    "move": "Crouch MP",
-    "input": "2MP",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "11",
-      "act": "3",
-      "rec": "24",
-      "hit": "-8",
-      "blk": "-13"
-    },
-    "measured": {
-      "st": "10",
-      "act": "3",
-      "rec": "17",
-      "hit": "-2",
-      "blk": "-13"
-    },
-    "deltas": {
-      "st": -1,
-      "rec": -7,
-      "hit": 6
-    },
-    "note": "st_from_hit,keep_act,chain,chain_whiffed",
-    "code_timers": []
-  },
-  {
-    "char": "2f",
-    "name": "Silver Samurai",
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
@@ -19224,7 +19025,7 @@
     },
     "measured": null,
     "deltas": {},
-    "note": "chain_not_air,first=0b00",
+    "note": "chain_not_air,first=0b00,mash_spaced",
     "code_timers": []
   },
   {

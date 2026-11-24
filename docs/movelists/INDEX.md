@@ -32,7 +32,7 @@ computed from `PLXX_DAT.BIN`.
 | 18 | [Abyss (Form 1)](char_18_abyss_form_1.txt) | auto | 24 | 0 | 3 |
 | 19 | [Abyss (Form 2)](char_19_abyss_form_2.txt) | auto | 24 | 0 | 6 |
 | 1a | [Abyss (Form 3)](char_1a_abyss_form_3.txt) | auto | 31 | 0 | 13 |
-| 1b | [Chun-Li](char_1b_chun_li.txt) | full | 34 | 32 | 1 |
+| 1b | [Chun-Li](char_1b_chun_li.txt) | full | 34 | 31 | 2 |
 | 1c | [Mega Man](char_1c_mega_man.txt) | full | 28 | 23 | 1 |
 | 1d | [Roll](char_1d_roll.txt) | full | 29 | 26 | 2 |
 | 1e | [Akuma](char_1e_akuma.txt) | full | 45 | 42 | 1 |

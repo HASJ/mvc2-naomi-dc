@@ -1,10 +1,10 @@
 # Mismatch triage
 
-482 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
+475 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
 
 | Bucket | Rows | Explained | Open |
 |--------|-----:|----------:|-----:|
-| chain | 28 | 0 | 28 |
+| chain | 21 | 1 | 20 |
 | busy | 24 | 0 | 24 |
 | adv-proj | 31 | 1 | 30 |
 | adv-normal | 38 | 0 | 38 |
@@ -17,15 +17,15 @@
 | startup | 22 | 0 | 22 |
 | recovery | 58 | 2 | 56 |
 | mixed | 47 | 2 | 45 |
-| total | 482 | 12 | 470 |
+| total | 475 | 13 | 462 |
 
 | Tag | Rows |
 |-----|-----:|
-| st-1 | 54 |
-| air | 41 |
+| st-1 | 53 |
+| air | 39 |
 | timers | 298 |
 
-## chain (28)
+## chain (21)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -40,21 +40,14 @@
 | `0e:norm_5mk` | Venom: Stand MK | hit +5, blk +5 |  |  |
 | `10:norm_5mp` | Tron Bonne: Stand MP | hit +12, blk +12 |  |  |
 | `10:norm_5mk` | Tron Bonne: Stand MK | hit +16, blk +16 |  |  |
-| `14:norm_5mp` | SonSon: Stand MP | st -2, rec -22, hit -3, blk -3 |  |  |
+| `14:norm_5mp` | SonSon: Stand MP | hit +7, blk +3 |  | The stored measurement was the mash special's and is now the 5MP's own (-2 on hit, -7 on block). The routine re-arms the attack on an animation mark, and the model still computes the first hit's advantage (entry 4.2). (residual, `src/s_pl14.c:715-719`) |
 | `14:norm_5mk` | SonSon: Stand MK | hit +7, blk +3 |  |  |
-| `14:norm_2mp` | SonSon: Crouch MP | st -2, rec -23, hit +4, blk +4 |  |  |
-| `14:norm_jmp` | SonSon: Jump MP | st -4, rec -15 | air |  |
-| `1b:norm_5mk` | Chun-Li: Stand MK | st +3, rec +7, blk -2 |  |  |
-| `1b:norm_2mk` | Chun-Li: Crouch MK | st +2, rec +3, blk -2 |  |  |
-| `1b:norm_jmk` | Chun-Li: Jump MK | st +5, rec -2 | air |  |
 | `1e:norm_5mk` | Akuma: Stand MK | hit +10, blk +10 |  |  |
 | `23:norm_5mk` | Dan: Stand MK | hit +2, blk +2 |  |  |
 | `27:norm_5mk` | Ken: Stand MK | hit +2, blk +2 |  |  |
 | `29:norm_5mk` | Juggernaut: Stand MK | hit +8, blk +8 |  |  |
 | `29:norm_2mp` | Juggernaut: Crouch MP | hit +2, blk +2 |  |  |
 | `2d:norm_2mp` | Shuma-Gorath: Crouch MP | hit +10, blk +6 |  |  |
-| `2f:norm_5mp` | Silver Samurai: Stand MP | st +2, rec -17, hit +15 |  |  |
-| `2f:norm_2mp` | Silver Samurai: Crouch MP | st -1, rec -7, hit +6 | st-1 |  |
 | `34:norm_2mk` | Sentinel: Crouch MK | hit +1, blk +1 |  |  |
 | `37:norm_5mk` | Jin: Stand MK | blk -11 |  |  |
 
