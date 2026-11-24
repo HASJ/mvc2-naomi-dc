@@ -39,6 +39,17 @@
           "distance": "close",
           "setup": "close"
         }
+      },
+      "states_add": [
+        [
+          21,
+          44,
+          "Omega Strike: reach (level 0)"
+        ]
+      ],
+      "spawn": {
+        "step": true,
+        "source": "s_pl30.c:1591-1611 (strike_init sets animation strike_tbl[level][0] = 0x2c and runs strike_throw in the same call)"
       }
     },
     "sp_destroyer": {

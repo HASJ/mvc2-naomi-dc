@@ -43,6 +43,20 @@
           }
         }
       }
+    },
+    "sp_shuriken": {
+      "states_add": [
+        [
+          21,
+          56,
+          "Shuriken: throw (no element)"
+        ]
+      ],
+      "spawn": {
+        "signal": "type",
+        "step": true,
+        "source": "s_pl2f.c:894-913 (sp_shuriken sets animation 21:56 + element, runs pl_char_move in the same call, sets the shot on the animation's type)"
+      }
     }
   }
 }

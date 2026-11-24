@@ -29,6 +29,12 @@
           "non_attack": true
         }
       }
+    },
+    "sp_engo": {
+      "spawn": {
+        "signal": "init",
+        "source": "s_pl3a.c:1495-1515 (sp_engo sets the pieces in the call that starts the move)"
+      }
     }
   }
 }

@@ -36,7 +36,13 @@
       "name": "Final Justice"
     },
     "sp_hcharge": {
-      "name": "Hyper Charging Star"
+      "name": "Hyper Charging Star",
+      "spawn": {
+        "end_entered": [
+          "22:9"
+        ],
+        "source": "s_pl0b.c:2688-2691 (hcharge_wait leaves the wait only when pl_char_move < 0: routine_2 ++, and once more if the shield is off), s_pl0b.c:2857 and s_pl0b.c:2869 (both stages, hcharge_no_shield and hcharge_shield, begin with hcharge_start, which sets 22:9)"
+      }
     }
   }
 }

@@ -43,7 +43,13 @@
       }
     },
     "sp_field": {
-      "name": "Psycho Field"
+      "name": "Psycho Field",
+      "spawn": {
+        "delay": 40,
+        "signal": "rival",
+        "rival": "0xff00",
+        "source": "s_pl26.c:2615-2624 sets the shot on the animation flag; shl26_00.c:233 and :261 give it 20 + 20 calls (weakest level; 80 for the second above it), it already moves in the second (shl26_00_field_head_fly, :269-289), and the delay ends at Char_Effect 3 (:287), the first animation with an attack box"
+      }
     },
     "sp_fly": {
       "name": "Flight",

@@ -39,6 +39,7 @@ class CFunc:
     name: str
     line_start: int
     lines: List[Tuple[int, str]]  # (1-based file line, code without comments)
+    head: str = ""  # the line with the name and the parameters
 
     @property
     def text(self) -> str:
@@ -83,7 +84,7 @@ def parse_functions(stripped: str) -> Dict[str, CFunc]:
                         if depth <= 0:
                             break
                         k += 1
-                    funcs[m.group(1)] = CFunc(m.group(1), i + 1, body)
+                    funcs[m.group(1)] = CFunc(m.group(1), i + 1, body, line)
                     i = k + 1
                     continue
         i += 1

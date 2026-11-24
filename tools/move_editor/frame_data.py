@@ -450,6 +450,27 @@ def compute_sequence_timing(
     return res
 
 
+def _first_tick_spent(t: TimingResult) -> TimingResult:
+    """`t` when the call that sets the animation also steps it: frame 0 keeps one call less, so it ends a tick sooner
+    and every frame after it starts a tick sooner. A start-up past frame 0 and the total lose the tick, the recovery
+    stays; an attack that starts on frame 0 starts on tick 1 still and is active one tick less. Left alone when frame 0
+    is one call long and is the attack (it would not be seen at all)."""
+    first = next((r[0] for r in t.rows if r[0]), 0)
+    if t.startup is None or first == 0 or (t.startup == 1 and first == 1):
+        return t
+    out = _shifted(t, -1)
+    out.startup = t.startup if t.startup == 1 else t.startup - 1
+    if t.startup == 1:
+        out.active = t.active - 1
+        out.active_hits = t.active_hits - 1
+        out.hit_tick = 1 if t.hit_tick == 1 else t.hit_tick - 1
+    rows = list(t.rows)
+    i = next(k for k, r in enumerate(rows) if r[0])
+    rows[i] = (rows[i][0] - 1,) + tuple(rows[i][1:])
+    out.rows = tuple(rows)
+    return out
+
+
 def _shifted(t: TimingResult, ticks: int) -> TimingResult:
     out = TimingResult(**{k: getattr(t, k) for k in t.__dataclass_fields__})
     if out.startup is not None:
@@ -461,11 +482,48 @@ def _shifted(t: TimingResult, ticks: int) -> TimingResult:
     return out
 
 
+@dataclass(frozen=True)
+class SpawnHint:
+    """What the character's code says about the tick a projectile move spawns its shot on (read from `src/s_plXX.c`
+    by `code_timing`, or given by a move's `spawn` override with a `source`).
+
+    * `step`: the init routine runs `pl_char_move` in the call that sets the animation, so every frame is reached one
+      call sooner (and frame 0 is seen in that same call). A projectile's spawn tick takes it only when `flagged`: the
+      code was seen to test a frame flag before it sets the shot (or a `signal` says what it waits for); a shot that leaves
+      on a timer or in a later state's routine is left alone.
+    * `rival`: the bits of the frame's `rival` high byte the move routine tests before it sets the shot; used when no
+      frame has a `type` code.
+    * `signal`: `"type_after_first"` (the routine takes frame 0's `type` as a duration and waits for the next one),
+      `"rival"` (only the `rival` bits count), `"end"` (the shot leaves when the fighter's first animation ends), `"init"`
+      (the init routine sets the shot, tick 1) or `"type"` (the usual search, trusted); empty means the usual `type` /
+      `rival` search, trusted when the code is seen to test a flag.
+    * `late`: the routine tests the flag before it runs `pl_char_move`, so it sees the frame one call later.
+    * `delay`: calls the routine waits after the signal (a code timer or the next call), `0` when it spawns at once.
+    * `step_state`: the `(group, anim)` the `step` is about (the first state the move sets); None: the move's first one.
+    * `end_entered`: the fighter states the move's code is seen to enter because the animation before them ran out (the
+      set sits in an `if( pl_char_move( .. ) < 0 )`); a state entered for another reason (a timer, a speed, a button)
+      or not read is not in it. A quiet state before the attack gives its tick to the attack only through such a chain.
+    * `eff_step`: `(group, anim, 1)` for each effect animation whose own init routine runs `pl_char_move` in the call
+      that sets it (so the effect's frames are reached one call sooner, as for the fighter's `step`).
+    """
+
+    step: int = 0
+    rival: int = 0
+    signal: str = ""
+    delay: int = 0
+    late: int = 0
+    flagged: bool = False
+    step_state: Optional[Tuple[int, int]] = None
+    eff_step: Tuple[Tuple[int, int, int], ...] = ()
+    end_entered: Tuple[Tuple[int, int], ...] = ()
+
+
 def compute_move_timing(
     data: PlDatCharData,
     states: Sequence[Tuple[int, int, bool]],
     hold_dur: int = HOLD_DUR,
     has_hit: bool = False,
+    spawn: Optional[SpawnHint] = None,
 ) -> TimingResult:
     """Timing of a move that spans several animation states.
 
@@ -508,7 +566,23 @@ def compute_move_timing(
             pre.insert(0, fighter[k])
             k -= 1
         shift = sum(item[3].total for item in pre)
+        # the init routine of the move's first state already ran its first tick: every frame starts one call sooner
+        stepped = bool(
+            spawn is not None and spawn.step and fighter and spawn.step_state in (None, (fighter[0][0], fighter[0][1]))
+        )
+        chain = [(g, a) for g, a, _, _ in pre[1:] + [fighter[prim]]]
+        if (
+            stepped
+            and pre
+            and k < 0
+            and not stopped_on_hold
+            and shift > 1
+            and all(s in spawn.end_entered for s in chain)
+        ):
+            shift -= 1  # a quiet state before the attack loses the tick, and each state after it follows it when it ends
         t = _shifted(fighter[prim][3], shift)
+        if stepped and prim == 0:
+            t = _first_tick_spent(t)
         if stopped_on_hold:
             t.hold_before_active = True
         if pre:
@@ -528,25 +602,45 @@ def compute_move_timing(
     # projectile: find the spawn tick in the fighter's own states
     hold = any(item[3].has_hold for item in fighter)
 
-    def first_tick(signal) -> Optional[int]:
+    hint = spawn or SpawnHint()
+    step = hint.step if hint.flagged or hint.signal else 0
+
+    def first_tick(signal, skip: int = 0) -> Optional[int]:
         elapsed = 0
         for _, _, fr, t in fighter:
             tick = 1
             for f in fr:
                 dur, _ = frame_duration(f, hold_dur)
-                if dur and signal(f.ftype):
-                    return elapsed + tick
+                if dur and signal(f):
+                    if skip <= 0:
+                        return elapsed + tick
+                    skip -= 1
                 tick += dur
             elapsed += t.total
         return None
 
-    spawn_tick = first_tick(lambda ftype: ftype & 0x80)
-    if spawn_tick is None:
-        spawn_tick = first_tick(lambda ftype: ftype)
-    if spawn_tick is None:
-        spawn_tick = 1
-    fighter_total = sum(item[3].total for item in fighter)
-    startup = spawn_tick + (eff[3].startup or 1) - 1
+    if hint.signal == "init":
+        spawn_tick = 1  # the routine sets the shot in the call that starts the move
+    else:
+        if hint.signal == "end":
+            found = fighter[0][3].total + 1 if fighter else None
+        elif hint.signal == "type_after_first":
+            found = first_tick(lambda f: f.ftype, skip=1)
+        elif hint.signal == "rival":
+            found = first_tick(lambda f: f.rival & hint.rival)
+        else:
+            found = first_tick(lambda f: f.ftype & 0x80)
+            if found is None:
+                found = first_tick(lambda f: f.ftype)
+            if found is None and hint.rival:
+                found = first_tick(lambda f: f.rival & hint.rival)
+        # the routine first looks at the frame in the call after `pl_char_set`, unless the init routine stepped
+        spawn_tick = 1 if found is None else max(found, 2) - step + (hint.late if hint.flagged else 0) + hint.delay
+    fighter_total = sum(item[3].total for item in fighter) - step
+    eff_start = eff[3].startup or 1
+    if any(e[:2] == (eff[0], eff[1]) and e[2] for e in hint.eff_step) and eff_start > 1:
+        eff_start -= 1  # the effect's own init routine already ran its animation's first tick
+    startup = spawn_tick + eff_start - 1
     out = TimingResult(
         startup=startup,
         active=0,

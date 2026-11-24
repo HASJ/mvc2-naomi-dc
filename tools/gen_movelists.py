@@ -39,11 +39,13 @@ OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog alre
     "moves": {"sp_x": {"properties": [...], "versions_display": ["LP", "HP"],
                         "measure": {"LP": {"input": "236+LP", "distance": "close", "display": "236+LP"}},
                         "version_labels": {"LP": "PP", "LK": "KK"}}}   (a version is named PP: the row says so, the key stays LP)
-    "moves.sp_x.measure.<version or *>.busy_timer": {"ticks": 181, "state": "21:9", "from": 13, "source": "s_pl36.c:932,960"}
+    "moves.sp_x.measure.<version or *>.busy_timer": {"ticks": 181, "state": "21:9", "from": 12, "source": "s_pl36.c:932,960"}
                         (a code timer holds the fighter in the move longer than its animations last; the ticks it adds are
                         added to the recovery, or to the busy time of a move with no hitbox. `ticks` is the number of
                         passes the routine counts, `state` and `from` say how many of them already lie inside the
-                        listed state's animation (a timer that ends before the animation makes the extra negative), `then`
+                        listed state's animation (a timer that ends before the animation makes the extra negative; `from` is the
+                        sum of the `ctr` of the frames before the one whose signal sets the timer: `pl_char_move` loads that
+                        frame and the routine sets the timer in the same pass, and the first count is the next one), `then`
                         lists states set after the timer ends that a move timed from its primary state alone does not count,
                         `source` cites the lines it was read from; see `busy_timer_extra`. Add it only where the value read from
                         the code reproduces the measurement within a frame. A malformed one stops the build, naming the file
@@ -84,7 +86,7 @@ REPO_ROOT = TOOLS_DIR.parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from move_editor import c_data, frame_data as fd, move_catalog as mc  # noqa: E402
+from move_editor import c_data, code_timing, frame_data as fd, move_catalog as mc  # noqa: E402
 from move_editor.constants import CHAR_BY_ID  # noqa: E402
 
 ML_MAGIC = "MVC2ML 1"
@@ -148,6 +150,7 @@ class Row:
     atck_no: Optional[int] = None  # the hit row the damage and advantage come from
     # the routine that plays each state (`StateInfo.funcs`): states of one routine are alternatives it chooses between
     routines: Dict[Tuple[int, int], Tuple[str, ...]] = field(default_factory=dict)
+    spawn: Dict[str, object] = field(default_factory=dict)  # the move's `spawn` override (see `spawn_hint_for`)
     unused: bool = False  # the override file marks the move "skip": the game never starts it
     form: Optional[str] = None  # the character's form (`mc.FormsCfg.forms` id) the move is for; None: the same in every form
     recipe: Dict[str, object] = field(default_factory=dict)  # kind, air, extra props, defence flags, ... (see `refill`)
@@ -212,6 +215,152 @@ def code_defence_prop(flag: str, props: Sequence[str]) -> str:
     return ""
 
 
+SRC_ROOT = REPO_ROOT  # where `src/s_plXX.c` is read from (`main` points it at `--repo-root`)
+
+
+def init_step_of(
+    data: Optional[fd.PlDatCharData],
+    states: Sequence[Tuple[int, int, bool]],
+    routines: Dict[Tuple[int, int], Tuple[str, ...]],
+) -> Optional[code_timing.InitStep]:
+    """Whether the routine that starts the move runs `pl_char_move` in the same call as its `pl_char_set` (so the
+    animation's first tick is spent and the busy time is one call shorter). The first state with a routine is the
+    one the move starts in; None when the source or the routine is not found."""
+    if data is None:
+        return None
+    src = mc._load_src(SRC_ROOT / "src" / f"s_pl{data.char_id:02x}.c")
+    if src is None:
+        return None
+    consts = _consts_for(data.char_id, src)
+    for g, a, eff in states:
+        names = routines.get((g, a))
+        if eff or not names:
+            continue
+        found = [code_timing.init_step(src.funcs, n, (g, a), src.tables, consts) for n in names]
+        if any(f is None for f in found):
+            return None  # a routine the reader cannot follow, or that does not set the state in its first call
+        return found[0] if all(f.steps == found[0].steps for f in found) else None
+    return None
+
+
+def _consts_for(char_id: int, src) -> Dict[str, int]:
+    """The numbers the routines name: the animation groups, the character's header and the file's own `#define`s."""
+    out: Dict[str, int] = dict(mc._parse_defs(SRC_ROOT, char_id).values)
+    out.update(code_timing.parse_defines(src.stripped))
+    return out
+
+
+def end_entered_of(
+    data: Optional[fd.PlDatCharData],
+    states: Sequence[Tuple[int, int, bool]],
+    routines: Dict[Tuple[int, int], Tuple[str, ...]],
+) -> Tuple[Tuple[int, int], ...]:
+    """The fighter states (after the first) that the move's code is seen to enter because the animation before them ran
+    out: the routine that sets the state does it inside `if( pl_char_move( .. ) < 0 )`, or sets it at once and the routine
+    before it hands over only there (`code_timing.handover_by_end`, `bumps_on_end`). A state set for another reason (a timer,
+    a speed), or not read, is left out."""
+    if data is None:
+        return ()
+    src = mc._load_src(SRC_ROOT / "src" / f"s_pl{data.char_id:02x}.c")
+    if src is None:
+        return ()
+    consts = _consts_for(data.char_id, src)
+    fighter = [(g, a) for g, a, eff in states if not eff]
+    out = []
+    for before, after in zip(fighter, fighter[1:]):
+        kinds = {code_timing.handover_by_end(src.funcs, n, after, src.tables, consts) for n in routines.get(after, ())}
+        if kinds == {"end"} or (
+            kinds == {"set"} and any(code_timing.bumps_on_end(src.funcs, n) for n in routines.get(before, ()))
+        ):
+            out.append(after)
+    return tuple(out)
+
+
+_effect_step_cache: Dict[Tuple[str, int, int], Optional[code_timing.InitStep]] = {}
+
+
+def effect_steps_of(
+    data: Optional[fd.PlDatCharData],
+    states: Sequence[Tuple[int, int, bool]],
+    routines: Dict[Tuple[int, int], Tuple[str, ...]],
+) -> Tuple[Tuple[int, int, int], ...]:
+    """The effect animations of the move whose own init routine (the effect's, in `src/shlXX_YY.c`) runs
+    `pl_char_move` in the call that sets them: `(group, anim, 1)` for each. The routine is looked for in the character's
+    `src/shlXX_YY.c` and `src/plsXX_YY.c`; an animation the reader cannot place in the effect's first call, or whose init
+    routine is in another file, is left out."""
+    if data is None:
+        return ()
+    out = []
+    for g, a, eff in states:
+        names = routines.get((g, a))
+        if not eff or not names:
+            continue
+        paths = sorted((SRC_ROOT / "src").glob(f"shl{data.char_id:02x}_*.c")) + sorted((SRC_ROOT / "src").glob(f"pls{data.char_id:02x}_*.c"))
+        for path in paths:
+            src = mc._load_src(path)
+            if src is None or not any(n in src.funcs for n in names):
+                continue
+            key = (str(path), g, a)
+            if key not in _effect_step_cache:
+                _effect_step_cache[key] = code_timing.effect_init_step(src.funcs, (g, a), src.tables, _consts_for(data.char_id, src))
+            found = _effect_step_cache[key]
+            if found is not None:
+                if found.steps:
+                    out.append((g, a, 1))
+                break
+    return tuple(out)
+
+
+def spawn_hint_for(
+    data: Optional[fd.PlDatCharData],
+    states: Sequence[Tuple[int, int, bool]],
+    routines: Dict[Tuple[int, int], Tuple[str, ...]],
+    over: Optional[dict] = None,
+) -> fd.SpawnHint:
+    """The code's say on a projectile's spawn tick: the init routine's step and the animation flag its move routine
+    tests (both read from `src/s_plXX.c`), and a move's `spawn` override (`signal`, `delay`, `end_entered`, with the
+    `source` line that shows it). `end_entered` lists states (`"22:9"`) the code enters because the animation before
+    them ran out, where the reader cannot tell (`code_timing.bumps_on_end` gives None); they are added to the ones it
+    finds."""
+    over = over or {}
+    if over and not over.get("source"):
+        raise ValueError("a `spawn` override needs a `source` (s_plXX.c:line)")
+    step = init_step_of(data, states, routines)
+    first = next(((g, a) for g, a, eff in states if not eff and routines.get((g, a))), None)
+    rival = late = 0
+    steps = step is not None and step.steps
+    if "step" in over:
+        steps = bool(over["step"])  # the states come from the override, which has no routine to read
+    flagged = bool(over.get("signal"))
+    if over.get("rival"):
+        rival = int(str(over["rival"]), 0)
+    if data is not None and not flagged:
+        src = mc._load_src(SRC_ROOT / "src" / f"s_pl{data.char_id:02x}.c")
+        names = [n for g, a, e in states if not e for n in routines.get((g, a), ())]
+        flag = (
+            code_timing.spawn_flag(src.funcs, names[0], src.tables, _consts_for(data.char_id, src))
+            if src is not None and names
+            else None
+        )
+        if flag is not None and flag.func in names[2:]:
+            flag = None  # a routine that runs during a later state tests it, so the time to it is not the first animation's
+        if flag is not None:
+            flagged = True
+            rival = flag.mask if flag.kind == "rival" else 0
+            late = int(flag.late)
+    return fd.SpawnHint(
+        step=int(steps),
+        rival=rival,
+        late=late,
+        signal=str(over.get("signal", "")),
+        delay=int(over.get("delay", 0)),
+        flagged=flagged,
+        step_state=first,
+        eff_step=effect_steps_of(data, states, routines),
+        end_entered=end_entered_of(data, states, routines) + tuple(mc._ref(v) for v in over.get("end_entered") or ()),
+    )
+
+
 def _fmt_active(t: fd.TimingResult) -> str:
     if t.projectile or not t.is_attack:
         return "-"
@@ -233,7 +382,10 @@ def busy_timer_extra(
     `ticks` is how many ticks the timer holds the move for: the number of times the routine counts it, so a timer set to N
     and tested with `--t < 0` is N + 1. Without `state` the timer starts when the listed states end and all of `ticks` is extra.
     With `state` (`"G:A"`, one of the move's own states) the timer starts counting after `from` ticks of that state's
-    animation (default: after its last tick), so the animation's remaining ticks run inside the timer and are not counted twice;
+    animation (default: after its last tick). `from` is the sum of the `ctr` of the frames before the one whose signal sets
+    the timer: `pl_char_move` loads that frame and the routine sets the timer in the same pass (s_pl36.c:926-932,
+    `reality_wait`: the `ftype` 1 frame of 21:9 starts on tick 12), and the first count is the next pass.
+    So the animation's remaining ticks run inside the timer and are not counted twice;
     a timer that ends before the animation does (Hood's Tell Me, `ticks` 21 in a 35-tick state) makes the extra negative.
     `then` lists the states the routine sets once the timer ends (`pl_char_set(..., end_tbl[..])`); a move that is timed from its
     primary state alone (`compute_move_timing`) does not count them, so their lengths are added. `summed` says every state of the
@@ -436,6 +588,7 @@ def fill_timing(
     busy_timer: Optional[dict] = None,
     freeze: int = 0,
     loops: Optional[dict] = None,
+    spawn: Optional[dict] = None,
 ) -> None:
     """Fill the row's st/act/rec/hit/blk from the animations of `states`.
 
@@ -452,8 +605,10 @@ def fill_timing(
     row.states = [(g, a, bool(e)) for g, a, e in states]
     row.routines = dict(routines or {})
     row.atck_no = atck_no
+    row.spawn = dict(spawn or {})
     hit = data.hit(atck_no) if atck_no is not None else None
-    timing = fd.compute_move_timing(data, states, has_hit=hit is not None)
+    hint = spawn_hint_for(data, states, row.routines, row.spawn)
+    timing = fd.compute_move_timing(data, states, has_hit=hit is not None, spawn=hint)
     timing = apply_loops(data, states, timing, loops)
     # the no-hitbox path below adds up every state of the move, so `then` adds nothing there (also for a hitbox with no hit row)
     extra_busy = busy_timer_extra(data, states, busy_timer, summed=timing.projectile or not timing.is_attack or hit is None)
@@ -499,6 +654,9 @@ def fill_timing(
             row.computed = row.values()
             return
         row.src = "C"
+        step = None if hold else init_step_of(data, states, row.routines)
+        if step is not None and step.steps and total > 1:
+            total -= 1  # the init routine already ran the animation's first tick
         row.rec = "-" if hold else str(total)
         row.props = props
         row.computed = row.values()
@@ -833,6 +991,8 @@ def force_non_attack(row: Row, data: Optional[fd.PlDatCharData] = None, busy_tim
         # list nothing rather than a recovery in its place
         total = "-"
     if whole is not None:
+        step = init_step_of(data, row.states, row.routines)
+        whole = whole - 1 if step is not None and step.steps and whole > 1 else whole  # the init routine already ran the first tick
         total = str(whole + (busy_timer_extra(data, row.states, busy_timer, summed=True) + freeze if data is not None else 0))
     row.st = row.act = row.hit = row.blk = "-"
     row.rec = total if total.isdigit() else "-"
@@ -930,7 +1090,7 @@ def build_moves(
             row.form = m.form
             sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey)]
             routines = {(s.group, s.anim): tuple(s.funcs) for s in m.states_for(vkey) if s.funcs}
-            fill_timing(row, data, sts, move_hit_row(m, vkey, data, sts), air, ref_damage, bounce_rules, extra_props, routines=routines, busy_timer=ov.get("busy_timer"), freeze=freeze if m.super_freeze else 0, loops=ov.get("loops"))
+            fill_timing(row, data, sts, move_hit_row(m, vkey, data, sts), air, ref_damage, bounce_rules, extra_props, routines=routines, busy_timer=ov.get("busy_timer"), freeze=freeze if m.super_freeze else 0, loops=ov.get("loops"), spawn=mo.get("spawn"))
             row.measure_input = ov.get("input") or meas_in
             row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
             if row.non_attack:
@@ -1038,7 +1198,7 @@ def refill(row: Row, data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_
         new.st, new.act, new.rec, new.hit, new.blk, new.src = row.st, row.act, row.rec, row.hit, row.blk, row.src
         new.props, new.states, new.atck_no, new.computed = list(row.props), list(row.states), row.atck_no, row.values()
         return new
-    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or (), routines=row.routines, busy_timer=r.get("busy_timer"), freeze=int(r.get("freeze") or 0), loops=r.get("loops"))  # type: ignore[arg-type]
+    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or (), routines=row.routines, busy_timer=r.get("busy_timer"), freeze=int(r.get("freeze") or 0), loops=r.get("loops"), spawn=row.spawn)  # type: ignore[arg-type]
     if kind == "norm":
         if r.get("code_timed"):
             _mark_code_timed(new)
@@ -1658,6 +1818,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = ap.parse_args(argv)
 
     root = args.repo_root
+    global SRC_ROOT
+    SRC_ROOT = root
+    code_timing.SOURCE_ROOT = root
     chars = parse_chars(args.chars)
     outs = Outputs.under(args.out_root)
 

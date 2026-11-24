@@ -28,5 +28,20 @@
       }
     }
   ],
-  "moves": {}
+  "moves": {
+    "sp_cannon": {
+      "spawn": {
+        "signal": "type_after_first",
+        "delay": 1,
+        "source": "s_pl2e.c:1399-1445 (cannon_init spends frame 0's type as timer1 and runs cannon_move; cannon_move waits for the next type; cannon_shot, the call after, sets the first missile)"
+      }
+    },
+    "sp_ccannon": {
+      "spawn": {
+        "signal": "type_after_first",
+        "delay": 1,
+        "source": "s_pl2e.c:1567-1615 (ccannon_init spends frame 0's type as timer1 and runs ccannon_move; ccannon_move waits for the next type; ccannon_shot, the call after, sets the first missile)"
+      }
+    }
+  }
 }

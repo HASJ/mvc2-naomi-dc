@@ -44,7 +44,7 @@
           "busy_timer": {
             "ticks": 46,
             "state": "21:0",
-            "from": 18,
+            "from": 17,
             "then": [
               "21:3"
             ],
@@ -55,7 +55,7 @@
           "busy_timer": {
             "ticks": 56,
             "state": "21:2",
-            "from": 20,
+            "from": 19,
             "then": [
               "21:3"
             ],

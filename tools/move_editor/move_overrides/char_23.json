@@ -52,7 +52,7 @@
           "busy_timer": {
             "ticks": 60,
             "state": "21:17",
-            "from": 45,
+            "from": 44,
             "source": "s_pl23.c:2128,2136,2137"
           }
         }
@@ -64,7 +64,7 @@
           "busy_timer": {
             "ticks": 60,
             "state": "21:18",
-            "from": 45,
+            "from": 44,
             "source": "s_pl23.c:2128,2136,2137"
           }
         }

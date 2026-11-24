@@ -496,6 +496,148 @@ class ProjectileSpawnTickTests(unittest.TestCase):
         self.assertEqual(self._spawn([(0, 4), (0, 6)]), 1)
 
 
+class SpawnHintTests(unittest.TestCase):
+    """What the character's code adds to the spawn tick: the init routine's step, the flag the routine tests, a
+    signal other than the frame's `type`, and a delay the code adds (a counter or the next call)."""
+
+    @staticmethod
+    def _frame(ftype, ctr, rival=0):
+        return CGFrame(0, ftype, ctr, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, rival, 0)
+
+    def _timing(self, frames, hint, shot_len=4):
+        anims = {(21, 0): frames, (23, 1): [self._frame(0, shot_len)]}
+        data = fd.PlDatCharData(0, "source", [], [], {}, anims, [FrameBox()], [])
+        t = fd.compute_move_timing(data, [(21, 0, False), (23, 1, True)], has_hit=True, spawn=hint)
+        self.assertTrue(t.projectile)
+        return t
+
+    def test_a_stepping_init_reaches_every_frame_one_call_sooner(self):
+        frames = [self._frame(0, 5), self._frame(0x80, 3), self._frame(0, 4)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint()).startup, 6)
+        t = self._timing(frames, fd.SpawnHint(step=1, flagged=True))
+        self.assertEqual((t.startup, t.total), (5, 11))  # the animation is one call shorter too
+        self.assertEqual(t.recovery, 6)  # the recovery is the same
+
+    def test_a_step_is_left_out_when_no_flag_was_seen(self):
+        frames = [self._frame(0, 5), self._frame(0x80, 3), self._frame(0, 4)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint(step=1)).startup, 6)
+
+    def test_frame_zero_is_seen_from_the_second_call_unless_the_init_stepped(self):
+        frames = [self._frame(1, 3), self._frame(0, 3)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint()).startup, 2)  # Felicia: help_wait looks at call 1
+        self.assertEqual(self._timing(frames, fd.SpawnHint(step=1, flagged=True)).startup, 1)
+
+    def test_a_flag_tested_before_the_move_is_seen_a_call_later(self):
+        frames = [self._frame(0, 5), self._frame(1, 3), self._frame(0, 4)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint(late=1, flagged=True)).startup, 7)
+        self.assertEqual(self._timing(frames, fd.SpawnHint(step=1, late=1, flagged=True)).startup, 6)  # Ice Avalanche
+
+    def test_the_rival_bits_are_the_signal_when_no_frame_has_a_type(self):
+        frames = [self._frame(0, 4, 0x0200), self._frame(0, 5, 0x0100), self._frame(0, 3)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint(rival=0x0100, flagged=True)).startup, 5)  # Chun-Li's Kikou Ken
+        self.assertEqual(self._timing(frames, fd.SpawnHint()).startup, 1)
+
+    def test_a_type_wins_over_the_rival_bits(self):
+        frames = [self._frame(0, 4, 0x0100), self._frame(1, 5)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint(rival=0x0100, flagged=True)).startup, 5)
+
+    def test_signal_type_after_first_skips_the_duration_code(self):
+        frames = [self._frame(7, 2), self._frame(0, 6), self._frame(1, 3), self._frame(0, 3)]
+        hint = fd.SpawnHint(step=1, signal="type_after_first", delay=1)
+        self.assertEqual(self._timing(frames, hint).startup, 9 - 1 + 1)  # War Machine's Shoulder Cannon: the second type at tick 9, less the step, plus the next call
+
+    def test_signal_end_waits_for_the_end_of_the_first_animation(self):
+        frames = [self._frame(0, 10), self._frame(0, 14)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint(signal="end")).startup, 25)
+        self.assertEqual(self._timing(frames, fd.SpawnHint(signal="end", step=1)).startup, 24)  # Magneto's Shockwave
+
+    def test_signal_init_is_tick_one(self):
+        frames = [self._frame(0, 10), self._frame(0x80, 4)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint(signal="init")).startup, 1)
+
+    def test_signal_rival_uses_only_the_rival_bits_and_the_delay_is_added(self):
+        frames = [self._frame(1, 4, 0x0000), self._frame(0, 6, 0x0500)]
+        t = self._timing(frames, fd.SpawnHint(signal="rival", rival=0x0100, delay=40))
+        self.assertEqual(t.startup, 5 + 40)
+
+    def test_an_attack_row_takes_the_step_off_its_start_up_but_not_its_recovery(self):
+        anims = {(21, 0): [frame(3), frame(2, box=1), frame(4)]}
+        data = fd.PlDatCharData(0, "source", [], [], {}, anims, boxes([1]), [])
+        base = fd.compute_move_timing(data, [(21, 0, False)])
+        stepped = fd.compute_move_timing(data, [(21, 0, False)], spawn=fd.SpawnHint(step=1))
+        self.assertEqual((base.startup, base.recovery, base.total), (4, 4, 9))
+        self.assertEqual((stepped.startup, stepped.recovery, stepped.total), (3, 4, 8))
+        self.assertEqual(stepped.remaining, base.remaining)  # the advantage does not move
+
+    def test_a_start_up_of_one_is_not_stepped_to_zero(self):
+        anims = {(21, 0): [frame(2, box=1), frame(4)]}
+        data = fd.PlDatCharData(0, "source", [], [], {}, anims, boxes([1]), [])
+        self.assertEqual(fd.compute_move_timing(data, [(21, 0, False)], spawn=fd.SpawnHint(step=1)).startup, 1)
+
+    def test_a_quiet_state_gives_its_tick_to_the_attack_only_when_the_animation_ends_into_it(self):
+        anims = {(21, 0): [frame(4)], (21, 1): [frame(2, box=1), frame(3)]}
+        data = fd.PlDatCharData(0, "source", [], [], {}, anims, boxes([1]), [])
+        states = [(21, 0, False), (21, 1, False)]
+        by_end = fd.compute_move_timing(data, states, spawn=fd.SpawnHint(step=1, end_entered=((21, 1),)))
+        by_code = fd.compute_move_timing(data, states, spawn=fd.SpawnHint(step=1))  # a timer or a speed enters it
+        self.assertEqual((by_end.startup, by_end.total), (4, 8))
+        self.assertEqual((by_code.startup, by_code.total), (5, 9))
+
+    def test_an_attack_on_frame_zero_is_active_one_tick_less_when_the_init_stepped(self):
+        # the box of frame 0 is row 0 (an attack box), so the attack starts on tick 1: `_first_tick_spent` takes its
+        # `startup == 1` branch, where the start-up stays and the active ticks lose the one the init spent
+        anims = {(21, 0): [frame(3, box=0), frame(4, box=1)]}
+        data = fd.PlDatCharData(0, "source", [], [], {}, anims, boxes([0]), [])
+        base = fd.compute_move_timing(data, [(21, 0, False)])
+        stepped = fd.compute_move_timing(data, [(21, 0, False)], spawn=fd.SpawnHint(step=1))
+        self.assertEqual((base.startup, base.active, base.total), (1, 3, 7))
+        self.assertEqual((stepped.startup, stepped.active, stepped.total), (1, 2, 6))
+
+    def test_a_quiet_frame_before_the_attack_loses_the_tick_in_the_start_up(self):
+        anims = {(21, 0): [frame(3, box=1), frame(4, box=0)]}
+        data = fd.PlDatCharData(0, "source", [], [], {}, anims, boxes([0]), [])
+        base = fd.compute_move_timing(data, [(21, 0, False)])
+        stepped = fd.compute_move_timing(data, [(21, 0, False)], spawn=fd.SpawnHint(step=1))
+        self.assertEqual((base.startup, stepped.startup), (4, 3))
+
+    def test_a_projectile_whose_own_init_steps_starts_one_call_sooner(self):
+        # the shot's init runs pl_char_move in the call that sets it (s_pl13.c Sublimation, shl13_00.c:169-170,1056)
+        anims = {(21, 0): [frame(5), frame(3, ftype=0x80), frame(4)], (23, 1): [frame(3), frame(2, box=1)]}
+        data = fd.PlDatCharData(0, "source", [], [], {}, anims, boxes([1]), [])
+        states = [(21, 0, False), (23, 1, True)]
+        plain = fd.compute_move_timing(data, states, has_hit=True, spawn=fd.SpawnHint(step=1, flagged=True))
+        stepped = fd.compute_move_timing(
+            data, states, has_hit=True, spawn=fd.SpawnHint(step=1, flagged=True, eff_step=((23, 1, 1),))
+        )
+        self.assertEqual((plain.startup, stepped.startup), (8, 7))
+
+
+class SpawnFlagSourceTests(unittest.TestCase):
+    """`code_timing.spawn_flag` reads the flag a move's routine tests before it sets the shot."""
+
+    def _flag(self, cid, setter):
+        from move_editor import code_timing as ct, move_catalog as mc
+        src = mc._load_src(REPO / "src" / f"s_pl{cid:02x}.c")
+        if src is None:
+            self.skipTest("source not present")
+        return ct.spawn_flag(src.funcs, setter)
+
+    def test_rival_bit_flags(self):
+        for cid, setter, func, mask in ((0x1B, "kikou_init", "kikou_move", 0x0100), (0x21, "sonic_init", "sonic_move", 0x0100), (0x26, "field_init", "field_move", 0xFF00)):
+            with self.subTest(setter=setter):
+                f = self._flag(cid, setter)
+                self.assertEqual((f.kind, f.func, f.mask), ("rival", func, mask))
+
+    def test_a_type_test_before_the_move_is_late(self):
+        self.assertTrue(self._flag(0x09, "avalanche_init").late)  # s_pl09.c:1005 tests cg_type, then runs pl_char_move
+        self.assertTrue(self._flag(0x03, "soul_init").late)  # s_pl03.c:1481
+        self.assertFalse(self._flag(0x10, "kobun_init").late)  # s_pl10.c:1778 runs pl_char_move first
+
+    def test_a_shot_on_a_timer_has_no_flag(self):
+        self.assertIsNone(self._flag(0x33, "unibeam_init"))  # the beam leaves when a counter runs out (s_pl33.c:1331)
+        self.assertIsNone(self._flag(0x34, "force_init"))  # it leaves at the end of the animation
+
+
 class HitStopProgressTests(unittest.TestCase):
     """During hit stop `pl_frame_jump` (`pl_sub.c:1591-1612`) keeps stepping the attacker's animation through frames
     whose prm is 0x80; the ticks it steps are ticks the attacker no longer has to recover."""
@@ -766,6 +908,132 @@ class BusyTimerExtraTests(unittest.TestCase):
 
 
 @need_disc
+class InitStepBusyTimeTests(unittest.TestCase):
+    """An init routine that runs `pl_char_move` in the call that sets the animation spends the animation's first tick
+    there, so the busy time is one call less than the animation's length (the training mode measured 44, 14, 27, 37,
+    24, 13, 10 and 62). An init that returns after `pl_char_set` keeps the full length."""
+
+    @classmethod
+    def setUpClass(cls):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        ref_damage = fd.damage_durations(data0)
+        bounce = gm.c_data.parse_bounce_rules(REPO)
+        cls.rows = {}
+        for cid in (0x09, 0x0F, 0x1C, 0x1D, 0x2C, 0x2E, 0x33, 0x3A, 0x04, 0x05):
+            page = gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref_damage)
+            cls.rows[cid] = {r.move_id: r for r in page.rows}
+
+    def test_a_stepping_init_takes_one_call_off(self):
+        for cid, move_id, rec in (
+            (0x09, "sp_fist:LP", "44"),  # s_pl09.c fist_init
+            (0x0F, "sp_fly:*", "14"),
+            (0x1C, "sp_item_sel:LK", "27"),
+            (0x1D, "sp_item_sel:LK", "37"),
+            (0x2C, "sp_fly:*", "24"),
+            (0x2E, "sp_fly:*", "13"),
+            (0x33, "sp_fly:*", "10"),
+            (0x3A, "sp_plane:L", "62"),
+        ):
+            with self.subTest(cid=cid, move_id=move_id):
+                self.assertEqual(self.rows[cid][move_id].rec, rec)
+
+    def test_a_returning_init_keeps_the_full_length(self):
+        for cid, move_id, rec in ((0x04, "sp_judgement:LK", "59"), (0x04, "sp_mummy:LP", "56"), (0x05, "sp_formation_b:LP", "36")):
+            with self.subTest(move_id=move_id):
+                self.assertEqual(self.rows[cid][move_id].rec, rec)
+
+    def test_the_step_is_read_from_the_source_of_the_repo_root(self):
+        self.assertTrue(gm.SRC_ROOT.joinpath("src", "s_pl09.c").exists())
+
+
+@need_disc
+class EndEnteredTests(unittest.TestCase):
+    """`gen_movelists.end_entered_of`: the states a move's code enters because the animation before them ran out."""
+
+    def _entered(self, cid, states, routines):
+        return gm.end_entered_of(fd.load_char_binary(REPO, cid, DISC), states, routines)
+
+    def test_captain_americas_hyper_start_is_not_read_and_comes_from_the_override(self):
+        # s_pl0b.c:2681-2715: hcharge_init runs hcharge_wait, which moves on only when pl_char_move < 0, by one stage or
+        # by two (the shield): the reader does not tell which, so the state comes from the move's `spawn` override
+        states = [(22, 12, False), (22, 9, False)]
+        routines = {(22, 12): ("hcharge_init",), (22, 9): ("hcharge_start",)}
+        self.assertEqual(self._entered(0x0B, states, routines), ())
+        data = fd.load_char_binary(REPO, 0x0B, DISC)
+        hint = gm.spawn_hint_for(data, states, routines, {"end_entered": ["22:9"], "source": "s_pl0b.c:2688"})
+        self.assertEqual(hint.end_entered, ((22, 9),))
+
+    def test_bisons_head_press_rises_on_its_speed_not_at_the_end(self):
+        # s_pl26.c head_rise sets animation 21:8 when spd.y turns negative
+        states = [(21, 7, False), (21, 8, False)]
+        routines = {(21, 7): ("head_init",), (21, 8): ("head_rise",)}
+        self.assertEqual(self._entered(0x26, states, routines), ())
+
+    def test_nothing_is_entered_without_the_character_data(self):
+        self.assertEqual(gm.end_entered_of(None, [], {}), ())
+
+
+@need_disc
+class SpawnRowsTests(unittest.TestCase):
+    """The projectile rows whose spawn tick no frame `type` gives: the generated start-up equals the measured one."""
+
+    ROWS = (
+        (0x1B, "sp_kikou:*", "22"),  # s_pl1b.c:1217 rival bit 0
+        (0x21, "sp_sonic:*", "9"),  # s_pl21.c:1093 rival bit 0
+        (0x26, "sp_field:*", "45"),  # s_pl26.c:2621 + shl26_00.c:233,261
+        (0x20, "sp_help:*", "2"),  # frame 0's type, seen from the second call
+        (0x2C, "sp_shock:*", "24"),  # s_pl2c.c:926 end of 22:0, init steps
+        (0x2E, "sp_cannon:LP", "15"),
+        (0x2E, "sp_cannon:HP", "22"),
+        (0x2E, "sp_ccannon:LK", "14"),
+        (0x2E, "sp_ccannon:HK", "17"),
+        (0x2F, "sp_shuriken:*", "14"),
+        (0x30, "sp_strike:*", "14"),
+        (0x33, "sp_unibeam:LP", "18"),
+        (0x33, "sp_unibeam:HP", "25"),
+        (0x34, "sp_force:*", "10"),
+        (0x3A, "sp_engo:*", "1"),
+        (0x13, "sp_sublimation:*", "34"),  # s_pl13.c:1549 tests the flag before the move, shl13_00.c:169-170 steps the effect
+        (0x0B, "sp_hcharge:*", "24"),  # s_pl0b.c:2681: the wait ends into the attack state, the init steps
+        (0x0B, "sp_hstars:*", "12"),
+        (0x0B, "sp_justice:*", "28"),
+        (0x26, "sp_head:*", "21"),  # s_pl26.c head_rise: 21:8 is entered on the speed, so the step is not passed on
+        (0x2E, "sp_repulsor:LP", "7"),
+        (0x2E, "sp_repulsor:HP", "11"),
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        ref_damage = fd.damage_durations(data0)
+        bounce = gm.c_data.parse_bounce_rules(REPO)
+        cls.rows = {}
+        for cid in {r[0] for r in cls.ROWS}:
+            page = gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref_damage)
+            cls.rows[cid] = {r.move_id: r for r in page.rows}
+
+    def test_start_up_equals_the_measured_one(self):
+        for cid, move_id, st in self.ROWS:
+            with self.subTest(char=cid, move_id=move_id):
+                self.assertEqual(self.rows[cid][move_id].st, st)
+
+    def test_every_spawn_override_cites_its_source(self):
+        import json
+        found = 0
+        for path in sorted((REPO / "tools" / "move_editor" / "move_overrides").glob("char_*.json")):
+            for key, mo in (json.loads(path.read_text(encoding="utf-8")).get("moves") or {}).items():
+                if "spawn" in mo:
+                    found += 1
+                    with self.subTest(path=path.name, move=key):
+                        self.assertRegex(mo["spawn"].get("source", ""), r"s_pl[0-9a-f]{2}\.c:\d+")
+        self.assertGreater(found, 0)
+
+    def test_a_spawn_override_without_a_source_is_refused(self):
+        with self.assertRaises(ValueError):
+            gm.spawn_hint_for(None, [], {}, {"signal": "end"})
+
+
+@need_disc
 class BusyTimerRowTests(unittest.TestCase):
     """The rows whose override reads a code timer: the values the training mode measured (movelist_measured.txt)."""
 
@@ -797,9 +1065,37 @@ class BusyTimerRowTests(unittest.TestCase):
 
     def test_the_mark_started_timers_are_within_a_frame(self):
         # Quake LP measured rec 46, Reality rec 176 (the timer starts on an animation mark, s_pl29.c:782, s_pl36.c:932)
+        # Reality: the shot's own init steps (`eff_step`), so it appears a tick sooner (start-up 16, measured 16). The
+        # harness counts the shot's hit as one active tick, which the computed row (no hitbox of its own) keeps inside the
+        # recovery: the computed 16 + 177 is the measured 16 + 1 + 176, so the recovery differs by that one tick.
         for cid, move_id, rec in ((0x29, "sp_quake:LP", 46), (0x36, "sp_reality:*", 176)):
             with self.subTest(move_id=move_id):
                 self.assertLessEqual(abs(int(self.rows[cid][move_id].computed["rec"]) - rec), 1)
+
+    def test_a_mark_started_timer_starts_on_the_pass_that_loads_the_marked_frame(self):
+        # `pl_char_move` loads the frame with `ftype` 1 and the routine sets the timer in that same pass (s_pl36.c:926-932,
+        # s_pl23.c:2122-2126, s_pl29.c:775-782), and the first count is the next pass: `from` is the sum of the `ctr` of the
+        # frames before the marked one, not through it. Measured: Zenten 104 = 44 + 60, Quake LP 46, Reality 16 + 1 + 176 = 12 + 181.
+        checked = 0
+        for path in sorted((TOOLS / "move_editor" / "move_overrides").glob("char_*.json")):
+            cid = int(path.stem.split("_")[1], 16)
+            over = json.loads(path.read_text(encoding="utf-8"))
+            for move_id, mv in (over.get("moves") or {}).items():
+                for ver, v in ((mv.get("measure") or {}).items()):
+                    bt = v.get("busy_timer") or {}
+                    if not bt.get("state") or not bt.get("from"):
+                        continue
+                    g, a = (int(x) for x in bt["state"].split(":")[:2])
+                    frames = fd.load_char_binary(REPO, cid, DISC).frames(g, a)
+                    starts, t = [], 0
+                    for f in frames:
+                        if f.ftype:
+                            starts.append(t)
+                        t += f.ctr
+                    with self.subTest(char=cid, move=move_id, version=ver):
+                        self.assertIn(bt["from"], starts)
+                    checked += 1
+        self.assertGreaterEqual(checked, 7)
 
     def test_a_non_attack_hyper_that_calls_the_flash_carries_the_freeze(self):
         # the routines call `pl_hyper_start` / `pl_hyper_flash` (s_pl01.c:3804, s_pl04.c:1623, s_pl22.c:1115, s_pl31.c:1497)

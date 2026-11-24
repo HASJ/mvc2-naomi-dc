@@ -44,7 +44,22 @@
       }
     },
     "sp_shock": {
-      "name": "Magnetic Shockwave"
+      "name": "Magnetic Shockwave",
+      "states_add": [
+        [
+          22,
+          0,
+          "Shockwave: the pose before the wave"
+        ]
+      ],
+      "state_order": [
+        "22:0"
+      ],
+      "spawn": {
+        "signal": "end",
+        "step": true,
+        "source": "s_pl2c.c:908-948 (shock_init runs shock_start, which sets the shot when pl_char_move < 0 at the end of animation 22:0)"
+      }
     },
     "sp_tempest": {
       "name": "Magnetic Tempest",

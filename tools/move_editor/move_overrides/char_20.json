@@ -32,7 +32,7 @@
           "busy_timer": {
             "ticks": 104,
             "state": "22:10",
-            "from": 9,
+            "from": 8,
             "then": [
               "22:11"
             ],

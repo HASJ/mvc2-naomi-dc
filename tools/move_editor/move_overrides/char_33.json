@@ -28,5 +28,13 @@
       }
     }
   ],
-  "moves": {}
+  "moves": {
+    "sp_unibeam": {
+      "spawn": {
+        "signal": "type_after_first",
+        "delay": 10,
+        "source": "s_pl33.c:1303-1345 (unibeam_init spends frame 0's type as timer1 and runs unibeam_move; its next type sets timer0 = 10, and unibeam_wait sets the beam when it runs out)"
+      }
+    }
+  }
 }

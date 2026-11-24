@@ -43,7 +43,19 @@
       "name": "Moonsault Slash"
     },
     "sp_break": {
-      "name": "Sonic Break"
+      "name": "Sonic Break",
+      "states_add": [
+        [
+          21,
+          7,
+          "Sonic Break: the animation runs on into special_07"
+        ]
+      ],
+      "spawn": {
+        "signal": "rival",
+        "rival": "0x0100",
+        "source": "s_pl21.c:1239-1310 (animation 21:25 has no end flag, so it runs into special_07; break_move sets the first shot on the rival bit)"
+      }
     },
     "sp_justice": {
       "name": "Somersault Justice"

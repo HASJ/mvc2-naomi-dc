@@ -37,6 +37,10 @@
             "source": "s_pl34.c:1320,1340"
           }
         }
+      },
+      "spawn": {
+        "signal": "end",
+        "source": "s_pl34.c:1305-1331 (force_init runs force_move, which leaves the shot when pl_char_move < 0 at the end of animation 21:22)"
       }
     }
   }
