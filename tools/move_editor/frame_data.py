@@ -58,6 +58,7 @@ from .pl_dat import PlDatArchive
 
 if TYPE_CHECKING:
     from .flash_call import FlashCall
+    from .shot_hit import ShotHit
 
 SPR_PRM_ROWS_SENTINEL = 32
 SPR_PRM_ROWS = 16
@@ -1012,6 +1013,7 @@ def compute_advantage(
     hit_tick: Optional[int] = None,
     hit_row: Optional[int] = None,
     other_hits: Sequence[HitData] = (),
+    shot: Optional["ShotHit"] = None,
 ) -> Advantage:
     """On-block and on-hit advantage of the last hit (see the module docstring).
 
@@ -1019,11 +1021,21 @@ def compute_advantage(
     the hit stop from there. With `hit_row`, the index in `timing.rows` of the row the hit connects on, the hit stop steps
     the animation from that tick (`hit_stop_gain` on the ticks the row has left). `other_hits` are the move's other hits
     of the pass: the harness reports a reaction of any hit of the pass (`HARNESS_REACTION_ORDER`), so the first one of
-    them in that order is the hit column."""
+    them in that order is the hit column.
+
+    `shot` is what the routines of a projectile say about its hit (`shot_hit.ShotHit`), used only when the timing is a
+    projectile's. A shot whose owner is not in the hit stop (`owner_stop` False) leaves the owner recovering while the
+    defender stands frozen, so the hit stop comes off `remaining`. A shot whose box shows one tick before the hit check
+    can see it (`lag` 1) hits that much later, which comes off `remaining` too. A None field changes nothing."""
     if hit is None or not timing.is_attack:
         return Advantage(None, None, "-", "-", None)
     ht = hit_tick if hit_tick else timing.hit_tick
     remaining = timing.total - ht + 1
+    if shot is not None and timing.projectile:
+        if shot.owner_stop is False:
+            remaining -= hit.hit_stop
+        if shot.lag:
+            remaining -= shot.lag
     if not hit_tick:  # the animation goes on in the hit stop (`hit_stop_gain`)
         remaining -= hit_stop_gain(timing.rows, timing.hit_row, hit.hit_stop)
     elif hit_row is not None:

@@ -57,6 +57,10 @@ OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog alre
     "moves.sp_x.measure.<version or *>.loops": {"state": "21:6", "count": 2, "enter": 9, "then": "21:5", "source": "s_pl1e.c:1421,1431"}
                         (the code replays one animation `count` times, Akuma's Tatsumaki: the move rises for `enter` ticks,
                         plays `state` `count` times and then sets `then`; see `apply_loops`. The same care as `busy_timer`)
+    "moves.sp_x.spawn": {"atck_no": 48, "source": "src/shl00_00.c:21-26,83,213"}
+                        (the hit row the shot's own routine gives where it takes it from a table of its own and the catalog
+                        reads another; the other keys are `signal`, `delay` and `end_entered`, see `spawn_hint_for`. A
+                        `source` line is required)
     "moves.sp_x.measure.<version or *>.attack": true
                         (the fallback for a move that hits but whose hit row the code gives in a way the catalog cannot read:
                         it is measured as an attack. Dan's Danku (`atck_no = pl_w->cg_flag1`) and the tables indexed by
@@ -88,7 +92,7 @@ REPO_ROOT = TOOLS_DIR.parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from move_editor import c_data, code_timing, frame_data as fd, move_catalog as mc, rearm  # noqa: E402
+from move_editor import c_data, code_timing, frame_data as fd, move_catalog as mc, rearm, shot_hit  # noqa: E402
 from move_editor import flash_call as flash_reader  # noqa: E402
 from move_editor.constants import CHAR_BY_ID  # noqa: E402
 
@@ -343,7 +347,7 @@ def spawn_hint_for(
 ) -> fd.SpawnHint:
     """The code's say on a projectile's spawn tick: the init routine's step and the animation flag its move routine
     tests (both read from `src/s_plXX.c`), and a move's `spawn` override (`signal`, `delay`, `end_entered`, with the
-    `source` line that shows it). `end_entered` lists states (`"22:9"`) the code enters because the animation before
+    `source` line that shows it). `atck_no` in the same override replaces the move's hit row (`fill_timing`). `end_entered` lists states (`"22:9"`) the code enters because the animation before
     them ran out, where the reader cannot tell (`code_timing.bumps_on_end` gives None); they are added to the ones it
     finds."""
     over = over or {}
@@ -387,6 +391,54 @@ def spawn_hint_for(
         end_entered=end_entered_of(data, states, routines) + tuple(mc._ref(v) for v in over.get("end_entered") or ()),
         type_mask=type_mask,
     )
+
+
+def shot_hit_of(
+    data: Optional[fd.PlDatCharData],
+    states: Sequence[Tuple[int, int, bool]],
+    routines: Dict[Tuple[int, int], Tuple[str, ...]],
+    timing: fd.TimingResult,
+) -> Optional[shot_hit.ShotHit]:
+    """What the shot's routines say about its hit (`shot_hit.shot_owner_stop`, `shot_hit.shot_register_lag`), for the
+    advantage of a projectile row. The shot is the one whose routines the move's effect state names, found in the
+    character's `src/shlXX_YY.c` and `src/plsXX_YY.c` as `effect_steps_of` finds it. None when the row is not a projectile,
+    the file is not found, or neither reader can tell (the row then keeps the advantage the timing gives).
+
+    The lag is read only when the model counts the shot's box from its first tick (the effect state the timing took has
+    its first attack box on tick 1, or none): the init animation the reader checks is then the one the model times."""
+    if data is None or not timing.projectile:
+        return None
+    seqs = []
+    for g, a, eff in states:
+        fr = data.frames(g, a)
+        if eff and fr:
+            seqs.append((g, a, fd.compute_sequence_timing(fr, data.frame_boxes, fd.HOLD_DUR, count_atk_flag=False)))
+    chosen = next((x for x in seqs if x[2].is_attack), seqs[0] if seqs else None)
+    if chosen is None:
+        return None
+    names = routines.get((chosen[0], chosen[1]))
+    if not names:
+        return None
+    paths = sorted((SRC_ROOT / "src").glob(f"shl{data.char_id:02x}_*.c")) + sorted((SRC_ROOT / "src").glob(f"pls{data.char_id:02x}_*.c"))
+    for path in paths:
+        src = mc._load_src(path)
+        if src is None or not any(n in src.funcs for n in names):
+            continue
+        anchors = [n for g, a, _t in seqs for n in routines.get((g, a), ()) if n in src.funcs]
+        consts = _consts_for(data.char_id, src)
+
+        def boxed(g: int, a: int) -> Optional[bool]:
+            fr = data.frames(g, a)
+            if not fr:
+                return None
+            return fd.compute_sequence_timing(fr, data.frame_boxes, fd.HOLD_DUR, count_atk_flag=False).startup == 1
+
+        owner = shot_hit.shot_owner_stop(src.funcs, anchors, src.tables)
+        lag = None
+        if (chosen[2].startup or 1) == 1:
+            lag = shot_hit.shot_register_lag(src.funcs, anchors, boxed, src.tables, consts, src.stripped)
+        return None if owner is None and lag is None else shot_hit.ShotHit(owner, lag)
+    return None
 
 
 def _fmt_active(t: fd.TimingResult) -> str:
@@ -639,8 +691,10 @@ def fill_timing(
     a hitbox. The override is hand-written from the routine and cited in `source`."""
     row.states = [(g, a, bool(e)) for g, a, e in states]
     row.routines = dict(routines or {})
-    row.atck_no = atck_no
     row.spawn = dict(spawn or {})
+    if row.spawn.get("atck_no") not in (None, ""):
+        atck_no = int(str(row.spawn["atck_no"]), 0)  # the hit row the shot's own table gives (`spawn_hint_for` wants a `source`)
+    row.atck_no = atck_no
     hit = data.hit(atck_no) if atck_no is not None else None
     hint = spawn_hint_for(data, states, row.routines, row.spawn)
     flash = flash_call_of(data, states, row.routines) if freeze else None
@@ -703,7 +757,9 @@ def fill_timing(
         row.computed = row.values()
         return
 
-    adv = rearm.advantage(data, states, timing, atck_no, ref_damage, nml) or fd.compute_advantage(timing, hit, ref_damage)
+    adv = rearm.advantage(data, states, timing, atck_no, ref_damage, nml) or fd.compute_advantage(
+        timing, hit, ref_damage, shot=shot_hit_of(data, states, row.routines, timing)
+    )
     hold_start = timing.hold_before_active
     hold_end = timing.hold_after_active or (timing.projectile and timing.has_hold)
     row.st = "-" if hold_start else str(timing.startup)
