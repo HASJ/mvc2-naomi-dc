@@ -86,7 +86,7 @@ REPO_ROOT = TOOLS_DIR.parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from move_editor import c_data, code_timing, frame_data as fd, move_catalog as mc  # noqa: E402
+from move_editor import c_data, code_timing, frame_data as fd, move_catalog as mc, rearm  # noqa: E402
 from move_editor import flash_call as flash_reader  # noqa: E402
 from move_editor.constants import CHAR_BY_ID  # noqa: E402
 
@@ -612,8 +612,12 @@ def fill_timing(
     freeze: int = 0,
     loops: Optional[dict] = None,
     spawn: Optional[dict] = None,
+    nml: Optional[Tuple[int, int, int]] = None,
 ) -> None:
     """Fill the row's st/act/rec/hit/blk from the animations of `states`.
+
+    `nml` is `(nml_group, nml_no, lever)` of a normal: its routine may re-arm the attack on an animation mark, and the
+    advantage is then the last hit's (`rearm.advantage`).
 
     `loops` is the override field of the same name (`apply_loops`): a spin the code plays a counted number of times.
 
@@ -691,7 +695,7 @@ def fill_timing(
         row.computed = row.values()
         return
 
-    adv = fd.compute_advantage(timing, hit, ref_damage)
+    adv = rearm.advantage(data, states, timing, atck_no, ref_damage, nml) or fd.compute_advantage(timing, hit, ref_damage)
     hold_start = timing.hold_before_active
     hold_end = timing.hold_after_active or (timing.projectile and timing.has_hold)
     row.st = "-" if hold_start else str(timing.startup)
@@ -862,8 +866,9 @@ def build_normals(
                     if code_timed:
                         states.append((group, i + 6, False))
                     props = list((extra.get(_normalize_key(inp)) or {}).get("properties", []))
-                    fill_timing(row, data, states, hit_no, air, ref_damage, bounce_rules, props)
-                    row.recipe = {"kind": "norm", "air": air, "extra": props, "code_timed": code_timed}
+                    nml = (group, i, rearm.lever_of(group))
+                    fill_timing(row, data, states, hit_no, air, ref_damage, bounce_rules, props, nml=nml)
+                    row.recipe = {"kind": "norm", "air": air, "extra": props, "code_timed": code_timed, "nml": list(nml)}
                     row.setup = setup_for("", air, False) + ",range:" + distance
                     if code_timed:
                         _mark_code_timed(row)
@@ -886,8 +891,9 @@ def build_normals(
                 ref_damage,
                 bounce_rules,
                 (extra.get(_normalize_key(inp)) or {}).get("properties", []),
+                nml=(group, i, rearm.lever_of(group)),
             )
-            row.recipe = {"kind": "norm", "air": air, "extra": list((extra.get(_normalize_key(inp)) or {}).get("properties", []))}
+            row.recipe = {"kind": "norm", "air": air, "extra": list((extra.get(_normalize_key(inp)) or {}).get("properties", [])), "nml": [group, i, rearm.lever_of(group)]}
             row.setup = setup_for("", air, False)
             if row.src == "-":
                 # a placeholder animation (no hit, no timing): its empty hurtboxes are not an invulnerability
@@ -930,11 +936,15 @@ def build_command_normals(
         row = Row("CMD", clean(names.get(cn.command) or cn.name), cn.command, move_id=_cmd_id("cmd_", cn.command))
         row.measure_input = _measure_command(cn.command)
         air = cn.stance == "jump"
+        ng = rearm.command_group(cn.stance, cn.pk)
+        nml = (ng, cn.case, rearm.lever_of(ng, cn.keys)) if ng is not None else None
         fill_timing(
             row, data, [(cn.group, cn.anim, False)], cn.atck_no, air, ref_damage, bounce_rules,
-            (extra.get(_normalize_key(cn.command)) or {}).get("properties", []),
+            (extra.get(_normalize_key(cn.command)) or {}).get("properties", []), nml=nml,
         )
         row.recipe = {"kind": "cmd", "air": air, "extra": list((extra.get(_normalize_key(cn.command)) or {}).get("properties", []))}
+        if nml:
+            row.recipe["nml"] = list(nml)
         row.setup = setup_for(cn.command, air, False, "close", cn.condition == "high")
         if row.src == "-":
             row.guard = "auto"  # no hit row was found in the data (the attack is set in code): the game measures it, block included
@@ -950,8 +960,11 @@ def build_command_normals(
         row = Row("CMD", clean(cn.get("name", key)), clean(cn.get("command", "")), move_id=key)
         row.measure_input = meas.get("input") or _measure_command(cn.get("command", ""))
         air = str(cn.get("command", "")).startswith("j.")
-        fill_timing(row, data, [(g, a, False)], atck, air, ref_damage, bounce_rules, cn.get("properties", []))
+        nml = rearm.command_nml(str(cn.get("command", "")))
+        fill_timing(row, data, [(g, a, False)], atck, air, ref_damage, bounce_rules, cn.get("properties", []), nml=nml)
         row.recipe = {"kind": "cmd", "air": air, "extra": list(cn.get("properties", []))}
+        if nml:
+            row.recipe["nml"] = list(nml)
         row.setup = meas.get("setup") or setup_for(cn.get("command", ""), air, False, meas.get("distance", "close"))
         if row.src == "-":
             if meas.get("distance") or meas.get("setup"):
@@ -1226,7 +1239,7 @@ def refill(row: Row, data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_
         new.st, new.act, new.rec, new.hit, new.blk, new.src = row.st, row.act, row.rec, row.hit, row.blk, row.src
         new.props, new.states, new.atck_no, new.computed = list(row.props), list(row.states), row.atck_no, row.values()
         return new
-    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or (), routines=row.routines, busy_timer=r.get("busy_timer"), freeze=int(r.get("freeze") or 0), loops=r.get("loops"), spawn=row.spawn)  # type: ignore[arg-type]
+    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or (), routines=row.routines, busy_timer=r.get("busy_timer"), freeze=int(r.get("freeze") or 0), loops=r.get("loops"), spawn=row.spawn, nml=tuple(r["nml"]) if r.get("nml") else None)  # type: ignore[arg-type]
     if kind == "norm":
         if r.get("code_timed"):
             _mark_code_timed(new)

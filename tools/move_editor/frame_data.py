@@ -986,20 +986,62 @@ class Advantage:
     reaction: Optional[str]
 
 
-def compute_advantage(timing: TimingResult, hit: Optional[HitData], ref_damage: Dict[int, int], hit_tick: Optional[int] = None) -> Advantage:
-    """On-block and on-hit advantage of the last hit (see the module docstring)."""
+def row_starts(timing: TimingResult) -> Optional[List[int]]:
+    """The 1-based tick each row of `timing.rows` starts on, counted from the row the timing's own hit is on; None when
+    the timing has no such row (a projectile, a counted loop)."""
+    if not 0 <= timing.hit_row < len(timing.rows) or not timing.hit_tick:
+        return None
+    ticks = [r[0] for r in timing.rows]
+    base = timing.hit_tick - sum(ticks[: timing.hit_row])
+    out, t = [], base
+    for d in ticks:
+        out.append(t)
+        t += d
+    return out
+
+
+# The reaction the harness reports for a pass, first match wins: any hit of the pass counts (`tm_reaction`,
+# `ports/port/training/training_measure.c:1159-1170`).
+HARNESS_REACTION_ORDER: Tuple[str, ...] = ("HKD", "Snap", "Dizzy", "Freeze", "KD", "Launch")
+
+
+def compute_advantage(
+    timing: TimingResult,
+    hit: Optional[HitData],
+    ref_damage: Dict[int, int],
+    hit_tick: Optional[int] = None,
+    hit_row: Optional[int] = None,
+    other_hits: Sequence[HitData] = (),
+) -> Advantage:
+    """On-block and on-hit advantage of the last hit (see the module docstring).
+
+    `hit_tick` puts the last hit on another tick than the timing's own. Without `hit_row` the animation stands still in
+    the hit stop from there. With `hit_row`, the index in `timing.rows` of the row the hit connects on, the hit stop steps
+    the animation from that tick (`hit_stop_gain` on the ticks the row has left). `other_hits` are the move's other hits
+    of the pass: the harness reports a reaction of any hit of the pass (`HARNESS_REACTION_ORDER`), so the first one of
+    them in that order is the hit column."""
     if hit is None or not timing.is_attack:
         return Advantage(None, None, "-", "-", None)
     ht = hit_tick if hit_tick else timing.hit_tick
     remaining = timing.total - ht + 1
     if not hit_tick:  # the animation goes on in the hit stop (`hit_stop_gain`)
         remaining -= hit_stop_gain(timing.rows, timing.hit_row, hit.hit_stop)
+    elif hit_row is not None:
+        starts = row_starts(timing)
+        if starts is not None and 0 <= hit_row < len(starts):
+            rows = list(timing.rows)
+            left = starts[hit_row] + rows[hit_row][0] - hit_tick
+            if left > 0:
+                rows[hit_row] = (left,) + tuple(rows[hit_row][1:])
+                remaining -= hit_stop_gain(rows, hit_row, hit.hit_stop)
     phys = compute_move_physics(
         hit.damage, hit.damage_type, hit.atck_kind, hit.damage_kind, hit.vector, hit.power, hit.guard_time, hit.shc, hit.hit_flag
     )
     blockstun = phys.blockstun_frames
     on_block = "-" if (hit.atck_kind & 0x0F) == A_GUARD_NG else format_signed(blockstun - remaining)
     tag = reaction_tag(hit)
+    tags = {reaction_tag(h) for h in other_hits if h is not None} | {tag}
+    tag = next((t for t in HARNESS_REACTION_ORDER if t in tags), tag)
     hitstun: Optional[int] = None
     if tag is None:
         anim = ref_damage.get(damage_anim_no(hit))

@@ -1,0 +1,289 @@
+"""Tests of `rearm`: a normal's routine re-arms its attack (`HIT_RESET`) on an animation mark, and the advantage comes
+from the last hit that re-arm makes.
+
+The synthetic cases pin each code shape the reader reads, and the ones it refuses with None; the source cases pin the
+page rows whose measured advantage the rule gives, and that a row keeps today's numbers when the reader cannot tell.
+
+Run from tools/:  python -m unittest move_editor.test_rearm
+"""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import gen_movelists as gm  # noqa: E402
+from move_editor import c_data, frame_data as fd, rearm  # noqa: E402
+from move_editor.c_data import CGFrame  # noqa: E402
+from move_editor.csrc import parse_functions  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent.parent
+DISC = fd.default_disc_dir(REPO)
+need_disc = unittest.skipUnless((DISC / "PL00_DAT.BIN").exists(), "ports/build-dist/disc is not available")
+
+STAND_HP = (7, 2, 0)  # nml_group 7 (stand punch), nml_no 2 (H), no stick
+
+SET = "static void a_set( PLAYER_WORK *pl_w )\n{\n\tpl_w->atck_no = 1 ;\n}\n\n"
+
+
+def _atck(*lines: str) -> str:
+    body = "".join(f"\t{line}\n" for line in lines)
+    return SET + f"static void a_atck( PLAYER_WORK *pl_w )\n{{\n{body}}}\n"
+
+
+MOVE = ("if( pl_char_move( pl_w ) < 0 ){", "\tpl_stand_ret( pl_w ) ;", "\treturn ;", "}")
+
+
+def _read(src: str, consts=None):
+    rearm.unknown_log.clear()
+    return rearm.rearms_in(parse_functions(src), None, consts or {}, "a_set", "a_atck", *STAND_HP)
+
+
+def frame(ctr: int = 1, ftype: int = 0, flag1: int = 0) -> CGFrame:
+    return CGFrame(0, ftype, ctr, 0, 0, 0, 0, 0, flag1, 0, 0, 0, 0, 0, 0)
+
+
+class ReaderSyntheticTests(unittest.TestCase):
+    def test_mark_after_the_step(self):
+        r = _read(_atck(*MOVE, "if( pl_w->cg_type ){", "\tpl_w->cg_type = 0 ;", "\tpl_w->atck_no = 2 ;",
+                        "\tHIT_RESET( pl_w ) ;", "}"))
+        self.assertEqual(len(r), 1, rearm.unknown_log)
+        self.assertEqual((r[0].signal, r[0].mask, r[0].atck, r[0].late, r[0].values), ("type", 0xFF, 2, 0, None))
+
+    def test_mark_before_the_step_is_late(self):
+        # the routine reads the row it is on before `pl_char_move` moves to the next: one call late
+        r = _read(_atck("if( pl_w->cg_type ){", "\tpl_w->cg_type = 0 ;", "\tHIT_RESET( pl_w ) ;", "}", *MOVE))
+        self.assertEqual(len(r), 1, rearm.unknown_log)
+        self.assertEqual((r[0].late, r[0].atck), (1, None))
+
+    def test_atck_from_the_mark(self):
+        r = _read(_atck(*MOVE, "if( pl_w->cg_type ){", "\tpl_w->atck_no = pl_w->cg_type ;", "\tpl_w->cg_type = 0 ;",
+                        "\tHIT_RESET( pl_w ) ;", "}"))
+        self.assertEqual(r[0].atck, "signal", rearm.unknown_log)
+
+    def test_mask_and_a_clear_of_its_bits(self):
+        r = _read(_atck(*MOVE, "if( pl_w->cg_flag1 & 0x08 ){", "\tpl_w->cg_flag1 &= 0xf7 ;",
+                        "\tpl_w->hit_flag = 0 ;", "}"))
+        self.assertEqual((r[0].signal, r[0].mask), ("flag1", 0x08), rearm.unknown_log)
+        self.assertTrue(r[0].fires(frame(flag1=0x0C)))
+        self.assertFalse(r[0].fires(frame(flag1=0x04)))
+
+    def test_switch_case(self):
+        r = _read(_atck(*MOVE, "switch( pl_w->cg_type ){", "case 1:", "\tpl_w->cg_type = 0 ;", "\tpl_w->atck_no = 3 ;",
+                        "\tHIT_RESET( pl_w ) ;", "\tbreak ;", "}"))
+        self.assertEqual((r[0].values, r[0].atck), ((1,), 3), rearm.unknown_log)
+        self.assertTrue(r[0].fires(frame(ftype=1)))
+        self.assertFalse(r[0].fires(frame(ftype=2)))
+
+    def test_no_mark_returns_first(self):
+        r = _read(_atck(*MOVE, "if( !pl_w->cg_type ) return ;", "pl_w->cg_type = 0 ;", "HIT_RESET( pl_w ) ;"))
+        self.assertEqual((r[0].signal, r[0].late), ("type", 0), rearm.unknown_log)
+
+    def test_reset_under_a_test_it_does_not_read_is_none(self):
+        self.assertIsNone(_read(_atck(*MOVE, "if( pl_w->kind_of_waza ){", "\tHIT_RESET( pl_w ) ;", "}")))
+        self.assertTrue(rearm.unknown_log)
+
+    def test_mark_with_an_undecided_term_is_none(self):
+        self.assertIsNone(_read(_atck(*MOVE, "if( pl_w->cg_type && pl_w->kind_of_waza ){", "\tpl_w->cg_type = 0 ;",
+                                      "\tHIT_RESET( pl_w ) ;", "}")))
+
+    def test_rearm_reached_after_a_mark_changed_the_state_is_none(self):
+        # `src/s_pl1f.c:683-714`: the re-arms run only once a mark row reset `routine_2`, so the rows they fire on are not
+        # the ones the marks name
+        src = SET.replace("pl_w->atck_no = 1 ;", "pl_w->atck_no = 1 ;\n\tpl_w->routine_2 = 1 ;") + (
+            "static void a_atck( PLAYER_WORK *pl_w )\n{\n"
+            "\tif( !pl_w->routine_2 ){\n"
+            "\t\tif( pl_w->cg_type ){\n\t\t\tpl_w->cg_type = 0 ;\n\t\t\tHIT_RESET( pl_w ) ;\n\t\t}\n"
+            "\t\tif( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;\n"
+            "\t} else {\n"
+            "\t\tpl_char_move( pl_w ) ;\n"
+            "\t\tif( !pl_w->cg_type ) pl_w->routine_2 = 0 ;\n"
+            "\t}\n}\n"
+        )
+        self.assertIsNone(_read(src))
+
+    def test_mark_not_cleared_is_none(self):
+        self.assertIsNone(_read(_atck(*MOVE, "if( pl_w->cg_type ){", "\tHIT_RESET( pl_w ) ;", "}")))
+
+    def test_no_reset_is_empty(self):
+        self.assertEqual(_read(_atck(*MOVE, "pl_w->atck_no = 2 ;")), [])
+
+    def test_missing_routine_is_none(self):
+        rearm.unknown_log.clear()
+        self.assertIsNone(rearm.rearms_in(parse_functions(SET), None, {}, "a_set", "a_atck", *STAND_HP))
+
+    def test_missing_source_is_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(rearm.normal_rearm(0, *STAND_HP, root=Path(tmp)))
+
+    # The set routine forks on a test the reader cannot decide, and the attack routine re-arms on one side only.
+    FORK_SET = (
+        "static void a_set( PLAYER_WORK *pl_w )\n{{\n\tpl_w->atck_no = 1 ;\n"
+        "\tif( pl_w->kind_of_waza ) pl_w->routine_3 = {r3} ;\n}}\n\n"
+    )
+    FORK_ATCK = "static void a_atck( PLAYER_WORK *pl_w )\n{\n" + "".join(f"\t{x}\n" for x in MOVE) + (
+        "\tif( pl_w->routine_3 == 0 && pl_w->cg_type ){\n\t\tpl_w->cg_type = 0 ;\n\t\tHIT_RESET( pl_w ) ;\n\t}\n}\n"
+    )
+
+    def test_set_paths_that_disagree_are_none(self):
+        self.assertIsNone(_read(self.FORK_SET.format(r3=1) + self.FORK_ATCK))
+        self.assertTrue(any("disagree" in why for _f, why in rearm.unknown_log), rearm.unknown_log)
+
+    def test_set_paths_that_agree_keep_the_rearm(self):
+        # both sides leave `routine_3` at 0: the fork does not touch the re-arm
+        r = _read(self.FORK_SET.format(r3=0) + self.FORK_ATCK)
+        self.assertEqual([x.signal for x in r], ["type"], rearm.unknown_log)
+
+
+class SourceReaderTests(unittest.TestCase):
+    """`normal_rearm` on the game's own routines."""
+
+    def test_sibling_version_without_a_rearm_is_empty(self):
+        # Ryu's 5LK: `stand_kick_move` case 0 makes no re-arm, case 1 (5MK) does (`src/s_pl00.c:639-653`)
+        self.assertEqual(rearm.normal_rearm(0x00, 8, 0, 0), [], rearm.unknown_log)
+        self.assertEqual([r.line for r in rearm.normal_rearm(0x00, 8, 1, 0)], [647], rearm.unknown_log)
+        # Sentinel's 2LK: `crouch_kick_move` case 0 makes none, cases 1 and 2 do (`src/s_pl34.c:767-779`)
+        self.assertEqual(rearm.normal_rearm(0x34, 10, 0, 0x1000), [], rearm.unknown_log)
+
+    def test_jumping_kick_runs_the_kick_routine(self):
+        # A jump sets `jump_atk_cnt = JATK_ONE` (`src/pl_act.c:363`), so the set routine starts the kick
+        # (`src/s_pl00.c:552-553`) and the attack routine runs `jump_kick_move` (`src/s_pl00.c:746-749`), which makes no
+        # re-arm. `jump_punch_move`'s re-arm (`src/s_pl00.c:736`) is not the kick's.
+        self.assertEqual(rearm.normal_rearm(0x00, 12, 1, 0), [], rearm.unknown_log)
+        # Venom's j.HK re-arms in `jump_kick_move` alone (`src/s_pl0e.c:680`)
+        self.assertEqual([r.func for r in rearm.normal_rearm(0x0e, 12, 2, 0) or []], ["jump_kick_move"], rearm.unknown_log)
+
+    def test_air_normals_without_a_rearm_are_empty(self):
+        # each runs a routine with no re-arm on its own path: B.B. Hood j.HK (`src/s_pl1f.c:839-842`), Felicia j.MK
+        # (`src/s_pl20.c:733-736`), Omega Red j.HK (`src/s_pl30.c:684-687`), Wolverine j.MK (`src/s_pl07.c:896`, case
+        # 1), SonSon j.HK (`src/s_pl14.c:843`), Bone Claw Wolverine j.MP (`src/s_pl39.c:823`: its reset is under
+        # `if( !pl_w->hit_flag ) break ;`, and no hit is made in the reader) and j.MK (`src/s_pl39.c:861`, case 1)
+        for cid, group, no in ((0x1F, 12, 2), (0x20, 12, 1), (0x30, 12, 2), (0x07, 12, 1), (0x14, 12, 2),
+                               (0x39, 11, 1), (0x39, 12, 1)):
+            with self.subTest(char=f"{cid:02x}", group=group, no=no):
+                rearm.unknown_log.clear()
+                self.assertEqual(rearm.normal_rearm(cid, group, no, 0), [], rearm.unknown_log)
+
+    def test_known_false_operand_stops_the_dive_of_jins_jumping_hk(self):
+        # Jin's j.HK dives only with `KEY_DOWN` held and height (`src/s_pl37.c:535`). Without a down input the first
+        # operand of the `&&` is zero, so the game never dives, and the set routine starts `jump_hk_move`, which re-arms
+        # once, at `src/s_pl37.c:997-1000`. The height keeps down held undecided: the paths then disagree.
+        for keys in ((), ("KEY_BACK",), ("KEY_FORWARD",)):
+            with self.subTest(keys=keys):
+                rearm.unknown_log.clear()
+                got = rearm.normal_rearm(0x37, 12, 2, rearm.lever_of(12, keys))
+                self.assertIsNotNone(got, rearm.unknown_log)
+                self.assertEqual([(r.func, r.line, r.signal, r.mask) for r in got], [("jump_hk_move", 997, "type", 8)])
+        rearm.unknown_log.clear()
+        self.assertIsNone(rearm.normal_rearm(0x37, 12, 2, rearm.lever_of(12, ("KEY_DOWN",))))
+
+    def test_missing_jump_header_gives_none_for_a_jump_normal(self):
+        # Without `JATK_P_MASK`, `JATK_K_MASK` and `JATK_ONE` the reader cannot start the jump attack the way the set
+        # routine tests it (`src/s_pl00.c:552-553`), so Ryu's j.MP gives None, not the re-arm of `jump_punch_move`
+        # (`src/s_pl00.c:736`) that two roots happen to agree on.
+        rearm._SRC_CACHE.clear()
+        try:
+            with mock.patch.object(rearm, "_jatk_defines", return_value={}):
+                rearm.unknown_log.clear()
+                self.assertIsNone(rearm.normal_rearm(0x00, 11, 1, 0))
+                self.assertTrue(rearm.unknown_log)
+        finally:
+            rearm._SRC_CACHE.clear()
+        self.assertEqual([r.line for r in rearm.normal_rearm(0x00, 11, 1, 0) or []], [736], rearm.unknown_log)
+
+
+class LastHitTests(unittest.TestCase):
+    MARK = rearm.Rearm("type", 0xFF, None, 0, 1, "a_atck")
+
+    def test_last_rearm_an_attack_box_follows(self):
+        # rows: 2 start-up, 2 active, mark + 2 active, mark + 3 without a box: the second mark makes no hit
+        frs = [frame(2), frame(2), frame(2, ftype=1), frame(3, ftype=1)]
+        last = rearm.last_hit(frs, [False, True, True, False], [1, 3, 5, 7], [2, 2, 2, 3], [self.MARK], 5)
+        self.assertEqual((last.tick, last.row, last.atck, last.atcks), (5, 2, 5, (5, 5)))
+
+    def test_no_rearm_hit_is_none(self):
+        frs = [frame(2), frame(2), frame(3, ftype=1)]
+        self.assertIsNone(rearm.last_hit(frs, [False, True, False], [1, 3, 5], [2, 2, 3], [self.MARK], 5))
+
+    def test_late_rearm_hits_a_tick_later(self):
+        late = self.MARK._replace(late=1)
+        frs = [frame(2), frame(2), frame(3, ftype=1)]
+        last = rearm.last_hit(frs, [False, True, True], [1, 3, 5], [2, 2, 3], [late], 5)
+        self.assertEqual((last.tick, last.row), (6, 2))
+
+
+@need_disc
+class OtherHitsTests(unittest.TestCase):
+    """The harness reports the reaction of any hit of the pass (`tm_reaction`,
+    `ports/port/training/training_measure.c:1159-1170`), so an earlier hit's reaction is the hit column."""
+
+    def test_reaction_of_an_earlier_hit(self):
+        # Zangief's 5HK: hit 1 (`pl01_at_stand_hk`, 0x05) launches, the re-armed hit 2 (0x19, `src/s_pl01.c:876-882`)
+        # is a plain hit
+        data = fd.load_char_binary(REPO, 1, DISC)
+        first, last = data.hit(0x05), data.hit(0x19)
+        self.assertEqual((fd.reaction_tag(first), fd.reaction_tag(last)), ("Launch", None))
+        ref = fd.damage_durations(fd.load_char_binary(REPO, 0, DISC))
+        timing = fd.TimingResult(startup=5, total=48, hit_tick=13, rows=((48, 0, 0),), hit_row=0)
+        alone = fd.compute_advantage(timing, last, ref, hit_tick=13, hit_row=0)
+        both = fd.compute_advantage(timing, last, ref, hit_tick=13, hit_row=0, other_hits=(first,))
+        self.assertNotEqual(alone.on_hit, "Launch")
+        self.assertEqual((both.on_hit, both.on_block), ("Launch", alone.on_block))
+
+
+@need_disc
+class RearmRowTests(unittest.TestCase):
+    """Page rows whose measured advantage (`tools/movelist_measured.txt`) the rule gives, hit and block."""
+
+    MEASURED = {
+        "00": {"norm_5mk": ("-5", "-10"), "cmd_6_hp": ("+1", "-6")},  # Ryu 5MK, forward HP
+        "0e": {"norm_5hk": ("-8", "-15")},  # Venom 5HK
+        "34": {"norm_2mk": ("-10", "-11"), "norm_2hk": ("KD", "-19")},  # Sentinel 2MK, 2HK (a late, signal re-arm)
+        "10": {"norm_5mp": ("+2", "-3")},  # Tron 5MP: R1's exemplar, plus on hit and minus on block
+        "01": {"norm_5hk": ("Launch", "-18")},  # Zangief 5HK: the last hit's block, the first hit's reaction
+    }
+    # what the same rows compute at 3f59faf, before the rule
+    BEFORE = {
+        "00": {"norm_5mk": ("-15", "-20"), "cmd_6_hp": ("-9", "-14")},
+        "0e": {"norm_5hk": ("-30", "-31")},
+        "34": {"norm_2mk": ("-11", "-12"), "norm_2hk": ("-13", "-20")},
+        "10": {"norm_5mp": ("-10", "-15")},
+        "01": {"norm_5hk": ("Launch", "-22")},
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ref = fd.damage_durations(fd.load_char_binary(REPO, 0, DISC))
+        cls.bounce = c_data.parse_bounce_rules(REPO)
+
+    def rows(self, cid: str):
+        page = gm.build_page(REPO, int(cid, 16), DISC, ref_damage=self.ref, bounce_rules=self.bounce)
+        return {r.move_id: r for r in page.rows}
+
+    def check(self, want):
+        for cid, moves in want.items():
+            rows = self.rows(cid)
+            for mid, (hit, blk) in moves.items():
+                with self.subTest(row=f"{cid}:{mid}"):
+                    c = rows[mid].computed
+                    self.assertEqual((c["hit"], c["blk"]), (hit, blk))
+
+    def test_rows_compute_the_measured_advantage(self):
+        self.check(self.MEASURED)
+
+    def test_reader_none_keeps_todays_numbers(self):
+        with mock.patch.object(rearm, "normal_rearm", return_value=None):
+            self.check(self.BEFORE)
+
+    def test_reader_error_keeps_todays_numbers(self):
+        with mock.patch.object(rearm, "normal_rearm", side_effect=ValueError("edited data")):
+            self.check({"34": self.BEFORE["34"]})
+
+
+if __name__ == "__main__":
+    unittest.main()
