@@ -128,6 +128,13 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   for a headless/test run (ignoring `mvc2.cfg`); `--display-check` runs the headless self-test for hitboxes, frame
   meter, input display, readouts, toggles, and `--replay` overlay rendering; `--movelist-check` runs the headless
   movelist overlay self-test, and `--measure-movelist=JOBS --measure-out=FILE` the frame-data measurement (see Movelists);
+- the frame meter (`port/training/frame_meter.c`) records a frame only when it changes frame data: startup,
+  active (and the gap in a multi-hit), recovery, hitstun, blockstun, hitstop, super freeze, a projectile in flight, a jump's
+  take-off, and a **landing** (`LAND`, `N_LAND`, the animation `pl_land_set` starts when a jump or an air attack touches the
+  ground: the fighter can act out of it, but the frames are shown as their own kind and not counted as recovery, so the
+  startup/active/recovery numbers do not change). A landing never starts a new sequence and never clears the held one: its frames are
+  appended to the sequence it belongs to (an air attack that recovered in the air, a jump's take-off). With `MVC2_MEASURE_TRACE=1` the measurement prints the P1 row of each pass
+  as letters (`S` startup, `A` active, `G` gap, `R` recovery, `L` landing, `F` hitstop, `f` freeze, `h`/`b` stun, `i` idle);
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
   menu layout, and isolation self-test; `--dummy-rec-check` runs the headless 8-slot dummy recording, facing,

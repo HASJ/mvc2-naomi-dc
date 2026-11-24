@@ -24,7 +24,8 @@ typedef enum FM_CLASS {
     FM_HITSTUN      = 6,
     FM_BLOCKSTUN    = 7,
     FM_HITSTOP      = 8,
-    FM_SUPER_FREEZE = 9
+    FM_SUPER_FREEZE = 9,
+    FM_LANDING      = 10 /* N_LAND after a jump or an air attack: the landing animation, until the fighter acts */
 } FM_CLASS;
 
 typedef struct FM_SLOT {

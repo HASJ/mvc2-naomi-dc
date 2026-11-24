@@ -524,6 +524,7 @@ static uint32_t fm_color(FM_CLASS c) {
     case FM_BLOCKSTUN:    return 0xFF38E0EEu; /* cyan */
     case FM_HITSTOP:      return 0xFF98A0B0u; /* gray */
     case FM_SUPER_FREEZE: return 0xFFC058FFu; /* purple */
+    case FM_LANDING:      return 0xFF7C70E8u; /* indigo */
     default:              return 0x80121620u;
     }
 }
@@ -539,6 +540,7 @@ static const char* fm_cls_tag(FM_CLASS c) {
     case FM_BLOCKSTUN:    return "BLK ";
     case FM_HITSTOP:      return "STOP";
     case FM_SUPER_FREEZE: return "FRZ ";
+    case FM_LANDING:      return "LAND";
     default:              return "--- ";
     }
 }

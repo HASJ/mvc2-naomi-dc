@@ -201,7 +201,9 @@ static void slot_step(FM_SLOT* slot, const MVC2_TRAINING_SNAPSHOT* snap, const M
         slot_close_move(slot);
     }
 
-    cls = f->actionable ? FM_ACTIONABLE : FM_RECOVERY;
+    /* N_LAND (pl_land_set) is the landing animation after a jump or an air attack: the fighter can act out of it (act_land),
+       but the frames are the landing and are recorded as their own kind, not as idle time */
+    cls = !f->actionable ? FM_RECOVERY : (f->act_st == FM_ACT_LAND ? FM_LANDING : FM_ACTIONABLE);
     *out_cls = cls;
 }
 
@@ -300,7 +302,7 @@ static int proj_in_flight(const MVC2_TRAINING_SNAPSHOT* snap) {
 }
 
 void fm_step(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap) {
-    int i, pt_wn[2], new_move[2] = { 0, 0 }, active;
+    int i, pt_wn[2], new_move[2] = { 0, 0 }, active, landing = 0;
     FM_CLASS cls[6];
 
     if (fm == NULL || snap == NULL || snap->vs_st != 4) {
@@ -331,7 +333,9 @@ void fm_step(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap) {
     for (i = 0; i < 6; i++) {
         int nm = 0;
         slot_step(&fm->slots[i], snap, &snap->fighters[i], &cls[i], &nm);
-        if (cls[i] != FM_NONE && cls[i] != FM_ACTIONABLE) {
+        if (cls[i] == FM_LANDING) {
+            landing = 1;
+        } else if (cls[i] != FM_NONE && cls[i] != FM_ACTIONABLE) {
             active = 1;
         }
         if (i == pt_wn[0]) {
@@ -342,11 +346,11 @@ void fm_step(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap) {
     }
     step_advantage(fm, snap, new_move);
 
-    if (!active) {
+    if (!active && !landing) {
         fm->idle = 1; /* everyone is free: the meter holds the last sequence */
         return;
     }
-    if (fm->idle) {
+    if (fm->idle && active) {
         /* the first recorded frame after an idle stretch starts a new sequence: the old cells go, the numbers stay */
         for (i = 0; i < 6; i++) {
             fm->slots[i].head = 0;
@@ -354,6 +358,9 @@ void fm_step(FM_STATE* fm, const MVC2_TRAINING_SNAPSHOT* snap) {
         }
         fm->idle = 0;
     }
+    /* a landing alone (N_LAND, the fighter is free to act) is never the start of a sequence and never clears one: its frames
+       are appended to the sequence it belongs to (an air attack that recovered in the air, a jump's take-off), and the idle
+       flag stays as it was, so the next real move after it still starts a new sequence */
     for (i = 0; i < 6; i++) {
         slot_push_cls(&fm->slots[i], cls[i]);
     }
@@ -565,8 +572,8 @@ int fm_run_check_cli(void) {
         }
     }
 
-    /* 5. A jump: the take-off is recorded; the air drift and the landing are actionable in the snapshot (a plain jump's landing
-       lasts 17 frames and can be cancelled), so they are not. The meter keeps the take-off. P2's row stays aligned with P1's. */
+    /* 5. A jump: the take-off is recorded, the air drift is actionable in the snapshot and is not, and the landing (N_LAND) is
+       recorded as its own kind even though the fighter can act out of it. P2's row stays aligned with P1's. */
     fm_init(&fm);
     for (f = 1; f <= 20; f++) {
         test_init_snap(&snap, (unsigned int)f);
@@ -588,8 +595,12 @@ int fm_run_check_cli(void) {
             return 1;
         }
     }
-    if (fm.slots[0].count != 2 || fm.slots[1].count != 2 || fm_slot_cell_at(&fm.slots[1], 2, 1) != FM_ACTIONABLE) {
-        host_log("DISPLAY_CHECK FAIL fm_jump: after the landing p1=%d p2=%d cells (want the 2 take-off frames in both rows)",
+    /* the landing never starts a sequence and never clears one: the 4 landing frames follow the take-off (the air drift between
+       them is idle and is not recorded) */
+    if (fm.slots[0].count != 6 || fm.slots[1].count != 6 || fm_slot_cell_at(&fm.slots[0], 6, 0) != FM_RECOVERY ||
+        fm_slot_cell_at(&fm.slots[0], 6, 1) != FM_RECOVERY || fm_slot_cell_at(&fm.slots[0], 6, 2) != FM_LANDING ||
+        fm_slot_cell_at(&fm.slots[0], 6, 5) != FM_LANDING || fm_slot_cell_at(&fm.slots[1], 6, 5) != FM_ACTIONABLE) {
+        host_log("DISPLAY_CHECK FAIL fm_jump: after the landing p1=%d p2=%d cells (want the 2 take-off and the 4 landing frames in both rows)",
                  fm.slots[0].count, fm.slots[1].count);
         return 1;
     }
@@ -605,6 +616,32 @@ int fm_run_check_cli(void) {
     if (fm.slots[0].count != 1 || fm.slots[1].count != 1) {
         host_log("DISPLAY_CHECK FAIL fm_jump: second take-off p1=%d p2=%d cells (want 1 and 1)", fm.slots[0].count,
                  fm.slots[1].count);
+        return 1;
+    }
+    /* an air attack that recovers in the air and then lands (fm_air_land): the meter is idle in the air drift, and the landing must
+       neither start a new sequence nor clear the attack: its cells are still there and the landing frames follow them */
+    fm_init(&fm);
+    for (f = 1; f <= 20; f++) {
+        test_init_snap(&snap, (unsigned int)f);
+        if (f >= 2 && f <= 8) {
+            snap.fighters[0].is_attacking = 1;
+            snap.fighters[0].actionable = 0;
+            snap.fighters[0].act_st = 20;
+            snap.fighters[0].atck_no = 1;
+            snap.fighters[0].has_atck_box = (f == 4 || f == 5);
+        } else if (f >= 9 && f <= 12) {
+            snap.fighters[0].act_st = 3; /* N_JUMP_AIR: recovered, still in the air */
+        } else if (f >= 13 && f <= 15) {
+            snap.fighters[0].act_st = 4; /* N_LAND */
+        }
+        fm_step(&fm, &snap);
+    }
+    if (fm.slots[0].count != 10 || fm_slot_cell_at(&fm.slots[0], 10, 0) != FM_STARTUP || fm_slot_cell_at(&fm.slots[0], 10, 2) != FM_ACTIVE ||
+        fm_slot_cell_at(&fm.slots[0], 10, 6) != FM_RECOVERY || fm_slot_cell_at(&fm.slots[0], 10, 7) != FM_LANDING ||
+        fm_slot_cell_at(&fm.slots[0], 10, 9) != FM_LANDING || fm_slot_cell_at(&fm.slots[0], 11, 0) != FM_NONE ||
+        fm.slots[0].last_startup != 3 || fm.slots[0].last_active != 2 || fm.slots[0].last_recovery != 3) {
+        host_log("DISPLAY_CHECK FAIL fm_air_land: cells=%d S=%d A=%d R=%d (want 10 cells: the attack, then 3 landing frames; 3/2/3)",
+                 fm.slots[0].count, fm.slots[0].last_startup, fm.slots[0].last_active, fm.slots[0].last_recovery);
         return 1;
     }
 
@@ -691,6 +728,6 @@ int fm_run_check_cli(void) {
         return 1;
     }
     rc = 0;
-    host_log("DISPLAY_CHECK PASS frame_meter (normal, multihit_gap, hitstop, adv, double_assists, walk, jump, two_normals, trailing, projectile)");
+    host_log("DISPLAY_CHECK PASS frame_meter (normal, multihit_gap, hitstop, adv, double_assists, walk, jump, two_normals, trailing, projectile, air_land)");
     return rc;
 }
