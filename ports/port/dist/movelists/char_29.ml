@@ -22,10 +22,10 @@ MOVE	NORM	Crouch MK	2MK	11	3	35	KD	-21	M	Low,Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	15	5	44	-23	-30	M	
 MOVE	NORM	Jump LP	j.LP	7	14	8	-	-	M	Overhead
 MOVE	NORM	Jump MP	j.MP	10	5	24	-	-	C	Overhead
-MOVE	NORM	Jump HP	j.HP	13	5	32	-	+17	M	Overhead,AirFin,Calc:Rec
+MOVE	NORM	Jump HP	j.HP	13	5	32	-	+17	M	Overhead,AirFin,GB,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	7	12	8	+6	+5	M	Overhead
 MOVE	NORM	Jump MK	j.MK	12	5	16	+18	+13	M	Overhead,Calc:Act/Rec
-MOVE	NORM	Jump HK	j.HK	13	6	18	+24	+17	M	Overhead,AirFin,Calc:Rec
+MOVE	NORM	Jump HK	j.HK	13	6	18	+24	+17	M	Overhead,WB,Calc:Rec
 MOVE	CMD	Forward HP	6+HP	13	10	44	Launch	-36	M	
 MOVE	SPEC	Earthquake Punch (LP)	632+LP	14	8	46	+6	-27	M	
 MOVE	SPEC	Earthquake Punch (HP)	632+HP	18	6	56	-20	-37	M	

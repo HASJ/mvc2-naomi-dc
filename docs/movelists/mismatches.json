@@ -16587,7 +16587,7 @@
       "st": "6",
       "act": "6",
       "rec": "-",
-      "hit": "-",
+      "hit": "KD",
       "blk": "-"
     },
     "measured": {
@@ -16599,7 +16599,6 @@
     },
     "deltas": {
       "act": 33,
-      "hit": null,
       "blk": null
     },
     "note": "st_from_hit",

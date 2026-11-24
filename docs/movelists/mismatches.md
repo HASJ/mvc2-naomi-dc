@@ -7972,7 +7972,7 @@ Input `236+PP`, status OK.
 | st | 6 | 6 |  |
 | act | 6 | 39 | +33 |
 | rec | - | 44 |  |
-| hit | - | KD |  |
+| hit | KD | KD |  |
 | blk | - | -46 |  |
 
 Harness note: st_from_hit
