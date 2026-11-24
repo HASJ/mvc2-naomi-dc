@@ -231,8 +231,8 @@ class MechaLariatTests(unittest.TestCase):
                     self.assertEqual(nh[h.atck_no], h.label)
 
     def test_the_editor_picks_the_mecha_palette_for_the_mecha_lariat(self) -> None:
-        """The mecha lariats have no command, so they are listed under "Other"; picking one sets the Form selector.
-        (The normal lariats are reached through Zangief's assist entry, which has no form and keeps the pick.)"""
+        """The mecha lariats are listed with their command (PP, KK), like the normal ones; picking one sets the Form
+        selector."""
         tk_root = tk.Tk()
         tk_root.withdraw()
         self.addCleanup(tk_root.destroy)
@@ -242,7 +242,7 @@ class MechaLariatTests(unittest.TestCase):
             ck = f"{key}@mecha"
             with self.subTest(entry=ck):
                 app.set_form(0)
-                idx = next(i for i, (k, p) in enumerate(app._move_dd) if k == "other" and p.key == ck)
+                idx = next(i for i, (k, p) in enumerate(app._move_dd) if k == "move" and p.catalog_key == ck)
                 app.cb_move.current(idx)
                 app._on_move_selected()
                 self.assertEqual(app.form_idx, 1)

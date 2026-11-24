@@ -96,10 +96,17 @@
       "kind": "Special",
       "form": "giant",
       "states": [
-        [22, 32, "Giant LP: punch"]
+        [
+          22,
+          32,
+          "Giant LP: punch"
+        ]
       ],
       "hits": [
-        [67, "Giant LP"]
+        [
+          67,
+          "Giant LP"
+        ]
       ]
     },
     {
@@ -109,10 +116,17 @@
       "kind": "Special",
       "form": "giant",
       "states": [
-        [22, 52, "Giant HP: punch"]
+        [
+          22,
+          52,
+          "Giant HP: punch"
+        ]
       ],
       "hits": [
-        [68, "Giant HP"]
+        [
+          68,
+          "Giant HP"
+        ]
       ]
     },
     {
@@ -122,11 +136,22 @@
       "kind": "Special",
       "form": "giant",
       "states": [
-        [22, 33, "Giant rush: wind-up"],
-        [22, 41, "Giant rush: blows"]
+        [
+          22,
+          33,
+          "Giant rush: wind-up"
+        ],
+        [
+          22,
+          41,
+          "Giant rush: blows"
+        ]
       ],
       "hits": [
-        [69, "Giant rush"]
+        [
+          69,
+          "Giant rush"
+        ]
       ]
     }
   ],

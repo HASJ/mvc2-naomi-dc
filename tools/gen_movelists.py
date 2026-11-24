@@ -1425,8 +1425,9 @@ def measured_page_values(res: Measured, computed: Dict[str, str]) -> Dict[str, s
 
     `act` is `N(hits)` for a multi-hit move whose hits are not all on the first frame. A field the harness could not
     observe keeps the computed value: `keep_st`/`keep_act`/`keep_rec` in the note, or `-` for hit/blk (a whiff or an
-    unblockable). A value longer than `MAX_FIELD` is cut, as on the page. `computed` is the row's st/act/rec/hit/blk
-    before the measurement (`Row.values()`)."""
+    unblockable). `until_land` in the note (the box lasted until the landing, a dive kick) gives `-` for `act`: how
+    long it is out depends on the arc. A value longer than `MAX_FIELD` is cut, as on the page. `computed` is the row's
+    st/act/rec/hit/blk before the measurement (`Row.values()`)."""
     act = _norm_num(res.act)
     hits = _norm_num(res.act_hits)
     act_s = act if hits in ("-", act) else f"{act}({hits})"
@@ -1438,6 +1439,8 @@ def measured_page_values(res: Measured, computed: Dict[str, str]) -> Dict[str, s
     for k in ("hit", "blk"):  # "-" means the advantage was not observed (whiff, unblockable): keep the computed value
         if measured[k] == "-":
             measured[k] = computed.get(k, "-")
+    if "until_land" in notes:
+        measured["act"] = "-"
     for k, v in measured.items():
         if len(v) > MAX_FIELD:
             measured[k] = v[:MAX_FIELD]
@@ -1470,8 +1473,7 @@ def merge_measured(pages: Sequence[CharPage], results: Sequence[Measured]) -> Li
             page.notes = [n for n in page.notes if n != stale]
         skip = _dashed_columns(row, computed)
         if "until_land" in res.note.split(","):
-            # the box lasted until the landing (a dive kick): how long depends on the arc, so the page lists no active frames
-            row.act = measured["act"] = "-"
+            # the box lasted until the landing (a dive kick): the page lists no active frames (`measured_page_values`)
             skip = skip + ("act",)
             note = f"{row.name}: stays active until it lands, so the active frames are not listed"
             if note not in page.notes:
