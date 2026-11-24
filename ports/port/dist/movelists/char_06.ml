@@ -44,4 +44,3 @@ MOVE	SPEC	Optic Sweep	632+P	24	1	44	-	-	M	Soft KD
 MOVE	SPEC	Rapid Punches	[4]6+P	6	2	9	+8	+7	M	Calc:Hit/Blk
 MOVE	HYPER	Super Optic Blast	236+KK	28	1	80	-3	-	M	
 MOVE	HYPER	Mega Optic Blast	236+PP	35	1	108	KD	-25	M	Soft KD
-NOTE	Cyclone Kick: start-up or recovery depends on a held button or a code timer

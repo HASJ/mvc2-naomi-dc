@@ -28,7 +28,7 @@ MOVE	NORM	Jump MK	j.MK	6	2	14	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	9	1	-	+16	+9	M	Overhead,AirFin
 MOVE	SPEC	Shuriken	236+P	14	1	49	-11	-4	M	AirFin,Projectile
 MOVE	SPEC	Hyakuretsutou	P mash	5	53(23)	17	-3	-11	M	Projectile
-MOVE	SPEC	Running Hyakuretsutou	6,6+P	5	3	20	-11	+10	M	Calc:Blk
+MOVE	SPEC	Running Hyakuretsutou	6,6+P	5	3	20	-11	-49	M	Calc:Blk
 MOVE	HYPER	Raimeiken	236+KK	21	1	125	Launch	-3	M	Projectile
 MOVE	HYPER	Cho-Shuriken	236+PP	22	1	77	Launch	-42	M	AirFin,Projectile
 MOVE	HYPER	Toki-Rai / Toki-Hyo / Toki-En (P / LK / HK)	214+KK/PP	-	-	95	-	-	M	Dur:1152F,Armor

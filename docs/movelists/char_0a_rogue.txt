@@ -52,8 +52,8 @@ Specials
   -----------------------------------+--------+----+--------+-----+--------+-----+-----+-------------------------
   Repeating Punches (LP)             | 236+LP | 9  | 37(22) | 28  | Launch | -28 | [M] |
   Repeating Punches (HP)             | 236+HP | 9  | 52(25) | 28  | Launch | -28 | [M] |
-  Leap (Ken's power) (LK)            | 236+LK | -  | -      | 38  | -      | -   | [C] | Invuln:1-22F
-  Leap (Ken's power) (HK)            | 236+HK | -  | -      | 56  | -      | -   | [C] | Invuln:1-40F
+  Leap (Ken's power) (LK)            | 236+LK | -  | -      | 47  | -      | -   | [C] | Invuln:1-22F
+  Leap (Ken's power) (HK)            | 236+HK | -  | -      | 74  | -      | -   | [C] | Invuln:1-40F
   Power Drain (LK)                   | 214+LK | -  | -      | 47  | -      | -   | [M] | Throw,Dur:600-900F,Armor
   Power Drain (HK)                   | 214+HK | -  | -      | 47  | -      | -   | [M] | Throw,Dur:600-900F,Armor
   Screw Piledriver (Zangief's power) | 360+P  | -  | -      | 38  | -      | -   | [C] |

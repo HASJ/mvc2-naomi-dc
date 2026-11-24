@@ -54,7 +54,7 @@ Specials
   Cannon Spike (LK)         | 623+LK     | 5  | 22  | 35  | Launch | -43 | [M] | Invuln:1-21F
   Cannon Spike (HK)         | 623+HK     | 5  | 36  | 49  | Launch | -43 | [M] | Invuln:1-21F
   Spiral Arrow (LK)         | 236+LK     | 13 | 12  | 31  | KD     | -25 | [M] |
-  Spiral Arrow (HK)         | 236+HK     | 13 | 24  | -   | KD     | -36 | [M] |
+  Spiral Arrow (HK)         | 236+HK     | 13 | 24  | 30  | KD     | -36 | [M] | Calc:Rec
   Axle Spin Knuckle (LP)    | 236+LP     | 25 | 19  | 12  | Launch | +0  | [M] |
   Axle Spin Knuckle (HP)    | 236+HP     | 33 | 20  | 12  | Launch | +0  | [M] |
   Hooligan Combination (LK) | 214+LK     | 67 | 12  | 22  | KD     | -16 | [M] | Low
@@ -70,7 +70,7 @@ Hypers
 ------
   Move                  | Input  | St | Act    | Rec | Hit | Blk  | Src | Properties
   ----------------------+--------+----+--------+-----+-----+------+-----+----------------------------
-  Spin Drive Smasher    | 236+KK | 19 | 64(60) | -   | KD  | -61  | [M] |
+  Spin Drive Smasher    | 236+KK | 19 | 64(60) | 51  | KD  | -61  | [M] | Calc:Rec
   Killer Bee Assault    | 214+PP | 41 | -      | -   | KD  | -45  | [M] | Soft KD,Invuln:9-16F;21-81F
   Reverse Shaft Breaker | 214+KK | 14 | 48     | 76  | KD  | -101 | [M] |
 
@@ -78,6 +78,4 @@ Hypers
 
 Notes
 -----
-  * Spiral Arrow (HK): recovery continues in a later state, so it is not listed
   * Hooligan Combination (HK): recovery continues in a later state, so it is not listed
-  * Spin Drive Smasher: recovery continues in a later state, so it is not listed

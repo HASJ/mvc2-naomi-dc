@@ -74,7 +74,3 @@ Hypers
   Mega Optic Blast  | 236+PP | 35 | 1   | 108 | KD  | -25 | [M] | Soft KD
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Cyclone Kick: start-up or recovery depends on a held button or a code timer

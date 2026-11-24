@@ -35,7 +35,7 @@ MOVE	SPEC	Stars & Stripes (HP)	623+HP	3	24	47	Launch	-53	M
 MOVE	SPEC	Roll	63214+P	-	-	31	-	-	M	
 MOVE	SPEC	Charging Star (LK)	236+LK	10	15	32	Launch	-25	M	
 MOVE	SPEC	Charging Star (HK)	236+HK	12	27	36	Launch	-41	M	Calc:Rec
-MOVE	HYPER	Hyper Stars & Stripes	623+PP	12	64(38)	14	Launch	-54	M	Calc:Rec
+MOVE	HYPER	Hyper Stars & Stripes	623+PP	12	64(38)	56	Launch	-54	M	Calc:Rec
 MOVE	HYPER	Final Justice	236+PP	28	20	36	KD	-19	M	
 MOVE	HYPER	Hyper Charging Star	236+KK	24	6	-	KD	-8	M	Calc:Act
 NOTE	Hyper Charging Star: recovery continues in a later state, so it is not listed

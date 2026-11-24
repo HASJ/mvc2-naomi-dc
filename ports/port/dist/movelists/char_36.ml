@@ -29,7 +29,7 @@ MOVE	NORM	Jump HK	j.HK	10	6	22	-3	-10	M	Overhead,AirFin
 MOVE	CMD	Back + standing HK	4+HK	9	6	23	-4	-11	M	Calc:Blk
 MOVE	CMD	Jump Down HK (high)	j.2HK	11	-	-	-26	-33	M	Overhead,AirFin
 MOVE	SPEC	Titan Crush (LP)	236+LP	9	16	35	Launch	-33	M	AirFin
-MOVE	SPEC	Titan Crush (HP)	236+HP	11	24	21	Launch	-42	M	AirFin,Calc:Rec
+MOVE	SPEC	Titan Crush (HP)	236+HP	11	24	36	Launch	-42	M	AirFin,Calc:Rec
 MOVE	SPEC	Death Sphere (LK)	236+LK	20	1	29	+72	-1	M	Projectile
 MOVE	SPEC	Death Sphere (HK)	236+HK	23	1	35	+66	-7	M	Projectile
 MOVE	HYPER	Gauntlet Reality	214+PP	16	1	176	KD	-112	M	Projectile

@@ -29,8 +29,8 @@ MOVE	NORM	Jump HK	j.HK	10	5	12	+23	+16	M	Overhead,AirFin
 MOVE	CMD	Jump Down HK	j.2HK	13	11	6	+14	+7	M	Overhead,AirFin
 MOVE	SPEC	Repeating Punches (LP)	236+LP	9	37(22)	28	Launch	-28	M	
 MOVE	SPEC	Repeating Punches (HP)	236+HP	9	52(25)	28	Launch	-28	M	
-MOVE	SPEC	Leap (Ken's power) (LK)	236+LK	-	-	38	-	-	C	Invuln:1-22F
-MOVE	SPEC	Leap (Ken's power) (HK)	236+HK	-	-	56	-	-	C	Invuln:1-40F
+MOVE	SPEC	Leap (Ken's power) (LK)	236+LK	-	-	47	-	-	C	Invuln:1-22F
+MOVE	SPEC	Leap (Ken's power) (HK)	236+HK	-	-	74	-	-	C	Invuln:1-40F
 MOVE	SPEC	Power Drain (LK)	214+LK	-	-	47	-	-	M	Throw,Dur:600-900F,Armor
 MOVE	SPEC	Power Drain (HK)	214+HK	-	-	47	-	-	M	Throw,Dur:600-900F,Armor
 MOVE	SPEC	Screw Piledriver (Zangief's power)	360+P	-	-	38	-	-	C	

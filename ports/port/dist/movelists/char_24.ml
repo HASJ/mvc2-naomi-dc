@@ -31,7 +31,7 @@ MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Cannon Spike (LK)	623+LK	5	22	35	Launch	-43	M	Invuln:1-21F
 MOVE	SPEC	Cannon Spike (HK)	623+HK	5	36	49	Launch	-43	M	Invuln:1-21F
 MOVE	SPEC	Spiral Arrow (LK)	236+LK	13	12	31	KD	-25	M	
-MOVE	SPEC	Spiral Arrow (HK)	236+HK	13	24	-	KD	-36	M	
+MOVE	SPEC	Spiral Arrow (HK)	236+HK	13	24	30	KD	-36	M	Calc:Rec
 MOVE	SPEC	Axle Spin Knuckle (LP)	236+LP	25	19	12	Launch	+0	M	
 MOVE	SPEC	Axle Spin Knuckle (HP)	236+HP	33	20	12	Launch	+0	M	
 MOVE	SPEC	Hooligan Combination (LK)	214+LK	67	12	22	KD	-16	M	Low
@@ -42,9 +42,7 @@ MOVE	SPEC	Cannon Strike (LK)	air 214+LK	19	12	10	Launch	-2	M	AirFin
 MOVE	SPEC	Cannon Strike (HK)	air 214+HK	21	9	10	Launch	+0	M	AirFin
 MOVE	SPEC	Cannon Drill (LK)	air 236+LK	11	12	31	KD	-17	M	AirFin
 MOVE	SPEC	Cannon Drill (HK)	air 236+HK	11	24	30	KD	-29	M	AirFin
-MOVE	HYPER	Spin Drive Smasher	236+KK	19	64(60)	-	KD	-61	M	
+MOVE	HYPER	Spin Drive Smasher	236+KK	19	64(60)	51	KD	-61	M	Calc:Rec
 MOVE	HYPER	Killer Bee Assault	214+PP	41	-	-	KD	-45	M	Soft KD,Invuln:9-16F;21-81F
 MOVE	HYPER	Reverse Shaft Breaker	214+KK	14	48	76	KD	-101	M	
-NOTE	Spiral Arrow (HK): recovery continues in a later state, so it is not listed
 NOTE	Hooligan Combination (HK): recovery continues in a later state, so it is not listed
-NOTE	Spin Drive Smasher: recovery continues in a later state, so it is not listed

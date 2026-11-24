@@ -33,7 +33,7 @@ MOVE	CMD	Down + LK in the air	j.2LK	5	10	6	+8	+7	M	Overhead
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Sonic Boom	[4]6+P	9	1	29	-1	-8	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Somersault Shell (LK)	[2]8+LK	7	15	42	Launch	-24	M	Invuln:1-6F
-MOVE	SPEC	Somersault Shell (HK)	[2]8+HK	7	18(15)	55	Launch	+6	M	Invuln:1-6F,Calc:Blk
+MOVE	SPEC	Somersault Shell (HK)	[2]8+HK	7	18(15)	55	Launch	-43	M	Invuln:1-6F,Calc:Blk
 MOVE	SPEC	Moonsault Slash (LK)	air 896+LK	16	7	4	KD	+12	M	AirFin
 MOVE	SPEC	Moonsault Slash (HK)	air 896+HK	18	7	4	KD	+12	M	AirFin
 MOVE	HYPER	Sonic Break	236+PP	33	1	55	+8	+9	M	Projectile

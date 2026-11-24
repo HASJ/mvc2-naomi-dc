@@ -5,8 +5,13 @@
   "kind": "residual"
  },
  "00:sp_shinkuu_tatsu:*": {
-  "cause": "The model enters 22:1 when 22:0's 25 ticks end; the code enters it when the rise's vertical speed stops being positive, on the ninth call of shinkuu_tatsu_rise (spd.y = DOT_Y( 4.0f ) less DOT_Y( 0.5f ) per call leaves 9.5e-07 in float after eight calls). The flash call at shinkuu_tatsu_wait:1688 is not counted (entry 4.1), so the hand count gives 30 - 1 = 29, the measurement. Closes with entry 4.3b.",
-  "source": "src/s_pl00.c:1666-1667,1680-1688,1698-1700,1717-1724",
+  "cause": "The run ends the rise when spd.y stops being positive in float32, so st, act and rec agree. The advantage code puts the blocked hit on the first tick of the 108-tick active span, so the block advantage counts the whole span against the block stun; the measured block is the last hit's.",
+  "source": "src/s_pl00.c:1706-1719; tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
+  "kind": "residual"
+ },
+ "01:sp_blizzard:*": {
+  "cause": "The run gives act 51 and rec 46 as measured. The advantage code's block advantage is 3 ticks off the last hit's block stun.",
+  "source": "tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
   "kind": "residual"
  },
  "01:sp_vodka:*": {
@@ -28,6 +33,11 @@
   "cause": "The owner is not frozen by the shot's hit stop (no HIT_OWNER), now applied to the first hit. The hyper makes more hits (eight works per loop), and the measured block belongs to a hit 82 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
   "source": "src/shl05_02.c:36-45,113,209; src/pl_dmg.c:183-185",
   "kind": "residual"
+ },
+ "06:sp_gene:*": {
+  "cause": "Gene Splice adds its speeds to the spd.x and acc.x the fighter brings into the move, which come from the walk during the command's input, so the end of the move depends on the situation.",
+  "source": "src/s_pl06.c:1568-1598",
+  "kind": "situational"
  },
  "07:sp_fatal:*": {
   "cause": "The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper makes two works that re-arm their hit, and the measured block belongs to a hit 46 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
@@ -209,6 +219,11 @@
   "source": "ports/port/training/training_measure.c:1463-1491",
   "kind": "residual"
  },
+ "24:sp_smasher:*": {
+  "cause": "The run gives rec 51 as measured, where the page listed none before. The advantage code's block advantage is 8 ticks off the last hit's block stun, and the hit column is a number where the measurement gives the reaction KD.",
+  "source": "tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
+  "kind": "residual"
+ },
  "25:cmd_j_2lk": {
   "cause": "The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 37 ticks. The model counts the box rows of its animation (16) and reads no exit for the move. The jump attack stays active until Dhalsim lands (finding R6, Cause 2), which depends on the height of the start.",
   "source": "ports/port/training/training_measure.c:1463-1491",
@@ -264,6 +279,11 @@
   "source": "src/s_pl2e.c:1930-1963",
   "kind": "residual"
  },
+ "2f:sp_dash:*": {
+  "cause": "The run follows sp_dash_init to sp_dash_end: animation 11, then animation 64, then atck_end, 114 ticks. The measurement carries the note unblocked, and its active time of 3 does not fit the move's 24 active ticks: the job's input (6,6+LP) does not start the dash out of the Hyakuretsutou as the row does. The job is to be measured again.",
+  "source": "src/s_pl2f.c:265-272,1319-1387; tools/movelist_measured.txt:1550; tools/movelist_measure_jobs.txt:1598",
+  "kind": "residual"
+ },
  "30:norm_2hp": {
   "cause": "The harness starts P1 72 dots from P2 at the wall. Each hit pushes P1 back (back_step_2): the fourth re-armed hit (tick 44, box 67) starts at 228 dots on hit and 264 on block, against a reach of 218 and 223, and misses. The measured advantage is the third hit's (+4/-3), 12 frames before the last hit the routine re-arms.",
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl30.c:607-618",
@@ -297,6 +317,11 @@
  "31:sp_sword:*": {
   "cause": "The swords' shot plays 23:1 and then 23:3 from a direction frame (pl_char_set2 with frame ew->dir / 2). The catalog gives no state for an animation that starts mid-way, and the chain's timing is not read, so startup and recovery follow the fighter (6 and 39 against 21 and 24).",
   "source": "src/shl31_00.c:162-165; src/pl_char.c:141-160",
+  "kind": "residual"
+ },
+ "32:sp_dive:*": {
+  "cause": "The run gives st 7, act 86 and rec 52 as measured, where the page listed no recovery before. The advantage code puts the blocked hit on the first tick of the 86-tick dive, so the block advantage counts the whole dive and the recovery against the block stun (-120); the measured block (-39) comes from a contact later in the dive.",
+  "source": "src/s_pl32.c:1430-1512; tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
   "kind": "residual"
  },
  "33:sp_proton:*": {

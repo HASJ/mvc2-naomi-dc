@@ -46,7 +46,7 @@ Specials
   ----------------------+--------+----+--------+-----+-----+-----+-----+------------------------
   Shuriken              | 236+P  | 14 | 1      | 49  | -11 | -4  | [M] | Air Finisher,Projectile
   Hyakuretsutou         | P mash | 5  | 53(23) | 17  | -3  | -11 | [M] | Projectile
-  Running Hyakuretsutou | 6,6+P  | 5  | 3      | 20  | -11 | +10 | [M] | Calc:Blk
+  Running Hyakuretsutou | 6,6+P  | 5  | 3      | 20  | -11 | -49 | [M] | Calc:Blk
 
 Hypers
 ------

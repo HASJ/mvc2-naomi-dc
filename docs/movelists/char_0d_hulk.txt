@@ -56,8 +56,8 @@ Specials
   Gamma Slam (HP)            | 236+HP   | 26 | 1   | 73  | -31    | -38 | [M] | Projectile
   Gamma Tornado (LP)         | 63214+LP | 17 | 2   | 23  | KD     | +13 | [M] | Calc:Blk
   Gamma Tornado (HP)         | 63214+HP | 21 | 2   | 37  | KD     | +9  | [M] | Calc:Blk
-  Gamma Charge (upward) (LK) | [2]8+LK  | 4  | 16  | 38  | Launch | -   | [M] | Calc:Hit
-  Gamma Charge (upward) (HK) | [2]8+HK  | 4  | 32  | 57  | Launch | -   | [M] | Calc:Hit
+  Gamma Charge (upward) (LK) | [2]8+LK  | 4  | 16  | 38  | Launch | -36 | [M] | Calc:Hit/Blk
+  Gamma Charge (upward) (HK) | [2]8+HK  | 4  | 32  | 57  | Launch | -71 | [M] | Calc:Hit/Blk
 
 Hypers
 ------
