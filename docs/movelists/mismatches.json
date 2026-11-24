@@ -433,9 +433,9 @@
     "computed": {
       "st": "28",
       "act": "-",
-      "rec": "34",
+      "rec": "57",
       "hit": "KD",
-      "blk": "-17"
+      "blk": "-40"
     },
     "measured": {
       "st": "27",
@@ -447,8 +447,8 @@
     "deltas": {
       "st": -1,
       "act": null,
-      "rec": 77,
-      "blk": 1
+      "rec": 54,
+      "blk": 24
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -1619,64 +1619,6 @@
       "blk": 2
     },
     "note": "st_from_hit,keep_act,chain",
-    "code_timers": []
-  },
-  {
-    "char": "04",
-    "name": "Anakaris",
-    "move_id": "sp_coffin:L",
-    "move": "Coffin Dance (L)",
-    "input": "22+any",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "71",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
-    "code_timers": []
-  },
-  {
-    "char": "04",
-    "name": "Anakaris",
-    "move_id": "sp_coffin:H",
-    "move": "Coffin Dance (H)",
-    "input": "22+any",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "71",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
     "code_timers": []
   },
   {
@@ -4171,9 +4113,9 @@
     "computed": {
       "st": "6",
       "act": "-",
-      "rec": "123",
+      "rec": "59",
       "hit": "Launch",
-      "blk": "-106"
+      "blk": "-42"
     },
     "measured": {
       "st": "16",
@@ -4185,9 +4127,9 @@
     "deltas": {
       "st": 10,
       "act": null,
-      "rec": 30,
+      "rec": 94,
       "hit": null,
-      "blk": 71
+      "blk": 7
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -4525,7 +4467,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "20",
+      "rec": "37",
       "hit": "-",
       "blk": "-"
     },
@@ -4537,7 +4479,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": 27
+      "rec": 10
     },
     "note": "non_attack",
     "code_timers": [
@@ -4558,7 +4500,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "20",
+      "rec": "37",
       "hit": "-",
       "blk": "-"
     },
@@ -4570,7 +4512,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": 27
+      "rec": 10
     },
     "note": "non_attack",
     "code_timers": [
@@ -5111,11 +5053,11 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "19",
+      "st": "14",
       "act": "-",
-      "rec": "19",
-      "hit": "-8",
-      "blk": "-2"
+      "rec": "31",
+      "hit": "-20",
+      "blk": "-14"
     },
     "measured": {
       "st": "14",
@@ -5125,10 +5067,8 @@
       "blk": "-14"
     },
     "deltas": {
-      "st": -5,
       "act": null,
-      "rec": 12,
-      "blk": -12
+      "hit": 12
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -7825,9 +7765,9 @@
     "computed": {
       "st": "19",
       "act": "-",
-      "rec": "75",
+      "rec": "66",
       "hit": "Wall",
-      "blk": "-58"
+      "blk": "-49"
     },
     "measured": {
       "st": "23",
@@ -7839,9 +7779,9 @@
     "deltas": {
       "st": 4,
       "act": null,
-      "rec": -27,
+      "rec": -18,
       "hit": null,
-      "blk": 33
+      "blk": 24
     },
     "note": "",
     "code_timers": [
@@ -8162,9 +8102,9 @@
     "computed": {
       "st": "5",
       "act": "-",
-      "rec": "81",
+      "rec": "61",
       "hit": "Launch",
-      "blk": "-64"
+      "blk": "-44"
     },
     "measured": {
       "st": "12",
@@ -8176,8 +8116,8 @@
     "deltas": {
       "st": 7,
       "act": null,
-      "rec": 165,
-      "blk": 21
+      "rec": 185,
+      "blk": 1
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -8387,11 +8327,11 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "25",
+      "st": "18",
       "act": "-",
-      "rec": "97",
-      "hit": "-73",
-      "blk": "-80"
+      "rec": "56",
+      "hit": "-32",
+      "blk": "-39"
     },
     "measured": {
       "st": "26",
@@ -8401,11 +8341,11 @@
       "blk": "-24"
     },
     "deltas": {
-      "st": 1,
+      "st": 8,
       "act": null,
-      "rec": -49,
-      "hit": 56,
-      "blk": 56
+      "rec": -8,
+      "hit": 15,
+      "blk": 15
     },
     "note": "",
     "code_timers": [
@@ -8433,8 +8373,8 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "3",
-      "act": "36(20)",
+      "st": "5",
+      "act": "54(28)",
       "rec": "2",
       "hit": "+15",
       "blk": "+14"
@@ -8447,7 +8387,6 @@
       "blk": "-17"
     },
     "deltas": {
-      "st": 2,
       "act": null,
       "rec": 24,
       "hit": -31,
@@ -8469,11 +8408,11 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "8",
-      "act": "24(20)",
-      "rec": "20",
+      "st": "5",
+      "act": "28",
+      "rec": "16",
       "hit": "Launch",
-      "blk": "-8"
+      "blk": "-24"
     },
     "measured": {
       "st": "5",
@@ -8483,10 +8422,8 @@
       "blk": "-28"
     },
     "deltas": {
-      "st": -3,
-      "act": null,
-      "rec": -1,
-      "blk": -20
+      "rec": 3,
+      "blk": -4
     },
     "note": "",
     "code_timers": [
@@ -8503,9 +8440,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "8",
-      "act": "24",
-      "rec": "20",
+      "st": "5",
+      "act": "28",
+      "rec": "16",
       "hit": "Launch",
       "blk": "-24"
     },
@@ -8517,9 +8454,7 @@
       "blk": "-33"
     },
     "deltas": {
-      "st": -3,
-      "act": 4,
-      "rec": 5,
+      "rec": 9,
       "blk": -9
     },
     "note": "",
@@ -8702,11 +8637,11 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "5",
+      "st": "1",
       "act": "-",
-      "rec": "107",
+      "rec": "15",
       "hit": "KD",
-      "blk": "-90"
+      "blk": "+2"
     },
     "measured": {
       "st": "13",
@@ -8716,10 +8651,10 @@
       "blk": "-39"
     },
     "deltas": {
-      "st": 8,
+      "st": 12,
       "act": null,
-      "rec": -12,
-      "blk": 51
+      "rec": 80,
+      "blk": -41
     },
     "note": "",
     "code_timers": [
@@ -9235,23 +9170,23 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "21",
+      "st": "22",
       "act": "-",
-      "rec": "68",
-      "hit": "-44",
-      "blk": "-51"
+      "rec": "28",
+      "hit": "-4",
+      "blk": "-11"
     },
     "measured": {
       "st": "37",
       "act": "1",
       "rec": "13",
-      "hit": "-44",
-      "blk": "-51"
+      "hit": "-4",
+      "blk": "-11"
     },
     "deltas": {
-      "st": 16,
+      "st": 15,
       "act": null,
-      "rec": -55
+      "rec": -15
     },
     "note": "st_from_hit,whiffed,unblocked",
     "code_timers": [
@@ -9271,23 +9206,23 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "21",
+      "st": "22",
       "act": "-",
-      "rec": "68",
-      "hit": "-44",
-      "blk": "-51"
+      "rec": "28",
+      "hit": "-4",
+      "blk": "-11"
     },
     "measured": {
       "st": "37",
       "act": "1",
       "rec": "13",
-      "hit": "-44",
-      "blk": "-51"
+      "hit": "-4",
+      "blk": "-11"
     },
     "deltas": {
-      "st": 16,
+      "st": 15,
       "act": null,
-      "rec": -55
+      "rec": -15
     },
     "note": "st_from_hit,whiffed,unblocked",
     "code_timers": [
@@ -9657,7 +9592,7 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "38",
+      "st": "21",
       "act": "-",
       "rec": "32",
       "hit": "-8",
@@ -9671,7 +9606,7 @@
       "blk": "-23"
     },
     "deltas": {
-      "st": -15,
+      "st": 2,
       "act": null,
       "rec": 20,
       "hit": -8,
@@ -9694,7 +9629,7 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "41",
+      "st": "22",
       "act": "-",
       "rec": "32",
       "hit": "-8",
@@ -9708,7 +9643,7 @@
       "blk": "-25"
     },
     "deltas": {
-      "st": -17,
+      "st": 2,
       "act": null,
       "rec": 46,
       "hit": -10,
@@ -11252,11 +11187,11 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "25",
-      "act": "-",
-      "rec": "143",
+      "st": "21",
+      "act": "36",
+      "rec": "4",
       "hit": "KD",
-      "blk": "-126"
+      "blk": "-22"
     },
     "measured": {
       "st": "20",
@@ -11266,10 +11201,9 @@
       "blk": "-30"
     },
     "deltas": {
-      "st": -5,
-      "act": null,
-      "rec": -7,
-      "blk": 96
+      "st": -1,
+      "rec": 132,
+      "blk": -8
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -11544,11 +11478,11 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "29",
-      "act": "-",
-      "rec": "118",
+      "st": "25",
+      "act": "40",
+      "rec": "4",
       "hit": "KD",
-      "blk": "-101"
+      "blk": "-26"
     },
     "measured": {
       "st": "24",
@@ -11558,10 +11492,9 @@
       "blk": "-31"
     },
     "deltas": {
-      "st": -5,
-      "act": null,
-      "rec": 15,
-      "blk": 70
+      "st": -1,
+      "rec": 129,
+      "blk": -5
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -15739,7 +15672,7 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "21",
+      "st": "17",
       "act": "-",
       "rec": "35",
       "hit": "-24",
@@ -15753,7 +15686,6 @@
       "blk": "-14"
     },
     "deltas": {
-      "st": -4,
       "act": null,
       "hit": 4,
       "blk": 4
@@ -16911,11 +16843,11 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "25",
+      "st": "22",
       "act": "-",
-      "rec": "83",
+      "rec": "27",
       "hit": "DM15",
-      "blk": "-66"
+      "blk": "-10"
     },
     "measured": {
       "st": "23",
@@ -16925,11 +16857,11 @@
       "blk": "-6"
     },
     "deltas": {
-      "st": -2,
+      "st": 1,
       "act": null,
-      "rec": -57,
+      "rec": -1,
       "hit": null,
-      "blk": 60
+      "blk": 4
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -16946,11 +16878,11 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "31",
+      "st": "30",
       "act": "-",
-      "rec": "91",
+      "rec": "27",
       "hit": "DM15",
-      "blk": "-74"
+      "blk": "-10"
     },
     "measured": {
       "st": "31",
@@ -16960,10 +16892,11 @@
       "blk": "-6"
     },
     "deltas": {
+      "st": 1,
       "act": null,
-      "rec": -65,
+      "rec": -1,
       "hit": null,
-      "blk": 68
+      "blk": 4
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -19497,11 +19430,11 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "14",
+      "st": "23",
       "act": "-",
-      "rec": "35",
+      "rec": "77",
       "hit": "Launch",
-      "blk": "-18"
+      "blk": "-60"
     },
     "measured": {
       "st": "22",
@@ -19511,10 +19444,9 @@
       "blk": "-42"
     },
     "deltas": {
-      "st": 8,
+      "st": -1,
       "act": null,
-      "rec": 42,
-      "blk": -24
+      "blk": 18
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -21145,23 +21077,23 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "17",
+      "st": "18",
       "act": "-",
-      "rec": "55",
+      "rec": "45",
       "hit": "KD",
-      "blk": "-38"
+      "blk": "-28"
     },
     "measured": {
       "st": "20",
       "act": "1",
       "rec": "119",
       "hit": "Launch",
-      "blk": "-38"
+      "blk": "-28"
     },
     "deltas": {
-      "st": 3,
+      "st": 2,
       "act": null,
-      "rec": 64,
+      "rec": 74,
       "hit": null
     },
     "note": "st_from_hit,unblocked",

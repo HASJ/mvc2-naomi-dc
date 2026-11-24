@@ -35,7 +35,7 @@ MOVE	SPEC	Special Weapon Change (LK)	236/623/214+LK	-	-	27	-	-	M
 MOVE	SPEC	Special Weapon Change (HK)	236/623/214+HK	-	-	27	-	-	M	
 MOVE	HYPER	Rush Drill	236+KK	51	1	207	-	-	M	Dur:180F
 MOVE	HYPER	Beat Plane	214+KK	-	-	324	-	-	M	Projectile,Dur:180F
-MOVE	HYPER	Hyper Mega Man	236+PP	20	36	136	KD	-30	M	Projectile,Invuln:10-20F
+MOVE	HYPER	Hyper Mega Man	236+PP	20	36	136	KD	-30	M	Invuln:10-33F
 NOTE	Mega Uppercut (LP): start-up or recovery depends on a held button or a code timer
 NOTE	Mega Uppercut (HP): start-up or recovery depends on a held button or a code timer
 NOTE	Beat Plane: start-up or recovery depends on a held button or a code timer

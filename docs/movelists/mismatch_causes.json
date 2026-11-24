@@ -1,1 +1,62 @@
-{}
+{
+ "00:sp_shinkuu:*": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the hold and tail states of the beam are not timed (entry 4.3, unit R4).",
+  "source": "src/s_pl00.c:1502-1512,1583",
+  "kind": "residual"
+ },
+ "09:sp_arctic:*": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the hold states `pl_char_set2` sets (22:6, 22:7) are not read (entry 4.3, unit R4).",
+  "source": "src/s_pl09.c:1119,1175,1203",
+  "kind": "residual"
+ },
+ "0c:sp_webball:LP": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the hit column is the hold of the web's catch, which is not modelled (unit R2).",
+  "source": "src/s_pl0c.c:1499-1520",
+  "kind": "residual"
+ },
+ "13:sp_paretonnre:*": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: 22:16 is reached through `routine_2 = 4`, which the walk does not follow (entry 4.3, unit R4).",
+  "source": "src/s_pl13.c:2193,2234",
+  "kind": "residual"
+ },
+ "14:sp_seiten:HP": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the landing recovery after the rise is not modelled (entry 4.3, unit R8).",
+  "source": "src/s_pl14.c:1482",
+  "kind": "residual"
+ },
+ "14:sp_seiten:LP": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the landing recovery after the rise is not modelled (entry 4.3, unit R8).",
+  "source": "src/s_pl14.c:1482",
+  "kind": "residual"
+ },
+ "14:sp_shienbu:*": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the startup of the ground start is not derived yet (unit R3, cause A).",
+  "source": "src/s_pl14.c:1340",
+  "kind": "residual"
+ },
+ "14:sp_tenchi:*": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's stages are not timed (entry 4.3, unit R4).",
+  "source": "src/s_pl14.c:1641,1667",
+  "kind": "residual"
+ },
+ "1c:sp_hyper_rock:*": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground pose 22:1 is summed whole, and the routine leaves it sooner (entry 4.3, unit R4).",
+  "source": "src/s_pl1c.c:3802,3824",
+  "kind": "residual"
+ },
+ "1d:sp_hyper_roll:*": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground pose 22:1 is summed whole, and the routine leaves it sooner (entry 4.3, unit R4).",
+  "source": "src/s_pl1d.c:3704,3726",
+  "kind": "residual"
+ },
+ "28:sp_card:HP": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's shot leaves one tick apart from the measurement (unit R3, causes A and G).",
+  "source": "src/s_pl28.c:1205-1219",
+  "kind": "residual"
+ },
+ "35:sp_judgement:*": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start plays 22:13 then 22:14 with the ground effects, and their length is not timed (entry 4.3, unit R4).",
+  "source": "src/s_pl35.c:1397,1444",
+  "kind": "residual"
+ }
+}

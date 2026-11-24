@@ -6,22 +6,22 @@
 |--------|-----:|----------:|-----:|
 | chain | 28 | 0 | 28 |
 | busy | 24 | 0 | 24 |
-| adv-proj | 29 | 0 | 29 |
+| adv-proj | 31 | 1 | 30 |
 | adv-normal | 38 | 0 | 38 |
 | adv-special | 8 | 0 | 8 |
-| proj-spawn | 10 | 0 | 10 |
-| proj-hyper | 52 | 0 | 52 |
-| proj-special | 50 | 0 | 50 |
+| proj-spawn | 15 | 2 | 13 |
+| proj-hyper | 50 | 5 | 45 |
+| proj-special | 43 | 0 | 43 |
 | open-hyper | 35 | 0 | 35 |
 | open-special | 83 | 0 | 83 |
 | startup | 22 | 0 | 22 |
-| recovery | 55 | 0 | 55 |
-| mixed | 48 | 0 | 48 |
-| total | 482 | 0 | 482 |
+| recovery | 58 | 2 | 56 |
+| mixed | 47 | 2 | 45 |
+| total | 482 | 12 | 470 |
 
 | Tag | Rows |
 |-----|-----:|
-| st-1 | 51 |
+| st-1 | 54 |
 | air | 41 |
 | timers | 298 |
 
@@ -71,8 +71,8 @@
 | `06:sp_neckbreaker:*` | Cyclops: Running Neckbreaker | rec +27 | timers |  |
 | `08:sp_ninjitsu:L` | Psylocke: Ninjutsu (L) | rec +6 | timers |  |
 | `08:sp_ninjitsu:H` | Psylocke: Ninjutsu (H) | rec +6 | timers |  |
-| `0a:sp_drain:LK` | Rogue: Power Drain (LK) | rec +27 | timers |  |
-| `0a:sp_drain:HK` | Rogue: Power Drain (HK) | rec +27 | timers |  |
+| `0a:sp_drain:LK` | Rogue: Power Drain (LK) | rec +10 | timers |  |
+| `0a:sp_drain:HK` | Rogue: Power Drain (HK) | rec +10 | timers |  |
 | `22:sp_ashura_f:LP` | Sakura: Ashura Senkuu F (PP) | rec +18 | timers |  |
 | `22:sp_ashura_f:LK` | Sakura: Ashura Senkuu F (KK) | rec +11 | timers |  |
 | `22:sp_shungoku:*` | Sakura: Shun Goku Satsu | rec -53 | timers |  |
@@ -87,7 +87,7 @@
 | `32:sp_armor:*` | Colossus: Super Armor | rec +50 | timers |  |
 | `34:sp_fly:*` | Sentinel: Flight | rec +3 | timers |  |
 
-## adv-proj (29)
+## adv-proj (31)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -96,6 +96,7 @@
 | `01:sp_banish:LP` | Zangief: Banishing Flat (LP) | hit +12, blk +12 |  |  |
 | `01:sp_banish:HP` | Zangief: Banishing Flat (HP) | hit +12, blk +12 |  |  |
 | `08:sp_blast:*` | Psylocke: Psy-Blast | hit +36, blk +42 | timers |  |
+| `0c:sp_webball:LP` | Spider-Man: Web Ball (LP) | hit +12 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the hit column is the hold of the web's catch, which is not modelled (unit R2). (residual, `src/s_pl0c.c:1499-1520`) |
 | `0c:sp_webball:HP` | Spider-Man: Web Ball (HP) | hit +56 | timers |  |
 | `0d:sp_slam:LP` | Hulk: Gamma Slam (LP) | hit +18, blk +18 | timers |  |
 | `0d:sp_slam:HP` | Hulk: Gamma Slam (HP) | hit +18, blk +18 | timers |  |
@@ -110,6 +111,7 @@
 | `22:sp_hadou@dark:HP` | Sakura: Dark Hadouken (HP) | hit +10, blk +10 | timers |  |
 | `23:sp_gadou:LP` | Dan: Gadouken (LP) | blk +1 | timers |  |
 | `23:sp_gadou:HP` | Dan: Gadouken (HP) | blk +1 | timers |  |
+| `25:sp_fire:*` | Dhalsim: Yoga Fire | hit +4, blk +4 |  |  |
 | `26:sp_shot:HP` | M. Bison: Psycho Shot (HP) | hit +17, blk +17 |  |  |
 | `26:sp_field:*` | M. Bison: Psycho Field | hit +21, blk +21 | timers |  |
 | `27:sp_hadou:LP` | Ken: Hadouken (LP) | hit +5, blk +5 | timers |  |
@@ -177,49 +179,52 @@
 | `29:sp_punch:LP` | Juggernaut: Juggernaut Punch (LP) | blk +8 |  |  |
 | `29:sp_punch:HP` | Juggernaut: Juggernaut Punch (HP) | blk +5 |  |  |
 
-## proj-spawn (10)
+## proj-spawn (15)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
 | `02:sp_sonic:LP` | Guile: Sonic Boom (LP) | st +6, rec -6 |  |  |
 | `02:sp_sonic:HP` | Guile: Sonic Boom (HP) | st +6, rec -6, hit +31, blk +32 |  |  |
 | `05:sp_formation_c:*` | Strider Hiryu: Formation C | st +33, rec -33 | timers |  |
+| `14:sp_shienbu:*` | SonSon: Shienbu | st +8, rec -8, hit +15, blk +15 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the startup of the ground start is not derived yet (unit R3, cause A). (residual, `src/s_pl14.c:1340`) |
+| `16:sp_bone:LP` | Marrow: Bone-merang (LP) | st +15, rec -15 | timers |  |
+| `16:sp_bone:HP` | Marrow: Bone-merang (HP) | st +15, rec -15 | timers |  |
 | `22:sp_hadou:LP` | Sakura: Hadouken (LP) | st +7, rec -7 | timers |  |
 | `22:sp_hadou:HP` | Sakura: Hadouken (HP) | st +7, rec -7 | timers |  |
 | `22:sp_jhadou:LP` | Sakura: Air Hadouken (LP) | st +7, rec -7 | air, timers |  |
 | `22:sp_jhadou:HP` | Sakura: Air Hadouken (HP) | st +7, rec -7 | air, timers |  |
+| `28:sp_card:LP` | Gambit: Kinetic Card (LP) | st +1, rec -1, blk +4 | timers |  |
+| `28:sp_card:HP` | Gambit: Kinetic Card (HP) | st +1, rec -1, blk +4 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's shot leaves one tick apart from the measurement (unit R3, causes A and G). (residual, `src/s_pl28.c:1205-1219`) |
 | `28:sp_trick:LP` | Gambit: Trick Card (LP) | st +1, rec -1 | timers |  |
 | `28:sp_trick:HP` | Gambit: Trick Card (HP) | st +1, rec -1 | timers |  |
 | `31:sp_sword:*` | Spiral: Dancing Sword: the swords come out | st +15, rec -15 | timers |  |
 
-## proj-hyper (52)
+## proj-hyper (50)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
-| `00:sp_shinkuu:*` | Ryu: Shinkuu Hadouken | st -1, rec +77, blk +1 | st-1, timers |  |
+| `00:sp_shinkuu:*` | Ryu: Shinkuu Hadouken | st -1, rec +54, blk +24 | st-1, timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the hold and tail states of the beam are not timed (entry 4.3, unit R4). (residual, `src/s_pl00.c:1502-1512,1583`) |
 | `02:sp_hurricane:*` | Guile: Sonic Hurricane | st +7, rec +108, blk +7 | timers |  |
 | `03:sp_shower:*` | Morrigan: Finishing Shower | rec -15, blk +86 | timers |  |
 | `05:sp_ouroboros:*` | Strider Hiryu: Ouroboros | st +11, rec -12 | timers |  |
 | `05:sp_legion:*` | Strider Hiryu: Legion | st +15, rec +109, blk -17 | timers |  |
 | `07:sp_fatal:*` | Wolverine: Fatal Claw | st +16, rec +71, blk -19 | timers |  |
 | `08:sp_thrust:*` | Psylocke: Psy-Thrust | st -2, rec +9, blk -11 |  |  |
-| `09:sp_arctic:*` | Iceman: Arctic Attack | st +10, rec +30, blk +71 | timers |  |
+| `09:sp_arctic:*` | Iceman: Arctic Attack | st +10, rec +94, blk +7 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the hold states `pl_char_set2` sets (22:6, 22:7) are not read (entry 4.3, unit R4). (residual, `src/s_pl09.c:1119,1175,1203`) |
 | `0c:sp_hwebthrow:*` | Spider-Man: Ultimate Web Throw | st +39, rec -130, blk +130 | timers |  |
 | `0d:sp_wave:*` | Hulk: Gamma Wave | st -1, blk +16 | st-1, timers |  |
 | `11:sp_tyrant:*` | Jill: Tyrant Escape | st +3, rec -192, blk +202 | timers |  |
-| `12:sp_field:*` | Hayato: Plasma Field | st +4, rec -27, blk +33 | timers |  |
+| `12:sp_field:*` | Hayato: Plasma Field | st +4, rec -18, blk +24 | timers |  |
 | `13:sp_mille:*` | Ruby Heart: Mille Fantomes | st +57, rec -58, blk +141 | timers |  |
-| `13:sp_paretonnre:*` | Ruby Heart: Pare-tonn're | st +7, rec +165, blk +21 | timers |  |
+| `13:sp_paretonnre:*` | Ruby Heart: Pare-tonn're | st +7, rec +185, blk +1 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: 22:16 is reached through `routine_2 = 4`, which the walk does not follow (entry 4.3, unit R4). (residual, `src/s_pl13.c:2193,2234`) |
 | `13:sp_magie:*` | Ruby Heart: Tour De Magie | st -3, rec +78, blk +108 | timers |  |
-| `14:sp_tenchi:*` | SonSon: Tenchi Tsuukan | st +8, rec -12, blk +51 | timers |  |
+| `14:sp_tenchi:*` | SonSon: Tenchi Tsuukan | st +12, rec +80, blk -41 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's stages are not timed (entry 4.3, unit R4). (residual, `src/s_pl14.c:1641,1667`) |
 | `14:sp_pow:*` | SonSon: Pow (ride the effect) | rec +24, blk +151 | timers |  |
 | `15:sp_okite:*` | Amingo: Shokubutsu no Okite | st +16, rec -26, blk +246 | timers |  |
 | `16:sp_stinger:*` | Marrow: Stinger Bones | st -78, rec +75, blk -51 | timers |  |
 | `17:sp_hviper:*` | Cable: Hyper Viper Beam | st +24, rec +124 | timers |  |
 | `17:sp_timeflip:*` | Cable: Time Flip | rec -45, blk +62 | timers |  |
 | `1b:sp_kikoushou:*` | Chun-Li: Kikoushou | st +4, rec +61, blk +16 |  |  |
-| `1c:sp_hyper_rock:*` | Mega Man: Hyper Mega Man | st -5, rec -7, blk +96 | timers |  |
-| `1d:sp_hyper_roll:*` | Roll: Hyper Roll | st -5, rec +15, blk +70 | timers |  |
 | `1e:sp_tenma:*` | Akuma: Tenma Gou Zankuu | st +10, rec +22 | air, timers |  |
 | `1e:sp_gou_hadou:*` | Akuma: Messatsu Gou Hadou | st -16, rec +30, blk +20 | timers |  |
 | `1f:sp_hunting:*` | B.B. Hood: Cool Hunting | st +15, rec -16, blk +124 | timers |  |
@@ -237,19 +242,19 @@
 | `2e:sp_proton:*` | War Machine: Proton Cannon | st +27, rec +109, blk +40 | timers |  |
 | `2e:sp_destroyer:*` | War Machine: War Destroyer | st -1, rec +99 | st-1, timers |  |
 | `2f:sp_raimei:*` | Silver Samurai: Raimeiken | st +10, rec -11, blk +116 | timers |  |
-| `2f:sp_hshuriken:*` | Silver Samurai: Cho-Shuriken | st +8, rec +42, blk -24 | timers |  |
+| `2f:sp_hshuriken:*` | Silver Samurai: Cho-Shuriken | st -1, blk +18 | st-1, timers |  |
 | `31:sp_stampede:*` | Spiral: Stampede Sword | st +24, rec -26, hit +110, blk +111 | timers |  |
 | `33:sp_proton:*` | Iron Man: Proton Cannon | st +12, rec +117, blk +34 | timers |  |
 | `34:sp_plasma:*` | Sentinel: Plasma Storm | st +8, rec +82, blk +5 | timers |  |
 | `35:sp_heart:*` | Blackheart: Heart of Darkness | st +6, rec +37, blk +104 | timers |  |
-| `35:sp_judgement:*` | Blackheart: Judgement Day | st +3, rec +64 | timers |  |
+| `35:sp_judgement:*` | Blackheart: Judgement Day | st +2, rec +74 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start plays 22:13 then 22:14 with the ground effects, and their length is not timed (entry 4.3, unit R4). (residual, `src/s_pl35.c:1397,1444`) |
 | `36:sp_reality:*` | Thanos: Gauntlet Reality | rec -1, blk +48 | timers |  |
 | `36:sp_space:*` | Thanos: Gauntlet Space | st +12, rec -13, blk +128 | timers |  |
 | `36:sp_power:*` | Thanos: Power Gem | st -13, rec +5, blk +61 | timers |  |
 | `36:sp_soul:*` | Thanos: Soul Gem | rec +202, blk -66 | timers |  |
 | `37:sp_vulcan:*` | Jin: Blodia Vulcan | st +3, rec +39, blk +91 | timers |  |
 
-## proj-special (50)
+## proj-special (43)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -257,7 +262,6 @@
 | `03:sp_soul:HP` | Morrigan: Soul Fist (HP) | rec -55, hit +66, blk +66 |  |  |
 | `07:sp_barrage:LP` | Wolverine: Berserker Barrage (LP) | st +3, rec +3, blk +11 | timers |  |
 | `07:sp_barrage:HP` | Wolverine: Berserker Barrage (HP) | st +5, rec +4, blk +13 | timers |  |
-| `0c:sp_webball:LP` | Spider-Man: Web Ball (LP) | st -5, rec +12, blk -12 | timers |  |
 | `0c:sp_webthrow:LP` | Spider-Man: Web Throw (LP) | st -17, rec -88, blk +166 | timers |  |
 | `0c:sp_webthrow:HP` | Spider-Man: Web Throw (HP) | st +4, rec -172 | timers |  |
 | `0e:sp_webthrow:LP` | Venom: Web Throw (LP) | st -8, rec -62 | timers |  |
@@ -266,11 +270,8 @@
 | `0f:sp_plasma:HP` | Doctor Doom: Plasma Beam (HP) | rec -50, blk +60 | timers |  |
 | `13:sp_sublimation:*` | Ruby Heart: Sublimation | rec +2, blk +35 | timers |  |
 | `13:sp_rafale:*` | Ruby Heart: Rafale Cannon | st +1, rec -107, blk +182 | timers |  |
-| `14:sp_shienbu:*` | SonSon: Shienbu | st +1, rec -49, hit +56, blk +56 | timers |  |
-| `16:sp_bone:LP` | Marrow: Bone-merang (LP) | st +16, rec -55 | timers |  |
-| `16:sp_bone:HP` | Marrow: Bone-merang (HP) | st +16, rec -55 | timers |  |
-| `17:sp_viper:LP` | Cable: Viper Beam (LP) | st -15, rec +20, hit -8, blk -8 | timers |  |
-| `17:sp_viper:HP` | Cable: Viper Beam (HP) | st -17, rec +46, hit -10, blk -10 | timers |  |
+| `17:sp_viper:LP` | Cable: Viper Beam (LP) | st +2, rec +20, hit -8, blk -8 | timers |  |
+| `17:sp_viper:HP` | Cable: Viper Beam (HP) | st +2, rec +46, hit -10, blk -10 | timers |  |
 | `17:sp_crackdown:LK` | Cable: Crackdown (LK) | st +12, rec +21, blk -20 | timers |  |
 | `17:sp_crackdown:HK` | Cable: Crackdown (HK) | st +12, rec +24, blk -25 | timers |  |
 | `1c:sp_buster:*` | Mega Man: Mega Buster (charged) | rec -104, hit +117, blk +117 | timers |  |
@@ -279,13 +280,10 @@
 | `1f:sp_cheer:HP` | B.B. Hood: Cheer & Fire (HP) | st +8, rec -25 | timers |  |
 | `1f:sp_missile_j:LP` | B.B. Hood: Smile & Missile (LP) | st +5, hit +11, blk +11 | timers |  |
 | `1f:sp_missile_j:HP` | B.B. Hood: Smile & Missile (HP) | st +5, blk +11 | timers |  |
-| `25:sp_fire:*` | Dhalsim: Yoga Fire | st -4, hit +4, blk +4 |  |  |
 | `25:sp_frei:LP` | Dhalsim: Yoga Flame (LP) | st +20, rec +31, blk -27 | timers |  |
 | `25:sp_frei:HP` | Dhalsim: Yoga Flame (HP) | st +26, rec +67, blk -12 | timers |  |
 | `25:sp_brast:LK` | Dhalsim: Yoga Blast (LK) | rec +45 | timers |  |
 | `25:sp_brast:HK` | Dhalsim: Yoga Blast (HK) | rec +90 | timers |  |
-| `28:sp_card:LP` | Gambit: Kinetic Card (LP) | st -2, rec -57, blk +60 | timers |  |
-| `28:sp_card:HP` | Gambit: Kinetic Card (HP) | rec -65, blk +68 | timers |  |
 | `2a:sp_dtyphoon:*` | Storm: Double Typhoon | st +29, rec -30, blk +42 | timers |  |
 | `2c:sp_grav:*` | Magneto: Hyper Grav | st +15, rec -10, blk +12 | timers |  |
 | `2d:sp_stare:LP` | Shuma-Gorath: Mystic Stare (LP) | rec +11, hit +15, blk +12 | timers |  |
@@ -459,7 +457,7 @@
 | `31:sp_metamor:*` | Spiral: Metamorphose | st -1 | st-1 |  |
 | `39:sp_berserker_x:*` | Wolverine (Bone): Berserker Barrage X | st +52 | timers |  |
 
-## recovery (55)
+## recovery (58)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -480,6 +478,9 @@
 | `0d:sp_tornado:LP` | Hulk: Gamma Tornado (LP) | rec +20 |  |  |
 | `0d:sp_tornado:HP` | Hulk: Gamma Tornado (HP) | rec +30 |  |  |
 | `11:sp_rocket:*` | Jill: Rocket Launcher | rec +202 | timers |  |
+| `14:sp_fuusetsu:*` | SonSon: Fuusetsu Zan | rec +24, hit -31, blk -31 | timers |  |
+| `14:sp_seiten:LP` | SonSon: Seiten Rengeki (LP) | rec +3, blk -4 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the landing recovery after the rise is not modelled (entry 4.3, unit R8). (residual, `src/s_pl14.c:1482`) |
+| `14:sp_seiten:HP` | SonSon: Seiten Rengeki (HP) | rec +9, blk -9 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the landing recovery after the rise is not modelled (entry 4.3, unit R8). (residual, `src/s_pl14.c:1482`) |
 | `15:sp_midori:LP` | Amingo: Midori no Kanki (LP) | rec +15, blk -22 | timers |  |
 | `15:sp_midori:HP` | Amingo: Midori no Kanki (HP) | rec +15, blk -18 | timers |  |
 | `16:norm_5hp` | Marrow: Stand HP | rec +16, blk -21 |  |  |
@@ -519,7 +520,7 @@
 | `3a:sp_bull:LK` | Servbot: Bull Mover (LK) | rec +75, blk -115 | timers |  |
 | `3a:sp_bull:HK` | Servbot: Bull Mover (HK) | rec +15, blk -99 | timers |  |
 
-## mixed (48)
+## mixed (47)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -543,13 +544,12 @@
 | `12:sp_engetsu:*` | Hayato: Engetsu | st -43, rec -6 |  |  |
 | `12:sp_rasetsu:*` | Hayato: Rasetsu Zan | st -46, rec -1, blk +1 | timers |  |
 | `12:sp_black:*` | Hayato: Black Hayato | st -14, rec +23, blk -22 | timers |  |
-| `14:sp_fuusetsu:*` | SonSon: Fuusetsu Zan | st +2, rec +24, hit -31, blk -31 | timers |  |
-| `14:sp_seiten:LP` | SonSon: Seiten Rengeki (LP) | st -3, rec -1, blk -20 | timers |  |
-| `14:sp_seiten:HP` | SonSon: Seiten Rengeki (HP) | st -3, act +4, rec +5, blk -9 | timers |  |
 | `15:sp_kaze:LP` | Amingo: Kaze no Sakebi (LP) | st -1, rec +15, blk -15 | st-1, timers |  |
 | `15:sp_kaze:HP` | Amingo: Kaze no Sakebi (HP) | st -2, rec +36, blk -36 | timers |  |
 | `1b:sp_senen:LK` | Chun-Li: Sen'en Shuu (LK) | act +3, blk -3 | timers |  |
 | `1b:sp_hazan:*` | Chun-Li: Hazan Tenshoukyaku | st -1, rec +30 | st-1, timers |  |
+| `1c:sp_hyper_rock:*` | Mega Man: Hyper Mega Man | st -1, rec +132, blk -8 | st-1, timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the ground pose 22:1 is summed whole, and the routine leaves it sooner (entry 4.3, unit R4). (residual, `src/s_pl1c.c:3802,3824`) |
+| `1d:sp_hyper_roll:*` | Roll: Hyper Roll | st -1, rec +129, blk -5 | st-1, timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the ground pose 22:1 is summed whole, and the routine leaves it sooner (entry 4.3, unit R4). (residual, `src/s_pl1d.c:3704,3726`) |
 | `1e:cmd_6_hk` | Akuma: Hop Kick | st -2, rec +5, hit -5, blk -5 |  |  |
 | `1e:sp_gou_shouryuu:*` | Akuma: Messatsu Gou Shouryuu | st -16, rec +31, blk -25 |  |  |
 | `1e:sp_gou_rasen:*` | Akuma: Messatsu Gou Rasen | st -1, rec +48, blk -102 | st-1, timers |  |
