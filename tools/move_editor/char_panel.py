@@ -29,7 +29,7 @@ _WALK = (
     ("Walk, sped up", "walk_up_fwd", "walk_up_back"),
     ("Walk, heavy armour", "walk_armor_fwd", "walk_armor_back"),
 )
-_BODY = ("weight", "size_top", "size_bottom", "size_front", "size_back", "gauge", "armor_time", "armor_max")
+_BODY = ("weight", "size_top", "size_bottom", "size_front", "size_back", "gauge", "def_rate", "armor_time", "armor_max")
 _JUMP_LIVE = {f"{k}_{d}_{c}" for k, _n in _JUMP_KINDS for d, _dn in _DIRS for c in ("rise", "grav")} | {"sjfall"}
 
 # The groups sit in columns that use the width: below COLS_2_FROM pixels one column, below COLS_3_FROM two, else three.

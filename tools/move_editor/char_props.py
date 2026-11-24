@@ -538,6 +538,16 @@ def _specs() -> List[_Spec]:
     )
     sp.append(
         _Spec(
+            "def_rate", "Body", "def_rate_tbl", "src/chrdef.c", 1, "Uint8",
+            (("v", "Damage taken"),), "32nds (32 is normal)", 1 / 32.0, "times normal",
+            (("src/pl_dmg.c", r"def_rate_tbl\[dm_w->pl_type\]"),),
+            "The damage the character takes is multiplied by this over 32 (dm_calc in pl_dmg.c): 32 is normal, 28 takes "
+            "7/8 of it, 38 takes 19/16. It is the game's real difference in health between characters. A hit never does "
+            "less than 1. For a character the computer plays, cpu_def_rate_tbl multiplies it again by the level of play.",
+        )
+    )
+    sp.append(
+        _Spec(
             "armor", "Body", "armor_tbl", "src/chrdef.c", 2, "Sint8",
             (("time", "Armour: frames"), ("max", "Armour: hits it takes")), "frames, hits", None, "",
             (("src/pl_dmg.c", r"armor_tbl\[pl_w->pl_type\]\[0\]"),),

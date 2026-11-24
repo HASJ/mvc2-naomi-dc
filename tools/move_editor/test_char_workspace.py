@@ -77,6 +77,7 @@ class CharacterWorkspaceTests(unittest.TestCase):
         self.assertEqual(self.app.char_fields["walk_fwd"]["var"].get(), "1024")
         self.assertEqual(self.app.char_fields["jump_neutral_rise"]["var"].get(), "2432")
         self.assertEqual(self.app.char_fields["weight"]["var"].get(), "3")
+        self.assertEqual(self.app.char_fields["def_rate"]["var"].get(), "32")
 
     def test_groups_are_on_the_page(self) -> None:
         titles = {str(w.cget("text")) for w in _walk(self.app.char_box) if isinstance(w, ttk.LabelFrame)}

@@ -72,6 +72,10 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(ryu.get("weight").value, 3)
         self.assertEqual(ryu.get("gauge").value, 32)
         self.assertEqual([ryu.get(f"airdash_{k}").value for k in range(3)], [2432, 48, 16])
+        self.assertEqual(ryu.get("def_rate").value, 32)
+        self.assertEqual(cp.read_character(REPO, 0x01).get("def_rate").value, 28)  # Zangief
+        self.assertEqual(cp.read_character(REPO, 0x03).get("def_rate").value, 38)  # Morrigan
+        self.assertEqual(cp.read_character(REPO, 0x01).get("def_rate").dots, 0.875)
 
     def test_03_air_dash_rows_and_families(self) -> None:
         """Each character has its own air dash row in the shape of its family; the unread columns say so."""
