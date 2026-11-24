@@ -661,19 +661,19 @@ RES	13	sp_mille:*	OK	61	1	1	173	Launch	-73	st_from_hit
 RES	13	sp_paretonnre:*	OK	12	1	1	246	Launch	-43	st_from_hit
 RES	13	sp_magie:*	OK	10	2	2	262	-	-59	
 RES	14	norm_5lp	OK	5	2	2	13	-1	-2	
-RES	14	norm_5mp	OK	5	21	11	1	-12	-13	st_from_hit,keep_act,chain
+RES	14	norm_5mp	OK	7	0	0	0	-2	-7	st_from_hit,keep_act,keep_rec,chain,mash_spaced
 RES	14	norm_5hp	OK	10	2	2	42	-9	-16	
 RES	14	norm_5lk	OK	5	2	2	13	-1	-2	
 RES	14	norm_5mk	OK	7	0	0	0	-8	-13	st_from_hit,keep_act,keep_rec,chain
 RES	14	norm_5hk	OK	18	4	4	32	Launch	-18	
 RES	14	norm_2lp	OK	5	2	2	14	-2	-3	
-RES	14	norm_2mp	OK	5	21	11	1	-12	-13	st_from_hit,keep_act,chain
+RES	14	norm_2mp	OK	7	4	4	24	-16	-17	st_from_hit,keep_act,chain,mash_spaced
 RES	14	norm_2hp	OK	11	3	3	28	KD	-13	
 RES	14	norm_2lk	OK	4	2	2	15	-1	-2	
 RES	14	norm_2mk	OK	7	0	0	0	Launch	-4	st_from_hit,keep_act,keep_rec,chain
 RES	14	norm_2hk	OK	11	2	2	32	Launch	-11	
 RES	14	norm_jlp	OK	5	6	6	14	-6	-7	
-RES	14	norm_jmp	OK	3	22	12	2	-10	-11	st_from_hit,keep_act,chain
+RES	14	norm_jmp	OK	7	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed,mash_spaced
 RES	14	norm_jhp	OK	11	6	6	17	+14	+9	
 RES	14	norm_jlk	OK	5	8	8	14	+8	+7	
 RES	14	norm_jmk	OK	7	1	1	1	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed
@@ -861,19 +861,19 @@ RES	1b	norm_5lp	OK	3	3	3	9	+3	+2
 RES	1b	norm_5mp	OK	5	5	5	13	+1	-4	st_from_hit,keep_act,chain
 RES	1b	norm_5hp	OK	8	4	4	17	-9	-3	
 RES	1b	norm_5lk	OK	4	4	4	9	-1	-2	
-RES	1b	norm_5mk	OK	9	9	6	21	Launch	-6	st_from_hit,keep_act,chain
+RES	1b	norm_5mk	OK	6	4	4	14	+1	-4	st_from_hit,keep_act,chain,mash_spaced
 RES	1b	norm_5hk	OK	8	9	9	28	Launch	-14	
 RES	1b	norm_2lp	OK	3	4	4	8	+0	-1	
 RES	1b	norm_2mp	OK	6	4	4	12	+3	-2	st_from_hit,keep_act,chain
 RES	1b	norm_2hp	OK	8	4	4	17	-9	-3	
 RES	1b	norm_2lk	OK	5	4	4	11	-3	-4	
-RES	1b	norm_2mk	OK	9	9	6	21	Launch	-6	st_from_hit,keep_act,chain
+RES	1b	norm_2mk	OK	7	1	1	0	+1	-4	st_from_hit,keep_act,keep_rec,chain,mash_spaced
 RES	1b	norm_2hk	OK	9	4	4	23	KD	-9	
 RES	1b	norm_jlp	OK	3	9	9	4	-1	-2	
 RES	1b	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
 RES	1b	norm_jhp	OK	7	4	4	16	-1	-6	
 RES	1b	norm_jlk	OK	3	8	8	6	-2	-3	
-RES	1b	norm_jmk	OK	9	9	6	8	Launch	+7	st_from_hit,keep_act,chain
+RES	1b	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00,mash_spaced
 RES	1b	norm_jhk	OK	7	14	11	17	+16	+11	
 RES	1b	cmd_6_hp	OK	11	1	1	38	Launch	-14	
 RES	1b	cmd_1_hk	OK	34	18	18	4	Launch	-1	
@@ -1532,19 +1532,19 @@ RES	2e	sp_ccannon:HK	OK	17	1	1	58	-11	-12	st_from_hit
 RES	2e	sp_proton:*	OK	29	1	1	199	KD	-33	st_from_hit
 RES	2e	sp_destroyer:*	OK	20	1	1	138	KD	-22	st_from_hit
 RES	2f	norm_5lp	OK	5	3	3	20	-11	-	unblocked
-RES	2f	norm_5mp	OK	10	4	4	17	-2	-	st_from_hit,keep_act,chain,chain_whiffed
+RES	2f	norm_5mp	OK	8	2	2	34	-17	-	st_from_hit,keep_act,chain,unblocked,mash_spaced
 RES	2f	norm_5hp	OK	11	2	2	45	-22	-29	
 RES	2f	norm_5lk	OK	4	4	4	16	-8	-	unblocked
 RES	2f	norm_5mk	OK	9	5	5	22	-8	-	st_from_hit,keep_act,chain,chain_whiffed
 RES	2f	norm_5hk	OK	16	1	1	31	Launch	-14	
 RES	2f	norm_2lp	OK	4	3	3	13	-4	-5	
-RES	2f	norm_2mp	OK	10	4	4	17	-2	-	st_from_hit,keep_act,chain,chain_whiffed
+RES	2f	norm_2mp	OK	11	3	3	24	-8	-13	st_from_hit,keep_act,chain,mash_spaced
 RES	2f	norm_2hp	OK	11	2	2	37	Launch	-21	
 RES	2f	norm_2lk	OK	5	3	3	12	-3	-4	
 RES	2f	norm_2mk	OK	8	2	2	22	Launch	-10	st_from_hit,keep_act,chain
 RES	2f	norm_2hk	OK	11	3	3	34	KD	-19	
 RES	2f	norm_jlp	OK	6	10	10	16	-14	-15	
-RES	2f	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	2f	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00,mash_spaced
 RES	2f	norm_jhp	OK	10	2	2	25	-14	-19	keep_rec
 RES	2f	norm_jlk	OK	5	18	18	4	+6	+5	
 RES	2f	norm_jmk	OK	6	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
