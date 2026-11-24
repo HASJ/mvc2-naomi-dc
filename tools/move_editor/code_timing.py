@@ -380,8 +380,8 @@ def evaluate(text: str, lookup) -> Optional[int]:
     call's own value is not known, but `0 && f( )` is still 0 and `1 || f( )` 1). Never raises."""
     try:
         return _evaluate(text, lookup)
-    except (_NoEval, ValueError, OverflowError, RecursionError, ArithmeticError):
-        return None
+    except (_NoEval, ValueError, OverflowError, RecursionError, ArithmeticError, IndexError):
+        return None  # IndexError: the expression ends inside a parenthesis ("(1")
 
 
 def _evaluate(text: str, lookup) -> Optional[int]:

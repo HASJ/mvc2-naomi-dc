@@ -454,7 +454,7 @@ class NumberTests(unittest.TestCase):
                 self.assertEqual(ct.evaluate(text, lambda n: None), want)
 
     def test_malformed_gives_none(self):
-        for text in ("08", "1 +", "(", ")", "1 ? 2", "", "1 << 99", "1 / 0", "f(", "0x", "1.5f", "'a'"):
+        for text in ("08", "1 +", "(", ")", "1 ? 2", "", "1 << 99", "1 / 0", "f(", "0x", "1.5f", "'a'", "(1", "(int"):
             with self.subTest(text=text):
                 self.assertIsNone(ct.evaluate(text, lambda n: None))
 
