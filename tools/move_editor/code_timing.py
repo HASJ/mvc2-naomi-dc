@@ -70,7 +70,13 @@ UNDEFINED: Tuple[str, ...] = ("ROM_BOARD",)
 
 
 def _directive_value(expr: str) -> bool:
-    e = re.sub(r"\bdefined\s*\(\s*(\w+)\s*\)|\bdefined\s+(\w+)", lambda m: "1" if (m.group(1) or m.group(2)) in BUILD_DEFINES else "0", expr)
+    def defined(m) -> str:
+        name = m.group(1) or m.group(2)
+        if name not in BUILD_DEFINES and name not in UNDEFINED:
+            raise Unsupported(f"defined() of a name the build neither defines nor leaves undefined: {name}")
+        return "1" if name in BUILD_DEFINES else "0"
+
+    e = re.sub(r"\bdefined\s*\(\s*(\w+)\s*\)|\bdefined\s+(\w+)", defined, expr)
     v = evaluate(e, lambda n: BUILD_DEFINES.get(n, 0 if n in UNDEFINED else None))
     if v is None:
         raise Unsupported(f"a preprocessor condition the reader cannot evaluate: {expr.strip()}")
@@ -78,7 +84,8 @@ def _directive_value(expr: str) -> bool:
 
 
 def _preprocess(lines: Sequence[Tuple[int, str]]) -> List[Tuple[int, str]]:
-    """The lines the build compiles: `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else`, `#endif` against `BUILD_DEFINES`."""
+    """The lines the build compiles: `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else`, `#endif` against `BUILD_DEFINES` and
+    `UNDEFINED`. A name in neither (`#ifdef` / `#ifndef` / `defined()` of it) is unknown: the routine is refused."""
     out: List[Tuple[int, str]] = []
     stack: List[List[bool]] = []  # per open #if: [this branch is on, a branch was taken already, the outer text is on]
     for ln, text in lines:
@@ -93,7 +100,12 @@ def _preprocess(lines: Sequence[Tuple[int, str]]) -> List[Tuple[int, str]]:
             if word == "if":
                 on = _directive_value(rest) if outer else False
             else:
-                on = (rest.split()[0] in BUILD_DEFINES) == (word == "ifdef") if outer else False
+                on = False
+                if outer:
+                    name = rest.split()[0] if rest.split() else ""
+                    if name not in BUILD_DEFINES and name not in UNDEFINED:
+                        raise Unsupported(f"#{word} of a name the build neither defines nor leaves undefined: {name}")
+                    on = (name in BUILD_DEFINES) == (word == "ifdef")
             stack.append([on, on, outer])
         elif word == "elif" and stack:
             f = stack[-1]
@@ -335,6 +347,9 @@ _TOK_RE = re.compile(
 _TYPE_WORDS = {
     "Uint8", "Sint8", "Uint16", "Sint16", "Uint32", "Sint32", "int", "short", "char", "long", "unsigned", "signed",
 }
+# `include/types.h`: `signed char Sint8`, `unsigned char Uint8`, `signed short Sint16`, `unsigned short Uint16`, `signed long
+# Sint32`, `unsigned long Uint32` (a `long` is 32 bits on the SH-4 and in the 32-bit port): (bits, signed)
+_CAST_WIDTH = {"Uint8": (8, False), "Sint8": (8, True), "Uint16": (16, False), "Sint16": (16, True), "Uint32": (32, False), "Sint32": (32, True)}
 _LV_RE = re.compile(r"^\s*([A-Za-z_]\w*)\s*->\s*([A-Za-z_]\w*)\s*$")
 _ID_RE = re.compile(r"^\s*([A-Za-z_]\w*)\s*$")
 
@@ -466,10 +481,21 @@ def _evaluate(text: str, lookup) -> Optional[int]:
         t = take() if pos < len(toks) else ""
         if t == "(":
             if peek() in _TYPE_WORDS:  # a cast
+                words = []
                 while peek() and peek() != ")":
-                    take()
+                    words.append(take())
                 take()
-                return unary()
+                v = unary()
+                # only the fixed-width typedefs of `include/types.h` have a width the reader may name; `int`, `char`,
+                # `unsigned`, a pointer type and the rest could be any width or signedness
+                width = _CAST_WIDTH.get(words[0]) if len(words) == 1 else None
+                if width is None:
+                    return None
+                if v is None:
+                    return None
+                bits, signed = width
+                v &= (1 << bits) - 1
+                return v - (1 << bits) if signed and v >> (bits - 1) else v
             v = ternary()
             if take() != ")":
                 raise _NoEval()
@@ -563,6 +589,20 @@ def _unparen(t: str) -> str:
     while t.startswith("(") and t.endswith(")") and _match_close(t, 0) == len(t) - 1:
         t = t[1:-1].strip()
     return t
+
+
+_PTR_CAST_RE = re.compile(r"^\(\s*[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*\s*\*+\s*\)\s*")
+
+
+def _strip_ptr_cast(text: str) -> str:
+    """`( PLAYER_WORK * )pl_w` -> `pl_w`: a cast to a pointer type hands over the same object. A cast to an integer type
+    changes the value and is left alone."""
+    t = text.strip()
+    while True:
+        m = _PTR_CAST_RE.match(t)
+        if not m:
+            return _unparen(t) if t.startswith("(") else t
+        t = t[m.end() :].strip()
 
 
 def _leaves(n: Optional[Node]) -> bool:
@@ -764,8 +804,10 @@ class _Interp:
             if _end_arg(text) is not None and fr.bind.get(_end_arg(text)) == _OBJ:
                 # `if( pl_char_move( obj ) < 0 )`: the animation ran out. The branch is taken at the end whatever else is
                 # true, so the test is no condition (`cond`) of what is set in it; a test inside it is (`econd`). The
-                # branch that is not taken is the animation still running: not a condition to the set either.
-                yes = [self.with_flags(s, ended=True, econd=False) for s in states]
+                # branch that is not taken is the animation still running: not a condition to the set either. A test the
+                # path is already inside (`cond`: an `if` or `switch` around this one, or one above that can leave) is
+                # one the end does not decide: it stays a condition (`econd`) of what is set in the branch.
+                yes = [self.with_flags(s, ended=True, econd=s.cond or s.econd) for s in states]
                 no = [s.copy() for s in states]
             else:
                 yes, no = self.split(text, states, fr)
@@ -779,9 +821,9 @@ class _Interp:
             for group in out:
                 for s in group:
                     s.ended = outer_ended
-                    s.econd = outer_econd
                     if not keep_cond:
                         s.cond = outer_cond
+                        s.econd = outer_econd  # a branch that leaves inside an end branch stays a condition of the rest of it
             return self.uniq(out[0]), self.uniq(out[1]), self.uniq(out[2])
         if k in ("while", "for", "do"):
             return self.run_loop(n, states, fr)
@@ -797,9 +839,9 @@ class _Interp:
         out = self.loop_passes(n, states, fr)
         for group in out:
             for s in group:
-                s.econd = outer_econd
                 if not out[2]:
                     s.cond = outer_cond
+                    s.econd = outer_econd
         return out
 
     def loop_passes(self, n: Node, states: List[_State], fr: _Frame) -> _Out:
@@ -857,6 +899,8 @@ class _Interp:
         fall: List[_State] = []
         ret: List[_State] = []
         subject = self.key_of(text, fr) if (_LV_RE.match(text) or _ID_RE.match(text)) else None
+        outer_cond = any(s.cond for s in states)
+        outer_econd = any(s.econd for s in states)
         for s in states:
             v = self.value(text, s, fr)
             consts = {}
@@ -864,25 +908,45 @@ class _Interp:
                 if items[i].kind == "case":
                     consts[i] = self.value(items[i].text, s, fr)
             entries: List[Tuple[int, Optional[int]]] = []  # (item index, value the subject has when it enters there)
+            decided = True  # the subject's value and the labels settle where it enters: the switch is no condition
             if v is not None:
                 pick = [i for i in labels if items[i].kind == "case" and consts[i] == v]
-                if not pick and has_default:
-                    pick = [i for i in labels if items[i].kind == "default"]
-                entries = [(i, v) for i in pick]
-                if not pick:
-                    fall.append(s)
+                if not pick and any(items[i].kind == "case" and consts[i] is None for i in labels):
+                    # a label the reader cannot evaluate may be the subject's value (a case that equals it would win,
+                    # two cases never share a value): every such label, and what comes when none matches, is a path
+                    decided = False
+                    pick = [i for i in labels if items[i].kind == "case" and consts[i] is None]
+                    pick += [i for i in labels if items[i].kind == "default"]
+                    entries = [(i, v if items[i].kind == "case" else None) for i in pick]
+                    if not has_default:
+                        fall.append(self.with_flags(s, cond=True, econd=True))
+                else:
+                    if not pick and has_default:
+                        pick = [i for i in labels if items[i].kind == "default"]
+                    entries = [(i, v) for i in pick]
+                    if not pick:
+                        fall.append(s)
             else:
+                decided = False
                 entries = [(i, consts.get(i)) for i in labels]
                 if not has_default:
-                    fall.append(s)
+                    fall.append(self.with_flags(s, cond=True, econd=True))
             for i, val in entries:
                 s2 = s.copy()
                 if subject is not None and val is not None:
                     s2.env[subject] = val
+                if not decided:
+                    s2.cond = s2.econd = True  # what runs in the case depends on a value the reader does not know
                 f, b, r = self.run_seq(items[i + 1 :], [s2], fr)
                 fall += f + b
                 ret += r
-        return self.uniq(fall), [], self.uniq(ret)
+        out = (self.uniq(fall), self.uniq(ret))
+        for group in out:
+            for s in group:
+                if not ret:  # as for an `if`: a path that returns from inside makes the rest depend on it
+                    s.cond = outer_cond
+                    s.econd = outer_econd
+        return out[0], [], out[1]
 
     @staticmethod
     def with_flags(s: _State, ended: Optional[bool] = None, cond: Optional[bool] = None, econd: Optional[bool] = None) -> _State:
@@ -997,12 +1061,17 @@ class _Interp:
             return states
         *lhs, rhs = parts
         compound = lhs[-1][1] if len(lhs) == 1 else ""
+        copies = fr.bind.get(_strip_ptr_cast(rhs)) == _OBJ
         for s in states:
             for lv, op in lhs:
                 m = re.search(r"([A-Za-z_]\w*\s*->\s*[A-Za-z_]\w*|[A-Za-z_]\w*)\s*$", lv)
                 if not m or lv.rstrip().endswith("]"):
                     continue
                 name = m.group(1)
+                if copies and "->" not in name:
+                    # `PLAYER_WORK *p = pl_w ;`, `p = ( PLAYER_WORK * )pl_w ;`: a second name for the fighter, which the
+                    # reader does not follow, so a `pl_char_move( p )` would be taken for another object's
+                    raise Unsupported(f"the fighter is copied into the name {name}: {text.strip()}")
                 key = self.key_of(name, fr)
                 if key is None:
                     continue
@@ -1093,7 +1162,7 @@ class _Interp:
             if name in _ENGINE_CALLS or name in self.funcs:
                 return True
             close = _match_close(text, m.end() - 1)
-            args = [a.strip() for a in _split_top(text[m.end() : close])] if text[m.end() : close].strip() else []
+            args = [_strip_ptr_cast(a) for a in _split_top(text[m.end() : close])] if text[m.end() : close].strip() else []
             reach = _repo_touches(name)
             if (reach is not None and -1 in reach) or any(fr.bind.get(a) == _OBJ for a in args):
                 return True
@@ -1107,7 +1176,7 @@ class _Interp:
             conditional = bool(re.search(r"&&|\|\||\?", text[: m.start()]))  # inside an argument: the paths are merged
             if bracket == "(":
                 close = _match_close(text, m.end() - 1)
-                args = [a.strip() for a in _split_top(text[m.end() : close])] if text[m.end() : close].strip() else []
+                args = [_strip_ptr_cast(a) for a in _split_top(text[m.end() : close])] if text[m.end() : close].strip() else []
                 if name in _ENGINE_CALLS:
                     new = self.engine_call(name, args, states, fr, line)
                 elif name in self.funcs:
@@ -1124,7 +1193,7 @@ class _Interp:
                 if not rest.startswith("("):
                     continue
                 args_text = rest[: _match_close(rest, 0) + 1][1:-1]
-                args = [a.strip() for a in _split_top(args_text)] if args_text.strip() else []
+                args = [_strip_ptr_cast(a) for a in _split_top(args_text)] if args_text.strip() else []
                 tbl = fr.tables.get(name) if name in fr.tables else self.file_tables.get(name)
                 if tbl is None:
                     if any(a in fr.bind for a in args):
@@ -1527,7 +1596,8 @@ def handover_by_end(
 ) -> Optional[str]:
     """Why the routine `setter` sets animation `state`: `"end"` when the set sits in an
     `if( pl_char_move( .. ) < 0 )` (the animation before it ran out) with no other test inside it, `"cond"` when another
-    test decides it (a timer, a speed, a button, a test inside the end's branch), `"set"` when the routine sets it at once,
+    test decides it (a timer, a speed, a button, a test inside the end's branch, an `if` or `switch` around the end test or
+    an `if` above it that can `return`), `"set"` when the routine sets it at once,
     whenever it is called (the routine before it decides when that is, see `bumps_on_end`). None when the routine cannot be
     followed or its paths disagree."""
     if setter not in funcs:
@@ -1564,19 +1634,23 @@ def bumps_on_end(funcs: Mapping[str, CFunc], name: str) -> Optional[bool]:
       a write the end alone decides it may only move the stage further (s_pl0b.c hcharge_wait: `routine_2 ++`, and once
       more if the shield is off), rewind it (s_pl28.c strike_wall, escape_wall: `routine_2 ++`, then `routine_2 = 2`
       while the timer runs) or skip a stage (s_pl11.c grenade_move). A move whose stages are known to start the same
-      way either way says so in its `spawn` override (`end_entered`).
+      way either way says so in its `spawn` override (`end_entered`). Also None when the end test itself sits under an
+      `if`, `switch` or loop that is not an end test (in the routine or in the routine that calls this one): the write
+      happens only at the end and only when that outer test holds.
     A routine without a write gives False."""
     if name not in funcs:
         return None
     sites: List[object] = []  # per write: False (outside an end branch), True (in one), "nested" (under a further condition)
 
-    def walk(fname: str, bound: set, in_end: bool, stack: Tuple[str, ...]) -> None:
+    # `under`: the statement sits inside an `if`, `switch` or loop that is not an end test (or in a routine called from
+    # one): an end test in there is no longer the only thing that decides the write below it
+    def walk(fname: str, bound: set, in_end: bool, stack: Tuple[str, ...], under: bool) -> None:
         if fname in stack or len(stack) >= _BUMP_DEPTH:
             raise Unsupported(f"{fname} is recursive or too deep")
         fn = funcs[fname]
-        visit(_tree(fn), bound, in_end, stack + (fname,))
+        visit(_tree(fn), bound, in_end, stack + (fname,), under)
 
-    def expr(text: str, bound: set, in_end: bool, stack: Tuple[str, ...]) -> None:
+    def expr(text: str, bound: set, in_end: bool, stack: Tuple[str, ...], under: bool) -> None:
         for m in _BUMP_RE.finditer(text):
             if (m.group(2) or m.group(3)) in bound:
                 sites.append("nested" if in_end is True and re.search(r"\?|&&|\|\|", text[: m.start()]) else in_end)
@@ -1595,39 +1669,48 @@ def bumps_on_end(funcs: Mapping[str, CFunc], name: str) -> Optional[bool]:
                 close = _match_close(text, m.end() - 1)
                 args = [a.strip() for a in _split_top(text[m.end() : close])] if text[m.end() : close].strip() else []
                 params = _params(funcs[callee])
-                walk(callee, {p for p, a in zip(params, args) if a in bound}, in_end, stack)
+                walk(callee, {p for p, a in zip(params, args) if a in bound}, in_end, stack, under)
 
-    def visit(n: Optional[Node], bound: set, in_end: bool, stack: Tuple[str, ...]) -> None:
+    def visit(n: Optional[Node], bound: set, in_end: bool, stack: Tuple[str, ...], under: bool) -> None:
         if n is None:
             return
         if n.kind in ("expr", "return", "goto"):
-            expr(n.text, bound, in_end, stack)
+            expr(n.text, bound, in_end, stack, under)
             return
         if n.kind in ("if", "while", "for", "do", "switch"):
-            expr(n.text, bound, in_end, stack)
+            expr(n.text, bound, in_end, stack, under)
         if n.kind == "if":
             arg = _end_arg(n.text)
             if arg is not None and arg in bound:
-                visit(n.a, bound, in_end or True, stack)  # another end test: no further condition (an outer "nested" stays)
-                visit(n.b, bound, in_end, stack)
+                # another end test: no further condition (an outer "nested" stays); one under a test that is not an end
+                # test is a write the end does not decide alone
+                visit(n.a, bound, "nested" if under and not in_end else in_end or True, stack, under)
+                visit(n.b, bound, in_end, stack, under)
             else:
                 inside = "nested" if in_end else in_end  # a test inside the end branch is a further condition
-                visit(n.a, bound, inside, stack)
-                visit(n.b, bound, inside, stack)
+                visit(n.a, bound, inside, stack, True)
+                visit(n.b, bound, inside, stack, True)
             return
-        if n.kind in ("while", "for", "do", "switch") and in_end:
-            in_end = "nested"  # a loop or a `switch` inside the end branch: the write depends on it
-        visit(n.a, bound, in_end, stack)
-        visit(n.b, bound, in_end, stack)
-        leaving = False
+        if n.kind in ("while", "for", "do", "switch"):
+            under = True
+            if in_end:
+                in_end = "nested"  # a loop or a `switch` inside the end branch: the write depends on it
+        visit(n.a, bound, in_end, stack, under)
+        visit(n.b, bound, in_end, stack, under)
+        leaving = above = False
         for item in n.items:
-            visit(item, bound, "nested" if leaving and in_end is True else in_end, stack)
-            if in_end is True and item.kind in ("if", "while", "for", "do", "switch") and _leaves(item):
-                leaving = True  # a test above can leave the routine (`return`, `goto`): what follows runs only if it does not
+            visit(item, bound, "nested" if leaving and in_end is True else in_end, stack, under or above)
+            if item.kind in ("if", "while", "for", "do", "switch") and _leaves(item):
+                # a test above can leave the routine (`return`, `goto`): what follows runs only if it does not
+                if in_end is True:
+                    leaving = True
+                arg = _end_arg(item.text) if item.kind == "if" else None
+                if arg is None or arg not in bound:
+                    above = True  # ...and an end test that follows it is not reached on every call (s_pl07.c drill_move)
 
     try:
         params = _params(funcs[name])
-        walk(name, {params[0]} if params and params[0] else set(), False, ())
+        walk(name, {params[0]} if params and params[0] else set(), False, (), False)
     except _REFUSALS as e:
         _refused(name, e)
         return None
@@ -1745,6 +1828,7 @@ class SpawnFlag:
     late: bool  # the routine tests the flag before it runs `pl_char_move`, so it sees a frame one call later
     line: int
     func: str
+    value: Optional[int] = None  # the test is `flag == value` (the shot leaves on that value only); None: any non-zero value
 
     @property
     def cite(self) -> str:
@@ -1760,6 +1844,66 @@ def _spawns_inside(n: Optional[Node]) -> bool:
     if n.kind in ("if", "while", "for", "switch", "do") and _SPAWN_CALL_RE.search(n.text):
         return True
     return _spawns_inside(n.a) or _spawns_inside(n.b) or any(_spawns_inside(i) for i in n.items)
+
+
+_FLAG_NUM = r"(0[xX][0-9a-fA-F]+|\d+)[uUlL]*"
+
+
+def _and_terms(text: str) -> Optional[List[Tuple[int, int]]]:
+    """The spans of the terms of a condition joined by `&&` at its top level; None when it has a `||` or a `?` there."""
+    spans: List[Tuple[int, int]] = []
+    depth = first = i = 0
+    while i < len(text):
+        c = text[i]
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+        elif depth == 0 and (text.startswith("||", i) or c == "?"):
+            return None
+        elif depth == 0 and text.startswith("&&", i):
+            spans.append((first, i))
+            first = i + 2
+            i += 1
+        i += 1
+    spans.append((first, len(text)))
+    return spans
+
+
+def _flag_test(text: str, start: int, end: int, masked: bool) -> Tuple[bool, Optional[int]]:
+    """How the flag at `text[start:end]` is tested. The condition is the flag's own term, alone or joined to others by
+    `&&`; the term is one of: the flag itself (`(True, None)`: any non-zero value; a rival flag's `& mask` is part of the
+    flag), `pl_w->cg_type & n` (read as any non-zero value, as before), or `flag == n` (`(True, n)`). Anything else is
+    `(False, None)`: a negation, another comparison, a compared bit mask (`( flag & 1 ) == 0` is the bit being clear), an
+    `||` or a `?:`, arithmetic, the flag as an argument or an index."""
+    t = text.strip()
+    lead = len(text) - len(text.lstrip())
+    while t.startswith("(") and _match_close(t, 0) == len(t) - 1:
+        lead += 1 + (len(t[1:]) - len(t[1:].lstrip()))
+        t = t[1:-1].strip()
+    spans = _and_terms(t)
+    if spans is None:
+        return False, None
+    at = start - lead
+    term = next((t[a:b] for a, b in spans if a <= at < b), None)
+    if term is None:
+        return False, None
+    squeeze = lambda x: re.sub(r"\s+", "", x)  # noqa: E731
+    term, flag = squeeze(term), squeeze(text[start:end])
+    while term.startswith("(") and _match_close(term, 0) == len(term) - 1:
+        term = term[1:-1]
+    if term == flag:
+        return True, None
+    if not masked:
+        if re.fullmatch(re.escape(flag) + "&" + _FLAG_NUM, term):
+            return True, None
+        m = re.fullmatch(r"\(?" + re.escape(flag) + r"\)?==" + _FLAG_NUM, term)
+        if m:
+            try:
+                return True, _number(m.group(1))
+            except ValueError:
+                return False, None
+    return False, None
 
 
 def _walk(n: Optional[Node]):
@@ -1783,6 +1927,9 @@ def spawn_flag(
     sets a shot (`shlXX_NN_set`). The routines of a move share their name's stem (`kikou_init`, `kikou_move`), so the
     flag is looked for in the setter's siblings; a routine that is not named `..._init` is its own move routine.
     `late` is whether the routine has not run `pl_char_move` yet when it reaches the test (on every path to it).
+    `SpawnFlag.value` is the number the flag must equal when the test is `flag == n`, None for a test of any non-zero
+    value (or of a bit mask, read as before). A negated flag, another comparison (`<`, `!=`, ...), an `||`, and a shot
+    that a further test of the same flag decides give None.
     None when there is no such test (the shot leaves on a timer, or in a routine the name does not lead to), or when
     the paths to it disagree on `late`, or the routine cannot be followed."""
     stem = setter[: -len("_init")] + "_" if setter.endswith("_init") else None
@@ -1803,6 +1950,12 @@ def spawn_flag(
                 continue
             if not _spawns_inside(n.a):
                 continue
+            flag = m or _TYPE_RE.search(n.text)
+            plain, value = _flag_test(n.text, flag.start(), flag.end(), bool(m and m.group(1)))
+            if not plain:
+                return None  # a negation or another comparison: the shot leaves on another value than "non-zero"
+            if any(_spawns_inside(i) and (_RIVAL_RE.search(i.text) or _TYPE_RE.search(i.text)) for i in _walk(n.a) if i.kind in ("if", "while", "for", "switch", "do")):
+                return None  # a further test of the flag decides the shot (`if( HI_BYTE( cg_rival ) ){ if( .. == 2 ) shot }`)
             try:
                 it = _Interp(funcs, tables, consts, None, mark=n)
                 it.run_entry(name)
@@ -1817,6 +1970,6 @@ def spawn_flag(
                     mask = (_number(m.group(1)) << 8) if m.group(1) else 0xFF00
                 except ValueError:
                     return None
-                return SpawnFlag("rival", mask, late, n.line, name)
-            return SpawnFlag("type", 0, late, n.line, name)
+                return SpawnFlag("rival", mask, late, n.line, name, value)
+            return SpawnFlag("type", 0, late, n.line, name, value)
     return None

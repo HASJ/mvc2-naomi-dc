@@ -696,6 +696,437 @@ class EffectEntryTests(unittest.TestCase):
         self.assertGreater(placed, 0)
 
 
+def _handover(*lines, state=(21, 6)):
+    return ct.handover_by_end(_funcs(_fn("a_move", *lines)), "a_move", state, consts=SPECIAL21)
+
+
+class OuterConditionTests(unittest.TestCase):
+    """An `if` / `switch` around `if( pl_char_move( pl_w ) < 0 )` is a condition of what the end's branch does."""
+
+    def test_the_handover_under_an_outer_if_is_a_condition(self):
+        # s_pl07.c drill_init, s_pl0e.c jump_p_move, s_pl15.c taiyou_init: `if( timer0 == 0 ){ if( pl_char_move < 0 ){ .. } }`
+        self.assertEqual(
+            _handover(
+                "if( pl_w->timer0 == 0 ){",
+                "\tif( pl_char_move( pl_w ) < 0 ){",
+                "\t\tpl_w->routine_2 ++ ;",
+                "\t\tpl_char_set( pl_w, Char_Special, 6 ) ;",
+                "\t}",
+                "}",
+            ),
+            "cond",
+        )
+
+    def test_the_handover_under_an_outer_switch_is_a_condition(self):
+        self.assertEqual(
+            _handover(
+                "switch( pl_w->routine_3 ){",
+                "case 0:",
+                "\tif( pl_char_move( pl_w ) < 0 ){",
+                "\t\tpl_char_set( pl_w, Char_Special, 6 ) ;",
+                "\t}",
+                "\tbreak ;",
+                "}",
+            ),
+            "cond",
+        )
+
+    def test_the_handover_after_a_test_that_leaves_is_a_condition(self):
+        # `if( x ) return ;` above: what follows runs only when x is false
+        self.assertEqual(
+            _handover(
+                "if( pl_w->timer0 ) return ;",
+                "if( pl_char_move( pl_w ) < 0 ){",
+                "\tpl_char_set( pl_w, Char_Special, 6 ) ;",
+                "}",
+            ),
+            "cond",
+        )
+
+    def test_an_outer_test_that_is_decided_is_no_condition(self):
+        self.assertEqual(
+            _handover(
+                "pl_w->timer0 = 0 ;",
+                "if( pl_w->timer0 == 0 ){",
+                "\tif( pl_char_move( pl_w ) < 0 ){",
+                "\t\tpl_char_set( pl_w, Char_Special, 6 ) ;",
+                "\t}",
+                "}",
+            ),
+            "end",
+        )
+
+    def test_a_bump_in_an_end_branch_under_an_outer_test_is_unknown(self):
+        cases = {
+            "if": ("if( pl_w->timer0 == 0 ){", "\tif( pl_char_move( pl_w ) < 0 ){", "\t\tpl_w->routine_2 ++ ;", "\t}", "}"),
+            "else": (
+                "if( pl_w->timer0 == 0 ) pl_w->x = 1 ;",
+                "else{",
+                "\tif( pl_char_move( pl_w ) < 0 ) pl_w->routine_2 ++ ;",
+                "}",
+            ),
+            "switch": (
+                "switch( pl_w->routine_3 ){",
+                "case 0:",
+                "\tif( pl_char_move( pl_w ) < 0 ){",
+                "\t\tpl_w->routine_2 ++ ;",
+                "\t}",
+                "\tbreak ;",
+                "}",
+            ),
+            "loop": ("while( pl_w->timer0 ){", "\tif( pl_char_move( pl_w ) < 0 ) pl_w->routine_2 ++ ;", "}"),
+        }
+        for label, lines in cases.items():
+            with self.subTest(outer=label):
+                self.assertIsNone(ct.bumps_on_end(_funcs(_fn("a_move", *lines)), "a_move"))
+
+    def test_an_outer_test_in_the_caller_of_the_end_branch_is_unknown(self):
+        f = _funcs(
+            _fn("a_next", "if( pl_char_move( pl_w ) < 0 ) pl_w->routine_2 ++ ;")
+            + _fn("a_move", "if( pl_w->timer0 ){", "\ta_next( pl_w ) ;", "}")
+        )
+        self.assertIsNone(ct.bumps_on_end(f, "a_move"))
+
+    def test_an_end_bump_after_an_if_that_writes_nothing_stays_true(self):
+        f = _funcs(_fn("a_move", "if( pl_w->timer0 ) pl_w->x = 1 ;", "if( pl_char_move( pl_w ) < 0 ) pl_w->routine_2 ++ ;"))
+        self.assertTrue(ct.bumps_on_end(f, "a_move"))
+
+    def test_the_real_routines_under_an_outer_test_are_not_the_end(self):
+        # s_pl06.c neckbreaker_catch_throw, s_pl07.c drill_init, s_pl0e.c jump_p_move, s_pl15.c taiyou_init, s_pl39.c drill_init
+        for cid, name in ((0x06, "neckbreaker_catch_throw"), (0x07, "drill_init"), (0x0E, "jump_p_move"), (0x15, "taiyou_init"), (0x39, "drill_init")):
+            with self.subTest(func=name):
+                src = mc._load_src(REPO / "src" / f"s_pl{cid:02x}.c")
+                if src is None:
+                    self.skipTest("source not present")
+                self.assertIsNone(ct.bumps_on_end(src.funcs, name))
+
+
+class UnknownDirectiveTests(unittest.TestCase):
+    """`#ifdef` / `#ifndef` of a name the build neither defines nor leaves undefined is unknown."""
+
+    def test_an_unknown_ifndef_is_unknown(self):
+        self.assertIsNone(_steps("#ifndef UNKNOWN_FLAG", "pl_char_move( pl_w ) ;", "#endif"))
+
+    def test_an_unknown_ifdef_is_unknown(self):
+        self.assertIsNone(_steps("#ifdef UNKNOWN_FLAG", "pl_char_move( pl_w ) ;", "#endif"))
+
+    def test_defined_of_an_unknown_name_is_unknown(self):
+        self.assertIsNone(_steps("#if defined( UNKNOWN_FLAG )", "pl_char_move( pl_w ) ;", "#endif"))
+        self.assertIsNone(_steps("#if !defined UNKNOWN_FLAG", "pl_char_move( pl_w ) ;", "#endif"))
+        self.assertFalse(_steps("#if defined( ROM_BOARD )", "pl_char_move( pl_w ) ;", "#endif"))
+
+    def test_an_unknown_name_in_a_skipped_outer_branch_costs_nothing(self):
+        self.assertFalse(_steps("#ifdef ROM_BOARD", "#ifdef UNKNOWN_FLAG", "pl_char_move( pl_w ) ;", "#endif", "#endif"))
+
+    def test_the_names_the_build_knows_still_decide(self):
+        self.assertTrue(_steps("#ifndef ROM_BOARD", "pl_char_move( pl_w ) ;", "#endif"))
+        self.assertTrue(_steps("#ifdef HOST_PORT", "pl_char_move( pl_w ) ;", "#endif"))
+        self.assertFalse(_steps("#ifndef HOST_PORT", "pl_char_move( pl_w ) ;", "#endif"))
+
+
+class SwitchSubjectTests(unittest.TestCase):
+    """A `switch` the reader cannot decide is a condition of what is set in it; a `case` label it cannot evaluate is
+    not skipped."""
+
+    def test_an_unknown_subject_is_a_condition_inside_the_end_branch(self):
+        self.assertEqual(
+            _handover(
+                "if( pl_char_move( pl_w ) < 0 ){",
+                "\tswitch( pl_w->timer0 ){",
+                "\tcase 0:",
+                "\t\tpl_char_set( pl_w, Char_Special, 6 ) ;",
+                "\t\tbreak ;",
+                "\t}",
+                "}",
+            ),
+            "cond",
+        )
+
+    def test_an_unknown_subject_is_a_condition_of_a_set(self):
+        self.assertEqual(
+            _handover(
+                "pl_char_move( pl_w ) ;",
+                "switch( pl_w->timer0 ){",
+                "case 0:",
+                "\tpl_char_set( pl_w, Char_Special, 6 ) ;",
+                "\tbreak ;",
+                "}",
+            ),
+            "cond",
+        )
+
+    def test_the_switch_is_no_condition_of_what_follows_it(self):
+        self.assertEqual(
+            _handover(
+                "switch( pl_w->timer0 ){",
+                "case 0:",
+                "\tpl_w->x = 1 ;",
+                "\tbreak ;",
+                "}",
+                "pl_char_set( pl_w, Char_Special, 6 ) ;",
+            ),
+            "set",
+        )
+
+    def test_a_known_subject_is_no_condition(self):
+        self.assertEqual(
+            _handover(
+                "pl_w->routine_3 = 1 ;",
+                "switch( pl_w->routine_3 ){",
+                "case 0:",
+                "\tbreak ;",
+                "case 1:",
+                "\tpl_char_set( pl_w, Char_Special, 6 ) ;",
+                "\tbreak ;",
+                "}",
+            ),
+            "set",
+        )
+
+    def test_a_case_label_that_cannot_be_evaluated_is_unknown(self):
+        # `MYSTERY` may be 1: the subject may enter at the first case, which steps
+        self.assertIsNone(
+            _steps("pl_w->x = 1 ;", "switch( pl_w->x ){", "case MYSTERY:", "\tpl_char_move( pl_w ) ;", "\tbreak ;", "}")
+        )
+
+    def test_a_case_that_matches_wins_over_a_label_that_cannot_be_evaluated(self):
+        # two cases of one switch never have the same value, so the one that equals the subject is the entry
+        self.assertTrue(
+            _steps(
+                "pl_w->x = 1 ;",
+                "switch( pl_w->x ){",
+                "case MYSTERY:",
+                "\tbreak ;",
+                "case 1:",
+                "\tpl_char_move( pl_w ) ;",
+                "\tbreak ;",
+                "}",
+            )
+        )
+
+    def test_a_label_that_cannot_be_evaluated_next_to_a_default(self):
+        self.assertIsNone(
+            _steps(
+                "pl_w->x = 1 ;",
+                "switch( pl_w->x ){",
+                "case MYSTERY:",
+                "\tpl_char_move( pl_w ) ;",
+                "\tbreak ;",
+                "default:",
+                "\tbreak ;",
+                "}",
+            )
+        )
+
+
+class AliasAndCastTests(unittest.TestCase):
+    """The fighter handed on under another name, or through a pointer cast."""
+
+    def test_a_pointer_cast_is_the_same_fighter(self):
+        self.assertTrue(_steps("pl_char_move( ( PLAYER_WORK * )pl_w ) ;"))
+        self.assertTrue(_steps("pl_char_move( (PLAYER_WORK *)pl_w ) ;"))
+
+    def test_a_cast_fighter_given_to_a_routine_of_the_file_is_followed(self):
+        extra = _fn("a_step", "pl_char_move( pl_w ) ;")
+        self.assertTrue(_steps("a_step( (PLAYER_WORK *)pl_w ) ;", extra=(extra,)))
+
+    def test_a_local_alias_of_the_fighter_is_unknown(self):
+        self.assertIsNone(_steps("PLAYER_WORK *p = pl_w ;", "pl_char_move( p ) ;"))
+        self.assertIsNone(_steps("PLAYER_WORK *p ;", "p = pl_w ;", "pl_char_move( p ) ;"))
+        self.assertIsNone(_steps("PLAYER_WORK *p = (PLAYER_WORK *)pl_w ;", "pl_char_move( p ) ;"))
+
+    def test_an_alias_set_in_a_for_header_is_unknown(self):
+        self.assertIsNone(_steps("for( p = pl_w ; p ; p = 0 )", "\tpl_char_move( p ) ;"))
+
+    def test_the_handover_reader_refuses_an_alias_too(self):
+        f = _funcs(
+            _fn("a_move", "PLAYER_WORK *p = pl_w ;", "if( pl_char_move( p ) < 0 ){", "\tpl_char_set( pl_w, Char_Special, 6 ) ;", "}")
+        )
+        self.assertIsNone(ct.handover_by_end(f, "a_move", (21, 6), consts=SPECIAL21))
+
+    def test_a_copy_of_a_field_is_no_alias(self):
+        self.assertFalse(_steps("n = pl_w->routine_2 ;"))
+
+    def test_another_object_is_still_not_the_fighter(self):
+        self.assertFalse(_steps("pl_char_move( other ) ;"))
+
+
+class SpawnTestShapeTests(unittest.TestCase):
+    """The flag test must be the flag itself: a negation or a comparison is a different test."""
+
+    SHOT = "\tshl01_00_set( pl_w ) ;"
+
+    def _flag(self, cond):
+        return ct.spawn_flag(_funcs(_fn("a_shot", f"if( {cond} )", self.SHOT)), "a_shot")
+
+    def test_the_plain_flag_is_found(self):
+        self.assertEqual(self._flag("pl_w->cg_type").kind, "type")
+        self.assertEqual(self._flag("HI_BYTE( pl_w->cg_rival ) & 0x10").mask, 0x1000)
+        self.assertEqual(self._flag("HI_BYTE( pl_w->cg_rival )").kind, "rival")
+        self.assertEqual(self._flag("( pl_w->cg_type )").kind, "type")
+        self.assertEqual(self._flag("pl_w->cg_type && pl_w->timer0 == 0").kind, "type")
+        self.assertEqual(self._flag("pl_w->timer0 == 0 && pl_w->cg_type").kind, "type")
+
+    def test_a_negated_flag_is_unknown(self):
+        for cond in ("!pl_w->cg_type", "! pl_w->cg_type", "!( pl_w->cg_type )", "!HI_BYTE( pl_w->cg_rival )", "!( HI_BYTE( pl_w->cg_rival ) & 0x10 )"):
+            with self.subTest(cond=cond):
+                self.assertIsNone(self._flag(cond))
+
+    def test_a_flag_compared_with_a_value_carries_the_value(self):
+        # `== n` is the one comparison the answer can say: the shot leaves on that value, not on any non-zero one
+        for cond, kind, value in (
+            ("pl_w->cg_type == 2", "type", 2),
+            ("pl_w->cg_type == 0x80", "type", 0x80),
+            ("pl_w->cg_type == 3 && pl_w->timer0", "type", 3),
+            ("pl_w->timer0 && pl_w->cg_type == 3", "type", 3),
+            ("HI_BYTE( pl_w->cg_rival ) == 2", "rival", 2),
+        ):
+            with self.subTest(cond=cond):
+                flag = self._flag(cond)
+                self.assertEqual((flag.kind, flag.value), (kind, value))
+        self.assertIsNone(self._flag("pl_w->cg_type").value)
+        self.assertIsNone(self._flag("HI_BYTE( pl_w->cg_rival ) & 0x10").value)
+
+    def test_any_other_comparison_of_the_flag_is_unknown(self):
+        for cond in (
+            "pl_w->cg_type != 2",
+            "pl_w->cg_type < 0",
+            "pl_w->cg_type >= 3",
+            "2 == pl_w->cg_type",
+            "pl_w->cg_type == MYSTERY",
+            "pl_w->cg_type == 2 || pl_w->timer0",
+            "pl_w->timer0 || pl_w->cg_type",
+            "( HI_BYTE( pl_w->cg_rival ) & 0x10 ) == 0",
+            "HI_BYTE( pl_w->cg_rival ) & 0x10 == 0",
+            "HI_BYTE( pl_w->cg_rival ) > 1",
+            "pl_w->cg_type + 1",
+        ):
+            with self.subTest(cond=cond):
+                self.assertIsNone(self._flag(cond))
+
+    def test_a_shot_under_a_further_test_of_the_same_flag_is_unknown(self):
+        # s_pl01.c banish_move: `if( HI_BYTE( cg_rival ) ){ .. if( HI_BYTE( cg_rival ) == 2 ) shl01_00_set( pl_w ) ; }`
+        f = _funcs(
+            _fn(
+                "a_shot",
+                "if( HI_BYTE( pl_w->cg_rival ) ){",
+                "\tif( HI_BYTE( pl_w->cg_rival ) == 2 ) shl01_00_set( pl_w ) ;",
+                "}",
+            )
+        )
+        self.assertIsNone(ct.spawn_flag(f, "a_shot"))
+
+    def test_the_real_routines_that_compare_the_flag(self):
+        # s_pl01.c:1658 banish_move (`if( HI_BYTE( cg_rival ) ){ .. if( HI_BYTE( cg_rival ) == 2 ) shl01_00_set }`),
+        # s_pl06.c:1646 kick_rise (`cg_type == 3`), s_pl2f.c:1112 rapid_move (`cg_type < 0`)
+        for cid, name, want in ((0x01, "banish_move", None), (0x06, "kick_rise", 3), (0x2F, "rapid_move", None)):
+            with self.subTest(func=name):
+                src = mc._load_src(REPO / "src" / f"s_pl{cid:02x}.c")
+                if src is None:
+                    self.skipTest("source not present")
+                flag = ct.spawn_flag(src.funcs, name, src.tables, {})
+                self.assertEqual(None if flag is None else flag.value, want)
+                self.assertEqual(flag is None, want is None)
+
+
+class CastTests(unittest.TestCase):
+    """A narrowing cast truncates (the widths are `include/types.h`'s typedefs), any other cast is unknown."""
+
+    def _e(self, text):
+        return ct.evaluate(text, lambda n: None)
+
+    def test_the_fixed_width_types_truncate(self):
+        for text, want in (
+            ("(Uint8)256", 0), ("(Uint8)300", 44), ("(Uint8)-1", 255), ("(Sint8)255", -1), ("(Sint8)128", -128), ("(Sint8)127", 127),
+            ("(Uint16)65537", 1), ("(Uint16)-1", 65535), ("(Sint16)40000", -25536), ("(Sint16)32768", -32768), ("(Sint16)5", 5),
+            ("(Uint32)-1", 4294967295), ("(Sint32)4294967295", -1), ("(Sint32)2147483648", -2147483648), ("( Uint8 )( 1 + 255 )", 0),
+            ("(Uint8)0x1FF", 255), ("(Sint16)-1", -1), ("(Uint8)1 + 2", 3), ("-(Sint8)200", 56),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self._e(text), want)
+
+    def test_any_other_cast_is_unknown(self):
+        for text in (
+            "(int)5", "(short)5", "(char)300", "(long)5", "(unsigned)5", "(signed)5", "(unsigned char)257", "(unsigned short)3",
+            "(Foo)3", "(Float)3", "(Uint8 *)3",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(self._e(text))
+
+    def test_a_cast_value_decides_a_condition(self):
+        # `(Uint8)256` is 0: the branch is not taken
+        self.assertFalse(_steps("if( (Uint8)256 ) pl_char_move( pl_w ) ;"))
+        self.assertTrue(_steps("if( (Uint8)257 ) pl_char_move( pl_w ) ;"))
+        self.assertIsNone(_steps("if( (int)pl_w->x ) pl_char_move( pl_w ) ;"))
+
+
+class LeavingTestTests(unittest.TestCase):
+    """A test that can leave the routine is a condition of what follows it, inside the end's branch and above the end
+    test."""
+
+    def test_a_return_inside_the_end_branch_is_a_condition_of_the_set_after_it(self):
+        # s_pl05.c warp_in, s_pl07.c tornado_up, s_pl27.c shippu_kick: `if( end ){ if( !timer0 ) return ; pl_char_set }`
+        shapes = (
+            ("if( !pl_w->timer0 ) return ;",),
+            ("switch( pl_w->timer0 ){", "case 0:", "\treturn ;", "}"),
+            ("while( pl_w->timer0 ) return ;",),
+        )
+        for inner in shapes:
+            with self.subTest(inner=inner[0]):
+                lines = ["if( pl_char_move( pl_w ) < 0 ){"]
+                lines += ["\t" + x for x in inner]
+                lines += ["\tpl_char_set( pl_w, Char_Special, 6 ) ;", "}"]
+                self.assertEqual(_handover(*lines), "cond")
+
+    def test_an_end_test_below_a_test_that_leaves_does_not_decide_the_write_alone(self):
+        # s_pl07.c, s_pl39.c drill_move: `if( pos.y < ground_y ){ .. return ; } if( pl_char_move < 0 ) routine_2 ++ ;`
+        f = _funcs(
+            _fn(
+                "a_move",
+                "if( pl_w->pos.y < pl_w->ground_y ){",
+                "\tpl_w->timer0 = 0 ;",
+                "\treturn ;",
+                "}",
+                "if( pl_char_move( pl_w ) < 0 ){",
+                "\tpl_w->routine_2 ++ ;",
+                "}",
+            )
+        )
+        self.assertIsNone(ct.bumps_on_end(f, "a_move"))
+
+    def test_an_end_test_that_returns_is_no_condition_of_the_next_statement(self):
+        f = _funcs(_fn("a_move", "if( pl_char_move( pl_w ) < 0 ){", "\tpl_w->routine_2 ++ ;", "\treturn ;", "}", "pl_w->timer0 ++ ;"))
+        self.assertTrue(ct.bumps_on_end(f, "a_move"))
+
+
+class FlagTermTests(unittest.TestCase):
+    """`spawn_flag` takes the flag only when its own term of the condition is the flag (or `cg_type & n`, or `== n`)."""
+
+    SHOT = "\tshl01_00_set( pl_w ) ;"
+
+    def _flag(self, cond):
+        return ct.spawn_flag(_funcs(_fn("a_shot", f"if( {cond} )", self.SHOT)), "a_shot")
+
+    def test_a_compared_or_wrapped_flag_is_unknown(self):
+        for cond in (
+            "( pl_w->cg_type & 1 ) == 0",
+            "~pl_w->cg_type",
+            "pl_w->timer0 ? 1 : pl_w->cg_type",
+            "foo( pl_w->cg_type )",
+            "tbl[pl_w->cg_type]",
+            "( HI_BYTE( pl_w->cg_rival ) & 0x10 ) == 0",
+            "pl_w->timer0 == 0 && !( pl_w->cg_type )",
+        ):
+            with self.subTest(cond=cond):
+                self.assertIsNone(self._flag(cond))
+
+    def test_the_flag_as_a_term_is_found(self):
+        self.assertIsNone(self._flag("pl_w->cg_type & 0x80").value)
+        self.assertEqual(self._flag("pl_w->cg_type & 0x80").kind, "type")
+        self.assertEqual(self._flag("( pl_w->cg_type ) && ( pl_w->timer0 == 0 || pl_w->timer1 )").kind, "type")
+        self.assertEqual(self._flag("pl_w->timer0 == 0 && pl_w->cg_type == 2").value, 2)
+
+
 class EveryInitTests(unittest.TestCase):
     """The reader over every `*_init` routine of `src/s_pl*.c`: no exception, and no internal error."""
 
