@@ -15,7 +15,7 @@ MOVE	NORM	Stand LK	5LK	3	2	7	+3	+2	M
 MOVE	NORM	Stand MK	5MK	6	3	21	-2	-7	M	Calc:Act/Rec
 MOVE	NORM	Stand HK	5HK	8	6	27	-8	-15	M	
 MOVE	NORM	Crouch LP	2LP	4	4	4	+6	+5	M	
-MOVE	NORM	Crouch MP	2MP	4	3	4	+6	-2	M	Calc:St/Act
+MOVE	NORM	Crouch MP	2MP	4	3	16	+3	-2	M	Calc:Act/Rec
 MOVE	NORM	Crouch HP	2HP	7	6	24	Launch	-12	M	Launcher
 MOVE	NORM	Crouch LK	2LK	5	3	11	-2	-3	M	Low
 MOVE	NORM	Crouch MK	2MK	7	4	17	+2	-3	M	Low,Calc:Act/Rec

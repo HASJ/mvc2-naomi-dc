@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-721 move(s) where the in-game measurement differs from the computed frame data.
+719 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand MK `norm_5mk`
 
@@ -569,20 +569,6 @@ Input `2LP`, status OK.
 | rec | 4 | 4 |  |
 | hit | +4 | +6 | +2 |
 | blk | +3 | +5 | +2 |
-
-## Morrigan (03): Crouch MP `norm_2mp`
-
-Input `2MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 3 | 3 |  |
-| rec | 16 | 4 | -12 |
-| hit | +3 | +6 | +3 |
-| blk | -2 | -2 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,chain
 
 ## Morrigan (03): Hop Kick `cmd_6_hk`
 
@@ -3716,9 +3702,9 @@ Input `214+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 19 | 23 | +4 |
 | act | - | 1 |  |
-| rec | 74 | 48 | -26 |
+| rec | 75 | 48 | -27 |
 | hit | Wall | Launch |  |
-| blk | -57 | -25 | +32 |
+| blk | -58 | -25 | +33 |
 - code timer: `field_init:179 timer1 {'LK': 1, 'HK': 1}`
 - code timer: `engetsu_init:307 timer0 {'LK': 5, 'HK': 5}`
 - code timer: `engetsu_part_init:328 timer0 {'LK': 6, 'HK': 6}`
@@ -3864,11 +3850,11 @@ Input `214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 61 | +56 |
+| st | 4 | 61 | +57 |
 | act | - | 1 |  |
-| rec | 230 | 173 | -57 |
-| hit | -206 | Launch |  |
-| blk | -213 | -73 | +140 |
+| rec | 231 | 173 | -58 |
+| hit | -207 | Launch |  |
+| blk | -214 | -73 | +141 |
 
 Harness note: st_from_hit
 - code timer: `ef_mille_start:2596 timer0 {'LK': 10, 'HK': 10}`
@@ -3880,11 +3866,11 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 6 | 12 | +6 |
+| st | 5 | 12 | +7 |
 | act | - | 1 |  |
-| rec | 80 | 246 | +166 |
+| rec | 81 | 246 | +165 |
 | hit | Launch | Launch |  |
-| blk | -63 | -43 | +20 |
+| blk | -64 | -43 | +21 |
 
 Harness note: st_from_hit
 - code timer: `ef_paretonnre_start:2120 timer0 {'LK': 60, 'HK': 60}`
@@ -3908,11 +3894,11 @@ Input `HK, LP, 2, LK, HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 14 | 10 | -4 |
+| st | 13 | 10 | -3 |
 | act | - | 2 |  |
-| rec | 183 | 262 | +79 |
+| rec | 184 | 262 | +78 |
 | hit | Launch | Launch |  |
-| blk | -166 | -59 | +107 |
+| blk | -167 | -59 | +108 |
 - code timer: `ef_magie_fall:1845 timer0 {'LP': 20, 'HP': 20}`
 - code timer: `ef_magie_fall:1854 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `ef_magie_land:1880 timer0 {'LP': 0, 'HP': 0}`
@@ -6270,11 +6256,11 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 12 | 26 | +14 |
+| st | 11 | 26 | +15 |
 | act | - | 1 |  |
-| rec | 182 | 167 | -15 |
+| rec | 183 | 167 | -16 |
 | hit | HKD | KD |  |
-| blk | -165 | -42 | +123 |
+| blk | -166 | -42 | +124 |
 
 Harness note: st_from_hit
 - code timer: `pls1f_00_t5_init:235 timer0 {'LP': 129, 'HP': 129}`
@@ -7221,20 +7207,6 @@ Input `HP, LK, 4, LP, LP`, status OK.
 | blk | - | - |  |
 
 Harness note: non_attack
-
-## Cammy (24): Stand MK `norm_5mk`
-
-Input `5MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 2 | 2 |  |
-| rec | 18 | 8 | -10 |
-| hit | +1 | +1 |  |
-| blk | -4 | -4 |  |
-
-Harness note: st_from_hit,keep_act,keep_st,whiffed,chain
 
 ## Cammy (24): Jump MK `norm_jmk`
 
