@@ -74,6 +74,7 @@ class StateInfo:
     effect: bool = False  # played by a projectile / effect object, not by the fighter
     tags: Tuple[Tuple[str, int], ...] = ()
     custom_label: bool = False
+    stance: str = ""  # "ground" or "air": only a move that starts in that stance plays it (`_stance_states`); "": both do
 
     @property
     def ref(self) -> Tuple[int, int]:
@@ -123,8 +124,11 @@ class MoveEntry:
     def version(self, key: str) -> Optional[Version]:
         return next((v for v in self.versions if v.key == key), None)
 
-    def states_for(self, vkey: str) -> List[StateInfo]:
-        return [s for s in self.states if not s.versions or vkey in s.versions or vkey == "*"]
+    def states_for(self, vkey: str, air: Optional[bool] = None) -> List[StateInfo]:
+        """The states of version `vkey`. `air` is the stance the move starts in: False drops the states that only the air start
+        plays, True drops those that only the ground start plays, and None keeps the states of both."""
+        drop = "" if air is None else "air" if not air else "ground"
+        return [s for s in self.states if (not s.versions or vkey in s.versions or vkey == "*") and not (drop and s.stance == drop)]
 
     def hits_for(self, vkey: str) -> List[HitInfo]:
         return [h for h in self.hits if not h.versions or vkey in h.versions or vkey == "*"]
@@ -597,7 +601,13 @@ def _load_src(path: Path) -> Optional[_Src]:
     hit = _src_cache.get(key)
     if hit is not None:
         return hit
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    src = _src_from_text(path.read_text(encoding="utf-8", errors="replace"), path)
+    _src_cache[key] = src
+    return src
+
+
+def _src_from_text(raw: str, path: Path = Path("<text>")) -> _Src:
+    """A source file read from its text: what `_load_src` reads, and what a test gives as a routine of its own."""
     stripped = strip_comments(raw)
     funcs = parse_functions(stripped)
     # the tables outside any function (a function's own `static` tables are read when it is walked)
@@ -605,9 +615,7 @@ def _load_src(path: Path) -> Optional[_Src]:
     for fn in funcs.values():
         for ln, _ in fn.lines:
             outside[ln - 1] = ""
-    src = _Src(path, stripped, funcs, parse_tables(stripped, raw), parse_int_tables("\n".join(outside)))
-    _src_cache[key] = src
-    return src
+    return _Src(path, stripped, funcs, parse_tables(stripped, raw), parse_int_tables("\n".join(outside)))
 
 
 @dataclass
@@ -616,6 +624,7 @@ class _Collected:
     effect_events: List[Tuple[Event, str]] = field(default_factory=list)  # (event, effect prefix)
     funcs_seen: List[str] = field(default_factory=list)
     texts: Dict[str, str] = field(default_factory=dict)  # function -> body text (for version usage)
+    unread_chars: Set[Tuple[str, int]] = field(default_factory=set)  # the fighter's `pl_char_set` calls the walk ran and could not read
 
 
 def _dfs_collect(
@@ -632,15 +641,19 @@ def _dfs_collect(
     read_tables: bool = True,
     sp_type: Optional[int] = None,
     level_map: Optional[Dict[Ver, int]] = None,
+    stance: Optional[str] = None,
 ) -> _Collected:
     """With `form_env` (the character's form, as `{field: value}`) the walk follows only what that form runs: branches
     on the field are decided, and a function is visited only when a line that runs names it.
+
+    `stance` ("ground" or "air") is the stance the move starts in: the fighter's tests of it are decided (see `FunctionWalker`),
+    and a function is visited only when a line that runs names it. The effects the move spawns are walked without it.
 
     `sp_type` is the `pl_sp_type` of the move walked and `level_map` the `atck_level` its command check enters it with (see
     `FunctionWalker`); `read_tables` false keeps the walk from reading a hit row out of a table (the level is not known)."""
     walker = FunctionWalker(
         defs.values, combos, extra, form_env, src.int_tables if form_env else None,
-        atck_tables=src.int_tables if read_tables else None, sp_type=sp_type, level_map=level_map,
+        atck_tables=src.int_tables if read_tables else None, sp_type=sp_type, level_map=level_map, stance=stance,
     )
     out = _Collected()
     visited: Set[str] = set()
@@ -661,12 +674,13 @@ def _dfs_collect(
                 out.effect_events.append((ev, effect_prefix))
             else:
                 out.events.append(ev)
-        live = walker.live.get(name, set()) if form_env else None
+        live = walker.live.get(name, set()) if form_env or stance else None
         for child in referenced_functions(fn, src.funcs, src.tables, bindings, live):
             visit(child)
 
     for r in roots:
         visit(r)
+    out.unread_chars = set(walker.unread_chars)
     return out
 
 
@@ -854,7 +868,13 @@ def _derive_move(
     timers: Dict[Tuple[str, int, str], CodeTimer] = {}
     vercode_lines: Dict[Tuple[str, int], str] = {}
 
-    def process(events: List[Tuple[Event, bool, str]]) -> None:
+    def process(
+        events: List[Tuple[Event, bool, str]],
+        states: Dict[Tuple[int, int], StateInfo],
+        hit_infos: Dict[int, HitInfo],
+        timers: Dict[Tuple[str, int, str], CodeTimer],
+        vercode_lines: Dict[Tuple[str, int], str],
+    ) -> None:
         # per (func, version) hit ids assigned inside that function
         fn_atcks: Dict[Tuple[str, str, Ver], List[Tuple[int, int]]] = {}
         for ev, is_eff, pref in events:
@@ -898,10 +918,21 @@ def _derive_move(
             elif ev.kind == "vercode" and not is_eff:
                 vercode_lines[(ev.func, ev.line)] = ev.text
 
-    tagged: List[Tuple[Event, bool, str]] = [(e, False, "") for e in col.events]
-    tagged += [(e, True, p) for e, p in col.effect_events]
-    # keep fighter events first (in walk order), then projectile events (in the order they were spawned)
-    process(tagged)
+    def tagged(c: _Collected) -> List[Tuple[Event, bool, str]]:
+        # keep fighter events first (in walk order), then projectile events (in the order they were spawned)
+        return [(e, False, "") for e in c.events] + [(e, True, p) for e, p in c.effect_events]
+
+    process(tagged(col), states, hit_infos, timers, vercode_lines)
+    by_stance: Dict[str, Dict[Tuple[int, int], StateInfo]] = {}
+    complete: Dict[str, bool] = {}
+    if any(_STANCE_TEST_RE.search(t) for t in col.texts.values()):
+        for stance in ("ground", "air"):
+            by_stance[stance] = {}
+            sc = _dfs_collect(roots, src, defs, combos, stance=stance, **walk_kw)
+            process(tagged(sc), by_stance[stance], {}, {}, {})
+            # the walk read every state the walk of both branches read (`fang_init`, `src/s_pl0e.c:927-929`, sets `no` in a
+            # chained assignment the walk cannot read: on the ground it never knows the state)
+            complete[stance] = not (sc.unread_chars - col.unread_chars)
 
     for hid, hi in hit_infos.items():
         sym, cmt = defs.at_by_value.get(hid, ("", ""))
@@ -912,11 +943,51 @@ def _derive_move(
     # primary hit first
     move.hits.sort(key=lambda h: (h.variable_counter, h.effect))
     move.states = list(states.values())
+    if by_stance:
+        move.states = _stance_states(move.states, by_stance["ground"], by_stance["air"], complete["ground"], complete["air"])
     move.timers = sorted(timers.values(), key=lambda t: (t.line, t.field_name))
     if vercode_lines:
         for (fn, ln), text in sorted(vercode_lines.items(), key=lambda kv: kv[0][1])[:4]:
             move.notes.append(f"Light/Heavy (or Punch/Kick) also change behavior in code, e.g. {src.path.name}:{ln} `{text.strip().rstrip(';').strip()}`")
     return move
+
+
+_STANCE_TEST_RE = re.compile(r"\bpl_stance\s*[!=]=\s*STANCE_AIR\b|\bSTANCE_AIR\s*[!=]=\s*\w+\s*->\s*pl_stance\b")
+
+
+def _stance_states(
+    states: List[StateInfo],
+    ground: Dict[Tuple[int, int], StateInfo],
+    air: Dict[Tuple[int, int], StateInfo],
+    ground_complete: bool = True,
+    air_complete: bool = True,
+) -> List[StateInfo]:
+    """The move's states with the stance each one is played in.
+
+    `states` are those of the walk that follows both branches of every stance test; `ground` and `air` those of the walks that
+    start the move on the ground and in the air. A state only one of those two walks plays gets that stance, when the other walk
+    is complete (it read every state the first walk read); a state of both, or of neither, keeps `""`. A state the first walk lost (it follows both branches, so the second assignment of a variable hides
+    the first: `webball_init`, `src/s_pl0c.c:1499-1520`) is added after the state that comes before it in its own walk."""
+    out = list(states)
+    have = {s.ref: s for s in out}
+    for walk in (ground, air):
+        refs = list(walk)
+        for i, ref in enumerate(refs):
+            if ref in have:
+                continue
+            pos = 0
+            for prev in reversed(refs[:i]):
+                if prev in have:
+                    pos = next(j for j, s in enumerate(out) if s is have[prev]) + 1
+                    break
+            out.insert(pos, walk[ref])
+            have[ref] = walk[ref]
+    for ref, st in have.items():
+        if ref in ground and ref not in air and air_complete:
+            st.stance = "ground"
+        elif ref in air and ref not in ground and ground_complete:
+            st.stance = "air"
+    return out
 
 
 def _order_hits(hits: Sequence[int], defs: _Defs) -> List[int]:
@@ -1048,7 +1119,7 @@ def _entry_signature(m: MoveEntry) -> Tuple:
         m.command,
         tuple(m.alt_commands),
         tuple((v.key, v.combos) for v in m.versions),
-        tuple((s.ref, tuple(s.funcs), tuple(sorted(s.versions)), s.effect, s.tags, tuple(sorted((k, tuple(h)) for k, h in s.hits.items()))) for s in m.states),
+        tuple((s.ref, tuple(s.funcs), tuple(sorted(s.versions)), s.effect, s.tags, tuple(sorted((k, tuple(h)) for k, h in s.hits.items())), s.stance) for s in m.states),
         tuple((h.atck_no, tuple(sorted(h.versions)), h.effect, h.variable_counter) for h in m.hits),
         tuple((t.func, t.line, t.field_name, tuple(sorted(t.values.items()))) for t in m.timers),
         tuple(m.notes),

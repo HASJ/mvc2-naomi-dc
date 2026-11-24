@@ -1758,6 +1758,24 @@ class CommandGrabFreezeTests(unittest.TestCase):
                 self.assertEqual(row.computed["rec"], rec)
 
 
+@need_disc
+class GroundOrAirRowTests(unittest.TestCase):
+    """The row of a move that starts on the ground or in the air is timed with the animation of its command's stance: Spider-Man's
+    Web Ball is `236+P` on the ground, so it plays `atck_level + 7` (`src/s_pl0c.c:1499-1506`), not the air's `atck_level + 9`."""
+
+    @classmethod
+    def setUpClass(cls):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        page = gm.build_page(REPO, 0x0C, DISC, bounce_rules=gm.c_data.parse_bounce_rules(REPO), ref_damage=fd.damage_durations(data0))
+        cls.rows = {r.move_id: r for r in page.rows}
+
+    def test_the_web_ball_uses_the_ground_animation(self):
+        for move_id, want in (("sp_webball:LP", ("14", "31", "-14")), ("sp_webball:HP", ("29", "37", "-20"))):
+            with self.subTest(move_id=move_id):
+                c = self.rows[move_id].computed
+                self.assertEqual((c["st"], c["rec"], c["blk"]), want)
+
+
 class ForcedMultiStateRowTests(unittest.TestCase):
     """`force_non_attack` on a row that took the attack path with several states: its recovery is not the busy time."""
 

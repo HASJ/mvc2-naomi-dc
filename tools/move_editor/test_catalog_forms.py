@@ -162,5 +162,128 @@ class SakuraCatalogTests(unittest.TestCase):
         self.assertEqual((haru.form, haru.form_label), ("dark", "Dark Sakura"))
 
 
+SPIDER = 0x0C
+
+
+def _routine_move(cond: str, body: str = "") -> mc.MoveEntry:
+    """A move whose one routine sets a variable in both branches of `if( cond )` and plays the state it names (or runs `body`)."""
+    body = body or (
+        f"\tif( {cond} ){{\n"
+        "\t\tno = 7 ;\n"
+        "\t} else {\n"
+        "\t\tno = 9 ;\n"
+        "\t}\n"
+        "\tpl_char_set( pl_w, Char_Special, no ) ;\n"
+    )
+    text = "static void sp_thing( PLAYER_WORK *pl_w )\n{\n\tUint8 no ;\n\n" + body + "}\n"
+    src = mc._src_from_text(text)
+    defs = mc._parse_defs(REPO, SPIDER)
+    return mc._derive_move("sp_thing", ["sp_thing"], src, defs, [0], ("236+P", set(), False, False))
+
+
+class GroundOrAirStatesTests(unittest.TestCase):
+    """A move that starts on the ground or in the air has both animations: Spider-Man's Web Ball, `webball_init`
+    (`src/s_pl0c.c:1494-1521`), plays `atck_level + 7` when `pl_w->pl_stance != STANCE_AIR` and `atck_level + 9` otherwise."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.webball = by_key(mc.build_catalog(REPO, SPIDER))["sp_webball"]
+
+    def fighter(self, vkey: str, air) -> list:
+        return [(s.group, s.anim, s.stance) for s in self.webball.states_for(vkey, air=air) if not s.effect]
+
+    def effects(self, vkey: str, air) -> list:
+        return [(s.group, s.anim) for s in self.webball.states_for(vkey, air=air) if s.effect]
+
+    def test_each_stance_has_its_own_animation(self) -> None:
+        self.assertEqual(self.fighter("LP", False), [(21, 7, "ground")])
+        self.assertEqual(self.fighter("LP", True), [(21, 9, "air")])
+        self.assertEqual(self.fighter("HP", False), [(21, 8, "ground")])
+        self.assertEqual(self.fighter("HP", True), [(21, 10, "air")])
+
+    def test_no_stance_gives_both(self) -> None:
+        self.assertEqual(sorted(self.fighter("LP", None)), [(21, 7, "ground"), (21, 9, "air")])
+        self.assertEqual(sorted(self.fighter("HP", None)), [(21, 8, "ground"), (21, 10, "air")])
+
+    def test_each_stance_spawns_its_own_ball(self) -> None:
+        # `webball_shot` (`src/s_pl0c.c:1531-1549`) spawns the ball with `air` 0 on the ground (`init` keeps STANCE_STAND, :1500)
+        # and 1 in the air; the ball's type picks its animations (`src/shl0c_00.c:78-94`, `:187`): 23,2 on the ground, 23,4 in
+        # the air. 23,5 (the air ball landing, `:133-138`) stays in both: the walk does not decide `ew->type`.
+        want = {None: [(23, 5), (0, 0), (23, 2), (23, 4)], False: [(23, 5), (0, 0), (23, 2)], True: [(23, 5), (0, 0), (23, 4)]}
+        for vkey in ("LP", "HP"):
+            for air, states in want.items():
+                with self.subTest(vkey=vkey, air=air):
+                    self.assertEqual(self.effects(vkey, air), states)
+
+    def test_a_stance_branch_gives_two_states(self) -> None:
+        for cond in ("pl_w->pl_stance != STANCE_AIR", "STANCE_AIR != pl_w->pl_stance"):
+            with self.subTest(cond=cond):
+                m = _routine_move(cond)
+                self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states_for("*")), [(21, 7, "ground"), (21, 9, "air")])
+                self.assertEqual([(s.group, s.anim) for s in m.states_for("*", air=False)], [(21, 7)])
+                self.assertEqual([(s.group, s.anim) for s in m.states_for("*", air=True)], [(21, 9)])
+        m = _routine_move("pl_w->pl_stance == STANCE_AIR")
+        self.assertEqual([(s.group, s.anim) for s in m.states_for("*", air=False)], [(21, 9)])
+        self.assertEqual([(s.group, s.anim) for s in m.states_for("*", air=True)], [(21, 7)])
+
+    def test_an_else_statement_on_the_closing_line_ends_the_branch(self) -> None:
+        # `kaze_init` (`src/s_pl15.c:1071-1078`): `} else stmt ;` is the whole else branch, and the state after it plays in both stances
+        body = (
+            "\tif( pl_w->pl_stance != STANCE_AIR ){\n"
+            "\t\tpl_w->pos.y = pl_w->ground_y ;\n"
+            "\t} else pl_w->spd.y = 0.0f ;\n"
+            "\tpl_char_set( pl_w, Char_Special, 6 ) ;\n"
+        )
+        m = _routine_move("", body)
+        self.assertEqual([(s.group, s.anim, s.stance) for s in m.states], [(21, 6, "")])
+
+    def test_a_state_the_other_walk_cannot_read_keeps_no_stance(self) -> None:
+        # `fang_init` (`src/s_pl0e.c:927-937`): the ground branch sets `no` in a chained assignment the walk cannot read, so the walk
+        # that starts on the ground never knows its state, and the air state is not taken for the air start's alone
+        body = (
+            "\tif( pl_w->pl_stance != STANCE_AIR ){\n"
+            "\t\tno = pl_w->pl_stance = STANCE_STAND ;\n"
+            "\t} else {\n"
+            "\t\tno = 2 ;\n"
+            "\t}\n"
+            "\tpl_char_set( pl_w, Char_Special, no ) ;\n"
+        )
+        m = _routine_move("", body)
+        self.assertEqual([(s.group, s.anim, s.stance) for s in m.states], [(21, 2, "")])
+
+    def test_a_stance_assigned_in_a_decided_branch_is_kept(self) -> None:
+        # `judgement_init` (`src/s_pl35.c:1397-1400`) sets STANCE_STAND in the ground branch: a later test is still decided.
+        # An assignment under another condition leaves the stance unknown, and the later test is walked both ways.
+        tail = (
+            "\tif( pl_w->pl_stance == STANCE_AIR ){\n"
+            "\t\tpl_char_set( pl_w, Char_Special, 9 ) ;\n"
+            "\t} else {\n"
+            "\t\tpl_char_set( pl_w, Char_Special, 7 ) ;\n"
+            "\t}\n"
+        )
+        direct = "\tif( pl_w->pl_stance != STANCE_AIR ){\n\t\tpl_w->pl_stance = STANCE_STAND ;\n\t}\n"
+        nested = "\tif( pl_w->pl_stance != STANCE_AIR ){\n\t\tif( pl_w->timer0 ){\n\t\t\tpl_w->pl_stance = STANCE_STAND ;\n\t\t}\n\t}\n"
+        m = _routine_move("", direct + tail)
+        self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states), [(21, 7, "ground"), (21, 9, "air")])
+        m = _routine_move("", nested + tail)
+        self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states), [(21, 7, "ground"), (21, 9, "")])
+
+    def test_a_stance_ternary_picks_its_branch(self) -> None:
+        # `judgement_move` (`src/s_pl35.c:1444`): the walk of both branches cannot read the state, each stance's walk reads its own
+        body = "\tpl_char_set( pl_w, Char_Special, pl_w->pl_stance == STANCE_AIR ? 16 : 14 ) ;\n"
+        m = _routine_move("", body)
+        self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states), [(21, 14, "ground"), (21, 16, "air")])
+        # any other condition: no state, as before
+        m = _routine_move("", "\tpl_char_set( pl_w, Char_Special, pl_w->timer0 ? 16 : 14 ) ;\n")
+        self.assertEqual(m.states, [])
+
+    def test_another_condition_keeps_todays_result(self) -> None:
+        # the walk does not decide `if( pl_w->timer0 )`: the later assignment wins, as before
+        m = _routine_move("pl_w->timer0")
+        self.assertEqual([(s.group, s.anim, s.stance) for s in m.states], [(21, 9, "")])
+        for air in (None, False, True):
+            self.assertEqual([(s.group, s.anim) for s in m.states_for("*", air=air)], [(21, 9)])
+
+
 if __name__ == "__main__":
     unittest.main()

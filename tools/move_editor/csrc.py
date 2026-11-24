@@ -480,6 +480,26 @@ def _uses_version(expr: str) -> bool:
     return any(v in expr for v in _VER_NAMES)
 
 
+_STANCE_TEST_RE = re.compile(
+    r"^(?:pl_w\s*->\s*pl_stance\s*(==|!=)\s*STANCE_AIR|STANCE_AIR\s*(==|!=)\s*pl_w\s*->\s*pl_stance)$"
+)
+
+
+_STANCE_OF = {"STANCE_STAND": "ground", "STANCE_CROUCH": "ground", "STANCE_AIR": "air"}  # include/pl_def.h:7-9
+
+
+def _stance_test(cond: str) -> Optional[bool]:
+    """For a condition that is `pl_w->pl_stance == STANCE_AIR` or `!= STANCE_AIR` (either operand order, in any number of
+    parentheses), whether it holds in the air: True for `==`, False for `!=`. None for any other condition."""
+    c = cond.strip()
+    while c.startswith("(") and balanced_paren(c, 0) == len(c) - 1:
+        c = c[1:-1].strip()
+    m = _STANCE_TEST_RE.match(c)
+    if not m:
+        return None
+    return (m.group(1) or m.group(2)) == "=="
+
+
 _HEADER_RE = re.compile(r"^(else\s+if|if)\s*\(")
 
 
@@ -553,6 +573,7 @@ class FunctionWalker:
         sp_type: Optional[int] = None,
         level_map: Optional[Dict[Ver, int]] = None,
         track_level: bool = False,
+        stance: Optional[str] = None,
     ) -> None:
         """`ternary_targets` makes a `pl_char_set` whose state number is `cond ? a : b` with an unknown condition
         report both targets (the editor's grouping uses it; the move catalog's claims leave it off).
@@ -570,6 +591,15 @@ class FunctionWalker:
         and a light one into 2); a combo it does not name enters with its own level. `track_level` makes the walk report the
         command check's own `atck_level = ...` assignments (events `level`), which is how `level_map` is read.
 
+        `stance` ("ground" or "air") is the stance the move starts in. It decides an `if` whose whole condition is
+        `pl_w->pl_stance == STANCE_AIR` or `!= STANCE_AIR` (either operand order), and the `cond ? a : b` state of a
+        `pl_char_set` whose condition is one (`s_pl35.c:1444`). A line that runs and assigns `pl_w->pl_stance` changes it:
+        directly in a branch of a decided test, `STANCE_STAND`, `STANCE_CROUCH` or `STANCE_AIR` gives the stance it names
+        (`judgement_init`, `s_pl35.c:1398-1399`); anywhere else the stance is not known from there, and such an `if` is walked
+        as any other.
+
+        `unread_chars` collects the `pl_char_set` calls that run for a version and whose state cannot be read.
+
         `live` collects, per function, the lines that run for at least one version in the walked form."""
         self.defs = defs
         self.versions = list(versions)
@@ -585,6 +615,9 @@ class FunctionWalker:
         self.sp_type = sp_type
         self.level_map = dict(level_map or {})
         self.track_level = track_level
+        self.stance = stance if stance in ("ground", "air") else None
+        self._stance_direct = False  # the statement being handled sits directly in a branch of a stance test the walk decides
+        self.unread_chars: Set[Tuple[str, int]] = set()  # (function, line) of each `pl_char_set` that runs and whose state the walk cannot read
         self._inline_guard: Optional[Tuple[str, bool]] = None  # the `if( c )` of the one-line statement being handled
         self.env: Dict[Ver, Dict[str, int]] = {}
         for v in self.versions:
@@ -659,7 +692,12 @@ class FunctionWalker:
                 events.append(Event("call", fn.name, lineno, v, name=m.group(1), text=text))
 
     def _cond_set(self, cond: str) -> Optional[Set[Ver]]:
-        """Versions for which `cond` is true, or None if it does not depend on the button (or is unknown)."""
+        """Versions for which `cond` is true, or None if it does not depend on the button (or is unknown).
+
+        A stance test the walk decides (`stance`) is true for every version or for none."""
+        on_air = _stance_test(cond) if self.stance is not None else None
+        if on_air is not None:
+            return set(self.versions) if on_air == (self.stance == "air") else set()
         if not (_uses_version(cond) or self._uses_form(cond)):
             return None
         out: Set[Ver] = set()
@@ -679,6 +717,9 @@ class FunctionWalker:
         scopes: List[Tuple[int, Optional[Set[Ver]], Optional[Set[Ver]], bool]] = []  # depth, restrict, cond, has_return
         pending_else: Optional[Set[Ver]] = None
         depth = 0
+        stance_depths: Set[int] = set()  # the depths of the open blocks of an `if` the walk's `stance` decides
+        stance_closed = False  # the block that closed last is one of those
+        pending_stance = False  # the `if` that `pending_else` belongs to is a stance test the walk decides
 
         def current_allowed() -> Set[Ver]:
             allowed = set(allowed_base)
@@ -699,11 +740,15 @@ class FunctionWalker:
                 for _ in range(closes if closes else 1):
                     depth -= 1
                     popped = None
+                    stance_closed = False
                     while scopes and scopes[-1][0] > depth:
                         popped = scopes.pop()
+                        stance_closed = popped[0] in stance_depths
+                        stance_depths.discard(popped[0])
                     if popped is not None and popped[2] is not None:
                         # block of a version-dependent `if`: remember for an `else` and for an early `return`
                         pending_else = popped[2]
+                        pending_stance = stance_closed
                         if popped[3] and depth == 1 and not re.match(r"^\}\s*else", line):
                             allowed_base &= set(self.versions) - popped[2]
                             pending_else = None
@@ -712,6 +757,14 @@ class FunctionWalker:
                 rest = line.lstrip("}").strip()
                 if rest.startswith("else") and pending_else is not None:
                     restrict_else = set(self.versions) - pending_else
+                    body = rest[4:].strip()
+                    if pending_stance and body and not body.startswith("{") and not re.match(r"if\s*\(", body):
+                        # `} else stmt ;` after a decided stance test: the statement is the whole else branch
+                        self._stance_direct = True
+                        self._handle_statement_text(body, lineno, fn, restrict_else & current_allowed(), events)
+                        self._stance_direct = False
+                        pending_else = None
+                        continue
                     m_ei = re.match(r"else\s+if\s*\(", rest)
                     if m_ei:
                         cond_end = balanced_paren(rest, rest.index("("))
@@ -722,6 +775,8 @@ class FunctionWalker:
                         restrict_else = restrict_else & cset if cset is not None else restrict_else
                     scopes.append((depth + 1, restrict_else, None, False))
                     depth += 1
+                    if pending_stance and not m_ei:
+                        stance_depths.add(depth)
                     pending_else = None
                     continue
                 if rest.startswith("else"):
@@ -743,8 +798,12 @@ class FunctionWalker:
                 if body.startswith("{") or not body:
                     scopes.append((depth + 1, restrict_else, None, False))
                     depth += 1
+                    if pending_stance:
+                        stance_depths.add(depth)
                     continue
+                self._stance_direct = pending_stance
                 self._handle_statement_text(body, lineno, fn, restrict_else & current_allowed(), events)
+                self._stance_direct = False
                 continue
 
             m_if = _IF_RE.match(line)
@@ -761,6 +820,8 @@ class FunctionWalker:
                     if rest == "" or rest == "{":
                         scopes.append((depth + 1, cset, cset, False))
                         depth += 1
+                        if self.stance is not None and _stance_test(cond) is not None:
+                            stance_depths.add(depth)
                         pending_else = None
                         continue
                     # same-line statement(s): `if( c ) A ; [else B ;]`
@@ -770,6 +831,8 @@ class FunctionWalker:
                         then_txt = rest[: em.start() + 1]
                         else_txt = rest[em.end() :].strip()
                     allowed = current_allowed()
+                    decided = self.stance is not None and _stance_test(cond) is not None
+                    self._stance_direct = decided
                     if cset is None:
                         self._inline_guard = (cond, True)
                         self._handle_statement_text(then_txt, lineno, fn, allowed, events)
@@ -786,7 +849,9 @@ class FunctionWalker:
                         self._inline_guard = None
                         if not else_txt and _RETURN_RE.search(then_txt) and len(scopes) == 0:
                             allowed_base &= set(self.versions) - cset
+                    self._stance_direct = False
                     pending_else = cset if not else_txt else None
+                    pending_stance = decided and not else_txt
                     continue
 
             if line == "{":
@@ -806,6 +871,7 @@ class FunctionWalker:
                     continue
 
             allowed = current_allowed()
+            self._stance_direct = bool(scopes) and scopes[-1][0] in stance_depths
             if _RETURN_RE.search(line) and scopes:
                 top = scopes[-1]
                 scopes[-1] = (top[0], top[1], top[2], True)
@@ -844,14 +910,21 @@ class FunctionWalker:
                             nos = [c_eval(parts[1], env)]
                         except Unknown:
                             # `cond ? a : b` whose condition is not known here (pl_stance, a work field): the
-                            # call can go to either state, so claim both (derivation rule "ternary targets")
-                            tern = ternary_branches(parts[1]) if self.ternary_targets else None
-                            if tern is None:
+                            # call can go to either state, so claim both (derivation rule "ternary targets").
+                            # A stance test the walk decides picks its branch (`s_pl35.c:1444`).
+                            tern = ternary_branches(parts[1]) if self.ternary_targets or self.stance is not None else None
+                            on_air = _stance_test(tern[0]) if tern is not None and self.stance is not None else None
+                            if tern is None or (on_air is None and not self.ternary_targets):
+                                self.unread_chars.add((fn.name, lineno))
                                 continue
                             try:
                                 grp = c_eval(parts[0], env)
-                                nos = [c_eval(tern[1], env), c_eval(tern[2], env)]
+                                if on_air is not None:
+                                    nos = [c_eval(tern[1] if on_air == (self.stance == "air") else tern[2], env)]
+                                else:
+                                    nos = [c_eval(tern[1], env), c_eval(tern[2], env)]
                             except Unknown:
+                                self.unread_chars.add((fn.name, lineno))
                                 continue
                         for no in nos:
                             events.append(
@@ -903,6 +976,10 @@ class FunctionWalker:
             lhs = m.group(2) if not m.group(3) else f"{m.group(2)}_{m.group(3)}"
             lhs = lhs.replace(".", "_")
             rhs = m.group(4).rstrip(";").strip()
+            if lhs == "pl_stance" and obj == "pl_w":
+                # the move changes its stance. Directly in a branch the walk's stance decides, the assignment runs whenever the
+                # branch does, so the stance is the one it assigns; anywhere else a later test of it is not decided by the start.
+                self.stance = _STANCE_OF.get(rhs) if self._stance_direct else None
             if lhs == "atck_no" and obj not in ("em", "em_w", "target_w", "tw"):
                 from_table = any(t in self._atck_tbl for t in re.findall(r"\b(\w+)\s*\[", rhs))
                 guards = self._guards(fn, lineno) if from_table else []

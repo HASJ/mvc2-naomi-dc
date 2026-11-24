@@ -1092,8 +1092,9 @@ def build_moves(
             name = tag + (m.name if vkey == "*" else f"{m.name} ({shown_key})")
             row = Row("HYPER" if hyper else "SPEC", clean(name), ov.get("display") or display)
             row.form = m.form
-            sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey)]
-            routines = {(s.group, s.anim): tuple(s.funcs) for s in m.states_for(vkey) if s.funcs}
+            # the row's command gives the stance the move starts in: a move that can start in either plays that stance's states
+            sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey, air=air)]
+            routines = {(s.group, s.anim): tuple(s.funcs) for s in m.states_for(vkey, air=air) if s.funcs}
             fill_timing(row, data, sts, move_hit_row(m, vkey, data, sts), air, ref_damage, bounce_rules, extra_props, routines=routines, busy_timer=ov.get("busy_timer"), freeze=freeze if m.super_freeze else 0, loops=ov.get("loops"), spawn=mo.get("spawn"))
             row.measure_input = ov.get("input") or meas_in
             row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
