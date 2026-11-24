@@ -36,6 +36,5 @@ MOVE	SPEC	Teleport Dance	214+K	-	-	64	-	-	M	Invuln:1-24F
 MOVE	SPEC	Six-hand Grapple	623+P	-	-	100	-	-	M	Throw
 MOVE	HYPER	Metamorphose	214+PP	9	2	10	Launch	+6	M	Dur:420F
 MOVE	HYPER	Power Dance / Speed Dance	236/214+KK	-	-	81	-	-	M	Dur:600F
-MOVE	HYPER	Hyper Metamorphose (not used)	236+PP	20	116	-	-	-	C	Dur:420F
+MOVE	HYPER	Hyper Metamorphose (not used)	236+PP	20	116	40	-137	-138	C	Dur:420F
 MOVE	HYPER	Stampede Sword	236+PP	39	1	126	-18	-24	M	Projectile
-NOTE	Hyper Metamorphose (not used): recovery continues in a later state, so it is not listed

@@ -34,6 +34,16 @@
   "source": "src/s_pl0c.c:1499-1520",
   "kind": "residual"
  },
+ "0f:sp_array:*": {
+  "cause": "The run gives the beam its numbers (rec 21 equals m, st and act within one tick); the block advantage is the advantage half, which reads the model's one hit tick while the harness reports the block advantage of the whole beam pass.",
+  "source": "src/s_pl0f.c:1588-1670",
+  "kind": "residual"
+ },
+ "13:sp_mille:*": {
+  "cause": "The fighter has no active row: the startup is the first tick the shot has a box (spawn at counted tick 27, eff_start 1), and the measured 61 is the first hit that connects. The totals agree (234). Closes with the effect run (4.3c), which gives the shot's first connecting hit.",
+  "source": "src/s_pl13.c:2093-2150 (the shot at :2139)",
+  "kind": "residual"
+ },
  "13:sp_paretonnre:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: 22:16 is reached through `routine_2 = 4`, which the walk does not follow (entry 4.3, unit R4). The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper re-arms its hits, and the measured block belongs to a hit 178 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
   "source": "src/s_pl13.c:2193,2234; src/shl13_00.c:214,261,302,533,558,561; src/pl_dmg.c:183-185",
@@ -57,6 +67,11 @@
  "14:sp_tenchi:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's stages are not timed (entry 4.3, unit R4).",
   "source": "src/s_pl14.c:1641,1667",
+  "kind": "residual"
+ },
+ "16:sp_stinger:*": {
+  "cause": "The shot hits with HIT_OWNER, so Marrow takes the hit stop; in hit stop pl_frame_jump steps her animation on rows whose cg_prm is negative (rows 15-17 of 22:2 carry 0x80), and the harness does not count hit-stop frames, so the measured total is shorter than the run's by the steps made in hit stop. Closes with the effect run (4.3c), which gives the hit tick.",
+  "source": "src/pl_main.c:259-266, src/pl_sub.c:1591-1603, include/pl_work.h:551, src/pl_dmg.c:185, ports/port/training/training_measure.c:205-209",
   "kind": "residual"
  },
  "17:sp_viper:HP": {
@@ -149,19 +164,24 @@
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl30.c:607-618",
   "kind": "situational"
  },
- "33:sp_unibeam:HP": {
-  "cause": "The same code timer as the LP row: the routine holds the fighter for `cg_type` ticks before the second animation. Closes with entry 4.3a (the routine run).",
-  "source": "src/s_pl33.c:1320,1352-1355",
+ "31:sp_stampede:*": {
+  "cause": "The fighter has no active row: the startup is the first tick the shots have a box (spawn at counted tick 24, eff_start 1), and the measured 39 is the first hit that connects. The totals agree (165). Closes with the effect run (4.3c).",
+  "source": "src/s_pl31.c:2302,2308 (six shots at :2302)",
   "kind": "residual"
  },
- "33:sp_unibeam:LP": {
-  "cause": "The ground row no longer sums the air start's animation, which hid a code timer: the routine holds the fighter for `cg_type` ticks before it plays the second animation, and the model does not count that hold. Closes with entry 4.3a (the routine run). The beam's work carries no HIT_OWNER, so its hit stop does not freeze Iron Man (entry 4.4); while the recovery is 23 short, the advantage is off by that rule's 10 ticks the other way.",
+ "33:sp_repulsor:LP": {
+  "cause": "A burst of four shots, one every 8 ticks (12 for the strong button): the measured block advantage is the last shot's, the model has one hit tick, and the run's shorter total (rec 8, equal to m) moves the model's figure two ticks further.",
+  "source": "src/s_pl33.c:1496-1527",
+  "kind": "situational"
+ },
+ "33:sp_unibeam:HP": {
+  "cause": "The same as the LP row: the recovery agrees through the routine run (58), and the advantage is 5 above the measured one, for a reason not known.",
   "source": "src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185",
   "kind": "residual"
  },
- "35:sp_judgement:*": {
-  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start plays 22:13 then 22:14 with the ground effects, and their length is not timed (entry 4.3, unit R4).",
-  "source": "src/s_pl35.c:1397,1444",
+ "33:sp_unibeam:LP": {
+  "cause": "The routine run gives the hold of `cg_type` ticks before the second animation, and the recovery agrees (41). The advantage is computed on the timing from before the run, with the beam's hit stop not freezing Iron Man (the beam's work carries no HIT_OWNER). It is 8 above the measured one, for a reason not known.",
+  "source": "src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185",
   "kind": "residual"
  },
  "36:sp_soul:*": {

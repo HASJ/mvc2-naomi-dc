@@ -1,29 +1,29 @@
 # Mismatch triage
 
-421 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
+407 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
 
 | Bucket | Rows | Explained | Open |
 |--------|-----:|----------:|-----:|
 | chain | 8 | 0 | 8 |
-| busy | 24 | 0 | 24 |
-| adv-proj | 21 | 2 | 19 |
+| busy | 21 | 0 | 21 |
+| adv-proj | 34 | 7 | 27 |
 | adv-normal | 25 | 4 | 21 |
-| adv-special | 9 | 0 | 9 |
-| proj-spawn | 15 | 4 | 11 |
-| proj-hyper | 49 | 11 | 38 |
-| proj-special | 38 | 9 | 29 |
-| open-hyper | 26 | 1 | 25 |
-| open-special | 83 | 0 | 83 |
-| startup | 18 | 0 | 18 |
-| recovery | 67 | 4 | 63 |
-| mixed | 38 | 0 | 38 |
-| total | 421 | 35 | 386 |
+| adv-special | 17 | 1 | 16 |
+| proj-spawn | 17 | 6 | 11 |
+| proj-hyper | 39 | 10 | 29 |
+| proj-special | 30 | 5 | 25 |
+| open-hyper | 25 | 1 | 24 |
+| open-special | 81 | 0 | 81 |
+| startup | 11 | 1 | 10 |
+| recovery | 63 | 4 | 59 |
+| mixed | 36 | 0 | 36 |
+| total | 407 | 39 | 368 |
 
 | Tag | Rows |
 |-----|-----:|
-| st-1 | 16 |
+| st-1 | 15 |
 | air | 39 |
-| timers | 282 |
+| timers | 269 |
 
 ## chain (8)
 
@@ -38,7 +38,7 @@
 | `29:norm_5mk` | Juggernaut: Stand MK | hit +8, blk +8 |  |  |
 | `37:norm_5mk` | Jin: Stand MK | blk -11 |  |  |
 
-## busy (24)
+## busy (21)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -46,7 +46,6 @@
 | `05:sp_warp:HP` | Strider Hiryu: Warp (Teleport) (HP) | rec -28 | timers |  |
 | `05:sp_warp:LK` | Strider Hiryu: Warp (Teleport) (LK) | rec +6 | timers |  |
 | `05:sp_warp:HK` | Strider Hiryu: Warp (Teleport) (HK) | rec +6 | timers |  |
-| `05:sp_kabe>wall_dash` | Strider Hiryu: Wall Dash | rec +25 |  |  |
 | `05:sp_kabe>wall_release` | Strider Hiryu: Wall Release | rec -37 |  |  |
 | `06:sp_neckbreaker:*` | Cyclops: Running Neckbreaker | rec +27 | timers |  |
 | `08:sp_ninjitsu:L` | Psylocke: Ninjutsu (L) | rec +6 | timers |  |
@@ -59,20 +58,20 @@
 | `23:sp_densetsu:*` | Dan: Chouhatsu Densetsu | rec +98 | timers |  |
 | `27:sp_zenpou:LP` | Ken: Zenpou Tenshin (LP) | rec -10 |  |  |
 | `27:sp_zenpou:HP` | Ken: Zenpou Tenshin (HP) | rec -7 |  |  |
-| `2c:sp_field:LK` | Magneto: Magnetic Forcefield (LK) | rec -15 | timers |  |
-| `2c:sp_field:HK` | Magneto: Magnetic Forcefield (HK) | rec -19 | timers |  |
 | `2f:cmd_214_pp` | Silver Samurai: Toki-Rai (hyper) | rec +61 |  |  |
 | `2f:sp_elem_k:*` | Silver Samurai: Toki-Hyo / Toki-En (LK / HK) | rec -1 | timers |  |
 | `31:sp_tele:*` | Spiral: Teleport Dance | rec +3 | timers |  |
 | `32:sp_armor:*` | Colossus: Super Armor | rec +50 | timers |  |
 | `34:sp_fly:*` | Sentinel: Flight | rec +3 | timers |  |
 
-## adv-proj (21)
+## adv-proj (34)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
+| `02:sp_hurricane:*` | Guile: Sonic Hurricane | blk +6 | timers |  |
 | `03:sp_soul:LP` | Morrigan: Soul Fist (LP) | hit +1, blk +1 |  |  |
 | `03:sp_soul:HP` | Morrigan: Soul Fist (HP) | hit +1, blk +1 |  |  |
+| `05:sp_legion:*` | Strider Hiryu: Legion | blk -27 | timers | The owner is not frozen by the shot's hit stop (no HIT_OWNER), now applied to the first hit. The hyper makes more hits (eight works per loop), and the measured block belongs to a hit 82 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl05_02.c:36-45,113,209; src/pl_dmg.c:183-185`) |
 | `08:sp_blast:LP` | Psylocke: Psy-Blast (LP) | hit +42, blk +42 | timers |  |
 | `0c:sp_webball:LP` | Spider-Man: Web Ball (LP) | hit +12 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the hit column is the hold of the web's catch, which is not modelled (unit R2). (residual, `src/s_pl0c.c:1499-1520`) |
 | `0c:sp_webball:HP` | Spider-Man: Web Ball (HP) | hit +56 | timers | The hit column is the hold of the web's catch, which is not modelled, as in the LP row. (residual, `src/shl0c_00.c:92,191,224`) |
@@ -81,15 +80,26 @@
 | `0d:sp_wave:*` | Hulk: Gamma Wave | blk +10 | timers |  |
 | `10:sp_beacon:LP` | Tron Bonne: Beacon Bomb (LP) | hit +158 | timers |  |
 | `10:sp_beacon:HP` | Tron Bonne: Beacon Bomb (HP) | hit +158 | timers |  |
+| `13:sp_sublimation:*` | Ruby Heart: Sublimation | blk +23 | timers |  |
 | `1c:sp_buster:*` | Mega Man: Mega Buster (charged) | hit +7, blk +7 | timers |  |
 | `1f:sp_missile:HP` | B.B. Hood: Smile & Missile (HP) | blk +25 | timers |  |
 | `1f:sp_happy:HK` | B.B. Hood: Smile & Missile (HK) | blk +19 | timers |  |
+| `1f:sp_hunting:*` | B.B. Hood: Cool Hunting | blk +116 | timers |  |
+| `23:sp_shinkuu:*` | Dan: Shinkuu Gadouken | blk +49 | timers |  |
 | `26:sp_shot:HP` | M. Bison: Psycho Shot (HP) | hit +12, blk +12 |  |  |
 | `26:sp_field:*` | M. Bison: Psycho Field | hit +17, blk +17 | timers |  |
 | `2a:sp_typhoon:LK` | Storm: Typhoon (LK) | hit +9, blk +9 | timers |  |
 | `2a:sp_typhoon:HK` | Storm: Typhoon (HK) | hit +9, blk +9 | timers |  |
+| `2e:sp_cannon:LP` | War Machine: Shoulder Cannon (LP) | hit -3 | timers |  |
+| `2e:sp_cannon:HP` | War Machine: Shoulder Cannon (HP) | hit -8 | timers | The owner is not frozen by the missile's hit stop, now applied to the first missile. HP fires 5 missiles and LP 3, one every four ticks; the model's recovery is 26 short of the measured one because the count is not read, and the measured hit advantage belongs to a missile after the first. Which missile is not traced. (residual, `src/s_pl2e.c:1412-1413,1440-1443; src/shl2e_05.c:310; src/pl_dmg.c:183-185`) |
+| `2e:sp_ccannon:LK` | War Machine: Shoulder Cannon, crouching (LK) | hit -1, blk -2 | timers |  |
+| `2e:sp_ccannon:HK` | War Machine: Shoulder Cannon, crouching (HK) | hit -7, blk -7 | timers | The owner is not frozen by the missile's hit stop, now applied. HK fires 5 missiles and LK 3, one each time timer0 runs out; the measured advantage belongs to a hit 19 ticks (HK) and 11 ticks (LK) after the measured hit tick. Which missile is not traced. (residual, `src/shl2e_05.c:310; src/s_pl2e.c:1580-1581,1603-1609`) |
 | `2f:sp_shuriken:*` | Silver Samurai: Shuriken | hit +20, blk +21 | timers |  |
+| `33:sp_unibeam:LP` | Iron Man: Unibeam (LP) | hit -8, blk -8 | timers | The routine run gives the hold of `cg_type` ticks before the second animation, and the recovery agrees (41). The advantage is computed on the timing from before the run, with the beam's hit stop not freezing Iron Man (the beam's work carries no HIT_OWNER). It is 8 above the measured one, for a reason not known. (residual, `src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185`) |
+| `33:sp_unibeam:HP` | Iron Man: Unibeam (HP) | hit -5, blk -5 | timers | The same as the LP row: the recovery agrees through the routine run (58), and the advantage is 5 above the measured one, for a reason not known. (residual, `src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185`) |
+| `34:sp_force:*` | Sentinel: Sentinel Force | hit +63, blk +63 | timers |  |
 | `35:sp_thunder:LP` | Blackheart: Dark Thunder (LP) | blk +13 | timers |  |
+| `35:sp_heart:*` | Blackheart: Heart of Darkness | blk +95 | timers |  |
 | `36:sp_sphere:LK` | Thanos: Death Sphere (LK) | hit +66 | timers |  |
 | `36:sp_sphere:HK` | Thanos: Death Sphere (HK) | hit +66 | timers |  |
 
@@ -123,27 +133,36 @@
 | `35:norm_2hp` | Blackheart: Crouch HP | blk +28 |  |  |
 | `38:norm_5hp` | Captain Commando: Stand HP | blk -4 |  |  |
 
-## adv-special (9)
+## adv-special (17)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
+| `0b:sp_charge:LK` | Captain America: Charging Star (LK) | blk +4 |  |  |
+| `0b:sp_charge:HK` | Captain America: Charging Star (HK) | blk +4 |  |  |
 | `0f:sp_photon:*` | Doctor Doom: Photon Shot | blk +7 |  |  |
 | `1b:sp_senen:HK` | Chun-Li: Sen'en Shuu (HK) | blk -5 | timers |  |
 | `20:sp_sand:LK` | Felicia: Sand Splash (LK) | blk +16 |  |  |
 | `20:sp_sand:HK` | Felicia: Sand Splash (HK) | blk +16 |  |  |
 | `20:sp_ssand:*` | Felicia: Super Sand Splash | blk +74 | timers |  |
+| `23:sp_sign:LK` | Dan: Premium Sign (LK) | hit +73, blk +73 | timers |  |
+| `23:sp_sign:HK` | Dan: Premium Sign (HK) | hit +73, blk +73 | timers |  |
 | `29:sp_quake:LP` | Juggernaut: Earthquake Punch (LP) | hit +35, blk +9 | timers |  |
 | `29:sp_quake:HP` | Juggernaut: Earthquake Punch (HP) | hit +17, blk +7 | timers |  |
 | `29:sp_punch:LP` | Juggernaut: Juggernaut Punch (LP) | blk +8 |  |  |
 | `29:sp_punch:HP` | Juggernaut: Juggernaut Punch (HP) | blk +5 |  |  |
+| `2e:sp_repulsor:LP` | War Machine: Repulsor Blast (LP) | blk -37 | timers |  |
+| `2e:sp_repulsor:HP` | War Machine: Repulsor Blast (HP) | blk -40 | timers |  |
+| `33:sp_repulsor:LP` | Iron Man: Repulsor Blast (LP) | blk -35 | timers | A burst of four shots, one every 8 ticks (12 for the strong button): the measured block advantage is the last shot's, the model has one hit tick, and the run's shorter total (rec 8, equal to m) moves the model's figure two ticks further. (situational, `src/s_pl33.c:1496-1527`) |
+| `33:sp_repulsor:HP` | Iron Man: Repulsor Blast (HP) | blk -40 | timers |  |
 
-## proj-spawn (15)
+## proj-spawn (17)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
 | `02:sp_sonic:LP` | Guile: Sonic Boom (LP) | st +6, rec -6 |  |  |
 | `02:sp_sonic:HP` | Guile: Sonic Boom (HP) | st +6, rec -6, hit +27, blk +28 |  |  |
 | `05:sp_formation_c:*` | Strider Hiryu: Formation C | st +33, rec -33 | timers |  |
+| `13:sp_mille:*` | Ruby Heart: Mille Fantomes | st +34, rec -34, blk +141 | timers | The fighter has no active row: the startup is the first tick the shot has a box (spawn at counted tick 27, eff_start 1), and the measured 61 is the first hit that connects. The totals agree (234). Closes with the effect run (4.3c), which gives the shot's first connecting hit. (residual, `src/s_pl13.c:2093-2150 (the shot at :2139)`) |
 | `14:sp_shienbu:*` | SonSon: Shienbu | st +8, rec -8, hit +15, blk +15 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the startup of the ground start is not derived yet (unit R3, cause A). (residual, `src/s_pl14.c:1340`) |
 | `16:sp_bone:LP` | Marrow: Bone-merang (LP) | st +15, rec -15 | timers |  |
 | `16:sp_bone:HP` | Marrow: Bone-merang (HP) | st +15, rec -15 | timers |  |
@@ -156,39 +175,34 @@
 | `28:sp_trick:LP` | Gambit: Trick Card (LP) | st +1, rec -1 | timers |  |
 | `28:sp_trick:HP` | Gambit: Trick Card (HP) | st +1, rec -1 | timers |  |
 | `31:sp_sword:*` | Spiral: Dancing Sword: the swords come out | st +15, rec -15 | timers |  |
+| `31:sp_stampede:*` | Spiral: Stampede Sword | st +15, rec -15, hit +100, blk +101 | timers | The fighter has no active row: the startup is the first tick the shots have a box (spawn at counted tick 24, eff_start 1), and the measured 39 is the first hit that connects. The totals agree (165). Closes with the effect run (4.3c). (residual, `src/s_pl31.c:2302,2308 (six shots at :2302)`) |
 
-## proj-hyper (49)
+## proj-hyper (39)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
 | `00:sp_shinkuu:*` | Ryu: Shinkuu Hadouken | rec +54, blk +24 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the hold and tail states of the beam are not timed (entry 4.3, unit R4). (residual, `src/s_pl00.c:1502-1512,1583`) |
-| `02:sp_hurricane:*` | Guile: Sonic Hurricane | st +7, rec +108, blk +6 | timers |  |
 | `03:sp_shower:*` | Morrigan: Finishing Shower | rec -15, blk +78 | timers |  |
-| `05:sp_ouroboros:*` | Strider Hiryu: Ouroboros | st +11, rec -12 | timers |  |
-| `05:sp_legion:*` | Strider Hiryu: Legion | st +15, rec +109, blk -27 | timers | The owner is not frozen by the shot's hit stop (no HIT_OWNER), now applied to the first hit. The hyper makes more hits (eight works per loop), and the measured block belongs to a hit 82 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl05_02.c:36-45,113,209; src/pl_dmg.c:183-185`) |
 | `07:sp_fatal:*` | Wolverine: Fatal Claw | st +16, rec +71, blk -25 | timers | The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper makes two works that re-arm their hit, and the measured block belongs to a hit 46 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl07_02.c:17-18,72,93,168; src/pl_dmg.c:183-185`) |
 | `08:sp_thrust:*` | Psylocke: Psy-Thrust | st -2, rec +9, blk -11 |  |  |
 | `09:sp_arctic:*` | Iceman: Arctic Attack | st +10, rec +94, blk -7 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the hold states `pl_char_set2` sets (22:6, 22:7) are not read (entry 4.3, unit R4). (residual, `src/s_pl09.c:1119,1175,1203`) |
 | `0c:sp_hwebthrow:*` | Spider-Man: Ultimate Web Throw | st +39, rec -130, blk +118 | timers |  |
 | `11:sp_tyrant:*` | Jill: Tyrant Escape | st +3, rec -192, blk +192 | timers |  |
 | `12:sp_field:*` | Hayato: Plasma Field | st +4, rec -18, blk +18 | timers |  |
-| `13:sp_mille:*` | Ruby Heart: Mille Fantomes | st +57, rec -58, blk +141 | timers |  |
 | `13:sp_paretonnre:*` | Ruby Heart: Pare-tonn're | st +7, rec +185, blk -7 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: 22:16 is reached through `routine_2 = 4`, which the walk does not follow (entry 4.3, unit R4). The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper re-arms its hits, and the measured block belongs to a hit 178 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/s_pl13.c:2193,2234; src/shl13_00.c:214,261,302,533,558,561; src/pl_dmg.c:183-185`) |
 | `13:sp_magie:*` | Ruby Heart: Tour De Magie | st -3, rec +78, blk +100 | timers |  |
 | `14:sp_tenchi:*` | SonSon: Tenchi Tsuukan | st +12, rec +80, blk -41 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's stages are not timed (entry 4.3, unit R4). (residual, `src/s_pl14.c:1641,1667`) |
 | `14:sp_pow:*` | SonSon: Pow (ride the effect) | rec +24, blk +151 | timers |  |
 | `15:sp_okite:*` | Amingo: Shokubutsu no Okite | st +16, rec -26, blk +246 | timers |  |
-| `16:sp_stinger:*` | Marrow: Stinger Bones | st -77, rec +75, blk -51 | timers |  |
+| `16:sp_stinger:*` | Marrow: Stinger Bones | rec -2, blk -51 | timers | The shot hits with HIT_OWNER, so Marrow takes the hit stop; in hit stop pl_frame_jump steps her animation on rows whose cg_prm is negative (rows 15-17 of 22:2 carry 0x80), and the harness does not count hit-stop frames, so the measured total is shorter than the run's by the steps made in hit stop. Closes with the effect run (4.3c), which gives the hit tick. (residual, `src/pl_main.c:259-266, src/pl_sub.c:1591-1603, include/pl_work.h:551, src/pl_dmg.c:185, ports/port/training/training_measure.c:205-209`) |
 | `17:sp_hviper:*` | Cable: Hyper Viper Beam | st +24, rec +124 | timers |  |
 | `17:sp_timeflip:*` | Cable: Time Flip | rec -45, blk +61 | timers |  |
 | `1b:sp_kikoushou:*` | Chun-Li: Kikoushou | st +4, rec +61, blk +16 |  |  |
 | `1e:sp_tenma:*` | Akuma: Tenma Gou Zankuu | st +10, rec +22 | air, timers |  |
 | `1e:sp_gou_hadou:*` | Akuma: Messatsu Gou Hadou | st -16, rec +30, blk +16 | timers |  |
-| `1f:sp_hunting:*` | B.B. Hood: Cool Hunting | st +15, rec -16, blk +116 | timers |  |
 | `20:sp_help:*` | Felicia: Please Help Me | rec +90, blk +38 | timers |  |
 | `21:sp_break:*` | Charlie: Sonic Break | st -1, rec +44, hit -6, blk +2 | st-1, timers | The shot's box shows one tick before the hit check sees it (lag 1, hit stop 0), now applied to the first hit. The shot re-arms its hit. With the measured recovery the block is 46 ticks and the hit 38 ticks after the measured hit tick; the two disagree, and the cause is not known. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl21_00.c:89,105,129,260,263`) |
 | `22:sp_dshinkuu:*` | Sakura: Dark Shinkuu Hadouken | st +11, rec +34, blk +22 | timers |  |
-| `23:sp_shinkuu:*` | Dan: Shinkuu Gadouken | st +21, rec -14, blk +49 | timers |  |
 | `26:sp_explosion:*` | M. Bison: Psycho Explosion | st +1, rec +40, blk +13 | timers |  |
 | `28:sp_royal:*` | Gambit: Royal Flush | st -24, rec -47, blk +144 | timers |  |
 | `28:sp_explosion:*` | Gambit: Cajun Explosion | st +32, rec -61, blk +88 | timers |  |
@@ -197,21 +211,17 @@
 | `2c:sp_tempest:*` | Magneto: Magnetic Tempest | st +21, rec -22, blk +125 | timers |  |
 | `2d:sp_hsmash:*` | Shuma-Gorath: Hyper Mystic Smash | st +3, rec +68, blk +4 | timers |  |
 | `2e:sp_proton:*` | War Machine: Proton Cannon | st +27, rec +109, blk +40 | timers |  |
-| `2e:sp_destroyer:*` | War Machine: War Destroyer | st -1, rec +99 | st-1, timers |  |
 | `2f:sp_raimei:*` | Silver Samurai: Raimeiken | st +10, rec -11, blk +116 | timers |  |
 | `2f:sp_hshuriken:*` | Silver Samurai: Cho-Shuriken | st -1, blk +15 | st-1, timers |  |
-| `31:sp_stampede:*` | Spiral: Stampede Sword | st +24, rec -26, hit +100, blk +101 | timers |  |
 | `33:sp_proton:*` | Iron Man: Proton Cannon | st +12, rec +117, blk +34 | timers |  |
 | `34:sp_plasma:*` | Sentinel: Plasma Storm | st +8, rec +82, blk -5 | timers |  |
-| `35:sp_heart:*` | Blackheart: Heart of Darkness | st +6, rec +37, blk +95 | timers |  |
-| `35:sp_judgement:*` | Blackheart: Judgement Day | st +2, rec +74 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start plays 22:13 then 22:14 with the ground effects, and their length is not timed (entry 4.3, unit R4). (residual, `src/s_pl35.c:1397,1444`) |
 | `36:sp_reality:*` | Thanos: Gauntlet Reality | rec -1, blk +38 | timers |  |
 | `36:sp_space:*` | Thanos: Gauntlet Space | st +12, rec -13, blk +128 | timers |  |
 | `36:sp_power:*` | Thanos: Power Gem | st -12, rec +5, blk +51 | timers |  |
 | `36:sp_soul:*` | Thanos: Soul Gem | rec +202, blk -77 | timers | The owner is not frozen by the shot's hit stop and the box shows one tick before the hit check sees it; both are applied to the first hit. The hyper makes more works; the measured block belongs to a hit 125 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl36_04.c:82,103,273,322,365`) |
 | `37:sp_vulcan:*` | Jin: Blodia Vulcan | st +3, rec +39, blk +91 | timers |  |
 
-## proj-special (38)
+## proj-special (30)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -221,7 +231,6 @@
 | `0c:sp_webthrow:HP` | Spider-Man: Web Throw (HP) | st +4, rec -172 | timers |  |
 | `0e:sp_webthrow:LP` | Venom: Web Throw (LP) | st -8, rec -62 | timers |  |
 | `0e:sp_webthrow:HP` | Venom: Web Throw (HP) | rec -124 | timers |  |
-| `13:sp_sublimation:*` | Ruby Heart: Sublimation | rec +2, blk +23 | timers |  |
 | `13:sp_rafale:*` | Ruby Heart: Rafale Cannon | st +1, rec -107, blk +170 | timers |  |
 | `17:sp_viper:LP` | Cable: Viper Beam (LP) | st +2, rec +20, hit -12, blk -12 | timers | The owner is not frozen by the beam's hit stop, now applied; the init clears atck_flag, so no lag. The beam re-hits after an 8-tick countdown and lasts 14 ticks; the measured block is 8 ticks after the measured hit tick, one re-hit later. The hit column is a further 18 ticks apart, for a reason not known. (residual, `src/shl17_00.c:101,124-145,198; src/s_pl17.c:1764`) |
 | `17:sp_viper:HP` | Cable: Viper Beam (HP) | st +2, rec +46, hit -14, blk -14 | timers | The owner is not frozen by the beam's hit stop, now applied; the init clears atck_flag, so no lag. The beam re-hits after an 8-tick countdown and lasts 40 ticks; the measured block is 32 ticks after the measured hit tick, four re-hits later. The hit column is a further 18 ticks apart, for a reason not known. (residual, `src/shl17_00.c:101,124-145,198; src/s_pl17.c:1764`) |
@@ -240,21 +249,14 @@
 | `2c:sp_grav:*` | Magneto: Hyper Grav | st +15, rec -10, blk +12 | timers |  |
 | `2d:sp_stare:LP` | Shuma-Gorath: Mystic Stare (LP) | rec +11, hit +13, blk +10 | timers |  |
 | `2d:sp_stare:HP` | Shuma-Gorath: Mystic Stare (HP) | rec +11, hit +15, blk +13 | timers |  |
-| `2e:sp_cannon:LP` | War Machine: Shoulder Cannon (LP) | rec +13, hit -3 | timers |  |
-| `2e:sp_cannon:HP` | War Machine: Shoulder Cannon (HP) | rec +26, hit -8 | timers | The owner is not frozen by the missile's hit stop, now applied to the first missile. HP fires 5 missiles and LP 3, one every four ticks; the model's recovery is 26 short of the measured one because the count is not read, and the measured hit advantage belongs to a missile after the first. Which missile is not traced. (residual, `src/s_pl2e.c:1412-1413,1440-1443; src/shl2e_05.c:310; src/pl_dmg.c:183-185`) |
-| `2e:sp_ccannon:LK` | War Machine: Shoulder Cannon, crouching (LK) | rec +13, hit -1, blk -2 | timers |  |
-| `2e:sp_ccannon:HK` | War Machine: Shoulder Cannon, crouching (HK) | rec +26, hit -7, blk -7 | timers | The owner is not frozen by the missile's hit stop, now applied. HK fires 5 missiles and LK 3, one each time timer0 runs out; the measured advantage belongs to a hit 19 ticks (HK) and 11 ticks (LK) after the measured hit tick. Which missile is not traced. (residual, `src/shl2e_05.c:310; src/s_pl2e.c:1580-1581,1603-1609`) |
 | `2f:sp_rapid:*` | Silver Samurai: Hyakuretsutou | st +4 | timers |  |
-| `33:sp_unibeam:LP` | Iron Man: Unibeam (LP) | rec +23, hit -8, blk -8 | timers | The ground row no longer sums the air start's animation, which hid a code timer: the routine holds the fighter for `cg_type` ticks before it plays the second animation, and the model does not count that hold. Closes with entry 4.3a (the routine run). The beam's work carries no HIT_OWNER, so its hit stop does not freeze Iron Man (entry 4.4); while the recovery is 23 short, the advantage is off by that rule's 10 ticks the other way. (residual, `src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185`) |
-| `33:sp_unibeam:HP` | Iron Man: Unibeam (HP) | rec +36, hit -5, blk -5 | timers | The same code timer as the LP row: the routine holds the fighter for `cg_type` ticks before the second animation. Closes with entry 4.3a (the routine run). (residual, `src/s_pl33.c:1320,1352-1355`) |
-| `34:sp_force:*` | Sentinel: Sentinel Force | rec -2, hit +64, blk +64 | timers |  |
 | `37:sp_dynamite:LP` | Jin: Saotome Dynamite (LP) | rec +9, blk -3 | timers |  |
 | `37:sp_dynamite:HP` | Jin: Saotome Dynamite (HP) | rec +9, blk -3 | timers |  |
 | `39:sp_berserker:LP` | Wolverine (Bone): Berserker Barrage (LP) | st +3, rec +3, blk +11 | timers |  |
 | `39:sp_berserker:HP` | Wolverine (Bone): Berserker Barrage (HP) | st +3, rec +6, blk +11 | timers |  |
 | `3a:sp_engo:*` | Servbot: Engo Kougeki, punch | rec +59, blk -22 | timers | The owner is not frozen by the shot's hit stop, now applied. The file makes many works and re-arms hits; the measured block belongs to a hit 37 ticks after the measured hit tick, which one is not known. (residual, `src/shl3a_01.c:39-40,74-75,696,736,1175`) |
 
-## open-hyper (26)
+## open-hyper (25)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -268,7 +270,6 @@
 | `0b:sp_justice:*` | Captain America: Final Justice | act -14 | timers |  |
 | `0b:sp_hcharge:*` | Captain America: Hyper Charging Star | act +12 | timers |  |
 | `0d:sp_crush:*` | Hulk: Gamma Crush | act +30 | timers |  |
-| `0f:sp_array:*` | Doctor Doom: Photon Array | st -1 | st-1, timers |  |
 | `11:sp_hstars:*` | Jill: Hyper Charging Stars | act +9 | timers |  |
 | `13:sp_flammeile:*` | Ruby Heart: Flammeile | st -6, act +22 | timers |  |
 | `14:sp_enou:*` | SonSon: En'Ou (giant monkey) | st +1, act +22 | timers |  |
@@ -285,7 +286,7 @@
 | `34:sp_hdrive:*` | Sentinel: Hard Drive | act +24 | air, timers |  |
 | `37:sp_cyclone:*` | Jin: Saotome Cyclone | st -3, act +15 | timers |  |
 
-## open-special (83)
+## open-special (81)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -308,8 +309,6 @@
 | `0c:sp_sting:HP` | Spider-Man: Spider Sting (HP) | act -1 |  |  |
 | `0c:sp_swing:LK` | Spider-Man: Web Swing (LK) | act +8 |  |  |
 | `0c:sp_swing:HK` | Spider-Man: Web Swing (HK) | act +5 |  |  |
-| `0d:sp_charge:LK` | Hulk: Gamma Charge (LK) | act +7 | timers |  |
-| `0d:sp_charge:HK` | Hulk: Gamma Charge (HK) | act +27 | timers |  |
 | `0d:sp_ucharge:LK` | Hulk: Gamma Charge (upward) (LK) | act +8 | timers |  |
 | `0d:sp_ucharge:HK` | Hulk: Gamma Charge (upward) (HK) | act +24 | timers |  |
 | `0e:sp_fang:LP` | Venom: Venom Fang (LP) | act -26 | timers |  |
@@ -373,30 +372,23 @@
 | `39:sp_tornado:LP` | Wolverine (Bone): Tornado Claw (LP) | act +12 | timers |  |
 | `39:sp_tornado:HP` | Wolverine (Bone): Tornado Claw (HP) | act +14 | timers |  |
 
-## startup (18)
+## startup (11)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
 | `02:sp_jsmr:LK` | Guile: Somersault Kick (air) (LK) | st -1 | st-1, air, timers |  |
-| `05:sp_murakumo:LP` | Strider Hiryu: Ame no Murakumo (LP) | st -18 | timers |  |
-| `05:sp_murakumo:HP` | Strider Hiryu: Ame no Murakumo (HP) | st -7 | timers |  |
-| `05:sp_gram:LP` | Strider Hiryu: Gram (LP) | st -5 | timers |  |
-| `05:sp_gram:HP` | Strider Hiryu: Gram (HP) | st -5 | timers |  |
-| `05:sp_lgram:LK` | Strider Hiryu: Low Gram (LK) | st -7 | timers |  |
-| `05:sp_lgram:HK` | Strider Hiryu: Low Gram (HK) | st -7 | timers |  |
 | `05:sp_jgram:LP` | Strider Hiryu: Air Gram (LP) | st +8 | air, timers |  |
 | `05:sp_jgram:HP` | Strider Hiryu: Air Gram (HP) | st +8 | air, timers |  |
 | `07:sp_barrage_x:*` | Wolverine: Berserker Barrage X | st +52 | timers |  |
 | `0d:sp_quake:*` | Hulk: Gamma Quake | st -10, blk +66 | timers |  |
+| `0f:sp_array:*` | Doctor Doom: Photon Array | st -1, blk -19 | st-1, timers | The run gives the beam its numbers (rec 21 equals m, st and act within one tick); the block advantage is the advantage half, which reads the model's one hit tick while the harness reports the block advantage of the whole beam pass. (residual, `src/s_pl0f.c:1588-1670`) |
 | `12:cmd_6_hp` | Hayato: Forward + standing HP | st +1 |  |  |
-| `23:sp_sign:LK` | Dan: Premium Sign (LK) | st -2, hit +73, blk +73 | timers |  |
-| `23:sp_sign:HK` | Dan: Premium Sign (HK) | st +48, hit +73, blk +73 | timers |  |
 | `24:sp_knuckle:LP` | Cammy: Axle Spin Knuckle (LP) | st +6, blk +12 |  |  |
 | `24:sp_knuckle:HP` | Cammy: Axle Spin Knuckle (HP) | st +10, blk +12 |  |  |
 | `28:sp_slash:LP` | Gambit: Cajun Slash (LP) | st -3 |  |  |
 | `39:sp_berserker_x:*` | Wolverine (Bone): Berserker Barrage X | st +52 | timers |  |
 
-## recovery (67)
+## recovery (63)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -456,10 +448,6 @@
 | `27:sp_jtatsumaki:HK` | Ken: Tatsumaki Senpuukyaku in the air (HK) | rec -4 | air, timers |  |
 | `27:sp_reppa:*` | Ken: Shouryuu Reppa | rec +27, blk -21 |  |  |
 | `27:sp_shippu:*` | Ken: Shippuu Jinraikyaku | rec +21, blk -28 | timers |  |
-| `2e:sp_repulsor:LP` | War Machine: Repulsor Blast (LP) | rec +8, blk -45 | timers |  |
-| `2e:sp_repulsor:HP` | War Machine: Repulsor Blast (HP) | rec +11, blk -51 | timers |  |
-| `33:sp_repulsor:LP` | Iron Man: Repulsor Blast (LP) | rec -2, blk -33 | timers |  |
-| `33:sp_repulsor:HP` | Iron Man: Repulsor Blast (HP) | rec +1, blk -41 | timers |  |
 | `36:sp_titan:LP` | Thanos: Titan Crush (LP) | rec +12, blk -12 |  |  |
 | `36:sp_titan:HP` | Thanos: Titan Crush (HP) | rec +15, blk -15 |  |  |
 | `38:norm_5hk` | Captain Commando: Stand HK | rec -52, blk +50 |  |  |
@@ -468,7 +456,7 @@
 | `3a:sp_bull:LK` | Servbot: Bull Mover (LK) | rec +75, blk -115 | timers |  |
 | `3a:sp_bull:HK` | Servbot: Bull Mover (HK) | rec +15, blk -99 | timers |  |
 
-## mixed (38)
+## mixed (36)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -482,8 +470,6 @@
 | `07:sp_slash:HP` | Wolverine: Berserker Slash (HP) | st -1, rec +16, blk -16 | st-1, timers |  |
 | `08:sp_chouhatsu:*` | Psylocke: Taunt | st -17, act -2, rec -18, hit +7, blk +13 |  |  |
 | `08:sp_leap:*` | Psylocke: Leaping Slash (hidden) | st +1, rec +38, blk -47 |  |  |
-| `0b:sp_charge:LK` | Captain America: Charging Star (LK) | act -1, blk +5 |  |  |
-| `0b:sp_charge:HK` | Captain America: Charging Star (HK) | act -1, blk +5 |  |  |
 | `0e:sp_bite:*` | Venom: Death Bite | st -24, rec +63, blk -39 | timers |  |
 | `0f:sp_flame:*` | Doctor Doom: Sphere Flame | st -1, rec +56, blk -57 | st-1, timers |  |
 | `12:sp_guren:LP` | Hayato: Guren (LP) | act +13, blk -11 | timers |  |

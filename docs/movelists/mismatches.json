@@ -1037,9 +1037,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "4",
+      "st": "11",
       "act": "-",
-      "rec": "42",
+      "rec": "150",
       "hit": "-17",
       "blk": "-24"
     },
@@ -1051,9 +1051,7 @@
       "blk": "-18"
     },
     "deltas": {
-      "st": 7,
       "act": null,
-      "rec": 108,
       "hit": null,
       "blk": 6
     },
@@ -1529,37 +1527,6 @@
     ]
   },
   {
-    "char": "04",
-    "name": "Anakaris",
-    "move_id": "sp_coffins:*",
-    "move": "Coffin Fall",
-    "input": "22+PP",
-    "kind": "HYPER",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "332",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "coffins_init:1940 timer0 {'*': 0}"
-    ]
-  },
-  {
     "char": "05",
     "name": "Strider Hiryu",
     "move_id": "norm_jmp",
@@ -1610,68 +1577,6 @@
     },
     "note": "st_from_hit",
     "code_timers": []
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
-    "move_id": "sp_murakumo:LP",
-    "move": "Ame no Murakumo (LP)",
-    "input": "236+LP",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "42",
-      "act": "4",
-      "rec": "31",
-      "hit": "KD",
-      "blk": "-17"
-    },
-    "measured": {
-      "st": "24",
-      "act": "4",
-      "rec": "31",
-      "hit": "KD",
-      "blk": "-17"
-    },
-    "deltas": {
-      "st": -18
-    },
-    "note": "st_from_hit",
-    "code_timers": [
-      "murakumo_init:1537 timer0 {'LP': 1, 'HP': 12}"
-    ]
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
-    "move_id": "sp_murakumo:HP",
-    "move": "Ame no Murakumo (HP)",
-    "input": "236+HP",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "42",
-      "act": "4",
-      "rec": "31",
-      "hit": "KD",
-      "blk": "-17"
-    },
-    "measured": {
-      "st": "35",
-      "act": "4",
-      "rec": "31",
-      "hit": "KD",
-      "blk": "-17"
-    },
-    "deltas": {
-      "st": -7
-    },
-    "note": "st_from_hit",
-    "code_timers": [
-      "murakumo_init:1537 timer0 {'LP': 1, 'HP': 12}"
-    ]
   },
   {
     "char": "05",
@@ -1795,130 +1700,6 @@
     "note": "non_attack",
     "code_timers": [
       "warp_init:1601 timer0 {'LP': 20, 'LK': 20, 'HP': 20, 'HK': 20}"
-    ]
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
-    "move_id": "sp_gram:LP",
-    "move": "Gram (LP)",
-    "input": "623+LP",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "27",
-      "act": "4",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-13"
-    },
-    "measured": {
-      "st": "22",
-      "act": "4",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-13"
-    },
-    "deltas": {
-      "st": -5
-    },
-    "note": "st_only,keep_act,keep_rec",
-    "code_timers": [
-      "gram_init:1764 timer0 {'LP': 15, 'HP': 15}"
-    ]
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
-    "move_id": "sp_gram:HP",
-    "move": "Gram (HP)",
-    "input": "623+HP",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "27",
-      "act": "4",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-13"
-    },
-    "measured": {
-      "st": "22",
-      "act": "4",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-13"
-    },
-    "deltas": {
-      "st": -5
-    },
-    "note": "st_only,keep_act,keep_rec",
-    "code_timers": [
-      "gram_init:1764 timer0 {'LP': 15, 'HP': 15}"
-    ]
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
-    "move_id": "sp_lgram:LK",
-    "move": "Low Gram (LK)",
-    "input": "623+LK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "27",
-      "act": "4",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-13"
-    },
-    "measured": {
-      "st": "20",
-      "act": "4",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-13"
-    },
-    "deltas": {
-      "st": -7
-    },
-    "note": "st_only,keep_act,keep_rec",
-    "code_timers": [
-      "lgram_init:1811 timer0 {'LK': 13, 'HK': 13}"
-    ]
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
-    "move_id": "sp_lgram:HK",
-    "move": "Low Gram (HK)",
-    "input": "623+HK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "27",
-      "act": "4",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-13"
-    },
-    "measured": {
-      "st": "20",
-      "act": "4",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-13"
-    },
-    "deltas": {
-      "st": -7
-    },
-    "note": "st_only,keep_act,keep_rec",
-    "code_timers": [
-      "lgram_init:1811 timer0 {'LK': 13, 'HK': 13}"
     ]
   },
   {
@@ -2078,35 +1859,6 @@
       "act": 12
     },
     "note": "whiffed,unblocked",
-    "code_timers": []
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
-    "move_id": "sp_kabe>wall_dash",
-    "move": "Wall Dash",
-    "input": "[Wall] 4,6",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "40",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "65",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": 25
-    },
-    "note": "non_attack",
     "code_timers": []
   },
   {
@@ -2422,9 +2174,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "18",
+      "st": "29",
       "act": "-",
-      "rec": "35",
+      "rec": "23",
       "hit": "-10",
       "blk": "-4"
     },
@@ -2436,9 +2188,7 @@
       "blk": "-4"
     },
     "deltas": {
-      "st": 11,
-      "act": null,
-      "rec": -12
+      "act": null
     },
     "note": "",
     "code_timers": [
@@ -2459,9 +2209,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "9",
+      "st": "24",
       "act": "-",
-      "rec": "30",
+      "rec": "139",
       "hit": "KD",
       "blk": "-3"
     },
@@ -2473,9 +2223,7 @@
       "blk": "-30"
     },
     "deltas": {
-      "st": 15,
       "act": null,
-      "rec": 109,
       "blk": -27
     },
     "note": "st_from_hit",
@@ -4642,10 +4390,10 @@
     "status": "OK",
     "computed": {
       "st": "10",
-      "act": "16",
+      "act": "15",
       "rec": "32",
       "hit": "Launch",
-      "blk": "-30"
+      "blk": "-29"
     },
     "measured": {
       "st": "10",
@@ -4655,8 +4403,7 @@
       "blk": "-25"
     },
     "deltas": {
-      "act": -1,
-      "blk": 5
+      "blk": 4
     },
     "note": "",
     "code_timers": []
@@ -4672,10 +4419,10 @@
     "status": "OK",
     "computed": {
       "st": "12",
-      "act": "28",
+      "act": "27",
       "rec": "36",
       "hit": "Launch",
-      "blk": "-46"
+      "blk": "-45"
     },
     "measured": {
       "st": "12",
@@ -4685,8 +4432,7 @@
       "blk": "-41"
     },
     "deltas": {
-      "act": -1,
-      "blk": 5
+      "blk": 4
     },
     "note": "st_from_hit",
     "code_timers": []
@@ -5097,9 +4843,9 @@
     "computed": {
       "st": "32",
       "act": "61(20)",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
+      "rec": "37",
+      "hit": "-16",
+      "blk": "-23"
     },
     "measured": {
       "st": "32",
@@ -5109,8 +4855,7 @@
       "blk": "-23"
     },
     "deltas": {
-      "hit": null,
-      "blk": null
+      "hit": null
     },
     "note": "st_from_hit",
     "code_timers": []
@@ -5191,72 +4936,6 @@
     "deltas": {},
     "note": "chain_not_air,first=0c00",
     "code_timers": []
-  },
-  {
-    "char": "0d",
-    "name": "Hulk",
-    "move_id": "sp_charge:LK",
-    "move": "Gamma Charge (LK)",
-    "input": "[4]6+LK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "11",
-      "act": "8",
-      "rec": "-",
-      "hit": "Launch",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "11",
-      "act": "15",
-      "rec": "30",
-      "hit": "Launch",
-      "blk": "-27"
-    },
-    "deltas": {
-      "act": 7,
-      "blk": null
-    },
-    "note": "",
-    "code_timers": [
-      "charge_g_start:1166 timer1 {'LK': 8, 'HK': 8}",
-      "charge_a_start:1269 timer0 {'LK': 30, 'HK': 30}"
-    ]
-  },
-  {
-    "char": "0d",
-    "name": "Hulk",
-    "move_id": "sp_charge:HK",
-    "move": "Gamma Charge (HK)",
-    "input": "[4]6+HK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "11",
-      "act": "8",
-      "rec": "-",
-      "hit": "KD",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "11",
-      "act": "35",
-      "rec": "42",
-      "hit": "KD",
-      "blk": "-59"
-    },
-    "deltas": {
-      "act": 27,
-      "blk": null
-    },
-    "note": "st_from_hit",
-    "code_timers": [
-      "charge_g_start:1166 timer1 {'LK': 8, 'HK': 8}",
-      "charge_a_start:1269 timer0 {'LK': 30, 'HK': 30}"
-    ]
   },
   {
     "char": "0d",
@@ -6053,10 +5732,10 @@
     "status": "OK",
     "computed": {
       "st": "29",
-      "act": "16",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
+      "act": "88(80)",
+      "rec": "21",
+      "hit": "-12",
+      "blk": "-19"
     },
     "measured": {
       "st": "28",
@@ -6069,7 +5748,7 @@
       "st": -1,
       "act": null,
       "hit": null,
-      "blk": null
+      "blk": -19
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -7538,7 +7217,7 @@
     "computed": {
       "st": "34",
       "act": "-",
-      "rec": "13",
+      "rec": "15",
       "hit": "Launch",
       "blk": "+16"
     },
@@ -7551,7 +7230,6 @@
     },
     "deltas": {
       "act": null,
-      "rec": 2,
       "blk": 23
     },
     "note": "",
@@ -7648,9 +7326,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "4",
+      "st": "27",
       "act": "-",
-      "rec": "231",
+      "rec": "207",
       "hit": "-207",
       "blk": "-214"
     },
@@ -7662,9 +7340,9 @@
       "blk": "-73"
     },
     "deltas": {
-      "st": 57,
+      "st": 34,
       "act": null,
-      "rec": -58,
+      "rec": -34,
       "hit": null,
       "blk": 141
     },
@@ -8806,9 +8484,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "105",
+      "st": "28",
       "act": "-",
-      "rec": "3",
+      "rec": "80",
       "hit": "+21",
       "blk": "+14"
     },
@@ -8820,9 +8498,8 @@
       "blk": "-37"
     },
     "deltas": {
-      "st": -77,
       "act": null,
-      "rec": 75,
+      "rec": -2,
       "hit": null,
       "blk": -51
     },
@@ -12146,9 +11823,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "11",
+      "st": "26",
       "act": "-",
-      "rec": "183",
+      "rec": "167",
       "hit": "HKD",
       "blk": "-158"
     },
@@ -12160,9 +11837,7 @@
       "blk": "-42"
     },
     "deltas": {
-      "st": 15,
       "act": null,
-      "rec": -16,
       "hit": null,
       "blk": 116
     },
@@ -13935,7 +13610,7 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "16",
+      "st": "14",
       "act": "32",
       "rec": "66",
       "hit": "-86",
@@ -13949,7 +13624,6 @@
       "blk": "-7"
     },
     "deltas": {
-      "st": -2,
       "hit": 73,
       "blk": 73
     },
@@ -13971,7 +13645,7 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "16",
+      "st": "64",
       "act": "32",
       "rec": "66",
       "hit": "-86",
@@ -13985,7 +13659,6 @@
       "blk": "-7"
     },
     "deltas": {
-      "st": 48,
       "hit": 73,
       "blk": 73
     },
@@ -14007,9 +13680,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "5",
+      "st": "26",
       "act": "-",
-      "rec": "69",
+      "rec": "55",
       "hit": "Launch",
       "blk": "-47"
     },
@@ -14021,9 +13694,7 @@
       "blk": "+2"
     },
     "deltas": {
-      "st": 21,
       "act": null,
-      "rec": -14,
       "blk": 49
     },
     "note": "",
@@ -14458,40 +14129,6 @@
     },
     "note": "st_from_hit",
     "code_timers": []
-  },
-  {
-    "char": "24",
-    "name": "Cammy",
-    "move_id": "sp_revenge:HP",
-    "move": "Cannon Revenge (HP)",
-    "input": "63214+HP",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "56",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": null
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "revenge_start:1659 timer0 {'LP': 1, 'HP': 1}",
-      "revenge_start:1660 timer1 {'LP': 8, 'HP': 8}",
-      "revenge_counter:1670 timer0 {'LP': 1, 'HP': 1}",
-      "revenge_counter:1673 timer1 {'LP': 8, 'HP': 8}"
-    ]
   },
   {
     "char": "24",
@@ -17421,70 +17058,6 @@
   {
     "char": "2c",
     "name": "Magneto",
-    "move_id": "sp_field:LK",
-    "move": "Magnetic Forcefield (LK)",
-    "input": "41236+LK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "76",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "61",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": -15
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "field_start:1115 timer0 {'LK': 16, 'HK': 16}",
-      "field_throw:1164 timer0 {'LK': 20, 'HK': 20}"
-    ]
-  },
-  {
-    "char": "2c",
-    "name": "Magneto",
-    "move_id": "sp_field:HK",
-    "move": "Magnetic Forcefield (HK)",
-    "input": "41236+HK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "76",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "-",
-      "act": "-",
-      "rec": "57",
-      "hit": "-",
-      "blk": "-"
-    },
-    "deltas": {
-      "rec": -19
-    },
-    "note": "non_attack",
-    "code_timers": [
-      "field_start:1115 timer0 {'LK': 16, 'HK': 16}",
-      "field_throw:1164 timer0 {'LK': 20, 'HK': 20}"
-    ]
-  },
-  {
-    "char": "2c",
-    "name": "Magneto",
     "move_id": "sp_shock:*",
     "move": "Magnetic Shockwave",
     "input": "236+PP",
@@ -17899,10 +17472,10 @@
     "status": "OK",
     "computed": {
       "st": "7",
-      "act": "3",
-      "rec": "10",
+      "act": "68(18)",
+      "rec": "18",
       "hit": "KD",
-      "blk": "+5"
+      "blk": "-3"
     },
     "measured": {
       "st": "7",
@@ -17912,9 +17485,7 @@
       "blk": "-40"
     },
     "deltas": {
-      "act": null,
-      "rec": 8,
-      "blk": -45
+      "blk": -37
     },
     "note": "",
     "code_timers": [
@@ -17935,10 +17506,10 @@
     "status": "OK",
     "computed": {
       "st": "11",
-      "act": "3",
-      "rec": "10",
+      "act": "81(21)",
+      "rec": "21",
       "hit": "KD",
-      "blk": "+5"
+      "blk": "-6"
     },
     "measured": {
       "st": "11",
@@ -17948,9 +17519,7 @@
       "blk": "-46"
     },
     "deltas": {
-      "act": null,
-      "rec": 11,
-      "blk": -51
+      "blk": -40
     },
     "note": "",
     "code_timers": [
@@ -17972,7 +17541,7 @@
     "computed": {
       "st": "15",
       "act": "-",
-      "rec": "24",
+      "rec": "37",
       "hit": "+4",
       "blk": "+3"
     },
@@ -17985,7 +17554,6 @@
     },
     "deltas": {
       "act": null,
-      "rec": 13,
       "hit": -3
     },
     "note": "st_from_hit,unblocked",
@@ -18011,7 +17579,7 @@
     "computed": {
       "st": "22",
       "act": "-",
-      "rec": "28",
+      "rec": "54",
       "hit": "+0",
       "blk": "-1"
     },
@@ -18024,7 +17592,6 @@
     },
     "deltas": {
       "act": null,
-      "rec": 26,
       "hit": -8
     },
     "note": "st_from_hit,unblocked",
@@ -18050,7 +17617,7 @@
     "computed": {
       "st": "14",
       "act": "-",
-      "rec": "32",
+      "rec": "45",
       "hit": "-4",
       "blk": "-5"
     },
@@ -18063,7 +17630,6 @@
     },
     "deltas": {
       "act": null,
-      "rec": 13,
       "hit": -1,
       "blk": -2
     },
@@ -18086,7 +17652,7 @@
     "computed": {
       "st": "17",
       "act": "-",
-      "rec": "32",
+      "rec": "58",
       "hit": "-4",
       "blk": "-5"
     },
@@ -18099,7 +17665,6 @@
     },
     "deltas": {
       "act": null,
-      "rec": 26,
       "hit": -7,
       "blk": -7
     },
@@ -18157,9 +17722,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "21",
+      "st": "20",
       "act": "-",
-      "rec": "39",
+      "rec": "138",
       "hit": "KD",
       "blk": "-22"
     },
@@ -18171,9 +17736,7 @@
       "blk": "-22"
     },
     "deltas": {
-      "st": -1,
-      "act": null,
-      "rec": 99
+      "act": null
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -18908,9 +18471,9 @@
     "computed": {
       "st": "20",
       "act": "116",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
+      "rec": "40",
+      "hit": "-137",
+      "blk": "-138"
     },
     "measured": null,
     "deltas": {},
@@ -18927,9 +18490,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "15",
+      "st": "24",
       "act": "-",
-      "rec": "152",
+      "rec": "141",
       "hit": "-118",
       "blk": "-125"
     },
@@ -18941,9 +18504,9 @@
       "blk": "-24"
     },
     "deltas": {
-      "st": 24,
+      "st": 15,
       "act": null,
-      "rec": -26,
+      "rec": -15,
       "hit": 100,
       "blk": 101
     },
@@ -19261,10 +18824,10 @@
     "status": "OK",
     "computed": {
       "st": "7",
-      "act": "3",
-      "rec": "10",
+      "act": "68(18)",
+      "rec": "8",
       "hit": "KD",
-      "blk": "+5"
+      "blk": "+7"
     },
     "measured": {
       "st": "7",
@@ -19274,9 +18837,7 @@
       "blk": "-28"
     },
     "deltas": {
-      "act": null,
-      "rec": -2,
-      "blk": -33
+      "blk": -35
     },
     "note": "",
     "code_timers": [
@@ -19297,10 +18858,10 @@
     "status": "OK",
     "computed": {
       "st": "11",
-      "act": "3",
-      "rec": "10",
+      "act": "81(21)",
+      "rec": "11",
       "hit": "KD",
-      "blk": "+5"
+      "blk": "+4"
     },
     "measured": {
       "st": "11",
@@ -19310,9 +18871,7 @@
       "blk": "-36"
     },
     "deltas": {
-      "act": null,
-      "rec": 1,
-      "blk": -41
+      "blk": -40
     },
     "note": "",
     "code_timers": [
@@ -19334,7 +18893,7 @@
     "computed": {
       "st": "18",
       "act": "-",
-      "rec": "18",
+      "rec": "41",
       "hit": "+3",
       "blk": "+9"
     },
@@ -19347,7 +18906,6 @@
     },
     "deltas": {
       "act": null,
-      "rec": 23,
       "hit": -8,
       "blk": -8
     },
@@ -19373,7 +18931,7 @@
     "computed": {
       "st": "25",
       "act": "-",
-      "rec": "22",
+      "rec": "58",
       "hit": "-1",
       "blk": "+5"
     },
@@ -19386,7 +18944,6 @@
     },
     "deltas": {
       "act": null,
-      "rec": 36,
       "hit": -5,
       "blk": -5
     },
@@ -19513,9 +19070,9 @@
     "computed": {
       "st": "10",
       "act": "-",
-      "rec": "72",
-      "hit": "-38",
-      "blk": "-45"
+      "rec": "70",
+      "hit": "-37",
+      "blk": "-44"
     },
     "measured": {
       "st": "10",
@@ -19526,9 +19083,8 @@
     },
     "deltas": {
       "act": null,
-      "rec": -2,
-      "hit": 64,
-      "blk": 64
+      "hit": 63,
+      "blk": 63
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -19894,9 +19450,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "13",
+      "st": "19",
       "act": "-",
-      "rec": "118",
+      "rec": "155",
       "hit": "-98",
       "blk": "-99"
     },
@@ -19908,9 +19464,7 @@
       "blk": "-4"
     },
     "deltas": {
-      "st": 6,
       "act": null,
-      "rec": 37,
       "hit": null,
       "blk": 95
     },
@@ -19966,9 +19520,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "18",
+      "st": "20",
       "act": "-",
-      "rec": "45",
+      "rec": "119",
       "hit": "KD",
       "blk": "-28"
     },
@@ -19980,9 +19534,7 @@
       "blk": "-28"
     },
     "deltas": {
-      "st": 2,
       "act": null,
-      "rec": 74,
       "hit": null
     },
     "note": "st_from_hit,unblocked",
