@@ -50,7 +50,21 @@
       "spawn": {
         "step": true,
         "source": "s_pl30.c:1591-1611 (strike_init sets animation strike_tbl[level][0] = 0x2c and runs strike_throw in the same call)"
-      }
+      },
+      "hits_add": [
+        {
+          "no": "0x39",
+          "label": "Omega Strike (LK)",
+          "versions": ["LK"],
+          "source": "s_pl30.c:1581-1585,1604,1607-1608 (atck = strike_tbl[lw->level][2], level 0 for a light kick: strike_ck, s_pl30.c:227-228)"
+        },
+        {
+          "no": "0x3a",
+          "label": "Omega Strike (HK)",
+          "versions": ["HK"],
+          "source": "s_pl30.c:1581-1585,1604,1607-1608 (level 1 for a heavy kick: strike_ck, s_pl30.c:227-228)"
+        }
+      ]
     },
     "sp_destroyer": {
       "name": "Omega Destroyer",

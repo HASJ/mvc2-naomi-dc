@@ -2675,5 +2675,132 @@ class ComputedColumnNoteTests(unittest.TestCase):
         self.assertEqual((row.hit, row.blk, row.props), (long[: gm.MAX_FIELD], "-3", ["Calc:Hit"]))
 
 
+def _page_rows(char_id: int) -> dict:
+    data0 = fd.load_char_binary(REPO, 0, DISC)
+    page = gm.build_page(REPO, char_id, DISC, bounce_rules=gm.c_data.parse_bounce_rules(REPO), ref_damage=fd.damage_durations(data0))
+    return {r.move_id: r for r in page.rows}
+
+
+@need_disc
+class StartRoutineRowTests(unittest.TestCase):
+    """A ground row times the routine its start runs, not the routines of the other stances (finding R3, Cause A).
+
+    Morrigan's Soul Fist runs `sp_soul_jmp[routine_2]` with the 0 of `soul_ck` (`src/s_pl03.c:152,1446`): 21,0 or 21,1, 51 ticks
+    with no step, so st 16 and rec 35. Doom's Plasma Beam runs `plasma_gnd` on the ground (`src/s_pl0f.c:1387-1388`): 21,0, 64
+    ticks with a step, so 63 busy, st 20 and rec 43. Mega Man's Mega Buster standing plays 21,0 (`src/s_pl1c.c:1969-1990`): 47
+    ticks with a step, so 46 busy, st 9 and rec 37."""
+
+    WANT = {
+        0x03: {"sp_soul:LP": ("16", "35"), "sp_soul:HP": ("16", "35")},
+        0x0F: {"sp_plasma:LP": ("20", "43"), "sp_plasma:HP": ("20", "43")},
+        0x1C: {"sp_buster:*": ("9", "37")},
+    }
+    BASE = {  # what the rows compute at 3f59faf, with every stance's routine summed
+        0x03: {"sp_soul:LP": ("16", "90"), "sp_soul:HP": ("16", "90")},
+        0x0F: {"sp_plasma:LP": ("20", "93"), "sp_plasma:HP": ("20", "93")},
+        0x1C: {"sp_buster:*": ("9", "141")},
+    }
+
+    def check(self, want: dict) -> None:
+        for cid, rows in want.items():
+            got = _page_rows(cid)
+            for move_id, (st, rec) in rows.items():
+                with self.subTest(char=f"{cid:02x}", move_id=move_id):
+                    c = got[move_id].computed
+                    self.assertEqual((c["st"], c["rec"]), (st, rec))
+
+    def test_each_row_times_its_start(self):
+        self.check(self.WANT)
+
+    def test_without_the_readers_the_rows_are_as_before(self):
+        with mock.patch.object(mc, "_start_routine_2", return_value={}), mock.patch.object(csrc, "_stance_switch_skips", return_value=None):
+            self.check(self.BASE)
+
+
+@need_disc
+class StanceHitRowTests(unittest.TestCase):
+    """A page row takes the hit row of its own stance (`webball_init`, `src/s_pl0c.c:1499-1521`) and the last value a routine
+    gives `atck_no` before it plays the animation (`jhadou_init`, `src/s_pl22.c:1860,1870-1872`)."""
+
+    def test_each_row_takes_its_hit(self):
+        for cid, move_id, want in ((0x0C, "sp_webball:LP", 54), (0x0C, "sp_webball:HP", 55), (0x22, "sp_jhadou:LP", 78), (0x22, "sp_jhadou:HP", 80)):
+            with self.subTest(char=f"{cid:02x}", move_id=move_id):
+                self.assertEqual(_page_rows(cid)[move_id].atck_no, want)
+
+    def test_the_optic_blast_rows_take_the_fighters_hit(self):
+        # `blast_init`: `no = pl_w->atck_level + 0x31 ;` and `if( pl_w->team_type == 3 ) no = 0x41 ;` (`src/s_pl06.c:1142-1144`);
+        # only a Variable Counter has team_type 3 (`src/pl_team.c:822`)
+        rows = _page_rows(0x06)
+        self.assertEqual((rows["sp_blast:LP"].atck_no, rows["sp_blast:HP"].atck_no), (0x31, 0x32))
+
+    def test_without_the_readers_the_rows_are_as_before(self):
+        with mock.patch.object(mc, "_overwritten_atck", return_value=set()), mock.patch.object(mc, "_stance_hits", return_value=None):
+            for cid, move_id, want in ((0x0C, "sp_webball:LP", 57), (0x0C, "sp_webball:HP", 58), (0x22, "sp_jhadou:LP", 68), (0x22, "sp_jhadou:HP", 69)):
+                with self.subTest(char=f"{cid:02x}", move_id=move_id):
+                    self.assertEqual(_page_rows(cid)[move_id].atck_no, want)
+
+
+def _assist_rows(char_id: int) -> Dict[str, "gm.AssistRow"]:
+    page = gm.build_page(REPO, char_id, DISC, bounce_rules=gm.c_data.parse_bounce_rules(REPO), ref_damage={})
+    return {a.slot: a for a in page.assists}
+
+
+@need_disc
+class AssistStanceRowTests(unittest.TestCase):
+    """An assist row takes the stance its move starts in: `act_change_assist_move` stands the partner
+    (`src/pl_main.c:1682,1690`) and `pl0c_sp_assist` gives routine_2 `PL_NORM` (`src/s_pl0c.c:3036`), so Web Swing runs its
+    ground branch (invulnerable 1-10F, hit 60) and Web Ball takes its ground hit (55, damage 12, `src/s_pl0c.c:1505`)."""
+
+    def test_the_assist_rows_start_on_the_ground(self):
+        rows = _assist_rows(0x0C)
+        self.assertIn("Invuln:1-10F", rows["beta"].props)
+        self.assertIn("Dmg:22", rows["beta"].props)
+        self.assertIn("Dmg:12", rows["alpha"].props)
+
+    def test_the_ryu_beta_fireball_takes_the_shots_row(self):
+        # Ryu's beta fireball: the strength row 49 has no damage, the shot's own row is `shl00_00_tbl[atck_level + type * 2].atck_no`,
+        # 48 (`src/shl00_00.c:21-26,83,213`), whose damage is the assist's. The row is named in the override (`shot_hit`).
+        props = _assist_rows(0x00)["beta"].props
+        self.assertIn("Dmg:14", props)
+        self.assertNotIn("Dmg:0", props)
+
+    def test_a_shot_hit_override_needs_a_source_and_a_row_with_damage(self):
+        for bad in ({"no": 48}, {"source": "shl00_00.c:20"}, {"no": 49, "source": "shl00_00.c:20"}):
+            with self.subTest(bad=bad):
+                over = {"assists": {"beta": {"shot_hit": bad}}}
+                with self.assertRaises(ValueError):
+                    gm.build_page(REPO, 0x00, DISC, bounce_rules=gm.c_data.parse_bounce_rules(REPO), ref_damage={}, overrides={**self._ryu_over(), **over})
+
+    def _ryu_over(self):
+        return {k: v for k, v in (mc.load_overrides(0x00) or {}).items() if k != "assists"}
+
+    def test_the_omega_red_beta_assist_takes_the_strike_row_of_its_level(self):
+        # `strike_tbl[1][2]` is 0x3a, the heavy kick's row (`src/s_pl30.c:1581-1585,1607`): damage 16, a launch
+        props = _assist_rows(0x30)["beta"].props
+        self.assertIn("Dmg:16", props)
+        self.assertIn("Launch", props)
+
+    def test_no_assist_row_shows_zero_damage(self):
+        for cid in (0x00, 0x30):
+            for slot, row in _assist_rows(cid).items():
+                with self.subTest(char=cid, slot=slot):
+                    self.assertNotIn("Dmg:0", row.props)
+
+    def test_the_optic_blast_assist_takes_the_fighters_hit(self):
+        self.assertIn("Dmg:10", _assist_rows(0x06)["alpha"].props)  # row 0x31, not the Variable Counter's 0x41 (`src/s_pl06.c:1142-1143`)
+        self.assertNotIn("Dmg:16", _assist_rows(0x06)["alpha"].props)
+
+    def test_without_the_reader_the_rows_are_as_before(self):
+        with mock.patch.object(mc, "assist_start", return_value=None):
+            rows = _assist_rows(0x0C)
+        self.assertIn("Invuln:1-14F", rows["beta"].props)
+        self.assertIn("Dmg:14", rows["alpha"].props)
+
+    def test_the_row_keeps_its_stance_for_the_editor(self):
+        self.assertIs(_assist_rows(0x0C)["beta"].air, False)
+        self.assertIs(_assist_rows(0x17)["alpha"].air, False)  # Viper Beam: `viper_ck` gives 0 and `com_viper_0..2` are not read (`src/s_pl17.c:35-38,185`)
+        self.assertIsNone(_assist_rows(0x07)["gamma"].air)  # Drill Claw: no check value to compare (`drill_ck`, `src/s_pl07.c:180`)
+
+
 if __name__ == "__main__":
     unittest.main()

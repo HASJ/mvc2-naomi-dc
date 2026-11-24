@@ -806,7 +806,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         cur = (self.current_action.group, self.current_action.anim_idx)
         refs: List[Tuple[int, int]] = []
         if self.current_move is not None:
-            states = self.current_move.states_for(self.current_version_key) or self.current_move.states
+            air = _ed.move_air(self.current_move, self.current_editor_move)
+            states = self.current_move.states_for(self.current_version_key, air, vc=True) or self.current_move.states  # the states a Variable Counter plays are in the list
             refs = [s.ref for s in states]
         elif self.current_editor_move is not None:
             refs = [(g, a) for g, a, _eff in self.current_editor_move.states]
@@ -2550,7 +2551,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self._refresh_version_dropdown()
         if mv.states:
             # Prefer first non-effect state with attack frames, else first state
-            v_states = mv.states_for(self.current_version_key) or mv.states
+            v_states = mv.states_for(self.current_version_key, _ed.move_air(mv)) or mv.states  # no row: its command's stance
             prim = self._pick_primary_state(v_states)
             self._jump_to_state(prim.group, prim.anim, sync_hit=self.var_sync_action_hit.get())
         else:
@@ -2625,15 +2626,16 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                 self.current_editor_move = same[0]
                 self._refresh_move_dropdown()
         # If current state isn't valid for this version, switch to matching state
+        air = _ed.move_air(self.current_move, self.current_editor_move)  # the stance of the version's row
         if self.current_action:
             cur_ref = (self.current_action.group, self.current_action.anim_idx)
-            v_states = self.current_move.states_for(self.current_version_key)
+            v_states = self.current_move.states_for(self.current_version_key, air, vc=True)  # a Variable Counter's state is valid too
             if v_states and not any(s.ref == cur_ref for s in v_states):
                 prim = self._pick_primary_state(v_states)
                 self._jump_to_state(prim.group, prim.anim, sync_hit=self.var_sync_action_hit.get())
                 return
         if self.var_sync_action_hit.get():
-            hid = self.current_move.primary_hit(self.current_version_key)
+            hid = self.current_move.primary_hit(self.current_version_key, air)
             if hid is not None:
                 self._select_atck_no(hid, from_sync=True)
         self._refresh_move_timeline()
@@ -2786,8 +2788,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             self.var_move_notes.set("")
             return
 
-        # Sum timing across main (non-effect) states for current version
-        states = mv.states_for(self.current_version_key) or mv.states
+        # Sum timing across main (non-effect) states for current version, in the stance of its row
+        states = mv.states_for(self.current_version_key, _ed.move_air(mv, self.current_editor_move)) or mv.states
         total_f = 0
         main_count = 0
         for st in states:
@@ -2891,7 +2893,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                         hi = next((h for h in mv.hits if h.atck_no == atck_no), None)
                         if hi and hi.versions:
                             self.current_version_key = next((v.key for v in mv.versions if v.key in hi.versions), self.current_version_key)
-                        v_states = mv.states_for(self.current_version_key) or mv.states
+                        # the stance that plays this hit row, else the move's own
+                        v_states = mv.states_for(self.current_version_key, _ed.move_air(mv, self.current_editor_move, hi)) or mv.states
                         if v_states:
                             prim = self._pick_primary_state(v_states)
                             self._jump_to_state(prim.group, prim.anim, sync_hit=False)
@@ -4751,7 +4754,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             self._pick_editor_move(em)
             self._refresh_move_dropdown()
             return
-        states = mv.states_for(vkey) or mv.states
+        states = mv.states_for(vkey, _ed.move_air(mv)) or mv.states  # no page row: its command's stance
         if states:
             prim = self._pick_primary_state(states)
             self._jump_to_state(prim.group, prim.anim, sync_hit=self.var_sync_action_hit.get())

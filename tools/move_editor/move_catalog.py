@@ -33,6 +33,9 @@ from .csrc import (
     Unknown,
     Ver,
     c_eval,
+    _STANCE_OF,
+    enclosing_guards,
+    is_control_header,
     parse_functions,
     parse_tables,
     referenced_functions,
@@ -74,7 +77,8 @@ class StateInfo:
     effect: bool = False  # played by a projectile / effect object, not by the fighter
     tags: Tuple[Tuple[str, int], ...] = ()
     custom_label: bool = False
-    stance: str = ""  # "ground" or "air": only a move that starts in that stance plays it (`_stance_states`); "": both do
+    stance: str = ""  # "ground", "air" or "crouch": only a move that starts in that stance plays it (`_stance_states`); "": every start does
+    vc_only: bool = False  # only the `pl_w->team_type == 3` branch reaches it: a Variable Counter plays it, a fighter and an assist do not (`_derive_move`, `_add_vc_states`)
 
     @property
     def ref(self) -> Tuple[int, int]:
@@ -90,6 +94,8 @@ class HitInfo:
     note: str = ""
     variable_counter: bool = False
     effect: bool = False
+    stance: str = ""  # "ground", "air" or "crouch": the stance whose start alone assigns it (`StateInfo.stance`); "" any
+    vc_only: bool = False  # only the `pl_w->team_type == 3` branch assigns it (`StateInfo.vc_only`)
 
 
 @dataclass
@@ -118,24 +124,39 @@ class MoveEntry:
     form_label: str = ""  # that form's name, for lists
     funcs_seen: List[str] = field(default_factory=list)  # the fighter's routines the move's walk visited, in order
     hit_from_mark: bool = False  # a routine of the move sets `atck_no = pl_w->cg_flag1`: the hit row is the animation's own mark, not a constant
+    # the `routine_2` the move's command checks start it with from a ground and from an air command (`_start_routine_2`); a
+    # stance whose checks give no value maps to None
+    start_routine_2: Dict[str, Optional[int]] = field(default_factory=dict)
     version_levels: Dict[str, int] = field(default_factory=dict)  # version key -> the `atck_level` the move runs with, where its command check remaps it (`_ck_level_map`)
     super_freeze: bool = False  # a routine of the move calls `pl_hyper_start` / `pl_hyper_flash`: the move stops the game with a super freeze
 
     def version(self, key: str) -> Optional[Version]:
         return next((v for v in self.versions if v.key == key), None)
 
-    def states_for(self, vkey: str, air: Optional[bool] = None) -> List[StateInfo]:
-        """The states of version `vkey`. `air` is the stance the move starts in: False drops the states that only the air start
-        plays, True drops those that only the ground start plays, and None keeps the states of both."""
-        drop = "" if air is None else "air" if not air else "ground"
-        return [s for s in self.states if (not s.versions or vkey in s.versions or vkey == "*") and not (drop and s.stance == drop)]
+    def states_for(self, vkey: str, air: Optional[bool] = None, vc: bool = False) -> List[StateInfo]:
+        """The states of version `vkey`. `air` is the stance the move starts in: False (standing) keeps the states of no stance
+        and those of "ground", True those of no stance and those of "air", and None keeps them all. The states only a Variable
+        Counter plays (`StateInfo.vc_only`) are left out unless `vc` is true: a page row, an assist and the timing are of a
+        fighter, and the move editor passes `vc` where it lists what the move can play."""
+        keep = None if air is None else ("", "air") if air else ("", "ground")
+        return [
+            s for s in self.states
+            if (not s.versions or vkey in s.versions or vkey == "*") and (keep is None or s.stance in keep) and (vc or not s.vc_only)
+        ]
 
-    def hits_for(self, vkey: str) -> List[HitInfo]:
-        return [h for h in self.hits if not h.versions or vkey in h.versions or vkey == "*"]
+    def hits_for(self, vkey: str, air: Optional[bool] = None, vc: bool = False) -> List[HitInfo]:
+        """The hits of version `vkey`; `air` keeps those of the stance the move starts in, and `vc` keeps those only a Variable
+        Counter assigns, as in `states_for`."""
+        keep = None if air is None else ("", "air") if air else ("", "ground")
+        return [
+            h for h in self.hits
+            if (not h.versions or vkey in h.versions or vkey == "*") and (keep is None or h.stance in keep) and (vc or not h.vc_only)
+        ]
 
-    def primary_hit(self, vkey: str) -> Optional[int]:
-        """The move's own main hit-data row for this version (first non-projectile, non-variable-counter)."""
-        cands = self.hits_for(vkey)
+    def primary_hit(self, vkey: str, air: Optional[bool] = None) -> Optional[int]:
+        """The move's own main hit-data row for this version (first non-projectile, non-variable-counter), of the stance `air`
+        the move starts in (None: any)."""
+        cands = self.hits_for(vkey, air)
         for pred in (lambda h: not h.effect and not h.variable_counter, lambda h: not h.variable_counter, lambda h: True):
             for h in cands:
                 if pred(h):
@@ -328,6 +349,7 @@ class _Defs:
     values: Dict[str, int]
     sp_by_value: Dict[int, Tuple[str, str]]  # value -> (symbol, comment)
     at_by_value: Dict[int, Tuple[str, str]]
+    pl_values: Dict[str, int] = field(default_factory=dict)  # the player's constants of `include/pl_def.h` (`PL_NORM`, `STANCE_STAND`)
 
 
 def _parse_defs(root: Path, char_id: int) -> _Defs:
@@ -349,7 +371,14 @@ def _parse_defs(root: Path, char_id: int) -> _Defs:
                 at[val] = (sym, cmt)
     # keys / flags used by command arrays
     values.update({"KEY_UP": 0x2000, "KEY_DOWN": 0x1000, "KEY_FORWARD": 0x0800, "KEY_BACK": 0x0400})
-    return _Defs(values, sp, at)
+    pl: Dict[str, int] = {}
+    q = root / "include" / "pl_def.h"
+    if q.exists():
+        for line in q.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = re.match(r"^\s*#\s*define\s+(\w+)\s+(0x[0-9a-fA-F]+|\d+)\b", line)
+            if m:
+                pl[m.group(1)] = int(m.group(2), 0)
+    return _Defs(values, sp, at, pl)
 
 
 _COM_RE = re.compile(r"(?:static\s+)?Uint16\s+(com_\w+)\s*\[\s*\]\s*=\s*\{([^}]*)\}")
@@ -380,6 +409,7 @@ class CommandInfo:
     is_air: bool
     func: str = ""  # the function that calls the checker
     window: int = 0
+    is_ground: bool = False  # COM_GROUND: checked on the ground only (with neither flag, in either stance)
 
 
 _CHECKER_KIND = {"nml": "nml", "tame": "tame", "seq": "seq", "rot": "rot", "renda": "renda", "hold": "hold"}
@@ -515,7 +545,7 @@ def parse_command_infos(stripped: str, defs: _Defs, funcs: Optional[Dict[str, CF
         keys = [[p.strip() for p in k.split("|")] for k in items[4:]]
         notation, pks = _format_command(kind, window, flags, keys)
         out.append(
-            CommandInfo(name, kind, sp_type, sym, notation, pks, "COM_HYPER" in flags, "COM_AIR" in flags, fname, window)
+            CommandInfo(name, kind, sp_type, sym, notation, pks, "COM_HYPER" in flags, "COM_AIR" in flags, fname, window, "COM_GROUND" in flags)
         )
     return out
 
@@ -625,6 +655,8 @@ class _Collected:
     funcs_seen: List[str] = field(default_factory=list)
     texts: Dict[str, str] = field(default_factory=dict)  # function -> body text (for version usage)
     unread_chars: Set[Tuple[str, int]] = field(default_factory=set)  # the fighter's `pl_char_set` calls the walk ran and could not read
+    missing_idx: Set[int] = field(default_factory=set)  # values the move gives a `start` field whose jump-table entry the walk did not visit
+    open_dispatch: bool = False  # the move gives a `start` field a value the walk cannot read: a table call on it may take any entry
 
 
 def _dfs_collect(
@@ -642,22 +674,37 @@ def _dfs_collect(
     sp_type: Optional[int] = None,
     level_map: Optional[Dict[Ver, int]] = None,
     stance: Optional[str] = None,
+    start: Optional[Dict[str, int]] = None,
+    more_idx: Optional[Set[int]] = None,
+    standard: bool = True,
 ) -> _Collected:
     """With `form_env` (the character's form, as `{field: value}`) the walk follows only what that form runs: branches
     on the field are decided, and a function is visited only when a line that runs names it.
 
-    `stance` ("ground" or "air") is the stance the move starts in: the fighter's tests of it are decided (see `FunctionWalker`),
-    and a function is visited only when a line that runs names it. The effects the move spawns are walked without it.
+    `stance` ("ground", "crouch" or "air") is the stance the move starts in: the fighter's tests of it are decided (see
+    `FunctionWalker`), and a function is visited only when a line that runs names it. The effects the move spawns are walked
+    without it. `start` (`{"routine_2": 0}`) gives fighter fields their value at the start: a jump-table call indexed by one
+    takes the entry of the value the walk knows there, plus `more_idx`. A value the move gives the field later whose entry the
+    walk did not visit goes into `missing_idx` (the caller walks again with it in `more_idx`).
 
     `sp_type` is the `pl_sp_type` of the move walked and `level_map` the `atck_level` its command check enters it with (see
-    `FunctionWalker`); `read_tables` false keeps the walk from reading a hit row out of a table (the level is not known)."""
+    `FunctionWalker`); `read_tables` false keeps the walk from reading a hit row out of a table (the level is not known).
+
+    `standard` false makes the walk follow the `pl_w->team_type == 3` branches too (`_derive_move` reads what only they reach)."""
     walker = FunctionWalker(
         defs.values, combos, extra, form_env, src.int_tables if form_env else None,
-        atck_tables=src.int_tables if read_tables else None, sp_type=sp_type, level_map=level_map, stance=stance,
+        atck_tables=src.int_tables if read_tables else None, sp_type=sp_type, level_map=level_map, stance=stance, start=start, standard=standard,
     )
     out = _Collected()
     visited: Set[str] = set()
     visited_effects = visited_effects if visited_effects is not None else set()
+    more = set(more_idx or ())
+
+    def fixed(name: str) -> Optional[Dict[Tuple[int, str, str], Set[int]]]:
+        # the jump-table calls of `name` whose index the walk knows (`FunctionWalker.dispatch`)
+        if not start:
+            return None
+        return {k: vals | more for k, vals in walker.dispatch.items() if vals is not None and walker.dispatch_fn.get(k) == name}
 
     def visit(name: str) -> None:
         if name in visited or name not in src.funcs:
@@ -669,23 +716,33 @@ def _dfs_collect(
         evs = walker.walk(fn)
         for ev in evs:
             if ev.kind == "spawn" and depth < 3:
-                _resolve_spawn(ev, src, defs, out, depth, visited_effects)
+                _resolve_spawn(ev, src, defs, out, depth, visited_effects, standard)
             if effect_prefix:
                 out.effect_events.append((ev, effect_prefix))
             else:
                 out.events.append(ev)
         live = walker.live.get(name, set()) if form_env or stance else None
-        for child in referenced_functions(fn, src.funcs, src.tables, bindings, live):
+        for child in referenced_functions(fn, src.funcs, src.tables, bindings, live, fixed(name)):
             visit(child)
 
     for r in roots:
         visit(r)
     out.unread_chars = set(walker.unread_chars)
+    for f, values in walker.assigned.items():
+        if None in values and any(vals is not None for vals in walker.dispatch.values()):
+            out.open_dispatch = True
+        for key, vals in walker.dispatch.items():
+            if vals is None:
+                continue
+            owner = src.funcs[walker.dispatch_fn[key]]
+            for j in {v for v in values if v is not None} - vals - more:
+                if any(t not in visited for t in referenced_functions(owner, src.funcs, src.tables, None, {key[0]}, {key: {j}})):
+                    out.missing_idx.add(j)
     return out
 
 
 def _resolve_spawn(
-    ev: Event, src: _Src, defs: _Defs, out: _Collected, depth: int, visited: Set[Tuple]
+    ev: Event, src: _Src, defs: _Defs, out: _Collected, depth: int, visited: Set[Tuple], standard: bool = True
 ) -> None:
     m = re.match(r"^((?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2})", ev.name)
     if not m:
@@ -736,6 +793,7 @@ def _resolve_spawn(
         effect_prefix=prefix,
         depth=depth + 1,
         visited_effects=visited,
+        standard=standard,
     )
     out.effect_events.extend(sub.effect_events)
     for fnm in sub.funcs_seen:
@@ -826,6 +884,200 @@ def _entry_type_and_levels(src: _Src, defs: _Defs, sp_types: Sequence[int]) -> T
     return (sp_types[0] if sp_types else None), {}
 
 
+_ROUTINE_2_SET_RE = re.compile(r"\bpl_w\s*->\s*routine_2\s*=(?!=)\s*([^;]+);")
+_ROUTINE_2_STEP_RE = re.compile(r"\bpl_w\s*->\s*routine_2\s*(?:\+\+|--|[-+*/%&|^]=)|(?:\+\+|--)\s*pl_w\s*->\s*routine_2\b")
+
+
+def _routine_2_value(rhs: str, defs: _Defs) -> Optional[int]:
+    """The value of `pl_w->routine_2 = rhs`, where `rhs` may chain further assignments (`pl_w->routine_3 = 0`): the last
+    operand, a number or a constant (`PL_NORM`, `include/pl_def.h:62`). None for anything else."""
+    last = rhs.split("=")[-1].strip()
+    if not re.fullmatch(r"0[xX][0-9a-fA-F]+|\d+|[A-Z_][A-Z0-9_]*", last):
+        return None
+    try:
+        return c_eval(last, {**defs.pl_values, **defs.values})
+    except Unknown:
+        return None
+
+
+_CONTROL_RE = re.compile(r"\b(?:if|else|for|while|do|switch|case|default)\b")
+_PERSONAL_SWITCH_RE = re.compile(r"\bswitch\s*\(\s*pl_w\s*->\s*pl_personal\s*\)\s*\{")
+_STANCE_SET_RE = re.compile(r"\bpl_w\s*->\s*pl_stance\s*=(?!=)\s*([^;]+);")
+
+
+def assist_start(src: "_Src", defs: _Defs, char_id: int, personal: int) -> Optional[Tuple[str, Optional[int]]]:
+    """(stance, routine_2) the partner starts the assist move of slot `personal` (0 alpha, 1 beta, 2 gamma) with.
+
+    The partner lands and `act_change_assist_move` sets `pl_w->pl_stance = STANCE_STAND ;` before it calls the character's
+    `plXX_sp_assist` (`src/pl_main.c:1682,1690`; slot 18, `TBL_SP_ASSIST`, `include/pl_work.h:511`). That routine sets
+    `routine_2` (`pl_w->routine_2 = pl_w->routine_3 = pl_w->routine_1 = PL_NORM ;`, `src/s_pl0c.c:3036`), and in the case of
+    the slot may set it again (Hulk's gamma `pl_w->routine_2 = 1 ;`, `src/s_pl0d.c:2558`) or set the stance (Mega Man's
+    buster `pl_w->pl_stance = STANCE_STAND ;`, `src/s_pl1c.c:4483`). The stance is "ground" for `STANCE_STAND`, "crouch"
+    or "air" for the others. routine_2 is None when the routine gives it no number. The result is None when the routine is
+    not read with certainty: no routine, an assignment of either field under an `if` or in a block other than the
+    `switch( pl_w->pl_personal )` and its cases, a stance it does not name, or a case it cannot find."""
+    fn = src.funcs.get("pl%02x_sp_assist" % char_id)
+    if fn is None:
+        return None
+    text = fn.text
+    lines = text.split("\n")
+    m = _PERSONAL_SWITCH_RE.search(text)
+    picked: List[str] = []
+    if m is None:
+        picked = lines
+    else:
+        start = text.count("\n", 0, m.start())
+        depth = 0
+        end = None
+        for i in range(start, len(lines)):
+            depth += lines[i].count("{") - lines[i].count("}")
+            if depth == 0 and i > start:
+                end = i
+                break
+        if end is None:
+            return None
+        if start and is_control_header(lines[start - 1].strip()):
+            return None  # the whole switch is the statement of a braceless `if`, `else`, `for` or `while`
+        cases: List[str] = []
+        taking = False
+        returned = False
+        for line in lines[start + 1 : end]:
+            labels = re.findall(r"\bcase\s+(\w+)\s*:", line)
+            if labels or re.match(r"^\s*default\s*:", line):
+                taking = taking or str(personal) in labels
+                if taking and re.sub(r"^\s*(?:(?:case\s+\w+|default)\s*:\s*)+", "", line).strip():
+                    return None  # a statement on the label's line
+                continue
+            if not taking:
+                continue
+            body = line.strip()
+            if re.match(r"^break\s*;$", body) and not (cases and is_control_header(cases[-1].strip())):
+                break
+            if re.search(r"\bbreak\b|\bgoto\b", body):
+                return None  # a `break` that is not a line of its own, a conditional `break`, or a jump
+            cases.append(line)
+            if re.match(r"^return\b", body) and not is_control_header(cases[-2].strip() if len(cases) > 1 else ""):
+                returned = True  # nothing after the switch runs
+                break
+        if not cases:
+            return None
+        picked = lines[:start] + cases + ([] if returned else lines[end + 1 :])
+    stance = "ground"
+    routine: Optional[int] = None
+    depth = 0
+    prev = ""
+    may_exit = False  # an earlier line may have returned: what follows may not run
+    for line in picked:
+        body = line.strip()
+        if not body:
+            continue
+        found = [x.start() for x in (_ROUTINE_2_SET_RE.search(body), _STANCE_SET_RE.search(body), _ROUTINE_2_STEP_RE.search(body)) if x]
+        if found:
+            before = body[: min(found)]
+            if may_exit or depth + before.count("{") - before.count("}") > 1 or _CONTROL_RE.search(before) or is_control_header(prev):
+                return None
+        rt = re.search(r"\breturn\b", body)
+        if rt and (_CONTROL_RE.search(body[: rt.start()]) or is_control_header(prev) or depth > 1):
+            may_exit = True
+        depth += body.count("{") - body.count("}")
+        for r in _ROUTINE_2_SET_RE.finditer(body):
+            routine = _routine_2_value(r.group(1), defs)
+        if _ROUTINE_2_STEP_RE.search(body):
+            routine = None
+        for r in _STANCE_SET_RE.finditer(body):
+            name = r.group(1).strip()
+            if name not in _STANCE_OF:
+                return None
+            stance = _STANCE_OF[name]
+        prev = body
+    return stance, routine
+
+
+def assist_air(
+    move: MoveEntry, start: Optional[Tuple[str, Optional[int]]], checks: Optional[Dict[str, Optional[int]]] = None
+) -> Optional[bool]:
+    """The `air` argument of `states_for` and `primary_hit` for the assist that starts `move` with `start` (`assist_start`).
+
+    The assist runs what a command of the same stance runs when it starts the move in the same stance and with the same
+    `routine_2` as that command's check. `checks` holds those values (`_start_routine_2`) for the sp type the assist sets;
+    None takes the move's (`move.start_routine_2`). Spider-Man's Web Swing gets `PL_NORM` from both `pl0c_sp_assist` and its
+    check (`src/s_pl0c.c:3036`), so the assist plays the ground branch of `swing_init`. Cyclops's Optic Blast groups five sp
+    types, and the check of one, `catch_com_ck`, gives no value; the assist sets `pl06_sp_blast` (`src/s_pl06.c:2846`), whose
+    `blast_ck` gives 0 (`src/s_pl06.c:177`). The result is None, every stance, when the start is unknown, is a crouch, or
+    gives a `routine_2` the command does not: Hulk's gamma sets `pl_w->routine_2 = 1 ;` (`src/s_pl0d.c:2558`) while
+    `charge_ck` sets it only when `!pl_w->team_no` (`src/s_pl0d.c:131`)."""
+    if start is None or start[0] not in ("ground", "air") or start[1] is None:
+        return None
+    stance, routine = start
+    if (move.start_routine_2 if checks is None else checks).get(stance) != routine:
+        return None
+    return stance == "air"
+
+
+def _routine_2_fixed(texts: Sequence[str], defs: _Defs) -> bool:
+    """The move's own routines (`texts`) never count `pl_w->routine_2` and give it numbers only, so the value it starts with
+    picks one routine for the whole move (`sp_soul_jmp[pl_w->routine_2]`, `src/s_pl03.c:1446`). A move that counts its phases
+    with it (`shienbu_init`, `src/s_pl14.c:1335`) runs every entry of its table in turn."""
+    for t in texts:
+        if _ROUTINE_2_STEP_RE.search(t):
+            return False
+        if any(_routine_2_value(m.group(1), defs) is None for m in _ROUTINE_2_SET_RE.finditer(t)):
+            return False
+    return True
+
+
+def _check_routine_2(src: _Src, defs: _Defs, name: str) -> Optional[int]:
+    """The `routine_2` a command check routine starts the move with: `soul_ck` 0 and `jsoul_ck` 1 (`src/s_pl03.c:152,170`).
+    None when the check sets none, sets two different values, sets one under a condition, counts it, or calls a routine of
+    the file that sets it."""
+    fn = src.funcs.get(name)
+    if fn is None:
+        return None
+    called = [name]
+    for n in called:
+        for callee in referenced_functions(src.funcs[n], src.funcs, src.tables):
+            if callee not in called:
+                called.append(callee)
+    if any(_ROUTINE_2_SET_RE.search(src.funcs[n].text) or _ROUTINE_2_STEP_RE.search(src.funcs[n].text) for n in called[1:]):
+        return None
+    if _ROUTINE_2_STEP_RE.search(fn.text):
+        return None
+    values: Set[Optional[int]] = set()
+    depth = 0
+    prev = ""
+    for ln, text in fn.lines:
+        for m in _ROUTINE_2_SET_RE.finditer(text):
+            before = text[: m.start()]
+            # the assignment is a plain statement of the function's own block: no other block (`if`, `switch`, `for`, a bare
+            # `{`), no control keyword before it on its line, and no braceless header on the line before
+            if depth + before.count("{") - before.count("}") != 1 or _CONTROL_RE.search(before) or is_control_header(prev):
+                return None
+            values.add(_routine_2_value(m.group(1), defs))
+        depth += text.count("{") - text.count("}")
+        if text.strip():
+            prev = text.strip()
+    return next(iter(values)) if len(values) == 1 else None
+
+
+def _start_routine_2(src: _Src, defs: _Defs, sp_types: Sequence[int]) -> Dict[str, Optional[int]]:
+    """{"ground": value, "air": value}: the `routine_2` the move starts with from a ground command and from an air command,
+    read from their check routines (`_check_routine_2`). A command with COM_GROUND counts for the ground, one with COM_AIR for
+    the air, one with neither for both. A stance whose checks give no value, or two values, gets None."""
+    infos = [c for c in parse_command_infos(src.stripped, defs, src.funcs) if c.sp_type is not None and c.sp_type in sp_types]
+    # an array no line of the file names but its own definition is read by no check (`com_viper_0..2`, marked `/* not read */`,
+    # `src/s_pl17.c:35-38`): no command starts the move through it
+    infos = [c for c in infos if len(re.findall(rf"\b{re.escape(c.name)}\b", src.stripped)) > 1]
+    out: Dict[str, Optional[int]] = {}
+    for stance in ("ground", "air"):
+        values = {
+            _check_routine_2(src, defs, c.func) if c.func else None
+            for c in infos
+            if not (c.is_air if stance == "ground" else c.is_ground)
+        }
+        out[stance] = next(iter(values)) if len(values) == 1 else None
+    return out
+
+
 def _derive_move(
     key: str,
     roots: Sequence[str],
@@ -867,6 +1119,12 @@ def _derive_move(
     hit_infos: Dict[int, HitInfo] = {}
     timers: Dict[Tuple[str, int, str], CodeTimer] = {}
     vercode_lines: Dict[Tuple[str, int], str] = {}
+    dead: Dict[str, Set[int]] = {}
+
+    def overwritten(name: str) -> Set[int]:
+        if name not in dead:
+            dead[name] = _overwritten_atck(src.funcs[name], set(src.funcs)) if name in src.funcs else set()
+        return dead[name]
 
     def process(
         events: List[Tuple[Event, bool, str]],
@@ -875,6 +1133,7 @@ def _derive_move(
         timers: Dict[Tuple[str, int, str], CodeTimer],
         vercode_lines: Dict[Tuple[str, int], str],
     ) -> None:
+        events = [e for e in events if not (e[0].kind == "atck" and not e[1] and e[0].line in overwritten(e[0].func))]
         # per (func, version) hit ids assigned inside that function
         fn_atcks: Dict[Tuple[str, str, Ver], List[Tuple[int, int]]] = {}
         for ev, is_eff, pref in events:
@@ -923,17 +1182,59 @@ def _derive_move(
         return [(e, False, "") for e in c.events] + [(e, True, p) for e, p in c.effect_events]
 
     process(tagged(col), states, hit_infos, timers, vercode_lines)
-    by_stance: Dict[str, Dict[Tuple[int, int], StateInfo]] = {}
-    complete: Dict[str, bool] = {}
-    if any(_STANCE_TEST_RE.search(t) for t in col.texts.values()):
-        for stance in ("ground", "air"):
-            by_stance[stance] = {}
-            sc = _dfs_collect(roots, src, defs, combos, stance=stance, **walk_kw)
-            process(tagged(sc), by_stance[stance], {}, {}, {})
-            # the walk read every state the walk of both branches read (`fang_init`, `src/s_pl0e.c:927-929`, sets `no` in a
-            # chained assignment the walk cannot read: on the ground it never knows the state)
-            complete[stance] = not (sc.unread_chars - col.unread_chars)
+    move.start_routine_2 = _start_routine_2(src, defs, sp_types)
 
+    def stance_walks(c: _Collected, standard: bool):
+        """The walks of `c`'s move that start it in each stance its code tells apart (`_stance_states`): the states and hits each
+        one reads, and whether each one read everything the walk of both branches read."""
+        by_stance: Dict[str, Dict[Tuple[int, int], StateInfo]] = {}
+        hits_by_stance: Dict[str, Dict[int, HitInfo]] = {}
+        complete: Dict[str, bool] = {}
+        own_texts = [src.funcs[n].text for n in c.funcs_seen if n in src.funcs]
+        starts = move.start_routine_2 if _routine_2_fixed(own_texts, defs) else {}
+        switch = [t for t in own_texts if re.search(r"\bswitch\s*\(\s*pl_w\s*->\s*pl_stance\s*\)", t)]
+        differ = None not in (starts.get("ground"), starts.get("air")) and starts.get("ground") != starts.get("air")
+        if any(_STANCE_TEST_RE.search(t) for t in c.texts.values()) or switch or differ:
+            stances = ("ground", "air") + (("crouch",) if any(re.search(r"\bcase\s+STANCE_CROUCH\b", t) for t in switch) else ())
+            for stance in stances:
+                by_stance[stance] = {}
+                hits_by_stance[stance] = {}
+                seed = starts.get("air" if stance == "air" else "ground")
+                start = {"routine_2": seed} if seed is not None else None
+                more: Set[int] = set()
+                for _ in range(4):
+                    sc = _dfs_collect(roots, src, defs, combos, stance=stance, start=start, more_idx=more, standard=standard, **walk_kw)
+                    if not sc.missing_idx - more:
+                        break
+                    more |= sc.missing_idx
+                process(tagged(sc), by_stance[stance], hits_by_stance[stance], {}, {})
+                # the walk read every state the walk of both branches read (`fang_init`, `src/s_pl0e.c:927-929`, sets `no` in a
+                # chained assignment the walk cannot read: on the ground it never knows the state), and every routine the start's
+                # `routine_2` can pick
+                complete[stance] = not (sc.unread_chars - c.unread_chars) and not sc.open_dispatch and not (sc.missing_idx - more)
+        return by_stance, hits_by_stance, complete
+
+    by_stance, hits_by_stance, complete = stance_walks(col, True)
+    if hits_by_stance:
+        _stance_hits(hit_infos, hits_by_stance, complete)
+    # what only a Variable Counter reaches: a walk that follows the `pl_w->team_type == 3` branches too, minus what the standard
+    # walk found (`FunctionWalker`, `standard`)
+    vc_states: List[StateInfo] = []
+    if any(_VC_BRANCH_RE.search(t) for t in col.texts.values()):
+        vcol = _dfs_collect(roots, src, defs, combos, standard=False, **walk_kw)
+        vstates: Dict[Tuple[int, int], StateInfo] = {}
+        vhits: Dict[int, HitInfo] = {}
+        process(tagged(vcol), vstates, vhits, {}, {})
+        v_by_stance, v_hits_by_stance, v_complete = stance_walks(vcol, False)
+        if v_hits_by_stance:
+            _stance_hits(vhits, v_hits_by_stance, v_complete)
+        for hid, hi in vhits.items():
+            if hid not in hit_infos:
+                hi.vc_only = True
+                hit_infos[hid] = hi
+        vc_states = list(vstates.values())
+        if v_by_stance:
+            vc_states = _stance_states(vc_states, v_by_stance, v_complete)
     for hid, hi in hit_infos.items():
         sym, cmt = defs.at_by_value.get(hid, ("", ""))
         hi.sym = sym
@@ -941,10 +1242,11 @@ def _derive_move(
         hi.variable_counter = "_vc_" in sym or "variable counter" in cmt.lower()
         move.hits.append(hi)
     # primary hit first
-    move.hits.sort(key=lambda h: (h.variable_counter, h.effect))
+    move.hits.sort(key=lambda h: (h.variable_counter or h.vc_only, h.effect))
     move.states = list(states.values())
     if by_stance:
-        move.states = _stance_states(move.states, by_stance["ground"], by_stance["air"], complete["ground"], complete["air"])
+        move.states = _stance_states(move.states, by_stance, complete)
+    _add_vc_states(move.states, vc_states)
     move.timers = sorted(timers.values(), key=lambda t: (t.line, t.field_name))
     if vercode_lines:
         for (fn, ln), text in sorted(vercode_lines.items(), key=lambda kv: kv[0][1])[:4]:
@@ -952,25 +1254,45 @@ def _derive_move(
     return move
 
 
+_VC_BRANCH_RE = re.compile(r"\bteam_type\s*[!=]=\s*3\b|\b3\s*[!=]=\s*pl_w\s*->\s*team_type\b")
+
+
+def _add_vc_states(states: List[StateInfo], vc_states: List[StateInfo]) -> None:
+    """Adds to `states` the states of `vc_states` (the walk that follows the Variable Counter's branches) that `states` lacks,
+    marked `vc_only`, at the end; a state both walks play gains the hit rows the second walk gives it, after its own."""
+    have = {s.ref: s for s in states}
+    for st in vc_states:
+        cur = have.get(st.ref)
+        if cur is None:
+            st.vc_only = True
+            states.append(st)
+            have[st.ref] = st
+            continue
+        for vkey, ids in st.hits.items():
+            row = cur.hits.setdefault(vkey, [])
+            row.extend(h for h in ids if h not in row)
+
+
 _STANCE_TEST_RE = re.compile(r"\bpl_stance\s*[!=]=\s*STANCE_AIR\b|\bSTANCE_AIR\s*[!=]=\s*\w+\s*->\s*pl_stance\b")
 
 
 def _stance_states(
     states: List[StateInfo],
-    ground: Dict[Tuple[int, int], StateInfo],
-    air: Dict[Tuple[int, int], StateInfo],
-    ground_complete: bool = True,
-    air_complete: bool = True,
+    walks: Dict[str, Dict[Tuple[int, int], StateInfo]],
+    complete: Dict[str, bool],
 ) -> List[StateInfo]:
     """The move's states with the stance each one is played in.
 
-    `states` are those of the walk that follows both branches of every stance test; `ground` and `air` those of the walks that
-    start the move on the ground and in the air. A state only one of those two walks plays gets that stance, when the other walk
-    is complete (it read every state the first walk read); a state of both, or of neither, keeps `""`. A state the first walk lost (it follows both branches, so the second assignment of a variable hides
-    the first: `webball_init`, `src/s_pl0c.c:1499-1520`) is added after the state that comes before it in its own walk."""
+    `states` are those of the walk that follows both branches of every stance test; `walks` those of the walks that start the
+    move standing ("ground"), in the air ("air") and, for a move with a `switch` on the stance, crouching ("crouch"). A state
+    the air walk alone plays gets "air"; one the ground walks play and the air walk does not gets "ground", or "crouch" when
+    the standing walk does not play it either. That holds when each walk that does not play it is complete (`complete`: it read
+    every state the first walk read); any other state keeps `""`. A state the first walk lost (it follows both branches, so the
+    second assignment of a variable hides the first: `webball_init`, `src/s_pl0c.c:1499-1520`) is added after the state that
+    comes before it in its own walk."""
     out = list(states)
     have = {s.ref: s for s in out}
-    for walk in (ground, air):
+    for walk in walks.values():
         refs = list(walk)
         for i, ref in enumerate(refs):
             if ref in have:
@@ -983,11 +1305,66 @@ def _stance_states(
             out.insert(pos, walk[ref])
             have[ref] = walk[ref]
     for ref, st in have.items():
-        if ref in ground and ref not in air and air_complete:
-            st.stance = "ground"
-        elif ref in air and ref not in ground and ground_complete:
+        played = {name for name, walk in walks.items() if ref in walk}
+        if not played or len(played) == len(walks) or not all(complete[name] for name in walks if name not in played):
+            continue
+        if played == {"air"}:
             st.stance = "air"
+        elif "air" not in played:
+            st.stance = "ground" if "ground" in played else "crouch"
     return out
+
+
+_ATCK_LINE_RE = re.compile(r"^pl_w\s*->\s*atck_no\s*=(?!=)[^;]*;$")
+_ATCK_USE_RE = re.compile(
+    r"[{}]|\b(?:pl_char_set|ef_char_set2?|return|break|case|default|goto|else|if|for|while|switch|do)\b|\b(?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2}\w*_set\s*\(|\]\s*\(|\batck_no\b"
+)
+
+
+def _overwritten_atck(fn: CFunc, local: Set[str]) -> Set[int]:
+    """The lines of `fn` whose `pl_w->atck_no = ... ;` a later one replaces before anything can use it.
+
+    `jhadou_init` gives `atck_no` `atck_level + 68` and then `jhadou_atck_tbl[obj_flag][atck_level]` before its `pl_char_set`
+    (`src/s_pl22.c:1860,1870-1872`): the hit is the second value. A line counts only when both assignments are whole lines under
+    the same `if` blocks and every line between them is straight code that plays no animation, spawns no shot, calls no routine
+    of the file (`local`), jumps nowhere, opens or closes no block, holds no `if`, `for`, `while`, `switch` or `do` (a braceless
+    `if( c )` before the later assignment makes it conditional) and does not name `atck_no`, and the later assignment does not
+    read `atck_no`. Any other shape keeps both."""
+    plain = [(i, ln) for i, (ln, text) in enumerate(fn.lines) if _ATCK_LINE_RE.match(text.strip())]
+    out: Set[int] = set()
+    for (i, ln), (j, ln2) in zip(plain, plain[1:]):
+        between = [text for _, text in fn.lines[i + 1 : j]]
+        if any(_ATCK_USE_RE.search(t) for t in between):
+            continue
+        if re.search(r"\batck_no\b", fn.lines[j][1].split("=", 1)[1]):
+            continue  # the later assignment reads the earlier value (`atck_no = atck_no + 1 ;`)
+        if any(name in local for t in between for name in re.findall(r"\b([A-Za-z_]\w*)\s*\(", t)):
+            continue
+        if enclosing_guards(fn, ln) != enclosing_guards(fn, ln2):
+            continue
+        out.add(ln)
+    return out
+
+
+def _stance_hits(hits: Dict[int, HitInfo], walks: Dict[str, Dict[int, HitInfo]], complete: Dict[str, bool]) -> None:
+    """Gives each hit the stance whose walk alone assigns it, by the rule of `_stance_states`, and adds the hits a stance walk
+    finds that the walk of both branches lost: `webball_init` assigns `atck` 54 on the ground and 57 in the air and then
+    `atck_no = atck_level + atck` once (`src/s_pl0c.c:1505,1518,1521`), so the walk of both branches keeps the last value, 57."""
+    for walk in walks.values():
+        for hid, hi in walk.items():
+            if hid not in hits:
+                hits[hid] = HitInfo(hid, set(hi.versions), effect=hi.effect)
+    for hid, hi in hits.items():
+        # a row the fighter assigns belongs to the walks where the fighter assigns it: the walk of either stance's web ball shot
+        # keeps the last value of `atck = 54 ; if( ew->type ) atck = 57 ;` (`shl0c_00_init`, `src/shl0c_00.c:88-90`), and on
+        # the ground the fighter's own row is 54
+        played = {name for name, walk in walks.items() if hid in walk and (hi.effect or not walk[hid].effect)}
+        if not played or len(played) == len(walks) or not all(complete[name] for name in walks if name not in played):
+            continue
+        if played == {"air"}:
+            hi.stance = "air"
+        elif "air" not in played:
+            hi.stance = "ground" if "ground" in played else "crouch"
 
 
 def _order_hits(hits: Sequence[int], defs: _Defs) -> List[int]:
@@ -1119,8 +1496,8 @@ def _entry_signature(m: MoveEntry) -> Tuple:
         m.command,
         tuple(m.alt_commands),
         tuple((v.key, v.combos) for v in m.versions),
-        tuple((s.ref, tuple(s.funcs), tuple(sorted(s.versions)), s.effect, s.tags, tuple(sorted((k, tuple(h)) for k, h in s.hits.items())), s.stance) for s in m.states),
-        tuple((h.atck_no, tuple(sorted(h.versions)), h.effect, h.variable_counter) for h in m.hits),
+        tuple((s.ref, tuple(s.funcs), tuple(sorted(s.versions)), s.effect, s.tags, tuple(sorted((k, tuple(h)) for k, h in s.hits.items())), s.stance, s.vc_only) for s in m.states),
+        tuple((h.atck_no, tuple(sorted(h.versions)), h.effect, h.variable_counter, h.stance, h.vc_only) for h in m.hits),
         tuple((t.func, t.line, t.field_name, tuple(sorted(t.values.items()))) for t in m.timers),
         tuple(m.notes),
         m.super_freeze,
@@ -1336,6 +1713,26 @@ def _ref(v) -> Tuple[int, int]:
     return int(v[0]), int(v[1])
 
 
+def _add_hit_row(move: MoveEntry, h: dict) -> None:
+    """A `hits_add` entry in its object form: `{"no": "0x39", "label": "...", "versions": ["LK"], "source": "s_pl30.c:1607-1608"}`.
+
+    It adds a hit row the routine reads out of a static table by an index the catalog does not follow (Omega Strike takes
+    `strike_tbl[lw->level][2]`, `src/s_pl30.c:1607`), for the versions it names (all of them when `versions` is left out). The
+    `source` line is required: it cites the code the row was read from. A row the move already lists gains the versions."""
+    if not str(h.get("source") or "").strip():
+        raise ValueError(f"a `hits_add` entry of {move.key} needs a `source` (s_plXX.c:line)")
+    no = int(str(h["no"]), 0)
+    versions = {str(v) for v in h.get("versions") or ()}
+    unknown = versions - {v.key for v in move.versions} - {"*"}
+    if unknown:
+        raise ValueError(f"a `hits_add` entry of {move.key} names versions the move lacks: {sorted(unknown)}")
+    cur = next((x for x in move.hits if x.atck_no == no), None)
+    if cur is None:
+        move.hits.append(HitInfo(no, versions, label=str(h.get("label") or "")))
+    elif cur.versions:  # an empty set is every version already
+        cur.versions = cur.versions | versions if versions else set()
+
+
 def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = None) -> None:
     """Apply `move_overrides/char_XX.json`, or `overrides` (same layout; copied, never changed) when it is not `None`.
 
@@ -1350,7 +1747,8 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
       "moves": {
         "sp_warp": {"name": "Warp", "command": "41236+any", "notes": ["..."], "form": "dark",
                      "states_remove": ["1:3"], "states_add": [["21", 2]],
-                     "state_order": ["21:2", "21:3"], "hits_remove": [75]},
+                     "state_order": ["21:2", "21:3"], "hits_remove": [75],
+                     "hits_add": [[48, "label"], {"no": "0x39", "label": "...", "versions": ["LK"], "source": "s_pl30.c:1607"}]},
         "sp_lariat": {"form": "normal",
                       "form_variants": {"mecha": {"states_remove": ["21:1"], "hits_remove": [52]}}}
       },
@@ -1399,6 +1797,9 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
         hrem = {int(str(h), 0) for h in mo.get("hits_remove", [])}
         move.hits = [h for h in move.hits if h.atck_no not in hrem]
         for h in mo.get("hits_add", []):
+            if isinstance(h, dict):
+                _add_hit_row(move, h)
+                continue
             no = int(str(h[0]), 0)
             if not any(x.atck_no == no for x in move.hits):
                 move.hits.append(HitInfo(no, label=h[1] if len(h) > 1 else ""))

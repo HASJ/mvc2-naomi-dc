@@ -29,6 +29,8 @@ OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog alre
 
     "full_page": true, "traits": ["..."],
     "assists": {"alpha": {"name": "...", "type": "Projectile", "notes": ""}, "beta": {...}, "gamma": {...}},
+                        (an assist may also carry `"shot_hit": {"no": "0x30", "source": "shl00_00.c:21-26,83,213"}`: the hit row of its shot, for
+                        a projectile whose row the catalog cannot read from a table of the shot's file; `source` is required)
     "command_names": {"4+LP": "Back Light Punch"},     (renames a command normal the source found; timing unchanged)
     "throw_names": {"214+LP": "Throw name"},        (names an extra throw by its command)
     "combo_name": "Plasma Combo",                      (the title of the target-combo rows)
@@ -171,6 +173,9 @@ class AssistRow:
     kind: str  # the select screen's type: "Anti-air", "Projectile", ...
     thc: str  # the hyper the partner does in a team hyper combo
     props: List[str] = field(default_factory=list)  # Pos:+80, Dmg:.., hit level, reaction, bounces, Dur:..F
+    # the stance the partner starts the move in (`mc.assist_air`): False standing, True in the air, None when the code does
+    # not settle it (every stance's states and hits); the page does not show it, the move editor reads it
+    air: Optional[bool] = None
 
 
 @dataclass
@@ -571,9 +576,12 @@ def super_freeze_ticks(root: Path) -> int:
     return _FREEZE_CACHE[path]
 
 
-def move_hit_row(m: mc.MoveEntry, vkey: str, data: fd.PlDatCharData, states: Sequence[Tuple[int, int, bool]]) -> Optional[int]:
-    """`m.primary_hit(vkey)`, or the animation's own mark for a move whose hit row is `atck_no = pl_w->cg_flag1`."""
-    hit = m.primary_hit(vkey)
+def move_hit_row(
+    m: mc.MoveEntry, vkey: str, data: fd.PlDatCharData, states: Sequence[Tuple[int, int, bool]], air: Optional[bool] = None
+) -> Optional[int]:
+    """`m.primary_hit(vkey, air)`, or the animation's own mark for a move whose hit row is `atck_no = pl_w->cg_flag1`. `air` is
+    the stance the row starts the move in (`webball_init` takes 54 on the ground and 57 in the air, `src/s_pl0c.c:1499-1521`)."""
+    hit = m.primary_hit(vkey, air)
     if hit is None and m.hit_from_mark:
         hit = mark_hit_row(data, states)
     return hit
@@ -1131,7 +1139,7 @@ def build_moves(
             # the row's command gives the stance the move starts in: a move that can start in either plays that stance's states
             sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey, air=air)]
             routines = {(s.group, s.anim): tuple(s.funcs) for s in m.states_for(vkey, air=air) if s.funcs}
-            fill_timing(row, data, sts, move_hit_row(m, vkey, data, sts), air, ref_damage, bounce_rules, extra_props, routines=routines, busy_timer=ov.get("busy_timer"), freeze=freeze if m.super_freeze else 0, loops=ov.get("loops"), spawn=mo.get("spawn"))
+            fill_timing(row, data, sts, move_hit_row(m, vkey, data, sts, air), air, ref_damage, bounce_rules, extra_props, routines=routines, busy_timer=ov.get("busy_timer"), freeze=freeze if m.super_freeze else 0, loops=ov.get("loops"), spawn=mo.get("spawn"))
             row.measure_input = ov.get("input") or meas_in
             row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
             if row.non_attack:
@@ -1186,7 +1194,7 @@ def build_moves(
                 row._forced = False  # type: ignore[attr-defined]
             if entered and row.setup != "skip":
                 row.setup += f",form:{entered}"
-            row._sig = (tuple(sts), move_hit_row(m, vkey, data, sts))  # type: ignore[attr-defined]
+            row._sig = (tuple(sts), move_hit_row(m, vkey, data, sts, air))  # type: ignore[attr-defined]
             return row
 
         vkeys = [v.key for v in m.versions] or ["*"]
@@ -1279,6 +1287,20 @@ def _assist_version(m: mc.MoveEntry, level: Optional[int]) -> str:
     return next((k for k in keys if k.upper().startswith(want)), keys[0])
 
 
+def _shot_hit_row(data: fd.PlDatCharData, slot: str, shot: dict) -> Tuple[int, "c_data.HitData"]:
+    """The hit row an assist's `shot_hit` override names: `{"no": "0x30", "source": "shl00_00.c:21-26,83,213"}`. A projectile assist whose
+    shot takes its row from a table of the shot's file by an index (Ryu's fireball: `shl00_00_tbl[ew->atck_level + ew->type * 2]`,
+    `src/shl00_00.c:21-26,83,213`) shows the damage of that row. The `source` line is required, and the row must have damage: a row
+    without it would show `Dmg:0`."""
+    if not str(shot.get("source") or "").strip() or "no" not in shot:
+        raise ValueError(f"the `shot_hit` override of assist {slot} needs a `no` and a `source` (shlXX_YY.c:line)")
+    no = int(str(shot["no"]), 0)
+    hit = data.hit(no)
+    if hit is None or hit.damage <= 0:
+        raise ValueError(f"the `shot_hit` row {no} of assist {slot} has no damage")
+    return no, hit
+
+
 def build_assists(
     root: Path,
     char_id: int,
@@ -1293,6 +1315,7 @@ def build_assists(
     """One row per assist slot: the move, its type, the team hyper combo hyper and the move's combat properties."""
     ov_assists = over.get("assists") or {}
     rows: List[AssistRow] = []
+    src = mc._load_src(root / "src" / f"s_pl{char_id:02x}.c")
     for slot, a in fd.parse_assist_details(root, char_id).items():
         ov = ov_assists.get(slot) or {}
         name = ov.get("name") or a.name
@@ -1303,21 +1326,29 @@ def build_assists(
             props.append(f"Pos:{a.offset:+d}")
         sp = defs.values.get(a.macro)
         move = cat.move_for_sp(sp)
+        air: Optional[bool] = None
         if move is not None:
             vkey = _assist_version(move, a.level)
-            atck_no = move.primary_hit(vkey)
+            # the stance the assist starts the move in (`act_change_assist_move` stands the partner, `src/pl_main.c:1682,1690`);
+            # None keeps the states and hits of every stance
+            start = mc.assist_start(src, defs, char_id, fd.ASSIST_NAMES.index(slot)) if src is not None else None
+            air = mc.assist_air(move, start, mc._start_routine_2(src, defs, [sp]) if start is not None else None)
+            atck_no = move.primary_hit(vkey, air)
             hit = data.hit(atck_no) if atck_no is not None else None
             if hit is not None and hit.damage == 0:  # a projectile move: the damage is in the shot's own hit row
-                for h in move.hits_for(vkey):
+                for h in move.hits_for(vkey, air):
                     cand = data.hit(h.atck_no)
                     if cand is not None and cand.damage > 0:
                         atck_no, hit = h.atck_no, cand
                         break
+            if hit is not None and hit.damage == 0 and ov.get("shot_hit"):
+                atck_no, hit = _shot_hit_row(data, slot, ov["shot_hit"])
             if hit is not None:
-                states = [(s.group, s.anim, s.effect) for s in move.states_for(vkey)]
+                states = [(s.group, s.anim, s.effect) for s in move.states_for(vkey, air)]
                 timing = fd.compute_move_timing(data, states, has_hit=True)
                 guard = hit.atck_kind & 0x0F
-                props.append(f"Dmg:{hit.damage}")
+                if hit.damage > 0:  # a projectile whose shot row neither the catalog nor a `shot_hit` override gives has no damage to show
+                    props.append(f"Dmg:{hit.damage}")
                 props.append(
                     "Overhead" if guard == fd.A_HI else "Low" if guard == fd.A_LO else "Unblockable" if guard == fd.A_GUARD_NG else "Mid"
                 )
@@ -1329,7 +1360,7 @@ def build_assists(
                         props.append(SHORT_PROPS.get(p, p))
                 if timing.projectile:
                     props.append("Projectile")
-            ast = [(s.group, s.anim, s.effect) for s in move.states_for(vkey)]
+            ast = [(s.group, s.anim, s.effect) for s in move.states_for(vkey, air)]
             label = fd.invuln_label(fd.invuln_spans(data, ast)) if ast else ""
             if label:
                 props.append(label)
@@ -1345,7 +1376,7 @@ def build_assists(
         if ov.get("notes"):
             props.append(str(ov["notes"]))
         rows.append(
-            AssistRow(slot, clean(name), clean(ov.get("type") or a.kind), clean(ov.get("thc") or a.thc), [clean(p).replace(",", ";") for p in props])
+            AssistRow(slot, clean(name), clean(ov.get("type") or a.kind), clean(ov.get("thc") or a.thc), [clean(p).replace(",", ";") for p in props], air)
         )
     return rows
 

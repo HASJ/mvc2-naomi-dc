@@ -154,6 +154,9 @@ class EditorMove:
     form: Optional[str] = None  # the character's form (`mc.FormsCfg.forms` id: "normal", "dark") it is for; None: every form's
     form_index: Optional[int] = None  # that form's place in the character's forms = its index in `pl_dat.form_labels(char_id)`
     assist: Optional[AssistLink] = None  # set on an assist entry only
+    # the stance the row starts the move in: its recipe's `air` (a page row) or the assist row's (`gm.AssistRow.air`); None
+    # when the row gives none or the code does not settle it
+    air: Optional[bool] = None
 
     @property
     def primary_state(self) -> Optional[State]:
@@ -183,11 +186,39 @@ def _from_row(row: gm.Row) -> EditorMove:
         props=list(row.props),
         row=row,
         form=row.form,
+        air=bool(row.recipe["air"]) if "air" in row.recipe else None,
     )
 
 
 def _move_for_macro(cat: mc.CharCatalog, defs, macro: str) -> Optional[mc.MoveEntry]:
     return cat.move_for_sp(defs.values.get(macro))
+
+
+def default_air(move: mc.MoveEntry) -> Optional[bool]:
+    """The stance a catalog move starts in when no row gives one: the ground for a move with a ground command, the air for a
+    move whose commands are all air ones (`air ` in front, as `gm.build_moves` reads them), None for a move with no command.
+
+    Spider-Man's Web Ball has the one command `236+P`, read in both stances, and its ground start takes hit 54
+    (`webball_init`, `src/s_pl0c.c:1505`); Sakura's air Hadouken has `air 214+P` alone (`jhadou_init`, `src/s_pl22.c:1860`)."""
+    cmds = [c for c in (move.command, *move.alt_commands) if c]
+    if not cmds:
+        return None
+    return all(c.startswith("air ") for c in cmds)
+
+
+def move_air(move: mc.MoveEntry, em: Optional[EditorMove] = None, hit: Optional[mc.HitInfo] = None) -> Optional[bool]:
+    """The `air` argument of `move.states_for` and `move.primary_hit` for the editor: the stance of the hit row `hit` picked,
+    when only one stance plays it; else that of the special, hyper or assist row `em` of the move (an assist the code does
+    not settle gives None, every stance); else `default_air`. A follow-up row names its parent's key but starts in its own
+    stance, so it does not count.
+
+    The air Web Ball hit 57 plays in the air (`webball_init`, `src/s_pl0c.c:1518`); an assist row takes the stance of
+    `act_change_assist_move` (`src/pl_main.c:1682`)."""
+    if hit is not None and hit.stance in ("ground", "air"):
+        return hit.stance == "air"
+    if em is not None and em.catalog_key == move.key and em.category in ("Specials", "Hypers", "Assists"):
+        return em.air
+    return default_air(move)
 
 
 def _assist_moves(
@@ -208,15 +239,16 @@ def _assist_moves(
         states: List[State] = []
         atck_no: Optional[int] = None
         if move is not None:
-            states = [(s.group, s.anim, s.effect) for s in move.states_for(vkey)]
-            atck_no = move.primary_hit(vkey)
+            # the stance the assist routine starts the move in (`gm.build_assists`, `src/pl_main.c:1682,1690`)
+            states = [(s.group, s.anim, s.effect) for s in move.states_for(vkey, arow.air)]
+            atck_no = move.primary_hit(vkey, arow.air)
         thc: List[ThcLink] = []
         for macro in a.thc_macros:
             tm = _move_for_macro(cat, defs, macro)
             link = ThcLink(macro, macro)
             if tm is not None:
                 tv = next((v.key for v in tm.versions), "*")
-                link = ThcLink(macro, tm.name, tm.key, tv, [(s.group, s.anim, s.effect) for s in tm.states_for(tv)])
+                link = ThcLink(macro, tm.name, tm.key, tv, [(s.group, s.anim, s.effect) for s in tm.states_for(tv, default_air(tm))])
             else:
                 link.name = mc.humanize(macro)
             thc.append(link)
@@ -232,6 +264,7 @@ def _assist_moves(
                 vkey=vkey,
                 props=list(arow.props),
                 assist=AssistLink(slot, a, arow, thc),
+                air=arow.air,
             )
         )
     return out

@@ -8,6 +8,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -283,6 +284,652 @@ class GroundOrAirStatesTests(unittest.TestCase):
         self.assertEqual([(s.group, s.anim, s.stance) for s in m.states], [(21, 9, "")])
         for air in (None, False, True):
             self.assertEqual([(s.group, s.anim) for s in m.states_for("*", air=air)], [(21, 9)])
+
+
+def _file_move(body: str, commands: str = "") -> mc.MoveEntry:
+    """The move `sp_thing` (type 5) of a file that holds `commands` (`com_*` arrays and their check routines) and `body`."""
+    src = mc._src_from_text(commands + body)
+    defs = mc._parse_defs(REPO, SPIDER)
+    return mc._derive_move("sp_thing", ["sp_thing"], src, defs, [5], ("236+P", set(), False, False))
+
+
+_JMP_ROOT = (
+    "static void g_init( PLAYER_WORK *pl_w )\n{\n\tpl_w->routine_3 ++ ;\n\tpl_char_set( pl_w, Char_Special, 0 ) ;\n}\n"
+    "static void a_init( PLAYER_WORK *pl_w )\n{\n\tpl_w->routine_3 ++ ;\n\tpl_char_set( pl_w, Char_Special, 2 ) ;\n}\n"
+    "static void a_land( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Special, 4 ) ;\n}\n"
+    "static void gnd( PLAYER_WORK *pl_w )\n{\n\tstatic void ( *gnd_jmp[])( PLAYER_WORK *pl_w ) = {\n\t\tg_init,\n\t} ;\n\n"
+    "\tgnd_jmp[pl_w->routine_3]( pl_w ) ;\n}\n"
+    "static void air( PLAYER_WORK *pl_w )\n{\n\tstatic void ( *air_jmp[])( PLAYER_WORK *pl_w ) = {\n\t\ta_init, a_land,\n\t} ;\n\n"
+    "\tair_jmp[pl_w->routine_3]( pl_w ) ;\n}\n"
+    "static void sp_thing( PLAYER_WORK *pl_w )\n{\n\tstatic void ( *thing_jmp[])( PLAYER_WORK *pl_w ) = {\n\t\tgnd, air,\n\t} ;\n\n"
+    "{pre}\tthing_jmp[pl_w->routine_2]( pl_w ) ;\n}\n"
+)
+
+
+def _checks(ground: str, air: str) -> str:
+    """A ground command and an air command of type 5, whose check routines set `routine_2` to `ground` and `air`."""
+    return (
+        "static Uint16 com_a[] = { 3, COM_GROUND, 5, 0, KEY_DOWN, KEY_FORWARD, KEY_PUNCH } ;\n"
+        "static Uint16 com_b[] = { 3, COM_AIR, 5, 0, KEY_DOWN, KEY_FORWARD, KEY_PUNCH } ;\n"
+        "static Uint8 a_ck( PLAYER_WORK *pl_w )\n{\n"
+        "\tif( !com_nml_ck( pl_w, com_a, &pl_w->com_w0 ) ) return 0 ;\n"
+        f"\tpl_w->routine_2 = pl_w->routine_3 = {ground} ;\n\treturn 1 ;\n}}\n"
+        "static Uint8 b_ck( PLAYER_WORK *pl_w )\n{\n"
+        "\tif( !com_nml_ck( pl_w, com_b, &pl_w->com_w1 ) ) return 0 ;\n"
+        f"\tpl_w->routine_2 = {air} ;\n\tpl_w->routine_3 = 0 ;\n\treturn 1 ;\n}}\n"
+    )
+
+
+class StartRoutineStatesTests(unittest.TestCase):
+    """A move whose start picks its routine by `routine_2` or by a `switch` on the stance plays that routine's animations alone.
+
+    Morrigan's Soul Fist: `soul_ck` sets `routine_2` 0 and `jsoul_ck` 1 (`src/s_pl03.c:152,170`), and `sp_soul` runs
+    `sp_soul_jmp[pl_w->routine_2]` (`:1442-1446`). Doom's Plasma Beam: `sp_plasma` sets `routine_2 = 1` in the air before
+    `plasma_jmp[pl_w->routine_2]` (`src/s_pl0f.c:1383-1388`). Mega Man's Mega Buster: `buster_stand_init` switches on the stance
+    (`src/s_pl1c.c:1969-1978`) to the crouching (21,1) and air (21,2) routines; standing it plays 21,0 (`:1990`)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.soul = by_key(mc.build_catalog(REPO, 0x03))["sp_soul"]
+        cls.plasma = by_key(mc.build_catalog(REPO, 0x0F))["sp_plasma"]
+        cls.buster = by_key(mc.build_catalog(REPO, 0x1C))["sp_buster"]
+
+    @staticmethod
+    def fighter(m: mc.MoveEntry, vkey: str, air) -> list:
+        return [(s.group, s.anim) for s in m.states_for(vkey, air=air) if not s.effect]
+
+    def test_the_soul_fist_plays_its_stance_routine(self) -> None:
+        for vkey, ground, air in (("LP", [(21, 0)], [(21, 2), (21, 4)]), ("HP", [(21, 1)], [(21, 3), (21, 4)])):
+            with self.subTest(vkey=vkey):
+                self.assertEqual(self.fighter(self.soul, vkey, False), ground)
+                self.assertEqual(self.fighter(self.soul, vkey, True), air)
+
+    def test_the_plasma_beam_plays_its_stance_routine(self) -> None:
+        for vkey in ("LP", "HP"):
+            with self.subTest(vkey=vkey):
+                self.assertEqual(self.fighter(self.plasma, vkey, False), [(21, 0)])
+                self.assertEqual(self.fighter(self.plasma, vkey, True), [(21, 1), (21, 2)])
+
+    def test_the_buster_plays_its_stance_routine(self) -> None:
+        for vkey in [v.key for v in self.buster.versions] or ["*"]:
+            with self.subTest(vkey=vkey):
+                self.assertEqual(self.fighter(self.buster, vkey, False), [(21, 0)])
+                self.assertEqual(self.fighter(self.buster, vkey, True), [(21, 2)])
+                self.assertIn((21, 1, "crouch"), [(s.group, s.anim, s.stance) for s in self.buster.states_for(vkey)])
+
+    def test_the_check_sets_the_routine(self) -> None:
+        m = _file_move(_JMP_ROOT.replace("{pre}", ""), _checks("0", "1"))
+        self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states), [(21, 0, "ground"), (21, 2, "air"), (21, 4, "air")])
+
+    def test_the_move_sets_the_routine_in_the_air(self) -> None:
+        pre = "\tif( pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;\n"
+        checks = _checks("0", "0").replace("COM_GROUND", "0").replace("COM_AIR", "0")
+        m = _file_move(_JMP_ROOT.replace("{pre}", pre), checks)
+        self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states), [(21, 0, "ground"), (21, 2, "air"), (21, 4, "air")])
+
+    def test_a_switch_on_the_stance_takes_its_case(self) -> None:
+        body = (
+            "static void sp_thing( PLAYER_WORK *pl_w )\n{\n"
+            "\tswitch( pl_w->pl_stance ){\n"
+            "\tcase STANCE_CROUCH :\n\t\tpl_char_set( pl_w, Char_Special, 1 ) ;\n\t\treturn ;\n"
+            "\tcase STANCE_AIR :\n\t\tpl_char_set( pl_w, Char_Special, 2 ) ;\n\t\treturn ;\n"
+            "\t}\n"
+            "\tpl_char_set( pl_w, Char_Special, 0 ) ;\n}\n"
+        )
+        m = _file_move(body)
+        self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states), [(21, 0, "ground"), (21, 1, "crouch"), (21, 2, "air")])
+        self.assertEqual([(s.group, s.anim) for s in m.states_for("*", air=False)], [(21, 0)])
+        self.assertEqual([(s.group, s.anim) for s in m.states_for("*", air=True)], [(21, 2)])
+        # a break ends the case and the walk goes on after the switch: the air start plays 21,2 and then 21,0, so 21,0 is played by
+        # the standing and the air start and belongs to no stance (a `break` read as a `return` would tag it "ground")
+        m = _file_move(body.replace("\t\treturn ;\n\t}\n\tpl_char_set", "\t\tbreak ;\n\t}\n\tpl_char_set"))
+        self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states), [(21, 0, ""), (21, 1, "crouch"), (21, 2, "air")])
+        self.assertEqual(sorted((s.group, s.anim) for s in m.states_for("*", air=True)), [(21, 0), (21, 2)])
+
+    def test_a_routine_counter_keeps_todays_states(self) -> None:
+        # `routine_2` counts the move's phases (`shienbu_init`, `src/s_pl14.c:1335`): the start's value says nothing of the routine
+        root = _JMP_ROOT.replace("{pre}", "").replace("\tpl_w->routine_3 ++ ;\n\tpl_char_set( pl_w, Char_Special, 2 )", "\tpl_w->routine_2 ++ ;\n\tpl_char_set( pl_w, Char_Special, 2 )")
+        m = _file_move(root, _checks("0", "1"))
+        self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states), [(21, 0, ""), (21, 2, ""), (21, 4, "")])
+
+    def test_a_value_the_check_does_not_name_keeps_todays_states(self) -> None:
+        m = _file_move(_JMP_ROOT.replace("{pre}", ""), _checks("0", "pl_w->timer0"))
+        self.assertEqual(sorted((s.group, s.anim, s.stance) for s in m.states), [(21, 0, ""), (21, 2, ""), (21, 4, "")])
+
+    def test_the_ground_soul_fist_has_its_own_shot(self) -> None:
+        # `soul_move` spawns the ground fist in an `if` condition (`src/s_pl03.c:1483`); the shot plays 21,11 (`src/shl03_00.c`)
+        for vkey in ("LP", "HP"):
+            with self.subTest(vkey=vkey):
+                shots = [(s.group, s.anim) for s in self.soul.states_for(vkey, air=False) if s.effect]
+                self.assertIn((21, 11), shots)
+                self.assertNotIn((21, 13), shots)
+
+    def test_the_spawn_an_if_condition_runs(self) -> None:
+        for cond, name in (
+            ("shl03_00_set( pl_w, 0, 0 )", "shl03_00"),  # src/s_pl03.c:1483
+            ("!shl0f_00_set( pl_w, 0, 0 )", "shl0f_00"),  # src/s_pl0f.c:1843
+            ("!( pl_w->ef_w = shl15_02_set( pl_w, 0 ) )", "shl15_02"),  # src/s_pl15.c:1402
+            ("( pl_w->ef_w = shl14_02_set( pl_w, pl_w->type ) ) == 0", "shl14_02"),  # src/s_pl14.c:1845
+            ("ew = shl04_00_set( pl_w, 0 )", "shl04_00"),  # src/s_pl04.c:1264
+            ("vs_sys_work.vs_end_flag && pls24_00_set( pl_w, 1 )", None),  # src/s_pl24.c:936: runs only when the flag is set
+            ("shl03_00_set( pl_w, 0, 0 ) + f( x )", None),  # a shape the reader does not know
+        ):
+            with self.subTest(cond=cond):
+                m = csrc.cond_spawn(cond)
+                self.assertEqual(m.group(1) if m else None, name)
+
+    def test_a_walk_from_the_check_reads_a_spawn_in_a_condition(self) -> None:
+        # a walk with a stance and the check's `routine_2` runs one stance's routine and reads the spawn; any other walk does not
+        text = "static void g_init( PLAYER_WORK *pl_w )\n{\n\tif( shl05_00_set( pl_w, 0 ) ){\n\t\tpl_w->timer0 = 1 ;\n\t}\n}\n"
+        fn = mc._src_from_text(text).funcs["g_init"]
+        defs = mc._parse_defs(REPO, SPIDER).values
+        for kw, want in (({"stance": "ground", "start": {"routine_2": 0}}, ["shl05_00_set"]), ({"stance": "ground"}, []), ({}, [])):
+            with self.subTest(kw=kw):
+                events = csrc.FunctionWalker(defs, [(0, 0)], **kw).walk(fn)
+                self.assertEqual([e.name for e in events if e.kind == "spawn"], want)
+
+    def test_without_the_readers_the_states_are_todays(self) -> None:
+        # the check's value unread (`_start_routine_2` gives nothing) and the switch undecided: the Soul Fist and the Buster
+        # keep every state with no stance, as before
+        with mock.patch.object(mc, "_start_routine_2", return_value={}), mock.patch.object(csrc, "_stance_switch_skips", return_value=None):
+            soul = by_key(mc.build_catalog(REPO, 0x03))["sp_soul"]
+            buster = by_key(mc.build_catalog(REPO, 0x1C))["sp_buster"]
+        self.assertEqual([(s.group, s.anim, s.stance) for s in soul.states_for("LP") if not s.effect], [(21, 0, ""), (21, 2, ""), (21, 4, "")])
+        self.assertEqual([(s.group, s.anim, s.stance) for s in buster.states_for("LP") if not s.effect], [(21, 0, ""), (21, 1, ""), (21, 2, "")])
+
+
+
+def _fn(text: str):
+    return mc._src_from_text(text).funcs["g_init"]
+
+
+class StanceHitTests(unittest.TestCase):
+    """The hit row follows the stance where the routine sets it per stance, and the last value a routine gives `atck_no`
+    before it plays the animation.
+
+    Spider-Man's Web Ball: `webball_init` takes 54 on the ground and 57 in the air (`src/s_pl0c.c:1499-1521`). Sakura's air
+    Hadouken: `jhadou_init` gives `atck_no` `atck_level + 68` and then `jhadou_atck_tbl[obj_flag][atck_level]` (78, 80) before
+    `pl_char_set` (`src/s_pl22.c:1860,1870-1872`)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.webball = by_key(mc.build_catalog(REPO, 0x0C))["sp_webball"]
+        cls.jhadou = by_key(mc.build_catalog(REPO, 0x22))["sp_jhadou"]
+
+    def test_the_web_ball_hit_follows_the_stance(self) -> None:
+        for vkey, ground, air in (("LP", 54, 57), ("HP", 55, 58)):
+            with self.subTest(vkey=vkey):
+                self.assertEqual(self.webball.primary_hit(vkey, air=False), ground)
+                self.assertEqual(self.webball.primary_hit(vkey, air=True), air)
+                self.assertNotIn(air, [h.atck_no for h in self.webball.hits_for(vkey, air=False)])
+
+    def test_the_air_hadouken_takes_its_table(self) -> None:
+        for vkey, want, dead in (("LP", 78, 68), ("HP", 80, 69)):
+            with self.subTest(vkey=vkey):
+                self.assertEqual(self.jhadou.primary_hit(vkey), want)
+                self.assertNotIn(dead, [h.atck_no for h in self.jhadou.hits_for(vkey) if not h.effect])  # the shot's own rows stay
+
+    def test_a_value_given_again_before_the_animation_is_not_the_hit(self) -> None:
+        fn = _fn("static void g_init( PLAYER_WORK *pl_w )\n{\n\tpl_w->atck_no = 5 ;\n\tHIT_RESET( pl_w ) ;\n\tpl_gauge_add( pl_w, 4 ) ;\n"
+                 "\tpl_w->atck_no = 6 ;\n\tpl_char_set( pl_w, Char_Special, 0 ) ;\n}\n")
+        self.assertEqual(mc._overwritten_atck(fn, set()), {fn.lines[1][0]})
+
+    def test_a_shape_the_reader_does_not_know_keeps_both(self) -> None:
+        for between in (
+            "\tpl_char_set( pl_w, Char_Special, 1 ) ;\n",  # the first value plays an animation
+            "\tif( pl_w->timer0 ){\n\t\tpl_w->timer1 = 1 ;\n\t}\n",  # a block between them
+            "\tg_next( pl_w ) ;\n",  # a routine of the file, which may read it
+            "\tshl05_00_set( pl_w, 0 ) ;\n",  # a shot, which may take it
+        ):
+            with self.subTest(between=between):
+                fn = _fn("static void g_init( PLAYER_WORK *pl_w )\n{\n\tpl_w->atck_no = 5 ;\n" + between
+                         + "\tpl_w->atck_no = 6 ;\n\tpl_char_set( pl_w, Char_Special, 0 ) ;\n}\n")
+                self.assertEqual(mc._overwritten_atck(fn, {"g_next"}), set())
+        # the second value under an `if`: the first stands when the condition is false
+        fn = _fn("static void g_init( PLAYER_WORK *pl_w )\n{\n\tpl_w->atck_no = 5 ;\n\tif( pl_w->timer0 ) pl_w->atck_no = 6 ;\n"
+                 "\tpl_char_set( pl_w, Char_Special, 0 ) ;\n}\n")
+        self.assertEqual(mc._overwritten_atck(fn, set()), set())
+
+    def test_without_the_readers_the_hits_are_todays(self) -> None:
+        with mock.patch.object(mc, "_overwritten_atck", return_value=set()):
+            jhadou = by_key(mc.build_catalog(REPO, 0x22))["sp_jhadou"]
+        self.assertEqual(jhadou.primary_hit("LP"), 68)
+        self.assertEqual(jhadou.primary_hit("HP"), 69)
+        self.assertEqual(self.webball.primary_hit("LP"), 57)  # no stance given: every hit, the air one first as before
+
+
+_ASSIST_HEAD = "void pl0c_sp_assist( PLAYER_WORK *pl_w )\n{\n\tpl_w->routine_2 = pl_w->routine_3 = pl_w->routine_1 = PL_NORM ;\n"
+
+
+def _assist_src(body: str):
+    return mc._src_from_text(_ASSIST_HEAD + body + "}\n")
+
+
+class AssistStartTests(unittest.TestCase):
+    """The stance an assist starts its move in (finding R3, item 3).
+
+    `act_change_assist_move` sets `pl_w->pl_stance = STANCE_STAND ;` and calls the character's `plXX_sp_assist` (slot 18,
+    `src/pl_main.c:1682,1690`). Spider-Man's gives every slot routine_2 `PL_NORM` (`src/s_pl0c.c:3036`); Hulk's gamma sets
+    `pl_w->routine_2 = 1 ;` (`src/s_pl0d.c:2558`)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.defs = mc._parse_defs(REPO, SPIDER)
+        cls.swing = by_key(mc.build_catalog(REPO, SPIDER))["sp_swing"]
+
+    def test_each_case_of_the_slot_switch(self) -> None:
+        src = _assist_src(
+            "\tswitch( pl_w->pl_personal ){\n\t\tcase 0:\n\t\t\tpl_w->timer0 = 1 ;\n\t\t\tbreak ;\n"
+            "\t\tcase 1:\n\t\t\tpl_w->routine_2 = 1 ;\n\t\t\tbreak ;\n"
+            "\t\tcase 2:\n\t\t\tpl_w->pl_stance = STANCE_AIR ;\n\t\t\tbreak ;\n\t}\n"
+        )
+        for personal, want in ((0, ("ground", 0)), (1, ("ground", 1)), (2, ("air", 0))):
+            with self.subTest(personal=personal):
+                self.assertEqual(mc.assist_start(src, self.defs, SPIDER, personal), want)
+
+    def test_a_shape_the_reader_does_not_know_gives_none(self) -> None:
+        for body in (
+            "\tif( pl_w->timer0 ) pl_w->routine_2 = 1 ;\n",  # under an `if`
+            "\tpl_w->pl_stance = pl_w->timer0 ;\n",  # a stance it does not name
+            "\tswitch( pl_w->pl_personal ){\n\t\tcase 1:\n\t\t\tpl_w->routine_2 = 1 ;\n\t\t\tbreak ;\n\t}\n",  # no case for slot 0
+        ):
+            with self.subTest(body=body):
+                self.assertIsNone(mc.assist_start(_assist_src(body), self.defs, SPIDER, 0))
+        self.assertIsNone(mc.assist_start(_assist_src(""), self.defs, 0x0D, 0))  # no `pl0d_sp_assist`
+
+    def test_the_real_routines(self) -> None:
+        spider = mc._load_src(REPO / "src" / "s_pl0c.c")
+        for personal in (0, 1, 2):
+            self.assertEqual(mc.assist_start(spider, self.defs, SPIDER, personal), ("ground", 0))
+        hulk = mc._load_src(REPO / "src" / "s_pl0d.c")
+        self.assertEqual(mc.assist_start(hulk, mc._parse_defs(REPO, 0x0D), 0x0D, 2), ("ground", 1))
+
+    def test_the_stance_is_settled_where_the_command_starts_the_same(self) -> None:
+        self.assertEqual(self.swing.start_routine_2.get("ground"), 0)
+        self.assertIs(mc.assist_air(self.swing, ("ground", 0)), False)
+        self.assertIs(mc.assist_air(self.swing, ("air", 0)), True)
+        for start in (None, ("ground", 1), ("ground", None), ("crouch", 0)):
+            with self.subTest(start=start):
+                self.assertIsNone(mc.assist_air(self.swing, start))
+
+    def test_the_checks_of_the_assists_own_sp_type(self) -> None:
+        # Optic Blast groups five sp types; `catch_com_ck` gives no routine_2, `blast_ck` gives 0 (`src/s_pl06.c:177`)
+        blast = by_key(mc.build_catalog(REPO, 0x06))["sp_blast"]
+        self.assertIsNone(mc.assist_air(blast, ("ground", 0)))
+        src, defs = mc._load_src(REPO / "src" / "s_pl06.c"), mc._parse_defs(REPO, 0x06)
+        checks = mc._start_routine_2(src, defs, [defs.values["pl06_sp_blast"]])
+        self.assertIs(mc.assist_air(blast, ("ground", 0), checks), False)
+
+
+def _refs(states) -> List[Tuple[int, int]]:
+    return [(s.group, s.anim) for s in states]
+
+
+class EditorStanceTests(unittest.TestCase):
+    """The move editor's callers of `states_for` and `primary_hit` take the stance of their row (item 4).
+
+    Spider-Man's Web Swing plays 21,11-13 on the ground and 21,14-16 in the air (`swing_init`, `src/s_pl0c.c`); its Web Ball
+    takes hit 54 on the ground and 57 in the air (`webball_init`, `src/s_pl0c.c:1499-1521`)."""
+
+    AIR_SWING = {(21, 14), (21, 15), (21, 16)}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from move_editor import editor_data as ed
+
+        cls.ed = ed
+        cls.cat = mc.build_catalog(REPO, SPIDER)
+        moves = by_key(cls.cat)
+        cls.swing, cls.webball = moves["sp_swing"], moves["sp_webball"]
+        cls.jhadou = by_key(mc.build_catalog(REPO, 0x22))["sp_jhadou"]
+
+    def em(self, category: str, key: str, air):
+        return self.ed.EditorMove(category=category, label="x", input="", move_id="", states=[], atck_no=None, catalog_key=key, air=air)
+
+    def test_the_stance_without_a_row(self) -> None:
+        self.assertIs(self.ed.default_air(self.swing), False)  # `214+K`: a ground command
+        self.assertIs(self.ed.default_air(self.jhadou), True)  # `air 214+P` only
+        self.assertIsNone(self.ed.default_air(mc.MoveEntry("x", "x")))  # no command
+
+    def test_the_stance_of_the_row(self) -> None:
+        self.assertIs(self.ed.move_air(self.swing, self.em("Specials", "sp_swing", True)), True)
+        self.assertIsNone(self.ed.move_air(self.swing, self.em("Assists", "sp_swing", None)))  # an assist the code does not settle
+        self.assertIs(self.ed.move_air(self.swing, self.em("Specials", "sp_other", True)), False)  # another move's row
+        self.assertIs(self.ed.move_air(self.swing, self.em("Follow-ups", "sp_swing", True)), False)  # a follow-up's own stance
+        hit = next(h for h in self.webball.hits if h.atck_no == 57)
+        self.assertIs(self.ed.move_air(self.webball, None, hit), True)  # the hit row picked plays in the air
+
+    def test_the_assist_entry_takes_the_assist_rows_stance(self) -> None:
+        import gen_movelists as gm
+
+        rows = [gm.AssistRow("beta", "Web Swing (H)", "Expansion", "Crawler Assault", [], air=False)]
+        em = self.ed._assist_moves(REPO, SPIDER, self.cat, rows)[0]
+        self.assertIs(em.air, False)
+        self.assertFalse(self.AIR_SWING & {(g, a) for g, a, _e in em.states})
+
+    def fake(self, move, vkey: str, action=None):
+        f = mock.MagicMock()
+        f.current_move, f.current_version_key, f.current_editor_move = move, vkey, None
+        f.current_action = None if action is None else mock.Mock(group=action[0], anim_idx=action[1])
+        f.char_catalog, f.repo_root, f.char_id, f.editor_moves = self.cat, REPO, SPIDER, []
+        f.char_data.hit_data = list(range(256))
+        f.char_data.actions = []
+        f._pick_primary_state.side_effect = lambda states: states[0]
+        return f
+
+    def test_the_app_callers(self) -> None:
+        from move_editor import app as app_mod
+
+        App = app_mod.MoveEditorApp
+        f = self.fake(None, "*")
+        App._select_catalog_move(f, self.swing)  # no row: the ground command
+        self.assertFalse(self.AIR_SWING & set(_refs(f._pick_primary_state.call_args[0][0])))
+        f = self.fake(self.swing, "HK", action=(21, 15))
+        App._set_version(f, "HK")
+        self.assertFalse(self.AIR_SWING & set(_refs(f._pick_primary_state.call_args[0][0])))
+        f = self.fake(self.webball, "LP")
+        App._set_version(f, "LP")
+        f._select_atck_no.assert_called_once_with(54, from_sync=True)
+        f = self.fake(self.swing, "HK", action=(21, 12))
+        App._step_state(f, -1)  # the state before 21,12 among the ground states: none, so no jump
+        f._jump_to_state.assert_not_called()
+        f = self.fake(None, "LP")
+        App._select_atck_no(f, 57)  # the air Web Ball row: the air states
+        refs = _refs(f._pick_primary_state.call_args[0][0])
+        self.assertEqual(refs[0], (21, 9))
+        self.assertNotIn((21, 7), refs)  # the ground LP state
+        f = self.fake(None, "*")
+        App._jump_to_macro(f, "pl0c_sp_swing", 1)
+        self.assertFalse(self.AIR_SWING & set(_refs(f._pick_primary_state.call_args[0][0])))
+        f = self.fake(self.swing, "HK")
+        with mock.patch.object(app_mod.ttk, "Button"), mock.patch.object(app_mod, "attach_tooltip"):
+            App._refresh_move_timeline(f)
+        self.assertIn(": 3 main states,", f.var_move_timing.set.call_args[0][0])  # 21,12, 21,13 and 1,3
+
+    def test_without_a_stance_the_callers_are_as_before(self) -> None:
+        from move_editor import app as app_mod
+
+        with mock.patch.object(self.ed, "move_air", return_value=None):
+            f = self.fake(self.webball, "LP")
+            app_mod.MoveEditorApp._set_version(f, "LP")
+            f._select_atck_no.assert_called_once_with(57, from_sync=True)
+            f = self.fake(self.swing, "HK")
+            with mock.patch.object(app_mod.ttk, "Button"), mock.patch.object(app_mod, "attach_tooltip"):
+                app_mod.MoveEditorApp._refresh_move_timeline(f)
+            self.assertIn(": 5 main states,", f.var_move_timing.set.call_args[0][0])
+
+
+def _plain_fn(body: str, name: str = "chk"):
+    return mc._src_from_text(f"static Uint8 {name}( PLAYER_WORK *pl_w )\n{{\n{body}\n}}\n").funcs[name]
+
+
+def _walk_events(body: str, **kw):
+    fn = _plain_fn(body, "g_init")
+    defs = mc._parse_defs(REPO, SPIDER).values
+    return csrc.FunctionWalker(defs, [(0, 0)], **kw).walk(fn)
+
+
+def _lines(*rows: str) -> str:
+    """C text of `rows`, one per line, the lines inside a function indented by a tab."""
+    return "".join(r + chr(10) if r in ("{", "}") or r.startswith("static ") else chr(9) + r + chr(10) for r in rows)
+
+
+def _stance_tags(m: mc.MoveEntry) -> list:
+    return sorted((s.group, s.anim, s.stance) for s in m.states)
+
+
+class VariableCounterRowTests(unittest.TestCase):
+    """A walk of a standard move or an assist decides `pl_w->team_type == 3` as false: only a Variable Counter has it
+    (`src/pl_team.c:822`; an assist has 8, `src/pl_team.c:982`).
+
+    Cyclops's `blast_init` gives `no = pl_w->atck_level + 0x31 ;` and `if( pl_w->team_type == 3 ) no = 0x41 ;` before
+    `pl_w->atck_no = no ;` (`src/s_pl06.c:1142-1144`); the air arm gives `pl06_at_jblast`, 0x34 (`:1136`)."""
+
+    def test_the_test_of_team_type_3_is_read_either_way(self) -> None:
+        for cond, want in (
+            ("pl_w->team_type == 3", True),
+            ("( pl_w->team_type != 3 )", False),
+            ("3 == pl_w->team_type", True),
+            ("ew->master_w->team_type == 3", True),
+            ("3 != ew->master_w->team_type", False),
+            ("mw->team_type == 3", None),
+            ("pl_w->team_type == 8", None),
+            ("pl_w->team_type == 3 || pl_w->team_type == 8", None),
+        ):
+            with self.subTest(cond=cond):
+                self.assertEqual(csrc._vc_test(cond), want)
+
+    def test_a_standard_walk_skips_the_variable_counter_arm(self) -> None:
+        body = (
+            "\tno = pl_w->atck_level + 0x31 ;\n\tif( pl_w->team_type == 3 ) no = 0x41 ;\n\tpl_w->atck_no = no ;\n"
+            "\tif( pl_w->team_type != 3 ){\n\t\tpl_char_set( pl_w, Char_Special, 1 ) ;\n\t}else{\n\t\tpl_char_set( pl_w, Char_Special, 2 ) ;\n\t}\n"
+        )
+        for standard, atck, chars in ((True, 0x31, [1]), (False, 0x41, [1, 2])):
+            with self.subTest(standard=standard):
+                events = _walk_events(body, standard=standard)
+                self.assertEqual({e.value for e in events if e.kind == "atck"}, {atck})
+                self.assertEqual(sorted({e.value for e in events if e.kind == "char"}), chars)
+
+    def test_the_optic_blast_takes_the_fighters_row(self) -> None:
+        blast = by_key(mc.build_catalog(REPO, 0x06))["sp_blast"]
+        for vkey, want in (("LP", 0x31), ("HP", 0x32)):
+            with self.subTest(vkey=vkey):
+                self.assertEqual(blast.primary_hit(vkey, air=False), want)
+                self.assertEqual(blast.primary_hit(vkey, air=True), 0x34)
+                self.assertNotIn(0x41, [h.atck_no for h in blast.hits_for(vkey)])
+
+    def test_a_shot_that_reads_its_fighters_team_type_keeps_its_own_row(self) -> None:
+        # the Gene Splice's shot gives `no = 66 ;` and `if( ew->master_w->team_type == 3 ) no = 73 ;` (`src/shl06_00.c:135-137`):
+        # row 66 is the shot's, row 73 the Variable Counter's; the fighter's rows are 48 and the Variable Counter's 72
+        gene = by_key(mc.build_catalog(REPO, 0x06))["sp_gene"]
+        self.assertEqual(sorted(h.atck_no for h in gene.hits), [48, 66, 72, 73])
+        self.assertEqual({h.atck_no for h in gene.hits if h.vc_only}, {72, 73})
+
+    def test_the_editors_lists_keep_the_variable_counter_row_with_a_mark(self) -> None:
+        # the editor edits the rows the game plays when the move comes out as a Variable Counter (`src/s_pl06.c:1143`): row 0x41
+        # stays in the move's hit list, marked, and the page rows, `primary_hit` and the timing leave it out
+        blast = by_key(mc.build_catalog(REPO, 0x06))["sp_blast"]
+        self.assertEqual(sorted(h.atck_no for h in blast.hits), [0x31, 0x32, 0x34, 0x41])
+        self.assertEqual({h.atck_no for h in blast.hits if h.vc_only}, {0x41})
+        for vkey, want in (("LP", 0x31), ("HP", 0x32)):
+            with self.subTest(vkey=vkey):
+                self.assertNotIn(0x41, [h.atck_no for h in blast.hits_for(vkey, air=False)])
+                self.assertIn(0x41, [h.atck_no for h in blast.hits_for(vkey, air=False, vc=True)])
+                self.assertEqual(blast.primary_hit(vkey, air=False), want)
+
+    def test_a_state_and_a_hit_only_the_variable_counter_reaches_keep_a_mark(self) -> None:
+        body = _lines(
+            "static void sp_thing( PLAYER_WORK *pl_w )", "{", "pl_w->atck_no = 0x31 ;", "pl_char_set( pl_w, Char_Special, 1 ) ;",
+            "if( pl_w->team_type == 3 ){", "pl_w->atck_no = 0x41 ;", "pl_char_set( pl_w, Char_Special, 2 ) ;", "}", "}",
+        )
+        m = _file_move(body)
+        self.assertEqual([(h.atck_no, h.vc_only) for h in m.hits], [(0x31, False), (0x41, True)])
+        self.assertEqual([(s.ref, s.vc_only) for s in m.states], [((21, 1), False), ((21, 2), True)])
+        self.assertEqual([s.ref for s in m.states_for("*")], [(21, 1)])
+        self.assertEqual([s.ref for s in m.states_for("*", vc=True)], [(21, 1), (21, 2)])
+        self.assertEqual([h.atck_no for h in m.hits_for("*")], [0x31])
+        self.assertEqual(m.primary_hit("*"), 0x31)
+
+    def test_a_routine_without_the_test_has_no_mark(self) -> None:
+        body = _lines("static void sp_thing( PLAYER_WORK *pl_w )", "{", "pl_w->atck_no = 0x31 ;", "pl_char_set( pl_w, Char_Special, 1 ) ;", "}")
+        m = _file_move(body)
+        self.assertFalse(any(h.vc_only for h in m.hits) or any(s.vc_only for s in m.states))
+
+
+class TableHitRowTests(unittest.TestCase):
+    """Omega Strike takes its hit row from a table of its file by the level: `atck = strike_tbl[lw->level][2]` (`src/s_pl30.c:1607`),
+    with `lw->level = pl_w->atck_level` (`:1604`) and the command check giving 0 for a light kick and 1 for a heavy one
+    (`strike_ck`, `:227-228`). The table is `{ 0x39 }`, `{ 0x3a }`, `{ 0x3b }` in its third column (`:1581-1585`). Only the level 0 and 1 rows
+    are versions of the move: the level 2 row is the both-kicks command's (`strike2_ck`, `:239-240`)."""
+
+    def test_omega_strike_takes_the_row_of_its_level(self) -> None:
+        strike = by_key(mc.build_catalog(REPO, 0x30))["sp_strike"]
+        for vkey, want in (("LK", 0x39), ("HK", 0x3A)):
+            with self.subTest(vkey=vkey):
+                self.assertEqual(strike.primary_hit(vkey), want)
+                self.assertNotIn(70, [h.atck_no for h in strike.hits_for(vkey)])  # row 70 is the Variable Counter's
+        self.assertIn(70, [h.atck_no for h in strike.hits_for("LK", vc=True)])
+
+    def test_a_hit_row_override_needs_its_source_and_known_versions(self) -> None:
+        move = mc.MoveEntry(key="sp_x", name="x", versions=[mc.Version("LK", "L", ((0, 0),)), mc.Version("HK", "H", ((1, 0),))])
+        mc._add_hit_row(move, {"no": "0x39", "versions": ["LK"], "source": "s_pl30.c:1607"})
+        mc._add_hit_row(move, {"no": 58, "versions": ["HK"], "source": "s_pl30.c:1607"})
+        self.assertEqual([(h.atck_no, sorted(h.versions)) for h in move.hits], [(57, ["LK"]), (58, ["HK"])])
+        self.assertEqual(move.primary_hit("HK"), 58)
+        with self.assertRaises(ValueError):
+            mc._add_hit_row(move, {"no": 59, "versions": ["HK"]})
+        with self.assertRaises(ValueError):
+            mc._add_hit_row(move, {"no": 59, "versions": ["PP"], "source": "s_pl30.c:1607"})
+
+
+class StanceSwitchReaderTests(unittest.TestCase):
+    """`_stance_switch_skips` decides a `switch( pl_w->pl_stance )` only when it reads it with certainty."""
+
+    SWITCH = (
+        "\tswitch( pl_w->pl_stance ){{\n\tcase STANCE_AIR :\n\t\t{air}\n\tcase STANCE_STAND :\n\t\tpl_char_set( pl_w, Char_Special, 0 ) ;\n"
+        "\t\tbreak ;\n\t}}\n"
+    )
+
+    def skips(self, body: str, stance: str = "air"):
+        return csrc._stance_switch_skips(_plain_fn(body, "g_init"), stance)
+
+    def test_a_switch_inside_a_block_is_not_decided(self) -> None:
+        # `if( pl_w->timer0 ){ switch(...){ case STANCE_AIR : ... return ; } } pl_char_set( ..., 0 )`: with the stance in the air and
+        # timer0 clear the code plays 21,0, so the switch does not stop the function
+        body = "\tif( pl_w->timer0 ){\n" + self.SWITCH.format(air="pl_char_set( pl_w, Char_Special, 2 ) ;\n\t\treturn ;") + "\t}\n\tpl_char_set( pl_w, Char_Special, 0 ) ;"
+        self.assertIsNone(self.skips(body))
+        m = _file_move("static void sp_thing( PLAYER_WORK *pl_w )\n{\n" + body + "\n}\n")
+        self.assertEqual(_stance_tags(m), [(21, 0, ""), (21, 2, "")])
+
+    def test_a_switch_after_a_braceless_header_or_a_stance_assignment_is_not_decided(self) -> None:
+        sw = self.SWITCH.format(air="pl_char_set( pl_w, Char_Special, 2 ) ;\n\t\treturn ;")
+        self.assertIsNone(self.skips("\tif( pl_w->timer0 )\n" + sw))
+        self.assertIsNone(self.skips("\tpl_w->pl_stance = STANCE_AIR ;\n" + sw))
+        self.assertEqual(self.skips(sw)[1] is not None, True)  # the same switch at the top level of the function is decided
+
+    def test_a_break_that_is_not_a_line_of_its_own_is_not_decided(self) -> None:
+        body = self.SWITCH.format(air="pl_char_set( pl_w, Char_Special, 1 ) ; break ;")
+        self.assertIsNone(self.skips(body, "air"))
+        self.assertIsNone(self.skips(self.SWITCH.format(air="goto done ;"), "air"))
+        self.assertIsNone(self.skips(self.SWITCH.format(air="pl_w->timer0 = 1 ; if( pl_w->timer1 ) return ;"), "air"))
+
+
+class StartFieldWalkTests(unittest.TestCase):
+    """The walk gives a `start` field (`routine_2`) a value only where the move gives it for sure."""
+
+    @staticmethod
+    def thing(pre: str, air: str = "0") -> mc.MoveEntry:
+        body = (
+            "static void f0( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Special, 0 ) ;\n}\n"
+            "static void f1( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Special, 1 ) ;\n}\n"
+            "static void h0( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Special, 10 ) ;\n}\n"
+            "static void h1( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Special, 11 ) ;\n}\n"
+            "static void sp_thing( PLAYER_WORK *pl_w )\n{\n\tstatic void ( *t_jmp[])( PLAYER_WORK *pl_w ) = {\n\t\tf0, f1,\n\t} ;\n"
+            "\tstatic void ( *u_jmp[])( PLAYER_WORK *pl_w ) = {\n\t\th0, h1,\n\t} ;\n\n" + pre + "}\n"
+        )
+        return _file_move(body, _checks("0", air))
+
+    def test_an_assignment_under_an_undecided_if_leaves_the_routine_open(self) -> None:
+        # on the ground with timer0 clear the code plays 21,0; the walk may not drop it
+        m = self.thing(
+            "\tif( pl_w->pl_stance != STANCE_AIR ){\n\t\tif( pl_w->timer0 ) pl_w->routine_2 = 1 ;\n\t}\n\tt_jmp[pl_w->routine_2]( pl_w ) ;\n"
+        )
+        self.assertEqual(_stance_tags(m), [(21, 0, ""), (21, 1, "ground")])
+        self.assertIn((21, 0), [(s.group, s.anim) for s in m.states_for("*", air=False)])
+        # the same assignment under a braceless `if` on the line before
+        m = self.thing("\tif( pl_w->timer0 )\n\t\tpl_w->routine_2 = 1 ;\n\tt_jmp[pl_w->routine_2]( pl_w ) ;\n")
+        self.assertEqual({s.stance for s in m.states}, {""})
+
+    def test_an_assignment_a_stance_test_decides_still_picks_the_routine(self) -> None:
+        # `sp_plasma`, `src/s_pl0f.c:1387-1388`
+        m = self.thing("\tif( pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;\n\tt_jmp[pl_w->routine_2]( pl_w ) ;\n")
+        self.assertEqual(_stance_tags(m), [(21, 0, "ground"), (21, 1, "air")])
+
+    def test_two_tables_on_one_line_are_restricted_one_by_one(self) -> None:
+        # `u_jmp` is indexed by `routine_3`, which the start does not give: both of its entries run in both stances
+        m = self.thing("\tt_jmp[pl_w->routine_2]( pl_w ) ; u_jmp[pl_w->routine_3]( pl_w ) ;\n", air="1")
+        self.assertEqual(_stance_tags(m), [(21, 0, "ground"), (21, 1, "air"), (21, 10, ""), (21, 11, "")])
+
+
+class AssistReaderShapeTests(unittest.TestCase):
+    """`assist_start` and `_check_routine_2` give None for a shape they do not read with certainty."""
+
+    def assist(self, body: str):
+        return mc.assist_start(_assist_src(body), mc._parse_defs(REPO, SPIDER), SPIDER, 0)
+
+    def test_a_statement_on_the_label_line(self) -> None:
+        self.assertIsNone(self.assist("\tswitch( pl_w->pl_personal ){\n\tcase 0: pl_w->routine_2 = 1 ;\n\t\tpl_w->atck_level = 1 ;\n\t\tbreak ;\n\t}\n"))
+
+    def test_a_break_that_is_not_a_line_of_its_own(self) -> None:
+        body = "\tswitch( pl_w->pl_personal ){\n\tcase 0:\n\t\tpl_w->atck_level = 1 ; break ;\n\tcase 1:\n\t\tpl_w->routine_2 = 1 ;\n\t\tbreak ;\n\t}\n"
+        self.assertIsNone(self.assist(body))
+
+    def test_a_return_ends_the_routine(self) -> None:
+        # the lines after the switch do not run when the case returns
+        body = "\tswitch( pl_w->pl_personal ){\n\tcase 0:\n\t\tpl_w->atck_level = 1 ;\n\t\treturn ;\n\t}\n\tpl_w->routine_2 = 1 ;\n"
+        self.assertEqual(self.assist(body), ("ground", 0))
+
+    def test_an_assignment_under_a_braceless_header(self) -> None:
+        body = "\tswitch( pl_w->pl_personal ){\n\tcase 0:\n\t\tif( pl_w->timer0 )\n\t\t\tpl_w->routine_2 = 1 ;\n\t\tbreak ;\n\t}\n"
+        self.assertIsNone(self.assist(body))
+        self.assertIsNone(self.assist("\tif( pl_w->timer0 ) pl_w->routine_2 = 1 ;\n"))
+        self.assertIsNone(self.assist("\tpl_w->timer0 = 1 ; if( pl_w->timer0 ) pl_w->routine_2 = 1 ;\n"))
+
+    def test_a_conditional_return_leaves_what_follows_open(self) -> None:
+        body = "\tswitch( pl_w->pl_personal ){\n\tcase 0:\n\t\tif( pl_w->timer0 ) return ;\n\t\tbreak ;\n\t}\n\tpl_w->routine_2 = 1 ;\n"
+        self.assertIsNone(self.assist(body))
+
+    def check(self, body: str):
+        defs = mc._parse_defs(REPO, SPIDER)
+        return mc._check_routine_2(mc._src_from_text(f"static Uint8 chk( PLAYER_WORK *pl_w )\n{{\n{body}\n}}\n"), defs, "chk")
+
+    def test_a_check_gives_its_plain_assignment(self) -> None:
+        self.assertEqual(self.check("\tpl_w->routine_2 = 0 ;\n\treturn 1 ;"), 0)
+        self.assertEqual(self.check("\tpl_w->routine_2 = pl_w->routine_3 = 1 ;\n\treturn 1 ;"), 1)
+
+    def test_a_check_gives_none_for_an_assignment_it_cannot_place(self) -> None:
+        for body in (
+            "\tswitch( pl_w->pl_stance ){\n\tcase STANCE_AIR:\n\t\tpl_w->routine_2 = 1 ;\n\t\tbreak ;\n\t}",  # in a switch
+            "\tif( pl_w->timer0 )\n\t\tpl_w->routine_2 = 1 ;",  # under a braceless `if`
+            "\tx = 1 ; if( pl_w->timer0 ) pl_w->routine_2 = 1 ;",  # under an `if` on its own line
+            "\tfor( x = 0 ; x < 2 ; x ++ )\n\t\tpl_w->routine_2 = 1 ;",
+        ):
+            with self.subTest(body=body):
+                self.assertIsNone(self.check(body))
+
+    def test_an_atck_no_the_next_one_reads_stays(self) -> None:
+        fn = _plain_fn("\tpl_w->atck_no = 5 ;\n\tpl_w->atck_no = pl_w->atck_no + 1 ;\n\tpl_char_set( pl_w, Char_Special, 0 ) ;")
+        self.assertEqual(mc._overwritten_atck(fn, set()), set())
+
+    def test_an_atck_no_under_a_braceless_if_does_not_drop_the_first(self) -> None:
+        fn = _plain_fn("\tpl_w->atck_no = 5 ;\n\tif( pl_w->timer0 )\n\t\tpl_w->atck_no = 6 ;\n\tpl_char_set( pl_w, Char_Special, 0 ) ;")
+        self.assertEqual(mc._overwritten_atck(fn, set()), set())
+
+
+class UnreadCommandArrayTests(unittest.TestCase):
+    """A command array no line of the file names but its definition is read by no check (`com_viper_0..2`, `/* not read */`,
+    `src/s_pl17.c:35-38`): it does not give the start a second value."""
+
+    def test_cables_viper_beam_starts_with_routine_2_0(self) -> None:
+        cable = by_key(mc.build_catalog(REPO, 0x17))["sp_viper"]
+        self.assertEqual(cable.start_routine_2, {"ground": 0, "air": 0})
+        self.assertIs(mc.assist_air(cable, ("ground", 0)), False)
+
+    def test_an_array_a_routine_names_still_counts(self) -> None:
+        text = _checks("0", "0") + "static Uint16 com_c[] = { 3, 0, 5, 0, KEY_DOWN, KEY_FORWARD, KEY_PUNCH } ;\n"
+        src = mc._src_from_text(text)
+        defs = mc._parse_defs(REPO, SPIDER)
+        self.assertEqual(mc._start_routine_2(src, defs, [5]), {"ground": 0, "air": 0})  # `com_c` is named nowhere else: dropped
+        text += "static Uint8 c_ck( PLAYER_WORK *pl_w )\n{\n\tif( !com_nml_ck( pl_w, com_c, &pl_w->com_w2 ) ) return 0 ;\n\tpl_w->routine_2 = 1 ;\n\treturn 1 ;\n}\n"
+        src = mc._src_from_text(text)
+        self.assertEqual(mc._start_routine_2(src, defs, [5]), {"ground": None, "air": None})  # `c_ck` gives 1 where the others give 0
+
+
+class EntrySignatureTests(unittest.TestCase):
+    def test_a_hit_that_differs_by_stance_differs(self) -> None:
+        a, b = mc.MoveEntry("k", "k"), mc.MoveEntry("k", "k")
+        a.hits, b.hits = [mc.HitInfo(5, stance="")], [mc.HitInfo(5, stance="air")]
+        self.assertNotEqual(mc._entry_signature(a), mc._entry_signature(b))
 
 
 if __name__ == "__main__":

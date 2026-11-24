@@ -471,7 +471,30 @@ _ASSIGN_RE = re.compile(r"^(?:(\w+)\s*->\s*)?([A-Za-z_][\w\.]*)\s*(?:->\s*([\w\.
 _COMPOUND_RE = re.compile(r"^(\w+)\s*(<<|>>|[-+*/%&|^])=\s*(.+?)\s*;?\s*$")
 _CHAR_SET_RE = re.compile(r"\b(?:pl_char_set|ef_char_set|ef_char_set2)\s*\(\s*(\w+)\s*,\s*(.+)\)\s*;")
 _SPAWN_RE = re.compile(r"\b((?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2})(\w*?)_set\s*\(([^;]*)\)\s*;")
+_COND_SPAWN_RE = re.compile(r"((?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2})(\w*?)_set\s*\((.*)\)")
 _TIMER_RE = re.compile(r"^(?:\w+\s*->\s*)?(timer\d|cancel_timer)\s*=(?!=)\s*(.+?)\s*;")
+
+
+def cond_spawn(cond: str) -> Optional[re.Match]:
+    """The spawn call an `if` condition always runs: its first operand, read through `!`, brackets, an assignment of the
+    returned work and a test against 0 (`if( shl03_00_set( pl_w, 0, 0 ) ){`, `src/s_pl03.c:1483`; `if( !( pl_w->ef_w =
+    shl15_02_set( pl_w, 0 ) ) ){`, `src/s_pl15.c:1402`; `if( ( pl_w->ef_w = shl14_02_set( pl_w, pl_w->type ) ) == 0 ){`,
+    `src/s_pl14.c:1845`). A call in a later operand runs only when the operands before it let it, so it is not read."""
+    e = _split_logic(_split_logic(cond, "||")[0], "&&")[0].strip()
+    while True:
+        prev = e
+        e = re.sub(r"\s*[!=]=\s*0$", "", e).strip()
+        if e.startswith("!"):
+            e = e[1:].strip()
+        if e.startswith("(") and balanced_paren(e, 0) == len(e) - 1:
+            e = e[1:-1].strip()
+        e = re.sub(r"^[A-Za-z_][\w\.]*(?:\s*->\s*[\w\.]+)?\s*=(?!=)\s*", "", e)
+        if e == prev:
+            break
+    m = _COND_SPAWN_RE.fullmatch(e)
+    if m is None or balanced_paren(e, e.index("(")) != len(e) - 1:
+        return None
+    return m
 _VER_NAMES = ("atck_level", "atck_pk")
 _RETURN_RE = re.compile(r"\breturn\b")
 
@@ -485,7 +508,103 @@ _STANCE_TEST_RE = re.compile(
 )
 
 
-_STANCE_OF = {"STANCE_STAND": "ground", "STANCE_CROUCH": "ground", "STANCE_AIR": "air"}  # include/pl_def.h:7-9
+# include/pl_def.h:7-9. A walk's "ground" is the standing start: a `switch` on the stance (`buster_stand_init`,
+# `src/s_pl1c.c:1969-1978`) tells it from the crouching one, and a test against STANCE_AIR takes both for the ground.
+_STANCE_OF = {"STANCE_STAND": "ground", "STANCE_CROUCH": "crouch", "STANCE_AIR": "air"}
+_STANCE_LABEL = {v: k for k, v in _STANCE_OF.items()}
+_STANCE_SWITCH_RE = re.compile(r"^switch\s*\(\s*pl_w\s*->\s*pl_stance\s*\)\s*\{$")
+_STANCE_SET_RE = re.compile(r"\bpl_w\s*->\s*pl_stance\s*=(?!=)")
+_STANCE_SWITCH_HEADER_RE =re.compile(r"^switch\s*\(\s*pl_w\s*->\s*pl_stance\s*\)$")
+_CASE_RE = re.compile(r"^(?:case\s+(\w+)|default)\s*:$")
+_DISPATCH_RE = re.compile(r"\b(\w+)\s*\[\s*([^\]]+?)\s*\]\s*\(")
+
+
+def _stance_switch_skips(fn: "CFunc", stance: str) -> Optional[Tuple[Set[int], Optional[int]]]:
+    """For a walk that starts in `stance` ("ground", "crouch" or "air"), the lines of `fn`'s `switch( pl_w->pl_stance ){`
+    blocks that do not run, and the line after which nothing more of `fn` runs (the closing line of a switch whose case
+    returns), or None.
+
+    The case that runs is the one labelled with the stance (`STANCE_STAND`, `STANCE_CROUCH`, `STANCE_AIR`), else `default`,
+    else none; it runs on through the next labels until `break ;` or a `return` (`buster_stand_init`, `src/s_pl1c.c:1969-1978`).
+    None when a switch has a brace inside it, a label other than those, a statement on a label's line, a conditional
+    statement in the case that runs, a `goto` there, or a `break` that is not a line of its own: the walk then follows every
+    case, as before. Also None when a switch is not at the top level of the function (inside any block, after a braceless
+    `if`, `else`, `for` or `while` header, or after an assignment of `pl_w->pl_stance`): whether it runs, or with which stance,
+    then depends on a condition or an earlier line the reader does not decide."""
+    skip: Set[int] = set()
+    stop: Optional[int] = None
+    lines = [(ln, t.strip()) for ln, t in fn.lines]
+    i = 0
+    while i < len(lines):
+        if not _STANCE_SWITCH_RE.match(lines[i][1]):
+            i += 1
+            continue
+        before = lines[:i]
+        if sum(t.count("{") - t.count("}") for _, t in before) != 1:
+            return None
+        if any(_STANCE_SET_RE.search(t) for _, t in before) or braceless_header_before(fn, lines[i][0]) is not None:
+            return None
+        body: List[Tuple[int, str]] = []
+        j = i + 1
+        while j < len(lines) and lines[j][1] != "}":
+            if "{" in lines[j][1] or "}" in lines[j][1]:
+                return None
+            if lines[j][1]:
+                body.append(lines[j])
+            j += 1
+        if j >= len(lines):
+            return None
+        close = lines[j][0]
+        want = _STANCE_LABEL.get(stance)
+        labels: Dict[int, str] = {}  # index in body -> the label's stance name, "" for `default`
+        for k, (_, t) in enumerate(body):
+            m = _CASE_RE.match(t)
+            if m is None:
+                if t.startswith(("case", "default")):
+                    return None
+                continue
+            if m.group(1) is not None and m.group(1) not in _STANCE_LABEL.values():
+                return None
+            labels[k] = m.group(1) or ""
+        start = next((k for k, lab in labels.items() if lab == want), None)
+        if start is None:
+            start = next((k for k, lab in labels.items() if lab == ""), None)
+        runs: Set[int] = set()
+        if start is not None:
+            for ln, t in body[start + 1:]:
+                if _CASE_RE.match(t):
+                    continue
+                if re.match(r"^break\s*;$", t):
+                    break
+                if re.match(r"^(?:if|else|for|while|do|switch)\b", t) or re.search(r"[;{}]\s*(?:if|else|for|while|do|switch)\b", t):
+                    return None
+                if re.search(r"\bgoto\b", t) or re.search(r"\bbreak\b", t):
+                    return None
+                runs.add(ln)
+                if _RETURN_RE.search(t):
+                    stop = close if stop is None else min(stop, close)
+                    break
+        skip |= {ln for ln, _ in body if ln not in runs}
+        i = j + 1
+    return skip, stop
+
+
+_VC_FIGHTER = r"(?:pl_w|ew\s*->\s*master_w)\s*->\s*team_type"
+_VC_TEST_RE = re.compile(r"^(?:" + _VC_FIGHTER + r"\s*(==|!=)\s*3|3\s*(==|!=)\s*" + _VC_FIGHTER + r")$")
+
+
+def _vc_test(cond: str) -> Optional[bool]:
+    """For a condition that is `pl_w->team_type == 3` or `!= 3` (either operand order, in any number of parentheses), whether it
+    names the Variable Counter fighter: True for `==`, False for `!=`. None for any other condition. A shot reads its fighter
+    as `ew->master_w` (`src/shl06_00.c:136`), and that form counts too; a local pointer does not. `team_type` is 3 only in
+    a Variable Counter (`src/pl_team.c:822`); an assist has 8 (`src/pl_team.c:982`) and a fighter in play has no such value."""
+    c = cond.strip()
+    while c.startswith("(") and balanced_paren(c, 0) == len(c) - 1:
+        c = c[1:-1].strip()
+    m = _VC_TEST_RE.match(c)
+    if not m:
+        return None
+    return (m.group(1) or m.group(2)) == "=="
 
 
 def _stance_test(cond: str) -> Optional[bool]:
@@ -557,6 +676,53 @@ def enclosing_guards(fn: CFunc, lineno: int) -> List[Tuple[str, bool]]:
     return [g for guards, _ in stack for g in guards]
 
 
+_BRACELESS_HEADER_RE = re.compile(r"^(?:\}\s*)?(?:else\s+if\s*\(.*\)|if\s*\(.*\)|else|for\s*\(.*\)|while\s*\(.*\)|do)$")
+
+
+def enclosing_blocks(fn: CFunc, lineno: int) -> List[str]:
+    """The header text of every block (`{ ... }`) that line `lineno` of `fn` sits in, outermost first, the function's own body
+    left out: `if( c )` for an `if` block, `else`, `switch( x )`, `for( ... )`, `while( c )`, and "" for a bare `{`. Like
+    `enclosing_guards` it scans the lines before `lineno` for `{`, `}` and `;`."""
+    stack: List[str] = []
+    header: List[str] = []
+    paren = 0
+    for ln, text in fn.lines:
+        if ln >= lineno:
+            break
+        for ch in text + " ":
+            if ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren -= 1
+            elif paren <= 0 and ch == ";":
+                header = []
+                continue
+            elif paren <= 0 and ch == "{":
+                stack.append("".join(header).strip())
+                header = []
+                continue
+            elif paren <= 0 and ch == "}":
+                if stack:
+                    stack.pop()
+                header = []
+                continue
+            header.append(ch)
+    return stack[1:]
+
+
+def is_control_header(text: str) -> bool:
+    """Whether the line `text` is a control header with no brace and no statement (`if( c )`, `else`, `for( ... )`, `while( c )`,
+    `do`): the statement on the next line is its body."""
+    return _BRACELESS_HEADER_RE.match(text.strip()) is not None
+
+
+def braceless_header_before(fn: CFunc, lineno: int) -> Optional[str]:
+    """The header (`if( c )`, `else`, `for( ... )`, `while( c )`, `do`) that stands alone on the last line before `lineno` and
+    governs the statement on `lineno` without a brace, or None."""
+    prev = next((t.strip() for ln, t in reversed(fn.lines) if ln < lineno and t.strip()), "")
+    return prev if is_control_header(prev) else None
+
+
 class FunctionWalker:
     """Walk one function's lines in order, tracking per-version variable values and branch scopes."""
 
@@ -574,6 +740,8 @@ class FunctionWalker:
         level_map: Optional[Dict[Ver, int]] = None,
         track_level: bool = False,
         stance: Optional[str] = None,
+        start: Optional[Dict[str, int]] = None,
+        standard: bool = False,
     ) -> None:
         """`ternary_targets` makes a `pl_char_set` whose state number is `cond ? a : b` with an unknown condition
         report both targets (the editor's grouping uses it; the move catalog's claims leave it off).
@@ -591,12 +759,25 @@ class FunctionWalker:
         and a light one into 2); a combo it does not name enters with its own level. `track_level` makes the walk report the
         command check's own `atck_level = ...` assignments (events `level`), which is how `level_map` is read.
 
-        `stance` ("ground" or "air") is the stance the move starts in. It decides an `if` whose whole condition is
+        `stance` ("ground", "crouch" or "air") is the stance the move starts in. It decides an `if` whose whole condition is
         `pl_w->pl_stance == STANCE_AIR` or `!= STANCE_AIR` (either operand order), and the `cond ? a : b` state of a
         `pl_char_set` whose condition is one (`s_pl35.c:1444`). A line that runs and assigns `pl_w->pl_stance` changes it:
         directly in a branch of a decided test, `STANCE_STAND`, `STANCE_CROUCH` or `STANCE_AIR` gives the stance it names
         (`judgement_init`, `s_pl35.c:1398-1399`); anywhere else the stance is not known from there, and such an `if` is walked
-        as any other.
+        as any other. "crouch" is the crouching ground start: a `switch( pl_w->pl_stance )` takes the case of the walk's
+        stance, "ground" being the standing one (`_stance_switch_skips`). A walk with a stance and a `start` runs the routine
+        of one stance, and it also reads the spawn call an `if` condition runs (`cond_spawn`: Morrigan's ground Soul Fist
+        leaves from `if( shl03_00_set( pl_w, 0, 0 ) ){`, `s_pl03.c:1483`), so that stance's own shot is among its states.
+
+        `start` gives fields of the fighter their value when the move starts (`{"routine_2": 0}`: the value its command check
+        sets). The walk then records, in `dispatch`, the indices each jump-table call indexed by one of them takes ((file line, table, index expression) ->
+        indices, None when the walk does not know them), and in `assigned` the values the move gives the field (None for a
+        value it cannot read or an increment).
+
+        `standard` says the move is a standard move or an assist, never a Variable Counter: an `if` whose whole condition is
+        `pl_w->team_type == 3` or `!= 3` is decided (`_vc_test`), as `mark_hit_row` leaves the `+ 28` a team_type 3 fighter adds
+        (`s_pl23.c:1530`). Cyclops's `blast_init` gives `no = pl_w->atck_level + 0x31 ;` and `if( pl_w->team_type == 3 ) no =
+        0x41 ;` (`src/s_pl06.c:1142-1143`): the fighter and the assist play row 0x31 or 0x32.
 
         `unread_chars` collects the `pl_char_set` calls that run for a version and whose state cannot be read.
 
@@ -615,13 +796,20 @@ class FunctionWalker:
         self.sp_type = sp_type
         self.level_map = dict(level_map or {})
         self.track_level = track_level
-        self.stance = stance if stance in ("ground", "air") else None
+        self.stance = stance if stance in ("ground", "crouch", "air") else None
         self._stance_direct = False  # the statement being handled sits directly in a branch of a stance test the walk decides
         self.unread_chars: Set[Tuple[str, int]] = set()  # (function, line) of each `pl_char_set` that runs and whose state the walk cannot read
         self._inline_guard: Optional[Tuple[str, bool]] = None  # the `if( c )` of the one-line statement being handled
+        self.start = dict(start or {})
+        self.standard = standard
+        self._switch_decided: Set[str] = set()  # the functions whose `switch( pl_w->pl_stance )` blocks the walk decides
+        self._stance_walk = self.stance is not None and bool(self.start)  # the walk reads a spawn in an `if` condition
+        self.dispatch: Dict[Tuple[int, str, str], Optional[Set[int]]] = {}
+        self.dispatch_fn: Dict[Tuple[int, str, str], str] = {}  # key of a `dispatch` call -> its function
+        self.assigned: Dict[str, Set[Optional[int]]] = {}
         self.env: Dict[Ver, Dict[str, int]] = {}
         for v in self.versions:
-            self.env[v] = {"atck_level": v[0], "atck_pk": v[1]}
+            self.env[v] = {"atck_level": v[0], "atck_pk": v[1], **self.start}
 
     def _combos(self) -> List[Dict[str, int]]:
         if not self.extra:
@@ -698,6 +886,9 @@ class FunctionWalker:
         on_air = _stance_test(cond) if self.stance is not None else None
         if on_air is not None:
             return set(self.versions) if on_air == (self.stance == "air") else set()
+        vc = _vc_test(cond) if self.standard else None
+        if vc is not None:
+            return set() if vc else set(self.versions)
         if not (_uses_version(cond) or self._uses_form(cond)):
             return None
         out: Set[Ver] = set()
@@ -720,6 +911,13 @@ class FunctionWalker:
         stance_depths: Set[int] = set()  # the depths of the open blocks of an `if` the walk's `stance` decides
         stance_closed = False  # the block that closed last is one of those
         pending_stance = False  # the `if` that `pending_else` belongs to is a stance test the walk decides
+        skip: Set[int] = set()  # the lines of a `switch` on the stance that the walk's stance does not run
+        stop: Optional[int] = None  # nothing after this line runs: the case that ran returned
+        if self.stance is not None and re.search(r"\bswitch\s*\(\s*pl_w\s*->\s*pl_stance\s*\)", fn.text):
+            decided = _stance_switch_skips(fn, self.stance)
+            if decided is not None:
+                skip, stop = decided
+                self._switch_decided.add(fn.name)
 
         def current_allowed() -> Set[Ver]:
             allowed = set(allowed_base)
@@ -729,6 +927,10 @@ class FunctionWalker:
             return allowed
 
         for lineno, raw_line in fn.lines:
+            if stop is not None and lineno > stop:
+                allowed_base = set()
+            if lineno in skip:
+                continue
             line = raw_line.strip()
             if not line:
                 continue
@@ -817,6 +1019,9 @@ class FunctionWalker:
                     if current_allowed():
                         self.live.setdefault(fn.name, set()).add(lineno)
                         self._scan_cond_refs(cond, lineno, fn, current_allowed(), events)
+                        spawn = cond_spawn(cond) if self._stance_walk else None
+                        if spawn is not None:
+                            self._spawn_events(spawn, cond, lineno, fn, events, current_allowed())
                     if rest == "" or rest == "{":
                         scopes.append((depth + 1, cset, cset, False))
                         depth += 1
@@ -895,8 +1100,58 @@ class FunctionWalker:
                 continue
             self._handle_statement(stmt + " ;", lineno, fn, allowed, events)
 
+    def _runs_for_sure(self, fn: CFunc, lineno: int) -> bool:
+        """Whether the statement being handled on line `lineno` runs in every walk of this function: it sits in no block but
+        branches of an `if` whose condition the walk decides (a button test, a stance test, `team_type == 3`), and no
+        undecided `if`, `for` or `while` governs it without a brace or on its own line."""
+        for header in enclosing_blocks(fn, lineno):
+            if _HEADER_RE.match(header) is None and header != "else":
+                if _STANCE_SWITCH_HEADER_RE.match(header) and fn.name in self._switch_decided:
+                    continue  # the case the walk's stance takes (`_stance_switch_skips`): the lines of the other cases do not reach here
+                return False  # another switch, for, while, do, a bare block
+        guards = enclosing_guards(fn, lineno)
+        if self._inline_guard is not None:
+            guards.append(self._inline_guard)
+        if any(self._cond_set(cond) is None for cond, _ in guards):
+            return False
+        loose = braceless_header_before(fn, lineno)
+        if loose is not None:
+            m = _HEADER_RE.match(loose)
+            if m is None or loose.startswith("else"):
+                return False
+            end = balanced_paren(loose, m.end() - 1)
+            if end != len(loose) - 1 or self._cond_set(loose[m.end(): end]) is None:
+                return False
+        return True
+
+    def _track_start(self, stmt: str, lineno: int, fn: CFunc, allowed: Set[Ver]) -> None:
+        """The `start` fields: the indices of a jump-table call indexed by one (`sp_soul_jmp[pl_w->routine_2]`, `src/s_pl03.c:1446`),
+        and an increment of one, which leaves its value unknown."""
+        for m in _DISPATCH_RE.finditer(stmt):
+            idx = normalize_expr(m.group(2))
+            if idx not in self.start:
+                continue
+            vals: Optional[Set[int]] = set()
+            for v in sorted(allowed):
+                try:
+                    vals.add(c_eval(idx, self._env_for(v, {})))  # type: ignore[union-attr]
+                except Unknown:
+                    vals = None
+                    break
+            key = (lineno, m.group(1), idx)
+            prev = self.dispatch.get(key, set())
+            self.dispatch[key] = None if vals is None or prev is None else prev | vals
+            self.dispatch_fn[key] = fn.name
+        for f in self.start:
+            if re.search(rf"\bpl_w\s*->\s*{f}\s*(?:\+\+|--|[-+*/%&|^]=)|(?:\+\+|--)\s*pl_w\s*->\s*{f}\b", stmt):
+                for v in allowed:
+                    self.env[v].pop(f, None)
+                self.assigned.setdefault(f, set()).add(None)
+
     def _handle_statement(self, stmt: str, lineno: int, fn: CFunc, allowed: Set[Ver], events: List[Event]) -> None:
         self._scan_refs(stmt, lineno, fn, allowed, events)
+        if self.start:
+            self._track_start(stmt, lineno, fn, allowed)
         m = _CHAR_SET_RE.search(stmt)
         if m:
             obj = m.group(1)
@@ -933,30 +1188,7 @@ class FunctionWalker:
             return
         m = _SPAWN_RE.search(stmt)
         if m:
-            prefix, mid, argtxt = m.group(1), m.group(2), m.group(3)
-            args_src = split_top_level(argtxt)[1:]  # drop the work pointer
-            for v in sorted(allowed):
-                for combo in self._combos():
-                    env = self._env_for(v, combo)
-                    vals: List[int] = []
-                    ok = True
-                    for a in args_src:
-                        try:
-                            vals.append(c_eval(a, env))
-                        except Unknown:
-                            ok = False
-                            break
-                    events.append(
-                        Event(
-                            "spawn",
-                            fn.name,
-                            lineno,
-                            v,
-                            name=f"{prefix}{mid}_set",
-                            args=tuple(vals) if ok else (),
-                            text=stmt,
-                        )
-                    )
+            self._spawn_events(m, stmt, lineno, fn, events, allowed)
             return
         m = _TIMER_RE.match(stmt)
         if m:
@@ -1014,15 +1246,49 @@ class FunctionWalker:
                     events.append(Event("vercode", fn.name, lineno, v, name=lhs, text=stmt))
             if lhs in self.form_env:
                 return  # the form is pinned for the whole walk, whatever the move does to it
+            sure = not (lhs in self.start and obj == "pl_w") or self._runs_for_sure(fn, lineno)
             for v in sorted(allowed):
                 try:
                     self.env[v][lhs] = c_eval(rhs, self._env_for(v, {}))
                 except Unknown:
                     self.env[v].pop(lhs, None)
+                if lhs in self.start and obj == "pl_w":
+                    if not sure:
+                        # the move gives the field this value only when a condition the walk does not decide holds: from here on the
+                        # field is the start value or this one, so a jump table indexed by it takes every entry
+                        self.env[v].pop(lhs, None)
+                    self.assigned.setdefault(lhs, set()).add(self.env[v].get(lhs))
             return
         if _uses_version(stmt) and not stmt.startswith(("if", "else", "for", "while")):
             for v in sorted(allowed):
                 events.append(Event("vercode", fn.name, lineno, v, name="", text=stmt))
+
+    def _spawn_events(self, m: re.Match, stmt: str, lineno: int, fn: CFunc, events: List[Event], allowed: Set[Ver]) -> None:
+        """One `spawn` event per version and form for the call `m` matched (`shlXX_YY_set( pl_w, args )`)."""
+        prefix, mid, argtxt = m.group(1), m.group(2), m.group(3)
+        args_src = split_top_level(argtxt)[1:]  # drop the work pointer
+        for v in sorted(allowed):
+            for combo in self._combos():
+                env = self._env_for(v, combo)
+                vals: List[int] = []
+                ok = True
+                for a in args_src:
+                    try:
+                        vals.append(c_eval(a, env))
+                    except Unknown:
+                        ok = False
+                        break
+                events.append(
+                    Event(
+                        "spawn",
+                        fn.name,
+                        lineno,
+                        v,
+                        name=f"{prefix}{mid}_set",
+                        args=tuple(vals) if ok else (),
+                        text=stmt,
+                    )
+                )
 
 
 def _tag(combo: Dict[str, int], parts: Sequence[str], extra: Dict[str, Sequence[int]]) -> Tuple[Tuple[str, int], ...]:
@@ -1041,10 +1307,13 @@ def referenced_functions(
     tables: Dict[str, CTable],
     bindings: Optional[Dict[str, Sequence[int]]] = None,
     live: Optional[Set[int]] = None,
+    indices: Optional[Dict[Tuple[int, str, str], Set[int]]] = None,
 ) -> List[str]:
     """Same-file functions that `fn` calls or dispatches to, in order of first appearance.
 
-    With `live` (file line numbers) only the references on those lines count.
+    With `live` (file line numbers) only the references on those lines count. `indices` ((file line, table, index expression)
+    -> indices) limits that jump-table call to those entries (`FunctionWalker.dispatch`): another table, or the same table
+    indexed by another field, on the same line keeps all its entries.
 
     A jump table indexed by a variable with known candidate values (e.g. `init_jmp[ew->type]`) only yields
     the matching entries; any other index yields the whole table.
@@ -1078,6 +1347,10 @@ def referenced_functions(
         cand: Optional[Sequence[int]] = None
         if re.fullmatch(r"\w+", idx_expr) and idx_expr in bindings:
             cand = bindings[idx_expr]
+        if indices:
+            at = (fn.lines[text.count("\n", 0, m.start())][0], tname, idx_expr)
+            if at in indices:
+                cand = sorted(indices[at])
         for row in table.rows:
             if cand is None:
                 row_names.extend(row)

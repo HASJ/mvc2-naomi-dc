@@ -9,7 +9,10 @@
   ],
   "assists": {
     "alpha": { "notes": "Shoryuken as the partner hits several times" },
-    "beta": { "notes": "One Hadouken, no second fireball while it is out" }
+    "beta": {
+      "notes": "One Hadouken, no second fireball while it is out",
+      "shot_hit": { "no": "0x30", "source": "shl00_00.c:21-26,83,213 (shl00_00_tbl[atck_level + type * 2] takes atck_no 48 for type 0; hadou_init gives the fighter's own row 48 + level, s_pl00.c:1040)" }
+    }
   },
   "command_names": { "j.8MK": "Jump Up MK" },
   "command_normals": [
