@@ -1,5 +1,9 @@
 # Marvel vs. Capcom 2 on the 3DS
 
+This port is switched off in this fork: the mod is built and tested on Windows only. It builds only with
+`-DMVC2_OTHER_PORTS=ON`, it is unsupported, and the mod's changes have not been run on it. Releases of this fork carry
+no 3DS build.
+
 Both versions run at full speed, 60 fps, on every 3DS and 2DS, the original models too. A few screen changes
 (the title, the select screen, the load before a fight) still pause for a moment while they read the SD card.
 

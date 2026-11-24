@@ -39,6 +39,10 @@ Every commit bumps the mod's version, **v0.A.B.C.D**, kept in [`VERSION`](VERSIO
 
 A bump sets the numbers after it to 0, and none of them carries into the one before. `python tools/version.py bump roadmap|major|minor|fix` writes the new version; the commit's subject starts with it (`v0.6.16.5.0 feat: ...`), and `python tools/version.py tag` then tags the commit. The PC port shows the version in its window's title, writes it in `mvc2.log` and puts it in the executables' version information. The `0.x` tags without a `v` are upstream's port releases, not this numbering.
 
+## Platforms
+
+This fork builds for **Windows only**. The mod's training mode, netplay and measurement harness are compiled only on Windows, and nothing tests the mod's gameplay changes on the 3DS, the PSP or Linux. Those ports are kept in `ports/` but switched off: the CMake build stops with a message unless it gets `-DMVC2_OTHER_PORTS=ON`, and the 3DS and PSP jobs of the GitHub workflows (`.github/workflows/build.yml`, `release.yml`) are disabled with `if: false`. No source file was removed, so switching them on again means passing the option and removing those `if` lines. A build made that way is unsupported.
+
 ## Upstream Decompilation Base
 
 The sections below come from the upstream [gibletto/mvc2-naomi-dc](https://github.com/gibletto/mvc2-naomi-dc) project and document the original decompilation, layout, compiler toolchain, and PC/3DS ports. Note that because this fork modifies game code and data, the original retail ROM/disc SHA-1 checks apply to upstream rather than modified builds.
@@ -65,7 +69,7 @@ assembler (the SH-4 is the CPU of both machines), so people can read it and chan
 for both. Where the Dreamcast differs, the file says so with `#ifdef TARGET_DC`.
 
 The same C also runs elsewhere. `ports/` compiles it into a PC and a 3DS version of the game, which play from
-your own ROM set or disc.
+your own ROM set or disc. In this fork only the PC (Windows) build is switched on; see "Platforms" above.
 
 For a tour of how the game itself works (the frame loop, inputs, special moves, hit boxes, damage), read
 `docs/HOW_THE_GAME_WORKS.md`.
@@ -85,9 +89,10 @@ To build a port, which plays the game on another machine:
 
 - PC (Windows): [ports/README.md](ports/README.md)
 - Nintendo 3DS: [ports/3DS.md](ports/3DS.md). Both versions run at full speed, 60 fps, on every 3DS and 2DS,
-  the original models too.
+  the original models too. This fork has the 3DS port switched off; it builds only with `-DMVC2_OTHER_PORTS=ON`.
 
-These need only GCC, CMake, Python 3 and SDL3, or devkitPro for the 3DS. The releases have them ready to play.
+These need only GCC, CMake, Python 3 and SDL3, or devkitPro for the 3DS. In upstream the releases have them ready to
+play; this fork's releases carry the Windows build only.
 
 ## Building
 
@@ -214,7 +219,7 @@ Things that were learned on the way:
     symbols.txt    every named address of the arcade's program (symbols_dc.txt: the Dreamcast's)
     pointers.tsv   the words of the arcade's program that hold addresses, and those addresses
                    (pointers_dc.tsv: the Dreamcast's), which a port needs to load the program's data
-    ports/         the PC and 3DS ports
+    ports/         the PC and 3DS ports (this fork builds only the PC one)
 
 A character's code is `src/s_plXX.c`, where XX is the character's number in hexadecimal (`s_pl00.c` is Ryu). Its
 fireballs and other effects are in `shlXX_YY.c` and `plsXX_YY.c`, and its data in `data/`.

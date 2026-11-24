@@ -5,6 +5,10 @@ built on their decompilation, which is the rest of this repository. It is not an
 game is compiled for the host, and the port supplies what the NAOMI board, the Dreamcast and Sega's libraries
 did.
 
+In this fork only the Windows build is switched on. The 3DS, the PSP and Linux ARM ports below are kept, but the build
+stops with a message for them unless it gets `-DMVC2_OTHER_PORTS=ON`; they are unsupported, and the mod's changes
+have not been run on them.
+
 To play on Windows, unzip a release, put the game's data in `roms/mvsc2` and `disc` beside `mvc2.exe`, and
 run it; `PLAYING.md` has the keys and settings. For the 3DS, see [3DS.md](3DS.md); for the PSP, which plays the
 Dreamcast version, [PSP.md](PSP.md).
@@ -362,13 +366,15 @@ image, as Flycast keeps it), the arcade's settings and book-keeping as `eeprom.b
 
 ## Linux (32-bit ARM)
 
+Switched off in this fork: the build stops unless it gets `-DMVC2_OTHER_PORTS=ON`, and it is unsupported.
+
 It builds for 32-bit ARM Linux (`armhf`: a Raspberry Pi's 32-bit system, MiSTer's Cortex-A9), natively or
 with a cross compiler, against SDL3 or SDL2, but it has not been run yet. 32-bit x86 Linux needs coroutines
 and a division-by-zero handler in `port/sys` first. Cross-building from Debian, with SDL built for `armhf`:
 
     cmake -G Ninja -B build-arm -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=armv7l \
           -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc -DCMAKE_C_FLAGS="-mcpu=cortex-a9 -mfpu=neon" \
-          -DCMAKE_FIND_ROOT_PATH=SDL_PREFIX
+          -DCMAKE_FIND_ROOT_PATH=SDL_PREFIX -DMVC2_OTHER_PORTS=ON
     ninja -C build-arm
 
 Main RAM is mapped at 0x0C000000 as on Windows (it says so and stops if it can't be). Division by zero gives 0
@@ -377,9 +383,11 @@ remainder by zero of the dividend instead, so keep to the plain `armv7-a` the di
 
 ## 3DS (devkitARM, libctru, citro3d)
 
+Switched off in this fork: the build stops unless it gets `-DMVC2_OTHER_PORTS=ON`, and it is unsupported.
+
 One build for the Old 3DS and 2DS, which on a New 3DS also turns on the faster CPU. With `DEVKITPRO` set:
 
-    cmake -G Ninja -B build-3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake
+    cmake -G Ninja -B build-3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DMVC2_OTHER_PORTS=ON
     ninja -C build-3ds
 
 That makes `mvc2.3dsx`, and `mvc2.cia` too when `makerom` and `bannertool` are on the path. On an Old 3DS
@@ -399,6 +407,9 @@ pillars, or 640 by 480 halved down the screen alone with `render = exact`. Test 
 `NAME=value` lines as environment variables (`MVC2_FRAMES`, `MVC2_SHOT`, `MVC2_PRESS` as on the PC).
 
 ## PSP (pspdev)
+
+Switched off in this fork: the build stops unless it gets `-DMVC2_OTHER_PORTS=ON` (`psp-cmake -G Ninja -B build-psp
+-DMVC2_OTHER_PORTS=ON`), and it is unsupported.
 
 The Dreamcast version alone, for now: the arcade's needs 32 MB of game RAM, more than the PSP has to spare. A PSP-2000,
 PSP-3000 or PSP Go (64 MB) with custom firmware; [PSP.md](PSP.md) has the rest.

@@ -1,7 +1,10 @@
 name: Release
 
-# Builds the Windows, 3DS and PSP zips, and the 3DS CIA, and attaches them to the release (by hand: with a tag, or none to only
-# build). The ROM-exact builds can't run here: SHC and Sega's SDK libraries can't be redistributed.
+# Builds the Windows zip and attaches it to the release (by hand: with a tag, or none to only build). The 3DS and PSP
+# jobs (build, package and psp) are kept but switched off (`if: false`): the mod is built and tested on Windows only. To
+# build them again, remove their `if: false` lines (their configure lines already pass -DMVC2_OTHER_PORTS=ON; the publish
+# job then waits for them and attaches their zips too). The ROM-exact builds can't run here: SHC and Sega's SDK
+# libraries can't be redistributed.
 on:
   release:
     types: [published]
@@ -21,6 +24,7 @@ concurrency:
 
 jobs:
   build:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
@@ -43,7 +47,8 @@ jobs:
 
       - name: Build
         run: |
-          cmake -G Ninja -B build-3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DDEVKITPRO="$DEVKITPRO"
+          cmake -G Ninja -B build-3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DDEVKITPRO="$DEVKITPRO" \
+            -DMVC2_OTHER_PORTS=ON
           ninja -C build-3ds
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -57,6 +62,7 @@ jobs:
 
   # makerom needs a newer glibc than the devkitPro image has
   package:
+    if: false
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -140,6 +146,7 @@ jobs:
           retention-days: 30
 
   psp:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
@@ -163,7 +170,7 @@ jobs:
 
       - name: Build
         run: |
-          psp-cmake -G Ninja -B build-psp
+          psp-cmake -G Ninja -B build-psp -DMVC2_OTHER_PORTS=ON
           ninja -C build-psp
 
       - name: Package
@@ -267,8 +274,10 @@ jobs:
           retention-days: 30
 
   publish:
+    # package and psp are switched off, and a job that needs a skipped job is skipped too unless its `if` says otherwise:
+    # this one runs when pc succeeded and the others succeeded or were skipped
     needs: [package, pc, psp]
-    if: github.event_name == 'release' || inputs.tag != ''
+    if: ${{ !cancelled() && needs.pc.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.package.result) && contains(fromJSON('["success", "skipped"]'), needs.psp.result) && (github.event_name == 'release' || inputs.tag != '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

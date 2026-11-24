@@ -1,9 +1,18 @@
 # Marvel vs. Capcom 2 (NAOMI and Dreamcast) on PC, 3DS and PSP, from the decompilation (MVC2_DECOMP: by default
 # the folder above).
 #   cmake -G Ninja -B build -DCMAKE_C_COMPILER=gcc && ninja -C build    (MSYS2 mingw32; -DMVC2_SDL3=OFF: SDL2)
-#   psp-cmake -G Ninja -B build-psp && ninja -C build-psp               (pspdev: the Dreamcast's EBOOT.PBP)
+# Only the Windows build is on in this fork. The 3DS, the PSP and the Linux ARM builds are kept but switched off:
+# they need -DMVC2_OTHER_PORTS=ON, and are unsupported.
+#   psp-cmake -G Ninja -B build-psp -DMVC2_OTHER_PORTS=ON && ninja -C build-psp   (pspdev: the Dreamcast's EBOOT.PBP)
 cmake_minimum_required(VERSION 3.21)
 project(mvc2_ports C)
+
+# the mod's training mode, netplay and measurement harness are built and tested on Windows only, so the 3DS, the PSP
+# and the Linux ARM ports are switched off: their sources and conditions stay, and this option builds them again
+option(MVC2_OTHER_PORTS "build the 3DS, PSP or Linux ARM port anyway (unsupported: the mod is built and tested on Windows only)" OFF)
+if((NINTENDO_3DS OR PSP OR NOT WIN32) AND NOT MVC2_OTHER_PORTS)
+    message(FATAL_ERROR "the mod is built and tested on Windows only: the 3DS, PSP and Linux ARM ports are kept but switched off in this fork. -DMVC2_OTHER_PORTS=ON builds this one anyway, unsupported")
+endif()
 if(WIN32)
     enable_language(RC)
 endif()

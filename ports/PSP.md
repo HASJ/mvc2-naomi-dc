@@ -1,5 +1,9 @@
 # Marvel vs. Capcom 2 on the PSP
 
+This port is switched off in this fork: the mod is built and tested on Windows only. It builds only with
+`-DMVC2_OTHER_PORTS=ON`, it is unsupported, and the mod's changes have not been run on it. Releases of this fork carry
+no PSP build.
+
 The Dreamcast version, drawn by the GE. The arcade version needs 32 MB of game RAM, more than the PSP has to spare,
 so the PSP plays the Dreamcast version only, for now.
 
@@ -76,7 +80,7 @@ RAM; the HUD and menus stay sharp. `MVC2_GE_MIP_AUTO=0` in env.txt keeps the sce
 
 With pspdev (the decompilation is the folder above, or `-DMVC2_DECOMP=path`):
 
-    psp-cmake -G Ninja -B build-psp
+    psp-cmake -G Ninja -B build-psp -DMVC2_OTHER_PORTS=ON
     ninja -C build-psp
 
 makes `build-psp/EBOOT.PBP`, with the game's RAM moved to where the PSP has memory (0x0A000000, the Dreamcast's

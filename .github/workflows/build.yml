@@ -1,7 +1,7 @@
 name: Build
 
-# Builds the ports for Windows, the 3DS and the PSP. The ROM-exact builds can't run here: SHC and Sega's SDK
-# libraries can't be redistributed.
+# Builds the Windows port. The 3DS and PSP jobs are kept but switched off (`if: false`): the mod is built and tested
+# on Windows only. The ROM-exact builds can't run here: SHC and Sega's SDK libraries can't be redistributed.
 on:
   push:
   pull_request:
@@ -14,8 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # switched off: to build the 3DS again, remove the `if` line (the configure lines already pass -DMVC2_OTHER_PORTS=ON)
   ctr:
     name: 3DS
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
@@ -37,17 +39,20 @@ jobs:
 
       - name: Build
         run: |
-          cmake -G Ninja -B build-3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DDEVKITPRO="$DEVKITPRO"
+          cmake -G Ninja -B build-3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DDEVKITPRO="$DEVKITPRO" \
+            -DMVC2_OTHER_PORTS=ON
           ninja -C build-3ds
 
       - name: Build the Old 3DS test build
         run: |
           cmake -G Ninja -B build-o3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DDEVKITPRO="$DEVKITPRO" \
-            -DOLD_3DS_TEST=ON
+            -DOLD_3DS_TEST=ON -DMVC2_OTHER_PORTS=ON
           ninja -C build-o3ds
 
+  # switched off: to build the PSP again, remove the `if` line (the configure line already passes -DMVC2_OTHER_PORTS=ON)
   psp:
     name: PSP
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
@@ -68,7 +73,7 @@ jobs:
 
       - name: Build
         run: |
-          psp-cmake -G Ninja -B build-psp
+          psp-cmake -G Ninja -B build-psp -DMVC2_OTHER_PORTS=ON
           ninja -C build-psp
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
