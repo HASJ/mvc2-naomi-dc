@@ -1353,7 +1353,10 @@ def build_moves(
         def one(vkey: str) -> Row:
             display, meas_in = input_for(m.command, vkey, hyper)
             if m.alt_commands:
-                display = input_for(combine_inputs(m.command, m.alt_commands), vkey, hyper)[0]
+                # a hyper's single-button command is pressed with both buttons of its group (`214+K` shows as `214+KK`), and so
+                # is each of its other commands before they are joined (`214+KK/PP`, not `214+K/PP`)
+                dbl = (lambda c: re.sub(r"\+([PK])$", r"+\1\1", c)) if hyper else (lambda c: c)
+                display = input_for(combine_inputs(dbl(m.command), [dbl(a) for a in m.alt_commands]), vkey, hyper)[0]
             ov = meas_over.get(vkey) or meas_over.get("*") or {}
             shown_key = (mo.get("version_labels") or {}).get(vkey, vkey)  # e.g. LP -> PP: the move needs both punches
             name = tag + (m.name if vkey == "*" else f"{m.name} ({shown_key})")

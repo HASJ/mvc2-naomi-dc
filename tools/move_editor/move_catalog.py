@@ -502,6 +502,10 @@ def parse_command_infos(stripped: str, defs: _Defs, funcs: Optional[Dict[str, CF
 
     An array whose slot 2 is 0 gets its type from the function that calls the checker (`pl_w->pl_sp_type = ...`);
     one that sets none is a command throw (`sp_type` None).
+
+    With the functions given, an array that is named nowhere but in its own definition is left out: it is `static`, so no
+    checker reads it and no input starts its move (Psylocke's `com_chouhatsu`, `src/s_pl08.c:53`, where the taunt is
+    `pl_chouhatsu_ck`, `src/s_pl08.c:258`).
     """
     calls: Dict[str, Tuple[str, str]] = {}
     sets: Dict[str, str] = {}
@@ -520,6 +524,8 @@ def parse_command_infos(stripped: str, defs: _Defs, funcs: Optional[Dict[str, CF
     out: List[CommandInfo] = []
     for m in _COM_RE.finditer(stripped):
         name = m.group(1)
+        if funcs and m.group(0).lstrip().startswith("static") and len(re.findall(rf"\b{name}\b", stripped)) == 1:
+            continue  # read by nothing
         items = [t.strip() for t in m.group(2).split(",") if t.strip()]
         if len(items) < 5:
             continue
@@ -587,6 +593,43 @@ def _parse_commands(
             alts[c.sp_type].append(notation)
             out[c.sp_type] = (first[0], first[1] | set(c.pks), first[2], first[3])
     return out
+
+
+def _twin_commands(
+    first: Tuple[str, Set[int], bool, bool],
+    others: Sequence[Tuple[int, Tuple[str, Set[int], bool, bool]]],
+    alts: List[str],
+    compared: Callable[[int], bool],
+) -> Tuple[str, Set[int], bool, bool]:
+    """The command of a routine that several `pl_sp_type`s run, widened by the command of another of its types that has the
+    same motion with the other button group (`214+P` and `214+K`) and the same air/hyper kind: it is added to `alts` and its
+    buttons to the valid ones. Silver Samurai's `pl2f_sp_elem_p` and `pl2f_sp_elem_k` both run `sp_elem_k`
+    (`src/s_pl2f.c:82,241,254,884`), which reads the button only to pick the element (`src/s_pl2f.c:1671-1674`). A type the
+    file compares (`compared`, a `pl_sp_type == type` test such as `src/s_pl1f.c:2110`) runs code of its own, so it stays
+    a move apart."""
+    m0 = _TWIN_RE.match(first[0])
+    if not m0:
+        return first
+    pks = set(first[1])
+    for t, c in others:
+        m = _TWIN_RE.match(c[0])
+        if c is first or not m or c[2] != first[2] or c[3] != first[3] or compared(t):
+            continue
+        if m.group(1) != m0.group(1) or m.group(2) != m0.group(2) or m.group(3)[0] == m0.group(3)[0]:
+            continue
+        if c[0] not in alts:
+            alts.append(c[0])
+            pks |= set(c[1])
+    return (first[0], pks, first[2], first[3])
+
+
+def _sp_type_compared(stripped: str, defs: _Defs, sp_type: int) -> bool:
+    """Whether a line of the file compares `pl_sp_type` with the type's symbol (`== pl1f_sp_cheer_k`, `!= ...`)."""
+    sym = (defs.sp_by_value.get(sp_type) or ("", ""))[0]
+    if not sym:
+        return True  # an unnamed type cannot be told apart: treat it as compared
+    n = re.escape(sym)
+    return re.search(rf"(?:[!=]=\s*{n}\b|\b{n}\s*[!=]=)", stripped) is not None
 
 
 def _parse_sp_table(raw: str, stripped: str) -> Tuple[List[List[str]], List[str]]:
@@ -1064,9 +1107,6 @@ def _start_routine_2(src: _Src, defs: _Defs, sp_types: Sequence[int]) -> Dict[st
     read from their check routines (`_check_routine_2`). A command with COM_GROUND counts for the ground, one with COM_AIR for
     the air, one with neither for both. A stance whose checks give no value, or two values, gets None."""
     infos = [c for c in parse_command_infos(src.stripped, defs, src.funcs) if c.sp_type is not None and c.sp_type in sp_types]
-    # an array no line of the file names but its own definition is read by no check (`com_viper_0..2`, marked `/* not read */`,
-    # `src/s_pl17.c:35-38`): no command starts the move through it
-    infos = [c for c in infos if len(re.findall(rf"\b{re.escape(c.name)}\b", src.stripped)) > 1]
     out: Dict[str, Optional[int]] = {}
     for stance in ("ground", "air"):
         values = {
@@ -1317,7 +1357,7 @@ def _stance_states(
 
 _ATCK_LINE_RE = re.compile(r"^pl_w\s*->\s*atck_no\s*=(?!=)[^;]*;$")
 _ATCK_USE_RE = re.compile(
-    r"[{}]|\b(?:pl_char_set|ef_char_set2?|return|break|case|default|goto|else|if|for|while|switch|do)\b|\b(?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2}\w*_set\s*\(|\]\s*\(|\batck_no\b"
+    r"[{}]|\b(?:pl_char_set2?|ef_char_set2?|return|break|case|default|goto|else|if|for|while|switch|do)\b|\b(?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2}\w*_set\s*\(|\]\s*\(|\batck_no\b"
 )
 
 
@@ -1590,7 +1630,9 @@ def build_catalog(
 
                 if cfg is None:
                     cmd = next((commands[t] for t in sp_types if t in commands), ("", {0, 1}, False, False))
-                    cat.moves.append(make(cmd, [a for t in sp_types for a in alt_cmds.get(t, [])]))
+                    alt_list = [a for t in sp_types for a in alt_cmds.get(t, [])]
+                    cmd = _twin_commands(cmd, [(t, commands[t]) for t in sp_types if t in commands], alt_list, lambda t: _sp_type_compared(src.stripped, defs, t))
+                    cat.moves.append(make(cmd, alt_list))
                     continue
                 cat.moves.extend(_form_moves(cfg, sp_types, form_cmds, form_alts, make))
 

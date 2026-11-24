@@ -2740,6 +2740,61 @@ class StanceHitRowTests(unittest.TestCase):
                     self.assertEqual(_page_rows(cid)[move_id].atck_no, want)
 
 
+@need_disc
+class ShotAnimationRowTests(unittest.TestCase):
+    """Task 4.5b item 2 (finding R3, Cause C): Sakura's shot plays `shl22_00_char_tbl[no]` with `no` from `switch( ew->type )`
+    (`src/shl22_00.c:129,139-190`): 23,6 for the Hadouken (type 0) and 23,8 for the air Hadouken (type 1). Their first boxes
+    give st 9 and 9, 12 and 16, and the busy times stay (finding R3, part 2)."""
+
+    WANT = {"sp_hadou:LP": ("9", "53"), "sp_hadou:HP": ("9", "69"), "sp_jhadou:LP": ("12", "38"), "sp_jhadou:HP": ("16", "48")}
+    BASE = {"sp_hadou:LP": ("2", "60"), "sp_hadou:HP": ("2", "76"), "sp_jhadou:LP": ("5", "45"), "sp_jhadou:HP": ("9", "55")}
+
+    def check(self, want: dict) -> None:
+        rows = _page_rows(0x22)
+        for move_id, (st, rec) in want.items():
+            with self.subTest(move_id=move_id):
+                c = rows[move_id].computed
+                self.assertEqual((c["st"], c["rec"]), (st, rec))
+
+    def test_the_hadouken_rows_time_the_shots_attacking_animation(self):
+        self.check(self.WANT)
+
+    def test_without_the_switch_reader_the_rows_are_as_before(self):
+        with mock.patch.object(csrc, "_value_switch_skips", return_value=(set(), None)):
+            self.check(self.BASE)
+
+
+@need_disc
+class UnreadCommandRowTests(unittest.TestCase):
+    """Task 4.5b item 3 (finding R8, cause 2): a move whose only command array no checker reads has no input, so it gets no
+    page row and no measure job. Each stored measurement of these rows equals another move's, column for column (Psylocke's
+    taunt is her `norm_2lk`, Dan's air Buraiken his `sp_jdanku:HK`, Bone Wolverine's slash his `norm_5lp` and `norm_5hp`,
+    Chun-Li's Shichisei Ranka her `cmd_j_6hk`)."""
+
+    GONE = {0x08: ["sp_chouhatsu:*"], 0x23: ["sp_jburaiken:*"], 0x39: ["sp_slash:LP", "sp_slash:HP"], 0x1B: ["sp_shichisei:*"]}
+
+    def test_the_unread_inputs_have_no_row(self):
+        for cid, keys in self.GONE.items():
+            rows = _page_rows(cid)
+            for key in keys:
+                with self.subTest(char=f"{cid:02x}", key=key):
+                    self.assertNotIn(key, rows)
+            self.assertTrue(rows)
+
+
+@need_disc
+class TwinTypeRowTests(unittest.TestCase):
+    """Task 4.5b item 6 (finding R11): Silver Samurai's 214+PP is the Toki hyper with the punch (`src/s_pl2f.c:82,241,884`),
+    so it is part of the hyper's row (busy 95, the freeze, `Dur:1152F`), not a command normal of its own."""
+
+    def test_the_punch_toki_is_the_hyper_row(self):
+        rows = _page_rows(0x2F)
+        self.assertNotIn("cmd_214_pp", rows)
+        row = rows["sp_elem_k:*"]
+        self.assertEqual(row.input, "214+KK/PP")
+        self.assertIn("Dur:1152F", row.props)
+
+
 def _assist_rows(char_id: int) -> Dict[str, "gm.AssistRow"]:
     page = gm.build_page(REPO, char_id, DISC, bounce_rules=gm.c_data.parse_bounce_rules(REPO), ref_damage={})
     return {a.slot: a for a in page.assists}

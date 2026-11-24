@@ -10,17 +10,6 @@
   "throw_names": {
     "j.4/6+HP": "Air Throw"
   },
-  "command_normals": [
-    {
-      "name": "Toki-Rai (hyper)",
-      "command": "214+PP",
-      "state": "21:40",
-      "measure": {
-        "setup": "mid,gauge:3,non_attack",
-        "input": "214+PP"
-      }
-    }
-  ],
   "moves": {
     "sp_rapid": {
       "name": "Hyakuretsutou"
@@ -30,7 +19,7 @@
       "skip": true
     },
     "sp_elem_k": {
-      "name": "Toki-Hyo / Toki-En (LK / HK)"
+      "name": "Toki-Rai / Toki-Hyo / Toki-En (P / LK / HK)"
     },
     "sp_raimei": {
       "measure": {

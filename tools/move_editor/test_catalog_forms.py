@@ -418,15 +418,15 @@ class StartRoutineStatesTests(unittest.TestCase):
                 m = csrc.cond_spawn(cond)
                 self.assertEqual(m.group(1) if m else None, name)
 
-    def test_a_walk_from_the_check_reads_a_spawn_in_a_condition(self) -> None:
-        # a walk with a stance and the check's `routine_2` runs one stance's routine and reads the spawn; any other walk does not
+    def test_every_walk_reads_a_spawn_in_a_condition(self) -> None:
+        # the call in the condition runs whenever the `if` is reached, whatever the walk's stance or start (task 4.5b item 1)
         text = "static void g_init( PLAYER_WORK *pl_w )\n{\n\tif( shl05_00_set( pl_w, 0 ) ){\n\t\tpl_w->timer0 = 1 ;\n\t}\n}\n"
         fn = mc._src_from_text(text).funcs["g_init"]
         defs = mc._parse_defs(REPO, SPIDER).values
-        for kw, want in (({"stance": "ground", "start": {"routine_2": 0}}, ["shl05_00_set"]), ({"stance": "ground"}, []), ({}, [])):
+        for kw in ({"stance": "ground", "start": {"routine_2": 0}}, {"stance": "ground"}, {}):
             with self.subTest(kw=kw):
                 events = csrc.FunctionWalker(defs, [(0, 0)], **kw).walk(fn)
-                self.assertEqual([e.name for e in events if e.kind == "spawn"], want)
+                self.assertEqual([e.name for e in events if e.kind == "spawn"], ["shl05_00_set"])
 
     def test_without_the_readers_the_states_are_todays(self) -> None:
         # the check's value unread (`_start_routine_2` gives nothing) and the switch undecided: the Soul Fist and the Buster
@@ -437,6 +437,211 @@ class StartRoutineStatesTests(unittest.TestCase):
         self.assertEqual([(s.group, s.anim, s.stance) for s in soul.states_for("LP") if not s.effect], [(21, 0, ""), (21, 2, ""), (21, 4, "")])
         self.assertEqual([(s.group, s.anim, s.stance) for s in buster.states_for("LP") if not s.effect], [(21, 0, ""), (21, 1, ""), (21, 2, "")])
 
+
+class ConditionSpawnTests(unittest.TestCase):
+    """Task 4.5b item 1: the shot a routine spawns in an `if` condition is read in every walk, and only when the walk reads
+    the call's arguments."""
+
+    def _spawns(self, body: str, **kw) -> list:
+        text = "static void g_init( PLAYER_WORK *pl_w )\n{\n" + body + "}\n"
+        defs = mc._parse_defs(REPO, SPIDER).values
+        events = csrc.FunctionWalker(defs, [(0, 0), (1, 0)], **kw).walk(mc._src_from_text(text).funcs["g_init"])
+        return [(e.name, e.ver, e.args) for e in events if e.kind == "spawn"]
+
+    def test_the_grenade_launcher_has_its_shot(self) -> None:
+        # `grenade_init` spawns the grenade in `if( shl11_02_set( pl_w, 0, 0 ) )` (`src/s_pl11.c:1766`) with no stance test
+        # before it; the shot plays 23,20 (`src/shl11_02.c`)
+        grenade = by_key(mc.build_catalog(REPO, 0x11))["sp_grenade"]
+        for vkey in ("LP", "HP"):
+            with self.subTest(vkey=vkey):
+                shots = [(s.group, s.anim) for s in grenade.states_for(vkey) if s.effect]
+                self.assertIn((23, 20), shots)
+
+    def test_the_vodka_fire_has_its_breath(self) -> None:
+        # `vodka_move` spawns the breath in `if( !shl01_01_set( pl_w ) )` (`src/s_pl01.c:3856`); the breath plays 20,1
+        # (`src/shl01_01.c:63`)
+        vodka = by_key(mc.build_catalog(REPO, 0x01))["sp_vodka"]
+        self.assertIn((20, 1), [(s.group, s.anim) for s in vodka.states_for("LP") if s.effect])
+
+    def test_an_argument_the_routine_steps_gives_no_shot(self) -> None:
+        # `magic_shot` spawns `shl04_01_set( pl_w, pl_w->timer0 )` in the branch of `if( ++ pl_w->timer0 >= 4 )` that runs for
+        # 1 to 3 (`src/s_pl04.c:1508,1523`); the walk does not follow `++`, so it reads no type and adds no shot. The Royal
+        # Judgement's 21,19 and 21,20 (`shl04_01_set( pl_w, 0 )`, type 0, `src/shl04_01.c:98`) stay out of Pharaoh Magic.
+        magic = by_key(mc.build_catalog(REPO, 0x04))["sp_magic"]
+        anims = {(s.group, s.anim) for s in magic.states if s.effect}
+        self.assertNotIn((21, 19), anims)
+        self.assertNotIn((21, 20), anims)
+        self.assertEqual(self._spawns("\tpl_w->timer0 = 0 ;\n\tif( ++ pl_w->timer0 >= 4 ) return ;\n\tif( ew = shl04_01_set( pl_w, pl_w->timer0 ) ) f( ew ) ;\n"), [])
+
+    def test_an_argument_the_walk_cannot_read_gives_no_shot(self) -> None:
+        self.assertEqual(self._spawns("\tif( shl05_00_set( pl_w, height ) ) f( ) ;\n"), [])
+        self.assertEqual(
+            self._spawns("\tif( shl05_00_set( pl_w, pl_w->atck_level ) ) f( ) ;\n"),
+            [("shl05_00_set", (0, 0), (0,)), ("shl05_00_set", (1, 0), (1,))],
+        )
+
+    def test_a_statement_spawn_with_an_unread_argument_is_as_before(self) -> None:
+        # only the condition spawn needs its arguments; a statement keeps its event with no arguments
+        self.assertEqual(self._spawns("\tshl05_00_set( pl_w, height ) ;\n"), [("shl05_00_set", (0, 0), ()), ("shl05_00_set", (1, 0), ())])
+
+    def test_without_the_condition_reader_the_states_are_todays(self) -> None:
+        with mock.patch.object(csrc, "cond_spawn", return_value=None):
+            grenade = by_key(mc.build_catalog(REPO, 0x11))["sp_grenade"]
+        self.assertNotIn((23, 20), [(s.group, s.anim) for s in grenade.states_for("LP") if s.effect])
+
+class ShotSwitchTests(unittest.TestCase):
+    """Task 4.5b item 2: a shot walked for the type its spawn gives takes the case of its `switch( ew->type )` and reads its
+    own `static` tables; `pl_char_set2` gives a state only when it starts at frame 0."""
+
+    def _chars(self, body: str, extra=None, form=None, tables=False) -> list:
+        text = "static void g_init( PLAYER_WORK *ew )\n{\n" + body + "}\n"
+        defs = mc._parse_defs(REPO, SAKURA).values
+        events = csrc.FunctionWalker(defs, [(0, 0)], extra, form).walk(mc._src_from_text(text).funcs["g_init"])
+        return [(e.group, e.value) for e in events if e.kind == "char"]
+
+    SW = (
+        "\tstatic Uint8 tbl[] = { 6, 8, 28 } ;\n\tUint8 no ;\n"
+        "\tswitch( ew->type ){\n\tcase 0:\n\t\tno = 0 ;\n\t\tif( !ew->disp_dir ) ew->pos.x = 1 ;\n\t\tbreak ;\n"
+        "\tcase 1:\n\t\tno = 1 ;\n\t\tbreak ;\n\tdefault:\n\t\tno = 2 ;\n\t\tbreak ;\n\t}\n"
+        "\tpl_char_set( ew, 23, tbl[no] ) ;\n"
+    )
+
+    def test_the_sakura_hadouken_shots_play_their_attacking_animation(self) -> None:
+        moves = by_key(sakura())
+        for key, anim in (("sp_hadou", 6), ("sp_jhadou", 8)):
+            for vkey in ("LP", "HP"):
+                with self.subTest(key=key, vkey=vkey):
+                    self.assertIn((23, anim), [(s.group, s.anim) for s in moves[key].states_for(vkey) if s.effect])
+
+    def test_a_switch_on_the_pinned_type_takes_its_case(self) -> None:
+        self.assertEqual(self._chars(self.SW, {"type": [0]}), [(23, 6)])
+        self.assertEqual(self._chars(self.SW, {"type": [1]}), [(23, 8)])
+        self.assertEqual(self._chars(self.SW, {"type": [5]}), [(23, 28)])  # default
+
+    def test_a_switch_the_walk_does_not_pin_is_walked_as_before(self) -> None:
+        # two types in one walk, or no type at all: every case runs, `no` keeps the last value, and with no pinned value the
+        # function's table is not read
+        self.assertEqual(set(self._chars(self.SW, {"type": [0, 1]})), {(23, 28)})  # one event per combo
+        self.assertEqual(self._chars(self.SW), [])
+
+    def test_a_switch_the_reader_does_not_understand_is_walked_as_before(self) -> None:
+        for bad in (
+            self.SW.replace("\t\tno = 1 ;\n", "\t\tno = 1 ; {\n\t\t}\n"),  # a brace inside
+            self.SW.replace("case 1:", "case k:"),  # a label it cannot evaluate
+            self.SW.replace("\t\tno = 0 ;\n", "\t\tno = 0 ;\n\t\tif( ew->x ) break ;\n"),  # a conditional break in the taken case
+        ):
+            with self.subTest(bad=bad):
+                self.assertEqual(self._chars(bad, {"type": [0]}), [(23, 28)])
+
+    def test_pl_char_set2_counts_only_from_frame_zero(self) -> None:
+        self.assertEqual(self._chars("\tpl_char_set2( ew, 23, 3, 0 ) ;\n"), [(23, 3)])
+        self.assertEqual(self._chars("\tpl_char_set2( ew, 23, 3, ew->dir / 2 ) ;\n"), [])  # Spiral, `src/shl31_00.c:164`
+        self.assertEqual(self._chars("\tpl_char_set2( ew, 23, 3, 12 ) ;\n"), [])
+
+    def test_without_the_switch_reader_the_states_are_todays(self) -> None:
+        with mock.patch.object(csrc, "_value_switch_skips", return_value=(set(), None)):
+            hadou = by_key(mc.build_catalog(REPO, SAKURA))["sp_hadou"]
+        self.assertNotIn((23, 6), [(s.group, s.anim) for s in hadou.states_for("LP") if s.effect])
+
+class UnreadCommandTests(unittest.TestCase):
+    """Task 4.5b item 3 (finding R8, cause 2): a `static` command array that no line names but its own definition is read by
+    no checker, so no input starts its move through it (`com_chouhatsu`, `src/s_pl08.c:53`; `com_jburaiken`,
+    `src/s_pl23.c:66`; `com_slash`, `src/s_pl39.c:45`)."""
+
+    TEXT = (
+        "static Uint16 com_a[] = { 3, COM_GROUND, 5, 0, KEY_DOWN, KEY_PUNCH } ;\n"
+        "static Uint16 com_b[] = { 3, COM_GROUND, 6, 0, KEY_DOWN, KEY_KICK } ;\n"
+        "static Uint8 a_ck( PLAYER_WORK *pl_w )\n{\n\tif( !com_nml_ck( pl_w, com_a, &pl_w->com_w0 ) ) return 0 ;\n\treturn 1 ;\n}\n"
+    )
+
+    def _names(self, text: str, with_funcs: bool = True) -> list:
+        src = mc._src_from_text(text)
+        defs = mc._parse_defs(REPO, SAKURA)
+        return [c.name for c in mc.parse_command_infos(src.stripped, defs, src.funcs if with_funcs else None)]
+
+    def test_an_array_nothing_names_is_no_command(self) -> None:
+        self.assertEqual(self._names(self.TEXT), ["com_a"])
+
+    def test_an_array_named_elsewhere_or_not_static_stays(self) -> None:
+        self.assertEqual(self._names(self.TEXT + "static Uint16 *tbl[] = { com_b } ;\n"), ["com_a", "com_b"])
+        self.assertEqual(self._names(self.TEXT.replace("static Uint16 com_b", "Uint16 com_b")), ["com_a", "com_b"])
+        self.assertEqual(self._names(self.TEXT, with_funcs=False), ["com_a", "com_b"])  # nothing to tell a reader by
+
+    def test_the_unread_arrays_of_the_game_give_no_command(self) -> None:
+        for cid, name in ((0x08, "com_chouhatsu"), (0x23, "com_jburaiken"), (0x39, "com_slash"), (0x1B, "com_shichisei")):
+            with self.subTest(char=f"{cid:02x}", name=name):
+                src = mc._load_src(REPO / "src" / f"s_pl{cid:02x}.c")
+                names = [c.name for c in mc.parse_command_infos(src.stripped, mc._parse_defs(REPO, cid), src.funcs)]
+                self.assertNotIn(name, names)
+                self.assertTrue(names)
+
+class SpTypeBranchStateTests(unittest.TestCase):
+    """Task 4.5b item 4 (finding R9, cause E): a state set under a `pl_sp_type` test that is false for the move walked belongs
+    to the other move that shares the routine. Gambit's `slash_init` sets 21:14 only for `pl28_sp_slash2`
+    (`src/s_pl28.c:1335-1350`), so Cajun Slash (`pl28_sp_slash`, the entry's command) has no 21:14."""
+
+    TEXT = (
+        "static void g_init( PLAYER_WORK *pl_w )\n{\n"
+        "\tif( pl_w->pl_sp_type == 8 ){\n\t\tpl_char_set( pl_w, 21, 14 ) ;\n\t} else {\n\t\tpl_char_set( pl_w, 21, 12 ) ;\n\t}\n"
+        "\tif( pl_w->pl_sp_type == pl_w->x ) pl_char_set( pl_w, 21, 20 ) ;\n"
+        "}\n"
+    )
+
+    def _chars(self, sp_type) -> set:
+        defs = mc._parse_defs(REPO, SAKURA).values
+        events = csrc.FunctionWalker(defs, [(0, 0)], sp_type=sp_type).walk(_fn(self.TEXT))
+        return {(e.group, e.value) for e in events if e.kind == "char"}
+
+    def test_the_branch_of_the_move_walked_is_taken(self) -> None:
+        self.assertEqual(self._chars(3), {(21, 12), (21, 20)})  # the unknown test keeps its state
+        self.assertEqual(self._chars(8), {(21, 14), (21, 20)})
+
+    def test_without_a_move_type_both_branches_stay(self) -> None:
+        self.assertEqual(self._chars(None), {(21, 12), (21, 14), (21, 20)})
+
+    def test_gambits_cajun_slash_has_no_two_button_state(self) -> None:
+        moves = by_key(mc.build_catalog(REPO, 0x28))
+        for vkey in ("LP", "HP"):
+            with self.subTest(vkey=vkey):
+                self.assertNotIn((21, 14), [(s.group, s.anim) for s in moves["sp_slash"].states_for(vkey)])
+        self.assertEqual([(s.group, s.anim) for s in moves["sp_slash"].states_for("LP")][0], (21, 12))
+
+    def test_without_the_test_the_states_are_as_before(self) -> None:
+        with mock.patch.object(csrc.FunctionWalker, "_guards_refuted", return_value=False):
+            moves = by_key(mc.build_catalog(REPO, 0x28))
+        self.assertIn((21, 14), [(s.group, s.anim) for s in moves["sp_slash"].states_for("LP")])
+
+class TwinTypeCommandTests(unittest.TestCase):
+    """Task 4.5b item 6 (finding R11, `2f:cmd_214_pp`): 214+P starts `pl2f_sp_elem_p`, which runs `sp_elem_k` as 214+K does
+    (`src/s_pl2f.c:82,241,884`); the routine reads the button only to pick the element (`:1671-1674`). The entry takes the
+    punch command as a second command of the same move."""
+
+    K, P = ("214+K", {1}, True, False), ("214+P", {0}, True, False)
+
+    def test_the_other_button_group_of_the_same_motion_joins(self) -> None:
+        alts: list = []
+        self.assertEqual(mc._twin_commands(self.K, [(10, self.K), (11, self.P)], alts, lambda t: False), ("214+K", {0, 1}, True, False))
+        self.assertEqual(alts, ["214+P"])
+
+    def test_a_compared_type_another_motion_or_kind_stays_apart(self) -> None:
+        for other, compared in (
+            (self.P, True),  # the file tests `pl_sp_type == ` that type (`src/s_pl1f.c:2110`)
+            (("236+P", {0}, True, False), False),  # another motion
+            (("214+P", {0}, False, False), False),  # not a hyper
+            (("214+PP", {0}, True, False), False),  # the same button group
+        ):
+            with self.subTest(other=other, compared=compared):
+                alts: list = []
+                k = ("214+P", {0}, True, False) if other[0] == "214+PP" else self.K
+                self.assertEqual(mc._twin_commands(k, [(10, k), (11, other)], alts, lambda t: compared), k)
+                self.assertEqual(alts, [])
+
+    def test_the_game_entries(self) -> None:
+        elem = by_key(mc.build_catalog(REPO, 0x2F))["sp_elem_k"]
+        self.assertEqual((elem.command, elem.alt_commands), ("214+K", ["214+P"]))
+        # B.B. Hood's kick Cheer & Fire and Gambit's jumping Cajun Explosion are tested by their routines: no second command
+        self.assertEqual(by_key(mc.build_catalog(REPO, 0x1F))["sp_cheer"].alt_commands, [])
+        self.assertEqual(by_key(mc.build_catalog(REPO, 0x28))["sp_explosion"].alt_commands, [])
 
 
 def _fn(text: str):

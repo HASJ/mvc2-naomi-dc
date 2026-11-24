@@ -469,7 +469,9 @@ class Event:
 _IF_RE = re.compile(r"^(?:\}\s*)?(?:else\s+)?if\s*\(")
 _ASSIGN_RE = re.compile(r"^(?:(\w+)\s*->\s*)?([A-Za-z_][\w\.]*)\s*(?:->\s*([\w\.]+))?\s*=(?!=)\s*(.+?)\s*;?\s*$")
 _COMPOUND_RE = re.compile(r"^(\w+)\s*(<<|>>|[-+*/%&|^])=\s*(.+?)\s*;?\s*$")
-_CHAR_SET_RE = re.compile(r"\b(?:pl_char_set|ef_char_set|ef_char_set2)\s*\(\s*(\w+)\s*,\s*(.+)\)\s*;")
+# `pl_char_set2( w, group, no, frame )` plays animation `no` from frame `frame` (`src/pl_char.c:141-160`): its state is (group, no)
+# when the frame is 0 (`_handle_statement`)
+_CHAR_SET_RE = re.compile(r"\b(?:pl_char_set2?|ef_char_set|ef_char_set2)\s*\(\s*(\w+)\s*,\s*(.+)\)\s*;")
 _SPAWN_RE = re.compile(r"\b((?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2})(\w*?)_set\s*\(([^;]*)\)\s*;")
 _COND_SPAWN_RE = re.compile(r"((?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2})(\w*?)_set\s*\((.*)\)")
 _TIMER_RE = re.compile(r"^(?:\w+\s*->\s*)?(timer\d|cancel_timer)\s*=(?!=)\s*(.+?)\s*;")
@@ -587,6 +589,95 @@ def _stance_switch_skips(fn: "CFunc", stance: str) -> Optional[Tuple[Set[int], O
         skip |= {ln for ln, _ in body if ln not in runs}
         i = j + 1
     return skip, stop
+
+
+_VALUE_SWITCH_RE = re.compile(r"^switch\s*\((.*)\)\s*\{$")
+
+
+def _value_switch_skips(fn: "CFunc", value_of, defs: Dict[str, int]) -> Tuple[Set[int], Optional[int]]:
+    """For each `switch( x ){` at the top level of `fn` whose value `value_of(x)` gives (an int, or None for a switch the walk
+    does not decide), the lines of the cases that do not run, and the line after which nothing more of `fn` runs (the closing
+    line of a switch whose taken case returns), or None.
+
+    The case that runs is the one whose label `defs` evaluates to the value, else `default`, else none; it runs on through
+    the next labels until `break ;` or a `return` (Sakura's `shl22_00_init_shot`, `switch( ew->type ){ case 0: no = 0 ; ...
+    break ;`, `src/shl22_00.c:140-182`). A switch the reader does not understand is walked as before (every case): a brace
+    inside it, a label it cannot evaluate, a statement on a label's line, a loop, a `goto`, a `continue` or a `break` that is
+    not a line of its own in the case that runs, a one-line `if` or `else` there that returns or has its statement on the
+    next line, or a switch that is not at the top level of the function. A one-line `if( c ) stmt ;` that stays in the case
+    is walked as any other line (`if( !ew->disp_dir ) ew->pos.x -= 130.0f ;`, `:162`)."""
+    skip: Set[int] = set()
+    stop: Optional[int] = None
+    lines = [(ln, t.strip()) for ln, t in fn.lines]
+    i = 0
+    while i < len(lines):
+        m = _VALUE_SWITCH_RE.match(lines[i][1])
+        if not m or _STANCE_SWITCH_RE.match(lines[i][1]):
+            i += 1
+            continue
+        j = i + 1
+        while j < len(lines) and lines[j][1] != "}":
+            j += 1
+        nxt = j + 1
+        decided = _decide_value_switch(fn, lines, i, j, value_of(m.group(1)), defs)
+        if decided is not None:
+            s, returns = decided
+            skip |= s
+            if returns:
+                stop = lines[j][0] if stop is None else min(stop, lines[j][0])
+        i = nxt
+    return skip, stop
+
+
+def _decide_value_switch(fn: "CFunc", lines, i: int, j: int, value: Optional[int], defs: Dict[str, int]) -> Optional[Tuple[Set[int], bool]]:
+    """The lines of the switch at `lines[i]` (closing at `lines[j]`) that do not run for `value`, and whether the case that
+    runs returns; None when the reader does not decide it (see `_value_switch_skips`)."""
+    if value is None or j >= len(lines):
+        return None
+    if sum(t.count("{") - t.count("}") for _, t in lines[:i]) != 1 or braceless_header_before(fn, lines[i][0]) is not None:
+        return None
+    body = [(ln, t) for ln, t in lines[i + 1:j] if t]
+    if any("{" in t or "}" in t for _, t in body):
+        return None
+    start: Optional[int] = None
+    default: Optional[int] = None
+    for k, (_, t) in enumerate(body):
+        lm = re.match(r"^(?:case\s+(.+?)|default)\s*:$", t)
+        if lm is None:
+            if t.startswith(("case", "default")):
+                return None
+            continue
+        if lm.group(1) is None:
+            default = k
+            continue
+        try:
+            lab = c_eval(lm.group(1), dict(defs))
+        except Unknown:
+            return None
+        if lab == value and start is None:
+            start = k
+    if start is None:
+        start = default
+    runs: Set[int] = set()
+    returns = False
+    if start is not None:
+        for ln, t in body[start + 1:]:
+            if re.match(r"^(?:case\s+.+?|default)\s*:$", t):
+                continue
+            if re.match(r"^break\s*;$", t):
+                break
+            if re.match(r"^(?:for|while|do|switch)\b", t) or re.search(r"[;{}]\s*(?:for|while|do|switch)\b", t):
+                return None
+            if re.search(r"\b(?:goto|break|continue)\b", t):
+                return None
+            conditional = re.match(r"^(?:if|else)\b", t) is not None or re.search(r"[;{}]\s*(?:if|else)\b", t) is not None
+            if conditional and (_RETURN_RE.search(t) or is_control_header(t)):
+                return None  # a one-line `if( c ) stmt ;` runs or not, but it must not leave the case
+            runs.add(ln)
+            if _RETURN_RE.search(t):
+                returns = True
+                break
+    return {ln for ln, _ in body if ln not in runs}, returns
 
 
 _VC_FIGHTER = r"(?:pl_w|ew\s*->\s*master_w)\s*->\s*team_type"
@@ -826,6 +917,24 @@ class FunctionWalker:
             e[TABLES_KEY] = self._tbl  # type: ignore[assignment]
         return e
 
+    def _switch_value(self, expr: str) -> Optional[int]:
+        """The one value `switch( expr )` has in every version and combination of this walk, or None. Only a switch on the
+        values the walk pins (`extra`: a shot's `type` and `sub_type` from its spawn; `form_env`: the form) is decided, so a
+        value left over from an earlier function or line cannot decide it."""
+        n = normalize_expr(expr)
+        names = set(re.findall(r"\b[A-Za-z_]\w*\b", n))
+        pinned = set(self.extra) | set(self.form_env)
+        if not names or not names <= pinned:
+            return None
+        vals: Set[int] = set()
+        for v in self.versions:
+            for combo in self._combos():
+                try:
+                    vals.add(c_eval(n, self._env_for(v, combo)))
+                except Unknown:
+                    return None
+        return next(iter(vals)) if len(vals) == 1 else None
+
     def _uses_form(self, expr: str) -> bool:
         if not self.form_env:
             return False
@@ -854,6 +963,18 @@ class FunctionWalker:
             except Unknown:
                 return False
         return True
+
+    def _guards_refuted(self, guards: Sequence[Tuple[str, bool]], env: Dict[str, int]) -> bool:
+        """Whether a `pl_sp_type` condition in `guards` evaluates, for the move walked, to the other truth than the statement
+        needs. Unlike `_guards_hold`, a condition the walk cannot evaluate refutes nothing."""
+        env = {**env, "pl_sp_type": self.sp_type}
+        for cond, want in guards:
+            try:
+                if bool(c_eval(cond, env)) != want:
+                    return True
+            except Unknown:
+                continue
+        return False
 
     def _scan_cond_refs(self, cond: str, lineno: int, fn: CFunc, allowed: Set[Ver], events: List[Event]) -> None:
         """The references in an `if` condition, not counting the operands of `&&` that a false form test skips."""
@@ -902,7 +1023,9 @@ class FunctionWalker:
 
     def walk(self, fn: CFunc, base_allowed: Optional[Set[Ver]] = None) -> List[Event]:
         events: List[Event] = []
-        self._tbl = {**self.tables, **parse_int_tables(fn.text)} if self.form_env else {}
+        # a walk with a pinned form, or with pinned `extra` values (a shot walked for the type its spawn gives), reads the function's
+        # own `static` tables: Sakura's shot plays `shl22_00_char_tbl[no]` with `no` from its `switch( ew->type )` (`src/shl22_00.c:129,190`)
+        self._tbl = {**self.tables, **parse_int_tables(fn.text)} if self.form_env else (parse_int_tables(fn.text) if self.extra else {})
         self._atck_tbl = {**self.atck_tables, **parse_int_tables(fn.text)}
         allowed_base: Set[Ver] = set(base_allowed) if base_allowed is not None else set(self.versions)
         scopes: List[Tuple[int, Optional[Set[Ver]], Optional[Set[Ver]], bool]] = []  # depth, restrict, cond, has_return
@@ -918,6 +1041,11 @@ class FunctionWalker:
             if decided is not None:
                 skip, stop = decided
                 self._switch_decided.add(fn.name)
+        if (self.extra or self.form_env) and re.search(r"\bswitch\s*\(", fn.text):
+            vskip, vstop = _value_switch_skips(fn, self._switch_value, self.defs)
+            skip |= vskip
+            if vstop is not None:
+                stop = vstop if stop is None else min(stop, vstop)
 
         def current_allowed() -> Set[Ver]:
             allowed = set(allowed_base)
@@ -1019,9 +1147,9 @@ class FunctionWalker:
                     if current_allowed():
                         self.live.setdefault(fn.name, set()).add(lineno)
                         self._scan_cond_refs(cond, lineno, fn, current_allowed(), events)
-                        spawn = cond_spawn(cond) if self._stance_walk else None
+                        spawn = cond_spawn(cond)
                         if spawn is not None:
-                            self._spawn_events(spawn, cond, lineno, fn, events, current_allowed())
+                            self._spawn_events(spawn, cond, lineno, fn, events, current_allowed(), need_args=True)
                     if rest == "" or rest == "{":
                         scopes.append((depth + 1, cset, cset, False))
                         depth += 1
@@ -1157,9 +1285,23 @@ class FunctionWalker:
             obj = m.group(1)
             parts = split_top_level(m.group(2))
             if len(parts) >= 2:
+                from_frame = re.search(r"\bpl_char_set2\s*\(", stmt) is not None
+                # a state under a `pl_sp_type` test that is false for the move walked belongs to another move that shares the
+                # routine (Gambit's `slash_init`, `src/s_pl28.c:1335-1350`); a test the walk cannot evaluate keeps the state
+                sp_guards = self._guards(fn, lineno) if self.sp_type is not None else []
                 for v in sorted(allowed):
                     for combo in self._combos():
                         env = self._env_for(v, combo)
+                        if sp_guards and self._guards_refuted(sp_guards, env):
+                            continue
+                        if from_frame:
+                            # a state starts at its first frame; one that starts at a later frame (a direction sheet, `tbl[ew->dir]`)
+                            # is not that state, so only a start frame the walk reads as 0 counts
+                            try:
+                                if len(parts) != 3 or c_eval(parts[2], env) != 0:
+                                    continue
+                            except Unknown:
+                                continue
                         try:
                             grp = c_eval(parts[0], env)
                             nos = [c_eval(parts[1], env)]
@@ -1263,10 +1405,20 @@ class FunctionWalker:
             for v in sorted(allowed):
                 events.append(Event("vercode", fn.name, lineno, v, name="", text=stmt))
 
-    def _spawn_events(self, m: re.Match, stmt: str, lineno: int, fn: CFunc, events: List[Event], allowed: Set[Ver]) -> None:
-        """One `spawn` event per version and form for the call `m` matched (`shlXX_YY_set( pl_w, args )`)."""
+    def _spawn_events(
+        self, m: re.Match, stmt: str, lineno: int, fn: CFunc, events: List[Event], allowed: Set[Ver], need_args: bool = False
+    ) -> None:
+        """One `spawn` event per version and form for the call `m` matched (`shlXX_YY_set( pl_w, args )`).
+
+        `need_args` (a call in an `if` condition) gives no event for a version whose arguments the walk cannot read: the shot's
+        type is then unknown, and the walk of an unknown type takes every type the shot's tables name. An argument that reads a
+        field the function steps (`++`, `--`, `+=`, ...) is not read either, because the walk does not follow those steps:
+        `magic_shot` spawns `shl04_01_set( pl_w, pl_w->timer0 )` in the branch of `if( ++ pl_w->timer0 >= 4 )` that runs for 1
+        to 3 (`src/s_pl04.c:1508,1523`), while the walk still holds the 0 `magic_init` gave."""
         prefix, mid, argtxt = m.group(1), m.group(2), m.group(3)
         args_src = split_top_level(argtxt)[1:]  # drop the work pointer
+        if need_args and any(_stepped_in(fn, name) for a in args_src for name in _fields_of(a)):
+            return
         for v in sorted(allowed):
             for combo in self._combos():
                 env = self._env_for(v, combo)
@@ -1278,6 +1430,8 @@ class FunctionWalker:
                     except Unknown:
                         ok = False
                         break
+                if need_args and not ok:
+                    continue
                 events.append(
                     Event(
                         "spawn",
@@ -1289,6 +1443,18 @@ class FunctionWalker:
                         text=stmt,
                     )
                 )
+
+
+def _fields_of(expr: str) -> List[str]:
+    """The names an expression reads: `pl_w->timer0` gives `timer0`, a local `height` gives `height`."""
+    return re.findall(r"(?:\b\w+\s*->\s*)?\b([A-Za-z_]\w*)\b(?!\s*\()", normalize_expr(expr))
+
+
+def _stepped_in(fn: CFunc, name: str) -> bool:
+    """Whether `fn` steps the field or variable `name` with `++`, `--` or a compound assignment anywhere in its text."""
+    n = re.escape(name)
+    pat = rf"(?:\+\+|--)\s*(?:\w+\s*->\s*)?{n}\b|\b{n}\s*(?:\+\+|--|(?:<<|>>|[-+*/%&|^])=)"
+    return re.search(pat, fn.text) is not None
 
 
 def _tag(combo: Dict[str, int], parts: Sequence[str], extra: Dict[str, Sequence[int]]) -> Tuple[Tuple[str, int], ...]:
