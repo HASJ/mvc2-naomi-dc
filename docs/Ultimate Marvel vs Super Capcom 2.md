@@ -183,8 +183,13 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [-] Older replays and sessions play on newer builds of the mod
     - Deferred 2026-11-22 until v0.9: v0.7 and v0.8 change every character and assist, so recordings go out of date
       daily until then. A recording already re-simulates on the build that made it, since the game is deterministic
-  - [] Netplay: one file per match (both peers reboot after each match). Next after the frame-data mismatches; today
-    netplay saves one file per session (`replay_rec_finish_and_save` in `ggpo_glue.c`)
+  - [x] Netplay: one file per match, each its own rollback session over the one connection (both peers reload the kept
+    boot state between matches)
+    - [x] A match that ends early (disconnect, quit mid-fight, program closing) or desynced is kept and flagged
+      (`EARLY`, `DESYNC` in the replay list), with no winner when early
+    - [x] QUIT after the fight and a disconnect return both players to the netplay screen, not the mode menu
+    - [x] Names are exchanged (Host and Guest when none); the server's IDs, names and ratings are used when present
+    - Not checked here: the Go server (no toolchain), a real network, the netplay screen by eye
 - [x] Recordings ([plan](superpowers/plans/2026-11-21-v0.6-dummy.md))
   - [x] 8 slots (`Ctrl+[` / `Ctrl+]` to select, `Ctrl+R` swaps P1 onto the dummy to record, `Ctrl+P` plays/stops)
   - [x] Playback in a loop, at random or weighted (`ONCE`, `LOOP`, `RANDOM`, `WEIGHTED` with per-slot weights 0–10)
