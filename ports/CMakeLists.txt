@@ -800,11 +800,3 @@ if(WIN32 AND NOT NINTENDO_3DS AND NOT PSP)
         endif()
     ")
 endif()
-
-# the Media Engine test (port/psp/me_test.c): its own EBOOT, in me/, for a test folder of its own
-if(PSP)
-    add_executable(mvc2me ${PORT}/psp/me_test.c ${PORT}/psp/psp_me.c)
-    target_compile_options(mvc2me PRIVATE -O2 -Wall)
-    target_link_libraries(mvc2me PRIVATE pspdebug pspdisplay pspge pspctrl psppower pspkubridge pspsystemctrl_user)
-    create_pbp_file(TARGET mvc2me TITLE "MVC2 TEST ME spike 7" VERSION 01.00 MEMSIZE 1 OUTPUT_DIR ${CMAKE_BINARY_DIR}/me)
-endif()
