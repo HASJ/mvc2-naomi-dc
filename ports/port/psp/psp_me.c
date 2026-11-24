@@ -46,12 +46,19 @@ static ME_SHARED me_shared __attribute__((aligned(64)));
 static uint8_t me_stack[32768] __attribute__((aligned(64)));
 static uint32_t fw_saved[SAVED / 4];
 static uint32_t seq;
-static int ours, poll_ram = 1, asleep, given_back, refuse_sleep, refused;
+static int ours, poll_ram = 1, asleep, given_back, refuse_sleep;
 static volatile int sleep_asked, woke, suspending;
 static uint32_t given_at;   /* when the ME was given back for a sleep */
 static int given_kind;      /* what was given back: 1 the ME, 2 the thread in its place */
 static SceUID power_cb = -1;
-static PSP_ME_FW fw;
+/* what was found of the firmware's ME sleep: its routines, where it saves the ME's memory (two names each for the
+   address and size getters: their first words and answers), its start code's image address and first word, and
+   how the last halt (0, -1 busy, -2 no answer) and resume (0, -1) went */
+static struct {
+    uint32_t found, to_other, ddr_flush, getter_at[4], getter_code[4][4], getter_gave[4], getter_ok[4];
+    uint32_t save_at, save_size, pair, can_halt, boot_hi, boot_lo, image_at, image_word, avc;
+    int halt, resume;
+} fw;
 static int halted;      /* the firmware's ME code saved and halted by us: give it back by resuming it */
 
 #define shared ((volatile ME_SHARED*)(uintptr_t)CPU_UNCACHED(&me_shared))
@@ -415,35 +422,6 @@ static int fw_answers(void) {
     return fw_answered ? 1 : -3;
 }
 
-int psp_me_fw_call(void) {
-    return fw_answers();
-}
-
-uint32_t psp_me_fw_call_at(void) {
-    return fw_call;
-}
-
-/* in kernel mode: the firmware's words at 0xBFC00600 (its call table) and 0xBFC00700 */
-static int fw_words(uint32_t out) {
-    uint32_t* o = (uint32_t*)(uintptr_t)out;
-    int i;
-    for (i = 0; i < 12; i++) {
-        o[i] = REG(ME_RAM + 0x600u + 4u * (uint32_t)i);
-        o[12 + i] = REG(ME_RAM + 0x700u + 4u * (uint32_t)i);
-    }
-    return 0;
-}
-
-void psp_me_fw_words(uint32_t out[24]) {
-    static uint32_t w[32] __attribute__((aligned(64)));
-    struct KernelCallArg a;
-    memset(&a, 0, sizeof a);
-    a.arg1 = (uint32_t)(uintptr_t)w;
-    sceKernelDcacheWritebackInvalidateRange(w, sizeof w);
-    kuKernelCall((void*)(uintptr_t)KSEG0(fw_words), &a);
-    memcpy(out, w, 24 * 4);
-}
-
 static int on_power(int count, int flags, void* arg) {
     (void)count;
     (void)arg;
@@ -511,10 +489,6 @@ static void fw_find(void) {
         fw.save_size = size[1];
     }
     fw.can_halt = fw.to_other != 0 && fw.save_at != 0 && (fw.boot_hi >> 16) == 0x3C04u && (fw.boot_lo >> 16) == 0x3484u;
-}
-
-const PSP_ME_FW* psp_me_fw(void) {
-    return &fw;
 }
 
 int psp_me_start(void) {
@@ -681,7 +655,6 @@ int psp_me_stop(int firmware_back) {
 int psp_me_frame(void) {
     if (ours && sleep_asked && refuse_sleep) {
         sleep_asked = 0;    /* the power switch stays held off; the ME stays ours */
-        refused++;
         return 1;
     }
     if (ours && sleep_asked) {
@@ -724,31 +697,6 @@ void psp_me_refuse_sleep(int on) {
     refuse_sleep = on;
 }
 
-int psp_me_sleeps_refused(void) {
-    return refused;
-}
-
 int psp_me_given_back(void) {
     return given_back;
-}
-
-uint32_t psp_me_fcsr_was(void) {
-    return shared->fcsr_was;
-}
-
-uint32_t psp_me_dcache(void) {
-    return shared->dsize;
-}
-
-static void nothing(void* p) {
-    (void)p;
-}
-
-void psp_me_poll_ram(int on) {
-    if (ours) {
-        shared->poll_ram = (uint32_t)on;
-        psp_me_post(nothing, NULL);     /* the ME looks at it after this job */
-        psp_me_wait(100000);
-    }
-    poll_ram = on;
 }
