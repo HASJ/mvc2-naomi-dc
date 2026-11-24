@@ -64,7 +64,7 @@ Hypers
   ------------------------------+------------+----+-----+-----+--------+-----+-----+-----------
   Metamorphose                  | 214+PP     | 9  | 2   | 10  | Launch | +6  | [M] | Dur:420F
   Power Dance / Speed Dance     | 236/214+KK | -  | -   | 81  | -      | -   | [M] | Dur:600F
-  Hyper Metamorphose (not used) | 236+PP     | 21 | 116 | -   | -      | -   | [C] | Dur:420F
+  Hyper Metamorphose (not used) | 236+PP     | 20 | 116 | -   | -      | -   | [C] | Dur:420F
   Stampede Sword                | 236+PP     | 39 | 1   | 126 | -18    | -24 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

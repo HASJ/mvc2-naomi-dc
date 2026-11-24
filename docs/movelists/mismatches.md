@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-711 move(s) where the in-game measurement differs from the computed frame data.
+709 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Stand MK `norm_5mk`
 
@@ -190,7 +190,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 28 | 27 | -1 |
+| st | 27 | 27 |  |
 | act | - | 1 |  |
 | rec | 57 | 111 | +54 |
 | hit | KD | KD |  |
@@ -206,7 +206,7 @@ Input `214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 26 | 29 | +3 |
+| st | 25 | 29 | +4 |
 | act | 12 | 108 | +96 |
 | rec | - | 11 |  |
 | hit | - | KD |  |
@@ -219,7 +219,7 @@ Input `623+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 17 | 16 | -1 |
+| st | 16 | 16 |  |
 | act | 9 | 42 | +33 |
 | rec | - | 43 |  |
 | hit | KD | KD |  |
@@ -366,7 +366,7 @@ Input `360+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 12 | 11 | -1 |
+| st | 11 | 11 |  |
 | act | 34 | 51 | +17 |
 | rec | - | 46 |  |
 | hit | Launch | Launch |  |
@@ -498,7 +498,7 @@ Input `214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 10 | 9 | -1 |
+| st | 9 | 9 |  |
 | act | 12(10) | 77(55) |  |
 | rec | 5 | 49 | +44 |
 | hit | +10 | KD |  |
@@ -532,7 +532,7 @@ Input `air 236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 25 | 24 | -1 |
+| st | 24 | 24 |  |
 | act | 30 | 10 | -20 |
 | rec | - | 24 |  |
 | hit | DM5 | DM5 |  |
@@ -652,7 +652,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 31 | 30 | -1 |
+| st | 30 | 30 |  |
 | act | 8 | 1 | -7 |
 | rec | - | 218 |  |
 | hit | - | KD |  |
@@ -755,7 +755,7 @@ Input `LP, LP, 6, LK, HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 16 | 5 | -11 |
+| st | 15 | 5 | -10 |
 | act | 8 | 34(12) |  |
 | rec | - | 235 |  |
 | hit | Wall | Launch |  |
@@ -1233,7 +1233,7 @@ Input `623+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 34 | 33 | -1 |
+| st | 33 | 33 |  |
 | act | 18 | 1 | -17 |
 | rec | - | 215 |  |
 | hit | - | KD |  |
@@ -1524,7 +1524,7 @@ Input `623+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 41 | 40 | -1 |
+| st | 40 | 40 |  |
 | act | 12 | 91(21) |  |
 | rec | - | 105 |  |
 | hit | - | KD |  |
@@ -1564,18 +1564,6 @@ Input `623+KK`, status OK.
 - code timer: `shl07_02_move:102 timer1 {'LK': 1, 'HK': 1}`
 - code timer: `fatal_wait:2547 timer0 {'LK': 8, 'HK': 8}`
 - code timer: `fatal_wait:2548 timer1 {'LK': 0, 'HK': 0}`
-
-## Wolverine (07): Berserker Charge `sp_charge:*`
-
-Input `236+KK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 14 | 13 | -1 |
-| act | 2 | 2 |  |
-| rec | 24 | 24 |  |
-| hit | Launch | Launch |  |
-| blk | -7 | -7 |  |
 
 ## Psylocke (08): Stand MP `norm_5mp`
 
@@ -2450,7 +2438,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 33 | 32 | -1 |
+| st | 32 | 32 |  |
 | act | 61(20) | 61(20) |  |
 | rec | - | 37 |  |
 | hit | - | KD |  |
@@ -2637,7 +2625,7 @@ Input `214+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 15 | 14 | -1 |
+| st | 14 | 14 |  |
 | act | 5 | 35 | +30 |
 | rec | - | 100 |  |
 | hit | HKD | KD |  |
@@ -2660,7 +2648,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 25 | 24 | -1 |
+| st | 24 | 24 |  |
 | act | - | 1 |  |
 | rec | 59 | 59 |  |
 | hit | KD | KD |  |
@@ -2676,7 +2664,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 18 | 7 | -11 |
+| st | 17 | 7 | -10 |
 | act | 4 | 14(5) |  |
 | rec | 80 | 80 |  |
 | hit | KD | KD |  |
@@ -2835,7 +2823,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 43 | 18 | -25 |
+| st | 42 | 18 | -24 |
 | act | 2 | 2 |  |
 | rec | 21 | 84 | +63 |
 | hit | KD | KD |  |
@@ -2960,7 +2948,7 @@ Input `63214+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 30 | 28 | -2 |
+| st | 29 | 28 | -1 |
 | act | 16 | 89(81) |  |
 | rec | - | 21 |  |
 | hit | - | KD |  |
@@ -2995,7 +2983,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 17 | 15 | -2 |
+| st | 16 | 15 | -1 |
 | act | 3 | 3 |  |
 | rec | 14 | 70 | +56 |
 | hit | Launch | Launch |  |
@@ -3210,7 +3198,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 24 | 23 | -1 |
+| st | 23 | 23 |  |
 | act | 4 | 4 |  |
 | rec | 96 | 96 |  |
 | hit | HKD | KD |  |
@@ -3407,7 +3395,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 18 | 17 | -1 |
+| st | 17 | 17 |  |
 | act | 4 | 13 | +9 |
 | rec | - | 32 |  |
 | hit | Launch | Launch |  |
@@ -3804,7 +3792,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 14 | 7 | -7 |
+| st | 13 | 7 | -6 |
 | act | 16 | 38 | +22 |
 | rec | - | 21 |  |
 | hit | KD | KD |  |
@@ -4414,7 +4402,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 106 | 28 | -78 |
+| st | 105 | 28 | -77 |
 | act | - | 1 |  |
 | rec | 3 | 78 | +75 |
 | hit | +21 | KD |  |
@@ -5204,7 +5192,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 28 | 27 | -1 |
+| st | 27 | 27 |  |
 | act | 46(24) | 65(31) |  |
 | rec | - | 40 |  |
 | hit | KD | KD |  |
@@ -5219,7 +5207,7 @@ Input `623+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 6 | 5 | -1 |
+| st | 5 | 5 |  |
 | act | 74(66) | 74(66) |  |
 | rec | 4 | 34 | +30 |
 | hit | Launch | KD |  |
@@ -5368,7 +5356,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 21 | 20 | -1 |
+| st | 20 | 20 |  |
 | act | 36 | 36 |  |
 | rec | 4 | 136 | +132 |
 | hit | KD | KD |  |
@@ -5522,7 +5510,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 25 | 24 | -1 |
+| st | 24 | 24 |  |
 | act | 40 | 40 |  |
 | rec | 4 | 133 | +129 |
 | hit | KD | KD |  |
@@ -5897,7 +5885,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 35 | 34 | -1 |
+| st | 34 | 34 |  |
 | act | 6(4) | 42(22) |  |
 | rec | 2 | 50 | +48 |
 | hit | Launch | KD |  |
@@ -6328,7 +6316,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 13 | 12 | -1 |
+| st | 12 | 12 |  |
 | act | 9 | 110(35) |  |
 | rec | - | 41 |  |
 | hit | - | KD |  |
@@ -6371,7 +6359,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 9 | 8 | -1 |
+| st | 8 | 8 |  |
 | act | 3 | 3 |  |
 | rec | 138 | 138 |  |
 | hit | -116 | KD |  |
@@ -6462,7 +6450,7 @@ Input `214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 10 | 9 | -1 |
+| st | 9 | 9 |  |
 | act | 12(10) | 77(52) |  |
 | rec | 5 | 49 | +44 |
 | hit | +10 | KD |  |
@@ -6479,7 +6467,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 24 | 23 | -1 |
+| st | 23 | 23 |  |
 | act | 32 | 69(43) |  |
 | rec | - | 12 |  |
 | hit | DM5 | KD |  |
@@ -6823,7 +6811,7 @@ Input `214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 17 | 16 | -1 |
+| st | 16 | 16 |  |
 | act | 6(4) | 54(28) |  |
 | rec | - | 47 |  |
 | hit | Launch | KD |  |
@@ -6836,7 +6824,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 27 | 26 | -1 |
+| st | 26 | 26 |  |
 | act | 24 | 25 | +1 |
 | rec | - | 37 |  |
 | hit | DM6 | KD |  |
@@ -6862,7 +6850,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 27 | 26 | -1 |
+| st | 26 | 26 |  |
 | act | 24 | 25 | +1 |
 | rec | - | 37 |  |
 | hit | DM6 | KD |  |
@@ -7064,7 +7052,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 7 | 6 | -1 |
+| st | 6 | 6 |  |
 | act | 45(32) | 45(32) |  |
 | rec | 24 | 46 | +22 |
 | hit | -34 | KD |  |
@@ -7103,7 +7091,7 @@ Input `air 214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 11 | 5 | -6 |
+| st | 10 | 5 | -5 |
 | act | 18(12) | 34(24) |  |
 | rec | 2 | 20 | +18 |
 | hit | - | -44 |  |
@@ -7298,7 +7286,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 20 | 19 | -1 |
+| st | 19 | 19 |  |
 | act | 12 | 64(60) |  |
 | rec | - | 51 |  |
 | hit | - | KD |  |
@@ -7332,7 +7320,7 @@ Input `214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 15 | 14 | -1 |
+| st | 14 | 14 |  |
 | act | 8 | 48 | +40 |
 | rec | - | 76 |  |
 | hit | KD | KD |  |
@@ -7711,7 +7699,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 35 | 34 | -1 |
+| st | 34 | 34 |  |
 | act | 9(6) | 20(11) |  |
 | rec | - | 30 |  |
 | hit | KD | KD |  |
@@ -7917,7 +7905,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 7 | 6 | -1 |
+| st | 6 | 6 |  |
 | act | 62(38) | 62(38) |  |
 | rec | 33 | 60 | +27 |
 | hit | -32 | KD |  |
@@ -7931,7 +7919,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 11 | 10 | -1 |
+| st | 10 | 10 |  |
 | act | 60 | 51 | -9 |
 | rec | - | 57 |  |
 | hit | Launch | KD |  |
@@ -7944,7 +7932,7 @@ Input `214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 29 | 28 | -1 |
+| st | 28 | 28 |  |
 | act | 51(23) | 126(43) |  |
 | rec | 10 | 31 | +21 |
 | hit | KD | KD |  |
@@ -8269,7 +8257,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 7 | 6 | -1 |
+| st | 6 | 6 |  |
 | act | 6 | 39 | +33 |
 | rec | - | 44 |  |
 | hit | - | KD |  |
@@ -8886,7 +8874,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 9 | 8 | -1 |
+| st | 8 | 8 |  |
 | act | 20 | 13 | -7 |
 | rec | 8 | 8 |  |
 | hit | Launch | Launch |  |
@@ -9420,25 +9408,13 @@ Harness note: non_attack
 - code timer: `tele_wait:1414 timer1 {'*': 3}`
 - code timer: `tele_wait:1415 timer1 {'*': 4}`
 
-## Spiral (31): Metamorphose `sp_metamor:*`
-
-Input `214+PP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | 9 | -1 |
-| act | 2 | 2 |  |
-| rec | 10 | 10 |  |
-| hit | Launch | Launch |  |
-| blk | +6 | +6 |  |
-
 ## Spiral (31): Hyper Metamorphose (not used) `sp_hmetamor:*`
 
 Input `236+PP`, status SKIP.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 21 | - |  |
+| st | 20 | - |  |
 | act | 116 | - |  |
 | rec | - | - |  |
 | hit | - | - |  |
@@ -9566,7 +9542,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 8 | 7 | -1 |
+| st | 7 | 7 |  |
 | act | 4 | 86 | +82 |
 | rec | - | 52 |  |
 | hit | HKD | KD |  |
@@ -9811,7 +9787,7 @@ Input `air 236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 10 | 9 | -1 |
+| st | 9 | 9 |  |
 | act | 8 | 32 | +24 |
 | rec | - | 13 |  |
 | hit | Launch | KD |  |
@@ -10085,7 +10061,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 26 | 13 | -13 |
+| st | 25 | 13 | -12 |
 | act | - | 1 |  |
 | rec | 65 | 70 | +5 |
 | hit | Launch | Launch |  |
@@ -10292,7 +10268,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 36 | 19 | -17 |
+| st | 35 | 19 | -16 |
 | act | 15 | 11(6) |  |
 | rec | 19 | 75 | +56 |
 | hit | +1 | KD |  |
@@ -10308,7 +10284,7 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 30 | 26 | -4 |
+| st | 29 | 26 | -3 |
 | act | 34 | 49 | +15 |
 | rec | - | 28 |  |
 | hit | Launch | KD |  |
@@ -10628,7 +10604,7 @@ Input `623+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 41 | 40 | -1 |
+| st | 40 | 40 |  |
 | act | 12 | 91(21) |  |
 | rec | - | 105 |  |
 | hit | - | KD |  |
@@ -10675,7 +10651,7 @@ Input `236+KK`, status SKIP.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 14 | - |  |
+| st | 13 | - |  |
 | act | 2 | - |  |
 | rec | 24 | - |  |
 | hit | Launch | - |  |

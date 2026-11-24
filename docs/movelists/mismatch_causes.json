@@ -4,6 +4,11 @@
   "source": "src/s_pl00.c:1502-1512,1583",
   "kind": "residual"
  },
+ "00:sp_shinkuu_tatsu:*": {
+  "cause": "The model enters 22:1 when 22:0's 25 ticks end; the code enters it when the rise's vertical speed stops being positive, on the ninth call of shinkuu_tatsu_rise (spd.y = DOT_Y( 4.0f ) less DOT_Y( 0.5f ) per call leaves 9.5e-07 in float after eight calls). The flash call at shinkuu_tatsu_wait:1688 is not counted (entry 4.1), so the hand count gives 30 - 1 = 29, the measurement. Closes with entry 4.3b.",
+  "source": "src/s_pl00.c:1666-1667,1680-1688,1698-1700,1717-1724",
+  "kind": "residual"
+ },
  "09:sp_arctic:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the hold states `pl_char_set2` sets (22:6, 22:7) are not read (entry 4.3, unit R4).",
   "source": "src/s_pl09.c:1119,1175,1203",
