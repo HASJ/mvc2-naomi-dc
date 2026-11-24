@@ -587,6 +587,17 @@
         }
       ],
       "verified_at": "2026-11-22T12:00:40Z"
+    },
+    {
+      "id": "abyss-out-of-scope",
+      "text": "User's rule, 2026-11-24: Abyss, the boss, is out of scope for the mod. Abyss is character ids 0x18, 0x19 and 0x1a (PL_ABYSS1 to PL_ABYSS3 in include/fighter.h), and its files carry those ids: src/s_pl18.c, src/shl19_*.c, src/pls1a_*.c, include/pl18_def.h, data/*18.c, data/*19.c, data/*1a.c, and the PL18, PL19 and PL1A *.BIN files on the disc. Spend no work on Abyss; it stays in the game as it is, so leave its code, data and docs alone. Skip any bug, test failure or review finding that shows up on those three ids alone: no fix, no test, no open issue. Where a report would be untrue without it, such as a failing test, one line that calls it 'Abyss-only, ignored' is enough. Shared code stays in scope for every other character. The same rule is in the workspace's CLAUDE.md and .agent/rules/abyss.md, one folder above this repo.",
+      "sources": [
+        {
+          "path": "include/fighter.h",
+          "sha256": "af7d912c69f77ab327726851affa4aab53b6d211739243a76ae3dcfb375634d0"
+        }
+      ],
+      "verified_at": "2026-11-24T11:31:50Z"
     }
   ]
 }
