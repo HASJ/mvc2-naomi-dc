@@ -3027,7 +3027,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             atck |= ATE
         if self.var_fr_ng.get():
             atck |= CG_ATCK_NG
-        fr.atck = atck
+        fr.atck = merge_bits(fr.atck, atck, 0xE0)
         fr.flag1 = int(self.var_fr_flag1.get()) & 0xFF
         fr.se = int(self.var_fr_se.get()) & 0xFF
         fr.zoom = int(self.var_fr_zoom.get()) & 0xFF
@@ -3888,11 +3888,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         if self.var_clone_shared.get() and len(count_frame_box_users(self.char_data, fr.box)) > 1:
             fr.box = clone_frame_box(self.char_data, fr.box)
         fb = self.char_data.frame_boxes[fr.box]
-        a2_lo = fb.atck_box2 & BOX_MASK
-        fb.atck_box2 = (0x8000 | a2_lo) if self.var_hb_throw_bit.get() else a2_lo
-        b3_lo = fb.body_box3 & BOX_MASK
+        fb.atck_box2 = merge_bits(fb.atck_box2, 0x8000 if self.var_hb_throw_bit.get() else 0, 0x8000)
         b3_hi = int(self.var_hb_body3_type.get().split()[0], 16)
-        fb.body_box3 = b3_hi | b3_lo
+        fb.body_box3 = merge_bits(fb.body_box3, b3_hi, 0x6000)
         self.dirty_data = True
         self._sync_frame_to_ui()
         self._redraw_canvas()

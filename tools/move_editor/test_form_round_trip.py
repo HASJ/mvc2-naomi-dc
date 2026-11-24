@@ -1,4 +1,4 @@
-"""The hit row form must lose no value: a form edit of a row writes back every byte it read."""
+"""The hit row, frame and box forms must lose no value: a form edit of a row writes back every bit it read."""
 
 from __future__ import annotations
 
@@ -94,6 +94,34 @@ class HitRowFormTests(EditorCase):
         r = save_reload(self.repo, d)
         self.assertEqual(r.hit_data[0].damage_kind, 0x41)
         self.assertEqual(c_data.compile_hit_data_bin(r.hit_data), c_data.compile_hit_data_bin(d.hit_data))
+
+
+class FrameAndBoxFormTests(EditorCase):
+    def test_frame_attack_byte_survives_the_form(self) -> None:
+        with mock.patch.object(MoveEditorApp, "_push_undo", lambda _self: None):
+            for b in range(256):
+                self.app._current_frame().atck = b
+                self.app._sync_frame_to_ui()
+                self.app._on_frame_fields_changed()
+                self.assertEqual(self.app._current_frame().atck, b, f"atck = {b:#04x}")
+
+    def test_box_flag_words_survive_the_form(self) -> None:
+        fb = self.app.char_data.frame_boxes[self.app._current_frame().box]
+        with mock.patch.object(MoveEditorApp, "_push_undo", lambda _self: None):
+            for hi in range(0, 0x10000, 0x2000):
+                fb.atck_box2, fb.body_box3 = hi | 0x0123, hi | 0x0045
+                self.app._sync_hitbox_fields_to_ui()
+                self.app._on_hb_flags_changed()
+                self.assertEqual((fb.atck_box2 & 0xFFFF, fb.body_box3 & 0xFFFF), (hi | 0x0123, hi | 0x0045), f"{hi:#06x}")
+
+    def test_the_throw_box_and_body3_controls_still_apply(self) -> None:
+        fb = self.app.char_data.frame_boxes[self.app._current_frame().box]
+        fb.atck_box2, fb.body_box3 = 0x2123, 0x8045
+        self.app._sync_hitbox_fields_to_ui()
+        self.app.var_hb_throw_bit.set(True)
+        self.app.var_hb_body3_type.set("0x4000 (Type 6)")
+        self.app._on_hb_flags_changed()
+        self.assertEqual((fb.atck_box2 & 0xFFFF, fb.body_box3 & 0xFFFF), (0xA123, 0xC045))
 
 
 if __name__ == "__main__":
