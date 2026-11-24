@@ -129,6 +129,10 @@ typedef struct TM_TRACK {
     unsigned short anim_first;
     float    gap_first;          /* |P1.x - P2.x| on that frame, stage units */
     float    dy_first;           /* P1.y - P2.y on that frame */
+    /* The chain's stop test (tm_chain_out) met a move that is not a normal attack: a special the second press started */
+    int      chain_special;
+    int      chain_special_act;  /* ...its act_st */
+    unsigned short chain_special_anim; /* ...and its animation */
 } TM_TRACK;
 static TM_TRACK g_tr;
 static int      g_in_input; /* tm_run_input is still feeding tokens: a short busy run between two of them is not the move */
@@ -382,21 +386,74 @@ static uint32_t tm_buttons(const char* s, int hyper, int* chain) {
 }
 
 static int g_chain_tight; /* the chain retry: both fighters pressed together (tm_close_in) and the second press held from the first frame */
+static int g_mash_waits;  /* the presses of this job that tm_chain_press held back from a mash special (see tm_mash) */
 
-/* The second press of a MP / MK chain: press again until the chained normal is out (the attack number changed and a new
-   animation began: a light normal that hits twice, Morrigan's 2LP, changes its attack number inside its own animation),
-   starting once the light normal's attack box is live (or 6 frames into it). g_chain_tight presses from the first frame
-   instead. */
+#define TM_N_NML_ATCK 20 /* act_st of a normal attack: N_NML_ATCK, include/pl_def.h:88, set by nml_atck_set (pl_act.c:1032) */
+
+/* The mash specials. com_renda_ck (src/pl_com.c:1034-1085) counts the press edges of one button kind (pl_sw_now, an edge:
+   pl_sub.c:767), each within com[1] ticks of the one before, and starts the special at the com[0]th. The command check that
+   calls it runs on every tick, hitstop included (pl_wait_com_ck at pl_main.c:249, before the hitstop test at :259). Three
+   characters call it, all with 4 presses within 10 ticks, and a chain's second press is that button kind for them: */
+#define TM_MASH_PRESSES 4 /* com[0] */
+#define TM_MASH_WINDOW 10 /* com[1]: a press counts when it comes fewer ticks than this after the one before */
+static const struct {
+    unsigned char char_id;
+    uint32_t      kind;
+} tm_mash_tbl[] = {
+    { 0x14, JVS_B1 | JVS_B2 }, /* Son Son: com_fuusetsu, KEY_PUNCH (s_pl14.c:63, checked at :171) */
+    { 0x1b, JVS_B4 | JVS_B5 }, /* Chun-Li: com_hyakuretsu, KEY_KICK (s_pl1b.c:62, checked at :215) */
+    { 0x2f, JVS_B1 | JVS_B2 }, /* Silver Samurai: com_rapid_rapid, KEY_PUNCH (s_pl2f.c:77, checked at :284) */
+};
+
+/* Whether P1 has a mash special on the button kind of `btn`. */
+static int tm_mash(uint32_t btn) {
+    size_t i;
+    if (!g_have_snap) {
+        return 0;
+    }
+    for (i = 0; i < sizeof tm_mash_tbl / sizeof tm_mash_tbl[0]; i++) {
+        if (tm_mash_tbl[i].char_id == g_snap.fighters[g_p1_wn].char_no && (tm_mash_tbl[i].kind & btn) != 0u) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The stop test of the second press: the chained move is out when the attack number changed and a new animation began (a light
+   normal that hits twice, Morrigan's 2LP, changes its attack number inside its own animation). The move it reached must be a
+   normal attack; anything else (a special the press started) is recorded, and the job gives no numbers (chain_special).
+   Only this test sets chain_special (tm_observe does not), so a move it never sees on one of its ticks is not recorded. */
+static int tm_chain_out(void) {
+    const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
+    if (p1->is_attacking && p1->atck_no != g_tr.atck_first && g_tr.anim_seg > 0) {
+        if (p1->act_st != TM_N_NML_ATCK && !g_tr.chain_special) {
+            g_tr.chain_special = 1;
+            g_tr.chain_special_act = p1->act_st;
+            g_tr.chain_special_anim = p1->anim_no;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* The second press of a MP / MK chain: press again until the chained normal is out (tm_chain_out), starting once the light
+   normal's attack box is live (or 6 frames into it). g_chain_tight presses from the first frame instead.
+   The presses come every 3 ticks. For a character with a mash special on the button kind (tm_mash), the press that would be the
+   special's last in a count waits until the count has lapsed instead: com_renda_count clears the count on the tick its timer runs
+   out, TM_MASH_WINDOW ticks after the last press, and a press on that tick is not counted, so a press one tick later starts a new
+   count. Every other job presses as before, tick for tick. */
 static void tm_chain_press(int digit, uint32_t btn) {
     int i, since = 0;
+    /* the press edges the mash count sees, on ticks counted from the first press's edge: tm_run_token held that press for the 2
+       ticks before this call, from a released button */
+    int mash = tm_mash(btn), tick = 2, last_edge = 0, run = 1, down = 1;
     if (g_chain_tight) {
         /* hold the button from the first frame: the game takes the chain (pl_act.c pl_nml_atck_ck) on the first tick it can, the
-           frame the light normal's hitstop ends, with the button still down (pl_now_lvbt) or buffered (pl_stop_now) */
+           frame the light normal's hitstop ends, with the button still down (pl_now_lvbt) or buffered (pl_stop_now). The button
+           never comes up, so the mash count sees one press */
         for (i = 0; i < 60; i++) {
-            const MVC2_TR_FIGHTER* p1;
             tm_hold(digit, btn, 1);
-            p1 = &g_snap.fighters[g_p1_wn];
-            if (p1->is_attacking && p1->atck_no != g_tr.atck_first && g_tr.anim_seg > 0) {
+            if (tm_chain_out()) {
                 break;
             }
         }
@@ -411,13 +468,31 @@ static void tm_chain_press(int digit, uint32_t btn) {
             break;
         }
         tm_tick(tm_dir_bits(digit));
+        tick++;
+        down = 0;
     }
     for (i = 0; i < 24; i++) {
-        const MVC2_TR_FIGHTER* p1;
+        if (!down) {
+            if (mash && run >= TM_MASH_PRESSES - 1 && tick - last_edge < TM_MASH_WINDOW) {
+                g_mash_waits++;
+                while (tick - last_edge <= TM_MASH_WINDOW) {
+                    tm_tick(tm_dir_bits(digit));
+                    tick++;
+                    /* a press buffered in the light normal's hitstop (pl_stop_now, pl_main.c:262) starts the chained normal on the
+                       first tick after it (act_nml_atck, pl_main.c:1160): no press follows a chained move that is out */
+                    if (tm_chain_out()) {
+                        return;
+                    }
+                }
+            }
+            run = tick - last_edge < TM_MASH_WINDOW ? run + 1 : 1;
+            last_edge = tick;
+        }
         tm_hold(digit, btn, 2);
         tm_tick(tm_dir_bits(digit));
-        p1 = &g_snap.fighters[g_p1_wn];
-        if (p1->is_attacking && p1->atck_no != g_tr.atck_first && g_tr.anim_seg > 0) {
+        tick += 3;
+        down = 0;
+        if (tm_chain_out()) {
             break;
         }
     }
@@ -815,6 +890,7 @@ typedef struct TM_PASS {
        chained animation, which is the last one. anim_seen = -1: nothing to compare (P1 never attacked, or the chain never came out) */
     int range_exp, anim_seen, range_bad, anim_first;
     float gap_first, dy_first;
+    int chain_special, chain_special_act, chain_special_anim; /* see TM_TRACK */
 } TM_PASS;
 
 /* A far pass in which P2 was hit, but not by P1's own attack: P1 never entered hitstop, and its melee box came out first and
@@ -966,6 +1042,9 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     out->gap_first = g_tr.gap_first;
     out->anim_first = g_tr.anim_first;
     out->dy_first = g_tr.dy_first;
+    out->chain_special = g_tr.chain_special;
+    out->chain_special_act = g_tr.chain_special_act;
+    out->chain_special_anim = g_tr.chain_special_anim;
     if (out->range_exp >= 0 && g_tr.p1_attacked) {
         if (!tm_job_is_chain(job)) {
             out->anim_seen = g_tr.anim_first;
@@ -1207,7 +1286,24 @@ static void tm_range_note(TM_RESULT* res, const TM_PASS* const* passes, int n) {
     }
 }
 
-static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
+/* A chain job's pass in which the second press started a move that is not a normal attack (tm_chain_out): the pass's numbers
+   are that move's, so nothing in the row belongs to the chained normal. Returns 1 and sets the failed row when `p` is such a
+   pass. tm_measure_job_passes tests each contact pass as soon as it has run, before any other result can return, so this
+   result wins over all of them. */
+static int tm_chain_special_fail(const TM_JOB* job, const TM_PASS* p, TM_RESULT* res) {
+    if (!p->chain_special) {
+        return 0;
+    }
+    res->status = "RANGE_UNPROVEN";
+    snprintf(res->note, sizeof res->note, "chain_special,act=%d,anim=%04x", p->chain_special_act, (unsigned)p->chain_special_anim);
+    host_log("MEASURE_MOVELIST chain_special %02x %s %s", job->char_id, job->move_id, res->note);
+    res->st = res->act = res->hits = res->rec = 0;
+    strcpy(res->hit, "-");
+    strcpy(res->blk, "-");
+    return 1;
+}
+
+static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     TM_PASS whiff, hit, blk;
     const TM_PASS* src;
     const char* tag;
@@ -1251,6 +1347,9 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         tm_run_chain_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
     } else {
         tm_run_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
+    }
+    if (chain && tm_chain_special_fail(job, &hit, res)) {
+        return;
     }
     if (!chain) {
         checked[nchecked++] = &whiff;
@@ -1396,6 +1495,9 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
                                                     : TDUMMY_GUARD_AUTO;
         if (chain) {
             tm_run_chain_contact_pass(job, g, &blk);
+            if (tm_chain_special_fail(job, &blk, res)) {
+                return;
+            }
         } else {
             tm_run_contact_pass(job, g, &blk);
         }
@@ -1467,6 +1569,19 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         res->status = "RANGE_UNPROVEN";
         snprintf(res->note, sizeof res->note, "chain_not_touched,first=%04x", (unsigned)hit.anim_first);
         res->st = res->act = res->hits = res->rec = 0;
+    }
+}
+
+/* One job. A job in which tm_chain_press held a press back from a mash special carries mash_spaced in its note: its presses
+   differ from the 3-tick ones every other chain job has. A wait in any pass of the job marks the row, the whiff pass included,
+   although a chain job takes no number from that pass. */
+static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
+    g_mash_waits = 0;
+    tm_measure_job_passes(job, res);
+    if (g_mash_waits > 0) {
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%smash_spaced", n ? "," : "");
+        host_log("MEASURE_MOVELIST mash_spaced %02x %s waits=%d", job->char_id, job->move_id, g_mash_waits);
     }
 }
 
