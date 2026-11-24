@@ -764,6 +764,24 @@ class MergeMeasuredTests(unittest.TestCase):
         self.assertIn("Stand MP", md)
         self.assertEqual(gm.main(["--chars", "00", "--out-root", str(out), "--check"]), 0)
 
+    def test_every_entry_names_its_kind_and_air(self):
+        # the triage tool (`mismatch_triage.py`) buckets a row by its page section and whether it starts in the air
+        out = self.run_merge(
+            [
+                "RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-3\t-8\t",
+                "RES\t00\tnorm_jlk\tOK\t99\t3\t3\t0\t+3\t+1\t",
+                "RES\t00\tnorm_5hp\tNO_HIT\t\t\t\t\t\t\tdummy out of range",
+            ]
+        )
+        data = json.loads((out / "docs/movelists/mismatches.json").read_text(encoding="utf-8"))
+        self.assertTrue(data)
+        for e in data:
+            self.assertIn(e["kind"], {"NORM", "CMD", "SPEC", "HYPER"})
+            self.assertIsInstance(e["air"], bool)
+        ids = {e["move_id"]: e for e in data}
+        self.assertTrue(ids["norm_jlk"]["air"])
+        self.assertFalse(ids["norm_5mp"]["air"])
+
     def test_bad_header_is_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "m.txt"

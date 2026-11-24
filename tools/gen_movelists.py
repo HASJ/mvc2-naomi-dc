@@ -1697,6 +1697,9 @@ def _entry(
         "move_id": row.move_id,
         "move": row.name,
         "input": row.input,
+        # the page section (throws and target combos are CMD rows) and whether the move starts in the air, for `mismatch_triage.py`
+        "kind": row.sec,
+        "air": bool(row.recipe.get("air")) or row.input.startswith(("j.", "air ")),
         "status": res.status,
         "computed": computed,
         "measured": measured,
