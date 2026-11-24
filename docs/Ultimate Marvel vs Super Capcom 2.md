@@ -138,8 +138,9 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - Design: [2026-11-19-v0.6-training-mode-design.md](superpowers/specs/2026-11-19-v0.6-training-mode-design.md)
 - The tools live in the PC port's overlay, Dreamcast mode only. The dummy is a scripted controller that presses player 2's buttons
 - Order: save states and speed, session recording, displays, dummy, movelists
-- What is left, in order (set 2026-11-23): finish the move editor work, then the frame-data mismatches, then netplay's one
-  replay file per match (to be designed with the user first). v0.7 items wait until then
+- Status (2026-11-24): the move editor work, the frame-data mismatch round and netplay's one replay file per match are
+  done. Two things stay open: the 721 rows left in `docs/movelists/mismatches.md` (see Frame data in the move list), and
+  the author's own check of session recording with the real renderer and audio. v0.7 items come after
 - Native options (Dreamcast training menu, `src/pl_sw.c`): dummy mode, stance, guard, air recovery, dummy change, damage display, delayed hyper free, mash level, damage level, game speed and auto gauge
 - [x] Game speed
   - 10% to 100% in 10% steps, alongside the native Normal, Turbo and Turbo 2
@@ -236,18 +237,23 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [x] Character movelists (Ctrl+5 or Ctrl+M in a training fight, or `F1 -> TRAINING DISPLAYS >` -> `MOVELIST`): [2026-11-22-v0.6-movelists.md](superpowers/plans/2026-11-22-v0.6-movelists.md)
   - [x] Generated from the move editor's move catalog for every character: 59 `movelists/char_XX.ml` pages, with `docs/movelists/*.txt` copies, by `tools/gen_movelists.py`
   - [x] Frame data in the move list: computed from the character data first, then measured in-game (`tools/measure_movelists.py`), with a list of moves where the two disagree (`docs/movelists/mismatches.md`)
-    - Measured: 1649 of 1751 rows on the 56 playable characters (`[M]`); the 102 moves with no static timing (air and ground throws, charge and beam placeholder normals, moves whose command is never checked) keep their computed timing, marked `[C]` or `[-]`
+    - Measured: 1615 of the 1780 rows of the 56 playable characters (`[M]`). The rest keep their computed timing, marked `[C]` or `[-]`: 105 moves with no static timing (air and ground throws, charge and beam placeholder normals, moves whose command is never checked), 59 chained normals the harness could not prove (below) and Dhalsim's far 2MK, which comes out as the near one
+    - 721 rows disagree between `[C]` and `[M]` (2026-11-24, after a full re-measurement that reproduced every stored row). A measured row whose column still shows the computed number names it in its Properties (`Calc:Rec`)
     - [/] Computed startup versus the game (Ryu's j.LK 8 against 4, his chained j.MK 10 against 7): the game does not delay jump attacks
       - [x] Some characters' code plays another animation for a plain normal (Ryu's j.LK is group 20 anim 3, not group 12 anim 0), so `[C]` timed the wrong one: `[C]` now follows the code's pick (`extract_plain_normals`), 18 of the 27 changed rows match `[M]`
       - [x] Most medium chain rows (MP/MK after a light) measured the light normal's startup, not the chain move's: the chained move's first hitbox comes out during the light normal's hitstop, so the harness (`ports/port/training/training_measure.c`) never saw it go active. The harness now follows the chained animation (Felicia's 5MK 4 to 6); remeasured, 1537 to 1514 mismatches. Air chains that keep the light's state still can't be timed this way
       - [x] Animation rows with a frame count of 0 are skipped by the game (`pl_char_move`), so `[C]` no longer counts them as a frame or splits an active run on them (3 fewer mismatches)
+      - [/] Air chains: the harness follows the chained air normal, and 68 of the 110 chained j.MP / j.MK rows are measured. 47 air rows (the other 42 and 5 air command normals) and 12 ground rows stay unproven (`RANGE_UNPROVEN`): the chained press did not come out in the air and touch the dummy, or never touched it, in any pass. The cause is not established
     - [x] The frame meter's advantage restarts on each new hit or block stun, so a blocked string reads the last hit's advantage (Ryu's 5MK on block read -28, -10 with the fix). Blackheart's 5MP, Juggernaut's 5MK and 2MP and Rogue's 2MP read wrong the same way
-    - [] Next, the leftover rows: Cable's 5HP (the harness presses HP once and times the gun butt), moves that start from a hit state (Tron's 5HK, Amingo's 2HP, Jin's 5HK, Doom's j.HK), and measuring Mecha Zangief's and giant Son Son's own moves in their form
-    - [] In progress: Dhalsim's near and far rows are measured with the dummy placed for each (`range:near` / `range:far`); until then they stay `[C]`
+    - [x] Mecha Zangief's lariats and giant Son Son's normals are measured in their form; Cable's Crackdown is measured at point-blank
+    - [x] The generator reads the move's C routines (`tools/move_editor/code_timing.py`): the init routine's first step, the animation flag that spawns a projectile, and the states entered when the animation before them runs out. Where the code cannot be read it answers nothing, and a move's override cites the source lines instead (`spawn`, `busy_timer`)
+    - [x] A move that stays active until it lands (a dive kick) lists no active frames, with a note on the page
+    - [] Leftover rows: Cable's 5HP (the harness presses HP once and times the gun butt) and moves that start from a hit state (Tron's 5HK, Amingo's 2HP, Jin's 5HK, Doom's j.HK). Unexplained groups: frame jumps that step back during hit-stop (`pl_frame_jump`, type 0x8N), air-time rows that depend on jump physics, Dan's Densetsu, Colossus's armor (49 off), Sentinel's fly
+    - [x] Dhalsim's near and far rows are measured with the dummy placed for each (`range:near` / `range:far`). Three stay computed: far 2MK (the near animation comes out), far j.MP (unproven) and j.2MK (the manifest's input holds down from the first press)
     - [x] Silver Samurai's 5MK measured -25 on block against a computed -13: the blocked 5LK pushes him out of reach and the chained 5MK whiffs, and the meter counted the whiff. A chain's hit and block are now only read when the chained attack itself touches P2, after a retry with the fighters pressed together and the second press held from the first frame; otherwise they stay computed (`chain_whiffed`). Silver Samurai's 5MK keeps the computed -13 (it cannot reach a blocking opponent from a 5LK)
   - [x] Full pages (`[FULL]`) for all 56 playable characters: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups; every measurable move has an in-game `[M]` measurement with 0 NO_ATTACK and 0 TIMEOUT rows
   - [x] The 3 unselectable Abyss forms (18, 19, 1a) keep the automatic `[C]` pages
-- [/] Move editor (`tools/move_editor/`): [layout spec](superpowers/specs/2026-11-22-move-editor-layout.md)
+- [x] Move editor (`tools/move_editor/`): [layout spec](superpowers/specs/2026-11-22-move-editor-layout.md)
   - [x] Layout C: every animation in the browser, each move's states grouped under it, a searchable move tree, hover help on every control, light and dark themes, and the V14 polish
   - [x] Keyboard control, parts 1 and 2
   - [x] Character workspace: each character's movement (air jumps, air dashes) and Super Hop (minimum stop height, frames to stop the rise, steering)
