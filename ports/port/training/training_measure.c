@@ -248,9 +248,11 @@ static void tm_observe(void) {
                 g_tr.chain_contact = 0;
             }
         }
-        if (p1->in_hitstop && g_tr.box_seg == g_tr.seg_no && g_tr.seg_no > 0 && (!g_tr.air_job || g_tr.anim_air)) {
+        if (p1->in_hitstop && g_tr.box_seg == g_tr.seg_no && g_tr.seg_no > 0 && g_tr.anim_seg > 0 && (!g_tr.air_job || g_tr.anim_air)) {
             /* an air job's chained press that came out on the ground (the light normal whiffed, P1 landed, the second press is a
-               standing normal) is not a contact of the measured move */
+               standing normal) is not a contact of the measured move. Nor is a later hit of the light normal itself: an attack
+               number that changes inside the first press's animation (anim_seg == 0) is still the light normal, as in
+               tm_chain_startup */
             g_tr.chain_contact = 1;
         }
     }
@@ -381,8 +383,10 @@ static uint32_t tm_buttons(const char* s, int hyper, int* chain) {
 
 static int g_chain_tight; /* the chain retry: both fighters pressed together (tm_close_in) and the second press held from the first frame */
 
-/* The second press of a MP / MK chain: press again until the attack number changes, starting once the light normal's
-   attack box is live (or 6 frames into it). g_chain_tight presses from the first frame instead. */
+/* The second press of a MP / MK chain: press again until the chained normal is out (the attack number changed and a new
+   animation began: a light normal that hits twice, Morrigan's 2LP, changes its attack number inside its own animation),
+   starting once the light normal's attack box is live (or 6 frames into it). g_chain_tight presses from the first frame
+   instead. */
 static void tm_chain_press(int digit, uint32_t btn) {
     int i, since = 0;
     if (g_chain_tight) {
@@ -392,7 +396,7 @@ static void tm_chain_press(int digit, uint32_t btn) {
             const MVC2_TR_FIGHTER* p1;
             tm_hold(digit, btn, 1);
             p1 = &g_snap.fighters[g_p1_wn];
-            if (p1->is_attacking && p1->atck_no != g_tr.atck_first) {
+            if (p1->is_attacking && p1->atck_no != g_tr.atck_first && g_tr.anim_seg > 0) {
                 break;
             }
         }
@@ -413,7 +417,7 @@ static void tm_chain_press(int digit, uint32_t btn) {
         tm_hold(digit, btn, 2);
         tm_tick(tm_dir_bits(digit));
         p1 = &g_snap.fighters[g_p1_wn];
-        if (p1->is_attacking && p1->atck_no != g_tr.atck_first) {
+        if (p1->is_attacking && p1->atck_no != g_tr.atck_first && g_tr.anim_seg > 0) {
             break;
         }
     }
@@ -1421,10 +1425,11 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
         size_t n = strlen(res->note);
         snprintf(res->note + n, sizeof res->note - n, "%schain_whiffed", n ? "," : "");
     }
-    if (chain && tm_job_is_air(job) && !hit.chain_contact) {
-        /* an air chain whose hit pass never had the chained press come out in the air and touch P2 (the light normal whiffed and the
-           press came out on the ground, or it whiffed): the pass's recovery and active frames are not the air move's, so they are not
-           reported (the generator keeps its computed ones); a block pass that did prove the move still gives its advantage */
+    if (chain && !hit.chain_contact) {
+        /* a chain whose hit pass never had the chained press touch P2 (an air chain: the light normal whiffed and the press came out
+           on the ground, or it whiffed; a ground chain: the light normal whiffed, Cammy's 5LK over a standing Ryu, and the pass timed
+           the light normal alone): the pass's recovery and active frames are not the chained move's, so they are not reported (the
+           generator keeps its computed ones); a block pass that did prove the move still gives its advantage */
         size_t n = strlen(res->note);
         res->act = res->hits = res->rec = 0;
         if (!strstr(res->note, "keep_rec")) {
