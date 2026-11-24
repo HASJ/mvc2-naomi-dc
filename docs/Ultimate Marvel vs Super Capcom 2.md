@@ -264,6 +264,9 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
     - [x] Strider's 3+HK slide loads all of its frames
     - [x] Throws grouped and named per move, not split frame by frame under "other throw animations", for the whole cast. Animations the code picks by table, timer or random number go to their throw; leftovers no code reaches are listed as such, with a note when they copy a played animation; characters with no throw code call theirs unused
     - [x] Dhalsim's normals get a near and a far row, in the editor and in the movelist
+  - [x] Done 2026-11-24:
+    - [x] The forms keep every value they do not show: strength level 0x40 (Hulk's and Chun-Li's heavy punches, some hypers) has a name, and unnamed values and unshown bits survive an edit
+    - [x] New fields: a frame's draw priority and shadow, the turned lift of a held animation, and each character's defence rate
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 
