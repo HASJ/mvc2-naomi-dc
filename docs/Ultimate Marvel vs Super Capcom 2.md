@@ -207,7 +207,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [x] Displays
   - [x] Hitbox and hurtbox viewer, also in replays
   - [x] Frame meter, with rows for each point character and up to two on-screen assists per side (since both assists can be called at once), and super freezes marked
-    - [x] The meter records only frames that change frame data (an attack, stun, hitstop, super freeze, a projectile in flight, or a jump's take-off) and holds the last sequence while everyone is idle; the first recorded frame after that clears the rows and starts a new sequence, and the startup/active/recovery/advantage numbers stay until a new move replaces them
+    - [x] The meter records only frames that change frame data (an attack, stun, hitstop, super freeze, a projectile in flight, a jump's take-off, or a landing, shown as its own kind after an air attack's recovery and not counted in it) and holds the last sequence while everyone is idle; the first recorded frame after that clears the rows and starts a new sequence (a landing never does: its frames are appended to the held sequence), and the startup/active/recovery/advantage numbers stay until a new move replaces them
   - [x] Input display with facing-relative directional arrows instead of numbers, a frame count per input, and direction + button inputs within 3 frames merged only with the latest direction onto a single line
   - [x] Readouts: combo damage, damage scaling, red health, assist cooldowns and gauge costs
     - [x] Mod rules: bounces used (`GB`/`WB`), active-tag and counter-tag lockouts, counter-tags left (`CT`); anti-TOD floor readout `[-]` deferred until anti-TOD is implemented
