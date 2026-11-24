@@ -236,7 +236,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   field by field before anything is written, and one the game cannot have ends the series with a message. If either
   side's `READY` says a player left, the series ends on both. A side that leaves repeats its `READY` every 100 ms
   until the other answers, 3 s at most. Chapters (KO marks) are stamped by the simulated frame, in re-simulation too,
-  and a rollback drops those at or after its frame, so both peers' chapters match. Names are exchanged when the session opens; a side with none is `Host` (side 1) or `Guest` (side 2), and the
+  and a rollback drops those after its frame, so both peers' chapters match. Names are exchanged when the session opens; a side with none is `Host` (side 1) or `Guest` (side 2), and the
   server's player IDs, names and ratings from `match_start` are used when there are. QUIT after the fight, and a
   disconnect, end the series and open the netplay screen (F4) with the reason, not the mode menu; a session started
   from the command line (`--p2p`, `--synctest`) ends the program as before, and with no `--net-name` or `--net-bot`
