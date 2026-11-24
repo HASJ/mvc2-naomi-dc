@@ -94,6 +94,12 @@ class PlDatCharData:
     frame_boxes: List[FrameBox]
     hit_data: List[HitData]
     path: Optional[Path] = None
+    # The animation rows as the game holds them (`routine_run`, spec 1.4): `rows` is a flat list in memory order, one
+    # run of rows per place a sequence starts or loops to; a row's successor is the next index unless it is an END row, whose
+    # `loop` entry is the flat index it jumps to (`pl_char_move`, `src/pl_char.c:97-111`), or -1 where the data gives no target.
+    rows: List[CGFrame] = field(default_factory=list)
+    start: Dict[Tuple[int, int], int] = field(default_factory=dict)  # (group, anim) -> flat index of the animation's row 0
+    loop: Dict[int, int] = field(default_factory=dict)  # flat index of an END row -> flat index of the row it goes on from
 
     def frames(self, group: int, anim: int) -> List[CGFrame]:
         return self.anims.get((group, anim), [])
@@ -249,6 +255,103 @@ def read_char_part(buf: bytes, char_id: int):
     return spr_prm, char_tbl, group_tables, anims
 
 
+def _flat_rows(
+    chunks: Dict[object, Tuple[List[CGFrame], object]],
+    order: Sequence[object],
+    starts: Dict[Tuple[int, int], object],
+) -> Tuple[List[CGFrame], Dict[Tuple[int, int], int], Dict[int, int]]:
+    """Lay `chunks` (key -> (rows up to END, the key the END row goes on from, or None)) out one after the other in
+    `order`. Returns (rows, start, loop), see `PlDatCharData`."""
+    base: Dict[object, int] = {}
+    rows: List[CGFrame] = []
+    for key in order:
+        base[key] = len(rows)
+        rows.extend(chunks[key][0])
+    loop: Dict[int, int] = {}
+    for key in order:
+        frs, tgt = chunks[key]
+        if frs and frs[-1].end & 0x80:
+            loop[base[key] + len(frs) - 1] = base[tgt] if tgt in base else -1
+    start = {ga: base[k] for ga, k in starts.items() if k in base}
+    return rows, start, loop
+
+
+def read_flat_rows_binary(
+    buf: bytes, group_tables: Dict[int, List[int]], anims: Dict[Tuple[int, int], List[CGFrame]]
+) -> Tuple[List[CGFrame], Dict[Tuple[int, int], int], Dict[int, int]]:
+    """The rows of Part 5 as `pl_char_move` walks them (`src/pl_char.c:97-111`): a run of rows from each animation start
+    and each loop target up to the END row, with the 4-byte word after the END row as the offset it goes on from
+    (`include/char_tbl.h` CG_NEXT). A sequence without END runs on into the bytes after it, as in the game."""
+    size_of: Dict[int, int] = {}
+    starts: Dict[Tuple[int, int], object] = {}
+    for (g, a), frs in anims.items():
+        off = group_tables[g][a]
+        size_of.setdefault(off, EF_FRAME_SIZE if frs and frs[0].kind == "EF_FRAME" else CG_FRAME_SIZE)
+        starts[(g, a)] = off
+    chunks: Dict[object, Tuple[List[CGFrame], object]] = {}
+    queue = sorted(size_of)
+    while queue:
+        off = queue.pop()
+        if off in chunks:
+            continue
+        got = _read_frames(buf, off, size_of[off])
+        if got is None:
+            continue
+        frs, pos, ended = got
+        tgt: Optional[int] = None
+        if ended and pos + 4 <= len(buf):
+            v = struct.unpack_from("<I", buf, pos)[0]
+            if 0 < v < len(buf):
+                tgt = v
+                if v not in size_of:
+                    size_of[v] = size_of[off]
+                if v not in chunks:
+                    queue.append(v)
+        chunks[off] = (frs, tgt)
+    return _flat_rows(chunks, sorted(chunks), starts)
+
+
+def read_flat_rows_source(
+    cd: c_data.CharSourceData, anims: Dict[Tuple[int, int], List[CGFrame]]
+) -> Tuple[List[CGFrame], Dict[Tuple[int, int], int], Dict[int, int]]:
+    """`read_flat_rows_binary` for the editor's source view: sequences in `decl_order`, the loop target from the
+    CG_NEXT item after the END row. The rows are the source's own objects, so an edit shows in them."""
+    pos_of = {n: i for i, (kind, n) in enumerate(cd.decl_order) if kind == "seq"}
+    starts: Dict[Tuple[int, int], object] = {}
+    for (g, a) in anims:
+        starts[(g, a)] = cd.group_tables[cd.char_tbl[g]][a]
+    chunks: Dict[object, Tuple[List[CGFrame], object]] = {}
+
+    def build(sym: str) -> Optional[Tuple[List[CGFrame], object]]:
+        out: List[CGFrame] = []
+        i = pos_of[sym]
+        while True:
+            name = cd.decl_order[i][1]
+            items = cd.sequences[name].items
+            for k, it in enumerate(items):
+                if isinstance(it, CGFrame):
+                    out.append(it)
+                    if it.end & 0x80:
+                        nxt = items[k + 1] if k + 1 < len(items) else None
+                        tgt = nxt.target if isinstance(nxt, c_data.CGNext) else None
+                        return out, (tgt if tgt in pos_of else None)
+            i += 1
+            if i >= len(cd.decl_order) or cd.decl_order[i][0] != "seq" or cd.decl_order[i][1] not in cd.sequences:
+                return out, None
+
+    queue = sorted({k for k in starts.values() if k in pos_of}, key=pos_of.get, reverse=True)
+    while queue:
+        sym = queue.pop()
+        if sym in chunks:
+            continue
+        frs, tgt = build(sym)
+        chunks[sym] = (frs, tgt)
+        if tgt is not None and tgt not in chunks:
+            queue.append(tgt)
+    return _flat_rows(chunks, sorted(chunks, key=pos_of.get), starts)
+
+
+
 def read_frame_boxes(buf: bytes) -> List[FrameBox]:
     n = len(buf) // 16
     return [FrameBox(*struct.unpack_from("<8H", buf, i * 16)) for i in range(n)]
@@ -283,6 +386,7 @@ def load_char_binary(repo_root: Path, char_id: int, disc_dir: Optional[Path] = N
         return _from_source(repo_root, char_id)
     arc = PlDatArchive(p)
     spr_prm, char_tbl, group_tables, anims = read_char_part(arc.parts[5], char_id)
+    rows, start, loop = read_flat_rows_binary(arc.parts[5], group_tables, anims)
     return PlDatCharData(
         char_id=char_id,
         source="binary",
@@ -293,6 +397,9 @@ def load_char_binary(repo_root: Path, char_id: int, disc_dir: Optional[Path] = N
         frame_boxes=read_frame_boxes(arc.parts[6]),
         hit_data=read_hit_data(arc.parts[8]),
         path=p,
+        rows=rows,
+        start=start,
+        loop=loop,
     )
 
 
@@ -335,6 +442,7 @@ def from_char_data(char_id: int, cd: c_data.CharSourceData) -> PlDatCharData:
                 frames = run(ssym)
                 if frames:
                     anims[(g, a)] = frames
+    rows, start, loop = read_flat_rows_source(cd, anims)
     return PlDatCharData(
         char_id=char_id,
         source="source",
@@ -344,6 +452,9 @@ def from_char_data(char_id: int, cd: c_data.CharSourceData) -> PlDatCharData:
         anims=anims,
         frame_boxes=cd.frame_boxes,
         hit_data=cd.hit_data,
+        rows=rows,
+        start=start,
+        loop=loop,
     )
 
 
@@ -373,6 +484,8 @@ class TimingResult:
     rows: Tuple[Tuple[int, int, int], ...] = ()  # every animation row as (ticks, prm, end flag); `hit_stop_gain` walks it
     hit_row: int = -1  # the index in `rows` of the frame the last hit connects on
     flash_cite: str = ""  # the routine line that starts the super freeze, when the model took its call off (`flash_call`)
+    eff_start: int = 0  # a projectile: the tick of its own animation the box shows on (1 is the spawn tick); 0 for any other move
+    raw_recovery: Optional[int] = None  # a projectile: the fighter's total less the startup before the clamp at 0 (it can be negative); None: `recovery`
 
     @property
     def is_attack(self) -> bool:
@@ -394,6 +507,19 @@ def frame_duration(fr: CGFrame, hold_dur: int = HOLD_DUR) -> Tuple[int, bool]:
     return c, False
 
 
+def frame_is_active(fr: CGFrame, frame_boxes: Sequence[FrameBox], count_atk_flag: bool = True) -> bool:
+    """Whether the row shows an attack: its frame box has an attack box (or its animation flag says `ATK`, when
+    `count_atk_flag`), and its flag is not `ATE`. The one test `compute_sequence_timing` and the routine run share."""
+    fb = frame_boxes[fr.box] if 0 <= fr.box < len(frame_boxes) else FrameBox()
+    # FRAME_BOX.atck_box2 is a signed Sint16: bit 15 (0x8000) marks a throw/proximity/counter box,
+    # not an attack hitbox (src/hit.c:91 only checks atck_box2 > 0).
+    atck2_signed = fb.atck_box2 - 0x10000 if fb.atck_box2 >= 0x8000 else fb.atck_box2
+    has_hitbox = bool((fb.atck_box & BOX_MASK) or (atck2_signed > 0 and (atck2_signed & BOX_MASK)))
+    if count_atk_flag and (fr.atck & ATK):
+        has_hitbox = True
+    return has_hitbox and not (fr.atck & ATE)
+
+
 def compute_sequence_timing(
     frames: Sequence[CGFrame],
     frame_boxes: Sequence[FrameBox],
@@ -411,18 +537,10 @@ def compute_sequence_timing(
         dur, hold = frame_duration(fr, hold_dur)
         if dur == 0:
             continue
-        fb = frame_boxes[fr.box] if 0 <= fr.box < len(frame_boxes) else FrameBox()
-        # FRAME_BOX.atck_box2 is a signed Sint16: bit 15 (0x8000) marks a throw/proximity/counter box,
-        # not an attack hitbox (src/hit.c:91 only checks atck_box2 > 0).
-        atck2_signed = fb.atck_box2 - 0x10000 if fb.atck_box2 >= 0x8000 else fb.atck_box2
-        has_hitbox = bool((fb.atck_box & BOX_MASK) or (atck2_signed > 0 and (atck2_signed & BOX_MASK)))
-        if count_atk_flag and (fr.atck & ATK):
-            has_hitbox = True
-        is_ate = bool(fr.atck & ATE)
-        if has_hitbox and not is_ate:
+        if frame_is_active(fr, frame_boxes, count_atk_flag):
             seen_active = True
             active_list.append((i, tick, dur))
-        elif seen_active or is_ate:
+        elif seen_active or fr.atck & ATE:
             res.recovery_legacy += dur
         if hold:
             holds.append(i)
@@ -717,9 +835,11 @@ def compute_move_timing(
         fighter_total -= 1
         flash_cite = flash.cite  # type: ignore[union-attr]
     out = TimingResult(
+        eff_start=eff_start,
         startup=startup,
         active=0,
         recovery=max(0, fighter_total - startup),
+        raw_recovery=fighter_total - startup,
         total=max(fighter_total, startup),
         last_active_end=startup,
         hit_tick=startup,

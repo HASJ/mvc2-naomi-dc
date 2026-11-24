@@ -1060,6 +1060,8 @@ class _Interp:
             for p in parts:
                 self.refine(p, st, fr, truth)
             return
+        if len(_split_op(t, "||" if truth else "&&")) > 1:
+            return  # a true `||` or a false `&&` says that one of its terms holds (or fails), not which one
         m = re.match(r"^(.+?)\s*(==|!=)\s*(.+)$", t)
         if m and (_LV_RE.match(m.group(1)) or _ID_RE.match(m.group(1))):
             c = self.value(m.group(3), st, fr)
@@ -1070,10 +1072,11 @@ class _Interp:
             self.known(st, fr, t, 0)
 
     def known(self, st: _State, fr: _Frame, name: str, val: int) -> None:
-        """Record that a plain variable or `obj->field` has this value on the path."""
+        """Record that a plain variable or `obj->field` has this value on the path. A value the path already holds is the one the
+        path computed, so a condition's text does not replace it."""
         if _LV_RE.match(name) or _ID_RE.match(name):
             key = self.key_of(name, fr)
-            if key is not None:
+            if key is not None and key not in st.env:
                 st.env[key] = val
 
     # -- expressions -----------------------------------------------------------

@@ -41,8 +41,8 @@
       "name": "Warp (Teleport)",
       "notes": [
         "Warp has NO attack hitbox — Move Hit Data is intentionally N/A.",
-        "Button selects destination: LP = behind near, HP = behind far, LK = above near, HK = above far.",
-        "Startup wait uses timer0 = 20F in s_pl05.c:1601; vanish/reappear/land use animation frame durations."
+        "The punch or kick picks the height and the strength picks the side, both from the screen and not from the opponent: warp_out puts P1 at the left screen edge (LP, LK) or 448 dots to its right (HP, HK), 128 dots up for a punch and 32 dots up for a kick (s_pl05.c:1613-1615).",
+        "warp_init sets timer0 = 20 (s_pl05.c:1601) but no warp routine reads it: the time off screen is the animation rows of states 21:2 and 21:3. A punch goes to pl_jump_ret when the reappear animation ends (s_pl05.c:1628-1631); a kick plays 21:4 and falls to the ground, then lands (s_pl05.c:1634, 1639-1658)."
       ],
       "state_order": [
         "21:02",
@@ -195,7 +195,8 @@
           ],
           "measure": {
             "input": "4,6",
-            "setup": "left,pre:214+LP|wait_act"
+            "setup": "left,pre:214+LP|wait_act",
+            "busy_timer": {"ticks": 33, "state": "20:8", "from": 0, "source": "s_pl05.c:2041,2373,2388,2530"}
           }
         },
         {

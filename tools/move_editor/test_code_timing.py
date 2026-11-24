@@ -1297,6 +1297,26 @@ class FlagTermTests(unittest.TestCase):
         self.assertEqual(self._flag("pl_w->timer0 == 0 && pl_w->cg_type == 2").value, 2)
 
 
+class RefineTests(unittest.TestCase):
+    """`_Interp.refine` records a value only where the condition's outcome fixes it (spec 4.3 part 6.4)."""
+
+    def _refine(self, text, truth, env=None):
+        it = ct._Interp({})
+        st = ct._State(dict(env or {}))
+        fr = ct._Frame("f", None, {"pl_w": ct._OBJ}, 0, (), {})
+        it.refine(text, st, fr, truth)
+        return st.env
+
+    def test_a_true_or_records_nothing(self):
+        self.assertEqual(self._refine("pl_w->routine_2 == 1 || pl_w->timer0 == 2", True), {})
+
+    def test_a_false_and_records_only_what_it_does_not_overwrite(self):
+        self.assertEqual(self._refine("pl_w->routine_2 != 1 && pl_w->timer0 == 2", False, {"O.timer0": 2}), {"O.timer0": 2})
+
+    def test_a_true_and_records_both_terms(self):
+        self.assertEqual(self._refine("pl_w->routine_2 == 1 && pl_w->timer0 == 2", True), {"O.routine_2": 1, "O.timer0": 2})
+
+
 class EveryInitTests(unittest.TestCase):
     """The reader over every `*_init` routine of `src/s_pl*.c`: no exception, and no internal error."""
 
