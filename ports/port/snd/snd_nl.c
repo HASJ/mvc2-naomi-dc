@@ -90,7 +90,6 @@ int snd_enabled(void) {
         } else {
             int keep_snd = cli_has_flag("savestate-check") || cli_has_flag("patch-check") ||
                            cli_has_flag("training-check") || cli_has_flag("dummy-check") ||
-                           cli_has_flag("dummy-rec-check") ||
                            cli_has_flag("session-check") ||
                            cli_get_opt("session-verify") != NULL ||
                            cli_get_opt("replay-verify") != NULL || cli_get_opt("takeover-test") != NULL ||

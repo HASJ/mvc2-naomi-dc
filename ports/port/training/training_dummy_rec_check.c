@@ -1,5 +1,5 @@
 /*
- * training_dummy_rec_check.c  Headless CLI self-test for the dummy's recordings (--dummy-rec-check)
+ * training_dummy_rec_check.c  Headless self-test for the dummy's recordings (run by --dummy-check)
  */
 
 #include <stdio.h>

@@ -1,7 +1,7 @@
 /*
  * training_dummy_check.c  Headless CLI self-test for Milestone 4 (--dummy-check):
  *   - Menu layout & render bounds (Page 0 + Page 3 sub-pages A/B/C)
- *   - Recordings & reversals (all 8 slots, .mvc2d tmpdir export/import, ON_TECH, plus --dummy-rec-check suite)
+ *   - Recordings & reversals (all 8 slots, .mvc2d tmpdir export/import, ON_TECH, plus the suite in training_dummy_rec_check.c)
  *   - Scripted dummy controller (Guard modes + crossup, Pushblock, Air Tech, Ground Tech, Incoming, V-Counter, Assists)
  *   - All 10 MVC2_CS_* character states in live fights across selected teams
  *   - Hotkeys, MVC2_TRAINING_KEYS, HUD indicator, and strict playback/non-fight isolation

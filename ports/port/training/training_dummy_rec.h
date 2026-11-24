@@ -113,7 +113,7 @@ int  training_dummy_rec_import(int slot);
 int  training_dummy_rec_export_to(int slot, const char* path);              /* an explicit file; its folder must exist */
 int  training_dummy_rec_import_from(int slot, const char* path);            /* leaves the slot as it was on any error */
 
-/* --dummy-rec-check: the recordings, modes, facing, files and reversal timing, headless */
+/* part of --dummy-check: the recordings, modes, facing, files and reversal timing, headless */
 int training_dummy_rec_run_check_cli(void);
 
 #endif

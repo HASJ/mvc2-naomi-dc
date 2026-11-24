@@ -1189,7 +1189,7 @@ int main(int argc, char** argv) {
     test_run = frames_left >= 0 || getenv("MVC2_HEADLESS") != NULL || has_arg(argc, argv, "--headless") ||
                has_arg(argc, argv, "--savestate-check") || has_arg(argc, argv, "--patch-check") ||
                has_arg(argc, argv, "--training-check") || has_arg(argc, argv, "--dummy-check") ||
-               has_arg(argc, argv, "--dummy-rec-check") || has_arg_prefix(argc, argv, "--measure-movelist") ||
+               has_arg_prefix(argc, argv, "--measure-movelist") ||
                has_arg(argc, argv, "--movelist-check") || has_arg(argc, argv, "--display-check") ||
                has_arg(argc, argv, "--input-check") ||
                has_arg(argc, argv, "--session-check") || has_arg(argc, argv, "--session-verify") ||
@@ -1292,12 +1292,6 @@ int main(int argc, char** argv) {
         /* both --measure-movelist <jobs> <out> and --measure-movelist=<jobs> --measure-out=<out> */
         const char* out_path = cli_get_opt("measure-out") != NULL ? cli_get_opt("measure-out") : cli_get_opt_n("measure-movelist", 1);
         int test_rc = training_measure_run_cli(cli_get_opt("measure-movelist"), out_path);
-        uri_ipc_listen_stop();
-        shutdown_front();
-        return test_rc;
-    }
-    if (cli_has_flag("dummy-rec-check")) {
-        int test_rc = training_dummy_rec_run_check_cli();
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;

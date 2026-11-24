@@ -137,9 +137,8 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   as letters (`S` startup, `A` active, `G` gap, `R` recovery, `L` landing, `F` hitstop, `f` freeze, `h`/`b` stun, `i` idle);
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
-  menu layout, and isolation self-test; `--dummy-rec-check` runs the headless 8-slot dummy recording, facing,
-  `.mvc2d` file validation, and frame-1 reversal self-test; `--input-check` runs the headless input and
-  controls-screen self-test;
+  menu layout, isolation, 8-slot dummy recording, facing, `.mvc2d` file validation, and frame-1 reversal
+  self-test; `--input-check` runs the headless input and controls-screen self-test;
 - a `--training` session is recorded from its canonical boot (through the patch DLL) to `replays/training/<date_time>/session.mvc2t`:
   the inputs the game read, the slot saves and loads, the resets, and a checksum every 60 frames and after each event;
   `--session-verify FILE` re-simulates one and reports `SESSION_VERIFY PASS` or the first desync; `--session-check`
