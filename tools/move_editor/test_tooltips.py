@@ -107,12 +107,12 @@ class TooltipCoverageTests(unittest.TestCase):
                         by_text.setdefault(str(w.cget("text")), []).append(w)
                     except tk.TclError:
                         pass
-            for label in ("HitBox ID:", "Body3 Type:", "FrameBox:", "se:", "flag1:", "zoom:", "prm:", "type:", "flag2:",
-                          "rival:", "ATK", "ATE", "NG", "Half-W:", "Half-H:", "Slot:"):
+            for label in ("HitBox ID:", "Body3 Type:", "FrameBox:", "se:", "flag1:", "zoom:", "prio:", "shadow:",
+                          "prm:", "type:", "flag2:", "rival:", "ATK", "ATE", "NG", "Half-W:", "Half-H:", "Slot:"):
                 self.assertIn(label, by_text, f"{label} has no tooltip")
             for attr in ("var_hb_id", "var_hb_body3_type", "var_fr_box", "var_fr_se", "var_fr_flag1", "var_fr_zoom",
-                         "var_fr_prm", "var_fr_type", "var_fr_flag2", "var_fr_rival", "var_hb_w", "var_hb_h",
-                         "var_hb_slot_disp"):
+                         "var_fr_prio", "var_fr_shadow", "var_fr_prm", "var_fr_type", "var_fr_flag2", "var_fr_rival",
+                         "var_hb_w", "var_hb_h", "var_hb_slot_disp"):
                 inputs = []
                 for w in walk(self.root):
                     try:

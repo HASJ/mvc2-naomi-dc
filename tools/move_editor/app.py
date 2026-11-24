@@ -514,6 +514,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self.var_fr_flag1 = tk.IntVar(value=0)
         self.var_fr_se = tk.IntVar(value=0)
         self.var_fr_zoom = tk.IntVar(value=0)
+        self.var_fr_prio = tk.IntVar(value=0)
+        self.var_fr_shadow = tk.IntVar(value=0)
         self.var_fr_prm = tk.IntVar(value=0)
         self.var_fr_type = tk.IntVar(value=0)
         self.var_fr_spawn = tk.BooleanVar(value=False)  # mirrors bit 0x80 of var_fr_type
@@ -1798,6 +1800,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         g_look = group("Look", 0, 1)
         spin(g_look, "Sprite:", self.var_fr_spr, -1, 65535, 6)
         spin(g_look, "zoom:", self.var_fr_zoom, 0, 31, 3)
+        spin(g_look, "prio:", self.var_fr_prio, -128, 127, 5)
+        spin(g_look, "shadow:", self.var_fr_shadow, 0, 255, 4)
         spin(group("Boxes", 0, 2), "FrameBox:", self.var_fr_box, 0, 8191, 5)
         spin(group("Sound", 0, 3), "se:", self.var_fr_se, 0, 255, 4)
 
@@ -2988,6 +2992,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             self.var_fr_flag1.set(fr.flag1)
             self.var_fr_se.set(fr.se)
             self.var_fr_zoom.set(fr.zoom)
+            self.var_fr_prio.set(fr.prio if fr.prio < 128 else fr.prio - 256)
+            self.var_fr_shadow.set(fr.shadow)
             self.var_fr_prm.set(fr.prm if fr.prm < 128 else fr.prm - 256)
             self.var_fr_type.set(fr.ftype if fr.ftype < 128 else fr.ftype - 256)
             self.var_fr_spawn.set(bool(fr.ftype & FRAME_TYPE_SPAWN))
@@ -3031,6 +3037,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         fr.flag1 = int(self.var_fr_flag1.get()) & 0xFF
         fr.se = int(self.var_fr_se.get()) & 0xFF
         fr.zoom = int(self.var_fr_zoom.get()) & 0xFF
+        fr.prio = int(self.var_fr_prio.get()) & 0xFF
+        fr.shadow = int(self.var_fr_shadow.get()) & 0xFF
         fr.prm = int(self.var_fr_prm.get()) & 0xFF
         fr.ftype = int(self.var_fr_type.get()) & 0xFF
         fr.flag2 = int(self.var_fr_flag2.get()) & 0xFF

@@ -1,4 +1,6 @@
-"""The hit row, frame and box forms must lose no value: a form edit of a row writes back every bit it read."""
+"""The hit row, frame and box forms must lose no value: a form edit of a row writes back every bit it read.
+
+Also covers the frame form's priority and shadow fields."""
 
 from __future__ import annotations
 
@@ -122,6 +124,43 @@ class FrameAndBoxFormTests(EditorCase):
         self.app.var_hb_body3_type.set("0x4000 (Type 6)")
         self.app._on_hb_flags_changed()
         self.assertEqual((fb.atck_box2 & 0xFFFF, fb.body_box3 & 0xFFFF), (0xA123, 0xC045))
+
+
+class FramePrioShadowTests(EditorCase):
+    def test_prio_and_shadow_show_and_apply(self) -> None:
+        fr = self.app._current_frame()
+        fr.prio, fr.shadow = 0x90, 0xE3
+        self.app._sync_frame_to_ui()
+        self.assertEqual((self.app.var_fr_prio.get(), self.app.var_fr_shadow.get()), (-112, 0xE3))
+        self.app.var_fr_prio.set(-128)
+        self.app.var_fr_shadow.set(0xFF)
+        self.app._on_frame_fields_changed()
+        fr = self.app._current_frame()
+        self.assertEqual((fr.prio, fr.shadow), (0x80, 0xFF))
+        self.assertTrue(self.app.dirty_data)
+
+    def test_prio_and_shadow_survive_the_form_for_every_byte_value(self) -> None:
+        with mock.patch.object(MoveEditorApp, "_push_undo", lambda _self: None):
+            for b in range(256):
+                fr = self.app._current_frame()
+                fr.prio = fr.shadow = b
+                self.app._sync_frame_to_ui()
+                self.app._on_frame_fields_changed()
+                fr = self.app._current_frame()
+                self.assertEqual((fr.prio, fr.shadow), (b, b))
+
+    def test_prio_and_shadow_survive_save_and_reload(self) -> None:
+        def frames(data: c_data.CharSourceData) -> list:
+            return [it for seq in data.sequences.values() for it in seq.items
+                    if isinstance(it, c_data.CGFrame) and it.kind == "CG_FRAME"]
+
+        d = c_data.load_character(self.repo, 0x00)
+        a, b = frames(d)[:2]
+        a.prio, a.shadow = 0x80, 0xFF  # -128, and no shadow
+        b.prio, b.shadow = 0x7F, 0x1F
+        r = save_reload(self.repo, d)
+        self.assertEqual([(f.prio, f.shadow) for f in frames(r)[:2]], [(0x80, 0xFF), (0x7F, 0x1F)])
+        self.assertEqual(c_data.compile_char_bin(r), c_data.compile_char_bin(d))
 
 
 if __name__ == "__main__":
