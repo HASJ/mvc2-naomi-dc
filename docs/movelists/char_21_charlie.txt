@@ -54,7 +54,7 @@ Specials
 --------
   Move                  | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------------------+------------+----+--------+-----+--------+-----+-----+------------------------
-  Sonic Boom            | [4]6+P     | 9  | 1      | 29  | +0     | -7  | [M] | Projectile,Calc:Hit/Blk
+  Sonic Boom            | [4]6+P     | 9  | 1      | 29  | -1     | -8  | [M] | Projectile,Calc:Hit/Blk
   Somersault Shell (LK) | [2]8+LK    | 7  | 15     | 42  | Launch | -24 | [M] | Invuln:1-6F
   Somersault Shell (HK) | [2]8+HK    | 7  | 18(15) | 55  | Launch | +6  | [M] | Invuln:1-6F,Calc:Blk
   Moonsault Slash (LK)  | air 896+LK | 16 | 7      | 4   | KD     | +12 | [M] | Air Finisher

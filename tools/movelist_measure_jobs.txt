@@ -339,7 +339,6 @@ JOB	sp_blast:HP	SPEC	236+HP	auto	mid
 JOB	sp_spin:*	SPEC	236+LK	auto	close
 JOB	sp_ninjitsu:L	SPEC	63214+LP	none	mid,non_attack
 JOB	sp_ninjitsu:H	SPEC	63214+HP	none	mid,non_attack
-JOB	sp_chouhatsu:*	SPEC	22+LK	auto	close
 JOB	sp_leap:*	SPEC	LP,4,HK	auto	close
 JOB	sp_butterfly:*	HYPER	214+KK	auto	mid,gauge:3
 JOB	sp_thrust:*	HYPER	236+PP	auto	mid,gauge:3
@@ -919,7 +918,6 @@ JOB	sp_hyakuretsu:HK	SPEC	HK,HK,HK,HK,HK,HK,HK,HK	auto	close
 JOB	sp_kikoushou:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_senretsu:*	HYPER	236+KK	auto	close,gauge:3
 JOB	sp_hazan:*	HYPER	623+KK	auto	close,gauge:3
-JOB	sp_shichisei:*	HYPER	air 236+KK	auto	close,air:12,gauge:3
 CHAR	1c	Mega Man
 JOB	norm_5lp	NORM	5LP	auto	close
 JOB	norm_5mp	NORM	5MP	auto	close
@@ -1047,7 +1045,6 @@ JOB	norm_jhk	NORM	j.HK	none	skip
 JOB	cmd_4_6_hp	CMD	4+HP	auto	close
 JOB	cmd_6_hk	CMD	6+HK	auto	close
 JOB	cmd_1_hk	CMD	1+HK	auto	close
-JOB	sp02:*	SPEC	63214+LP	auto	close
 JOB	sp_shyness:*	SPEC	214+LP	auto	close
 JOB	sp_cheer:LP	SPEC	623+LP	auto	close
 JOB	sp_cheer:HP	SPEC	623+HP	auto	close
@@ -1211,7 +1208,6 @@ JOB	sp_shinkuu:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_rekka:*	HYPER	236+KK	auto	close,gauge:3
 JOB	sp_buraiken:*	HYPER	214+KK	auto	close,gauge:3
 JOB	sp_densetsu:*	HYPER	236236+Start	none	mid,gauge:3,non_attack
-JOB	sp_jburaiken:*	HYPER	air 214+KK	stand	close,air:12,gauge:3
 JOB	sp_otoko:*	HYPER	HP,LK,4,LP,LP	none	close,gauge:3,non_attack
 CHAR	24	Cammy
 JOB	norm_5lp	NORM	5LP	auto	close
@@ -1427,7 +1423,6 @@ JOB	sp_quake:HP	SPEC	632+HP	auto	close
 JOB	sp_powerup:*	SPEC	623+PP	none	close,non_attack
 JOB	sp_punch:LP	SPEC	41236+LP	auto	close
 JOB	sp_punch:HP	SPEC	41236+HP	auto	close
-JOB	pl_stand_ret:*	SPEC	214+KK	none	skip
 JOB	sp_press:LK	SPEC	41236+LK	stand	close
 JOB	sp_press:HK	SPEC	41236+HK	stand	close
 JOB	sp_headcrush:*	HYPER	236+PP	auto	close,gauge:3
@@ -1598,12 +1593,10 @@ JOB	norm_jhp	NORM	j.HP	stand	close,air:12
 JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
-JOB	cmd_214_pp	CMD	214+PP	none	mid,gauge:3,non_attack
 JOB	sp_shuriken:*	SPEC	236+LP	auto	close
 JOB	sp_rapid:*	SPEC	LP,LP,LP,LP,LP,LP,LP,LP	auto	close
 JOB	sp_dash:*	SPEC	6,6+LP	auto	close
 JOB	sp_raimei:*	HYPER	236+KK	auto	close,gauge:3
-JOB	sp_bushin:*	HYPER	214+KK	none	skip
 JOB	sp_hshuriken:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_elem_k:*	HYPER	214+KK	none	mid,gauge:3,non_attack
 CHAR	30	Omega Red
@@ -1662,7 +1655,6 @@ JOB	sp_tele:*	SPEC	214+LK	none	mid,non_attack
 JOB	sp_grapple:*	SPEC	623+LP	none	mid,non_attack
 JOB	sp_metamor:*	HYPER	214+PP	auto	close,gauge:3
 JOB	sp_power:*	HYPER	236+KK	none	mid,gauge:3,non_attack
-JOB	sp_hmetamor:*	HYPER	236+PP	none	skip
 JOB	sp_stampede:*	HYPER	236+PP	auto	close,gauge:3
 CHAR	32	Colossus
 JOB	norm_5lp	NORM	5LP	auto	close
@@ -1885,12 +1877,8 @@ JOB	sp_tornado:LP	SPEC	623+LP	auto	close
 JOB	sp_tornado:HP	SPEC	623+HP	auto	close
 JOB	sp_berserker:LP	SPEC	236+LP	auto	close
 JOB	sp_berserker:HP	SPEC	236+HP	auto	close
-JOB	sp_slash:LP	SPEC	214+LP	auto	close
-JOB	sp_slash:HP	SPEC	214+HP	auto	close
 JOB	sp_weapon_x:*	HYPER	623+PP	auto	close,gauge:3
 JOB	sp_berserker_x:*	HYPER	236+PP	auto	close,gauge:3
-JOB	sp_fatal:*	HYPER	623+KK	none	skip
-JOB	sp_charge:*	HYPER	236+KK	none	skip
 CHAR	3a	Servbot
 JOB	norm_5lp	NORM	5LP	auto	close
 JOB	norm_5mp	NORM	5MP	auto	close

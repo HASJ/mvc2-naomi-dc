@@ -1,6 +1,6 @@
 MVC2ML 1
 CHAR	14	SonSon	full
-ASSIST	alpha	Peach (L)	Heal	En'Ou	Pos:+112,Dmg:3,Mid
+ASSIST	alpha	Peach (L)	Heal	En'Ou	Pos:+112,Dmg:3,Mid,Projectile
 ASSIST	beta	Shienbu (H)	Projectile	En'Ou	Pos:+80,Dmg:4,Mid,Projectile
 ASSIST	gamma	Seiten Rengeki (H)	Anti-air	Tenchi Tsuukan	Pos:-48,Dmg:14,Mid,Launch
 TRAIT	En'Ou (214+PP) grows SonSon into a giant monkey for 240 frames; the stick and buttons move it, and its attacks have heavy armor.

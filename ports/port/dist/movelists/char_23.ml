@@ -43,5 +43,4 @@ MOVE	HYPER	Shinkuu Gadouken	236+PP	26	1	55	Launch	+2	M	Projectile
 MOVE	HYPER	Kouryuu Rekka	236+KK	6	45(32)	46	KD	-50	M	Invuln:1-6F
 MOVE	HYPER	Hisshou Buraiken	214+KK	19	98(66)	50	KD	-54	M	
 MOVE	HYPER	Chouhatsu Densetsu	236236+Start	-	-	376	-	-	M	
-MOVE	HYPER	Hisshou Buraiken in the air	air 214+KK	10	18(12)	2	-	-	C	Overhead
 MOVE	HYPER	Otoko Michi	HP, LK, 4, LP, LP	-	-	296	-	-	M	Hard KD

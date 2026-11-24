@@ -54,7 +54,7 @@ Hypers
   Move                 | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+------------+----+-----+-----+--------+-----+-----+-----------
   Plasma Storm         | 236+PP     | 22 | 1   | 120 | Launch | -16 | [M] | Projectile
-  Hyper Sentinel Force | 236+KK     | 10 | 1   | 78  | KD     | +5  | [M] | Soft KD
+  Hyper Sentinel Force | 236+KK     | 10 | 1   | 78  | KD     | +5  | [M] | Projectile
   Hard Drive           | air 236+PP | 9  | 32  | 13  | KD     | +9  | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

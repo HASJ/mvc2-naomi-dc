@@ -12,10 +12,10 @@ Unique traits
 Assists
 -------
   Slot  | Assist           | Type    | THC Hyper           | Details
-  ------+------------------+---------+---------------------+-----------------------------
+  ------+------------------+---------+---------------------+---------------------------------
   Alpha | Cobra Blow (H)   | Ground  | Pharaoh Cobra Throw | Pos:+80, Dmg:18, Mid, Launch
   Beta  | Mummy Drop (H)   | Throw   | Pharaoh Illusion    | Pos:+48
-  Gamma | Coffin Dance (H) | Variety | Coffin Fall         | Pos:-64, Dmg:20, Mid
+  Gamma | Coffin Dance (H) | Variety | Coffin Fall         | Pos:-64, Dmg:20, Mid, Projectile
 
 Normals
 -------
@@ -56,10 +56,10 @@ Specials
 --------
   Move                       | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------------+------------+----+-----+-----+--------+-----+-----+-----------
-  Coffin Dance (L)           | 22+any     | -  | -   | 71  | -      | -   | [M] |
-  Coffin Dance (H)           | 22+any     | -  | -   | 71  | -      | -   | [M] |
-  Royal Judgement (air) (LK) | air 236+LK | -  | -   | 59  | -      | -   | [M] |
-  Royal Judgement (air) (HK) | air 236+HK | -  | -   | 91  | -      | -   | [M] |
+  Coffin Dance (L)           | 22+any     | -  | -   | 71  | -      | -   | [M] | Projectile
+  Coffin Dance (H)           | 22+any     | -  | -   | 71  | -      | -   | [M] | Projectile
+  Royal Judgement (air) (LK) | air 236+LK | -  | -   | 59  | -      | -   | [M] | Projectile
+  Royal Judgement (air) (HK) | air 236+HK | -  | -   | 91  | -      | -   | [M] | Projectile
   Cobra Blow (LP)            | 4,6+LP     | 16 | 11  | 14  | Launch | -7  | [M] |
   Cobra Blow (HP)            | 4,6+HP     | 22 | 14  | 27  | Launch | -23 | [M] |
   Mummy Drop (LP)            | 236+LP     | -  | -   | 56  | -      | -   | [M] |
@@ -69,7 +69,7 @@ Hypers
 ------
   Move                | Input             | St | Act    | Rec | Hit    | Blk | Src | Properties
   --------------------+-------------------+----+--------+-----+--------+-----+-----+-----------
-  Pharaoh Magic       | HK, LP, 2, LK, HP | -  | -      | 350 | -      | -   | [M] |
+  Pharaoh Magic       | HK, LP, 2, LK, HP | -  | -      | 350 | -      | -   | [M] | Projectile
   Pharaoh Cobra Throw | 4,6+PP            | -  | -      | 224 | -      | -   | [M] | Projectile
   Pharaoh Illusion    | LP, LP, 6, LK, HP | 5  | 34(12) | 235 | Launch | -   | [M] |
   Coffin Fall         | 22+PP             | -  | -      | 332 | -      | -   | [M] |

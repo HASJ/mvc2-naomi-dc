@@ -31,5 +31,5 @@ MOVE	SPEC	Rocket Punch (HP)	236+HP	16	1	32	-	-	M
 MOVE	SPEC	Sentinel Force	236+K	10	1	70	+26	+19	M	Projectile
 MOVE	SPEC	Flight	214+KK	-	-	16	-	-	M	
 MOVE	HYPER	Plasma Storm	236+PP	22	1	120	Launch	-16	M	Projectile
-MOVE	HYPER	Hyper Sentinel Force	236+KK	10	1	78	KD	+5	M	Soft KD
+MOVE	HYPER	Hyper Sentinel Force	236+KK	10	1	78	KD	+5	M	Projectile
 MOVE	HYPER	Hard Drive	air 236+PP	9	32	13	KD	+9	M	

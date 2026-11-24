@@ -2,7 +2,7 @@ MVC2ML 1
 CHAR	04	Anakaris	full
 ASSIST	alpha	Cobra Blow (H)	Ground	Pharaoh Cobra Throw	Pos:+80,Dmg:18,Mid,Launch
 ASSIST	beta	Mummy Drop (H)	Throw	Pharaoh Illusion	Pos:+48
-ASSIST	gamma	Coffin Dance (H)	Variety	Coffin Fall	Pos:-64,Dmg:20,Mid
+ASSIST	gamma	Coffin Dance (H)	Variety	Coffin Fall	Pos:-64,Dmg:20,Mid,Projectile
 TRAIT	Coffin Dance (22+any button) drops a coffin in front of him, in the air as well as on the ground; the button sets how far.
 TRAIT	Mummy Drop (236+P) sends a mummy that grabs a standing opponent; a crouching opponent is not caught, and the heavy punch sends it further.
 TRAIT	Royal Judgement (air 236+K) is an air-only special that fires Royal Judgement shots.
@@ -33,15 +33,15 @@ MOVE	CMD	Jump Down Kick	j.2LK	9	-	-	-2	-7	M	Overhead
 MOVE	CMD	Jump Down Kick	j.2HK	9	-	-	-2	-7	M	Overhead
 MOVE	CMD	Jump Forward Kick	j.6LK	13	12	-	+2	-3	M	Overhead,AirFin
 MOVE	CMD	Jump Forward Kick	j.6HK	13	12	-	+2	-3	M	Overhead,AirFin
-MOVE	SPEC	Coffin Dance (L)	22+any	-	-	71	-	-	M	
-MOVE	SPEC	Coffin Dance (H)	22+any	-	-	71	-	-	M	
-MOVE	SPEC	Royal Judgement (air) (LK)	air 236+LK	-	-	59	-	-	M	
-MOVE	SPEC	Royal Judgement (air) (HK)	air 236+HK	-	-	91	-	-	M	
+MOVE	SPEC	Coffin Dance (L)	22+any	-	-	71	-	-	M	Projectile
+MOVE	SPEC	Coffin Dance (H)	22+any	-	-	71	-	-	M	Projectile
+MOVE	SPEC	Royal Judgement (air) (LK)	air 236+LK	-	-	59	-	-	M	Projectile
+MOVE	SPEC	Royal Judgement (air) (HK)	air 236+HK	-	-	91	-	-	M	Projectile
 MOVE	SPEC	Cobra Blow (LP)	4,6+LP	16	11	14	Launch	-7	M	
 MOVE	SPEC	Cobra Blow (HP)	4,6+HP	22	14	27	Launch	-23	M	
 MOVE	SPEC	Mummy Drop (LP)	236+LP	-	-	56	-	-	M	
 MOVE	SPEC	Mummy Drop (HP)	236+HP	-	-	56	-	-	M	
-MOVE	HYPER	Pharaoh Magic	HK, LP, 2, LK, HP	-	-	350	-	-	M	
+MOVE	HYPER	Pharaoh Magic	HK, LP, 2, LK, HP	-	-	350	-	-	M	Projectile
 MOVE	HYPER	Pharaoh Cobra Throw	4,6+PP	-	-	224	-	-	M	Projectile
 MOVE	HYPER	Pharaoh Illusion	LP, LP, 6, LK, HP	5	34(12)	235	Launch	-	M	
 MOVE	HYPER	Coffin Fall	22+PP	-	-	332	-	-	M	

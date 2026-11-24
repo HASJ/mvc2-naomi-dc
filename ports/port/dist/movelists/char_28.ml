@@ -32,7 +32,7 @@ MOVE	SPEC	Kinetic Card (HP)	236+HP	31	1	26	KD	-6	M	AirFin,Projectile
 MOVE	SPEC	Trick Card (LP)	214+LP	29	1	29	KD	-11	M	AirFin,Projectile,Calc:Blk
 MOVE	SPEC	Trick Card (HP)	214+HP	37	1	31	KD	-13	M	AirFin,Projectile,Calc:Blk
 MOVE	SPEC	Cajun Slash (LP)	623+LP	8	2	32	KD	-14	M	
-MOVE	SPEC	Cajun Slash (HP)	623+HP	20	34(14)	32	KD	+1	M	Calc:Rec
+MOVE	SPEC	Cajun Slash (HP)	623+HP	20	34(14)	6	KD	+1	M	Calc:Rec
 MOVE	SPEC	Cajun Strike	[2]8+K	40	5	-	KD	-	M	Calc:Hit
 MOVE	SPEC	Cajun Escape	[2]8+P	38	6	46	KD	+3	M	Calc:Hit/Blk
 MOVE	HYPER	Royal Flush	236+PP	5	1	164	KD	-50	M	Projectile

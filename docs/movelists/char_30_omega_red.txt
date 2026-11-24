@@ -13,7 +13,7 @@ Assists
 -------
   Slot  | Assist             | Type     | THC Hyper       | Details
   ------+--------------------+----------+-----------------+------------------------------------------
-  Alpha | Carbonadium Coil   | Throw    | Omega Destroyer | Pos:+384, Dmg:4, Mid
+  Alpha | Carbonadium Coil   | Throw    | Omega Destroyer | Pos:+384, Dmg:4, Mid, Projectile
   Beta  | Omega Strike (H)   | Anti-air | Omega Destroyer | Pos:-48, Dmg:16, Mid, Launch, Invuln:1-4F
   Gamma | Burrowing Coil (L) | Ground   | Omega Destroyer | Pos:-16, Dmg:6, Mid, Projectile
 
@@ -43,11 +43,11 @@ Normals
 Specials
 --------
   Move                          | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
-  ------------------------------+------------+----+-----+-----+--------+-----+-----+------------
-  Carbonadium Coil (LP)         | 236+LP     | 23 | 4   | 71  | Launch | -10 | [M] | Throw
-  Carbonadium Coil (HP)         | 236+HP     | 23 | 4   | 72  | -      | -   | [M] | Throw
-  Kuuchuu Carbonadium Coil (LK) | air 236+LK | 16 | 4   | 55  | Launch | -10 | [M] |
-  Kuuchuu Carbonadium Coil (HK) | air 236+HK | 16 | 4   | 56  | -12    | +4  | [M] |
+  ------------------------------+------------+----+-----+-----+--------+-----+-----+-----------------
+  Carbonadium Coil (LP)         | 236+LP     | 23 | 4   | 71  | Launch | -10 | [M] | Projectile,Throw
+  Carbonadium Coil (HP)         | 236+HP     | 23 | 4   | 72  | -      | -   | [M] | Projectile,Throw
+  Kuuchuu Carbonadium Coil (LK) | air 236+LK | 16 | 4   | 55  | Launch | -10 | [M] | Projectile
+  Kuuchuu Carbonadium Coil (HK) | air 236+HK | 16 | 4   | 56  | -12    | +4  | [M] | Projectile
   Omega Strike (LK)             | 236+LK     | 14 | 40  | -   | Launch | -10 | [M] | Invuln:1-4F
   Omega Strike (HK)             | 236+HK     | 14 | 40  | -   | Launch | -   | [C] | Invuln:1-4F
 

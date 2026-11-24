@@ -35,7 +35,6 @@ MOVE	SPEC	Psy-Blast (HP)	236+HP	8	-	34	-16	-17	C	Projectile
 MOVE	SPEC	Psy-Blade	236+K	4	14	21	KD	-14	M	Invuln:1-3F
 MOVE	SPEC	Ninjutsu (L)	63214+any	-	-	84	-	-	M	Invuln:10-37F
 MOVE	SPEC	Ninjutsu (H)	63214+any	-	-	84	-	-	M	Invuln:10-37F
-MOVE	SPEC	Taunt	22+K	4	2	10	+0	-1	M	
 MOVE	SPEC	Leaping Slash (hidden)	LP, 4, HK	4	22(15)	46	KD	-44	M	
 MOVE	HYPER	Kocho-Gakure	214+KK	20	1	135	KD	-18	M	Soft KD,Invuln:1-6F
 MOVE	HYPER	Psy-Thrust	236+PP	25	45	50	KD	-44	M	Projectile,Calc:Rec

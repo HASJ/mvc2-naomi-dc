@@ -60,9 +60,9 @@ Specials
 Hypers
 ------
   Move          | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
-  --------------+----------+----+--------+-----+--------+-----+-----+-----------
+  --------------+----------+----+--------+-----+--------+-----+-----+--------------------
   Photon Array  | 63214+PP | 28 | 89(81) | 21  | KD     | -38 | [M] |
-  Electric Cage | 236+PP   | 25 | -      | -   | Launch | -32 | [M] |
+  Electric Cage | 236+PP   | 25 | -      | 61  | Launch | -32 | [M] | Projectile,Calc:Rec
   Sphere Flame  | 236+KK   | 15 | 3      | 70  | Launch | -51 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

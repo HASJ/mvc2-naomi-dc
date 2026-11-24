@@ -9,6 +9,21 @@
   "source": "src/s_pl00.c:1666-1667,1680-1688,1698-1700,1717-1724",
   "kind": "residual"
  },
+ "01:sp_vodka:*": {
+  "cause": "The breath is spawned on cg_type and vodka_wait holds the fighter until the breath sets lw->breath_end; the model ends the fighter with its animation (entry 4.3c, the effect run).",
+  "source": "src/s_pl01.c:3851-3870",
+  "kind": "residual"
+ },
+ "03:sp_silhouette:*": {
+  "cause": "The shots leave on cg_prm, which the spawn search does not read (finding R3, Cause F), and silhouette_keep holds the fighter until lw->shot_cnt is 0 (entry 4.3c).",
+  "source": "src/s_pl03.c:2139-2156",
+  "kind": "residual"
+ },
+ "05:sp_formation_c:*": {
+  "cause": "The bird counts timer0 (32 with LK, 64 with HK) and then sets the bomb, whose first frame has the attack box on the next tick. The timing uses the bird's own animation and does not follow its code timer, so the computed startup is the bird's 17 against the measured 50 (LK). The HK version would start at 82 and is not a row of its own while the timing cannot tell the two apart.",
+  "source": "src/shl05_03.c:49,113,141,268; src/s_pl05.c:3262-3287",
+  "kind": "residual"
+ },
  "05:sp_legion:*": {
   "cause": "The owner is not frozen by the shot's hit stop (no HIT_OWNER), now applied to the first hit. The hyper makes more hits (eight works per loop), and the measured block belongs to a hit 82 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
   "source": "src/shl05_02.c:36-45,113,209; src/pl_dmg.c:183-185",
@@ -44,9 +59,39 @@
   "source": "src/s_pl0c.c:1499-1520",
   "kind": "residual"
  },
+ "0e:sp_rush:LK": {
+  "cause": "The effect pls0e_01 counts timer0 = 8 before it spawns the hit shl0e_00, and rush_wait holds the fighter until lw->rush_st is -1; neither is modelled (entry 4.3c).",
+  "source": "src/s_pl0e.c:1050-1068; src/pls0e_01.c:74,105-113",
+  "kind": "residual"
+ },
  "0f:sp_array:*": {
   "cause": "The run gives the beam its numbers (rec 21 equals m, st and act within one tick); the block advantage is the advantage half, which reads the model's one hit tick while the harness reports the block advantage of the whole beam pass.",
   "source": "src/s_pl0f.c:1588-1670",
+  "kind": "residual"
+ },
+ "0f:sp_cage:*": {
+  "cause": "The flash comes on the first cg_type (cage_start) and the cage on the next one (cage_move); the spawn hint takes the first, and cage_move holds the fighter until lw->cage_end_flag (entries 4.3a and 4.3c).",
+  "source": "src/s_pl0f.c:1820-1858",
+  "kind": "residual"
+ },
+ "11:sp_cerberus:*": {
+  "cause": "cerberus_shot holds the fighter while the shot keeps lw->cerberus_shot_flag set; the model ends the fighter with its animation (entry 4.3c).",
+  "source": "src/s_pl11.c:1183-1212",
+  "kind": "residual"
+ },
+ "11:sp_crow:*": {
+  "cause": "As Cerberus Escape: the shot type 1 keeps the fighter in its wait routine (entry 4.3c).",
+  "source": "src/s_pl11.c:1305",
+  "kind": "residual"
+ },
+ "11:sp_grenade:HP": {
+  "cause": "grenade_wait holds the fighter until the grenade sets lw->grenade_end_flag (entry 4.3c).",
+  "source": "src/s_pl11.c:1766,1782-1789",
+  "kind": "residual"
+ },
+ "11:sp_grenade:LP": {
+  "cause": "grenade_wait holds the fighter until the grenade sets lw->grenade_end_flag (entry 4.3c).",
+  "source": "src/s_pl11.c:1766,1782-1789",
   "kind": "residual"
  },
  "11:sp_hstars:*": {
@@ -145,18 +190,8 @@
   "kind": "residual"
  },
  "21:sp_break:*": {
-  "cause": "The shot's box shows one tick before the hit check sees it (lag 1, hit stop 0), now applied to the first hit. The shot re-arms its hit. With the measured recovery the block is 46 ticks and the hit 38 ticks after the measured hit tick; the two disagree, and the cause is not known. The effect run (entry 4.3c) gives the shot's last hit tick.",
+  "cause": "The shot's box shows one tick before the hit check sees it (lag 1, hit stop 0), now applied to the first hit. The shot re-arms its hit. With the measured recovery the block is 46 ticks and the hit 38 ticks after the measured hit tick; the two disagree, and the cause is not known. The effect run (entry 4.3c) gives the shot's last hit tick. The shot's states after entry 4.5b put the block one more tick away.",
   "source": "src/shl21_00.c:89,105,129,260,263",
-  "kind": "residual"
- },
- "22:sp_jhadou:HP": {
-  "cause": "The same as the LP row with hit row 80: the shot's attacking animation is not among the row's states. Closes with entry 4.5b.",
-  "source": "src/s_pl22.c:1857-1872",
-  "kind": "residual"
- },
- "22:sp_jhadou:LP": {
-  "cause": "The row takes the air Hadouken's own hit row from the routine's table (78, where it had 68 by an overwrite), and that row has no property, so the computed hit column is empty where it said Launch (the Dark Sakura LP row the same). The shot's attacking animation is not among the row's states, which is the startup and recovery gap and the missing advantage. Closes with entry 4.5b.",
-  "source": "src/s_pl22.c:1857-1872",
   "kind": "residual"
  },
  "22:sp_shouou@dark:LP": {
@@ -209,14 +244,49 @@
   "source": "src/shl2e_05.c:310; src/s_pl2e.c:1580-1581,1603-1609",
   "kind": "residual"
  },
+ "2e:sp_proton:*": {
+  "cause": "proton_move waits for lw->ready_flag from the shot and proton_shot then counts timer0 = 120; the model ends the fighter with its animations (entry 4.3c).",
+  "source": "src/s_pl2e.c:1930-1963",
+  "kind": "residual"
+ },
  "30:norm_2hp": {
   "cause": "The harness starts P1 72 dots from P2 at the wall. Each hit pushes P1 back (back_step_2): the fourth re-armed hit (tick 44, box 67) starts at 228 dots on hit and 264 on block, against a reach of 218 and 223, and misses. The measured advantage is the third hit's (+4/-3), 12 frames before the last hit the routine re-arms.",
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl30.c:607-618",
   "kind": "situational"
  },
+ "30:sp_coil:HP": {
+  "cause": "As 30:sp_coil:LP.",
+  "source": "src/s_pl30.c:1190,1199,1219-1226; src/pls30_00.c",
+  "kind": "residual"
+ },
+ "30:sp_coil:LP": {
+  "cause": "The row has no fighter state: coil_init plays coil_no_tbl[atck_level], a file-level table the catalog does not read, and the drain effect pls30_00 that the coil spawns sets no atck_flag, so the model's startup is that effect's first box.",
+  "source": "src/s_pl30.c:1190,1199,1219-1226; src/pls30_00.c",
+  "kind": "residual"
+ },
+ "30:sp_jcoil:HK": {
+  "cause": "As 30:sp_coil:LP, for the air coil.",
+  "source": "src/s_pl30.c:1431; src/pls30_00.c",
+  "kind": "residual"
+ },
+ "30:sp_jcoil:LK": {
+  "cause": "As 30:sp_coil:LP, for the air coil.",
+  "source": "src/s_pl30.c:1431; src/pls30_00.c",
+  "kind": "residual"
+ },
  "31:sp_stampede:*": {
   "cause": "The fighter has no active row: the startup is the first tick the shots have a box (spawn at counted tick 24, eff_start 1), and the measured 39 is the first hit that connects. The totals agree (165). Closes with the effect run (4.3c).",
   "source": "src/s_pl31.c:2302,2308 (six shots at :2302)",
+  "kind": "residual"
+ },
+ "31:sp_sword:*": {
+  "cause": "The swords' shot plays 23:1 and then 23:3 from a direction frame (pl_char_set2 with frame ew->dir / 2). The catalog gives no state for an animation that starts mid-way, and the chain's timing is not read, so startup and recovery follow the fighter (6 and 39 against 21 and 24).",
+  "source": "src/shl31_00.c:162-165; src/pl_char.c:141-160",
+  "kind": "residual"
+ },
+ "33:sp_proton:*": {
+  "cause": "As War Machine's Proton Cannon: the fighter waits for the shot's ready flag and a 120-tick timer (entry 4.3c).",
+  "source": "src/s_pl33.c:1775,1800",
   "kind": "residual"
  },
  "33:sp_repulsor:LP": {
@@ -232,6 +302,11 @@
  "33:sp_unibeam:LP": {
   "cause": "The routine run gives the hold of `cg_type` ticks before the second animation, and the recovery agrees (41). The advantage is computed on the timing from before the run, with the beam's hit stop not freezing Iron Man (the beam's work carries no HIT_OWNER). It is 8 above the measured one, for a reason not known.",
   "source": "src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185",
+  "kind": "residual"
+ },
+ "34:sp_hforce:*": {
+  "cause": "The shots leave from hforce_fire on a code timer after hforce_wait's animation ends, three of them 30 ticks apart; the spawn hint finds no flag (entries 4.3a and 4.3c).",
+  "source": "src/s_pl34.c:1546-1584",
   "kind": "residual"
  },
  "36:sp_soul:*": {

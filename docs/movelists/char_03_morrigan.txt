@@ -65,7 +65,7 @@ Hypers
   ------------------+--------+----+-----+-----+-----+-----+-----+-----------
   Darkness Illusion | 236+KK | 30 | 8   | -   | KD  | -39 | [M] | Calc:Act
   Finishing Shower  | 236+PP | 33 | 1   | 128 | KD  | -40 | [M] | Projectile
-  Silhouette Blade  | 623+PP | 19 | 1   | 74  | KD  | -39 | [M] | Soft KD
+  Silhouette Blade  | 623+PP | 19 | 1   | 74  | KD  | -39 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

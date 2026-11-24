@@ -55,7 +55,6 @@ Specials
   Cytorrak Power-up          | 623+PP   | -  | -   | 50  | -   | -   | [M] |
   Juggernaut Punch (LP)      | 41236+LP | 14 | 12  | 40  | KD  | -26 | [M] |
   Juggernaut Punch (HP)      | 41236+HP | 23 | 9   | 62  | KD  | -48 | [M] |
-  Unused 214+KK (no effect)  | 214+KK   | -  | -   | -   | -   | -   | [-] |
   Juggernaut Body Press (LK) | 41236+LK | 11 | 24  | 46  | KD  | -18 | [M] | Overhead
   Juggernaut Body Press (HK) | 41236+HK | 15 | 31  | 40  | KD  | -25 | [M] | Overhead
 

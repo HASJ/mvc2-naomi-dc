@@ -37,7 +37,7 @@ MOVE	SPEC	Vector Drain	63214+P	-	-	32	-	-	M	Throw
 MOVE	SPEC	Shell Kick (air)	air 214+K	13	-	-	+21	+14	M	Overhead
 MOVE	HYPER	Darkness Illusion	236+KK	30	8	-	KD	-39	M	Calc:Act
 MOVE	HYPER	Finishing Shower	236+PP	33	1	128	KD	-40	M	Projectile
-MOVE	HYPER	Silhouette Blade	623+PP	19	1	74	KD	-39	M	Soft KD
+MOVE	HYPER	Silhouette Blade	623+PP	19	1	74	KD	-39	M	Projectile
 NOTE	Darkness Illusion: recovery continues in a later state, so it is not listed
 NOTE	Shell Kick (air): recovery continues in a later state, so it is not listed
 NOTE	Shell Kick (air): stays active until it lands, so the active frames are not listed

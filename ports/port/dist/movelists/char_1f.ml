@@ -29,10 +29,9 @@ MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
 MOVE	CMD	Forward or back HP	4/6+HP	13	4	19	-4	-9	M	Calc:Hit/Blk
 MOVE	CMD	Forward HK	6+HK	8	6	18	+1	-6	M	
 MOVE	CMD	Crouch Back HK	1+HK	14	1	35	Launch	-10	M	
-MOVE	SPEC	63214+P (no effect)	63214+P	18	8	39	Launch	-29	M	
 MOVE	SPEC	Shyness & Strike	214+P	18	8	39	Launch	-29	M	
-MOVE	SPEC	Cheer & Fire (LP)	623+LP	10	1	49	Launch	-44	M	Projectile,Calc:Blk
-MOVE	SPEC	Cheer & Fire (HP)	623+HP	12	1	61	Launch	-63	M	Projectile,Calc:Blk
+MOVE	SPEC	Cheer & Fire (LP)	623+LP	10	1	49	Launch	-9	M	Projectile,Calc:Blk
+MOVE	SPEC	Cheer & Fire (HP)	623+HP	12	1	61	Launch	-18	M	Projectile,Calc:Blk
 MOVE	SPEC	Smile & Missile (LP)	[4]6+LP	10	1	27	-3	-4	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Smile & Missile (HP)	[4]6+HP	10	1	27	KD	+21	M	Projectile
 MOVE	SPEC	Smile & Missile (LK)	[4]6+LK	10	1	27	-3	-4	M	Projectile,Calc:Hit/Blk

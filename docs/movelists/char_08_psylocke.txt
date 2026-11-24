@@ -58,7 +58,6 @@ Specials
   Psy-Blade              | 236+K     | 4  | 14     | 21  | KD  | -14 | [M] | Invuln:1-3F
   Ninjutsu (L)           | 63214+any | -  | -      | 84  | -   | -   | [M] | Invuln:10-37F
   Ninjutsu (H)           | 63214+any | -  | -      | 84  | -   | -   | [M] | Invuln:10-37F
-  Taunt                  | 22+K      | 4  | 2      | 10  | +0  | -1  | [M] |
   Leaping Slash (hidden) | LP, 4, HK | 4  | 22(15) | 46  | KD  | -44 | [M] |
 
 Hypers

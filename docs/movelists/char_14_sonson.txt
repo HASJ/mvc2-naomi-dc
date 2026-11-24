@@ -12,8 +12,8 @@ Unique traits
 Assists
 -------
   Slot  | Assist             | Type       | THC Hyper      | Details
-  ------+--------------------+------------+----------------+--------------------------------
-  Alpha | Peach (L)          | Heal       | En'Ou          | Pos:+112, Dmg:3, Mid
+  ------+--------------------+------------+----------------+---------------------------------
+  Alpha | Peach (L)          | Heal       | En'Ou          | Pos:+112, Dmg:3, Mid, Projectile
   Beta  | Shienbu (H)        | Projectile | En'Ou          | Pos:+80, Dmg:4, Mid, Projectile
   Gamma | Seiten Rengeki (H) | Anti-air   | Tenchi Tsuukan | Pos:-48, Dmg:14, Mid, Launch
 

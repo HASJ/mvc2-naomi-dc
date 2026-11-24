@@ -56,7 +56,7 @@ MOVE	SPEC	Excalibur (HP)	air 236+HP	17	24	49	Launch	-19	M
 MOVE	SPEC	Excalibur (LK)	air 236+LK	17	9	20	Launch	-16	M	
 MOVE	SPEC	Excalibur (HK)	air 236+HK	17	24	38	Launch	-20	M	
 MOVE	SPEC	Vajra	214+K	48	17	20	KD	-	M	Invuln:12-29F,Calc:Hit
-MOVE	SPEC	Formation C	[4]6+K	50	1	38	Launch	-54	M	Projectile,Calc:Hit/Blk
+MOVE	SPEC	Formation C	[4]6+K	50	1	38	Launch	-44	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Formation B (Send Panther) (LP)	[4]6+LP	-	-	36	-	-	M	Projectile
 MOVE	SPEC	Formation B (Send Panther) (HP)	[4]6+HP	-	-	36	-	-	M	Projectile
 MOVE	HYPER	Ouroboros	236+PP	29	1	23	-10	-4	M	Projectile,Dur:240F,Calc:Hit/Blk

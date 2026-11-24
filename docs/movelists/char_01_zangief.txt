@@ -71,7 +71,7 @@ Specials
   Mecha Quick Double Lariat   | KK       | 5  | 18(15) | 15  | Launch | -3  | [M] | Air Finisher,Invuln:1-3F,Calc:Blk
   Mecha Flying Powerbomb (LK) | 41236+LK | -  | -      | -   | -      | -   | [-] | Soft KD
   Mecha Flying Powerbomb (HK) | 41236+HK | -  | -      | -   | -      | -   | [-] | Soft KD
-  Vodka Fire (Mecha Zangief)  | 236+P    | 26 | 1      | 69  | KD     | -   | [M] | Soft KD
+  Vodka Fire (Mecha Zangief)  | 236+P    | 26 | 1      | 69  | KD     | -15 | [M] | Projectile,Calc:Blk
 
 Hypers
 ------

@@ -32,7 +32,6 @@ MOVE	SPEC	Earthquake Punch (HP)	632+HP	18	6	56	-20	-37	M
 MOVE	SPEC	Cytorrak Power-up	623+PP	-	-	50	-	-	M	
 MOVE	SPEC	Juggernaut Punch (LP)	41236+LP	14	12	40	KD	-26	M	
 MOVE	SPEC	Juggernaut Punch (HP)	41236+HP	23	9	62	KD	-48	M	
-MOVE	SPEC	Unused 214+KK (no effect)	214+KK	-	-	-	-	-	-	
 MOVE	SPEC	Juggernaut Body Press (LK)	41236+LK	11	24	46	KD	-18	M	Overhead
 MOVE	SPEC	Juggernaut Body Press (HK)	41236+HK	15	31	40	KD	-25	M	Overhead
 MOVE	HYPER	Juggernaut Headcrush	236+PP	6	39	44	KD	-46	M	
