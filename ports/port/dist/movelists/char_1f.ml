@@ -7,7 +7,6 @@ TRAIT	Cheer & Fire (623+P) also works in the air.
 TRAIT	Smile & Missile and Happy are charge moves: [4]6+P or K on the ground and [2]8+P as the air version.
 TRAIT	Beautiful Memory (41236+KK) is a hyper that grabs the opponent on its first hit.
 TRAIT	Apple for You (63214+KK) is a throwing hyper: a step, the catch, and the throw's own steps.
-TRAIT	63214+P is a command that does nothing of its own: it returns her to standing or jumping.
 MOVE	NORM	Stand LP	5LP	4	4	8	+0	-1	M	
 MOVE	NORM	Stand MP	5MP	10	4	16	-1	-6	M	Calc:Act/Blk
 MOVE	NORM	Stand HP	5HP	10	38(14)	26	-15	-28	M	

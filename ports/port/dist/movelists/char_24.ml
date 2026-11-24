@@ -1,6 +1,6 @@
 MVC2ML 1
 CHAR	24	Cammy	full
-ASSIST	alpha	Cannon Spike (H)	Anti-air	Spin Drive Smasher	Pos:-48,Dmg:20,Mid,Launch
+ASSIST	alpha	Cannon Spike (H)	Anti-air	Spin Drive Smasher	Pos:-48,Dmg:20,Mid,Launch,Invuln:1-21F
 ASSIST	beta	Spiral Arrow (H)	Dash	Spin Drive Smasher	Pos:+384,Dmg:16,Mid,KD
 ASSIST	gamma	Axle Spin Knuckle (H)	Expansion	Killer Bee Assault	Pos:+48,Dmg:8,Mid
 TRAIT	Cannon Revenge (63214+P) is a flashing counter stance that ends in a kick or, at its higher level, in Cannon Spike's rise.
@@ -28,8 +28,8 @@ MOVE	NORM	Jump MK	j.MK	7	6	16	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	6	18	+15	+10	M	Overhead,AirFin
 MOVE	CMD	Back HK	4+HK	10	7	24	-5	-12	M	
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
-MOVE	SPEC	Cannon Spike (LK)	623+LK	5	22	35	Launch	-43	M	
-MOVE	SPEC	Cannon Spike (HK)	623+HK	5	36	49	Launch	-43	M	
+MOVE	SPEC	Cannon Spike (LK)	623+LK	5	22	35	Launch	-43	M	Invuln:1-21F
+MOVE	SPEC	Cannon Spike (HK)	623+HK	5	36	49	Launch	-43	M	Invuln:1-21F
 MOVE	SPEC	Spiral Arrow (LK)	236+LK	13	12	31	KD	-25	M	
 MOVE	SPEC	Spiral Arrow (HK)	236+HK	13	24	-	KD	-36	M	
 MOVE	SPEC	Axle Spin Knuckle (LP)	236+LP	25	19	12	Launch	+0	M	

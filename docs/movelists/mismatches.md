@@ -1460,8 +1460,8 @@ Input `236+LP`, status OK.
 | st | 8 | 8 |  |
 | act | - | 1 |  |
 | rec | 34 | 34 |  |
-| hit | -16 | +26 | +42 |
-| blk | -17 | +25 | +42 |
+| hit | -6 | +26 | +32 |
+| blk | -7 | +25 | +32 |
 
 Harness note: st_from_hit
 - code timer: `shl08_00_init:60 timer0 {'LP': 0, 'HP': 0}`
@@ -1475,8 +1475,8 @@ Input `236+HP`, status OK.
 | st | 8 | 8 |  |
 | act | - | 1 |  |
 | rec | 34 | 34 |  |
-| hit | -16 | +26 | +42 |
-| blk | -17 | +24 | +41 |
+| hit | -6 | +26 | +32 |
+| blk | -7 | +24 | +31 |
 
 Harness note: st_from_hit
 - code timer: `shl08_00_init:60 timer0 {'LP': 0, 'HP': 0}`
@@ -5783,7 +5783,7 @@ Input `623+LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 7 | +2 |
+| st | 11 | 7 | -4 |
 | act | 6 | 34(30) |  |
 | rec | - | 34 |  |
 | hit | - | KD |  |
@@ -5795,7 +5795,7 @@ Input `623+HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 7 | +2 |
+| st | 11 | 7 | -4 |
 | act | 6 | 40(36) |  |
 | rec | - | 34 |  |
 | hit | - | KD |  |
@@ -6669,10 +6669,10 @@ Input `623+LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 5 |  |
-| act | - | 22 |  |
+| st | 5 | 5 |  |
+| act | 17 | 22 | +5 |
 | rec | - | 35 |  |
-| hit | - | Launch |  |
+| hit | Launch | Launch |  |
 | blk | - | -43 |  |
 
 ## Cammy (24): Cannon Spike (HK) `sp_spike:HK`
@@ -6681,10 +6681,10 @@ Input `623+HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | - | 5 |  |
-| act | - | 36 |  |
+| st | 5 | 5 |  |
+| act | 17 | 36 | +19 |
 | rec | - | 49 |  |
-| hit | - | Launch |  |
+| hit | Launch | Launch |  |
 | blk | - | -43 |  |
 
 ## Cammy (24): Spiral Arrow (LK) `sp_arrow:LK`
@@ -10083,9 +10083,9 @@ Input `236+HP`, status OK.
 - code timer: `shl3a_00_init:72 timer1 {'LP': 1, 'HP': 1}`
 - code timer: `fire_init:724 timer0 {'LP': 1, 'HP': 1}`
 
-## Servbot (3a): Engo Kougeki `sp_engo:*`
+## Servbot (3a): Engo Kougeki, punch `sp_engo:*`
 
-Input `214+P/K`, status OK.
+Input `214+P`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
@@ -10096,25 +10096,25 @@ Input `214+P/K`, status OK.
 | blk | +17 | -5 | -22 |
 
 Harness note: st_from_hit
-- code timer: `shl3a_01_mode_set:290 timer0 {'L': 20, 'H': 20}`
-- code timer: `shl3a_01_mode_set:310 timer0 {'L': 600, 'H': 600}`
-- code timer: `shl3a_01_mode_set:311 timer1 {'L': 1, 'H': 1}`
-- code timer: `shl3a_01_mode_set:347 timer0 {'L': 20, 'H': 20}`
-- code timer: `shl3a_01_mode_set:348 timer1 {'L': 3, 'H': 3}`
-- code timer: `shl3a_01_mode_set:368 timer0 {'L': 20, 'H': 20}`
-- code timer: `shl3a_01_mode_set:369 timer1 {'L': 3, 'H': 3}`
-- code timer: `shl3a_01_mode_set:394 timer0 {'L': 20, 'H': 20}`
-- code timer: `shl3a_01_mode_set:499 timer0 {'L': 2, 'H': 2}`
-- code timer: `shl3a_01_mode_set:503 timer0 {'L': 30, 'H': 30}`
-- code timer: `shl3a_01_mode_set:519 timer1 {'L': 16, 'H': 16}`
-- code timer: `shl3a_01_mode_set:542 timer0 {'L': 30, 'H': 30}`
-- code timer: `shl3a_01_mode_set:546 timer0 {'L': 120, 'H': 120}`
-- code timer: `shl3a_01_mode_lunch:608 timer1 {'L': 0, 'H': 0}`
-- code timer: `shl3a_01_mode_lunch:627 timer0 {'L': 2, 'H': 2}`
-- code timer: `shl3a_01_mode_catch_start:848 timer0 {'L': 120, 'H': 120}`
-- code timer: `shl3a_01_mode_catch_start:849 timer1 {'L': 60, 'H': 60}`
-- code timer: `sp_engo:1507 timer0 {'L': 60, 'H': 60}`
-- code timer: `sp_engo:1517 cancel_timer {'L': 16, 'H': 16}`
+- code timer: `shl3a_01_mode_set:290 timer0 {'LP': 20, 'HP': 20}`
+- code timer: `shl3a_01_mode_set:310 timer0 {'LP': 600, 'HP': 600}`
+- code timer: `shl3a_01_mode_set:311 timer1 {'LP': 1, 'HP': 1}`
+- code timer: `shl3a_01_mode_set:347 timer0 {'LP': 20, 'HP': 20}`
+- code timer: `shl3a_01_mode_set:348 timer1 {'LP': 3, 'HP': 3}`
+- code timer: `shl3a_01_mode_set:368 timer0 {'LP': 20, 'HP': 20}`
+- code timer: `shl3a_01_mode_set:369 timer1 {'LP': 3, 'HP': 3}`
+- code timer: `shl3a_01_mode_set:394 timer0 {'LP': 20, 'HP': 20}`
+- code timer: `shl3a_01_mode_set:499 timer0 {'LP': 2, 'HP': 2}`
+- code timer: `shl3a_01_mode_set:503 timer0 {'LP': 30, 'HP': 30}`
+- code timer: `shl3a_01_mode_set:519 timer1 {'LP': 16, 'HP': 16}`
+- code timer: `shl3a_01_mode_set:542 timer0 {'LP': 30, 'HP': 30}`
+- code timer: `shl3a_01_mode_set:546 timer0 {'LP': 120, 'HP': 120}`
+- code timer: `shl3a_01_mode_lunch:608 timer1 {'LP': 0, 'HP': 0}`
+- code timer: `shl3a_01_mode_lunch:627 timer0 {'LP': 2, 'HP': 2}`
+- code timer: `shl3a_01_mode_catch_start:848 timer0 {'LP': 120, 'HP': 120}`
+- code timer: `shl3a_01_mode_catch_start:849 timer1 {'LP': 60, 'HP': 60}`
+- code timer: `sp_engo:1507 timer0 {'LP': 60, 'HP': 60}`
+- code timer: `sp_engo:1517 cancel_timer {'LP': 16, 'HP': 16}`
 
 ## Servbot (3a): Bull Mover (LK) `sp_bull:LK`
 

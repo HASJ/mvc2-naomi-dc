@@ -35,13 +35,13 @@
   "kind": "residual"
  },
  "08:sp_blast:HP": {
-  "cause": "The measured advantage is read when the shot reaches P2 from the job's close gap, after the shot's flight; the model counts the advantage from the shot's first active frame. The shot's speed comes from its kind, not its strength, so LP and HP measure the same frames.",
-  "source": "src/s_pl08.c:1275,1285,1288; src/shl08_00.c:42-45,81,92,101",
+  "cause": "The shot hits about 32 ticks after it leaves: it starts 80 dots above and 26 behind the fighter and moves 9.06 a tick forward and 3.6 down, and the timing puts its hit on the spawn tick. Hit and block are short by the travel time.",
+  "source": "src/shl08_00.c:42-45,92-101; src/s_pl08.c:1319-1323",
   "kind": "residual"
  },
  "08:sp_blast:LP": {
-  "cause": "The measured advantage is read when the shot reaches P2 from the job's close gap, after the shot's flight; the model counts the advantage from the shot's first active frame. The shot's speed comes from its kind, not its strength, so LP and HP measure the same frames.",
-  "source": "src/s_pl08.c:1275,1285,1288; src/shl08_00.c:42-45,81,92,101",
+  "cause": "The shot hits about 32 ticks after it leaves: it starts 80 dots above and 26 behind the fighter and moves 9.06 a tick forward and 3.6 down, and the timing puts its hit on the spawn tick. Hit and block are short by the travel time.",
+  "source": "src/shl08_00.c:42-45,92-101; src/s_pl08.c:1319-1323",
   "kind": "residual"
  },
  "09:sp_arctic:*": {

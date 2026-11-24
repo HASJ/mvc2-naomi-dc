@@ -12,8 +12,8 @@ Unique traits
 Assists
 -------
   Slot  | Assist                | Type      | THC Hyper          | Details
-  ------+-----------------------+-----------+--------------------+-----------------------------
-  Alpha | Cannon Spike (H)      | Anti-air  | Spin Drive Smasher | Pos:-48, Dmg:20, Mid, Launch
+  ------+-----------------------+-----------+--------------------+-------------------------------------------
+  Alpha | Cannon Spike (H)      | Anti-air  | Spin Drive Smasher | Pos:-48, Dmg:20, Mid, Launch, Invuln:1-21F
   Beta  | Spiral Arrow (H)      | Dash      | Spin Drive Smasher | Pos:+384, Dmg:16, Mid, KD
   Gamma | Axle Spin Knuckle (H) | Expansion | Killer Bee Assault | Pos:+48, Dmg:8, Mid
 
@@ -51,8 +51,8 @@ Specials
 --------
   Move                      | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
   --------------------------+------------+----+-----+-----+--------+-----+-----+----------------------
-  Cannon Spike (LK)         | 623+LK     | 5  | 22  | 35  | Launch | -43 | [M] |
-  Cannon Spike (HK)         | 623+HK     | 5  | 36  | 49  | Launch | -43 | [M] |
+  Cannon Spike (LK)         | 623+LK     | 5  | 22  | 35  | Launch | -43 | [M] | Invuln:1-21F
+  Cannon Spike (HK)         | 623+HK     | 5  | 36  | 49  | Launch | -43 | [M] | Invuln:1-21F
   Spiral Arrow (LK)         | 236+LK     | 13 | 12  | 31  | KD     | -25 | [M] |
   Spiral Arrow (HK)         | 236+HK     | 13 | 24  | -   | KD     | -36 | [M] |
   Axle Spin Knuckle (LP)    | 236+LP     | 25 | 19  | 12  | Launch | +0  | [M] |

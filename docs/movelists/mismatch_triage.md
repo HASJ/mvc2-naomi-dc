@@ -1,6 +1,6 @@
 # Mismatch triage
 
-401 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
+403 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
 
 | Bucket | Rows | Explained | Open |
 |--------|-----:|----------:|-----:|
@@ -13,11 +13,11 @@
 | proj-hyper | 40 | 13 | 27 |
 | proj-special | 40 | 15 | 25 |
 | open-hyper | 23 | 4 | 19 |
-| open-special | 74 | 7 | 67 |
+| open-special | 76 | 7 | 69 |
 | startup | 13 | 1 | 12 |
 | recovery | 59 | 5 | 54 |
 | mixed | 29 | 1 | 28 |
-| total | 401 | 68 | 333 |
+| total | 403 | 68 | 335 |
 
 | Tag | Rows |
 |-----|-----:|
@@ -70,8 +70,8 @@
 | `03:sp_soul:LP` | Morrigan: Soul Fist (LP) | hit +1, blk +1 |  |  |
 | `03:sp_soul:HP` | Morrigan: Soul Fist (HP) | hit +1, blk +1 |  |  |
 | `05:sp_legion:*` | Strider Hiryu: Legion | blk -27 | timers | The owner is not frozen by the shot's hit stop (no HIT_OWNER), now applied to the first hit. The hyper makes more hits (eight works per loop), and the measured block belongs to a hit 82 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl05_02.c:36-45,113,209; src/pl_dmg.c:183-185`) |
-| `08:sp_blast:LP` | Psylocke: Psy-Blast (LP) | hit +42, blk +42 | timers | The measured advantage is read when the shot reaches P2 from the job's close gap, after the shot's flight; the model counts the advantage from the shot's first active frame. The shot's speed comes from its kind, not its strength, so LP and HP measure the same frames. (residual, `src/s_pl08.c:1275,1285,1288; src/shl08_00.c:42-45,81,92,101`) |
-| `08:sp_blast:HP` | Psylocke: Psy-Blast (HP) | hit +42, blk +41 | timers | The measured advantage is read when the shot reaches P2 from the job's close gap, after the shot's flight; the model counts the advantage from the shot's first active frame. The shot's speed comes from its kind, not its strength, so LP and HP measure the same frames. (residual, `src/s_pl08.c:1275,1285,1288; src/shl08_00.c:42-45,81,92,101`) |
+| `08:sp_blast:LP` | Psylocke: Psy-Blast (LP) | hit +32, blk +32 | timers | The shot hits about 32 ticks after it leaves: it starts 80 dots above and 26 behind the fighter and moves 9.06 a tick forward and 3.6 down, and the timing puts its hit on the spawn tick. Hit and block are short by the travel time. (residual, `src/shl08_00.c:42-45,92-101; src/s_pl08.c:1319-1323`) |
+| `08:sp_blast:HP` | Psylocke: Psy-Blast (HP) | hit +32, blk +31 | timers | The shot hits about 32 ticks after it leaves: it starts 80 dots above and 26 behind the fighter and moves 9.06 a tick forward and 3.6 down, and the timing puts its hit on the spawn tick. Hit and block are short by the travel time. (residual, `src/shl08_00.c:42-45,92-101; src/s_pl08.c:1319-1323`) |
 | `0c:sp_webball:LP` | Spider-Man: Web Ball (LP) | hit +12 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the hit column is the hold of the web's catch, which is not modelled (unit R2). (residual, `src/s_pl0c.c:1499-1520`) |
 | `0c:sp_webball:HP` | Spider-Man: Web Ball (HP) | hit +56 | timers | The hit column is the hold of the web's catch, which is not modelled, as in the LP row. (residual, `src/shl0c_00.c:92,191,224`) |
 | `0d:sp_slam:LP` | Hulk: Gamma Slam (LP) | hit +12, blk +12 | timers |  |
@@ -266,7 +266,7 @@
 | `37:sp_dynamite:HP` | Jin: Saotome Dynamite (HP) | rec +9, blk -3 | timers |  |
 | `39:sp_berserker:LP` | Wolverine (Bone): Berserker Barrage (LP) | st +3, rec +3, blk +11 | timers |  |
 | `39:sp_berserker:HP` | Wolverine (Bone): Berserker Barrage (HP) | st +3, rec +6, blk +11 | timers |  |
-| `3a:sp_engo:*` | Servbot: Engo Kougeki | rec +59, blk -22 | timers | The owner is not frozen by the shot's hit stop, now applied. The file makes many works and re-arms hits; the measured block belongs to a hit 37 ticks after the measured hit tick, which one is not known. (residual, `src/shl3a_01.c:39-40,74-75,696,736,1175`) |
+| `3a:sp_engo:*` | Servbot: Engo Kougeki, punch | rec +59, blk -22 | timers | The owner is not frozen by the shot's hit stop, now applied. The file makes many works and re-arms hits; the measured block belongs to a hit 37 ticks after the measured hit tick, which one is not known. (residual, `src/shl3a_01.c:39-40,74-75,696,736,1175`) |
 
 ## open-hyper (23)
 
@@ -296,7 +296,7 @@
 | `34:sp_hdrive:*` | Sentinel: Hard Drive | act +24 | air, timers |  |
 | `37:sp_cyclone:*` | Jin: Saotome Cyclone | st -3, act +15 | timers |  |
 
-## open-special (74)
+## open-special (76)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -340,11 +340,13 @@
 | `1b:sp_hyakuretsu:HK` | Chun-Li: Hyakuretsukyaku (HK) | st -1 | st-1, timers |  |
 | `1e:sp_kuujin:LK` | Akuma: Tenma Kuujinkyaku (LK) | act +5 | air, timers |  |
 | `1e:sp_kuujin:HK` | Akuma: Tenma Kuujinkyaku (HK) | act +8 | air, timers |  |
-| `20:sp_delta:LK` | Felicia: Delta Kick (LK) | st +2 |  |  |
-| `20:sp_delta:HK` | Felicia: Delta Kick (HK) | st +2 |  |  |
+| `20:sp_delta:LK` | Felicia: Delta Kick (LK) | st -4 |  |  |
+| `20:sp_delta:HK` | Felicia: Delta Kick (HK) | st -4 |  |  |
 | `20:sp_rolling:LP` | Felicia: Rolling Buckler (LP) | act +13 | timers | The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 29 ticks. The model counts the box rows of its animation (16) and reads no exit for the move. Closes with entry 4.3b where a speed or a landing ends the move. (residual, `ports/port/training/training_measure.c:1463-1491`) |
 | `22:sp_shouou:LP` | Sakura: Shououken (LP) | act -8 | timers |  |
 | `22:sp_shouou@dark:LP` | Sakura: Dark Shououken (LP) | act +26 | timers | The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 50 ticks. The model counts the box rows of its animation (24) and reads no exit for the move. Closes with entry 4.3b where a speed or a landing ends the move. (residual, `ports/port/training/training_measure.c:1463-1491`) |
+| `24:sp_spike:LK` | Cammy: Cannon Spike (LK) | act +5 |  |  |
+| `24:sp_spike:HK` | Cammy: Cannon Spike (HK) | act +19 |  |  |
 | `24:sp_arrow:LK` | Cammy: Spiral Arrow (LK) | act +4 |  |  |
 | `24:sp_arrow:HK` | Cammy: Spiral Arrow (HK) | act +16 |  |  |
 | `24:sp_hooligan:LK` | Cammy: Hooligan Combination (LK) | st +22, act +3 |  |  |
