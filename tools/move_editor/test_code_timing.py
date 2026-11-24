@@ -951,6 +951,123 @@ class AliasAndCastTests(unittest.TestCase):
         self.assertFalse(_steps("pl_char_move( other ) ;"))
 
 
+class AliasFormsTests(unittest.TestCase):
+    """The fighter handed on under another name or through a cast in the forms the first alias tests did not cover: the
+    answer is None (or right), never a wrong one."""
+
+    def _all_three(self, *lines):
+        """`init_step`, `handover_by_end` and `bumps_on_end` of a routine whose end test is `pl_char_move( .. ) < 0`."""
+        f = _funcs(_fn("a_move", "pl_char_set( pl_w, Char_Special, 5 ) ;", *lines))
+        step = ct.init_step(f, "a_move", (21, 5), consts=SPECIAL21)
+        return (
+            None if step is None else step.steps,
+            ct.handover_by_end(f, "a_move", (21, 6), consts=SPECIAL21),
+            ct.bumps_on_end(f, "a_move"),
+        )
+
+    def test_a_const_alias_is_unknown(self):
+        self.assertIsNone(_steps("const PLAYER_WORK *p = pl_w ;", "pl_char_move( p ) ;"))
+        self.assertIsNone(_steps("const PLAYER_WORK *const p = pl_w ;", "pl_char_move( p ) ;"))
+        self.assertIsNone(_steps("const PLAYER_WORK *p = (PLAYER_WORK *)pl_w ;", "pl_char_move( p ) ;"))
+
+    def test_a_const_declaration_that_is_no_alias_is_still_skipped(self):
+        # a jump table (`static` / `const`) is a declaration, not a call
+        self.assertFalse(_steps("static void ( *const tbl[] )( PLAYER_WORK * ) = { a_init } ;"))
+        self.assertFalse(_steps("const Sint16 n = pl_w->x ;"))
+        self.assertTrue(_steps("const Sint16 n = pl_w->x ;", "pl_char_move( pl_w ) ;"))
+
+    def test_a_parenthesised_cast_is_the_same_fighter(self):
+        self.assertEqual(ct._strip_ptr_cast("((PLAYER_WORK *)pl_w)"), "pl_w")
+        self.assertEqual(ct._strip_ptr_cast("( ( PLAYER_WORK * )pl_w )"), "pl_w")
+        self.assertEqual(ct._strip_ptr_cast("(((PLAYER_WORK *)pl_w))"), "pl_w")
+        self.assertEqual(ct._strip_ptr_cast("(PLAYER_WORK *)pl_w"), "pl_w")
+        self.assertEqual(ct._strip_ptr_cast("(pl_w)"), "pl_w")
+        self.assertEqual(ct._strip_ptr_cast("( (Uint8)x )"), "(Uint8)x")  # an integer cast changes the value
+        self.assertTrue(_steps("pl_char_move( ((PLAYER_WORK *)pl_w) ) ;"))
+        self.assertIsNone(_steps("PLAYER_WORK *p = ((PLAYER_WORK *)pl_w) ;", "pl_char_move( p ) ;"))
+
+    def test_an_alias_made_inside_a_condition_is_unknown(self):
+        self.assertIsNone(_steps("if( (p = pl_w) ) pl_char_move( p ) ;"))
+        self.assertIsNone(_steps("if( ( p = (PLAYER_WORK *)pl_w ) ) pl_char_move( p ) ;"))
+        self.assertIsNone(_steps("while( ( p = pl_w ) )", "\tpl_char_move( p ) ;"))
+        self.assertIsNone(_steps("if( pl_w->x && ( p = pl_w ) ) pl_char_move( p ) ;"))
+
+    def test_a_condition_that_only_compares_is_no_alias(self):
+        self.assertTrue(_steps("pl_w->x = 1 ;", "if( (pl_w->x == 1) ) pl_char_move( pl_w ) ;"))
+        # a copy of a field is not a copy of the fighter
+        self.assertTrue(_steps("if( (n = pl_w->x) == 1 ) pl_char_move( pl_w ) ;", "else pl_char_move( pl_w ) ;"))
+
+    def test_the_end_test_reads_a_cast_fighter(self):
+        _, handover, bumps = self._all_three(
+            "if( pl_char_move( (PLAYER_WORK *)pl_w ) < 0 ){", "\tpl_w->routine_2 ++ ;", "\tpl_char_set( pl_w, Char_Special, 6 ) ;", "}"
+        )
+        self.assertEqual((handover, bumps), ("end", True))
+
+    def test_bumps_on_end_refuses_an_alias(self):
+        for lines in (
+            ("PLAYER_WORK *p = pl_w ;", "if( pl_char_move( p ) < 0 ){", "\tpl_w->routine_2 ++ ;", "}"),
+            ("const PLAYER_WORK *p = pl_w ;", "if( pl_char_move( p ) < 0 ){", "\tpl_w->routine_2 ++ ;", "}"),
+            ("PLAYER_WORK *p ;", "p = (PLAYER_WORK *)pl_w ;", "if( pl_char_move( p ) < 0 ){", "\tpl_w->routine_2 ++ ;", "}"),
+            ("PLAYER_WORK *p ;", "if( (p = pl_w) ) pl_char_move( p ) ;", "pl_w->routine_2 ++ ;"),
+        ):
+            with self.subTest(lines=lines[0]):
+                f = _funcs(_fn("a_move", *lines))
+                self.assertIsNone(ct.bumps_on_end(f, "a_move"))
+
+    def test_the_three_readers_agree_on_an_alias(self):
+        steps, handover, bumps = self._all_three(
+            "PLAYER_WORK *p = pl_w ;", "if( pl_char_move( p ) < 0 ){", "\tpl_w->routine_2 ++ ;", "\tpl_char_set( pl_w, Char_Special, 6 ) ;", "}"
+        )
+        self.assertEqual((steps, handover, bumps), (None, None, None))
+
+    def test_a_cast_fighter_given_to_a_routine_is_followed_by_bumps_on_end(self):
+        extra = _fn("a_wait", "if( pl_char_move( pl_w ) < 0 ){", "\tpl_w->routine_2 ++ ;", "}")
+        f = _funcs(extra + _fn("a_move", "a_wait( (PLAYER_WORK *)pl_w ) ;"))
+        self.assertTrue(ct.bumps_on_end(f, "a_move"))
+
+
+class UnknownCastShortCircuitTests(unittest.TestCase):
+    """A cast to a type the reader does not know has no known value, but `0 &&` and `1 ||` still decide."""
+
+    def _e(self, text, lookup=lambda n: None):
+        return ct.evaluate(text, lookup)
+
+    def test_a_short_circuit_decides_around_an_unknown_cast(self):
+        for text, want in (
+            ("0 && (Float)5", 0), ("1 || (Float)5", 1), ("0 && (void *)x", 0), ("1 || (void *)x", 1),
+            ("0 && (PLAYER_WORK *)pl_w", 0), ("0 && (const Foo)5", 0), ("0 && (struct foo *)p", 0),
+            ("0 && ( Float )( 1 + 2 )", 0), ("0 && (Float)5 && 1", 0), ("1 || (Float)5 || 0", 1),
+            ("(Float)5 && 0", 0), ("(Float)5 || 1", 1),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self._e(text), want)
+
+    def test_the_value_of_an_unknown_cast_stays_unknown(self):
+        for text in ("(Float)5", "(void *)x", "(PLAYER_WORK *)pl_w", "1 && (Float)5", "0 || (Float)5", "(Float)5 + 1", "(const Foo)5"):
+            with self.subTest(text=text):
+                self.assertIsNone(self._e(text))
+
+    def test_a_parenthesised_variable_is_no_cast(self):
+        look = lambda n: {"x": 7, "a": 6, "b": 3}.get(n)  # noqa: E731
+        for text, want in (
+            ("( x ) + 5", 12), ("( x ) - 5", 2), ("( x ) * 2", 14), ("( a ) & b", 2), ("( x )", 7), ("(x)", 7), ("(x) / 2", 3),
+            ("(x) == 7", 1), ("(x) ? 1 : 2", 1), ("(x) && 1", 1), ("(x) || 0", 1), ("(x) < 9", 1), ("(x) % 4", 3),
+            ("( x ) << 1", 14), ("((x)) + 1", 8), ("!(x)", 0), ("-(x)", -7),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self._e(text, look), want)
+
+    def test_an_unknown_variable_in_parentheses_stays_unknown(self):
+        self.assertIsNone(self._e("( y ) + 5"))
+        self.assertIsNone(self._e("( y )"))
+        self.assertIsNone(self._e("( y ) - 5"))
+
+    def test_the_cast_decides_a_condition_of_a_run(self):
+        self.assertFalse(_steps("if( 0 && (Float)pl_w->x ) pl_char_move( pl_w ) ;"))
+        self.assertTrue(_steps("if( 1 || (void *)pl_w ) pl_char_move( pl_w ) ;"))
+        self.assertIsNone(_steps("if( (Float)pl_w->x ) pl_char_move( pl_w ) ;"))
+
+
 class SpawnTestShapeTests(unittest.TestCase):
     """The flag test must be the flag itself: a negation or a comparison is a different test."""
 

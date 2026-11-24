@@ -476,6 +476,30 @@ def _evaluate(text: str, lookup) -> Optional[int]:
             return None if v is None else ~v
         return primary()
 
+    def type_ahead() -> bool:
+        """Does a cast to a type outside `_TYPE_WORDS` start here (just after a `(`)? The parentheses hold only names, then
+        any `*`s (`(Float)`, `(void *)`, `(const Foo)`, `(PLAYER_WORK *)`). A `*` or a second name cannot be a variable,
+        so it is a type; a single name could be a parenthesised variable (`( x ) + 5`, `( x ) - 5`, `( x ) * 2`), so it is
+        a cast only when an operand follows it, which no variable can be followed by (a name, a number, `(`, `!`, `~`)."""
+        i, names, stars = pos, 0, 0
+        while i < len(toks) and toks[i] != ")":
+            u = toks[i]
+            if u == "*":
+                if not names:
+                    return False
+                stars += 1
+            elif (u[0].isalpha() or u[0] == "_") and "->" not in u and not stars:
+                names += 1
+            else:
+                return False
+            i += 1
+        if i >= len(toks) or not names:
+            return False
+        if names > 1 or stars:
+            return True
+        nxt = toks[i + 1] if i + 1 < len(toks) else ""
+        return bool(nxt) and (nxt[0].isalnum() or nxt[0] == "_" or nxt in ("(", "!", "~"))
+
     def primary() -> Optional[int]:
         nonlocal pos
         t = take() if pos < len(toks) else ""
@@ -496,6 +520,12 @@ def _evaluate(text: str, lookup) -> Optional[int]:
                 bits, signed = width
                 v &= (1 << bits) - 1
                 return v - (1 << bits) if signed and v >> (bits - 1) else v
+            if type_ahead():  # a cast to a type the reader does not know: its operand is read, its value is not known
+                while peek() != ")":
+                    take()
+                take()
+                unary()
+                return None
             v = ternary()
             if take() != ")":
                 raise _NoEval()
@@ -581,7 +611,7 @@ _MAX_DEPTH = 8
 _OBJ = "O"
 _ENGINE_CALLS = ("pl_char_move", "pl_char_set", "pl_char_set2", "pl_char_move2")
 _MAX_LOOP = 64  # iterations of a loop the reader follows before it gives up
-_END_RE = re.compile(r"^\s*pl_char_move2?\s*\(\s*(\w+)\s*\)\s*<\s*0\s*$")
+_END_RE = re.compile(r"^\s*pl_char_move2?\s*\((.+)\)\s*<\s*0\s*$", re.S)
 
 
 def _unparen(t: str) -> str:
@@ -599,10 +629,43 @@ def _strip_ptr_cast(text: str) -> str:
     changes the value and is left alone."""
     t = text.strip()
     while True:
+        t = _unparen(t) if t.startswith("(") else t  # `((PLAYER_WORK *)pl_w)`: the outer parentheses first
         m = _PTR_CAST_RE.match(t)
         if not m:
-            return _unparen(t) if t.startswith("(") else t
+            return t
         t = t[m.end() :].strip()
+
+
+_ALIAS_NAME_RE = re.compile(r"([A-Za-z_]\w*\s*->\s*[A-Za-z_]\w*|[A-Za-z_]\w*)\s*$")
+
+
+def _paren_segments(text: str) -> List[str]:
+    """`text` and the contents of every parenthesis in it, at any depth (for an assignment made inside a condition)."""
+    out = [text]
+    stack: List[int] = []
+    for i, ch in enumerate(text):
+        if ch == "(":
+            stack.append(i)
+        elif ch == ")" and stack:
+            out.append(text[stack.pop() + 1 : i])
+    return out
+
+
+def _refuse_alias(text: str, is_obj, deep: bool = False) -> None:
+    """Raise `Unsupported` when `text` copies the fighter into a name (`PLAYER_WORK *p = pl_w`, `p = (PLAYER_WORK *)pl_w`,
+    `const PLAYER_WORK *p = pl_w`): the reader does not follow a second name for the fighter, so a `pl_char_move( p )` would
+    be taken for another object's. `is_obj(name)` says whether a name (after its cast and parentheses are taken off) is
+    the fighter. With `deep`, an assignment inside parentheses counts too (`if( (p = pl_w) )`). The pieces of a `for`
+    header are read one by one."""
+    for piece in _split_top(text, ";"):
+        for seg in _paren_segments(piece) if deep else [piece]:
+            parts = _split_assign(seg)
+            if len(parts) < 2 or not is_obj(_strip_ptr_cast(parts[-1])):
+                continue
+            for lv, _op in parts[:-1]:
+                m = _ALIAS_NAME_RE.search(lv)
+                if m and not lv.rstrip().endswith("]") and "->" not in m.group(1):
+                    raise Unsupported(f"the fighter is copied into the name {m.group(1)}: {text.strip()}")
 
 
 def _leaves(n: Optional[Node]) -> bool:
@@ -617,7 +680,10 @@ def _leaves(n: Optional[Node]) -> bool:
 def _end_arg(text: str) -> Optional[str]:
     """The object of an `if( pl_char_move( obj ) < 0 )` condition (the whole condition and nothing else), or None."""
     m = _END_RE.match(_unparen(text))
-    return m.group(1) if m else None
+    if not m:
+        return None
+    arg = _strip_ptr_cast(m.group(1))  # `pl_char_move( (PLAYER_WORK *)pl_w ) < 0`: the same object
+    return arg if _ID_RE.match(arg) else None
 
 
 class _State:
@@ -782,6 +848,7 @@ class _Interp:
             return [], [], []
         if k == "expr":
             if re.match(r"\s*(?:static|const)\b", n.text):
+                _refuse_alias(n.text, lambda name: fr.bind.get(name) == _OBJ)  # `const PLAYER_WORK *p = pl_w ;`
                 return states, [], []  # a declaration (a jump table), not a call
             return self.effects(n.text, states, fr, n.line, False)[0], [], []
         if k == "return":
@@ -1024,6 +1091,10 @@ class _Interp:
         states = self.calls(text, states, fr, line)
         if not is_cond:
             states = self.assign(text, states, fr)
+        else:
+            # an assignment inside a condition (`if( (p = pl_w) )`) changes no value the reader tracks, but a second name for
+            # the fighter is still one it does not follow
+            _refuse_alias(text, lambda name: fr.bind.get(name) == _OBJ, deep=True)
         return states, text
 
     def incdec(self, text: str, states: List[_State], fr: _Frame, is_cond: bool) -> Tuple[str, List[_State]]:
@@ -1061,17 +1132,15 @@ class _Interp:
             return states
         *lhs, rhs = parts
         compound = lhs[-1][1] if len(lhs) == 1 else ""
-        copies = fr.bind.get(_strip_ptr_cast(rhs)) == _OBJ
+        # `PLAYER_WORK *p = pl_w ;`, `p = ( PLAYER_WORK * )pl_w ;`: a second name for the fighter, which the reader does not
+        # follow, so a `pl_char_move( p )` would be taken for another object's
+        _refuse_alias(text, lambda name: fr.bind.get(name) == _OBJ)
         for s in states:
             for lv, op in lhs:
                 m = re.search(r"([A-Za-z_]\w*\s*->\s*[A-Za-z_]\w*|[A-Za-z_]\w*)\s*$", lv)
                 if not m or lv.rstrip().endswith("]"):
                     continue
                 name = m.group(1)
-                if copies and "->" not in name:
-                    # `PLAYER_WORK *p = pl_w ;`, `p = ( PLAYER_WORK * )pl_w ;`: a second name for the fighter, which the
-                    # reader does not follow, so a `pl_char_move( p )` would be taken for another object's
-                    raise Unsupported(f"the fighter is copied into the name {name}: {text.strip()}")
                 key = self.key_of(name, fr)
                 if key is None:
                     continue
@@ -1651,6 +1720,9 @@ def bumps_on_end(funcs: Mapping[str, CFunc], name: str) -> Optional[bool]:
         visit(_tree(fn), bound, in_end, stack + (fname,), under)
 
     def expr(text: str, bound: set, in_end: bool, stack: Tuple[str, ...], under: bool) -> None:
+        # a second name for the fighter (`p = pl_w`, `p = (PLAYER_WORK *)pl_w`, `if( (p = pl_w) )`) is not followed: its end test
+        # and its writes would be taken for another object's
+        _refuse_alias(text, lambda name: name in bound, deep=True)
         for m in _BUMP_RE.finditer(text):
             if (m.group(2) or m.group(3)) in bound:
                 sites.append("nested" if in_end is True and re.search(r"\?|&&|\|\|", text[: m.start()]) else in_end)
@@ -1667,7 +1739,7 @@ def bumps_on_end(funcs: Mapping[str, CFunc], name: str) -> Optional[bool]:
                 continue
             if callee in funcs:
                 close = _match_close(text, m.end() - 1)
-                args = [a.strip() for a in _split_top(text[m.end() : close])] if text[m.end() : close].strip() else []
+                args = [_strip_ptr_cast(a) for a in _split_top(text[m.end() : close])] if text[m.end() : close].strip() else []
                 params = _params(funcs[callee])
                 walk(callee, {p for p, a in zip(params, args) if a in bound}, in_end, stack, under)
 
