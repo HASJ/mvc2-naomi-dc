@@ -38,10 +38,12 @@ typedef struct BOUNCE_RULE {
 static PL_BOUNCE_STATE bounce_state[6] ;
 
 static const BOUNCE_RULE bounce_rules[] = {
-	{ PL_AKUMA,   64,            1, BOUNCE_PROP_GROUND, 1, 8.0f },	/* Akuma j236p (Zankuu Hadouken fireball) */
-	{ PL_AKUMA,   65,            1, BOUNCE_PROP_GROUND, 1, 8.0f },	/* Akuma j236p (Zankuu Hadouken level 1) */
-	{ PL_MAGNETO, ATCK_STAND_HP, 1, BOUNCE_PROP_WALL,   1, 6.5f },	/* Magneto 5HP vs non-grounded opponents */
-	{ PL_KEN,     ATCK_STAND_HK, 0, BOUNCE_PROP_WALL,   1, 6.5f },	/* Ken 5HK: launches (launch_rules), bounces if it reaches the wall */
+	{ PL_AKUMA          , 64            , 1, BOUNCE_PROP_GROUND      , 1, 8.00f },	/* Akuma j236p (Zankuu Hadouken fireball) */
+	{ PL_AKUMA          , 65            , 1, BOUNCE_PROP_GROUND      , 1, 8.00f },	/* Akuma j236p (Zankuu Hadouken level 1) */
+	{ PL_MAGNETO        , ATCK_STAND_HP , 1, BOUNCE_PROP_WALL        , 1, 6.50f },	/* Magneto 5HP vs non-grounded opponents */
+	{ PL_KEN            , ATCK_STAND_HK , 0, BOUNCE_PROP_WALL        , 1, 6.50f },	/* Ken 5HK: launches (launch_rules), bounces if it reaches the wall */
+	{ PL_JUGGERNAUT     , ATCK_JUMP_HP  , 1, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Juggernaut 0e: ATCK_JUMP_HP */
+	{ PL_JUGGERNAUT     , ATCK_JUMP_HK  , 0, BOUNCE_PROP_WALL        , 1, 0.00f },	/* Juggernaut 11: ATCK_JUMP_HK */
 } ;
 
 /* Launches for rules above: the speed, in dots a frame, a matching wall bounce throws the victim

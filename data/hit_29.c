@@ -1,8 +1,5 @@
 /* Juggernaut (character 29): the boxes (HIT_BOX, 8 bytes).
-   The attack, body, throw and push boxes that the rows of frame_box_29 name by number. A box is
-   its centre's offset from the character's position (x is negative towards the way it faces,
-   y negative upwards) and half its width and height, in dots; box 0 is no box. The boxes from
-   PUSH_BOX on are the body's for each stance, which keep two characters apart. */
+   Edited by Move Property Editor (mvc2-naomi-dc/tools/move_editor). */
 #include "player.h"
 
 const HIT_BOX hit_29[] = {
@@ -144,7 +141,7 @@ const HIT_BOX hit_29[] = {
 	{   27,   21, -116,   15 },	/* 134 */
 	{  -11,   34,  -72,   30 },	/* 135 */
 	{  -18,   25,  -19,   24 },	/* 136 */
-	{  -67,   52,  -69,   37 },	/* 137 */
+	{  -67,   52,  -48,   58 },	/* 137 */
 	{ -104,   13,  -74,   22 },	/* 138 */
 	{  -34,   75,  -76,   41 },	/* 139 */
 	{  -40,   28,  -20,   23 },	/* 140 */
@@ -154,7 +151,7 @@ const HIT_BOX hit_29[] = {
 	{   47,   31, -129,   11 },	/* 144 */
 	{   50,   39,  -75,   40 },	/* 145 */
 	{   22,   67,  -17,   18 },	/* 146 */
-	{  -69,   48,  -38,   48 },	/* 147 */
+	{  -80,   59,  -51,   73 },	/* 147 */
 	{ -110,   57,  -49,   12 },	/* 148 */
 	{ -126,   30,  -96,   22 },	/* 149 */
 	{  -94,   62,  -12,   15 },	/* 150 */
@@ -245,8 +242,8 @@ const HIT_BOX hit_29[] = {
 	{    0,    0,    0,    0 },	/* 235 */
 	{    0,    0,    0,    0 },	/* 236 */
 	{    0,    0,    0,    0 },	/* 237 */
-	{    0,    0,    0,    0 },	/* 238 */
-	{    0,    0,    0,    0 },	/* 239 */
+	{  -71,   56,  -42,   64 },	/* 238 */
+	{  -70,   56,  -42,   64 },	/* 239 */
 	{   -8,   59,  -60,   61 },	/* 240 */
 	{ -101,   87,  -41,   55 },	/* 241 */
 	{  -48,   96,  -52,   61 },	/* 242 */
@@ -259,8 +256,8 @@ const HIT_BOX hit_29[] = {
 	{   -8,   64,  -48,   55 },	/* 249 */
 	{    0,    0,    0,    0 },	/* 250 */
 	{    0,   20,  -20,   20 },	/* 251 */
-	{  -14,   36,   52,   52 },	/* 252 */
-	{  -14,   36,   40,   40 },	/* 253 */
-	{  -16,   24,  101,   27 },	/* 254 */
-	{   23,   46,   16,   16 },	/* 255 */
+	{  -14,   36,   52,   52 },	/* 252 (PUSH_BOX+STANCE_STAND) */
+	{  -14,   36,   40,   40 },	/* 253 (PUSH_BOX+STANCE_CROUCH) */
+	{  -16,   24,  101,   27 },	/* 254 (PUSH_BOX+STANCE_AIR) */
+	{   23,   46,   16,   16 },	/* 255 (PUSH_BOX+STANCE_DOWN) */
 };

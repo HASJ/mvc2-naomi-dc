@@ -1,20 +1,9 @@
 /* Juggernaut (character 29): the frame boxes (FRAME_BOX, 16 bytes).
-   One row for each pose of its animations. A frame of char_29.c names its row (the last number
-   of CG_FRAME), and pl_char_move points PLAYER_WORK's frame_box at it; box_ck compares two
-   characters' rows in pairs.
-
-   Each number is a box of hit_29 (BOX_MASK), 0 for none:
-     atck    the attack box
-     atck2   a second attack box; with 0x8000, a throw's reach
-     body0 to body3  up to four body boxes, where the character can be hit. The fourth can have a
-             kind above its number: 0x2000, 0x4000 or 0x6000 make a hit on it hit_box_no 5, 6 or 7
-             (4 with none; the first three boxes are 1 to 3)
-     catch   where the character can be caught by a throw
-     0e      with 0x8000, -(Uint8)catch_box2 / 2 lift while turned (pl_rot_ofs_set); > 0, extra catch box (catch_ck) */
+   Edited by Move Property Editor (mvc2-naomi-dc/tools/move_editor). */
 #include "player.h"
 
 const FRAME_BOX frame_box_29[] = {
-	/* atck         atck2  body0  body1  body2         body3  catch      0e */
+	/* atck         atck2  body0  body1  body2         body3  catch  catch2 */
 	{    0,            0,     0,     0,     0,            0,     0,      0 },	/* 0 */
 	{    0,  0x8000 | 72,     1,     2,     3,            0,   240,      0 },	/* 1 */
 	{    0,            0,     4,     5,     0,            0,   249,      0 },	/* 2 */
@@ -169,4 +158,6 @@ const FRAME_BOX frame_box_29[] = {
 	{    0,            0,   156,   157,     0,            0,   248,      0 },	/* 151 */
 	{  219,            0,   158,   159,     0,            0,   248,      0 },	/* 152 */
 	{    0,            0,   221,     2,     3,            0,   240,      0 },	/* 153 */
+	{  239,            0,   138,   139,   140,            0,   243,      0 },	/* 154 */
+	{  238,            0,   138,   139,   140,            0,   243,      0 },	/* 155 */
 };
