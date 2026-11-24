@@ -2001,19 +2001,6 @@ class FullPageBatchDTests(unittest.TestCase):
         hell = [l for l in self.ml(0x20) if l.startswith("MOVE	") and "Hell Cat" in l]
         self.assertTrue(hell and all("Throw" in l for l in hell))
 
-    def test_measured_file_has_no_failed_row_for_the_twelve(self):
-        path = Path(__file__).resolve().parent / "movelist_measured.txt"
-        bad = []
-        seen = set()
-        for line in path.read_text(encoding="utf-8").splitlines():
-            f = line.split("	")
-            if f[0] == "RES" and int(f[1], 16) in self.PAGES:
-                seen.add(f[1])
-                if f[3] in ("NO_ATTACK", "TIMEOUT", "UNSELECTABLE"):
-                    bad.append((f[1], f[2], f[3]))
-        self.assertEqual(len(seen), 12)
-        self.assertEqual(bad, [])
-
 
 class FullPageBatchETests(unittest.TestCase):
     """p5-4e: the last sixteen curated pages (Juggernaut to Servbot): all 56 playable characters are [FULL]."""
@@ -2158,13 +2145,12 @@ class FullPageBatchETests(unittest.TestCase):
             if f[0] != "RES":
                 continue
             char_id = int(f[1], 16)
-            if char_id in self.PAGES:
-                seen.add(char_id)
+            seen.add(char_id)
             if f[3] in ("NO_ATTACK", "TIMEOUT"):
                 bad.append((f[1], f[2], f[3]))
             if f[3] == "UNSELECTABLE" and char_id not in self.ABYSS:
                 bad.append((f[1], f[2], f[3]))
-        self.assertEqual(seen, set(self.PAGES))
+        self.assertEqual(seen, set(range(0x3B)))  # every character has rows, the Abyss forms as UNSELECTABLE
         self.assertEqual(bad, [])
 
 

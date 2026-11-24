@@ -212,19 +212,12 @@ def _page_rows(text: str) -> dict:
 
 
 class TempMlTests(unittest.TestCase):
-    def test_unchanged_data_renders_the_page_on_disk(self) -> None:
-        """For data that did not change the page is byte for byte the generated one (measured values included)."""
-        for cid in (0x00, 0x05, 0x12, 0x3A):
-            with self.subTest(char=f"{cid:02x}"):
-                want = (REPO / "ports" / "port" / "dist" / "movelists" / f"char_{cid:02x}.ml").read_bytes()
-                cd, cat, _ = load(cid)
-                self.assertEqual(ed.render_temp_ml(REPO, cid, cd, cat).encode("utf-8"), want)
-
     def test_unchanged_data_equals_disk_for_all_playable(self) -> None:
+        """For data that did not change the page is byte for byte the generated one (measured values included)."""
         for cid in PLAYABLE:
-            want = (REPO / "ports" / "port" / "dist" / "movelists" / f"char_{cid:02x}.ml").read_text(encoding="utf-8")
+            want = (REPO / "ports" / "port" / "dist" / "movelists" / f"char_{cid:02x}.ml").read_bytes()
             cd, cat, _ = load(cid)
-            self.assertEqual(ed.render_temp_ml(REPO, cid, cd, cat), want, f"{cid:02x}")
+            self.assertEqual(ed.render_temp_ml(REPO, cid, cd, cat).encode("utf-8"), want, f"{cid:02x}")
 
     def test_edited_row_loses_its_measurement_and_others_keep_it(self) -> None:
         cd = c_data.load_character(REPO, 0x00)

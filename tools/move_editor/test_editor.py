@@ -1319,15 +1319,6 @@ class MoveEditorVerificationTests(unittest.TestCase):
         finally:
             tk_root.destroy()
 
-    def test_37_dark_form_replaces_only_bank_zero_and_never_effect_banks(self) -> None:
-        """pl_color_set copies the EF line to line 0 only: banks 1-7 keep the costume, banks >= 8 are effect lines."""
-        arc = pl_dat.PlDatArchive(self.disc / "PL22_DAT.BIN")
-        for bank in (1, 5, 7, 8, 12):
-            attr = bank << 4
-            self.assertEqual(arc._palette_line(attr, 2, form=1), arc._palette_line(attr, 2), bank)
-        self.assertEqual(arc._palette_line(0, 2, form=1), arc.form_palette_line(1, 2))
-        self.assertEqual(arc._palette_line(0, 2, form=None), arc._palette_line(0, 2))
-
     def test_38_form_selector_exists_only_for_characters_with_forms(self) -> None:
         tk_root = tk.Tk()
         tk_root.withdraw()

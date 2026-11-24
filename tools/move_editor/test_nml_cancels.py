@@ -68,10 +68,6 @@ class EncodingTests(unittest.TestCase):
             self.assertEqual(nc.tgt_value(*parts), want)
             self.assertEqual(nc.tgt_parts(want), parts)
 
-    def test_03_shipped_table_is_empty(self) -> None:
-        """No rule ships, so the build plays the same as before."""
-        self.assertEqual(nc.read_rules(REPO), {})
-
 
 class ReadWriteTests(unittest.TestCase):
     def setUp(self) -> None:

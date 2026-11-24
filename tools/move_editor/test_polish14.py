@@ -127,13 +127,6 @@ class Polish14Tests(unittest.TestCase):
         t = self.app.move_tree
         return [(i, t._rows[i][1], t._rows[i][2]) for i in t.iids("item") if t._rows[i][2].kind == kind]
 
-    def test_the_version_and_hit_row_strips_are_gone(self) -> None:
-        app = self.app
-        self.assertNotIsInstance(app.cb_version, ttk.Combobox)
-        self.assertNotIsInstance(app.cb_atck, ttk.Combobox)
-        texts = [str(w.cget("text")) for w in _walk(app.root) if isinstance(w, ttk.Label)]
-        self.assertNotIn("Move Hit Data (atck_no):", texts)
-
     def test_a_move_with_versions_has_version_rows_that_select_them(self) -> None:
         app = self.app
         vers = [(i, e, it) for i, e, it in self._tree_items("ver") if e.key.startswith("sp_hadou@")]

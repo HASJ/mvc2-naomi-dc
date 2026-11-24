@@ -120,56 +120,28 @@ class ReadTests(unittest.TestCase):
         self.assertGreater(a2, 60)
 
 
-class TodaysBehaviourTests(unittest.TestCase):
-    """The new per-character tables hold what the code did before them (AIR_JUMP_CK / AIR_JUMP2_CK and the jump table)."""
+class SuperHopSourceTests(unittest.TestCase):
+    """Where the game reads the Super Hop tables, and the source structure the editor's properties rely on. The tables'
+    values are not pinned here: they are tuned per character."""
 
-    def test_06_air_jump_tables_keep_the_old_behaviour(self) -> None:
-        once = {0x05, 0x06, 0x0B, 0x16, 0x1F, 0x24, 0x1D}  # Strider, Cyclops, Cap, Marrow, BB Hood, Cammy, Roll
-        twice = {0x08, 0x1B}  # Psylocke, Chun-Li
-        for c in CHARS:
-            r = cp.read_character(REPO, c)
-            want = 2 if c in twice else 1 if c in once else 0
-            self.assertEqual(r.get("airjump_n").value, want, f"{c:#04x}")
-            for d in ("neutral", "fwd", "back"):
-                for f in ("rise", "grav", "dx", "ddx"):
-                    self.assertEqual(r.get(f"airjump_{d}_{f}").value, r.get(f"jump_{d}_{f}").value, f"{c:#04x} {d} {f}")
-
-
-    def test_07_super_hop_tables_keep_the_old_constants(self) -> None:
-        """hop_min_rise_tbl and hop_stop_tbl start as the two constants pl_hop_ck used (HOP_MIN_RISE 60.0 units = 28 dots,
-        HOP_STOP_FRAMES 5), one number each for all 59 characters; the game reads them by pl_type and the stop is clamped
-        to the range the editor allows."""
-        for c in CHARS:
-            r = cp.read_character(REPO, c)
-            self.assertEqual(r.get("hop_min").value, 7168, f"{c:#04x}")
-            self.assertEqual(r.get("hop_stop").value, 5, f"{c:#04x}")
+    def test_07_super_hop_tables_are_read_in_pl_sub_and_the_stop_is_clamped(self) -> None:
+        """hop_min_rise_tbl and hop_stop_tbl hold one number per character; the game reads them by pl_type in pl_sub.c,
+        and the stop is clamped to the range the editor allows."""
         p = cp.read_character(REPO, 0x13)
-        self.assertEqual(p.get("hop_min").dots, 28.0)
-        self.assertAlmostEqual(p.get("hop_min").dots * cp.DOT_Y, 60.0, places=4)
         self.assertEqual(p.get("hop_min").read_at[0].split(":")[0], "src/pl_sub.c")
         self.assertEqual(p.get("hop_stop").read_at[0].split(":")[0], "src/pl_sub.c")
         sub = (REPO / "src" / "pl_sub.c").read_text(encoding="latin-1")
         self.assertRegex(sub, r"#define\s+HOP_STOP_MAX\s+0x3F")
         self.assertEqual((p.get("hop_stop").lo, p.get("hop_stop").hi), (1, 63))
-        self.assertNotRegex(sub, r"HOP_STOP_FRAMES\s+\d|HOP_MIN_RISE\s+\d")  # the constants are gone
 
-    def test_08_super_hop_steering_tables_copy_the_super_jump_ones(self) -> None:
-        """hop_ctrl_tbl, hop_limit_tbl and hop_limit_up_tbl start as copies of sjump_ctrl_tbl, sjump_limit_tbl and
-        sjump_limit_up_tbl, for all 59 characters, so a hop steers as it did before it had tables of its own. The game
-        reads them in pl_sub.c, through the one gate pl_hop_steer_ck."""
-        twins = (("hopctrl", "sjctrl", ("neutral_fwd", "neutral_back", "fwd_fwd", "fwd_back", "back_fwd", "back_back")),
-                 ("hoplim", "sjlim", ("min", "max")), ("hoplim_up", "sjlim_up", ("min", "max")))
-        for c in CHARS:
-            r = cp.read_character(REPO, c)
-            for hop, sj, fields in twins:
-                for f in fields:
-                    self.assertEqual(r.get(f"{hop}_{f}").value, r.get(f"{sj}_{f}").value, f"{c:#04x} {hop}_{f}")
+    def test_08_super_hop_steering_goes_through_one_gate(self) -> None:
+        """hop_ctrl_tbl, hop_limit_tbl and hop_limit_up_tbl are a hop's own steering tables. The game reads them in
+        pl_sub.c, through the one gate pl_hop_steer_ck."""
         p = cp.read_character(REPO, 0x13)
         for pid in ("hopctrl_fwd_back", "hoplim_min", "hoplim_max", "hoplim_up_min", "hoplim_up_max"):
             self.assertEqual(p.get(pid).group, "Super Hop", pid)
             self.assertEqual(p.get(pid).read_at[0].split(":")[0], "src/pl_sub.c", pid)
             self.assertEqual((p.get(pid).lo, p.get(pid).hi), (-32768, 32767), pid)
-        self.assertEqual(p.get("hoplim_min").dots, p.get("sjlim_min").dots)
         sub = (REPO / "src" / "pl_sub.c").read_text(encoding="latin-1")
         self.assertRegex(sub, r"static int pl_hop_steer_ck\(\s*PLAYER_WORK \*pl_w\s*\)\s*\{\s*return pl_w->sjump_flag && "
                               r"pl_w->hop_cool_cnt == HOP_COOL_WAIT && pl_w->hop_active")

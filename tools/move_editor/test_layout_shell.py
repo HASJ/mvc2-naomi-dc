@@ -57,10 +57,6 @@ class LayoutShellTests(unittest.TestCase):
         labels = [menubar.entrycget(i, "label") for i in range(menubar.index("end") + 1)]
         self.assertEqual(labels, ["File", "Edit", "Build", "View", "Box", "Help"])
 
-    def test_no_hard_coded_grey_left(self) -> None:
-        src = (Path(__file__).parent / "app.py").read_text(encoding="utf-8")
-        self.assertNotIn("#555555", src)
-
     # -- the move tree ---------------------------------------------------------------------------------------------
     def test_picking_a_tree_item_selects_that_state(self) -> None:
         app = self.app

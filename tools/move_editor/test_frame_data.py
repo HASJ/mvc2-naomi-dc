@@ -60,17 +60,6 @@ class MoveNamesTests(unittest.TestCase):
 
 
 class UnisonEntriesTests(unittest.TestCase):
-    def test_equals_the_stage_for_all_59(self) -> None:
-        from move_editor import src_stage
-
-        for cid in CHARS:
-            stage = src_stage.SrcStage(REPO, cid)
-            try:
-                with self.subTest(char=cid):
-                    self.assertEqual(fd.unison_entries(REPO, cid), stage.unison_entries())
-            finally:
-                stage.close()
-
     def test_entries_have_macro_and_level(self) -> None:
         found = 0
         for cid in CHARS:

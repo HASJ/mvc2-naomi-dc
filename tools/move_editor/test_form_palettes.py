@@ -101,12 +101,14 @@ class EngineFormulaTests(unittest.TestCase):
                     self.assertEqual(arc.form_palette_line(0, color), arc._palette_line(0, color))
 
     def test_the_mode_replaces_bank_zero_only(self) -> None:
+        """pl_color_set copies the EF line to line 0 only: banks 1-7 keep the costume, banks >= 8 are effect lines."""
         for cid in MODES:
             with self.subTest(char=hex(cid)):
                 arc = pl_dat.PlDatArchive(DISC / f"PL{cid:02X}_DAT.BIN")
                 for bank in (1, 5, 7, 8, 12):
                     self.assertEqual(arc._palette_line(bank << 4, 2, form=1), arc._palette_line(bank << 4, 2), bank)
                 self.assertEqual(arc._palette_line(0, 2, form=1), arc.form_palette_line(1, 2))
+                self.assertEqual(arc._palette_line(0, 2, form=None), arc._palette_line(0, 2))  # no form: the costume
 
 
 class ModeMovesTests(unittest.TestCase):
