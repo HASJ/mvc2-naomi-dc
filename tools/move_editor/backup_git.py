@@ -403,4 +403,4 @@ def rebuild_pc_port(repo_root: Path) -> Tuple[bool, str]:
     if r2.returncode != 0:
         return False, "cmake --install failed:\n" + (r2.stdout + "\n" + r2.stderr).strip()
 
-    return True, "Rebuilt and installed mvc2.exe and mvc2dc.exe to ports/build-dist/."
+    return True, "Rebuilt and installed mvc2dc.exe (the Dreamcast version) to ports/build-dist/."

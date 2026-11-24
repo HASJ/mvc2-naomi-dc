@@ -1,7 +1,8 @@
 # hunt
 
 Plays the same input script in the port and in Flycast (the arcade ROM), dumps the game's work every
-game frame in both, and reports the first frame each field differs.
+game frame in both, and reports the first frame each field differs. It runs the arcade ROM, so it needs a build with
+`-DMVC2_ARCADE=ON` (`mvc2.exe`): the fork's default build makes `mvc2dc.exe` alone.
 
 - `port/sdl/hunt.c` runs a script in the port (`MVC2_HUNT`), and `hunt.lua` runs it in Flycast 2.7.
   Flycast reads the Lua file only by a relative name from its own folder, with `LuaFileName = hunt.lua`

@@ -2,6 +2,9 @@
 frame in both, and show where the players first differ.
 
   python -I tools/hunt/hunt.py SCRIPT OUTDIR [--port-only] [--fc-only] [--compare-only]
+
+It runs the arcade ROM, so it needs a build with -DMVC2_ARCADE=ON (mvc2.exe, arc.o): the fork's default build makes
+mvc2dc.exe alone.
 """
 import os, re, shutil, struct, subprocess, sys
 

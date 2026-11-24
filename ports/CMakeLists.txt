@@ -1,8 +1,10 @@
 # Marvel vs. Capcom 2 (NAOMI and Dreamcast) on PC, 3DS and PSP, from the decompilation (MVC2_DECOMP: by default
 # the folder above).
 #   cmake -G Ninja -B build -DCMAKE_C_COMPILER=gcc && ninja -C build    (MSYS2 mingw32; -DMVC2_SDL3=OFF: SDL2)
-# Only the Windows build is on in this fork. The 3DS, the PSP and the Linux ARM builds are kept but switched off:
-# they need -DMVC2_OTHER_PORTS=ON, and are unsupported.
+# Only the Windows build is on in this fork, and it makes the Dreamcast version alone (mvc2dc.exe). The arcade version
+# (the arc program and mvc2.exe) is kept but switched off: it needs -DMVC2_ARCADE=ON. The 3DS, the PSP and the Linux ARM
+# builds are kept but switched off too: they need -DMVC2_OTHER_PORTS=ON, and are unsupported (the 3DS also needs
+# -DMVC2_ARCADE=ON: its front end has only ever been built with both programs).
 #   psp-cmake -G Ninja -B build-psp -DMVC2_OTHER_PORTS=ON && ninja -C build-psp   (pspdev: the Dreamcast's EBOOT.PBP)
 cmake_minimum_required(VERSION 3.21)
 project(mvc2_ports C)
@@ -12,6 +14,15 @@ project(mvc2_ports C)
 option(MVC2_OTHER_PORTS "build the 3DS, PSP or Linux ARM port anyway (unsupported: the mod is built and tested on Windows only)" OFF)
 if((NINTENDO_3DS OR PSP OR NOT WIN32) AND NOT MVC2_OTHER_PORTS)
     message(FATAL_ERROR "the mod is built and tested on Windows only: the 3DS, PSP and Linux ARM ports are kept but switched off in this fork. -DMVC2_OTHER_PORTS=ON builds this one anyway, unsupported")
+endif()
+
+# the mod's gameplay data reaches the game only through the Dreamcast disc, and the tests, the measurement harness, the
+# move editor's "Test in game" and netplay all run mvc2dc.exe (the Dreamcast program alone), so the arcade version (the
+# arc program, and mvc2.exe which holds both programs) is switched off: its sources and conditions stay, and this
+# option builds it again
+option(MVC2_ARCADE "build the arcade version too (the arc program and mvc2.exe: switched off in this fork, which makes the Dreamcast version alone)" OFF)
+if(NINTENDO_3DS AND NOT MVC2_ARCADE)
+    message(FATAL_ERROR "the 3DS front end has only ever been built with both programs, and the arcade version is switched off in this fork: -DMVC2_ARCADE=ON (with -DMVC2_OTHER_PORTS=ON) builds it anyway, unsupported")
 endif()
 if(WIN32)
     enable_language(RC)
@@ -449,8 +460,9 @@ function(mvc2_program NAME)
     set_source_files_properties(${CMAKE_BINARY_DIR}/${NAME}.o PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 endfunction()
 
-# the PSP has the Dreamcast's alone for now: the arcade's ROM wants streaming
-if(NOT PSP)
+# the arcade's, only with -DMVC2_ARCADE=ON (switched off in this fork); the PSP has the Dreamcast's alone for now: the
+# arcade's ROM wants streaming
+if(MVC2_ARCADE AND NOT PSP)
     mvc2_program(arc PROGRAM arcade SOURCES ${ARC_SOURCES} DEFINITIONS BUILD_DATE=20000225 HOST mvc2_port mvc2_lib
                  LOCAL ${PORT}/naomi/naomi_pd.c)
 endif()
@@ -755,18 +767,22 @@ function(mvc2_executable TARGET)
     endif()
 endfunction()
 
-# both programs, the arcade's unless the command line says --dc
+# mvc2.exe holds both programs, the arcade's unless the command line says --dc: only with -DMVC2_ARCADE=ON (the 3DS
+# needs it); the PSP has the Dreamcast's alone
+set(MVC2_EXECUTABLES)
 if(PSP)
     mvc2_executable(mvc2dc dc)
-else()
+elseif(MVC2_ARCADE)
     mvc2_executable(mvc2 arc dc)
+    list(APPEND MVC2_EXECUTABLES mvc2)
 endif()
-# the Dreamcast alone, while its host layer is young
+# the Dreamcast alone: the one this fork builds by default
 if(NOT NINTENDO_3DS AND NOT PSP)
     mvc2_executable(mvc2dc dc)
+    list(APPEND MVC2_EXECUTABLES mvc2dc)
 endif()
 
-# cmake --install BUILD --prefix FOLDER: the executables, SDL's DLL (on Linux the system's), PLAYING.md and
+# cmake --install BUILD --prefix FOLDER: the executables (mvc2dc, and mvc2 with -DMVC2_ARCADE=ON), SDL's DLL (on Linux the system's), PLAYING.md and
 # mvc2.cfg (unless there is one)
 if(WIN32)
     get_filename_component(TOOL_BIN ${CMAKE_C_COMPILER} DIRECTORY)
@@ -776,14 +792,14 @@ if(WIN32)
         get_filename_component(SDL_BIN ${SDL_DLL} DIRECTORY)
         list(PREPEND DLL_DIRS ${SDL_BIN})
     endif()
-    install(TARGETS mvc2 mvc2dc
+    install(TARGETS ${MVC2_EXECUTABLES}
             RUNTIME_DEPENDENCIES
                 DIRECTORIES ${DLL_DIRS}
                 PRE_EXCLUDE_REGEXES "^api-ms-" "^ext-ms-"
                 POST_EXCLUDE_REGEXES "[Ss][Yy][Ss][Tt][Ee][Mm]32" "[Ss][Yy][Ss][Ww][Oo][Ww]64"
             RUNTIME DESTINATION .)
 elseif(NOT NINTENDO_3DS AND NOT PSP)
-    install(TARGETS mvc2 mvc2dc RUNTIME DESTINATION .)
+    install(TARGETS ${MVC2_EXECUTABLES} RUNTIME DESTINATION .)
 endif()
 if(NOT NINTENDO_3DS AND NOT PSP)
     install(FILES ${PORT}/dist/PLAYING.md DESTINATION .)

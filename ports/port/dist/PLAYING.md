@@ -1,24 +1,23 @@
 # Marvel vs. Capcom 2: playing
 
-`mvc2.exe` runs the arcade game or the Dreamcast version; `mvc2dc.exe` only the Dreamcast's. No game
-data comes with it.
+`mvc2dc.exe` plays the Dreamcast version of the game, from the files of your own USA disc. No game data comes
+with it. The arcade version is switched off in this fork: `mvc2.exe`, which also plays the arcade game from MAME's
+`mvsc2.zip`, is built only with `-DMVC2_ARCADE=ON`, and the releases do not carry it.
 
 ## The game's data
 
-- The arcade: MAME's `mvsc2.zip` in `roms/mvsc2` beside the executable (or its files, unzipped there). The first
-  start unpacks the zip into `roms/mvsc2/mvsc2.bin` (136 MB).
-- The Dreamcast: your own USA disc in `disc`, as an image or as its files:
-  - a `.chd`;
-  - a `.gdi` with its track files;
-  - a `.cue` with its `.bin` tracks (Redump's set);
-  - an `.iso` of track 3, or track 3's `.bin` on its own;
-  - or the files already extracted (`1ST_READ.BIN` and the rest).
+Your own USA disc in `disc` beside the executable, as an image or as its files:
 
-  The first start unpacks an image's files into `disc` (210 MB). The image can be deleted after.
+- a `.chd`;
+- a `.gdi` with its track files;
+- a `.cue` with its `.bin` tracks (Redump's set);
+- an `.iso` of track 3, or track 3's `.bin` on its own;
+- or the files already extracted (`1ST_READ.BIN` and the rest).
 
-Other folders can be set in `mvc2.cfg` (`arcade = ...`, `dc = ...`) or given on the command line
-(`mvc2 --dc D:\games\mvc2-disc`). With both found it asks which to play, once. If something is missing,
-it says what and where; put it there and press Enter.
+The first start unpacks an image's files into `disc` (210 MB). The image can be deleted after.
+
+Another folder can be set in `mvc2.cfg` (`dc = ...`) or given on the command line
+(`mvc2dc D:\games\mvc2-disc`). If something is missing, it says what and where; put it there and press Enter.
 
 ## Keys
 
@@ -31,13 +30,13 @@ it says what and where; put it there and press Enter.
 | assist 2        | C               | H               |
 | start           | 1               | 2               |
 
-5 is a coin, 9 service, F2 the arcade's test menu.
+5 is the arcade board's coin, 9 its service button and F2 its test menu; they are for the arcade build.
 
 - F1: the controls screen (or Back with the right shoulder held). Enter sets a control from the next key
   or button, Delete puts it back, Escape closes. It also sets the renderer, the picture, the sprites, the HUD,
   `TRAINING DISPLAYS >`, and `TRAINING DUMMY >`.
 - F3: frame times.
-- F9: switch between the arcade and the Dreamcast.
+- F9: switch between the arcade and the Dreamcast, in a build with `-DMVC2_ARCADE=ON` that found both versions' data.
 - F10: scaling (aspect, integer, stretch). F11 or Alt+Enter: full screen.
 - F12: toggle hitbox/hurtbox display (in training mode, session playback, and replays).
 - Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4: toggle hitboxes, frame meter, input display, and combat readouts (also under F1 -> `TRAINING DISPLAYS >`).
@@ -94,7 +93,7 @@ port. `MVC2_SOUND=0` turns it off; `MVC2_WAV=file` records it.
 ## Saves
 
 The Dreamcast's memory card is `vmu_save_A1.bin` beside the executable, the same file Flycast uses. The
-arcade keeps its settings and book-keeping in `eeprom.bin` and `backup.bin` there.
+arcade build keeps its settings and book-keeping in `eeprom.bin` and `backup.bin` there.
 
 ## Training Dummy (`F1 -> TRAINING DUMMY >`)
 

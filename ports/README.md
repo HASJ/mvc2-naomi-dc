@@ -9,7 +9,12 @@ In this fork only the Windows build is switched on. The 3DS, the PSP and Linux A
 stops with a message for them unless it gets `-DMVC2_OTHER_PORTS=ON`; they are unsupported, and the mod's changes
 have not been run on them.
 
-To play on Windows, unzip a release, put the game's data in `roms/mvsc2` and `disc` beside `mvc2.exe`, and
+The arcade version is switched off too. The Windows build makes the Dreamcast version alone (`mvc2dc.exe`); the
+arcade's program and `mvc2.exe`, which holds both programs, build only with `-DMVC2_ARCADE=ON` (the 3DS port needs it).
+Everything below that describes the arcade program documents code that is still there, and is not built or tested by
+default.
+
+To play on Windows, unzip a release, put the disc's files in `disc` beside `mvc2dc.exe`, and
 run it; `PLAYING.md` has the keys and settings. For the 3DS, see [3DS.md](3DS.md); for the PSP, which plays the
 Dreamcast version, [PSP.md](PSP.md).
 
@@ -31,16 +36,16 @@ Library routines the port lacks are stubs that say so in the log (`port/tools/ge
 Sound: the AICA's own driver runs on an emulated ARM7 with its DSP; the Dreamcast's ADX music is decoded by
 the port. `MVC2_SOUND=0` turns it off; `MVC2_WAV=file` records it. On the 3DS the DSP is off, and `MVC2_REVERB=1` adds a cheap reverb in its place.
 
-**No game data is included.** You need the MAME `mvsc2` set (the zip or its files), and for the
-Dreamcast your own USA disc: an image of it (a `.chd`, a `.gdi` or Redump `.cue` with its tracks, or an `.iso`
+**No game data is included.** You need your own USA disc: an image of it (a `.chd`, a `.gdi` or Redump `.cue` with its tracks, or an `.iso`
 or `.bin` of track 3), or its files already extracted.
 
 ## How it fits together
 
-- `CMakeLists.txt` compiles the decompilation's C as it is (`MVC2_DECOMP`) twice: as the arcade's program
-  and as the Dreamcast's (`TARGET_DC`, with `src/dc`), with the options in `port/include/port_prefix.h`
-  standing in for SHC's built-ins. Each program becomes one relocatable object (`arc.o`, `dc.o`) whose
-  only global name is `arc_program` or `dc_program`, so both link into one executable over one host.
+- `CMakeLists.txt` compiles the decompilation's C as it is (`MVC2_DECOMP`) as the Dreamcast's program (`TARGET_DC`,
+  with `src/dc`), and, with `-DMVC2_ARCADE=ON`, a second time as the arcade's, with the options in
+  `port/include/port_prefix.h` standing in for SHC's built-ins. Each program becomes one relocatable object (`dc.o`,
+  `arc.o`) whose only global name is `dc_program` or `arc_program`, so both link into one executable over one host
+  (`mvc2.exe`; `mvc2dc.exe` holds the Dreamcast's alone).
 - `port/tools/gen_host.py` finds what a program uses that nothing defines: its data left in place (filled
   from the user's program image at start-up and relocated), fixed buffers, and a stub for each library
   routine the port lacks yet.
@@ -61,13 +66,21 @@ libsdl's `SDL3-devel-VERSION-mingw.tar.gz`, given as `-DCMAKE_PREFIX_PATH=FOLDER
 
     cmake -G Ninja -B build -DCMAKE_C_COMPILER=gcc
     ninja -C build
+    build/mvc2dc [FOLDER]
+
+That makes the Dreamcast version alone, `mvc2dc.exe`. The arcade version is switched off in this fork; to build it too
+(the arcade's program, and `mvc2.exe` which holds both programs), add `-DMVC2_ARCADE=ON`:
+
+    cmake -G Ninja -B build -DCMAKE_C_COMPILER=gcc -DMVC2_ARCADE=ON
+    ninja -C build
     build/mvc2 [--arcade | --dc] [FOLDER]
 
 The game's C, symbols and pointer tables come from the folder above. For a separate checkout of the
 decompilation, pass `-DMVC2_DECOMP=FOLDER` and make its tables with `tools/pointers.py` (and `PROGRAM=dc`).
 
-`cmake --install build --prefix FOLDER` makes a folder to play from: the two executables, SDL's DLL,
-`PLAYING.md` and a sample `mvc2.cfg` (kept if the folder has one), from `port/dist`, and `licenses/unifont/`.
+`cmake --install build --prefix FOLDER` makes a folder to play from: the executable (`mvc2dc.exe`, and `mvc2.exe` with
+`-DMVC2_ARCADE=ON`), SDL's DLL, the signed patch folder, the movelists, `PLAYING.md` and a sample `mvc2.cfg` (kept if
+the folder has one), from `port/dist`, and `licenses/unifont/`.
 
 The SDL builds' own screens (the controls screen, the training HUD and notes, the name boxes, the playback list and the
 netplay menu) draw text in any language. ASCII is the 5 by 7 font; every other character is GNU Unifont 18.0.01's
@@ -116,7 +129,7 @@ Flycast Dojo does: for checking against Fightcade's replays. The default rounds 
 host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0x0E000000);
 `-DMVC2_RAM_SIZE=0x01000000` maps only the Dreamcast's 16 MB, for a build that runs only its program.
 
-`build/mvc2dc` is the Dreamcast alone. Test runs show no message boxes and run as fast as they can unless
+`build/mvc2dc` is the Dreamcast alone, and what this fork builds by default. Test runs show no message boxes and run as fast as they can unless
 `MVC2_FPS` is set:
 
 - `MVC2_FRAMES=n` stops after n frames; `MVC2_SHOT=n,m,...` saves those frames as `shot_n.bmp`; a test run keeps
@@ -211,7 +224,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   there, and the bar, the frame count and the replay list count from it. Replays and
   training sessions are checked with the game's own state (RAM, `.data`, `.bss`), so they check the same on any build
   of the exe;
-- the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
+- `mvc2.exe` (built with `-DMVC2_ARCADE=ON`) runs the arcade's unless `--dc`, `mvc2dc.exe` the Dreamcast's always; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
 - after a console versus fight each player answers a prompt above their gauge: REMATCH, CHARACTER SELECT or QUIT.
   Both on REMATCH: the same teams, assists, colours, handicaps and stage, with no select. One on REMATCH and the other
@@ -366,7 +379,8 @@ image, as Flycast keeps it), the arcade's settings and book-keeping as `eeprom.b
 
 ## Linux (32-bit ARM)
 
-Switched off in this fork: the build stops unless it gets `-DMVC2_OTHER_PORTS=ON`, and it is unsupported.
+Switched off in this fork: the build stops unless it gets `-DMVC2_OTHER_PORTS=ON`, and it is unsupported. Without
+`-DMVC2_ARCADE=ON` it makes the Dreamcast version alone.
 
 It builds for 32-bit ARM Linux (`armhf`: a Raspberry Pi's 32-bit system, MiSTer's Cortex-A9), natively or
 with a cross compiler, against SDL3 or SDL2, but it has not been run yet. 32-bit x86 Linux needs coroutines
@@ -383,11 +397,12 @@ remainder by zero of the dividend instead, so keep to the plain `armv7-a` the di
 
 ## 3DS (devkitARM, libctru, citro3d)
 
-Switched off in this fork: the build stops unless it gets `-DMVC2_OTHER_PORTS=ON`, and it is unsupported.
+Switched off in this fork: the build stops unless it gets `-DMVC2_OTHER_PORTS=ON -DMVC2_ARCADE=ON` (the 3DS front end has
+only ever been built with both programs), and it is unsupported.
 
 One build for the Old 3DS and 2DS, which on a New 3DS also turns on the faster CPU. With `DEVKITPRO` set:
 
-    cmake -G Ninja -B build-3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DMVC2_OTHER_PORTS=ON
+    cmake -G Ninja -B build-3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DMVC2_OTHER_PORTS=ON -DMVC2_ARCADE=ON
     ninja -C build-3ds
 
 That makes `mvc2.3dsx`, and `mvc2.cia` too when `makerom` and `bannertool` are on the path. On an Old 3DS
@@ -416,7 +431,9 @@ PSP-3000 or PSP Go (64 MB) with custom firmware; [PSP.md](PSP.md) has the rest.
 
 ## Which game it runs
 
-At start-up `mvc2` looks for each version's data, checking that the files are there with the right sizes
+`mvc2dc.exe`, the fork's build, runs the Dreamcast version and looks only for the disc's files; the rest of this section
+describes `mvc2.exe`, which holds both programs and is switched off (`-DMVC2_ARCADE=ON` builds it). At start-up `mvc2`
+looks for each version's data, checking that the files are there with the right sizes
 (it does not read them through):
 
 - the arcade's: the MAME `mvsc2` set (`epr-23085a.ic11` and `mpr-23048.ic17s` to `mpr-23084.ic32s`), or its

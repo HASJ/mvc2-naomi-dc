@@ -317,7 +317,7 @@ erDiagram
 
 #### [MODIFY] [Ultimate Marvel vs Super Capcom 2.md](file:///j:/Users/Dudu/Documents/Programas/XMvSF2/Ultimate%20Marvel%20vs%20Super%20Capcom%202.md)
 - Update checklist statuses under `# Netplay` as each milestone is completed and verified.
-- After every build of `mvc2-naomi-dc/ports/build`, run `cmake --install mvc2-naomi-dc/ports/build --prefix mvc2-naomi-dc/ports/build-dist` so `mvc2.exe`, `mvc2dc.exe`, and `patches/` in `build-dist` are always up to date.
+- After every build of `mvc2-naomi-dc/ports/build`, run `cmake --install mvc2-naomi-dc/ports/build --prefix mvc2-naomi-dc/ports/build-dist` so `mvc2dc.exe` (and `mvc2.exe`, in a build made with `-DMVC2_ARCADE=ON`) and `patches/` in `build-dist` are always up to date.
 
 ---
 

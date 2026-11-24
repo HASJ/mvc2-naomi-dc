@@ -41,7 +41,9 @@ A bump sets the numbers after it to 0, and none of them carries into the one bef
 
 ## Platforms
 
-This fork builds for **Windows only**. The mod's training mode, netplay and measurement harness are compiled only on Windows, and nothing tests the mod's gameplay changes on the 3DS, the PSP or Linux. Those ports are kept in `ports/` but switched off: the CMake build stops with a message unless it gets `-DMVC2_OTHER_PORTS=ON`, and the 3DS and PSP jobs of the GitHub workflows (`.github/workflows/build.yml`, `release.yml`) are disabled with `if: false`. No source file was removed, so switching them on again means passing the option and removing those `if` lines. A build made that way is unsupported.
+This fork builds for **Windows only**, and it builds the **Dreamcast version** alone. The mod's training mode, netplay and measurement harness are compiled only on Windows, the mod's character data reaches the game only through the Dreamcast disc, and nothing tests the mod's gameplay changes on the arcade version, the 3DS, the PSP or Linux. The Windows build makes `mvc2dc.exe`, which plays the Dreamcast version from the files of your own USA disc, and releases carry that alone.
+
+The rest is kept in the source but switched off. The arcade version (the arcade's program and `mvc2.exe`, which holds both programs) builds only with `-DMVC2_ARCADE=ON`. The 3DS, the PSP and Linux ports are kept in `ports/`: the CMake build stops with a message unless it gets `-DMVC2_OTHER_PORTS=ON` (and the 3DS also needs `-DMVC2_ARCADE=ON`), and the 3DS and PSP jobs of the GitHub workflows (`.github/workflows/build.yml`, `release.yml`) are disabled with `if: false`. No source file was removed, so switching one on again means passing its options and, for the 3DS and PSP, removing those `if` lines. A build made that way is unsupported.
 
 ## Upstream Decompilation Base
 
@@ -69,7 +71,8 @@ assembler (the SH-4 is the CPU of both machines), so people can read it and chan
 for both. Where the Dreamcast differs, the file says so with `#ifdef TARGET_DC`.
 
 The same C also runs elsewhere. `ports/` compiles it into a PC and a 3DS version of the game, which play from
-your own ROM set or disc. In this fork only the PC (Windows) build is switched on; see "Platforms" above.
+your own ROM set or disc. In this fork only the PC (Windows) build is switched on, and it builds the Dreamcast version
+alone; see "Platforms" above.
 
 For a tour of how the game itself works (the frame loop, inputs, special moves, hit boxes, damage), read
 `docs/HOW_THE_GAME_WORKS.md`.
@@ -89,7 +92,7 @@ To build a port, which plays the game on another machine:
 
 - PC (Windows): [ports/README.md](ports/README.md)
 - Nintendo 3DS: [ports/3DS.md](ports/3DS.md). Both versions run at full speed, 60 fps, on every 3DS and 2DS,
-  the original models too. This fork has the 3DS port switched off; it builds only with `-DMVC2_OTHER_PORTS=ON`.
+  the original models too. This fork has the 3DS port switched off; it builds only with `-DMVC2_OTHER_PORTS=ON -DMVC2_ARCADE=ON`.
 
 These need only GCC, CMake, Python 3 and SDL3, or devkitPro for the 3DS. In upstream the releases have them ready to
 play; this fork's releases carry the Windows build only.

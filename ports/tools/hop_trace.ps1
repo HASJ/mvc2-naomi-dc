@@ -10,10 +10,10 @@
 
   -Press   the MVC2_PRESS string: [n][+dur]:[p1:|p2:]key,...  (keys: start up down left right b1-b6 coin sjump dash)
   -Frames  MVC2_FRAMES, the run's length in frames
-  -Dc      run the Dreamcast version (mvc2.exe --dc) instead of the arcade one
+  -Dc      accepted and ignored: the script always starts mvc2dc.exe (the Dreamcast version) from ports/build-dist
   -Shots   optional MVC2_SHOT frames, e.g. '600,900' (writes shot_n.bmp in build-dist)
   -Menu    put the recorded Dreamcast menu route ($MenuDc) in front of -Press: P1 Ruby Heart (pl 13) against
-           Cable, the fight under way by frame 4500. Implies -Dc.
+           Cable, the fight under way by frame 4500.
   -Point   with -Menu, P1's point character as a hex id (include/fighter.h), e.g. 05 for Strider: the cursor is
            walked there on the Dreamcast grid (ef05_home_grid_tbl, src/ef05_card.c) before the first pick; the
            other two picks are the cells to its right.

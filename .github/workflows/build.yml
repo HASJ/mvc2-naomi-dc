@@ -1,7 +1,8 @@
 name: Build
 
-# Builds the Windows port. The 3DS and PSP jobs are kept but switched off (`if: false`): the mod is built and tested
-# on Windows only. The ROM-exact builds can't run here: SHC and Sega's SDK libraries can't be redistributed.
+# Builds the Windows port: the Dreamcast version alone (mvc2dc.exe), as the arcade version is switched off (-DMVC2_ARCADE=ON
+# builds it). The 3DS and PSP jobs are kept but switched off (`if: false`): the mod is built and tested on Windows only.
+# The ROM-exact builds can't run here: SHC and Sega's SDK libraries can't be redistributed.
 on:
   push:
   pull_request:
@@ -14,7 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # switched off: to build the 3DS again, remove the `if` line (the configure lines already pass -DMVC2_OTHER_PORTS=ON)
+  # switched off: to build the 3DS again, remove the `if` line (the configure lines already pass -DMVC2_OTHER_PORTS=ON
+  # and -DMVC2_ARCADE=ON: the 3DS front end has only ever been built with the arcade program too)
   ctr:
     name: 3DS
     if: false
@@ -40,13 +42,13 @@ jobs:
       - name: Build
         run: |
           cmake -G Ninja -B build-3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DDEVKITPRO="$DEVKITPRO" \
-            -DMVC2_OTHER_PORTS=ON
+            -DMVC2_OTHER_PORTS=ON -DMVC2_ARCADE=ON
           ninja -C build-3ds
 
       - name: Build the Old 3DS test build
         run: |
           cmake -G Ninja -B build-o3ds -DCMAKE_TOOLCHAIN_FILE=port/cmake/3ds-native.cmake -DDEVKITPRO="$DEVKITPRO" \
-            -DOLD_3DS_TEST=ON -DMVC2_OTHER_PORTS=ON
+            -DOLD_3DS_TEST=ON -DMVC2_OTHER_PORTS=ON -DMVC2_ARCADE=ON
           ninja -C build-o3ds
 
   # switched off: to build the PSP again, remove the `if` line (the configure line already passes -DMVC2_OTHER_PORTS=ON)

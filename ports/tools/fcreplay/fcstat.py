@@ -5,6 +5,9 @@ or the clock differ, and prints what.
 
   python -I tools/fcreplay/fcstat.py SCRDDIR OUTDIR [--fight=N] [--exe=mvc2.exe] [--lag=N] [--j=4]
       [--session[=FRAMES]]   one run from the select on, synced once
+
+It replays arcade (Fightcade) matches, so it needs a build with -DMVC2_ARCADE=ON (mvc2.exe, arc.o): the fork's default
+build makes mvc2dc.exe alone.
 """
 import glob, json, os, re, struct, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
