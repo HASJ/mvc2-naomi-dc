@@ -1283,7 +1283,7 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
         "sp_lariat": {"form": "normal",
                       "form_variants": {"mecha": {"states_remove": ["21:1"], "hits_remove": [52]}}}
       },
-      "extra_moves": [{"key": "x", "name": "...", "command": "", "kind": "Special",
+      "extra_moves": [{"key": "x", "name": "...", "command": "", "kind": "Special", "form": "giant",
                        "states": [["21", 4, "label"]], "hits": [[48, "label"]]}]
     }
     ```
@@ -1349,6 +1349,10 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
     for em in data.get("extra_moves") or []:
         mv = MoveEntry(key=em["key"], name=em["name"], command=em.get("command", ""), kind=em.get("kind", "Special"))
         mv.versions = [Version("*", "All versions", ((0, 0), (1, 0), (0, 1), (1, 1)))]
+        if em.get("form"):  # an entry of a form (the giant monkey's normals)
+            mv.form = em["form"]
+            info = cat.forms.forms.get(mv.form) if cat.forms else None
+            mv.form_label = info.name if info else ""
         for s in em.get("states", []):
             g, i = _ref(s)
             mv.states.append(StateInfo(g, i, label=s[2] if len(s) > 2 else "", custom_label=True))

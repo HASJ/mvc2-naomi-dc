@@ -40,6 +40,7 @@
   },
   "moves": {
     "sp_lariat": {
+      "command": "PP",
       "form": "normal",
       "form_variants": {
         "mecha": {
@@ -53,6 +54,7 @@
       }
     },
     "sp_qlariat": {
+      "command": "KK",
       "form": "normal",
       "form_variants": {
         "mecha": {
@@ -62,6 +64,22 @@
           "hits_remove": [
             53
           ]
+        }
+      }
+    },
+    "sp_lariat@mecha": {
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3,pre:421+LK|wait_act"
+        }
+      }
+    },
+    "sp_qlariat@mecha": {
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3,pre:421+LK|wait_act"
         }
       }
     },

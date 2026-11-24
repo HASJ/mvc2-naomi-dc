@@ -607,12 +607,25 @@ class AirborneAdvantageMergeTests(unittest.TestCase):
     st/act/rec (or in a column the generator did fill) is a mismatch."""
 
     @staticmethod
-    def merge(row_values, measured_values, adv_dash=("hit", "blk")):
+    def merge(row_values, measured_values, adv_dash=("hit", "blk"), note=""):
         row = gm.Row("Normals", "Jump LK", "j.LK", move_id="norm_jlk", src="C", adv_dash=adv_dash, **row_values)
         page = gm.CharPage(0, "Ryu", rows=[row])
         st, act, rec, hit, blk = measured_values
-        res = gm.Measured(0, "norm_jlk", "OK", st, act, "-", rec, hit, blk, "")
+        res = gm.Measured(0, "norm_jlk", "OK", st, act, "-", rec, hit, blk, note)
         return row, gm.merge_measured([page], [res])
+
+    def test_a_box_that_lasts_until_the_landing_lists_no_active_frames(self):
+        # the harness saw the box on the frame before the landing: the generator's 3 is a lower bound, the measured 20 an arc
+        row, mismatches = self.merge(
+            dict(st="10", act="3", rec="-"), ("10", "20", "0", "+18", "+13"), adv_dash=("rec", "hit", "blk"), note="keep_act,keep_rec,until_land"
+        )
+        self.assertEqual(mismatches, [])
+        self.assertEqual((row.act, row.rec), ("-", "-"))
+
+    def test_a_box_cut_by_the_landing_without_the_flag_keeps_its_active_frames(self):
+        row, mismatches = self.merge(dict(st="10", act="3", rec="-"), ("10", "3", "0", "+18", "+13"), adv_dash=("rec", "hit", "blk"), note="keep_rec")
+        self.assertEqual(mismatches, [])
+        self.assertEqual(row.act, "3")
 
     def test_a_dash_column_is_not_a_mismatch_and_shows_the_measured_number(self):
         row, mismatches = self.merge(dict(st="5", act="4", rec="9"), ("5", "4", "9", "+3", "+1"))
@@ -2153,6 +2166,131 @@ class FullPageBatchETests(unittest.TestCase):
                 bad.append((f[1], f[2], f[3]))
         self.assertEqual(seen, set(self.PAGES))
         self.assertEqual(bad, [])
+
+
+class FormMoveRowTests(unittest.TestCase):
+    """Moves the harness reaches only through a setup: a form's own moves, point-blank starts and the form-bound recovery."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name)
+        gm.main(["--no-measured", "--out-root", str(cls.out)])
+        cls.jobs = gm.Outputs.under(cls.out).jobs.read_text(encoding="utf-8").splitlines()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def job(self, char_id, key):
+        block = None
+        for line in self.jobs:
+            f = line.split("	")
+            if f[0] == "CHAR":
+                block = int(f[1], 16)
+            elif block == char_id and f[1] == key:
+                return line
+        self.fail(f"{key} not in {char_id:02x}")
+
+    def test_giant_sonson_normals_are_rows_of_the_giant_form(self):
+        cat = mc.build_catalog(REPO, 0x14)
+        for key, state in (("giant_lp", (22, 32)), ("giant_hp", (22, 52)), ("giant_rush", (22, 33))):
+            move = cat.move_by_key(key)
+            self.assertEqual(move.form, "giant", key)
+            self.assertIn(state, [(s.group, s.anim) for s in move.states], key)
+        lp = self.job(0x14, "giant_lp:*")
+        self.assertIn("pre:214+PP|150", lp)  # the giant has grown before the punch is pressed
+        self.assertIn("no_idle", lp)
+        self.assertTrue(self.job(0x14, "giant_hp:*").endswith("no_idle,form:giant"))
+        self.assertTrue(self.job(0x14, "giant_rush:*").endswith("skip"))  # its blows are effects: no box of its own to time
+
+    def test_mecha_zangief_lariats_are_measured_in_the_form(self):
+        for key in ("sp_lariat@mecha:*", "sp_qlariat@mecha:*"):
+            self.assertIn("pre:421+LK|wait_act,form:mecha", self.job(0x01, key))
+
+    def test_crackdown_is_measured_point_blank(self):
+        for key in ("sp_crackdown:LK", "sp_crackdown:HK"):
+            self.assertIn("point_blank", self.job(0x17, key))
+
+    @staticmethod
+    def measured_rows():
+        path = Path(__file__).resolve().parent / "movelist_measured.txt"
+        return [line.split("	") + [""] * 11 for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("RES	")]
+
+    def test_no_chained_normal_is_marked_as_lasting_until_the_landing(self):
+        # the harness proves `until_land` with a pass pressed early (tm_early_pass) and never for a chain job, whose box the contact's
+        # hitstop cuts: a chained air normal the floor cut keeps its own active frames (the 17 rows round 2 got wrong)
+        bad = [(f[1], f[2]) for f in self.measured_rows() if "until_land" in f[10].split(",") and "chain" in f[10].split(",")]
+        self.assertEqual(bad, [])
+
+    def test_no_measured_chain_row_is_an_unproven_pass(self):
+        # a chain job with no startup and neither a hit nor a block number never touched P2 with the chained normal: the harness
+        # answers RANGE_UNPROVEN (the row stays computed), never an OK row the page would show as [M]
+        bad = [(f[1], f[2]) for f in self.measured_rows() if f[3] == "OK" and "chain" in f[10].split(",") and f[4] in ("0", "-") and f[8] == "-" and f[9] == "-"]
+        self.assertEqual(bad, [])
+
+    def test_an_air_chain_row_is_ok_only_with_a_measured_column(self):
+        # an air chain job (a jump, then j.MP / j.MK as the second press) proves something only if the second press began in the air and
+        # touched P2 (training_measure.c: chain_contact, chain_st). A press that came out on the ground after the light normal whiffed is a
+        # standing normal: such a row is RANGE_UNPROVEN, so an OK one has a hit or block number and a startup, or says it keeps the computed one
+        air_chain = set()
+        cur = None
+        for line in (Path(__file__).resolve().parent / "movelist_measure_jobs.txt").read_text(encoding="utf-8").splitlines():
+            f = line.split("	")
+            if f[0] == "CHAR":
+                cur = f[1]
+            elif f[0] == "JOB" and len(f) > 5 and ("MP" in f[3] or "MK" in f[3]) and ("air:" in f[5] or "air_fwd:" in f[5]):
+                air_chain.add((cur, f[1]))
+        rows = [f for f in self.measured_rows() if (f[1], f[2]) in air_chain]
+        self.assertGreater(len(rows), 50)
+        bad = [(f[1], f[2]) for f in rows if f[3] == "OK" and f[8] == "-" and f[9] == "-"]
+        self.assertEqual(bad, [])
+        bad = [(f[1], f[2]) for f in rows if f[3] == "OK" and f[4] in ("0", "-") and "keep_st" not in f[10].split(",")]
+        self.assertEqual(bad, [])
+        self.assertTrue(any(f[3] == "RANGE_UNPROVEN" and f[10].startswith("chain_not_air") for f in rows))
+
+
+class ComputedColumnNoteTests(unittest.TestCase):
+    """A measured row that shows a generator number in a column the harness did not observe says so in its Properties."""
+
+    @staticmethod
+    def merge(row_values, measured, note, adv_dash=()):
+        row = gm.Row("Normals", "Jump MK", "j.MK", move_id="norm_jmk", src="C", adv_dash=adv_dash, **row_values)
+        row.computed = row.values()
+        page = gm.CharPage(0, "Ryu", rows=[row])
+        st, act, rec, hit, blk = measured
+        gm.merge_measured([page], [gm.Measured(0, "norm_jmk", "OK", st, act, "-", rec, hit, blk, note)])
+        return row
+
+    def test_a_kept_recovery_is_named(self):
+        row = self.merge(dict(st="6", act="3", rec="9", hit="-", blk="-"), ("6", "3", "0", "+2", "+1"), "keep_rec", adv_dash=("hit", "blk"))
+        self.assertEqual((row.src, row.rec, row.props), ("M", "9", ["Calc:Rec"]))
+
+    def test_every_computed_column_is_named_and_a_dash_is_not(self):
+        row = self.merge(dict(st="10", act="3", rec="-", hit="KD", blk="-"), ("10", "20", "0", "-", "-"), "keep_act,until_land,keep_rec", adv_dash=("rec", "blk"))
+        # act is listed as "-" (until_land), rec has no computed number, blk none: only Hit (the harness left "-") is computed
+        self.assertEqual((row.act, row.rec, row.hit, row.props), ("-", "-", "KD", ["Calc:Hit"]))
+        row = self.merge(dict(st="5", act="4", rec="8", hit="+1", blk="-2"), ("0", "0", "0", "-", "-"), "keep_st,keep_act,keep_rec")
+        self.assertEqual(row.props, ["Calc:St/Act/Rec/Hit/Blk"])
+
+    def test_a_row_without_a_flag_names_a_computed_hit_or_block(self):
+        # no keep_* flag, but the harness left Hit and Blk at "-" (a whiff): the page shows the generator's numbers there
+        row = self.merge(dict(st="6", act="3", rec="9", hit="+1", blk="-1"), ("6", "3", "9", "-", "-"), "whiffed,unblocked")
+        self.assertEqual((row.hit, row.blk, row.props), ("+1", "-1", ["Calc:Hit/Blk"]))
+        row = self.merge(dict(st="6", act="3", rec="9", hit="+1", blk="-1"), ("6", "3", "9", "+4", "-"), "unblocked")
+        self.assertEqual((row.hit, row.blk, row.props), ("+4", "-1", ["Calc:Blk"]))
+
+    def test_a_row_with_every_column_measured_gets_no_note(self):
+        row = self.merge(dict(st="6", act="3", rec="9", hit="+1", blk="-1"), ("6", "3", "9", "+4", "-3"), "")
+        self.assertEqual(row.props, [])
+        row = self.merge(dict(st="6", act="3", rec="9", hit="-", blk="-"), ("6", "3", "9", "-", "-"), "whiffed")  # nothing to name: both are "-"
+        self.assertEqual(row.props, [])
+
+    def test_a_computed_string_cut_to_the_column_width_is_still_named(self):
+        long = "Dizzy/KD"  # 8 characters: the page cuts it to MAX_FIELD
+        self.assertGreater(len(long), gm.MAX_FIELD)
+        row = self.merge(dict(st="6", act="3", rec="9", hit=long, blk="-1"), ("6", "3", "9", "-", "-3"), "whiffed")
+        self.assertEqual((row.hit, row.blk, row.props), (long[: gm.MAX_FIELD], "-3", ["Calc:Hit"]))
 
 
 if __name__ == "__main__":

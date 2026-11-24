@@ -61,6 +61,76 @@
     },
     "sp_enou_auto": {
       "form": "giant"
+    },
+    "giant_lp": {
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3,pre:214+PP|150,no_idle"
+        }
+      }
+    },
+    "giant_hp": {
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,gauge:3,pre:214+PP|150,no_idle"
+        }
+      }
+    },
+    "giant_rush": {
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "skip",
+          "display": "K"
+        }
+      }
     }
-  }
+  },
+  "extra_moves": [
+    {
+      "key": "giant_lp",
+      "name": "Giant LP (downward punch)",
+      "command": "LP",
+      "kind": "Special",
+      "form": "giant",
+      "states": [
+        [22, 32, "Giant LP: punch"]
+      ],
+      "hits": [
+        [67, "Giant LP"]
+      ]
+    },
+    {
+      "key": "giant_hp",
+      "name": "Giant HP (uppercut)",
+      "command": "HP",
+      "kind": "Special",
+      "form": "giant",
+      "states": [
+        [22, 52, "Giant HP: punch"]
+      ],
+      "hits": [
+        [68, "Giant HP"]
+      ]
+    },
+    {
+      "key": "giant_rush",
+      "name": "Giant Rush (K)",
+      "command": "LK",
+      "kind": "Special",
+      "form": "giant",
+      "states": [
+        [22, 33, "Giant rush: wind-up"],
+        [22, 41, "Giant rush: blows"]
+      ],
+      "hits": [
+        [69, "Giant rush"]
+      ]
+    }
+  ],
+  "notes": [
+    "Giant Rush (K): the blows are effects that SonSon's rush spawns, not a box of his own, so it is listed without frame data"
+  ]
 }

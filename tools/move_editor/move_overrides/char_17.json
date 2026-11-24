@@ -23,6 +23,9 @@
       "atck_no": "0x12"
     }
   ],
+  "notes": [
+    "Crackdown: the start-up is measured point-blank, where the dash ends at once; from range the dash adds frames, up to 24 in all for LK and 28 for HK (measured from mid-stage)"
+  ],
   "throw_names": {
     "j.2/4/6+HK": "Air Throw"
   },
@@ -43,7 +46,13 @@
       "name": "Viper Beam"
     },
     "sp_crackdown": {
-      "name": "Crackdown"
+      "name": "Crackdown",
+      "measure": {
+        "*": {
+          "distance": "close",
+          "setup": "close,point_blank"
+        }
+      }
     },
     "sp_electrap": {
       "name": "Electrap"

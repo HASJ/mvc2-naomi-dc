@@ -1469,9 +1469,40 @@ def merge_measured(pages: Sequence[CharPage], results: Sequence[Measured]) -> Li
             row.notes = [n for n in row.notes if n != stale]
             page.notes = [n for n in page.notes if n != stale]
         skip = _dashed_columns(row, computed)
+        if "until_land" in res.note.split(","):
+            # the box lasted until the landing (a dive kick): how long depends on the arc, so the page lists no active frames
+            row.act = measured["act"] = "-"
+            skip = skip + ("act",)
+            note = f"{row.name}: stays active until it lands, so the active frames are not listed"
+            if note not in page.notes:
+                page.notes.append(note)
+        calc = _computed_columns(row, res, computed)
+        if calc:
+            row.props.append("Calc:" + "/".join(calc))
         if any(measured[k] != computed.get(k, "-") for k in measured if k not in skip):
             mismatches.append(_entry(page, row, computed, measured, res, skip))
     return mismatches
+
+
+COLUMN_LABELS = (("st", "St"), ("act", "Act"), ("rec", "Rec"), ("hit", "Hit"), ("blk", "Blk"))
+
+
+def _computed_columns(row: Row, res: Measured, computed: Dict[str, str]) -> List[str]:
+    """The column labels of a measured row that show a computed value, for its Properties (`Calc:Rec`, `Calc:Act/Rec`).
+
+    The row keeps `[M]`, the one letter the in-game reader takes. A St / Act / Rec the harness did not observe
+    (`keep_st` / `keep_act` / `keep_rec` in its note) shows the generator's number, and so does a Hit or Blk the harness left at
+    `-` (a whiff, an unblockable, a chained press that did not touch), with or without a flag; the Properties name every such
+    column that shows a number, so a reader does not take it for measured. A column whose shown value is `-` has no number to
+    name. The computed value is cut to `MAX_FIELD` like the shown one before the two are compared."""
+    flags = set(res.note.split(","))
+    shown = row.values()
+    out = []
+    for key, label in COLUMN_LABELS:
+        kept = f"keep_{key}" in flags if key in ("st", "act", "rec") else _norm_num(getattr(res, key)) == "-"
+        if kept and shown[key] != "-" and shown[key] == computed.get(key, "-")[:MAX_FIELD]:
+            out.append(label)
+    return out
 
 
 def _delta(a: str, b: str) -> Optional[int]:
