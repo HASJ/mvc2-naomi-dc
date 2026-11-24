@@ -271,6 +271,10 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 
 # v0.7: All characters modified
+- [] Wall/Ground Bounce
+  - [] Limit a move's number of "bounce knockdowns" — the hits that launch the enemies after the first ground/wall bounce that knockdown the victims down instead of bounce them
+- [] Move Editor
+  - [] Some moves have different hitboxes in different animation frames, such as Juggernaut's j.HP. Find a way to edit those hitboxes' properties together or independently
 - [] Allow assist calling during throws
   - [] Costs 25% gauge units
   - [] Active tag possible
