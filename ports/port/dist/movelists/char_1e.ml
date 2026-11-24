@@ -8,27 +8,27 @@ TRAIT	Gou Shouryuuken hits several times; the hits left differ between hit and b
 TRAIT	Ashura Senkuu teleports forward (623) or back (421) with both punches or both kicks together (PP or KK); it has no hitbox.
 TRAIT	Messatsu Gou Hadou lasts longer the more buttons are pressed while the beam is out.
 TRAIT	Shun Goku Satsu (LP, LP, 6, LK, HP) glides in and, if it catches, becomes a flurry of hits.
-MOVE	NORM	Stand LP	5LP	5	3	3	+6	+5	M	
-MOVE	NORM	Stand MP	5MP	4	7	14	-2	-7	M	
+MOVE	NORM	Stand LP	5LP	5	3	3	+6	+5	M	Calc:Blk
+MOVE	NORM	Stand MP	5MP	4	7	14	-2	-7	M	Calc:Act/Blk
 MOVE	NORM	Stand HP	5HP	6	8	16	+1	-6	M	
 MOVE	NORM	Stand LK	5LK	7	10	6	-4	-5	M	
-MOVE	NORM	Stand MK	5MK	6	16	8	+5	+0	M	
+MOVE	NORM	Stand MK	5MK	6	16	8	+5	+0	M	Calc:Act
 MOVE	NORM	Stand HK	5HK	10	8	7	+10	+3	M	
 MOVE	NORM	Crouch LP	2LP	4	4	4	+4	+3	M	
-MOVE	NORM	Crouch MP	2MP	5	4	8	+7	+2	M	
+MOVE	NORM	Crouch MP	2MP	5	4	8	+7	+2	M	Calc:Act
 MOVE	NORM	Crouch HP	2HP	5	12	11	Launch	-5	M	Launcher
 MOVE	NORM	Crouch LK	2LK	5	6	4	+2	+1	M	Low
-MOVE	NORM	Crouch MK	2MK	6	6	8	+5	+0	M	Low
+MOVE	NORM	Crouch MK	2MK	6	6	8	+5	+0	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	7	6	26	KD	-14	M	Low
 MOVE	NORM	Jump LP	j.LP	6	10	0	+10	+9	M	Overhead
-MOVE	NORM	Jump MP	j.MP	6	8	2	+17	+12	M	Overhead
+MOVE	NORM	Jump MP	j.MP	6	8	2	+17	+12	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	9	6	4	+14	+9	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	8	10	0	+8	+7	M	Overhead
-MOVE	NORM	Jump MK	j.MK	10	7	9	-	-	M	Overhead
+MOVE	NORM	Jump MK	j.MK	10	7	9	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	8	6	8	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Zugai Hasatsu	6+HP	27	8	16	-1	-6	M	Overhead
 MOVE	CMD	Hop Kick	6+HK	17	2	9	+8	+3	M	
-MOVE	CMD	Jump Up MK	j.8MK	5	12	4	+16	+11	M	Overhead
+MOVE	CMD	Jump Up MK	j.8MK	5	12	4	+16	+11	M	Overhead,Calc:Act/Rec
 MOVE	CMD	Jump Up HK	j.8HK	13	6	9	+13	+8	M	Overhead,AirFin
 MOVE	CMD	Jigoku Guruma	63214+HK	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw

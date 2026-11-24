@@ -9,26 +9,26 @@ TRAIT	Shinkuu Hadouken lasts longer the more buttons are mashed while it is out.
 TRAIT	Shin Shoryuken dashes first; if the dash hits, it turns into the rush and the rising uppercut, otherwise it ends in a jump.
 TRAIT	6+HP is a stepping punch with a second hit on the animation's mark.
 MOVE	NORM	Stand LP	5LP	4	3	8	+4	+3	M	
-MOVE	NORM	Stand MP	5MP	6	6	16	-1	-6	M	
+MOVE	NORM	Stand MP	5MP	6	6	16	-1	-6	M	Calc:Act
 MOVE	NORM	Stand HP	5HP	9	3	16	+6	-1	M	
 MOVE	NORM	Stand LK	5LK	4	2	12	+0	-1	M	
-MOVE	NORM	Stand MK	5MK	9	10	24	-5	-10	M	
+MOVE	NORM	Stand MK	5MK	9	10	24	-5	-10	M	Calc:Act/Rec
 MOVE	NORM	Stand HK	5HK	9	8	18	-1	-8	M	
 MOVE	NORM	Crouch LP	2LP	4	3	9	+3	+2	M	
-MOVE	NORM	Crouch MP	2MP	7	4	10	+5	+0	M	
+MOVE	NORM	Crouch MP	2MP	7	4	10	+5	+0	M	Calc:Act
 MOVE	NORM	Crouch HP	2HP	10	5	21	Launch	-6	M	Launcher
 MOVE	NORM	Crouch LK	2LK	5	2	8	+4	+3	M	Low
-MOVE	NORM	Crouch MK	2MK	7	3	13	+3	-2	M	Low
+MOVE	NORM	Crouch MK	2MK	7	3	13	+3	-2	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	10	4	33	KD	-19	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	5	+6	+5	M	Overhead
-MOVE	NORM	Jump MP	j.MP	10	11	-	-	-	M	Overhead
+MOVE	NORM	Jump MP	j.MP	10	11	-	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	9	5	13	+11	+6	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	8	10	0	+7	+6	M	Overhead
-MOVE	NORM	Jump MK	j.MK	10	7	9	+18	-	M	Overhead
+MOVE	NORM	Jump MK	j.MK	10	7	9	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	8	6	8	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Collarbone Breaker	6+HP	23	8	20	+1	-6	M	Overhead
 MOVE	CMD	Jumping Kick	6+HK	19	2	14	-4	-5	M	
-MOVE	CMD	Jump Up MK	j.8MK	7	4	12	+17	+12	M	Overhead
+MOVE	CMD	Jump Up MK	j.8MK	7	4	12	+17	+12	M	Overhead,Calc:Act/Rec
 MOVE	CMD	Jump Up HK	j.8HK	8	6	13	+5	+4	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Hadouken (LP)	236+LP	7	1	41	-10	-17	M	Projectile

@@ -20,25 +20,25 @@ Assists
 Normals
 -------
   Move      | Input | St | Act   | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+-------+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 5  | 3     | 20  | -11    | -12 | [M] |
-  Stand MP  | 5MP   | 10 | 12(4) | 17  | -2     | -22 | [M] |
+  ----------+-------+----+-------+-----+--------+-----+-----+-------------------------------
+  Stand LP  | 5LP   | 5  | 3     | 20  | -11    | -12 | [M] | Calc:Blk
+  Stand MP  | 5MP   | 10 | 12(4) | 17  | -2     | -22 | [M] | Calc:Act/Blk
   Stand HP  | 5HP   | 11 | 2     | 45  | -22    | -29 | [M] |
-  Stand LK  | 5LK   | 4  | 4     | 16  | -8     | -9  | [M] |
-  Stand MK  | 5MK   | 9  | 5     | 22  | -8     | -13 | [M] |
+  Stand LK  | 5LK   | 4  | 4     | 16  | -8     | -9  | [M] | Calc:Blk
+  Stand MK  | 5MK   | 9  | 5     | 22  | -8     | -13 | [M] | Calc:Act/Blk
   Stand HK  | 5HK   | 16 | 1     | 31  | Launch | -14 | [M] |
   Crouch LP | 2LP   | 4  | 3     | 13  | -4     | -5  | [M] | Low
-  Crouch MP | 2MP   | 10 | 3     | 17  | -2     | -13 | [M] |
+  Crouch MP | 2MP   | 10 | 3     | 17  | -2     | -13 | [M] | Calc:Act/Blk
   Crouch HP | 2HP   | 11 | 2     | 37  | Launch | -21 | [M] | Launcher
   Crouch LK | 2LK   | 5  | 3     | 12  | -3     | -4  | [M] |
-  Crouch MK | 2MK   | 8  | 2     | 22  | Launch | -10 | [M] |
+  Crouch MK | 2MK   | 8  | 2     | 22  | Launch | -10 | [M] | Calc:Act
   Crouch HK | 2HK   | 11 | 3     | 34  | KD     | -19 | [M] | Low
   Jump LP   | j.LP  | 6  | 10    | 16  | -14    | -15 | [M] | Overhead
-  Jump MP   | j.MP  | 6  | 9     | 17  | -2     | -3  | [M] | Overhead
-  Jump HP   | j.HP  | 10 | 2     | 25  | -14    | -19 | [M] | Overhead,Air Finisher
+  Jump MP   | j.MP  | 6  | 9     | 12  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 10 | 2     | 243 | -14    | -19 | [M] | Overhead,Air Finisher,Calc:Rec
   Jump LK   | j.LK  | 5  | 18    | 4   | +6     | +5  | [M] | Overhead
-  Jump MK   | j.MK  | 6  | 2     | 14  | +18    | +13 | [M] | Overhead
-  Jump HK   | j.HK  | 9  | 1     | 27  | +16    | +9  | [M] | Overhead,Air Finisher
+  Jump MK   | j.MK  | 6  | 2     | 14  | +18    | +13 | [M] | Overhead,Calc:Act/Rec
+  Jump HK   | j.HK  | 9  | 1     | -   | +16    | +9  | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
@@ -52,7 +52,7 @@ Specials
   ----------------------+--------+----+--------+-----+-----+-----+-----+------------------------
   Shuriken              | 236+P  | 14 | 1      | 49  | -11 | -4  | [M] | Air Finisher,Projectile
   Hyakuretsutou         | P mash | 5  | 53(23) | 17  | -3  | -11 | [M] | Projectile
-  Running Hyakuretsutou | 6,6+P  | 5  | 3      | 20  | -11 | +10 | [M] |
+  Running Hyakuretsutou | 6,6+P  | 5  | 3      | 20  | -11 | +10 | [M] | Calc:Blk
 
 Hypers
 ------

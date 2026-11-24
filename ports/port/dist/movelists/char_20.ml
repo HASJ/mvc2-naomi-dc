@@ -9,22 +9,22 @@ TRAIT	Cat Spike (623+P) is a leap that comes down on the opponent.
 TRAIT	Hell Cat (63214+K) is a reach that becomes a throw when it catches.
 TRAIT	Dancing Flash (236+PP) is a roll that carries the opponent up into a flurry of hits; Please Help Me (214+KK) cannot be done in the air.
 MOVE	NORM	Stand LP	5LP	4	2	9	+1	+0	M	
-MOVE	NORM	Stand MP	5MP	6	2	18	-1	-6	M	
+MOVE	NORM	Stand MP	5MP	6	2	18	-1	-6	M	Calc:Act
 MOVE	NORM	Stand HP	5HP	10	11(7)	20	+7	-7	M	
 MOVE	NORM	Stand LK	5LK	4	2	10	+0	-1	M	
-MOVE	NORM	Stand MK	5MK	6	3	17	+2	-3	M	
+MOVE	NORM	Stand MK	5MK	6	3	17	+2	-3	M	Calc:Act/Rec
 MOVE	NORM	Stand HK	5HK	9	5	15	Launch	+3	M	Launcher
 MOVE	NORM	Crouch LP	2LP	4	2	6	+4	+3	M	
-MOVE	NORM	Crouch MP	2MP	6	4	12	+3	-2	M	
-MOVE	NORM	Crouch HP	2HP	8	6	10	Launch	+2	M	
+MOVE	NORM	Crouch MP	2MP	6	4	12	+3	-2	M	Calc:Act
+MOVE	NORM	Crouch HP	2HP	8	6	10	Launch	+2	M	Calc:Hit/Blk
 MOVE	NORM	Crouch LK	2LK	4	2	6	+4	+3	M	Low
-MOVE	NORM	Crouch MK	2MK	6	3	16	+0	-5	M	Low
+MOVE	NORM	Crouch MK	2MK	6	3	16	+0	-5	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	9	2	19	KD	-1	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	7	-5	-6	M	Overhead
-MOVE	NORM	Jump MP	j.MP	7	10(8)	9	+1	+0	M	Overhead
+MOVE	NORM	Jump MP	j.MP	7	10(8)	5	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	9	5	11	+22	+15	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	9	+3	+2	M	Overhead
-MOVE	NORM	Jump MK	j.MK	6	3	10	+0	-1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	6	3	10	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	9	4	13	+22	+15	M	Overhead,AirFin
 MOVE	CMD	Back HK	4+HK	8	10(6)	22	+0	-7	M	
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw

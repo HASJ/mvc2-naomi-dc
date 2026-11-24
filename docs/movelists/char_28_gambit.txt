@@ -21,23 +21,23 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 3  | 4   | 6   | +2     | +1  | [M] |
-  Stand MP  | 5MP   | 7  | 5   | 20  | -1     | -6  | [M] |
-  Stand HP  | 5HP   | 11 | 5   | 33  | Launch | -13 | [M] |
+  Stand LP  | 5LP   | 3  | 4   | 6   | +2     | +1  | [M] | Calc:Blk
+  Stand MP  | 5MP   | 7  | 5   | 20  | -1     | -6  | [M] | Calc:Act/Rec/Blk
+  Stand HP  | 5HP   | 11 | 5   | 33  | Launch | -13 | [M] | Calc:Blk
   Stand LK  | 5LK   | 3  | 3   | 8   | +4     | +3  | [M] |
-  Stand MK  | 5MK   | 7  | 4   | 10  | +5     | +0  | [M] |
+  Stand MK  | 5MK   | 7  | 4   | 10  | +5     | +0  | [M] | Calc:Act
   Stand HK  | 5HK   | 10 | 5   | 13  | +8     | +1  | [M] |
   Crouch LP | 2LP   | 3  | 2   | 8   | +2     | +1  | [M] |
-  Crouch MP | 2MP   | 8  | 4   | 17  | +2     | -3  | [M] |
+  Crouch MP | 2MP   | 8  | 4   | 17  | +2     | -3  | [M] | Calc:Act/Rec
   Crouch HP | 2HP   | 10 | 6   | 21  | Launch | -3  | [M] | Launcher
   Crouch LK | 2LK   | 6  | 4   | 11  | +1     | +0  | [M] | Low
-  Crouch MK | 2MK   | 7  | 4   | 21  | -6     | -11 | [M] | Low
+  Crouch MK | 2MK   | 7  | 4   | 21  | -6     | -11 | [M] | Low,Calc:Act
   Crouch HK | 2HK   | 12 | 4   | 28  | KD     | -14 | [M] | Low
   Jump LP   | j.LP  | 4  | 7   | 10  | -      | -   | [M] | Overhead
-  Jump MP   | j.MP  | 9  | 6   | 6   | +2     | +1  | [M] | Overhead
+  Jump MP   | j.MP  | 9  | 6   | 20  | -      | -   | [C] | Overhead
   Jump HP   | j.HP  | 13 | 5   | 21  | +16    | +11 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 4  | 8   | 12  | -      | -   | [M] | Overhead
-  Jump MK   | j.MK  | 8  | 5   | 12  | +4     | +3  | [M] | Overhead
+  Jump MK   | j.MK  | 8  | 5   | 18  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 9  | 8   | 14  | +15    | +10 | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -49,15 +49,15 @@ Command Normals
 Specials
 --------
   Move              | Input  | St | Act    | Rec | Hit | Blk | Src | Properties
-  ------------------+--------+----+--------+-----+-----+-----+-----+------------------------
+  ------------------+--------+----+--------+-----+-----+-----+-----+---------------------------------
   Kinetic Card (LP) | 236+LP | 23 | 1      | 26  | KD  | -6  | [M] | Air Finisher,Projectile
   Kinetic Card (HP) | 236+HP | 31 | 1      | 26  | KD  | -6  | [M] | Air Finisher,Projectile
-  Trick Card (LP)   | 214+LP | 29 | 1      | 29  | KD  | -13 | [M] | Air Finisher,Projectile
-  Trick Card (HP)   | 214+HP | 37 | 1      | 31  | KD  | -15 | [M] | Air Finisher,Projectile
+  Trick Card (LP)   | 214+LP | 29 | 1      | 29  | KD  | -13 | [M] | Air Finisher,Projectile,Calc:Blk
+  Trick Card (HP)   | 214+HP | 37 | 1      | 31  | KD  | -15 | [M] | Air Finisher,Projectile,Calc:Blk
   Cajun Slash (LP)  | 623+LP | 8  | 2      | 32  | KD  | -14 | [M] |
   Cajun Slash (HP)  | 623+HP | 20 | 34(10) | 15  | KD  | +1  | [M] |
-  Cajun Strike      | [2]8+K | 40 | 5      | 12  | KD  | -   | [M] |
-  Cajun Escape      | [2]8+P | 38 | 6      | 46  | KD  | +3  | [M] |
+  Cajun Strike      | [2]8+K | 40 | 5      | 12  | KD  | -   | [M] | Calc:Hit
+  Cajun Escape      | [2]8+P | 38 | 6      | 46  | KD  | +3  | [M] | Calc:Hit/Blk
 
 Hypers
 ------

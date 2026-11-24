@@ -20,24 +20,24 @@ Assists
 Normals
 -------
   Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+--------+-----+--------+-----+-----+----------------------
+  ----------+-------+----+--------+-----+--------+-----+-----+-------------------------------
   Stand LP  | 5LP   | 5  | 6      | 4   | +2     | +1  | [M] |
-  Stand MP  | 5MP   | 7  | 12     | 17  | +2     | -3  | [M] |
+  Stand MP  | 5MP   | 7  | 12     | 17  | +2     | -3  | [M] | Calc:Act
   Stand HP  | 5HP   | 11 | 34(14) | 47  | Launch | -54 | [M] |
   Stand LK  | 5LK   | 7  | 12     | 28  | KD     | -17 | [M] |
-  Stand MK  | 5MK   | 9  | 32     | 16  | -13    | -18 | [M] |
+  Stand MK  | 5MK   | 9  | 32     | 16  | -13    | -18 | [M] | Calc:Act
   Stand HK  | 5HK   | 13 | 2      | 46  | Launch | +7  | [M] |
   Crouch LP | 2LP   | 5  | 6      | 4   | +2     | +1  | [M] |
   Crouch MP | 2MP   | -  | -      | -   | -      | -   | [-] |
   Crouch HP | 2HP   | 11 | 4      | 38  | Launch | -24 | [M] | Launcher
   Crouch LK | 2LK   | 6  | 16     | 16  | -8     | -9  | [M] | Low
-  Crouch MK | 2MK   | 11 | 16     | 44  | Launch | -30 | [M] |
+  Crouch MK | 2MK   | 11 | 16     | 44  | Launch | -30 | [M] | Calc:Act/Rec
   Crouch HK | 2HK   | 9  | 14     | 14  | KD     | -10 | [M] | Low
   Jump LP   | j.LP  | 5  | 12     | 4   | -4     | -5  | [M] | Overhead
-  Jump MP   | j.MP  | 9  | 20     | 4   | +2     | +1  | [M] | Overhead
-  Jump HP   | j.HP  | 11 | 33(13) | 0   | +23    | +16 | [M] | Overhead,Air Finisher
+  Jump MP   | j.MP  | 9  | 20     | 8   | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 11 | 34(14) | 47  | +23    | +16 | [M] | Overhead,Air Finisher,Calc:Rec
   Jump LK   | j.LK  | 7  | 12     | 16  | +6     | +7  | [M] | Overhead
-  Jump MK   | j.MK  | 7  | 6      | 10  | -      | -   | [M] | Overhead
+  Jump MK   | j.MK  | 7  | 6      | 10  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 10 | 2      | 20  | +3     | -4  | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -49,11 +49,11 @@ Command Normals
 Specials
 --------
   Move             | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  -----------------+--------+----+-----+-----+--------+-----+-----+-----------
+  -----------------+--------+----+-----+-----+--------+-----+-----+------------------------
   Bonne Strike     | 236+K  | 7  | 18  | -   | Launch | -16 | [M] |
   Beacon Bomb (LP) | 236+LP | 44 | 1   | 33  | +149   | -16 | [M] | Projectile
-  Beacon Bomb (HP) | 236+HP | 44 | 1   | 33  | +149   | -16 | [M] | Projectile
-  Kobun Launch     | 623+P  | 20 | 1   | 35  | -17    | -18 | [M] | Projectile
+  Beacon Bomb (HP) | 236+HP | 44 | 1   | 33  | +149   | -16 | [M] | Projectile,Calc:Blk
+  Kobun Launch     | 623+P  | 20 | 1   | 35  | -17    | -18 | [M] | Projectile,Calc:Hit/Blk
 
 Hypers
 ------

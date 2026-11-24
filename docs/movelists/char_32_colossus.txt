@@ -20,25 +20,25 @@ Assists
 Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  ----------+-------+----+-----+-----+--------+-----+-----+-------------------------------
   Stand LP  | 5LP   | 4  | 4   | 5   | +4     | +3  | [M] |
-  Stand MP  | 5MP   | 10 | 3   | 17  | -1     | -6  | [M] |
+  Stand MP  | 5MP   | 10 | 3   | 17  | -1     | -6  | [M] | Calc:Act
   Stand HP  | 5HP   | 13 | 3   | 25  | Launch | -10 | [M] |
   Stand LK  | 5LK   | 5  | 5   | 8   | -1     | -2  | [M] |
-  Stand MK  | 5MK   | 6  | 4   | 20  | -4     | -9  | [M] |
+  Stand MK  | 5MK   | 6  | 4   | 20  | -4     | -9  | [M] | Calc:Act
   Stand HK  | 5HK   | 12 | 8   | 23  | Launch | -11 | [M] | Launcher
   Crouch LP | 2LP   | 5  | 4   | 5   | +4     | +3  | [M] |
-  Crouch MP | 2MP   | 6  | 3   | 16  | +0     | -5  | [M] |
+  Crouch MP | 2MP   | 6  | 3   | 16  | +0     | -5  | [M] | Calc:Act
   Crouch HP | 2HP   | 13 | 3   | 23  | +1     | -6  | [M] |
   Crouch LK | 2LK   | 5  | 7   | 8   | -1     | -2  | [M] | Low
-  Crouch MK | 2MK   | 10 | 3   | 21  | -4     | -9  | [M] | Low
+  Crouch MK | 2MK   | 10 | 3   | 21  | -4     | -9  | [M] | Low,Calc:Act
   Crouch HK | 2HK   | 8  | 5   | 24  | KD     | -10 | [M] | Low
   Jump LP   | j.LP  | 4  | 17  | 8   | +11    | +10 | [M] | Overhead
-  Jump MP   | j.MP  | 8  | 5   | 19  | -      | -   | [M] | Overhead
-  Jump HP   | j.HP  | 10 | 7   | 20  | +24    | +17 | [M] | Overhead,Air Finisher
+  Jump MP   | j.MP  | 8  | 5   | 19  | -      | -   | [C] | Overhead
+  Jump HP   | j.HP  | 10 | 7   | 23  | +24    | +17 | [M] | Overhead,Air Finisher,Calc:Rec
   Jump LK   | j.LK  | 5  | 6   | 16  | +11    | +10 | [M] | Overhead
-  Jump MK   | j.MK  | 6  | 5   | 8   | -1     | -2  | [M] | Overhead
-  Jump HK   | j.HK  | 12 | 5   | 20  | +21    | +14 | [M] | Overhead,Air Finisher
+  Jump MK   | j.MK  | 6  | 5   | 23  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 12 | 5   | 22  | +21    | +14 | [M] | Overhead,Air Finisher,Calc:Rec
 
 Command Normals
 ---------------

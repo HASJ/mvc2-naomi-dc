@@ -20,25 +20,25 @@ Assists
 Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 7  | 4   | 4   | +4     | +3  | [M] |
-  Stand MP  | 5MP   | 7  | 4   | 4   | +11    | +6  | [M] |
+  ----------+-------+----+-----+-----+--------+-----+-----+-------------------------------
+  Stand LP  | 5LP   | 7  | 4   | 4   | +4     | +3  | [M] | Calc:Hit/Blk
+  Stand MP  | 5MP   | 7  | 4   | 4   | +11    | +6  | [C] |
   Stand HP  | 5HP   | 9  | 4   | 36  | Launch | -22 | [M] | Launcher
-  Stand LK  | 5LK   | 7  | 4   | 4   | +4     | +3  | [M] |
-  Stand MK  | 5MK   | 7  | 4   | 4   | +11    | +6  | [M] |
+  Stand LK  | 5LK   | 7  | 4   | 4   | +4     | +3  | [M] | Calc:Hit/Blk
+  Stand MK  | 5MK   | 7  | 4   | 4   | +11    | +6  | [C] |
   Stand HK  | 5HK   | 9  | 4   | 36  | Launch | -22 | [M] | Launcher
-  Crouch LP | 2LP   | 7  | 6   | 21  | -15    | -16 | [M] |
-  Crouch MP | 2MP   | 7  | 6   | 21  | -8     | -13 | [M] |
+  Crouch LP | 2LP   | 7  | 6   | 21  | -15    | -16 | [M] | Calc:Hit
+  Crouch MP | 2MP   | 7  | 6   | 21  | -8     | -13 | [C] |
   Crouch HP | 2HP   | 13 | 4   | 32  | KD     | -6  | [M] | Low
   Crouch LK | 2LK   | 7  | 6   | 21  | -15    | -16 | [M] | Low
-  Crouch MK | 2MK   | 7  | 6   | 21  | -8     | -13 | [M] | Low
+  Crouch MK | 2MK   | 7  | 6   | 21  | -8     | -13 | [M] | Low,Calc:Act/Blk
   Crouch HK | 2HK   | 13 | 4   | 32  | KD     | -6  | [M] | Low
   Jump LP   | j.LP  | 5  | 6   | 12  | +1     | +0  | [M] | Overhead
-  Jump MP   | j.MP  | 6  | 4   | 1   | +13    | +8  | [M] | Overhead
-  Jump HP   | j.HP  | 9  | 4   | 28  | +14    | +7  | [M] | Overhead,Air Finisher
+  Jump MP   | j.MP  | 6  | 4   | 20  | +13    | +8  | [M] | Overhead,Calc:Act/Rec
+  Jump HP   | j.HP  | 9  | 4   | 40  | +14    | +7  | [M] | Overhead,Air Finisher,Calc:Rec
   Jump LK   | j.LK  | 3  | 4   | 24  | -6     | -7  | [M] | Overhead
-  Jump MK   | j.MK  | 3  | 8   | 4   | +4     | +3  | [M] | Overhead
-  Jump HK   | j.HK  | 9  | 4   | 28  | +13    | +6  | [M] | Overhead,Air Finisher
+  Jump MK   | j.MK  | 3  | 8   | 28  | -7     | -9  | [M] | Overhead,Calc:Act/Rec
+  Jump HK   | j.HK  | 9  | 4   | 40  | +13    | +6  | [M] | Overhead,Air Finisher,Calc:Rec
 
 Specials
 --------
@@ -55,8 +55,8 @@ Specials
 Hypers
 ------
   Move       | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  -----------+--------+----+-----+-----+-----+-----+-----+-----------
-  Lunch Rush | 236+PP | 4  | 2   | 253 | KD  | +3  | [M] |
-  King Kobun | 236+KK | 52 | 5   | 202 | KD  | +2  | [M] | Dur:600F
+  -----------+--------+----+-----+-----+-----+-----+-----+------------------
+  Lunch Rush | 236+PP | 4  | 2   | 253 | KD  | +3  | [M] | Calc:Hit/Blk
+  King Kobun | 236+KK | 52 | 5   | 202 | KD  | +2  | [M] | Dur:600F,Calc:Blk
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

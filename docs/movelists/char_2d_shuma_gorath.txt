@@ -22,29 +22,29 @@ Normals
   Move      | Input | St | Act  | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+------+-----+--------+-----+-----+----------------------
   Stand LP  | 5LP   | 2  | 6    | 5   | +1     | +0  | [M] |
-  Stand MP  | 5MP   | 6  | 2    | 21  | -4     | -9  | [M] |
+  Stand MP  | 5MP   | 6  | 2    | 21  | -4     | -9  | [M] | Calc:Act
   Stand HP  | 5HP   | 13 | 6    | 23  | Launch | -5  | [M] |
   Stand LK  | 5LK   | 4  | 3    | 7   | +2     | +1  | [M] |
-  Stand MK  | 5MK   | 5  | 10   | 21  | Launch | -17 | [M] | Launcher
+  Stand MK  | 5MK   | 5  | 10   | 21  | Launch | -17 | [M] | Launcher,Calc:Act
   Stand HK  | 5HK   | 9  | 27   | 30  | Launch | -27 | [M] |
   Crouch LP | 2LP   | 4  | 4    | 3   | +5     | +4  | [M] |
-  Crouch MP | 2MP   | 8  | 16   | 10  | -4     | -9  | [M] |
+  Crouch MP | 2MP   | 8  | 16   | 10  | -4     | -9  | [M] | Calc:Act
   Crouch HP | 2HP   | 15 | 6(5) | 26  | Launch | -8  | [M] |
   Crouch LK | 2LK   | 3  | 5    | 3   | +4     | +3  | [M] | Low
-  Crouch MK | 2MK   | 8  | 6    | 26  | Launch | -18 | [M] | Low
+  Crouch MK | 2MK   | 8  | 6    | 26  | Launch | -18 | [M] | Low,Calc:Act
   Crouch HK | 2HK   | 6  | 2    | 22  | Launch | -6  | [M] |
   Jump LP   | j.LP  | 3  | 8    | 4   | -      | -   | [M] | Overhead
-  Jump MP   | j.MP  | 3  | 8    | 5   | +1     | +0  | [M] | Overhead
+  Jump MP   | j.MP  | 3  | 8    | 16  | +18    | -   | [M] | Overhead,Calc:Act/Rec
   Jump HP   | j.HP  | 8  | 4(3) | 22  | Launch | -3  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 3  | 9    | 8   | -5     | -6  | [M] | Overhead
-  Jump MK   | j.MK  | 7  | 14   | 7   | +2     | +1  | [M] | Overhead
+  Jump MK   | j.MK  | 7  | 14   | 11  | +18    | -   | [M] | Overhead,Calc:Act/Rec
   Jump HK   | j.HK  | 11 | 8    | 19  | +24    | +17 | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move               | Input | St | Act  | Rec | Hit    | Blk | Src | Properties
-  -------------------+-------+----+------+-----+--------+-----+-----+----------------------
-  Jump HP (stick up) | j.8HP | 8  | 4(3) | 22  | Launch | -   | [M] | Overhead,Air Finisher
+  -------------------+-------+----+------+-----+--------+-----+-----+-------------------------------
+  Jump HP (stick up) | j.8HP | 8  | 4(3) | 22  | Launch | -   | [M] | Overhead,Air Finisher,Calc:Hit
   Dive Kick          | j.2HK | 11 | 8    | 19  | KD     | -23 | [M] | Overhead
 
 Specials
@@ -54,14 +54,14 @@ Specials
   Mystic Stare (LP) | [4]6+LP | 12 | 1   | 43  | -6     | -3  | [M] | Projectile
   Mystic Stare (HP) | [4]6+HP | 16 | 1   | 47  | -8     | -4  | [M] | Projectile
   Mystic Smash (LK) | [4]6+LK | 25 | 13  | 24  | Launch | -22 | [M] |
-  Mystic Smash (HK) | [4]6+HK | 24 | 16  | 64  | Launch | -   | [M] |
+  Mystic Smash (HK) | [4]6+HK | 24 | 16  | 64  | Launch | -   | [M] | Calc:Hit
   Devitalization    | 63214+K | -  | -   | 33  | -      | -   | [M] | Invuln:34-87F,Throw
 
 Hypers
 ------
   Move               | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  -------------------+--------+----+-----+-----+--------+-----+-----+------------------
-  Chaos Dimension    | 236+PP | 8  | 13  | 8   | Launch | -10 | [M] | Overhead,Dur:500F
+  -------------------+--------+----+-----+-----+--------+-----+-----+-------------------------------
+  Chaos Dimension    | 236+PP | 8  | 13  | 8   | Launch | -10 | [M] | Overhead,Dur:500F,Calc:Hit/Blk
   Hyper Mystic Smash | 236+KK | 21 | 1   | 135 | KD     | -36 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

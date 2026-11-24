@@ -9,22 +9,22 @@ TRAIT	Sentinel Force (236+K) and Hyper Sentinel Force (236+KK) send out drones; 
 TRAIT	Plasma Storm (236+PP) is three shots, one every 30 frames; Hard Drive (air 236+PP) is a rush that hits up to nine times, then a fall.
 TRAIT	His heavy kick leaves an effect for a while, and his heavy punch fires a shot.
 MOVE	NORM	Stand LP	5LP	9	4	12	-4	+2	M	
-MOVE	NORM	Stand MP	5MP	7	12(9)	29	-13	-14	M	
+MOVE	NORM	Stand MP	5MP	7	12(9)	29	-13	-14	M	Calc:Act
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	
 MOVE	NORM	Stand LK	5LK	7	2	17	-7	-1	M	
-MOVE	NORM	Stand MK	5MK	10	3	18	-2	-3	M	
+MOVE	NORM	Stand MK	5MK	10	3	18	-2	-3	M	Calc:Act
 MOVE	NORM	Stand HK	5HK	13	6	35	Launch	-15	M	Launcher
 MOVE	NORM	Crouch LP	2LP	8	2	16	-6	+0	M	
-MOVE	NORM	Crouch MP	2MP	13	9(6)	28	-12	-13	M	
+MOVE	NORM	Crouch MP	2MP	13	9(6)	28	-12	-13	M	Calc:Act
 MOVE	NORM	Crouch HP	2HP	-	-	-	-	-	-	
 MOVE	NORM	Crouch LK	2LK	9	3	20	-11	-5	M	Low
-MOVE	NORM	Crouch MK	2MK	12	13(4)	28	-10	-11	M	Low
+MOVE	NORM	Crouch MK	2MK	12	13(4)	28	-10	-11	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	12	19(6)	36	KD	-19	M	Low
 MOVE	NORM	Jump LP	j.LP	6	4	16	-8	-2	M	Overhead
-MOVE	NORM	Jump MP	j.MP	8	3	12	-4	+2	M	Overhead
-MOVE	NORM	Jump HP	j.HP	12	4	34	-	-	M	Overhead,AirFin
+MOVE	NORM	Jump MP	j.MP	8	3	22	-6	-7	M	Overhead,Calc:Act
+MOVE	NORM	Jump HP	j.HP	12	4	34	-	-	M	Overhead,AirFin,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	6	5	21	-7	-1	M	Overhead
-MOVE	NORM	Jump MK	j.MK	9	4	17	-7	-1	M	Overhead
+MOVE	NORM	Jump MK	j.MK	9	4	28	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	11	5	23	-3	-10	M	Overhead,AirFin
 MOVE	SPEC	Rocket Punch (LP)	236+LP	16	1	31	Launch	-4	M	
 MOVE	SPEC	Rocket Punch (HP)	236+HP	16	1	32	-	-	M	

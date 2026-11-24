@@ -9,23 +9,23 @@ TRAIT	Giant Swing is a rush that grabs the opponent it hits; mashing the buttons
 TRAIT	Super Dive (236+PP) goes up off the screen, then down at an angle.
 TRAIT	His forward heavy punch is a different attack from the standing one.
 MOVE	NORM	Stand LP	5LP	4	4	5	+4	+3	M	
-MOVE	NORM	Stand MP	5MP	10	3	17	-1	-6	M	
+MOVE	NORM	Stand MP	5MP	10	3	17	-1	-6	M	Calc:Act
 MOVE	NORM	Stand HP	5HP	13	3	25	Launch	-10	M	
 MOVE	NORM	Stand LK	5LK	5	5	8	-1	-2	M	
-MOVE	NORM	Stand MK	5MK	6	4	20	-4	-9	M	
+MOVE	NORM	Stand MK	5MK	6	4	20	-4	-9	M	Calc:Act
 MOVE	NORM	Stand HK	5HK	12	8	23	Launch	-11	M	Launcher
 MOVE	NORM	Crouch LP	2LP	5	4	5	+4	+3	M	
-MOVE	NORM	Crouch MP	2MP	6	3	16	+0	-5	M	
+MOVE	NORM	Crouch MP	2MP	6	3	16	+0	-5	M	Calc:Act
 MOVE	NORM	Crouch HP	2HP	13	3	23	+1	-6	M	
 MOVE	NORM	Crouch LK	2LK	5	7	8	-1	-2	M	Low
-MOVE	NORM	Crouch MK	2MK	10	3	21	-4	-9	M	Low
+MOVE	NORM	Crouch MK	2MK	10	3	21	-4	-9	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	8	5	24	KD	-10	M	Low
 MOVE	NORM	Jump LP	j.LP	4	17	8	+11	+10	M	Overhead
-MOVE	NORM	Jump MP	j.MP	8	5	19	-	-	M	Overhead
-MOVE	NORM	Jump HP	j.HP	10	7	20	+24	+17	M	Overhead,AirFin
+MOVE	NORM	Jump MP	j.MP	8	5	19	-	-	C	Overhead
+MOVE	NORM	Jump HP	j.HP	10	7	23	+24	+17	M	Overhead,AirFin,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	5	6	16	+11	+10	M	Overhead
-MOVE	NORM	Jump MK	j.MK	6	5	8	-1	-2	M	Overhead
-MOVE	NORM	Jump HK	j.HK	12	5	20	+21	+14	M	Overhead,AirFin
+MOVE	NORM	Jump MK	j.MK	6	5	23	-	-	C	Overhead
+MOVE	NORM	Jump HK	j.HK	12	5	22	+21	+14	M	Overhead,AirFin,Calc:Rec
 MOVE	CMD	Jump Forward HP	j.6HP	8	9	15	+24	+17	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Power Tackle (LK)	236+LK	11	8	29	Launch	-19	M	

@@ -9,22 +9,22 @@ TRAIT	Byakkou Hou (4,6+PP, ground) is a slash that throws the opponent when it c
 TRAIT	Black Hayato (LP, HP, 4, LK, HK, ground) is a lunging grab that ends with a last hit on the held opponent.
 TRAIT	Plasma Field (214+KK) is a field that lasts 600 frames; Rasetsu Zan (236+PP) is a run of slashes and Engetsu (236+KK) sends waves.
 MOVE	NORM	Stand LP	5LP	8	3	12	+3	+2	M	
-MOVE	NORM	Stand MP	5MP	8	4	38	-19	-24	M	
+MOVE	NORM	Stand MP	5MP	8	4	38	-19	-24	M	Calc:Act/Rec
 MOVE	NORM	Stand HP	5HP	14	3	22	+3	-4	M	
 MOVE	NORM	Stand LK	5LK	5	2	18	-6	-7	M	
-MOVE	NORM	Stand MK	5MK	7	2	20	-1	-6	M	
+MOVE	NORM	Stand MK	5MK	7	2	20	-1	-6	M	Calc:Act/Rec
 MOVE	NORM	Stand HK	5HK	13	22(5)	36	-12	-19	M	
 MOVE	NORM	Crouch LP	2LP	8	3	16	-7	-8	M	
-MOVE	NORM	Crouch MP	2MP	9	3	47	-28	-33	M	
+MOVE	NORM	Crouch MP	2MP	9	3	47	-28	-33	M	Calc:Act/Rec
 MOVE	NORM	Crouch HP	2HP	11	4	28	Launch	-14	M	Launcher
 MOVE	NORM	Crouch LK	2LK	5	6	4	+2	+1	M	Low
-MOVE	NORM	Crouch MK	2MK	6	4	16	-1	-6	M	Low
+MOVE	NORM	Crouch MK	2MK	6	4	16	-1	-6	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	14	4	37	KD	-11	M	Low
 MOVE	NORM	Jump LP	j.LP	6	10	8	+9	+8	M	Overhead
-MOVE	NORM	Jump MP	j.MP	10	4	7	+3	+2	M	Overhead
+MOVE	NORM	Jump MP	j.MP	10	4	14	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	14	6	12	+22	+15	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	10	6	-4	-5	M	Overhead
-MOVE	NORM	Jump MK	j.MK	6	8	6	-6	-7	M	Overhead
+MOVE	NORM	Jump MK	j.MK	6	8	11	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	9	4	14	+21	+14	M	Overhead,AirFin
 MOVE	CMD	Back + standing LP	4+LP	13	2	22	-5	-10	M	
 MOVE	CMD	Back + standing HP	4+HP	7	3	12	+10	+5	M	

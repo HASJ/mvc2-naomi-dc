@@ -19,40 +19,40 @@ Assists
 Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  ----------+-------+----+-----+-----+--------+-----+-----+-------------------------
   Stand LP  | 5LP   | 5  | 2   | 10  | +0     | -1  | [M] |
-  Stand MP  | 5MP   | 7  | 2   | 18  | -1     | -6  | [M] |
+  Stand MP  | 5MP   | 7  | 2   | 18  | -1     | -6  | [M] | Calc:Act
   Stand HP  | 5HP   | -  | -   | -   | -      | -   | [-] |
   Stand LK  | 5LK   | 5  | 4   | 8   | +0     | -1  | [M] |
-  Stand MK  | 5MK   | 7  | 6   | 10  | +3     | -2  | [M] |
+  Stand MK  | 5MK   | 7  | 6   | 10  | +3     | -2  | [M] | Calc:Act
   Stand HK  | 5HK   | -  | -   | -   | -      | -   | [-] |
   Crouch LP | 2LP   | 5  | 4   | 4   | +4     | +3  | [M] |
-  Crouch MP | 2MP   | 7  | 6   | 10  | +3     | -2  | [M] |
+  Crouch MP | 2MP   | 7  | 6   | 10  | +3     | -2  | [M] | Calc:Act
   Crouch HP | 2HP   | -  | -   | -   | -      | -   | [-] | Low,Soft KD
   Crouch LK | 2LK   | 5  | 4   | 6   | +2     | +1  | [M] | Low
-  Crouch MK | 2MK   | 7  | 6   | 10  | +3     | -2  | [M] | Low
+  Crouch MK | 2MK   | 7  | 6   | 10  | +3     | -2  | [M] | Low,Calc:Act
   Crouch HK | 2HK   | 7  | 8   | 16  | Launch | -6  | [M] | Launcher
   Jump LP   | j.LP  | -  | -   | -   | -      | -   | [-] | Overhead
-  Jump MP   | j.MP  | 8  | 4   | 10  | +0     | -1  | [M] | Overhead
+  Jump MP   | j.MP  | 8  | 4   | 17  | +18    | -   | [M] | Overhead,Calc:St/Act/Rec
   Jump HP   | j.HP  | 9  | 2   | 24  | +14    | +9  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 10  | 6   | -4     | -5  | [M] | Overhead
-  Jump MK   | j.MK  | 8  | 3   | 8   | +0     | -1  | [M] | Overhead
+  Jump MK   | j.MK  | 8  | 3   | 18  | +18    | -   | [M] | Overhead,Calc:Act/Rec
   Jump HK   | j.HK  | 10 | 4   | 16  | +9     | +8  | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move                | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   --------------------+----------+----+-----+-----+-----+-----+-----+----------------------
-  Jump HP, stick down | j.2HP    | 19 | 1   | 21  | +24 | +21 | [M] | Air Finisher
+  Jump HP, stick down | j.2HP    | 19 | 1   | -   | +24 | +21 | [M] | Air Finisher
   Jump HK, stick down | j.2HK    | 11 | 8   | 10  | +10 | +9  | [M] | Overhead,Air Finisher
   Air Throw           | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
 --------
   Move                 | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
-  ---------------------+------------+----+-----+-----+--------+-----+-----+-----------
-  Ice Avalanche (LK)   | 236+LK     | 31 | 1   | 72  | Launch | -56 | [M] | Projectile
-  Ice Avalanche (HK)   | 236+HK     | 31 | 1   | 72  | Launch | -56 | [M] | Projectile
+  ---------------------+------------+----+-----+-----+--------+-----+-----+------------------------
+  Ice Avalanche (LK)   | 236+LK     | 31 | 1   | 72  | Launch | -56 | [M] | Projectile,Calc:Hit/Blk
+  Ice Avalanche (HK)   | 236+HK     | 31 | 1   | 72  | Launch | -56 | [M] | Projectile,Calc:Hit/Blk
   Ice Beam (LP)        | 236+LP     | 20 | 1   | 47  | Launch | -18 | [M] |
   Ice Beam (HP)        | 236+HP     | 16 | 1   | 48  | -      | -   | [M] |
   Ice Fist (buff) (LP) | 214+LP     | -  | -   | 44  | -      | -   | [M] | Projectile

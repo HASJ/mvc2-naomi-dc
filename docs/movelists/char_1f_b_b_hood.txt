@@ -22,54 +22,54 @@ Normals
   Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+--------+-----+--------+-----+-----+----------------------
   Stand LP  | 5LP   | 4  | 4      | 8   | +0     | -1  | [M] |
-  Stand MP  | 5MP   | 10 | 4      | 16  | -1     | -6  | [M] |
+  Stand MP  | 5MP   | 10 | 4      | 16  | -1     | -6  | [M] | Calc:Act/Blk
   Stand HP  | 5HP   | 10 | 38(14) | 26  | -15    | -28 | [M] |
   Stand LK  | 5LK   | 5  | 3      | 9   | +0     | -1  | [M] |
-  Stand MK  | 5MK   | 6  | 2      | 10  | Launch | +6  | [M] | Launcher
+  Stand MK  | 5MK   | 6  | 2      | 10  | Launch | +6  | [C] | Launcher
   Stand HK  | 5HK   | -  | -      | -   | -      | -   | [-] |
   Crouch LP | 2LP   | 5  | 4      | 8   | +0     | -1  | [M] |
-  Crouch MP | 2MP   | 7  | 6      | 12  | +1     | -4  | [M] |
+  Crouch MP | 2MP   | 7  | 6      | 12  | +1     | -4  | [M] | Calc:Act
   Crouch HP | 2HP   | 10 | 38(14) | 28  | -17    | -30 | [M] |
   Crouch LK | 2LK   | 4  | 4      | 9   | -1     | -2  | [M] | Low
-  Crouch MK | 2MK   | 5  | 2      | 10  | +7     | +2  | [M] | Low
+  Crouch MK | 2MK   | 5  | 2      | 10  | +7     | +2  | [M] | Low,Calc:Act
   Crouch HK | 2HK   | 7  | 3      | 13  | KD     | +2  | [M] | Low
   Jump LP   | j.LP  | 4  | 10     | 7   | -5     | -6  | [M] | Overhead
-  Jump MP   | j.MP  | 7  | 3      | 8   | +0     | -1  | [M] | Overhead
+  Jump MP   | j.MP  | 7  | 3      | 7   | +9     | +4  | [M] | Overhead,Calc:Act
   Jump HP   | j.HP  | 12 | 14(6)  | 18  | +17    | +12 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 10     | 6   | -4     | -5  | [M] | Overhead
-  Jump MK   | j.MK  | 7  | 4      | 9   | +0     | -1  | [M] | Overhead
+  Jump MK   | j.MK  | 7  | 4      | 7   | +18    | +0  | [M] | Overhead,Calc:Act/Rec
   Jump HK   | j.HK  | -  | -      | -   | -      | -   | [-] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move               | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  -------------------+--------+----+-----+-----+--------+-----+-----+-----------
-  Forward or back HP | 4/6+HP | 13 | 4   | 19  | -4     | -9  | [M] |
+  -------------------+--------+----+-----+-----+--------+-----+-----+-------------
+  Forward or back HP | 4/6+HP | 13 | 4   | 19  | -4     | -9  | [M] | Calc:Hit/Blk
   Forward HK         | 6+HK   | 8  | 6   | 18  | +1     | -6  | [M] |
   Crouch Back HK     | 1+HK   | 14 | 1   | 35  | Launch | -10 | [M] |
 
 Specials
 --------
   Move                 | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
-  ---------------------+---------+----+-----+-----+--------+-----+-----+-------------------------
+  ---------------------+---------+----+-----+-----+--------+-----+-----+----------------------------------
   63214+P (no effect)  | 63214+P | 18 | 8   | 39  | Launch | -29 | [M] |
   Shyness & Strike     | 214+P   | 18 | 8   | 39  | Launch | -29 | [M] |
-  Cheer & Fire (LP)    | 623+LP  | 10 | 1   | 49  | Launch | -51 | [M] | Projectile
-  Cheer & Fire (HP)    | 623+HP  | 12 | 1   | 61  | Launch | -70 | [M] | Projectile
-  Smile & Missile (LP) | [4]6+LP | 10 | 1   | 27  | -10    | -11 | [M] | Projectile
+  Cheer & Fire (LP)    | 623+LP  | 10 | 1   | 49  | Launch | -51 | [M] | Projectile,Calc:Blk
+  Cheer & Fire (HP)    | 623+HP  | 12 | 1   | 61  | Launch | -70 | [M] | Projectile,Calc:Blk
+  Smile & Missile (LP) | [4]6+LP | 10 | 1   | 27  | -10    | -11 | [M] | Projectile,Calc:Hit/Blk
   Smile & Missile (HP) | [4]6+HP | 10 | 1   | 27  | KD     | +21 | [M] | Projectile
-  Smile & Missile (LK) | [4]6+LK | 10 | 1   | 27  | -10    | -11 | [M] | Projectile
+  Smile & Missile (LK) | [4]6+LK | 10 | 1   | 27  | -10    | -11 | [M] | Projectile,Calc:Hit/Blk
   Smile & Missile (HK) | [4]6+HK | 10 | 1   | 27  | KD     | +15 | [M] | Projectile
-  Smile & Missile (LP) | [2]8+LP | 23 | 1   | 30  | +1     | +0  | [M] | Projectile,Invuln:12-13F
-  Smile & Missile (HP) | [2]8+HP | 23 | 1   | 30  | KD     | +0  | [M] | Projectile,Invuln:12-13F
+  Smile & Missile (LP) | [2]8+LP | 23 | 1   | 28  | +1     | +0  | [M] | Projectile,Invuln:12-13F,Calc:Rec
+  Smile & Missile (HP) | [2]8+HP | 23 | 1   | 28  | KD     | +0  | [M] | Projectile,Invuln:12-13F,Calc:Rec
   Tell Me Why          | 22+KK   | -  | -   | 30  | -      | -   | [M] |
 
 Hypers
 ------
   Move             | Input    | St | Act | Rec | Hit    | Blk  | Src | Properties
-  -----------------+----------+----+-----+-----+--------+------+-----+--------------------------
+  -----------------+----------+----+-----+-----+--------+------+-----+------------------------------------------
   Beautiful Memory | 41236+KK | 17 | 16  | 36  | Launch | -43  | [M] |
   Cool Hunting     | 236+PP   | 26 | 1   | 167 | KD     | -42  | [M] | Projectile
-  Apple for You    | 63214+KK | 85 | -   | 253 | Launch | -236 | [M] | Projectile,Invuln:37-172F
+  Apple for You    | 63214+KK | 85 | -   | 253 | Launch | -236 | [M] | Projectile,Invuln:37-172F,Calc:St/Rec/Blk
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -22,22 +22,22 @@ Normals
   Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+--------+-----+--------+-----+-----+----------------------
   Stand LP  | 5LP   | 3  | 3      | 9   | +3     | +2  | [M] |
-  Stand MP  | 5MP   | 5  | 5      | 13  | +1     | -4  | [M] |
+  Stand MP  | 5MP   | 5  | 5      | 13  | +1     | -4  | [M] | Calc:Act
   Stand HP  | 5HP   | 8  | 4      | 17  | -9     | -3  | [M] |
   Stand LK  | 5LK   | 4  | 4      | 9   | -1     | -2  | [M] |
-  Stand MK  | 5MK   | 9  | 4      | 21  | Launch | -6  | [M] |
+  Stand MK  | 5MK   | 9  | 4      | 21  | Launch | -6  | [M] | Calc:Act
   Stand HK  | 5HK   | 8  | 9      | 28  | Launch | -14 | [M] | Launcher
   Crouch LP | 2LP   | 3  | 4      | 8   | +0     | -1  | [M] |
-  Crouch MP | 2MP   | 6  | 4      | 12  | +3     | -2  | [M] |
+  Crouch MP | 2MP   | 6  | 4      | 12  | +3     | -2  | [M] | Calc:Act
   Crouch HP | 2HP   | 8  | 4      | 17  | -9     | -3  | [M] |
   Crouch LK | 2LK   | 5  | 4      | 11  | -3     | -4  | [M] | Low
-  Crouch MK | 2MK   | 9  | 4      | 21  | Launch | -6  | [M] | Low
+  Crouch MK | 2MK   | 9  | 4      | 21  | Launch | -6  | [M] | Low,Calc:Act
   Crouch HK | 2HK   | 9  | 4      | 23  | KD     | -9  | [M] | Low
   Jump LP   | j.LP  | 3  | 9      | 4   | -1     | -2  | [M] | Overhead
-  Jump MP   | j.MP  | 6  | 6      | 4   | +3     | +2  | [M] | Overhead
+  Jump MP   | j.MP  | 6  | 6      | 11  | -      | -   | [C] | Overhead
   Jump HP   | j.HP  | 7  | 4      | 16  | -1     | -6  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 3  | 8      | 6   | -2     | -3  | [M] | Overhead
-  Jump MK   | j.MK  | 9  | 10     | 8   | Launch | +7  | [M] | Overhead
+  Jump MK   | j.MK  | 9  | 10     | 8   | Launch | +7  | [M] | Overhead,Calc:Act
   Jump HK   | j.HK  | 7  | 14(11) | 17  | +16    | +11 | [M] |
 
 Command Normals
@@ -65,10 +65,10 @@ Specials
 Hypers
 ------
   Move               | Input      | St | Act    | Rec | Hit | Blk | Src | Properties
-  -------------------+------------+----+--------+-----+-----+-----+-----+------------------------------------------------------
+  -------------------+------------+----+--------+-----+-----+-----+-----+---------------------------------------------------------------
   Kikoushou          | 236+PP     | 27 | 1      | 135 | KD  | -41 | [M] | Projectile,Invuln:87-97F
   Senretsukyaku      | 236+KK     | 27 | 65(31) | 40  | KD  | -26 | [M] |
-  Hazan Tenshoukyaku | 623+KK     | 5  | 74(66) | 34  | KD  | -39 | [M] | Invuln:6-7F;31-33F;39-41F;47-49F;55-57F;63-69F;75-79F
+  Hazan Tenshoukyaku | 623+KK     | 5  | 74(66) | 34  | KD  | -39 | [M] | Invuln:6-7F;31-33F;39-41F;47-49F;55-57F;63-69F;75-79F,Calc:Blk
   Shichisei Ranka    | air 236+KK | 9  | 8      | 9   | +16 | +11 | [M] | Invuln:1-78F;87-112F,Throw
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

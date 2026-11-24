@@ -21,30 +21,30 @@ Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 5  | 3   | 4   | +5     | +4  | [M] |
-  Stand MP  | 5MP   | 6  | 10  | 9   | +2     | -3  | [M] |
+  Stand LP  | 5LP   | 5  | 3   | 4   | +5     | +4  | [M] | Calc:Blk
+  Stand MP  | 5MP   | 6  | 10  | 9   | +2     | -3  | [M] | Calc:Act/Blk
   Stand HP  | 5HP   | 8  | 11  | 9   | +5     | -2  | [M] |
   Stand LK  | 5LK   | 5  | 3   | 12  | -3     | -4  | [M] |
-  Stand MK  | 5MK   | 8  | 2   | 14  | +3     | -2  | [M] |
+  Stand MK  | 5MK   | 8  | 2   | 14  | +3     | -2  | [M] | Calc:Act
   Stand HK  | 5HK   | 9  | 4   | 22  | -1     | -8  | [M] |
   Crouch LP | 2LP   | 4  | 2   | 8   | +2     | +1  | [M] |
-  Crouch MP | 2MP   | 6  | 2   | 12  | +5     | +0  | [M] |
+  Crouch MP | 2MP   | 6  | 2   | 12  | +5     | +0  | [M] | Calc:Act
   Crouch HP | 2HP   | 9  | 4   | 21  | Launch | -5  | [M] | Launcher
   Crouch LK | 2LK   | 4  | 6   | 6   | +0     | -1  | [M] | Low
-  Crouch MK | 2MK   | 6  | 2   | 20  | -3     | -8  | [M] | Low
+  Crouch MK | 2MK   | 6  | 2   | 20  | -3     | -8  | [M] | Low,Calc:Act
   Crouch HK | 2HK   | 8  | 4   | 24  | KD     | -10 | [M] | Low
   Jump LP   | j.LP  | 5  | 10  | 5   | -3     | -4  | [M] | Overhead
-  Jump MP   | j.MP  | 7  | 2   | 4   | +5     | +4  | [M] | Overhead
+  Jump MP   | j.MP  | 7  | 2   | 11  | +18    | -   | [M] | Overhead,Calc:Act/Rec
   Jump HP   | j.HP  | 8  | 4   | 16  | -      | -   | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 8   | 6   | -      | -   | [M] | Overhead
-  Jump MK   | j.MK  | 7  | 2   | 12  | -3     | -4  | [M] | Overhead
+  Jump MK   | j.MK  | 7  | 2   | 12  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 9  | 11  | 11  | +16    | +11 | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
   Move                  | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   ----------------------+----------+----+-----+-----+-----+-----+-----+-----------
-  Forward Heavy Punch   | 6+HP     | 13 | 4   | 20  | +1  | -6  | [M] |
+  Forward Heavy Punch   | 6+HP     | 13 | 4   | 20  | +1  | -6  | [M] | Calc:Blk
   Forward HK (slide)    | 6+HK     | 10 | 8   | 11  | +6  | -1  | [M] |
   Back Heavy Kick (hop) | 4+HK     | 23 | 10  | 17  | -8  | -13 | [M] | Overhead
   Down + LK in the air  | j.2LK    | 5  | 10  | 6   | +8  | +7  | [M] | Overhead
@@ -53,10 +53,10 @@ Command Normals
 Specials
 --------
   Move                  | Input      | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------------------+------------+----+--------+-----+--------+-----+-----+-------------
-  Sonic Boom            | [4]6+P     | 9  | 1      | 29  | -13    | -20 | [M] | Projectile
+  ----------------------+------------+----+--------+-----+--------+-----+-----+------------------------
+  Sonic Boom            | [4]6+P     | 9  | 1      | 29  | -13    | -20 | [M] | Projectile,Calc:Hit/Blk
   Somersault Shell (LK) | [2]8+LK    | 7  | 15     | 42  | Launch | -24 | [M] | Invuln:1-6F
-  Somersault Shell (HK) | [2]8+HK    | 7  | 18(15) | 55  | Launch | +6  | [M] | Invuln:1-6F
+  Somersault Shell (HK) | [2]8+HK    | 7  | 18(15) | 55  | Launch | +6  | [M] | Invuln:1-6F,Calc:Blk
   Moonsault Slash (LK)  | air 896+LK | 16 | 7      | 4   | KD     | +12 | [M] | Air Finisher
   Moonsault Slash (HK)  | air 896+HK | 18 | 7      | 4   | KD     | +12 | [M] | Air Finisher
 

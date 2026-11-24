@@ -22,22 +22,22 @@ Normals
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+-----+-----+--------+-----+-----+----------------------
   Stand LP  | 5LP   | 8  | 5   | 31  | -17    | -18 | [M] |
-  Stand MP  | 5MP   | 12 | 7   | 31  | Launch | -20 | [M] |
+  Stand MP  | 5MP   | 12 | 7   | 31  | Launch | -20 | [M] | Calc:Act/Blk
   Stand HP  | 5HP   | 14 | 2   | 50  | Launch | -32 | [M] |
   Stand LK  | 5LK   | 5  | 4   | 22  | -14    | -8  | [M] |
-  Stand MK  | 5MK   | 11 | 4   | 31  | Launch | -13 | [M] |
+  Stand MK  | 5MK   | 11 | 4   | 31  | Launch | -13 | [M] | Calc:Act/Rec
   Stand HK  | 5HK   | 18 | 6   | 45  | Launch | -23 | [M] |
   Crouch LP | 2LP   | 8  | 2   | 30  | -11    | -12 | [M] |
-  Crouch MP | 2MP   | 12 | 4   | 40  | -19    | -26 | [M] |
+  Crouch MP | 2MP   | 12 | 4   | 40  | -19    | -26 | [M] | Calc:Act
   Crouch HP | 2HP   | 11 | 4   | 47  | Launch | -31 | [M] |
   Crouch LK | 2LK   | 7  | 4   | 28  | -20    | -14 | [M] | Low
-  Crouch MK | 2MK   | 11 | 6   | 32  | -13    | -20 | [M] |
+  Crouch MK | 2MK   | 11 | 6   | 32  | -13    | -20 | [M] | Calc:Act
   Crouch HK | 2HK   | 10 | 4   | 41  | Launch | -23 | [M] |
   Jump LP   | j.LP  | 7  | 12  | 4   | +11    | +17 | [M] | Overhead
-  Jump MP   | j.MP  | 11 | 6   | 14  | -      | -   | [M] | Overhead,Air Finisher
+  Jump MP   | j.MP  | 11 | 6   | 14  | -      | -   | [C] | Overhead,Air Finisher
   Jump HP   | j.HP  | 15 | 9   | 20  | -3     | -4  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 6  | 10  | 9   | -7     | -1  | [M] | Overhead
-  Jump MK   | j.MK  | 9  | 10  | 22  | -14    | -8  | [M] | Overhead
+  Jump MK   | j.MK  | 9  | 10  | 10  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 16 | 8   | 10  | +17    | +16 | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -54,10 +54,10 @@ Specials
   Gamma Charge (HK)          | [4]6+HK  | 11 | 35  | 42  | KD     | -59 | [M] | Invuln:11F
   Gamma Slam (LP)            | 236+LP   | 16 | 1   | 51  | -9     | -16 | [M] | Projectile
   Gamma Slam (HP)            | 236+HP   | 26 | 1   | 73  | -31    | -38 | [M] | Projectile
-  Gamma Tornado (LP)         | 63214+LP | 17 | 2   | 23  | KD     | +13 | [M] |
-  Gamma Tornado (HP)         | 63214+HP | 21 | 2   | 37  | KD     | +9  | [M] |
-  Gamma Charge (upward) (LK) | [2]8+LK  | 4  | 16  | 38  | Launch | -   | [M] |
-  Gamma Charge (upward) (HK) | [2]8+HK  | 4  | 32  | 57  | Launch | -   | [M] |
+  Gamma Tornado (LP)         | 63214+LP | 17 | 2   | 23  | KD     | +13 | [M] | Calc:Blk
+  Gamma Tornado (HP)         | 63214+HP | 21 | 2   | 37  | KD     | +9  | [M] | Calc:Blk
+  Gamma Charge (upward) (LK) | [2]8+LK  | 4  | 16  | 38  | Launch | -   | [M] | Calc:Hit
+  Gamma Charge (upward) (HK) | [2]8+HK  | 4  | 32  | 57  | Launch | -   | [M] | Calc:Hit
 
 Hypers
 ------

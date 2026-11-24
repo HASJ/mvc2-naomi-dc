@@ -20,31 +20,31 @@ Assists
 Normals
 -------
   Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+--------+-----+--------+-----+-----+----------------------
+  ----------+-------+----+--------+-----+--------+-----+-----+-------------------------------
   Stand LP  | 5LP   | 3  | 2      | 13  | -2     | -3  | [M] |
-  Stand MP  | 5MP   | 11 | 2      | 34  | Launch | -8  | [M] | Launcher
+  Stand MP  | 5MP   | 11 | 2      | 34  | Launch | -8  | [M] | Launcher,Calc:Act/Rec
   Stand HP  | 5HP   | 13 | 14     | 29  | Launch | -13 | [M] |
   Stand LK  | 5LK   | 9  | 4      | 34  | -5     | -12 | [M] |
-  Stand MK  | 5MK   | 10 | 20(8)  | 20  | KD     | -11 | [M] |
+  Stand MK  | 5MK   | 10 | 20(8)  | 20  | KD     | -11 | [M] | Calc:Act/Rec
   Stand HK  | 5HK   | 23 | 20     | 24  | KD     | -20 | [M] |
   Crouch LP | 2LP   | 3  | 1      | 15  | -3     | -4  | [M] |
-  Crouch MP | 2MP   | 10 | 2      | 26  | +1     | +0  | [M] |
+  Crouch MP | 2MP   | 10 | 2      | 26  | +1     | +0  | [M] | Calc:Act/Rec
   Crouch HP | 2HP   | 11 | 4      | 36  | Launch | -12 | [M] |
   Crouch LK | 2LK   | 13 | 4      | 36  | -3     | -10 | [M] | Low
-  Crouch MK | 2MK   | 11 | 19(10) | 17  | Launch | +2  | [M] |
+  Crouch MK | 2MK   | 11 | 19(10) | 18  | Launch | +2  | [C] |
   Crouch HK | 2HK   | 15 | 19     | 24  | KD     | -25 | [M] | Low
   Jump LP   | j.LP  | 3  | 16     | 8   | +6     | +5  | [M] | Overhead
-  Jump MP   | j.MP  | 8  | 6      | 16  | +18    | -   | [M] | Overhead
-  Jump HP   | j.HP  | 13 | 6      | 21  | +13    | +12 | [M] | Overhead,Air Finisher
+  Jump MP   | j.MP  | 8  | 6      | 16  | +18    | -   | [M] | Overhead,Calc:Act/Rec
+  Jump HP   | j.HP  | 13 | 6      | 24  | +13    | +12 | [M] | Overhead,Air Finisher,Calc:Rec
   Jump LK   | j.LK  | 6  | 12     | 18  | +8     | +7  | [M] | Overhead
-  Jump MK   | j.MK  | 8  | 4      | 16  | -      | -   | [M] | Overhead
-  Jump HK   | j.HK  | 9  | 19(10) | 12  | +18    | +17 | [M] | Overhead
+  Jump MK   | j.MK  | 8  | 4      | 16  | -      | -   | [C] | Overhead
+  Jump HK   | j.HK  | 9  | 19(10) | 20  | +18    | +17 | [M] | Overhead,Calc:Rec
 
 Command Normals
 ---------------
   Move      | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   ----------+----------+----+-----+-----+-----+-----+-----+-------------
-  Dive Kick | j.2HK    | 13 | 13  | 0   | +24 | +17 | [M] | Air Finisher
+  Dive Kick | j.2HK    | 13 | -   | -   | +24 | +17 | [M] | Air Finisher
   Air Throw | j.4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
 
 Specials
@@ -69,4 +69,6 @@ Hypers
 
 Notes
 -----
+  * Dive Kick: recovery continues in a later state, so it is not listed
   * Saotome Typhoon (HP): recovery continues in a later state, so it is not listed
+  * Dive Kick: stays active until it lands, so the active frames are not listed

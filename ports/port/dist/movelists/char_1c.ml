@@ -9,22 +9,22 @@ TRAIT	Rush Drill (236+KK) is a hyper where Mega Man grows huge and is steered ab
 TRAIT	Beat Plane (214+KK) is a hyper where Mega Man flies about, steered by the stick, for 180 frames.
 TRAIT	Hyper Mega Man (236+PP) hits faster while the hits connect.
 MOVE	NORM	Stand LP	5LP	2	2	9	+1	+0	M	
-MOVE	NORM	Stand MP	5MP	7	3	24	-5	-10	M	
+MOVE	NORM	Stand MP	5MP	7	3	24	-5	-10	C	
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	
 MOVE	NORM	Stand LK	5LK	2	2	10	+0	-1	M	
-MOVE	NORM	Stand MK	5MK	11	2	19	+0	-5	M	
+MOVE	NORM	Stand MK	5MK	11	2	19	+0	-5	M	Calc:Act/Rec
 MOVE	NORM	Stand HK	5HK	9	6	19	Launch	-5	M	Launcher
 MOVE	NORM	Crouch LP	2LP	2	2	9	+1	+0	M	
-MOVE	NORM	Crouch MP	2MP	6	3	24	-5	-10	M	
+MOVE	NORM	Crouch MP	2MP	6	3	24	-5	-10	M	Calc:Act/Rec
 MOVE	NORM	Crouch HP	2HP	-	-	-	-	-	-	
 MOVE	NORM	Crouch LK	2LK	5	2	14	-4	-5	M	Low
-MOVE	NORM	Crouch MK	2MK	7	8	12	+1	-4	M	Low
+MOVE	NORM	Crouch MK	2MK	7	8	12	+1	-4	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	10	16	20	KD	-18	M	Low
 MOVE	NORM	Jump LP	j.LP	2	16	6	-10	-11	M	Overhead
-MOVE	NORM	Jump MP	j.MP	5	13	9	+1	+0	M	Overhead
+MOVE	NORM	Jump MP	j.MP	5	13	9	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	16	8	+7	+6	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	13	8	+18	+13	M	Overhead
+MOVE	NORM	Jump MK	j.MK	5	13	8	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	7	11	10	+12	+7	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Mega Buster (charged)	[HP] release	9	1	37	+0	-7	M	Projectile

@@ -9,25 +9,25 @@ TRAIT	Warp (623+punch or kick) has no hitbox and is invulnerable while it lasts;
 TRAIT	Knee Press Nightmare is two jumping kicks that end in a Psycho Crusher; buttons pressed add hits to the Psycho Crusher.
 TRAIT	5MP fires a shot; 5HP steps forward once its hit lands; 5HK hits twice.
 MOVE	NORM	Stand LP	5LP	4	2	10	+2	+1	M	
-MOVE	NORM	Stand MP	5MP	7	2	14	+5	+0	M	
+MOVE	NORM	Stand MP	5MP	7	2	14	+5	+0	M	Calc:Act/Rec
 MOVE	NORM	Stand HP	5HP	11	4	16	+7	+0	M	
 MOVE	NORM	Stand LK	5LK	4	2	9	+1	+0	M	
-MOVE	NORM	Stand MK	5MK	11	4	12	-4	-5	M	
+MOVE	NORM	Stand MK	5MK	11	4	12	-4	-5	M	Calc:Act
 MOVE	NORM	Stand HK	5HK	10	8	18	+1	-6	M	
 MOVE	NORM	Crouch LP	2LP	3	2	7	+3	+2	M	
-MOVE	NORM	Crouch MP	2MP	6	4	10	+5	+0	M	
+MOVE	NORM	Crouch MP	2MP	6	4	10	+5	+0	M	Calc:Act
 MOVE	NORM	Crouch HP	2HP	9	6	14	Launch	+0	M	Launcher
 MOVE	NORM	Crouch LK	2LK	4	4	8	+0	-1	M	Low
-MOVE	NORM	Crouch MK	2MK	7	4	9	+6	+1	M	Low
+MOVE	NORM	Crouch MK	2MK	7	4	9	+6	+1	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	9	20	26	KD	-28	M	Low
 MOVE	NORM	Jump LP	j.LP	4	10	8	+11	+10	M	Overhead
-MOVE	NORM	Jump MP	j.MP	7	2	7	+2	+1	M	Overhead
+MOVE	NORM	Jump MP	j.MP	7	2	12	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	10	6	15	+23	+16	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	12	4	+9	+8	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	6	9	+1	+0	M	Overhead
+MOVE	NORM	Jump MK	j.MK	7	6	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	10	8	18	+22	+15	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Psycho Shot (LP)	41236+LP	22	1	23	+1	-6	M	Projectile
+MOVE	SPEC	Psycho Shot (LP)	41236+LP	22	1	23	+1	-6	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Psycho Shot (HP)	41236+HP	22	1	23	+18	+11	M	Projectile
 MOVE	SPEC	Double Knee Press	41236+K	10	6	22	KD	-7	M	
 MOVE	SPEC	Warp (L)	623+any	-	-	73	-	-	M	Invuln:6-34F

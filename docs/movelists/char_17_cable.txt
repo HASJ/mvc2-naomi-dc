@@ -21,24 +21,24 @@ Assists
 Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
-  Stand LP  | 5LP   | 4  | 2   | 8   | +2     | +1  | [M] |
-  Stand MP  | 5MP   | 7  | 2   | 13  | Launch | +1  | [M] | Launcher
+  ----------+-------+----+-----+-----+--------+-----+-----+--------------------------
+  Stand LP  | 5LP   | 4  | 2   | 8   | +2     | +1  | [M] | Calc:Blk
+  Stand MP  | 5MP   | 7  | 2   | 13  | Launch | +1  | [M] | Launcher,Calc:Act/Rec/Blk
   Stand HP  | 5HP   | 9  | 2   | 45  | +4     | -27 | [M] | Projectile
   Stand LK  | 5LK   | 5  | 2   | 14  | -2     | -3  | [M] |
-  Stand MK  | 5MK   | 8  | 3   | 21  | -4     | -9  | [M] |
+  Stand MK  | 5MK   | 8  | 3   | 21  | -4     | -9  | [M] | Calc:Act
   Stand HK  | 5HK   | 11 | 3   | 24  | -2     | -9  | [M] |
   Crouch LP | 2LP   | 4  | 2   | 10  | +2     | +1  | [M] |
-  Crouch MP | 2MP   | 9  | 2   | 18  | +1     | -4  | [M] |
+  Crouch MP | 2MP   | 9  | 2   | 18  | +1     | -4  | [M] | Calc:Act/Rec
   Crouch HP | 2HP   | 9  | 2   | 43  | Launch | -25 | [M] |
   Crouch LK | 2LK   | 4  | 2   | 12  | +0     | -1  | [M] | Low
-  Crouch MK | 2MK   | 9  | 2   | 22  | -3     | -8  | [M] |
+  Crouch MK | 2MK   | 9  | 2   | 22  | -3     | -8  | [M] | Calc:Act/Rec
   Crouch HK | 2HK   | 13 | 3   | 24  | KD     | -9  | [M] | Low
   Jump LP   | j.LP  | 4  | 10  | 11  | -      | -   | [M] | Overhead
-  Jump MP   | j.MP  | 8  | 2   | 8   | +2     | +1  | [M] | Overhead
+  Jump MP   | j.MP  | 8  | 2   | 20  | -      | -   | [C] | Overhead
   Jump HP   | j.HP  | -  | -   | -   | -      | -   | [-] | Overhead,Air Finisher
   Jump LK   | j.LK  | 6  | 3   | 19  | -      | -   | [M] | Overhead
-  Jump MK   | j.MK  | 8  | 2   | 14  | -2     | -3  | [M] | Overhead
+  Jump MK   | j.MK  | 8  | 2   | 19  | -      | -   | [C] | Overhead
   Jump HK   | j.HK  | 13 | 6   | 18  | +21    | +14 | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -51,21 +51,25 @@ Command Normals
 Specials
 --------
   Move            | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------------+---------+----+-----+-----+--------+-----+-----+------------
+  ----------------+---------+----+-----+-----+--------+-----+-----+------------------------
   Psy-Charge      | 63214+P | 14 | 5   | 17  | KD     | -   | [M] |
   Psimitar (LP)   | 623+LP  | 4  | 10  | 38  | Launch | -30 | [M] | Invuln:1-4F
   Psimitar (HP)   | 623+HP  | 4  | 10  | 58  | Launch | -50 | [M] | Invuln:1-4F
   Viper Beam (LP) | 236+LP  | 23 | 1   | 52  | -16    | -23 | [M] | Projectile
   Viper Beam (HP) | 236+HP  | 24 | 1   | 78  | -18    | -25 | [M] | Projectile
-  Crackdown (LK)  | 236+LK  | 6  | -   | 11  | KD     | -14 | [M] | Projectile
+  Crackdown (LK)  | 236+LK  | 18 | 2   | 32  | KD     | -14 | [M] | Projectile
   Crackdown (HK)  | 236+HK  | 18 | 2   | 35  | KD     | -19 | [M] | Projectile
-  Electrap        | 214+K   | 35 | 1   | 11  | +0     | +6  | [M] | Projectile
+  Electrap        | 214+K   | 35 | 1   | 11  | +0     | +6  | [M] | Projectile,Calc:Hit/Blk
 
 Hypers
 ------
   Move             | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  -----------------+--------+----+-----+-----+--------+-----+-----+-----------
-  Hyper Viper Beam | 236+PP | 29 | 1   | 198 | Launch | -57 | [M] | Projectile
+  -----------------+--------+----+-----+-----+--------+-----+-----+--------------------
+  Hyper Viper Beam | 236+PP | 29 | 1   | 198 | Launch | -57 | [M] | Projectile,Calc:Blk
   Time Flip        | 236+KK | 35 | 1   | 2   | KD     | +32 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Crackdown: the start-up is measured point-blank, where the dash ends at once; from range the dash adds frames, up to 24 in all for LK and 28 for HK (measured from mid-stage)
