@@ -244,6 +244,11 @@
   "source": "src/shl2c_02.c:25-26,245",
   "kind": "residual"
  },
+ "2d:sp_hsmash:*": {
+  "cause": "The run follows the hyper to its end: the fighter's total is 156, the measurement's total (17 + 139 against 21 + 135). The startup is the first shot's spawn at counted tick 18 plus its first box; the shots are thrown in an arc and fall in float steps until they land or hit, and the measurement takes the startup from the first hit, after that flight. The flight is the float effect walk (entries 4.3b and 4.3c).",
+  "source": "src/shl2d_01.c:90-127",
+  "kind": "residual"
+ },
  "2e:sp_cannon:HP": {
   "cause": "The owner is not frozen by the missile's hit stop, now applied to the first missile. HP fires 5 missiles and LP 3, one every four ticks; the model's recovery is 26 short of the measured one because the count is not read, and the measured hit advantage belongs to a missile after the first. Which missile is not traced.",
   "source": "src/s_pl2e.c:1412-1413,1440-1443; src/shl2e_05.c:310; src/pl_dmg.c:183-185",

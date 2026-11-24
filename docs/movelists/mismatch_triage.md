@@ -6,18 +6,18 @@
 |--------|-----:|----------:|-----:|
 | chain | 8 | 0 | 8 |
 | busy | 19 | 0 | 19 |
-| adv-proj | 37 | 11 | 26 |
+| adv-proj | 39 | 11 | 28 |
 | adv-normal | 25 | 4 | 21 |
 | adv-special | 21 | 1 | 20 |
-| proj-spawn | 13 | 6 | 7 |
-| proj-hyper | 40 | 13 | 27 |
+| proj-spawn | 14 | 7 | 7 |
+| proj-hyper | 37 | 13 | 24 |
 | proj-special | 40 | 15 | 25 |
 | open-hyper | 23 | 4 | 19 |
 | open-special | 76 | 7 | 69 |
 | startup | 13 | 1 | 12 |
 | recovery | 59 | 5 | 54 |
 | mixed | 29 | 1 | 28 |
-| total | 403 | 68 | 335 |
+| total | 403 | 69 | 334 |
 
 | Tag | Rows |
 |-----|-----:|
@@ -62,7 +62,7 @@
 | `32:sp_armor:*` | Colossus: Super Armor | rec +50 | timers |  |
 | `34:sp_fly:*` | Sentinel: Flight | rec +3 | timers |  |
 
-## adv-proj (37)
+## adv-proj (39)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -103,6 +103,8 @@
 | `35:sp_heart:*` | Blackheart: Heart of Darkness | blk +95 | timers |  |
 | `36:sp_sphere:LK` | Thanos: Death Sphere (LK) | hit +66 | timers |  |
 | `36:sp_sphere:HK` | Thanos: Death Sphere (HK) | hit +66 | timers |  |
+| `36:sp_reality:*` | Thanos: Gauntlet Reality | blk +38 | timers |  |
+| `36:sp_power:*` | Thanos: Power Gem | blk +51 | timers |  |
 
 ## adv-normal (25)
 
@@ -160,7 +162,7 @@
 | `33:sp_repulsor:HP` | Iron Man: Repulsor Blast (HP) | blk -40 | timers |  |
 | `36:sp_titan:HP` | Thanos: Titan Crush (HP) | blk -15 |  |  |
 
-## proj-spawn (13)
+## proj-spawn (14)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -175,10 +177,11 @@
 | `28:sp_card:HP` | Gambit: Kinetic Card (HP) | st +1, rec -1, blk +2 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's shot leaves one tick apart from the measurement (unit R3, causes A and G). (residual, `src/s_pl28.c:1205-1219`) |
 | `28:sp_trick:LP` | Gambit: Trick Card (LP) | st +1, rec -1 | timers |  |
 | `28:sp_trick:HP` | Gambit: Trick Card (HP) | st +1, rec -1 | timers |  |
+| `2d:sp_hsmash:*` | Shuma-Gorath: Hyper Mystic Smash | st +4, rec -4, blk +4 | timers | The run follows the hyper to its end: the fighter's total is 156, the measurement's total (17 + 139 against 21 + 135). The startup is the first shot's spawn at counted tick 18 plus its first box; the shots are thrown in an arc and fall in float steps until they land or hit, and the measurement takes the startup from the first hit, after that flight. The flight is the float effect walk (entries 4.3b and 4.3c). (residual, `src/shl2d_01.c:90-127`) |
 | `31:sp_sword:*` | Spiral: Dancing Sword: the swords come out | st +15, rec -15 | timers | The swords' shot plays 23:1 and then 23:3 from a direction frame (pl_char_set2 with frame ew->dir / 2). The catalog gives no state for an animation that starts mid-way, and the chain's timing is not read, so startup and recovery follow the fighter (6 and 39 against 21 and 24). (residual, `src/shl31_00.c:162-165; src/pl_char.c:141-160`) |
 | `31:sp_stampede:*` | Spiral: Stampede Sword | st +15, rec -15, hit +100, blk +101 | timers | The fighter has no active row: the startup is the first tick the shots have a box (spawn at counted tick 24, eff_start 1), and the measured 39 is the first hit that connects. The totals agree (165). Closes with the effect run (4.3c). (residual, `src/s_pl31.c:2302,2308 (six shots at :2302)`) |
 
-## proj-hyper (40)
+## proj-hyper (37)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -211,15 +214,12 @@
 | `2b:sp_hbirdie:*` | Sabretooth: Hyper Birdie | st +28, rec +155, hit -18, blk -22 | timers | The owner is not frozen by the shot's hit stop, now applied to the first hit (the init registers, lag 0). The hyper spawns a shot from its move routine again and again; the measured advantage belongs to a hit about 135 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl2b_00.c:125; src/shl2b_01.c:78,104`) |
 | `2c:sp_shock:*` | Magneto: Magnetic Shockwave | rec +16, blk -5 | timers | The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper makes several works; the measured block belongs to a hit 11 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl2c_02.c:25-26,245`) |
 | `2c:sp_tempest:*` | Magneto: Magnetic Tempest | st +21, rec -22, blk +125 | timers |  |
-| `2d:sp_hsmash:*` | Shuma-Gorath: Hyper Mystic Smash | st +3, rec +68, blk +4 | timers |  |
 | `2e:sp_proton:*` | War Machine: Proton Cannon | st -1, rec +137, blk +12 | st-1, timers | proton_move waits for lw->ready_flag from the shot and proton_shot then counts timer0 = 120; the model ends the fighter with its animations (entry 4.3c). (residual, `src/s_pl2e.c:1930-1963`) |
 | `2f:sp_raimei:*` | Silver Samurai: Raimeiken | st +10, rec -11, blk +116 | timers |  |
 | `2f:sp_hshuriken:*` | Silver Samurai: Cho-Shuriken | st -1, blk +15 | st-1, timers |  |
 | `33:sp_proton:*` | Iron Man: Proton Cannon | st -1, rec +130, blk +21 | st-1, timers | As War Machine's Proton Cannon: the fighter waits for the shot's ready flag and a 120-tick timer (entry 4.3c). (residual, `src/s_pl33.c:1775,1800`) |
 | `34:sp_plasma:*` | Sentinel: Plasma Storm | st +8, rec +82, blk -5 | timers |  |
-| `36:sp_reality:*` | Thanos: Gauntlet Reality | rec -1, blk +38 | timers |  |
 | `36:sp_space:*` | Thanos: Gauntlet Space | st +12, rec -13, blk +128 | timers |  |
-| `36:sp_power:*` | Thanos: Power Gem | st -12, rec +5, blk +51 | timers |  |
 | `36:sp_soul:*` | Thanos: Soul Gem | rec +202, blk -77 | timers | The owner is not frozen by the shot's hit stop and the box shows one tick before the hit check sees it; both are applied to the first hit. The hyper makes more works; the measured block belongs to a hit 125 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl36_04.c:82,103,273,322,365`) |
 | `37:sp_vulcan:*` | Jin: Blodia Vulcan | st +3, blk +91 | timers |  |
 
