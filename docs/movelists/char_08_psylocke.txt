@@ -54,7 +54,7 @@ Specials
   Move                   | Input     | St | Act    | Rec | Hit | Blk | Src | Properties
   -----------------------+-----------+----+--------+-----+-----+-----+-----+--------------
   Psy-Blast (LP)         | 236+LP    | 8  | 1      | 34  | +26 | +25 | [M] | Projectile
-  Psy-Blast (HP)         | 236+HP    | 8  | -      | 34  | -16 | -17 | [C] | Projectile
+  Psy-Blast (HP)         | 236+HP    | 8  | 1      | 34  | +26 | +24 | [M] | Projectile
   Psy-Blade              | 236+K     | 4  | 14     | 21  | KD  | -14 | [M] | Invuln:1-3F
   Ninjutsu (L)           | 63214+any | -  | -      | 84  | -   | -   | [M] | Invuln:10-37F
   Ninjutsu (H)           | 63214+any | -  | -      | 84  | -   | -   | [M] | Invuln:10-37F

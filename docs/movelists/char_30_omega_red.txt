@@ -49,7 +49,7 @@ Specials
   Kuuchuu Carbonadium Coil (LK) | air 236+LK | 16 | 4   | 55  | Launch | -10 | [M] | Projectile
   Kuuchuu Carbonadium Coil (HK) | air 236+HK | 16 | 4   | 56  | -12    | +4  | [M] | Projectile
   Omega Strike (LK)             | 236+LK     | 14 | 40  | -   | Launch | -10 | [M] | Invuln:1-4F
-  Omega Strike (HK)             | 236+HK     | 14 | 40  | -   | Launch | -   | [C] | Invuln:1-4F
+  Omega Strike (HK)             | 236+HK     | 14 | 40  | 11  | Launch | +4  | [M] | Invuln:1-4F
 
 Hypers
 ------
@@ -63,4 +63,3 @@ Hypers
 Notes
 -----
   * Omega Strike (LK): recovery continues in a later state, so it is not listed
-  * Omega Strike (HK): recovery continues in a later state, so it is not listed

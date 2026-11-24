@@ -34,6 +34,16 @@
   "source": "src/shl07_02.c:17-18,72,93,168; src/pl_dmg.c:183-185",
   "kind": "residual"
  },
+ "08:sp_blast:HP": {
+  "cause": "The measured advantage is read when the shot reaches P2 from the job's close gap, after the shot's flight; the model counts the advantage from the shot's first active frame. The shot's speed comes from its kind, not its strength, so LP and HP measure the same frames.",
+  "source": "src/s_pl08.c:1275,1285,1288; src/shl08_00.c:42-45,81,92,101",
+  "kind": "residual"
+ },
+ "08:sp_blast:LP": {
+  "cause": "The measured advantage is read when the shot reaches P2 from the job's close gap, after the shot's flight; the model counts the advantage from the shot's first active frame. The shot's speed comes from its kind, not its strength, so LP and HP measure the same frames.",
+  "source": "src/s_pl08.c:1275,1285,1288; src/shl08_00.c:42-45,81,92,101",
+  "kind": "residual"
+ },
  "09:sp_arctic:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the hold states `pl_char_set2` sets (22:6, 22:7) are not read (entry 4.3, unit R4).",
   "source": "src/s_pl09.c:1119,1175,1203",

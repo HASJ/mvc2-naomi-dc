@@ -326,10 +326,10 @@ RES	08	cmd_6_hk	OK	22	7	7	15	+3	-4
 RES	08	cmd_j_8hk	OK	4	16	12	10	Launch	+16	
 RES	08	throw_j_4_6_hk	SKIP	-	-	-	-	-	-	
 RES	08	sp_blast:LP	OK	8	1	1	34	+26	+25	st_from_hit
+RES	08	sp_blast:HP	OK	8	1	1	34	+26	+24	st_from_hit
 RES	08	sp_spin:*	OK	4	14	14	21	KD	-14	
 RES	08	sp_ninjitsu:L	OK	-	-	-	84	-	-	non_attack
 RES	08	sp_ninjitsu:H	OK	-	-	-	84	-	-	non_attack
-RES	08	sp_chouhatsu:*	OK	4	2	2	10	+0	-1	
 RES	08	sp_leap:*	OK	4	22	15	46	KD	-44	
 RES	08	sp_butterfly:*	OK	20	1	1	135	KD	-18	st_from_hit
 RES	08	sp_thrust:*	OK	25	45	45	59	KD	-44	far_clock,keep_rec
@@ -890,7 +890,6 @@ RES	1b	sp_hyakuretsu:HK	OK	8	40	19	25	Launch	-18
 RES	1b	sp_kikoushou:*	OK	27	1	1	135	KD	-41	
 RES	1b	sp_senretsu:*	OK	27	65	31	40	KD	-26	st_from_hit,contact_cut,keep_act,keep_rec
 RES	1b	sp_hazan:*	OK	5	74	66	34	KD	-	unblocked
-RES	1b	sp_shichisei:*	NO_ATTACK	-	-	-	-	-	-	hyper_not_started
 RES	1c	norm_5lp	OK	2	2	2	9	+1	+0	
 RES	1c	norm_5mp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_touched,first=0700
 RES	1c	norm_5hp	SKIP	-	-	-	-	-	-	
@@ -1014,7 +1013,6 @@ RES	1f	norm_jhk	SKIP	-	-	-	-	-	-
 RES	1f	cmd_4_6_hp	OK	13	4	4	19	-	-	whiffed,unblocked
 RES	1f	cmd_6_hk	OK	8	6	6	18	+1	-6	
 RES	1f	cmd_1_hk	OK	14	1	1	35	Launch	-10	
-RES	1f	sp02:*	OK	18	8	8	39	Launch	-29	
 RES	1f	sp_shyness:*	OK	18	8	8	39	Launch	-29	
 RES	1f	sp_cheer:LP	OK	10	1	1	49	Launch	-	unblocked
 RES	1f	sp_cheer:HP	OK	12	1	1	61	Launch	-	unblocked
@@ -1174,7 +1172,6 @@ RES	23	sp_shinkuu:*	OK	26	1	1	55	Launch	+2
 RES	23	sp_rekka:*	OK	6	45	32	46	KD	-50	
 RES	23	sp_buraiken:*	OK	19	98	66	50	KD	-54	
 RES	23	sp_densetsu:*	OK	-	-	-	376	-	-	non_attack
-RES	23	sp_jburaiken:*	NO_ATTACK	-	-	-	-	-	-	hyper_not_started
 RES	23	sp_otoko:*	OK	-	-	-	296	-	-	non_attack
 RES	24	norm_5lp	OK	4	2	2	6	+6	+5	
 RES	24	norm_5mp	OK	6	0	0	0	+4	-1	st_from_hit,keep_act,keep_rec,chain
@@ -1372,22 +1369,21 @@ RES	29	norm_2hp	OK	13	6	6	39	Launch	-27
 RES	29	norm_2lk	OK	7	6	6	14	-6	-7	
 RES	29	norm_2mk	OK	11	1	1	0	KD	-21	st_from_hit,keep_act,keep_rec,chain
 RES	29	norm_2hk	OK	15	5	5	44	-23	-30	
-RES	29	norm_jlp	OK	7	14	14	8	-	-	whiffed,unblocked
+RES	29	norm_jlp	OK	7	14	14	8	-11	-12	air_low
 RES	29	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
 RES	29	norm_jhp	OK	13	5	5	15	-	+17	keep_rec
 RES	29	norm_jlk	OK	7	12	12	8	+6	+5	
 RES	29	norm_jmk	OK	12	2	2	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
-RES	29	norm_jhk	OK	13	6	6	14	+24	+17	keep_rec
+RES	29	norm_jhk	OK	13	6	6	14	KD	+17	keep_rec
 RES	29	cmd_6_hp	OK	13	10	10	44	Launch	-36	
 RES	29	sp_quake:LP	OK	14	8	8	46	+6	-27	
 RES	29	sp_quake:HP	OK	18	6	6	56	-20	-37	
 RES	29	sp_powerup:*	OK	-	-	-	50	-	-	non_attack
 RES	29	sp_punch:LP	OK	14	12	12	40	KD	-26	
-RES	29	sp_punch:HP	OK	23	9	9	62	KD	-48	st_from_hit
-RES	29	pl_stand_ret:*	SKIP	-	-	-	-	-	-	
+RES	29	sp_punch:HP	OK	23	9	9	62	KD	-48	st_from_hit,contact_cut,keep_act,keep_rec
 RES	29	sp_press:LK	OK	11	24	24	46	KD	-18	
-RES	29	sp_press:HK	OK	15	31	31	40	KD	-25	st_from_hit
-RES	29	sp_headcrush:*	OK	6	39	39	44	KD	-46	st_from_hit
+RES	29	sp_press:HK	OK	15	31	31	59	KD	-25	far_whiff
+RES	29	sp_headcrush:*	OK	6	39	39	44	KD	-46	st_from_hit,contact_cut,keep_act,keep_rec
 RES	2a	norm_5lp	OK	4	2	2	6	+4	-	unblocked
 RES	2a	norm_5mp	OK	7	1	1	0	+5	-	st_from_hit,keep_act,keep_rec,chain,unblocked
 RES	2a	norm_5hp	OK	11	12	12	10	Launch	-4	
@@ -1549,12 +1545,10 @@ RES	2f	norm_jhp	OK	10	2	2	25	-14	-19	keep_rec
 RES	2f	norm_jlk	OK	5	18	18	4	+6	+5	
 RES	2f	norm_jmk	OK	6	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
 RES	2f	norm_jhk	OK	9	1	1	27	+16	+9	keep_rec
-RES	2f	cmd_214_pp	OK	-	-	-	95	-	-	non_attack
 RES	2f	sp_shuriken:*	OK	14	1	1	49	-11	-4	st_from_hit
 RES	2f	sp_rapid:*	OK	5	53	23	17	-3	-11	
 RES	2f	sp_dash:*	OK	5	3	3	20	-11	-	unblocked
 RES	2f	sp_raimei:*	OK	21	1	1	125	Launch	-3	st_from_hit
-RES	2f	sp_bushin:*	SKIP	-	-	-	-	-	-	
 RES	2f	sp_hshuriken:*	OK	22	1	1	77	Launch	-42	st_from_hit
 RES	2f	sp_elem_k:*	OK	-	-	-	95	-	-	non_attack
 RES	30	norm_5lp	OK	4	3	3	11	-2	-3	
@@ -1580,6 +1574,7 @@ RES	30	sp_coil:HP	OK	23	4	4	72	-	-	whiffed,unblocked
 RES	30	sp_jcoil:LK	OK	16	4	4	55	Launch	-10	air_low
 RES	30	sp_jcoil:HK	OK	16	4	4	56	-12	+4	air_low
 RES	30	sp_strike:LK	OK	14	40	40	25	Launch	-10	far_clock,keep_rec
+RES	30	sp_strike:HK	OK	14	40	40	11	Launch	+4	
 RES	30	sp_destroyer:*	OK	34	1	1	126	KD	-37	st_from_hit,contact_cut,keep_act,keep_rec
 RES	30	sp_jdestroyer:*	OK	23	16	16	12	KD	+5	air_low
 RES	31	norm_5lp	OK	5	3	3	6	+3	+2	
@@ -1610,7 +1605,6 @@ RES	31	sp_tele:*	OK	-	-	-	64	-	-	non_attack
 RES	31	sp_grapple:*	OK	-	-	-	100	-	-	non_attack
 RES	31	sp_metamor:*	OK	9	2	2	10	Launch	+6	
 RES	31	sp_power:*	OK	-	-	-	81	-	-	non_attack
-RES	31	sp_hmetamor:*	SKIP	-	-	-	-	-	-	
 RES	31	sp_stampede:*	OK	39	1	1	126	-18	-24	st_from_hit
 RES	32	norm_5lp	OK	4	4	4	5	+4	+3	
 RES	32	norm_5mp	OK	10	3	3	17	-1	-6	st_from_hit,keep_act,chain
@@ -1825,12 +1819,8 @@ RES	39	sp_tornado:LP	OK	7	23	23	25	Launch	-26
 RES	39	sp_tornado:HP	OK	7	25	25	39	Launch	-42	
 RES	39	sp_berserker:LP	OK	8	1	1	34	Launch	-3	
 RES	39	sp_berserker:HP	OK	8	1	1	40	Launch	-6	
-RES	39	sp_slash:LP	OK	3	4	4	9	+0	-1	
-RES	39	sp_slash:HP	OK	7	4	4	34	Launch	-16	
 RES	39	sp_weapon_x:*	OK	40	91	21	105	KD	-9	st_from_hit,contact_cut,keep_act,keep_rec
 RES	39	sp_berserker_x:*	OK	74	4	4	8	KD	-38	far_clock,keep_rec
-RES	39	sp_fatal:*	SKIP	-	-	-	-	-	-	
-RES	39	sp_charge:*	SKIP	-	-	-	-	-	-	
 RES	3a	norm_5lp	OK	7	4	4	4	-	-	whiffed,unblocked
 RES	3a	norm_5mp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_touched,first=0700
 RES	3a	norm_5hp	OK	9	4	4	36	Launch	-22	

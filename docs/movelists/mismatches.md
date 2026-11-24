@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-653 move(s) where the in-game measurement differs from the computed frame data.
+655 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Jump MP `norm_jmp`
 
@@ -1462,6 +1462,21 @@ Input `236+LP`, status OK.
 | rec | 34 | 34 |  |
 | hit | -16 | +26 | +42 |
 | blk | -17 | +25 | +42 |
+
+Harness note: st_from_hit
+- code timer: `shl08_00_init:60 timer0 {'LP': 0, 'HP': 0}`
+
+## Psylocke (08): Psy-Blast (HP) `sp_blast:HP`
+
+Input `236+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | 8 |  |
+| act | - | 1 |  |
+| rec | 34 | 34 |  |
+| hit | -16 | +26 | +42 |
+| blk | -17 | +24 | +41 |
 
 Harness note: st_from_hit
 - code timer: `shl08_00_init:60 timer0 {'LP': 0, 'HP': 0}`
@@ -7668,7 +7683,7 @@ Input `41236+HP`, status OK.
 | hit | KD | KD |  |
 | blk | -53 | -48 | +5 |
 
-Harness note: st_from_hit
+Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 
 ## Juggernaut (29): Juggernaut Body Press (LK) `sp_press:LK`
 
@@ -7690,11 +7705,11 @@ Input `41236+HK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 15 | 15 |  |
 | act | 96 | 31 | -65 |
-| rec | - | 40 |  |
+| rec | - | 59 |  |
 | hit | KD | KD |  |
 | blk | - | -25 |  |
 
-Harness note: st_from_hit
+Harness note: far_whiff
 
 ## Juggernaut (29): Juggernaut Headcrush `sp_headcrush:*`
 
@@ -7703,12 +7718,12 @@ Input `236+PP`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 6 | 6 |  |
-| act | 6 | 39 | +33 |
-| rec | - | 44 |  |
+| act | 6 | 6 |  |
+| rec | - | - |  |
 | hit | KD | KD |  |
 | blk | - | -46 |  |
 
-Harness note: st_from_hit
+Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 - code timer: `headcrush_init:839 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `headcrush_start:871 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `headcrush_rush:900 timer0 {'LP': 8, 'HP': 8}`
@@ -8687,6 +8702,30 @@ Input `236+LK`, status OK.
 | blk | - | -10 |  |
 
 Harness note: far_clock,keep_rec
+- code timer: `shl30_03_move:198 timer0 {'LK': 0, 'HK': 0}`
+- code timer: `shl30_03_head_move:227 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_move:230 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_out:266 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_out:271 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_wind:312 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_head_wind:317 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_move:345 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_out:386 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_out:392 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_wind:434 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shl30_03_part_wind:440 timer0 {'LK': 1, 'HK': 1}`
+
+## Omega Red (30): Omega Strike (HK) `sp_strike:HK`
+
+Input `236+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 14 | 14 |  |
+| act | 40 | 40 |  |
+| rec | - | 11 |  |
+| hit | Launch | Launch |  |
+| blk | - | +4 |  |
 - code timer: `shl30_03_move:198 timer0 {'LK': 0, 'HK': 0}`
 - code timer: `shl30_03_head_move:227 timer0 {'LK': 1, 'HK': 1}`
 - code timer: `shl30_03_head_move:230 timer0 {'LK': 1, 'HK': 1}`

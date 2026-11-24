@@ -3136,6 +3136,39 @@
   {
     "char": "08",
     "name": "Psylocke",
+    "move_id": "sp_blast:HP",
+    "move": "Psy-Blast (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "-",
+      "rec": "34",
+      "hit": "-16",
+      "blk": "-17"
+    },
+    "measured": {
+      "st": "8",
+      "act": "1",
+      "rec": "34",
+      "hit": "+26",
+      "blk": "+24"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 42,
+      "blk": 41
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl08_00_init:60 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "08",
+    "name": "Psylocke",
     "move_id": "sp_spin:*",
     "move": "Psy-Blade",
     "input": "236+K",
@@ -15835,7 +15868,7 @@
     "deltas": {
       "blk": 5
     },
-    "note": "st_from_hit",
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
     "code_timers": []
   },
   {
@@ -15887,7 +15920,7 @@
     "measured": {
       "st": "15",
       "act": "31",
-      "rec": "40",
+      "rec": "59",
       "hit": "KD",
       "blk": "-25"
     },
@@ -15895,7 +15928,7 @@
       "act": -65,
       "blk": null
     },
-    "note": "st_from_hit",
+    "note": "far_whiff",
     "code_timers": []
   },
   {
@@ -15916,16 +15949,15 @@
     },
     "measured": {
       "st": "6",
-      "act": "39",
-      "rec": "44",
+      "act": "6",
+      "rec": "-",
       "hit": "KD",
       "blk": "-46"
     },
     "deltas": {
-      "act": 33,
       "blk": null
     },
-    "note": "st_from_hit",
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
     "code_timers": [
       "headcrush_init:839 timer1 {'LP': 0, 'HP': 0}",
       "headcrush_start:871 timer0 {'LP': 0, 'HP': 0}",
@@ -17918,6 +17950,48 @@
       "blk": null
     },
     "note": "far_clock,keep_rec",
+    "code_timers": [
+      "shl30_03_move:198 timer0 {'LK': 0, 'HK': 0}",
+      "shl30_03_head_move:227 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_move:230 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_out:266 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_out:271 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_wind:312 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_head_wind:317 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_move:345 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_out:386 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_out:392 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_wind:434 timer0 {'LK': 1, 'HK': 1}",
+      "shl30_03_part_wind:440 timer0 {'LK': 1, 'HK': 1}"
+    ]
+  },
+  {
+    "char": "30",
+    "name": "Omega Red",
+    "move_id": "sp_strike:HK",
+    "move": "Omega Strike (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "40",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "40",
+      "rec": "11",
+      "hit": "Launch",
+      "blk": "+4"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "",
     "code_timers": [
       "shl30_03_move:198 timer0 {'LK': 0, 'HK': 0}",
       "shl30_03_head_move:227 timer0 {'LK': 1, 'HK': 1}",

@@ -33,12 +33,12 @@ Normals
   Crouch LK | 2LK   | 7  | 6   | 14  | -6     | -7  | [M] | Low
   Crouch MK | 2MK   | 11 | 3   | 35  | KD     | -21 | [M] | Low,Calc:Act/Rec
   Crouch HK | 2HK   | 15 | 5   | 44  | -23    | -30 | [M] |
-  Jump LP   | j.LP  | 7  | 14  | 8   | -      | -   | [M] | Overhead
+  Jump LP   | j.LP  | 7  | 14  | 8   | -11    | -12 | [M] | Overhead
   Jump MP   | j.MP  | 10 | 5   | 24  | -      | -   | [C] | Overhead
   Jump HP   | j.HP  | 13 | 5   | 32  | -      | +17 | [M] | Overhead,Air Finisher,Ground Bounce,Calc:Rec
   Jump LK   | j.LK  | 7  | 12  | 8   | +6     | +5  | [M] | Overhead
   Jump MK   | j.MK  | 12 | 5   | 16  | +18    | +13 | [M] | Overhead,Calc:Act/Rec
-  Jump HK   | j.HK  | 13 | 6   | 18  | +24    | +17 | [M] | Overhead,Wall Bounce,Calc:Rec
+  Jump HK   | j.HK  | 13 | 6   | 18  | KD     | +17 | [M] | Overhead,Wall Bounce,Calc:Rec
 
 Command Normals
 ---------------
@@ -49,19 +49,23 @@ Command Normals
 Specials
 --------
   Move                       | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  ---------------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  ---------------------------+----------+----+-----+-----+-----+-----+-----+-------------
   Earthquake Punch (LP)      | 632+LP   | 14 | 8   | 46  | +6  | -27 | [M] |
   Earthquake Punch (HP)      | 632+HP   | 18 | 6   | 56  | -20 | -37 | [M] |
   Cytorrak Power-up          | 623+PP   | -  | -   | 50  | -   | -   | [M] |
   Juggernaut Punch (LP)      | 41236+LP | 14 | 12  | 40  | KD  | -26 | [M] |
-  Juggernaut Punch (HP)      | 41236+HP | 23 | 9   | 62  | KD  | -48 | [M] |
+  Juggernaut Punch (HP)      | 41236+HP | 23 | 9   | 62  | KD  | -48 | [M] | Calc:Act/Rec
   Juggernaut Body Press (LK) | 41236+LK | 11 | 24  | 46  | KD  | -18 | [M] | Overhead
-  Juggernaut Body Press (HK) | 41236+HK | 15 | 31  | 40  | KD  | -25 | [M] | Overhead
+  Juggernaut Body Press (HK) | 41236+HK | 15 | 31  | 59  | KD  | -25 | [M] | Overhead
 
 Hypers
 ------
   Move                 | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Juggernaut Headcrush | 236+PP | 6  | 39  | 44  | KD  | -46 | [M] |
+  Juggernaut Headcrush | 236+PP | 6  | 6   | -   | KD  | -46 | [M] | Calc:Act
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Juggernaut Headcrush: recovery continues in a later state, so it is not listed

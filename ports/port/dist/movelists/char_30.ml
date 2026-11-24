@@ -31,8 +31,7 @@ MOVE	SPEC	Carbonadium Coil (HP)	236+HP	23	4	72	-	-	M	Projectile,Throw
 MOVE	SPEC	Kuuchuu Carbonadium Coil (LK)	air 236+LK	16	4	55	Launch	-10	M	Projectile
 MOVE	SPEC	Kuuchuu Carbonadium Coil (HK)	air 236+HK	16	4	56	-12	+4	M	Projectile
 MOVE	SPEC	Omega Strike (LK)	236+LK	14	40	-	Launch	-10	M	Invuln:1-4F
-MOVE	SPEC	Omega Strike (HK)	236+HK	14	40	-	Launch	-	C	Invuln:1-4F
+MOVE	SPEC	Omega Strike (HK)	236+HK	14	40	11	Launch	+4	M	Invuln:1-4F
 MOVE	HYPER	Omega Destroyer	214+PP	34	-	-	KD	-37	M	Soft KD
 MOVE	HYPER	Omega Destroyer in the air	air 214+PP	23	16	12	KD	+5	M	
 NOTE	Omega Strike (LK): recovery continues in a later state, so it is not listed
-NOTE	Omega Strike (HK): recovery continues in a later state, so it is not listed

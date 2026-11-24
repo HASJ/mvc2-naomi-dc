@@ -6,18 +6,18 @@
 |--------|-----:|----------:|-----:|
 | chain | 8 | 0 | 8 |
 | busy | 19 | 0 | 19 |
-| adv-proj | 36 | 9 | 27 |
+| adv-proj | 37 | 11 | 26 |
 | adv-normal | 25 | 4 | 21 |
 | adv-special | 21 | 1 | 20 |
 | proj-spawn | 13 | 6 | 7 |
 | proj-hyper | 40 | 13 | 27 |
 | proj-special | 40 | 15 | 25 |
-| open-hyper | 24 | 4 | 20 |
+| open-hyper | 23 | 4 | 19 |
 | open-special | 74 | 7 | 67 |
 | startup | 13 | 1 | 12 |
 | recovery | 59 | 5 | 54 |
 | mixed | 29 | 1 | 28 |
-| total | 401 | 66 | 335 |
+| total | 401 | 68 | 333 |
 
 | Tag | Rows |
 |-----|-----:|
@@ -62,7 +62,7 @@
 | `32:sp_armor:*` | Colossus: Super Armor | rec +50 | timers |  |
 | `34:sp_fly:*` | Sentinel: Flight | rec +3 | timers |  |
 
-## adv-proj (36)
+## adv-proj (37)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -70,7 +70,8 @@
 | `03:sp_soul:LP` | Morrigan: Soul Fist (LP) | hit +1, blk +1 |  |  |
 | `03:sp_soul:HP` | Morrigan: Soul Fist (HP) | hit +1, blk +1 |  |  |
 | `05:sp_legion:*` | Strider Hiryu: Legion | blk -27 | timers | The owner is not frozen by the shot's hit stop (no HIT_OWNER), now applied to the first hit. The hyper makes more hits (eight works per loop), and the measured block belongs to a hit 82 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick. (residual, `src/shl05_02.c:36-45,113,209; src/pl_dmg.c:183-185`) |
-| `08:sp_blast:LP` | Psylocke: Psy-Blast (LP) | hit +42, blk +42 | timers |  |
+| `08:sp_blast:LP` | Psylocke: Psy-Blast (LP) | hit +42, blk +42 | timers | The measured advantage is read when the shot reaches P2 from the job's close gap, after the shot's flight; the model counts the advantage from the shot's first active frame. The shot's speed comes from its kind, not its strength, so LP and HP measure the same frames. (residual, `src/s_pl08.c:1275,1285,1288; src/shl08_00.c:42-45,81,92,101`) |
+| `08:sp_blast:HP` | Psylocke: Psy-Blast (HP) | hit +42, blk +41 | timers | The measured advantage is read when the shot reaches P2 from the job's close gap, after the shot's flight; the model counts the advantage from the shot's first active frame. The shot's speed comes from its kind, not its strength, so LP and HP measure the same frames. (residual, `src/s_pl08.c:1275,1285,1288; src/shl08_00.c:42-45,81,92,101`) |
 | `0c:sp_webball:LP` | Spider-Man: Web Ball (LP) | hit +12 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the hit column is the hold of the web's catch, which is not modelled (unit R2). (residual, `src/s_pl0c.c:1499-1520`) |
 | `0c:sp_webball:HP` | Spider-Man: Web Ball (HP) | hit +56 | timers | The hit column is the hold of the web's catch, which is not modelled, as in the LP row. (residual, `src/shl0c_00.c:92,191,224`) |
 | `0d:sp_slam:LP` | Hulk: Gamma Slam (LP) | hit +12, blk +12 | timers |  |
@@ -267,7 +268,7 @@
 | `39:sp_berserker:HP` | Wolverine (Bone): Berserker Barrage (HP) | st +3, rec +6, blk +11 | timers |  |
 | `3a:sp_engo:*` | Servbot: Engo Kougeki | rec +59, blk -22 | timers | The owner is not frozen by the shot's hit stop, now applied. The file makes many works and re-arms hits; the measured block belongs to a hit 37 ticks after the measured hit tick, which one is not known. (residual, `src/shl3a_01.c:39-40,74-75,696,736,1175`) |
 
-## open-hyper (24)
+## open-hyper (23)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -289,7 +290,6 @@
 | `24:sp_shaft:*` | Cammy: Reverse Shaft Breaker | act +40 | timers |  |
 | `26:sp_nightmare:*` | M. Bison: Knee Press Nightmare | st +7 | timers |  |
 | `27:sp_shinryuu:*` | Ken: Shinryuuken | act -9 | timers |  |
-| `29:sp_headcrush:*` | Juggernaut: Juggernaut Headcrush | act +33 | timers |  |
 | `2b:sp_clawx:*` | Sabretooth: Berserker Claw X | st -5 | timers |  |
 | `2b:sp_weapon:*` | Sabretooth: Weapon X Rush | st -4, act +30 | timers | The measurement is the whiffed rush from the wide gap (note far_whiff); before, its active time was the cinematic of the hit (98). The rush has its box for 31 ticks from tick 35 and the model counts 1 box row from tick 39. The reason is not known. (residual, `ports/port/training/training_measure.c:1463-1491`) |
 | `32:sp_dive:*` | Colossus: Super Dive | act +82 | timers |  |

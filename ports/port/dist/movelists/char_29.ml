@@ -20,18 +20,19 @@ MOVE	NORM	Crouch HP	2HP	13	6	39	Launch	-27	M	Launcher
 MOVE	NORM	Crouch LK	2LK	7	6	14	-6	-7	M	Low
 MOVE	NORM	Crouch MK	2MK	11	3	35	KD	-21	M	Low,Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	15	5	44	-23	-30	M	
-MOVE	NORM	Jump LP	j.LP	7	14	8	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	7	14	8	-11	-12	M	Overhead
 MOVE	NORM	Jump MP	j.MP	10	5	24	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	13	5	32	-	+17	M	Overhead,AirFin,GB,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	7	12	8	+6	+5	M	Overhead
 MOVE	NORM	Jump MK	j.MK	12	5	16	+18	+13	M	Overhead,Calc:Act/Rec
-MOVE	NORM	Jump HK	j.HK	13	6	18	+24	+17	M	Overhead,WB,Calc:Rec
+MOVE	NORM	Jump HK	j.HK	13	6	18	KD	+17	M	Overhead,WB,Calc:Rec
 MOVE	CMD	Forward HP	6+HP	13	10	44	Launch	-36	M	
 MOVE	SPEC	Earthquake Punch (LP)	632+LP	14	8	46	+6	-27	M	
 MOVE	SPEC	Earthquake Punch (HP)	632+HP	18	6	56	-20	-37	M	
 MOVE	SPEC	Cytorrak Power-up	623+PP	-	-	50	-	-	M	
 MOVE	SPEC	Juggernaut Punch (LP)	41236+LP	14	12	40	KD	-26	M	
-MOVE	SPEC	Juggernaut Punch (HP)	41236+HP	23	9	62	KD	-48	M	
+MOVE	SPEC	Juggernaut Punch (HP)	41236+HP	23	9	62	KD	-48	M	Calc:Act/Rec
 MOVE	SPEC	Juggernaut Body Press (LK)	41236+LK	11	24	46	KD	-18	M	Overhead
-MOVE	SPEC	Juggernaut Body Press (HK)	41236+HK	15	31	40	KD	-25	M	Overhead
-MOVE	HYPER	Juggernaut Headcrush	236+PP	6	39	44	KD	-46	M	
+MOVE	SPEC	Juggernaut Body Press (HK)	41236+HK	15	31	59	KD	-25	M	Overhead
+MOVE	HYPER	Juggernaut Headcrush	236+PP	6	6	-	KD	-46	M	Calc:Act
+NOTE	Juggernaut Headcrush: recovery continues in a later state, so it is not listed
