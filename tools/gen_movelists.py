@@ -344,6 +344,8 @@ def spawn_hint_for(
         )
         if flag is not None and flag.func in names[2:]:
             flag = None  # a routine that runs during a later state tests it, so the time to it is not the first animation's
+        if flag is not None and flag.value is not None:
+            flag = None  # the routine waits for one value of the flag (`cg_type == 3`); the search takes the first code of any value
         if flag is not None:
             flagged = True
             rival = flag.mask if flag.kind == "rival" else 0

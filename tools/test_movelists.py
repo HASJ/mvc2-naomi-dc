@@ -947,6 +947,23 @@ class InitStepBusyTimeTests(unittest.TestCase):
 
 
 @need_disc
+class SpawnFlagValueTests(unittest.TestCase):
+    """`gen_movelists.spawn_hint_for` trusts a flag the routine tests as non-zero, not one it compares with a value."""
+
+    def test_a_flag_compared_with_a_value_is_not_trusted(self):
+        from unittest import mock
+        from move_editor import code_timing as ct
+
+        data = fd.load_char_binary(REPO, 0x1B, DISC)
+        states = [(21, 0, False)]
+        routines = {(21, 0): ("kikou_init", "kikou_move")}  # s_pl1b.c: kikou_move tests a rival bit before the shot
+        self.assertTrue(gm.spawn_hint_for(data, states, routines).flagged)
+        compared = ct.SpawnFlag("type", 0, False, 1, "kikou_move", 3)  # as for `if( pl_w->cg_type == 3 )`
+        with mock.patch.object(gm.code_timing, "spawn_flag", return_value=compared):
+            self.assertFalse(gm.spawn_hint_for(data, states, routines).flagged)
+
+
+@need_disc
 class EndEnteredTests(unittest.TestCase):
     """`gen_movelists.end_entered_of`: the states a move's code enters because the animation before them ran out."""
 
