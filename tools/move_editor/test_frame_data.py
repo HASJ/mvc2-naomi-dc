@@ -79,6 +79,25 @@ class UnisonEntriesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="fd_unison_") as tmp:
             self.assertEqual(fd.unison_entries(Path(tmp), 0), {})
 
+    def test_the_stage_reads_its_mirror(self) -> None:
+        """`SrcStage.unison_entries()` (the editor's Team Hyper rows) is the same reader over the stage's mirror: it
+        starts as the source says and shows a staged change, which the source does not have until Save."""
+        from move_editor import src_stage
+
+        cid, entry, macro = 0x2F, 3, "pl2f_sp_homura"  # Silver Samurai: one of the entries his third slot picks from
+        source = fd.unison_entries(REPO, cid)
+        self.assertNotEqual(source[entry][0], macro)
+        stage = src_stage.SrcStage(REPO, cid)
+        try:
+            self.assertEqual(stage.unison_entries(), source)
+            self.assertTrue(stage.apply(src_stage.SrcOp("unison", "gamma", macro=macro, entry=entry)))
+            staged = stage.unison_entries()
+            self.assertEqual(staged[entry][0], macro)
+            self.assertEqual({k: v for k, v in staged.items() if k != entry}, {k: v for k, v in source.items() if k != entry})
+            self.assertEqual(fd.unison_entries(REPO, cid), source)
+        finally:
+            stage.close()
+
 
 class AssistTypeNamesTests(unittest.TestCase):
     def test_names_have_no_type_suffix(self) -> None:
