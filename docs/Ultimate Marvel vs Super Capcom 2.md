@@ -139,7 +139,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - The tools live in the PC port's overlay, Dreamcast mode only. The dummy is a scripted controller that presses player 2's buttons
 - Order: save states and speed, session recording, displays, dummy, movelists
 - Status (2026-11-24): the move editor work, the frame-data mismatch round and netplay's one replay file per match are
-  done. Two things stay open: the 721 rows left in `docs/movelists/mismatches.md` (see Frame data in the move list), and
+  done. Two things stay open: the 719 rows left in `docs/movelists/mismatches.md` (see Frame data in the move list), and
   the author's own check of session recording with the real renderer and audio. v0.7 items come after
 - Native options (Dreamcast training menu, `src/pl_sw.c`): dummy mode, stance, guard, air recovery, dummy change, damage display, delayed hyper free, mash level, damage level, game speed and auto gauge
 - [x] Game speed
@@ -238,7 +238,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Generated from the move editor's move catalog for every character: 59 `movelists/char_XX.ml` pages, with `docs/movelists/*.txt` copies, by `tools/gen_movelists.py`
   - [x] Frame data in the move list: computed from the character data first, then measured in-game (`tools/measure_movelists.py`), with a list of moves where the two disagree (`docs/movelists/mismatches.md`)
     - Measured: 1615 of the 1780 rows of the 56 playable characters (`[M]`). The rest keep their computed timing, marked `[C]` or `[-]`: 105 moves with no static timing (air and ground throws, charge and beam placeholder normals, moves whose command is never checked), 59 chained normals the harness could not prove (below) and Dhalsim's far 2MK, which comes out as the near one
-    - 721 rows disagree between `[C]` and `[M]` (2026-11-24, after a full re-measurement that reproduced every stored row). A measured row whose column still shows the computed number names it in its Properties (`Calc:Rec`)
+    - 719 rows disagree between `[C]` and `[M]` (2026-11-24, after a full re-measurement on the harness that counts a chain's contact only in the chained normal's animation: Morrigan's `2MP` and Cammy's `5MK` no longer show their light normal's numbers). A measured row whose column still shows the computed number names it in its Properties (`Calc:Rec`)
     - [/] Computed startup versus the game (Ryu's j.LK 8 against 4, his chained j.MK 10 against 7): the game does not delay jump attacks
       - [x] Some characters' code plays another animation for a plain normal (Ryu's j.LK is group 20 anim 3, not group 12 anim 0), so `[C]` timed the wrong one: `[C]` now follows the code's pick (`extract_plain_normals`), 18 of the 27 changed rows match `[M]`
       - [x] Most medium chain rows (MP/MK after a light) measured the light normal's startup, not the chain move's: the chained move's first hitbox comes out during the light normal's hitstop, so the harness (`ports/port/training/training_measure.c`) never saw it go active. The harness now follows the chained animation (Felicia's 5MK 4 to 6); remeasured, 1537 to 1514 mismatches. Air chains that keep the light's state still can't be timed this way
