@@ -24,11 +24,6 @@
   "source": "src/s_pl13.c:2193,2234",
   "kind": "residual"
  },
- "14:norm_5mp": {
-  "cause": "The stored measurement was the mash special's and is now the 5MP's own (-2 on hit, -7 on block). The routine re-arms the attack on an animation mark, and the model still computes the first hit's advantage (entry 4.2).",
-  "source": "src/s_pl14.c:715-719",
-  "kind": "residual"
- },
  "14:sp_seiten:HP": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the landing recovery after the rise is not modelled (entry 4.3, unit R8).",
   "source": "src/s_pl14.c:1482",
@@ -59,10 +54,30 @@
   "source": "src/s_pl1d.c:3704,3726",
   "kind": "residual"
  },
+ "1f:norm_2hp": {
+  "cause": "The harness starts P1 72 dots from P2 at the wall. On block each 0x08 hit pushes P1 back (back_step_0) and the hit at tick 35 lands at 126 dots against a reach of 132; the re-armed hits at ticks 41 and 47 start at 150 and 156 dots and miss, so the measured block is the tick 35 hit's (-30). On hit, dm_ko_shake moves P2 off the wall and P2 spends the first step itself, so all eight hits connect (-17).",
+  "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:14; src/s_pl1f.c:733-742",
+  "kind": "situational"
+ },
+ "1f:norm_5hp": {
+  "cause": "The harness starts P1 72 dots from P2 at the wall. On block each 0x02 hit pushes P1 back (back_step_0) and the hit at tick 35 lands at 126 dots against a reach of 129; the re-armed hits at ticks 41 and 47 start at 150 and 156 dots and miss, so the measured block is the tick 35 hit's (-28). On hit, dm_ko_shake moves P2 off the wall and P2 spends the first step itself, so all eight hits connect (-15).",
+  "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:14; src/s_pl1f.c:683-695",
+  "kind": "situational"
+ },
+ "20:norm_5hp": {
+  "cause": "The harness starts P1 72 dots from P2 at the wall. On block the first two hits push P1 back 31 and 24 dots (back_step_2), so the third hit (tick 19, box 41) starts at 127 dots against a reach of 118 and misses; the measured block is the second hit's (-7). On hit P2 spends the first steps after dm_ko_shake, the third hit lands at 96 dots, and the hit column is the third hit's (+7).",
+  "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl20.c:619-631",
+  "kind": "situational"
+ },
  "28:sp_card:HP": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's shot leaves one tick apart from the measurement (unit R3, causes A and G).",
   "source": "src/s_pl28.c:1205-1219",
   "kind": "residual"
+ },
+ "30:norm_2hp": {
+  "cause": "The harness starts P1 72 dots from P2 at the wall. Each hit pushes P1 back (back_step_2): the fourth re-armed hit (tick 44, box 67) starts at 228 dots on hit and 264 on block, against a reach of 218 and 223, and misses. The measured advantage is the third hit's (+4/-3), 12 frames before the last hit the routine re-arms.",
+  "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl30.c:607-618",
+  "kind": "situational"
  },
  "35:sp_judgement:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start plays 22:13 then 22:14 with the ground effects, and their length is not timed (entry 4.3, unit R4).",

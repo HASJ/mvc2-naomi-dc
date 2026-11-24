@@ -1,13 +1,13 @@
 # Mismatch triage
 
-463 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
+437 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
 
 | Bucket | Rows | Explained | Open |
 |--------|-----:|----------:|-----:|
-| chain | 21 | 1 | 20 |
+| chain | 8 | 0 | 8 |
 | busy | 24 | 0 | 24 |
 | adv-proj | 32 | 1 | 31 |
-| adv-normal | 38 | 0 | 38 |
+| adv-normal | 25 | 4 | 21 |
 | adv-special | 9 | 0 | 9 |
 | proj-spawn | 15 | 2 | 13 |
 | proj-hyper | 49 | 5 | 44 |
@@ -17,7 +17,7 @@
 | startup | 18 | 0 | 18 |
 | recovery | 67 | 4 | 63 |
 | mixed | 38 | 0 | 38 |
-| total | 463 | 14 | 449 |
+| total | 437 | 17 | 420 |
 
 | Tag | Rows |
 |-----|-----:|
@@ -25,30 +25,17 @@
 | air | 39 |
 | timers | 290 |
 
-## chain (21)
+## chain (8)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
-| `00:norm_5mk` | Ryu: Stand MK | hit +10, blk +10 |  |  |
 | `03:norm_5mp` | Morrigan: Stand MP | hit -4, blk -4 |  |  |
 | `04:norm_5mp` | Anakaris: Stand MP | hit +2, blk +2 |  |  |
-| `04:norm_2mp` | Anakaris: Crouch MP | hit +2, blk +2 |  |  |
 | `08:norm_5mp` | Psylocke: Stand MP | hit -1, blk -1 |  |  |
 | `0a:norm_5mk` | Rogue: Stand MK | hit -1, blk -1 |  |  |
 | `0a:norm_2mp` | Rogue: Crouch MP | hit +2, blk +1 |  |  |
 | `0a:norm_2mk` | Rogue: Crouch MK | hit -4, blk -4 |  |  |
-| `0e:norm_5mk` | Venom: Stand MK | hit +5, blk +5 |  |  |
-| `10:norm_5mp` | Tron Bonne: Stand MP | hit +12, blk +12 |  |  |
-| `10:norm_5mk` | Tron Bonne: Stand MK | hit +16, blk +16 |  |  |
-| `14:norm_5mp` | SonSon: Stand MP | hit +7, blk +3 |  | The stored measurement was the mash special's and is now the 5MP's own (-2 on hit, -7 on block). The routine re-arms the attack on an animation mark, and the model still computes the first hit's advantage (entry 4.2). (residual, `src/s_pl14.c:715-719`) |
-| `14:norm_5mk` | SonSon: Stand MK | hit +7, blk +3 |  |  |
-| `1e:norm_5mk` | Akuma: Stand MK | hit +10, blk +10 |  |  |
-| `23:norm_5mk` | Dan: Stand MK | hit +2, blk +2 |  |  |
-| `27:norm_5mk` | Ken: Stand MK | hit +2, blk +2 |  |  |
 | `29:norm_5mk` | Juggernaut: Stand MK | hit +8, blk +8 |  |  |
-| `29:norm_2mp` | Juggernaut: Crouch MP | hit +2, blk +2 |  |  |
-| `2d:norm_2mp` | Shuma-Gorath: Crouch MP | hit +10, blk +6 |  |  |
-| `34:norm_2mk` | Sentinel: Crouch MK | hit +1, blk +1 |  |  |
 | `37:norm_5mk` | Jin: Stand MK | blk -11 |  |  |
 
 ## busy (24)
@@ -117,44 +104,31 @@
 | `36:sp_sphere:LK` | Thanos: Death Sphere (LK) | hit +77, blk +11 | timers |  |
 | `36:sp_sphere:HK` | Thanos: Death Sphere (HK) | hit +77, blk +11 | timers |  |
 
-## adv-normal (38)
+## adv-normal (25)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
-| `00:cmd_6_hp` | Ryu: Collarbone Breaker | hit +10, blk +8 |  |  |
-| `01:norm_5hk` | Zangief: Stand HK | blk +4 |  |  |
-| `03:norm_2lp` | Morrigan: Crouch LP | hit +2, blk +2 |  |  |
 | `08:norm_5hk` | Psylocke: Stand HK | hit -1, blk -1 |  |  |
 | `0a:norm_5hp` | Rogue: Stand HP | blk -1 |  |  |
 | `0a:norm_5hk` | Rogue: Stand HK | blk -2 |  |  |
 | `0a:norm_2hk` | Rogue: Crouch HK | blk -1 |  |  |
-| `0d:norm_2hp` | Hulk: Crouch HP | blk +2 |  |  |
-| `0e:norm_5hk` | Venom: Stand HK | hit +22, blk +16 |  |  |
 | `10:norm_5hp` | Tron Bonne: Stand HP | blk -21 |  |  |
-| `10:norm_5lk` | Tron Bonne: Stand LK | blk +12 |  |  |
 | `10:norm_5hk` | Tron Bonne: Stand HK | blk +31 |  |  |
-| `10:norm_2lk` | Tron Bonne: Crouch LK | hit +12, blk +12 |  |  |
 | `15:norm_2hp` | Amingo: Crouch HP | hit -16 |  |  |
 | `15:norm_2hk` | Amingo: Crouch HK | blk -10 |  |  |
 | `16:norm_5hk` | Marrow: Stand HK | hit +2, blk +2 |  |  |
 | `16:norm_2hk` | Marrow: Crouch HK | blk +2 |  |  |
-| `1e:cmd_6_hp` | Akuma: Zugai Hasatsu | hit +4, blk +4 |  |  |
-| `1f:norm_5hp` | B.B. Hood: Stand HP | hit +1, blk -11 |  |  |
-| `1f:norm_2hp` | B.B. Hood: Crouch HP | hit +1, blk -11 |  |  |
-| `20:norm_5hp` | Felicia: Stand HP | hit +7 |  |  |
-| `22:cmd_6_hk` | Sakura: Forward + HK standing | hit +3, blk +3 |  |  |
-| `26:norm_5hk` | M. Bison: Stand HK | hit +2, blk +2 |  |  |
-| `27:cmd_6_hk` | Ken: Inazuma Kick | hit +4, blk +4 |  |  |
+| `1f:norm_5hp` | B.B. Hood: Stand HP | blk -12 |  | The harness starts P1 72 dots from P2 at the wall. On block each 0x02 hit pushes P1 back (back_step_0) and the hit at tick 35 lands at 126 dots against a reach of 129; the re-armed hits at ticks 41 and 47 start at 150 and 156 dots and miss, so the measured block is the tick 35 hit's (-28). On hit, dm_ko_shake moves P2 off the wall and P2 spends the first step itself, so all eight hits connect (-15). (situational, `src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:14; src/s_pl1f.c:683-695`) |
+| `1f:norm_2hp` | B.B. Hood: Crouch HP | blk -12 |  | The harness starts P1 72 dots from P2 at the wall. On block each 0x08 hit pushes P1 back (back_step_0) and the hit at tick 35 lands at 126 dots against a reach of 132; the re-armed hits at ticks 41 and 47 start at 150 and 156 dots and miss, so the measured block is the tick 35 hit's (-30). On hit, dm_ko_shake moves P2 off the wall and P2 spends the first step itself, so all eight hits connect (-17). (situational, `src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:14; src/s_pl1f.c:733-742`) |
+| `20:norm_5hp` | Felicia: Stand HP | blk -7 |  | The harness starts P1 72 dots from P2 at the wall. On block the first two hits push P1 back 31 and 24 dots (back_step_2), so the third hit (tick 19, box 41) starts at 127 dots against a reach of 118 and misses; the measured block is the second hit's (-7). On hit P2 spends the first steps after dm_ko_shake, the third hit lands at 96 dots, and the hit column is the third hit's (+7). (situational, `src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl20.c:619-631`) |
 | `2b:norm_5lp` | Sabretooth: Stand LP | blk -9 |  |  |
-| `2b:norm_5hp` | Sabretooth: Stand HP | blk +4 |  |  |
 | `2c:norm_5hk` | Magneto: Stand HK | blk -2 |  |  |
 | `2d:norm_5hk` | Shuma-Gorath: Stand HK | blk +16 |  |  |
 | `2e:norm_2hk` | War Machine: Crouch HK | blk +2 |  |  |
 | `30:norm_5hp` | Omega Red: Stand HP | hit +10, blk +10 |  |  |
-| `30:norm_2hp` | Omega Red: Crouch HP | hit +18, blk +18 |  |  |
+| `30:norm_2hp` | Omega Red: Crouch HP | hit -12, blk -12 |  | The harness starts P1 72 dots from P2 at the wall. Each hit pushes P1 back (back_step_2): the fourth re-armed hit (tick 44, box 67) starts at 228 dots on hit and 264 on block, against a reach of 218 and 223, and misses. The measured advantage is the third hit's (+4/-3), 12 frames before the last hit the routine re-arms. (situational, `src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl30.c:607-618`) |
 | `31:norm_5hp` | Spiral: Stand HP | hit +13, blk +3 |  |  |
 | `33:norm_2hk` | Iron Man: Crouch HK | blk +2 |  |  |
-| `34:norm_2hk` | Sentinel: Crouch HK | blk +1 |  |  |
 | `35:norm_5hp` | Blackheart: Stand HP | blk +34 |  |  |
 | `35:norm_5hk` | Blackheart: Stand HK | blk +46 |  |  |
 | `35:norm_2hp` | Blackheart: Crouch HP | blk +28 |  |  |
