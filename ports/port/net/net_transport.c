@@ -20,6 +20,7 @@
 #define NETSIM_QUEUE_CAP 256
 #define GGPO_RX_CAP      256
 #define CSUM_RX_CAP      64
+#define CTRL_RX_CAP      32
 #define MAX_PKT_BYTES    2048
 
 typedef struct {
@@ -42,6 +43,12 @@ typedef struct {
     uint32_t frame;
     uint64_t hash64;
 } CSUM_MSG;
+
+typedef struct {
+    uint8_t kind;
+    int len;
+    uint8_t data[NET_CTRL_MAX];
+} CTRL_MSG;
 
 static struct {
     int opened;
@@ -76,6 +83,10 @@ static struct {
 
     CSUM_MSG csum_rx[CSUM_RX_CAP];
     int cs_head, cs_tail;
+    uint8_t epoch;              /* the match of the session: a checksum from another one is dropped */
+
+    CTRL_MSG ctrl_rx[CTRL_RX_CAP];
+    int ct_head, ct_tail;
 
     uint32_t stat_sent;
     uint32_t stat_recv;
@@ -283,6 +294,7 @@ static void drain_socket_rx(void) {
         int pay_len;
         uint32_t src_ip;
         uint16_t src_port;
+        int from_peer;
 
         from_len = sizeof from;
         r = recvfrom(nt.sock, (char*)buf, sizeof buf, 0, (struct sockaddr*)&from, &from_len);
@@ -313,6 +325,8 @@ static void drain_socket_rx(void) {
             }
         }
 
+        from_peer = nt.has_peer && src_ip == nt.peer_ip_be && src_port == nt.peer_port_be;
+
         /* Handle NAT hole-punch probes */
         if (pay_len == 11 && memcmp(pay, "PUNCH!", 6) == 0) {
             if (nt.listening_p2p && !nt.has_peer) {
@@ -341,10 +355,14 @@ static void drain_socket_rx(void) {
             continue;
         }
 
-        /* Handle out-of-band 60f checksum packets */
+        /* Handle out-of-band 60f checksum packets (one from another match's epoch is dropped). Like the game's own
+           packets they count only from the peer's address and port (a relayed one has the peer's by now): anyone
+           else's is dropped, and so is every one while the peer is not known yet (the serverless host's listening: no
+           session sends or reads these before a peer is set) */
         if (pay_len == 20 && memcmp(pay, "CSUM64", 6) == 0) {
             int cs_next = (nt.cs_tail + 1) % CSUM_RX_CAP;
-            if (cs_next != nt.cs_head) {
+            if (!from_peer) continue;
+            if (pay[7] == nt.epoch && cs_next != nt.cs_head) {
                 uint32_t frame = (uint32_t)pay[8] | ((uint32_t)pay[9] << 8) |
                                  ((uint32_t)pay[10] << 16) | ((uint32_t)pay[11] << 24);
                 uint64_t h = (uint64_t)pay[12] | ((uint64_t)pay[13] << 8) |
@@ -354,6 +372,19 @@ static void drain_socket_rx(void) {
                 nt.csum_rx[nt.cs_tail].frame = frame;
                 nt.csum_rx[nt.cs_tail].hash64 = h;
                 nt.cs_tail = cs_next;
+            }
+            continue;
+        }
+
+        /* Handle control packets: "MVCTL1", the sender's side, the kind, then the data */
+        if (pay_len >= 8 && pay_len <= 8 + NET_CTRL_MAX && memcmp(pay, "MVCTL1", 6) == 0) {
+            int ct_next = (nt.ct_tail + 1) % CTRL_RX_CAP;
+            if (!from_peer) continue;       /* as for the checksums above */
+            if (ct_next != nt.ct_head && pay[6] != nt.side) {
+                nt.ctrl_rx[nt.ct_tail].kind = pay[7];
+                nt.ctrl_rx[nt.ct_tail].len = pay_len - 8;
+                memcpy(nt.ctrl_rx[nt.ct_tail].data, pay + 8, (size_t)(pay_len - 8));
+                nt.ct_tail = ct_next;
             }
             continue;
         }
@@ -641,7 +672,7 @@ void net_transport_send_checksum(uint32_t frame, uint64_t hash64) {
     if (!nt.opened || !nt.has_peer) return;
     pkt[0] = 'C'; pkt[1] = 'S'; pkt[2] = 'U'; pkt[3] = 'M'; pkt[4] = '6'; pkt[5] = '4';
     pkt[6] = nt.side;
-    pkt[7] = 0;
+    pkt[7] = nt.epoch;
     for (i = 0; i < 4; i++) pkt[8 + i] = (uint8_t)((frame >> (i * 8)) & 0xFFu);
     for (i = 0; i < 8; i++) pkt[12 + i] = (uint8_t)((hash64 >> (i * 8)) & 0xFFu);
     /* Do not drop 60f determinism verification packets; still apply simulated delay/jitter */
@@ -656,6 +687,39 @@ int net_transport_poll_checksum(uint32_t* out_frame, uint64_t* out_hash64) {
     if (out_hash64) *out_hash64 = nt.csum_rx[nt.cs_head].hash64;
     nt.cs_head = (nt.cs_head + 1) % CSUM_RX_CAP;
     return 1;
+}
+
+void net_transport_send_ctrl(uint8_t kind, const void* data, int len) {
+    uint8_t pkt[8 + NET_CTRL_MAX];
+    if (!nt.opened || !nt.has_peer || len < 0 || len > NET_CTRL_MAX) return;
+    memcpy(pkt, "MVCTL1", 6);
+    pkt[6] = nt.side;
+    pkt[7] = kind;
+    if (len > 0 && data != NULL) memcpy(pkt + 8, data, (size_t)len);
+    /* a lost one is repeated by the sender; the simulated loss applies as for the game's packets */
+    send_wire_payload(pkt, 8 + len, nt.peer_ip_be, nt.peer_port_be, 1);
+}
+
+int net_transport_poll_ctrl(uint8_t* out_kind, void* out_data, int cap, int* out_len) {
+    const CTRL_MSG* m;
+    int n;
+    if (!nt.opened) return 0;
+    net_transport_tick();
+    if (nt.ct_head == nt.ct_tail) return 0;
+    m = &nt.ctrl_rx[nt.ct_head];
+    n = m->len < cap ? m->len : cap;
+    if (out_kind) *out_kind = m->kind;
+    if (out_data && n > 0) memcpy(out_data, m->data, (size_t)n);
+    if (out_len) *out_len = n;
+    nt.ct_head = (nt.ct_head + 1) % CTRL_RX_CAP;
+    return 1;
+}
+
+void net_transport_set_epoch(uint8_t epoch) {
+    if (!nt.opened) return;
+    nt.epoch = epoch;
+    nt.rx_head = nt.rx_tail = 0;     /* the old session's packets */
+    nt.cs_head = nt.cs_tail = 0;
 }
 
 int net_transport_using_relay(void) {

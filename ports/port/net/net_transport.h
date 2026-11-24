@@ -32,6 +32,15 @@ int  net_transport_ggpo_recv(void* user, char* buf, int max_len, unsigned int* i
 void net_transport_send_checksum(uint32_t frame, uint64_t hash64);
 int  net_transport_poll_checksum(uint32_t* out_frame, uint64_t* out_hash64);
 
+/* Control packets between the two peers (names, the barrier between matches; see ggpo_glue.c): a kind byte and up to
+   NET_CTRL_MAX bytes. Sent like the game's packets, so MVC2_NETSIM's loss applies: the sender repeats them */
+#define NET_CTRL_MAX 200
+void net_transport_send_ctrl(uint8_t kind, const void* data, int len);
+int  net_transport_poll_ctrl(uint8_t* out_kind, void* out_data, int cap, int* out_len);
+/* a new match's session: checksums carry the epoch and one from another is dropped; the game's packets queued from the
+   old session are dropped */
+void net_transport_set_epoch(uint8_t epoch);
+
 /* Status telemetry */
 int  net_transport_using_relay(void);
 int  net_transport_direct_ready(void);

@@ -27,6 +27,10 @@ int  vs_names_key(int key);
 void vs_names_draw(uint32_t* argb, int w, int h);
 /* the replay's ID and name for a side: "LOCAL-P1" and "P1" until one is entered */
 void vs_names_for_replay(int side, char* id, size_t id_cap, char* name, size_t name_cap);
+/* 1 when a name or ID was entered for the side (netplay: the local player's, sent to the other peer) */
+int  vs_names_kept(int side);
+/* a name or ID for the side as if typed in its box (--net-name) */
+void vs_names_set(int side, const char* text);
 int  vs_names_run_check_cli(void);      /* --vs-names-check */
 
 #endif

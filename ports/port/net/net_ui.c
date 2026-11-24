@@ -122,6 +122,7 @@ typedef struct REPLAY_ITEM {
     uint8_t p1_a[3];
     uint8_t p2_a[3];
     uint32_t played_at_utc;     /* local replays: when it was played, 0 if unknown */
+    uint8_t end_flags;          /* local replays: MVC2R_END_EARLY or MVC2R_END_DESYNC, 0 for a match that ended */
     char p1_id[16];
     char p2_id[16];
     char set_key[160];          /* its set: a filed replay's pair and set folders, else "#n" by time (build_rep_sets) */
@@ -656,6 +657,7 @@ static void scan_add(REP_SCAN* sc, const char* path, const char* name, const cha
             it->p2_c[s] = rf.hdr.teams[1][s].char_id;
         }
         it->played_at_utc = rf.hdr.played_at_utc;
+        it->end_flags = rf.hdr.rules[MVC2R_RULES_END_FLAGS];
         memcpy(it->p1_id, rf.hdr.p1_id, sizeof it->p1_id);
         memcpy(it->p2_id, rf.hdr.p2_id, sizeof it->p2_id);
         it->p1_id[sizeof it->p1_id - 1] = 0;
@@ -1081,6 +1083,29 @@ static void parse_replays_json(const char* js) {
     }
 }
 
+/* how the session about to start is recorded and named: recorded by default (--no-net-record turns it off), the
+   players as the server or the signed-in profile name them. Anything not given is learnt from the other side */
+static void net_set_opts(const char* p1_id, const char* p2_id, const char* p1_name, const char* p2_name,
+                         double r1, double r2, int ranked) {
+    GGPO_GLUE_OPTS o;
+    ggpo_glue_opts_default(&o);
+    o.record = !cli_has_flag("no-net-record");
+    o.from_ui = 1;
+    o.bot = cli_has_flag("net-bot");        /* a test: a scripted player plays whole matches */
+    o.is_ranked = ranked;
+    if (p1_id) snprintf(o.id[0], sizeof o.id[0], "%s", p1_id);
+    if (p2_id) snprintf(o.id[1], sizeof o.id[1], "%s", p2_id);
+    if (p1_name) utf8_copy(o.name[0], sizeof o.name[0], p1_name);
+    if (p2_name) utf8_copy(o.name[1], sizeof o.name[1], p2_name);
+    if (r1 > 0) o.rating[0] = (uint16_t)(r1 > 65535 ? 65535 : r1);
+    if (r2 > 0) o.rating[1] = (uint16_t)(r2 > 65535 ? 65535 : r2);
+    if (ui.access_token[0] && ui.player_id[0]) {
+        snprintf(o.local_id, sizeof o.local_id, "%s", ui.player_id);
+        utf8_copy(o.local_name, sizeof o.local_name, ui.display_name);
+    }
+    ggpo_glue_set_opts(&o);
+}
+
 static void handle_ws_message(const char* js) {
     char typ[32] = "";
     j_get_str(js, NULL, "type", typ, sizeof typ);
@@ -1105,11 +1130,17 @@ static void handle_ws_message(const char* js) {
         ui.match_found_modal = 1;
         show_toast("RANKED MATCH FOUND! PRESS A/ENTER TO ACCEPT");
     } else if (strcmp(typ, "match_start") == 0) {
-        char p1_id[16] = "", p1_addr[64] = "", p2_addr[64] = "", relay_addr[64] = "", patch_id[32] = "";
-        double seed_d = 0, tok_d = 0;
+        char p1_id[16] = "", p2_id[16] = "", p1_name[32] = "", p2_name[32] = "";
+        char p1_addr[64] = "", p2_addr[64] = "", relay_addr[64] = "", patch_id[32] = "";
+        double seed_d = 0, tok_d = 0, p1_rating = 0, p2_rating = 0;
         int my_side;
         const char* peer_addr;
         j_get_str(js, NULL, "p1_id", p1_id, sizeof p1_id);
+        j_get_str(js, NULL, "p2_id", p2_id, sizeof p2_id);
+        j_get_str(js, NULL, "p1_name", p1_name, sizeof p1_name);
+        j_get_str(js, NULL, "p2_name", p2_name, sizeof p2_name);
+        j_get_double(js, NULL, "p1_rating", &p1_rating);
+        j_get_double(js, NULL, "p2_rating", &p2_rating);
         j_get_str(js, NULL, "p1_addr", p1_addr, sizeof p1_addr);
         j_get_str(js, NULL, "p2_addr", p2_addr, sizeof p2_addr);
         j_get_str(js, NULL, "relay_addr", relay_addr, sizeof relay_addr);
@@ -1122,6 +1153,7 @@ static void handle_ws_message(const char* js) {
         ui.match_found_modal = 0;
         ui.open = 0;
         ui.show_net_hud = 1;
+        net_set_opts(p1_id, p2_id, p1_name, p2_name, p1_rating, p2_rating, strstr(js, "\"is_ranked\":true") != NULL);
         ggpo_glue_start_p2p(my_side, (uint16_t)(my_side == 1 ? 27111 : 27112),
                             peer_addr[0] ? peer_addr : NULL, relay_addr[0] ? relay_addr : NULL,
                             (uint32_t)tok_d, 0, 1, (uint32_t)seed_d,
@@ -1298,6 +1330,19 @@ void net_ui_open(void) {
     }
 }
 
+/* a netplay match from this screen has ended (QUIT, a disconnect): the game is at its menu again, and this screen is
+   open to say why and to start another */
+void net_ui_return_from_match(const char* msg) {
+    if (!ui.inited) return;
+    ui.show_net_hud = 0;
+    ui.in_queue = 0;
+    ui.match_found_modal = 0;
+    ui.p2p_hosting = 0;
+    net_ui_open();
+    if (msg && msg[0]) show_toast(msg);
+    host_log("NETMATCH: back at the netplay screen (%s)", msg ? msg : "");
+}
+
 int net_ui_is_open(void) {
     return ui.inited && ui.open;
 }
@@ -1364,7 +1409,7 @@ int net_ui_start_serverless_p2p_host(uint16_t port, uint32_t seed, int delay) {
         (void)SDL_SetClipboardText(ui.p2p_invite_uri);
     }
     host_log("SERVERLESS_P2P_HOST uri=%s", ui.p2p_invite_uri);
-    show_toast("P2P LINK COPIED! WAITING FOR PEER (NO LOGS)");
+    show_toast("P2P LINK COPIED! WAITING FOR PEER");
     return 1;
 }
 
@@ -1505,6 +1550,7 @@ void net_ui_handle_join_uri(const char* uri) {
         ui.show_net_hud = 1;
         host_log("SERVERLESS_P2P_JOIN host=%s side=%d seed=0x%08X delay=%d patch=%s",
                  args.host_port, args.side, (unsigned)args.seed, args.delay, args.patch);
+        net_set_opts(NULL, NULL, NULL, NULL, 0, 0, 0);
         ggpo_glue_start_p2p(args.side, args.guest_port, args.host_port, NULL,
                             args.seed, 0, args.delay, args.seed, args.patch, NULL);
         return;
@@ -1550,6 +1596,7 @@ void net_ui_tick(void) {
             ui.open = 0;
             ui.show_net_hud = 1;
             host_log("SERVERLESS_P2P_CONNECTED peer=%s seed=0x%08X", peer_addr, (unsigned)ui.p2p_seed);
+            net_set_opts(NULL, NULL, NULL, NULL, 0, 0, 0);
             ggpo_glue_start_p2p(1, ui.p2p_host_port, peer_addr, NULL, ui.p2p_seed,
                                 0, ui.p2p_delay, ui.p2p_seed, patch_dll_active_id(), NULL);
         }
@@ -2053,7 +2100,8 @@ static void draw_replay_list(uint32_t* frame, int w, int h) {
                          first->p2_name, when, set->wins[0], set->wins[1]);
             } else {
                 const REPLAY_ITEM* it = &ui.rep_items[set->first + r - 1];
-                snprintf(line, sizeof line, "M%-2d %s %s/%s/%s %.*s vs %s %s/%s/%s %.*s (%df)", r,
+                snprintf(line, sizeof line, "M%-2d %s%s %s/%s/%s %.*s vs %s %s/%s/%s %.*s (%df)", r,
+                         (it->end_flags & MVC2R_END_DESYNC) ? "DESYNC " : (it->end_flags & MVC2R_END_EARLY) ? "EARLY " : "",
                          it->winner_side == 0 ? "W" : " ", fighter_code(it->p1_c[0]), fighter_code(it->p1_c[1]),
                          fighter_code(it->p1_c[2]), (int)utf8_prefix(it->p1_name, 12), it->p1_name,
                          it->winner_side == 1 ? "W" : " ", fighter_code(it->p2_c[0]), fighter_code(it->p2_c[1]),

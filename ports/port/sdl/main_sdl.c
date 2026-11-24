@@ -1326,6 +1326,12 @@ int main(int argc, char** argv) {
         shutdown_front();
         return test_rc;
     }
+    if (cli_has_flag("netplay-match-check")) {
+        int test_rc = net_match_check_cli();
+        uri_ipc_listen_stop();
+        shutdown_front();
+        return test_rc;
+    }
     if (cli_has_flag("replay-chapter-check")) {
         int test_rc = replay_run_chapter_check_cli();
         uri_ipc_listen_stop();
@@ -1596,6 +1602,14 @@ int main(int argc, char** argv) {
             if (ggpo_glue_is_active()) {
                 if (!ggpo_glue_step_frame(input.player[0], input.player[1])) {
                     quit = 1;
+                } else {
+                    char net_msg[96];
+                    if (ggpo_glue_take_menu_return(net_msg, sizeof net_msg)) {
+                        /* a netplay series from the netplay screen ended: the game starts again normally and the
+                           screen opens, with why */
+                        replay_boot_normal_menu();
+                        net_ui_return_from_match(net_msg);
+                    }
                 }
             } else if (replay_session_is_active()) {
                 /* headless, the step already ran the sound silently */

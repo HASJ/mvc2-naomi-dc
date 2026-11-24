@@ -1381,6 +1381,7 @@ void pl_sw_config_sub2( int side )
 #ifdef HOST_PORT
 #include "mvc2_match_api.h"
 #include "vs_menu.h"
+#include "fighter.h"
 
 extern void entry_init( PLAYER_WORK *pl_w ) ;
 extern void bright_init( void ) ;
@@ -1564,13 +1565,64 @@ static int dc_match_get_carry( unsigned char *out, int cap )
 	return n ;
 }
 
+#define DC_BAD( cond ) do { if( cond ) return 0 ; } while( 0 )
+
+/* a carry is checked whole before anything is written: it may come from the other player over the network, or from a
+   replay file. Each value has to be one the game itself can have: the option screens' ranges (home_menu.c, pl_sw.c;
+   system.c's sys_set_load for the game options), the select's (select.c: characters up to PL_SERVBOT, colours 0 to 5,
+   assist types 0 to 2, handicaps 0 to 4, the 17 stages) and s_play.c's wins, up to 99. Returns 1 when it is sound */
+static int dc_match_check_carry( const unsigned char *in, int len )
+{
+	OPTION_WORK ow ;
+	int i, n ;
+
+	if( !in || len != DC_CARRY_BYTES || in[0] != DC_CARRY_VERSION ) return 0 ;
+	memcpy( &ow, in + 1, sizeof( OPTION_WORK ) ) ;
+	DC_BAD( ow.difficulty < 0 || ow.difficulty > 7 ) ;
+	DC_BAD( ow.round_time < 0 || ow.round_time > 3 ) ;
+	DC_BAD( ow.damage_level < 0 || ow.damage_level > 3 ) ;
+	DC_BAD( ow.speed_fix < 0 || ow.speed_fix > 2 ) ;
+	DC_BAD( ow.stereo < 0 || ow.stereo > 1 ) ;
+	DC_BAD( ow.vib_bit < 0 || ow.vib_bit > 3 ) ;
+	DC_BAD( !( ow.adjust_x >= -10.0f && ow.adjust_x <= 10.0f ) ) ;	/* a NaN fails too */
+	DC_BAD( !( ow.adjust_y >= -10.0f && ow.adjust_y <= 10.0f ) ) ;
+	DC_BAD( ow.adjust_size < 0 || ow.adjust_size > 5 ) ;
+	for( i = 0 ; i < 2 ; i ++ ){
+		int k ;
+		DC_BAD( ow.com_time[i] < 0 || ow.com_time[i] > 1 ) ;
+		for( k = 0 ; k < 6 ; k ++ ) DC_BAD( ow.key_config[i][k] > 11 ) ;
+	}
+	n = 1 + ( int )sizeof( OPTION_WORK ) ;
+	for( i = 0 ; i < 2 ; i ++ ){
+		int k ;
+		for( k = 0 ; k < 5 ; k ++ ) DC_BAD( in[n + k] > 99 ) ;	/* vs_record[3], win_cnt, win_max */
+		n += 5 ;
+	}
+	DC_BAD( in[n] > 1 || in[n + 1] > 1 || in[n + 2] > 1 || in[n + 3] > 1 ) ;	/* kept, pending, lock[2] */
+	n += 4 ;
+	for( i = 0 ; i < 6 ; i ++ ){
+		DC_BAD( in[n] > PL_SERVBOT ) ;		/* type (Sint8: a negative one is over too) */
+		DC_BAD( in[n + 1] > PL_SERVBOT ) ;	/* pl_type */
+		DC_BAD( in[n] >= PL_ABYSS1 && in[n] <= PL_ABYSS3 ) ;	/* Abyss is on no select screen */
+		DC_BAD( in[n + 1] >= PL_ABYSS1 && in[n + 1] <= PL_ABYSS3 ) ;
+		DC_BAD( in[n + 2] > 2 ) ;		/* personal: the assist type */
+		DC_BAD( in[n + 3] > 5 ) ;		/* colour */
+		DC_BAD( in[n + 4] > 2 ) ;		/* the place in the team */
+		DC_BAD( in[n + 5] > 4 ) ;		/* handicap */
+		n += 6 ;
+	}
+	DC_BAD( in[n] > 16 ) ;	/* stage */
+	return 1 ;
+}
+
 /* the options as the menu's versus start sets them (home_menu.c: sys_set_load, then the versus rules), and the
-   records the game would have kept had it not started again */
-static void dc_match_set_carry( const unsigned char *in, int len )
+   records the game would have kept had it not started again. A carry that is not sound is refused whole: 0, and
+   nothing is written */
+static int dc_match_set_carry( const unsigned char *in, int len )
 {
 	int i, n = 1 ;
 	OPTION_WORK *ow = &option_w ;
-	if( !in || len < DC_CARRY_BYTES || in[0] != DC_CARRY_VERSION || !dc_match_is_ready() ) return ;
+	if( !dc_match_is_ready() || !dc_match_check_carry( in, len ) ) return 0 ;
 	memcpy( ow, in + n, sizeof( OPTION_WORK ) ) ;
 	n += ( int )sizeof( OPTION_WORK ) ;
 	conf_difficulty = ow->difficulty ;
@@ -1603,6 +1655,7 @@ static void dc_match_set_carry( const unsigned char *in, int len )
 		vs_rematch.handicap[i] = in[n ++] ;
 	}
 	vs_rematch.stage = in[n ++] ;
+	return 1 ;
 }
 
 const MVC2_MATCH_API dc_match_api = {
@@ -1612,5 +1665,6 @@ const MVC2_MATCH_API dc_match_api = {
 	dc_match_get_info,
 	dc_match_get_carry,
 	dc_match_set_carry,
+	dc_match_check_carry,
 } ;
 #endif

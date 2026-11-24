@@ -215,6 +215,36 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   carry it: an ID as the player's ID, a name as `L-NAME`, so the replay list's sets keep named players apart (a name
   too long for the 16-byte ID is cut between characters, with a hash of the whole name after a `~`).
   `--vs-names-check` is its self-test, and `select` is a key in `MVC2_PRESS`;
+- a netplay session (Dreamcast; from the netplay screen: a ranked match, a lobby, or serverless P2P) records **one
+  replay per match**, filed in its set's folder like a local versus match (above). Each match is its own rollback
+  session over the one open connection: when the game is back at the select (after the post-fight prompt) or leaves
+  versus, both peers agree on the frame it ended at (a short exchange on the connection's control channel, repeated
+  until answered, 10 s at most), save the file, reload the state kept from the first match's canonical boot and open a
+  new session with the next match's seed (a pause of about a second). The match number `n` has the seed
+  `mix(session seed ^ n * 0x9E3779B9)` (match 0 has the session's), the options and each side's record carry into the
+  next file, and the two peers' files are the same but for `played_at_utc`. A match that ends early (a disconnect,
+  QUIT in the fight, the program closing) is kept with no winner and `rules[0]` of its header `1`; one whose peers'
+  checks differed is kept with `2`. The replay list shows them as `EARLY` and `DESYNC`. A session with no fight keeps
+  nothing. Control and checksum packets count only from the peer's address and port (until the peer is known, which
+  the serverless host learns from its first `PUNCH!`, none counts: no session sends them before); the state the peer carries into the next match is checked
+  field by field before anything is written, and one the game cannot have ends the series with a message. If either
+  side's `READY` says a player left, the series ends on both. A side that leaves repeats its `READY` every 100 ms
+  until the other answers, 3 s at most. Chapters (KO marks) are stamped by the simulated frame, in re-simulation too,
+  and a rollback drops those at or after its frame, so both peers' chapters match. Names are exchanged when the session opens; a side with none is `Host` (side 1) or `Guest` (side 2), and the
+  server's player IDs, names and ratings from `match_start` are used when there are. QUIT after the fight, and a
+  disconnect, end the series and open the netplay screen (F4) with the reason, not the mode menu; a session started
+  from the command line (`--p2p`, `--synctest`) ends the program as before, and with no `--net-name` or `--net-bot`
+  records only with `--record`, as one file. `--no-net-record` turns the recording off. Test options: `--net-name TEXT`
+  (this side's name, as typed in the box), `--net-bot` (a scripted player plays whole matches: rematch, character
+  select, quit), `--net-test-desync N` (flips a byte of this side's RAM at match 1's frame N, so the peers differ and
+  the match is flagged `DESYNC`), `MVC2_NET_TEST_ROUND30=1` (a 30-second round at the first match, to see the carry),
+  `MVC2_NET_TEST_AHEAD=1` (the wait for an input at a match's end is held, as for a peer ahead by the whole prediction
+  window), `MVC2_NET_TEST_FAIL_OPEN=n` (match n's session fails to open); `tools/test_netplay_match.py` runs two
+  instances over loopback through the `match`, `ahead`, `spoof`, `openfail`, `kill` and `desync` cases;
+  `--netplay-match-check`
+  runs three matches in one process (a synctest session each) and checks the files, a match closed mid-fight and one
+  closed at the select, and `MVC2_NETSIM` with two instances (`--p2p side local peer --net-bot --record FILE`) gives
+  files `FILE` and `FILE_m1`, `FILE_m2` (`_mN` before the extension; not filed in the replays folder);
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks;
 - `MVC2_SYNC_DIAG=1` with `--synctest N` logs (`sync_diag:`) which savestate parts differ when a frame is
   re-simulated.

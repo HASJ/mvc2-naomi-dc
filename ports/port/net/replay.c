@@ -624,9 +624,17 @@ uint32_t replay_carry_get(uint8_t* out, uint32_t cap) {
     return n > 0 ? (uint32_t)n : 0u;
 }
 
-void replay_carry_apply(const uint8_t* in, uint32_t len) {
-    if (in == NULL || len == 0 || !patch_has_carry()) return;
-    board_program()->match->set_carry(in, (int)len);
+int replay_carry_check(const uint8_t* in, uint32_t len) {
+    const MVC2_MATCH_API* m;
+    if (in == NULL || len == 0 || !patch_has_carry()) return 1;     /* nothing to apply */
+    m = board_program()->match;
+    return m->check_carry == NULL || m->check_carry(in, (int)len);
+}
+
+int replay_carry_apply(const uint8_t* in, uint32_t len) {
+    if (!replay_carry_check(in, len)) return 0;
+    if (in == NULL || len == 0 || !patch_has_carry()) return 1;
+    return board_program()->match->set_carry(in, (int)len) ? 1 : 0;
 }
 
 
@@ -644,6 +652,17 @@ static struct {
     uint32_t match_first;           /* the index of this match's chapter */
     uint8_t ko[2][3];
 } live;
+
+#define LIVE_SNAP_RING 256
+
+static struct {
+    uint32_t frame;
+    int valid;
+    int in_fight;
+    int have_match;
+    uint32_t match_first;
+    uint8_t ko[2][3];
+} live_snap[LIVE_SNAP_RING];
 
 int replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match_seed, int64_t timestamp_utc,
                      uint8_t start_mode, uint8_t is_ranked, const char* p1_id, const char* p2_id,
@@ -665,6 +684,7 @@ int replay_rec_begin(const char* out_path, const char* patch_id, uint32_t match_
     rec_file.hdr.p2_rating = p2_rating;
     rec_file.hdr.played_at_utc = (uint32_t)time(NULL);
     memset(&live, 0, sizeof live);
+    memset(live_snap, 0, sizeof live_snap);
     rec_active = 1;
     return 1;
 }
@@ -732,6 +752,37 @@ static void note_live_info(uint32_t frame, const MVC2_MATCH_INFO* info) {
     }
 }
 
+/* netplay: the chapters follow the simulated frames, so both peers' files agree whatever their rollbacks were. Each frame
+   the game saves (the forward ones and the re-simulated ones) is noted with its own number, and the detector's state
+   after it is kept; a rollback to frame f drops the chapters after f and gives the detector back as it was at f */
+void replay_rec_note_info(uint32_t frame, const MVC2_MATCH_INFO* info) {
+    uint32_t k = frame & (LIVE_SNAP_RING - 1u);
+    if (!rec_active) return;
+    note_live_info(frame, info);
+    live_snap[k].frame = frame;
+    live_snap[k].valid = 1;
+    live_snap[k].in_fight = live.in_fight;
+    live_snap[k].have_match = live.have_match;
+    live_snap[k].match_first = live.match_first;
+    memcpy(live_snap[k].ko, live.ko, sizeof live.ko);
+}
+
+void replay_rec_rewind(uint32_t frame) {
+    uint32_t i, keep = 0;
+    uint32_t k = frame & (LIVE_SNAP_RING - 1u);
+    if (!rec_active) return;
+    for (i = 0; i < rec_file.chapter_count; i++) {
+        if (rec_file.chapters[i].frame <= frame) rec_file.chapters[keep++] = rec_file.chapters[i];
+    }
+    rec_file.chapter_count = keep;
+    if (live_snap[k].valid && live_snap[k].frame == frame) {
+        live.in_fight = live_snap[k].in_fight;
+        live.have_match = live_snap[k].have_match;
+        live.match_first = live_snap[k].match_first;
+        memcpy(live.ko, live_snap[k].ko, sizeof live.ko);
+    }
+}
+
 void replay_rec_note_live(uint32_t frame) {
     const HOST_PROGRAM* prog = board_program();
     MVC2_MATCH_INFO mi;
@@ -787,10 +838,27 @@ void replay_rec_discard(void) {
     mvc2r_free(&rec_file);
 }
 
+uint32_t replay_rec_frames(void) {
+    return rec_active ? rec_file.hdr.duration_frames : 0u;
+}
+
+void replay_rec_truncate(uint32_t frames) {
+    uint32_t checks;
+    if (!rec_active || frames >= rec_file.hdr.duration_frames) return;
+    rec_file.hdr.duration_frames = frames;
+    checks = rec_file.hdr.checksum_interval > 0 ? frames / rec_file.hdr.checksum_interval : 0u;
+    if (checks < rec_file.hdr.checksum_count) rec_file.hdr.checksum_count = checks;
+}
+
+void replay_rec_set_end_flags(uint8_t flags) {
+    if (rec_active) rec_file.hdr.rules[MVC2R_RULES_END_FLAGS] = flags;
+}
+
 int replay_rec_finish_and_save(void) {
     int ok;
     if (!rec_active) return 0;
     poll_match_into_hdr(&rec_file.hdr);
+    if (rec_file.hdr.rules[MVC2R_RULES_END_FLAGS] & MVC2R_END_EARLY) rec_file.hdr.winner_side = -1;
     sort_chapters(&rec_file);
     ok = mvc2r_save(&rec_file, rec_path);
     host_log("replay: saved %s (frames=%u chapters=%u)", rec_path, rec_file.hdr.duration_frames, rec_file.chapter_count);
@@ -915,7 +983,11 @@ int replay_session_open(const char* path) {
         mvc2r_free(&file);
         return 0;
     }
-    replay_carry_apply(file.carry, file.carry_len);     /* before the first keyframe */
+    if (!replay_carry_apply(file.carry, file.carry_len)) {      /* before the first keyframe */
+        host_log("replay: %s has a carried state the game cannot have; refused", path ? path : "(null)");
+        mvc2r_free(&file);
+        return 0;
+    }
     if (!mvc2r_to_log(&file, &log)) {
         mvc2r_free(&file);
         return 0;
@@ -1141,6 +1213,68 @@ static int has_chapter(const MVC2R_FILE* r, uint32_t i, uint32_t frame, uint8_t 
            (kind != MVC2R_CH_KO || (r->chapters[i].side == side && r->chapters[i].slot == slot));
 }
 
+/* netplay's chapters follow the simulated frames: feed frames from..to of a timeline in which the fight begins at
+   fight_at and side 2's first character is KO'd from ko_at on (0: never) */
+static void ch_feed(uint32_t from, uint32_t to, uint32_t fight_at, uint32_t ko_at) {
+    MVC2_MATCH_INFO mi;
+    uint32_t f;
+    for (f = from; f <= to; f++) {
+        memset(&mi, 0, sizeof mi);
+        mi.in_fight = (uint8_t)(f >= fight_at);
+        mi.p2_ko[0] = (uint8_t)(ko_at != 0u && f >= ko_at);
+        mi.p2_char[0] = 0x11;
+        replay_rec_note_info(f, &mi);
+    }
+}
+
+static int ch_same(const MVC2R_FILE* a, const MVC2R_FILE* b) {
+    uint32_t i;
+    if (a->chapter_count != b->chapter_count) return 0;
+    for (i = 0; i < a->chapter_count; i++) {
+        const MVC2R_CHAPTER* x = &a->chapters[i];
+        const MVC2R_CHAPTER* y = &b->chapters[i];
+        if (x->frame != y->frame || x->kind != y->kind || x->side != y->side || x->slot != y->slot ||
+            x->char_id != y->char_id) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* a timeline with a rollback in it (rewind to rb, then the re-simulated frames of timeline B) gives the chapters that
+   timeline B alone gives. 1 when it does, and the chapters are the expected count */
+static int ch_rollback_case(uint32_t fight_a, uint32_t ko_a, uint32_t upto_a, uint32_t rb, uint32_t fight_b,
+                            uint32_t ko_b, uint32_t upto_b, uint32_t want_count, uint32_t want_ko_frame) {
+    MVC2R_FILE rolled, direct;
+    int ok;
+    replay_rec_begin(CH_CHECK_PATH, "chapter-check", 1u, 946684800LL, MVC2R_START_CHAR_SELECT, 0, "P-A", "P-B", "A",
+                     "B", 1500, 1500);
+    ch_feed(0, upto_a, fight_a, ko_a);
+    replay_rec_rewind(rb);
+    ch_feed(rb + 1u, upto_b, fight_b, ko_b);
+    rolled = rec_file;
+    rec_file.chapters = NULL;
+    rec_file.chapter_count = rec_file.chapter_cap = 0;
+    rec_file.frames = NULL;
+    rec_file.checksums = NULL;
+    rec_active = 0;
+    mvc2r_free(&rec_file);
+    replay_rec_begin(CH_CHECK_PATH, "chapter-check", 1u, 946684800LL, MVC2R_START_CHAR_SELECT, 0, "P-A", "P-B", "A",
+                     "B", 1500, 1500);
+    ch_feed(0, upto_b, fight_b, ko_b);
+    direct = rec_file;
+    ok = ch_same(&rolled, &direct) && rolled.chapter_count == want_count &&
+         (want_ko_frame == 0u || (rolled.chapter_count > 1u && rolled.chapters[1].frame == want_ko_frame));
+    if (!ok) {
+        host_log("REPLAY_CHAPTERS rollback case: %u chapters after the rollback, %u in the timeline alone (want %u, KO at %u)",
+                 rolled.chapter_count, direct.chapter_count, want_count, want_ko_frame);
+    }
+    free(rolled.chapters);
+    rec_active = 0;
+    mvc2r_free(&rec_file);      /* the timeline alone's */
+    return ok;
+}
+
 /* the recorder fed by hand (a rollback that undoes a KO, one that moves it, the next match's reset), the section
    through a file, a file without one, and a real recorded match with its chapter at the fight's start */
 int replay_run_chapter_check_cli(void) {
@@ -1194,6 +1328,16 @@ int replay_run_chapter_check_cli(void) {
     }
     mvc2r_free(&r);
     host_log("REPLAY_CHAPTERS PASS recorder");
+
+    /* netplay: a KO that a rollback moves (100 -> 102), one it undoes (107 -> none), a fight that begins later (10 ->
+       12, the rollback to before it), and a KO that falls in the re-simulated frames at the match's end */
+    if (!ch_rollback_case(10u, 100u, 110u, 95u, 10u, 102u, 110u, 2u, 102u) ||
+        !ch_rollback_case(10u, 107u, 110u, 100u, 10u, 0u, 110u, 1u, 0u) ||
+        !ch_rollback_case(10u, 100u, 110u, 5u, 12u, 100u, 110u, 2u, 100u) ||
+        !ch_rollback_case(10u, 0u, 1000u, 995u, 10u, 998u, 1000u, 2u, 998u)) {
+        return ch_fail("a rollback leaves chapters that the timeline alone does not give");
+    }
+    host_log("REPLAY_CHAPTERS PASS rollback (chapters follow the simulated frames)");
 
     /* a real match: the canonical versus and the scripted inputs reach the fight once */
     if (replay_run_record_cli(CH_CHECK_PATH, 1500, 0x12345678u) != 0) return ch_fail("the recording failed");

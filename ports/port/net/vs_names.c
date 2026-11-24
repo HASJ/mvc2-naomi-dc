@@ -216,6 +216,15 @@ static int is_player_id(const char* s) {
     return 1;
 }
 
+void vs_names_set(int side, const char* text) {
+    memset(kept[side & 1], 0, sizeof kept[0]);
+    if (text != NULL) utf8_copy(kept[side & 1], sizeof kept[0], text);
+}
+
+int vs_names_kept(int side) {
+    return kept[side & 1][0] != 0;
+}
+
 void vs_names_for_replay(int side, char* id, size_t id_cap, char* name, size_t name_cap) {
     const char* k = kept[side & 1];
     if (k[0] == 0) {

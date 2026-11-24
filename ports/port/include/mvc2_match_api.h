@@ -50,7 +50,10 @@ typedef struct MVC2_MATCH_API {
     void (*start_training)(void);
     void (*get_info)(MVC2_MATCH_INFO* out);
     int (*get_carry)(unsigned char* out, int cap);     /* the bytes written, 0 if it cannot */
-    void (*set_carry)(const unsigned char* in, int len);   /* right after start_versus */
+    /* right after start_versus. The carry is checked whole first (check_carry): 1 when it was applied, 0 when it was
+       refused and nothing was written. It may come from the other player or from a replay file */
+    int (*set_carry)(const unsigned char* in, int len);
+    int (*check_carry)(const unsigned char* in, int len);  /* 1 when every value in it is one the game can have */
 } MVC2_MATCH_API;
 
 #endif

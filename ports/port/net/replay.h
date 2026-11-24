@@ -7,6 +7,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "mvc2_match_api.h"
 
 #define MVC2R_START_CHAR_SELECT 0u
 #define MVC2R_START_FIGHT       1u
@@ -43,6 +44,12 @@ typedef struct MVC2R_HEADER {
     uint32_t payload_bytes;
     uint32_t played_at_utc;     /* the wall clock when recording began (bytes 210-213); 0 in older files */
 } MVC2R_HEADER;
+
+/* how a match ended when it was not cleanly (rules[0] of the header; the other rules bytes are 0): early, with no
+   winner (a disconnect, a quit mid-fight, the program closing) or desynced (the peers' checks differed) */
+#define MVC2R_RULES_END_FLAGS 0
+#define MVC2R_END_EARLY       1u
+#define MVC2R_END_DESYNC      2u
 
 /* chapters, written after the checksums as an optional tagged section that older readers skip */
 #define MVC2R_CH_MATCH 1u       /* a fight began */
@@ -110,9 +117,19 @@ void replay_rec_poll_match_info(void);
 /* the live game after `frame` frames: marks the fight's start and each KO. Under rollback the live state can be a
    prediction, so a KO that a rollback undoes is taken back, and one that moves is moved. */
 void replay_rec_note_live(uint32_t frame);
+/* netplay, per simulated frame (forward or re-simulated; info is the game's state after it), and a rollback to a frame:
+   see replay.c */
+void replay_rec_note_info(uint32_t frame, const MVC2_MATCH_INFO* info);
+void replay_rec_rewind(uint32_t frame);
 
 int  replay_rec_finish_and_save(void);
 void replay_rec_discard(void);          /* stops recording and keeps nothing */
+uint32_t replay_rec_frames(void);       /* the frames recorded so far */
+/* cuts the recording to its first `frames` frames and the checks of those (netplay: the match ended at that frame, the
+   confirmed inputs went a few frames past it) */
+void replay_rec_truncate(uint32_t frames);
+/* the end flags for the file (MVC2R_END_*); EARLY also means no winner */
+void replay_rec_set_end_flags(uint8_t flags);
 void replay_rec_set_players(const char* p1_id, const char* p2_id, const char* p1_name, const char* p2_name);
 
 /* Playback, Scrubbing & Replay Takeover session */
@@ -159,7 +176,8 @@ int  replay_canonical_start(uint32_t seed, uint8_t start_mode);
 int  replay_boot_normal_menu(void);
 /* the carried state (mvc2_match_api.h): from the running game, and into it right after the canonical start */
 uint32_t replay_carry_get(uint8_t* out, uint32_t cap);
-void replay_carry_apply(const uint8_t* in, uint32_t len);
+int replay_carry_apply(const uint8_t* in, uint32_t len);       /* 0: refused whole, nothing written (see replay_carry_check) */
+int replay_carry_check(const uint8_t* in, uint32_t len);       /* 1 when the game can have every value in it (or there is nothing to apply) */
 void replay_rec_set_carry(const uint8_t* in, uint32_t len);     /* the recording's, kept in its file */
 void replay_scripted_match_inputs(int frame, uint16_t* out_p1, uint16_t* out_p2);
 int  replay_run_record_cli(const char* out_path, int frames, uint32_t seed);

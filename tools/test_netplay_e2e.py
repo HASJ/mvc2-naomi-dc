@@ -117,6 +117,11 @@ def run_mvc2dc(
     return log_text
 
 
+def without_played_at(data: bytes) -> bytes:
+    """The file with the header's played_at_utc (bytes 210-213) zeroed."""
+    return data[:210] + bytes(4) + data[214:]
+
+
 def make_synthetic_ko_replay(patch_id: str, p1_id: str, p2_id: str, p1_name: str, p2_name: str) -> bytes:
     # Header layout matching mvc2-naomi-dc/ports/port/net/replay.c (216 bytes)
     hdr = bytearray(216)
@@ -149,6 +154,9 @@ def main() -> int:
     dist_dir = repo / "ports" / "build-dist"
     mvc2dc = dist_dir / "mvc2dc.exe"
     server_exe = ws_root / "netplay-server" / "bin" / "netplay-server.exe"
+    if not server_exe.exists():
+        # a git worktree (wt/<name>) sits one level below the workspace that holds netplay-server/
+        server_exe = ws_root.parent / "netplay-server" / "bin" / "netplay-server.exe"
 
     if not mvc2dc.exists():
         raise FileNotFoundError(f"Missing {mvc2dc}")
@@ -291,7 +299,9 @@ def main() -> int:
             assert m1 and m2 and int(m1.group(1)) > 0 and int(m2.group(1)) > 0, (log1, log2)
             sha1 = hashlib.sha256(rep1.read_bytes()).hexdigest()
             sha2 = hashlib.sha256(rep2.read_bytes()).hexdigest()
-            assert sha1 == sha2, f"Replay mismatch: {sha1} != {sha2}"
+            # the peers' files are the same but for the wall clock each began recording at (header bytes 210-213)
+            assert without_played_at(rep1.read_bytes()) == without_played_at(rep2.read_bytes()), (
+                f"Replay mismatch: {sha1} != {sha2}")
             print(f"[E2E 3/6] 2-Instance Forced Go R2 Relay + MVC2_NETSIM PASS: relayed={m1.group(1)}/{m2.group(1)} sha256={sha1[:16]}...")
 
             # 4. Glicko-2 Ladder Report, Replay DB Search, Patch Fetch, Replay Verify/Takeover & UI Smoke
@@ -415,8 +425,12 @@ def main() -> int:
         assert "SERVERLESS_P2P_JOIN host=127.0.0.1:" in sl_log2, sl_log2
         assert re.search(r"NETPLAY_P2P PASS .*relayed=0 .*desyncs=0", sl_log1), sl_log1
         assert re.search(r"NETPLAY_P2P PASS .*relayed=0 .*desyncs=0", sl_log2), sl_log2
-        assert not list(cfg_sl_p1.rglob("*.mvc2r")) and not list(cfg_sl_p2.rglob("*.mvc2r"))
-        print(f"[E2E 5/6] Serverless umvc2://p2p/ Handshake & Direct P2P PASS (0 relays, 0 logs): {host_uri}")
+        # a serverless session from the menu records a match that reached its fight (one file per match, filed in its
+        # pair's folder) and keeps nothing otherwise
+        for cfg_sl in (cfg_sl_p1, cfg_sl_p2):
+            for f in cfg_sl.rglob("*.mvc2r"):
+                assert " vs " in f.parent.parent.name, f"A replay not filed in a pair's folder: {f}"
+        print(f"[E2E 5/6] Serverless umvc2://p2p/ Handshake & Direct P2P PASS (0 relays): {host_uri}")
         print("[E2E 6/6] ALL E2E NETPLAY CHECKS PASSED!")
         return 0
 
