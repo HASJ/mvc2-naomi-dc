@@ -576,7 +576,7 @@ def _tokenize(text: str) -> List[Tuple[str, object]]:
         if m.group(1) is not None:
             num, suf = m.group(1), m.group(2)
             if "." in num or (suf and "f" in suf.lower() and not num.lower().startswith("0x")):
-                out.append(("f", 0.0))
+                out.append(("f", num + suf))  # the literal's text: stage 4.3b reads its value and its type (`f`: float)
             else:
                 out.append(("n", ct._number(num)))
         elif m.group(3) is not None:
@@ -738,7 +738,7 @@ class _ExprParser:
         if p[0] == "n":
             return ("num", p[1])
         if p[0] == "f":
-            return ("flt",)
+            return ("flt", p[1])
         if p[0] == "s":
             return ("str",)
         if p[0] == "i":
@@ -821,7 +821,9 @@ class Hooks:
     calls: Dict[str, Callable[["Machine", Work, Sequence[Value]], Value]] = field(default_factory=dict)
     inert: Dict[str, str] = field(default_factory=lambda: dict(CORE_INERT))
     float_fields: Set[str] = field(default_factory=set)
-    expr: List[Callable[["Machine", Work, str], Optional[Value]]] = field(default_factory=list)
+    # tried in order before the integer evaluator, by `Machine.ev_text` with the text, the routine's variables and the routine:
+    # None declines, a 1-tuple `(value,)` is the expression's value (stage 4.3b: the float32 evaluator)
+    expr: List[Callable[["Machine", str, Dict[str, Value], Optional[CFunc]], Optional[Tuple[Value]]]] = field(default_factory=list)
     after_fighter: List[Callable[["Machine", int], None]] = field(default_factory=list)
     on_spawn: List[Callable[["Machine", str, Sequence[Value]], None]] = field(default_factory=list)
     result: List[Callable[["Machine"], Dict[str, object]]] = field(default_factory=list)
@@ -898,6 +900,8 @@ class Machine:
         elif airborne is False:
             fighter.fields["pl_stance"] = GROUND  # type: ignore[assignment]
         self.fighter = fighter
+        self.airborne = airborne  # the start stance as given (stage 4.3b: the start height)
+        self.entry = ""  # the move's dispatcher (`routine_run` sets it)
         self.works: List[Work] = [fighter]
         self.tick = 0
         self.trace: List[Tuple[int, str, int, str]] = []
@@ -1058,10 +1062,16 @@ class Machine:
             raise Unknown("pl_stance is stand or crouch on the ground, and the run does not tell which")
         if isinstance(v, int):
             return v != 0
+        if isinstance(v, float):  # stage 4.3b's floats
+            return v != 0.0
         return True
 
     def ev_text(self, text: str, vars_: Dict[str, Value], fn: Optional[CFunc]) -> Value:
         try:
+            for h in self.hooks.expr:
+                got = h(self, text, vars_, fn)
+                if got is not None:
+                    return got[0]
             return self.ev(parse_expr(text), vars_, fn)
         except Unknown as e:
             if not e.where and e.why and _is_float_text(text) and "float" not in e.why:
@@ -1501,10 +1511,14 @@ class Machine:
             if not dm:
                 raise Unknown(f"a declaration the run does not read: {text[:50]}")
             name, init = dm.group(1), dm.group(3)
+            if ty in ("Float", "float", "double") and "*" not in part:
+                vars_.setdefault("$float", set()).add(name)  # a float variable or array (stage 4.3b rounds what it is given)
             if ty == "VEC3" and "*" not in part:
                 vars_[name] = Scratch()
             elif init is not None and "{" not in init:
                 v = self.ev_text(init, vars_, fn)
+                if isinstance(v, float) and ty not in ("Float", "float", "double") and "*" not in part:
+                    v = int(v)  # C converts a float to an integer by truncation (stage 4.3b's floats)
                 vars_[name] = _wrap(v, *_WIDTH[ty]) if isinstance(v, int) and ty in _WIDTH and "*" not in part else v
             else:
                 vars_[name] = None
@@ -1782,6 +1796,7 @@ def routine_run(
         ct.unknown_log.append((entry, "run: the entry is not a routine of the file"))
         return None
     m = Machine(funcs, tables, consts, data, level, freeze, HOOKS, int_tables, airborne, facing, main, sp_type, presses, act_st, file_defs)
+    m.entry = entry
     try:
         total = _run_ticks(m, entry, limit)
     except Unknown as e:

@@ -201,7 +201,7 @@ class NoneTests(unittest.TestCase):
     def test_a_branch_on_a_float_field_gives_none(self):
         src = mc._src_from_text(
             "static void sp_e( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Special, 0 ) ;\n"
-            "\tpl_w->spd.y = 1.0f ;\n\tif( pl_w->spd.y > 0.0f ) pl_stand_ret( pl_w ) ;\n}\n"
+            "\tif( pl_w->pos.x > 0.0f ) pl_stand_ret( pl_w ) ;\n}\n"  # pos.x: the run holds no start position
         )
         self.assertIsNone(_run(0x0D, "sp_e", 0, source=src))
         self.assertTrue(any("float" in why for _, why in ct.unknown_log))
