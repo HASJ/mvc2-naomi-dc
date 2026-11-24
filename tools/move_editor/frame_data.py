@@ -493,6 +493,9 @@ class SpawnHint:
       on a timer or in a later state's routine is left alone.
     * `rival`: the bits of the frame's `rival` high byte the move routine tests before it sets the shot; used when no
       frame has a `type` code.
+    * `type_mask`: the bits of a frame's `type` the routine tests (`pl_w->cg_type & N`); 0: any non-zero value. With a
+      mask the spawn frame is the first fighter frame with those bits, and when no fighter frame has them the code's
+      test is not about these frames: the hint is not trusted for that move (no `step`, no `late`, the usual search).
     * `signal`: `"type_after_first"` (the routine takes frame 0's `type` as a duration and waits for the next one),
       `"rival"` (only the `rival` bits count), `"end"` (the shot leaves when the fighter's first animation ends), `"init"`
       (the init routine sets the shot, tick 1) or `"type"` (the usual search, trusted); empty means the usual `type` /
@@ -516,6 +519,7 @@ class SpawnHint:
     step_state: Optional[Tuple[int, int]] = None
     eff_step: Tuple[Tuple[int, int, int], ...] = ()
     end_entered: Tuple[Tuple[int, int], ...] = ()
+    type_mask: int = 0
 
 
 def compute_move_timing(
@@ -539,7 +543,10 @@ def compute_move_timing(
       with any `ftype`, else tick 1. `cg_type` is a code the character's own routine reads: Ryu's Hadouken and Morrigan's
       Soul Fist spawn on any non-zero value (`s_pl00.c:1052-1054`, `s_pl03.c:1481-1483`), another Morrigan shot
       on exactly 1 (`s_pl03.c:1927`). So no single bit is the signal; 0x80 is the one most characters use and
-      wins when present. The projectile's hit is its first active tick, `active` is not defined (`projectile` is set) and the
+      wins when present. When the hint is `flagged` and carries a `type_mask` (the routine tests `cg_type & N`), the
+      spawn is the first fighter frame with `ftype & N` instead; if no fighter frame has those bits, the code's test is
+      not about these frames and the hint is not trusted for that move: the search and the result are those of a hint
+      that is not `flagged` (no `step`, no `late`). The projectile's hit is its first active tick, `active` is not defined (`projectile` is set) and the
       fighter keeps recovering for the rest of its own states. A projectile's animation usually has no attack
       box (its hit box comes from the hit row's `range_box`), so with `has_hit` set the first effect state
       with frames counts as the projectile and is active from its first tick.
@@ -603,6 +610,7 @@ def compute_move_timing(
     hold = any(item[3].has_hold for item in fighter)
 
     hint = spawn or SpawnHint()
+    trusted = hint.flagged
     step = hint.step if hint.flagged or hint.signal else 0
 
     def first_tick(signal, skip: int = 0) -> Optional[int]:
@@ -629,13 +637,19 @@ def compute_move_timing(
         elif hint.signal == "rival":
             found = first_tick(lambda f: f.rival & hint.rival)
         else:
-            found = first_tick(lambda f: f.ftype & 0x80)
+            found = None
+            if hint.flagged and hint.type_mask:
+                found = first_tick(lambda f: f.ftype & hint.type_mask)
+                trusted = found is not None  # no frame has the tested bits: the flag is not about these frames
+            if found is None:
+                found = first_tick(lambda f: f.ftype & 0x80)
             if found is None:
                 found = first_tick(lambda f: f.ftype)
             if found is None and hint.rival:
                 found = first_tick(lambda f: f.rival & hint.rival)
         # the routine first looks at the frame in the call after `pl_char_set`, unless the init routine stepped
-        spawn_tick = 1 if found is None else max(found, 2) - step + (hint.late if hint.flagged else 0) + hint.delay
+        step = hint.step if trusted or hint.signal else 0
+        spawn_tick = 1 if found is None else max(found, 2) - step + (hint.late if trusted else 0) + hint.delay
     fighter_total = sum(item[3].total for item in fighter) - step
     eff_start = eff[3].startup or 1
     if any(e[:2] == (eff[0], eff[1]) and e[2] for e in hint.eff_step) and eff_start > 1:

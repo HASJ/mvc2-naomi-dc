@@ -327,7 +327,7 @@ def spawn_hint_for(
         raise ValueError("a `spawn` override needs a `source` (s_plXX.c:line)")
     step = init_step_of(data, states, routines)
     first = next(((g, a) for g, a, eff in states if not eff and routines.get((g, a))), None)
-    rival = late = 0
+    rival = late = type_mask = 0
     steps = step is not None and step.steps
     if "step" in over:
         steps = bool(over["step"])  # the states come from the override, which has no routine to read
@@ -349,6 +349,7 @@ def spawn_hint_for(
         if flag is not None:
             flagged = True
             rival = flag.mask if flag.kind == "rival" else 0
+            type_mask = flag.mask if flag.kind == "type" else 0  # the bits of `cg_type & N` the routine waits for
             late = int(flag.late)
     return fd.SpawnHint(
         step=int(steps),
@@ -360,6 +361,7 @@ def spawn_hint_for(
         step_state=first,
         eff_step=effect_steps_of(data, states, routines),
         end_entered=end_entered_of(data, states, routines) + tuple(mc._ref(v) for v in over.get("end_entered") or ()),
+        type_mask=type_mask,
     )
 
 

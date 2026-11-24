@@ -541,6 +541,34 @@ class SpawnHintTests(unittest.TestCase):
         frames = [self._frame(0, 4, 0x0100), self._frame(1, 5)]
         self.assertEqual(self._timing(frames, fd.SpawnHint(rival=0x0100, flagged=True)).startup, 5)
 
+    def test_a_type_mask_picks_the_frame_with_those_bits(self):
+        # the routine tests `cg_type & 0x10`: a frame with 0x80 is not the one it waits for
+        frames = [self._frame(0x80, 4), self._frame(0x10, 5), self._frame(0, 3)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint(flagged=True)).startup, 2)  # no mask: the 0x80 frame wins
+        self.assertEqual(self._timing(frames, fd.SpawnHint(flagged=True, type_mask=0x10)).startup, 5)
+        self.assertEqual(self._timing(frames, fd.SpawnHint(flagged=True, type_mask=0x80)).startup, 2)
+
+    def test_a_type_mask_keeps_the_step_and_the_late_call_on_the_frame_it_found(self):
+        frames = [self._frame(0x80, 4), self._frame(0x11, 5), self._frame(0, 3)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint(step=1, flagged=True, type_mask=0x10)).startup, 5 - 1)
+        self.assertEqual(self._timing(frames, fd.SpawnHint(late=1, flagged=True, type_mask=0x10)).startup, 5 + 1)
+
+    def test_a_type_mask_no_frame_has_is_not_trusted(self):
+        # no fighter frame has bit 0x10: the code's test is not about these frames, so the hint is as if not flagged
+        frames = [self._frame(0, 4), self._frame(0x81, 5), self._frame(0, 3)]
+        plain = self._timing(frames, fd.SpawnHint())
+        for hint in (
+            fd.SpawnHint(step=1, late=1, flagged=True, type_mask=0x10),
+            fd.SpawnHint(step=1, late=1, flagged=True, type_mask=0x40),
+        ):
+            t = self._timing(frames, hint)
+            self.assertEqual((t.startup, t.total, t.recovery), (plain.startup, plain.total, plain.recovery))
+            self.assertEqual(t.chain_note, plain.chain_note)
+
+    def test_a_type_mask_of_a_frame_without_duration_does_not_count(self):
+        frames = [self._frame(0x10, 0), self._frame(0, 4), self._frame(0x10, 3)]
+        self.assertEqual(self._timing(frames, fd.SpawnHint(flagged=True, type_mask=0x10)).startup, 5)
+
     def test_signal_type_after_first_skips_the_duration_code(self):
         frames = [self._frame(7, 2), self._frame(0, 6), self._frame(1, 3), self._frame(0, 3)]
         hint = fd.SpawnHint(step=1, signal="type_after_first", delay=1)
@@ -961,6 +989,25 @@ class SpawnFlagValueTests(unittest.TestCase):
         compared = ct.SpawnFlag("type", 0, False, 1, "kikou_move", 3)  # as for `if( pl_w->cg_type == 3 )`
         with mock.patch.object(gm.code_timing, "spawn_flag", return_value=compared):
             self.assertFalse(gm.spawn_hint_for(data, states, routines).flagged)
+
+
+@need_disc
+class SpawnFlagMaskHintTests(unittest.TestCase):
+    """`gen_movelists.spawn_hint_for` hands the tested bits of a `type` flag to the timing model."""
+
+    def test_the_mask_of_a_type_flag_reaches_the_hint(self):
+        from unittest import mock
+        from move_editor import code_timing as ct
+
+        data = fd.load_char_binary(REPO, 0x1B, DISC)
+        states = [(21, 0, False)]
+        routines = {(21, 0): ("kikou_init", "kikou_move")}
+        for kind, mask, want_type_mask, want_rival in (("type", 0x10, 0x10, 0), ("type", 0, 0, 0), ("rival", 0x0100, 0, 0x0100)):
+            flag = ct.SpawnFlag(kind, mask, False, 1, "kikou_move")
+            with mock.patch.object(gm.code_timing, "spawn_flag", return_value=flag):
+                hint = gm.spawn_hint_for(data, states, routines)
+            self.assertTrue(hint.flagged)
+            self.assertEqual((hint.type_mask, hint.rival), (want_type_mask, want_rival), kind)
 
 
 @need_disc

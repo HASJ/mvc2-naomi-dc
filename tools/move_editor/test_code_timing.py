@@ -1146,6 +1146,59 @@ class SpawnTestShapeTests(unittest.TestCase):
                 self.assertEqual(flag is None, want is None)
 
 
+class SpawnFlagMaskTests(unittest.TestCase):
+    """`SpawnFlag.mask` of a `type` flag is the bit mask the routine tests (`cg_type & N`), 0 for the flag alone."""
+
+    SHOT = "	shl01_00_set( pl_w ) ;"
+
+    def _flag(self, cond):
+        return ct.spawn_flag(_funcs(_fn("a_shot", f"if( {cond} )", self.SHOT)), "a_shot")
+
+    def test_the_tested_bits_are_the_mask(self):
+        for cond, mask in (
+            ("pl_w->cg_type & 0x10", 0x10),
+            ("pl_w->cg_type & 0x80", 0x80),
+            ("pl_w->cg_type&4", 4),
+            ("( pl_w->cg_type & 0x10 )", 0x10),
+            ("pl_w->cg_type & 0x10U", 0x10),
+            ("pl_w->timer0 == 0 && pl_w->cg_type & 0x20", 0x20),
+            ("pl_w->cg_type & 0x10 && pl_w->timer0", 0x10),
+        ):
+            with self.subTest(cond=cond):
+                flag = self._flag(cond)
+                self.assertEqual((flag.kind, flag.mask, flag.value), ("type", mask, None))
+
+    def test_the_flag_alone_has_no_mask(self):
+        for cond in ("pl_w->cg_type", "( pl_w->cg_type )", "pl_w->cg_type && pl_w->timer0"):
+            with self.subTest(cond=cond):
+                self.assertEqual(self._flag(cond).mask, 0)
+        self.assertEqual(self._flag("pl_w->cg_type == 2").mask, 0)  # a value, not a mask
+
+    def test_a_mask_of_no_bits_is_never_true(self):
+        for cond in ("pl_w->cg_type & 0", "pl_w->cg_type & 0x00", "( pl_w->cg_type & 0 )"):
+            with self.subTest(cond=cond):
+                self.assertIsNone(self._flag(cond))
+
+    def test_the_rival_mask_is_what_it_was(self):
+        self.assertEqual(self._flag("HI_BYTE( pl_w->cg_rival ) & 0x10").mask, 0x1000)
+        self.assertEqual(self._flag("HI_BYTE( pl_w->cg_rival )").mask, 0xFF00)
+
+    def test_real_routines_that_test_a_bit(self):
+        # the routine that sets the shot and the bits its `cg_type` test reads; Ryu's Hadouken tests the flag alone
+        for cid, name, func, mask in (
+            (0x0C, "webball_init", "webball_shot", 1),  # s_pl0c.c:1546
+            (0x0D, "slam_init", "slam_move", 2),  # s_pl0d.c:1682
+            (0x37, "dynamite_init", "dynamite_move", 0x10),  # s_pl37.c:1799
+            (0x1F, "sp_missile", "sp_missile", 0x80),  # s_pl1f.c:2190
+            (0x00, "hadou_init", "hadou_move", 0),  # s_pl00.c:1052
+        ):
+            with self.subTest(func=name):
+                src = mc._load_src(REPO / "src" / f"s_pl{cid:02x}.c")
+                flag = ct.spawn_flag(src.funcs, name, src.tables, {})
+                self.assertIsNotNone(flag)
+                self.assertEqual((flag.kind, flag.func, flag.mask, flag.value), ("type", func, mask, None))
+
+
 class CastTests(unittest.TestCase):
     """A narrowing cast truncates (the widths are `include/types.h`'s typedefs), any other cast is unknown."""
 

@@ -1896,7 +1896,7 @@ _SPAWN_CALL_RE = re.compile(r"\bshl[0-9a-f]{2}_\w+_set\s*\(")
 @dataclass(frozen=True)
 class SpawnFlag:
     kind: str  # "rival": a bit of the frame's `rival` high byte; "type": the frame's `type` code
-    mask: int  # for "rival": the bits of the `rival` word tested
+    mask: int  # the bits tested. "rival": the bits of the `rival` word. "type": N of `pl_w->cg_type & N`, 0 for the flag alone (any non-zero value)
     late: bool  # the routine tests the flag before it runs `pl_char_move`, so it sees a frame one call later
     line: int
     func: str
@@ -1942,12 +1942,13 @@ def _and_terms(text: str) -> Optional[List[Tuple[int, int]]]:
     return spans
 
 
-def _flag_test(text: str, start: int, end: int, masked: bool) -> Tuple[bool, Optional[int]]:
-    """How the flag at `text[start:end]` is tested. The condition is the flag's own term, alone or joined to others by
-    `&&`; the term is one of: the flag itself (`(True, None)`: any non-zero value; a rival flag's `& mask` is part of the
-    flag), `pl_w->cg_type & n` (read as any non-zero value, as before), or `flag == n` (`(True, n)`). Anything else is
-    `(False, None)`: a negation, another comparison, a compared bit mask (`( flag & 1 ) == 0` is the bit being clear), an
-    `||` or a `?:`, arithmetic, the flag as an argument or an index."""
+def _flag_test(text: str, start: int, end: int, masked: bool) -> Tuple[bool, Optional[int], int]:
+    """How the flag at `text[start:end]` is tested: `(plain, value, bits)`. The condition is the flag's own term, alone or
+    joined to others by `&&`; the term is one of: the flag itself (`(True, None, 0)`: any non-zero value; a rival flag's
+    `& mask` is part of the flag), `pl_w->cg_type & n` (`(True, None, n)`: the bits `n` of the flag; `n` of 0 is never
+    true, so `(False, None, 0)`), or `flag == n` (`(True, n, 0)`). Anything else is `(False, None, 0)`: a negation,
+    another comparison, a compared bit mask (`( flag & 1 ) == 0` is the bit being clear), an `||` or a `?:`, arithmetic,
+    the flag as an argument or an index."""
     t = text.strip()
     lead = len(text) - len(text.lstrip())
     while t.startswith("(") and _match_close(t, 0) == len(t) - 1:
@@ -1955,27 +1956,32 @@ def _flag_test(text: str, start: int, end: int, masked: bool) -> Tuple[bool, Opt
         t = t[1:-1].strip()
     spans = _and_terms(t)
     if spans is None:
-        return False, None
+        return False, None, 0
     at = start - lead
     term = next((t[a:b] for a, b in spans if a <= at < b), None)
     if term is None:
-        return False, None
+        return False, None, 0
     squeeze = lambda x: re.sub(r"\s+", "", x)  # noqa: E731
     term, flag = squeeze(term), squeeze(text[start:end])
     while term.startswith("(") and _match_close(term, 0) == len(term) - 1:
         term = term[1:-1]
     if term == flag:
-        return True, None
+        return True, None, 0
     if not masked:
-        if re.fullmatch(re.escape(flag) + "&" + _FLAG_NUM, term):
-            return True, None
+        m = re.fullmatch(re.escape(flag) + "&" + _FLAG_NUM, term)
+        if m:
+            try:
+                bits = _number(m.group(1))
+            except ValueError:
+                return False, None, 0
+            return (True, None, bits) if bits else (False, None, 0)  # `& 0` is never true
         m = re.fullmatch(r"\(?" + re.escape(flag) + r"\)?==" + _FLAG_NUM, term)
         if m:
             try:
-                return True, _number(m.group(1))
+                return True, _number(m.group(1)), 0
             except ValueError:
-                return False, None
-    return False, None
+                return False, None, 0
+    return False, None, 0
 
 
 def _walk(n: Optional[Node]):
@@ -2000,8 +2006,10 @@ def spawn_flag(
     flag is looked for in the setter's siblings; a routine that is not named `..._init` is its own move routine.
     `late` is whether the routine has not run `pl_char_move` yet when it reaches the test (on every path to it).
     `SpawnFlag.value` is the number the flag must equal when the test is `flag == n`, None for a test of any non-zero
-    value (or of a bit mask, read as before). A negated flag, another comparison (`<`, `!=`, ...), an `||`, and a shot
-    that a further test of the same flag decides give None.
+    value (or of a bit mask). `SpawnFlag.mask` of a `type` flag is the bits the test reads: `n` for
+    `pl_w->cg_type & n`, 0 for the flag alone (any non-zero value); `& 0` is never true and gives None. A negated
+    flag, another comparison (`<`, `!=`, ...), an `||`, and a shot that a further test of the same flag decides give
+    None.
     None when there is no such test (the shot leaves on a timer, or in a routine the name does not lead to), or when
     the paths to it disagree on `late`, or the routine cannot be followed."""
     stem = setter[: -len("_init")] + "_" if setter.endswith("_init") else None
@@ -2023,7 +2031,7 @@ def spawn_flag(
             if not _spawns_inside(n.a):
                 continue
             flag = m or _TYPE_RE.search(n.text)
-            plain, value = _flag_test(n.text, flag.start(), flag.end(), bool(m and m.group(1)))
+            plain, value, bits = _flag_test(n.text, flag.start(), flag.end(), bool(m and m.group(1)))
             if not plain:
                 return None  # a negation or another comparison: the shot leaves on another value than "non-zero"
             if any(_spawns_inside(i) and (_RIVAL_RE.search(i.text) or _TYPE_RE.search(i.text)) for i in _walk(n.a) if i.kind in ("if", "while", "for", "switch", "do")):
@@ -2043,5 +2051,5 @@ def spawn_flag(
                 except ValueError:
                     return None
                 return SpawnFlag("rival", mask, late, n.line, name, value)
-            return SpawnFlag("type", 0, late, n.line, name, value)
+            return SpawnFlag("type", bits, late, n.line, name, value)
     return None
