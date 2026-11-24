@@ -1444,9 +1444,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         hb_r3.pack(fill="x", pady=(3, 0))
         ttk.Checkbutton(hb_r3, text="Turned lift", variable=self.var_hb_lift_on, command=self._on_hb_flags_changed).pack(side="left", padx=4)
         ttk.Label(hb_r3, text="Lift:").pack(side="left")
-        sp_lift = ttk.Spinbox(hb_r3, from_=0, to=255, textvariable=self.var_hb_lift, width=4, command=self._on_hb_flags_changed)
+        sp_lift = ttk.Spinbox(hb_r3, from_=0, to=255, textvariable=self.var_hb_lift, width=4, command=self._on_hb_lift_changed)
         sp_lift.pack(side="left", padx=(2, 6))
-        self._wire_field(sp_lift, self.var_hb_lift, self._on_hb_flags_changed, 0, 255, "Lift")
+        self._wire_field(sp_lift, self.var_hb_lift, self._on_hb_lift_changed, 0, 255, "Lift")
         ttk.Label(hb_r3, textvariable=self.var_hb_lift_note, style="Muted.TLabel").pack(side="left", padx=4)
 
     # -- Inspector (right) ------------------------------------------------
@@ -3921,6 +3921,11 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self.dirty_data = True
         self._sync_frame_to_ui()
         self._redraw_canvas()
+
+    def _on_hb_lift_changed(self) -> None:
+        """The Lift number. With "Turned lift" unticked the word holds no lift, so the number waits until the box is ticked."""
+        if self.var_hb_lift_on.get():
+            self._on_hb_flags_changed()
 
     def _on_hb_coords_changed(self) -> None:
         if self._suppress_callbacks or not self.char_data:

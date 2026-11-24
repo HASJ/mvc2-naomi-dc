@@ -8,6 +8,7 @@ import shutil
 import sys
 import tempfile
 import tkinter as tk
+from tkinter import ttk
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -214,6 +215,59 @@ class LiftTests(EditorCase):
         self.assertEqual(self.box().catch_box2 & 0xFFFF, 0x807E)
         self.app.undo()
         self.assertEqual(self.app._current_frame().box, old_box)
+
+    def test_lift_number_waits_for_the_box(self) -> None:
+        self.app.var_clone_shared.set(True)
+        fr = self.app._current_frame()
+        other = next(f for seq in self.app.char_data.sequences.values() for f in seq.items
+                     if isinstance(f, c_data.CGFrame) and f.kind == "CG_FRAME" and f is not fr)
+        other.box = fr.box  # the row is shared whatever the data says
+        self.box().catch_box2 = 0x0000
+        self.app._sync_hitbox_fields_to_ui()
+        self.assertFalse(self.app.var_hb_lift_on.get())
+        self.app.dirty_data = False  # so that the check below shows whether the number sets it
+        row = self.app._current_frame().box
+        rows = len(self.app.char_data.frame_boxes)
+        undo_depth = len(self.app.undo_stack)
+        self.app.var_hb_lift.set(0x60)
+        self.app._on_hb_lift_changed()
+        self.assertEqual(self.app._current_frame().box, row)
+        self.assertEqual(len(self.app.char_data.frame_boxes), rows)
+        self.assertEqual(len(self.app.undo_stack), undo_depth)
+        self.assertFalse(self.app.dirty_data)
+        self.assertEqual(self.app.var_hb_lift.get(), 0x60)
+        self.assertEqual(self.box().catch_box2 & 0xFFFF, 0x0000)
+        self.app.var_hb_lift_on.set(True)
+        self.app._on_hb_flags_changed()
+        self.assertEqual(self.box().catch_box2 & 0xFFFF, 0x8060)
+
+    def test_lift_spinbox_calls_the_waiting_handler(self) -> None:
+        def find(widget: tk.Misc) -> list:
+            found = [widget] if isinstance(widget, ttk.Spinbox) and str(widget.cget("textvariable")) == str(self.app.var_hb_lift) else []
+            for child in widget.winfo_children():
+                found += find(child)
+            return found
+
+        spinboxes = find(self.root)
+        self.assertEqual(len(spinboxes), 1)
+        sp = spinboxes[0]
+        for how in ("arrow", "enter"):
+            with self.subTest(how=how):
+                self.app.var_clone_shared.set(True)
+                fr = self.app._current_frame()
+                next(f for seq in self.app.char_data.sequences.values() for f in seq.items
+                     if isinstance(f, c_data.CGFrame) and f.kind == "CG_FRAME" and f is not fr).box = fr.box
+                self.box().catch_box2 = 0x0000
+                self.app._sync_hitbox_fields_to_ui()
+                row, rows, undo_depth = fr.box, len(self.app.char_data.frame_boxes), len(self.app.undo_stack)
+                self.app.var_hb_lift.set(0x61)
+                if how == "arrow":  # an arrow click runs the spinbox's command
+                    self.root.tk.call(str(sp.cget("command")))
+                else:  # what Enter and losing the focus run (a withdrawn window has no focus to send keys to)
+                    sp._mv_commit("enter")
+                self.assertEqual((self.app._current_frame().box, len(self.app.char_data.frame_boxes), len(self.app.undo_stack)),
+                                 (row, rows, undo_depth))
+                self.assertEqual(self.box().catch_box2 & 0xFFFF, 0x0000)
 
     def test_lift_word_survives_save_and_reload(self) -> None:
         d = c_data.load_character(self.repo, 0x00)
