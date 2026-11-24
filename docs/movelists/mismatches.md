@@ -2365,11 +2365,11 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 13 | 14 | +1 |
+| st | 19 | 14 | -5 |
 | act | - | 1 |  |
-| rec | 25 | 31 | +6 |
-| hit | -14 | -8 | +6 |
-| blk | -8 | -14 | -6 |
+| rec | 19 | 31 | +12 |
+| hit | -8 | -8 |  |
+| blk | -2 | -14 | -12 |
 
 Harness note: st_from_hit
 - code timer: `shl0c_00_fly:177 timer0 {'LP': 0, 'HP': 0}`
@@ -2384,11 +2384,11 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 20 | 29 | +9 |
+| st | 29 | 29 |  |
 | act | - | 1 |  |
-| rec | 46 | 37 | -9 |
-| hit | -35 | +30 | +65 |
-| blk | -29 | -20 | +9 |
+| rec | 37 | 37 |  |
+| hit | -26 | +30 | +56 |
+| blk | -20 | -20 |  |
 
 Harness note: st_from_hit
 - code timer: `shl0c_00_fly:177 timer0 {'LP': 0, 'HP': 0}`
@@ -2575,11 +2575,11 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 8 | 16 | +8 |
+| st | 16 | 16 |  |
 | act | - | 1 |  |
-| rec | 59 | 51 | -8 |
-| hit | -35 | -9 | +26 |
-| blk | -42 | -16 | +26 |
+| rec | 51 | 51 |  |
+| hit | -27 | -9 | +18 |
+| blk | -34 | -16 | +18 |
 - code timer: `shl0d_01_slam_init:106 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `shl0d_01_slam_init:107 timer1 {'LP': 24, 'HP': 48}`
 - code timer: `shl0d_01_slam_run:129 timer0 {'LP': 12, 'HP': 12}`
@@ -2590,11 +2590,11 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 18 | 26 | +8 |
+| st | 26 | 26 |  |
 | act | - | 1 |  |
-| rec | 81 | 73 | -8 |
-| hit | -57 | -31 | +26 |
-| blk | -64 | -38 | +26 |
+| rec | 73 | 73 |  |
+| hit | -49 | -31 | +18 |
+| blk | -56 | -38 | +18 |
 
 Harness note: st_from_hit
 - code timer: `shl0d_01_slam_init:106 timer0 {'LP': 1, 'HP': 1}`
@@ -2688,11 +2688,11 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 8 | 24 | +16 |
+| st | 25 | 24 | -1 |
 | act | - | 1 |  |
-| rec | 76 | 59 | -17 |
+| rec | 59 | 59 |  |
 | hit | KD | KD |  |
-| blk | -59 | -26 | +33 |
+| blk | -42 | -26 | +16 |
 
 Harness note: st_from_hit
 - code timer: `shl0d_01_wave_init:266 timer0 {'LP': 1, 'HP': 1}`
@@ -8987,11 +8987,11 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 13 | 21 | +8 |
+| st | 18 | 21 | +3 |
 | act | - | 1 |  |
-| rec | 72 | 135 | +63 |
+| rec | 67 | 135 | +68 |
 | hit | KD | KD |  |
-| blk | -55 | -36 | +19 |
+| blk | -50 | -36 | +14 |
 
 Harness note: st_from_hit
 - code timer: `hsmash_init:1953 timer0 {'LK': 10, 'HK': 10}`
@@ -10339,11 +10339,11 @@ Input `[2]8+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 9 | +8 |
+| st | 9 | 9 |  |
 | act | - | 1 |  |
-| rec | 64 | 65 | +1 |
+| rec | 56 | 65 | +9 |
 | hit | Launch | Launch |  |
-| blk | -47 | -42 | +5 |
+| blk | -39 | -42 | -3 |
 - code timer: `shl37_00_init:125 timer0 {'LP': 20, 'HP': 20}`
 - code timer: `shl37_00_fly:167 timer0 {'LP': 16, 'HP': 16}`
 - code timer: `shl37_00_fly:173 timer0 {'LP': 16, 'HP': 16}`
@@ -10355,11 +10355,11 @@ Input `[2]8+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 9 | +8 |
+| st | 9 | 9 |  |
 | act | - | 1 |  |
-| rec | 64 | 65 | +1 |
+| rec | 56 | 65 | +9 |
 | hit | Launch | Launch |  |
-| blk | -47 | -42 | +5 |
+| blk | -39 | -42 | -3 |
 - code timer: `shl37_00_init:125 timer0 {'LP': 20, 'HP': 20}`
 - code timer: `shl37_00_fly:167 timer0 {'LP': 16, 'HP': 16}`
 - code timer: `shl37_00_fly:173 timer0 {'LP': 16, 'HP': 16}`
@@ -10383,11 +10383,11 @@ Input `214+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 20 | 31 | +11 |
+| st | 28 | 31 | +3 |
 | act | - | 1 |  |
-| rec | 170 | 201 | +31 |
+| rec | 162 | 201 | +39 |
 | hit | KD | KD |  |
-| blk | -153 | -54 | +99 |
+| blk | -145 | -54 | +91 |
 
 Harness note: st_from_hit
 - code timer: `shl37_01_0_in:220 timer0 {'LP': 18, 'HP': 18}`
