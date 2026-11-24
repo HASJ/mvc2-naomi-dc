@@ -67,10 +67,14 @@ JOB	throw_3_hk	CMD	3+HK	none	skip
 JOB	sp_screw:*	SPEC	360+LP	none	skip
 JOB	sp_russian:LK	SPEC	623+LK	none	skip
 JOB	sp_russian:HK	SPEC	623+HK	none	skip
+JOB	sp_lariat:*	SPEC	PP	auto	close
+JOB	sp_qlariat:*	SPEC	KK	auto	close
 JOB	sp_banish:LP	SPEC	623+LP	auto	close
 JOB	sp_banish:HP	SPEC	623+HP	auto	close
 JOB	sp_powerbomb:LK	SPEC	41236+LK	none	skip
 JOB	sp_powerbomb:HK	SPEC	41236+HK	none	skip
+JOB	sp_lariat@mecha:*	SPEC	PP	auto	close,gauge:3,pre:421+LK|wait_act,form:mecha
+JOB	sp_qlariat@mecha:*	SPEC	KK	auto	close,gauge:3,pre:421+LK|wait_act,form:mecha
 JOB	sp_powerbomb@mecha:LK	SPEC	41236+LK	none	skip
 JOB	sp_powerbomb@mecha:HK	SPEC	41236+HK	none	skip
 JOB	sp_vodka:*	SPEC	236+LP	auto	close,gauge:3,pre:421+LK|wait_act,form:mecha
@@ -705,6 +709,9 @@ JOB	sp_hofuku:LK	SPEC	41236+LK	none	close,non_attack
 JOB	sp_hofuku:HK	SPEC	41236+HK	none	close,non_attack
 JOB	sp_hisago:*	SPEC	63214+LP	auto	close
 JOB	sp_wall:*	SPEC	214+LK	none	close,non_attack
+JOB	giant_lp:*	SPEC	LP	auto	close,gauge:3,pre:214+PP|150,no_idle,form:giant
+JOB	giant_hp:*	SPEC	HP	auto	close,gauge:3,pre:214+PP|150,no_idle,form:giant
+JOB	giant_rush:*	SPEC	LK	none	skip
 JOB	sp_tenchi:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_pow:*	HYPER	236+KK	auto	close,gauge:3
 JOB	sp_enou:*	HYPER	214+PP	auto	close,gauge:3,form:giant
@@ -790,8 +797,8 @@ JOB	sp_psimitar:LP	SPEC	623+LP	auto	close
 JOB	sp_psimitar:HP	SPEC	623+HP	auto	close
 JOB	sp_viper:LP	SPEC	236+LP	auto	close
 JOB	sp_viper:HP	SPEC	236+HP	auto	close
-JOB	sp_crackdown:LK	SPEC	236+LK	auto	close
-JOB	sp_crackdown:HK	SPEC	236+HK	auto	close
+JOB	sp_crackdown:LK	SPEC	236+LK	auto	close,point_blank
+JOB	sp_crackdown:HK	SPEC	236+HK	auto	close,point_blank
 JOB	sp_electrap:*	SPEC	214+LK	auto	close
 JOB	sp_hviper:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_timeflip:*	HYPER	236+KK	auto	close,gauge:3
