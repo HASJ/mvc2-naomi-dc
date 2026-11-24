@@ -1,0 +1,100 @@
+"""The hit row form must lose no value: a form edit of a row writes back every byte it read."""
+
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+import tkinter as tk
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from move_editor import c_data
+from move_editor.app import MoveEditorApp, find_repo_root
+from move_editor.constants import STRENGTH_LEVEL_NAMES
+
+
+class EditorCase(unittest.TestCase):
+    """One withdrawn editor for the class, with a fresh copy of Akuma's data and his first special state per test."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.repo = find_repo_root()
+        cls.root = tk.Tk()
+        cls.root.withdraw()
+        cls.app = MoveEditorApp(cls.root, cls.repo)
+        cls.root.update_idletasks()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.app.stop_play()
+        cls.root.destroy()
+
+    def setUp(self) -> None:
+        self.app.load_char(0x1E, prompt_dirty=False)
+        self.app._select_action(next(a for a in self.app.filtered_actions if a.group == 21))
+        self.app.var_clone_shared.set(False)
+
+
+def save_reload(repo: Path, data: c_data.CharSourceData) -> c_data.CharSourceData:
+    """Write `data` as C into a temporary tree and load it back."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        (tmp / "data").mkdir()
+        (tmp / "include").mkdir()
+        (tmp / "src").mkdir()
+        shutil.copy2(repo / "include" / "pl00_def.h", tmp / "include" / "pl00_def.h")
+        shutil.copy2(repo / "src" / "s_pl00.c", tmp / "src" / "s_pl00.c")
+        c_data.save_char_c(tmp, data)
+        c_data.save_frame_box_c(tmp, data)
+        c_data.save_hit_c(tmp, data)
+        c_data.save_hit_dt_c(tmp, data)
+        return c_data.load_character(tmp, data.char_id)
+
+
+HIT_BYTES = ("damage", "damage_type", "atck_kind", "damage_kind", "piyo", "hit_stop", "sandbag_time", "sleep_time",
+             "power", "atck_range", "hit_mark", "score", "hit_se", "shc", "jug", "range_box", "range_box2", "hit_flag",
+             "unk_13", "guard_time", "unk_15", "catch_ng_time", "abyss_jug", "hit_cnt", "cpu_answer_no",
+             "unk_1a_0", "unk_1a_1")
+
+
+class HitRowFormTests(EditorCase):
+    def test_hit_row_survives_the_form_for_every_byte_value(self) -> None:
+        hd = self.app._current_hit_data()
+        self.assertIsNotNone(hd)
+        self.assertFalse(self.app.no_active_hit_data)  # or the handler returns early and the test proves nothing
+        with mock.patch.object(MoveEditorApp, "_push_undo", lambda _self: None):
+            for b in range(256):
+                for name in HIT_BYTES:
+                    setattr(hd, name, b)
+                hd.vector = b - 256 if b > 127 else b
+                before = c_data.compile_hit_data_bin([hd])
+                self.app._sync_hit_data_to_ui()
+                self.app._on_hit_data_changed()
+                self.assertEqual(c_data.compile_hit_data_bin([hd]), before, f"every byte = {b:#04x}")
+
+    def test_a_named_level_replaces_an_unknown_label(self) -> None:
+        hd = self.app._current_hit_data()
+        hd.damage_kind = 0x60
+        self.app._sync_hit_data_to_ui()
+        self.assertEqual(self.app.var_hd_strength.get(), "0x60: Unknown")
+        hd.damage_kind = 0x40
+        self.app._sync_hit_data_to_ui()
+        self.assertEqual(self.app.var_hd_strength.get(), STRENGTH_LEVEL_NAMES[0x40])
+        hd.atck_kind = 0x03
+        self.app._sync_hit_data_to_ui()
+        self.assertEqual(self.app.var_hd_guard.get(), "3: Unknown")
+
+    def test_level_0x40_survives_save_and_reload(self) -> None:
+        d = c_data.load_character(self.repo, 0x00)
+        d.hit_data[0].damage_kind = 0x41  # level 0x40 and an element, on Ryu's 5LP row, which never had the level
+        r = save_reload(self.repo, d)
+        self.assertEqual(r.hit_data[0].damage_kind, 0x41)
+        self.assertEqual(c_data.compile_hit_data_bin(r.hit_data), c_data.compile_hit_data_bin(d.hit_data))
+
+
+if __name__ == "__main__":
+    unittest.main()

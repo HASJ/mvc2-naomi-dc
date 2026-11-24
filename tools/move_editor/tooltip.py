@@ -224,7 +224,8 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "whiff_normal": "Global normal-move whiff meter table (atck_gauge_tbl in src/pl_act.c) for Light, Medium, Heavy, and Extra normals.",
     "whiff_sp": "Meter added when starting this special move (pl_gauge_add call in src/s_plXX.c).",
     "hd_guard": "How the opponent must block this attack: Mid (stand or crouch), Overhead (must stand-block), Low (must crouch-block), or Unblockable.",
-    "hd_strength": "Hit strength level (Light/Medium/Heavy): sets default blockstun (11F/14F/18F), hitstop, and pushback tier.",
+    "hd_strength": "Hit strength level (Light/Medium/Heavy): sets default blockstun (11F/14F/18F), hitstop, and pushback tier. "
+    "Level 0x40 (Hulk's and Chun-Li's heavy punches, some hypers) uses the fourth pushback row, back_step_3, with Heavy's 18F blockstun, but the light hit and guard animations and the small hit mark, because those test for 0x20 and 0x30 only.",
     "hd_k_low": "K_LOW (0x80): forces standing opponents into the lower-body hitstun animation.",
     "hd_k_back_max": "K_BACK_MAX (0x08): uses maximum block pushback regardless of strength level.",
     "hd_element": "Elemental hit effect (Normal, Fire burn, Ice freeze, Electric shock, Dark, etc.).",

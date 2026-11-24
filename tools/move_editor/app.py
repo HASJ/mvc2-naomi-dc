@@ -109,6 +109,7 @@ from .editor_data import (
     pl_data_from_char,
     ref_damage,
 )
+from .field_bits import choice_label, merge_bits
 from .frame_data import _body_free, compute_sequence_timing, frame_duration, invuln_label, invuln_spans
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
 from .state_groups import ActionRow, build_move_tree, editor_key, group_actions, ternary_links
@@ -4005,10 +4006,10 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             self.var_hd_shc_nogauge.set(bool(hd.shc & 0x40))
 
             g = hd.atck_kind & A_GUARD_MASK
-            self.var_hd_guard.set(GUARD_TYPE_NAMES.get(g, GUARD_TYPE_NAMES[0]))
+            self.var_hd_guard.set(choice_label(GUARD_TYPE_NAMES, g))
 
             lv = hd.damage_kind & K_LV_MASK
-            self.var_hd_strength.set(STRENGTH_LEVEL_NAMES.get(lv, STRENGTH_LEVEL_NAMES[0]))
+            self.var_hd_strength.set(choice_label(STRENGTH_LEVEL_NAMES, lv, 2))
             self.var_hd_k_low.set(bool(hd.damage_kind & K_LOW))
             self.var_hd_k_back_max.set(bool(hd.damage_kind & K_BACK_MAX))
             elem = hd.damage_kind & K_ELEM_MASK
@@ -4094,9 +4095,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
             hf |= BLACK_COMBO
         if self.var_hd_aerial_fin.get():
             hf |= AERIAL_FINISH
-        hd.hit_flag = hf
+        hd.hit_flag = merge_bits(hd.hit_flag, hf, 0xFE)
 
-        hd.shc = (int(self.var_hd_shc.get()) & 63) | (0x40 if self.var_hd_shc_nogauge.get() else 0)
+        hd.shc = merge_bits(hd.shc, (int(self.var_hd_shc.get()) & 63) | (0x40 if self.var_hd_shc_nogauge.get() else 0), 0x7F)
 
         lv = int(self.var_hd_strength.get().split(":", 1)[0], 0) & K_LV_MASK
         el = int(self.var_hd_element.get().split(":", 1)[0], 0) & K_ELEM_MASK
@@ -4111,7 +4112,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         hd.guard_time = max(0, min(255, int(self.var_hd_guard_time.get())))
         hd.sandbag_time = max(0, min(255, int(self.var_hd_sandbag_time.get())))
         hd.sleep_time = max(0, min(255, int(self.var_hd_sleep_time.get())))
-        hd.catch_ng_time = max(0, min(63, int(self.var_hd_catch_ng.get())))
+        hd.catch_ng_time = merge_bits(hd.catch_ng_time, max(0, min(63, int(self.var_hd_catch_ng.get()))), 0x3F)
         hd.piyo = max(0, min(255, int(self.var_hd_piyo.get())))
         hd.hit_cnt = max(0, min(255, int(self.var_hd_hit_cnt.get())))
         hd.jug = max(0, min(255, int(self.var_hd_jug.get())))
@@ -4128,7 +4129,7 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         hd.damage_type = dt
         self.var_hd_dm_desc.set(DM_TYPE_NAMES.get(dm_no, ("", ""))[1])
 
-        hd.power = max(0, min(15, int(self.var_hd_power.get())))
+        hd.power = merge_bits(hd.power, max(0, min(15, int(self.var_hd_power.get()))), 0x0F)
         vec = int(self.var_hd_vector.get())
         hd.vector = max(-128, min(127, vec))
 

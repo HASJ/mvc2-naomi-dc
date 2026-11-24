@@ -295,6 +295,7 @@ STRENGTH_LEVEL_NAMES: Dict[int, str] = {
     0x10: "0x10: K_S (Light - 11f default blockstun)",
     0x20: "0x20: K_M (Medium - 14f default blockstun)",
     0x30: "0x30: K_L (Heavy - 18f default blockstun)",
+    0x40: "0x40: Above Heavy (4th pushback row - 18f default blockstun)",
 }
 
 HIT_MARK_NAMES: Dict[int, str] = {
