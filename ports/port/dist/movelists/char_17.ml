@@ -36,7 +36,7 @@ MOVE	SPEC	Viper Beam (LP)	236+LP	23	1	52	-16	-23	M	Projectile
 MOVE	SPEC	Viper Beam (HP)	236+HP	24	1	78	-18	-25	M	Projectile
 MOVE	SPEC	Crackdown (LK)	236+LK	18	2	32	KD	-14	M	Projectile
 MOVE	SPEC	Crackdown (HK)	236+HK	18	2	35	KD	-19	M	Projectile
-MOVE	SPEC	Electrap	214+K	35	1	11	+0	+6	M	Projectile,Calc:Hit/Blk
-MOVE	HYPER	Hyper Viper Beam	236+PP	29	1	198	Launch	-57	M	Projectile,Calc:Blk
+MOVE	SPEC	Electrap	214+K	35	1	11	+10	+16	M	Projectile,Calc:Hit/Blk
+MOVE	HYPER	Hyper Viper Beam	236+PP	29	1	198	Launch	-47	M	Projectile,Calc:Blk
 MOVE	HYPER	Time Flip	236+KK	35	1	2	KD	+32	M	Projectile
 NOTE	Crackdown: the start-up is measured point-blank, where the dash ends at once; from range the dash adds frames, up to 24 in all for LK and 28 for HK (measured from mid-stage)

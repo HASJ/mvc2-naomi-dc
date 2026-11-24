@@ -72,8 +72,8 @@ Specials
     > Wall Dash                     | [Wall] 4,6   | -  | -   | 65  | -      | -   | [M] | Dur:240F
     > Wall Release                  | [Wall] 6     | -  | -   | 31  | -      | -   | [M] |
     > Wall Climb Up/Down            | [Wall] 8 / 2 | -  | -   | 40  | -      | -   | [C] |
-  Formation A (Animal / Robot) (LK) | 236+LK       | 14 | 1   | 26  | Launch | -9  | [M] | Projectile,Calc:Hit/Blk
-  Formation A (Animal / Robot) (HK) | 236+HK       | 14 | 1   | 26  | Launch | -9  | [M] | Projectile,Calc:Hit/Blk
+  Formation A (Animal / Robot) (LK) | 236+LK       | 14 | 1   | 26  | Launch | +2  | [M] | Projectile,Calc:Hit/Blk
+  Formation A (Animal / Robot) (HK) | 236+HK       | 14 | 1   | 26  | Launch | +2  | [M] | Projectile,Calc:Hit/Blk
   Excalibur (LP)                    | air 236+LP   | 17 | 32  | 72  | KD     | -   | [M] | Calc:Hit
   Excalibur (HP)                    | air 236+HP   | 17 | 24  | 49  | Launch | -   | [M] | Calc:Hit
   Excalibur (LK)                    | air 236+LK   | 17 | 9   | 20  | Launch | -16 | [M] |
@@ -87,7 +87,7 @@ Hypers
 ------
   Move      | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ----------+--------+----+-----+-----+-----+-----+-----+---------------------------------
-  Ouroboros | 236+PP | 29 | 1   | 23  | -24 | -18 | [M] | Projectile,Dur:240F,Calc:Hit/Blk
+  Ouroboros | 236+PP | 29 | 1   | 23  | -10 | -4  | [M] | Projectile,Dur:240F,Calc:Hit/Blk
   Legion    | 236+KK | 24 | 1   | 139 | KD  | -30 | [M] | Projectile
   Ragnarok  | 623+PP | 33 | 1   | 215 | KD  | -7  | [M] |
 

@@ -33,8 +33,8 @@ MOVE	SPEC	Air Shunpukyaku (LK)	air 214+LK	8	15(6)	9	+16	+9	M
 MOVE	SPEC	Air Shunpukyaku (HK)	air 214+HK	10	25(7)	6	+13	+6	M	
 MOVE	SPEC	Shououken (LP)	236+LP	5	16	27	Launch	-21	M	
 MOVE	SPEC	Shououken (HP)	236+HP	9	45	39	Launch	-42	M	
-MOVE	SPEC	Hadouken (LP)	214+LP	9	1	53	Launch	-43	M	Projectile,Calc:Blk
-MOVE	SPEC	Hadouken (HP)	214+HP	9	1	69	Launch	-59	M	Projectile,Calc:Blk
+MOVE	SPEC	Hadouken (LP)	214+LP	9	1	53	Launch	-33	M	Projectile,Calc:Blk
+MOVE	SPEC	Hadouken (HP)	214+HP	9	1	69	Launch	-49	M	Projectile,Calc:Blk
 MOVE	SPEC	Air Hadouken (LP)	air 214+LP	12	1	38	-12	-13	M	Projectile
 MOVE	SPEC	Air Hadouken (HP)	air 214+HP	16	1	48	-22	-23	M	Projectile
 MOVE	SPEC	Air Shououken (LP)	air 236+LP	9	12	-	Launch	-	C	

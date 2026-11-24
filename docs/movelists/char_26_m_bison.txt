@@ -50,7 +50,7 @@ Specials
 --------
   Move                   | Input    | St | Act | Rec | Hit | Blk | Src | Properties
   -----------------------+----------+----+-----+-----+-----+-----+-----+------------------------
-  Psycho Shot (LP)       | 41236+LP | 22 | 1   | 23  | +1  | -6  | [M] | Projectile,Calc:Hit/Blk
+  Psycho Shot (LP)       | 41236+LP | 22 | 1   | 23  | +6  | -1  | [M] | Projectile,Calc:Hit/Blk
   Psycho Shot (HP)       | 41236+HP | 22 | 1   | 23  | +18 | +11 | [M] | Projectile
   Double Knee Press      | 41236+K  | 10 | 6   | 22  | KD  | -7  | [M] |
   Warp (L)               | 623+any  | -  | -   | 73  | -   | -   | [M] | Invuln:6-34F

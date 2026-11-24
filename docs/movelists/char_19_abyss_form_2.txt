@@ -37,8 +37,8 @@ Specials
   Move                                    | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ----------------------------------------+--------+----+-----+-----+-----+-----+-----+-------------------------------------
   bubbles that hold whoever they touch    | 214+K  | 11 | -   | 53  | -29 | -   | [C] | Unblockable,Projectile,Invuln:11-48F
-  a beam, longer for pressed buttons (LP) | 236+LP | 48 | -   | 51  | -27 | -34 | [C] | Projectile
-  a beam, longer for pressed buttons (HP) | 236+HP | 48 | -   | 77  | -53 | -60 | [C] | Projectile
+  a beam, longer for pressed buttons (LP) | 236+LP | 48 | -   | 51  | -17 | -24 | [C] | Projectile
+  a beam, longer for pressed buttons (HP) | 236+HP | 48 | -   | 77  | -43 | -50 | [C] | Projectile
   a blast at his side (LK)                | 236+LK | 1  | -   | -   | KD  | -   | [C] | Projectile
   a blast at his side (HK)                | 236+HK | 1  | -   | -   | KD  | -   | [C] | Projectile
 
@@ -46,7 +46,7 @@ Hypers
 ------
   Move                     | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   -------------------------+--------+----+-----+-----+--------+-----+-----+-----------
-  shots in every direction | 214+PP | 37 | -   | 15  | Launch | +2  | [C] | Projectile
+  shots in every direction | 214+PP | 37 | -   | 15  | Launch | +8  | [C] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

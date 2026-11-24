@@ -57,8 +57,8 @@ Specials
   --------------------------------+----------+----+--------+-----+-----+-----+-----+--------------------
   Repulsor Blast (LP)             | 63214+LP | 7  | 68(18) | 18  | KD  | -40 | [M] |
   Repulsor Blast (HP)             | 63214+HP | 11 | 81(21) | 21  | KD  | -46 | [M] |
-  Shoulder Cannon (LP)            | 236+LP   | 15 | 1      | 37  | +1  | -7  | [M] | Projectile,Calc:Blk
-  Shoulder Cannon (HP)            | 236+HP   | 22 | 1      | 54  | -8  | -11 | [M] | Projectile,Calc:Blk
+  Shoulder Cannon (LP)            | 236+LP   | 15 | 1      | 37  | +1  | +3  | [M] | Projectile,Calc:Blk
+  Shoulder Cannon (HP)            | 236+HP   | 22 | 1      | 54  | -8  | -1  | [M] | Projectile,Calc:Blk
   Flight                          | 214+KK   | -  | -      | 13  | -   | -   | [M] |
   Shoulder Cannon, crouching (LK) | 236+LK   | 14 | 1      | 45  | -5  | -7  | [M] | Projectile
   Shoulder Cannon, crouching (HK) | 236+HK   | 17 | 1      | 58  | -11 | -12 | [M] | Projectile

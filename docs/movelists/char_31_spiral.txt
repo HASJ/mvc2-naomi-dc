@@ -53,7 +53,7 @@ Specials
 --------
   Move                               | Input   | St | Act | Rec | Hit | Blk | Src | Properties
   -----------------------------------+---------+----+-----+-----+-----+-----+-----+------------------------
-  Dancing Sword: the swords come out | 63214+P | 21 | 1   | 24  | -28 | -22 | [M] | Projectile,Calc:Hit/Blk
+  Dancing Sword: the swords come out | 63214+P | 21 | 1   | 24  | -22 | -16 | [M] | Projectile,Calc:Hit/Blk
   Tsurugi Tobashi                    | 236+any | 1  | 1   | 46  | -4  | -6  | [M] |
   Teleport Dance                     | 214+K   | -  | -   | 64  | -   | -   | [M] | Invuln:1-24F
   Six-hand Grapple                   | 623+P   | -  | -   | 100 | -   | -   | [M] | Throw

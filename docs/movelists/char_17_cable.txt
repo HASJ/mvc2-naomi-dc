@@ -59,13 +59,13 @@ Specials
   Viper Beam (HP) | 236+HP  | 24 | 1   | 78  | -18    | -25 | [M] | Projectile
   Crackdown (LK)  | 236+LK  | 18 | 2   | 32  | KD     | -14 | [M] | Projectile
   Crackdown (HK)  | 236+HK  | 18 | 2   | 35  | KD     | -19 | [M] | Projectile
-  Electrap        | 214+K   | 35 | 1   | 11  | +0     | +6  | [M] | Projectile,Calc:Hit/Blk
+  Electrap        | 214+K   | 35 | 1   | 11  | +10    | +16 | [M] | Projectile,Calc:Hit/Blk
 
 Hypers
 ------
   Move             | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   -----------------+--------+----+-----+-----+--------+-----+-----+--------------------
-  Hyper Viper Beam | 236+PP | 29 | 1   | 198 | Launch | -57 | [M] | Projectile,Calc:Blk
+  Hyper Viper Beam | 236+PP | 29 | 1   | 198 | Launch | -47 | [M] | Projectile,Calc:Blk
   Time Flip        | 236+KK | 35 | 1   | 2   | KD     | +32 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

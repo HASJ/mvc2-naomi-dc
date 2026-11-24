@@ -51,8 +51,8 @@ Specials
 --------
   Move                 | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+------------+----+-----+-----+--------+-----+-----+------------------------
-  Ice Avalanche (LK)   | 236+LK     | 31 | 1   | 72  | Launch | -55 | [M] | Projectile,Calc:Hit/Blk
-  Ice Avalanche (HK)   | 236+HK     | 31 | 1   | 72  | Launch | -55 | [M] | Projectile,Calc:Hit/Blk
+  Ice Avalanche (LK)   | 236+LK     | 31 | 1   | 72  | Launch | -41 | [M] | Projectile,Calc:Hit/Blk
+  Ice Avalanche (HK)   | 236+HK     | 31 | 1   | 72  | Launch | -41 | [M] | Projectile,Calc:Hit/Blk
   Ice Beam (LP)        | 236+LP     | 20 | 1   | 47  | Launch | -18 | [M] |
   Ice Beam (HP)        | 236+HP     | 16 | 1   | 48  | -      | -   | [M] |
   Ice Fist (buff) (LP) | 214+LP     | -  | -   | 44  | -      | -   | [M] | Projectile

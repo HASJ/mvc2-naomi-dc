@@ -29,8 +29,8 @@ MOVE	NORM	Jump HK	j.HK	9	8	14	+15	+10	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Kinetic Card (LP)	236+LP	23	1	26	KD	-6	M	AirFin,Projectile
 MOVE	SPEC	Kinetic Card (HP)	236+HP	31	1	26	KD	-6	M	AirFin,Projectile
-MOVE	SPEC	Trick Card (LP)	214+LP	29	1	29	KD	-13	M	AirFin,Projectile,Calc:Blk
-MOVE	SPEC	Trick Card (HP)	214+HP	37	1	31	KD	-15	M	AirFin,Projectile,Calc:Blk
+MOVE	SPEC	Trick Card (LP)	214+LP	29	1	29	KD	-11	M	AirFin,Projectile,Calc:Blk
+MOVE	SPEC	Trick Card (HP)	214+HP	37	1	31	KD	-13	M	AirFin,Projectile,Calc:Blk
 MOVE	SPEC	Cajun Slash (LP)	623+LP	8	2	32	KD	-14	M	
 MOVE	SPEC	Cajun Slash (HP)	623+HP	20	34(10)	15	KD	+1	M	
 MOVE	SPEC	Cajun Strike	[2]8+K	40	5	12	KD	-	M	Calc:Hit

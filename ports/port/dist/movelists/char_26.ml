@@ -27,7 +27,7 @@ MOVE	NORM	Jump LK	j.LK	4	12	4	+9	+8	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	6	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	10	8	18	+22	+15	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Psycho Shot (LP)	41236+LP	22	1	23	+1	-6	M	Projectile,Calc:Hit/Blk
+MOVE	SPEC	Psycho Shot (LP)	41236+LP	22	1	23	+6	-1	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Psycho Shot (HP)	41236+HP	22	1	23	+18	+11	M	Projectile
 MOVE	SPEC	Double Knee Press	41236+K	10	6	22	KD	-7	M	
 MOVE	SPEC	Warp (L)	623+any	-	-	73	-	-	M	Invuln:6-34F

@@ -19,10 +19,10 @@ MOVE	NORM	Jump LK	j.LK	-	-	-	-	-	-
 MOVE	NORM	Jump MK	j.MK	-	-	-	-	-	-	
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	
 MOVE	SPEC	a leap that comes down on the opponent	236+HP	27	70	-	Launch	-	C	
-MOVE	SPEC	jumps at the opponent, firing	236+LK	55	-	676	KD	-659	C	Projectile,Invuln:1-155F
+MOVE	SPEC	jumps at the opponent, firing	236+LK	55	-	676	KD	-651	C	Projectile,Invuln:1-155F
 MOVE	SPEC	a shot along the floor	236+HK	21	5	29	Launch	-16	C	
-MOVE	SPEC	shots sprayed out at random	214+LP	29	-	637	KD	-620	C	Projectile
-MOVE	SPEC	a lasting blast in front of him	214+HP	19	-	642	Launch	-625	C	Projectile
+MOVE	SPEC	shots sprayed out at random	214+LP	29	-	637	KD	-618	C	Projectile
+MOVE	SPEC	a lasting blast in front of him	214+HP	19	-	642	Launch	-615	C	Projectile
 MOVE	SPEC	sinks and comes up before the opponent	214+HK	-	-	84	-	-	C	Invuln:1-288F
 MOVE	SPEC	sinks and comes up before the opponent	632+LP	-	-	84	-	-	C	Invuln:1-300F
 MOVE	SPEC	grabs, leaps and drops on the opponent	632+HP	26	24	12	KD	-18	C	Invuln:26-49F
@@ -30,5 +30,5 @@ MOVE	SPEC	sinks away for a time (LK)	632+LK	-	-	-	-	-	C	Invuln:1-208F
 MOVE	SPEC	sinks away for a time (HK)	632+LK	-	-	-	-	-	C	Invuln:1-208F
 MOVE	SPEC	fades away	632+HK	-	-	-	-	-	C	Invuln:1-208F
 MOVE	SPEC	hides in dark flames	623+LP	-	-	576	-	-	C	
-MOVE	HYPER	a storm of shots	236+LP	19	-	659	KD	-642	C	Projectile
+MOVE	HYPER	a storm of shots	236+LP	19	-	659	KD	-640	C	Projectile
 NOTE	a leap that comes down on the opponent: start-up or recovery depends on a held button or a code timer

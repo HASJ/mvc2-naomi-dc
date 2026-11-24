@@ -34,8 +34,8 @@ MOVE	CMD	Smart Bomb	HP+LK	-	-	60	-	-	M
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Repulsor Blast (LP)	63214+LP	7	68(18)	18	KD	-40	M	
 MOVE	SPEC	Repulsor Blast (HP)	63214+HP	11	81(21)	21	KD	-46	M	
-MOVE	SPEC	Shoulder Cannon (LP)	236+LP	15	1	37	+1	-7	M	Projectile,Calc:Blk
-MOVE	SPEC	Shoulder Cannon (HP)	236+HP	22	1	54	-8	-11	M	Projectile,Calc:Blk
+MOVE	SPEC	Shoulder Cannon (LP)	236+LP	15	1	37	+1	+3	M	Projectile,Calc:Blk
+MOVE	SPEC	Shoulder Cannon (HP)	236+HP	22	1	54	-8	-1	M	Projectile,Calc:Blk
 MOVE	SPEC	Flight	214+KK	-	-	13	-	-	M	
 MOVE	SPEC	Shoulder Cannon, crouching (LK)	236+LK	14	1	45	-5	-7	M	Projectile
 MOVE	SPEC	Shoulder Cannon, crouching (HK)	236+HK	17	1	58	-11	-12	M	Projectile

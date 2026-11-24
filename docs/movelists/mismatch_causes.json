@@ -9,6 +9,16 @@
   "source": "src/s_pl00.c:1666-1667,1680-1688,1698-1700,1717-1724",
   "kind": "residual"
  },
+ "05:sp_legion:*": {
+  "cause": "The owner is not frozen by the shot's hit stop (no HIT_OWNER), now applied to the first hit. The hyper makes more hits (eight works per loop), and the measured block belongs to a hit 82 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
+  "source": "src/shl05_02.c:36-45,113,209; src/pl_dmg.c:183-185",
+  "kind": "residual"
+ },
+ "07:sp_fatal:*": {
+  "cause": "The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper makes two works that re-arm their hit, and the measured block belongs to a hit 46 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
+  "source": "src/shl07_02.c:17-18,72,93,168; src/pl_dmg.c:183-185",
+  "kind": "residual"
+ },
  "09:sp_arctic:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the hold states `pl_char_set2` sets (22:6, 22:7) are not read (entry 4.3, unit R4).",
   "source": "src/s_pl09.c:1119,1175,1203",
@@ -25,8 +35,8 @@
   "kind": "residual"
  },
  "13:sp_paretonnre:*": {
-  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: 22:16 is reached through `routine_2 = 4`, which the walk does not follow (entry 4.3, unit R4).",
-  "source": "src/s_pl13.c:2193,2234",
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: 22:16 is reached through `routine_2 = 4`, which the walk does not follow (entry 4.3, unit R4). The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper re-arms its hits, and the measured block belongs to a hit 178 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
+  "source": "src/s_pl13.c:2193,2234; src/shl13_00.c:214,261,302,533,558,561; src/pl_dmg.c:183-185",
   "kind": "residual"
  },
  "14:sp_seiten:HP": {
@@ -47,6 +57,16 @@
  "14:sp_tenchi:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's stages are not timed (entry 4.3, unit R4).",
   "source": "src/s_pl14.c:1641,1667",
+  "kind": "residual"
+ },
+ "17:sp_viper:HP": {
+  "cause": "The owner is not frozen by the beam's hit stop, now applied; the init clears atck_flag, so no lag. The beam re-hits after an 8-tick countdown and lasts 40 ticks; the measured block is 32 ticks after the measured hit tick, four re-hits later. The hit column is a further 18 ticks apart, for a reason not known.",
+  "source": "src/shl17_00.c:101,124-145,198; src/s_pl17.c:1764",
+  "kind": "residual"
+ },
+ "17:sp_viper:LP": {
+  "cause": "The owner is not frozen by the beam's hit stop, now applied; the init clears atck_flag, so no lag. The beam re-hits after an 8-tick countdown and lasts 14 ticks; the measured block is 8 ticks after the measured hit tick, one re-hit later. The hit column is a further 18 ticks apart, for a reason not known.",
+  "source": "src/shl17_00.c:101,124-145,198; src/s_pl17.c:1764",
   "kind": "residual"
  },
  "1c:sp_hyper_rock:*": {
@@ -74,6 +94,11 @@
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl20.c:619-631",
   "kind": "situational"
  },
+ "21:sp_break:*": {
+  "cause": "The shot's box shows one tick before the hit check sees it (lag 1, hit stop 0), now applied to the first hit. The shot re-arms its hit. With the measured recovery the block is 46 ticks and the hit 38 ticks after the measured hit tick; the two disagree, and the cause is not known. The effect run (entry 4.3c) gives the shot's last hit tick.",
+  "source": "src/shl21_00.c:89,105,129,260,263",
+  "kind": "residual"
+ },
  "22:sp_jhadou:HP": {
   "cause": "The same as the LP row with hit row 80: the shot's attacking animation is not among the row's states. Closes with entry 4.5b.",
   "source": "src/s_pl22.c:1857-1872",
@@ -84,9 +109,39 @@
   "source": "src/s_pl22.c:1857-1872",
   "kind": "residual"
  },
+ "25:sp_frei:HP": {
+  "cause": "The owner is not frozen by the flame's hit stop, now applied. The flame lasts timer0 60 and re-arms its hit on each frame whose type is set; the measured block belongs to a hit 51 ticks after the measured hit tick, which one is not known.",
+  "source": "src/shl25_01.c:64,75,111-119",
+  "kind": "residual"
+ },
+ "25:sp_frei:LP": {
+  "cause": "The owner is not frozen by the flame's hit stop, now applied. With the measured recovery (61) the rule gives the measured block (-40) exactly; the model's recovery (30) does not count the flame's timer0 of 20 ticks. Timing lane.",
+  "source": "src/shl25_01.c:64,80; src/pl_dmg.c:183-185",
+  "kind": "residual"
+ },
  "28:sp_card:HP": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's shot leaves one tick apart from the measurement (unit R3, causes A and G).",
   "source": "src/s_pl28.c:1205-1219",
+  "kind": "residual"
+ },
+ "2b:sp_hbirdie:*": {
+  "cause": "The owner is not frozen by the shot's hit stop, now applied to the first hit (the init registers, lag 0). The hyper spawns a shot from its move routine again and again; the measured advantage belongs to a hit about 135 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
+  "source": "src/shl2b_00.c:125; src/shl2b_01.c:78,104",
+  "kind": "residual"
+ },
+ "2c:sp_shock:*": {
+  "cause": "The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper makes several works; the measured block belongs to a hit 11 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
+  "source": "src/shl2c_02.c:25-26,245",
+  "kind": "residual"
+ },
+ "2e:sp_cannon:HP": {
+  "cause": "The owner is not frozen by the missile's hit stop, now applied to the first missile. HP fires 5 missiles and LP 3, one every four ticks; the model's recovery is 26 short of the measured one because the count is not read, and the measured hit advantage belongs to a missile after the first. Which missile is not traced.",
+  "source": "src/s_pl2e.c:1412-1413,1440-1443; src/shl2e_05.c:310; src/pl_dmg.c:183-185",
+  "kind": "residual"
+ },
+ "2e:sp_ccannon:HK": {
+  "cause": "The owner is not frozen by the missile's hit stop, now applied. HK fires 5 missiles and LK 3, one each time timer0 runs out; the measured advantage belongs to a hit 19 ticks (HK) and 11 ticks (LK) after the measured hit tick. Which missile is not traced.",
+  "source": "src/shl2e_05.c:310; src/s_pl2e.c:1580-1581,1603-1609",
   "kind": "residual"
  },
  "30:norm_2hp": {
@@ -100,13 +155,23 @@
   "kind": "residual"
  },
  "33:sp_unibeam:LP": {
-  "cause": "The ground row no longer sums the air start's animation, which hid a code timer: the routine holds the fighter for `cg_type` ticks before it plays the second animation, and the model does not count that hold. Closes with entry 4.3a (the routine run).",
-  "source": "src/s_pl33.c:1320,1352-1355",
+  "cause": "The ground row no longer sums the air start's animation, which hid a code timer: the routine holds the fighter for `cg_type` ticks before it plays the second animation, and the model does not count that hold. Closes with entry 4.3a (the routine run). The beam's work carries no HIT_OWNER, so its hit stop does not freeze Iron Man (entry 4.4); while the recovery is 23 short, the advantage is off by that rule's 10 ticks the other way.",
+  "source": "src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185",
   "kind": "residual"
  },
  "35:sp_judgement:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start plays 22:13 then 22:14 with the ground effects, and their length is not timed (entry 4.3, unit R4).",
   "source": "src/s_pl35.c:1397,1444",
+  "kind": "residual"
+ },
+ "36:sp_soul:*": {
+  "cause": "The owner is not frozen by the shot's hit stop and the box shows one tick before the hit check sees it; both are applied to the first hit. The hyper makes more works; the measured block belongs to a hit 125 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
+  "source": "src/shl36_04.c:82,103,273,322,365",
+  "kind": "residual"
+ },
+ "3a:sp_engo:*": {
+  "cause": "The owner is not frozen by the shot's hit stop, now applied. The file makes many works and re-arms hits; the measured block belongs to a hit 37 ticks after the measured hit tick, which one is not known.",
+  "source": "src/shl3a_01.c:39-40,74-75,696,736,1175",
   "kind": "residual"
  }
 }

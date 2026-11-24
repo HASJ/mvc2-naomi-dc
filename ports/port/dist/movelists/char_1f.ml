@@ -31,15 +31,15 @@ MOVE	CMD	Forward HK	6+HK	8	6	18	+1	-6	M
 MOVE	CMD	Crouch Back HK	1+HK	14	1	35	Launch	-10	M	
 MOVE	SPEC	63214+P (no effect)	63214+P	18	8	39	Launch	-29	M	
 MOVE	SPEC	Shyness & Strike	214+P	18	8	39	Launch	-29	M	
-MOVE	SPEC	Cheer & Fire (LP)	623+LP	10	1	49	Launch	-50	M	Projectile,Calc:Blk
-MOVE	SPEC	Cheer & Fire (HP)	623+HP	12	1	61	Launch	-69	M	Projectile,Calc:Blk
-MOVE	SPEC	Smile & Missile (LP)	[4]6+LP	10	1	27	-9	-10	M	Projectile,Calc:Hit/Blk
+MOVE	SPEC	Cheer & Fire (LP)	623+LP	10	1	49	Launch	-44	M	Projectile,Calc:Blk
+MOVE	SPEC	Cheer & Fire (HP)	623+HP	12	1	61	Launch	-63	M	Projectile,Calc:Blk
+MOVE	SPEC	Smile & Missile (LP)	[4]6+LP	10	1	27	-3	-4	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Smile & Missile (HP)	[4]6+HP	10	1	27	KD	+21	M	Projectile
-MOVE	SPEC	Smile & Missile (LK)	[4]6+LK	10	1	27	-9	-10	M	Projectile,Calc:Hit/Blk
+MOVE	SPEC	Smile & Missile (LK)	[4]6+LK	10	1	27	-3	-4	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Smile & Missile (HK)	[4]6+HK	10	1	27	KD	+15	M	Projectile
 MOVE	SPEC	Smile & Missile (LP)	[2]8+LP	23	1	28	+1	+0	M	Projectile,Invuln:12-13F,Calc:Rec
 MOVE	SPEC	Smile & Missile (HP)	[2]8+HP	23	1	28	KD	+0	M	Projectile,Invuln:12-13F,Calc:Rec
 MOVE	SPEC	Tell Me Why	22+KK	-	-	30	-	-	M	
 MOVE	HYPER	Beautiful Memory	41236+KK	17	16	36	Launch	-43	M	
 MOVE	HYPER	Cool Hunting	236+PP	26	1	167	KD	-42	M	Projectile
-MOVE	HYPER	Apple for You	63214+KK	85	-	253	Launch	-236	M	Projectile,Invuln:37-172F,Calc:St/Rec/Blk
+MOVE	HYPER	Apple for You	63214+KK	85	-	253	Launch	-224	M	Projectile,Invuln:37-172F,Calc:St/Rec/Blk

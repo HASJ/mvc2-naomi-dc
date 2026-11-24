@@ -63,7 +63,7 @@ Specials
   Air Tatsumaki Senpuukyaku (LK) | air 214+LK | 7  | 3     | 31  | Launch | +8  | [M] | Air Finisher
   Air Tatsumaki Senpuukyaku (HK) | air 214+HK | 7  | 27(9) | 7   | Launch | +8  | [M] | Air Finisher
   Air Hadouken (LP)              | air 236+LP | 11 | 1     | 49  | -      | -   | [M] | Air Finisher,Projectile
-  Air Hadouken (HP)              | air 236+HP | 11 | 1     | 55  | -      | -   | [M] | Projectile
+  Air Hadouken (HP)              | air 236+HP | 11 | 1     | 55  | -      | -   | [M] | Air Finisher,Projectile
 
 Hypers
 ------
