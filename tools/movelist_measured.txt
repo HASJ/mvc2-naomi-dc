@@ -124,7 +124,7 @@ RES	03	norm_5lk	OK	3	2	2	7	+3	+2
 RES	03	norm_5mk	OK	6	1	1	0	-2	-7	st_from_hit,keep_act,keep_rec,chain
 RES	03	norm_5hk	OK	8	6	6	27	-8	-15	
 RES	03	norm_2lp	OK	4	4	4	4	+6	+5	
-RES	03	norm_2mp	OK	0	2	2	4	+6	-2	st_from_hit,keep_act,keep_st,chain
+RES	03	norm_2mp	OK	4	1	1	0	+3	-2	st_from_hit,keep_act,keep_rec,chain
 RES	03	norm_2hp	OK	7	6	6	24	Launch	-12	
 RES	03	norm_2lk	OK	5	3	3	11	-2	-3	
 RES	03	norm_2mk	OK	7	1	1	0	+2	-3	st_from_hit,keep_act,keep_rec,chain
@@ -1180,7 +1180,7 @@ RES	24	norm_5lp	OK	4	2	2	6	+6	+5
 RES	24	norm_5mp	OK	6	0	0	0	+4	-1	st_from_hit,keep_act,keep_rec,chain
 RES	24	norm_5hp	OK	9	3	3	20	+4	-3	
 RES	24	norm_5lk	OK	4	2	2	8	-	+3	whiffed
-RES	24	norm_5mk	OK	0	2	2	8	-	-4	st_from_hit,keep_act,keep_st,whiffed,chain
+RES	24	norm_5mk	OK	0	0	0	0	-	-4	st_from_hit,keep_act,keep_st,whiffed,chain,keep_rec
 RES	24	norm_5hk	OK	9	4	4	26	Launch	-9	
 RES	24	norm_2lp	OK	4	2	2	8	+2	+1	
 RES	24	norm_2mp	OK	6	2	2	14	+3	-2	st_from_hit,keep_act,chain
