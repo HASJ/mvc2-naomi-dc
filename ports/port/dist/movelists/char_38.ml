@@ -1,6 +1,6 @@
 MVC2ML 1
 CHAR	38	Captain Commando	full
-ASSIST	alpha	Captain Fire (H)	Ground	Captain Sword	Pos:+96,Dmg:12,Mid,Launch
+ASSIST	alpha	Captain Fire (H)	Ground	Captain Sword	Pos:+96,Dmg:16,Mid,KD
 ASSIST	beta	Captain Corridor (H)	Anti-air	Captain Sword	Pos:-48,Dmg:22,Mid,Launch,Invuln:1-9F
 ASSIST	gamma	Captain Kick (H)	Expansion	Captain Sword	Pos:+80,Dmg:6,Mid,Launch
 TRAIT	Captain Fire is a flame shot; the air version is a separate shot, and he cannot throw another until a short timer runs out.
@@ -27,7 +27,7 @@ MOVE	NORM	Jump LK	j.LK	3	10	4	+10	+9	M	Overhead
 MOVE	NORM	Jump MK	j.MK	6	9	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	9	10	+23	+16	M	Overhead,AirFin
 MOVE	SPEC	Captain Fire (LP)	236+LP	16	1	48	Launch	-23	M	Projectile
-MOVE	SPEC	Captain Fire (HP)	236+HP	16	1	48	KD	-23	M	Projectile
+MOVE	SPEC	Captain Fire (HP)	236+HP	16	1	48	KD	-23	M	Soft KD,Projectile
 MOVE	SPEC	Captain Corridor (LP)	214+LP	12	1	51	Launch	-34	M	Invuln:1-7F
 MOVE	SPEC	Captain Corridor (HP)	214+HP	14	1	59	Launch	-42	M	Invuln:1-9F
 MOVE	SPEC	Commando Strike	236+K	21	1	34	Launch	+2	M	

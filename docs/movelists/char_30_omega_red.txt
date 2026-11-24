@@ -48,7 +48,8 @@ Specials
   Carbonadium Coil (HP)         | 236+HP     | 23 | 4   | 72  | -      | -   | [M] | Throw
   Kuuchuu Carbonadium Coil (LK) | air 236+LK | 16 | 4   | 55  | -      | -   | [M] |
   Kuuchuu Carbonadium Coil (HK) | air 236+HK | 16 | 4   | 56  | -      | -   | [M] |
-  Omega Strike                  | 236+K      | 14 | 3   | 25  | Launch | -10 | [M] | Invuln:1-4F
+  Omega Strike (LK)             | 236+LK     | 14 | 3   | 25  | Launch | -10 | [M] | Invuln:1-4F
+  Omega Strike (HK)             | 236+HK     | 14 | 40  | -   | Launch | -   | [C] | Invuln:1-4F
 
 Hypers
 ------
@@ -58,3 +59,7 @@ Hypers
   Omega Destroyer in the air | air 214+PP | 23 | 16  | 12  | DM6 | -   | [M] | Calc:Hit
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Omega Strike (HK): recovery continues in a later state, so it is not listed

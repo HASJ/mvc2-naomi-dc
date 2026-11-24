@@ -13,7 +13,7 @@ Assists
 -------
   Slot  | Assist               | Type      | THC Hyper     | Details
   ------+----------------------+-----------+---------------+------------------------------------------
-  Alpha | Captain Fire (H)     | Ground    | Captain Sword | Pos:+96, Dmg:12, Mid, Launch
+  Alpha | Captain Fire (H)     | Ground    | Captain Sword | Pos:+96, Dmg:16, Mid, KD
   Beta  | Captain Corridor (H) | Anti-air  | Captain Sword | Pos:-48, Dmg:22, Mid, Launch, Invuln:1-9F
   Gamma | Captain Kick (H)     | Expansion | Captain Sword | Pos:+80, Dmg:6, Mid, Launch
 
@@ -43,9 +43,9 @@ Normals
 Specials
 --------
   Move                  | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------------------+--------+----+--------+-----+--------+-----+-----+------------
+  ----------------------+--------+----+--------+-----+--------+-----+-----+-------------------
   Captain Fire (LP)     | 236+LP | 16 | 1      | 48  | Launch | -23 | [M] | Projectile
-  Captain Fire (HP)     | 236+HP | 16 | 1      | 48  | KD     | -23 | [M] | Projectile
+  Captain Fire (HP)     | 236+HP | 16 | 1      | 48  | KD     | -23 | [M] | Soft KD,Projectile
   Captain Corridor (LP) | 214+LP | 12 | 1      | 51  | Launch | -34 | [M] | Invuln:1-7F
   Captain Corridor (HP) | 214+HP | 14 | 1      | 59  | Launch | -42 | [M] | Invuln:1-9F
   Commando Strike       | 236+K  | 21 | 1      | 34  | Launch | +2  | [M] |

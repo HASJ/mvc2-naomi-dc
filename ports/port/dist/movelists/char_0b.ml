@@ -1,6 +1,6 @@
 MVC2ML 1
 CHAR	0b	Captain America	full
-ASSIST	alpha	Shield Slash (L)	Projectile	Hyper Charging Star	Pos:+384,Dmg:8,Mid
+ASSIST	alpha	Shield Slash (L)	Projectile	Hyper Charging Star	Pos:+384,Dmg:10,Mid
 ASSIST	beta	Stars & Stripes (H)	Anti-air	Hyper Stars & Stripes	Pos:-48,Dmg:18,Mid,Launch
 ASSIST	gamma	Charging Star (H)	Dash	Hyper Charging Star	Pos:+384,Dmg:7,Mid,Launch
 TRAIT	Shield Slash (236+P) throws the shield; while it is away he cannot Shield Slash again, and his standing and crouching punches, the jump HP and the crouching launcher use their shield-less hit records.

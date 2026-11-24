@@ -1,7 +1,7 @@
 MVC2ML 1
 CHAR	00	Ryu	full
 ASSIST	alpha	Shoryuken (H)	Anti-air	Shinkuu Hadouken	Pos:-48,Dmg:18,Mid,Launch,Invuln:1-14F,Shoryuken as the partner hits several times
-ASSIST	beta	Hadouken (H)	Projectile	Shinkuu Hadouken	Pos:+80,Dmg:10,Mid,Launch,Projectile,One Hadouken; no second fireball while it is out
+ASSIST	beta	Hadouken (H)	Projectile	Shinkuu Hadouken	Pos:+80,Dmg:14,Mid,Projectile,One Hadouken; no second fireball while it is out
 ASSIST	gamma	Tatsumaki Senpuukyaku (H)	Expansion	Shinkuu Tatsumaki Senpuukyaku	Pos:+16,Dmg:16,Mid,Launch
 TRAIT	Only one ground Hadouken can be on screen at a time; the air Hadouken is separate.
 TRAIT	Shoryuken hits several times; the number of hits left differs between hit and block.

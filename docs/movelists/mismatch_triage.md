@@ -6,18 +6,18 @@
 |--------|-----:|----------:|-----:|
 | chain | 8 | 0 | 8 |
 | busy | 24 | 0 | 24 |
-| adv-proj | 32 | 1 | 31 |
+| adv-proj | 37 | 2 | 35 |
 | adv-normal | 25 | 4 | 21 |
 | adv-special | 9 | 0 | 9 |
-| proj-spawn | 15 | 2 | 13 |
+| proj-spawn | 15 | 4 | 11 |
 | proj-hyper | 49 | 5 | 44 |
-| proj-special | 43 | 0 | 43 |
+| proj-special | 38 | 2 | 36 |
 | open-hyper | 26 | 1 | 25 |
 | open-special | 83 | 0 | 83 |
 | startup | 18 | 0 | 18 |
 | recovery | 67 | 4 | 63 |
 | mixed | 38 | 0 | 38 |
-| total | 437 | 17 | 420 |
+| total | 437 | 22 | 415 |
 
 | Tag | Rows |
 |-----|-----:|
@@ -67,7 +67,7 @@
 | `32:sp_armor:*` | Colossus: Super Armor | rec +50 | timers |  |
 | `34:sp_fly:*` | Sentinel: Flight | rec +3 | timers |  |
 
-## adv-proj (32)
+## adv-proj (37)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -75,15 +75,20 @@
 | `00:sp_hadou:HP` | Ryu: Hadouken (HP) | hit +20, blk +7 |  |  |
 | `01:sp_banish:LP` | Zangief: Banishing Flat (LP) | hit +12, blk +12 |  |  |
 | `01:sp_banish:HP` | Zangief: Banishing Flat (HP) | hit +12, blk +12 |  |  |
-| `08:sp_blast:*` | Psylocke: Psy-Blast | hit +36, blk +42 | timers |  |
+| `03:sp_soul:LP` | Morrigan: Soul Fist (LP) | hit +11, blk +11 |  |  |
+| `03:sp_soul:HP` | Morrigan: Soul Fist (HP) | hit +11, blk +11 |  |  |
+| `08:sp_blast:LP` | Psylocke: Psy-Blast (LP) | hit +42, blk +42 | timers |  |
 | `0c:sp_webball:LP` | Spider-Man: Web Ball (LP) | hit +12 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the hit column is the hold of the web's catch, which is not modelled (unit R2). (residual, `src/s_pl0c.c:1499-1520`) |
-| `0c:sp_webball:HP` | Spider-Man: Web Ball (HP) | hit +56 | timers |  |
+| `0c:sp_webball:HP` | Spider-Man: Web Ball (HP) | hit +56 | timers | The hit column is the hold of the web's catch, which is not modelled, as in the LP row. (residual, `src/shl0c_00.c:92,191,224`) |
 | `0d:sp_slam:LP` | Hulk: Gamma Slam (LP) | hit +18, blk +18 | timers |  |
 | `0d:sp_slam:HP` | Hulk: Gamma Slam (HP) | hit +18, blk +18 | timers |  |
 | `0d:sp_wave:*` | Hulk: Gamma Wave | blk +16 | timers |  |
+| `0f:sp_plasma:LP` | Doctor Doom: Plasma Beam (LP) | blk +10 | timers |  |
+| `0f:sp_plasma:HP` | Doctor Doom: Plasma Beam (HP) | blk +10 | timers |  |
 | `10:sp_beacon:LP` | Tron Bonne: Beacon Bomb (LP) | hit +158 | timers |  |
 | `10:sp_beacon:HP` | Tron Bonne: Beacon Bomb (HP) | hit +158 | timers |  |
 | `1b:sp_kikou:*` | Chun-Li: Kikou Ken | hit +7, blk +7 |  |  |
+| `1c:sp_buster:*` | Mega Man: Mega Buster (charged) | hit +13, blk +13 | timers |  |
 | `1e:sp_hadou:LP` | Akuma: Gou Hadouken (LP) | hit +5, blk +5 |  |  |
 | `1e:sp_hadou:HP` | Akuma: Gou Hadouken (HP) | hit +5, blk +5 |  |  |
 | `1f:sp_missile:HP` | B.B. Hood: Smile & Missile (HP) | blk +31 | timers |  |
@@ -160,8 +165,8 @@
 | `16:sp_bone:HP` | Marrow: Bone-merang (HP) | st +15, rec -15 | timers |  |
 | `22:sp_hadou:LP` | Sakura: Hadouken (LP) | st +7, rec -7 | timers |  |
 | `22:sp_hadou:HP` | Sakura: Hadouken (HP) | st +7, rec -7 | timers |  |
-| `22:sp_jhadou:LP` | Sakura: Air Hadouken (LP) | st +7, rec -7 | air, timers |  |
-| `22:sp_jhadou:HP` | Sakura: Air Hadouken (HP) | st +7, rec -7 | air, timers |  |
+| `22:sp_jhadou:LP` | Sakura: Air Hadouken (LP) | st +7, rec -7 | air, timers | The row takes the air Hadouken's own hit row from the routine's table (78, where it had 68 by an overwrite), and that row has no property, so the computed hit column is empty where it said Launch (the Dark Sakura LP row the same). The shot's attacking animation is not among the row's states, which is the startup and recovery gap and the missing advantage. Closes with entry 4.5b. (residual, `src/s_pl22.c:1857-1872`) |
+| `22:sp_jhadou:HP` | Sakura: Air Hadouken (HP) | st +7, rec -7 | air, timers | The same as the LP row with hit row 80: the shot's attacking animation is not among the row's states. Closes with entry 4.5b. (residual, `src/s_pl22.c:1857-1872`) |
 | `28:sp_card:LP` | Gambit: Kinetic Card (LP) | st +1, rec -1, blk +4 | timers |  |
 | `28:sp_card:HP` | Gambit: Kinetic Card (HP) | st +1, rec -1, blk +4 | timers | The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's shot leaves one tick apart from the measurement (unit R3, causes A and G). (residual, `src/s_pl28.c:1205-1219`) |
 | `28:sp_trick:LP` | Gambit: Trick Card (LP) | st +1, rec -1 | timers |  |
@@ -222,27 +227,22 @@
 | `36:sp_soul:*` | Thanos: Soul Gem | rec +202, blk -66 | timers |  |
 | `37:sp_vulcan:*` | Jin: Blodia Vulcan | st +3, rec +39, blk +91 | timers |  |
 
-## proj-special (43)
+## proj-special (38)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
-| `03:sp_soul:LP` | Morrigan: Soul Fist (LP) | rec -55, hit +66, blk +66 |  |  |
-| `03:sp_soul:HP` | Morrigan: Soul Fist (HP) | rec -55, hit +66, blk +66 |  |  |
 | `07:sp_barrage:LP` | Wolverine: Berserker Barrage (LP) | st +3, rec +3, blk +11 | timers |  |
 | `07:sp_barrage:HP` | Wolverine: Berserker Barrage (HP) | st +5, rec +4, blk +13 | timers |  |
 | `0c:sp_webthrow:LP` | Spider-Man: Web Throw (LP) | st -17, rec -88, blk +166 | timers |  |
 | `0c:sp_webthrow:HP` | Spider-Man: Web Throw (HP) | st +4, rec -172 | timers |  |
 | `0e:sp_webthrow:LP` | Venom: Web Throw (LP) | st -8, rec -62 | timers |  |
 | `0e:sp_webthrow:HP` | Venom: Web Throw (HP) | rec -124 | timers |  |
-| `0f:sp_plasma:LP` | Doctor Doom: Plasma Beam (LP) | rec -50, blk +60 | timers |  |
-| `0f:sp_plasma:HP` | Doctor Doom: Plasma Beam (HP) | rec -50, blk +60 | timers |  |
 | `13:sp_sublimation:*` | Ruby Heart: Sublimation | rec +2, blk +35 | timers |  |
 | `13:sp_rafale:*` | Ruby Heart: Rafale Cannon | st +1, rec -107, blk +182 | timers |  |
 | `17:sp_viper:LP` | Cable: Viper Beam (LP) | st +2, rec +20, hit -8, blk -8 | timers |  |
 | `17:sp_viper:HP` | Cable: Viper Beam (HP) | st +2, rec +46, hit -10, blk -10 | timers |  |
 | `17:sp_crackdown:LK` | Cable: Crackdown (LK) | st +12, rec +21, blk -20 | timers |  |
 | `17:sp_crackdown:HK` | Cable: Crackdown (HK) | st +12, rec +24, blk -25 | timers |  |
-| `1c:sp_buster:*` | Mega Man: Mega Buster (charged) | rec -104, hit +117, blk +117 | timers |  |
 | `1c:sp_item:*` | Mega Man: Weapon Activation | st +16, rec -209, blk +232 | timers |  |
 | `1f:sp_cheer:LP` | B.B. Hood: Cheer & Fire (LP) | st +6, rec -18 | timers |  |
 | `1f:sp_cheer:HP` | B.B. Hood: Cheer & Fire (HP) | st +8, rec -25 | timers |  |
@@ -256,13 +256,13 @@
 | `2c:sp_grav:*` | Magneto: Hyper Grav | st +15, rec -10, blk +12 | timers |  |
 | `2d:sp_stare:LP` | Shuma-Gorath: Mystic Stare (LP) | rec +11, hit +15, blk +12 | timers |  |
 | `2d:sp_stare:HP` | Shuma-Gorath: Mystic Stare (HP) | rec +11, hit +17, blk +15 | timers |  |
-| `2e:sp_cannon:LP` | War Machine: Shoulder Cannon (LP) | rec -29, hit +49 | timers |  |
-| `2e:sp_cannon:HP` | War Machine: Shoulder Cannon (HP) | rec -28, hit +56 | timers |  |
+| `2e:sp_cannon:LP` | War Machine: Shoulder Cannon (LP) | rec +13, hit +7 | timers |  |
+| `2e:sp_cannon:HP` | War Machine: Shoulder Cannon (HP) | rec +26, hit +2 | timers |  |
 | `2e:sp_ccannon:LK` | War Machine: Shoulder Cannon, crouching (LK) | rec +13, hit +9, blk +8 | timers |  |
 | `2e:sp_ccannon:HK` | War Machine: Shoulder Cannon, crouching (HK) | rec +26, hit +3, blk +3 | timers |  |
 | `2f:sp_rapid:*` | Silver Samurai: Hyakuretsutou | st +4 | timers |  |
-| `33:sp_unibeam:LP` | Iron Man: Unibeam (LP) | rec +9, hit +16, blk +16 | timers |  |
-| `33:sp_unibeam:HP` | Iron Man: Unibeam (HP) | rec +16, hit +25, blk +25 | timers |  |
+| `33:sp_unibeam:LP` | Iron Man: Unibeam (LP) | rec +23, hit +2, blk +2 | timers | The ground row no longer sums the air start's animation, which hid a code timer: the routine holds the fighter for `cg_type` ticks before it plays the second animation, and the model does not count that hold. Closes with entry 4.3a (the routine run). (residual, `src/s_pl33.c:1320,1352-1355`) |
+| `33:sp_unibeam:HP` | Iron Man: Unibeam (HP) | rec +36, hit +5, blk +5 | timers | The same code timer as the LP row: the routine holds the fighter for `cg_type` ticks before the second animation. Closes with entry 4.3a (the routine run). (residual, `src/s_pl33.c:1320,1352-1355`) |
 | `34:sp_force:*` | Sentinel: Sentinel Force | rec -2, hit +74, blk +74 | timers |  |
 | `37:sp_dynamite:LP` | Jin: Saotome Dynamite (LP) | rec +9, blk -3 | timers |  |
 | `37:sp_dynamite:HP` | Jin: Saotome Dynamite (HP) | rec +9, blk -3 | timers |  |
@@ -377,7 +377,7 @@
 | `2c:norm_2hk` | Magneto: Crouch HK | act +23 |  |  |
 | `2d:sp_smash:LK` | Shuma-Gorath: Mystic Smash (LK) | st -24, act +3 |  |  |
 | `2d:sp_smash:HK` | Shuma-Gorath: Mystic Smash (HK) | st -25, act +6 |  |  |
-| `30:sp_strike:*` | Omega Red: Omega Strike | act -37 | timers |  |
+| `30:sp_strike:LK` | Omega Red: Omega Strike (LK) | act -37 | timers |  |
 | `32:sp_tackle:LK` | Colossus: Power Tackle (LK) | act -18 | timers |  |
 | `32:sp_swing:LP` | Colossus: Giant Swing (LP) | act -20 | timers |  |
 | `32:sp_swing:HP` | Colossus: Giant Swing (HP) | act -10 | timers |  |

@@ -43,8 +43,8 @@ MOVE	SPEC	Dark Shououken (LP)	623+LP	5	36	24	Launch	-21	M
 MOVE	SPEC	Dark Shououken (HP)	623+HP	9	46	39	Launch	-42	M	
 MOVE	SPEC	Dark Hadouken (LP)	236+LP	9	1	53	-19	-26	M	Projectile
 MOVE	SPEC	Dark Hadouken (HP)	236+HP	9	1	63	-29	-36	M	Projectile
-MOVE	SPEC	Dark Air Hadouken (LP)	air 236+LP	5	1	45	-11	-18	M	Projectile
-MOVE	SPEC	Dark Air Hadouken (HP)	air 236+HP	9	1	41	-7	-14	M	Projectile
+MOVE	SPEC	Dark Air Hadouken (LP)	air 236+LP	5	1	45	-11	-18	M	AirFin,Projectile
+MOVE	SPEC	Dark Air Hadouken (HP)	air 236+HP	9	1	41	-7	-14	M	AirFin,Projectile
 MOVE	SPEC	Dark Air Shououken (LP)	air 623+LP	9	12	-	Launch	-	C	
 MOVE	SPEC	Dark Air Shououken (HP)	air 623+HP	21	12	-	Launch	-	C	
 MOVE	SPEC	Ashura Senkuu F (PP)	623+PP	-	-	64	-	-	M	Invuln:1-46F

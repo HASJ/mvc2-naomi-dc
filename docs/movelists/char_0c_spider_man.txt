@@ -12,8 +12,8 @@ Assists
 -------
   Slot  | Assist           | Type      | THC Hyper       | Details
   ------+------------------+-----------+-----------------+---------------------------------------
-  Alpha | Web Ball (H)     | Capture   | Crawler Assault | Pos:+80, Dmg:14, Mid, Projectile
-  Beta  | Web Swing (H)    | Expansion | Crawler Assault | Pos:+16, Dmg:22, Mid, KD, Invuln:1-14F
+  Alpha | Web Ball (H)     | Capture   | Crawler Assault | Pos:+80, Dmg:12, Mid, Projectile
+  Beta  | Web Swing (H)    | Expansion | Crawler Assault | Pos:+16, Dmg:22, Mid, KD, Invuln:1-10F
   Gamma | Spider Sting (H) | Anti-air  | Crawler Assault | Pos:-48, Dmg:16, Mid, KD, Invuln:1-5F
 
 Normals

@@ -1,7 +1,7 @@
 MVC2ML 1
 CHAR	0c	Spider-Man	full
-ASSIST	alpha	Web Ball (H)	Capture	Crawler Assault	Pos:+80,Dmg:14,Mid,Projectile
-ASSIST	beta	Web Swing (H)	Expansion	Crawler Assault	Pos:+16,Dmg:22,Mid,KD,Invuln:1-14F
+ASSIST	alpha	Web Ball (H)	Capture	Crawler Assault	Pos:+80,Dmg:12,Mid,Projectile
+ASSIST	beta	Web Swing (H)	Expansion	Crawler Assault	Pos:+16,Dmg:22,Mid,KD,Invuln:1-10F
 ASSIST	gamma	Spider Sting (H)	Anti-air	Crawler Assault	Pos:-48,Dmg:16,Mid,KD,Invuln:1-5F
 TRAIT	Web Ball (236+P) and Web Swing (214+K) can be done on the ground and in the air.
 TRAIT	Web Throw (63214+P, ground) is a web that swings a caught opponent over him; Ultimate Web Throw (214+PP) is the hyper grab.

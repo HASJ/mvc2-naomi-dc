@@ -334,7 +334,8 @@ JOB	cmd_4_hk	CMD	4+HK	auto	close
 JOB	cmd_6_hk	CMD	6+HK	auto	close
 JOB	cmd_j_8hk	CMD	j.8HK	stand	close,air:12
 JOB	throw_j_4_6_hk	CMD	j.4+HK	none	skip
-JOB	sp_blast:*	SPEC	236+LP	auto	mid
+JOB	sp_blast:LP	SPEC	236+LP	auto	mid
+JOB	sp_blast:HP	SPEC	236+HP	auto	mid
 JOB	sp_spin:*	SPEC	236+LK	auto	close
 JOB	sp_ninjitsu:L	SPEC	63214+LP	none	mid,non_attack
 JOB	sp_ninjitsu:H	SPEC	63214+HP	none	mid,non_attack
@@ -1628,7 +1629,8 @@ JOB	sp_coil:LP	SPEC	236+LP	auto	close
 JOB	sp_coil:HP	SPEC	236+HP	auto	close
 JOB	sp_jcoil:LK	SPEC	air 236+LK	auto	close,air:12
 JOB	sp_jcoil:HK	SPEC	air 236+HK	auto	close,air:12
-JOB	sp_strike:*	SPEC	236+LK	auto	close
+JOB	sp_strike:LK	SPEC	236+LK	auto	close
+JOB	sp_strike:HK	SPEC	236+HK	auto	close
 JOB	sp_destroyer:*	HYPER	214+PP	auto	close,gauge:3
 JOB	sp_jdestroyer:*	HYPER	air 214+PP	auto	close,air:12,gauge:3
 CHAR	31	Spiral

@@ -14,6 +14,11 @@
   "source": "src/s_pl09.c:1119,1175,1203",
   "kind": "residual"
  },
+ "0c:sp_webball:HP": {
+  "cause": "The hit column is the hold of the web's catch, which is not modelled, as in the LP row.",
+  "source": "src/shl0c_00.c:92,191,224",
+  "kind": "residual"
+ },
  "0c:sp_webball:LP": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the hit column is the hold of the web's catch, which is not modelled (unit R2).",
   "source": "src/s_pl0c.c:1499-1520",
@@ -69,6 +74,16 @@
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl20.c:619-631",
   "kind": "situational"
  },
+ "22:sp_jhadou:HP": {
+  "cause": "The same as the LP row with hit row 80: the shot's attacking animation is not among the row's states. Closes with entry 4.5b.",
+  "source": "src/s_pl22.c:1857-1872",
+  "kind": "residual"
+ },
+ "22:sp_jhadou:LP": {
+  "cause": "The row takes the air Hadouken's own hit row from the routine's table (78, where it had 68 by an overwrite), and that row has no property, so the computed hit column is empty where it said Launch (the Dark Sakura LP row the same). The shot's attacking animation is not among the row's states, which is the startup and recovery gap and the missing advantage. Closes with entry 4.5b.",
+  "source": "src/s_pl22.c:1857-1872",
+  "kind": "residual"
+ },
  "28:sp_card:HP": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's shot leaves one tick apart from the measurement (unit R3, causes A and G).",
   "source": "src/s_pl28.c:1205-1219",
@@ -78,6 +93,16 @@
   "cause": "The harness starts P1 72 dots from P2 at the wall. Each hit pushes P1 back (back_step_2): the fourth re-armed hit (tick 44, box 67) starts at 228 dots on hit and 264 on block, against a reach of 218 and 223, and misses. The measured advantage is the third hit's (+4/-3), 12 frames before the last hit the routine re-arms.",
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl30.c:607-618",
   "kind": "situational"
+ },
+ "33:sp_unibeam:HP": {
+  "cause": "The same code timer as the LP row: the routine holds the fighter for `cg_type` ticks before the second animation. Closes with entry 4.3a (the routine run).",
+  "source": "src/s_pl33.c:1320,1352-1355",
+  "kind": "residual"
+ },
+ "33:sp_unibeam:LP": {
+  "cause": "The ground row no longer sums the air start's animation, which hid a code timer: the routine holds the fighter for `cg_type` ticks before it plays the second animation, and the model does not count that hold. Closes with entry 4.3a (the routine run).",
+  "source": "src/s_pl33.c:1320,1352-1355",
+  "kind": "residual"
  },
  "35:sp_judgement:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start plays 22:13 then 22:14 with the ground effects, and their length is not timed (entry 4.3, unit R4).",

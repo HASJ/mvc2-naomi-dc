@@ -1,8 +1,8 @@
 MVC2ML 1
 CHAR	06	Cyclops	full
-ASSIST	alpha	Optic Blast (L)	Projectile	Mega Optic Blast	Pos:+96,Dmg:10,Mid,AirFin
+ASSIST	alpha	Optic Blast (L)	Projectile	Mega Optic Blast	Pos:+96,Dmg:10,Mid
 ASSIST	beta	Gene Splice (H)	Anti-air	Mega Optic Blast	Pos:-48,Dmg:6,Mid,Launch,Invuln:1-7F,Gene Splice: more punches add hits
-ASSIST	gamma	Cyclone Kick (H)	Expansion	Mega Optic Blast	Pos:-48,Dmg:14,Mid
+ASSIST	gamma	Cyclone Kick (H)	Expansion	Mega Optic Blast	Pos:-48,Dmg:6,Mid
 TRAIT	Standing and crouching HP fire an optic blast on the animation's mark.
 TRAIT	Standing HK goes on into a second kick while the button is still held.
 TRAIT	Super Optic Blast is aimed with the stick and turns towards it while it fires.
@@ -35,8 +35,8 @@ MOVE	CMD	Jump Down HK	j.2HK	8	7	12	+7	+0	M	Overhead,AirFin
 MOVE	CMD	Beam Throw	63214+P	-	-	-	-	-	-	Throw
 MOVE	CMD	Crouching Kick Throw	1/3+HK	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Beam Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Optic Blast (LP)	236+LP	19	1	44	-11	-18	M	AirFin
-MOVE	SPEC	Optic Blast (HP)	236+HP	17	1	42	-	-	M	AirFin
+MOVE	SPEC	Optic Blast (LP)	236+LP	19	1	44	-11	-18	M	
+MOVE	SPEC	Optic Blast (HP)	236+HP	17	1	42	-	-	M	
 MOVE	SPEC	Gene Splice	623+P	6	20	26	Launch	-28	M	Invuln:1-7F
 MOVE	SPEC	Running Neckbreaker	[4]6+K	-	-	74	-	-	M	Throw
 MOVE	SPEC	Cyclone Kick	214+K	11	21(12)	26	-7	-14	M	

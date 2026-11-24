@@ -1212,9 +1212,9 @@
     "computed": {
       "st": "16",
       "act": "-",
-      "rec": "90",
-      "hit": "-66",
-      "blk": "-73"
+      "rec": "35",
+      "hit": "-11",
+      "blk": "-18"
     },
     "measured": {
       "st": "16",
@@ -1225,9 +1225,8 @@
     },
     "deltas": {
       "act": null,
-      "rec": -55,
-      "hit": 66,
-      "blk": 66
+      "hit": 11,
+      "blk": 11
     },
     "note": "st_from_hit",
     "code_timers": []
@@ -1244,9 +1243,9 @@
     "computed": {
       "st": "16",
       "act": "-",
-      "rec": "90",
-      "hit": "-66",
-      "blk": "-73"
+      "rec": "35",
+      "hit": "-11",
+      "blk": "-18"
     },
     "measured": {
       "st": "16",
@@ -1257,9 +1256,8 @@
     },
     "deltas": {
       "act": null,
-      "rec": -55,
-      "hit": 66,
-      "blk": 66
+      "hit": 11,
+      "blk": 11
     },
     "note": "st_from_hit",
     "code_timers": []
@@ -3364,9 +3362,9 @@
   {
     "char": "08",
     "name": "Psylocke",
-    "move_id": "sp_blast:*",
-    "move": "Psy-Blast",
-    "input": "236+P",
+    "move_id": "sp_blast:LP",
+    "move": "Psy-Blast (LP)",
+    "input": "236+LP",
     "kind": "SPEC",
     "air": false,
     "status": "OK",
@@ -3374,7 +3372,7 @@
       "st": "8",
       "act": "-",
       "rec": "34",
-      "hit": "-10",
+      "hit": "-16",
       "blk": "-17"
     },
     "measured": {
@@ -3386,7 +3384,7 @@
     },
     "deltas": {
       "act": null,
-      "hit": 36,
+      "hit": 42,
       "blk": 42
     },
     "note": "st_from_hit",
@@ -5931,9 +5929,9 @@
     "computed": {
       "st": "20",
       "act": "-",
-      "rec": "93",
+      "rec": "43",
       "hit": "Launch",
-      "blk": "-76"
+      "blk": "-26"
     },
     "measured": {
       "st": "20",
@@ -5944,8 +5942,7 @@
     },
     "deltas": {
       "act": null,
-      "rec": -50,
-      "blk": 60
+      "blk": 10
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -5966,9 +5963,9 @@
     "computed": {
       "st": "20",
       "act": "-",
-      "rec": "93",
+      "rec": "43",
       "hit": "Launch",
-      "blk": "-76"
+      "blk": "-26"
     },
     "measured": {
       "st": "20",
@@ -5979,8 +5976,7 @@
     },
     "deltas": {
       "act": null,
-      "rec": -50,
-      "blk": 60
+      "blk": 10
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -7503,7 +7499,6 @@
     "code_timers": [
       "schwarz_init:1276 timer0 {'LP': 30, 'HP': 30}",
       "schwarz_init:1277 timer1 {'LP': 0, 'HP': 0}",
-      "schwarz_init:1285 timer1 {'LP': 3, 'HP': 3}",
       "schwarz_next:1445 timer0 {'LP': 30, 'HP': 30}"
     ]
   },
@@ -7538,7 +7533,6 @@
     "code_timers": [
       "schwarz_init:1276 timer0 {'LP': 30, 'HP': 30}",
       "schwarz_init:1277 timer1 {'LP': 0, 'HP': 0}",
-      "schwarz_init:1285 timer1 {'LP': 3, 'HP': 3}",
       "schwarz_next:1445 timer0 {'LP': 30, 'HP': 30}"
     ]
   },
@@ -10381,9 +10375,9 @@
     "computed": {
       "st": "9",
       "act": "-",
-      "rec": "141",
-      "hit": "-117",
-      "blk": "-124"
+      "rec": "37",
+      "hit": "-13",
+      "blk": "-20"
     },
     "measured": {
       "st": "9",
@@ -10394,9 +10388,8 @@
     },
     "deltas": {
       "act": null,
-      "rec": -104,
-      "hit": 117,
-      "blk": 117
+      "hit": 13,
+      "blk": 13
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -13112,7 +13105,7 @@
       "st": "5",
       "act": "-",
       "rec": "45",
-      "hit": "Launch",
+      "hit": "-",
       "blk": "-"
     },
     "measured": {
@@ -13125,8 +13118,7 @@
     "deltas": {
       "st": 7,
       "act": null,
-      "rec": -7,
-      "hit": null
+      "rec": -7
     },
     "note": "",
     "code_timers": [
@@ -13361,7 +13353,7 @@
       "st": "5",
       "act": "-",
       "rec": "45",
-      "hit": "Launch",
+      "hit": "-",
       "blk": "-"
     },
     "measured": {
@@ -13372,8 +13364,7 @@
       "blk": "-18"
     },
     "deltas": {
-      "act": null,
-      "hit": null
+      "act": null
     },
     "note": "",
     "code_timers": [
@@ -18010,21 +18001,21 @@
     "computed": {
       "st": "15",
       "act": "-",
-      "rec": "66",
-      "hit": "-48",
-      "blk": "-49"
+      "rec": "24",
+      "hit": "-6",
+      "blk": "-7"
     },
     "measured": {
       "st": "15",
       "act": "1",
       "rec": "37",
       "hit": "+1",
-      "blk": "-49"
+      "blk": "-7"
     },
     "deltas": {
       "act": null,
-      "rec": -29,
-      "hit": 49
+      "rec": 13,
+      "hit": 7
     },
     "note": "st_from_hit,unblocked",
     "code_timers": [
@@ -18049,21 +18040,21 @@
     "computed": {
       "st": "22",
       "act": "-",
-      "rec": "82",
-      "hit": "-64",
-      "blk": "-65"
+      "rec": "28",
+      "hit": "-10",
+      "blk": "-11"
     },
     "measured": {
       "st": "22",
       "act": "1",
       "rec": "54",
       "hit": "-8",
-      "blk": "-65"
+      "blk": "-11"
     },
     "deltas": {
       "act": null,
-      "rec": -28,
-      "hit": 56
+      "rec": 26,
+      "hit": 2
     },
     "note": "st_from_hit,unblocked",
     "code_timers": [
@@ -18696,9 +18687,9 @@
   {
     "char": "30",
     "name": "Omega Red",
-    "move_id": "sp_strike:*",
-    "move": "Omega Strike",
-    "input": "236+K",
+    "move_id": "sp_strike:LK",
+    "move": "Omega Strike (LK)",
+    "input": "236+LK",
     "kind": "SPEC",
     "air": false,
     "status": "OK",
@@ -19372,9 +19363,9 @@
     "computed": {
       "st": "18",
       "act": "-",
-      "rec": "32",
-      "hit": "-21",
-      "blk": "-15"
+      "rec": "18",
+      "hit": "-7",
+      "blk": "-1"
     },
     "measured": {
       "st": "18",
@@ -19385,9 +19376,9 @@
     },
     "deltas": {
       "act": null,
-      "rec": 9,
-      "hit": 16,
-      "blk": 16
+      "rec": 23,
+      "hit": 2,
+      "blk": 2
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -19411,9 +19402,9 @@
     "computed": {
       "st": "25",
       "act": "-",
-      "rec": "42",
-      "hit": "-31",
-      "blk": "-25"
+      "rec": "22",
+      "hit": "-11",
+      "blk": "-5"
     },
     "measured": {
       "st": "25",
@@ -19424,9 +19415,9 @@
     },
     "deltas": {
       "act": null,
-      "rec": 16,
-      "hit": 25,
-      "blk": 25
+      "rec": 36,
+      "hit": 5,
+      "blk": 5
     },
     "note": "st_from_hit",
     "code_timers": [

@@ -14,9 +14,9 @@ Assists
 -------
   Slot  | Assist           | Type       | THC Hyper        | Details
   ------+------------------+------------+------------------+-----------------------------------------------------------------------------
-  Alpha | Optic Blast (L)  | Projectile | Mega Optic Blast | Pos:+96, Dmg:10, Mid, AirFin
+  Alpha | Optic Blast (L)  | Projectile | Mega Optic Blast | Pos:+96, Dmg:10, Mid
   Beta  | Gene Splice (H)  | Anti-air   | Mega Optic Blast | Pos:-48, Dmg:6, Mid, Launch, Invuln:1-7F, Gene Splice: more punches add hits
-  Gamma | Cyclone Kick (H) | Expansion  | Mega Optic Blast | Pos:-48, Dmg:14, Mid
+  Gamma | Cyclone Kick (H) | Expansion  | Mega Optic Blast | Pos:-48, Dmg:6, Mid
 
 Normals
 -------
@@ -58,8 +58,8 @@ Specials
 --------
   Move                | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
   --------------------+--------+----+--------+-----+--------+-----+-----+-------------
-  Optic Blast (LP)    | 236+LP | 19 | 1      | 44  | -11    | -18 | [M] | Air Finisher
-  Optic Blast (HP)    | 236+HP | 17 | 1      | 42  | -      | -   | [M] | Air Finisher
+  Optic Blast (LP)    | 236+LP | 19 | 1      | 44  | -11    | -18 | [M] |
+  Optic Blast (HP)    | 236+HP | 17 | 1      | 42  | -      | -   | [M] |
   Gene Splice         | 623+P  | 6  | 20     | 26  | Launch | -28 | [M] | Invuln:1-7F
   Running Neckbreaker | [4]6+K | -  | -      | 74  | -      | -   | [M] | Throw
   Cyclone Kick        | 214+K  | 11 | 21(12) | 26  | -7     | -14 | [M] |

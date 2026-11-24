@@ -552,9 +552,9 @@ Input `236+LP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 16 | 16 |  |
 | act | - | 1 |  |
-| rec | 90 | 35 | -55 |
-| hit | -66 | +0 | +66 |
-| blk | -73 | -7 | +66 |
+| rec | 35 | 35 |  |
+| hit | -11 | +0 | +11 |
+| blk | -18 | -7 | +11 |
 
 Harness note: st_from_hit
 
@@ -566,9 +566,9 @@ Input `236+HP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 16 | 16 |  |
 | act | - | 1 |  |
-| rec | 90 | 35 | -55 |
-| hit | -66 | +0 | +66 |
-| blk | -73 | -7 | +66 |
+| rec | 35 | 35 |  |
+| hit | -11 | +0 | +11 |
+| blk | -18 | -7 | +11 |
 
 Harness note: st_from_hit
 
@@ -1567,16 +1567,16 @@ Input `6+HK`, status OK.
 | hit | +2 | +3 | +1 |
 | blk | -5 | -4 | +1 |
 
-## Psylocke (08): Psy-Blast `sp_blast:*`
+## Psylocke (08): Psy-Blast (LP) `sp_blast:LP`
 
-Input `236+P`, status OK.
+Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 8 | 8 |  |
 | act | - | 1 |  |
 | rec | 34 | 34 |  |
-| hit | -10 | +26 | +36 |
+| hit | -16 | +26 | +42 |
 | blk | -17 | +25 | +42 |
 
 Harness note: st_from_hit
@@ -2785,9 +2785,9 @@ Input `236+LP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 20 | 20 |  |
 | act | - | 1 |  |
-| rec | 93 | 43 | -50 |
+| rec | 43 | 43 |  |
 | hit | Launch | Launch |  |
-| blk | -76 | -16 | +60 |
+| blk | -26 | -16 | +10 |
 
 Harness note: st_from_hit
 - code timer: `plasma_gnd_move:1307 cancel_timer {'LP': 16, 'HP': 16}`
@@ -2802,9 +2802,9 @@ Input `236+HP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 20 | 20 |  |
 | act | - | 1 |  |
-| rec | 93 | 43 | -50 |
+| rec | 43 | 43 |  |
 | hit | Launch | Launch |  |
-| blk | -76 | -16 | +60 |
+| blk | -26 | -16 | +10 |
 
 Harness note: st_from_hit
 - code timer: `plasma_gnd_move:1307 cancel_timer {'LP': 16, 'HP': 16}`
@@ -3576,7 +3576,6 @@ Input `236+LP`, status OK.
 Harness note: st_from_hit
 - code timer: `schwarz_init:1276 timer0 {'LP': 30, 'HP': 30}`
 - code timer: `schwarz_init:1277 timer1 {'LP': 0, 'HP': 0}`
-- code timer: `schwarz_init:1285 timer1 {'LP': 3, 'HP': 3}`
 - code timer: `schwarz_next:1445 timer0 {'LP': 30, 'HP': 30}`
 
 ## Ruby Heart (13): Schwarzaile (HP) `sp_schwarz:HP`
@@ -3592,7 +3591,6 @@ Input `236+HP`, status OK.
 | blk | - | -88 |  |
 - code timer: `schwarz_init:1276 timer0 {'LP': 30, 'HP': 30}`
 - code timer: `schwarz_init:1277 timer1 {'LP': 0, 'HP': 0}`
-- code timer: `schwarz_init:1285 timer1 {'LP': 3, 'HP': 3}`
 - code timer: `schwarz_next:1445 timer0 {'LP': 30, 'HP': 30}`
 
 ## Ruby Heart (13): Sublimation `sp_sublimation:*`
@@ -5080,9 +5078,9 @@ Input `[HP] release`, status OK.
 |-------|---------:|---------:|------:|
 | st | 9 | 9 |  |
 | act | - | 1 |  |
-| rec | 141 | 37 | -104 |
-| hit | -117 | +0 | +117 |
-| blk | -124 | -7 | +117 |
+| rec | 37 | 37 |  |
+| hit | -13 | +0 | +13 |
+| blk | -20 | -7 | +13 |
 
 Harness note: st_from_hit
 - code timer: `shl1c_01_init:53 timer0 {'LP': -1, 'HP': -1}`
@@ -6390,7 +6388,7 @@ Input `air 214+LP`, status OK.
 | st | 5 | 12 | +7 |
 | act | - | 1 |  |
 | rec | 45 | 38 | -7 |
-| hit | Launch | -12 |  |
+| hit | - | -12 |  |
 | blk | - | -13 |  |
 - code timer: `jhadou_init:1869 timer0 {'LP': 40, 'HP': 54}`
 
@@ -6504,7 +6502,7 @@ Input `air 236+LP`, status OK.
 | st | 5 | 5 |  |
 | act | - | 1 |  |
 | rec | 45 | 45 |  |
-| hit | Launch | -11 |  |
+| hit | - | -11 |  |
 | blk | - | -18 |  |
 - code timer: `jhadou_init:1869 timer0 {'LP': 40, 'HP': 40}`
 
@@ -8654,9 +8652,9 @@ Input `236+LP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 15 | 15 |  |
 | act | - | 1 |  |
-| rec | 66 | 37 | -29 |
-| hit | -48 | +1 | +49 |
-| blk | -49 | -49 |  |
+| rec | 24 | 37 | +13 |
+| hit | -6 | +1 | +7 |
+| blk | -7 | -7 |  |
 
 Harness note: st_from_hit,unblocked
 - code timer: `cannon_move:1428 timer0 {'LP': 0, 'HP': 0}`
@@ -8675,9 +8673,9 @@ Input `236+HP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 22 | 22 |  |
 | act | - | 1 |  |
-| rec | 82 | 54 | -28 |
-| hit | -64 | -8 | +56 |
-| blk | -65 | -65 |  |
+| rec | 28 | 54 | +26 |
+| hit | -10 | -8 | +2 |
+| blk | -11 | -11 |  |
 
 Harness note: st_from_hit,unblocked
 - code timer: `cannon_move:1428 timer0 {'LP': 0, 'HP': 0}`
@@ -8979,9 +8977,9 @@ Input `air 236+HK`, status OK.
 
 Harness note: whiffed,unblocked
 
-## Omega Red (30): Omega Strike `sp_strike:*`
+## Omega Red (30): Omega Strike (LK) `sp_strike:LK`
 
-Input `236+K`, status OK.
+Input `236+LK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
@@ -9304,9 +9302,9 @@ Input `236+LP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 18 | 18 |  |
 | act | - | 1 |  |
-| rec | 32 | 41 | +9 |
-| hit | -21 | -5 | +16 |
-| blk | -15 | +1 | +16 |
+| rec | 18 | 41 | +23 |
+| hit | -7 | -5 | +2 |
+| blk | -1 | +1 | +2 |
 
 Harness note: st_from_hit
 - code timer: `shl33_00_head_init:101 timer0 {'LP': 1, 'HP': 1}`
@@ -9324,9 +9322,9 @@ Input `236+HP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 25 | 25 |  |
 | act | - | 1 |  |
-| rec | 42 | 58 | +16 |
-| hit | -31 | -6 | +25 |
-| blk | -25 | +0 | +25 |
+| rec | 22 | 58 | +36 |
+| hit | -11 | -6 | +5 |
+| blk | -5 | +0 | +5 |
 
 Harness note: st_from_hit
 - code timer: `shl33_00_head_init:101 timer0 {'LP': 1, 'HP': 1}`
