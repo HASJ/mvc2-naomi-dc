@@ -4,6 +4,7 @@
 #include "pl_char.h"
 #include "pl_color_old.h"
 #include "pl_bounce.h"
+#include "pl29_def.h"
 
 /* the reaction routines take the attacker too */
 typedef void ( *DM_FUNC )( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
@@ -299,6 +300,15 @@ armor:
 		dm_w->pl_stance = STANCE_STAND ;
 		dm_w->recover_ng_flag = 0 ;
 	}
+	/* Headcrush picks up a downed victim into its charge or finishing launch. */
+	if( dm_w->pl_stance == STANCE_DOWN && !at_w->work_kind && at_w->pl_type == PL_JUGGERNAUT
+	 && ( dm_w->dm_no == 2 || dm_w->dm_no == 21 )
+	 && ( ( dm_w->dm_atck_no & ATCK_NO_MASK ) == pl29_at_headcrush
+	   || ( dm_w->dm_atck_no & ATCK_NO_MASK ) == pl29_at_headcrush_last ) ){
+		dm_w->pl_stance = STANCE_STAND ;
+		dm_w->down_hit_flag = 0 ;
+		pl_dir_set( dm_w ) ;
+	}
 	{
 		BOUNCE_PROP bounce_prop ;
 		Uint8 bounce_no_fly ;
@@ -308,6 +318,12 @@ armor:
 			dm_w->dm_no = 2 ;
 		}
 		dm_tbl[dm_w->pl_stance][dm_w->dm_no]( dm_w, at_w ) ;
+		if( dm_w->dm_no == 2 && !at_w->work_kind && at_w->pl_type == PL_JUGGERNAUT
+		 && ( dm_w->dm_atck_no & ATCK_NO_MASK ) == pl29_at_headcrush ){
+			/* Carry the victim with the charge so the next hit can reach. */
+			dm_w->back_spd_x = at_w->spd.x ;
+			dm_w->acc.x = at_w->acc.x ;
+		}
 		pl_bounce_on_damage_post( dm_w, at_w, bounce_prop, bounce_no_fly ) ;
 	}
 	dm_w->routine_1 = PL_DAMAGE ;
