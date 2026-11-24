@@ -116,6 +116,14 @@ class _Return(Exception):
         self.value = value
 
 
+class _Fork(BaseException):
+    """The main routine reached a test on a value the run does not hold, past the decisions given for this path: `run_main` runs
+    the routine again once for each outcome (a BaseException, so no handler of the executor stops it)."""
+
+
+MAX_MAIN_PATHS = 64  # the paths of one call of the main routine the run follows; past it the main routine cannot be run
+
+
 # ---------------------------------------------------------------------------
 # Field types (`include/pl_work.h`, the character's `plXX_def.h`)
 # ---------------------------------------------------------------------------
@@ -398,6 +406,15 @@ _DEFINE_RE = re.compile(r"^[ 	]*#[ 	]*define[ 	]+([A-Za-z_]\w*)[ 	]+(\S.*?)\s*$"
 _defs_cache: Dict[str, str] = {}
 
 
+def file_defines(text: str) -> Dict[str, str]:
+    """The object-like `#define NAME text` lines of a source file's text (comments stripped), as text: Juggernaut's
+    `#define LW ( ( PL29_LOCAL_W * )pl_w->tlocal )` (`src/s_pl29.c:24`). The first definition of a name is kept."""
+    out: Dict[str, str] = {}
+    for m in _DEFINE_RE.finditer(text):
+        out.setdefault(m.group(1), m.group(2))
+    return out
+
+
 def engine_defs() -> Dict[str, str]:
     """The object-like `#define NAME text` lines of the headers the routines name constants from (`pl_def.h`, `pl_work.h`,
     `key.h`, `char_tbl.h`), as text: `Machine._lookup` evaluates one when a routine names it."""
@@ -420,8 +437,12 @@ BUTTON_EDGE = frozenset({"pl_new_lvbt", "pl_sw_new"})
 # does not make its value known to a later call, so a read of it always gives None.
 ENGINE_FIELDS = frozenset({"hit_flag", "catch_flag", "wall_flag", "target_w", "hit_box_no"})
 # Fields whose value the run knows at the start of a move (`act_special` leaves routine_2 and routine_3 at 0, `src/pl_main.c:1168-1172`;
-# a human fighter has `cpu_flag` 0; the measured job starts no team hyper, so `team_type` is 0).
-START_FIELDS = {"routine_0": 0, "routine_1": 0, "routine_2": 0, "routine_3": 0, "cpu_flag": 0, "team_type": 0, "stop_move_flag": 0, "pl_no": 0}
+# a human fighter has `cpu_flag` 0; the measured job starts no team hyper, so `team_type` is 0). `hit_stop` is 0: the move's routine
+# is called only outside a hit stop (`src/pl_main.c:259-267`), and the run calls it in every tick (the whiff it models).
+START_FIELDS = {
+    "routine_0": 0, "routine_1": 0, "routine_2": 0, "routine_3": 0, "cpu_flag": 0, "team_type": 0, "stop_move_flag": 0, "pl_no": 0,
+    "hit_stop": 0,
+}
 
 
 class Work:
@@ -483,19 +504,33 @@ class Scratch:
 
 
 class VsSys:
-    """`vs_sys_work`: `game_stop` as the fighter's own routine sees it during a stop_move_flag freeze."""
+    """`vs_sys_work`: `game_stop` as the fighter's own routine sees it during a stop_move_flag freeze. Any other member reads
+    None, and a write to one is kept nowhere (the side's attack count `atck_cnt[pl_no] ++`, `src/s_pl15.c:1689`, which no
+    routine of the move reads back); a member once written reads None, `game_stop` included."""
 
     def __init__(self, m: "Machine"):
         self.m = m
+        self.written: Set[str] = set()
 
     def get(self, name: str) -> Value:
+        if name.split("[")[0] in self.written:
+            return None
         if name == "game_stop":
             lo, hi = self.m.stop_window
             return 1 if lo <= self.m.tick <= hi else 0
         return None
 
     def set(self, name: str, v: Value) -> None:
-        pass
+        self.written.add(name.split("[")[0])
+
+
+class ScrWork(VsSys):
+    """`scr_work`, the screen (`SCR_WORK`, `include/scr.h:29-71`): every member reads None (the camera and the screen edges are
+    floats the run does not hold), and a write to one is kept nowhere: the quake Juggernaut's punch starts
+    (`scr_work.quake_level = 1`, `src/s_pl29.c:1070-1071`) moves the screen, not the fighter."""
+
+    def get(self, name: str) -> Value:
+        return None
 
 
 @dataclass(frozen=True)
@@ -820,8 +855,19 @@ class Machine:
         facing: Optional[int] = None,
         main: Optional[str] = None,
         sp_type: Optional[int] = None,
+        presses: bool = False,
+        act_st: Optional[int] = None,
+        file_defs: Optional[Mapping[str, str]] = None,
     ):
+        # the object-like `#define NAME text` lines of the character's own file (`file_defines`): a name one of them defines is
+        # its text, read where the routine names it, so `LW` of `src/s_pl29.c:24` is the local work of the caller's `pl_w`
+        self.file_defs: Mapping[str, str] = file_defs or {}
+        self.decisions: List[bool] = []  # the outcomes `test` gives, in order, on the current path of the main routine
+        self.dpos = 0
         self.funcs = funcs
+        # the job's input presses a button after the token that starts the move (a mash, a `w:` wait then a button): the button
+        # rule of shape 9 (neutral after the last token's 3 frames, `training_measure.c:586-591`) does not hold, and a read gives None
+        self.presses = presses
         self.main = main if main in funcs else None
         self.main_writes = main_routine_writes(funcs, main) if self.main else frozenset()
         self.main_failed: Optional[str] = None  # why the main routine could not be run exactly, once it could not
@@ -843,6 +889,8 @@ class Machine:
             fighter.fields["disp_dir"] = facing
         if sp_type is not None:  # the move's own type, which `act_special` dispatches on (`src/pl_main.c:1168-1172`)
             fighter.fields["pl_sp_type"] = sp_type
+        if act_st is not None:  # the state the command set (`gen_movelists.move_act_st`), in which `pl_normal` reaches the move
+            fighter.fields["act_st"] = act_st
         if level is not None:  # None: the move has no button that picks it, and a read of it gives None
             fighter.fields["atck_level"] = level
         if airborne:
@@ -866,6 +914,7 @@ class Machine:
         self.steps = 0
         self.depth = 0
         self.vs = VsSys(self)
+        self.scr = ScrWork(self)
         self._expanding: Set[str] = set()
         self._ftabs: Dict[str, Dict[str, List[str]]] = {}
         self._itabs: Dict[str, Dict[str, list]] = {}
@@ -884,6 +933,9 @@ class Machine:
         w.fields["cg_end_flag"] = _wrap(r.end, 8, True)
         w.fields["cg_flag1"] = r.flag1 & 255
         w.fields["cg_atck_flag"] = r.atck & 255
+        # the row's last word: the hold position (low byte) and a code (high byte), `Sint16 cg_rival` (`include/pl_work.h:124`); a
+        # row load copies `cg_prm` to `cg_rival` as one record (`CHAR_ANIM_COPY`, `include/pl_work.h:643-647`, `src/pl_char.c:125`)
+        w.fields["cg_rival"] = _wrap(r.rival & 0xFFFF, 16, True)
 
     def _next_row(self, w: Work) -> int:
         """The row `cg_adrs` goes to after the current one: the next, or the loop target of an END row (`pl_char.c:105-106`)."""
@@ -945,6 +997,8 @@ class Machine:
     def read(self, obj: Value, name: str) -> Value:
         if isinstance(obj, Work):
             if name in BUTTON_NOW or name in BUTTON_EDGE:
+                if self.presses:
+                    raise Unknown(f"a button read ({name}) while the job's input presses buttons during the move")
                 if name in BUTTON_EDGE and self.tick <= 1:
                     raise Unknown(f"a press edge ({name}) read at tick 1")
                 self.trace.append((self.tick, self.cur_func, self.cur_line, name))
@@ -985,6 +1039,16 @@ class Machine:
             hit = parse_int_tables(fn.text)
             self._itabs[fn.name] = hit
         return hit
+
+    def test(self, v: Value, what: str = "") -> bool:
+        """The outcome of a test: `truth`, except in the main routine, where a value the run does not hold takes the outcome this
+        path of `run_main` gives it (and raises `_Fork` past the given ones)."""
+        if self.join_unknown and (v is None or v is GROUND):
+            if self.dpos < len(self.decisions):
+                self.dpos += 1
+                return self.decisions[self.dpos - 1]
+            raise _Fork()
+        return self.truth(v, what)
 
     def truth(self, v: Value, what: str = "") -> bool:
         if v is None:
@@ -1031,6 +1095,14 @@ class Machine:
             return Fn(name)
         if name in ("vs_sys_work", "vs_sys_w"):
             return self.vs
+        if name == "scr_work":
+            return self.scr
+        if name in self.file_defs and name not in self._expanding:
+            self._expanding.add(name)
+            try:
+                return self.ev_text(self.file_defs[name], vars_, fn)
+            finally:
+                self._expanding.discard(name)
         defs = engine_defs()
         if name in defs and name not in self._expanding:
             self._expanding.add(name)
@@ -1045,6 +1117,8 @@ class Machine:
         raise Unknown(f"a name the run does not know: {name}")
 
     def _index(self, base: Value, i: Value, vars_: Dict[str, Value], fn: Optional[CFunc]) -> Value:
+        if isinstance(base, Scratch):
+            return base  # an element of a local array the run does not track (`VEC3 pos[2]`): read None, written to nothing
         if not isinstance(i, int):
             raise Unknown("a table index the run does not hold")
         if not isinstance(base, Tbl):
@@ -1103,7 +1177,7 @@ class Machine:
             if inner[0] == "mem":
                 # a local-work array member `lw->hp_btn[0]`, or an element of a table the member names
                 obj, name = self._key(n, vars_, fn)
-                if isinstance(obj, Local):
+                if isinstance(obj, (Local, VsSys)):
                     return obj.get(name)
                 if isinstance(obj, Work):
                     return self.read(obj, name)
@@ -1117,7 +1191,7 @@ class Machine:
             return self._bin(n, vars_, fn)
         if k == "tern":
             c = self.ev(n[1], vars_, fn)
-            return self.ev(n[2] if self.truth(c, "a ?: condition") else n[3], vars_, fn)
+            return self.ev(n[2] if self.test(c, "a ?: condition") else n[3], vars_, fn)
         if k == "cast":
             return self._cast(n[1], self.ev(n[2], vars_, fn))
         if k == "comma":
@@ -1149,26 +1223,14 @@ class Machine:
     def _bin(self, n, vars_: Dict[str, Value], fn: Optional[CFunc]) -> Value:
         op = n[1]
         if op in ("&&", "||") and self.join_unknown:
-            # the main routine: a side of the test the run does not hold leaves the test not known (None) unless the other side
-            # decides it; the other side is read only where reading it changes nothing (C may not evaluate it)
-            a = self.ev(n[2], vars_, fn)
-            if a is None or a is GROUND:
-                if not _pure(n[3]):
-                    raise Unknown(f"a branch on a value the run does not hold: left of {op}")
-                b = self.ev(n[3], vars_, fn)
-                if b is None or b is GROUND:
-                    return None
-                bt = self.truth(b)
-                return (1 if bt else None) if op == "||" else (None if bt else 0)
-            at = self.truth(a)
+            # the main routine: a side the run does not hold is a decision of the path (`test`), so each side is read only on
+            # the paths where C evaluates it
+            at = self.test(self.ev(n[2], vars_, fn), "left of " + op)
             if op == "&&" and not at:
                 return 0
             if op == "||" and at:
                 return 1
-            b = self.ev(n[3], vars_, fn)
-            if b is None or b is GROUND:
-                return None
-            return int(self.truth(b))
+            return int(self.test(self.ev(n[3], vars_, fn), ("right of " + op)))
         if op in ("&&", "||"):
             a = self.truth(self.ev(n[2], vars_, fn), "left of " + op)
             if op == "&&":
@@ -1259,6 +1321,8 @@ class Machine:
             name = callee[1]
             if name in ("DOT_X", "DOT_Y", "DOT_Z"):
                 return None
+            if name in ("HI_BYTE", "LO_BYTE") and len(argn) == 1:
+                return self._byte_of(name, argn[0], vars_, fn)
             if name in self.hooks.inert and name not in self.hooks.calls:
                 for a in argn:
                     self._skippable(a)  # an inert call's arguments are not evaluated: they must change nothing
@@ -1280,6 +1344,26 @@ class Machine:
                 raise Unknown("a call through a value the run does not hold")
             name = c.name
         return self.call_named(name, [self.ev(a, vars_, fn) for a in argn])
+
+    def _byte_of(self, name: str, arg, vars_: Dict[str, Value], fn: Optional[CFunc]) -> Value:
+        """`HI_BYTE( w )` and `LO_BYTE( w )`: `( ( Sint8 * )&( w ) )[1]` and `[0]` (`include/player.h:57-58`), a signed byte of a
+        field in the SH-4's little-endian order (byte 0 is the low one). The field must be a work's or the local work's member of
+        16 bits or more, whose type the headers give: a byte past a narrower field is another field, which the run does not read."""
+        if arg[0] != "mem":
+            raise Unknown(f"{name} of a value that is not a field")
+        obj, field_name = self._key(arg, vars_, fn)
+        if isinstance(obj, Work):
+            t = _header_types("pl_work.h").get(field_name)
+        elif isinstance(obj, Local):
+            t = obj.work.ltypes.get(field_name.split("[")[0])
+        else:
+            raise Unknown(f"{name} of a field of a pointer the run does not hold")
+        if t is None or t[0] < 16:
+            raise Unknown(f"{name} of a field the run does not know as 16 bits or more: {field_name}")
+        v = self.ev(arg, vars_, fn)
+        if not isinstance(v, int):
+            return None
+        return _wrap((v >> 8) & 255 if name == "HI_BYTE" else v & 255, 8, True)
 
     def call_named(self, name: str, args: Sequence[Value]) -> Value:
         """`Machine.call`: a routine of the file, an engine call of the hooks, or an inert call."""
@@ -1379,10 +1463,7 @@ class Machine:
             self._expr_stmt(n.text, vars_, fn)
         elif k == "if":
             v = self.ev_text(n.text, vars_, fn)
-            if (v is None or v is GROUND) and self.join_unknown:
-                self._join(n, vars_, fn)
-                return
-            if self.truth(v, n.text.strip()[:60]):
+            if self.test(v, n.text.strip()[:60]):
                 self.exec_node(n.a, vars_, fn)  # type: ignore[arg-type]
             elif n.b is not None:
                 self.exec_node(n.b, vars_, fn)
@@ -1442,48 +1523,78 @@ class Machine:
         vars_.clear()
         vars_.update(snap[6])
 
-    def _join(self, n: ct.Node, vars_: Dict[str, Value], fn: CFunc) -> None:
-        """An `if` of the main routine on a value the run does not hold: both arms are run from the same state, and the run goes
-        on only where they leave the fighter, the routine's variables and the run's records the same (the test then decides
-        nothing the run tracks: `charge_lever_ck` writes `sub_no = 0` on a guard, `src/s_pl0d.c:307-309`, where the button
-        branch has written 0 already)."""
-        snap = self._snapshot(vars_)
-        outs = []
-        for arm in (n.a, n.b):
-            self._restore(snap, vars_)
-            if arm is not None:
-                try:
-                    self.exec_node(arm, vars_, fn)
-                except (_Break, _Continue, _Return, _MoveEnd):
-                    raise Unknown(f"a branch on a value the run does not hold, whose arm leaves the routine: {n.text.strip()[:60]}")
-            out = self._snapshot(vars_)
-            if out[3:6] != snap[3:6]:
-                raise Unknown(f"a branch on a value the run does not hold, whose arm steps the animation: {n.text.strip()[:60]}")
-            outs.append(out)
-        if outs[0][:3] != outs[1][:3] or outs[0][6] != outs[1][6]:
-            raise Unknown(f"a branch on a value the run does not hold: {n.text.strip()[:60]}")
+    def _main_paths(self) -> List[tuple]:
+        """Every path of one call of the main routine through its tests on values the run does not hold: the routine is run
+        once per path from the same state, each test of that kind taking the outcome the path gives it (`test`). Returns the
+        state each path leaves (`_snapshot`) and the records it added. The state is the one before the call on return."""
+        f = self.fighter
+        snap = self._snapshot({})
+        outs: List[tuple] = []
+        todo: List[List[bool]] = [[]]
+        while todo:
+            dec = todo.pop()
+            self._restore(snap, {})
+            self.decisions, self.dpos = dec, 0
+            try:
+                self.call(f, self.main, [f])  # type: ignore[arg-type]
+            except _Fork:
+                todo += [dec + [False], dec + [True]]
+                if len(outs) + len(todo) > MAX_MAIN_PATHS:
+                    self._restore(snap, {})
+                    raise Unknown(f"the main routine has more than {MAX_MAIN_PATHS} paths through values the run does not hold")
+                continue
+            except Unknown:
+                self._restore(snap, {})
+                raise
+            except _MoveEnd:
+                taken = self.dpos
+                self._restore(snap, {})
+                if taken:  # only a path through a value the run does not hold ends the move: the main routine is not known
+                    raise Unknown("a branch of the main routine on a value the run does not hold ends the move")
+                raise
+            out = self._snapshot({})
+            outs.append((out, tuple(self.states[snap[3]:]), tuple(self.spawns[snap[4]:]), tuple(self.trace[snap[5]:])))
+        self._restore(snap, {})
+        return outs
 
     def run_main(self) -> None:
         """The character's main routine (slot 0), which `pl_move_fight` calls before the move's routine in every frame
-        (`src/pl_main.c:255`). It is run exactly, with the button rule of shape 9 and the joined branches of `_join`. Where it
-        cannot be, every field it can write (`main_routine_writes`, and any it wrote before it stopped) reads None from then on,
-        and it is not run again."""
+        (`src/pl_main.c:255`). It is run exactly, with the button rule of shape 9. A test on a value the run does not hold is
+        followed both ways to the end of the routine (`_main_paths`): where every path leaves the animation, the shots and the
+        records the same, the run goes on with each field and local-work member every path leaves at one value, and with
+        the others not known (the armour flag Sakura's main routine clears, `src/s_pl22.c:431-442`). Where it cannot be run so,
+        every field it can write (`main_routine_writes`) reads None from then on, and it is not run again."""
         if self.main is None or self.main_failed is not None:
             return
         f = self.fighter
-        before = (dict(f.fields), dict(f.local))
         self.join_unknown = True
         try:
-            self.call(f, self.main, [f])
+            outs = self._main_paths()
+            first = outs[0]
+            if first[2]:
+                raise Unknown("the main routine makes a shot")
+            for o in outs[1:]:
+                if o[0][2] != first[0][2] or o[1:] != first[1:]:
+                    raise Unknown("a branch of the main routine on a value the run does not hold steps the animation")
+            fields: Dict[str, Optional[int]] = {}
+            for k in set().union(*(o[0][0].keys() for o in outs)):
+                vals = [o[0][0].get(k) for o in outs]
+                fields[k] = vals[0] if all(v is vals[0] or v == vals[0] for v in vals) else None
+            local: Dict[str, Optional[int]] = {}
+            for k in set().union(*(o[0][1].keys() for o in outs)):
+                vals = [o[0][1].get(k) for o in outs]
+                local[k] = vals[0] if all(v == vals[0] for v in vals) else None
+            f.fields, f.local, f.cur = fields, local, first[0][2]
+            self.states.extend(first[1])
+            self.trace.extend(first[3])
         except Unknown as e:
             self.main_failed = e.why
-            touched = {k for k in set(before[0]) | set(f.fields) if before[0].get(k) != f.fields.get(k)}
-            touched |= {k.split("[")[0] for k in set(before[1]) | set(f.local) if before[1].get(k) != f.local.get(k)}
-            f.poisoned |= set(self.main_writes) | touched
+            f.poisoned |= set(self.main_writes)
         except _MoveEnd:
             raise Unknown(f"the main routine {self.main} ends the move")
         finally:
             self.join_unknown = False
+            self.decisions, self.dpos = [], 0
 
     def _loop(self, n: ct.Node, vars_: Dict[str, Value], fn: CFunc) -> None:
         k = n.kind
@@ -1499,7 +1610,7 @@ class Machine:
         count = 0
         first = k == "do"
         while True:
-            if not first and cond.strip() and not self.truth(self.ev_text(cond, vars_, fn), cond.strip()[:60]):
+            if not first and cond.strip() and not self.test(self.ev_text(cond, vars_, fn), cond.strip()[:60]):
                 return
             first = False
             count += 1
@@ -1511,7 +1622,7 @@ class Machine:
                 return
             except _Continue:
                 pass
-            if k == "do" and not self.truth(self.ev_text(cond, vars_, fn), cond.strip()[:60]):
+            if k == "do" and not self.test(self.ev_text(cond, vars_, fn), cond.strip()[:60]):
                 return
             if step and step.strip():
                 self.ev_text(step, vars_, fn)
@@ -1651,6 +1762,9 @@ def routine_run(
     facing: Optional[int] = None,
     main: Optional[str] = None,
     sp_type: Optional[int] = None,
+    presses: bool = False,
+    act_st: Optional[int] = None,
+    file_defs: Optional[Mapping[str, str]] = None,
 ) -> Optional[RoutineRun]:
     """Call the move's dispatcher `entry` once per tick until a call ends the move; None where the run cannot tell.
 
@@ -1660,11 +1774,14 @@ def routine_run(
     round (`src/pl_main.c:208`) and keeps while P2 is to its right (`pl_dir_set`, `src/pl_act.c:570-579`), so 1 for P1 on the
     left of P2 (`training_check.c:102-117`); None where the side is not known. `main` is the character's main routine
     (`plXX_main`, slot 0), run before the move's routine in each tick as `pl_move_fight` does (`src/pl_main.c:255`,
-    `Machine.run_main`); None leaves it out. `sp_type` is the move's `pl_sp_type` (None: not known). Spec 1.1: `handoff/mm/spec-4.3.md`."""
+    `Machine.run_main`); None leaves it out. `sp_type` is the move's `pl_sp_type` (None: not known). `presses` says the job's input
+    presses a button after the token that starts the move (`gen_movelists.presses_in_move`): a button read then gives None.
+    `act_st` is the state the move runs in (`gen_movelists.move_act_st`; None: not known). `file_defs` are the object-like
+    macros of the character's file (`file_defines`). Spec 1.1: `handoff/mm/spec-4.3.md`."""
     if entry not in funcs:
         ct.unknown_log.append((entry, "run: the entry is not a routine of the file"))
         return None
-    m = Machine(funcs, tables, consts, data, level, freeze, HOOKS, int_tables, airborne, facing, main, sp_type)
+    m = Machine(funcs, tables, consts, data, level, freeze, HOOKS, int_tables, airborne, facing, main, sp_type, presses, act_st, file_defs)
     try:
         total = _run_ticks(m, entry, limit)
     except Unknown as e:
@@ -1697,6 +1814,10 @@ def _run_ticks(m: Machine, entry: str, limit: int) -> int:
         args: List[Value] = [fighter] + ([Local(fighter)] if nparams > 1 else [])
         try:
             m.run_main()
+            # `pl_move_fight` calls the move only outside a hit stop (`src/pl_main.c:259-267`, after the main routine at :255): the
+            # run calls it in every tick, so a hit stop it does not hold at 0 is a tick it cannot count
+            if "hit_stop" in fighter.poisoned or fighter.fields.get("hit_stop") != 0:
+                raise Unknown("a hit stop the run does not hold at 0")
             m.call(fighter, entry, args)
         except _MoveEnd:
             if m.flash_tick is not None and m.stop_window[1] >= t:

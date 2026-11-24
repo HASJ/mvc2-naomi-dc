@@ -485,5 +485,159 @@ class ShotWriteTests(unittest.TestCase):
         every = rr.shot_master_writes("shl13_00", None)
         self.assertIn("shl13_00.c:2300", every.get("sub_no", []))
 
+
+def _row_run(char_id, key, vkey, presses=False):
+    """The run the generator makes for one version of a catalog move (`gen_movelists.routine_run_of`)."""
+    cat = mc.build_catalog(gm.SRC_ROOT, char_id)
+    m = next(x for x in cat.moves if x.key == key)
+    air = m.command.startswith("air ")
+    sts = m.states_for(vkey, air=air)
+    states = [(s.group, s.anim, s.effect) for s in sts]
+    routines = {(s.group, s.anim): tuple(s.funcs) for s in sts if s.funcs}
+    data = fd.load_char_binary(REPO, char_id)
+    freeze = gm.super_freeze_ticks(gm.SRC_ROOT) if m.super_freeze else 0
+    return gm.routine_run_of(
+        data, states, routines, gm.move_level(m, vkey), air, freeze, True, 1, gm.move_sp_type(char_id, m.sp_types), presses,
+        gm.move_act_st(char_id, m.sp_types),
+    )
+
+
+class Task43dShapeTests(unittest.TestCase):
+    """Task 4.3d: the C shapes the integer run reads since then, each on a made-up routine on Hulk's animation 21:0 (the timer
+    form `!--pl_w->timer0` ends the move on the call after the count, so a timer of N gives a total of N)."""
+
+    SRC = """
+static void sp_a( PLAYER_WORK *pl_w )
+{
+	static void ( *a_jmp[])( PLAYER_WORK *pl_w ) = { a_init, a_wait, } ;
+	a_jmp[pl_w->routine_2]( pl_w ) ;
+}
+static void a_init( PLAYER_WORK *pl_w )
+{
+	pl_w->routine_2 ++ ;
+	pl_char_set( pl_w, Char_Special, 0 ) ;
+%s
+}
+static void a_wait( PLAYER_WORK *pl_w )
+{
+	pl_char_move( pl_w ) ;
+%s
+	if( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;
+}
+"""
+
+    def setUp(self):
+        ct.unknown_log.clear()
+
+    def _run(self, init, wait="", **kw):
+        return _run(0x0D, "sp_a", 0, source=mc._src_from_text(self.SRC % (init, wait)), **kw)
+
+    def test_hi_byte_and_lo_byte_read_the_signed_bytes_of_a_field(self):
+        # include/player.h:57-58: the high and the low byte of a little-endian word, each a signed char; cg_rival is Sint16
+        init = "\tpl_w->cg_rival = 0x03FF ;\n\tpl_w->timer0 = HI_BYTE( pl_w->cg_rival ) * 4 + LO_BYTE( pl_w->cg_rival ) ;"
+        self.assertEqual(self._run(init).total, 3 * 4 - 1)
+
+    def test_hi_byte_of_a_value_the_run_does_not_hold_gives_none(self):
+        init = "\tpl_w->timer0 = 5 ;"
+        self.assertIsNone(self._run(init, "\tif( HI_BYTE( pl_w->hit_flag ) ) pl_stand_ret( pl_w ) ;"))
+
+    def test_the_animation_row_loads_cg_rival(self):
+        # the row's last word as a Sint16 (include/pl_work.h:124), which HI_BYTE splits into the code and the hold position
+        data = fd.load_char_binary(REPO, 0x1B)  # Chun-Li has a row whose word is 0xFF00
+        m = rr.Machine({}, {}, {}, data, 0, None, rr.HOOKS)
+        idx = next(i for i, r in enumerate(data.rows) if r.rival & 0x8000)
+        w = rr.Work()
+        m._load_row(w, idx)
+        self.assertEqual(w.fields["cg_rival"], (data.rows[idx].rival & 0xFFFF) - 0x10000)
+
+    def test_a_vs_sys_count_the_move_writes_is_kept_nowhere(self):
+        # `vs_sys_w->atck_cnt[pl_w->pl_no] ++` (src/s_pl15.c:1689): the run goes on; a read of the member after gives None
+        init = "\tpl_w->timer0 = 5 ;\n\tvs_sys_w->atck_cnt[pl_w->pl_no] ++ ;"
+        self.assertEqual(self._run(init).total, 5)
+        self.assertIsNone(self._run(init, "\tif( vs_sys_w->atck_cnt[0] ) pl_stand_ret( pl_w ) ;"))
+
+    def test_a_screen_write_is_kept_nowhere_and_a_screen_read_gives_none(self):
+        init = "\tpl_w->timer0 = 5 ;\n\tscr_work.quake_level = 1 ;\n\tscr_work.quake_flag = 1 ;"
+        self.assertEqual(self._run(init).total, 5)
+        self.assertIsNone(self._run(init, "\tif( scr_work.quake_flag ) pl_stand_ret( pl_w ) ;"))
+
+    def test_a_macro_of_the_file_is_read_where_the_routine_names_it(self):
+        text = "#define LW\t( ( PL29_LOCAL_W * )pl_w->tlocal )\n#define F(x)\t( x )\n#define TEN 10\n"
+        self.assertEqual(rr.file_defines(text), {"LW": "( ( PL29_LOCAL_W * )pl_w->tlocal )", "TEN": "10"})
+        init = "\tpl_w->timer0 = T5 ;"
+        self.assertEqual(self._run(init, file_defs={"T5": "( 2 + 3 )"}).total, 5)
+        self.assertIsNone(self._run(init))
+
+    def test_juggernaut_punch_and_quake_read_lw(self):
+        # `#define LW ( ( PL29_LOCAL_W * )pl_w->tlocal )` (src/s_pl29.c:24) and the screen quake of punch_end (:1070-1071);
+        # the totals are st + act + rec - 1 of the measured rows (docs/movelists/mismatches.json: 23/9/62 and 18/6/56)
+        self.assertEqual(_row_run(0x29, "sp_punch", "HP").total, 23 + 9 + 62 - 1)
+        self.assertEqual(_row_run(0x29, "sp_quake", "HP").total, 18 + 6 + 56 - 1)
+
+    def test_a_button_read_while_the_input_presses_buttons_gives_none(self):
+        init = "\tpl_w->timer0 = 5 ;"
+        wait = "\tif( pl_w->pl_sw_now & KEY_KICK ) pl_w->timer0 = 9 ;"
+        self.assertEqual(self._run(init, wait).total, 5)
+        self.assertIsNone(self._run(init, wait, presses=True))
+        self.assertTrue(any("presses buttons" in why for _, why in ct.unknown_log))
+
+    def test_chun_li_hyakuretsukyaku_mashed_gives_none(self):
+        # the job mashes LK; the move reads `pl_sw_now & KEY_KICK` in every call (src/s_pl1b.c:1861): measured total 74, not
+        # the 38 the button rule gives
+        self.assertIsNone(_row_run(0x1B, "sp_hyakuretsu", "LK", presses=True))
+
+    def test_presses_in_move(self):
+        self.assertFalse(gm.presses_in_move("236,LP"))
+        self.assertFalse(gm.presses_in_move(""))
+        self.assertTrue(gm.presses_in_move("LK,LK,LK,LK"))
+        self.assertTrue(gm.presses_in_move("236,HP,w:20,HP"))
+        self.assertTrue(gm.presses_in_move("[HP]"))
+
+    def test_the_act_st_the_command_sets(self):
+        # Ryu's hadou_ck sets N_SPECIAL after its check (src/s_pl00.c:133-139); his Shinkuu Hadouken is a hyper, N_SUPER
+        self.assertEqual(gm.move_act_st(0x00, [0]), 21)
+        self.assertEqual(gm.move_act_st(0x00, [5]), 29)
+
+    def test_the_run_starts_with_the_act_st_the_main_routine_tests(self):
+        main = "void pl0d_main( PLAYER_WORK *pl_w )\n{\n\tif( pl_w->act_st != N_SPECIAL ) pl_w->timer0 = 1 ;\n}\n"
+        src = mc._src_from_text(self.SRC % ("\tpl_w->timer0 = 5 ;", "") + main)
+        self.assertEqual(_run(0x0D, "sp_a", 0, source=src, main="pl0d_main", act_st=21).total, 5)
+        self.assertEqual(_run(0x0D, "sp_a", 0, source=src, main="pl0d_main", act_st=29).total, 1)
+        self.assertIsNone(_run(0x0D, "sp_a", 0, source=src, main="pl0d_main"))
+
+    def test_a_hit_stop_the_main_routine_sets_gives_none(self):
+        # pl_move_fight calls the move only outside a hit stop (src/pl_main.c:259-267), which the run does not model
+        main = "void pl0d_main( PLAYER_WORK *pl_w )\n{\n\tif( pl_w->routine_2 ) pl_w->hit_stop = 3 ;\n}\n"
+        src = mc._src_from_text(self.SRC % ("\tpl_w->timer0 = 5 ;", "") + main)
+        self.assertIsNone(_run(0x0D, "sp_a", 0, source=src, main="pl0d_main"))
+        self.assertTrue(any("hit stop" in why for _, why in ct.unknown_log))
+
+
+class MainPathTests(unittest.TestCase):
+    """Task 4.3d: a test in the main routine on a value the run does not hold is followed both ways (`Machine._main_paths`)."""
+
+    def setUp(self):
+        ct.unknown_log.clear()
+
+    def _run(self, body):
+        return MainRoutineTests()._run(body)
+
+    def test_both_sides_of_an_and_are_followed(self):
+        # every path leaves sub_no at 1: the move's timer ends it
+        self.assertEqual(self._run("\tif( pl_w->routine_2 && pl_w->hit_flag ) pl_w->sub_no = 1 ;").total, 5)
+
+    def test_paths_that_leave_a_field_at_two_values_make_it_not_known(self):
+        self.assertIsNone(self._run("\tif( pl_w->routine_2 && ( pl_w->hit_flag || pl_w->catch_flag ) ) pl_w->sub_no = 0 ;"))
+
+    def test_a_field_no_path_changes_keeps_its_value(self):
+        # Sakura's main routine clears her armour flag on a hit (src/s_pl22.c:431-442): the timer the move set is kept
+        body = "\tif( pl_w->hit_flag ){ pl_w->dmg_flag = 0 ; pl_w->sub_no = 1 ; }"
+        self.assertEqual(self._run(body).total, 5)
+
+    def test_a_path_that_ends_the_move_makes_the_main_routine_not_known(self):
+        # the main routine's writes then read None; sub_no is one of them, and the move reads it
+        self.assertIsNone(self._run("\tif( pl_w->routine_2 && pl_w->hit_flag ){ pl_w->sub_no = 0 ; pl_stand_ret( pl_w ) ; }"))
+
+
 if __name__ == "__main__":
     unittest.main()
