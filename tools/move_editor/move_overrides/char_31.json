@@ -52,8 +52,7 @@
       "non_attack": true
     },
     "sp_hmetamor": {
-      "name": "Hyper Metamorphose (not used)",
-      "skip": true
+      "name": "Hyper Metamorphose (gamma team hyper)"
     }
   }
 }

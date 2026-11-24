@@ -41,15 +41,22 @@
         }
       },
       "states_add": [
-        [
-          21,
-          44,
-          "Omega Strike: reach (level 0)"
-        ]
+        {
+          "state": [21, 44],
+          "label": "Omega Strike: reach (level 0)",
+          "versions": ["LK"],
+          "source": "s_pl30.c:1581-1583,1604-1605 (strike_init plays strike_tbl[lw->level][0]: 0x2c at level 0, a light kick)"
+        },
+        {
+          "state": [21, 43],
+          "label": "Omega Strike: reach (level 1)",
+          "versions": ["HK"],
+          "source": "s_pl30.c:1581-1583,1604-1605 (strike_tbl[lw->level][0] is 0x2b at level 1, a heavy kick: strike_ck, s_pl30.c:227-228)"
+        }
       ],
       "spawn": {
         "step": true,
-        "source": "s_pl30.c:1591-1611 (strike_init sets animation strike_tbl[level][0] = 0x2c and runs strike_throw in the same call)"
+        "source": "s_pl30.c:1591-1611 (strike_init sets animation strike_tbl[level][0], 0x2c for LK and 0x2b for HK, and runs strike_throw in the same call)"
       },
       "hits_add": [
         {

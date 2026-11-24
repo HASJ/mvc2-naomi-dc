@@ -33,12 +33,10 @@
       }
     },
     "sp_fatal": {
-      "name": "Fatal Claw (not used)",
-      "skip": true
+      "name": "Fatal Claw (not used)"
     },
     "sp_charge": {
-      "name": "Berserker Charge (not used)",
-      "skip": true
+      "name": "Berserker Charge (not used)"
     }
   }
 }

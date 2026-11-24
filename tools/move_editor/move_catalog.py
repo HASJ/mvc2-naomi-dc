@@ -606,9 +606,11 @@ def _twin_commands(
     buttons to the valid ones. Silver Samurai's `pl2f_sp_elem_p` and `pl2f_sp_elem_k` both run `sp_elem_k`
     (`src/s_pl2f.c:82,241,254,884`), which reads the button only to pick the element (`src/s_pl2f.c:1671-1674`). A type the
     file compares (`compared`, a `pl_sp_type == type` test such as `src/s_pl1f.c:2110`) runs code of its own, so it stays
-    a move apart."""
+    a move apart. When the file compares the first command's own type, every other type runs the other branch of that test,
+    so none is joined: Servbot's `sp_engo` sets the punch's pieces under `if( pl_w->pl_sp_type == pl3a_sp_engo )` and the
+    kick's in its `else` (`src/s_pl3a.c:1509-1515`)."""
     m0 = _TWIN_RE.match(first[0])
-    if not m0:
+    if not m0 or any(c is first and compared(t) for t, c in others):
         return first
     pks = set(first[1])
     for t, c in others:
@@ -784,6 +786,22 @@ def _dfs_collect(
     return out
 
 
+def _set_params(head: str) -> List[str]:
+    """The parameter names of a set function after its first one (the owner's work), in order, from its header line
+    (`CFunc.head`): `void *shl1b_00_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )` gives `["a", "b"]`, the names whose values
+    are a spawn's `args`. Empty when the header cannot be read."""
+    m = re.search(r"\(([^)]*)\)", head or "")
+    if not m:
+        return []
+    names = []
+    for part in m.group(1).split(",")[1:]:
+        w = re.findall(r"[A-Za-z_]\w*", part)
+        if not w:
+            return []
+        names.append(w[-1])
+    return names
+
+
 def _resolve_spawn(
     ev: Event, src: _Src, defs: _Defs, out: _Collected, depth: int, visited: Set[Tuple], standard: bool = True
 ) -> None:
@@ -801,6 +819,7 @@ def _resolve_spawn(
     set_fn = eff_src.funcs[ev.name]
     text = set_fn.text
     # which `type` / `sub_type` values does this spawn create?
+    params = _set_params(set_fn.head)
     types: Optional[List[int]] = None
     lits: List[int] = []
     unresolved = False
@@ -809,12 +828,31 @@ def _resolve_spawn(
         if re.fullmatch(r"0[xX][0-9a-fA-F]+|\d+", rhs):
             lits.append(int(rhs, 0))
         elif ev.args:
-            lits.append(ev.args[0])
+            idx = params.index(rhs) if rhs in params else 0
+            if idx < len(ev.args):
+                lits.append(ev.args[idx])
+            else:
+                unresolved = True
         else:
             unresolved = True
     if lits and not unresolved:
         types = sorted(set(lits))
     subs = sorted({int(x, 0) for x in re.findall(r"->\s*sub_type\s*=\s*(0[xX][0-9a-fA-F]+|\d+)\s*;", text)})
+    # a `sub_type` the set function copies from one of its parameters is the spawn's argument for it: Yun's kick shot is
+    # `shl1b_00_set( pl_w, 4, 2 )` and the set function does `ew->sub_type = b ;` (`src/s_pl1b.c:1263`, `src/shl1b_00.c:21-29`).
+    # Any other `sub_type` assignment (a loop counter) leaves the literal reading as it was.
+    sub_vals: List[int] = []
+    for sm in re.finditer(r"->\s*sub_type\s*=\s*([^;]+);", text):
+        rhs = sm.group(1).strip()
+        if re.fullmatch(r"0[xX][0-9a-fA-F]+|\d+", rhs):
+            sub_vals.append(int(rhs, 0))
+        elif rhs in params and params.index(rhs) < len(ev.args):
+            sub_vals.append(ev.args[params.index(rhs)])
+        else:
+            sub_vals = []
+            break
+    if sub_vals:
+        subs = sorted(set(sub_vals))
     extra: Dict[str, Sequence[int]] = {}
     bindings: Dict[str, Sequence[int]] = {}
     if types is not None:
@@ -1299,7 +1337,11 @@ _VC_BRANCH_RE = re.compile(r"\bteam_type\s*[!=]=\s*3\b|\b3\s*[!=]=\s*pl_w\s*->\s
 
 def _add_vc_states(states: List[StateInfo], vc_states: List[StateInfo]) -> None:
     """Adds to `states` the states of `vc_states` (the walk that follows the Variable Counter's branches) that `states` lacks,
-    marked `vc_only`, at the end; a state both walks play gains the hit rows the second walk gives it, after its own."""
+    marked `vc_only`, at the end; a state both walks play gains the hit rows the second walk gives it, after its own, for each
+    version the first walk gave it rows. A version the first walk gave none gains none: the editor's hit sync takes a state's
+    first row, and a Variable Counter's row would stand first (Ryu's fireball state 21:13 holds no row of its own, the shot
+    plays row 48 and only the Variable Counter's branch gives 87, `src/shl00_00.c:21-26,83-85,213`). The move's hit list
+    keeps the Variable Counter's row, marked (`HitInfo.vc_only`)."""
     have = {s.ref: s for s in states}
     for st in vc_states:
         cur = have.get(st.ref)
@@ -1309,7 +1351,9 @@ def _add_vc_states(states: List[StateInfo], vc_states: List[StateInfo]) -> None:
             have[st.ref] = st
             continue
         for vkey, ids in st.hits.items():
-            row = cur.hits.setdefault(vkey, [])
+            row = cur.hits.get(vkey)
+            if not row:
+                continue
             row.extend(h for h in ids if h not in row)
 
 
@@ -1755,6 +1799,50 @@ def _ref(v) -> Tuple[int, int]:
     return int(v[0]), int(v[1])
 
 
+def _override_versions(move: MoveEntry, entry: dict, field_name: str) -> Set[str]:
+    """The `versions` of an object entry of `hits_add` or `states_add`: a list of the move's version keys. Left out, or holding
+    `"*"`, it is every version, which the catalog stores as an empty set (`states_for`, `hits_for`). Anything else raises
+    `ValueError` with the move's key, so that a malformed override names itself."""
+    raw = entry.get("versions")
+    if raw is None:
+        return set()
+    if not isinstance(raw, list) or not all(isinstance(v, str) for v in raw):
+        raise ValueError(f"the `versions` of a `{field_name}` entry of {move.key} must be a list of version keys, not {raw!r}")
+    versions = set(raw)
+    if "*" in versions:
+        return set()
+    unknown = versions - {v.key for v in move.versions}
+    if unknown:
+        raise ValueError(f"a `{field_name}` entry of {move.key} names versions the move lacks: {sorted(unknown)}")
+    return versions
+
+
+def _add_state(move: MoveEntry, add) -> None:
+    """One `states_add` entry: `[group, anim]` or `[group, anim, "label"]` (every version), `"G:A"`, or the object form
+    `{"state": [21, 43], "label": "...", "versions": ["HK"], "source": "s_pl30.c:1582-1583"}` for a state only some versions
+    play (Omega Strike plays `strike_tbl[lw->level][0]`: 0x2c for LK, 0x2b for HK, `src/s_pl30.c:1582-1583,1605`). The object
+    form needs its `source`. A state the move already lists is left as it is by the list form; the object form gives it the
+    versions it names, unless it is every version's already."""
+    obj = isinstance(add, dict)
+    if obj:
+        if not str(add.get("source") or "").strip():
+            raise ValueError(f"a `states_add` entry of {move.key} needs a `source` (s_plXX.c:line)")
+        if "state" not in add:
+            raise ValueError(f"a `states_add` entry of {move.key} needs a `state` ([group, anim])")
+        ref = _ref(add["state"])
+        versions = _override_versions(move, add, "states_add")
+        label = str(add.get("label") or "")
+    else:
+        ref = _ref(add)
+        versions = set()
+        label = add[2] if len(add) > 2 and not isinstance(add, str) else ""
+    cur = next((s for s in move.states if s.ref == ref), None)
+    if cur is None:
+        move.states.append(StateInfo(ref[0], ref[1], label=label, versions=versions, custom_label=True))
+    elif obj and cur.versions:  # an empty set is every version already
+        cur.versions = cur.versions | versions if versions else set()
+
+
 def _add_hit_row(move: MoveEntry, h: dict) -> None:
     """A `hits_add` entry in its object form: `{"no": "0x39", "label": "...", "versions": ["LK"], "source": "s_pl30.c:1607-1608"}`.
 
@@ -1763,11 +1851,13 @@ def _add_hit_row(move: MoveEntry, h: dict) -> None:
     `source` line is required: it cites the code the row was read from. A row the move already lists gains the versions."""
     if not str(h.get("source") or "").strip():
         raise ValueError(f"a `hits_add` entry of {move.key} needs a `source` (s_plXX.c:line)")
-    no = int(str(h["no"]), 0)
-    versions = {str(v) for v in h.get("versions") or ()}
-    unknown = versions - {v.key for v in move.versions} - {"*"}
-    if unknown:
-        raise ValueError(f"a `hits_add` entry of {move.key} names versions the move lacks: {sorted(unknown)}")
+    if "no" not in h:
+        raise ValueError(f"a `hits_add` entry of {move.key} needs a `no` (the hit row)")
+    try:
+        no = int(str(h["no"]), 0)
+    except ValueError:
+        raise ValueError(f"the `no` of a `hits_add` entry of {move.key} is not a number: {h['no']!r}") from None
+    versions = _override_versions(move, h, "hits_add")
     cur = next((x for x in move.hits if x.atck_no == no), None)
     if cur is None:
         move.hits.append(HitInfo(no, versions, label=str(h.get("label") or "")))
@@ -1829,9 +1919,7 @@ def apply_overrides(cat: CharCatalog, char_id: int, overrides: Optional[dict] = 
         rem = {_ref(r) for r in mo.get("states_remove", [])}
         move.states = [s for s in move.states if s.ref not in rem]
         for add in mo.get("states_add", []):
-            ref = _ref(add)
-            if not any(s.ref == ref for s in move.states):
-                move.states.append(StateInfo(ref[0], ref[1], label=add[2] if len(add) > 2 and not isinstance(add, str) else "", custom_label=True))
+            _add_state(move, add)
         order = [_ref(r) for r in mo.get("state_order", [])]
         if order:
             pos = {r: i for i, r in enumerate(order)}

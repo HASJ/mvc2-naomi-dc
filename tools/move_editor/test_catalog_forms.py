@@ -209,8 +209,14 @@ class GroundOrAirStatesTests(unittest.TestCase):
     def test_each_stance_spawns_its_own_ball(self) -> None:
         # `webball_shot` (`src/s_pl0c.c:1531-1549`) spawns the ball with `air` 0 on the ground (`init` keeps STANCE_STAND, :1500)
         # and 1 in the air; the ball's type picks its animations (`src/shl0c_00.c:78-94`, `:187`): 23,2 on the ground, 23,4 in
-        # the air. 23,5 (the air ball landing, `:133-138`) stays in both: the walk does not decide `ew->type`.
-        want = {None: [(23, 5), (0, 0), (23, 2), (23, 4)], False: [(23, 5), (0, 0), (23, 2)], True: [(23, 5), (0, 0), (23, 4)]}
+        # the air. 23,5 (the air ball landing, `:133-138`) stays in both: the walk does not decide `ew->type`. The flight
+        # animation `no + 1` with `no = ew->type * 2` (`:78,94`), 23,1 on the ground and 23,3 in the air, reads since task 4.5c
+        # stores an assignment that only the spawn's pinned type gives (`FunctionWalker._assigned_value`).
+        want = {
+            None: [(23, 1), (23, 3), (23, 5), (0, 0), (23, 2), (23, 4)],
+            False: [(23, 1), (23, 5), (0, 0), (23, 2)],
+            True: [(23, 3), (23, 5), (0, 0), (23, 4)],
+        }
         for vkey in ("LP", "HP"):
             for air, states in want.items():
                 with self.subTest(vkey=vkey, air=air):
@@ -642,6 +648,20 @@ class TwinTypeCommandTests(unittest.TestCase):
         # B.B. Hood's kick Cheer & Fire and Gambit's jumping Cajun Explosion are tested by their routines: no second command
         self.assertEqual(by_key(mc.build_catalog(REPO, 0x1F))["sp_cheer"].alt_commands, [])
         self.assertEqual(by_key(mc.build_catalog(REPO, 0x28))["sp_explosion"].alt_commands, [])
+
+    def test_a_compared_first_type_joins_nothing(self) -> None:
+        # Task 4.5c item 4: the file tests the first command's own type, so the other type runs the `else` branch
+        alts: list = []
+        self.assertEqual(mc._twin_commands(self.P, [(1, self.P), (7, self.K)], alts, lambda t: t == 1), self.P)
+        self.assertEqual(alts, [])
+
+    def test_servbots_engo_kougeki_is_the_punch_command(self) -> None:
+        # `sp_engo` sets the punch's pieces under `if( pl_w->pl_sp_type == pl3a_sp_engo )` and the kick's in its `else`
+        # (`src/s_pl3a.c:1509-1515`): the kick is not a second command of the punch's row. The name is the command's own
+        # comment, "Engo Kougeki, punch" (`src/s_pl3a.c:62`; the kick is "Engo Kougeki, kick", `:65`)
+        engo = by_key(mc.build_catalog(REPO, 0x3A))["sp_engo"]
+        self.assertEqual((engo.command, engo.alt_commands), ("214+P", []))
+        self.assertEqual(engo.name, "Engo Kougeki, punch")
 
 
 def _fn(text: str):
@@ -1128,6 +1148,193 @@ class UnreadCommandArrayTests(unittest.TestCase):
         text += "static Uint8 c_ck( PLAYER_WORK *pl_w )\n{\n\tif( !com_nml_ck( pl_w, com_c, &pl_w->com_w2 ) ) return 0 ;\n\tpl_w->routine_2 = 1 ;\n\treturn 1 ;\n}\n"
         src = mc._src_from_text(text)
         self.assertEqual(mc._start_routine_2(src, defs, [5]), {"ground": None, "air": None})  # `c_ck` gives 1 where the others give 0
+
+
+class PinnedFieldAssignTests(unittest.TestCase):
+    """Task 4.5c item 1: a field assigned from the type the spawn pins keeps its value, so a `pl_char_set` that reads the field
+    gives its state. Psylocke's shot sets `ew->char_no.b.no = ew->type + 2 ;` and plays `pl_char_set( ew, ew->char_no.b.grp,
+    ew->char_no.b.no )` (`src/shl08_00.c:102-104`); the ground spawn gives the type `atck_level` (`src/s_pl08.c:1323`)."""
+
+    BODY = "\tew->char_no.b.grp = 21 ;\n\tew->char_no.b.no = ew->type + 2 ;\n\tpl_char_set( ew, ew->char_no.b.grp, ew->char_no.b.no ) ;\n"
+
+    def _chars(self, body: str, extra=None) -> list:
+        text = "static void g_init( PLAYER_WORK *ew )\n{\n" + body + "}\n"
+        defs = mc._parse_defs(REPO, 0x08).values
+        events = csrc.FunctionWalker(defs, [(0, 0)], extra).walk(mc._src_from_text(text).funcs["g_init"])
+        return sorted({(e.group, e.value) for e in events if e.kind == "char"})
+
+    def test_a_field_from_the_pinned_type_gives_the_state(self) -> None:
+        self.assertEqual(self._chars(self.BODY, {"type": [0]}), [(21, 2)])
+        self.assertEqual(self._chars(self.BODY, {"type": [1]}), [(21, 3)])
+
+    def test_a_field_whose_combinations_disagree_gives_no_state(self) -> None:
+        # two types in one walk: the field has two values, which the walk does not keep apart
+        self.assertEqual(self._chars(self.BODY, {"type": [0, 1]}), [])
+        self.assertEqual(self._chars(self.BODY), [])  # no pinned type: unread, as before
+
+    def test_the_psy_blast_shot_plays_its_own_animation(self) -> None:
+        blast = by_key(mc.build_catalog(REPO, 0x08))["sp_blast"]
+        for vkey, anim in (("LP", 2), ("HP", 3)):
+            with self.subTest(vkey=vkey):
+                shots = [(s.group, s.anim) for s in blast.states_for(vkey, air=False) if s.effect]
+                self.assertIn((21, anim), shots)
+                self.assertNotIn((21, 5 - anim), shots)  # the other version's shot
+
+    def test_without_the_reader_the_states_are_todays(self) -> None:
+        with mock.patch.object(csrc.FunctionWalker, "_assigned_value", lambda self, rhs, v: csrc.c_eval(rhs, self._env_for(v, {}))):
+            blast = by_key(mc.build_catalog(REPO, 0x08))["sp_blast"]
+        self.assertNotIn((21, 2), [(s.group, s.anim) for s in blast.states_for("LP", air=False) if s.effect])
+
+
+class IntegerSuffixTests(unittest.TestCase):
+    """Task 4.5c item 5: an integer literal with a `U` or `L` suffix is its number. Character 20's `sp_delta` sets its start
+    with `pl_char_set( pl_w, Char_Special, pl_w->atck_level ? 1U : 0U )` (`src/s_pl20.c:1124`) and character 24's `sp_spike` with
+    `pl_w->char_no.b.no = pl_w->atck_level ? 2 : 0U` (`src/s_pl24.c:1086-1087`)."""
+
+    def test_suffixed_literals_read(self) -> None:
+        self.assertEqual(csrc.c_eval("a ? 1U : 0U", {"a": 1}), 1)
+        self.assertEqual(csrc.c_eval("a ? 1U : 0U", {"a": 0}), 0)
+        self.assertEqual(csrc.c_eval("0x10UL + 2l", {}), 0x12)
+
+    def test_the_start_animations_join_the_moves(self) -> None:
+        for cid, key, starts in ((0x20, "sp_delta", {"LK": 0, "HK": 1}), (0x24, "sp_spike", {"LK": 0, "HK": 2})):
+            move = by_key(mc.build_catalog(REPO, cid))[key]
+            for vkey, anim in starts.items():
+                with self.subTest(cid=cid, vkey=vkey):
+                    refs = _refs(move.states_for(vkey, air=False))
+                    self.assertEqual(refs[0], (21, anim))
+
+
+class SetParamSpawnTests(unittest.TestCase):
+    """Task 4.5c item 5: a set function that copies a parameter into `type` or `sub_type` gives the spawn's argument for that
+    parameter. Character 0d's charge plays `pls0d_00_set( pl_w, 5, 0 )` and his upward charge `pls0d_00_set( pl_w, 5, 1 )`
+    (`src/s_pl0d.c:1169,1417`); the set function does `ew->type = type ; ew->sub_type = no ;` (`src/pls0d_00.c:26-37`) and the
+    effect plays `pls0d_00_d_tbl[ew->sub_type][1]` (`src/pls0d_00.c:246`)."""
+
+    def test_set_params_reads_the_header(self) -> None:
+        self.assertEqual(mc._set_params("void *shl1b_00_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )"), ["a", "b"])
+        self.assertEqual(mc._set_params("PLAYER_WORK *pls0d_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )"), ["type", "no"])
+        self.assertEqual(mc._set_params("void x_set( PLAYER_WORK *pl_w )"), [])
+        self.assertEqual(mc._set_params(""), [])
+
+    def test_the_sub_type_argument_picks_the_effect(self) -> None:
+        moves = by_key(mc.build_catalog(REPO, 0x0D))
+        for key, anim, other in (("sp_charge", 5, 6), ("sp_ucharge", 6, 5)):
+            with self.subTest(key=key):
+                effects = [(s.group, s.anim) for s in moves[key].states_for("LK", air=False) if s.effect]
+                self.assertIn((23, anim), effects)
+                self.assertNotIn((23, other), effects)
+
+
+def _lk_hk_move() -> mc.MoveEntry:
+    m = mc.MoveEntry("sp_x", "X")
+    m.versions = [mc.Version("LK", "Light Kick (LK)", ((0, 1),)), mc.Version("HK", "Heavy Kick (HK)", ((1, 1),))]
+    return m
+
+
+class OverrideEntryTests(unittest.TestCase):
+    """Task 4.5c item 2 (review 4.5a-b, findings 3 and 4): a `states_add` entry can name its versions, and a malformed
+    `hits_add` or `states_add` entry raises a `ValueError` that names the move."""
+
+    def test_omega_strike_plays_the_reach_of_its_level(self) -> None:
+        # `strike_init` plays `strike_tbl[lw->level][0]`: 0x2c (44) for LK, 0x2b (43) for HK (`src/s_pl30.c:1581-1583,1604-1605`)
+        strike = by_key(mc.build_catalog(REPO, 0x30))["sp_strike"]
+        lk = {(s.group, s.anim) for s in strike.states_for("LK")}
+        hk = {(s.group, s.anim) for s in strike.states_for("HK")}
+        self.assertIn((21, 44), lk)
+        self.assertNotIn((21, 43), lk)
+        self.assertIn((21, 43), hk)
+        self.assertNotIn((21, 44), hk)
+
+    def test_a_star_is_every_version(self) -> None:
+        m = _lk_hk_move()
+        mc._add_hit_row(m, {"no": "0x39", "versions": ["*"], "source": "s"})
+        self.assertEqual(m.primary_hit("LK"), 0x39)
+        self.assertEqual(m.primary_hit("HK"), 0x39)
+        mc._add_state(m, {"state": [21, 44], "versions": ["*"], "source": "s"})
+        self.assertEqual([(s.group, s.anim) for s in m.states_for("HK")], [(21, 44)])
+
+    def test_a_malformed_entry_names_the_move(self) -> None:
+        for bad in (
+            {"versions": ["LK"], "source": "s"},  # no `no`
+            {"no": "row", "source": "s"},  # not a number
+            {"no": 57, "versions": "LK", "source": "s"},  # not a list
+            {"no": 57, "versions": [1], "source": "s"},
+            {"no": 57, "versions": ["LP"], "source": "s"},  # a version the move lacks
+            {"no": 57},  # no source
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, "sp_x"):
+                    mc._add_hit_row(_lk_hk_move(), bad)
+        for bad in ({"state": [21, 44]}, {"versions": ["LK"], "source": "s"}, {"state": [21, 44], "versions": "HK", "source": "s"}):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, "sp_x"):
+                    mc._add_state(_lk_hk_move(), bad)
+
+    def test_the_list_forms_read_as_before(self) -> None:
+        m = _lk_hk_move()
+        m.states = [mc.StateInfo(21, 1, versions={"LK"})]
+        mc._add_state(m, [21, 1, "kept"])  # a state the move lists is left as it is
+        mc._add_state(m, [21, 2, "new"])
+        self.assertEqual([(s.ref, s.versions) for s in m.states], [((21, 1), {"LK"}), ((21, 2), set())])
+        cat = mc.CharCatalog(0x30, moves=[_lk_hk_move()])
+        mc.apply_overrides(cat, 0x30, {"moves": {"sp_x": {"hits_add": [[48, "a row"]]}}})
+        self.assertEqual(cat.moves[0].primary_hit("HK"), 48)
+
+
+class VariableCounterSyncTests(unittest.TestCase):
+    """Task 4.5c item 2 (review 4.5a-b, finding 5): a state gains a Variable Counter's row only for a version whose own rows it
+    already lists, so the editor's hit sync (`app.py`, `_sync_hit_from_action`, the first row) never picks it."""
+
+    def test_the_ryu_fireball_state_lists_no_variable_counter_row(self) -> None:
+        # the shot plays row 48 (`src/shl00_00.c:21-26,83,213`); 87 is the Variable Counter's (`src/shl00_00.c:84-85`)
+        moves = by_key(mc.build_catalog(REPO, 0x00))
+        for key in ("sp_hadou", "sp_jhadou"):
+            move = moves[key]
+            with self.subTest(key=key):
+                st = next(s for s in move.states if s.ref == (21, 13))
+                for vkey in ("LP", "HP"):
+                    self.assertNotIn(87, st.hits.get(vkey, []))
+                self.assertTrue(any(h.atck_no == 87 and h.vc_only for h in move.hits))  # the move keeps the row, marked
+
+    def test_a_version_with_rows_gains_the_variable_counters_after_them(self) -> None:
+        own = mc.StateInfo(21, 0, hits={"LP": [49]})
+        vc = mc.StateInfo(21, 0, hits={"LP": [70], "HP": [71]})
+        mc._add_vc_states([own], [vc])
+        self.assertEqual(own.hits, {"LP": [49, 70]})
+
+
+class RowlessOverrideTests(unittest.TestCase):
+    """Task 4.5c item 3: a move whose command no check routine reads has no page row (`gen_movelists.build_moves` leaves out
+    a move with no command), so its `skip` and `measure` fields are read by nothing; its name is still read, by the move
+    editor's "Other" list (`MoveEntry.dropdown_label`, `app.py:2470-2476`) and its state labels."""
+
+    ROWLESS = {0x1F: ["sp02"], 0x29: ["pl_stand_ret"], 0x2F: ["sp_bushin"], 0x31: ["sp_hmetamor"], 0x39: ["sp_fatal", "sp_charge"]}
+
+    def test_no_row_field_sits_on_a_move_with_no_command(self) -> None:
+        for cid in self.ROWLESS:
+            moves = by_key(mc.build_catalog(REPO, cid))
+            for key, mo in (mc.load_overrides(cid).get("moves") or {}).items():
+                if key in moves and ("skip" in mo or "measure" in mo):
+                    with self.subTest(char=f"{cid:02x}", key=key):
+                        self.assertTrue(moves[key].command, "a page-row field on a move with no row")
+
+    def test_the_rowless_moves_keep_their_names(self) -> None:
+        names = {
+            (0x1F, "sp02"): "Unused 63214+P (no effect)",  # `com_sp02` is named nowhere else (`src/s_pl1f.c:36`)
+            (0x29, "pl_stand_ret"): "Unused 214+KK (no effect)",
+            (0x2F, "sp_bushin"): "Bushin (not used)",
+            # the gamma type's team hyper: `pl31_sp_unison` gives it to `pl_personal` 2 (`src/s_pl31.c:2748-2750`)
+            (0x31, "sp_hmetamor"): "Hyper Metamorphose (gamma team hyper)",
+            (0x39, "sp_fatal"): "Fatal Claw (not used)",
+            (0x39, "sp_charge"): "Berserker Charge (not used)",
+        }
+        for cid, keys in self.ROWLESS.items():
+            moves = by_key(mc.build_catalog(REPO, cid))
+            for key in keys:
+                with self.subTest(char=f"{cid:02x}", key=key):
+                    self.assertEqual(moves[key].command, "")
+                    self.assertEqual(moves[key].name, names[(cid, key)])
 
 
 class EntrySignatureTests(unittest.TestCase):

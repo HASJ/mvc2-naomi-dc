@@ -2830,10 +2830,19 @@ class AssistStanceRowTests(unittest.TestCase):
         return {k: v for k, v in (mc.load_overrides(0x00) or {}).items() if k != "assists"}
 
     def test_the_omega_red_beta_assist_takes_the_strike_row_of_its_level(self):
-        # `strike_tbl[1][2]` is 0x3a, the heavy kick's row (`src/s_pl30.c:1581-1585,1607`): damage 16, a launch
-        props = _assist_rows(0x30)["beta"].props
-        self.assertIn("Dmg:16", props)
-        self.assertIn("Launch", props)
+        # `strike_tbl[1][2]` is 0x3a, the heavy kick's row (`src/s_pl30.c:1581-1585,1607`): damage 16, a launch. Rows 0x39, 0x3a,
+        # 0x3b and the Variable Counter's 70 all have damage 16, so the row number is what tells them apart: the assist enters
+        # with level 1 (`src/s_pl30.c:2456-2458`), the HK version, and takes that version's row in the stance its row keeps
+        row = _assist_rows(0x30)["beta"]
+        self.assertIn("Dmg:16", row.props)
+        self.assertIn("Launch", row.props)
+        info = fd.parse_assist_details(REPO, 0x30)["beta"]
+        cat = mc.build_catalog(REPO, 0x30)
+        move = cat.move_for_sp(mc._parse_defs(REPO, 0x30).values.get(info.macro))
+        vkey = gm._assist_version(move, info.level)
+        self.assertEqual(vkey, "HK")
+        self.assertEqual(move.primary_hit(vkey, row.air), 0x3A)
+        self.assertEqual(move.primary_hit("LK", row.air), 0x39)  # the other level's row, which the assist does not take
 
     def test_no_assist_row_shows_zero_damage(self):
         for cid in (0x00, 0x30):

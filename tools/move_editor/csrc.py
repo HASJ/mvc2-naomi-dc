@@ -179,7 +179,7 @@ class Unknown(Exception):
 
 
 _TOKEN_RE = re.compile(
-    r"\s*(0[xX][0-9a-fA-F]+|\d+\.\d*(?:[eE][-+]?\d+)?f?|\d+|[A-Za-z_]\w*|<<|>>|<=|>=|==|!=|&&|\|\||[-+*/%&|^~!<>?:(),\[\]])"
+    r"\s*(0[xX][0-9a-fA-F]+[uUlL]*|\d+\.\d*(?:[eE][-+]?\d+)?f?|\d+[uUlL]*|[A-Za-z_]\w*|<<|>>|<=|>=|==|!=|&&|\|\||[-+*/%&|^~!<>?:(),\[\]])"
 )
 _CAST_RE = re.compile(r"\(\s*(?:const\s+)?(?:Sint\d+|Uint\d+|int|short|char|long|unsigned)\s*\)")
 
@@ -271,10 +271,11 @@ class _Parser:
             node = self.ternary()
             self.eat(")")
             return node
-        if re.fullmatch(r"0[xX][0-9a-fA-F]+", tok):
-            return ("num", int(tok, 16))
-        if re.fullmatch(r"\d+", tok):
-            return ("num", int(tok))
+        # an integer constant's `U` and `L` suffixes do not change its value (`pl_w->atck_level ? 1U : 0U`, `src/s_pl20.c:1124`)
+        if re.fullmatch(r"0[xX][0-9a-fA-F]+[uUlL]*", tok):
+            return ("num", int(tok.rstrip("uUlL"), 16))
+        if re.fullmatch(r"\d+[uUlL]*", tok):
+            return ("num", int(tok.rstrip("uUlL")))
         if re.match(r"\d", tok):
             raise Unknown("float")
         if re.fullmatch(r"[A-Za-z_]\w*", tok):
@@ -917,6 +918,22 @@ class FunctionWalker:
             e[TABLES_KEY] = self._tbl  # type: ignore[assignment]
         return e
 
+    def _assigned_value(self, rhs: str, v: Ver) -> int:
+        """The value an assignment gives a field in version `v`. A value the walk's own fields give is that value; a value that
+        reads a field only the spawn pins (`extra`: a shot's `type` and `sub_type`) is the one every pinned combination gives.
+        Psylocke's shot sets `ew->char_no.b.no = ew->type + 2 ;` and plays `pl_char_set( ew, ew->char_no.b.grp,
+        ew->char_no.b.no )` (`src/shl08_00.c:102-104`), with the type its spawn gives (`src/s_pl08.c:1322-1323`). Raises
+        `Unknown` when the combinations disagree or one cannot be read."""
+        try:
+            return c_eval(rhs, self._env_for(v, {}))
+        except Unknown:
+            if not self.extra:
+                raise
+        vals = {c_eval(rhs, self._env_for(v, combo)) for combo in self._combos()}
+        if len(vals) != 1:
+            raise Unknown(rhs)
+        return vals.pop()
+
     def _switch_value(self, expr: str) -> Optional[int]:
         """The one value `switch( expr )` has in every version and combination of this walk, or None. Only a switch on the
         values the walk pins (`extra`: a shot's `type` and `sub_type` from its spawn; `form_env`: the form) is decided, so a
@@ -1391,7 +1408,7 @@ class FunctionWalker:
             sure = not (lhs in self.start and obj == "pl_w") or self._runs_for_sure(fn, lineno)
             for v in sorted(allowed):
                 try:
-                    self.env[v][lhs] = c_eval(rhs, self._env_for(v, {}))
+                    self.env[v][lhs] = self._assigned_value(rhs, v)
                 except Unknown:
                     self.env[v].pop(lhs, None)
                 if lhs in self.start and obj == "pl_w":

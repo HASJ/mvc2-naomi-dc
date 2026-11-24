@@ -15,8 +15,7 @@
       "name": "Hyakuretsutou"
     },
     "sp_bushin": {
-      "name": "Bushin (not used)",
-      "skip": true
+      "name": "Bushin (not used)"
     },
     "sp_elem_k": {
       "name": "Toki-Rai / Toki-Hyo / Toki-En (P / LK / HK)"
