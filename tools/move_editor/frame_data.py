@@ -36,7 +36,7 @@ import struct
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 
 from . import c_data
 from .c_data import CGFrame, FrameBox, HitData, to_s8
@@ -55,6 +55,9 @@ from .constants import (
     compute_move_physics,
 )
 from .pl_dat import PlDatArchive
+
+if TYPE_CHECKING:
+    from .flash_call import FlashCall
 
 SPR_PRM_ROWS_SENTINEL = 32
 SPR_PRM_ROWS = 16
@@ -368,6 +371,7 @@ class TimingResult:
     chain_note: str = ""  # how a multi-state move was assembled (empty for a single state)
     rows: Tuple[Tuple[int, int, int], ...] = ()  # every animation row as (ticks, prm, end flag); `hit_stop_gain` walks it
     hit_row: int = -1  # the index in `rows` of the frame the last hit connects on
+    flash_cite: str = ""  # the routine line that starts the super freeze, when the model took its call off (`flash_call`)
 
     @property
     def is_attack(self) -> bool:
@@ -522,12 +526,49 @@ class SpawnHint:
     type_mask: int = 0
 
 
+def _flash_match(flash: "FlashCall", f: CGFrame) -> bool:
+    x = (f.prm if flash.flag == "prm" else f.ftype) & 0xFF
+    if flash.value is not None:
+        return x == flash.value & 0xFF
+    return bool(x & flash.mask) if flash.mask else x != 0
+
+
+def _flash_tick(flash: Optional["FlashCall"], laid, hold_dur: int) -> Optional[int]:
+    """The model tick of the call that starts the super freeze, over `laid` (the fighter states the model lays end to
+    end, frame 0 of the first on tick 1, before any step is taken off). `"type"`: the tick that loads the first frame
+    whose code the routine tests. `"end_same"`: the first tick after the state ends (the call that sets the next one).
+    None when the flash's state is not laid, a hold sentinel comes first, frame 0 already carries the code (the call
+    that tests it is not read) or the trigger takes nothing off (`"end_next"`, see `flash_call`)."""
+    if flash is None or flash.trigger not in ("type", "end_same"):
+        return None
+    start = 1
+    for g, a, fr, t in laid:
+        if (g, a) != flash.state:
+            if t.has_hold:
+                return None  # a hold before the flash's state: its tick depends on a button or a code timer
+            start += t.total
+            continue
+        if flash.trigger == "end_same":
+            return None if t.has_hold else start + t.total
+        tick = start
+        for f in fr:
+            dur, hold = frame_duration(f, hold_dur)
+            if hold:
+                return None
+            if dur and _flash_match(flash, f):
+                return None if tick == start else tick
+            tick += dur
+        return None
+    return None
+
+
 def compute_move_timing(
     data: PlDatCharData,
     states: Sequence[Tuple[int, int, bool]],
     hold_dur: int = HOLD_DUR,
     has_hit: bool = False,
     spawn: Optional[SpawnHint] = None,
+    flash: Optional["FlashCall"] = None,
 ) -> TimingResult:
     """Timing of a move that spans several animation states.
 
@@ -551,6 +592,10 @@ def compute_move_timing(
       box (its hit box comes from the hit row's `range_box`), so with `has_hit` set the first effect state
       with frames counts as the projectile and is active from its first tick.
     * A hold sentinel before the active frame leaves the startup code-defined (`hold_before_active`).
+    * `flash` is the call that starts the move's super freeze (`flash_call`). The frame meter does not count that
+      call (`src/pl_sub.c:1553-1556` sets the flags in it, `ports/port/training/frame_meter.c:103-108` skips such a
+      frame), so when it comes strictly before the first active tick (or the spawn tick) the startup and the total lose
+      one tick; the recovery and the advantage stay.
     """
     fighter = []
     effects = []
@@ -578,18 +623,27 @@ def compute_move_timing(
             spawn is not None and spawn.step and fighter and spawn.step_state in (None, (fighter[0][0], fighter[0][1]))
         )
         chain = [(g, a) for g, a, _, _ in pre[1:] + [fighter[prim]]]
-        if (
+        reduced = (
             stepped
             and pre
             and k < 0
             and not stopped_on_hold
             and shift > 1
             and all(s in spawn.end_entered for s in chain)
-        ):
+        )
+        if reduced:
             shift -= 1  # a quiet state before the attack loses the tick, and each state after it follows it when it ends
         t = _shifted(fighter[prim][3], shift)
+        spent = False
         if stepped and prim == 0:
-            t = _first_tick_spent(t)
+            whole, t = t, _first_tick_spent(t)
+            spent = t is not whole
+        ft = None if stopped_on_hold else _flash_tick(flash, pre + [fighter[prim]], hold_dur)
+        if ft is not None and ft > 1 and (reduced or spent):
+            ft -= 1  # the init routine's step moves every tick after the first one call sooner
+        if ft is not None and t.startup is not None and ft < t.startup and not t.hold_before_active:
+            t = _shifted(t, -1)
+            t.flash_cite = flash.cite  # type: ignore[union-attr]
         if stopped_on_hold:
             t.hold_before_active = True
         if pre:
@@ -655,6 +709,12 @@ def compute_move_timing(
     if any(e[:2] == (eff[0], eff[1]) and e[2] for e in hint.eff_step) and eff_start > 1:
         eff_start -= 1  # the effect's own init routine already ran its animation's first tick
     startup = spawn_tick + eff_start - 1
+    ft = _flash_tick(flash, fighter, hold_dur)
+    flash_cite = ""
+    if ft is not None and ft - step < spawn_tick:
+        startup -= 1  # the meter does not count the call that starts the super freeze
+        fighter_total -= 1
+        flash_cite = flash.cite  # type: ignore[union-attr]
     out = TimingResult(
         startup=startup,
         active=0,
@@ -667,6 +727,7 @@ def compute_move_timing(
         has_hold=hold,
         projectile=True,
         chain_note=f"spawn@{spawn_tick}+{eff[0]}:{eff[1]}",
+        flash_cite=flash_cite,
     )
     return out
 

@@ -87,6 +87,7 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 from move_editor import c_data, code_timing, frame_data as fd, move_catalog as mc  # noqa: E402
+from move_editor import flash_call as flash_reader  # noqa: E402
 from move_editor.constants import CHAR_BY_ID  # noqa: E402
 
 ML_MAGIC = "MVC2ML 1"
@@ -241,6 +242,24 @@ def init_step_of(
             return None  # a routine the reader cannot follow, or that does not set the state in its first call
         return found[0] if all(f.steps == found[0].steps for f in found) else None
     return None
+
+
+def flash_call_of(
+    data: Optional[fd.PlDatCharData],
+    states: Sequence[Tuple[int, int, bool]],
+    routines: Dict[Tuple[int, int], Tuple[str, ...]],
+) -> Optional[flash_reader.FlashCall]:
+    """The call of the move's fighter routines that starts its super freeze (`flash_call.flash_call`); None when the
+    source or a routine is not found, or the reader cannot tell (the row then keeps the timing it had without it)."""
+    if data is None:
+        return None
+    src = mc._load_src(SRC_ROOT / "src" / f"s_pl{data.char_id:02x}.c")
+    if src is None:
+        return None
+    fighter = {(g, a): tuple(routines[(g, a)]) for g, a, eff in states if not eff and routines.get((g, a))}
+    if not fighter:
+        return None
+    return flash_reader.flash_call(src.funcs, fighter, src.tables, _consts_for(data.char_id, src))
 
 
 def _consts_for(char_id: int, src) -> Dict[str, int]:
@@ -612,7 +631,8 @@ def fill_timing(
     row.spawn = dict(spawn or {})
     hit = data.hit(atck_no) if atck_no is not None else None
     hint = spawn_hint_for(data, states, row.routines, row.spawn)
-    timing = fd.compute_move_timing(data, states, has_hit=hit is not None, spawn=hint)
+    flash = flash_call_of(data, states, row.routines) if freeze else None
+    timing = fd.compute_move_timing(data, states, has_hit=hit is not None, spawn=hint, flash=flash)
     timing = apply_loops(data, states, timing, loops)
     # the no-hitbox path below adds up every state of the move, so `then` adds nothing there (also for a hitbox with no hit row)
     extra_busy = busy_timer_extra(data, states, busy_timer, summed=timing.projectile or not timing.is_attack or hit is None)
@@ -711,6 +731,9 @@ def fill_timing(
         row.guard = "auto"
     if timing.chain_note:
         row.notes.append(f"{row.name}: states {timing.chain_note}")
+    if timing.flash_cite and flash is not None:
+        where = f"s_pl{data.char_id:02x}.c:{flash.line}, {flash.func}"
+        row.notes.append(f"{row.name}: the call that starts the super freeze ({where}) is not counted")
 
 
 # ---------------------------------------------------------------------------
