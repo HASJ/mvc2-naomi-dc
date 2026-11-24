@@ -5,6 +5,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -33,6 +35,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "10",
@@ -52,6 +56,8 @@
     "move_id": "cmd_6_hp",
     "move": "Collarbone Breaker",
     "input": "6+HP",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "23",
@@ -80,6 +86,8 @@
     "move_id": "cmd_6_hk",
     "move": "Jumping Kick",
     "input": "6+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -109,6 +117,8 @@
     "move_id": "sp_hadou:LP",
     "move": "Hadouken (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -138,6 +148,8 @@
     "move_id": "sp_hadou:HP",
     "move": "Hadouken (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -167,6 +179,8 @@
     "move_id": "sp_shouryu:LP",
     "move": "Shoryuken (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -195,6 +209,8 @@
     "move_id": "sp_shouryu:HP",
     "move": "Shoryuken (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -223,6 +239,8 @@
     "move_id": "sp_tatsu:LK",
     "move": "Tatsumaki Senpuukyaku (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -254,6 +272,8 @@
     "move_id": "sp_tatsu:HK",
     "move": "Tatsumaki Senpuukyaku (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -286,6 +306,8 @@
     "move_id": "sp_jtatsu:LK",
     "move": "Air Tatsumaki Senpuukyaku (LK)",
     "input": "air 214+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -315,6 +337,8 @@
     "move_id": "sp_jtatsu:HK",
     "move": "Air Tatsumaki Senpuukyaku (HK)",
     "input": "air 214+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -345,6 +369,8 @@
     "move_id": "sp_jhadou:LP",
     "move": "Air Hadouken (LP)",
     "input": "air 236+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -372,6 +398,8 @@
     "move_id": "sp_jhadou:HP",
     "move": "Air Hadouken (HP)",
     "input": "air 236+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -399,6 +427,8 @@
     "move_id": "sp_shinkuu:*",
     "move": "Shinkuu Hadouken",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "28",
@@ -432,6 +462,8 @@
     "move_id": "sp_shinkuu_tatsu:*",
     "move": "Shinkuu Tatsumaki Senpuukyaku",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "26",
@@ -464,6 +496,8 @@
     "move_id": "sp_shin_shouryu:*",
     "move": "Shin Shoryuken",
     "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -497,6 +531,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -524,6 +560,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "13",
@@ -543,6 +581,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -562,6 +602,8 @@
     "move_id": "cmd_j_2lp",
     "move": "Jump Down LP (dive)",
     "input": "j.2LP",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -589,6 +631,8 @@
     "move_id": "cmd_j_8mp",
     "move": "Jump MP, stick up",
     "input": "j.8MP",
+    "kind": "CMD",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -608,6 +652,8 @@
     "move_id": "sp_lariat:*",
     "move": "Double Lariat",
     "input": "PP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -635,6 +681,8 @@
     "move_id": "sp_banish:LP",
     "move": "Banishing Flat (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -664,6 +712,8 @@
     "move_id": "sp_banish:HP",
     "move": "Banishing Flat (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -693,6 +743,8 @@
     "move_id": "sp_lariat@mecha:*",
     "move": "Mecha Double Lariat",
     "input": "PP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -720,6 +772,8 @@
     "move_id": "sp_vodka:*",
     "move": "Vodka Fire (Mecha Zangief)",
     "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -750,6 +804,8 @@
     "move_id": "sp_blizzard:*",
     "move": "Siberian Blizzard (Mecha Zangief)",
     "input": "360+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -779,6 +835,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "10",
@@ -798,6 +856,8 @@
     "move_id": "cmd_4_lk",
     "move": "Back Light Kick",
     "input": "4+LK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -827,6 +887,8 @@
     "move_id": "cmd_j_8mk",
     "move": "Jump MK, stick up",
     "input": "j.8MK",
+    "kind": "CMD",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "6",
@@ -846,6 +908,8 @@
     "move_id": "sp_sonic:LP",
     "move": "Sonic Boom (LP)",
     "input": "[4]6+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -875,6 +939,8 @@
     "move_id": "sp_sonic:HP",
     "move": "Sonic Boom (HP)",
     "input": "[4]6+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -906,6 +972,8 @@
     "move_id": "sp_smr:LK",
     "move": "Somersault Kick (LK)",
     "input": "[2]8+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -935,6 +1003,8 @@
     "move_id": "sp_smr:HK",
     "move": "Somersault Kick (HK)",
     "input": "[2]8+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -964,6 +1034,8 @@
     "move_id": "sp_jsmr:LK",
     "move": "Somersault Kick (air) (LK)",
     "input": "air 28+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -993,6 +1065,8 @@
     "move_id": "sp_jsmr:HK",
     "move": "Somersault Kick (air) (HK)",
     "input": "air 28+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -1023,6 +1097,8 @@
     "move_id": "sp_strike:*",
     "move": "Somersault Strike",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -1058,6 +1134,8 @@
     "move_id": "sp_hurricane:*",
     "move": "Sonic Hurricane",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -1095,6 +1173,8 @@
     "move_id": "sp_crossfire:*",
     "move": "Crossfire Assault (air)",
     "input": "air 236+KK",
+    "kind": "HYPER",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "25",
@@ -1128,6 +1208,8 @@
     "move_id": "norm_5mp",
     "move": "Stand MP",
     "input": "5MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -1156,6 +1238,8 @@
     "move_id": "norm_2lp",
     "move": "Crouch LP",
     "input": "2LP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -1184,6 +1268,8 @@
     "move_id": "cmd_6_hk",
     "move": "Hop Kick",
     "input": "6+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1215,6 +1301,8 @@
     "move_id": "cmd_j_2hk",
     "move": "Jump Down HK (stop)",
     "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -1242,6 +1330,8 @@
     "move_id": "sp_soul:LP",
     "move": "Soul Fist (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -1272,6 +1362,8 @@
     "move_id": "sp_soul:HP",
     "move": "Soul Fist (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -1302,6 +1394,8 @@
     "move_id": "sp_blade:LP",
     "move": "Shadow Blade (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -1330,6 +1424,8 @@
     "move_id": "sp_blade:HP",
     "move": "Shadow Blade (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -1358,6 +1454,8 @@
     "move_id": "sp_illusion:*",
     "move": "Darkness Illusion",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "31",
@@ -1394,6 +1492,8 @@
     "move_id": "sp_shower:*",
     "move": "Finishing Shower",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "33",
@@ -1432,6 +1532,8 @@
     "move_id": "sp_silhouette:*",
     "move": "Silhouette Blade",
     "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1465,6 +1567,8 @@
     "move_id": "norm_5mp",
     "move": "Stand MP",
     "input": "5MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -1493,6 +1597,8 @@
     "move_id": "norm_2mp",
     "move": "Crouch MP",
     "input": "2MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -1521,6 +1627,8 @@
     "move_id": "sp_coffin:L",
     "move": "Coffin Dance (L)",
     "input": "22+any",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1548,6 +1656,8 @@
     "move_id": "sp_coffin:H",
     "move": "Coffin Dance (H)",
     "input": "22+any",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1575,6 +1685,8 @@
     "move_id": "sp_magic:*",
     "move": "Pharaoh Magic",
     "input": "HK, LP, 2, LK, HP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1608,6 +1720,8 @@
     "move_id": "sp_illusion:*",
     "move": "Pharaoh Illusion",
     "input": "LP, LP, 6, LK, HP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -1643,6 +1757,8 @@
     "move_id": "sp_coffins:*",
     "move": "Coffin Fall",
     "input": "22+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1672,6 +1788,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "6",
@@ -1691,6 +1809,8 @@
     "move_id": "cmd_3_hk",
     "move": "Slide",
     "input": "3+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -1720,6 +1840,8 @@
     "move_id": "sp_murakumo:LP",
     "move": "Ame no Murakumo (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "42",
@@ -1749,6 +1871,8 @@
     "move_id": "sp_murakumo:HP",
     "move": "Ame no Murakumo (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "42",
@@ -1778,6 +1902,8 @@
     "move_id": "sp_warp:LP",
     "move": "Warp (Teleport) (LP)",
     "input": "421+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1807,6 +1933,8 @@
     "move_id": "sp_warp:HP",
     "move": "Warp (Teleport) (HP)",
     "input": "421+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1836,6 +1964,8 @@
     "move_id": "sp_warp:LK",
     "move": "Warp (Teleport) (LK)",
     "input": "421+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1865,6 +1995,8 @@
     "move_id": "sp_warp:HK",
     "move": "Warp (Teleport) (HK)",
     "input": "421+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -1894,6 +2026,8 @@
     "move_id": "sp_gram:LP",
     "move": "Gram (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "27",
@@ -1923,6 +2057,8 @@
     "move_id": "sp_gram:HP",
     "move": "Gram (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "27",
@@ -1952,6 +2088,8 @@
     "move_id": "sp_lgram:LK",
     "move": "Low Gram (LK)",
     "input": "623+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "27",
@@ -1981,6 +2119,8 @@
     "move_id": "sp_lgram:HK",
     "move": "Low Gram (HK)",
     "input": "623+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "27",
@@ -2010,6 +2150,8 @@
     "move_id": "sp_jgram:LP",
     "move": "Air Gram (LP)",
     "input": "air 623+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -2039,6 +2181,8 @@
     "move_id": "sp_jgram:HP",
     "move": "Air Gram (HP)",
     "input": "air 623+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -2068,6 +2212,8 @@
     "move_id": "sp_kabe:LP",
     "move": "Kabe Hari Tsuki (LP)",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2100,6 +2246,8 @@
     "move_id": "sp_kabe:HP",
     "move": "Kabe Hari Tsuki (HP)",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2132,6 +2280,8 @@
     "move_id": "sp_kabe>wall_slide_kick",
     "move": "Wall Slide Kick",
     "input": "[Wall] 2+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -2159,6 +2309,8 @@
     "move_id": "sp_kabe>wall_dash",
     "move": "Wall Dash",
     "input": "[Wall] 4,6",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2186,6 +2338,8 @@
     "move_id": "sp_kabe>wall_release",
     "move": "Wall Release",
     "input": "[Wall] 6",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2213,6 +2367,8 @@
     "move_id": "sp_kabe>wall_climb",
     "move": "Wall Climb Up/Down",
     "input": "[Wall] 8 / 2",
+    "kind": "SPEC",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "-",
@@ -2232,6 +2388,8 @@
     "move_id": "sp_formation_a:LK",
     "move": "Formation A (Animal / Robot) (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -2261,6 +2419,8 @@
     "move_id": "sp_formation_a:HK",
     "move": "Formation A (Animal / Robot) (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -2290,6 +2450,8 @@
     "move_id": "sp_jexcalibur:LP",
     "move": "Excalibur (LP)",
     "input": "air 236+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -2319,6 +2481,8 @@
     "move_id": "sp_jexcalibur:HP",
     "move": "Excalibur (HP)",
     "input": "air 236+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -2348,6 +2512,8 @@
     "move_id": "sp_jexcalibur:LK",
     "move": "Excalibur (LK)",
     "input": "air 236+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -2377,6 +2543,8 @@
     "move_id": "sp_jexcalibur:HK",
     "move": "Excalibur (HK)",
     "input": "air 236+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -2406,6 +2574,8 @@
     "move_id": "sp_vajra:*",
     "move": "Vajra",
     "input": "214+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "42",
@@ -2438,6 +2608,8 @@
     "move_id": "sp_formation_c:*",
     "move": "Formation C",
     "input": "[4]6+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -2469,6 +2641,8 @@
     "move_id": "sp_ouroboros:*",
     "move": "Ouroboros",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -2504,6 +2678,8 @@
     "move_id": "sp_legion:*",
     "move": "Legion",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -2538,6 +2714,8 @@
     "move_id": "sp_ragnarok:*",
     "move": "Ragnarok",
     "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "34",
@@ -2578,6 +2756,8 @@
     "move_id": "norm_2mk",
     "move": "Crouch MK",
     "input": "2MK",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "4",
@@ -2597,6 +2777,8 @@
     "move_id": "sp_blast:LP",
     "move": "Optic Blast (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2634,6 +2816,8 @@
     "move_id": "sp_blast:HP",
     "move": "Optic Blast (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2669,6 +2853,8 @@
     "move_id": "sp_gene:*",
     "move": "Gene Splice",
     "input": "623+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -2701,6 +2887,8 @@
     "move_id": "sp_neckbreaker:*",
     "move": "Running Neckbreaker",
     "input": "[4]6+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2730,6 +2918,8 @@
     "move_id": "sp_cyclone:*",
     "move": "Cyclone Kick",
     "input": "214+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -2760,6 +2950,8 @@
     "move_id": "sp_sweep:*",
     "move": "Optic Sweep",
     "input": "632+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2793,6 +2985,8 @@
     "move_id": "sp_rapid:*",
     "move": "Rapid Punches",
     "input": "[4]6+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -2829,6 +3023,8 @@
     "move_id": "sp_super:*",
     "move": "Super Optic Blast",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2863,6 +3059,8 @@
     "move_id": "sp_mega:*",
     "move": "Mega Optic Blast",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -2897,6 +3095,8 @@
     "move_id": "cmd_j_2hk",
     "move": "Jump Down HK (high)",
     "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -2924,6 +3124,8 @@
     "move_id": "sp_tornado:LP",
     "move": "Tornado Claw (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -2958,6 +3160,8 @@
     "move_id": "sp_tornado:HP",
     "move": "Tornado Claw (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -2992,6 +3196,8 @@
     "move_id": "sp_barrage:LP",
     "move": "Berserker Barrage (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -3026,6 +3232,8 @@
     "move_id": "sp_barrage:HP",
     "move": "Berserker Barrage (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -3060,6 +3268,8 @@
     "move_id": "sp_slash:LP",
     "move": "Berserker Slash (LP)",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "20",
@@ -3091,6 +3301,8 @@
     "move_id": "sp_slash:HP",
     "move": "Berserker Slash (HP)",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "26",
@@ -3122,6 +3334,8 @@
     "move_id": "sp_weapon_x:*",
     "move": "Weapon X",
     "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "41",
@@ -3154,6 +3368,8 @@
     "move_id": "sp_barrage_x:*",
     "move": "Berserker Barrage X",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -3185,6 +3401,8 @@
     "move_id": "sp_fatal:*",
     "move": "Fatal Claw",
     "input": "623+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -3220,6 +3438,8 @@
     "move_id": "sp_charge:*",
     "move": "Berserker Charge",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -3247,6 +3467,8 @@
     "move_id": "norm_5mp",
     "move": "Stand MP",
     "input": "5MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -3275,6 +3497,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -3303,6 +3527,8 @@
     "move_id": "norm_2mk",
     "move": "Crouch MK",
     "input": "2MK",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "4",
@@ -3322,6 +3548,8 @@
     "move_id": "cmd_4_hk",
     "move": "Back Heavy Kick (flip)",
     "input": "4+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -3352,6 +3580,8 @@
     "move_id": "cmd_6_hk",
     "move": "Forward HK (hop)",
     "input": "6+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -3381,6 +3611,8 @@
     "move_id": "sp_blast:*",
     "move": "Psy-Blast",
     "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -3412,6 +3644,8 @@
     "move_id": "sp_spin:*",
     "move": "Psy-Blade",
     "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -3440,6 +3674,8 @@
     "move_id": "sp_ninjitsu:L",
     "move": "Ninjutsu (L)",
     "input": "63214+any",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -3469,6 +3705,8 @@
     "move_id": "sp_ninjitsu:H",
     "move": "Ninjutsu (H)",
     "input": "63214+any",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -3498,6 +3736,8 @@
     "move_id": "sp_chouhatsu:*",
     "move": "Taunt",
     "input": "22+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -3529,6 +3769,8 @@
     "move_id": "sp_leap:*",
     "move": "Leaping Slash (hidden)",
     "input": "LP, 4, HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -3559,6 +3801,8 @@
     "move_id": "sp_butterfly:*",
     "move": "Kocho-Gakure",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -3598,6 +3842,8 @@
     "move_id": "sp_thrust:*",
     "move": "Psy-Thrust",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "27",
@@ -3628,6 +3874,8 @@
     "move_id": "sp_maelstrom:*",
     "move": "Psy-Maelstrom",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -3657,6 +3905,8 @@
     "move_id": "cmd_j_2hp",
     "move": "Jump HP, stick down",
     "input": "j.2HP",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -3687,6 +3937,8 @@
     "move_id": "sp_avalanche:LK",
     "move": "Ice Avalanche (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "31",
@@ -3722,6 +3974,8 @@
     "move_id": "sp_avalanche:HK",
     "move": "Ice Avalanche (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "31",
@@ -3757,6 +4011,8 @@
     "move_id": "sp_beam:LP",
     "move": "Ice Beam (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -3794,6 +4050,8 @@
     "move_id": "sp_beam:HP",
     "move": "Ice Beam (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -3829,6 +4087,8 @@
     "move_id": "sp_jbeam:LP",
     "move": "Ice Beam (air) (LP)",
     "input": "air 236+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -3866,6 +4126,8 @@
     "move_id": "sp_jbeam:HP",
     "move": "Ice Beam (air) (HP)",
     "input": "air 236+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -3903,6 +4165,8 @@
     "move_id": "sp_arctic:*",
     "move": "Arctic Attack",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -3941,6 +4205,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -3968,6 +4234,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -3996,6 +4264,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -4023,6 +4293,8 @@
     "move_id": "norm_2mp",
     "move": "Crouch MP",
     "input": "2MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -4051,6 +4323,8 @@
     "move_id": "norm_2mk",
     "move": "Crouch MK",
     "input": "2MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -4079,6 +4353,8 @@
     "move_id": "norm_2hk",
     "move": "Crouch HK",
     "input": "2HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -4106,6 +4382,8 @@
     "move_id": "cmd_j_2hk",
     "move": "Jump Down HK",
     "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -4133,6 +4411,8 @@
     "move_id": "sp_repeat:LP",
     "move": "Repeating Punches (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -4164,6 +4444,8 @@
     "move_id": "sp_repeat:HP",
     "move": "Repeating Punches (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -4195,6 +4477,8 @@
     "move_id": "sp_leap:LK",
     "move": "Leap (Ken's power) (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "-",
@@ -4214,6 +4498,8 @@
     "move_id": "sp_leap:HK",
     "move": "Leap (Ken's power) (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "-",
@@ -4233,6 +4519,8 @@
     "move_id": "sp_drain:LK",
     "move": "Power Drain (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -4264,6 +4552,8 @@
     "move_id": "sp_drain:HK",
     "move": "Power Drain (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -4295,6 +4585,8 @@
     "move_id": "sp_screw:*",
     "move": "Screw Piledriver (Zangief's power)",
     "input": "360+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "-",
@@ -4314,6 +4606,8 @@
     "move_id": "sp_rising:LP",
     "move": "Rising Repeating Punches (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -4348,6 +4642,8 @@
     "move_id": "sp_rising:HP",
     "move": "Rising Repeating Punches (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -4382,6 +4678,8 @@
     "move_id": "sp_dive:*",
     "move": "Dive Punch",
     "input": "623+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -4415,6 +4713,8 @@
     "move_id": "sp_sugah:*",
     "move": "Goodnight Sugah",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -4449,6 +4749,8 @@
     "move_id": "sp_shungoku:*",
     "move": "Shun Goku Satsu (Akuma's power)",
     "input": "LP, LP, 6, LK, HP",
+    "kind": "HYPER",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "-",
@@ -4475,6 +4777,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -4494,6 +4798,8 @@
     "move_id": "sp_slash:HP",
     "move": "Shield Slash (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -4525,6 +4831,8 @@
     "move_id": "sp_stars:LP",
     "move": "Stars & Stripes (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -4553,6 +4861,8 @@
     "move_id": "sp_stars:HP",
     "move": "Stars & Stripes (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -4581,6 +4891,8 @@
     "move_id": "sp_charge:LK",
     "move": "Charging Star (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -4609,6 +4921,8 @@
     "move_id": "sp_charge:HK",
     "move": "Charging Star (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -4637,6 +4951,8 @@
     "move_id": "sp_hstars:*",
     "move": "Hyper Stars & Stripes",
     "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -4666,6 +4982,8 @@
     "move_id": "sp_justice:*",
     "move": "Final Justice",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "28",
@@ -4696,6 +5014,8 @@
     "move_id": "sp_hcharge:*",
     "move": "Hyper Charging Star",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "24",
@@ -4727,6 +5047,8 @@
     "move_id": "sp_sting:LP",
     "move": "Spider Sting (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -4755,6 +5077,8 @@
     "move_id": "sp_sting:HP",
     "move": "Spider Sting (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -4783,6 +5107,8 @@
     "move_id": "sp_webball:LP",
     "move": "Web Ball (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -4819,6 +5145,8 @@
     "move_id": "sp_webball:HP",
     "move": "Web Ball (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "29",
@@ -4853,6 +5181,8 @@
     "move_id": "sp_swing:LK",
     "move": "Web Swing (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -4881,6 +5211,8 @@
     "move_id": "sp_swing:HK",
     "move": "Web Swing (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -4909,6 +5241,8 @@
     "move_id": "sp_webthrow:LP",
     "move": "Web Throw (LP)",
     "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "42",
@@ -4942,6 +5276,8 @@
     "move_id": "sp_webthrow:HP",
     "move": "Web Throw (HP)",
     "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -4974,6 +5310,8 @@
     "move_id": "sp_maximum:*",
     "move": "Maximum Spider",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -5009,6 +5347,8 @@
     "move_id": "sp_crawler:*",
     "move": "Crawler Assault",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "33",
@@ -5038,6 +5378,8 @@
     "move_id": "sp_hwebthrow:*",
     "move": "Ultimate Web Throw",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -5071,6 +5413,8 @@
     "move_id": "norm_2hp",
     "move": "Crouch HP",
     "input": "2HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -5098,6 +5442,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "11",
@@ -5117,6 +5463,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -5136,6 +5484,8 @@
     "move_id": "sp_charge:LK",
     "move": "Gamma Charge (LK)",
     "input": "[4]6+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -5167,6 +5517,8 @@
     "move_id": "sp_charge:HK",
     "move": "Gamma Charge (HK)",
     "input": "[4]6+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -5198,6 +5550,8 @@
     "move_id": "sp_slam:LP",
     "move": "Gamma Slam (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -5231,6 +5585,8 @@
     "move_id": "sp_slam:HP",
     "move": "Gamma Slam (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "26",
@@ -5264,6 +5620,8 @@
     "move_id": "sp_tornado:LP",
     "move": "Gamma Tornado (LP)",
     "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -5292,6 +5650,8 @@
     "move_id": "sp_tornado:HP",
     "move": "Gamma Tornado (HP)",
     "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -5320,6 +5680,8 @@
     "move_id": "sp_ucharge:LK",
     "move": "Gamma Charge (upward) (LK)",
     "input": "[2]8+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -5349,6 +5711,8 @@
     "move_id": "sp_ucharge:HK",
     "move": "Gamma Charge (upward) (HK)",
     "input": "[2]8+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -5378,6 +5742,8 @@
     "move_id": "sp_crush:*",
     "move": "Gamma Crush",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -5418,6 +5784,8 @@
     "move_id": "sp_wave:*",
     "move": "Gamma Wave",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "25",
@@ -5450,6 +5818,8 @@
     "move_id": "sp_quake:*",
     "move": "Gamma Quake",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -5483,6 +5853,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -5511,6 +5883,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -5539,6 +5913,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -5558,6 +5934,8 @@
     "move_id": "sp_fang:LP",
     "move": "Venom Fang (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -5589,6 +5967,8 @@
     "move_id": "sp_fang:HP",
     "move": "Venom Fang (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -5621,6 +6001,8 @@
     "move_id": "sp_rush:LK",
     "move": "Venom Rush (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -5652,6 +6034,8 @@
     "move_id": "sp_webthrow:LP",
     "move": "Web Throw (LP)",
     "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "31",
@@ -5691,6 +6075,8 @@
     "move_id": "sp_webthrow:HP",
     "move": "Web Throw (HP)",
     "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "23",
@@ -5728,6 +6114,8 @@
     "move_id": "sp_web:*",
     "move": "Venom Web",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -5766,6 +6154,8 @@
     "move_id": "sp_bite:*",
     "move": "Death Bite",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "43",
@@ -5802,6 +6192,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -5821,6 +6213,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -5840,6 +6234,8 @@
     "move_id": "norm_jhk",
     "move": "Jump HK",
     "input": "j.HK",
+    "kind": "NORM",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -5867,6 +6263,8 @@
     "move_id": "sp_plasma:LP",
     "move": "Plasma Beam (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "20",
@@ -5900,6 +6298,8 @@
     "move_id": "sp_plasma:HP",
     "move": "Plasma Beam (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "20",
@@ -5933,6 +6333,8 @@
     "move_id": "sp_photon:*",
     "move": "Photon Shot",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "28",
@@ -5961,6 +6363,8 @@
     "move_id": "sp_shield:*",
     "move": "Molecular Shield",
     "input": "63214+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -5996,6 +6400,8 @@
     "move_id": "sp_array:*",
     "move": "Photon Array",
     "input": "63214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "30",
@@ -6033,6 +6439,8 @@
     "move_id": "sp_cage:*",
     "move": "Electric Cage",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -6066,6 +6474,8 @@
     "move_id": "sp_flame:*",
     "move": "Sphere Flame",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -6098,6 +6508,8 @@
     "move_id": "norm_5mp",
     "move": "Stand MP",
     "input": "5MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -6126,6 +6538,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -6153,6 +6567,8 @@
     "move_id": "norm_5lk",
     "move": "Stand LK",
     "input": "5LK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -6181,6 +6597,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -6209,6 +6627,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -6236,6 +6656,8 @@
     "move_id": "norm_2lk",
     "move": "Crouch LK",
     "input": "2LK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -6264,6 +6686,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -6283,6 +6707,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -6302,6 +6728,8 @@
     "move_id": "sp_strike:*",
     "move": "Bonne Strike",
     "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -6335,6 +6763,8 @@
     "move_id": "sp_beacon:LP",
     "move": "Beacon Bomb (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "44",
@@ -6376,6 +6806,8 @@
     "move_id": "sp_beacon:HP",
     "move": "Beacon Bomb (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "44",
@@ -6417,6 +6849,8 @@
     "move_id": "sp_kobun:*",
     "move": "Kobun Launch",
     "input": "623+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "20",
@@ -6444,6 +6878,8 @@
     "move_id": "sp_king:*",
     "move": "King Kobun",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -6475,6 +6911,8 @@
     "move_id": "sp_lunch:*",
     "move": "Lunch Rush",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "24",
@@ -6509,6 +6947,8 @@
     "move_id": "sp_cerberus:*",
     "move": "Cerberus Escape",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -6542,6 +6982,8 @@
     "move_id": "sp_crow:*",
     "move": "Crow Escape",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -6574,6 +7016,8 @@
     "move_id": "sp_zombie:LK",
     "move": "Zombie Escape (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "37",
@@ -6617,6 +7061,8 @@
     "move_id": "sp_zombie:HK",
     "move": "Zombie Escape (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "37",
@@ -6660,6 +7106,8 @@
     "move_id": "sp_return:*",
     "move": "Return Fire",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -6691,6 +7139,8 @@
     "move_id": "sp_stars:LP",
     "move": "Charging Stars (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -6732,6 +7182,8 @@
     "move_id": "sp_stars:HP",
     "move": "Charging Stars (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -6773,6 +7225,8 @@
     "move_id": "sp_grenade:LP",
     "move": "Grenade Launcher (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -6802,6 +7256,8 @@
     "move_id": "sp_grenade:HP",
     "move": "Grenade Launcher (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -6831,6 +7287,8 @@
     "move_id": "sp_hstars:*",
     "move": "Hyper Charging Stars",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -6867,6 +7325,8 @@
     "move_id": "sp_tyrant:*",
     "move": "Tyrant Escape",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "41",
@@ -6916,6 +7376,8 @@
     "move_id": "sp_rocket:*",
     "move": "Rocket Launcher",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -6949,6 +7411,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "10",
@@ -6968,6 +7432,8 @@
     "move_id": "cmd_6_hp",
     "move": "Forward + standing HP",
     "input": "6+HP",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -6995,6 +7461,8 @@
     "move_id": "cmd_j_2hk",
     "move": "Jumping down + HK",
     "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -7022,6 +7490,8 @@
     "move_id": "combo_4lp_lp_lp_lp",
     "move": "Plasma Combo (4 hits)",
     "input": "4LP, LP, LP, LP",
+    "kind": "CMD",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "16",
@@ -7041,6 +7511,8 @@
     "move_id": "combo_4lp_lp_lp_hk_lp_lp",
     "move": "Plasma Combo (6 hits)",
     "input": "4LP, LP, LP, HK, LP, LP",
+    "kind": "CMD",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "47",
@@ -7060,6 +7532,8 @@
     "move_id": "combo_4lp_lp_hp_hk_lp_lp",
     "move": "Plasma Combo (6 hits)",
     "input": "4LP, LP, HP, HK, LP, LP",
+    "kind": "CMD",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "47",
@@ -7079,6 +7553,8 @@
     "move_id": "combo_4hp_lp_hp_hp_hp",
     "move": "Plasma Combo (5 hits)",
     "input": "4HP, LP, HP, HP, HP",
+    "kind": "CMD",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "17",
@@ -7098,6 +7574,8 @@
     "move_id": "combo_4hp_lp_hp_lk_hp",
     "move": "Plasma Combo (5 hits)",
     "input": "4HP, LP, HP, LK, HP",
+    "kind": "CMD",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "17",
@@ -7117,6 +7595,8 @@
     "move_id": "sp_shiden:LP",
     "move": "Shiden (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -7146,6 +7626,8 @@
     "move_id": "sp_shiden:HP",
     "move": "Shiden (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -7175,6 +7657,8 @@
     "move_id": "sp_guren:LP",
     "move": "Guren (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -7206,6 +7690,8 @@
     "move_id": "sp_guren:HP",
     "move": "Guren (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -7238,6 +7724,8 @@
     "move_id": "sp_byakko:*",
     "move": "Byakkou Hou",
     "input": "4,6+PP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -7265,6 +7753,8 @@
     "move_id": "sp_engetsu:*",
     "move": "Engetsu",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "62",
@@ -7294,6 +7784,8 @@
     "move_id": "sp_rasetsu:*",
     "move": "Rasetsu Zan",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "74",
@@ -7327,6 +7819,8 @@
     "move_id": "sp_field:*",
     "move": "Plasma Field",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -7366,6 +7860,8 @@
     "move_id": "sp_black:*",
     "move": "Black Hayato",
     "input": "LP, HP, 4, LK, HK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -7400,6 +7896,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -7419,6 +7917,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -7438,6 +7938,8 @@
     "move_id": "sp_schwarz:LP",
     "move": "Schwarzaile (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -7471,6 +7973,8 @@
     "move_id": "sp_schwarz:HP",
     "move": "Schwarzaile (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -7504,6 +8008,8 @@
     "move_id": "sp_sublimation:*",
     "move": "Sublimation",
     "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "34",
@@ -7539,6 +8045,8 @@
     "move_id": "sp_rafale:*",
     "move": "Rafale Cannon",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -7576,6 +8084,8 @@
     "move_id": "sp_flammeile:*",
     "move": "Flammeile",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -7610,6 +8120,8 @@
     "move_id": "sp_mille:*",
     "move": "Mille Fantomes",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -7644,6 +8156,8 @@
     "move_id": "sp_paretonnre:*",
     "move": "Pare-tonn're",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -7689,6 +8203,8 @@
     "move_id": "sp_magie:*",
     "move": "Tour De Magie",
     "input": "HK, LP, 2, LK, HP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -7743,6 +8259,8 @@
     "move_id": "norm_5mp",
     "move": "Stand MP",
     "input": "5MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -7773,6 +8291,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -7801,6 +8321,8 @@
     "move_id": "norm_2mp",
     "move": "Crouch MP",
     "input": "2MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -7831,6 +8353,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -7859,6 +8383,8 @@
     "move_id": "sp_shienbu:*",
     "move": "Shienbu",
     "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "25",
@@ -7903,6 +8429,8 @@
     "move_id": "sp_fuusetsu:*",
     "move": "Fuusetsu Zan",
     "input": "P mash",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -7937,6 +8465,8 @@
     "move_id": "sp_seiten:LP",
     "move": "Seiten Rengeki (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -7969,6 +8499,8 @@
     "move_id": "sp_seiten:HP",
     "move": "Seiten Rengeki (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -8001,6 +8533,8 @@
     "move_id": "sp_hofuku:LK",
     "move": "Hofuku Zenshin (LK)",
     "input": "41236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -8030,6 +8564,8 @@
     "move_id": "sp_hofuku:HK",
     "move": "Hofuku Zenshin (HK)",
     "input": "41236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -8059,6 +8595,8 @@
     "move_id": "sp_hisago:*",
     "move": "Kingin no Hisago",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -8102,6 +8640,8 @@
     "move_id": "giant_lp:*",
     "move": "Giant LP (downward punch)",
     "input": "LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -8129,6 +8669,8 @@
     "move_id": "giant_hp:*",
     "move": "Giant HP (uppercut)",
     "input": "HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -8156,6 +8698,8 @@
     "move_id": "sp_tenchi:*",
     "move": "Tenchi Tsuukan",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -8192,6 +8736,8 @@
     "move_id": "sp_pow:*",
     "move": "Pow (ride the effect)",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -8235,6 +8781,8 @@
     "move_id": "sp_enou:*",
     "move": "En'Ou (giant monkey)",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "47",
@@ -8279,6 +8827,8 @@
     "move_id": "norm_2hp",
     "move": "Crouch HP",
     "input": "2HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -8306,6 +8856,8 @@
     "move_id": "norm_2hk",
     "move": "Crouch HK",
     "input": "2HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -8333,6 +8885,8 @@
     "move_id": "sp_midori:LP",
     "move": "Midori no Kanki (LP)",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -8368,6 +8922,8 @@
     "move_id": "sp_midori:HP",
     "move": "Midori no Kanki (HP)",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -8403,6 +8959,8 @@
     "move_id": "sp_kaze:LP",
     "move": "Kaze no Sakebi (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -8436,6 +8994,8 @@
     "move_id": "sp_kaze:HP",
     "move": "Kaze no Sakebi (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -8469,6 +9029,8 @@
     "move_id": "sp_taiyou:*",
     "move": "Taiyou no Megumi",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -8502,6 +9064,8 @@
     "move_id": "sp_okite:*",
     "move": "Shokubutsu no Okite",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -8536,6 +9100,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -8564,6 +9130,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -8592,6 +9160,8 @@
     "move_id": "norm_2hk",
     "move": "Crouch HK",
     "input": "2HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -8619,6 +9189,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -8638,6 +9210,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -8657,6 +9231,8 @@
     "move_id": "sp_bone:LP",
     "move": "Bone-merang (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -8691,6 +9267,8 @@
     "move_id": "sp_bone:HP",
     "move": "Bone-merang (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -8725,6 +9303,8 @@
     "move_id": "sp_ricochet:LK",
     "move": "Ricochet Slash (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "41",
@@ -8758,6 +9338,8 @@
     "move_id": "sp_ricochet:HK",
     "move": "Ricochet Slash (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "41",
@@ -8793,6 +9375,8 @@
     "move_id": "sp_ride:*",
     "move": "Ride and Slash",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -8823,6 +9407,8 @@
     "move_id": "sp_stinger:*",
     "move": "Stinger Bones",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "106",
@@ -8860,6 +9446,8 @@
     "move_id": "sp_burst:*",
     "move": "Bone Burst",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -8897,6 +9485,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -8926,6 +9516,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -8945,6 +9537,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -8964,6 +9558,8 @@
     "move_id": "sp_psycharge:*",
     "move": "Psy-Charge",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -8991,6 +9587,8 @@
     "move_id": "sp_psimitar:LP",
     "move": "Psimitar (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -9022,6 +9620,8 @@
     "move_id": "sp_psimitar:HP",
     "move": "Psimitar (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -9053,6 +9653,8 @@
     "move_id": "sp_viper:LP",
     "move": "Viper Beam (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "38",
@@ -9088,6 +9690,8 @@
     "move_id": "sp_viper:HP",
     "move": "Viper Beam (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "41",
@@ -9123,6 +9727,8 @@
     "move_id": "sp_crackdown:LK",
     "move": "Crackdown (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -9156,6 +9762,8 @@
     "move_id": "sp_crackdown:HK",
     "move": "Crackdown (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -9189,6 +9797,8 @@
     "move_id": "sp_electrap:*",
     "move": "Electrap",
     "input": "214+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "35",
@@ -9228,6 +9838,8 @@
     "move_id": "sp_hviper:*",
     "move": "Hyper Viper Beam",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -9260,6 +9872,8 @@
     "move_id": "sp_timeflip:*",
     "move": "Time Flip",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "35",
@@ -9298,6 +9912,8 @@
     "move_id": "sp_punch:*",
     "move": "a dark fist thrown out",
     "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "94",
@@ -9317,6 +9933,8 @@
     "move_id": "sp_sweep:*",
     "move": "a long sweeping blow",
     "input": "214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "25",
@@ -9336,6 +9954,8 @@
     "move_id": "sp_rush:*",
     "move": "a charging rush",
     "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "40",
@@ -9358,6 +9978,8 @@
     "move_id": "sp_bubble:*",
     "move": "bubbles that hold whoever they touch",
     "input": "214+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "11",
@@ -9384,6 +10006,8 @@
     "move_id": "sp_beam:LP",
     "move": "a beam, longer for pressed buttons (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "48",
@@ -9410,6 +10034,8 @@
     "move_id": "sp_beam:HP",
     "move": "a beam, longer for pressed buttons (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "48",
@@ -9436,6 +10062,8 @@
     "move_id": "sp_blast:LK",
     "move": "a blast at his side (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "1",
@@ -9457,6 +10085,8 @@
     "move_id": "sp_blast:HK",
     "move": "a blast at his side (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "1",
@@ -9478,6 +10108,8 @@
     "move_id": "sp_storm:*",
     "move": "shots in every direction",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "37",
@@ -9501,6 +10133,8 @@
     "move_id": "sp_stomp:*",
     "move": "a leap that comes down on the opponent",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "27",
@@ -9524,6 +10158,8 @@
     "move_id": "sp_jump:*",
     "move": "jumps at the opponent, firing",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "55",
@@ -9551,6 +10187,8 @@
     "move_id": "sp_wave:*",
     "move": "a shot along the floor",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "21",
@@ -9575,6 +10213,8 @@
     "move_id": "sp_spray:*",
     "move": "shots sprayed out at random",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "29",
@@ -9601,6 +10241,8 @@
     "move_id": "sp_blast:*",
     "move": "a lasting blast in front of him",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "19",
@@ -9624,6 +10266,8 @@
     "move_id": "sp_win:*",
     "move": "sinks and comes up before the opponent",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "-",
@@ -9643,6 +10287,8 @@
     "move_id": "sp_win_voice:*",
     "move": "sinks and comes up before the opponent",
     "input": "632+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "-",
@@ -9664,6 +10310,8 @@
     "move_id": "sp_throw:*",
     "move": "grabs, leaps and drops on the opponent",
     "input": "632+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "26",
@@ -9690,6 +10338,8 @@
     "move_id": "sp_sink:LK",
     "move": "sinks away for a time (LK)",
     "input": "632+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "-",
@@ -9717,6 +10367,8 @@
     "move_id": "sp_sink:HK",
     "move": "sinks away for a time (HK)",
     "input": "632+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "-",
@@ -9744,6 +10396,8 @@
     "move_id": "sp_fade:*",
     "move": "fades away",
     "input": "632+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "-",
@@ -9765,6 +10419,8 @@
     "move_id": "sp_flame:*",
     "move": "hides in dark flames",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "-",
@@ -9787,6 +10443,8 @@
     "move_id": "sp_storm:*",
     "move": "a storm of shots",
     "input": "236+LP",
+    "kind": "HYPER",
+    "air": false,
     "status": "UNSELECTABLE",
     "computed": {
       "st": "19",
@@ -9813,6 +10471,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -9843,6 +10503,8 @@
     "move_id": "norm_2mk",
     "move": "Crouch MK",
     "input": "2MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -9873,6 +10535,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "6",
@@ -9892,6 +10556,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -9920,6 +10586,8 @@
     "move_id": "cmd_6_hp",
     "move": "Reishiki Kikou Ken",
     "input": "6+HP",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -9951,6 +10619,8 @@
     "move_id": "cmd_1_hk",
     "move": "Down-back + HK",
     "input": "1+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "33",
@@ -9980,6 +10650,8 @@
     "move_id": "sp_kikou:*",
     "move": "Kikou Ken",
     "input": "41236+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -10009,6 +10681,8 @@
     "move_id": "sp_tenshou:LK",
     "move": "Tenshoukyaku (LK)",
     "input": "623+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -10037,6 +10711,8 @@
     "move_id": "sp_tenshou:HK",
     "move": "Tenshoukyaku (HK)",
     "input": "623+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -10065,6 +10741,8 @@
     "move_id": "sp_senen:LK",
     "move": "Sen'en Shuu (LK)",
     "input": "63214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "41",
@@ -10096,6 +10774,8 @@
     "move_id": "sp_senen:HK",
     "move": "Sen'en Shuu (HK)",
     "input": "63214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "25",
@@ -10127,6 +10807,8 @@
     "move_id": "sp_hyakuretsu:LK",
     "move": "Hyakuretsukyaku (LK)",
     "input": "K mash",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -10158,6 +10840,8 @@
     "move_id": "sp_hyakuretsu:HK",
     "move": "Hyakuretsukyaku (HK)",
     "input": "K mash",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -10189,6 +10873,8 @@
     "move_id": "sp_kikoushou:*",
     "move": "Kikoushou",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "23",
@@ -10220,6 +10906,8 @@
     "move_id": "sp_senretsu:*",
     "move": "Senretsukyaku",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "28",
@@ -10251,6 +10939,8 @@
     "move_id": "sp_hazan:*",
     "move": "Hazan Tenshoukyaku",
     "input": "623+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -10282,6 +10972,8 @@
     "move_id": "sp_shichisei:*",
     "move": "Shichisei Ranka",
     "input": "air 236+KK",
+    "kind": "HYPER",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -10326,6 +11018,8 @@
     "move_id": "norm_5mp",
     "move": "Stand MP",
     "input": "5MP",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -10345,6 +11039,8 @@
     "move_id": "sp_buster:*",
     "move": "Mega Buster (charged)",
     "input": "[HP] release",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -10377,6 +11073,8 @@
     "move_id": "sp_upper:LP",
     "move": "Mega Uppercut (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -10405,6 +11103,8 @@
     "move_id": "sp_upper:HP",
     "move": "Mega Uppercut (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -10433,6 +11133,8 @@
     "move_id": "sp_item:*",
     "move": "Weapon Activation",
     "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -10471,6 +11173,8 @@
     "move_id": "sp_drill:*",
     "move": "Rush Drill",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -10513,6 +11217,8 @@
     "move_id": "sp_beat:*",
     "move": "Beat Plane",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -10542,6 +11248,8 @@
     "move_id": "sp_hyper_rock:*",
     "move": "Hyper Mega Man",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "25",
@@ -10578,6 +11286,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "5",
@@ -10597,6 +11307,8 @@
     "move_id": "norm_2mk",
     "move": "Crouch MK",
     "input": "2MK",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -10616,6 +11328,8 @@
     "move_id": "sp_buster:*",
     "move": "Roll Buster",
     "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -10647,6 +11361,8 @@
     "move_id": "sp_flower:*",
     "move": "Flowers",
     "input": "623+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -10677,6 +11393,8 @@
     "move_id": "sp_item:LP",
     "move": "Weapon Activation (LP)",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -10711,6 +11429,8 @@
     "move_id": "sp_item:HP",
     "move": "Weapon Activation (HP)",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -10745,6 +11465,8 @@
     "move_id": "sp_drill:*",
     "move": "Rush Drill",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -10787,6 +11509,8 @@
     "move_id": "sp_beat:*",
     "move": "Beat Plane",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -10816,6 +11540,8 @@
     "move_id": "sp_hyper_roll:*",
     "move": "Hyper Roll",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "29",
@@ -10851,6 +11577,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -10879,6 +11607,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "10",
@@ -10898,6 +11628,8 @@
     "move_id": "cmd_6_hp",
     "move": "Zugai Hasatsu",
     "input": "6+HP",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "27",
@@ -10926,6 +11658,8 @@
     "move_id": "cmd_6_hk",
     "move": "Hop Kick",
     "input": "6+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -10956,6 +11690,8 @@
     "move_id": "sp_hadou:LP",
     "move": "Gou Hadouken (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -10985,6 +11721,8 @@
     "move_id": "sp_hadou:HP",
     "move": "Gou Hadouken (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -11014,6 +11752,8 @@
     "move_id": "sp_shouryuu:LP",
     "move": "Gou Shouryuuken (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -11043,6 +11783,8 @@
     "move_id": "sp_shouryuu:HP",
     "move": "Gou Shouryuuken (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "2",
@@ -11071,6 +11813,8 @@
     "move_id": "sp_tatsumaki:LK",
     "move": "Tatsumaki Zankuukyaku (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -11101,6 +11845,8 @@
     "move_id": "sp_tatsumaki:HK",
     "move": "Tatsumaki Zankuukyaku (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -11131,6 +11877,8 @@
     "move_id": "sp_jtatsumaki:LK",
     "move": "Tatsumaki Zankuukyaku in the air (LK)",
     "input": "air 214+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -11161,6 +11909,8 @@
     "move_id": "sp_jtatsumaki:HK",
     "move": "Tatsumaki Zankuukyaku in the air (HK)",
     "input": "air 214+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -11191,6 +11941,8 @@
     "move_id": "sp_zankuu:LP",
     "move": "Zankuu Hadouken (LP)",
     "input": "air 236+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -11218,6 +11970,8 @@
     "move_id": "sp_zankuu:HP",
     "move": "Zankuu Hadouken (HP)",
     "input": "air 236+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -11245,6 +11999,8 @@
     "move_id": "sp_ashura:LP",
     "move": "Ashura Senkuu F (PP)",
     "input": "623+PP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -11280,6 +12036,8 @@
     "move_id": "sp_ashura:LK",
     "move": "Ashura Senkuu F (KK)",
     "input": "623+KK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -11315,6 +12073,8 @@
     "move_id": "sp_ashura_b:LP",
     "move": "Ashura Senkuu B (PP)",
     "input": "421+PP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -11346,6 +12106,8 @@
     "move_id": "sp_ashura_b:LK",
     "move": "Ashura Senkuu B (KK)",
     "input": "421+KK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -11377,6 +12139,8 @@
     "move_id": "sp_kuujin:LK",
     "move": "Tenma Kuujinkyaku (LK)",
     "input": "air 236+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -11406,6 +12170,8 @@
     "move_id": "sp_kuujin:HK",
     "move": "Tenma Kuujinkyaku (HK)",
     "input": "air 236+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -11435,6 +12201,8 @@
     "move_id": "sp_tenma:*",
     "move": "Tenma Gou Zankuu",
     "input": "air 236+PP",
+    "kind": "HYPER",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -11469,6 +12237,8 @@
     "move_id": "sp_shungoku:*",
     "move": "Shun Goku Satsu",
     "input": "LP, LP, 6, LK, HP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -11506,6 +12276,8 @@
     "move_id": "sp_gou_shouryuu:*",
     "move": "Messatsu Gou Shouryuu",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -11535,6 +12307,8 @@
     "move_id": "sp_gou_hadou:*",
     "move": "Messatsu Gou Hadou",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "44",
@@ -11573,6 +12347,8 @@
     "move_id": "sp_gou_rasen:*",
     "move": "Messatsu Gou Rasen",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "35",
@@ -11607,6 +12383,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -11635,6 +12413,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "6",
@@ -11654,6 +12434,8 @@
     "move_id": "norm_2hp",
     "move": "Crouch HP",
     "input": "2HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -11682,6 +12464,8 @@
     "move_id": "cmd_1_hk",
     "move": "Crouch Back HK",
     "input": "1+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -11713,6 +12497,8 @@
     "move_id": "sp02:*",
     "move": "63214+P (no effect)",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -11744,6 +12530,8 @@
     "move_id": "sp_cheer:LP",
     "move": "Cheer & Fire (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -11783,6 +12571,8 @@
     "move_id": "sp_cheer:HP",
     "move": "Cheer & Fire (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "4",
@@ -11822,6 +12612,8 @@
     "move_id": "sp_missile:LP",
     "move": "Smile & Missile (LP)",
     "input": "[4]6+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -11859,6 +12651,8 @@
     "move_id": "sp_missile:HP",
     "move": "Smile & Missile (HP)",
     "input": "[4]6+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -11898,6 +12692,8 @@
     "move_id": "sp_happy:LK",
     "move": "Smile & Missile (LK)",
     "input": "[4]6+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -11935,6 +12731,8 @@
     "move_id": "sp_happy:HK",
     "move": "Smile & Missile (HK)",
     "input": "[4]6+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -11974,6 +12772,8 @@
     "move_id": "sp_missile_j:LP",
     "move": "Smile & Missile (LP)",
     "input": "[2]8+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -12013,6 +12813,8 @@
     "move_id": "sp_missile_j:HP",
     "move": "Smile & Missile (HP)",
     "input": "[2]8+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -12052,6 +12854,8 @@
     "move_id": "sp_memory:*",
     "move": "Beautiful Memory",
     "input": "41236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -12092,6 +12896,8 @@
     "move_id": "sp_hunting:*",
     "move": "Cool Hunting",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -12132,6 +12938,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -12159,6 +12967,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -12178,6 +12988,8 @@
     "move_id": "sp_delta:LK",
     "move": "Delta Kick (LK)",
     "input": "623+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -12208,6 +13020,8 @@
     "move_id": "sp_delta:HK",
     "move": "Delta Kick (HK)",
     "input": "623+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -12238,6 +13052,8 @@
     "move_id": "sp_rolling:LP",
     "move": "Rolling Buckler (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -12269,6 +13085,8 @@
     "move_id": "sp_rolling:HP",
     "move": "Rolling Buckler (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -12300,6 +13118,8 @@
     "move_id": "sp_sand:LK",
     "move": "Sand Splash (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -12328,6 +13148,8 @@
     "move_id": "sp_sand:HK",
     "move": "Sand Splash (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -12356,6 +13178,8 @@
     "move_id": "sp_spike:LP",
     "move": "Cat Spike (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -12387,6 +13211,8 @@
     "move_id": "sp_spike:HP",
     "move": "Cat Spike (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -12418,6 +13244,8 @@
     "move_id": "sp_dancing:*",
     "move": "Dancing Flash",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -12450,6 +13278,8 @@
     "move_id": "sp_help:*",
     "move": "Please Help Me",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "2",
@@ -12495,6 +13325,8 @@
     "move_id": "sp_ssand:*",
     "move": "Super Sand Splash",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -12531,6 +13363,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -12550,6 +13384,8 @@
     "move_id": "sp_sonic:*",
     "move": "Sonic Boom",
     "input": "[4]6+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -12577,6 +13413,8 @@
     "move_id": "sp_smr:LK",
     "move": "Somersault Shell (LK)",
     "input": "[2]8+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -12605,6 +13443,8 @@
     "move_id": "sp_smr:HK",
     "move": "Somersault Shell (HK)",
     "input": "[2]8+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -12632,6 +13472,8 @@
     "move_id": "sp_break:*",
     "move": "Sonic Break",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "34",
@@ -12667,6 +13509,8 @@
     "move_id": "sp_justice:*",
     "move": "Somersault Justice",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -12702,6 +13546,8 @@
     "move_id": "sp_blitz:*",
     "move": "Crossfire Blitz",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "24",
@@ -12735,6 +13581,8 @@
     "move_id": "cmd_6_hk",
     "move": "Forward + HK standing",
     "input": "6+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "29",
@@ -12763,6 +13611,8 @@
     "move_id": "sp_shunpu:LK",
     "move": "Shunpukyaku (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -12790,6 +13640,8 @@
     "move_id": "sp_shunpu:HK",
     "move": "Shunpukyaku (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -12819,6 +13671,8 @@
     "move_id": "sp_jshunpu:LK",
     "move": "Air Shunpukyaku (LK)",
     "input": "air 214+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -12848,6 +13702,8 @@
     "move_id": "sp_jshunpu:HK",
     "move": "Air Shunpukyaku (HK)",
     "input": "air 214+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -12878,6 +13734,8 @@
     "move_id": "sp_shouou:LP",
     "move": "Shououken (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -12910,6 +13768,8 @@
     "move_id": "sp_shouou:HP",
     "move": "Shououken (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -12942,6 +13802,8 @@
     "move_id": "sp_hadou:LP",
     "move": "Hadouken (LP)",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "2",
@@ -12974,6 +13836,8 @@
     "move_id": "sp_hadou:HP",
     "move": "Hadouken (HP)",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "2",
@@ -13006,6 +13870,8 @@
     "move_id": "sp_jhadou:LP",
     "move": "Air Hadouken (LP)",
     "input": "air 214+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -13038,6 +13904,8 @@
     "move_id": "sp_jhadou:HP",
     "move": "Air Hadouken (HP)",
     "input": "air 214+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -13069,6 +13937,8 @@
     "move_id": "sp_jshouou:LP",
     "move": "Air Shououken (LP)",
     "input": "air 236+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "SKIP",
     "computed": {
       "st": "9",
@@ -13091,6 +13961,8 @@
     "move_id": "sp_jshouou:HP",
     "move": "Air Shououken (HP)",
     "input": "air 236+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "SKIP",
     "computed": {
       "st": "21",
@@ -13113,6 +13985,8 @@
     "move_id": "sp_shouou@dark:LP",
     "move": "Dark Shououken (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -13144,6 +14018,8 @@
     "move_id": "sp_shouou@dark:HP",
     "move": "Dark Shououken (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -13175,6 +14051,8 @@
     "move_id": "sp_hadou@dark:LP",
     "move": "Dark Hadouken (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -13207,6 +14085,8 @@
     "move_id": "sp_hadou@dark:HP",
     "move": "Dark Hadouken (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -13239,6 +14119,8 @@
     "move_id": "sp_jhadou@dark:LP",
     "move": "Dark Air Hadouken (LP)",
     "input": "air 236+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -13269,6 +14151,8 @@
     "move_id": "sp_jhadou@dark:HP",
     "move": "Dark Air Hadouken (HP)",
     "input": "air 236+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -13298,6 +14182,8 @@
     "move_id": "sp_jshouou@dark:LP",
     "move": "Dark Air Shououken (LP)",
     "input": "air 623+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "SKIP",
     "computed": {
       "st": "9",
@@ -13320,6 +14206,8 @@
     "move_id": "sp_jshouou@dark:HP",
     "move": "Dark Air Shououken (HP)",
     "input": "air 623+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "SKIP",
     "computed": {
       "st": "21",
@@ -13342,6 +14230,8 @@
     "move_id": "sp_ashura_f:LP",
     "move": "Ashura Senkuu F (PP)",
     "input": "623+PP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -13373,6 +14263,8 @@
     "move_id": "sp_ashura_f:LK",
     "move": "Ashura Senkuu F (KK)",
     "input": "623+KK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -13404,6 +14296,8 @@
     "move_id": "sp_haru:*",
     "move": "Haru Ichiban",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -13436,6 +14330,8 @@
     "move_id": "sp_midare:*",
     "move": "Midare Zakura",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "27",
@@ -13468,6 +14364,8 @@
     "move_id": "sp_shinkuu:*",
     "move": "Shinkuu Hadouken",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -13501,6 +14399,8 @@
     "move_id": "sp_midare@dark:*",
     "move": "Dark Midare Zakura",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "27",
@@ -13533,6 +14433,8 @@
     "move_id": "sp_dshinkuu:*",
     "move": "Dark Shinkuu Hadouken",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -13570,6 +14472,8 @@
     "move_id": "sp_shungoku:*",
     "move": "Shun Goku Satsu",
     "input": "LP, LP, 6, LK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -13604,6 +14508,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -13632,6 +14538,8 @@
     "move_id": "sp_gadou:LP",
     "move": "Gadouken (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -13663,6 +14571,8 @@
     "move_id": "sp_gadou:HP",
     "move": "Gadouken (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -13694,6 +14604,8 @@
     "move_id": "sp_kouryuu:LP",
     "move": "Kouryuuken (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -13725,6 +14637,8 @@
     "move_id": "sp_kouryuu:HP",
     "move": "Kouryuuken (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -13756,6 +14670,8 @@
     "move_id": "sp_danku:LK",
     "move": "Dankuukyaku (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -13785,6 +14701,8 @@
     "move_id": "sp_danku:HK",
     "move": "Dankuukyaku (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -13813,6 +14731,8 @@
     "move_id": "sp_jdanku:HK",
     "move": "Dankuukyaku in the air (HK)",
     "input": "air 214+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -13840,6 +14760,8 @@
     "move_id": "sp_sign:LK",
     "move": "Premium Sign (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -13874,6 +14796,8 @@
     "move_id": "sp_sign:HK",
     "move": "Premium Sign (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -13908,6 +14832,8 @@
     "move_id": "sp_shinkuu:*",
     "move": "Shinkuu Gadouken",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -13940,6 +14866,8 @@
     "move_id": "sp_rekka:*",
     "move": "Kouryuu Rekka",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -13970,6 +14898,8 @@
     "move_id": "sp_buraiken:*",
     "move": "Hisshou Buraiken",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -14001,6 +14931,8 @@
     "move_id": "sp_densetsu:*",
     "move": "Chouhatsu Densetsu",
     "input": "236236+Start",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14030,6 +14962,8 @@
     "move_id": "sp_jburaiken:*",
     "move": "Hisshou Buraiken in the air",
     "input": "air 214+KK",
+    "kind": "HYPER",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -14061,6 +14995,8 @@
     "move_id": "sp_otoko:*",
     "move": "Otoko Michi",
     "input": "HP, LK, 4, LP, LP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14088,6 +15024,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -14107,6 +15045,8 @@
     "move_id": "sp_spike:LK",
     "move": "Cannon Spike (LK)",
     "input": "623+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14138,6 +15078,8 @@
     "move_id": "sp_spike:HK",
     "move": "Cannon Spike (HK)",
     "input": "623+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14169,6 +15111,8 @@
     "move_id": "sp_arrow:LK",
     "move": "Spiral Arrow (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -14197,6 +15141,8 @@
     "move_id": "sp_arrow:HK",
     "move": "Spiral Arrow (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -14225,6 +15171,8 @@
     "move_id": "sp_knuckle:LP",
     "move": "Axle Spin Knuckle (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -14254,6 +15202,8 @@
     "move_id": "sp_knuckle:HP",
     "move": "Axle Spin Knuckle (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "23",
@@ -14283,6 +15233,8 @@
     "move_id": "sp_hooligan:LK",
     "move": "Hooligan Combination (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "45",
@@ -14312,6 +15264,8 @@
     "move_id": "sp_hooligan:HK",
     "move": "Hooligan Combination (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "45",
@@ -14341,6 +15295,8 @@
     "move_id": "sp_revenge:HP",
     "move": "Cannon Revenge (HP)",
     "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14373,6 +15329,8 @@
     "move_id": "sp_strike:LK",
     "move": "Cannon Strike (LK)",
     "input": "air 214+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -14400,6 +15358,8 @@
     "move_id": "sp_drill:LK",
     "move": "Cannon Drill (LK)",
     "input": "air 236+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -14427,6 +15387,8 @@
     "move_id": "sp_drill:HK",
     "move": "Cannon Drill (HK)",
     "input": "air 236+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -14454,6 +15416,8 @@
     "move_id": "sp_smasher:*",
     "move": "Spin Drive Smasher",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "20",
@@ -14484,6 +15448,8 @@
     "move_id": "sp_killerbee:*",
     "move": "Killer Bee Assault",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14522,6 +15488,8 @@
     "move_id": "sp_shaft:*",
     "move": "Reverse Shaft Breaker",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -14553,6 +15521,8 @@
     "move_id": "norm_2lk:far",
     "move": "2LK (far)",
     "input": "2LK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14583,6 +15553,8 @@
     "move_id": "norm_2mk:far",
     "move": "2MK (far)",
     "input": "2MK",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_MISMATCH",
     "computed": {
       "st": "-",
@@ -14602,6 +15574,8 @@
     "move_id": "norm_2hk:far",
     "move": "2HK (far)",
     "input": "2HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14632,6 +15606,8 @@
     "move_id": "norm_jmp:far",
     "move": "j.MP (far)",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -14651,6 +15627,8 @@
     "move_id": "cmd_j_2hp",
     "move": "Jump HP, stick down",
     "input": "j.2HP",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -14678,6 +15656,8 @@
     "move_id": "cmd_j_2lk",
     "move": "Jump LK, stick down",
     "input": "j.2LK",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -14705,6 +15685,8 @@
     "move_id": "cmd_j_2mk",
     "move": "Jump MK, stick down",
     "input": "j.2MK",
+    "kind": "CMD",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "15",
@@ -14724,6 +15706,8 @@
     "move_id": "cmd_j_2hk",
     "move": "Jump HK, stick down",
     "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -14751,6 +15735,8 @@
     "move_id": "sp_fire:*",
     "move": "Yoga Fire",
     "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -14781,6 +15767,8 @@
     "move_id": "sp_frei:LP",
     "move": "Yoga Flame (LP)",
     "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -14815,6 +15803,8 @@
     "move_id": "sp_frei:HP",
     "move": "Yoga Flame (HP)",
     "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -14849,6 +15839,8 @@
     "move_id": "sp_brast:LK",
     "move": "Yoga Blast (LK)",
     "input": "63214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -14881,6 +15873,8 @@
     "move_id": "sp_brast:HK",
     "move": "Yoga Blast (HK)",
     "input": "63214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -14913,6 +15907,8 @@
     "move_id": "sp_inferno:*",
     "move": "Yoga Inferno",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14947,6 +15943,8 @@
     "move_id": "sp_strike:*",
     "move": "Yoga Strike",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -14977,6 +15975,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -15005,6 +16005,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -15024,6 +16026,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -15043,6 +16047,8 @@
     "move_id": "sp_shot:LP",
     "move": "Psycho Shot (LP)",
     "input": "41236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -15070,6 +16076,8 @@
     "move_id": "sp_shot:HP",
     "move": "Psycho Shot (HP)",
     "input": "41236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -15099,6 +16107,8 @@
     "move_id": "sp_knee:*",
     "move": "Double Knee Press",
     "input": "41236+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -15127,6 +16137,8 @@
     "move_id": "sp_head:*",
     "move": "Head Press",
     "input": "[2]8+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -15160,6 +16172,8 @@
     "move_id": "sp_skull:*",
     "move": "Somersault Skull Diver",
     "input": "[2]8+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "45",
@@ -15189,6 +16203,8 @@
     "move_id": "sp_field:*",
     "move": "Psycho Field",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "45",
@@ -15227,6 +16243,8 @@
     "move_id": "sp_nightmare:*",
     "move": "Knee Press Nightmare",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "24",
@@ -15263,6 +16281,8 @@
     "move_id": "sp_crusher:*",
     "move": "Psycho Crusher",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "35",
@@ -15297,6 +16317,8 @@
     "move_id": "sp_explosion:*",
     "move": "Psycho Explosion",
     "input": "63214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "26",
@@ -15331,6 +16353,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -15359,6 +16383,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -15386,6 +16412,8 @@
     "move_id": "cmd_6_hk",
     "move": "Inazuma Kick",
     "input": "6+HK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "31",
@@ -15414,6 +16442,8 @@
     "move_id": "sp_hadou:LP",
     "move": "Hadouken (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -15447,6 +16477,8 @@
     "move_id": "sp_hadou:HP",
     "move": "Hadouken (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -15480,6 +16512,8 @@
     "move_id": "sp_shouryuu:LP",
     "move": "Shouryuuken (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -15508,6 +16542,8 @@
     "move_id": "sp_shouryuu:HP",
     "move": "Shouryuuken (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -15536,6 +16572,8 @@
     "move_id": "sp_tatsumaki:LK",
     "move": "Tatsumaki Senpuukyaku (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -15567,6 +16605,8 @@
     "move_id": "sp_tatsumaki:HK",
     "move": "Tatsumaki Senpuukyaku (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -15598,6 +16638,8 @@
     "move_id": "sp_jtatsumaki:LK",
     "move": "Tatsumaki Senpuukyaku in the air (LK)",
     "input": "air 214+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -15628,6 +16670,8 @@
     "move_id": "sp_jtatsumaki:HK",
     "move": "Tatsumaki Senpuukyaku in the air (HK)",
     "input": "air 214+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -15658,6 +16702,8 @@
     "move_id": "sp_zenpou:LP",
     "move": "Zenpou Tenshin (LP)",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -15685,6 +16731,8 @@
     "move_id": "sp_zenpou:HP",
     "move": "Zenpou Tenshin (HP)",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -15712,6 +16760,8 @@
     "move_id": "sp_reppa:*",
     "move": "Shouryuu Reppa",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -15742,6 +16792,8 @@
     "move_id": "sp_shinryuu:*",
     "move": "Shinryuuken",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -15774,6 +16826,8 @@
     "move_id": "sp_shippu:*",
     "move": "Shippuu Jinraikyaku",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "29",
@@ -15811,6 +16865,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -15830,6 +16886,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -15849,6 +16907,8 @@
     "move_id": "sp_card:LP",
     "move": "Kinetic Card (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "25",
@@ -15882,6 +16942,8 @@
     "move_id": "sp_card:HP",
     "move": "Kinetic Card (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "31",
@@ -15914,6 +16976,8 @@
     "move_id": "sp_trick:LP",
     "move": "Trick Card (LP)",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "28",
@@ -15946,6 +17010,8 @@
     "move_id": "sp_trick:HP",
     "move": "Trick Card (HP)",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "36",
@@ -15978,6 +17044,8 @@
     "move_id": "sp_slash:LP",
     "move": "Cajun Slash (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -16006,6 +17074,8 @@
     "move_id": "sp_slash:HP",
     "move": "Cajun Slash (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -16037,6 +17107,8 @@
     "move_id": "sp_strike:*",
     "move": "Cajun Strike",
     "input": "[2]8+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "54",
@@ -16069,6 +17141,8 @@
     "move_id": "sp_escape:*",
     "move": "Cajun Escape",
     "input": "[2]8+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "51",
@@ -16102,6 +17176,8 @@
     "move_id": "sp_royal:*",
     "move": "Royal Flush",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "29",
@@ -16137,6 +17213,8 @@
     "move_id": "sp_explosion:*",
     "move": "Cajun Explosion",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -16169,6 +17247,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -16197,6 +17277,8 @@
     "move_id": "norm_2mp",
     "move": "Crouch MP",
     "input": "2MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -16225,6 +17307,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "10",
@@ -16244,6 +17328,8 @@
     "move_id": "sp_quake:LP",
     "move": "Earthquake Punch (LP)",
     "input": "632+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -16276,6 +17362,8 @@
     "move_id": "sp_quake:HP",
     "move": "Earthquake Punch (HP)",
     "input": "632+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -16308,6 +17396,8 @@
     "move_id": "sp_punch:LP",
     "move": "Juggernaut Punch (LP)",
     "input": "41236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -16335,6 +17425,8 @@
     "move_id": "sp_punch:HP",
     "move": "Juggernaut Punch (HP)",
     "input": "41236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "23",
@@ -16362,6 +17454,8 @@
     "move_id": "sp_press:LK",
     "move": "Juggernaut Body Press (LK)",
     "input": "41236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -16390,6 +17484,8 @@
     "move_id": "sp_press:HK",
     "move": "Juggernaut Body Press (HK)",
     "input": "41236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -16418,6 +17514,8 @@
     "move_id": "sp_headcrush:*",
     "move": "Juggernaut Headcrush",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -16452,6 +17550,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -16471,6 +17571,8 @@
     "move_id": "cmd_j_8mp",
     "move": "Jump MP (stick up)",
     "input": "j.8MP",
+    "kind": "CMD",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "11",
@@ -16490,6 +17592,8 @@
     "move_id": "cmd_j_2mp",
     "move": "Jump MP (stick down)",
     "input": "j.2MP",
+    "kind": "CMD",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "11",
@@ -16509,6 +17613,8 @@
     "move_id": "cmd_hp_lk",
     "move": "Lightning Attack",
     "input": "HP+LK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -16540,6 +17646,8 @@
     "move_id": "sp_typhoon:LK",
     "move": "Typhoon (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -16572,6 +17680,8 @@
     "move_id": "sp_typhoon:HK",
     "move": "Typhoon (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "26",
@@ -16604,6 +17714,8 @@
     "move_id": "sp_dtyphoon:*",
     "move": "Double Typhoon",
     "input": "63214+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "44",
@@ -16637,6 +17749,8 @@
     "move_id": "sp_jsphere:LP",
     "move": "Lightning Sphere (LP)",
     "input": "air 214+LP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -16666,6 +17780,8 @@
     "move_id": "sp_jsphere:HP",
     "move": "Lightning Sphere (HP)",
     "input": "air 214+HP",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -16695,6 +17811,8 @@
     "move_id": "sp_lstorm:*",
     "move": "Lightning Storm",
     "input": "41236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -16729,6 +17847,8 @@
     "move_id": "sp_hail:*",
     "move": "Hail Storm",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -16766,6 +17886,8 @@
     "move_id": "norm_5lp",
     "move": "Stand LP",
     "input": "5LP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -16793,6 +17915,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -16821,6 +17945,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -16840,6 +17966,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "9",
@@ -16859,6 +17987,8 @@
     "move_id": "sp_berserk:LP",
     "move": "Berserker Claw (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -16891,6 +18021,8 @@
     "move_id": "sp_berserk:HP",
     "move": "Berserker Claw (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -16923,6 +18055,8 @@
     "move_id": "sp_fang:*",
     "move": "Wild Fang",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -16952,6 +18086,8 @@
     "move_id": "sp_clawx:*",
     "move": "Berserker Claw X",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "39",
@@ -16986,6 +18122,8 @@
     "move_id": "sp_hbirdie:*",
     "move": "Hyper Birdie",
     "input": "63214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -17022,6 +18160,8 @@
     "move_id": "sp_weapon:*",
     "move": "Weapon X Rush",
     "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "39",
@@ -17055,6 +18195,8 @@
     "move_id": "norm_5mp",
     "move": "Stand MP",
     "input": "5MP",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "10",
@@ -17074,6 +18216,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -17101,6 +18245,8 @@
     "move_id": "norm_2hk",
     "move": "Crouch HK",
     "input": "2HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -17129,6 +18275,8 @@
     "move_id": "sp_disrupt:LP",
     "move": "EM Disruptor (LP)",
     "input": "41236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -17162,6 +18310,8 @@
     "move_id": "sp_disrupt:HP",
     "move": "EM Disruptor (HP)",
     "input": "41236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -17195,6 +18345,8 @@
     "move_id": "sp_grav:*",
     "move": "Hyper Grav",
     "input": "63214+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -17235,6 +18387,8 @@
     "move_id": "sp_jblast:*",
     "move": "Magnetic Blast",
     "input": "air 896+P",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -17264,6 +18418,8 @@
     "move_id": "sp_field:LK",
     "move": "Magnetic Forcefield (LK)",
     "input": "41236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -17294,6 +18450,8 @@
     "move_id": "sp_field:HK",
     "move": "Magnetic Forcefield (HK)",
     "input": "41236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -17324,6 +18482,8 @@
     "move_id": "sp_shock:*",
     "move": "Magnetic Shockwave",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "24",
@@ -17358,6 +18518,8 @@
     "move_id": "sp_tempest:*",
     "move": "Magnetic Tempest",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -17392,6 +18554,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -17419,6 +18583,8 @@
     "move_id": "norm_2mp",
     "move": "Crouch MP",
     "input": "2MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -17447,6 +18613,8 @@
     "move_id": "cmd_j_2hk",
     "move": "Dive Kick",
     "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "3",
@@ -17476,6 +18644,8 @@
     "move_id": "sp_stare:LP",
     "move": "Mystic Stare (LP)",
     "input": "[4]6+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -17518,6 +18688,8 @@
     "move_id": "sp_stare:HP",
     "move": "Mystic Stare (HP)",
     "input": "[4]6+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -17560,6 +18732,8 @@
     "move_id": "sp_smash:LK",
     "move": "Mystic Smash (LK)",
     "input": "[4]6+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "49",
@@ -17589,6 +18763,8 @@
     "move_id": "sp_smash:HK",
     "move": "Mystic Smash (HK)",
     "input": "[4]6+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "49",
@@ -17617,6 +18793,8 @@
     "move_id": "sp_chaos:*",
     "move": "Chaos Dimension",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -17649,6 +18827,8 @@
     "move_id": "sp_hsmash:*",
     "move": "Hyper Mystic Smash",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -17681,6 +18861,8 @@
     "move_id": "norm_2hk",
     "move": "Crouch HK",
     "input": "2HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -17708,6 +18890,8 @@
     "move_id": "cmd_hp_lk",
     "move": "Smart Bomb",
     "input": "HP+LK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -17735,6 +18919,8 @@
     "move_id": "sp_repulsor:LP",
     "move": "Repulsor Blast (LP)",
     "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -17769,6 +18955,8 @@
     "move_id": "sp_repulsor:HP",
     "move": "Repulsor Blast (HP)",
     "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -17803,6 +18991,8 @@
     "move_id": "sp_cannon:LP",
     "move": "Shoulder Cannon (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -17840,6 +19030,8 @@
     "move_id": "sp_cannon:HP",
     "move": "Shoulder Cannon (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -17877,6 +19069,8 @@
     "move_id": "sp_ccannon:LK",
     "move": "Shoulder Cannon, crouching (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -17911,6 +19105,8 @@
     "move_id": "sp_ccannon:HK",
     "move": "Shoulder Cannon, crouching (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -17945,6 +19141,8 @@
     "move_id": "sp_proton:*",
     "move": "Proton Cannon",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "2",
@@ -17980,6 +19178,8 @@
     "move_id": "sp_destroyer:*",
     "move": "War Destroyer",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "21",
@@ -18017,6 +19217,8 @@
     "move_id": "norm_5mp",
     "move": "Stand MP",
     "input": "5MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -18046,6 +19248,8 @@
     "move_id": "norm_2mp",
     "move": "Crouch MP",
     "input": "2MP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -18075,6 +19279,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "6",
@@ -18094,6 +19300,8 @@
     "move_id": "cmd_214_pp",
     "move": "Toki-Rai (hyper)",
     "input": "214+PP",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -18121,6 +19329,8 @@
     "move_id": "sp_shuriken:*",
     "move": "Shuriken",
     "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -18155,6 +19365,8 @@
     "move_id": "sp_rapid:*",
     "move": "Hyakuretsutou",
     "input": "P mash",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "1",
@@ -18187,6 +19399,8 @@
     "move_id": "sp_dash:*",
     "move": "Running Hyakuretsutou",
     "input": "6,6+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "1",
@@ -18217,6 +19431,8 @@
     "move_id": "sp_raimei:*",
     "move": "Raimeiken",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -18250,6 +19466,8 @@
     "move_id": "sp_bushin:*",
     "move": "Bushin (not used)",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "-",
@@ -18275,6 +19493,8 @@
     "move_id": "sp_hshuriken:*",
     "move": "Cho-Shuriken",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -18309,6 +19529,8 @@
     "move_id": "sp_elem_k:*",
     "move": "Toki-Hyo / Toki-En (LK / HK)",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -18341,6 +19563,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -18369,6 +19593,8 @@
     "move_id": "norm_2hp",
     "move": "Crouch HP",
     "input": "2HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -18397,6 +19623,8 @@
     "move_id": "sp_coil:LP",
     "move": "Carbonadium Coil (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -18428,6 +19656,8 @@
     "move_id": "sp_coil:HP",
     "move": "Carbonadium Coil (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -18457,6 +19687,8 @@
     "move_id": "sp_jcoil:LK",
     "move": "Kuuchuu Carbonadium Coil (LK)",
     "input": "air 236+LK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -18486,6 +19718,8 @@
     "move_id": "sp_jcoil:HK",
     "move": "Kuuchuu Carbonadium Coil (HK)",
     "input": "air 236+HK",
+    "kind": "SPEC",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -18515,6 +19749,8 @@
     "move_id": "sp_strike:*",
     "move": "Omega Strike",
     "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -18556,6 +19792,8 @@
     "move_id": "sp_destroyer:*",
     "move": "Omega Destroyer",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -18587,6 +19825,8 @@
     "move_id": "sp_jdestroyer:*",
     "move": "Omega Destroyer in the air",
     "input": "air 214+PP",
+    "kind": "HYPER",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -18617,6 +19857,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -18645,6 +19887,8 @@
     "move_id": "sp_sword:*",
     "move": "Dancing Sword: the swords come out",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "6",
@@ -18677,6 +19921,8 @@
     "move_id": "sp_tobashi:*",
     "move": "Tsurugi Tobashi",
     "input": "236+any",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -18708,6 +19954,8 @@
     "move_id": "sp_tele:*",
     "move": "Teleport Dance",
     "input": "214+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -18742,6 +19990,8 @@
     "move_id": "sp_metamor:*",
     "move": "Metamorphose",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -18769,6 +20019,8 @@
     "move_id": "sp_hmetamor:*",
     "move": "Hyper Metamorphose (not used)",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "21",
@@ -18788,6 +20040,8 @@
     "move_id": "sp_stampede:*",
     "move": "Stampede Sword",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -18825,6 +20079,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -18844,6 +20100,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "6",
@@ -18863,6 +20121,8 @@
     "move_id": "sp_tackle:LK",
     "move": "Power Tackle (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -18893,6 +20153,8 @@
     "move_id": "sp_tackle:HK",
     "move": "Power Tackle (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -18922,6 +20184,8 @@
     "move_id": "sp_swing:LP",
     "move": "Giant Swing (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -18953,6 +20217,8 @@
     "move_id": "sp_swing:HP",
     "move": "Giant Swing (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -18984,6 +20250,8 @@
     "move_id": "sp_armor:*",
     "move": "Super Armor",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -19013,6 +20281,8 @@
     "move_id": "sp_dive:*",
     "move": "Super Dive",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "8",
@@ -19046,6 +20316,8 @@
     "move_id": "norm_2hk",
     "move": "Crouch HK",
     "input": "2HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -19073,6 +20345,8 @@
     "move_id": "cmd_hp_lk",
     "move": "Smart Bomb",
     "input": "HP+LK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -19100,6 +20374,8 @@
     "move_id": "sp_repulsor:LP",
     "move": "Repulsor Blast (LP)",
     "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -19134,6 +20410,8 @@
     "move_id": "sp_repulsor:HP",
     "move": "Repulsor Blast (HP)",
     "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -19168,6 +20446,8 @@
     "move_id": "sp_unibeam:LP",
     "move": "Unibeam (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -19205,6 +20485,8 @@
     "move_id": "sp_unibeam:HP",
     "move": "Unibeam (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "25",
@@ -19242,6 +20524,8 @@
     "move_id": "sp_proton:*",
     "move": "Proton Cannon",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "2",
@@ -19277,6 +20561,8 @@
     "move_id": "norm_2mk",
     "move": "Crouch MK",
     "input": "2MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -19305,6 +20591,8 @@
     "move_id": "norm_2hk",
     "move": "Crouch HK",
     "input": "2HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -19333,6 +20621,8 @@
     "move_id": "sp_rocket:LP",
     "move": "Rocket Punch (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -19364,6 +20654,8 @@
     "move_id": "sp_rocket:HP",
     "move": "Rocket Punch (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -19393,6 +20685,8 @@
     "move_id": "sp_force:*",
     "move": "Sentinel Force",
     "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -19427,6 +20721,8 @@
     "move_id": "sp_fly:*",
     "move": "Flight",
     "input": "214+KK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -19456,6 +20752,8 @@
     "move_id": "sp_plasma:*",
     "move": "Plasma Storm",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "14",
@@ -19488,6 +20786,8 @@
     "move_id": "sp_hforce:*",
     "move": "Hyper Sentinel Force",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -19523,6 +20823,8 @@
     "move_id": "sp_hdrive:*",
     "move": "Hard Drive",
     "input": "air 236+PP",
+    "kind": "HYPER",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -19556,6 +20858,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -19583,6 +20887,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -19611,6 +20917,8 @@
     "move_id": "norm_2hp",
     "move": "Crouch HP",
     "input": "2HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -19639,6 +20947,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -19658,6 +20968,8 @@
     "move_id": "sp_thunder:LP",
     "move": "Dark Thunder (LP)",
     "input": "41236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -19689,6 +21001,8 @@
     "move_id": "sp_thunder:HP",
     "move": "Dark Thunder (HP)",
     "input": "41236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "18",
@@ -19719,6 +21033,8 @@
     "move_id": "sp_inferno:*",
     "move": "Inferno",
     "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -19753,6 +21069,8 @@
     "move_id": "sp_heart:*",
     "move": "Heart of Darkness",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -19788,6 +21106,8 @@
     "move_id": "sp_armageddon:*",
     "move": "Armageddon",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -19821,6 +21141,8 @@
     "move_id": "sp_judgement:*",
     "move": "Judgement Day",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "17",
@@ -19857,6 +21179,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -19876,6 +21200,8 @@
     "move_id": "sp_titan:LP",
     "move": "Titan Crush (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -19904,6 +21230,8 @@
     "move_id": "sp_titan:HP",
     "move": "Titan Crush (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -19932,6 +21260,8 @@
     "move_id": "sp_sphere:LK",
     "move": "Death Sphere (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "20",
@@ -19965,6 +21295,8 @@
     "move_id": "sp_sphere:HK",
     "move": "Death Sphere (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "23",
@@ -19998,6 +21330,8 @@
     "move_id": "sp_reality:*",
     "move": "Gauntlet Reality",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "16",
@@ -20034,6 +21368,8 @@
     "move_id": "sp_space:*",
     "move": "Gauntlet Space",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -20073,6 +21409,8 @@
     "move_id": "sp_power:*",
     "move": "Power Gem",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "26",
@@ -20109,6 +21447,8 @@
     "move_id": "sp_soul:*",
     "move": "Soul Gem",
     "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -20151,6 +21491,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "10",
@@ -20178,6 +21520,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "23",
@@ -20206,6 +21550,8 @@
     "move_id": "norm_2mk",
     "move": "Crouch MK",
     "input": "2MK",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "11",
@@ -20225,6 +21571,8 @@
     "move_id": "norm_2hk",
     "move": "Crouch HK",
     "input": "2HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "15",
@@ -20253,6 +21601,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "8",
@@ -20272,6 +21622,8 @@
     "move_id": "sp_typhoon:LP",
     "move": "Saotome Typhoon (LP)",
     "input": "[4]6+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "29",
@@ -20303,6 +21655,8 @@
     "move_id": "sp_typhoon:HP",
     "move": "Saotome Typhoon (HP)",
     "input": "[4]6+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "29",
@@ -20334,6 +21688,8 @@
     "move_id": "sp_dynamite:LP",
     "move": "Saotome Dynamite (LP)",
     "input": "[2]8+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -20368,6 +21724,8 @@
     "move_id": "sp_dynamite:HP",
     "move": "Saotome Dynamite (HP)",
     "input": "[2]8+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "9",
@@ -20402,6 +21760,8 @@
     "move_id": "sp_crush:*",
     "move": "Saotome Crash",
     "input": "63214+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "24",
@@ -20429,6 +21789,8 @@
     "move_id": "sp_vulcan:*",
     "move": "Blodia Vulcan",
     "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "28",
@@ -20467,6 +21829,8 @@
     "move_id": "sp_blodia:*",
     "move": "Blodia Punch",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "36",
@@ -20501,6 +21865,8 @@
     "move_id": "sp_cyclone:*",
     "move": "Saotome Cyclone",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "30",
@@ -20536,6 +21902,8 @@
     "move_id": "norm_5hp",
     "move": "Stand HP",
     "input": "5HP",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "12",
@@ -20563,6 +21931,8 @@
     "move_id": "norm_5hk",
     "move": "Stand HK",
     "input": "5HK",
+    "kind": "NORM",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "11",
@@ -20591,6 +21961,8 @@
     "move_id": "norm_2mp",
     "move": "Crouch MP",
     "input": "2MP",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -20610,6 +21982,8 @@
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -20629,6 +22003,8 @@
     "move_id": "norm_jmk",
     "move": "Jump MK",
     "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "6",
@@ -20648,6 +22024,8 @@
     "move_id": "sp_fire:LP",
     "move": "Captain Fire (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -20681,6 +22059,8 @@
     "move_id": "sp_fire:HP",
     "move": "Captain Fire (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -20714,6 +22094,8 @@
     "move_id": "sp_corridor:LP",
     "move": "Captain Corridor (LP)",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -20745,6 +22127,8 @@
     "move_id": "sp_corridor:HP",
     "move": "Captain Corridor (HP)",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -20776,6 +22160,8 @@
     "move_id": "sp_strike:*",
     "move": "Commando Strike",
     "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -20807,6 +22193,8 @@
     "move_id": "sp_kick:LK",
     "move": "Captain Kick (LK)",
     "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -20836,6 +22224,8 @@
     "move_id": "sp_kick:HK",
     "move": "Captain Kick (HK)",
     "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -20865,6 +22255,8 @@
     "move_id": "sp_sword:*",
     "move": "Captain Sword",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -20896,6 +22288,8 @@
     "move_id": "sp_storm:*",
     "move": "Captain Storm",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "42",
@@ -20926,6 +22320,8 @@
     "move_id": "cmd_j_2hk",
     "move": "Jump Down HK (high)",
     "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
     "status": "OK",
     "computed": {
       "st": "13",
@@ -20953,6 +22349,8 @@
     "move_id": "cmd_hp_lk",
     "move": "Drill Claw",
     "input": "HP+LK",
+    "kind": "CMD",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -20983,6 +22381,8 @@
     "move_id": "sp_tornado:LP",
     "move": "Tornado Claw (LP)",
     "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -21017,6 +22417,8 @@
     "move_id": "sp_tornado:HP",
     "move": "Tornado Claw (HP)",
     "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "7",
@@ -21051,6 +22453,8 @@
     "move_id": "sp_berserker:LP",
     "move": "Berserker Barrage (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -21085,6 +22489,8 @@
     "move_id": "sp_berserker:HP",
     "move": "Berserker Barrage (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "5",
@@ -21119,6 +22525,8 @@
     "move_id": "sp_slash:LP",
     "move": "Berserker Slash (LP)",
     "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "20",
@@ -21152,6 +22560,8 @@
     "move_id": "sp_slash:HP",
     "move": "Berserker Slash (HP)",
     "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "20",
@@ -21184,6 +22594,8 @@
     "move_id": "sp_weapon_x:*",
     "move": "Weapon X",
     "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "41",
@@ -21216,6 +22628,8 @@
     "move_id": "sp_berserker_x:*",
     "move": "Berserker Barrage X",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "22",
@@ -21247,6 +22661,8 @@
     "move_id": "sp_fatal:*",
     "move": "Fatal Claw (not used)",
     "input": "623+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "12",
@@ -21271,6 +22687,8 @@
     "move_id": "sp_charge:*",
     "move": "Berserker Charge (not used)",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "SKIP",
     "computed": {
       "st": "14",
@@ -21290,6 +22708,8 @@
     "move_id": "norm_5mp",
     "move": "Stand MP",
     "input": "5MP",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -21309,6 +22729,8 @@
     "move_id": "norm_5mk",
     "move": "Stand MK",
     "input": "5MK",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -21328,6 +22750,8 @@
     "move_id": "norm_2mp",
     "move": "Crouch MP",
     "input": "2MP",
+    "kind": "NORM",
+    "air": false,
     "status": "RANGE_UNPROVEN",
     "computed": {
       "st": "7",
@@ -21347,6 +22771,8 @@
     "move_id": "sp_fire:LP",
     "move": "Kobun Fire (LP)",
     "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -21381,6 +22807,8 @@
     "move_id": "sp_fire:HP",
     "move": "Kobun Fire (HP)",
     "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "-",
@@ -21415,6 +22843,8 @@
     "move_id": "sp_engo:*",
     "move": "Engo Kougeki, punch",
     "input": "214+P",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "1",
@@ -21465,6 +22895,8 @@
     "move_id": "sp_bull:LK",
     "move": "Bull Mover (LK)",
     "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -21497,6 +22929,8 @@
     "move_id": "sp_bull:HK",
     "move": "Bull Mover (HK)",
     "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "19",
@@ -21529,6 +22963,8 @@
     "move_id": "sp_lunch:*",
     "move": "Lunch Rush",
     "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "31",
@@ -21586,6 +23022,8 @@
     "move_id": "sp_king:*",
     "move": "King Kobun",
     "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
     "status": "OK",
     "computed": {
       "st": "52",
