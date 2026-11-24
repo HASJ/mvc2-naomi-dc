@@ -50,8 +50,8 @@ Specials
 --------
   Move                     | Input     | St | Act | Rec | Hit    | Blk | Src | Properties
   -------------------------+-----------+----+-----+-----+--------+-----+-----+-----------
-  EM Disruptor (LP)        | 41236+LP  | 5  | 1   | 44  | Launch | -13 | [M] | Projectile
-  EM Disruptor (HP)        | 41236+HP  | 12 | 1   | 50  | Launch | -19 | [M] | Projectile
+  EM Disruptor (LP)        | 41236+LP  | 5  | -   | -   | Launch | -13 | [M] | Projectile
+  EM Disruptor (HP)        | 41236+HP  | 12 | -   | -   | Launch | -19 | [M] | Projectile
   Hyper Grav               | 63214+K   | 25 | 1   | 45  | Launch | -26 | [M] | Projectile
   Flight                   | 214+KK    | -  | -   | 24  | -      | -   | [M] |
   Magnetic Blast           | air 896+P | 14 | 1   | 40  | -6     | -13 | [M] | Projectile

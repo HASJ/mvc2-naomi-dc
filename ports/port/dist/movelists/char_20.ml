@@ -21,7 +21,7 @@ MOVE	NORM	Crouch LK	2LK	4	2	6	+4	+3	M	Low
 MOVE	NORM	Crouch MK	2MK	6	3	16	+0	-5	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	9	2	19	KD	-1	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	7	-5	-6	M	Overhead
-MOVE	NORM	Jump MP	j.MP	7	10(8)	5	-	-	C	Overhead
+MOVE	NORM	Jump MP	j.MP	7	10(8)	5	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	9	5	11	+22	+15	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	9	+3	+2	M	Overhead
 MOVE	NORM	Jump MK	j.MK	6	3	10	+18	+13	M	Overhead,Calc:Act/Rec
@@ -29,14 +29,16 @@ MOVE	NORM	Jump HK	j.HK	9	4	13	+22	+15	M	Overhead,AirFin
 MOVE	CMD	Back HK	4+HK	8	10(6)	22	+0	-7	M	
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Delta Kick (LK)	623+LK	7	34(30)	34	KD	-20	M	
-MOVE	SPEC	Delta Kick (HK)	623+HK	7	40(33)	34	KD	-25	M	
-MOVE	SPEC	Rolling Buckler (LP)	236+LP	5	5	41	-17	-24	M	
-MOVE	SPEC	Rolling Buckler (HP)	236+HP	7	5	43	-19	-26	M	
+MOVE	SPEC	Delta Kick (HK)	623+HK	7	40(36)	34	KD	-25	M	
+MOVE	SPEC	Rolling Buckler (LP)	236+LP	5	29	12	-17	-24	M	
+MOVE	SPEC	Rolling Buckler (HP)	236+HP	7	8	-	-19	-26	M	Calc:Act
 MOVE	SPEC	Sand Splash (LK)	236+LK	10	3	33	Launch	-2	M	
 MOVE	SPEC	Sand Splash (HK)	236+HK	10	3	33	Launch	-2	M	
 MOVE	SPEC	Cat Spike (LP)	623+LP	10	4	29	KD	-15	M	
 MOVE	SPEC	Cat Spike (HP)	623+HP	19	4	26	KD	-12	M	
 MOVE	SPEC	Hell Cat	63214+K	-	-	26	-	-	M	Throw
-MOVE	HYPER	Dancing Flash	236+PP	12	110(35)	41	KD	-28	M	
+MOVE	HYPER	Dancing Flash	236+PP	12	9	-	KD	-28	M	Calc:Act
 MOVE	HYPER	Please Help Me	214+KK	2	1	172	KD	-17	M	Projectile,Invuln:21-84F
 MOVE	HYPER	Super Sand Splash	236+KK	8	3	138	KD	-49	M	
+NOTE	Rolling Buckler (HP): recovery continues in a later state, so it is not listed
+NOTE	Dancing Flash: recovery continues in a later state, so it is not listed

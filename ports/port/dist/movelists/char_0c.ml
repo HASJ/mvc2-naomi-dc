@@ -29,12 +29,12 @@ MOVE	SPEC	Spider Sting (LP)	623+LP	5	17	27	KD	-36	M	Invuln:1-3F
 MOVE	SPEC	Spider Sting (HP)	623+HP	8	24	45	KD	-51	M	Invuln:1-5F
 MOVE	SPEC	Web Ball (LP)	236+LP	14	1	31	-8	-14	M	Projectile
 MOVE	SPEC	Web Ball (HP)	236+HP	29	1	37	+30	-20	M	Projectile
-MOVE	SPEC	Web Swing (LK)	214+LK	11	18	-	KD	-24	M	Invuln:1-8F
-MOVE	SPEC	Web Swing (HK)	214+HK	15	15	-	KD	-19	M	Invuln:1-10F
+MOVE	SPEC	Web Swing (LK)	214+LK	11	24	-	KD	-24	M	Invuln:1-8F
+MOVE	SPEC	Web Swing (HK)	214+HK	15	26	-	KD	-19	M	Invuln:1-10F
 MOVE	SPEC	Web Throw (LP)	63214+LP	25	1	103	KD	-8	M	Projectile,Invuln:29-56F;81-190F
 MOVE	SPEC	Web Throw (HP)	63214+HP	20	1	40	KD	-195	M	Projectile,Invuln:24-51F;76-185F,Calc:Blk
-MOVE	HYPER	Maximum Spider	236+PP	45	62(42)	36	KD	-44	M	Soft KD
-MOVE	HYPER	Crawler Assault	236+KK	32	61(20)	37	KD	-23	M	
+MOVE	HYPER	Maximum Spider	236+PP	45	-	-	KD	-44	M	Soft KD
+MOVE	HYPER	Crawler Assault	236+KK	32	61(20)	37	KD	-23	M	Calc:Rec
 MOVE	HYPER	Ultimate Web Throw	214+PP	49	1	71	KD	-54	M	Projectile,Invuln:57-88F;115-138F
 NOTE	Web Swing (LK): recovery continues in a later state, so it is not listed
 NOTE	Web Swing (HK): recovery continues in a later state, so it is not listed

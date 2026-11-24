@@ -25,7 +25,7 @@ MOVE	NORM	Jump MP	j.MP	9	6	24	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	12	10	+9	+8	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	4	16	-	-	C	Overhead
-MOVE	NORM	Jump HK	j.HK	13	5	28	KD	-19	M	Overhead,AirFin
+MOVE	NORM	Jump HK	j.HK	13	-	-	KD	-19	M	Overhead,AirFin
 MOVE	CMD	Jump Down HK (high)	j.2HK	13	-	-	KD	-19	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP/HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Plasma Beam (LP)	236+LP	20	1	43	Launch	-16	M	Projectile
@@ -34,7 +34,9 @@ MOVE	SPEC	Photon Shot	63214+P	28	4	52	Launch	-31	M
 MOVE	SPEC	Molecular Shield	63214+K	2	1	129	Launch	-16	M	
 MOVE	SPEC	Flight	214+KK	-	-	14	-	-	M	
 MOVE	HYPER	Photon Array	63214+PP	28	89(81)	21	KD	-38	M	
-MOVE	HYPER	Electric Cage	236+PP	25	1	93	Launch	-32	M	
+MOVE	HYPER	Electric Cage	236+PP	25	-	-	Launch	-32	M	
 MOVE	HYPER	Sphere Flame	236+KK	15	3	70	Launch	-51	M	
+NOTE	Jump HK: recovery continues in a later state, so it is not listed
 NOTE	Jump Down HK (high): recovery continues in a later state, so it is not listed
+NOTE	Jump HK: stays active until it lands, so the active frames are not listed
 NOTE	Jump Down HK (high): stays active until it lands, so the active frames are not listed

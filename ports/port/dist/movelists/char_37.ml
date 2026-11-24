@@ -13,7 +13,7 @@ MOVE	NORM	Stand MP	5MP	11	2	34	Launch	-8	M	Launcher,Calc:Act/Rec
 MOVE	NORM	Stand HP	5HP	13	14	29	Launch	-13	M	
 MOVE	NORM	Stand LK	5LK	9	4	34	-5	-12	M	
 MOVE	NORM	Stand MK	5MK	10	20(8)	20	KD	-11	M	Calc:Act/Rec
-MOVE	NORM	Stand HK	5HK	23	20	24	KD	-20	M	
+MOVE	NORM	Stand HK	5HK	23	20	-	KD	-20	M	
 MOVE	NORM	Crouch LP	2LP	3	1	15	-3	-4	M	
 MOVE	NORM	Crouch MP	2MP	10	2	26	+1	+0	M	Calc:Act/Rec
 MOVE	NORM	Crouch HP	2HP	11	4	36	Launch	-12	M	
@@ -29,13 +29,14 @@ MOVE	NORM	Jump HK	j.HK	9	19(10)	20	+18	+17	M	Overhead,Calc:Rec
 MOVE	CMD	Dive Kick	j.2HK	13	-	-	+24	+17	M	AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Saotome Typhoon (LP)	[4]6+LP	11	32	22	KD	-5	M	Invuln:26-28F
-MOVE	SPEC	Saotome Typhoon (HP)	[4]6+HP	15	24	-	KD	-19	M	Invuln:26-28F
+MOVE	SPEC	Saotome Typhoon (HP)	[4]6+HP	15	56	-	KD	-19	M	Invuln:26-28F
 MOVE	SPEC	Saotome Dynamite (LP)	[2]8+LP	9	1	65	Launch	-42	M	Projectile,Invuln:1-13F
 MOVE	SPEC	Saotome Dynamite (HP)	[2]8+HP	9	1	65	Launch	-42	M	Projectile,Invuln:1-13F
 MOVE	SPEC	Saotome Crash	63214+K	24	10	28	KD	-20	M	
-MOVE	HYPER	Blodia Vulcan	214+PP	31	1	201	KD	-54	M	Projectile,Invuln:39-108F
+MOVE	HYPER	Blodia Vulcan	214+PP	31	-	162	KD	-54	M	Projectile,Invuln:39-108F,Calc:Rec
 MOVE	HYPER	Blodia Punch	236+PP	19	11(6)	75	KD	-43	M	
 MOVE	HYPER	Saotome Cyclone	236+KK	26	49	28	KD	-26	M	Invuln:30F
+NOTE	Stand HK: recovery continues in a later state, so it is not listed
 NOTE	Dive Kick: recovery continues in a later state, so it is not listed
 NOTE	Saotome Typhoon (HP): recovery continues in a later state, so it is not listed
 NOTE	Dive Kick: stays active until it lands, so the active frames are not listed

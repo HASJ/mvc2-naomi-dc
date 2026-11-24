@@ -38,7 +38,7 @@ Normals
   Jump HP   | j.HP  | -  | -     | -   | -      | -   | [-] | Overhead,Air Finisher
   Jump LK   | j.LK  | 5  | 12    | 10  | +9     | +8  | [M] | Overhead
   Jump MK   | j.MK  | 7  | 4     | 16  | -      | -   | [C] | Overhead
-  Jump HK   | j.HK  | 13 | 5     | 28  | KD     | -19 | [M] | Overhead,Air Finisher
+  Jump HK   | j.HK  | 13 | -     | -   | KD     | -19 | [M] | Overhead,Air Finisher
 
 Command Normals
 ---------------
@@ -62,12 +62,14 @@ Hypers
   Move          | Input    | St | Act    | Rec | Hit    | Blk | Src | Properties
   --------------+----------+----+--------+-----+--------+-----+-----+-----------
   Photon Array  | 63214+PP | 28 | 89(81) | 21  | KD     | -38 | [M] |
-  Electric Cage | 236+PP   | 25 | 1      | 93  | Launch | -32 | [M] |
+  Electric Cage | 236+PP   | 25 | -      | -   | Launch | -32 | [M] |
   Sphere Flame  | 236+KK   | 15 | 3      | 70  | Launch | -51 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
+  * Jump HK: recovery continues in a later state, so it is not listed
   * Jump Down HK (high): recovery continues in a later state, so it is not listed
+  * Jump HK: stays active until it lands, so the active frames are not listed
   * Jump Down HK (high): stays active until it lands, so the active frames are not listed

@@ -33,7 +33,7 @@ Normals
   Crouch LK | 2LK   | 4  | 2   | 8   | +2     | +1  | [M] | Low
   Crouch MK | 2MK   | 7  | 6   | 30  | KD     | -22 | [M] | Low,Calc:Act
   Crouch HK | 2HK   | 9  | 4   | 24  | Launch | -10 | [M] | Launcher
-  Jump LP   | j.LP  | 5  | 6   | 5   | -      | -   | [M] | Overhead
+  Jump LP   | j.LP  | 5  | 6   | 5   | +9     | +8  | [M] | Overhead
   Jump MP   | j.MP  | 7  | 4   | 37  | +18    | -   | [M] | Overhead,Calc:Act/Rec
   Jump HP   | j.HP  | 11 | 6   | 18  | +22    | +15 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 4  | 7   | 8   | -3     | -4  | [M] | Overhead
@@ -43,10 +43,10 @@ Normals
 Command Normals
 ---------------
   Move                 | Input | St | Act | Rec | Hit    | Blk | Src | Properties
-  ---------------------+-------+----+-----+-----+--------+-----+-----+-----------
-  Jump MP (stick up)   | j.8MP | 11 | 4   | 33  | -      | -   | [C] | Overhead
+  ---------------------+-------+----+-----+-----+--------+-----+-----+----------------------
+  Jump MP (stick up)   | j.8MP | 11 | 4   | 33  | +18    | -   | [M] | Overhead,Calc:Act/Rec
   Jump MP (stick down) | j.2MP | 11 | 4   | 39  | -      | -   | [C] | Overhead
-  Lightning Attack     | HP+LK | 11 | 32  | 27  | Launch | -15 | [M] |
+  Lightning Attack     | HP+LK | 11 | 32  | -   | Launch | -15 | [M] |
 
 Specials
 --------
@@ -56,8 +56,8 @@ Specials
   Typhoon (HK)          | 236+HK     | 26 | 1   | 67  | -24    | -31 | [M] | Air Finisher,Projectile
   Flight                | 214+KK     | -  | -   | 37  | -      | -   | [M] |
   Double Typhoon        | 63214+K    | 73 | 1   | 13  | Launch | +16 | [M] | Projectile
-  Lightning Sphere (LP) | air 214+LP | 19 | 1   | 42  | -      | -   | [M] | Overhead,Projectile
-  Lightning Sphere (HP) | air 214+HP | 19 | 1   | 36  | -      | -   | [M] | Overhead,Projectile
+  Lightning Sphere (LP) | air 214+LP | 19 | 1   | 42  | -14    | -15 | [M] | Overhead,Projectile
+  Lightning Sphere (HP) | air 214+HP | 19 | 1   | 36  | -8     | -9  | [M] | Overhead,Projectile
 
 Hypers
 ------

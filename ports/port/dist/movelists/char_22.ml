@@ -32,15 +32,15 @@ MOVE	SPEC	Shunpukyaku (HK)	214+HK	16	39(12)	16	Launch	-1	M
 MOVE	SPEC	Air Shunpukyaku (LK)	air 214+LK	8	15(6)	9	+16	+9	M	
 MOVE	SPEC	Air Shunpukyaku (HK)	air 214+HK	10	25(7)	6	+13	+6	M	
 MOVE	SPEC	Shououken (LP)	236+LP	5	16	27	Launch	-21	M	
-MOVE	SPEC	Shououken (HP)	236+HP	9	45	39	Launch	-42	M	
+MOVE	SPEC	Shououken (HP)	236+HP	9	24	-	Launch	-42	M	Calc:Act
 MOVE	SPEC	Hadouken (LP)	214+LP	9	1	53	Launch	-33	M	Projectile,Calc:Blk
 MOVE	SPEC	Hadouken (HP)	214+HP	9	1	69	Launch	-49	M	Projectile,Calc:Blk
 MOVE	SPEC	Air Hadouken (LP)	air 214+LP	12	1	38	-12	-13	M	Projectile
 MOVE	SPEC	Air Hadouken (HP)	air 214+HP	16	1	48	-22	-23	M	Projectile
 MOVE	SPEC	Air Shououken (LP)	air 236+LP	9	12	-	Launch	-	C	
 MOVE	SPEC	Air Shououken (HP)	air 236+HP	21	12	-	Launch	-	C	
-MOVE	SPEC	Dark Shououken (LP)	623+LP	5	36	24	Launch	-21	M	
-MOVE	SPEC	Dark Shououken (HP)	623+HP	9	46	39	Launch	-42	M	
+MOVE	SPEC	Dark Shououken (LP)	623+LP	5	50	24	Launch	-21	M	
+MOVE	SPEC	Dark Shououken (HP)	623+HP	9	24	-	Launch	-42	M	Calc:Act
 MOVE	SPEC	Dark Hadouken (LP)	236+LP	9	1	53	-19	-26	M	Projectile
 MOVE	SPEC	Dark Hadouken (HP)	236+HP	9	1	63	-29	-36	M	Projectile
 MOVE	SPEC	Dark Air Hadouken (LP)	air 236+LP	5	1	45	-11	-18	M	AirFin,Projectile
@@ -55,7 +55,9 @@ MOVE	HYPER	Midare Zakura	236+PP	26	25	37	KD	-33	M
 MOVE	HYPER	Shinkuu Hadouken	214+PP	15	1	127	Launch	-60	M	
 MOVE	HYPER	Dark Midare Zakura	236+KK	26	25	37	KD	-33	M	
 MOVE	HYPER	Dark Shinkuu Hadouken	236+PP	17	1	82	KD	-5	M	Projectile
-MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	51	-	-	M	Invuln:25-104F,Throw
+MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	104	-	-	C	Invuln:25-104F,Throw
+NOTE	Shououken (HP): recovery continues in a later state, so it is not listed
+NOTE	Dark Shououken (HP): recovery continues in a later state, so it is not listed
 NOTE	Air Shououken (LP): recovery continues in a later state, so it is not listed
 NOTE	Air Shououken (HP): recovery continues in a later state, so it is not listed
 NOTE	Dark Air Shououken (LP): recovery continues in a later state, so it is not listed

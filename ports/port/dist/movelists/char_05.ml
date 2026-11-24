@@ -20,7 +20,7 @@ MOVE	NORM	Crouch HP	2HP	11	4	27	Launch	-7	M	Launcher
 MOVE	NORM	Crouch LK	2LK	4	3	9	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	6	5	16	+3	-2	M	Low,Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	9	4	25	KD	-5	M	Low
-MOVE	NORM	Jump LP	j.LP	3	8	10	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	3	8	10	+9	+8	M	Overhead
 MOVE	NORM	Jump MP	j.MP	6	5	20	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	9	5	31	+12	+7	M	Overhead,AirFin,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	4	8	12	+0	-1	M	Overhead
@@ -29,7 +29,7 @@ MOVE	NORM	Jump HK	j.HK	10	5	27	+15	+10	M	Overhead,AirFin,Calc:Rec
 MOVE	CMD	Slide	3+HK	18	16	16	KD	-14	M	Low
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Ame no Murakumo (LP)	236+LP	24	4	31	KD	-17	M	
-MOVE	SPEC	Ame no Murakumo (HP)	236+HP	35	4	31	KD	-17	M	
+MOVE	SPEC	Ame no Murakumo (HP)	236+HP	35	4	31	KD	-17	M	Calc:Rec
 MOVE	SPEC	Warp (Teleport) (LP)	421+LP	-	-	32	-	-	M	Invuln:18-32F
 MOVE	SPEC	Warp (Teleport) (HP)	421+HP	-	-	32	-	-	M	Invuln:18-32F
 MOVE	SPEC	Warp (Teleport) (LK)	421+LK	-	-	66	-	-	M	Invuln:18-32F
@@ -51,8 +51,8 @@ MOVE	SPEC	  > Wall Release	[Wall] 6	-	-	31	-	-	M
 MOVE	SPEC	  > Wall Climb Up/Down	[Wall] 8 / 2	-	-	40	-	-	C	
 MOVE	SPEC	Formation A (Animal / Robot) (LK)	236+LK	14	1	26	Launch	+2	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Formation A (Animal / Robot) (HK)	236+HK	14	1	26	Launch	+2	M	Projectile,Calc:Hit/Blk
-MOVE	SPEC	Excalibur (LP)	air 236+LP	17	32	72	KD	-	M	Calc:Hit
-MOVE	SPEC	Excalibur (HP)	air 236+HP	17	24	49	Launch	-	M	Calc:Hit
+MOVE	SPEC	Excalibur (LP)	air 236+LP	17	32	72	KD	-62	M	
+MOVE	SPEC	Excalibur (HP)	air 236+HP	17	24	49	Launch	-19	M	
 MOVE	SPEC	Excalibur (LK)	air 236+LK	17	9	20	Launch	-16	M	
 MOVE	SPEC	Excalibur (HK)	air 236+HK	17	24	38	Launch	-20	M	
 MOVE	SPEC	Vajra	214+K	48	17	20	KD	-	M	Invuln:12-29F,Calc:Hit
@@ -61,4 +61,4 @@ MOVE	SPEC	Formation B (Send Panther) (LP)	[4]6+LP	-	-	36	-	-	M	Projectile
 MOVE	SPEC	Formation B (Send Panther) (HP)	[4]6+HP	-	-	36	-	-	M	Projectile
 MOVE	HYPER	Ouroboros	236+PP	29	1	23	-10	-4	M	Projectile,Dur:240F,Calc:Hit/Blk
 MOVE	HYPER	Legion	236+KK	24	1	139	KD	-30	M	Projectile
-MOVE	HYPER	Ragnarok	623+PP	33	1	215	KD	-7	M	
+MOVE	HYPER	Ragnarok	623+PP	33	24	24	KD	-7	M	

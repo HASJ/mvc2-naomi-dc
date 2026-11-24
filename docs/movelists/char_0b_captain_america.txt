@@ -57,14 +57,18 @@ Specials
   Stars & Stripes (HP) | 623+HP  | 3  | 24  | 47  | Launch | -53 | [M] |
   Roll                 | 63214+P | -  | -   | 31  | -      | -   | [M] |
   Charging Star (LK)   | 236+LK  | 10 | 15  | 32  | Launch | -25 | [M] |
-  Charging Star (HK)   | 236+HK  | 12 | 27  | 36  | Launch | -41 | [M] |
+  Charging Star (HK)   | 236+HK  | 12 | 27  | 36  | Launch | -41 | [M] | Calc:Rec
 
 Hypers
 ------
   Move                  | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------------------+--------+----+--------+-----+--------+-----+-----+-----------
-  Hyper Stars & Stripes | 623+PP | 12 | 64(38) | 56  | Launch | -54 | [M] |
-  Final Justice         | 236+PP | 28 | 2      | 219 | KD     | -19 | [M] |
-  Hyper Charging Star   | 236+KK | 24 | 18     | 20  | KD     | -8  | [M] |
+  Hyper Stars & Stripes | 623+PP | 12 | 64(38) | 14  | Launch | -54 | [M] | Calc:Rec
+  Final Justice         | 236+PP | 28 | 20     | 36  | KD     | -19 | [M] |
+  Hyper Charging Star   | 236+KK | 24 | 6      | -   | KD     | -8  | [M] | Calc:Act
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Hyper Charging Star: recovery continues in a later state, so it is not listed

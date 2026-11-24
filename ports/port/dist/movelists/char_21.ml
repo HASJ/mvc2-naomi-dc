@@ -22,8 +22,8 @@ MOVE	NORM	Crouch MK	2MK	6	2	20	-3	-8	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	8	4	24	KD	-10	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	5	-3	-4	M	Overhead
 MOVE	NORM	Jump MP	j.MP	7	2	11	+18	-	M	Overhead,Calc:Act/Rec
-MOVE	NORM	Jump HP	j.HP	8	4	16	-	-	M	Overhead,AirFin
-MOVE	NORM	Jump LK	j.LK	5	8	6	-	-	M	Overhead
+MOVE	NORM	Jump HP	j.HP	8	4	16	+16	+11	M	Overhead,AirFin
+MOVE	NORM	Jump LK	j.LK	5	8	6	+11	+10	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	2	12	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	11	11	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Forward Heavy Punch	6+HP	13	4	20	+1	-6	M	Calc:Blk
@@ -38,4 +38,4 @@ MOVE	SPEC	Moonsault Slash (LK)	air 896+LK	16	7	4	KD	+12	M	AirFin
 MOVE	SPEC	Moonsault Slash (HK)	air 896+HK	18	7	4	KD	+12	M	AirFin
 MOVE	HYPER	Sonic Break	236+PP	33	1	55	+8	+9	M	Projectile
 MOVE	HYPER	Somersault Justice	214+KK	9	77(52)	49	KD	-61	M	Invuln:6-15F
-MOVE	HYPER	Crossfire Blitz	236+KK	23	69(43)	12	KD	-3	M	
+MOVE	HYPER	Crossfire Blitz	236+KK	23	15	20	KD	-3	M	

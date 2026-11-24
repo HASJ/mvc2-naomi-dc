@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	5	4	11	-3	-4	M	Low
 MOVE	NORM	Crouch MK	2MK	7	4	18	+1	-4	M	Low,Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	9	4	23	KD	-9	M	Low
 MOVE	NORM	Jump LP	j.LP	3	9	4	-1	-2	M	Overhead
-MOVE	NORM	Jump MP	j.MP	6	6	11	-	-	C	Overhead
+MOVE	NORM	Jump MP	j.MP	6	6	11	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	7	4	16	-1	-6	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	8	6	-2	-3	M	Overhead
-MOVE	NORM	Jump MK	j.MK	4	10	10	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	4	10	10	+16	+11	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	7	14(11)	17	+16	+11	M	
 MOVE	CMD	Reishiki Kikou Ken	6+HP	11	1	38	Launch	-14	M	
 MOVE	CMD	Down-back + HK	1+HK	34	18	4	Launch	-1	M	Overhead
@@ -35,10 +35,11 @@ MOVE	SPEC	Kikou Ken	41236+P	22	1	37	-6	-13	M	Projectile
 MOVE	SPEC	Tenshoukyaku (LK)	623+LK	4	21(15)	36	Launch	-35	M	Invuln:4-5F
 MOVE	SPEC	Tenshoukyaku (HK)	623+HK	4	36(25)	37	Launch	-50	M	Invuln:4-5F
 MOVE	SPEC	Sen'en Shuu (LK)	63214+LK	41	6	19	KD	-7	M	Overhead
-MOVE	SPEC	Sen'en Shuu (HK)	63214+HK	25	10(4)	23	KD	-13	M	Overhead
+MOVE	SPEC	Sen'en Shuu (HK)	63214+HK	25	10	23	KD	-13	M	Overhead
 MOVE	SPEC	Hyakuretsukyaku (LK)	K mash	4	50(22)	21	Launch	-12	M	
 MOVE	SPEC	Hyakuretsukyaku (HK)	K mash	8	40(19)	25	Launch	-18	M	
 MOVE	HYPER	Kikoushou	236+PP	27	1	135	KD	-41	M	Projectile,Invuln:87-97F
-MOVE	HYPER	Senretsukyaku	236+KK	27	65(31)	40	KD	-26	M	
+MOVE	HYPER	Senretsukyaku	236+KK	27	46(24)	-	KD	-26	M	Calc:Act
 MOVE	HYPER	Hazan Tenshoukyaku	623+KK	5	74(66)	34	KD	-39	M	Invuln:6-7F;31-33F;39-41F;47-49F;55-57F;63-69F;75-79F,Calc:Blk
-MOVE	HYPER	Shichisei Ranka	air 236+KK	9	8	9	+16	+11	M	Invuln:1-78F;87-112F,Throw
+MOVE	HYPER	Shichisei Ranka	air 236+KK	-	-	-	-	-	-	Invuln:1-78F;87-112F,Throw
+NOTE	Senretsukyaku: recovery continues in a later state, so it is not listed

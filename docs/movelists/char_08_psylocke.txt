@@ -66,7 +66,7 @@ Hypers
   Move          | Input  | St | Act    | Rec | Hit | Blk | Src | Properties
   --------------+--------+----+--------+-----+-----+-----+-----+--------------------
   Kocho-Gakure  | 214+KK | 20 | 1      | 135 | KD  | -18 | [M] | Soft KD,Invuln:1-6F
-  Psy-Thrust    | 236+PP | 25 | 45     | 59  | KD  | -44 | [M] | Projectile
+  Psy-Thrust    | 236+PP | 25 | 45     | 50  | KD  | -44 | [M] | Projectile,Calc:Rec
   Psy-Maelstrom | 236+KK | 12 | 53(38) | 58  | KD  | -93 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

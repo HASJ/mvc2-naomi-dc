@@ -51,7 +51,7 @@ Specials
 --------
   Move              | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   ------------------+--------+----+-----+-----+--------+-----+-----+-----------
-  Power Tackle (LK) | 236+LK | 11 | 8   | 29  | Launch | -19 | [M] |
+  Power Tackle (LK) | 236+LK | 11 | 26  | -   | Launch | -19 | [M] | Calc:Act
   Power Tackle (HK) | 236+HK | 11 | 26  | 43  | Launch | -19 | [M] |
   Giant Swing (LP)  | 236+LP | 22 | 10  | 17  | KD     | -9  | [M] |
   Giant Swing (HP)  | 236+HP | 22 | 20  | 17  | KD     | -19 | [M] |
@@ -64,3 +64,7 @@ Hypers
   Super Dive  | 236+PP | 7  | 86  | 52  | KD  | -39 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Power Tackle (LK): recovery continues in a later state, so it is not listed

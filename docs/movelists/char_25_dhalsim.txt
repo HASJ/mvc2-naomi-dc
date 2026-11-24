@@ -63,7 +63,7 @@ Command Normals
   Move                | Input      | St | Act | Rec | Hit | Blk | Src | Properties
   --------------------+------------+----+-----+-----+-----+-----+-----+-----------
   Jump HP, stick down | j.2HP      | 15 | 37  | 1   | +12 | +5  | [M] | Overhead
-  Jump LK, stick down | j.2LK      | 15 | 30  | 6   | +0  | -1  | [M] | Overhead
+  Jump LK, stick down | j.2LK      | 15 | 37  | 6   | +0  | -1  | [M] | Overhead
   Jump MK, stick down | j.2MK      | 15 | 16  | -   | -   | -   | [C] | Overhead
   Jump HK, stick down | j.2HK      | 15 | 20  | 6   | -2  | -7  | [M] | Overhead
   Command Throw       | 63214+HP   | -  | -   | -   | -   | -   | [-] | Throw

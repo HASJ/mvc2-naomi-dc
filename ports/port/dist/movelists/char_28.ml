@@ -20,10 +20,10 @@ MOVE	NORM	Crouch HP	2HP	10	6	21	Launch	-3	M	Launcher
 MOVE	NORM	Crouch LK	2LK	6	4	11	+1	+0	M	Low
 MOVE	NORM	Crouch MK	2MK	7	4	21	-6	-11	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	12	4	28	KD	-14	M	Low
-MOVE	NORM	Jump LP	j.LP	4	7	10	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	4	7	10	+10	+9	M	Overhead
 MOVE	NORM	Jump MP	j.MP	9	6	20	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	13	5	21	+16	+11	M	Overhead,AirFin
-MOVE	NORM	Jump LK	j.LK	4	8	12	-	-	M	Overhead
+MOVE	NORM	Jump LK	j.LK	4	8	12	+8	+7	M	Overhead
 MOVE	NORM	Jump MK	j.MK	8	5	18	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	8	14	+15	+10	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
@@ -32,8 +32,9 @@ MOVE	SPEC	Kinetic Card (HP)	236+HP	31	1	26	KD	-6	M	AirFin,Projectile
 MOVE	SPEC	Trick Card (LP)	214+LP	29	1	29	KD	-11	M	AirFin,Projectile,Calc:Blk
 MOVE	SPEC	Trick Card (HP)	214+HP	37	1	31	KD	-13	M	AirFin,Projectile,Calc:Blk
 MOVE	SPEC	Cajun Slash (LP)	623+LP	8	2	32	KD	-14	M	
-MOVE	SPEC	Cajun Slash (HP)	623+HP	20	34(10)	15	KD	+1	M	
-MOVE	SPEC	Cajun Strike	[2]8+K	40	5	12	KD	-	M	Calc:Hit
+MOVE	SPEC	Cajun Slash (HP)	623+HP	20	34(14)	32	KD	+1	M	Calc:Rec
+MOVE	SPEC	Cajun Strike	[2]8+K	40	5	-	KD	-	M	Calc:Hit
 MOVE	SPEC	Cajun Escape	[2]8+P	38	6	46	KD	+3	M	Calc:Hit/Blk
 MOVE	HYPER	Royal Flush	236+PP	5	1	164	KD	-50	M	Projectile
 MOVE	HYPER	Cajun Explosion	214+KK	50	1	34	KD	+11	M	Projectile
+NOTE	Cajun Strike: recovery continues in a later state, so it is not listed

@@ -20,14 +20,14 @@ MOVE	NORM	Crouch HP	2HP	-	-	-	-	-	-
 MOVE	NORM	Crouch LK	2LK	4	4	9	-1	-2	M	Low
 MOVE	NORM	Crouch MK	2MK	-	-	-	-	-	-	Low,Soft KD
 MOVE	NORM	Crouch HK	2HK	11	3	36	Launch	-16	M	
-MOVE	NORM	Jump LP	j.LP	4	7	6	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	4	7	6	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	-	-	-	-	-	-	Overhead
 MOVE	NORM	Jump HP	j.HP	9	9	26	+18	+13	M	AirFin,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	3	9	7	-4	-5	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	7	12	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	13	6	16	+10	+5	M	Overhead,AirFin
-MOVE	CMD	Jump HP (stick up)	j.8HP	9	7	28	-	-	M	Calc:Rec
-MOVE	CMD	Jump HP (stick down)	j.2HP	9	7	28	-	-	M	AirFin,Calc:Rec
+MOVE	CMD	Jump HP (stick up)	j.8HP	9	7	28	+18	+13	M	Calc:Rec
+MOVE	CMD	Jump HP (stick down)	j.2HP	9	7	28	+17	+12	M	AirFin,Calc:Rec
 MOVE	CMD	Dive Kick	j.2HK	12	-	-	-26	-31	M	Overhead
 MOVE	CMD	Jump HK (stick up)	j.8HK	9	8	10	Launch	+13	M	Overhead
 MOVE	CMD	Smart Bomb	HP+LK	-	-	65	-	-	M	

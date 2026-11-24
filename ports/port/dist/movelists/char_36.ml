@@ -20,7 +20,7 @@ MOVE	NORM	Crouch HP	2HP	11	1	17	Launch	+0	M	Launcher
 MOVE	NORM	Crouch LK	2LK	5	2	12	-2	-3	M	Low
 MOVE	NORM	Crouch MK	2MK	7	2	17	KD	-5	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	10	2	27	Launch	-11	M	Calc:Blk
-MOVE	NORM	Jump LP	j.LP	4	10	8	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	4	10	8	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	7	8	8	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	15	8	27	+24	+17	M	Overhead,AirFin,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	5	8	9	-5	-6	M	Overhead
@@ -29,7 +29,7 @@ MOVE	NORM	Jump HK	j.HK	10	6	22	-3	-10	M	Overhead,AirFin
 MOVE	CMD	Back + standing HK	4+HK	9	6	23	-4	-11	M	Calc:Blk
 MOVE	CMD	Jump Down HK (high)	j.2HK	11	-	-	-26	-33	M	Overhead,AirFin
 MOVE	SPEC	Titan Crush (LP)	236+LP	9	16	35	Launch	-33	M	AirFin
-MOVE	SPEC	Titan Crush (HP)	236+HP	11	24	36	Launch	-42	M	AirFin
+MOVE	SPEC	Titan Crush (HP)	236+HP	11	24	21	Launch	-42	M	AirFin,Calc:Rec
 MOVE	SPEC	Death Sphere (LK)	236+LK	20	1	29	+72	-1	M	Projectile
 MOVE	SPEC	Death Sphere (HK)	236+HK	23	1	35	+66	-7	M	Projectile
 MOVE	HYPER	Gauntlet Reality	214+PP	16	1	176	KD	-112	M	Projectile

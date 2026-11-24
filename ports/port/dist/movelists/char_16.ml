@@ -19,10 +19,10 @@ MOVE	NORM	Crouch HP	2HP	9	4	32	Launch	-14	M	Launcher
 MOVE	NORM	Crouch LK	2LK	4	2	10	+2	+1	M	Low
 MOVE	NORM	Crouch MK	2MK	6	2	18	Launch	+0	M	Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	8	3	24	KD	-7	M	Low
-MOVE	NORM	Jump LP	j.LP	4	3	14	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	4	3	14	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	7	2	9	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	9	6	16	+17	+12	M	Overhead,AirFin
-MOVE	NORM	Jump LK	j.LK	4	8	10	-	-	M	Overhead
+MOVE	NORM	Jump LK	j.LK	4	8	10	+9	+8	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	2	15	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	13	4	17	+10	+9	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
@@ -30,7 +30,8 @@ MOVE	SPEC	Bone-merang (LP)	236+LP	37	1	13	+0	-7	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Bone-merang (HP)	236+HP	37	1	13	+0	-7	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Towering Spine	623+P	16	24	30	Launch	-36	M	
 MOVE	SPEC	Ricochet Slash (LK)	214+LK	40	21	16	-	-	M	
-MOVE	SPEC	Ricochet Slash (HK)	214+HK	48	18	52	KD	-35	M	
+MOVE	SPEC	Ricochet Slash (HK)	214+HK	48	4	-	KD	-35	M	Calc:Act
 MOVE	SPEC	Ride and Slash	63214+P	30	15	16	KD	-30	M	
-MOVE	HYPER	Stinger Bones	236+PP	28	1	78	KD	-37	M	Projectile
+MOVE	HYPER	Stinger Bones	236+PP	28	-	80	KD	-37	M	Projectile,Calc:Rec
 MOVE	HYPER	Bone Burst	214+PP	29	1	50	Launch	-6	M	
+NOTE	Ricochet Slash (HK): recovery continues in a later state, so it is not listed

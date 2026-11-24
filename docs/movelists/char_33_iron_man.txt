@@ -33,7 +33,7 @@ Normals
   Crouch LK | 2LK   | 4  | 4   | 9   | -1     | -2  | [M] | Low
   Crouch MK | 2MK   | -  | -   | -   | -      | -   | [-] | Low,Soft KD
   Crouch HK | 2HK   | 11 | 3   | 36  | Launch | -16 | [M] |
-  Jump LP   | j.LP  | 4  | 7   | 6   | -      | -   | [M] | Overhead
+  Jump LP   | j.LP  | 4  | 7   | 6   | +11    | +10 | [M] | Overhead
   Jump MP   | j.MP  | -  | -   | -   | -      | -   | [-] | Overhead
   Jump HP   | j.HP  | 9  | 9   | 26  | +18    | +13 | [M] | Air Finisher,Calc:Rec
   Jump LK   | j.LK  | 3  | 9   | 7   | -4     | -5  | [M] | Overhead
@@ -44,8 +44,8 @@ Command Normals
 ---------------
   Move                 | Input    | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+----------+----+-----+-----+--------+-----+-----+----------------------
-  Jump HP (stick up)   | j.8HP    | 9  | 7   | 28  | -      | -   | [M] | Calc:Rec
-  Jump HP (stick down) | j.2HP    | 9  | 7   | 28  | -      | -   | [M] | Air Finisher,Calc:Rec
+  Jump HP (stick up)   | j.8HP    | 9  | 7   | 28  | +18    | +13 | [M] | Calc:Rec
+  Jump HP (stick down) | j.2HP    | 9  | 7   | 28  | +17    | +12 | [M] | Air Finisher,Calc:Rec
   Dive Kick            | j.2HK    | 12 | -   | -   | -26    | -31 | [M] | Overhead
   Jump HK (stick up)   | j.8HK    | 9  | 8   | 10  | Launch | +13 | [M] | Overhead
   Smart Bomb           | HP+LK    | -  | -   | 65  | -      | -   | [M] |

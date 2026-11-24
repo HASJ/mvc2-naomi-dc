@@ -45,7 +45,7 @@ MOVE	NORM	j.MK (far)	j.MK	8	7	15	+17	+12	M	Overhead,Calc:Act/Rec
 MOVE	NORM	j.HK (near)	j.HK	9	4	8	+16	+11	M	Overhead,AirFin
 MOVE	NORM	j.HK (far)	j.HK	10	9	13	+17	+12	M	Overhead,AirFin
 MOVE	CMD	Jump HP, stick down	j.2HP	15	37	1	+12	+5	M	Overhead
-MOVE	CMD	Jump LK, stick down	j.2LK	15	30	6	+0	-1	M	Overhead
+MOVE	CMD	Jump LK, stick down	j.2LK	15	37	6	+0	-1	M	Overhead
 MOVE	CMD	Jump MK, stick down	j.2MK	15	16	-	-	-	C	Overhead
 MOVE	CMD	Jump HK, stick down	j.2HK	15	20	6	-2	-7	M	Overhead
 MOVE	CMD	Command Throw	63214+HP	-	-	-	-	-	-	Throw

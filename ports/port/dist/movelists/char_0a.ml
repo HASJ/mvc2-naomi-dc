@@ -20,7 +20,7 @@ MOVE	NORM	Crouch HP	2HP	9	6	36	Launch	-24	M	Launcher
 MOVE	NORM	Crouch LK	2LK	5	2	16	-6	-7	M	Low
 MOVE	NORM	Crouch MK	2MK	6	4	20	-5	-10	M	Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	11	3	42	KD	-25	M	Low
-MOVE	NORM	Jump LP	j.LP	4	8	4	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	4	8	4	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	3	7	6	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	9	6	12	+20	+13	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	10	8	+9	+8	M	Overhead
@@ -36,7 +36,9 @@ MOVE	SPEC	Power Drain (HK)	214+HK	-	-	47	-	-	M	Throw,Dur:600-900F,Armor
 MOVE	SPEC	Screw Piledriver (Zangief's power)	360+P	-	-	38	-	-	C	
 MOVE	SPEC	Rising Repeating Punches (LP)	623+LP	4	36(24)	29	KD	-47	M	Invuln:4-5F
 MOVE	SPEC	Rising Repeating Punches (HP)	623+HP	13	36(24)	29	KD	-47	M	Invuln:13-14F
-MOVE	SPEC	Dive Punch	623+K	59	25	28	KD	-11	M	AirFin
-MOVE	HYPER	Goodnight Sugah	236+PP	22	52(30)	137	KD	-13	M	Low,Invuln:18-21F,Armor
+MOVE	SPEC	Dive Punch	623+K	59	25	-	KD	-11	M	AirFin
+MOVE	HYPER	Goodnight Sugah	236+PP	22	6	-	KD	-13	M	Low,Invuln:18-21F,Armor,Calc:Act
 MOVE	HYPER	Shun Goku Satsu (Akuma's power)	LP, LP, 6, LK, HP	-	-	79	-	-	C	Invuln:8-79F
+NOTE	Goodnight Sugah: recovery continues in a later state, so it is not listed
+NOTE	Dive Punch: recovery continues in a later state, so it is not listed
 NOTE	Leap, Screw Piledriver and Shun Goku Satsu need the matching power from Power Drain: their timing is not measured

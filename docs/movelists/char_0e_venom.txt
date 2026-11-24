@@ -23,7 +23,7 @@ Normals
   ----------+-------+----+-----+-----+--------+-----+-----+-------------------------------
   Stand LP  | 5LP   | 4  | 3   | 10  | -1     | -2  | [M] |
   Stand MP  | 5MP   | 8  | 4   | 20  | Launch | -10 | [M] | Launcher,Calc:Act
-  Stand HP  | 5HP   | 13 | 8   | 33  | Launch | -15 | [M] | Calc:Act/Rec
+  Stand HP  | 5HP   | 13 | 8   | 33  | Launch | -15 | [M] |
   Stand LK  | 5LK   | 4  | 3   | 12  | -3     | -4  | [M] |
   Stand MK  | 5MK   | 7  | 11  | 20  | -5     | -10 | [M] | Calc:Act
   Stand HK  | 5HK   | 12 | 14  | 30  | -8     | -15 | [M] |
@@ -33,7 +33,7 @@ Normals
   Crouch LK | 2LK   | 6  | 3   | 12  | +0     | -1  | [M] | Low
   Crouch MK | 2MK   | 8  | 5   | 18  | -4     | -9  | [M] | Calc:Act
   Crouch HK | 2HK   | 11 | 4   | 27  | KD     | -13 | [M] | Low
-  Jump LP   | j.LP  | 4  | 10  | 8   | -      | -   | [M] | Overhead
+  Jump LP   | j.LP  | 4  | 10  | 8   | +11    | +10 | [M] | Overhead
   Jump MP   | j.MP  | 8  | 8   | 9   | -      | -   | [C] | Overhead
   Jump HP   | j.HP  | 12 | 9   | 22  | +18    | +13 | [M] | Overhead,Calc:Rec
   Jump LK   | j.LK  | 4  | 9   | 8   | -5     | -6  | [M] | Overhead
@@ -55,7 +55,7 @@ Hypers
 ------
   Move       | Input  | St | Act    | Rec | Hit | Blk | Src | Properties
   -----------+--------+----+--------+-----+-----+-----+-----+--------------
-  Venom Web  | 236+PP | 72 | 59(34) | 28  | KD  | -36 | [M] |
+  Venom Web  | 236+PP | 72 | 59(34) | -   | KD  | -36 | [M] |
   Death Bite | 236+KK | 18 | 2      | 84  | KD  | -44 | [M] | Invuln:43-44F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

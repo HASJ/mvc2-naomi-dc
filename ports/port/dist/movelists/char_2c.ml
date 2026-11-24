@@ -27,8 +27,8 @@ MOVE	NORM	Jump LK	j.LK	3	10	11	+9	+8	M	Overhead
 MOVE	NORM	Jump MK	j.MK	3	8	23	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	7	6	15	+11	+6	M	Overhead,AirFin
 MOVE	CMD	Jump Down LK	j.2LK	3	11	9	+10	+9	M	Overhead
-MOVE	SPEC	EM Disruptor (LP)	41236+LP	5	1	44	Launch	-13	M	Projectile
-MOVE	SPEC	EM Disruptor (HP)	41236+HP	12	1	50	Launch	-19	M	Projectile
+MOVE	SPEC	EM Disruptor (LP)	41236+LP	5	-	-	Launch	-13	M	Projectile
+MOVE	SPEC	EM Disruptor (HP)	41236+HP	12	-	-	Launch	-19	M	Projectile
 MOVE	SPEC	Hyper Grav	63214+K	25	1	45	Launch	-26	M	Projectile
 MOVE	SPEC	Flight	214+KK	-	-	24	-	-	M	
 MOVE	SPEC	Magnetic Blast	air 896+P	14	1	40	-6	-13	M	Projectile

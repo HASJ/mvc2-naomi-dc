@@ -34,7 +34,7 @@ Normals
   Crouch MK | 2MK   | 7  | 4   | 17  | +2     | -3  | [M] | Low,Calc:Act/Rec
   Crouch HK | 2HK   | 11 | 4   | 24  | KD     | -10 | [M] | Low
   Jump LP   | j.LP  | 3  | 8   | 16  | -6     | -7  | [M] | Overhead
-  Jump MP   | j.MP  | 7  | 6   | 16  | +11    | -   | [M] | Overhead,Calc:Act/Rec
+  Jump MP   | j.MP  | 7  | 6   | 16  | +11    | +10 | [M] | Overhead,Calc:Act/Rec
   Jump HP   | j.HP  | 12 | 4   | 19  | +13    | +8  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 4  | 11  | 10  | +5     | +4  | [M] | Overhead
   Jump MK   | j.MK  | 7  | 4   | 13  | +18    | +13 | [M] | Overhead,Calc:Act/Rec
@@ -63,7 +63,7 @@ Hypers
 ------
   Move              | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Darkness Illusion | 236+KK | 30 | 1   | 218 | KD  | -39 | [M] |
+  Darkness Illusion | 236+KK | 30 | 8   | -   | KD  | -39 | [M] | Calc:Act
   Finishing Shower  | 236+PP | 33 | 1   | 128 | KD  | -40 | [M] | Projectile
   Silhouette Blade  | 623+PP | 19 | 1   | 74  | KD  | -39 | [M] | Soft KD
 
@@ -71,5 +71,6 @@ Hypers
 
 Notes
 -----
+  * Darkness Illusion: recovery continues in a later state, so it is not listed
   * Shell Kick (air): recovery continues in a later state, so it is not listed
   * Shell Kick (air): stays active until it lands, so the active frames are not listed

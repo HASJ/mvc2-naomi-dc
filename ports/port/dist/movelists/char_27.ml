@@ -40,6 +40,6 @@ MOVE	SPEC	Tatsumaki Senpuukyaku in the air (LK)	air 214+LK	7	10(4)	18	+17	+16	M
 MOVE	SPEC	Tatsumaki Senpuukyaku in the air (HK)	air 214+HK	7	26(8)	2	+17	+16	M	
 MOVE	SPEC	Zenpou Tenshin (LP)	214+LP	-	-	29	-	-	M	
 MOVE	SPEC	Zenpou Tenshin (HP)	214+HP	-	-	32	-	-	M	
-MOVE	HYPER	Shouryuu Reppa	236+PP	6	62(38)	60	KD	-54	M	Invuln:1-17F
+MOVE	HYPER	Shouryuu Reppa	236+PP	6	62(38)	33	KD	-54	M	Invuln:1-17F,Calc:Rec
 MOVE	HYPER	Shinryuuken	236+KK	10	51	57	KD	-78	M	Invuln:1-70F
-MOVE	HYPER	Shippuu Jinraikyaku	214+KK	28	126(43)	31	KD	-24	M	Invuln:1-25F
+MOVE	HYPER	Shippuu Jinraikyaku	214+KK	28	126(43)	10	KD	-24	M	Invuln:1-25F,Calc:Rec

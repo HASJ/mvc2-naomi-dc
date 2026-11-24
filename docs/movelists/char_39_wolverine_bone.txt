@@ -37,7 +37,7 @@ Normals
   Jump MP   | j.MP  | 5  | 4      | 18  | +18    | -   | [M] | Overhead,Calc:Act/Rec
   Jump HP   | j.HP  | 7  | 4      | 20  | -3     | -8  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 3  | 13     | 8   | -8     | -9  | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 2      | 32  | +18    | -   | [M] | Overhead,Calc:Act/Rec
+  Jump MK   | j.MK  | 5  | 2      | 32  | +18    | +12 | [M] | Overhead,Calc:Act/Rec
   Jump HK   | j.HK  | 7  | 28(16) | 14  | +18    | +13 | [M] | Overhead,Air Finisher,Calc:Rec
 
 Command Normals
@@ -61,11 +61,15 @@ Specials
 
 Hypers
 ------
-  Move                        | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------------------------+--------+----+--------+-----+--------+-----+-----+-----------
-  Weapon X                    | 623+PP | 40 | 91(21) | 105 | KD     | -9  | [M] |
-  Berserker Barrage X         | 236+PP | 74 | 4      | 52  | KD     | -38 | [M] |
-  Fatal Claw (not used)       | 623+KK | 12 | -      | 33  | KD     | -16 | [C] | Projectile
-  Berserker Charge (not used) | 236+KK | 13 | 2      | 24  | Launch | -7  | [C] | Dur:480F
+  Move                        | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
+  ----------------------------+--------+----+-----+-----+--------+-----+-----+-----------
+  Weapon X                    | 623+PP | 40 | 12  | -   | KD     | -9  | [M] | Calc:Act
+  Berserker Barrage X         | 236+PP | 74 | 4   | 52  | KD     | -38 | [M] | Calc:Rec
+  Fatal Claw (not used)       | 623+KK | 12 | -   | 33  | KD     | -16 | [C] | Projectile
+  Berserker Charge (not used) | 236+KK | 13 | 2   | 24  | Launch | -7  | [C] | Dur:480F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Weapon X: recovery continues in a later state, so it is not listed

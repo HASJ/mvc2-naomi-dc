@@ -10,7 +10,7 @@ TRAIT	Death Bite (236+KK, ground) is a chain of hits, each set ahead of the one 
 TRAIT	Standing MK and HK each have a second hit.
 MOVE	NORM	Stand LP	5LP	4	3	10	-1	-2	M	
 MOVE	NORM	Stand MP	5MP	8	4	20	Launch	-10	M	Launcher,Calc:Act
-MOVE	NORM	Stand HP	5HP	13	8	33	Launch	-15	M	Calc:Act/Rec
+MOVE	NORM	Stand HP	5HP	13	8	33	Launch	-15	M	
 MOVE	NORM	Stand LK	5LK	4	3	12	-3	-4	M	
 MOVE	NORM	Stand MK	5MK	7	11	20	-5	-10	M	Calc:Act
 MOVE	NORM	Stand HK	5HK	12	14	30	-8	-15	M	
@@ -20,7 +20,7 @@ MOVE	NORM	Crouch HP	2HP	12	8	32	Launch	-14	M
 MOVE	NORM	Crouch LK	2LK	6	3	12	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	8	5	18	-4	-9	M	Calc:Act
 MOVE	NORM	Crouch HK	2HK	11	4	27	KD	-13	M	Low
-MOVE	NORM	Jump LP	j.LP	4	10	8	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	4	10	8	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	8	8	9	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	12	9	22	+18	+13	M	Overhead,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	4	9	8	-5	-6	M	Overhead
@@ -32,6 +32,6 @@ MOVE	SPEC	Venom Rush (LK)	236+LK	24	1	56	Launch	-21	M
 MOVE	SPEC	Venom Rush (HK)	236+HK	-	-	-	-	-	M	
 MOVE	SPEC	Web Throw (LP)	63214+LP	23	1	103	KD	-148	M	Projectile,Invuln:31-106F;140-151F,Calc:Blk
 MOVE	SPEC	Web Throw (HP)	63214+HP	23	1	49	KD	-156	M	Projectile,Invuln:31-106F;140-151F,Calc:Hit/Blk
-MOVE	HYPER	Venom Web	236+PP	72	59(34)	28	KD	-36	M	
+MOVE	HYPER	Venom Web	236+PP	72	59(34)	-	KD	-36	M	
 MOVE	HYPER	Death Bite	236+KK	18	2	84	KD	-44	M	Invuln:43-44F
 NOTE	Venom Web: start-up or recovery depends on a held button or a code timer

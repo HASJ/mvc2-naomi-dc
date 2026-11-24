@@ -37,7 +37,7 @@ Normals
   Jump MP   | j.MP  | 5  | 4      | 18  | +18    | -   | [M] | Overhead,Calc:Act/Rec
   Jump HP   | j.HP  | 7  | 4      | 20  | -3     | -8  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 3  | 13     | 8   | -8     | -9  | [M] | Overhead
-  Jump MK   | j.MK  | 5  | 2      | 32  | +18    | -   | [M] | Overhead,Calc:Act/Rec
+  Jump MK   | j.MK  | 5  | 2      | 32  | +18    | +12 | [M] | Overhead,Calc:Act/Rec
   Jump HK   | j.HK  | 7  | 28(16) | 14  | +18    | +13 | [M] | Overhead,Air Finisher,Calc:Rec
 
 Command Normals
@@ -50,21 +50,25 @@ Command Normals
 Specials
 --------
   Move                   | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
-  -----------------------+--------+----+-----+-----+--------+-----+-----+--------------
+  -----------------------+--------+----+-----+-----+--------+-----+-----+-----------------------
   Tornado Claw (LP)      | 623+LP | 7  | 23  | 25  | Launch | -26 | [M] |
   Tornado Claw (HP)      | 623+HP | 7  | 25  | 39  | Launch | -42 | [M] |
   Berserker Barrage (LP) | 236+LP | 8  | 1   | 34  | Launch | -3  | [M] | Projectile
   Berserker Barrage (HP) | 236+HP | 16 | 1   | 49  | Launch | -15 | [M] | Projectile
   Berserker Slash (LP)   | 214+LP | 19 | 2   | 36  | Launch | -20 | [M] | Invuln:9-12F
-  Berserker Slash (HP)   | 214+HP | 25 | 2   | 36  | Launch | -20 | [M] | Invuln:15-18F
+  Berserker Slash (HP)   | 214+HP | 25 | 2   | 20  | Launch | -20 | [M] | Invuln:15-18F,Calc:Rec
 
 Hypers
 ------
-  Move                | Input  | St | Act    | Rec | Hit    | Blk | Src | Properties
-  --------------------+--------+----+--------+-----+--------+-----+-----+-----------
-  Weapon X            | 623+PP | 40 | 91(21) | 105 | KD     | -9  | [M] |
-  Berserker Barrage X | 236+PP | 74 | 4      | 52  | KD     | -38 | [M] |
-  Fatal Claw          | 623+KK | 28 | 1      | 107 | KD     | -38 | [M] | Projectile
-  Berserker Charge    | 236+KK | 13 | 2      | 24  | Launch | -7  | [M] | Dur:480F
+  Move                | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
+  --------------------+--------+----+-----+-----+--------+-----+-----+-----------
+  Weapon X            | 623+PP | 40 | 12  | -   | KD     | -9  | [M] | Calc:Act
+  Berserker Barrage X | 236+PP | 74 | 4   | 52  | KD     | -38 | [M] | Calc:Rec
+  Fatal Claw          | 623+KK | 28 | 1   | 107 | KD     | -38 | [M] | Projectile
+  Berserker Charge    | 236+KK | 13 | 2   | 24  | Launch | -7  | [M] | Dur:480F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Weapon X: recovery continues in a later state, so it is not listed

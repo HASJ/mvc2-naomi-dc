@@ -56,7 +56,7 @@ Hypers
 ------
   Move          | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   --------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Captain Sword | 236+PP | 22 | 1   | 69  | KD  | -33 | [M] |
-  Captain Storm | 236+KK | 27 | 10  | 175 | KD  | -31 | [M] |
+  Captain Sword | 236+PP | 22 | -   | -   | KD  | -33 | [M] |
+  Captain Storm | 236+KK | 37 | 10  | 3   | KD  | -31 | [M] | Calc:Rec
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

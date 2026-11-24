@@ -27,10 +27,9 @@ MOVE	NORM	Jump LK	j.LK	7	12	16	+6	+7	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	6	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	10	2	20	+3	-4	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Bonne Strike	236+K	7	18	-	Launch	-16	M	
+MOVE	SPEC	Bonne Strike	236+K	7	18	33	Launch	-16	M	
 MOVE	SPEC	Beacon Bomb (LP)	236+LP	44	1	33	+149	-16	M	Projectile
 MOVE	SPEC	Beacon Bomb (HP)	236+HP	44	1	33	+149	-16	M	Projectile,Calc:Blk
 MOVE	SPEC	Kobun Launch	623+P	20	1	35	-7	-8	M	Projectile,Calc:Hit/Blk
 MOVE	HYPER	King Kobun	214+PP	12	1	138	Launch	-88	M	
 MOVE	HYPER	Lunch Rush	236+PP	23	4	96	KD	-82	M	
-NOTE	Bonne Strike: recovery continues in a later state, so it is not listed

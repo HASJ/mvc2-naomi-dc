@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	3	10	10	-7	-8	M	Overhead
 MOVE	NORM	Jump MP	j.MP	5	4	18	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	7	4	20	-3	-8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	13	8	-8	-9	M	Overhead
-MOVE	NORM	Jump MK	j.MK	5	2	32	+18	-	M	Overhead,Calc:Act/Rec
+MOVE	NORM	Jump MK	j.MK	5	2	32	+18	+12	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	7	28(16)	14	+18	+13	M	Overhead,AirFin,Calc:Rec
 MOVE	CMD	Crouch Forward HP	3+HP	7	15	22	KD	-19	M	Low
 MOVE	CMD	Jump Down HK (high)	j.2HK	8	13	16	+24	+17	M	Overhead
@@ -33,8 +33,9 @@ MOVE	SPEC	Tornado Claw (HP)	623+HP	7	25	39	Launch	-42	M
 MOVE	SPEC	Berserker Barrage (LP)	236+LP	8	1	34	Launch	-3	M	Projectile
 MOVE	SPEC	Berserker Barrage (HP)	236+HP	16	1	49	Launch	-15	M	Projectile
 MOVE	SPEC	Berserker Slash (LP)	214+LP	19	2	36	Launch	-20	M	Invuln:9-12F
-MOVE	SPEC	Berserker Slash (HP)	214+HP	25	2	36	Launch	-20	M	Invuln:15-18F
-MOVE	HYPER	Weapon X	623+PP	40	91(21)	105	KD	-9	M	
-MOVE	HYPER	Berserker Barrage X	236+PP	74	4	52	KD	-38	M	
+MOVE	SPEC	Berserker Slash (HP)	214+HP	25	2	20	Launch	-20	M	Invuln:15-18F,Calc:Rec
+MOVE	HYPER	Weapon X	623+PP	40	12	-	KD	-9	M	Calc:Act
+MOVE	HYPER	Berserker Barrage X	236+PP	74	4	52	KD	-38	M	Calc:Rec
 MOVE	HYPER	Fatal Claw	623+KK	28	1	107	KD	-38	M	Projectile
 MOVE	HYPER	Berserker Charge	236+KK	13	2	24	Launch	-7	M	Dur:480F
+NOTE	Weapon X: recovery continues in a later state, so it is not listed

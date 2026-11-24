@@ -33,5 +33,5 @@ MOVE	SPEC	Captain Corridor (HP)	214+HP	14	1	59	Launch	-42	M	Invuln:1-9F
 MOVE	SPEC	Commando Strike	236+K	21	1	34	Launch	+2	M	
 MOVE	SPEC	Captain Kick (LK)	214+LK	7	22(13)	31	KD	-21	M	
 MOVE	SPEC	Captain Kick (HK)	214+HK	7	24(15)	37	KD	-29	M	
-MOVE	HYPER	Captain Sword	236+PP	22	1	69	KD	-33	M	
-MOVE	HYPER	Captain Storm	236+KK	27	10	175	KD	-31	M	
+MOVE	HYPER	Captain Sword	236+PP	22	-	-	KD	-33	M	
+MOVE	HYPER	Captain Storm	236+KK	37	10	3	KD	-31	M	Calc:Rec

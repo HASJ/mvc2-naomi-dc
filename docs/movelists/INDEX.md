@@ -32,22 +32,22 @@ computed from `PLXX_DAT.BIN`.
 | 18 | [Abyss (Form 1)](char_18_abyss_form_1.txt) | auto | 24 | 0 | 3 |
 | 19 | [Abyss (Form 2)](char_19_abyss_form_2.txt) | auto | 24 | 0 | 6 |
 | 1a | [Abyss (Form 3)](char_1a_abyss_form_3.txt) | auto | 31 | 0 | 13 |
-| 1b | [Chun-Li](char_1b_chun_li.txt) | full | 34 | 31 | 2 |
+| 1b | [Chun-Li](char_1b_chun_li.txt) | full | 34 | 32 | 0 |
 | 1c | [Mega Man](char_1c_mega_man.txt) | full | 28 | 23 | 1 |
 | 1d | [Roll](char_1d_roll.txt) | full | 29 | 26 | 2 |
 | 1e | [Akuma](char_1e_akuma.txt) | full | 45 | 42 | 1 |
 | 1f | [B.B. Hood](char_1f_b_b_hood.txt) | full | 35 | 32 | 1 |
-| 20 | [Felicia](char_20_felicia.txt) | full | 32 | 30 | 1 |
+| 20 | [Felicia](char_20_felicia.txt) | full | 32 | 31 | 0 |
 | 21 | [Charlie](char_21_charlie.txt) | full | 31 | 29 | 1 |
-| 22 | [Sakura](char_22_sakura.txt) | full | 48 | 44 | 4 |
-| 23 | [Dan](char_23_dan.txt) | full | 37 | 36 | 0 |
+| 22 | [Sakura](char_22_sakura.txt) | full | 48 | 43 | 5 |
+| 23 | [Dan](char_23_dan.txt) | full | 37 | 35 | 1 |
 | 24 | [Cammy](char_24_cammy.txt) | full | 37 | 35 | 1 |
 | 25 | [Dhalsim](char_25_dhalsim.txt) | full | 52 | 47 | 3 |
 | 26 | [M. Bison](char_26_m_bison.txt) | full | 31 | 28 | 2 |
 | 27 | [Ken](char_27_ken.txt) | full | 35 | 34 | 0 |
 | 28 | [Gambit](char_28_gambit.txt) | full | 29 | 26 | 2 |
 | 29 | [Juggernaut](char_29_juggernaut.txt) | full | 28 | 26 | 1 |
-| 2a | [Storm](char_2a_storm.txt) | full | 29 | 26 | 3 |
+| 2a | [Storm](char_2a_storm.txt) | full | 29 | 27 | 2 |
 | 2b | [Sabretooth](char_2b_sabretooth.txt) | full | 26 | 24 | 2 |
 | 2c | [Magneto](char_2c_magneto.txt) | full | 28 | 26 | 1 |
 | 2d | [Shuma-Gorath](char_2d_shuma_gorath.txt) | full | 27 | 27 | 0 |

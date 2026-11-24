@@ -21,7 +21,7 @@ MOVE	NORM	Crouch LK	2LK	5	3	11	-2	-3	M	Low
 MOVE	NORM	Crouch MK	2MK	7	4	17	+2	-3	M	Low,Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	11	4	24	KD	-10	M	Low
 MOVE	NORM	Jump LP	j.LP	3	8	16	-6	-7	M	Overhead
-MOVE	NORM	Jump MP	j.MP	7	6	16	+11	-	M	Overhead,Calc:Act/Rec
+MOVE	NORM	Jump MP	j.MP	7	6	16	+11	+10	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	12	4	19	+13	+8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	11	10	+5	+4	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	4	13	+18	+13	M	Overhead,Calc:Act/Rec
@@ -35,8 +35,9 @@ MOVE	SPEC	Shadow Blade (LP)	623+LP	4	12	32	Launch	-26	M
 MOVE	SPEC	Shadow Blade (HP)	623+HP	4	26	48	Launch	-54	M	
 MOVE	SPEC	Vector Drain	63214+P	-	-	32	-	-	M	Throw
 MOVE	SPEC	Shell Kick (air)	air 214+K	13	-	-	+21	+14	M	Overhead
-MOVE	HYPER	Darkness Illusion	236+KK	30	1	218	KD	-39	M	
+MOVE	HYPER	Darkness Illusion	236+KK	30	8	-	KD	-39	M	Calc:Act
 MOVE	HYPER	Finishing Shower	236+PP	33	1	128	KD	-40	M	Projectile
 MOVE	HYPER	Silhouette Blade	623+PP	19	1	74	KD	-39	M	Soft KD
+NOTE	Darkness Illusion: recovery continues in a later state, so it is not listed
 NOTE	Shell Kick (air): recovery continues in a later state, so it is not listed
 NOTE	Shell Kick (air): stays active until it lands, so the active frames are not listed

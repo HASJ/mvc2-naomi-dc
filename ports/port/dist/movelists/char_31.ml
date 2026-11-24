@@ -21,7 +21,7 @@ MOVE	NORM	Crouch LK	2LK	5	5	7	+0	-1	M	Low
 MOVE	NORM	Crouch MK	2MK	7	8	12	-1	-6	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	11	4	24	Launch	-10	M	Launcher
 MOVE	NORM	Jump LP	j.LP	4	16	10	-14	-15	M	Overhead
-MOVE	NORM	Jump MP	j.MP	9	3	6	+18	-	M	Overhead,Calc:Act/Rec
+MOVE	NORM	Jump MP	j.MP	9	3	6	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	11	8	21	-4	-11	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	16	11	-15	-16	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	3	15	+18	+13	M	Overhead,Calc:Act/Rec

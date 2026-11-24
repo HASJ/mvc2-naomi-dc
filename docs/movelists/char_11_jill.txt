@@ -56,7 +56,7 @@ Specials
   Zombie Escape (HK)    | 214+HK  | 37 | 1   | 7   | Launch | +21 | [M] | Projectile,Calc:Hit/Blk
   Return Fire           | 63214+P | -  | -   | 60  | -      | -   | [M] | Invuln:61-86F,Counter
   Charging Stars (LP)   | 236+LP  | 9  | 17  | 23  | KD     | -7  | [M] |
-  Charging Stars (HP)   | 236+HP  | 20 | 4   | 23  | KD     | -7  | [M] |
+  Charging Stars (HP)   | 236+HP  | 20 | 32  | 23  | KD     | -7  | [M] |
   Grenade Launcher (LP) | 623+LP  | 28 | 1   | 49  | -      | -   | [M] | Soft KD
   Grenade Launcher (HP) | 623+HP  | 28 | 1   | 49  | -      | -   | [M] | Soft KD
 
@@ -64,7 +64,7 @@ Hypers
 ------
   Move                 | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+--------+----+-----+-----+--------+-----+-----+--------------------------
-  Hyper Charging Stars | 236+PP | 17 | 13  | 32  | Launch | -17 | [M] |
+  Hyper Charging Stars | 236+PP | 17 | 33  | 32  | Launch | -17 | [M] |
   Tyrant Escape        | 214+KK | 44 | 1   | 104 | KD     | -77 | [M] | Projectile,Invuln:33-221F
   Rocket Launcher      | 236+KK | 9  | 4   | 246 | KD     | -30 | [M] | Calc:Blk
 

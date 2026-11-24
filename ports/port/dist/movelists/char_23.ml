@@ -35,7 +35,7 @@ MOVE	SPEC	Dankuukyaku (LK)	214+LK	13	8	18	-1	-8	M
 MOVE	SPEC	Dankuukyaku (HK)	214+HK	9	34(24)	24	KD	-14	M	
 MOVE	SPEC	Zenten Chouhatsu	236+Start	-	-	104	-	-	M	
 MOVE	SPEC	Kouten Chouhatsu	214+Start	-	-	104	-	-	M	
-MOVE	SPEC	Dankuukyaku in the air (LK)	air 214+LK	9	8	10	-	-	M	
+MOVE	SPEC	Dankuukyaku in the air (LK)	air 214+LK	9	8	10	+7	+0	M	
 MOVE	SPEC	Dankuukyaku in the air (HK)	air 214+HK	5	34(24)	20	-44	-51	M	
 MOVE	SPEC	Premium Sign (LK)	236+LK	14	32	66	-13	-7	M	
 MOVE	SPEC	Premium Sign (HK)	236+HK	64	32	66	-13	-7	M	
@@ -43,5 +43,5 @@ MOVE	HYPER	Shinkuu Gadouken	236+PP	26	1	55	Launch	+2	M	Projectile
 MOVE	HYPER	Kouryuu Rekka	236+KK	6	45(32)	46	KD	-50	M	Invuln:1-6F
 MOVE	HYPER	Hisshou Buraiken	214+KK	19	98(66)	50	KD	-54	M	
 MOVE	HYPER	Chouhatsu Densetsu	236236+Start	-	-	376	-	-	M	
-MOVE	HYPER	Hisshou Buraiken in the air	air 214+KK	5	34(24)	20	-44	-51	M	Overhead
+MOVE	HYPER	Hisshou Buraiken in the air	air 214+KK	10	18(12)	2	-	-	C	Overhead
 MOVE	HYPER	Otoko Michi	HP, LK, 4, LP, LP	-	-	296	-	-	M	Hard KD

@@ -36,12 +36,12 @@ MOVE	CMD	Plasma Combo (6 hits)	4LP, LP, HP, HK, LP, LP	47	4	48	Launch	-34	C	Over
 MOVE	CMD	Plasma Combo (5 hits)	4HP, LP, HP, HP, HP	17	6	27	Launch	-15	C	Chain
 MOVE	CMD	Plasma Combo (5 hits)	4HP, LP, HP, LK, HP	17	6	27	Launch	-15	C	Chain
 MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
-MOVE	SPEC	Shiden (LP)	236+LP	8	25(6)	32	Launch	-17	M	
-MOVE	SPEC	Shiden (HP)	236+HP	11	25(6)	32	Launch	-17	M	
+MOVE	SPEC	Shiden (LP)	236+LP	8	25(6)	32	Launch	-17	M	Calc:Rec
+MOVE	SPEC	Shiden (HP)	236+HP	11	25(6)	32	Launch	-17	M	Calc:Rec
 MOVE	SPEC	Guren (LP)	623+LP	13	19	27	Launch	-26	M	
 MOVE	SPEC	Guren (HP)	623+HP	16	35	40	Launch	-55	M	
 MOVE	SPEC	Byakkou Hou	4,6+PP	-	-	36	-	-	M	Throw
 MOVE	HYPER	Engetsu	236+KK	19	1	107	KD	-93	M	
-MOVE	HYPER	Rasetsu Zan	236+PP	28	83(13)	40	Launch	-24	M	
+MOVE	HYPER	Rasetsu Zan	236+PP	28	83(13)	41	Launch	-24	M	Calc:Rec
 MOVE	HYPER	Plasma Field	214+KK	23	1	48	Launch	-25	M	Projectile,Dur:600F
 MOVE	HYPER	Black Hayato	LP, HP, 4, LK, HK	8	29(4)	24	KD	-6	M	

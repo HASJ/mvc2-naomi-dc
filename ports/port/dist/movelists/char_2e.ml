@@ -26,7 +26,7 @@ MOVE	NORM	Jump HP	j.HP	11	9	18	+18	+13	M	AirFin
 MOVE	NORM	Jump LK	j.LK	4	10	9	-7	-8	M	Overhead
 MOVE	NORM	Jump MK	j.MK	7	7	12	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	11	6	22	+8	+3	M	Overhead,AirFin
-MOVE	CMD	Jump HP (stick up)	j.8HP	9	7	22	-	-	M	
+MOVE	CMD	Jump HP (stick up)	j.8HP	9	7	22	+18	+13	M	
 MOVE	CMD	Jump HP (stick down)	j.2HP	12	8	24	+17	+12	M	AirFin,Calc:Rec
 MOVE	CMD	Dive Kick	j.2HK	9	-	-	-26	-31	M	Overhead
 MOVE	CMD	Jump HK (stick up)	j.8HK	9	10	19	Launch	+13	M	Overhead

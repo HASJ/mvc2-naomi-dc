@@ -20,17 +20,19 @@ MOVE	NORM	Crouch HP	2HP	11	4	19	Launch	+2	M	Launcher
 MOVE	NORM	Crouch LK	2LK	5	2	12	+4	+3	M	Low
 MOVE	NORM	Crouch MK	2MK	8	4	21	+0	-5	M	Low,Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	11	7	30	KD	-16	M	Low
-MOVE	NORM	Jump LP	j.LP	5	6	9	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	5	6	9	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	8	4	13	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	12	4	15	+18	+13	M	Overhead,AirFin
-MOVE	NORM	Jump LK	j.LK	5	8	12	-	-	M	Overhead
+MOVE	NORM	Jump LK	j.LK	5	8	12	+11	+10	M	Overhead
 MOVE	NORM	Jump MK	j.MK	9	4	17	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	11	4	17	+17	+10	M	Overhead,AirFin
-MOVE	SPEC	Berserker Claw (LP)	236+LP	11	4	36	KD	-15	M	
-MOVE	SPEC	Berserker Claw (HP)	236+HP	19	4	40	KD	-15	M	
+MOVE	SPEC	Berserker Claw (LP)	236+LP	11	10	32	KD	-15	M	
+MOVE	SPEC	Berserker Claw (HP)	236+HP	19	32	-	KD	-15	M	Calc:Act
 MOVE	SPEC	Birdie (LK)	63214+LK	-	-	52	-	-	M	Projectile
 MOVE	SPEC	Birdie (HK)	63214+HK	-	-	52	-	-	M	Projectile
 MOVE	SPEC	Wild Fang	63214+P	17	28	16	KD	-20	M	Invuln
-MOVE	HYPER	Berserker Claw X	236+PP	34	99(35)	43	KD	-28	M	
+MOVE	HYPER	Berserker Claw X	236+PP	34	101(37)	-	KD	-28	M	
 MOVE	HYPER	Hyper Birdie	63214+KK	49	1	181	-20	-25	M	Projectile
-MOVE	HYPER	Weapon X Rush	623+PP	35	98(12)	95	KD	-25	M	
+MOVE	HYPER	Weapon X Rush	623+PP	35	31	23	KD	-25	M	
+NOTE	Berserker Claw (HP): recovery continues in a later state, so it is not listed
+NOTE	Berserker Claw X: recovery continues in a later state, so it is not listed

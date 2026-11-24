@@ -20,7 +20,7 @@ MOVE	NORM	Crouch HP	2HP	15	6(5)	26	Launch	-8	M
 MOVE	NORM	Crouch LK	2LK	3	5	3	+4	+3	M	Low
 MOVE	NORM	Crouch MK	2MK	8	6	26	Launch	-18	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	6	2	22	Launch	-6	M	
-MOVE	NORM	Jump LP	j.LP	3	8	4	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	3	8	4	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	3	8	16	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	8	4(3)	22	Launch	-3	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	3	9	8	-5	-6	M	Overhead
@@ -31,7 +31,8 @@ MOVE	CMD	Dive Kick	j.2HK	11	8	19	KD	-23	M	Overhead
 MOVE	SPEC	Mystic Stare (LP)	[4]6+LP	12	1	43	-6	-3	M	Projectile
 MOVE	SPEC	Mystic Stare (HP)	[4]6+HP	16	1	47	-8	-4	M	Projectile
 MOVE	SPEC	Mystic Smash (LK)	[4]6+LK	25	13	24	Launch	-22	M	
-MOVE	SPEC	Mystic Smash (HK)	[4]6+HK	24	16	64	Launch	-	M	Calc:Hit
+MOVE	SPEC	Mystic Smash (HK)	[4]6+HK	41	15	-	Launch	-	M	Calc:Hit
 MOVE	SPEC	Devitalization	63214+K	-	-	33	-	-	M	Invuln:34-87F,Throw
 MOVE	HYPER	Chaos Dimension	236+PP	8	13	8	Launch	-10	M	Overhead,Dur:500F,Calc:Hit/Blk
 MOVE	HYPER	Hyper Mystic Smash	236+KK	21	1	135	KD	-36	M	Projectile
+NOTE	Mystic Smash (HK): recovery continues in a later state, so it is not listed

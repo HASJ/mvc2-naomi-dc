@@ -24,6 +24,16 @@
   "source": "src/s_pl09.c:1119,1175,1203",
   "kind": "residual"
  },
+ "0c:sp_swing:HK": {
+  "cause": "The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 26 ticks. The model counts the box rows of its animation (10) and reads no exit for the move. Closes with entry 4.3b where a speed or a landing ends the move.",
+  "source": "ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
+ "0c:sp_swing:LK": {
+  "cause": "The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 24 ticks. The model counts the box rows of its animation (10) and reads no exit for the move. Closes with entry 4.3b where a speed or a landing ends the move.",
+  "source": "ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
  "0c:sp_webball:HP": {
   "cause": "The hit column is the hold of the web's catch, which is not modelled, as in the LP row.",
   "source": "src/shl0c_00.c:92,191,224",
@@ -37,6 +47,16 @@
  "0f:sp_array:*": {
   "cause": "The run gives the beam its numbers (rec 21 equals m, st and act within one tick); the block advantage is the advantage half, which reads the model's one hit tick while the harness reports the block advantage of the whole beam pass.",
   "source": "src/s_pl0f.c:1588-1670",
+  "kind": "residual"
+ },
+ "11:sp_hstars:*": {
+  "cause": "The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 33 ticks. The model counts the box rows of its animation (4) and reads no exit for the move. Closes with entry 4.3b (the exit of finding R6, Cause 3).",
+  "source": "ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
+ "11:sp_stars:HP": {
+  "cause": "The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 32 ticks. The model counts the box rows of its animation (4) and reads no exit for the move. Closes with entry 4.3b (the exit of finding R6, Cause 3).",
+  "source": "ports/port/training/training_measure.c:1463-1491",
   "kind": "residual"
  },
  "13:sp_mille:*": {
@@ -84,6 +104,11 @@
   "source": "src/shl17_00.c:101,124-145,198; src/s_pl17.c:1764",
   "kind": "residual"
  },
+ "1b:sp_senen:HK": {
+  "cause": "The whiff pass from the wide gap gives 10 active ticks with 10 hits; the contact pass gave 10 with 4 hits, a form the report did not compare. The model counts 3 box rows. The reason is not known.",
+  "source": "ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
  "1c:sp_hyper_rock:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground pose 22:1 is summed whole, and the routine leaves it sooner (entry 4.3, unit R4).",
   "source": "src/s_pl1c.c:3802,3824",
@@ -109,6 +134,16 @@
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl20.c:619-631",
   "kind": "situational"
  },
+ "20:sp_rolling:LP": {
+  "cause": "The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 29 ticks. The model counts the box rows of its animation (16) and reads no exit for the move. Closes with entry 4.3b where a speed or a landing ends the move.",
+  "source": "ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
+ "21:sp_blitz:*": {
+  "cause": "The measurement is the whiffed rush from the wide gap (note far_whiff); before, its active time was the cinematic of the hit (69). The rush has its box for 15 ticks and the model counts 32 box rows. The reason is not known.",
+  "source": "ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
  "21:sp_break:*": {
   "cause": "The shot's box shows one tick before the hit check sees it (lag 1, hit stop 0), now applied to the first hit. The shot re-arms its hit. With the measured recovery the block is 46 ticks and the hit 38 ticks after the measured hit tick; the two disagree, and the cause is not known. The effect run (entry 4.3c) gives the shot's last hit tick.",
   "source": "src/shl21_00.c:89,105,129,260,263",
@@ -122,6 +157,16 @@
  "22:sp_jhadou:LP": {
   "cause": "The row takes the air Hadouken's own hit row from the routine's table (78, where it had 68 by an overwrite), and that row has no property, so the computed hit column is empty where it said Launch (the Dark Sakura LP row the same). The shot's attacking animation is not among the row's states, which is the startup and recovery gap and the missing advantage. Closes with entry 4.5b.",
   "source": "src/s_pl22.c:1857-1872",
+  "kind": "residual"
+ },
+ "22:sp_shouou@dark:LP": {
+  "cause": "The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 50 ticks. The model counts the box rows of its animation (24) and reads no exit for the move. Closes with entry 4.3b where a speed or a landing ends the move.",
+  "source": "ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
+ "25:cmd_j_2lk": {
+  "cause": "The measurement is the whiff pass from the wide gap (note far_whiff), where no contact cuts the move; before, it was read from the contact pass. The move keeps its attack box for 37 ticks. The model counts the box rows of its animation (16) and reads no exit for the move. The jump attack stays active until Dhalsim lands (finding R6, Cause 2), which depends on the height of the start.",
+  "source": "ports/port/training/training_measure.c:1463-1491",
   "kind": "residual"
  },
  "25:sp_frei:HP": {
@@ -142,6 +187,11 @@
  "2b:sp_hbirdie:*": {
   "cause": "The owner is not frozen by the shot's hit stop, now applied to the first hit (the init registers, lag 0). The hyper spawns a shot from its move routine again and again; the measured advantage belongs to a hit about 135 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
   "source": "src/shl2b_00.c:125; src/shl2b_01.c:78,104",
+  "kind": "residual"
+ },
+ "2b:sp_weapon:*": {
+  "cause": "The measurement is the whiffed rush from the wide gap (note far_whiff); before, its active time was the cinematic of the hit (98). The rush has its box for 31 ticks from tick 35 and the model counts 1 box row from tick 39. The reason is not known.",
+  "source": "ports/port/training/training_measure.c:1463-1491",
   "kind": "residual"
  },
  "2c:sp_shock:*": {
@@ -187,6 +237,16 @@
  "36:sp_soul:*": {
   "cause": "The owner is not frozen by the shot's hit stop and the box shows one tick before the hit check sees it; both are applied to the first hit. The hyper makes more works; the measured block belongs to a hit 125 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
   "source": "src/shl36_04.c:82,103,273,322,365",
+  "kind": "residual"
+ },
+ "37:sp_typhoon:HP": {
+  "cause": "The clock of the pass from the wide gap gives the active time contact used to cut (56, note far_clock). The model counts 18 box rows and does not follow the routine's timer; its startup (29 against 15) was in the report before.",
+  "source": "ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
+ "3a:sp_bull:HK": {
+  "cause": "The whiff pass from the wide gap gives the whiff's recovery (79, as the LK row). Before, the near pass hit with the body and the routine took its hit branch, which the stored row then described. The model computes 4. Closes with entry 4.3b (the roll ends on a speed sign).",
+  "source": "src/s_pl3a.c:1619-1622; ports/port/training/training_measure.c:1463-1491",
   "kind": "residual"
  },
  "3a:sp_engo:*": {

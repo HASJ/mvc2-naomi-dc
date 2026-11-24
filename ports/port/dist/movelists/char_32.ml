@@ -28,9 +28,10 @@ MOVE	NORM	Jump MK	j.MK	6	5	23	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	12	5	22	+21	+14	M	Overhead,AirFin,Calc:Rec
 MOVE	CMD	Jump Forward HP	j.6HP	8	9	15	+24	+17	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Power Tackle (LK)	236+LK	11	8	29	Launch	-19	M	
+MOVE	SPEC	Power Tackle (LK)	236+LK	11	26	-	Launch	-19	M	Calc:Act
 MOVE	SPEC	Power Tackle (HK)	236+HK	11	26	43	Launch	-19	M	
 MOVE	SPEC	Giant Swing (LP)	236+LP	22	10	17	KD	-9	M	
 MOVE	SPEC	Giant Swing (HP)	236+HP	22	20	17	KD	-19	M	
 MOVE	HYPER	Super Armor	214+PP	-	-	108	-	-	M	Dur:600F,Armor
 MOVE	HYPER	Super Dive	236+PP	7	86	52	KD	-39	M	
+NOTE	Power Tackle (LK): recovery continues in a later state, so it is not listed

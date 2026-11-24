@@ -28,13 +28,14 @@ MOVE	NORM	Jump MK	j.MK	9	10	10	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	16	8	10	+17	+16	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gamma Charge (LK)	[4]6+LK	11	15	30	Launch	-27	M	Invuln:11F
-MOVE	SPEC	Gamma Charge (HK)	[4]6+HK	11	35	42	KD	-59	M	Invuln:11F
+MOVE	SPEC	Gamma Charge (HK)	[4]6+HK	11	35	42	KD	-59	M	Invuln:11F,Calc:Rec
 MOVE	SPEC	Gamma Slam (LP)	236+LP	16	1	51	-9	-16	M	Projectile
 MOVE	SPEC	Gamma Slam (HP)	236+HP	26	1	73	-31	-38	M	Projectile
 MOVE	SPEC	Gamma Tornado (LP)	63214+LP	17	2	23	KD	+13	M	Calc:Blk
 MOVE	SPEC	Gamma Tornado (HP)	63214+HP	21	2	37	KD	+9	M	Calc:Blk
 MOVE	SPEC	Gamma Charge (upward) (LK)	[2]8+LK	4	16	38	Launch	-	M	Calc:Hit
 MOVE	SPEC	Gamma Charge (upward) (HK)	[2]8+HK	4	32	57	Launch	-	M	Calc:Hit
-MOVE	HYPER	Gamma Crush	214+PP	14	35	100	KD	-48	M	
+MOVE	HYPER	Gamma Crush	214+PP	14	35	-	KD	-48	M	
 MOVE	HYPER	Gamma Wave	236+PP	24	1	59	KD	-26	M	Projectile
 MOVE	HYPER	Gamma Quake	236+KK	7	14(5)	80	KD	+0	M	
+NOTE	Gamma Crush: recovery continues in a later state, so it is not listed

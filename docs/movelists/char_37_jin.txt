@@ -26,7 +26,7 @@ Normals
   Stand HP  | 5HP   | 13 | 14     | 29  | Launch | -13 | [M] |
   Stand LK  | 5LK   | 9  | 4      | 34  | -5     | -12 | [M] |
   Stand MK  | 5MK   | 10 | 20(8)  | 20  | KD     | -11 | [M] | Calc:Act/Rec
-  Stand HK  | 5HK   | 23 | 20     | 24  | KD     | -20 | [M] |
+  Stand HK  | 5HK   | 23 | 20     | -   | KD     | -20 | [M] |
   Crouch LP | 2LP   | 3  | 1      | 15  | -3     | -4  | [M] |
   Crouch MP | 2MP   | 10 | 2      | 26  | +1     | +0  | [M] | Calc:Act/Rec
   Crouch HP | 2HP   | 11 | 4      | 36  | Launch | -12 | [M] |
@@ -52,7 +52,7 @@ Specials
   Move                  | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------------------+---------+----+-----+-----+--------+-----+-----+------------------------
   Saotome Typhoon (LP)  | [4]6+LP | 11 | 32  | 22  | KD     | -5  | [M] | Invuln:26-28F
-  Saotome Typhoon (HP)  | [4]6+HP | 15 | 24  | -   | KD     | -19 | [M] | Invuln:26-28F
+  Saotome Typhoon (HP)  | [4]6+HP | 15 | 56  | -   | KD     | -19 | [M] | Invuln:26-28F
   Saotome Dynamite (LP) | [2]8+LP | 9  | 1   | 65  | Launch | -42 | [M] | Projectile,Invuln:1-13F
   Saotome Dynamite (HP) | [2]8+HP | 9  | 1   | 65  | Launch | -42 | [M] | Projectile,Invuln:1-13F
   Saotome Crash         | 63214+K | 24 | 10  | 28  | KD     | -20 | [M] |
@@ -60,8 +60,8 @@ Specials
 Hypers
 ------
   Move            | Input  | St | Act   | Rec | Hit | Blk | Src | Properties
-  ----------------+--------+----+-------+-----+-----+-----+-----+--------------------------
-  Blodia Vulcan   | 214+PP | 31 | 1     | 201 | KD  | -54 | [M] | Projectile,Invuln:39-108F
+  ----------------+--------+----+-------+-----+-----+-----+-----+-----------------------------------
+  Blodia Vulcan   | 214+PP | 31 | -     | 162 | KD  | -54 | [M] | Projectile,Invuln:39-108F,Calc:Rec
   Blodia Punch    | 236+PP | 19 | 11(6) | 75  | KD  | -43 | [M] |
   Saotome Cyclone | 236+KK | 26 | 49    | 28  | KD  | -26 | [M] | Invuln:30F
 
@@ -69,6 +69,7 @@ Hypers
 
 Notes
 -----
+  * Stand HK: recovery continues in a later state, so it is not listed
   * Dive Kick: recovery continues in a later state, so it is not listed
   * Saotome Typhoon (HP): recovery continues in a later state, so it is not listed
   * Dive Kick: stays active until it lands, so the active frames are not listed

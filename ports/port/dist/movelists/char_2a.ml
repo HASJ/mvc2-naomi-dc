@@ -20,20 +20,20 @@ MOVE	NORM	Crouch HP	2HP	11	5	16	Launch	-3	M	Launcher
 MOVE	NORM	Crouch LK	2LK	4	2	8	+2	+1	M	Low
 MOVE	NORM	Crouch MK	2MK	7	6	30	KD	-22	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	9	4	24	Launch	-10	M	Launcher
-MOVE	NORM	Jump LP	j.LP	5	6	5	-	-	M	Overhead
+MOVE	NORM	Jump LP	j.LP	5	6	5	+9	+8	M	Overhead
 MOVE	NORM	Jump MP	j.MP	7	4	37	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	11	6	18	+22	+15	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	7	8	-3	-4	M	Overhead
 MOVE	NORM	Jump MK	j.MK	9	2	15	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	4	22	+21	+14	M	Overhead,AirFin
-MOVE	CMD	Jump MP (stick up)	j.8MP	11	4	33	-	-	C	Overhead
+MOVE	CMD	Jump MP (stick up)	j.8MP	11	4	33	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	CMD	Jump MP (stick down)	j.2MP	11	4	39	-	-	C	Overhead
-MOVE	CMD	Lightning Attack	HP+LK	11	32	27	Launch	-15	M	
+MOVE	CMD	Lightning Attack	HP+LK	11	32	-	Launch	-15	M	
 MOVE	SPEC	Typhoon (LK)	236+LK	14	1	63	-20	-27	M	AirFin,Projectile
 MOVE	SPEC	Typhoon (HK)	236+HK	26	1	67	-24	-31	M	AirFin,Projectile
 MOVE	SPEC	Flight	214+KK	-	-	37	-	-	M	
 MOVE	SPEC	Double Typhoon	63214+K	73	1	13	Launch	+16	M	Projectile
-MOVE	SPEC	Lightning Sphere (LP)	air 214+LP	19	1	42	-	-	M	Overhead,Projectile
-MOVE	SPEC	Lightning Sphere (HP)	air 214+HP	19	1	36	-	-	M	Overhead,Projectile
+MOVE	SPEC	Lightning Sphere (LP)	air 214+LP	19	1	42	-14	-15	M	Overhead,Projectile
+MOVE	SPEC	Lightning Sphere (HP)	air 214+HP	19	1	36	-8	-9	M	Overhead,Projectile
 MOVE	HYPER	Lightning Storm	41236+PP	38	1	101	KD	-44	M	Soft KD,Invuln:1-6F
 MOVE	HYPER	Hail Storm	214+PP	49	1	39	KD	+32	M	Soft KD

@@ -58,7 +58,7 @@ Specials
   Dankuukyaku (HK)            | 214+HK     | 9  | 34(24) | 24  | KD     | -14 | [M] |
   Zenten Chouhatsu            | 236+Start  | -  | -      | 104 | -      | -   | [M] |
   Kouten Chouhatsu            | 214+Start  | -  | -      | 104 | -      | -   | [M] |
-  Dankuukyaku in the air (LK) | air 214+LK | 9  | 8      | 10  | -      | -   | [M] |
+  Dankuukyaku in the air (LK) | air 214+LK | 9  | 8      | 10  | +7     | +0  | [M] |
   Dankuukyaku in the air (HK) | air 214+HK | 5  | 34(24) | 20  | -44    | -51 | [M] |
   Premium Sign (LK)           | 236+LK     | 14 | 32     | 66  | -13    | -7  | [M] |
   Premium Sign (HK)           | 236+HK     | 64 | 32     | 66  | -13    | -7  | [M] |
@@ -71,7 +71,7 @@ Hypers
   Kouryuu Rekka               | 236+KK            | 6  | 45(32) | 46  | KD     | -50 | [M] | Invuln:1-6F
   Hisshou Buraiken            | 214+KK            | 19 | 98(66) | 50  | KD     | -54 | [M] |
   Chouhatsu Densetsu          | 236236+Start      | -  | -      | 376 | -      | -   | [M] |
-  Hisshou Buraiken in the air | air 214+KK        | 5  | 34(24) | 20  | -44    | -51 | [M] | Overhead
+  Hisshou Buraiken in the air | air 214+KK        | 10 | 18(12) | 2   | -      | -   | [C] | Overhead
   Otoko Michi                 | HP, LK, 4, LP, LP | -  | -      | 296 | -      | -   | [M] | Hard KD
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
