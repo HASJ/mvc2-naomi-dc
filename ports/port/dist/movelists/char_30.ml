@@ -1,7 +1,7 @@
 MVC2ML 1
 CHAR	30	Omega Red	full
 ASSIST	alpha	Carbonadium Coil	Throw	Omega Destroyer	Pos:+384,Dmg:4,Mid
-ASSIST	beta	Omega Strike (H)	Anti-air	Omega Destroyer	Pos:-48,Dmg:16,Mid,Launch,Projectile
+ASSIST	beta	Omega Strike (H)	Anti-air	Omega Destroyer	Pos:-48,Dmg:16,Mid,Launch,Invuln:1-4F
 ASSIST	gamma	Burrowing Coil (L)	Ground	Omega Destroyer	Pos:-16,Dmg:6,Mid,Projectile
 TRAIT	Carbonadium Coil (236+P, both punches for the strong one) is thrown out; if it catches, a punch pulls the opponent in and a kick throws them.
 TRAIT	The coil also works in the air (236+P), and Kuuchuu Carbonadium Coil (air 236+K) hooks on so he can swing.
@@ -30,6 +30,6 @@ MOVE	SPEC	Carbonadium Coil (LP)	236+LP	23	4	71	Launch	-10	M	Throw
 MOVE	SPEC	Carbonadium Coil (HP)	236+HP	23	4	72	-	-	M	Throw
 MOVE	SPEC	Kuuchuu Carbonadium Coil (LK)	air 236+LK	16	4	55	-	-	M	
 MOVE	SPEC	Kuuchuu Carbonadium Coil (HK)	air 236+HK	16	4	56	-	-	M	
-MOVE	SPEC	Omega Strike	236+K	14	3	25	Launch	-10	M	Projectile
+MOVE	SPEC	Omega Strike	236+K	14	3	25	Launch	-10	M	Invuln:1-4F
 MOVE	HYPER	Omega Destroyer	214+PP	34	1	126	KD	-37	M	Soft KD
 MOVE	HYPER	Omega Destroyer in the air	air 214+PP	23	16	12	DM6	-	M	Calc:Hit

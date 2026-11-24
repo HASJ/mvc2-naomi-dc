@@ -49,8 +49,8 @@ Specials
 --------
   Move                | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
   --------------------+---------+----+-----+-----+--------+-----+-----+------------------------
-  Bone-merang (LP)    | 236+LP  | 37 | 1   | 13  | -45    | -52 | [M] | Projectile,Calc:Hit/Blk
-  Bone-merang (HP)    | 236+HP  | 37 | 1   | 13  | -45    | -52 | [M] | Projectile,Calc:Hit/Blk
+  Bone-merang (LP)    | 236+LP  | 37 | 1   | 13  | -44    | -51 | [M] | Projectile,Calc:Hit/Blk
+  Bone-merang (HP)    | 236+HP  | 37 | 1   | 13  | -44    | -51 | [M] | Projectile,Calc:Hit/Blk
   Towering Spine      | 623+P   | 16 | 24  | 30  | Launch | -36 | [M] |
   Ricochet Slash (LK) | 214+LK  | 40 | 21  | 16  | -      | -   | [M] |
   Ricochet Slash (HK) | 214+HK  | 48 | 18  | 52  | KD     | -35 | [M] |

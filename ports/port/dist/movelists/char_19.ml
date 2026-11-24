@@ -19,8 +19,8 @@ MOVE	NORM	Jump LK	j.LK	-	-	-	-	-	-	Overhead
 MOVE	NORM	Jump MK	j.MK	-	-	-	-	-	-	Overhead
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
 MOVE	SPEC	bubbles that hold whoever they touch	214+K	11	-	53	-29	-	C	Unblock,Projectile,Invuln:11-48F
-MOVE	SPEC	a beam, longer for pressed buttons (LP)	236+LP	49	-	51	-27	-34	C	Projectile
-MOVE	SPEC	a beam, longer for pressed buttons (HP)	236+HP	49	-	77	-53	-60	C	Projectile
+MOVE	SPEC	a beam, longer for pressed buttons (LP)	236+LP	48	-	51	-27	-34	C	Projectile
+MOVE	SPEC	a beam, longer for pressed buttons (HP)	236+HP	48	-	77	-53	-60	C	Projectile
 MOVE	SPEC	a blast at his side (LK)	236+LK	1	-	-	KD	-	C	Projectile
 MOVE	SPEC	a blast at his side (HK)	236+HK	1	-	-	KD	-	C	Projectile
 MOVE	HYPER	shots in every direction	214+PP	37	-	15	Launch	+2	C	Projectile

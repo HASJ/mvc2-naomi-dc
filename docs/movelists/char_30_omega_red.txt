@@ -12,9 +12,9 @@ Unique traits
 Assists
 -------
   Slot  | Assist             | Type     | THC Hyper       | Details
-  ------+--------------------+----------+-----------------+-----------------------------------------
+  ------+--------------------+----------+-----------------+------------------------------------------
   Alpha | Carbonadium Coil   | Throw    | Omega Destroyer | Pos:+384, Dmg:4, Mid
-  Beta  | Omega Strike (H)   | Anti-air | Omega Destroyer | Pos:-48, Dmg:16, Mid, Launch, Projectile
+  Beta  | Omega Strike (H)   | Anti-air | Omega Destroyer | Pos:-48, Dmg:16, Mid, Launch, Invuln:1-4F
   Gamma | Burrowing Coil (L) | Ground   | Omega Destroyer | Pos:-16, Dmg:6, Mid, Projectile
 
 Normals
@@ -43,12 +43,12 @@ Normals
 Specials
 --------
   Move                          | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
-  ------------------------------+------------+----+-----+-----+--------+-----+-----+-----------
+  ------------------------------+------------+----+-----+-----+--------+-----+-----+------------
   Carbonadium Coil (LP)         | 236+LP     | 23 | 4   | 71  | Launch | -10 | [M] | Throw
   Carbonadium Coil (HP)         | 236+HP     | 23 | 4   | 72  | -      | -   | [M] | Throw
   Kuuchuu Carbonadium Coil (LK) | air 236+LK | 16 | 4   | 55  | -      | -   | [M] |
   Kuuchuu Carbonadium Coil (HK) | air 236+HK | 16 | 4   | 56  | -      | -   | [M] |
-  Omega Strike                  | 236+K      | 14 | 3   | 25  | Launch | -10 | [M] | Projectile
+  Omega Strike                  | 236+K      | 14 | 3   | 25  | Launch | -10 | [M] | Invuln:1-4F
 
 Hypers
 ------

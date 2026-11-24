@@ -21,10 +21,10 @@ MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	-	-	-	-	-	-	Overhead
 MOVE	NORM	Jump MK	j.MK	-	-	-	-	-	-	Overhead
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
-MOVE	SPEC	a dark fist thrown out	236+P	95	17	34	KD	-33	C	
+MOVE	SPEC	a dark fist thrown out	236+P	94	17	34	KD	-33	C	
 MOVE	SPEC	three homing dark balls	214+K	-	-	-	-	-	-	
-MOVE	SPEC	a long sweeping blow	214+P	26	13	34	KD	-29	C	
-MOVE	SPEC	a charging rush	236+K	41	6	-	-	-	C	
+MOVE	SPEC	a long sweeping blow	214+P	25	13	34	KD	-29	C	
+MOVE	SPEC	a charging rush	236+K	40	6	-	-	-	C	
 MOVE	HYPER	dark bolts dropped on the opponent	236+PP	-	-	-	-	-	-	
 MOVE	HYPER	a row of dark pillars	236+KK	-	-	-	-	-	-	
 NOTE	a charging rush: recovery continues in a later state, so it is not listed
