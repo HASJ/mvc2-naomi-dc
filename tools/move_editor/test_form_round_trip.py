@@ -1,6 +1,6 @@
 """The hit row, frame and box forms must lose no value: a form edit of a row writes back every bit it read.
 
-Also covers the frame form's priority and shadow fields."""
+Also covers the frame form's priority and shadow fields and the box bar's turned lift."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from move_editor import c_data
 from move_editor.app import MoveEditorApp, find_repo_root
 from move_editor.constants import STRENGTH_LEVEL_NAMES
+from move_editor.field_bits import LIFT_ONLY_FIRST, catch2_lift, with_catch2_lift
 
 
 class EditorCase(unittest.TestCase):
@@ -161,6 +162,65 @@ class FramePrioShadowTests(EditorCase):
         r = save_reload(self.repo, d)
         self.assertEqual([(f.prio, f.shadow) for f in frames(r)[:2]], [(0x80, 0xFF), (0x7F, 0x1F)])
         self.assertEqual(c_data.compile_char_bin(r), c_data.compile_char_bin(d))
+
+
+class LiftTests(EditorCase):
+    def setUp(self) -> None:
+        super().setUp()
+        # Akuma's first held animation, on its first frame: FrameBox row 92, a lift word (0x8060) that 3 frames share
+        self.assertTrue(self.app._jump_to_state(16, 0, sync_hit=False))
+
+    def box(self) -> c_data.FrameBox:
+        return self.app.char_data.frame_boxes[self.app._current_frame().box]
+
+    def test_lift_word_survives_the_form_and_edits_apply(self) -> None:
+        fb = self.box()
+        for w in (0x0000, 0x0001, 0x8000, 0x8060, 0x92FF):  # none, a second catch box, lifts
+            fb.catch_box2 = w
+            self.app._sync_hitbox_fields_to_ui()
+            self.app._on_hb_flags_changed()
+            self.assertEqual(fb.catch_box2 & 0xFFFF, w, f"{w:#06x}")
+        fb.catch_box2 = 0x8060
+        self.app._sync_hitbox_fields_to_ui()
+        self.assertEqual((self.app.var_hb_lift_on.get(), self.app.var_hb_lift.get()), (True, 0x60))
+        self.app.var_hb_lift.set(0x40)
+        self.app._on_hb_flags_changed()
+        self.assertEqual(self.box().catch_box2 & 0xFFFF, 0x8040)
+        self.app.var_hb_lift_on.set(False)
+        self.app._on_hb_flags_changed()
+        self.assertEqual(self.box().catch_box2 & 0xFFFF, 0x0000)
+
+    def test_the_note_follows_the_frame(self) -> None:
+        self.app._sync_hitbox_fields_to_ui()
+        self.assertEqual(self.app.var_hb_lift_note.get(), "")
+        self.app._select_action(next(a for a in self.app.filtered_actions if a.group == 21))
+        self.app._sync_hitbox_fields_to_ui()
+        self.assertEqual(self.app.var_hb_lift_note.get(), LIFT_ONLY_FIRST)
+
+    def test_lift_edit_undoes_and_clones_a_shared_row(self) -> None:
+        self.app.var_clone_shared.set(True)
+        fr = self.app._current_frame()
+        old_box = fr.box
+        other = next(f for seq in self.app.char_data.sequences.values() for f in seq.items
+                     if isinstance(f, c_data.CGFrame) and f.kind == "CG_FRAME" and f is not fr)
+        other.box = old_box  # the row is shared whatever the data says
+        old_word = self.box().catch_box2
+        self.app._sync_hitbox_fields_to_ui()
+        self.app.var_hb_lift_on.set(True)
+        self.app.var_hb_lift.set(0x7E)
+        self.app._on_hb_flags_changed()
+        self.assertNotEqual(self.app._current_frame().box, old_box)
+        self.assertEqual(self.app.char_data.frame_boxes[old_box].catch_box2, old_word)
+        self.assertEqual(self.box().catch_box2 & 0xFFFF, 0x807E)
+        self.app.undo()
+        self.assertEqual(self.app._current_frame().box, old_box)
+
+    def test_lift_word_survives_save_and_reload(self) -> None:
+        d = c_data.load_character(self.repo, 0x00)
+        d.frame_boxes[1].catch_box2 = with_catch2_lift(d.frame_boxes[1].catch_box2, 255)  # Ryu's row 1 has no lift
+        r = save_reload(self.repo, d)
+        self.assertEqual(catch2_lift(r.frame_boxes[1].catch_box2), 255)
+        self.assertEqual(c_data.compile_frame_box_bin(r.frame_boxes), c_data.compile_frame_box_bin(d.frame_boxes))
 
 
 if __name__ == "__main__":

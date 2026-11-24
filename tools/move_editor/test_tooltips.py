@@ -38,8 +38,8 @@ CHARS = (0x00, 0x1C, 0x22, 0x0B)
 # Tips of editor actions and readouts: no game field, so no "Read by".
 EDITOR_ONLY = {
     "hd_kd_preset", "hb_add", "hb_remove", "hb_clone", "hb_share_info", "hb_slot_note", "fr_flag1_label", "fr_flag1_jump",
-    "hd_summary", "hd_chip_info", "hd_meter_info", "hd_guard_time_eff", "hd_dm_desc", "hd_physics_detail",
-    "hd_block_gain", "cancel_status", "hd_comment",
+    "hb_lift_note", "hd_summary", "hd_chip_info", "hd_meter_info", "hd_guard_time_eff", "hd_dm_desc",
+    "hd_physics_detail", "hd_block_gain", "cancel_status", "hd_comment",
     # panel summary, jump buttons and a readout: they act on the editor, not on a field of the game
     "assist_panel", "whiff_sp_label", "assist_jump", "thc_jump", "assist_props",
 }
@@ -108,11 +108,12 @@ class TooltipCoverageTests(unittest.TestCase):
                     except tk.TclError:
                         pass
             for label in ("HitBox ID:", "Body3 Type:", "FrameBox:", "se:", "flag1:", "zoom:", "prio:", "shadow:",
-                          "prm:", "type:", "flag2:", "rival:", "ATK", "ATE", "NG", "Half-W:", "Half-H:", "Slot:"):
+                          "prm:", "type:", "flag2:", "rival:", "ATK", "ATE", "NG", "Half-W:", "Half-H:", "Slot:",
+                          "Lift:", "Turned lift"):
                 self.assertIn(label, by_text, f"{label} has no tooltip")
             for attr in ("var_hb_id", "var_hb_body3_type", "var_fr_box", "var_fr_se", "var_fr_flag1", "var_fr_zoom",
                          "var_fr_prio", "var_fr_shadow", "var_fr_prm", "var_fr_type", "var_fr_flag2", "var_fr_rival",
-                         "var_hb_w", "var_hb_h", "var_hb_slot_disp"):
+                         "var_hb_w", "var_hb_h", "var_hb_slot_disp", "var_hb_lift"):
                 inputs = []
                 for w in walk(self.root):
                     try:

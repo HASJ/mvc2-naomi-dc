@@ -109,7 +109,7 @@ from .editor_data import (
     pl_data_from_char,
     ref_damage,
 )
-from .field_bits import choice_label, merge_bits
+from .field_bits import catch2_lift, choice_label, lift_note, merge_bits, with_catch2_lift
 from .frame_data import _body_free, compute_sequence_timing, frame_duration, invuln_label, invuln_spans
 from .move_catalog import CharCatalog, MoveEntry, StateInfo, build_catalog
 from .state_groups import ActionRow, build_move_tree, editor_key, group_actions, ternary_links
@@ -534,6 +534,9 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         self.var_hb_h = tk.IntVar(value=0)
         self.var_hb_throw_bit = tk.BooleanVar(value=False)
         self.var_hb_body3_type = tk.StringVar(value="0x0000 (Type 4)")
+        self.var_hb_lift_on = tk.BooleanVar(value=False)
+        self.var_hb_lift = tk.IntVar(value=0)
+        self.var_hb_lift_note = tk.StringVar(value="")
         self.var_hb_push_stance = tk.StringVar(value="0: Stand (252)")
         self.var_hb_share_info = tk.StringVar(value="")
 
@@ -1436,6 +1439,15 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         cb_ps.pack(side="left", padx=(2, 6))
         cb_ps.bind("<<ComboboxSelected>>", self._on_push_stance_changed)
         ttk.Label(hb_r2, textvariable=self.var_hb_share_info, style="Muted.TLabel").pack(side="left", padx=4)
+
+        hb_r3 = ttk.Frame(hb_frame)
+        hb_r3.pack(fill="x", pady=(3, 0))
+        ttk.Checkbutton(hb_r3, text="Turned lift", variable=self.var_hb_lift_on, command=self._on_hb_flags_changed).pack(side="left", padx=4)
+        ttk.Label(hb_r3, text="Lift:").pack(side="left")
+        sp_lift = ttk.Spinbox(hb_r3, from_=0, to=255, textvariable=self.var_hb_lift, width=4, command=self._on_hb_flags_changed)
+        sp_lift.pack(side="left", padx=(2, 6))
+        self._wire_field(sp_lift, self.var_hb_lift, self._on_hb_flags_changed, 0, 255, "Lift")
+        ttk.Label(hb_r3, textvariable=self.var_hb_lift_note, style="Muted.TLabel").pack(side="left", padx=4)
 
     # -- Inspector (right) ------------------------------------------------
     def _build_inspector(self, parent: ttk.Frame) -> None:
@@ -3809,6 +3821,11 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
                 0x6000: "0x6000 (Type 7)",
             }
             self.var_hb_body3_type.set(b3_map.get(b3_hi, "0x0000 (Type 4)"))
+            lift = catch2_lift(fb.catch_box2)
+            self.var_hb_lift_on.set(lift is not None)
+            self.var_hb_lift.set(0 if lift is None else lift)
+            group = self.current_action.group if self.current_action else -1
+            self.var_hb_lift_note.set(lift_note(group, self.current_frame_idx, fr.box))
             fb_users = len(count_frame_box_users(self.char_data, fr.box))
             hb_users = len(count_hit_box_users(self.char_data, hb_idx))
             self.var_hb_share_info.set(f"FrameBox#{fr.box} shared by {fb_users} seqs | HitBox#{hb_idx} by {hb_users} fboxes")
@@ -3899,6 +3916,8 @@ class MoveEditorApp(KeyActionsMixin, CharacterPanelMixin):
         fb.atck_box2 = merge_bits(fb.atck_box2, 0x8000 if self.var_hb_throw_bit.get() else 0, 0x8000)
         b3_hi = int(self.var_hb_body3_type.get().split()[0], 16)
         fb.body_box3 = merge_bits(fb.body_box3, b3_hi, 0x6000)
+        lift = max(0, min(255, int(self.var_hb_lift.get()))) if self.var_hb_lift_on.get() else None
+        fb.catch_box2 = with_catch2_lift(fb.catch_box2, lift)
         self.dirty_data = True
         self._sync_frame_to_ui()
         self._redraw_canvas()
