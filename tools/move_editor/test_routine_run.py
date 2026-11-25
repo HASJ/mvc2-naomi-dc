@@ -182,7 +182,7 @@ class NoneTests(unittest.TestCase):
     def test_a_branch_on_a_value_the_run_does_not_hold_gives_none(self):
         src = mc._src_from_text(
             "static void sp_c( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Special, 0 ) ;\n"
-            "\tif( pl_w->hit_flag ) pl_stand_ret( pl_w ) ;\n}\n"
+            "\tif( pl_w->catch_flag ) pl_stand_ret( pl_w ) ;\n}\n"
         )
         self.assertIsNone(_run(0x0D, "sp_c", 0, source=src))
 
@@ -436,11 +436,11 @@ void pl0d_main( PLAYER_WORK *pl_w )
         self.assertEqual(self._run(body).total, 1)
 
     def test_a_branch_whose_arms_agree_is_joined(self):
-        body = "\tif( pl_w->routine_2 ){ pl_w->sub_no = 1 ; if( pl_w->hit_flag & 1 ) pl_w->sub_no = 1 ; }"
+        body = "\tif( pl_w->routine_2 ){ pl_w->sub_no = 1 ; if( pl_w->catch_flag & 1 ) pl_w->sub_no = 1 ; }"
         self.assertEqual(self._run(body).total, 5)
 
     def test_a_branch_whose_arms_differ_makes_the_field_not_known(self):
-        body = "\tif( pl_w->routine_2 ){ if( pl_w->hit_flag ) pl_w->sub_no = 0 ; }"
+        body = "\tif( pl_w->routine_2 ){ if( pl_w->catch_flag ) pl_w->sub_no = 0 ; }"
         self.assertIsNone(self._run(body))
         self.assertTrue(any("sub_no" in why for _, why in ct.unknown_log))
 
@@ -457,9 +457,12 @@ void pl0d_main( PLAYER_WORK *pl_w )
         self.assertEqual(gm.move_sp_type(0x0D, [0, 1, 7, 8]), 0)
         self.assertEqual(_run(0x0D, "charge_ground", 0, main="pl0d_main", sp_type=0).total, 55)
         self.assertEqual(_run(0x0D, "charge_ground", 1, main="pl0d_main", sp_type=0).total, 87)
-        # without the type `crush_timer` may write `wall_ng_timer` and its local `crush_time`, so they and the rest of what the main
-        # routine writes are not known, and the charge's read of `sub_no` (:1183) gives None
-        self.assertIsNone(_run(0x0D, "charge_ground", 0, main="pl0d_main"))
+        # without `sp_type`, `charge_lever_ck` leaves `sub_no == 0` on both arms (with `pl_sw_now` recorded in the unioned trace)
+        # while `crush_timer` only touches `wall_ng_timer` and `lw->crush_time`, so `charge_ground` still holds `total == 55`
+        no_type = _run(0x0D, "charge_ground", 0, main="pl0d_main")
+        self.assertIsNotNone(no_type)
+        self.assertEqual(no_type.total, 55)
+        self.assertTrue(any(f == "pl_sw_now" for _, _, _, f in no_type.trace))
 
 
 class ShotWriteTests(unittest.TestCase):
@@ -498,7 +501,7 @@ def _row_run(char_id, key, vkey, presses=False):
     freeze = gm.super_freeze_ticks(gm.SRC_ROOT) if m.super_freeze else 0
     return gm.routine_run_of(
         data, states, routines, gm.move_level(m, vkey), air, freeze, True, 1, gm.move_sp_type(char_id, m.sp_types), presses,
-        gm.move_act_st(char_id, m.sp_types),
+        gm.move_act_st(char_id, m.sp_types), m.start_routine_2.get("air" if air else "ground"),
     )
 
 
@@ -624,19 +627,163 @@ class MainPathTests(unittest.TestCase):
 
     def test_both_sides_of_an_and_are_followed(self):
         # every path leaves sub_no at 1: the move's timer ends it
-        self.assertEqual(self._run("\tif( pl_w->routine_2 && pl_w->hit_flag ) pl_w->sub_no = 1 ;").total, 5)
+        self.assertEqual(self._run("\tif( pl_w->routine_2 && pl_w->catch_flag ) pl_w->sub_no = 1 ;").total, 5)
 
     def test_paths_that_leave_a_field_at_two_values_make_it_not_known(self):
-        self.assertIsNone(self._run("\tif( pl_w->routine_2 && ( pl_w->hit_flag || pl_w->catch_flag ) ) pl_w->sub_no = 0 ;"))
+        self.assertIsNone(self._run("\tif( pl_w->routine_2 && ( pl_w->wall_flag || pl_w->catch_flag ) ) pl_w->sub_no = 0 ;"))
 
     def test_a_field_no_path_changes_keeps_its_value(self):
         # Sakura's main routine clears her armour flag on a hit (src/s_pl22.c:431-442): the timer the move set is kept
-        body = "\tif( pl_w->hit_flag ){ pl_w->dmg_flag = 0 ; pl_w->sub_no = 1 ; }"
+        body = "\tif( pl_w->catch_flag ){ pl_w->dmg_flag = 0 ; pl_w->sub_no = 1 ; }"
         self.assertEqual(self._run(body).total, 5)
 
     def test_a_path_that_ends_the_move_makes_the_main_routine_not_known(self):
         # the main routine's writes then read None; sub_no is one of them, and the move reads it
-        self.assertIsNone(self._run("\tif( pl_w->routine_2 && pl_w->hit_flag ){ pl_w->sub_no = 0 ; pl_stand_ret( pl_w ) ; }"))
+        self.assertIsNone(self._run("\tif( pl_w->routine_2 && pl_w->catch_flag ){ pl_w->sub_no = 0 ; pl_stand_ret( pl_w ) ; }"))
+
+
+class Round9RunTests(unittest.TestCase):
+    """Round 9 (task 9a): hit_flag on the whiff pass, press checks with nothing pressed, no-END animations, pl_frame_jump
+    during the freeze, and run-start shapes (routine_2, COL_WORK, target_w, convergent unknown if)."""
+
+    def test_hit_flag_reads_zero_on_whiff_for_both_versions(self):
+        # 00:sp_shouryu LP and HP: measured 4/14/38 (total 55) and 5/22/59 (total 85)
+        lp = _row_run(0x00, "sp_shouryu", "LP")
+        hp = _row_run(0x00, "sp_shouryu", "HP")
+        self.assertIsNotNone(lp)
+        self.assertIsNotNone(hp)
+        self.assertEqual((lp.total, hp.total), (55, 85))
+
+    def test_renda_check_reads_zero_when_nothing_pressed_and_none_when_mashed(self):
+        # 24:sp_shaft and 27:sp_shinryuu call sw_renda_ck (src/pl_com.c:1486-1492)
+        self.assertIsNotNone(_row_run(0x24, "sp_shaft", "*"))
+        self.assertIsNotNone(_row_run(0x27, "sp_shinryuu", "*"))
+        self.assertIsNone(_row_run(0x24, "sp_shaft", "*", presses=True))
+
+    def test_a_press_edge_is_not_known_on_tick_1_and_a_held_button_until_the_hold_ends(self):
+        # pl_sw_set (src/pl_sub.c:766-767): pl_sw_now is the press edge and pl_sw_new the buttons that are down; the harness holds
+        # the command's last step for 3 frames (training_measure.c:652). On the made-up routine a_init runs on tick 1 and a_wait
+        # from tick 2, where timer0 reads 7 - tick on entry
+        ct.unknown_log.clear()
+        shapes = Task43dShapeTests()
+        init = "\tpl_w->timer0 = 5 ;"
+        base = shapes._run(init).total
+        edge = "\tif( pl_w->pl_sw_now & KEY_PUNCH ) pl_w->timer0 = 9 ;"
+        self.assertIsNone(shapes._run(init + "\n" + edge))
+        self.assertEqual(shapes._run(init, edge).total, base)
+        held = "\tif( pl_w->timer0 == %d && ( pl_w->pl_sw_new & KEY_PUNCH ) ) pl_w->timer0 = 9 ;"
+        self.assertIsNone(shapes._run(init, held % 4))  # tick 3: the button is still down
+        self.assertEqual(shapes._run(init, held % 3).total, base)  # tick 4: released
+        # sw_renda_ck tests the edge pl_now_lvbt (src/pl_com.c:1490): not known on tick 1, 0 on tick 2 with the button still down
+        renda = "\tif( sw_renda_ck( pl_w ) ) pl_w->timer0 = 9 ;"
+        self.assertIsNone(shapes._run(init + "\n" + renda))
+        self.assertEqual(shapes._run(init, renda).total, base)
+
+    def test_sp_ok_ck_with_a_custom_special_cancel_row_for_the_fighter(self):
+        # sp_ok_common_ck (src/pl_com.c:1347-1352): in N_SPECIAL the custom branch is taken when cancel_rules[] gives bit 0x02 and
+        # hit_flag or cancel_timer > 0 holds; act_st_set leaves cancel_timer at -1 (src/pl_act.c:1227)
+        shapes = Task43dShapeTests()
+        init = "\tpl_w->timer0 = 5 ;"
+        wait = "\tif( sp_ok_ck( pl_w ) ) pl_w->timer0 = 9 ;"
+        base = shapes._run(init).total
+        self.assertEqual(shapes._run(init, wait, act_st=21).total, base)
+        with mock.patch.object(rr, "custom_sp_types", return_value=frozenset({0x0D})):
+            self.assertEqual(shapes._run(init, wait, act_st=21).total, base)  # hit_flag 0 and cancel_timer -1: still 0
+            self.assertIsNone(shapes._run(init + "\n\tpl_w->cancel_timer = 16 ;", wait, act_st=21))
+        self.assertEqual(shapes._run(init + "\n\tpl_w->cancel_timer = 16 ;", wait, act_st=21).total, base)
+
+    def test_animation_without_end_runs_into_following_rows(self):
+        # 20:sp_delta LK and HK: 21:0/21:1 have no END_OF_DATA and run into 21:28/21:29 (data/char_20.c:1567-1600)
+        # measured 7/34(30)/34 (total 74) and 7/40(36)/34 (total 80)
+        lk = _row_run(0x20, "sp_delta", "LK")
+        hk = _row_run(0x20, "sp_delta", "HK")
+        self.assertEqual((lk.total, hk.total), (74, 80))
+
+    def test_pl_frame_jump_during_freeze_matches_cyclone_and_rasetsu(self):
+        # 37:sp_cyclone: 22:11 rows 4-6 (prm 0x80, 0x80, 0x83) stepped 45 times by pl_frame_jump (src/pl_sub.c:1591-1613)
+        # 12:sp_rasetsu: 22:1 rows 2-15 (prm 0x80) stepped 45 times; measured st 26 (cyclone) and 28 (rasetsu)
+        ct.unknown_log.clear()
+        cyc = _row_run(0x37, "sp_cyclone", "*")
+        self.assertIsNotNone(cyc, ct.unknown_log[-5:])
+        d37 = fd.load_char_binary(REPO, 0x37)
+        t37 = rr.timing_from_run(cyc, d37, fd.TimingResult(startup=1))
+        self.assertEqual((t37.startup, t37.active, t37.recovery), (26, 49, 28))
+        ct.unknown_log.clear()
+        ras = _row_run(0x12, "sp_rasetsu", "*")
+        self.assertIsNotNone(ras, ct.unknown_log[-5:])
+        d12 = fd.load_char_binary(REPO, 0x12)
+        t12 = rr.timing_from_run(ras, d12, fd.TimingResult(startup=1))
+        self.assertEqual(t12.startup, 28)
+
+    def test_start_routine_2_col_work_target_w_and_hyper_timer(self):
+        # 30:sp_jdestroyer starts at routine_2 = 9 (src/s_pl30.c:257): measured 23/16/12 (total 50 + 1 flash)
+        cat30 = mc.build_catalog(gm.SRC_ROOT, 0x30)
+        m30 = next(x for x in cat30.moves if x.key == "sp_jdestroyer")
+        self.assertEqual(m30.start_routine_2.get("air"), 9)
+        jd = _row_run(0x30, "sp_jdestroyer", "*")
+        self.assertIsNotNone(jd)
+        d30 = fd.load_char_binary(REPO, 0x30)
+        t30 = rr.timing_from_run(jd, d30, fd.TimingResult(startup=1))
+        self.assertEqual((t30.startup, t30.active, t30.recovery), (23, 16, 12))
+        # 12:sp_black: pl12_main (COL_WORK, Sys) + sp_start_set/sp_end_set/black_move on lw->hyper_timer
+        blk = _row_run(0x12, "sp_black", "*")
+        self.assertIsNotNone(blk)
+        # 08:sp_leap: pl08_main shadow_col_set (COL_WORK, src/s_pl08.c:349-369)
+        ct.unknown_log.clear()
+        self.assertIsNotNone(_row_run(0x08, "sp_leap", "*"), ct.unknown_log[-5:])
+        # 02:sp_crossfire: em = pl_w->target_w; lw->em_type = em->pl_type (src/s_pl02.c:1838-1839) does not stop on em->pl_type
+        ct.unknown_log.clear()
+        _row_run(0x02, "sp_crossfire", "*")
+        self.assertFalse(any("1839" in why for _, why in ct.unknown_log))
+
+    def test_unreadable_routine_still_gives_none(self):
+        src = mc._src_from_text(
+            "static void sp_u( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Special, 0 ) ;\n"
+            "\tif( pl_w->catch_flag ) pl_w->timer0 = 1 ;\n\tif( pl_w->timer0 ) pl_stand_ret( pl_w ) ;\n}\n"
+        )
+        self.assertIsNone(_run(0x0D, "sp_u", 0, source=src))
+
+    def test_item6_rocket_nightmare_storm_flammeile_engetsu(self):
+        # 11:sp_rocket: BUTTON_HELD fork in pl11_main + trace union across paths (src/s_pl11.c:366)
+        r11 = _row_run(0x11, "sp_rocket", "*")
+        self.assertIsNotNone(r11)
+        t11 = rr.timing_from_run(r11, fd.load_char_binary(REPO, 0x11), fd.TimingResult(startup=1))
+        self.assertEqual((t11.startup, t11.active, t11.recovery), (9, 4, 261))
+        # 26:sp_nightmare: pure-RHS && (None && 0 -> 0) and HI_BYTE lvalue (src/s_pl26.c:2147,2201); st/act are the
+        # measured 31/65(61) (tools/movelist_measured.txt:1298); rec 22 is the calculator's current value: the measured
+        # line carries keep_rec, so its rec column is a copy of the computed one (tools/gen_movelists.py:1978-1980)
+        r26 = _row_run(0x26, "sp_nightmare", "*")
+        self.assertIsNotNone(r26)
+        t26 = rr.timing_from_run(r26, fd.load_char_binary(REPO, 0x26), fd.TimingResult(startup=1))
+        self.assertEqual((t26.startup, t26.active, t26.active_hits, t26.recovery), (31, 65, 61, 22))
+        # 38:sp_storm: Shl38_01_set, work_rest_cnt, push_bit, work_no, label fall-through (src/s_pl38.c:1094,1261);
+        # st/act are the measured 37/10 (tools/movelist_measured.txt:1801); rec 39 is the calculator's current value: the
+        # measured line carries keep_rec, so the page shows the computed rec (tools/gen_movelists.py:1978-1980)
+        r38 = _row_run(0x38, "sp_storm", "*")
+        self.assertIsNotNone(r38)
+        t38 = rr.timing_from_run(r38, fd.load_char_binary(REPO, 0x38), fd.TimingResult(startup=1))
+        self.assertEqual((t38.startup, t38.active, t38.recovery), (37, 10, 39))
+        # 13:sp_flammeile: scr_work.stage_top (src/scr.c:364)
+        r13 = _row_run(0x13, "sp_flammeile", "*")
+        self.assertIsNotNone(r13)
+        t13 = rr.timing_from_run(r13, fd.load_char_binary(REPO, 0x13), fd.TimingResult(startup=1))
+        self.assertEqual((t13.startup, t13.active, t13.recovery), (7, 30, 21))
+        # 12:sp_engetsu: pl_type/work_kind on fighter (src/pl_sub.c:352,363)
+        r12 = _row_run(0x12, "sp_engetsu", "*")
+        self.assertIsNotNone(r12)
+        t12 = rr.timing_from_run(r12, fd.load_char_binary(REPO, 0x12), fd.TimingResult(startup=1))
+        self.assertEqual((t12.startup, t12.active, t12.active_hits, t12.recovery), (16, 5, 3, 113))
+        # SHL37_02_LW macro parsed into _File.lw_macros (src/shl37_02.c:155)
+        from . import routine_run_effects as fx
+        self.assertIn("SHL37_02_LW", fx._file("shl37_02").lw_macros)
+        # 26:sp_field: LP box appears at tick 45 (<= 50); HP shot is still flying at tick 50 (box at 105), so shot_box_pending
+        lp26 = _row_run(0x26, "sp_field", "LP")
+        hp26 = _row_run(0x26, "sp_field", "HP")
+        self.assertIsNotNone(lp26)
+        self.assertIsNotNone(hp26)
+        self.assertEqual(lp26.shot_box_tick, 45)
+        self.assertIsNone(hp26.shot_box_tick)
+        self.assertTrue(hp26.shot_box_pending)
 
 
 if __name__ == "__main__":

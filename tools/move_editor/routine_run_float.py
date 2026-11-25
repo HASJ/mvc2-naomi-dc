@@ -104,7 +104,7 @@ def fmac_routines(stem: str) -> FrozenSet[str]:
 
 
 def _is_float_name(name: str) -> bool:
-    return name in float_members() or name.split(".")[0] in VEC3_MEMBERS
+    return name in float_members() or name.split(".")[0] in VEC3_MEMBERS or name == "stage_top"
 
 
 # ---------------------------------------------------------------------------
@@ -121,6 +121,8 @@ def floats(m: "Machine", w: "Work") -> Dict[str, Optional[float]]:
             got["ground_y"] = 0.0
             if getattr(m, "airborne", None) is False and m.data.char_id not in FLOATING_CHARS:
                 got["pos.y"] = 0.0
+                got["spd.y"] = 0.0  # on the ground vertical speed and gravity are 0 (`src/pl_sub.c:297-298`, `src/pl_act.c:1102-1105`)
+                got["acc.y"] = 0.0
         w.__dict__["floats"] = got
     return got
 
@@ -129,9 +131,9 @@ def _not_known(m: "Machine", w: "Work", name: str) -> bool:
     base = name.split(".")[0]
     if name in w.poisoned or base in w.poisoned:
         return True
-    # a float the character's main routine writes: the core runs that routine without floats (`Machine.run_main`), so the
-    # value it leaves is not known
-    return w is m.fighter and (name in m.main_writes or base in m.main_writes)
+    # if the main routine could not be run (`m.main_failed`), every float it can write is not known; while it runs, any float
+    # write it actually executes is added to `w.poisoned` by `Machine.run_main`
+    return w is m.fighter and m.main_failed is not None and (name in m.main_writes or base in m.main_writes)
 
 
 def fget(m: "Machine", w: "Work", name: str) -> Optional[float]:
@@ -483,6 +485,12 @@ class FloatEval:
                 obj = FStruct(obj.tab, obj.off)
             if isinstance(obj, FStruct):
                 return obj.member(m, n[2])
+            from .routine_run import Scratch, ScrWork
+
+            if isinstance(obj, ScrWork):
+                return f32(900.0 + 98.4 + 240.0) if n[2] == "stage_top" else None  # `src/scr.c:364`
+            if isinstance(obj, Scratch):
+                return None
             raise _unknown(f"a float member of a pointer the run does not hold: {n[2]}")
         if k == "idx":
             arr = self._local_array(n)

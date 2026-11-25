@@ -67,7 +67,12 @@ LIST_TOP, LIST_END, LIST_BEHIND, LIST_BEFORE = 0, 1, 2, 3  # include/hit_work.h:
 BOX_MASK = 0x1FFF  # src/hit.c:78 (`mask = 0x1fff`)
 CHAR_PART_SPAN = (0xDC, 0x19C)  # CHAR_PART: tile_top (0dc) to cpu_ex_adrs, before atck_flag (19c); include/pl_work.h:636-641
 
-_STEM_RE = re.compile(r"^((?:shl|pls)[0-9a-f]{2}_[0-9a-f]{2})")
+_STEM_RE = re.compile(r"^((?:shl|pls)[0-9a-f]{2}_[0-9a-f]{2})", re.I)
+_LW_MACRO_RE = re.compile(
+    r"^\s*#\s*define\s+((?:SHL|PLS)[0-9A-F]{2}_[0-9A-F]{2}_LW)\s*\(\s*\w+\s*\)\s*"
+    r"\(\s*\([^)]*\*\s*\)\s*&\s*\(?\s*\w+\s*\)?\s*->\s*(?:obj_flag|obj_mtx)\b",
+    re.M,
+)
 _OFFSET_RE = re.compile(r"^\s*(?:struct\s+)?[A-Za-z_]\w*\s*\**\s*\(?\**\s*(\w+)[^;]*;\s*/\*\s*([0-9a-f]{3})\b", re.M)
 _ATCK_FLAG_WRITE_RE = re.compile(r"->\s*atck_flag\s*(?:[|]?=)(?!=)\s*(?!0\s*;)")
 
@@ -178,6 +183,7 @@ class _File:
     defines: Dict[str, int]  # include/hit_work.h and the file's own `#define`s
     anchored: bool  # its works stand at their master's x plus a fixed offset (`scr_in_x_ck`)
     int_tables: Dict[str, list] = field(default_factory=dict)  # file-scope integer tables (`shl13_00_time[]`, `src/shl13_00.c:24`)
+    lw_macros: frozenset = frozenset()  # `SHLxx_yy_LW(w)` / `PLSxx_yy_LW(w)` macros aliasing `obj_flag` / `obj_mtx` to `w.own`
 
 
 _files: Dict[str, Optional[_File]] = {}
@@ -196,9 +202,14 @@ def _file(stem: str) -> Optional[_File]:
             ltypes = {m.group(2): _WIDTH[m.group(1)] for m in _MEMBER_RE.finditer(text)}
             defines = dict(_hit_work_defines())
             defines.update(ct.parse_defines(text))
+            lw_macros = set(_LW_MACRO_RE.findall(text))
+            hdr = REPO_ROOT / "include" / f"pl{stem[3:5]}_def.h"
+            if hdr.is_file():
+                htext = ct.strip_comments(hdr.read_text(encoding="utf-8", errors="replace"))
+                lw_macros |= set(_LW_MACRO_RE.findall(htext))
             _files[stem] = _File(
                 stem, loaded[0], dict.fromkeys(rr.file_statics(stem)), ltypes, bool(_ATCK_FLAG_WRITE_RE.search(text)), defines,
-                anchored(text), parse_int_tables(text),
+                anchored(text), parse_int_tables(text), frozenset(lw_macros),
             )
     return _files[stem]
 
@@ -326,6 +337,9 @@ class _Fx:
     base_consts: Mapping[str, int] = field(default_factory=dict)
     consts: Dict[str, Dict[str, int]] = field(default_factory=dict)
     statics: Dict[str, Dict[str, object]] = field(default_factory=dict)  # each effect file's file-scope variables in this run
+
+    def live_count(self) -> int:
+        return sum(1 for _ in _alive(self))
 
 
 def _fx(m) -> _Fx:
@@ -545,6 +559,8 @@ def _c_hit_reset(m, w, a):
         _fx(m).resets.append((m.tick, None if "atck_no" in f.poisoned else f.fields.get("atck_no")))
         f.fields["atck_attr"] = 0  # the macro clears it; a write after it in the routine sets it again
         f.poisoned.discard("atck_attr")
+        f.fields["hit_flag"] = 0
+        f.poisoned.discard("hit_flag")
     return None
 
 
@@ -585,7 +601,7 @@ def _on_spawn(m, name: str, args: Sequence[object]) -> None:
     rr = _rr()
     fx = _fx(m)
     sm = _STEM_RE.match(name)
-    stem = sm.group(1) if sm else name
+    stem = sm.group(1).lower() if sm else name.lower()
     f = _file(stem)
     rec = _Spawned(m.tick, stem, rr.shot_type_of(stem, args), False)
     fx.spawned.append(rec)
@@ -686,9 +702,9 @@ def _frame(m, fx: _Fx, stopped: bool, in_freeze: bool) -> None:
         m.stop_window = saved
         m._fx_stop = False
         if had:
-            f["hit_stop"] = saved_hs
+            m.fighter.fields["hit_stop"] = saved_hs
         else:
-            f.pop("hit_stop", None)
+            m.fighter.fields.pop("hit_stop", None)
     for w in _alive(fx):
         if not stopped and w.in_hit_list and _shows_box(m, w):  # only `hit_work_set` puts an effect in the hit check
             fx.contact = True
@@ -716,14 +732,21 @@ def _after_fighter(m, t: int) -> None:
         _refresh(m, fx)  # a held value the fighter changed no longer matches a lost file's constant
     _frame(m, fx, stopped, False)
     if m.flash_tick == t and m.stop_window[1] < t:
-        # the frames of the freeze after a flash without stop_move_flag: the fighter is not called, the `_ST` lists run
+        # the frames of the freeze after a flash without stop_move_flag: `player_move` runs `pl_frame_jump` for the fighter
+        # (`src/pl_main.c:164-170`, `src/pl_sub.c:1591-1613`) before `all_work_move` walks the `_ST` lists (`src/all_move.c:18-32`)
         st = [w for w in _alive(fx) if w.kind in ST_LISTS]
-        if st and m.freeze is None:
+        need_jump = isinstance(f.fields.get("cg_prm"), int) and f.fields["cg_prm"] < 0
+        if (st or need_jump) and m.freeze is None:
+            if need_jump:
+                raise _rr().Unknown("a flash on a row with cg_prm < 0 and no freeze length")
             for w in st:
                 _lose(m, fx, w, "a work in an _ST list through a freeze whose length the run does not hold")
-        elif st:
+        elif st or need_jump:
+            m._freeze_stepped = True
             for _ in range(m.freeze):
-                _frame(m, fx, True, True)
+                m.frame_jump(f)
+                if st:
+                    _frame(m, fx, True, True)
 
 
 def _result(m) -> Dict[str, object]:
@@ -737,6 +760,8 @@ def _result(m) -> Dict[str, object]:
     if fx.lost_attack_tick is None and fx.hits and all(getattr(_file(s), "anchored", False) for _t, _a, s in fx.hits):
         out["shot_hits"] = tuple((t, a) for t, a, _s in fx.hits)
     if fx.box_tick is None:
+        if fx.lost_attack_tick is None and not fx.box_in_freeze and any(getattr(_file(s.stem), "attacks", False) for s in fx.spawned):
+            out["shot_box_pending"] = True
         return out
     if fx.lost_attack_tick is not None and fx.lost_attack_tick <= fx.box_tick:
         return out

@@ -69,6 +69,7 @@ class RoutineRun:
     uncounted: Tuple[int, ...]  # ticks the frame meter does not count (the flash call; the freeze calls of a stop_move_flag hyper)
     spawns: Tuple[Spawn, ...]
     shot_box_tick: Optional[int] = None  # stage 4.3c only
+    shot_box_pending: bool = False  # stage 4.3c followed every attacking shot cleanly and none showed a box by tick T
     trace: Tuple[Tuple[int, str, int, str], ...] = ()  # (tick, routine, line, field) of every button read, read as 0
     # what the advantage reads (task 4.6, `rearm.run_advantage`), filled by the stages' result hooks:
     resets: Tuple[Tuple[int, Optional[int]], ...] = ()  # (tick, atck_no) of each `HIT_RESET( pl_w )` of the fighter (stage 4.3c)
@@ -458,9 +459,9 @@ def file_defines(text: str) -> Dict[str, str]:
 
 def engine_defs() -> Dict[str, str]:
     """The object-like `#define NAME text` lines of the headers the routines name constants from (`pl_def.h`, `pl_work.h`,
-    `key.h`, `char_tbl.h`), as text: `Machine._lookup` evaluates one when a routine names it."""
+    `key.h`, `char_tbl.h`, `scr.h`, `vs_sys.h`), as text: `Machine._lookup` evaluates one when a routine names it."""
     if not _defs_cache:
-        for name in ("pl_def.h", "pl_work.h", "key.h", "char_tbl.h"):
+        for name in ("pl_def.h", "pl_work.h", "key.h", "char_tbl.h", "scr.h", "vs_sys.h"):
             try:
                 text = ct.strip_comments((REPO_ROOT / "include" / name).read_text(encoding="utf-8", errors="replace"))
             except OSError:
@@ -471,18 +472,30 @@ def engine_defs() -> Dict[str, str]:
 
 
 FLOAT_PREFIXES = ("pos.", "spd.", "acc.")
-# The held-button reads of shape 9: read as 0 and recorded. A press edge at tick 1 is the case the run does not read.
-BUTTON_NOW = frozenset({"pl_now_lvbt", "pl_sw_now", "pl_stop_now"})
-BUTTON_EDGE = frozenset({"pl_new_lvbt", "pl_sw_new"})
-# Fields the game's hit and catch processing writes between the fighter's calls (spec 1.2 rule 1): a routine's own write to one
-# does not make its value known to a later call, so a read of it always gives None.
+# The button reads of shape 9, read as 0 and recorded once the command's press is over. `pl_sw_set` fills them each frame
+# (`src/pl_sub.c:766-767`): `pl_new_lvbt` and `pl_sw_new` hold the stick and buttons that are down, and `pl_now_lvbt` and
+# `pl_sw_now` the ones newly down this frame (`new & ~last`); `pl_stop_now` gathers the latter during a hit stop
+# (`src/pl_main.c:262`). The harness holds the command's last step, button and stick, for HOLD_TICKS frames
+# (`ports/port/training/training_measure.c:652`, `tm_hold(last, btn, chain ? 2 : 3)`; a rotation's last step also 3, `:603`),
+# and the move's first tick is the first of them (`trace-1b.txt` pass clocks 1 to 3 read `in=00040`). So a press edge is not
+# known on tick 1, and a held read is not known on ticks 1 to HOLD_TICKS; after that nothing is down.
+BUTTON_PRESS = frozenset({"pl_now_lvbt", "pl_sw_now", "pl_stop_now"})
+BUTTON_HELD = frozenset({"pl_new_lvbt", "pl_sw_new"})
+HOLD_TICKS = 3
+# Fields the game's hit and catch processing writes between the fighter's calls (spec 1.2 rule 1): `hit_flag` starts at 0
+# (`src/pl_sub.c:354`, `include/pl_def.h:24`) and stays 0 on the whiff pass (`ports/port/training/training_measure.c:1602-1617`)
+# unless the move's own routine writes it; `target_w` is the opposing point fighter (`src/pl_sub.c:362`), read as an opaque
+# pointer whose members are unknown (`OpaquePtr`); the others read None.
 ENGINE_FIELDS = frozenset({"hit_flag", "catch_flag", "wall_flag", "target_w", "hit_box_no"})
 # Fields whose value the run knows at the start of a move (`act_special` leaves routine_2 and routine_3 at 0, `src/pl_main.c:1168-1172`;
-# a human fighter has `cpu_flag` 0; the measured job starts no team hyper, so `team_type` is 0). `hit_stop` is 0: the move's routine
-# is called only outside a hit stop (`src/pl_main.c:259-267`), and the run calls it in every tick (the whiff it models).
+# a human fighter has `cpu_flag` 0; the measured job starts no team hyper, so `team_type` is 0; `hit_flag` is 0 on the whiff
+# pass, `src/pl_sub.c:354`, `src/hit.c:147`). `hit_stop` is 0: the move's routine is called only outside a hit stop
+# (`src/pl_main.c:259-267`), and the run calls it in every tick (the whiff it models). `work_kind` is 0 (`W_PL`,
+# `include/hit_work.h:14`): `pl_work_clear_1p` clears the player work (`src/pl_sub.c:126`) and only `work_get2` writes the field,
+# for a work of the pool (`src/hit_work.c:94`). `work_no` is 0 for player 1's first fighter (`src/pl_sub.c:128`, `i = 0`).
 START_FIELDS = {
     "routine_0": 0, "routine_1": 0, "routine_2": 0, "routine_3": 0, "cpu_flag": 0, "team_type": 0, "stop_move_flag": 0, "pl_no": 0,
-    "hit_stop": 0,
+    "hit_stop": 0, "hit_flag": 0, "work_kind": 0, "work_no": 0,
 }
 
 
@@ -507,8 +520,13 @@ class Work:
         return self.fields.get(name)
 
     def engine_read(self, m: "Machine", name: str) -> Value:
-        """A read of one of `ENGINE_FIELDS`, which the hit and catch processing writes: not known for the fighter. The effect
-        stage's works answer some of them (`routine_run_effects.EffectWork`)."""
+        """A read of one of `ENGINE_FIELDS`: on the whiff pass `hit_flag` reads what the fighter holds (0 at start, unless
+        written or poisoned); `target_w` reads an opaque pointer whose fields read None; the rest read None. The effect stage's
+        works answer some of them (`routine_run_effects.EffectWork`)."""
+        if name == "hit_flag":
+            return None if "hit_flag" in self.poisoned else self.fields.get("hit_flag")
+        if name == "target_w" and self is m.fighter:
+            return OpaquePtr("target_w")
         return None
 
     def set(self, name: str, v: Value) -> None:
@@ -540,13 +558,25 @@ class Local:
 
 
 class Scratch:
-    """A local struct the run does not track (`VEC3 ofs`)."""
+    """A local struct or palette table the run does not track (`VEC3 ofs`, `COL_WORK col_work[]`)."""
 
     def get(self, name: str) -> Value:
         return None
 
     def set(self, name: str, v: Value) -> None:
         pass
+
+
+class OpaquePtr(Scratch):
+    """A non-null engine pointer (`pl_w->target_w`, `Sys`) whose members are not held: reading a member gives None (so storing
+    `lw->em_type = em->pl_type`, `src/s_pl02.c:1839`, leaves the target unknown without stopping the run), while writing through
+    it raises Unknown."""
+
+    def __init__(self, label: str):
+        self.label = label
+
+    def set(self, name: str, v: Value) -> None:
+        raise Unknown(f"a write through an opaque pointer ({self.label}->{name})")
 
 
 class VsSys:
@@ -564,6 +594,12 @@ class VsSys:
         if name == "game_stop":
             lo, hi = self.m.stop_window
             return 1 if lo <= self.m.tick <= hi else 0
+        if name == "vs_st":
+            return 4  # VS_FIGHT (`include/vs_sys.h:11`): every move runs during the live fight
+        if name == "push_bit":
+            # cleared every frame (`src/pl_sub.c:569`) and set only when P1 and P2 pushboxes overlap (`:646,:659`): 0 on whiff
+            self.m.trace.append((self.m.tick, self.m.cur_func, self.m.cur_line, "push_bit"))
+            return 0
         return None
 
     def set(self, name: str, v: Value) -> None:
@@ -604,11 +640,11 @@ _BIN = [("||",), ("&&",), ("|",), ("^",), ("&",), ("==", "!="), ("<", ">", "<=",
 _ASSIGN_OPS = {"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="}
 _TYPE_WORDS = {
     "Uint8", "Sint8", "Uint16", "Sint16", "Uint32", "Sint32", "int", "short", "char", "long", "unsigned", "signed", "void",
-    "Float", "float", "double", "const", "struct", "PLAYER_WORK", "VEC3", "CHAR_DATA",
+    "Float", "float", "double", "const", "struct", "PLAYER_WORK", "VEC3", "CHAR_DATA", "COL_WORK",
 }
 _LOCAL_W_RE = re.compile(r"^[A-Z0-9_]+_LOCAL_W$")
 _LW_MACRO_RE = re.compile(r"^PL[0-9A-Fa-f]{2}_LW$")
-_SPAWN_RE = re.compile(r"^(shl|pls)[0-9a-f]{2}_[0-9a-f]{2}\w*_set\w*$")
+_SPAWN_RE = re.compile(r"^(shl|pls)[0-9a-f]{2}_[0-9a-f]{2}\w*_set\w*$", re.I)
 
 
 def _tokenize(text: str) -> List[Tuple[str, object]]:
@@ -816,6 +852,15 @@ def _is_float_text(text: str) -> bool:
     return bool(re.search(r"\b(?:spd|acc|pos)\.|\d\.\d*f?\b|\bDOT_[XY]\b", text))
 
 
+def _pure_expr(n) -> bool:
+    """True when AST `n` has no assignments, increments/decrements, or calls."""
+    if not isinstance(n, tuple):
+        return True
+    if n[0] in ("assign", "pre", "post", "call"):
+        return False
+    return all(_pure_expr(x) for x in n[1:])
+
+
 def _split_commas(text: str) -> List[str]:
     out, depth, cur = [], 0, []
     for ch in text:
@@ -834,7 +879,7 @@ def _split_commas(text: str) -> List[str]:
 
 _DECL_RE = re.compile(
     r"^\s*(?:(?:static|const|register)\s+)*"
-    r"(?P<type>Sint8|Uint8|Sint16|Uint16|Sint32|Uint32|int|short|char|long|unsigned|signed|Float|float|double|VEC3|PLAYER_WORK|[A-Z0-9_]+_LOCAL_W)\b"
+    r"(?P<type>Sint8|Uint8|Sint16|Uint16|Sint32|Uint32|int|short|char|long|unsigned|signed|Float|float|double|VEC3|PLAYER_WORK|COL_WORK|[A-Z0-9_]+_LOCAL_W)\b"
     r"(?P<rest>[\s*].*)$",
     re.S,
 )
@@ -907,6 +952,7 @@ class Machine:
         presses: bool = False,
         act_st: Optional[int] = None,
         file_defs: Optional[Mapping[str, str]] = None,
+        routine_2: Optional[int] = None,
     ):
         # the object-like `#define NAME text` lines of the character's own file (`file_defines`): a name one of them defines is
         # its text, read where the routine names it, so `LW` of `src/s_pl29.c:24` is the local work of the caller's `pl_w`
@@ -915,7 +961,7 @@ class Machine:
         self.dpos = 0
         self.funcs = funcs
         # the job's input presses a button after the token that starts the move (a mash, a `w:` wait then a button): the button
-        # rule of shape 9 (neutral after the last token's 3 frames, `training_measure.c:586-591`) does not hold, and a read gives None
+        # rule of shape 9 (neutral after the last token's 3 frames, `training_measure.c:652`) does not hold, and a read gives None
         self.presses = presses
         self.main = main if main in funcs else None
         self.main_writes = main_routine_writes(funcs, main) if self.main else frozenset()
@@ -935,6 +981,7 @@ class Machine:
         fighter.foreign = foreign_lw_writes(data.char_id)
         for k, v in START_FIELDS.items():
             fighter.fields[k] = v
+        fighter.fields["pl_type"] = data.char_id  # character ID (`src/pl_sub.c:363`, `pl_w->pl_type = pl_w->load_type`)
         if facing is not None:
             fighter.fields["pl_dir"] = facing
             fighter.fields["disp_dir"] = facing
@@ -942,6 +989,8 @@ class Machine:
             fighter.fields["pl_sp_type"] = sp_type
         if act_st is not None:  # the state the command set (`gen_movelists.move_act_st`), in which `pl_normal` reaches the move
             fighter.fields["act_st"] = act_st
+        if routine_2 is not None:  # the starting step the command check set (`MoveEntry.start_routine_2`, e.g. `s_pl30.c:257`)
+            fighter.fields["routine_2"] = routine_2
         if level is not None:  # None: the move has no button that picks it, and a read of it gives None
             fighter.fields["atck_level"] = level
         if airborne:
@@ -973,6 +1022,9 @@ class Machine:
         self._expanding: Set[str] = set()
         self._ftabs: Dict[str, Dict[str, List[str]]] = {}
         self._itabs: Dict[str, Dict[str, list]] = {}
+        self._branch_depth = 0
+        self._freeze_stepped = False
+        self._main_float_writes: Set[str] = set()
 
     # -- animation (spec 2.4): takes a Work, so a later stage can step an effect with it --------------------------------
 
@@ -1008,8 +1060,9 @@ class Machine:
         st = self.data.start.get((grp & 255, no & 255))
         if st is None:
             raise Unknown(f"no animation {grp}:{no}")
-        if frame and frame >= len(self.data.anims.get((grp & 255, no & 255), [])):
-            raise Unknown("pl_char_set2 names a row outside the animation")
+        if frame:
+            if frame < 0 or st + frame >= len(self.data.rows) or any(self.data.rows[k].end & 0x80 for k in range(st, st + frame)):
+                raise Unknown("pl_char_set2 names a row outside the animation")
         self.states.append(RunState(self.tick, grp & 255, no & 255, st + frame))
         self._load_row(w, st + frame)
         n = 0
@@ -1047,15 +1100,49 @@ class Machine:
             self._check_hold(w)
         return end
 
+    def frame_jump(self, w: Work) -> None:
+        """`pl_frame_jump` (`src/pl_sub.c:1591-1613`), called on every freeze frame while `vs_sys_work.game_stop` is set and
+        `!stop_move_flag` (`src/pl_main.c:164-170`). `cg_prm` is `Sint8` (`include/pl_work.h:111`) and `c` is `Uint8`
+        (`src/pl_sub.c:1594`), so when `(Sint8)c < 0`, `c` promotes to 128..255 while `pl_w->cg_prm` promotes to -128..127 and
+        `c == pl_w->cg_prm` (`:1600`) is false for every negative row."""
+        prm = w.fields.get("cg_prm")
+        if not isinstance(prm, int) or prm >= 0:
+            return
+        c = prm & 0xFF
+        p = w.cur
+        self.char_move(w)
+        if c == w.fields.get("cg_prm"):
+            return
+        if not (c & 0x40):
+            off = c & 15
+            if not off:
+                return
+            target = p - (off - 1)
+            if target < 0 or any(self.data.rows[k].end & 0x80 for k in range(target, p)):
+                raise Unknown("pl_frame_jump jumps before the animation's rows")
+        else:
+            bytes_fwd = (c & 0x3F) * 4
+            if bytes_fwd % 20:
+                raise Unknown("pl_frame_jump forward offset is not a multiple of sizeof(CHAR_DATA)")
+            target = p + bytes_fwd // 20
+            if target >= len(self.data.rows) or any(self.data.rows[k].end & 0x80 for k in range(p, target)):
+                raise Unknown("pl_frame_jump jumps past the animation's rows")
+        self._load_row(w, target)
+        w.fields["cg_ctr"] = _wrap(w.fields["cg_ctr"] + 1, 8, True)  # type: ignore[operator]
+        self.char_move(w)
+
     # -- reads and writes of a field -------------------------------------------------------------------------------------
 
     def read(self, obj: Value, name: str) -> Value:
         if isinstance(obj, Work):
-            if name in BUTTON_NOW or name in BUTTON_EDGE:
+            if name in BUTTON_PRESS or name in BUTTON_HELD:
                 if self.presses:
                     raise Unknown(f"a button read ({name}) while the job's input presses buttons during the move")
-                if name in BUTTON_EDGE and self.tick <= 1:
-                    raise Unknown(f"a press edge ({name}) read at tick 1")
+                if self.tick <= (1 if name in BUTTON_PRESS else HOLD_TICKS):
+                    if self.join_unknown:
+                        return None
+                    held = "a press edge" if name in BUTTON_PRESS else "a held button"
+                    raise Unknown(f"{held} ({name}) read at tick {self.tick}, while the command's press is down")
                 self.trace.append((self.tick, self.cur_func, self.cur_line, name))
                 return 0
             if name == "tlocal":
@@ -1162,6 +1249,16 @@ class Machine:
             return self.vs
         if name == "scr_work":
             return self.scr
+        if name == "col_work":
+            return Scratch()  # palette table (`include/work.h`, `src/s_pl08.c:356`): palette writes do not affect timing
+        if name == "Sys":
+            return OpaquePtr("Sys")  # `SYSTEM_WORK *Sys` (`include/system.h`): reads are unknown, writes raise Unknown
+        if name == "work_rest_cnt":
+            # `WORK_MAX - WORK_KEEP` (256 - 10 = 246, `src/hit_work.c:5,44`), decremented per `work_get2` (`:90`). The works the
+            # stage and the fight already hold are not counted, so the value is an upper bound of the free works.
+            fx = getattr(self, "_fx", None)
+            used = 0 if fx is None else fx.live_count()
+            return 246 - used
         if name in self.file_defs and name not in self._expanding:
             self._expanding.add(name)
             try:
@@ -1205,6 +1302,8 @@ class Machine:
             obj, name = self._key(node[1], vars_, fn)
             i = self.ev(node[2], vars_, fn)
             if not isinstance(i, int):
+                if isinstance(obj, Scratch) and not isinstance(obj, OpaquePtr):
+                    return obj, f"{name}[?]"
                 raise Unknown("an array index the run does not hold")
             return obj, f"{name}[{i}]"
         raise Unknown("an assignment target the run does not read")
@@ -1242,14 +1341,14 @@ class Machine:
             if inner[0] == "mem":
                 # a local-work array member `lw->hp_btn[0]`, or an element of a table the member names
                 obj, name = self._key(n, vars_, fn)
-                if isinstance(obj, (Local, VsSys)):
+                if isinstance(obj, (Local, VsSys, Scratch)):
                     return obj.get(name)
                 if isinstance(obj, Work):
                     return self.read(obj, name)
             return self._index(self.ev(n[1], vars_, fn), self.ev(n[2], vars_, fn), vars_, fn)
         if k == "un":
             v = self.ev(n[2], vars_, fn)
-            if n[1] == "!" and isinstance(v, (Work, Local, Fn)):  # a pointer the run holds is not NULL, as `truth` reads it
+            if n[1] == "!" and isinstance(v, (Work, Local, Fn, OpaquePtr)):  # a pointer the run holds is not NULL, as `truth` reads it
                 return 0
             if v is None or not isinstance(v, int):
                 return None
@@ -1302,7 +1401,14 @@ class Machine:
                 return 1
             return int(self.test(self.ev(n[3], vars_, fn), ("right of " + op)))
         if op in ("&&", "||"):
-            a = self.truth(self.ev(n[2], vars_, fn), "left of " + op)
+            lv = self.ev(n[2], vars_, fn)
+            if lv is None and _pure_expr(n[3]):
+                rv = self.ev(n[3], vars_, fn)
+                if op == "&&" and rv == 0:
+                    return 0
+                if op == "||" and isinstance(rv, int) and rv != 0:
+                    return 1
+            a = self.truth(lv, "left of " + op)
             if op == "&&":
                 return int(a and self.truth(self.ev(n[3], vars_, fn), "right of &&")) if a else 0
             return 1 if a else int(self.truth(self.ev(n[3], vars_, fn), "right of ||"))
@@ -1313,8 +1419,10 @@ class Machine:
             if op in ("==", "!=") and other == STANCE_AIR:
                 return int(op == "!=")  # a move that starts on the ground is not in the air
             raise Unknown("pl_stance is stand or crouch on the ground, and the run does not tell which")
-        if op in ("==", "!=") and (isinstance(a, Work) and b == 0 or isinstance(b, Work) and a == 0):
+        if op in ("==", "!=") and (isinstance(a, (Work, OpaquePtr)) and b == 0 or isinstance(b, (Work, OpaquePtr)) and a == 0):
             return int(op == "!=")  # a work the run holds is not the null pointer
+        if op in ("+", "-") and isinstance(a, Scratch) and not isinstance(a, OpaquePtr) and isinstance(b, int):
+            return a  # pointer arithmetic on a palette table (`&col_work[pl_w->col_no] + 1`, `src/s_pl08.c:356`)
         if not isinstance(a, int) or not isinstance(b, int):
             return None
         if op == "+":
@@ -1352,8 +1460,25 @@ class Machine:
 
     def _assign(self, n, vars_: Dict[str, Value], fn: Optional[CFunc]) -> Value:
         op, lhs, rhs = n[1], n[2], n[3]
+        if lhs[0] == "call" and lhs[1][0] == "id" and lhs[1][1] in ("HI_BYTE", "LO_BYTE") and len(lhs[2]) == 1:
+            # `HI_BYTE( pl_w->cg_rival ) = 0 ;` (`include/player.h:57-58`, `src/s_pl26.c:2201`): byte write into a 16-bit field
+            hi = lhs[1][1] == "HI_BYTE"
+            target = lhs[2][0]
+            v = self.ev(rhs, vars_, fn)
+            if op != "=":
+                old_b = self.ev(lhs, vars_, fn)
+                v = self._compound(op[:-1], old_b, v)
+            cur = self.ev(target, vars_, fn)
+            if isinstance(cur, int) and isinstance(v, int):
+                nv = ((cur & 0x00FF) | ((v & 0xFF) << 8)) if hi else ((cur & 0xFF00) | (v & 0xFF))
+                self._store(target, nv, vars_, fn)
+            else:
+                self._store(target, None, vars_, fn)
+            return _wrap(v, 8, True) if isinstance(v, int) else None
         if lhs[0] == "mem" and lhs[2].startswith(FLOAT_PREFIXES) or (lhs[0] == "mem" and lhs[2] in self.hooks.float_fields):
             self._skippable(rhs)  # a float write: not held in this stage
+            if self.join_unknown and self.ev(lhs[1], vars_, fn) is self.fighter:
+                self._main_float_writes.add(lhs[2])
             return None
         v = self.ev(rhs, vars_, fn)
         if op != "=":
@@ -1449,10 +1574,13 @@ class Machine:
             if self._pure_inert(name):
                 return None
             return self.call(self.fighter, name, args)
+        fx = getattr(self, "_fx", None)
+        if fx is not None and fx.cur_file is not None and name in fx.cur_file.lw_macros and args and isinstance(args[0], Work):
+            return Local(args[0].own)  # type: ignore[attr-defined]
         if _SPAWN_RE.match(name):
             self.spawns.append(Spawn(self.tick, name))
             # the fields the shot writes on any tick read None once it runs, from the next tick (it runs after the fighter's call)
-            stem = re.match(r"^((?:shl|pls)[0-9a-f]{2}_[0-9a-f]{2})", name).group(1)  # type: ignore[union-attr]
+            stem = re.match(r"^((?:shl|pls)[0-9a-f]{2}_[0-9a-f]{2})", name, re.I).group(1).lower()  # type: ignore[union-attr]
             for k, v in _shot_writes(stem, shot_type_of(stem, args)).items():
                 self.pending.setdefault(k, []).extend(v)
             # the set routine returns the new work (0 only when the pool is full, `work_get2`, `src/hit_work.c`): a stub the
@@ -1536,6 +1664,10 @@ class Machine:
             self._expr_stmt(n.text, vars_, fn)
         elif k == "if":
             v = self.ev_text(n.text, vars_, fn)
+            in_effect = getattr(getattr(self, "_fx", None), "cur_file", None) is not None
+            if v is None and not self.join_unknown and not in_effect and self._branch_depth < 2:
+                self._exec_unknown_if(n, vars_, fn)
+                return
             if self.test(v, n.text.strip()[:60]):
                 self.exec_node(n.a, vars_, fn)  # type: ignore[arg-type]
             elif n.b is not None:
@@ -1550,7 +1682,7 @@ class Machine:
             raise _Continue()
         elif k == "return":
             raise _Return(self.ev_text(n.text, vars_, fn) if n.text.strip() else None)
-        elif k in ("case", "default", "empty"):
+        elif k in ("case", "default", "empty", "label"):
             return
         else:
             raise Unknown(f"a {k} statement")
@@ -1586,13 +1718,110 @@ class Machine:
             else:
                 vars_[name] = None
 
+    def _full_snap(self, vars_: Dict[str, Value]):
+        f = self.fighter
+        fx = getattr(self, "_fx", None)
+        return (
+            self._snapshot(vars_),
+            dict(f.__dict__.get("floats", {})),
+            "floats" in f.__dict__,
+            list(self.uncounted),
+            self.flash_tick,
+            self.stop_window,
+            list(self.__dict__.get("moved", ())),
+            (len(fx.resets), len(fx.reset_attrs), len(fx.hits), fx.contact) if fx is not None else None,
+        )
+
+    def _full_restore(self, full, vars_: Dict[str, Value]) -> None:
+        snap, flts, had_flts, unc, ft, sw, moved, fx_s = full
+        self._restore(snap, vars_)
+        if had_flts:
+            self.fighter.__dict__["floats"] = dict(flts)
+        else:
+            self.fighter.__dict__.pop("floats", None)
+        self.uncounted = list(unc)
+        self.flash_tick = ft
+        self.stop_window = sw
+        if "moved" in self.__dict__:
+            self.__dict__["moved"] = list(moved)
+        fx = getattr(self, "_fx", None)
+        if fx is not None and fx_s is not None:
+            del fx.resets[fx_s[0]:]
+            del fx.reset_attrs[fx_s[1]:]
+            del fx.hits[fx_s[2]:]
+            fx.contact = fx_s[3]
+
+    def _exec_unknown_if(self, n: ct.Node, vars_: Dict[str, Value], fn: CFunc) -> None:
+        """An `if` on a value the run does not hold: run both arms from the same state and join them when they leave the same
+        animation cursor, states, flash, resets and spawns (a display-only test such as Hayato's `sp_start_set` / `sp_end_set`
+        on `lw->hyper_timer`, `src/s_pl12.c:613-639`, or a voice/smoke test on `Sys`, `src/s_pl1b.c:1256`, `src/s_pl07.c:2010`).
+        Where either arm exits, fails, spawns a work or diverges in animation or flash, raise Unknown as usual."""
+        full0 = self._full_snap(vars_)
+        self._branch_depth += 1
+        try:
+            outs = []
+            for arm in (n.a, n.b):
+                self._full_restore(full0, vars_)
+                try:
+                    if arm is not None:
+                        self.exec_node(arm, vars_, fn)
+                except (Unknown, _MoveEnd, _Break, _Continue, _Return):
+                    self._full_restore(full0, vars_)
+                    self.truth(None, n.text.strip()[:60])
+                outs.append((self._full_snap(vars_), tuple(self.states[full0[0][3]:]), tuple(self.trace[full0[0][5]:])))
+        finally:
+            self._branch_depth -= 1
+        (a, sa, ta), (b, sb, tb) = outs
+        # must not spawn a new work (would duplicate live works in `_fx`), and must agree on animation, states, flash, trace, fx and routine_0..3
+        if (
+            a[0][2] != b[0][2]
+            or sa != sb
+            or a[0][4] != full0[0][4]
+            or b[0][4] != full0[0][4]
+            or ta != tb
+            or a[3] != b[3]
+            or a[4] != b[4]
+            or a[5] != b[5]
+            or a[7] != b[7]
+            or any(a[0][0].get(r) != b[0][0].get(r) for r in ("routine_0", "routine_1", "routine_2", "routine_3"))
+        ):
+            self._full_restore(full0, vars_)
+            self.truth(None, n.text.strip()[:60])
+        # join integer fields, locals, statics, vars and floats: keep equal values, set differing ones to None
+        f = self.fighter
+        self._full_restore(a, vars_)
+        for k in set(a[0][0]) | set(b[0][0]):
+            va, vb = a[0][0].get(k), b[0][0].get(k)
+            f.fields[k] = va if (va is vb or va == vb) else None
+        for k in set(a[0][1]) | set(b[0][1]):
+            va, vb = a[0][1].get(k), b[0][1].get(k)
+            f.local[k] = va if va == vb else None
+        for k in set(a[0][7]) | set(b[0][7]):
+            va, vb = a[0][7].get(k), b[0][7].get(k)
+            self.statics[k] = va if (va is vb or va == vb) else None
+        for k in set(a[0][6]) | set(b[0][6]):
+            if k == "$float":
+                continue
+            va, vb = a[0][6].get(k), b[0][6].get(k)
+            vars_[k] = va if (va is vb or va == vb) else None
+        if a[2] or b[2]:
+            flts = {}
+            for k in set(a[1]) | set(b[1]):
+                va, vb = a[1].get(k), b[1].get(k)
+                flts[k] = va if va == vb else None
+            f.__dict__["floats"] = flts
+
     def _snapshot(self, vars_: Dict[str, Value]):
         f = self.fighter
         return (dict(f.fields), dict(f.local), f.cur, len(self.states), len(self.spawns), len(self.trace), dict(vars_), dict(self.statics))
 
     def _restore(self, snap, vars_: Dict[str, Value]) -> None:
         f = self.fighter
-        f.fields, f.local, f.cur = dict(snap[0]), dict(snap[1]), snap[2]
+        f.fields.clear()
+        f.fields.update(snap[0])
+        f.local.clear()
+        f.local.update(snap[1])
+        f.cur = snap[2]
         self.statics = dict(snap[7])
         del self.states[snap[3]:]
         del self.spawns[snap[4]:]
@@ -1646,13 +1875,14 @@ class Machine:
             return
         f = self.fighter
         self.join_unknown = True
+        self._main_float_writes = set()
         try:
             outs = self._main_paths()
             first = outs[0]
             if first[2]:
                 raise Unknown("the main routine makes a shot")
             for o in outs[1:]:
-                if o[0][2] != first[0][2] or o[1:] != first[1:]:
+                if o[0][2] != first[0][2] or o[1] != first[1] or o[2] != first[2]:
                     raise Unknown("a branch of the main routine on a value the run does not hold steps the animation")
             fields: Dict[str, Optional[int]] = {}
             for k in set().union(*(o[0][0].keys() for o in outs)):
@@ -1667,9 +1897,15 @@ class Machine:
                 svals = [o[0][7].get(k) for o in outs]
                 statics[k] = svals[0] if all(v is svals[0] or v == svals[0] for v in svals) else None
             f.fields, f.local, f.cur = fields, local, first[0][2]
+            f.poisoned |= self._main_float_writes
             self.statics = statics
             self.states.extend(first[1])
-            self.trace.extend(first[3])
+            seen_tr = set(self.trace)
+            for o in outs:
+                for tr in o[3]:
+                    if tr not in seen_tr:
+                        seen_tr.add(tr)
+                        self.trace.append(tr)
         except Unknown as e:
             self.main_failed = e.why
             f.poisoned |= set(self.main_writes)
@@ -1804,6 +2040,72 @@ def _c_hit_reset(m: Machine, w: Work, a: Sequence[Value]) -> Value:
     return None
 
 
+def _c_renda_ck(m: Machine, w: Work, a: Sequence[Value]) -> Value:
+    """`lever_gacha_ck`, `sw_renda_ck`, `lever_sw_renda_ck` (`src/pl_com.c:1477-1501`): return 0 when `team_no` is non-zero
+    (`:1479`, `:1488`, `:1497`), otherwise for a human fighter (`cpu_flag` 0) test `pl_now_lvbt` and return 0 at `:1482`,
+    `:1491`, `:1500` when nothing is newly pressed. `pl_now_lvbt` is the press edge (`new & ~last`, `src/pl_sub.c:767`), so the
+    command's press sets it on tick 1 only: on ticks 2 and 3 the harness still holds the button (`training_measure.c:652`),
+    and the edge reads 0. A read gives 0 from tick 2 on when the job presses nothing after the command (`not m.presses`)."""
+    if w is not m.fighter:
+        raise Unknown("a press check of a work that is not the fighter")
+    if w.fields.get("team_no"):
+        return 0
+    if "cpu_flag" in w.poisoned or w.fields.get("cpu_flag") != 0:
+        raise Unknown("a press check with a cpu_flag the run does not hold at 0")
+    if m.presses:
+        raise Unknown("a press check while the job's input presses buttons during the move")
+    if m.tick <= 1:
+        raise Unknown("a press check on tick 1, while the command input is pressed")
+    m.trace.append((m.tick, m.cur_func, m.cur_line, "pl_now_lvbt"))
+    return 0
+
+
+def _c_sp_catch_ck(m: Machine, w: Work, a: Sequence[Value]) -> Value:
+    """`pl_sp_catch_ck` (`src/pl_act.c:777-794`): returns 0 at `:781` when `!(pl_w->hit_flag & HR_HIT)` (`0x80`). Otherwise
+    the check reads `em_w` and the opponent's state, which the run does not hold."""
+    hf = m.read(w, "hit_flag")
+    if isinstance(hf, int) and not (hf & 0x80):
+        return 0
+    raise Unknown("pl_sp_catch_ck with hit_flag set or unknown")
+
+
+_cancel_cache: Dict[str, frozenset] = {}
+
+
+def custom_sp_types() -> frozenset:
+    """The `pl_type`s that have a row with bit 0x02 (special cancel) in the tool-owned `cancel_rules[]` of `src/pl_com.c:338-344`
+    (`c_data.parse_cancel_rules`), read once."""
+    if "sp" not in _cancel_cache:
+        from . import c_data
+
+        _cancel_cache["sp"] = frozenset(r.pl_type for r in c_data.parse_cancel_rules(REPO_ROOT) if r.flags & 0x02)
+    return _cancel_cache["sp"]
+
+
+def _c_sp_ok_ck(m: Machine, w: Work, a: Sequence[Value]) -> Value:
+    """`sp_ok_ck` (`src/pl_com.c:1364-1367`, `sp_ok_common_ck` at `:1338-1361`): returns 0 in `N_SUPER` (29,
+    `sp_ng_act_tbl[29] == 1` at `:1328,1359`), and in `N_SPECIAL` (21) when `!(hit_flag & HR_HIT)` (`:1350-1351`). That second
+    answer holds only when the custom special-cancel branch (`:1348`, `custom_sp && (hit_flag || cancel_timer > 0)`) is not
+    taken. `custom_sp` comes from `cancel_rule_flags` (`:340`, `:346-363`) over the tool-owned table, so the run raises Unknown
+    when `cancel_rules[]` holds a row with bit 0x02 for the fighter's `pl_type` (or the run does not hold `pl_type`) and
+    `hit_flag` is not 0 or `cancel_timer` is above 0 (or either is not held). `act_st_set` leaves `cancel_timer` at 0xff (-1) on
+    entering `N_SPECIAL` (`src/pl_act.c:1227`), the value the run takes when the move does not write it. Without such a row the
+    branch is never taken, and `cancel_timer` does not change the answer. Otherwise raises Unknown."""
+    act = m.read(w, "act_st")
+    if act == 29:
+        return 0
+    if act == 21:
+        hf = m.read(w, "hit_flag")
+        pl_type = w.fields.get("pl_type")
+        if not isinstance(pl_type, int) or pl_type in custom_sp_types():
+            timer = w.fields.get("cancel_timer", -1) if "cancel_timer" not in w.poisoned else None
+            if not isinstance(hf, int) or hf or not isinstance(timer, int) or timer > 0:
+                raise Unknown("sp_ok_ck in N_SPECIAL where the custom special-cancel branch may be taken")
+        if isinstance(hf, int) and not (hf & 0x80):
+            return 0
+    raise Unknown("sp_ok_ck outside N_SUPER / non-hit N_SPECIAL")
+
+
 def install_core(h: Hooks) -> None:
     for name in ("pl_char_set",):
         h.calls[name] = _c_char_set
@@ -1814,6 +2116,10 @@ def install_core(h: Hooks) -> None:
         h.calls[name] = _c_end
     h.calls["pl_hyper_start"] = _c_hyper_start
     h.calls["pl_air_set"] = _c_air_set
+    h.calls["pl_sp_catch_ck"] = _c_sp_catch_ck
+    h.calls["sp_ok_ck"] = _c_sp_ok_ck
+    for name in ("sw_renda_ck", "lever_gacha_ck", "lever_sw_renda_ck"):
+        h.calls[name] = _c_renda_ck
 
 
 def _c_air_set(m: Machine, w: Work, a: Sequence[Value]) -> Value:
@@ -1848,6 +2154,7 @@ def routine_run(
     presses: bool = False,
     act_st: Optional[int] = None,
     file_defs: Optional[Mapping[str, str]] = None,
+    routine_2: Optional[int] = None,
 ) -> Optional[RoutineRun]:
     """Call the move's dispatcher `entry` once per tick until a call ends the move; None where the run cannot tell.
 
@@ -1864,7 +2171,7 @@ def routine_run(
     if entry not in funcs:
         ct.unknown_log.append((entry, "run: the entry is not a routine of the file"))
         return None
-    m = Machine(funcs, tables, consts, data, level, freeze, HOOKS, int_tables, airborne, facing, main, sp_type, presses, act_st, file_defs)
+    m = Machine(funcs, tables, consts, data, level, freeze, HOOKS, int_tables, airborne, facing, main, sp_type, presses, act_st, file_defs, routine_2)
     m.entry = entry
     try:
         for h in HOOKS.on_start:
@@ -1917,8 +2224,11 @@ def _run_ticks(m: Machine, entry: str, limit: int) -> int:
         )
         for h in m.hooks.after_fighter:
             h(m, t)
-        if m.flash_tick == t and m.stop_window[1] < t and fighter.fields.get("cg_prm", 0) < 0:  # type: ignore[operator]
-            raise Unknown("a flash on a row with cg_prm < 0 (pl_frame_jump would step it)")
+        if m.flash_tick == t and m.stop_window[1] < t and not m._freeze_stepped and fighter.fields.get("cg_prm", 0) < 0:  # type: ignore[operator]
+            if m.freeze is None:
+                raise Unknown("a flash on a row with cg_prm < 0 and no freeze length")
+            for _ in range(m.freeze):
+                m.frame_jump(fighter)
     raise Unknown(f"the move does not end in {limit} ticks")
 
 
@@ -2041,6 +2351,8 @@ def timing_from_run(run: RoutineRun, data: PlDatCharData, base):
         return None
     if run.shot_box_tick is not None:
         st = counted(run.shot_box_tick)
+    elif run.shot_box_pending:
+        return None
     else:
         shots = [s for s in run.spawns if s.func.startswith("shl")]
         if not shots or base.eff_start < 1:

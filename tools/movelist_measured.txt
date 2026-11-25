@@ -267,7 +267,8 @@ RES	06	throw_1_3_hk	SKIP	-	-	-	-	-	-
 RES	06	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	06	sp_blast:LP	OK	19	1	1	44	-11	-18	st_from_hit
 RES	06	sp_blast:HP	OK	17	1	1	42	-	-	whiffed,unblocked
-RES	06	sp_gene:*	OK	6	20	20	26	Launch	-28	
+RES	06	sp_gene:LP	OK	6	20	20	26	Launch	-28	
+RES	06	sp_gene:HP	OK	6	20	20	34	Launch	-34	
 RES	06	sp_neckbreaker:*	OK	-	-	-	74	-	-	non_attack
 RES	06	sp_cyclone:*	OK	11	21	12	26	-7	-14	
 RES	06	sp_sweep:*	OK	24	1	1	44	-	-	st_from_hit,whiffed,unblocked
@@ -328,7 +329,8 @@ RES	08	cmd_j_8hk	OK	4	16	12	10	Launch	+16
 RES	08	throw_j_4_6_hk	SKIP	-	-	-	-	-	-	
 RES	08	sp_blast:LP	OK	8	1	1	34	+26	+25	st_from_hit
 RES	08	sp_blast:HP	OK	8	1	1	34	+26	+24	st_from_hit
-RES	08	sp_spin:*	OK	4	14	14	21	KD	-14	
+RES	08	sp_spin:LK	OK	4	14	14	21	KD	-14	
+RES	08	sp_spin:HK	OK	5	16	16	36	KD	-34	
 RES	08	sp_ninjitsu:L	OK	-	-	-	84	-	-	non_attack
 RES	08	sp_ninjitsu:H	OK	-	-	-	84	-	-	non_attack
 RES	08	sp_leap:*	OK	3	16	12	46	KD	-44	
@@ -393,8 +395,9 @@ RES	0a	sp_drain:HK	OK	-	-	-	47	-	-	non_attack
 RES	0a	sp_screw:*	SKIP	-	-	-	-	-	-	
 RES	0a	sp_rising:LP	OK	4	36	24	29	KD	-47	
 RES	0a	sp_rising:HP	OK	13	36	24	29	KD	-47	
-RES	0a	sp_dive:*	OK	59	25	25	28	KD	-11	far_clock,keep_rec
-RES	0a	sp_sugah:*	OK	22	52	30	137	KD	-13	st_from_hit,contact_cut,keep_act,keep_rec
+RES	0a	sp_dive:LK	OK	59	25	25	28	KD	-11	far_clock,keep_rec
+RES	0a	sp_dive:HK	OK	69	34	34	28	KD	-14	
+RES	0a	sp_sugah:*	OK	22	52	30	176	KD	-13	st_from_hit,contact_cut,keep_act,keep_rec
 RES	0a	sp_shungoku:*	SKIP	-	-	-	-	-	-	
 RES	0b	norm_5lp	OK	4	2	2	11	-1	-	unblocked
 RES	0b	norm_5mp	OK	8	3	3	19	-3	-	st_from_hit,keep_act,chain,chain_whiffed
@@ -1284,7 +1287,8 @@ RES	26	norm_jhk	OK	10	8	8	18	+22	+15
 RES	26	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	26	sp_shot:LP	OK	22	1	1	23	-	-	whiffed,unblocked
 RES	26	sp_shot:HP	OK	22	1	1	23	+18	+11	
-RES	26	sp_knee:*	OK	10	6	6	22	KD	-7	
+RES	26	sp_knee:LK	OK	10	6	6	22	KD	-7	
+RES	26	sp_knee:HK	OK	10	12	12	22	KD	-13	far_whiff
 RES	26	sp_warp:L	OK	-	-	-	73	-	-	non_attack
 RES	26	sp_warp:H	OK	-	-	-	73	-	-	non_attack
 RES	26	sp_head:*	OK	21	11	11	98	-77	-71	far_clock,keep_rec

@@ -687,6 +687,7 @@ def routine_run_of(
     sp_type: Optional[int] = None,
     presses: bool = False,
     act_st: Optional[int] = None,
+    routine_2: Optional[int] = None,
 ) -> Optional[rr.RoutineRun]:
     """The pass-by-pass run of the move's routines (`routine_run.routine_run`), or None where it cannot tell (the row then keeps
     the numbers the animations and the overrides give). The entry is the dispatcher of the first fighter state that has routines
@@ -718,14 +719,14 @@ def routine_run_of(
     run = rr.routine_run(
         src.funcs, src.tables, _consts_for(data.char_id, src), data, entry, level,
         freeze=freeze or None, int_tables=src.int_tables, airborne=airborne, facing=facing, main=f"pl{data.char_id:02x}_main", sp_type=sp_type,
-        presses=presses, act_st=act_st, file_defs=rr.file_defines(src.stripped),
+        presses=presses, act_st=act_st, file_defs=rr.file_defines(src.stripped), routine_2=routine_2,
     )
     if run is None:
         return None
-    if not run.states or (run.states[0].group, run.states[0].anim) != first:
+    listed = {(g, a) for g, a, eff in states if not eff}
+    if not run.states or (not routine_2 and (run.states[0].group, run.states[0].anim) != first) or (routine_2 and (run.states[0].group, run.states[0].anim) not in listed):
         code_timing.unknown_log.append((entry, f"run: the first state is not {first[0]}:{first[1]}, the row's first state"))
         return None
-    listed = {(g, a) for g, a, eff in states if not eff}
     extra = [(s.group, s.anim) for s in run.states if (s.group, s.anim) not in listed]
     if extra:
         code_timing.unknown_log.append((entry, f"run: plays {extra[0][0]}:{extra[0][1]}, which the row does not list"))
@@ -755,6 +756,7 @@ def fill_timing(
     sp_type: Optional[int] = None,
     presses: bool = False,
     act_st: Optional[int] = None,
+    routine_2: Optional[int] = None,
 ) -> None:
     """Fill the row's st/act/rec/hit/blk from the animations of `states`.
 
@@ -793,7 +795,7 @@ def fill_timing(
     hint = spawn_hint_for(data, states, row.routines, row.spawn)
     flash = flash_call_of(data, states, row.routines) if freeze else None
     timing = fd.compute_move_timing(data, states, has_hit=hit is not None, spawn=hint, flash=flash)
-    run = routine_run_of(data, states, row.routines, level, airborne, freeze, use_run, facing, sp_type, presses, act_st)
+    run = routine_run_of(data, states, row.routines, level, airborne, freeze, use_run, facing, sp_type, presses, act_st, routine_2)
     row.run_busy = rr.busy_from_run(run, freeze) if run is not None else None
     from_run = rr.timing_from_run(run, data, timing) if run is not None else None
     adv_basis: Optional[fd.TimingResult] = None
@@ -1360,9 +1362,9 @@ def move_act_st(char_id: int, sp_types: Sequence[int]) -> Optional[int]:
 
 def presses_in_move(inp: str) -> bool:
     """True where a job's input (`MVC2_MEASURE` tokens, comma-separated) presses a button after the token that starts the move,
-    so the button rule of the routine run (neutral after the last token's 3 frames, `ports/port/training/training_measure.c:586-591`)
-    does not hold: a `w:N` token idles inside the input before a button the move reads in flight (`training_measure.c:540-546`), a
-    held button `[HP]` is down for 100 frames (`:569-578`), and a mash repeats one button token, so the move starts on a press before
+    so the button rule of the routine run (neutral after the last token's 3 frames, `ports/port/training/training_measure.c:652`)
+    does not hold: a `w:N` token idles inside the input before a button the move reads in flight (`training_measure.c:579-586`), a
+    held button `[HP]` is down for 100 frames (`:608-618`), and a mash repeats one button token, so the move starts on a press before
     the last (`LK,LK,LK,...`; Chun-Li's Hyakuretsukyaku reads `pl_sw_now & KEY_KICK` in every call, `src/s_pl1b.c:1861`)."""
     toks = [t.strip() for t in str(inp or "").split(",") if t.strip()]
     if any(t.startswith("w:") for t in toks):
@@ -1441,7 +1443,8 @@ def build_moves(
             sp_type = move_sp_type(data.char_id, m.sp_types)
             # P1 on the left of P2 faces right: `pl_dir` 1 (`src/pl_main.c:208`, `pl_dir_set` `src/pl_act.c:570-579`)
             facing = None if "left" in str(ov.get("setup") or "").split(",") + [str(ov.get("distance") or "")] else 1
-            fill_timing(row, data, sts, move_hit_row(m, vkey, data, sts, air), air, ref_damage, bounce_rules, extra_props, routines=routines, busy_timer=ov.get("busy_timer"), freeze=freeze if m.super_freeze else 0, loops=ov.get("loops"), spawn=mo.get("spawn"), level=level, use_run=use_run, facing=facing, sp_type=sp_type, presses=presses_in_move(ov.get("input") or meas_in), act_st=move_act_st(data.char_id, m.sp_types))
+            start_r2 = m.start_routine_2.get("air" if air else "ground")
+            fill_timing(row, data, sts, move_hit_row(m, vkey, data, sts, air), air, ref_damage, bounce_rules, extra_props, routines=routines, busy_timer=ov.get("busy_timer"), freeze=freeze if m.super_freeze else 0, loops=ov.get("loops"), spawn=mo.get("spawn"), level=level, use_run=use_run, facing=facing, sp_type=sp_type, presses=presses_in_move(ov.get("input") or meas_in), act_st=move_act_st(data.char_id, m.sp_types), routine_2=start_r2)
             row.measure_input = ov.get("input") or meas_in
             row.setup = setup_for(m.command, air, hyper, ov.get("distance", "close"))
             if row.non_attack:
@@ -1479,6 +1482,7 @@ def build_moves(
                 "sp_type": sp_type,
                 "presses": presses_in_move(ov.get("input") or meas_in),
                 "act_st": move_act_st(data.char_id, m.sp_types),
+                "routine_2": start_r2,
                 "dur": label,
                 "defence": list(flags),
                 "form": m.form,
@@ -1555,7 +1559,7 @@ def refill(row: Row, data: fd.PlDatCharData, ref_damage: Dict[int, int], bounce_
         new.st, new.act, new.rec, new.hit, new.blk, new.src = row.st, row.act, row.rec, row.hit, row.blk, row.src
         new.props, new.states, new.atck_no, new.computed = list(row.props), list(row.states), row.atck_no, row.values()
         return new
-    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or (), routines=row.routines, busy_timer=r.get("busy_timer"), freeze=int(r.get("freeze") or 0), loops=r.get("loops"), spawn=row.spawn, nml=tuple(r["nml"]) if r.get("nml") else None, level=r.get("level"), use_run=bool(r.get("use_run", True)), facing=r.get("facing"), sp_type=r.get("sp_type"), presses=bool(r.get("presses")), act_st=r.get("act_st"))  # type: ignore[arg-type]
+    fill_timing(new, data, row.states, row.atck_no, bool(r.get("air")), ref_damage, bounce_rules, r.get("extra") or (), routines=row.routines, busy_timer=r.get("busy_timer"), freeze=int(r.get("freeze") or 0), loops=r.get("loops"), spawn=row.spawn, nml=tuple(r["nml"]) if r.get("nml") else None, level=r.get("level"), use_run=bool(r.get("use_run", True)), facing=r.get("facing"), sp_type=r.get("sp_type"), presses=bool(r.get("presses")), act_st=r.get("act_st"), routine_2=r.get("routine_2"))  # type: ignore[arg-type]
     if kind == "norm":
         if r.get("code_timed"):
             _mark_code_timed(new)

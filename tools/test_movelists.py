@@ -2045,7 +2045,8 @@ class StarterPageTests(unittest.TestCase):
     def test_move_row_invuln(self):
         self.assertIn("Invuln:1-13F", self.move(0x00, "Shoryuken (LP)")[-1])
         self.assertIn("Invuln:1-14F", self.move(0x00, "Shoryuken (HP)")[-1])
-        self.assertIn("Invuln:1-7F", self.move(0x06, "Gene Splice")[-1])
+        self.assertIn("Invuln:1-7F", self.move(0x06, "Gene Splice (LP)")[-1])
+        self.assertIn("Invuln:1-7F", self.move(0x06, "Gene Splice (HP)")[-1])
         self.assertIn("Invuln:1-7F", self.move(0x38, "Captain Corridor (LP)")[-1])
         self.assertIn("Invuln:1-9F", self.move(0x38, "Captain Corridor (HP)")[-1])
 
