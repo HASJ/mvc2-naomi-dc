@@ -88,10 +88,20 @@ class MoveListTests(unittest.TestCase):
         self.assertLess(cats.index("Specials"), cats.index("Follow-ups"))
         self.assertLess(cats.index("Follow-ups"), cats.index("Hypers"))
 
-    def test_bone_wolverine_dead_commands_are_unused(self) -> None:
-        moves = load(0x39)[2]
+    def test_a_command_no_routine_reads_has_no_move(self) -> None:
+        """Bone Wolverine's `sp_fatal` and `sp_charge` commands are read by no check routine, so they have no page row and
+        no editor move; the catalog keeps them, and the editor lists them under "Other"."""
+        _cd, cat, moves = load(0x39)
+        dead = {"sp_fatal", "sp_charge"}
+        self.assertFalse(dead & {m.catalog_key for m in moves})
+        self.assertTrue(dead <= {m.key for m in cat.moves})
+        self.assertFalse(any(m.unused for m in moves))
+
+    def test_a_skipped_move_is_unused(self) -> None:
+        """Sakura's Air Shououken is marked "skip" by the overrides: its rows are unused and no other row is."""
+        moves = load(0x22)[2]
         unused = {m.catalog_key for m in moves if m.unused}
-        self.assertTrue({"sp_fatal", "sp_charge"} <= unused, unused)
+        self.assertEqual(unused, {"sp_jshouou", "sp_jshouou@dark"})
         live = [m for m in moves if m.category in ("Specials", "Hypers") and m.catalog_key not in unused]
         self.assertTrue(live and not any(m.unused for m in live))
 

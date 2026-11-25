@@ -528,16 +528,17 @@ class MoveEditorVerificationTests(unittest.TestCase):
             tk_root.destroy()
 
     def test_15_unused_move_is_tagged(self) -> None:
-        """Bone Wolverine's Fatal Claw (sp_fatal) is marked unused by the overrides: tagged, the others are not."""
+        """Sakura's Air Shououken (sp_jshouou) is marked unused by the overrides: its two rows are tagged, the others are not."""
         tk_root = tk.Tk()
         tk_root.withdraw()
         try:
             app = MoveEditorApp(tk_root, self.repo)
-            app.load_char(0x39, prompt_dirty=False)  # Wolverine (Bone)
+            app.load_char(0x22, prompt_dirty=False)  # Sakura
             values = list(app.cb_move.cget("values"))
-            fatal = [v for (k, p), v in zip(app._move_dd, values) if k == "move" and p.catalog_key == "sp_fatal"]  # type: ignore[attr-defined]
-            self.assertEqual(len(fatal), 1)
-            self.assertIn("[UNUSED IN ENGINE]", fatal[0])
+            shouou = [v for (k, p), v in zip(app._move_dd, values) if k == "move" and p.catalog_key == "sp_jshouou"]  # type: ignore[attr-defined]
+            self.assertEqual(len(shouou), 2)
+            for v in shouou:
+                self.assertIn("[UNUSED IN ENGINE]", v)
             tagged = [v for v in values if "[UNUSED IN ENGINE]" in v]
             self.assertEqual(len(tagged), sum(1 for k, p in app._move_dd if k == "move" and p.unused))  # type: ignore[attr-defined]
             self.assertLess(len(tagged), sum(1 for k, _p in app._move_dd if k == "move"))
