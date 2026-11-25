@@ -886,7 +886,9 @@ def fill_timing(
         adv = rearm.run_advantage(data, run, timing, atck_no, ref_damage, shot)
     if adv is None:
         others = rearm.run_other_hits(data, run, timing, atck_no) if from_run is not None else ()
-        adv = fd.compute_advantage(adv_basis or timing, hit, ref_damage, shot=shot, other_hits=others)
+        # a routine that clears `cg_prm` after its step leaves nothing for the hit stop to step (`rearm.normal_prm_clear`)
+        steps = not (nml and rearm.normal_prm_clear(data.char_id, *nml))
+        adv = fd.compute_advantage(adv_basis or timing, hit, ref_damage, shot=shot, other_hits=others, stop_steps=steps)
     hold_start = timing.hold_before_active
     hold_end = timing.hold_after_active or (timing.projectile and timing.has_hold)
     row.st = "-" if hold_start else str(timing.startup)

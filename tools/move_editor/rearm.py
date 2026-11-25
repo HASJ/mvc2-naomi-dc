@@ -58,6 +58,8 @@ unknown_log: List[Tuple[str, str]] = []  # (routine, why) of every answer that w
 _PASSES = 8  # runs of the attack routine, each from what the one before left, before the reader gives up
 
 _RESET_RE = re.compile(r"^\s*(?:HIT_RESET\s*\(\s*pl_w\s*\)|pl_w->hit_flag\s*=(?!=)(?:[^;]*=)?\s*0\s*)\s*$")
+# `pl_w->cg_prm = 0`: a routine that clears the row's prm (`src/s_pl38.c:371-372`), see `normal_prm_clear`
+_PRM_CLEAR_RE = re.compile(r"^\s*pl_w->cg_prm\s*=\s*0\s*$")
 _FIELD_RE = re.compile(r"pl_w->cg_(type|flag1|prm)\b|HI_BYTE\(\s*pl_w->cg_rival\s*\)")
 _NUM = r"(0[xX][0-9a-fA-F]+|\d+)[uUlL]*"
 
@@ -185,19 +187,19 @@ def _rearm_of(
     return Rearm(signal, mask, atck, 0, line, func, values)
 
 
-def _scan(n, func: str, consts, chain: List, out: List[_Site]) -> None:
+def _scan(n, func: str, consts, chain: List, out: List[_Site], pattern=_RESET_RE) -> None:
     for i, child in enumerate(n.items):
-        _scan_one(child, func, consts, chain + [(n, i)], out)
+        _scan_one(child, func, consts, chain + [(n, i)], out, pattern)
     for part in (n.a, n.b):
         if part is not None:
-            _scan_one(part, func, consts, chain + [(n, part)], out)
+            _scan_one(part, func, consts, chain + [(n, part)], out, pattern)
 
 
-def _scan_one(n, func, consts, chain, out) -> None:
-    if n.kind == "expr" and _RESET_RE.match(n.text):
+def _scan_one(n, func, consts, chain, out, pattern=_RESET_RE) -> None:
+    if n.kind == "expr" and pattern.match(n.text):
         out.append(_site_of(n, func, consts, chain))
         return
-    _scan(n, func, consts, chain, out)
+    _scan(n, func, consts, chain, out, pattern)
 
 
 def _site_of(reset, func: str, consts, chain: List) -> _Site:
@@ -268,16 +270,20 @@ def _tail(items: Sequence, start: int) -> List:
     return out
 
 
-def _sites(funcs: Mapping[str, CFunc], consts) -> Optional[List[_Site]]:
+def _sites(funcs: Mapping[str, CFunc], consts, prm_clears: bool = False) -> Optional[List[_Site]]:
+    """The re-arm sites of `funcs`; with `prm_clears`, the clears of `cg_prm` instead (`normal_prm_clear`)."""
     out: List[_Site] = []
     for name, fn in funcs.items():
-        if "hit_flag" not in fn.text and "HIT_RESET" not in fn.text:
+        if prm_clears:
+            if "cg_prm" not in fn.text:
+                continue
+        elif "hit_flag" not in fn.text and "HIT_RESET" not in fn.text:
             continue
         try:
             tree = ct._tree(fn)
         except ct._REFUSALS:
             continue  # a routine the reader cannot parse: the run refuses it if a path reaches it
-        _scan(tree, name, consts, [], out)
+        _scan(tree, name, consts, [], out, _PRM_CLEAR_RE if prm_clears else _RESET_RE)
     return out
 
 
@@ -380,6 +386,7 @@ def rearms_in(
     nml_group: int,
     nml_no: int,
     lever: int = 0,
+    prm_clears: bool = False,
 ) -> Optional[List[Rearm]]:
     """The re-arms the attack routine `move_entry` makes in the normal of `nml_group` (7..12) and `nml_no` (0 L, 1 M,
     2 H) that `set_entry` starts with the stick at `lever` (the `KEY_*` bits of `atck_lever`, `src/pl_act.c:213`: 0 for a
@@ -415,7 +422,7 @@ def rearms_in(
         consts.setdefault(k, v)
     try:
         finals = _ShortCircuit(funcs, tables, consts).run_entry(set_entry, ct._State(dict(env)))
-        sites = _sites(funcs, consts)
+        sites = _sites(funcs, consts, prm_clears)
         watch = _Watch(funcs, tables, consts, sites)
         seen_envs: set = set()
         # Each distinct state the set routine can leave is a root. steady[root]: site -> verdicts from the calls that start
@@ -495,10 +502,13 @@ def _jatk_defines(root: Path) -> Dict[str, int]:
     return {k: v for k, v in ct.parse_defines(text).items() if k.startswith("JATK_")}
 
 
-def normal_rearm(char_id: int, nml_group: int, nml_no: int, lever: int = 0, root: Optional[Path] = None) -> Optional[List[Rearm]]:
+def normal_rearm(
+    char_id: int, nml_group: int, nml_no: int, lever: int = 0, root: Optional[Path] = None, prm_clears: bool = False
+) -> Optional[List[Rearm]]:
     """`rearms_in` for character `char_id`, read from `src/s_plXX.c` under `root` (`code_timing.SOURCE_ROOT`). The
     attack set and attack routines are the third and fourth entries of the file's `plXX_tbl` (`src/s_pl00.c:58-62`).
-    None when the file or the routines are missing."""
+    None when the file or the routines are missing. With `prm_clears` it reads the clears of `cg_prm` instead of the
+    re-arms (`normal_prm_clear`)."""
     from . import move_catalog as mc  # lazy: move_catalog imports frame_data, which imports this module's callers
 
     root = Path(root or ct.SOURCE_ROOT)
@@ -513,7 +523,22 @@ def normal_rearm(char_id: int, nml_group: int, nml_no: int, lever: int = 0, root
         consts.update(ct.parse_defines(src.stripped))
         _SRC_CACHE[key] = consts
     pre = f"pl{char_id:02x}"
-    return rearms_in(src.funcs, src.tables, consts, f"{pre}_atck_set", f"{pre}_atck", nml_group, nml_no, lever)
+    return rearms_in(src.funcs, src.tables, consts, f"{pre}_atck_set", f"{pre}_atck", nml_group, nml_no, lever, prm_clears)
+
+
+def normal_prm_clear(char_id: int, nml_group: int, nml_no: int, lever: int = 0, root: Optional[Path] = None) -> bool:
+    """Does the normal's attack routine clear `cg_prm` after its `pl_char_move` on every row whose prm is not 0
+    (`if( pl_w->cg_prm ){ pl_w->cg_prm = 0 ; ... }`, Captain Commando's 5HP, `src/s_pl38.c:367-377`). The hit stop starts
+    after the routine's call in the hit tick (`src/pl_main.c:259-265`), so `pl_frame_jump` then finds bit 7 clear and the
+    animation stands still (`src/pl_sub.c:1597`): the hit stop gives no gain. False when the reader cannot tell, when the
+    routine tests the prm before its step (the row's prm is still there when the stop starts), or tests only some of its
+    values or bits. A reader error is False too: the row keeps the gain (the editor passes edited data)."""
+    try:
+        got = normal_rearm(char_id, nml_group, nml_no, lever, root, prm_clears=True)
+    except Exception as err:  # noqa: BLE001 - a routine the rule cannot read keeps today's numbers
+        unknown_log.append(("prm_clear", f"internal: {err!r}"))
+        return False
+    return bool(got) and any(r.signal == "prm" and r.mask == 0xFF and r.values is None and not r.late for r in got)
 
 
 # ---------------------------------------------------------------------------
@@ -646,7 +671,10 @@ def _advantage(data, states, timing, atck_no, ref_damage, nml) -> Optional["fd.A
     hits = [data.hit(a) for a in last.atcks]
     if any(h is None for h in hits):
         return None
-    return fd.compute_advantage(timing, hits[-1], ref_damage, hit_tick=last.tick, hit_row=last.row, other_hits=hits[:-1])
+    steps = not normal_prm_clear(data.char_id, *nml)
+    return fd.compute_advantage(
+        timing, hits[-1], ref_damage, hit_tick=last.tick, hit_row=last.row, other_hits=hits[:-1], stop_steps=steps
+    )
 
 
 # ---------------------------------------------------------------------------

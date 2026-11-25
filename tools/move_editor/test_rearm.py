@@ -140,6 +140,31 @@ class ReaderSyntheticTests(unittest.TestCase):
         self.assertEqual([x.signal for x in r], ["type"], rearm.unknown_log)
 
 
+class PrmClearTests(unittest.TestCase):
+    """`normal_prm_clear`: a routine that clears `cg_prm` after its step leaves the hit stop nothing to step."""
+
+    def test_captain_commandos_5hp_clears_the_prm(self):
+        # `punch_move` clears it on every row with a prm, after `pl_char_move` (`src/s_pl38.c:367-377`)
+        self.assertTrue(rearm.normal_prm_clear(0x38, 7, 2, 0), rearm.unknown_log)
+
+    def test_a_routine_that_keeps_the_prm(self):
+        self.assertFalse(rearm.normal_prm_clear(0x00, 8, 1, 0))  # Ryu's 5MK tests cg_type only (`src/s_pl00.c:645-653`)
+        self.assertFalse(rearm.normal_prm_clear(0x0A, 7, 2, 0))  # Rogue's 5HP leaves its 0x80 rows to the hit stop
+
+    def test_a_clear_before_the_step_keeps_the_gain(self):
+        # The routine clears the prm before its `pl_char_move`, so the row's prm is still there when the stop starts: the
+        # reader marks the clear late, and `normal_prm_clear` must say False. The same clear after the step says True.
+        def clear_of(src):
+            rearm.unknown_log.clear()
+            got = rearm.rearms_in(parse_functions(src), None, {}, "a_set", "a_atck", *STAND_HP, prm_clears=True)
+            with mock.patch.object(rearm, "normal_rearm", return_value=got):
+                return [r.late for r in got], rearm.normal_prm_clear(0x38, *STAND_HP)
+
+        clear = ("if( pl_w->cg_prm ){", "\tpl_w->cg_prm = 0 ;", "}")
+        self.assertEqual(clear_of(_atck(*clear, *MOVE)), ([1], False), rearm.unknown_log)
+        self.assertEqual(clear_of(_atck(*MOVE, *clear)), ([0], True), rearm.unknown_log)
+
+
 class SourceReaderTests(unittest.TestCase):
     """`normal_rearm` on the game's own routines."""
 

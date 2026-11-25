@@ -667,8 +667,12 @@ class SpawnFlagSourceTests(unittest.TestCase):
 
 
 class HitStopProgressTests(unittest.TestCase):
-    """During hit stop `pl_frame_jump` (`pl_sub.c:1591-1612`) keeps stepping the attacker's animation through frames
-    whose prm is 0x80; the ticks it steps are ticks the attacker no longer has to recover."""
+    """During hit stop `pl_frame_jump` (`pl_sub.c:1591-1613`) runs the attacker's animation on every row whose prm has
+    bit 7 set: a 0x80 row steps once per tick, a 0x8N row reloads the row N - 1 rows above it, and a row with bit 6 jumps
+    forward. The ticks it steps are ticks the attacker no longer has to recover. These cases give `hit_stop_gain` rows
+    without the Part 5 image, so a jump that lands where the rows have no row (back before row 0, or forward, which in the
+    data lands on the next animation's first row past the 4-byte loop word) is refused, and the animation stands where it
+    was before that tick. `move_editor.test_frame_data.FrameJumpTests` covers the jumps with the image."""
 
     @staticmethod
     def rows(*spec):
@@ -692,15 +696,16 @@ class HitStopProgressTests(unittest.TestCase):
         rows = self.rows((2, 0x80), (3, 0x80), (5, 0x00))
         self.assertEqual(fd.hit_stop_gain(rows, 0, 4), 4)
 
-    def test_a_prm_with_a_low_nibble_does_not_step(self):
-        # measured: a frame 0x81 or 0x82 (a jump back in `pl_frame_jump`) leaves the attacker where it is, in all 40
-        # such normals that do not also carry a startup or hit-tick mismatch
+    def test_a_jump_back_before_row_0_stands_still_without_the_image(self):
+        # 0x81 reloads its own row with ctr + 1 and steps: it holds the row at its full ticks, so only row 0's 2 ticks step.
+        # 0x82 on row 0 jumps back before row 0, where the rows have no row: the fallback refuses it and stands still.
         rows = self.rows((2, 0x80), (5, 0x81), (4, 0x00))
         self.assertEqual(fd.hit_stop_gain(rows, 0, 10), 2)
         rows = self.rows((2, 0x82), (4, 0x00))
         self.assertEqual(fd.hit_stop_gain(rows, 0, 10), 0)
 
-    def test_a_forward_jump_frame_does_not_step(self):
+    def test_a_forward_jump_stands_still_without_the_image(self):
+        # 0xD0 jumps 64 bytes on from row 1, which is not a whole row: the fallback refuses it and row 1 stands at 3 left
         rows = self.rows((2, 0x80), (3, 0xD0), (4, 0x00))
         self.assertEqual(fd.hit_stop_gain(rows, 0, 10), 2)
 

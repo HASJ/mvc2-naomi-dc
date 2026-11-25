@@ -100,6 +100,9 @@ class PlDatCharData:
     rows: List[CGFrame] = field(default_factory=list)
     start: Dict[Tuple[int, int], int] = field(default_factory=dict)  # (group, anim) -> flat index of the animation's row 0
     loop: Dict[int, int] = field(default_factory=dict)  # flat index of an END row -> flat index of the row it goes on from
+    # Part 5 as the game loads it (`char_adrs`), for the hit stop's forward jumps, which land on the next animation's first
+    # row past the 4-byte loop word (`hit_stop_gain`); None for the source fallback and for data built in memory
+    image: Optional[bytes] = None
 
     def frames(self, group: int, anim: int) -> List[CGFrame]:
         return self.anims.get((group, anim), [])
@@ -400,6 +403,7 @@ def load_char_binary(repo_root: Path, char_id: int, disc_dir: Optional[Path] = N
         rows=rows,
         start=start,
         loop=loop,
+        image=bytes(arc.parts[5]),
     )
 
 
@@ -486,6 +490,11 @@ class TimingResult:
     flash_cite: str = ""  # the routine line that starts the super freeze, when the model took its call off (`flash_call`)
     eff_start: int = 0  # a projectile: the tick of its own animation the box shows on (1 is the spawn tick); 0 for any other move
     raw_recovery: Optional[int] = None  # a projectile: the fighter's total less the startup before the clamp at 0 (it can be negative); None: `recovery`
+    # Part 5 of the character (`PlDatCharData.image`) and the offset in it of `rows[0]`, when `rows` is one animation read
+    # from it: `hit_stop_gain` follows there a jump that leaves the animation's rows (a forward jump lands on the next
+    # animation's first row, past the 4-byte loop word after the END row). None and -1 otherwise.
+    image: Optional[bytes] = field(default=None, repr=False, compare=False)
+    image_ofs: int = -1
 
     @property
     def is_attack(self) -> bool:
@@ -753,6 +762,9 @@ def compute_move_timing(
         if reduced:
             shift -= 1  # a quiet state before the attack loses the tick, and each state after it follows it when it ends
         t = _shifted(fighter[prim][3], shift)
+        g0, a0, fr0, _ = fighter[prim]
+        if data.image is not None and fr0 and fr0[0].kind != "EF_FRAME" and g0 in data.group_tables:
+            t.image, t.image_ofs = data.image, data.group_tables[g0][a0]
         spent = False
         if stepped and prim == 0:
             whole, t = t, _first_tick_spent(t)
@@ -1046,51 +1058,140 @@ def damage_durations(data: PlDatCharData) -> Dict[int, int]:
     return out
 
 
-FRAME_JUMP_PRM = 0x80  # a frame prm of exactly this: the animation steps on during hit stop (see `hit_stop_gain`)
-END_OF_ANIM = 0x80  # a frame's end flag: `pl_char_move` goes on from `loop_ofs` (not in the table, not modelled)
+FRAME_JUMP_BIT = 0x80  # bit 7 of a frame's prm: `pl_frame_jump` runs the animation during hit stop (see `hit_stop_gain`)
+FRAME_JUMP_FWD = 0x40  # bit 6 as well: the jump goes forward `(prm & 0x3f) * 4` bytes
+END_OF_ANIM = 0x80  # a frame's end flag: `pl_char_move` goes on from `loop_ofs`
+_JUMP_TICKS_CAP = 4000  # a run to the end flag longer than this is a loop the hit stop has made: not followed
 
 
-def hit_stop_gain(rows: Sequence[Tuple[int, int, int]], hit_row: int, stop: int) -> int:
+class _JumpLost(Exception):
+    """The run left what the rows (or the image) can show: a jump that a table without the image has no row for (every
+    forward jump, which lands on the next animation's first row past the 4-byte loop word, and a jump back before row 0),
+    a row out of range, or no end flag at all."""
+
+
+class _JumpEnd(_JumpLost):
+    """The run passed the end flag inside the hit stop."""
+
+
+class _Anim:
+    """The work's copy of the current row (`cg_prm`, `cg_ctr`, the end flag) and `cg_adrs`, stepped as `pl_char_move` and
+    `pl_frame_jump` step it. `pos` counts bytes from `rows[0]`; a row is read from `image` at `ofs + pos` when the image is
+    given, else from `rows` where `pos` is a whole row."""
+
+    def __init__(self, rows, image, ofs, row, left):
+        self.rows, self.image, self.ofs = rows, image, ofs
+        self.pos = row * CG_FRAME_SIZE
+        self.prm, _, self.end = self._row(self.pos)
+        self.ctr = left & 0xFF
+
+    def _row(self, pos):
+        if self.image is not None:
+            at = self.ofs + pos
+            if at < 0 or at + CG_FRAME_SIZE > len(self.image):
+                raise _JumpLost
+            prm, ctr, end = self.image[at], self.image[at + 2], self.image[at + 3]
+            return prm, ctr, end
+        k, rest = divmod(pos, CG_FRAME_SIZE)
+        if rest or not 0 <= k < len(self.rows):
+            raise _JumpLost
+        r = self.rows[k]
+        return r[1] & 0xFF, r[0] & 0xFF, r[2] & 0xFF
+
+    def load(self, pos):
+        self.pos = pos
+        self.prm, self.ctr, self.end = self._row(pos)
+
+    def char_move(self, in_stop):
+        """`pl_char_move` (`pl_char.c:97-111`): True where it passes the end flag. Inside the hit stop that is a loop the
+        table does not follow."""
+        self.ctr = (self.ctr - 1) & 0xFF
+        while not self.ctr:
+            if self.end & END_OF_ANIM:
+                if in_stop:
+                    raise _JumpEnd
+                return True
+            self.load(self.pos + CG_FRAME_SIZE)
+        return False
+
+    def frame_jump(self):
+        """`pl_frame_jump` (`pl_sub.c:1591-1613`). `c` is a Uint8 and `cg_prm` a Sint8 (`include/pl_work.h:111`), so the
+        test `c == pl_w->cg_prm` (`pl_sub.c:1600`) never holds once bit 7 is set: every call that passes the sign test
+        (`pl_sub.c:1597`) goes on to the jump."""
+        c = self.prm
+        if not c & FRAME_JUMP_BIT:
+            return
+        p = self.pos
+        self.char_move(True)
+        if not c & FRAME_JUMP_FWD:
+            c &= 15
+            if not c:
+                return
+            p -= (c - 1) * CG_FRAME_SIZE
+        else:
+            p += (c & 0x3F) * 4
+        self.load(p)
+        self.ctr = (self.ctr + 1) & 0xFF
+        self.char_move(True)
+
+    def ticks_to_end(self):
+        n = 0
+        while not self.char_move(False):
+            n += 1
+            if n > _JUMP_TICKS_CAP:
+                raise _JumpLost
+        return n
+
+
+def hit_stop_gain(
+    rows: Sequence[Tuple[int, int, int]], hit_row: int, stop: int, image: Optional[bytes] = None, image_ofs: int = -1
+) -> int:
     """Ticks the attacker's recovery shrinks by while the hit stop runs: the animation does not stand still in it.
 
-    Every tick of a fighter's hit stop `pl_main.c:259-265` calls `pl_frame_jump` (`pl_sub.c:1591-1612`). With bit 7 of
-    the current frame's prm clear it returns at once. Otherwise it steps the animation one tick (`pl_char_move`,
-    `pl_char.c:97-111`: `ctr--`, and on to the next row with ticks at 0). If the prm of the frame it lands on is the
-    same, that is all. If it differs, a 0x80 frame just goes on; a frame 0x8N (N = 1..15) reloads the row N - 1 above
-    the one it left, with its full ctr, so it loops in the hit stop; a frame with bit 6 (0xD0, 0xF3, ...) jumps forward
-    (prm & 0x3f) * 4 bytes. Only 2 of the 19 such prm values in the 59 characters' data (0xC5, 0xFC) are a whole
-    number of 20-byte rows, so most are not jumps at all: `cg_prm` is also a parameter for the character's own code
-    (`pl_work.h:111`).
+    Every tick of a fighter's hit stop `pl_main.c:259-265` calls `pl_frame_jump` (`pl_sub.c:1591-1613`). With bit 7 of the
+    current frame's prm clear it returns at once. Otherwise it steps the animation one tick (`pl_char_move`,
+    `pl_char.c:97-111`: `ctr--`, and on to the next row with ticks at 0), then compares the prm it saved, a Uint8, with
+    `cg_prm`, a Sint8 (`include/pl_work.h:111`): 0x80..0xFF never equals -128..-1, so the code always goes on. With bit 6
+    clear and the low nibble N 0 it stops there, so a 0x80 frame steps once per tick. A frame 0x8N (N = 1..15) reloads the
+    row N - 1 rows above the one it was on with ctr + 1 and steps again: 0x81 holds its row at its full ticks, and 0x82
+    goes back one row on each tick on which it is the current row. A frame with bit 6 jumps forward (prm & 0x3f) * 4
+    bytes and steps there. In the data that lands on the first row of the next animation: the jumping animation ends with
+    its END row and a 4-byte loop word, so the target is N * 20 + 4 bytes on, past that word.
 
-    This function models only the 0x80 frames, and a frame with another prm stands still. A tick-by-tick model of the
-    whole of `pl_frame_jump` (replay, jump back, ctr++ and the second `pl_char_move` included) agrees with the measured
-    advantage of 431 of 492 ground normals, this one with 444: the exact model leaves 17 more rows wrong (824 mismatches
-    against 807) and fixes 2. The measurement shows a 0x81..0x83 frame not stepping at all. The code says it should, so
-    something in the hit stop that is not in `pl_frame_jump` stops it; that is not found yet.
-
-    `rows` is `(ticks, prm, end flag)` of every animation row and `hit_row` the frame the hit connects on, at its first
-    tick. An end flag stops the model (`pl_char_move` goes to `loop_ofs`, which the table does not hold)."""
+    `rows` is `(ticks, prm, end flag)` of the animation's rows and `hit_row` the row the hit connects on, its ticks the ones
+    the row has left at the hit tick. `image` is Part 5 with `rows[0]` at `image_ofs` (`TimingResult.image`): the run reads
+    the bytes there, so a jump out of the animation's rows is followed, and the gain is the free ticks to the end flag
+    without the stop less those with it. Without the image (the rows-only fallback) the run refuses a jump that lands where
+    the table has no row, which is every forward jump and a jump back before row 0: the animation stands where it was
+    before that tick, as the old model did, and the gain is what it stepped until then. A run that passes the end flag
+    inside the stop (the routine then times the move, not the table) gives 0."""
     if not 0 <= hit_row < len(rows) or stop <= 0:
         return 0
-    row, left = hit_row, rows[hit_row][0]
+    left = rows[hit_row][0]
+    if image is not None and image_ofs >= 0:
+        try:
+            free = _Anim(rows, image, image_ofs, hit_row, left).ticks_to_end()
+            a = _Anim(rows, image, image_ofs, hit_row, left)
+            for _ in range(stop):
+                a.frame_jump()
+            return free - a.ticks_to_end()
+        except _JumpEnd:
+            return 0
+        except _JumpLost:
+            pass
+    a = _Anim(rows, None, 0, hit_row, left)
     for _ in range(stop):
-        if rows[row][1] & 0xFF != FRAME_JUMP_PRM:  # the source view holds the byte signed after a Save
+        keep = (a.pos, a.prm, a.ctr, a.end)
+        try:
+            a.frame_jump()
+        except _JumpEnd:
+            return 0
+        except _JumpLost:
+            a.pos, a.prm, a.ctr, a.end = keep  # the jump lands where the table has no row: the animation stands from here
             break
-        left -= 1
-        if left:
-            continue
-        nxt = row
-        while True:  # `pl_char_move`: the next row with ticks
-            if rows[nxt][2] & END_OF_ANIM:
-                return 0
-            nxt += 1
-            if nxt >= len(rows):
-                return 0
-            if rows[nxt][0]:
-                break
-        row, left = nxt, rows[nxt][0]
-    before = rows[hit_row][0] + sum(r[0] for r in rows[hit_row + 1:])
-    after = left + sum(r[0] for r in rows[row + 1:])
+    k = a.pos // CG_FRAME_SIZE
+    before = left + sum(r[0] for r in rows[hit_row + 1:])
+    after = a.ctr + sum(r[0] for r in rows[k + 1:])
     return before - after
 
 
@@ -1134,6 +1235,7 @@ def compute_advantage(
     hit_row: Optional[int] = None,
     other_hits: Sequence[HitData] = (),
     shot: Optional["ShotHit"] = None,
+    stop_steps: bool = True,
 ) -> Advantage:
     """On-block and on-hit advantage of the last hit (see the module docstring).
 
@@ -1146,7 +1248,10 @@ def compute_advantage(
     `shot` is what the routines of a projectile say about its hit (`shot_hit.ShotHit`), used only when the timing is a
     projectile's. A shot whose owner is not in the hit stop (`owner_stop` False) leaves the owner recovering while the
     defender stands frozen, so the hit stop comes off `remaining`. A shot whose box shows one tick before the hit check
-    can see it (`lag` 1) hits that much later, which comes off `remaining` too. A None field changes nothing."""
+    can see it (`lag` 1) hits that much later, which comes off `remaining` too. A None field changes nothing.
+
+    `stop_steps` False: the move's routine clears `cg_prm` before the hit stop starts (`rearm.normal_prm_clear`), so the
+    animation stands still in it and `hit_stop_gain` is not taken."""
     if hit is None or not timing.is_attack:
         return Advantage(None, None, "-", "-", None)
     ht = hit_tick if hit_tick else timing.hit_tick
@@ -1156,8 +1261,10 @@ def compute_advantage(
             remaining -= hit.hit_stop
         if shot.lag:
             remaining -= shot.lag
-    if not hit_tick:  # the animation goes on in the hit stop (`hit_stop_gain`)
-        remaining -= hit_stop_gain(timing.rows, timing.hit_row, hit.hit_stop)
+    if not stop_steps:
+        pass
+    elif not hit_tick:  # the animation goes on in the hit stop (`hit_stop_gain`)
+        remaining -= hit_stop_gain(timing.rows, timing.hit_row, hit.hit_stop, timing.image, timing.image_ofs)
     elif hit_row is not None:
         starts = row_starts(timing)
         if starts is not None and 0 <= hit_row < len(starts):
@@ -1165,7 +1272,7 @@ def compute_advantage(
             left = starts[hit_row] + rows[hit_row][0] - hit_tick
             if left > 0:
                 rows[hit_row] = (left,) + tuple(rows[hit_row][1:])
-                remaining -= hit_stop_gain(rows, hit_row, hit.hit_stop)
+                remaining -= hit_stop_gain(rows, hit_row, hit.hit_stop, timing.image, timing.image_ofs)
     phys = compute_move_physics(
         hit.damage, hit.damage_type, hit.atck_kind, hit.damage_kind, hit.vector, hit.power, hit.guard_time, hit.shc, hit.hit_flag
     )

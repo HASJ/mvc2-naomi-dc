@@ -256,5 +256,61 @@ class CommandNormalTests(unittest.TestCase):
         self.assertEqual(cmds["j.6LK"].atck_sym, "pl04_at_jfwd_k")
 
 
+class FrameJumpTests(unittest.TestCase):
+    """`hit_stop_gain` runs `pl_frame_jump` (`pl_sub.c:1591-1613`) as the game does: its Uint8 `c` never equals the Sint8
+    `cg_prm` (`include/pl_work.h:111`) once bit 7 is set, so a 0x8N row jumps back on each tick of the hit stop on which
+    it is the current row."""
+
+    @staticmethod
+    def image(*spec):
+        """Part 5 bytes of 20-byte rows `(ticks, prm, end)`, then a 4-byte loop word."""
+        out = bytearray()
+        for ctr, prm, end in spec:
+            row = bytearray(20)
+            row[0], row[2], row[3] = prm & 0xFF, ctr, end
+            out += row
+        return bytes(out) + bytes(4)
+
+    def test_0x81_holds_its_row_at_full_ticks(self):
+        rows = ((6, 0x81, 0), (4, 0x00, 0x80))
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 5), 0)
+        rows = ((3, 0x81, 0), (4, 0x00, 0x80))  # the hit with 3 of the row's 6 ticks left: the stop gives 3 back
+        img = self.image((6, 0x81, 0), (4, 0x00, 0x80))
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 5, img, 0), -3)
+
+    def test_0x82_goes_back_one_row(self):
+        # Rogue's 5HP pattern (`PL0A_DAT.BIN` (7,2)): 0x80 rows run on, the 0x82 row sends the animation back a row
+        spec = ((2, 0x80, 0), (2, 0x80, 0), (12, 0x82, 0), (5, 0x00, 0x80))
+        rows = tuple(spec)
+        img = self.image(*spec)
+        # The hit is on row 0 with 2 ticks left, 21 ticks to the end. Ticks 1-4 step into row 2 (12 left); tick 5 steps it
+        # to 11, reloads row 1 with ctr 3 and steps to 2; ticks 6-7 run into row 2 again (12 left); tick 8 jumps back to row
+        # 1 with 2 left. The stop of 8 ends there, 2 + 12 + 5 = 19 ticks from the end: a gain of 2. The old rule (only a
+        # 0x80 row steps) stands on row 2 from tick 4 with 12 left, 17 ticks from the end: a gain of 4.
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 8, img, 0), 2)
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 8), 2)
+        # a stop of 10 ends on row 2 with 12 left (ticks 9-10 run row 1 out), a gain of 4 under both rules
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 10, img, 0), 4)
+
+    def test_a_forward_jump_follows_the_bytes(self):
+        # prm 0xC5: 5 * 4 = 20 bytes on, one whole row
+        spec = ((2, 0xC5, 0), (9, 0x00, 0), (4, 0x00, 0), (3, 0x00, 0x80))
+        img = self.image(*spec)
+        # tick 1 steps row 0 to 1 left, jumps from row 0 to row 1, reloads it with ctr 10 and steps: row 1 with 9 left
+        self.assertEqual(fd.hit_stop_gain(spec, 0, 1, img, 0), 2)
+        # 0xD0 jumps 64 bytes, into the middle of row 3: the bytes there run off the image, so the animation stands
+        spec = ((2, 0xD0, 0), (9, 0x00, 0), (4, 0x00, 0), (3, 0x00, 0x80))
+        self.assertEqual(fd.hit_stop_gain(spec, 0, 3, self.image(*spec), 0), 0)
+
+    def test_rogue_normals_as_measured(self):
+        data = fd.load_char_binary(REPO, 0x0A)
+        if data.image is None:
+            self.skipTest("no PL0A_DAT.BIN")
+        # gains the 2026-11-25 trace shows (whiff busy against block busy): 5HP 7, 5HK -2, 2HK 2
+        for (g, a), gain in (((7, 2), 7), ((8, 2), -2), ((10, 2), 2)):
+            t = fd.compute_move_timing(data, [(g, a, False)])
+            self.assertEqual(fd.hit_stop_gain(t.rows, t.hit_row, 10, t.image, t.image_ofs), gain, (g, a))
+
+
 if __name__ == "__main__":
     unittest.main()
