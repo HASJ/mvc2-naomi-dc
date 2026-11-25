@@ -53,8 +53,8 @@ MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Yoga Fire	236+P	17	1	35	-20	-14	M	AirFin,Projectile
 MOVE	SPEC	Yoga Flame (LP)	63214+LP	25	1	61	KD	-40	M	Projectile
 MOVE	SPEC	Yoga Flame (HP)	63214+HP	31	1	107	KD	-35	M	Projectile
-MOVE	SPEC	Yoga Blast (LK)	63214+LK	15	1	51	KD	+15	M	Projectile,Calc:Blk
-MOVE	SPEC	Yoga Blast (HK)	63214+HK	19	1	100	KD	+11	M	Projectile,Calc:Blk
+MOVE	SPEC	Yoga Blast (LK)	63214+LK	15	1	51	KD	-30	M	Projectile,Calc:Blk
+MOVE	SPEC	Yoga Blast (HK)	63214+HK	19	1	100	KD	-22	M	Projectile,Calc:Blk
 MOVE	SPEC	Yoga Teleport (L)	623/421+PP/KK	-	-	92	-	-	M	Invuln:1-50F
 MOVE	SPEC	Yoga Teleport (H)	623/421+PP/KK	-	-	92	-	-	M	Invuln:1-50F
 MOVE	SPEC	Yoga Float	214+KK	-	-	20	-	-	M	

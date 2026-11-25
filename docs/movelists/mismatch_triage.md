@@ -1,14 +1,14 @@
 # Mismatch triage
 
-377 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
+374 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
 
 | Bucket | Rows | Explained | Open |
 |--------|-----:|----------:|-----:|
 | chain | 8 | 3 | 5 |
 | busy | 16 | 16 | 0 |
-| adv-proj | 44 | 15 | 29 |
+| adv-proj | 42 | 13 | 29 |
 | adv-normal | 25 | 11 | 14 |
-| adv-special | 31 | 6 | 25 |
+| adv-special | 30 | 7 | 23 |
 | proj-spawn | 14 | 7 | 7 |
 | proj-hyper | 34 | 11 | 23 |
 | proj-special | 35 | 12 | 23 |
@@ -17,13 +17,13 @@
 | startup | 11 | 7 | 4 |
 | recovery | 43 | 40 | 3 |
 | mixed | 24 | 13 | 11 |
-| total | 377 | 217 | 160 |
+| total | 374 | 216 | 158 |
 
 | Tag | Rows |
 |-----|-----:|
 | st-1 | 10 |
 | air | 37 |
-| timers | 255 |
+| timers | 252 |
 
 ## chain (8)
 
@@ -59,7 +59,7 @@
 | `32:sp_armor:*` | Colossus: Super Armor | rec +50 | timers | sp_armor_init sets 22:3 and timer0 = 60 and makes the first step; on the cg_type frame, 4 ticks in, sp_armor_move starts the hyper flash, and armor_end calls pl_stand_ret when !--timer0 holds, on its 60th call. Colossus is busy for 4 + 60 - 1 + 45 = 108 frames. The model plays 22:3 once, 14 - 1 + 45 = 58: the timer's 60 calls stand where the model plays the last 10 ticks of 22:3. (residual, `src/s_pl32.c:1353-1355; src/s_pl32.c:1359-1374; src/s_pl32.c:1378-1382`) |
 | `34:sp_fly:*` | Sentinel: Flight | rec +3 | timers | flight_init sets timer0 = 16 and 26:0 and calls flight_move, which calls pl_stand_ret when !timer0-- holds: the 17th call, in frame 17, finds the timer at 0. No button is held after the command, so the test's second arm stays false. Sentinel is busy for 16 frames; the model takes the length of 26:0 less the init tick, 14 - 1 = 13. (residual, `src/s_pl34.c:1431-1437; src/s_pl34.c:1441-1448`) |
 
-## adv-proj (44)
+## adv-proj (42)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -83,8 +83,6 @@
 | `1f:sp_happy:HK` | B.B. Hood: Smile & Missile (HK) | blk +19 | timers |  |
 | `1f:sp_hunting:*` | B.B. Hood: Cool Hunting | blk +116 | timers |  |
 | `23:sp_shinkuu:*` | Dan: Shinkuu Gadouken | blk +49 | timers |  |
-| `25:sp_frei:LP` | Dhalsim: Yoga Flame (LP) | blk -31 | timers | The effect run gives the startup and the recovery as measured (25, 61). The block advantage keeps the model's basis for a shot, which holds the older recovery (30); with the run's recovery, the rule of an owner outside the flame's hit stop gives the measured block (-40). (residual, `src/shl25_01.c:64,80; src/pl_dmg.c:183-185; tools/gen_movelists.py:799-809,881-883`) |
-| `25:sp_frei:HP` | Dhalsim: Yoga Flame (HP) | blk -16 | timers | The effect run gives the startup and the recovery as measured (31, 107). The block advantage keeps the model's basis for a shot, which holds the older recovery (40). The flame lasts timer0 60 and re-arms its hit on each frame whose type is set, and the measured block belongs to one of its later hits. (residual, `src/shl25_01.c:64,75,111-119; tools/gen_movelists.py:799-809,881-883`) |
 | `26:sp_shot:HP` | M. Bison: Psycho Shot (HP) | hit +12, blk +12 |  |  |
 | `26:sp_field:*` | M. Bison: Psycho Field | hit +17, blk +17 | timers |  |
 | `2a:sp_typhoon:LK` | Storm: Typhoon (LK) | hit +9, blk +9 | timers |  |
@@ -138,18 +136,17 @@
 | `35:norm_2hp` | Blackheart: Crouch HP | blk +28 |  |  |
 | `38:norm_5hp` | Captain Commando: Stand HP | blk -4 |  | Captain Commando's punch routine clears cg_prm after pl_char_move whenever it is nonzero, and the 0x80 of the hit row counts. With cg_prm cleared, pl_frame_jump returns at once, so his animation does not step during the hit stop and the gain is 0. The model gives that 0x80 row a gain of 4: the game leaves 47 - 12 + 1 = 36 ticks, so 18 - 36 = -18 against -14. (residual, `src/s_pl38.c:366-376; src/pl_main.c:259-266; src/pl_sub.c:1591-1613; tools/move_editor/frame_data.py:1053-1094; tools/move_editor/frame_data.py:1129-1184`) |
 
-## adv-special (31)
+## adv-special (30)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
-| `00:sp_shinkuu_tatsu:*` | Ryu: Shinkuu Tatsumaki Senpuukyaku | blk +97 | timers | The run ends the rise when spd.y stops being positive in float32, so st, act and rec agree. The advantage code puts the blocked hit on the first tick of the 108-tick active span, so the block advantage counts the whole span against the block stun; the measured block is the last hit's. (residual, `src/s_pl00.c:1706-1719; tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148`) |
-| `01:sp_blizzard:*` | Zangief: Siberian Blizzard (Mecha Zangief) | blk +3 |  | The run gives act 51 and rec 46 as measured. The advantage code's block advantage is 3 ticks off the last hit's block stun. (residual, `tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148`) |
+| `01:sp_blizzard:*` | Zangief: Siberian Blizzard (Mecha Zangief) | blk +3 |  | The run gives act 51 and rec 46 as measured. The re-arms leave atck_attr at 0, so each guarded hit slides the defender by the attack's facing, and whether the later boxes reach is a question of boxes and distance; the reader gives None and the block column keeps the old number. (situational, `src/pl_dmg.c:750,931-959; tools/move_editor/rearm.py:699`) |
 | `02:sp_smr:LK` | Guile: Somersault Kick (LK) | blk +8 |  |  |
 | `02:sp_smr:HK` | Guile: Somersault Kick (HK) | blk -3 |  |  |
 | `03:sp_blade:HP` | Morrigan: Shadow Blade (HP) | blk +2 |  |  |
 | `0b:sp_charge:LK` | Captain America: Charging Star (LK) | blk +4 |  |  |
 | `0b:sp_charge:HK` | Captain America: Charging Star (HK) | blk +4 |  |  |
-| `0b:sp_hstars:*` | Captain America: Hyper Stars & Stripes | blk +6 |  |  |
+| `0b:sp_hstars:*` | Captain America: Hyper Stars & Stripes | blk +6 |  | The hit column is the Launch of the last re-arm (atck 0x51). Captain America moves by his speed between the hits from tick 13 on, so the last guarded hit depends on the defender's place; the block column keeps the old number. (situational, `tools/move_editor/rearm.py:688 (RoutineRun.moved, speed writes from tick 13)`) |
 | `0f:sp_photon:*` | Doctor Doom: Photon Shot | blk +7 |  |  |
 | `20:sp_sand:LK` | Felicia: Sand Splash (LK) | blk +16 |  |  |
 | `20:sp_sand:HK` | Felicia: Sand Splash (HK) | blk +16 |  |  |
@@ -159,8 +156,8 @@
 | `23:sp_sign:HK` | Dan: Premium Sign (HK) | hit +73, blk +73 | timers |  |
 | `24:sp_knuckle:LP` | Cammy: Axle Spin Knuckle (LP) | blk +12 |  |  |
 | `24:sp_knuckle:HP` | Cammy: Axle Spin Knuckle (HP) | blk +12 |  |  |
-| `24:sp_smasher:*` | Cammy: Spin Drive Smasher | blk +8 |  | The run gives rec 51 as measured, where the page listed none before. The advantage code's block advantage is 8 ticks off the last hit's block stun, and the hit column is a number where the measurement gives the reaction KD. (residual, `tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148`) |
-| `27:sp_reppa:*` | Ken: Shouryuu Reppa | blk +6 |  |  |
+| `24:sp_smasher:*` | Cammy: Spin Drive Smasher | blk +8 |  | The hit column is the KD of the re-arms in smasher_air (pl24_at_smasher_2). The block column keeps the old number because Cammy moves by her speed between the hits, so which re-armed hits reach a guarding defender depends on its place and its pushback; the reader gives None and the old path counts the first box. (situational, `src/s_pl24.c:1817-1820,1855-1862; tools/move_editor/rearm.py:688`) |
+| `27:sp_reppa:*` | Ken: Shouryuu Reppa | blk +6 |  | The hit column is the KD of the re-arms the run lists. Ken moves by his speed from tick 7 on, so which re-armed hits reach a guarding defender depends on its place; the block column keeps the old number. (situational, `tools/move_editor/rearm.py:688 (RoutineRun.moved, speed writes from tick 7)`) |
 | `27:sp_shippu:*` | Ken: Shippuu Jinraikyaku | blk -28 | timers |  |
 | `28:sp_slash:HP` | Gambit: Cajun Slash (HP) | blk -5 |  |  |
 | `29:sp_quake:LP` | Juggernaut: Earthquake Punch (LP) | hit +35, blk +9 | timers |  |

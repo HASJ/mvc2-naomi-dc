@@ -38,12 +38,12 @@ Normals
 
 Specials
 --------
-  Move                    | Input | St | Act | Rec | Hit  | Blk  | Src | Properties
-  ------------------------+-------+----+-----+-----+------+------+-----+-----------
-  a dark fist thrown out  | 236+P | 94 | 17  | 34  | KD   | -33  | [C] |
-  three homing dark balls | 214+K | -  | -   | -   | -    | -    | [-] |
-  a long sweeping blow    | 214+P | 25 | 13  | 34  | KD   | -29  | [C] |
-  a charging rush         | 236+K | 40 | 62  | 82  | -119 | -126 | [C] |
+  Move                    | Input | St | Act | Rec | Hit | Blk  | Src | Properties
+  ------------------------+-------+----+-----+-----+-----+------+-----+-----------
+  a dark fist thrown out  | 236+P | 94 | 17  | 34  | KD  | -33  | [C] |
+  three homing dark balls | 214+K | -  | -   | -   | -   | -    | [-] |
+  a long sweeping blow    | 214+P | 25 | 13  | 34  | KD  | -29  | [C] |
+  a charging rush         | 236+K | 40 | 62  | 82  | KD  | -126 | [C] |
 
 Hypers
 ------

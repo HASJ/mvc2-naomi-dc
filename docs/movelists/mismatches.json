@@ -327,38 +327,6 @@
   {
     "char": "00",
     "name": "Ryu",
-    "move_id": "sp_shinkuu_tatsu:*",
-    "move": "Shinkuu Tatsumaki Senpuukyaku",
-    "input": "214+KK",
-    "kind": "HYPER",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "29",
-      "act": "108",
-      "rec": "11",
-      "hit": "-100",
-      "blk": "-101"
-    },
-    "measured": {
-      "st": "29",
-      "act": "108",
-      "rec": "11",
-      "hit": "KD",
-      "blk": "-4"
-    },
-    "deltas": {
-      "hit": null,
-      "blk": 97
-    },
-    "note": "",
-    "code_timers": [
-      "shinkuu_tatsu_rise:1722 timer0 {'LK': 8, 'HK': 8}"
-    ]
-  },
-  {
-    "char": "00",
-    "name": "Ryu",
     "move_id": "sp_shin_shouryu:*",
     "move": "Shin Shoryuken",
     "input": "623+PP",
@@ -485,35 +453,6 @@
   {
     "char": "01",
     "name": "Zangief",
-    "move_id": "sp_lariat:*",
-    "move": "Double Lariat",
-    "input": "PP",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "5",
-      "act": "51(39)",
-      "rec": "15",
-      "hit": "Launch",
-      "blk": "-12"
-    },
-    "measured": {
-      "st": "5",
-      "act": "51(39)",
-      "rec": "15",
-      "hit": "KD",
-      "blk": "-12"
-    },
-    "deltas": {
-      "hit": null
-    },
-    "note": "unblocked",
-    "code_timers": []
-  },
-  {
-    "char": "01",
-    "name": "Zangief",
     "move_id": "sp_banish:LP",
     "move": "Banishing Flat (LP)",
     "input": "623+LP",
@@ -567,35 +506,6 @@
       "act": null
     },
     "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "01",
-    "name": "Zangief",
-    "move_id": "sp_lariat@mecha:*",
-    "move": "Mecha Double Lariat",
-    "input": "PP",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "5",
-      "act": "51(39)",
-      "rec": "15",
-      "hit": "Launch",
-      "blk": "-12"
-    },
-    "measured": {
-      "st": "5",
-      "act": "51(39)",
-      "rec": "15",
-      "hit": "KD",
-      "blk": "-12"
-    },
-    "deltas": {
-      "hit": null
-    },
-    "note": "unblocked",
     "code_timers": []
   },
   {
@@ -4342,7 +4252,7 @@
       "st": "12",
       "act": "64(38)",
       "rec": "56",
-      "hit": "-53",
+      "hit": "Launch",
       "blk": "-60"
     },
     "measured": {
@@ -4353,7 +4263,6 @@
       "blk": "-54"
     },
     "deltas": {
-      "hit": null,
       "blk": 6
     },
     "note": "far_clock,keep_rec",
@@ -4718,35 +4627,6 @@
       "maximum_dash_start:2155 timer0 {'*': 30}",
       "maximum_dash_hit:2309 timer0 {'*': 30}"
     ]
-  },
-  {
-    "char": "0c",
-    "name": "Spider-Man",
-    "move_id": "sp_crawler:*",
-    "move": "Crawler Assault",
-    "input": "236+KK",
-    "kind": "HYPER",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "32",
-      "act": "61(20)",
-      "rec": "37",
-      "hit": "-16",
-      "blk": "-23"
-    },
-    "measured": {
-      "st": "32",
-      "act": "61(20)",
-      "rec": "37",
-      "hit": "KD",
-      "blk": "-23"
-    },
-    "deltas": {
-      "hit": null
-    },
-    "note": "far_clock,keep_rec",
-    "code_timers": []
   },
   {
     "char": "0c",
@@ -8778,7 +8658,7 @@
       "st": "40",
       "act": "62",
       "rec": "82",
-      "hit": "-119",
+      "hit": "KD",
       "blk": "-126"
     },
     "measured": null,
@@ -9631,37 +9511,6 @@
     "note": "st_from_hit,contact_cut,keep_act,keep_rec",
     "code_timers": [
       "senretsu_init:1557 timer0 {'LK': 60, 'HK': 60}"
-    ]
-  },
-  {
-    "char": "1b",
-    "name": "Chun-Li",
-    "move_id": "sp_hazan:*",
-    "move": "Hazan Tenshoukyaku",
-    "input": "623+KK",
-    "kind": "HYPER",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "5",
-      "act": "74(66)",
-      "rec": "34",
-      "hit": "Launch",
-      "blk": "-69"
-    },
-    "measured": {
-      "st": "5",
-      "act": "74(66)",
-      "rec": "34",
-      "hit": "KD",
-      "blk": "-69"
-    },
-    "deltas": {
-      "hit": null
-    },
-    "note": "unblocked",
-    "code_timers": [
-      "hazan_air:1729 timer0 {'LK': 0, 'HK': 0}"
     ]
   },
   {
@@ -13007,35 +12856,6 @@
   {
     "char": "23",
     "name": "Dan",
-    "move_id": "sp_rekka:*",
-    "move": "Kouryuu Rekka",
-    "input": "236+KK",
-    "kind": "HYPER",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "6",
-      "act": "45(32)",
-      "rec": "46",
-      "hit": "-56",
-      "blk": "-50"
-    },
-    "measured": {
-      "st": "6",
-      "act": "45(32)",
-      "rec": "46",
-      "hit": "KD",
-      "blk": "-50"
-    },
-    "deltas": {
-      "hit": null
-    },
-    "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "23",
-    "name": "Dan",
     "move_id": "sp_buraiken:*",
     "move": "Hisshou Buraiken",
     "input": "214+KK",
@@ -13189,7 +13009,7 @@
       "st": "25",
       "act": "19",
       "rec": "12",
-      "hit": "-5",
+      "hit": "Launch",
       "blk": "-12"
     },
     "measured": {
@@ -13200,7 +13020,6 @@
       "blk": "+0"
     },
     "deltas": {
-      "hit": null,
       "blk": 12
     },
     "note": "",
@@ -13219,7 +13038,7 @@
       "st": "33",
       "act": "20",
       "rec": "12",
-      "hit": "-5",
+      "hit": "Launch",
       "blk": "-12"
     },
     "measured": {
@@ -13230,7 +13049,6 @@
       "blk": "+0"
     },
     "deltas": {
-      "hit": null,
       "blk": 12
     },
     "note": "",
@@ -13398,7 +13216,7 @@
       "st": "19",
       "act": "64(60)",
       "rec": "51",
-      "hit": "-62",
+      "hit": "KD",
       "blk": "-69"
     },
     "measured": {
@@ -13409,7 +13227,6 @@
       "blk": "-61"
     },
     "deltas": {
-      "hit": null,
       "blk": 8
     },
     "note": "far_clock,keep_rec",
@@ -13742,7 +13559,7 @@
       "act": "-",
       "rec": "61",
       "hit": "KD",
-      "blk": "-9"
+      "blk": "-40"
     },
     "measured": {
       "st": "25",
@@ -13752,8 +13569,7 @@
       "blk": "-40"
     },
     "deltas": {
-      "act": null,
-      "blk": -31
+      "act": null
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -13776,7 +13592,7 @@
       "act": "-",
       "rec": "107",
       "hit": "KD",
-      "blk": "-19"
+      "blk": "-35"
     },
     "measured": {
       "st": "31",
@@ -13786,8 +13602,7 @@
       "blk": "-35"
     },
     "deltas": {
-      "act": null,
-      "blk": -16
+      "act": null
     },
     "note": "st_from_hit",
     "code_timers": [
@@ -13810,14 +13625,14 @@
       "act": "-",
       "rec": "51",
       "hit": "KD",
-      "blk": "+15"
+      "blk": "-30"
     },
     "measured": {
       "st": "15",
       "act": "1",
       "rec": "51",
       "hit": "KD",
-      "blk": "+15"
+      "blk": "-30"
     },
     "deltas": {
       "act": null
@@ -13843,14 +13658,14 @@
       "act": "-",
       "rec": "100",
       "hit": "KD",
-      "blk": "+11"
+      "blk": "-22"
     },
     "measured": {
       "st": "19",
       "act": "1",
       "rec": "100",
       "hit": "KD",
-      "blk": "+11"
+      "blk": "-22"
     },
     "deltas": {
       "act": null
@@ -14575,7 +14390,7 @@
       "st": "6",
       "act": "62(38)",
       "rec": "60",
-      "hit": "-59",
+      "hit": "KD",
       "blk": "-60"
     },
     "measured": {
@@ -14586,7 +14401,6 @@
       "blk": "-54"
     },
     "deltas": {
-      "hit": null,
       "blk": 6
     },
     "note": "far_clock,keep_rec",
@@ -19550,64 +19364,6 @@
       "blk": null
     },
     "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "38",
-    "name": "Captain Commando",
-    "move_id": "sp_kick:LK",
-    "move": "Captain Kick (LK)",
-    "input": "214+LK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "7",
-      "act": "22(13)",
-      "rec": "31",
-      "hit": "Launch",
-      "blk": "-21"
-    },
-    "measured": {
-      "st": "7",
-      "act": "22(13)",
-      "rec": "31",
-      "hit": "KD",
-      "blk": "-21"
-    },
-    "deltas": {
-      "hit": null
-    },
-    "note": "far_whiff",
-    "code_timers": []
-  },
-  {
-    "char": "38",
-    "name": "Captain Commando",
-    "move_id": "sp_kick:HK",
-    "move": "Captain Kick (HK)",
-    "input": "214+HK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "7",
-      "act": "24(15)",
-      "rec": "37",
-      "hit": "Launch",
-      "blk": "-29"
-    },
-    "measured": {
-      "st": "7",
-      "act": "24(15)",
-      "rec": "37",
-      "hit": "KD",
-      "blk": "-29"
-    },
-    "deltas": {
-      "hit": null
-    },
-    "note": "far_whiff",
     "code_timers": []
   },
   {

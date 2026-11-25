@@ -24,11 +24,6 @@
   "source": "src/s_pl00.c:1502-1512,1583",
   "kind": "residual"
  },
- "00:sp_shinkuu_tatsu:*": {
-  "cause": "The run ends the rise when spd.y stops being positive in float32, so st, act and rec agree. The advantage code puts the blocked hit on the first tick of the 108-tick active span, so the block advantage counts the whole span against the block stun; the measured block is the last hit's.",
-  "source": "src/s_pl00.c:1706-1719; tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
-  "kind": "residual"
- },
  "00:sp_shouryu:HP": {
   "cause": "Ryu's Shoryuken rises and falls under the routine's own speeds and lands only when pos.y reaches the floor, then plays the landing animation out. The routine run stops at shouryu_hit's test of hit_flag (line 1083), a field it never holds, so the row keeps the animation's own recovery of 23 frames. On the whiff pass, which the harness takes the recovery from, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives a total of 85 frames and the measured recovery of 59.",
   "source": "src/s_pl00.c:1061-1070; src/s_pl00.c:1076-1093; src/s_pl00.c:1147-1189; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
@@ -45,9 +40,9 @@
   "kind": "situational"
  },
  "01:sp_blizzard:*": {
-  "cause": "The run gives act 51 and rec 46 as measured. The advantage code's block advantage is 3 ticks off the last hit's block stun.",
-  "source": "tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
-  "kind": "residual"
+  "cause": "The run gives act 51 and rec 46 as measured. The re-arms leave atck_attr at 0, so each guarded hit slides the defender by the attack's facing, and whether the later boxes reach is a question of boxes and distance; the reader gives None and the block column keeps the old number.",
+  "source": "src/pl_dmg.c:750,931-959; tools/move_editor/rearm.py:699",
+  "kind": "situational"
  },
  "02:cmd_4_lk": {
   "cause": "Guile's 4LK hops on the row with a cg_type signal (DOT_X(4.0), DOT_Y(3.0), acc.y -DOT_Y(0.375)), lands when pos.y goes below the floor at tick 24 and plays 8:9, 9 ticks, to a total of 32. The model lists the normal without its routines, so no routine run happens and the row keeps the animation's recovery of 3. The game's 32 ticks against the last box at 12 give the measured recovery of 20, 17 frames more, and the hit and block advantages fall by the same 17.",
@@ -268,6 +263,11 @@
   "cause": "drain_wait plays 21:22 up to its cg_type 0 frame, 10 ticks in, and sets timer0 = 16; drain_move counts it with !--timer0, so its 16th call sets 21:23 (21 ticks), whose end calls stand_ret. Rogue is busy for 11 + 16 + 21 - 1 = 47 frames whatever the button. The model sums 21:22 whole and 21:23, 16 + 21 = 37: the timer's 16 calls stand where the model plays the last 6 ticks of 21:22.",
   "source": "src/s_pl0a.c:1387; src/s_pl0a.c:1391-1399; src/s_pl0a.c:1403-1428; src/s_pl0a.c:1441-1454",
   "kind": "residual"
+ },
+ "0b:sp_hstars:*": {
+  "cause": "The hit column is the Launch of the last re-arm (atck 0x51). Captain America moves by his speed between the hits from tick 13 on, so the last guarded hit depends on the defender's place; the block column keeps the old number.",
+  "source": "tools/move_editor/rearm.py:688 (RoutineRun.moved, speed writes from tick 13)",
+  "kind": "situational"
  },
  "0b:sp_justice:*": {
   "cause": "justice_dash_init sets 22:3 with spd.y DOT_Y(1.5) and acc.y -0.3348214, and justice_dash_move moves the fighter only once the type frame 0 has run out. From then the box row pl0b_super_03_loop (16 ticks, box 60) is its own CG_NEXT, and the dash ends only when pl_land_ck sees pos.y at the ground: the height is +0.67 after 20 updates and -2.81 after 21, so the box shows for 20 ticks, not the 16 of one pass of the row. On a whiff (note far_whiff) justice_miss sets 22:4 (36 ticks, no box) and justice_miss_move returns to stand at its end, which is the measured recovery of 36; the model has no exit for the move and shows -. The routine run stops at the hit_flag test of justice_dash_move, the catch branch.",
@@ -720,9 +720,9 @@
   "kind": "residual"
  },
  "24:sp_smasher:*": {
-  "cause": "The run gives rec 51 as measured, where the page listed none before. The advantage code's block advantage is 8 ticks off the last hit's block stun, and the hit column is a number where the measurement gives the reaction KD.",
-  "source": "tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
-  "kind": "residual"
+  "cause": "The hit column is the KD of the re-arms in smasher_air (pl24_at_smasher_2). The block column keeps the old number because Cammy moves by her speed between the hits, so which re-armed hits reach a guarding defender depends on its place and its pushback; the reader gives None and the old path counts the first box.",
+  "source": "src/s_pl24.c:1817-1820,1855-1862; tools/move_editor/rearm.py:688",
+  "kind": "situational"
  },
  "24:sp_spike:HK": {
   "cause": "Cammy's Cannon Spike HK sets its rise on the cg_type row of 21:2 (call 9, spike_start) with spd.y = DOT_Y(20) and acc.y = -DOT_Y(0.625), and spike_up keeps the box until spd.y <= 0, which in float32 is call 41, where it sets 21:3, which has no box; until then the END mark of 21:2 loops nine rows of box 48. The box lasts 40 - 5 + 1 = 36 ticks; the fall then lands on call 74 and 21:5 gives 49 ticks of recovery, as measured. The routine run stops at spike_start's test of hit_flag, a value it does not hold, so the row counts the box rows of 21:2 once (17).",
@@ -754,16 +754,6 @@
   "source": "ports/port/training/training_measure.c:1463-1491",
   "kind": "residual"
  },
- "25:sp_frei:HP": {
-  "cause": "The effect run gives the startup and the recovery as measured (31, 107). The block advantage keeps the model's basis for a shot, which holds the older recovery (40). The flame lasts timer0 60 and re-arms its hit on each frame whose type is set, and the measured block belongs to one of its later hits.",
-  "source": "src/shl25_01.c:64,75,111-119; tools/gen_movelists.py:799-809,881-883",
-  "kind": "residual"
- },
- "25:sp_frei:LP": {
-  "cause": "The effect run gives the startup and the recovery as measured (25, 61). The block advantage keeps the model's basis for a shot, which holds the older recovery (30); with the run's recovery, the rule of an owner outside the flame's hit stop gives the measured block (-40).",
-  "source": "src/shl25_01.c:64,80; src/pl_dmg.c:183-185; tools/gen_movelists.py:799-809,881-883",
-  "kind": "residual"
- },
  "26:sp_head:*": {
   "cause": "M. Bison's Head Press rises from call 3 with spd.y DOT_Y(10.5) against a standing dummy (DOT_Y(6) plus DOT_Y(144) / 32) and acc.y -1.2053571, and head_rise sets the box 21:8 once spd.y is below 0, on the 19th update, call 21, the measured startup. spd.x is the distance to the dummy over 32, so the press reaches the dummy on the whiff pass too: the measured box of 11 ends on the hit, and the 98 of recovery is the bounce of head_bound and head_air, which only a hit starts (on a whiff he would land on call 41, a box of 20, and 21:12 would give 20 of recovery). The routine run gives no result for this move, so the row sums the rows of 21:7 (20) and counts the box row of 21:8 once (4).",
   "source": "src/s_pl26.c:1668-1808",
@@ -782,6 +772,11 @@
  "27:sp_jtatsumaki:LK": {
   "cause": "Ken's Tatsumaki Senpuukyaku in the air keeps the jump's vertical speed and gravity (the init only adds to spd.x), spins a counted number of turns and ends on the floor, which the spin and the fall both test, and then calls pl_stand_ret at once on the floor (jtatsumaki_landed), with no landing animation. So the move ends where the jump started by the job (air:12) reaches the floor: the measured totals are 34 ticks for both strengths (16 + 18 here), and the active time runs to the landing when the spin is still on. The routine run stops at jtatsumaki_init's branch on the jump's spd.x (line 1529), which it does not hold, so the row keeps the first animation's own 7/2/6 against the measured 7/10(4)/18.",
   "source": "src/s_pl27.c:1485-1495; src/s_pl27.c:1518-1538; src/s_pl27.c:1541-1572; ports/port/training/training_measure.c:914-917; tools/move_editor/frame_data.py:698-700",
+  "kind": "situational"
+ },
+ "27:sp_reppa:*": {
+  "cause": "The hit column is the KD of the re-arms the run lists. Ken moves by his speed from tick 7 on, so which re-armed hits reach a guarding defender depends on its place; the block column keeps the old number.",
+  "source": "tools/move_editor/rearm.py:688 (RoutineRun.moved, speed writes from tick 7)",
   "kind": "situational"
  },
  "27:sp_shinryuu:*": {

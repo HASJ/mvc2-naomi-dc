@@ -24,6 +24,6 @@ MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	Overhead,AirFin
 MOVE	SPEC	a dark fist thrown out	236+P	94	17	34	KD	-33	C	
 MOVE	SPEC	three homing dark balls	214+K	-	-	-	-	-	-	
 MOVE	SPEC	a long sweeping blow	214+P	25	13	34	KD	-29	C	
-MOVE	SPEC	a charging rush	236+K	40	62	82	-119	-126	C	
+MOVE	SPEC	a charging rush	236+K	40	62	82	KD	-126	C	
 MOVE	HYPER	dark bolts dropped on the opponent	236+PP	-	-	-	-	-	-	
 MOVE	HYPER	a row of dark pillars	236+KK	-	-	-	-	-	-	

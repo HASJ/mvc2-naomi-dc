@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-632 move(s) where the in-game measurement differs from the computed frame data.
+624 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Jump MP `norm_jmp`
 
@@ -148,19 +148,6 @@ Harness note: st_from_hit
 - code timer: `pls00_01_init:86 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `shinkuu_init:1509 timer0 {'LP': 64, 'HP': 64}`
 
-## Ryu (00): Shinkuu Tatsumaki Senpuukyaku `sp_shinkuu_tatsu:*`
-
-Input `214+KK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 29 | 29 |  |
-| act | 108 | 108 |  |
-| rec | 11 | 11 |  |
-| hit | -100 | KD |  |
-| blk | -101 | -4 | +97 |
-- code timer: `shinkuu_tatsu_rise:1722 timer0 {'LK': 8, 'HK': 8}`
-
 ## Ryu (00): Shin Shoryuken `sp_shin_shouryu:*`
 
 Input `623+PP`, status OK.
@@ -230,20 +217,6 @@ Input `j.8MP`, status RANGE_UNPROVEN.
 
 Harness note: chain_not_air,first=0b00
 
-## Zangief (01): Double Lariat `sp_lariat:*`
-
-Input `PP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 51(39) | 51(39) |  |
-| rec | 15 | 15 |  |
-| hit | Launch | KD |  |
-| blk | -12 | -12 |  |
-
-Harness note: unblocked
-
 ## Zangief (01): Banishing Flat (LP) `sp_banish:LP`
 
 Input `623+LP`, status OK.
@@ -267,20 +240,6 @@ Input `623+HP`, status OK.
 | rec | 35 | 35 |  |
 | hit | -5 | -5 |  |
 | blk | -6 | -6 |  |
-
-## Zangief (01): Mecha Double Lariat `sp_lariat@mecha:*`
-
-Input `PP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 51(39) | 51(39) |  |
-| rec | 15 | 15 |  |
-| hit | Launch | KD |  |
-| blk | -12 | -12 |  |
-
-Harness note: unblocked
 
 ## Zangief (01): Vodka Fire (Mecha Zangief) (LP) `sp_vodka:LP`
 
@@ -2049,7 +2008,7 @@ Input `623+PP`, status OK.
 | st | 12 | 12 |  |
 | act | 64(38) | 64(38) |  |
 | rec | 56 | 56 |  |
-| hit | -53 | Launch |  |
+| hit | Launch | Launch |  |
 | blk | -60 | -54 | +6 |
 
 Harness note: far_clock,keep_rec
@@ -2220,20 +2179,6 @@ Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 - code timer: `maximum_init:2017 timer0 {'*': 40}`
 - code timer: `maximum_dash_start:2155 timer0 {'*': 30}`
 - code timer: `maximum_dash_hit:2309 timer0 {'*': 30}`
-
-## Spider-Man (0c): Crawler Assault `sp_crawler:*`
-
-Input `236+KK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 32 | 32 |  |
-| act | 61(20) | 61(20) |  |
-| rec | 37 | 37 |  |
-| hit | -16 | KD |  |
-| blk | -23 | -23 |  |
-
-Harness note: far_clock,keep_rec
 
 ## Spider-Man (0c): Ultimate Web Throw `sp_hwebthrow:*`
 
@@ -4265,7 +4210,7 @@ Input `236+K`, status UNSELECTABLE.
 | st | 40 | - |  |
 | act | 62 | - |  |
 | rec | 82 | - |  |
-| hit | -119 | - |  |
+| hit | KD | - |  |
 | blk | -126 | - |  |
 
 Harness note: not_on_grid
@@ -4757,21 +4702,6 @@ Input `236+KK`, status OK.
 
 Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 - code timer: `senretsu_init:1557 timer0 {'LK': 60, 'HK': 60}`
-
-## Chun-Li (1b): Hazan Tenshoukyaku `sp_hazan:*`
-
-Input `623+KK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 74(66) | 74(66) |  |
-| rec | 34 | 34 |  |
-| hit | Launch | KD |  |
-| blk | -69 | -69 |  |
-
-Harness note: unblocked
-- code timer: `hazan_air:1729 timer0 {'LK': 0, 'HK': 0}`
 
 ## Mega Man (1c): Stand MP `norm_5mp`
 
@@ -6384,18 +6314,6 @@ Input `236+PP`, status OK.
 | blk | -47 | +2 | +49 |
 - code timer: `shl23_00_shinkuu_init:226 timer0 {'LP': 60, 'HP': 60}`
 
-## Dan (23): Kouryuu Rekka `sp_rekka:*`
-
-Input `236+KK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 45(32) | 45(32) |  |
-| rec | 46 | 46 |  |
-| hit | -56 | KD |  |
-| blk | -50 | -50 |  |
-
 ## Dan (23): Hisshou Buraiken `sp_buraiken:*`
 
 Input `214+KK`, status OK.
@@ -6469,7 +6387,7 @@ Input `236+LP`, status OK.
 | st | 25 | 25 |  |
 | act | 19 | 19 |  |
 | rec | 12 | 12 |  |
-| hit | -5 | Launch |  |
+| hit | Launch | Launch |  |
 | blk | -12 | +0 | +12 |
 
 ## Cammy (24): Axle Spin Knuckle (HP) `sp_knuckle:HP`
@@ -6481,7 +6399,7 @@ Input `236+HP`, status OK.
 | st | 33 | 33 |  |
 | act | 20 | 20 |  |
 | rec | 12 | 12 |  |
-| hit | -5 | Launch |  |
+| hit | Launch | Launch |  |
 | blk | -12 | +0 | +12 |
 
 ## Cammy (24): Hooligan Combination (LK) `sp_hooligan:LK`
@@ -6555,7 +6473,7 @@ Input `236+KK`, status OK.
 | st | 19 | 19 |  |
 | act | 64(60) | 64(60) |  |
 | rec | 51 | 51 |  |
-| hit | -62 | KD |  |
+| hit | KD | KD |  |
 | blk | -69 | -61 | +8 |
 
 Harness note: far_clock,keep_rec
@@ -6723,7 +6641,7 @@ Input `63214+LP`, status OK.
 | act | - | 1 |  |
 | rec | 61 | 61 |  |
 | hit | KD | KD |  |
-| blk | -9 | -40 | -31 |
+| blk | -40 | -40 |  |
 
 Harness note: st_from_hit
 - code timer: `shl25_01_init:75 timer0 {'HP': 60}`
@@ -6740,7 +6658,7 @@ Input `63214+HP`, status OK.
 | act | - | 1 |  |
 | rec | 107 | 107 |  |
 | hit | KD | KD |  |
-| blk | -19 | -35 | -16 |
+| blk | -35 | -35 |  |
 
 Harness note: st_from_hit
 - code timer: `shl25_01_init:75 timer0 {'HP': 60}`
@@ -6757,7 +6675,7 @@ Input `63214+LK`, status OK.
 | act | - | 1 |  |
 | rec | 51 | 51 |  |
 | hit | KD | KD |  |
-| blk | +15 | +15 |  |
+| blk | -30 | -30 |  |
 
 Harness note: unblocked
 - code timer: `shl25_03_init:76 timer0 {'HK': 60}`
@@ -6774,7 +6692,7 @@ Input `63214+HK`, status OK.
 | act | - | 1 |  |
 | rec | 100 | 100 |  |
 | hit | KD | KD |  |
-| blk | +11 | +11 |  |
+| blk | -22 | -22 |  |
 
 Harness note: unblocked
 - code timer: `shl25_03_init:76 timer0 {'HK': 60}`
@@ -7111,7 +7029,7 @@ Input `236+PP`, status OK.
 | st | 6 | 6 |  |
 | act | 62(38) | 62(38) |  |
 | rec | 60 | 60 |  |
-| hit | -59 | KD |  |
+| hit | KD | KD |  |
 | blk | -60 | -54 | +6 |
 
 Harness note: far_clock,keep_rec
@@ -9526,34 +9444,6 @@ Input `236+K`, status OK.
 | rec | - | 34 |  |
 | hit | - | Launch |  |
 | blk | - | +2 |  |
-
-## Captain Commando (38): Captain Kick (LK) `sp_kick:LK`
-
-Input `214+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 22(13) | 22(13) |  |
-| rec | 31 | 31 |  |
-| hit | Launch | KD |  |
-| blk | -21 | -21 |  |
-
-Harness note: far_whiff
-
-## Captain Commando (38): Captain Kick (HK) `sp_kick:HK`
-
-Input `214+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 24(15) | 24(15) |  |
-| rec | 37 | 37 |  |
-| hit | Launch | KD |  |
-| blk | -29 | -29 |  |
-
-Harness note: far_whiff
 
 ## Captain Commando (38): Captain Sword `sp_sword:*`
 
