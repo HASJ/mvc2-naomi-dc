@@ -1,0 +1,43 @@
+# tools/c
+
+The C11 port of the Python tools in `tools/move_editor/` (roadmap v0.6.50). Each Python module is ported file for file and is accepted when its C version writes the same output, byte for byte, for all 59 characters. It is a 32-bit MSYS2 MINGW32 build, like the PC port, and it only runs on Windows.
+
+## Build and test
+
+```bash
+export PATH=/c/msys64/mingw32/bin:$PATH
+cmake -G Ninja -S tools/c -B tools/c/build -DCMAKE_C_COMPILER=C:/msys64/mingw32/bin/gcc.exe
+cmake --build tools/c/build
+tools/c/build/tools_c_tests.exe            # every suite
+tools/c/build/tools_c_tests.exe util       # suites whose name contains "util"
+```
+
+The build must stay free of warnings (`-Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -Wmissing-prototypes`). Build directories named `tools/c/build*` are git-ignored.
+
+## Layout
+
+- `lib/*.c` form the static library `mvc2tools`. A module `foo` declares its functions in `lib/foo.h`, prefixed `foo_`.
+- `cmd/*.c` are programs, one per file, named after the file stem and linked with `mvc2tools`.
+- `tests/test_<name>.c` each define `void suite_<name>(void)`. `tests/runner.c` runs them as `tools_c_tests`. CMake lists the suites in `test_suites.inc` in the build directory. The tests get the repo root as `MVC2_REPO_ROOT` and write their scratch files under `<build>/test_tmp` (`MVC2_TEST_TMP`, through `test_tmp()`).
+- CMake globs all three folders. After adding a file, run the configure step again.
+
+## Modules
+
+- `util`: the helpers that copy Python behaviour (integers, strings, files, an insertion-ordered string map, a growable string buffer and array).
+- `pyre`: Python's `re` calls (compile with I/M/S, match, search, fullmatch with pos and endpos, finditer, findall, sub and subn with Python templates or a callback, split, escape) over PCRE2, linked statically. `pyre.h` lists the bridged differences and the limits. `tests/test_pyre.c` holds fixed cases taken from Python.
+- `constants`: the tables and constants of `constants.py` up to `BACK_STEP_TBL`, in the Python's order, with lookups by key. `MovePhysicsSummary` and `compute_move_physics` are not ported yet.
+- `pl_dat`: the `PLXX_DAT.BIN` archives of `pl_dat.py` (LZ, twiddled cells, palettes and forms, sprites, nearest-neighbour scaling, PNG with stored deflate blocks, `patch_pl_dat`).
+- `csrc`: the C source reader of `csrc.py` before the walker (comment stripping, functions, jump and integer tables, `c_eval` with its three outcomes, guards and blocks, the switch skips). `tests/csrc_cases.inc` holds expected values taken from the Python.
+- `csrc_walk`: the walker half of `csrc.py`, `FunctionWalker` and `referenced_functions`. A walker is an object with a create, a walk and a free call, and it keeps its state between walks as the Python's does. Version sets hold at most 64 distinct versions, and the walker keeps `defs` by pointer.
+- `move_catalog_src`: the first part of `move_catalog.py`: `_Src`, `_src_from_text`, `_load_src` (without its cache), `_Defs` and `_parse_defs`.
+- `c_data`: the character data reader and writer of `c_data.py`. It parses `data/*.c`, `include/plXX_def.h` and `src/s_plXX.c`, compiles the four character binaries, edits boxes, and saves the `.c` files and the tables in `pl_act.c`, `pl_bounce.c` and `pl_com.c`.
+- `pyfloat`: Python's float conversions: `float(str)` (underscores, `inf` and `nan`, Unicode spaces and digits), `repr` and `str`, `format(x, spec)` without `,`, `_` or `n`, `round(x, n)`, and `fmt % x` for one `e`, `E`, `f`, `F`, `g` or `G` conversion. All of them are exact, with big integers, so halfway cases and the shortest `repr` match Python. The 32-bit mingw `strtod` is not correctly rounded, so no module uses `strtod` or a `printf` float format. `pyfloat.h` lists the limits.
+- `dump`: the interface of the text dumps. `dump_pldat.c` writes `pldat/PLXX.txt`. `dump_cdata.c` and `dump_cdata_chars.c` write `cdata/constants.txt`, `cdata/charXX.txt`, `cdata/global.txt` and `cdata/savers.txt`. `dump_csrc.c` writes `csrc/<stem>.txt` for every `src/*.c`. `dump_walk.c` writes `walk/sweep/<stem>.txt`: three walkers over every function of every `src/*.c`, then `referenced_functions` with and without the live lines. It also holds the printers of the walker's output, which the scratch replay of the real calls uses. `MVC2_DUMP_SAMPLE` sets the sample step of the sampled lines (default 4 for `pldat`, 1 for `csrc` and `walk`).
+
+## reader_dump
+
+```
+reader_dump --root <repo> --out <dir> [--section csrc|cdata|pldat|walk|all] [--chars 00,01,...]
+```
+
+`--root` defaults to the first directory upward from the current one that holds `tools/c/CMakeLists.txt`. `all` includes `walk`. `--chars` has no effect on `csrc` and `walk`. The dump is compared with the output of a scratch Python script that calls the real Python module. Those scripts, and the replay programs that check calls recorded from the Python, are kept out of the tree.
