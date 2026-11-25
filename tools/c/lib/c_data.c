@@ -1,0 +1,1251 @@
+/* c_data.c: the core of c_data.py: C_CONSTANTS and eval_c_int, the data classes, the editing helpers, the binary
+ * compilers for Parts 5 to 8 and the code tables (atck_gauge_tbl, bounce_rules, cancel_rules, chain tables).
+ * The character parsers are in c_data_load.c and the C writers in c_data_save.c. */
+#include "c_data.h"
+
+#include <ctype.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "c_data_priv.h"
+#include "constants.h"
+#include "pyfloat.h"
+#include "pyre.h"
+
+/* ---- the pool and the shared helpers ---- */
+
+static VEC(void *) cd_pool;
+
+size_t cd_mark(void)
+{
+    return cd_pool.n;
+}
+
+void cd_release(size_t mark)
+{
+    while (cd_pool.n > mark) free(cd_pool.v[--cd_pool.n]);
+}
+
+char *cd_tmp(char *s)
+{
+    if (s) VEC_PUSH(&cd_pool, s);
+    return s;
+}
+
+char *cd_grp(const PyReMatch *m, int g)
+{
+    return cd_tmp(pyre_m_group(m, g));
+}
+
+char *cd_named(const PyReMatch *m, const char *name)
+{
+    return cd_tmp(pyre_m_named(m, name));
+}
+
+char *cd_strip(const char *s)
+{
+    return cd_tmp(util_py_strip(s));
+}
+
+char *cd_fmt(const char *fmt, ...)
+{
+    StrBuf sb;
+    va_list ap;
+    sb_init(&sb);
+    va_start(ap, fmt);
+    sb_vprintf(&sb, fmt, ap);
+    va_end(ap);
+    return cd_tmp(sb_take(&sb));
+}
+
+char *cd_read_source(const char *path, char **err)
+{
+    char *text = util_read_text(path);
+    if (!text) {
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "cannot read %s", path);
+        *err = sb_take(&sb);
+        return NULL;
+    }
+    for (const unsigned char *p = (const unsigned char *)text; *p; p++)
+        if (*p > 0x7f) util_die("%s holds a byte above 0x7f (the sources are ASCII)", path);
+    return text;
+}
+
+char *cd_read_source_or_die(const char *path)
+{
+    char *err = NULL;
+    char *text = cd_read_source(path, &err);
+    if (!text) util_die("%s", err);
+    return text;
+}
+
+char *cd_join(const char *root, const char *rel)
+{
+    return util_path_join(root, rel);
+}
+
+void cd_write_text(const char *path, const char *text)
+{
+    if (!util_write_text(path, text)) util_die("cannot write %s", path);
+}
+
+void cd_sb_hex(StrBuf *sb, int64_t v, int width)
+{
+    char digits[32];
+    uint64_t u = v < 0 ? 0 - (uint64_t)v : (uint64_t)v;
+    int n = snprintf(digits, sizeof digits, "%llx", (unsigned long long)u);
+    int total = n + (v < 0 ? 1 : 0);
+    if (v < 0) sb_putc(sb, '-');
+    for (int i = total; i < width; i++) sb_putc(sb, '0');
+    sb_puts(sb, digits);
+}
+
+void cd_sb_int(StrBuf *sb, int64_t v)
+{
+    sb_printf(sb, "%lld", (long long)v);
+}
+
+void cd_sb_int_w(StrBuf *sb, int64_t v, int width)
+{
+    sb_printf(sb, "%*lld", width, (long long)v);
+}
+
+void cd_sb_rjust(StrBuf *sb, const char *s, size_t width)
+{
+    size_t n = strlen(s);
+    for (size_t i = n; i < width; i++) sb_putc(sb, ' ');
+    sb_puts(sb, s);
+}
+
+void cd_sb_ljust(StrBuf *sb, const char *s, size_t width)
+{
+    size_t n = strlen(s);
+    sb_puts(sb, s);
+    for (size_t i = n; i < width; i++) sb_putc(sb, ' ');
+}
+
+void cd_parse_int_list(const char *s, IntVec *out)
+{
+    size_t mk = cd_mark();
+    StrList parts = util_py_split(s, ",");
+    for (size_t i = 0; i < parts.n; i++) {
+        char *t = cd_strip(parts.v[i]);
+        int64_t v;
+        if (!*t) continue;
+        if (!util_py_int(t, 0, &v)) util_die("ValueError: invalid literal for int() with base 0: '%s'", t);
+        VEC_PUSH(out, v);
+    }
+    strlist_free(&parts);
+    cd_release(mk);
+}
+
+void cd_eval_int_list(const char *s, IntVec *out)
+{
+    size_t mk = cd_mark();
+    StrList parts = util_py_split(s, ",");
+    for (size_t i = 0; i < parts.n; i++) {
+        char *t = cd_strip(parts.v[i]);
+        if (!*t) continue;
+        VEC_PUSH(out, c_data_eval_c_int(parts.v[i], NULL));
+    }
+    strlist_free(&parts);
+    cd_release(mk);
+}
+
+void cd_split_commas_nonempty(const char *s, StrList *out)
+{
+    size_t mk = cd_mark();
+    StrList parts = util_py_split(s, ",");
+    for (size_t i = 0; i < parts.n; i++) {
+        char *t = cd_strip(parts.v[i]);
+        if (*t) strlist_push(out, t);
+    }
+    strlist_free(&parts);
+    cd_release(mk);
+}
+
+/* float(s): after the surrounding whitespace, a sign, then inf, infinity, nan (any case) or a decimal number with
+ * optional fraction and exponent, where a single underscore may stand between two digits. */
+static bool scan_digits(const char *s, size_t *i)
+{
+    size_t k = *i;
+    if (!isdigit((unsigned char)s[k])) return false;
+    for (;;) {
+        while (isdigit((unsigned char)s[k])) k++;
+        if (s[k] == '_' && isdigit((unsigned char)s[k + 1])) {
+            k++;
+            continue;
+        }
+        break;
+    }
+    *i = k;
+    return true;
+}
+
+static bool ieq(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++)
+        if (tolower((unsigned char)*a) != *b) return false;
+    return *a == *b;
+}
+
+bool cd_py_float(const char *s, double *out)
+{
+    size_t mk = cd_mark();
+    char *t = cd_strip(s);
+    size_t i = 0;
+    bool neg = false, ok = false;
+    if (t[i] == '+' || t[i] == '-') neg = t[i++] == '-';
+    if (ieq(t + i, "inf") || ieq(t + i, "infinity")) {
+        *out = neg ? -HUGE_VAL : HUGE_VAL;
+        ok = true;
+    } else if (ieq(t + i, "nan")) {
+        *out = neg ? -NAN : NAN;
+        ok = true;
+    } else {
+        size_t k = i;
+        bool digits = false;
+        if (isdigit((unsigned char)t[k])) {
+            digits = scan_digits(t, &k);
+            if (t[k] == '.') {
+                k++;
+                if (isdigit((unsigned char)t[k])) scan_digits(t, &k);
+            }
+        } else if (t[k] == '.' && isdigit((unsigned char)t[k + 1])) {
+            k++;
+            digits = scan_digits(t, &k);
+        }
+        if (digits && (t[k] == 'e' || t[k] == 'E')) {
+            size_t e = k + 1;
+            if (t[e] == '+' || t[e] == '-') e++;
+            if (scan_digits(t, &e)) k = e;
+        }
+        if (digits && t[k] == '\0') {
+            StrBuf sb;
+            sb_init(&sb);
+            for (size_t j = 0; t[j]; j++)
+                if (t[j] != '_') sb_putc(&sb, t[j]);
+            ok = pyfloat_from_str_n(sb.s, sb.len, out, NULL);
+            sb_free(&sb);
+        }
+    }
+    cd_release(mk);
+    return ok;
+}
+
+/* ---- C_CONSTANTS, eval_c_int, to_s8, ... ---- */
+
+const CDataConst c_data_c_constants[C_DATA_N_C_CONSTANTS] = {
+    {"ZU", 0},
+    {"BU_O", 1},
+    {"AS", 4},
+    {"FLY_SCREEN", 0x20},
+    {"NO_VEC", 0x40},
+    {"NO_ZU", 0x80},
+    {"A_NOM", 0},
+    {"A_HI", 0x02},
+    {"A_LO", 0x04},
+    {"A_GUARD_NG", 0x08},
+    {"A_SPECIAL", 0x10},
+    {"A_HYPER", 0x20},
+    {"K_S", 0x10},
+    {"K_M", 0x20},
+    {"K_L", 0x30},
+    {"K_LOW", 0x80},
+    {"K_LS", 0x90},
+    {"K_LM", 0xA0},
+    {"K_LL", 0xB0},
+    {"K_BACK_MAX", 0x08},
+    {"MARK_N1", 0},
+    {"MARK_N2", 1},
+    {"MARK_N3", 2},
+    {"SC100", 4},
+    {"SC200", 8},
+    {"SC300", 12},
+    {"SD_NOR_S", 5},
+    {"SD_NOR_M", 6},
+    {"SD_NOR_L", 7},
+    {"SD_KIK_S", 9},
+    {"SD_KIK_M", 10},
+    {"SD_KIK_L", 11},
+    {"YK_GD030", 0},
+    {"YK_GD060", 1},
+    {"NO_CHIP", 0x02},
+    {"NO_WEIGHT", 0x04},
+    {"NO_SCALE", 0x08},
+    {"NO_COMBO", 0x10},
+    {"NO_KO", 0x20},
+    {"BLACK_COMBO", 0x40},
+    {"AERIAL_FINISH", 0x80},
+    {"END_OF_DATA", 0x80},
+    {"ATK", 0x80},
+    {"ATE", 0x40},
+    {"CG_ATCK_NG", 0x20},
+    {"CSE", 0x80},
+};
+
+static bool const_find(const char *name, int64_t *v)
+{
+    for (size_t i = 0; i < C_DATA_N_C_CONSTANTS; i++)
+        if (!strcmp(c_data_c_constants[i].name, name)) {
+            *v = c_data_c_constants[i].value;
+            return true;
+        }
+    return false;
+}
+
+bool c_data_eval_c_int_try(const char *expr, const StrMap *extra, int64_t *out)
+{
+    size_t mk = cd_mark();
+    char *s = cd_strip(expr);
+    int64_t total = 0, v;
+    SmapVal sv;
+    StrList parts;
+    bool ok = true;
+    if (!*s) {
+        *out = 0;
+        cd_release(mk);
+        return true;
+    }
+    if (!strchr(s, '|') && const_find(s, &v)) {
+        *out = v;
+        cd_release(mk);
+        return true;
+    }
+    if (extra && smap_len(extra) && smap_get(extra, s, &sv)) {
+        *out = sv.i;
+        cd_release(mk);
+        return true;
+    }
+    parts = util_py_split(s, "|");
+    for (size_t i = 0; i < parts.n && ok; i++) {
+        char *tok = cd_strip(parts.v[i]);
+        if (!*tok) continue;
+        if (const_find(tok, &v)) total |= v;
+        else if (extra && smap_len(extra) && smap_get(extra, tok, &sv)) total |= sv.i;
+        else if (util_py_int(tok, 0, &v)) total |= v;
+        else ok = false;
+    }
+    strlist_free(&parts);
+    if (ok) *out = total;
+    cd_release(mk);
+    return ok;
+}
+
+int64_t c_data_eval_c_int(const char *expr, const StrMap *extra)
+{
+    int64_t v;
+    if (!c_data_eval_c_int_try(expr, extra, &v)) util_die("ValueError in eval_c_int(\"%s\")", expr);
+    return v;
+}
+
+int64_t c_data_to_s8(int64_t val)
+{
+    val &= 0xFF;
+    return val >= 128 ? val - 256 : val;
+}
+
+int64_t c_data_to_u8(int64_t val)
+{
+    return val & 0xFF;
+}
+
+int64_t c_data_to_s16(int64_t val)
+{
+    val &= 0xFFFF;
+    return val >= 32768 ? val - 65536 : val;
+}
+
+char *c_data_strip_c_comments(const char *text)
+{
+    return pyre_sub(pyre_cached("/\\*.*?\\*/", PYRE_S), "", text, 0);
+}
+
+StrList c_data_split_top_level_commas(const char *text)
+{
+    StrList items = {0};
+    int depth_paren = 0, depth_brace = 0;
+    size_t start = 0, n = strlen(text);
+    for (size_t idx = 0; idx < n; idx++) {
+        char ch = text[idx];
+        if (ch == '(') depth_paren++;
+        else if (ch == ')') depth_paren--;
+        else if (ch == '{') depth_brace++;
+        else if (ch == '}') depth_brace--;
+        else if (ch == ',' && depth_paren == 0 && depth_brace == 0) {
+            char *piece = util_xstrndup(text + start, idx - start);
+            char *t = util_py_strip(piece);
+            strlist_push(&items, t);
+            free(t);
+            free(piece);
+            start = idx + 1;
+        }
+    }
+    {
+        char *t = util_py_strip(text + start);
+        if (*t) strlist_push(&items, t);
+        free(t);
+    }
+    return items;
+}
+
+/* ---- the data classes ---- */
+
+static void put_u16(uint8_t *p, int64_t v)
+{
+    p[0] = (uint8_t)(v & 0xFF);
+    p[1] = (uint8_t)((v >> 8) & 0xFF);
+}
+
+static void put_u32(uint8_t *p, uint64_t v)
+{
+    for (int i = 0; i < 4; i++) p[i] = (uint8_t)((v >> (8 * i)) & 0xFF);
+}
+
+size_t c_data_cgframe_byte_size(const CGFrame *f)
+{
+    return f->is_ef ? 8 : 20;
+}
+
+size_t c_data_cgframe_to_bytes(const CGFrame *f, uint8_t out[20])
+{
+    if (f->spr < INT32_MIN || f->spr > INT32_MAX) util_die("struct.error: spr %lld does not fit an int32", (long long)f->spr);
+    out[0] = (uint8_t)(f->prm & 0xFF);
+    out[1] = (uint8_t)(f->ftype & 0xFF);
+    out[2] = (uint8_t)(f->ctr & 0xFF);
+    out[3] = (uint8_t)(f->end & 0xFF);
+    put_u32(out + 4, (uint64_t)f->spr & 0xFFFFFFFFu);
+    if (f->is_ef) return 8;
+    out[8] = (uint8_t)(f->prio & 0xFF);
+    out[9] = (uint8_t)(f->shadow & 0xFF);
+    out[10] = (uint8_t)(f->atck & 0xFF);
+    out[11] = (uint8_t)(f->flag1 & 0xFF);
+    out[12] = (uint8_t)(f->se & 0xFF);
+    out[13] = (uint8_t)(f->zoom & 0xFF);
+    out[14] = (uint8_t)(f->unk & 0xFF);
+    out[15] = (uint8_t)(f->flag2 & 0xFF);
+    put_u16(out + 16, f->rival & 0xFFFF);
+    put_u16(out + 18, f->box & 0xFFFF);
+    return 20;
+}
+
+void c_data_frame_box_to_bytes(const FrameBox *fb, uint8_t out[16])
+{
+    const int64_t v[8] = {fb->atck_box,  fb->atck_box2, fb->body_box0, fb->body_box1,
+                          fb->body_box2, fb->body_box3, fb->catch_box, fb->catch_box2};
+    for (int i = 0; i < 8; i++) put_u16(out + 2 * i, v[i] & 0xFFFF);
+}
+
+void c_data_hit_box_to_bytes(const HitBox *hb, uint8_t out[8])
+{
+    const int64_t v[4] = {hb->x, hb->w, hb->y, hb->h};
+    for (int i = 0; i < 4; i++) {
+        if (v[i] < -32768 || v[i] > 32767) util_die("struct.error: HitBox value %lld does not fit an int16", (long long)v[i]);
+        put_u16(out + 2 * i, v[i] & 0xFFFF);
+    }
+}
+
+bool c_data_hit_box_is_zero(const HitBox *hb)
+{
+    return hb->x == 0 && hb->w == 0 && hb->y == 0 && hb->h == 0;
+}
+
+void c_data_hit_data_to_bytes(const HitData *hd, uint8_t out[28])
+{
+    for (int i = 0; i < C_DATA_HIT_DATA_FIELDS; i++) out[i] = (uint8_t)(hd->v[i] & 0xFF);
+}
+
+bool c_data_hit_data_is_empty(const HitData *hd)
+{
+    for (int i = 0; i < C_DATA_HIT_DATA_FIELDS; i++)
+        if (hd->v[i] != 0) return false;
+    return true;
+}
+
+size_t c_data_seq_byte_size(const CharSequence *seq)
+{
+    size_t total = 0;
+    for (size_t i = 0; i < seq->items.n; i++)
+        total += seq->items.v[i].kind == SEQ_ITEM_FRAME ? c_data_cgframe_byte_size(&seq->items.v[i].frame) : 4;
+    return total;
+}
+
+CGFrame **c_data_seq_frames(const CharSequence *seq, size_t *n)
+{
+    CGFrame **out = util_xmalloc((seq->items.n + 1) * sizeof *out);
+    size_t k = 0;
+    for (size_t i = 0; i < seq->items.n; i++)
+        if (seq->items.v[i].kind == SEQ_ITEM_FRAME) out[k++] = (CGFrame *)&seq->items.v[i].frame;
+    *n = k;
+    return out;
+}
+
+const char *c_data_char_name(int64_t char_id, char *buf, size_t buf_size)
+{
+    const ConstChar *c = constants_char_by_id(char_id);
+    StrBuf sb;
+    if (c) return c->name;
+    sb_init(&sb);
+    sb_puts(&sb, "pl");
+    cd_sb_hex(&sb, char_id, 2);
+    snprintf(buf, buf_size, "%s", sb.s);
+    sb_free(&sb);
+    return buf;
+}
+
+/* ---- the int-keyed dicts ---- */
+
+const char *c_data_intstr_get(const IntStrMap *m, int64_t key)
+{
+    for (size_t i = 0; i < m->n; i++)
+        if (m->v[i].key == key) return m->v[i].val;
+    return NULL;
+}
+
+void c_data_intstr_set(IntStrMap *m, int64_t key, const char *val)
+{
+    for (size_t i = 0; i < m->n; i++)
+        if (m->v[i].key == key) {
+            char *copy = util_xstrdup(val);
+            free(m->v[i].val);
+            m->v[i].val = copy;
+            return;
+        }
+    {
+        IntStr e = {key, util_xstrdup(val)};
+        VEC_PUSH(m, e);
+    }
+}
+
+void c_data_intstr_free(IntStrMap *m)
+{
+    for (size_t i = 0; i < m->n; i++) free(m->v[i].val);
+    VEC_FREE(m);
+}
+
+void c_data_pair_str_map_free(PairStrMap *m)
+{
+    for (size_t i = 0; i < m->n; i++) strlist_free(&m->v[i].list);
+    VEC_FREE(m);
+}
+
+static void free_sequence(CharSequence *s)
+{
+    for (size_t i = 0; i < s->items.n; i++) free(s->items.v[i].target);
+    VEC_FREE(&s->items);
+    free(s->name);
+    free(s->comment);
+    free(s);
+}
+
+static void free_whiff(WhiffGaugeEntry *w)
+{
+    free(w->func_name);
+    free(w->file_path);
+    free(w->move_hint);
+    VEC_FREE(&w->anim_indices);
+}
+
+void c_data_free(CharSourceData *d)
+{
+    size_t it = 0;
+    const char *key;
+    SmapVal val;
+    free(d->header_comment);
+    VEC_FREE(&d->spr_prm);
+    strlist_free(&d->char_tbl);
+    while (smap_next(&d->group_tables, &it, &key, &val)) {
+        strlist_free((StrList *)val.p);
+        free(val.p);
+    }
+    smap_free(&d->group_tables);
+    it = 0;
+    while (smap_next(&d->sequences, &it, &key, &val)) free_sequence(val.p);
+    smap_free(&d->sequences);
+    for (size_t i = 0; i < d->decl_order.n; i++) free(d->decl_order.v[i].name);
+    VEC_FREE(&d->decl_order);
+    VEC_FREE(&d->frame_boxes);
+    VEC_FREE(&d->hit_boxes);
+    for (size_t i = 0; i < d->hit_data.n; i++) free(d->hit_data.v[i].comment);
+    VEC_FREE(&d->hit_data);
+    c_data_intstr_free(&d->atck_names);
+    c_data_intstr_free(&d->sp_names);
+    for (size_t i = 0; i < d->actions.n; i++) {
+        ActionEntry *a = &d->actions.v[i];
+        free(a->seq_name);
+        free(a->display_label);
+        VEC_FREE(&a->atck_candidates);
+        VEC_FREE(&a->whiff_entries);
+        strlist_free(&a->routine_hints);
+    }
+    VEC_FREE(&d->actions);
+    for (size_t i = 0; i < d->whiff_gauges.n; i++) free_whiff(&d->whiff_gauges.v[i]);
+    VEC_FREE(&d->whiff_gauges);
+    for (size_t i = 0; i < d->projectile_atck_map.n; i++) VEC_FREE(&d->projectile_atck_map.v[i].list);
+    VEC_FREE(&d->projectile_atck_map);
+    memset(d, 0, sizeof *d);
+}
+
+/* ---- editing helpers ---- */
+
+StrList c_data_count_frame_box_users(const CharSourceData *d, int64_t fb_idx)
+{
+    StrList users = {0};
+    size_t it = 0;
+    const char *key;
+    SmapVal val;
+    while (smap_next(&d->sequences, &it, &key, &val)) {
+        const CharSequence *seq = val.p;
+        for (size_t i = 0; i < seq->items.n; i++) {
+            const SeqItem *s = &seq->items.v[i];
+            if (s->kind == SEQ_ITEM_FRAME && s->frame.box == fb_idx) {
+                strlist_push(&users, key);
+                break;
+            }
+        }
+    }
+    return users;
+}
+
+static bool slot_in(const int64_t *slots, size_t n, int64_t v)
+{
+    for (size_t i = 0; i < n; i++)
+        if (slots[i] == v) return true;
+    return false;
+}
+
+IntVec c_data_count_hit_box_users(const CharSourceData *d, int64_t hb_idx)
+{
+    IntVec users = {0};
+    if (hb_idx <= 0) return users;
+    for (size_t idx = 0; idx < d->frame_boxes.n; idx++) {
+        const FrameBox *fb = &d->frame_boxes.v[idx];
+        int64_t slots[8];
+        size_t n = 0;
+        slots[n++] = fb->atck_box & CONST_BOX_MASK;
+        slots[n++] = fb->atck_box2 & CONST_BOX_MASK;
+        slots[n++] = fb->body_box0 & CONST_BOX_MASK;
+        slots[n++] = fb->body_box1 & CONST_BOX_MASK;
+        slots[n++] = fb->body_box2 & CONST_BOX_MASK;
+        slots[n++] = fb->body_box3 & CONST_BOX_MASK;
+        slots[n++] = fb->catch_box & CONST_BOX_MASK;
+        if (0 < fb->catch_box2 && fb->catch_box2 < 0x8000) slots[n++] = fb->catch_box2 & CONST_BOX_MASK;
+        if (slot_in(slots, n, hb_idx)) VEC_PUSH(&users, (int64_t)idx);
+    }
+    return users;
+}
+
+int64_t c_data_allocate_hit_box(CharSourceData *d, const HitBox *initial)
+{
+    /* used: the Python set of slot numbers in use. Only slots below PUSH_BOX_BASE are ever asked about, so a table of 256
+     * flags stands for it. */
+    bool used[256] = {false};
+    HitBox box = initial ? *initial : (HitBox){-40, 25, -55, 20};
+    int64_t limit;
+    used[0] = true;
+    for (size_t k = 0; k < d->frame_boxes.n; k++) {
+        const FrameBox *fb = &d->frame_boxes.v[k];
+        int64_t vals[8];
+        size_t n = 0;
+        vals[n++] = fb->atck_box;
+        vals[n++] = fb->atck_box2;
+        vals[n++] = fb->body_box0;
+        vals[n++] = fb->body_box1;
+        vals[n++] = fb->body_box2;
+        vals[n++] = fb->body_box3;
+        vals[n++] = fb->catch_box;
+        if (0 < fb->catch_box2 && fb->catch_box2 < 0x8000) vals[n++] = fb->catch_box2;
+        for (size_t i = 0; i < n; i++) {
+            int64_t x = vals[i] & CONST_BOX_MASK;
+            if (x > 0 && x < 256) used[x] = true;
+        }
+    }
+    for (size_t i = 0; i < d->hit_data.n; i++) {
+        const HitData *hd = &d->hit_data.v[i];
+        if (hd->range_box > 0 && hd->range_box < 256) used[hd->range_box] = true;
+        if (hd->range_box2 > 0 && hd->range_box2 < 256) used[hd->range_box2] = true;
+    }
+    limit = (int64_t)d->hit_boxes.n < 240 ? (int64_t)d->hit_boxes.n : 240;
+    for (int64_t i = limit - 1; i > 0; i--)
+        if (!used[i] && c_data_hit_box_is_zero(&d->hit_boxes.v[i])) {
+            d->hit_boxes.v[i] = box;
+            return i;
+        }
+    limit = (int64_t)d->hit_boxes.n < CONST_PUSH_BOX_BASE ? (int64_t)d->hit_boxes.n : CONST_PUSH_BOX_BASE;
+    for (int64_t i = 1; i < limit; i++)
+        if (!used[i] && c_data_hit_box_is_zero(&d->hit_boxes.v[i])) {
+            d->hit_boxes.v[i] = box;
+            return i;
+        }
+    while ((int64_t)d->hit_boxes.n < CONST_PUSH_BOX_BASE + 4) {
+        HitBox z = {0, 0, 0, 0};
+        VEC_PUSH(&d->hit_boxes, z);
+    }
+    VEC_PUSH(&d->hit_boxes, box);
+    return (int64_t)d->hit_boxes.n - 1;
+}
+
+int64_t c_data_clone_frame_box(CharSourceData *d, int64_t fb_idx)
+{
+    FrameBox src = {0};
+    if (0 <= fb_idx && fb_idx < (int64_t)d->frame_boxes.n) src = d->frame_boxes.v[fb_idx];
+    VEC_PUSH(&d->frame_boxes, src);
+    return (int64_t)d->frame_boxes.n - 1;
+}
+
+/* ---- compiling Parts 5 to 8 ---- */
+
+static int64_t offset_of(const StrMap *offsets, const char *sym)
+{
+    SmapVal v;
+    if (!smap_get(offsets, sym, &v)) util_die("KeyError: '%s'", sym);
+    return v.i;
+}
+
+static const StrList *group_table(const CharSourceData *d, const char *sym)
+{
+    SmapVal v;
+    if (!smap_get(&d->group_tables, sym, &v)) util_die("KeyError: '%s'", sym);
+    return v.p;
+}
+
+static const CharSequence *sequence_of(const CharSourceData *d, const char *sym)
+{
+    SmapVal v;
+    if (!smap_get(&d->sequences, sym, &v)) util_die("KeyError: '%s'", sym);
+    return v.p;
+}
+
+uint8_t *c_data_compile_char_bin(const CharSourceData *d, size_t *len)
+{
+    StrMap offsets;
+    size_t cursor = 0, pos = 0;
+    char name[64];
+    uint8_t *buf;
+    smap_init(&offsets);
+
+    snprintf(name, sizeof name, "spr_prm_%02llx", (long long)d->char_id);
+    smap_set(&offsets, name, smap_val_i((int64_t)cursor));
+    cursor += d->spr_prm.n * 16;
+
+    snprintf(name, sizeof name, "char_tbl_%02llx", (long long)d->char_id);
+    smap_set(&offsets, name, smap_val_i((int64_t)cursor));
+    cursor += d->char_tbl.n * 4;
+
+    for (size_t i = 0; i < d->decl_order.n; i++) {
+        const DeclEntry *e = &d->decl_order.v[i];
+        smap_set(&offsets, e->name, smap_val_i((int64_t)cursor));
+        if (e->is_tbl) cursor += group_table(d, e->name)->n * 4;
+        else cursor += c_data_seq_byte_size(sequence_of(d, e->name));
+    }
+
+    buf = util_xcalloc(cursor ? cursor : 1, 1);
+
+    for (size_t i = 0; i < d->spr_prm.n; i++) {
+        for (int k = 0; k < 8; k++) put_u16(buf + pos + 2 * (size_t)k, d->spr_prm.v[i].row[k] & 0xFFFF);
+        pos += 16;
+    }
+    for (size_t i = 0; i < d->char_tbl.n; i++) {
+        const char *sym = d->char_tbl.v[i];
+        put_u32(buf + pos, strcmp(sym, "0") == 0 ? 0 : (uint64_t)offset_of(&offsets, sym));
+        pos += 4;
+    }
+    for (size_t i = 0; i < d->decl_order.n; i++) {
+        const DeclEntry *e = &d->decl_order.v[i];
+        if (e->is_tbl) {
+            const StrList *ptrs = group_table(d, e->name);
+            for (size_t k = 0; k < ptrs->n; k++) {
+                const char *t = ptrs->v[k];
+                put_u32(buf + pos, strcmp(t, "0") == 0 ? 0 : (uint64_t)offset_of(&offsets, t));
+                pos += 4;
+            }
+        } else {
+            const CharSequence *seq = sequence_of(d, e->name);
+            for (size_t k = 0; k < seq->items.n; k++) {
+                const SeqItem *it = &seq->items.v[k];
+                if (it->kind == SEQ_ITEM_FRAME) {
+                    uint8_t b[20];
+                    size_t n = c_data_cgframe_to_bytes(&it->frame, b);
+                    memcpy(buf + pos, b, n);
+                    pos += n;
+                } else if (it->kind == SEQ_ITEM_NEXT) {
+                    put_u32(buf + pos, strcmp(it->target, "0") == 0 ? 0 : (uint64_t)offset_of(&offsets, it->target));
+                    pos += 4;
+                } else {
+                    put_u32(buf + pos, (uint64_t)it->value & 0xFFFFFFFFu);
+                    pos += 4;
+                }
+            }
+        }
+    }
+    if (pos != cursor) util_die("AssertionError: compile_char_bin wrote %zu of %zu bytes", pos, cursor);
+    smap_free(&offsets);
+    *len = cursor;
+    return buf;
+}
+
+uint8_t *c_data_compile_frame_box_bin(const FrameBox *v, size_t n, size_t *len)
+{
+    uint8_t *buf = util_xmalloc(n * 16 + 1);
+    for (size_t i = 0; i < n; i++) c_data_frame_box_to_bytes(&v[i], buf + i * 16);
+    *len = n * 16;
+    return buf;
+}
+
+uint8_t *c_data_compile_hit_box_bin(const HitBox *v, size_t n, size_t *len)
+{
+    uint8_t *buf = util_xmalloc(n * 8 + 1);
+    for (size_t i = 0; i < n; i++) c_data_hit_box_to_bytes(&v[i], buf + i * 8);
+    *len = n * 8;
+    return buf;
+}
+
+uint8_t *c_data_compile_hit_data_bin(const HitData *v, size_t n, size_t min_rows, size_t *len)
+{
+    size_t raw = n * 28, min_bytes = min_rows * 28, total = raw < min_bytes ? min_bytes : raw;
+    uint8_t *buf = util_xcalloc(total + 1, 1);
+    for (size_t i = 0; i < n; i++) c_data_hit_data_to_bytes(&v[i], buf + i * 28);
+    *len = total;
+    return buf;
+}
+
+/* ---- atck_gauge_tbl, bounce_rules, cancel_rules, chain tables ---- */
+
+int64_t c_data_parse_atck_gauge_tbl(const char *root, IntVec *vals)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_act.c"));
+    char *text = cd_tmp(cd_read_source_or_die(path));
+    StrList lines = util_py_splitlines(text, false);
+    PyRe *re = pyre_cached("static\\s+Sint16\\s+atck_gauge_tbl\\s*\\[\\s*4\\s*\\]\\s*=\\s*\\{([^}]+)\\}", 0);
+    int64_t found = -1;
+    for (size_t i = 0; i < lines.n; i++) {
+        PyReMatch *m = pyre_search(re, lines.v[i], 0, PYRE_END);
+        if (m) {
+            cd_parse_int_list(cd_grp(m, 1), vals);
+            pyre_match_free(m);
+            found = (int64_t)i + 1;
+            break;
+        }
+    }
+    strlist_free(&lines);
+    if (found < 0) {
+        static const int64_t dflt[4] = {2, 6, 8, 8};
+        for (int i = 0; i < 4; i++) VEC_PUSH(vals, dflt[i]);
+    }
+    cd_release(mk);
+    return found;
+}
+
+bool c_data_save_atck_gauge_tbl(const char *root, const int64_t *values, size_t n)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_act.c"));
+    char *text = cd_tmp(cd_read_source_or_die(path));
+    PyRe *re = pyre_cached("(static\\s+Sint16\\s+atck_gauge_tbl\\s*\\[\\s*4\\s*\\]\\s*=\\s*\\{)[^}]+(\\})", 0);
+    StrBuf tpl;
+    char *new_text;
+    size_t count = 0;
+    sb_init(&tpl);
+    sb_puts(&tpl, "\\g<1> ");
+    for (size_t i = 0; i < n && i < 4; i++) {
+        if (i) sb_puts(&tpl, ", ");
+        cd_sb_int(&tpl, values[i]);
+    }
+    sb_puts(&tpl, " \\g<2>");
+    new_text = cd_tmp(pyre_subn(re, tpl.s, text, 1, &count));
+    sb_free(&tpl);
+    if (count == 0) {
+        cd_release(mk);
+        return false;
+    }
+    cd_write_text(path, new_text);
+    cd_release(mk);
+    return true;
+}
+
+bool c_data_save_whiff_gauge_entry(WhiffGaugeEntry *entry, int64_t new_amount)
+{
+    size_t mk = cd_mark();
+    char *text = cd_tmp(cd_read_source_or_die(entry->file_path));
+    StrList lines = util_py_splitlines(text, true);
+    int64_t idx = entry->line_no - 1;
+    PyRe *re = pyre_cached("(pl_gauge_add\\s*\\(\\s*\\w+\\s*,\\s*)-?\\d+(\\s*\\))", 0);
+    StrBuf tpl, all;
+    char *updated;
+    size_t count = 0;
+    if (idx < 0 || idx >= (int64_t)lines.n) {
+        strlist_free(&lines);
+        cd_release(mk);
+        return false;
+    }
+    sb_init(&tpl);
+    sb_puts(&tpl, "\\g<1>");
+    cd_sb_int(&tpl, new_amount);
+    sb_puts(&tpl, "\\g<2>");
+    updated = cd_tmp(pyre_subn(re, tpl.s, lines.v[idx], 1, &count));
+    sb_free(&tpl);
+    if (count == 0) {
+        strlist_free(&lines);
+        cd_release(mk);
+        return false;
+    }
+    sb_init(&all);
+    for (size_t i = 0; i < lines.n; i++) sb_puts(&all, (int64_t)i == idx ? updated : lines.v[i]);
+    cd_write_text(entry->file_path, all.s);
+    sb_free(&all);
+    strlist_free(&lines);
+    entry->amount = new_amount;
+    cd_release(mk);
+    return true;
+}
+
+static const char *const bounce_prop_syms[5] = {
+    "BOUNCE_PROP_NONE", "BOUNCE_PROP_GROUND", "BOUNCE_PROP_GROUND_FORCED", "BOUNCE_PROP_WALL", "BOUNCE_PROP_WALL_FORCED",
+};
+
+/* the tokens of `{ a, b, c }` as the parsers split them: t.strip() for t in s.split(",") if t.strip() */
+static StrList brace_parts(const char *inner)
+{
+    StrList parts = {0};
+    cd_split_commas_nonempty(inner, &parts);
+    return parts;
+}
+
+static int64_t py_int0(const char *s)
+{
+    int64_t v;
+    if (!util_py_int(s, 0, &v)) util_die("ValueError: invalid literal for int() with base 0: '%s'", s);
+    return v;
+}
+
+void c_data_parse_bounce_rules(const char *root, BounceVec *out)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_bounce.c"));
+    char *text;
+    PyReMatch *m;
+    StrList lines;
+    PyRe *row_re = pyre_cached("\\{([^}]*)\\}\\s*,?\\s*(?:/\\*(.*?)\\*/)?", 0);
+    if (!util_file_exists(path)) {
+        cd_release(mk);
+        return;
+    }
+    text = cd_tmp(cd_read_source_or_die(path));
+    m = pyre_search(pyre_cached("static\\s+const\\s+BOUNCE_RULE\\s+bounce_rules\\s*\\[\\s*\\]\\s*=\\s*\\{(.*?)\\}\\s*;", PYRE_S), text, 0,
+                    PYRE_END);
+    if (!m) {
+        cd_release(mk);
+        return;
+    }
+    lines = util_py_splitlines(cd_grp(m, 1), false);
+    pyre_match_free(m);
+    for (size_t li = 0; li < lines.n; li++) {
+        PyReMatch *rm = pyre_search(row_re, lines.v[li], 0, PYRE_END);
+        StrList parts;
+        BounceRule r;
+        int id;
+        if (!rm) continue;
+        parts = brace_parts(cd_grp(rm, 1));
+        if (parts.n < 5) {
+            strlist_free(&parts);
+            pyre_match_free(rm);
+            continue;
+        }
+        memset(&r, 0, sizeof r);
+        r.pl_type = constants_char_sym_to_id(parts.v[0], &id) ? id : -1;
+        if (r.pl_type < 0) r.pl_type = py_int0(parts.v[0]);
+        r.atck_no = constants_atck_name_to_id(parts.v[1], &id) ? id : -1;
+        if (r.atck_no < 0) r.atck_no = py_int0(parts.v[1]);
+        r.need_air = py_int0(parts.v[2]);
+        r.prop = -1;
+        for (int k = 0; k < 5; k++)
+            if (!strcmp(bounce_prop_syms[k], parts.v[3])) r.prop = k;
+        if (r.prop < 0) r.prop = py_int0(parts.v[3]);
+        r.no_fly_screen = py_int0(parts.v[4]);
+        r.height = 0.0;
+        if (parts.n >= 6) {
+            char *h_s = cd_tmp(util_py_rstrip_chars(parts.v[5], "fF"));
+            double h;
+            if (cd_py_float(h_s, &h)) r.height = h;
+        }
+        {
+            char *cmt = cd_grp(rm, 2);
+            r.comment = util_py_strip(cmt ? cmt : "");
+        }
+        VEC_PUSH(out, r);
+        strlist_free(&parts);
+        pyre_match_free(rm);
+    }
+    strlist_free(&lines);
+    cd_release(mk);
+}
+
+bool c_data_save_bounce_rules(const char *root, const BounceRule *rules, size_t n)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_bounce.c"));
+    char *text;
+    PyRe *re;
+    StrBuf body, tpl;
+    char *new_text;
+    size_t count = 0;
+    if (!util_file_exists(path)) {
+        cd_release(mk);
+        return false;
+    }
+    text = cd_tmp(cd_read_source_or_die(path));
+    re = pyre_cached("(static\\s+const\\s+BOUNCE_RULE\\s+bounce_rules\\s*\\[\\s*\\]\\s*=\\s*\\{)(.*?)(\\}\\s*;)", PYRE_S);
+    sb_init(&body);
+    sb_putc(&body, '\n'); /* "\n".join([""] + lines + [""]): a newline before and after every rule */
+    for (size_t i = 0; i < n; i++) {
+        const BounceRule *r = &rules[i];
+        const ConstChar *c;
+        char namebuf[32], symbuf[32];
+        const char *char_name, *char_sym, *atck_sym, *prop_sym;
+        StrBuf cmt, atck_num, prop_num, h;
+        if (r->prop == 0) continue;
+        c = constants_char_by_id(r->pl_type);
+        if (c) {
+            char_name = c->name;
+            char_sym = c->sym;
+        } else {
+            char_name = c_data_char_name(r->pl_type, namebuf, sizeof namebuf);
+            snprintf(symbuf, sizeof symbuf, "%lld", (long long)r->pl_type);
+            char_sym = symbuf;
+        }
+        sb_init(&atck_num);
+        atck_sym = constants_standard_atck_name(r->atck_no);
+        if (!atck_sym) {
+            cd_sb_int(&atck_num, r->atck_no);
+            atck_sym = atck_num.s;
+        }
+        sb_init(&prop_num);
+        if (r->prop >= 0 && r->prop < 5) prop_sym = bounce_prop_syms[r->prop];
+        else {
+            cd_sb_int(&prop_num, r->prop);
+            prop_sym = prop_num.s;
+        }
+        sb_init(&cmt);
+        if (r->comment && *r->comment) sb_puts(&cmt, r->comment);
+        else {
+            sb_printf(&cmt, "%s atck 0x", char_name);
+            cd_sb_hex(&cmt, r->atck_no, 2);
+        }
+        sb_init(&h);
+        pyfloat_format_sb(&h, r->height, ".2f");
+        sb_puts(&body, "\t{ ");
+        cd_sb_ljust(&body, char_sym, 18);
+        sb_puts(&body, ", ");
+        cd_sb_ljust(&body, atck_sym, 14);
+        sb_puts(&body, ", ");
+        cd_sb_int(&body, r->need_air);
+        sb_puts(&body, ", ");
+        cd_sb_ljust(&body, prop_sym, 24);
+        sb_puts(&body, ", ");
+        cd_sb_int(&body, r->no_fly_screen);
+        sb_printf(&body, ", %sf },\t/* %s */\n", h.s, cmt.s);
+        sb_free(&cmt);
+        sb_free(&atck_num);
+        sb_free(&prop_num);
+        sb_free(&h);
+    }
+    sb_init(&tpl);
+    sb_puts(&tpl, "\\g<1>");
+    sb_puts(&tpl, body.s);
+    sb_puts(&tpl, "\\g<3>");
+    new_text = cd_tmp(pyre_subn(re, tpl.s, text, 1, &count));
+    sb_free(&tpl);
+    sb_free(&body);
+    if (count == 0) {
+        cd_release(mk);
+        return false;
+    }
+    cd_write_text(path, new_text);
+    cd_release(mk);
+    return true;
+}
+
+void c_data_parse_cancel_rules(const char *root, CancelVec *out)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_com.c"));
+    char *text;
+    PyReMatch *m;
+    StrList lines;
+    PyRe *row_re = pyre_cached("\\{([^}]*)\\}\\s*,?\\s*(?:/\\*(.*?)\\*/)?", 0);
+    if (!util_file_exists(path)) {
+        cd_release(mk);
+        return;
+    }
+    text = cd_tmp(cd_read_source_or_die(path));
+    m = pyre_search(pyre_cached("/\\*\\s*CANCEL_RULES_BEGIN\\s*\\*/(.*?)/\\*\\s*CANCEL_RULES_END\\s*\\*/", PYRE_S), text, 0, PYRE_END);
+    if (!m) {
+        cd_release(mk);
+        return;
+    }
+    lines = util_py_splitlines(cd_grp(m, 1), false);
+    pyre_match_free(m);
+    for (size_t li = 0; li < lines.n; li++) {
+        PyReMatch *rm = pyre_search(row_re, lines.v[li], 0, PYRE_END);
+        StrList parts;
+        CancelRule r;
+        int id;
+        if (!rm) continue;
+        parts = brace_parts(cd_grp(rm, 1));
+        if (parts.n < 4) {
+            strlist_free(&parts);
+            pyre_match_free(rm);
+            continue;
+        }
+        memset(&r, 0, sizeof r);
+        r.pl_type = constants_char_sym_to_id(parts.v[0], &id) ? id : -1;
+        if (r.pl_type < 0) r.pl_type = py_int0(parts.v[0]);
+        if (r.pl_type == 0xFF) {
+            strlist_free(&parts);
+            pyre_match_free(rm);
+            continue;
+        }
+        r.act_kind = py_int0(parts.v[1]);
+        r.move_id = constants_atck_name_to_id(parts.v[2], &id) ? id : -1;
+        if (r.move_id < 0) r.move_id = py_int0(parts.v[2]);
+        r.flags = py_int0(parts.v[3]);
+        {
+            char *cmt = cd_grp(rm, 2);
+            r.comment = util_py_strip(cmt ? cmt : "");
+        }
+        VEC_PUSH(out, r);
+        strlist_free(&parts);
+        pyre_match_free(rm);
+    }
+    strlist_free(&lines);
+    cd_release(mk);
+}
+
+bool c_data_save_cancel_rules(const char *root, const CancelRule *rules, size_t n)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_com.c"));
+    char *text;
+    PyRe *re;
+    StrBuf body, tpl;
+    char *new_text;
+    size_t count = 0;
+    if (!util_file_exists(path)) {
+        cd_release(mk);
+        return false;
+    }
+    text = cd_tmp(cd_read_source_or_die(path));
+    re = pyre_cached("(/\\*\\s*CANCEL_RULES_BEGIN\\s*\\*/)(.*?)(/\\*\\s*CANCEL_RULES_END\\s*\\*/)", PYRE_S);
+    sb_init(&body);
+    sb_putc(&body, '\n');
+    for (size_t i = 0; i < n; i++) {
+        const CancelRule *r = &rules[i];
+        const ConstChar *c;
+        char namebuf[32], symbuf[32];
+        const char *char_name, *char_sym;
+        StrBuf id_str, cmt;
+        if (r->flags == 0) continue;
+        c = constants_char_by_id(r->pl_type);
+        if (c) {
+            char_name = c->name;
+            char_sym = c->sym;
+        } else {
+            char_name = c_data_char_name(r->pl_type, namebuf, sizeof namebuf);
+            snprintf(symbuf, sizeof symbuf, "%lld", (long long)r->pl_type);
+            char_sym = symbuf;
+        }
+        sb_init(&id_str);
+        if (r->act_kind == 0) {
+            const char *nm = constants_standard_atck_name(r->move_id);
+            if (nm) sb_puts(&id_str, nm);
+            else {
+                sb_puts(&id_str, "0x");
+                cd_sb_hex(&id_str, r->move_id, 2);
+            }
+        } else cd_sb_int(&id_str, r->move_id);
+        sb_init(&cmt);
+        if (r->comment && *r->comment) sb_puts(&cmt, r->comment);
+        else sb_printf(&cmt, "%s %s %s", char_name, r->act_kind == 1 ? "sp" : "atck", id_str.s);
+        sb_puts(&body, "\t{ ");
+        cd_sb_ljust(&body, char_sym, 18);
+        sb_puts(&body, ", ");
+        cd_sb_int(&body, r->act_kind);
+        sb_puts(&body, ", ");
+        cd_sb_ljust(&body, id_str.s, 14);
+        sb_puts(&body, ", 0x");
+        cd_sb_hex(&body, r->flags, 2);
+        sb_printf(&body, " },\t/* %s */\n", cmt.s);
+        sb_free(&id_str);
+        sb_free(&cmt);
+    }
+    sb_puts(&body, "\t"); /* the closing "\t" of lines.append("\t") */
+    sb_init(&tpl);
+    sb_puts(&tpl, "\\g<1>");
+    sb_puts(&tpl, body.s);
+    sb_puts(&tpl, "\\g<3>");
+    new_text = cd_tmp(pyre_subn(re, tpl.s, text, 1, &count));
+    sb_free(&tpl);
+    sb_free(&body);
+    if (count == 0) {
+        cd_release(mk);
+        return false;
+    }
+    cd_write_text(path, new_text);
+    cd_release(mk);
+    return true;
+}
+
+void c_data_parse_chain_tables(const char *root, int64_t char_id, StrMap *out)
+{
+    size_t mk = cd_mark();
+    char name[64];
+    char *path, *raw, *text;
+    PyReIter *it;
+    PyReMatch *m;
+    smap_init(out);
+    snprintf(name, sizeof name, "src/s_pl%02llx.c", (long long)char_id);
+    path = cd_tmp(cd_join(root, name));
+    if (!util_file_exists(path)) {
+        cd_release(mk);
+        return;
+    }
+    raw = cd_tmp(cd_read_source_or_die(path));
+    text = cd_tmp(c_data_strip_c_comments(raw));
+    it = pyre_finditer(pyre_cached("static\\s+Sint8\\s+(\\w+_tbl)\\s*\\[\\s*4\\s*\\]\\s*=\\s*\\{([^}]*)\\}", 0), text, 0, PYRE_END);
+    while ((m = pyre_iter_next(it)) != NULL) {
+        IntVec vals = {0};
+        cd_parse_int_list(cd_grp(m, 2), &vals);
+        if (vals.n == 4) {
+            char *key = cd_grp(m, 1);
+            SmapVal old;
+            IntVec *copy = util_xmalloc(sizeof *copy);
+            *copy = vals;
+            if (smap_get(out, key, &old)) {
+                VEC_FREE((IntVec *)old.p);
+                free(old.p);
+            }
+            smap_set(out, key, smap_val_p(copy));
+        } else VEC_FREE(&vals);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    cd_release(mk);
+}
+
+void c_data_free_chain_tables(StrMap *m)
+{
+    size_t it = 0;
+    const char *key;
+    SmapVal val;
+    while (smap_next(m, &it, &key, &val)) {
+        VEC_FREE((IntVec *)val.p);
+        free(val.p);
+    }
+    smap_free(m);
+}

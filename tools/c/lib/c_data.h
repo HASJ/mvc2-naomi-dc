@@ -1,0 +1,288 @@
+/* c_data: the reader, compiler and writer of a character's source data (the data files, include/plXX_def.h,
+ * src/s_plXX.c), ported from tools/move_editor/c_data.py.
+ *
+ * The Python dataclasses become structs with the same field names in the same order. Python ints are
+ * int64_t; where one would grow past 64 bits, or where Python would raise (ValueError from int(),
+ * IndexError, KeyError, struct.error), the program stops with util_die, so a difference from the Python
+ * is never silent. The one exception is a missing source file or a missing array in a source file,
+ * which the parsers and load_character report as a false return with a malloc'ed message in *err (the
+ * Python raises FileNotFoundError or ValueError there). On such a return the half-built data is
+ * leaked, not freed.
+ *
+ * Strings are ASCII (a byte above 0x7f in a source file stops the program). Every string a function
+ * returns or stores is malloc'ed and owned by the struct that holds it. Every pattern goes through
+ * pyre with its Python text.
+ *
+ * Dict fields: a Python dict keyed by str is a StrMap (insertion order kept). A dict keyed by int is an
+ * IntStrMap, and a dict keyed by (int, int) is a vector of PairIntList, both in insertion order and
+ * searched linearly (they hold under a few hundred entries). A saver writes with write_text, so its file
+ * comes out with \r\n line ends, as the Python's does on Windows. */
+#ifndef MVC2TOOLS_C_DATA_H
+#define MVC2TOOLS_C_DATA_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "util.h"
+
+typedef VEC(int64_t) IntVec;
+
+/* ---- C_CONSTANTS, eval_c_int and the integer helpers ---- */
+
+typedef struct {
+    const char *name;
+    int64_t value;
+} CDataConst;
+
+enum { C_DATA_N_C_CONSTANTS = 46 };
+/* C_CONSTANTS in the Python order */
+extern const CDataConst c_data_c_constants[C_DATA_N_C_CONSTANTS];
+
+/* eval_c_int(expr, extra): false where Python raises ValueError from int(token, 0). extra is NULL or a StrMap of
+ * name -> SmapVal.i. */
+bool c_data_eval_c_int_try(const char *expr, const StrMap *extra, int64_t *out);
+/* eval_c_int: dies where the Python raises. */
+int64_t c_data_eval_c_int(const char *expr, const StrMap *extra);
+int64_t c_data_to_s8(int64_t val);
+int64_t c_data_to_u8(int64_t val);
+int64_t c_data_to_s16(int64_t val);
+/* _strip_c_comments: removes every C block comment (re.S, non-greedy), malloc'ed. */
+char *c_data_strip_c_comments(const char *text);
+/* _split_top_level_commas */
+StrList c_data_split_top_level_commas(const char *text);
+
+/* ---- the data classes ---- */
+
+typedef struct {
+    int64_t prm, ftype, ctr, end, spr, prio, shadow, atck, flag1, se, zoom, unk, flag2, rival, box;
+    bool is_ef; /* kind: false is "CG_FRAME", true is "EF_FRAME" */
+} CGFrame;
+
+typedef enum { SEQ_ITEM_FRAME, SEQ_ITEM_NEXT, SEQ_ITEM_RAW } SeqItemKind;
+
+/* SeqItem = CGFrame | CGNext | RawWord */
+typedef struct {
+    SeqItemKind kind;
+    CGFrame frame;  /* SEQ_ITEM_FRAME */
+    char *target;   /* SEQ_ITEM_NEXT: CGNext.target, a symbol name or "0" */
+    int64_t value;  /* SEQ_ITEM_RAW: RawWord.value */
+} SeqItem;
+
+typedef struct {
+    char *name;
+    VEC(SeqItem) items;
+    char *comment;
+} CharSequence;
+
+typedef struct {
+    int64_t atck_box, atck_box2, body_box0, body_box1, body_box2, body_box3, catch_box, catch_box2;
+} FrameBox;
+
+typedef struct {
+    int64_t x, w, y, h;
+} HitBox;
+
+enum { C_DATA_HIT_DATA_FIELDS = 28 };
+
+/* The 28 numeric fields are an array v[] and also named, in the Python field order (damage first, unk_1a_1 last). */
+typedef struct {
+    union {
+        int64_t v[C_DATA_HIT_DATA_FIELDS];
+        struct {
+            int64_t damage, damage_type, atck_kind, damage_kind, piyo, hit_stop, sandbag_time, sleep_time, vector, power,
+                atck_range, hit_mark, score, hit_se, shc, jug, range_box, range_box2, hit_flag, unk_13, guard_time, unk_15,
+                catch_ng_time, abyss_jug, hit_cnt, cpu_answer_no, unk_1a_0, unk_1a_1;
+        };
+    };
+    char *comment;
+} HitData;
+
+typedef struct {
+    char *func_name;
+    char *file_path;
+    int64_t line_no;
+    int64_t amount;
+    char *move_hint;
+    bool has_group; /* group is Python's None when false */
+    int64_t group;
+    IntVec anim_indices;
+} WhiffGaugeEntry;
+
+typedef struct {
+    int64_t pl_type, atck_no, need_air, prop, no_fly_screen;
+    double height;
+    char *comment;
+} BounceRule;
+typedef VEC(BounceRule) BounceVec;
+
+typedef struct {
+    int64_t pl_type;
+    int64_t act_kind; /* 0 = atck_no, 1 = pl_sp_type */
+    int64_t move_id;
+    int64_t flags; /* 0x01=Jump, 0x02=Special, 0x04=Hyper */
+    char *comment;
+} CancelRule;
+typedef VEC(CancelRule) CancelVec;
+
+typedef struct {
+    int64_t group, anim_idx;
+    char *seq_name;
+    char *display_label;
+    IntVec atck_candidates;
+    /* whiff_entries share the objects of CharSourceData.whiff_gauges: pointers into that vector, which stays put once
+     * load_character has built the actions */
+    VEC(WhiffGaugeEntry *) whiff_entries;
+    StrList routine_hints;
+} ActionEntry;
+
+typedef struct {
+    int64_t row[8];
+} SprPrm; /* a (int, int, int, int, int, int, int, int) tuple */
+
+typedef struct {
+    bool is_tbl; /* ("tbl", name) or ("seq", name) */
+    char *name;
+} DeclEntry;
+
+typedef struct {
+    int64_t key;
+    char *val;
+} IntStr;
+typedef VEC(IntStr) IntStrMap; /* an int -> str dict in insertion order */
+
+typedef struct {
+    int64_t a, b; /* the (int, int) key */
+    IntVec list;  /* the List[int] value */
+} PairIntList;
+typedef VEC(PairIntList) PairIntMap; /* a (int, int) -> List[int] dict in insertion order */
+
+typedef VEC(FrameBox) FrameBoxVec;
+typedef VEC(HitBox) HitBoxVec;
+typedef VEC(HitData) HitDataVec;
+typedef VEC(WhiffGaugeEntry) WhiffVec;
+
+typedef struct {
+    int64_t char_id;
+    char *header_comment;
+    VEC(SprPrm) spr_prm;
+    StrList char_tbl;
+    StrMap group_tables; /* str -> StrList * (the table's targets) */
+    StrMap sequences;    /* str -> CharSequence * */
+    VEC(DeclEntry) decl_order;
+    FrameBoxVec frame_boxes;
+    HitBoxVec hit_boxes;
+    HitDataVec hit_data;
+    IntStrMap atck_names;
+    IntStrMap sp_names;
+    WhiffVec whiff_gauges;
+    VEC(ActionEntry) actions;
+    PairIntMap projectile_atck_map;
+    int64_t orig_hit_dt_count;
+} CharSourceData;
+
+/* to_bytes: the packed size is returned (20 or 8 for a CGFrame, 16, 8 and 28 for the others); out must hold it. A value
+ * that struct.pack would refuse (spr outside int32, a HitBox field outside int16) stops the program. */
+size_t c_data_cgframe_to_bytes(const CGFrame *f, uint8_t out[20]);
+size_t c_data_cgframe_byte_size(const CGFrame *f);
+void c_data_frame_box_to_bytes(const FrameBox *fb, uint8_t out[16]);
+void c_data_hit_box_to_bytes(const HitBox *hb, uint8_t out[8]);
+bool c_data_hit_box_is_zero(const HitBox *hb);
+void c_data_hit_data_to_bytes(const HitData *hd, uint8_t out[28]);
+bool c_data_hit_data_is_empty(const HitData *hd);
+size_t c_data_seq_byte_size(const CharSequence *seq);
+/* CharSequence.frames(): the CGFrame items in order, as pointers into seq->items (free the array only). */
+CGFrame **c_data_seq_frames(const CharSequence *seq, size_t *n);
+
+void c_data_free(CharSourceData *d); /* release everything a load_character filled in */
+const char *c_data_char_name(int64_t char_id, char *buf, size_t buf_size); /* CHAR_BY_ID.get(id, (f"pl{id:02x}", ""))[0] */
+
+/* ---- the int-keyed dicts ---- */
+
+const char *c_data_intstr_get(const IntStrMap *m, int64_t key); /* NULL when absent */
+void c_data_intstr_set(IntStrMap *m, int64_t key, const char *val); /* an existing key keeps its place */
+void c_data_intstr_free(IntStrMap *m);
+
+/* ---- editing helpers ---- */
+
+/* count_frame_box_users: the names (copies) of the sequences that hold a frame with box == fb_idx, in dict order. */
+StrList c_data_count_frame_box_users(const CharSourceData *d, int64_t fb_idx);
+/* count_hit_box_users: the frame_box indices that reference hb_idx (low 13 bits); empty for hb_idx <= 0. */
+IntVec c_data_count_hit_box_users(const CharSourceData *d, int64_t hb_idx);
+/* allocate_hit_box: initial may be NULL (HitBox(-40, 25, -55, 20)). Returns the slot index. */
+int64_t c_data_allocate_hit_box(CharSourceData *d, const HitBox *initial);
+/* clone_frame_box: appends a copy of row fb_idx (a zero row when out of range) and returns the new index. */
+int64_t c_data_clone_frame_box(CharSourceData *d, int64_t fb_idx);
+
+/* ---- parsing ---- */
+
+/* The parsers return false with a malloc'ed message in *err when the source file is missing or lacks its array. */
+
+/* parse_pl_def_h: atck_names, sp_names and defs (str -> SmapVal.i). Each is initialised here; a missing header gives the
+ * three starting values. */
+void c_data_parse_pl_def_h(const char *root, int64_t char_id, IntStrMap *atck_names, IntStrMap *sp_names, StrMap *defs);
+/* _parse_char_c: fills header_comment, spr_prm, char_tbl, group_tables, sequences and decl_order of d. */
+bool c_data_parse_char_c(const char *path, int64_t char_id, CharSourceData *d, char **err);
+bool c_data_parse_frame_box_c(const char *path, FrameBoxVec *out, char **err);
+bool c_data_parse_hit_c(const char *path, HitBoxVec *out, char **err);
+bool c_data_parse_hit_dt_c(const char *path, HitDataVec *out, char **err);
+/* _scan_s_pl_and_shl: whiffs, anim_to_atck (the projectile map) and anim_to_hints (the PairStrList of the hints). */
+typedef struct {
+    int64_t a, b;
+    StrList list;
+} PairStrList;
+typedef VEC(PairStrList) PairStrMap;
+void c_data_scan_s_pl_and_shl(const char *root, int64_t char_id, const StrMap *defs, WhiffVec *whiffs, PairIntMap *anim_to_atck,
+                              PairStrMap *anim_to_hints);
+void c_data_pair_str_map_free(PairStrMap *m);
+/* load_character: *out is filled on true. */
+bool c_data_load_character(const char *root, int64_t char_id, CharSourceData *out, char **err);
+
+/* ---- compiling Parts 5 to 8 ---- */
+
+/* The result is malloc'ed and *len is its length. */
+uint8_t *c_data_compile_char_bin(const CharSourceData *d, size_t *len);
+uint8_t *c_data_compile_frame_box_bin(const FrameBox *v, size_t n, size_t *len);
+uint8_t *c_data_compile_hit_box_bin(const HitBox *v, size_t n, size_t *len);
+/* min_rows is 128 in the Python's default */
+uint8_t *c_data_compile_hit_data_bin(const HitData *v, size_t n, size_t min_rows, size_t *len);
+
+/* ---- the code tables: atck_gauge_tbl, bounce_rules, cancel_rules, chain tables ---- */
+
+/* parse_atck_gauge_tbl: fills vals, returns the 1-based line (-1 and 2, 6, 8, 8 when the table is not found). */
+int64_t c_data_parse_atck_gauge_tbl(const char *root, IntVec *vals);
+bool c_data_save_atck_gauge_tbl(const char *root, const int64_t *values, size_t n);
+/* save_whiff_gauge_entry: false when the line is out of range or holds no pl_gauge_add call. */
+bool c_data_save_whiff_gauge_entry(WhiffGaugeEntry *entry, int64_t new_amount);
+void c_data_parse_bounce_rules(const char *root, BounceVec *out);
+bool c_data_save_bounce_rules(const char *root, const BounceRule *rules, size_t n);
+void c_data_parse_cancel_rules(const char *root, CancelVec *out);
+bool c_data_save_cancel_rules(const char *root, const CancelRule *rules, size_t n);
+/* parse_chain_tables: name -> IntVec * (4 values), in insertion order. */
+void c_data_parse_chain_tables(const char *root, int64_t char_id, StrMap *out);
+void c_data_free_chain_tables(StrMap *m);
+
+/* ---- the C writers ---- */
+
+/* The _fmt_* helpers return malloc'ed strings. */
+char *c_data_fmt_damage_type(int64_t v);
+char *c_data_fmt_atck_kind(int64_t v);
+char *c_data_fmt_damage_kind(int64_t v);
+char *c_data_fmt_hit_mark(int64_t v);
+char *c_data_fmt_score(int64_t v);
+char *c_data_fmt_hit_se(int64_t v);
+char *c_data_fmt_hit_flag(int64_t v);
+char *c_data_fmt_cpu_ans(int64_t v);
+char *c_data_fmt_cg_byte_hex(int64_t v);
+char *c_data_fmt_end_flag(int64_t v);
+char *c_data_fmt_atck_phase(int64_t v);
+char *c_data_fmt_se(int64_t v);
+
+/* save_hit_c, save_frame_box_c, save_hit_dt_c and save_char_c write data/<name>XX.c under root and return the path
+ * (malloc'ed). */
+char *c_data_save_hit_c(const char *root, const CharSourceData *d);
+char *c_data_save_frame_box_c(const char *root, const CharSourceData *d);
+char *c_data_save_hit_dt_c(const char *root, const CharSourceData *d);
+char *c_data_save_char_c(const char *root, const CharSourceData *d);
+
+#endif
