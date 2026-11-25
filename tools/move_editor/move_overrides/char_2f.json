@@ -14,6 +14,15 @@
     "sp_rapid": {
       "name": "Hyakuretsutou"
     },
+    "sp_dash": {
+      "measure": {
+        "*": {
+          "input": "6+LP",
+          "setup": "close,pre:623+LP;6|0",
+          "source": "s_pl2f.c:78,84,155,201-210,265-277,1081,1101,1116-1121,1324-1339"
+        }
+      }
+    },
     "sp_bushin": {
       "name": "Bushin (not used)"
     },

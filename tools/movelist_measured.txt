@@ -76,6 +76,7 @@ RES	01	sp_qlariat@mecha:*	OK	5	18	15	15	Launch	-	unblocked
 RES	01	sp_powerbomb@mecha:LK	SKIP	-	-	-	-	-	-	
 RES	01	sp_powerbomb@mecha:HK	SKIP	-	-	-	-	-	-	
 RES	01	sp_vodka:LP	OK	26	1	1	69	KD	-	st_from_hit,unblocked
+RES	01	sp_vodka:HP	OK	26	1	1	93	KD	-	st_from_hit,unblocked
 RES	01	sp_fab:*	SKIP	-	-	-	-	-	-	
 RES	01	sp_iron:*	OK	-	-	-	88	-	-	non_attack
 RES	01	sp_uab:*	SKIP	-	-	-	-	-	-	
@@ -1547,7 +1548,7 @@ RES	2f	norm_jmk	OK	6	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
 RES	2f	norm_jhk	OK	9	1	1	27	+16	+9	keep_rec
 RES	2f	sp_shuriken:*	OK	14	1	1	49	-11	-4	st_from_hit
 RES	2f	sp_rapid:*	OK	5	53	23	17	-3	-11	
-RES	2f	sp_dash:*	OK	5	3	3	20	-11	-	unblocked
+RES	2f	sp_dash:*	OK	1	43	23	4	Launch	-48	far_clock,keep_rec
 RES	2f	sp_raimei:*	OK	21	1	1	125	Launch	-3	st_from_hit
 RES	2f	sp_hshuriken:*	OK	22	1	1	77	Launch	-42	st_from_hit
 RES	2f	sp_elem_k:*	OK	-	-	-	95	-	-	non_attack

@@ -2866,5 +2866,21 @@ class AssistStanceRowTests(unittest.TestCase):
         self.assertIsNone(_assist_rows(0x07)["gamma"].air)  # Drill Claw: no check value to compare (`drill_ck`, `src/s_pl07.c:180`)
 
 
+@need_disc
+class RunningHyakuretsutouJobTests(unittest.TestCase):
+    """Silver Samurai's Running Hyakuretsutou starts only out of a running Hyakuretsutou: `dash_ck` wants `N_SPECIAL`, the
+    `pl2f_sp_rapid` move and `dash_timer > 0` (`src/s_pl2f.c:265-277`), which `rapid_init` and `rapid_move` set (`:1081`, `:1101`).
+    From neutral, `6,6+LP` is a plain 5LP. The job starts the Hyakuretsutou with its command (`com_rapid`, `:84`) and the forward
+    tap in the prelude, so the job's own press is the last key of `com_dash` (`:78`) and the meter sees the dash from its first tick."""
+
+    def test_the_job_starts_the_dash_out_of_the_hyakuretsutou(self):
+        data0 = fd.load_char_binary(REPO, 0, DISC)
+        page = gm.build_page(REPO, 0x2F, DISC, ref_damage=fd.damage_durations(data0), bounce_rules=gm.c_data.parse_bounce_rules(REPO))
+        row = {r.move_id: r for r in page.rows}["sp_dash:*"]
+        self.assertEqual(row.setup, "close,pre:623+LP;6|0")
+        self.assertEqual(row.measure_input, "6+LP")
+        self.assertEqual(row.input, "6,6+P")  # the page still shows the move's command
+
+
 if __name__ == "__main__":
     unittest.main()

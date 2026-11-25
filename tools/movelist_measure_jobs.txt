@@ -1596,7 +1596,7 @@ JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
 JOB	sp_shuriken:*	SPEC	236+LP	auto	close
 JOB	sp_rapid:*	SPEC	LP,LP,LP,LP,LP,LP,LP,LP	auto	close
-JOB	sp_dash:*	SPEC	6,6+LP	auto	close
+JOB	sp_dash:*	SPEC	6+LP	auto	close,pre:623+LP;6|0
 JOB	sp_raimei:*	HYPER	236+KK	auto	close,gauge:3
 JOB	sp_hshuriken:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_elem_k:*	HYPER	214+KK	none	mid,gauge:3,non_attack
