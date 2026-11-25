@@ -58,7 +58,7 @@ MOVE	SPEC	Yoga Blast (HK)	63214+HK	19	1	100	KD	-22	M	Projectile,Calc:Blk
 MOVE	SPEC	Yoga Teleport (L)	623/421+PP/KK	-	-	92	-	-	M	Invuln:1-50F
 MOVE	SPEC	Yoga Teleport (H)	623/421+PP/KK	-	-	92	-	-	M	Invuln:1-50F
 MOVE	SPEC	Yoga Float	214+KK	-	-	20	-	-	M	
-MOVE	HYPER	Yoga Inferno	236+PP	34	1	155	KD	-42	M	AirFin
+MOVE	HYPER	Yoga Inferno	236+PP	34	1	155	HKD	-42	M	AirFin
 MOVE	HYPER	Yoga Strike	236+KK	-	-	130	-	-	M	
 NOTE	2LK (far): timing depends on the code-controlled slide and follow-up; total timing is unknown
 NOTE	2MK (far): timing depends on the code-controlled slide and follow-up; total timing is unknown

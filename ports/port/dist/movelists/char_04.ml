@@ -43,7 +43,7 @@ MOVE	SPEC	Mummy Drop (LP)	236+LP	-	-	56	-	-	M
 MOVE	SPEC	Mummy Drop (HP)	236+HP	-	-	56	-	-	M	
 MOVE	HYPER	Pharaoh Magic	HK, LP, 2, LK, HP	-	-	350	-	-	M	Projectile
 MOVE	HYPER	Pharaoh Cobra Throw	4,6+PP	-	-	224	-	-	M	Projectile
-MOVE	HYPER	Pharaoh Illusion	LP, LP, 6, LK, HP	5	34(12)	235	Launch	-	M	
+MOVE	HYPER	Pharaoh Illusion	LP, LP, 6, LK, HP	15	9	0	Launch	+9	M	
 MOVE	HYPER	Coffin Fall	22+PP	-	-	332	-	-	M	
 NOTE	Jump Diagonal Kick: recovery continues in a later state, so it is not listed
 NOTE	Jump Diagonal Kick: recovery continues in a later state, so it is not listed

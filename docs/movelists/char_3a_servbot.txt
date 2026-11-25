@@ -54,9 +54,9 @@ Specials
 
 Hypers
 ------
-  Move       | Input  | St | Act | Rec | Hit | Blk | Src | Properties
-  -----------+--------+----+-----+-----+-----+-----+-----+------------------
-  Lunch Rush | 236+PP | 4  | 2   | 253 | KD  | +3  | [M] | Calc:Hit/Blk
-  King Kobun | 236+KK | 52 | 5   | 202 | KD  | +2  | [M] | Dur:600F,Calc:Blk
+  Move       | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
+  -----------+--------+----+-----+-----+--------+------+-----+-----------
+  Lunch Rush | 236+PP | 4  | 2   | 343 | Launch | -110 | [M] |
+  King Kobun | 236+KK | 52 | 5   | 0   | KD     | +22  | [M] | Dur:600F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

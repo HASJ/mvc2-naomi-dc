@@ -60,11 +60,11 @@ Specials
 Hypers
 ------
   Move           | Input             | St | Act | Rec | Hit    | Blk | Src | Properties
-  ---------------+-------------------+----+-----+-----+--------+-----+-----+--------------------------------------------
+  ---------------+-------------------+----+-----+-----+--------+-----+-----+-----------------------------------
   Flammeile      | 236+PP            | 7  | 38  | -   | KD     | -26 | [M] |
   Mille Fantomes | 214+KK            | 61 | 1   | 173 | Launch | -73 | [M] | Projectile
-  Pare-tonn're   | 236+KK            | 12 | 1   | 246 | Launch | -43 | [M] | Projectile
-  Tour De Magie  | HK, LP, 2, LK, HP | 10 | 2   | 262 | Launch | -59 | [M] | Projectile,Invuln:53-107F;171-197F,Calc:Hit
+  Pare-tonn're   | 236+KK            | 12 | 1   | 248 | Launch | -43 | [M] | Projectile
+  Tour De Magie  | HK, LP, 2, LK, HP | 10 | 2   | 353 | Launch | -59 | [M] | Projectile,Invuln:53-107F;171-197F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

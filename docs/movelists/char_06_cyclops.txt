@@ -64,7 +64,7 @@ Specials
   Running Neckbreaker | [4]6+K | -  | -      | 74  | -      | -   | [M] | Throw
   Cyclone Kick        | 214+K  | 11 | 21(12) | 26  | -7     | -14 | [M] |
   Optic Sweep         | 632+P  | 24 | 1      | 44  | -      | -   | [M] | Soft KD
-  Rapid Punches       | [4]6+P | 6  | 2      | 9   | +8     | +7  | [M] | Calc:Hit/Blk
+  Rapid Punches       | [4]6+P | 10 | 11(5)  | 21  | +8     | +7  | [M] | Calc:Hit/Blk
 
 Hypers
 ------

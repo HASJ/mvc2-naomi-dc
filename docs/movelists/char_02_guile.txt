@@ -70,7 +70,7 @@ Hypers
 ------
   Move                    | Input      | St | Act    | Rec | Hit | Blk | Src | Properties
   ------------------------+------------+----+--------+-----+-----+-----+-----+-------------
-  Somersault Strike       | 214+KK     | 9  | 77(55) | 49  | KD  | -61 | [M] | Invuln:6-15F
+  Somersault Strike       | 214+KK     | 9  | 77(55) | 49  | HKD | -61 | [M] | Invuln:6-15F
   Sonic Hurricane         | 236+PP     | 11 | 1      | 150 | KD  | -18 | [M] | Projectile
   Crossfire Assault (air) | air 236+KK | 24 | 10     | 24  | KD  | -20 | [M] |
 

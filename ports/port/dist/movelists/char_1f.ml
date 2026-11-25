@@ -38,6 +38,6 @@ MOVE	SPEC	Smile & Missile (HK)	[4]6+HK	10	1	27	KD	+15	M	Projectile
 MOVE	SPEC	Smile & Missile (LP)	[2]8+LP	23	1	28	+1	+0	M	Projectile,Invuln:12-13F,Calc:Rec
 MOVE	SPEC	Smile & Missile (HP)	[2]8+HP	23	1	28	KD	+0	M	Projectile,Invuln:12-13F,Calc:Rec
 MOVE	SPEC	Tell Me Why	22+KK	-	-	30	-	-	M	
-MOVE	HYPER	Beautiful Memory	41236+KK	17	16	36	Launch	-43	M	
-MOVE	HYPER	Cool Hunting	236+PP	26	1	167	KD	-42	M	Projectile
-MOVE	HYPER	Apple for You	63214+KK	85	-	253	Launch	-224	M	Projectile,Invuln:37-172F,Calc:St/Rec/Blk
+MOVE	HYPER	Beautiful Memory	41236+KK	17	16	36	KD	-43	M	
+MOVE	HYPER	Cool Hunting	236+PP	26	1	167	HKD	-42	M	Projectile
+MOVE	HYPER	Apple for You	63214+KK	85	-	253	KD	-224	M	Projectile,Invuln:37-172F,Calc:St/Rec/Blk

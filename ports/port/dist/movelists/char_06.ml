@@ -41,6 +41,6 @@ MOVE	SPEC	Gene Splice	623+P	6	20	26	Launch	-28	M	Invuln:1-7F
 MOVE	SPEC	Running Neckbreaker	[4]6+K	-	-	74	-	-	M	Throw
 MOVE	SPEC	Cyclone Kick	214+K	11	21(12)	26	-7	-14	M	
 MOVE	SPEC	Optic Sweep	632+P	24	1	44	-	-	M	Soft KD
-MOVE	SPEC	Rapid Punches	[4]6+P	6	2	9	+8	+7	M	Calc:Hit/Blk
+MOVE	SPEC	Rapid Punches	[4]6+P	10	11(5)	21	+8	+7	M	Calc:Hit/Blk
 MOVE	HYPER	Super Optic Blast	236+KK	28	1	80	-3	-	M	
 MOVE	HYPER	Mega Optic Blast	236+PP	35	1	108	KD	-25	M	Soft KD

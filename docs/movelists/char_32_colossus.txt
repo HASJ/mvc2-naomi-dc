@@ -61,7 +61,7 @@ Hypers
   Move        | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ------------+--------+----+-----+-----+-----+-----+-----+---------------
   Super Armor | 214+PP | -  | -   | 108 | -   | -   | [M] | Dur:600F,Armor
-  Super Dive  | 236+PP | 7  | 86  | 52  | KD  | -39 | [M] |
+  Super Dive  | 236+PP | 7  | 86  | 52  | HKD | -39 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

@@ -56,7 +56,7 @@ Specials
   Hadouken (LP)                         | 236+LP     | 12 | 1      | 40  | -11 | -18 | [M] | Projectile
   Hadouken (HP)                         | 236+HP     | 12 | 1      | 43  | -14 | -21 | [M] | Projectile
   Shouryuuken (LP)                      | 623+LP     | 5  | 18     | 32  | KD  | -32 | [M] | Invuln:1-22F
-  Shouryuuken (HP)                      | 623+HP     | 3  | 32     | 55  | KD  | -67 | [M] | Invuln:1-34F
+  Shouryuuken (HP)                      | 623+HP     | 3  | 32     | 55  | HKD | -67 | [M] | Invuln:1-34F
   Tatsumaki Senpuukyaku (LK)            | 214+LK     | 3  | 36(10) | 32  | KD  | -36 | [M] |
   Tatsumaki Senpuukyaku (HK)            | 214+HK     | 3  | 36(10) | 44  | KD  | -62 | [M] |
   Tatsumaki Senpuukyaku in the air (LK) | air 214+LK | 7  | 10(4)  | 18  | +17 | +16 | [M] |

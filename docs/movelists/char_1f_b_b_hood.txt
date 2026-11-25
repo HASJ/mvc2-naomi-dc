@@ -64,10 +64,10 @@ Specials
 
 Hypers
 ------
-  Move             | Input    | St | Act | Rec | Hit    | Blk  | Src | Properties
-  -----------------+----------+----+-----+-----+--------+------+-----+------------------------------------------
-  Beautiful Memory | 41236+KK | 17 | 16  | 36  | Launch | -43  | [M] |
-  Cool Hunting     | 236+PP   | 26 | 1   | 167 | KD     | -42  | [M] | Projectile
-  Apple for You    | 63214+KK | 85 | -   | 253 | Launch | -224 | [M] | Projectile,Invuln:37-172F,Calc:St/Rec/Blk
+  Move             | Input    | St | Act | Rec | Hit | Blk  | Src | Properties
+  -----------------+----------+----+-----+-----+-----+------+-----+------------------------------------------
+  Beautiful Memory | 41236+KK | 17 | 16  | 36  | KD  | -43  | [M] |
+  Cool Hunting     | 236+PP   | 26 | 1   | 167 | HKD | -42  | [M] | Projectile
+  Apple for You    | 63214+KK | 85 | -   | 253 | KD  | -224 | [M] | Projectile,Invuln:37-172F,Calc:St/Rec/Blk
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

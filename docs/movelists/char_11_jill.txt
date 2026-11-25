@@ -66,6 +66,6 @@ Hypers
   ---------------------+--------+----+-----+-----+--------+-----+-----+--------------------------
   Hyper Charging Stars | 236+PP | 17 | 33  | 32  | Launch | -17 | [M] |
   Tyrant Escape        | 214+KK | 44 | 1   | 104 | KD     | -77 | [M] | Projectile,Invuln:33-221F
-  Rocket Launcher      | 236+KK | 9  | 4   | 246 | KD     | -30 | [M] | Calc:Blk
+  Rocket Launcher      | 236+KK | 9  | 4   | 261 | KD     | -64 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

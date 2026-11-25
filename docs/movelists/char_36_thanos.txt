@@ -61,9 +61,9 @@ Hypers
   Move             | Input  | St | Act | Rec | Hit    | Blk  | Src | Properties
   -----------------+--------+----+-----+-----+--------+------+-----+-----------
   Gauntlet Reality | 214+PP | 16 | 1   | 176 | KD     | -112 | [M] | Projectile
-  Gauntlet Space   | 236+KK | 27 | 1   | 172 | KD     | -40  | [M] | Projectile
+  Gauntlet Space   | 236+KK | 27 | 1   | 172 | HKD    | -40  | [M] | Projectile
   Power Gem        | 236+PP | 13 | 1   | 70  | Launch | +13  | [M] | Projectile
-  Soul Gem         | 214+KK | 13 | 1   | 210 | KD     | -57  | [M] | Projectile
+  Soul Gem         | 214+KK | 13 | 1   | 210 | HKD    | -57  | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

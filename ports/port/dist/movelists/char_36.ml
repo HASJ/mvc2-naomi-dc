@@ -33,8 +33,8 @@ MOVE	SPEC	Titan Crush (HP)	236+HP	11	24	36	Launch	-42	M	AirFin,Calc:Rec
 MOVE	SPEC	Death Sphere (LK)	236+LK	20	1	29	+72	-1	M	Projectile
 MOVE	SPEC	Death Sphere (HK)	236+HK	23	1	35	+66	-7	M	Projectile
 MOVE	HYPER	Gauntlet Reality	214+PP	16	1	176	KD	-112	M	Projectile
-MOVE	HYPER	Gauntlet Space	236+KK	27	1	172	KD	-40	M	Projectile
+MOVE	HYPER	Gauntlet Space	236+KK	27	1	172	HKD	-40	M	Projectile
 MOVE	HYPER	Power Gem	236+PP	13	1	70	Launch	+13	M	Projectile
-MOVE	HYPER	Soul Gem	214+KK	13	1	210	KD	-57	M	Projectile
+MOVE	HYPER	Soul Gem	214+KK	13	1	210	HKD	-57	M	Projectile
 NOTE	Jump Down HK (high): recovery continues in a later state, so it is not listed
 NOTE	Jump Down HK (high): stays active until it lands, so the active frames are not listed

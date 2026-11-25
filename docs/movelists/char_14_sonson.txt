@@ -68,8 +68,8 @@ Hypers
   Move                  | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ----------------------+--------+----+-----+-----+-----+-----+-----+----------------------
   Tenchi Tsuukan        | 236+PP | 13 | 1   | 95  | KD  | -39 | [M] | Projectile
-  Pow (ride the effect) | 236+KK | 21 | 1   | 237 | KD  | -45 | [M] | Projectile
-  En'Ou (giant monkey)  | 214+PP | 48 | 30  | 181 | KD  | -   | [M] | Invuln:5-54F,Dur:240F
+  Pow (ride the effect) | 236+KK | 21 | 1   | 313 | KD  | -45 | [M] | Projectile
+  En'Ou (giant monkey)  | 214+PP | 48 | 30  | 1   | KD  | -13 | [M] | Invuln:5-54F,Dur:240F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

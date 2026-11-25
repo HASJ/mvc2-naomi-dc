@@ -61,8 +61,8 @@ Hypers
 ------
   Move           | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------+--------+----+-----+-----+-----+-----+-----+--------------------
-  Rush Drill     | 236+KK | 51 | 1   | 207 | -   | -   | [M] | Dur:180F
-  Beat Plane     | 214+KK | -  | -   | 324 | -   | -   | [M] | Projectile,Dur:180F
+  Rush Drill     | 236+KK | 51 | 1   | 0   | +20 | +26 | [M] | Dur:180F
+  Beat Plane     | 214+KK | -  | -   | 92  | -   | -   | [M] | Projectile,Dur:180F
   Hyper Mega Man | 236+PP | 20 | 36  | 136 | KD  | -30 | [M] | Invuln:10-33F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

@@ -44,4 +44,4 @@ MOVE	SPEC	Byakkou Hou	4,6+PP	-	-	36	-	-	M	Throw
 MOVE	HYPER	Engetsu	236+KK	19	1	107	KD	-93	M	
 MOVE	HYPER	Rasetsu Zan	236+PP	28	83(13)	41	Launch	-24	M	Calc:Rec
 MOVE	HYPER	Plasma Field	214+KK	23	1	48	Launch	-25	M	Projectile,Dur:600F
-MOVE	HYPER	Black Hayato	LP, HP, 4, LK, HK	8	29(4)	24	KD	-6	M	
+MOVE	HYPER	Black Hayato	LP, HP, 4, LK, HK	21	1	24	KD	-6	M	

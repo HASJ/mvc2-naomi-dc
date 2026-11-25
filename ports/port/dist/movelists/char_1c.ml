@@ -33,8 +33,8 @@ MOVE	SPEC	Mega Uppercut (HP)	623+HP	9	29	29	Launch	-40	M
 MOVE	SPEC	Weapon Activation	236+P	26	1	39	Launch	+1	M	Projectile
 MOVE	SPEC	Special Weapon Change (LK)	236/623/214+LK	-	-	27	-	-	M	
 MOVE	SPEC	Special Weapon Change (HK)	236/623/214+HK	-	-	27	-	-	M	
-MOVE	HYPER	Rush Drill	236+KK	51	1	207	-	-	M	Dur:180F
-MOVE	HYPER	Beat Plane	214+KK	-	-	324	-	-	M	Projectile,Dur:180F
+MOVE	HYPER	Rush Drill	236+KK	51	1	0	+20	+26	M	Dur:180F
+MOVE	HYPER	Beat Plane	214+KK	-	-	92	-	-	M	Projectile,Dur:180F
 MOVE	HYPER	Hyper Mega Man	236+PP	20	36	136	KD	-30	M	Invuln:10-33F
 NOTE	Mega Uppercut (LP): start-up or recovery depends on a held button or a code timer
 NOTE	Mega Uppercut (HP): start-up or recovery depends on a held button or a code timer

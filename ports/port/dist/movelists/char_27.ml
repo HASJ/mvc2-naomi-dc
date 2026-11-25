@@ -33,7 +33,7 @@ MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Hadouken (LP)	236+LP	12	1	40	-11	-18	M	Projectile
 MOVE	SPEC	Hadouken (HP)	236+HP	12	1	43	-14	-21	M	Projectile
 MOVE	SPEC	Shouryuuken (LP)	623+LP	5	18	32	KD	-32	M	Invuln:1-22F
-MOVE	SPEC	Shouryuuken (HP)	623+HP	3	32	55	KD	-67	M	Invuln:1-34F
+MOVE	SPEC	Shouryuuken (HP)	623+HP	3	32	55	HKD	-67	M	Invuln:1-34F
 MOVE	SPEC	Tatsumaki Senpuukyaku (LK)	214+LK	3	36(10)	32	KD	-36	M	
 MOVE	SPEC	Tatsumaki Senpuukyaku (HK)	214+HK	3	36(10)	44	KD	-62	M	
 MOVE	SPEC	Tatsumaki Senpuukyaku in the air (LK)	air 214+LK	7	10(4)	18	+17	+16	M	

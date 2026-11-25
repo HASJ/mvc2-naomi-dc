@@ -32,4 +32,4 @@ MOVE	SPEC	Beacon Bomb (LP)	236+LP	44	1	33	+149	-16	M	Projectile
 MOVE	SPEC	Beacon Bomb (HP)	236+HP	44	1	33	+149	-16	M	Projectile,Calc:Blk
 MOVE	SPEC	Kobun Launch	623+P	20	1	35	-7	-8	M	Projectile,Calc:Hit/Blk
 MOVE	HYPER	King Kobun	214+PP	12	1	138	Launch	-88	M	
-MOVE	HYPER	Lunch Rush	236+PP	23	4	96	KD	-82	M	
+MOVE	HYPER	Lunch Rush	236+PP	23	4	96	HKD	-82	M	

@@ -414,7 +414,7 @@ Input `214+KK`, status OK.
 | st | 9 | 9 |  |
 | act | 12(10) | 77(55) |  |
 | rec | 5 | 49 | +44 |
-| hit | +10 | KD |  |
+| hit | +10 | HKD |  |
 | blk | +9 | -61 | -70 |
 
 Harness note: far_whiff
@@ -631,11 +631,11 @@ Input `LP, LP, 6, LK, HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 15 | 5 | -10 |
-| act | 8 | 34(12) |  |
-| rec | - | 235 |  |
+| st | 15 | 15 |  |
+| act | 8 | 9 | +1 |
+| rec | - | 0 |  |
 | hit | Wall | Launch |  |
-| blk | - | - |  |
+| blk | - | +9 |  |
 - code timer: `shl04_05_init:94 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `fly_move:1724 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `illusion_init:1756 timer1 {'LP': 0, 'HP': 0}`
@@ -1112,9 +1112,9 @@ Input `[4]6+P`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 10 | 6 | -4 |
-| act | 11(5) | 2 |  |
-| rec | 8 | 9 | +1 |
+| st | 10 | 10 |  |
+| act | 11(5) | 11(5) |  |
+| rec | 8 | 21 | +13 |
 | hit | +8 | +8 |  |
 | blk | +7 | +7 |  |
 
@@ -1454,8 +1454,8 @@ Input `LP, 4, HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 3 | 4 | +1 |
-| act | 16(12) | 22(15) |  |
+| st | 3 | 3 |  |
+| act | 16(12) | 16(12) |  |
 | rec | 8 | 46 | +38 |
 | hit | KD | KD |  |
 | blk | +3 | -44 | -47 |
@@ -2290,7 +2290,7 @@ Input `214+PP`, status OK.
 | st | 14 | 14 |  |
 | act | 5 | 35 | +30 |
 | rec | - | - |  |
-| hit | HKD | KD |  |
+| hit | HKD | HKD |  |
 | blk | - | -48 |  |
 
 Harness note: far_clock,keep_rec
@@ -2575,7 +2575,7 @@ Input `63214+PP`, status OK.
 | st | 29 | 28 | -1 |
 | act | 88(80) | 89(81) |  |
 | rec | 21 | 21 |  |
-| hit | -12 | KD |  |
+| hit | -12 | HKD |  |
 | blk | -19 | -38 | -19 |
 
 Harness note: st_from_hit
@@ -2764,23 +2764,6 @@ Input `214+PP`, status OK.
 | blk | - | -88 |  |
 
 Harness note: st_from_hit
-
-## Tron Bonne (10): Lunch Rush `sp_lunch:*`
-
-Input `236+PP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 23 | 23 |  |
-| act | 4 | 4 |  |
-| rec | 96 | 96 |  |
-| hit | HKD | KD |  |
-| blk | -82 | -82 |  |
-- code timer: `shl10_03_init:80 timer0 {'LP': 300, 'HP': 300}`
-- code timer: `pls10_00_lunch_head_init:472 timer1 {'LP': 10, 'HP': 10}`
-- code timer: `pls10_00_lunch_head_init:476 timer1 {'LP': 9, 'HP': 9}`
-- code timer: `lunch_open:1969 timer0 {'LP': 0, 'HP': 0}`
-- code timer: `lunch_open:1970 timer1 {'LP': 1, 'HP': 1}`
 
 ## Jill (11): Cerberus Escape `sp_cerberus:*`
 
@@ -3029,9 +3012,9 @@ Input `236+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 9 | 9 |  |
 | act | 4 | 4 |  |
-| rec | 44 | 246 | +202 |
+| rec | 44 | 261 | +217 |
 | hit | Launch | KD |  |
-| blk | -30 | -30 |  |
+| blk | -30 | -64 | -34 |
 - code timer: `shl11_02_b_init:261 timer0 {'LK': 4, 'HK': 4}`
 - code timer: `shl11_02_b_fly:291 timer0 {'LK': 4, 'HK': 4}`
 - code timer: `rocket_wait:2163 timer0 {'LK': 7, 'HK': 7}`
@@ -3261,8 +3244,8 @@ Input `LP, HP, 4, LK, HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 22 | 8 | -14 |
-| act | 1 | 29(4) |  |
+| st | 22 | 21 | -1 |
+| act | 1 | 1 |  |
 | rec | 1 | 24 | +23 |
 | hit | +23 | KD |  |
 | blk | +16 | -6 | -22 |
@@ -3408,7 +3391,7 @@ Input `236+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 5 | 12 | +7 |
 | act | - | 1 |  |
-| rec | 61 | 246 | +185 |
+| rec | 61 | 248 | +187 |
 | hit | Launch | Launch |  |
 | blk | -36 | -43 | -7 |
 
@@ -3436,7 +3419,7 @@ Input `HK, LP, 2, LK, HP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 13 | 10 | -3 |
 | act | - | 2 |  |
-| rec | 184 | 262 | +78 |
+| rec | 184 | 353 | +169 |
 | hit | Launch | Launch |  |
 | blk | -159 | -59 | +100 |
 - code timer: `ef_magie_fall:1845 timer0 {'LP': 20, 'HP': 20}`
@@ -3605,7 +3588,7 @@ Input `236+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 21 | 21 |  |
 | act | - | 1 |  |
-| rec | 213 | 237 | +24 |
+| rec | 213 | 313 | +100 |
 | hit | KD | KD |  |
 | blk | -189 | -45 | +144 |
 
@@ -3637,9 +3620,9 @@ Input `214+PP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 47 | 48 | +1 |
 | act | 8 | 30 | +22 |
-| rec | - | 181 |  |
+| rec | - | 1 |  |
 | hit | KD | KD |  |
-| blk | - | - |  |
+| blk | - | -13 |  |
 - code timer: `pls14_02_aura_init:175 timer0 {'LP': 6, 'HP': 6}`
 - code timer: `pls14_02_aura_swell:198 timer0 {'LP': 3, 'HP': 3}`
 - code timer: `shl14_00_hit:204 timer0 {'LP': 0, 'HP': 0}`
@@ -3767,7 +3750,7 @@ Input `214+PP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 18 | 21 | +3 |
 | act | - | 1 |  |
-| rec | 250 | 237 | -13 |
+| rec | 250 | 258 | +8 |
 | hit | Launch | KD |  |
 | blk | -233 | +0 | +233 |
 
@@ -4782,9 +4765,9 @@ Input `236+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | 51 |  |
 | act | - | 1 |  |
-| rec | - | 207 |  |
-| hit | - | - |  |
-| blk | - | - |  |
+| rec | - | 0 |  |
+| hit | - | +20 |  |
+| blk | - | +26 |  |
 - code timer: `shl1c_07_init:92 timer0 {'LK': 0, 'HK': 0}`
 - code timer: `shl1c_07_drill:186 timer1 {'LK': 2, 'HK': 2}`
 - code timer: `shl1c_07_drill:195 timer1 {'LK': 2, 'HK': 2}`
@@ -4806,7 +4789,7 @@ Input `214+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | - | 324 |  |
+| rec | - | 92 |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -4936,9 +4919,9 @@ Input `236+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | 67 |  |
 | act | - | 1 |  |
-| rec | - | 191 |  |
-| hit | - | - |  |
-| blk | - | - |  |
+| rec | - | 0 |  |
+| hit | - | +20 |  |
+| blk | - | +18 |  |
 - code timer: `shl1c_07_init:92 timer0 {'LK': 0, 'HK': 0}`
 - code timer: `shl1c_07_drill:186 timer1 {'LK': 2, 'HK': 2}`
 - code timer: `shl1c_07_drill:195 timer1 {'LK': 2, 'HK': 2}`
@@ -4960,7 +4943,7 @@ Input `214+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | - | 345 |  |
+| rec | - | 113 |  |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -5541,7 +5524,7 @@ Input `41236+KK`, status OK.
 | st | 21 | 17 | -4 |
 | act | 6 | 16 | +10 |
 | rec | - | 36 |  |
-| hit | - | Launch |  |
+| hit | - | KD |  |
 | blk | - | -43 |  |
 - code timer: `pls1f_03_t4:115 timer0 {'LK': 2, 'HK': 2}`
 - code timer: `pls1f_03_t4:125 timer0 {'LK': 2, 'HK': 2}`
@@ -5562,7 +5545,7 @@ Input `236+PP`, status OK.
 | st | 26 | 26 |  |
 | act | - | 1 |  |
 | rec | 167 | 167 |  |
-| hit | HKD | KD |  |
+| hit | HKD | HKD |  |
 | blk | -158 | -42 | +116 |
 
 Harness note: st_from_hit
@@ -5574,6 +5557,31 @@ Harness note: st_from_hit
 - code timer: `pls1f_00_t6_move:431 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `pls1f_00_t7_move:463 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `hunting_init:1490 timer0 {'LP': 128, 'HP': 128}`
+
+## B.B. Hood (1f): Apple for You `sp_apple:*`
+
+Input `63214+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 85 | 85 |  |
+| act | - | - |  |
+| rec | 253 | 253 |  |
+| hit | Launch | KD |  |
+| blk | -224 | -224 |  |
+
+Harness note: st_from_hit,keep_rec,keep_st,keep_act
+- code timer: `shl1f_03_scrap_init:193 timer0 {'LK': 0, 'HK': 0}`
+- code timer: `apple_dash:1624 timer0 {'LK': 24, 'HK': 24}`
+- code timer: `apple_grab:1657 timer0 {'LK': 4, 'HK': 4}`
+- code timer: `apple_grab:1662 timer1 {'LK': 0, 'HK': 0}`
+- code timer: `apple_grab:1684 timer0 {'LK': 40, 'HK': 40}`
+- code timer: `apple_hit_hop:1762 timer0 {'LK': 96, 'HK': 96}`
+- code timer: `apple_hit_fall:1833 timer0 {'LK': 96, 'HK': 96}`
+- code timer: `apple_hit_keep:1861 timer1 {'LK': 0, 'HK': 0}`
+- code timer: `apple_hit_keep:1888 timer0 {'LK': 24, 'HK': 24}`
+- code timer: `apple_dish:1943 timer0 {'LK': 2, 'HK': 2}`
+- code timer: `apple_dish:1952 timer0 {'LK': 32, 'HK': 32}`
 
 ## Felicia (20): Stand HP `norm_5hp`
 
@@ -6708,7 +6716,7 @@ Input `236+PP`, status OK.
 | st | - | 34 |  |
 | act | - | 1 |  |
 | rec | - | 155 |  |
-| hit | - | KD |  |
+| hit | - | HKD |  |
 | blk | - | -42 |  |
 
 Harness note: st_from_hit
@@ -6965,7 +6973,7 @@ Input `623+HP`, status OK.
 | st | 3 | 3 |  |
 | act | 32 | 32 |  |
 | rec | 27 | 55 | +28 |
-| hit | KD | KD |  |
+| hit | KD | HKD |  |
 | blk | -41 | -67 | -26 |
 
 ## Ken (27): Tatsumaki Senpuukyaku (LK) `sp_tatsumaki:LK`
@@ -7357,7 +7365,7 @@ Input `236+PP`, status OK.
 | st | 6 | 6 |  |
 | act | 6 | 6 |  |
 | rec | - | - |  |
-| hit | KD | KD |  |
+| hit | KD | HKD |  |
 | blk | - | -46 |  |
 
 Harness note: st_from_hit,contact_cut,keep_act,keep_rec
@@ -7603,7 +7611,7 @@ Input `63214+P`, status OK.
 | st | 17 | 17 |  |
 | act | 4 | 28 | +24 |
 | rec | - | 16 |  |
-| hit | - | KD |  |
+| hit | - | HKD |  |
 | blk | - | -20 |  |
 
 ## Sabretooth (2b): Berserker Claw X `sp_clawx:*`
@@ -7813,9 +7821,9 @@ Input `j.2HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 3 | 11 | +8 |
-| act | 9 | 8 | -1 |
-| rec | 34 | 19 | -15 |
+| st | 3 | 3 |  |
+| act | 9 | 15 | +6 |
+| rec | 34 | 34 |  |
 | hit | KD | KD |  |
 | blk | - | -23 |  |
 
@@ -8601,7 +8609,7 @@ Input `236+PP`, status OK.
 | st | 7 | 7 |  |
 | act | 86 | 86 |  |
 | rec | 52 | 52 |  |
-| hit | HKD | KD |  |
+| hit | HKD | HKD |  |
 | blk | -120 | -39 | +81 |
 - code timer: `dive_init:1425 timer0 {'*': 50}`
 - code timer: `dive_rise:1461 timer0 {'*': 0}`
@@ -9051,7 +9059,7 @@ Input `236+KK`, status OK.
 | st | 15 | 27 | +12 |
 | act | - | 1 |  |
 | rec | 185 | 172 | -13 |
-| hit | HKD | KD |  |
+| hit | HKD | HKD |  |
 | blk | -168 | -40 | +128 |
 
 Harness note: st_from_hit
@@ -9095,7 +9103,7 @@ Input `214+KK`, status OK.
 | st | 13 | 13 |  |
 | act | - | 1 |  |
 | rec | 8 | 210 | +202 |
-| hit | +14 | KD |  |
+| hit | +14 | HKD |  |
 | blk | +20 | -57 | -77 |
 
 Harness note: st_from_hit
@@ -9733,9 +9741,9 @@ Input `236+PP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 31 | 4 | -27 |
 | act | 6 | 2 | -4 |
-| rec | 12 | 253 | +241 |
-| hit | KD | KD |  |
-| blk | +3 | +3 |  |
+| rec | 12 | 343 | +331 |
+| hit | KD | Launch |  |
+| blk | +3 | -110 | -113 |
 
 Harness note: st_from_hit
 - code timer: `shl3a_01_mode_set:290 timer0 {'LP': 20, 'HP': 20}`
@@ -9774,8 +9782,8 @@ Input `236+KK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 52 | 52 |  |
 | act | 15 | 5 | -10 |
-| rec | 1 | 202 | +201 |
+| rec | 1 | 0 | -1 |
 | hit | Wall | KD |  |
-| blk | +2 | +2 |  |
+| blk | +2 | +22 | +20 |
 - code timer: `pls3a_03_gather_init:109 timer0 {'LK': 20, 'HK': 20}`
 - code timer: `pls3a_03_gather_in:160 timer0 {'LK': 0, 'HK': 0}`

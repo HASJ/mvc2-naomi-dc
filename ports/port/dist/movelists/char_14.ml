@@ -40,6 +40,6 @@ MOVE	SPEC	Giant LP (downward punch)	LP	11	7	20	KD	-9	M	Calc:Rec/Blk
 MOVE	SPEC	Giant HP (uppercut)	HP	12	4	18	KD	-4	M	Calc:Rec/Blk
 MOVE	SPEC	Giant Rush (K)	K	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Tenchi Tsuukan	236+PP	13	1	95	KD	-39	M	Projectile
-MOVE	HYPER	Pow (ride the effect)	236+KK	21	1	237	KD	-45	M	Projectile
-MOVE	HYPER	En'Ou (giant monkey)	214+PP	48	30	181	KD	-	M	Invuln:5-54F,Dur:240F
+MOVE	HYPER	Pow (ride the effect)	236+KK	21	1	313	KD	-45	M	Projectile
+MOVE	HYPER	En'Ou (giant monkey)	214+PP	48	30	1	KD	-13	M	Invuln:5-54F,Dur:240F
 NOTE	Giant Rush (K): the blows are effects that SonSon's rush spawns, not a box of his own, so it is listed without frame data

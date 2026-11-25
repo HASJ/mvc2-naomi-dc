@@ -86,7 +86,7 @@ Hypers
 ------
   Move         | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   -------------+--------+----+-----+-----+-----+-----+-----+-------------
-  Yoga Inferno | 236+PP | 34 | 1   | 155 | KD  | -42 | [M] | Air Finisher
+  Yoga Inferno | 236+PP | 34 | 1   | 155 | HKD | -42 | [M] | Air Finisher
   Yoga Strike  | 236+KK | -  | -   | 130 | -   | -   | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

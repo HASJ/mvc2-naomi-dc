@@ -34,6 +34,6 @@ MOVE	SPEC	Weapon Activation (LP)	214+LP	-	-	41	-	-	M	Projectile
 MOVE	SPEC	Weapon Activation (HP)	214+HP	-	-	41	-	-	M	Projectile
 MOVE	SPEC	Special Weapon Change (LK)	236/623/214+LK	-	-	37	-	-	M	
 MOVE	SPEC	Special Weapon Change (HK)	236/623/214+HK	-	-	37	-	-	M	
-MOVE	HYPER	Rush Drill	236+KK	67	1	191	-	-	M	Invuln:25-37F,Dur:180F
-MOVE	HYPER	Beat Plane	214+KK	-	-	345	-	-	M	Projectile,Invuln:25-37F,Dur:180F
+MOVE	HYPER	Rush Drill	236+KK	67	1	0	+20	+18	M	Invuln:25-37F,Dur:180F
+MOVE	HYPER	Beat Plane	214+KK	-	-	113	-	-	M	Projectile,Invuln:25-37F,Dur:180F
 MOVE	HYPER	Hyper Roll	236+PP	24	40	133	KD	-31	M	Invuln:19-41F

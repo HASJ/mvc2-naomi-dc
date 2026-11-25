@@ -35,7 +35,7 @@ MOVE	SPEC	Sublimation	236+K	34	1	15	Launch	+39	M	Projectile
 MOVE	SPEC	Rafale Cannon	63214+P	15	1	92	Launch	+0	M	Projectile,Invuln:52-86F;114-145F
 MOVE	HYPER	Flammeile	236+PP	7	38	-	KD	-26	M	
 MOVE	HYPER	Mille Fantomes	214+KK	61	1	173	Launch	-73	M	Projectile
-MOVE	HYPER	Pare-tonn're	236+KK	12	1	246	Launch	-43	M	Projectile
-MOVE	HYPER	Tour De Magie	HK, LP, 2, LK, HP	10	2	262	Launch	-59	M	Projectile,Invuln:53-107F;171-197F,Calc:Hit
+MOVE	HYPER	Pare-tonn're	236+KK	12	1	248	Launch	-43	M	Projectile
+MOVE	HYPER	Tour De Magie	HK, LP, 2, LK, HP	10	2	353	Launch	-59	M	Projectile,Invuln:53-107F;171-197F
 NOTE	Schwarzaile (LP): recovery continues in a later state, so it is not listed
 NOTE	Flammeile: recovery continues in a later state, so it is not listed

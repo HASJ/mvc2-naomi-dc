@@ -30,7 +30,7 @@ MOVE	SPEC	Berserker Claw (LP)	236+LP	11	10	32	KD	-15	M
 MOVE	SPEC	Berserker Claw (HP)	236+HP	19	32	-	KD	-15	M	Calc:Act
 MOVE	SPEC	Birdie (LK)	63214+LK	-	-	52	-	-	M	Projectile
 MOVE	SPEC	Birdie (HK)	63214+HK	-	-	52	-	-	M	Projectile
-MOVE	SPEC	Wild Fang	63214+P	17	28	16	KD	-20	M	Invuln
+MOVE	SPEC	Wild Fang	63214+P	17	28	16	HKD	-20	M	Invuln
 MOVE	HYPER	Berserker Claw X	236+PP	34	101(37)	-	KD	-28	M	
 MOVE	HYPER	Hyper Birdie	63214+KK	49	1	181	-20	-25	M	Projectile
 MOVE	HYPER	Weapon X Rush	623+PP	35	31	23	KD	-25	M	
