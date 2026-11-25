@@ -878,9 +878,15 @@ def fill_timing(
         row.computed = row.values()
         return
 
-    adv = rearm.advantage(data, states, timing, atck_no, ref_damage, nml) or fd.compute_advantage(
-        adv_basis or timing, hit, ref_damage, shot=shot_hit_of(data, states, row.routines, timing)
-    )
+    shot = shot_hit_of(data, states, row.routines, timing)
+    # a move the routine run times takes the run's total and the last hit the run lists (`rearm.run_advantage`); where it lists
+    # none, a shot keeps the model's basis (`adv_basis`), and the hit column still takes the reaction of every hit the run lists
+    adv = rearm.advantage(data, states, timing, atck_no, ref_damage, nml)
+    if adv is None and from_run is not None:
+        adv = rearm.run_advantage(data, run, timing, atck_no, ref_damage, shot)
+    if adv is None:
+        others = rearm.run_other_hits(data, run, timing, atck_no) if from_run is not None else ()
+        adv = fd.compute_advantage(adv_basis or timing, hit, ref_damage, shot=shot, other_hits=others)
     hold_start = timing.hold_before_active
     hold_end = timing.hold_after_active or (timing.projectile and timing.has_hold)
     row.st = "-" if hold_start else str(timing.startup)

@@ -661,6 +661,7 @@ class FloatEval:
     def assign(self, n):
         op, lhs, rhs = n[1], n[2], n[3]
         v = self.ev(rhs)
+        delta = v
         if op != "=":
             if op == "+=" and self._product(rhs) and self._fused():
                 raise _unknown(f"a float sum with a product in {self.fn.name}, a routine with an FMAC site (ports/port/data/fmac_dc.tsv)")
@@ -675,6 +676,7 @@ class FloatEval:
                 v = self.m._compound(op[:-1], old, v)
             else:
                 raise _unknown(f"a float operation the run does not read ({op})")
+        _note_move(self.m, self.vars_, self.fn, op, lhs, rhs, delta)
         return self.store(lhs, v)
 
     def store(self, lhs, v):
@@ -721,6 +723,43 @@ class FloatEval:
             m.write(obj, name, to_int(v))
             return to_int(v)
         raise _unknown("a float stored where the run does not read")
+
+
+def _reads_field(node) -> bool:
+    """The expression tree reads a member of a work (`pl_w->spd.x`), not only literals."""
+    if not isinstance(node, tuple) or not node:
+        return False
+    if node[0] in ("mem", "id"):
+        return True
+    return any(_reads_field(c) for c in node[1:])
+
+
+def _note_move(m: "Machine", vars_, fn, op: str, lhs, rhs, delta) -> None:
+    """Record a write to the fighter's position in `m.moved` as (tick, kind), for the advantage (task 4.6, `rearm.run_moves`):
+    "speed" adds a value read from a field (`pos.x += pl_w->spd.x`), "speed0" the same with the value known to be 0, "const"
+    adds a literal (`pos.y += -0.13392857f`, `src/s_pl00.c:1742`), "set" stores a position."""
+    if lhs[0] != "mem" or lhs[1][0] != "id" or not (lhs[2] == "pos" or str(lhs[2]).startswith("pos.")):
+        return
+    if vars_.get(lhs[1][1]) is not m.fighter:
+        return
+    if op == "=":
+        kind = "set"
+    elif not _reads_field(rhs):
+        kind = "const"
+    elif isinstance(delta, float) and delta == 0.0 or delta == 0:
+        kind = "speed0"
+    else:
+        kind = "speed"
+    m.__dict__.setdefault("moved", []).append((m.tick, kind))
+
+
+def _result(m: "Machine") -> Dict[str, object]:
+    """The fighter's position writes (`_note_move`); a position the character's main routine writes is not followed (the core
+    runs that routine without floats), so it is recorded as (0, "main")."""
+    moved = list(m.__dict__.get("moved", ()))
+    if any(k == "pos" or str(k).startswith("pos.") for k in getattr(m, "main_writes", ())):
+        moved.insert(0, (0, "main"))
+    return {"moved": tuple(moved)}
 
 
 _STRUCT_DECL_RE = re.compile(r"^\s*(?:const\s+)?([A-Z_][A-Z0-9_]*)\s+(\*?\s*\w+(?:\s*,\s*\*?\s*\w+)*)\s*(?:=(.*))?$", re.S)
@@ -889,6 +928,7 @@ def _after_fighter(m: "Machine", tick: int) -> None:
     w = m.fighter
     if w.fields.get("fly_flag", 0) != 0:
         fset(m, w, "pos.y", None)
+        m.__dict__.setdefault("moved", []).append((tick, "set"))
 
 
 INERT: Dict[str, str] = {
@@ -914,3 +954,4 @@ def install(h: "Hooks") -> None:
         h.inert.pop(name, None)
     h.inert.update(INERT)
     h.after_fighter.append(_after_fighter)
+    h.result.append(_result)

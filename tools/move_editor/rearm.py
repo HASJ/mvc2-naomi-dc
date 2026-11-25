@@ -649,6 +649,153 @@ def _advantage(data, states, timing, atck_no, ref_damage, nml) -> Optional["fd.A
     return fd.compute_advantage(timing, hits[-1], ref_damage, hit_tick=last.tick, hit_row=last.row, other_hits=hits[:-1])
 
 
+# ---------------------------------------------------------------------------
+# The advantage of a move the routine run follows (task 4.6)
+# ---------------------------------------------------------------------------
+
+
+def run_fighter_hits(
+    active: Sequence[int], resets: Sequence[Tuple[int, Optional[int]]], first_atck: Optional[int]
+) -> Optional[List[Tuple[int, Optional[int]]]]:
+    """The hits of a move whose routine the run follows: `active` are the ticks the fighter's row has an attack box (in
+    order), `resets` the (tick, atck_no) of its `HIT_RESET( pl_w )` calls, `first_atck` the hit row of the move.
+
+    The routine runs before the hit check of its tick (`pl_move_fight` in the work walk, then `hit_ck0`,
+    `src/s_play.c:347-348`), so a reset re-arms the box of that same tick. A hit sets `hit_flag` (`src/hit.c:147`) and only
+    a reset clears it (`include/pl_def.h:22-26`), so each reset hits once, on the first box at or after it and before the
+    next reset; a box before the first reset hits with `first_atck`. Contact on each box is taken, as `last_hit` takes it
+    for a normal. None when no box shows."""
+    if not active:
+        return None
+    rs = sorted(resets, key=lambda r: r[0])
+    hits: List[Tuple[int, Optional[int]]] = []
+    if not rs or active[0] < rs[0][0]:
+        hits.append((active[0], first_atck))
+    for k, (t, atck) in enumerate(rs):
+        stop = rs[k + 1][0] - 1 if k + 1 < len(rs) else active[-1]
+        at = next((a for a in active if t <= a <= stop), None)
+        if at is not None:
+            hits.append((at, atck))
+    return hits
+
+
+# The kinds of `RoutineRun.moved` that move the fighter: a speed (`pos.x += pl_w->spd.x`) the run does not hold at 0, a stored
+# position, a position the main routine writes. A literal drift ("const", `src/s_pl00.c:1742`) and a speed held at 0
+# ("speed0") are not counted.
+_MOVES = frozenset({"speed", "set", "main"})
+
+
+def run_moves(moved: Sequence[Tuple[int, str]], first: int, last: int) -> bool:
+    """The fighter moves by a speed between its first hit and its last (`first < tick <= last`; a write on the first hit's
+    own tick comes before that tick's hit check), or the main routine writes its position. Then which of the re-armed hits
+    reach the defender depends on where it stands (its pushback at the wall, `src/pl_dmg.c:999-1015`), and the reader gives
+    None."""
+    return any(kind in _MOVES and (tick == 0 or first < tick <= last) for tick, kind in moved)
+
+
+ATR_BACK_POS = 0x0010  # include/pl_work.h:533
+
+
+def run_pushes_by_place(
+    hits: Sequence[Tuple[int, Optional[int]]], resets: Sequence[Tuple[int, Optional[int]]], attrs: Sequence[Optional[int]]
+) -> bool:
+    """Every hit in `hits` was armed by a reset whose tick left `atck_attr` with `ATR_BACK_POS` (`attrs[k]` is the value
+    after reset k's tick). A guard copies `atck_attr` to `dm_attr` (`guard_back_set`, `src/pl_dmg.c:750`); with
+    `ATR_BACK_POS` the slide goes through `back_move_push` (`src/pl_dmg.c:924-927, 963-975`), which steps the defender by
+    the attacker's place and holds the attacker's push off (`push_ng_timer`). Any other guard slides the defender by the
+    attack's facing (`src/pl_dmg.c:931-959`), and whether the next box still reaches is a matter of boxes and distance
+    the reader does not hold (Marrow's Towering Spine is measured as one guarded hit), so the advantage of the last hit
+    is taken only for the first shape. A hit before any reset, or a reset whose value is not known, gives False."""
+    rs = sorted(range(len(resets)), key=lambda k: resets[k][0])
+    for t, _a in hits:
+        k = next((k for k in reversed(rs) if resets[k][0] <= t), None)
+        if k is None or k >= len(attrs) or attrs[k] is None or not attrs[k] & ATR_BACK_POS:
+            return False
+    return True
+
+
+def run_advantage(
+    data: "fd.PlDatCharData",
+    run,
+    timing: "fd.TimingResult",
+    atck_no: Optional[int],
+    ref_damage: Dict[int, int],
+    shot=None,
+) -> Optional["fd.Advantage"]:
+    """The advantage of a move the routine run follows (`routine_run.RoutineRun`, `timing` from `timing_from_run`), at the
+    last hit the run lists, with the run's total, and the reaction of any hit of the pass (`compute_advantage`'s
+    `other_hits`). None, and the row keeps the advantage it had, where the run lists no such hits:
+
+    - a projectile: the hits of `run.shot_hits` (anchored effects only). `shot` (`shot_hit.ShotHit`) says whether the owner is
+      in the shot's hit stop; its `lag` is not used, since the run counts a hit in the frame the work is in the hit list.
+    - a move of the fighter's own boxes: `run_fighter_hits` from the run's ticks and resets, when at least one reset re-arms
+      a hit after the first one and the fighter does not move between them (`run_moves`).
+
+    The animation is taken to stand still in the hit stop of the last hit (no `hit_row`). Anything the rule cannot read on
+    the move editor's edited data gives None, never an exception."""
+    try:
+        return _run_advantage(data, run, timing, atck_no, ref_damage, shot)
+    except Exception as err:  # noqa: BLE001 - a row the rule cannot read keeps today's numbers
+        unknown_log.append(("run_advantage", f"internal: {err!r}"))
+        return None
+
+
+def _run_hits(data, run, timing, atck_no) -> Optional[List[Tuple[int, Optional[int]]]]:
+    """The hits the run lists for the move (raw ticks): `run.shot_hits` for a projectile, `run_fighter_hits` otherwise."""
+    if run is None or timing is None or not timing.is_attack or atck_no is None:
+        return None
+    skip = set(run.uncounted)
+    if timing.projectile:
+        hits = list(run.shot_hits or ())
+        return hits if hits and not any(t in skip for t, _a in hits) else None
+    active = [t.tick for t in run.ticks if t.tick not in skip and fd.frame_is_active(data.rows[t.row], data.frame_boxes, False)]
+    return run_fighter_hits(active, run.resets, atck_no)
+
+
+def run_other_hits(data, run, timing, atck_no) -> Tuple["fd.HitData", ...]:
+    """The hit rows of every hit the run lists for the move, for the reaction of the pass (the harness reports a reaction of
+    any hit, `fd.HARNESS_REACTION_ORDER`): `compute_advantage`'s `other_hits` where `run_advantage` gives None, the fighter
+    having moved between its hits. Empty where the run lists none, or a hit row is not known."""
+    try:
+        hits = _run_hits(data, run, timing, atck_no)
+        if not hits or any(a is None for _t, a in hits):
+            return ()
+        rows = tuple(data.hit(a) for _t, a in hits)
+        return () if any(h is None for h in rows) else rows
+    except Exception as err:  # noqa: BLE001 - a row the rule cannot read keeps today's numbers
+        unknown_log.append(("run_other_hits", f"internal: {err!r}"))
+        return ()
+
+
+def _run_advantage(data, run, timing, atck_no, ref_damage, shot) -> Optional["fd.Advantage"]:
+    hits = _run_hits(data, run, timing, atck_no)
+    if not hits:
+        return None
+    unc = sorted(run.uncounted)
+
+    def counted(t: int) -> int:
+        return t - sum(1 for x in unc if x < t)
+
+    if timing.projectile:
+        if shot is not None:
+            shot = type(shot)(shot.owner_stop, None)
+    else:
+        if len(hits) < 2 or hits[-1][0] <= hits[0][0]:
+            return None
+        if run_moves(run.moved, hits[0][0], hits[-1][0]):
+            unknown_log.append(("run_advantage", "the fighter moves by a speed between its first and last hit"))
+            return None
+        if not run_pushes_by_place(hits[:-1], run.resets, run.reset_attrs):
+            unknown_log.append(("run_advantage", "a guarded hit before the last slides the defender by its facing"))
+            return None
+    if any(a is None for _t, a in hits):
+        return None
+    rows = [data.hit(a) for _t, a in hits]
+    if any(h is None for h in rows):
+        return None
+    return fd.compute_advantage(timing, rows[-1], ref_damage, hit_tick=counted(hits[-1][0]), other_hits=rows[:-1], shot=shot)
+
+
 # The stick's bits (`include/key.h:8-13`).
 KEYS: Dict[str, int] = {"KEY_UP": 0x2000, "KEY_DOWN": 0x1000, "KEY_FORWARD": 0x0800, "KEY_BACK": 0x0400}
 

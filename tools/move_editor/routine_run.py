@@ -70,6 +70,13 @@ class RoutineRun:
     spawns: Tuple[Spawn, ...]
     shot_box_tick: Optional[int] = None  # stage 4.3c only
     trace: Tuple[Tuple[int, str, int, str], ...] = ()  # (tick, routine, line, field) of every button read, read as 0
+    # what the advantage reads (task 4.6, `rearm.run_advantage`), filled by the stages' result hooks:
+    resets: Tuple[Tuple[int, Optional[int]], ...] = ()  # (tick, atck_no) of each `HIT_RESET( pl_w )` of the fighter (stage 4.3c)
+    reset_attrs: Tuple[Optional[int], ...] = ()  # the fighter's atck_attr at the end of each reset's tick, None where not known
+    # (tick, atck_no) of each hit an effect of an anchored file makes (stage 4.3c); None where a work that can attack was not
+    # followed to the end, or a work of a file that is not anchored hit
+    shot_hits: Optional[Tuple[Tuple[int, Optional[int]], ...]] = None
+    moved: Tuple[Tuple[int, str], ...] = ()  # (tick, kind) of each write to the fighter's position (stage 4.3b, `FloatEval.assign`)
 
 
 # ---------------------------------------------------------------------------

@@ -285,5 +285,113 @@ class RearmRowTests(unittest.TestCase):
             self.check({"34": self.BEFORE["34"]})
 
 
+class RunHitsTests(unittest.TestCase):
+    """`rearm.run_fighter_hits`: the hits of a move the routine run follows, from the ticks its row has an attack box and
+    the ticks its routine calls `HIT_RESET` (task 4.6, item 2)."""
+
+    def test_each_reset_hits_on_the_first_box_at_or_after_it(self):
+        # boxes on 5-9 and 12-14; resets at 1 (init), 7 and 12: hits at 5, 7 and 12
+        hits = rearm.run_fighter_hits([5, 6, 7, 8, 9, 12, 13, 14], [(1, 3), (7, 4), (12, 5)], 3)
+        self.assertEqual(hits, [(5, 3), (7, 4), (12, 5)])
+
+    def test_a_reset_no_box_follows_before_the_next_makes_no_hit(self):
+        # the reset at 10 has no box until the reset at 12 takes over
+        hits = rearm.run_fighter_hits([5, 6, 12], [(1, 3), (10, 4), (12, 5)], 3)
+        self.assertEqual(hits, [(5, 3), (12, 5)])
+
+    def test_the_first_box_before_any_reset_hits_with_the_row_s_atck(self):
+        self.assertEqual(rearm.run_fighter_hits([2, 3, 9], [(8, 6)], 3), [(2, 3), (9, 6)])
+
+    def test_no_box_is_none(self):
+        self.assertIsNone(rearm.run_fighter_hits([], [(1, 3)], 3))
+
+
+class RunMotionTests(unittest.TestCase):
+    """`rearm.run_moves`: the fighter moves by a speed, or to a position the run does not hold, after the first hit."""
+
+    def test_a_speed_after_the_first_hit_moves(self):
+        self.assertTrue(rearm.run_moves([(12, "speed")], 10, 20))
+
+    def test_a_speed_on_the_first_hit_s_tick_does_not(self):
+        # the routine moves the fighter before the hit check of that tick (`src/s_play.c:347-348`)
+        self.assertFalse(rearm.run_moves([(10, "speed")], 10, 20))
+
+    def test_a_zero_speed_and_a_literal_drift_do_not(self):
+        self.assertFalse(rearm.run_moves([(12, "speed0"), (13, "const")], 10, 20))
+
+    def test_a_write_after_the_last_hit_does_not(self):
+        self.assertFalse(rearm.run_moves([(21, "set")], 10, 20))
+
+    def test_the_main_routine_writing_the_position_moves(self):
+        self.assertTrue(rearm.run_moves([(0, "main")], 10, 20))
+
+
+@need_disc
+class RunPushTests(unittest.TestCase):
+    """`rearm.run_pushes_by_place`: the last hit's advantage is taken only where every earlier hit slides the defender by
+    the attacker's place (`ATR_BACK_POS`, `src/pl_dmg.c:924-927`)."""
+
+    def test_back_pos_after_each_reset(self):
+        # Shinkuu Tatsumaki: each reset of shinkuu_tatsu_hit is followed by `atck_attr = ATR_BACK_POS` (`src/s_pl00.c:1632`)
+        self.assertTrue(rearm.run_pushes_by_place([(29, 1), (40, 2)], [(1, 1), (40, 2), (127, 0x83)], [0x10, 0x10, 0]))
+
+    def test_cleared_attr_declines(self):
+        # Towering Spine: spine_end resets with no attribute after it (`src/s_pl16.c:1119-1121`)
+        self.assertFalse(rearm.run_pushes_by_place([(16, 0x31), (20, 0x32)], [(1, 0x31), (20, 0x32), (28, 0x33)], [0, 0, 0]))
+
+    def test_unknown_or_missing_declines(self):
+        self.assertFalse(rearm.run_pushes_by_place([(16, 1)], [(1, 1)], [None]))
+        self.assertFalse(rearm.run_pushes_by_place([(16, 1)], [(1, 1)], []))
+        self.assertFalse(rearm.run_pushes_by_place([(0, 1)], [(1, 1)], [0x10]))
+
+
+class RunAdvantageRowTests(unittest.TestCase):
+    """Page rows the routine run times: the advantage takes the run's total and the tick of the last hit the run lists
+    (task 4.6, items 1 to 3). Measured: `tools/movelist_measured.txt`."""
+
+    MEASURED = {
+        # Yoga Flame: LP's flame counts timer0 20, which runs out before its cg_type row, so it hits once; HP's counts 60 and
+        # re-arms twice (`src/shl25_01.c:74-83,112-136`). Dhalsim is not in the flame's hit stop (no HIT_OWNER, `:64`).
+        "25": {"sp_frei:LP": ("KD", "-40"), "sp_frei:HP": ("KD", "-35")},
+        # Shinkuu Tatsumaki: the last re-arm is the finishing kick 0x83 (`src/s_pl00.c:1637-1647,1761`), a KD
+        "00": {"sp_shinkuu_tatsu:*": ("KD", "-4")},
+        # Spin Drive Smasher: the re-arms of smasher_air set pl24_at_smasher_2, a KD (`src/s_pl24.c:1855-1858`); the block
+        # column keeps its number, since Cammy moves by her speed between the hits (`:1817-1820,1859-1862`)
+        "24": {"sp_smasher:*": ("KD", "-69")},
+        # Towering Spine: its re-arms leave atck_attr 0 (`src/s_pl16.c:1119-1121`), so the block keeps the first hit's number
+        "16": {"sp_spine:*": ("Launch", "-36")},
+    }
+    BEFORE = {
+        "25": {"sp_frei:LP": ("KD", "-9"), "sp_frei:HP": ("KD", "-19")},
+        "00": {"sp_shinkuu_tatsu:*": ("-100", "-101")},
+        "24": {"sp_smasher:*": ("-62", "-69")},
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ref = fd.damage_durations(fd.load_char_binary(REPO, 0, DISC))
+        cls.bounce = c_data.parse_bounce_rules(REPO)
+
+    def check(self, want):
+        for cid, moves in want.items():
+            page = gm.build_page(REPO, int(cid, 16), DISC, ref_damage=self.ref, bounce_rules=self.bounce)
+            rows = {r.move_id: r for r in page.rows}
+            for mid, (hit, blk) in moves.items():
+                with self.subTest(row=f"{cid}:{mid}"):
+                    c = rows[mid].computed
+                    self.assertEqual((c["hit"], c["blk"]), (hit, blk))
+
+    def test_rows_compute_the_measured_advantage(self):
+        self.check(self.MEASURED)
+
+    def test_reader_none_keeps_todays_numbers(self):
+        with mock.patch.object(rearm, "run_advantage", return_value=None), mock.patch.object(rearm, "run_other_hits", return_value=()):
+            self.check(self.BEFORE)
+
+    def test_reader_error_keeps_todays_numbers(self):
+        with mock.patch.object(rearm, "run_fighter_hits", side_effect=ValueError("edited data")):
+            self.check({"00": self.BEFORE["00"]})
+
+
 if __name__ == "__main__":
     unittest.main()

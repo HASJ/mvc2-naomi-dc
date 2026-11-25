@@ -317,6 +317,9 @@ class _Fx:
     lost_attack_tick: Optional[int] = None  # the first tick a work that can attack was lost
     box_tick: Optional[int] = None
     box_in_freeze: bool = False
+    resets: List[Tuple[int, Optional[int]]] = field(default_factory=list)  # (tick, atck_no) of the fighter's HIT_RESET calls
+    reset_attrs: List[Optional[int]] = field(default_factory=list)  # the fighter's atck_attr at the end of each reset's tick
+    hits: List[Tuple[int, Optional[int], str]] = field(default_factory=list)  # (tick, atck_no, file) of each hit an effect makes
     contact: bool = False  # a work of the side (the fighter or an effect) has had an attack box out: a hit may have landed
     cur_file: Optional[_File] = None
     base_foreign: frozenset = frozenset()
@@ -533,9 +536,15 @@ def _c_hit_work_set(m, w, a):
 
 
 def _c_hit_reset(m, w, a):
-    """`HIT_RESET` (`include/pl_def.h:22-26`): hit_flag is 0 again."""
+    """`HIT_RESET` (`include/pl_def.h:22-26`): hit_flag is 0 again. The fighter's calls are recorded with the `atck_no` it holds
+    then, for the advantage (`RoutineRun.resets`)."""
     if isinstance(a[0], EffectWork):
         a[0].hit_zero = True
+    elif a and a[0] is m.fighter:
+        f = m.fighter
+        _fx(m).resets.append((m.tick, None if "atck_no" in f.poisoned else f.fields.get("atck_no")))
+        f.fields["atck_attr"] = 0  # the macro clears it; a write after it in the routine sets it again
+        f.poisoned.discard("atck_attr")
     return None
 
 
@@ -689,6 +698,8 @@ def _frame(m, fx: _Fx, stopped: bool, in_freeze: bool) -> None:
             else:
                 fx.box_tick = m.tick
         if not stopped and w.in_hit_list and w.fields.get("atck_flag") and _shows_box(m, w):
+            if w.hit_zero:  # the hit the run takes to land in this frame (see the module docstring)
+                fx.hits.append((m.tick, w.fields.get("atck_no"), w.stem))
             w.hit_zero = False
         w.in_hit_list = False
 
@@ -697,6 +708,9 @@ def _after_fighter(m, t: int) -> None:
     fx = getattr(m, "_fx", None)
     if fx is None:
         return
+    f = m.fighter
+    while len(fx.reset_attrs) < len(fx.resets):  # the atck_attr each reset of this tick leaves once the routine has run
+        fx.reset_attrs.append(None if "atck_attr" in f.poisoned else f.fields.get("atck_attr"))
     stopped = m.flash_tick == t or m.stop_window[0] <= t <= m.stop_window[1]
     if fx.lost:
         _refresh(m, fx)  # a held value the fighter changed no longer matches a lost file's constant
@@ -713,12 +727,21 @@ def _after_fighter(m, t: int) -> None:
 
 
 def _result(m) -> Dict[str, object]:
+    """The shot's box tick, the fighter's `HIT_RESET` calls and the effects' hits (`RoutineRun.shot_hits`): the hits are given
+    only where no work that can attack was given up and every hit is a work of an anchored file, whose box stands at a fixed
+    offset from its master in every pass (`anchored`); a shot that travels reaches the defender at a tick the distance decides."""
     fx = getattr(m, "_fx", None)
-    if fx is None or fx.box_tick is None:
+    if fx is None:
         return {}
+    out: Dict[str, object] = {"resets": tuple(fx.resets), "reset_attrs": tuple(fx.reset_attrs)}
+    if fx.lost_attack_tick is None and fx.hits and all(getattr(_file(s), "anchored", False) for _t, _a, s in fx.hits):
+        out["shot_hits"] = tuple((t, a) for t, a, _s in fx.hits)
+    if fx.box_tick is None:
+        return out
     if fx.lost_attack_tick is not None and fx.lost_attack_tick <= fx.box_tick:
-        return {}
-    return {"shot_box_tick": fx.box_tick}
+        return out
+    out["shot_box_tick"] = fx.box_tick
+    return out
 
 
 def _on_start(m) -> None:
