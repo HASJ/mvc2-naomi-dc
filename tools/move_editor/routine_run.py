@@ -186,6 +186,40 @@ def foreign_lw_writes(char_id: int) -> frozenset:
     return hit
 
 
+_STATIC_RE = re.compile(r"^static\s+(?:const\s+)?(?:struct\s+)?[A-Za-z_]\w*\s*\*?\s*([A-Za-z_]\w*)\s*(?:=[^;{(]*)?;", re.M)
+_statics_cache: Dict[str, frozenset] = {}
+
+
+def file_statics(stem: str) -> frozenset:
+    """The file-scope variables of `src/<stem>.c` that are not tables or routines (`static PL25_LOCAL_W *pl25_local_w ;`,
+    `src/s_pl25.c:9`). A routine reads one where it does not declare a local of that name; it holds what a routine last stored."""
+    hit = _statics_cache.get(stem)
+    if hit is None:
+        try:
+            text = ct.strip_comments((REPO_ROOT / "src" / f"{stem}.c").read_text(encoding="utf-8", errors="replace"))
+            hit = frozenset(_STATIC_RE.findall(text))
+        except OSError:
+            hit = frozenset()
+        _statics_cache[stem] = hit
+    return hit
+
+
+def tlocal_statics(stem: str) -> frozenset:
+    """The file-scope variables of `src/<stem>.c` that every assignment in the file sets to the fighter's local work
+    (`pl25_local_w = ( PL25_LOCAL_W * )pl_w->tlocal ;`, `src/s_pl25.c:1419`, in the slot-8 dispatcher `pl25_sp_atck`, which runs
+    before the move's routine in every pass): they hold the fighter's `Local` from the start of the run."""
+    out: Set[str] = set()
+    try:
+        text = ct.strip_comments((REPO_ROOT / "src" / f"{stem}.c").read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return frozenset()
+    for name in file_statics(stem):
+        sets = re.findall(rf"(?<![\w>.]){re.escape(name)}\s*=(?!=)\s*([^;]*);", text)
+        if sets and all(re.fullmatch(r"\(\s*[A-Z0-9]+_LOCAL_W\s*\*\s*\)\s*pl_w\s*->\s*tlocal\s*", s) for s in sets):
+            out.add(name)
+    return frozenset(out)
+
+
 # ---------------------------------------------------------------------------
 # The fighter's fields another routine writes between the run's calls
 # ---------------------------------------------------------------------------
@@ -465,6 +499,11 @@ class Work:
     def get(self, name: str) -> Value:
         return self.fields.get(name)
 
+    def engine_read(self, m: "Machine", name: str) -> Value:
+        """A read of one of `ENGINE_FIELDS`, which the hit and catch processing writes: not known for the fighter. The effect
+        stage's works answer some of them (`routine_run_effects.EffectWork`)."""
+        return None
+
     def set(self, name: str, v: Value) -> None:
         if isinstance(v, int):
             t = _header_types("pl_work.h").get(name)
@@ -560,7 +599,7 @@ _TYPE_WORDS = {
     "Uint8", "Sint8", "Uint16", "Sint16", "Uint32", "Sint32", "int", "short", "char", "long", "unsigned", "signed", "void",
     "Float", "float", "double", "const", "struct", "PLAYER_WORK", "VEC3", "CHAR_DATA",
 }
-_LOCAL_W_RE = re.compile(r"^[A-Z0-9]+_LOCAL_W$")
+_LOCAL_W_RE = re.compile(r"^[A-Z0-9_]+_LOCAL_W$")
 _LW_MACRO_RE = re.compile(r"^PL[0-9A-Fa-f]{2}_LW$")
 _SPAWN_RE = re.compile(r"^(shl|pls)[0-9a-f]{2}_[0-9a-f]{2}\w*_set\w*$")
 
@@ -788,7 +827,7 @@ def _split_commas(text: str) -> List[str]:
 
 _DECL_RE = re.compile(
     r"^\s*(?:(?:static|const|register)\s+)*"
-    r"(?P<type>Sint8|Uint8|Sint16|Uint16|Sint32|Uint32|int|short|char|long|unsigned|signed|Float|float|double|VEC3|PLAYER_WORK|[A-Z0-9]+_LOCAL_W)\b"
+    r"(?P<type>Sint8|Uint8|Sint16|Uint16|Sint32|Uint32|int|short|char|long|unsigned|signed|Float|float|double|VEC3|PLAYER_WORK|[A-Z0-9_]+_LOCAL_W)\b"
     r"(?P<rest>[\s*].*)$",
     re.S,
 )
@@ -827,6 +866,7 @@ class Hooks:
     after_fighter: List[Callable[["Machine", int], None]] = field(default_factory=list)
     on_spawn: List[Callable[["Machine", str, Sequence[Value]], None]] = field(default_factory=list)
     result: List[Callable[["Machine"], Dict[str, object]]] = field(default_factory=list)
+    on_start: List[Callable[["Machine"], None]] = field(default_factory=list)  # once, before the first tick
 
 
 HOOKS = Hooks()
@@ -878,6 +918,8 @@ class Machine:
         self.tables = tables
         self.consts = consts
         self.data = data
+        # the file-scope variables of the character's file, None until a routine sets one (`file_statics`)
+        self.statics: Dict[str, Value] = dict.fromkeys(file_statics(f"s_pl{data.char_id:02x}"))
         self.freeze = freeze
         self.hooks = hooks
         self.int_tables = dict(int_tables or {})
@@ -902,6 +944,8 @@ class Machine:
         self.fighter = fighter
         self.airborne = airborne  # the start stance as given (stage 4.3b: the start height)
         self.entry = ""  # the move's dispatcher (`routine_run` sets it)
+        for name in tlocal_statics(f"s_pl{data.char_id:02x}"):
+            self.statics[name] = Local(fighter)
         self.works: List[Work] = [fighter]
         self.tick = 0
         self.trace: List[Tuple[int, str, int, str]] = []
@@ -1009,8 +1053,10 @@ class Machine:
                 return 0
             if name == "tlocal":
                 return Local(obj)
-            if name.startswith(FLOAT_PREFIXES) or name in self.hooks.float_fields or name in ENGINE_FIELDS:
+            if name.startswith(FLOAT_PREFIXES) or name in self.hooks.float_fields:
                 return None
+            if name in ENGINE_FIELDS:
+                return obj.engine_read(self, name)
             if name in obj.poisoned:
                 return None
             return obj.fields.get(name)
@@ -1087,6 +1133,8 @@ class Machine:
     def _lookup(self, name: str, vars_: Dict[str, Value], fn: Optional[CFunc]) -> Value:
         if name in vars_:
             return vars_[name]
+        if name in self.statics:
+            return self.statics[name]
         if fn is not None:
             ft = self.ftables(fn)
             if name in ft:
@@ -1194,6 +1242,8 @@ class Machine:
             return self._index(self.ev(n[1], vars_, fn), self.ev(n[2], vars_, fn), vars_, fn)
         if k == "un":
             v = self.ev(n[2], vars_, fn)
+            if n[1] == "!" and isinstance(v, (Work, Local, Fn)):  # a pointer the run holds is not NULL, as `truth` reads it
+                return 0
             if v is None or not isinstance(v, int):
                 return None
             return {"!": int(v == 0), "~": _s32(~v), "-": _s32(-v), "+": v}[n[1]]
@@ -1213,6 +1263,9 @@ class Machine:
             inner = n[1]
             if inner[0] == "id" and isinstance(vars_.get(inner[1]), Scratch):
                 return vars_[inner[1]]
+            # `( PL2E_LOCAL_W * )&pl_w->tlocal[0]` (`src/shl2e_03.c:111`) is the local work, as `pl_w->tlocal` is
+            if inner[0] == "idx" and inner[1][0] == "mem" and inner[1][2] == "tlocal" and inner[2] == ("num", 0):
+                return self.ev(inner[1], vars_, fn)
             return Scratch()
         if k == "deref":
             v = self.ev(n[1], vars_, fn)
@@ -1282,7 +1335,10 @@ class Machine:
 
     def _store(self, target, v: Value, vars_: Dict[str, Value], fn: Optional[CFunc]) -> None:
         if target[0] == "id":
-            vars_[target[1]] = v
+            if target[1] not in vars_ and target[1] in self.statics:
+                self.statics[target[1]] = v  # a file-scope variable (`pl25_local_w`, `src/s_pl25.c:9`, set at `:1419`)
+            else:
+                vars_[target[1]] = v
             return
         obj, name = self._key(target, vars_, fn)
         self.write(obj, name, v)
@@ -1525,11 +1581,12 @@ class Machine:
 
     def _snapshot(self, vars_: Dict[str, Value]):
         f = self.fighter
-        return (dict(f.fields), dict(f.local), f.cur, len(self.states), len(self.spawns), len(self.trace), dict(vars_))
+        return (dict(f.fields), dict(f.local), f.cur, len(self.states), len(self.spawns), len(self.trace), dict(vars_), dict(self.statics))
 
     def _restore(self, snap, vars_: Dict[str, Value]) -> None:
         f = self.fighter
         f.fields, f.local, f.cur = dict(snap[0]), dict(snap[1]), snap[2]
+        self.statics = dict(snap[7])
         del self.states[snap[3]:]
         del self.spawns[snap[4]:]
         del self.spawned[snap[4]:]
@@ -1598,7 +1655,12 @@ class Machine:
             for k in set().union(*(o[0][1].keys() for o in outs)):
                 vals = [o[0][1].get(k) for o in outs]
                 local[k] = vals[0] if all(v == vals[0] for v in vals) else None
+            statics: Dict[str, Value] = {}  # the file's variables, kept where every path leaves one value
+            for k in set().union(*(o[0][7].keys() for o in outs)):
+                svals = [o[0][7].get(k) for o in outs]
+                statics[k] = svals[0] if all(v is svals[0] or v == svals[0] for v in svals) else None
             f.fields, f.local, f.cur = fields, local, first[0][2]
+            self.statics = statics
             self.states.extend(first[1])
             self.trace.extend(first[3])
         except Unknown as e:
@@ -1798,6 +1860,8 @@ def routine_run(
     m = Machine(funcs, tables, consts, data, level, freeze, HOOKS, int_tables, airborne, facing, main, sp_type, presses, act_st, file_defs)
     m.entry = entry
     try:
+        for h in HOOKS.on_start:
+            h(m)
         total = _run_ticks(m, entry, limit)
     except Unknown as e:
         where = f"{e.where[0]}:{e.where[1]}" if e.where else entry

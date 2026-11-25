@@ -75,7 +75,7 @@ RES	01	sp_lariat@mecha:*	OK	5	51	39	15	KD	-	unblocked
 RES	01	sp_qlariat@mecha:*	OK	5	18	15	15	Launch	-	unblocked
 RES	01	sp_powerbomb@mecha:LK	SKIP	-	-	-	-	-	-	
 RES	01	sp_powerbomb@mecha:HK	SKIP	-	-	-	-	-	-	
-RES	01	sp_vodka:*	OK	26	1	1	69	KD	-	st_from_hit,unblocked
+RES	01	sp_vodka:LP	OK	26	1	1	69	KD	-	st_from_hit,unblocked
 RES	01	sp_fab:*	SKIP	-	-	-	-	-	-	
 RES	01	sp_iron:*	OK	-	-	-	88	-	-	non_attack
 RES	01	sp_uab:*	SKIP	-	-	-	-	-	-	
