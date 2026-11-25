@@ -89,11 +89,6 @@
   "source": "src/s_pl03.c:784-825; src/pl_char.c:101-106; tools/gen_movelists.py:696-700; ports/port/training/training_measure.c:914-917; tools/movelist_measure_jobs.txt:145",
   "kind": "situational"
  },
- "03:norm_5mp": {
-  "cause": "The chained medium lands on its first box in both selected contact passes. After its blocked contact at clock 6, Morrigan's move takes 21 more attacker ticks to reach idle, while the model gives it 17 after applying its hitstop gain. The four extra ticks explain both the hit and block differences.",
-  "source": "data/char_03.c:654-667; data/hit_dt03.c:44; src/pl_main.c:259-265; src/pl_sub.c:1591-1612; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-03.txt:256,349,351,598,670,677",
-  "kind": "residual"
- },
  "03:sp_blade:HP": {
   "cause": "Morrigan's HP Shadow Blade (21:6) shows its first box on tick 4 with row 49; the next frame, on tick 6, carries cg_flag1 1, and blade_move re-arms the hit with row 50 (HIT_RESET), which lands again on the guarding defender. From that frame on she rises at DOT_Y(13) and moves forward at DOT_X(11) a tick, so the re-arms on ticks 10, 14 and 18 do not reach the defender at the measured distance, and the last hit on tick 6 leaves 72 of the 77 ticks: 18 - 72 = -54. The model counts only the first box on tick 4 and gives -56, because the run moves by its speed between the hits and the re-arm reader gives None.",
   "source": "src/s_pl03.c:1600-1603; src/s_pl03.c:1606-1625; src/s_pl03.c:1630-1657; tools/move_editor/rearm.py:688-693",
@@ -279,11 +274,6 @@
   "source": "src/s_pl08.c:537-552; src/s_pl08.c:726-740; src/s_pl08.c:809-819; tools/gen_movelists.py:698-700",
   "kind": "residual"
  },
- "08:norm_5mp": {
-  "cause": "The chained 5MP hits and is blocked on its first boxed tick after 5LP. Psylocke takes 22 attacker ticks after that contact to return to idle, while the model's 14-tick blockstun and -7 advantage imply 21. The extra attacker tick lowers both measured advantages by one.",
-  "source": "data/char_08.c:695-703; data/hit_dt08.c:44; src/pl_dmg.c:584-592; src/pl_sub.c:1591-1612; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-08.txt:238,322,397,468",
-  "kind": "residual"
- },
  "08:sp_blast:HP": {
   "cause": "The shot hits about 32 ticks after it leaves: it starts 80 dots above and 26 behind the fighter and moves 9.06 a tick forward and 3.6 down, and the timing puts its hit on the spawn tick. Hit and block are short by the travel time.",
   "source": "src/shl08_00.c:42-45,92-101; src/s_pl08.c:1319-1323",
@@ -329,20 +319,10 @@
   "source": "src/s_pl0a.c:542-577; src/pl_char.c:101-106; tools/gen_movelists.py:696-700; ports/port/training/training_measure.c:914-917; tools/movelist_measure_jobs.txt:397",
   "kind": "situational"
  },
- "0a:norm_2mk": {
-  "cause": "The chained 2MK contacts on its first box in both passes and Rogue takes 24 attacker ticks from there to idle. The model takes four ticks off that remaining time for hitstop progress. Both advantages measure four lower, and neither pass has a delayed contact or a second strike.",
-  "source": "data/char_0a.c:1285-1298; data/hit_dt0a.c:53; src/pl_dmg.c:584-592; src/pl_sub.c:1591-1612; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-0a.txt:700,750,817,863",
-  "kind": "residual"
- },
  "0a:norm_2mp": {
   "cause": "After the chain job's 2LP hit pushes Rogue back, the 2MP's box (box 21) reaches the dummy only as she slides forward: on its third tick on hit and on its second tick against the crouching guard. The advantage is two ticks better on hit and one on block than the model, which counts from the first active tick.",
   "source": "ports/port/training/training_measure.c:865-866,1239-1240,489-525; PL0A_DAT.BIN animation 9:1 row t10 (box 21, 10 ticks)",
   "kind": "situational"
- },
- "0a:norm_5mk": {
-  "cause": "Rogue's chained 5MK contacts on its first boxed tick after 5LK and returns to idle 18 attacker ticks later. The model counts 17 ticks remaining after its hitstop gain. The runtime tick accounts for hit +1 and block -4 against +2 and -3.",
-  "source": "data/char_0a.c:1119-1134; data/hit_dt0a.c:47; src/pl_dmg.c:584-592; src/pl_sub.c:1591-1612; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-0a.txt:255,339,412,482",
-  "kind": "residual"
  },
  "0a:sp_dive:*": {
   "cause": "Rogue's Dive Punch rises from call 4 (dive_wait leaves on the type 0 row of 21:44 at call 3) with spd.y DOT_Y(6) and acc.y -DOT_Y(0.125), and with the button let go dive_rise keeps rising until spd.y is not above 0, which in float32 is the 48th update, call 51, where it sets 21:45 and timer0 = 8. dive_turn sets the dive 21:46 when --timer0 reaches 0, on call 59, the measured startup; the dive falls at DOT_Y(6) a call and lands on its 25th update, call 84, where dive_dive sets 21:47; until then the END mark of 21:46 loops box 47. The box lasts 84 - 59 = 25 ticks and 21:47 gives the 28 of recovery (note far_clock). The routine run gives no result for this move, so the row sums the rows of 21:44 and 21:45 (15) and counts the box rows of 21:46 once (12).",
@@ -640,8 +620,8 @@
   "kind": "residual"
  },
  "15:norm_2hk": {
-  "cause": "Amingo's crouching kick never resets its hit flags after the first block, even as it reaches the second box at trace tick 36. The model places guard contact nine ticks later, on the second boxed run, and gives six ticks of hitstop advance where the measured attacker clock loses five. Those ten ticks account for the model's +3 against the first guard's measured -7.",
-  "source": "data/char_15.c:391-406; src/s_pl15.c:404-444,606-609; tools/move_editor/frame_data.py:550-571,1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-15-new.txt:22,43,78,205,230,253,260,262",
+  "cause": "Amingo's crouching kick resets its hit flags once, in crouch_kick, and crouch_kick_move only steps the animation, so the second boxed run (row 7 of pl15_crouch_k_02, ticks 19 to 21) cannot hit again. In the block trace the one block is the first run's, on move tick 10, and the box comes back with no second hit stop. The model times the advantage from the start of the last boxed run, tick 19 (row 7), which places guard contact nine ticks later than the game. The hit stop now matches the game: at a stop of 12 the model's gain is 5, and the trace's block pass runs 46 ticks against the whiff's 39, so the stop costs the attacker 7 of its 12 ticks and the clock gains the same five. With 39 ticks in all, a gain of 5 and a blockstun of 18, contact on tick 19 leaves 16 ticks (+2) and contact on tick 10 leaves 25 (-7): the 9 ticks of contact placement are the whole gap.",
+  "source": "data/char_15.c:391-406; src/s_pl15.c:404-431,606-609; tools/move_editor/frame_data.py:568-578,1257-1267; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-15-new.txt:22,43,77-78,205,230,253,260-262",
   "kind": "residual"
  },
  "15:norm_2hp": {
@@ -1289,11 +1269,6 @@
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl30.c:607-618",
   "kind": "situational"
  },
- "30:norm_5hp": {
-  "cause": "Omega Red's first box contacts once in each pass. The whiff pass reaches actionable at attacker clock 50, while the hit and block passes reach it at 38 because the animation advances during hitstop. The model accounts for two ticks of this progress, leaving both computed advantages ten below the recorded -1 and -8.",
-  "source": "data/char_30.c:828-844; src/s_pl30.c:600-603; src/pl_main.c:259-265; src/pl_sub.c:1591-1612; tools/move_editor/frame_data.py:1053-1088,1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-30-new.txt:25,79,105,169,214,271",
-  "kind": "residual"
- },
  "30:sp_coil:HP": {
   "cause": "As 30:sp_coil:LP.",
   "source": "src/s_pl30.c:1190,1199,1219-1226; src/pls30_00.c",
@@ -1482,11 +1457,6 @@
  "38:norm_5hk": {
   "cause": "Captain Commando's 5HK hops when the cg_type of row 1 turns 0 at tick 6, lands through pl_land_ck3 at tick 29 and plays rows 7-11 of 8:2 through pl_char_set2, 25 ticks, to a total of 53. The model lists the normal without its routines, so no routine run happens and the row keeps the animation's recovery of 91, which counts row 5 (ctr 64) whole; the landing leaves that row 18 ticks in. The game's 53 ticks against the last box at 14 give the measured recovery of 39.",
   "source": "src/s_pl38.c:383-413; src/s_pl38.c:416-431; tools/gen_movelists.py:698-700",
-  "kind": "residual"
- },
- "38:norm_5hp": {
-  "cause": "Captain Commando's punch routine clears cg_prm after pl_char_move whenever it is nonzero, and the 0x80 of the hit row counts. With cg_prm cleared, pl_frame_jump returns at once, so his animation does not step during the hit stop and the gain is 0. The model gives that 0x80 row a gain of 4: the game leaves 47 - 12 + 1 = 36 ticks, so 18 - 36 = -18 against -14.",
-  "source": "src/s_pl38.c:366-376; src/pl_main.c:259-266; src/pl_sub.c:1591-1613; tools/move_editor/frame_data.py:1053-1094; tools/move_editor/frame_data.py:1129-1184",
   "kind": "residual"
  },
  "39:cmd_j_2hk": {

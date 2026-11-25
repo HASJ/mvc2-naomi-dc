@@ -972,36 +972,6 @@
   {
     "char": "03",
     "name": "Morrigan",
-    "move_id": "norm_5mp",
-    "move": "Stand MP",
-    "input": "5MP",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "7",
-      "act": "6",
-      "rec": "15",
-      "hit": "+2",
-      "blk": "-3"
-    },
-    "measured": {
-      "st": "7",
-      "act": "6",
-      "rec": "15",
-      "hit": "-2",
-      "blk": "-7"
-    },
-    "deltas": {
-      "hit": -4,
-      "blk": -4
-    },
-    "note": "st_from_hit,keep_act,chain",
-    "code_timers": []
-  },
-  {
-    "char": "03",
-    "name": "Morrigan",
     "move_id": "cmd_6_hk",
     "move": "Hop Kick",
     "input": "6+HK",
@@ -2760,66 +2730,6 @@
   {
     "char": "08",
     "name": "Psylocke",
-    "move_id": "norm_5mp",
-    "move": "Stand MP",
-    "input": "5MP",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "4",
-      "act": "4",
-      "rec": "19",
-      "hit": "-2",
-      "blk": "-7"
-    },
-    "measured": {
-      "st": "4",
-      "act": "4",
-      "rec": "19",
-      "hit": "-3",
-      "blk": "-8"
-    },
-    "deltas": {
-      "hit": -1,
-      "blk": -1
-    },
-    "note": "st_from_hit,keep_act,chain",
-    "code_timers": []
-  },
-  {
-    "char": "08",
-    "name": "Psylocke",
-    "move_id": "norm_5hk",
-    "move": "Stand HK",
-    "input": "5HK",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "8",
-      "act": "9",
-      "rec": "16",
-      "hit": "+3",
-      "blk": "-4"
-    },
-    "measured": {
-      "st": "8",
-      "act": "9",
-      "rec": "16",
-      "hit": "+2",
-      "blk": "-5"
-    },
-    "deltas": {
-      "hit": -1,
-      "blk": -1
-    },
-    "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "08",
-    "name": "Psylocke",
     "move_id": "norm_2mk",
     "move": "Crouch MK",
     "input": "2MK",
@@ -3495,94 +3405,6 @@
   {
     "char": "0a",
     "name": "Rogue",
-    "move_id": "norm_5hp",
-    "move": "Stand HP",
-    "input": "5HP",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "13",
-      "act": "2",
-      "rec": "34",
-      "hit": "Launch",
-      "blk": "-10"
-    },
-    "measured": {
-      "st": "13",
-      "act": "2",
-      "rec": "34",
-      "hit": "Launch",
-      "blk": "-11"
-    },
-    "deltas": {
-      "blk": -1
-    },
-    "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "0a",
-    "name": "Rogue",
-    "move_id": "norm_5mk",
-    "move": "Stand MK",
-    "input": "5MK",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "11",
-      "act": "6",
-      "rec": "14",
-      "hit": "+2",
-      "blk": "-3"
-    },
-    "measured": {
-      "st": "11",
-      "act": "6",
-      "rec": "14",
-      "hit": "+1",
-      "blk": "-4"
-    },
-    "deltas": {
-      "hit": -1,
-      "blk": -1
-    },
-    "note": "st_from_hit,keep_act,chain",
-    "code_timers": []
-  },
-  {
-    "char": "0a",
-    "name": "Rogue",
-    "move_id": "norm_5hk",
-    "move": "Stand HK",
-    "input": "5HK",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "9",
-      "act": "2",
-      "rec": "27",
-      "hit": "Launch",
-      "blk": "-11"
-    },
-    "measured": {
-      "st": "9",
-      "act": "2",
-      "rec": "27",
-      "hit": "Launch",
-      "blk": "-13"
-    },
-    "deltas": {
-      "blk": -2
-    },
-    "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "0a",
-    "name": "Rogue",
     "move_id": "norm_2mp",
     "move": "Crouch MP",
     "input": "2MP",
@@ -3608,65 +3430,6 @@
       "blk": 1
     },
     "note": "st_from_hit,keep_act,chain",
-    "code_timers": []
-  },
-  {
-    "char": "0a",
-    "name": "Rogue",
-    "move_id": "norm_2mk",
-    "move": "Crouch MK",
-    "input": "2MK",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "6",
-      "act": "4",
-      "rec": "20",
-      "hit": "-1",
-      "blk": "-6"
-    },
-    "measured": {
-      "st": "6",
-      "act": "4",
-      "rec": "20",
-      "hit": "-5",
-      "blk": "-10"
-    },
-    "deltas": {
-      "hit": -4,
-      "blk": -4
-    },
-    "note": "st_from_hit,keep_act,keep_rec,chain",
-    "code_timers": []
-  },
-  {
-    "char": "0a",
-    "name": "Rogue",
-    "move_id": "norm_2hk",
-    "move": "Crouch HK",
-    "input": "2HK",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "11",
-      "act": "3",
-      "rec": "42",
-      "hit": "KD",
-      "blk": "-24"
-    },
-    "measured": {
-      "st": "11",
-      "act": "3",
-      "rec": "42",
-      "hit": "KD",
-      "blk": "-25"
-    },
-    "deltas": {
-      "blk": -1
-    },
-    "note": "",
     "code_timers": []
   },
   {
@@ -7524,7 +7287,7 @@
       "act": "12(6)",
       "rec": "18",
       "hit": "KD",
-      "blk": "+3"
+      "blk": "+2"
     },
     "measured": {
       "st": "10",
@@ -7534,7 +7297,7 @@
       "blk": "-7"
     },
     "deltas": {
-      "blk": -10
+      "blk": -9
     },
     "note": "",
     "code_timers": []
@@ -7770,7 +7533,7 @@
       "act": "3",
       "rec": "16",
       "hit": "Launch",
-      "blk": "-1"
+      "blk": "-6"
     },
     "measured": {
       "st": "11",
@@ -7781,66 +7544,7 @@
     },
     "deltas": {
       "rec": 16,
-      "blk": -21
-    },
-    "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "16",
-    "name": "Marrow",
-    "move_id": "norm_5hk",
-    "move": "Stand HK",
-    "input": "5HK",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "18",
-      "act": "3",
-      "rec": "20",
-      "hit": "+2",
-      "blk": "-5"
-    },
-    "measured": {
-      "st": "18",
-      "act": "3",
-      "rec": "20",
-      "hit": "+4",
-      "blk": "-3"
-    },
-    "deltas": {
-      "hit": 2,
-      "blk": 2
-    },
-    "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "16",
-    "name": "Marrow",
-    "move_id": "norm_2hk",
-    "move": "Crouch HK",
-    "input": "2HK",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "8",
-      "act": "3",
-      "rec": "24",
-      "hit": "KD",
-      "blk": "-9"
-    },
-    "measured": {
-      "st": "8",
-      "act": "3",
-      "rec": "24",
-      "hit": "KD",
-      "blk": "-7"
-    },
-    "deltas": {
-      "blk": 2
+      "blk": -16
     },
     "note": "",
     "code_timers": []
@@ -16839,36 +16543,6 @@
   {
     "char": "30",
     "name": "Omega Red",
-    "move_id": "norm_5hp",
-    "move": "Stand HP",
-    "input": "5HP",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "13",
-      "act": "4",
-      "rec": "34",
-      "hit": "-11",
-      "blk": "-18"
-    },
-    "measured": {
-      "st": "13",
-      "act": "4",
-      "rec": "34",
-      "hit": "-1",
-      "blk": "-8"
-    },
-    "deltas": {
-      "hit": 10,
-      "blk": 10
-    },
-    "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "30",
-    "name": "Omega Red",
     "move_id": "norm_2hp",
     "move": "Crouch HP",
     "input": "2HP",
@@ -19077,35 +18751,6 @@
       "cyclone_spin_move:2443 timer0 {'LK': 80, 'HK': 80}",
       "cyclone_spin:2541 timer1 {'LK': 16, 'HK': 16}"
     ]
-  },
-  {
-    "char": "38",
-    "name": "Captain Commando",
-    "move_id": "norm_5hp",
-    "move": "Stand HP",
-    "input": "5HP",
-    "kind": "NORM",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "12",
-      "act": "8",
-      "rec": "28",
-      "hit": "Launch",
-      "blk": "-14"
-    },
-    "measured": {
-      "st": "12",
-      "act": "8",
-      "rec": "28",
-      "hit": "Launch",
-      "blk": "-18"
-    },
-    "deltas": {
-      "blk": -4
-    },
-    "note": "",
-    "code_timers": []
   },
   {
     "char": "38",

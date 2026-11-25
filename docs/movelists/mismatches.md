@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-624 move(s) where the in-game measurement differs from the computed frame data.
+612 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Jump MP `norm_jmp`
 
@@ -456,20 +456,6 @@ Harness note: air_low
 - code timer: `crossfire_dash:1891 timer0 {'LK': 1, 'HK': 1}`
 - code timer: `crossfire_kick_init:2023 timer0 {'LK': 0, 'HK': 0}`
 - code timer: `crossfire_kick_jump:2080 timer0 {'LK': 1, 'HK': 1}`
-
-## Morrigan (03): Stand MP `norm_5mp`
-
-Input `5MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | 7 |  |
-| act | 6 | 6 |  |
-| rec | 15 | 15 |  |
-| hit | +2 | -2 | -4 |
-| blk | -3 | -7 | -4 |
-
-Harness note: st_from_hit,keep_act,chain
 
 ## Morrigan (03): Hop Kick `cmd_6_hk`
 
@@ -1310,32 +1296,6 @@ Input `623+KK`, status OK.
 - code timer: `fatal_wait:2547 timer0 {'LK': 8, 'HK': 8}`
 - code timer: `fatal_wait:2548 timer1 {'LK': 0, 'HK': 0}`
 
-## Psylocke (08): Stand MP `norm_5mp`
-
-Input `5MP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | 4 |  |
-| act | 4 | 4 |  |
-| rec | 19 | 19 |  |
-| hit | -2 | -3 | -1 |
-| blk | -7 | -8 | -1 |
-
-Harness note: st_from_hit,keep_act,chain
-
-## Psylocke (08): Stand HK `norm_5hk`
-
-Input `5HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 9 | 9 |  |
-| rec | 16 | 16 |  |
-| hit | +3 | +2 | -1 |
-| blk | -4 | -5 | -1 |
-
 ## Psylocke (08): Crouch MK `norm_2mk`
 
 Input `2MK`, status RANGE_UNPROVEN.
@@ -1657,44 +1617,6 @@ Harness note: st_from_hit
 - code timer: `arctic_init:1136 timer1 {'LP': 30, 'HP': 30}`
 - code timer: `arctic_keep:1202 timer0 {'LP': 60, 'HP': 60}`
 
-## Rogue (0a): Stand HP `norm_5hp`
-
-Input `5HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 2 | 2 |  |
-| rec | 34 | 34 |  |
-| hit | Launch | Launch |  |
-| blk | -10 | -11 | -1 |
-
-## Rogue (0a): Stand MK `norm_5mk`
-
-Input `5MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 6 | 6 |  |
-| rec | 14 | 14 |  |
-| hit | +2 | +1 | -1 |
-| blk | -3 | -4 | -1 |
-
-Harness note: st_from_hit,keep_act,chain
-
-## Rogue (0a): Stand HK `norm_5hk`
-
-Input `5HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | 9 |  |
-| act | 2 | 2 |  |
-| rec | 27 | 27 |  |
-| hit | Launch | Launch |  |
-| blk | -11 | -13 | -2 |
-
 ## Rogue (0a): Crouch MP `norm_2mp`
 
 Input `2MP`, status OK.
@@ -1708,32 +1630,6 @@ Input `2MP`, status OK.
 | blk | -2 | -1 | +1 |
 
 Harness note: st_from_hit,keep_act,chain
-
-## Rogue (0a): Crouch MK `norm_2mk`
-
-Input `2MK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | 6 |  |
-| act | 4 | 4 |  |
-| rec | 20 | 20 |  |
-| hit | -1 | -5 | -4 |
-| blk | -6 | -10 | -4 |
-
-Harness note: st_from_hit,keep_act,keep_rec,chain
-
-## Rogue (0a): Crouch HK `norm_2hk`
-
-Input `2HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 3 | 3 |  |
-| rec | 42 | 42 |  |
-| hit | KD | KD |  |
-| blk | -24 | -25 | -1 |
 
 ## Rogue (0a): Jump Down HK `cmd_j_2hk`
 
@@ -3663,7 +3559,7 @@ Input `2HK`, status OK.
 | act | 12(6) | 12(6) |  |
 | rec | 18 | 18 |  |
 | hit | KD | KD |  |
-| blk | +3 | -7 | -10 |
+| blk | +2 | -7 | -9 |
 
 ## Amingo (15): Midori no Kanki (LP) `sp_midori:LP`
 
@@ -3770,31 +3666,7 @@ Input `5HP`, status OK.
 | act | 3 | 3 |  |
 | rec | 16 | 32 | +16 |
 | hit | Launch | Launch |  |
-| blk | -1 | -22 | -21 |
-
-## Marrow (16): Stand HK `norm_5hk`
-
-Input `5HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 18 | 18 |  |
-| act | 3 | 3 |  |
-| rec | 20 | 20 |  |
-| hit | +2 | +4 | +2 |
-| blk | -5 | -3 | +2 |
-
-## Marrow (16): Crouch HK `norm_2hk`
-
-Input `2HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | 8 |  |
-| act | 3 | 3 |  |
-| rec | 24 | 24 |  |
-| hit | KD | KD |  |
-| blk | -9 | -7 | +2 |
+| blk | -6 | -22 | -16 |
 
 ## Marrow (16): Jump MP `norm_jmp`
 
@@ -8220,18 +8092,6 @@ Harness note: non_attack
 - code timer: `pls2f_04_move:157 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}`
 - code timer: `elem_k_init:1639 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}`
 
-## Omega Red (30): Stand HP `norm_5hp`
-
-Input `5HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | 13 |  |
-| act | 4 | 4 |  |
-| rec | 34 | 34 |  |
-| hit | -11 | -1 | +10 |
-| blk | -18 | -8 | +10 |
-
 ## Omega Red (30): Crouch HP `norm_2hp`
 
 Input `2HP`, status OK.
@@ -9320,18 +9180,6 @@ Input `236+KK`, status OK.
 - code timer: `cyclone_spin_start:2401 timer1 {'LK': 16, 'HK': 16}`
 - code timer: `cyclone_spin_move:2443 timer0 {'LK': 80, 'HK': 80}`
 - code timer: `cyclone_spin:2541 timer1 {'LK': 16, 'HK': 16}`
-
-## Captain Commando (38): Stand HP `norm_5hp`
-
-Input `5HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 12 | 12 |  |
-| act | 8 | 8 |  |
-| rec | 28 | 28 |  |
-| hit | Launch | Launch |  |
-| blk | -14 | -18 | -4 |
 
 ## Captain Commando (38): Stand HK `norm_5hk`
 
