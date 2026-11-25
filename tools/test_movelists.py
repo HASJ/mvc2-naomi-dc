@@ -1078,7 +1078,8 @@ class SpawnRowsTests(unittest.TestCase):
         (0x2E, "sp_ccannon:LK", "14"),
         (0x2E, "sp_ccannon:HK", "17"),
         (0x2F, "sp_shuriken:*", "14"),
-        (0x30, "sp_strike:*", "14"),
+        (0x30, "sp_strike:LK", "14"),  # the row splits by version since bb178b9 (hit rows 57 and 58 differ)
+        (0x30, "sp_strike:HK", "14"),
         (0x33, "sp_unibeam:LP", "18"),
         (0x33, "sp_unibeam:HP", "25"),
         (0x34, "sp_force:*", "10"),
@@ -1115,7 +1116,8 @@ class SpawnRowsTests(unittest.TestCase):
                 if "spawn" in mo:
                     found += 1
                     with self.subTest(path=path.name, move=key):
-                        self.assertRegex(mo["spawn"].get("source", ""), r"s_pl[0-9a-f]{2}\.c:\d+")
+                        # the fighter's routine, or the shot's own file for a hit row the shot takes (`spawn.atck_no`, 6ad5fd9)
+                        self.assertRegex(mo["spawn"].get("source", ""), r"(?:s_pl[0-9a-f]{2}|(?:shl|pls)[0-9a-f]{2}_[0-9a-f]{2})\.c:\d+")
         self.assertGreater(found, 0)
 
     def test_a_spawn_override_without_a_source_is_refused(self):
@@ -1193,8 +1195,13 @@ class BusyTimerRowTests(unittest.TestCase):
             with self.subTest(move_id=move_id):
                 self.assertEqual(self.rows[cid][move_id].recipe["freeze"], gm.super_freeze_ticks(REPO))
                 self.assertTrue(self.rows[cid][move_id].non_attack)
-        # Silver Samurai's Bushin (hyper) never calls it
-        self.assertEqual(self.rows[0x2F]["sp_bushin:*"].recipe["freeze"], 0)
+        # Silver Samurai's Bushin (hyper) never calls it (`bushin_init`, `bushin_move`, `bushin_end`, s_pl2f.c:1147-1190), so the
+        # catalog does not mark it, and a row's freeze follows that mark (CommandGrabFreezeTests). Its command `com_bushin`
+        # (s_pl2f.c:80) is read by no check routine, so it has no page row since 3409ff4 (UnreadCommandRowTests)
+        bushin = {m.key: m for m in mc.build_catalog(REPO, 0x2F).moves}["sp_bushin"]
+        self.assertEqual(bushin.kind, "Hyper")
+        self.assertFalse(bushin.super_freeze)
+        self.assertNotIn("sp_bushin:*", self.rows[0x2F])
 
     def test_the_super_freeze_is_read_from_the_source(self):
         self.assertEqual(gm.super_freeze_ticks(REPO), 45)  # `timer0 = 44` in hyper_ef_nml_init (hyper_ef.c:71), plus its first pass
@@ -2149,6 +2156,21 @@ class StarterPageTests(unittest.TestCase):
         self.assertEqual(self.move(0x1E, "Jigoku Guruma")[-1], "Throw")
 
 
+def _check_special_names(test: unittest.TestCase, char_id: int, names: set) -> None:
+    """Every move the character's override names is a row of its page, except a move the catalog gives no command: its only
+    command array is read by no check routine, so it has no input and no row, and the override keeps its name for the editor
+    (3409ff4, task 4.5b item 3: Psylocke's taunt, Chun-Li's Shichisei Ranka, Juggernaut's unused 214+KK, ...)."""
+    cat = {m.key: m for m in mc.build_catalog(REPO, char_id).moves}
+    for key, mv in mc.load_overrides(char_id).get("moves", {}).items():
+        if not mv.get("name"):
+            continue
+        has_row = any(n.startswith(mv["name"]) for n in names)
+        if key in cat and not cat[key].command:
+            test.assertFalse(has_row, (char_id, key, mv["name"], "no command, so no row"))
+        else:
+            test.assertTrue(has_row, (char_id, key, mv["name"]))
+
+
 class FullPageBatchCTests(unittest.TestCase):
     """p5-4c: sixteen more curated pages, `command_names`, Start moves, the PP/KK/Start button guard and the harness fixes."""
 
@@ -2189,9 +2211,7 @@ class FullPageBatchCTests(unittest.TestCase):
     def test_pages_name_their_specials(self):
         for char_id in self.PAGES:
             names = {l.split("	")[2] for l in self.ml(char_id) if l.startswith("MOVE	")}
-            for key, mv in mc.load_overrides(char_id).get("moves", {}).items():
-                if mv.get("name"):
-                    self.assertTrue(any(n.startswith(mv["name"]) for n in names), (char_id, key, mv["name"]))
+            _check_special_names(self, char_id, names)
 
     def test_start_is_a_button_name(self):
         self.assertEqual(mc._BUTTON_NAMES["KEY_START"][0], "Start")
@@ -2355,9 +2375,7 @@ class FullPageBatchDTests(unittest.TestCase):
     def test_pages_name_their_specials(self):
         for char_id in self.PAGES:
             names = {l.split("	")[2] for l in self.ml(char_id) if l.startswith("MOVE	")}
-            for key, mv in mc.load_overrides(char_id).get("moves", {}).items():
-                if mv.get("name"):
-                    self.assertTrue(any(n.startswith(mv["name"]) for n in names), (char_id, key, mv["name"]))
+            _check_special_names(self, char_id, names)
 
     def test_command_and_throw_names_reach_the_pages(self):
         for char_id in self.PAGES:
@@ -2388,14 +2406,14 @@ class FullPageBatchDTests(unittest.TestCase):
 
     def test_forced_measures_make_blank_moves_measurable(self):
         for char_id, name, key in (
+            # Chun-Li's sp_shichisei and B.B. Hood's sp02 have no command a check routine reads, so no job since 3409ff4
+            # (FullPageBatchETests.test_dead_commands_have_no_job)
             (0x1B, "Chun-Li", "cmd_6_hp"),
-            (0x1B, "Chun-Li", "sp_shichisei:*"),
             (0x22, "Sakura", "sp_shinkuu:*"),
             (0x24, "Cammy", "sp_spike:LK"),
             (0x24, "Cammy", "sp_killerbee:*"),
             (0x25, "Dhalsim", "sp_inferno:*"),
             (0x1D, "Roll", "sp_buster:*"),
-            (0x1F, "B.B. Hood", "sp02:*"),
         ):
             self.assertFalse(self.job(key, f"CHAR	{char_id:02x}	{name}").endswith("skip"), (name, key))
 
@@ -2468,9 +2486,7 @@ class FullPageBatchETests(unittest.TestCase):
         for char_id in self.PAGES:
             names = {l.split("	")[2] for l in self.ml(char_id) if l.startswith("MOVE	")}
             over = mc.load_overrides(char_id)
-            for key, mv in over.get("moves", {}).items():
-                if mv.get("name"):
-                    self.assertTrue(any(n.startswith(mv["name"]) for n in names), (char_id, key, mv["name"]))
+            _check_special_names(self, char_id, names)
             for cn in over.get("command_normals", []):
                 self.assertIn(cn["name"], names, (char_id, cn["name"]))
 
@@ -2506,12 +2522,24 @@ class FullPageBatchETests(unittest.TestCase):
         ):
             self.assertTrue(self.job(char_id, key).endswith("non_attack"), (char_id, key))
 
-    def test_dead_commands_are_listed_but_skipped(self):
-        for char_id, key in ((0x2F, "sp_bushin:*"), (0x31, "sp_hmetamor:*"), (0x39, "sp_fatal:*"), (0x39, "sp_charge:*")):
-            self.assertTrue(self.job(char_id, key).endswith("skip"), (char_id, key))
+    def test_dead_commands_have_no_job(self):
+        # a command array no check routine reads gives no input, so the move has no row and no job (3409ff4, task 4.5b item 3);
+        # before, these rows were listed as "(not used)" with a `skip` job
+        for char_id, key in (
+            (0x1B, "sp_shichisei:*"), (0x1F, "sp02:*"), (0x29, "pl_stand_ret:*"), (0x2F, "sp_bushin:*"),
+            (0x31, "sp_hmetamor:*"), (0x39, "sp_fatal:*"), (0x39, "sp_charge:*"),
+        ):
+            start = next(i for i, l in enumerate(self.jobs) if l.startswith(f"CHAR	{char_id:02x}	"))
+            block = []
+            for line in self.jobs[start + 1 :]:
+                if line.startswith("CHAR	"):
+                    break
+                block.append(line)
+            self.assertTrue(block, char_id)
+            self.assertFalse([l for l in block if l.startswith("JOB	" + key + "	")], (char_id, key))
         names = " ".join(l for l in self.ml(0x39) if l.startswith("MOVE	"))
-        self.assertIn("Fatal Claw (not used)", names)
-        self.assertIn("Berserker Charge (not used)", names)
+        self.assertNotIn("Fatal Claw (not used)", names)
+        self.assertNotIn("Berserker Charge (not used)", names)
 
     def test_forced_measures_make_blank_moves_measurable(self):
         for char_id, key in (
@@ -2522,7 +2550,8 @@ class FullPageBatchETests(unittest.TestCase):
             (0x30, "sp_coil:HP"),
             (0x30, "sp_jcoil:LK"),
             (0x30, "sp_jcoil:HK"),
-            (0x30, "sp_strike:*"),
+            (0x30, "sp_strike:LK"),  # the row splits by version since bb178b9
+            (0x30, "sp_strike:HK"),
             (0x30, "sp_destroyer:*"),
             (0x31, "sp_tobashi:*"),
             (0x34, "sp_rocket:LP"),
@@ -2544,18 +2573,25 @@ class FullPageBatchETests(unittest.TestCase):
         path = Path(__file__).resolve().parent / "movelist_measured.txt"
         bad = []
         seen = set()
+        not_started = []
         for line in path.read_text(encoding="utf-8").splitlines():
-            f = line.split("	")
+            f = line.split("	") + [""] * 11
             if f[0] != "RES":
                 continue
             char_id = int(f[1], 16)
             seen.add(char_id)
-            if f[3] in ("NO_ATTACK", "TIMEOUT"):
+            if f[3] == "NO_ATTACK" and "hyper_not_started" in f[10].split(","):
+                # the harness proves the hyper never started (c0cb3b7, task 5c): it stores no numbers in place of the busy time
+                # of the normals that came out. Sakura's `com_shungoku` (src/s_pl22.c:78) has a count of 4 and four presses,
+                # so the command check reads a word past the array (a game defect, not the harness's)
+                not_started.append((f[1], f[2]))
+            elif f[3] in ("NO_ATTACK", "TIMEOUT"):
                 bad.append((f[1], f[2], f[3]))
             if f[3] == "UNSELECTABLE" and char_id not in self.ABYSS:
                 bad.append((f[1], f[2], f[3]))
         self.assertEqual(seen, set(range(0x3B)))  # every character has rows, the Abyss forms as UNSELECTABLE
         self.assertEqual(bad, [])
+        self.assertEqual(not_started, [("22", "sp_shungoku:*")])
 
 
 class FormMoveRowTests(unittest.TestCase):
@@ -2721,7 +2757,10 @@ class StartRoutineRowTests(unittest.TestCase):
         self.check(self.WANT)
 
     def test_without_the_readers_the_rows_are_as_before(self):
-        with mock.patch.object(mc, "_start_routine_2", return_value={}), mock.patch.object(csrc, "_stance_switch_skips", return_value=None):
+        # the routine run (ed6e956) times Morrigan's and Doom's rows from their routines on its own, so it is switched off too:
+        # with it on, the rows keep 35 and 43 without these readers
+        with mock.patch.object(mc, "_start_routine_2", return_value={}), mock.patch.object(csrc, "_stance_switch_skips", return_value=None), \
+                mock.patch.object(gm, "ROUTINE_RUN", False):
             self.check(self.BASE)
 
 
