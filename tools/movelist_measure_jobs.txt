@@ -188,7 +188,7 @@ JOB	sp_mummy:LP	SPEC	236+LP	none	mid,non_attack
 JOB	sp_mummy:HP	SPEC	236+HP	none	mid,non_attack
 JOB	sp_magic:*	HYPER	HK,LP,2,LK,HP	none	close,gauge:3,non_attack
 JOB	sp_cobras:*	HYPER	4,6+PP	none	close,gauge:3,non_attack
-JOB	sp_illusion:*	HYPER	LP,LP,6,LK,HP	auto	close,gauge:3
+JOB	sp_illusion:*	HYPER	HP	auto	close,gauge:3,pre:LP;LP;6;LK|0,control_phase:3,control_entry
 JOB	sp_coffins:*	HYPER	22+PP	none	close,gauge:3,non_attack
 CHAR	05	Strider Hiryu
 JOB	norm_5lp	NORM	5LP	auto	close
@@ -278,7 +278,7 @@ JOB	sp_gene:*	SPEC	623+LP	auto	close
 JOB	sp_neckbreaker:*	SPEC	[4]6+LK	none	mid,charge_back:50,non_attack
 JOB	sp_cyclone:*	SPEC	214+LK	auto	close
 JOB	sp_sweep:*	SPEC	632+LP	auto	close
-JOB	sp_rapid:*	SPEC	[4]6+LP	auto	close,charge_back:50
+JOB	sp_rapid:*	SPEC	[4]6+LP	auto	close,charge_back:61
 JOB	sp_super:*	HYPER	236+KK	auto	close,gauge:3
 JOB	sp_mega:*	HYPER	236+PP	auto	close,gauge:3
 CHAR	07	Wolverine
@@ -340,7 +340,7 @@ JOB	sp_blast:HP	SPEC	236+HP	auto	mid
 JOB	sp_spin:*	SPEC	236+LK	auto	close
 JOB	sp_ninjitsu:L	SPEC	63214+LP	none	mid,non_attack
 JOB	sp_ninjitsu:H	SPEC	63214+HP	none	mid,non_attack
-JOB	sp_leap:*	SPEC	LP,4,HK	auto	close
+JOB	sp_leap:*	SPEC	HK	auto	close,pre:LP;4|0
 JOB	sp_butterfly:*	HYPER	214+KK	auto	mid,gauge:3
 JOB	sp_thrust:*	HYPER	236+PP	auto	mid,gauge:3
 JOB	sp_maelstrom:*	HYPER	236+KK	auto	close,gauge:3
@@ -650,7 +650,7 @@ JOB	sp_byakko:*	SPEC	4,6+PP	none	close,non_attack
 JOB	sp_engetsu:*	HYPER	236+KK	auto	close,gauge:3
 JOB	sp_rasetsu:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_field:*	HYPER	214+KK	auto	close,gauge:3
-JOB	sp_black:*	HYPER	LP,HP,4,LK,HK	auto	close,gauge:3
+JOB	sp_black:*	HYPER	HK	auto	close,gauge:3,pre:LP;HP;4;LK|0
 CHAR	13	Ruby Heart
 JOB	norm_5lp	NORM	5LP	auto	close
 JOB	norm_5mp	NORM	5MP	auto	close
@@ -715,7 +715,7 @@ JOB	giant_hp:*	SPEC	HP	auto	close,gauge:3,pre:214+PP|150,no_idle,form:giant
 JOB	giant_rush:*	SPEC	LK	none	skip
 JOB	sp_tenchi:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_pow:*	HYPER	236+KK	auto	close,gauge:3
-JOB	sp_enou:*	HYPER	214+PP	auto	close,gauge:3,form:giant
+JOB	sp_enou:*	HYPER	214+PP	auto	close,gauge:3,control_phase:1,form:giant
 CHAR	15	Amingo
 JOB	norm_5lp	NORM	5LP	auto	close
 JOB	norm_5mp	NORM	5MP	auto	close
@@ -945,8 +945,8 @@ JOB	sp_upper:HP	SPEC	623+HP	auto	close
 JOB	sp_item:*	SPEC	236+LP	auto	close
 JOB	sp_item_sel:LK	SPEC	236+LK	none	mid,non_attack
 JOB	sp_item_sel:HK	SPEC	236+HK	none	mid,non_attack
-JOB	sp_drill:*	HYPER	236+KK	auto	close,gauge:3
-JOB	sp_beat:*	HYPER	214+KK	none	close,gauge:3,non_attack
+JOB	sp_drill:*	HYPER	236+KK	auto	close,gauge:3,control_phase:3
+JOB	sp_beat:*	HYPER	214+KK	none	close,gauge:3,control_phase:3,non_attack
 JOB	sp_hyper_rock:*	HYPER	236+PP	auto	close,gauge:3
 CHAR	1d	Roll
 JOB	norm_5lp	NORM	5LP	auto	close
@@ -975,8 +975,8 @@ JOB	sp_item:LP	SPEC	214+LP	none	close,non_attack
 JOB	sp_item:HP	SPEC	214+HP	none	close,non_attack
 JOB	sp_item_sel:LK	SPEC	236+LK	none	mid,non_attack
 JOB	sp_item_sel:HK	SPEC	236+HK	none	mid,non_attack
-JOB	sp_drill:*	HYPER	236+KK	auto	close,gauge:3
-JOB	sp_beat:*	HYPER	214+KK	none	close,gauge:3,non_attack
+JOB	sp_drill:*	HYPER	236+KK	auto	close,gauge:3,control_phase:3
+JOB	sp_beat:*	HYPER	214+KK	none	close,gauge:3,control_phase:3,non_attack
 JOB	sp_hyper_roll:*	HYPER	236+PP	auto	close,gauge:3
 CHAR	1e	Akuma
 JOB	norm_5lp	NORM	5LP	auto	close
@@ -1533,7 +1533,7 @@ JOB	norm_jlk	NORM	j.LK	stand	close,air:12
 JOB	norm_jmk	NORM	j.MK	stand	close,air:12
 JOB	norm_jhk	NORM	j.HK	stand	close,air:12
 JOB	cmd_j_8hp	CMD	j.8HP	stand	close,air:12
-JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:30
 JOB	sp_stare:LP	SPEC	[4]6+LP	auto	close,charge_back:50
 JOB	sp_stare:HP	SPEC	[4]6+HP	auto	close,charge_back:50
 JOB	sp_smash:LK	SPEC	[4]6+LK	auto	close,charge_back:50
@@ -1907,4 +1907,4 @@ JOB	sp_plane:H	SPEC	236+Start	none	close,non_attack
 JOB	sp_bull:LK	SPEC	236+LK	auto	close
 JOB	sp_bull:HK	SPEC	236+HK	auto	close
 JOB	sp_lunch:*	HYPER	236+PP	auto	close,gauge:3
-JOB	sp_king:*	HYPER	236+KK	auto	close,gauge:3
+JOB	sp_king:*	HYPER	236+KK	auto	close,gauge:3,control_phase:3,control_entry

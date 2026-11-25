@@ -50,7 +50,8 @@
       "measure": {
         "*": {
           "distance": "close",
-          "setup": "close,gauge:3"
+          "setup": "close,gauge:3,control_phase:3",
+          "source": "src/s_pl1d.c:2457-2470,2488-2509,2923-2962. Phase 3 accepts movement and attack input. drill_charge sets phase 3 and returns (src/s_pl1d.c:2449-2474), so drill_main first reads input on the next tick."
         }
       }
     },
@@ -60,6 +61,8 @@
       "measure": {
         "*": {
           "distance": "close",
+          "setup": "close,gauge:3,control_phase:3",
+          "source": "src/s_pl1d.c:3042-3047,3113-3126,3131-3167,3264-3302. Phase 3 accepts flight and weapon input. beat_charge sets phase 3 and returns (src/s_pl1d.c:3101-3128), so beat_main first reads input on the next tick.",
           "non_attack": true
         }
       }

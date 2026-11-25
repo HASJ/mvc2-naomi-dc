@@ -30,6 +30,14 @@
         }
       }
     },
+    "sp_king": {
+      "measure": {
+        "*": {
+          "setup": "close,gauge:3,control_phase:3,control_entry",
+          "source": "src/s_pl3a.c:1045-1093. Phase 3 starts the install's idle routine, which checks dash, walk and turn input. king_next sets phase 3 and runs king_loop in the same tick (src/s_pl3a.c:1045-1050), so the release falls on the entry snapshot."
+        }
+      }
+    },
     "sp_engo": {
       "spawn": {
         "signal": "init",

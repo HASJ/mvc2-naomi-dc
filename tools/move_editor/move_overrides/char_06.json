@@ -108,7 +108,13 @@
       }
     },
     "sp_rapid": {
-      "name": "Rapid Punches"
+      "name": "Rapid Punches",
+      "measure": {
+        "*": {
+          "setup": "close,charge_back:61",
+          "source": "src/s_pl06.c:60,225 and src/pl_com.c:979-993. The first back tick starts the 60-tick charge timer."
+        }
+      }
     }
   }
 }

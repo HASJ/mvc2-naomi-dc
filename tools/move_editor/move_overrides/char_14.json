@@ -57,7 +57,13 @@
     },
     "sp_enou": {
       "name": "En'Ou (giant monkey)",
-      "form": "giant"
+      "form": "giant",
+      "measure": {
+        "*": {
+          "setup": "close,gauge:3,control_phase:1",
+          "source": "src/s_pl14.c:2235-2245,2258-2279. Phase 1 accepts attack and walk input in the giant form. enou_grow_end sets the phase and returns (src/s_pl14.c:2235-2249), so enou_wait first reads input on the next tick."
+        }
+      }
     },
     "sp_enou_auto": {
       "form": "giant"

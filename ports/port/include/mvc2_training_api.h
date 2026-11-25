@@ -113,7 +113,7 @@ typedef struct MVC2_TR_DUMMY_FIGHTER {
     unsigned char can_air_tech;
     unsigned char can_ground_tech;
     signed char   pl_personal;      /* assist type 0..2 (alpha/beta/gamma) */
-    unsigned char reserved[3];
+    unsigned char reserved[3];      /* [0]: original landed reaction 21 when dm_no becomes 2, otherwise 0 */
     short         guard_timer;
     short         hit_stop;
     unsigned short down_timer;

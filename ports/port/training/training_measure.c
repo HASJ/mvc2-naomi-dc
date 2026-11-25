@@ -10,6 +10,7 @@
  * (tab separated; see tools/gen_movelists.py)
  */
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +31,7 @@ extern void sdl_audio_step_silent(void);
 #define TM_FIELD 112
 #define TM_PASS_FRAMES 300
 #define TM_PASS_FRAMES_BUSY 600
+#define TM_PASS_FRAMES_HYPER (TM_PASS_FRAMES + TM_PASS_FRAMES_BUSY)
 #define TM_ACCEPT_FRAMES 45
 #define TM_CHARGE_FRAMES 50
 #define TM_AIR_DY 4.0f      /* P1 is in the air when it is this far above P2, who stands on the floor (stage units) */
@@ -78,6 +80,9 @@ static int                      g_trace_want; /* MVC2_MEASURE_TRACE is set */
 static FILE*                    g_trace_f;    /* MVC2_MEASURE_TRACE=<path>: the trace goes to that file (appended) instead of stderr, which
                                                  tools/measure_movelists.py keeps only the last line of */
 static const char*              g_trace_jobs; /* MVC2_MEASURE_JOB=<id>[,<id>...]: trace only the jobs whose move id contains one of these */
+static int                      g_control_phase = -1;
+static int                      g_control_entry; /* control_entry: the phase's handler reads input on its entry tick */
+static int                      g_control_r2 = -1; /* P1's routine_2 on the last snapshot, for the trace */
 
 static FILE* tm_trace_out(void) {
     return g_trace_f != NULL ? g_trace_f : stderr;
@@ -85,6 +90,8 @@ static FILE* tm_trace_out(void) {
 
 typedef struct TM_TRACK {
     int      p1_attacked;
+    int      control_reached;
+    int      control_seen;   /* the control phase was seen on an earlier snapshot */
     int      p2_stun;
     int      p2_block;
     int      saw_air;
@@ -156,9 +163,10 @@ static void tm_log_fail(const char* what, const char* why) {
 /* ---------------------------------------------------------------- stepping */
 
 static void tm_observe(void) {
-    const MVC2_TR_FIGHTER* p1;
+    MVC2_TR_FIGHTER* p1;
     const MVC2_TR_FIGHTER* p2;
     const MVC2_TR_DUMMY_FIGHTER* d2;
+    int have_dummy_info;
 
     g_have_snap = g_api->get_snapshot(&g_snap);
     if (!g_have_snap) {
@@ -166,12 +174,36 @@ static void tm_observe(void) {
     }
     g_p1_wn = g_snap.sides[0].point_work_no < 6 ? g_snap.sides[0].point_work_no : 0;
     g_p2_wn = g_snap.sides[1].point_work_no < 6 ? g_snap.sides[1].point_work_no : 1;
-    fm_step(&g_fm, &g_snap);
     memset(&g_di, 0, sizeof g_di);
-    g_api->get_dummy_info(&g_di);
+    have_dummy_info = g_api->get_dummy_info(&g_di);
     p1 = &g_snap.fighters[g_p1_wn];
     p2 = &g_snap.fighters[g_p2_wn];
     d2 = &g_di.fighters[g_p2_wn];
+    /* A job can identify the hyper phase where the game's idle routine accepts fresh input
+       while act_st is still N_SUPER. Measure the release in this private snapshot.
+       An ordinary release is a tick on which that tick's presses already act (pl_stand_ret,
+       src/pl_act.c:47-85). A handler that sets the phase and returns reads input from the next
+       tick (enou_grow_end, src/s_pl14.c:2235-2249; drill_charge, src/s_pl1c.c:2547-2572), so the
+       release falls on the first snapshot after the one on which the phase is first seen. The
+       setup token control_entry marks a handler that runs the phase's routine in its entry tick
+       (king_next, src/s_pl3a.c:1045-1050): the release then falls on the entry snapshot. Without
+       the token, the game's own attack flag counts a shot that first appears on the entry snapshot
+       as active. With the token the release clears the attack flag on the entry snapshot itself,
+       so a box on that snapshot would not count. */
+    g_control_r2 = have_dummy_info ? (int)g_di.fighters[g_p1_wn].routine_2 : -1;
+    if (g_control_phase > 0 && have_dummy_info && p1->act_st == TM_ACT_SUPER) {
+        int in_phase = g_tr.control_seen || g_di.fighters[g_p1_wn].routine_2 == g_control_phase;
+        if (in_phase && !g_snap.hyper_stop && !p1->in_hitstop && !p1->in_hitstun && !p1->in_blockstun &&
+            (g_tr.control_reached || g_tr.control_seen || g_control_entry)) {
+            p1->actionable = 1;
+            p1->is_attacking = 0;
+            g_tr.control_reached = 1;
+        }
+        if (in_phase) {
+            g_tr.control_seen = 1;
+        }
+    }
+    fm_step(&g_fm, &g_snap);
 
     if (p1->act_st == TM_ACT_SUPER || g_snap.hyper_stop) {
         g_tr.saw_super = 1;
@@ -274,9 +306,11 @@ static void tm_observe(void) {
         }
     }
     if (p2->in_hitstun) {
+        /* The dummy snapshot preserves the landed no-ukemi reaction in reserved[0]. */
+        unsigned reaction = d2->reserved[0] ? d2->reserved[0] : d2->dm_no;
         g_tr.p2_stun = 1;
-        if (d2->dm_no < 64) {
-            g_tr.dm_mask |= 1ull << d2->dm_no;
+        if (reaction < 64) {
+            g_tr.dm_mask |= 1ull << reaction;
         }
     }
     if (p2->in_blockstun) {
@@ -314,6 +348,11 @@ static void tm_tick(uint32_t p1_bits) {
                 (unsigned)p1->anim_no, sl->in_move, sl->saw_active, sl->has_move_data, sl->last_startup, g_tr.anim_seg, g_tr.cur_clock,
                 g_tr.cur_box, g_snap.fighters[g_p2_wn].in_hitstop, g_snap.fighters[g_p2_wn].in_hitstun,
                 g_snap.fighters[g_p2_wn].in_blockstun, g_snap.hyper_stop, p1->x, g_snap.fighters[g_p2_wn].x, p1->y);
+        if (g_control_phase > 0) {
+            /* the control_phase release: P1's phase, whether the phase was seen and whether P1 is released */
+            fprintf(tm_trace_out(), "CTRL r2=%d want=%d entry=%d seen=%d rel=%d\n", g_control_r2, g_control_phase, g_control_entry,
+                    g_tr.control_seen, g_tr.control_reached);
+        }
         if (p1->has_atck_box) {
             /* the screen boxes of this frame: P1's attack boxes (A) and P2's hurt boxes (H), x0 y0 x1 y1 */
             int bi;
@@ -1028,7 +1067,9 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     int charge_in_setup = tm_setup_has(job->setup, "charge_back:") || tm_setup_has(job->setup, "charge_down:");
     int f, calm = 0, since_input = 0;
     int non_attack = tm_setup_has(job->setup, "non_attack");
-    int limit = non_attack ? TM_PASS_FRAMES_BUSY : TM_PASS_FRAMES;  /* a long hyper (Pharaoh Magic) can keep P1 busy past 300 frames */
+    /* A hyper can spend 600 ticks in its install before its exit animation, in addition to startup and freeze
+       (src/s_pl3a.c:1035-1064). Ordinary attacks still use the shorter watchdog. */
+    int limit = hyper ? TM_PASS_FRAMES_HYPER : non_attack ? TM_PASS_FRAMES_BUSY : TM_PASS_FRAMES;
     const FM_SLOT* slot;
 
     memset(out, 0, sizeof *out);
@@ -1054,6 +1095,8 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     fm_init(&g_fm);
     memset(&g_tr, 0, sizeof g_tr);
     g_tr.air_job = tm_job_is_air(job);
+    g_control_phase = hyper ? tm_setup_int(job->setup, "control_phase:", -1) : -1;
+    g_control_entry = g_control_phase > 0 && tm_setup_has(job->setup, "control_entry");
     for (f = 0; f < g_lead_ticks; f++) {
         tm_tick(0u);
     }
@@ -1081,6 +1124,8 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
         }
         tm_tick(0u);
     }
+    g_control_phase = -1;
+    g_control_entry = 0;
     out->timed_out = (f >= limit);
     slot = &g_fm.slots[g_p1_wn];
     out->started = slot->has_move_data;
@@ -1415,7 +1460,7 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     const TM_PASS* src;
     const char* tag;
     int do_block, chain, use_whiff, any_started, chain_whiffed = 0;
-    int far_whiff = 0, far_clock = 0, contact_cut = 0;
+    int far_whiff = 0, far_clock = 0, contact_cut = 0, pass_timeout;
     int hyper = strcmp(job->sec, "HYPER") == 0;
     const TM_PASS* checked[3]; /* the passes whose range proof stands for this job (tm_range_fail) */
     int nchecked = 0;
@@ -1427,6 +1472,20 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     strcpy(res->blk, "-");
     if (tm_setup_has(job->setup, "skip")) {
         res->status = "SKIP";
+        return;
+    }
+    if (tm_setup_has(job->setup, "control_phase:")) {
+        int phase = tm_setup_int(job->setup, "control_phase:", -1);
+        if (!hyper || phase <= 0 || phase > UCHAR_MAX) {
+            res->status = "SKIP";
+            snprintf(res->note, sizeof res->note, "invalid_control_phase");
+            return;
+        }
+    }
+    if (tm_setup_has(job->setup, "control_entry") && !tm_setup_has(job->setup, "control_phase:")) {
+        /* control_entry moves the control_phase release to the entry snapshot: alone it names no phase */
+        res->status = "SKIP";
+        snprintf(res->note, sizeof res->note, "invalid_control_entry");
         return;
     }
     if (tm_setup_has(job->setup, "non_attack")) {
@@ -1550,6 +1609,8 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
         }
     }
     res->status = "OK";
+    pass_timeout = (whiff.started && whiff.timed_out) ||
+                   (hit.started && hit.timed_out) || (src->started && src->timed_out);
     res->st = src->st;
     res->act = src->act;
     res->hits = src->hits;
@@ -1684,6 +1745,11 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
             size_t n = strlen(res->note);
             snprintf(res->note + n, sizeof res->note - n, "%sunblocked", n ? "," : "");
         }
+        pass_timeout |= blk.started && blk.timed_out;
+    }
+    if (pass_timeout) {
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%spass_timeout", n ? "," : "");
     }
     if (tm_setup_has(job->setup, "no_idle")) {
         /* P1 stays in a form routine that never reports actionable (the giant monkey, 240 frames): the meter's recovery runs on to

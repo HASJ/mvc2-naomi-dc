@@ -60,7 +60,14 @@
       }
     },
     "sp_illusion": {
-      "name": "Pharaoh Illusion"
+      "name": "Pharaoh Illusion",
+      "measure": {
+        "*": {
+          "input": "HP",
+          "setup": "close,gauge:3,pre:LP;LP;6;LK|0,control_phase:3,control_entry",
+          "source": "src/s_pl04.c:40,247-253. HP completes the sequence LP, LP, forward, LK, HP, so the four steps before it are a prefix outside the clock. src/s_pl04.c:1700-1724,1789-1823,1826-1843. illusion_rise sets phase 3 (src/s_pl04.c:1803) and calls fly_move in the same tick (src/s_pl04.c:1816), and fly_move steers Anakaris by the lever, so the release falls on the entry snapshot."
+        }
+      }
     },
     "sp_coffins": {
       "name": "Coffin Fall",

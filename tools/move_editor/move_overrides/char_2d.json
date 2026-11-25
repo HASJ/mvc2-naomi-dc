@@ -23,7 +23,8 @@
       "state": "12:5",
       "atck_no": 18,
       "measure": {
-        "distance": "close"
+        "setup": "close,air:30",
+        "source": "src/s_pl2d.c:626-628. The down kick must start above DOT_Y(88.0f)."
       }
     }
   ],

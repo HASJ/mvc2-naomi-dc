@@ -37,7 +37,14 @@
       "name": "Plasma Field"
     },
     "sp_black": {
-      "name": "Black Hayato"
+      "name": "Black Hayato",
+      "measure": {
+        "*": {
+          "input": "HK",
+          "setup": "close,gauge:3,pre:LP;HP;4;LK|0",
+          "source": "src/s_pl12.c:73,277-283. HK completes the sequence and enters Black Hayato at level three."
+        }
+      }
     }
   }
 }

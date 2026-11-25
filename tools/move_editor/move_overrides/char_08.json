@@ -31,7 +31,14 @@
       "name": "Taunt"
     },
     "sp_leap": {
-      "name": "Leaping Slash (hidden)"
+      "name": "Leaping Slash (hidden)",
+      "measure": {
+        "*": {
+          "input": "HK",
+          "setup": "close,pre:LP;4|0",
+          "source": "src/s_pl08.c:55,282-288. HK completes the sequence and enters Leaping Slash."
+        }
+      }
     },
     "sp_butterfly": {
       "name": "Kocho-Gakure",
