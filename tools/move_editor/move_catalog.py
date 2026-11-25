@@ -761,7 +761,7 @@ def _dfs_collect(
         evs = walker.walk(fn)
         for ev in evs:
             if ev.kind == "spawn" and depth < 3:
-                _resolve_spawn(ev, src, defs, out, depth, visited_effects, standard)
+                _resolve_spawn(ev, src, defs, out, depth, visited_effects, standard, read_tables, level_map)
             if effect_prefix:
                 out.effect_events.append((ev, effect_prefix))
             else:
@@ -803,8 +803,19 @@ def _set_params(head: str) -> List[str]:
 
 
 def _resolve_spawn(
-    ev: Event, src: _Src, defs: _Defs, out: _Collected, depth: int, visited: Set[Tuple], standard: bool = True
+    ev: Event,
+    src: _Src,
+    defs: _Defs,
+    out: _Collected,
+    depth: int,
+    visited: Set[Tuple],
+    standard: bool = True,
+    read_tables: bool = True,
+    level_map: Optional[Dict[Ver, int]] = None,
 ) -> None:
+    """Walk the shot or effect that `ev` spawns. The shot reads its owner's `atck_level` (Omega Red's coil shot takes
+    `shl30_01_atck_no[pl_w->atck_level]`, `src/shl30_01.c:458`), so it is walked with the level the command check enters the
+    move with (`level_map`), and reads no hit row from a table when that level is not known (`read_tables`)."""
     m = re.match(r"^((?:shl|pls)[0-9a-fA-F]{2}_[0-9a-fA-F]{2})", ev.name)
     if not m:
         return
@@ -875,6 +886,8 @@ def _resolve_spawn(
         depth=depth + 1,
         visited_effects=visited,
         standard=standard,
+        read_tables=read_tables,
+        level_map=level_map,
     )
     out.effect_events.extend(sub.effect_events)
     for fnm in sub.funcs_seen:
