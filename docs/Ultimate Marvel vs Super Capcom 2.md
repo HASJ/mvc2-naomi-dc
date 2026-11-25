@@ -166,7 +166,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] `--training` and training entered from the game's own menu are both recorded (changed 2026-11-21)
   - [x] Derived sessions: a slot loaded from outside the session starts a new session that records its source; slots are kept across sessions, and a takeover in playback can be kept as live training (Home)
   - [x] Sessions are shown from the fight: the select and loading only rebuild it; going back to the character select starts a new session; the options, button config and training menu settings carry over
-- [/] Replays
+- [x] Replays
   - [x] Dated, and grouped into sets in the replay list (the same two players, less than 30 minutes between matches)
     - [x] Kept in folders by set: `replays/<P1> vs <P2>/<date_time>_<id>/`, older files moved in when the list opens
     - [x] The list shows sets (date, players, matches, score); Enter opens a set's matches
