@@ -59,19 +59,18 @@ Specials
   Screw Piledriver (Zangief's power) | 360+P  | -  | -      | 38  | -      | -   | [C] |
   Rising Repeating Punches (LP)      | 623+LP | 4  | 36(24) | 29  | KD     | -47 | [M] | Invuln:4-5F
   Rising Repeating Punches (HP)      | 623+HP | 13 | 36(24) | 29  | KD     | -47 | [M] | Invuln:13-14F
-  Dive Punch                         | 623+K  | 59 | 25     | -   | KD     | -11 | [M] | Air Finisher
+  Dive Punch (LK)                    | 623+LK | 59 | 25     | 28  | KD     | -11 | [M] | Air Finisher,Calc:Rec
+  Dive Punch (HK)                    | 623+HK | 69 | 34     | 28  | KD     | -14 | [M] | Air Finisher
 
 Hypers
 ------
   Move                            | Input             | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------------------+-------------------+----+-----+-----+-----+-----+-----+---------------------------------
-  Goodnight Sugah                 | 236+PP            | 22 | 6   | -   | KD  | -13 | [M] | Low,Invuln:18-21F,Armor,Calc:Act
+  --------------------------------+-------------------+----+-----+-----+-----+-----+-----+-------------------------------------
+  Goodnight Sugah                 | 236+PP            | 22 | 16  | 30  | KD  | -13 | [M] | Low,Invuln:18-21F,Armor,Calc:Act/Rec
   Shun Goku Satsu (Akuma's power) | LP, LP, 6, LK, HP | -  | -   | 79  | -   | -   | [C] | Invuln:8-79F
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 
 Notes
 -----
-  * Goodnight Sugah: recovery continues in a later state, so it is not listed
-  * Dive Punch: recovery continues in a later state, so it is not listed
   * Leap, Screw Piledriver and Shun Goku Satsu need the matching power from Power Drain: their timing is not measured

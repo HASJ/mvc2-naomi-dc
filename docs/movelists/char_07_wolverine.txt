@@ -56,7 +56,7 @@ Specials
   Berserker Barrage (LP) | 236+LP | 8  | 1   | 34  | Launch | -3  | [M] | Projectile
   Berserker Barrage (HP) | 236+HP | 16 | 1   | 49  | Launch | -15 | [M] | Projectile
   Berserker Slash (LP)   | 214+LP | 19 | 2   | 36  | Launch | -20 | [M] | Invuln:9-12F
-  Berserker Slash (HP)   | 214+HP | 25 | 2   | 20  | Launch | -20 | [M] | Invuln:15-18F,Calc:Rec
+  Berserker Slash (HP)   | 214+HP | 25 | 2   | 36  | Launch | -20 | [M] | Invuln:15-18F,Calc:Rec
 
 Hypers
 ------

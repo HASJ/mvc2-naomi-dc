@@ -55,7 +55,7 @@ Specials
   -----------------------+-----------+----+--------+-----+-----+-----+-----+--------------
   Psy-Blast (LP)         | 236+LP    | 8  | 1      | 34  | +26 | +25 | [M] | Projectile
   Psy-Blast (HP)         | 236+HP    | 8  | 1      | 34  | +26 | +24 | [M] | Projectile
-  Psy-Blade              | 236+K     | 4  | 14     | 21  | KD  | -14 | [M] | Invuln:1-3F
+  Psy-Blade              | 236+K     | 4  | 31     | -   | KD  | -   | [C] | Invuln:1-3F
   Ninjutsu (L)           | 63214+any | -  | -      | 84  | -   | -   | [M] | Invuln:10-37F
   Ninjutsu (H)           | 63214+any | -  | -      | 84  | -   | -   | [M] | Invuln:10-37F
   Leaping Slash (hidden) | LP, 4, HK | 3  | 16(12) | 46  | KD  | -44 | [M] |
@@ -69,3 +69,7 @@ Hypers
   Psy-Maelstrom | 236+KK | 12 | 53(38) | 58  | KD  | -93 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
+
+Notes
+-----
+  * Psy-Blade: recovery continues in a later state, so it is not listed

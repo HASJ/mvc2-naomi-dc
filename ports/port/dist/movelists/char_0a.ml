@@ -36,9 +36,8 @@ MOVE	SPEC	Power Drain (HK)	214+HK	-	-	47	-	-	M	Throw,Dur:600-900F,Armor
 MOVE	SPEC	Screw Piledriver (Zangief's power)	360+P	-	-	38	-	-	C	
 MOVE	SPEC	Rising Repeating Punches (LP)	623+LP	4	36(24)	29	KD	-47	M	Invuln:4-5F
 MOVE	SPEC	Rising Repeating Punches (HP)	623+HP	13	36(24)	29	KD	-47	M	Invuln:13-14F
-MOVE	SPEC	Dive Punch	623+K	59	25	-	KD	-11	M	AirFin
-MOVE	HYPER	Goodnight Sugah	236+PP	22	6	-	KD	-13	M	Low,Invuln:18-21F,Armor,Calc:Act
+MOVE	SPEC	Dive Punch (LK)	623+LK	59	25	28	KD	-11	M	AirFin,Calc:Rec
+MOVE	SPEC	Dive Punch (HK)	623+HK	69	34	28	KD	-14	M	AirFin
+MOVE	HYPER	Goodnight Sugah	236+PP	22	16	30	KD	-13	M	Low,Invuln:18-21F,Armor,Calc:Act/Rec
 MOVE	HYPER	Shun Goku Satsu (Akuma's power)	LP, LP, 6, LK, HP	-	-	79	-	-	C	Invuln:8-79F
-NOTE	Goodnight Sugah: recovery continues in a later state, so it is not listed
-NOTE	Dive Punch: recovery continues in a later state, so it is not listed
 NOTE	Leap, Screw Piledriver and Shun Goku Satsu need the matching power from Power Drain: their timing is not measured

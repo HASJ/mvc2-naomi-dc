@@ -29,7 +29,7 @@ MOVE	NORM	Jump MK	j.MK	8	2	19	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	13	6	18	+21	+14	M	Overhead,AirFin
 MOVE	CMD	Forward HK (step in)	6+HK	20	3	28	-9	-14	M	
 MOVE	CMD	Air Throw	j.2/4/6+HK	-	-	-	-	-	-	Throw
-MOVE	SPEC	Psy-Charge	63214+P	14	5	17	KD	-	M	
+MOVE	SPEC	Psy-Charge	63214+P	14	5	17	KD	-4	M	Calc:Blk
 MOVE	SPEC	Psimitar (LP)	623+LP	4	10	38	Launch	-30	M	Invuln:1-4F
 MOVE	SPEC	Psimitar (HP)	623+HP	4	10	58	Launch	-50	M	Invuln:1-4F
 MOVE	SPEC	Viper Beam (LP)	236+LP	23	1	52	-16	-23	M	Projectile

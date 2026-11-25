@@ -37,10 +37,11 @@ MOVE	CMD	Crouching Kick Throw	1/3+HK	-	-	-	-	-	-	Throw
 MOVE	CMD	Air Beam Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Optic Blast (LP)	236+LP	19	1	44	-11	-18	M	
 MOVE	SPEC	Optic Blast (HP)	236+HP	17	1	42	-	-	M	
-MOVE	SPEC	Gene Splice	623+P	6	20	26	Launch	-28	M	Invuln:1-7F
+MOVE	SPEC	Gene Splice (LP)	623+LP	6	20	26	Launch	-28	M	Invuln:1-7F
+MOVE	SPEC	Gene Splice (HP)	623+HP	6	20	34	Launch	-34	M	Invuln:1-7F
 MOVE	SPEC	Running Neckbreaker	[4]6+K	-	-	74	-	-	M	Throw
 MOVE	SPEC	Cyclone Kick	214+K	11	21(12)	26	-7	-14	M	
 MOVE	SPEC	Optic Sweep	632+P	24	1	44	-	-	M	Soft KD
-MOVE	SPEC	Rapid Punches	[4]6+P	10	11(5)	21	+8	+7	M	Calc:Hit/Blk
+MOVE	SPEC	Rapid Punches	[4]6+P	10	11(5)	21	-5	-6	M	Calc:Hit/Blk
 MOVE	HYPER	Super Optic Blast	236+KK	28	1	80	-3	-	M	
 MOVE	HYPER	Mega Optic Blast	236+PP	35	1	108	KD	-25	M	Soft KD

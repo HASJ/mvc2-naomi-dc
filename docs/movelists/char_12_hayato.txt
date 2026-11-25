@@ -70,7 +70,7 @@ Hypers
   Move         | Input             | St | Act    | Rec | Hit    | Blk | Src | Properties
   -------------+-------------------+----+--------+-----+--------+-----+-----+--------------------
   Engetsu      | 236+KK            | 19 | 1      | 107 | KD     | -93 | [M] |
-  Rasetsu Zan  | 236+PP            | 28 | 83(13) | 41  | Launch | -24 | [M] | Calc:Rec
+  Rasetsu Zan  | 236+PP            | 28 | 83(13) | 40  | Launch | -24 | [M] | Calc:Rec
   Plasma Field | 214+KK            | 23 | 1      | 48  | Launch | -25 | [M] | Projectile,Dur:600F
   Black Hayato | LP, HP, 4, LK, HK | 21 | 1      | 24  | KD     | -6  | [M] |
 

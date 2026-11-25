@@ -11,11 +11,11 @@ computed from `PLXX_DAT.BIN`.
 | 03 | [Morrigan](char_03_morrigan.txt) | full | 30 | 30 | 0 |
 | 04 | [Anakaris](char_04_anakaris.txt) | full | 37 | 34 | 0 |
 | 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 54 | 51 | 2 |
-| 06 | [Cyclops](char_06_cyclops.txt) | full | 35 | 29 | 1 |
+| 06 | [Cyclops](char_06_cyclops.txt) | full | 36 | 30 | 1 |
 | 07 | [Wolverine](char_07_wolverine.txt) | full | 30 | 30 | 0 |
-| 08 | [Psylocke](char_08_psylocke.txt) | full | 31 | 29 | 1 |
+| 08 | [Psylocke](char_08_psylocke.txt) | full | 31 | 28 | 2 |
 | 09 | [Iceman](char_09_iceman.txt) | full | 30 | 25 | 0 |
-| 0a | [Rogue](char_0a_rogue.txt) | full | 31 | 27 | 4 |
+| 0a | [Rogue](char_0a_rogue.txt) | full | 32 | 28 | 4 |
 | 0b | [Captain America](char_0b_captain_america.txt) | full | 30 | 29 | 1 |
 | 0c | [Spider-Man](char_0c_spider_man.txt) | full | 29 | 29 | 0 |
 | 0d | [Hulk](char_0d_hulk.txt) | full | 30 | 27 | 2 |
@@ -43,7 +43,7 @@ computed from `PLXX_DAT.BIN`.
 | 23 | [Dan](char_23_dan.txt) | full | 36 | 35 | 0 |
 | 24 | [Cammy](char_24_cammy.txt) | full | 37 | 35 | 1 |
 | 25 | [Dhalsim](char_25_dhalsim.txt) | full | 52 | 47 | 3 |
-| 26 | [M. Bison](char_26_m_bison.txt) | full | 31 | 28 | 2 |
+| 26 | [M. Bison](char_26_m_bison.txt) | full | 32 | 29 | 2 |
 | 27 | [Ken](char_27_ken.txt) | full | 35 | 34 | 0 |
 | 28 | [Gambit](char_28_gambit.txt) | full | 29 | 26 | 2 |
 | 29 | [Juggernaut](char_29_juggernaut.txt) | full | 27 | 26 | 1 |

@@ -31,8 +31,8 @@ MOVE	SPEC	Gamma Charge (LK)	[4]6+LK	11	15	30	Launch	-27	M	Invuln:11F
 MOVE	SPEC	Gamma Charge (HK)	[4]6+HK	11	35	42	KD	-59	M	Invuln:11F,Calc:Rec
 MOVE	SPEC	Gamma Slam (LP)	236+LP	16	1	51	-9	-16	M	Projectile
 MOVE	SPEC	Gamma Slam (HP)	236+HP	26	1	73	-31	-38	M	Projectile
-MOVE	SPEC	Gamma Tornado (LP)	63214+LP	17	2	23	KD	+13	M	Calc:Blk
-MOVE	SPEC	Gamma Tornado (HP)	63214+HP	21	2	37	KD	+9	M	Calc:Blk
+MOVE	SPEC	Gamma Tornado (LP)	63214+LP	17	2	23	KD	-7	M	Calc:Blk
+MOVE	SPEC	Gamma Tornado (HP)	63214+HP	21	2	37	KD	-21	M	Calc:Blk
 MOVE	SPEC	Gamma Charge (upward) (LK)	[2]8+LK	4	16	38	Launch	-36	M	Calc:Hit/Blk
 MOVE	SPEC	Gamma Charge (upward) (HK)	[2]8+HK	4	32	57	Launch	-71	M	Calc:Hit/Blk
 MOVE	HYPER	Gamma Crush	214+PP	14	35	-	HKD	-48	M	

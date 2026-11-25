@@ -52,7 +52,7 @@ Specials
 --------
   Move            | Input   | St | Act | Rec | Hit    | Blk | Src | Properties
   ----------------+---------+----+-----+-----+--------+-----+-----+------------------------
-  Psy-Charge      | 63214+P | 14 | 5   | 17  | KD     | -   | [M] |
+  Psy-Charge      | 63214+P | 14 | 5   | 17  | KD     | -4  | [M] | Calc:Blk
   Psimitar (LP)   | 623+LP  | 4  | 10  | 38  | Launch | -30 | [M] | Invuln:1-4F
   Psimitar (HP)   | 623+HP  | 4  | 10  | 58  | Launch | -50 | [M] | Invuln:1-4F
   Viper Beam (LP) | 236+LP  | 23 | 1   | 52  | -16    | -23 | [M] | Projectile

@@ -43,9 +43,9 @@ Normals
 Specials
 --------
   Move                | Input    | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------+----------+----+-----+-----+-----+-----+-----+-----------
+  --------------------+----------+----+-----+-----+-----+-----+-----+-------------
   Berserker Claw (LP) | 236+LP   | 11 | 10  | 32  | KD  | -15 | [M] |
-  Berserker Claw (HP) | 236+HP   | 19 | 32  | -   | KD  | -15 | [M] | Calc:Act
+  Berserker Claw (HP) | 236+HP   | 19 | 14  | 32  | KD  | -15 | [M] | Calc:Act/Rec
   Birdie (LK)         | 63214+LK | -  | -   | 52  | -   | -   | [M] | Projectile
   Birdie (HK)         | 63214+HK | -  | -   | 52  | -   | -   | [M] | Projectile
   Wild Fang           | 63214+P  | 17 | 28  | 16  | HKD | -20 | [M] | Invuln
@@ -54,13 +54,8 @@ Hypers
 ------
   Move             | Input    | St | Act     | Rec | Hit | Blk | Src | Properties
   -----------------+----------+----+---------+-----+-----+-----+-----+-----------
-  Berserker Claw X | 236+PP   | 34 | 101(37) | -   | KD  | -28 | [M] |
+  Berserker Claw X | 236+PP   | 34 | 101(37) | 35  | KD  | -28 | [M] | Calc:Rec
   Hyper Birdie     | 63214+KK | 49 | 1       | 181 | -20 | -25 | [M] | Projectile
   Weapon X Rush    | 623+PP   | 35 | 31      | 23  | KD  | -25 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Berserker Claw (HP): recovery continues in a later state, so it is not listed
-  * Berserker Claw X: recovery continues in a later state, so it is not listed

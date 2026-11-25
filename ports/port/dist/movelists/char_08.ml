@@ -32,10 +32,11 @@ MOVE	CMD	Jump Up HK (2 hits)	j.8HK	4	16(12)	10	Launch	+16	M	Overhead
 MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
 MOVE	SPEC	Psy-Blast (LP)	236+LP	8	1	34	+26	+25	M	Projectile
 MOVE	SPEC	Psy-Blast (HP)	236+HP	8	1	34	+26	+24	M	Projectile
-MOVE	SPEC	Psy-Blade	236+K	4	14	21	KD	-14	M	Invuln:1-3F
+MOVE	SPEC	Psy-Blade	236+K	4	31	-	KD	-	C	Invuln:1-3F
 MOVE	SPEC	Ninjutsu (L)	63214+any	-	-	84	-	-	M	Invuln:10-37F
 MOVE	SPEC	Ninjutsu (H)	63214+any	-	-	84	-	-	M	Invuln:10-37F
 MOVE	SPEC	Leaping Slash (hidden)	LP, 4, HK	3	16(12)	46	KD	-44	M	
 MOVE	HYPER	Kocho-Gakure	214+KK	20	1	135	KD	-18	M	Soft KD,Invuln:1-6F
 MOVE	HYPER	Psy-Thrust	236+PP	25	45	50	KD	-44	M	Projectile,Calc:Rec
 MOVE	HYPER	Psy-Maelstrom	236+KK	12	53(38)	58	KD	-93	M	
+NOTE	Psy-Blade: recovery continues in a later state, so it is not listed
