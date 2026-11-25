@@ -282,15 +282,15 @@ Input `PP`, status OK.
 
 Harness note: unblocked
 
-## Zangief (01): Vodka Fire (Mecha Zangief) `sp_vodka:*`
+## Zangief (01): Vodka Fire (Mecha Zangief) (LP) `sp_vodka:LP`
 
-Input `236+P`, status OK.
+Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 27 | 26 | -1 |
+| st | 26 | 26 |  |
 | act | - | 1 |  |
-| rec | 38 | 69 | +31 |
+| rec | 69 | 69 |  |
 | hit | KD | KD |  |
 | blk | -15 | -15 |  |
 
@@ -6703,9 +6703,9 @@ Input `63214+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 25 | +20 |
+| st | 25 | 25 |  |
 | act | - | 1 |  |
-| rec | 30 | 61 | +31 |
+| rec | 61 | 61 |  |
 | hit | KD | KD |  |
 | blk | -9 | -40 | -31 |
 
@@ -6720,9 +6720,9 @@ Input `63214+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 31 | +26 |
+| st | 31 | 31 |  |
 | act | - | 1 |  |
-| rec | 40 | 107 | +67 |
+| rec | 107 | 107 |  |
 | hit | KD | KD |  |
 | blk | -19 | -35 | -16 |
 
@@ -6739,7 +6739,7 @@ Input `63214+LK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 15 | 15 |  |
 | act | - | 1 |  |
-| rec | 6 | 51 | +45 |
+| rec | 51 | 51 |  |
 | hit | KD | KD |  |
 | blk | +15 | +15 |  |
 
@@ -6756,7 +6756,7 @@ Input `63214+HK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 19 | 19 |  |
 | act | - | 1 |  |
-| rec | 10 | 100 | +90 |
+| rec | 100 | 100 |  |
 | hit | KD | KD |  |
 | blk | +11 | +11 |  |
 
@@ -8132,9 +8132,9 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 30 | 29 | -1 |
+| st | 29 | 29 |  |
 | act | - | 1 |  |
-| rec | 62 | 199 | +137 |
+| rec | 199 | 199 |  |
 | hit | Launch | KD |  |
 | blk | -45 | -33 | +12 |
 
@@ -8776,9 +8776,9 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 15 | 14 | -1 |
+| st | 14 | 14 |  |
 | act | - | 1 |  |
-| rec | 69 | 199 | +130 |
+| rec | 199 | 199 |  |
 | hit | Launch | KD |  |
 | blk | -52 | -31 | +21 |
 

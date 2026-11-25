@@ -601,16 +601,16 @@
   {
     "char": "01",
     "name": "Zangief",
-    "move_id": "sp_vodka:*",
-    "move": "Vodka Fire (Mecha Zangief)",
-    "input": "236+P",
+    "move_id": "sp_vodka:LP",
+    "move": "Vodka Fire (Mecha Zangief) (LP)",
+    "input": "236+LP",
     "kind": "SPEC",
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "27",
+      "st": "26",
       "act": "-",
-      "rec": "38",
+      "rec": "69",
       "hit": "KD",
       "blk": "-15"
     },
@@ -622,9 +622,7 @@
       "blk": "-15"
     },
     "deltas": {
-      "st": -1,
-      "act": null,
-      "rec": 31
+      "act": null
     },
     "note": "st_from_hit,unblocked",
     "code_timers": [
@@ -13708,9 +13706,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "5",
+      "st": "25",
       "act": "-",
-      "rec": "30",
+      "rec": "61",
       "hit": "KD",
       "blk": "-9"
     },
@@ -13722,9 +13720,7 @@
       "blk": "-40"
     },
     "deltas": {
-      "st": 20,
       "act": null,
-      "rec": 31,
       "blk": -31
     },
     "note": "st_from_hit",
@@ -13744,9 +13740,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "5",
+      "st": "31",
       "act": "-",
-      "rec": "40",
+      "rec": "107",
       "hit": "KD",
       "blk": "-19"
     },
@@ -13758,9 +13754,7 @@
       "blk": "-35"
     },
     "deltas": {
-      "st": 26,
       "act": null,
-      "rec": 67,
       "blk": -16
     },
     "note": "st_from_hit",
@@ -13782,7 +13776,7 @@
     "computed": {
       "st": "15",
       "act": "-",
-      "rec": "6",
+      "rec": "51",
       "hit": "KD",
       "blk": "+15"
     },
@@ -13794,8 +13788,7 @@
       "blk": "+15"
     },
     "deltas": {
-      "act": null,
-      "rec": 45
+      "act": null
     },
     "note": "unblocked",
     "code_timers": [
@@ -13816,7 +13809,7 @@
     "computed": {
       "st": "19",
       "act": "-",
-      "rec": "10",
+      "rec": "100",
       "hit": "KD",
       "blk": "+11"
     },
@@ -13828,8 +13821,7 @@
       "blk": "+11"
     },
     "deltas": {
-      "act": null,
-      "rec": 90
+      "act": null
     },
     "note": "unblocked",
     "code_timers": [
@@ -16703,9 +16695,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "30",
+      "st": "29",
       "act": "-",
-      "rec": "62",
+      "rec": "199",
       "hit": "Launch",
       "blk": "-45"
     },
@@ -16717,9 +16709,7 @@
       "blk": "-33"
     },
     "deltas": {
-      "st": -1,
       "act": null,
-      "rec": 137,
       "hit": null,
       "blk": 12
     },
@@ -17994,9 +17984,9 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "15",
+      "st": "14",
       "act": "-",
-      "rec": "69",
+      "rec": "199",
       "hit": "Launch",
       "blk": "-52"
     },
@@ -18008,9 +17998,7 @@
       "blk": "-31"
     },
     "deltas": {
-      "st": -1,
       "act": null,
-      "rec": 130,
       "hit": null,
       "blk": 21
     },

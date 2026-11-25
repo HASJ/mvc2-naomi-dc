@@ -48,7 +48,8 @@ MOVE	SPEC	Mecha Double Lariat	PP	5	51(39)	15	KD	-12	M	Invuln:1-3F,Calc:Blk
 MOVE	SPEC	Mecha Quick Double Lariat	KK	5	18(15)	15	Launch	-3	M	AirFin,Invuln:1-3F,Calc:Blk
 MOVE	SPEC	Mecha Flying Powerbomb (LK)	41236+LK	-	-	-	-	-	-	Soft KD
 MOVE	SPEC	Mecha Flying Powerbomb (HK)	41236+HK	-	-	-	-	-	-	Soft KD
-MOVE	SPEC	Vodka Fire (Mecha Zangief)	236+P	26	1	69	KD	-15	M	Projectile,Calc:Blk
+MOVE	SPEC	Vodka Fire (Mecha Zangief) (LP)	236+LP	26	1	69	KD	-15	M	Projectile,Calc:Blk
+MOVE	SPEC	Vodka Fire (Mecha Zangief) (HP)	236+HP	26	-	93	KD	-15	C	Projectile
 MOVE	HYPER	Final Atomic Buster	360+PP	-	-	-	-	-	-	Soft KD
 MOVE	HYPER	Iron Body (Mecha Zangief and back)	421+LK	-	-	88	-	-	M	
 MOVE	HYPER	Ultra Final Atomic Buster	360+KK	-	-	-	-	-	-	Soft KD
