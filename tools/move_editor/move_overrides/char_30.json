@@ -42,15 +42,25 @@
       },
       "states_add": [
         {
-          "state": [21, 44],
+          "state": [
+            21,
+            44
+          ],
           "label": "Omega Strike: reach (level 0)",
-          "versions": ["LK"],
+          "versions": [
+            "LK"
+          ],
           "source": "s_pl30.c:1581-1583,1604-1605 (strike_init plays strike_tbl[lw->level][0]: 0x2c at level 0, a light kick)"
         },
         {
-          "state": [21, 43],
+          "state": [
+            21,
+            43
+          ],
           "label": "Omega Strike: reach (level 1)",
-          "versions": ["HK"],
+          "versions": [
+            "HK"
+          ],
           "source": "s_pl30.c:1581-1583,1604-1605 (strike_tbl[lw->level][0] is 0x2b at level 1, a heavy kick: strike_ck, s_pl30.c:227-228)"
         }
       ],
@@ -62,13 +72,17 @@
         {
           "no": "0x39",
           "label": "Omega Strike (LK)",
-          "versions": ["LK"],
+          "versions": [
+            "LK"
+          ],
           "source": "s_pl30.c:1581-1585,1604,1607-1608 (atck = strike_tbl[lw->level][2], level 0 for a light kick: strike_ck, s_pl30.c:227-228)"
         },
         {
           "no": "0x3a",
           "label": "Omega Strike (HK)",
-          "versions": ["HK"],
+          "versions": [
+            "HK"
+          ],
           "source": "s_pl30.c:1581-1585,1604,1607-1608 (level 1 for a heavy kick: strike_ck, s_pl30.c:227-228)"
         }
       ]

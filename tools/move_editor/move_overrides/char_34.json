@@ -34,7 +34,7 @@
         "*": {
           "busy_timer": {
             "ticks": 71,
-            "source": "s_pl34.c:1320,1331,1340: timer0 = 72 at :1320; force_move calls force_end in the tick that makes the shot (:1331), so the first decrement (:1340) falls in that tick and the 72nd ends the move 71 ticks after it"
+            "source": "s_pl34.c:1320,1331,1340 (timer0 = 72 at :1320. force_move calls force_end in the tick that makes the shot at :1331. The first decrement at :1340 falls in that tick and the 72nd ends the move 71 ticks after it)"
           }
         }
       },

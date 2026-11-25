@@ -196,7 +196,12 @@
           "measure": {
             "input": "4,6",
             "setup": "left,pre:214+LP|wait_act",
-            "busy_timer": {"ticks": 33, "state": "20:8", "from": 0, "source": "s_pl05.c:2041,2373,2388,2530"}
+            "busy_timer": {
+              "ticks": 33,
+              "state": "20:8",
+              "from": 0,
+              "source": "s_pl05.c:2041,2373,2388,2530"
+            }
           }
         },
         {
