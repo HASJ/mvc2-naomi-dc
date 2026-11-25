@@ -453,14 +453,21 @@ def _rows(cid: int):
     return {r.move_id: r.values() for r in gm.build_page(REPO, cid, DISC, bounce_rules=bounce, ref_damage=ref).rows}
 
 
-# what each row computes at 3f59faf, before the rule
+# what each row computes without the flash rule: the numbers at 3f59faf, before the rule, except where a later rule
+# moved a column the flash rule does not touch (each such row says which rule and what proves the new number)
 BEFORE = {
     (0x00, "sp_shinkuu:*"): {"st": "28", "act": "-", "rec": "57", "hit": "KD", "blk": "-40"},
     (0x03, "sp_illusion:*"): {"st": "31", "act": "8", "rec": "-", "hit": "-", "blk": "-"},
     (0x11, "sp_hstars:*"): {"st": "18", "act": "4", "rec": "-", "hit": "Launch", "blk": "-"},
     (0x11, "sp_rocket:*"): {"st": "9", "act": "4", "rec": "44", "hit": "Launch", "blk": "-30"},
-    (0x03, "sp_shower:*"): {"st": "33", "act": "-", "rec": "143", "hit": "KD", "blk": "-126"},
-    (0x0B, "sp_hstars:*"): {"st": "12", "act": "64(38)", "rec": "14", "hit": "-11", "blk": "-18"},
+    # blk -126 to -118 at 6ad5fd9 (the shot's hit stop and first tick): nearer the measured -40
+    # (tools/movelist_measured.txt:149); docs/movelists/mismatch_causes.json gives the rest a residual cause
+    (0x03, "sp_shower:*"): {"st": "33", "act": "-", "rec": "143", "hit": "KD", "blk": "-118"},
+    # rec 14 to 56 at c2c9e26 (the float32 routine run), which is the measured rec 56
+    # (tools/movelist_measured.txt:426); blk follows the longer rec
+    # (-18 to -60, measured -54, a situational cause); hit -53 to Launch at b21f0fa (each re-arm's reaction), which
+    # is the measured Launch
+    (0x0B, "sp_hstars:*"): {"st": "12", "act": "64(38)", "rec": "56", "hit": "Launch", "blk": "-60"},
     (0x08, "sp_maelstrom:*"): {"st": "12", "act": "8(6)", "rec": "1", "hit": "KD", "blk": "+15"},
 }
 # the rows the rule moves: the startup loses the flash call, every other column stays

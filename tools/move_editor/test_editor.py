@@ -650,19 +650,23 @@ class MoveEditorVerificationTests(unittest.TestCase):
             tk_root.destroy()
 
     def test_18b_live_readout_highlights_a_real_advantage_mismatch(self) -> None:
-        """Ryu 5MK: [C] st/act/rec = [M] 9/10/24, but the computed advantage (-15/-20) differs from the measured -5/-10."""
+        """Magneto 5HK: [C] st/act/rec/hit = [M] 7/20(18)/16/Launch, but the computed block advantage (-10) differs
+        from the measured -12. The difference is a situational cause in docs/movelists/mismatch_causes.json: the
+        re-armed hit's box passes over the harness's crouch guard, so the game's last blocked hit is the first one."""
         tk_root = tk.Tk()
         tk_root.withdraw()
         try:
             app = MoveEditorApp(tk_root, self.repo)
-            app.load_char(0x00, prompt_dirty=False)
-            pick_move(app, move_id="norm_5mk")
+            app.load_char(0x2C, prompt_dirty=False)  # Magneto
+            pick_move(app, move_id="norm_5hk")
             app._flush_live_readout()
             self.assertEqual({k: app.live_cells["M"][k].cget("text") for k in ("st", "act", "rec", "hit", "blk")},
-                             {"st": "9", "act": "10", "rec": "24", "hit": "-5", "blk": "-10"})
-            self.assertEqual({k: app.live_cells["C"][k].cget("text") for k in ("st", "act", "rec")}, {"st": "9", "act": "10", "rec": "24"})
-            self.assertEqual(app.live_diff, {"hit", "blk"})
-            self.assertEqual(app.live_cells["C"]["hit"].cget("bg"), LIVE_DIFF_BG)
+                             {"st": "7", "act": "20(18)", "rec": "16", "hit": "Launch", "blk": "-12"})
+            self.assertEqual({k: app.live_cells["C"][k].cget("text") for k in ("st", "act", "rec", "hit", "blk")},
+                             {"st": "7", "act": "20(18)", "rec": "16", "hit": "Launch", "blk": "-10"})
+            self.assertEqual(app.live_diff, {"blk"})
+            self.assertEqual(app.live_cells["C"]["blk"].cget("bg"), LIVE_DIFF_BG)
+            self.assertEqual(app.live_cells["C"]["hit"].cget("bg"), app._live_default_bg)
             self.assertEqual(app.live_cells["C"]["st"].cget("bg"), app._live_default_bg)
             app.stop_play()
         finally:

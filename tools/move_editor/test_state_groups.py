@@ -2,9 +2,12 @@
 
 Run from tools/:  python -m unittest move_editor.test_state_groups
 
-The expectations come from the character data and source of the repository itself (Ryu, Mega Man), so they
-also pin the linking rules in the module docstring: a state is listed under a move when the move's walk reaches it
-(`pl_char_set`), or when only one branch of a `cond ? a : b` number reaches it, and under no move otherwise.
+The expectations come from the character data and source of the repository itself (Ryu, Mega Man, Sentinel), so
+they also pin the linking rules in the module docstring: a state is listed under a move when the move's walk reaches
+it (`pl_char_set`), or when only one branch of a `cond ? a : b` number reaches it, and under no move otherwise. A
+ternary on the stance (`pl_stance != STANCE_AIR ? a : b`) is decided by the catalog's ground and air walks, so both
+of its states arrive by the walk; Sentinel's Rocket Punch (`s_pl34.c:1153`, a ternary on `routine_3`) keeps an
+example of the ternary rule.
 """
 from __future__ import annotations
 
@@ -23,6 +26,7 @@ from move_editor.app import find_repo_root
 REPO = find_repo_root()
 RYU = 0x00
 MEGA_MAN = 0x1C
+SENTINEL = 0x34
 _cache: Dict[int, tuple] = {}
 
 
@@ -93,14 +97,17 @@ class RyuTests(unittest.TestCase):
         groups = [g for g, _n in refs(block)]
         self.assertEqual(groups, sorted(groups))
 
-    def test_ternary_targets_are_marked_and_say_how_they_were_linked(self) -> None:
+    def test_the_beams_stance_ternary_is_decided_by_the_walk(self) -> None:
+        # s_pl00.c:1583 picks the beam with `pl_stance != STANCE_AIR ? 5 : 7`; the ground walk reaches 5 and the
+        # air walk 7 (36ca704), so neither is left to the ternary rule
         rows, links, _d = rows_for(RYU)
-        self.assertEqual(set(links), {(22, 5), (22, 7)})
+        self.assertFalse({(22, 5), (22, 7)} & set(links))
         _head, block = block_named(rows, "Shinkuu Hadouken")
         by_ref = {(r.action.group, r.action.anim_idx): r for r in block}
         for ref in ((22, 5), (22, 7)):
-            self.assertEqual(by_ref[ref].via, "ternary")
-            self.assertIn("via shinkuu_beam (either branch of a ?:)", by_ref[ref].text)
+            self.assertEqual(by_ref[ref].via, "walk")
+            self.assertIn("via shinkuu_beam", by_ref[ref].text)
+            self.assertNotIn("?:", by_ref[ref].text)
         for ref in ((22, 4), (22, 6)):
             self.assertEqual(by_ref[ref].via, "walk")
             self.assertIn("via shinkuu_init", by_ref[ref].text)
@@ -156,9 +163,9 @@ class MegaManTests(unittest.TestCase):
         head, block = block_named(rows, "Hyper Mega Man")
         got = set(refs(block))
         self.assertTrue({(22, 0), (22, 3), (22, 4), (22, 5), (22, 6)} <= got, "start-up, main and end phases")
-        self.assertTrue({(22, 1), (22, 2)} <= got, "the wait states reached by a ?:")
+        self.assertTrue({(22, 1), (22, 2)} <= got, "the wait states of the ground and the air walk")
         self.assertTrue({(23, 11), (27, 43)} <= got, "the missile and the flame it spawns")
-        self.assertEqual(set(links), {(22, 1), (22, 2)})
+        self.assertFalse({(22, 1), (22, 2)} & set(links), "a stance ternary is the walk's, not a ternary link")
         for syms in ("Char_Super", "Char_Effect", "Group 27"):
             self.assertIn(syms, head)
 
@@ -175,16 +182,39 @@ class MegaManTests(unittest.TestCase):
         self.assertLess(order.index((22, 3)), order.index((22, 4)))
         self.assertLess(order.index((22, 6)), order.index((23, 11)), "fighter states before the effect states")
 
-    def test_wait_states_are_linked_by_ternary_only(self) -> None:
-        rows, _links, _d = rows_for(MEGA_MAN)
+    def test_wait_states_are_linked_by_the_stance_walks(self) -> None:
+        # s_pl1c.c:3824 picks the wait with `pl_stance != STANCE_AIR ? 1 : 2`: the ground walk reaches 1, the air
+        # walk 2 (36ca704), and the stance each one belongs to is kept
+        rows, _links, d = rows_for(MEGA_MAN)
         _head, block = block_named(rows, "Hyper Mega Man")
         for r in block:
             ref = (r.action.group, r.action.anim_idx)
+            self.assertEqual(r.via, "walk", ref)
             if ref in ((22, 1), (22, 2)):
-                self.assertEqual(r.via, "ternary")
-                self.assertIn("via hyper_rock_wait (either branch of a ?:)", r.text)
-            else:
-                self.assertEqual(r.via, "walk")
+                self.assertIn("via hyper_rock_wait", r.text)
+                self.assertNotIn("?:", r.text)
+        acts = [(a.group, a.anim_idx, a.seq_name, "") for a in d.actions]
+        move = next(m for m in mc.build_catalog(REPO, MEGA_MAN, acts).moves if m.name == "Hyper Mega Man")
+        stance = {s.ref: s.stance for s in move.states}
+        self.assertEqual((stance[(22, 1)], stance[(22, 2)]), ("ground", "air"))
+
+
+class SentinelTests(unittest.TestCase):
+    """Rocket Punch's wait state comes from `routine_3 == 0 ? 1 : 15` (s_pl34.c:1153), a ternary no walk decides."""
+
+    def test_ternary_targets_are_marked_and_say_how_they_were_linked(self) -> None:
+        rows, links, _d = rows_for(SENTINEL)
+        self.assertEqual({r: links[r] for r in ((21, 1), (21, 15))},
+                         {(21, 1): ("sp_rocket", "rocket_wait"), (21, 15): ("sp_rocket", "rocket_wait")})
+        _head, block = block_named(rows, "Special: Rocket Punch")
+        by_ref = {(r.action.group, r.action.anim_idx): r for r in block}
+        for ref in ((21, 1), (21, 15)):
+            self.assertEqual(by_ref[ref].via, "ternary")
+            self.assertIn("via rocket_wait (either branch of a ?:)", by_ref[ref].text)
+        for ref in ((21, 0), (21, 14)):
+            self.assertEqual(by_ref[ref].via, "walk")
+            self.assertIn("via rocket_init", by_ref[ref].text)
+            self.assertNotIn("?:", by_ref[ref].text)
 
     def test_the_neighbouring_move_is_not_mixed_in(self) -> None:
         rows, _links, _d = rows_for(MEGA_MAN)
@@ -326,11 +356,22 @@ class MoveTreeRyuTests(unittest.TestCase):
     def test_the_hypers_keep_the_links_of_the_dropdown(self) -> None:
         e = next(e for e in tree_for(RYU).folder("Hypers").entries if e.name == "Shinkuu Hadouken")
         by_ref = {i.ref: i for i in e.anims}
-        self.assertEqual(by_ref[(22, 5)].via, "ternary")
+        self.assertEqual(by_ref[(22, 5)].via, "walk")  # the stance walks decide the beam's ternary (36ca704)
+        self.assertEqual(by_ref[(22, 5)].funcs, ("shinkuu_beam",))
         self.assertEqual(by_ref[(22, 4)].via, "walk")
         self.assertTrue(by_ref[(23, 0)].effect)
         order = [i.ref for i in e.anims]
         self.assertLess(order.index((22, 7)), order.index((23, 0)), "fighter states before the effect states")
+
+
+class MoveTreeSentinelTests(unittest.TestCase):
+    def test_the_ternary_link_of_the_dropdown_reaches_the_tree(self) -> None:
+        e = next(e for e in tree_for(SENTINEL).folder("Specials").entries if e.name == "Rocket Punch")
+        by_ref = {i.ref: i for i in e.anims}
+        for ref in ((21, 1), (21, 15)):
+            self.assertEqual(by_ref[ref].via, "ternary")
+            self.assertEqual(by_ref[ref].funcs, ("rocket_wait",))
+        self.assertEqual(by_ref[(21, 0)].via, "walk")
 
 
 class MoveTreeMegaManTests(unittest.TestCase):
