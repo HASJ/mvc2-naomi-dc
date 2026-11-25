@@ -1,4 +1,19 @@
 {
+ "00:cmd_6_hk": {
+  "cause": "Ryu's 6HK hops on the first row with a cg_type signal (DOT_X(4.25), DOT_Y(4.0), acc.y -0.7533482), lands through pl_land_y_ck at tick 29 and plays 20:10, 6 ticks, to a total of 34. The model lists the normal without its routines, so no routine run happens and the row keeps the animation's recovery of 4. The game's 34 ticks against the last box at 20 give the measured recovery of 14, 10 frames more, and the hit and block advantages fall by the same 10.",
+  "source": "src/s_pl00.c:402-412; src/s_pl00.c:585-599; src/s_pl00.c:655-691; tools/gen_movelists.py:698-700",
+  "kind": "residual"
+ },
+ "00:sp_jtatsu:HK": {
+  "cause": "Ryu's Air Tatsumaki Senpuukyaku keeps the jump's vertical speed and gravity (the init only adds to spd.x), spins a counted number of turns and ends on the floor, which the spin and the fall both test, and then plays Jump 1:3, 6 ticks, on the floor. So the move ends where the jump started by the job (air:12) reaches the floor: the measured totals are 40 ticks for both strengths (33 + 7 here), and the active time runs to the landing when the spin is still on. The routine run stops at jtatsu_init's branch on the jump's spd.x (line 1343), which it does not hold, so the row keeps the first animation's own 7/3/9 against the measured 7/27(9)/7.",
+  "source": "src/s_pl00.c:1333-1352; src/s_pl00.c:1355-1379; src/s_pl00.c:1382-1401; ports/port/training/training_measure.c:914-917; tools/move_editor/frame_data.py:698-700",
+  "kind": "situational"
+ },
+ "00:sp_jtatsu:LK": {
+  "cause": "Ryu's Air Tatsumaki Senpuukyaku keeps the jump's vertical speed and gravity (the init only adds to spd.x), spins a counted number of turns and ends on the floor, which the spin and the fall both test, and then plays Jump 1:3, 6 ticks, on the floor. So the move ends where the jump started by the job (air:12) reaches the floor: the measured totals are 40 ticks for both strengths (9 + 31 here), and the active time runs to the landing when the spin is still on. The routine run stops at jtatsu_init's branch on the jump's spd.x (line 1343), which it does not hold, so the row keeps the first animation's own 7/3/9 against the measured 7/3/31.",
+  "source": "src/s_pl00.c:1333-1352; src/s_pl00.c:1355-1379; src/s_pl00.c:1382-1401; ports/port/training/training_measure.c:914-917; tools/move_editor/frame_data.py:698-700",
+  "kind": "situational"
+ },
  "00:sp_shin_shouryu:*": {
   "cause": "On a miss Ryu's dash 22:9 runs to its end (box 69 on frames 2 and 3, 9 ticks), and shin_shouryu_dash then sets the uppercut 22:13 (box 93) with spd.y DOT_Y(16) and acc.y -DOT_Y(0.5). shin_shouryu_rise sets 22:14 (no attack box) when spd.y is below 0, which in float32 is after its 33rd update, so the box shows 9 + 33 = 42 ticks; the model ends the move with 22:9 and gives 9. shin_shouryu_fall keeps acc.y and sets the landing 22:15 (10 ticks) when pos.y reaches the ground, on its 33rd update, and shin_shouryu_land returns to stand at its end, so the recovery is 33 + 10 = 43. The routine run stops at the hit_flag test of shin_shouryu_dash, the rush branch.",
   "source": "src/s_pl00.c:1811-1815; src/s_pl00.c:1819-1839; src/s_pl00.c:1842-1861; src/s_pl00.c:1865-1887; src/s_pl00.c:1912-1933; src/s_pl00.c:1936-1952; src/s_pl00.c:1955-1962",
@@ -14,6 +29,16 @@
   "source": "src/s_pl00.c:1706-1719; tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
   "kind": "residual"
  },
+ "00:sp_shouryu:HP": {
+  "cause": "Ryu's Shoryuken rises and falls under the routine's own speeds and lands only when pos.y reaches the floor, then plays the landing animation out. The routine run stops at shouryu_hit's test of hit_flag (line 1083), a field it never holds, so the row keeps the animation's own recovery of 23 frames. On the whiff pass, which the harness takes the recovery from, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives a total of 85 frames and the measured recovery of 59.",
+  "source": "src/s_pl00.c:1061-1070; src/s_pl00.c:1076-1093; src/s_pl00.c:1147-1189; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
+  "kind": "residual"
+ },
+ "00:sp_shouryu:LP": {
+  "cause": "Ryu's Shoryuken rises and falls under the routine's own speeds and lands only when pos.y reaches the floor, then plays the landing animation out. The routine run stops at shouryu_hit's test of hit_flag (line 1083), a field it never holds, so the row keeps the animation's own recovery of 23 frames. On the whiff pass, which the harness takes the recovery from, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives a total of 55 frames and the measured recovery of 38.",
+  "source": "src/s_pl00.c:1061-1070; src/s_pl00.c:1076-1093; src/s_pl00.c:1147-1189; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
+  "kind": "residual"
+ },
  "01:cmd_j_2lp": {
   "cause": "Zangief's j.2LP sets its dive speed on the cg_rival mark of 11:8, and lever_atck0_dive keeps him in 11:8 until pl_land_ck sees the floor, then sets the landing 11:9. The END mark of 11:8 goes on into a row of box 38 that loops on itself (pl_char_move), so the box stays on until the landing. The model has no routine for a command normal, so no run, and counts the box rows of 11:8 once (7 ticks) against the measured 9. The time to the floor depends on the height of the press (the job jumps for 12 ticks first, air:12), so no single number is right.",
   "source": "src/s_pl01.c:918-950; src/pl_char.c:101-106; tools/gen_movelists.py:696-700; ports/port/training/training_measure.c:914-917; tools/movelist_measure_jobs.txt:59",
@@ -24,9 +49,24 @@
   "source": "tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
   "kind": "residual"
  },
+ "02:cmd_4_lk": {
+  "cause": "Guile's 4LK hops on the row with a cg_type signal (DOT_X(4.0), DOT_Y(3.0), acc.y -DOT_Y(0.375)), lands when pos.y goes below the floor at tick 24 and plays 8:9, 9 ticks, to a total of 32. The model lists the normal without its routines, so no routine run happens and the row keeps the animation's recovery of 3. The game's 32 ticks against the last box at 12 give the measured recovery of 20, 17 frames more, and the hit and block advantages fall by the same 17.",
+  "source": "src/s_pl02.c:637-648; src/s_pl02.c:792-835; tools/gen_movelists.py:698-700",
+  "kind": "residual"
+ },
  "02:sp_jsmr:HK": {
   "cause": "When frame 1 of 21:7 clears cg_type, jsmr_start calls jsmr_jump, which steps the animation, and then steps it again itself, so the box frame 4 comes on tick 7, not 8. The last row of 21:7 is pl02_special_07_loop, whose CG_NEXT is itself: on tick 31 its END runs out while spd.y is still above 0 (4.77e-6 in float32 after 26 updates of DOT_Y(13) less DOT_Y(0.5)), the rising branch ignores the return and the row plays again, and pl_jump_ret comes on tick 33 in the falling branch. The recovery is ticks 14 to 32 = 19; the model plays the rows of 21:7 once and gives 17. The routine run stops at jsmr_jump on the ground test, which needs the height the air job starts from.",
   "source": "src/s_pl02.c:1349-1350; src/s_pl02.c:1358-1373; src/s_pl02.c:1384; src/s_pl02.c:1397-1407; src/s_pl02.c:64-66; data/char_02.c:2101-2118",
+  "kind": "residual"
+ },
+ "02:sp_jsmr:LK": {
+  "cause": "Guile's air Somersault Kick steps its animation twice in the call where 21:6's cg_type turns 0: jsmr_start calls jsmr_jump, whose rising branch ends with pl_char_move, and then steps again itself. Every later row of 21:6 comes one call sooner, so the box on row 4 (after ctr 2, 2, 2 and 4) is on at call 9. The model steps once per call and gives 10; the routine run, which would follow both steps, stops at jsmr_jump's test of pos.y against ground_y (line 1384), the jump's height, which it does not hold.",
+  "source": "src/s_pl02.c:1354-1374; src/s_pl02.c:1377-1402",
+  "kind": "residual"
+ },
+ "02:sp_strike:*": {
+  "cause": "Guile's Somersault Strike hops, flips through the air under the routine's own speeds, falls until it lands and plays the landing animation out. The routine run stops at strike_hit's test of hit_flag (line 1609), a field it never holds, so the row keeps the first animation's own active time of 12(10) and recovery of 5 frames. On the whiff pass the harness measures, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives the measured startup 9, active time 77(55) and recovery 49. Its block advantage of -66 is still not the measured -61, which this entry does not explain.",
+  "source": "src/s_pl02.c:1447-1613; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
   "kind": "residual"
  },
  "03:cmd_j_2hk": {
@@ -64,6 +104,21 @@
   "source": "src/s_pl05.c:2762-2841; src/pl_char.c:101-106; tools/gen_movelists.py:796-813",
   "kind": "residual"
  },
+ "05:sp_jgram:HP": {
+  "cause": "Strider Hiryu's air Gram holds 21:13 for timer0 = 14 calls of jgram_start, whatever the animation's own 6 ticks, and sets 21:16 on the call where the timer reaches 0; its box comes 4 ticks into 21:16, on call 19. The model times 21:13 by its 6 ticks and gives 11, 8 frames short. The routine run, which would count the timer, stops at jgram_start's test of pos.y against ground_y (line 1872), the jump's height, which it does not hold.",
+  "source": "src/s_pl05.c:1848-1862; src/s_pl05.c:1865-1881",
+  "kind": "residual"
+ },
+ "05:sp_jgram:LP": {
+  "cause": "Strider Hiryu's air Gram holds 21:13 for timer0 = 14 calls of jgram_start, whatever the animation's own 6 ticks, and sets 21:14 on the call where the timer reaches 0; its box comes 4 ticks into 21:14, on call 19. The model times 21:13 by its 6 ticks and gives 11, 8 frames short. The routine run, which would count the timer, stops at jgram_start's test of pos.y against ground_y (line 1872), the jump's height, which it does not hold.",
+  "source": "src/s_pl05.c:1848-1862; src/s_pl05.c:1865-1881",
+  "kind": "residual"
+ },
+ "05:sp_kabe>wall_release": {
+  "cause": "The release leads to stick_off_init, which drops from the cling height with spd.y -DOT_Y(6) and acc.y -DOT_Y(0.125) and sets the landing 1:3 in the call where pos.y reaches ground_y. After the measured pre 214+LP, kabe_jump climbs with spd.y DOT_Y(6) and tests the wall on its 33rd physics call, 66 dots up; the fall from there lands on its 11th call (65.625 dots after 10), so the busy time is 1 + 10 + 20 = 31. The model sums 1:1 whole (48 ticks) and 1:3 (20), 68. The cling height changes with the pre's strength, with the wall test that passes and with any climb on the wall, so the length of the fall depends on the situation.",
+  "source": "src/s_pl05.c:1930; src/s_pl05.c:1937-1938; src/s_pl05.c:1945-1960; src/s_pl05.c:2065-2066; src/s_pl05.c:2483-2491; src/s_pl05.c:2495-2512",
+  "kind": "situational"
+ },
  "05:sp_kabe>wall_slide_kick": {
   "cause": "Strider's wall slide kick runs in the wall-cling routine stick_slide, whose init sets leap_timer = 28, sets 20:14 and steps it in the same call. The box of 20:14 starts 7 calls after that init, and its END mark loops two rows of box 76 until --leap_timer reaches 0, 27 calls after it, where stick_slide_move sets 20:15, which has no box. The box lasts 27 - 7 = 20 ticks and 20:15 gives the 14 of recovery, as measured. No routine is attached to 20:14 (it is reached through routine_3 of the cling), so the row counts its box rows once (8).",
   "source": "src/s_pl05.c:2427-2464; src/pl_char.c:101-106; tools/gen_movelists.py:696-700",
@@ -84,10 +139,35 @@
   "source": "src/s_pl05.c:3131-3244; src/pl_char.c:101-106; tools/gen_movelists.py:796-813",
   "kind": "residual"
  },
+ "05:sp_warp:HK": {
+  "cause": "The kick warp raises the fighter by DOT_Y(32) from the ground at the end of 21:2 and starts the fall from rest at the end of 21:3, with acc.y -DOT_Y(0.375). warp_fall sets the landing 1:3 when pos.y is no longer above ground_y; the drop after n calls is 0.375 n (n - 1) / 2 dots, 29.25 at 13 and 34.125 at 14, so the fall lasts 14 calls. The model plays 21:4 once for its 8 ticks in their place: 23 + 9 + 8 + 20 = 60 against 23 + 9 + 14 + 20 = 66.",
+  "source": "src/s_pl05.c:1597; src/s_pl05.c:1613-1616; src/s_pl05.c:1629-1634; src/s_pl05.c:1639-1651; src/s_pl05.c:1655-1658",
+  "kind": "residual"
+ },
+ "05:sp_warp:HP": {
+  "cause": "Strider Hiryu's punch warp ends with 21:3: at its end warp_in calls pl_jump_ret when atck_pk is 0, so the fighter is busy for 21:2 and 21:3, 23 + 9 = 32 ticks. Only the kick warp goes on to 21:4, the fall and the landing 1:3. The model sums all four states for every version, 23 + 9 + 8 + 20 = 60.",
+  "source": "src/s_pl05.c:1592-1604; src/s_pl05.c:1607-1617; src/s_pl05.c:1621-1636",
+  "kind": "residual"
+ },
+ "05:sp_warp:LK": {
+  "cause": "The kick warp raises the fighter by DOT_Y(32) from the ground at the end of 21:2 and starts the fall from rest at the end of 21:3, with acc.y -DOT_Y(0.375). warp_fall sets the landing 1:3 when pos.y is no longer above ground_y; the drop after n calls is 0.375 n (n - 1) / 2 dots, 29.25 at 13 and 34.125 at 14, so the fall lasts 14 calls. The model plays 21:4 once for its 8 ticks in their place: 23 + 9 + 8 + 20 = 60 against 23 + 9 + 14 + 20 = 66.",
+  "source": "src/s_pl05.c:1597; src/s_pl05.c:1613-1616; src/s_pl05.c:1629-1634; src/s_pl05.c:1639-1651; src/s_pl05.c:1655-1658",
+  "kind": "residual"
+ },
+ "05:sp_warp:LP": {
+  "cause": "Strider Hiryu's punch warp ends with 21:3: at its end warp_in calls pl_jump_ret when atck_pk is 0, so the fighter is busy for 21:2 and 21:3, 23 + 9 = 32 ticks. Only the kick warp goes on to 21:4, the fall and the landing 1:3. The model sums all four states for every version, 23 + 9 + 8 + 20 = 60.",
+  "source": "src/s_pl05.c:1592-1604; src/s_pl05.c:1607-1617; src/s_pl05.c:1621-1636",
+  "kind": "residual"
+ },
  "06:sp_gene:*": {
   "cause": "Gene Splice adds its speeds to the spd.x and acc.x the fighter brings into the move, which come from the walk during the command's input, so the end of the move depends on the situation.",
   "source": "src/s_pl06.c:1568-1598",
   "kind": "situational"
+ },
+ "06:sp_neckbreaker:*": {
+  "cause": "grab_init sets timer0 = 28 and 15:10 and makes the first count; grab_run counts once a frame and does not call pl_char_move, so 15:10 stays on its first frame until the 28th count, in frame 28. grab_move then plays 15:10 (47 ticks) and calls pl_stand_ret at its end, so Cyclops is busy for 28 + 47 - 1 = 74 frames. The model has 15:10 alone, 47, and does not count the 27 frames the timer holds the animation.",
+  "source": "src/s_pl06.c:1713-1728; src/s_pl06.c:1731-1734; src/s_pl06.c:1737-1747",
+  "kind": "residual"
  },
  "06:sp_rapid:*": {
   "cause": "The measurement is not Rapid Punches: its line (6 2 2 9, note whiffed,unblocked) equals Cyclops's standing LP line in every column. com_rapid asks for 60 ticks of back charge (com_tame_hold counts the first word down), and the job holds back for 50 (charge_back:50), so the press of LP starts the standing LP. The model's 10/11(5)/8 is the first rush animation 20:9. The job is to be measured again with a charge of at least 60 ticks.",
@@ -99,9 +179,19 @@
   "source": "src/s_pl07.c:929-979; src/pl_char.c:101-106; tools/gen_movelists.py:696-700; ports/port/training/training_measure.c:914-917; tools/movelist_measure_jobs.txt:304",
   "kind": "situational"
  },
+ "07:sp_barrage_x:*": {
+  "cause": "Wolverine's Berserker Barrage X opens with 22:5 (17 ticks) unless team_type is 4 or 5, and barrage_x_move dashes through the 3-tick 22:7 and 22:8 for timer0 = 17 plays before 22:10, whose box comes on its tick 7. The model times 22:6, the team hyper's 12-tick opening, and one play of 22:7, for 12 + 3 + 7 = 22. The game's 17 + 51 + 7 is 53 ticks more, and the measured 74 is one less again: the call that starts the super freeze, which the frame meter counts as freeze and the model takes off only when it finds the flash call, which it does not find for this row.",
+  "source": "src/s_pl07.c:2360-2383; src/s_pl07.c:2386-2404; src/s_pl07.c:2407-2422; src/s_pl07.c:2425-2463; tools/move_editor/frame_data.py:714-717; ports/port/training/frame_meter.c:103-107; tools/move_editor/routine_run.py:473-474",
+  "kind": "residual"
+ },
  "07:sp_fatal:*": {
   "cause": "The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper makes two works that re-arm their hit, and the measured block belongs to a hit 46 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
   "source": "src/shl07_02.c:17-18,72,93,168; src/pl_dmg.c:183-185",
+  "kind": "residual"
+ },
+ "07:sp_slash:HP": {
+  "cause": "Wolverine's Berserker Slash sets timer0 = 4 when 21:37 ends and slash_dash sets 21:40 on the call where it reaches 0, so 21:39 plays 4 calls, not its 5 ticks, and the box of 21:40 comes one call sooner. The model times 21:39 whole and gives 26 against the measured 25. The routine run, which would count the timer, stops at slash_dash's read of Sys->game_timer0 (line 2010), which only picks whether to draw a smoke effect.",
+  "source": "src/s_pl07.c:1967-1981; src/s_pl07.c:1994-2004; src/s_pl07.c:2007-2025",
   "kind": "residual"
  },
  "07:sp_slash:LP": {
@@ -119,6 +209,11 @@
   "source": "src/s_pl07.c:46-52; src/s_pl07.c:1343-1505; src/pl_char.c:101-106; tools/gen_movelists.py:796-813",
   "kind": "residual"
  },
+ "08:cmd_6_hk": {
+  "cause": "Psylocke's 6HK sets its speeds on the first tick (DOT_X(3.5), DOT_Y(5), acc.y -DOT_Y(0.375)) and the landing test fires at tick 29 on row 10, where cg_ctr = 1 cuts that row's last 2 ticks, for a total of 43 instead of the data's 45. The model lists the normal without its routines, so no routine run happens and the row keeps the animation's recovery of 17. The game's 43 ticks against the last box at 28 give the measured recovery of 15, 2 frames less.",
+  "source": "src/s_pl08.c:537-552; src/s_pl08.c:726-740; src/s_pl08.c:809-819; tools/gen_movelists.py:698-700",
+  "kind": "residual"
+ },
  "08:sp_blast:HP": {
   "cause": "The shot hits about 32 ticks after it leaves: it starts 80 dots above and 26 behind the fighter and moves 9.06 a tick forward and 3.6 down, and the timing puts its hit on the spawn tick. Hit and block are short by the travel time.",
   "source": "src/shl08_00.c:42-45,92-101; src/s_pl08.c:1319-1323",
@@ -127,6 +222,16 @@
  "08:sp_blast:LP": {
   "cause": "The shot hits about 32 ticks after it leaves: it starts 80 dots above and 26 behind the fighter and moves 9.06 a tick forward and 3.6 down, and the timing puts its hit on the spawn tick. Hit and block are short by the travel time.",
   "source": "src/shl08_00.c:42-45,92-101; src/s_pl08.c:1319-1323",
+  "kind": "residual"
+ },
+ "08:sp_ninjitsu:H": {
+  "cause": "Psylocke plays 21:43 (29 ticks); at its end ninjitsu_vanish sets timer0 = 1, and ninjitsu_copy makes the copies one frame later. ninjitsu_wait holds her until a copy reaches the cg_type frame of 21:45, 20 ticks in, and sets warp_flag; she then plays 21:44 (34 ticks) and, with no attack button held, ninjitsu_fall returns her to a jump. Busy is 29 + 1 + 20 + 34 = 84. The model sums 21:43, 21:44 and 21:14 (29 + 34 + 15 = 78): 21:14 is the dash, which needs a button, and the 21 frames of the wait are not counted.",
+  "source": "src/s_pl08.c:2004; src/s_pl08.c:2008-2019; src/s_pl08.c:2025-2043; src/s_pl08.c:2046-2062; src/s_pl08.c:2065-2093; src/s_pl08.c:2118-2125; src/pls08_00.c:73-74; src/pls08_00.c:93-101",
+  "kind": "residual"
+ },
+ "08:sp_ninjitsu:L": {
+  "cause": "Psylocke plays 21:43 (29 ticks); at its end ninjitsu_vanish sets timer0 = 1, and ninjitsu_copy makes the copies one frame later. ninjitsu_wait holds her until a copy reaches the cg_type frame of 21:45, 20 ticks in, and sets warp_flag; she then plays 21:44 (34 ticks) and, with no attack button held, ninjitsu_fall returns her to a jump. Busy is 29 + 1 + 20 + 34 = 84. The model sums 21:43, 21:44 and 21:14 (29 + 34 + 15 = 78): 21:14 is the dash, which needs a button, and the 21 frames of the wait are not counted.",
+  "source": "src/s_pl08.c:2004; src/s_pl08.c:2008-2019; src/s_pl08.c:2025-2043; src/s_pl08.c:2046-2062; src/s_pl08.c:2065-2093; src/s_pl08.c:2118-2125; src/pls08_00.c:73-74; src/pls08_00.c:93-101",
   "kind": "residual"
  },
  "08:sp_spin:*": {
@@ -154,9 +259,29 @@
   "source": "src/s_pl0a.c:2195-2313; src/pl_char.c:101-106; ports/port/training/training_measure.c:613; tools/gen_movelists.py:796-813",
   "kind": "residual"
  },
+ "0a:sp_drain:HK": {
+  "cause": "drain_wait plays 21:22 up to its cg_type 0 frame, 10 ticks in, and sets timer0 = 16; drain_move counts it with !--timer0, so its 16th call sets 21:23 (21 ticks), whose end calls stand_ret. Rogue is busy for 11 + 16 + 21 - 1 = 47 frames whatever the button. The model sums 21:22 whole and 21:23, 16 + 21 = 37: the timer's 16 calls stand where the model plays the last 6 ticks of 21:22.",
+  "source": "src/s_pl0a.c:1387; src/s_pl0a.c:1391-1399; src/s_pl0a.c:1403-1428; src/s_pl0a.c:1441-1454",
+  "kind": "residual"
+ },
+ "0a:sp_drain:LK": {
+  "cause": "drain_wait plays 21:22 up to its cg_type 0 frame, 10 ticks in, and sets timer0 = 16; drain_move counts it with !--timer0, so its 16th call sets 21:23 (21 ticks), whose end calls stand_ret. Rogue is busy for 11 + 16 + 21 - 1 = 47 frames whatever the button. The model sums 21:22 whole and 21:23, 16 + 21 = 37: the timer's 16 calls stand where the model plays the last 6 ticks of 21:22.",
+  "source": "src/s_pl0a.c:1387; src/s_pl0a.c:1391-1399; src/s_pl0a.c:1403-1428; src/s_pl0a.c:1441-1454",
+  "kind": "residual"
+ },
  "0b:sp_justice:*": {
   "cause": "justice_dash_init sets 22:3 with spd.y DOT_Y(1.5) and acc.y -0.3348214, and justice_dash_move moves the fighter only once the type frame 0 has run out. From then the box row pl0b_super_03_loop (16 ticks, box 60) is its own CG_NEXT, and the dash ends only when pl_land_ck sees pos.y at the ground: the height is +0.67 after 20 updates and -2.81 after 21, so the box shows for 20 ticks, not the 16 of one pass of the row. On a whiff (note far_whiff) justice_miss sets 22:4 (36 ticks, no box) and justice_miss_move returns to stand at its end, which is the measured recovery of 36; the model has no exit for the move and shows -. The routine run stops at the hit_flag test of justice_dash_move, the catch branch.",
   "source": "src/s_pl0b.c:2139-2153; src/s_pl0b.c:2156-2174; src/s_pl0b.c:2204-2225; src/s_pl0b.c:2228-2235; data/char_0b.c:2386-2389; src/pl_act.c:1043-1064",
+  "kind": "residual"
+ },
+ "0b:sp_stars:HP": {
+  "cause": "Captain America's Stars & Stripes rises under stars_rise_tbl until cg_type turns non-negative in the air, falls under stars_fall_tbl until pl_land_ck, and plays a 10-tick landing animation; it lands at tick 64 for a total of 73. The routine run stops at stars_init's branch on lw->shield_st (line 1615), which picks 21:6 and 21:8 or their shield twins, so the row keeps 21:6's own recovery of 16; the model appends no later state to an attack's recovery. Both branches have the same ticks and cg_type signs, so the game's 73 ticks give the measured recovery of 47, and the block advantage falls by the same 31.",
+  "source": "src/s_pl0b.c:1478-1487; src/s_pl0b.c:1492-1573; src/s_pl0b.c:1576-1621; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
+ "0b:sp_stars:LP": {
+  "cause": "Captain America's Stars & Stripes rises under stars_rise_tbl until cg_type turns non-negative in the air, falls under stars_fall_tbl until pl_land_ck, and plays a 10-tick landing animation; it lands at tick 39 for a total of 48. The routine run stops at stars_init's branch on lw->shield_st (line 1615), which picks 21:5 and 21:7 or their shield twins, so the row keeps 21:5's own recovery of 15; the model appends no later state to an attack's recovery. Both branches have the same ticks and cg_type signs, so the game's 48 ticks give the measured recovery of 30, and the block advantage falls by the same 15.",
+  "source": "src/s_pl0b.c:1478-1487; src/s_pl0b.c:1492-1573; src/s_pl0b.c:1576-1621; tools/move_editor/frame_data.py:698-700",
   "kind": "residual"
  },
  "0c:sp_sting:HP": {
@@ -192,6 +317,16 @@
  "0d:sp_crush:*": {
   "cause": "Hulk's 22:0 ends in the loop row pl0d_super_00_loop (box 57, attack box 62), which is its own CG_NEXT and starts on tick 16, after box 69 on tick 15. crush_rise keeps it running for timer0 = 24 calls and crush_turn waits 10 more calls without stepping, and only then sets 22:1, 22:2 or 22:3, whose box 58 has no attack box (the fall hits with the shots shl0d_00_set starts). So Hulk's own box shows ticks 15 to 49 = 35, the measured active time read from the move's clock (far_clock); the model plays the loop row once and gives 5. The startup of 14 is the same in both, and the recovery is the model's (keep_rec).",
   "source": "src/s_pl0d.c:1764-1788; src/s_pl0d.c:1791-1810; src/s_pl0d.c:1813-1835; src/s_pl0d.c:1838-1860; src/s_pl0d.c:1866-1908; data/char_0d.c:1151-1166; ports/port/training/training_measure.c:1481-1487",
+  "kind": "residual"
+ },
+ "0d:sp_tornado:HP": {
+  "cause": "Hulk's Gamma Tornado plays 21:25, 30 ticks, and when it ends without a catch tornado_move sets 21:27, which tornado_end plays out, 30 ticks. The routine run stops at the pl_sp_catch_ck call (line 1732), which it does not model, so the row keeps 21:25's own recovery of 7: the model appends no later state to an attack's recovery. The game's recovery is (30 - 23) + 30 = 37, as measured.",
+  "source": "src/s_pl0d.c:1703-1720; src/s_pl0d.c:1723-1741; src/s_pl0d.c:1744-1747; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
+ "0d:sp_tornado:LP": {
+  "cause": "Hulk's Gamma Tornado plays 21:24, 22 ticks, and when it ends without a catch tornado_move sets 21:26, which tornado_end plays out, 20 ticks. The routine run stops at the pl_sp_catch_ck call (line 1732), which it does not model, so the row keeps 21:24's own recovery of 3: the model appends no later state to an attack's recovery. The game's recovery is (22 - 19) + 20 = 23, as measured.",
+  "source": "src/s_pl0d.c:1703-1720; src/s_pl0d.c:1723-1741; src/s_pl0d.c:1744-1747; tools/move_editor/frame_data.py:698-700",
   "kind": "residual"
  },
  "0e:sp_bite:*": {
@@ -299,6 +434,11 @@
   "source": "src/s_pl13.c:1253-1374; src/pl_char.c:101-106; tools/gen_movelists.py:796-813",
   "kind": "situational"
  },
+ "14:sp_fuusetsu:*": {
+  "cause": "SonSon's Fuusetsu Zan plays 21:2 until timer0 runs out (24 frames, plus 2 for each mash sw_renda_ck sees in the first 30 calls), then sets 21:3, 26 ticks with no attack box, and fuusetsu_end calls pl_stand_ret when it ends. The routine run stops at the sw_renda_ck call (line 1432), which it does not model, so the row keeps 21:2 whole, 54(28) active, and its own recovery of 2; the model appends no later state to an attack's recovery. In the game the recovery is 21:3's 26 ticks after the cut, as measured; the cut itself, and so the measured active time of 41(17), depends on the presses the job's eight LP give, which this entry does not count.",
+  "source": "src/s_pl14.c:1389-1414; src/s_pl14.c:1420-1440; src/s_pl14.c:1443-1453; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
  "14:sp_hisago:*": {
   "cause": "SonSon's Kingin no Hisago sets timer0 = 60 in hisago_init (call 1), and on a whiff hisago_move returns while --timer0 > 0, so it sets 21:17, which has no box, on call 61; until then the END mark of 15:4 loops six rows of box 96. The box lasts 60 - 17 + 1 = 44 ticks and 21:17 gives the 60 of recovery. The routine run stops at hisago_move's test of hit_flag, a value it does not hold, so the row counts the box rows of 15:4 once (24).",
   "source": "src/s_pl14.c:1722-1757; src/pl_char.c:101-106; tools/gen_movelists.py:796-813",
@@ -339,6 +479,21 @@
   "source": "src/s_pl15.c:1086-1095; src/s_pl15.c:1103-1106; src/s_pl15.c:1127-1146; src/s_pl15.c:1152-1154; src/s_pl15.c:1166-1168; tools/move_editor/frame_data.py:698-700",
   "kind": "residual"
  },
+ "15:sp_midori:HP": {
+  "cause": "Amingo's Midori no Kanki leaves 21:10 on its type 1 row at tick 15, and midori_start sets timer0 = 24; midori_rise, midori_fall and midori_land each take one from it, and when it goes below 0 at tick 40 midori_land plays 21:11 from row 5, 9 rows of 3 ticks, for a total of 66. The routine run stops at line 1647, on the local VEC3 ofs it does not hold, so the row keeps 21:10's own active time of 2 and recovery of 12. The game's air rows keep the box to tick 39, the measured active time of 27(17), and the 66 ticks give the measured recovery of 27.",
+  "source": "src/s_pl15.c:1612-1663; src/s_pl15.c:1666-1700; src/s_pl15.c:1703-1712; src/s_pl15.c:1715-1739; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
+ "15:sp_midori:LP": {
+  "cause": "Amingo's Midori no Kanki leaves 21:10 on its type 1 row at tick 15, and midori_start sets timer0 = 32; midori_rise, midori_fall and midori_land each take one from it, and when it goes below 0 at tick 48 midori_land plays 21:11 from row 5, 9 rows of 3 ticks, for a total of 74. The routine run stops at line 1637, on the local VEC3 ofs it does not hold, so the row keeps 21:10's own active time of 2 and recovery of 12. The game's air rows keep the box to tick 47, the measured active time of 35(25), and the 74 ticks give the measured recovery of 27.",
+  "source": "src/s_pl15.c:1612-1663; src/s_pl15.c:1666-1700; src/s_pl15.c:1703-1712; src/s_pl15.c:1715-1739; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
+ "16:norm_5hp": {
+  "cause": "Marrow's 5HP runs stand_hp_start, which sets 7:4 when 7:2 ends, and stand_hp_end plays 7:4 out before pl_stand_ret. The model lists only 7:2 and no routines, so no routine run happens and the row keeps 7:2's recovery of 16. 7:2's 29 ticks and 7:4's 16 give a total of 45 against the last box at 13, the measured recovery of 32.",
+  "source": "src/s_pl16.c:567-603; tools/gen_movelists.py:698-700",
+  "kind": "residual"
+ },
  "16:sp_ride:*": {
   "cause": "Marrow's Ride and Slash leaps on the type 0 row of 21:20 (call 13, ride_start) with spd.y DOT_Y(9) and acc.y -1.2723213, and ride_rise steps the animation only while cg_type is clear, so 21:20 holds its type 1 row until spd.y is below 0, which in float32 is call 29. ride_fly steps it again from call 30, where box 71 starts and loops, and on a whiff lands on call 45, where it sets Char_Jump 3, the 16 ticks of recovery measured. The box lasts 45 - 30 = 15 ticks and starts on call 30, not 18. The routine run stops at ride_fly's test of hit_flag, a value it does not hold, so the row sums the rows of 21:20 (18) and counts its box row once (4).",
   "source": "src/s_pl16.c:1353-1462; src/pl_char.c:101-106; tools/gen_movelists.py:796-813",
@@ -347,6 +502,11 @@
  "16:sp_stinger:*": {
   "cause": "The shot hits with HIT_OWNER, so Marrow takes the hit stop; in hit stop pl_frame_jump steps her animation on rows whose cg_prm is negative (rows 15-17 of 22:2 carry 0x80), and the harness does not count hit-stop frames, so the measured total is shorter than the run's by the steps made in hit stop. Closes with the effect run (4.3c), which gives the hit tick.",
   "source": "src/pl_main.c:259-266, src/pl_sub.c:1591-1603, include/pl_work.h:551, src/pl_dmg.c:185, ports/port/training/training_measure.c:205-209",
+  "kind": "residual"
+ },
+ "17:norm_5hp": {
+  "cause": "Cable's 5HP has no END_OF_DATA in pl17_stand_p_02, so the game plays on into pl17_stand_p_03 (14 ticks), whose cg_type 4 row sets timer0 = hp_time_tbl[0] = 8 when no second shot is pressed, then pl17_stand_p_04 (15 ticks) and the cg_type 5 loop row, where timer0 going below 0 calls pl_stand_ret. The model lists only 7:2 and no routines, so the row keeps 7:2's own recovery of 8. The game's 18 + 14 + 15 + 8 = 55 ticks against the last box at 10 give the measured recovery of 45, and the block advantage falls by the same 37.",
+  "source": "src/s_pl17.c:621; src/s_pl17.c:624-667; data/char_17.c:764-794; tools/gen_movelists.py:698-700",
   "kind": "residual"
  },
  "17:sp_psimitar:HP": {
@@ -384,6 +544,16 @@
   "source": "src/s_pl1b.c:1342-1345; src/s_pl1b.c:1348-1369; src/s_pl1b.c:1375-1401; src/s_pl1b.c:1404-1407",
   "kind": "residual"
  },
+ "1b:sp_tenshou:HK": {
+  "cause": "Chun-Li's Tenshoukyaku leaves the ground on the cg_rival flag at tick 8, rises and falls under tenshou_spd and plays 21:26, 12 ticks, when pos.y reaches the floor at tick 65, for a total of 76. The routine run stops at line 1256, where tenshou_init reads Sys->voice_type, a pointer it does not hold, to pick a voice; so the row keeps 21:3's own recovery of 9, and the model appends no later state to an attack's recovery. The game's 76 ticks against the last box at 39 give the measured recovery of 37.",
+  "source": "src/s_pl1b.c:1240-1243; src/s_pl1b.c:1247-1266; src/s_pl1b.c:1271-1296; src/s_pl1b.c:1302-1325; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
+ "1b:sp_tenshou:LK": {
+  "cause": "Chun-Li's Tenshoukyaku leaves the ground on the cg_rival flag at tick 8, rises and falls under tenshou_spd and plays 21:26, 12 ticks, when pos.y reaches the floor at tick 49, for a total of 60. The routine run stops at line 1256, where tenshou_init reads Sys->voice_type, a pointer it does not hold, to pick a voice; so the row keeps 21:1's own recovery of 8, and the model appends no later state to an attack's recovery. The game's 60 ticks against the last box at 24 give the measured recovery of 36.",
+  "source": "src/s_pl1b.c:1240-1243; src/s_pl1b.c:1247-1266; src/s_pl1b.c:1271-1296; src/s_pl1b.c:1302-1325; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
  "1c:sp_hyper_rock:*": {
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground pose 22:1 is summed whole, and the routine leaves it sooner (entry 4.3, unit R4).",
   "source": "src/s_pl1c.c:3802,3824",
@@ -399,6 +569,16 @@
   "source": "src/s_pl1e.c:530-539; src/s_pl1e.c:704-709; src/s_pl1e.c:810-821; src/s_pl1e.c:823-846; src/pl_act.c:1070-1076",
   "kind": "residual"
  },
+ "1e:sp_jtatsumaki:HK": {
+  "cause": "Akuma's Tatsumaki Zankuukyaku in the air keeps the jump's vertical speed and gravity (the init only adds to spd.x), spins a counted number of turns and ends on the floor, which the spin and the fall both test, and then plays Jump 1:3, 6 ticks, on the floor. So the move ends where the jump started by the job (air:12) reaches the floor: the measured totals are 40 ticks for both strengths (33 + 7 here), and the active time runs to the landing when the spin is still on. The routine run stops at jtatsumaki_init's branch on the jump's spd.x (line 1509), which it does not hold, so the row keeps the first animation's own 7/3/9 against the measured 7/27(9)/7.",
+  "source": "src/s_pl1e.c:1498-1519; src/s_pl1e.c:1522-1546; src/s_pl1e.c:1549-1568; ports/port/training/training_measure.c:914-917; tools/move_editor/frame_data.py:698-700",
+  "kind": "situational"
+ },
+ "1e:sp_jtatsumaki:LK": {
+  "cause": "Akuma's Tatsumaki Zankuukyaku in the air keeps the jump's vertical speed and gravity (the init only adds to spd.x), spins a counted number of turns and ends on the floor, which the spin and the fall both test, and then plays Jump 1:3, 6 ticks, on the floor. So the move ends where the jump started by the job (air:12) reaches the floor: the measured totals are 40 ticks for both strengths (21 + 19 here), and the active time runs to the landing when the spin is still on. The routine run stops at jtatsumaki_init's branch on the jump's spd.x (line 1509), which it does not hold, so the row keeps the first animation's own 7/3/9 against the measured 7/15(6)/19.",
+  "source": "src/s_pl1e.c:1498-1519; src/s_pl1e.c:1522-1546; src/s_pl1e.c:1549-1568; ports/port/training/training_measure.c:914-917; tools/move_editor/frame_data.py:698-700",
+  "kind": "situational"
+ },
  "1e:sp_kuujin:HK": {
   "cause": "Akuma's Tenma Kuujinkyaku HK holds still while cg_type is set (kuujin_move moves him only when it is clear), so the dive at DOT_Y(8) a call starts with the box row of 21:26 at call 17, and its END mark loops box 46 until pos.y reaches the floor, where kuujin_move sets 21:28; kuujin_end steps its 12 ticks up to three times a call, the 4 of recovery measured. The time to the floor depends on the height of the jump, which the job sets with air:12: from that height the box lasts 11 ticks, as it does for LK. The routine run stops at kuujin_move's float compare against ground_y, so the row counts the box row of 21:26 once (3).",
   "source": "src/s_pl1e.c:2467-2575; src/pl_char.c:101-106; ports/port/training/training_measure.c:914-917; tools/gen_movelists.py:796-813",
@@ -408,6 +588,16 @@
   "cause": "Akuma's Tenma Kuujinkyaku LK holds still while cg_type is set (kuujin_move moves him only when it is clear), so the dive at DOT_Y(8) a call starts with the box row of 21:25 at call 13, and its END mark loops box 46 until pos.y reaches the floor, where kuujin_move sets 21:27, the 12 ticks of recovery measured. The time to the floor depends on the height of the jump, which the job sets with air:12: from that height the box lasts 11 ticks, and HK, which holds the same height until call 17, also takes 11. The routine run stops at kuujin_move's float compare against ground_y, so the row counts the box row of 21:25 once (6).",
   "source": "src/s_pl1e.c:2467-2575; src/pl_char.c:101-106; ports/port/training/training_measure.c:914-917; tools/gen_movelists.py:796-813",
   "kind": "situational"
+ },
+ "1e:sp_shouryuu:HP": {
+  "cause": "Akuma's Goshoryuken rises and falls under the routine's own speeds and lands only when pos.y reaches the floor, then plays the landing animation out. The routine run stops at shouryuu_hit's test of hit_flag (line 1241), a field it never holds, so the row keeps the animation's own recovery of 27 frames. On the whiff pass, which the harness takes the recovery from, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives a total of 88 frames and the measured recovery of 62. The block advantage of that run is -69, 3 frames below the measured -66, which this entry does not explain.",
+  "source": "src/s_pl1e.c:1219-1251; src/s_pl1e.c:1304-1350; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
+  "kind": "residual"
+ },
+ "1e:sp_shouryuu:LP": {
+  "cause": "Akuma's Goshoryuken rises and falls under the routine's own speeds and lands only when pos.y reaches the floor, then plays the landing animation out. The routine run stops at shouryuu_hit's test of hit_flag (line 1241), a field it never holds, so the row keeps the animation's own recovery of 22 frames. On the whiff pass, which the harness takes the recovery from, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives a total of 54 frames and the measured recovery of 36.",
+  "source": "src/s_pl1e.c:1219-1251; src/s_pl1e.c:1304-1350; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
+  "kind": "residual"
  },
  "1f:norm_2hp": {
   "cause": "The harness starts P1 72 dots from P2 at the wall. On block each 0x08 hit pushes P1 back (back_step_0) and the hit at tick 35 lands at 126 dots against a reach of 132; the re-armed hits at ticks 41 and 47 start at 150 and 156 dots and miss, so the measured block is the tick 35 hit's (-30). On hit, dm_ko_shake moves P2 off the wall and P2 spends the first step itself, so all eight hits connect (-17).",
@@ -452,6 +642,31 @@
  "21:sp_break:*": {
   "cause": "The shot's box shows one tick before the hit check sees it (lag 1, hit stop 0), now applied to the first hit. The shot re-arms its hit. With the measured recovery the block is 46 ticks and the hit 38 ticks after the measured hit tick; the two disagree, and the cause is not known. The effect run (entry 4.3c) gives the shot's last hit tick. The shot's states after entry 4.5b put the block one more tick away.",
   "source": "src/shl21_00.c:89,105,129,260,263",
+  "kind": "residual"
+ },
+ "21:sp_justice:*": {
+  "cause": "Charlie's Somersault Justice hops, flips through the air under the routine's own speeds, falls until it lands and plays the landing animation out. The routine run stops at justice_hit's test of hit_flag (line 1529), a field it never holds, so the row keeps the first animation's own active time of 12(10) and recovery of 5 frames. On the whiff pass the harness measures, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives the measured startup 9, active time 77(52) and recovery 49. Its block advantage of -53 is still not the measured -61, which this entry does not explain.",
+  "source": "src/s_pl21.c:1369-1533; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
+  "kind": "residual"
+ },
+ "22:sp_ashura_f:LK": {
+  "cause": "ashura_f_start leaves 21:43 on its cg_type frame, 24 ticks in, and ashura_f_move then glides while acc.x * spd.x < 0. With KK (atck_pk 1) spd.x is DOT_X(10.0), 16.67, and acc.x -0.67708331, so the speed changes sign on the 25th call, which sets 21:44 (8 ticks); its end stands. Sakura (dark form) is busy for 25 + 25 + 8 - 1 = 57 frames. The model sums 21:43 whole and 21:44, 38 + 8 = 46: the glide's 25 calls stand where the model plays the last 14 ticks of 21:43.",
+  "source": "src/s_pl22.c:1130-1133; src/s_pl22.c:1136-1153; src/s_pl22.c:1156-1174; src/s_pl22.c:1177-1198",
+  "kind": "residual"
+ },
+ "22:sp_ashura_f:LP": {
+  "cause": "ashura_f_start leaves 21:43 on its cg_type frame, 24 ticks in, and ashura_f_move then glides while acc.x * spd.x < 0. With PP (atck_pk 0) spd.x is 25.0 and acc.x -0.78125, so the speed reaches 0 on the 32nd call, which sets 21:44 (8 ticks); its end stands. Sakura (dark form) is busy for 25 + 32 + 8 - 1 = 64 frames. The model sums 21:43 whole and 21:44, 38 + 8 = 46: the glide's 32 calls stand where the model plays the last 14 ticks of 21:43.",
+  "source": "src/s_pl22.c:1130-1133; src/s_pl22.c:1136-1153; src/s_pl22.c:1156-1174; src/s_pl22.c:1177-1198",
+  "kind": "residual"
+ },
+ "22:sp_jshunpu:HK": {
+  "cause": "Sakura's Air Shunpukyaku keeps the jump's vertical speed and gravity (the init only adds to spd.x) and replays 21:26 for timer0 = jshunpu_time[1] = 3 plays, but the floor test in jshunpu_air cuts it and plays 21:34, 6 ticks, before pl_stand_ret. So the move ends where the jump started by the job (air:12) reaches the floor, a total of 40 ticks (34 + 6 here), and the active time runs to the landing. The routine run stops at jshunpu_init's branch on the jump's spd.x (line 2023), which it does not hold, so the row keeps 21:26's own 15(6) active and 3 recovery against the measured 25(7) and 6.",
+  "source": "src/s_pl22.c:89-90; src/s_pl22.c:2010-2028; src/s_pl22.c:2031-2069; ports/port/training/training_measure.c:914-917; tools/move_editor/frame_data.py:698-700",
+  "kind": "situational"
+ },
+ "22:sp_jshunpu:LK": {
+  "cause": "Sakura's Air Shunpukyaku LK plays 21:25, 25 ticks, once (timer0 = jshunpu_time[0] = 1); when it ends jshunpu_air sets 21:34 and jshunpu_fall plays it out, 6 ticks, and returns to the jump with pl_jump_ret, still in the air. The routine run stops at jshunpu_init's branch on the jump's spd.x (line 2023), which it does not hold, so the row keeps 21:25's own recovery of 3; the model appends no later state to an attack's recovery. 21:34's 6 ticks give the measured recovery of 9.",
+  "source": "src/s_pl22.c:89-90; src/s_pl22.c:2010-2037; src/s_pl22.c:2072-2080; tools/move_editor/frame_data.py:698-700",
   "kind": "residual"
  },
  "22:sp_midare:*": {
@@ -559,9 +774,39 @@
   "source": "src/s_pl26.c:1880-1975; ports/port/training/training_measure.c:540-547; ports/port/training/training_measure.c:613-618",
   "kind": "situational"
  },
+ "27:sp_jtatsumaki:HK": {
+  "cause": "Ken's Tatsumaki Senpuukyaku in the air keeps the jump's vertical speed and gravity (the init only adds to spd.x), spins a counted number of turns and ends on the floor, which the spin and the fall both test, and then calls pl_stand_ret at once on the floor (jtatsumaki_landed), with no landing animation. So the move ends where the jump started by the job (air:12) reaches the floor: the measured totals are 34 ticks for both strengths (32 + 2 here), and the active time runs to the landing when the spin is still on. The routine run stops at jtatsumaki_init's branch on the jump's spd.x (line 1529), which it does not hold, so the row keeps the first animation's own 7/2/6 against the measured 7/26(8)/2.",
+  "source": "src/s_pl27.c:1485-1495; src/s_pl27.c:1518-1538; src/s_pl27.c:1541-1572; ports/port/training/training_measure.c:914-917; tools/move_editor/frame_data.py:698-700",
+  "kind": "situational"
+ },
+ "27:sp_jtatsumaki:LK": {
+  "cause": "Ken's Tatsumaki Senpuukyaku in the air keeps the jump's vertical speed and gravity (the init only adds to spd.x), spins a counted number of turns and ends on the floor, which the spin and the fall both test, and then calls pl_stand_ret at once on the floor (jtatsumaki_landed), with no landing animation. So the move ends where the jump started by the job (air:12) reaches the floor: the measured totals are 34 ticks for both strengths (16 + 18 here), and the active time runs to the landing when the spin is still on. The routine run stops at jtatsumaki_init's branch on the jump's spd.x (line 1529), which it does not hold, so the row keeps the first animation's own 7/2/6 against the measured 7/10(4)/18.",
+  "source": "src/s_pl27.c:1485-1495; src/s_pl27.c:1518-1538; src/s_pl27.c:1541-1572; ports/port/training/training_measure.c:914-917; tools/move_editor/frame_data.py:698-700",
+  "kind": "situational"
+ },
  "27:sp_shinryuu:*": {
   "cause": "Ken's 22:1 does not run to its end: shinryuu_start starts the rise when the type frame 7 loads (tick 19) with spd.y DOT_Y(16) and acc.y -DOT_Y(0.375), and shinryuu_rise sets 22:2 on the call where the speed changes sign, its 43rd in float32 (tick 62). The box 78 shows from tick 11 to 61, so the active time is 51, not the 60 left in 22:1 (startup 10, less the call that starts the freeze). shinryuu_fall steps frame 0 of 22:2 and then holds the type frame 1 until pos.y reaches the ground on its 44th update (tick 106), and shinryuu_land plays the rest of 22:2 (11 ticks) and returns to stand on tick 119, so the recovery is ticks 62 to 118 = 57. The model has no exit for the move, and without mashing sw_renda_ck changes nothing.",
   "source": "src/s_pl27.c:1972-1996; src/s_pl27.c:1999-2012; src/s_pl27.c:2015-2036; src/s_pl27.c:2039-2048; src/s_pl27.c:2051-2054",
+  "kind": "residual"
+ },
+ "27:sp_shouryuu:HP": {
+  "cause": "Ken's Shoryuken rises and falls under the routine's own speeds and lands only when pos.y reaches the floor, then plays the landing animation out. The routine run stops at shouryuu_hit's test of hit_flag (line 1233), a field it never holds, so the row keeps the animation's own recovery of 27 frames. On the whiff pass, which the harness takes the recovery from, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives a total of 89 frames and the measured recovery of 55. The block advantage of that run is -69, 2 frames below the measured -67, which this entry does not explain.",
+  "source": "src/s_pl27.c:1211-1243; src/s_pl27.c:1296-1339; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
+  "kind": "residual"
+ },
+ "27:sp_shouryuu:LP": {
+  "cause": "Ken's Shoryuken rises and falls under the routine's own speeds and lands only when pos.y reaches the floor, then plays the landing animation out. The routine run stops at shouryuu_hit's test of hit_flag (line 1233), a field it never holds, so the row keeps the animation's own recovery of 21 frames. On the whiff pass, which the harness takes the recovery from, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives a total of 54 frames and the measured recovery of 32.",
+  "source": "src/s_pl27.c:1211-1243; src/s_pl27.c:1296-1339; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
+  "kind": "residual"
+ },
+ "27:sp_tatsumaki:HK": {
+  "cause": "Ken's Tatsumaki Senpukyaku rises, spins three turns of 21:6 counted by timer0, plays 21:6 once more in tatsumaki_spin_end, falls until pos.y reaches the floor and plays 21:7; only a spin that has hit goes to 21:25 instead (line 1422). The routine run stops at that test of hit_flag, a field it never holds, so the row keeps the animation's own active time of 2 and recovery of 8 frames. On the whiff pass, which the harness takes the recovery from, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives a total of 82 frames and the measured recovery of 44. It also gives the measured active time of 36(10).",
+  "source": "src/s_pl27.c:1373-1406; src/s_pl27.c:1412-1432; src/s_pl27.c:1435-1469; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
+  "kind": "residual"
+ },
+ "27:sp_tatsumaki:LK": {
+  "cause": "Ken's Tatsumaki Senpukyaku rises, spins three turns of 21:6 counted by timer0, plays 21:6 once more in tatsumaki_spin_end, falls until pos.y reaches the floor and plays 21:7; only a spin that has hit goes to 21:25 instead (line 1422). The routine run stops at that test of hit_flag, a field it never holds, so the row keeps the animation's own active time of 2 and recovery of 8 frames. On the whiff pass, which the harness takes the recovery from, nothing hits and hit_flag stays 0; run with hit_flag read as 0, the routine run gives a total of 70 frames and the measured recovery of 32. It also gives the measured active time of 36(10).",
+  "source": "src/s_pl27.c:1373-1406; src/s_pl27.c:1412-1432; src/s_pl27.c:1435-1469; tools/move_editor/routine_run.py:470-472; ports/port/training/training_measure.c:1543-1555",
   "kind": "residual"
  },
  "28:sp_card:HP": {
@@ -669,6 +914,11 @@
   "source": "src/s_pl2f.c:1318,1324-1339,1354",
   "kind": "residual"
  },
+ "2f:sp_elem_k:*": {
+  "cause": "elem_k_init sets timer0 = 32 and 21:40, and elem_k_set counts the timer once a frame from the init frame on; on the cg_type frame of 21:40, 22 ticks in, it starts the hyper with 10 counts left. elem_k_wait sets 21:5 when --timer0 < 0, on its 11th call, so Silver Samurai is in 21:40 for 22 + 11 = 33 frames and 21:5 (18 ticks) ends with atck_end: 33 + 18 - 1 + 45 = 95. The model plays 21:40 whole (34 ticks, the first in the init frame) and 21:5, 34 + 18 - 1 + 45 = 96: the timer leaves 21:40 one tick before its end.",
+  "source": "src/s_pl2f.c:1634-1643; src/s_pl2f.c:1658-1667; src/s_pl2f.c:1713; src/s_pl2f.c:1724-1732; src/s_pl2f.c:1735-1741",
+  "kind": "residual"
+ },
  "30:norm_2hp": {
   "cause": "The harness starts P1 72 dots from P2 at the wall. Each hit pushes P1 back (back_step_2): the fourth re-armed hit (tick 44, box 67) starts at 228 dots on hit and 264 on block, against a reach of 218 and 223, and misses. The measured advantage is the third hit's (+4/-3), 12 frames before the last hit the routine re-arms.",
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl30.c:607-618",
@@ -709,6 +959,16 @@
   "source": "src/shl31_00.c:162-165; src/pl_char.c:141-160",
   "kind": "residual"
  },
+ "31:sp_tele:*": {
+  "cause": "214+LK on the ground runs tele_tele, since tele_ck sets routine_2 to atck_level 0. tele_init plays 21:2 (24 ticks, the first in the init frame), tele_out sets timer0 = 16 at its end, and tele_wait returns while timer0-- is not 0, so its 17th call sets 21:3 (24 ticks), whose end calls sp_end. Spiral is busy for 24 + 17 + 24 - 1 = 64 frames. The model sums 21:2, 21:3 and 21:4 less the init tick, 24 + 24 + 14 - 1 = 61: 21:4 belongs to tele_land, the other entry of sp_tele_jmp, and the 17 frames of the wait are not counted.",
+  "source": "src/s_pl31.c:186-196; src/s_pl31.c:1348-1352; src/s_pl31.c:1365-1369; src/s_pl31.c:1384-1397; src/s_pl31.c:1402-1424; src/s_pl31.c:1427-1436; src/s_pl31.c:1440-1451",
+  "kind": "residual"
+ },
+ "32:sp_armor:*": {
+  "cause": "sp_armor_init sets 22:3 and timer0 = 60 and makes the first step; on the cg_type frame, 4 ticks in, sp_armor_move starts the hyper flash, and armor_end calls pl_stand_ret when !--timer0 holds, on its 60th call. Colossus is busy for 4 + 60 - 1 + 45 = 108 frames. The model plays 22:3 once, 14 - 1 + 45 = 58: the timer's 60 calls stand where the model plays the last 10 ticks of 22:3.",
+  "source": "src/s_pl32.c:1353-1355; src/s_pl32.c:1359-1374; src/s_pl32.c:1378-1382",
+  "kind": "residual"
+ },
  "32:sp_dive:*": {
   "cause": "The run gives st 7, act 86 and rec 52 as measured, where the page listed no recovery before. The advantage code puts the blocked hit on the first tick of the 86-tick dive, so the block advantage counts the whole dive and the recovery against the block stun (-120); the measured block (-39) comes from a contact later in the dive.",
   "source": "src/s_pl32.c:1430-1512; tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148",
@@ -744,6 +1004,11 @@
   "source": "src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185",
   "kind": "residual"
  },
+ "34:sp_fly:*": {
+  "cause": "flight_init sets timer0 = 16 and 26:0 and calls flight_move, which calls pl_stand_ret when !timer0-- holds: the 17th call, in frame 17, finds the timer at 0. No button is held after the command, so the test's second arm stays false. Sentinel is busy for 16 frames; the model takes the length of 26:0 less the init tick, 14 - 1 = 13.",
+  "source": "src/s_pl34.c:1431-1437; src/s_pl34.c:1441-1448",
+  "kind": "residual"
+ },
  "34:sp_hdrive:*": {
   "cause": "Sentinel's rush 22:6 ends in the loop row pl34_super_06_loop (box 74), which is its own CG_NEXT, and hdrive_rush leaves it only when timer0 = 30 runs out, on its 31st call: the box shows ticks 10 to 39 and the first two frames of 22:7 (box 74) add ticks 40 and 41, so the active time is 32, not the 8 of one pass of 22:6. hdrive_init zeroes the speeds, so Sentinel stays at the height the job enters the move at (air:12, 12 ticks into a jump), and hdrive_fall drops him from there with spd.y -5 and acc.y -DOT_X(0.375) until pos.y is below the ground, then sets the landing 22:8. The recovery therefore depends on the height of the jump at the input, which no frame count holds; the model has no exit for the move and shows -.",
   "source": "src/s_pl34.c:1637-1642; src/s_pl34.c:1646-1662; src/s_pl34.c:1665-1685; src/s_pl34.c:1688-1719; src/s_pl34.c:1722-1737; data/char_34.c:1890-1905; tools/movelist_measure_jobs.txt:1743",
@@ -774,6 +1039,11 @@
   "source": "src/s_pl37.c:1672-1734; src/s_pl37.c:1749-1756; src/pl_char.c:101-106; tools/gen_movelists.py:796-813",
   "kind": "residual"
  },
+ "38:norm_5hk": {
+  "cause": "Captain Commando's 5HK hops when the cg_type of row 1 turns 0 at tick 6, lands through pl_land_ck3 at tick 29 and plays rows 7-11 of 8:2 through pl_char_set2, 25 ticks, to a total of 53. The model lists the normal without its routines, so no routine run happens and the row keeps the animation's recovery of 91, which counts row 5 (ctr 64) whole; the landing leaves that row 18 ticks in. The game's 53 ticks against the last box at 14 give the measured recovery of 39.",
+  "source": "src/s_pl38.c:383-413; src/s_pl38.c:416-431; tools/gen_movelists.py:698-700",
+  "kind": "residual"
+ },
  "38:norm_5hp": {
   "cause": "Captain Commando's punch routine clears cg_prm after pl_char_move whenever it is nonzero, and the 0x80 of the hit row counts. With cg_prm cleared, pl_frame_jump returns at once, so his animation does not step during the hit stop and the gain is 0. The model gives that 0x80 row a gain of 4: the game leaves 47 - 12 + 1 = 36 ticks, so 18 - 36 = -18 against -14.",
   "source": "src/s_pl38.c:366-376; src/pl_main.c:259-266; src/pl_sub.c:1591-1613; tools/move_editor/frame_data.py:1053-1094; tools/move_editor/frame_data.py:1129-1184",
@@ -783,6 +1053,11 @@
   "cause": "Bone Wolverine's j.2HK sets his dive speed on the cg_type row of 12:5 (dive_wait), and dive_fall keeps him in 12:5 until pos.y < ground_y, then sets the landing 1:3. The END mark of 12:5 goes on into two rows of box 204 that loop (pl_char_move), so the box stays on until the landing. The model has no routine for a command normal and counts the box rows of 12:5 once (2 ticks) against the measured 9. The time to the floor depends on the height of the press (air:30), so no single number is right.",
   "source": "src/s_pl39.c:894-949; src/pl_char.c:101-106; tools/gen_movelists.py:696-700; ports/port/training/training_measure.c:914-917; tools/movelist_measure_jobs.txt:1875",
   "kind": "situational"
+ },
+ "39:sp_berserker_x:*": {
+  "cause": "Bone Wolverine's Berserker Barrage X opens with 22:5 (17 ticks) unless team_type is 4 or 5, and berserker_x_move dashes through the 3-tick 22:7 and 22:8 for timer0 = 17 plays before 22:10, whose box comes on its tick 7. The model times 22:6, the team hyper's 12-tick opening, and one play of 22:7, for 12 + 3 + 7 = 22. The game's 17 + 51 + 7 is 53 ticks more, and the measured 74 is one less again: the call that starts the super freeze, which the frame meter counts as freeze and the model takes off only when it finds the flash call, which it does not find for this row.",
+  "source": "src/s_pl39.c:2326-2349; src/s_pl39.c:2352-2370; src/s_pl39.c:2373-2388; src/s_pl39.c:2391-2429; tools/move_editor/frame_data.py:714-717; ports/port/training/frame_meter.c:103-107; tools/move_editor/routine_run.py:473-474",
+  "kind": "residual"
  },
  "39:sp_tornado:HP": {
   "cause": "Bone Wolverine's Tornado Claw HP with no button pressed in time keeps timer0 at 0, so at the END of 21:0 (call 18) tornado_up sets 21:3, a box row held at ctr 255, with tornado_spd_tbl1's spd.y DOT_Y(13.5) and acc.y -DOT_Y(1.0), and tornado_last keeps it until spd.y is below 0, which in float32 is call 32, where it sets 21:4, which has no box. The box runs from call 7 to call 31, 25 ticks; tornado_fall then lands on call 56 and 21:6 gives 15 ticks, 39 of recovery, as measured. The routine run stops at tornado_spd_set's read of tornado_spd_tbl, a pointer table it does not know, so the row counts the box rows of 21:0 once (11).",
@@ -797,6 +1072,11 @@
  "3a:sp_bull:HK": {
   "cause": "The whiff pass from the wide gap gives the whiff's recovery (79, as the LK row). Before, the near pass hit with the body and the routine took its hit branch, which the stored row then described. The model computes 4. Closes with entry 4.3b (the roll ends on a speed sign).",
   "source": "src/s_pl3a.c:1619-1622; ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
+ "3a:sp_bull:LK": {
+  "cause": "Servbot's Bull Mover holds still through 18 ticks of type 1 rows, then rolls with spd.x DOT_X(2.0) and acc.x -0.052083332 until spd.x goes below 0 at tick 83; bull_wait counts timer0 = 60 to tick 143 and bull_end plays the 16-tick end animation, for a total of 158. The routine run stops at bull_roll's test of hit_flag (line 1620), a field it never holds, so the row keeps 21:11's own recovery of 4, and the model appends no later state to an attack's recovery. The game's 158 ticks against the measured last box at 79 give the measured recovery of 79.",
+  "source": "src/s_pl3a.c:1570-1601; src/s_pl3a.c:1604-1633; src/s_pl3a.c:1636-1652; tools/move_editor/routine_run.py:470-472; tools/move_editor/frame_data.py:698-700",
   "kind": "residual"
  },
  "3a:sp_engo:*": {
