@@ -1,0 +1,400 @@
+/* constants: see constants.h. The tables were generated from constants.py (a scratch script printed
+ * them), and the cdata dump checks them against it. */
+#include "constants.h"
+
+#include <string.h>
+
+const ConstChar constants_characters[CONSTANTS_N_CHARACTERS] = {
+    {0x00, "Ryu", "PL_RYU"},
+    {0x01, "Zangief", "PL_ZANGIEF"},
+    {0x02, "Guile", "PL_GUILE"},
+    {0x03, "Morrigan", "PL_MORRIGAN"},
+    {0x04, "Anakaris", "PL_ANAKARIS"},
+    {0x05, "Strider Hiryu", "PL_STRIDER"},
+    {0x06, "Cyclops", "PL_CYCLOPS"},
+    {0x07, "Wolverine", "PL_WOLVERINE"},
+    {0x08, "Psylocke", "PL_PSYLOCKE"},
+    {0x09, "Iceman", "PL_ICEMAN"},
+    {0x0A, "Rogue", "PL_ROGUE"},
+    {0x0B, "Captain America", "PL_CAPTAIN_AMERICA"},
+    {0x0C, "Spider-Man", "PL_SPIDERMAN"},
+    {0x0D, "Hulk", "PL_HULK"},
+    {0x0E, "Venom", "PL_VENOM"},
+    {0x0F, "Doctor Doom", "PL_DOOM"},
+    {0x10, "Tron Bonne", "PL_TRON"},
+    {0x11, "Jill", "PL_JILL"},
+    {0x12, "Hayato", "PL_HAYATO"},
+    {0x13, "Ruby Heart", "PL_RUBY_HEART"},
+    {0x14, "SonSon", "PL_SONSON"},
+    {0x15, "Amingo", "PL_AMINGO"},
+    {0x16, "Marrow", "PL_MARROW"},
+    {0x17, "Cable", "PL_CABLE"},
+    {0x18, "Abyss (Form 1)", "PL_ABYSS1"},
+    {0x19, "Abyss (Form 2)", "PL_ABYSS2"},
+    {0x1A, "Abyss (Form 3)", "PL_ABYSS3"},
+    {0x1B, "Chun-Li", "PL_CHUN_LI"},
+    {0x1C, "Mega Man", "PL_MEGAMAN"},
+    {0x1D, "Roll", "PL_ROLL"},
+    {0x1E, "Akuma", "PL_AKUMA"},
+    {0x1F, "B.B. Hood", "PL_BB_HOOD"},
+    {0x20, "Felicia", "PL_FELICIA"},
+    {0x21, "Charlie", "PL_CHARLIE"},
+    {0x22, "Sakura", "PL_SAKURA"},
+    {0x23, "Dan", "PL_DAN"},
+    {0x24, "Cammy", "PL_CAMMY"},
+    {0x25, "Dhalsim", "PL_DHALSIM"},
+    {0x26, "M. Bison", "PL_BISON"},
+    {0x27, "Ken", "PL_KEN"},
+    {0x28, "Gambit", "PL_GAMBIT"},
+    {0x29, "Juggernaut", "PL_JUGGERNAUT"},
+    {0x2A, "Storm", "PL_STORM"},
+    {0x2B, "Sabretooth", "PL_SABRETOOTH"},
+    {0x2C, "Magneto", "PL_MAGNETO"},
+    {0x2D, "Shuma-Gorath", "PL_SHUMA_GORATH"},
+    {0x2E, "War Machine", "PL_WAR_MACHINE"},
+    {0x2F, "Silver Samurai", "PL_SILVER_SAMURAI"},
+    {0x30, "Omega Red", "PL_OMEGA_RED"},
+    {0x31, "Spiral", "PL_SPIRAL"},
+    {0x32, "Colossus", "PL_COLOSSUS"},
+    {0x33, "Iron Man", "PL_IRON_MAN"},
+    {0x34, "Sentinel", "PL_SENTINEL"},
+    {0x35, "Blackheart", "PL_BLACKHEART"},
+    {0x36, "Thanos", "PL_THANOS"},
+    {0x37, "Jin", "PL_JIN"},
+    {0x38, "Captain Commando", "PL_CAPTAIN_COMMANDO"},
+    {0x39, "Wolverine (Bone)", "PL_BONE_WOLVERINE"},
+    {0x3A, "Servbot", "PL_SERVBOT"},
+};
+
+const int constants_weight_tbl[CONSTANTS_N_CHARACTERS] = {
+    3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 6, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 7, 7, 7, 2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 3, 3, 3,
+    3, 7, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 7, 7, 3, 3, 3, 3, 0,
+};
+
+const ConstIdNameDesc constants_anim_groups[CONSTANTS_N_ANIM_GROUPS] = {
+    {0, "Char_Stand", "Standing & Walking"},
+    {1, "Char_Jump", "Jumping, Super Jump & Landing"},
+    {2, "Char_Dash", "Dashing (Forward / Back / Air)"},
+    {3, "Char_Crouch", "Crouching & Standing Up"},
+    {4, "Char_Turn", "Turning Around"},
+    {5, "Char_Guard", "Blocking (Stand / Crouch)"},
+    {6, "Char_Air_Guard", "Air Blocking"},
+    {7, "Char_Stand_P", "Standing Punches"},
+    {8, "Char_Stand_K", "Standing Kicks"},
+    {9, "Char_Crouch_P", "Crouching Punches"},
+    {10, "Char_Crouch_K", "Crouching Kicks"},
+    {11, "Char_Jump_P", "Jumping Punches"},
+    {12, "Char_Jump_K", "Jumping Kicks"},
+    {13, "Char_Damage", "Getting Hit, Knockdown & Spinning"},
+    {14, "Char_Dizzy", "Dizzy / Stunned"},
+    {15, "Char_Catch", "Throws (Attacker)"},
+    {16, "Char_Caught", "Being Thrown (Victim)"},
+    {17, "Char_Get_Up", "Wakeup & Tech Roll"},
+    {18, "Char_Appear", "Intro / Entrance"},
+    {19, "Char_Win", "Victory Poses"},
+    {20, "Char_Extra", "Launcher, Snapback, Command Normals, Taunt"},
+    {21, "Char_Special", "Special Moves"},
+    {22, "Char_Super", "Hyper Combos"},
+    {23, "Char_Effect", "Projectiles & Effects"},
+    {24, "Char_Change", "Tag In / Out / Assist Entry"},
+    {25, "Char_Grp25", "Assist / Group 25"},
+    {26, "Char_Fly", "Flight Movement"},
+};
+
+const ConstSlug constants_tbl_slugs[CONSTANTS_N_TBL_SLUGS] = {
+    {"stand", 0},
+    {"jump", 1},
+    {"dash", 2},
+    {"crouch", 3},
+    {"turn", 4},
+    {"guard", 5},
+    {"air_guard", 6},
+    {"stand_p", 7},
+    {"stand_k", 8},
+    {"crouch_p", 9},
+    {"crouch_k", 10},
+    {"jump_p", 11},
+    {"jump_k", 12},
+    {"damage", 13},
+    {"dizzy", 14},
+    {"catch", 15},
+    {"caught", 16},
+    {"get_up", 17},
+    {"appear", 18},
+    {"win", 19},
+    {"extra", 20},
+    {"special", 21},
+    {"super", 22},
+    {"effect", 23},
+    {"change", 24},
+    {"grp25", 25},
+    {"fly", 26},
+};
+
+const ConstIdName constants_standard_atck_names[CONSTANTS_N_STANDARD_ATCK] = {
+    {0x00, "ATCK_STAND_LP"},
+    {0x01, "ATCK_STAND_MP"},
+    {0x02, "ATCK_STAND_HP"},
+    {0x03, "ATCK_STAND_LK"},
+    {0x04, "ATCK_STAND_MK"},
+    {0x05, "ATCK_STAND_HK"},
+    {0x06, "ATCK_CROUCH_LP"},
+    {0x07, "ATCK_CROUCH_MP"},
+    {0x08, "ATCK_CROUCH_HP"},
+    {0x09, "ATCK_CROUCH_LK"},
+    {0x0A, "ATCK_CROUCH_MK"},
+    {0x0B, "ATCK_CROUCH_HK"},
+    {0x0C, "ATCK_JUMP_LP"},
+    {0x0D, "ATCK_JUMP_MP"},
+    {0x0E, "ATCK_JUMP_HP"},
+    {0x0F, "ATCK_JUMP_LK"},
+    {0x10, "ATCK_JUMP_MK"},
+    {0x11, "ATCK_JUMP_HK"},
+};
+
+const ConstNormalAnim constants_normal_anims[CONSTANTS_N_NORMAL_ANIMS] = {
+    {7, 0, 0x00, "Stand LP"},
+    {7, 1, 0x01, "Stand MP"},
+    {7, 2, 0x02, "Stand HP"},
+    {8, 0, 0x03, "Stand LK"},
+    {8, 1, 0x04, "Stand MK"},
+    {8, 2, 0x05, "Stand HK"},
+    {9, 0, 0x06, "Crouch LP"},
+    {9, 1, 0x07, "Crouch MP"},
+    {9, 2, 0x08, "Crouch HP"},
+    {10, 0, 0x09, "Crouch LK"},
+    {10, 1, 0x0A, "Crouch MK"},
+    {10, 2, 0x0B, "Crouch HK"},
+    {11, 0, 0x0C, "Jump LP"},
+    {11, 1, 0x0D, "Jump MP"},
+    {11, 2, 0x0E, "Jump HP"},
+    {11, 3, 0x0C, "Super Jump LP"},
+    {11, 4, 0x0D, "Super Jump MP"},
+    {11, 5, 0x0E, "Super Jump HP"},
+    {12, 0, 0x0F, "Jump LK"},
+    {12, 1, 0x10, "Jump MK"},
+    {12, 2, 0x11, "Jump HK"},
+    {12, 3, 0x0F, "Super Jump LK"},
+    {12, 4, 0x10, "Super Jump MK"},
+    {12, 5, 0x11, "Super Jump HK"},
+};
+
+const ConstIdNameDesc constants_dm_types[CONSTANTS_N_DM_TYPES] = {
+    {0, "0: ZU - Ground Pushback", "Standing/crouching pushback; launches (techable) if opponent is airborne"},
+    {1, "1: BU_O - Air Launch (Techable)", "Air launch; opponent can air-tech after sandbag_time & ground roll (Soft KD if missed)"},
+    {2, "2: dm_buttobi_ng - Soft Knockdown (No Air Tech)", "Untechable in air; opponent can tech-roll upon landing (ukemi_flag=120)"},
+    {3, "3: dm_piyo - Dizzy Launch", "High dizzy arc launch into stunned state"},
+    {4, "4: AS - Sweep Knockdown", "Leg sweep to ground (or Soft KD vs airborne); opponent can ground roll"},
+    {5, "5: dm_hold - Hold Stun", "Stun hold animation in place"},
+    {6, "6: dm_hold_air - Air Hold Stun", "Stun hold animation (uses ground/air stance)"},
+    {7, "7: dm_07 - Spiral / Spinning Launch (Techable)", "Spinning launch reaction; air techable"},
+    {8, "8: dm_08 - Spiral / Spinning Launch (No Air Tech)", "Spinning launch reaction; untechable in air, ground roll allowed"},
+    {9, "9: dm_freeze - Freeze / Ice Stun", "Frozen in ice (ground) or frozen falling block (air)"},
+    {10, "10: dm_away - Knock Away / Wall Keep", "Long-range horizontal knockback across stage"},
+    {11, "11: dm_bound - Ground Bound", "Builtin tumble / bound reaction"},
+    {12, "12: dm_snap - Snapback", "Knocks victim off-screen and forces partner tag-in"},
+    {13, "13: dm_13 - Ground Pushback (Alias)", "Ground pushback even against air targets"},
+    {14, "14: dm_14 - Air Knockback Nop", "Airborne reaction alias to dm_buttobi_move"},
+    {15, "15: dm_spark - Electric / Shock Stun", "Electrical shock stun animation"},
+    {16, "16: dm_dizzy - Dizzy Crumple", "Crumples directly to floor then wakes up dizzy (stun=80)"},
+    {17, "17: dm_slam - Slam (Soft Knockdown, Techable)", "Forces opponent flat onto ground (ukemi roll allowed)"},
+    {18, "18: dm_slam_ng - Slam (No Air Tech, Soft KD)", "Forces opponent flat onto ground with recover_ng_flag=1"},
+    {19, "19: dm_sandbag - Sandbag", "Freezes opponent in place for sandbag_time (multi-hit lock)"},
+    {20, "20: dm_curse - Anakaris Curse", "Transforms victim into cursed puppet/animal"},
+    {21, "21: dm_buttobi_ukemi_ng - HARD Knockdown", "Untechable in air AND ukemi_flag=0 (no ground tech roll)"},
+};
+
+const ConstIdName constants_elements[CONSTANTS_N_ELEMENTS] = {
+    {0, "0: Normal / Physical"},
+    {1, "1: Fire / Burn"},
+    {2, "2: Ice / Freeze"},
+    {3, "3: Electric / Shock"},
+    {4, "4: Element 4"},
+    {5, "5: Continuous Freeze"},
+    {6, "6: Dark / Mystic"},
+    {7, "7: Element 7"},
+};
+
+const ConstIdName constants_guard_types[CONSTANTS_N_GUARD_TYPES] = {
+    {0, "0: A_NOM (Mid / All)"},
+    {2, "2: A_HI (Overhead - Block Standing)"},
+    {4, "4: A_LO (Low - Block Crouching)"},
+    {8, "8: A_GUARD_NG (Unblockable)"},
+};
+
+const ConstIdName constants_strength_levels[CONSTANTS_N_STRENGTH_LEVELS] = {
+    {0, "0x00: None / Power-based"},
+    {16, "0x10: K_S (Light - 11f default blockstun)"},
+    {32, "0x20: K_M (Medium - 14f default blockstun)"},
+    {48, "0x30: K_L (Heavy - 18f default blockstun)"},
+    {64, "0x40: Above Heavy (4th pushback row - 18f default blockstun)"},
+};
+
+const ConstIdName constants_hit_marks[CONSTANTS_N_HIT_MARKS] = {
+    {0, "0: MARK_N1 (Small Hit Spark)"},
+    {1, "1: MARK_N2 (Medium Hit Spark)"},
+    {2, "2: MARK_N3 (Heavy Hit Spark)"},
+    {3, "3: Special / Heavy Flash Spark"},
+    {4, "4: Slash / Cut Small"},
+    {5, "5: Slash / Cut Large"},
+    {128, "128 (0x80): None"},
+    {255, "255 (0xff): None"},
+};
+
+const ConstIdName constants_hit_ses[CONSTANTS_N_HIT_SES] = {
+    {0, "0: Default / Silent"},
+    {5, "5: SD_NOR_S (Light Punch Hit)"},
+    {6, "6: SD_NOR_M (Medium Punch Hit)"},
+    {7, "7: SD_NOR_L (Heavy Punch Hit)"},
+    {8, "8: Special / Beam Hit"},
+    {9, "9: SD_KIK_S (Light Kick Hit)"},
+    {10, "10: SD_KIK_M (Medium Kick Hit)"},
+    {11, "11: SD_KIK_L (Heavy Kick Hit)"},
+    {12, "12: Hard Knockdown / Explosion"},
+};
+
+const ConstIdNameDesc constants_bounce_props[CONSTANTS_N_BOUNCE_PROPS] = {
+    {0, "BOUNCE_PROP_NONE", "None (Vanilla MvC2)"},
+    {1, "BOUNCE_PROP_GROUND", "Ground Bounce (1 per combo)"},
+    {2, "BOUNCE_PROP_GROUND_FORCED", "Ground Bounce (Forced / Always)"},
+    {3, "BOUNCE_PROP_WALL", "Wall Bounce (1 per combo)"},
+    {4, "BOUNCE_PROP_WALL_FORCED", "Wall Bounce (Forced / Always)"},
+};
+
+const int constants_dm_pow_tbl[CONSTANTS_N_POW] = {
+    400, 500, 600, 700, 800, 900, 1000, 1150,
+    1300, 1500, 1700, 2000, 2500, 3000, 3500, 4000,
+};
+
+const int constants_back_spd_tbl[CONSTANTS_N_POW] = {
+    -1280, -1536, -1792, -2048, -2304, -2560, -2816, -3072,
+    -3328, -3584, -3840, -4096, -4352, -4608, -4864, -5120,
+};
+
+const ConstBackStepRow constants_back_step_tbl[CONSTANTS_N_BACK_STEP] = {
+    {12, {6, 5, 4, 4, 3, 2, 2, 1, 1, 1, 1, -1}},
+    {18, {6, 6, 6, 5, 5, 5, 4, 4, 3, 3, 2, 1, 1, 1, 1, 1, -1, -1}},
+    {22, {8, 8, 8, 7, 7, 7, 6, 5, 5, 4, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1}},
+    {22, {10, 10, 10, 9, 9, 9, 8, 7, 7, 6, 5, 4, 3, 3, 3, 3, 1, 1, 1, 1, -1, -1}},
+    {14, {11, 11, 9, 9, 7, 7, 5, 5, 2, 2, 0, 0, -1, -1}},
+};
+
+/* ---- lookups ---- */
+
+static const ConstIdName *find_id_name(const ConstIdName *tbl, size_t n, int64_t id)
+{
+    for (size_t i = 0; i < n; i++)
+        if (tbl[i].id == id) return &tbl[i];
+    return NULL;
+}
+
+const ConstChar *constants_char_by_id(int64_t id)
+{
+    for (size_t i = 0; i < CONSTANTS_N_CHARACTERS; i++)
+        if (constants_characters[i].id == id) return &constants_characters[i];
+    return NULL;
+}
+
+bool constants_char_sym_to_id(const char *sym, int *id)
+{
+    for (size_t i = 0; i < CONSTANTS_N_CHARACTERS; i++) {
+        if (!strcmp(constants_characters[i].sym, sym)) {
+            if (id) *id = constants_characters[i].id;
+            return true;
+        }
+    }
+    return false;
+}
+
+const ConstIdNameDesc *constants_anim_group_by_id(int64_t group)
+{
+    for (size_t i = 0; i < CONSTANTS_N_ANIM_GROUPS; i++)
+        if (constants_anim_groups[i].id == group) return &constants_anim_groups[i];
+    return NULL;
+}
+
+bool constants_anim_group_sym_to_id(const char *sym, int *group)
+{
+    for (size_t i = 0; i < CONSTANTS_N_ANIM_GROUPS; i++) {
+        if (!strcmp(constants_anim_groups[i].name, sym)) {
+            if (group) *group = constants_anim_groups[i].id;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool constants_tbl_slug_to_group(const char *slug, int *group)
+{
+    for (size_t i = 0; i < CONSTANTS_N_TBL_SLUGS; i++) {
+        if (!strcmp(constants_tbl_slugs[i].slug, slug)) {
+            if (group) *group = constants_tbl_slugs[i].group;
+            return true;
+        }
+    }
+    return false;
+}
+
+const char *constants_standard_atck_name(int64_t id)
+{
+    const ConstIdName *e = find_id_name(constants_standard_atck_names, CONSTANTS_N_STANDARD_ATCK, id);
+    return e ? e->name : NULL;
+}
+
+bool constants_atck_name_to_id(const char *name, int *id)
+{
+    for (size_t i = 0; i < CONSTANTS_N_STANDARD_ATCK; i++) {
+        if (!strcmp(constants_standard_atck_names[i].name, name)) {
+            if (id) *id = constants_standard_atck_names[i].id;
+            return true;
+        }
+    }
+    return false;
+}
+
+const ConstNormalAnim *constants_normal_anim_to_atck(int64_t group, int64_t anim_idx)
+{
+    for (size_t i = 0; i < CONSTANTS_N_NORMAL_ANIMS; i++) {
+        const ConstNormalAnim *e = &constants_normal_anims[i];
+        if (e->group == group && e->anim_idx == anim_idx) return e;
+    }
+    return NULL;
+}
+
+const ConstIdNameDesc *constants_dm_type(int64_t id)
+{
+    for (size_t i = 0; i < CONSTANTS_N_DM_TYPES; i++)
+        if (constants_dm_types[i].id == id) return &constants_dm_types[i];
+    return NULL;
+}
+
+const char *constants_element_name(int64_t id)
+{
+    const ConstIdName *e = find_id_name(constants_elements, CONSTANTS_N_ELEMENTS, id);
+    return e ? e->name : NULL;
+}
+
+const char *constants_guard_type_name(int64_t id)
+{
+    const ConstIdName *e = find_id_name(constants_guard_types, CONSTANTS_N_GUARD_TYPES, id);
+    return e ? e->name : NULL;
+}
+
+const char *constants_strength_level_name(int64_t id)
+{
+    const ConstIdName *e = find_id_name(constants_strength_levels, CONSTANTS_N_STRENGTH_LEVELS, id);
+    return e ? e->name : NULL;
+}
+
+const char *constants_hit_mark_name(int64_t id)
+{
+    const ConstIdName *e = find_id_name(constants_hit_marks, CONSTANTS_N_HIT_MARKS, id);
+    return e ? e->name : NULL;
+}
+
+const char *constants_hit_se_name(int64_t id)
+{
+    const ConstIdName *e = find_id_name(constants_hit_ses, CONSTANTS_N_HIT_SES, id);
+    return e ? e->name : NULL;
+}

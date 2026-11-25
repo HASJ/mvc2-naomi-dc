@@ -1,0 +1,17 @@
+/* The text dumps that prove a C module writes what its Python module does. Each function writes
+ * its files into opts->out_dir and returns 0 on success. */
+#ifndef MVC2TOOLS_DUMP_H
+#define MVC2TOOLS_DUMP_H
+
+typedef struct {
+    const char *root;    /* the repo root */
+    const char *out_dir; /* where the dump files go */
+    const char *chars;   /* NULL for all 59 characters, else a comma list like "00,1c,3a" */
+} DumpOpts;
+
+int dump_csrc(const DumpOpts *opts);
+int dump_cdata(const DumpOpts *opts);
+int dump_pldat(const DumpOpts *opts);
+int dump_walk(const DumpOpts *opts); /* the walker sweep over the .c files of src: walk/sweep/<stem>.txt (see dump_walk.c) */
+
+#endif
