@@ -6,7 +6,7 @@ computed from `PLXX_DAT.BIN`.
 | ID | Character | Page | Moves | Measured | Computed |
 |----|-----------|------|------:|---------:|---------:|
 | 00 | [Ryu](char_00_ryu.txt) | full | 36 | 34 | 1 |
-| 01 | [Zangief](char_01_zangief.txt) | full | 46 | 30 | 4 |
+| 01 | [Zangief](char_01_zangief.txt) | full | 46 | 31 | 3 |
 | 02 | [Guile](char_02_guile.txt) | full | 37 | 34 | 2 |
 | 03 | [Morrigan](char_03_morrigan.txt) | full | 30 | 30 | 0 |
 | 04 | [Anakaris](char_04_anakaris.txt) | full | 37 | 34 | 0 |

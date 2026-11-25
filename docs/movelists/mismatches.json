@@ -633,6 +633,38 @@
   {
     "char": "01",
     "name": "Zangief",
+    "move_id": "sp_vodka:HP",
+    "move": "Vodka Fire (Mecha Zangief) (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "-",
+      "rec": "93",
+      "hit": "KD",
+      "blk": "-15"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "93",
+      "hit": "KD",
+      "blk": "-15"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": [
+      "shl01_01_init:59 timer0 {'LP': 30, 'HP': 60}",
+      "shl01_01_move:95 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
     "move_id": "sp_blizzard:*",
     "move": "Siberian Blizzard (Mecha Zangief)",
     "input": "360+KK",
@@ -16868,19 +16900,17 @@
       "blk": "-49"
     },
     "measured": {
-      "st": "5",
-      "act": "3",
-      "rec": "20",
-      "hit": "-11",
-      "blk": "-49"
+      "st": "1",
+      "act": "43(23)",
+      "rec": "66",
+      "hit": "Launch",
+      "blk": "-48"
     },
     "deltas": {
-      "st": 4,
       "act": null,
-      "rec": -46,
-      "hit": null
+      "blk": 1
     },
-    "note": "unblocked",
+    "note": "far_clock,keep_rec",
     "code_timers": []
   },
   {

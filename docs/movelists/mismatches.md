@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-631 move(s) where the in-game measurement differs from the computed frame data.
+632 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Jump MP `norm_jmp`
 
@@ -291,6 +291,22 @@ Input `236+LP`, status OK.
 | st | 26 | 26 |  |
 | act | - | 1 |  |
 | rec | 69 | 69 |  |
+| hit | KD | KD |  |
+| blk | -15 | -15 |  |
+
+Harness note: st_from_hit,unblocked
+- code timer: `shl01_01_init:59 timer0 {'LP': 30, 'HP': 60}`
+- code timer: `shl01_01_move:95 timer0 {'LP': 1, 'HP': 1}`
+
+## Zangief (01): Vodka Fire (Mecha Zangief) (HP) `sp_vodka:HP`
+
+Input `236+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 26 | 26 |  |
+| act | - | 1 |  |
+| rec | 93 | 93 |  |
 | hit | KD | KD |  |
 | blk | -15 | -15 |  |
 
@@ -8218,13 +8234,13 @@ Input `6,6+P`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 1 | 5 | +4 |
-| act | 48(24) | 3 |  |
-| rec | 66 | 20 | -46 |
-| hit | Launch | -11 |  |
-| blk | -49 | -49 |  |
+| st | 1 | 1 |  |
+| act | 48(24) | 43(23) |  |
+| rec | 66 | 66 |  |
+| hit | Launch | Launch |  |
+| blk | -49 | -48 | +1 |
 
-Harness note: unblocked
+Harness note: far_clock,keep_rec
 
 ## Silver Samurai (2f): Raimeiken `sp_raimei:*`
 

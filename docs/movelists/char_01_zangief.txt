@@ -72,7 +72,7 @@ Specials
   Mecha Flying Powerbomb (LK)     | 41236+LK | -  | -      | -   | -      | -   | [-] | Soft KD
   Mecha Flying Powerbomb (HK)     | 41236+HK | -  | -      | -   | -      | -   | [-] | Soft KD
   Vodka Fire (Mecha Zangief) (LP) | 236+LP   | 26 | 1      | 69  | KD     | -15 | [M] | Projectile,Calc:Blk
-  Vodka Fire (Mecha Zangief) (HP) | 236+HP   | 26 | -      | 93  | KD     | -15 | [C] | Projectile
+  Vodka Fire (Mecha Zangief) (HP) | 236+HP   | 26 | 1      | 93  | KD     | -15 | [M] | Projectile,Calc:Blk
 
 Hypers
 ------
