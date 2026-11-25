@@ -89,6 +89,11 @@
   "source": "src/s_pl0f.c:1820-1858",
   "kind": "residual"
  },
+ "10:norm_5hp": {
+  "cause": "Tron Bonne's 5HP re-arms ATCK_STAND_HP on each cg_type row, at ticks 20, 29 and 41. The harness starts her 72 dots from Ryu at the wall, and his crouch guard's pushback moves her back, so on block the hits at ticks 11 and 20 connect and the box at tick 29 (reach 165 dots) meets him at 194 dots and misses. The model takes the last re-arm at tick 41; the game's last block is tick 20, so 18 - (91 - 20 + 1) = -54 against -33.",
+  "source": "src/s_pl10.c:547-559; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/pl_dmg.c:746-767; src/pl_dmg.c:918-959; src/chrdef.c:14-19; src/pl_main.c:907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184",
+  "kind": "situational"
+ },
  "11:sp_cerberus:*": {
   "cause": "cerberus_shot holds the fighter while the shot keeps lw->cerberus_shot_flag set; the model ends the fighter with its animation (entry 4.3c).",
   "source": "src/s_pl11.c:1183-1212",
@@ -148,6 +153,11 @@
   "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground start's stages are not timed (entry 4.3, unit R4).",
   "source": "src/s_pl14.c:1641,1667",
   "kind": "residual"
+ },
+ "15:norm_2hp": {
+  "cause": "Amingo's 2HP re-arms ATCK_CROUCH_HP when cg_flag1 is set, and the re-armed box 77 sits 202 dots in front of him, so it only meets a body between 138 and 266 dots away. On hit Ryu stands 132 dots away at ticks 25 to 28, the re-armed hit misses, and the last hit is tick 9 with 12 ticks of hit stop and a gain of 4: 32 ticks remain and 25 - 32 = -7 against +9. On block the pushback leaves Ryu 142 dots away, the re-armed hit connects, and the column matches.",
+  "source": "src/s_pl15.c:586-596; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/pl_dmg.c:746-767; src/pl_dmg.c:918-959; src/chrdef.c:14-19; src/pl_main.c:907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184",
+  "kind": "situational"
  },
  "16:sp_stinger:*": {
   "cause": "The shot hits with HIT_OWNER, so Marrow takes the hit stop; in hit stop pl_frame_jump steps her animation on rows whose cg_prm is negative (rows 15-17 of 22:2 carry 0x80), and the harness does not count hit-stop frames, so the measured total is shorter than the run's by the steps made in hit stop. Closes with the effect run (4.3c), which gives the hit tick.",
@@ -239,6 +249,11 @@
   "source": "src/s_pl28.c:1205-1219",
   "kind": "residual"
  },
+ "2b:norm_5lp": {
+  "cause": "Sabretooth's 5LP re-arms on its cg_type row, and its second hit at tick 14 uses box 9, which reaches 92 dots. On block the first hit's pushback carries him back to 98 dots from the crouching Ryu at the wall, so the second hit misses and the last block is the first hit at tick 5. That hit's row is a 0x80 row with 5 ticks of hit stop and a gain of 2, so 17 ticks remain and 11 - 17 = -6 against the model's +3, which counts the second hit. On hit the second hit connects and the column matches.",
+  "source": "src/s_pl2b.c:606-630; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/pl_dmg.c:746-767; src/pl_dmg.c:918-959; src/chrdef.c:14-19; src/pl_main.c:907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; src/pl_sub.c:1591-1613; tools/move_editor/frame_data.py:1129-1184",
+  "kind": "situational"
+ },
  "2b:sp_hbirdie:*": {
   "cause": "The owner is not frozen by the shot's hit stop, now applied to the first hit (the init registers, lag 0). The hyper spawns a shot from its move routine again and again; the measured advantage belongs to a hit about 135 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
   "source": "src/shl2b_00.c:125; src/shl2b_01.c:78,104",
@@ -249,10 +264,20 @@
   "source": "ports/port/training/training_measure.c:1463-1491",
   "kind": "residual"
  },
+ "2c:norm_5hk": {
+  "cause": "Magneto's 5HK re-arms pl2c_at_stand_hk_2 on its cg_type rows, and the model takes the re-armed hit at rows 6 to 8. Those rows use box 32, whose attack box sits at y -106, above the body boxes of Ryu's crouch guard, which the harness's auto guard holds. So on block the last hit is the first one at tick 7, with a gain of 6: 30 ticks remain and 18 - 30 = -12 against -10.",
+  "source": "src/s_pl2c.c:444-450; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184",
+  "kind": "situational"
+ },
  "2c:sp_shock:*": {
   "cause": "The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper makes several works; the measured block belongs to a hit 11 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
   "source": "src/shl2c_02.c:25-26,245",
   "kind": "residual"
+ },
+ "2d:norm_5hk": {
+  "cause": "Shuma-Gorath's 5HK re-arms ATCK_STAND_HK on each cg_type row, a re-arm the model's reader does not find, so it counts one hit and -43. Against Ryu's crouch guard the box at tick 9 passes over his body, the hits at ticks 13, 17, 21 and 25 connect, and the box at tick 29 (box 29, attack box at y -95) passes over him again. The last block is tick 25, so 41 ticks remain and 14 - 41 = -27. On hit both sides read Launch.",
+  "source": "src/s_pl2d.c:734-751; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184",
+  "kind": "situational"
  },
  "2d:sp_hsmash:*": {
   "cause": "The run follows the hyper to its end: the fighter's total is 156, the measurement's total (17 + 139 against 21 + 135). The startup is the first shot's spawn at counted tick 18 plus its first box; the shots are thrown in an arc and fall in float steps until they land or hit, and the measurement takes the startup from the first hit, after that flight. The flight is the float effect walk (entries 4.3b and 4.3c).",
@@ -304,6 +329,11 @@
   "source": "src/s_pl30.c:1431; src/pls30_00.c",
   "kind": "residual"
  },
+ "31:norm_5hp": {
+  "cause": "Spiral's 5HP re-arms pl31_at_stand_hp_2 on cg_type rows and ATCK_STAND_HP on cg_prm rows, inside a branch on maxspeed_flag that the model's reader does not follow, so it counts one hit. On hit the last hit is the 0x1a hit at tick 32, which gives -5. On block the box of row 10 (box 35, attack box at y -80) passes over Ryu's crouch guard, so the last block is the ATCK_STAND_HP hit at tick 28 with 14 ticks of blockstun: 34 ticks remain and the result is -20.",
+  "source": "src/s_pl31.c:768-798; include/pl31_def.h:26; include/pl_work.h:568; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184",
+  "kind": "situational"
+ },
  "31:sp_stampede:*": {
   "cause": "The fighter has no active row: the startup is the first tick the shots have a box (spawn at counted tick 24, eff_start 1), and the measured 39 is the first hit that connects. The totals agree (165). Each rhino waits Rnd() & 7 plus 4 ticks before it charges, so the effect run gives no tick for the first hit.",
   "source": "src/s_pl31.c:2302,2308 (six shots at :2302); src/shl31_01.c:144-146",
@@ -352,6 +382,11 @@
  "37:sp_typhoon:HP": {
   "cause": "The clock of the pass from the wide gap gives the active time contact used to cut (56, note far_clock). The model counts 18 box rows and does not follow the routine's timer; its startup (29 against 15) was in the report before.",
   "source": "ports/port/training/training_measure.c:1463-1491",
+  "kind": "residual"
+ },
+ "38:norm_5hp": {
+  "cause": "Captain Commando's punch routine clears cg_prm after pl_char_move whenever it is nonzero, and the 0x80 of the hit row counts. With cg_prm cleared, pl_frame_jump returns at once, so his animation does not step during the hit stop and the gain is 0. The model gives that 0x80 row a gain of 4: the game leaves 47 - 12 + 1 = 36 ticks, so 18 - 36 = -18 against -14.",
+  "source": "src/s_pl38.c:366-376; src/pl_main.c:259-266; src/pl_sub.c:1591-1613; tools/move_editor/frame_data.py:1053-1094; tools/move_editor/frame_data.py:1129-1184",
   "kind": "residual"
  },
  "3a:sp_bull:HK": {

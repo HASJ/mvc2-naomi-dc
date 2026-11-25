@@ -7,7 +7,7 @@
 | chain | 8 | 0 | 8 |
 | busy | 16 | 0 | 16 |
 | adv-proj | 44 | 15 | 29 |
-| adv-normal | 25 | 4 | 21 |
+| adv-normal | 25 | 11 | 14 |
 | adv-special | 30 | 5 | 25 |
 | proj-spawn | 14 | 7 | 7 |
 | proj-hyper | 34 | 11 | 23 |
@@ -17,7 +17,7 @@
 | startup | 11 | 1 | 10 |
 | recovery | 43 | 6 | 37 |
 | mixed | 25 | 2 | 23 |
-| total | 377 | 73 | 304 |
+| total | 377 | 80 | 297 |
 
 | Tag | Rows |
 |-----|-----:|
@@ -116,27 +116,27 @@
 | `0a:norm_5hp` | Rogue: Stand HP | blk -1 |  |  |
 | `0a:norm_5hk` | Rogue: Stand HK | blk -2 |  |  |
 | `0a:norm_2hk` | Rogue: Crouch HK | blk -1 |  |  |
-| `10:norm_5hp` | Tron Bonne: Stand HP | blk -21 |  |  |
+| `10:norm_5hp` | Tron Bonne: Stand HP | blk -21 |  | Tron Bonne's 5HP re-arms ATCK_STAND_HP on each cg_type row, at ticks 20, 29 and 41. The harness starts her 72 dots from Ryu at the wall, and his crouch guard's pushback moves her back, so on block the hits at ticks 11 and 20 connect and the box at tick 29 (reach 165 dots) meets him at 194 dots and misses. The model takes the last re-arm at tick 41; the game's last block is tick 20, so 18 - (91 - 20 + 1) = -54 against -33. (situational, `src/s_pl10.c:547-559; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/pl_dmg.c:746-767; src/pl_dmg.c:918-959; src/chrdef.c:14-19; src/pl_main.c:907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184`) |
 | `10:norm_5hk` | Tron Bonne: Stand HK | blk +31 |  |  |
-| `15:norm_2hp` | Amingo: Crouch HP | hit -16 |  |  |
+| `15:norm_2hp` | Amingo: Crouch HP | hit -16 |  | Amingo's 2HP re-arms ATCK_CROUCH_HP when cg_flag1 is set, and the re-armed box 77 sits 202 dots in front of him, so it only meets a body between 138 and 266 dots away. On hit Ryu stands 132 dots away at ticks 25 to 28, the re-armed hit misses, and the last hit is tick 9 with 12 ticks of hit stop and a gain of 4: 32 ticks remain and 25 - 32 = -7 against +9. On block the pushback leaves Ryu 142 dots away, the re-armed hit connects, and the column matches. (situational, `src/s_pl15.c:586-596; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/pl_dmg.c:746-767; src/pl_dmg.c:918-959; src/chrdef.c:14-19; src/pl_main.c:907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184`) |
 | `15:norm_2hk` | Amingo: Crouch HK | blk -10 |  |  |
 | `16:norm_5hk` | Marrow: Stand HK | hit +2, blk +2 |  |  |
 | `16:norm_2hk` | Marrow: Crouch HK | blk +2 |  |  |
 | `1f:norm_5hp` | B.B. Hood: Stand HP | blk -12 |  | The harness starts P1 72 dots from P2 at the wall. On block each 0x02 hit pushes P1 back (back_step_0) and the hit at tick 35 lands at 126 dots against a reach of 129; the re-armed hits at ticks 41 and 47 start at 150 and 156 dots and miss, so the measured block is the tick 35 hit's (-28). On hit, dm_ko_shake moves P2 off the wall and P2 spends the first step itself, so all eight hits connect (-15). (situational, `src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:14; src/s_pl1f.c:683-695`) |
 | `1f:norm_2hp` | B.B. Hood: Crouch HP | blk -12 |  | The harness starts P1 72 dots from P2 at the wall. On block each 0x08 hit pushes P1 back (back_step_0) and the hit at tick 35 lands at 126 dots against a reach of 132; the re-armed hits at ticks 41 and 47 start at 150 and 156 dots and miss, so the measured block is the tick 35 hit's (-30). On hit, dm_ko_shake moves P2 off the wall and P2 spends the first step itself, so all eight hits connect (-17). (situational, `src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:14; src/s_pl1f.c:733-742`) |
 | `20:norm_5hp` | Felicia: Stand HP | blk -7 |  | The harness starts P1 72 dots from P2 at the wall. On block the first two hits push P1 back 31 and 24 dots (back_step_2), so the third hit (tick 19, box 41) starts at 127 dots against a reach of 118 and misses; the measured block is the second hit's (-7). On hit P2 spends the first steps after dm_ko_shake, the third hit lands at 96 dots, and the hit column is the third hit's (+7). (situational, `src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl20.c:619-631`) |
-| `2b:norm_5lp` | Sabretooth: Stand LP | blk -9 |  |  |
-| `2c:norm_5hk` | Magneto: Stand HK | blk -2 |  |  |
-| `2d:norm_5hk` | Shuma-Gorath: Stand HK | blk +16 |  |  |
+| `2b:norm_5lp` | Sabretooth: Stand LP | blk -9 |  | Sabretooth's 5LP re-arms on its cg_type row, and its second hit at tick 14 uses box 9, which reaches 92 dots. On block the first hit's pushback carries him back to 98 dots from the crouching Ryu at the wall, so the second hit misses and the last block is the first hit at tick 5. That hit's row is a 0x80 row with 5 ticks of hit stop and a gain of 2, so 17 ticks remain and 11 - 17 = -6 against the model's +3, which counts the second hit. On hit the second hit connects and the column matches. (situational, `src/s_pl2b.c:606-630; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/pl_dmg.c:746-767; src/pl_dmg.c:918-959; src/chrdef.c:14-19; src/pl_main.c:907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; src/pl_sub.c:1591-1613; tools/move_editor/frame_data.py:1129-1184`) |
+| `2c:norm_5hk` | Magneto: Stand HK | blk -2 |  | Magneto's 5HK re-arms pl2c_at_stand_hk_2 on its cg_type rows, and the model takes the re-armed hit at rows 6 to 8. Those rows use box 32, whose attack box sits at y -106, above the body boxes of Ryu's crouch guard, which the harness's auto guard holds. So on block the last hit is the first one at tick 7, with a gain of 6: 30 ticks remain and 18 - 30 = -12 against -10. (situational, `src/s_pl2c.c:444-450; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184`) |
+| `2d:norm_5hk` | Shuma-Gorath: Stand HK | blk +16 |  | Shuma-Gorath's 5HK re-arms ATCK_STAND_HK on each cg_type row, a re-arm the model's reader does not find, so it counts one hit and -43. Against Ryu's crouch guard the box at tick 9 passes over his body, the hits at ticks 13, 17, 21 and 25 connect, and the box at tick 29 (box 29, attack box at y -95) passes over him again. The last block is tick 25, so 41 ticks remain and 14 - 41 = -27. On hit both sides read Launch. (situational, `src/s_pl2d.c:734-751; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184`) |
 | `2e:norm_2hk` | War Machine: Crouch HK | blk +2 |  |  |
 | `30:norm_5hp` | Omega Red: Stand HP | hit +10, blk +10 |  |  |
 | `30:norm_2hp` | Omega Red: Crouch HP | hit -12, blk -12 |  | The harness starts P1 72 dots from P2 at the wall. Each hit pushes P1 back (back_step_2): the fourth re-armed hit (tick 44, box 67) starts at 228 dots on hit and 264 on block, against a reach of 218 and 223, and misses. The measured advantage is the third hit's (+4/-3), 12 frames before the last hit the routine re-arms. (situational, `src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl30.c:607-618`) |
-| `31:norm_5hp` | Spiral: Stand HP | hit +13, blk +3 |  |  |
+| `31:norm_5hp` | Spiral: Stand HP | hit +13, blk +3 |  | Spiral's 5HP re-arms pl31_at_stand_hp_2 on cg_type rows and ATCK_STAND_HP on cg_prm rows, inside a branch on maxspeed_flag that the model's reader does not follow, so it counts one hit. On hit the last hit is the 0x1a hit at tick 32, which gives -5. On block the box of row 10 (box 35, attack box at y -80) passes over Ryu's crouch guard, so the last block is the ATCK_STAND_HP hit at tick 28 with 14 ticks of blockstun: 34 ticks remain and the result is -20. (situational, `src/s_pl31.c:768-798; include/pl31_def.h:26; include/pl_work.h:568; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184`) |
 | `33:norm_2hk` | Iron Man: Crouch HK | blk +2 |  |  |
 | `35:norm_5hp` | Blackheart: Stand HP | blk +34 |  |  |
 | `35:norm_5hk` | Blackheart: Stand HK | blk +46 |  |  |
 | `35:norm_2hp` | Blackheart: Crouch HP | blk +28 |  |  |
-| `38:norm_5hp` | Captain Commando: Stand HP | blk -4 |  |  |
+| `38:norm_5hp` | Captain Commando: Stand HP | blk -4 |  | Captain Commando's punch routine clears cg_prm after pl_char_move whenever it is nonzero, and the 0x80 of the hit row counts. With cg_prm cleared, pl_frame_jump returns at once, so his animation does not step during the hit stop and the gain is 0. The model gives that 0x80 row a gain of 4: the game leaves 47 - 12 + 1 = 36 ticks, so 18 - 36 = -18 against -14. (residual, `src/s_pl38.c:366-376; src/pl_main.c:259-266; src/pl_sub.c:1591-1613; tools/move_editor/frame_data.py:1053-1094; tools/move_editor/frame_data.py:1129-1184`) |
 
 ## adv-special (30)
 
