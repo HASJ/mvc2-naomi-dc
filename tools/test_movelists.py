@@ -712,6 +712,14 @@ class HitStopProgressTests(unittest.TestCase):
         rows = ((2, 0x80, 0x80), (4, 0x00, 0))  # the end flag goes to loop_ofs, which the table does not hold
         self.assertEqual(fd.hit_stop_gain(rows, 0, 5), 0)
 
+    def test_a_prm_the_editor_saved_as_a_signed_byte_steps_the_same(self):
+        # the editor's Save writes the byte signed (`c_data.py:1656`), so a saved character's source holds -128 where the
+        # disc file's reader gives 0x80: Juggernaut's kicks lost their gain in the editor after his save
+        rows = self.rows((3, 0x00), (6, -128), (5, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 1, 2), 2)
+        rows = self.rows((2, -128), (5, -127), (4, 0x00))
+        self.assertEqual(fd.hit_stop_gain(rows, 0, 10), 2)
+
     @need_disc
     def test_the_gain_reaches_the_advantage(self):
         data = fd.load_char_binary(REPO, 0, DISC)

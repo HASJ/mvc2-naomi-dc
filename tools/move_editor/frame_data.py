@@ -1074,7 +1074,7 @@ def hit_stop_gain(rows: Sequence[Tuple[int, int, int]], hit_row: int, stop: int)
         return 0
     row, left = hit_row, rows[hit_row][0]
     for _ in range(stop):
-        if rows[row][1] != FRAME_JUMP_PRM:
+        if rows[row][1] & 0xFF != FRAME_JUMP_PRM:  # the source view holds the byte signed after a Save
             break
         left -= 1
         if left:
