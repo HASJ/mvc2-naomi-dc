@@ -423,6 +423,9 @@ typedef VEC(FdTimerDuration) FdTimers;
 bool frame_data_timer_patchable(const FdTimerDuration *t);
 char *frame_data_timer_label(const FdTimerDuration *t); /* malloc'ed */
 void frame_data_extract_timer_durations(const char *repo_root, int64_t char_id, FdTimers *out); /* out cleared first */
+/* TIMER_GAUGE_SOURCES[char_id]: the file names (e.g. "shl05_00.c", "s_pl1c.c") of the character's timer sources, in the
+ * dict's order, repeats kept; out is cleared first and stays empty for a character with none. */
+void frame_data_timer_source_files(int64_t char_id, StrList *out);
 void frame_data_timers_free(FdTimers *v);
 /* _timer_number: false where int() raises. */
 bool frame_data_timer_number(const char *text, int64_t *out);

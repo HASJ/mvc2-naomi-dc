@@ -834,6 +834,13 @@ static const FdTimerSource fd_timer_sources[] = {
     {0x2F, "s_pl2f.c", "elem_k_set", {"pl2f_sp_elem_k"}},
 };
 
+void frame_data_timer_source_files(int64_t char_id, StrList *out)
+{
+    strlist_free(out);
+    for (size_t i = 0; i < sizeof fd_timer_sources / sizeof fd_timer_sources[0]; i++)
+        if (fd_timer_sources[i].char_id == char_id) strlist_push(out, fd_timer_sources[i].file);
+}
+
 bool frame_data_timer_patchable(const FdTimerDuration *t)
 {
     return t->value_line > 0;
