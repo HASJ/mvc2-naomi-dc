@@ -16,7 +16,7 @@
 
 /* ---- exact decimal and binary conversion ---- */
 
-/* The text of sb as a malloc'ed string. sb_take leaves sb holding a fresh empty buffer, so it is freed here. */
+/* The text of sb as a malloc'ed string. sb_take leaves sb with no buffer, so the sb_free does nothing. */
 static char *take_string(StrBuf *sb)
 {
     char *s = sb_take(sb);

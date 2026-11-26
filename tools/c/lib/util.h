@@ -42,13 +42,15 @@ typedef struct {
 
 void sb_init(StrBuf *sb);  /* an empty string; call before any other sb_ function */
 void sb_free(StrBuf *sb);  /* release the buffer */
-void sb_clear(StrBuf *sb); /* make the string empty, keep the buffer */
+void sb_clear(StrBuf *sb); /* make the string empty, keep the buffer (if any) */
 void sb_putc(StrBuf *sb, char c);
 void sb_puts(StrBuf *sb, const char *s);
 void sb_putn(StrBuf *sb, const char *s, size_t n);
 void sb_vprintf(StrBuf *sb, const char *fmt, va_list ap);
 void sb_printf(StrBuf *sb, const char *fmt, ...) UTIL_PRINTF(2, 3);
-char *sb_take(StrBuf *sb); /* return the malloc'ed string and reset sb to empty */
+/* Hand over the malloc'ed string (a malloc'ed "" if sb holds no buffer) and leave sb as after StrBuf sb = {0}:
+ * no buffer, sb.s is NULL. sb_put*, sb_printf, sb_clear and sb_free work on it; call sb_init before reading sb.s. */
+char *sb_take(StrBuf *sb);
 
 /* ---- VEC(T): a growable array; a zeroed struct is an empty vector ---- */
 

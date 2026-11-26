@@ -91,7 +91,7 @@ void sb_free(StrBuf *sb)
 void sb_clear(StrBuf *sb)
 {
     sb->len = 0;
-    sb->s[0] = '\0';
+    if (sb->s) sb->s[0] = '\0';
 }
 
 void sb_putc(StrBuf *sb, char c)
@@ -137,11 +137,9 @@ void sb_printf(StrBuf *sb, const char *fmt, ...)
 
 char *sb_take(StrBuf *sb)
 {
-    char *s = sb->s;
+    char *s = sb->s ? sb->s : util_xstrdup("");
     sb->s = NULL;
     sb->len = sb->cap = 0;
-    sb_reserve(sb, 0);
-    sb->s[0] = '\0';
     return s;
 }
 

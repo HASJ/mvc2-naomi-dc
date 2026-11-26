@@ -159,7 +159,7 @@ static bool is_type(const PyJson *v, PyJsonType t)
     return v && pyjson_type(v) == t;
 }
 
-/* sb's string, and sb released: sb_take leaves a fresh empty buffer in sb, which sb_free frees. */
+/* sb's string, and sb released: sb_take leaves sb with no buffer, so the sb_free does nothing. */
 static char *take(StrBuf *sb)
 {
     char *s = sb_take(sb);

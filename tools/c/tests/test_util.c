@@ -106,12 +106,23 @@ static void test_strbuf(void)
         CHECK_INT_EQ(strlen(taken), 305);
         free(taken);
     }
-    CHECK_STR_EQ(sb.s, "");
+    CHECK(sb.s == NULL);
     CHECK_INT_EQ(sb.len, 0);
+    CHECK_INT_EQ(sb.cap, 0);
+    sb_clear(&sb);
+    CHECK(sb.s == NULL);
     sb_puts(&sb, "again");
     CHECK_STR_EQ(sb.s, "again");
     sb_free(&sb);
     CHECK(sb.s == NULL);
+    {
+        StrBuf none = {0};
+        char *empty = sb_take(&none);
+        CHECK(empty != NULL);
+        CHECK_STR_EQ(empty, "");
+        CHECK(none.s == NULL);
+        free(empty);
+    }
 }
 
 static void test_vec_strlist(void)
