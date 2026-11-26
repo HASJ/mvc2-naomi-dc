@@ -15,7 +15,7 @@
 
 /* ---- _refused ---- */
 
-static void refused(const char *name, CtStatus st)
+void ct_refused(const char *name, CtStatus st)
 {
     if (st == CT_UNSUPPORTED) {
         code_timing_log(name, code_timing_err.text ? code_timing_err.text : "");
@@ -140,7 +140,7 @@ const char *code_timing_handover_by_end(const StrMap *funcs, const char *setter,
     it = ct_interp_new(funcs, tables, consts, state, false, NULL, NULL);
     st = ct_interp_run_entry(it, setter, NULL, &fin);
     if (st != CT_OK) {
-        refused(setter, st);
+        ct_refused(setter, st);
         ct_interp_free(it);
         return NULL;
     }
@@ -370,7 +370,7 @@ int code_timing_bumps_on_end(const StrMap *funcs, const char *name)
     st = bump_walk(&c, name, &bound, IN_FALSE, NULL, false);
     strlist_free(&bound);
     if (st != CT_OK) {
-        refused(name, st);
+        ct_refused(name, st);
         VEC_FREE(&c.sites);
         return -1;
     }
@@ -405,7 +405,7 @@ CtInitStep *code_timing_init_step(const StrMap *funcs, const char *setter, const
     it = ct_interp_new(funcs, tables, consts, state, false, NULL, NULL);
     st = ct_interp_run_entry(it, setter, NULL, &fin);
     if (st != CT_OK) {
-        refused(setter, st);
+        ct_refused(setter, st);
         ct_interp_free(it);
         return NULL;
     }
@@ -545,6 +545,15 @@ static void fields_written(FuncTexts *ft, const char *start, StrMap *out)
     smap_free(&seen);
 }
 
+void ct_fields_written(const StrMap *funcs, const char *start, StrMap *out)
+{
+    FuncTexts ft;
+    ft.funcs = funcs;
+    smap_init(&ft.texts);
+    fields_written(&ft, start, out);
+    ft_free(&ft);
+}
+
 static int cmp_str(const void *a, const void *b)
 {
     return strcmp(*(char *const *)a, *(char *const *)b);
@@ -592,7 +601,7 @@ CtInitStep *code_timing_effect_init_step(const StrMap *funcs, const CtAnim *stat
     work_entries_free(&entries);
     ft_free(&ft);
     if (st != CT_OK) {
-        refused("effect_init_step", st);
+        ct_refused("effect_init_step", st);
     } else if (verdicts.n) {
         bool same = true;
         for (size_t i = 1; i < verdicts.n; i++)
@@ -657,13 +666,11 @@ static bool spawns_inside(const CtNode *n)
     return false;
 }
 
-typedef struct Span {
-    int64_t a, b;
-} Span;
-typedef VEC(Span) Spans;
+typedef CtSpan Span;
+typedef CtSpans Spans;
 
 /* _and_terms: false for None. */
-static bool and_terms(const char *text, Spans *out)
+bool ct_and_terms(const char *text, Spans *out)
 {
     int64_t depth = 0, first = 0, i = 0, n = (int64_t)strlen(text);
     Span s;
@@ -704,12 +711,7 @@ static size_t lead_ws(const char *s)
     return k;
 }
 
-typedef struct FlagTest {
-    bool plain;
-    bool has_value;
-    int64_t value;
-    int64_t bits;
-} FlagTest;
+typedef CtFlagTest FlagTest;
 
 static char *substr_dup(const char *s, int64_t a, int64_t b)
 {
@@ -717,7 +719,7 @@ static char *substr_dup(const char *s, int64_t a, int64_t b)
 }
 
 /* _flag_test(text, start, end, masked) */
-static CtStatus flag_test(const char *text, int64_t start, int64_t end, bool masked, FlagTest *out)
+CtStatus ct_flag_test(const char *text, int64_t start, int64_t end, bool masked, FlagTest *out)
 {
     char *t = util_py_strip(text), *term = NULL, *flag, *esc;
     int64_t lead = (int64_t)lead_ws(text), at, k;
@@ -739,7 +741,7 @@ static CtStatus flag_test(const char *text, int64_t start, int64_t end, bool mas
         t = util_py_strip(u);
         free(u);
     }
-    if (!and_terms(t, &spans)) {
+    if (!ct_and_terms(t, &spans)) {
         free(t);
         return CT_OK;
     }
@@ -816,16 +818,16 @@ static CtStatus flag_test(const char *text, int64_t start, int64_t end, bool mas
     return CT_OK;
 }
 
-typedef VEC(const CtNode *) NodeRefs;
+typedef CtNodeRefs NodeRefs;
 
 /* _walk: pre-order, a, b, then the items */
-static void walk_nodes(const CtNode *n, NodeRefs *out)
+void ct_walk_nodes(const CtNode *n, NodeRefs *out)
 {
     if (!n) return;
     VEC_PUSH(out, n);
-    walk_nodes(n->a, out);
-    walk_nodes(n->b, out);
-    for (size_t i = 0; i < n->items.n; i++) walk_nodes(n->items.v[i], out);
+    ct_walk_nodes(n->a, out);
+    ct_walk_nodes(n->b, out);
+    for (size_t i = 0; i < n->items.n; i++) ct_walk_nodes(n->items.v[i], out);
 }
 
 static void node_text_into(const CtNode *n, StrBuf *sb)
@@ -914,7 +916,7 @@ static CtStatus prior_type_stages(FuncTexts *ft, const char *setter, const char 
             code_timing_err_clear();
             continue;
         }
-        walk_nodes(stree, &nodes);
+        ct_walk_nodes(stree, &nodes);
         for (size_t q = 0; q < nodes.n && st == CT_OK; q++) {
             const CtNode *node = nodes.v[q];
             char *body, *squeezed;
@@ -940,7 +942,7 @@ static CtStatus prior_type_stages(FuncTexts *ft, const char *setter, const char 
             if (!stop) {
                 tm = pyre_search(type_re(), node->text, 0, PYRE_END);
                 if (tm) {
-                    st = flag_test(node->text, pyre_m_start(tm, 0), pyre_m_end(tm, 0), false, &ftst);
+                    st = ct_flag_test(node->text, pyre_m_start(tm, 0), pyre_m_end(tm, 0), false, &ftst);
                     pyre_match_free(tm);
                     if (st == CT_OK && ftst.plain && re_found(pyre_cached("\\bpl_w->cg_type\\s*(?:=\\s*0|&=)", 0), body)) {
                         CtSpawnPrior p;
@@ -990,7 +992,7 @@ static bool marked_run(const StrMap *funcs, const char *name, const StrMap *tabl
     CtStates fin;
     CtStatus st = ct_interp_run_entry(it, name, NULL, &fin);
     if (st != CT_OK) {
-        refused(name, st);
+        ct_refused(name, st);
         ct_interp_free(it);
         return false;
     }
@@ -1008,7 +1010,7 @@ static CtStatus spawn_candidate(FuncTexts *ft, const char *setter, bool stem, co
     const char *obj_param = params.n ? params.v[0] : "";
     NodeRefs nodes = {0};
     CtStatus st = CT_OK;
-    walk_nodes(tree, &nodes);
+    ct_walk_nodes(tree, &nodes);
     for (size_t q = 0; q < nodes.n && st == CT_OK && !*done; q++) {
         const CtNode *n = nodes.v[q];
         char *end_arg;
@@ -1042,12 +1044,12 @@ static CtStatus spawn_candidate(FuncTexts *ft, const char *setter, bool stem, co
         if (!flag) continue;
         {
             bool masked = m_rival && pyre_m_start(m_rival, 1) >= 0 && pyre_m_end(m_rival, 1) > pyre_m_start(m_rival, 1);
-            st = flag_test(n->text, pyre_m_start(flag, 0), pyre_m_end(flag, 0), masked, &ftst);
+            st = ct_flag_test(n->text, pyre_m_start(flag, 0), pyre_m_end(flag, 0), masked, &ftst);
         }
         if (st == CT_OK && !ftst.plain) *done = true;
         if (st == CT_OK && !*done) {
             NodeRefs sub = {0};
-            walk_nodes(n->a, &sub);
+            ct_walk_nodes(n->a, &sub);
             for (size_t i = 0; i < sub.n && !*done; i++) {
                 const CtNode *x = sub.v[i];
                 if (!is_control(x->kind) || !spawns_inside(x)) continue;

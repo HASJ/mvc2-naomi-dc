@@ -207,4 +207,29 @@ void ct_repo_index_free(CtRepoIndex *idx);
 /* _repo_touches: the index of code_timing_source_root(), cached by that root. */
 bool ct_repo_touches(const char *name, CtReach *out);
 
+/* ---- the answers' helpers that flash_call.c uses (code_timing_answers.c) ---- */
+
+/* _refused(name, err): logs the refusal the status stands for in unknown_log (Unsupported: its text; a built-in error:
+ * "internal: <repr>") and clears code_timing_err. */
+void ct_refused(const char *name, CtStatus st);
+/* _and_terms: the spans (start, end) of the `&&` terms; false for None. */
+typedef struct CtSpan {
+    int64_t a, b;
+} CtSpan;
+typedef VEC(CtSpan) CtSpans;
+bool ct_and_terms(const char *text, CtSpans *out);
+/* _flag_test(text, start, end, masked): (plain, value or None, bits). */
+typedef struct CtFlagTest {
+    bool plain;
+    bool has_value;
+    int64_t value;
+    int64_t bits;
+} CtFlagTest;
+CtStatus ct_flag_test(const char *text, int64_t start, int64_t end, bool masked, CtFlagTest *out);
+/* _walk: the nodes in pre-order (the node, a, b, then the items), appended to out. */
+typedef VEC(const CtNode *) CtNodeRefs;
+void ct_walk_nodes(const CtNode *n, CtNodeRefs *out);
+/* _fields_written(funcs, start): the field names, added to the set out (name -> 1). */
+void ct_fields_written(const StrMap *funcs, const char *start, StrMap *out);
+
 #endif
