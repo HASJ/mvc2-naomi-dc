@@ -51,6 +51,9 @@ const char *gen_build_src_root(void)
 void gen_build_set_routine_run(bool on) { routine_run_on = on; }
 bool gen_build_routine_run_enabled(void) { return routine_run_on; }
 
+static GenSpawnFlagFn spawn_flag_override;
+void gen_build_set_spawn_flag_override(GenSpawnFlagFn fn) { spawn_flag_override = fn; }
+
 void gen_build_timing_clear_caches(void)
 {
     size_t it;
@@ -584,7 +587,9 @@ bool gen_build_spawn_hint_for(const FdPlDatCharData *data, const GenState *state
         if (cs && names.n > 0) {
             StrMap consts = gen_build_consts_for((int)data->char_id, cs->src);
             CtSpawnFlag *flag = NULL;
-            CtStatus st = code_timing_spawn_flag(&cs->src->funcs, names.v[0], &cs->src->tables, &consts, &flag);
+            CtStatus st = spawn_flag_override
+                              ? spawn_flag_override(&cs->src->funcs, names.v[0], &cs->src->tables, &consts, &flag)
+                              : code_timing_spawn_flag(&cs->src->funcs, names.v[0], &cs->src->tables, &consts, &flag);
             smap_free(&consts);
             if (st != CT_OK) {
                 code_timing_err_clear();

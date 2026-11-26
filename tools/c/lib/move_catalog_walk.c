@@ -772,8 +772,12 @@ typedef struct {
     McIntVec vals; /* distinct, in insertion order */
 } LevelSet;
 
+static McCkLevelMapFn ck_level_map_override;
+void move_catalog_set_ck_level_map_override(McCkLevelMapFn fn) { ck_level_map_override = fn; }
+
 bool move_catalog_ck_level_map(const McSrc *src, const McDefs *defs, const char *ck_name, McLevelMap *out, const char **err)
 {
+    if (ck_level_map_override) return ck_level_map_override(src, defs, ck_name, out, err);
     const CFunc *fn = csrc_func_get(&src->funcs, ck_name);
     CVer combos[4];
     CWalkerOpts wo;

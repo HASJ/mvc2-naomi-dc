@@ -270,8 +270,12 @@ static bool guards_equal(const CGuards *a, const CGuards *b)
     return true;
 }
 
+static McOverwrittenAtckFn overwritten_atck_override;
+void move_catalog_set_overwritten_atck_override(McOverwrittenAtckFn fn) { overwritten_atck_override = fn; }
+
 CLineSet move_catalog_overwritten_atck(const CFunc *fn, const StrMap *local)
 {
+    if (overwritten_atck_override) return overwritten_atck_override(fn, local);
     CLineSet out = {0};
     VEC(size_t) plain = {0}; /* indices into fn->lines */
     PyRe *line_re = pyre_cached(ATCK_LINE_RE, 0), *use_re = pyre_cached(ATCK_USE_RE, 0);
@@ -328,8 +332,15 @@ CLineSet move_catalog_overwritten_atck(const CFunc *fn, const StrMap *local)
 
 /* ---- _stance_hits ---- */
 
+static McStanceHitsFn stance_hits_override;
+void move_catalog_set_stance_hits_override(McStanceHitsFn fn) { stance_hits_override = fn; }
+
 void move_catalog_stance_hits(McHitPtrs *hits, const McStanceWalk *walks, size_t nwalks)
 {
+    if (stance_hits_override) {
+        stance_hits_override(hits, walks, nwalks);
+        return;
+    }
     for (size_t w = 0; w < nwalks; w++) {
         for (size_t i = 0; i < walks[w].hits.n; i++) {
             const McHit *hi = walks[w].hits.v[i];

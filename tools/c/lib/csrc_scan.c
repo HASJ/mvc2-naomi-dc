@@ -422,8 +422,12 @@ static bool has_brace(const char *t)
 
 /* ---- _stance_switch_skips ---- */
 
+static CStanceSwitchSkipsFn stance_switch_skips_override;
+void csrc_set_stance_switch_skips_override(CStanceSwitchSkipsFn fn) { stance_switch_skips_override = fn; }
+
 bool csrc_stance_switch_skips(const CFunc *fn, const char *stance, CSkips *out)
 {
+    if (stance_switch_skips_override) return stance_switch_skips_override(fn, stance, out);
     const CsrcRegexes *r = csrc_res();
     CLineVec lines = stripped_lines(fn);
     size_t i = 0;
@@ -641,8 +645,12 @@ done:
     return result;
 }
 
+static CValueSwitchSkipsFn value_switch_skips_override;
+void csrc_set_value_switch_skips_override(CValueSwitchSkipsFn fn) { value_switch_skips_override = fn; }
+
 bool csrc_value_switch_skips(const CFunc *fn, CValueOf value_of, void *ctx, const CEnv *defs, CSkips *out, const char **err)
 {
+    if (value_switch_skips_override) return value_switch_skips_override(fn, value_of, ctx, defs, out, err);
     const CsrcRegexes *r = csrc_res();
     CLineVec lines = stripped_lines(fn);
     size_t i = 0;

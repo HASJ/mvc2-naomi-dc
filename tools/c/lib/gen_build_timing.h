@@ -41,6 +41,13 @@ const char *gen_build_src_root(void);
 void gen_build_set_routine_run(bool on);
 bool gen_build_routine_run_enabled(void);
 
+/* A test override of code_timing_spawn_flag as spawn_hint_for calls it (the Python test's mock.patch of
+ * gm.code_timing.spawn_flag). NULL, the default, calls the real reader. A test sets it and restores NULL; no program
+ * sets one. */
+typedef CtStatus (*GenSpawnFlagFn)(const StrMap *funcs, const char *setter, const StrMap *tables, const StrMap *consts,
+                                   CtSpawnFlag **out);
+void gen_build_set_spawn_flag_override(GenSpawnFlagFn fn);
+
 /* Drop cached McSrc files, effect_steps cache, and super_freeze_ticks cache. */
 void gen_build_timing_clear_caches(void);
 
