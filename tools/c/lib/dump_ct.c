@@ -36,11 +36,14 @@
 #include "dump_ct.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "calc_core.h"
 #include "code_timing.h"
 #include "code_timing_priv.h"
 #include "csrc.h"
+#include "move_catalog_src.h"
 #include "util.h"
 
 DumpCtCounts dump_ct_counts;
@@ -457,5 +460,267 @@ int dump_ct_reader(const char *root, const char *out, long lo, long hi, int head
     strlist_free(&names);
     free(srcdir);
     free(incdir);
+    return 0;
+}
+
+/* ---- the answers (CT2) ----
+ *
+ * A file's answers dump (handoff/py/ct_answers_dump.py prints the same):
+ *   file <name>
+ *   then per function of the file, in order, with S the (group, anim) of the first `pl_char_set( .. ) ;` in its text
+ *   whose second and third arguments evaluate with the file's consts (none when there is no such call):
+ *   call init_step <fn> none          init_step(funcs, fn, None, tables, consts)
+ *   call init_step <fn> <g> <a>       the same with S, when there is one
+ *   call handover <fn> <g> <a>        handover_by_end with S, or (21, 0) when there is none
+ *   call bumps <fn>                   bumps_on_end
+ *   call spawn <fn>                   spawn_flag(funcs, fn, tables, consts)
+ *   then for the file:
+ *   call effect - none                effect_init_step with None, then once per distinct S in the order first seen
+ * Each call line is followed by one result line ("= ..." as dump_ct_init_step and the others print it) and a
+ * "log <q(name)> <q(text)>" line per entry unknown_log gained in the call (the log is cleared before each call). */
+
+void dump_ct_init_step(StrBuf *sb, const CtInitStep *s)
+{
+    if (!s) {
+        sb_puts(sb, "= none\n");
+        return;
+    }
+    sb_printf(sb, "= init steps=%s line=%lld func=", s->steps ? "T" : "F", (long long)s->line);
+    dump_ct_q(sb, s->func);
+    sb_puts(sb, " why=");
+    dump_ct_q(sb, s->why);
+    sb_putc(sb, '\n');
+}
+
+void dump_ct_handover(StrBuf *sb, const char *kind)
+{
+    if (!kind) {
+        sb_puts(sb, "= none\n");
+        return;
+    }
+    sb_puts(sb, "= ");
+    dump_ct_q(sb, kind);
+    sb_putc(sb, '\n');
+}
+
+void dump_ct_bumps(StrBuf *sb, int v)
+{
+    sb_puts(sb, v > 0 ? "= T\n" : v == 0 ? "= F\n" : "= none\n");
+}
+
+void dump_ct_spawn(StrBuf *sb, CtStatus st, const CtSpawnFlag *f)
+{
+    if (st != CT_OK) {
+        if (st == CT_UNSUPPORTED) {
+            sb_puts(sb, "= raised Unsupported ");
+            dump_ct_q(sb, code_timing_err.text ? code_timing_err.text : "");
+        } else {
+            sb_printf(sb, "= raised %s ", code_timing_err.cls ? code_timing_err.cls : "_NoEval");
+            dump_ct_q(sb, code_timing_err.repr ? code_timing_err.repr : "_NoEval()");
+        }
+        sb_putc(sb, '\n');
+        code_timing_err_clear();
+        return;
+    }
+    if (!f) {
+        sb_puts(sb, "= none\n");
+        return;
+    }
+    sb_puts(sb, "= spawn kind=");
+    dump_ct_q(sb, f->kind);
+    sb_printf(sb, " mask=%lld late=%s line=%lld func=", (long long)f->mask, f->late ? "T" : "F", (long long)f->line);
+    dump_ct_q(sb, f->func);
+    if (f->has_value) sb_printf(sb, " value=%lld", (long long)f->value);
+    else sb_puts(sb, " value=none");
+    sb_puts(sb, " prior=[");
+    for (size_t i = 0; i < f->prior.n; i++) {
+        if (i) sb_putc(sb, ',');
+        sb_printf(sb, "%lld:", (long long)f->prior.v[i].mask);
+        if (f->prior.v[i].has_value) sb_printf(sb, "%lld", (long long)f->prior.v[i].value);
+        else sb_puts(sb, "none");
+    }
+    sb_printf(sb, "] same_anim=%s\n", f->same_anim ? "T" : "F");
+}
+
+void dump_ct_log(StrBuf *sb, size_t from)
+{
+    for (size_t i = from; i < code_timing_unknown_log.n; i++) {
+        sb_puts(sb, "log ");
+        dump_ct_q(sb, code_timing_unknown_log.v[i].name);
+        sb_putc(sb, ' ');
+        dump_ct_q(sb, code_timing_unknown_log.v[i].text);
+        sb_putc(sb, '\n');
+    }
+}
+
+static bool consts_lookup(void *ctx, const char *name, int64_t *out)
+{
+    SmapVal v;
+    if (!smap_get(ctx, name, &v)) return false;
+    *out = v.i;
+    return true;
+}
+
+typedef VEC(CtAnim) AnimVec;
+
+/* S of a function: false when there is none */
+static bool first_set(const CFunc *fn, const StrMap *consts, CtAnim *out)
+{
+    char *text = csrc_func_text(fn);
+    PyReIter *iter = pyre_finditer(pyre_cached("\\bpl_char_set2?\\s*\\(([^;]*)\\)\\s*;", 0), text, 0, PYRE_END);
+    PyReMatch *m;
+    bool found = false;
+    while (!found && (m = pyre_iter_next(iter))) {
+        char *g = pyre_m_group(m, 1);
+        StrList args = ct_split_top(g, ',');
+        if (args.n >= 3) {
+            char *a1 = util_py_strip(args.v[1]), *a2 = util_py_strip(args.v[2]);
+            if (code_timing_evaluate(a1, consts_lookup, (void *)consts, &out->group) &&
+                code_timing_evaluate(a2, consts_lookup, (void *)consts, &out->anim))
+                found = true;
+            free(a1);
+            free(a2);
+        }
+        strlist_free(&args);
+        free(g);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(iter);
+    free(text);
+    return found;
+}
+
+static void put_state(StrBuf *sb, const CtAnim *s)
+{
+    if (s) sb_printf(sb, " %lld %lld\n", (long long)s->group, (long long)s->anim);
+    else sb_puts(sb, " none\n");
+}
+
+static bool is_lower_hex(char c)
+{
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+}
+
+/* The character id of s_plXX.c, shlXX_YY.c, plsXX_YY.c; 0 for s_play.c and s_play_ef0.c, which belong to none. */
+static int char_id_of(const char *name)
+{
+    char hex[3];
+    size_t at = util_startswith(name, "s_pl") ? 4 : 3;
+    hex[0] = name[at];
+    hex[1] = hex[0] ? name[at + 1] : 0;
+    hex[2] = 0;
+    if (!is_lower_hex(hex[0]) || !is_lower_hex(hex[1])) return 0;
+    return (int)strtol(hex, NULL, 16);
+}
+
+void dump_ct_answers_file(StrBuf *sb, const char *root, const char *name, const char *path)
+{
+    McSrc *src = move_catalog_src_load(path);
+    McDefs *defs = move_catalog_src_parse_defs(root, char_id_of(name));
+    StrMap consts, own;
+    AnimVec seen = {0};
+    size_t i = 0;
+    const char *k;
+    SmapVal v;
+    CtAnim none_state = {21, 0};
+    if (!src) util_die("cannot read %s", path);
+    smap_copy(&consts, &defs->values);
+    own = code_timing_parse_defines(src->stripped);
+    while (smap_next(&own, &i, &k, &v)) smap_set(&consts, k, v);
+    smap_free(&own);
+    sb_printf(sb, "file %s\n", name);
+    i = 0;
+    while (smap_next(&src->funcs, &i, &k, &v)) {
+        CtAnim s;
+        bool has = first_set(v.p, &consts, &s), dup = false;
+        CtInitStep *is;
+        CtSpawnFlag *f;
+        CtStatus st;
+        if (has) {
+            for (size_t j = 0; j < seen.n; j++)
+                if (seen.v[j].group == s.group && seen.v[j].anim == s.anim) dup = true;
+            if (!dup) VEC_PUSH(&seen, s);
+        }
+        code_timing_log_clear();
+        sb_printf(sb, "call init_step %s none\n", k);
+        is = code_timing_init_step(&src->funcs, k, NULL, &src->tables, &consts);
+        dump_ct_init_step(sb, is);
+        code_timing_init_step_free(is);
+        dump_ct_log(sb, 0);
+        if (has) {
+            code_timing_log_clear();
+            sb_printf(sb, "call init_step %s", k);
+            put_state(sb, &s);
+            is = code_timing_init_step(&src->funcs, k, &s, &src->tables, &consts);
+            dump_ct_init_step(sb, is);
+            code_timing_init_step_free(is);
+            dump_ct_log(sb, 0);
+        }
+        code_timing_log_clear();
+        sb_printf(sb, "call handover %s", k);
+        put_state(sb, has ? &s : &none_state);
+        dump_ct_handover(sb, code_timing_handover_by_end(&src->funcs, k, has ? &s : &none_state, &src->tables, &consts));
+        dump_ct_log(sb, 0);
+        code_timing_log_clear();
+        sb_printf(sb, "call bumps %s\n", k);
+        dump_ct_bumps(sb, code_timing_bumps_on_end(&src->funcs, k));
+        dump_ct_log(sb, 0);
+        code_timing_log_clear();
+        sb_printf(sb, "call spawn %s\n", k);
+        st = code_timing_spawn_flag(&src->funcs, k, &src->tables, &consts, &f);
+        dump_ct_spawn(sb, st, f);
+        code_timing_spawn_flag_free(f);
+        dump_ct_log(sb, 0);
+    }
+    for (size_t j = 0; j <= seen.n; j++) {
+        const CtAnim *s = j ? &seen.v[j - 1] : NULL;
+        CtInitStep *is;
+        code_timing_log_clear();
+        sb_puts(sb, "call effect -");
+        put_state(sb, s);
+        is = code_timing_effect_init_step(&src->funcs, s, &src->tables, &consts);
+        dump_ct_init_step(sb, is);
+        code_timing_init_step_free(is);
+        dump_ct_log(sb, 0);
+    }
+    code_timing_log_clear();
+    VEC_FREE(&seen);
+    smap_free(&consts);
+    code_timing_reader_caches_clear();
+    move_catalog_src_free(src);
+    move_catalog_src_defs_free(defs);
+}
+
+static bool answers_file(const char *name)
+{
+    return (util_startswith(name, "s_pl") || util_startswith(name, "shl") || util_startswith(name, "pls")) && ends_ci(name, ".c");
+}
+
+int dump_ct_answers(const char *root, const char *out, long lo, long hi)
+{
+    char *srcdir = util_path_join(root, "src");
+    StrList all = util_list_dir(srcdir, "*.c"), names = {0};
+    StrBuf sb;
+    size_t calls = 0, files = 0;
+    calc_root_set(root);
+    sb_init(&sb);
+    for (size_t i = 0; i < all.n; i++)
+        if (answers_file(all.v[i])) strlist_push(&names, all.v[i]);
+    for (size_t i = 0; i < names.n; i++) {
+        char *path;
+        if ((long)i < lo || (hi >= 0 && (long)i >= hi)) continue;
+        path = util_path_join(srcdir, names.v[i]);
+        sb_clear(&sb);
+        dump_ct_answers_file(&sb, root, names.v[i], path);
+        for (const char *p = sb.s; (p = strstr(p, "\ncall ")) != NULL; p++) calls++;
+        write_dump(out, "answers", names.v[i], &sb);
+        files++;
+        free(path);
+    }
+    printf("files %zu calls %zu\n", files, calls);
+    sb_free(&sb);
+    strlist_free(&all);
+    strlist_free(&names);
+    free(srcdir);
     return 0;
 }

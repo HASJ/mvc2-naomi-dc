@@ -126,4 +126,61 @@ bool code_timing_evaluate(const char *text, CtLookup lookup, void *ctx, int64_t 
 /* parse_defines: `#define NAME number` lines of a source file, name -> SmapVal.i, in the Python dict's order. */
 StrMap code_timing_parse_defines(const char *text);
 
+/* ---- the answers (CT2, code_timing_answers.c) ----
+ *
+ * The maps the answers take: funcs is name -> CFunc* (parse_functions), tables name -> CTable* (parse_tables) or NULL
+ * for None, consts name -> SmapVal.i or NULL. A refusal is logged in code_timing_unknown_log as the Python logs it. */
+
+/* A (group, anim) pair; a NULL pointer is the Python's None. */
+typedef struct CtAnim {
+    int64_t group, anim;
+} CtAnim;
+
+/* InitStep. */
+typedef struct CtInitStep {
+    bool steps;
+    int64_t line;
+    char *func;
+    char *why;
+} CtInitStep;
+char *code_timing_init_step_cite(const CtInitStep *s); /* "func:line", malloc'ed */
+void code_timing_init_step_free(CtInitStep *s);       /* NULL is accepted */
+
+/* init_step: NULL for None. */
+CtInitStep *code_timing_init_step(const StrMap *funcs, const char *setter, const CtAnim *state, const StrMap *tables,
+                                  const StrMap *consts);
+/* handover_by_end: "end", "cond", "set" (static strings), or NULL for None. */
+const char *code_timing_handover_by_end(const StrMap *funcs, const char *setter, const CtAnim *state, const StrMap *tables,
+                                        const StrMap *consts);
+/* bumps_on_end: 1 True, 0 False, -1 None. */
+int code_timing_bumps_on_end(const StrMap *funcs, const char *name);
+/* effect_init_step: NULL for None. */
+CtInitStep *code_timing_effect_init_step(const StrMap *funcs, const CtAnim *state, const StrMap *tables, const StrMap *consts);
+
+/* SpawnFlag. A prior stage is (mask, value or None). */
+typedef struct CtSpawnPrior {
+    int64_t mask;
+    bool has_value;
+    int64_t value;
+} CtSpawnPrior;
+typedef struct CtSpawnFlag {
+    const char *kind; /* "rival", "type", "flag1", "prm", "end" */
+    int64_t mask;
+    bool late;
+    int64_t line;
+    char *func;
+    bool has_value; /* false: value None */
+    int64_t value;
+    VEC(CtSpawnPrior) prior;
+    bool same_anim;
+} CtSpawnFlag;
+/* spawn_flag: CT_OK with *out (NULL for None), or the status of what the Python lets escape (an Unsupported from
+ * _end_arg, _flag_test or _prior_type_stages), with *out NULL. */
+CtStatus code_timing_spawn_flag(const StrMap *funcs, const char *setter, const StrMap *tables, const StrMap *consts,
+                                CtSpawnFlag **out);
+void code_timing_spawn_flag_free(CtSpawnFlag *f); /* NULL is accepted */
+
+/* SOURCE_ROOT: the repository whose src/ and include/ _repo_touches reads; calc_root(). */
+const char *code_timing_source_root(void);
+
 #endif

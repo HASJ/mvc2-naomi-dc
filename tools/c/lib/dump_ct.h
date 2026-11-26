@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 
+#include "code_timing.h"
 #include "csrc.h"
 #include "util.h"
 
@@ -33,5 +34,20 @@ void dump_ct_header_file(StrBuf *sb, const char *name, const char *raw);
  * negative hi is the end), and <out>/include/<stem>.txt for every include/<name>.h when headers is true. Returns the exit
  * status. */
 int dump_ct_reader(const char *root, const char *out, long lo, long hi, int headers);
+
+/* ---- the answers (CT2): the line format is in lib/dump_ct.c ---- */
+
+/* The result lines ("= ...\n") of the five answers, shared by ct_dump, handoff/ct_replay.c and the tests. */
+void dump_ct_init_step(StrBuf *sb, const CtInitStep *s);           /* init_step and effect_init_step */
+void dump_ct_handover(StrBuf *sb, const char *kind);               /* handover_by_end */
+void dump_ct_bumps(StrBuf *sb, int v);                             /* bumps_on_end */
+void dump_ct_spawn(StrBuf *sb, CtStatus st, const CtSpawnFlag *f); /* spawn_flag; clears code_timing_err */
+/* "log <q(name)> <q(text)>\n" for each unknown_log entry from index `from`. */
+void dump_ct_log(StrBuf *sb, size_t from);
+/* The answers dump of one src/<name>.c (an s_pl, shl or pls file) at path. calc_root_set must have been called. */
+void dump_ct_answers_file(StrBuf *sb, const char *root, const char *name, const char *path);
+/* ct_dump --section answers: writes <out>/answers/<stem>.txt for the s_pl*, shl* and pls* files of src/ from index lo
+ * to hi of their sorted list (hi excluded; a negative hi is the end). Returns the exit status. */
+int dump_ct_answers(const char *root, const char *out, long lo, long hi);
 
 #endif

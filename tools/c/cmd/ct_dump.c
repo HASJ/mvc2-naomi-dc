@@ -1,9 +1,11 @@
 /* ct_dump: the text dumps of code_timing, compared with the reference scripts in handoff/py/.
  *
- *   ct_dump --root <repo> [--out <dir>] [--section reader] [--from I] [--to J] [--headers]
+ *   ct_dump --root <repo> [--out <dir>] [--section reader|answers] [--from I] [--to J] [--headers]
  *
  * reader (the default) writes <out>/reader/<stem>.txt for the src/<name>.c files whose index in the sorted list is from
  * I to J (J excluded; all of them by default), and with --headers <out>/include/<stem>.txt for every include/<name>.h.
+ * answers (CT2) writes <out>/answers/<stem>.txt for the src/s_pl*.c, shl*.c and pls*.c files whose index in their sorted
+ * list is from I to J: the five answers on every function (lib/dump_ct.c has the format).
  * The default out is <root>/handoff/out/ct. The line format is in the header comment of lib/dump_ct.c. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +16,7 @@
 
 static void usage(void)
 {
-    fputs("usage: ct_dump --root <repo> [--out <dir>] [--section reader] [--from I] [--to J] [--headers]\n", stderr);
+    fputs("usage: ct_dump --root <repo> [--out <dir>] [--section reader|answers] [--from I] [--to J] [--headers]\n", stderr);
 }
 
 static bool parse_long(const char *s, long *out)
@@ -45,13 +47,14 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    if (!root || strcmp(section, "reader") != 0) {
+    if (!root || (strcmp(section, "reader") != 0 && strcmp(section, "answers") != 0)) {
         usage();
         return 2;
     }
     if (!out) out = defout = util_path_join(root, "handoff/out/ct");
     if (!util_mkdirs(out)) util_die("cannot create %s", out);
-    rc = dump_ct_reader(root, out, lo, hi, headers);
+    if (!strcmp(section, "answers")) rc = dump_ct_answers(root, out, lo, hi);
+    else rc = dump_ct_reader(root, out, lo, hi, headers);
     free(defout);
     return rc;
 }

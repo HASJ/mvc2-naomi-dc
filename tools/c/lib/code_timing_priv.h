@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "calc_core.h"
 #include "code_timing.h"
 #include "pyre.h"
 #include "util.h"
@@ -101,5 +102,109 @@ typedef struct CtPLine {
 typedef VEC(CtPLine) CtPLineVec;
 /* CT_OK with *out (free with VEC_FREE), or CT_UNSUPPORTED with *out empty. */
 CtStatus ct_preprocess(const CLineVec *lines, CtPLineVec *out);
+
+/* ---- the path runner (CT2, code_timing_interp.c): _State, _Frame, _Out, _Interp ---- */
+
+typedef struct CtInterp CtInterp;
+
+/* A call stack (the _Frame's names), kept in the interpreter's arena. */
+typedef struct CtStack {
+    size_t n;
+    const CalcSym *names;
+} CtStack;
+
+typedef struct CtEnvEnt {
+    CalcSym key; /* "O.field" or "<depth>:<name>" */
+    bool known;  /* false: the Python's None */
+    int64_t val;
+} CtEnvEnt;
+
+/* armed = (certain, line, func, ended, cond, econd) */
+typedef struct CtArmed {
+    bool certain;
+    int64_t line;
+    CalcSym func;
+    bool ended, cond, econd;
+} CtArmed;
+
+/* stepped = (line, func, stack) */
+typedef struct CtStepped {
+    int64_t line;
+    CalcSym func;
+    const CtStack *stack;
+} CtStepped;
+
+/* _State. A state is shared by every list that holds it (Part 5): refs counts them, and a change in place shows in all.
+ * The env is sorted by the key's address, so that two equal envs are equal arrays. */
+typedef struct CtState {
+    size_t refs;
+    size_t slot; /* its place in the interpreter's registry */
+    VEC(CtEnvEnt) env;
+    bool has_armed;
+    CtArmed armed;
+    bool has_stepped;
+    CtStepped stepped;
+    bool moved, replaced, ended, cond, econd, past;
+    CalcSym taint; /* NULL for None */
+} CtState;
+
+/* A list of states: each element holds one reference. */
+typedef VEC(CtState *) CtStates;
+
+/* _Out: fall through, break, return. */
+typedef struct CtOut {
+    CtStates fall, brk, ret;
+} CtOut;
+
+/* _Frame. */
+typedef struct CtFrame {
+    CalcSym name;
+    const CFunc *fn;
+    const StrMap *bind; /* name -> CalcSym: CT_OBJ or "?<depth><param>" */
+    int64_t depth;
+    const CtStack *stack;
+    const StrMap *tables; /* _local_tables(fn) */
+} CtFrame;
+
+/* A new state with an empty env and every flag false, holding one reference. */
+CtState *ct_state_new(CtInterp *it);
+CtState *ct_state_copy(CtInterp *it, const CtState *s);
+void ct_state_free(CtInterp *it, CtState *s); /* lets go of one reference */
+void ct_states_free(CtInterp *it, CtStates *l);
+/* _State.key() equality and a hash of it. */
+bool ct_state_key_equal(const CtState *a, const CtState *b);
+uint32_t ct_state_key_hash(const CtState *s);
+
+/* _Interp(funcs, tables, consts, target, zero, unknown_fields, mark). funcs: name -> CFunc*; tables: name -> CTable* or
+ * NULL; consts: name -> SmapVal.i or NULL; target NULL for None. The maps must outlive the interpreter. */
+CtInterp *ct_interp_new(const StrMap *funcs, const StrMap *tables, const StrMap *consts, const CtAnim *target, bool zero,
+                        const StrList *unknown_fields, const CtNode *mark);
+void ct_interp_free(CtInterp *it); /* frees every state it made, too */
+/* run_entry(name, state): *out holds the final states (free with ct_states_free). state NULL for a fresh one. */
+CtStatus ct_interp_run_entry(CtInterp *it, const char *name, CtState *state, CtStates *out);
+/* marks: whether it holds True and whether it holds False; returns whether it is not empty. */
+bool ct_interp_marks(const CtInterp *it, bool *has_true, bool *has_false);
+
+/* ---- _RepoIndex and _repo_touches ---- */
+
+PyRe *ct_def_head_re(void); /* _DEF_HEAD_RE */
+PyRe *ct_macro_re(void);    /* _MACRO_RE */
+
+/* A frozenset of parameter indexes: neg for -1 (a macro that returns or jumps), bit i for index i. */
+typedef struct CtReach {
+    bool neg;
+    uint64_t bits;
+} CtReach;
+
+typedef struct CtRepoIndex CtRepoIndex;
+CtRepoIndex *ct_repo_index_new(const char *root); /* _RepoIndex(root) */
+CtRepoIndex *ct_repo_index_empty(void);
+void ct_repo_index_macros(CtRepoIndex *idx, const char *text); /* _RepoIndex.macros */
+void ct_repo_index_solve(CtRepoIndex *idx);
+/* touches: false for None. */
+bool ct_repo_index_touches(CtRepoIndex *idx, const char *name, CtReach *out);
+void ct_repo_index_free(CtRepoIndex *idx);
+/* _repo_touches: the index of code_timing_source_root(), cached by that root. */
+bool ct_repo_touches(const char *name, CtReach *out);
 
 #endif
