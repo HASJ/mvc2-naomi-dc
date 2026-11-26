@@ -73,12 +73,8 @@ bool move_catalog_routine_2_value(const char *rhs, const McDefs *defs, int64_t *
 
 typedef VEC(const char *) LineVec;
 
-static McAssistStartFn assist_start_override;
-void move_catalog_set_assist_start_override(McAssistStartFn fn) { assist_start_override = fn; }
-
 bool move_catalog_assist_start(const McSrc *src, const McDefs *defs, int char_id, int64_t personal, McAssistStart *out)
 {
-    if (assist_start_override) return assist_start_override(src, defs, char_id, personal, out);
     char name[32];
     const CFunc *fn;
     char *text;
@@ -388,12 +384,8 @@ done:
     return result;
 }
 
-static McStartRoutine2Fn start_routine_2_override;
-void move_catalog_set_start_routine_2_override(McStartRoutine2Fn fn) { start_routine_2_override = fn; }
-
 McOptMap move_catalog_start_routine_2(const McSrc *src, const McDefs *defs, const int64_t *sp_types, size_t ntypes)
 {
-    if (start_routine_2_override) return start_routine_2_override(src, defs, sp_types, ntypes);
     McOptMap out = {0};
     McCommandInfoVec infos = move_catalog_parse_command_infos(src->stripped, defs, &src->funcs);
     static const char *const stances[2] = {"ground", "air"};

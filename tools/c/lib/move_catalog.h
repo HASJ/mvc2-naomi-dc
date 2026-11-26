@@ -413,11 +413,6 @@ typedef struct {
     int64_t routine;
 } McAssistStart;
 bool move_catalog_assist_start(const McSrc *src, const McDefs *defs, int char_id, int64_t personal, McAssistStart *out);
-/* A test override (the Python test's mock.patch of mc.assist_start): NULL, the default, runs the real reader.
- * A test sets it and restores NULL; no program sets one. */
-typedef bool (*McAssistStartFn)(const McSrc *src, const McDefs *defs, int char_id, int64_t personal,
-                                McAssistStart *out);
-void move_catalog_set_assist_start_override(McAssistStartFn fn);
 /* assist_air(move, start, checks): MC_NONE, 0 or 1. `start` is NULL for None; `checks` is NULL for None (the move's own). */
 int move_catalog_assist_air(const McMove *move, const McAssistStart *start, const McOptMap *checks);
 /* _routine_2_fixed(texts, defs). */
@@ -426,10 +421,6 @@ bool move_catalog_routine_2_fixed(const char *const *texts, size_t ntexts, const
 bool move_catalog_check_routine_2(const McSrc *src, const McDefs *defs, const char *name, int64_t *out);
 /* _start_routine_2(src, defs, sp_types): {"ground": v, "air": v} in that order. Free with move_catalog_optmap_free. */
 McOptMap move_catalog_start_routine_2(const McSrc *src, const McDefs *defs, const int64_t *sp_types, size_t ntypes);
-/* A test override (the Python test's mock.patch of mc._start_routine_2): NULL, the default, runs the real reader.
- * A test sets it and restores NULL; no program sets one. */
-typedef McOptMap (*McStartRoutine2Fn)(const McSrc *src, const McDefs *defs, const int64_t *sp_types, size_t ntypes);
-void move_catalog_set_start_routine_2_override(McStartRoutine2Fn fn);
 
 /* ==== the second half (lines 1172 to the end): move_catalog_derive.c, move_catalog_build.c, move_catalog_ovr.c ====
  *
@@ -470,16 +461,8 @@ void move_catalog_add_vc_states(McStatePtrs *states, McStatePtrs *vc_states);
 void move_catalog_stance_states(McStatePtrs *states, const McStanceWalk *walks, size_t nwalks);
 /* _overwritten_atck(fn, local): the line numbers, sorted. `local` is a set of names: the keys of the map (src.funcs). */
 CLineSet move_catalog_overwritten_atck(const CFunc *fn, const StrMap *local);
-/* A test override (the Python test's mock.patch of mc._overwritten_atck): NULL, the default, runs the real reader.
- * A test sets it and restores NULL; no program sets one. */
-typedef CLineSet (*McOverwrittenAtckFn)(const CFunc *fn, const StrMap *local);
-void move_catalog_set_overwritten_atck_override(McOverwrittenAtckFn fn);
 /* _stance_hits(hits, walks, complete), in place. */
 void move_catalog_stance_hits(McHitPtrs *hits, const McStanceWalk *walks, size_t nwalks);
-/* A test override (the Python test's mock.patch of mc._stance_hits): NULL, the default, runs the real reader.
- * A test sets it and restores NULL; no program sets one. */
-typedef void (*McStanceHitsFn)(McHitPtrs *hits, const McStanceWalk *walks, size_t nwalks);
-void move_catalog_set_stance_hits_override(McStanceHitsFn fn);
 /* _order_hits(hits, defs). */
 McIntVec move_catalog_order_hits(const int64_t *hits, size_t n, const McDefs *defs);
 

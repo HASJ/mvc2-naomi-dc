@@ -255,21 +255,12 @@ void csrc_skips_free(CSkips *s);
 
 /* _stance_switch_skips: false for None. stance is "ground", "crouch" or "air". */
 bool csrc_stance_switch_skips(const CFunc *fn, const char *stance, CSkips *out);
-/* A test override (the Python test's mock.patch of csrc._stance_switch_skips): NULL, the default, runs the real reader.
- * A test sets it and restores NULL; no program sets one. */
-typedef bool (*CStanceSwitchSkipsFn)(const CFunc *fn, const char *stance, CSkips *out);
-void csrc_set_stance_switch_skips_override(CStanceSwitchSkipsFn fn);
 
 /* A switch's value for _value_switch_skips: false for None (not decided). */
 typedef bool (*CValueOf)(void *ctx, const char *expr, int64_t *value);
 /* _value_switch_skips. True with *out filled. False when a case label's c_eval raises something other than Unknown (the
  * Python lets it escape): *err names it and *out is empty. */
 bool csrc_value_switch_skips(const CFunc *fn, CValueOf value_of, void *ctx, const CEnv *defs, CSkips *out, const char **err);
-/* A test override (the Python test's mock.patch of csrc._value_switch_skips): NULL, the default, runs the real reader.
- * A test sets it and restores NULL; no program sets one. */
-typedef bool (*CValueSwitchSkipsFn)(const CFunc *fn, CValueOf value_of, void *ctx, const CEnv *defs, CSkips *out,
-                                    const char **err);
-void csrc_set_value_switch_skips_override(CValueSwitchSkipsFn fn);
 
 /* ---- the function walker (csrc_walk.c): class FunctionWalker and referenced_functions ---- */
 
