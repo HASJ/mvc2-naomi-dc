@@ -222,6 +222,7 @@ jobs:
             mingw-w64-i686-cmake
             mingw-w64-i686-ninja
             mingw-w64-i686-python
+            mingw-w64-i686-pcre2
             zip
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -246,6 +247,11 @@ jobs:
           cmake -G Ninja -B build -DCMAKE_C_COMPILER=gcc -DCMAKE_PREFIX_PATH="$(cygpath -m "$RUNNER_TEMP")/sdl3/i686-w64-mingw32" \
             -DMVC2_VERSION="${TAG}"
           ninja -C build
+
+      - name: Build the patch signing tool
+        run: |
+          cmake -G Ninja -S ../tools/c -B ../tools/c/build -DCMAKE_C_COMPILER=gcc
+          cmake --build ../tools/c/build --target sign_patch_manifest
 
       - name: Package
         id: package

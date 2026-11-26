@@ -162,7 +162,7 @@
     },
     {
       "id": "netplay-patches-replays-ui",
-      "text": "Retrocompatible patches bundle dc_game.dll + manifest.json + Ed25519 manifest.sig (sign_patch_manifest.py) verified by ed25519_verify.c + patch_dll.c BEFORE LoadLibraryA. Binary .mvc2r v1 replays (replay.c; rd_begin_frame() after host_restart() in boot_dc_match_canonical) pair with F4 Netplay/F8 Replay HUDs (http_client.c, net_ui.c) including serverless umvc2://p2p/<ip>:<port>?seed=...&patch=...&delay=... links (zero logs/server), and DC main menu Netplay item (HOME_SCORE=7 in home_menu.c, dm0c_menu.c, dc_board.c).",
+      "text": "Retrocompatible patches bundle dc_game.dll + manifest.json + Ed25519 manifest.sig (tools/c/build/sign_patch_manifest, run by the port's install) verified by ed25519_verify.c + patch_dll.c BEFORE LoadLibraryA. Binary .mvc2r v1 replays (replay.c; rd_begin_frame() after host_restart() in boot_dc_match_canonical) pair with F4 Netplay/F8 Replay HUDs (http_client.c, net_ui.c) including serverless umvc2://p2p/<ip>:<port>?seed=...&patch=...&delay=... links (zero logs/server), and DC main menu Netplay item (HOME_SCORE=7 in home_menu.c, dm0c_menu.c, dc_board.c).",
       "sources": [
         {
           "path": "ports/port/sys/patch_dll.c",
@@ -181,8 +181,8 @@
           "sha256": "5cbe2264608931b3f47777e25d91c9e86908260328582b858702258f81348ec3"
         },
         {
-          "path": "tools/sign_patch_manifest.py",
-          "sha256": "3fed8c96c68a9f65d35cdcf8021f798e5e22696465ef177a9d9a3fcbbd0fe7ca"
+          "path": "tools/c/lib/sign_patch.c",
+          "sha256": "6c6e29d514b8f4157e33de409e84d5cb318cdd67353b82d2faa6bd732819d6b9"
         },
         {
           "path": "src/dc/home_menu.c",

@@ -80,7 +80,9 @@ decompilation, pass `-DMVC2_DECOMP=FOLDER` and make its tables with `tools/point
 
 `cmake --install build --prefix FOLDER` makes a folder to play from: the executable (`mvc2dc.exe`, and `mvc2.exe` with
 `-DMVC2_ARCADE=ON`), SDL's DLL, the signed patch folder, the movelists, `PLAYING.md` and a sample `mvc2.cfg` (kept if
-the folder has one), from `port/dist`, and `licenses/unifont/`.
+the folder has one), from `port/dist`, and `licenses/unifont/`. On Windows the install signs the patch folder with
+`tools/c/build/sign_patch_manifest.exe`: build `tools/c` first (`tools/c/README.md`), or the install stops and names the
+missing program.
 
 The SDL builds' own screens (the controls screen, the training HUD and notes, the name boxes, the playback list and the
 netplay menu) draw text in any language. ASCII is the 5 by 7 font; every other character is GNU Unifont 18.0.01's

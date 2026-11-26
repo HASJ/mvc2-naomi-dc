@@ -817,11 +817,15 @@ if(WIN32 AND NOT NINTENDO_3DS AND NOT PSP)
         set(_PATCH_DEST \"\${CMAKE_INSTALL_PREFIX}/patches/\${_MVC2_PID}\")
         file(MAKE_DIRECTORY \"\${_PATCH_DEST}\")
         file(INSTALL \"$<TARGET_FILE:mvc2_dc_patch>\" DESTINATION \"\${_PATCH_DEST}\")
+        set(_SIGN_EXE \"${GAME}/tools/c/build/sign_patch_manifest.exe\")
+        if(NOT EXISTS \"\${_SIGN_EXE}\")
+            message(FATAL_ERROR \"\${_SIGN_EXE} is missing: build tools/c first (tools/c/README.md)\")
+        endif()
         execute_process(
-            COMMAND \"${Python3_EXECUTABLE}\" \"${GAME}/tools/sign_patch_manifest.py\" \"\${_PATCH_DEST}\" \"\${_MVC2_PID}\"
+            COMMAND \"\${_SIGN_EXE}\" \"\${_PATCH_DEST}\" \"\${_MVC2_PID}\"
             RESULT_VARIABLE _SIGN_RC)
         if(NOT _SIGN_RC EQUAL 0)
-            message(FATAL_ERROR \"sign_patch_manifest.py failed with \${_SIGN_RC}\")
+            message(FATAL_ERROR \"sign_patch_manifest failed with \${_SIGN_RC}\")
         endif()
     ")
 endif()
