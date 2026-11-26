@@ -786,5 +786,109 @@ class Round9RunTests(unittest.TestCase):
         self.assertTrue(hp26.shot_box_pending)
 
 
+class StopGainRuleTests(unittest.TestCase):
+    """Task 9e, Rule A (`gen_movelists.leave_kind`, `stop_gain_rule`): the gain of the hit stop is taken only where the state
+    that holds the hit leaves on its animation's END. Each branch on a made-up routine."""
+
+    def kind(self, body, hit_flag=0, extra=""):
+        text = "static void b_move( PLAYER_WORK *pl_w )\n{\n%s\n}\n%s" % (body, extra)
+        return gm.leave_kind(mc._src_from_text(text).funcs, "b_move", hit_flag)
+
+    def test_end(self):
+        self.assertEqual(self.kind("\tif( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;"), ("end", True))
+
+    def test_a_counter_the_routine_counts(self):
+        self.assertEqual(self.kind("\tpl_char_move( pl_w ) ;\n\tif( !--pl_w->timer0 ) pl_w->routine_2 ++ ;"), ("counter", True))
+
+    def test_a_position_a_called_routine_moves(self):
+        mover = "static void b_fly( PLAYER_WORK *pw )\n{\n\tpw->pos.y += pw->spd.y ;\n}\n"
+        body = "\tb_fly( pl_w ) ;\n\tpl_char_move( pl_w ) ;\n\tif( pl_w->pos.y <= pl_w->ground_y ) pl_w->routine_2 ++ ;"
+        self.assertEqual(self.kind(body, extra=mover), ("counter", True))
+
+    def test_a_leave_in_a_called_routine_is_read_in_place(self):
+        lander = ("static void b_land( PLAYER_WORK *pw )\n{\n\tpw->pos.y += pw->spd.y ;\n"
+                  "\tif( pw->pos.y <= pw->ground_y ) pw->routine_2 ++ ;\n}\n")
+        self.assertEqual(self.kind("\tpl_char_move( pl_w ) ;\n\tb_land( pl_w ) ;", extra=lander), ("counter", True))
+
+    def test_an_early_return_guards_what_follows(self):
+        body = "\tpl_char_move( pl_w ) ;\n\tpl_w->pos.y += pl_w->spd.y ;\n\tif( pl_w->pos.y > pl_w->ground_y ) return ;\n\tpl_w->routine_2 ++ ;"
+        self.assertEqual(self.kind(body), ("counter", True))
+        self.assertEqual(self.kind("\tpl_char_move( pl_w ) ;\n\tpl_w->routine_2 ++ ;"), (None, False))
+
+    def test_cg_type(self):
+        self.assertEqual(self.kind("\tpl_char_move( pl_w ) ;\n\tif( pl_w->cg_type ) pl_w->routine_2 ++ ;"), ("type", True))
+        body = "\tpl_char_move( pl_w ) ;\n\tif( pl_w->cg_type ){ pl_w->routine_2 ++ ; pl_char_set( pl_w, Char_Special, 3 ) ; }"
+        self.assertEqual(self.kind(body), ("type", False))
+
+    def test_a_hit_test_picks_a_branch(self):
+        # the hit decides which write a counter times (`src/s_pl2b.c:1443-1475`); a branch the pass does not take is left out
+        body = ("\tpl_char_move( pl_w ) ;\n\tif( !--pl_w->timer0 ){\n\t\tif( pl_w->hit_flag & HR_GUARD ) pl_w->routine_2 = 3 ;\n"
+                "\t\telse pl_w->routine_2 ++ ;\n\t}\n\tif( pl_w->hit_flag & HR_GUARD ) pl_stand_ret( pl_w ) ;")
+        self.assertEqual(self.kind(body, gm.HIT_ON_HIT), ("counter", True))
+        # with the guard bit the second test leaves at once: a leave the hit times alone has no kind
+        self.assertEqual(self.kind(body, rr.HIT_GUARDED), (None, False))
+
+    def test_kinds_that_differ_give_none(self):
+        body = "\tif( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;\n\tif( !--pl_w->timer0 ) pl_w->routine_2 ++ ;"
+        self.assertEqual(self.kind(body), (None, False))
+
+    def test_stop_gain_rule(self):
+        src = mc._src_from_text(
+            "static void c_a( PLAYER_WORK *pl_w )\n{\n\tpl_char_move( pl_w ) ;\n\tif( pl_w->cg_type ) pl_w->routine_2 ++ ;\n}\n"
+            "static void c_b( PLAYER_WORK *pl_w )\n{\n\tif( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;\n}\n"
+            "static void c_c( PLAYER_WORK *pl_w )\n{\n\tpl_char_move( pl_w ) ;\n\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;\n}\n"
+        )
+        run = mock.Mock(steppers=((5, "c_a"), (6, "c_a"), (7, "c_b")))
+        rows = [(0, 0, 0)] * 4
+        # a cg_type state that sets no animation hands its animation on: the next state's END decides
+        self.assertTrue(gm.stop_gain_rule(src.funcs, run, 4, 0, rows, 0))
+        # a row whose cg_prm makes the step skip a row (src/pl_sub.c:1597-1612): not decided
+        self.assertIsNone(gm.stop_gain_rule(src.funcs, run, 4, 0, [(0, 0x81, 0)] * 4, 0))
+        self.assertFalse(gm.stop_gain_rule(src.funcs, mock.Mock(steppers=((5, "c_c"),)), 4, 0, rows, 0))
+        # no state steps the animation on the tick after the stop
+        self.assertIsNone(gm.stop_gain_rule(src.funcs, mock.Mock(steppers=((6, "c_c"),)), 4, 0, rows, 0))
+
+
+class GuardedPassTests(unittest.TestCase):
+    """Task 9e, Rule B: the guarded pass (`routine_run(..., guard=(T, S))`) sets `hit_flag` to HR_HIT | HR_GUARD after the
+    move's call of tick T, runs the main routine alone through the S ticks of the stop, and goes on to the end. Made-up routines
+    on Hulk's animation 21:0, as `Task43dShapeTests` (a timer of N gives a total of N)."""
+
+    SRC = Task43dShapeTests.SRC
+
+    def setUp(self):
+        ct.unknown_log.clear()
+
+    def _run(self, wait, **kw):
+        return _run(0x0D, "sp_a", 0, source=mc._src_from_text(self.SRC % ("\tpl_w->timer0 = 20 ;", wait)), **kw)
+
+    def test_hit_guarded_is_the_sint8_of_0x81(self):
+        self.assertEqual(rr.HIT_GUARDED, -127)
+
+    def test_a_guard_test_cuts_the_timer(self):
+        wait = "\tif( pl_w->hit_flag & HR_GUARD ) pl_w->timer0 = 1 ;"
+        whiff = self._run(wait)
+        self.assertEqual(whiff.total, 20)
+        self.assertTrue(any(t > 5 for t in whiff.hit_reads))  # the routine reads hit_flag after the hit tick
+        # ticks 2 to 5 count 20 down to 16; on tick 6, the first after the stop, the test sets 1 and the count ends the move
+        self.assertEqual(self._run(wait, guard=(5, 3)).total, 5)
+        self.assertEqual(self._run(wait, guard=(9, 3)).total, 9)
+
+    def test_a_test_of_the_hit_bit_alone_takes_the_hit_branch_too(self):
+        # a guarded hit holds HR_HIT as well (`src/hit.c:146`, `src/pl_dmg.c:561`)
+        self.assertEqual(self._run("\tif( pl_w->hit_flag & HR_HIT ) pl_w->timer0 = 1 ;", guard=(5, 3)).total, 5)
+
+    def test_without_a_test_of_hit_flag_the_pass_is_the_whiff_pass(self):
+        whiff = self._run("")
+        self.assertEqual(whiff.hit_reads, ())
+        self.assertEqual(self._run("", guard=(5, 3)).total, whiff.total)
+
+    def test_a_re_arm_after_the_guard_makes_hit_flag_not_known(self):
+        # `HIT_RESET` (include/pl_def.h:22-26) arms the attack again: a later box may touch the guard or not
+        wait = "\tif( pl_w->hit_flag ){ HIT_RESET( pl_w ) ; }\n\tif( pl_w->timer0 == 10 && pl_w->hit_flag ) pl_w->timer0 = 1 ;"
+        self.assertEqual(self._run(wait).total, 20)
+        self.assertIsNone(self._run(wait, guard=(5, 3)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -741,8 +741,11 @@ def routine_run_of(
     presses: bool = False,
     act_st: Optional[int] = None,
     routine_2: Optional[int] = None,
+    guard: Optional[Tuple[int, int]] = None,
 ) -> Optional[rr.RoutineRun]:
-    """The pass-by-pass run of the move's routines (`routine_run.routine_run`), or None where it cannot tell (the row then keeps
+    """`guard` makes the run the guarded pass of the block column (`routine_run.routine_run`'s `guard`).
+
+    The pass-by-pass run of the move's routines (`routine_run.routine_run`), or None where it cannot tell (the row then keeps
     the numbers the animations and the overrides give). The entry is the dispatcher of the first fighter state that has routines
     (`routine_run.entry_for`); a run whose first state is not that state, or that plays a fighter state the row does not list, is
     not the move the row describes and gives None. The character's main routine (`plXX_main`) runs before the move's routine in
@@ -772,7 +775,7 @@ def routine_run_of(
     run = rr.routine_run(
         src.funcs, src.tables, _consts_for(data.char_id, src), data, entry, level,
         freeze=freeze or None, int_tables=src.int_tables, airborne=airborne, facing=facing, main=f"pl{data.char_id:02x}_main", sp_type=sp_type,
-        presses=presses, act_st=act_st, file_defs=rr.file_defines(src.stripped), routine_2=routine_2,
+        presses=presses, act_st=act_st, file_defs=rr.file_defines(src.stripped), routine_2=routine_2, guard=guard,
     )
     if run is None:
         return None
@@ -785,6 +788,315 @@ def routine_run_of(
         code_timing.unknown_log.append((entry, f"run: plays {extra[0][0]}:{extra[0][1]}, which the row does not list"))
         return None
     return run
+
+
+# Rule A of task 9e: the gain of the hit stop (`fd.hit_stop_gain`) for a move the routine run times. In the stop only
+# `pl_frame_jump` runs (`src/pl_main.c:259-266`): the move's routine does not, so a counter it counts or a position it moves
+# stands still, and the stepping of the animation gains the move nothing unless the state that holds the hit ends on the
+# animation's END (`pl_char_move( .. ) < 0`, which passes END only on the call that steps past it, `src/pl_char.c:101-110`).
+_ROUTINE_WRITE_RE = re.compile(
+    r"(?:(?:\+\+|--)\s*(\w+)\s*->\s*routine_[0-3]\b)|(?:\b(\w+)\s*->\s*routine_[0-3]\s*(?:\+\+|--|[-+*/|&^]?=(?!=)))"
+)
+_FIELD_RE = re.compile(r"\b(\w+)\s*->\s*(\w+(?:\.\w+)?)")
+_STEPPED_RE = re.compile(r"(?:\b(\w+\s*->\s*\w+(?:\.\w+)?)\s*(?:\+\+|--|[-+]=))|(?:(?:\+\+|--)\s*(\w+\s*->\s*\w+(?:\.\w+)?))")
+_WRITTEN_RE = re.compile(r"(?:\b(\w+\s*->\s*\w+(?:\.\w+)?)\s*(?:[-+*/|&^]?=(?!=)|\+\+|--))|(?:(?:\+\+|--)\s*(\w+\s*->\s*\w+(?:\.\w+)?))")
+_CALLEE_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
+HIT_ON_HIT = rr._wrap(0x80, 8, True)  # `hit_flag` after a hit on a fighter: HR_HIT (`src/hit.c:146`, `include/pl_work.h:548`), a Sint8
+
+
+def _norm(ref: str) -> str:
+    return re.sub(r"\s+", "", ref)
+
+
+def _hr_value(name: str) -> Optional[int]:
+    text = rr.engine_defs().get(name)
+    try:
+        return int(text.strip(), 0) if text else None
+    except ValueError:
+        return None
+
+
+def _hit_value(text: str, me: str, hit_flag: int) -> Optional[int]:
+    """A test that reads the fighter's `hit_flag`, decided with `hit_flag` at the given value: a number, or None where another
+    value it reads decides it (`a && b` is 0 when either side is 0, whatever the other side is)."""
+    try:
+        tree = rr.parse_expr(text)
+    except rr.Unknown:
+        return None
+
+    def ev(n) -> Optional[int]:
+        k = n[0]
+        if k == "num":
+            return n[1]
+        if k == "id":
+            return _hr_value(n[1]) if str(n[1]).startswith("HR_") else None
+        if k == "mem":
+            return hit_flag if n[1] == ("id", me) and n[2] == "hit_flag" else None
+        if k == "cast":
+            return ev(n[2])
+        if k == "un":
+            v = ev(n[2])
+            if v is None:
+                return None
+            return int(not v) if n[1] == "!" else (~v if n[1] == "~" else -v if n[1] == "-" else v)
+        if k == "bin":
+            op = n[1]
+            a = ev(n[2])
+            if op in ("&&", "||"):
+                short = op == "||"  # the value of a side that decides the test alone
+                if a is not None and bool(a) == short:
+                    return int(short)
+                b = ev(n[3])
+                if b is not None and bool(b) == short:
+                    return int(short)
+                return None if a is None or b is None else int(not short)
+            b = ev(n[3])
+            if a is None or b is None:
+                return None
+            ops = {"&": a & b, "|": a | b, "^": a ^ b, "==": int(a == b), "!=": int(a != b), "<": int(a < b), ">": int(a > b),
+                   "<=": int(a <= b), ">=": int(a >= b)}
+            return ops.get(op)
+        return None
+
+    return ev(tree)
+
+
+def _cond_kind(text: str, me: str, stepped: set, written: set) -> Optional[str]:
+    """What a test on the way to a write of `routine_N` waits for: "end" (the whole test is `pl_char_move( me ) < 0`), "type"
+    (it reads the fighter's `cg_type` and nothing else), "counter" (a counter or a position the routine itself moves: the test
+    steps it, or it reads a field the routine steps with `++`, `--`, `+=` or `-=`, and every other field it reads is the
+    fighter's, not an animation field, and not written by the routine), None for a test that reads no field (a local), "other"
+    for the rest."""
+    if code_timing._end_arg(text) == me:
+        return "end"
+    if "pl_char_move" in text:
+        return "other"
+    refs = {(o, f) for o, f in _FIELD_RE.findall(text)}
+    if not refs:
+        return None
+    if refs == {(me, "cg_type")}:
+        return "type"
+    moved = {f"{o}->{f}" for o, f in refs} & stepped
+    if re.search(r"\+\+|--", text) or moved:
+        rest = [(o, f) for o, f in refs if f"{o}->{f}" not in moved]
+        if all(o == me and not f.startswith("cg_") and f != "hit_flag" and f"{o}->{f}" not in written for o, f in rest):
+            return "counter"
+    return "other"
+
+
+def leave_kind(funcs, name: str, hit_flag: int) -> Tuple[Optional[str], bool]:
+    """How the routine `name` leaves its state on a pass where the fighter's `hit_flag` holds `hit_flag` after the hit: the kind
+    ("end", "type", "counter", `_cond_kind`) that every write of `routine_0..3` and every move-ending call (the calls the run
+    ends the move on) in it waits for, and whether none of the "type" ones sets an animation in its branch (the animation then
+    goes on into the next state). A test of `hit_flag` on the way is decided with the value (`_hit_value`): a branch the pass
+    does not take is left out, and a branch that the hit opens (it differs from `hit_flag` 0) is not timed by the routine.
+    A routine it calls with the fighter is read in place (Chun-Li's `tenshou_air` leaves in `tenshou_move`, `src/s_pl1b.c:1283-1325`),
+    `if( c ) return ;` adds `c` false to what follows, and a counter or position counts as moved by the routine when it or a
+    routine it calls moves it. None where the kinds differ, a write waits for no kind or for another one, a routine it calls
+    in another way can leave the state, or a routine cannot be read."""
+    if name not in funcs:
+        return None, False
+    me = "ME"  # each routine's fighter parameter is read as `ME`, so a routine and the ones it calls compare alike
+
+    def fighter_text(fname: str, text: str) -> Optional[str]:
+        params = code_timing._params(funcs[fname])
+        return re.sub(rf"\b{re.escape(params[0])}\b", me, text) if params else None
+
+    stepped: set = set()
+    written: set = set()
+    for r in rr.reach_of(funcs, name):  # a counter or position the routine moves through a routine it calls
+        body = fighter_text(r, funcs[r].text) or ""
+        stepped |= {_norm(a or b) for a, b in _STEPPED_RE.findall(body)}
+        written |= {_norm(a or b) for a, b in _WRITTEN_RE.findall(body)}
+    enders = {n for n, f in rr.HOOKS.calls.items() if f is rr._c_end}
+    leaving: Dict[str, bool] = {}
+
+    def can_leave(callee: str) -> bool:
+        if callee not in leaving:
+            leaving[callee] = any(
+                _ROUTINE_WRITE_RE.search(funcs[r].text) or any(c in enders for c in _CALLEE_RE.findall(funcs[r].text))
+                for r in rr.reach_of(funcs, callee)
+            )
+        return leaving[callee]
+
+    def returns(n) -> bool:
+        return n is not None and (n.kind == "return" or (n.kind == "block" and bool(n.items) and n.items[-1].kind == "return"))
+
+    found: List[Tuple[tuple, object, bool]] = []
+
+    def walk_fn(fname: str, path: tuple, stack: tuple) -> bool:
+        """Walk the routine `fname` on the way `path`; False where it cannot be read."""
+        try:
+            tree = code_timing._tree(funcs[fname])
+        except Exception:  # a routine the reader cannot parse
+            return False
+        if isinstance(tree, Exception) or not code_timing._params(funcs[fname]):
+            return False
+
+        def walk(n, path: tuple, branch) -> None:
+            if n is None:
+                return
+            text = fighter_text(fname, n.text or "") or ""
+            if n.kind in ("expr", "return"):
+                own = any((m.group(1) or m.group(2)) == me for m in _ROUTINE_WRITE_RE.finditer(text))
+                callees = _CALLEE_RE.findall(text)
+                if own or any(c in enders for c in callees):
+                    found.append((path, branch, False))
+                    return
+                for c in callees:
+                    if c in funcs and c not in stack and c != fname and can_leave(c):
+                        # a routine called with the fighter is read in place; any other call that can leave is not timed
+                        if not (re.search(rf"\b{re.escape(c)}\s*\(\s*{me}\b", text) and walk_fn(c, path, stack + (c,))):
+                            found.append((path, branch, True))
+                return
+            if n.kind == "if":
+                walk(n.a, path + ((text, True),), n.a)
+                walk(n.b, path + ((text, False),), n.b)
+                return
+            if n.kind in ("while", "for", "do", "switch"):
+                walk(n.a, path + ((text if n.kind == "switch" else "", True),), branch)
+                return
+            walk(n.a, path, branch)
+            walk(n.b, path, branch)
+            after: tuple = ()
+            for i in n.items:
+                walk(i, path + after, branch)
+                if i.kind == "if" and i.b is None and returns(i.a):
+                    # `if( c ) return ;`: what follows runs only where `c` is false (`src/s_pl1b.c:1740`)
+                    after += ((fighter_text(fname, i.text or "") or "", False),)
+
+        walk(tree, path, tree)
+        return True
+
+    if not walk_fn(name, (), (name,)):
+        return None, False
+    hit_re = re.compile(rf"\b{re.escape(me)}\s*->\s*hit_flag\b")
+    kinds = set()
+    keeps = True
+    for path, branch, through_call in found:
+        timing: set = set()
+        taken = True
+        for text, pol in path:
+            if not text:
+                timing.add("other")  # a loop
+            elif hit_re.search(text):
+                v, w = _hit_value(text, me, hit_flag), _hit_value(text, me, 0)
+                if v is None:
+                    timing.add("other")
+                elif bool(v) != pol:
+                    taken = False  # a branch this pass does not take
+                    break
+                elif w is None or bool(w) != bool(v):
+                    timing.add("hit")
+            else:
+                k = _cond_kind(text, me, stepped, written)
+                if k:
+                    timing.add(k)
+        if not taken:
+            continue
+        if len(timing) > 1:
+            timing.discard("hit")  # the hit picks one of the writes that another test times (`src/s_pl2b.c:1443-1475`)
+        kind = "other" if through_call or len(timing) != 1 else timing.pop()
+        kinds.add(kind)
+        if kind == "type" and "pl_char_set" in code_timing._node_text(branch):
+            keeps = False
+    if len(kinds) != 1:
+        return None, False
+    kind = kinds.pop()
+    return (kind, keeps) if kind in ("end", "type", "counter") else (None, False)
+
+
+def _stop_jumps(rows: Sequence[Tuple[int, int, int]], hit_row: int) -> bool:
+    """A row from the hit row on whose `cg_prm` makes `pl_frame_jump` load another row than the next (bit 7 with bit 6 or the
+    low nibble, `src/pl_sub.c:1597-1612`): the stop can then pass a row without loading its `cg_type`."""
+    return any((r[1] & 0x80) and (r[1] & 0x4F) for r in rows[max(hit_row, 0):])
+
+
+def stop_gain_rule(funcs, run: rr.RoutineRun, tick: int, hit_flag: int, rows, hit_row: int) -> Optional[bool]:
+    """Rule A: whether the gain of the hit stop is taken for a move the routine run times. The state that holds the hit is the
+    one whose routine steps the animation on the run's tick after the hit tick `tick` (the first tick after the stop), and its
+    routine decides (`leave_kind`): True where it ends on the animation's END, False where it ends on a counter or a position
+    it moves (the stop freezes both), None where it cannot be told. A state that ends on `cg_type` without setting an
+    animation hands the same animation to the next state, which decides in its place, provided the stop loads every row in
+    order (`_stop_jumps`): the step copies the whole row, `cg_type` included (`src/pl_char.c:105`, `src/pl_sub.c:1610`)."""
+    steps = [(t, f) for t, f in run.steppers if t > tick]
+    if not steps or steps[0][0] != tick + 1:
+        return None
+    name = steps[0][1]
+    seen = set()
+    while True:
+        kind, keeps = leave_kind(funcs, name, hit_flag)
+        if kind == "end":
+            return True
+        if kind == "counter":
+            return False
+        if kind != "type" or not keeps or _stop_jumps(rows, hit_row):
+            return None
+        seen.add(name)
+        name = next((f for t, f in steps if f not in seen), "")
+        if not name:
+            return None
+
+
+def _raw_tick(run: rr.RoutineRun, counted: int) -> Optional[int]:
+    """The run's tick whose counted number (`timing_from_run`: the uncounted ticks before it left out) is `counted`."""
+    unc = set(run.uncounted)
+    for t in run.ticks:
+        if t.tick not in unc and t.tick - sum(1 for x in unc if x < t.tick) == counted:
+            return t.tick
+    return None
+
+
+def run_timed_advantage(
+    data: fd.PlDatCharData,
+    run: rr.RoutineRun,
+    timing: fd.TimingResult,
+    hit: fd.HitData,
+    ref_damage: Dict[int, int],
+    shot,
+    others,
+    steps: bool,
+    guarded,
+) -> fd.Advantage:
+    """The advantage of a move the routine run times, where neither re-arm reader gives it (task 9e).
+
+    Rule A: the gain of the hit stop is taken only where the state that holds the hit ends on its animation's END
+    (`stop_gain_rule`); where that cannot be told the column is unknown. It is decided only where the gain is not 0. The hit
+    column decides it with `hit_flag` at HR_HIT (`HIT_ON_HIT`) on the whiff pass, the block column with HR_HIT | HR_GUARD
+    (`routine_run.HIT_GUARDED`) on the guarded pass.
+
+    Rule B: the run is a whiff pass (`hit_flag` 0). Where a routine reads `hit_flag` after the hit tick, the block column
+    takes its busy ticks from the guarded pass, `guarded(T, S)` (`routine_run_of` with `guard`), and is unknown where that
+    pass gives None. Where no routine reads it, the guarded pass is the whiff pass and it is not run."""
+    adv = fd.compute_advantage(timing, hit, ref_damage, shot=shot, other_hits=others, stop_steps=steps)
+    T = _raw_tick(run, timing.hit_tick)
+    src = mc._load_src(SRC_ROOT / "src" / f"s_pl{data.char_id:02x}.c")
+    if T is None or src is None:
+        return adv
+    blk_run: Optional[rr.RoutineRun] = run
+    blk_timing = timing
+    if any(t > T for t in run.hit_reads):
+        blk_run = guarded(T, hit.hit_stop)
+        if blk_run is not None:
+            blk_timing = dataclasses.replace(timing, total=blk_run.total - len(blk_run.uncounted))
+    gain = fd.hit_stop_gain(timing.rows, timing.hit_row, hit.hit_stop, timing.image, timing.image_ofs) if steps else 0
+    hit_rule: Optional[bool] = True
+    blk_rule: Optional[bool] = True
+    if gain:
+        hit_rule = stop_gain_rule(src.funcs, run, T, HIT_ON_HIT, timing.rows, timing.hit_row)
+        if blk_run is not None:
+            blk_rule = stop_gain_rule(src.funcs, blk_run, T, rr.HIT_GUARDED, timing.rows, timing.hit_row)
+    on_hit = adv.on_hit
+    if hit_rule is False:
+        on_hit = fd.compute_advantage(timing, hit, ref_damage, shot=shot, other_hits=others, stop_steps=False).on_hit
+    elif hit_rule is None and adv.reaction is None:
+        on_hit = "-"
+    on_block = adv.on_block
+    if blk_run is None or blk_rule is None:
+        on_block = "-"
+    elif blk_timing is not timing or blk_rule is False:
+        on_block = fd.compute_advantage(blk_timing, hit, ref_damage, shot=shot, other_hits=others, stop_steps=bool(blk_rule) and steps).on_block
+    return dataclasses.replace(adv, on_hit=on_hit, on_block=on_block)
 
 
 def fill_timing(
@@ -949,7 +1261,16 @@ def fill_timing(
         others = rearm.run_other_hits(data, run, timing, atck_no) if from_run is not None else ()
         # a routine that clears `cg_prm` after its step leaves nothing for the hit stop to step (`rearm.normal_prm_clear`)
         steps = not (nml and rearm.normal_prm_clear(data.char_id, *nml))
-        adv = fd.compute_advantage(adv_basis or timing, hit, ref_damage, shot=shot, other_hits=others, stop_steps=steps)
+        if from_run is not None and run is not None and adv_basis is None and not timing.projectile:
+
+            def guarded(t: int, stop: int) -> Optional[rr.RoutineRun]:
+                return routine_run_of(
+                    data, states, row.routines, level, airborne, freeze, use_run, facing, sp_type, presses, act_st, routine_2, guard=(t, stop)
+                )
+
+            adv = run_timed_advantage(data, run, timing, hit, ref_damage, shot, others, steps, guarded)
+        else:
+            adv = fd.compute_advantage(adv_basis or timing, hit, ref_damage, shot=shot, other_hits=others, stop_steps=steps)
     hold_start = timing.hold_before_active
     hold_end = timing.hold_after_active or (timing.projectile and timing.has_hold)
     row.st = "-" if hold_start else str(timing.startup)

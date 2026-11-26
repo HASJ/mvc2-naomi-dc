@@ -2882,6 +2882,22 @@ class TwinTypeRowTests(unittest.TestCase):
         self.assertIn("Dur:1152F", row.props)
 
 
+@need_disc
+class GuardedBlockRowTests(unittest.TestCase):
+    """Task 9e: Sabretooth's block column, from the guarded pass (Rule B) and the gain of the stop (Rule A).
+
+    Berserk Barrage: on a guard `berserk_move` sets `timer0 = 1` and leaves on `!-- pl_w->timer0` (`src/s_pl2b.c:1040-1042`), a
+    counter, so the stop gains it nothing. The measured rows are `RES 2b sp_berserk:LP ... KD -15` and `RES 2b sp_berserk:HP ...
+    KD -15` (`tools/movelist_measured.txt:1439-1440`); no trace covers them. Berserker Claw X leaves `clawx_rush` on `!-- pl_w->timer0`
+    (`src/s_pl2b.c:1443`), where the hit only picks the branch (`:1444`); measured `RES 2b sp_clawx:* ... KD -28` (`:1444`)."""
+
+    def test_the_rows_agree_with_the_measurement(self):
+        rows = _page_rows(0x2B)
+        for move_id, blk in (("sp_berserk:LP", "-15"), ("sp_berserk:HP", "-15"), ("sp_clawx:*", "-28")):
+            with self.subTest(move_id=move_id):
+                self.assertEqual(rows[move_id].computed["blk"], blk)
+
+
 def _assist_rows(char_id: int) -> Dict[str, "gm.AssistRow"]:
     page = gm.build_page(REPO, char_id, DISC, bounce_rules=gm.c_data.parse_bounce_rules(REPO), ref_damage={})
     return {a.slot: a for a in page.assists}

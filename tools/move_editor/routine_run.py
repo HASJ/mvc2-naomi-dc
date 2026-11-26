@@ -78,6 +78,8 @@ class RoutineRun:
     # followed to the end, or a work of a file that is not anchored hit
     shot_hits: Optional[Tuple[Tuple[int, Optional[int]], ...]] = None
     moved: Tuple[Tuple[int, str], ...] = ()  # (tick, kind) of each write to the fighter's position (stage 4.3b, `FloatEval.assign`)
+    steppers: Tuple[Tuple[int, str], ...] = ()  # (tick, routine) of each `pl_char_move` of the fighter by its move's routines
+    hit_reads: Tuple[int, ...] = ()  # the ticks on which a routine (the main one included) reads the fighter's `hit_flag`
 
 
 # ---------------------------------------------------------------------------
@@ -524,6 +526,8 @@ class Work:
         written or poisoned); `target_w` reads an opaque pointer whose fields read None; the rest read None. The effect stage's
         works answer some of them (`routine_run_effects.EffectWork`)."""
         if name == "hit_flag":
+            if self is m.fighter:
+                m.hit_reads.append(m.tick)
             return None if "hit_flag" in self.poisoned else self.fields.get("hit_flag")
         if name == "target_w" and self is m.fighter:
             return OpaquePtr("target_w")
@@ -1011,6 +1015,9 @@ class Machine:
         self.spawned: List[Work] = []  # the work each `spawns` entry returned to the fighter's routine
         self.states: List[RunState] = []
         self.ticks: List[RunTick] = []
+        self.steppers: List[Tuple[int, str]] = []
+        self.hit_reads: List[int] = []
+        self.guard: Optional[Tuple[int, int]] = None  # (hit tick, hit stop) of the guarded pass (`routine_run`'s `guard`)
         self.stop_window: Tuple[int, int] = (0, -1)  # ticks whose `game_stop` the fighter's own routine reads as set
         self.flash_tick: Optional[int] = None
         self.cur_func = ""
@@ -1401,7 +1408,14 @@ class Machine:
                 return 1
             return int(self.test(self.ev(n[3], vars_, fn), ("right of " + op)))
         if op in ("&&", "||"):
-            lv = self.ev(n[2], vars_, fn)
+            try:
+                lv = self.ev(n[2], vars_, fn)
+            except Unknown:
+                # the guarded pass: a pure left side the run cannot read (the opponent's work, `em_w`) is decided by a pure
+                # right side as below, such as `em->work_kind == W_PL && !( pl_w->hit_flag & ( HR_GUARD | HR_ARMOR ) )`
+                if self.guard is None or not (_pure_expr(n[2]) and _pure_expr(n[3])):
+                    raise
+                lv = None
             if lv is None and _pure_expr(n[3]):
                 rv = self.ev(n[3], vars_, fn)
                 if op == "&&" and rv == 0:
@@ -2008,6 +2022,8 @@ def _c_char_set2(m: Machine, w: Work, a: Sequence[Value]) -> Value:
 
 
 def _c_char_move(m: Machine, w: Work, a: Sequence[Value]) -> Value:
+    if w is m.fighter and not m.join_unknown:
+        m.steppers.append((m.tick, m.cur_func))
     return m.char_move(w)
 
 
@@ -2061,10 +2077,11 @@ def _c_renda_ck(m: Machine, w: Work, a: Sequence[Value]) -> Value:
 
 
 def _c_sp_catch_ck(m: Machine, w: Work, a: Sequence[Value]) -> Value:
-    """`pl_sp_catch_ck` (`src/pl_act.c:777-794`): returns 0 at `:781` when `!(pl_w->hit_flag & HR_HIT)` (`0x80`). Otherwise
-    the check reads `em_w` and the opponent's state, which the run does not hold."""
+    """`pl_sp_catch_ck` (`src/pl_act.c:777-794`): returns 0 at `:781` when `!(pl_w->hit_flag & HR_HIT)` (`0x80`), and with
+    HR_GUARD set (the guarded pass) at `:782` or `:783`, whatever `em_w` holds. Otherwise the check reads `em_w` and the
+    opponent's state, which the run does not hold."""
     hf = m.read(w, "hit_flag")
-    if isinstance(hf, int) and not (hf & 0x80):
+    if isinstance(hf, int) and (not (hf & 0x80) or hf & 0x01):
         return 0
     raise Unknown("pl_sp_catch_ck with hit_flag set or unknown")
 
@@ -2103,7 +2120,22 @@ def _c_sp_ok_ck(m: Machine, w: Work, a: Sequence[Value]) -> Value:
                 raise Unknown("sp_ok_ck in N_SPECIAL where the custom special-cancel branch may be taken")
         if isinstance(hf, int) and not (hf & 0x80):
             return 0
+        # with the custom branch not taken, `:1350-1351` returns 0 unless the fighter is Akuma (`include/fighter.h`): a hit or
+        # a guarded hit of any other fighter's special answers 0
+        if isinstance(pl_type, int) and pl_type != _pl_akuma():
+            return 0
     raise Unknown("sp_ok_ck outside N_SUPER / non-hit N_SPECIAL")
+
+
+_akuma: List[int] = []
+
+
+def _pl_akuma() -> int:
+    """`PL_AKUMA` of `include/fighter.h`, the one fighter `sp_ok_common_ck` lets cancel a special on a hit (`src/pl_com.c:1350`)."""
+    if not _akuma:
+        text = ct.strip_comments((REPO_ROOT / "include" / "fighter.h").read_text(encoding="utf-8", errors="replace"))
+        _akuma.append(int(file_defines(text)["PL_AKUMA"], 0))
+    return _akuma[0]
 
 
 def install_core(h: Hooks) -> None:
@@ -2155,8 +2187,12 @@ def routine_run(
     act_st: Optional[int] = None,
     file_defs: Optional[Mapping[str, str]] = None,
     routine_2: Optional[int] = None,
+    guard: Optional[Tuple[int, int]] = None,
 ) -> Optional[RoutineRun]:
     """Call the move's dispatcher `entry` once per tick until a call ends the move; None where the run cannot tell.
+
+    `guard` is `(T, S)`: the guarded pass of the block column (`_guard_hit`). The move's attack is guarded on tick T and the
+    hit stop is S ticks long; the run's tick T + 1 is the game's first tick after the stop. None is the whiff pass.
 
     `freeze` is the super freeze length (needed only for a flash called with `stop_move_flag` set); `int_tables` are the
     file's integer tables (`move_catalog._Src.int_tables`: `charge_time[]`); `airborne` says the move starts in the air
@@ -2173,6 +2209,7 @@ def routine_run(
         return None
     m = Machine(funcs, tables, consts, data, level, freeze, HOOKS, int_tables, airborne, facing, main, sp_type, presses, act_st, file_defs, routine_2)
     m.entry = entry
+    m.guard = guard
     try:
         for h in HOOKS.on_start:
             h(m)
@@ -2190,6 +2227,8 @@ def routine_run(
         uncounted=tuple(m.uncounted),
         spawns=tuple(m.spawns),
         trace=tuple(m.trace),
+        steppers=tuple(m.steppers),
+        hit_reads=tuple(m.hit_reads),
     )
     for h in HOOKS.result:
         res = replace(res, **h(m))
@@ -2224,12 +2263,39 @@ def _run_ticks(m: Machine, entry: str, limit: int) -> int:
         )
         for h in m.hooks.after_fighter:
             h(m, t)
+        if m.guard is not None:
+            if t == m.guard[0]:
+                _guard_hit(m)
+            elif t > m.guard[0] and fighter.fields.get("hit_flag") != HIT_GUARDED:
+                # a re-arm (`HIT_RESET`, `include/pl_def.h:22-26`) or a write of the routine: a later box may or may not
+                # touch the guard again, so the field is one the run does not hold from here on
+                fighter.poisoned.add("hit_flag")
         if m.flash_tick == t and m.stop_window[1] < t and not m._freeze_stepped and fighter.fields.get("cg_prm", 0) < 0:  # type: ignore[operator]
             if m.freeze is None:
                 raise Unknown("a flash on a row with cg_prm < 0 and no freeze length")
             for _ in range(m.freeze):
                 m.frame_jump(fighter)
     raise Unknown(f"the move does not end in {limit} ticks")
+
+
+# `hit_flag` after a guarded hit on a fighter: `hit_ck0` sets HR_HIT (`src/hit.c:146`, kind 0 for a player) and `guard_set`
+# adds HR_GUARD (`src/pl_dmg.c:561`); the field is a Sint8 (`include/pl_work.h:146`), so 0x81 reads -127 (`include/pl_work.h:544`,
+# `:548`)
+HIT_GUARDED = _wrap(0x80 | 0x01, 8, True)
+
+
+def _guard_hit(m: Machine) -> None:
+    """The hit of the guarded pass, after the move's call of the hit tick: the hit check runs after the move routines in the
+    same frame (`src/s_play.c:347-348`). The S ticks of the hit stop follow. In each the main routine runs with `hit_stop`
+    above 0 (`src/pl_main.c:255`) and the move's routine does not (`src/pl_main.c:259-266`), so the run's next tick is the
+    first after the stop. The animation is not stepped in the stop: the gain of the stop is the caller's (`stop_gain_rule`)."""
+    f = m.fighter
+    f.fields["hit_flag"] = HIT_GUARDED
+    f.poisoned.discard("hit_flag")
+    for left in range(m.guard[1], 0, -1):  # type: ignore[index]
+        f.fields["hit_stop"] = left
+        m.run_main()
+    f.fields["hit_stop"] = 0
 
 
 # ---------------------------------------------------------------------------
