@@ -398,7 +398,8 @@ void frame_data_personal_sites_free(FdPersonalSites *v);
 const IntVec *frame_data_assist_steps(const char *repo_root);
 const StrList *frame_data_assist_type_list(const char *repo_root);
 const IntVec *frame_data_assist_offsets(const char *repo_root);
-/* clear_source_caches: the select-screen tables (the command normals' cache is the next task's). */
+/* clear_source_caches: forget what was read from src/, the select-screen tables and offsets (_SEL_TYPE_CACHE) and the
+ * command normals' source (_NML_CACHE, frame_data_cmd_caches_clear): call it after the source files change. */
 void frame_data_clear_source_caches(void);
 
 /* parse_assist_details and parse_assists (out cleared first). parse_assists is the macro and name of each slot of

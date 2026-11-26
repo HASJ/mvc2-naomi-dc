@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "frame_data.h"
+#include "frame_data_cmd.h"
 #include "pyre.h"
 #include "util.h"
 
@@ -396,6 +397,7 @@ void frame_data_clear_source_caches(void)
     size_t it = 0;
     const char *k;
     SmapVal v;
+    frame_data_cmd_caches_clear(); /* _NML_CACHE.clear() */
     if (!fd_caches_ready) return;
     while (smap_next(&fd_sel_cache, &it, &k, &v)) {
         FdSelTypes *st = v.p;

@@ -4,10 +4,12 @@
  * PlainNormalPickTests and CommandMoveExtractionTests that call these functions directly). Every expected value is in
  * frame_data_cmd_cases.inc, which handoff/py/fd3_cases.py writes from the Python. The loops over characters
  * (test_dispatcher_plain_normals_are_not_rows, test_character_without_redirects_is_unchanged, test_every_character_parses)
- * are the Python tests' own assertions. */
+ * are the Python tests' own assertions. source_cache_case checks that frame_data_clear_source_caches forgets the
+ * command normals' source, as the Python's clear_source_caches forgets _NML_CACHE. */
 #include <stdlib.h>
 #include <string.h>
 
+#include "frame_data.h"
 #include "frame_data_cmd.h"
 #include "test.h"
 #include "util.h"
@@ -165,6 +167,73 @@ static void loop_cases(void)
     }
 }
 
+/* clear_source_caches (frame_data.py): it also forgets the command normals' source (_NML_CACHE). On a copy of what the
+ * reader needs under test_tmp(), Ryu's first lever test (src/s_pl00.c, "atck_lever & KEY_FORWARD", 6+HP) becomes
+ * KEY_BACK: the cached answer stays 6+HP until frame_data_clear_source_caches, then the reader gives 4+HP. */
+
+static bool has_command(const char *root, const char *command)
+{
+    FdCommandNormalVec v = frame_data_extract_command_normals(root, 0x00);
+    bool found = false;
+    for (size_t k = 0; k < v.n && !found; k++) found = !strcmp(v.v[k].command, command);
+    frame_data_command_normals_free(&v);
+    return found;
+}
+
+static void copy_to(const char *from_dir, const char *to_dir, const char *name)
+{
+    char *from = util_path_join(from_dir, name), *to = util_path_join(to_dir, name);
+    size_t n;
+    unsigned char *b = util_read_bytes(from, &n);
+    if (!b || !util_write_bytes(to, b, n)) util_die("cannot copy %s to %s", from, to);
+    free(b);
+    free(from);
+    free(to);
+}
+
+static void source_cache_case(void)
+{
+    char *root = util_path_join(test_tmp(), "frame_data_cmd_cache");
+    char *sd = util_path_join(root, "src"), *id = util_path_join(root, "include");
+    char *real_src = util_path_join(test_root(), "src"), *real_inc = util_path_join(test_root(), "include");
+    char *path = util_path_join(sd, "s_pl00.c"), *text, *at, *changed;
+    StrList hs;
+    if (!util_mkdirs(sd) || !util_mkdirs(id)) util_die("cannot create %s", root);
+    copy_to(real_src, sd, "s_pl00.c");
+    hs = util_list_dir(real_inc, "pl*_def.h"); /* plXX_def.h and pl_def.h */
+    for (size_t i = 0; i < hs.n; i++) copy_to(real_inc, id, hs.v[i]);
+    strlist_free(&hs);
+    frame_data_clear_source_caches();
+    CHECK(has_command(root, "6+HP"));
+    CHECK(!has_command(root, "4+HP"));
+    text = util_read_text(path);
+    at = text ? strstr(text, "atck_lever & KEY_FORWARD") : NULL;
+    CHECK(at != NULL);
+    if (at) {
+        StrBuf sb;
+        sb_init(&sb);
+        sb_putn(&sb, text, (size_t)(at - text));
+        sb_puts(&sb, "atck_lever & KEY_BACK");
+        sb_puts(&sb, at + strlen("atck_lever & KEY_FORWARD"));
+        changed = sb_take(&sb);
+        if (!util_write_bytes(path, changed, strlen(changed))) util_die("cannot write %s", path);
+        free(changed);
+        CHECK(has_command(root, "6+HP")); /* the cached source */
+        CHECK(!has_command(root, "4+HP"));
+        frame_data_clear_source_caches();
+        CHECK(!has_command(root, "6+HP")); /* the changed source */
+        CHECK(has_command(root, "4+HP"));
+    }
+    frame_data_clear_source_caches();
+    free(text);
+    free(path);
+    free(real_src);
+    free(real_inc);
+    free(sd);
+    free(id);
+    free(root);
+}
+
 void suite_frame_data_cmd(void)
 {
     lever_cases();
@@ -173,4 +242,5 @@ void suite_frame_data_cmd(void)
     plain_cases();
     loop_cases();
     frame_data_cmd_caches_clear();
+    source_cache_case();
 }
