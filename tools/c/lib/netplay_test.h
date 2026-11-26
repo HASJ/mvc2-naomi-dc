@@ -1,7 +1,8 @@
-/* netplay_test: what the two netplay tests share, the C port of the helpers of tools/test_netplay_e2e.py that
- * tools/test_netplay_match.py imports too (free_tcp_port, free_udp_port, http_json, http_bytes, spawn_mvc2dc,
- * run_mvc2dc, without_played_at, make_synthetic_ko_replay) and of test_netplay_match.py's forged_packets, with the
- * small parts of Python both programs need (tempfile.mkdtemp, shutil.rmtree, Path.rglob, time, the str of an exception).
+/* netplay_test: what the two netplay tests share, the C port of the helpers of the former tools/test_netplay_e2e.py
+ * that the former tools/test_netplay_match.py imported too (free_tcp_port, free_udp_port, http_json, http_bytes,
+ * spawn_mvc2dc, run_mvc2dc, without_played_at, make_synthetic_ko_replay) and of test_netplay_match.py's
+ * forged_packets, with the small parts of Python both programs need (tempfile.mkdtemp, shutil.rmtree, Path.rglob, time,
+ * the str of an exception). The two Python files were deleted after ac79b0e, when the C programs passed a real run.
  *
  * A call that can fail as the Python raises returns false and sets *err to a malloc'ed text that stands for str() of the
  * Python exception. Paths are UTF-8 with Windows separators ("str(path)"); np_posix gives Path.as_posix().
@@ -34,14 +35,14 @@ NpBytes np_without_played_at(const unsigned char *data, size_t len);
 /* make_synthetic_ko_replay(patch_id, p1_id, p2_id, p1_name, p2_name): the 216-byte header, the payload and the checksum. */
 NpBytes np_synthetic_ko_replay(const char *patch_id, const char *p1_id, const char *p2_id, const char *p1_name,
                                const char *p2_name);
-/* forged_packets() of test_netplay_match.py, in its order. *count gets the number of packets. */
+/* forged_packets() of the former test_netplay_match.py, in its order. *count gets the number of packets. */
 NpBytes *np_forged_packets(size_t *count);
 void np_bytes_free(NpBytes *b);
 bool np_bytes_equal(NpBytes a, NpBytes b);
 
 /* --dump DIR: write the byte products of the pure functions into dir, one file each (ko_replay.mvc2r,
- * ko_replay_without_played_at.mvc2r, packet_000.bin ...). handoff/py/np_dump.py writes the same from the Python.
- * Returns the exit code. */
+ * ko_replay_without_played_at.mvc2r, packet_000.bin ...). The scratch handoff/py/np_dump.py wrote the same from the
+ * Python. Returns the exit code. */
 int np_dump(const char *dir);
 
 /* ---- ports and HTTP ---- */

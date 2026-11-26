@@ -1,6 +1,6 @@
-/* test_netplay_e2e: the C port of tools/test_netplay_e2e.py, the end-to-end check of netplay: the coordinator server
- * (netplay-server.exe), two game instances through its relay, the replay upload and search, the leaderboard, the signed
- * patch fetch, and a direct serverless P2P match.
+/* test_netplay_e2e: the C port of the former tools/test_netplay_e2e.py (deleted after ac79b0e), the end-to-end check of
+ * netplay: the coordinator server (netplay-server.exe), two game instances through its relay, the replay upload and
+ * search, the leaderboard, the signed patch fetch, and a direct serverless P2P match.
  *
  *   test_netplay_e2e              run every step (it starts the server and the game, each hidden, none takes the focus)
  *   test_netplay_e2e --dump DIR   start nothing: write the byte products of the pure functions into DIR (np_dump)

@@ -1,5 +1,5 @@
-/* test_netplay_match: the C port of tools/test_netplay_match.py, the two-instance loopback checks of netplay's one replay
- * per match (no server needed).
+/* test_netplay_match: the C port of the former tools/test_netplay_match.py (deleted after ac79b0e), the two-instance
+ * loopback checks of netplay's one replay per match (no server needed).
  *
  * Each scenario starts two `mvc2dc.exe --p2p ... --net-bot` instances (minimized, hidden, no focus) over loopback and
  * reads their logs and replay files:
