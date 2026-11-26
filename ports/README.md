@@ -366,8 +366,9 @@ The pages are the 59 `movelists/char_XX.ml` files installed next to the executab
 `tools/gen_movelists.py` from the move editor's data (`tools/move_editor/frame_data.py`) and the hand-written
 `tools/move_editor/move_overrides/char_XX.json` (names, traits, assist notes, measurement hints). It also writes `docs/movelists/*.txt`,
 the measurement jobs, one file per character (`tools/movelist_measure_jobs/char_XX.txt`), and a computed-versus-measured report (`docs/movelists/mismatches.md`). `python tools/gen_movelists.py --check` verifies them.
-`python tools/measure_movelists.py --all` (or `--chars 00,05`) measures the moves in the game, with `mvc2dc.exe --measure-movelist=<jobs> --measure-out=<out>`
+`python tools/measure_movelists.py --all` (or `--chars 00,05`, or `--moves 14:sp_seiten:HP` for single moves by their `mismatches.json` key `<char>:<move id>`) measures the moves in the game, with `mvc2dc.exe --measure-movelist=<jobs> --measure-out=<out>`
 (`port/training/training_measure.c`), in batches with no window focus, and merges the results into one file per character, `tools/movelist_measured/char_XX.txt`, which the generator reads.
+With `--moves` only the rows asked are measured and replaced, and only their characters are regenerated.
 A measured value wins over the computed one. A move the harness cannot measure keeps its computed value.
 All 56 playable characters have curated `[FULL]` pages (`full_page: true` in their override file) with in-game `[M]` measurement; the 3 unselectable Abyss forms (18..1a) keep the automatic `[C]` pages. `mvc2dc.exe --movelist-check` is the headless self-test.
 

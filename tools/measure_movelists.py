@@ -4,22 +4,29 @@
     python tools/measure_movelists.py --chars 00,05    # measure some characters
     python tools/measure_movelists.py --all            # measure all 59 (several batches)
     python tools/measure_movelists.py --all --no-gen   # measure only, do not regenerate the movelists
+    python tools/measure_movelists.py --moves 14:sp_seiten:HP,00:norm_5lp   # measure single moves
 
 The jobs come from tools/movelist_measure_jobs/char_XX.txt, one file per character (written by gen_movelists.py).
 Characters are measured in batches by `mvc2dc.exe --measure-movelist=<jobs> --measure-out=<out>` run from ports/build-dist/
 with no window and no focus. Results are merged by (character, move id) into tools/movelist_measured/char_XX.txt, one
 file per character (only the files whose text changed are written), so characters that were not measured keep their
 earlier results; gen_movelists.py then picks that folder up automatically.
+
+With --moves a key is a key of docs/movelists/mismatches.json, `<char>:<move id>` (the move id may hold a colon). The
+game gets each named character's CHAR line and only the JOB lines whose move id is asked; only those rows replace their
+earlier results (the character's other rows stay), and only the named characters are regenerated afterwards. A key
+that matches no JOB line stops the program before the game starts.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 TOOLS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parent
@@ -66,6 +73,39 @@ def batch_text(blocks: Dict[int, List[str]], chars: Sequence[int]) -> str:
     return "\n".join(out) + "\n"
 
 
+def parse_moves(spec: str) -> Dict[int, List[str]]:
+    """{char_id: [move id, ...]} from `--moves` keys `<char>:<move id>`, in the order given. Raises ValueError on a bad key."""
+    out: Dict[int, List[str]] = {}
+    for tok in spec.split(","):
+        tok = tok.strip()
+        if not tok:
+            continue
+        char, sep, move_id = tok.partition(":")
+        if not sep or not move_id or not re.fullmatch(r"[0-9a-fA-F]{1,2}", char):
+            raise ValueError(f"bad move key {tok!r}: expected <char>:<move id>, e.g. 14:sp_seiten:HP")
+        ids = out.setdefault(int(char, 16), [])
+        if move_id not in ids:
+            ids.append(move_id)
+    return out
+
+
+def select_moves(blocks: Dict[int, List[str]], moves: Dict[int, List[str]]) -> Tuple[Dict[int, List[str]], List[str]]:
+    """(blocks of the characters of `moves` with their CHAR line and only the JOB lines of the move ids asked, the keys
+    that match no JOB line). A JOB line's move id is its second field, the same text as a mismatch entry's move_id."""
+    picked: Dict[int, List[str]] = {}
+    unknown: List[str] = []
+    for cid, ids in moves.items():
+        lines = blocks.get(cid, [])
+        jobs = {line.split("\t")[1]: line for line in lines[1:] if len(line.split("\t")) > 1}
+        for mid in ids:
+            if mid not in jobs:
+                unknown.append(f"{cid:02x}:{mid}")
+        if lines:
+            want: Set[str] = set(ids)
+            picked[cid] = [lines[0]] + [line for line in lines[1:] if line.split("\t")[1] in want]
+    return picked, unknown
+
+
 def make_batches(chars: Sequence[int], size: int) -> List[List[int]]:
     size = max(1, size)
     return [list(chars[i : i + size]) for i in range(0, len(chars), size)]
@@ -93,6 +133,13 @@ def merge_results(old: Dict[Key, str], new: Dict[Key, str]) -> Dict[Key, str]:
     """A character measured again loses its old rows (a move id that is gone must not linger); the rest is kept."""
     fresh = {k[0] for k in new}
     merged = {k: v for k, v in old.items() if k[0] not in fresh}
+    merged.update(new)
+    return merged
+
+
+def merge_moves(old: Dict[Key, str], new: Dict[Key, str]) -> Dict[Key, str]:
+    """For --moves: only the rows measured replace their earlier results; every other row is kept where it was."""
+    merged = dict(old)
     merged.update(new)
     return merged
 
@@ -180,9 +227,13 @@ def measure(
     batch: int,
     timeout: int,
     runner=run_batch,
+    moves: Optional[Dict[int, List[str]]] = None,
 ) -> Tuple[Dict[Key, str], List[str]]:
-    """Measures `chars` with their job files in `jobs_dir`; returns (new result rows, problems)."""
+    """Measures `chars` with their job files in `jobs_dir` (with `moves`, only those move ids); returns (new result
+    rows, problems)."""
     blocks = parse_jobs(gm.read_jobs(jobs_dir, chars))
+    if moves is not None:
+        blocks = select_moves(blocks, moves)[0]
     missing = [c for c in chars if c not in blocks]
     problems = [f"no jobs for character {c:02x}" for c in missing]
     todo = [c for c in chars if c in blocks]
@@ -216,6 +267,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     which = ap.add_mutually_exclusive_group(required=True)
     which.add_argument("--chars", help="comma-separated hex ids, e.g. 00,05")
     which.add_argument("--all", action="store_true", help="measure every character that has a job file")
+    which.add_argument("--moves", help="comma-separated mismatch keys <char>:<move id>, e.g. 14:sp_seiten:HP")
     ap.add_argument("--batch", type=int, default=DEFAULT_BATCH, help="characters per game run (default %(default)s)")
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="seconds per game run (default %(default)s)")
     ap.add_argument("--no-gen", action="store_true", help="do not regenerate the movelists afterwards")
@@ -231,10 +283,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not outs.jobs.exists():
         print(f"FAIL {outs.jobs} is missing: run tools/gen_movelists.py first", file=sys.stderr)
         return 2
-    chars = [cid for cid, _ in gm.char_files(outs.jobs)] if args.all else gm.parse_chars(args.chars)
+    moves: Optional[Dict[int, List[str]]] = None
+    if args.moves is not None:
+        try:
+            moves = parse_moves(args.moves)
+            unknown = select_moves(parse_jobs(gm.read_jobs(outs.jobs, list(moves))), moves)[1]
+        except ValueError as e:
+            print(f"FAIL {e}", file=sys.stderr)
+            return 2
+        if not moves:
+            print("FAIL --moves names no key", file=sys.stderr)
+            return 2
+        if unknown:
+            print(f"FAIL no JOB line in {outs.jobs.name} for {', '.join(unknown)}", file=sys.stderr)
+            return 2
+        chars = list(moves)
+    else:
+        chars = [cid for cid, _ in gm.char_files(outs.jobs)] if args.all else gm.parse_chars(args.chars)
 
-    new_rows, problems = measure(chars, dist, outs.jobs, args.batch, args.timeout)
-    merged = merge_results(read_results(outs.measured), new_rows)
+    new_rows, problems = measure(chars, dist, outs.jobs, args.batch, args.timeout, moves=moves)
+    merged = (merge_moves if moves is not None else merge_results)(read_results(outs.measured), new_rows)
     if new_rows:
         write_results(outs.measured, merged)
     print(f"measured {len(new_rows)} rows for {len(chars)} characters; {outs.measured.name} now holds {len(merged)}")
@@ -242,7 +310,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("PROBLEM", p)
 
     if not args.no_gen and new_rows:
-        rc = gm.main(["--repo-root", str(root), "--out-root", str(root)])
+        subset = ["--chars", ",".join(f"{c:02x}" for c in chars)] if moves is not None else []
+        rc = gm.main(["--repo-root", str(root), "--out-root", str(root)] + subset)
         if rc != 0:
             return rc
     return 1 if problems else 0
