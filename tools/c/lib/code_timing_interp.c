@@ -744,13 +744,19 @@ static bool look_cb(void *ctx, const char *name, int64_t *out)
     return ct_interp_lookup_in(c->it, c->st, c->fr, name, out);
 }
 
-static bool ct_interp_value(const CtInterp *it, const char *text, const CtState *st, const CtFrame *fr, int64_t *out)
+bool ct_interp_value_base(const CtInterp *it, const char *text, const CtState *st, const CtFrame *fr, int64_t *out)
 {
     LookCtx c;
     c.it = it;
     c.st = st;
     c.fr = fr;
     return code_timing_evaluate(text, look_cb, &c, out);
+}
+
+static bool ct_interp_value(const CtInterp *it, const char *text, const CtState *st, const CtFrame *fr, int64_t *out)
+{
+    if (it->hooks && it->hooks->value) return it->hooks->value(it->hooks->ctx, it, text, st, fr, out);
+    return ct_interp_value_base(it, text, st, fr, out);
 }
 
 bool ct_interp_value_of(const CtInterp *it, const char *text, const CtState *st, const CtFrame *fr, int64_t *out)
@@ -1011,7 +1017,9 @@ fail:
 
 static CtStatus ct_interp_run(CtInterp *it, const CtNode *n, const CtStates *states, const CtFrame *fr, CtOut *out)
 {
-    CtStatus st = ct_interp_tick(it, (int64_t)states->n);
+    CtStatus st;
+    if (it->hooks && it->hooks->run) it->hooks->run(it->hooks->ctx, it, n, states, fr);
+    st = ct_interp_tick(it, (int64_t)states->n);
     memset(out, 0, sizeof *out);
     if (st != CT_OK) return st;
     switch (n->kind) {
@@ -2027,7 +2035,8 @@ static CtStatus ct_interp_leaf_calls(CtInterp *it, const char *text, const CtSta
     return CT_OK;
 }
 
-static CtStatus opaque_base(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr, CtStates *out)
+CtStatus ct_interp_opaque_base(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr,
+                               CtStates *out)
 {
     CtReach reach;
     bool found = ct_repo_touches(name, &reach);
@@ -2083,11 +2092,12 @@ static CtStatus ct_interp_opaque(CtInterp *it, const char *name, const StrList *
 {
     CtStates pre;
     CtStatus st;
-    if (!it->hooks || !it->hooks->opaque) return opaque_base(it, name, args, states, fr, out);
+    if (it->hooks && it->hooks->opaque_replace) return it->hooks->opaque_replace(it->hooks->ctx, it, name, args, states, fr, out);
+    if (!it->hooks || !it->hooks->opaque) return ct_interp_opaque_base(it, name, args, states, fr, out);
     memset(out, 0, sizeof *out);
     st = it->hooks->opaque(it->hooks->ctx, it, name, args, states, fr, &pre);
     if (st != CT_OK) return st;
-    st = opaque_base(it, name, args, &pre, fr, out);
+    st = ct_interp_opaque_base(it, name, args, &pre, fr, out);
     ct_states_free(it, &pre);
     return st;
 }

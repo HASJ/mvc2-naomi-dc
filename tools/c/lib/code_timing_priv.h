@@ -191,7 +191,11 @@ bool ct_interp_marks(const CtInterp *it, bool *has_true, bool *has_false);
  *   assign       runs after the base assign, on the same states.
  *   call_func    runs before the base call_func.
  *   engine_call  runs after the base engine_call, with its input states and its output.
- *   opaque       runs before the base opaque: *out (each element one reference) takes the place of the states. */
+ *   opaque       runs before the base opaque: *out (each element one reference) takes the place of the states.
+ * A subclass that overrides the method entirely (rearm's _ShortCircuit and _Watch) uses these; it calls the base itself:
+ *   value          replaces value (ct_interp_value_base is super().value).
+ *   run            runs at the top of run, before the base run, with its node and its input states.
+ *   opaque_replace replaces opaque (ct_interp_opaque_base is super().opaque); the opaque hook is then not called. */
 typedef struct CtInterpHooks {
     void *ctx;
     bool (*reaches)(void *ctx, const char *name);
@@ -202,11 +206,20 @@ typedef struct CtInterpHooks {
                             const CtFrame *fr, CtStates *out);
     CtStatus (*opaque)(void *ctx, CtInterp *it, const char *name, const StrList *args, const CtStates *states,
                        const CtFrame *fr, CtStates *out);
+    bool (*value)(void *ctx, const CtInterp *it, const char *text, const CtState *st, const CtFrame *fr, int64_t *out);
+    void (*run)(void *ctx, CtInterp *it, const CtNode *n, const CtStates *states, const CtFrame *fr);
+    CtStatus (*opaque_replace)(void *ctx, CtInterp *it, const char *name, const StrList *args, const CtStates *states,
+                               const CtFrame *fr, CtStates *out);
 } CtInterpHooks;
 /* The hooks stay the caller's and must outlive the runs; NULL removes them. */
 void ct_interp_set_hooks(CtInterp *it, const CtInterpHooks *hooks);
-/* value(text, st, fr): false for None. */
+/* value(text, st, fr): false for None. It goes through the value hook when there is one. */
 bool ct_interp_value_of(const CtInterp *it, const char *text, const CtState *st, const CtFrame *fr, int64_t *out);
+/* _Interp.value, the base the value hook replaces: false for None. */
+bool ct_interp_value_base(const CtInterp *it, const char *text, const CtState *st, const CtFrame *fr, int64_t *out);
+/* _Interp.opaque, the base the opaque_replace hook replaces: *out holds one reference on each state. */
+CtStatus ct_interp_opaque_base(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr,
+                               CtStates *out);
 /* uniq, in place. */
 CtStatus ct_interp_uniq_states(CtInterp *it, CtStates *l);
 /* list(states): one more reference on each. */
