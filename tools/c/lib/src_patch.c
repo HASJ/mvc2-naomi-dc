@@ -117,11 +117,8 @@ static bool sp_check_char(int64_t char_id, SrcPatchErr *err)
     return true;
 }
 
-typedef struct {
-    size_t start, end;
-    char *text;
-} SpEdit;
-typedef VEC(SpEdit) SpEdits;
+typedef SrcPatchEdit SpEdit;
+typedef SrcPatchEdits SpEdits;
 
 static void sp_edit_push(SpEdits *v, size_t start, size_t end, const char *text)
 {
@@ -151,7 +148,7 @@ static int sp_edit_cmp(const void *a, const void *b)
 static char *sp_apply(const char *text, SpEdits *edits)
 {
     char *cur = util_xstrdup(text);
-    qsort(edits->v, edits->n, sizeof *edits->v, sp_edit_cmp);
+    if (edits->n > 1) qsort(edits->v, edits->n, sizeof *edits->v, sp_edit_cmp);
     for (size_t i = 0; i < edits->n; i++) {
         size_t len = strlen(cur), s = edits->v[i].start, e = edits->v[i].end;
         StrBuf sb;
@@ -199,7 +196,7 @@ static void sp_shared(const FdPersonalSites *sites, int64_t key, bool level, con
         }
         VEC_PUSH(out, s->slot);
     }
-    qsort(out->v, out->n, sizeof *out->v, sp_i64_cmp);
+    if (out->n > 1) qsort(out->v, out->n, sizeof *out->v, sp_i64_cmp);
 }
 
 static const FdPersonalSite *sp_site(const FdPersonalSites *sites, int64_t key)
@@ -608,4 +605,49 @@ bool src_patch_set_timer_frames(const char *root, FdTimerDuration *td, int64_t f
     free(text);
     free(path);
     return ok;
+}
+
+/* ---- the helpers char_props shares ---- */
+
+void src_patch_edit_push(SrcPatchEdits *v, size_t start, size_t end, const char *text)
+{
+    sp_edit_push(v, start, end, text);
+}
+
+void src_patch_edits_free(SrcPatchEdits *v)
+{
+    sp_edits_free(v);
+}
+
+char *src_patch_apply(const char *text, SrcPatchEdits *edits)
+{
+    return sp_apply(text, edits);
+}
+
+char *src_patch_read(const char *path, SrcPatchErr *err)
+{
+    return sp_read(path, err);
+}
+
+bool src_patch_write(const char *path, const char *old, const char *new_text, StrList *written, SrcPatchErr *err)
+{
+    return sp_write(path, old, new_text, written, err);
+}
+
+bool src_patch_check_char(int64_t char_id, SrcPatchErr *err)
+{
+    return sp_check_char(char_id, err);
+}
+
+bool src_patch_fail(SrcPatchErr *err, const char *fmt, ...)
+{
+    StrBuf sb;
+    va_list ap;
+    sb_init(&sb);
+    va_start(ap, fmt);
+    sb_vprintf(&sb, fmt, ap);
+    va_end(ap);
+    err->type = "SrcPatchError";
+    err->msg = sb_take(&sb);
+    return false;
 }

@@ -23,8 +23,8 @@
  *  - the move-name check (pl<id>_sp_\w+) and the #define search are ASCII, where the Python's \w also takes the
  *    letters of latin-1 (a macro such as pl00_sp_\xe9 passes the Python's first check and fails here; both refuse it);
  *  - a source file that holds a NUL byte stops the program (the C strings cannot hold it);
- *  - set_assist_type stops the program when src/sel_light.c or src/sel_label.c is missing (frame_data's reader), where
- *    the Python raises FileNotFoundError.
+ *  - set_assist_type stops the program when src/sel_light.c or src/sel_label.c is missing or unreadable (frame_data's
+ *    reader), where the Python raises FileNotFoundError or another OSError.
  * The slot is the Python's Union[str, int]: a name (alpha, beta, gamma) or an index. */
 #ifndef MVC2TOOLS_SRC_PATCH_H
 #define MVC2TOOLS_SRC_PATCH_H
@@ -66,7 +66,9 @@ typedef struct {
 extern int src_patch_write_calls;
 
 /* In every writer: *written is cleared first and holds the files written (none or one); on false *err is set (free it
- * with src_patch_err_free) and nothing was written. macro NULL is None. */
+ * with src_patch_err_free). A SrcPatchError writes nothing; a failed write (type "OSError") may leave the file
+ * truncated or half written, since it is opened for writing in place, as the Python's _write opens it. macro NULL is
+ * None. */
 bool src_patch_set_assist(const char *root, int64_t char_id, SrcPatchSlot slot, const char *macro, SrcPatchOpt level,
                           bool twin, StrList *written, SrcPatchErr *err);
 bool src_patch_set_unison(const char *root, int64_t char_id, SrcPatchSlot slot, const char *macro, SrcPatchOpt level,
@@ -80,5 +82,27 @@ bool src_patch_set_assist_type(const char *root, int64_t char_id, SrcPatchSlot s
 /* set_timer_frames: td->frames and td->value_len are updated when it succeeds, as the Python updates the object. */
 bool src_patch_set_timer_frames(const char *root, FdTimerDuration *td, int64_t frames, StrList *written,
                                 SrcPatchErr *err);
+
+/* ---- the file helpers char_props shares (the Python's _read, _write, _apply, _check_char) ---- */
+
+/* An edit of _apply: text[start:end] becomes text. */
+typedef struct {
+    size_t start, end;
+    char *text; /* malloc'ed */
+} SrcPatchEdit;
+typedef VEC(SrcPatchEdit) SrcPatchEdits;
+void src_patch_edit_push(SrcPatchEdits *v, size_t start, size_t end, const char *text);
+void src_patch_edits_free(SrcPatchEdits *v);
+/* _apply: the edits made from the last to the first (it sorts *edits). Malloc'ed. */
+char *src_patch_apply(const char *text, SrcPatchEdits *edits);
+/* _read: the file's bytes, NULL with *err set ("cannot read PATH: ..."). */
+char *src_patch_read(const char *path, SrcPatchErr *err);
+/* _write: writes new_text when it differs from old and appends path to *written (not cleared here). A failed write
+ * (false, "OSError") may leave the file truncated or half written. */
+bool src_patch_write(const char *path, const char *old, const char *new_text, StrList *written, SrcPatchErr *err);
+/* _check_char: "character id N is outside 0x00-0x3a" */
+bool src_patch_check_char(int64_t char_id, SrcPatchErr *err);
+/* A SrcPatchError with the printf-formatted text; returns false. */
+bool src_patch_fail(SrcPatchErr *err, const char *fmt, ...) UTIL_PRINTF(2, 3);
 
 #endif
