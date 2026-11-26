@@ -32,6 +32,7 @@ target_include_directories(mvc2tools SYSTEM PRIVATE ${PCRE2_INCLUDE_DIR})
 target_compile_definitions(mvc2tools PUBLIC PCRE2_STATIC PCRE2_CODE_UNIT_WIDTH=8)
 target_link_libraries(mvc2tools PUBLIC ${PCRE2_LIBRARY} bcrypt) # bcrypt: Windows CNG, the SHA-256 of lib/sha256.c
 target_link_libraries(mvc2tools PUBLIC gdiplus) # gdiplus: Windows GDI+, the drawing of lib/art_gdip.c
+target_link_libraries(mvc2tools PUBLIC winhttp ws2_32) # WinHTTP and Winsock: the HTTP calls and ports of lib/netplay_test.c
 
 # One program per cmd/*.c, named after the file stem.
 file(GLOB MVC2TOOLS_CMDS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cmd/*.c)

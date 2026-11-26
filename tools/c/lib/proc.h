@@ -40,6 +40,40 @@ bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, Proc
               unsigned long *winerr);
 void proc_result_free(ProcResult *r);
 
+/* ---- a child that runs on while this process goes on (subprocess.Popen) ---- */
+
+typedef struct {
+    const char *const *env; /* NULL: the child gets this process's environment; else nenv entries "NAME=value" */
+    size_t nenv;
+    const char *cwd;              /* NULL: this process's current directory */
+    unsigned long creation_flags; /* added to CREATE_UNICODE_ENVIRONMENT, e.g. CREATE_NO_WINDOW (0x08000000) */
+    int show_window;              /* < 0: no STARTF_USESHOWWINDOW; else the wShowWindow, e.g. 7 (SW_SHOWMINNOACTIVE) */
+    bool std_nul;                 /* true: standard input, output and error are NUL (subprocess.DEVNULL); false: none
+                                   * are passed, as Popen without stdin, stdout or stderr */
+} ProcSpawnOptions;
+
+typedef struct {
+    void *process; /* the process handle, NULL once closed */
+    unsigned long pid;
+    bool exited; /* the child has ended and code holds its exit code (Popen.returncode is not None) */
+    int code;
+} ProcChild;
+
+#define PROC_INFINITE 0xFFFFFFFFUL
+
+/* Start argv[0] with the arguments argv[1..argc-1], built and found as proc_run does, and return without waiting.
+ * False when it could not be started, with *err and *winerr as proc_run gives them. */
+bool proc_spawn(const char *const *argv, size_t argc, const ProcSpawnOptions *opt, ProcChild *ch, char **err,
+                unsigned long *winerr);
+/* Wait up to timeout_ms (PROC_INFINITE: as long as it runs). True when the child has exited (code set). */
+bool proc_wait(ProcChild *ch, unsigned long timeout_ms);
+/* Popen.poll(): true when the child has exited (code set), without waiting. */
+bool proc_poll(ProcChild *ch);
+/* Popen.kill() and Popen.terminate() on Windows: TerminateProcess(h, 1) when the child still runs. No wait. */
+void proc_kill(ProcChild *ch);
+/* Close the handle; the exit code stays in ch. */
+void proc_close(ProcChild *ch);
+
 /* subprocess.list2cmdline(argv): an argument is quoted only when it is empty or holds a space or a tab; backslashes are
  * doubled only before a quote. Malloc'ed. */
 char *proc_cmdline(const char *const *argv, size_t argc);

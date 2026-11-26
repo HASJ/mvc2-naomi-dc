@@ -281,6 +281,93 @@ bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, Proc
     return true;
 }
 
+bool proc_spawn(const char *const *argv, size_t argc, const ProcSpawnOptions *opt, ProcChild *ch, char **err,
+                unsigned long *winerr)
+{
+    SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
+    HANDLE nul_in = INVALID_HANDLE_VALUE, nul_out = INVALID_HANDLE_VALUE;
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    DWORD last_err, flags = CREATE_UNICODE_ENVIRONMENT;
+    BOOL started, inherit = FALSE;
+    wchar_t *cmdw, *envw = NULL, *cwdw = NULL;
+    char *cmd;
+
+    memset(ch, 0, sizeof *ch);
+    if (err) *err = NULL;
+    if (argc == 0) {
+        if (err) *err = util_xstrdup("no program to run");
+        if (winerr) *winerr = ERROR_INVALID_PARAMETER;
+        return false;
+    }
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    if (opt && opt->std_nul) {
+        nul_in = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+        nul_out = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+        si.dwFlags |= STARTF_USESTDHANDLES;
+        si.hStdInput = nul_in == INVALID_HANDLE_VALUE ? NULL : nul_in;
+        si.hStdOutput = nul_out == INVALID_HANDLE_VALUE ? NULL : nul_out;
+        si.hStdError = si.hStdOutput;
+        inherit = TRUE;
+    }
+    if (opt && opt->show_window >= 0) {
+        si.dwFlags |= STARTF_USESHOWWINDOW;
+        si.wShowWindow = (WORD)opt->show_window;
+    }
+    if (opt) flags |= (DWORD)opt->creation_flags;
+    cmd = proc_cmdline(argv, argc);
+    cmdw = wide(cmd);
+    if (opt && opt->env) envw = env_block(opt->env, opt->nenv);
+    if (opt && opt->cwd) cwdw = wide(opt->cwd);
+    started = CreateProcessW(NULL, cmdw, NULL, NULL, inherit, flags, envw, cwdw, &si, &pi);
+    last_err = GetLastError();
+    free(cmdw);
+    free(envw);
+    free(cwdw);
+    if (nul_in != INVALID_HANDLE_VALUE) CloseHandle(nul_in);
+    if (nul_out != INVALID_HANDLE_VALUE) CloseHandle(nul_out);
+    if (!started) {
+        if (err) *err = fmt_msg("CreateProcess failed (%lu) on: %s", (unsigned long)last_err, cmd);
+        if (winerr) *winerr = last_err;
+        free(cmd);
+        return false;
+    }
+    free(cmd);
+    CloseHandle(pi.hThread);
+    ch->process = pi.hProcess;
+    ch->pid = pi.dwProcessId;
+    return true;
+}
+
+bool proc_wait(ProcChild *ch, unsigned long timeout_ms)
+{
+    DWORD code = 0;
+    if (ch->exited) return true;
+    if (!ch->process) return false;
+    if (WaitForSingleObject(ch->process, (DWORD)timeout_ms) != WAIT_OBJECT_0) return false;
+    GetExitCodeProcess(ch->process, &code);
+    ch->code = (int)code;
+    ch->exited = true;
+    return true;
+}
+
+bool proc_poll(ProcChild *ch)
+{
+    return proc_wait(ch, 0);
+}
+
+void proc_kill(ProcChild *ch)
+{
+    if (ch->process && !proc_poll(ch)) TerminateProcess(ch->process, 1);
+}
+
+void proc_close(ProcChild *ch)
+{
+    if (ch->process) CloseHandle(ch->process);
+    ch->process = NULL;
+}
+
 void proc_result_free(ProcResult *r)
 {
     free(r->out);
