@@ -36,10 +36,10 @@ static void on_die(const char *msg)
         test_check(__FILE__, __LINE__, died_, "dies: " #expr); \
     } while (0)
 
-/* Same double: identical bits, or both NaN. */
+/* Same double: identical bits, or both NaN with the same sign bit. */
 static bool same_double(double a, double b)
 {
-    if (isnan(a) || isnan(b)) return isnan(a) && isnan(b);
+    if (isnan(a) || isnan(b)) return isnan(a) && isnan(b) && !signbit(a) == !signbit(b);
     return memcmp(&a, &b, sizeof a) == 0;
 }
 

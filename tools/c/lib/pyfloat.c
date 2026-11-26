@@ -572,7 +572,7 @@ static bool read_float_text(const char *s, size_t n, double *out)
         return true;
     }
     if (ci_eq(s + i, n - i, "nan")) {
-        *out = NAN;
+        *out = copysign(NAN, neg ? -1.0 : 1.0); /* float("-nan") has the sign bit set */
         return true;
     }
     size_t d1 = 0, d2 = 0;
