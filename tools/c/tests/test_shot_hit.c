@@ -6,7 +6,8 @@
  * prints for it. A case's routines come from the test's own text (csrc_parse_functions, its tables from
  * csrc_parse_tables) or from a file of the repo (move_catalog_src_load). A text argument is a file's stripped text or a
  * text of the test's own. boxed(g, a) answers what the Python test's function answered for each pair the call asked.
- * A call made while a Python test mocks a reader is not a case: the C has no such seam. */
+ * A call made while a Python test mocks a reader is not a case: the C has no such seam. After the cases,
+ * test_compute_advantage holds the seven ComputeAdvantageTests with the Python's literals. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -15,6 +16,7 @@
 #include "csrc.h"
 #include "dump_ct.h"
 #include "dump_sh.h"
+#include "frame_data.h"
 #include "move_catalog_src.h"
 #include "shot_hit.h"
 #include "test.h"
@@ -180,7 +182,138 @@ static void test_cases(void)
     sb_free(&sb);
 }
 
+/* ---- ComputeAdvantageTests: compute_advantage with a ShotHit ----
+ * The hit stop and the lag come off the owner's ticks left.
+ * The Python passes a shot_hit.ShotHit; the C's compute_advantage takes the same fields as an FdShotHit. */
+
+static FdShotHit fd_shot(const ShotHit *s)
+{
+    return (FdShotHit){s->owner_stop, s->has_lag, s->lag, s->has_rearm_hits, s->rearm_hits, s->has_rearm_period,
+                       s->rearm_period, s->rearm_pre_dec};
+}
+
+/* ShotHit(owner_stop, lag): owner_stop 1 True, 0 False, -1 None; lag -1 is None */
+static ShotHit shot_of(int owner_stop, int64_t lag)
+{
+    ShotHit s = SHOT_HIT_NO_SHOT;
+    s.owner_stop = owner_stop;
+    s.has_lag = lag >= 0;
+    s.lag = lag >= 0 ? lag : 0;
+    return s;
+}
+
+static FdAdvantage advantage(const FdTiming *t, const HitData *hit, const FdI64Map *ref, const ShotHit *shot)
+{
+    FdAdvantage a;
+    FdShotHit f;
+    memset(&a, 0, sizeof a);
+    if (shot) f = fd_shot(shot);
+    frame_data_compute_advantage(t, hit, ref, 0, false, 0, NULL, 0, shot ? &f : NULL, true, &a);
+    return a;
+}
+
+/* int(a.on_block) - int(base.on_block) */
+static long long block_delta(const FdAdvantage *a, const FdAdvantage *base)
+{
+    return atoll(a->on_block) - atoll(base->on_block);
+}
+
+static bool same_advantage(const FdAdvantage *a, const FdAdvantage *b)
+{
+    return a->has_blockstun == b->has_blockstun && (!a->has_blockstun || a->blockstun == b->blockstun) &&
+           a->has_hitstun == b->has_hitstun && (!a->has_hitstun || a->hitstun == b->hitstun) &&
+           !strcmp(a->on_block, b->on_block) && !strcmp(a->on_hit, b->on_hit) && a->has_reaction == b->has_reaction &&
+           (!a->has_reaction || !strcmp(a->reaction, b->reaction));
+}
+
+/* TimingResult(startup=7, total=48, hit_tick=7, last_active_end=end, run_count=1, projectile=projectile) */
+static void timing_of(FdTiming *t, int64_t last_active_end, bool projectile)
+{
+    frame_data_timing_init(t);
+    t->has_startup = true;
+    t->startup = 7;
+    t->total = 48;
+    t->hit_tick = 7;
+    t->last_active_end = last_active_end;
+    t->run_count = 1;
+    t->projectile = projectile;
+}
+
+static void test_compute_advantage(void)
+{
+    HitData hit;
+    FdI64Map ref = {0};
+    FdTiming timing, own;
+    FdAdvantage base, a;
+    ShotHit s;
+    char buf[24];
+
+    memset(&hit, 0, sizeof hit);
+    hit.hit_stop = 6;
+    frame_data_map_set(&ref, 2, 24); /* REF = {2: 24} */
+    timing_of(&timing, 7, true);
+    base = advantage(&timing, &hit, &ref, NULL);
+
+    /* test_no_shot_is_todays_answer */
+    CHECK(base.has_blockstun);
+    CHECK_STR_EQ(base.on_block, frame_data_format_signed(base.blockstun - 42, buf));
+
+    /* test_the_owner_is_not_in_the_hit_stop: ShotHit(False, None) */
+    s = shot_of(0, -1);
+    a = advantage(&timing, &hit, &ref, &s);
+    CHECK_INT_EQ(block_delta(&a, &base), 6);
+
+    /* test_the_lag_is_one_tick: ShotHit(None, 1) */
+    s = shot_of(-1, 1);
+    a = advantage(&timing, &hit, &ref, &s);
+    CHECK_INT_EQ(block_delta(&a, &base), 1);
+
+    /* test_both_add: ShotHit(False, 1) */
+    s = shot_of(0, 1);
+    a = advantage(&timing, &hit, &ref, &s);
+    CHECK_INT_EQ(block_delta(&a, &base), 7);
+
+    /* test_a_frozen_owner_and_no_lag_change_nothing: ShotHit(True, 0), ShotHit(None, None), NO_SHOT */
+    s = shot_of(1, 0);
+    a = advantage(&timing, &hit, &ref, &s);
+    CHECK(same_advantage(&a, &base));
+    s = shot_of(-1, -1);
+    a = advantage(&timing, &hit, &ref, &s);
+    CHECK(same_advantage(&a, &base));
+    a = advantage(&timing, &hit, &ref, &SHOT_HIT_NO_SHOT);
+    CHECK(same_advantage(&a, &base));
+
+    /* test_a_fighters_own_hit_ignores_the_shot: last_active_end=9, not a projectile, ShotHit(False, 1) */
+    timing_of(&own, 9, false);
+    {
+        FdAdvantage own_base = advantage(&own, &hit, &ref, NULL);
+        s = shot_of(0, 1);
+        a = advantage(&own, &hit, &ref, &s);
+        CHECK(same_advantage(&a, &own_base));
+    }
+
+    /* test_rearm_subtracts_extra_hit_cadence: ShotHit(None, None, 8, 0, False) and ShotHit(None, None, 6, 8, True) */
+    s = SHOT_HIT_NO_SHOT;
+    s.has_rearm_hits = true;
+    s.rearm_hits = 8;
+    s.has_rearm_period = true;
+    s.rearm_period = 0;
+    s.rearm_pre_dec = false;
+    a = advantage(&timing, &hit, &ref, &s);
+    CHECK_INT_EQ(block_delta(&a, &base), 7 * 7);
+    s.rearm_hits = 6;
+    s.rearm_period = 8;
+    s.rearm_pre_dec = true;
+    a = advantage(&timing, &hit, &ref, &s);
+    CHECK_INT_EQ(block_delta(&a, &base), 5 * 8);
+
+    frame_data_timing_free(&own);
+    frame_data_timing_free(&timing);
+    frame_data_map_free(&ref);
+}
+
 void suite_shot_hit(void)
 {
     test_cases();
+    test_compute_advantage();
 }
