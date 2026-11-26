@@ -2,7 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "gen_page.h"
+#include "calc_core.h"
+#include "gen_build.h"
 #include "mod_version.h"
 
 typedef struct {
@@ -223,13 +224,71 @@ static int check_outputs(const char *root, const GenCharIds *chars)
     return errors ? 1 : 0;
 }
 
+static GenPages collect_pages(const GenCharIds *chars, const char *page_dir, const char *root, const char *disc)
+{
+    GenPages pages = {0};
+    FdI64Map ref_damage = {0};
+    BounceVec bounce = {0};
+    GenBuildOptions options = {root, disc, &ref_damage, &bounce};
+    if (!page_dir) {
+        calc_root_set(root);
+        FdPlDatCharData ref;
+        char *error = NULL;
+        if (frame_data_load_char_binary(root, 0, disc, &ref, &error) != FD_OK)
+            util_die("%s", error ? error : "cannot load reference character data");
+        frame_data_damage_durations(&ref, &ref_damage);
+        frame_data_free(&ref);
+        c_data_parse_bounce_rules(root, &bounce);
+    }
+    for (size_t i = 0; i < chars->n; i++) {
+        int64_t id = chars->v[i];
+        GenCharPage page;
+        if (page_dir) {
+            char *path = gen_outputs_char_file(page_dir, id, ".json");
+            page = gen_page_read(path);
+            free(path);
+        } else {
+            char *error = NULL;
+            if (!gen_build_page(&options, id, NULL, NULL, NULL, &page, &error)) {
+                char hex[24];
+                gen_page_format_id(id, hex);
+                const char *why = error ? error : "could not build the page";
+                fprintf(stderr, "WARN char %s: ValueError: %s\n", hex, why);
+                char *name = gen_page_char_name(id);
+                page = gen_page_new(id, name);
+                free(name);
+                StrBuf note;
+                sb_init(&note);
+                sb_printf(&note, "generation failed: %s", why);
+                VEC_PUSH(&page.notes, sb_take(&note));
+                free(error);
+            }
+        }
+        VEC_PUSH(&pages, page);
+    }
+    for (size_t i = 0; i < bounce.n; i++) free(bounce.v[i].comment);
+    VEC_FREE(&bounce);
+    frame_data_map_free(&ref_damage);
+    return pages;
+}
+
+static void dump_pages(const GenPages *pages, const char *folder)
+{
+    for (size_t i = 0; i < pages->n; i++) {
+        const GenCharPage *page = &pages->v[i];
+        char *path = gen_outputs_char_file(folder, page->char_id, ".json");
+        gen_page_write(page, path);
+        free(path);
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *spec = NULL, *out_root = NULL, *page_dir = NULL, *measured_path = NULL;
-    const char *repo_root = NULL, *disc = NULL;
+    const char *repo_root = NULL, *disc = NULL, *dump_dir = NULL;
     bool check = false, no_measured = false;
-    const char *usage = "usage: gen_movelists [--check | --pages DIR] [--chars IDS] [--out-root DIR]\n"
-                        "                     [--merge-measured PATH] [--no-measured]\n";
+    const char *usage = "usage: gen_movelists [--check | --pages DIR | --dump-pages DIR] [--chars IDS] [--out-root DIR]\n"
+                        "                     [--merge-measured PATH] [--no-measured] [--disc DIR]\n";
 
     for (int i = 1; i < argc; i++) {
         const char *arg = argv[i];
@@ -252,6 +311,7 @@ int main(int argc, char **argv)
         const struct { const char *name; const char **value; } options[] = {
             {"--chars", &spec}, {"--out-root", &out_root}, {"--pages", &page_dir},
             {"--merge-measured", &measured_path}, {"--disc", &disc}, {"--repo-root", &repo_root},
+            {"--dump-pages", &dump_dir},
         };
         const char **option = NULL;
         for (size_t j = 0; j < sizeof options / sizeof *options; j++) {
@@ -268,32 +328,31 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    if (!check && !page_dir) {
+    if (dump_dir && (check || page_dir)) {
         fputs(usage, stderr);
         return 2;
     }
 
     char *root = NULL;
-    if (!out_root) {
+    if ((!out_root && !dump_dir) || (!check && !page_dir && !repo_root)) {
         root = mod_version_find_root(".");
         if (!root) util_die("no repository found above the current directory");
-        out_root = root;
     }
+    if (!out_root) out_root = root;
+    if (!repo_root) repo_root = root;
     GenCharIds chars = gen_page_parse_chars(spec);
     int result = 0;
     if (check) {
         result = check_outputs(out_root, &chars);
+    } else if (dump_dir) {
+        GenPages pages = collect_pages(&chars, NULL, repo_root, disc);
+        dump_pages(&pages, dump_dir);
+        gen_pages_free(&pages);
     } else {
         GenOutputs outs = gen_outputs_under(out_root);
-        GenPages pages = {0};
+        GenPages pages = collect_pages(&chars, page_dir, repo_root, disc);
         size_t rows = 0;
-        for (size_t i = 0; i < chars.n; i++) {
-            char *path = gen_outputs_char_file(page_dir, chars.v[i], ".json");
-            GenCharPage page = gen_page_read(path);
-            free(path);
-            rows += page.rows.n;
-            VEC_PUSH(&pages, page);
-        }
+        for (size_t i = 0; i < pages.n; i++) rows += pages.v[i].rows.n;
         if (!measured_path && !no_measured && util_file_exists(outs.measured)) measured_path = outs.measured;
         PyJson *mismatches = NULL;
         if (measured_path) {

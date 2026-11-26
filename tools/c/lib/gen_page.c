@@ -193,17 +193,11 @@ static PyJson *write_row(const GenRow *row)
 #define WRITE_LIST(member) pyjson_obj_set(obj, #member, write_list(&row->member));
 #define WRITE_OBJ(member) pyjson_obj_set(obj, #member, pyjson_copy(row->member));
 #define WRITE_FLAG(member) pyjson_obj_set(obj, #member, pyjson_new_bool(row->member));
-    ROW_STRINGS(WRITE_STR)
-    ROW_LISTS(WRITE_LIST)
-    ROW_OBJECTS(WRITE_OBJ)
-    ROW_FLAGS(WRITE_FLAG)
-#undef WRITE_FLAG
-#undef WRITE_OBJ
-#undef WRITE_LIST
-#undef WRITE_STR
-    pyjson_obj_set(obj, "form", row->form ? pyjson_new_cstr(row->form) : pyjson_new_null());
-    pyjson_obj_set(obj, "atck_no", write_optional_int(row->atck_no));
-    pyjson_obj_set(obj, "run_busy", write_optional_int(row->run_busy));
+    /* the fields in the order of the Python dataclass Row, as dataclasses.asdict writes them */
+    WRITE_STR(sec) WRITE_STR(name) WRITE_STR(input) WRITE_STR(st) WRITE_STR(act) WRITE_STR(rec) WRITE_STR(hit)
+    WRITE_STR(blk) WRITE_STR(src) WRITE_LIST(props) WRITE_STR(move_id) WRITE_STR(measure_input) WRITE_STR(guard)
+    WRITE_STR(setup) WRITE_LIST(timers) WRITE_LIST(notes) WRITE_OBJ(computed) WRITE_STR(measured_note)
+    WRITE_FLAG(non_attack) WRITE_FLAG(child)
     PyJson *states = pyjson_new_array();
     for (size_t i = 0; i < row->states.n; i++) {
         const GenState *state = &row->states.v[i];
@@ -214,6 +208,15 @@ static PyJson *write_row(const GenRow *row)
         pyjson_arr_append(states, item);
     }
     pyjson_obj_set(obj, "states", states);
+    pyjson_obj_set(obj, "atck_no", write_optional_int(row->atck_no));
+    WRITE_OBJ(routines) WRITE_OBJ(spawn) WRITE_FLAG(unused)
+    pyjson_obj_set(obj, "form", row->form ? pyjson_new_cstr(row->form) : pyjson_new_null());
+    WRITE_OBJ(recipe) WRITE_LIST(adv_dash)
+    pyjson_obj_set(obj, "run_busy", write_optional_int(row->run_busy));
+#undef WRITE_FLAG
+#undef WRITE_OBJ
+#undef WRITE_LIST
+#undef WRITE_STR
     return obj;
 }
 
