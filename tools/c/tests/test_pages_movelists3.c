@@ -1,12 +1,18 @@
-/* The cases of tools/test_movelists.py that review-TP.md lists as "Still not in C", as the suite pages_movelists3.
+/* The cases of tools/test_movelists.py that review-TP.md lists as "Still not in C", and CommandRowTests (5 cases), as
+ * the suite pages_movelists3.
  *
- * Each case names its Python class and method. The literals are the Python tests'. The 59 pages are built one at a time
- * from the default disc, as test_pages_movelists.c builds them, and freed at once with the caches cleared, so the 32-bit
- * runner keeps one page at a time: what a case needs of a page (its jobs, its .ml text, its written outputs) is kept.
+ * Each case names its Python class and method. The literals are the Python tests'. The 59 pages are built one at a
+ * time from the default disc, as test_pages_movelists.c builds them, and freed at once with the caches cleared, so the
+ * 32-bit runner keeps one page at a time: what a case needs of a page (its jobs, its .ml text, its written outputs) is
+ * kept.
  *
- * The Python runs gm.main([..., "--check"]) for GeneratorTests and TimerAndAssistTests. check_outputs is in the program
- * (cmd/gen_movelists.c, static), so these cases run tools/c/build/gen_movelists --check on an out-root under test_tmp()
- * written by gen_outputs_write_all, and on the repository for TimerAndAssistTests.test_check_passes.
+ * The pages are written, one at a time, to one out-root under test_tmp() (tp3_gen) by gen_outputs_write_all, with no
+ * measured file: the one generation that the cases reading written pages share. The Python runs
+ * gm.main([..., "--check"]) for GeneratorTests and TimerAndAssistTests. check_outputs is in the program
+ * (cmd/gen_movelists.c, static), so these cases run tools/c/build/gen_movelists --check on that out-root, and on the
+ * repository for TimerAndAssistTests.test_check_passes. CommandRowTests (whose setUpClass runs
+ * gm.main(["--out-root", out]) on an out-root with no measured file) reads the docs pages and the job files of the
+ * same out-root.
  *
  * Left in Python (mock.patch): SpawnFlagValueTests.test_a_flag_compared_with_a_value_reaches_the_hint. */
 #include <stdio.h>
@@ -32,9 +38,11 @@ void suite_pages_movelists3(void);
 
 #define N_OF(a) (sizeof(a) / sizeof((a)[0]))
 
-static const int PAGES_C[] = {0x01, 0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13};
+static const int PAGES_C[] = {0x01, 0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0B,
+                               0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13};
 static const int PAGES_D[] = {0x14, 0x15, 0x16, 0x1B, 0x1C, 0x1D, 0x1F, 0x20, 0x22, 0x23, 0x24, 0x25};
-static const int PAGES_E[] = {0x29, 0x2A, 0x2B, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x39, 0x3A};
+static const int PAGES_E[] = {0x29, 0x2A, 0x2B, 0x2D, 0x2E, 0x2F, 0x30, 0x31,
+                               0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x39, 0x3A};
 
 static bool in_list(const int *list, size_t n, int cid)
 {
@@ -164,7 +172,8 @@ static void build_all(const GenBuildOptions *opts, Built *b)
             strlist_free(&lines);
             free(jobs);
         }
-        if (in_list(PAGES_C, N_OF(PAGES_C), cid) || in_list(PAGES_D, N_OF(PAGES_D), cid) || in_list(PAGES_E, N_OF(PAGES_E), cid))
+        if (in_list(PAGES_C, N_OF(PAGES_C), cid) || in_list(PAGES_D, N_OF(PAGES_D), cid) ||
+            in_list(PAGES_E, N_OF(PAGES_E), cid))
             b->ml[cid] = gen_render_ml(&page);
         VEC_PUSH(&one, page);
         /* the first write is a full run, the others a --chars run each: the out-root ends equal to a full run's */
@@ -291,9 +300,11 @@ static void test_dm_zuri_tick(void)
         FdTiming t;
         FdAdvantage adv;
         int64_t ref0 = 0, again0 = -1;
-        frame_data_compute_sequence_timing(frs->v, frs->n, data0.frame_boxes.v, data0.frame_boxes.n, FRAME_DATA_HOLD_DUR,
+        frame_data_compute_sequence_timing(frs->v, frs->n, data0.frame_boxes.v, data0.frame_boxes.n,
+                                           FRAME_DATA_HOLD_DUR,
                                            false, &t);
-        frame_data_compute_advantage(&t, frame_data_hit(&data0, 0), &ref_damage, 0, false, 0, NULL, 0, NULL, true, &adv);
+        frame_data_compute_advantage(&t, frame_data_hit(&data0, 0), &ref_damage, 0, false, 0, NULL, 0, NULL, true,
+                                     &adv);
         CHECK(frame_data_map_get(&ref_damage, 0, &ref0));
         CHECK(adv.has_hitstun);
         CHECK_INT_EQ(adv.hitstun, ref0 + 1);
@@ -332,9 +343,11 @@ static void test_mark_started_timers(void)
         const PyJson *moves = over ? pyjson_obj_get(over, "moves") : NULL;
         FdPlDatCharData data;
         bool loaded = false, failed = false;
-        for (size_t mi = 0; !failed && moves && pyjson_type(moves) == PYJSON_OBJECT && mi < pyjson_obj_len(moves); mi++) {
+        size_t n_moves = moves && pyjson_type(moves) == PYJSON_OBJECT ? pyjson_obj_len(moves) : 0;
+        for (size_t mi = 0; !failed && mi < n_moves; mi++) {
             const PyJson *measure = pyjson_obj_get(pyjson_obj_val(moves, mi), "measure");
-            for (size_t vi = 0; measure && pyjson_type(measure) == PYJSON_OBJECT && vi < pyjson_obj_len(measure); vi++) {
+            size_t n_measure = measure && pyjson_type(measure) == PYJSON_OBJECT ? pyjson_obj_len(measure) : 0;
+            for (size_t vi = 0; vi < n_measure; vi++) {
                 const PyJson *bt = pyjson_obj_get(pyjson_obj_val(measure, vi), "busy_timer");
                 const char *state = str_at(bt, "state");
                 const PyJson *from = bt ? pyjson_obj_get(bt, "from") : NULL;
@@ -360,7 +373,8 @@ static void test_mark_started_timers(void)
                     t += frames->v[k].ctr;
                 }
                 if (!found)
-                    fprintf(stderr, "pages_movelists3: %02x %s %s from %lld\n", (unsigned)cid, pyjson_obj_key(moves, mi),
+                    fprintf(stderr, "pages_movelists3: %02x %s %s from %lld\n", (unsigned)cid,
+                            pyjson_obj_key(moves, mi),
                             pyjson_obj_key(measure, vi), (long long)want);
                 CHECK(found);
                 checked++;
@@ -488,7 +502,8 @@ static void test_jobs(const Built *b)
     const char *all = b->jobs.s ? b->jobs.s : "";
     StrList jobs = util_py_splitlines(all, false);
     /* StarterPageTests.test_overrides_make_skipped_moves_measurable */
-    static const char *const keys[] = {"sp_fire:LP", "sp_corridor:LP", "sp_strike:*", "sp_sword:*", "sp_disrupt:LP", "sp_explosion:*"};
+    static const char *const keys[] = {"sp_fire:LP", "sp_corridor:LP", "sp_strike:*",
+                                       "sp_sword:*", "sp_disrupt:LP",  "sp_explosion:*"};
     for (size_t k = 0; k < N_OF(keys); k++) {
         char prefix[64];
         size_t rows = 0;
@@ -545,7 +560,8 @@ static void check_special_names(int cid, const Rows *rows, const PyJson *over)
         bool has_row = names_have_prefix(rows, name);
         const McMove *m = move_catalog_catalog_move_by_key(cat, key);
         bool want = !(m && (!m->command || !*m->command));
-        if (has_row != want) fprintf(stderr, "pages_movelists3: %02x %s %s row %d\n", (unsigned)cid, key, name, has_row);
+        if (has_row != want)
+            fprintf(stderr, "pages_movelists3: %02x %s %s row %d\n", (unsigned)cid, key, name, has_row);
         CHECK(has_row == want);
     }
     move_catalog_catalog_free(cat);
@@ -599,7 +615,8 @@ static void test_page_names(const Built *b)
             if (batch == 1) check_named_commands(cid, &rows, over, "throw_names");
             if (batch >= 1) check_no_air_name(cid, &rows);
             if (batch == 2) {
-                /* the throw half: a row with that input carries the name (on the built pages, not the installed ones) */
+                /* the throw half: a row with that input carries the name (on the built pages, not the installed
+                 * ones) */
                 const PyJson *throws = pyjson_obj_get(over, "throw_names");
                 for (size_t i = 0; throws && pyjson_type(throws) == PYJSON_OBJECT && i < pyjson_obj_len(throws); i++) {
                     const char *command = pyjson_obj_key(throws, i);
@@ -750,7 +767,8 @@ static void test_measured(void)
         size_t bad = 0;
         for (size_t i = 0; i < rows.n; i++) {
             const StrList *f = &rows.v[i];
-            if (!strcmp(f->v[3], "OK") && has_tok(f->v[10], "chain") && (!strcmp(f->v[4], "0") || !strcmp(f->v[4], "-")) &&
+            if (!strcmp(f->v[3], "OK") && has_tok(f->v[10], "chain") &&
+                (!strcmp(f->v[4], "0") || !strcmp(f->v[4], "-")) &&
                 !strcmp(f->v[8], "-") && !strcmp(f->v[9], "-"))
                 bad++;
         }
@@ -771,7 +789,8 @@ static void test_measured(void)
             if (!in) continue;
             n++;
             if (!strcmp(f->v[3], "OK") && !strcmp(f->v[8], "-") && !strcmp(f->v[9], "-")) bad1++;
-            if (!strcmp(f->v[3], "OK") && (!strcmp(f->v[4], "0") || !strcmp(f->v[4], "-")) && !has_tok(f->v[10], "keep_st"))
+            if (!strcmp(f->v[3], "OK") && (!strcmp(f->v[4], "0") || !strcmp(f->v[4], "-")) &&
+                !has_tok(f->v[10], "keep_st"))
                 bad2++;
             if (!strcmp(f->v[3], "RANGE_UNPROVEN") && util_startswith(f->v[10], "chain_not_air")) unproven = true;
         }
@@ -782,6 +801,138 @@ static void test_measured(void)
         smap_free(&air_chain);
     }
     rows_free(&rows);
+}
+
+/* ---- CommandRowTests: the docs pages and the job files of the out-root tp3_gen ---- */
+
+typedef struct {
+    GenOutputs outs;
+    StrList jobs; /* gm.read_jobs(outs.jobs).splitlines() */
+} CommandRows;
+
+/* self.text(char_id): the first docs file char_XX_*.txt */
+static char *page_text(const CommandRows *c, int cid)
+{
+    char pattern[32];
+    snprintf(pattern, sizeof pattern, "char_%02x_*.txt", (unsigned)cid);
+    StrList names = util_list_dir(c->outs.docs_dir, pattern);
+    char *text = NULL;
+    if (names.n) {
+        char *path = util_path_join(c->outs.docs_dir, names.v[0]);
+        text = util_read_text(path);
+        free(path);
+    }
+    if (!text) fprintf(stderr, "pages_movelists3: no page %s\n", pattern);
+    CHECK(text != NULL);
+    strlist_free(&names);
+    return text ? text : util_xstrdup("");
+}
+
+/* gm.read_jobs(folder): the header once, then each file's lines after its header, in id order */
+static StrList read_jobs(const char *folder)
+{
+    StrList out = {0};
+    strlist_push(&out, GEN_JOB_MAGIC);
+    GenCharIds ids = gen_outputs_char_files(folder, ".txt");
+    for (size_t i = 0; i < ids.n; i++) {
+        char *path = gen_outputs_char_file(folder, ids.v[i], ".txt");
+        char *text = util_read_text(path);
+        StrList lines = util_py_splitlines(text ? text : "", false);
+        char *head = lines.n ? util_py_strip(lines.v[0]) : util_xstrdup("");
+        CHECK_STR_EQ(head, GEN_JOB_MAGIC);
+        for (size_t k = 1; k < lines.n; k++) strlist_push(&out, lines.v[k]);
+        free(head);
+        strlist_free(&lines);
+        free(text);
+        free(path);
+    }
+    CHECK(ids.n > 0);
+    VEC_FREE(&ids);
+    return out;
+}
+
+static void contains(const char *text, const char *s, int cid)
+{
+    bool ok = strstr(text, s) != NULL;
+    if (!ok) fprintf(stderr, "pages_movelists3: %02x has no %s\n", (unsigned)cid, s);
+    CHECK(ok);
+}
+
+static void test_command_rows(const Built *b)
+{
+    CommandRows cr;
+    const CommandRows *c = &cr;
+    cr.outs = gen_outputs_under(b->gen_root);
+    cr.jobs = read_jobs(cr.outs.jobs);
+    /* test_rows_in_pages */
+    {
+        static const struct {
+            int cid;
+            const char *want[6];
+        } pages[] = {
+            {0x2E, {"j.8HP", NULL}},
+            {0x1E, {"6+HK", "LP, LP, 6, LK, HP", NULL}},
+            {0x12, {"Byakkou Hou", "LP, HP, 4, LK, HK", "4+LP", "4+HP", "4HP, LP, HP, LK, HP", NULL}},
+            {0x01, {"4+LP", "j.2HP", "3+HK", "360+P", NULL}},
+            {0x02, {"[4]6+LP", "[2]8+LK", NULL}},
+        };
+        for (size_t i = 0; i < N_OF(pages); i++) {
+            char *text = page_text(c, pages[i].cid);
+            for (size_t k = 0; pages[i].want[k]; k++) contains(text, pages[i].want[k], pages[i].cid);
+            free(text);
+        }
+    }
+    /* test_no_720_rotation_exists */
+    {
+        char *text = page_text(c, 0x01);
+        CHECK(strstr(text, "720") == NULL);
+        free(text);
+    }
+    /* test_jobs_for_air_and_charge_moves */
+    {
+        bool air = false, back = false, down = false;
+        for (size_t i = 0; i < c->jobs.n; i++) {
+            const char *j = c->jobs.v[i];
+            if (util_startswith(j, "JOB\tcmd_j_8hp\tCMD\tj.8HP\t") && util_endswith(j, "close,air:12")) air = true;
+            if (strstr(j, "\t[4]6+LP\t") && strstr(j, "charge_back")) back = true;
+            if (strstr(j, "\t[2]8+LK\t") && strstr(j, "charge_down")) down = true;
+        }
+        CHECK(air);
+        CHECK(back);
+        CHECK(down);
+    }
+    /* test_target_combos_and_unmeasurable_throws_are_skipped */
+    for (size_t i = 0; i < c->jobs.n; i++) {
+        StrList f = util_py_split(c->jobs.v[i], "\t");
+        if (f.n > 1 && (util_startswith(f.v[1], "combo_") || util_startswith(f.v[1], "throw_"))) {
+            bool ok = !strcmp(f.v[f.n - 1], "skip");
+            if (!ok) fprintf(stderr, "pages_movelists3: not skipped: %s\n", c->jobs.v[i]);
+            CHECK(ok);
+        }
+        strlist_free(&f);
+    }
+    /* test_non_attack_specials_are_measured */
+    {
+        static const char *const prefixes[] = {"JOB\tsp_warp:", "JOB\tsp_ashura:"};
+        for (size_t p = 0; p < N_OF(prefixes); p++) {
+            size_t rows = 0;
+            for (size_t i = 0; i < c->jobs.n; i++) {
+                const char *j = c->jobs.v[i];
+                if (!util_startswith(j, prefixes[p])) continue;
+                rows++;
+                bool ok = util_endswith(j, ",non_attack") && strstr(j, "\tnone\t") != NULL;
+                if (!ok) fprintf(stderr, "pages_movelists3: %s\n", j);
+                CHECK(ok);
+            }
+            if (!rows) fprintf(stderr, "pages_movelists3: no job %s\n", prefixes[p] + 4);
+            CHECK(rows > 0);
+        }
+        char *text = page_text(c, 0x05);
+        contains(text, "Warp (Teleport)", 0x05);
+        free(text);
+    }
+    strlist_free(&cr.jobs);
+    gen_outputs_free(&cr.outs);
 }
 
 void suite_pages_movelists3(void)
@@ -829,6 +980,7 @@ void suite_pages_movelists3(void)
         check_runs(&b);
         test_jobs(&b);
         test_page_names(&b);
+        test_command_rows(&b);
     }
 
     for (int i = 0; i < GEN_ALL_CHARS; i++) free(b.ml[i]);
