@@ -1,0 +1,460 @@
+/* routine_run: the C port of tools/move_editor/routine_run.py, which runs a character's C routine tick by tick on a model of
+ * the game's work structs. SDD/design-calc-values.md (Parts 1 to 8) is the contract this header follows.
+ *
+ * RR1 (this header, routine_run_value.c, routine_run_fields.c, routine_run_expr.c) holds the data model, the field analyses
+ * of the source and the expression parser. RR2 (the machine), FL (the float stage) and FX (the effects stage) are written
+ * on the layouts below and define no second layout.
+ *
+ * The value types the design note left open (Part 3), fixed here:
+ *   - RrMachine.consts:  name -> SmapVal.i, the int64_t value of the constant (the Python's Mapping[str, int]);
+ *   - RrMachine.ftabs:   routine name -> SmapVal.p, a `const StrMap *` from code_timing_local_tables (table name ->
+ *                        StrList *), owned by code_timing's cache (the Python's ct._local_tables(fn), rr `ftables`);
+ *   - RrMachine.itabs:   routine name -> SmapVal.p, a `StrMap *` from csrc_parse_int_tables of the routine's text (table
+ *                        name -> CItem *), malloc'ed and owned by the machine (free each with csrc_int_tables_free, then free);
+ *   - RrMachine.pending: field name -> SmapVal.p, a `StrList *` of "file:line" texts, malloc'ed and owned by the map's
+ *                        owner (the machine, or the effects stage after rrx._refresh assigns a new map).
+ * The Python names keep their order; every set the Python returns as a frozenset is a CalcSet here. */
+#ifndef MVC2TOOLS_ROUTINE_RUN_H
+#define MVC2TOOLS_ROUTINE_RUN_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "calc_core.h"
+#include "csrc.h"
+#include "frame_data.h"
+#include "pyre.h"
+#include "util.h"
+
+/* ---- the result (rr RunTick, RunState, Spawn, RoutineRun) ---- */
+
+typedef struct RrRunTick {
+    int32_t tick; /* 1-based call number */
+    int32_t group, anim;
+    int32_t row;    /* the animation row on screen after this call: its index in PlDatCharData.rows */
+    int32_t box_no; /* its frame_box_no */
+} RrRunTick;
+
+typedef struct RrRunState {
+    int32_t tick, group, anim;
+    int32_t first_row; /* the row the pl_char_set / pl_char_set2 call starts on */
+} RrRunState;
+
+typedef struct RrSpawn {
+    int32_t tick;
+    CalcSym func; /* a call of an shlXX_YY_set / plsXX_YY_set routine */
+} RrSpawn;
+
+typedef struct RrBoxTick { int32_t tick, box_no; } RrBoxTick;
+typedef struct RrTraceRec { int32_t tick; CalcSym func; int32_t line; CalcSym field; } RrTraceRec; /* (tick, routine, line, field) */
+typedef struct RrMoved { int32_t tick; CalcSym kind; } RrMoved;           /* m.moved items and RoutineRun.moved */
+typedef struct RrStepper { int32_t tick; CalcSym routine; } RrStepper;    /* m.steppers items and RoutineRun.steppers */
+typedef struct RrOptInt { bool known; int64_t v; } RrOptInt;              /* an Optional[int]: known false is None */
+typedef struct RrHitRec { int32_t tick; RrOptInt atck_no; } RrHitRec;     /* (tick, atck_no) of resets and shot_hits */
+
+typedef VEC(int32_t) RrIntVec;
+typedef VEC(RrRunTick) RrRunTickVec;
+typedef VEC(RrRunState) RrRunStateVec;
+typedef VEC(RrSpawn) RrSpawnVec;
+typedef VEC(RrBoxTick) RrBoxTickVec;
+typedef VEC(RrTraceRec) RrTraceVec;
+typedef VEC(RrMoved) RrMovedVec;
+typedef VEC(RrStepper) RrStepperVec;
+typedef VEC(RrOptInt) RrOptIntVec;
+typedef VEC(RrHitRec) RrHitRecVec;
+
+/* RoutineRun: every field of the Python dataclass, in its order. The CalcSym names are interned for the process, so a result
+ * holds no pointer into a run's arena. */
+typedef struct RrRoutineRun {
+    int32_t total; /* T: the last tick the move is busy */
+    RrRunStateVec states;
+    RrRunTickVec ticks;
+    RrBoxTickVec box_ticks;
+    RrIntVec uncounted;
+    RrSpawnVec spawns;
+    RrOptInt shot_box_tick; /* None by default */
+    bool shot_box_pending;
+    RrTraceVec trace;
+    RrHitRecVec resets;
+    RrOptIntVec reset_attrs;
+    bool has_shot_hits; /* false for the Python's None */
+    RrHitRecVec shot_hits;
+    RrMovedVec moved;
+    RrStepperVec steppers;
+    RrIntVec hit_reads;
+} RrRoutineRun;
+
+/* Frees what the result owns (its vectors), not the struct itself. */
+void routine_run_result_free(RrRoutineRun *r);
+
+/* ---- statuses (Part 2) ---- */
+
+typedef enum RrStatus {
+    RS_OK = 0,
+    RS_UNKNOWN,  /* routine_run.Unknown: routine_run_err.why, .has_where, .where_func, .where_line */
+    RS_MOVE_END, /* _MoveEnd */
+    RS_BREAK,    /* _Break */
+    RS_CONTINUE, /* _Continue */
+    RS_RETURN,   /* _Return: the value is in m->ret */
+    RS_FORK,     /* _Fork */
+    RS_INTERNAL  /* an exception the Python would not catch: routine_run_err.cls and .why (Python's str() of it) */
+} RrStatus;
+
+typedef struct RrErr {
+    char *why; /* malloc'ed; NULL when no error is held */
+    bool has_where;
+    CalcSym where_func;
+    int where_line;
+    const char *cls; /* RS_INTERNAL: the Python class name ("ValueError"); NULL otherwise */
+} RrErr;
+extern RrErr routine_run_err;
+
+/* A new Unknown: sets why from the format, clears where and cls, returns RS_UNKNOWN. */
+RrStatus rr_unknown(const char *fmt, ...) UTIL_PRINTF(1, 2);
+/* A built-in exception the Python would not catch (Part 2, rule 2): sets cls and why, clears where, returns RS_INTERNAL.
+ * Added beyond Part 8's list: RR2, FL and FX raise through it too. */
+RrStatus rr_internal(const char *cls, const char *fmt, ...) UTIL_PRINTF(2, 3);
+/* Clears the slot (a consumed exception). */
+void routine_run_err_clear(void);
+
+/* ---- constants ---- */
+
+#define ROUTINE_RUN_STANCE_AIR 2     /* include/pl_def.h */
+#define ROUTINE_RUN_MAX_MAIN_PATHS 64
+#define ROUTINE_RUN_HOLD_TICKS 3
+/* BUTTON_PRESS and BUTTON_HELD as NULL-terminated name lists, and the membership tests. */
+extern const char *const ROUTINE_RUN_BUTTON_PRESS[];
+extern const char *const ROUTINE_RUN_BUTTON_HELD[];
+bool routine_run_is_button_press(const char *name);
+bool routine_run_is_button_held(const char *name);
+/* ENGINE_FIELDS, NULL-terminated, and its membership test. */
+extern const char *const routine_run_engine_fields[];
+bool routine_run_is_engine_field(const char *name);
+/* START_FIELDS in the Python dict's order. */
+typedef struct RrStartField { const char *name; int64_t value; } RrStartField;
+extern const RrStartField routine_run_start_fields[];
+extern const size_t routine_run_n_start_fields;
+/* name.startswith(FLOAT_PREFIXES): "pos.", "spd.", "acc.". */
+bool routine_run_float_prefix(const char *name);
+
+/* ---- integers (Part 7) ---- */
+
+/* _wrap(v, bits, signed) with mask arithmetic, for bits 1 to 63; _s32(v) = _wrap(v, 32, True). */
+int64_t routine_run_wrap(int64_t v, int bits, bool is_signed);
+int64_t routine_run_s32(int64_t v);
+/* A width of _WIDTH packed in an SmapVal.i, as the ltypes maps hold it: bits | (signed ? 0x100 : 0). */
+#define ROUTINE_RUN_WIDTH(bits, is_signed) ((int64_t)(bits) | ((is_signed) ? 0x100 : 0))
+static inline int routine_run_width_bits(int64_t w) { return (int)(w & 0xff); }
+static inline bool routine_run_width_signed(int64_t w) { return (w & 0x100) != 0; }
+
+/* ---- the object values (Part 1) ---- */
+
+typedef struct RrMachine RrMachine;
+typedef struct RrWork RrWork;
+
+typedef struct RrLocal { RrWork *work; } RrLocal;       /* one per construction */
+typedef struct RrScratch { uint32_t serial; } RrScratch; /* one per construction; serial for dumps only */
+typedef struct RrOpaque { CalcSym label; } RrOpaque;     /* one per construction */
+typedef struct RrVsSys {
+    RrMachine *m;
+    CalcSet *written;
+    bool scr; /* ScrWork */
+} RrVsSys;
+typedef struct RrTbl {
+    char kind;              /* 'f' fn, 'i' int */
+    const StrList *fn_rows; /* kind 'f': the names, owned by the table reader's cache */
+    const CItem *int_rows;  /* kind 'i': a CItem list (text NULL), owned by its reader */
+} RrTbl;
+struct RrfTable; /* FL's FTable, opaque outside FL */
+typedef struct RrfRef {
+    const struct RrfTable *tab;
+    CalcSym tab_name; /* FTable.name, copied at construction for the dumps */
+    int64_t off;
+    uint8_t ndims;
+    int32_t dims[4];
+} RrfRef;
+typedef struct RrfLocalArr { CalcIntMap *items; } RrfLocalArr; /* index -> CV_NONE or CV_F32, insertion order */
+
+/* The ops tables of the subclasses that override a method (Part 1). */
+typedef struct RrWorkOps { /* _EffectWork overrides Work.set and Work.engine_read */
+    RrStatus (*set)(RrMachine *m, RrWork *w, CalcSym name, CalcVal v);
+    RrStatus (*engine_read)(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out);
+} RrWorkOps;
+typedef struct RrScratchOps { /* _EfWkC overrides Scratch.get and Scratch.set */
+    RrStatus (*get)(RrMachine *m, void *self, CalcSym name, CalcVal *out);
+    RrStatus (*set)(RrMachine *m, void *self, CalcSym name, CalcVal v);
+} RrScratchOps;
+typedef struct RrxEfWk { const RrScratchOps *ops; RrWork *w; } RrxEfWk; /* one per EF_WK call; FX fills ops */
+
+/* The value predicates (Part 1, "isinstance and the subclasses"). */
+static inline bool routine_run_is_int(CalcVal v) { return v.kind == CV_INT; }
+static inline bool routine_run_is_float(CalcVal v) { return v.kind == CV_F32 || v.kind == CV_DBL; }
+static inline bool routine_run_is_num(CalcVal v) { return v.kind == CV_INT || v.kind == CV_F32 || v.kind == CV_DBL; }
+static inline bool routine_run_is_work(CalcVal v) { return v.kind == CV_WORK; }
+static inline bool routine_run_is_scratch(CalcVal v) { return v.kind == CV_SCRATCH || v.kind == CV_OPAQUE || v.kind == CV_EFWK; }
+static inline bool routine_run_is_vssys(CalcVal v) { return v.kind == CV_VSSYS || v.kind == CV_SCRWORK; }
+
+/* Python ==, `a is b or a == b`, and the dump printer of Part 1 (appended to sb). */
+bool routine_run_val_eq(CalcVal a, CalcVal b);
+bool routine_run_val_same(CalcVal a, CalcVal b);
+void routine_run_val_repr(CalcVal v, StrBuf *sb);
+/* Machine.truth: no machine is read. RS_UNKNOWN for None (with routine_run_is_float_text(what)) and GROUND. what may be
+ * NULL or "" for the Python's default. */
+RrStatus routine_run_truth(CalcVal v, const char *what, bool *out);
+
+/* ---- works (Part 3) ---- */
+
+typedef struct RrxWorkFx RrxWorkFx; /* routine_run_effects.h (FX); NULL on a plain Work */
+struct RrWork {
+    CalcSym name;
+    CalcMap *fields;      /* Work.fields; a plain work stores only CV_INT and CV_NONE */
+    CalcMap *local;       /* Work.local */
+    const StrMap *ltypes; /* name -> ROUTINE_RUN_WIDTH, owned by the header reader's cache */
+    const CalcSet *foreign; /* Work.foreign: a cached set or one in the run's arena; never written */
+    CalcSet *poisoned;    /* Work.poisoned */
+    int32_t cur;          /* Work.cur, -1 at start */
+    CalcSym work_func;    /* NULL for None */
+    int32_t lists_pos;
+    CalcMap *floats;      /* routine_run_float's w.__dict__["floats"]; NULL while it does not exist */
+    bool zero_default;    /* _Zero: a missing field reads 0 through get (an effect work) */
+    const RrWorkOps *ops; /* NULL for a plain work */
+    RrxWorkFx *fx;
+};
+
+/* Work(name, ltypes): the work in arena a, with fields, local and poisoned malloc'ed and freed by the arena's cleanup (which
+ * frees the maps the work holds when the arena is freed: fields, local, poisoned, floats). foreign starts as an empty set
+ * of the arena. ltypes may be NULL for {}. */
+RrWork *routine_run_work_new(CalcArena *a, CalcSym name, const StrMap *ltypes);
+/* Work.get: fields.get(name); 0 for a missing name when zero_default. */
+CalcVal routine_run_work_get(const RrWork *w, CalcSym name);
+/* Work.engine_read and Work.set, through w->ops when the work has its own. */
+RrStatus routine_run_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out);
+RrStatus routine_run_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v);
+/* The base class's methods, for an ops table that calls super(). Added beyond Part 8's list. */
+RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out);
+void routine_run_work_base_set(RrWork *w, CalcSym name, CalcVal v);
+
+/* Local(work), in arena a. */
+RrLocal *routine_run_local_new(CalcArena *a, RrWork *w);
+CalcVal routine_run_local_get(const RrLocal *l, CalcSym name);
+void routine_run_local_set(RrLocal *l, CalcSym name, CalcVal v);
+/* The other objects, in arena a. */
+RrScratch *routine_run_scratch_new(CalcArena *a);
+RrOpaque *routine_run_opaque_new(CalcArena *a, CalcSym label);
+RrVsSys *routine_run_vssys_new(CalcArena *a, RrMachine *m, bool scr); /* written is a set of the arena */
+/* obj.get(name) and obj.set(name, v) for a local, a scratch, an opaque pointer, an EF_WK (through its ops), vs_sys and
+ * scr_work. Another kind has no get or set in the Python: RS_INTERNAL AttributeError. */
+RrStatus routine_run_obj_get(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out);
+RrStatus routine_run_obj_set(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v);
+/* The value constructors of the object kinds. */
+CalcVal routine_run_val_work(RrWork *w);
+CalcVal routine_run_val_local(RrLocal *l);
+CalcVal routine_run_val_scratch(RrScratch *s);
+CalcVal routine_run_val_opaque(RrOpaque *o);
+CalcVal routine_run_val_fn(CalcSym name);
+CalcVal routine_run_val_tbl(const RrTbl *t);
+CalcVal routine_run_val_ground(void);
+
+/* ---- hooks (Part 6) ---- */
+
+typedef struct RrCall RrCall;
+typedef RrStatus (*RrCallFn)(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+struct RrCall {
+    RrCallFn fn;
+    const RrCall *inner; /* the call _wrap_set wraps, NULL otherwise */
+};
+typedef RrStatus (*RrExprFn)(RrMachine *m, const char *text, CalcMap *vars, const CFunc *fn, bool *taken, CalcVal *out);
+typedef RrStatus (*RrAfterFn)(RrMachine *m, int tick);
+typedef RrStatus (*RrSpawnFn)(RrMachine *m, CalcSym name, const CalcVal *args, size_t n);
+typedef void (*RrResultFn)(RrMachine *m, RrRoutineRun *res); /* writes the fields the Python's dict names */
+typedef RrStatus (*RrStartFn)(RrMachine *m);
+
+typedef enum RrStage { RR_STAGE_CORE = 1, RR_STAGE_FLOAT = 2, RR_STAGE_FULL = 3 } RrStage;
+
+typedef struct RrHooks {
+    StrMap calls; /* name -> RrCall * (malloc'ed, owned by the hooks) */
+    StrMap inert; /* name -> the reason (const char *, static) */
+    CalcSet *float_fields;
+    VEC(RrExprFn) expr;
+    VEC(RrAfterFn) after_fighter;
+    VEC(RrSpawnFn) on_spawn;
+    VEC(RrResultFn) result;
+    VEC(RrStartFn) on_start;
+} RrHooks;
+/* routine_run_hooks_init and the rest are RR2's (lib/routine_run_hooks.c). */
+
+/* ---- the machine (Part 3) ---- */
+
+typedef struct RrFxSnap { size_t n_resets, n_reset_attrs, n_hits; bool contact; } RrFxSnap;
+typedef struct RrFxOps {
+    size_t (*live_count)(RrMachine *m);
+    bool (*in_effect)(const RrMachine *m);
+    RrStatus (*lw_local)(RrMachine *m, CalcSym name, const CalcVal *args, size_t n, bool *taken, CalcVal *out);
+    void (*snap)(const RrMachine *m, RrFxSnap *out);
+    void (*restore)(RrMachine *m, const RrFxSnap *s);
+} RrFxOps;
+struct RrxFx; /* FX's _Fx, opaque outside FX */
+
+/* Machine: the members of Machine.__init__ in its order, then the ones the stages and the C add. */
+struct RrMachine {
+    const StrMap *file_defs; /* name -> const char * (file_defines) */
+    VEC(bool) decisions;
+    size_t dpos;
+    const StrMap *funcs; /* name -> const CFunc *; rrx._in_file swaps it */
+    bool presses;
+    CalcSym main;        /* NULL for None */
+    CalcSet *main_writes;
+    char *main_failed;   /* NULL for None; malloc'ed */
+    bool join_unknown;
+    StrMap *pending;     /* field -> StrList * (see the top of this header) */
+    const StrMap *tables; /* name -> const CTable * */
+    const StrMap *consts; /* name -> SmapVal.i; rrx._in_file swaps it */
+    const FdPlDatCharData *data;
+    CalcMap *statics;
+    CalcVal freeze;      /* an int or None */
+    RrHooks *hooks;
+    const StrMap *int_tables; /* name -> const CItem * (a list) */
+    RrWork *fighter;
+    int8_t airborne;     /* -1 None, 0 False, 1 True */
+    CalcSym entry;
+    VEC(RrWork *) works;
+    int32_t tick;
+    RrTraceVec trace;
+    RrIntVec uncounted;
+    RrSpawnVec spawns;
+    StrMap inert_memo;   /* name -> SmapVal.i 0 or 1 */
+    VEC(RrWork *) spawned;
+    RrRunStateVec states;
+    RrRunTickVec ticks;
+    RrStepperVec steppers; /* (tick, routine) of each pl_char_move of the fighter by its move's routines */
+    RrIntVec hit_reads;    /* the ticks on which a routine reads the fighter's hit_flag */
+    bool has_guard;        /* guard: (hit tick, hit stop) of the guarded pass; has_guard false is None */
+    int32_t guard_tick, guard_stop;
+    int32_t stop_lo, stop_hi; /* stop_window, (0, -1) at start */
+    CalcVal flash_tick;    /* an int or None */
+    CalcSym cur_func;
+    int32_t cur_line;
+    int64_t steps;
+    int32_t depth;
+    RrVsSys *vs, *scr;
+    CalcSet *expanding;
+    StrMap ftabs, itabs;   /* see the top of this header */
+    int32_t branch_depth;
+    bool freeze_stepped;
+    CalcSet *main_float_writes;
+    /* added by the stages and the C */
+    CalcArena *arena;      /* the run's small objects (Part 5) */
+    CalcVal ret;           /* the value of RS_RETURN */
+    RrMovedVec moved;      /* routine_run_float's m.__dict__["moved"]; empty at start */
+    struct RrxFx *fx;      /* m._fx: NULL until FX makes it */
+    const RrFxOps *fx_ops; /* set by FX together with fx */
+};
+
+/* ---- snapshots (Part 3); the functions that take and restore them are RR2's ---- */
+
+typedef struct RrSnap { /* Machine._snapshot */
+    CalcMap *fields, *local;
+    int32_t cur;
+    size_t n_states, n_spawns, n_trace;
+    CalcMap *vars;
+    CalcMap *statics;
+} RrSnap;
+
+typedef struct RrFullSnap { /* Machine._full_snap: the eight items of its tuple, in order */
+    RrSnap snap;
+    CalcMap *floats; /* a copy of the fighter's floats, an empty map when it has none */
+    bool had_floats;
+    RrIntVec uncounted;
+    CalcVal flash_tick;
+    int32_t stop_lo, stop_hi;
+    RrMovedVec moved;
+    bool has_fx;
+    RrFxSnap fx;
+} RrFullSnap;
+
+/* ---- the field analyses (routine_run_fields.c) ---- */
+
+/* The compiled _FOREIGN_WRITE_RE (rrx reads it). */
+PyRe *routine_run_foreign_write_re(void);
+/* foreign_lw_writes(char_id): cached for the process; never free it. */
+const CalcSet *routine_run_foreign_lw_writes(int char_id);
+/* file_statics(stem): cached for the process. */
+const CalcSet *routine_run_file_statics(const char *stem);
+/* tlocal_statics(stem): a new set the caller frees. */
+CalcSet *routine_run_tlocal_statics(const char *stem);
+/* field_writes(text): a new set the caller frees. */
+CalcSet *routine_run_field_writes(const char *text);
+/* main_routine_writes(funcs, main): funcs is name -> CFunc *; a new set the caller frees. */
+CalcSet *routine_run_main_routine_writes(const StrMap *funcs, const char *main);
+
+/* _shot_src(stem): the routines (name -> CFunc *) and, per routine, its jump tables (name -> StrMap * of table name ->
+ * StrList *, a copy of code_timing_local_tables, empty where it refused). Cached for the process, so that a clear of
+ * code_timing's reader caches leaves it whole; NULL where the file is missing. */
+typedef struct RrShotSrc {
+    StrMap funcs;
+    StrMap tabs;
+} RrShotSrc;
+const RrShotSrc *routine_run_shot_src(const char *stem);
+/* shot_master_writes(stem, shot_type): field -> StrList * of "stem.c:line", in the Python dict's order. has_type false is
+ * None. A new map the caller frees with routine_run_shot_writes_free. */
+StrMap *routine_run_shot_master_writes(const char *stem, bool has_type, int64_t shot_type);
+void routine_run_shot_writes_free(StrMap *w);
+/* _shot_writes(stem, shot_type): shot_master_writes cached by (stem, shot_type); never free it. */
+const StrMap *routine_run_shot_writes(const char *stem, bool has_type, int64_t shot_type);
+/* shot_type_of(stem, args): true with *out when the type is known. */
+bool routine_run_shot_type_of(const char *stem, const CalcVal *args, size_t n, int64_t *out);
+
+/* file_defines(text): name -> malloc'ed text, in order; free with routine_run_defines_free. */
+StrMap routine_run_file_defines(const char *text);
+void routine_run_defines_free(StrMap *d);
+/* engine_defs(): name -> const char *, filled once (read again while it is empty). Never free it. */
+const StrMap *routine_run_engine_defs(void);
+
+/* reach_of(funcs, name): the routines name can run, a new set the caller frees. */
+CalcSet *routine_run_reach_of(const StrMap *funcs, const char *name);
+
+/* ---- expressions (routine_run_expr.c) ---- */
+
+typedef enum RrExprKind {
+    RX_NUM, RX_FLT, RX_STR, RX_ID, RX_MEM, RX_IDX, RX_UN, RX_BIN, RX_TERN, RX_CAST, RX_COMMA, RX_ADDR, RX_DEREF, RX_ASSIGN,
+    RX_PRE, RX_POST, RX_CALL
+} RrExprKind;
+
+/* One node of parse_expr's tuple tree, the children in the tuple's order:
+ *   ("num", v)            num
+ *   ("flt", text)         s = the literal's text with its suffix
+ *   ("str",)              -
+ *   ("id", name)          s
+ *   ("mem", e, name)      a, s (a dotted name for a nested member)
+ *   ("idx", e, i)         a, b
+ *   ("un", op, e)         s, a        ("pre", op, e) and ("post", op, e) the same
+ *   ("bin", op, l, r)     s, a, b     ("assign", op, l, r) the same
+ *   ("tern", c, x, y)     a, b, c
+ *   ("cast", words, e)    words, a
+ *   ("comma", items)      items
+ *   ("addr", e)           a           ("deref", e) the same
+ *   ("call", f, args)     a, items
+ * The trees live for the process (parse_expr's cache). */
+typedef struct RrExpr RrExpr;
+struct RrExpr {
+    uint8_t kind; /* RrExprKind */
+    int64_t num;
+    CalcSym s;
+    const RrExpr *a, *b, *c;
+    const RrExpr **items;
+    size_t n;
+    CalcSym *words;
+    size_t nwords;
+};
+const char *routine_run_expr_kind_name(int kind); /* "num", "flt", ... */
+
+/* parse_expr(text): RS_OK with *out, RS_UNKNOWN with the refusal (a fresh Unknown on every call), or RS_INTERNAL
+ * ValueError where ct._number refuses a literal (`08`), which the Python does not cache. */
+RrStatus routine_run_parse_expr(const char *text, const RrExpr **out);
+/* _is_float_text(text). */
+bool routine_run_is_float_text(const char *text);
+/* _split_commas(text): the pieces at the commas outside brackets. */
+StrList routine_run_split_commas(const char *text);
+
+#endif

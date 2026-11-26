@@ -1,0 +1,973 @@
+/* routine_run_fields: the analyses of the source that routine_run.py makes before a run (`_header_types`,
+ * `foreign_lw_writes`, `file_statics`, `tlocal_statics`, `field_writes`, `main_routine_writes`, `_shot_src`, `_line_guards`,
+ * `_on_hit`, `shot_master_writes`, `_shot_writes`, `_pure`, `shot_type_of`, `file_defines`, `engine_defs`) and the reach of
+ * a routine (`_IDENT_CALL_RE`, `_reach`, `reach_of`). The regexes are the Python's pattern texts through pyre.
+ *
+ * Every file read goes through calc_root() (the Python's REPO_ROOT). A file that cannot be read gives the Python's result
+ * for an OSError. The caches are those of the Python, kept for the process. foreign_lw_writes also keeps the text of every
+ * src C file it read, which only saves the reads of the next character id. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "code_timing.h"
+#include "routine_run.h"
+#include "routine_run_priv.h"
+
+/* ---- the regexes ---- */
+
+PyRe *rr_member_re(void)
+{
+    return pyre_cached("^\\s*(Uint8|Sint8|Uint16|Sint16|Uint32|Sint32)\\s+(\\w+)\\s*(?:\\[[^\\]]*\\])?\\s*;", PYRE_M);
+}
+
+PyRe *routine_run_foreign_write_re(void)
+{
+    return pyre_cached("->\\s*(\\w+)\\s*(?:\\[[^\\]]*\\]\\s*)*(?:[-+*/%&|^]|<<|>>)?=(?!=)|(?:\\+\\+|--)\\s*\\w+(?:\\s*->\\s*|\\s*\\.\\s*)"
+                       "(\\w+)|->\\s*(\\w+)\\s*(?:\\+\\+|--)",
+                       0);
+}
+
+static PyRe *rr_static_re(void)
+{
+    return pyre_cached("^static\\s+(?:const\\s+)?(?:struct\\s+)?[A-Za-z_]\\w*\\s*\\*?\\s*([A-Za-z_]\\w*)\\s*(?:=[^;{(]*)?;", PYRE_M);
+}
+
+static PyRe *rr_field_write_re(void)
+{
+    return pyre_cached("->\\s*([A-Za-z_][\\w.]*)\\s*(?:\\[[^\\]]*\\]\\s*)*(?:[-+*/%&|^]|<<|>>)?=(?!=)"
+                       "|(?:\\+\\+|--)\\s*\\w+\\s*->\\s*([A-Za-z_][\\w.]*)|->\\s*([A-Za-z_][\\w.]*)\\s*(?:\\+\\+|--)",
+                       0);
+}
+
+static PyRe *rr_alias_re(void)
+{
+    return pyre_cached("\\b(\\w+)\\s*=\\s*(?:\\(\\s*PLAYER_WORK\\s*\\*\\s*\\)\\s*)?\\w+\\s*->\\s*master_w\\b(?!\\s*->)", 0);
+}
+
+static PyRe *rr_hit_test_re(void)
+{
+    return pyre_cached("^\\(*\\s*\\w+\\s*->\\s*hit_flag\\s*(?:<\\s*0|&\\s*\\w+|!=\\s*0)?\\s*\\)*$", 0);
+}
+
+/* _TYPE_TABLE_RE.format(re.escape(name)) */
+static PyRe *rr_type_table_re(const char *name)
+{
+    char *esc = pyre_escape(name);
+    StrBuf sb;
+    PyRe *re;
+    sb_init(&sb);
+    sb_printf(&sb, "\\b%s\\s*\\[\\s*\\w+\\s*->\\s*type\\s*\\]", esc);
+    re = pyre_cached(sb.s, 0);
+    sb_free(&sb);
+    free(esc);
+    return re;
+}
+
+static PyRe *rr_part_set_re(void) { return pyre_cached("\\b(\\w+_part_set\\w*)\\s*\\(\\s*\\w+\\s*,\\s*(\\d+)\\b", 0); }
+static PyRe *rr_type_param_re(void) { return pyre_cached("\\w+\\s*->\\s*type\\s*=\\s*(\\w+)\\s*;", 0); }
+static PyRe *rr_work_func_re(void) { return pyre_cached("->\\s*work_func\\s*=\\s*(\\w+)\\s*;", 0); }
+static PyRe *rr_define_re(void) { return pyre_cached("^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\\w*)[ \t]+(\\S.*?)\\s*$", PYRE_M); }
+PyRe *rr_ident_call_re(void) { return pyre_cached("\\b([A-Za-z_]\\w*)\\s*\\(", 0); }
+
+/* ---- helpers ---- */
+
+/* strip_comments of root/<dir>/<name>, or NULL when it cannot be read. */
+static char *read_stripped(const char *dir, const char *name)
+{
+    char *rel, *path, *raw, *out;
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "%s/%s", dir, name);
+    rel = sb_take(&sb);
+    path = util_path_join(calc_root(), rel);
+    raw = util_read_text(path);
+    free(rel);
+    free(path);
+    if (!raw) return NULL;
+    out = csrc_strip_comments(raw);
+    free(raw);
+    return out;
+}
+
+static char *src_name(const char *stem)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "%s.c", stem);
+    return sb_take(&sb);
+}
+
+static char *read_src_stripped(const char *stem)
+{
+    char *name = src_name(stem);
+    char *out = read_stripped("src", name);
+    free(name);
+    return out;
+}
+
+/* The first group of m that took part and is not empty (the Python's next(g for g in m.groups() if g)). */
+static CalcSym first_group(const PyReMatch *m)
+{
+    for (int g = 1; g <= m->ngroups; g++) {
+        ptrdiff_t s = pyre_m_start(m, g), e = pyre_m_end(m, g);
+        if (s >= 0 && e > s) return calc_sym_n(m->subject + s, (size_t)(e - s));
+    }
+    util_die("routine_run: a write match with no group");
+}
+
+static bool has_func(const StrMap *funcs, const char *name) { return smap_get(funcs, name, NULL); }
+
+static const CFunc *get_func(const StrMap *funcs, const char *name)
+{
+    SmapVal v;
+    return smap_get(funcs, name, &v) ? v.p : NULL;
+}
+
+static int cmp_str(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+
+/* The members of s, sorted. Free the array (not the names). */
+static const char **sorted_set(const CalcSet *s, size_t *n)
+{
+    size_t it = 0;
+    CalcSym k;
+    const char **v = util_xmalloc((calc_set_len(s) + 1) * sizeof *v);
+    *n = 0;
+    while (calc_set_next(s, &it, &k)) v[(*n)++] = k;
+    qsort(v, *n, sizeof *v, cmp_str);
+    return v;
+}
+
+/* ---- _header_types ---- */
+
+const StrMap *rr_header_types(const char *name)
+{
+    static StrMap cache;
+    static bool init;
+    SmapVal v;
+    StrMap *hit;
+    char *text;
+    if (!init) {
+        smap_init(&cache);
+        init = true;
+    }
+    if (smap_get(&cache, name, &v)) return v.p;
+    hit = util_xmalloc(sizeof *hit);
+    smap_init(hit);
+    text = read_stripped("include", name);
+    if (text) {
+        PyReIter *it = pyre_finditer(rr_member_re(), text, 0, PYRE_END);
+        PyReMatch *m;
+        while ((m = pyre_iter_next(it))) {
+            char *type = pyre_m_group(m, 1), *field = pyre_m_group(m, 2);
+            int bits = atoi(type + 4);
+            if (!smap_get(hit, field, NULL)) smap_set(hit, field, smap_val_i(ROUTINE_RUN_WIDTH(bits, type[0] == 'S')));
+            free(type);
+            free(field);
+            pyre_match_free(m);
+        }
+        pyre_iter_free(it);
+        free(text);
+    }
+    smap_set(&cache, name, smap_val_p(hit));
+    return hit;
+}
+
+/* ---- foreign_lw_writes ---- */
+
+/* One C file of src: the ids whose tag `PLXX_L` its upper-cased text holds, and its stripped text once needed. */
+typedef struct {
+    char *name;
+    uint8_t tags[32]; /* bit id */
+    char *stripped;   /* NULL until read */
+} SrcFile;
+typedef VEC(SrcFile) SrcFileVec;
+
+static int hexval(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static const SrcFileVec *src_files(void)
+{
+    static SrcFileVec files;
+    static bool init;
+    if (!init) {
+        char *dir = util_path_join(calc_root(), "src");
+        StrList names = util_list_dir(dir, "*.c");
+        init = true;
+        for (size_t i = 0; i < names.n; i++) {
+            SrcFile f = {0};
+            char *path = util_path_join(dir, names.v[i]);
+            char *raw = util_read_text(path);
+            free(path);
+            if (!raw) continue;
+            f.name = util_xstrdup(names.v[i]);
+            for (char *p = raw; *p; p++)
+                if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
+            for (const char *p = strstr(raw, "PL"); p; p = strstr(p + 1, "PL")) {
+                int h = p[2] ? hexval(p[2]) : -1, l = h >= 0 && p[3] ? hexval(p[3]) : -1;
+                if (h >= 0 && l >= 0 && p[4] == '_' && p[5] == 'L') f.tags[(h * 16 + l) / 8] |= (uint8_t)(1u << ((h * 16 + l) % 8));
+            }
+            free(raw);
+            VEC_PUSH(&files, f);
+        }
+        strlist_free(&names);
+        free(dir);
+    }
+    return &files;
+}
+
+const CalcSet *routine_run_foreign_lw_writes(int char_id)
+{
+    static CalcSet *cache[256];
+    CalcSet *names;
+    SrcFileVec *files = (SrcFileVec *)src_files();
+    char own[32];
+    if (char_id < 0 || char_id > 255) util_die("foreign_lw_writes: char_id %d", char_id);
+    if (cache[char_id]) return cache[char_id];
+    names = calc_set_new();
+    snprintf(own, sizeof own, "s_pl%02x.c", char_id);
+    for (size_t i = 0; i < files->n; i++) {
+        SrcFile *f = &files->v[i];
+        PyReIter *it;
+        PyReMatch *m;
+        if (!strcmp(f->name, own) || !(f->tags[char_id / 8] & (1u << (char_id % 8)))) continue;
+        if (!f->stripped) {
+            char *dir = util_path_join(calc_root(), "src");
+            char *path = util_path_join(dir, f->name);
+            char *raw = util_read_text(path);
+            f->stripped = raw ? csrc_strip_comments(raw) : util_xstrdup("");
+            free(raw);
+            free(path);
+            free(dir);
+        }
+        it = pyre_finditer(routine_run_foreign_write_re(), f->stripped, 0, PYRE_END);
+        while ((m = pyre_iter_next(it))) {
+            calc_set_add(names, first_group(m));
+            pyre_match_free(m);
+        }
+        pyre_iter_free(it);
+    }
+    cache[char_id] = names;
+    return names;
+}
+
+/* ---- file_statics, tlocal_statics ---- */
+
+const CalcSet *routine_run_file_statics(const char *stem)
+{
+    static StrMap cache;
+    static bool init;
+    SmapVal v;
+    CalcSet *hit;
+    char *text;
+    if (!init) {
+        smap_init(&cache);
+        init = true;
+    }
+    if (smap_get(&cache, stem, &v)) return v.p;
+    hit = calc_set_new();
+    text = read_src_stripped(stem);
+    if (text) {
+        PyReFindall fa = pyre_findall(rr_static_re(), text, 0, PYRE_END);
+        for (size_t i = 0; i < fa.n; i++) calc_set_add(hit, calc_sym(fa.v[i]));
+        pyre_findall_free(&fa);
+        free(text);
+    }
+    smap_set(&cache, stem, smap_val_p(hit));
+    return hit;
+}
+
+CalcSet *routine_run_tlocal_statics(const char *stem)
+{
+    CalcSet *out = calc_set_new();
+    char *text = read_src_stripped(stem);
+    const CalcSet *statics;
+    size_t it = 0;
+    CalcSym name;
+    PyRe *tl = pyre_cached("\\(\\s*[A-Z0-9]+_LOCAL_W\\s*\\*\\s*\\)\\s*pl_w\\s*->\\s*tlocal\\s*", 0);
+    if (!text) return out;
+    statics = routine_run_file_statics(stem);
+    while (calc_set_next(statics, &it, &name)) {
+        char *esc = pyre_escape(name);
+        StrBuf sb;
+        PyReFindall sets;
+        bool all = true;
+        sb_init(&sb);
+        sb_printf(&sb, "(?<![\\w>.])%s\\s*=(?!=)\\s*([^;]*);", esc);
+        sets = pyre_findall(pyre_cached(sb.s, 0), text, 0, PYRE_END);
+        for (size_t i = 0; i < sets.n && all; i++) {
+            PyReMatch *m = pyre_fullmatch(tl, sets.v[i], 0, PYRE_END);
+            all = m != NULL;
+            pyre_match_free(m);
+        }
+        if (sets.n && all) calc_set_add(out, name);
+        pyre_findall_free(&sets);
+        sb_free(&sb);
+        free(esc);
+    }
+    free(text);
+    return out;
+}
+
+/* ---- field_writes, main_routine_writes ---- */
+
+static void add_field_writes(CalcSet *out, const char *text)
+{
+    PyReIter *it = pyre_finditer(rr_field_write_re(), text, 0, PYRE_END);
+    PyReMatch *m;
+    while ((m = pyre_iter_next(it))) {
+        calc_set_add(out, first_group(m));
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+}
+
+CalcSet *routine_run_field_writes(const char *text)
+{
+    CalcSet *out = calc_set_new();
+    add_field_writes(out, text);
+    return out;
+}
+
+CalcSet *routine_run_main_routine_writes(const StrMap *funcs, const char *main)
+{
+    CalcSet *names = calc_set_new();
+    if (has_func(funcs, main)) {
+        CalcSet *reach = routine_run_reach_of(funcs, main);
+        size_t it = 0;
+        CalcSym n;
+        while (calc_set_next(reach, &it, &n)) {
+            char *text = csrc_func_text(get_func(funcs, n));
+            add_field_writes(names, text);
+            free(text);
+        }
+        calc_set_free(reach);
+    }
+    return names;
+}
+
+/* ---- _reach, reach_of ---- */
+
+const CalcSet *rr_reach(const StrMap *funcs, const char *name, StrMap *memo)
+{
+    SmapVal v;
+    CalcSet *out;
+    VEC(CalcSym) todo = {0};
+    if (smap_get(memo, name, &v)) return v.p;
+    out = calc_set_new();
+    VEC_PUSH(&todo, calc_sym(name));
+    while (todo.n) {
+        CalcSym n = todo.v[--todo.n];
+        const CFunc *fn;
+        const StrMap *tabs;
+        char *text;
+        PyReFindall calls;
+        if (calc_set_has(out, n) || !(fn = get_func(funcs, n))) continue;
+        calc_set_add(out, n);
+        text = csrc_func_text(fn);
+        calls = pyre_findall(rr_ident_call_re(), text, 0, PYRE_END);
+        for (size_t i = 0; i < calls.n; i++)
+            if (has_func(funcs, calls.v[i])) VEC_PUSH(&todo, calc_sym(calls.v[i]));
+        pyre_findall_free(&calls);
+        free(text);
+        if (code_timing_local_tables(fn, &tabs) == CT_OK) { /* any refusal adds no entries (the Python's except Exception) */
+            size_t it = 0;
+            const char *tname;
+            SmapVal tv;
+            while (smap_next(tabs, &it, &tname, &tv)) {
+                const StrList *entries = tv.p;
+                for (size_t i = 0; i < entries->n; i++)
+                    if (has_func(funcs, entries->v[i])) VEC_PUSH(&todo, calc_sym(entries->v[i]));
+            }
+        } else {
+            code_timing_err_clear();
+        }
+    }
+    VEC_FREE(&todo);
+    smap_set(memo, name, smap_val_p(out));
+    return out;
+}
+
+void rr_reach_memo_free(StrMap *memo)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    while (smap_next(memo, &it, &k, &v)) calc_set_free(v.p);
+    smap_free(memo);
+}
+
+CalcSet *routine_run_reach_of(const StrMap *funcs, const char *name)
+{
+    StrMap memo;
+    CalcSet *out;
+    smap_init(&memo);
+    out = calc_set_copy(rr_reach(funcs, name, &memo));
+    rr_reach_memo_free(&memo);
+    return out;
+}
+
+/* ---- _shot_src ---- */
+
+const RrShotSrc *routine_run_shot_src(const char *stem)
+{
+    static StrMap cache;
+    static bool init;
+    static StrMap empty;
+    SmapVal v;
+    RrShotSrc *src;
+    char *text;
+    size_t it = 0;
+    const char *name;
+    SmapVal fv;
+    if (!init) {
+        smap_init(&cache);
+        smap_init(&empty);
+        init = true;
+    }
+    if (smap_get(&cache, stem, &v)) return v.p;
+    text = read_src_stripped(stem);
+    if (!text) {
+        smap_set(&cache, stem, smap_val_p(NULL));
+        return NULL;
+    }
+    src = util_xmalloc(sizeof *src);
+    src->funcs = csrc_parse_functions(text);
+    smap_init(&src->tabs);
+    while (smap_next(&src->funcs, &it, &name, &fv)) {
+        const StrMap *tabs;
+        StrMap *copy = util_xmalloc(sizeof *copy);
+        size_t ti = 0;
+        const char *tname;
+        SmapVal tv;
+        if (code_timing_local_tables(fv.p, &tabs) != CT_OK) { /* a table the reader cannot parse adds no entries */
+            code_timing_err_clear();
+            tabs = &empty;
+        }
+        smap_init(copy);
+        while (smap_next(tabs, &ti, &tname, &tv)) {
+            const StrList *rows = tv.p;
+            StrList *l = util_xcalloc(1, sizeof *l);
+            for (size_t i = 0; i < rows->n; i++) strlist_push(l, rows->v[i]);
+            smap_set(copy, tname, smap_val_p(l));
+        }
+        smap_set(&src->tabs, name, smap_val_p(copy));
+    }
+    free(text);
+    smap_set(&cache, stem, smap_val_p(src));
+    return src;
+}
+
+/* ---- _line_guards, _on_hit ---- */
+
+CGuards rr_line_guards(const CFunc *fn, int64_t ln, const char *text)
+{
+    CGuards g = csrc_enclosing_guards(fn, ln);
+    PyReMatch *m = pyre_match(pyre_cached("\\s*(?:else\\s+)?if\\s*\\(", 0), text, 0, PYRE_END);
+    if (m) {
+        int64_t start = pyre_m_end(m, 0);
+        int64_t end = csrc_balanced_paren(text, start - 1);
+        if (end > 0) {
+            char *inner = util_xstrndup(text + start, (size_t)(end - start));
+            CGuard x = {util_py_strip(inner), true};
+            free(inner);
+            VEC_PUSH(&g, x);
+        }
+        pyre_match_free(m);
+    }
+    return g;
+}
+
+bool rr_on_hit(const CGuards *guards)
+{
+    for (size_t i = 0; i < guards->n; i++) {
+        if (guards->v[i].truth) {
+            PyReMatch *m = pyre_match(rr_hit_test_re(), guards->v[i].cond, 0, PYRE_END);
+            if (m) {
+                pyre_match_free(m);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool line_on_hit(const CFunc *fn, int64_t ln, const char *text)
+{
+    CGuards g = rr_line_guards(fn, ln, text);
+    bool hit = rr_on_hit(&g);
+    csrc_guards_free(&g);
+    return hit;
+}
+
+/* ---- shot_master_writes ---- */
+
+typedef struct { CalcSym caller; int64_t ln; const char *text; } CallSite;
+typedef VEC(CallSite) CallSites;
+typedef VEC(int64_t) I64Vec;
+typedef VEC(CalcSym) SymVec;
+
+static bool i64_has(const I64Vec *v, int64_t x)
+{
+    for (size_t i = 0; i < v->n; i++)
+        if (v->v[i] == x) return true;
+    return false;
+}
+
+static int cmp_i64(const void *a, const void *b)
+{
+    int64_t x = *(const int64_t *)a, y = *(const int64_t *)b;
+    return x < y ? -1 : x > y;
+}
+
+static bool sym_in(const SymVec *v, CalcSym x)
+{
+    for (size_t i = 0; i < v->n; i++)
+        if (v->v[i] == x) return true;
+    return false;
+}
+
+static void callers_free(StrMap *callers)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    while (smap_next(callers, &it, &k, &v)) {
+        CallSites *c = v.p;
+        VEC_FREE(c);
+        free(c);
+    }
+    smap_free(callers);
+}
+
+static void out_append(StrMap *out, CalcSym key, const char *item)
+{
+    SmapVal v;
+    StrList *l;
+    if (smap_get(out, key, &v)) {
+        l = v.p;
+    } else {
+        l = util_xcalloc(1, sizeof *l);
+        smap_set(out, key, smap_val_p(l));
+    }
+    strlist_push(l, item);
+}
+
+void routine_run_shot_writes_free(StrMap *w)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    if (!w) return;
+    while (smap_next(w, &it, &k, &v)) {
+        strlist_free(v.p);
+        free(v.p);
+    }
+    smap_free(w);
+    free(w);
+}
+
+static StrMap *new_writes(void)
+{
+    StrMap *out = util_xmalloc(sizeof *out);
+    smap_init(out);
+    return out;
+}
+
+static StrMap *shot_master_writes(const char *stem, bool has_type, int64_t shot_type, CalcSet *seen)
+{
+    const RrShotSrc *src;
+    const StrMap *funcs;
+    StrMap *out;
+    char *set_name;
+    SymVec starts = {0};
+    size_t nsets, it;
+    const char *name;
+    SmapVal fv;
+    I64Vec types = {0};
+    CalcSet *reached = NULL, *tabled = NULL, *hit_only;
+    StrMap callers;
+    bool changed;
+    const char **order;
+    size_t norder;
+    StrBuf sb;
+
+    if (calc_set_has(seen, calc_sym(stem))) return new_writes();
+    calc_set_add(seen, calc_sym(stem));
+    src = routine_run_shot_src(stem);
+    if (!src) return new_writes();
+    funcs = &src->funcs;
+    sb_init(&sb);
+    sb_printf(&sb, "%s_set", stem);
+    set_name = sb_take(&sb);
+    it = 0;
+    while (smap_next(funcs, &it, &name, &fv))
+        if (util_startswith(name, set_name)) VEC_PUSH(&starts, calc_sym(name));
+    nsets = starts.n;
+    for (size_t i = 0; i < nsets; i++) {
+        char *text = csrc_func_text(get_func(funcs, starts.v[i]));
+        PyReFindall wf = pyre_findall(rr_work_func_re(), text, 0, PYRE_END);
+        for (size_t j = 0; j < wf.n; j++)
+            if (has_func(funcs, wf.v[j])) VEC_PUSH(&starts, calc_sym(wf.v[j]));
+        pyre_findall_free(&wf);
+        free(text);
+    }
+    if (has_type) VEC_PUSH(&types, shot_type);
+    smap_init(&callers);
+    for (;;) {
+        SymVec todo = {0};
+        bool grown = false;
+        calc_set_free(reached);
+        calc_set_free(tabled);
+        callers_free(&callers);
+        smap_init(&callers);
+        reached = calc_set_new();
+        tabled = calc_set_new();
+        for (size_t i = 0; i < starts.n; i++) VEC_PUSH(&todo, starts.v[i]);
+        while (todo.n) {
+            CalcSym n = todo.v[--todo.n];
+            const CFunc *fn;
+            SmapVal tv;
+            char *fntext;
+            size_t ti = 0;
+            const char *tname;
+            if (calc_set_has(reached, n) || !(fn = get_func(funcs, n))) continue;
+            calc_set_add(reached, n);
+            for (size_t li = 0; li < fn->lines.n; li++) {
+                const char *text = fn->lines.v[li].text;
+                PyReFindall calls = pyre_findall(rr_ident_call_re(), text, 0, PYRE_END);
+                for (size_t j = 0; j < calls.n; j++) {
+                    CalcSym c = calc_sym(calls.v[j]);
+                    if (has_func(funcs, c) && c != n) {
+                        SmapVal cv;
+                        CallSites *cs;
+                        CallSite site = {n, fn->lines.v[li].line, text};
+                        if (smap_get(&callers, c, &cv)) {
+                            cs = cv.p;
+                        } else {
+                            cs = util_xcalloc(1, sizeof *cs);
+                            smap_set(&callers, c, smap_val_p(cs));
+                        }
+                        VEC_PUSH(cs, site);
+                        VEC_PUSH(&todo, c);
+                    }
+                }
+                pyre_findall_free(&calls);
+                if (has_type) {
+                    PyReIter *pi = pyre_finditer(rr_part_set_re(), text, 0, PYRE_END);
+                    PyReMatch *pm;
+                    while ((pm = pyre_iter_next(pi))) {
+                        char *g = pyre_m_group(pm, 2);
+                        int64_t t;
+                        if (!util_py_int(g, 10, &t)) util_die("shot_master_writes: %s", g);
+                        if (!i64_has(&types, t)) {
+                            VEC_PUSH(&types, t);
+                            grown = true;
+                        }
+                        free(g);
+                        pyre_match_free(pm);
+                    }
+                    pyre_iter_free(pi);
+                }
+            }
+            smap_get(&src->tabs, n, &tv);
+            fntext = csrc_func_text(fn);
+            while (smap_next(tv.p, &ti, &tname, &fv)) {
+                const StrList *entries = fv.p;
+                PyReMatch *tm = has_type ? pyre_search(rr_type_table_re(tname), fntext, 0, PYRE_END) : NULL;
+                if (tm) {
+                    int64_t *sorted = util_xmalloc((types.n + 1) * sizeof *sorted);
+                    memcpy(sorted, types.v, types.n * sizeof *sorted);
+                    qsort(sorted, types.n, sizeof *sorted, cmp_i64);
+                    for (size_t j = 0; j < types.n; j++) {
+                        int64_t t = sorted[j];
+                        if (t >= 0 && (size_t)t < entries->n && has_func(funcs, entries->v[t])) {
+                            calc_set_add(tabled, calc_sym(entries->v[t]));
+                            VEC_PUSH(&todo, calc_sym(entries->v[t]));
+                        }
+                    }
+                    free(sorted);
+                    pyre_match_free(tm);
+                } else {
+                    for (size_t j = 0; j < entries->n; j++) {
+                        if (has_func(funcs, entries->v[j])) {
+                            calc_set_add(tabled, calc_sym(entries->v[j]));
+                            VEC_PUSH(&todo, calc_sym(entries->v[j]));
+                        }
+                    }
+                }
+            }
+            free(fntext);
+        }
+        VEC_FREE(&todo);
+        if (!grown) break;
+    }
+    /* a routine runs only on a hit when every call of it is under a hit test or inside such a routine */
+    hit_only = calc_set_new();
+    changed = true;
+    while (changed) {
+        size_t ri = 0;
+        CalcSym n;
+        changed = false;
+        while (calc_set_next(reached, &ri, &n)) {
+            SmapVal cv;
+            const CallSites *cs;
+            bool all = true;
+            if (calc_set_has(hit_only, n) || calc_set_has(tabled, n) || sym_in(&starts, n) || !smap_get(&callers, n, &cv)) continue;
+            cs = cv.p;
+            for (size_t j = 0; j < cs->n && all; j++)
+                all = calc_set_has(hit_only, cs->v[j].caller) || line_on_hit(get_func(funcs, cs->v[j].caller), cs->v[j].ln, cs->v[j].text);
+            if (all) {
+                calc_set_add(hit_only, n);
+                changed = true;
+            }
+        }
+    }
+    out = new_writes();
+    order = sorted_set(reached, &norder);
+    for (size_t oi = 0; oi < norder; oi++) {
+        CalcSym n = order[oi];
+        const CFunc *fn;
+        char *fntext, *who;
+        CalcSet *aliases;
+        const char **anames;
+        size_t na;
+        PyReFindall fa;
+        PyRe *wre;
+        if (calc_set_has(hit_only, n)) continue;
+        fn = get_func(funcs, n);
+        fntext = csrc_func_text(fn);
+        aliases = calc_set_new();
+        calc_set_add(aliases, calc_sym("pl_w"));
+        fa = pyre_findall(rr_alias_re(), fntext, 0, PYRE_END);
+        for (size_t j = 0; j < fa.n; j++)
+            if (strcmp(fa.v[j], "master_w") != 0) calc_set_add(aliases, calc_sym(fa.v[j]));
+        pyre_findall_free(&fa);
+        anames = sorted_set(aliases, &na);
+        sb_init(&sb);
+        sb_puts(&sb, "(?:\\w+\\s*->\\s*master_w|");
+        for (size_t j = 0; j < na; j++) {
+            char *esc = pyre_escape(anames[j]);
+            if (j) sb_putc(&sb, '|');
+            sb_puts(&sb, esc);
+            free(esc);
+        }
+        sb_putc(&sb, ')');
+        who = sb_take(&sb);
+        sb_printf(&sb,
+                  "\\b%s\\s*->\\s*([A-Za-z_][\\w.]*)\\s*(?:\\[[^\\]]*\\]\\s*)*(?:[-+*/%%&|^]|<<|>>)?=(?!=)"
+                  "|(?:\\+\\+|--)\\s*%s\\s*->\\s*([A-Za-z_][\\w.]*)|\\b%s\\s*->\\s*([A-Za-z_][\\w.]*)\\s*(?:\\+\\+|--)",
+                  who, who, who);
+        wre = pyre_cached(sb.s, 0);
+        sb_free(&sb);
+        for (size_t li = 0; li < fn->lines.n; li++) {
+            const char *text = fn->lines.v[li].text;
+            int64_t ln = fn->lines.v[li].line;
+            int on_hit = -1;
+            PyReIter *wi = pyre_finditer(wre, text, 0, PYRE_END);
+            PyReMatch *m;
+            PyReFindall calls;
+            while ((m = pyre_iter_next(wi))) {
+                if (on_hit < 0) on_hit = line_on_hit(fn, ln, text) ? 1 : 0;
+                if (!on_hit) {
+                    char item[300];
+                    snprintf(item, sizeof item, "%s.c:%lld", stem, (long long)ln);
+                    out_append(out, first_group(m), item);
+                }
+                pyre_match_free(m);
+            }
+            pyre_iter_free(wi);
+            calls = pyre_findall(rr_ident_call_re(), text, 0, PYRE_END);
+            for (size_t j = 0; j < calls.n; j++) {
+                const char *c = calls.v[j];
+                PyReMatch *sm, *om;
+                if (has_func(funcs, c)) continue;
+                sm = pyre_match(rr_spawn_re(), c, 0, PYRE_END);
+                if (!sm) continue;
+                pyre_match_free(sm);
+                om = pyre_match(pyre_cached("^((?:shl|pls)[0-9a-f]{2}_[0-9a-f]{2})", 0), c, 0, PYRE_END);
+                if (om) {
+                    char *other = pyre_m_group(om, 1);
+                    if (strcmp(other, stem) != 0) {
+                        StrMap *sub = shot_master_writes(other, false, 0, seen);
+                        size_t si = 0;
+                        const char *k;
+                        SmapVal sv;
+                        while (smap_next(sub, &si, &k, &sv)) {
+                            const StrList *l = sv.p;
+                            for (size_t x = 0; x < l->n; x++) out_append(out, k, l->v[x]); /* no list is empty */
+                        }
+                        routine_run_shot_writes_free(sub);
+                    }
+                    free(other);
+                    pyre_match_free(om);
+                }
+            }
+            pyre_findall_free(&calls);
+        }
+        free(who);
+        free(anames);
+        calc_set_free(aliases);
+        free(fntext);
+    }
+    free(order);
+    calc_set_free(hit_only);
+    calc_set_free(reached);
+    calc_set_free(tabled);
+    callers_free(&callers);
+    VEC_FREE(&starts);
+    VEC_FREE(&types);
+    free(set_name);
+    return out;
+}
+
+StrMap *routine_run_shot_master_writes(const char *stem, bool has_type, int64_t shot_type)
+{
+    CalcSet *seen = calc_set_new();
+    StrMap *out = shot_master_writes(stem, has_type, shot_type, seen);
+    calc_set_free(seen);
+    return out;
+}
+
+const StrMap *routine_run_shot_writes(const char *stem, bool has_type, int64_t shot_type)
+{
+    static StrMap cache;
+    static bool init;
+    SmapVal v;
+    StrBuf key;
+    StrMap *w;
+    if (!init) {
+        smap_init(&cache);
+        init = true;
+    }
+    sb_init(&key);
+    if (has_type) sb_printf(&key, "%s|%lld", stem, (long long)shot_type);
+    else sb_printf(&key, "%s|None", stem);
+    if (smap_get(&cache, key.s, &v)) {
+        sb_free(&key);
+        return v.p;
+    }
+    w = routine_run_shot_master_writes(stem, has_type, shot_type);
+    smap_set(&cache, key.s, smap_val_p(w));
+    sb_free(&key);
+    return w;
+}
+
+/* ---- _pure ---- */
+
+bool rr_pure(const RrExpr *node)
+{
+    VEC(const RrExpr *) stack = {0};
+    bool pure = true;
+    VEC_PUSH(&stack, node);
+    while (stack.n && pure) {
+        const RrExpr *x = stack.v[--stack.n];
+        if (x->kind == RX_ASSIGN || x->kind == RX_PRE || x->kind == RX_POST || x->kind == RX_CALL) {
+            pure = false;
+            break;
+        }
+        /* the children in the tuple's order, the lists (a comma's items, a call's arguments) included as the Python
+         * extends its stack with them; the order of the walk does not change the answer */
+        if (x->a) VEC_PUSH(&stack, x->a);
+        if (x->b) VEC_PUSH(&stack, x->b);
+        if (x->c) VEC_PUSH(&stack, x->c);
+        for (size_t i = 0; i < x->n; i++) VEC_PUSH(&stack, x->items[i]);
+    }
+    VEC_FREE(&stack);
+    return pure;
+}
+
+/* ---- shot_type_of ---- */
+
+bool routine_run_shot_type_of(const char *stem, const CalcVal *args, size_t n, int64_t *out)
+{
+    const RrShotSrc *src = routine_run_shot_src(stem);
+    const CFunc *fn;
+    char *name, *text, *param;
+    PyReMatch *m;
+    StrList params;
+    StrBuf sb;
+    bool ok = false;
+    if (!src) return false;
+    sb_init(&sb);
+    sb_printf(&sb, "%s_set", stem);
+    name = sb_take(&sb);
+    fn = get_func(&src->funcs, name);
+    free(name);
+    if (!fn) return false;
+    text = csrc_func_text(fn);
+    m = pyre_search(rr_type_param_re(), text, 0, PYRE_END);
+    free(text);
+    if (!m) return false;
+    param = pyre_m_group(m, 1);
+    pyre_match_free(m);
+    params = code_timing_params(fn);
+    for (size_t i = 0; i < params.n; i++) {
+        if (!strcmp(params.v[i], param)) {
+            if (i < n && args[i].kind == CV_INT) {
+                *out = args[i].u.i;
+                ok = true;
+            }
+            break;
+        }
+    }
+    strlist_free(&params);
+    free(param);
+    return ok;
+}
+
+/* ---- file_defines, engine_defs ---- */
+
+static void add_defines(StrMap *out, const char *text)
+{
+    PyReIter *it = pyre_finditer(rr_define_re(), text, 0, PYRE_END);
+    PyReMatch *m;
+    while ((m = pyre_iter_next(it))) {
+        char *k = pyre_m_group(m, 1);
+        if (!smap_get(out, k, NULL)) smap_set(out, k, smap_val_p(pyre_m_group(m, 2)));
+        free(k);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+}
+
+StrMap routine_run_file_defines(const char *text)
+{
+    StrMap out;
+    smap_init(&out);
+    add_defines(&out, text);
+    return out;
+}
+
+void routine_run_defines_free(StrMap *d)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    while (smap_next(d, &it, &k, &v)) free(v.p);
+    smap_free(d);
+}
+
+const StrMap *routine_run_engine_defs(void)
+{
+    static StrMap cache;
+    static bool init;
+    static const char *const headers[] = {"pl_def.h", "pl_work.h", "key.h", "char_tbl.h", "scr.h", "vs_sys.h"};
+    if (!init) {
+        smap_init(&cache);
+        init = true;
+    }
+    if (!smap_len(&cache)) {
+        for (size_t i = 0; i < sizeof headers / sizeof headers[0]; i++) {
+            char *text = read_stripped("include", headers[i]);
+            if (!text) continue;
+            add_defines(&cache, text);
+            free(text);
+        }
+    }
+    return &cache;
+}
