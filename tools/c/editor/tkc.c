@@ -2,7 +2,9 @@
 #include "tkc.h"
 
 #include <limits.h>
+#include <setjmp.h>
 #include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,13 +12,55 @@
 #include <tk.h>
 #include <windows.h>
 
+/* A C function behind a Tcl command: of tkc_command (fn) or of tkc_bind (efn). Freed when Tcl deletes the command and
+ * no call of it is running, so a callback can destroy its own owner. */
+typedef struct {
+    Tkc *tk;
+    Tcl_Command token;
+    TkcFn fn;
+    TkcEventFn efn;
+    void *ctx;
+    char *name;     /* the command's name */
+    char *owner;    /* the widget path whose tkc_destroy deletes the command, or NULL */
+    char *bind_key; /* "<tag>\x01<sequence>" of a binding, or NULL */
+    int busy;       /* calls of it running now */
+    bool dead;      /* deleted while a callback ran: it calls nothing, and Tcl deletes it at idle (flush_dead) */
+    bool deleted;   /* Tcl has deleted the command */
+} Cb;
+
+typedef struct {
+    Tkc *tk;
+    char *var;
+    TkcFn fn;
+    void *ctx;
+} Trace;
+
+struct TkcTimer {
+    Tkc *tk;
+    Tcl_TimerToken token;
+    TkcTimer **slot; /* NULL: fire and forget */
+    TkcFn fn;
+    void *ctx;
+};
+
 struct Tkc {
     Tcl_Interp *interp;
     size_t paths;      /* the n of the last tkc_path */
-    VEC(char *) names; /* the paths and variable names handed out, freed by tkc_free */
+    size_t commands;   /* the n of the last command tkc_command or tkc_bind made */
+    VEC(char *) names; /* the paths, variable and command names handed out, freed by tkc_free */
     char *err;         /* the message of the last failed command */
     char *var_value;   /* the copy the last tkc_var_get returned */
+    VEC(Cb *) cbs;     /* every command's record not freed yet */
+    VEC(Trace *) traces;
+    VEC(TkcTimer *) timers; /* the pending ones */
+    void (*on_error)(void *ctx, const char *msg); /* NULL: the message box */
+    void *on_error_ctx;
+    int running;       /* entries of this Tkc running now: tkc_free refuses to run inside one */
+    bool idle_pending; /* flush_dead is scheduled with Tcl_DoWhenIdle */
+    bool closing;      /* in tkc_free: no C function runs any more */
 };
+
+static int depth; /* the entries from Tcl into C running now that have a recovery point, of every Tkc */
 
 /* ---- the program's folder and Tcl's process-wide start ---- */
 
@@ -56,6 +100,13 @@ static void tcl_start(void)
     Tcl_DStringFree(&name);
 }
 
+static int bgerror_proc(ClientData cd, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+static char *trace_proc(ClientData cd, Tcl_Interp *interp, const char *part1, const char *part2, int flags);
+static void cb_free(Tkc *tk, Cb *cb);
+static void cb_delete(Tkc *tk, Cb *cb);
+static void flush_dead(ClientData cd);
+static void unwait(Tkc *tk);
+
 static const char *keep(Tkc *tk, char *s)
 {
     VEC_PUSH(&tk->names, s);
@@ -93,6 +144,8 @@ Tkc *tkc_new(bool withdrawn, char **err)
     Tkc *tk = util_xcalloc(1, sizeof *tk);
     tk->interp = interp;
     TKC(tk, "namespace", "eval", "::mv", "");
+    Tcl_CreateObjCommand(interp, "::mv::bgerror", bgerror_proc, tk, NULL);
+    TKC(tk, "interp", "bgerror", "", "::mv::bgerror");
     if (withdrawn) TKC(tk, "wm", "withdraw", ".");
     return tk;
 fail:
@@ -109,10 +162,31 @@ fail:
 void tkc_free(Tkc *tk)
 {
     if (!tk) return;
+    if (tk->running) util_die("tk: tkc_free inside a callback of the same Tkc");
+    tk->closing = true;
+    if (tk->idle_pending) Tcl_CancelIdleCall(flush_dead, tk);
+    unwait(tk);
+    flush_dead(tk); /* depth 0 for this Tkc: its dead commands are deleted now */
+    for (size_t i = 0; i < tk->timers.n; i++) {
+        TkcTimer *t = tk->timers.v[i];
+        Tcl_DeleteTimerHandler(t->token);
+        if (t->slot && *t->slot == t) *t->slot = NULL;
+        free(t);
+    }
+    VEC_FREE(&tk->timers);
+    for (size_t i = 0; i < tk->traces.n; i++) {
+        Trace *tr = tk->traces.v[i];
+        Tcl_UntraceVar2(tk->interp, tr->var, NULL, TCL_TRACE_WRITES | TCL_GLOBAL_ONLY, trace_proc, tr);
+        free(tr->var);
+        free(tr);
+    }
+    VEC_FREE(&tk->traces);
     if (!Tcl_InterpDeleted(tk->interp)) {
         tkc_try(tk, "destroy", ".", (const char *)NULL);
-        Tcl_DeleteInterp(tk->interp);
+        Tcl_DeleteInterp(tk->interp); /* deletes the commands: cmd_deleted frees their records */
     }
+    while (tk->cbs.n) cb_free(tk, tk->cbs.v[tk->cbs.n - 1]);
+    VEC_FREE(&tk->cbs);
     for (size_t i = 0; i < tk->names.n; i++) free(tk->names.v[i]);
     VEC_FREE(&tk->names);
     free(tk->err);
@@ -244,6 +318,20 @@ const char *tkc_widget(Tkc *tk, const char *widget_cmd, const char *parent, cons
 void tkc_destroy(Tkc *tk, const char *path)
 {
     TKC(tk, "destroy", path);
+    if (path[0] != '.') return; /* not a widget path ("" included): no owner is under it */
+    size_t len = strlen(path);
+    bool all = !strcmp(path, ".");
+    for (size_t i = 0; i < tk->cbs.n;) {
+        Cb *cb = tk->cbs.v[i];
+        const char *o = cb->owner;
+        bool under = o && o[0] == '.' && (all || (!strncmp(o, path, len) && (o[len] == '\0' || o[len] == '.')));
+        if (!cb->deleted && !cb->dead && under) {
+            cb_delete(tk, cb); /* cmd_deleted may free cb and move the last here */
+            if (i < tk->cbs.n && tk->cbs.v[i] == cb) i++;
+            continue;
+        }
+        i++;
+    }
 }
 
 /* ---- variables ---- */
@@ -314,6 +402,380 @@ bool tkc_var_get_bool(Tkc *tk, const char *var)
 bool tkc_var_get_double(Tkc *tk, const char *var, double *out)
 {
     return Tcl_GetDoubleFromObj(NULL, var_read(tk, var), out) == TCL_OK;
+}
+
+/* ---- recovery from a die inside a callback ---- */
+
+#define TKC_MAX_DEPTH 16
+
+static jmp_buf frames[TKC_MAX_DEPTH]; /* the recovery points of the entries from Tcl into C running now (depth) */
+static char died[512];               /* the message of the die that jumped */
+
+static void die_hook(const char *msg)
+{
+    snprintf(died, sizeof died, "%s", msg);
+    longjmp(frames[depth - 1], 1); /* the innermost entry: no frame of Tcl's own lies between it and here */
+}
+
+typedef struct {
+    TkcFn fn;
+    TkcEventFn efn;
+    void *ctx;
+    const TkcEvent *ev;
+    void (*handler)(void *ctx, const char *msg);
+    const char *msg;
+    bool brk; /* efn's answer */
+} Call;
+
+static void call_run(Call *c)
+{
+    if (c->fn) c->fn(c->ctx);
+    else if (c->efn) c->brk = c->efn(c->ctx, c->ev);
+    else c->handler(c->ctx, c->msg);
+}
+
+/* Runs c under a recovery point of its own; false and *msg (the die's text) when it died. The 16 outer nestings get
+ * one; a 17th nested entry runs without: a die there ends the program. */
+static bool guarded(Call *c, char *msg, size_t cap)
+{
+    void (*before)(const char *) = util_die_hook;
+    if (depth >= TKC_MAX_DEPTH) {
+        util_die_hook = NULL;
+        call_run(c);
+        util_die_hook = before;
+        return true;
+    }
+    int mine = depth++;
+    util_die_hook = die_hook;
+    if (setjmp(frames[mine]) == 0) {
+        call_run(c);
+        depth = mine;
+        util_die_hook = before;
+        return true;
+    }
+    depth = mine;
+    util_die_hook = before;
+    snprintf(msg, cap, "%s", died);
+    return false;
+}
+
+static void default_handler(void *ctx, const char *msg)
+{
+    Tkc *tk = ctx;
+    tkc_try(tk, "tk_messageBox", "-icon", "error", "-title", "Move Editor", "-message", msg, (const char *)NULL);
+}
+
+/* The message of a die (or of a background error) to the error handler, itself under a recovery point. */
+static void report(Tkc *tk, const char *msg)
+{
+    Call c = {0};
+    char again[512];
+    c.handler = tk->on_error ? tk->on_error : default_handler;
+    c.ctx = tk->on_error ? tk->on_error_ctx : tk;
+    c.msg = msg;
+    if (!guarded(&c, again, sizeof again)) {
+        fflush(stdout);
+        fprintf(stderr, "error: the error handler died: %s (while it reported: %s)\n", again, msg);
+    }
+}
+
+/* Tkcs whose flush_dead ran while a callback was running: they are scheduled again when the outermost entry ends. */
+static VEC(Tkc *) waiting;
+
+static void unwait(Tkc *tk)
+{
+    for (size_t i = 0; i < waiting.n; i++) {
+        if (waiting.v[i] == tk) {
+            waiting.v[i] = waiting.v[--waiting.n];
+            return;
+        }
+    }
+}
+
+static void schedule_flush(Tkc *tk)
+{
+    if (tk->idle_pending || tk->closing) return;
+    tk->idle_pending = true;
+    Tcl_DoWhenIdle(flush_dead, tk);
+}
+
+/* After an entry: when it was the outermost, the flushes that had to wait are scheduled. */
+static void entry_done(void)
+{
+    if (depth > 0) return;
+    while (waiting.n) schedule_flush(waiting.v[--waiting.n]);
+    if (!waiting.v) return;
+    VEC_FREE(&waiting);
+}
+
+/* One entry from Tk into C. */
+static bool enter(Tkc *tk, Call *c)
+{
+    char msg[512];
+    tk->running++;
+    bool ok = guarded(c, msg, sizeof msg);
+    if (!ok) report(tk, msg);
+    tk->running--;
+    entry_done();
+    return ok;
+}
+
+void tkc_set_error_handler(Tkc *tk, void (*fn)(void *ctx, const char *msg), void *ctx)
+{
+    tk->on_error = fn;
+    tk->on_error_ctx = ctx;
+}
+
+static int bgerror_proc(ClientData cd, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[])
+{
+    Tkc *tk = cd;
+    if (!tk->closing) {
+        tk->running++;
+        report(tk, objc > 1 ? Tcl_GetString(objv[1]) : "a background error");
+        tk->running--;
+        entry_done();
+    }
+    Tcl_ResetResult(interp);
+    return TCL_OK;
+}
+
+/* ---- commands and bindings ---- */
+
+static void cb_free(Tkc *tk, Cb *cb)
+{
+    for (size_t i = 0; i < tk->cbs.n; i++) {
+        if (tk->cbs.v[i] == cb) {
+            tk->cbs.v[i] = tk->cbs.v[--tk->cbs.n];
+            break;
+        }
+    }
+    free(cb->name);
+    free(cb->owner);
+    free(cb->bind_key);
+    free(cb);
+}
+
+static void cmd_deleted(ClientData cd)
+{
+    Cb *cb = cd;
+    cb->deleted = true;
+    if (!cb->busy) cb_free(cb->tk, cb);
+}
+
+/* Outside a callback the command goes at once. While one runs, Tk may already hold a script that names it (the later
+ * lines of a "+" chain, which Tk expands before it runs the first), so it is marked dead and deleted at idle. */
+static void cb_delete(Tkc *tk, Cb *cb)
+{
+    if (cb->deleted || cb->dead) return;
+    if (depth == 0) {
+        Tcl_DeleteCommandFromToken(tk->interp, cb->token);
+        return;
+    }
+    cb->dead = true;
+    schedule_flush(tk);
+}
+
+static void flush_dead(ClientData cd)
+{
+    Tkc *tk = cd;
+    tk->idle_pending = false;
+    if (depth > 0 && !tk->closing) { /* an update inside a callback: wait for the outermost entry to end */
+        unwait(tk);
+        VEC_PUSH(&waiting, tk);
+        return;
+    }
+    for (size_t i = 0; i < tk->cbs.n;) {
+        Cb *cb = tk->cbs.v[i];
+        if (cb->dead && !cb->deleted) {
+            Tcl_DeleteCommandFromToken(tk->interp, cb->token);
+            if (i < tk->cbs.n && tk->cbs.v[i] == cb) i++;
+            continue;
+        }
+        i++;
+    }
+}
+
+static int ev_int(Tcl_Obj *const objv[], int objc, int i)
+{
+    if (i >= objc) return 0;
+    const char *s = Tcl_GetString(objv[i]);
+    char *end;
+    long v = strtol(s, &end, 10);
+    return *s && !*end ? (int)v : 0;
+}
+
+static const char *ev_str(Tcl_Obj *const objv[], int objc, int i)
+{
+    if (i >= objc) return "";
+    const char *s = Tcl_GetString(objv[i]);
+    return strcmp(s, "??") ? s : "";
+}
+
+static int cmd_proc(ClientData cd, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[])
+{
+    Cb *cb = cd;
+    Tkc *tk = cb->tk;
+    bool brk = false;
+    if (!tk->closing && !cb->dead) {
+        Call c = {0};
+        TkcEvent ev;
+        c.ctx = cb->ctx;
+        if (cb->efn) {
+            ev.widget = ev_str(objv, objc, 1);
+            ev.x = ev_int(objv, objc, 2);
+            ev.y = ev_int(objv, objc, 3);
+            ev.x_root = ev_int(objv, objc, 4);
+            ev.y_root = ev_int(objv, objc, 5);
+            ev.state = (unsigned)ev_int(objv, objc, 6);
+            ev.keycode = ev_int(objv, objc, 7);
+            ev.keysym = ev_str(objv, objc, 8);
+            ev.text = ev_str(objv, objc, 9);
+            ev.delta = ev_int(objv, objc, 10);
+            ev.width = ev_int(objv, objc, 11);
+            ev.height = ev_int(objv, objc, 12);
+            c.efn = cb->efn;
+            c.ev = &ev;
+        } else {
+            c.fn = cb->fn;
+        }
+        cb->busy++;
+        brk = enter(tk, &c) && c.brk;
+        cb->busy--;
+    }
+    if (cb->deleted && !cb->busy) cb_free(tk, cb);
+    Tcl_ResetResult(interp);
+    return brk ? TCL_BREAK : TCL_OK; /* break: the binding's later scripts and tags do not run */
+}
+
+static Cb *cb_new(Tkc *tk, const char *owner, TkcFn fn, TkcEventFn efn, void *ctx)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "::mv::cmd%zu", ++tk->commands);
+    Cb *cb = util_xcalloc(1, sizeof *cb);
+    cb->name = sb_take(&sb);
+    cb->tk = tk;
+    cb->fn = fn;
+    cb->efn = efn;
+    cb->ctx = ctx;
+    cb->owner = owner ? util_xstrdup(owner) : NULL;
+    VEC_PUSH(&tk->cbs, cb);
+    cb->token = Tcl_CreateObjCommand(tk->interp, cb->name, cmd_proc, cb, cmd_deleted);
+    return cb;
+}
+
+const char *tkc_command(Tkc *tk, const char *owner, TkcFn fn, void *ctx)
+{
+    return keep(tk, util_xstrdup(cb_new(tk, owner, fn, NULL, ctx)->name));
+}
+
+void tkc_bind(Tkc *tk, const char *tag, const char *sequence, bool add, TkcEventFn fn, void *ctx)
+{
+    Cb *cb = cb_new(tk, tag[0] == '.' ? tag : NULL, NULL, fn, ctx);
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "%s\x01%s", tag, sequence);
+    cb->bind_key = sb_take(&sb);
+    sb_printf(&sb, "%s%s %%W %%x %%y %%X %%Y %%s %%k %%K %%A %%D %%w %%h", add ? "+" : "", cb->name);
+    char *script = sb_take(&sb);
+    bool ok = tkc_try(tk, "bind", tag, sequence, script, (const char *)NULL);
+    free(script);
+    if (!ok) {
+        Tcl_DeleteCommandFromToken(tk->interp, cb->token);
+        util_die("tk: %s", tk->err);
+    }
+    if (add) return;
+    /* The script replaced the earlier ones of this tag and sequence: their commands go too. */
+    for (size_t i = 0; i < tk->cbs.n;) {
+        Cb *old = tk->cbs.v[i];
+        if (old != cb && !old->deleted && !old->dead && old->bind_key && !strcmp(old->bind_key, cb->bind_key)) {
+            cb_delete(tk, old);
+            if (i < tk->cbs.n && tk->cbs.v[i] == old) i++;
+            continue;
+        }
+        i++;
+    }
+}
+
+/* ---- variable traces ---- */
+
+static char *trace_proc(ClientData cd, Tcl_Interp *interp, const char *part1, const char *part2, int flags)
+{
+    Trace *tr = cd;
+    (void)part1;
+    (void)part2;
+    if ((flags & TCL_INTERP_DESTROYED) || tr->tk->closing) return NULL;
+    Tcl_InterpState saved = Tcl_SaveInterpState(interp, TCL_OK); /* the writer's tkc_result stays */
+    Call c = {0};
+    c.fn = tr->fn;
+    c.ctx = tr->ctx;
+    enter(tr->tk, &c);
+    Tcl_RestoreInterpState(interp, saved);
+    return NULL;
+}
+
+void tkc_var_trace(Tkc *tk, const char *var, TkcFn fn, void *ctx)
+{
+    Trace *tr = util_xcalloc(1, sizeof *tr);
+    tr->tk = tk;
+    tr->var = util_xstrdup(var);
+    tr->fn = fn;
+    tr->ctx = ctx;
+    if (Tcl_TraceVar2(tk->interp, var, NULL, TCL_TRACE_WRITES | TCL_GLOBAL_ONLY | TCL_LEAVE_ERR_MSG, trace_proc, tr) !=
+        TCL_OK) {
+        free(tr->var);
+        free(tr);
+        util_die("tk: %s", Tcl_GetStringResult(tk->interp));
+    }
+    VEC_PUSH(&tk->traces, tr);
+}
+
+/* ---- timers ---- */
+
+static void timer_unlink(Tkc *tk, TkcTimer *t)
+{
+    for (size_t i = 0; i < tk->timers.n; i++) {
+        if (tk->timers.v[i] == t) {
+            tk->timers.v[i] = tk->timers.v[--tk->timers.n];
+            return;
+        }
+    }
+}
+
+static void timer_proc(ClientData cd)
+{
+    TkcTimer *t = cd;
+    Tkc *tk = t->tk;
+    timer_unlink(tk, t);
+    if (t->slot && *t->slot == t) *t->slot = NULL;
+    Call c = {0};
+    c.fn = t->fn;
+    c.ctx = t->ctx;
+    free(t); /* nothing of t is read below: the function may arm its slot again */
+    enter(tk, &c);
+}
+
+void tkc_after(Tkc *tk, TkcTimer **slot, int ms, TkcFn fn, void *ctx)
+{
+    if (slot) tkc_after_cancel(tk, slot);
+    TkcTimer *t = util_xcalloc(1, sizeof *t);
+    t->tk = tk;
+    t->slot = slot;
+    t->fn = fn;
+    t->ctx = ctx;
+    VEC_PUSH(&tk->timers, t);
+    t->token = Tcl_CreateTimerHandler(ms < 0 ? 0 : ms, timer_proc, t);
+    if (slot) *slot = t;
+}
+
+void tkc_after_cancel(Tkc *tk, TkcTimer **slot)
+{
+    TkcTimer *t = *slot;
+    if (!t) return;
+    *slot = NULL;
+    Tcl_DeleteTimerHandler(t->token);
+    timer_unlink(tk, t);
+    free(t);
 }
 
 /* ---- the event loop ---- */
