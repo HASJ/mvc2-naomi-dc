@@ -87,7 +87,7 @@ Hypers
 ------
   Move      | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ----------+--------+----+-----+-----+-----+-----+-----+---------------------------------
-  Ouroboros | 236+PP | 29 | 1   | 23  | -10 | -4  | [M] | Projectile,Dur:240F,Calc:Hit/Blk
+  Ouroboros | 236+PP | 29 | 1   | 23  | -2  | +4  | [M] | Projectile,Dur:240F,Calc:Hit/Blk
   Legion    | 236+KK | 24 | 1   | 139 | KD  | -30 | [M] | Projectile
   Ragnarok  | 623+PP | 33 | 24  | 24  | KD  | -7  | [M] |
 

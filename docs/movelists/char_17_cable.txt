@@ -65,7 +65,7 @@ Hypers
 ------
   Move             | Input  | St | Act | Rec | Hit    | Blk | Src | Properties
   -----------------+--------+----+-----+-----+--------+-----+-----+--------------------
-  Hyper Viper Beam | 236+PP | 29 | 1   | 198 | Launch | -47 | [M] | Projectile,Calc:Blk
+  Hyper Viper Beam | 236+PP | 29 | 1   | 198 | Launch | +1  | [M] | Projectile,Calc:Blk
   Time Flip        | 236+KK | 35 | 1   | 2   | KD     | +32 | [M] | Projectile
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data

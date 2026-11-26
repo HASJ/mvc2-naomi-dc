@@ -56,8 +56,8 @@ Specials
   Typhoon (HK)          | 236+HK     | 26 | 1   | 67  | -24    | -31 | [M] | Air Finisher,Projectile
   Flight                | 214+KK     | -  | -   | 37  | -      | -   | [M] |
   Double Typhoon        | 63214+K    | 73 | 1   | 13  | Launch | +16 | [M] | Projectile
-  Lightning Sphere (LP) | air 214+LP | 19 | 1   | 42  | -14    | -15 | [M] | Overhead,Projectile
-  Lightning Sphere (HP) | air 214+HP | 19 | 1   | 36  | -8     | -9  | [M] | Overhead,Projectile
+  Lightning Sphere (LP) | air 214+LP | 19 | 1   | 42  | -14    | -15 | [M] | Projectile
+  Lightning Sphere (HP) | air 214+HP | 19 | 1   | 36  | -8     | -9  | [M] | Projectile
 
 Hypers
 ------

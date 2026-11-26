@@ -407,8 +407,8 @@ Input `236+PP`, status OK.
 | st | 11 | 11 |  |
 | act | - | 1 |  |
 | rec | 150 | 150 |  |
-| hit | -17 | KD |  |
-| blk | -24 | -18 | +6 |
+| hit | -9 | KD |  |
+| blk | -16 | -18 | -2 |
 - code timer: `shl02_01_init:93 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `shl02_01_init:102 timer0 {'LP': 130, 'HP': 130}`
 - code timer: `shl02_01_move:142 timer0 {'LP': 2, 'HP': 2}`
@@ -466,8 +466,8 @@ Input `236+LP`, status OK.
 | st | 16 | 16 |  |
 | act | - | 1 |  |
 | rec | 35 | 35 |  |
-| hit | -1 | +0 | +1 |
-| blk | -8 | -7 | +1 |
+| hit | +0 | +0 |  |
+| blk | -7 | -7 |  |
 
 Harness note: st_from_hit
 
@@ -480,8 +480,8 @@ Input `236+HP`, status OK.
 | st | 16 | 16 |  |
 | act | - | 1 |  |
 | rec | 35 | 35 |  |
-| hit | -1 | +0 | +1 |
-| blk | -8 | -7 | +1 |
+| hit | +0 | +0 |  |
+| blk | -7 | -7 |  |
 
 Harness note: st_from_hit
 
@@ -547,9 +547,9 @@ Input `623+PP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 19 | 19 |  |
 | act | - | 1 |  |
-| rec | 77 | 74 | -3 |
+| rec | 76 | 74 | -2 |
 | hit | KD | KD |  |
-| blk | -50 | -39 | +11 |
+| blk | -49 | -39 | +10 |
 
 Harness note: st_from_hit
 - code timer: `silhouette_wait:2116 timer0 {'LP': 300, 'HP': 300}`
@@ -895,8 +895,8 @@ Input `236+PP`, status OK.
 | st | 29 | 29 |  |
 | act | - | 1 |  |
 | rec | 23 | 23 |  |
-| hit | -10 | -10 |  |
-| blk | -4 | -4 |  |
+| hit | -2 | -2 |  |
+| blk | +4 | +4 |  |
 - code timer: `shl05_00_init:97 timer0 {'LP': 240, 'HP': 240}`
 - code timer: `shl05_00_init:107 timer1 {'LP': 2, 'HP': 2}`
 - code timer: `shl05_00_move:129 timer0 {'LP': 0, 'HP': 0}`
@@ -913,7 +913,7 @@ Input `236+KK`, status OK.
 | act | - | 1 |  |
 | rec | 139 | 139 |  |
 | hit | KD | KD |  |
-| blk | -3 | -30 | -27 |
+| blk | +13 | -30 | -43 |
 
 Harness note: st_from_hit
 - code timer: `shl05_02_hit:563 timer0 {'LK': 24, 'HK': 24}`
@@ -1127,11 +1127,11 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 8 | +3 |
+| st | 8 | 8 |  |
 | act | - | 1 |  |
-| rec | 31 | 34 | +3 |
+| rec | 28 | 34 | +6 |
 | hit | Launch | Launch |  |
-| blk | -14 | -3 | +11 |
+| blk | -11 | -3 | +8 |
 - code timer: `barrage_init:1858 timer0 {'LP': 4, 'HP': 8}`
 - code timer: `barrage_init:1859 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `barrage_move:1923 timer0 {'LP': 1, 'HP': 1}`
@@ -1142,11 +1142,11 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 11 | 16 | +5 |
+| st | 16 | 16 |  |
 | act | - | 1 |  |
-| rec | 45 | 49 | +4 |
+| rec | 40 | 49 | +9 |
 | hit | Launch | Launch |  |
-| blk | -28 | -15 | +13 |
+| blk | -23 | -15 | +8 |
 - code timer: `barrage_init:1858 timer0 {'LP': 4, 'HP': 8}`
 - code timer: `barrage_init:1859 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `barrage_move:1923 timer0 {'LP': 1, 'HP': 1}`
@@ -1493,7 +1493,7 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 6 | 16 | +10 |
+| st | 7 | 16 | +9 |
 | act | - | 1 |  |
 | rec | 59 | 153 | +94 |
 | hit | Launch | KD |  |
@@ -1939,11 +1939,11 @@ Input `63214+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 42 | 25 | -17 |
+| st | 25 | 25 |  |
 | act | - | 1 |  |
-| rec | 191 | 103 | -88 |
-| hit | -180 | KD |  |
-| blk | -174 | -8 | +166 |
+| rec | 208 | 103 | -105 |
+| hit | -197 | KD |  |
+| blk | -191 | -8 | +183 |
 
 Harness note: st_from_hit
 - code timer: `webthrow_shot:1819 cancel_timer {'LP': 16, 'HP': 16}`
@@ -1954,11 +1954,11 @@ Input `63214+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 16 | 20 | +4 |
+| st | 20 | 20 |  |
 | act | - | 1 |  |
-| rec | 212 | 40 | -172 |
-| hit | -201 | KD |  |
-| blk | -195 | -195 |  |
+| rec | 208 | 40 | -168 |
+| hit | -197 | KD |  |
+| blk | -191 | -191 |  |
 
 Harness note: unblocked
 - code timer: `webthrow_shot:1819 cancel_timer {'LP': 16, 'HP': 16}`
@@ -2197,11 +2197,11 @@ Input `63214+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 31 | 23 | -8 |
+| st | 23 | 23 |  |
 | act | - | 1 |  |
-| rec | 165 | 103 | -62 |
-| hit | -154 | KD |  |
-| blk | -148 | -148 |  |
+| rec | 173 | 103 | -70 |
+| hit | -162 | KD |  |
+| blk | -156 | -156 |  |
 
 Harness note: st_from_hit,unblocked
 - code timer: `webthrow_init:1107 timer0 {'LP': 0, 'HP': 0}`
@@ -2392,11 +2392,11 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 12 | 25 | +13 |
+| st | 25 | 25 |  |
 | act | - | - |  |
-| rec | 61 | 61 |  |
-| hit | -37 | Launch |  |
-| blk | -44 | -32 | +12 |
+| rec | 47 | 47 |  |
+| hit | -23 | Launch |  |
+| blk | -30 | -32 | -2 |
 
 Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 - code timer: `shl0f_00_fly:132 timer0 {'LP': 90, 'HP': 90}`
@@ -3008,11 +3008,11 @@ Input `214+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 19 | 23 | +4 |
+| st | 25 | 23 | -2 |
 | act | - | 1 |  |
-| rec | 66 | 48 | -18 |
+| rec | 59 | 48 | -11 |
 | hit | Wall | Launch |  |
-| blk | -43 | -25 | +18 |
+| blk | -36 | -25 | +11 |
 - code timer: `field_init:179 timer1 {'LK': 1, 'HK': 1}`
 - code timer: `engetsu_init:307 timer0 {'LK': 5, 'HK': 5}`
 - code timer: `engetsu_part_init:328 timer0 {'LK': 6, 'HK': 6}`
@@ -3118,11 +3118,11 @@ Input `63214+P`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 14 | 15 | +1 |
+| st | 15 | 15 |  |
 | act | - | 1 |  |
-| rec | 199 | 92 | -107 |
+| rec | 198 | 92 | -106 |
 | hit | Launch | Launch |  |
-| blk | -170 | +0 | +170 |
+| blk | -169 | +0 | +169 |
 
 Harness note: st_from_hit
 - code timer: `ef_throw_init:307 timer0 {'LP': 80, 'HP': 80}`
@@ -3159,8 +3159,8 @@ Input `214+KK`, status OK.
 | st | 27 | 61 | +34 |
 | act | - | 1 |  |
 | rec | 207 | 173 | -34 |
-| hit | -207 | Launch |  |
-| blk | -214 | -73 | +141 |
+| hit | -183 | Launch |  |
+| blk | -190 | -73 | +117 |
 
 Harness note: st_from_hit
 - code timer: `ef_mille_start:2596 timer0 {'LK': 10, 'HK': 10}`
@@ -3172,11 +3172,11 @@ Input `236+KK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 12 | +7 |
+| st | 12 | 12 |  |
 | act | - | 1 |  |
-| rec | 61 | 248 | +187 |
+| rec | 54 | 248 | +194 |
 | hit | Launch | Launch |  |
-| blk | -36 | -43 | -7 |
+| blk | -29 | -43 | -14 |
 
 Harness note: st_from_hit
 - code timer: `ef_paretonnre_start:2120 timer0 {'LK': 60, 'HK': 60}`
@@ -3200,11 +3200,11 @@ Input `HK, LP, 2, LK, HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 13 | 10 | -3 |
+| st | 14 | 10 | -4 |
 | act | - | 2 |  |
-| rec | 184 | 353 | +169 |
-| hit | Launch | Launch |  |
-| blk | -159 | -59 | +100 |
+| rec | 183 | 353 | +170 |
+| hit | Wall | Launch |  |
+| blk | -156 | -59 | +97 |
 - code timer: `ef_magie_fall:1845 timer0 {'LP': 20, 'HP': 20}`
 - code timer: `ef_magie_fall:1854 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `ef_magie_land:1880 timer0 {'LP': 0, 'HP': 0}`
@@ -3518,11 +3518,11 @@ Input `214+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 18 | 21 | +3 |
+| st | 22 | 21 | -1 |
 | act | - | 1 |  |
-| rec | 250 | 258 | +8 |
+| rec | 246 | 258 | +12 |
 | hit | Launch | KD |  |
-| blk | -233 | +0 | +233 |
+| blk | -229 | +0 | +229 |
 
 Harness note: st_from_hit
 - code timer: `shl15_02_reach:125 timer0 {'LP': 0, 'HP': 0}`
@@ -3663,8 +3663,8 @@ Input `236+PP`, status OK.
 | st | 28 | 28 |  |
 | act | - | - |  |
 | rec | 80 | 80 |  |
-| hit | +21 | KD |  |
-| blk | +14 | -37 | -51 |
+| hit | -56 | KD |  |
+| blk | -63 | -37 | +26 |
 
 Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 - code timer: `shl16_03_init:72 timer0 {'LP': 0, 'HP': 0}`
@@ -3752,7 +3752,7 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 21 | 23 | +2 |
+| st | 20 | 23 | +3 |
 | act | - | 1 |  |
 | rec | 32 | 52 | +20 |
 | hit | -4 | -16 | -12 |
@@ -3769,7 +3769,7 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 22 | 24 | +2 |
+| st | 21 | 24 | +3 |
 | act | - | 1 |  |
 | rec | 32 | 78 | +46 |
 | hit | -4 | -18 | -14 |
@@ -3843,11 +3843,11 @@ Input `236+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 29 | +24 |
+| st | 51 | 29 | -22 |
 | act | - | 1 |  |
-| rec | 74 | 198 | +124 |
+| rec | 26 | 198 | +172 |
 | hit | Launch | Launch |  |
-| blk | -47 | -47 |  |
+| blk | +1 | +1 |  |
 
 Harness note: st_from_hit,unblocked
 - code timer: `shl17_03_curve:217 timer1 {'LP': 0, 'HP': 0}`
@@ -3947,8 +3947,8 @@ Input `236+LP`, status UNSELECTABLE.
 | st | 52 | - |  |
 | act | - | - |  |
 | rec | 103 | - |  |
-| hit | -17 | - |  |
-| blk | -24 | - |  |
+| hit | -13 | - |  |
+| blk | -20 | - |  |
 
 Harness note: not_on_grid
 - code timer: `shl19_03_count:127 timer1 {'LP': 1, 'HP': 1}`
@@ -3967,8 +3967,8 @@ Input `236+HP`, status UNSELECTABLE.
 | st | 52 | - |  |
 | act | - | - |  |
 | rec | 155 | - |  |
-| hit | -43 | - |  |
-| blk | -50 | - |  |
+| hit | -39 | - |  |
+| blk | -46 | - |  |
 
 Harness note: not_on_grid
 - code timer: `shl19_03_count:127 timer1 {'LP': 1, 'HP': 1}`
@@ -4398,8 +4398,8 @@ Input `[HP] release`, status OK.
 | st | 9 | 9 |  |
 | act | - | 1 |  |
 | rec | 37 | 37 |  |
-| hit | -7 | +0 | +7 |
-| blk | -14 | -7 | +7 |
+| hit | +0 | +0 |  |
+| blk | -7 | -7 |  |
 
 Harness note: st_from_hit
 - code timer: `shl1c_01_init:53 timer0 {'LP': -1, 'HP': -1}`
@@ -5032,11 +5032,11 @@ Input `623+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 4 | 10 | +6 |
+| st | 11 | 10 | -1 |
 | act | - | 1 |  |
-| rec | 32 | 49 | +17 |
+| rec | 25 | 49 | +24 |
 | hit | Launch | Launch |  |
-| blk | -9 | -9 |  |
+| blk | -2 | -2 |  |
 
 Harness note: unblocked
 - code timer: `shl1f_00_spark_main:75 timer1 {'LP': 15, 'HP': 15}`
@@ -5055,11 +5055,11 @@ Input `623+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 4 | 12 | +8 |
+| st | 13 | 12 | -1 |
 | act | - | 1 |  |
-| rec | 41 | 61 | +20 |
+| rec | 32 | 61 | +29 |
 | hit | Launch | Launch |  |
-| blk | -18 | -18 |  |
+| blk | -9 | -9 |  |
 
 Harness note: unblocked
 - code timer: `shl1f_00_spark_main:75 timer1 {'LP': 15, 'HP': 15}`
@@ -5104,7 +5104,7 @@ Input `[4]6+HP`, status OK.
 | st | 10 | 10 |  |
 | act | - | 1 |  |
 | rec | 27 | 27 |  |
-| hit | -3 | KD |  |
+| hit | KD | KD |  |
 | blk | -4 | +21 | +25 |
 - code timer: `shl1f_01_init:74 timer0 {'LP': 96, 'HP': 96}`
 - code timer: `pls1f_00_t5_init:235 timer0 {'LP': 129, 'HP': 129}`
@@ -5148,7 +5148,7 @@ Input `[4]6+HK`, status OK.
 | st | 10 | 10 |  |
 | act | - | 1 |  |
 | rec | 27 | 27 |  |
-| hit | -3 | KD |  |
+| hit | KD | KD |  |
 | blk | -4 | +15 | +19 |
 - code timer: `shl1f_01_init:74 timer0 {'LK': 96, 'HK': 96}`
 - code timer: `pls1f_00_t5_init:235 timer0 {'LK': 129, 'HK': 129}`
@@ -5166,11 +5166,11 @@ Input `[2]8+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 18 | 23 | +5 |
+| st | 23 | 23 |  |
 | act | - | 1 |  |
-| rec | 28 | 28 |  |
-| hit | -4 | +1 | +5 |
-| blk | -5 | +0 | +5 |
+| rec | 23 | 23 |  |
+| hit | +1 | +1 |  |
+| blk | +0 | +0 |  |
 
 Harness note: keep_rec
 - code timer: `shl1f_01_init:74 timer0 {'LP': 96, 'HP': 96}`
@@ -5188,11 +5188,11 @@ Input `[2]8+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 18 | 23 | +5 |
+| st | 23 | 23 |  |
 | act | - | 1 |  |
-| rec | 28 | 28 |  |
-| hit | -4 | KD |  |
-| blk | -5 | +0 | +5 |
+| rec | 23 | 23 |  |
+| hit | KD | KD |  |
+| blk | +0 | +0 |  |
 
 Harness note: st_from_hit,keep_rec
 - code timer: `shl1f_01_init:74 timer0 {'LP': 96, 'HP': 96}`
@@ -5235,7 +5235,7 @@ Input `236+PP`, status OK.
 | act | - | 1 |  |
 | rec | 167 | 167 |  |
 | hit | HKD | HKD |  |
-| blk | -158 | -42 | +116 |
+| blk | -143 | -42 | +101 |
 
 Harness note: st_from_hit
 - code timer: `pls1f_00_t5_init:235 timer0 {'LP': 129, 'HP': 129}`
@@ -6008,7 +6008,7 @@ Input `236+PP`, status OK.
 | act | - | 1 |  |
 | rec | 55 | 55 |  |
 | hit | Launch | Launch |  |
-| blk | -47 | +2 | +49 |
+| blk | +2 | +2 |  |
 - code timer: `shl23_00_shinkuu_init:226 timer0 {'LP': 60, 'HP': 60}`
 
 ## Dan (23): Hisshou Buraiken `sp_buraiken:*`
@@ -6600,11 +6600,11 @@ Input `63214+PP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 26 | 27 | +1 |
+| st | 27 | 27 |  |
 | act | - | - |  |
-| rec | 39 | 39 |  |
-| hit | -14 | KD |  |
-| blk | -21 | -9 | +12 |
+| rec | 37 | 37 |  |
+| hit | -12 | KD |  |
+| blk | -19 | -9 | +10 |
 
 Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 - code timer: `shl26_00_explosion_fly:606 timer0 {'LP': 14, 'HP': 14}`
@@ -6803,7 +6803,7 @@ Input `236+LP`, status OK.
 | st | 22 | 23 | +1 |
 | act | - | 1 |  |
 | rec | 27 | 26 | -1 |
-| hit | DM15 | KD |  |
+| hit | KD | KD |  |
 | blk | -8 | -6 | +2 |
 
 Harness note: st_from_hit
@@ -6818,7 +6818,7 @@ Input `236+HP`, status OK.
 | st | 30 | 31 | +1 |
 | act | - | 1 |  |
 | rec | 27 | 26 | -1 |
-| hit | DM15 | KD |  |
+| hit | KD | KD |  |
 | blk | -8 | -6 | +2 |
 
 Harness note: st_from_hit
@@ -6833,7 +6833,7 @@ Input `214+LP`, status OK.
 | st | 28 | 29 | +1 |
 | act | - | 1 |  |
 | rec | 30 | 29 | -1 |
-| hit | DM15 | KD |  |
+| hit | KD | KD |  |
 | blk | -11 | -11 |  |
 
 Harness note: unblocked
@@ -6848,7 +6848,7 @@ Input `214+HP`, status OK.
 | st | 36 | 37 | +1 |
 | act | - | 1 |  |
 | rec | 32 | 31 | -1 |
-| hit | DM15 | KD |  |
+| hit | KD | KD |  |
 | blk | -13 | -13 |  |
 
 Harness note: unblocked
@@ -6912,8 +6912,8 @@ Input `236+PP`, status OK.
 | st | 29 | 5 | -24 |
 | act | - | 1 |  |
 | rec | 211 | 164 | -47 |
-| hit | DM15 | KD |  |
-| blk | -194 | -50 | +144 |
+| hit | KD | KD |  |
+| blk | -192 | -50 | +142 |
 
 Harness note: st_from_hit
 - code timer: `royal_init:1664 timer0 {'LP': 0, 'HP': 0}`
@@ -8480,7 +8480,7 @@ Input `236+PP`, status OK.
 | act | - | 1 |  |
 | rec | 120 | 120 |  |
 | hit | Launch | Launch |  |
-| blk | -11 | -16 | -5 |
+| blk | -5 | -16 | -11 |
 - code timer: `plasma_wait:1256 timer0 {'LP': 90, 'HP': 90}`
 
 ## Sentinel (34): Hyper Sentinel Force `sp_hforce:*`
@@ -8576,8 +8576,8 @@ Input `41236+LP`, status OK.
 | st | 18 | 18 |  |
 | act | - | 1 |  |
 | rec | 86 | 86 |  |
-| hit | -67 | KD |  |
-| blk | -68 | -55 | +13 |
+| hit | KD | KD |  |
+| blk | -61 | -55 | +6 |
 
 Harness note: st_from_hit
 - code timer: `thunder_init:1277 timer0 {'LP': 80, 'HP': 80}`
@@ -8591,8 +8591,8 @@ Input `41236+HP`, status OK.
 | st | 18 | 18 |  |
 | act | - | 1 |  |
 | rec | 86 | 86 |  |
-| hit | -67 | KD |  |
-| blk | -68 | -68 |  |
+| hit | KD | KD |  |
+| blk | -61 | -61 |  |
 
 Harness note: unblocked
 - code timer: `thunder_init:1277 timer0 {'LP': 80, 'HP': 80}`
@@ -8620,8 +8620,8 @@ Input `236+PP`, status OK.
 | st | 19 | 19 |  |
 | act | - | 1 |  |
 | rec | 155 | 155 |  |
-| hit | -98 | Launch |  |
-| blk | -99 | -4 | +95 |
+| hit | Launch | Launch |  |
+| blk | -90 | -4 | +86 |
 - code timer: `heart_wait:1089 timer0 {'LP': 128, 'HP': 128}`
 - code timer: `heart_wait:1090 timer1 {'LP': 6, 'HP': 6}`
 - code timer: `heart_move:1131 timer1 {'LP': 5, 'HP': 5}`
@@ -8762,7 +8762,7 @@ Input `236+PP`, status OK.
 | act | - | 1 |  |
 | rec | 70 | 70 |  |
 | hit | Launch | Launch |  |
-| blk | -38 | +13 | +51 |
+| blk | +12 | +13 | +1 |
 
 Harness note: st_from_hit
 - code timer: `pls36_03_move:121 timer0 {'LP': 60, 'HP': 60}`
@@ -9200,11 +9200,11 @@ Input `236+LP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 8 | +3 |
+| st | 8 | 8 |  |
 | act | - | 1 |  |
-| rec | 31 | 34 | +3 |
+| rec | 28 | 34 | +6 |
 | hit | Launch | Launch |  |
-| blk | -14 | -3 | +11 |
+| blk | -11 | -3 | +8 |
 - code timer: `berserker_init:1827 timer0 {'LP': 4, 'HP': 8}`
 - code timer: `berserker_init:1828 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `berserker_move:1892 timer0 {'LP': 1, 'HP': 1}`
@@ -9215,11 +9215,11 @@ Input `236+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 5 | 8 | +3 |
+| st | 8 | 8 |  |
 | act | - | 1 |  |
-| rec | 34 | 40 | +6 |
+| rec | 31 | 40 | +9 |
 | hit | Launch | Launch |  |
-| blk | -17 | -6 | +11 |
+| blk | -14 | -6 | +8 |
 - code timer: `berserker_init:1827 timer0 {'LP': 4, 'HP': 8}`
 - code timer: `berserker_init:1828 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `berserker_move:1892 timer0 {'LP': 1, 'HP': 1}`

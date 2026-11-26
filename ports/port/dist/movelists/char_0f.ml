@@ -34,7 +34,7 @@ MOVE	SPEC	Photon Shot	63214+P	28	4	52	Launch	-31	M
 MOVE	SPEC	Molecular Shield	63214+K	2	1	129	Launch	-16	M	
 MOVE	SPEC	Flight	214+KK	-	-	14	-	-	M	
 MOVE	HYPER	Photon Array	63214+PP	28	89(81)	21	HKD	-38	M	
-MOVE	HYPER	Electric Cage	236+PP	25	-	61	Launch	-32	M	Projectile,Calc:Rec
+MOVE	HYPER	Electric Cage	236+PP	25	-	47	Launch	-32	M	Projectile,Calc:Rec
 MOVE	HYPER	Sphere Flame	236+KK	15	3	70	Launch	-51	M	
 NOTE	Jump HK: recovery continues in a later state, so it is not listed
 NOTE	Jump Down HK (high): recovery continues in a later state, so it is not listed

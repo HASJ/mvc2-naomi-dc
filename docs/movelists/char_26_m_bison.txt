@@ -67,7 +67,7 @@ Hypers
   ---------------------+----------+----+--------+-----+-----+-----+-----+-----------------------
   Knee Press Nightmare | 236+KK   | 31 | 65(61) | 22  | KD  | -34 | [M] | Invuln:2-8F,Calc:Rec
   Psycho Crusher       | 236+PP   | 34 | 9(6)   | -   | KD  | -27 | [M] | Invuln:38-40F,Calc:Act
-  Psycho Explosion     | 63214+PP | 27 | -      | 39  | KD  | -9  | [M] | Projectile,Calc:Rec
+  Psycho Explosion     | 63214+PP | 27 | -      | 37  | KD  | -9  | [M] | Projectile,Calc:Rec
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

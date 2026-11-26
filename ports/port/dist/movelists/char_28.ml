@@ -1,6 +1,6 @@
 MVC2ML 1
 CHAR	28	Gambit	full
-ASSIST	alpha	Kinetic Card (H)	Projectile	Royal Flush	Pos:+384,Dmg:15,Mid,DM15,AirFin,Projectile
+ASSIST	alpha	Kinetic Card (H)	Projectile	Royal Flush	Pos:+384,Dmg:15,Mid,KD,AirFin,Projectile
 ASSIST	beta	Cajun Slash (L)	Expansion	Royal Flush	Pos:-48,Dmg:18,Mid,KD
 ASSIST	gamma	Crouching HP (H)	Launcher	Royal Flush	Pos:-48,Dmg:13,Mid,Launch,Launcher
 TRAIT	Kinetic Card and Trick Card are thrown on the ground or in the air.
@@ -27,10 +27,10 @@ MOVE	NORM	Jump LK	j.LK	4	8	12	+8	+7	M	Overhead
 MOVE	NORM	Jump MK	j.MK	8	5	18	-	-	C	Overhead
 MOVE	NORM	Jump HK	j.HK	9	8	14	+15	+10	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HK	-	-	-	-	-	-	Throw
-MOVE	SPEC	Kinetic Card (LP)	236+LP	23	1	26	KD	-6	M	AirFin,Projectile
-MOVE	SPEC	Kinetic Card (HP)	236+HP	31	1	26	KD	-6	M	AirFin,Projectile
-MOVE	SPEC	Trick Card (LP)	214+LP	29	1	29	KD	-11	M	AirFin,Projectile,Calc:Blk
-MOVE	SPEC	Trick Card (HP)	214+HP	37	1	31	KD	-13	M	AirFin,Projectile,Calc:Blk
+MOVE	SPEC	Kinetic Card (LP)	236+LP	23	1	26	KD	-6	M	Projectile
+MOVE	SPEC	Kinetic Card (HP)	236+HP	31	1	26	KD	-6	M	Projectile
+MOVE	SPEC	Trick Card (LP)	214+LP	29	1	29	KD	-11	M	Projectile,Calc:Blk
+MOVE	SPEC	Trick Card (HP)	214+HP	37	1	31	KD	-13	M	Projectile,Calc:Blk
 MOVE	SPEC	Cajun Slash (LP)	623+LP	8	2	32	KD	-14	M	
 MOVE	SPEC	Cajun Slash (HP)	623+HP	20	34(14)	6	KD	+1	M	Calc:Rec
 MOVE	SPEC	Cajun Strike	[2]8+K	40	5	-	KD	-	M	Calc:Hit

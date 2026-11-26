@@ -33,7 +33,7 @@ MOVE	SPEC	Typhoon (LK)	236+LK	14	1	63	-20	-27	M	AirFin,Projectile
 MOVE	SPEC	Typhoon (HK)	236+HK	26	1	67	-24	-31	M	AirFin,Projectile
 MOVE	SPEC	Flight	214+KK	-	-	37	-	-	M	
 MOVE	SPEC	Double Typhoon	63214+K	73	1	13	Launch	+16	M	Projectile
-MOVE	SPEC	Lightning Sphere (LP)	air 214+LP	19	1	42	-14	-15	M	Overhead,Projectile
-MOVE	SPEC	Lightning Sphere (HP)	air 214+HP	19	1	36	-8	-9	M	Overhead,Projectile
+MOVE	SPEC	Lightning Sphere (LP)	air 214+LP	19	1	42	-14	-15	M	Projectile
+MOVE	SPEC	Lightning Sphere (HP)	air 214+HP	19	1	36	-8	-9	M	Projectile
 MOVE	HYPER	Lightning Storm	41236+PP	38	1	101	KD	-44	M	Soft KD,Invuln:1-6F
 MOVE	HYPER	Hail Storm	214+PP	49	1	39	KD	+32	M	Soft KD
