@@ -814,7 +814,7 @@
       "act": "77(55)",
       "rec": "49",
       "hit": "HKD",
-      "blk": "-66"
+      "blk": "-"
     },
     "measured": {
       "st": "9",
@@ -824,7 +824,7 @@
       "blk": "-61"
     },
     "deltas": {
-      "blk": 5
+      "blk": null
     },
     "note": "far_whiff",
     "code_timers": [
@@ -1924,7 +1924,7 @@
       "act": "24",
       "rec": "24",
       "hit": "-36",
-      "blk": "-30"
+      "blk": "-7"
     },
     "measured": {
       "st": "33",
@@ -1934,8 +1934,7 @@
       "blk": "-7"
     },
     "deltas": {
-      "hit": null,
-      "blk": 23
+      "hit": null
     },
     "note": "far_whiff",
     "code_timers": [
@@ -3537,7 +3536,7 @@
       "act": "16",
       "rec": "30",
       "hit": "-34",
-      "blk": "-35"
+      "blk": "-20"
     },
     "measured": {
       "st": "22",
@@ -3548,7 +3547,7 @@
     },
     "deltas": {
       "hit": null,
-      "blk": 22
+      "blk": 7
     },
     "note": "st_from_hit,contact_cut,keep_act,keep_rec",
     "code_timers": [
@@ -3786,37 +3785,6 @@
     },
     "note": "far_clock,keep_rec",
     "code_timers": []
-  },
-  {
-    "char": "0b",
-    "name": "Captain America",
-    "move_id": "sp_justice:*",
-    "move": "Final Justice",
-    "input": "236+PP",
-    "kind": "HYPER",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "28",
-      "act": "20",
-      "rec": "36",
-      "hit": "KD",
-      "blk": "-38"
-    },
-    "measured": {
-      "st": "28",
-      "act": "20",
-      "rec": "36",
-      "hit": "KD",
-      "blk": "-19"
-    },
-    "deltas": {
-      "blk": 19
-    },
-    "note": "far_whiff",
-    "code_timers": [
-      "justice_drop:2405 timer0 {'*': 16}"
-    ]
   },
   {
     "char": "0b",
@@ -5628,7 +5596,7 @@
       "act": "33",
       "rec": "32",
       "hit": "Launch",
-      "blk": "-47"
+      "blk": "-"
     },
     "measured": {
       "st": "17",
@@ -5638,7 +5606,7 @@
       "blk": "-17"
     },
     "deltas": {
-      "blk": 30
+      "blk": null
     },
     "note": "far_whiff",
     "code_timers": [
@@ -5996,7 +5964,7 @@
       "act": "19",
       "rec": "27",
       "hit": "Launch",
-      "blk": "-28"
+      "blk": "-"
     },
     "measured": {
       "st": "13",
@@ -6006,7 +5974,7 @@
       "blk": "-26"
     },
     "deltas": {
-      "blk": 2
+      "blk": null
     },
     "note": "",
     "code_timers": [
@@ -6028,7 +5996,7 @@
       "act": "35",
       "rec": "40",
       "hit": "Launch",
-      "blk": "-57"
+      "blk": "-"
     },
     "measured": {
       "st": "16",
@@ -6038,7 +6006,7 @@
       "blk": "-55"
     },
     "deltas": {
-      "blk": 2
+      "blk": null
     },
     "note": "",
     "code_timers": [
@@ -6267,7 +6235,7 @@
       "act": "30",
       "rec": "27",
       "hit": "Launch",
-      "blk": "-39"
+      "blk": "-"
     },
     "measured": {
       "st": "12",
@@ -6278,7 +6246,7 @@
     },
     "deltas": {
       "act": 8,
-      "blk": 8
+      "blk": null
     },
     "note": "far_clock,keep_rec",
     "code_timers": [
@@ -6301,7 +6269,7 @@
       "act": "30",
       "rec": "69",
       "hit": "Launch",
-      "blk": "-81"
+      "blk": "-"
     },
     "measured": {
       "st": "12",
@@ -6311,7 +6279,7 @@
       "blk": "-88"
     },
     "deltas": {
-      "blk": -7
+      "blk": null
     },
     "note": "",
     "code_timers": [
@@ -6408,7 +6376,7 @@
       "act": "30",
       "rec": "21",
       "hit": "KD",
-      "blk": "-33"
+      "blk": "-"
     },
     "measured": {
       "st": "7",
@@ -6419,7 +6387,7 @@
     },
     "deltas": {
       "act": 8,
-      "blk": 7
+      "blk": null
     },
     "note": "far_clock,keep_rec",
     "code_timers": [
@@ -6663,7 +6631,7 @@
       "act": "28",
       "rec": "19",
       "hit": "Launch",
-      "blk": "-27"
+      "blk": "-29"
     },
     "measured": {
       "st": "5",
@@ -6673,7 +6641,38 @@
       "blk": "-28"
     },
     "deltas": {
-      "blk": -1
+      "blk": 1
+    },
+    "note": "",
+    "code_timers": [
+      "seiten_init:1479 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "14",
+    "name": "SonSon",
+    "move_id": "sp_seiten:HP",
+    "move": "Seiten Rengeki (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "28",
+      "rec": "25",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "28",
+      "rec": "25",
+      "hit": "Launch",
+      "blk": "-33"
+    },
+    "deltas": {
+      "blk": null
     },
     "note": "",
     "code_timers": [
@@ -6756,7 +6755,7 @@
       "act": "44",
       "rec": "60",
       "hit": "Launch",
-      "blk": "-86"
+      "blk": "-43"
     },
     "measured": {
       "st": "17",
@@ -6766,8 +6765,7 @@
       "blk": "-43"
     },
     "deltas": {
-      "hit": null,
-      "blk": 43
+      "hit": null
     },
     "note": "",
     "code_timers": [
@@ -7413,7 +7411,7 @@
       "act": "15",
       "rec": "16",
       "hit": "-6",
-      "blk": "-13"
+      "blk": "-38"
     },
     "measured": {
       "st": "30",
@@ -7424,7 +7422,7 @@
     },
     "deltas": {
       "hit": null,
-      "blk": -17
+      "blk": 8
     },
     "note": "",
     "code_timers": []
@@ -8531,7 +8529,7 @@
       "act": "21(15)",
       "rec": "36",
       "hit": "Launch",
-      "blk": "-25"
+      "blk": "-26"
     },
     "measured": {
       "st": "4",
@@ -8541,7 +8539,7 @@
       "blk": "-35"
     },
     "deltas": {
-      "blk": -10
+      "blk": -9
     },
     "note": "",
     "code_timers": []
@@ -8560,7 +8558,7 @@
       "act": "36(25)",
       "rec": "37",
       "hit": "Launch",
-      "blk": "-26"
+      "blk": "-27"
     },
     "measured": {
       "st": "4",
@@ -8570,7 +8568,7 @@
       "blk": "-50"
     },
     "deltas": {
-      "blk": -24
+      "blk": -23
     },
     "note": "",
     "code_timers": []
@@ -9418,7 +9416,7 @@
       "act": "25",
       "rec": "62",
       "hit": "Launch",
-      "blk": "-69"
+      "blk": "-"
     },
     "measured": {
       "st": "2",
@@ -9428,7 +9426,7 @@
       "blk": "-66"
     },
     "deltas": {
-      "blk": 3
+      "blk": null
     },
     "note": "",
     "code_timers": []
@@ -9915,7 +9913,7 @@
       "act": "42(22)",
       "rec": "50",
       "hit": "Launch",
-      "blk": "-34"
+      "blk": "-"
     },
     "measured": {
       "st": "34",
@@ -9926,7 +9924,7 @@
     },
     "deltas": {
       "hit": null,
-      "blk": -54
+      "blk": null
     },
     "note": "",
     "code_timers": [
@@ -10376,7 +10374,7 @@
       "act": "16",
       "rec": "36",
       "hit": "-27",
-      "blk": "-34"
+      "blk": "-"
     },
     "measured": {
       "st": "17",
@@ -10387,7 +10385,7 @@
     },
     "deltas": {
       "hit": null,
-      "blk": -9
+      "blk": null
     },
     "note": "",
     "code_timers": [
@@ -10524,8 +10522,8 @@
       "st": "7",
       "act": "34(30)",
       "rec": "34",
-      "hit": "-22",
-      "blk": "-29"
+      "hit": "-24",
+      "blk": "-31"
     },
     "measured": {
       "st": "7",
@@ -10536,7 +10534,7 @@
     },
     "deltas": {
       "hit": null,
-      "blk": 9
+      "blk": 11
     },
     "note": "",
     "code_timers": []
@@ -10554,8 +10552,8 @@
       "st": "7",
       "act": "40(36)",
       "rec": "34",
-      "hit": "-26",
-      "blk": "-33"
+      "hit": "-28",
+      "blk": "-35"
     },
     "measured": {
       "st": "7",
@@ -10566,7 +10564,7 @@
     },
     "deltas": {
       "hit": null,
-      "blk": 8
+      "blk": 10
     },
     "note": "far_whiff",
     "code_timers": []
@@ -10943,7 +10941,7 @@
       "act": "77(52)",
       "rec": "49",
       "hit": "KD",
-      "blk": "-53"
+      "blk": "-"
     },
     "measured": {
       "st": "9",
@@ -10953,7 +10951,7 @@
       "blk": "-61"
     },
     "deltas": {
-      "blk": -8
+      "blk": null
     },
     "note": "far_whiff",
     "code_timers": [
@@ -11619,7 +11617,7 @@
       "act": "54(28)",
       "rec": "47",
       "hit": "Launch",
-      "blk": "-31"
+      "blk": "-"
     },
     "measured": {
       "st": "16",
@@ -11630,43 +11628,11 @@
     },
     "deltas": {
       "hit": null,
-      "blk": -52
+      "blk": null
     },
     "note": "",
     "code_timers": [
       "haru_wait:2490 timer0 {'*': 60}"
-    ]
-  },
-  {
-    "char": "22",
-    "name": "Sakura",
-    "move_id": "sp_midare:*",
-    "move": "Midare Zakura",
-    "input": "236+PP",
-    "kind": "HYPER",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "26",
-      "act": "25",
-      "rec": "37",
-      "hit": "DM6",
-      "blk": "-44"
-    },
-    "measured": {
-      "st": "26",
-      "act": "25",
-      "rec": "37",
-      "hit": "KD",
-      "blk": "-33"
-    },
-    "deltas": {
-      "hit": null,
-      "blk": 11
-    },
-    "note": "",
-    "code_timers": [
-      "midare_init:2123 timer0 {'LP': 30, 'HP': 30}"
     ]
   },
   {
@@ -11702,38 +11668,6 @@
     "note": "",
     "code_timers": [
       "shinkuu_init:2383 timer0 {'*': 0}"
-    ]
-  },
-  {
-    "char": "22",
-    "name": "Sakura",
-    "move_id": "sp_midare@dark:*",
-    "move": "Dark Midare Zakura",
-    "input": "236+KK",
-    "kind": "HYPER",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "26",
-      "act": "25",
-      "rec": "37",
-      "hit": "DM6",
-      "blk": "-44"
-    },
-    "measured": {
-      "st": "26",
-      "act": "25",
-      "rec": "37",
-      "hit": "KD",
-      "blk": "-33"
-    },
-    "deltas": {
-      "hit": null,
-      "blk": 11
-    },
-    "note": "",
-    "code_timers": [
-      "midare_init:2123 timer0 {'LK': 30, 'HK': 30}"
     ]
   },
   {
@@ -12144,64 +12078,6 @@
     "measured": null,
     "deltas": {},
     "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "24",
-    "name": "Cammy",
-    "move_id": "sp_spike:LK",
-    "move": "Cannon Spike (LK)",
-    "input": "623+LK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "5",
-      "act": "22",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-39"
-    },
-    "measured": {
-      "st": "5",
-      "act": "22",
-      "rec": "35",
-      "hit": "Launch",
-      "blk": "-43"
-    },
-    "deltas": {
-      "blk": -4
-    },
-    "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "24",
-    "name": "Cammy",
-    "move_id": "sp_spike:HK",
-    "move": "Cannon Spike (HK)",
-    "input": "623+HK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "5",
-      "act": "36",
-      "rec": "49",
-      "hit": "Launch",
-      "blk": "-67"
-    },
-    "measured": {
-      "st": "5",
-      "act": "36",
-      "rec": "49",
-      "hit": "Launch",
-      "blk": "-43"
-    },
-    "deltas": {
-      "blk": 24
-    },
-    "note": "",
     "code_timers": []
   },
   {
@@ -14209,7 +14085,7 @@
       "act": "24",
       "rec": "46",
       "hit": "KD",
-      "blk": "-52"
+      "blk": "-"
     },
     "measured": {
       "st": "11",
@@ -14219,7 +14095,7 @@
       "blk": "-18"
     },
     "deltas": {
-      "blk": 34
+      "blk": null
     },
     "note": "",
     "code_timers": []
@@ -14238,7 +14114,7 @@
       "act": "31",
       "rec": "59",
       "hit": "KD",
-      "blk": "-72"
+      "blk": "-"
     },
     "measured": {
       "st": "15",
@@ -14248,7 +14124,7 @@
       "blk": "-25"
     },
     "deltas": {
-      "blk": 47
+      "blk": null
     },
     "note": "far_whiff",
     "code_timers": []
@@ -14675,72 +14551,6 @@
   {
     "char": "2b",
     "name": "Sabretooth",
-    "move_id": "sp_berserk:LP",
-    "move": "Berserker Claw (LP)",
-    "input": "236+LP",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "11",
-      "act": "10",
-      "rec": "32",
-      "hit": "KD",
-      "blk": "-8"
-    },
-    "measured": {
-      "st": "11",
-      "act": "10",
-      "rec": "32",
-      "hit": "KD",
-      "blk": "-15"
-    },
-    "deltas": {
-      "blk": -7
-    },
-    "note": "far_whiff",
-    "code_timers": [
-      "berserk_init:1006 timer0 {'LP': 20, 'HP': 20}",
-      "berserk_init:1007 timer0 {'HP': 32}",
-      "berserk_move:1040 timer0 {'LP': 1, 'HP': 1}"
-    ]
-  },
-  {
-    "char": "2b",
-    "name": "Sabretooth",
-    "move_id": "sp_berserk:HP",
-    "move": "Berserker Claw (HP)",
-    "input": "236+HP",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "19",
-      "act": "14",
-      "rec": "32",
-      "hit": "KD",
-      "blk": "+0"
-    },
-    "measured": {
-      "st": "19",
-      "act": "14",
-      "rec": "32",
-      "hit": "KD",
-      "blk": "-15"
-    },
-    "deltas": {
-      "blk": -15
-    },
-    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
-    "code_timers": [
-      "berserk_init:1006 timer0 {'LP': 20, 'HP': 20}",
-      "berserk_init:1007 timer0 {'HP': 32}",
-      "berserk_move:1040 timer0 {'LP': 1, 'HP': 1}"
-    ]
-  },
-  {
-    "char": "2b",
-    "name": "Sabretooth",
     "move_id": "sp_fang:*",
     "move": "Wild Fang",
     "input": "63214+P",
@@ -14752,7 +14562,7 @@
       "act": "28",
       "rec": "16",
       "hit": "-19",
-      "blk": "-26"
+      "blk": "-"
     },
     "measured": {
       "st": "17",
@@ -14763,7 +14573,7 @@
     },
     "deltas": {
       "hit": null,
-      "blk": 6
+      "blk": null
     },
     "note": "",
     "code_timers": []
@@ -14782,7 +14592,7 @@
       "act": "11",
       "rec": "35",
       "hit": "DM5",
-      "blk": "-32"
+      "blk": "-28"
     },
     "measured": {
       "st": "34",
@@ -14793,8 +14603,7 @@
     },
     "deltas": {
       "act": null,
-      "hit": null,
-      "blk": 4
+      "hit": null
     },
     "note": "far_clock,keep_rec",
     "code_timers": [
@@ -14855,7 +14664,7 @@
       "act": "31",
       "rec": "23",
       "hit": "DM5",
-      "blk": "-36"
+      "blk": "-"
     },
     "measured": {
       "st": "35",
@@ -14866,7 +14675,7 @@
     },
     "deltas": {
       "hit": null,
-      "blk": 11
+      "blk": null
     },
     "note": "far_whiff",
     "code_timers": [
@@ -18194,7 +18003,7 @@
       "act": "49",
       "rec": "28",
       "hit": "Launch",
-      "blk": "-59"
+      "blk": "-"
     },
     "measured": {
       "st": "26",
@@ -18205,7 +18014,7 @@
     },
     "deltas": {
       "hit": null,
-      "blk": 33
+      "blk": null
     },
     "note": "",
     "code_timers": [

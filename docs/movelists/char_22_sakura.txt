@@ -75,15 +75,17 @@ Specials
 
 Hypers
 ------
-  Move                  | Input         | St | Act    | Rec | Hit    | Blk | Src | Properties
-  ----------------------+---------------+----+--------+-----+--------+-----+-----+---------------------
-  Haru Ichiban          | 214+KK        | 16 | 54(28) | 47  | KD     | -83 | [M] |
-  Dark Sakura Change    | 421+LK        | -  | -      | 81  | -      | -   | [M] | Invuln:1-24F
-  Midare Zakura         | 236+PP        | 26 | 25     | 37  | KD     | -33 | [M] |
-  Shinkuu Hadouken      | 214+PP        | 15 | 1      | 127 | Launch | -60 | [M] |
-  Dark Midare Zakura    | 236+KK        | 26 | 25     | 37  | KD     | -33 | [M] |
-  Dark Shinkuu Hadouken | 236+PP        | 17 | 1      | 82  | KD     | -5  | [M] | Projectile
-  Shun Goku Satsu       | LP, LP, 6, LK | -  | -      | 104 | -      | -   | [C] | Invuln:25-104F,Throw
+  Move                    | Input         | St | Act    | Rec | Hit    | Blk | Src | Properties
+  ------------------------+---------------+----+--------+-----+--------+-----+-----+---------------------
+  Haru Ichiban            | 214+KK        | 16 | 54(28) | 47  | KD     | -83 | [M] |
+  Dark Sakura Change      | 421+LK        | -  | -      | 81  | -      | -   | [M] | Invuln:1-24F
+  Midare Zakura (LP)      | 236+PP        | 26 | 25     | 37  | DM6    | -16 | [C] |
+  Midare Zakura (HP)      | 236+PP        | 26 | 25     | 37  | DM6    | -33 | [C] |
+  Shinkuu Hadouken        | 214+PP        | 15 | 1      | 127 | Launch | -60 | [M] |
+  Dark Midare Zakura (LK) | 236+KK        | 26 | 25     | 37  | DM6    | -16 | [C] |
+  Dark Midare Zakura (HK) | 236+KK        | 26 | 25     | 37  | DM6    | -33 | [C] |
+  Dark Shinkuu Hadouken   | 236+PP        | 17 | 1      | 82  | KD     | -5  | [M] | Projectile
+  Shun Goku Satsu         | LP, LP, 6, LK | -  | -      | 104 | -      | -   | [C] | Invuln:25-104F,Throw
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
 

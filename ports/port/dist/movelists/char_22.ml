@@ -51,9 +51,11 @@ MOVE	SPEC	Ashura Senkuu F (PP)	623+PP	-	-	64	-	-	M	Invuln:1-46F
 MOVE	SPEC	Ashura Senkuu F (KK)	623+KK	-	-	57	-	-	M	Invuln:1-46F
 MOVE	HYPER	Haru Ichiban	214+KK	16	54(28)	47	KD	-83	M	
 MOVE	HYPER	Dark Sakura Change	421+LK	-	-	81	-	-	M	Invuln:1-24F
-MOVE	HYPER	Midare Zakura	236+PP	26	25	37	KD	-33	M	
+MOVE	HYPER	Midare Zakura (LP)	236+PP	26	25	37	DM6	-16	C	
+MOVE	HYPER	Midare Zakura (HP)	236+PP	26	25	37	DM6	-33	C	
 MOVE	HYPER	Shinkuu Hadouken	214+PP	15	1	127	Launch	-60	M	
-MOVE	HYPER	Dark Midare Zakura	236+KK	26	25	37	KD	-33	M	
+MOVE	HYPER	Dark Midare Zakura (LK)	236+KK	26	25	37	DM6	-16	C	
+MOVE	HYPER	Dark Midare Zakura (HK)	236+KK	26	25	37	DM6	-33	C	
 MOVE	HYPER	Dark Shinkuu Hadouken	236+PP	17	1	82	KD	-5	M	Projectile
 MOVE	HYPER	Shun Goku Satsu	LP, LP, 6, LK	-	-	104	-	-	C	Invuln:25-104F,Throw
 NOTE	Shououken (HP): recovery continues in a later state, so it is not listed

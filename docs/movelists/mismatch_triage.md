@@ -1,6 +1,6 @@
 # Mismatch triage
 
-341 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
+316 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.
 
 | Bucket | Rows | Explained | Open |
 |--------|-----:|----------:|-----:|
@@ -8,7 +8,7 @@
 | busy | 17 | 17 | 0 |
 | adv-proj | 42 | 26 | 16 |
 | adv-normal | 17 | 15 | 2 |
-| adv-special | 79 | 18 | 61 |
+| adv-special | 54 | 20 | 34 |
 | proj-spawn | 15 | 9 | 6 |
 | proj-hyper | 29 | 21 | 8 |
 | proj-special | 33 | 21 | 12 |
@@ -16,14 +16,14 @@
 | open-special | 56 | 56 | 0 |
 | startup | 6 | 6 | 0 |
 | recovery | 23 | 23 | 0 |
-| mixed | 14 | 14 | 0 |
-| total | 341 | 236 | 105 |
+| mixed | 14 | 12 | 2 |
+| total | 316 | 236 | 80 |
 
 | Tag | Rows |
 |-----|-----:|
 | st-1 | 10 |
 | air | 34 |
-| timers | 239 |
+| timers | 220 |
 
 ## chain (4)
 
@@ -125,7 +125,7 @@
 | `35:norm_5hk` | Blackheart: Stand HK | blk +46 |  | Blackheart's standing HK spawns six fiends with a freeze reaction on hit. After the first block clears at tick 49, two fiend contacts refresh the guard at ticks 52 and 69 even though the body boxes have ended. The dummy is free at tick 95 and Blackheart at 89, so the final block gives +6 while the model's body hit gives -40. (situational, `src/s_pl35.c:612-622; src/shl35_04.c:640-651; data/hit_dt35.c:62; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-35-new.txt:821,921,924,941,961,967`) |
 | `35:norm_2hp` | Blackheart: Crouch HP | blk +28 |  | Blackheart spawns three crouching HP fiends, and later contacts use their launch row. The body block clears at trace tick 51, then a fiend starts a new block at tick 70 with no body box. Blackheart is free at tick 82 and the dummy at 97, giving +15 where the model uses the body recovery and gives -13. (situational, `src/s_pl35.c:589-606; src/shl35_04.c:367-383; data/hit_dt35.c:63; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-35-new.txt:1125,1256,1359,1435,1478,1490,1505`) |
 
-## adv-special (79)
+## adv-special (54)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
@@ -133,50 +133,33 @@
 | `01:sp_blizzard:*` | Zangief: Siberian Blizzard (Mecha Zangief) | blk +3 |  | The run gives act 51 and rec 46 as measured. The re-arms leave atck_attr at 0, so each guarded hit slides the defender by the attack's facing, and whether the later boxes reach is a question of boxes and distance; the reader gives None and the block column keeps the old number. (situational, `src/pl_dmg.c:750,931-959; tools/move_editor/rearm.py:699`) |
 | `02:sp_smr:LK` | Guile: Somersault Kick (LK) | blk +8 |  |  |
 | `02:sp_smr:HK` | Guile: Somersault Kick (HK) | blk -3 |  |  |
-| `02:sp_strike:*` | Guile: Somersault Strike | blk +5 | timers |  |
 | `03:sp_blade:HP` | Morrigan: Shadow Blade (HP) | blk +2 |  | Morrigan's HP Shadow Blade (21:6) shows its first box on tick 4 with row 49; the next frame, on tick 6, carries cg_flag1 1, and blade_move re-arms the hit with row 50 (HIT_RESET), which lands again on the guarding defender. From that frame on she rises at DOT_Y(13) and moves forward at DOT_X(11) a tick, so the re-arms on ticks 10, 14 and 18 do not reach the defender at the measured distance, and the last hit on tick 6 leaves 72 of the 77 ticks: 18 - 72 = -54. The model counts only the first box on tick 4 and gives -56, because the run moves by its speed between the hits and the re-arm reader gives None. (situational, `src/s_pl03.c:1600-1603; src/s_pl03.c:1606-1625; src/s_pl03.c:1630-1657; tools/move_editor/rearm.py:688-693`) |
-| `05:sp_ragnarok:*` | Strider Hiryu: Ragnarok | blk +23 | timers |  |
 | `06:sp_gene:HP` | Cyclops: Gene Splice (HP) | blk +2 | timers |  |
 | `08:sp_leap:*` | Psylocke: Leaping Slash (hidden) | blk -9 |  |  |
 | `08:sp_maelstrom:*` | Psylocke: Psy-Maelstrom | blk -45 |  |  |
 | `0a:sp_dive:LK` | Rogue: Dive Punch (LK) | blk +24 | timers |  |
 | `0a:sp_dive:HK` | Rogue: Dive Punch (HK) | blk +30 | timers |  |
-| `0a:sp_sugah:*` | Rogue: Goodnight Sugah | blk +22 | timers |  |
+| `0a:sp_sugah:*` | Rogue: Goodnight Sugah | blk +7 | timers |  |
 | `0b:sp_charge:LK` | Captain America: Charging Star (LK) | blk +4 |  | charge_start sets 21:13 with row 64, whose box shows on tick 10 while Captain America brakes; on tick 14 the frame with cg_type 1 makes charge_wait re-arm the hit with row 66 (HIT_RESET) and start the dash, and the dash box of that frame lands again on the guarding defender at the measured distance. That last hit on tick 14 leaves 43 of the 56 ticks, so the block advantage is 18 - 43 = -25. The model counts only the first box on tick 10 and gives -29, because the run moves by its speed between the hits and the re-arm reader gives None. (situational, `src/s_pl0b.c:1697-1712; src/s_pl0b.c:1754-1778; src/s_pl0b.c:1781-1790; tools/move_editor/rearm.py:688-693`) |
 | `0b:sp_charge:HK` | Captain America: Charging Star (HK) | blk +4 |  | The same as the LK row on 21:14: the row 65 box shows on tick 12, and on tick 16 the cg_type frame makes charge_wait re-arm the hit with row 67 and start the dash, whose box lands again on the guarding defender. That last hit leaves 59 of the 74 ticks, so the block advantage is -41; the model counts only the first box on tick 12 and gives -45, because the run moves by its speed between the hits and the re-arm reader gives None. (situational, `src/s_pl0b.c:1701-1709; src/s_pl0b.c:1754-1778; src/s_pl0b.c:1781-1790; tools/move_editor/rearm.py:688-693`) |
 | `0b:sp_hstars:*` | Captain America: Hyper Stars & Stripes | blk +6 |  | The hit column is the Launch of the last re-arm (atck 0x51). Captain America moves by his speed between the hits from tick 13 on, so the last guarded hit depends on the defender's place; the block column keeps the old number. (situational, `tools/move_editor/rearm.py:688 (RoutineRun.moved, speed writes from tick 13)`) |
-| `0b:sp_justice:*` | Captain America: Final Justice | blk +19 | timers |  |
 | `0f:sp_photon:*` | Doctor Doom: Photon Shot | blk +7 |  |  |
-| `11:sp_hstars:*` | Jill: Hyper Charging Stars | blk +30 | timers |  |
 | `11:sp_rocket:*` | Jill: Rocket Launcher | blk +183 | timers |  |
-| `12:sp_guren:LP` | Hayato: Guren (LP) | blk +2 | timers |  |
-| `12:sp_guren:HP` | Hayato: Guren (HP) | blk +2 | timers |  |
 | `12:sp_black:*` | Hayato: Black Hayato | blk +1 | timers |  |
-| `13:sp_schwarz:HP` | Ruby Heart: Schwarzaile (HP) | blk -7 | timers |  |
-| `14:sp_seiten:LP` | SonSon: Seiten Rengeki (LP) | blk -1 | timers |  |
-| `14:sp_hisago:*` | SonSon: Kingin no Hisago | blk +43 | timers |  |
-| `16:sp_ride:*` | Marrow: Ride and Slash | blk -17 |  |  |
-| `1b:sp_tenshou:LK` | Chun-Li: Tenshoukyaku (LK) | blk -10 |  |  |
-| `1b:sp_tenshou:HK` | Chun-Li: Tenshoukyaku (HK) | blk -24 |  |  |
+| `14:sp_seiten:LP` | SonSon: Seiten Rengeki (LP) | blk +1 | timers |  |
+| `16:sp_ride:*` | Marrow: Ride and Slash | blk +8 |  |  |
+| `1b:sp_tenshou:LK` | Chun-Li: Tenshoukyaku (LK) | blk -9 |  |  |
+| `1b:sp_tenshou:HK` | Chun-Li: Tenshoukyaku (HK) | blk -23 |  |  |
 | `1b:sp_senen:HK` | Chun-Li: Sen'en Shuu (HK) | blk +2 | timers |  |
-| `1e:sp_shouryuu:HP` | Akuma: Gou Shouryuuken (HP) | blk +3 |  |  |
 | `1e:sp_gou_shouryuu:*` | Akuma: Messatsu Gou Shouryuu | blk +6 |  |  |
-| `1e:sp_gou_rasen:*` | Akuma: Messatsu Gou Rasen | blk -54 | timers |  |
-| `1f:sp_memory:*` | B.B. Hood: Beautiful Memory | blk -9 | timers |  |
-| `20:sp_delta:LK` | Felicia: Delta Kick (LK) | blk +9 |  |  |
-| `20:sp_delta:HK` | Felicia: Delta Kick (HK) | blk +8 |  |  |
+| `20:sp_delta:LK` | Felicia: Delta Kick (LK) | blk +11 |  | When Felicia's delta kick touches the opponent in the air, delta_fall reads hit_flag, re-arms the attack with atck_no 53, 55, 89 or 91 and plays animation 4 or 5. A guard therefore starts a second attack whose busy ticks the block column does not time. The column counts only the first attack and its guarded pass, so it is too short. (residual, `src/s_pl20.c:1199-1210`) |
+| `20:sp_delta:HK` | Felicia: Delta Kick (HK) | blk +10 |  | When Felicia's delta kick touches the opponent in the air, delta_fall reads hit_flag, re-arms the attack with atck_no 53, 55, 89 or 91 and plays animation 4 or 5. A guard therefore starts a second attack whose busy ticks the block column does not time. The column counts only the first attack and its guarded pass, so it is too short. (residual, `src/s_pl20.c:1199-1210`) |
 | `20:sp_sand:LK` | Felicia: Sand Splash (LK) | blk +16 |  | sand_move sets the sand, shl20_00 type 1, with LIST_TOP on the cg_type frame of 21:16 at tick 10, and its init runs in the same tick after the fighters: it stands 64 dots in front of Felicia on the ground with row 66 (hit stop 10, Launch) and starts its animation 23:3, whose first boxed frame comes 6 ticks later. shl20_00_sand_move calls hit_work_set after pl_char_move, so the sand lands on tick 16; it has no HIT_OWNER, so Felicia's 30 remaining ticks of the 45 lose the 10 ticks of hit stop and the block advantage is 18 - 20 = -2, with Launch on hit. The model reads Felicia's own box on tick 10 (row 92, hit stop 0) and gives -18 and -11. (residual, `src/s_pl20.c:1555-1569; src/s_pl20.c:1573-1582; src/shl20_00.c:24-35; src/shl20_00.c:243-265; src/shl20_00.c:268-279; src/all_move.c:15-26; src/pl_dmg.c:184-186`) |
 | `20:sp_sand:HK` | Felicia: Sand Splash (HK) | blk +16 |  | The same as the LK row on 21:17: the sand shl20_00 type 1 is set on the cg_type frame at tick 10, takes row 67 (hit stop 10, Launch) from atck_level + 66, and lands on tick 16, when its animation 23:3 reaches its first boxed frame and shl20_00_sand_move calls hit_work_set. With no HIT_OWNER, Felicia's 30 remaining ticks lose the 10 ticks of hit stop, so the block advantage is -2 with Launch on hit, where the model reads Felicia's own box on tick 10 (row 93, hit stop 0) and gives -18 and -11. (residual, `src/s_pl20.c:1558,1569; src/s_pl20.c:1579-1582; src/shl20_00.c:257-264; src/shl20_00.c:268-279; src/pl_dmg.c:184-186`) |
 | `20:sp_ssand:*` | Felicia: Super Sand Splash | blk +74 | timers |  |
 | `21:sp_smr:LK` | Charlie: Somersault Shell (LK) | blk +15 |  |  |
-| `21:sp_justice:*` | Charlie: Somersault Justice | blk -8 | timers |  |
-| `22:sp_haru:*` | Sakura: Haru Ichiban | blk -52 | timers |  |
-| `22:sp_midare:*` | Sakura: Midare Zakura | blk +11 | timers |  |
-| `22:sp_midare@dark:*` | Sakura: Dark Midare Zakura | blk +11 | timers |  |
 | `23:sp_sign:LK` | Dan: Premium Sign (LK) | hit +73, blk +73 | timers | Dan's sign box (0x52) is out from tick 14, but the throw animation 21:28 has a cg_type frame at tick 82 where sign_throw sets the thrown piece, shl23_00 type 2, with LIST_TOP; the piece starts 82 dots in front of Dan with a 64 dot front size, and its first hit_work_set in shl23_00_sign_fly lands it on tick 83. That last contact sets the measured advantage: the piece (row 0x4f, hit stop 4, hitstun 12, blockstun 18) has no HIT_OWNER, so Dan's remaining 29 ticks of the 111 lose the 4 ticks of hit stop, giving -13 on hit and -7 on block. The model reads only the sign box at tick 14 and gives -86 and -80. (residual, `src/s_pl23.c:2469-2484; src/s_pl23.c:2487-2501; src/s_pl23.c:2504-2518; src/shl23_00.c:26-37; src/shl23_00.c:316-335; src/shl23_00.c:355-377; src/pl_dmg.c:184-186`) |
 | `23:sp_sign:HK` | Dan: Premium Sign (HK) | hit +73, blk +73 | timers | The same as the LK row with the 60 tick hold (sign_init timer0 60): the throw animation 21:30 sets the thrown piece shl23_00 type 2 on its cg_type frame at tick 132, and the piece's first hit_work_set lands it on tick 133, 29 ticks before the end of the 161 tick total. The piece (row 0x51, hit stop 4, hitstun 12, blockstun 18) has no HIT_OWNER, so the measured advantage is -13 on hit and -7 on block, while the model reads only the sign box at tick 64 and gives -86 and -80. (residual, `src/s_pl23.c:2480-2483; src/s_pl23.c:2497-2498; src/s_pl23.c:2504-2518; src/shl23_00.c:325-335; src/shl23_00.c:355-377; src/pl_dmg.c:184-186`) |
-| `24:sp_spike:LK` | Cammy: Cannon Spike (LK) | blk -4 |  |  |
-| `24:sp_spike:HK` | Cammy: Cannon Spike (HK) | blk +24 |  |  |
 | `24:sp_knuckle:LP` | Cammy: Axle Spin Knuckle (LP) | blk +12 |  |  |
 | `24:sp_knuckle:HP` | Cammy: Axle Spin Knuckle (HP) | blk +12 |  |  |
 | `24:sp_smasher:*` | Cammy: Spin Drive Smasher | blk +8 |  | The hit column is the KD of the re-arms in smasher_air (pl24_at_smasher_2). The block column keeps the old number because Cammy moves by her speed between the hits, so which re-armed hits reach a guarding defender depends on its place and its pushback; the reader gives None and the old path counts the first box. (situational, `src/s_pl24.c:1817-1820,1855-1862; tools/move_editor/rearm.py:688`) |
@@ -194,20 +177,12 @@
 | `29:sp_quake:HP` | Juggernaut: Earthquake Punch (HP) | hit +17, blk +7 | timers | The close hit pass takes another rock hit while the fighter has no body box and keeps recovering. P2 leaves hitstun at tick 84 and Juggernaut acts at 104, yielding -20 instead of the body-only -37. The block contacts two ticks after the first body box and P2 remains in hitstop alone for five ticks, giving -37 instead of -44. (situational, `src/s_pl29.c:773-789; src/shl29_00.c:96-106; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-29.txt:637,720,753,773,808,816,856-873,891,928`) |
 | `29:sp_punch:LP` | Juggernaut: Juggernaut Punch (LP) | blk +8 |  | The model puts the block on the first boxed tick of animation 21:8. At the harness spacing the first box is at trace tick 32 and the first block is at tick 40. The eight later ticks leave eight fewer ticks of Juggernaut's move after contact, giving -26 instead of -34. (situational, `src/s_pl29.c:1040-1075; src/hit.c:226; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-29.txt:1346,1378,1462,1488`) |
 | `29:sp_punch:HP` | Juggernaut: Juggernaut Punch (HP) | blk +5 |  | The model puts the block on the first boxed tick of animation 21:10. In the close pass the box appears at trace tick 41 and the block starts at tick 46. The five later ticks reduce Juggernaut's remaining move time by five, giving -48 instead of -53. (situational, `src/s_pl29.c:1040-1075; src/hit.c:226; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-29.txt:2187,2207,2291,2339`) |
-| `29:sp_press:LK` | Juggernaut: Juggernaut Body Press (LK) | blk +34 |  |  |
-| `29:sp_press:HK` | Juggernaut: Juggernaut Body Press (HK) | blk +47 |  |  |
-| `2b:sp_berserk:LP` | Sabretooth: Berserker Claw (LP) | blk -7 | timers |  |
-| `2b:sp_berserk:HP` | Sabretooth: Berserker Claw (HP) | blk -15 | timers |  |
-| `2b:sp_fang:*` | Sabretooth: Wild Fang | blk +6 |  |  |
-| `2b:sp_clawx:*` | Sabretooth: Berserker Claw X | blk +4 | timers |  |
-| `2b:sp_weapon:*` | Sabretooth: Weapon X Rush | blk +11 | timers |  |
 | `2e:sp_repulsor:LP` | War Machine: Repulsor Blast (LP) | blk -37 | timers |  |
 | `2e:sp_repulsor:HP` | War Machine: Repulsor Blast (HP) | blk -40 | timers |  |
 | `2f:sp_dash:*` | Silver Samurai: Running Hyakuretsutou | blk +1 |  | sp_dash_init runs sp_dash_move in the same tick, and its pl_char_move advances the first 4-tick row of animation 21:11, so the game shows that row for 3 ticks: 43 active ticks with 23 box ticks and one tick less block advantage. The model counts the full first row. (residual, `src/s_pl2f.c:1318,1324-1339,1354`) |
 | `32:sp_dive:*` | Colossus: Super Dive | blk +81 | timers | The run gives st 7, act 86 and rec 52 as measured, where the page listed no recovery before. The advantage code puts the blocked hit on the first tick of the 86-tick dive, so the block advantage counts the whole dive and the recovery against the block stun (-120); the measured block (-39) comes from a contact later in the dive. (residual, `src/s_pl32.c:1430-1512; tools/gen_movelists.py:881-883; tools/move_editor/frame_data.py:1138-1148`) |
 | `33:sp_repulsor:LP` | Iron Man: Repulsor Blast (LP) | blk -35 | timers | A burst of four shots, one every 8 ticks (12 for the strong button): the measured block advantage is the last shot's, the model has one hit tick, and the run's shorter total (rec 8, equal to m) moves the model's figure two ticks further. (situational, `src/s_pl33.c:1496-1527`) |
 | `33:sp_repulsor:HP` | Iron Man: Repulsor Blast (HP) | blk -40 | timers |  |
-| `37:sp_cyclone:*` | Jin: Saotome Cyclone | blk +33 | timers |  |
 
 ## proj-spawn (15)
 
@@ -420,8 +395,8 @@
 | `0e:sp_bite:*` | Venom: Death Bite | st -24, rec +63, blk -39 | timers | bite_init sets 22:8 only when two works or fewer are free, and otherwise starts the move with 22:7; 22:8 is also the end state that bite_wait sets. The model lists 22:8 first and prepends its 24 ticks to 22:7, so its startup is 42, and 42 less 24 is the measured 18 (the box frame 3 of 22:7 on tick 19, less the call that starts the freeze). After the shot leaves, bite_wait holds the fighter until the effect reports the end (bite_st below 0) or, after a hit, until timer0 = 360 runs out, and then plays 22:8; the measured recovery of 84 is the hit pass's (st_from_hit), so it depends on the shot's hit, and the model's 21 is the rest of 22:7. (residual, `src/s_pl0e.c:1662-1667; src/s_pl0e.c:1680; src/s_pl0e.c:1692-1699; src/s_pl0e.c:1709-1714; src/s_pl0e.c:1728-1739; src/s_pl0e.c:1745`) |
 | `0f:sp_flame:*` | Doctor Doom: Sphere Flame | st -1, rec +56, blk -57 | st-1, timers | Doctor Doom's Molecular Shield calls flame_start from flame_init, so the animation steps once on the first call (src/s_pl0f.c:1914,1925); the measured startup is 15 against the model's 16. flame_move then holds the move until lw->flame_end_flag is set (src/s_pl0f.c:1949-1950), which shl0f_01 does once it has risen from ground_y + DOT_Y(176.0f) past ground_y + DOT_Y(512.0f) at DOT_Y(8.0f) a tick, 42 ticks (src/shl0f_01.c:77,82,101,147), and the move then plays Char_Super 6 to its end (src/s_pl0f.c:1950,1960-1963). The far 1 pass ends with 15/3/70 (trace line 225). The effect run reads ew->hit_flag as unknown after the shot's first active tick (tools/move_editor/routine_run_effects.py:34-37) and stops at shl0f_01_rise's test of it (src/shl0f_01.c:115), so lw->flame_end_flag is unknown at flame_move and the row keeps the first animation's 16/3/14. (residual, `src/s_pl0f.c:1909-1963; src/shl0f_01.c:77-150; tools/move_editor/routine_run_effects.py:34-37; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9a/trace-0f.txt:225`) |
 | `12:sp_engetsu:*` | Hayato: Engetsu | st +3, rec -6 |  | Hayato's Engetsu gives 16/5(3)/113 on a whiff, which the routine run computes and the far 1 pass shows (trace line 580: st 16, act 5, 3 hits, rec 113). In that pass the spawned shl12_00 crosses the screen and hits the dummy (p2stun=1 on line 580), so the harness takes the close far 0 pass (note st_from_hit), which gives 19/1/107 (trace line 853). (situational, `src/s_pl12.c:2842-2896; src/shl12_00.c:550-563; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9a/trace-12.txt:580,853`) |
-| `13:sp_schwarz:LP` | Ruby Heart: Schwarzaile (LP) | act +8, blk +8 | timers | Ruby Heart's Schwarzaile LP flies from call 12 with timer0 = 30, but each of the first two hits (hit_cnt below 2) sets lw->hit_time = 4, and schwarz_fly then skips the timer, the move and the animation for 4 calls, so a flight that lands both follow-ups keeps its box for 30 + 2 x 4 = 38 ticks, the measured box, which comes from a pass that hit (Launch, note far_clock). On a whiff the box lasts 30 ticks, as HP's does. The routine run follows the whiff and computes the box of 30. (situational, `src/s_pl13.c:1253-1374; src/pl_char.c:101-106`) |
-| `13:sp_flammeile:*` | Ruby Heart: Flammeile | act +8, blk +7 | timers | Ruby Heart's Tour de Magie counts timer0 down from 30 in flammeile_fly, 7/30/21 on a whiff, which the routine run computes. Each of the first two hits (air_hit_cnt below 2) sets lw->air_hit_time = 4, and while it runs flammeile_fly skips the movement, the animation and the countdown (src/s_pl13.c:1915-1929), so a flight that lands both keeps its box for 30 + 4 + 4 = 38 ticks. The far 1 and far 2 passes both hit the dummy (p2stun=1) and keep the box for 38 ticks with startup 7 and recovery 21 (trace lines 382 and 818: mv1=7, boxf=38, rec 21); the measured line carries far_clock. (situational, `src/s_pl13.c:1853-1935; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9a/trace-13.txt:382,818`) |
+| `13:sp_schwarz:LP` | Ruby Heart: Schwarzaile (LP) | act +8 | timers |  |
+| `13:sp_flammeile:*` | Ruby Heart: Flammeile | act +8 | timers |  |
 | `1e:cmd_6_hk` | Akuma: Hop Kick | st -2, rec +5, hit -5, blk -5 |  | 6+HK sets 20:1 with routine_2 = 1, and stand_kick_move steps the animation twice a call until the type frame 1 loads, so the 4-tick frame 0 lasts 2 calls and the box of frame 6 comes on tick 17, not 19. The type frame starts a hop (spd.y DOT_Y(3), acc.y -0.7533482) that nml_move advances each call; pl_land_y_ck sees the ground on the 19th update, tick 22, which sets 20:10 (6 ticks), and the fighter stands when it runs out on tick 28, so the recovery is ticks 19 to 27 = 9. The model plays 20:1 alone (frames 7 and 8, 4 ticks) and runs no routine for a command normal; the 5 extra recovery ticks take the advantages from +13/+8 to the measured +8/+3. (residual, `src/s_pl1e.c:530-539; src/s_pl1e.c:704-709; src/s_pl1e.c:810-821; src/s_pl1e.c:823-846; src/pl_act.c:1070-1076`) |
 | `23:sp_buraiken:*` | Dan: Hisshou Buraiken | st +7, rec +47, blk -67 |  | buraiken_init adds 8 to cg_ctr after it sets 22:2, so frame 0 lasts 16 ticks, not 8; the first box comes on tick 20, and less the call that starts the freeze (frame 1, cg_type below 0) the startup is 19. When 22:2 ends, buraiken_move sets 22:3 with a jump (spd.y DOT_Y(16)), whose frames 0 to 3 run 26 ticks after the 3 of the last frame of 22:2, so the span is 69 + 3 + 26 = 98; box 28 of frames 0 and 1 has no attack box, so the ticks with an attack box are the 44 of 22:2 and the 22 of frames 2 and 3 (boxes 29 and 30), 66 as measured. buraiken_air then holds the type frames of 22:3 until the landing, and stepped in float32 (kouryuu_gravity switches acc.y to -DOT_Y(0.75) at the peak) Dan stands 50 ticks after the last box, the measured recovery; the model plays 22:2 alone and gives 3. The hit_flag test the routine run stops on only places the opponent beside Dan on the first hit and does not change the timing. (residual, `src/s_pl23.c:1880-1897; src/s_pl23.c:1900-1918; src/s_pl23.c:1924-1963; src/s_pl23.c:1966-1975; src/s_pl23.c:1978-1987; src/s_pl23.c:1990-2005; src/s_pl23.c:2008-2017; src/s_pl23.c:1423-1428`) |
 | `28:sp_escape:*` | Gambit: Cajun Escape | st -13, rec +34 | timers | Cajun Escape jumps toward the screen edge (spd.x set to reach it in 20 ticks from scr_work.eye), waits on the wall flag, then dives at the opponent with a speed set from the distance to target_w, and the dive's attack animation 21:16 starts only on a call that sees a punch held. The startup and the recovery depend on where the fighters stand on the stage and on when the punch is held, so no single number holds; the measurement (note whiffed,unblocked) gives 38 and 46. The model adds up the animations 21:15, 1:4, 21:17, 21:18 and 21:16 and gives 51 and 12. (situational, `src/s_pl28.c:1503-1510; src/s_pl28.c:1833-1846; src/s_pl28.c:1860-1888; src/s_pl28.c:1912-1926`) |

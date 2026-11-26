@@ -39,7 +39,7 @@ computed from `PLXX_DAT.BIN`.
 | 1f | [B.B. Hood](char_1f_b_b_hood.txt) | full | 34 | 31 | 1 |
 | 20 | [Felicia](char_20_felicia.txt) | full | 32 | 31 | 0 |
 | 21 | [Charlie](char_21_charlie.txt) | full | 31 | 29 | 1 |
-| 22 | [Sakura](char_22_sakura.txt) | full | 48 | 43 | 5 |
+| 22 | [Sakura](char_22_sakura.txt) | full | 50 | 41 | 9 |
 | 23 | [Dan](char_23_dan.txt) | full | 36 | 35 | 0 |
 | 24 | [Cammy](char_24_cammy.txt) | full | 37 | 35 | 1 |
 | 25 | [Dhalsim](char_25_dhalsim.txt) | full | 52 | 47 | 3 |

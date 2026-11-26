@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-598 move(s) where the in-game measurement differs from the computed frame data.
+592 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Jump MP `norm_jmp`
 
@@ -391,7 +391,7 @@ Input `214+KK`, status OK.
 | act | 77(55) | 77(55) |  |
 | rec | 49 | 49 |  |
 | hit | HKD | HKD |  |
-| blk | -66 | -61 | +5 |
+| blk | - | -61 |  |
 
 Harness note: far_whiff
 - code timer: `strike_init:1457 timer0 {'LK': 0, 'HK': 0}`
@@ -930,7 +930,7 @@ Input `623+PP`, status OK.
 | act | 24 | 24 |  |
 | rec | 24 | 24 |  |
 | hit | -36 | KD |  |
-| blk | -30 | -7 | +23 |
+| blk | -7 | -7 |  |
 
 Harness note: far_whiff
 - code timer: `shl05_04_init:86 timer0 {'LP': 16, 'HP': 16}`
@@ -1697,7 +1697,7 @@ Input `236+PP`, status OK.
 | act | 16 | 16 |  |
 | rec | 30 | 30 |  |
 | hit | -34 | KD |  |
-| blk | -35 | -13 | +22 |
+| blk | -20 | -13 | +7 |
 
 Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 - code timer: `shl0a_00_init:85 timer1 {'LP': 200, 'HP': 200}`
@@ -1812,21 +1812,6 @@ Input `623+PP`, status OK.
 | blk | -60 | -54 | +6 |
 
 Harness note: far_clock,keep_rec
-
-## Captain America (0b): Final Justice `sp_justice:*`
-
-Input `236+PP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 28 | 28 |  |
-| act | 20 | 20 |  |
-| rec | 36 | 36 |  |
-| hit | KD | KD |  |
-| blk | -38 | -19 | +19 |
-
-Harness note: far_whiff
-- code timer: `justice_drop:2405 timer0 {'*': 16}`
 
 ## Captain America (0b): Hyper Charging Star `sp_hcharge:*`
 
@@ -2747,7 +2732,7 @@ Input `236+PP`, status OK.
 | act | 33 | 33 |  |
 | rec | 32 | 32 |  |
 | hit | Launch | Launch |  |
-| blk | -47 | -17 | +30 |
+| blk | - | -17 |  |
 
 Harness note: far_whiff
 - code timer: `hstars_start:1894 timer0 {'LP': 30, 'HP': 30}`
@@ -2941,7 +2926,7 @@ Input `623+LP`, status OK.
 | act | 19 | 19 |  |
 | rec | 27 | 27 |  |
 | hit | Launch | Launch |  |
-| blk | -28 | -26 | +2 |
+| blk | - | -26 |  |
 - code timer: `guren_move:2703 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `guren_up:2732 timer0 {'LP': 6, 'HP': 6}`
 
@@ -2955,7 +2940,7 @@ Input `623+HP`, status OK.
 | act | 35 | 35 |  |
 | rec | 40 | 40 |  |
 | hit | Launch | Launch |  |
-| blk | -57 | -55 | +2 |
+| blk | - | -55 |  |
 - code timer: `guren_move:2703 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `guren_up:2732 timer0 {'LP': 6, 'HP': 6}`
 
@@ -3073,7 +3058,7 @@ Input `236+LP`, status OK.
 | act | 30 | 38 | +8 |
 | rec | 27 | 27 |  |
 | hit | Launch | Launch |  |
-| blk | -39 | -31 | +8 |
+| blk | - | -31 |  |
 
 Harness note: far_clock,keep_rec
 - code timer: `schwarz_init:1276 timer0 {'LP': 30, 'HP': 30}`
@@ -3090,7 +3075,7 @@ Input `236+HP`, status OK.
 | act | 30 | 30 |  |
 | rec | 69 | 69 |  |
 | hit | Launch | Launch |  |
-| blk | -81 | -88 | -7 |
+| blk | - | -88 |  |
 - code timer: `schwarz_init:1276 timer0 {'LP': 30, 'HP': 30}`
 - code timer: `schwarz_init:1277 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `schwarz_next:1445 timer0 {'LP': 30, 'HP': 30}`
@@ -3142,7 +3127,7 @@ Input `236+PP`, status OK.
 | act | 30 | 38 | +8 |
 | rec | 21 | 21 |  |
 | hit | KD | KD |  |
-| blk | -33 | -26 | +7 |
+| blk | - | -26 |  |
 
 Harness note: far_clock,keep_rec
 - code timer: `flammeile_init:1863 timer0 {'LP': 30, 'HP': 30}`
@@ -3277,7 +3262,20 @@ Input `623+LP`, status OK.
 | act | 28 | 28 |  |
 | rec | 19 | 19 |  |
 | hit | Launch | Launch |  |
-| blk | -27 | -28 | -1 |
+| blk | -29 | -28 | +1 |
+- code timer: `seiten_init:1479 timer0 {'LP': 0, 'HP': 0}`
+
+## SonSon (14): Seiten Rengeki (HP) `sp_seiten:HP`
+
+Input `623+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 5 |  |
+| act | 28 | 28 |  |
+| rec | 25 | 25 |  |
+| hit | Launch | Launch |  |
+| blk | - | -33 |  |
 - code timer: `seiten_init:1479 timer0 {'LP': 0, 'HP': 0}`
 
 ## SonSon (14): Hofuku Zenshin (LK) `sp_hofuku:LK`
@@ -3320,7 +3318,7 @@ Input `63214+P`, status OK.
 | act | 44 | 44 |  |
 | rec | 60 | 60 |  |
 | hit | Launch | KD |  |
-| blk | -86 | -43 | +43 |
+| blk | -43 | -43 |  |
 - code timer: `pls14_02_aura_init:175 timer0 {'LP': 6, 'HP': 6}`
 - code timer: `pls14_02_aura_swell:198 timer0 {'LP': 3, 'HP': 3}`
 - code timer: `shl14_00_hit:204 timer0 {'LP': 0, 'HP': 0}`
@@ -3652,7 +3650,7 @@ Input `63214+P`, status OK.
 | act | 15 | 15 |  |
 | rec | 16 | 16 |  |
 | hit | -6 | KD |  |
-| blk | -13 | -30 | -17 |
+| blk | -38 | -30 | +8 |
 
 ## Marrow (16): Stinger Bones `sp_stinger:*`
 
@@ -4306,7 +4304,7 @@ Input `623+LK`, status OK.
 | act | 21(15) | 21(15) |  |
 | rec | 36 | 36 |  |
 | hit | Launch | Launch |  |
-| blk | -25 | -35 | -10 |
+| blk | -26 | -35 | -9 |
 
 ## Chun-Li (1b): Tenshoukyaku (HK) `sp_tenshou:HK`
 
@@ -4318,7 +4316,7 @@ Input `623+HK`, status OK.
 | act | 36(25) | 36(25) |  |
 | rec | 37 | 37 |  |
 | hit | Launch | Launch |  |
-| blk | -26 | -50 | -24 |
+| blk | -27 | -50 | -23 |
 
 ## Chun-Li (1b): Sen'en Shuu (HK) `sp_senen:HK`
 
@@ -4733,7 +4731,7 @@ Input `623+HP`, status OK.
 | act | 25 | 25 |  |
 | rec | 62 | 62 |  |
 | hit | Launch | Launch |  |
-| blk | -69 | -66 | +3 |
+| blk | - | -66 |  |
 
 ## Akuma (1e): Tatsumaki Zankuukyaku in the air (LK) `sp_jtatsumaki:LK`
 
@@ -4972,7 +4970,7 @@ Input `236+KK`, status OK.
 | act | 42(22) | 42(22) |  |
 | rec | 50 | 50 |  |
 | hit | Launch | KD |  |
-| blk | -34 | -88 | -54 |
+| blk | - | -88 |  |
 - code timer: `gou_rasen_wait:2715 timer0 {'LK': 45, 'HK': 45}`
 - code timer: `gou_rasen_wait:2716 timer1 {'LK': 0, 'HK': 0}`
 
@@ -5214,7 +5212,7 @@ Input `41236+KK`, status OK.
 | act | 16 | 16 |  |
 | rec | 36 | 36 |  |
 | hit | -27 | KD |  |
-| blk | -34 | -43 | -9 |
+| blk | - | -43 |  |
 - code timer: `pls1f_03_t4:115 timer0 {'LK': 2, 'HK': 2}`
 - code timer: `pls1f_03_t4:125 timer0 {'LK': 2, 'HK': 2}`
 - code timer: `memory_init:1196 timer0 {'LK': 15, 'HK': 15}`
@@ -5293,8 +5291,8 @@ Input `623+LK`, status OK.
 | st | 7 | 7 |  |
 | act | 34(30) | 34(30) |  |
 | rec | 34 | 34 |  |
-| hit | -22 | KD |  |
-| blk | -29 | -20 | +9 |
+| hit | -24 | KD |  |
+| blk | -31 | -20 | +11 |
 
 ## Felicia (20): Delta Kick (HK) `sp_delta:HK`
 
@@ -5305,8 +5303,8 @@ Input `623+HK`, status OK.
 | st | 7 | 7 |  |
 | act | 40(36) | 40(36) |  |
 | rec | 34 | 34 |  |
-| hit | -26 | KD |  |
-| blk | -33 | -25 | +8 |
+| hit | -28 | KD |  |
+| blk | -35 | -25 | +10 |
 
 Harness note: far_whiff
 
@@ -5495,7 +5493,7 @@ Input `214+KK`, status OK.
 | act | 77(52) | 77(52) |  |
 | rec | 49 | 49 |  |
 | hit | KD | KD |  |
-| blk | -53 | -61 | -8 |
+| blk | - | -61 |  |
 
 Harness note: far_whiff
 - code timer: `justice_init:1385 timer0 {'LK': 0, 'HK': 0}`
@@ -5820,21 +5818,8 @@ Input `214+KK`, status OK.
 | act | 54(28) | 54(28) |  |
 | rec | 47 | 47 |  |
 | hit | Launch | KD |  |
-| blk | -31 | -83 | -52 |
+| blk | - | -83 |  |
 - code timer: `haru_wait:2490 timer0 {'*': 60}`
-
-## Sakura (22): Midare Zakura `sp_midare:*`
-
-Input `236+PP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 26 | 26 |  |
-| act | 25 | 25 |  |
-| rec | 37 | 37 |  |
-| hit | DM6 | KD |  |
-| blk | -44 | -33 | +11 |
-- code timer: `midare_init:2123 timer0 {'LP': 30, 'HP': 30}`
 
 ## Sakura (22): Shinkuu Hadouken `sp_shinkuu:*`
 
@@ -5848,19 +5833,6 @@ Input `214+PP`, status OK.
 | hit | - | Launch |  |
 | blk | - | -60 |  |
 - code timer: `shinkuu_init:2383 timer0 {'*': 0}`
-
-## Sakura (22): Dark Midare Zakura `sp_midare@dark:*`
-
-Input `236+KK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 26 | 26 |  |
-| act | 25 | 25 |  |
-| rec | 37 | 37 |  |
-| hit | DM6 | KD |  |
-| blk | -44 | -33 | +11 |
-- code timer: `midare_init:2123 timer0 {'LK': 30, 'HK': 30}`
 
 ## Sakura (22): Dark Shinkuu Hadouken `sp_dshinkuu:*`
 
@@ -6050,30 +6022,6 @@ Input `j.MK`, status RANGE_UNPROVEN.
 | blk | - | - |  |
 
 Harness note: chain_not_air,first=0c00
-
-## Cammy (24): Cannon Spike (LK) `sp_spike:LK`
-
-Input `623+LK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 22 | 22 |  |
-| rec | 35 | 35 |  |
-| hit | Launch | Launch |  |
-| blk | -39 | -43 | -4 |
-
-## Cammy (24): Cannon Spike (HK) `sp_spike:HK`
-
-Input `623+HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | 5 |  |
-| act | 36 | 36 |  |
-| rec | 49 | 49 |  |
-| hit | Launch | Launch |  |
-| blk | -67 | -43 | +24 |
 
 ## Cammy (24): Axle Spin Knuckle (LP) `sp_knuckle:LP`
 
@@ -7031,7 +6979,7 @@ Input `41236+LK`, status OK.
 | act | 24 | 24 |  |
 | rec | 46 | 46 |  |
 | hit | KD | KD |  |
-| blk | -52 | -18 | +34 |
+| blk | - | -18 |  |
 
 ## Juggernaut (29): Juggernaut Body Press (HK) `sp_press:HK`
 
@@ -7043,7 +6991,7 @@ Input `41236+HK`, status OK.
 | act | 31 | 31 |  |
 | rec | 59 | 59 |  |
 | hit | KD | KD |  |
-| blk | -72 | -25 | +47 |
+| blk | - | -25 |  |
 
 Harness note: far_whiff
 
@@ -7259,40 +7207,6 @@ Input `j.MK`, status RANGE_UNPROVEN.
 
 Harness note: chain_not_air,first=0c00
 
-## Sabretooth (2b): Berserker Claw (LP) `sp_berserk:LP`
-
-Input `236+LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 10 | 10 |  |
-| rec | 32 | 32 |  |
-| hit | KD | KD |  |
-| blk | -8 | -15 | -7 |
-
-Harness note: far_whiff
-- code timer: `berserk_init:1006 timer0 {'LP': 20, 'HP': 20}`
-- code timer: `berserk_init:1007 timer0 {'HP': 32}`
-- code timer: `berserk_move:1040 timer0 {'LP': 1, 'HP': 1}`
-
-## Sabretooth (2b): Berserker Claw (HP) `sp_berserk:HP`
-
-Input `236+HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 19 | 19 |  |
-| act | 14 | 14 |  |
-| rec | 32 | 32 |  |
-| hit | KD | KD |  |
-| blk | +0 | -15 | -15 |
-
-Harness note: st_from_hit,contact_cut,keep_act,keep_rec
-- code timer: `berserk_init:1006 timer0 {'LP': 20, 'HP': 20}`
-- code timer: `berserk_init:1007 timer0 {'HP': 32}`
-- code timer: `berserk_move:1040 timer0 {'LP': 1, 'HP': 1}`
-
 ## Sabretooth (2b): Wild Fang `sp_fang:*`
 
 Input `63214+P`, status OK.
@@ -7303,7 +7217,7 @@ Input `63214+P`, status OK.
 | act | 28 | 28 |  |
 | rec | 16 | 16 |  |
 | hit | -19 | HKD |  |
-| blk | -26 | -20 | +6 |
+| blk | - | -20 |  |
 
 ## Sabretooth (2b): Berserker Claw X `sp_clawx:*`
 
@@ -7315,7 +7229,7 @@ Input `236+PP`, status OK.
 | act | 11 | 101(37) |  |
 | rec | 35 | 35 |  |
 | hit | DM5 | KD |  |
-| blk | -32 | -28 | +4 |
+| blk | -28 | -28 |  |
 
 Harness note: far_clock,keep_rec
 - code timer: `clawx_ready:1405 timer0 {'LP': 20, 'HP': 20}`
@@ -7350,7 +7264,7 @@ Input `623+PP`, status OK.
 | act | 31 | 31 |  |
 | rec | 23 | 23 |  |
 | hit | DM5 | KD |  |
-| blk | -36 | -25 | +11 |
+| blk | - | -25 |  |
 
 Harness note: far_whiff
 - code timer: `weapon_drag:1879 timer0 {'LP': 50, 'HP': 50}`
@@ -8994,7 +8908,7 @@ Input `236+KK`, status OK.
 | act | 49 | 49 |  |
 | rec | 28 | 28 |  |
 | hit | Launch | KD |  |
-| blk | -59 | -26 | +33 |
+| blk | - | -26 |  |
 - code timer: `cyclone_wait:2381 timer0 {'LK': 0, 'HK': 0}`
 - code timer: `cyclone_spin_start:2401 timer1 {'LK': 16, 'HK': 16}`
 - code timer: `cyclone_spin_move:2443 timer0 {'LK': 80, 'HK': 80}`

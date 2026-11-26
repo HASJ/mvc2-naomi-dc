@@ -434,11 +434,6 @@
   "source": "src/s_pl12.c:2842-2896; src/shl12_00.c:550-563; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9a/trace-12.txt:580,853",
   "kind": "situational"
  },
- "13:sp_flammeile:*": {
-  "cause": "Ruby Heart's Tour de Magie counts timer0 down from 30 in flammeile_fly, 7/30/21 on a whiff, which the routine run computes. Each of the first two hits (air_hit_cnt below 2) sets lw->air_hit_time = 4, and while it runs flammeile_fly skips the movement, the animation and the countdown (src/s_pl13.c:1915-1929), so a flight that lands both keeps its box for 30 + 4 + 4 = 38 ticks. The far 1 and far 2 passes both hit the dummy (p2stun=1) and keep the box for 38 ticks with startup 7 and recovery 21 (trace lines 382 and 818: mv1=7, boxf=38, rec 21); the measured line carries far_clock.",
-  "source": "src/s_pl13.c:1853-1935; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9a/trace-13.txt:382,818",
-  "kind": "situational"
- },
  "13:sp_magie:*": {
   "cause": "Ruby Heart's Tour De Magie shot sets her routine_2 to 3, the catch path (magie_catch and the pick, strike and result states), after it takes the opponent, and to 11, magie_miss, when it falls to the floor without a catch (shl13_00.c:1838-1858; shl13_00.c:1898-1899; s_pl13.c:2307-2388). So the busy time depends on the pass: 359 ticks in the hit pass and 135 in the block pass (trace-13.txt lines 1382 and 1656). The measured -59 is the block pass's, where the defender leaves its second block stun on line 1595 and Ruby Heart is free on line 1654; the model has one busy time for every pass (rec 183), so it cannot give both rec and blk. The trace's hit pass gives st 14 and rec 335 (line 1382) where the stored row has 10 and 353, so the row is to be measured again.",
   "source": "src/shl13_00.c:1838-1865; src/shl13_00.c:1898-1899; src/s_pl13.c:2307-2388; handoff/trace-13.txt line 1382; handoff/trace-13.txt line 1595; handoff/trace-13.txt line 1654; handoff/trace-13.txt line 1656",
@@ -448,11 +443,6 @@
   "cause": "Ruby Heart's Rafale reach effect sets her sub_no when it takes the opponent (shl13_00.c:1430-1439), and rafale_shot then plays the catch animation 21:(sub_no + 15) and the catch states; without a catch she plays 21:15 and the end states (s_pl13.c:1623-1655). So the busy time depends on the pass: 107 ticks in the hit pass, 44 in the block pass and 134 in the far pass, where the effect also catches (trace-13.txt lines 286, 352 and 157). The measured rec 92 is the hit pass's, and the measured +0 is the block pass's, where the defender and Ruby Heart are free on the same tick (line 350); the model has one busy time for every pass (rec 198), so it cannot give both.",
   "source": "src/shl13_00.c:1418-1455; src/s_pl13.c:1623-1662; handoff/trace-13.txt line 157; handoff/trace-13.txt line 286; handoff/trace-13.txt line 350; handoff/trace-13.txt line 352",
   "kind": "residual"
- },
- "13:sp_schwarz:LP": {
-  "cause": "Ruby Heart's Schwarzaile LP flies from call 12 with timer0 = 30, but each of the first two hits (hit_cnt below 2) sets lw->hit_time = 4, and schwarz_fly then skips the timer, the move and the animation for 4 calls, so a flight that lands both follow-ups keeps its box for 30 + 2 x 4 = 38 ticks, the measured box, which comes from a pass that hit (Launch, note far_clock). On a whiff the box lasts 30 ticks, as HP's does. The routine run follows the whiff and computes the box of 30.",
-  "source": "src/s_pl13.c:1253-1374; src/pl_char.c:101-106",
-  "kind": "situational"
  },
  "13:sp_sublimation:*": {
   "cause": "Sublimation's pillar re-arms its strike (row 63: hit stop 12, blockstun 18) on every tick where the global game timer is a multiple of 14, for as long as it rises and stays up, and it ignores its own hit stop, so it can hit again 14 ticks after any re-arm whatever the hit stop. The model counts one hit on tick 34 of 47 ticks, +16 on block; the measured +39 puts the last hit 23 ticks later than the model's, which takes at least one later re-arm. Which game-timer ticks fall in the pillar's life, and so how many hits land and when, depends on the timer's phase when Ruby Heart starts the move.",
@@ -623,6 +613,16 @@
   "cause": "The harness starts P1 72 dots from P2 at the wall. On block the first two hits push P1 back 31 and 24 dots (back_step_2), so the third hit (tick 19, box 41) starts at 127 dots against a reach of 118 and misses; the measured block is the second hit's (-7). On hit P2 spends the first steps after dm_ko_shake, the third hit lands at 96 dots, and the hit column is the third hit's (+7).",
   "source": "src/dc/training_api.c:15,111,117-120; ports/port/training/training_measure.c:900-901,1133; src/pl_dmg.c:183-184,742-749,923-941,1226-1232,2417-2428; src/pl_main.c:260-266,907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/chrdef.c:16; src/s_pl20.c:619-631",
   "kind": "situational"
+ },
+ "20:sp_delta:HK": {
+  "cause": "When Felicia's delta kick touches the opponent in the air, delta_fall reads hit_flag, re-arms the attack with atck_no 53, 55, 89 or 91 and plays animation 4 or 5. A guard therefore starts a second attack whose busy ticks the block column does not time. The column counts only the first attack and its guarded pass, so it is too short.",
+  "source": "src/s_pl20.c:1199-1210",
+  "kind": "residual"
+ },
+ "20:sp_delta:LK": {
+  "cause": "When Felicia's delta kick touches the opponent in the air, delta_fall reads hit_flag, re-arms the attack with atck_no 53, 55, 89 or 91 and plays animation 4 or 5. A guard therefore starts a second attack whose busy ticks the block column does not time. The column counts only the first attack and its guarded pass, so it is too short.",
+  "source": "src/s_pl20.c:1199-1210",
+  "kind": "residual"
  },
  "20:sp_help:*": {
   "cause": "Felicia's Please Help Me sets four kittens (shl20_01) and then help_check branches on catch_flag: 1 goes to the hold and mash states, 2 or more goes to help_miss, which stands her up once catch_flag is negative (s_pl20.c:2095-2131). A kitten's hit sets catch_flag 1 when pl_sp_catch_ck takes the opponent and 2 when it does not (shl20_01.c:331-345). So the busy time depends on the pass: 174 ticks in the hit pass and 74 in the block pass (trace-20.txt lines 699 and 898). The measured rec 172 is the hit pass's, and the measured -17 is the block pass's, where the defender leaves block stun on line 879 and Felicia is free on line 896; the model has one busy time for every pass (rec 82), so it cannot give both.",
