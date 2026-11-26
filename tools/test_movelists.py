@@ -785,7 +785,7 @@ class MergeMeasuredTests(unittest.TestCase):
         self.assertEqual(gm.main(["--chars", "00", "--out-root", str(out), "--check"]), 0)
 
     def test_every_entry_names_its_kind_and_air(self):
-        # the triage tool (`mismatch_triage.py`) buckets a row by its page section and whether it starts in the air
+        # the triage tool (`tools/c/build/mismatch_triage`) buckets a row by its page section and whether it starts in the air
         out = self.run_merge(
             [
                 "RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-3\t-8\t",

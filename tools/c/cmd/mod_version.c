@@ -1,4 +1,4 @@
-/* mod_version: the program of tools/version.py.
+/* mod_version: the program of the former tools/version.py (deleted after bd9d7e3).
  *
  *   mod_version [--root DIR]                 prints the version
  *   mod_version [--root DIR] bump KIND       writes the next version to VERSION and prints it

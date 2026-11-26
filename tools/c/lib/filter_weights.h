@@ -1,4 +1,4 @@
-/* filter_weights: ports/port/tools/gen_filter_weights.py. It reads the two upstream shaders (ArtCNN_C4F16.glsl and
+/* filter_weights: the former ports/port/tools/gen_filter_weights.py (deleted after bd9d7e3). It reads the two upstream shaders (ArtCNN_C4F16.glsl and
  * nnedi3-nns32-win8x4.hook), packs their weights into the tables of ports/port/render/rd_gpu_weights.h, writes that header,
  * and checks the packed tables against a direct evaluation of the shaders.
  *

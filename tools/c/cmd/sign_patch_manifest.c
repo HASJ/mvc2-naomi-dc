@@ -1,4 +1,4 @@
-/* sign_patch_manifest: tools/sign_patch_manifest.py in C, with the same arguments:
+/* sign_patch_manifest: the former tools/sign_patch_manifest.py (deleted after bd9d7e3) in C, with the same arguments:
  *
  *   sign_patch_manifest --keygen OUT_SEED_HEX
  *   sign_patch_manifest [--seed-file PATH | --seed-hex HEX] --pubkey

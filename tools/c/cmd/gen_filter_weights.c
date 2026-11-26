@@ -1,4 +1,4 @@
-/* gen_filter_weights: ports/port/tools/gen_filter_weights.py in C. It packs the ArtCNN C4F16 and NNEDI3 (nns32, win8x4)
+/* gen_filter_weights: the former ports/port/tools/gen_filter_weights.py (deleted after bd9d7e3) in C. It packs the ArtCNN C4F16 and NNEDI3 (nns32, win8x4)
  * weights of the cached upstream shaders into ports/port/render/rd_gpu_weights.h and, with --verify, checks the packed tables
  * against a direct evaluation of the shaders.
  *

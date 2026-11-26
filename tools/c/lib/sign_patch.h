@@ -1,4 +1,4 @@
-/* sign_patch: tools/sign_patch_manifest.py in C, the Ed25519 manifest of a dc_game.dll patch (manifest.json and
+/* sign_patch: the former tools/sign_patch_manifest.py (deleted after bd9d7e3) in C, the Ed25519 manifest of a dc_game.dll patch (manifest.json and
  * manifest.sig). The Ed25519 (RFC 8032, SHA-512) is Monocypher's (lib/monocypher_core.c, lib/monocypher_ed25519.c); the Python has its own, and the
  * two give the same bytes, since Ed25519 signatures are deterministic. */
 #ifndef MVC2TOOLS_SIGN_PATCH_H

@@ -1,5 +1,5 @@
 /* Tests of mod_version.c. The table is mod_version_cases.inc, which handoff/py/version_cases_inc.py writes from the output
- * of the real tools/version.py: the version shown, the four bumps, malformed VERSION files and `tag` in a git repository.
+ * of the real tools/version.py (deleted after bd9d7e3): the version shown, the four bumps, malformed VERSION files and `tag` in a git repository.
  * The other checks are written here: repr, the kinds, the overflows, a file that is not ASCII or is missing, the refusals of
  * `tag` (a root without .git, a .git that git does not accept, GIT_DIR pointing elsewhere), `tag` in a worktree and on
  * roots whose paths hold spaces, & ^ % and a trailing backslash, the walk of mod_version_parent and the search for the

@@ -1,4 +1,4 @@
-/* mismatch_triage: the program half of tools/mismatch_triage.py.
+/* mismatch_triage: the program half of the former tools/mismatch_triage.py (deleted after bd9d7e3).
  *
  *   mismatch_triage [--root <dir>] ledger
  *   mismatch_triage [--root <dir>] rows BUCKET [--tag TAG]

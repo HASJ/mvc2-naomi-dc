@@ -2,7 +2,7 @@
    (sp_chouhatsu and the win routines in s_plXX.c), which the preview cannot run, so they are listed here.
    A win list holds the numbers of the character's single-animation KO wins; a character whose win is a
    scene of several animations and effects has none, and stays standing after the taunt.
-   tools/test_sel_pose.py checks every entry against the character data. */
+   The suite sel_pose of tools_c_tests (tools/c/tests/test_sel_pose.c) checks every entry against the character data. */
 #include "player.h"
 #include "sel_pose.h"
 

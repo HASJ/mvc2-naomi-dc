@@ -1,4 +1,4 @@
-/* mismatch_triage: the library half of tools/mismatch_triage.py, the triage of the computed-versus-measured mismatches that
+/* mismatch_triage: the library half of the former tools/mismatch_triage.py (deleted after bd9d7e3), the triage of the computed-versus-measured mismatches that
  * gen_movelists.py writes to docs/movelists/mismatches/. The program half (main and its argparse texts) is
  * cmd/mismatch_triage.c.
  *

@@ -1,4 +1,4 @@
-/* test_sel_pose: tools/test_sel_pose.py, the check of src/sel_pose.c (the select preview's taunt and win pose table)
+/* test_sel_pose: the former tools/test_sel_pose.py (deleted after bd9d7e3), the check of src/sel_pose.c (the select preview's taunt and win pose table)
  * against the character data, one C test for each of its six tests with the same messages.
  *
  * It also writes <test_tmp>/sel_pose/char_XX.txt, one line per row (one file per character) with what the tests read (the row's fields and whether each

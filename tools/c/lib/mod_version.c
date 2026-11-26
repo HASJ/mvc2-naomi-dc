@@ -1,4 +1,4 @@
-/* mod_version: tools/version.py. See mod_version.h.
+/* mod_version: the former tools/version.py (deleted after bd9d7e3). See mod_version.h.
  *
  * The form ^v0\.(\d+)\.(\d+)\.(\d+)\.(\d+)$ is checked by hand rather than through pyre: the text can hold NUL bytes,
  * which a C string cannot pass to a pattern, and on a stripped ASCII text the pattern means exactly this: "v0.", then four

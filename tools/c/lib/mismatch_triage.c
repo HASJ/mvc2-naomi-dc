@@ -1,4 +1,4 @@
-/* mismatch_triage: the library half of tools/mismatch_triage.py. See mismatch_triage.h. */
+/* mismatch_triage: the library half of the former tools/mismatch_triage.py (deleted after bd9d7e3). See mismatch_triage.h. */
 #include "mismatch_triage.h"
 
 #include <math.h>
@@ -731,7 +731,7 @@ MismatchTriageFiles mismatch_triage_ledger(const PyJson *entries, const PyJson *
     sb_puts(&sb, "# Mismatch triage\n\n");
     sb_printf(&sb,
               "%zu real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides hold "
-              "a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes/`.\n",
+              "a different number. Written by `tools/c/build/mismatch_triage ledger`; the causes come from `mismatch_causes/`.\n",
               rows.n);
     sb_puts(&sb, "\n| Bucket | Rows | Explained | Open |\n|--------|-----:|----------:|-----:|\n");
     for (size_t k = 0; k < MISMATCH_TRIAGE_NBUCKETS; k++) {

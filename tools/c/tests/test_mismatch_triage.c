@@ -1,4 +1,4 @@
-/* Tests for mismatch_triage: the ten tests of tools/test_mismatch_triage.py, one C test each, with the same entries, then fixed
+/* Tests for mismatch_triage: the ten tests of the former tools/test_mismatch_triage.py (deleted after bd9d7e3), one C test each, with the same entries, then fixed
  * cases for the Python facts the port copies (expected values from Python 3.15.2). */
 #include <setjmp.h>
 #include <stdio.h>
@@ -331,7 +331,7 @@ static void test_ledger_text(void)
     CHECK_STR_EQ(files.names.v[0], "INDEX.md");
     CHECK_STR_EQ(files.texts.v[0],
                  "# Mismatch triage\n\n2 real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides "
-                 "hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from "
+                 "hold a different number. Written by `tools/c/build/mismatch_triage ledger`; the causes come from "
                  "`mismatch_causes/`.\n\n| Bucket | Rows | Explained | Open |\n|--------|-----:|----------:|-----:|\n"
                  "| adv-special | 1 | 0 | 1 |\n| recovery | 1 | 1 | 0 |\n| total | 2 | 1 | 1 |\n\n| Tag | Rows |\n|-----|-----:|\n"
                  "| st-1 | 0 |\n| air | 0 |\n| timers | 0 |\n\n## Characters\n\n| Character | Rows | Explained | Open |\n"

@@ -1,4 +1,4 @@
-/* mod_version: tools/version.py, the mod's version v0.A.B.C.D kept in the file VERSION at the repository's root.
+/* mod_version: the former tools/version.py (deleted after bd9d7e3), the mod's version v0.A.B.C.D kept in the file VERSION at the repository's root.
  *
  *   A  the roadmap version         B  major changes
  *   C  minor changes               D  everything else

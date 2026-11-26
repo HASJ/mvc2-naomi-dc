@@ -1,6 +1,6 @@
 # Mismatch triage
 
-316 real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes/`.
+316 real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `tools/c/build/mismatch_triage ledger`; the causes come from `mismatch_causes/`.
 
 | Bucket | Rows | Explained | Open |
 |--------|-----:|----------:|-----:|

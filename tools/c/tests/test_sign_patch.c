@@ -1,4 +1,4 @@
-/* test_sign_patch: tools/sign_patch_manifest.py's functions (no Python test covers it). The Ed25519 cases are
+/* test_sign_patch: the functions of the former tools/sign_patch_manifest.py (deleted after bd9d7e3; no Python test covered it). The Ed25519 cases are
  * RFC 8032's tests 1 and 3 (secret, public key and signature as the RFC prints them), which the Python gives too, and a
  * made-up seed whose values the Python gave once (handoff/py/sign_patch_ref.py). The manifest case is a small folder made
  * here, with a dll of "abc" and a disc folder of two files. */
