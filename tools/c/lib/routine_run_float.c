@@ -1,0 +1,721 @@
+/* routine_run_float.c: part A of the float stage (routine_run_float.py): f32, literal, the float members, the FMAC list,
+ * the float tables of a character's file and the references into them, touches_float, arith, compare, to_int and _pure.
+ * The evaluator (FloatEval, float_expr, the engine calls, install) is in routine_run_float_eval.c. */
+#include "routine_run_float.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "csrc.h"
+#include "pyfloat.h"
+#include "pyre.h"
+
+/* ---- numbers ---- */
+
+RrStatus rrf_f32(double x, float *out)
+{
+    float y;
+    if (isnan(x) || isinf(x)) return rr_unknown("a float that is not a finite number");
+    y = (float)x; /* struct.pack("<f"): one rounding, ties to even; an overflow is an infinity of a finite x */
+    if (isinf(y)) return rr_unknown("a float out of float32's range");
+    *out = y;
+    return RS_OK;
+}
+
+RrStatus rrf_literal(const char *text, CalcVal *out)
+{
+    size_t n = strlen(text), m;
+    bool is_f;
+    double d;
+    char *err = NULL;
+    while (n && (text[n - 1] == 'l' || text[n - 1] == 'L')) n--;
+    is_f = n && (text[n - 1] == 'f' || text[n - 1] == 'F');
+    m = is_f ? n - 1 : n;
+    if (!pyfloat_from_str_n(text, m, &d, &err)) {
+        RrStatus st = rr_internal("ValueError", "%s", err);
+        free(err);
+        return st;
+    }
+    if (is_f) {
+        float f;
+        RrStatus st = rrf_f32(d, &f);
+        if (st != RS_OK) return st;
+        *out = calc_f32(f);
+    } else {
+        *out = calc_dbl(d);
+    }
+    return RS_OK;
+}
+
+static bool is_flt(CalcVal v) { return v.kind == CV_F32 || v.kind == CV_DBL; }
+
+double rrf_as_double(CalcVal v) { return v.kind == CV_F32 ? (double)v.u.f : v.u.d; }
+
+double rrf_int_to_double(int64_t a)
+{
+    if (a > 9007199254740992LL || a < -9007199254740992LL) util_die("routine_run_float: the int %lld past 2^53 made a float", (long long)a);
+    return (double)a;
+}
+
+RrStatus rrf_num(CalcVal v)
+{
+    if (v.kind == CV_NONE || v.kind == CV_INT || is_flt(v)) return RS_OK;
+    return rr_unknown("a float operation on a value that is not a number");
+}
+
+/* float(v) of an operand, or f32(float(v)) of an int when to_f32 */
+static RrStatus operand(CalcVal v, bool to_f32, double *out)
+{
+    float f;
+    RrStatus st;
+    if (is_flt(v)) *out = rrf_as_double(v);
+    else if (!to_f32) *out = rrf_int_to_double(v.u.i);
+    else {
+        if ((st = rrf_f32(rrf_int_to_double(v.u.i), &f)) != RS_OK) return st;
+        *out = f;
+    }
+    return RS_OK;
+}
+
+RrStatus rrf_arith(const char *op, CalcVal a, CalcVal b, CalcVal *out)
+{
+    RrStatus st;
+    bool dbl;
+    double x, y, r;
+    float f;
+    if ((st = rrf_num(a)) != RS_OK || (st = rrf_num(b)) != RS_OK) return st;
+    if (a.kind == CV_NONE || b.kind == CV_NONE) {
+        *out = calc_none();
+        return RS_OK;
+    }
+    dbl = a.kind == CV_DBL || b.kind == CV_DBL;
+    if ((st = operand(a, !dbl, &x)) != RS_OK || (st = operand(b, !dbl, &y)) != RS_OK) return st;
+    if (!strcmp(op, "+")) r = x + y;
+    else if (!strcmp(op, "-")) r = x - y;
+    else if (!strcmp(op, "*")) r = x * y;
+    else if (!strcmp(op, "/")) {
+        if (y == 0.0) return rr_unknown("a float division by zero");
+        r = x / y;
+    } else {
+        return rr_unknown("a float operation the run does not read (%s)", op);
+    }
+    if (dbl) {
+        *out = calc_dbl(r);
+        return RS_OK;
+    }
+    if ((st = rrf_f32(r, &f)) != RS_OK) return st;
+    *out = calc_f32(f);
+    return RS_OK;
+}
+
+RrStatus rrf_compare(const char *op, CalcVal a, CalcVal b, CalcVal *out)
+{
+    RrStatus st;
+    bool fa, fb, res;
+    if ((st = rrf_num(a)) != RS_OK || (st = rrf_num(b)) != RS_OK) return st;
+    if (a.kind == CV_NONE || b.kind == CV_NONE) {
+        *out = calc_none();
+        return RS_OK;
+    }
+    fa = is_flt(a);
+    fb = is_flt(b);
+    if (!fa && !fb) {
+        int64_t x = a.u.i, y = b.u.i;
+        if (!strcmp(op, "==")) res = x == y;
+        else if (!strcmp(op, "!=")) res = x != y;
+        else if (!strcmp(op, "<")) res = x < y;
+        else if (!strcmp(op, ">")) res = x > y;
+        else if (!strcmp(op, "<=")) res = x <= y;
+        else if (!strcmp(op, ">=")) res = x >= y;
+        else return rr_internal("KeyError", "'%s'", op);
+    } else {
+        double x, y;
+        /* the integer side takes the float's type: a double for a Dbl, else float32 */
+        if ((st = operand(a, b.kind != CV_DBL, &x)) != RS_OK || (st = operand(b, a.kind != CV_DBL, &y)) != RS_OK) return st;
+        if (!strcmp(op, "==")) res = x == y;
+        else if (!strcmp(op, "!=")) res = x != y;
+        else if (!strcmp(op, "<")) res = x < y;
+        else if (!strcmp(op, ">")) res = x > y;
+        else if (!strcmp(op, "<=")) res = x <= y;
+        else if (!strcmp(op, ">=")) res = x >= y;
+        else return rr_internal("KeyError", "'%s'", op);
+    }
+    *out = calc_int(res ? 1 : 0);
+    return RS_OK;
+}
+
+RrStatus rrf_to_int(CalcVal v, CalcVal *out)
+{
+    if (is_flt(v)) {
+        double d = rrf_as_double(v);
+        if (!(d >= -2147483648.0 && d < 2147483648.0)) return rr_unknown("a float out of an integer's range");
+        *out = calc_int((int64_t)d);
+        return RS_OK;
+    }
+    *out = v;
+    return RS_OK;
+}
+
+/* ---- names ---- */
+
+const CalcSet *rrf_float_members(void)
+{
+    static CalcSet *members;
+    char *path, *text;
+    PyReIter *it;
+    PyReMatch *m;
+    if (members) return members;
+    members = calc_set_new();
+    path = util_path_join(calc_root(), "include/pl_work.h");
+    text = util_read_text(path);
+    free(path);
+    if (!text) return members;
+    it = pyre_finditer(pyre_cached("^\\s*(Float|VEC3)\\s+(\\w+)\\s*;", PYRE_M), text, 0, PYRE_END);
+    while ((m = pyre_iter_next(it))) {
+        char *ty = pyre_m_group(m, 1), *name = pyre_m_group(m, 2);
+        calc_set_add(members, calc_sym(name));
+        if (!strcmp(ty, "VEC3")) {
+            for (const char *c = "xyz"; *c; c++) {
+                StrBuf sb;
+                sb_init(&sb);
+                sb_printf(&sb, "%s.%c", name, *c);
+                calc_set_add(members, calc_sym(sb.s));
+                sb_free(&sb);
+            }
+        }
+        free(ty);
+        free(name);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    free(text);
+    return members;
+}
+
+const CalcSet *rrf_fmac_routines(const char *stem)
+{
+    static StrMap cache;
+    static bool init;
+    SmapVal v;
+    CalcSet *out;
+    char *path, *text;
+    if (!init) {
+        smap_init(&cache);
+        init = true;
+    }
+    if (smap_get(&cache, stem, &v)) return v.p;
+    out = calc_set_new();
+    path = util_path_join(calc_root(), "ports/port/data/fmac_dc.tsv");
+    text = util_read_text(path);
+    free(path);
+    if (!text) {
+        calc_set_add(out, calc_sym("*")); /* no list: every sum with a product may be fused */
+    } else {
+        StrList lines = util_py_splitlines(text, false);
+        for (size_t i = 0; i < lines.n; i++) {
+            StrList parts;
+            if (!strchr(lines.v[i], '\t')) continue;
+            parts = util_py_split(lines.v[i], "\t");
+            if (!strcmp(parts.v[0], stem)) calc_set_add(out, calc_sym(parts.v[1]));
+            strlist_free(&parts);
+        }
+        strlist_free(&lines);
+        free(text);
+    }
+    smap_set(&cache, stem, smap_val_p(out));
+    return out;
+}
+
+bool rrf_is_float_name(const char *name)
+{
+    const char *dot = strchr(name, '.');
+    size_t n = dot ? (size_t)(dot - name) : strlen(name);
+    if (calc_set_has(rrf_float_members(), calc_sym(name))) return true;
+    if (n == 3 && (!strncmp(name, "pos", 3) || !strncmp(name, "spd", 3) || !strncmp(name, "acc", 3))) return true;
+    return !strcmp(name, "stage_top");
+}
+
+/* ---- _dim: an integer eval of digits, + - * ( ) and spaces ---- */
+
+typedef struct {
+    const char *s;
+    size_t i;
+    int depth;
+} DimP;
+
+static void dim_die(const DimP *p) { util_die("routine_run_float: _dim cannot read %s (Python's eval raises)", p->s); }
+
+static void dim_ws(DimP *p)
+{
+    for (;;) {
+        char c = p->s[p->i];
+        if (c == ' ' || c == '\t' || c == '\f') p->i++;
+        else if ((c == '\n' || c == '\r' || c == '\v') && p->depth > 0) p->i++;
+        else if (c == '\n' || c == '\r' || c == '\v') dim_die(p);
+        else return;
+    }
+}
+
+static int64_t dim_expr(DimP *p);
+static int64_t dim_factor(DimP *p);
+
+static int64_t dim_atom(DimP *p)
+{
+    int64_t v = 0;
+    dim_ws(p);
+    if (p->s[p->i] == '(') {
+        p->i++;
+        p->depth++;
+        dim_ws(p);
+        if (p->s[p->i] == ')') dim_die(p); /* () is a tuple */
+        v = dim_expr(p);
+        dim_ws(p);
+        if (p->s[p->i] != ')') dim_die(p);
+        p->i++;
+        p->depth--;
+        return v;
+    }
+    if (p->s[p->i] < '0' || p->s[p->i] > '9') dim_die(p);
+    {
+        size_t st = p->i;
+        bool nonzero = false;
+        while (p->s[p->i] >= '0' && p->s[p->i] <= '9') {
+            if (p->s[p->i] != '0') nonzero = true;
+            v = util_add(util_mul(v, 10), p->s[p->i] - '0');
+            p->i++;
+        }
+        if (p->s[st] == '0' && nonzero) dim_die(p); /* 08: leading zeros */
+    }
+    return v;
+}
+
+static int64_t dim_power(DimP *p)
+{
+    int64_t base = dim_atom(p), e, r = 1;
+    dim_ws(p);
+    if (p->s[p->i] == '*' && p->s[p->i + 1] == '*') {
+        p->i += 2;
+        e = dim_factor(p);
+        if (e < 0) dim_die(p); /* a float result */
+        for (int64_t k = 0; k < e; k++) r = util_mul(r, base);
+        return r;
+    }
+    return base;
+}
+
+static int64_t dim_factor(DimP *p)
+{
+    dim_ws(p);
+    if (p->s[p->i] == '-') {
+        p->i++;
+        return util_sub(0, dim_factor(p));
+    }
+    if (p->s[p->i] == '+') {
+        p->i++;
+        return dim_factor(p);
+    }
+    return dim_power(p);
+}
+
+static int64_t dim_term(DimP *p)
+{
+    int64_t v = dim_factor(p);
+    for (;;) {
+        dim_ws(p);
+        if (p->s[p->i] == '*' && p->s[p->i + 1] != '*') {
+            p->i++;
+            v = util_mul(v, dim_factor(p));
+        } else {
+            return v;
+        }
+    }
+}
+
+static int64_t dim_expr(DimP *p)
+{
+    int64_t v = dim_term(p);
+    for (;;) {
+        dim_ws(p);
+        if (p->s[p->i] == '+') {
+            p->i++;
+            v = util_add(v, dim_term(p));
+        } else if (p->s[p->i] == '-') {
+            p->i++;
+            v = util_sub(v, dim_term(p));
+        } else {
+            return v;
+        }
+    }
+}
+
+int rrf_dim(const char *text, int64_t *out)
+{
+    char *t = util_py_strip(text);
+    PyReMatch *m;
+    DimP p;
+    if (!*t) {
+        free(t);
+        return 0;
+    }
+    m = pyre_fullmatch(pyre_cached("[\\d\\s*+()-]+", 0), t, 0, PYRE_END);
+    if (!m) {
+        free(t);
+        return -1;
+    }
+    pyre_match_free(m);
+    p.s = t;
+    p.i = 0;
+    p.depth = 0;
+    *out = dim_expr(&p);
+    dim_ws(&p);
+    if (p.s[p.i]) dim_die(&p);
+    free(t);
+    return 1;
+}
+
+/* ---- float_structs, tables_in, _file_tables ---- */
+
+StrMap rrf_float_structs(const char *text)
+{
+    StrMap out;
+    PyReIter *it = pyre_finditer(pyre_cached("typedef\\s+struct\\s*\\w*\\s*\\{([^{}]*)\\}\\s*(\\w+)\\s*;", 0), text, 0, PYRE_END);
+    PyRe *decl = pyre_cached("(?:Float|float)\\s+(\\w+(?:\\s*,\\s*\\w+)*)", 0);
+    PyReMatch *m;
+    smap_init(&out);
+    while ((m = pyre_iter_next(it))) {
+        char *body = pyre_m_group(m, 1), *name = pyre_m_group(m, 2);
+        StrList stmts = util_py_split(body, ";"), names = {0};
+        bool ok = true;
+        for (size_t i = 0; i < stmts.n && ok; i++) {
+            char *s = util_py_strip(stmts.v[i]);
+            PyReMatch *dm;
+            if (!*s) {
+                free(s);
+                continue;
+            }
+            dm = pyre_fullmatch(decl, s, 0, PYRE_END);
+            if (!dm) {
+                ok = false;
+            } else {
+                char *g = pyre_m_group(dm, 1);
+                StrList parts = util_py_split(g, ",");
+                for (size_t k = 0; k < parts.n; k++) {
+                    char *x = util_py_strip(parts.v[k]);
+                    strlist_push(&names, x);
+                    free(x);
+                }
+                strlist_free(&parts);
+                free(g);
+                pyre_match_free(dm);
+            }
+            free(s);
+        }
+        if (ok && names.n) {
+            SmapVal old;
+            StrList *keep = util_xmalloc(sizeof *keep);
+            *keep = names;
+            if (smap_get(&out, name, &old)) {
+                strlist_free(old.p);
+                free(old.p);
+            }
+            smap_set(&out, name, smap_val_p(keep));
+        } else {
+            strlist_free(&names);
+        }
+        strlist_free(&stmts);
+        free(body);
+        free(name);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    return out;
+}
+
+void rrf_structs_free(StrMap *structs)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    while (smap_next(structs, &it, &k, &v)) {
+        strlist_free(v.p);
+        free(v.p);
+    }
+    smap_free(structs);
+}
+
+int64_t rrf_stride(const RrfTable *t) { return t->has_members ? (int64_t)t->members.n : 1; }
+
+/* One match of _TABLE_RE: true with the table in *out, false where the Python loop goes on to the next match. */
+static bool table_of(const char *text, const PyReMatch *m, const StrMap *structs, RrfTable **out)
+{
+    char *ty = pyre_m_group(m, 1), *name = pyre_m_group(m, 2), *br = pyre_m_group(m, 3);
+    const StrList *members = NULL;
+    size_t i = (size_t)pyre_m_end(m, 0) - 1, j, len = strlen(text);
+    int64_t depth = 0, stride, rest = 1;
+    StrList items = {0}, pieces;
+    VEC(int64_t) dims = {0};
+    VEC(bool) has = {0};
+    PyReFindall fa;
+    bool ok = false;
+    char *seg;
+    if (strcmp(ty, "Float") && strcmp(ty, "float")) {
+        SmapVal v;
+        if (!smap_get(structs, ty, &v)) goto done;
+        members = v.p;
+    }
+    for (j = i; j < len; j++) {
+        if (text[j] == '{') depth++;
+        else if (text[j] == '}') {
+            depth--;
+            if (depth == 0) break;
+        }
+    }
+    if (depth != 0) goto done;
+    seg = util_xstrndup(text + i, j + 1 - i);
+    for (char *c = seg; *c; c++)
+        if (*c == '{' || *c == '}') *c = ' ';
+    pieces = routine_run_split_commas(seg);
+    free(seg);
+    for (size_t k = 0; k < pieces.n; k++) {
+        char *x = util_py_strip(pieces.v[k]);
+        if (*x) strlist_push(&items, x);
+        free(x);
+    }
+    strlist_free(&pieces);
+    fa = pyre_findall(pyre_cached("\\[([^\\]]*)\\]", 0), br, 0, PYRE_END);
+    for (size_t k = 0; k < fa.n; k++) {
+        int64_t d = 0;
+        int r = rrf_dim(fa.v[k], &d);
+        if (r < 0) {
+            pyre_findall_free(&fa);
+            goto done; /* a ValueError of _dim skips the table */
+        }
+        VEC_PUSH(&dims, d);
+        VEC_PUSH(&has, r > 0);
+    }
+    pyre_findall_free(&fa);
+    stride = members ? (int64_t)members->n : 1;
+    for (size_t k = 1; k < dims.n; k++) rest = (has.v[k] && dims.v[k]) ? util_mul(rest, dims.v[k]) : 0;
+    if (dims.n && !has.v[0] && rest) {
+        dims.v[0] = util_py_floordiv((int64_t)items.n, util_mul(rest, stride));
+        has.v[0] = true;
+    }
+    for (size_t k = 0; k < dims.n; k++)
+        if (!has.v[k]) goto done;
+    if (!rest || (int64_t)items.n != util_mul(util_mul(rest, dims.v[0]), stride)) goto done;
+    if (dims.n > RRF_MAX_DIMS) util_die("routine_run_float: the float table %s has %zu dimensions", name, dims.n);
+    {
+        RrfTable *t = util_xcalloc(1, sizeof *t);
+        t->name = calc_sym(name);
+        t->items = items;
+        items.v = NULL;
+        items.n = items.cap = 0;
+        t->ndims = (int)dims.n;
+        for (size_t k = 0; k < dims.n; k++) {
+            if (dims.v[k] > INT32_MAX || dims.v[k] < INT32_MIN) util_die("routine_run_float: a dimension of %s past 32 bits", name);
+            t->dims[k] = (int32_t)dims.v[k];
+        }
+        t->has_members = members != NULL;
+        if (members)
+            for (size_t k = 0; k < members->n; k++) strlist_push(&t->members, members->v[k]);
+        *out = t;
+        ok = true;
+    }
+done:
+    strlist_free(&items);
+    VEC_FREE(&dims);
+    VEC_FREE(&has);
+    free(ty);
+    free(name);
+    free(br);
+    return ok;
+}
+
+StrMap rrf_tables_in(const char *text, const StrMap *structs)
+{
+    StrMap out;
+    PyReIter *it = pyre_finditer(
+        pyre_cached("(?:\\bstatic\\s+)?(?:\\bconst\\s+)?\\b(Float|float|[A-Z_][A-Z0-9_]*)\\s+(\\w+)\\s*((?:\\[[^\\]]*\\]\\s*)+)=\\s*\\{", 0),
+        text, 0, PYRE_END);
+    PyReMatch *m;
+    smap_init(&out);
+    while ((m = pyre_iter_next(it))) {
+        RrfTable *t = NULL;
+        if (table_of(text, m, structs, &t)) {
+            SmapVal v;
+            RrfTableList *l;
+            if (smap_get(&out, t->name, &v)) {
+                l = v.p;
+            } else {
+                l = util_xcalloc(1, sizeof *l);
+                smap_set(&out, t->name, smap_val_p(l));
+            }
+            VEC_PUSH(l, t);
+        }
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    return out;
+}
+
+static void table_free(RrfTable *t)
+{
+    strlist_free(&t->items);
+    strlist_free(&t->members);
+    calc_intmap_free(t->values);
+    free(t);
+}
+
+void rrf_tables_free(StrMap *tables)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    while (smap_next(tables, &it, &k, &v)) {
+        RrfTableList *l = v.p;
+        for (size_t i = 0; i < l->n; i++) table_free(l->v[i]);
+        VEC_FREE(l);
+        free(l);
+    }
+    smap_free(tables);
+}
+
+const RrfFileTables *rrf_file_tables(int char_id)
+{
+    static RrfFileTables *cache[256];
+    RrfFileTables *ft;
+    StrBuf text;
+    bool first = true;
+    if (char_id < 0 || char_id > 255) util_die("rrf_file_tables: id %d", char_id);
+    if (cache[char_id]) return cache[char_id];
+    sb_init(&text);
+    for (int k = 0; k < 2; k++) {
+        char rel[64], *path, *raw, *s;
+        snprintf(rel, sizeof rel, k == 0 ? "src/s_pl%02x.c" : "include/pl%02x_def.h", char_id);
+        path = util_path_join(calc_root(), rel);
+        raw = util_read_text(path);
+        free(path);
+        if (!raw) continue;
+        s = csrc_strip_comments(raw);
+        if (!first) sb_putc(&text, '\n');
+        sb_puts(&text, s);
+        first = false;
+        free(s);
+        free(raw);
+    }
+    ft = util_xcalloc(1, sizeof *ft);
+    ft->structs = rrf_float_structs(text.s ? text.s : "");
+    ft->tables = rrf_tables_in(text.s ? text.s : "", &ft->structs);
+    sb_free(&text);
+    cache[char_id] = ft;
+    return ft;
+}
+
+/* ---- references ---- */
+
+RrfRef *rrf_ref_new(CalcArena *a, const RrfTable *t, int64_t off, int ndims, const int32_t *dims)
+{
+    RrfRef *r = calc_arena_alloc(a, sizeof *r);
+    r->tab = t;
+    r->tab_name = t->name;
+    r->off = off;
+    r->ndims = (uint8_t)ndims;
+    for (int i = 0; i < ndims; i++) r->dims[i] = dims[i];
+    return r;
+}
+
+static CalcVal ref_val(const RrfRef *r, uint8_t kind)
+{
+    CalcVal v = {0};
+    v.kind = kind;
+    v.u.fref = r;
+    return v;
+}
+
+CalcVal rrf_val_farr(const RrfRef *r) { return ref_val(r, CV_FARR); }
+CalcVal rrf_val_fptr(const RrfRef *r) { return ref_val(r, CV_FPTR); }
+CalcVal rrf_val_fstruct(const RrfRef *r) { return ref_val(r, CV_FSTRUCT); }
+
+CalcVal rrf_table_arr(CalcArena *a, const RrfTable *t) { return rrf_val_farr(rrf_ref_new(a, t, 0, t->ndims, t->dims)); }
+
+RrStatus rrf_decay(CalcArena *a, const RrfRef *arr, CalcVal *out)
+{
+    if (arr->ndims != 1) return rr_unknown("a pointer to a row of the float table %s", arr->tab_name);
+    *out = rrf_val_fptr(rrf_ref_new(a, arr->tab, arr->off, 0, NULL));
+    return RS_OK;
+}
+
+CalcVal rrf_moved(CalcArena *a, const RrfRef *p, int64_t k)
+{
+    return rrf_val_fptr(rrf_ref_new(a, p->tab, util_add(p->off, util_mul(k, rrf_stride(p->tab))), 0, NULL));
+}
+
+/* ---- which expressions are float ones ---- */
+
+const CalcSet *rrf_float_vars(const CalcMap *vars)
+{
+    CalcVal v;
+    if (!vars || !calc_map_get(vars, calc_sym("$float"), &v)) return NULL;
+    if (v.kind != CV_NAMES || !v.u.names || !calc_set_len(v.u.names)) return NULL;
+    return v.u.names;
+}
+
+bool rrf_is_float_value(CalcVal v)
+{
+    return v.kind == CV_F32 || v.kind == CV_DBL || v.kind == CV_FARR || v.kind == CV_FPTR || v.kind == CV_FSTRUCT;
+}
+
+static bool is_dot(const RrExpr *callee)
+{
+    return callee && callee->kind == RX_ID && (!strcmp(callee->s, "DOT_X") || !strcmp(callee->s, "DOT_Y"));
+}
+
+bool rrf_touches_float(const RrExpr *n, const CalcMap *vars, const StrMap *tables)
+{
+    if (!n) return false;
+    switch (n->kind) {
+    case RX_FLT: return true;
+    case RX_MEM:
+        if (rrf_is_float_name(n->s)) return true;
+        break;
+    case RX_ID: {
+        const CalcSet *fv = rrf_float_vars(vars);
+        CalcVal v = calc_none();
+        bool in_vars = vars && calc_map_get(vars, n->s, &v);
+        if (fv && calc_set_has(fv, n->s)) return true;
+        if (rrf_is_float_value(v)) return true;
+        if (!in_vars && tables && smap_get(tables, n->s, NULL)) return true;
+        break;
+    }
+    case RX_CALL:
+        if (is_dot(n->a)) return true;
+        break;
+    case RX_CAST:
+        for (size_t i = 0; i < n->nwords; i++)
+            if (!strcmp(n->words[i], "Float") || !strcmp(n->words[i], "float") || !strcmp(n->words[i], "double")) return true;
+        break;
+    default: break;
+    }
+    if (rrf_touches_float(n->a, vars, tables) || rrf_touches_float(n->b, vars, tables) || rrf_touches_float(n->c, vars, tables))
+        return true;
+    for (size_t i = 0; i < n->n; i++)
+        if (rrf_touches_float(n->items[i], vars, tables)) return true;
+    return false;
+}
+
+bool rrf_pure(const RrExpr *n)
+{
+    if (!n) return true;
+    if (n->kind == RX_CALL && is_dot(n->a)) {
+        for (size_t i = 0; i < n->n; i++)
+            if (!rrf_pure(n->items[i])) return false;
+        return true;
+    }
+    if (n->kind == RX_CALL || n->kind == RX_ASSIGN || n->kind == RX_PRE || n->kind == RX_POST) return false;
+    if (!rrf_pure(n->a) || !rrf_pure(n->b) || !rrf_pure(n->c)) return false;
+    for (size_t i = 0; i < n->n; i++)
+        if (!rrf_pure(n->items[i])) return false;
+    return true;
+}

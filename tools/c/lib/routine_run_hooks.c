@@ -5,6 +5,7 @@
 
 #include "routine_run.h"
 #include "routine_run_effects.h"
+#include "routine_run_float.h"
 #include "routine_run_priv.h"
 
 const RrInertEntry routine_run_core_inert[] = {
@@ -73,7 +74,7 @@ void routine_run_hooks_init(RrHooks *h, RrStage stage)
     }
     routine_run_install_core(h);
     if (stage >= RR_STAGE_FLOAT) {
-        /* FL adds routine_run_float_install(h) here. */
+        routine_run_float_install(h);
     }
     if (stage >= RR_STAGE_FULL) {
         routine_run_effects_install(h);
