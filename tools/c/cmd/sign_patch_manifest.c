@@ -124,7 +124,7 @@ int main(int argc, char **argv)
         {
             char *dir = util_xstrdup(keygen);
             char *sl = strrchr(dir, '/'), *bs = strrchr(dir, '\\');
-            if (bs > sl) sl = bs;
+            if (bs && (!sl || bs > sl)) sl = bs;
             if (sl) {
                 *sl = 0;
                 if (*dir) util_mkdirs(dir);

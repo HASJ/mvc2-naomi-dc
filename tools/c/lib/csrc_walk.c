@@ -1726,7 +1726,7 @@ StrList csrc_referenced_functions(const CFunc *fn, const StrMap *funcs, const St
     }
     pyre_iter_free(it);
 
-    qsort(found.v, found.n, sizeof *found.v, found_cmp);
+    if (found.n > 1) qsort(found.v, found.n, sizeof *found.v, found_cmp);
     for (size_t i = 0; i < found.n; i++) {
         bool dup = false;
         if (live != NULL) {

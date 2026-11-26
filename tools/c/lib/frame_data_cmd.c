@@ -988,7 +988,7 @@ FdPlainNormalVec frame_data_extract_plain_normals(const char *root, int64_t char
         if (!text) continue;
         char *tail = switch_tail(text);
         CaseVec cases = switch_cases(text);
-        qsort(cases.v, cases.n, sizeof cases.v[0], cmp_case);
+        if (cases.n > 1) qsort(cases.v, cases.n, sizeof cases.v[0], cmp_case);
         for (size_t i = 0; i < cases.n; i++) {
             if (cases.v[i].kase > 2) continue;
             char *common;
@@ -1188,7 +1188,7 @@ FdCommandNormalVec frame_data_extract_command_normals(const char *root, int64_t 
         if (!text) continue;
         char *tail = switch_tail(text);
         CaseVec cases = switch_cases(text);
-        qsort(cases.v, cases.n, sizeof cases.v[0], cmp_case);
+        if (cases.n > 1) qsort(cases.v, cases.n, sizeof cases.v[0], cmp_case);
         for (size_t i = 0; i < cases.n; i++) {
             int64_t kase = cases.v[i].kase;
             if (kase > 2) continue;
