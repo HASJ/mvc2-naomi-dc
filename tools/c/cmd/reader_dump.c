@@ -1,11 +1,13 @@
 /* reader_dump: runs the text dumps of the ported readers.
  *
- *   reader_dump --root <repo> --out <dir> [--section csrc|cdata|pldat|walk|throw|all] [--chars 00,01,...]
+ *   reader_dump --root <repo> --out <dir> [--section csrc|cdata|pldat|walk|throw|catalog1|all] [--chars 00,01,...]
  *
  * The walk section is the sweep of the function walker over the .c files of src (walk/sweep/<stem>.txt); --chars has no effect on it. It is part
  * of `all`. MVC2_DUMP_SAMPLE=K makes it walk every K-th function of a file.
  * The throw section is the sweep of throw_states over the s_plXX.c files (throw/sweep/<stem>.txt); --chars has no effect on it. It is part
  * of `all`. MVC2_DUMP_SAMPLE=K makes it use every K-th function of a file.
+ * The catalog1 section is the sweep of the first half of move_catalog over the character .c files of src (catalog1/sweep/<stem>.txt); --chars has no
+ * effect on it. It is part of `all`. MVC2_DUMP_SAMPLE=K makes it walk every K-th function of a file.
  */
 #include <direct.h>
 #include <stdio.h>
@@ -16,7 +18,7 @@
 
 static void usage(void)
 {
-    fputs("usage: reader_dump --root <repo> --out <dir> [--section csrc|cdata|pldat|walk|throw|all] [--chars 00,01,...]\n", stderr);
+    fputs("usage: reader_dump --root <repo> --out <dir> [--section csrc|cdata|pldat|walk|throw|catalog1|all] [--chars 00,01,...]\n", stderr);
 }
 
 /* The first directory upward from the current one that holds tools/c/CMakeLists.txt, or NULL. */
@@ -57,7 +59,7 @@ int main(int argc, char **argv)
     }
     all = !strcmp(section, "all");
     if (!all && strcmp(section, "csrc") && strcmp(section, "cdata") && strcmp(section, "pldat") && strcmp(section, "walk") &&
-        strcmp(section, "throw")) {
+        strcmp(section, "throw") && strcmp(section, "catalog1")) {
         usage();
         return 2;
     }
@@ -76,6 +78,7 @@ int main(int argc, char **argv)
     if (all || !strcmp(section, "pldat")) rc |= dump_pldat(&opts);
     if (all || !strcmp(section, "walk")) rc |= dump_walk(&opts);
     if (all || !strcmp(section, "throw")) rc |= dump_throw(&opts);
+    if (all || !strcmp(section, "catalog1")) rc |= dump_catalog1(&opts);
     free(root_found);
     return rc ? 1 : 0;
 }
