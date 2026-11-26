@@ -3,8 +3,8 @@
  * Each case names its Python method; the literals are the Python tests'. The Python calls gm.main(argv); the C runs
  * tools/c/build/gen_movelists (the program next to the test runner) with the same arguments and reads the .ml it wrote.
  * Each case gets a fresh out-root under test_tmp() (the Python's setUp makes a new temporary folder for each), holding
- * tools/movelist_measured/char_00.txt; every run is a --chars 00 run. CommandRowTests, which reads a full generation,
- * is in pages_movelists3, on the out-root that suite writes. */
+ * tools/movelist_measured/char_00.txt; every run is a --chars 00 run. The whole-page checks of CommandRowTests are in
+ * pages_generated. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

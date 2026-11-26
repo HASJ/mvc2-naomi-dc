@@ -16,9 +16,18 @@ static int compare_resets(const void *a, const void *b)
     return (x->order > y->order) - (x->order < y->order);
 }
 
+static RearmRunFighterHitsFn run_fighter_hits_override;
+static RearmRunAdvantageFn run_advantage_override;
+static RearmRunOtherHitsFn run_other_hits_override;
+
+void rearm_set_run_fighter_hits_override(RearmRunFighterHitsFn fn) { run_fighter_hits_override = fn; }
+void rearm_set_run_advantage_override(RearmRunAdvantageFn fn) { run_advantage_override = fn; }
+void rearm_set_run_other_hits_override(RearmRunOtherHitsFn fn) { run_other_hits_override = fn; }
+
 bool rearm_run_fighter_hits(const RrIntVec *active, const RrHitRecVec *resets, RrOptInt first_atck,
                             RrHitRecVec *out)
 {
+    if (run_fighter_hits_override) return run_fighter_hits_override(active, resets, first_atck, out);
     *out = (RrHitRecVec){0};
     if (!active->n) return false;
 
@@ -145,6 +154,7 @@ RearmHitRows rearm_run_other_hits(const FdPlDatCharData *data, const RrRoutineRu
                                  RrOptInt atck_no)
 {
     RrHitRecVec hits;
+    if (run_other_hits_override) return run_other_hits_override(data, run, timing, atck_no);
     if (run_hits(data, run, timing, atck_no, &hits) != RS_OK) {
         log_run_error("run_other_hits");
         return (RearmHitRows){0};
@@ -201,6 +211,7 @@ bool rearm_run_advantage(const FdPlDatCharData *data, const RrRoutineRun *run, c
                          RrOptInt atck_no, const FdI64Map *ref_damage, const ShotHit *shot, FdAdvantage *out)
 {
     RrHitRecVec hits;
+    if (run_advantage_override) return run_advantage_override(data, run, timing, atck_no, ref_damage, shot, out);
     if (run_hits(data, run, timing, atck_no, &hits) != RS_OK) {
         log_run_error("run_advantage");
         return false;

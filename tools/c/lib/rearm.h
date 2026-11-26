@@ -75,6 +75,11 @@ bool rearm_rearms_in(const StrMap *funcs, const StrMap *tables, const StrMap *co
  * for the life of the program. */
 bool rearm_normal_rearm(int64_t char_id, int64_t nml_group, int64_t nml_no, int64_t lever, const char *root,
                         bool prm_clears, RearmList *out);
+/* A test override (the Python test's mock.patch of normal_rearm): NULL, the default, runs the real reader.
+ * A test sets it and restores NULL; no program sets one. */
+typedef bool (*RearmNormalRearmFn)(int64_t char_id, int64_t nml_group, int64_t nml_no, int64_t lever, const char *root,
+                                   bool prm_clears, RearmList *out);
+void rearm_set_normal_rearm_override(RearmNormalRearmFn fn);
 /* The test normal_prm_clear makes on what normal_rearm(..., prm_clears=True) gave when it was not None (the tests mock
  * normal_rearm to reach it). */
 bool rearm_prm_clear_of(const RearmList *got);
@@ -115,6 +120,11 @@ bool rearm_advantage(const FdPlDatCharData *data, const FdState *states, size_t 
 /* False for None. Free the result vector with VEC_FREE. */
 bool rearm_run_fighter_hits(const RrIntVec *active, const RrHitRecVec *resets, RrOptInt first_atck,
                             RrHitRecVec *out);
+/* A test override (the Python test's mock.patch of run_fighter_hits): NULL, the default, runs the real reader.
+ * A test sets it and restores NULL; no program sets one. */
+typedef bool (*RearmRunFighterHitsFn)(const RrIntVec *active, const RrHitRecVec *resets, RrOptInt first_atck,
+                                      RrHitRecVec *out);
+void rearm_set_run_fighter_hits_override(RearmRunFighterHitsFn fn);
 bool rearm_run_moves(const RrMovedVec *moved, int32_t first, int32_t last);
 bool rearm_run_pushes_by_place(const RrHitRecVec *hits, const RrHitRecVec *resets, const RrOptIntVec *attrs);
 
@@ -125,6 +135,16 @@ bool rearm_run_advantage(const FdPlDatCharData *data, const RrRoutineRun *run, c
 typedef VEC(const HitData *) RearmHitRows;
 RearmHitRows rearm_run_other_hits(const FdPlDatCharData *data, const RrRoutineRun *run, const FdTiming *timing,
                                  RrOptInt atck_no);
+/* Test overrides (the Python test's mock.patch of run_advantage and run_other_hits): NULL, the default, runs the real
+ * reader.
+ * A test sets them and restores NULL; no program sets one. */
+typedef bool (*RearmRunAdvantageFn)(const FdPlDatCharData *data, const RrRoutineRun *run, const FdTiming *timing,
+                                    RrOptInt atck_no, const FdI64Map *ref_damage, const ShotHit *shot,
+                                    FdAdvantage *out);
+typedef RearmHitRows (*RearmRunOtherHitsFn)(const FdPlDatCharData *data, const RrRoutineRun *run,
+                                            const FdTiming *timing, RrOptInt atck_no);
+void rearm_set_run_advantage_override(RearmRunAdvantageFn fn);
+void rearm_set_run_other_hits_override(RearmRunOtherHitsFn fn);
 
 /* ---- the notation helpers ---- */
 

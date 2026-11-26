@@ -1249,6 +1249,10 @@ static McSrc *load_src(const char *path)
     return src;
 }
 
+static RearmNormalRearmFn normal_rearm_override;
+
+void rearm_set_normal_rearm_override(RearmNormalRearmFn fn) { normal_rearm_override = fn; }
+
 bool rearm_normal_rearm(int64_t char_id, int64_t nml_group, int64_t nml_no, int64_t lever, const char *root,
                         bool prm_clears, RearmList *out)
 {
@@ -1259,6 +1263,7 @@ bool rearm_normal_rearm(int64_t char_id, int64_t nml_group, int64_t nml_no, int6
     SmapVal v;
     StrBuf key;
     bool ok;
+    if (normal_rearm_override) return normal_rearm_override(char_id, nml_group, nml_no, lever, root, prm_clears, out);
     memset(out, 0, sizeof *out);
     if (!root || !*root) root = code_timing_source_root();
     snprintf(name, sizeof name, "s_pl%02llx.c", (long long)char_id);

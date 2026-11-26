@@ -1,24 +1,26 @@
-/* Rearm row and routine-run tests from tools/move_editor/test_rearm.py.
+/* Rearm row and routine-run tests from tools/move_editor/test_rearm.py, as the suite pages_rearm.
  *
- * Ports the six classes not in tests/test_rearm.c:
+ * Ports the classes not in tests/test_rearm.c:
  *   - OtherHitsTests (1 test)
- *   - RearmRowTests (MEASURED page rows for 00, 0e, 34, 10, 01; mock-patching BEFORE tests noted in report)
  *   - RunHitsTests (4 tests)
  *   - RunMotionTests (5 tests)
  *   - RunPushTests (3 tests)
- *   - RunAdvantageRowTests (MEASURED page rows for 25, 00, 24, 16; mock-patching BEFORE tests noted in report) */
+ *   - RearmRowTests and RunAdvantageRowTests: test_reader_none_keeps_todays_numbers and
+ *     test_reader_error_keeps_todays_numbers, as one case per class on one move each
+ *
+ * The rows of the MEASURED tables of RearmRowTests and RunAdvantageRowTests (test_rows_match_the_measured_advantage)
+ * pin real page rows and are not ported: the suite pages_generated compares every generated file with the tracked
+ * one. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "c_data.h"
 #include "calc_core.h"
 #include "frame_data.h"
-#include "frame_data_cmd.h"
 #include "gen_build.h"
 #include "gen_build_timing.h"
 #include "gen_page.h"
-#include "move_catalog.h"
+#include "pages_shared.h"
 #include "pyjson.h"
 #include "rearm.h"
 #include "routine_run.h"
@@ -28,44 +30,6 @@
 void suite_pages_rearm(void);
 
 #define N_OF(a) (sizeof(a) / sizeof((a)[0]))
-
-static const GenRow *find_row(const GenCharPage *p, const char *mid)
-{
-    for (size_t i = 0; i < p->rows.n; i++) {
-        if (!strcmp(p->rows.v[i].move_id, mid)) return &p->rows.v[i];
-    }
-    return NULL;
-}
-
-typedef struct {
-    GenBuildOptions opts;
-    GenCharPage pages[GEN_ALL_CHARS];
-    bool loaded[GEN_ALL_CHARS];
-} PageCache;
-
-static const GenCharPage *get_page(PageCache *c, int cid)
-{
-    if (!c->loaded[cid]) {
-        char *err = NULL;
-        bool ok = gen_build_page(&c->opts, cid, NULL, NULL, NULL, &c->pages[cid], &err);
-        if (!ok) {
-            fprintf(stderr, "pages_rearm: build_page %02x failed: %s\n", (unsigned)cid, err ? err : "");
-            CHECK(ok);
-            free(err);
-            return NULL;
-        }
-        free(err);
-        c->loaded[cid] = true;
-    }
-    return &c->pages[cid];
-}
-
-static void free_cache(PageCache *c)
-{
-    for (int i = 0; i < GEN_ALL_CHARS; i++) {
-        if (c->loaded[i]) gen_page_free(&c->pages[i]);
-    }
-}
 
 /* ---- OtherHitsTests ---- */
 
@@ -270,98 +234,80 @@ static void test_run_push(void)
     VEC_FREE(&attrs);
 }
 
-/* ---- RearmRowTests + RunAdvantageRowTests ---- */
+/* ---- RearmRowTests and RunAdvantageRowTests: test_reader_none_keeps_todays_numbers and
+ * test_reader_error_keeps_todays_numbers ----
+ * The Python mocks the reader with return_value None or side_effect ValueError. Its callers catch the error and
+ * give None (advantage, run_advantage) or False / () (normal_prm_clear, run_other_hits); the C readers return false
+ * for both, so the None case and the error case of a reader are one override that returns false (or nothing). Each
+ * check builds the page anew with the override set and the caches cleared before and after, and reads one row of
+ * the class's BEFORE table: what the row computed at 3f59faf, before the rule. */
 
-typedef struct {
-    int cid;
-    const char *mid;
-    const char *hit;
-    const char *blk;
-} RowAdvCase;
-
-static void check_adv_cases(PageCache *pc, const RowAdvCase *cases, size_t n)
+static bool mock_normal_rearm_none(int64_t char_id, int64_t nml_group, int64_t nml_no, int64_t lever, const char *root,
+                                   bool prm_clears, RearmList *out)
 {
-    for (size_t i = 0; i < n; i++) {
-        const GenCharPage *p = get_page(pc, cases[i].cid);
-        const GenRow *r;
-        const PyJson *jh, *jb;
-        if (!p) continue;
-        r = find_row(p, cases[i].mid);
-        CHECK(r != NULL);
-        if (!r || !r->computed) continue;
-        jh = pyjson_obj_get(r->computed, "hit");
-        jb = pyjson_obj_get(r->computed, "blk");
-        CHECK(jh && pyjson_type(jh) == PYJSON_STRING);
-        CHECK(jb && pyjson_type(jb) == PYJSON_STRING);
-        if (jh && jb) {
-            CHECK_STR_EQ(pyjson_get_str(jh), cases[i].hit);
-            CHECK_STR_EQ(pyjson_get_str(jb), cases[i].blk);
-        }
-    }
+    (void)char_id, (void)nml_group, (void)nml_no, (void)lever, (void)root, (void)prm_clears;
+    memset(out, 0, sizeof *out);
+    return false;
 }
 
-static void test_rearm_and_run_advantage_rows(PageCache *pc)
+static bool mock_run_advantage_none(const FdPlDatCharData *data, const RrRoutineRun *run, const FdTiming *timing,
+                                    RrOptInt atck_no, const FdI64Map *ref_damage, const ShotHit *shot, FdAdvantage *out)
 {
-    static const RowAdvCase rearm_rows[] = {
-        {0x00, "norm_5mk", "-5", "-10"},
-        {0x00, "cmd_6_hp", "+1", "-6"},
-        {0x0e, "norm_5hk", "-8", "-15"},
-        {0x34, "norm_2mk", "-10", "-11"},
-        {0x34, "norm_2hk", "KD", "-19"},
-        {0x10, "norm_5mp", "+2", "-3"},
-        {0x01, "norm_5hk", "Launch", "-18"},
-    };
-    static const RowAdvCase run_rows[] = {
-        {0x25, "sp_frei:LP", "KD", "-40"},
-        {0x25, "sp_frei:HP", "KD", "-35"},
-        {0x00, "sp_shinkuu_tatsu:*", "KD", "-4"},
-        {0x24, "sp_smasher:*", "KD", "-69"},
-        {0x16, "sp_spine:*", "Launch", "-36"},
-    };
-    check_adv_cases(pc, rearm_rows, N_OF(rearm_rows));
-    check_adv_cases(pc, run_rows, N_OF(run_rows));
+    (void)data, (void)run, (void)timing, (void)atck_no, (void)ref_damage, (void)shot, (void)out;
+    return false;
+}
+
+static RearmHitRows mock_run_other_hits_empty(const FdPlDatCharData *data, const RrRoutineRun *run,
+                                              const FdTiming *timing, RrOptInt atck_no)
+{
+    (void)data, (void)run, (void)timing, (void)atck_no;
+    return (RearmHitRows){0};
+}
+
+static bool mock_run_fighter_hits_error(const RrIntVec *active, const RrHitRecVec *resets, RrOptInt first_atck,
+                                        RrHitRecVec *out)
+{
+    (void)active, (void)resets, (void)first_atck;
+    *out = (RrHitRecVec){0};
+    return false;
+}
+
+static void test_rearm_reader_none_or_error(void)
+{
+    /* normal_rearm gives None, or raises ValueError("edited data") */
+    rearm_set_normal_rearm_override(mock_normal_rearm_none);
+    pages_shared_check_fresh_row(0x00, "norm_5mk", "-15", "-20");
+    rearm_set_normal_rearm_override(NULL);
+}
+
+static void test_run_advantage_reader_none_or_error(void)
+{
+    /* test_reader_none_keeps_todays_numbers: run_advantage gives None, run_other_hits () */
+    rearm_set_run_advantage_override(mock_run_advantage_none);
+    rearm_set_run_other_hits_override(mock_run_other_hits_empty);
+    pages_shared_check_fresh_row(0x00, "sp_shinkuu_tatsu:*", "-100", "-101");
+    rearm_set_run_advantage_override(NULL);
+    rearm_set_run_other_hits_override(NULL);
+    /* test_reader_error_keeps_todays_numbers: run_fighter_hits raises ValueError("edited data") */
+    rearm_set_run_fighter_hits_override(mock_run_fighter_hits_error);
+    pages_shared_check_fresh_row(0x00, "sp_shinkuu_tatsu:*", "-100", "-101");
+    rearm_set_run_fighter_hits_override(NULL);
 }
 
 void suite_pages_rearm(void)
 {
-    FdPlDatCharData ryu;
-    FdI64Map ref_damage = {0};
-    BounceVec bounce = {0};
-    char *err = NULL;
-    PageCache pc;
+    const GenBuildOptions *opts;
 
     calc_root_set(test_root());
     gen_build_set_src_root(test_root());
     gen_build_set_routine_run(true);
 
-    if (frame_data_load_char_binary(test_root(), 0, NULL, &ryu, &err) != FD_OK) {
-        free(err);
-        CHECK(false);
-        return;
-    }
-    frame_data_damage_durations(&ryu, &ref_damage);
-    frame_data_free(&ryu);
-    c_data_parse_bounce_rules(test_root(), &bounce);
-
-    memset(&pc, 0, sizeof pc);
-    pc.opts.root = test_root();
-    pc.opts.disc = NULL;
-    pc.opts.ref_damage = &ref_damage;
-    pc.opts.bounce = &bounce;
-
-    test_other_hits(&ref_damage);
+    opts = pages_shared_options();
+    if (opts) test_other_hits(opts->ref_damage);
     test_run_hits();
     test_run_motion();
     test_run_push();
-    test_rearm_and_run_advantage_rows(&pc);
-
-    free_cache(&pc);
-    gen_build_timing_clear_caches();
-    move_catalog_src_cache_clear();
-    frame_data_cmd_caches_clear();
-    frame_data_clear_source_caches();
-    rearm_src_cache_clear();
-    for (size_t i = 0; i < bounce.n; i++) free(bounce.v[i].comment);
-    VEC_FREE(&bounce);
-    frame_data_map_free(&ref_damage);
+    test_rearm_reader_none_or_error();
+    test_run_advantage_reader_none_or_error();
+    pages_shared_clear_caches();
 }
