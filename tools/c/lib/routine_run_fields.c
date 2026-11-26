@@ -901,10 +901,13 @@ bool routine_run_shot_type_of(const char *stem, const CalcVal *args, size_t n, i
     if (!fn) return false;
     text = csrc_func_text(fn);
     m = pyre_search(rr_type_param_re(), text, 0, PYRE_END);
-    free(text);
-    if (!m) return false;
+    if (!m) {
+        free(text);
+        return false;
+    }
     param = pyre_m_group(m, 1);
     pyre_match_free(m);
+    free(text);
     params = code_timing_params(fn);
     for (size_t i = 0; i < params.n; i++) {
         if (!strcmp(params.v[i], param)) {

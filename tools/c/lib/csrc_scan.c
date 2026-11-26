@@ -79,16 +79,18 @@ int csrc_vc_test(const char *cond)
 {
     char *c = strip_outer_parens(util_py_strip(cond));
     PyReMatch *m = pyre_match(csrc_res()->vc_test, c, 0, PYRE_END);
+    int r = m ? test_result(m) : -1;
     free(c);
-    return m ? test_result(m) : -1;
+    return r;
 }
 
 int csrc_stance_test(const char *cond)
 {
     char *c = strip_outer_parens(util_py_strip(cond));
     PyReMatch *m = pyre_match(csrc_res()->stance_test, c, 0, PYRE_END);
+    int r = m ? test_result(m) : -1;
     free(c);
-    return m ? test_result(m) : -1;
+    return r;
 }
 
 bool csrc_cond_spawn(const char *cond, CSpawn *out)
