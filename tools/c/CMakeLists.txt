@@ -88,3 +88,77 @@ target_link_options(tools_c_tests PRIVATE -Wl,--large-address-aware) # the page 
 
 enable_testing()
 add_test(NAME tools_c_tests COMMAND tools_c_tests)
+
+# The move editor (tools/c/editor): the Tk bridge and the window modules in the library mvc2editor, their tests in
+# move_editor_tests. Tcl/Tk 8.6 comes from the MSYS2 mingw32 toolchain and only the editor links it, not mvc2tools.
+option(MVC2_EDITOR "Build the move editor and its tests (needs Tcl/Tk 8.6)" ON)
+if(MVC2_EDITOR)
+  if(CMAKE_VERSION VERSION_LESS 3.26)
+    message(FATAL_ERROR
+      "The move editor needs CMake 3.26 (copy_directory_if_different): -DMVC2_EDITOR=OFF leaves it out")
+  endif()
+  find_path(MVC2_TCL_INCLUDE_DIR tcl.h HINTS ${MVC2_COMPILER_DIR}/../include NO_DEFAULT_PATH)
+  find_path(MVC2_TK_INCLUDE_DIR tk.h HINTS ${MVC2_COMPILER_DIR}/../include NO_DEFAULT_PATH)
+  find_library(MVC2_TCL_LIBRARY NAMES libtcl86.dll.a HINTS ${MVC2_COMPILER_DIR}/../lib NO_DEFAULT_PATH)
+  find_library(MVC2_TK_LIBRARY NAMES libtk86.dll.a HINTS ${MVC2_COMPILER_DIR}/../lib NO_DEFAULT_PATH)
+  if(NOT MVC2_TCL_INCLUDE_DIR OR NOT MVC2_TK_INCLUDE_DIR OR NOT MVC2_TCL_LIBRARY OR NOT MVC2_TK_LIBRARY)
+    message(FATAL_ERROR
+      "Tcl/Tk 8.6 not found next to ${CMAKE_C_COMPILER}: pacman -S mingw-w64-i686-tcl mingw-w64-i686-tk")
+  endif()
+
+  # Every editor/*.c but main.c (the program's entry). Only editor/tkc.c includes tcl.h and tk.h.
+  file(GLOB MVC2EDITOR_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/editor/*.c)
+  list(FILTER MVC2EDITOR_SOURCES EXCLUDE REGEX "/main\\.c$")
+  add_library(mvc2editor STATIC ${MVC2EDITOR_SOURCES})
+  target_include_directories(mvc2editor PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/editor)
+  target_include_directories(mvc2editor SYSTEM PRIVATE ${MVC2_TCL_INCLUDE_DIR} ${MVC2_TK_INCLUDE_DIR})
+  target_link_libraries(mvc2editor PUBLIC mvc2tools ${MVC2_TCL_LIBRARY} ${MVC2_TK_LIBRARY} dwmapi)
+
+  # The editor runs without MSYS2 on the PATH: Tcl, Tk and the DLLs they need go beside the programs, and the script
+  # folders under tcl/ (Tk loads msgcat from tcl8). Every target that links mvc2editor gets them.
+  get_filename_component(MVC2_COMPILER_ROOT ${MVC2_COMPILER_DIR}/.. ABSOLUTE)
+  set(MVC2EDITOR_COPY "")
+  foreach(dll tcl86.dll tk86.dll zlib1.dll libgcc_s_dw2-1.dll libwinpthread-1.dll)
+    if(NOT EXISTS ${MVC2_COMPILER_DIR}/${dll})
+      message(FATAL_ERROR "${dll} not found next to ${CMAKE_C_COMPILER}")
+    endif()
+    list(APPEND MVC2EDITOR_COPY COMMAND ${CMAKE_COMMAND} -E copy_if_different ${MVC2_COMPILER_DIR}/${dll}
+      ${CMAKE_CURRENT_BINARY_DIR})
+  endforeach()
+  foreach(dir tcl8.6 tk8.6 tcl8)
+    if(NOT IS_DIRECTORY ${MVC2_COMPILER_ROOT}/lib/${dir})
+      message(FATAL_ERROR
+        "${MVC2_COMPILER_ROOT}/lib/${dir} not found: pacman -S mingw-w64-i686-tcl mingw-w64-i686-tk")
+    endif()
+    list(APPEND MVC2EDITOR_COPY COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+      ${MVC2_COMPILER_ROOT}/lib/${dir} ${CMAKE_CURRENT_BINARY_DIR}/tcl/${dir})
+  endforeach()
+  add_custom_target(mvc2editor_runtime ${MVC2EDITOR_COPY}
+    COMMENT "Copying Tcl/Tk beside the editor's programs" VERBATIM)
+  add_dependencies(mvc2editor mvc2editor_runtime)
+
+  # The editor's tests: tests/runner.c plus every editor/tests/test_*.c, with their own test_suites.inc.
+  file(GLOB MVC2EDITOR_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/editor/tests/test_*.c)
+  list(SORT MVC2EDITOR_TESTS)
+  set(EDITOR_SUITE_LINES "")
+  foreach(test_src IN LISTS MVC2EDITOR_TESTS)
+    get_filename_component(test_file ${test_src} NAME_WE)
+    string(REGEX REPLACE "^test_" "" suite_name ${test_file})
+    string(APPEND EDITOR_SUITE_LINES "SUITE(${suite_name})\n")
+  endforeach()
+  set(EDITOR_SUITES_INC ${CMAKE_CURRENT_BINARY_DIR}/editor_tests/test_suites.inc)
+  set(EDITOR_SUITES_OLD "")
+  if(EXISTS ${EDITOR_SUITES_INC})
+    file(READ ${EDITOR_SUITES_INC} EDITOR_SUITES_OLD)
+  endif()
+  if(NOT "${EDITOR_SUITES_OLD}" STREQUAL "${EDITOR_SUITE_LINES}")
+    file(WRITE ${EDITOR_SUITES_INC} "${EDITOR_SUITE_LINES}")
+  endif()
+  add_executable(move_editor_tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/runner.c ${MVC2EDITOR_TESTS})
+  target_include_directories(move_editor_tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/editor_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+  target_compile_definitions(move_editor_tests PRIVATE MVC2_REPO_ROOT="${MVC2_REPO_ROOT_DIR}"
+    MVC2_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
+  target_link_libraries(move_editor_tests PRIVATE mvc2editor)
+  add_test(NAME move_editor_tests COMMAND move_editor_tests)
+endif()

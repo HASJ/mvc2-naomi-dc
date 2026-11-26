@@ -14,7 +14,7 @@ tools/c/build/tools_c_tests.exe util       # suites whose name contains "util"
 
 The build must stay free of warnings (`-Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -Wmissing-prototypes`). Build directories named `tools/c/build*` are git-ignored.
 
-The configure needs two MSYS2 packages beside the compiler, both linked statically into `gen_unifont` alone: `mingw-w64-i686-zlib` and `mingw-w64-i686-libunistring`. Without one of them it stops and names the `pacman` line.
+The configure needs two MSYS2 packages beside the compiler, both linked statically into `gen_unifont` alone: `mingw-w64-i686-zlib` and `mingw-w64-i686-libunistring`. Without one of them it stops and names the `pacman` line. The move editor (built by default, see "The move editor") also needs `mingw-w64-i686-tcl`, `mingw-w64-i686-tk` and CMake 3.26; `-DMVC2_EDITOR=OFF` leaves it out.
 
 ## Layout
 
@@ -22,6 +22,20 @@ The configure needs two MSYS2 packages beside the compiler, both linked statical
 - `cmd/*.c` are programs, one per file, named after the file stem and linked with `mvc2tools`.
 - `tests/test_<name>.c` each define `void suite_<name>(void)`. `tests/runner.c` runs them as `tools_c_tests`. CMake lists the suites in `test_suites.inc` in the build directory. The tests get the repo root as `MVC2_REPO_ROOT` and write their scratch files under `<build>/test_tmp` (`MVC2_TEST_TMP`, through `test_tmp()`).
 - CMake globs all three folders. After adding a file, run the configure step again.
+
+## The move editor
+
+The C rewrite of `tools/move_editor` lives in `editor/`. `editor/*.c`, except the program's `main.c`, form the static library `mvc2editor`, which links `mvc2tools` and Tcl/Tk 8.6. Its tests, `editor/tests/test_<name>.c`, run as `move_editor_tests`, with the runner of `tools_c_tests` and their own `<build>/editor_tests/test_suites.inc`:
+
+```bash
+tools/c/build/move_editor_tests.exe          # every editor suite
+tools/c/build/move_editor_tests.exe tkc      # the Tk bridge
+```
+
+- `editor/tkc.c`, the Tk bridge, is the only file that includes `tcl.h` and `tk.h`. The other editor modules issue Tk commands through it, each argument one word that is never parsed again (`Tcl_EvalObjv`). No Tcl call is made from a second thread.
+- The editor needs the MSYS2 packages `mingw-w64-i686-tcl` and `mingw-w64-i686-tk`, and CMake 3.26. With the option `MVC2_EDITOR` (default ON), the configure stops without `tcl.h` (it names the `pacman` line) and below CMake 3.26; `-DMVC2_EDITOR=OFF` leaves the editor out.
+- The build copies `tcl86.dll`, `tk86.dll`, `zlib1.dll`, `libgcc_s_dw2-1.dll` and `libwinpthread-1.dll` beside the programs, and `lib/tcl8.6`, `lib/tk8.6` and `lib/tcl8` of the compiler's root into `tcl/` (about 9 MB together). The bridge points Tcl's library, Tk's library and Tcl's encodings at those copies, so the editor runs without MSYS2 on the PATH. The copy only adds and replaces files: after an MSYS2 update of Tcl or Tk, delete `<build>/tcl` so that no script of the old version stays.
+- Every test root is withdrawn before anything is drawn. No test runs a main loop or opens a message box.
 
 ## Modules
 
@@ -133,3 +147,4 @@ The output, messages and exit codes are those of the former `tools/version.py`, 
 
 - Monocypher 4.0.2, in `tools/c/third_party/monocypher/`, unchanged from https://monocypher.org/download/monocypher-4.0.2.tar.gz (BSD-2-Clause or CC0, `LICENCE.md`).
 - zlib and GNU libunistring are not in the tree: `gen_unifont` links the static libraries of the MSYS2 packages (`libz.a`, `libunistring.a`).
+- Tcl and Tk 8.6 are not in the tree: the move editor links the DLLs of the MSYS2 packages, and the build copies them and their script folders beside the programs (see "The move editor").
