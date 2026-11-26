@@ -1,13 +1,14 @@
-/* dm0c_netplay_art: tools/dm0c_netplay_art.ps1 in C, on GDI+ (lib/art_gdip.c). It writes src/dc/dm0c_netplay_art.h, the art
- * of the Dreamcast main menu's Netplay item and banner description, from DM0CPOL.BIN and DM0CTEX.BIN and two drawn lines.
+/* dm0c_netplay_art: the C port of the former tools/dm0c_netplay_art.ps1 (deleted after 8441df9), on GDI+
+ * (lib/art_gdip.c). It writes src/dc/dm0c_netplay_art.h, the art of the Dreamcast main menu's Netplay item and banner
+ * description, from DM0CPOL.BIN and DM0CTEX.BIN and two drawn lines.
  *
  *   dm0c_netplay_art [-h] [--disc-dir DIR] [--preview FILE] [--root DIR] [--out FILE]
  *
- * --disc-dir is the script's -DiscDir; without it, the first of ports/build-dist/disc, ports/dist/disc and disc under the
- * root that holds DM0CPOL.BIN. --preview is the script's -Preview (a PNG). --root is the repository root; without it, the
- * first directory upward from the current one that holds tools/c/CMakeLists.txt. --out is the header to write; without it,
- * src/dc/dm0c_netplay_art.h under the root. An error prints one line to stderr and exits with status 1; a bad command line
- * exits with status 2. */
+ * --disc-dir is the former script's -DiscDir; without it, the first of ports/build-dist/disc, ports/dist/disc and disc
+ * under the root that holds DM0CPOL.BIN. --preview is the former script's -Preview (a PNG). --root is the repository
+ * root; without it, the first directory upward from the current one that holds tools/c/CMakeLists.txt. --out is the
+ * header to write; without it, src/dc/dm0c_netplay_art.h under the root. An error prints one line to stderr and exits
+ * with status 1; a bad command line exits with status 2. */
 #include <direct.h>
 #include <stdio.h>
 #include <stdlib.h>

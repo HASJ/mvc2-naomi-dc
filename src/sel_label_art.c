@@ -1,5 +1,5 @@
-/* The art of the select screen's assist pillar labels (sel_label.c). Written by tools/sel_label_art.ps1:
-   change that script and run it again rather than editing this file. */
+/* The art of the select screen's assist pillar labels (sel_label.c). Written by tools/c/build/sel_label_art:
+   change that program and run it again rather than editing this file. */
 #include "player.h"
 #include "sel_label.h"
 

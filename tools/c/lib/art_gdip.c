@@ -1,6 +1,7 @@
-/* art_gdip: tools/dm0c_netplay_art.ps1 and tools/sel_label_art.ps1 on GDI+'s flat C interface. See art_gdip.h.
+/* art_gdip: GDI+'s flat C interface for the C ports of the former tools/dm0c_netplay_art.ps1 (deleted after 8441df9)
+ *   and of the former tools/sel_label_art.ps1 (deleted after 8441df9). See art_gdip.h.
  *
- * Each System.Drawing call of the scripts maps to the GDI+ function its .NET code calls, with the arguments .NET passes:
+ * Each System.Drawing call of the former scripts maps to the GDI+ function its .NET code calls, with .NET's arguments:
  *   (System.Drawing's first use)             GdiplusStartup with GdiplusStartupInputEx: version 2, parameters 0
  *   new Bitmap(w, h, Format32bppArgb)        GdipCreateBitmapFromScan0(w, h, 0, PixelFormat32bppARGB, NULL)
  *   Graphics.FromImage                       GdipGetImageGraphicsContext
@@ -68,7 +69,8 @@ typedef struct {
 
 /* GdiplusStartup as .NET 11's System.Drawing calls it (GdiPlusInitialization.Init with GdiplusStartupInputEx.GetDefault()):
  * version 2, no debug callback, the background thread and the external codecs kept, startup parameters 0, no output. The
- * version matters: with version 1 the high-quality bicubic shrink rounds some colours one lower than the scripts' do. */
+ * version matters: with version 1 the high-quality bicubic shrink rounds some colours one lower than the former scripts
+ * did. */
 static void gp_start(void)
 {
     if (gp_refs++ == 0) {
@@ -179,7 +181,7 @@ static void line(StrBuf *sb, const char *s)
     sb_putc(sb, '\n');
 }
 
-/* The scripts' byte lists: per bytes a line, a tab, then "0x%02x," joined by spaces. */
+/* The former scripts' byte lists: per bytes a line, a tab, then "0x%02x," joined by spaces. */
 static void byte_lines(StrBuf *sb, const unsigned char *b, size_t n, size_t per)
 {
     for (size_t i = 0; i < n; i += per) {
@@ -203,7 +205,7 @@ bool art_gdip_has_family(const char *name)
     return st == Ok;
 }
 
-/* ---- dm0c_netplay_art.ps1 ---- */
+/* ---- dm0c_netplay_art: the former tools/dm0c_netplay_art.ps1 (deleted after 8441df9) ---- */
 
 #define RING_W 112
 #define RING_H 24
@@ -316,7 +318,8 @@ static unsigned char *render_desc_line(const wchar_t *text, GpBitmap **small_out
     return bytes;
 }
 
-/* The script's preview: the ring tinted and doubled at (48, 16), the two lines at (40, 96) and (40, 124), on a grey. */
+/* The former script's preview: the ring tinted and doubled at (48, 16), the two lines at (40, 96) and (40, 124), on a
+ * grey. */
 static void dm0c_preview(const char *preview, const unsigned char *ring, GpBitmap *d1, GpBitmap *d2)
 {
     GpBitmap *prev = new_bitmap(320, 180);
@@ -450,7 +453,8 @@ char *art_gdip_dm0c_netplay(const char *disc_dir, const char *preview, char **er
     /* ---- src/dc/dm0c_netplay_art.h ---- */
     sb_init(&sb);
     line(&sb, "/* The art of the Dreamcast main menu's Netplay item and banner description (dm0c_menu.c).");
-    line(&sb, "   Written by tools/dm0c_netplay_art.ps1: change that script and run it again rather than editing this file. */");
+    line(&sb, "   Written by tools/c/build/dm0c_netplay_art: change that program and run it again rather than "
+              "editing this file. */");
     line(&sb, "#ifndef DM0C_NETPLAY_ART_H");
     line(&sb, "#define DM0C_NETPLAY_ART_H");
     line(&sb, "");
@@ -479,7 +483,7 @@ char *art_gdip_dm0c_netplay(const char *disc_dir, const char *preview, char **er
     return sb_take(&sb);
 }
 
-/* ---- sel_label_art.ps1 ---- */
+/* ---- sel_label_art: the former tools/sel_label_art.ps1 (deleted after 8441df9) ---- */
 
 #define ICON_SIZE 64
 #define SUPER 4
@@ -756,8 +760,8 @@ void art_gdip_sel_label(const char *preview, char **c_text, char **h_text)
     ascent = ceil((double)(FONT_PX * cell_ascent) / em);
     descent = ceil((double)(FONT_PX * cell_descent) / em);
     glyph_h = (int)(ascent + descent);
-    /* StringFormat.GenericTypographic is GDI+'s one shared format: the script sets MeasureTrailingSpaces on it, and this
-     * puts the old flags back at the end so a later caller in this process gets the format unchanged. */
+    /* StringFormat.GenericTypographic is GDI+'s one shared format: the former script set MeasureTrailingSpaces on it,
+     * and this puts the old flags back at the end so a later caller in this process gets the format unchanged. */
     GP(GdipStringFormatGetGenericTypographic, &fmt);
     GP(GdipGetStringFormatFlags, fmt, &flags0);
     GP(GdipSetStringFormatFlags, fmt, flags0 | StringFormatFlagsMeasureTrailingSpaces);
@@ -831,8 +835,9 @@ void art_gdip_sel_label(const char *preview, char **c_text, char **h_text)
 
     /* ---- the C file ---- */
     sb_init(&sb);
-    line(&sb, "/* The art of the select screen's assist pillar labels (sel_label.c). Written by tools/sel_label_art.ps1:");
-    line(&sb, "   change that script and run it again rather than editing this file. */");
+    line(&sb, "/* The art of the select screen's assist pillar labels (sel_label.c). "
+              "Written by tools/c/build/sel_label_art:");
+    line(&sb, "   change that program and run it again rather than editing this file. */");
     line(&sb, "#include \"player.h\"");
     line(&sb, "#include \"sel_label.h\"");
     line(&sb, "");
@@ -879,7 +884,7 @@ void art_gdip_sel_label(const char *preview, char **c_text, char **h_text)
     line(&sb, "/* \"sel_label_art.c\" End of File\t*/");
     *c_text = sb_take(&sb);
 
-    /* ---- include/sel_label.h (the script's here-string, with no newline after #endif) ---- */
+    /* ---- include/sel_label.h (the former script's here-string, with no newline after #endif) ---- */
     sb_printf(&sb,
               "/* The select screen's assist pillar labels: the move each assist type does, by name, with a symbol of its "
               "type. */\n"

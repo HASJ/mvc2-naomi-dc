@@ -1,7 +1,8 @@
 /* Tests of art_gdip.c: each art file built in memory equals the tracked file under the root, byte for byte. The tracked
- * files are what tools/dm0c_netplay_art.ps1 and tools/sel_label_art.ps1 wrote when they were committed, and on 2026-11-26
- * the scripts run on this machine wrote them again unchanged. A newer Arial or GDI+ can change that; then both the scripts
- * and these tests give a new file. The tests skip with a note when GDI+ has no Arial or the disc files are missing. */
+ * files are what the former tools/dm0c_netplay_art.ps1 (deleted after 8441df9) and the former tools/sel_label_art.ps1
+ * (deleted after 8441df9) wrote when they were committed, and on 2026-11-26 the former scripts, run on this machine,
+ * wrote them again unchanged. A newer Arial or GDI+ can change that; then both the programs and these tests give a new
+ * file. The tests skip with a note when GDI+ has no Arial or the disc files are missing. */
 #include <stdio.h>
 #include <string.h>
 
@@ -44,7 +45,7 @@ static void test_dm0c(void)
     free(err);
     free(disc);
 
-    /* a folder without the disc files gives the script's message */
+    /* a folder without the disc files gives the former script's message */
     text = art_gdip_dm0c_netplay(test_tmp(), NULL, &err);
     CHECK(text == NULL);
     CHECK(err && !strncmp(err, "Could not find DM0CPOL.BIN and DM0CTEX.BIN (checked '", 52));

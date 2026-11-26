@@ -1,12 +1,14 @@
-/* sel_label_art: tools/sel_label_art.ps1 in C, on GDI+ (lib/art_gdip.c). It writes src/sel_label_art.c, the select screen's
- * font of the printable ASCII characters and its 13 assist type symbols, and include/sel_label.h, as the script does.
+/* sel_label_art: the C port of the former tools/sel_label_art.ps1 (deleted after 8441df9), on GDI+ (lib/art_gdip.c). It
+ * writes src/sel_label_art.c, the select screen's font of the printable ASCII characters and its 13 assist type
+ * symbols, and include/sel_label.h, as the former script did.
  *
  *   sel_label_art [-h] [--preview FILE] [--root DIR] [--out FILE] [--header FILE]
  *
- * --preview is the script's -Preview: each symbol is saved as icon_<t>.png in its folder. --root is the repository root;
- * without it, the first directory upward from the current one that holds tools/c/CMakeLists.txt. --out is the C file to
- * write (default: src/sel_label_art.c under the root) and --header the header (default: include/sel_label.h under the root).
- * An error prints one line to stderr and exits with status 1; a bad command line exits with status 2. */
+ * --preview is the former script's -Preview: each symbol is saved as icon_<t>.png in its folder. --root is the
+ * repository root; without it, the first directory upward from the current one that holds tools/c/CMakeLists.txt. --out
+ * is the C file to write (default: src/sel_label_art.c under the root) and --header the header (default:
+ * include/sel_label.h under the root). An error prints one line to stderr and exits with status 1; a bad command line
+ * exits with status 2. */
 #include <direct.h>
 #include <stdio.h>
 #include <stdlib.h>

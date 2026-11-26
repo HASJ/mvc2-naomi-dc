@@ -1,5 +1,5 @@
 /* The art of the Dreamcast main menu's Netplay item and banner description (dm0c_menu.c).
-   Written by tools/dm0c_netplay_art.ps1: change that script and run it again rather than editing this file. */
+   Written by tools/c/build/dm0c_netplay_art: change that program and run it again rather than editing this file. */
 #ifndef DM0C_NETPLAY_ART_H
 #define DM0C_NETPLAY_ART_H
 
