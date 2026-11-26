@@ -652,6 +652,9 @@ class SpawnHint:
     eff_step: Tuple[Tuple[int, int, int], ...] = ()
     end_entered: Tuple[Tuple[int, int], ...] = ()
     type_mask: int = 0
+    flag_field: str = ""  # "", "type", "flag1", "prm", "rival"
+    flag_value: Optional[int] = None
+    flag_prior: Tuple[Tuple[int, Optional[int]], ...] = ()
 
 
 def _flash_match(flash: "FlashCall", f: CGFrame) -> bool:
@@ -823,9 +826,40 @@ def compute_move_timing(
             found = first_tick(lambda f: f.rival & hint.rival)
         else:
             found = None
-            if hint.flagged and hint.type_mask:
-                found = first_tick(lambda f: f.ftype & hint.type_mask)
-                trusted = found is not None  # no frame has the tested bits: the flag is not about these frames
+            if hint.flagged and (hint.type_mask or hint.flag_field or hint.flag_value is not None or hint.flag_prior):
+                def _flag_match(v: int, mask: int, val: Optional[int]) -> bool:
+                    if val is not None:
+                        return (v & 0xFF) == (val & 0xFF)
+                    return bool(v & mask) if mask else bool(v & 0xFF)
+
+                def _field_of(f: CGFrame, kind: str) -> int:
+                    if kind == "flag1":
+                        return f.flag1 & 0xFF
+                    if kind == "prm":
+                        return f.prm & 0xFF
+                    if kind == "rival":
+                        return (f.rival >> 8) & 0xFF
+                    return f.ftype & 0xFF
+
+                stage = 0
+                elapsed = 0
+                kind = hint.flag_field or "type"
+                for _, _, fr, t in fighter:
+                    tick = 1
+                    for f in fr:
+                        dur, _ = frame_duration(f, hold_dur)
+                        if dur:
+                            if stage < len(hint.flag_prior):
+                                if _flag_match(f.ftype, *hint.flag_prior[stage]):
+                                    stage += 1
+                            elif _flag_match(_field_of(f, kind), hint.type_mask, hint.flag_value):
+                                found = elapsed + tick
+                                break
+                        tick += dur
+                    if found is not None:
+                        break
+                    elapsed += t.total
+                trusted = found is not None  # no frame matches the tested flag: the flag is not about these frames
             if found is None:
                 found = first_tick(lambda f: f.ftype & 0x80)
             if found is None:
@@ -992,6 +1026,7 @@ REACTION_TAGS: Dict[int, str] = {
     2: "KD",
     4: "KD",
     8: "KD",
+    15: "KD",
     17: "KD",
     18: "KD",
     21: "HKD",
@@ -1261,6 +1296,9 @@ def compute_advantage(
             remaining -= hit.hit_stop
         if shot.lag:
             remaining -= shot.lag
+        if shot.rearm_hits and shot.rearm_hits > 1:
+            step = max(shot.rearm_period or 0, hit.hit_stop) if shot.rearm_pre_dec else (hit.hit_stop + 1)
+            remaining -= (shot.rearm_hits - 1) * step
     if not stop_steps:
         pass
     elif not hit_tick:  # the animation goes on in the hit stop (`hit_stop_gain`)
@@ -1309,7 +1347,7 @@ def derive_properties(char_id: int, atck_no: int, hit: Optional[HitData], bounce
         dm = dm_no_of(hit)
         if dm == 21:
             props.append("Hard KD")
-        elif dm in (2, 4, 8, 17, 18):
+        elif dm in (2, 4, 8, 15, 17, 18):
             props.append("Soft KD")
     for r in bounce_rules:
         if r.pl_type == char_id and r.atck_no == atck_no:

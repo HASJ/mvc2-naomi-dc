@@ -39,6 +39,9 @@ class ShotHit:
 
     owner_stop: Optional[bool] = None  # True: the hit stop reaches the owner; False: it does not; None: not read
     lag: Optional[int] = None  # ticks between the shot's first box and the first tick the hit check sees it; None: not read
+    rearm_hits: Optional[int] = None  # total hits when a single shot work re-arms itself in place
+    rearm_period: Optional[int] = None  # divider period (ticks) when a counter divides ticks before a pre-dec hit-stop gate
+    rearm_pre_dec: bool = False  # True for `if (--ew->hit_stop) return`, False for `if (ew->hit_stop) { ew->hit_stop--; return; }`
 
 
 NO_SHOT = ShotHit()
@@ -287,32 +290,81 @@ _SET_KEY = f"{ct._OBJ}.#set"  # the animations the last `pl_char_set` of the fir
 _REG_KEY = f"{ct._OBJ}.#reg"  # 1 once `hit_work_set` ran, None when a call the reader does not follow may have run it
 _FREED_KEY = f"{ct._OBJ}.#freed"  # 1 once `work_free` ran on the work
 _UNKNOWN = "?"
+_DOT_FIELD_RE = re.compile(r"^\s*([A-Za-z_]\w*)\s*->\s*([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)+)\s*$")
 
 
 class _RegInterp(ct._Interp):
     """The interpreter of `code_timing`, also following which animation the work holds and whether it registered."""
 
-    def __init__(self, *args, family: Set[str], text: str = "", **kw):
+    def __init__(self, *args, family: Set[str], text: str = "", level: Optional[int] = None, master_team_type: Optional[int] = None, **kw):
         super().__init__(*args, **kw)
         self.family = family
         self.text = text
+        self.level = level
+        self.master_team_type = master_team_type
         self.sites: Dict[str, List[List[str]]] = {}
         self._hits: Dict[str, bool] = {}
+        self.visited: Set[str] = set()
 
     def reaches(self, name, stack=()):
         """The entries of a table indexed by a value the run does not know are the ones of the shot being read."""
         return name in self.family
 
+    def lookup_in(self, st, fr, name):
+        v = super().lookup_in(st, fr, name)
+        if v is not None:
+            return v
+        m = ct._LV_RE.match(name)
+        if m and fr.bind.get(m.group(1)) != ct._OBJ:
+            fld = m.group(2)
+            if fld == "atck_level" and self.level is not None:
+                return self.level
+            if fld == "team_type" and self.master_team_type is not None:
+                return self.master_team_type
+        return None
+
+    def assign(self, text, states, fr):
+        states = super().assign(text, states, fr)
+        parts = ct._split_assign(text)
+        if len(parts) < 2:
+            return states
+        *lhs, rhs = parts
+        for s in states:
+            for lv, op in lhs:
+                if op:
+                    continue
+                if self.level is not None:
+                    mlv = ct._LV_RE.match(lv)
+                    if mlv and fr.bind.get(mlv.group(1)) == ct._OBJ and mlv.group(2) == "atck_level":
+                        if s.env.get(f"{ct._OBJ}.atck_level") is None and re.search(r"->\s*atck_level\b", rhs):
+                            s.env[f"{ct._OBJ}.atck_level"] = self.level
+                m = _DOT_FIELD_RE.match(lv)
+                if not m or fr.bind.get(m.group(1)) != ct._OBJ:
+                    continue
+                key = f"{ct._OBJ}.{re.sub(r'\s+', '', m.group(2))}"
+                s.env[key] = self.value(rhs, s, fr)
+        return states
+
+    def _arg_val(self, expr: str, st, fr) -> Optional[int]:
+        v = self.value(expr, st, fr)
+        if v is not None:
+            return v
+        m = _DOT_FIELD_RE.match(expr)
+        if m and fr.bind.get(m.group(1)) == ct._OBJ:
+            return st.env.get(f"{ct._OBJ}.{re.sub(r'\s+', '', m.group(2))}")
+        return None
+
     # -- the calls that hand a table row to a routine ------------------------------
 
     def call_func(self, name, args, states, fr):
+        self.visited.add(name)
         self.sites.setdefault(name, []).append(list(args))
         return super().call_func(name, args, states, fr)
 
     def candidates(self, g, a: str, st, fr) -> object:
         """The animations a `pl_char_set( ew, g, a )` can set: one, or the column of a table row the routine was handed."""
-        group = self.value(g, st, fr)
-        anim = self.value(a, st, fr)
+        group = self._arg_val(g, st, fr)
+        anim = self._arg_val(a, st, fr)
         if group is not None and anim is not None:
             return frozenset({(group, anim)})
         m = re.match(r"^\s*(\w+)\s*->\s*(\w+)\s*$", a)
@@ -564,3 +616,225 @@ def _second_call(it: "_RegInterp", entry: str, first: ct._State) -> bool:
         if s.env.get(_REG_KEY, 0) != 1 or not _flag_set(it, s):
             return False
     return staying > 0
+
+
+# ---------------------------------------------------------------------------
+# Cause C: the shot's own attack row (`ew->atck_no`)
+# ---------------------------------------------------------------------------
+
+
+def shot_atck_no(
+    funcs: Mapping[str, CFunc],
+    anchors: Sequence[str],
+    target_anim: Optional[Tuple[int, int]] = None,
+    level: Optional[int] = None,
+    tables: Optional[Mapping[str, CTable]] = None,
+    consts: Optional[Mapping[str, int]] = None,
+    text: str = "",
+) -> Optional[int]:
+    """The `atck_no` a shot's first call writes to its own work (`ew->atck_no = ...`), when every path that sets
+    `target_anim` (or any animation when `target_anim` is None) agrees on one positive integer and no routine of the
+    shot's family later writes another value (`src/shl34_04.c:92`).
+
+    Follows `ew->atck_level` and `pl_w->atck_level` from `level`, and `pl_w->team_type = 0` (normal match, not
+    Variable Counter `team_type == 3`, `src/shl35_01.c:89`). None when paths disagree, a path leaves `atck_no`
+    unset or unknown, a later routine overwrites `atck_no`, or the routine cannot be read."""
+    found = _family(funcs, anchors, tables)
+    if found is None:
+        return None
+    family, roots = found
+    names = dict(_hit_defines())
+    names.update(consts or {})
+    try:
+        entries = ct._work_entries(funcs)
+        shot_params = _shot_names(funcs, family, roots, tables or {})
+        verdicts: Set[int] = set()
+        visited: Set[str] = set(entries)
+        for entry, setters in entries.items():
+            if entry not in family:
+                continue
+            visited.add(entry)
+            assigned: Set[str] = set()
+            for setter in setters:
+                assigned |= ct._fields_written(funcs, setter)
+            init_env: Dict[str, Optional[int]] = {}
+            if level is not None:
+                init_env[f"{ct._OBJ}.atck_level"] = level
+            it = _RegInterp(
+                funcs, tables, names, None,
+                zero=True, unknown_fields=sorted(assigned), family=family, text=text,
+                level=level, master_team_type=0,
+            )
+            finals = [s for s in it.run_entry(entry, ct._State(init_env)) if _SET_KEY in s.env and not s.env.get(_FREED_KEY)]
+            visited |= it.visited
+            if target_anim is not None:
+                matched = [
+                    s for s in finals
+                    if s.env[_SET_KEY] == _UNKNOWN or target_anim in s.env[_SET_KEY]
+                ]
+                if matched:
+                    finals = matched
+            for s in finals:
+                key = f"{ct._OBJ}.atck_no"
+                if key not in s.env:
+                    return None
+                v = s.env[key]
+                if v is None or v <= 0:
+                    return None
+                verdicts.add(v)
+        if len(verdicts) != 1:
+            return None
+        verdict = next(iter(verdicts))
+        # Refuse if any routine in `family` outside the first call later writes a different or dynamic `atck_no` (e.g. `shl34_04.c:92`)
+        atck_write_re = re.compile(r"\b(\w+)\s*->\s*atck_no\s*=(?!=)\s*([^;]+);")
+        for fn_name in sorted(family - visited):
+            own = shot_params.get(fn_name, set())
+            if not own:
+                continue
+            for m in atck_write_re.finditer(funcs[fn_name].text):
+                if m.group(1) not in own:
+                    continue
+                rhs = m.group(2).strip()
+                val = ct.evaluate(rhs, lambda n: names.get(n))
+                if val is None or val != verdict:
+                    return None
+    except _REFUSALS as err:
+        ct._refused("shot_atck_no", err)
+        return None
+    return verdict
+
+
+# ---------------------------------------------------------------------------
+# Cause D: a shot work that re-arms itself in place (`hit_flag` reset on a counter)
+# ---------------------------------------------------------------------------
+
+_REARM_RESET_RE = re.compile(r"\bHIT_RESET\s*\(\s*(\w+)\s*\)|\b(\w+)\s*->\s*hit_flag\s*=\s*(?:\w+\s*->\s*atck_attr\s*=\s*)?0\b")
+_HIT_STOP_POST_RE = re.compile(r"if\s*\(\s*(\w+)\s*->\s*hit_stop\s*\)\s*\{\s*\1\s*->\s*hit_stop\s*--\s*;\s*return\s*;\s*\}")
+_HIT_STOP_PRE_RE = re.compile(r"if\s*\(\s*(\w+)\s*->\s*hit_stop\s*\)\s*\{[^}]*if\s*\(\s*--\s*\1\s*->\s*hit_stop\s*\)\s*return\s*;")
+_DIVIDER_RE = re.compile(r"!\s*\(\s*([^;=]+?)\s*\+=\s*(0[xX][0-9a-fA-F]+|\d+)\s*\)")
+
+
+def _counter_in(text: str) -> Optional[Tuple[str, str]]:
+    """Find a decremented counter `(expr, field_name)` inside a hit_flag re-arm block."""
+    m = re.search(r"--\s*((?:[A-Za-z_]\w*\s*\([^)]*\)|[A-Za-z_]\w*)\s*->\s*([A-Za-z_]\w*(?:\s*\[\s*\d+\s*\])?))", text)
+    if not m:
+        m = re.search(r"((?:[A-Za-z_]\w*\s*\([^)]*\)|[A-Za-z_]\w*)\s*->\s*([A-Za-z_]\w*(?:\s*\[\s*\d+\s*\])?))\s*--", text)
+    if not m:
+        return None
+    return re.sub(r"\s+", "", m.group(1)), re.sub(r"\s+", "", m.group(2))
+
+
+def _initial_counter(
+    field_name: str,
+    funcs: Mapping[str, CFunc],
+    family: Set[str],
+    setters: Sequence[str],
+    aux_texts: Sequence[str],
+) -> Optional[int]:
+    """The initial positive integer stored into `field_name` by the shot's init/setter (or its charge helper in `pls*.c`)."""
+    pat = re.compile(rf"->\s*{re.escape(field_name)}\s*=\s*(0[xX][0-9a-fA-F]+|\d+)\s*;")
+    vals: Set[int] = set()
+    for name in sorted(family):
+        for m in pat.finditer(funcs[name].text):
+            vals.add(int(m.group(1), 0))
+    if len(vals) == 1:
+        v = next(iter(vals))
+        return v if v > 1 else None
+    if vals:
+        return None
+    # Check setter copying from master's local work (`ew->obj_flag = lw->charge_lv`, `src/shl1c_01.c:19`)
+    copy_pat = re.compile(rf"->\s*{re.escape(field_name)}\s*=\s*\w+\s*->\s*([A-Za-z_]\w*)\s*;")
+    src_fields: Set[str] = set()
+    for sname in setters:
+        if sname in funcs:
+            for m in copy_pat.finditer(funcs[sname].text):
+                src_fields.add(m.group(1))
+    if len(src_fields) != 1:
+        return None
+    sf = next(iter(src_fields))
+    aux_pat = re.compile(rf"->\s*{re.escape(sf)}\s*=\s*(0[xX][0-9a-fA-F]+|\d+)\s*;")
+    for txt in aux_texts:
+        for m in aux_pat.finditer(txt):
+            v = int(m.group(1), 0)
+            if v > 1:
+                vals.add(v)
+    return next(iter(vals)) if len(vals) == 1 else None
+
+
+def shot_rearm(
+    funcs: Mapping[str, CFunc],
+    anchors: Sequence[str],
+    tables: Optional[Mapping[str, CTable]] = None,
+    aux_texts: Sequence[str] = (),
+) -> Optional[Tuple[int, int, bool]]:
+    """`(hits, period, pre_dec)` when a shot work re-arms itself in place on `ew->hit_flag` with a fixed hit count and
+    hit-stop cadence (`src/shl23_00.c:215,240-254`, `src/shl1c_01.c:19,109-139`, `src/shl36_00.c:121,160-194`).
+
+    `pre_dec` False (`period` 0): `if (ew->hit_stop) { ew->hit_stop--; return; }` gates the re-arm -> cadence is
+    `hit_stop + 1`. `pre_dec` True (`period` > 0): an overflow divider `+= STEP` clears `hit_flag` every `period`
+    ticks before `if (ew->hit_stop) { ... if (--ew->hit_stop) return; }` -> cadence is `max(period, hit_stop)`.
+    None when the shot does not match either proven pattern."""
+    found = _family(funcs, anchors, tables)
+    if found is None:
+        return None
+    family, roots = found
+    try:
+        entries = ct._work_entries(funcs)
+        shot_params = _shot_names(funcs, family, roots, tables or {})
+    except _REFUSALS:
+        return None
+    setters = [s for e, ss in entries.items() if e in family for s in ss]
+    rearm_hits: Optional[int] = None
+    rearm_period = 0
+    rearm_pre_dec = False
+    found_rearm = False
+    for name in sorted(family):
+        fn = funcs[name]
+        own = shot_params.get(name, set())
+        if not own:
+            continue
+        try:
+            tree = ct._tree(fn)
+        except _REFUSALS:
+            continue
+        for node in ct._walk(tree):
+            if node.kind != "if":
+                continue
+            cond = re.sub(r"\s+", "", node.text)
+            if not any(cond == f"{p}->hit_flag" or cond == f"({p}->hit_flag)" for p in own):
+                continue
+            body = ct._node_text(node.a)
+            rm = _REARM_RESET_RE.search(body)
+            if not rm or (rm.group(1) or rm.group(2)) not in own:
+                continue
+            ctr = _counter_in(body)
+            if ctr is None:
+                return None
+            hits = _initial_counter(ctr[1], funcs, family, setters, aux_texts)
+            if hits is None:
+                return None
+            div_m = _DIVIDER_RE.search(body)
+            period = 0
+            if div_m:
+                step_val = int(div_m.group(2), 0)
+                if step_val <= 0 or (1 << 32) % step_val != 0:
+                    return None
+                period = (1 << 32) // step_val
+            # Check hit-stop gate in `name` or its caller in `family`
+            gate_texts = [fn.text] + [
+                funcs[c].text for c in sorted(family)
+                if c != name and any(t == name for t, _a in _call_sites(funcs[c], funcs, tables or {}))
+            ]
+            has_post = any(_HIT_STOP_POST_RE.search(gt) for gt in gate_texts)
+            has_pre = any(_HIT_STOP_PRE_RE.search(gt) for gt in gate_texts)
+            if has_post and not period and not has_pre:
+                pre_dec = False
+            elif has_pre and period > 0 and not has_post:
+                pre_dec = True
+            else:
+                return None
+            if found_rearm and (rearm_hits, rearm_period, rearm_pre_dec) != (hits, period, pre_dec):
+                return None
+            rearm_hits, rearm_period, rearm_pre_dec = hits, period, pre_dec
+            found_rearm = True
+    return (rearm_hits, rearm_period, rearm_pre_dec) if found_rearm and rearm_hits is not None else None

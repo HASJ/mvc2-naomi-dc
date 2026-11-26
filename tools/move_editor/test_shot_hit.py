@@ -188,6 +188,18 @@ class RegisterLagSyntheticTests(unittest.TestCase):
         src = _src(init=ATCK + "\tpl_char_set( ew, 21, ew->char_no.b.no ) ;\n")
         self.assertIsNone(_lag(src))
 
+    def test_animation_from_stored_char_no_bytes(self):
+        # `src/shl03_00.c:72-74`: the init stores `ew->char_no.b.grp` and `ew->char_no.b.no` before `pl_char_set`
+        init = ATCK + "\tew->char_no.b.grp = 21 ;\n\tew->char_no.b.no = 11 ;\n\tpl_char_set( ew, ew->char_no.b.grp, ew->char_no.b.no ) ;\n"
+        seen = []
+
+        def boxed(g, a):
+            seen.append((g, a))
+            return True
+
+        self.assertEqual(_lag(_src(init=init, move=MOVE_REG), boxed=boxed), 1)
+        self.assertEqual(seen, [(21, 11)])
+
     def test_a_routine_the_reader_cannot_follow_is_none(self):
         self.assertIsNone(_lag(_src(init=ATCK + SETANIM + "\tgoto nowhere ;\n")))
 
@@ -337,6 +349,75 @@ class ComputeAdvantageTests(unittest.TestCase):
         base = fd.compute_advantage(own, self.hit, self.REF)
         self.assertEqual(fd.compute_advantage(own, self.hit, self.REF, shot=shot_hit.ShotHit(False, 1)), base)
 
+    def test_rearm_subtracts_extra_hit_cadence(self):
+        base = fd.compute_advantage(self.timing, self.hit, self.REF)
+        post = fd.compute_advantage(self.timing, self.hit, self.REF, shot=shot_hit.ShotHit(None, None, 8, 0, False))
+        self.assertEqual(int(post.on_block) - int(base.on_block), 7 * 7)
+        pre = fd.compute_advantage(self.timing, self.hit, self.REF, shot=shot_hit.ShotHit(None, None, 6, 8, True))
+        self.assertEqual(int(pre.on_block) - int(base.on_block), 5 * 8)
+
+
+class ShotAtckNoSyntheticTests(unittest.TestCase):
+    def _atck(self, src: str, target_anim=None, level=None):
+        return shot_hit.shot_atck_no(_funcs(src), ["s_hit"], target_anim, level, parse_tables(src), {}, src)
+
+    def test_constant_and_level_indexed_atck_no(self):
+        self.assertEqual(self._atck(_src(init="\tew->atck_no = 51 ;\n" + ATCK + SETANIM)), 51)
+        lvl = _src(init="\tew->atck_no = ew->atck_level + 48 ;\n" + ATCK + SETANIM)
+        self.assertEqual(self._atck(lvl, level=0), 48)
+        self.assertEqual(self._atck(lvl, level=1), 49)
+
+    def test_team_type_counter_branch_and_target_anim_filter(self):
+        init = (
+            "\tPLAYER_WORK *pl_w = ew->master_w ;\n"
+            "\tif( pl_w->team_type == 3 ){\n\t\tew->atck_no = 90 ;\n\t} else {\n\t\tew->atck_no = pl_w->atck_level * 2 + 52 ;\n\t}\n"
+            "\tif( !ew->type ){\n\t\tpl_char_set( ew, 21, 11 ) ;\n\t} else {\n\t\tew->atck_no = 77 ;\n\t\tpl_char_set( ew, 21, 12 ) ;\n\t}\n"
+        )
+        src = _src(init=init).replace("ew->master_w = pl_w ;", "ew->master_w = pl_w ;\n\tew->type = no ;")
+        self.assertIsNone(self._atck(src, level=0))
+        self.assertEqual(self._atck(src, target_anim=(21, 11), level=0), 52)
+        self.assertEqual(self._atck(src, target_anim=(21, 11), level=1), 54)
+        self.assertEqual(self._atck(src, target_anim=(21, 12), level=0), 77)
+
+    def test_missing_or_disagreeing_atck_no_is_none(self):
+        self.assertIsNone(self._atck(_src(init=ATCK + SETANIM)))
+        disagree = _src(init="\tif( ew->master_w->timer0 ) ew->atck_no = 48 ; else ew->atck_no = 49 ;\n" + ATCK + SETANIM)
+        self.assertIsNone(self._atck(disagree))
+        # `src/shl34_04.c:92`: later move routine overwrites `ew->atck_no = ew->cg_type`
+        later = _src(init="\tew->atck_no = 55 ;\n" + ATCK + SETANIM, move="\tew->atck_no = ew->cg_type ;\n")
+        self.assertIsNone(self._atck(later))
+
+
+class ShotRearmSyntheticTests(unittest.TestCase):
+    def _rearm(self, src: str, aux=()):
+        return shot_hit.shot_rearm(_funcs(src), ["s_hit"], parse_tables(src), aux)
+
+    def test_post_dec_gate_rearm(self):
+        move = (
+            "\tif( ew->hit_stop ){\n\t\tew->hit_stop -- ;\n\t\treturn ;\n\t}\n"
+            "\tif( ew->hit_flag ){\n\t\tif( --ew->timer1 ){\n\t\t\tHIT_RESET( ew ) ;\n\t\t}\n\t}\n"
+        )
+        self.assertEqual(self._rearm(_src(init="\tew->timer1 = 8 ;\n" + ATCK + SETANIM, move=move)), (8, 0, False))
+
+    def test_pre_dec_divider_rearm(self):
+        move = (
+            "\tif( ew->hit_flag ){\n\t\tif( !( ew->work2 += 0x20000000 ) ){\n\t\t\tif( --ew->timer1 > 0 ){\n"
+            "\t\t\t\tew->hit_flag = ew->atck_attr = 0 ;\n\t\t\t}\n\t\t}\n\t}\n"
+            "\tif( ew->hit_stop ){\n\t\ts_hit( ew ) ;\n\t\tif( --ew->hit_stop ) return ;\n\t}\n"
+        )
+        self.assertEqual(self._rearm(_src(init="\tew->timer1 = 6 ;\n" + ATCK + SETANIM, move=move)), (6, 8, True))
+
+    def test_charge_helper_initial_value_and_unknown_cases(self):
+        move = (
+            "\tif( ew->hit_stop ){\n\t\tew->hit_stop -- ;\n\t\treturn ;\n\t}\n"
+            "\tif( ew->hit_flag ){\n\t\tif( --ew->obj_flag ){\n\t\t\tew->hit_flag = ew->atck_attr = 0 ;\n\t\t}\n\t}\n"
+        )
+        setter_src = _src(init=ATCK + SETANIM, move=move).replace(
+            "ew->master_w = pl_w ;", "ew->master_w = pl_w ;\n\tew->obj_flag = lw->charge_lv ;"
+        )
+        self.assertIsNone(self._rearm(setter_src))
+        self.assertEqual(self._rearm(setter_src, aux=["\tlw->charge_lv = 2 ;\n"]), (2, 0, False))
+
 
 # measured hit and block advantage (`tools/movelist_measured.txt`) of the rows each cause explains
 MEASURED = {
@@ -445,6 +526,45 @@ class ShotRowTests(unittest.TestCase):
                 self.assertEqual((rows["sp_hadou:HP"].computed["hit"], rows["sp_hadou:HP"].computed["blk"]), ("-19", "-26"))
             finally:
                 self.pages.clear()
+
+    def test_morrigan_soul_fist_reads_char_no_bytes_for_lag(self):
+        # `src/shl03_00.c:72-74`: stores `ew->char_no.b.grp/no` before `pl_char_set`, lag 1 moves both LP and HP to +0/-7
+        self.check({"03": {"sp_soul:LP": ("+0", "-7"), "sp_soul:HP": ("+0", "-7")}})
+
+    def test_dm15_spark_is_kd(self):
+        # `src/pl_dmg.c:1521-1536`, `src/pl_dm.c:248,866-880`, `src/pl_dmg.c:1972-1987`: `dm_spark` calls `dm_ko_set`
+        self.assertEqual(fd.REACTION_TAGS.get(15), "KD")
+        rows = self.rows("28")
+        self.assertEqual(rows["sp_card:LP"].computed["hit"], "KD")
+        self.assertEqual(rows["sp_card:HP"].computed["hit"], "KD")
+        self.assertEqual(rows["sp_royal:*"].computed["hit"], "KD")
+
+    def test_shot_own_atck_no_from_code(self):
+        # Item 3: `src/shl1f_01.c:90` (`ew->atck_no = ew->atck_level + 48`), `src/shl35_00.c:91` (`pl35_at_heart`),
+        # `src/shl35_01.c:93` (`pl_w->atck_level * 2 + 52`)
+        r1f = self.rows("1f")
+        self.assertEqual((r1f["sp_missile_j:LP"].atck_no, r1f["sp_missile_j:HP"].atck_no), (48, 49))
+        self.assertEqual((r1f["sp_missile_j:LP"].computed["hit"], r1f["sp_missile_j:LP"].computed["blk"]), ("+1", "+0"))
+        self.assertEqual((r1f["sp_missile_j:HP"].computed["hit"], r1f["sp_missile_j:HP"].computed["blk"]), ("KD", "+0"))
+        self.assertEqual((r1f["sp_missile:LP"].atck_no, r1f["sp_missile:HP"].atck_no), (48, 49))
+        self.assertEqual(r1f["sp_missile:HP"].computed["hit"], "KD")
+        r35 = self.rows("35")
+        self.assertEqual(r35["sp_heart:*"].atck_no, 51)
+        self.assertEqual(r35["sp_heart:*"].computed["hit"], "Launch")
+        self.assertEqual(r35["sp_thunder:LP"].atck_no, 52)
+        self.assertEqual(r35["sp_thunder:LP"].computed["hit"], "KD")
+
+    def test_rearming_shots_match_measured_advantage(self):
+        # Item 7: `src/shl23_00.c:215,240-254` (8 hits, cadence hs+1=5 -> +35),
+        # `src/shl1c_01.c:19,109-139` + `src/pls1c_02.c:203` (2 hits, cadence hs+1=7 -> +7),
+        # `src/shl36_00.c:121,160-194` (6 hits, divider 8 / pre-dec hs=10 -> +50)
+        self.check({
+            "23": {"sp_shinkuu:*": ("Launch", "+2")},
+            "1c": {"sp_buster:*": ("+0", "-7")},
+        })
+        r36 = self.rows("36")
+        self.assertEqual(r36["sp_power:*"].computed["hit"], "Launch")
+        self.assertEqual(r36["sp_power:*"].computed["blk"], "+12")  # calculator output (+50 rearm ticks; trace checks remaining +1)
 
 
 if __name__ == "__main__":

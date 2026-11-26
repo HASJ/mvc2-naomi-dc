@@ -363,10 +363,14 @@ def spawn_hint_for(
     step = init_step_of(data, states, routines)
     first = next(((g, a) for g, a, eff in states if not eff and routines.get((g, a))), None)
     rival = late = type_mask = 0
+    flag_field = ""
+    flag_value: Optional[int] = None
+    flag_prior: Tuple[Tuple[int, Optional[int]], ...] = ()
+    signal = str(over.get("signal", ""))
     steps = step is not None and step.steps
     if "step" in over:
         steps = bool(over["step"])  # the states come from the override, which has no routine to read
-    flagged = bool(over.get("signal"))
+    flagged = bool(signal)
     if over.get("rival"):
         rival = int(str(over["rival"]), 0)
     if data is not None and not flagged:
@@ -377,26 +381,34 @@ def spawn_hint_for(
             if src is not None and names
             else None
         )
-        if flag is not None and flag.func in names[2:]:
+        if flag is not None and not flag.same_anim and flag.func in names[2:]:
             flag = None  # a routine that runs during a later state tests it, so the time to it is not the first animation's
-        if flag is not None and flag.value is not None:
-            flag = None  # the routine waits for one value of the flag (`cg_type == 3`); the search takes the first code of any value
         if flag is not None:
             flagged = True
-            rival = flag.mask if flag.kind == "rival" else 0
-            type_mask = flag.mask if flag.kind == "type" else 0  # the bits of `cg_type & N` the routine waits for
-            late = int(flag.late)
+            if flag.kind == "end":
+                signal = "end"
+            else:
+                rival = flag.mask if flag.kind == "rival" else 0
+                type_mask = flag.mask if flag.kind in ("type", "flag1", "prm") else 0
+                flag_value = flag.value
+                flag_prior = flag.prior
+                if flag.kind in ("flag1", "prm") or flag.value is not None or flag.prior:
+                    flag_field = flag.kind
+                late = int(flag.late)
     return fd.SpawnHint(
         step=int(steps),
         rival=rival,
         late=late,
-        signal=str(over.get("signal", "")),
+        signal=signal,
         delay=int(over.get("delay", 0)),
         flagged=flagged,
         step_state=first,
         eff_step=effect_steps_of(data, states, routines),
         end_entered=end_entered_of(data, states, routines) + tuple(mc._ref(v) for v in over.get("end_entered") or ()),
         type_mask=type_mask,
+        flag_field=flag_field,
+        flag_value=flag_value,
+        flag_prior=flag_prior,
     )
 
 
@@ -444,7 +456,48 @@ def shot_hit_of(
         lag = None
         if (chosen[2].startup or 1) == 1:
             lag = shot_hit.shot_register_lag(src.funcs, anchors, boxed, src.tables, consts, src.stripped)
-        return None if owner is None and lag is None else shot_hit.ShotHit(owner, lag)
+        aux_texts = [
+            s.stripped for p in sorted((SRC_ROOT / "src").glob(f"pls{data.char_id:02x}_*.c"))
+            if (s := mc._load_src(p)) is not None
+        ]
+        rearm = shot_hit.shot_rearm(src.funcs, anchors, src.tables, aux_texts)
+        if owner is None and lag is None and rearm is None:
+            return None
+        if rearm is not None:
+            return shot_hit.ShotHit(owner, lag, rearm[0], rearm[1], rearm[2])
+        return shot_hit.ShotHit(owner, lag)
+    return None
+
+
+def shot_atck_no_of(
+    data: Optional[fd.PlDatCharData],
+    states: Sequence[Tuple[int, int, bool]],
+    routines: Dict[Tuple[int, int], Tuple[str, ...]],
+    timing: fd.TimingResult,
+    level: Optional[int] = None,
+) -> Optional[int]:
+    """The `atck_no` a shot's init routine sets on its own work (`shot_hit.shot_atck_no`), for projectile rows."""
+    if data is None or not timing.projectile:
+        return None
+    seqs = []
+    for g, a, eff in states:
+        fr = data.frames(g, a)
+        if eff and fr:
+            seqs.append((g, a, fd.compute_sequence_timing(fr, data.frame_boxes, fd.HOLD_DUR, count_atk_flag=False)))
+    chosen = next((x for x in seqs if x[2].is_attack), seqs[0] if seqs else None)
+    if chosen is None:
+        return None
+    names = routines.get((chosen[0], chosen[1]))
+    if not names:
+        return None
+    paths = sorted((SRC_ROOT / "src").glob(f"shl{data.char_id:02x}_*.c")) + sorted((SRC_ROOT / "src").glob(f"pls{data.char_id:02x}_*.c"))
+    for path in paths:
+        src = mc._load_src(path)
+        if src is None or not any(n in src.funcs for n in names):
+            continue
+        anchors = [n for g, a, _t in seqs for n in routines.get((g, a), ()) if n in src.funcs]
+        consts = _consts_for(data.char_id, src)
+        return shot_hit.shot_atck_no(src.funcs, anchors, (chosen[0], chosen[1]), level, src.tables, consts, src.stripped)
     return None
 
 
@@ -795,6 +848,12 @@ def fill_timing(
     hint = spawn_hint_for(data, states, row.routines, row.spawn)
     flash = flash_call_of(data, states, row.routines) if freeze else None
     timing = fd.compute_move_timing(data, states, has_hit=hit is not None, spawn=hint, flash=flash)
+    if timing.projectile and row.spawn.get("atck_no") in (None, ""):
+        satck = shot_atck_no_of(data, states, row.routines, timing, level)
+        if satck is not None and data.hit(satck) is not None:
+            atck_no = satck
+            row.atck_no = atck_no
+            hit = data.hit(atck_no)
     run = routine_run_of(data, states, row.routines, level, airborne, freeze, use_run, facing, sp_type, presses, act_st, routine_2)
     row.run_busy = rr.busy_from_run(run, freeze) if run is not None else None
     from_run = rr.timing_from_run(run, data, timing) if run is not None else None

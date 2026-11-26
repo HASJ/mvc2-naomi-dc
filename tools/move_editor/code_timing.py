@@ -1893,17 +1893,21 @@ def effect_init_step(
 
 _RIVAL_RE = re.compile(r"HI_BYTE\(\s*pl_w->cg_rival\s*\)\s*(?:&\s*(0x[0-9a-fA-F]+|\d+))?")
 _TYPE_RE = re.compile(r"\bpl_w->cg_type\b")
+_FLAG1_RE = re.compile(r"\bpl_w->cg_flag1\b")
+_PRM_RE = re.compile(r"\bpl_w->cg_prm\b")
 _SPAWN_CALL_RE = re.compile(r"\bshl[0-9a-f]{2}_\w+_set\s*\(")
 
 
 @dataclass(frozen=True)
 class SpawnFlag:
-    kind: str  # "rival": a bit of the frame's `rival` high byte; "type": the frame's `type` code
-    mask: int  # the bits tested. "rival": the bits of the `rival` word. "type": N of `pl_w->cg_type & N`, 0 for the flag alone (any non-zero value)
+    kind: str  # "rival", "type", "flag1", "prm", or "end" (`if( pl_char_move( pl_w ) < 0 )`)
+    mask: int  # the bits tested. "rival": bits of `rival` word; "type"/"flag1"/"prm": N of `flag & N` (0 for any non-zero)
     late: bool  # the routine tests the flag before it runs `pl_char_move`, so it sees a frame one call later
     line: int
     func: str
     value: Optional[int] = None  # the test is `flag == value` (the shot leaves on that value only); None: any non-zero value
+    prior: Tuple[Tuple[int, Optional[int]], ...] = ()  # earlier same-anim stages that consume a `cg_type` frame `(mask, value)`
+    same_anim: bool = False  # True when `setter`'s jump table reaches `func` without an earlier stage calling `pl_char_set`
 
     @property
     def cite(self) -> str:
@@ -1997,26 +2001,91 @@ def _walk(n: Optional[Node]):
         yield from _walk(i)
 
 
+def _node_text(n: Optional[Node]) -> str:
+    if n is None:
+        return ""
+    parts = [n.text]
+    if n.a is not None:
+        parts.append(_node_text(n.a))
+    if n.b is not None:
+        parts.append(_node_text(n.b))
+    for i in n.items:
+        parts.append(_node_text(i))
+    return "\n".join(parts)
+
+
+def _prior_type_stages(
+    funcs: Mapping[str, CFunc], setter: str, target: str
+) -> Tuple[Optional[Tuple[Tuple[int, Optional[int]], ...]], bool]:
+    """Earlier stages of `setter`'s jump table before `target` that stay on the same animation and advance `routine_2`
+    on `cg_type` (`!pl_w->cg_type` -> `(0, 0)`, or a positive `cg_type` test that clears `pl_w->cg_type` -> `(bits, val)`).
+    Returns `(None, False)` if an earlier stage switches animations with `pl_char_set` (so `target` does not run on
+    `setter`'s animation), `((), False)` if no jump table names both, or `(prior, True)` when proven same animation."""
+    order: Optional[List[str]] = None
+    for fn in funcs.values():
+        for entries in _local_tables(fn).values():
+            clean = [e.strip().lstrip("&") for e in entries]
+            if clean and clean[0] == setter and target in clean[1:]:
+                order = clean
+                break
+        if order is not None:
+            break
+    if order is None:
+        return (), False
+    idx = order.index(target)
+    prior: List[Tuple[int, Optional[int]]] = []
+    for stage in order[1:idx]:
+        s_fn = funcs.get(stage)
+        if s_fn is None or re.search(r"\bpl_char_set2?\s*\(", s_fn.text):
+            return None, False
+        try:
+            stree = _tree(s_fn)
+        except _REFUSALS:
+            continue
+        for node in _walk(stree):
+            if node.kind != "if" or _spawns_inside(node.a):
+                continue
+            body = _node_text(node.a)
+            if not re.search(r"\bpl_w->routine_2\s*(?:\+\+|\+=|=)", body):
+                continue
+            squeezed = re.sub(r"\s+", "", node.text)
+            if squeezed in ("!pl_w->cg_type", "(!pl_w->cg_type)", "pl_w->cg_type==0"):
+                prior.append((0, 0))
+                break
+            tm = _TYPE_RE.search(node.text)
+            if not tm:
+                continue
+            plain, val, bits = _flag_test(node.text, tm.start(), tm.end(), False)
+            if not plain:
+                continue
+            if re.search(r"\bpl_w->cg_type\s*(?:=\s*0|&=)", body):
+                prior.append((bits, val))
+                break
+    return tuple(prior), True
+
+
 def spawn_flag(
     funcs: Mapping[str, CFunc],
     setter: str,
     tables: Optional[Mapping[str, CTable]] = None,
     consts: Optional[Mapping[str, int]] = None,
 ) -> Optional[SpawnFlag]:
-    """The shot a move's routine leaves on an animation flag: an `if( HI_BYTE( pl_w->cg_rival ) [& n] )` or an
-    `if( pl_w->cg_type ... )` whose own block (the braces, or the one statement, it controls) calls a function that
-    sets a shot (`shlXX_NN_set`). The routines of a move share their name's stem (`kikou_init`, `kikou_move`), so the
-    flag is looked for in the setter's siblings; a routine that is not named `..._init` is its own move routine.
+    """The shot a move's routine leaves on an animation flag (`cg_rival`, `cg_type`, `cg_flag1`, `cg_prm`) or on the
+    end of its first animation (`if( pl_char_move( pl_w ) < 0 )`), whose own block calls a function that sets a shot
+    (`shlXX_NN_set`). The routines of a move share their name's stem (`kikou_init`, `kikou_move`), so the flag is looked
+    for in the setter's siblings; a routine that is not named `..._init` is its own move routine.
     `late` is whether the routine has not run `pl_char_move` yet when it reaches the test (on every path to it).
     `SpawnFlag.value` is the number the flag must equal when the test is `flag == n`, None for a test of any non-zero
-    value (or of a bit mask). `SpawnFlag.mask` of a `type` flag is the bits the test reads: `n` for
-    `pl_w->cg_type & n`, 0 for the flag alone (any non-zero value); `& 0` is never true and gives None. A negated
-    flag, another comparison (`<`, `!=`, ...), an `||`, and a shot that a further test of the same flag decides give
-    None.
+    value (or of a bit mask). `SpawnFlag.mask` of a `type`/`flag1`/`prm` flag is the bits the test reads: `n` for
+    `flag & n`, 0 for the flag alone (any non-zero value); `& 0` is never true and gives None. `SpawnFlag.prior` lists
+    earlier stages of the same animation that consume a `cg_type` frame before the spawn routine runs (`s_pl1f.c:2272`).
+    A negated flag, another comparison (`<`, `!=`, ...), an `||`, and a shot that a further test of the same flag
+    decides give None.
     None when there is no such test (the shot leaves on a timer, or in a routine the name does not lead to), or when
     the paths to it disagree on `late`, or the routine cannot be followed."""
     stem = setter[: -len("_init")] + "_" if setter.endswith("_init") else None
     candidates = [n for n in funcs if stem and n != setter and n.startswith(stem)] if stem else [setter]
+    any_flag_re = (_RIVAL_RE, _TYPE_RE, _FLAG1_RE, _PRM_RE)
     for name in candidates:
         fn = funcs.get(name)
         if fn is None:
@@ -2025,19 +2094,42 @@ def spawn_flag(
             tree = _tree(fn)
         except _REFUSALS:
             continue
+        params = _params(fn)
+        obj_param = params[0] if params else ""
         for n in _walk(tree):
             if n.kind != "if":
                 continue
-            m = _RIVAL_RE.search(n.text)
-            if not m and not _TYPE_RE.search(n.text):
-                continue
             if not _spawns_inside(n.a):
                 continue
-            flag = m or _TYPE_RE.search(n.text)
-            plain, value, bits = _flag_test(n.text, flag.start(), flag.end(), bool(m and m.group(1)))
+            end_arg = _end_arg(n.text)
+            if end_arg and end_arg == obj_param:
+                prior, same_anim = _prior_type_stages(funcs, setter, name) if stem else ((), False)
+                if prior is None:
+                    continue
+                try:
+                    it = _Interp(funcs, tables, consts, None, mark=n)
+                    it.run_entry(name)
+                except _REFUSALS as e:
+                    _refused(name, e)
+                    return None
+                if not it.marks:
+                    return None
+                return SpawnFlag("end", 0, False, n.line, name, None, (), same_anim)
+            m_rival = _RIVAL_RE.search(n.text)
+            m_type = None if m_rival else _TYPE_RE.search(n.text)
+            m_flag1 = None if (m_rival or m_type) else _FLAG1_RE.search(n.text)
+            m_prm = None if (m_rival or m_type or m_flag1) else _PRM_RE.search(n.text)
+            flag = m_rival or m_type or m_flag1 or m_prm
+            if not flag:
+                continue
+            plain, value, bits = _flag_test(n.text, flag.start(), flag.end(), bool(m_rival and m_rival.group(1)))
             if not plain:
                 return None  # a negation or another comparison: the shot leaves on another value than "non-zero"
-            if any(_spawns_inside(i) and (_RIVAL_RE.search(i.text) or _TYPE_RE.search(i.text)) for i in _walk(n.a) if i.kind in ("if", "while", "for", "switch", "do")):
+            if any(
+                _spawns_inside(i) and any(rx.search(i.text) for rx in any_flag_re)
+                for i in _walk(n.a)
+                if i.kind in ("if", "while", "for", "switch", "do")
+            ):
                 return None  # a further test of the flag decides the shot (`if( HI_BYTE( cg_rival ) ){ if( .. == 2 ) shot }`)
             try:
                 it = _Interp(funcs, tables, consts, None, mark=n)
@@ -2048,11 +2140,17 @@ def spawn_flag(
             if len(it.marks) != 1:
                 return None  # not reached, or reached both after and before a `pl_char_move`
             late = not next(iter(it.marks))
-            if m:
+            prior, same_anim = _prior_type_stages(funcs, setter, name) if stem else ((), False)
+            if prior is None:
+                continue
+            if m_rival:
                 try:
-                    mask = (_number(m.group(1)) << 8) if m.group(1) else 0xFF00
+                    mask = (_number(m_rival.group(1)) << 8) if m_rival.group(1) else 0xFF00
                 except ValueError:
                     return None
-                return SpawnFlag("rival", mask, late, n.line, name, value)
-            return SpawnFlag("type", bits, late, n.line, name, value)
+                return SpawnFlag("rival", mask, late, n.line, name, value, (), same_anim)
+            if m_type:
+                return SpawnFlag("type", bits, late, n.line, name, value, prior, same_anim)
+            kind = "flag1" if m_flag1 else "prm"
+            return SpawnFlag(kind, bits, late, n.line, name, value, (), same_anim)
     return None

@@ -661,9 +661,15 @@ class SpawnFlagSourceTests(unittest.TestCase):
         self.assertTrue(self._flag(0x03, "soul_init").late)  # s_pl03.c:1481
         self.assertFalse(self._flag(0x10, "kobun_init").late)  # s_pl10.c:1778 runs pl_char_move first
 
-    def test_a_shot_on_a_timer_has_no_flag(self):
-        self.assertIsNone(self._flag(0x33, "unibeam_init"))  # the beam leaves when a counter runs out (s_pl33.c:1331)
-        self.assertIsNone(self._flag(0x34, "force_init"))  # it leaves at the end of the animation
+    def test_timer_and_animation_end_spawns(self):
+        # Unibeam's shot leaves when timer0 runs out (src/s_pl33.c:1337-1343).
+        self.assertIsNone(self._flag(0x33, "unibeam_init"))
+        # Sentinel Force sets its shot when pl_char_move returns < 0 (src/s_pl34.c:1327-1331), the call after the
+        # last line of animation (21, 22) runs out. That is a flag of kind "end", with no bit or value to match.
+        # force_init runs force_move in the call that sets the animation (src/s_pl34.c:1319-1321), so the spawn
+        # comes on call 10 of the 2+4+4 ticks, the measured startup of 34:sp_force:* (tools/movelist_measured.txt).
+        f = self._flag(0x34, "force_init")
+        self.assertEqual((f.kind, f.func, f.mask, f.value, f.late), ("end", "force_move", 0, None, False))
 
 
 class HitStopProgressTests(unittest.TestCase):
@@ -1007,9 +1013,9 @@ class InitStepBusyTimeTests(unittest.TestCase):
 
 @need_disc
 class SpawnFlagValueTests(unittest.TestCase):
-    """`gen_movelists.spawn_hint_for` trusts a flag the routine tests as non-zero, not one it compares with a value."""
+    """`gen_movelists.spawn_hint_for` carries a single-value flag test (`cg_type == N`) to the timing model."""
 
-    def test_a_flag_compared_with_a_value_is_not_trusted(self):
+    def test_a_flag_compared_with_a_value_reaches_the_hint(self):
         from unittest import mock
         from move_editor import code_timing as ct
 
@@ -1019,7 +1025,35 @@ class SpawnFlagValueTests(unittest.TestCase):
         self.assertTrue(gm.spawn_hint_for(data, states, routines).flagged)
         compared = ct.SpawnFlag("type", 0, False, 1, "kikou_move", 3)  # as for `if( pl_w->cg_type == 3 )`
         with mock.patch.object(gm.code_timing, "spawn_flag", return_value=compared):
-            self.assertFalse(gm.spawn_hint_for(data, states, routines).flagged)
+            hint = gm.spawn_hint_for(data, states, routines)
+        self.assertTrue(hint.flagged)
+        self.assertEqual((hint.flag_field, hint.flag_value), ("type", 3))
+
+    def test_single_value_and_extended_spawn_flags_match_measured_startups(self):
+        # Item 2: `13:sp_rafale:*` (`s_pl13.c:1625`, `cg_type == 112` before `pl_char_move`),
+        # Item 5: `0c:sp_webthrow:LP/HP` (`s_pl0c.c:1815`, `cg_flag1`), `0e:sp_webthrow:LP` (`s_pl0e.c:1134`, `cg_prm`),
+        # `07:sp_barrage:LP/HP` (`s_pl07.c:1880`, `pl_char_move < 0`), `1f:sp_missile_j:LP/HP` (`s_pl1f.c:2272-2294`).
+        from move_editor import c_data
+
+        ref = fd.damage_durations(fd.load_char_binary(REPO, 0, DISC))
+        bounces = c_data.parse_bounce_rules(REPO)
+        cases = (
+            (0x13, "sp_rafale:*", "15"),
+            (0x0C, "sp_webthrow:LP", "25"),
+            (0x0C, "sp_webthrow:HP", "20"),
+            (0x0E, "sp_webthrow:LP", "23"),
+            (0x07, "sp_barrage:LP", "8"),
+            (0x07, "sp_barrage:HP", "16"),
+            (0x1F, "sp_missile_j:LP", "23"),
+            (0x1F, "sp_missile_j:HP", "23"),
+        )
+        pages = {}
+        for cid, move_id, want_st in cases:
+            if cid not in pages:
+                page = gm.build_page(REPO, cid, DISC, ref_damage=ref, bounce_rules=bounces)
+                pages[cid] = {r.move_id: r for r in page.rows}
+            with self.subTest(char=f"{cid:02x}", move=move_id):
+                self.assertEqual(pages[cid][move_id].computed["st"], want_st)
 
 
 @need_disc

@@ -387,7 +387,11 @@ class RunAdvantageRowTests(unittest.TestCase):
         "16": {"sp_spine:*": ("Launch", "-36")},
     }
     BEFORE = {
-        "25": {"sp_frei:LP": ("KD", "-9"), "sp_frei:HP": ("KD", "-19")},
+        # sp_frei_start consumes the first cg_type row and sp_frei_shot sets the flame on the second
+        # (src/s_pl25.c:1545-1564), so the calculator's spawn is tick 25 (LP) and 31 (HP), the measured startups.
+        # These block values come from the calculator alone, with the routine run off: it does not hold Dhalsim in
+        # sp_frei_wait until the flame ends (src/s_pl25.c:1569-1572), so they are not the measured -40 and -35.
+        "25": {"sp_frei:LP": ("KD", "+11"), "sp_frei:HP": ("KD", "+7")},
         "00": {"sp_shinkuu_tatsu:*": ("-100", "-101")},
         "24": {"sp_smasher:*": ("-62", "-69")},
     }
