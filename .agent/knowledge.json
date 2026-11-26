@@ -105,7 +105,7 @@
         },
         {
           "path": "tools/sel_move_names.py",
-          "sha256": "65926512618d1290ab9b168feeec94a789fa19ab782d461b5f0259632c10ba6c"
+          "sha256": "52e776e8ce6e7319a01e9b119a7962b19d0e33352ee47ebb3dafa7457c27afa0"
         }
       ],
       "verified_at": "2026-11-18T05:25:34Z"
@@ -502,7 +502,7 @@
       "sources": [
         {
           "path": "tools/gen_movelists.py",
-          "sha256": "db4759e60792a17d45599036660400026c376723b193df287340cb63cdce6934"
+          "sha256": "f2aed3ae90b274c5860e357c39f35773efa4d466d8a2486612746402764592e0"
         },
         {
           "path": "tools/move_editor/frame_data.py",

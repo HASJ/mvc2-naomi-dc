@@ -3,10 +3,9 @@ assist pillars show.
 
 The pillars ask the game which move each assist type does (the character's TBL_SP_ASSIST routine
 sets pl_sp_type) and look the move up here, so a changed assist shows its new move with no edit.
-Run this again after adding or renaming a move in include/plXX_def.h:
-
-    python tools/sel_move_names.py          # write src/sel_move_name.c
-    python tools/sel_move_names.py --check  # list the assists' moves with no name; fail if the file is stale
+After adding or renaming a move in include/plXX_def.h, run `tools/c/build/sel_move_names` (`--check` lists the
+assists' moves with no name and fails if the file is stale). This module stays because the move editor imports it
+(`tools/move_editor/frame_data.py`).
 
 A name comes from the move's comment in plXX_def.h, cleaned up: words in brackets and anything
 after a colon or comma go, "X in the air" becomes "Air X", normals become "Standing HP" and the like. NAMES below overrides it where the
@@ -113,7 +112,7 @@ def c_string(s: str) -> str:
 def render(moves: dict[int, list[tuple[str, str, int]]]) -> str:
     out = [
         "/* The name of each character's special moves (its pl_sp_type), which the select screen's assist",
-        "   pillars show. Written by tools/sel_move_names.py from the comments of include/plXX_def.h: run it",
+        "   pillars show. Written by tools/c/build/sel_move_names from the comments of include/plXX_def.h: run it",
         "   again after adding, renumbering or renaming a move. (The headers can't all be included at once.) */",
         '#include "player.h"',
         "",
@@ -185,7 +184,7 @@ def main() -> int:
             print("no name: %02x %s" % (ch, macro))
         stale = not OUT.exists() or OUT.read_text(encoding="latin-1") != render(moves)
         if stale:
-            print("%s is out of date: run tools/sel_move_names.py" % OUT.relative_to(ROOT))
+            print("%s is out of date: run tools/c/build/sel_move_names" % OUT.relative_to(ROOT))
         return 1 if missing or stale else 0
     OUT.write_text(render(moves), encoding="latin-1", newline="\n")
     print("wrote %s (%d moves)" % (OUT.relative_to(ROOT), sum(len(r) for r in moves.values())))

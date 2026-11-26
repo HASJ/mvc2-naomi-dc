@@ -1,5 +1,5 @@
 /* The name of each character's special moves (its pl_sp_type), which the select screen's assist
-   pillars show. Written by tools/sel_move_names.py from the comments of include/plXX_def.h: run it
+   pillars show. Written by tools/c/build/sel_move_names from the comments of include/plXX_def.h: run it
    again after adding, renumbering or renaming a move. (The headers can't all be included at once.) */
 #include "player.h"
 

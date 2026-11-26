@@ -9,7 +9,7 @@
  * A folder reads as its files joined in id order; --base and --new take a folder or one JSON file.
  *
  * The commands, their output, their exit codes and the argparse texts are the Python's (Python 3.15.2, an 80-column fallback
- * terminal, no colour). `--root <dir>` as the first two arguments sets the repo root, which is otherwise the first directory
+ * terminal, no colour), except that the help names tools/c/build/gen_movelists where the Python named gen_movelists.py. `--root <dir>` as the first two arguments sets the repo root, which is otherwise the first directory
  * upward from the current one that holds tools/c/CMakeLists.txt. It does not appear in the help.
  *
  * The argument parser is a port of the parts of argparse.ArgumentParser._parse_known_args that these three parsers reach:
@@ -34,7 +34,7 @@ static const char MAIN_USAGE[] = "usage: mismatch_triage [-h] {ledger,rows,gate}
 static const char MAIN_HELP[] =
     "usage: mismatch_triage [-h] {ledger,rows,gate} ...\n"
     "\n"
-    "Triage of the computed-versus-measured mismatches that `gen_movelists.py`\n"
+    "Triage of the computed-versus-measured mismatches that `tools/c/build/gen_movelists`\n"
     "writes to `docs/movelists/mismatches/`.\n"
     "\n"
     "positional arguments:\n"

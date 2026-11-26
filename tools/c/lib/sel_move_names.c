@@ -37,7 +37,7 @@ char *sel_move_names_render(const FdSelMoves *moves)
     sb_init(&sb);
     sb_puts(&sb,
             "/* The name of each character's special moves (its pl_sp_type), which the select screen's assist\n"
-            "   pillars show. Written by tools/sel_move_names.py from the comments of include/plXX_def.h: run it\n"
+            "   pillars show. Written by tools/c/build/sel_move_names from the comments of include/plXX_def.h: run it\n"
             "   again after adding, renumbering or renaming a move. (The headers can't all be included at once.) */\n"
             "#include \"player.h\"\n"
             "\n"
@@ -155,7 +155,7 @@ int sel_move_names_main(const char *repo_root, bool check)
         old = util_read_text(out_path);
         if (!old || strcmp(old, text) != 0) {
             /* OUT.relative_to(ROOT) prints with the Windows separator */
-            printf("src\\sel_move_name.c is out of date: run tools/sel_move_names.py\n");
+            printf("src\\sel_move_name.c is out of date: run tools/c/build/sel_move_names\n");
             rc = 1;
         }
         free(old);
