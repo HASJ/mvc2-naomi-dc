@@ -33,6 +33,7 @@ The build must stay free of warnings (`-Wall -Wextra -Wpedantic -Wshadow -Wstric
 - `move_catalog`: with `move_catalog_cmd.c`, `move_catalog_walk.c` and `move_catalog_r2.c`, the first half of `move_catalog.py`, everything above `_derive_move`: the data model, `parse_forms`, the names and labels, the command readers, `_dfs_collect` and `_resolve_spawn`, the version sets and level maps, and the `routine_2` and assist readers. `lib/dump_catalog1.c/.h` and `reader_dump --section catalog1` write its sweep (`catalog1/sweep/<stem>.txt`; `MVC2_DUMP_SAMPLE=K` takes every K-th function). `_title` and `short_comment` handle ASCII text only.
 - `throw_states`: `throw_states.py`, the throws a character's code starts (`extract_throw_specs`, `extract_chain_states`, `ThrowSpec`). The `eval` of its integer tables is a reader of ints, lists and the integer operators, and it stops the program on any other value.
 - `mismatch_triage`: the triage of `mismatch_triage.py`, the library in `lib/mismatch_triage.c` and the program `mismatch_triage` with its commands `ledger`, `rows` and `gate`, their argparse texts and exit codes, and a `--root <dir>` option the Python lacks. It writes the Python's output byte for byte on every version of `mismatches.json` in the history and on hand-made sets.
+- `mod_version`: `tools/version.py`, the mod's version `v0.A.B.C.D` in `VERSION` (read with the Python's check of the form and its `repr` in the message, show, the four bumps, `tag`). `mod_version_tag` runs git only when `ROOT/.git` exists and `git rev-parse --show-toplevel` reports ROOT itself, so git never acts on a parent repository, and git runs without `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and `GIT_OBJECT_DIRECTORY` (stricter than the Python, which passes them on). git is started with `CreateProcessA` and `CREATE_NO_WINDOW`.
 - `c_data`: the character data reader and writer of `c_data.py`. It parses `data/*.c`, `include/plXX_def.h` and `src/s_plXX.c`, compiles the four character binaries, edits boxes, and saves the `.c` files and the tables in `pl_act.c`, `pl_bounce.c` and `pl_com.c`.
 - `pyfloat`: Python's float conversions: `float(str)` (underscores, `inf` and `nan`, Unicode spaces and digits), `repr` and `str`, `format(x, spec)` without `,`, `_` or `n`, `round(x, n)`, and `fmt % x` for one `e`, `E`, `f`, `F`, `g` or `G` conversion. All of them are exact, with big integers, so halfway cases and the shortest `repr` match Python. The 32-bit mingw `strtod` is not correctly rounded, so no module uses `strtod` or a `printf` float format. `pyfloat.h` lists the limits.
 - `pyjson`: Python's `json` module: `pyjson_loads` (with the same `JSONDecodeError` texts), `pyjson_dumps` (indent, `sort_keys`, `ensure_ascii`, float `repr`) and `pyjson_equal` (`==`), over a value tree whose objects keep insertion order. Integers are int64 only, and a lone surrogate is an error. Its numbers go through `pyfloat`.
@@ -45,3 +46,13 @@ reader_dump --root <repo> --out <dir> [--section csrc|cdata|pldat|walk|throw|all
 ```
 
 `--root` defaults to the first directory upward from the current one that holds `tools/c/CMakeLists.txt`. `all` includes `walk` and `throw`. `--chars` has no effect on `csrc` and `walk`. The dump is compared with the output of a scratch Python script that calls the real Python module. Those scripts, and the replay programs that check calls recorded from the Python, are kept out of the tree.
+
+## mod_version
+
+```
+mod_version [--root DIR]               prints the version
+mod_version [--root DIR] bump KIND     KIND: roadmap, major, minor or fix; writes VERSION and prints it
+mod_version [--root DIR] tag           tags HEAD with the version, after checking its subject starts with it
+```
+
+The output, messages and exit codes are those of `tools/version.py`, with `mod_version:` in place of `version.py:`. Without `--root`, the root is the nearest directory upward from the current one that holds a file `VERSION` and an entry `.git`.
