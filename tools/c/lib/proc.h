@@ -23,6 +23,8 @@ typedef struct {
     size_t nenv;
     unsigned long timeout_ms; /* 0: wait as long as the child runs */
     const char *cwd;          /* NULL: this process's current directory */
+    bool use_show_window;
+    int show_window; /* the wShowWindow when use_show_window, e.g. 7 (SW_SHOWMINNOACTIVE) */
 } ProcOptions;
 
 typedef struct {

@@ -1,15 +1,9 @@
-/* The output validation mode of tools/gen_movelists.py. */
-#include <inttypes.h>
+/* Movelist writers and output validation from tools/gen_movelists.py. */
 #include <stdio.h>
 #include <string.h>
 
+#include "gen_page.h"
 #include "mod_version.h"
-#include "util.h"
-
-#define ALL_CHARS 0x3b
-#define MAX_FIELD 7
-
-typedef VEC(int64_t) CharIds;
 
 typedef struct {
     char *text;
@@ -50,14 +44,6 @@ static size_t split_tabs(char *line, char **fields, size_t cap)
     return count;
 }
 
-static bool utf8_field_fits(const char *value)
-{
-    size_t width = 0;
-    for (const unsigned char *p = (const unsigned char *)value; *p; p++)
-        if ((*p & 0xc0) != 0x80) width++;
-    return width && width <= MAX_FIELD;
-}
-
 static bool valid_section(const char *section)
 {
     return !strcmp(section, "NORM") || !strcmp(section, "CMD") ||
@@ -69,35 +55,6 @@ static int64_t char_id(const char *text)
     int64_t id;
     if (!util_py_int(text, 16, &id)) util_die("invalid hexadecimal character id: %s", text);
     return id;
-}
-
-static CharIds parse_chars(const char *spec)
-{
-    CharIds ids = {0};
-    if (!spec || !*spec) {
-        for (int64_t id = 0; id < ALL_CHARS; id++) VEC_PUSH(&ids, id);
-        return ids;
-    }
-
-    char *copy = util_xstrdup(spec);
-    char *token = copy;
-    for (;;) {
-        char *comma = strchr(token, ',');
-        if (comma) *comma = '\0';
-        if (token[strspn(token, " \t\n\r\v\f")])
-            VEC_PUSH(&ids, char_id(token));
-        if (!comma) break;
-        token = comma + 1;
-    }
-    free(copy);
-    return ids;
-}
-
-static void format_id(int64_t id, char buf[24])
-{
-    uint64_t magnitude = id < 0 ? (uint64_t)(-(id + 1)) + 1 : (uint64_t)id;
-    if (id < 0) snprintf(buf, 24, "-%" PRIx64, magnitude);
-    else snprintf(buf, 24, "%02" PRIx64, magnitude);
 }
 
 static char *windows_path(const char *base, const char *relative)
@@ -112,7 +69,7 @@ static char *windows_path(const char *base, const char *relative)
 static void check_jobs(const char *jobs_dir, int64_t cid, size_t *errors)
 {
     char id[24], name[64];
-    format_id(cid, id);
+    gen_page_format_id(cid, id);
     snprintf(name, sizeof name, "movelist_measure_jobs/char_%s.txt", id);
     char *path = windows_path(jobs_dir, name + strlen("movelist_measure_jobs/"));
     Lines lines = read_lines(path);
@@ -179,7 +136,8 @@ static void check_move(char *const *f, const char *name, size_t line, size_t *er
         (*errors)++;
     }
     for (size_t i = 4; i <= 8; i++) {
-        if (utf8_field_fits(f[i])) continue;
+        size_t width = gen_page_text_width(f[i]);
+        if (width && width <= GEN_MAX_FIELD) continue;
         char *repr = mod_version_repr(f[i], strlen(f[i]));
         printf("FAIL %s:%zu: field %s\n", name, line, repr);
         free(repr);
@@ -190,7 +148,7 @@ static void check_move(char *const *f, const char *name, size_t line, size_t *er
 static void check_page(const char *ml_dir, const char *docs_dir, int64_t cid, size_t *errors)
 {
     char id[24], name[40], pattern[40];
-    format_id(cid, id);
+    gen_page_format_id(cid, id);
     snprintf(name, sizeof name, "char_%s.ml", id);
     char *path = windows_path(ml_dir, name);
     Lines lines = read_lines(path);
@@ -239,7 +197,7 @@ static void check_page(const char *ml_dir, const char *docs_dir, int64_t cid, si
     strlist_free(&text_pages);
 }
 
-static int check_outputs(const char *root, const CharIds *chars)
+static int check_outputs(const char *root, const GenCharIds *chars)
 {
     char *jobs = windows_path(root, "tools/movelist_measure_jobs");
     char *ml_dir = windows_path(root, "ports/port/dist/movelists");
@@ -267,26 +225,41 @@ static int check_outputs(const char *root, const CharIds *chars)
 
 int main(int argc, char **argv)
 {
-    const char *spec = NULL, *out_root = NULL;
-    bool check = false;
-    const char *usage = "usage: gen_movelists --check [--chars IDS] [--out-root DIR]\n";
+    const char *spec = NULL, *out_root = NULL, *page_dir = NULL, *measured_path = NULL;
+    const char *repo_root = NULL, *disc = NULL;
+    bool check = false, no_measured = false;
+    const char *usage = "usage: gen_movelists [--check | --pages DIR] [--chars IDS] [--out-root DIR]\n"
+                        "                     [--merge-measured PATH] [--no-measured]\n";
 
     for (int i = 1; i < argc; i++) {
         const char *arg = argv[i];
         if (!strcmp(arg, "-h") || !strcmp(arg, "--help")) {
             fputs(usage, stdout);
-            puts("Validate the generated movelist outputs.");
+            puts("Write or validate the generated movelist outputs.");
             return 0;
         }
         if (!strcmp(arg, "--check")) {
             check = true;
             continue;
         }
+        if (!strcmp(arg, "--no-measured")) {
+            no_measured = true;
+            continue;
+        }
+
         const char *eq = strchr(arg, '=');
         size_t len = eq ? (size_t)(eq - arg) : strlen(arg);
+        const struct { const char *name; const char **value; } options[] = {
+            {"--chars", &spec}, {"--out-root", &out_root}, {"--pages", &page_dir},
+            {"--merge-measured", &measured_path}, {"--disc", &disc}, {"--repo-root", &repo_root},
+        };
         const char **option = NULL;
-        if (len == 7 && !strncmp(arg, "--chars", len)) option = &spec;
-        if (len == 10 && !strncmp(arg, "--out-root", len)) option = &out_root;
+        for (size_t j = 0; j < sizeof options / sizeof *options; j++) {
+            if (strlen(options[j].name) == len && !strncmp(arg, options[j].name, len)) {
+                option = options[j].value;
+                break;
+            }
+        }
         if (option && eq) *option = eq + 1;
         else if (option && i + 1 < argc && strncmp(argv[i + 1], "--", 2)) *option = argv[++i];
         else {
@@ -295,7 +268,7 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    if (!check) {
+    if (!check && !page_dir) {
         fputs(usage, stderr);
         return 2;
     }
@@ -306,8 +279,41 @@ int main(int argc, char **argv)
         if (!root) util_die("no repository found above the current directory");
         out_root = root;
     }
-    CharIds chars = parse_chars(spec);
-    int result = check_outputs(out_root, &chars);
+    GenCharIds chars = gen_page_parse_chars(spec);
+    int result = 0;
+    if (check) {
+        result = check_outputs(out_root, &chars);
+    } else {
+        GenOutputs outs = gen_outputs_under(out_root);
+        GenPages pages = {0};
+        size_t rows = 0;
+        for (size_t i = 0; i < chars.n; i++) {
+            char *path = gen_outputs_char_file(page_dir, chars.v[i], ".json");
+            GenCharPage page = gen_page_read(path);
+            free(path);
+            rows += page.rows.n;
+            VEC_PUSH(&pages, page);
+        }
+        if (!measured_path && !no_measured && util_file_exists(outs.measured)) measured_path = outs.measured;
+        PyJson *mismatches = NULL;
+        if (measured_path) {
+            GenMeasurements measured = gen_merge_parse_measured(measured_path);
+            mismatches = gen_merge_measured(&pages, &measured);
+            gen_merge_measurements_free(&measured);
+        }
+        gen_outputs_write_all(&pages, &outs, spec && *spec);
+        if (mismatches) {
+            char *folder = util_path_join(outs.docs_dir, "mismatches");
+            gen_outputs_write_mismatches(folder, mismatches, spec && *spec ? &chars : NULL);
+            free(folder);
+        }
+        printf("%zu characters, %zu rows", pages.n, rows);
+        if (mismatches) printf(", %zu mismatches", pyjson_arr_len(mismatches));
+        putchar('\n');
+        pyjson_free(mismatches);
+        gen_pages_free(&pages);
+        gen_outputs_free(&outs);
+    }
     VEC_FREE(&chars);
     free(root);
     return result;

@@ -226,6 +226,10 @@ bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, Proc
     memset(&si, 0, sizeof si);
     si.cb = sizeof si;
     si.dwFlags = STARTF_USESTDHANDLES;
+    if (opt && opt->use_show_window) {
+        si.dwFlags |= STARTF_USESHOWWINDOW;
+        si.wShowWindow = (WORD)opt->show_window;
+    }
     si.hStdInput = h[4] == INVALID_HANDLE_VALUE ? NULL : h[4];
     si.hStdOutput = h[1];
     si.hStdError = h[3];
