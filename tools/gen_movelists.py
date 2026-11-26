@@ -1820,6 +1820,11 @@ def build_moves(
             sts = [(s.group, s.anim, s.effect) for s in m.states_for(vkey, air=air)]
             routines = {(s.group, s.anim): tuple(s.funcs) for s in m.states_for(vkey, air=air) if s.funcs}
             level = move_level(m, vkey)
+            level_key = m.versions[0].key if vkey == "*" and m.versions else vkey
+            if hyper and level_key not in m.version_levels and re.search(r"\+(PP|KK)(/|$)", display):
+                # both buttons of the group are held, so a heavy one is among them: `com_sw_set` sets the light level first and
+                # the heavy level after it (`src/pl_com.c:1449-1450`), and no input plays the light one
+                level = 1
             sp_type = move_sp_type(data.char_id, m.sp_types)
             # P1 on the left of P2 faces right: `pl_dir` 1 (`src/pl_main.c:208`, `pl_dir_set` `src/pl_act.c:570-579`)
             facing = None if "left" in str(ov.get("setup") or "").split(",") + [str(ov.get("distance") or "")] else 1
