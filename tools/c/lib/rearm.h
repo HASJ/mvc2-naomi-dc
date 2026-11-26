@@ -1,11 +1,8 @@
-/* rearm: the C port of tools/move_editor/rearm.py from the top to the end of `_advantage`, and `lever_of`,
- * `command_group` and `command_nml`. Where a normal's last hit lands when its move routine re-arms the attack
- * (`HIT_RESET`) on an animation mark, and the advantage a page row gets from it. The routine-run half (`run_*`) is not
- * here.
+/* rearm: the C port of tools/move_editor/rearm.py. It reads a move's re-armed hits and their advantage.
  *
  * rearm.c holds the reader (`Rearm`, the sites, `_ShortCircuit` and `_Watch` as CtInterpHooks on code_timing's path
  * runner, `rearms_in`, `normal_rearm`, `normal_prm_clear`); rearm_hit.c holds `last_hit`, `advantage` and the three
- * notation helpers.
+ * notation helpers. rearm_run.c holds the routine-run hits, movement, guard push and advantage.
  *
  * The module keeps its own unknown_log (`rearm.unknown_log`), apart from code_timing's. A Python None is a false
  * return. */
@@ -18,6 +15,8 @@
 #include "c_data.h"
 #include "code_timing.h"
 #include "frame_data.h"
+#include "routine_run.h"
+#include "shot_hit.h"
 #include "util.h"
 
 /* ---- unknown_log ---- */
@@ -110,6 +109,22 @@ typedef struct RearmNml {
  * None. */
 bool rearm_advantage(const FdPlDatCharData *data, const FdState *states, size_t n_states, const FdTiming *timing,
                      bool has_atck, int64_t atck_no, const FdI64Map *ref_damage, const RearmNml *nml, FdAdvantage *out);
+
+/* ---- the routine-run hits and advantage ---- */
+
+/* False for None. Free the result vector with VEC_FREE. */
+bool rearm_run_fighter_hits(const RrIntVec *active, const RrHitRecVec *resets, RrOptInt first_atck,
+                            RrHitRecVec *out);
+bool rearm_run_moves(const RrMovedVec *moved, int32_t first, int32_t last);
+bool rearm_run_pushes_by_place(const RrHitRecVec *hits, const RrHitRecVec *resets, const RrOptIntVec *attrs);
+
+/* run/timing/shot NULL and an unknown atck_no denote Python None. */
+bool rearm_run_advantage(const FdPlDatCharData *data, const RrRoutineRun *run, const FdTiming *timing,
+                         RrOptInt atck_no, const FdI64Map *ref_damage, const ShotHit *shot, FdAdvantage *out);
+/* The vector owns its storage (VEC_FREE). Its hit rows are borrowed from data. */
+typedef VEC(const HitData *) RearmHitRows;
+RearmHitRows rearm_run_other_hits(const FdPlDatCharData *data, const RrRoutineRun *run, const FdTiming *timing,
+                                 RrOptInt atck_no);
 
 /* ---- the notation helpers ---- */
 

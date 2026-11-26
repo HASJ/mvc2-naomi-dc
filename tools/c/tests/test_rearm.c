@@ -415,6 +415,135 @@ static void test_late_rearm_hits_a_tick_later(void)
     rearm_last_hit_free(&h);
 }
 
+/* RunHitsTests: one contact per reset, in reset order. */
+#define RUN_VECTOR(a) {a, sizeof a / sizeof *a, sizeof a / sizeof *a}
+
+static void check_fighter_hits(const RrIntVec *active, const RrHitRecVec *resets, bool found,
+                               const RrHitRecVec *expected)
+{
+    RrHitRecVec got;
+    CHECK_INT_EQ(rearm_run_fighter_hits(active, resets, (RrOptInt){true, 3}, &got), found);
+    CHECK_INT_EQ(got.n, expected->n);
+    for (size_t i = 0; i < got.n && i < expected->n; i++) {
+        CHECK_INT_EQ(got.v[i].tick, expected->v[i].tick);
+        CHECK_INT_EQ(got.v[i].atck_no.known, expected->v[i].atck_no.known);
+        CHECK_INT_EQ(got.v[i].atck_no.v, expected->v[i].atck_no.v);
+    }
+    VEC_FREE(&got);
+}
+
+static void test_run_fighter_hits(void)
+{
+    int32_t active1[] = {5, 6, 7, 8, 9, 12, 13, 14};
+    RrHitRec resets1[] = {{1, {true, 3}}, {7, {true, 4}}, {12, {true, 5}}};
+    RrHitRec expected1[] = {{5, {true, 3}}, {7, {true, 4}}, {12, {true, 5}}};
+    check_fighter_hits(&(RrIntVec)RUN_VECTOR(active1), &(RrHitRecVec)RUN_VECTOR(resets1), true,
+                       &(RrHitRecVec)RUN_VECTOR(expected1));
+
+    int32_t active2[] = {5, 6, 12};
+    RrHitRec resets2[] = {{1, {true, 3}}, {10, {true, 4}}, {12, {true, 5}}};
+    RrHitRec expected2[] = {{5, {true, 3}}, {12, {true, 5}}};
+    check_fighter_hits(&(RrIntVec)RUN_VECTOR(active2), &(RrHitRecVec)RUN_VECTOR(resets2), true,
+                       &(RrHitRecVec)RUN_VECTOR(expected2));
+
+    int32_t active3[] = {2, 3, 9};
+    RrHitRec resets3[] = {{8, {true, 6}}};
+    RrHitRec expected3[] = {{2, {true, 3}}, {9, {true, 6}}};
+    check_fighter_hits(&(RrIntVec)RUN_VECTOR(active3), &(RrHitRecVec)RUN_VECTOR(resets3), true,
+                       &(RrHitRecVec)RUN_VECTOR(expected3));
+
+    RrHitRec resets4[] = {{1, {true, 3}}};
+    check_fighter_hits(&(RrIntVec){0}, &(RrHitRecVec)RUN_VECTOR(resets4), false, &(RrHitRecVec){0});
+}
+
+static void test_run_motion(void)
+{
+    RrMoved speed[] = {{12, "speed"}}, first[] = {{10, "speed"}};
+    RrMoved ignored[] = {{12, "speed0"}, {13, "const"}};
+    RrMoved late[] = {{21, "set"}}, main_move[] = {{0, "main"}};
+    CHECK(rearm_run_moves(&(RrMovedVec)RUN_VECTOR(speed), 10, 20));
+    CHECK(!rearm_run_moves(&(RrMovedVec)RUN_VECTOR(first), 10, 20));
+    CHECK(!rearm_run_moves(&(RrMovedVec)RUN_VECTOR(ignored), 10, 20));
+    CHECK(!rearm_run_moves(&(RrMovedVec)RUN_VECTOR(late), 10, 20));
+    CHECK(rearm_run_moves(&(RrMovedVec)RUN_VECTOR(main_move), 10, 20));
+}
+
+static void test_run_pushes(void)
+{
+    RrHitRec tatsu_hits[] = {{29, {true, 1}}, {40, {true, 2}}};
+    RrHitRec tatsu_resets[] = {{1, {true, 1}}, {40, {true, 2}}, {127, {true, 0x83}}};
+    RrOptInt tatsu_attrs[] = {{true, 0x10}, {true, 0x10}, {true, 0}};
+    CHECK(rearm_run_pushes_by_place(&(RrHitRecVec)RUN_VECTOR(tatsu_hits),
+                                    &(RrHitRecVec)RUN_VECTOR(tatsu_resets),
+                                    &(RrOptIntVec)RUN_VECTOR(tatsu_attrs)));
+    RrHitRec spine_hits[] = {{16, {true, 0x31}}, {20, {true, 0x32}}};
+    RrHitRec spine_resets[] = {{1, {true, 0x31}}, {20, {true, 0x32}}, {28, {true, 0x33}}};
+    RrOptInt cleared[] = {{true, 0}, {true, 0}, {true, 0}};
+    CHECK(!rearm_run_pushes_by_place(&(RrHitRecVec)RUN_VECTOR(spine_hits),
+                                     &(RrHitRecVec)RUN_VECTOR(spine_resets),
+                                     &(RrOptIntVec)RUN_VECTOR(cleared)));
+    RrHitRec hit[] = {{16, {true, 1}}}, reset[] = {{1, {true, 1}}}, early[] = {{0, {true, 1}}};
+    RrOptInt unknown[] = {{false, 0}}, known[] = {{true, 0x10}};
+    CHECK(!rearm_run_pushes_by_place(&(RrHitRecVec)RUN_VECTOR(hit), &(RrHitRecVec)RUN_VECTOR(reset),
+                                     &(RrOptIntVec)RUN_VECTOR(unknown)));
+    CHECK(!rearm_run_pushes_by_place(&(RrHitRecVec)RUN_VECTOR(hit), &(RrHitRecVec)RUN_VECTOR(reset),
+                                     &(RrOptIntVec){0}));
+    CHECK(!rearm_run_pushes_by_place(&(RrHitRecVec)RUN_VECTOR(early), &(RrHitRecVec)RUN_VECTOR(reset),
+                                     &(RrOptIntVec)RUN_VECTOR(known)));
+}
+#undef RUN_VECTOR
+
+static void test_earlier_hit_reaction(void)
+{
+    char *disc = frame_data_default_disc_dir(test_root());
+    char *archive = frame_data_pl_dat_path(1, disc);
+    bool has_disc = util_file_exists(archive);
+    free(archive);
+    free(disc);
+    if (!has_disc) return;
+
+    FdPlDatCharData ryu = {0}, zangief = {0};
+    char *error = NULL;
+    FdStatus st = frame_data_load_char_binary(test_root(), 1, NULL, &zangief, &error);
+    CHECK_INT_EQ(st, FD_OK);
+    free(error);
+    if (st != FD_OK) return;
+    error = NULL;
+    st = frame_data_load_char_binary(test_root(), 0, NULL, &ryu, &error);
+    CHECK_INT_EQ(st, FD_OK);
+    free(error);
+    if (st == FD_OK) {
+        const HitData *first = frame_data_hit(&zangief, 0x05), *last = frame_data_hit(&zangief, 0x19);
+        CHECK(first && last);
+        if (first && last) {
+            char tag[24];
+            CHECK_STR_EQ(frame_data_reaction_tag(first, tag), "Launch");
+            CHECK(frame_data_reaction_tag(last, tag) == NULL);
+            FdI64Map ref = {0};
+            frame_data_damage_durations(&ryu, &ref);
+            FdTiming timing;
+            frame_data_timing_init(&timing);
+            timing.has_startup = true;
+            timing.startup = 5;
+            timing.total = 48;
+            timing.hit_tick = 13;
+            timing.hit_row = 0;
+            VEC_PUSH(&timing.rows, ((FdRow){48, 0, 0}));
+            FdAdvantage alone, both;
+            const HitData *others[] = {first};
+            frame_data_compute_advantage(&timing, last, &ref, 13, true, 0, NULL, 0, NULL, true, &alone);
+            frame_data_compute_advantage(&timing, last, &ref, 13, true, 0, others, 1, NULL, true, &both);
+            CHECK(strcmp(alone.on_hit, "Launch") != 0);
+            CHECK_STR_EQ(both.on_hit, "Launch");
+            CHECK_STR_EQ(both.on_block, alone.on_block);
+            frame_data_timing_free(&timing);
+            frame_data_map_free(&ref);
+        }
+        frame_data_free(&ryu);
+    }
+    frame_data_free(&zangief);
+}
+
 void suite_rearm(void)
 {
     calc_root_set(test_root());
@@ -444,6 +573,10 @@ void suite_rearm(void)
     test_last_rearm_an_attack_box_follows();
     test_no_rearm_hit_is_none();
     test_late_rearm_hits_a_tick_later();
+    test_run_fighter_hits();
+    test_run_motion();
+    test_run_pushes();
+    test_earlier_hit_reaction();
     rearm_log_clear();
     code_timing_log_clear();
 }
