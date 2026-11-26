@@ -263,7 +263,7 @@ class OtherHitsTests(unittest.TestCase):
 
 @need_disc
 class RearmRowTests(unittest.TestCase):
-    """Page rows whose measured advantage (`tools/movelist_measured.txt`) the rule gives, hit and block."""
+    """Page rows whose measured advantage (`tools/movelist_measured/`) the rule gives, hit and block."""
 
     MEASURED = {
         "00": {"norm_5mk": ("-5", "-10"), "cmd_6_hp": ("+1", "-6")},  # Ryu 5MK, forward HP
@@ -372,7 +372,7 @@ class RunPushTests(unittest.TestCase):
 
 class RunAdvantageRowTests(unittest.TestCase):
     """Page rows the routine run times: the advantage takes the run's total and the tick of the last hit the run lists
-    (task 4.6, items 1 to 3). Measured: `tools/movelist_measured.txt`."""
+    (task 4.6, items 1 to 3). Measured: `tools/movelist_measured/`."""
 
     MEASURED = {
         # Yoga Flame: LP's flame counts timer0 20, which runs out before its cg_type row, so it hits once; HP's counts 60 and

@@ -459,24 +459,24 @@ BEFORE = {
     (0x00, "sp_shinkuu:*"): {"st": "28", "act": "-", "rec": "57", "hit": "KD", "blk": "-40"},
     (0x03, "sp_illusion:*"): {"st": "31", "act": "8", "rec": "-", "hit": "-", "blk": "-"},
     # round 9 (task 9a): pl11_main now runs through routine_run, which handles pl_hyper_start directly; st/act/rec/hit
-    # are the measured 17/33/32/Launch (tools/movelist_measured.txt:598); blk -47 is the calculator's current value
+    # are the measured 17/33/32/Launch (tools/movelist_measured/char_11.txt:30); blk -47 is the calculator's current value
     # (measured -17), pinned only to show the flash rule does not move it
     (0x11, "sp_hstars:*"): {"st": "17", "act": "33", "rec": "32", "hit": "Launch", "blk": "-47"},
     # round 9 (task 9a): pl11_main now runs through routine_run across all five rocket states; st/act/rec are the
-    # measured 9/4/261 (tools/movelist_measured.txt:600); hit Launch and blk -247 are the calculator's current values
+    # measured 9/4/261 (tools/movelist_measured/char_11.txt:32); hit Launch and blk -247 are the calculator's current values
     # (measured KD and -64; the blk gap is open for lane 9c), pinned only to show the flash rule does not move them
     (0x11, "sp_rocket:*"): {"st": "9", "act": "4", "rec": "261", "hit": "Launch", "blk": "-247"},
     # blk -126 to -118 at 6ad5fd9; round 9 (task 9a) pl_frame_jump during freeze moves rec 143 to 128,
-    # matching the measured rec 128 (tools/movelist_measured.txt:149); act "-" and blk -118 are the calculator's
+    # matching the measured rec 128 (tools/movelist_measured/char_03.txt:30); act "-" and blk -118 are the calculator's
     # current values (measured 1 and -40)
     (0x03, "sp_shower:*"): {"st": "33", "act": "-", "rec": "128", "hit": "KD", "blk": "-118"},
     # rec 14 to 56 at c2c9e26 (the float32 routine run), which is the measured rec 56
-    # (tools/movelist_measured.txt:429); blk follows the longer rec
+    # (tools/movelist_measured/char_0b.txt:29); blk follows the longer rec
     # (-18 to -60, measured -54, a situational cause); hit -53 to Launch at b21f0fa (each re-arm's reaction), which
     # is the measured Launch
     (0x0B, "sp_hstars:*"): {"st": "12", "act": "64(38)", "rec": "56", "hit": "Launch", "blk": "-60"},
     # round 9 (task 9a): COL_WORK in pl08_main now runs sp_maelstrom through routine_run; st/act/rec/hit are the
-    # measured 12/53(38)/58/KD (tools/movelist_measured.txt:339); blk -48 is the calculator's current value
+    # measured 12/53(38)/58/KD (tools/movelist_measured/char_08.txt:33); blk -48 is the calculator's current value
     # (measured -93), pinned only to show the flash rule does not move it
     (0x08, "sp_maelstrom:*"): {"st": "12", "act": "53(38)", "rec": "58", "hit": "KD", "blk": "-48"},
 }

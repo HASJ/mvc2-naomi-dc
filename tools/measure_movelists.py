@@ -5,10 +5,11 @@
     python tools/measure_movelists.py --all            # measure all 59 (several batches)
     python tools/measure_movelists.py --all --no-gen   # measure only, do not regenerate the movelists
 
-The jobs come from tools/movelist_measure_jobs.txt (written by gen_movelists.py). Characters are measured in batches
-by `mvc2dc.exe --measure-movelist=<jobs> --measure-out=<out>` run from ports/build-dist/ with no window and no focus. Results
-are merged by (character, move id) into tools/movelist_measured.txt, so characters that were not measured keep their
-earlier results; gen_movelists.py then picks that file up automatically.
+The jobs come from tools/movelist_measure_jobs/char_XX.txt, one file per character (written by gen_movelists.py).
+Characters are measured in batches by `mvc2dc.exe --measure-movelist=<jobs> --measure-out=<out>` run from ports/build-dist/
+with no window and no focus. Results are merged by (character, move id) into tools/movelist_measured/char_XX.txt, one
+file per character (only the files whose text changed are written), so characters that were not measured keep their
+earlier results; gen_movelists.py then picks that folder up automatically.
 """
 
 from __future__ import annotations
@@ -101,6 +102,26 @@ def render_results(rows: Dict[Key, str]) -> str:
     return "\n".join([gm.RES_MAGIC] + [rows[k] for k in order]) + "\n"
 
 
+def read_results(folder: Path) -> Dict[Key, str]:
+    """The rows of every per-character result file of `folder` (empty when it is missing)."""
+    rows: Dict[Key, str] = {}
+    for _, path in gm.char_files(folder):
+        rows.update(parse_results(path.read_text(encoding="utf-8")))
+    return rows
+
+
+def write_results(folder: Path, rows: Dict[Key, str]) -> List[Path]:
+    """One result file per character of `rows`; only a file whose text changed is written. Returns the files written."""
+    written = []
+    for cid in sorted({k[0] for k in rows}):
+        path = gm.char_file(folder, cid)
+        text = render_results({k: v for k, v in rows.items() if k[0] == cid})
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            gm.write_text(path, text)
+            written.append(path)
+    return written
+
+
 def summarize(rows: Iterable[str]) -> Dict[str, int]:
     counts: Dict[str, int] = {}
     for line in rows:
@@ -155,13 +176,13 @@ def run_batch(dist: Path, jobs_name: str, out_name: str, timeout: int) -> Tuple[
 def measure(
     chars: Sequence[int],
     dist: Path,
-    jobs_path: Path,
+    jobs_dir: Path,
     batch: int,
     timeout: int,
     runner=run_batch,
 ) -> Tuple[Dict[Key, str], List[str]]:
-    """Measures `chars`; returns (new result rows, problems)."""
-    blocks = parse_jobs(jobs_path.read_text(encoding="utf-8"))
+    """Measures `chars` with their job files in `jobs_dir`; returns (new result rows, problems)."""
+    blocks = parse_jobs(gm.read_jobs(jobs_dir, chars))
     missing = [c for c in chars if c not in blocks]
     problems = [f"no jobs for character {c:02x}" for c in missing]
     todo = [c for c in chars if c in blocks]
@@ -194,7 +215,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     which = ap.add_mutually_exclusive_group(required=True)
     which.add_argument("--chars", help="comma-separated hex ids, e.g. 00,05")
-    which.add_argument("--all", action="store_true", help="measure every character in the job manifest")
+    which.add_argument("--all", action="store_true", help="measure every character that has a job file")
     ap.add_argument("--batch", type=int, default=DEFAULT_BATCH, help="characters per game run (default %(default)s)")
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="seconds per game run (default %(default)s)")
     ap.add_argument("--no-gen", action="store_true", help="do not regenerate the movelists afterwards")
@@ -210,14 +231,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not outs.jobs.exists():
         print(f"FAIL {outs.jobs} is missing: run tools/gen_movelists.py first", file=sys.stderr)
         return 2
-    blocks = parse_jobs(outs.jobs.read_text(encoding="utf-8"))
-    chars = sorted(blocks) if args.all else gm.parse_chars(args.chars)
+    chars = [cid for cid, _ in gm.char_files(outs.jobs)] if args.all else gm.parse_chars(args.chars)
 
     new_rows, problems = measure(chars, dist, outs.jobs, args.batch, args.timeout)
-    old = parse_results(outs.measured.read_text(encoding="utf-8")) if outs.measured.exists() else {}
-    merged = merge_results(old, new_rows)
+    merged = merge_results(read_results(outs.measured), new_rows)
     if new_rows:
-        gm.write_text(outs.measured, render_results(merged))
+        write_results(outs.measured, merged)
     print(f"measured {len(new_rows)} rows for {len(chars)} characters; {outs.measured.name} now holds {len(merged)}")
     for p in problems:
         print("PROBLEM", p)

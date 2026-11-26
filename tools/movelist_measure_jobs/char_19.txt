@@ -1,0 +1,26 @@
+MVC2MJOB 1
+CHAR	19	Abyss (Form 2)
+JOB	norm_5lp	NORM	5LP	none	skip
+JOB	norm_5mp	NORM	5MP	none	skip
+JOB	norm_5hp	NORM	5HP	none	skip
+JOB	norm_5lk	NORM	5LK	none	skip
+JOB	norm_5mk	NORM	5MK	none	skip
+JOB	norm_5hk	NORM	5HK	none	skip
+JOB	norm_2lp	NORM	2LP	none	skip
+JOB	norm_2mp	NORM	2MP	none	skip
+JOB	norm_2hp	NORM	2HP	none	skip
+JOB	norm_2lk	NORM	2LK	none	skip
+JOB	norm_2mk	NORM	2MK	none	skip
+JOB	norm_2hk	NORM	2HK	none	skip
+JOB	norm_jlp	NORM	j.LP	none	skip
+JOB	norm_jmp	NORM	j.MP	none	skip
+JOB	norm_jhp	NORM	j.HP	none	skip
+JOB	norm_jlk	NORM	j.LK	none	skip
+JOB	norm_jmk	NORM	j.MK	none	skip
+JOB	norm_jhk	NORM	j.HK	none	skip
+JOB	sp_bubble:*	SPEC	214+LK	none	close
+JOB	sp_beam:LP	SPEC	236+LP	auto	close
+JOB	sp_beam:HP	SPEC	236+HP	auto	close
+JOB	sp_blast:LK	SPEC	236+LK	auto	close
+JOB	sp_blast:HK	SPEC	236+HK	auto	close
+JOB	sp_storm:*	HYPER	214+PP	auto	close,gauge:3

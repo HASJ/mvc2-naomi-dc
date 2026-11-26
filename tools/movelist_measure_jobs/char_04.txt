@@ -1,0 +1,39 @@
+MVC2MJOB 1
+CHAR	04	Anakaris
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	none	skip
+JOB	norm_jmk	NORM	j.MK	none	skip
+JOB	norm_jhk	NORM	j.HK	none	skip
+JOB	cmd_4_lk	CMD	4+LK	stand	close
+JOB	cmd_j_1_3lk	CMD	j.1LK	stand	close,air:12
+JOB	cmd_j_1_3hk	CMD	j.1HK	stand	close,air:12
+JOB	cmd_j_2lk	CMD	j.2LK	stand	close,air:12
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
+JOB	cmd_j_6lk	CMD	j.6LK	stand	close,air:12
+JOB	cmd_j_6hk	CMD	j.6HK	stand	close,air:12
+JOB	sp_coffin:L	SPEC	22+LP	none	close,non_attack
+JOB	sp_coffin:H	SPEC	22+HP	none	close,non_attack
+JOB	sp_judgement:LK	SPEC	air 236+LK	none	close,air:12,non_attack
+JOB	sp_judgement:HK	SPEC	air 236+HK	none	close,air:12,non_attack
+JOB	sp_cobra:LP	SPEC	4,6+LP	auto	close
+JOB	sp_cobra:HP	SPEC	4,6+HP	auto	close
+JOB	sp_mummy:LP	SPEC	236+LP	none	mid,non_attack
+JOB	sp_mummy:HP	SPEC	236+HP	none	mid,non_attack
+JOB	sp_magic:*	HYPER	HK,LP,2,LK,HP	none	close,gauge:3,non_attack
+JOB	sp_cobras:*	HYPER	4,6+PP	none	close,gauge:3,non_attack
+JOB	sp_illusion:*	HYPER	HP	auto	close,gauge:3,pre:LP;LP;6;LK|0,control_phase:3,control_entry
+JOB	sp_coffins:*	HYPER	22+PP	none	close,gauge:3,non_attack

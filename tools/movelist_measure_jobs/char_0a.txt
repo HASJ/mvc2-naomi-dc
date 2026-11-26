@@ -1,0 +1,34 @@
+MVC2MJOB 1
+CHAR	0a	Rogue
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	auto	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
+JOB	sp_repeat:LP	SPEC	236+LP	auto	close
+JOB	sp_repeat:HP	SPEC	236+HP	auto	close
+JOB	sp_leap:LK	SPEC	236+LK	none	skip
+JOB	sp_leap:HK	SPEC	236+HK	none	skip
+JOB	sp_drain:LK	SPEC	214+LK	none	close,non_attack
+JOB	sp_drain:HK	SPEC	214+HK	none	close,non_attack
+JOB	sp_screw:*	SPEC	360+LP	none	skip
+JOB	sp_rising:LP	SPEC	623+LP	auto	close
+JOB	sp_rising:HP	SPEC	623+HP	auto	close
+JOB	sp_dive:LK	SPEC	623+LK	auto	close
+JOB	sp_dive:HK	SPEC	623+HK	auto	close
+JOB	sp_sugah:*	HYPER	236+PP	crouch	close,gauge:3
+JOB	sp_shungoku:*	HYPER	LP,LP,6,LK,HP	none	skip

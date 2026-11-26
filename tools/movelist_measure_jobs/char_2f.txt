@@ -1,0 +1,26 @@
+MVC2MJOB 1
+CHAR	2f	Silver Samurai
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	crouch	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	auto	close
+JOB	norm_2mk	NORM	2MK	auto	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	sp_shuriken:*	SPEC	236+LP	auto	close
+JOB	sp_rapid:*	SPEC	LP,LP,LP,LP,LP,LP,LP,LP	auto	close
+JOB	sp_dash:*	SPEC	6+LP	auto	close,pre:623+LP;6|0
+JOB	sp_raimei:*	HYPER	236+KK	auto	close,gauge:3
+JOB	sp_hshuriken:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_elem_k:*	HYPER	214+KK	none	mid,gauge:3,non_attack

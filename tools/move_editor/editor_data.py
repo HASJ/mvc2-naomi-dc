@@ -85,17 +85,20 @@ def bounce_rules(repo_root: Path) -> list:
     return _bounce_cache[key]
 
 
-_measured_cache: Dict[Path, Tuple[Tuple[int, int], Dict[Tuple[int, str], gm.Measured]]] = {}
+_measured_cache: Dict[Path, Tuple[tuple, Dict[Tuple[int, str], gm.Measured]]] = {}
 
 
 def load_measured(repo_root: Path) -> Dict[Tuple[int, str], gm.Measured]:
-    """{(char_id, move_id): Measured} from `tools/movelist_measured.txt`, re-read only when the file changes."""
+    """{(char_id, move_id): Measured} from the per-character files of `tools/movelist_measured/`, re-read only when a
+    file is added, removed or changed."""
     path = Path(repo_root).resolve() / gm.MEASURED_NAME
     try:
-        stat = path.stat()
+        files = gm.char_files(path)
+        sig = tuple((p.name, st.st_mtime_ns, st.st_size) for _, p in files for st in (p.stat(),))
     except OSError:
         return {}
-    sig = (stat.st_mtime_ns, stat.st_size)
+    if not files:
+        return {}
     hit = _measured_cache.get(path)
     if hit is not None and hit[0] == sig:
         return hit[1]
@@ -382,7 +385,7 @@ def measure_and_sync(
 
     Runs `tools/gen_movelists.py` (the job manifest follows the installed `PLXX_DAT.BIN`), then
     `tools/measure_movelists.py --chars XX` (the game starts minimized without focus, the results merge into
-    `tools/movelist_measured.txt`, the pages are generated again), as hidden child processes. Each output line goes
+    `tools/movelist_measured/char_XX.txt`, the pages are generated again), as hidden child processes. Each output line goes
     to `on_line`. Then `ports/port/dist/movelists/char_XX.ml` is copied to `ports/build-dist/movelists/` and the
     `load_measured` cache is dropped. It takes minutes: call it from a worker thread. It touches no Tk object, and
     `on_line` runs on the calling thread."""

@@ -1,0 +1,25 @@
+MVC2MRES 1
+RES	19	norm_5lp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_5mp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_5hp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_5lk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_5mk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_5hk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_2lp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_2mp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_2hp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_2lk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_2mk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_2hk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_jlp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_jmp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_jhp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_jlk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_jmk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	norm_jhk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	sp_bubble:*	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	sp_beam:LP	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	sp_beam:HP	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	sp_blast:LK	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	sp_blast:HK	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	19	sp_storm:*	UNSELECTABLE	-	-	-	-	-	-	not_on_grid

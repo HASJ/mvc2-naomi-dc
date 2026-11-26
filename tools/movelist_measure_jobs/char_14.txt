@@ -1,0 +1,36 @@
+MVC2MJOB 1
+CHAR	14	SonSon
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	crouch	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	auto	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_6_hp	CMD	6+HP	auto	close
+JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
+JOB	sp_shienbu:*	SPEC	236+LP	auto	close
+JOB	sp_fuusetsu:*	SPEC	LP,LP,LP,LP,LP,LP,LP,LP	auto	close
+JOB	sp_seiten:LP	SPEC	623+LP	auto	close
+JOB	sp_seiten:HP	SPEC	623+HP	auto	close
+JOB	sp_hofuku:LK	SPEC	41236+LK	none	close,non_attack
+JOB	sp_hofuku:HK	SPEC	41236+HK	none	close,non_attack
+JOB	sp_hisago:*	SPEC	63214+LP	auto	close
+JOB	sp_wall:*	SPEC	214+LK	none	close,non_attack
+JOB	giant_lp:*	SPEC	LP	auto	close,gauge:3,pre:214+PP|150,no_idle,form:giant
+JOB	giant_hp:*	SPEC	HP	auto	close,gauge:3,pre:214+PP|150,no_idle,form:giant
+JOB	giant_rush:*	SPEC	LK	none	skip
+JOB	sp_tenchi:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_pow:*	HYPER	236+KK	auto	close,gauge:3
+JOB	sp_enou:*	HYPER	214+PP	auto	close,gauge:3,control_phase:1,form:giant

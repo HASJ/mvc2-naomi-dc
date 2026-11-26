@@ -1,0 +1,32 @@
+MVC2MJOB 1
+CHAR	0b	Captain America
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
+JOB	cmd_j_8hk	CMD	j.8HK	stand	close,air:12
+JOB	sp_slash:LP	SPEC	236+LP	auto	close
+JOB	sp_slash:HP	SPEC	236+HP	auto	close
+JOB	sp_stars:LP	SPEC	623+LP	auto	close
+JOB	sp_stars:HP	SPEC	623+HP	auto	close
+JOB	sp_cartwheel:*	SPEC	63214+LP	none	mid,non_attack
+JOB	sp_charge:LK	SPEC	236+LK	auto	close
+JOB	sp_charge:HK	SPEC	236+HK	auto	close
+JOB	sp_hstars:*	HYPER	623+PP	auto	close,gauge:3
+JOB	sp_justice:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_hcharge:*	HYPER	236+KK	auto	close,gauge:3

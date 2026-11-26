@@ -1,0 +1,34 @@
+MVC2MJOB 1
+CHAR	26	M. Bison
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
+JOB	sp_shot:LP	SPEC	41236+LP	auto	close
+JOB	sp_shot:HP	SPEC	41236+HP	auto	close
+JOB	sp_knee:LK	SPEC	41236+LK	auto	close
+JOB	sp_knee:HK	SPEC	41236+HK	auto	close
+JOB	sp_warp:L	SPEC	623+LP	none	mid,non_attack
+JOB	sp_warp:H	SPEC	623+HP	none	mid,non_attack
+JOB	sp_head:*	SPEC	[2]8+LK	auto	close,charge_down:50
+JOB	sp_skull:*	SPEC	[2]8+LP,w:12,LP	stand	close,charge_down:50
+JOB	sp_field:*	SPEC	63214+LP	auto	close
+JOB	sp_fly:*	SPEC	214+KK	none	mid,non_attack
+JOB	sp_nightmare:*	HYPER	236+KK	auto	close,gauge:3
+JOB	sp_crusher:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_explosion:*	HYPER	63214+PP	auto	close,gauge:3

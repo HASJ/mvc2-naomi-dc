@@ -1,0 +1,47 @@
+MVC2MJOB 1
+CHAR	1e	Akuma
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_6_hp	CMD	6+HP	stand	close
+JOB	cmd_6_hk	CMD	6+HK	auto	close
+JOB	cmd_j_8mk	CMD	j.8MK	stand	close,air:12
+JOB	cmd_j_8hk	CMD	j.8HK	stand	close,air:12
+JOB	throw_63214_hk	CMD	63214+HK	none	skip
+JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
+JOB	sp_hadou:LP	SPEC	236+LP	auto	close
+JOB	sp_hadou:HP	SPEC	236+HP	auto	close
+JOB	sp_shouryuu:LP	SPEC	623+LP	auto	close
+JOB	sp_shouryuu:HP	SPEC	623+HP	auto	close
+JOB	sp_tatsumaki:LK	SPEC	214+LK	auto	close
+JOB	sp_tatsumaki:HK	SPEC	214+HK	auto	close
+JOB	sp_jtatsumaki:LK	SPEC	air 214+LK	auto	close,air:12
+JOB	sp_jtatsumaki:HK	SPEC	air 214+HK	auto	close,air:12
+JOB	sp_zankuu:LP	SPEC	air 236+LP	auto	close,air:12
+JOB	sp_zankuu:HP	SPEC	air 236+HP	auto	close,air:12
+JOB	sp_ashura:LP	SPEC	623+PP	none	mid,non_attack
+JOB	sp_ashura:LK	SPEC	623+KK	none	mid,non_attack
+JOB	sp_ashura_b:LP	SPEC	421+PP	none	mid,non_attack
+JOB	sp_ashura_b:LK	SPEC	421+KK	none	mid,non_attack
+JOB	sp_kuujin:LK	SPEC	air 236+LK	auto	close,air:12
+JOB	sp_kuujin:HK	SPEC	air 236+HK	auto	close,air:12
+JOB	sp_tenma:*	HYPER	air 236+PP	auto	close,air:12,gauge:3
+JOB	sp_shungoku:*	HYPER	LP,LP,6,LK,HP	auto	close,gauge:3
+JOB	sp_gou_shouryuu:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_gou_hadou:*	HYPER	214+PP	auto	close,gauge:3
+JOB	sp_gou_rasen:*	HYPER	236+KK	auto	close,gauge:3

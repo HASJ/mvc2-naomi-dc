@@ -1,0 +1,33 @@
+MVC2MJOB 1
+CHAR	1a	Abyss (Form 3)
+JOB	norm_5lp	NORM	5LP	none	skip
+JOB	norm_5mp	NORM	5MP	none	skip
+JOB	norm_5hp	NORM	5HP	none	skip
+JOB	norm_5lk	NORM	5LK	none	skip
+JOB	norm_5mk	NORM	5MK	none	skip
+JOB	norm_5hk	NORM	5HK	none	skip
+JOB	norm_2lp	NORM	2LP	none	skip
+JOB	norm_2mp	NORM	2MP	none	skip
+JOB	norm_2hp	NORM	2HP	none	skip
+JOB	norm_2lk	NORM	2LK	none	skip
+JOB	norm_2mk	NORM	2MK	none	skip
+JOB	norm_2hk	NORM	2HK	none	skip
+JOB	norm_jlp	NORM	j.LP	none	skip
+JOB	norm_jmp	NORM	j.MP	none	skip
+JOB	norm_jhp	NORM	j.HP	none	skip
+JOB	norm_jlk	NORM	j.LK	none	skip
+JOB	norm_jmk	NORM	j.MK	none	skip
+JOB	norm_jhk	NORM	j.HK	none	skip
+JOB	sp_stomp:*	SPEC	236+HP	auto	close
+JOB	sp_jump:*	SPEC	236+LK	auto	close
+JOB	sp_wave:*	SPEC	236+HK	auto	close
+JOB	sp_spray:*	SPEC	214+LP	auto	close
+JOB	sp_blast:*	SPEC	214+HP	auto	close
+JOB	sp_win:*	SPEC	214+HK	none	mid,non_attack
+JOB	sp_win_voice:*	SPEC	632+LP	none	mid,non_attack
+JOB	sp_throw:*	SPEC	632+HP	auto	close
+JOB	sp_sink:LK	SPEC	632+LK	none	mid,non_attack
+JOB	sp_sink:HK	SPEC	632+LK	none	mid,non_attack
+JOB	sp_fade:*	SPEC	632+HK	none	mid,non_attack
+JOB	sp_flame:*	SPEC	623+LP	none	mid,non_attack
+JOB	sp_storm:*	HYPER	236+LP	auto	close,gauge:3

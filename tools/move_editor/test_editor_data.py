@@ -323,8 +323,8 @@ print('batch 0: ' + chars + ' ...', flush=True)
 out = root / 'ports' / 'port' / 'dist' / 'movelists'
 out.mkdir(parents=True, exist_ok=True)
 (out / ('char_' + chars + '.ml')).write_text('MVC2ML 1\\nfresh ' + chars + '\\n', encoding='utf-8', newline='\\n')
-(root / 'tools' / 'movelist_measured.txt').write_text('MVC2MRES 1\\n', encoding='utf-8', newline='\\n')
-print('measured 3 rows for 1 characters; movelist_measured.txt now holds 3')
+(root / 'tools' / 'movelist_measured' / 'char_00.txt').write_text('MVC2MRES 1\\n', encoding='utf-8', newline='\\n')
+print('measured 3 rows for 1 characters; movelist_measured now holds 3')
 %s
 sys.exit(%d)
 """
@@ -335,7 +335,8 @@ def _fake_repo(tmp: str, extra: str = "", code: int = 0) -> Path:
     (root / "tools").mkdir()
     (root / "tools" / "gen_movelists.py").write_text(_GEN_STUB, encoding="utf-8")
     (root / "tools" / "measure_movelists.py").write_text(_MEASURE_STUB % (extra, code), encoding="utf-8")
-    (root / "tools" / "movelist_measured.txt").write_text("MVC2MRES 1\n", encoding="utf-8")
+    (root / "tools" / "movelist_measured").mkdir()
+    (root / "tools" / "movelist_measured" / "char_00.txt").write_text("MVC2MRES 1\n", encoding="utf-8")
     return root
 
 
@@ -451,7 +452,7 @@ class MeasuredPageValuesTests(unittest.TestCase):
         self.assertLessEqual(max(len(v) for v in out.values()), gm.MAX_FIELD)
 
     def test_equals_what_merge_measured_puts_on_the_page(self) -> None:
-        """Every OK result of the real `tools/movelist_measured.txt` of the 56 playable characters: the row that
+        """Every OK result of the real `tools/movelist_measured/` of the 56 playable characters: the row that
         `merge_measured` fills holds exactly the helper's values (computed before the merge)."""
         ref = ed.ref_damage(REPO)
         rules = c_data.parse_bounce_rules(REPO)

@@ -160,7 +160,7 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "category": "Filter the Action / State dropdown by animation group (e.g. Standing Punches, Special Moves, Projectiles).",
     "action": "Select a specific animation sequence / state ([Group:Index] Name). Use the Move dropdown to see all states that belong to the same special/hyper move.",
     "move": "The moves of this character's movelist page, grouped by category (Normals, Specials, Hypers, Assists, ...). Picking one opens its animation state; a move the game never starts is tagged [UNUSED IN ENGINE]. Specials and hypers group their projectiles/shadow clones (e.g. Vajra, Warp, Formation A).",
-    "live_cm": "[C] is the selected move's frame data computed from the data in the editor (edits included): startup, active, recovery, advantage on hit and on block. [M] is what the headless harness measured in the game (tools/movelist_measured.txt). A column where they differ is highlighted. Measure: is the recipe the harness used (setup, input, guard).",
+    "live_cm": "[C] is the selected move's frame data computed from the data in the editor (edits included): startup, active, recovery, advantage on hit and on block. [M] is what the headless harness measured in the game (tools/movelist_measured/char_XX.txt). A column where they differ is highlighted. Measure: is the recipe the harness used (setup, input, guard).",
     "frame_group": "Click this heading, or press Enter or Space on it, to fold the group of frame fields shut or open it again. The folded groups are remembered between runs.",
     "version": "The version of the move now selected (Light LP/LK vs Heavy HP/HK, Punch vs Kick, or one button). Pick another one from the move's \"version\" rows in the tree: it updates the linked hit row and shows which states and timers belong to that version.",
     "sync_toggle": "When ON, selecting an Action/State automatically selects its matching Move Hit Data, and selecting Move Hit Data jumps to its primary Action/State.",
@@ -169,7 +169,7 @@ FIELD_TOOLTIPS: Dict[str, str] = {
     "redo": "Redo the last undone edit (Ctrl+Shift+Z).",
     "discard_action": "Revert all unsaved changes made to the currently selected Action/State (its frames, its used FrameBoxes/HitBoxes, and its linked Hit Data) back to the last saved state. This action itself can be undone with Ctrl+Z.",
     "test_in_game": "Temporarily patch PLXX_DAT.BIN in-memory/temp and launch mvc2dc.exe (the Dreamcast program: the edited character data and the training movelist exist only there) to test your unsaved animation, hitbox, and Move Hit Data changes without saving to C files. The movelist page in the game (Ctrl+5 / Ctrl+M in training) shows your edited frame data. Automatically restores PLXX_DAT.BIN and the movelist page when the game closes.",
-    "measure_movelist": "Measure this character's moves in the game (mvc2dc.exe, started minimized without taking focus), merge the results into tools/movelist_measured.txt, regenerate its movelist page and copy it to ports/build-dist/movelists/. It takes minutes and runs in the background. The measurement uses the installed PLXX_DAT.BIN, so Save first.",
+    "measure_movelist": "Measure this character's moves in the game (mvc2dc.exe, started minimized without taking focus), merge the results into tools/movelist_measured/char_XX.txt, regenerate its movelist page and copy it to ports/build-dist/movelists/. It takes minutes and runs in the background. The measurement uses the installed PLXX_DAT.BIN, so Save first.",
     "update_ml_on_save": "After Save, measure this character and update its movelist page (same as the Measure & Update Movelist button). It takes minutes, so it is off by default. Skipped while src/ edits are not yet rebuilt into the EXE.",
 
     # Viewer & Hitbox editor
@@ -334,7 +334,7 @@ FIELD_TOOLTIPS.update({
     "live_hit": "Advantage on hit, in frames (+ means the attacker acts first).",
     "live_blk": "Advantage on block, in frames (+ means the attacker acts first).",
     "live_row_c": "[C]: the move's frame data computed by the editor from the data in memory (your edits included).",
-    "live_row_m": "[M]: the frame data the headless harness measured in the game (tools/movelist_measured.txt). A column that differs from [C] is highlighted.",
+    "live_row_m": "[M]: the frame data the headless harness measured in the game (tools/movelist_measured/char_XX.txt). A column that differs from [C] is highlighted.",
     "live_props": "Properties of the move computed from its data (guard height, launch, projectile, invulnerability ...).",
     "live_measured": "Status of the measured row: OK, not measured, or why it failed; which columns differ from [C].",
     "live_recipe": "The recipe the harness used to measure the move: setup, input and guard.",

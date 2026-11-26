@@ -750,14 +750,14 @@ class Round9RunTests(unittest.TestCase):
         t11 = rr.timing_from_run(r11, fd.load_char_binary(REPO, 0x11), fd.TimingResult(startup=1))
         self.assertEqual((t11.startup, t11.active, t11.recovery), (9, 4, 261))
         # 26:sp_nightmare: pure-RHS && (None && 0 -> 0) and HI_BYTE lvalue (src/s_pl26.c:2147,2201); st/act are the
-        # measured 31/65(61) (tools/movelist_measured.txt:1298); rec 22 is the calculator's current value: the measured
+        # measured 31/65(61) (tools/movelist_measured/char_26.txt:31); rec 22 is the calculator's current value: the measured
         # line carries keep_rec, so its rec column is a copy of the computed one (tools/gen_movelists.py:1978-1980)
         r26 = _row_run(0x26, "sp_nightmare", "*")
         self.assertIsNotNone(r26)
         t26 = rr.timing_from_run(r26, fd.load_char_binary(REPO, 0x26), fd.TimingResult(startup=1))
         self.assertEqual((t26.startup, t26.active, t26.active_hits, t26.recovery), (31, 65, 61, 22))
         # 38:sp_storm: Shl38_01_set, work_rest_cnt, push_bit, work_no, label fall-through (src/s_pl38.c:1094,1261);
-        # st/act are the measured 37/10 (tools/movelist_measured.txt:1801); rec 39 is the calculator's current value: the
+        # st/act are the measured 37/10 (tools/movelist_measured/char_38.txt:28); rec 39 is the calculator's current value: the
         # measured line carries keep_rec, so the page shows the computed rec (tools/gen_movelists.py:1978-1980)
         r38 = _row_run(0x38, "sp_storm", "*")
         self.assertIsNotNone(r38)

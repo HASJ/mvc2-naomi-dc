@@ -1,0 +1,32 @@
+MVC2MJOB 1
+CHAR	0d	Hulk
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	auto	close
+JOB	norm_2hk	NORM	2HK	auto	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
+JOB	sp_charge:LK	SPEC	[4]6+LK	auto	close,charge_back:50
+JOB	sp_charge:HK	SPEC	[4]6+HK	auto	close,charge_back:50
+JOB	sp_slam:LP	SPEC	236+LP	auto	close
+JOB	sp_slam:HP	SPEC	236+HP	auto	close
+JOB	sp_tornado:LP	SPEC	63214+LP	auto	close
+JOB	sp_tornado:HP	SPEC	63214+HP	auto	close
+JOB	sp_ucharge:LK	SPEC	[2]8+LK	auto	close,charge_down:50
+JOB	sp_ucharge:HK	SPEC	[2]8+HK	auto	close,charge_down:50
+JOB	sp_crush:*	HYPER	214+PP	auto	close,gauge:3
+JOB	sp_wave:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_quake:*	HYPER	236+KK	auto	close,gauge:3

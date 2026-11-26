@@ -2,7 +2,7 @@
 shows a box it does not register hits one tick later. Both change the advantage of the shot's hit.
 
 The synthetic cases pin each code shape the readers read and the ones they refuse with None; the source cases pin the
-page rows whose measured advantage (`tools/movelist_measured.txt`) the rules give, and that a row keeps the numbers it had
+page rows whose measured advantage (`tools/movelist_measured/`) the rules give, and that a row keeps the numbers it had
 when a reader cannot tell.
 
 Run from tools/:  python -m unittest move_editor.test_shot_hit
@@ -419,7 +419,7 @@ class ShotRearmSyntheticTests(unittest.TestCase):
         self.assertEqual(self._rearm(setter_src, aux=["\tlw->charge_lv = 2 ;\n"]), (2, 0, False))
 
 
-# measured hit and block advantage (`tools/movelist_measured.txt`) of the rows each cause explains
+# measured hit and block advantage (`tools/movelist_measured/`) of the rows each cause explains
 MEASURED = {
     # A: the owner is not frozen (Zangief's banish, Sakura's dark fireball, Akuma's fireball)
     "A": {

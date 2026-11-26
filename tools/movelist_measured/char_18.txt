@@ -1,0 +1,25 @@
+MVC2MRES 1
+RES	18	norm_5lp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_5mp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_5hp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_5lk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_5mk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_5hk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_2lp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_2mp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_2hp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_2lk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_2mk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_2hk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_jlp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_jmp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_jhp	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_jlk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_jmk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	norm_jhk	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	sp_punch:*	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	sp_ball:*	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	sp_sweep:*	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	sp_rush:*	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	sp_thunder:*	UNSELECTABLE	-	-	-	-	-	-	not_on_grid
+RES	18	sp_pillar:*	UNSELECTABLE	-	-	-	-	-	-	not_on_grid

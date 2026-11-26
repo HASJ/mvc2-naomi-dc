@@ -1,0 +1,56 @@
+MVC2MJOB 1
+CHAR	05	Strider Hiryu
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_3_hk	CMD	3+HK	crouch	close
+JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
+JOB	sp_murakumo:LP	SPEC	236+LP	auto	close
+JOB	sp_murakumo:HP	SPEC	236+HP	auto	close
+JOB	sp_warp:LP	SPEC	421+LP	none	mid,non_attack
+JOB	sp_warp:HP	SPEC	421+HP	none	mid,non_attack
+JOB	sp_warp:LK	SPEC	421+LK	none	mid,non_attack
+JOB	sp_warp:HK	SPEC	421+HK	none	mid,non_attack
+JOB	sp_gram:LP	SPEC	623+LP	auto	close
+JOB	sp_gram:HP	SPEC	623+HP	auto	close
+JOB	sp_lgram:LK	SPEC	623+LK	auto	close
+JOB	sp_lgram:HK	SPEC	623+HK	auto	close
+JOB	sp_jgram:LP	SPEC	air 623+LP	auto	close,air:12
+JOB	sp_jgram:HP	SPEC	air 623+HP	auto	close,air:12
+JOB	sp_kabe:LP	SPEC	214+LP	none	left,non_attack
+JOB	sp_kabe:HP	SPEC	214+HP	none	left,non_attack
+JOB	sp_kabe>wall_punch	SPEC	LP	auto	left,pre:214+LP|wait_act
+JOB	sp_kabe>wall_kick_lk	SPEC	LK	auto	left,pre:214+LP|wait_act
+JOB	sp_kabe>wall_kick_hk	SPEC	HK	auto	left,pre:214+LP|wait_act
+JOB	sp_kabe>wall_slide_kick	SPEC	2+LK	auto	left,pre:214+LP|wait_act
+JOB	sp_kabe>wall_dash	SPEC	4,6	none	left,pre:214+LP|wait_act,non_attack
+JOB	sp_kabe>wall_release	SPEC	6	none	left,pre:214+LP|wait_act,non_attack
+JOB	sp_kabe>wall_climb	SPEC	[Wall] 8 / 2	none	skip
+JOB	sp_formation_a:LK	SPEC	236+LK	auto	close
+JOB	sp_formation_a:HK	SPEC	236+HK	auto	close
+JOB	sp_jexcalibur:LP	SPEC	air 236+LP	auto	close,air:12
+JOB	sp_jexcalibur:HP	SPEC	air 236+HP	auto	close,air:12
+JOB	sp_jexcalibur:LK	SPEC	air 236+LK	auto	close,air:12
+JOB	sp_jexcalibur:HK	SPEC	air 236+HK	auto	close,air:12
+JOB	sp_vajra:*	SPEC	214+LK	auto	close
+JOB	sp_formation_c:*	SPEC	[4]6+LK	auto	close,charge_back:50
+JOB	sp_formation_b:LP	SPEC	[4]6+LP	none	close,charge_back:50,non_attack
+JOB	sp_formation_b:HP	SPEC	[4]6+HP	none	close,charge_back:50,non_attack
+JOB	sp_ouroboros:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_legion:*	HYPER	236+KK	auto	close,gauge:3
+JOB	sp_ragnarok:*	HYPER	623+PP	auto	close,gauge:3

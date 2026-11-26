@@ -213,7 +213,7 @@ class GeneratorTests(unittest.TestCase):
             self.assertEqual(gm.main(["--chars", "00", "--out-root", d, "--check"]), 1)
 
     def test_jobs_manifest(self):
-        text = self.outs.jobs.read_text(encoding="utf-8").splitlines()
+        text = gm.read_jobs(self.outs.jobs).splitlines()
         self.assertEqual(text[0], gm.JOB_MAGIC)
         self.assertEqual(sum(1 for l in text if l.startswith("CHAR\t")), 59)
         jobs = [l.split("\t") for l in text if l.startswith("JOB")]
@@ -227,7 +227,7 @@ class GeneratorTests(unittest.TestCase):
 
     def test_move_ids_unique_per_character(self):
         cur, seen = None, set()
-        for l in self.outs.jobs.read_text(encoding="utf-8").splitlines():
+        for l in gm.read_jobs(self.outs.jobs).splitlines():
             f = l.split("\t")
             if f[0] == "CHAR":
                 cur, seen = f[1], set()
@@ -277,7 +277,7 @@ class GeneratorTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as d:
                 gm.main(["--chars", "00", "--out-root", d])
                 text = (Path(d) / "ports/port/dist/movelists/char_00.ml").read_text(encoding="utf-8")
-                jobs = (Path(d) / "tools/movelist_measure_jobs.txt").read_text(encoding="utf-8")
+                jobs = gm.read_jobs(Path(d) / "tools/movelist_measure_jobs")
         self.assertIn("CHAR\t00\tRyu\tfull", text)
         self.assertIn("TRAIT\tTest trait", text)
         self.assertIn("ASSIST\talpha\tCustom Alpha\tAnti-air", text)
@@ -667,7 +667,7 @@ class SpawnFlagSourceTests(unittest.TestCase):
         # Sentinel Force sets its shot when pl_char_move returns < 0 (src/s_pl34.c:1327-1331), the call after the
         # last line of animation (21, 22) runs out. That is a flag of kind "end", with no bit or value to match.
         # force_init runs force_move in the call that sets the animation (src/s_pl34.c:1319-1321), so the spawn
-        # comes on call 10 of the 2+4+4 ticks, the measured startup of 34:sp_force:* (tools/movelist_measured.txt).
+        # comes on call 10 of the 2+4+4 ticks, the measured startup of 34:sp_force:* (tools/movelist_measured/char_34.txt).
         f = self._flag(0x34, "force_init")
         self.assertEqual((f.kind, f.func, f.mask, f.value, f.late), ("end", "force_move", 0, None, False))
 
@@ -1166,7 +1166,7 @@ class SpawnRowsTests(unittest.TestCase):
 
 @need_disc
 class BusyTimerRowTests(unittest.TestCase):
-    """The rows whose override reads a code timer: the values the training mode measured (movelist_measured.txt)."""
+    """The rows whose override reads a code timer: the values the training mode measured (movelist_measured/)."""
 
     @classmethod
     def setUpClass(cls):
@@ -1880,14 +1880,14 @@ class InputNotationTests(unittest.TestCase):
 
 
 class AutoMergeTests(unittest.TestCase):
-    """gen_movelists merges <out_root>/tools/movelist_measured.txt on its own."""
+    """gen_movelists merges <out_root>/tools/movelist_measured/ on its own."""
 
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         self.out = Path(d.name)
-        (self.out / "tools").mkdir()
-        self.measured = self.out / "tools" / "movelist_measured.txt"
+        (self.out / "tools" / "movelist_measured").mkdir(parents=True)
+        self.measured = self.out / "tools" / "movelist_measured" / "char_00.txt"
 
     def rows(self):
         text = (self.out / "ports/port/dist/movelists/char_00.ml").read_text(encoding="utf-8")
@@ -1997,7 +1997,7 @@ class CommandRowTests(unittest.TestCase):
         return next(self.outs.docs_dir.glob(f"char_{char_id:02x}_*.txt")).read_text(encoding="utf-8")
 
     def jobs(self):
-        return self.outs.jobs.read_text(encoding="utf-8").splitlines()
+        return gm.read_jobs(self.outs.jobs).splitlines()
 
     def test_rows_in_pages(self):
         self.assertIn("j.8HP", self.text(0x2E))
@@ -2049,7 +2049,7 @@ class StarterPageTests(unittest.TestCase):
         cls.out = Path(cls.tmp.name)
         gm.main(["--no-measured", "--out-root", str(cls.out)])
         cls.outs = gm.Outputs.under(cls.out)
-        cls.jobs = cls.outs.jobs.read_text(encoding="utf-8").splitlines()
+        cls.jobs = gm.read_jobs(cls.outs.jobs).splitlines()
         cls.bison_jobs = cls.jobs[cls.jobs.index("CHAR	26	M. Bison") :]
 
     @classmethod
@@ -2222,7 +2222,7 @@ class FullPageBatchCTests(unittest.TestCase):
         cls.out = Path(cls.tmp.name)
         gm.main(["--no-measured", "--out-root", str(cls.out)])
         cls.outs = gm.Outputs.under(cls.out)
-        cls.jobs = cls.outs.jobs.read_text(encoding="utf-8").splitlines()
+        cls.jobs = gm.read_jobs(cls.outs.jobs).splitlines()
 
     @classmethod
     def tearDownClass(cls):
@@ -2356,8 +2356,9 @@ class MeasureRunnerTests(unittest.TestCase):
     def test_measure_with_a_fake_runner(self):
         with tempfile.TemporaryDirectory() as d:
             dist = Path(d)
-            jobs = dist / "jobs.txt"
-            jobs.write_text(self.JOBS, encoding="utf-8")
+            jobs = dist / "jobs"
+            for block in self.JOBS.split("CHAR")[1:]:
+                gm.write_text(gm.char_file(jobs, int(block.split("\t")[1], 16)), gm.JOB_MAGIC + "\nCHAR" + block)
             seen = []
 
             def runner(dist_, jobs_name, out_name, timeout):
@@ -2372,7 +2373,7 @@ class MeasureRunnerTests(unittest.TestCase):
             self.assertEqual(len(seen), 2)  # 09 has no jobs, so only 00 and 05 run
             self.assertTrue(any("09" in p for p in problems))
             self.assertTrue(any("05" in p and "no results" in p for p in problems))
-            self.assertEqual(sorted(p.name for p in dist.iterdir()), ["jobs.txt"])  # temp files removed
+            self.assertEqual(sorted(p.name for p in dist.iterdir()), ["jobs"])  # temp files removed
 
 
 class FullPageBatchDTests(unittest.TestCase):
@@ -2386,7 +2387,7 @@ class FullPageBatchDTests(unittest.TestCase):
         cls.out = Path(cls.tmp.name)
         gm.main(["--no-measured", "--out-root", str(cls.out)])
         cls.outs = gm.Outputs.under(cls.out)
-        cls.jobs = cls.outs.jobs.read_text(encoding="utf-8").splitlines()
+        cls.jobs = gm.read_jobs(cls.outs.jobs).splitlines()
 
     @classmethod
     def tearDownClass(cls):
@@ -2476,7 +2477,7 @@ class FullPageBatchETests(unittest.TestCase):
         cls.out = Path(cls.tmp.name)
         gm.main(["--no-measured", "--out-root", str(cls.out)])
         cls.outs = gm.Outputs.under(cls.out)
-        cls.jobs = cls.outs.jobs.read_text(encoding="utf-8").splitlines()
+        cls.jobs = gm.read_jobs(cls.outs.jobs).splitlines()
 
     @classmethod
     def tearDownClass(cls):
@@ -2610,11 +2611,11 @@ class FullPageBatchETests(unittest.TestCase):
             self.assertTrue(rows and all("Throw" in l for l in rows), (char_id, name))
 
     def test_measured_file_has_only_the_abyss_unselectable(self):
-        path = Path(__file__).resolve().parent / "movelist_measured.txt"
+        path = Path(__file__).resolve().parent / "movelist_measured"
         bad = []
         seen = set()
         not_started = []
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in "".join(p.read_text(encoding="utf-8") for _, p in gm.char_files(path)).splitlines():
             f = line.split("	") + [""] * 11
             if f[0] != "RES":
                 continue
@@ -2642,7 +2643,7 @@ class FormMoveRowTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.out = Path(cls.tmp.name)
         gm.main(["--no-measured", "--out-root", str(cls.out)])
-        cls.jobs = gm.Outputs.under(cls.out).jobs.read_text(encoding="utf-8").splitlines()
+        cls.jobs = gm.read_jobs(gm.Outputs.under(cls.out).jobs).splitlines()
 
     @classmethod
     def tearDownClass(cls):
@@ -2680,8 +2681,9 @@ class FormMoveRowTests(unittest.TestCase):
 
     @staticmethod
     def measured_rows():
-        path = Path(__file__).resolve().parent / "movelist_measured.txt"
-        return [line.split("	") + [""] * 11 for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("RES	")]
+        path = Path(__file__).resolve().parent / "movelist_measured"
+        text = "".join(p.read_text(encoding="utf-8") for _, p in gm.char_files(path))
+        return [line.split("	") + [""] * 11 for line in text.splitlines() if line.startswith("RES	")]
 
     def test_no_chained_normal_is_marked_as_lasting_until_the_landing(self):
         # the harness proves `until_land` with a pass pressed early (tm_early_pass) and never for a chain job, whose box the contact's
@@ -2701,7 +2703,7 @@ class FormMoveRowTests(unittest.TestCase):
         # standing normal: such a row is RANGE_UNPROVEN, so an OK one has a hit or block number and a startup, or says it keeps the computed one
         air_chain = set()
         cur = None
-        for line in (Path(__file__).resolve().parent / "movelist_measure_jobs.txt").read_text(encoding="utf-8").splitlines():
+        for line in gm.read_jobs(Path(__file__).resolve().parent / "movelist_measure_jobs").splitlines():
             f = line.split("	")
             if f[0] == "CHAR":
                 cur = f[1]
@@ -2888,8 +2890,8 @@ class GuardedBlockRowTests(unittest.TestCase):
 
     Berserk Barrage: on a guard `berserk_move` sets `timer0 = 1` and leaves on `!-- pl_w->timer0` (`src/s_pl2b.c:1040-1042`), a
     counter, so the stop gains it nothing. The measured rows are `RES 2b sp_berserk:LP ... KD -15` and `RES 2b sp_berserk:HP ...
-    KD -15` (`tools/movelist_measured.txt:1439-1440`); no trace covers them. Berserker Claw X leaves `clawx_rush` on `!-- pl_w->timer0`
-    (`src/s_pl2b.c:1443`), where the hit only picks the branch (`:1444`); measured `RES 2b sp_clawx:* ... KD -28` (`:1444`)."""
+    KD -15` (`tools/movelist_measured/char_2b.txt:20-21`); no trace covers them. Berserker Claw X leaves `clawx_rush` on `!-- pl_w->timer0`
+    (`src/s_pl2b.c:1443`), where the hit only picks the branch (`:1444`); measured `RES 2b sp_clawx:* ... KD -28` (`:25`)."""
 
     def test_the_rows_agree_with_the_measurement(self):
         rows = _page_rows(0x2B)

@@ -1,0 +1,28 @@
+MVC2MJOB 1
+CHAR	32	Colossus
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_j_6hp	CMD	j.6HP	stand	close,air:12
+JOB	throw_j_4_6_hp	CMD	j.4+HP	none	skip
+JOB	sp_tackle:LK	SPEC	236+LK	auto	close
+JOB	sp_tackle:HK	SPEC	236+HK	auto	close
+JOB	sp_swing:LP	SPEC	236+LP	auto	close
+JOB	sp_swing:HP	SPEC	236+HP	auto	close
+JOB	sp_armor:*	HYPER	214+PP	none	mid,gauge:3,non_attack
+JOB	sp_dive:*	HYPER	236+PP	auto	close,gauge:3

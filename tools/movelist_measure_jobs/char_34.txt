@@ -1,0 +1,27 @@
+MVC2MJOB 1
+CHAR	34	Sentinel
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	none	skip
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	none	skip
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	sp_rocket:LP	SPEC	236+LP	auto	close
+JOB	sp_rocket:HP	SPEC	236+HP	auto	close
+JOB	sp_force:*	SPEC	236+LK	auto	close
+JOB	sp_fly:*	SPEC	214+KK	none	mid,non_attack
+JOB	sp_plasma:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_hforce:*	HYPER	236+KK	auto	close,gauge:3
+JOB	sp_hdrive:*	HYPER	air 236+PP	auto	close,air:12,gauge:3

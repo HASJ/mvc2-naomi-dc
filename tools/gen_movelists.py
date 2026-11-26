@@ -4,12 +4,13 @@ computed-versus-measured merge report.
 
     python tools/gen_movelists.py                      # all 59 characters
     python tools/gen_movelists.py --chars 00,05,1e     # a subset (the shared outputs keep the other characters' parts)
-    python tools/gen_movelists.py --merge-measured results.txt
+    python tools/gen_movelists.py --merge-measured results.txt   # one MVC2MRES file or a folder of them
     python tools/gen_movelists.py --no-measured        # computed values only
     python tools/gen_movelists.py --check
 
-When tools/movelist_measured.txt exists (written by tools/measure_movelists.py) it is merged automatically, so a
-regeneration never drops the measured `[M]` rows; `--no-measured` skips it and `--merge-measured PATH` replaces it.
+When the folder tools/movelist_measured/ exists (written by tools/measure_movelists.py) its files are merged
+automatically, so a regeneration never drops the measured `[M]` rows; `--no-measured` skips them and `--merge-measured PATH`
+replaces them.
 
 Frame data is computed from each character's `PLXX_DAT.BIN` (`tools/move_editor/frame_data.py`); moves and their
 versions come from `move_catalog.py`; a curated page adds hand-written rows and properties through the optional
@@ -21,9 +22,11 @@ Outputs (under `--out-root`, the repository root by default):
     ports/port/dist/movelists/char_XX.ml     runtime data, one tab-separated record per line
     docs/movelists/char_XX_<slug>.txt        plain-text page
     docs/movelists/INDEX.md
-    tools/movelist_measure_jobs.txt          jobs for the in-game measurement harness
+    tools/movelist_measure_jobs/char_XX.txt  jobs for the in-game measurement harness (`MVC2MJOB 1`, then the
+                                             character's CHAR and JOB lines)
     docs/movelists/mismatches.{md,json}      only when measured results are merged
-    tools/movelist_measured.txt              persisted measured results (read, never written, by this script)
+    tools/movelist_measured/char_XX.txt      persisted measured results (`MVC2MRES 1`, then the character's RES lines;
+                                             read, never written, by this script)
 
 OVERRIDE FIELDS (all optional, added to the `char_XX.json` the move catalog already reads)::
 
@@ -103,7 +106,7 @@ from move_editor.constants import CHAR_BY_ID  # noqa: E402
 ML_MAGIC = "MVC2ML 1"
 JOB_MAGIC = "MVC2MJOB 1"
 RES_MAGIC = "MVC2MRES 1"
-MEASURED_NAME = "tools/movelist_measured.txt"
+MEASURED_NAME = "tools/movelist_measured"  # a folder: one MVC2MRES file per character
 ALL_CHARS = list(range(0x3B))
 SECTIONS = ("NORM", "CMD", "SPEC", "HYPER")
 SECTION_TITLES = {"NORM": "Normals", "CMD": "Command Normals", "SPEC": "Specials", "HYPER": "Hypers"}
@@ -2232,28 +2235,6 @@ def render_index(pages: Sequence[CharPage], previous: Optional[str] = None) -> s
     return "\n".join(out) + "\n"
 
 
-def merge_jobs(pages: Sequence[CharPage], previous: Optional[str]) -> str:
-    """The job manifest of `pages` with the other characters' blocks of the `previous` manifest kept (a subset run)."""
-    blocks: Dict[int, List[str]] = {}
-    if previous:
-        cur: Optional[int] = None
-        for line in previous.splitlines()[1:]:
-            f = line.split("\t")
-            if f[0] == "CHAR" and len(f) == 3:
-                cur = int(f[1], 16)
-                blocks[cur] = [line]
-            elif cur is not None and line:
-                blocks[cur].append(line)
-    for text in render_jobs(pages).splitlines()[1:]:
-        f = text.split("\t")
-        if f[0] == "CHAR":
-            cur = int(f[1], 16)
-            blocks[cur] = [text]
-        else:
-            blocks[cur].append(text)  # type: ignore[index]
-    return "\n".join([JOB_MAGIC] + [line for k in sorted(blocks) for line in blocks[k]]) + "\n"
-
-
 def merge_mismatches(entries: Sequence[dict], previous: Optional[str], chars: Sequence[int]) -> List[dict]:
     """The report entries of `entries` (those of `chars`) with the other characters' entries of the `previous` JSON kept."""
     kept: List[dict] = []
@@ -2285,8 +2266,8 @@ class Outputs:
         return cls(
             out_root / "ports" / "port" / "dist" / "movelists",
             out_root / "docs" / "movelists",
-            out_root / "tools" / "movelist_measure_jobs.txt",
-            out_root / "tools" / "movelist_measured.txt",
+            out_root / "tools" / "movelist_measure_jobs",
+            out_root / "tools" / "movelist_measured",
         )
 
 
@@ -2294,18 +2275,52 @@ def _read_or_none(path: Path) -> Optional[str]:
     return path.read_text(encoding="utf-8") if path.exists() else None
 
 
+def char_file(folder: Path, cid: int) -> Path:
+    """The file of character `cid` in a per-character folder (`tools/movelist_measure_jobs`, `tools/movelist_measured`)."""
+    return folder / f"char_{cid:02x}.txt"
+
+
+def char_files(folder: Path) -> List[Tuple[int, Path]]:
+    """(character id, path) of the per-character files in `folder`, in id order; none when the folder is missing."""
+    if not folder.is_dir():
+        return []
+    found = []
+    for p in folder.iterdir():
+        m = re.fullmatch(r"char_([0-9a-f]{2})\.txt", p.name)
+        if m and p.is_file():
+            found.append((int(m.group(1), 16), p))
+    return sorted(found)
+
+
+def read_jobs(folder: Path, chars: Optional[Sequence[int]] = None) -> str:
+    """The job files of `chars` (default: every file, in id order) as one manifest: the header once, then each file's
+    CHAR and JOB lines. A character with no file is left out. Raises ValueError on a file with a bad header."""
+    files = dict(char_files(folder))
+    out = [JOB_MAGIC]
+    for cid in sorted(files) if chars is None else [c for c in chars if c in files]:
+        lines = files[cid].read_text(encoding="utf-8").splitlines()
+        if not lines or lines[0].strip() != JOB_MAGIC:
+            raise ValueError(f"{files[cid]}: first line must be {JOB_MAGIC!r}")
+        out += lines[1:]
+    return "\n".join(out) + "\n"
+
+
 def write_all(pages: Sequence[CharPage], outs: Outputs, subset: bool) -> None:
-    """Writes the characters' pages and the shared files (job manifest, INDEX.md). A `subset` run keeps the other
-    characters' blocks and rows of the shared files, so several runs on different characters do not undo each other."""
+    """Writes the characters' pages, their job files and INDEX.md. A `subset` run keeps the other characters' job files
+    and INDEX.md rows, so several runs on different characters do not undo each other; a full run removes the job file
+    of a character it did not write."""
     for p in pages:
         write_text(outs.ml_dir / f"char_{p.char_id:02x}.ml", render_ml(p))
         write_text(outs.docs_dir / f"char_{p.char_id:02x}_{p.slug}.txt", render_txt(p))
+        write_text(char_file(outs.jobs, p.char_id), render_jobs([p]))
     index = outs.docs_dir / "INDEX.md"
     if subset:
-        write_text(outs.jobs, merge_jobs(pages, _read_or_none(outs.jobs)))
         write_text(index, render_index(pages, _read_or_none(index)))
     else:
-        write_text(outs.jobs, render_jobs(pages))
+        written = {p.char_id for p in pages}
+        for cid, path in char_files(outs.jobs):
+            if cid not in written:
+                path.unlink()
         write_text(index, render_index(pages))
 
 
@@ -2329,6 +2344,9 @@ class Measured:
 
 
 def parse_measured(path: Path) -> List[Measured]:
+    """The results of one MVC2MRES file, or of every per-character file of a folder in id order."""
+    if path.is_dir():
+        return [m for _, p in char_files(path) for m in parse_measured(p)]
     lines = path.read_text(encoding="utf-8").splitlines()
     if not lines or lines[0].strip() != RES_MAGIC:
         raise ValueError(f"{path}: first line must be {RES_MAGIC!r}")
@@ -2503,24 +2521,26 @@ def render_mismatches(entries: Sequence[dict]) -> str:
 
 def check_outputs(outs: Outputs, char_ids: Sequence[int]) -> List[str]:
     errors: List[str] = []
-    jobs_ids: Dict[int, List[str]] = {}
-    if not outs.jobs.exists():
-        errors.append(f"missing {outs.jobs}")
-    else:
-        cur = None
-        lines = outs.jobs.read_text(encoding="utf-8").splitlines()
-        if not lines or lines[0] != JOB_MAGIC:
-            errors.append("jobs: bad header")
-        for n, line in enumerate(lines[1:], 2):
-            f = line.split("\t")
-            if f[0] == "CHAR" and len(f) == 3:
-                cur = int(f[1], 16)
-                jobs_ids[cur] = []
-            elif f[0] == "JOB" and len(f) == 6 and cur is not None:
-                jobs_ids[cur].append(f[1])
-            else:
-                errors.append(f"jobs:{n}: bad line {line!r}")
     for cid in char_ids:
+        jp = char_file(outs.jobs, cid)
+        jname = f"{outs.jobs.name}/{jp.name}"
+        if not jp.exists():
+            errors.append(f"missing {jp}")
+        else:
+            ids: Optional[List[str]] = None
+            lines = jp.read_text(encoding="utf-8").splitlines()
+            if not lines or lines[0] != JOB_MAGIC:
+                errors.append(f"{jname}: bad header")
+            for n, line in enumerate(lines[1:], 2):
+                f = line.split("\t")
+                if f[0] == "CHAR" and len(f) == 3:
+                    ids = []
+                elif f[0] == "JOB" and len(f) == 6 and ids is not None:
+                    ids.append(f[1])
+                else:
+                    errors.append(f"{jname}:{n}: bad line {line!r}")
+            if ids and len(ids) != len(set(ids)):
+                errors.append(f"{jname}: duplicate move ids")
         p = outs.ml_dir / f"char_{cid:02x}.ml"
         if not p.exists():
             errors.append(f"missing {p}")
@@ -2551,8 +2571,6 @@ def check_outputs(outs: Outputs, char_ids: Sequence[int]) -> List[str]:
                 move_names.append(f[2])
         if not any(l.startswith("CHAR\t") for l in lines):
             errors.append(f"{p.name}: no CHAR line")
-        if cid in jobs_ids and len(jobs_ids[cid]) != len(set(jobs_ids[cid])):
-            errors.append(f"{p.name}: duplicate move ids in the job manifest")
         txts = list(outs.docs_dir.glob(f"char_{cid:02x}_*.txt"))
         if not txts:
             errors.append(f"char {cid:02x}: no text page")
@@ -2582,7 +2600,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--chars", help="comma-separated hex ids, e.g. 00,05,1e (default: all 59)")
     ap.add_argument("--disc", type=Path, help="folder with PLXX_DAT.BIN (default ports/build-dist/disc)")
-    ap.add_argument("--merge-measured", type=Path, metavar="PATH", help="overlay measured results (MVC2MRES 1) and write the mismatch report")
+    ap.add_argument("--merge-measured", type=Path, metavar="PATH", help="overlay measured results (an MVC2MRES 1 file or a folder of them) and write the mismatch report")
     ap.add_argument("--no-measured", action="store_true", help=f"do not auto-merge {MEASURED_NAME}")
     ap.add_argument("--check", action="store_true", help="verify the generated outputs; exit 0 when they pass")
     ap.add_argument("--out-root", type=Path, default=REPO_ROOT, help=argparse.SUPPRESS)

@@ -1,0 +1,39 @@
+MVC2MJOB 1
+CHAR	12	Hayato
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_4_lp	CMD	4+LP	auto	close
+JOB	cmd_4_hp	CMD	4+HP	auto	close
+JOB	cmd_6_hp	CMD	6+HP	auto	close
+JOB	cmd_j_2hk	CMD	j.2HK	stand	close,air:12
+JOB	combo_4lp_lp_lp_lp	CMD	4LP, LP, LP, LP	none	skip
+JOB	combo_4lp_lp_lp_hk_lp_lp	CMD	4LP, LP, LP, HK, LP, LP	none	skip
+JOB	combo_4lp_lp_hp_hk_lp_lp	CMD	4LP, LP, HP, HK, LP, LP	none	skip
+JOB	combo_4hp_lp_hp_hp_hp	CMD	4HP, LP, HP, HP, HP	none	skip
+JOB	combo_4hp_lp_hp_lk_hp	CMD	4HP, LP, HP, LK, HP	none	skip
+JOB	throw_j_4_6_hk	CMD	j.4+HK	none	skip
+JOB	sp_shiden:LP	SPEC	236+LP	auto	close
+JOB	sp_shiden:HP	SPEC	236+HP	auto	close
+JOB	sp_guren:LP	SPEC	623+LP	auto	close
+JOB	sp_guren:HP	SPEC	623+HP	auto	close
+JOB	sp_byakko:*	SPEC	4,6+PP	none	close,non_attack
+JOB	sp_engetsu:*	HYPER	236+KK	auto	close,gauge:3
+JOB	sp_rasetsu:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_field:*	HYPER	214+KK	auto	close,gauge:3
+JOB	sp_black:*	HYPER	HK	auto	close,gauge:3,pre:LP;HP;4;LK|0

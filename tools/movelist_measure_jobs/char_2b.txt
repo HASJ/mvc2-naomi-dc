@@ -1,0 +1,28 @@
+MVC2MJOB 1
+CHAR	2b	Sabretooth
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	crouch	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	sp_berserk:LP	SPEC	236+LP	auto	close
+JOB	sp_berserk:HP	SPEC	236+HP	auto	close
+JOB	sp_birdie:LK	SPEC	63214+LK	none	close,non_attack
+JOB	sp_birdie:HK	SPEC	63214+HK	none	close,non_attack
+JOB	sp_fang:*	SPEC	63214+LP	auto	close
+JOB	sp_clawx:*	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_hbirdie:*	HYPER	63214+KK	auto	close,gauge:3
+JOB	sp_weapon:*	HYPER	623+PP	auto	close,gauge:3

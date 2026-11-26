@@ -1,0 +1,33 @@
+MVC2MJOB 1
+CHAR	08	Psylocke
+JOB	norm_5lp	NORM	5LP	auto	close
+JOB	norm_5mp	NORM	5MP	auto	close
+JOB	norm_5hp	NORM	5HP	auto	close
+JOB	norm_5lk	NORM	5LK	auto	close
+JOB	norm_5mk	NORM	5MK	auto	close
+JOB	norm_5hk	NORM	5HK	auto	close
+JOB	norm_2lp	NORM	2LP	auto	close
+JOB	norm_2mp	NORM	2MP	auto	close
+JOB	norm_2hp	NORM	2HP	auto	close
+JOB	norm_2lk	NORM	2LK	crouch	close
+JOB	norm_2mk	NORM	2MK	auto	close
+JOB	norm_2hk	NORM	2HK	crouch	close
+JOB	norm_jlp	NORM	j.LP	stand	close,air:12
+JOB	norm_jmp	NORM	j.MP	stand	close,air:12
+JOB	norm_jhp	NORM	j.HP	stand	close,air:12
+JOB	norm_jlk	NORM	j.LK	stand	close,air:12
+JOB	norm_jmk	NORM	j.MK	stand	close,air:12
+JOB	norm_jhk	NORM	j.HK	stand	close,air:12
+JOB	cmd_4_hk	CMD	4+HK	auto	close
+JOB	cmd_6_hk	CMD	6+HK	auto	close
+JOB	cmd_j_8hk	CMD	j.8HK	stand	close,air:12
+JOB	throw_j_4_6_hk	CMD	j.4+HK	none	skip
+JOB	sp_blast:LP	SPEC	236+LP	auto	mid
+JOB	sp_blast:HP	SPEC	236+HP	auto	mid
+JOB	sp_spin:*	SPEC	236+LK	auto	close
+JOB	sp_ninjitsu:L	SPEC	63214+LP	none	mid,non_attack
+JOB	sp_ninjitsu:H	SPEC	63214+HP	none	mid,non_attack
+JOB	sp_leap:*	SPEC	HK	auto	close,pre:LP;4|0
+JOB	sp_butterfly:*	HYPER	214+KK	auto	mid,gauge:3
+JOB	sp_thrust:*	HYPER	236+PP	auto	mid,gauge:3
+JOB	sp_maelstrom:*	HYPER	236+KK	auto	close,gauge:3
