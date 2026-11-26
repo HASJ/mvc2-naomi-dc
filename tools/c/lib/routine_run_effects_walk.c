@@ -1,0 +1,540 @@
+/* routine_run_effects_walk: engine calls of the effects (`work_get`, `work_free`, `EF_WK`, `CHAR_PART_COPY`,
+ * `hit_work_set`, `HIT_RESET`, `scr_in_x_ck`, `_wrap_set`) and the hooks (`_on_start`, `_on_spawn`, `_walk`,
+ * `_frame`, `_after_fighter`, `_result`). */
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "code_timing.h"
+#include "pyre.h"
+#include "routine_run.h"
+#include "routine_run_effects.h"
+
+static const int WALK_FREE[4] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST};
+static const int WALK_STOP[2] = {RRX_W_PLS_ST, RRX_W_SHL_ST};
+
+static PyRe *re_stem(void)
+{
+    return pyre_cached("^((?:shl|pls)[0-9a-f]{2}_[0-9a-f]{2})", PYRE_I);
+}
+
+static bool is_effect_work(CalcVal v)
+{
+    return v.kind == CV_WORK && v.u.work->fx != NULL;
+}
+
+static RrStatus rrx_int(CalcVal v, const char *what, int64_t *out)
+{
+    if (v.kind != CV_INT) return rr_unknown("an argument the run does not hold: %s", what);
+    *out = v.u.i;
+    return RS_OK;
+}
+
+/* ---- engine calls ---- */
+
+RrStatus rrx_c_work_get(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    RrxFx *fx = rrx_fx(m);
+    const RrxFile *f = fx->cur_file;
+    int64_t kind = 0, mode = 0;
+    RrWork *ew, *base;
+    StrBuf wname;
+    RrStatus st;
+    (void)self;
+    (void)w;
+    if (!f) return rr_unknown("work_get outside an effect's file");
+    if (n < 3) return rr_internal("IndexError", "list index out of range");
+    if ((st = rrx_int(args[1], "list", &kind)) != RS_OK) return st;
+    if (kind != RRX_W_SHL && kind != RRX_W_SHL_ST && kind != RRX_W_PLS && kind != RRX_W_PLS_ST) {
+        return rr_unknown("work_get into list %lld, which the run does not walk", (long long)kind);
+    }
+    if ((st = rrx_int(args[2], "mode", &mode)) != RS_OK) return st;
+    sb_init(&wname);
+    sb_printf(&wname, "%s@%ld", f->stem, (long)m->tick);
+    ew = rrx_work_new(m, calc_sym(wname.s), f, (int)kind);
+    sb_free(&wname);
+    base = is_effect_work(args[0]) ? args[0].u.work : NULL;
+    if ((st = rrx_link(fx, ew, base, mode)) != RS_OK) return st;
+    *out = routine_run_val_work(ew);
+    return RS_OK;
+}
+
+RrStatus rrx_c_work_free(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)w;
+    if (n < 1) return rr_internal("IndexError", "list index out of range");
+    if (is_effect_work(args[0])) {
+        rrx_unlink(rrx_fx(m), args[0].u.work);
+        *out = calc_none();
+        return RS_OK;
+    }
+    return rr_unknown("work_free of a work the run does not hold");
+}
+
+RrStatus rrx_c_ef_wk(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)w;
+    if (n < 1) return rr_internal("IndexError", "list index out of range");
+    if (is_effect_work(args[0])) {
+        *out = rrx_efwk_new(m, args[0].u.work);
+        return RS_OK;
+    }
+    return rr_unknown("EF_WK of a work the run does not hold");
+}
+
+RrStatus rrx_c_char_part_copy(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    RrWork *d, *s;
+    const StrMap *offs;
+    VEC(CalcSym) keys = {0};
+    size_t it = 0;
+    CalcSym k;
+    (void)self;
+    (void)w;
+    if (n < 2) return rr_internal("IndexError", "list index out of range");
+    if (!routine_run_is_work(args[0]) || !routine_run_is_work(args[1])) {
+        return rr_unknown("CHAR_PART_COPY of a work the run does not hold");
+    }
+    d = args[0].u.work;
+    s = args[1].u.work;
+    if (s == m->fighter) rrx_sync_master(m);
+    offs = routine_run_effects_offsets();
+    while (calc_map_next(s->fields, &it, &k, NULL)) VEC_PUSH(&keys, k);
+    for (size_t i = 0; i < keys.n; i++) {
+        CalcSym key = keys.v[i];
+        const char *dot = strchr(key, '.');
+        const char *br = strchr(key, '[');
+        const char *cut = NULL;
+        char *base_owned = NULL;
+        const char *base = key;
+        SmapVal ov;
+        if (dot && br) cut = dot < br ? dot : br;
+        else if (dot) cut = dot;
+        else if (br) cut = br;
+        if (cut) {
+            base_owned = util_xstrndup(key, (size_t)(cut - key));
+            base = base_owned;
+        }
+        if (smap_get(offs, base, &ov) && RRX_CHAR_PART_LO <= ov.i && ov.i < RRX_CHAR_PART_HI) {
+            if (calc_set_has(s->poisoned, key)) {
+                calc_map_set(d->fields, key, calc_none());
+            } else {
+                CalcVal sv = calc_none();
+                calc_map_get(s->fields, key, &sv);
+                calc_map_set(d->fields, key, sv);
+            }
+        }
+        free(base_owned);
+    }
+    VEC_FREE(&keys);
+    d->cur = s->cur;
+    *out = calc_none();
+    return RS_OK;
+}
+
+RrStatus rrx_c_hit_work_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)w;
+    if (n < 1) return rr_internal("IndexError", "list index out of range");
+    if (is_effect_work(args[0]) && !rrx_stopped(m)) args[0].u.work->fx->in_hit_list = true;
+    *out = calc_none();
+    return RS_OK;
+}
+
+RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)w;
+    if (n < 1) return rr_internal("IndexError", "list index out of range");
+    if (is_effect_work(args[0])) {
+        args[0].u.work->fx->hit_zero = true;
+    } else if (args[0].kind == CV_WORK && args[0].u.work == m->fighter) {
+        RrWork *f = m->fighter;
+        RrxFx *fx = rrx_fx(m);
+        CalcSym s_ano = calc_sym("atck_no");
+        CalcSym s_attr = calc_sym("atck_attr");
+        CalcSym s_hf = calc_sym("hit_flag");
+        CalcVal ano = calc_none();
+        RrHitRec rec;
+        if (!calc_set_has(f->poisoned, s_ano)) calc_map_get(f->fields, s_ano, &ano);
+        rec.tick = m->tick;
+        rec.atck_no.known = ano.kind == CV_INT;
+        rec.atck_no.v = ano.kind == CV_INT ? ano.u.i : 0;
+        VEC_PUSH(&fx->resets, rec);
+        calc_map_set(f->fields, s_attr, calc_int(0));
+        calc_set_discard(f->poisoned, s_attr);
+        calc_map_set(f->fields, s_hf, calc_int(0));
+        calc_set_discard(f->poisoned, s_hf);
+    }
+    *out = calc_none();
+    return RS_OK;
+}
+
+RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)w;
+    (void)rrx_fx(m);
+    if (n < 1) return rr_internal("IndexError", "list index out of range");
+    if (is_effect_work(args[0])) {
+        const RrxFile *f = routine_run_effects_file(args[0].u.work->fx->stem);
+        if (f && f->anchored) {
+            RrTraceRec tr = {m->tick, m->cur_func, m->cur_line, calc_sym("scr_in_x_ck")};
+            VEC_PUSH(&m->trace, tr);
+            *out = calc_int(1);
+            return RS_OK;
+        }
+    }
+    return rr_unknown("scr_in_x_ck of a work whose position the run does not hold");
+}
+
+RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    const RrCall *orig = self->inner;
+    size_t saved_n;
+    RrStatus st;
+    if (w == m->fighter) return orig->fn(orig, m, w, args, n, out);
+    saved_n = m->states.n;
+    st = orig->fn(orig, m, w, args, n, out);
+    m->states.n = saved_n;
+    return st;
+}
+
+/* ---- hooks ---- */
+
+static bool work_in(const RrxWorkVec *v, const RrWork *w)
+{
+    for (size_t i = 0; i < v->n; i++)
+        if (v->v[i] == w) return true;
+    return false;
+}
+
+RrStatus rrx_on_start(RrMachine *m)
+{
+    rrx_refresh(m, rrx_fx(m));
+    return RS_OK;
+}
+
+RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
+{
+    RrxFx *fx = rrx_fx(m);
+    PyReMatch *sm = pyre_match(re_stem(), name, 0, PYRE_END);
+    char *stem_buf = sm ? pyre_m_group(sm, 1) : util_xstrdup(name);
+    CalcSym stem;
+    const RrxFile *f;
+    int64_t stype = 0;
+    bool has_type;
+    size_t rec_idx;
+    RrxWorkVec before = {0};
+    CalcVal ew = calc_none();
+    RrStatus st;
+
+    pyre_match_free(sm);
+    for (char *p = stem_buf; *p; p++) *p = (char)tolower((unsigned char)*p);
+    stem = calc_sym(stem_buf);
+    free(stem_buf);
+
+    f = routine_run_effects_file(stem);
+    has_type = routine_run_shot_type_of(stem, args, n, &stype);
+    {
+        RrxSpawned rec = {m->tick, stem, has_type, stype, false};
+        rec_idx = fx->spawned.n;
+        VEC_PUSH(&fx->spawned, rec);
+    }
+    if (!f || !smap_get(f->funcs, name, NULL)) {
+        code_timing_log(name, "effect: the set routine is not in its file");
+        calc_set_add(fx->lost, stem);
+        if (!fx->has_lost_attack_tick) {
+            fx->has_lost_attack_tick = true;
+            fx->lost_attack_tick = m->tick;
+        }
+        rrx_refresh(m, fx);
+        return RS_OK;
+    }
+
+    rrx_alive(fx, &before);
+    if (m->fighter) rrx_sync_master(m);
+    st = rrx_in_file_call(m, fx, f, m->fighter, name, args, n, &ew);
+    if (st == RS_UNKNOWN) {
+        RrxWorkVec after = {0};
+        StrBuf msg;
+        rrx_alive(fx, &after);
+        for (size_t i = 0; i < after.n; i++) {
+            if (!work_in(&before, after.v[i])) rrx_unlink(fx, after.v[i]);
+        }
+        VEC_FREE(&after);
+        VEC_FREE(&before);
+        sb_init(&msg);
+        if (routine_run_err.has_where) {
+            sb_printf(&msg, "effect: %s:%d: %s", routine_run_err.where_func, routine_run_err.where_line,
+                      routine_run_err.why ? routine_run_err.why : "");
+        } else {
+            sb_printf(&msg, "effect: %s: %s", name, routine_run_err.why ? routine_run_err.why : "");
+        }
+        code_timing_log(name, msg.s);
+        sb_free(&msg);
+        routine_run_err_clear();
+        calc_set_add(fx->lost, stem);
+        if (f->attacks && !fx->has_lost_attack_tick) {
+            fx->has_lost_attack_tick = true;
+            fx->lost_attack_tick = m->tick;
+        }
+        rrx_refresh(m, fx);
+        return RS_OK;
+    }
+    VEC_FREE(&before);
+    if (st != RS_OK) return st;
+
+    fx->spawned.v[rec_idx].exact = true;
+    if (is_effect_work(ew)) m->spawned.v[m->spawned.n - 1] = ew.u.work;
+    rrx_refresh(m, fx);
+    return RS_OK;
+}
+
+static RrStatus rrx_walk(RrMachine *m, RrxFx *fx, const int *lists, size_t nlists)
+{
+    CalcSym s_wf = calc_sym("work_func");
+    for (size_t li = 0; li < nlists; li++) {
+        RrWork *w = fx->top[lists[li]];
+        while (w) {
+            if (w->fx->linked) {
+                CalcVal fn = routine_run_work_get(w, s_wf);
+                const RrxFile *f = routine_run_effects_file(w->fx->stem);
+                if (fn.kind != CV_FN || !f || !smap_get(f->funcs, fn.u.fn, NULL)) {
+                    StrBuf why;
+                    sb_init(&why);
+                    sb_printf(&why, "a work whose routine the run does not hold (%s)", w->name);
+                    rrx_lose(m, fx, w, why.s);
+                    sb_free(&why);
+                } else {
+                    CalcVal arg = routine_run_val_work(w);
+                    CalcVal dummy = calc_none();
+                    RrStatus st = rrx_in_file_call(m, fx, f, w, fn.u.fn, &arg, 1, &dummy);
+                    if (st == RS_UNKNOWN) {
+                        StrBuf why;
+                        sb_init(&why);
+                        if (routine_run_err.has_where) {
+                            sb_printf(&why, "%s:%d: %s", routine_run_err.where_func, routine_run_err.where_line,
+                                      routine_run_err.why ? routine_run_err.why : "");
+                        } else {
+                            sb_printf(&why, "%s: %s", fn.u.fn, routine_run_err.why ? routine_run_err.why : "");
+                        }
+                        routine_run_err_clear();
+                        rrx_lose(m, fx, w, why.s);
+                        sb_free(&why);
+                    } else if (st == RS_MOVE_END) {
+                        StrBuf why;
+                        sb_init(&why);
+                        sb_printf(&why, "%s: an effect calls a routine that ends the fighter's move", fn.u.fn);
+                        rrx_lose(m, fx, w, why.s);
+                        sb_free(&why);
+                    } else if (st != RS_OK) {
+                        return st;
+                    }
+                }
+            }
+            w = w->fx->behind;
+        }
+    }
+    return RS_OK;
+}
+
+static bool frame_box_has_atck(const FrameBox *fb)
+{
+    int64_t a2 = fb->atck_box2 >= 0x8000 ? fb->atck_box2 - 0x10000 : fb->atck_box2;
+    return (fb->atck_box & RRX_BOX_MASK) != 0 || (a2 > 0 && (a2 & RRX_BOX_MASK) != 0);
+}
+
+static bool val_truthy(CalcVal v)
+{
+    if (v.kind == CV_NONE) return false;
+    if (v.kind == CV_INT) return v.u.i != 0;
+    if (v.kind == CV_F32) return v.u.f != 0.0f;
+    if (v.kind == CV_DBL) return v.u.d != 0.0;
+    return true;
+}
+
+static bool rrx_shows_box(const RrMachine *m, const RrWork *w)
+{
+    int64_t b;
+    if (!val_truthy(routine_run_work_get(w, calc_sym("atck_flag"))) || w->cur < 0) return false;
+    b = m->data->rows.v[w->cur].box;
+    if (b < 0 || (size_t)b >= m->data->frame_boxes.n) return false;
+    return frame_box_has_atck(&m->data->frame_boxes.v[b]);
+}
+
+static bool rrx_fighter_box(const RrMachine *m)
+{
+    const RrWork *w = m->fighter;
+    int64_t b;
+    if (w->cur < 0) return false;
+    b = m->data->rows.v[w->cur].box;
+    if (b < 0 || (size_t)b >= m->data->frame_boxes.n) return false;
+    return frame_box_has_atck(&m->data->frame_boxes.v[b]);
+}
+
+static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
+{
+    int32_t saved_lo = m->stop_lo, saved_hi = m->stop_hi;
+    CalcSym s_hs = calc_sym("hit_stop");
+    CalcVal saved_hs = calc_none();
+    bool had_hs;
+    RrStatus st;
+    RrxWorkVec alive = {0};
+
+    rrx_sync_master(m);
+    fx->fx_stop = stopped;
+    if (stopped) m->stop_lo = m->stop_hi = m->tick;
+    if (!stopped && rrx_fighter_box(m)) fx->contact = true;
+
+    had_hs = calc_map_get(m->fighter->fields, s_hs, &saved_hs);
+    calc_map_set(m->fighter->fields, s_hs, fx->contact ? calc_none() : calc_int(0));
+
+    st = stopped ? rrx_walk(m, fx, WALK_STOP, 2) : rrx_walk(m, fx, WALK_FREE, 4);
+
+    /* finally */
+    m->stop_lo = saved_lo;
+    m->stop_hi = saved_hi;
+    fx->fx_stop = false;
+    if (had_hs) calc_map_set(m->fighter->fields, s_hs, saved_hs);
+    else calc_map_del(m->fighter->fields, s_hs);
+
+    if (st != RS_OK) return st;
+
+    rrx_alive(fx, &alive);
+    for (size_t i = 0; i < alive.n; i++) {
+        RrWork *w = alive.v[i];
+        bool shows = rrx_shows_box(m, w);
+        if (!stopped && w->fx->in_hit_list && shows) fx->contact = true;
+        if (!fx->has_box_tick && !fx->box_in_freeze && shows) {
+            if (in_freeze) {
+                fx->box_in_freeze = true;
+            } else {
+                fx->has_box_tick = true;
+                fx->box_tick = m->tick;
+            }
+        }
+        if (!stopped && w->fx->in_hit_list && val_truthy(routine_run_work_get(w, calc_sym("atck_flag"))) && shows) {
+            if (w->fx->hit_zero) {
+                CalcVal ano = routine_run_work_get(w, calc_sym("atck_no"));
+                RrxEffectHit h;
+                h.tick = m->tick;
+                h.atck_no.known = ano.kind == CV_INT;
+                h.atck_no.v = ano.kind == CV_INT ? ano.u.i : 0;
+                h.stem = w->fx->stem;
+                VEC_PUSH(&fx->hits, h);
+            }
+            w->fx->hit_zero = false;
+        }
+        w->fx->in_hit_list = false;
+    }
+    VEC_FREE(&alive);
+    return RS_OK;
+}
+
+RrStatus rrx_after_fighter(RrMachine *m, int tick)
+{
+    RrxFx *fx = m->fx;
+    RrWork *f;
+    bool stopped;
+    RrStatus st;
+    if (!fx) return RS_OK;
+    f = m->fighter;
+    {
+        CalcSym s_attr = calc_sym("atck_attr");
+        while (fx->reset_attrs.n < fx->resets.n) {
+            CalcVal av = calc_none();
+            RrOptInt oi = {false, 0};
+            if (!calc_set_has(f->poisoned, s_attr) && calc_map_get(f->fields, s_attr, &av) && av.kind == CV_INT) {
+                oi.known = true;
+                oi.v = av.u.i;
+            }
+            VEC_PUSH(&fx->reset_attrs, oi);
+        }
+    }
+    stopped = (m->flash_tick.kind == CV_INT && m->flash_tick.u.i == tick) || (m->stop_lo <= tick && tick <= m->stop_hi);
+    if (calc_set_len(fx->lost) > 0) rrx_refresh(m, fx);
+    if ((st = rrx_frame(m, fx, stopped, false)) != RS_OK) return st;
+
+    if (m->flash_tick.kind == CV_INT && m->flash_tick.u.i == tick && m->stop_hi < tick) {
+        RrxWorkVec alive = {0}, st_works = {0};
+        CalcVal prm = calc_none();
+        bool need_jump;
+        rrx_alive(fx, &alive);
+        for (size_t i = 0; i < alive.n; i++) {
+            int k = alive.v[i]->fx->kind;
+            if (k == RRX_W_SHL_ST || k == RRX_W_PLS_ST) VEC_PUSH(&st_works, alive.v[i]);
+        }
+        VEC_FREE(&alive);
+        need_jump = calc_map_get(f->fields, calc_sym("cg_prm"), &prm) && prm.kind == CV_INT && prm.u.i < 0;
+        if ((st_works.n > 0 || need_jump) && m->freeze.kind == CV_NONE) {
+            if (need_jump) {
+                VEC_FREE(&st_works);
+                return rr_unknown("a flash on a row with cg_prm < 0 and no freeze length");
+            }
+            for (size_t i = 0; i < st_works.n; i++) {
+                rrx_lose(m, fx, st_works.v[i], "a work in an _ST list through a freeze whose length the run does not hold");
+            }
+        } else if (st_works.n > 0 || need_jump) {
+            m->freeze_stepped = true;
+            for (int64_t k = 0; k < m->freeze.u.i; k++) {
+                if ((st = routine_run_frame_jump(m, f)) != RS_OK) {
+                    VEC_FREE(&st_works);
+                    return st;
+                }
+                if (st_works.n > 0) {
+                    if ((st = rrx_frame(m, fx, true, true)) != RS_OK) {
+                        VEC_FREE(&st_works);
+                        return st;
+                    }
+                }
+            }
+        }
+        VEC_FREE(&st_works);
+    }
+    return RS_OK;
+}
+
+void rrx_result(RrMachine *m, RrRoutineRun *res)
+{
+    RrxFx *fx = m->fx;
+    if (!fx) return;
+    for (size_t i = 0; i < fx->resets.n; i++) VEC_PUSH(&res->resets, fx->resets.v[i]);
+    for (size_t i = 0; i < fx->reset_attrs.n; i++) VEC_PUSH(&res->reset_attrs, fx->reset_attrs.v[i]);
+    if (!fx->has_lost_attack_tick && fx->hits.n > 0) {
+        bool all_anchored = true;
+        for (size_t i = 0; i < fx->hits.n; i++) {
+            const RrxFile *f = routine_run_effects_file(fx->hits.v[i].stem);
+            if (!f || !f->anchored) {
+                all_anchored = false;
+                break;
+            }
+        }
+        if (all_anchored) {
+            res->has_shot_hits = true;
+            for (size_t i = 0; i < fx->hits.n; i++) {
+                RrHitRec hr = {fx->hits.v[i].tick, fx->hits.v[i].atck_no};
+                VEC_PUSH(&res->shot_hits, hr);
+            }
+        }
+    }
+    if (!fx->has_box_tick) {
+        if (!fx->has_lost_attack_tick && !fx->box_in_freeze) {
+            for (size_t i = 0; i < fx->spawned.n; i++) {
+                const RrxFile *f = routine_run_effects_file(fx->spawned.v[i].stem);
+                if (f && f->attacks) {
+                    res->shot_box_pending = true;
+                    break;
+                }
+            }
+        }
+        return;
+    }
+    if (fx->has_lost_attack_tick && fx->lost_attack_tick <= fx->box_tick) return;
+    res->shot_box_tick.known = true;
+    res->shot_box_tick.v = fx->box_tick;
+}

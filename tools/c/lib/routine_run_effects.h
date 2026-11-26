@@ -1,0 +1,150 @@
+/* routine_run_effects: the C port of tools/move_editor/routine_run_effects.py (stage 4.3c, FX).
+ * Walks the work lists (W_PLS, W_PLS_ST, W_SHL, W_SHL_ST), runs spawned shot/effect files on the
+ * routine_run machine, tracks shot box ticks, fighter HIT_RESET calls, and anchored effect hits. */
+#ifndef MVC2TOOLS_ROUTINE_RUN_EFFECTS_H
+#define MVC2TOOLS_ROUTINE_RUN_EFFECTS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "c_data.h"
+#include "calc_core.h"
+#include "routine_run.h"
+#include "util.h"
+
+/* ---- constants (include/hit_work.h, src/hit.c, include/pl_work.h) ---- */
+
+#define RRX_W_SHL 1
+#define RRX_W_SHL_ST 2
+#define RRX_W_PLS 3
+#define RRX_W_PLS_ST 4
+
+#define RRX_LIST_TOP 0
+#define RRX_LIST_END 1
+#define RRX_LIST_BEHIND 2
+#define RRX_LIST_BEFORE 3
+
+#define RRX_BOX_MASK 0x1FFF
+#define RRX_CHAR_PART_LO 0xDC
+#define RRX_CHAR_PART_HI 0x19C
+#define RRX_MAX_ANCHOR_OFFSET 128.0
+
+/* ---- effect work state (completes RrxWorkFx declared in routine_run.h) ---- */
+
+struct RrxWorkFx {
+    CalcSym stem;
+    int kind;
+    RrWork *before;
+    RrWork *behind;
+    bool linked;
+    bool hit_zero;
+    bool in_hit_list;
+    RrWork *own; /* EF_WK( ew )->work */
+};
+
+typedef VEC(RrWork *) RrxWorkVec;
+
+/* ---- cached per-file analysis (_File) ---- */
+
+typedef struct RrxFile {
+    CalcSym stem;
+    const StrMap *funcs;    /* name -> const CFunc * (owned by routine_run_shot_src) */
+    const CalcSet *statics; /* static names (owned by routine_run_file_statics) */
+    StrMap ltypes;          /* member -> ROUTINE_RUN_WIDTH */
+    bool attacks;
+    StrMap defines;         /* name -> int64_t */
+    bool anchored;
+    StrMap int_tables;      /* name -> CItem * */
+    CalcSet *lw_macros;     /* SHLxx_yy_LW / PLSxx_yy_LW macros */
+    char *stripped;         /* comment-stripped src/<stem>.c text */
+} RrxFile;
+
+/* ---- per-machine effects state (_Fx) ---- */
+
+typedef struct RrxSpawned {
+    int32_t tick;
+    CalcSym stem;
+    bool has_shot_type;
+    int64_t shot_type;
+    bool exact;
+} RrxSpawned;
+
+typedef struct RrxEffectHit {
+    int32_t tick;
+    RrOptInt atck_no;
+    CalcSym stem;
+} RrxEffectHit;
+
+struct RrxFx {
+    RrWork *top[5]; /* indexed by RRX_W_SHL (1) .. RRX_W_PLS_ST (4) */
+    RrWork *end[5];
+    VEC(RrxSpawned) spawned;
+    CalcSet *lost;
+    bool has_lost_attack_tick;
+    int32_t lost_attack_tick;
+    bool has_box_tick;
+    int32_t box_tick;
+    bool box_in_freeze;
+    RrHitRecVec resets;
+    RrOptIntVec reset_attrs;
+    VEC(RrxEffectHit) hits;
+    bool contact;
+    bool fx_stop;
+    const RrxFile *cur_file;
+    const CalcSet *base_foreign;
+    const StrMap *base_consts;
+    StrMap consts;  /* stem -> StrMap * (malloc'ed) */
+    StrMap statics; /* stem -> CalcMap * (malloc'ed) */
+};
+typedef struct RrxFx RrxFx;
+
+/* ---- public API (routine_run_effects.py) ---- */
+
+/* Install FX's engine calls, pl_char_set/pl_char_set2 wrappers, and lifecycle hooks into h. */
+void routine_run_effects_install(RrHooks *h);
+
+/* _offsets(): PLAYER_WORK member -> byte offset (from include/pl_work.h comments). Cached for the process. */
+const StrMap *routine_run_effects_offsets(void);
+/* _hit_work_defines(): #define constants from include/hit_work.h. Cached for the process. */
+const StrMap *routine_run_effects_hit_work_defines(void);
+/* _file(stem): cached per-file metadata, or NULL if src/<stem>.c does not exist. */
+const RrxFile *routine_run_effects_file(const char *stem);
+/* anchored(text): whether a file's works stand at master->pos.x plus a bounded DOT_X offset. */
+bool routine_run_effects_anchored(const char *text);
+/* const_writes(stem, member): unique integer constants written to `->member`, or NULL when any write is non-const
+ * or stem is missing. Cached for the process. */
+const IntVec *routine_run_effects_const_writes(const char *stem, const char *member);
+/* lw_writers(char_id): fighter local-work member -> CalcSet * of writer stems. Cached for the process. */
+const StrMap *routine_run_effects_lw_writers(int char_id);
+
+/* ---- internal helpers shared between routine_run_effects.c and routine_run_effects_walk.c ---- */
+
+RrxFx *rrx_fx(RrMachine *m);
+RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind);
+CalcVal rrx_efwk_new(RrMachine *m, RrWork *ew);
+void rrx_sync_master(RrMachine *m);
+void rrx_refresh(RrMachine *m, RrxFx *fx);
+void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why);
+RrStatus rrx_link(RrxFx *fx, RrWork *w, RrWork *base, int64_t mode);
+void rrx_unlink(RrxFx *fx, RrWork *w);
+void rrx_alive(const RrxFx *fx, RrxWorkVec *out);
+bool rrx_stopped(const RrMachine *m);
+RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *work, CalcSym fn_name, const CalcVal *args,
+                          size_t n, CalcVal *out);
+
+RrStatus rrx_c_work_get(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rrx_c_work_free(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rrx_c_ef_wk(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rrx_c_char_part_copy(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rrx_c_hit_work_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+
+RrStatus rrx_on_start(RrMachine *m);
+RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n);
+RrStatus rrx_after_fighter(RrMachine *m, int tick);
+void rrx_result(RrMachine *m, RrRoutineRun *res);
+
+#endif

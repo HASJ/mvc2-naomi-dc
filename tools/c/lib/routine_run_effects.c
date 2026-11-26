@@ -1,0 +1,959 @@
+/* routine_run_effects: EffectWork, _EfWkC, _offsets, _hit_work_defines, _file, anchored, const_writes,
+ * lw_writers, _Fx lifecycle, _in_file, _sync_master, _refresh, _lose, work list linking, and install(). */
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "code_timing.h"
+#include "csrc.h"
+#include "pyfloat.h"
+#include "pyre.h"
+#include "routine_run.h"
+#include "routine_run_effects.h"
+
+static const int WALK_FREE[4] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST};
+
+/* ---- compiled patterns ---- */
+
+static PyRe *re_lw_macro(void)
+{
+    return pyre_cached(
+        "^\\s*#\\s*define\\s+((?:SHL|PLS)[0-9A-F]{2}_[0-9A-F]{2}_LW)\\s*\\(\\s*\\w+\\s*\\)\\s*"
+        "\\(\\s*\\([^)]*\\*\\s*\\)\\s*&\\s*\\(?\\s*\\w+\\s*\\)?\\s*->\\s*(?:obj_flag|obj_mtx)\\b",
+        PYRE_M);
+}
+
+static PyRe *re_offset(void)
+{
+    return pyre_cached("^\\s*(?:struct\\s+)?[A-Za-z_]\\w*\\s*\\**\\s*\\(?\\**\\s*(\\w+)[^;]*;\\s*/\\*\\s*([0-9a-f]{3})\\b",
+                       PYRE_M);
+}
+
+static PyRe *re_atck_flag_write(void)
+{
+    return pyre_cached("->\\s*atck_flag\\s*(?:[|]?=)(?!=)\\s*(?!0\\s*;)", 0);
+}
+
+static PyRe *re_member(void)
+{
+    return pyre_cached("^\\s*(Uint8|Sint8|Uint16|Sint16|Uint32|Sint32)\\s+(\\w+)\\s*(?:\\[[^\\]]*\\])?\\s*;", PYRE_M);
+}
+
+static PyRe *re_anchor_bad(void)
+{
+    return pyre_cached("\\bspd\\s*\\.\\s*x\\b|->\\s*pos\\s*=(?!=)|&\\s*\\w+\\s*->\\s*pos\\b|\\bpos\\s*\\.\\s*x\\s*(?:\\+\\+|--)",
+                       0);
+}
+
+static PyRe *re_pos_x_write(void)
+{
+    return pyre_cached("(\\w+)\\s*->\\s*pos\\.x\\s*([-+*/]?=)(?!=)\\s*([^;]*);", 0);
+}
+
+static PyRe *re_anchor_rhs(void)
+{
+    return pyre_cached("^\\w+\\s*->\\s*master_w\\s*->\\s*pos\\.x$", 0);
+}
+
+static PyRe *re_offset_x(void)
+{
+    return pyre_cached("^DOT_X\\s*\\(\\s*(\\d+(?:\\.\\d*)?)f?\\s*\\)$", 0);
+}
+
+static PyRe *re_digits(void)
+{
+    return pyre_cached("^\\d+$", 0);
+}
+
+/* ---- _offsets ---- */
+
+static StrMap offsets_cache;
+static bool offsets_init;
+
+const StrMap *routine_run_effects_offsets(void)
+{
+    if (!offsets_init) {
+        smap_init(&offsets_cache);
+        offsets_init = true;
+    }
+    if (!smap_len(&offsets_cache)) {
+        char *path = util_path_join(calc_root(), "include/pl_work.h");
+        char *text = util_read_text(path);
+        free(path);
+        if (text) {
+            const char *p = strstr(text, "typedef struct PLAYER_WORK");
+            size_t start = p ? (size_t)(p - text) : 0;
+            PyReIter *it = pyre_finditer(re_offset(), text, start, PYRE_END);
+            PyReMatch *m;
+            while ((m = pyre_iter_next(it)) != NULL) {
+                char *name = pyre_m_group(m, 1);
+                char *hex = pyre_m_group(m, 2);
+                int64_t val = 0;
+                if (!smap_get(&offsets_cache, name, NULL) && util_py_int(hex, 16, &val)) {
+                    smap_set(&offsets_cache, name, smap_val_i(val));
+                }
+                free(name);
+                free(hex);
+                pyre_match_free(m);
+            }
+            pyre_iter_free(it);
+            free(text);
+        }
+    }
+    return &offsets_cache;
+}
+
+/* ---- _hit_work_defines ---- */
+
+static StrMap hw_defs_cache;
+static bool hw_defs_init;
+
+const StrMap *routine_run_effects_hit_work_defines(void)
+{
+    if (!hw_defs_init) {
+        smap_init(&hw_defs_cache);
+        hw_defs_init = true;
+    }
+    if (!smap_len(&hw_defs_cache)) {
+        char *path = util_path_join(calc_root(), "include/hit_work.h");
+        char *raw = util_read_text(path);
+        free(path);
+        if (raw) {
+            char *stripped = csrc_strip_comments(raw);
+            StrMap defs = code_timing_parse_defines(stripped);
+            size_t it = 0;
+            const char *k;
+            SmapVal v;
+            while (smap_next(&defs, &it, &k, &v)) smap_set(&hw_defs_cache, k, v);
+            smap_free(&defs);
+            free(stripped);
+            free(raw);
+        }
+    }
+    return &hw_defs_cache;
+}
+
+/* ---- anchored ---- */
+
+bool routine_run_effects_anchored(const char *text)
+{
+    PyReMatch *bad = pyre_search(re_anchor_bad(), text, 0, PYRE_END);
+    PyReFindall writes;
+    bool ok = true;
+    if (bad) {
+        pyre_match_free(bad);
+        return false;
+    }
+    writes = pyre_findall(re_pos_x_write(), text, 0, PYRE_END);
+    if (!writes.n) {
+        pyre_findall_free(&writes);
+        return false;
+    }
+    for (size_t i = 0; i < writes.n; i++) {
+        const char *op = writes.v[i * (size_t)writes.width + 1];
+        char *rhs = util_py_strip(writes.v[i * (size_t)writes.width + 2]);
+        if (!strcmp(op, "=")) {
+            PyReMatch *m = pyre_match(re_anchor_rhs(), rhs, 0, PYRE_END);
+            if (!m) ok = false;
+            pyre_match_free(m);
+        } else if (!strcmp(op, "+=") || !strcmp(op, "-=")) {
+            PyReMatch *m = pyre_match(re_offset_x(), rhs, 0, PYRE_END);
+            if (!m) {
+                ok = false;
+            } else {
+                char *num = pyre_m_group(m, 1);
+                double dv = 0.0;
+                char *err = NULL;
+                if (!pyfloat_from_str(num, &dv, &err) || dv > RRX_MAX_ANCHOR_OFFSET) ok = false;
+                free(err);
+                free(num);
+                pyre_match_free(m);
+            }
+        } else {
+            ok = false;
+        }
+        free(rhs);
+        if (!ok) break;
+    }
+    pyre_findall_free(&writes);
+    return ok;
+}
+
+/* ---- _file ---- */
+
+static StrMap files_cache;
+static bool files_init;
+
+static int64_t width_for_type(const char *ty)
+{
+    if (!strcmp(ty, "Uint8")) return ROUTINE_RUN_WIDTH(8, false);
+    if (!strcmp(ty, "Sint8")) return ROUTINE_RUN_WIDTH(8, true);
+    if (!strcmp(ty, "Uint16")) return ROUTINE_RUN_WIDTH(16, false);
+    if (!strcmp(ty, "Sint16")) return ROUTINE_RUN_WIDTH(16, true);
+    if (!strcmp(ty, "Uint32")) return ROUTINE_RUN_WIDTH(32, false);
+    return ROUTINE_RUN_WIDTH(32, true);
+}
+
+static void collect_lw_macros(CalcSet *dst, const char *text)
+{
+    PyReFindall found = pyre_findall(re_lw_macro(), text, 0, PYRE_END);
+    for (size_t i = 0; i < found.n; i++) calc_set_add(dst, calc_sym(found.v[i]));
+    pyre_findall_free(&found);
+}
+
+const RrxFile *routine_run_effects_file(const char *stem)
+{
+    SmapVal sv;
+    const RrShotSrc *loaded;
+    RrxFile *f;
+    char *rel, *path, *raw, *text;
+    PyReIter *it;
+    PyReMatch *m;
+    StrMap fdefs;
+    const StrMap *hw;
+    size_t di;
+    const char *dk;
+    SmapVal dv;
+
+    if (!files_init) {
+        smap_init(&files_cache);
+        files_init = true;
+    }
+    if (smap_get(&files_cache, stem, &sv)) return sv.p;
+
+    loaded = routine_run_shot_src(stem);
+    if (!loaded) {
+        smap_set(&files_cache, stem, smap_val_p(NULL));
+        return NULL;
+    }
+
+    {
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "src/%s.c", stem);
+        rel = sb_take(&sb);
+    }
+    path = util_path_join(calc_root(), rel);
+    free(rel);
+    raw = util_read_text(path);
+    free(path);
+    if (!raw) util_die("routine_run_effects: cannot read src/%s.c", stem);
+    text = csrc_strip_comments(raw);
+    free(raw);
+
+    f = util_xcalloc(1, sizeof *f);
+    f->stem = calc_sym(stem);
+    f->funcs = &loaded->funcs;
+    f->statics = routine_run_file_statics(stem);
+    smap_init(&f->ltypes);
+    it = pyre_finditer(re_member(), text, 0, PYRE_END);
+    while ((m = pyre_iter_next(it)) != NULL) {
+        char *ty = pyre_m_group(m, 1);
+        char *name = pyre_m_group(m, 2);
+        smap_set(&f->ltypes, name, smap_val_i(width_for_type(ty)));
+        free(ty);
+        free(name);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+
+    m = pyre_search(re_atck_flag_write(), text, 0, PYRE_END);
+    f->attacks = m != NULL;
+    pyre_match_free(m);
+
+    hw = routine_run_effects_hit_work_defines();
+    smap_copy(&f->defines, hw);
+    fdefs = code_timing_parse_defines(text);
+    di = 0;
+    while (smap_next(&fdefs, &di, &dk, &dv)) smap_set(&f->defines, dk, dv);
+    smap_free(&fdefs);
+
+    f->anchored = routine_run_effects_anchored(text);
+    f->int_tables = csrc_parse_int_tables(text);
+
+    f->lw_macros = calc_set_new();
+    collect_lw_macros(f->lw_macros, text);
+    {
+        char cid_part[3] = {0};
+        size_t slen = strlen(stem);
+        StrBuf hrel;
+        char *hpath;
+        if (slen > 3) {
+            cid_part[0] = stem[3];
+            if (slen > 4) cid_part[1] = stem[4];
+        }
+        sb_init(&hrel);
+        sb_printf(&hrel, "include/pl%s_def.h", cid_part);
+        hpath = util_path_join(calc_root(), hrel.s);
+        sb_free(&hrel);
+        if (util_file_exists(hpath)) {
+            char *hraw = util_read_text(hpath);
+            if (hraw) {
+                char *htext = csrc_strip_comments(hraw);
+                collect_lw_macros(f->lw_macros, htext);
+                free(htext);
+                free(hraw);
+            }
+        }
+        free(hpath);
+    }
+
+    f->stripped = text;
+    smap_set(&files_cache, stem, smap_val_p(f));
+    return f;
+}
+
+/* ---- const_writes ---- */
+
+static StrMap const_cache;
+static bool const_init;
+
+static bool intvec_has(const IntVec *v, int64_t x)
+{
+    for (size_t i = 0; i < v->n; i++)
+        if (v->v[i] == x) return true;
+    return false;
+}
+
+const IntVec *routine_run_effects_const_writes(const char *stem, const char *member)
+{
+    StrBuf kbuf;
+    SmapVal sv;
+    const RrxFile *f;
+    char *esc;
+    StrBuf pat;
+    PyRe *re_w, *re_pre;
+    PyReIter *it;
+    PyReMatch *m;
+    IntVec *vals;
+    bool valid = true;
+
+    if (!const_init) {
+        smap_init(&const_cache);
+        const_init = true;
+    }
+    sb_init(&kbuf);
+    sb_printf(&kbuf, "%s\x1f%s", stem, member);
+    if (smap_get(&const_cache, kbuf.s, &sv)) {
+        sb_free(&kbuf);
+        return sv.p;
+    }
+
+    f = routine_run_effects_file(stem);
+    if (!f) {
+        smap_set(&const_cache, kbuf.s, smap_val_p(NULL));
+        sb_free(&kbuf);
+        return NULL;
+    }
+
+    esc = pyre_escape(member);
+    sb_init(&pat);
+    sb_printf(&pat, "->\\s*%s\\b\\s*(\\[[^\\]]*\\]\\s*)?([-+*/%%&|^]=|<<=|>>=|=(?!=)|\\+\\+|--)\\s*([^;]*)", esc);
+    re_w = pyre_compile(pat.s, 0, NULL);
+    if (!re_w) util_die("routine_run_effects const_writes: bad write pattern");
+
+    vals = util_xcalloc(1, sizeof *vals);
+    it = pyre_finditer(re_w, f->stripped, 0, PYRE_END);
+    while ((m = pyre_iter_next(it)) != NULL) {
+        bool has_idx = pyre_m_start(m, 1) >= 0;
+        char *op = pyre_m_group(m, 2);
+        char *raw_v = pyre_m_group(m, 3);
+        char *v = util_py_strip(raw_v);
+        PyReMatch *dm = (!has_idx && !strcmp(op, "=")) ? pyre_fullmatch(re_digits(), v, 0, PYRE_END) : NULL;
+        if (!dm) {
+            valid = false;
+        } else {
+            int64_t iv = 0;
+            if (!util_py_int(v, 10, &iv)) util_die("routine_run_effects const_writes: int(%s)", v);
+            if (!intvec_has(vals, iv)) VEC_PUSH(vals, iv);
+            pyre_match_free(dm);
+        }
+        free(v);
+        free(raw_v);
+        free(op);
+        pyre_match_free(m);
+        if (!valid) break;
+    }
+    pyre_iter_free(it);
+    pyre_free(re_w);
+
+    if (valid) {
+        sb_clear(&pat);
+        sb_printf(&pat, "(\\+\\+|--)\\s*\\w+\\s*->\\s*%s\\b", esc);
+        re_pre = pyre_compile(pat.s, 0, NULL);
+        if (!re_pre) util_die("routine_run_effects const_writes: bad pre pattern");
+        m = pyre_search(re_pre, f->stripped, 0, PYRE_END);
+        if (m) {
+            valid = false;
+            pyre_match_free(m);
+        }
+        pyre_free(re_pre);
+    }
+
+    sb_free(&pat);
+    free(esc);
+
+    if (!valid) {
+        VEC_FREE(vals);
+        free(vals);
+        vals = NULL;
+    }
+    smap_set(&const_cache, kbuf.s, smap_val_p(vals));
+    sb_free(&kbuf);
+    return vals;
+}
+
+/* ---- lw_writers ---- */
+
+static StrMap lw_writers_cache;
+static bool lw_writers_init;
+
+static bool has_substr_upper(const char *text, const char *upper_tag)
+{
+    size_t n = strlen(upper_tag);
+    for (const char *p = text; *p; p++) {
+        size_t i = 0;
+        while (i < n && p[i] && (char)toupper((unsigned char)p[i]) == upper_tag[i]) i++;
+        if (i == n) return true;
+    }
+    return false;
+}
+
+static bool ends_with_c(const char *s)
+{
+    size_t n = strlen(s);
+    return n >= 2 && s[n - 2] == '.' && (s[n - 1] == 'c' || s[n - 1] == 'C');
+}
+
+const StrMap *routine_run_effects_lw_writers(int char_id)
+{
+    char key[32], tag[16], own[32];
+    SmapVal sv;
+    StrMap *hit;
+    char *srcdir;
+    StrList files;
+
+    if (!lw_writers_init) {
+        smap_init(&lw_writers_cache);
+        lw_writers_init = true;
+    }
+    snprintf(key, sizeof key, "%d", char_id);
+    if (smap_get(&lw_writers_cache, key, &sv)) return sv.p;
+
+    hit = util_xmalloc(sizeof *hit);
+    smap_init(hit);
+    snprintf(tag, sizeof tag, "PL%02X_L", (unsigned)(char_id & 0xFF));
+    snprintf(own, sizeof own, "s_pl%02x.c", (unsigned)(char_id & 0xFF));
+    srcdir = util_path_join(calc_root(), "src");
+    files = util_list_dir(srcdir, "*.c");
+    for (size_t i = 0; i < files.n; i++) {
+        const char *fname = files.v[i];
+        char *fpath, *raw, *stripped;
+        PyReIter *it;
+        PyReMatch *m;
+        CalcSym stem;
+        if (!ends_with_c(fname) || !strcmp(fname, own)) continue;
+        fpath = util_path_join(srcdir, fname);
+        raw = util_read_text(fpath);
+        free(fpath);
+        if (!raw) continue;
+        if (!has_substr_upper(raw, tag)) {
+            free(raw);
+            continue;
+        }
+        stripped = csrc_strip_comments(raw);
+        free(raw);
+        stem = calc_sym_n(fname, strlen(fname) - 2);
+        it = pyre_finditer(routine_run_foreign_write_re(), stripped, 0, PYRE_END);
+        while ((m = pyre_iter_next(it)) != NULL) {
+            char *member = NULL;
+            for (int g = 1; g <= m->ngroups; g++) {
+                if (pyre_m_start(m, g) >= 0) {
+                    member = pyre_m_group(m, g);
+                    break;
+                }
+            }
+            if (member) {
+                SmapVal mv;
+                CalcSet *set;
+                if (smap_get(hit, member, &mv)) {
+                    set = mv.p;
+                } else {
+                    set = calc_set_new();
+                    smap_set(hit, member, smap_val_p(set));
+                }
+                calc_set_add(set, stem);
+                free(member);
+            }
+            pyre_match_free(m);
+        }
+        pyre_iter_free(it);
+        free(stripped);
+    }
+    strlist_free(&files);
+    free(srcdir);
+
+    smap_set(&lw_writers_cache, key, smap_val_p(hit));
+    return hit;
+}
+
+/* ---- EffectWork and _EfWkC ---- */
+
+static RrStatus rrx_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
+{
+    (void)m;
+    if (v.kind == CV_WORK || v.kind == CV_FN || v.kind == CV_LOCAL) {
+        calc_map_set(w->fields, name, v);
+        return RS_OK;
+    }
+    routine_run_work_base_set(w, name, v);
+    if (v.kind == CV_NONE) calc_map_set(w->fields, name, calc_none());
+    return RS_OK;
+}
+
+static RrStatus rrx_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out)
+{
+    if (!strcmp(name, "hit_box_no")) {
+        RrTraceRec tr = {m->tick, m->cur_func, m->cur_line, calc_sym("hit_box_no")};
+        VEC_PUSH(&m->trace, tr);
+        *out = calc_int(0);
+        return RS_OK;
+    }
+    if (!strcmp(name, "hit_flag") && w->fx->hit_zero) {
+        *out = calc_int(0);
+        return RS_OK;
+    }
+    *out = calc_none();
+    return RS_OK;
+}
+
+static const RrWorkOps rrx_work_ops = {rrx_work_set, rrx_work_engine_read};
+
+RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
+{
+    RrWork *ew = routine_run_work_new(m->arena, name, NULL);
+    RrxWorkFx *wfx = calc_arena_alloc(m->arena, sizeof *wfx);
+    StrBuf own_name;
+
+    ew->zero_default = true;
+    calc_map_set(ew->fields, calc_sym("work_kind"), calc_int(kind));
+    ew->ops = &rrx_work_ops;
+    ew->fx = wfx;
+
+    wfx->stem = f->stem;
+    wfx->kind = kind;
+    wfx->linked = true;
+    wfx->hit_zero = true;
+    wfx->in_hit_list = false;
+
+    sb_init(&own_name);
+    sb_printf(&own_name, "%s.work", name);
+    wfx->own = routine_run_work_new(m->arena, calc_sym(own_name.s), &f->ltypes);
+    sb_free(&own_name);
+    return ew;
+}
+
+static RrStatus rrx_efwk_get(RrMachine *m, void *self, CalcSym name, CalcVal *out)
+{
+    RrxEfWk *ef = self;
+    if (!strcmp(name, "work")) {
+        *out = routine_run_val_local(routine_run_local_new(m->arena, ef->w->fx->own));
+    } else {
+        *out = calc_none();
+    }
+    return RS_OK;
+}
+
+static RrStatus rrx_efwk_set(RrMachine *m, void *self, CalcSym name, CalcVal v)
+{
+    (void)m;
+    (void)self;
+    (void)name;
+    (void)v;
+    return rr_unknown("a write to EF_WK( w ) itself");
+}
+
+static const RrScratchOps rrx_efwk_ops = {rrx_efwk_get, rrx_efwk_set};
+
+CalcVal rrx_efwk_new(RrMachine *m, RrWork *ew)
+{
+    RrxEfWk *ef = calc_arena_alloc(m->arena, sizeof *ef);
+    CalcVal v = {0};
+    ef->ops = &rrx_efwk_ops;
+    ef->w = ew;
+    v.kind = CV_EFWK;
+    v.u.efwk = ef;
+    return v;
+}
+
+/* ---- _Fx state and RrFxOps ---- */
+
+static size_t rrx_ops_live_count(RrMachine *m)
+{
+    size_t n = 0;
+    if (!m->fx) return 0;
+    for (int i = 0; i < 4; i++) {
+        for (RrWork *w = m->fx->top[WALK_FREE[i]]; w; w = w->fx->behind) n++;
+    }
+    return n;
+}
+
+static bool rrx_ops_in_effect(const RrMachine *m)
+{
+    return m->fx != NULL && m->fx->cur_file != NULL;
+}
+
+static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args, size_t n, bool *taken, CalcVal *out)
+{
+    *taken = false;
+    if (m->fx && m->fx->cur_file && calc_set_has(m->fx->cur_file->lw_macros, name) && n > 0 && routine_run_is_work(args[0])) {
+        *taken = true;
+        if (!args[0].u.work->fx) {
+            return rr_internal("AttributeError", "'Work' object has no attribute 'own'");
+        }
+        *out = routine_run_val_local(routine_run_local_new(m->arena, args[0].u.work->fx->own));
+        return RS_OK;
+    }
+    return RS_OK;
+}
+
+static void rrx_ops_snap(const RrMachine *m, RrFxSnap *out)
+{
+    const RrxFx *fx = m->fx;
+    out->n_resets = fx->resets.n;
+    out->n_reset_attrs = fx->reset_attrs.n;
+    out->n_hits = fx->hits.n;
+    out->contact = fx->contact;
+}
+
+static void rrx_ops_restore(RrMachine *m, const RrFxSnap *s)
+{
+    RrxFx *fx = m->fx;
+    fx->resets.n = s->n_resets;
+    fx->reset_attrs.n = s->n_reset_attrs;
+    fx->hits.n = s->n_hits;
+    fx->contact = s->contact;
+}
+
+static const RrFxOps rrx_fx_ops = {
+    rrx_ops_live_count,
+    rrx_ops_in_effect,
+    rrx_ops_lw_local,
+    rrx_ops_snap,
+    rrx_ops_restore,
+};
+
+static void rrx_fx_cleanup(void *p)
+{
+    RrxFx *fx = p;
+    size_t it;
+    const char *k;
+    SmapVal v;
+    VEC_FREE(&fx->spawned);
+    calc_set_free(fx->lost);
+    VEC_FREE(&fx->resets);
+    VEC_FREE(&fx->reset_attrs);
+    VEC_FREE(&fx->hits);
+    it = 0;
+    while (smap_next(&fx->consts, &it, &k, &v)) {
+        smap_free(v.p);
+        free(v.p);
+    }
+    smap_free(&fx->consts);
+    it = 0;
+    while (smap_next(&fx->statics, &it, &k, &v)) calc_map_free(v.p);
+    smap_free(&fx->statics);
+}
+
+RrxFx *rrx_fx(RrMachine *m)
+{
+    if (!m->fx) {
+        RrxFx *fx = calc_arena_alloc(m->arena, sizeof *fx);
+        fx->lost = calc_set_new();
+        fx->base_foreign = m->fighter->foreign;
+        fx->base_consts = m->consts;
+        smap_init(&fx->consts);
+        smap_init(&fx->statics);
+        calc_arena_on_free(m->arena, rrx_fx_cleanup, fx);
+        m->fx = fx;
+        m->fx_ops = &rrx_fx_ops;
+    }
+    return m->fx;
+}
+
+bool rrx_stopped(const RrMachine *m)
+{
+    return m->fx != NULL && m->fx->fx_stop;
+}
+
+/* ---- _in_file, _sync_master, _refresh, _lose ---- */
+
+RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *work, CalcSym fn_name, const CalcVal *args,
+                          size_t n, CalcVal *out)
+{
+    const StrMap *saved_funcs = m->funcs;
+    CalcMap *saved_statics = m->statics;
+    const StrMap *saved_consts = m->consts;
+    const StrMap *saved_int_tables = m->int_tables;
+    const RrxFile *saved_cur = fx->cur_file;
+    SmapVal sv;
+    StrMap *consts;
+    CalcMap *statics;
+    RrStatus st;
+
+    if (smap_get(&fx->consts, f->stem, &sv)) {
+        consts = sv.p;
+    } else {
+        size_t it = 0;
+        const char *k;
+        SmapVal v;
+        consts = util_xmalloc(sizeof *consts);
+        if (fx->base_consts) smap_copy(consts, fx->base_consts);
+        else smap_init(consts);
+        while (smap_next(&f->defines, &it, &k, &v)) smap_set(consts, k, v);
+        smap_set(&fx->consts, f->stem, smap_val_p(consts));
+    }
+
+    if (smap_get(&fx->statics, f->stem, &sv)) {
+        statics = sv.p;
+    } else {
+        size_t it = 0;
+        CalcSym k;
+        statics = calc_map_new();
+        while (calc_set_next(f->statics, &it, &k)) calc_map_set(statics, k, calc_none());
+        smap_set(&fx->statics, f->stem, smap_val_p(statics));
+    }
+
+    m->funcs = f->funcs;
+    m->statics = statics;
+    m->consts = consts;
+    m->int_tables = &f->int_tables;
+    fx->cur_file = f;
+
+    st = routine_run_call(m, work, fn_name, args, n, out);
+
+    /* finally: Machine._restore may have put a copy in place */
+    smap_set(&fx->statics, f->stem, smap_val_p(m->statics));
+    m->funcs = saved_funcs;
+    m->statics = saved_statics;
+    m->consts = saved_consts;
+    m->int_tables = saved_int_tables;
+    fx->cur_file = saved_cur;
+    return st;
+}
+
+void rrx_sync_master(RrMachine *m)
+{
+    CalcMap *f = m->fighter->fields;
+    CalcVal grp = calc_none(), no = calc_none();
+    calc_map_get(f, calc_sym("char_no.b.grp"), &grp);
+    calc_map_get(f, calc_sym("char_no.b.no"), &no);
+    if (grp.kind == CV_INT && no.kind == CV_INT) {
+        calc_map_set(f, calc_sym("char_no.w"), calc_int(util_shl(grp.u.i, 8) | no.u.i));
+    } else {
+        calc_map_set(f, calc_sym("char_no.w"), calc_none());
+    }
+}
+
+static void pending_free(StrMap *p)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    if (!p) return;
+    while (smap_next(p, &it, &k, &v)) {
+        strlist_free(v.p);
+        free(v.p);
+    }
+    smap_free(p);
+    free(p);
+}
+
+static void arena_set_cleanup(void *p) { calc_set_free(p); }
+
+void rrx_refresh(RrMachine *m, RrxFx *fx)
+{
+    StrMap *pending = util_xmalloc(sizeof *pending);
+    const StrMap *writers;
+    CalcSet *followed, *spawned, *new_foreign;
+    size_t it;
+    CalcSym name;
+
+    smap_init(pending);
+    for (size_t i = 0; i < fx->spawned.n; i++) {
+        const RrxSpawned *s = &fx->spawned.v[i];
+        if (!s->exact || calc_set_has(fx->lost, s->stem)) {
+            const StrMap *writes = routine_run_shot_writes(s->stem, s->has_shot_type, s->shot_type);
+            size_t wi = 0;
+            const char *wk;
+            SmapVal wv;
+            while (smap_next(writes, &wi, &wk, &wv)) {
+                const StrList *src_l = wv.p;
+                SmapVal pv;
+                StrList *dst_l;
+                if (smap_get(pending, wk, &pv)) {
+                    dst_l = pv.p;
+                } else {
+                    dst_l = util_xcalloc(1, sizeof *dst_l);
+                    smap_set(pending, wk, smap_val_p(dst_l));
+                }
+                for (size_t j = 0; j < src_l->n; j++) strlist_push(dst_l, src_l->v[j]);
+            }
+        }
+    }
+    pending_free(m->pending);
+    m->pending = pending;
+
+    writers = routine_run_effects_lw_writers((int)m->data->char_id);
+    followed = calc_set_new();
+    spawned = calc_set_new();
+    for (size_t i = 0; i < fx->spawned.n; i++) {
+        const RrxSpawned *s = &fx->spawned.v[i];
+        calc_set_add(spawned, s->stem);
+        if (s->exact && !calc_set_has(fx->lost, s->stem)) calc_set_add(followed, s->stem);
+    }
+
+    new_foreign = calc_set_new();
+    calc_arena_on_free(m->arena, arena_set_cleanup, new_foreign);
+    it = 0;
+    while (calc_set_next(fx->base_foreign, &it, &name)) {
+        SmapVal wv;
+        bool has_unfollowed = false;
+        bool all_const_held = true;
+        CalcVal held = calc_none();
+        bool held_int = calc_map_get(m->fighter->local, name, &held) && held.kind == CV_INT;
+        if (smap_get(writers, name, &wv)) {
+            const CalcSet *files = wv.p;
+            size_t fi = 0;
+            CalcSym fstem;
+            while (calc_set_next(files, &fi, &fstem)) {
+                if (calc_set_has(spawned, fstem) && !calc_set_has(followed, fstem)) {
+                    has_unfollowed = true;
+                    if (!held_int) {
+                        all_const_held = false;
+                    } else if (all_const_held) {
+                        const IntVec *cw = routine_run_effects_const_writes(fstem, name);
+                        if (!cw || cw->n != 1 || cw->v[0] != held.u.i) all_const_held = false;
+                    }
+                }
+            }
+        }
+        if (has_unfollowed && !all_const_held) calc_set_add(new_foreign, name);
+    }
+    calc_set_free(followed);
+    calc_set_free(spawned);
+    m->fighter->foreign = new_foreign;
+}
+
+void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why)
+{
+    StrBuf sb;
+    const RrxFile *f;
+    sb_init(&sb);
+    sb_printf(&sb, "effect: %s", why);
+    code_timing_log(w->fx->stem, sb.s);
+    sb_free(&sb);
+    calc_set_add(fx->lost, w->fx->stem);
+    f = routine_run_effects_file(w->fx->stem);
+    if ((!f || f->attacks) && !fx->has_lost_attack_tick) {
+        fx->has_lost_attack_tick = true;
+        fx->lost_attack_tick = m->tick;
+    }
+    rrx_unlink(fx, w);
+    rrx_refresh(m, fx);
+}
+
+/* ---- the lists (src/hit_work.c:60-155) ---- */
+
+RrStatus rrx_link(RrxFx *fx, RrWork *w, RrWork *base, int64_t mode)
+{
+    int kind = w->fx->kind;
+    RrWork *top = fx->top[kind], *end = fx->end[kind];
+    if ((mode == RRX_LIST_BEHIND || mode == RRX_LIST_BEFORE) &&
+        !(base && base->fx && base->fx->linked && base->fx->kind == kind)) {
+        return rr_unknown("work_get behind or before a work the run does not hold in that list");
+    }
+    if (!top && (mode == RRX_LIST_TOP || mode == RRX_LIST_END)) {
+        fx->top[kind] = fx->end[kind] = w;
+    } else if (mode == RRX_LIST_TOP) {
+        w->fx->before = NULL;
+        w->fx->behind = top;
+        top->fx->before = w;
+        fx->top[kind] = w;
+    } else if (mode == RRX_LIST_END) {
+        w->fx->behind = NULL;
+        w->fx->before = end;
+        end->fx->behind = w;
+        fx->end[kind] = w;
+    } else if (mode == RRX_LIST_BEHIND) {
+        w->fx->before = base;
+        w->fx->behind = base->fx->behind;
+        if (!base->fx->behind) fx->end[kind] = w;
+        else base->fx->behind->fx->before = w;
+        base->fx->behind = w;
+    } else if (mode == RRX_LIST_BEFORE) {
+        w->fx->before = base->fx->before;
+        w->fx->behind = base;
+        if (!base->fx->before) fx->top[kind] = w;
+        else base->fx->before->fx->behind = w;
+        base->fx->before = w;
+    } else {
+        return rr_unknown("work_get with a mode the run does not read");
+    }
+    return RS_OK;
+}
+
+void rrx_unlink(RrxFx *fx, RrWork *w)
+{
+    int kind;
+    if (!w->fx->linked) return;
+    w->fx->linked = false;
+    calc_map_set(w->fields, calc_sym("disp_flag"), calc_int(0));
+    kind = w->fx->kind;
+    if (!w->fx->before) {
+        fx->top[kind] = w->fx->behind;
+        if (!w->fx->behind) fx->end[kind] = NULL;
+        else w->fx->behind->fx->before = NULL;
+    } else if (!w->fx->behind) {
+        fx->end[kind] = w->fx->before;
+        w->fx->before->fx->behind = NULL;
+    } else {
+        w->fx->before->fx->behind = w->fx->behind;
+        w->fx->behind->fx->before = w->fx->before;
+    }
+    w->fx->before = NULL;
+}
+
+void rrx_alive(const RrxFx *fx, RrxWorkVec *out)
+{
+    out->n = 0;
+    for (int i = 0; i < 4; i++) {
+        for (RrWork *w = fx->top[WALK_FREE[i]]; w; w = w->fx->behind) VEC_PUSH(out, w);
+    }
+}
+
+/* ---- install ---- */
+
+void routine_run_effects_install(RrHooks *h)
+{
+    static const char *const wrapped[2] = {"pl_char_set", "pl_char_set2"};
+    routine_run_hooks_set_call(h, "work_get", rrx_c_work_get, NULL);
+    routine_run_hooks_set_call(h, "work_get2", rrx_c_work_get, NULL);
+    routine_run_hooks_set_call(h, "work_free", rrx_c_work_free, NULL);
+    routine_run_hooks_set_call(h, "EF_WK", rrx_c_ef_wk, NULL);
+    routine_run_hooks_set_call(h, "CHAR_PART_COPY", rrx_c_char_part_copy, NULL);
+    routine_run_hooks_set_call(h, "hit_work_set", rrx_c_hit_work_set, NULL);
+    routine_run_hooks_set_call(h, "HIT_RESET", rrx_c_hit_reset, NULL);
+    routine_run_hooks_set_call(h, "scr_in_x_ck", rrx_c_scr_in_x_ck, NULL);
+    for (size_t i = 0; i < 2; i++) {
+        SmapVal sv;
+        if (smap_get(&h->calls, wrapped[i], &sv)) {
+            routine_run_hooks_set_call(h, wrapped[i], rrx_wrap_set, sv.p);
+        }
+    }
+    VEC_PUSH(&h->on_start, rrx_on_start);
+    VEC_PUSH(&h->on_spawn, rrx_on_spawn);
+    VEC_PUSH(&h->after_fighter, rrx_after_fighter);
+    VEC_PUSH(&h->result, rrx_result);
+}
