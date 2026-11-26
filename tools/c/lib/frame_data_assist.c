@@ -519,17 +519,24 @@ static char *fd_clean(const char *comment)
 static StrMap fd_name_cache; /* repo_root -> StrMap *[59] (macro -> name) */
 static bool fd_name_cache_ready;
 
-static StrMap **fd_read_moves(const char *repo_root)
+void frame_data_sel_moves_free(FdSelMoves *v)
 {
-    StrMap **chars = util_xcalloc(0x3B, sizeof *chars);
+    for (size_t i = 0; i < v->n; i++) {
+        free(v->v[i].macro);
+        free(v->v[i].name);
+    }
+    free(v->v);
+    memset(v, 0, sizeof *v);
+}
+
+void frame_data_sel_moves(const char *repo_root, int ch, FdSelMoves *out)
+{
     PyRe *define = pyre_cached("^#define\\s+(pl([0-9a-f]{2})_sp_\\w+)\\s+(\\S+)\\s*(?:/\\*\\s*(.*?)\\s*\\*/)?", 0);
-    for (int ch = 0; ch < 0x3B; ch++) {
+    memset(out, 0, sizeof *out);
+    {
         char rel[40];
         char *text;
         StrList lines;
-        StrMap *names = util_xcalloc(1, sizeof *names);
-        smap_init(names);
-        chars[ch] = names;
         snprintf(rel, sizeof rel, "include/pl%02x_def.h", ch);
         text = fd_read_src(repo_root, rel);
         lines = util_py_splitlines(text, false);
@@ -553,12 +560,18 @@ static StrMap **fd_read_moves(const char *repo_root)
                 if (!strcmp(macro, fd_sel_names[k].macro)) name = util_xstrdup(fd_sel_names[k].name);
             if (!name) name = fd_clean(comment);
             if (name) {
-                SmapVal old;
                 val = pyre_m_group(m, 3);
                 if (!util_py_int(val, 0, &num)) util_die("read_moves: int(%s, 0) raises ValueError", val);
                 free(val);
-                if (smap_get(names, macro, &old)) free(old.p);
-                smap_set(names, macro, smap_val_p(name));
+                if (out->n == out->cap) {
+                    out->cap = out->cap ? out->cap * 2 : 16;
+                    out->v = util_xrealloc(out->v, out->cap * sizeof *out->v);
+                }
+                out->v[out->n].macro = macro;
+                out->v[out->n].name = name;
+                out->v[out->n].value = num;
+                out->n++;
+                macro = NULL;
             }
             free(macro);
             free(comment);
@@ -566,6 +579,25 @@ static StrMap **fd_read_moves(const char *repo_root)
         }
         strlist_free(&lines);
         free(text);
+    }
+}
+
+/* read_moves as the name lookup takes it: macro -> name per character (a later row of a macro wins, as dict() does) */
+static StrMap **fd_read_moves(const char *repo_root)
+{
+    StrMap **chars = util_xcalloc(0x3B, sizeof *chars);
+    for (int ch = 0; ch < 0x3B; ch++) {
+        FdSelMoves rows;
+        StrMap *names = util_xcalloc(1, sizeof *names);
+        smap_init(names);
+        chars[ch] = names;
+        frame_data_sel_moves(repo_root, ch, &rows);
+        for (size_t i = 0; i < rows.n; i++) {
+            SmapVal old;
+            if (smap_get(names, rows.v[i].macro, &old)) free(old.p);
+            smap_set(names, rows.v[i].macro, smap_val_p(util_xstrdup(rows.v[i].name)));
+        }
+        frame_data_sel_moves_free(&rows);
     }
     return chars;
 }

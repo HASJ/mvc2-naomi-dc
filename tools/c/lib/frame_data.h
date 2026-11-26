@@ -336,6 +336,20 @@ void frame_data_derive_properties(int64_t char_id, int64_t atck_no, const HitDat
 
 extern const char *const frame_data_assist_names[3]; /* ASSIST_NAMES */
 
+/* sel_move_names.read_moves()[ch]: the rows (macro, name, value) of include/plXX_def.h in file order, after SKIP, NAMES
+ * and clean. Read each time (not cached); out is cleared first; free with frame_data_sel_moves_free. */
+typedef struct {
+    char *macro;
+    char *name;
+    int64_t value;
+} FdSelMove;
+typedef struct {
+    FdSelMove *v;
+    size_t n, cap;
+} FdSelMoves;
+void frame_data_sel_moves(const char *repo_root, int ch, FdSelMoves *out);
+void frame_data_sel_moves_free(FdSelMoves *v);
+
 /* AssistInfo: every field of the dataclass in its order; the strings are malloc'ed, slot is static. */
 typedef struct {
     const char *slot;
