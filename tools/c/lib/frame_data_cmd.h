@@ -4,9 +4,8 @@
  *
  * Every result is malloc'ed and has a free function. An Optional[int] is a bool `has_x` with the value beside it. The
  * functions read <root>/src/s_plXX.c, <root>/include/plXX_def.h and <root>/include/pl_def.h, as the Python does, and keep
- * the Python's two caches: the source of a character by (root, id) (`_NML_CACHE`) and the names of every character's
- * moves, read once from the first root asked (`_NAME_CACHE`, which the Python reads next to its own file).
- * frame_data_cmd_caches_clear() empties both.
+ * the Python's cache of the source of a character by (root, id) (`_NML_CACHE`), which frame_data_cmd_caches_clear()
+ * empties. The names of a character's moves come from frame_data_move_names (frame_data.h), with its own cache by root.
  *
  * Where the Python raises an exception that nothing catches (an IndexError of `_LEVELS[case]` on a case past 2, a
  * KeyError of `_PLAIN_GROUP`, a ValueError of `int(x, 0)` in `_switch_cases` or in sel_move_names), the program stops

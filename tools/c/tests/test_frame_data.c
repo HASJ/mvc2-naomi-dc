@@ -1,13 +1,15 @@
-/* Tests of the FD1 part of frame_data (lib/frame_data_timing.c, frame_data_adv.c and frame_data_assist.c).
+/* Tests of the FD1 part of frame_data (lib/frame_data_timing.c, frame_data_adv.c and frame_data_assist.c) and of
+ * compute_move_timing (lib/frame_data_move.c).
  *
  * They port the cases of tools/move_editor/test_frame_data.py that need only these functions: MoveNamesTests,
- * UnisonEntriesTests (but test_the_stage_reads_its_mirror), AssistTypeNamesTests and FrameJumpTests (but
- * test_rogue_normals_as_measured). The others need what this part does not port: the stage of src_stage, the
- * compute_move_timing of the next part, the move editor's app, and the command normals. */
+ * UnisonEntriesTests (but test_the_stage_reads_its_mirror), AssistTypeNamesTests and FrameJumpTests. The others need
+ * what is not ported here: the stage of src_stage, the move editor's app, and the command normals. They also port
+ * FlashTickTests of test_flash_call.py, the cases that call compute_move_timing directly. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "flash_call.h"
 #include "frame_data.h"
 #include "test.h"
 #include "util.h"
@@ -196,6 +198,196 @@ static void test_a_forward_jump_follows_the_bytes(void)
     CHECK_INT_EQ(frame_data_hit_stop_gain(off, 4, 0, 3, true, img, len, 0), 0);
 }
 
+/* ---- Task FD4: compute_move_timing ---- */
+
+/* test_rogue_normals_as_measured (FrameJumpTests): the gain of a 10-tick hit stop on Rogue's normals, as measured in
+ * the game, through compute_move_timing's rows and image. */
+static void test_rogue_normals_as_measured(void)
+{
+    static const int64_t cases[][3] = {{7, 2, 7}, {8, 2, -2}, {10, 2, 2}};
+    FdPlDatCharData d;
+    char *err = NULL;
+    if (frame_data_load_char_binary(test_root(), 0x0A, NULL, &d, &err) != FD_OK) {
+        free(err);
+        return; /* the Python skips: no PL0A_DAT.BIN */
+    }
+    if (d.has_image) {
+        for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+            FdState st = {cases[i][0], cases[i][1], false};
+            FdTiming t;
+            frame_data_compute_move_timing(&d, &st, 1, FRAME_DATA_HOLD_DUR, false, NULL, NULL, &t);
+            CHECK_INT_EQ(frame_data_hit_stop_gain(t.rows.v, t.rows.n, t.hit_row, 10, t.has_image, t.image, t.image_len,
+                                                  t.image_ofs),
+                         cases[i][2]);
+            frame_data_timing_free(&t);
+        }
+    }
+    frame_data_free(&d);
+}
+
+/* FlashTickTests of test_flash_call.py: the flash call's tick moves the startup, as the generator passes it. */
+
+static CGFrame ft_frame(int64_t ftype, int64_t ctr, int64_t box) /* the Python's _frame */
+{
+    CGFrame f;
+    memset(&f, 0, sizeof f);
+    f.ftype = ftype;
+    f.ctr = ctr;
+    f.box = box;
+    return f;
+}
+
+/* A PlDatCharData(0, "source", [], [], {}, anims, boxes, []); the frames are (ftype, ctr, box) triples. */
+typedef struct {
+    int64_t g, a;
+    size_t n;
+    int64_t fr[5][3];
+} FtAnim;
+
+static void ft_data(const FtAnim *an, size_t n_an, size_t n_boxes, FdPlDatCharData *d)
+{
+    memset(d, 0, sizeof *d);
+    d->source = "source";
+    for (size_t i = 0; i < n_an; i++) {
+        FdAnim e;
+        memset(&e, 0, sizeof e);
+        e.group = an[i].g;
+        e.anim = an[i].a;
+        for (size_t k = 0; k < an[i].n; k++) VEC_PUSH(&e.frames, ft_frame(an[i].fr[k][0], an[i].fr[k][1], an[i].fr[k][2]));
+        VEC_PUSH(&d->anims.v, e);
+        frame_data_map_set(&d->anims.index, frame_data_ga_key(e.group, e.anim), (int64_t)d->anims.v.n - 1);
+    }
+    for (size_t i = 0; i < n_boxes; i++) { /* BOXES = [FrameBox(), FrameBox(atck_box=1)] */
+        FrameBox b;
+        memset(&b, 0, sizeof b);
+        b.atck_box = (int64_t)i;
+        VEC_PUSH(&d->frame_boxes, b);
+    }
+}
+
+static FcCall ft_flash(const char *func, int64_t line, const char *trigger, int64_t g, int64_t a, const char *flag,
+                       int64_t mask, bool has_value, int64_t value)
+{
+    FcCall f;
+    memset(&f, 0, sizeof f);
+    f.func = (char *)func;
+    f.line = line;
+    f.trigger = trigger;
+    f.state.group = g;
+    f.state.anim = a;
+    f.flag = flag;
+    f.mask = mask;
+    f.has_value = has_value;
+    f.value = value;
+    return f;
+}
+
+static void ft_run(const FdPlDatCharData *d, const FdState *st, size_t n, bool has_hit, const FcCall *flash, FdTiming *t)
+{
+    frame_data_compute_move_timing(d, st, n, FRAME_DATA_HOLD_DUR, has_hit, NULL, flash, t);
+}
+
+static const FtAnim FT_ATTACK = {22, 0, 5, {{0, 3, 0}, {1, 4, 0}, {0, 2, 0}, {0, 5, 1}, {0, 6, 0}}};
+static const FdState FT_ST1[] = {{22, 0, false}};
+
+static void test_a_type_flash_before_the_hitbox_takes_one_tick_off(void)
+{
+    FdPlDatCharData d;
+    FdTiming base, t;
+    FcCall f = ft_flash("a_wait", 10, "type", 22, 0, "type", 0, false, 0);
+    ft_data(&FT_ATTACK, 1, 2, &d);
+    ft_run(&d, FT_ST1, 1, false, NULL, &base);
+    CHECK_INT_EQ(base.startup, 10);
+    CHECK_INT_EQ(base.total, 20);
+    ft_run(&d, FT_ST1, 1, false, &f, &t);
+    CHECK_INT_EQ(t.startup, 9);
+    CHECK_INT_EQ(t.active, 5);
+    CHECK_INT_EQ(t.recovery, 6);
+    CHECK_INT_EQ(t.total, 19);
+    CHECK_STR_EQ(t.flash_cite, "a_wait:10");
+    frame_data_timing_free(&base);
+    frame_data_timing_free(&t);
+    frame_data_free(&d);
+}
+
+static void test_end_next_changes_nothing(void)
+{
+    FdPlDatCharData d;
+    FdTiming t;
+    FcCall f = ft_flash("a_wait", 10, "end_next", 22, 0, "", 0, false, 0);
+    ft_data(&FT_ATTACK, 1, 2, &d);
+    ft_run(&d, FT_ST1, 1, false, &f, &t);
+    CHECK_INT_EQ(t.startup, 10);
+    CHECK_INT_EQ(t.total, 20);
+    frame_data_timing_free(&t);
+    frame_data_free(&d);
+}
+
+static void test_a_code_on_frame_zero_or_after_the_hitbox_changes_nothing(void)
+{
+    static const FtAnim first = {22, 0, 3, {{1, 3, 0}, {0, 4, 1}, {0, 2, 0}}};
+    FdPlDatCharData d;
+    FdTiming t;
+    FcCall seven = ft_flash("a_wait", 10, "type", 22, 0, "type", 0, true, 7);
+    FcCall f = ft_flash("a_wait", 10, "type", 22, 0, "type", 0, false, 0);
+    ft_data(&FT_ATTACK, 1, 2, &d);
+    ft_run(&d, FT_ST1, 1, false, &seven, &t);
+    CHECK_INT_EQ(t.startup, 10); /* the value test: no frame has type 7 */
+    frame_data_timing_free(&t);
+    frame_data_free(&d);
+    ft_data(&first, 1, 2, &d);
+    ft_run(&d, FT_ST1, 1, false, &f, &t);
+    CHECK_INT_EQ(t.startup, 4); /* the code on frame 0 */
+    frame_data_timing_free(&t);
+    frame_data_free(&d);
+}
+
+static void test_an_end_same_flash_is_the_first_call_of_the_next_state(void)
+{
+    static const FtAnim an[] = {{22, 0, 1, {{0, 6, 0}}}, {22, 1, 3, {{0, 3, 0}, {0, 2, 1}, {0, 4, 0}}}};
+    static const FdState st[] = {{22, 0, false}, {22, 1, false}};
+    FdPlDatCharData d;
+    FdTiming base, t;
+    FcCall f = ft_flash("a_wait", 10, "end_same", 22, 0, "", 0, false, 0);
+    ft_data(an, 2, 2, &d);
+    ft_run(&d, st, 2, false, NULL, &base);
+    CHECK_INT_EQ(base.startup, 10);
+    ft_run(&d, st, 2, false, &f, &t);
+    CHECK_INT_EQ(t.startup, 9);
+    CHECK_INT_EQ(t.recovery, 4);
+    CHECK_INT_EQ(t.total, 14);
+    CHECK_STR_EQ(t.flash_cite, "a_wait:10");
+    frame_data_timing_free(&base);
+    frame_data_timing_free(&t);
+    frame_data_free(&d);
+}
+
+static void test_a_projectile_loses_the_tick_only_before_the_spawn(void)
+{
+    static const FtAnim an[] = {{22, 0, 4, {{0, 3, 0}, {1, 4, 0}, {0x80, 2, 0}, {0, 5, 0}}}, {23, 1, 1, {{0, 4, 0}}}};
+    static const FdState st[] = {{22, 0, false}, {23, 1, true}};
+    FdPlDatCharData d;
+    FdTiming base, before, same;
+    FcCall f1 = ft_flash("w", 1, "type", 22, 0, "type", 1, false, 0);
+    FcCall f80 = ft_flash("w", 1, "type", 22, 0, "type", 0x80, false, 0);
+    ft_data(an, 2, 1, &d);
+    ft_run(&d, st, 2, true, NULL, &base);
+    CHECK_INT_EQ(base.startup, 8);
+    CHECK_INT_EQ(base.recovery, 6);
+    CHECK_INT_EQ(base.total, 14);
+    ft_run(&d, st, 2, true, &f1, &before);
+    CHECK_INT_EQ(before.startup, 7);
+    CHECK_INT_EQ(before.recovery, 6);
+    CHECK_INT_EQ(before.total, 13);
+    ft_run(&d, st, 2, true, &f80, &same); /* the flash on the spawn's own frame changes nothing */
+    CHECK_INT_EQ(same.startup, 8);
+    CHECK_INT_EQ(same.total, 14);
+    frame_data_timing_free(&base);
+    frame_data_timing_free(&before);
+    frame_data_timing_free(&same);
+    frame_data_free(&d);
+}
+
 void suite_frame_data(void)
 {
     test_some_characters_have_names();
@@ -209,4 +401,10 @@ void suite_frame_data(void)
     test_0x81_holds_its_row_at_full_ticks();
     test_0x82_goes_back_one_row();
     test_a_forward_jump_follows_the_bytes();
+    test_rogue_normals_as_measured();
+    test_a_type_flash_before_the_hitbox_takes_one_tick_off();
+    test_end_next_changes_nothing();
+    test_a_code_on_frame_zero_or_after_the_hitbox_changes_nothing();
+    test_an_end_same_flash_is_the_first_call_of_the_next_state();
+    test_a_projectile_loses_the_tick_only_before_the_spawn();
 }

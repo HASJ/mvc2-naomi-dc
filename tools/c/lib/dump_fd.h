@@ -19,6 +19,9 @@ int dump_fd_fail(const char *root, const char *out_dir);
 /* The fd1 section (Task FD1): <out_dir>/fd1/charXX.txt for each character (chars as for dump_fd_load). Returns 0 on
  * success. The line printers below write the parts of its lines (no line end); handoff/fd1_replay.c uses them too. */
 int dump_fd1(const char *root, const char *out_dir, const char *chars);
+/* The fd4 section (Task FD4): <out_dir>/fd4/charXX.txt, compute_move_timing on the sequences of fd1 (chars as for
+ * dump_fd_load). Returns 0 on success. */
+int dump_fd4(const char *root, const char *out_dir, const char *chars);
 void dump_fd1_timing(StrBuf *o, const FdTiming *t);
 void dump_fd1_adv(StrBuf *o, const FdAdvantage *a);
 void dump_fd1_physics(StrBuf *o, const ConstMovePhysics *p);

@@ -203,7 +203,7 @@ int64_t frame_data_frame_duration(const CGFrame *fr, int64_t hold_dur, bool *is_
 bool frame_data_frame_is_active(const CGFrame *fr, const FrameBox *frame_boxes, size_t n_frame_boxes, bool count_atk_flag);
 
 /* ==== Task FD1: the timing of a sequence, the advantage, the assists and the timers (frame_data.py lines 471 to 617
- * and 907 to 1810; compute_move_timing and the command normals are later tasks) ====
+ * and 907 to 1810; compute_move_timing is at the end of this header, the command normals in frame_data_cmd.h) ====
  *
  * A Python Optional[int] is a has_ flag beside the int. Where the Python raises on data it has read, the program stops
  * with util_die, as in the loader half. */
@@ -423,5 +423,45 @@ void frame_data_move_names_free(StrMap *m);
 void frame_data_unison_entries(const char *repo_root, int64_t char_id, FdPersonalSites *out);
 /* assist_type_names: a copy (out is cleared first). */
 void frame_data_assist_type_names(const char *repo_root, StrList *out);
+
+/* ==== Task FD4: frame_data_move.c, from `class SpawnHint` to the end of compute_move_timing ==== */
+
+typedef struct {
+    int64_t mask;
+    bool has_value; /* false is None */
+    int64_t value;
+} FdFlagPrior; /* one (mask, value) of SpawnHint.flag_prior */
+
+typedef struct {
+    int64_t group, anim, flag;
+} FdEffStep; /* one (group, anim, 1) of SpawnHint.eff_step; flag is read for truth */
+
+/* SpawnHint: every field of the frozen dataclass, in its order (see the Python's docstring). A zeroed struct is
+ * SpawnHint(): a NULL string reads as "", has_ false is None, and the arrays are borrowed from the caller. */
+typedef struct {
+    int64_t step, rival;
+    const char *signal;
+    int64_t delay, late;
+    bool flagged;
+    bool has_step_state;
+    FdGA step_state;
+    const FdEffStep *eff_step;
+    size_t n_eff_step;
+    const FdGA *end_entered;
+    size_t n_end_entered;
+    int64_t type_mask;
+    const char *flag_field; /* "", "type", "flag1", "prm" or "rival" */
+    bool has_flag_value;
+    int64_t flag_value;
+    const FdFlagPrior *flag_prior;
+    size_t n_flag_prior;
+} FdSpawnHint;
+
+struct FcCall; /* flash_call.h's FlashCall */
+
+/* compute_move_timing(data, states, hold_dur, has_hit, spawn, flash): spawn and flash NULL are None. *out is initialised
+ * here; its image is borrowed from d. The program stops where the Python raises (an IndexError of group_tables[g][a]). */
+void frame_data_compute_move_timing(const FdPlDatCharData *d, const FdState *states, size_t n_states, int64_t hold_dur,
+                                    bool has_hit, const FdSpawnHint *spawn, const struct FcCall *flash, FdTiming *out);
 
 #endif

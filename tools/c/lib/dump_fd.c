@@ -996,3 +996,76 @@ int dump_fd1(const char *root, const char *out_dir, const char *chars)
     free(dir);
     return rc;
 }
+
+/* ==== the fd4 section (Task FD4): compared with handoff/py/fd4_dump.py ====
+ *
+ * fd4/charXX.txt, for each character XX, from load_char_binary(root, XX), for each animation in the order of anims:
+ *   == anim <g> <a> <n frames>
+ *   mt1 <0|1> <timing>   compute_move_timing(data, [(g, a, False)], has_hit=0|1), no spawn and no flash
+ *   mt3 <0|1> <timing>   the same on the previous two animations and this one, eff = g in EF_GROUPS (fd1's chain3)
+ * A <timing> is fd1's. */
+
+static void fd4_line(StrBuf *o, const char *tag, const FdPlDatCharData *d, const FdState *st, size_t n)
+{
+    for (int h = 0; h < 2; h++) {
+        FdTiming t;
+        frame_data_compute_move_timing(d, st, n, FRAME_DATA_HOLD_DUR, h, NULL, NULL, &t);
+        sb_printf(o, "%s %d ", tag, h);
+        dump_fd1_timing(o, &t);
+        sb_putc(o, '\n');
+        frame_data_timing_free(&t);
+    }
+}
+
+int dump_fd4(const char *root, const char *out_dir, const char *chars)
+{
+    char *dir = util_path_join(out_dir, "fd4");
+    int rc = 0;
+    StrList ids = {0};
+    if (!util_mkdirs(dir)) util_die("cannot create %s", dir);
+    if (chars) {
+        ids = util_py_split(chars, ",");
+    } else {
+        for (int c = 0; c < 0x3b; c++) {
+            char b[8];
+            snprintf(b, sizeof b, "%02x", c);
+            strlist_push(&ids, b);
+        }
+    }
+    for (size_t i = 0; i < ids.n; i++) {
+        int64_t cid;
+        char name[32], *err = NULL;
+        StrBuf o;
+        FdPlDatCharData d;
+        FdStatus st;
+        if (!util_py_int(ids.v[i], 16, &cid)) util_die("bad character id %s", ids.v[i]);
+        st = frame_data_load_char_binary(root, cid, NULL, &d, &err);
+        if (st != FD_OK) util_die("load_char_binary %02llx: %s: %s", (long long)cid, frame_data_status_exc(st), err);
+        sb_init(&o);
+        sb_printf(&o, "# frame_data fd4 dump of character %02llx\n", (long long)cid);
+        for (size_t k = 0; k < d.anims.v.n; k++) {
+            const FdAnim *an = &d.anims.v.v[k];
+            FdState states[3];
+            size_t ns = 0;
+            sb_printf(&o, "== anim %lld %lld %zu\n", (long long)an->group, (long long)an->anim, an->frames.n);
+            states[0].group = an->group;
+            states[0].anim = an->anim;
+            states[0].eff = false;
+            fd4_line(&o, "mt1", &d, states, 1);
+            for (size_t m = k >= 2 ? k - 2 : 0; m <= k; m++) {
+                states[ns].group = d.anims.v.v[m].group;
+                states[ns].anim = d.anims.v.v[m].anim;
+                states[ns].eff = fd1_is_ef(d.anims.v.v[m].group);
+                ns++;
+            }
+            fd4_line(&o, "mt3", &d, states, ns);
+        }
+        snprintf(name, sizeof name, "char%02llx.txt", (long long)cid);
+        if (!write_out(dir, name, &o)) rc = 1;
+        sb_free(&o);
+        frame_data_free(&d);
+    }
+    strlist_free(&ids);
+    free(dir);
+    return rc;
+}

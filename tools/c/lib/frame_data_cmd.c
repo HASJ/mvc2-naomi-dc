@@ -1,10 +1,9 @@
 /* frame_data_cmd: see frame_data_cmd.h. Ported from tools/move_editor/frame_data.py, from `class CommandNormal` to the end,
  * function for function and in the Python's order, with the Python name in a comment.
  *
- * One helper comes from above line 1831 of frame_data.py, with what it reads of tools/sel_move_names.py: `_move_names`
- * (with `sel_move_names.read_moves`, `clean`, `NAMES` and `SKIP`) is a static copy here, fd3_move_names. Task FD1 ports
- * `_move_names` into frame_data at the same time; the supervisor joins the two when both have landed. The Python reads
- * the plXX_def.h files of the repo that holds its own tools/ folder; the C reads those of the root it is given.
+ * One helper comes from above line 1831 of frame_data.py: `_move_names` is FD1's frame_data_move_names (frame_data.h).
+ * The Python reads the plXX_def.h files of the repo that holds its own tools/ folder; the C reads those of the root it is
+ * given.
  *
  * Every pattern is the Python's text, run through pyre. Python's str indices are byte offsets here: the sources are
  * ASCII. */
@@ -15,6 +14,7 @@
 #include <string.h>
 
 #include "csrc.h"
+#include "frame_data.h"
 #include "move_catalog.h"
 #include "move_catalog_src.h"
 #include "pyre.h"
@@ -60,15 +60,6 @@
 #define RE_THROW_KICK "atck_pk\\s*==\\s*1"
 #define RE_THROW_PUNCH "atck_pk\\s*==\\s*0|!\\s*pl_w->atck_pk"
 #define RE_PLAIN_LEVER "\\bif\\s*\\([^{};]*atck_lever[^{};]*\\)\\s*\\{.*?\\}"
-
-/* sel_move_names.py */
-#define RE_SMN_NORMAL "^(standing|crouching|jumping) (light|medium|heavy) (punch|kick)\\b"
-#define RE_SMN_DEFINE "^#define\\s+(pl([0-9a-f]{2})_sp_\\w+)\\s+(\\S+)\\s*(?:/\\*\\s*(.*?)\\s*\\*/)?"
-#define RE_SMN_TAUNT "(the )?taunt"
-#define RE_SMN_SNAPBACK "(the )?snapback"
-#define RE_SMN_PAREN "\\s*\\([^)]*\\)"
-#define RE_SMN_TAIL "\\s+(with both \\w+|at its strongest)$"
-#define RE_SMN_AIR "(.+?),? in the air"
 
 /* ---- the constants ---- */
 
@@ -175,187 +166,6 @@ static int cmp_char(const void *a, const void *b)
     return *(const unsigned char *)a - *(const unsigned char *)b;
 }
 
-/* ---- sel_move_names.py and _move_names (a static copy; FD1 ports _move_names) ---- */
-
-static const char *const SMN_NAMES[][2] = {
-    {"pl05_sp_formation_b_shot", "Formation B"},
-    {"pl08_sp_leap", "Leaping Slash"},
-    {"pl0a_sp_leap", "Power Leap"},
-    {"pl0a_sp_team", "Team Hyper"},
-    {"pl0e_sp_gamma", "Launcher"},
-    {"pl10_sp_throw", "Throw"},
-    {"pl10_sp_kick", "Kick"},
-    {"pl10_sp_fire", "Gustaff Fire"},
-    {"pl11_sp_heal", "Heal"},
-    {"pl13_sp_throw", "Carry Throw"},
-    {"pl13_sp_power", "Power Up"},
-    {"pl14_sp_peach", "Peach"},
-    {"pl15_sp_bite", "Bite"},
-    {"pl18_sp_punch", "Dark Fist"},
-    {"pl18_sp_thunder", "Dark Thunder"},
-    {"pl18_sp_ball", "Dark Balls"},
-    {"pl18_sp_pillar", "Dark Pillars"},
-    {"pl18_sp_sweep", "Sweeping Blow"},
-    {"pl18_sp_rush", "Charging Rush"},
-    {"pl19_sp_bubble", "Bubbles"},
-    {"pl19_sp_storm", "Shot Storm"},
-    {"pl19_sp_beam", "Beam"},
-    {"pl19_sp_blast", "Side Blast"},
-    {"pl1a_sp_storm", "Shot Storm"},
-    {"pl1a_sp_stomp", "Stomp"},
-    {"pl1a_sp_jump", "Jumping Fire"},
-    {"pl1a_sp_wave", "Floor Wave"},
-    {"pl1a_sp_spray", "Shot Spray"},
-    {"pl1a_sp_blast", "Blast"},
-    {"pl1a_sp_throw", "Leaping Throw"},
-    {"pl1a_sp_flame", "Dark Flames"},
-    {"pl1c_sp_buster", "Mega Buster"},
-    {"pl2b_sp_06", "Berserker Claw"},
-    {"pl30_sp_counter_a", "Variable Counter"},
-    {"pl30_sp_counter_g", "Variable Counter"},
-    {"pl31_sp_swords", "Dancing Sword"},
-    {"pl35_sp_gamma", "Launcher"},
-};
-static const char *const SMN_SKIP[] = {"pl18_sp_change", "pl19_sp_change", "pl1a_sp_win", "pl1a_sp_win_voice", "pl1a_sp_sink", "pl1a_sp_fade"};
-#define SMN_CHARS 0x3B
-
-static const char *smn_name(const char *macro)
-{
-    for (size_t i = 0; i < sizeof SMN_NAMES / sizeof SMN_NAMES[0]; i++)
-        if (!strcmp(SMN_NAMES[i][0], macro)) return SMN_NAMES[i][1];
-    return NULL;
-}
-
-static bool smn_skip(const char *macro)
-{
-    for (size_t i = 0; i < sizeof SMN_SKIP / sizeof SMN_SKIP[0]; i++)
-        if (!strcmp(SMN_SKIP[i], macro)) return true;
-    return false;
-}
-
-/* sel_move_names.clean: NULL is None. */
-static char *smn_clean(const char *comment)
-{
-    PyReMatch *m = pyre_match(RE(RE_SMN_NORMAL, PYRE_I), comment, 0, PYRE_END);
-    if (m) {
-        char *g1 = pyre_m_group(m, 1), *g2 = pyre_m_group(m, 2), *g3 = pyre_m_group(m, 3);
-        StrBuf sb;
-        sb_init(&sb);
-        for (size_t i = 0; g1[i]; i++) { /* str.capitalize() */
-            char c = g1[i];
-            if (i == 0 && c >= 'a' && c <= 'z') c = (char)(c - 32);
-            if (i > 0 && c >= 'A' && c <= 'Z') c = (char)(c + 32);
-            sb_putc(&sb, c);
-        }
-        sb_putc(&sb, ' ');
-        sb_putc(&sb, (char)(g2[0] >= 'a' && g2[0] <= 'z' ? g2[0] - 32 : g2[0]));
-        bool punch = strlen(g3) == 5;
-        for (size_t i = 0; punch && g3[i]; i++)
-            if ((g3[i] | 0x20) != "punch"[i]) punch = false;
-        sb_putc(&sb, punch ? 'P' : 'K');
-        free(g1);
-        free(g2);
-        free(g3);
-        pyre_match_free(m);
-        return sb_take(&sb);
-    }
-    if ((m = pyre_fullmatch(RE(RE_SMN_TAUNT, PYRE_I), comment, 0, PYRE_END))) {
-        pyre_match_free(m);
-        return util_xstrdup("Taunt");
-    }
-    if ((m = pyre_fullmatch(RE(RE_SMN_SNAPBACK, PYRE_I), comment, 0, PYRE_END))) {
-        pyre_match_free(m);
-        return util_xstrdup("Snapback");
-    }
-    StrList p1 = util_py_split(comment, ":");
-    StrList p2 = util_py_split(p1.v[0], ",");
-    char *n0 = pyre_sub(RE(RE_SMN_PAREN, 0), "", p2.v[0], 0);
-    char *name = util_py_strip(n0);
-    free(n0);
-    strlist_free(&p1);
-    strlist_free(&p2);
-    char *n1 = pyre_sub(RE(RE_SMN_TAIL, 0), "", name, 0);
-    free(name);
-    name = n1;
-    if ((m = pyre_fullmatch(RE(RE_SMN_AIR, 0), name, 0, PYRE_END))) {
-        char *g = pyre_m_group(m, 1);
-        char *air = cat3("Air ", g, "");
-        free(g);
-        free(name);
-        name = air;
-        pyre_match_free(m);
-    }
-    if (!name[0] || !(name[0] >= 'A' && name[0] <= 'Z')) {
-        free(name);
-        return NULL;
-    }
-    return name;
-}
-
-static bool names_loaded;
-static StrMap names_by_char[SMN_CHARS]; /* macro -> name (malloc'ed) */
-static StrMap names_empty;
-
-static void names_free(void)
-{
-    if (!names_loaded) return;
-    for (int ch = 0; ch < SMN_CHARS; ch++) {
-        size_t it = 0;
-        const char *k;
-        SmapVal v;
-        while (smap_next(&names_by_char[ch], &it, &k, &v)) free(v.p);
-        smap_free(&names_by_char[ch]);
-    }
-    names_loaded = false;
-}
-
-/* _move_names(repo_root, char_id), with sel_move_names.read_moves() read once (the Python's _NAME_CACHE). */
-static const StrMap *fd3_move_names(const char *root, int64_t char_id)
-{
-    if (!names_loaded) {
-        for (int ch = 0; ch < SMN_CHARS; ch++) {
-            smap_init(&names_by_char[ch]);
-            char rel[64];
-            snprintf(rel, sizeof rel, "include/pl%02x_def.h", ch);
-            char *path = util_path_join(root, rel);
-            char *text = util_read_text(path);
-            if (!text) util_die("FileNotFoundError: %s", path);
-            StrList lines = util_py_splitlines(text, false);
-            for (size_t i = 0; i < lines.n; i++) {
-                PyReMatch *m = pyre_match(RE(RE_SMN_DEFINE, 0), lines.v[i], 0, PYRE_END);
-                if (!m) continue;
-                char *macro = pyre_m_group(m, 1);
-                if (smn_skip(macro)) {
-                    free(macro);
-                    pyre_match_free(m);
-                    continue;
-                }
-                char *cmt = pyre_m_group(m, 4);
-                const char *fixed = smn_name(macro);
-                char *name = fixed ? util_xstrdup(fixed) : smn_clean(cmt ? cmt : "");
-                if (name) {
-                    char *num = pyre_m_group(m, 3);
-                    int64_t v;
-                    if (!util_py_int(num, 0, &v)) util_die("ValueError: invalid literal for int() with base 0: '%s'", num);
-                    free(num);
-                    SmapVal old;
-                    if (smap_get(&names_by_char[ch], macro, &old)) free(old.p);
-                    smap_set(&names_by_char[ch], macro, smap_val_p(name));
-                }
-                free(cmt);
-                free(macro);
-                pyre_match_free(m);
-            }
-            strlist_free(&lines);
-            free(text);
-            free(path);
-        }
-        names_loaded = true;
-    }
-    if (char_id < 0 || char_id >= SMN_CHARS) return &names_empty;
-    return &names_by_char[char_id];
-}
-
 /* ---- _NmlSource and _nml_source ---- */
 
 typedef VEC(int64_t) I64Vec;
@@ -365,8 +175,8 @@ typedef struct {
     StrMap texts;  /* name -> CFunc.text (malloc'ed) */
     StrMap tables; /* name -> I64Vec* */
     McDefs *defs;
-    const StrMap *names;
-    char *text; /* the file without comments */
+    StrMap names; /* _move_names(repo_root, char_id): macro -> name (malloc'ed) */
+    char *text;   /* the file without comments */
 } NmlSource;
 
 static void nml_source_free(NmlSource *s)
@@ -386,6 +196,7 @@ static void nml_source_free(NmlSource *s)
     smap_free(&s->tables);
     csrc_funcs_free(&s->funcs);
     move_catalog_src_defs_free(s->defs);
+    frame_data_move_names_free(&s->names);
     free(s->text);
     free(s);
 }
@@ -469,7 +280,7 @@ static const NmlSource *nml_source(const char *root, int64_t char_id)
         SmapVal v;
         while (smap_next(&out->funcs, &fi, &k, &v)) smap_set(&out->texts, k, smap_val_p(csrc_func_text(v.p)));
         out->defs = move_catalog_src_parse_defs(root, (int)char_id);
-        out->names = fd3_move_names(root, char_id);
+        frame_data_move_names(root, char_id, &out->names);
         out->text = stripped;
     }
     free(p);
@@ -485,7 +296,6 @@ void frame_data_cmd_caches_clear(void)
         nml_source_free(nml_cache.v[i].src);
     }
     VEC_FREE(&nml_cache);
-    names_free();
 }
 
 /* ---- the text readers ---- */
@@ -1244,7 +1054,7 @@ static char *cmd_name(const NmlSource *src, const char *sym, bool has_value, int
     char *name = NULL;
     if (sym[0]) {
         SmapVal v;
-        if (smap_get(src->names, sym, &v)) name = util_xstrdup(v.p);
+        if (smap_get(&src->names, sym, &v)) name = util_xstrdup(v.p);
     }
     if ((!name || !name[0]) && has_value && sym[0]) {
         const McDefRow *cmt = move_catalog_src_def_row(&src->defs->at_by_value, value);
