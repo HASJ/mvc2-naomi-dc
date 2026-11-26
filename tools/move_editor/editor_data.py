@@ -375,6 +375,13 @@ def _run_streaming(cmd: List[str], cwd: Path, on_line: Optional[Callable[[str], 
     return (-1 if timed_out.is_set() else proc.returncode), lines
 
 
+def _tool_argv(root: Path, name: str) -> Optional[List[str]]:
+    """The argv prefix that runs the C program `tools/c/build/<name>.exe` of `root`; None when it is not built.
+    The tests replace this function to run a stub script instead."""
+    exe = Path(root) / "tools" / "c" / "build" / f"{name}.exe"
+    return [str(exe)] if exe.exists() else None
+
+
 def measure_and_sync(
     repo_root: Path,
     char_id: int,
@@ -383,27 +390,26 @@ def measure_and_sync(
 ) -> Tuple[bool, str]:
     """Measures one character in game and puts its page in the game folder. Returns (ok, message).
 
-    Runs `tools/gen_movelists.py` (the job manifest follows the installed `PLXX_DAT.BIN`), then
-    `tools/measure_movelists.py --chars XX` (the game starts minimized without focus, the results merge into
-    `tools/movelist_measured/char_XX.txt`, the pages are generated again), as hidden child processes. Each output line goes
-    to `on_line`. Then `ports/port/dist/movelists/char_XX.ml` is copied to `ports/build-dist/movelists/` and the
-    `load_measured` cache is dropped. It takes minutes: call it from a worker thread. It touches no Tk object, and
-    `on_line` runs on the calling thread."""
+    Runs `tools/c/build/gen_movelists.exe` (the job manifest follows the installed `PLXX_DAT.BIN`), then
+    `tools/c/build/measure_movelists.exe --chars XX` (the game starts minimized without focus, the results merge into
+    `tools/movelist_measured/char_XX.txt`, and the measurer runs gen_movelists.exe again for the pages), as hidden child
+    processes. Each output line goes to `on_line`. Then `ports/port/dist/movelists/char_XX.ml` is copied to
+    `ports/build-dist/movelists/` and the `load_measured` cache is dropped. It takes minutes: call it from a worker
+    thread. It touches no Tk object, and `on_line` runs on the calling thread."""
     root = Path(repo_root).resolve()
-    tools = root / "tools"
-    gen, measure = tools / "gen_movelists.py", tools / "measure_movelists.py"
-    for script in (gen, measure):
-        if not script.exists():
-            return False, f"{script} is missing"
-    py = sys.executable
-    rc, lines = _run_streaming([py, "-u", str(gen), "--repo-root", str(root), "--out-root", str(root)], root, on_line, timeout)
+    gen, measure = _tool_argv(root, "gen_movelists"), _tool_argv(root, "measure_movelists")
+    for name, argv in (("gen_movelists", gen), ("measure_movelists", measure)):
+        if argv is None:
+            exe = root / "tools" / "c" / "build" / f"{name}.exe"
+            return False, f"{exe} is missing: build tools/c (cmake --build tools/c/build)"
+    rc, lines = _run_streaming(gen + ["--repo-root", str(root), "--out-root", str(root)], root, on_line, timeout)
     if rc != 0:
-        return False, f"gen_movelists.py failed (exit code {rc}): {lines[-1] if lines else ''}".rstrip(": ")
-    rc, lines = _run_streaming([py, "-u", str(measure), "--chars", f"{char_id:02x}", "--repo-root", str(root)], root, on_line, timeout)
+        return False, f"gen_movelists.exe failed (exit code {rc}): {lines[-1] if lines else ''}".rstrip(": ")
+    rc, lines = _run_streaming(measure + ["--chars", f"{char_id:02x}", "--repo-root", str(root)], root, on_line, timeout)
     summary = next((ln for ln in reversed(lines) if ln.startswith("measured ")), "")
     problems = [ln[len("PROBLEM "):] for ln in lines if ln.startswith("PROBLEM ")]
     if rc not in (0, 1):  # 1: some jobs had no result; the rest was merged and the pages were generated
-        return False, f"measure_movelists.py failed (exit code {rc}): {lines[-1] if lines else ''}".rstrip(": ")
+        return False, f"measure_movelists.exe failed (exit code {rc}): {lines[-1] if lines else ''}".rstrip(": ")
     src = root / "ports" / "port" / "dist" / "movelists" / _ml_name(char_id)
     if not src.exists():
         return False, f"{src} was not generated"

@@ -528,8 +528,12 @@
           "sha256": "da17b09d0ba8d76e0823e2b4dea6e6c41a391b81bf968a1e7a29d1d66284ba95"
         },
         {
-          "path": "tools/measure_movelists.py",
-          "sha256": "f17695281ad0648822a4cd5f60993662c164f40ee1675db70031c202acc35e92"
+          "path": "tools/c/cmd/measure_movelists.c",
+          "sha256": "075c88c33817be1a4e9f51ffe6264fd05607dd64bc71bca141c909af7ed87871"
+        },
+        {
+          "path": "tools/c/lib/measure.c",
+          "sha256": "aa13e175d024c9bb1c2dac058adfbece08e60241a346c85d149bfaddf2fa1682"
         },
         {
           "path": "src/dc/training_api.c",

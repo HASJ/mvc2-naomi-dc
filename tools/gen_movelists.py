@@ -8,7 +8,7 @@ computed-versus-measured merge report.
     python tools/gen_movelists.py --no-measured        # computed values only
     python tools/gen_movelists.py --check
 
-When the folder tools/movelist_measured/ exists (written by tools/measure_movelists.py) its files are merged
+When the folder tools/movelist_measured/ exists (written by tools/c/build/measure_movelists) its files are merged
 automatically, so a regeneration never drops the measured `[M]` rows; `--no-measured` skips them and `--merge-measured PATH`
 replaces them.
 

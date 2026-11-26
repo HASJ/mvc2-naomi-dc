@@ -332,16 +332,26 @@ sys.exit(%d)
 
 def _fake_repo(tmp: str, extra: str = "", code: int = 0) -> Path:
     root = Path(tmp)
-    (root / "tools").mkdir()
-    (root / "tools" / "gen_movelists.py").write_text(_GEN_STUB, encoding="utf-8")
-    (root / "tools" / "measure_movelists.py").write_text(_MEASURE_STUB % (extra, code), encoding="utf-8")
-    (root / "tools" / "movelist_measured").mkdir()
+    (root / "stubs").mkdir()
+    (root / "stubs" / "gen_movelists.py").write_text(_GEN_STUB, encoding="utf-8")
+    (root / "stubs" / "measure_movelists.py").write_text(_MEASURE_STUB % (extra, code), encoding="utf-8")
+    (root / "tools" / "movelist_measured").mkdir(parents=True)
     (root / "tools" / "movelist_measured" / "char_00.txt").write_text("MVC2MRES 1\n", encoding="utf-8")
     return root
 
 
+def _stub_argv(root: Path, name: str) -> list:
+    """Stands in for editor_data._tool_argv: the stub script of `name` instead of tools/c/build/<name>.exe."""
+    return [sys.executable, "-u", str(Path(root) / "stubs" / f"{name}.py")]
+
+
 class MeasureAndSyncTests(unittest.TestCase):
-    """The game is not started: the scripts under tools/ of a temp folder stand in for the real ones."""
+    """The game is not started: stub scripts in a temp folder stand in for the C programs."""
+
+    def setUp(self) -> None:
+        self._tool_argv = ed._tool_argv
+        ed._tool_argv = _stub_argv
+        self.addCleanup(setattr, ed, "_tool_argv", self._tool_argv)
 
     def test_streams_lines_copies_the_page_and_drops_the_cache(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -389,11 +399,13 @@ class MeasureAndSyncTests(unittest.TestCase):
             self.assertIn("FAIL no exe", msg)
             self.assertFalse((root / "ports" / "build-dist").exists())
 
-    def test_a_missing_script_is_reported(self) -> None:
+    def test_a_missing_program_is_reported(self) -> None:
+        ed._tool_argv = self._tool_argv  # the real lookup, on a folder with no tools/c/build
         with tempfile.TemporaryDirectory() as tmp:
             ok, msg = ed.measure_and_sync(Path(tmp), 0x00)
             self.assertFalse(ok)
-            self.assertIn("is missing", msg)
+            self.assertIn("gen_movelists.exe is missing", msg)
+            self.assertIn("cmake --build tools/c/build", msg)
 
 
 class MeasuredTests(unittest.TestCase):

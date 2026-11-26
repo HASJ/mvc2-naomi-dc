@@ -197,7 +197,7 @@ int main(int argc, char **argv)
     if (!util_file_exists(exe)) {
         print_missing(exe, "build and install the port first");
     } else if (!util_file_exists(outs.jobs)) {
-        print_missing(outs.jobs, "run tools/gen_movelists.py first");
+        print_missing(outs.jobs, "run tools/c/build/gen_movelists first");
     } else {
         status = run_measurement(&opts, root, dist, &outs);
     }
