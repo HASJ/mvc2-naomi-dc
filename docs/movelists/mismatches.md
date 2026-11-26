@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-592 move(s) where the in-game measurement differs from the computed frame data.
+594 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Jump MP `norm_jmp`
 
@@ -5821,6 +5821,19 @@ Input `214+KK`, status OK.
 | blk | - | -83 |  |
 - code timer: `haru_wait:2490 timer0 {'*': 60}`
 
+## Sakura (22): Midare Zakura `sp_midare:*`
+
+Input `236+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 26 | 26 |  |
+| act | 25 | 25 |  |
+| rec | 37 | 37 |  |
+| hit | DM6 | KD |  |
+| blk | -33 | -33 |  |
+- code timer: `midare_init:2123 timer0 {'LP': 30, 'HP': 30}`
+
 ## Sakura (22): Shinkuu Hadouken `sp_shinkuu:*`
 
 Input `214+PP`, status OK.
@@ -5833,6 +5846,19 @@ Input `214+PP`, status OK.
 | hit | - | Launch |  |
 | blk | - | -60 |  |
 - code timer: `shinkuu_init:2383 timer0 {'*': 0}`
+
+## Sakura (22): Dark Midare Zakura `sp_midare@dark:*`
+
+Input `236+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 26 | 26 |  |
+| act | 25 | 25 |  |
+| rec | 37 | 37 |  |
+| hit | DM6 | KD |  |
+| blk | -33 | -33 |  |
+- code timer: `midare_init:2123 timer0 {'LK': 30, 'HK': 30}`
 
 ## Sakura (22): Dark Shinkuu Hadouken `sp_dshinkuu:*`
 

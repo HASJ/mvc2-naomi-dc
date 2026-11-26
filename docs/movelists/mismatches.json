@@ -11638,6 +11638,37 @@
   {
     "char": "22",
     "name": "Sakura",
+    "move_id": "sp_midare:*",
+    "move": "Midare Zakura",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "25",
+      "rec": "37",
+      "hit": "DM6",
+      "blk": "-33"
+    },
+    "measured": {
+      "st": "26",
+      "act": "25",
+      "rec": "37",
+      "hit": "KD",
+      "blk": "-33"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "",
+    "code_timers": [
+      "midare_init:2123 timer0 {'LP': 30, 'HP': 30}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
     "move_id": "sp_shinkuu:*",
     "move": "Shinkuu Hadouken",
     "input": "214+PP",
@@ -11668,6 +11699,37 @@
     "note": "",
     "code_timers": [
       "shinkuu_init:2383 timer0 {'*': 0}"
+    ]
+  },
+  {
+    "char": "22",
+    "name": "Sakura",
+    "move_id": "sp_midare@dark:*",
+    "move": "Dark Midare Zakura",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "25",
+      "rec": "37",
+      "hit": "DM6",
+      "blk": "-33"
+    },
+    "measured": {
+      "st": "26",
+      "act": "25",
+      "rec": "37",
+      "hit": "KD",
+      "blk": "-33"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "",
+    "code_timers": [
+      "midare_init:2123 timer0 {'LK': 30, 'HK': 30}"
     ]
   },
   {

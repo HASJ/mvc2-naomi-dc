@@ -1170,11 +1170,9 @@ JOB	sp_ashura_f:LP	SPEC	623+PP	none	mid,non_attack,form:dark
 JOB	sp_ashura_f:LK	SPEC	623+KK	none	mid,non_attack,form:dark
 JOB	sp_haru:*	HYPER	214+KK	auto	close,gauge:3
 JOB	sp_dark:*	HYPER	421+LK	none	mid,gauge:3,non_attack
-JOB	sp_midare:LP	HYPER	236+PP	auto	close,gauge:3
-JOB	sp_midare:HP	HYPER	236+PP	auto	close,gauge:3
+JOB	sp_midare:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_shinkuu:*	HYPER	214+PP	auto	close,gauge:3
-JOB	sp_midare@dark:LK	HYPER	236+KK	auto	close,gauge:3,form:dark
-JOB	sp_midare@dark:HK	HYPER	236+KK	auto	close,gauge:3,form:dark
+JOB	sp_midare@dark:*	HYPER	236+KK	auto	close,gauge:3,form:dark
 JOB	sp_dshinkuu:*	HYPER	236+PP	auto	close,gauge:3,form:dark
 JOB	sp_shungoku:*	HYPER	LP,LP,6,LK	none	close,gauge:3,non_attack,form:dark
 CHAR	23	Dan
