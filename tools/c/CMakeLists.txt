@@ -67,6 +67,7 @@ target_include_directories(tools_c_tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${C
 target_compile_definitions(tools_c_tests PRIVATE MVC2_REPO_ROOT="${MVC2_REPO_ROOT_DIR}"
   MVC2_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
 target_link_libraries(tools_c_tests PRIVATE mvc2tools)
+target_link_options(tools_c_tests PRIVATE -Wl,--large-address-aware) # the page suites pass 2 GB: a 32-bit process gets 4 GB with this flag
 
 enable_testing()
 add_test(NAME tools_c_tests COMMAND tools_c_tests)
