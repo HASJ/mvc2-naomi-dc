@@ -1,0 +1,281 @@
+[
+  {
+    "char": "0e",
+    "name": "Venom",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "8",
+      "rec": "9",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "0e",
+    "name": "Venom",
+    "move_id": "sp_fang:LP",
+    "move": "Venom Fang (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "45",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "19",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "-8"
+    },
+    "deltas": {
+      "act": -26,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "fang_init:920 timer0 {'LP': 1, 'HP': 1}",
+      "fang_move:977 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "0e",
+    "name": "Venom",
+    "move_id": "sp_fang:HP",
+    "move": "Venom Fang (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "31",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "29",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "-9"
+    },
+    "deltas": {
+      "st": 4,
+      "act": -2,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "fang_init:920 timer0 {'LP': 1, 'HP': 1}",
+      "fang_move:977 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "0e",
+    "name": "Venom",
+    "move_id": "sp_rush:LK",
+    "move": "Venom Rush (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "16",
+      "act": "-",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "+7"
+    },
+    "measured": {
+      "st": "24",
+      "act": "1",
+      "rec": "56",
+      "hit": "Launch",
+      "blk": "-21"
+    },
+    "deltas": {
+      "st": 8,
+      "act": null,
+      "rec": 40,
+      "blk": -28
+    },
+    "note": "",
+    "code_timers": [
+      "pls0e_01_init:74 timer0 {'LK': 8, 'HK': 8}",
+      "pls0e_01_hold:130 timer0 {'LK': 8, 'HK': 8}"
+    ]
+  },
+  {
+    "char": "0e",
+    "name": "Venom",
+    "move_id": "sp_webthrow:LP",
+    "move": "Web Throw (LP)",
+    "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "23",
+      "act": "-",
+      "rec": "173",
+      "hit": "-162",
+      "blk": "-156"
+    },
+    "measured": {
+      "st": "23",
+      "act": "1",
+      "rec": "103",
+      "hit": "KD",
+      "blk": "-156"
+    },
+    "deltas": {
+      "act": null,
+      "rec": -70,
+      "hit": null
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": [
+      "webthrow_init:1107 timer0 {'LP': 0, 'HP': 0}",
+      "webthrow_shot:1136 timer1 {'LP': 360, 'HP': 360}",
+      "webthrow_shot:1138 cancel_timer {'LP': 16, 'HP': 16}",
+      "webthrow_wait:1160 timer0 {'LP': 0, 'HP': 0}",
+      "webthrow_wait:1161 timer1 {'LP': 0, 'HP': 0}",
+      "webthrow_throw:1205 timer0 {'LP': 0, 'HP': 0}",
+      "webthrow_throw:1220 timer0 {'LP': 0, 'HP': 0}",
+      "webthrow_throw:1221 timer1 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "0e",
+    "name": "Venom",
+    "move_id": "sp_webthrow:HP",
+    "move": "Web Throw (HP)",
+    "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "23",
+      "act": "-",
+      "rec": "173",
+      "hit": "KD",
+      "blk": "-156"
+    },
+    "measured": {
+      "st": "23",
+      "act": "1",
+      "rec": "49",
+      "hit": "KD",
+      "blk": "-156"
+    },
+    "deltas": {
+      "act": null,
+      "rec": -124
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "webthrow_init:1107 timer0 {'LP': 0, 'HP': 0}",
+      "webthrow_shot:1136 timer1 {'LP': 360, 'HP': 360}",
+      "webthrow_shot:1138 cancel_timer {'LP': 16, 'HP': 16}",
+      "webthrow_wait:1160 timer0 {'LP': 0, 'HP': 0}",
+      "webthrow_wait:1161 timer1 {'LP': 0, 'HP': 0}",
+      "webthrow_throw:1205 timer0 {'LP': 0, 'HP': 0}",
+      "webthrow_throw:1220 timer0 {'LP': 0, 'HP': 0}",
+      "webthrow_throw:1221 timer1 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "0e",
+    "name": "Venom",
+    "move_id": "sp_web:*",
+    "move": "Venom Web",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "72",
+      "act": "59(34)",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-36"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "pls0e_04_grab_init:90 timer0 {'LP': 40, 'HP': 40}",
+      "pls0e_04_mash:147 timer0 {'LP': 0, 'HP': 0}",
+      "pls0e_04_mash:168 timer0 {'LP': 0, 'HP': 0}",
+      "web_init:1361 timer0 {'LP': 16, 'HP': 16}",
+      "web_init:1362 timer1 {'LP': 0, 'HP': 0}",
+      "web_aim:1477 timer0 {'LP': 8, 'HP': 8}"
+    ]
+  },
+  {
+    "char": "0e",
+    "name": "Venom",
+    "move_id": "sp_bite:*",
+    "move": "Death Bite",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "42",
+      "act": "2",
+      "rec": "21",
+      "hit": "KD",
+      "blk": "-5"
+    },
+    "measured": {
+      "st": "18",
+      "act": "2",
+      "rec": "84",
+      "hit": "KD",
+      "blk": "-44"
+    },
+    "deltas": {
+      "st": -24,
+      "rec": 63,
+      "blk": -39
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl0e_02_init:60 timer0 {'LK': 0, 'HK': 0}",
+      "shl0e_02_init:69 timer1 {'LK': 20, 'HK': 20}",
+      "shl0e_02_hit:112 timer0 {'LK': 0, 'HK': 0}",
+      "shl0e_02_hit_ck:161 timer0 {'LK': 1, 'HK': 1}",
+      "bite_init:1658 timer0 {'LK': 0, 'HK': 0}",
+      "bite_shot:1713 timer0 {'LK': 360, 'HK': 360}"
+    ]
+  }
+]

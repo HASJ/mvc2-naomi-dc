@@ -1,0 +1,234 @@
+[
+  {
+    "char": "34",
+    "name": "Sentinel",
+    "move_id": "sp_rocket:LP",
+    "move": "Rocket Punch (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "31",
+      "hit": "Launch",
+      "blk": "-4"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "34",
+    "name": "Sentinel",
+    "move_id": "sp_rocket:HP",
+    "move": "Rocket Punch (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "32",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "st_from_hit,whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "34",
+    "name": "Sentinel",
+    "move_id": "sp_force:*",
+    "move": "Sentinel Force",
+    "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "-",
+      "rec": "70",
+      "hit": "-37",
+      "blk": "-44"
+    },
+    "measured": {
+      "st": "10",
+      "act": "1",
+      "rec": "70",
+      "hit": "+26",
+      "blk": "+19"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 63,
+      "blk": 63
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl34_01_fire:198 timer0 {'LK': 1, 'HK': 1}",
+      "shl34_01_ready:245 timer0 {'LK': 60, 'HK': 60}",
+      "force_init:1320 timer0 {'LK': 72, 'HK': 72}"
+    ]
+  },
+  {
+    "char": "34",
+    "name": "Sentinel",
+    "move_id": "sp_fly:*",
+    "move": "Flight",
+    "input": "214+KK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "13",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "16",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 3
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "flight_init:1431 timer0 {'*': 16}"
+    ]
+  },
+  {
+    "char": "34",
+    "name": "Sentinel",
+    "move_id": "sp_plasma:*",
+    "move": "Plasma Storm",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "120",
+      "hit": "Launch",
+      "blk": "-5"
+    },
+    "measured": {
+      "st": "22",
+      "act": "1",
+      "rec": "120",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "deltas": {
+      "act": null,
+      "blk": -11
+    },
+    "note": "",
+    "code_timers": [
+      "plasma_wait:1256 timer0 {'LP': 90, 'HP': 90}"
+    ]
+  },
+  {
+    "char": "34",
+    "name": "Sentinel",
+    "move_id": "sp_hforce:*",
+    "move": "Hyper Sentinel Force",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "-",
+      "rec": "78",
+      "hit": "KD",
+      "blk": "-2"
+    },
+    "measured": {
+      "st": "10",
+      "act": "1",
+      "rec": "78",
+      "hit": "KD",
+      "blk": "+5"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 7
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl34_01_fire:198 timer0 {'LK': 1, 'HK': 1}",
+      "shl34_01_ready:245 timer0 {'LK': 60, 'HK': 60}",
+      "hforce_wait:1557 timer0 {'LK': 1, 'HK': 1}",
+      "hforce_wait:1558 timer1 {'LK': 3, 'HK': 3}",
+      "hforce_fire:1584 timer0 {'LK': 30, 'HK': 30}"
+    ]
+  },
+  {
+    "char": "34",
+    "name": "Sentinel",
+    "move_id": "sp_hdrive:*",
+    "move": "Hard Drive",
+    "input": "air 236+PP",
+    "kind": "HYPER",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "8",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "32",
+      "rec": "13",
+      "hit": "KD",
+      "blk": "+9"
+    },
+    "deltas": {
+      "act": 24,
+      "hit": null
+    },
+    "note": "",
+    "code_timers": [
+      "hdrive_wait:1677 timer0 {'LP': 30, 'HP': 30}",
+      "hdrive_wait:1678 timer1 {'LP': 9, 'HP': 9}",
+      "hdrive_rush:1702 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  }
+]

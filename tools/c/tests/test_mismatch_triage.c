@@ -206,9 +206,10 @@ static void test_ledger_counts_explained_rows(void)
 {
     PyJson *rows = list(entry("{\"deltas\": {\"rec\": 15}}"), entry("{\"move_id\": \"sp_y:LP\", \"deltas\": {\"rec\": 9}}"), NULL);
     PyJson *causes = json("{\"00:sp_x:LP\": {\"cause\": \"timer\", \"source\": \"s_pl00.c:1\"}}");
-    char *text = mismatch_triage_ledger(rows, causes);
-    CHECK(strstr(text, "| recovery | 2 | 1 | 1 |") != NULL);
-    free(text);
+    MismatchTriageFiles files = mismatch_triage_ledger(rows, causes);
+    CHECK_STR_EQ(files.names.v[0], "INDEX.md");
+    CHECK(strstr(files.texts.v[0], "| recovery | 2 | 1 | 1 |") != NULL);
+    mismatch_triage_files_free(&files);
     pyjson_free(rows);
     pyjson_free(causes);
 }
@@ -317,25 +318,52 @@ static void test_gate_repeated_keys_and_blanks(void)
     CHECK_STR_EQ(gate1(base, new_), "00:b: st lost its number (+1 to a blank)");
 }
 
+/* The files of mismatch_triage.ledger, the values from handoff/py/msplit_ledger_expect.py (Python 3.15.2). */
 static void test_ledger_text(void)
 {
     PyJson *rows = list(entry("{\"deltas\": {\"rec\": 15}}"), entry("{\"move_id\": \"m|x\", \"deltas\": {\"hit\": 2}}"),
                         entry("{\"char\": \"19\", \"deltas\": {\"rec\": 1}}"), NULL);
     PyJson *causes = json("{\"00:sp_x:LP\": {\"cause\": \"a|b\", \"source\": \"s.c:1\", \"kind\": \"residual\"}, \"zz\": {\"source\": 3},"
                           " \"aa\": {\"source\": \"x\"}}");
-    char *text = mismatch_triage_ledger(rows, causes);
-    CHECK_STR_EQ(text,
-                 "# Mismatch triage\n\n2 real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides "
+    MismatchTriageFiles files = mismatch_triage_ledger(rows, causes);
+    PyJson *rows2, *causes2;
+    CHECK_INT_EQ(files.names.n, 2);
+    CHECK_STR_EQ(files.names.v[0], "INDEX.md");
+    CHECK_STR_EQ(files.texts.v[0],
+                 "# Mismatch triage\n\n2 real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides "
                  "hold a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from "
-                 "`mismatch_causes.json`.\n\n| Bucket | Rows | Explained | Open |\n|--------|-----:|----------:|-----:|\n"
+                 "`mismatch_causes/`.\n\n| Bucket | Rows | Explained | Open |\n|--------|-----:|----------:|-----:|\n"
                  "| adv-special | 1 | 0 | 1 |\n| recovery | 1 | 1 | 0 |\n| total | 2 | 1 | 1 |\n\n| Tag | Rows |\n|-----|-----:|\n"
-                 "| st-1 | 0 |\n| air | 0 |\n| timers | 0 |\n\n## adv-special (1)\n\n| Row | Move | Deltas | Tags | Cause |\n"
+                 "| st-1 | 0 |\n| air | 0 |\n| timers | 0 |\n\n## Characters\n\n| Character | Rows | Explained | Open |\n"
+                 "|-----------|-----:|----------:|-----:|\n| [ (00)](char_00.md) | 2 | 1 | 1 |\n\n## Causes without a real row\n\n"
+                 "- `aa`\n- `zz`\n");
+    CHECK_STR_EQ(files.names.v[1], "char_00.md");
+    CHECK_STR_EQ(files.texts.v[1],
+                 "# Mismatch triage:  (00)\n\n## adv-special (1)\n\n| Row | Move | Deltas | Tags | Cause |\n"
                  "|-----|------|--------|------|-------|\n| `00:m|x` |  | hit +2 |  |  |\n\n## recovery (1)\n\n"
                  "| Row | Move | Deltas | Tags | Cause |\n|-----|------|--------|------|-------|\n"
-                 "| `00:sp_x:LP` |  | rec +15 |  | a\\|b (residual, `s.c:1`) |\n\n## Causes without a real row\n\n- `aa`\n- `zz`\n");
-    free(text);
+                 "| `00:sp_x:LP` |  | rec +15 |  | a\\|b (residual, `s.c:1`) |\n");
+    mismatch_triage_files_free(&files);
     pyjson_free(rows);
     pyjson_free(causes);
+    /* two characters: one file each, in id order, named after the first row's name */
+    rows2 = list(entry("{\"deltas\": {\"rec\": 15}, \"name\": \"Ryu\"}"), entry("{\"char\": \"0a\", \"name\": \"Rogue\", \"deltas\": {\"hit\": 2}}"),
+                 entry("{\"move_id\": \"sp_y:LP\", \"deltas\": {\"rec\": 9}}"), NULL);
+    causes2 = json("{\"00:sp_x:LP\": {\"cause\": \"timer\", \"source\": \"s_pl00.c:1\"}}");
+    files = mismatch_triage_ledger(rows2, causes2);
+    CHECK_INT_EQ(files.names.n, 3);
+    CHECK(strstr(files.texts.v[0], "| [Ryu (00)](char_00.md) | 2 | 1 | 1 |\n| [Rogue (0a)](char_0a.md) | 1 | 0 | 1 |\n") != NULL);
+    CHECK_STR_EQ(files.names.v[1], "char_00.md");
+    CHECK_STR_EQ(files.texts.v[1],
+                 "# Mismatch triage: Ryu (00)\n\n## recovery (2)\n\n| Row | Move | Deltas | Tags | Cause |\n|-----|------|--------|------|-------|\n"
+                 "| `00:sp_x:LP` | Ryu:  | rec +15 |  | timer (`s_pl00.c:1`) |\n| `00:sp_y:LP` |  | rec +9 |  |  |\n");
+    CHECK_STR_EQ(files.names.v[2], "char_0a.md");
+    CHECK_STR_EQ(files.texts.v[2],
+                 "# Mismatch triage: Rogue (0a)\n\n## adv-special (1)\n\n| Row | Move | Deltas | Tags | Cause |\n"
+                 "|-----|------|--------|------|-------|\n| `0a:sp_x:LP` | Rogue:  | hit +2 |  |  |\n");
+    mismatch_triage_files_free(&files);
+    pyjson_free(rows2);
+    pyjson_free(causes2);
 }
 
 /* ---- Task 12b: the review's gaps, with values from Python 3.15.2 (handoff/py/triage_12b_expect.py) ---- */

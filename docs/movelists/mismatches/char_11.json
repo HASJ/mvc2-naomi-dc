@@ -1,0 +1,438 @@
+[
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_cerberus:*",
+    "move": "Cerberus Escape",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "2",
+      "act": "-",
+      "rec": "39",
+      "hit": "Launch",
+      "blk": "-15"
+    },
+    "measured": {
+      "st": "2",
+      "act": "1",
+      "rec": "42",
+      "hit": "Launch",
+      "blk": "+11"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 3,
+      "blk": 26
+    },
+    "note": "",
+    "code_timers": [
+      "shl11_00_a_init:83 timer0 {'LK': 16, 'HK': 16}",
+      "shl11_00_a_hit_fall:219 timer0 {'LK': 3, 'HK': 3}",
+      "cerberus_wait:1194 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_crow:*",
+    "move": "Crow Escape",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "2",
+      "act": "-",
+      "rec": "23",
+      "hit": "+8",
+      "blk": "+1"
+    },
+    "measured": {
+      "st": "2",
+      "act": "1",
+      "rec": "51",
+      "hit": "+8",
+      "blk": "+1"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 28
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl11_00_b_init:323 timer0 {'LK': 16, 'HK': 16}",
+      "crow_wait:1310 cancel_timer {'LK': 16, 'HK': 16}",
+      "crow_shot:1324 timer0 {'LK': 32, 'HK': 32}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_zombie:LK",
+    "move": "Zombie Escape (LK)",
+    "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "37",
+      "act": "-",
+      "rec": "7",
+      "hit": "+23",
+      "blk": "+16"
+    },
+    "measured": {
+      "st": "37",
+      "act": "1",
+      "rec": "7",
+      "hit": "+23",
+      "blk": "+16"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl11_01_a_init:133 timer0 {'LK': 600}",
+      "shl11_01_a_seek:215 timer1 {'LK': 128}",
+      "shl11_01_a_held:272 timer1 {'LK': 1}",
+      "shl11_01_a_held:273 timer1 {'LK': 1}",
+      "shl11_01_a_fall_move:355 timer1 {'LK': 3}",
+      "shl11_01_a_fall_bound:381 timer1 {'LK': 120}",
+      "shl11_01_a_down:421 timer1 {'LK': 128}",
+      "shl11_01_a_down_held:448 timer1 {'LK': 1}",
+      "shl11_01_a_down_held:449 timer1 {'LK': 1}",
+      "shl11_01_back:516 timer1 {'LK': 32}",
+      "shl11_01_c_init:666 timer0 {'HK': 60}",
+      "shl11_01_c_move:690 timer0 {'HK': 60}",
+      "shl11_01_c_move:697 timer0 {'HK': 10}",
+      "shl11_01_c_fall:750 timer1 {'HK': 3}",
+      "zombie_move:1391 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_zombie:HK",
+    "move": "Zombie Escape (HK)",
+    "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "37",
+      "act": "-",
+      "rec": "7",
+      "hit": "Launch",
+      "blk": "+21"
+    },
+    "measured": {
+      "st": "37",
+      "act": "1",
+      "rec": "7",
+      "hit": "Launch",
+      "blk": "+21"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl11_01_a_init:133 timer0 {'LK': 600}",
+      "shl11_01_a_seek:215 timer1 {'LK': 128}",
+      "shl11_01_a_held:272 timer1 {'LK': 1}",
+      "shl11_01_a_held:273 timer1 {'LK': 1}",
+      "shl11_01_a_fall_move:355 timer1 {'LK': 3}",
+      "shl11_01_a_fall_bound:381 timer1 {'LK': 120}",
+      "shl11_01_a_down:421 timer1 {'LK': 128}",
+      "shl11_01_a_down_held:448 timer1 {'LK': 1}",
+      "shl11_01_a_down_held:449 timer1 {'LK': 1}",
+      "shl11_01_back:516 timer1 {'LK': 32}",
+      "shl11_01_c_init:666 timer0 {'HK': 60}",
+      "shl11_01_c_move:690 timer0 {'HK': 60}",
+      "shl11_01_c_move:697 timer0 {'HK': 10}",
+      "shl11_01_c_fall:750 timer1 {'HK': 3}",
+      "zombie_move:1391 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_stars:LP",
+    "move": "Charging Stars (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "17",
+      "rec": "23",
+      "hit": "KD",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": 13,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "pls11_00_shell_fall:160 timer0 {'LP': 48, 'HP': 48}",
+      "pls11_00_t1_fall:248 timer0 {'LP': 48, 'HP': 48}",
+      "pls11_00_appear_move:648 timer0 {'LP': 32, 'HP': 32}",
+      "pls11_00_win_shot_init:707 timer0 {'LP': 2, 'HP': 2}",
+      "pls11_00_win_shot_move:720 timer0 {'LP': 2, 'HP': 2}",
+      "stars_start:1549 timer0 {'HP': 30}",
+      "stars_start:1550 timer0 {'LP': 15}",
+      "stars_rush:1579 timer0 {'LP': 1, 'HP': 1}",
+      "stars_j_start:1649 timer0 {'HP': 30}",
+      "stars_j_start:1650 timer0 {'LP': 15}",
+      "stars_j_rush:1683 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_stars:HP",
+    "move": "Charging Stars (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "4",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "20",
+      "act": "32",
+      "rec": "23",
+      "hit": "KD",
+      "blk": "-7"
+    },
+    "deltas": {
+      "st": 3,
+      "act": 28,
+      "hit": null,
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "pls11_00_shell_fall:160 timer0 {'LP': 48, 'HP': 48}",
+      "pls11_00_t1_fall:248 timer0 {'LP': 48, 'HP': 48}",
+      "pls11_00_appear_move:648 timer0 {'LP': 32, 'HP': 32}",
+      "pls11_00_win_shot_init:707 timer0 {'LP': 2, 'HP': 2}",
+      "pls11_00_win_shot_move:720 timer0 {'LP': 2, 'HP': 2}",
+      "stars_start:1549 timer0 {'HP': 30}",
+      "stars_start:1550 timer0 {'LP': 15}",
+      "stars_rush:1579 timer0 {'LP': 1, 'HP': 1}",
+      "stars_j_start:1649 timer0 {'HP': 30}",
+      "stars_j_start:1650 timer0 {'LP': 15}",
+      "stars_j_rush:1683 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_grenade:LP",
+    "move": "Grenade Launcher (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "28",
+      "act": "-",
+      "rec": "42",
+      "hit": "KD",
+      "blk": "-17"
+    },
+    "measured": {
+      "st": "28",
+      "act": "1",
+      "rec": "49",
+      "hit": "KD",
+      "blk": "-17"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 7
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl11_02_a_shot:153 timer0 {'LP': 0, 'HP': 0}",
+      "shl11_02_a_shot:154 timer1 {'LP': 2, 'HP': 2}",
+      "shl11_02_a_fly:175 timer1 {'LP': 3, 'HP': 3}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_grenade:HP",
+    "move": "Grenade Launcher (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "28",
+      "act": "-",
+      "rec": "42",
+      "hit": "KD",
+      "blk": "-17"
+    },
+    "measured": {
+      "st": "28",
+      "act": "1",
+      "rec": "49",
+      "hit": "KD",
+      "blk": "-17"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 7
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl11_02_a_shot:153 timer0 {'LP': 0, 'HP': 0}",
+      "shl11_02_a_shot:154 timer1 {'LP': 2, 'HP': 2}",
+      "shl11_02_a_fly:175 timer1 {'LP': 3, 'HP': 3}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_hstars:*",
+    "move": "Hyper Charging Stars",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "33",
+      "rec": "32",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "17",
+      "act": "33",
+      "rec": "32",
+      "hit": "Launch",
+      "blk": "-17"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "hstars_start:1894 timer0 {'LP': 30, 'HP': 30}",
+      "hstars_start:1895 timer1 {'LP': 9, 'HP': 9}",
+      "hstars_rush:1930 timer0 {'LP': 1, 'HP': 1}",
+      "hstars_j_start:2015 timer0 {'LP': 30, 'HP': 30}",
+      "hstars_j_start:2016 timer1 {'LP': 9, 'HP': 9}",
+      "hstars_j_rush:2053 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_tyrant:*",
+    "move": "Tyrant Escape",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "41",
+      "act": "-",
+      "rec": "296",
+      "hit": "KD",
+      "blk": "-269"
+    },
+    "measured": {
+      "st": "44",
+      "act": "1",
+      "rec": "104",
+      "hit": "KD",
+      "blk": "-77"
+    },
+    "deltas": {
+      "st": 3,
+      "act": null,
+      "rec": -192,
+      "blk": 192
+    },
+    "note": "",
+    "code_timers": [
+      "shl11_03_b_wait:234 timer0 {'LK': 0, 'HK': 0}",
+      "shl11_03_b_near_wait:322 timer0 {'LK': 4, 'HK': 4}",
+      "shl11_03_b_near_wait:323 timer1 {'LK': 3, 'HK': 3}",
+      "shl11_03_b_near_hit:357 timer1 {'LK': 3, 'HK': 3}",
+      "shl11_02_c_init:368 timer0 {'LK': 16, 'HK': 16}",
+      "shl11_03_b_far_wait:393 timer0 {'LK': 4, 'HK': 4}",
+      "shl11_03_b_far_wait:394 timer1 {'LK': 3, 'HK': 3}",
+      "shl11_02_c_fly:395 timer0 {'LK': 12, 'HK': 12}",
+      "shl11_03_b_far_hit:429 timer1 {'LK': 2, 'HK': 2}",
+      "shl11_03_b_last_wait:464 timer0 {'LK': 3, 'HK': 3}",
+      "shl11_03_b_last_wait:465 timer1 {'LK': 3, 'HK': 3}",
+      "shl11_03_b_last_hit:486 timer0 {'LK': 45, 'HK': 45}",
+      "shl11_03_b_last_hit:518 timer1 {'LK': 3, 'HK': 3}",
+      "shl11_03_b_throw_wait:546 timer0 {'LK': 120, 'HK': 120}",
+      "shl11_03_b_shot_wait:558 timer0 {'LK': 60, 'HK': 60}",
+      "shl11_03_b_shot_wait:559 timer1 {'LK': 1, 'HK': 1}",
+      "shl11_03_b_burst:599 timer1 {'LK': 8, 'HK': 8}",
+      "tyrant_catch_ck:2406 timer0 {'LK': 32, 'HK': 32}"
+    ]
+  },
+  {
+    "char": "11",
+    "name": "Jill",
+    "move_id": "sp_rocket:*",
+    "move": "Rocket Launcher",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "261",
+      "hit": "Launch",
+      "blk": "-247"
+    },
+    "measured": {
+      "st": "9",
+      "act": "4",
+      "rec": "261",
+      "hit": "KD",
+      "blk": "-64"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 183
+    },
+    "note": "",
+    "code_timers": [
+      "shl11_02_b_init:261 timer0 {'LK': 4, 'HK': 4}",
+      "shl11_02_b_fly:291 timer0 {'LK': 4, 'HK': 4}",
+      "rocket_wait:2163 timer0 {'LK': 7, 'HK': 7}",
+      "rocket_wait:2164 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  }
+]

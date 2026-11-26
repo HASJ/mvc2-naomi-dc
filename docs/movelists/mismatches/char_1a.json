@@ -1,0 +1,340 @@
+[
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_stomp:*",
+    "move": "a leap that comes down on the opponent",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "27",
+      "act": "70",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "stomp_init:558 timer0 {'LP': 0, 'HP': 0}",
+      "stomp_init:559 timer1 {'LP': 3, 'HP': 3}",
+      "stomp_move:597 timer1 {'LP': 3, 'HP': 3}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_jump:*",
+    "move": "jumps at the opponent, firing",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "55",
+      "act": "-",
+      "rec": "676",
+      "hit": "KD",
+      "blk": "-651"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "shl1a_00_shot_init:554 timer0 {'LK': 5, 'HK': 5}",
+      "shl1a_00_shot_init:555 timer1 {'LK': 120, 'HK': 120}",
+      "shl1a_00_blast_init:660 timer0 {'LK': 8, 'HK': 8}",
+      "shl1a_00_blast_move:686 timer0 {'LK': 16, 'HK': 16}",
+      "jump_move:688 timer1 {'LK': 6, 'HK': 6}",
+      "jump_move:690 timer0 {'LK': 10, 'HK': 10}",
+      "jump_shot:776 timer0 {'LK': 20, 'HK': 20}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_wave:*",
+    "move": "a shot along the floor",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "21",
+      "act": "5",
+      "rec": "29",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "shl1a_00_shot_init:554 timer0 {'LK': 5, 'HK': 5}",
+      "shl1a_00_shot_init:555 timer1 {'LK': 120, 'HK': 120}",
+      "shl1a_00_blast_init:660 timer0 {'LK': 8, 'HK': 8}",
+      "shl1a_00_blast_move:686 timer0 {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_spray:*",
+    "move": "shots sprayed out at random",
+    "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "29",
+      "act": "-",
+      "rec": "637",
+      "hit": "KD",
+      "blk": "-618"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "shl1a_00_shot_init:554 timer0 {'LP': 5, 'HP': 5}",
+      "shl1a_00_shot_init:555 timer1 {'LP': 120, 'HP': 120}",
+      "shl1a_00_blast_init:660 timer0 {'LP': 8, 'HP': 8}",
+      "shl1a_00_blast_move:686 timer0 {'LP': 16, 'HP': 16}",
+      "spray_move:875 timer0 {'LP': 3, 'HP': 3}",
+      "spray_move:876 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_blast:*",
+    "move": "a lasting blast in front of him",
+    "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "19",
+      "act": "-",
+      "rec": "642",
+      "hit": "Launch",
+      "blk": "-615"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "shl1a_00_blast_init:660 timer0 {'LP': 8, 'HP': 8}",
+      "shl1a_00_blast_move:686 timer0 {'LP': 16, 'HP': 16}",
+      "blast_move:946 timer0 {'LP': 120, 'HP': 120}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_win:*",
+    "move": "sinks and comes up before the opponent",
+    "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "84",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": []
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_win_voice:*",
+    "move": "sinks and comes up before the opponent",
+    "input": "632+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "84",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "sp_win_voice:1032 timer0 {'*': 145}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_throw:*",
+    "move": "grabs, leaps and drops on the opponent",
+    "input": "632+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "26",
+      "act": "24",
+      "rec": "12",
+      "hit": "KD",
+      "blk": "-18"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "shl1a_00_shot_init:554 timer0 {'LP': 5, 'HP': 5}",
+      "shl1a_00_shot_init:555 timer1 {'LP': 120, 'HP': 120}",
+      "shl1a_00_blast_init:660 timer0 {'LP': 8, 'HP': 8}",
+      "shl1a_00_blast_move:686 timer0 {'LP': 16, 'HP': 16}",
+      "throw_jump:1169 timer0 {'LP': 28, 'HP': 28}",
+      "throw_jump:1170 timer1 {'LP': 4, 'HP': 4}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_sink:LK",
+    "move": "sinks away for a time (LK)",
+    "input": "632+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "pls1a_00_sink_init:286 timer1 {'LK': 20, 'HK': 20}",
+      "pls1a_00_sink_init:287 timer0 {'LK': 30, 'HK': 30}",
+      "pls1a_00_sink_init:289 timer0 {'LK': 240, 'HK': 240}",
+      "pls1a_00_sink_grow:314 timer1 {'LK': 19, 'HK': 19}",
+      "sink_init:1269 timer0 {'LK': 270, 'HK': 270}",
+      "sink_init:1270 timer1 {'LK': 0, 'HK': 0}",
+      "sink_end:1297 timer1 {'LK': 12, 'HK': 12}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_sink:HK",
+    "move": "sinks away for a time (HK)",
+    "input": "632+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "pls1a_00_sink_init:286 timer1 {'LK': 20, 'HK': 20}",
+      "pls1a_00_sink_init:287 timer0 {'LK': 30, 'HK': 30}",
+      "pls1a_00_sink_init:289 timer0 {'LK': 240, 'HK': 240}",
+      "pls1a_00_sink_grow:314 timer1 {'LK': 19, 'HK': 19}",
+      "sink_init:1269 timer0 {'LK': 270, 'HK': 270}",
+      "sink_init:1270 timer1 {'LK': 0, 'HK': 0}",
+      "sink_end:1297 timer1 {'LK': 12, 'HK': 12}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_fade:*",
+    "move": "fades away",
+    "input": "632+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "sp_fade:1314 timer0 {'*': 270}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_flame:*",
+    "move": "hides in dark flames",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "576",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "flame_init:1361 timer0 {'*': 270}",
+      "flame_init:1362 timer1 {'*': 0}"
+    ]
+  },
+  {
+    "char": "1a",
+    "name": "Abyss (Form 3)",
+    "move_id": "sp_storm:*",
+    "move": "a storm of shots",
+    "input": "236+LP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "19",
+      "act": "-",
+      "rec": "659",
+      "hit": "KD",
+      "blk": "-640"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "sp_storm:493 timer0 {'LP': 10, 'HP': 10}",
+      "sp_storm:494 timer1 {'LP': 0, 'HP': 0}",
+      "shl1a_00_shot_init:554 timer0 {'LP': 5, 'HP': 5}",
+      "shl1a_00_shot_init:555 timer1 {'LP': 120, 'HP': 120}",
+      "shl1a_00_blast_init:660 timer0 {'LP': 8, 'HP': 8}",
+      "shl1a_00_blast_move:686 timer0 {'LP': 16, 'HP': 16}"
+    ]
+  }
+]

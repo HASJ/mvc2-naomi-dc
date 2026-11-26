@@ -1,0 +1,286 @@
+[
+  {
+    "char": "1b",
+    "name": "Chun-Li",
+    "move_id": "cmd_6_hp",
+    "move": "Reishiki Kikou Ken",
+    "input": "6+HP",
+    "kind": "CMD",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "1",
+      "rec": "38",
+      "hit": "Launch",
+      "blk": "-14"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1b",
+    "name": "Chun-Li",
+    "move_id": "cmd_1_hk",
+    "move": "Down-back + HK",
+    "input": "1+HK",
+    "kind": "CMD",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "33",
+      "act": "12",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "34",
+      "act": "18",
+      "rec": "4",
+      "hit": "Launch",
+      "blk": "-1"
+    },
+    "deltas": {
+      "st": 1,
+      "act": 6,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1b",
+    "name": "Chun-Li",
+    "move_id": "sp_kikou:*",
+    "move": "Kikou Ken",
+    "input": "41236+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "37",
+      "hit": "-6",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "22",
+      "act": "1",
+      "rec": "37",
+      "hit": "-6",
+      "blk": "-13"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1b",
+    "name": "Chun-Li",
+    "move_id": "sp_tenshou:LK",
+    "move": "Tenshoukyaku (LK)",
+    "input": "623+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "21(15)",
+      "rec": "36",
+      "hit": "Launch",
+      "blk": "-26"
+    },
+    "measured": {
+      "st": "4",
+      "act": "21(15)",
+      "rec": "36",
+      "hit": "Launch",
+      "blk": "-35"
+    },
+    "deltas": {
+      "blk": -9
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1b",
+    "name": "Chun-Li",
+    "move_id": "sp_tenshou:HK",
+    "move": "Tenshoukyaku (HK)",
+    "input": "623+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "36(25)",
+      "rec": "37",
+      "hit": "Launch",
+      "blk": "-27"
+    },
+    "measured": {
+      "st": "4",
+      "act": "36(25)",
+      "rec": "37",
+      "hit": "Launch",
+      "blk": "-50"
+    },
+    "deltas": {
+      "blk": -23
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1b",
+    "name": "Chun-Li",
+    "move_id": "sp_senen:HK",
+    "move": "Sen'en Shuu (HK)",
+    "input": "63214+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "25",
+      "act": "10",
+      "rec": "23",
+      "hit": "KD",
+      "blk": "-15"
+    },
+    "measured": {
+      "st": "25",
+      "act": "10",
+      "rec": "23",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "deltas": {
+      "blk": 2
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "senen_init:1361 timer1 {'LK': 0, 'HK': 0}",
+      "senen_move:1377 timer1 {'LK': 1, 'HK': 1}"
+    ]
+  },
+  {
+    "char": "1b",
+    "name": "Chun-Li",
+    "move_id": "sp_hyakuretsu:LK",
+    "move": "Hyakuretsukyaku (LK)",
+    "input": "K mash",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "27(15)",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "4",
+      "act": "50(22)",
+      "rec": "21",
+      "hit": "Launch",
+      "blk": "-12"
+    },
+    "deltas": {
+      "st": -5,
+      "act": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "hyakuretsu_init:1835 timer1 {'LK': 60, 'HK': 60}"
+    ]
+  },
+  {
+    "char": "1b",
+    "name": "Chun-Li",
+    "move_id": "sp_hyakuretsu:HK",
+    "move": "Hyakuretsukyaku (HK)",
+    "input": "K mash",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "9(5)",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "40(19)",
+      "rec": "25",
+      "hit": "Launch",
+      "blk": "-18"
+    },
+    "deltas": {
+      "st": -1,
+      "act": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "hyakuretsu_init:1835 timer1 {'LK': 60, 'HK': 60}"
+    ]
+  },
+  {
+    "char": "1b",
+    "name": "Chun-Li",
+    "move_id": "sp_kikoushou:*",
+    "move": "Kikoushou",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "23",
+      "act": "-",
+      "rec": "74",
+      "hit": "-50",
+      "blk": "-57"
+    },
+    "measured": {
+      "st": "27",
+      "act": "1",
+      "rec": "135",
+      "hit": "KD",
+      "blk": "-41"
+    },
+    "deltas": {
+      "st": 4,
+      "act": null,
+      "rec": 61,
+      "hit": null,
+      "blk": 16
+    },
+    "note": "",
+    "code_timers": [
+      "shl1b_00_kikoushou_init:215 timer0 {'LP': 8, 'HP': 8}"
+    ]
+  }
+]

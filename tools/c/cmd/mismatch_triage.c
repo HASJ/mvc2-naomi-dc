@@ -2,7 +2,11 @@
  *
  *   mismatch_triage [--root <dir>] ledger
  *   mismatch_triage [--root <dir>] rows BUCKET [--tag TAG]
- *   mismatch_triage [--root <dir>] gate --base BASE.json [--new NEW.json] [--allow KEY,KEY]
+ *   mismatch_triage [--root <dir>] gate --base BASE [--new NEW] [--allow KEY,KEY]
+ *
+ * The report (docs/movelists/mismatches/), the causes (docs/movelists/mismatch_causes/) and the ledger
+ * (docs/movelists/mismatch_triage/) are folders of per-character files char_XX.json (char_XX.md and INDEX.md for the ledger).
+ * A folder reads as its files joined in id order; --base and --new take a folder or one JSON file.
  *
  * The commands, their output, their exit codes and the argparse texts are the Python's (Python 3.15.2, an 80-column fallback
  * terminal, no colour). `--root <dir>` as the first two arguments sets the repo root, which is otherwise the first directory
@@ -31,11 +35,11 @@ static const char MAIN_HELP[] =
     "usage: mismatch_triage [-h] {ledger,rows,gate} ...\n"
     "\n"
     "Triage of the computed-versus-measured mismatches that `gen_movelists.py`\n"
-    "writes to `docs/movelists/mismatches.json`.\n"
+    "writes to `docs/movelists/mismatches/`.\n"
     "\n"
     "positional arguments:\n"
     "  {ledger,rows,gate}\n"
-    "    ledger            write docs/movelists/mismatch_triage.md\n"
+    "    ledger            write docs/movelists/mismatch_triage\n"
     "    rows              print the real rows of one bucket: key, computed,\n"
     "                      measured, note\n"
     "    gate              compare a base report with the current one\n"
@@ -71,7 +75,7 @@ static const char GATE_HELP[] =
     "options:\n"
     "  -h, --help     show this help message and exit\n"
     "  --base BASE\n"
-    "  --new NEW      the report to check (default: the current mismatches.json)\n"
+    "  --new NEW      the report to check (default: the current mismatches/)\n"
     "  --allow ALLOW  comma-separated row keys whose changes are expected\n";
 
 /* ---- the parsers ---- */
@@ -807,6 +811,74 @@ static PyJson *load(const char *path)
     return v;
 }
 
+static bool is_dir(const char *path)
+{
+    DWORD a = GetFileAttributesA(path);
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+/* char_files: the names char_XX<ext> of dir with XX two lower-case hex digits, in id order. */
+static StrList char_files(const char *dir, const char *ext)
+{
+    StrList all, out = {0};
+    StrBuf pat;
+    sb_init(&pat);
+    sb_printf(&pat, "char_??%s", ext);
+    all = util_list_dir(dir, pat.s);
+    for (size_t i = 0; i < all.n; i++) {
+        const char *n = all.v[i];
+        bool hex = true;
+        for (int k = 5; k < 7; k++) {
+            if (!((n[k] >= '0' && n[k] <= '9') || (n[k] >= 'a' && n[k] <= 'f'))) hex = false;
+        }
+        if (hex && !strncmp(n, "char_", 5) && !strcmp(n + 7, ext)) strlist_push(&out, n);
+    }
+    strlist_free(&all);
+    sb_free(&pat);
+    return out;
+}
+
+/* load_report(path): a folder's char_XX.json lists joined in id order, or one JSON file. */
+static PyJson *load_report(const char *path)
+{
+    PyJson *out;
+    StrList names;
+    if (!is_dir(path)) return load(path);
+    out = pyjson_new_array();
+    names = char_files(path, ".json");
+    for (size_t i = 0; i < names.n; i++) {
+        char *p = util_path_join(path, names.v[i]);
+        PyJson *part = load(p);
+        if (pyjson_type(part) != PYJSON_ARRAY) util_die("mismatch_triage: %s is not a list", p);
+        for (size_t j = 0; j < pyjson_arr_len(part); j++) pyjson_arr_append(out, pyjson_copy(pyjson_arr_get(part, j)));
+        pyjson_free(part);
+        free(p);
+    }
+    strlist_free(&names);
+    return out;
+}
+
+/* load_causes(path): a folder's char_XX.json objects merged in id order, one JSON file, or {} when missing. */
+static PyJson *load_causes(const char *path)
+{
+    PyJson *out;
+    StrList names;
+    if (!is_dir(path)) return util_file_exists(path) ? load(path) : pyjson_new_object();
+    out = pyjson_new_object();
+    names = char_files(path, ".json");
+    for (size_t i = 0; i < names.n; i++) {
+        char *p = util_path_join(path, names.v[i]);
+        PyJson *part = load(p);
+        if (pyjson_type(part) != PYJSON_OBJECT) util_die("mismatch_triage: %s is not an object", p);
+        for (size_t j = 0; j < pyjson_obj_len(part); j++)
+            pyjson_obj_set_n(out, pyjson_obj_key(part, j), pyjson_obj_keylen(part, j), pyjson_copy(pyjson_obj_val(part, j)));
+        pyjson_free(part);
+        free(p);
+    }
+    strlist_free(&names);
+    return out;
+}
+
 /* Path(s) as open() then sees it: "" is ".", and trailing separators go. */
 static char *as_path(const char *s)
 {
@@ -859,21 +931,43 @@ static char **utf8_argv(int *argc)
     return out;
 }
 
+static _Noreturn void cannot_write(const char *path)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    repr_str(&sb, path);
+    mismatch_triage_raise("OSError", "cannot write %s", sb.s);
+}
+
 static int cmd_ledger(const char *root)
 {
-    char *report = util_path_join(root, "docs/movelists/mismatches.json");
-    char *causes_path = util_path_join(root, "docs/movelists/mismatch_causes.json");
-    char *ledger_path = util_path_join(root, "docs/movelists/mismatch_triage.md");
-    PyJson *entries = load(report);
-    PyJson *causes = util_file_exists(causes_path) ? load(causes_path) : pyjson_new_object();
-    char *text = mismatch_triage_ledger(entries, causes);
+    char *report = util_path_join(root, "docs/movelists/mismatches");
+    char *causes_path = util_path_join(root, "docs/movelists/mismatch_causes");
+    char *ledger_dir = util_path_join(root, "docs/movelists/mismatch_triage");
+    PyJson *entries = load_report(report);
+    PyJson *causes = load_causes(causes_path);
+    MismatchTriageFiles files = mismatch_triage_ledger(entries, causes);
     MismatchTriageRows rows;
+    StrList old;
     size_t explained = 0;
-    if (!util_write_bytes(ledger_path, text, strlen(text))) {
-        StrBuf sb;
-        sb_init(&sb);
-        repr_str(&sb, ledger_path);
-        mismatch_triage_raise("OSError", "cannot write %s", sb.s);
+    if (!util_mkdirs(ledger_dir)) cannot_write(ledger_dir);
+    old = char_files(ledger_dir, ".md"); /* write_ledger: a character file the ledger no longer has goes */
+    for (size_t i = 0; i < old.n; i++) {
+        bool kept = false;
+        for (size_t j = 0; j < files.names.n; j++) {
+            if (!strcmp(old.v[i], files.names.v[j])) kept = true;
+        }
+        if (!kept) {
+            char *p = util_path_join(ledger_dir, old.v[i]);
+            if (remove(p) != 0) cannot_write(p);
+            free(p);
+        }
+    }
+    strlist_free(&old);
+    for (size_t i = 0; i < files.names.n; i++) {
+        char *p = util_path_join(ledger_dir, files.names.v[i]);
+        if (!util_write_bytes(p, files.texts.v[i], strlen(files.texts.v[i]))) cannot_write(p);
+        free(p);
     }
     rows = mismatch_triage_real_rows(entries);
     for (size_t i = 0; i < rows.n; i++) {
@@ -881,21 +975,21 @@ static int cmd_ledger(const char *root)
         if (pyjson_obj_get(causes, key)) explained++;
         free(key);
     }
-    printf("%zu real row(s), %zu explained: docs/movelists/mismatch_triage.md\n", rows.n, explained);
+    printf("%zu real row(s), %zu explained: docs/movelists/mismatch_triage\n", rows.n, explained);
     VEC_FREE(&rows);
-    free(text);
+    mismatch_triage_files_free(&files);
     pyjson_free(entries);
     pyjson_free(causes);
     free(report);
     free(causes_path);
-    free(ledger_path);
+    free(ledger_dir);
     return 0;
 }
 
 static int cmd_rows(const char *root)
 {
-    char *report = util_path_join(root, "docs/movelists/mismatches.json");
-    PyJson *entries = load(report);
+    char *report = util_path_join(root, "docs/movelists/mismatches");
+    PyJson *entries = load_report(report);
     MismatchTriageRows rows = mismatch_triage_real_rows(entries);
     for (size_t i = 0; i < rows.n; i++) {
         const PyJson *e = rows.v[i];
@@ -941,7 +1035,7 @@ static int cmd_rows(const char *root)
 static int cmd_gate(const char *root)
 {
     StrList allow = {0}, parts, problems;
-    char *report = util_path_join(root, "docs/movelists/mismatches.json");
+    char *report = util_path_join(root, "docs/movelists/mismatches");
     char *base_path = as_path(ns.base);
     char *new_path = ns.new_ ? as_path(ns.new_) : util_xstrdup(report);
     PyJson *base, *new_;
@@ -952,8 +1046,8 @@ static int cmd_gate(const char *root)
         free(k);
     }
     strlist_free(&parts);
-    base = load(base_path);
-    new_ = load(new_path);
+    base = load_report(base_path);
+    new_ = load_report(new_path);
     problems = mismatch_triage_gate(base, new_, &allow);
     for (size_t i = 0; i < problems.n; i++) printf("%s\n", problems.v[i]);
     fflush(stdout);

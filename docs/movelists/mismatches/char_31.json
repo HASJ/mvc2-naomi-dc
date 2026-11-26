@@ -1,0 +1,174 @@
+[
+  {
+    "char": "31",
+    "name": "Spiral",
+    "move_id": "norm_5hp",
+    "move": "Stand HP",
+    "input": "5HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "21(18)",
+      "rec": "26",
+      "hit": "-18",
+      "blk": "-23"
+    },
+    "measured": {
+      "st": "15",
+      "act": "21(18)",
+      "rec": "26",
+      "hit": "-5",
+      "blk": "-20"
+    },
+    "deltas": {
+      "hit": 13,
+      "blk": 3
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "31",
+    "name": "Spiral",
+    "move_id": "sp_sword:*",
+    "move": "Dancing Sword: the swords come out",
+    "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "-",
+      "rec": "39",
+      "hit": "-22",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "21",
+      "act": "1",
+      "rec": "24",
+      "hit": "-22",
+      "blk": "-16"
+    },
+    "deltas": {
+      "st": 15,
+      "act": null,
+      "rec": -15
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl31_00_shake:446 timer0 {'LP': 20, 'HP': 20}",
+      "shl31_00_shake:447 timer1 {'LP': 7, 'HP': 7}"
+    ]
+  },
+  {
+    "char": "31",
+    "name": "Spiral",
+    "move_id": "sp_tobashi:*",
+    "move": "Tsurugi Tobashi",
+    "input": "236+any",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "1",
+      "act": "1",
+      "rec": "46",
+      "hit": "-4",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "31",
+    "name": "Spiral",
+    "move_id": "sp_tele:*",
+    "move": "Teleport Dance",
+    "input": "214+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "61",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "64",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 3
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "tele_out:1394 timer0 {'*': 16}",
+      "tele_out:1395 timer1 {'*': 0}",
+      "tele_wait:1412 timer1 {'*': 1}",
+      "tele_wait:1413 timer1 {'*': 2}",
+      "tele_wait:1414 timer1 {'*': 3}",
+      "tele_wait:1415 timer1 {'*': 4}"
+    ]
+  },
+  {
+    "char": "31",
+    "name": "Spiral",
+    "move_id": "sp_stampede:*",
+    "move": "Stampede Sword",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "24",
+      "act": "-",
+      "rec": "141",
+      "hit": "-118",
+      "blk": "-125"
+    },
+    "measured": {
+      "st": "39",
+      "act": "1",
+      "rec": "126",
+      "hit": "-18",
+      "blk": "-24"
+    },
+    "deltas": {
+      "st": 15,
+      "act": null,
+      "rec": -15,
+      "hit": 100,
+      "blk": 101
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl31_01_shake:261 timer0 {'LP': 20, 'HP': 20}",
+      "shl31_01_shake:262 timer1 {'LP': 7, 'HP': 7}",
+      "stampede_move:2279 timer0 {'LP': 10, 'HP': 10}",
+      "stampede_move:2280 timer1 {'LP': 3, 'HP': 3}",
+      "stampede_end:2300 timer0 {'LP': 30, 'HP': 30}"
+    ]
+  }
+]

@@ -1,0 +1,277 @@
+[
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "27",
+      "rec": "30",
+      "hit": "Launch",
+      "blk": "-43"
+    },
+    "measured": {
+      "st": "9",
+      "act": "27",
+      "rec": "30",
+      "hit": "Launch",
+      "blk": "-27"
+    },
+    "deltas": {
+      "blk": 16
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
+    "move_id": "cmd_j_2hk",
+    "move": "Dive Kick",
+    "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "9",
+      "rec": "34",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "3",
+      "act": "15",
+      "rec": "34",
+      "hit": "KD",
+      "blk": "-23"
+    },
+    "deltas": {
+      "act": 6
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
+    "move_id": "sp_stare:LP",
+    "move": "Mystic Stare (LP)",
+    "input": "[4]6+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "-",
+      "rec": "32",
+      "hit": "-19",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "43",
+      "hit": "-6",
+      "blk": "-3"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 11,
+      "hit": 13,
+      "blk": 10
+    },
+    "note": "",
+    "code_timers": [
+      "shl2d_00_init:107 timer0 {'LP': 1, 'HP': 1}",
+      "shl2d_00_init:110 timer0 {'LP': -1, 'HP': -1}",
+      "shl2d_00_fly:174 timer1 {'LP': 11, 'HP': 11}",
+      "shl2d_00_fly:205 timer0 {'LP': 480, 'HP': 480}",
+      "shl2d_00_fly:206 timer1 {'LP': 8, 'HP': 8}",
+      "shl2d_00_fly:210 timer0 {'LP': 1, 'HP': 1}",
+      "shl2d_00_fly:211 timer1 {'LP': 1, 'HP': 1}",
+      "shl2d_00_keep:237 timer0 {'LP': 1, 'HP': 1}",
+      "shl2d_00_keep:238 timer1 {'LP': 1, 'HP': 1}",
+      "shl2d_00_keep:243 timer1 {'LP': 0, 'HP': 0}",
+      "shl2d_00_keep:253 timer0 {'LP': 8, 'HP': 8}"
+    ]
+  },
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
+    "move_id": "sp_stare:HP",
+    "move": "Mystic Stare (HP)",
+    "input": "[4]6+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "16",
+      "act": "-",
+      "rec": "36",
+      "hit": "-23",
+      "blk": "-17"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "47",
+      "hit": "-8",
+      "blk": "-4"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 11,
+      "hit": 15,
+      "blk": 13
+    },
+    "note": "",
+    "code_timers": [
+      "shl2d_00_init:107 timer0 {'LP': 1, 'HP': 1}",
+      "shl2d_00_init:110 timer0 {'LP': -1, 'HP': -1}",
+      "shl2d_00_fly:174 timer1 {'LP': 11, 'HP': 11}",
+      "shl2d_00_fly:205 timer0 {'LP': 480, 'HP': 480}",
+      "shl2d_00_fly:206 timer1 {'LP': 8, 'HP': 8}",
+      "shl2d_00_fly:210 timer0 {'LP': 1, 'HP': 1}",
+      "shl2d_00_fly:211 timer1 {'LP': 1, 'HP': 1}",
+      "shl2d_00_keep:237 timer0 {'LP': 1, 'HP': 1}",
+      "shl2d_00_keep:238 timer1 {'LP': 1, 'HP': 1}",
+      "shl2d_00_keep:243 timer1 {'LP': 0, 'HP': 0}",
+      "shl2d_00_keep:253 timer0 {'LP': 8, 'HP': 8}"
+    ]
+  },
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
+    "move_id": "sp_smash:LK",
+    "move": "Mystic Smash (LK)",
+    "input": "[4]6+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "49",
+      "act": "10",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "25",
+      "act": "13",
+      "rec": "24",
+      "hit": "Launch",
+      "blk": "-22"
+    },
+    "deltas": {
+      "st": -24,
+      "act": 3,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
+    "move_id": "sp_smash:HK",
+    "move": "Mystic Smash (HK)",
+    "input": "[4]6+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "49",
+      "act": "10",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "41",
+      "act": "15",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -8,
+      "act": 5
+    },
+    "note": "far_clock,keep_rec,whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
+    "move_id": "sp_chaos:*",
+    "move": "Chaos Dimension",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "20",
+      "rec": "8",
+      "hit": "Launch",
+      "blk": "-10"
+    },
+    "measured": {
+      "st": "8",
+      "act": "13",
+      "rec": "8",
+      "hit": "Launch",
+      "blk": "-10"
+    },
+    "deltas": {
+      "act": -7
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "pls2d_00_t5_init:377 timer0 {'*': 8}",
+      "pls2d_00_t7_wait:491 timer0 {'*': 10}",
+      "chaos_catch_burst:1759 timer0 {'*': 48}",
+      "chaos_catch_drop:1788 timer0 {'*': 64}"
+    ]
+  },
+  {
+    "char": "2d",
+    "name": "Shuma-Gorath",
+    "move_id": "sp_hsmash:*",
+    "move": "Hyper Mystic Smash",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "-",
+      "rec": "139",
+      "hit": "KD",
+      "blk": "-40"
+    },
+    "measured": {
+      "st": "21",
+      "act": "1",
+      "rec": "135",
+      "hit": "KD",
+      "blk": "-36"
+    },
+    "deltas": {
+      "st": 4,
+      "act": null,
+      "rec": -4,
+      "blk": 4
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "hsmash_init:1953 timer0 {'LK': 10, 'HK': 10}"
+    ]
+  }
+]

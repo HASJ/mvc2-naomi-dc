@@ -1,0 +1,293 @@
+[
+  {
+    "char": "2c",
+    "name": "Magneto",
+    "move_id": "norm_5mp",
+    "move": "Stand MP",
+    "input": "5MP",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "10",
+      "act": "11",
+      "rec": "11",
+      "hit": "Launch",
+      "blk": "-8"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_touched,first=0700",
+    "code_timers": []
+  },
+  {
+    "char": "2c",
+    "name": "Magneto",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "20(18)",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "-10"
+    },
+    "measured": {
+      "st": "7",
+      "act": "20(18)",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "-12"
+    },
+    "deltas": {
+      "blk": -2
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2c",
+    "name": "Magneto",
+    "move_id": "norm_2hk",
+    "move": "Crouch HK",
+    "input": "2HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "12",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "35",
+      "rec": "8",
+      "hit": "KD",
+      "blk": "-25"
+    },
+    "deltas": {
+      "act": 23,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2c",
+    "name": "Magneto",
+    "move_id": "sp_disrupt:LP",
+    "move": "EM Disruptor (LP)",
+    "input": "41236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "-",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-13"
+    },
+    "deltas": {
+      "st": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "sp_disrupt:710 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "2c",
+    "name": "Magneto",
+    "move_id": "sp_disrupt:HP",
+    "move": "EM Disruptor (HP)",
+    "input": "41236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "12",
+      "act": "-",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-19"
+    },
+    "deltas": {
+      "st": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "sp_disrupt:710 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "2c",
+    "name": "Magneto",
+    "move_id": "sp_grav:*",
+    "move": "Hyper Grav",
+    "input": "63214+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "-",
+      "rec": "55",
+      "hit": "-44",
+      "blk": "-38"
+    },
+    "measured": {
+      "st": "25",
+      "act": "1",
+      "rec": "45",
+      "hit": "Launch",
+      "blk": "-26"
+    },
+    "deltas": {
+      "st": 15,
+      "act": null,
+      "rec": -10,
+      "hit": null,
+      "blk": 12
+    },
+    "note": "",
+    "code_timers": [
+      "shl2c_03_start:130 timer0 {'LK': 32, 'HK': 32}",
+      "shl2c_03_start:131 timer1 {'LK': 16, 'HK': 16}",
+      "shl2c_03_fly:158 timer0 {'LK': 64, 'HK': 64}",
+      "shl2c_03_fly:159 timer1 {'LK': 0, 'HK': 0}",
+      "shl2c_03_fly:173 timer1 {'LK': 16, 'HK': 16}",
+      "shl2c_03_hold:217 timer1 {'LK': 4, 'HK': 4}",
+      "grav_move:778 timer1 {'LK': 60, 'HK': 60}",
+      "grav_move:781 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "2c",
+    "name": "Magneto",
+    "move_id": "sp_jblast:*",
+    "move": "Magnetic Blast",
+    "input": "air 896+P",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "-",
+      "rec": "40",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "40",
+      "hit": "-6",
+      "blk": "-13"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "sp_jblast:1066 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "2c",
+    "name": "Magneto",
+    "move_id": "sp_shock:*",
+    "move": "Magnetic Shockwave",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "24",
+      "act": "-",
+      "rec": "71",
+      "hit": "KD",
+      "blk": "-46"
+    },
+    "measured": {
+      "st": "24",
+      "act": "1",
+      "rec": "87",
+      "hit": "KD",
+      "blk": "-51"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 16,
+      "blk": -5
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2c_02_shock_wait:145 timer0 {'LP': 10, 'HP': 10}",
+      "shl2c_02_shock_end:173 timer0 {'LP': 0, 'HP': 0}",
+      "shock_start:934 timer0 {'LP': 24, 'HP': 24}",
+      "shock_start:935 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "2c",
+    "name": "Magneto",
+    "move_id": "sp_tempest:*",
+    "move": "Magnetic Tempest",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "-",
+      "rec": "141",
+      "hit": "KD",
+      "blk": "-114"
+    },
+    "measured": {
+      "st": "36",
+      "act": "1",
+      "rec": "119",
+      "hit": "KD",
+      "blk": "+11"
+    },
+    "deltas": {
+      "st": 21,
+      "act": null,
+      "rec": -22,
+      "blk": 125
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "tempest_start:847 timer1 {'LK': 96, 'HK': 96}",
+      "tempest_start:848 timer0 {'LK': 2, 'HK': 2}",
+      "tempest_move:878 timer0 {'LK': 2, 'HK': 2}"
+    ]
+  }
+]

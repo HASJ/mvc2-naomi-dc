@@ -1,0 +1,27 @@
+{
+ "0b:sp_charge:HK": {
+  "cause": "The same as the LK row on 21:14: the row 65 box shows on tick 12, and on tick 16 the cg_type frame makes charge_wait re-arm the hit with row 67 and start the dash, whose box lands again on the guarding defender. That last hit leaves 59 of the 74 ticks, so the block advantage is -41; the model counts only the first box on tick 12 and gives -45, because the run moves by its speed between the hits and the re-arm reader gives None.",
+  "source": "src/s_pl0b.c:1701-1709; src/s_pl0b.c:1754-1778; src/s_pl0b.c:1781-1790; tools/move_editor/rearm.py:688-693",
+  "kind": "situational"
+ },
+ "0b:sp_charge:LK": {
+  "cause": "charge_start sets 21:13 with row 64, whose box shows on tick 10 while Captain America brakes; on tick 14 the frame with cg_type 1 makes charge_wait re-arm the hit with row 66 (HIT_RESET) and start the dash, and the dash box of that frame lands again on the guarding defender at the measured distance. That last hit on tick 14 leaves 43 of the 56 ticks, so the block advantage is 18 - 43 = -25. The model counts only the first box on tick 10 and gives -29, because the run moves by its speed between the hits and the re-arm reader gives None.",
+  "source": "src/s_pl0b.c:1697-1712; src/s_pl0b.c:1754-1778; src/s_pl0b.c:1781-1790; tools/move_editor/rearm.py:688-693",
+  "kind": "situational"
+ },
+ "0b:sp_hstars:*": {
+  "cause": "The hit column is the Launch of the last re-arm (atck 0x51). Captain America moves by his speed between the hits from tick 13 on, so the last guarded hit depends on the defender's place; the block column keeps the old number.",
+  "source": "tools/move_editor/rearm.py:688 (RoutineRun.moved, speed writes from tick 13)",
+  "kind": "situational"
+ },
+ "0b:sp_stars:HP": {
+  "cause": "Captain America's Stars & Stripes rises under stars_rise_tbl until cg_type turns non-negative in the air, falls under stars_fall_tbl until pl_land_ck, and plays a 10-tick landing animation; it lands at tick 64 for a total of 73. The routine run stops at stars_init's branch on lw->shield_st (line 1615), which picks 21:6 and 21:8 or their shield twins, so the row keeps 21:6's own recovery of 16; the model appends no later state to an attack's recovery. Both branches have the same ticks and cg_type signs, so the game's 73 ticks give the measured recovery of 47, and the block advantage falls by the same 31.",
+  "source": "src/s_pl0b.c:1478-1487; src/s_pl0b.c:1492-1573; src/s_pl0b.c:1576-1621; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
+ "0b:sp_stars:LP": {
+  "cause": "Captain America's Stars & Stripes rises under stars_rise_tbl until cg_type turns non-negative in the air, falls under stars_fall_tbl until pl_land_ck, and plays a 10-tick landing animation; it lands at tick 39 for a total of 48. The routine run stops at stars_init's branch on lw->shield_st (line 1615), which picks 21:5 and 21:7 or their shield twins, so the row keeps 21:5's own recovery of 15; the model appends no later state to an attack's recovery. Both branches have the same ticks and cg_type signs, so the game's 48 ticks give the measured recovery of 30, and the block advantage falls by the same 15.",
+  "source": "src/s_pl0b.c:1478-1487; src/s_pl0b.c:1492-1573; src/s_pl0b.c:1576-1621; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ }
+}

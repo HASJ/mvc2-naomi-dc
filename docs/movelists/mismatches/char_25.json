@@ -1,0 +1,445 @@
+[
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2lk:far",
+    "move": "2LK (far)",
+    "input": "2LK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "13",
+      "rec": "8",
+      "hit": "+1",
+      "blk": "-8"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "anim=0a03",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2mk:far",
+    "move": "2MK (far)",
+    "input": "2MK",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_MISMATCH",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "anim=0a01,want=0a04,gap=190,dy=0",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_2hk:far",
+    "move": "2HK (far)",
+    "input": "2HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "17",
+      "rec": "10",
+      "hit": "KD",
+      "blk": "-8"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "anim=0a05",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "norm_jmp:far",
+    "move": "j.MP (far)",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "16",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "no_chained_anim,first=0b06,want=0b07,gap=190",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "cmd_j_2hp",
+    "move": "Jump HP, stick down",
+    "input": "j.2HP",
+    "kind": "CMD",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "16",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "37",
+      "rec": "1",
+      "hit": "+12",
+      "blk": "+5"
+    },
+    "deltas": {
+      "act": 21
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "cmd_j_2lk",
+    "move": "Jump LK, stick down",
+    "input": "j.2LK",
+    "kind": "CMD",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "16",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "37",
+      "rec": "6",
+      "hit": "+0",
+      "blk": "-1"
+    },
+    "deltas": {
+      "act": 21
+    },
+    "note": "far_whiff",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "cmd_j_2mk",
+    "move": "Jump MK, stick down",
+    "input": "j.2MK",
+    "kind": "CMD",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "15",
+      "act": "16",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c09",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "cmd_j_2hk",
+    "move": "Jump HK, stick down",
+    "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "16",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "20",
+      "rec": "6",
+      "hit": "-2",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": 4
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "sp_fire:*",
+    "move": "Yoga Fire",
+    "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "-",
+      "rec": "35",
+      "hit": "-20",
+      "blk": "-14"
+    },
+    "measured": {
+      "st": "17",
+      "act": "1",
+      "rec": "35",
+      "hit": "-20",
+      "blk": "-14"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "sp_frei:LP",
+    "move": "Yoga Flame (LP)",
+    "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "25",
+      "act": "-",
+      "rec": "61",
+      "hit": "KD",
+      "blk": "-40"
+    },
+    "measured": {
+      "st": "25",
+      "act": "1",
+      "rec": "61",
+      "hit": "KD",
+      "blk": "-40"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl25_01_init:75 timer0 {'HP': 60}",
+      "shl25_01_init:80 timer0 {'LP': 20}",
+      "shl25_01_move:131 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "sp_frei:HP",
+    "move": "Yoga Flame (HP)",
+    "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "31",
+      "act": "-",
+      "rec": "107",
+      "hit": "KD",
+      "blk": "-35"
+    },
+    "measured": {
+      "st": "31",
+      "act": "1",
+      "rec": "107",
+      "hit": "KD",
+      "blk": "-35"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl25_01_init:75 timer0 {'HP': 60}",
+      "shl25_01_init:80 timer0 {'LP': 20}",
+      "shl25_01_move:131 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "sp_brast:LK",
+    "move": "Yoga Blast (LK)",
+    "input": "63214+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "-",
+      "rec": "51",
+      "hit": "KD",
+      "blk": "-30"
+    },
+    "measured": {
+      "st": "15",
+      "act": "1",
+      "rec": "51",
+      "hit": "KD",
+      "blk": "-30"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "unblocked",
+    "code_timers": [
+      "shl25_03_init:76 timer0 {'HK': 60}",
+      "shl25_03_init:81 timer0 {'LK': 20}",
+      "shl25_03_move:132 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "sp_brast:HK",
+    "move": "Yoga Blast (HK)",
+    "input": "63214+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "19",
+      "act": "-",
+      "rec": "100",
+      "hit": "KD",
+      "blk": "-22"
+    },
+    "measured": {
+      "st": "19",
+      "act": "1",
+      "rec": "100",
+      "hit": "KD",
+      "blk": "-22"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "unblocked",
+    "code_timers": [
+      "shl25_03_init:76 timer0 {'HK': 60}",
+      "shl25_03_init:81 timer0 {'LK': 20}",
+      "shl25_03_move:132 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "sp_inferno:*",
+    "move": "Yoga Inferno",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "34",
+      "act": "1",
+      "rec": "155",
+      "hit": "HKD",
+      "blk": "-42"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "inferno_init:1775 timer0 {'*': 3}",
+      "inferno_init:1776 timer1 {'*': 0}"
+    ]
+  },
+  {
+    "char": "25",
+    "name": "Dhalsim",
+    "move_id": "sp_strike:*",
+    "move": "Yoga Strike",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "130",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "strike_jump:2074 timer0 {'LK': 2, 'HK': 2}",
+      "strike_up:2129 timer1 {'LK': 16, 'HK': 16}"
+    ]
+  }
+]

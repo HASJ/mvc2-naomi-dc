@@ -1,0 +1,550 @@
+[
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "norm_5hp",
+    "move": "Stand HP",
+    "input": "5HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "38(14)",
+      "rec": "26",
+      "hit": "-15",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "10",
+      "act": "38(14)",
+      "rec": "26",
+      "hit": "-15",
+      "blk": "-28"
+    },
+    "deltas": {
+      "blk": -12
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "norm_5mk",
+    "move": "Stand MK",
+    "input": "5MK",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "6",
+      "act": "2",
+      "rec": "10",
+      "hit": "Launch",
+      "blk": "+6"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_touched,first=0800",
+    "code_timers": []
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "norm_2hp",
+    "move": "Crouch HP",
+    "input": "2HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "38(14)",
+      "rec": "28",
+      "hit": "-17",
+      "blk": "-18"
+    },
+    "measured": {
+      "st": "10",
+      "act": "38(14)",
+      "rec": "28",
+      "hit": "-17",
+      "blk": "-30"
+    },
+    "deltas": {
+      "blk": -12
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "cmd_1_hk",
+    "move": "Crouch Back HK",
+    "input": "1+HK",
+    "kind": "CMD",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-10"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_cheer:LP",
+    "move": "Cheer & Fire (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "-",
+      "rec": "25",
+      "hit": "Launch",
+      "blk": "-2"
+    },
+    "measured": {
+      "st": "10",
+      "act": "1",
+      "rec": "49",
+      "hit": "Launch",
+      "blk": "-2"
+    },
+    "deltas": {
+      "st": -1,
+      "act": null,
+      "rec": 24
+    },
+    "note": "unblocked",
+    "code_timers": [
+      "shl1f_00_spark_main:75 timer1 {'LP': 15, 'HP': 15}",
+      "shl1f_00_spark_main:76 timer0 {'LP': 15, 'HP': 15}",
+      "shl1f_00_spark_main:85 timer1 {'LP': 4, 'HP': 4}",
+      "shl1f_00_spark_main:86 timer0 {'LP': 25}",
+      "shl1f_00_spark_main:87 timer0 {'HP': 30}",
+      "shl1f_00_spark_main:112 timer1 {'LP': 4, 'HP': 4}",
+      "shl1f_00_spark_main:123 timer0 {'LP': 0, 'HP': 0}",
+      "cheer_init:2107 timer0 {'LP': 5, 'HP': 5}",
+      "cheer_wait:2137 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_cheer:HP",
+    "move": "Cheer & Fire (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "-",
+      "rec": "32",
+      "hit": "Launch",
+      "blk": "-9"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "61",
+      "hit": "Launch",
+      "blk": "-9"
+    },
+    "deltas": {
+      "st": -1,
+      "act": null,
+      "rec": 29
+    },
+    "note": "unblocked",
+    "code_timers": [
+      "shl1f_00_spark_main:75 timer1 {'LP': 15, 'HP': 15}",
+      "shl1f_00_spark_main:76 timer0 {'LP': 15, 'HP': 15}",
+      "shl1f_00_spark_main:85 timer1 {'LP': 4, 'HP': 4}",
+      "shl1f_00_spark_main:86 timer0 {'LP': 25}",
+      "shl1f_00_spark_main:87 timer0 {'HP': 30}",
+      "shl1f_00_spark_main:112 timer1 {'LP': 4, 'HP': 4}",
+      "shl1f_00_spark_main:123 timer0 {'LP': 0, 'HP': 0}",
+      "cheer_init:2107 timer0 {'LP': 5, 'HP': 5}",
+      "cheer_wait:2137 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_missile:LP",
+    "move": "Smile & Missile (LP)",
+    "input": "[4]6+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "-",
+      "rec": "27",
+      "hit": "-3",
+      "blk": "-4"
+    },
+    "measured": {
+      "st": "10",
+      "act": "1",
+      "rec": "27",
+      "hit": "-3",
+      "blk": "-4"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl1f_01_init:74 timer0 {'LP': 96, 'HP': 96}",
+      "pls1f_00_t5_init:235 timer0 {'LP': 129, 'HP': 129}",
+      "pls1f_00_t6_init:252 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t6_init:253 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t7_init:277 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t7_init:278 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t6_move:431 timer1 {'LP': 0, 'HP': 0}",
+      "pls1f_00_t7_move:463 timer1 {'LP': 0, 'HP': 0}",
+      "sp_missile:2192 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_missile:HP",
+    "move": "Smile & Missile (HP)",
+    "input": "[4]6+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "-",
+      "rec": "27",
+      "hit": "KD",
+      "blk": "-4"
+    },
+    "measured": {
+      "st": "10",
+      "act": "1",
+      "rec": "27",
+      "hit": "KD",
+      "blk": "+21"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 25
+    },
+    "note": "",
+    "code_timers": [
+      "shl1f_01_init:74 timer0 {'LP': 96, 'HP': 96}",
+      "pls1f_00_t5_init:235 timer0 {'LP': 129, 'HP': 129}",
+      "pls1f_00_t6_init:252 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t6_init:253 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t7_init:277 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t7_init:278 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t6_move:431 timer1 {'LP': 0, 'HP': 0}",
+      "pls1f_00_t7_move:463 timer1 {'LP': 0, 'HP': 0}",
+      "sp_missile:2192 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_happy:LK",
+    "move": "Smile & Missile (LK)",
+    "input": "[4]6+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "-",
+      "rec": "27",
+      "hit": "-3",
+      "blk": "-4"
+    },
+    "measured": {
+      "st": "10",
+      "act": "1",
+      "rec": "27",
+      "hit": "-3",
+      "blk": "-4"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl1f_01_init:74 timer0 {'LK': 96, 'HK': 96}",
+      "pls1f_00_t5_init:235 timer0 {'LK': 129, 'HK': 129}",
+      "pls1f_00_t6_init:252 timer0 {'LK': 24, 'HK': 24}",
+      "pls1f_00_t6_init:253 timer1 {'LK': 16, 'HK': 16}",
+      "pls1f_00_t7_init:277 timer0 {'LK': 24, 'HK': 24}",
+      "pls1f_00_t7_init:278 timer1 {'LK': 16, 'HK': 16}",
+      "pls1f_00_t6_move:431 timer1 {'LK': 0, 'HK': 0}",
+      "pls1f_00_t7_move:463 timer1 {'LK': 0, 'HK': 0}",
+      "sp_happy:2215 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_happy:HK",
+    "move": "Smile & Missile (HK)",
+    "input": "[4]6+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "-",
+      "rec": "27",
+      "hit": "KD",
+      "blk": "-4"
+    },
+    "measured": {
+      "st": "10",
+      "act": "1",
+      "rec": "27",
+      "hit": "KD",
+      "blk": "+15"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 19
+    },
+    "note": "",
+    "code_timers": [
+      "shl1f_01_init:74 timer0 {'LK': 96, 'HK': 96}",
+      "pls1f_00_t5_init:235 timer0 {'LK': 129, 'HK': 129}",
+      "pls1f_00_t6_init:252 timer0 {'LK': 24, 'HK': 24}",
+      "pls1f_00_t6_init:253 timer1 {'LK': 16, 'HK': 16}",
+      "pls1f_00_t7_init:277 timer0 {'LK': 24, 'HK': 24}",
+      "pls1f_00_t7_init:278 timer1 {'LK': 16, 'HK': 16}",
+      "pls1f_00_t6_move:431 timer1 {'LK': 0, 'HK': 0}",
+      "pls1f_00_t7_move:463 timer1 {'LK': 0, 'HK': 0}",
+      "sp_happy:2215 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_missile_j:LP",
+    "move": "Smile & Missile (LP)",
+    "input": "[2]8+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "23",
+      "act": "-",
+      "rec": "23",
+      "hit": "+1",
+      "blk": "+0"
+    },
+    "measured": {
+      "st": "23",
+      "act": "1",
+      "rec": "23",
+      "hit": "+1",
+      "blk": "+0"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "keep_rec",
+    "code_timers": [
+      "shl1f_01_init:74 timer0 {'LP': 96, 'HP': 96}",
+      "pls1f_00_t5_init:235 timer0 {'LP': 129, 'HP': 129}",
+      "pls1f_00_t6_init:252 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t6_init:253 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t7_init:277 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t7_init:278 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t6_move:431 timer1 {'LP': 0, 'HP': 0}",
+      "pls1f_00_t7_move:463 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_missile_j:HP",
+    "move": "Smile & Missile (HP)",
+    "input": "[2]8+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "23",
+      "act": "-",
+      "rec": "23",
+      "hit": "KD",
+      "blk": "+0"
+    },
+    "measured": {
+      "st": "23",
+      "act": "1",
+      "rec": "23",
+      "hit": "KD",
+      "blk": "+0"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit,keep_rec",
+    "code_timers": [
+      "shl1f_01_init:74 timer0 {'LP': 96, 'HP': 96}",
+      "pls1f_00_t5_init:235 timer0 {'LP': 129, 'HP': 129}",
+      "pls1f_00_t6_init:252 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t6_init:253 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t7_init:277 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t7_init:278 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t6_move:431 timer1 {'LP': 0, 'HP': 0}",
+      "pls1f_00_t7_move:463 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_memory:*",
+    "move": "Beautiful Memory",
+    "input": "41236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "16",
+      "rec": "36",
+      "hit": "-27",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "17",
+      "act": "16",
+      "rec": "36",
+      "hit": "KD",
+      "blk": "-43"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "pls1f_03_t4:115 timer0 {'LK': 2, 'HK': 2}",
+      "pls1f_03_t4:125 timer0 {'LK': 2, 'HK': 2}",
+      "memory_init:1196 timer0 {'LK': 15, 'HK': 15}",
+      "memory_wait:1233 timer0 {'LK': 15, 'HK': 15}",
+      "memory_dash:1260 timer0 {'LK': 47, 'HK': 47}",
+      "memory_dash:1261 timer1 {'LK': 0, 'HK': 0}",
+      "memory_catch:1336 timer0 {'LK': 63, 'HK': 63}",
+      "memory_catch:1344 timer0 {'LK': 63, 'HK': 63}",
+      "memory_fall:1445 timer0 {'LK': 36, 'HK': 36}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_hunting:*",
+    "move": "Cool Hunting",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "-",
+      "rec": "167",
+      "hit": "HKD",
+      "blk": "-143"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "167",
+      "hit": "HKD",
+      "blk": "-42"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 101
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "pls1f_00_t5_init:235 timer0 {'LP': 129, 'HP': 129}",
+      "pls1f_00_t6_init:252 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t6_init:253 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t7_init:277 timer0 {'LP': 24, 'HP': 24}",
+      "pls1f_00_t7_init:278 timer1 {'LP': 16, 'HP': 16}",
+      "pls1f_00_t6_move:431 timer1 {'LP': 0, 'HP': 0}",
+      "pls1f_00_t7_move:463 timer1 {'LP': 0, 'HP': 0}",
+      "hunting_init:1490 timer0 {'LP': 128, 'HP': 128}"
+    ]
+  },
+  {
+    "char": "1f",
+    "name": "B.B. Hood",
+    "move_id": "sp_apple:*",
+    "move": "Apple for You",
+    "input": "63214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "85",
+      "act": "-",
+      "rec": "253",
+      "hit": "Launch",
+      "blk": "-224"
+    },
+    "measured": {
+      "st": "85",
+      "act": "-",
+      "rec": "253",
+      "hit": "KD",
+      "blk": "-224"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "st_from_hit,keep_rec,keep_st,keep_act",
+    "code_timers": [
+      "shl1f_03_scrap_init:193 timer0 {'LK': 0, 'HK': 0}",
+      "apple_dash:1624 timer0 {'LK': 24, 'HK': 24}",
+      "apple_grab:1657 timer0 {'LK': 4, 'HK': 4}",
+      "apple_grab:1662 timer1 {'LK': 0, 'HK': 0}",
+      "apple_grab:1684 timer0 {'LK': 40, 'HK': 40}",
+      "apple_hit_hop:1762 timer0 {'LK': 96, 'HK': 96}",
+      "apple_hit_fall:1833 timer0 {'LK': 96, 'HK': 96}",
+      "apple_hit_keep:1861 timer1 {'LK': 0, 'HK': 0}",
+      "apple_hit_keep:1888 timer0 {'LK': 24, 'HK': 24}",
+      "apple_dish:1943 timer0 {'LK': 2, 'HK': 2}",
+      "apple_dish:1952 timer0 {'LK': 32, 'HK': 32}"
+    ]
+  }
+]

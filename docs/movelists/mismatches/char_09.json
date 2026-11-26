@@ -1,0 +1,302 @@
+[
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "cmd_j_2hp",
+    "move": "Jump HP, stick down",
+    "input": "j.2HP",
+    "kind": "CMD",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "19",
+      "act": "1",
+      "rec": "-",
+      "hit": "+24",
+      "blk": "+21"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_avalanche:LK",
+    "move": "Ice Avalanche (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "31",
+      "act": "-",
+      "rec": "72",
+      "hit": "Launch",
+      "blk": "-41"
+    },
+    "measured": {
+      "st": "31",
+      "act": "1",
+      "rec": "72",
+      "hit": "Launch",
+      "blk": "-41"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit,whiffed,unblocked",
+    "code_timers": [
+      "shl09_02_block_init:135 timer0 {'LK': 180, 'HK': 180}",
+      "shl09_02_block_init:136 timer1 {'LK': 20, 'HK': 20}",
+      "shl09_02_trail_init:189 timer0 {'LK': 16, 'HK': 16}",
+      "shl09_02_shard_init:218 timer0 {'LK': 30, 'HK': 30}",
+      "shl09_02_break:287 timer1 {'LK': 10, 'HK': 10}",
+      "avalanche_init:970 timer1 {'LK': 2, 'HK': 2}",
+      "avalanche_init:981 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_avalanche:HK",
+    "move": "Ice Avalanche (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "31",
+      "act": "-",
+      "rec": "72",
+      "hit": "Launch",
+      "blk": "-41"
+    },
+    "measured": {
+      "st": "31",
+      "act": "1",
+      "rec": "72",
+      "hit": "Launch",
+      "blk": "-41"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit,whiffed,unblocked",
+    "code_timers": [
+      "shl09_02_block_init:135 timer0 {'LK': 180, 'HK': 180}",
+      "shl09_02_block_init:136 timer1 {'LK': 20, 'HK': 20}",
+      "shl09_02_trail_init:189 timer0 {'LK': 16, 'HK': 16}",
+      "shl09_02_shard_init:218 timer0 {'LK': 30, 'HK': 30}",
+      "shl09_02_break:287 timer1 {'LK': 10, 'HK': 10}",
+      "avalanche_init:970 timer1 {'LK': 2, 'HK': 2}",
+      "avalanche_init:981 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_beam:LP",
+    "move": "Ice Beam (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "47",
+      "hit": "Launch",
+      "blk": "-18"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl09_03_color:78 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:204 timer0 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:207 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_move:301 timer0 {'LP': 1, 'HP': 1}",
+      "beam_init:1043 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_beam:HP",
+    "move": "Ice Beam (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "48",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl09_03_color:78 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:204 timer0 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:207 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_move:301 timer0 {'LP': 1, 'HP': 1}",
+      "beam_init:1043 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_jbeam:LP",
+    "move": "Ice Beam (air) (LP)",
+    "input": "air 236+LP",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "47",
+      "hit": "Launch",
+      "blk": "-8"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl09_03_color:78 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:204 timer0 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:207 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_move:301 timer0 {'LP': 1, 'HP': 1}",
+      "jbeam_init:1290 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_jbeam:HP",
+    "move": "Ice Beam (air) (HP)",
+    "input": "air 236+HP",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "52",
+      "hit": "Launch",
+      "blk": "-26"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl09_03_color:78 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:204 timer0 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_init:207 timer1 {'LP': 1, 'HP': 1}",
+      "shl09_03_beam_move:301 timer0 {'LP': 1, 'HP': 1}",
+      "jbeam_init:1290 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "09",
+    "name": "Iceman",
+    "move_id": "sp_arctic:*",
+    "move": "Arctic Attack",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "-",
+      "rec": "59",
+      "hit": "Launch",
+      "blk": "-28"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "153",
+      "hit": "KD",
+      "blk": "-35"
+    },
+    "deltas": {
+      "st": 9,
+      "act": null,
+      "rec": 94,
+      "hit": null,
+      "blk": -7
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl09_01_init:84 timer1 {'LP': 3, 'HP': 3}",
+      "shl09_01_init:102 timer1 {'LP': 35, 'HP': 35}",
+      "shl09_01_move:140 timer1 {'LP': 3, 'HP': 3}",
+      "arctic_init:1135 timer0 {'LP': 104, 'HP': 104}",
+      "arctic_init:1136 timer1 {'LP': 30, 'HP': 30}",
+      "arctic_keep:1202 timer0 {'LP': 60, 'HP': 60}"
+    ]
+  }
+]

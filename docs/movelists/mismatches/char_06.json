@@ -1,0 +1,270 @@
+[
+  {
+    "char": "06",
+    "name": "Cyclops",
+    "move_id": "norm_2mk",
+    "move": "Crouch MK",
+    "input": "2MK",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "4",
+      "act": "6",
+      "rec": "18",
+      "hit": "Launch",
+      "blk": "-9"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_touched,first=0a00",
+    "code_timers": []
+  },
+  {
+    "char": "06",
+    "name": "Cyclops",
+    "move_id": "sp_blast:LP",
+    "move": "Optic Blast (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "19",
+      "act": "1",
+      "rec": "44",
+      "hit": "-11",
+      "blk": "-18"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl06_01_head_move:296 timer0 {'LP': 10, 'HP': 10}",
+      "blast_init:1133 timer0 {'LP': 10, 'HP': 10}",
+      "blast_init:1149 timer0 {'LP': 12}",
+      "blast_init:1152 timer0 {'HP': 10}",
+      "blast_fire:1179 timer0 {'LP': 8, 'HP': 8}"
+    ]
+  },
+  {
+    "char": "06",
+    "name": "Cyclops",
+    "move_id": "sp_blast:HP",
+    "move": "Optic Blast (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "17",
+      "act": "1",
+      "rec": "42",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl06_01_head_move:296 timer0 {'LP': 10, 'HP': 10}",
+      "blast_init:1133 timer0 {'LP': 10, 'HP': 10}",
+      "blast_init:1149 timer0 {'LP': 12}",
+      "blast_init:1152 timer0 {'HP': 10}",
+      "blast_fire:1179 timer0 {'LP': 8, 'HP': 8}"
+    ]
+  },
+  {
+    "char": "06",
+    "name": "Cyclops",
+    "move_id": "sp_gene:HP",
+    "move": "Gene Splice (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "20",
+      "rec": "34",
+      "hit": "Launch",
+      "blk": "-36"
+    },
+    "measured": {
+      "st": "6",
+      "act": "20",
+      "rec": "34",
+      "hit": "Launch",
+      "blk": "-34"
+    },
+    "deltas": {
+      "blk": 2
+    },
+    "note": "",
+    "code_timers": [
+      "shl06_00_init:65 timer1 {'LP': 257, 'HP': 257}",
+      "shl06_00_up_init:132 timer0 {'LP': 120, 'HP': 120}",
+      "kick_init:1578 timer0 {'LP': 1, 'HP': 3}"
+    ]
+  },
+  {
+    "char": "06",
+    "name": "Cyclops",
+    "move_id": "sp_neckbreaker:*",
+    "move": "Running Neckbreaker",
+    "input": "[4]6+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "47",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "74",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 27
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "grab_init:1716 timer0 {'*': 28}"
+    ]
+  },
+  {
+    "char": "06",
+    "name": "Cyclops",
+    "move_id": "sp_sweep:*",
+    "move": "Optic Sweep",
+    "input": "632+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "24",
+      "act": "1",
+      "rec": "44",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null
+    },
+    "note": "st_from_hit,whiffed,unblocked",
+    "code_timers": [
+      "shl06_01_head_move:296 timer0 {'LP': 10, 'HP': 10}",
+      "sweep_start:1875 timer0 {'LP': 10, 'HP': 10}",
+      "sweep_fire:1888 timer0 {'LP': 8, 'HP': 8}"
+    ]
+  },
+  {
+    "char": "06",
+    "name": "Cyclops",
+    "move_id": "sp_super:*",
+    "move": "Super Optic Blast",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "28",
+      "act": "1",
+      "rec": "80",
+      "hit": "-3",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": [
+      "shl06_01_head_move:296 timer0 {'LK': 10, 'HK': 10}",
+      "super_start:1293 timer0 {'LK': 50, 'HK': 50}",
+      "super_fire:1328 timer0 {'LK': 8, 'HK': 8}"
+    ]
+  },
+  {
+    "char": "06",
+    "name": "Cyclops",
+    "move_id": "sp_mega:*",
+    "move": "Mega Optic Blast",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "35",
+      "act": "1",
+      "rec": "108",
+      "hit": "KD",
+      "blk": "-25"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl06_02_head_move:204 timer0 {'LP': 4, 'HP': 4}",
+      "mega_start:1495 timer0 {'LP': 60, 'HP': 60}"
+    ]
+  }
+]

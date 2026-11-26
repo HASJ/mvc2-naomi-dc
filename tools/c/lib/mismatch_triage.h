@@ -1,5 +1,5 @@
 /* mismatch_triage: the library half of tools/mismatch_triage.py, the triage of the computed-versus-measured mismatches that
- * gen_movelists.py writes to docs/movelists/mismatches.json. The program half (main and its argparse texts) is
+ * gen_movelists.py writes to docs/movelists/mismatches/. The program half (main and its argparse texts) is
  * cmd/mismatch_triage.c.
  *
  * Entries and causes are pyjson values, as json.loads gives them to the Python. The functions follow the Python's quirks: its
@@ -83,6 +83,13 @@ char *mismatch_triage_fmt_deltas(const PyJson *entry);     /* _fmt_deltas, mallo
 char *mismatch_triage_fmt_values(const PyJson *values);    /* _fmt_values; values may be NULL; malloc'ed */
 char *mismatch_triage_cell(const char *text);              /* _cell, malloc'ed */
 void mismatch_triage_check_causes(const PyJson *causes);   /* raises ValueError as the Python does */
-char *mismatch_triage_ledger(const PyJson *entries, const PyJson *causes); /* the Markdown ledger, malloc'ed */
+/* The Markdown ledger as files: names[i] is a file name, texts[i] its malloc'ed text. INDEX.md comes first (the bucket and tag
+ * counts and one line per character), then char_XX.md of each character with a real row, in id order. */
+typedef struct {
+    StrList names;
+    StrList texts;
+} MismatchTriageFiles;
+MismatchTriageFiles mismatch_triage_ledger(const PyJson *entries, const PyJson *causes);
+void mismatch_triage_files_free(MismatchTriageFiles *f);
 
 #endif

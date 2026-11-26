@@ -626,23 +626,102 @@ static bool in_causes(const PyJson *causes, const char *key)
     return pyjson_obj_get(causes, key) != NULL;
 }
 
-char *mismatch_triage_ledger(const PyJson *entries, const PyJson *causes)
+/* One table line of the ledger for the real row e. */
+static void ledger_row_sb(StrBuf *sb, const PyJson *e, const PyJson *causes)
 {
-    MismatchTriageRows rows, by_bucket[MISMATCH_TRIAGE_NBUCKETS];
-    StrList keys = {0};
-    StrBuf sb;
-    size_t explained = 0;
-    StrMap row_keys;
-    StrList stale = {0};
-    mismatch_triage_check_causes(causes);
-    rows = mismatch_triage_real_rows(entries);
-    memset(by_bucket, 0, sizeof by_bucket);
-    for (size_t i = 0; i < rows.n; i++) {
-        const char *b = mismatch_triage_bucket_of(rows.v[i]);
+    char *key = mismatch_triage_row_key(e);
+    StrBuf move, cause;
+    const PyJson *c;
+    char *cell;
+    unsigned tags;
+    bool first = true;
+    sb_init(&move);
+    sb_init(&cause);
+    if (mismatch_triage_truthy(dget(e, "name")) || mismatch_triage_truthy(dget(e, "move"))) {
+        const PyJson *name = dget(e, "name"), *mv = dget(e, "move");
+        if (name) mismatch_triage_str_sb(&move, name);
+        sb_puts(&move, ": ");
+        if (mv) mismatch_triage_str_sb(&move, mv);
+    }
+    c = pyjson_obj_get(causes, key);
+    if (c) { /* a cause is a non-empty dict: check_causes saw its source */
+        const PyJson *text = pyjson_obj_get(c, "cause");
+        if (text) mismatch_triage_str_sb(&cause, text);
+        sb_puts(&cause, " (");
+        if (mismatch_triage_truthy(pyjson_obj_get(c, "kind"))) {
+            const PyJson *kind = pyjson_obj_get(c, "kind");
+            if (!is_type(kind, PYJSON_STRING))
+                mismatch_triage_raise("TypeError", "unsupported operand type(s) for +: '%s' and 'str'", type_name(kind));
+            sb_puts(&cause, jstr(kind));
+            sb_puts(&cause, ", ");
+        }
+        sb_putc(&cause, '`');
+        mismatch_triage_str_sb(&cause, subscript(c, "source"));
+        sb_puts(&cause, "`)");
+    }
+    sb_printf(sb, "| `%s` | ", key);
+    cell = mismatch_triage_cell(move.s);
+    sb_puts(sb, cell);
+    free(cell);
+    sb_puts(sb, " | ");
+    fmt_deltas_sb(sb, e);
+    sb_puts(sb, " | ");
+    tags = mismatch_triage_tags_of(e);
+    for (size_t t = 0; t < MISMATCH_TRIAGE_NTAGS; t++) {
+        if (!(tags & (1u << t))) continue;
+        if (!first) sb_puts(sb, ", ");
+        sb_puts(sb, mismatch_triage_tags[t]);
+        first = false;
+    }
+    sb_puts(sb, " | ");
+    cell = mismatch_triage_cell(cause.s);
+    sb_puts(sb, cell);
+    free(cell);
+    sb_puts(sb, " |\n");
+    sb_free(&move);
+    sb_free(&cause);
+    free(key);
+}
+
+/* _by_bucket: the rows of each bucket, in the order of mismatch_triage_buckets. */
+static void by_bucket_of(const MismatchTriageRows *rows, MismatchTriageRows by_bucket[MISMATCH_TRIAGE_NBUCKETS])
+{
+    memset(by_bucket, 0, MISMATCH_TRIAGE_NBUCKETS * sizeof by_bucket[0]);
+    for (size_t i = 0; i < rows->n; i++) {
+        const char *b = mismatch_triage_bucket_of(rows->v[i]);
         for (size_t k = 0; k < MISMATCH_TRIAGE_NBUCKETS; k++) {
-            if (!strcmp(b, mismatch_triage_buckets[k])) VEC_PUSH(&by_bucket[k], rows.v[i]);
+            if (!strcmp(b, mismatch_triage_buckets[k])) VEC_PUSH(&by_bucket[k], rows->v[i]);
         }
     }
+}
+
+/* _bucket_sections: each bucket's heading with its count and the table of its rows, each part after a blank line. */
+static void bucket_sections_sb(StrBuf *sb, const MismatchTriageRows *rows, const PyJson *causes)
+{
+    MismatchTriageRows by_bucket[MISMATCH_TRIAGE_NBUCKETS];
+    by_bucket_of(rows, by_bucket);
+    for (size_t k = 0; k < MISMATCH_TRIAGE_NBUCKETS; k++) {
+        if (!by_bucket[k].n) continue;
+        sb_printf(sb, "\n## %s (%zu)\n\n| Row | Move | Deltas | Tags | Cause |\n|-----|------|--------|------|-------|\n",
+                  mismatch_triage_buckets[k], by_bucket[k].n);
+        for (size_t i = 0; i < by_bucket[k].n; i++) ledger_row_sb(sb, by_bucket[k].v[i], causes);
+    }
+    for (size_t k = 0; k < MISMATCH_TRIAGE_NBUCKETS; k++) VEC_FREE(&by_bucket[k]);
+}
+
+MismatchTriageFiles mismatch_triage_ledger(const PyJson *entries, const PyJson *causes)
+{
+    MismatchTriageRows rows, by_bucket[MISMATCH_TRIAGE_NBUCKETS];
+    MismatchTriageFiles files = {0};
+    StrList keys = {0}, chars = {0};
+    StrBuf sb;
+    size_t explained = 0;
+    StrMap row_keys, char_index;
+    StrList stale = {0};
+    VEC(MismatchTriageRows) groups = {0};
+    mismatch_triage_check_causes(causes);
+    rows = mismatch_triage_real_rows(entries);
+    by_bucket_of(&rows, by_bucket);
     for (size_t i = 0; i < rows.n; i++) {
         char *key = mismatch_triage_row_key(rows.v[i]);
         if (in_causes(causes, key)) explained++;
@@ -651,8 +730,8 @@ char *mismatch_triage_ledger(const PyJson *entries, const PyJson *causes)
     sb_init(&sb);
     sb_puts(&sb, "# Mismatch triage\n\n");
     sb_printf(&sb,
-              "%zu real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold "
-              "a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.\n",
+              "%zu real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides hold "
+              "a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes/`.\n",
               rows.n);
     sb_puts(&sb, "\n| Bucket | Rows | Explained | Open |\n|--------|-----:|----------:|-----:|\n");
     for (size_t k = 0; k < MISMATCH_TRIAGE_NBUCKETS; k++) {
@@ -674,65 +753,59 @@ char *mismatch_triage_ledger(const PyJson *entries, const PyJson *causes)
         }
         sb_printf(&sb, "| %s | %zu |\n", mismatch_triage_tags[t], n);
     }
-    for (size_t k = 0; k < MISMATCH_TRIAGE_NBUCKETS; k++) {
-        if (!by_bucket[k].n) continue;
-        sb_printf(&sb, "\n## %s (%zu)\n\n| Row | Move | Deltas | Tags | Cause |\n|-----|------|--------|------|-------|\n",
-                  mismatch_triage_buckets[k], by_bucket[k].n);
-        for (size_t i = 0; i < by_bucket[k].n; i++) {
-            const PyJson *e = by_bucket[k].v[i];
-            char *key = mismatch_triage_row_key(e);
-            StrBuf move, cause;
-            const PyJson *c;
-            char *cell;
-            unsigned tags;
-            bool first = true;
-            sb_init(&move);
-            sb_init(&cause);
-            if (mismatch_triage_truthy(dget(e, "name")) || mismatch_triage_truthy(dget(e, "move"))) {
-                const PyJson *name = dget(e, "name"), *mv = dget(e, "move");
-                if (name) mismatch_triage_str_sb(&move, name);
-                sb_puts(&move, ": ");
-                if (mv) mismatch_triage_str_sb(&move, mv);
-            }
-            c = pyjson_obj_get(causes, key);
-            if (c) { /* a cause is a non-empty dict: check_causes saw its source */
-                const PyJson *text = pyjson_obj_get(c, "cause");
-                if (text) mismatch_triage_str_sb(&cause, text);
-                sb_puts(&cause, " (");
-                if (mismatch_triage_truthy(pyjson_obj_get(c, "kind"))) {
-                    const PyJson *kind = pyjson_obj_get(c, "kind");
-                    if (!is_type(kind, PYJSON_STRING))
-                        mismatch_triage_raise("TypeError", "unsupported operand type(s) for +: '%s' and 'str'", type_name(kind));
-                    sb_puts(&cause, jstr(kind));
-                    sb_puts(&cause, ", ");
-                }
-                sb_putc(&cause, '`');
-                mismatch_triage_str_sb(&cause, subscript(c, "source"));
-                sb_puts(&cause, "`)");
-            }
-            sb_printf(&sb, "| `%s` | ", key);
-            cell = mismatch_triage_cell(move.s);
-            sb_puts(&sb, cell);
-            free(cell);
-            sb_puts(&sb, " | ");
-            fmt_deltas_sb(&sb, e);
-            sb_puts(&sb, " | ");
-            tags = mismatch_triage_tags_of(e);
-            for (size_t t = 0; t < MISMATCH_TRIAGE_NTAGS; t++) {
-                if (!(tags & (1u << t))) continue;
-                if (!first) sb_puts(&sb, ", ");
-                sb_puts(&sb, mismatch_triage_tags[t]);
-                first = false;
-            }
-            sb_puts(&sb, " | ");
-            cell = mismatch_triage_cell(cause.s);
-            sb_puts(&sb, cell);
-            free(cell);
-            sb_puts(&sb, " |\n");
-            sb_free(&move);
-            sb_free(&cause);
-            free(key);
+    /* by_char: the rows of each character, f"{e['char']}", in the order of their first row */
+    smap_init(&char_index);
+    for (size_t i = 0; i < rows.n; i++) {
+        StrBuf ch;
+        SmapVal at;
+        sb_init(&ch);
+        mismatch_triage_str_sb(&ch, subscript(rows.v[i], "char"));
+        if (!smap_get(&char_index, ch.s, &at)) {
+            MismatchTriageRows none = {0};
+            at = smap_val_i((int64_t)groups.n);
+            smap_set(&char_index, ch.s, at);
+            VEC_PUSH(&groups, none);
+            strlist_push(&chars, ch.s);
         }
+        VEC_PUSH(&groups.v[at.i], rows.v[i]);
+        sb_free(&ch);
+    }
+    sb_puts(&sb, "\n## Characters\n\n| Character | Rows | Explained | Open |\n|-----------|-----:|----------:|-----:|\n");
+    {
+        StrList sorted = {0};
+        for (size_t i = 0; i < chars.n; i++) strlist_push(&sorted, chars.v[i]);
+        if (sorted.n > 1) qsort(sorted.v, sorted.n, sizeof sorted.v[0], cmp_str_ptr);
+        for (size_t i = 0; i < sorted.n; i++) {
+            SmapVal at;
+            const MismatchTriageRows *group;
+            const PyJson *name;
+            StrBuf nm, page, fname;
+            char *cell;
+            size_t x = 0;
+            smap_get(&char_index, sorted.v[i], &at);
+            group = &groups.v[at.i];
+            sb_init(&nm);
+            name = dget(group->v[0], "name");
+            if (name) mismatch_triage_str_sb(&nm, name);
+            for (size_t j = 0; j < group->n; j++) {
+                char *key = mismatch_triage_row_key(group->v[j]);
+                if (in_causes(causes, key)) x++;
+                free(key);
+            }
+            cell = mismatch_triage_cell(nm.s);
+            sb_printf(&sb, "| [%s (%s)](char_%s.md) | %zu | %zu | %zu |\n", cell, sorted.v[i], sorted.v[i], group->n, x, group->n - x);
+            free(cell);
+            sb_init(&page);
+            sb_printf(&page, "# Mismatch triage: %s (%s)\n", nm.s, sorted.v[i]);
+            bucket_sections_sb(&page, group, causes);
+            sb_init(&fname);
+            sb_printf(&fname, "char_%s.md", sorted.v[i]);
+            strlist_push(&files.names, fname.s);
+            VEC_PUSH(&files.texts, take(&page));
+            sb_free(&fname);
+            sb_free(&nm);
+        }
+        strlist_free(&sorted);
     }
     smap_init(&row_keys);
     for (size_t i = 0; i < keys.n; i++) smap_set(&row_keys, keys.v[i], smap_val_i(1));
@@ -745,12 +818,32 @@ char *mismatch_triage_ledger(const PyJson *entries, const PyJson *causes)
         sb_puts(&sb, "\n## Causes without a real row\n\n");
         for (size_t i = 0; i < stale.n; i++) sb_printf(&sb, "- `%s`\n", stale.v[i]);
     }
+    /* INDEX.md first, then the character files in id order */
+    strlist_push(&files.names, "INDEX.md");
+    VEC_PUSH(&files.texts, take(&sb));
+    for (size_t i = files.names.n - 1; i > 0; i--) {
+        char *n = files.names.v[i], *t = files.texts.v[i];
+        files.names.v[i] = files.names.v[i - 1];
+        files.texts.v[i] = files.texts.v[i - 1];
+        files.names.v[i - 1] = n;
+        files.texts.v[i - 1] = t;
+    }
+    for (size_t i = 0; i < groups.n; i++) VEC_FREE(&groups.v[i]);
+    VEC_FREE(&groups);
+    smap_free(&char_index);
     smap_free(&row_keys);
     strlist_free(&stale);
     strlist_free(&keys);
+    strlist_free(&chars);
     for (size_t k = 0; k < MISMATCH_TRIAGE_NBUCKETS; k++) VEC_FREE(&by_bucket[k]);
     VEC_FREE(&rows);
-    return take(&sb);
+    return files;
+}
+
+void mismatch_triage_files_free(MismatchTriageFiles *f)
+{
+    strlist_free(&f->names);
+    strlist_free(&f->texts);
 }
 
 /* ---- gate ---- */

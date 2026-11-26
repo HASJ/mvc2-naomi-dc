@@ -1,0 +1,331 @@
+[
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_sting:LP",
+    "move": "Spider Sting (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "25",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "17",
+      "rec": "27",
+      "hit": "KD",
+      "blk": "-36"
+    },
+    "deltas": {
+      "act": -8,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_sting:HP",
+    "move": "Spider Sting (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "25",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "24",
+      "rec": "45",
+      "hit": "KD",
+      "blk": "-51"
+    },
+    "deltas": {
+      "act": -1,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_webball:LP",
+    "move": "Web Ball (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "-",
+      "rec": "31",
+      "hit": "-20",
+      "blk": "-14"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "31",
+      "hit": "-8",
+      "blk": "-14"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 12
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl0c_00_fly:177 timer0 {'LP': 0, 'HP': 0}",
+      "shl0c_00_catch:201 timer0 {'LP': 0, 'HP': 0}",
+      "shl0c_00_catch:206 timer0 {'LP': 0, 'HP': 0}",
+      "shl0c_00_hold:232 timer0 {'LP': 0, 'HP': 0}",
+      "shl0c_00_hold:244 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_webball:HP",
+    "move": "Web Ball (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "29",
+      "act": "-",
+      "rec": "37",
+      "hit": "-26",
+      "blk": "-20"
+    },
+    "measured": {
+      "st": "29",
+      "act": "1",
+      "rec": "37",
+      "hit": "+30",
+      "blk": "-20"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 56
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl0c_00_fly:177 timer0 {'LP': 0, 'HP': 0}",
+      "shl0c_00_catch:201 timer0 {'LP': 0, 'HP': 0}",
+      "shl0c_00_catch:206 timer0 {'LP': 0, 'HP': 0}",
+      "shl0c_00_hold:232 timer0 {'LP': 0, 'HP': 0}",
+      "shl0c_00_hold:244 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_swing:LK",
+    "move": "Web Swing (LK)",
+    "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "10",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "24",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-24"
+    },
+    "deltas": {
+      "act": 14,
+      "blk": null
+    },
+    "note": "far_whiff,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_swing:HK",
+    "move": "Web Swing (HK)",
+    "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "10",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "26",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-19"
+    },
+    "deltas": {
+      "act": 16,
+      "blk": null
+    },
+    "note": "far_whiff,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_webthrow:LP",
+    "move": "Web Throw (LP)",
+    "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "25",
+      "act": "-",
+      "rec": "208",
+      "hit": "-197",
+      "blk": "-191"
+    },
+    "measured": {
+      "st": "25",
+      "act": "1",
+      "rec": "103",
+      "hit": "KD",
+      "blk": "-8"
+    },
+    "deltas": {
+      "act": null,
+      "rec": -105,
+      "hit": null,
+      "blk": 183
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "webthrow_shot:1819 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_webthrow:HP",
+    "move": "Web Throw (HP)",
+    "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "-",
+      "rec": "208",
+      "hit": "-197",
+      "blk": "-191"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "40",
+      "hit": "KD",
+      "blk": "-191"
+    },
+    "deltas": {
+      "act": null,
+      "rec": -168,
+      "hit": null
+    },
+    "note": "unblocked",
+    "code_timers": [
+      "webthrow_shot:1819 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_maximum:*",
+    "move": "Maximum Spider",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "45",
+      "act": "-",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-44"
+    },
+    "deltas": {
+      "st": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "maximum_init:2017 timer0 {'*': 40}",
+      "maximum_dash_start:2155 timer0 {'*': 30}",
+      "maximum_dash_hit:2309 timer0 {'*': 30}"
+    ]
+  },
+  {
+    "char": "0c",
+    "name": "Spider-Man",
+    "move_id": "sp_hwebthrow:*",
+    "move": "Ultimate Web Throw",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "-",
+      "rec": "201",
+      "hit": "-171",
+      "blk": "-172"
+    },
+    "measured": {
+      "st": "49",
+      "act": "1",
+      "rec": "71",
+      "hit": "KD",
+      "blk": "-54"
+    },
+    "deltas": {
+      "st": 39,
+      "act": null,
+      "rec": -130,
+      "hit": null,
+      "blk": 118
+    },
+    "note": "",
+    "code_timers": [
+      "hwebthrow_init:2633 timer0 {'LP': 2, 'HP': 2}"
+    ]
+  }
+]

@@ -773,14 +773,15 @@ class MergeMeasuredTests(unittest.TestCase):
         self.assertEqual(rows["Stand MP"][4], "7")
         self.assertEqual(rows["Stand HP"][9], "C")  # a failed measurement keeps the computed values
         self.assertEqual(rows["Stand LK"][9], "C")
-        data = json.loads((out / "docs/movelists/mismatches.json").read_text(encoding="utf-8"))
+        data = json.loads((out / "docs/movelists/mismatches/char_00.json").read_text(encoding="utf-8"))
         ids = {e["move_id"]: e for e in data}
         self.assertNotIn("norm_5lp", ids)
         self.assertIn("norm_5mp", ids)
         self.assertEqual(ids["norm_5mp"]["deltas"]["st"], 1)
         self.assertEqual(ids["norm_5hp"]["status"], "NO_HIT")
-        md = (out / "docs/movelists/mismatches.md").read_text(encoding="utf-8")
+        md = (out / "docs/movelists/mismatches/char_00.md").read_text(encoding="utf-8")
         self.assertIn("Stand MP", md)
+        self.assertIn("(char_00.md)", (out / "docs/movelists/mismatches/INDEX.md").read_text(encoding="utf-8"))
         self.assertEqual(gm.main(["--chars", "00", "--out-root", str(out), "--check"]), 0)
 
     def test_every_entry_names_its_kind_and_air(self):
@@ -792,7 +793,7 @@ class MergeMeasuredTests(unittest.TestCase):
                 "RES\t00\tnorm_5hp\tNO_HIT\t\t\t\t\t\t\tdummy out of range",
             ]
         )
-        data = json.loads((out / "docs/movelists/mismatches.json").read_text(encoding="utf-8"))
+        data = json.loads((out / "docs/movelists/mismatches/char_00.json").read_text(encoding="utf-8"))
         self.assertTrue(data)
         for e in data:
             self.assertIn(e["kind"], {"NORM", "CMD", "SPEC", "HYPER"})
@@ -1900,13 +1901,13 @@ class AutoMergeTests(unittest.TestCase):
         self.write("RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-3\t-8\t")
         self.assertEqual(gm.main(["--chars", "00", "--out-root", str(self.out)]), 0)
         self.assertEqual(self.rows()["Stand MP"][9], "M")
-        self.assertTrue((self.out / "docs/movelists/mismatches.json").exists())
+        self.assertTrue((self.out / "docs/movelists/mismatches/char_00.json").exists())
 
     def test_no_measured_keeps_computed_values(self):
         self.write("RES\t00\tnorm_5mp\tOK\t7\t6\t6\t16\t-3\t-8\t")
         self.assertEqual(gm.main(["--chars", "00", "--out-root", str(self.out), "--no-measured"]), 0)
         self.assertEqual(self.rows()["Stand MP"][9], "C")
-        self.assertFalse((self.out / "docs/movelists/mismatches.json").exists())
+        self.assertFalse((self.out / "docs/movelists/mismatches").exists())
 
     def test_dash_keeps_the_computed_value(self):
         # hit and blk come back as "-" (no connect, no block): the computed numbers stay, the rest is measured

@@ -1,0 +1,207 @@
+[
+  {
+    "char": "15",
+    "name": "Amingo",
+    "move_id": "norm_2hp",
+    "move": "Crouch HP",
+    "input": "2HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "20(8)",
+      "rec": "16",
+      "hit": "+9",
+      "blk": "+2"
+    },
+    "measured": {
+      "st": "9",
+      "act": "20(8)",
+      "rec": "16",
+      "hit": "-7",
+      "blk": "+2"
+    },
+    "deltas": {
+      "hit": -16
+    },
+    "note": "far_whiff",
+    "code_timers": []
+  },
+  {
+    "char": "15",
+    "name": "Amingo",
+    "move_id": "norm_2hk",
+    "move": "Crouch HK",
+    "input": "2HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "12(6)",
+      "rec": "18",
+      "hit": "KD",
+      "blk": "+2"
+    },
+    "measured": {
+      "st": "10",
+      "act": "12(6)",
+      "rec": "18",
+      "hit": "KD",
+      "blk": "-7"
+    },
+    "deltas": {
+      "blk": -9
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "15",
+    "name": "Amingo",
+    "move_id": "sp_midori:LP",
+    "move": "Midori no Kanki (LP)",
+    "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "2",
+      "rec": "12",
+      "hit": "Launch",
+      "blk": "+4"
+    },
+    "measured": {
+      "st": "13",
+      "act": "35(25)",
+      "rec": "27",
+      "hit": "KD",
+      "blk": "-18"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 15,
+      "hit": null,
+      "blk": -22
+    },
+    "note": "",
+    "code_timers": [
+      "midori_start:1631 timer0 {'LP': 32}",
+      "midori_start:1632 timer1 {'LP': 27}",
+      "midori_start:1641 timer0 {'HP': 24}",
+      "midori_start:1642 timer1 {'HP': 19}"
+    ]
+  },
+  {
+    "char": "15",
+    "name": "Amingo",
+    "move_id": "sp_midori:HP",
+    "move": "Midori no Kanki (HP)",
+    "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "2",
+      "rec": "12",
+      "hit": "Launch",
+      "blk": "+4"
+    },
+    "measured": {
+      "st": "13",
+      "act": "27(17)",
+      "rec": "27",
+      "hit": "KD",
+      "blk": "-14"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 15,
+      "hit": null,
+      "blk": -18
+    },
+    "note": "",
+    "code_timers": [
+      "midori_start:1631 timer0 {'LP': 32}",
+      "midori_start:1632 timer1 {'LP': 27}",
+      "midori_start:1641 timer0 {'HP': 24}",
+      "midori_start:1642 timer1 {'HP': 19}"
+    ]
+  },
+  {
+    "char": "15",
+    "name": "Amingo",
+    "move_id": "sp_taiyou:*",
+    "move": "Taiyou no Megumi",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "2",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "66(36)",
+      "rec": "46",
+      "hit": "KD",
+      "blk": "-32"
+    },
+    "deltas": {
+      "act": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "pls15_02_wait:110 timer0 {'LK': 21, 'HK': 21}",
+      "taiyou_init:1249 timer0 {'LK': 60, 'HK': 60}",
+      "taiyou_init:1250 timer1 {'LK': 40, 'HK': 40}"
+    ]
+  },
+  {
+    "char": "15",
+    "name": "Amingo",
+    "move_id": "sp_okite:*",
+    "move": "Shokubutsu no Okite",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "246",
+      "hit": "Launch",
+      "blk": "-229"
+    },
+    "measured": {
+      "st": "21",
+      "act": "1",
+      "rec": "258",
+      "hit": "KD",
+      "blk": "+0"
+    },
+    "deltas": {
+      "st": -1,
+      "act": null,
+      "rec": 12,
+      "hit": null,
+      "blk": 229
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl15_02_reach:125 timer0 {'LP': 0, 'HP': 0}",
+      "shl15_02_reach:144 timer0 {'LP': 0, 'HP': 0}",
+      "okite_reach_start:1401 timer0 {'LP': 120, 'HP': 120}",
+      "okite_catch_pull:1467 timer0 {'LP': 24, 'HP': 24}"
+    ]
+  }
+]

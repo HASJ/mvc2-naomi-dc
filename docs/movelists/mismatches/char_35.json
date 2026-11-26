@@ -1,0 +1,316 @@
+[
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "norm_5hp",
+    "move": "Stand HP",
+    "input": "5HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "2",
+      "rec": "38",
+      "hit": "Launch",
+      "blk": "-22"
+    },
+    "measured": {
+      "st": "17",
+      "act": "2",
+      "rec": "38",
+      "hit": "Launch",
+      "blk": "+12"
+    },
+    "deltas": {
+      "blk": 34
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "14",
+      "rec": "44",
+      "hit": "-33",
+      "blk": "-40"
+    },
+    "measured": {
+      "st": "11",
+      "act": "14",
+      "rec": "44",
+      "hit": "Freeze",
+      "blk": "+6"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 46
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "norm_2hp",
+    "move": "Crouch HP",
+    "input": "2HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "26(14)",
+      "rec": "23",
+      "hit": "-6",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "13",
+      "act": "26(14)",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "+15"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 28
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "8",
+      "rec": "6",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "sp_thunder:LP",
+    "move": "Dark Thunder (LP)",
+    "input": "41236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "18",
+      "act": "-",
+      "rec": "86",
+      "hit": "KD",
+      "blk": "-61"
+    },
+    "measured": {
+      "st": "18",
+      "act": "1",
+      "rec": "86",
+      "hit": "KD",
+      "blk": "-55"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 6
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "thunder_init:1277 timer0 {'LP': 80, 'HP': 80}"
+    ]
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "sp_thunder:HP",
+    "move": "Dark Thunder (HP)",
+    "input": "41236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "18",
+      "act": "-",
+      "rec": "86",
+      "hit": "KD",
+      "blk": "-61"
+    },
+    "measured": {
+      "st": "18",
+      "act": "1",
+      "rec": "86",
+      "hit": "KD",
+      "blk": "-61"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "unblocked",
+    "code_timers": [
+      "thunder_init:1277 timer0 {'LP': 80, 'HP': 80}"
+    ]
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "sp_inferno:*",
+    "move": "Inferno",
+    "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "33",
+      "act": "1",
+      "rec": "79",
+      "hit": "KD",
+      "blk": "-59"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "inferno_init:1324 timer0 {'*': 112}",
+      "inferno_move:1341 cancel_timer {'*': 16}"
+    ]
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "sp_heart:*",
+    "move": "Heart of Darkness",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "19",
+      "act": "-",
+      "rec": "155",
+      "hit": "Launch",
+      "blk": "-90"
+    },
+    "measured": {
+      "st": "19",
+      "act": "1",
+      "rec": "155",
+      "hit": "Launch",
+      "blk": "-4"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 86
+    },
+    "note": "",
+    "code_timers": [
+      "heart_wait:1089 timer0 {'LP': 128, 'HP': 128}",
+      "heart_wait:1090 timer1 {'LP': 6, 'HP': 6}",
+      "heart_move:1131 timer1 {'LP': 5, 'HP': 5}"
+    ]
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "sp_armageddon:*",
+    "move": "Armageddon",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "32",
+      "act": "1",
+      "rec": "97",
+      "hit": "KD",
+      "blk": "+20"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "armageddon_init:1169 timer0 {'*': 112}"
+    ]
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "sp_judgement:*",
+    "move": "Judgement Day",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "-",
+      "rec": "119",
+      "hit": "KD",
+      "blk": "-28"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "119",
+      "hit": "Launch",
+      "blk": "-28"
+    },
+    "deltas": {
+      "act": null,
+      "hit": null
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": [
+      "shl35_04_judgement_init:1327 timer0 {'LP': 48, 'HP': 48}",
+      "judgement_init:1395 timer0 {'LP': 96, 'HP': 96}",
+      "judgement_init:1396 timer1 {'LP': 2, 'HP': 2}",
+      "shl35_04_jjudgement_init:1406 timer0 {'LP': 96, 'HP': 96}",
+      "judgement_move:1434 timer1 {'LP': 4, 'HP': 4}"
+    ]
+  }
+]

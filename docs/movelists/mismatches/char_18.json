@@ -1,0 +1,68 @@
+[
+  {
+    "char": "18",
+    "name": "Abyss (Form 1)",
+    "move_id": "sp_punch:*",
+    "move": "a dark fist thrown out",
+    "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "94",
+      "act": "17",
+      "rec": "34",
+      "hit": "KD",
+      "blk": "-33"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": []
+  },
+  {
+    "char": "18",
+    "name": "Abyss (Form 1)",
+    "move_id": "sp_sweep:*",
+    "move": "a long sweeping blow",
+    "input": "214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "25",
+      "act": "13",
+      "rec": "34",
+      "hit": "KD",
+      "blk": "-29"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": []
+  },
+  {
+    "char": "18",
+    "name": "Abyss (Form 1)",
+    "move_id": "sp_rush:*",
+    "move": "a charging rush",
+    "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "40",
+      "act": "62",
+      "rec": "82",
+      "hit": "KD",
+      "blk": "-126"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "rush_init:1168 timer1 {'LK': 0, 'HK': 0}",
+      "rush_start:1184 timer0 {'LK': 60, 'HK': 60}"
+    ]
+  }
+]

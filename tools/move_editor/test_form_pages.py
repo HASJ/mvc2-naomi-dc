@@ -161,10 +161,10 @@ class SubsetWriteTests(unittest.TestCase):
             self.assertIn("JOB\tsp_y:*\tSPEC\t214+K\tauto\tclose", lines)
 
     def test_merge_mismatches(self) -> None:
-        old = json.dumps([{"char": "00", "move_id": "a"}, {"char": "22", "move_id": "old"}, {"char": "30", "move_id": "b"}])
+        old = [{"char": "00", "move_id": "a"}, {"char": "22", "move_id": "old"}, {"char": "30", "move_id": "b"}]
         merged = gm.merge_mismatches([{"char": "22", "move_id": "new"}], old, [0x22])
         self.assertEqual([e["move_id"] for e in merged], ["a", "new", "b"])
-        self.assertEqual(gm.merge_mismatches([{"char": "22", "move_id": "n"}], None, [0x22]), [{"char": "22", "move_id": "n"}])
+        self.assertEqual(gm.merge_mismatches([{"char": "22", "move_id": "n"}], [], [0x22]), [{"char": "22", "move_id": "n"}])
 
 
 if __name__ == "__main__":

@@ -573,7 +573,7 @@ static void a_wait( PLAYER_WORK *pl_w )
 
     def test_juggernaut_punch_and_quake_read_lw(self):
         # `#define LW ( ( PL29_LOCAL_W * )pl_w->tlocal )` (src/s_pl29.c:24) and the screen quake of punch_end (:1070-1071);
-        # the totals are st + act + rec - 1 of the measured rows (docs/movelists/mismatches.json: 23/9/62 and 18/6/56)
+        # the totals are st + act + rec - 1 of the measured rows (docs/movelists/mismatches/: 23/9/62 and 18/6/56)
         self.assertEqual(_row_run(0x29, "sp_punch", "HP").total, 23 + 9 + 62 - 1)
         self.assertEqual(_row_run(0x29, "sp_quake", "HP").total, 18 + 6 + 56 - 1)
 

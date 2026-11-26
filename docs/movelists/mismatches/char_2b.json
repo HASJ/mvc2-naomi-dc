@@ -1,0 +1,208 @@
+[
+  {
+    "char": "2b",
+    "name": "Sabretooth",
+    "move_id": "norm_5lp",
+    "move": "Stand LP",
+    "input": "5LP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "11(4)",
+      "rec": "8",
+      "hit": "+4",
+      "blk": "+3"
+    },
+    "measured": {
+      "st": "5",
+      "act": "11(4)",
+      "rec": "8",
+      "hit": "+4",
+      "blk": "-6"
+    },
+    "deltas": {
+      "blk": -9
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2b",
+    "name": "Sabretooth",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "4",
+      "rec": "13",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "2b",
+    "name": "Sabretooth",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "4",
+      "rec": "17",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "2b",
+    "name": "Sabretooth",
+    "move_id": "sp_fang:*",
+    "move": "Wild Fang",
+    "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "28",
+      "rec": "16",
+      "hit": "-19",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "17",
+      "act": "28",
+      "rec": "16",
+      "hit": "HKD",
+      "blk": "-20"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2b",
+    "name": "Sabretooth",
+    "move_id": "sp_clawx:*",
+    "move": "Berserker Claw X",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "34",
+      "act": "11",
+      "rec": "35",
+      "hit": "DM5",
+      "blk": "-28"
+    },
+    "measured": {
+      "st": "34",
+      "act": "101(37)",
+      "rec": "35",
+      "hit": "KD",
+      "blk": "-28"
+    },
+    "deltas": {
+      "act": null,
+      "hit": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "clawx_ready:1405 timer0 {'LP': 20, 'HP': 20}",
+      "clawx_ready:1406 timer1 {'LP': 0, 'HP': 0}",
+      "clawx_hit:1506 timer0 {'LP': 20, 'HP': 20}"
+    ]
+  },
+  {
+    "char": "2b",
+    "name": "Sabretooth",
+    "move_id": "sp_hbirdie:*",
+    "move": "Hyper Birdie",
+    "input": "63214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "21",
+      "act": "-",
+      "rec": "26",
+      "hit": "-2",
+      "blk": "-3"
+    },
+    "measured": {
+      "st": "49",
+      "act": "1",
+      "rec": "181",
+      "hit": "-20",
+      "blk": "-25"
+    },
+    "deltas": {
+      "st": 28,
+      "act": null,
+      "rec": 155,
+      "hit": -18,
+      "blk": -22
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}",
+      "shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}",
+      "shl2b_00_move:100 timer1 {'LK': 0, 'HK': 1}",
+      "shl2b_00_move:104 timer0 {'LK': 32, 'HK': 32}"
+    ]
+  },
+  {
+    "char": "2b",
+    "name": "Sabretooth",
+    "move_id": "sp_weapon:*",
+    "move": "Weapon X Rush",
+    "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "35",
+      "act": "31",
+      "rec": "23",
+      "hit": "DM5",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "35",
+      "act": "31",
+      "rec": "23",
+      "hit": "KD",
+      "blk": "-25"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "weapon_drag:1879 timer0 {'LP': 50, 'HP': 50}",
+      "weapon_dash:1900 timer0 {'LP': 8, 'HP': 8}"
+    ]
+  }
+]

@@ -1,0 +1,114 @@
+# Computed versus measured mismatches: Colossus (32)
+
+8 move(s) where the in-game measurement differs from the computed frame data.
+
+## Colossus (32): Jump MP `norm_jmp`
+
+Input `j.MP`, status RANGE_UNPROVEN.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | - |  |
+| act | 5 | - |  |
+| rec | 19 | - |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: chain_not_air,first=0b00
+
+## Colossus (32): Jump MK `norm_jmk`
+
+Input `j.MK`, status RANGE_UNPROVEN.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 6 | - |  |
+| act | 5 | - |  |
+| rec | 23 | - |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: chain_not_air,first=0c00
+
+## Colossus (32): Power Tackle (LK) `sp_tackle:LK`
+
+Input `236+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 11 | 11 |  |
+| act | 26 | 26 |  |
+| rec | - | - |  |
+| hit | Launch | Launch |  |
+| blk | - | -19 |  |
+
+Harness note: st_from_hit,contact_cut,keep_act,keep_rec
+- code timer: `tackle_move:1150 timer1 {'LK': 0, 'HK': 0}`
+
+## Colossus (32): Power Tackle (HK) `sp_tackle:HK`
+
+Input `236+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 11 | 11 |  |
+| act | 26 | 26 |  |
+| rec | - | 43 |  |
+| hit | Launch | Launch |  |
+| blk | - | -19 |  |
+- code timer: `tackle_move:1150 timer1 {'LK': 0, 'HK': 0}`
+
+## Colossus (32): Giant Swing (LP) `sp_swing:LP`
+
+Input `236+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 22 | 22 |  |
+| act | 30 | 10 | -20 |
+| rec | - | 17 |  |
+| hit | - | KD |  |
+| blk | - | -9 |  |
+- code timer: `swing_move:1266 timer0 {'LP': 10, 'HP': 20}`
+
+## Colossus (32): Giant Swing (HP) `sp_swing:HP`
+
+Input `236+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 22 | 22 |  |
+| act | 30 | 20 | -10 |
+| rec | - | 17 |  |
+| hit | - | KD |  |
+| blk | - | -19 |  |
+- code timer: `swing_move:1266 timer0 {'LP': 10, 'HP': 20}`
+
+## Colossus (32): Super Armor `sp_armor:*`
+
+Input `214+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | - |  |
+| act | - | - |  |
+| rec | 58 | 108 | +50 |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: non_attack
+- code timer: `sp_armor_init:1354 timer0 {'*': 60}`
+
+## Colossus (32): Super Dive `sp_dive:*`
+
+Input `236+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 7 | 7 |  |
+| act | 86 | 86 |  |
+| rec | 52 | 52 |  |
+| hit | HKD | HKD |  |
+| blk | -120 | -39 | +81 |
+- code timer: `dive_init:1425 timer0 {'*': 50}`
+- code timer: `dive_rise:1461 timer0 {'*': 0}`

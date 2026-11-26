@@ -1,0 +1,350 @@
+[
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "6",
+      "rec": "20",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "5",
+      "rec": "18",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "sp_card:LP",
+    "move": "Kinetic Card (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "27",
+      "hit": "KD",
+      "blk": "-8"
+    },
+    "measured": {
+      "st": "23",
+      "act": "1",
+      "rec": "26",
+      "hit": "KD",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": 1,
+      "act": null,
+      "rec": -1,
+      "blk": 2
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "card_init:1197 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "sp_card:HP",
+    "move": "Kinetic Card (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "30",
+      "act": "-",
+      "rec": "27",
+      "hit": "KD",
+      "blk": "-8"
+    },
+    "measured": {
+      "st": "31",
+      "act": "1",
+      "rec": "26",
+      "hit": "KD",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": 1,
+      "act": null,
+      "rec": -1,
+      "blk": 2
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "card_init:1197 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "sp_trick:LP",
+    "move": "Trick Card (LP)",
+    "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "28",
+      "act": "-",
+      "rec": "30",
+      "hit": "KD",
+      "blk": "-11"
+    },
+    "measured": {
+      "st": "29",
+      "act": "1",
+      "rec": "29",
+      "hit": "KD",
+      "blk": "-11"
+    },
+    "deltas": {
+      "st": 1,
+      "act": null,
+      "rec": -1
+    },
+    "note": "unblocked",
+    "code_timers": [
+      "trick_init:1277 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "sp_trick:HP",
+    "move": "Trick Card (HP)",
+    "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "36",
+      "act": "-",
+      "rec": "32",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "37",
+      "act": "1",
+      "rec": "31",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "deltas": {
+      "st": 1,
+      "act": null,
+      "rec": -1
+    },
+    "note": "unblocked",
+    "code_timers": [
+      "trick_init:1277 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "sp_slash:HP",
+    "move": "Cajun Slash (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "10",
+      "rec": "6",
+      "hit": "+13",
+      "blk": "+6"
+    },
+    "measured": {
+      "st": "20",
+      "act": "34(14)",
+      "rec": "6",
+      "hit": "KD",
+      "blk": "+1"
+    },
+    "deltas": {
+      "act": null,
+      "hit": null,
+      "blk": -5
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "sp_strike:*",
+    "move": "Cajun Strike",
+    "input": "[2]8+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "54",
+      "act": "6",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "40",
+      "act": "5",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -14,
+      "act": -1
+    },
+    "note": "far_clock,keep_rec,whiffed,unblocked",
+    "code_timers": [
+      "strike_jump_set:1495 timer0 {'LK': 1, 'HK': 1}",
+      "strike_jump_set:1509 timer1 {'LK': 20, 'HK': 20}",
+      "strike_wall:1588 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "sp_escape:*",
+    "move": "Cajun Escape",
+    "input": "[2]8+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "51",
+      "act": "6",
+      "rec": "12",
+      "hit": "KD",
+      "blk": "+3"
+    },
+    "measured": {
+      "st": "38",
+      "act": "6",
+      "rec": "46",
+      "hit": "KD",
+      "blk": "+3"
+    },
+    "deltas": {
+      "st": -13,
+      "rec": 34
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "strike_jump_set:1495 timer0 {'LP': 1, 'HP': 1}",
+      "strike_jump_set:1509 timer1 {'LP': 20, 'HP': 20}",
+      "escape_wall:1888 timer0 {'LP': 0, 'HP': 0}",
+      "escape_dive:1915 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "sp_royal:*",
+    "move": "Royal Flush",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "29",
+      "act": "-",
+      "rec": "211",
+      "hit": "KD",
+      "blk": "-192"
+    },
+    "measured": {
+      "st": "5",
+      "act": "1",
+      "rec": "164",
+      "hit": "KD",
+      "blk": "-50"
+    },
+    "deltas": {
+      "st": -24,
+      "act": null,
+      "rec": -47,
+      "blk": 142
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "royal_init:1664 timer0 {'LP': 0, 'HP': 0}",
+      "royal_wait:1700 timer1 {'LP': 3, 'HP': 3}",
+      "royal_move:1730 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "28",
+    "name": "Gambit",
+    "move_id": "sp_explosion:*",
+    "move": "Cajun Explosion",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "18",
+      "act": "-",
+      "rec": "39",
+      "hit": "KD",
+      "blk": "-21"
+    },
+    "measured": {
+      "st": "50",
+      "act": "1",
+      "rec": "34",
+      "hit": "KD",
+      "blk": "+11"
+    },
+    "deltas": {
+      "st": 32,
+      "act": null,
+      "rec": -5,
+      "blk": 32
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl28_01_3_init:308 timer1 {'*': 4}",
+      "shl28_01_3_init:309 timer0 {'*': 1}",
+      "explosion_init:1973 timer0 {'*': 33}"
+    ]
+  }
+]

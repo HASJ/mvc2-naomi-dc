@@ -1,0 +1,285 @@
+[
+  {
+    "char": "10",
+    "name": "Tron Bonne",
+    "move_id": "norm_5hp",
+    "move": "Stand HP",
+    "input": "5HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "34(14)",
+      "rec": "47",
+      "hit": "Launch",
+      "blk": "-33"
+    },
+    "measured": {
+      "st": "11",
+      "act": "34(14)",
+      "rec": "47",
+      "hit": "Launch",
+      "blk": "-54"
+    },
+    "deltas": {
+      "blk": -21
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "10",
+    "name": "Tron Bonne",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "2",
+      "rec": "46",
+      "hit": "Launch",
+      "blk": "-24"
+    },
+    "measured": {
+      "st": "13",
+      "act": "2",
+      "rec": "46",
+      "hit": "Launch",
+      "blk": "+7"
+    },
+    "deltas": {
+      "blk": 31
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "10",
+    "name": "Tron Bonne",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "20",
+      "rec": "8",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "10",
+    "name": "Tron Bonne",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "6",
+      "rec": "10",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "10",
+    "name": "Tron Bonne",
+    "move_id": "sp_strike:*",
+    "move": "Bonne Strike",
+    "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "36",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "18",
+      "rec": "33",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "deltas": {
+      "act": -18,
+      "hit": null,
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "strike_init:1446 timer1 {'LK': 1, 'HK': 1}",
+      "strike_air_init:1548 timer1 {'LK': 1, 'HK': 1}",
+      "strike_renda:1662 timer1 {'LK': 4, 'HK': 4}"
+    ]
+  },
+  {
+    "char": "10",
+    "name": "Tron Bonne",
+    "move_id": "sp_beacon:LP",
+    "move": "Beacon Bomb (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "44",
+      "act": "-",
+      "rec": "33",
+      "hit": "-9",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "44",
+      "act": "1",
+      "rec": "33",
+      "hit": "+149",
+      "blk": "-16"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 158
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl10_04_catch_hit:210 timer0 {'LP': 180, 'HP': 180}",
+      "pls10_00_beacon_head_init:249 timer1 {'LP': 10}",
+      "pls10_00_beacon_head_init:253 timer1 {'LP': 9}",
+      "shl10_04_ring_set:278 timer1 {'LP': 10, 'HP': 10}",
+      "shl10_04_ring_init:345 timer0 {'LP': 10, 'HP': 10}",
+      "shl10_04_ring_init:346 timer1 {'LP': 3200, 'HP': 3200}",
+      "pls10_00_beacon_up_head_init:366 timer1 {'HP': 10}",
+      "pls10_00_beacon_up_head_init:370 timer1 {'HP': 9}",
+      "shl10_04_ring_shrink:372 timer0 {'LP': 6, 'HP': 6}",
+      "shl10_04_ring_out:386 timer0 {'LP': 6, 'HP': 6}",
+      "shl10_04_ring_in:400 timer0 {'LP': 6, 'HP': 6}",
+      "shl10_04_bot_jump:485 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "10",
+    "name": "Tron Bonne",
+    "move_id": "sp_beacon:HP",
+    "move": "Beacon Bomb (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "44",
+      "act": "-",
+      "rec": "33",
+      "hit": "-9",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "44",
+      "act": "1",
+      "rec": "33",
+      "hit": "+149",
+      "blk": "-16"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 158
+    },
+    "note": "unblocked",
+    "code_timers": [
+      "shl10_04_catch_hit:210 timer0 {'LP': 180, 'HP': 180}",
+      "pls10_00_beacon_head_init:249 timer1 {'LP': 10}",
+      "pls10_00_beacon_head_init:253 timer1 {'LP': 9}",
+      "shl10_04_ring_set:278 timer1 {'LP': 10, 'HP': 10}",
+      "shl10_04_ring_init:345 timer0 {'LP': 10, 'HP': 10}",
+      "shl10_04_ring_init:346 timer1 {'LP': 3200, 'HP': 3200}",
+      "pls10_00_beacon_up_head_init:366 timer1 {'HP': 10}",
+      "pls10_00_beacon_up_head_init:370 timer1 {'HP': 9}",
+      "shl10_04_ring_shrink:372 timer0 {'LP': 6, 'HP': 6}",
+      "shl10_04_ring_out:386 timer0 {'LP': 6, 'HP': 6}",
+      "shl10_04_ring_in:400 timer0 {'LP': 6, 'HP': 6}",
+      "shl10_04_bot_jump:485 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "10",
+    "name": "Tron Bonne",
+    "move_id": "sp_kobun:*",
+    "move": "Kobun Launch",
+    "input": "623+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "-",
+      "rec": "35",
+      "hit": "-7",
+      "blk": "-8"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "35",
+      "hit": "-7",
+      "blk": "-8"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "10",
+    "name": "Tron Bonne",
+    "move_id": "sp_king:*",
+    "move": "King Kobun",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "138",
+      "hit": "Launch",
+      "blk": "-88"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  }
+]

@@ -1,0 +1,324 @@
+[
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_gadou:LP",
+    "move": "Gadouken (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "-",
+      "rec": "33",
+      "hit": "Launch",
+      "blk": "-15"
+    },
+    "measured": {
+      "st": "13",
+      "act": "1",
+      "rec": "33",
+      "hit": "Launch",
+      "blk": "-15"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl23_00_gadou_init:126 timer0 {'LP': 4}",
+      "shl23_00_gadou_init:130 timer0 {'HP': 16}"
+    ]
+  },
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_gadou:HP",
+    "move": "Gadouken (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "-",
+      "rec": "33",
+      "hit": "Launch",
+      "blk": "-15"
+    },
+    "measured": {
+      "st": "13",
+      "act": "1",
+      "rec": "33",
+      "hit": "Launch",
+      "blk": "-15"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl23_00_gadou_init:126 timer0 {'LP': 4}",
+      "shl23_00_gadou_init:130 timer0 {'HP': 16}"
+    ]
+  },
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_kouryuu:LP",
+    "move": "Kouryuuken (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "14",
+      "rec": "29",
+      "hit": "Launch",
+      "blk": "-25"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_kouryuu:HP",
+    "move": "Kouryuuken (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "22",
+      "rec": "50",
+      "hit": "Launch",
+      "blk": "-54"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_jdanku:HK",
+    "move": "Dankuukyaku in the air (HK)",
+    "input": "air 214+HK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "34(24)",
+      "rec": "20",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "34(24)",
+      "rec": "20",
+      "hit": "-44",
+      "blk": "-51"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_sign:LK",
+    "move": "Premium Sign (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "32",
+      "rec": "66",
+      "hit": "-86",
+      "blk": "-80"
+    },
+    "measured": {
+      "st": "14",
+      "act": "32",
+      "rec": "66",
+      "hit": "-13",
+      "blk": "-7"
+    },
+    "deltas": {
+      "hit": 73,
+      "blk": 73
+    },
+    "note": "",
+    "code_timers": [
+      "shl23_00_sign_fly:372 timer0 {'LK': 60, 'HK': 60}",
+      "shl23_00_sign_fly:380 timer0 {'LK': 30, 'HK': 30}",
+      "sign_init:2479 timer0 {'LK': 10}",
+      "sign_init:2482 timer0 {'HK': 60}"
+    ]
+  },
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_sign:HK",
+    "move": "Premium Sign (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "64",
+      "act": "32",
+      "rec": "66",
+      "hit": "-86",
+      "blk": "-80"
+    },
+    "measured": {
+      "st": "64",
+      "act": "32",
+      "rec": "66",
+      "hit": "-13",
+      "blk": "-7"
+    },
+    "deltas": {
+      "hit": 73,
+      "blk": 73
+    },
+    "note": "",
+    "code_timers": [
+      "shl23_00_sign_fly:372 timer0 {'LK': 60, 'HK': 60}",
+      "shl23_00_sign_fly:380 timer0 {'LK': 30, 'HK': 30}",
+      "sign_init:2479 timer0 {'LK': 10}",
+      "sign_init:2482 timer0 {'HK': 60}"
+    ]
+  },
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_shinkuu:*",
+    "move": "Shinkuu Gadouken",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "-",
+      "rec": "55",
+      "hit": "Launch",
+      "blk": "+2"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "55",
+      "hit": "Launch",
+      "blk": "+2"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl23_00_shinkuu_init:226 timer0 {'LP': 60, 'HP': 60}"
+    ]
+  },
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_buraiken:*",
+    "move": "Hisshou Buraiken",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "69(44)",
+      "rec": "3",
+      "hit": "DM5",
+      "blk": "+13"
+    },
+    "measured": {
+      "st": "19",
+      "act": "98(66)",
+      "rec": "50",
+      "hit": "KD",
+      "blk": "-54"
+    },
+    "deltas": {
+      "st": 7,
+      "act": null,
+      "rec": 47,
+      "hit": null,
+      "blk": -67
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "23",
+    "name": "Dan",
+    "move_id": "sp_otoko:*",
+    "move": "Otoko Michi",
+    "input": "HP, LK, 4, LP, LP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "296",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": []
+  }
+]

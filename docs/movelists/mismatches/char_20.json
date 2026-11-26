@@ -1,0 +1,333 @@
+[
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "norm_5hp",
+    "move": "Stand HP",
+    "input": "5HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "11(7)",
+      "rec": "20",
+      "hit": "+7",
+      "blk": "+0"
+    },
+    "measured": {
+      "st": "10",
+      "act": "11(7)",
+      "rec": "20",
+      "hit": "+7",
+      "blk": "-7"
+    },
+    "deltas": {
+      "blk": -7
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "sp_delta:LK",
+    "move": "Delta Kick (LK)",
+    "input": "623+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "34(30)",
+      "rec": "34",
+      "hit": "-24",
+      "blk": "-31"
+    },
+    "measured": {
+      "st": "7",
+      "act": "34(30)",
+      "rec": "34",
+      "hit": "KD",
+      "blk": "-20"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 11
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "sp_delta:HK",
+    "move": "Delta Kick (HK)",
+    "input": "623+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "40(36)",
+      "rec": "34",
+      "hit": "-28",
+      "blk": "-35"
+    },
+    "measured": {
+      "st": "7",
+      "act": "40(36)",
+      "rec": "34",
+      "hit": "KD",
+      "blk": "-25"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 10
+    },
+    "note": "far_whiff",
+    "code_timers": []
+  },
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "sp_rolling:LP",
+    "move": "Rolling Buckler (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "5",
+      "act": "16",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "29",
+      "rec": "12",
+      "hit": "-17",
+      "blk": "-24"
+    },
+    "deltas": {
+      "act": 13,
+      "hit": null,
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "rolling_init:1334 timer0 {'LP': 30, 'HP': 30}"
+    ]
+  },
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "sp_rolling:HP",
+    "move": "Rolling Buckler (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "8",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "8",
+      "rec": "-",
+      "hit": "-19",
+      "blk": "-26"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "rolling_init:1334 timer0 {'LP': 30, 'HP': 30}"
+    ]
+  },
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "sp_sand:LK",
+    "move": "Sand Splash (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "3",
+      "rec": "33",
+      "hit": "-11",
+      "blk": "-18"
+    },
+    "measured": {
+      "st": "10",
+      "act": "3",
+      "rec": "33",
+      "hit": "Launch",
+      "blk": "-2"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 16
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "sp_sand:HK",
+    "move": "Sand Splash (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "3",
+      "rec": "33",
+      "hit": "-11",
+      "blk": "-18"
+    },
+    "measured": {
+      "st": "10",
+      "act": "3",
+      "rec": "33",
+      "hit": "Launch",
+      "blk": "-2"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 16
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "sp_dancing:*",
+    "move": "Dancing Flash",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "9",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "12",
+      "act": "9",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-28"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "dancing_start:1839 timer0 {'*': 40}"
+    ]
+  },
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "sp_help:*",
+    "move": "Please Help Me",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "2",
+      "act": "-",
+      "rec": "82",
+      "hit": "DM5",
+      "blk": "-55"
+    },
+    "measured": {
+      "st": "2",
+      "act": "1",
+      "rec": "172",
+      "hit": "KD",
+      "blk": "-17"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 90,
+      "hit": null,
+      "blk": 38
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "pls20_00_help_init:257 timer1 {'LK': 0, 'HK': 0}",
+      "pls20_00_help_hit:297 timer1 {'LK': 0, 'HK': 0}",
+      "pls20_00_help_wait:311 timer1 {'LK': 0, 'HK': 0}",
+      "shl20_01_0_catch:416 timer0 {'LK': 2, 'HK': 2}",
+      "shl20_01_0_catch:417 timer1 {'LK': 0, 'HK': 0}",
+      "shl20_01_0_hit:437 timer0 {'LK': 2, 'HK': 2}",
+      "shl20_01_1_wait:594 timer0 {'LK': 16, 'HK': 16}",
+      "shl20_01_2_wait:757 timer0 {'LK': 16, 'HK': 16}",
+      "shl20_01_3_wait:920 timer0 {'LK': 16, 'HK': 16}",
+      "help_check:2105 timer0 {'LK': 23, 'HK': 23}",
+      "help_hold:2140 timer0 {'LK': 60, 'HK': 60}",
+      "help_hold:2142 timer1 {'LK': 0, 'HK': 0}",
+      "help_mash:2159 timer1 {'LK': 0, 'HK': 0}",
+      "help_mash:2167 timer0 {'LK': 24, 'HK': 24}"
+    ]
+  },
+  {
+    "char": "20",
+    "name": "Felicia",
+    "move_id": "sp_ssand:*",
+    "move": "Super Sand Splash",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "3",
+      "rec": "138",
+      "hit": "-116",
+      "blk": "-123"
+    },
+    "measured": {
+      "st": "8",
+      "act": "3",
+      "rec": "138",
+      "hit": "KD",
+      "blk": "-49"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 74
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl20_00_ssand_init:327 timer0 {'LK': 0, 'HK': 0}",
+      "shl20_00_ssand_init:347 timer0 {'LK': 0, 'HK': 0}",
+      "shl20_00_ssand_init:358 timer1 {'LK': 10, 'HK': 10}",
+      "shl20_00_ssand_init:367 timer0 {'LK': 128, 'HK': 128}",
+      "shl20_00_ssand_part_init:471 timer0 {'LK': 128, 'HK': 128}",
+      "ssand_shot:2271 timer0 {'LK': 104, 'HK': 104}",
+      "ssand_shot:2272 timer1 {'LK': 27, 'HK': 27}"
+    ]
+  }
+]

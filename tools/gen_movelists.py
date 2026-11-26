@@ -24,7 +24,8 @@ Outputs (under `--out-root`, the repository root by default):
     docs/movelists/INDEX.md
     tools/movelist_measure_jobs/char_XX.txt  jobs for the in-game measurement harness (`MVC2MJOB 1`, then the
                                              character's CHAR and JOB lines)
-    docs/movelists/mismatches.{md,json}      only when measured results are merged
+    docs/movelists/mismatches/               only when measured results are merged: char_XX.json and char_XX.md per
+                                             character with a mismatch, and INDEX.md
     tools/movelist_measured/char_XX.txt      persisted measured results (`MVC2MRES 1`, then the character's RES lines;
                                              read, never written, by this script)
 
@@ -2235,17 +2236,56 @@ def render_index(pages: Sequence[CharPage], previous: Optional[str] = None) -> s
     return "\n".join(out) + "\n"
 
 
-def merge_mismatches(entries: Sequence[dict], previous: Optional[str], chars: Sequence[int]) -> List[dict]:
-    """The report entries of `entries` (those of `chars`) with the other characters' entries of the `previous` JSON kept."""
-    kept: List[dict] = []
-    if previous:
-        try:
-            old = json.loads(previous)
-        except ValueError:
-            old = []
-        mine = {f"{c:02x}" for c in chars}
-        kept = [e for e in old if isinstance(e, dict) and e.get("char") not in mine]
+def merge_mismatches(entries: Sequence[dict], previous: Sequence[dict], chars: Sequence[int]) -> List[dict]:
+    """The report entries of `entries` (those of `chars`) with the other characters' entries of `previous` kept."""
+    mine = {f"{c:02x}" for c in chars}
+    kept = [e for e in previous if isinstance(e, dict) and e.get("char") not in mine]
     return sorted(kept + list(entries), key=lambda e: e.get("char", ""))  # stable: the order inside a character is kept
+
+
+def read_mismatches(folder: Path) -> List[dict]:
+    """The entries of the per-character report files `char_XX.json` of `folder`, joined in id order (a file that is not
+    valid JSON is skipped)."""
+    out: List[dict] = []
+    if not folder.is_dir():
+        return out
+    for p in sorted(p for p in folder.iterdir() if re.fullmatch(r"char_[0-9a-f]{2}\.json", p.name)):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        if isinstance(data, list):
+            out += data
+    return out
+
+
+def mismatch_files(entries: Sequence[dict]) -> Dict[str, str]:
+    """The report as {file name: text}: `INDEX.md`, then `char_XX.json` and `char_XX.md` of each character in id order."""
+    by_char: Dict[str, List[dict]] = {}
+    for e in entries:
+        by_char.setdefault(e["char"], []).append(e)
+    files = {"INDEX.md": render_mismatch_index(entries)}
+    for char in sorted(by_char):
+        mine = by_char[char]
+        files[f"char_{char}.json"] = json.dumps(mine, indent=2) + "\n"
+        files[f"char_{char}.md"] = render_mismatches(mine, f"{MISMATCH_TITLE}: {mine[0]['name']} ({char})")
+    return files
+
+
+def write_mismatches(folder: Path, entries: Sequence[dict], chars: Optional[Sequence[int]] = None) -> None:
+    """Writes the report folder. A full run (`chars` None) writes every file and removes a character file the report no
+    longer has; a subset run merges with the folder's other characters and writes only the files of `chars` and INDEX.md."""
+    shown = list(entries) if chars is None else merge_mismatches(entries, read_mismatches(folder), chars)
+    files = mismatch_files(shown)
+    mine = None if chars is None else {f"{c:02x}" for c in chars}
+    if folder.is_dir():
+        for p in folder.iterdir():
+            m = re.fullmatch(r"char_([0-9a-f]{2})\.(json|md)", p.name)
+            if m and p.name not in files and (mine is None or m.group(1) in mine):
+                p.unlink()
+    for name, text in files.items():
+        if mine is None or name == "INDEX.md" or name[5:7] in mine:
+            write_text(folder / name, text)
 
 
 def write_text(path: Path, text: str) -> None:
@@ -2492,8 +2532,25 @@ def _entry(
     }
 
 
-def render_mismatches(entries: Sequence[dict]) -> str:
-    out = ["# Computed versus measured mismatches", "", f"{len(entries)} move(s) where the in-game measurement differs from the computed frame data.", ""]
+MISMATCH_TITLE = "# Computed versus measured mismatches"
+
+
+def render_mismatch_index(entries: Sequence[dict]) -> str:
+    """INDEX.md of the report folder: the count of all entries and one line per character with its count and its page."""
+    counts: Dict[str, List] = {}
+    for e in entries:
+        counts.setdefault(e["char"], [e["name"], 0])[1] += 1
+    out = [MISMATCH_TITLE, "", f"{len(entries)} move(s) where the in-game measurement differs from the computed frame data.", "",
+           "| Character | Moves |", "|-----------|------:|"]
+    for char in sorted(counts):
+        name, n = counts[char]
+        out.append(f"| [{name} ({char})](char_{char}.md) | {n} |")
+    return "\n".join(out) + "\n"
+
+
+def render_mismatches(entries: Sequence[dict], title: str = MISMATCH_TITLE) -> str:
+    """The sections of `entries` under `title` and their count: one character's `char_XX.md` of the report folder."""
+    out = [title, "", f"{len(entries)} move(s) where the in-game measurement differs from the computed frame data.", ""]
     for e in entries:
         out.append(f"## {e['name']} ({e['char']}): {e['move']} `{e['move_id']}`")
         out.append("")
@@ -2646,11 +2703,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     subset = bool(args.chars)
     write_all(pages, outs, subset=subset)
     if mismatches is not None:
-        shown = mismatches
-        if subset:
-            shown = merge_mismatches(mismatches, _read_or_none(outs.docs_dir / "mismatches.json"), chars)
-        write_text(outs.docs_dir / "mismatches.md", render_mismatches(shown))
-        write_text(outs.docs_dir / "mismatches.json", json.dumps(shown, indent=2) + "\n")
+        write_mismatches(outs.docs_dir / "mismatches", mismatches, chars if subset else None)
 
     rows = sum(len(p.rows) for p in pages)
     msg = f"{len(pages)} characters, {rows} rows"

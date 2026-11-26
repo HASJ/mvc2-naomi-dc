@@ -1,0 +1,32 @@
+{
+ "0e:sp_bite:*": {
+  "cause": "bite_init sets 22:8 only when two works or fewer are free, and otherwise starts the move with 22:7; 22:8 is also the end state that bite_wait sets. The model lists 22:8 first and prepends its 24 ticks to 22:7, so its startup is 42, and 42 less 24 is the measured 18 (the box frame 3 of 22:7 on tick 19, less the call that starts the freeze). After the shot leaves, bite_wait holds the fighter until the effect reports the end (bite_st below 0) or, after a hit, until timer0 = 360 runs out, and then plays 22:8; the measured recovery of 84 is the hit pass's (st_from_hit), so it depends on the shot's hit, and the model's 21 is the rest of 22:7.",
+  "source": "src/s_pl0e.c:1662-1667; src/s_pl0e.c:1680; src/s_pl0e.c:1692-1699; src/s_pl0e.c:1709-1714; src/s_pl0e.c:1728-1739; src/s_pl0e.c:1745",
+  "kind": "residual"
+ },
+ "0e:sp_fang:HP": {
+  "cause": "On the ground fang_init sets no = pl_w->pl_stance = STANCE_STAND, which is 0 (include/pl_def.h:7), and plays Char_Special atck_level + no, so the ground HP plays 21:1; only the air branch sets no = 2 (src/s_pl0e.c:927-938). The far 1 pass plays animation 15:01 (21:1) from trace line 634 and 15:04 (21:4) from line 821, and ends with 15/29/23 (line 846). The catalog gives the ground HP row the air states 21:3, 21:4 and 23:9 (tools/move_editor/move_catalog.py, build_catalog). The routine run starts in 21:1, which is not the row's first state 21:3, so it gives None (tools/gen_movelists.py:727) and the row keeps 11/31/-.",
+  "source": "src/s_pl0e.c:927-938; include/pl_def.h:7; tools/gen_movelists.py:727; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9a/trace-0e.txt:634,821,846",
+  "kind": "residual"
+ },
+ "0e:sp_fang:LP": {
+  "cause": "Venom Fang LP leaps on the cg_type row of 21:2 (call 12, fang_jump) with spd.y = DOT_Y(6) and acc.y = -DOT_Y(0.75), and fang_move adds the speed once a call from call 13. In float32 pos.y first goes below the floor on update 18, call 30, where fang_move sets the landing 21:4, which has no box; until then 21:2 holds its last row of box 95 (ctr 255). The box lasts 29 - 11 + 1 = 19 ticks and 21:4 gives the 23 of recovery. The routine run stops at fang_move's test of hit_flag, a value it does not hold, so the row times 21:2 with its hold row as 30 ticks (45).",
+  "source": "src/s_pl0e.c:52-55; src/s_pl0e.c:942-1001; tools/move_editor/frame_data.py:74; tools/gen_movelists.py:796-813",
+  "kind": "residual"
+ },
+ "0e:sp_rush:LK": {
+  "cause": "The effect pls0e_01 counts timer0 = 8 before it spawns the hit shl0e_00, and rush_wait holds the fighter until lw->rush_st is -1; neither is modelled (entry 4.3c).",
+  "source": "src/s_pl0e.c:1050-1068; src/pls0e_01.c:74,105-113",
+  "kind": "residual"
+ },
+ "0e:sp_webthrow:HP": {
+  "cause": "webthrow_shot makes the web line on the frame of 21:6 whose prm is 1 (tick 23, no step), which is also the first type frame the model takes, so the startups agree. On the miss the harness measured, the line's 23:40 (16 ticks, set in an init that does not step) ends at call 39 and sets line_st to -1; webthrow_wait sees it at call 40 and plays 21:8 (33 ticks), and webthrow_end frees Venom at call 73: the busy time is 23 + 16 + 33 = 72 (measured 23 + 49). The model adds every state of every branch, the catch and the throw included (21:6, 21:9, 21:8, 21:11), 196 ticks, so its recovery is 173.",
+  "source": "src/s_pl0e.c:1101-1118; src/s_pl0e.c:1131-1178; src/s_pl0e.c:1253-1259; src/shl0e_03.c:22-31; src/shl0e_03.c:48-74; src/shl0e_03.c:91-144; tools/move_editor/frame_data.py:826",
+  "kind": "residual"
+ },
+ "0e:sp_webthrow:LP": {
+  "cause": "Venom's Web Throw catches only when the web's hit passes pl_sp_catch_ck (shl0e_03.c:106). The busy time depends on the pass: 126 ticks in the hit pass, 134 in the far pass, where the web also catches at a longer reach, and 72 in the block pass, where the web touches nobody (trace-0e.txt lines 411, 210 and 505). The measured rec 103 is the hit pass's; the model has one busy time (rec 173), which is none of these. The block column agrees because the block pass was not blocked and the row keeps the model's -156.",
+  "source": "src/shl0e_03.c:106; handoff/trace-0e.txt line 210; handoff/trace-0e.txt line 411; handoff/trace-0e.txt line 505",
+  "kind": "residual"
+ }
+}

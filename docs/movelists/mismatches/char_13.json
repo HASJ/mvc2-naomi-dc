@@ -1,0 +1,359 @@
+[
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "3",
+      "rec": "16",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "3",
+      "rec": "8",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "sp_schwarz:LP",
+    "move": "Schwarzaile (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "30",
+      "rec": "27",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "12",
+      "act": "38",
+      "rec": "27",
+      "hit": "Launch",
+      "blk": "-31"
+    },
+    "deltas": {
+      "act": 8,
+      "blk": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "schwarz_init:1276 timer0 {'LP': 30, 'HP': 30}",
+      "schwarz_init:1277 timer1 {'LP': 0, 'HP': 0}",
+      "schwarz_next:1445 timer0 {'LP': 30, 'HP': 30}"
+    ]
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "sp_schwarz:HP",
+    "move": "Schwarzaile (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "30",
+      "rec": "69",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "12",
+      "act": "30",
+      "rec": "69",
+      "hit": "Launch",
+      "blk": "-88"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "schwarz_init:1276 timer0 {'LP': 30, 'HP': 30}",
+      "schwarz_init:1277 timer1 {'LP': 0, 'HP': 0}",
+      "schwarz_next:1445 timer0 {'LP': 30, 'HP': 30}"
+    ]
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "sp_sublimation:*",
+    "move": "Sublimation",
+    "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "34",
+      "act": "-",
+      "rec": "15",
+      "hit": "Launch",
+      "blk": "+16"
+    },
+    "measured": {
+      "st": "34",
+      "act": "1",
+      "rec": "15",
+      "hit": "Launch",
+      "blk": "+39"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 23
+    },
+    "note": "",
+    "code_timers": [
+      "pls13_00_sublimation_init:235 timer0 {'LK': 40, 'HK': 40}",
+      "ef_sublimation_init:269 timer1 {'LK': 4, 'HK': 4}",
+      "pls13_00_sublimation_keep:722 timer0 {'LK': 8, 'HK': 8}",
+      "sublimation_shot:1554 timer0 {'HK': 16}",
+      "sublimation_shot:1555 timer0 {'LK': 16}"
+    ]
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "sp_rafale:*",
+    "move": "Rafale Cannon",
+    "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "-",
+      "rec": "198",
+      "hit": "Launch",
+      "blk": "-169"
+    },
+    "measured": {
+      "st": "15",
+      "act": "1",
+      "rec": "92",
+      "hit": "Launch",
+      "blk": "+0"
+    },
+    "deltas": {
+      "act": null,
+      "rec": -106,
+      "blk": 169
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "ef_throw_init:307 timer0 {'LP': 80, 'HP': 80}",
+      "ef_throw_fall:1227 timer1 {'LP': 20, 'HP': 20}",
+      "ef_throw_fall:1236 timer1 {'LP': 2, 'HP': 2}",
+      "ef_rafale_catch_ck:1544 timer0 {'LP': 1, 'HP': 1}",
+      "rafale_init:1609 timer0 {'LP': 0, 'HP': 0}",
+      "rafale_throw_init:1694 timer0 {'LP': 24, 'HP': 24}"
+    ]
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "sp_flammeile:*",
+    "move": "Flammeile",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "30",
+      "rec": "21",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "38",
+      "rec": "21",
+      "hit": "KD",
+      "blk": "-26"
+    },
+    "deltas": {
+      "act": 8,
+      "blk": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "flammeile_init:1863 timer0 {'LP': 30, 'HP': 30}",
+      "flammeile_init:1864 timer1 {'LP': 0, 'HP': 0}",
+      "flammeile_next:2040 timer0 {'LP': 30, 'HP': 30}",
+      "flammeile_auto:2073 timer0 {'LP': 30, 'HP': 30}"
+    ]
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "sp_mille:*",
+    "move": "Mille Fantomes",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "27",
+      "act": "-",
+      "rec": "207",
+      "hit": "-183",
+      "blk": "-190"
+    },
+    "measured": {
+      "st": "61",
+      "act": "1",
+      "rec": "173",
+      "hit": "Launch",
+      "blk": "-73"
+    },
+    "deltas": {
+      "st": 34,
+      "act": null,
+      "rec": -34,
+      "hit": null,
+      "blk": 117
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "ef_mille_start:2596 timer0 {'LK': 10, 'HK': 10}",
+      "ef_mille_end:2637 timer0 {'LK': 10, 'HK': 10}"
+    ]
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "sp_paretonnre:*",
+    "move": "Pare-tonn're",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "-",
+      "rec": "54",
+      "hit": "Launch",
+      "blk": "-29"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "248",
+      "hit": "Launch",
+      "blk": "-43"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 194,
+      "blk": -14
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "ef_paretonnre_start:2120 timer0 {'LK': 60, 'HK': 60}",
+      "ef_paretonnre_start:2129 timer0 {'LK': 24, 'HK': 24}",
+      "ef_paretonnre_rush:2146 timer0 {'LK': 60, 'HK': 60}",
+      "ef_paretonnre_rush:2161 timer0 {'LK': 2, 'HK': 2}",
+      "ef_paretonnre_back:2182 timer0 {'LK': 60, 'HK': 60}",
+      "ef_paretonnre_back:2189 timer0 {'LK': 24, 'HK': 24}",
+      "paretonnre_init:2190 timer1 {'LK': 0, 'HK': 0}",
+      "ef_paretonnre_wait:2210 timer0 {'LK': 60, 'HK': 60}",
+      "ef_paretonnre_wait:2219 timer0 {'LK': 60, 'HK': 60}",
+      "ef_paretonnre_wait:2225 timer0 {'LK': 120, 'HK': 120}",
+      "ef_paretonnre_keep:2242 timer0 {'LK': 60, 'HK': 60}",
+      "ef_paretonnre_keep:2253 timer0 {'LK': 60, 'HK': 60}",
+      "ef_paretonnre_atck_hit:2316 timer0 {'LK': 3, 'HK': 3}",
+      "ef_paretonnre_atck_hit:2317 timer1 {'LK': 6, 'HK': 6}"
+    ]
+  },
+  {
+    "char": "13",
+    "name": "Ruby Heart",
+    "move_id": "sp_magie:*",
+    "move": "Tour De Magie",
+    "input": "HK, LP, 2, LK, HP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "-",
+      "rec": "183",
+      "hit": "Wall",
+      "blk": "-156"
+    },
+    "measured": {
+      "st": "10",
+      "act": "2",
+      "rec": "353",
+      "hit": "Launch",
+      "blk": "-59"
+    },
+    "deltas": {
+      "st": -4,
+      "act": null,
+      "rec": 170,
+      "hit": null,
+      "blk": 97
+    },
+    "note": "",
+    "code_timers": [
+      "ef_magie_fall:1845 timer0 {'LP': 20, 'HP': 20}",
+      "ef_magie_fall:1854 timer0 {'LP': 0, 'HP': 0}",
+      "ef_magie_land:1880 timer0 {'LP': 0, 'HP': 0}",
+      "ef_magie_land:1902 timer0 {'LP': 0, 'HP': 0}",
+      "ef_magie_keep:1935 timer0 {'LP': 60, 'HP': 60}",
+      "ef_magie_burst:1954 timer0 {'LP': 8, 'HP': 8}",
+      "ef_magie_obj_keep:2066 timer0 {'LP': 30, 'HP': 30}",
+      "magie_init:2338 timer0 {'LP': 0, 'HP': 0}",
+      "magie_init:2339 timer1 {'LP': 0, 'HP': 0}",
+      "magie_shot:2356 timer0 {'LP': 180, 'HP': 180}",
+      "magie_wait:2369 timer0 {'LP': 120, 'HP': 120}",
+      "magie_catch:2381 timer0 {'LP': 180, 'HP': 180}",
+      "magie_pick:2403 timer0 {'LP': 16, 'HP': 16}",
+      "magie_pick:2408 timer0 {'LP': 16, 'HP': 16}",
+      "magie_pick:2416 timer0 {'LP': 16, 'HP': 16}",
+      "magie_pick:2423 timer0 {'LP': 16, 'HP': 16}",
+      "magie_pick:2429 timer0 {'LP': 10, 'HP': 10}",
+      "magie_pick_move:2441 timer0 {'LP': 10, 'HP': 10}",
+      "magie_strike:2453 timer0 {'LP': 10, 'HP': 10}",
+      "magie_result:2489 timer0 {'LP': 23, 'HP': 23}",
+      "magie_keep:2505 timer0 {'LP': 20, 'HP': 20}",
+      "magie_next:2527 timer0 {'LP': 120, 'HP': 120}",
+      "magie_miss:2545 timer0 {'LP': 10, 'HP': 10}"
+    ]
+  }
+]

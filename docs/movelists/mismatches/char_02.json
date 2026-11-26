@@ -1,0 +1,367 @@
+[
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "10",
+      "act": "5",
+      "rec": "15",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c03",
+    "code_timers": []
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "cmd_4_lk",
+    "move": "Back Light Kick",
+    "input": "4+LK",
+    "kind": "CMD",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "7",
+      "rec": "3",
+      "hit": "+15",
+      "blk": "+8"
+    },
+    "measured": {
+      "st": "6",
+      "act": "7",
+      "rec": "20",
+      "hit": "-2",
+      "blk": "-9"
+    },
+    "deltas": {
+      "rec": 17,
+      "hit": -17,
+      "blk": -17
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "cmd_j_8mk",
+    "move": "Jump MK, stick up",
+    "input": "j.8MK",
+    "kind": "CMD",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "6",
+      "act": "2",
+      "rec": "14",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "sp_sonic:LP",
+    "move": "Sonic Boom (LP)",
+    "input": "[4]6+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "-",
+      "rec": "28",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "22",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "deltas": {
+      "st": 6,
+      "act": null,
+      "rec": -6
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "sp_sonic:HP",
+    "move": "Sonic Boom (HP)",
+    "input": "[4]6+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "-",
+      "rec": "28",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "22",
+      "hit": "+27",
+      "blk": "+21"
+    },
+    "deltas": {
+      "st": 6,
+      "act": null,
+      "rec": -6,
+      "hit": 27,
+      "blk": 28
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "sp_smr:LK",
+    "move": "Somersault Kick (LK)",
+    "input": "[2]8+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "5(4)",
+      "rec": "42",
+      "hit": "Launch",
+      "blk": "-26"
+    },
+    "measured": {
+      "st": "7",
+      "act": "5(4)",
+      "rec": "42",
+      "hit": "Launch",
+      "blk": "-18"
+    },
+    "deltas": {
+      "blk": 8
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "sp_smr:HK",
+    "move": "Somersault Kick (HK)",
+    "input": "[2]8+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "7(6)",
+      "rec": "56",
+      "hit": "Launch",
+      "blk": "-42"
+    },
+    "measured": {
+      "st": "7",
+      "act": "7(6)",
+      "rec": "56",
+      "hit": "Launch",
+      "blk": "-45"
+    },
+    "deltas": {
+      "blk": -3
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "sp_jsmr:LK",
+    "move": "Somersault Kick (air) (LK)",
+    "input": "air 28+LK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "5(4)",
+      "rec": "11",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "5(4)",
+      "rec": "11",
+      "hit": "+10",
+      "blk": "+9"
+    },
+    "deltas": {
+      "st": -1,
+      "hit": null
+    },
+    "note": "air_low",
+    "code_timers": [
+      "jsmr_init:1348 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "sp_jsmr:HK",
+    "move": "Somersault Kick (air) (HK)",
+    "input": "air 28+HK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "7(6)",
+      "rec": "17",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "7(6)",
+      "rec": "19",
+      "hit": "+18",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -1,
+      "rec": 2,
+      "hit": null
+    },
+    "note": "unblocked,air_low",
+    "code_timers": [
+      "jsmr_init:1348 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "sp_strike:*",
+    "move": "Somersault Strike",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "77(55)",
+      "rec": "49",
+      "hit": "HKD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "77(55)",
+      "rec": "49",
+      "hit": "HKD",
+      "blk": "-61"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "strike_init:1457 timer0 {'LK': 0, 'HK': 0}",
+      "strike_move:1506 timer0 {'LK': 0, 'HK': 0}",
+      "strike_move:1514 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "sp_hurricane:*",
+    "move": "Sonic Hurricane",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "-",
+      "rec": "150",
+      "hit": "-9",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "11",
+      "act": "1",
+      "rec": "150",
+      "hit": "KD",
+      "blk": "-18"
+    },
+    "deltas": {
+      "act": null,
+      "hit": null,
+      "blk": -2
+    },
+    "note": "",
+    "code_timers": [
+      "shl02_01_init:93 timer1 {'LP': 0, 'HP': 0}",
+      "shl02_01_init:102 timer0 {'LP': 130, 'HP': 130}",
+      "shl02_01_move:142 timer0 {'LP': 2, 'HP': 2}",
+      "shl02_01_move:157 timer1 {'LP': 0, 'HP': 0}",
+      "hurricane_init:1652 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "02",
+    "name": "Guile",
+    "move_id": "sp_crossfire:*",
+    "move": "Crossfire Assault (air)",
+    "input": "air 236+KK",
+    "kind": "HYPER",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "24",
+      "act": "30",
+      "rec": "-",
+      "hit": "DM5",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "24",
+      "act": "10",
+      "rec": "24",
+      "hit": "KD",
+      "blk": "-20"
+    },
+    "deltas": {
+      "act": -20,
+      "hit": null
+    },
+    "note": "air_low",
+    "code_timers": [
+      "crossfire_init:1840 timer0 {'LK': 16, 'HK': 16}",
+      "crossfire_dash:1891 timer0 {'LK': 1, 'HK': 1}",
+      "crossfire_kick_init:2023 timer0 {'LK': 0, 'HK': 0}",
+      "crossfire_kick_jump:2080 timer0 {'LK': 1, 'HK': 1}"
+    ]
+  }
+]

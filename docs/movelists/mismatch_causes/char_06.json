@@ -1,0 +1,7 @@
+{
+ "06:sp_neckbreaker:*": {
+  "cause": "grab_init sets timer0 = 28 and 15:10 and makes the first count; grab_run counts once a frame and does not call pl_char_move, so 15:10 stays on its first frame until the 28th count, in frame 28. grab_move then plays 15:10 (47 ticks) and calls pl_stand_ret at its end, so Cyclops is busy for 28 + 47 - 1 = 74 frames. The model has 15:10 alone, 47, and does not count the 27 frames the timer holds the animation.",
+  "source": "src/s_pl06.c:1713-1728; src/s_pl06.c:1731-1734; src/s_pl06.c:1737-1747",
+  "kind": "residual"
+ }
+}

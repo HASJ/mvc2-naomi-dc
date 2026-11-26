@@ -1,0 +1,42 @@
+{
+ "2d:cmd_j_2hk": {
+  "cause": "The corrected whiff pass presses down and HK above the height check, entering animation 12:5. The dive holds its box while Shuma-Gorath descends through the floor toward the threshold 120 units below it. At the measured jump height that lasts 15 ticks, six longer than the computed nine.",
+  "source": "src/s_pl2d.c:622-649,819-845; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-2d.txt:25,138; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-2d-new.txt:156",
+  "kind": "situational"
+ },
+ "2d:norm_5hk": {
+  "cause": "Shuma-Gorath's 5HK re-arms ATCK_STAND_HK on each cg_type row, a re-arm the model's reader does not find, so it counts one hit and -43. Against Ryu's crouch guard the box at tick 9 passes over his body, the hits at ticks 13, 17, 21 and 25 connect, and the box at tick 29 (box 29, attack box at y -95) passes over him again. The last block is tick 25, so 41 ticks remain and 14 - 41 = -27. On hit both sides read Launch.",
+  "source": "src/s_pl2d.c:734-751; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184",
+  "kind": "situational"
+ },
+ "2d:sp_chaos:*": {
+  "cause": "When the box row 2 of 22:0 (20 ticks) loads, chaos_move starts the effect pls2d_00 type 5, and pls2d_00_t5_move calls pl_char_move on Shuma-Gorath's own work once a frame while its timer0 = 8 counts down, 7 times before it ends on the eighth. With chaos_end's own step, row 2 runs out in 7 + 6 = 13 frames, so the box shows 13 ticks, as measured, and the rest (rows 3 and 4, 8 ticks) is unchanged. The model gives the row its 20 ticks, because it does not know that an effect steps the owner's animation.",
+  "source": "src/s_pl2d.c:1610-1643; src/pls2d_00.c:55-67; src/pls2d_00.c:79-87; src/pls2d_00.c:361-391; data/char_2d.c:1884-1890; tools/movelist_measured.txt:1496",
+  "kind": "residual"
+ },
+ "2d:sp_hsmash:*": {
+  "cause": "The run follows the hyper to its end: the fighter's total is 156, the measurement's total (17 + 139 against 21 + 135). The startup is the first shot's spawn at counted tick 18 plus its first box; the shots are thrown in an arc and fall in float steps until they land or hit, and the measurement takes the startup from the first hit, after that flight. The flight is the float effect walk (entries 4.3b and 4.3c).",
+  "source": "src/shl2d_01.c:90-127",
+  "kind": "residual"
+ },
+ "2d:sp_smash:HK": {
+  "cause": "Shuma-Gorath's Mystic Smash has its box only in 21:5, which smash_homing sets while he is within r = (size_top + size_bottom) x DOT_Y of a fighter of the other side, and replaces with 21:9, which has no box, once he leaves that circle; the flight itself, 21:6, has none. So the startup and the box come from the distance to the dummy along the flight, not from the rows: HK measured 41 and 15 at the whiff gap of 427, LK 25 and 13 on a pass that hit. The routine run gives no result for this move, so the row counts the box rows of 21:5 once (10) after the other rows it sums (49).",
+  "source": "src/s_pl2d.c:1226-1343; src/s_pl2d.c:1386-1410",
+  "kind": "situational"
+ },
+ "2d:sp_smash:LK": {
+  "cause": "Shuma-Gorath's Mystic Smash has its box only in 21:5, which smash_homing sets while he is within r = (size_top + size_bottom) x DOT_Y of a fighter of the other side, and replaces with 21:9, which has no box, once he leaves that circle; the flight itself, 21:6, has none. So the startup and the box come from the distance to the dummy along the flight, not from the rows: LK measured 25 and 13 on a pass that hit (note st_from_hit), HK 41 and 15 at the whiff gap of 427. The routine run gives no result for this move, so the row counts the box rows of 21:5 once (10) after the other rows it sums (49).",
+  "source": "src/s_pl2d.c:1226-1343; src/s_pl2d.c:1386-1410",
+  "kind": "situational"
+ },
+ "2d:sp_stare:HP": {
+  "cause": "stare_charge makes the six orbs on the type frame of 21:1 (call 7) and passes to stare_wait, which does not move the animation and waits until every orb has set its bit of orb_fire_flag (63). Each orb sets its bit when its 23:3 (10 ticks, set in an init that does not step) ends, at call 17, and the fighter sees 63 at call 18; stare_end moves the animation on from call 19. So 21:1 stands still for 11 calls: the busy time is 52 + 11 = 63 (measured 16 + 47), and the model, which plays 21:1 without a stop, gives 52 and a recovery of 36. The hit and block columns take the last orb that reaches the opponent: each of the six orbs carries its own HIT_RESET and flies on for up to 30 passes, so the measured block of -4 (blockstun 18, the owner not frozen by the 2-tick hit stop) places that hit at tick 40, where the model counts the first box at tick 16.",
+  "source": "src/s_pl2d.c:1146-1160; src/s_pl2d.c:1173-1205; src/shl2d_00.c:45-53; src/shl2d_00.c:79-116; src/shl2d_00.c:138-148; src/shl2d_00.c:165-217; src/all_move.c:18-24; tools/move_editor/frame_data.py:826",
+  "kind": "residual"
+ },
+ "2d:sp_stare:LP": {
+  "cause": "stare_charge makes the six orbs on the type frame of 21:0 (call 3) and passes to stare_wait, which does not move the animation and waits until every orb has set its bit of orb_fire_flag (63). Each orb sets its bit when its 23:3 (10 ticks, set in an init that does not step) ends, at call 3 + 10 = 13, and the fighter, which runs before the shots, sees 63 at call 14; stare_end moves the animation on from call 15. So 21:0 stands still for 11 calls: the busy time is 44 + 11 = 55 (measured 12 + 43), and the model, which plays 21:0 without a stop, gives 44 and a recovery of 32. The hit and block columns take the last orb that reaches the opponent: each of the six orbs carries its own HIT_RESET and flies on for up to 27 passes, so the measured block of -3 (blockstun 18, the owner not frozen by the 2-tick hit stop) places that hit at tick 33, where the model counts the first box at tick 12.",
+  "source": "src/s_pl2d.c:1146-1160; src/s_pl2d.c:1173-1205; src/shl2d_00.c:45-53; src/shl2d_00.c:79-116; src/shl2d_00.c:138-148; src/shl2d_00.c:165-217; src/all_move.c:18-24; tools/move_editor/frame_data.py:826",
+  "kind": "residual"
+ }
+}

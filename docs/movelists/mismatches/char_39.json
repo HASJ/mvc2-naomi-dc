@@ -1,0 +1,270 @@
+[
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "cmd_j_2hk",
+    "move": "Jump Down HK (high)",
+    "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "2",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "9",
+      "rec": "16",
+      "hit": "+24",
+      "blk": "+17"
+    },
+    "deltas": {
+      "act": 7
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "cmd_hp_lk",
+    "move": "Drill Claw",
+    "input": "HP+LK",
+    "kind": "CMD",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "24",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-30"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "sp_tornado:LP",
+    "move": "Tornado Claw (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "11",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "23",
+      "rec": "25",
+      "hit": "Launch",
+      "blk": "-26"
+    },
+    "deltas": {
+      "act": 12,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "tornado_init:1321 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_init:1322 timer1 {'LP': 3, 'HP': 5}",
+      "tornado_up:1389 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_keep:1409 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_sw_ck:1502 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "sp_tornado:HP",
+    "move": "Tornado Claw (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "11",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "25",
+      "rec": "39",
+      "hit": "Launch",
+      "blk": "-42"
+    },
+    "deltas": {
+      "act": 14,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "tornado_init:1321 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_init:1322 timer1 {'LP': 3, 'HP': 5}",
+      "tornado_up:1389 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_keep:1409 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_sw_ck:1502 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "sp_berserker:LP",
+    "move": "Berserker Barrage (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "-",
+      "rec": "28",
+      "hit": "Launch",
+      "blk": "-11"
+    },
+    "measured": {
+      "st": "8",
+      "act": "1",
+      "rec": "34",
+      "hit": "Launch",
+      "blk": "-3"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 6,
+      "blk": 8
+    },
+    "note": "",
+    "code_timers": [
+      "berserker_init:1827 timer0 {'LP': 4, 'HP': 8}",
+      "berserker_init:1828 timer1 {'LP': 0, 'HP': 0}",
+      "berserker_move:1892 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "sp_berserker:HP",
+    "move": "Berserker Barrage (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "-",
+      "rec": "31",
+      "hit": "Launch",
+      "blk": "-14"
+    },
+    "measured": {
+      "st": "8",
+      "act": "1",
+      "rec": "40",
+      "hit": "Launch",
+      "blk": "-6"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 9,
+      "blk": 8
+    },
+    "note": "",
+    "code_timers": [
+      "berserker_init:1827 timer0 {'LP': 4, 'HP': 8}",
+      "berserker_init:1828 timer1 {'LP': 0, 'HP': 0}",
+      "berserker_move:1892 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "sp_weapon_x:*",
+    "move": "Weapon X",
+    "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "40",
+      "act": "12",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "40",
+      "act": "12",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-9"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "weapon_x_float_init:2238 timer0 {'LP': 50, 'HP': 50}"
+    ]
+  },
+  {
+    "char": "39",
+    "name": "Wolverine (Bone)",
+    "move_id": "sp_berserker_x:*",
+    "move": "Berserker Barrage X",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "4",
+      "rec": "52",
+      "hit": "-31",
+      "blk": "-38"
+    },
+    "measured": {
+      "st": "74",
+      "act": "4",
+      "rec": "52",
+      "hit": "KD",
+      "blk": "-38"
+    },
+    "deltas": {
+      "st": 52,
+      "hit": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "berserker_x_move_init:2379 timer0 {'LP': 17, 'HP': 17}",
+      "berserker_x_move_init:2380 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  }
+]

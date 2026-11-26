@@ -1,0 +1,235 @@
+[
+  {
+    "char": "32",
+    "name": "Colossus",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "5",
+      "rec": "19",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "32",
+    "name": "Colossus",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "6",
+      "act": "5",
+      "rec": "23",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "32",
+    "name": "Colossus",
+    "move_id": "sp_tackle:LK",
+    "move": "Power Tackle (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "26",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "26",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-19"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "tackle_move:1150 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "32",
+    "name": "Colossus",
+    "move_id": "sp_tackle:HK",
+    "move": "Power Tackle (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "26",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "26",
+      "rec": "43",
+      "hit": "Launch",
+      "blk": "-19"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "tackle_move:1150 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "32",
+    "name": "Colossus",
+    "move_id": "sp_swing:LP",
+    "move": "Giant Swing (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "30",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "22",
+      "act": "10",
+      "rec": "17",
+      "hit": "KD",
+      "blk": "-9"
+    },
+    "deltas": {
+      "act": -20,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "swing_move:1266 timer0 {'LP': 10, 'HP': 20}"
+    ]
+  },
+  {
+    "char": "32",
+    "name": "Colossus",
+    "move_id": "sp_swing:HP",
+    "move": "Giant Swing (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "30",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "22",
+      "act": "20",
+      "rec": "17",
+      "hit": "KD",
+      "blk": "-19"
+    },
+    "deltas": {
+      "act": -10,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "swing_move:1266 timer0 {'LP': 10, 'HP': 20}"
+    ]
+  },
+  {
+    "char": "32",
+    "name": "Colossus",
+    "move_id": "sp_armor:*",
+    "move": "Super Armor",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "58",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "108",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 50
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "sp_armor_init:1354 timer0 {'*': 60}"
+    ]
+  },
+  {
+    "char": "32",
+    "name": "Colossus",
+    "move_id": "sp_dive:*",
+    "move": "Super Dive",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "86",
+      "rec": "52",
+      "hit": "HKD",
+      "blk": "-120"
+    },
+    "measured": {
+      "st": "7",
+      "act": "86",
+      "rec": "52",
+      "hit": "HKD",
+      "blk": "-39"
+    },
+    "deltas": {
+      "blk": 81
+    },
+    "note": "",
+    "code_timers": [
+      "dive_init:1425 timer0 {'*': 50}",
+      "dive_rise:1461 timer0 {'*': 0}"
+    ]
+  }
+]

@@ -1,0 +1,455 @@
+[
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "norm_2mp",
+    "move": "Crouch MP",
+    "input": "2MP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "10",
+      "rec": "10",
+      "hit": "-1",
+      "blk": "-2"
+    },
+    "measured": {
+      "st": "11",
+      "act": "10",
+      "rec": "10",
+      "hit": "+1",
+      "blk": "-1"
+    },
+    "deltas": {
+      "hit": 2,
+      "blk": 1
+    },
+    "note": "st_from_hit,keep_act,chain",
+    "code_timers": []
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "cmd_j_2hk",
+    "move": "Jump Down HK",
+    "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "4",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "11",
+      "rec": "6",
+      "hit": "+14",
+      "blk": "+7"
+    },
+    "deltas": {
+      "act": 7
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_repeat:LP",
+    "move": "Repeating Punches (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "37(22)",
+      "rec": "28",
+      "hit": "Launch",
+      "blk": "-28"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_repeat:HP",
+    "move": "Repeating Punches (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "52(25)",
+      "rec": "28",
+      "hit": "Launch",
+      "blk": "-28"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": []
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_leap:LK",
+    "move": "Leap (Ken's power) (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "SKIP",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "47",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_leap:HK",
+    "move": "Leap (Ken's power) (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "SKIP",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "74",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_drain:LK",
+    "move": "Power Drain (LK)",
+    "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "37",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "47",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 10
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "pls0a_02_init:73 timer0 {'LK': 0, 'HK': 0}",
+      "pls0a_02_init:90 timer1 {'LK': 23, 'HK': 23}",
+      "drain_wait:1396 timer0 {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_drain:HK",
+    "move": "Power Drain (HK)",
+    "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "37",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "47",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": 10
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "pls0a_02_init:73 timer0 {'LK': 0, 'HK': 0}",
+      "pls0a_02_init:90 timer1 {'LK': 23, 'HK': 23}",
+      "drain_wait:1396 timer0 {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_screw:*",
+    "move": "Screw Piledriver (Zangief's power)",
+    "input": "360+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "SKIP",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "38",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_rising:LP",
+    "move": "Rising Repeating Punches (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "4",
+      "act": "36(24)",
+      "rec": "29",
+      "hit": "KD",
+      "blk": "-47"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "rising_init:1560 timer1 {'LP': 0, 'HP': 0}",
+      "rising_move:1584 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_rising:HP",
+    "move": "Rising Repeating Punches (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "13",
+      "act": "36(24)",
+      "rec": "29",
+      "hit": "KD",
+      "blk": "-47"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "rising_init:1560 timer1 {'LP': 0, 'HP': 0}",
+      "rising_move:1584 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_dive:LK",
+    "move": "Dive Punch (LK)",
+    "input": "623+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "59",
+      "act": "25",
+      "rec": "28",
+      "hit": "KD",
+      "blk": "-35"
+    },
+    "measured": {
+      "st": "59",
+      "act": "25",
+      "rec": "28",
+      "hit": "KD",
+      "blk": "-11"
+    },
+    "deltas": {
+      "blk": 24
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "pls0a_02_init:73 timer0 {'LK': 0, 'HK': 0}",
+      "pls0a_02_init:90 timer1 {'LK': 23, 'HK': 23}"
+    ]
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_dive:HK",
+    "move": "Dive Punch (HK)",
+    "input": "623+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "69",
+      "act": "34",
+      "rec": "28",
+      "hit": "KD",
+      "blk": "-44"
+    },
+    "measured": {
+      "st": "69",
+      "act": "34",
+      "rec": "28",
+      "hit": "KD",
+      "blk": "-14"
+    },
+    "deltas": {
+      "blk": 30
+    },
+    "note": "",
+    "code_timers": [
+      "pls0a_02_init:73 timer0 {'LK': 0, 'HK': 0}",
+      "pls0a_02_init:90 timer1 {'LK': 23, 'HK': 23}"
+    ]
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_sugah:*",
+    "move": "Goodnight Sugah",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "16",
+      "rec": "30",
+      "hit": "-34",
+      "blk": "-20"
+    },
+    "measured": {
+      "st": "22",
+      "act": "16",
+      "rec": "30",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 7
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "shl0a_00_init:85 timer1 {'LP': 200, 'HP': 200}",
+      "sugah_dash_init:1937 timer0 {'LP': 24, 'HP': 24}",
+      "sugah_catch:2014 timer0 {'LP': 18, 'HP': 18}",
+      "sugah_rise:2050 timer0 {'LP': 64, 'HP': 64}"
+    ]
+  },
+  {
+    "char": "0a",
+    "name": "Rogue",
+    "move_id": "sp_shungoku:*",
+    "move": "Shun Goku Satsu (Akuma's power)",
+    "input": "LP, LP, 6, LK, HP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "SKIP",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "79",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "",
+    "code_timers": [
+      "shungoku_init:2352 timer0 {'*': 32}",
+      "shungoku_init:2353 timer1 {'*': 6}",
+      "shungoku_hold:2421 timer0 {'*': 64}",
+      "shungoku_hold:2422 timer1 {'*': 0}",
+      "shungoku_drain:2457 timer0 {'*': 64}",
+      "shungoku_catch_set:3059 timer0 {'*': 16}"
+    ]
+  }
+]

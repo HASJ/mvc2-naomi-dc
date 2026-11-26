@@ -1,0 +1,316 @@
+[
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "2",
+      "rec": "15",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "cmd_j_2mp",
+    "move": "Jump MP (stick down)",
+    "input": "j.2MP",
+    "kind": "CMD",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "11",
+      "act": "4",
+      "rec": "39",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "cmd_hp_lk",
+    "move": "Lightning Attack",
+    "input": "HP+LK",
+    "kind": "CMD",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "32",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-15"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "sp_typhoon:LK",
+    "move": "Typhoon (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "-",
+      "rec": "63",
+      "hit": "-29",
+      "blk": "-36"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "63",
+      "hit": "-20",
+      "blk": "-27"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 9,
+      "blk": 9
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2a_00_move:91 timer0 {'LK': 28, 'HK': 28}",
+      "sp_typhoon:871 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "sp_typhoon:HK",
+    "move": "Typhoon (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "-",
+      "rec": "67",
+      "hit": "-33",
+      "blk": "-40"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "67",
+      "hit": "-24",
+      "blk": "-31"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 9,
+      "blk": 9
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2a_00_move:91 timer0 {'LK': 28, 'HK': 28}",
+      "sp_typhoon:871 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "sp_dtyphoon:*",
+    "move": "Double Typhoon",
+    "input": "63214+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "44",
+      "act": "-",
+      "rec": "43",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "73",
+      "act": "1",
+      "rec": "13",
+      "hit": "Launch",
+      "blk": "+16"
+    },
+    "deltas": {
+      "st": 29,
+      "act": null,
+      "rec": -30,
+      "blk": 32
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2a_01_init:110 timer0 {'LK': 60, 'HK': 60}",
+      "shl2a_01_move:133 timer0 {'LK': 60, 'HK': 60}"
+    ]
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "sp_jsphere:LP",
+    "move": "Lightning Sphere (LP)",
+    "input": "air 214+LP",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "19",
+      "act": "-",
+      "rec": "42",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "19",
+      "act": "1",
+      "rec": "42",
+      "hit": "-14",
+      "blk": "-15"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit,air_low",
+    "code_timers": [
+      "shl2a_04_init:75 timer0 {'LP': 60, 'HP': 60}"
+    ]
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "sp_jsphere:HP",
+    "move": "Lightning Sphere (HP)",
+    "input": "air 214+HP",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "19",
+      "act": "-",
+      "rec": "36",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "19",
+      "act": "1",
+      "rec": "36",
+      "hit": "-8",
+      "blk": "-9"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "air_low",
+    "code_timers": [
+      "shl2a_04_init:75 timer0 {'LP': 60, 'HP': 60}"
+    ]
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "sp_lstorm:*",
+    "move": "Lightning Storm",
+    "input": "41236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "38",
+      "act": "1",
+      "rec": "101",
+      "hit": "KD",
+      "blk": "-44"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "lstorm_init:913 timer0 {'LP': 48, 'HP': 48}",
+      "lstorm_init:914 timer1 {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "2a",
+    "name": "Storm",
+    "move_id": "sp_hail:*",
+    "move": "Hail Storm",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "49",
+      "act": "1",
+      "rec": "39",
+      "hit": "KD",
+      "blk": "+32"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2a_03_init:78 timer0 {'LP': 100, 'HP': 100}",
+      "hail_init:1209 timer0 {'LP': 40, 'HP': 40}",
+      "hail_wait:1244 timer0 {'LP': 8, 'HP': 8}",
+      "hail_move:1259 timer0 {'LP': 32, 'HP': 32}",
+      "hail_move:1260 timer1 {'LP': 16, 'HP': 16}"
+    ]
+  }
+]

@@ -1,0 +1,348 @@
+[
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "4",
+      "rec": "24",
+      "hit": "Launch",
+      "blk": "-10"
+    },
+    "measured": {
+      "st": "14",
+      "act": "4",
+      "rec": "24",
+      "hit": "KD",
+      "blk": "-10"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_hadou:LP",
+    "move": "Hadouken (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "-",
+      "rec": "40",
+      "hit": "-11",
+      "blk": "-18"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "40",
+      "hit": "-11",
+      "blk": "-18"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl27_00_init:92 timer1 {'LP': 32, 'HP': 32}",
+      "shl27_00_air_init:200 timer1 {'LP': 24, 'HP': 24}",
+      "hadou_move:1202 cancel_timer {'LP': 100, 'HP': 100}"
+    ]
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_hadou:HP",
+    "move": "Hadouken (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "-",
+      "rec": "43",
+      "hit": "-14",
+      "blk": "-21"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "43",
+      "hit": "-14",
+      "blk": "-21"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl27_00_init:92 timer1 {'LP': 32, 'HP': 32}",
+      "shl27_00_air_init:200 timer1 {'LP': 24, 'HP': 24}",
+      "hadou_move:1202 cancel_timer {'LP': 100, 'HP': 100}"
+    ]
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_shouryuu:HP",
+    "move": "Shouryuuken (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "32",
+      "rec": "55",
+      "hit": "HKD",
+      "blk": "-69"
+    },
+    "measured": {
+      "st": "3",
+      "act": "32",
+      "rec": "55",
+      "hit": "HKD",
+      "blk": "-67"
+    },
+    "deltas": {
+      "blk": 2
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_tatsumaki:LK",
+    "move": "Tatsumaki Senpuukyaku (LK)",
+    "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "36(10)",
+      "rec": "32",
+      "hit": "KD",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "3",
+      "act": "36(10)",
+      "rec": "32",
+      "hit": "KD",
+      "blk": "-36"
+    },
+    "deltas": {
+      "blk": -20
+    },
+    "note": "",
+    "code_timers": [
+      "tatsumaki_rise:1402 timer0 {'LK': 3, 'HK': 3}"
+    ]
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_tatsumaki:HK",
+    "move": "Tatsumaki Senpuukyaku (HK)",
+    "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "36(10)",
+      "rec": "44",
+      "hit": "KD",
+      "blk": "-28"
+    },
+    "measured": {
+      "st": "3",
+      "act": "36(10)",
+      "rec": "44",
+      "hit": "KD",
+      "blk": "-62"
+    },
+    "deltas": {
+      "blk": -34
+    },
+    "note": "",
+    "code_timers": [
+      "tatsumaki_rise:1402 timer0 {'LK': 3, 'HK': 3}"
+    ]
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_jtatsumaki:LK",
+    "move": "Tatsumaki Senpuukyaku in the air (LK)",
+    "input": "air 214+LK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "2",
+      "rec": "6",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "10(4)",
+      "rec": "18",
+      "hit": "+17",
+      "blk": "+16"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 12
+    },
+    "note": "",
+    "code_timers": [
+      "jtatsumaki_init:1536 timer0 {'LK': 1, 'HK': 3}"
+    ]
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_jtatsumaki:HK",
+    "move": "Tatsumaki Senpuukyaku in the air (HK)",
+    "input": "air 214+HK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "2",
+      "rec": "6",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "26(8)",
+      "rec": "2",
+      "hit": "+17",
+      "blk": "+16"
+    },
+    "deltas": {
+      "act": null,
+      "rec": -4
+    },
+    "note": "",
+    "code_timers": [
+      "jtatsumaki_init:1536 timer0 {'LK': 1, 'HK': 3}"
+    ]
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_reppa:*",
+    "move": "Shouryuu Reppa",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "62(38)",
+      "rec": "60",
+      "hit": "KD",
+      "blk": "-60"
+    },
+    "measured": {
+      "st": "6",
+      "act": "62(38)",
+      "rec": "60",
+      "hit": "KD",
+      "blk": "-54"
+    },
+    "deltas": {
+      "blk": 6
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_shinryuu:*",
+    "move": "Shinryuuken",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "51",
+      "rec": "57",
+      "hit": "KD",
+      "blk": "-90"
+    },
+    "measured": {
+      "st": "10",
+      "act": "51",
+      "rec": "57",
+      "hit": "KD",
+      "blk": "-78"
+    },
+    "deltas": {
+      "blk": 12
+    },
+    "note": "",
+    "code_timers": [
+      "pls27_01_init:82 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "27",
+    "name": "Ken",
+    "move_id": "sp_shippu:*",
+    "move": "Shippuu Jinraikyaku",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "28",
+      "act": "51(23)",
+      "rec": "38",
+      "hit": "KD",
+      "blk": "-24"
+    },
+    "measured": {
+      "st": "28",
+      "act": "126(43)",
+      "rec": "38",
+      "hit": "KD",
+      "blk": "-24"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "shippu_init:2199 timer0 {'LK': 0, 'HK': 0}",
+      "shippu_kick:2245 timer0 {'LK': 1, 'HK': 1}",
+      "shippu_kick:2257 timer0 {'LK': 0, 'HK': 0}",
+      "shippu_kick:2259 timer1 {'LK': 4, 'HK': 4}",
+      "shippu_rush:2291 timer0 {'LK': 0, 'HK': 0}",
+      "shippu_mash:2388 timer0 {'LK': 6, 'HK': 6}"
+    ]
+  }
+]

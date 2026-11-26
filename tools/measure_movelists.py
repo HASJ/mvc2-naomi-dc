@@ -12,7 +12,7 @@ with no window and no focus. Results are merged by (character, move id) into too
 file per character (only the files whose text changed are written), so characters that were not measured keep their
 earlier results; gen_movelists.py then picks that folder up automatically.
 
-With --moves a key is a key of docs/movelists/mismatches.json, `<char>:<move id>` (the move id may hold a colon). The
+With --moves a key is a key of docs/movelists/mismatches/, `<char>:<move id>` (the move id may hold a colon). The
 game gets each named character's CHAR line and only the JOB lines whose move id is asked; only those rows replace their
 earlier results (the character's other rows stay), and only the named characters are regenerated afterwards. A key
 that matches no JOB line stops the program before the game starts.

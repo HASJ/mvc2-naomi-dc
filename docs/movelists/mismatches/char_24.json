@@ -1,0 +1,328 @@
+[
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "6",
+      "rec": "16",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_knuckle:LP",
+    "move": "Axle Spin Knuckle (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "25",
+      "act": "19",
+      "rec": "12",
+      "hit": "Launch",
+      "blk": "-12"
+    },
+    "measured": {
+      "st": "25",
+      "act": "19",
+      "rec": "12",
+      "hit": "Launch",
+      "blk": "+0"
+    },
+    "deltas": {
+      "blk": 12
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_knuckle:HP",
+    "move": "Axle Spin Knuckle (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "33",
+      "act": "20",
+      "rec": "12",
+      "hit": "Launch",
+      "blk": "-12"
+    },
+    "measured": {
+      "st": "33",
+      "act": "20",
+      "rec": "12",
+      "hit": "Launch",
+      "blk": "+0"
+    },
+    "deltas": {
+      "blk": 12
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_hooligan:LK",
+    "move": "Hooligan Combination (LK)",
+    "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "45",
+      "act": "9",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "67",
+      "act": "12",
+      "rec": "22",
+      "hit": "KD",
+      "blk": "-16"
+    },
+    "deltas": {
+      "st": 22,
+      "act": 3,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_hooligan:HK",
+    "move": "Hooligan Combination (HK)",
+    "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "45",
+      "act": "9",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "58",
+      "act": "11",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-15"
+    },
+    "deltas": {
+      "st": 13,
+      "act": 2,
+      "blk": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_strike:LK",
+    "move": "Cannon Strike (LK)",
+    "input": "air 214+LK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "19",
+      "act": "9",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "19",
+      "act": "12",
+      "rec": "10",
+      "hit": "Launch",
+      "blk": "-2"
+    },
+    "deltas": {
+      "act": 3
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_drill:LK",
+    "move": "Cannon Drill (LK)",
+    "input": "air 236+LK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "8",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "12",
+      "rec": "31",
+      "hit": "KD",
+      "blk": "-17"
+    },
+    "deltas": {
+      "act": 4
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_drill:HK",
+    "move": "Cannon Drill (HK)",
+    "input": "air 236+HK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "8",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "24",
+      "rec": "30",
+      "hit": "KD",
+      "blk": "-29"
+    },
+    "deltas": {
+      "act": 16
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_smasher:*",
+    "move": "Spin Drive Smasher",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "19",
+      "act": "64(60)",
+      "rec": "51",
+      "hit": "KD",
+      "blk": "-69"
+    },
+    "measured": {
+      "st": "19",
+      "act": "64(60)",
+      "rec": "51",
+      "hit": "KD",
+      "blk": "-61"
+    },
+    "deltas": {
+      "blk": 8
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_killerbee:*",
+    "move": "Killer Bee Assault",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "41",
+      "act": "-",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-45"
+    },
+    "deltas": {
+      "st": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "killerbee_init:2146 timer0 {'*': 32}",
+      "killerbee_init:2147 timer1 {'*': 0}",
+      "killerbee_dive:2254 timer1 {'*': 1}",
+      "killerbee_dive:2268 timer0 {'*': 16}",
+      "killerbee_catch:2469 timer1 {'*': 8}",
+      "killerbee_keep:2485 timer1 {'*': 24}"
+    ]
+  },
+  {
+    "char": "24",
+    "name": "Cammy",
+    "move_id": "sp_shaft:*",
+    "move": "Reverse Shaft Breaker",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "48",
+      "rec": "76",
+      "hit": "KD",
+      "blk": "-106"
+    },
+    "measured": {
+      "st": "14",
+      "act": "48",
+      "rec": "76",
+      "hit": "KD",
+      "blk": "-101"
+    },
+    "deltas": {
+      "blk": 5
+    },
+    "note": "",
+    "code_timers": [
+      "shaft_up:2796 timer0 {'*': 0}"
+    ]
+  }
+]

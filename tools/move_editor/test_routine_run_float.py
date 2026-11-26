@@ -106,7 +106,7 @@ class Float32Tests(unittest.TestCase):
 
 
 class ExemplarTests(unittest.TestCase):
-    """The total is st + act + rec of the measurement (docs/movelists/mismatches.json at the base)."""
+    """The total is st + act + rec of the measurement (docs/movelists/mismatches/ at the base)."""
 
     def test_ryu_hurricane_kick_lk_and_hk_read_their_own_speeds(self):
         # 00:sp_tatsu: measured 12/3/25 (LK) and 12/27(9)/25 (HK); the speeds come from tables indexed by atck_level

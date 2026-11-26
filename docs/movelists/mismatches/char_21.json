@@ -1,0 +1,185 @@
+[
+  {
+    "char": "21",
+    "name": "Charlie",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "2",
+      "rec": "12",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c03",
+    "code_timers": []
+  },
+  {
+    "char": "21",
+    "name": "Charlie",
+    "move_id": "sp_sonic:*",
+    "move": "Sonic Boom",
+    "input": "[4]6+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "-",
+      "rec": "29",
+      "hit": "-1",
+      "blk": "-8"
+    },
+    "measured": {
+      "st": "9",
+      "act": "1",
+      "rec": "29",
+      "hit": "-1",
+      "blk": "-8"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "21",
+    "name": "Charlie",
+    "move_id": "sp_smr:LK",
+    "move": "Somersault Shell (LK)",
+    "input": "[2]8+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "15",
+      "rec": "42",
+      "hit": "Launch",
+      "blk": "-39"
+    },
+    "measured": {
+      "st": "7",
+      "act": "15",
+      "rec": "42",
+      "hit": "Launch",
+      "blk": "-24"
+    },
+    "deltas": {
+      "blk": 15
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "21",
+    "name": "Charlie",
+    "move_id": "sp_break:*",
+    "move": "Sonic Break",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "34",
+      "act": "-",
+      "rec": "11",
+      "hit": "+13",
+      "blk": "+6"
+    },
+    "measured": {
+      "st": "33",
+      "act": "1",
+      "rec": "55",
+      "hit": "+8",
+      "blk": "+9"
+    },
+    "deltas": {
+      "st": -1,
+      "act": null,
+      "rec": 44,
+      "hit": -5,
+      "blk": 3
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "break_init:1255 timer0 {'LP': 0, 'HP': 0}",
+      "break_init:1256 timer1 {'LP': 2, 'HP': 2}",
+      "break_move:1321 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "21",
+    "name": "Charlie",
+    "move_id": "sp_justice:*",
+    "move": "Somersault Justice",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "77(52)",
+      "rec": "49",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "77(52)",
+      "rec": "49",
+      "hit": "KD",
+      "blk": "-61"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "justice_init:1385 timer0 {'LK': 0, 'HK': 0}",
+      "justice_move:1434 timer0 {'LK': 0, 'HK': 0}",
+      "justice_move:1442 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "21",
+    "name": "Charlie",
+    "move_id": "sp_blitz:*",
+    "move": "Crossfire Blitz",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "23",
+      "act": "32",
+      "rec": "-",
+      "hit": "DM5",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "23",
+      "act": "15",
+      "rec": "20",
+      "hit": "KD",
+      "blk": "-3"
+    },
+    "deltas": {
+      "act": -17,
+      "hit": null,
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "blitz_init:1574 timer0 {'LK': 16, 'HK': 16}",
+      "blitz_dash:1626 timer0 {'LK': 1, 'HK': 1}"
+    ]
+  }
+]

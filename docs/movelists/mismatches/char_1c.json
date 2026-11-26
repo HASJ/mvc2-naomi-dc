@@ -1,0 +1,267 @@
+[
+  {
+    "char": "1c",
+    "name": "Mega Man",
+    "move_id": "norm_5mp",
+    "move": "Stand MP",
+    "input": "5MP",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "3",
+      "rec": "24",
+      "hit": "-5",
+      "blk": "-10"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_touched,first=0700",
+    "code_timers": []
+  },
+  {
+    "char": "1c",
+    "name": "Mega Man",
+    "move_id": "sp_buster:*",
+    "move": "Mega Buster (charged)",
+    "input": "[HP] release",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "-",
+      "rec": "37",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "9",
+      "act": "1",
+      "rec": "37",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl1c_01_init:53 timer0 {'LP': -1, 'HP': -1}"
+    ]
+  },
+  {
+    "char": "1c",
+    "name": "Mega Man",
+    "move_id": "sp_upper:LP",
+    "move": "Mega Uppercut (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "15",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "12",
+      "act": "15",
+      "rec": "27",
+      "hit": "Launch",
+      "blk": "-24"
+    },
+    "deltas": {
+      "rec": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1c",
+    "name": "Mega Man",
+    "move_id": "sp_upper:HP",
+    "move": "Mega Uppercut (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "29",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "9",
+      "act": "29",
+      "rec": "29",
+      "hit": "Launch",
+      "blk": "-40"
+    },
+    "deltas": {
+      "rec": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "1c",
+    "name": "Mega Man",
+    "move_id": "sp_item:*",
+    "move": "Weapon Activation",
+    "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "-",
+      "rec": "248",
+      "hit": "-220",
+      "blk": "-221"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "39",
+      "hit": "Launch",
+      "blk": "+1"
+    },
+    "deltas": {
+      "st": 16,
+      "act": null,
+      "rec": -209,
+      "hit": null,
+      "blk": 222
+    },
+    "note": "",
+    "code_timers": [
+      "shl1c_04_a_init:104 timer0 {'LP': 300, 'HP': 300}",
+      "shl1c_04_a_hold:185 timer0 {'LP': 16, 'HP': 16}",
+      "shl1c_02_a_wait:207 timer0 {'LP': 8, 'HP': 8}",
+      "shl1c_02_a_fly:248 timer0 {'LP': 8, 'HP': 8}",
+      "shl1c_02_a_out:285 timer0 {'LP': 7, 'HP': 7}",
+      "shl1c_02_chain:349 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "1c",
+    "name": "Mega Man",
+    "move_id": "sp_drill:*",
+    "move": "Rush Drill",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "51",
+      "act": "1",
+      "rec": "0",
+      "hit": "+20",
+      "blk": "+26"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl1c_07_init:92 timer0 {'LK': 0, 'HK': 0}",
+      "shl1c_07_drill:186 timer1 {'LK': 2, 'HK': 2}",
+      "shl1c_07_drill:195 timer1 {'LK': 2, 'HK': 2}",
+      "shl1c_07_bob:426 timer0 {'LK': 15, 'HK': 15}",
+      "drill_jump_init:2742 timer0 {'LK': 6, 'HK': 6}",
+      "drill_jump_f_init:2767 timer0 {'LK': 6, 'HK': 6}",
+      "drill_jump_b_init:2793 timer0 {'LK': 6, 'HK': 6}",
+      "drill_fall:2837 timer0 {'LK': 10, 'HK': 10}",
+      "drill_shot_init:2871 timer0 {'LK': 6, 'HK': 6}",
+      "drill_shot_wait:2886 timer0 {'LK': 24, 'HK': 24}",
+      "drill_shot_slide:2895 timer0 {'LK': 10, 'HK': 10}",
+      "drill_shot_stop:2909 timer0 {'LK': 10, 'HK': 10}"
+    ]
+  },
+  {
+    "char": "1c",
+    "name": "Mega Man",
+    "move_id": "sp_beat:*",
+    "move": "Beat Plane",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "92",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "shl1c_08_init:67 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "1c",
+    "name": "Mega Man",
+    "move_id": "sp_hyper_rock:*",
+    "move": "Hyper Mega Man",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "36",
+      "rec": "4",
+      "hit": "KD",
+      "blk": "-22"
+    },
+    "measured": {
+      "st": "20",
+      "act": "36",
+      "rec": "136",
+      "hit": "KD",
+      "blk": "-30"
+    },
+    "deltas": {
+      "rec": 132,
+      "blk": -8
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "pls1c_00_t4_init:258 timer0 {'LP': 0, 'HP': 0}",
+      "shl1c_06_missile_init:343 timer0 {'LP': 1, 'HP': 1}",
+      "hyper_rock_fire:3880 timer1 {'LP': 4, 'HP': 4}",
+      "hyper_rock_main_init:3913 timer1 {'LP': 18, 'HP': 18}",
+      "hyper_rock_main_init:3916 timer0 {'LP': 60, 'HP': 60}"
+    ]
+  }
+]

@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Triage of the computed-versus-measured mismatches that `gen_movelists.py` writes to `docs/movelists/mismatches.json`.
+"""Triage of the computed-versus-measured mismatches that `gen_movelists.py` writes to `docs/movelists/mismatches/`.
 
 A real disagreement is a row with status OK, a character other than Abyss (18, 19, 1a), and at least one column where
 both sides hold a number and the numbers differ. Each real row falls in one bucket (`bucket_of`) and carries tags
-(`tags_of`). The causes found so far are kept in `docs/movelists/mismatch_causes.json`, keyed by `row_key`.
+(`tags_of`). The causes found so far are kept in `docs/movelists/mismatch_causes/`, keyed by `row_key`.
 
-  python tools/mismatch_triage.py ledger                          writes docs/movelists/mismatch_triage.md
+The report, the causes and the ledger are folders with one file per character, `char_XX.json` (`char_XX.md` for the
+ledger, with an `INDEX.md`). A report or causes folder reads as its files joined in id order.
+
+  python tools/mismatch_triage.py ledger                          writes docs/movelists/mismatch_triage/
   python tools/mismatch_triage.py rows BUCKET [--tag TAG]         prints one line per real row of BUCKET
-  python tools/mismatch_triage.py gate --base BASE.json [--allow KEY,KEY]
+  python tools/mismatch_triage.py gate --base BASE [--allow KEY,KEY]
                                                                   compares BASE with the current report; exit 1 on a problem
+                                                                  (BASE and --new: a report folder or one JSON file)
 
 The gate reports a real row that was not real in BASE, a column that differs by a number now and did not before, a
 number that moved further from the measurement, and a column that differed by a number and holds a blank on one side
@@ -19,14 +23,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Set
 
 ROOT = Path(__file__).resolve().parent.parent
-REPORT = ROOT / "docs" / "movelists" / "mismatches.json"
-CAUSES = ROOT / "docs" / "movelists" / "mismatch_causes.json"
-LEDGER = ROOT / "docs" / "movelists" / "mismatch_triage.md"
+REPORT = ROOT / "docs" / "movelists" / "mismatches"
+CAUSES = ROOT / "docs" / "movelists" / "mismatch_causes"
+LEDGER = ROOT / "docs" / "movelists" / "mismatch_triage"
 
 ABYSS = frozenset({"18", "19", "1a"})  # out of scope: never a real row
 COLUMNS = ("st", "act", "rec", "hit", "blk")
@@ -160,19 +165,41 @@ def check_causes(causes: Dict[str, dict]) -> None:
             raise ValueError(f"mismatch cause {key!r} has kind {c['kind']!r}, not one of {', '.join(CAUSE_KINDS)}")
 
 
-def ledger(entries: Sequence[dict], causes: Dict[str, dict]) -> str:
-    """The Markdown ledger: a count per bucket (rows, explained by a cause, open), the tag counts, then each bucket's rows."""
-    check_causes(causes)
-    rows = real_rows(entries)
+def _by_bucket(rows: Sequence[dict]) -> Dict[str, List[dict]]:
     by_bucket: Dict[str, List[dict]] = {b: [] for b in BUCKETS}
     for e in rows:
         by_bucket[bucket_of(e)].append(e)
+    return by_bucket
+
+
+def _bucket_sections(rows: Sequence[dict], causes: Dict[str, dict]) -> List[str]:
+    """The lines of each bucket's section of `rows`: its heading with the count and one table line per row."""
+    out: List[str] = []
+    for b, group in _by_bucket(rows).items():
+        if not group:
+            continue
+        out += ["", f"## {b} ({len(group)})", "", "| Row | Move | Deltas | Tags | Cause |", "|-----|------|--------|------|-------|"]
+        for e in group:
+            key = row_key(e)
+            move = f"{e.get('name', '')}: {e.get('move', '')}" if e.get("name") or e.get("move") else ""
+            c = causes.get(key)
+            cause = f"{c.get('cause', '')} ({c['kind'] + ', ' if c.get('kind') else ''}`{c['source']}`)" if c else ""
+            out.append(f"| `{key}` | {_cell(move)} | {_fmt_deltas(e)} | {', '.join(t for t in TAGS if t in tags_of(e))} | {_cell(cause)} |")
+    return out
+
+
+def ledger(entries: Sequence[dict], causes: Dict[str, dict]) -> Dict[str, str]:
+    """The Markdown ledger as {file name: text}: `INDEX.md` holds a count per bucket (rows, explained by a cause, open), the
+    tag counts and one line per character; `char_XX.md` holds that character's rows, by bucket."""
+    check_causes(causes)
+    rows = real_rows(entries)
+    by_bucket = _by_bucket(rows)
     explained = sum(1 for e in rows if row_key(e) in causes)
     out = [
         "# Mismatch triage",
         "",
-        f"{len(rows)} real disagreement(s) in `mismatches.json`: status OK, Abyss left out, and a column where both sides hold "
-        "a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes.json`.",
+        f"{len(rows)} real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides hold "
+        "a different number. Written by `python tools/mismatch_triage.py ledger`; the causes come from `mismatch_causes/`.",
         "",
         "| Bucket | Rows | Explained | Open |",
         "|--------|-----:|----------:|-----:|",
@@ -186,24 +213,63 @@ def ledger(entries: Sequence[dict], causes: Dict[str, dict]) -> str:
     out += ["", "| Tag | Rows |", "|-----|-----:|"]
     for t in TAGS:
         out.append(f"| {t} | {sum(1 for e in rows if t in tags_of(e))} |")
-    for b in BUCKETS:
-        if not by_bucket[b]:
-            continue
-        out += ["", f"## {b} ({len(by_bucket[b])})", "", "| Row | Move | Deltas | Tags | Cause |", "|-----|------|--------|------|-------|"]
-        for e in by_bucket[b]:
-            key = row_key(e)
-            move = f"{e.get('name', '')}: {e.get('move', '')}" if e.get("name") or e.get("move") else ""
-            c = causes.get(key)
-            cause = f"{c.get('cause', '')} ({c['kind'] + ', ' if c.get('kind') else ''}`{c['source']}`)" if c else ""
-            out.append(f"| `{key}` | {_cell(move)} | {_fmt_deltas(e)} | {', '.join(t for t in TAGS if t in tags_of(e))} | {_cell(cause)} |")
+    by_char: Dict[str, List[dict]] = {}
+    for e in rows:
+        by_char.setdefault(f"{e['char']}", []).append(e)
+    out += ["", "## Characters", "", "| Character | Rows | Explained | Open |", "|-----------|-----:|----------:|-----:|"]
+    files: Dict[str, str] = {}
+    for char in sorted(by_char):
+        group = by_char[char]
+        name = f"{group[0].get('name', '')}"
+        x = sum(1 for e in group if row_key(e) in causes)
+        out.append(f"| [{_cell(name)} ({char})](char_{char}.md) | {len(group)} | {x} | {len(group) - x} |")
+        files[f"char_{char}.md"] = "\n".join([f"# Mismatch triage: {name} ({char})"] + _bucket_sections(group, causes)) + "\n"
     stale = sorted(k for k in causes if k not in {row_key(e) for e in rows})
     if stale:
         out += ["", "## Causes without a real row", ""] + [f"- `{k}`" for k in stale]
-    return "\n".join(out) + "\n"
+    return {"INDEX.md": "\n".join(out) + "\n", **files}
 
 
 def _load(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def char_files(folder: Path, ext: str) -> List[Path]:
+    """The per-character files `char_XX<ext>` of `folder`, in id order; none when the folder is missing."""
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir() if re.fullmatch(r"char_[0-9a-f]{2}" + re.escape(ext), p.name))
+
+
+def load_report(path: Path) -> List[dict]:
+    """A report: a folder of per-character files, their lists joined in id order, or one JSON file."""
+    if path.is_dir():
+        entries: List[dict] = []
+        for p in char_files(path, ".json"):
+            entries += _load(p)
+        return entries
+    return _load(path)
+
+
+def load_causes(path: Path) -> Dict[str, dict]:
+    """The causes: a folder of per-character files, their entries joined in id order, or one JSON file; none when missing."""
+    if path.is_dir():
+        causes: Dict[str, dict] = {}
+        for p in char_files(path, ".json"):
+            causes.update(_load(p))
+        return causes
+    return _load(path) if path.exists() else {}
+
+
+def write_ledger(folder: Path, files: Dict[str, str]) -> None:
+    """Writes the ledger's files into `folder` and removes a character file the ledger no longer has."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for p in char_files(folder, ".md"):
+        if p.name not in files:
+            p.unlink()
+    for name, text in files.items():
+        with open(folder / name, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -215,26 +281,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p.add_argument("--tag", choices=TAGS)
     g = sub.add_parser("gate", help="compare a base report with the current one")
     g.add_argument("--base", required=True, type=Path)
-    g.add_argument("--new", type=Path, default=REPORT, help="the report to check (default: the current mismatches.json)")
+    g.add_argument("--new", type=Path, default=REPORT, help="the report to check (default: the current mismatches/)")
     g.add_argument("--allow", default="", help="comma-separated row keys whose changes are expected")
     a = ap.parse_args(argv)
 
     if a.cmd == "ledger":
-        entries = _load(REPORT)
-        causes = _load(CAUSES) if CAUSES.exists() else {}
-        text = ledger(entries, causes)
-        with open(LEDGER, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
+        entries = load_report(REPORT)
+        causes = load_causes(CAUSES)
+        write_ledger(LEDGER, ledger(entries, causes))
         rows = real_rows(entries)
         print(f"{len(rows)} real row(s), {sum(1 for e in rows if row_key(e) in causes)} explained: {LEDGER.relative_to(ROOT).as_posix()}")
         return 0
     if a.cmd == "rows":
-        for e in real_rows(_load(REPORT)):
+        for e in real_rows(load_report(REPORT)):
             if bucket_of(e) == a.bucket and (a.tag is None or a.tag in tags_of(e)):
                 print("\t".join([row_key(e), _fmt_values(e.get("computed")), _fmt_values(e.get("measured")), e.get("note") or ""]))
         return 0
     allow = {k.strip() for k in a.allow.split(",") if k.strip()}
-    problems = gate(_load(a.base), _load(a.new), allow)
+    problems = gate(load_report(a.base), load_report(a.new), allow)
     for line in problems:
         print(line)
     print(f"gate: {len(problems)} problem(s)", file=sys.stderr)

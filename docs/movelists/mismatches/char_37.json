@@ -1,0 +1,414 @@
+[
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "norm_5mk",
+    "move": "Stand MK",
+    "input": "5MK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "20(8)",
+      "rec": "20",
+      "hit": "KD",
+      "blk": "+0"
+    },
+    "measured": {
+      "st": "10",
+      "act": "20(8)",
+      "rec": "20",
+      "hit": "KD",
+      "blk": "-11"
+    },
+    "deltas": {
+      "blk": -11
+    },
+    "note": "st_from_hit,keep_act,keep_rec,chain",
+    "code_timers": []
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "23",
+      "act": "8",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "23",
+      "act": "20",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-20"
+    },
+    "deltas": {
+      "act": 12,
+      "blk": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "norm_2mk",
+    "move": "Crouch MK",
+    "input": "2MK",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "11",
+      "act": "19(10)",
+      "rec": "18",
+      "hit": "Launch",
+      "blk": "+2"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_touched,first=0a00",
+    "code_timers": []
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "norm_2hk",
+    "move": "Crouch HK",
+    "input": "2HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "8",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "19",
+      "rec": "24",
+      "hit": "KD",
+      "blk": "-25"
+    },
+    "deltas": {
+      "act": 11,
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": []
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "4",
+      "rec": "16",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "sp_typhoon:LP",
+    "move": "Saotome Typhoon (LP)",
+    "input": "[4]6+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "29",
+      "act": "18",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "32",
+      "rec": "22",
+      "hit": "KD",
+      "blk": "-5"
+    },
+    "deltas": {
+      "st": -18,
+      "act": 14,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "typhoon_dash:1726 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "sp_typhoon:HP",
+    "move": "Saotome Typhoon (HP)",
+    "input": "[4]6+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "29",
+      "act": "18",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "56",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-19"
+    },
+    "deltas": {
+      "st": -14,
+      "act": 38,
+      "blk": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "typhoon_dash:1726 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "sp_dynamite:LP",
+    "move": "Saotome Dynamite (LP)",
+    "input": "[2]8+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "-",
+      "rec": "56",
+      "hit": "Launch",
+      "blk": "-39"
+    },
+    "measured": {
+      "st": "9",
+      "act": "1",
+      "rec": "65",
+      "hit": "Launch",
+      "blk": "-42"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 9,
+      "blk": -3
+    },
+    "note": "",
+    "code_timers": [
+      "shl37_00_init:125 timer0 {'LP': 20, 'HP': 20}",
+      "shl37_00_fly:167 timer0 {'LP': 16, 'HP': 16}",
+      "shl37_00_fly:173 timer0 {'LP': 16, 'HP': 16}",
+      "dynamite_init:1781 timer0 {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "sp_dynamite:HP",
+    "move": "Saotome Dynamite (HP)",
+    "input": "[2]8+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "-",
+      "rec": "56",
+      "hit": "Launch",
+      "blk": "-39"
+    },
+    "measured": {
+      "st": "9",
+      "act": "1",
+      "rec": "65",
+      "hit": "Launch",
+      "blk": "-42"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 9,
+      "blk": -3
+    },
+    "note": "",
+    "code_timers": [
+      "shl37_00_init:125 timer0 {'LP': 20, 'HP': 20}",
+      "shl37_00_fly:167 timer0 {'LP': 16, 'HP': 16}",
+      "shl37_00_fly:173 timer0 {'LP': 16, 'HP': 16}",
+      "dynamite_init:1781 timer0 {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "sp_crush:*",
+    "move": "Saotome Crash",
+    "input": "63214+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "24",
+      "act": "10",
+      "rec": "28",
+      "hit": "-13",
+      "blk": "-20"
+    },
+    "measured": {
+      "st": "24",
+      "act": "10",
+      "rec": "28",
+      "hit": "KD",
+      "blk": "-20"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "sp_vulcan:*",
+    "move": "Blodia Vulcan",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "28",
+      "act": "-",
+      "rec": "162",
+      "hit": "KD",
+      "blk": "-145"
+    },
+    "measured": {
+      "st": "31",
+      "act": "-",
+      "rec": "162",
+      "hit": "KD",
+      "blk": "-54"
+    },
+    "deltas": {
+      "st": 3,
+      "blk": 91
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "shl37_01_0_in:220 timer0 {'LP': 18, 'HP': 18}",
+      "shl37_01_0_fire:266 timer0 {'LP': 24, 'HP': 24}",
+      "shl37_01_0_stop:278 timer0 {'LP': 14, 'HP': 14}",
+      "shl37_01_9_init:1055 timer0 {'LP': 24, 'HP': 24}",
+      "vulcan_start:1929 timer0 {'LP': 80, 'HP': 80}",
+      "vulcan_burn_init:2066 timer0 {'LP': 96, 'HP': 96}",
+      "vulcan_hit_ck:2160 timer0 {'LP': 100, 'HP': 100}"
+    ]
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "sp_blodia:*",
+    "move": "Blodia Punch",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "35",
+      "act": "15",
+      "rec": "19",
+      "hit": "+1",
+      "blk": "-6"
+    },
+    "measured": {
+      "st": "19",
+      "act": "11(6)",
+      "rec": "75",
+      "hit": "KD",
+      "blk": "-43"
+    },
+    "deltas": {
+      "st": -16,
+      "act": null,
+      "rec": 56,
+      "hit": null,
+      "blk": -37
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl37_02_init:86 timer0 {'LP': 0, 'HP': 0}",
+      "shl37_02_run:166 timer0 {'LP': 8, 'HP': 8}",
+      "shl37_02_run:185 timer0 {'LP': 48, 'HP': 48}",
+      "shl37_02_run:186 timer1 {'LP': 24, 'HP': 24}",
+      "shl37_02_end_init:238 timer0 {'LP': 8, 'HP': 8}",
+      "blodia_start:2252 timer0 {'LP': 4, 'HP': 4}",
+      "blodia_dash:2281 timer0 {'LP': 12, 'HP': 12}"
+    ]
+  },
+  {
+    "char": "37",
+    "name": "Jin",
+    "move_id": "sp_cyclone:*",
+    "move": "Saotome Cyclone",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "49",
+      "rec": "28",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "26",
+      "act": "49",
+      "rec": "28",
+      "hit": "KD",
+      "blk": "-26"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "cyclone_wait:2381 timer0 {'LK': 0, 'HK': 0}",
+      "cyclone_spin_start:2401 timer1 {'LK': 16, 'HK': 16}",
+      "cyclone_spin_move:2443 timer0 {'LK': 80, 'HK': 80}",
+      "cyclone_spin:2541 timer1 {'LK': 16, 'HK': 16}"
+    ]
+  }
+]

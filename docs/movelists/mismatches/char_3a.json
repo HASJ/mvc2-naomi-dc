@@ -1,0 +1,353 @@
+[
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "norm_5mp",
+    "move": "Stand MP",
+    "input": "5MP",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "4",
+      "rec": "4",
+      "hit": "+11",
+      "blk": "+6"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_touched,first=0700",
+    "code_timers": []
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "norm_5mk",
+    "move": "Stand MK",
+    "input": "5MK",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "4",
+      "rec": "4",
+      "hit": "+11",
+      "blk": "+6"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_touched,first=0800",
+    "code_timers": []
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "norm_2mp",
+    "move": "Crouch MP",
+    "input": "2MP",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "6",
+      "rec": "21",
+      "hit": "-8",
+      "blk": "-13"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_touched,first=0900",
+    "code_timers": []
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_fire:LP",
+    "move": "Kobun Fire (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "18",
+      "act": "1",
+      "rec": "67",
+      "hit": "-30",
+      "blk": "-45"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl3a_00_init:72 timer1 {'LP': 1, 'HP': 1}",
+      "fire_init:724 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_fire:HP",
+    "move": "Kobun Fire (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "18",
+      "act": "1",
+      "rec": "67",
+      "hit": "-30",
+      "blk": "-43"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "shl3a_00_init:72 timer1 {'LP': 1, 'HP': 1}",
+      "fire_init:724 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_engo:*",
+    "move": "Engo Kougeki, punch",
+    "input": "214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "10",
+      "hit": "Wall",
+      "blk": "+17"
+    },
+    "measured": {
+      "st": "1",
+      "act": "1",
+      "rec": "69",
+      "hit": "KD",
+      "blk": "-5"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 59,
+      "hit": null,
+      "blk": -22
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl3a_01_mode_set:290 timer0 {'LP': 20, 'HP': 20}",
+      "shl3a_01_mode_set:310 timer0 {'LP': 600, 'HP': 600}",
+      "shl3a_01_mode_set:311 timer1 {'LP': 1, 'HP': 1}",
+      "shl3a_01_mode_set:347 timer0 {'LP': 20, 'HP': 20}",
+      "shl3a_01_mode_set:348 timer1 {'LP': 3, 'HP': 3}",
+      "shl3a_01_mode_set:368 timer0 {'LP': 20, 'HP': 20}",
+      "shl3a_01_mode_set:369 timer1 {'LP': 3, 'HP': 3}",
+      "shl3a_01_mode_set:394 timer0 {'LP': 20, 'HP': 20}",
+      "shl3a_01_mode_set:499 timer0 {'LP': 2, 'HP': 2}",
+      "shl3a_01_mode_set:503 timer0 {'LP': 30, 'HP': 30}",
+      "shl3a_01_mode_set:519 timer1 {'LP': 16, 'HP': 16}",
+      "shl3a_01_mode_set:542 timer0 {'LP': 30, 'HP': 30}",
+      "shl3a_01_mode_set:546 timer0 {'LP': 120, 'HP': 120}",
+      "shl3a_01_mode_lunch:608 timer1 {'LP': 0, 'HP': 0}",
+      "shl3a_01_mode_lunch:627 timer0 {'LP': 2, 'HP': 2}",
+      "shl3a_01_mode_catch_start:848 timer0 {'LP': 120, 'HP': 120}",
+      "shl3a_01_mode_catch_start:849 timer1 {'LP': 60, 'HP': 60}",
+      "sp_engo:1507 timer0 {'LP': 60, 'HP': 60}",
+      "sp_engo:1517 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_bull:LK",
+    "move": "Bull Mover (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "19",
+      "act": "28(16)",
+      "rec": "4",
+      "hit": "+4",
+      "blk": "+10"
+    },
+    "measured": {
+      "st": "19",
+      "act": "61(33)",
+      "rec": "79",
+      "hit": "Launch",
+      "blk": "-105"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 75,
+      "hit": null,
+      "blk": -115
+    },
+    "note": "",
+    "code_timers": [
+      "bull_roll:1617 timer0 {'LK': 60, 'HK': 60}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_bull:HK",
+    "move": "Bull Mover (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "19",
+      "act": "28(16)",
+      "rec": "4",
+      "hit": "+4",
+      "blk": "+10"
+    },
+    "measured": {
+      "st": "19",
+      "act": "61(33)",
+      "rec": "79",
+      "hit": "Launch",
+      "blk": "-89"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 75,
+      "hit": null,
+      "blk": -99
+    },
+    "note": "far_whiff",
+    "code_timers": [
+      "bull_roll:1617 timer0 {'LK': 60, 'HK': 60}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_lunch:*",
+    "move": "Lunch Rush",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "31",
+      "act": "6",
+      "rec": "12",
+      "hit": "KD",
+      "blk": "+3"
+    },
+    "measured": {
+      "st": "4",
+      "act": "2",
+      "rec": "343",
+      "hit": "Launch",
+      "blk": "-110"
+    },
+    "deltas": {
+      "st": -27,
+      "act": -4,
+      "rec": 331,
+      "hit": null,
+      "blk": -113
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl3a_01_mode_set:290 timer0 {'LP': 20, 'HP': 20}",
+      "shl3a_01_mode_set:310 timer0 {'LP': 600, 'HP': 600}",
+      "shl3a_01_mode_set:311 timer1 {'LP': 1, 'HP': 1}",
+      "shl3a_01_mode_set:347 timer0 {'LP': 20, 'HP': 20}",
+      "shl3a_01_mode_set:348 timer1 {'LP': 3, 'HP': 3}",
+      "shl3a_01_mode_set:368 timer0 {'LP': 20, 'HP': 20}",
+      "shl3a_01_mode_set:369 timer1 {'LP': 3, 'HP': 3}",
+      "shl3a_01_mode_set:394 timer0 {'LP': 20, 'HP': 20}",
+      "shl3a_01_mode_set:499 timer0 {'LP': 2, 'HP': 2}",
+      "shl3a_01_mode_set:503 timer0 {'LP': 30, 'HP': 30}",
+      "shl3a_01_mode_set:519 timer1 {'LP': 16, 'HP': 16}",
+      "shl3a_01_mode_set:542 timer0 {'LP': 30, 'HP': 30}",
+      "shl3a_01_mode_set:546 timer0 {'LP': 120, 'HP': 120}",
+      "shl3a_01_mode_lunch:608 timer1 {'LP': 0, 'HP': 0}",
+      "shl3a_01_mode_lunch:627 timer0 {'LP': 2, 'HP': 2}",
+      "shl3a_01_mode_catch_start:848 timer0 {'LP': 120, 'HP': 120}",
+      "shl3a_01_mode_catch_start:849 timer1 {'LP': 60, 'HP': 60}",
+      "lunch_start:908 timer0 {'LP': 240, 'HP': 240}",
+      "lunch_move:931 timer0 {'LP': 60, 'HP': 60}",
+      "lunch_burst_init:1686 timer0 {'LP': 10, 'HP': 10}",
+      "lunch_burst_start:1707 timer0 {'LP': 120, 'HP': 120}",
+      "lunch_burst_start:1708 timer1 {'LP': 10, 'HP': 10}",
+      "lunch_drop_init:1779 timer0 {'LP': 10, 'HP': 10}",
+      "lunch_drop_shot:1814 timer0 {'LP': 30, 'HP': 30}",
+      "lunch_drop_shot:1815 timer1 {'LP': 12, 'HP': 12}",
+      "lunch_drop_wait:1834 timer0 {'LP': 30, 'HP': 30}",
+      "lunch_drop_stop:1851 timer0 {'LP': 180, 'HP': 180}"
+    ]
+  },
+  {
+    "char": "3a",
+    "name": "Servbot",
+    "move_id": "sp_king:*",
+    "move": "King Kobun",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "52",
+      "act": "15",
+      "rec": "1",
+      "hit": "Wall",
+      "blk": "+2"
+    },
+    "measured": {
+      "st": "52",
+      "act": "5",
+      "rec": "0",
+      "hit": "KD",
+      "blk": "+22"
+    },
+    "deltas": {
+      "act": -10,
+      "rec": -1,
+      "hit": null,
+      "blk": 20
+    },
+    "note": "",
+    "code_timers": [
+      "pls3a_03_gather_init:109 timer0 {'LK': 20, 'HK': 20}",
+      "pls3a_03_gather_in:160 timer0 {'LK': 0, 'HK': 0}"
+    ]
+  }
+]

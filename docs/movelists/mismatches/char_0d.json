@@ -1,0 +1,280 @@
+[
+  {
+    "char": "0d",
+    "name": "Hulk",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "11",
+      "act": "6",
+      "rec": "14",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "0d",
+    "name": "Hulk",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "10",
+      "rec": "10",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "0d",
+    "name": "Hulk",
+    "move_id": "sp_slam:LP",
+    "move": "Gamma Slam (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "16",
+      "act": "-",
+      "rec": "51",
+      "hit": "-21",
+      "blk": "-28"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "51",
+      "hit": "-9",
+      "blk": "-16"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 12,
+      "blk": 12
+    },
+    "note": "",
+    "code_timers": [
+      "shl0d_01_slam_init:106 timer0 {'LP': 1, 'HP': 1}",
+      "shl0d_01_slam_init:107 timer1 {'LP': 24, 'HP': 48}",
+      "shl0d_01_slam_run:129 timer0 {'LP': 12, 'HP': 12}"
+    ]
+  },
+  {
+    "char": "0d",
+    "name": "Hulk",
+    "move_id": "sp_slam:HP",
+    "move": "Gamma Slam (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "-",
+      "rec": "73",
+      "hit": "-43",
+      "blk": "-50"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "73",
+      "hit": "-31",
+      "blk": "-38"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 12,
+      "blk": 12
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl0d_01_slam_init:106 timer0 {'LP': 1, 'HP': 1}",
+      "shl0d_01_slam_init:107 timer1 {'LP': 24, 'HP': 48}",
+      "shl0d_01_slam_run:129 timer0 {'LP': 12, 'HP': 12}"
+    ]
+  },
+  {
+    "char": "0d",
+    "name": "Hulk",
+    "move_id": "sp_tornado:LP",
+    "move": "Gamma Tornado (LP)",
+    "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "2",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "17",
+      "act": "2",
+      "rec": "23",
+      "hit": "KD",
+      "blk": "-7"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "0d",
+    "name": "Hulk",
+    "move_id": "sp_tornado:HP",
+    "move": "Gamma Tornado (HP)",
+    "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "21",
+      "act": "2",
+      "rec": "37",
+      "hit": "Launch",
+      "blk": "-21"
+    },
+    "measured": {
+      "st": "21",
+      "act": "2",
+      "rec": "37",
+      "hit": "KD",
+      "blk": "-21"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "0d",
+    "name": "Hulk",
+    "move_id": "sp_crush:*",
+    "move": "Gamma Crush",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "5",
+      "rec": "-",
+      "hit": "HKD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "35",
+      "rec": "-",
+      "hit": "HKD",
+      "blk": "-48"
+    },
+    "deltas": {
+      "act": 30,
+      "blk": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "shl0d_00_atck_init:92 timer1 {'LP': 0, 'HP': 0}",
+      "shl0d_00_atck_rise:126 timer1 {'LP': 1, 'HP': 1}",
+      "shl0d_00_rock_wait:250 timer0 {'LP': 60, 'HP': 60}",
+      "shl0d_00_trail_init:312 timer0 {'LP': 0, 'HP': 0}",
+      "crush_jump:1832 timer0 {'LP': 24, 'HP': 24}",
+      "crush_jump:1833 timer1 {'LP': 3, 'HP': 3}",
+      "crush_rise:1847 timer1 {'LP': 0, 'HP': 0}",
+      "crush_rise:1858 timer0 {'LP': 10, 'HP': 10}",
+      "crush_fall:1933 timer0 {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "0d",
+    "name": "Hulk",
+    "move_id": "sp_wave:*",
+    "move": "Gamma Wave",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "24",
+      "act": "-",
+      "rec": "59",
+      "hit": "KD",
+      "blk": "-36"
+    },
+    "measured": {
+      "st": "24",
+      "act": "1",
+      "rec": "59",
+      "hit": "KD",
+      "blk": "-26"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 10
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl0d_01_wave_init:266 timer0 {'LP': 1, 'HP': 1}",
+      "shl0d_01_wave_run:288 timer0 {'LP': 10, 'HP': 10}"
+    ]
+  },
+  {
+    "char": "0d",
+    "name": "Hulk",
+    "move_id": "sp_quake:*",
+    "move": "Gamma Quake",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "4",
+      "rec": "80",
+      "hit": "KD",
+      "blk": "-66"
+    },
+    "measured": {
+      "st": "7",
+      "act": "14(5)",
+      "rec": "80",
+      "hit": "KD",
+      "blk": "+0"
+    },
+    "deltas": {
+      "st": -10,
+      "act": null,
+      "blk": 66
+    },
+    "note": "",
+    "code_timers": [
+      "shl0d_02_quake_init:103 timer0 {'LK': 1, 'HK': 1}",
+      "shl0d_02_quake_init:104 timer1 {'LK': 48, 'HK': 48}",
+      "shl0d_02_quake_drop:128 timer0 {'LK': 3, 'HK': 3}"
+    ]
+  }
+]

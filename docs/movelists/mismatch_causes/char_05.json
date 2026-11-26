@@ -1,0 +1,67 @@
+{
+ "05:cmd_3_hk": {
+  "cause": "Strider Hiryu's slide sets timer0 = 32 in slide_start, which does not step the animation, so frame 0 of 10:3 shows one call longer and the box starts on call 18, not on tick 17. slide_slide counts timer0 down from the next call and sets 10:4, which has no box, on call 34, while the END mark of 10:3 keeps looping two rows of box 73: the box lasts 33 - 18 + 1 = 16 ticks and 10:4 gives the 16 of recovery. The model has no routine for a command normal and counts the box rows of 10:3 once (17 and 6).",
+  "source": "src/s_pl05.c:812-839; src/pl_char.c:101-106; tools/gen_movelists.py:696-700",
+  "kind": "residual"
+ },
+ "05:sp_formation_c:*": {
+  "cause": "The bird counts timer0 (32 with LK, 64 with HK) and then sets the bomb, whose first frame has the attack box on the next tick. The timing uses the bird's own animation and does not follow its code timer, so the computed startup is the bird's 17 against the measured 50 (LK). The HK version would start at 82 and is not a row of its own while the timing cannot tell the two apart.",
+  "source": "src/shl05_03.c:49,113,141,268; src/s_pl05.c:3262-3287",
+  "kind": "residual"
+ },
+ "05:sp_jexcalibur:HK": {
+  "cause": "The whiff rush enters animation 21:23 at x=-213 and reaches the camera boundary at x=331 while still 120 units above the floor. The rush takes the wall exit into 21:53, sustaining its box for 24 ticks. The model's eight active frames omit the rush time up to that boundary.",
+  "source": "src/s_pl05.c:2782-2841; src/pl_sub.c:1093-1103; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-05.txt:4090,4210,4250",
+  "kind": "situational"
+ },
+ "05:sp_jexcalibur:HP": {
+  "cause": "The whiff rush enters animation 21:26 at x=-213 and reaches the camera boundary at x=331, where the wall check sends it to 21:53 while it is still airborne. The model totals eight active frames from the animation data. The runtime rush sustains its box for 24 ticks up to the wall branch, a difference of 16.",
+  "source": "src/s_pl05.c:2782-2841; src/pl_sub.c:1093-1103; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-05.txt:2096,2216,2267",
+  "kind": "situational"
+ },
+ "05:sp_jexcalibur:LK": {
+  "cause": "Strider's air Excalibur LK sets 21:21 on call 17 and jexcalibur_rush moves him down at DOT_Y(12) a call (rush_spd[2]); it sets the landing 21:27 once pos.y reaches the floor, which from the job's air:12 height is call 26, and 21:27 gives the 20 of recovery measured. Until then the END mark of 21:21 loops two rows of box 87, so the box lasts 9 ticks at this height and fewer or more at others. The routine run stops at jexcalibur_init's test of atck_pk, the button, a value it does not hold, so the row counts the box rows of 21:21 once (8).",
+  "source": "src/s_pl05.c:2782-2841; src/pl_char.c:101-106; ports/port/training/training_measure.c:914-917; tools/gen_movelists.py:796-813",
+  "kind": "situational"
+ },
+ "05:sp_jexcalibur:LP": {
+  "cause": "Strider's air Excalibur LP sets 21:24 and timer0 = 32 on call 17, when jexcalibur_start reaches the END of 21:18, and jexcalibur_rush moves him up at DOT_Y(12) a call and returns while --timer0 is not 0, so it sets 21:53, which has no box, on call 49; until then the END mark of 21:24 loops two rows of box 84. The box lasts 48 - 17 + 1 = 32 ticks, as measured. The routine run stops at jexcalibur_init's test of atck_pk, the button, a value it does not hold, so the row counts the box rows of 21:24 once (8).",
+  "source": "src/s_pl05.c:2762-2841; src/pl_char.c:101-106; tools/gen_movelists.py:796-813",
+  "kind": "residual"
+ },
+ "05:sp_kabe>wall_release": {
+  "cause": "The release leads to stick_off_init, which drops from the cling height with spd.y -DOT_Y(6) and acc.y -DOT_Y(0.125) and sets the landing 1:3 in the call where pos.y reaches ground_y. After the measured pre 214+LP, kabe_jump climbs with spd.y DOT_Y(6) and tests the wall on its 33rd physics call, 66 dots up; the fall from there lands on its 11th call (65.625 dots after 10), so the busy time is 1 + 10 + 20 = 31. The model sums 1:1 whole (48 ticks) and 1:3 (20), 68. The cling height changes with the pre's strength, with the wall test that passes and with any climb on the wall, so the length of the fall depends on the situation.",
+  "source": "src/s_pl05.c:1930; src/s_pl05.c:1937-1938; src/s_pl05.c:1945-1960; src/s_pl05.c:2065-2066; src/s_pl05.c:2483-2491; src/s_pl05.c:2495-2512",
+  "kind": "situational"
+ },
+ "05:sp_kabe>wall_slide_kick": {
+  "cause": "Strider's wall slide kick runs in the wall-cling routine stick_slide, whose init sets leap_timer = 28, sets 20:14 and steps it in the same call. The box of 20:14 starts 7 calls after that init, and its END mark loops two rows of box 76 until --leap_timer reaches 0, 27 calls after it, where stick_slide_move sets 20:15, which has no box. The box lasts 27 - 7 = 20 ticks and 20:15 gives the 14 of recovery, as measured. No routine is attached to 20:14 (it is reached through routine_3 of the cling), so the row counts its box rows once (8).",
+  "source": "src/s_pl05.c:2427-2464; src/pl_char.c:101-106; tools/gen_movelists.py:696-700",
+  "kind": "residual"
+ },
+ "05:sp_vajra:*": {
+  "cause": "Strider's Vajra holds 21:28 for 15 calls (timer0 = 15, 21:31 set on call 16) and 21:31 for 8 (timer1 = 8, 21:35 set on call 24), not the 11 and 6 ticks of their rows; 21:35 and 21:47 then run 12 ticks each, so the dive 21:39, the first box, starts on call 48. vajra_dive moves him down by DOT_Y(10) a call from DOT_Y(160) above the floor and lands on update 17 in float32 (update 16 leaves him a hair above), so the box lasts 17 ticks and Char_Jump 3 gives the 20 of recovery, as measured. The routine run stops at vajra_out's read of scr_work for pos.x, which no later branch reads, so the row sums the animations (42) and counts the box rows of 21:39 once (10).",
+  "source": "src/s_pl05.c:3131-3244; src/pl_char.c:101-106; tools/gen_movelists.py:796-813",
+  "kind": "residual"
+ },
+ "05:sp_warp:HK": {
+  "cause": "The kick warp raises the fighter by DOT_Y(32) from the ground at the end of 21:2 and starts the fall from rest at the end of 21:3, with acc.y -DOT_Y(0.375). warp_fall sets the landing 1:3 when pos.y is no longer above ground_y; the drop after n calls is 0.375 n (n - 1) / 2 dots, 29.25 at 13 and 34.125 at 14, so the fall lasts 14 calls. The model plays 21:4 once for its 8 ticks in their place: 23 + 9 + 8 + 20 = 60 against 23 + 9 + 14 + 20 = 66.",
+  "source": "src/s_pl05.c:1597; src/s_pl05.c:1613-1616; src/s_pl05.c:1629-1634; src/s_pl05.c:1639-1651; src/s_pl05.c:1655-1658",
+  "kind": "residual"
+ },
+ "05:sp_warp:HP": {
+  "cause": "Strider Hiryu's punch warp ends with 21:3: at its end warp_in calls pl_jump_ret when atck_pk is 0, so the fighter is busy for 21:2 and 21:3, 23 + 9 = 32 ticks. Only the kick warp goes on to 21:4, the fall and the landing 1:3. The model sums all four states for every version, 23 + 9 + 8 + 20 = 60.",
+  "source": "src/s_pl05.c:1592-1604; src/s_pl05.c:1607-1617; src/s_pl05.c:1621-1636",
+  "kind": "residual"
+ },
+ "05:sp_warp:LK": {
+  "cause": "The kick warp raises the fighter by DOT_Y(32) from the ground at the end of 21:2 and starts the fall from rest at the end of 21:3, with acc.y -DOT_Y(0.375). warp_fall sets the landing 1:3 when pos.y is no longer above ground_y; the drop after n calls is 0.375 n (n - 1) / 2 dots, 29.25 at 13 and 34.125 at 14, so the fall lasts 14 calls. The model plays 21:4 once for its 8 ticks in their place: 23 + 9 + 8 + 20 = 60 against 23 + 9 + 14 + 20 = 66.",
+  "source": "src/s_pl05.c:1597; src/s_pl05.c:1613-1616; src/s_pl05.c:1629-1634; src/s_pl05.c:1639-1651; src/s_pl05.c:1655-1658",
+  "kind": "residual"
+ },
+ "05:sp_warp:LP": {
+  "cause": "Strider Hiryu's punch warp ends with 21:3: at its end warp_in calls pl_jump_ret when atck_pk is 0, so the fighter is busy for 21:2 and 21:3, 23 + 9 = 32 ticks. Only the kick warp goes on to 21:4, the fall and the landing 1:3. The model sums all four states for every version, 23 + 9 + 8 + 20 = 60.",
+  "source": "src/s_pl05.c:1592-1604; src/s_pl05.c:1607-1617; src/s_pl05.c:1621-1636",
+  "kind": "residual"
+ }
+}

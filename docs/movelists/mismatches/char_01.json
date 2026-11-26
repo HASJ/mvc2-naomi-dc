@@ -1,0 +1,245 @@
+[
+  {
+    "char": "01",
+    "name": "Zangief",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "13",
+      "act": "4",
+      "rec": "15",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "6",
+      "rec": "10",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
+    "move_id": "cmd_j_2lp",
+    "move": "Jump Down LP (dive)",
+    "input": "j.2LP",
+    "kind": "CMD",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "7",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "9",
+      "rec": "45",
+      "hit": "KD",
+      "blk": "-32"
+    },
+    "deltas": {
+      "act": 2
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
+    "move_id": "cmd_j_8mp",
+    "move": "Jump MP, stick up",
+    "input": "j.8MP",
+    "kind": "CMD",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "2",
+      "rec": "18",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
+    "move_id": "sp_banish:LP",
+    "move": "Banishing Flat (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "-",
+      "rec": "35",
+      "hit": "-5",
+      "blk": "-6"
+    },
+    "measured": {
+      "st": "15",
+      "act": "1",
+      "rec": "35",
+      "hit": "-5",
+      "blk": "-6"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
+    "move_id": "sp_banish:HP",
+    "move": "Banishing Flat (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "-",
+      "rec": "35",
+      "hit": "-5",
+      "blk": "-6"
+    },
+    "measured": {
+      "st": "15",
+      "act": "1",
+      "rec": "35",
+      "hit": "-5",
+      "blk": "-6"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
+    "move_id": "sp_vodka:LP",
+    "move": "Vodka Fire (Mecha Zangief) (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "-",
+      "rec": "69",
+      "hit": "KD",
+      "blk": "-15"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "69",
+      "hit": "KD",
+      "blk": "-15"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": [
+      "shl01_01_init:59 timer0 {'LP': 30, 'HP': 60}",
+      "shl01_01_move:95 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
+    "move_id": "sp_vodka:HP",
+    "move": "Vodka Fire (Mecha Zangief) (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "-",
+      "rec": "93",
+      "hit": "KD",
+      "blk": "-15"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "93",
+      "hit": "KD",
+      "blk": "-15"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": [
+      "shl01_01_init:59 timer0 {'LP': 30, 'HP': 60}",
+      "shl01_01_move:95 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "01",
+    "name": "Zangief",
+    "move_id": "sp_blizzard:*",
+    "move": "Siberian Blizzard (Mecha Zangief)",
+    "input": "360+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "51",
+      "rec": "46",
+      "hit": "Launch",
+      "blk": "-79"
+    },
+    "measured": {
+      "st": "11",
+      "act": "51",
+      "rec": "46",
+      "hit": "Launch",
+      "blk": "-76"
+    },
+    "deltas": {
+      "blk": 3
+    },
+    "note": "",
+    "code_timers": []
+  }
+]

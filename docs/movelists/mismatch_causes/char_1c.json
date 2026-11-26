@@ -1,0 +1,7 @@
+{
+ "1c:sp_hyper_rock:*": {
+  "cause": "The ground row no longer sums the air start's animation, which covered a gap by accident: the ground pose 22:1 is summed whole, and the routine leaves it sooner (entry 4.3, unit R4).",
+  "source": "src/s_pl1c.c:3802,3824",
+  "kind": "residual"
+ }
+}

@@ -1,0 +1,283 @@
+[
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "9",
+      "act": "6",
+      "rec": "24",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "4",
+      "rec": "16",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "sp_plasma:LP",
+    "move": "Plasma Beam (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "-",
+      "rec": "43",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "43",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "plasma_gnd_move:1307 cancel_timer {'LP': 16, 'HP': 16}",
+      "plasma_air_init:1340 timer0 {'LP': 48, 'HP': 48}",
+      "plasma_air_move:1354 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "sp_plasma:HP",
+    "move": "Plasma Beam (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "-",
+      "rec": "43",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "43",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "plasma_gnd_move:1307 cancel_timer {'LP': 16, 'HP': 16}",
+      "plasma_air_init:1340 timer0 {'LP': 48, 'HP': 48}",
+      "plasma_air_move:1354 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "sp_photon:*",
+    "move": "Photon Shot",
+    "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "28",
+      "act": "4",
+      "rec": "52",
+      "hit": "-31",
+      "blk": "-38"
+    },
+    "measured": {
+      "st": "28",
+      "act": "4",
+      "rec": "52",
+      "hit": "Launch",
+      "blk": "-31"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 7
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "sp_shield:*",
+    "move": "Molecular Shield",
+    "input": "63214+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "2",
+      "act": "1",
+      "rec": "129",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shield_wait:1538 timer0 {'LK': 36, 'HK': 36}",
+      "shield_wait:1539 timer1 {'LK': 0, 'HK': 0}",
+      "shield_shot:1554 timer0 {'LK': 90, 'HK': 90}"
+    ]
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "sp_array:*",
+    "move": "Photon Array",
+    "input": "63214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "29",
+      "act": "88(80)",
+      "rec": "21",
+      "hit": "-12",
+      "blk": "-19"
+    },
+    "measured": {
+      "st": "28",
+      "act": "89(81)",
+      "rec": "21",
+      "hit": "HKD",
+      "blk": "-38"
+    },
+    "deltas": {
+      "st": -1,
+      "act": null,
+      "hit": null,
+      "blk": -19
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "array_gnd_start:1622 timer0 {'LP': 90, 'HP': 90}",
+      "array_gnd_start:1623 timer1 {'LP': 0, 'HP': 0}",
+      "array_gnd_move:1654 timer1 {'LP': 10, 'HP': 10}",
+      "array_air_start:1716 timer0 {'LP': 90, 'HP': 90}",
+      "array_air_start:1717 timer1 {'LP': 0, 'HP': 0}",
+      "array_air_move:1747 timer1 {'LP': 10, 'HP': 10}"
+    ]
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "sp_cage:*",
+    "move": "Electric Cage",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "25",
+      "act": "-",
+      "rec": "47",
+      "hit": "-23",
+      "blk": "-30"
+    },
+    "measured": {
+      "st": "25",
+      "act": "-",
+      "rec": "47",
+      "hit": "Launch",
+      "blk": "-32"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": -2
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "shl0f_00_fly:132 timer0 {'LP': 90, 'HP': 90}",
+      "cage_move:1854 timer0 {'LP': 20, 'HP': 20}"
+    ]
+  },
+  {
+    "char": "0f",
+    "name": "Doctor Doom",
+    "move_id": "sp_flame:*",
+    "move": "Sphere Flame",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "16",
+      "act": "3",
+      "rec": "14",
+      "hit": "Launch",
+      "blk": "+6"
+    },
+    "measured": {
+      "st": "15",
+      "act": "3",
+      "rec": "70",
+      "hit": "Launch",
+      "blk": "-51"
+    },
+    "deltas": {
+      "st": -1,
+      "rec": 56,
+      "blk": -57
+    },
+    "note": "",
+    "code_timers": [
+      "shl0f_01_rise:118 timer0 {'LK': 120, 'HK': 120}",
+      "flame_init:1913 timer0 {'LK': 48, 'HK': 48}"
+    ]
+  }
+]

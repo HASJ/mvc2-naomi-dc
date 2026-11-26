@@ -1,0 +1,295 @@
+[
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "4",
+      "rec": "91",
+      "hit": "Launch",
+      "blk": "-75"
+    },
+    "measured": {
+      "st": "11",
+      "act": "4",
+      "rec": "39",
+      "hit": "Launch",
+      "blk": "-25"
+    },
+    "deltas": {
+      "rec": -52,
+      "blk": 50
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "norm_2mp",
+    "move": "Crouch MP",
+    "input": "2MP",
+    "kind": "NORM",
+    "air": false,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "4",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "-11"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_touched,first=0900",
+    "code_timers": []
+  },
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "11",
+      "rec": "8",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "6",
+      "act": "9",
+      "rec": "10",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "sp_fire:LP",
+    "move": "Captain Fire (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "48",
+      "hit": "Launch",
+      "blk": "-23"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "fire_move:941 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "sp_fire:HP",
+    "move": "Captain Fire (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "48",
+      "hit": "KD",
+      "blk": "-23"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "fire_move:941 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "sp_corridor:LP",
+    "move": "Captain Corridor (LP)",
+    "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "12",
+      "act": "1",
+      "rec": "51",
+      "hit": "Launch",
+      "blk": "-34"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "sp_corridor:HP",
+    "move": "Captain Corridor (HP)",
+    "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "59",
+      "hit": "Launch",
+      "blk": "-42"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "sp_strike:*",
+    "move": "Commando Strike",
+    "input": "236+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "21",
+      "act": "1",
+      "rec": "34",
+      "hit": "Launch",
+      "blk": "+2"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "38",
+    "name": "Captain Commando",
+    "move_id": "sp_sword:*",
+    "move": "Captain Sword",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "22",
+      "act": "-",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-33"
+    },
+    "deltas": {
+      "st": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": []
+  }
+]

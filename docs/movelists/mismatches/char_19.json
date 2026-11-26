@@ -1,0 +1,157 @@
+[
+  {
+    "char": "19",
+    "name": "Abyss (Form 2)",
+    "move_id": "sp_bubble:*",
+    "move": "bubbles that hold whoever they touch",
+    "input": "214+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "94",
+      "act": "-",
+      "rec": "90",
+      "hit": "-29",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "shl19_00_start:132 timer0 {'LK': 180, 'HK': 180}",
+      "shl19_00_catch:193 timer0 {'LK': 180, 'HK': 180}",
+      "bubble_fade:671 timer0 {'LK': 20, 'HK': 20}",
+      "bubble_shot0:681 timer0 {'LK': 20, 'HK': 20}",
+      "bubble_shot1:692 timer0 {'LK': 20, 'HK': 20}",
+      "bubble_shot2:703 timer0 {'LK': 20, 'HK': 20}"
+    ]
+  },
+  {
+    "char": "19",
+    "name": "Abyss (Form 2)",
+    "move_id": "sp_beam:LP",
+    "move": "a beam, longer for pressed buttons (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "52",
+      "act": "-",
+      "rec": "103",
+      "hit": "-13",
+      "blk": "-20"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "shl19_03_count:127 timer1 {'LP': 1, 'HP': 1}",
+      "shl19_03_init:165 timer1 {'LP': 1, 'HP': 1}",
+      "shl19_03_wait:198 timer0 {'LP': 1, 'HP': 1}",
+      "shl19_03_wait:210 timer0 {'LP': 10, 'HP': 10}",
+      "pls19_00_beam_flash_init:222 timer0 {'LP': 10, 'HP': 10}",
+      "beam_init:923 timer0 {'LP': 60, 'HP': 90}"
+    ]
+  },
+  {
+    "char": "19",
+    "name": "Abyss (Form 2)",
+    "move_id": "sp_beam:HP",
+    "move": "a beam, longer for pressed buttons (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "52",
+      "act": "-",
+      "rec": "155",
+      "hit": "-39",
+      "blk": "-46"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "shl19_03_count:127 timer1 {'LP': 1, 'HP': 1}",
+      "shl19_03_init:165 timer1 {'LP': 1, 'HP': 1}",
+      "shl19_03_wait:198 timer0 {'LP': 1, 'HP': 1}",
+      "shl19_03_wait:210 timer0 {'LP': 10, 'HP': 10}",
+      "pls19_00_beam_flash_init:222 timer0 {'LP': 10, 'HP': 10}",
+      "beam_init:923 timer0 {'LP': 60, 'HP': 90}"
+    ]
+  },
+  {
+    "char": "19",
+    "name": "Abyss (Form 2)",
+    "move_id": "sp_blast:LK",
+    "move": "a blast at his side (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "blast_shot:1030 timer0 {'LK': 18, 'HK': 30}"
+    ]
+  },
+  {
+    "char": "19",
+    "name": "Abyss (Form 2)",
+    "move_id": "sp_blast:HK",
+    "move": "a blast at his side (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "blast_shot:1030 timer0 {'LK': 18, 'HK': 30}"
+    ]
+  },
+  {
+    "char": "19",
+    "name": "Abyss (Form 2)",
+    "move_id": "sp_storm:*",
+    "move": "shots in every direction",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "UNSELECTABLE",
+    "computed": {
+      "st": "37",
+      "act": "-",
+      "rec": "15",
+      "hit": "Launch",
+      "blk": "+8"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "not_on_grid",
+    "code_timers": [
+      "shl19_02_init:83 timer0 {'LP': 20, 'HP': 20}",
+      "storm_start:798 timer0 {'LP': 0, 'HP': 0}",
+      "storm_start:799 timer1 {'LP': 1, 'HP': 1}"
+    ]
+  }
+]

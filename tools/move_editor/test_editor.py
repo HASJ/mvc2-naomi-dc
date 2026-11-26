@@ -651,7 +651,7 @@ class MoveEditorVerificationTests(unittest.TestCase):
 
     def test_18b_live_readout_highlights_a_real_advantage_mismatch(self) -> None:
         """Magneto 5HK: [C] st/act/rec/hit = [M] 7/20(18)/16/Launch, but the computed block advantage (-10) differs
-        from the measured -12. The difference is a situational cause in docs/movelists/mismatch_causes.json: the
+        from the measured -12. The difference is a situational cause in docs/movelists/mismatch_causes/char_2c.json: the
         re-armed hit's box passes over the harness's crouch guard, so the game's last blocked hit is the first one."""
         tk_root = tk.Tk()
         tk_root.withdraw()

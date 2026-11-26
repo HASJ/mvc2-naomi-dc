@@ -1,0 +1,275 @@
+[
+  {
+    "char": "07",
+    "name": "Wolverine",
+    "move_id": "cmd_j_2hk",
+    "move": "Jump Down HK (high)",
+    "input": "j.2HK",
+    "kind": "CMD",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "4",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "8",
+      "act": "13",
+      "rec": "16",
+      "hit": "+24",
+      "blk": "+17"
+    },
+    "deltas": {
+      "act": 9
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "07",
+    "name": "Wolverine",
+    "move_id": "sp_tornado:LP",
+    "move": "Tornado Claw (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "11",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "23",
+      "rec": "25",
+      "hit": "Launch",
+      "blk": "-26"
+    },
+    "deltas": {
+      "act": 12,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "tornado_init:1352 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_init:1353 timer1 {'LP': 3, 'HP': 5}",
+      "tornado_up:1415 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_keep:1435 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_sw_ck:1528 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "07",
+    "name": "Wolverine",
+    "move_id": "sp_tornado:HP",
+    "move": "Tornado Claw (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "11",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "7",
+      "act": "25",
+      "rec": "39",
+      "hit": "Launch",
+      "blk": "-42"
+    },
+    "deltas": {
+      "act": 14,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "tornado_init:1352 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_init:1353 timer1 {'LP': 3, 'HP': 5}",
+      "tornado_up:1415 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_keep:1435 timer0 {'LP': 0, 'HP': 0}",
+      "tornado_sw_ck:1528 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "07",
+    "name": "Wolverine",
+    "move_id": "sp_barrage:LP",
+    "move": "Berserker Barrage (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "8",
+      "act": "-",
+      "rec": "28",
+      "hit": "Launch",
+      "blk": "-11"
+    },
+    "measured": {
+      "st": "8",
+      "act": "1",
+      "rec": "34",
+      "hit": "Launch",
+      "blk": "-3"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 6,
+      "blk": 8
+    },
+    "note": "",
+    "code_timers": [
+      "barrage_init:1858 timer0 {'LP': 4, 'HP': 8}",
+      "barrage_init:1859 timer1 {'LP': 0, 'HP': 0}",
+      "barrage_move:1923 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "07",
+    "name": "Wolverine",
+    "move_id": "sp_barrage:HP",
+    "move": "Berserker Barrage (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "16",
+      "act": "-",
+      "rec": "40",
+      "hit": "Launch",
+      "blk": "-23"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "49",
+      "hit": "Launch",
+      "blk": "-15"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 9,
+      "blk": 8
+    },
+    "note": "",
+    "code_timers": [
+      "barrage_init:1858 timer0 {'LP': 4, 'HP': 8}",
+      "barrage_init:1859 timer1 {'LP': 0, 'HP': 0}",
+      "barrage_move:1923 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  },
+  {
+    "char": "07",
+    "name": "Wolverine",
+    "move_id": "sp_weapon_x:*",
+    "move": "Weapon X",
+    "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "40",
+      "act": "12",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "40",
+      "act": "12",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-9"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "weapon_x_float_init:2269 timer0 {'LP': 50, 'HP': 50}"
+    ]
+  },
+  {
+    "char": "07",
+    "name": "Wolverine",
+    "move_id": "sp_barrage_x:*",
+    "move": "Berserker Barrage X",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "4",
+      "rec": "52",
+      "hit": "-31",
+      "blk": "-38"
+    },
+    "measured": {
+      "st": "74",
+      "act": "4",
+      "rec": "52",
+      "hit": "KD",
+      "blk": "-38"
+    },
+    "deltas": {
+      "st": 52,
+      "hit": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "barrage_x_move_init:2413 timer0 {'LP': 17, 'HP': 17}",
+      "barrage_x_move_init:2414 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "07",
+    "name": "Wolverine",
+    "move_id": "sp_fatal:*",
+    "move": "Fatal Claw",
+    "input": "623+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "-",
+      "rec": "36",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "28",
+      "act": "1",
+      "rec": "107",
+      "hit": "KD",
+      "blk": "-38"
+    },
+    "deltas": {
+      "st": 16,
+      "act": null,
+      "rec": 71,
+      "blk": -25
+    },
+    "note": "",
+    "code_timers": [
+      "shl07_02_init:71 timer0 {'LK': 4, 'HK': 4}",
+      "shl07_02_move:102 timer1 {'LK': 1, 'HK': 1}",
+      "fatal_wait:2547 timer0 {'LK': 8, 'HK': 8}",
+      "fatal_wait:2548 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  }
+]

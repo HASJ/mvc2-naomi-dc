@@ -1,0 +1,23 @@
+# Mismatch triage: Chun-Li (1b)
+
+## adv-special (3)
+
+| Row | Move | Deltas | Tags | Cause |
+|-----|------|--------|------|-------|
+| `1b:sp_tenshou:LK` | Chun-Li: Tenshoukyaku (LK) | blk -9 |  |  |
+| `1b:sp_tenshou:HK` | Chun-Li: Tenshoukyaku (HK) | blk -23 |  |  |
+| `1b:sp_senen:HK` | Chun-Li: Sen'en Shuu (HK) | blk +2 | timers |  |
+
+## proj-hyper (1)
+
+| Row | Move | Deltas | Tags | Cause |
+|-----|------|--------|------|-------|
+| `1b:sp_kikoushou:*` | Chun-Li: Kikoushou | st +4, rec +61, blk +16 | timers | Chun-Li's Kikoushou flashes on the type 1 row 7 of 22:0 (tick 23, not counted), and kikoushou_shot sets the shot when the row whose rival high byte has bit 0 loads, the END row 11 (rival 0x1100) on tick 28, counted 27 as measured. The shot (shl1b_00 type 1) starts with timer0 = 8 and master timer1 = 8 and re-arms its hit on each expiry of timer0 with the gaps of shl1b_00_kikoushou_time; on the ninth expiry, 77 calls after its init (9 + 13 + 11 + 11 + 9 + 9 + 5 + 5 + 5), it clears kikoushou_shot_flag, and kikoushou_hold, which ends only on that flag, sees it on tick 106 and sets 22:4 (58 ticks), which ends on tick 164: T = 163, 162 counted, the measured st + rec (27 + 135). The model takes the flash row as the spawn (st 23) and sums 22:0, 22:4 and 22:3 once instead of the hold that the shot's 77 calls set; the routine run stops at the hold's test of the flag, which the shot work sets and clears. The block column (-57 against -41) and the hit column (the measured KD) keep the model's first-hit basis and are not traced. (residual, `src/s_pl1b.c:1451-1468; src/s_pl1b.c:1472-1487; src/s_pl1b.c:1494-1506; src/s_pl1b.c:1513-1516; src/shl1b_00.c:72-74; src/shl1b_00.c:212-216; src/shl1b_00.c:229-231; src/shl1b_00.c:243-255; src/pl_char.c:97-111`) |
+
+## open-special (3)
+
+| Row | Move | Deltas | Tags | Cause |
+|-----|------|--------|------|-------|
+| `1b:cmd_1_hk` | Chun-Li: Down-back + HK | st +1, act +6 |  | Chun-Li's 1HK sets spd.y = DOT_Y(12) and acc.y = -DOT_Y(0.5) in lever_atck1_start, which does not step the animation, so the box of 10:3 starts on call 34, not on tick 33. nml_move adds the speed once a call from call 3, and in float32 pos.y first reaches the floor on update 50, call 52, where lever_atck1_jump sets the landing 10:4; until then the END mark of 10:3 loops two rows of box 39. The box lasts 51 - 34 + 1 = 18 ticks and 10:4 gives the 4 of recovery. The model has no routine for a command normal and counts the box rows of 10:3 once (33 and 12). (residual, `src/s_pl1b.c:608-622; src/s_pl1b.c:732-767; src/pl_char.c:101-106; tools/gen_movelists.py:696-700`) |
+| `1b:sp_hyakuretsu:LK` | Chun-Li: Hyakuretsukyaku (LK) | st -5 | timers | Chun-Li's Lightning Legs goes on in hyakuretsu_kick while kick presses come: a kick press with lw->tap_timer above the strength's limit sets tap_timer back to 15, a press at or below it ends the move, and with no press tap_timer counts down to the end (src/s_pl1b.c:1843-1883), so its active time depends on the presses. The routine run does not know a button read while the job presses buttons during the move (tools/move_editor/routine_run.py:1139-1140), so the row keeps 9/27(15)/-. The job's eight LK presses first start a standing LK: in the far 1 pass animation 08:00 (act_st 20) has its box from clock 4 (trace line 16) to clock 7 (line 31), and Lightning Legs (act_st 21, animation 15:07) starts on the first clock of the next segment (line 41, seg=1 clk=1). The measured startup of 4 is the standing LK's box. (situational, `src/s_pl1b.c:1843-1883; tools/move_editor/routine_run.py:1139-1140; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9a/trace-1b.txt:16,31,41`) |
+| `1b:sp_hyakuretsu:HK` | Chun-Li: Hyakuretsukyaku (HK) | st -1 | st-1, timers | Chun-Li's Lightning Legs goes on in hyakuretsu_kick while kick presses come: a kick press with lw->tap_timer above the strength's limit sets tap_timer back to 15, a press at or below it ends the move, and with no press tap_timer counts down to the end (src/s_pl1b.c:1843-1883), so its active time depends on the presses. The routine run does not know a button read while the job presses buttons during the move (tools/move_editor/routine_run.py:1139-1140), so the row keeps 9/9(5)/-. The job's eight HK presses first start a standing HK: in the far 1 pass animation 08:02 (act_st 20) has its box from clock 8 (trace line 632) to clock 12 (line 652), and Lightning Legs (act_st 21, animation 15:09) starts on the first clock of the next segment (line 657, seg=1 clk=1). The measured startup of 8 is the standing HK's box. (situational, `src/s_pl1b.c:1843-1883; tools/move_editor/routine_run.py:1139-1140; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9a/trace-1b.txt:632,652,657`) |

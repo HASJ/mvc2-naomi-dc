@@ -1,0 +1,106 @@
+# Computed versus measured mismatches: Sabretooth (2b)
+
+7 move(s) where the in-game measurement differs from the computed frame data.
+
+## Sabretooth (2b): Stand LP `norm_5lp`
+
+Input `5LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 5 | 5 |  |
+| act | 11(4) | 11(4) |  |
+| rec | 8 | 8 |  |
+| hit | +4 | +4 |  |
+| blk | +3 | -6 | -9 |
+
+## Sabretooth (2b): Jump MP `norm_jmp`
+
+Input `j.MP`, status RANGE_UNPROVEN.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 8 | - |  |
+| act | 4 | - |  |
+| rec | 13 | - |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: chain_not_air,first=0b00
+
+## Sabretooth (2b): Jump MK `norm_jmk`
+
+Input `j.MK`, status RANGE_UNPROVEN.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 9 | - |  |
+| act | 4 | - |  |
+| rec | 17 | - |  |
+| hit | - | - |  |
+| blk | - | - |  |
+
+Harness note: chain_not_air,first=0c00
+
+## Sabretooth (2b): Wild Fang `sp_fang:*`
+
+Input `63214+P`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 17 | 17 |  |
+| act | 28 | 28 |  |
+| rec | 16 | 16 |  |
+| hit | -19 | HKD |  |
+| blk | - | -20 |  |
+
+## Sabretooth (2b): Berserker Claw X `sp_clawx:*`
+
+Input `236+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 34 | 34 |  |
+| act | 11 | 101(37) |  |
+| rec | 35 | 35 |  |
+| hit | DM5 | KD |  |
+| blk | -28 | -28 |  |
+
+Harness note: far_clock,keep_rec
+- code timer: `clawx_ready:1405 timer0 {'LP': 20, 'HP': 20}`
+- code timer: `clawx_ready:1406 timer1 {'LP': 0, 'HP': 0}`
+- code timer: `clawx_hit:1506 timer0 {'LP': 20, 'HP': 20}`
+
+## Sabretooth (2b): Hyper Birdie `sp_hbirdie:*`
+
+Input `63214+KK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 21 | 49 | +28 |
+| act | - | 1 |  |
+| rec | 26 | 181 | +155 |
+| hit | -2 | -20 | -18 |
+| blk | -3 | -25 | -22 |
+
+Harness note: st_from_hit
+- code timer: `shl2b_01_init:86 timer0 {'LK': 20, 'HK': 20}`
+- code timer: `shl2b_00_move:99 timer0 {'LK': 3, 'HK': 3}`
+- code timer: `shl2b_00_move:100 timer1 {'LK': 0, 'HK': 1}`
+- code timer: `shl2b_00_move:104 timer0 {'LK': 32, 'HK': 32}`
+
+## Sabretooth (2b): Weapon X Rush `sp_weapon:*`
+
+Input `623+PP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 35 | 35 |  |
+| act | 31 | 31 |  |
+| rec | 23 | 23 |  |
+| hit | DM5 | KD |  |
+| blk | - | -25 |  |
+
+Harness note: far_whiff
+- code timer: `weapon_drag:1879 timer0 {'LP': 50, 'HP': 50}`
+- code timer: `weapon_dash:1900 timer0 {'LP': 8, 'HP': 8}`

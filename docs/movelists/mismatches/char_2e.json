@@ -1,0 +1,349 @@
+[
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "norm_2hk",
+    "move": "Crouch HK",
+    "input": "2HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "3",
+      "rec": "34",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "14",
+      "act": "3",
+      "rec": "34",
+      "hit": "Launch",
+      "blk": "-14"
+    },
+    "deltas": {
+      "blk": 2
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "cmd_hp_lk",
+    "move": "Smart Bomb",
+    "input": "HP+LK",
+    "kind": "CMD",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "60",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": []
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "sp_repulsor:LP",
+    "move": "Repulsor Blast (LP)",
+    "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "68(18)",
+      "rec": "18",
+      "hit": "KD",
+      "blk": "-3"
+    },
+    "measured": {
+      "st": "7",
+      "act": "68(18)",
+      "rec": "18",
+      "hit": "KD",
+      "blk": "-40"
+    },
+    "deltas": {
+      "blk": -37
+    },
+    "note": "",
+    "code_timers": [
+      "repulsor_init:1653 timer0 {'LP': 4, 'HP': 4}",
+      "repulsor_init:1654 timer1 {'LP': 8, 'HP': 12}",
+      "repulsor_shot:1674 timer1 {'LP': 8, 'HP': 12}",
+      "repulsor_shot:1677 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "sp_repulsor:HP",
+    "move": "Repulsor Blast (HP)",
+    "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "81(21)",
+      "rec": "21",
+      "hit": "KD",
+      "blk": "-6"
+    },
+    "measured": {
+      "st": "11",
+      "act": "81(21)",
+      "rec": "21",
+      "hit": "KD",
+      "blk": "-46"
+    },
+    "deltas": {
+      "blk": -40
+    },
+    "note": "",
+    "code_timers": [
+      "repulsor_init:1653 timer0 {'LP': 4, 'HP': 4}",
+      "repulsor_init:1654 timer1 {'LP': 8, 'HP': 12}",
+      "repulsor_shot:1674 timer1 {'LP': 8, 'HP': 12}",
+      "repulsor_shot:1677 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "sp_cannon:LP",
+    "move": "Shoulder Cannon (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "-",
+      "rec": "37",
+      "hit": "+4",
+      "blk": "+3"
+    },
+    "measured": {
+      "st": "15",
+      "act": "1",
+      "rec": "37",
+      "hit": "+1",
+      "blk": "+3"
+    },
+    "deltas": {
+      "act": null,
+      "hit": -3
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": [
+      "cannon_move:1428 timer0 {'LP': 0, 'HP': 0}",
+      "cannon_move:1429 cancel_timer {'LP': 16, 'HP': 16}",
+      "cannon_shot:1441 timer0 {'LP': 3, 'HP': 3}",
+      "cannon_air_init:1488 timer1 {'LP': 0, 'HP': 0}",
+      "cannon_air_move:1500 timer0 {'LP': 0, 'HP': 0}",
+      "cannon_air_move:1501 cancel_timer {'LP': 16, 'HP': 16}",
+      "cannon_air_shot:1512 timer0 {'LP': 3, 'HP': 3}"
+    ]
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "sp_cannon:HP",
+    "move": "Shoulder Cannon (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "54",
+      "hit": "+0",
+      "blk": "-1"
+    },
+    "measured": {
+      "st": "22",
+      "act": "1",
+      "rec": "54",
+      "hit": "-8",
+      "blk": "-1"
+    },
+    "deltas": {
+      "act": null,
+      "hit": -8
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": [
+      "cannon_move:1428 timer0 {'LP': 0, 'HP': 0}",
+      "cannon_move:1429 cancel_timer {'LP': 16, 'HP': 16}",
+      "cannon_shot:1441 timer0 {'LP': 3, 'HP': 3}",
+      "cannon_air_init:1488 timer1 {'LP': 0, 'HP': 0}",
+      "cannon_air_move:1500 timer0 {'LP': 0, 'HP': 0}",
+      "cannon_air_move:1501 cancel_timer {'LP': 16, 'HP': 16}",
+      "cannon_air_shot:1512 timer0 {'LP': 3, 'HP': 3}"
+    ]
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "sp_ccannon:LK",
+    "move": "Shoulder Cannon, crouching (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "-",
+      "rec": "45",
+      "hit": "-4",
+      "blk": "-5"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "45",
+      "hit": "-5",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": null,
+      "hit": -1,
+      "blk": -2
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "ccannon_move:1596 timer0 {'LK': 0, 'HK': 0}",
+      "ccannon_move:1597 cancel_timer {'LK': 16, 'HK': 16}",
+      "ccannon_shot:1607 timer0 {'LK': 3, 'HK': 3}"
+    ]
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "sp_ccannon:HK",
+    "move": "Shoulder Cannon, crouching (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "17",
+      "act": "-",
+      "rec": "58",
+      "hit": "-4",
+      "blk": "-5"
+    },
+    "measured": {
+      "st": "17",
+      "act": "1",
+      "rec": "58",
+      "hit": "-11",
+      "blk": "-12"
+    },
+    "deltas": {
+      "act": null,
+      "hit": -7,
+      "blk": -7
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "ccannon_move:1596 timer0 {'LK': 0, 'HK': 0}",
+      "ccannon_move:1597 cancel_timer {'LK': 16, 'HK': 16}",
+      "ccannon_shot:1607 timer0 {'LK': 3, 'HK': 3}"
+    ]
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "sp_proton:*",
+    "move": "Proton Cannon",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "29",
+      "act": "-",
+      "rec": "199",
+      "hit": "Launch",
+      "blk": "-45"
+    },
+    "measured": {
+      "st": "29",
+      "act": "1",
+      "rec": "199",
+      "hit": "KD",
+      "blk": "-33"
+    },
+    "deltas": {
+      "act": null,
+      "hit": null,
+      "blk": 12
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2e_06_head_init:95 timer0 {'LP': 4, 'HP': 4}",
+      "shl2e_06_wait:131 timer0 {'LP': 0, 'HP': 0}",
+      "shl2e_06_fire:141 timer0 {'LP': 2, 'HP': 2}",
+      "proton_shot:1961 timer0 {'LP': 120, 'HP': 120}",
+      "proton_shot:1962 timer1 {'LP': 0, 'HP': 0}",
+      "proton_hold:1983 timer0 {'LP': 10, 'HP': 10}"
+    ]
+  },
+  {
+    "char": "2e",
+    "name": "War Machine",
+    "move_id": "sp_destroyer:*",
+    "move": "War Destroyer",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "-",
+      "rec": "138",
+      "hit": "KD",
+      "blk": "-22"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "138",
+      "hit": "KD",
+      "blk": "-22"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "pls2e_00_appear_init:94 timer0 {'*': 60}",
+      "pls2e_00_appear_start:113 timer0 {'*': 16}",
+      "pls2e_00_appear_up:128 timer0 {'*': 16}",
+      "pls2e_00_appear_up_next:144 timer0 {'*': 30}",
+      "pls2e_00_appear_ground_init:207 timer0 {'*': 60}",
+      "destroyer_move:2058 timer0 {'*': 48}",
+      "destroyer_shot:2084 timer0 {'*': 64}"
+    ]
+  }
+]

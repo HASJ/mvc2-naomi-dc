@@ -1,0 +1,271 @@
+[
+  {
+    "char": "29",
+    "name": "Juggernaut",
+    "move_id": "norm_5mk",
+    "move": "Stand MK",
+    "input": "5MK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "24",
+      "rec": "22",
+      "hit": "-27",
+      "blk": "-32"
+    },
+    "measured": {
+      "st": "7",
+      "act": "24",
+      "rec": "22",
+      "hit": "-19",
+      "blk": "-24"
+    },
+    "deltas": {
+      "hit": 8,
+      "blk": 8
+    },
+    "note": "st_from_hit,keep_act,chain",
+    "code_timers": []
+  },
+  {
+    "char": "29",
+    "name": "Juggernaut",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "10",
+      "act": "5",
+      "rec": "24",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "29",
+    "name": "Juggernaut",
+    "move_id": "sp_quake:LP",
+    "move": "Earthquake Punch (LP)",
+    "input": "632+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "8",
+      "rec": "46",
+      "hit": "-29",
+      "blk": "-36"
+    },
+    "measured": {
+      "st": "14",
+      "act": "8",
+      "rec": "46",
+      "hit": "+6",
+      "blk": "-27"
+    },
+    "deltas": {
+      "hit": 35,
+      "blk": 9
+    },
+    "note": "",
+    "code_timers": [
+      "shl29_00_row:114 timer1 {'LP': -1, 'HP': -1}",
+      "quake_move:782 timer0 {'LP': 46, 'HP': 56}",
+      "quake_move:787 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "29",
+    "name": "Juggernaut",
+    "move_id": "sp_quake:HP",
+    "move": "Earthquake Punch (HP)",
+    "input": "632+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "18",
+      "act": "6",
+      "rec": "56",
+      "hit": "-37",
+      "blk": "-44"
+    },
+    "measured": {
+      "st": "18",
+      "act": "6",
+      "rec": "56",
+      "hit": "-20",
+      "blk": "-37"
+    },
+    "deltas": {
+      "hit": 17,
+      "blk": 7
+    },
+    "note": "",
+    "code_timers": [
+      "shl29_00_row:114 timer1 {'LP': -1, 'HP': -1}",
+      "quake_move:782 timer0 {'LP': 46, 'HP': 56}",
+      "quake_move:787 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "29",
+    "name": "Juggernaut",
+    "move_id": "sp_punch:LP",
+    "move": "Juggernaut Punch (LP)",
+    "input": "41236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "12",
+      "rec": "40",
+      "hit": "KD",
+      "blk": "-34"
+    },
+    "measured": {
+      "st": "14",
+      "act": "12",
+      "rec": "40",
+      "hit": "KD",
+      "blk": "-26"
+    },
+    "deltas": {
+      "blk": 8
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "29",
+    "name": "Juggernaut",
+    "move_id": "sp_punch:HP",
+    "move": "Juggernaut Punch (HP)",
+    "input": "41236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "23",
+      "act": "9",
+      "rec": "62",
+      "hit": "KD",
+      "blk": "-53"
+    },
+    "measured": {
+      "st": "23",
+      "act": "9",
+      "rec": "62",
+      "hit": "KD",
+      "blk": "-48"
+    },
+    "deltas": {
+      "blk": 5
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "29",
+    "name": "Juggernaut",
+    "move_id": "sp_press:LK",
+    "move": "Juggernaut Body Press (LK)",
+    "input": "41236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "24",
+      "rec": "46",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "11",
+      "act": "24",
+      "rec": "46",
+      "hit": "KD",
+      "blk": "-18"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "29",
+    "name": "Juggernaut",
+    "move_id": "sp_press:HK",
+    "move": "Juggernaut Body Press (HK)",
+    "input": "41236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "31",
+      "rec": "59",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "15",
+      "act": "31",
+      "rec": "59",
+      "hit": "KD",
+      "blk": "-25"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "far_whiff",
+    "code_timers": []
+  },
+  {
+    "char": "29",
+    "name": "Juggernaut",
+    "move_id": "sp_headcrush:*",
+    "move": "Juggernaut Headcrush",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "6",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "6",
+      "act": "6",
+      "rec": "-",
+      "hit": "HKD",
+      "blk": "-46"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "headcrush_init:839 timer1 {'LP': 0, 'HP': 0}",
+      "headcrush_start:871 timer0 {'LP': 0, 'HP': 0}",
+      "headcrush_rush:900 timer0 {'LP': 8, 'HP': 8}"
+    ]
+  }
+]

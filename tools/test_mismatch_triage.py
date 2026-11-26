@@ -82,7 +82,7 @@ class GateTests(unittest.TestCase):
 class LedgerTests(unittest.TestCase):
     def test_ledger_counts_explained_rows(self):
         text = mt.ledger([entry(deltas={"rec": 15}), entry(move_id="sp_y:LP", deltas={"rec": 9})],
-                         {"00:sp_x:LP": {"cause": "timer", "source": "s_pl00.c:1"}})
+                         {"00:sp_x:LP": {"cause": "timer", "source": "s_pl00.c:1"}})["INDEX.md"]
         self.assertIn("| recovery | 2 | 1 | 1 |", text)  # bucket, rows, explained, open
 
 

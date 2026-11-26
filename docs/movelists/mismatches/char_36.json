@@ -1,0 +1,256 @@
+[
+  {
+    "char": "36",
+    "name": "Thanos",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "8",
+      "rec": "8",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "36",
+    "name": "Thanos",
+    "move_id": "sp_sphere:LK",
+    "move": "Death Sphere (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "-",
+      "rec": "29",
+      "hit": "+6",
+      "blk": "-1"
+    },
+    "measured": {
+      "st": "20",
+      "act": "1",
+      "rec": "29",
+      "hit": "+72",
+      "blk": "-1"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 66
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl36_03_catch:155 timer0 {'LK': 60, 'HK': 60}",
+      "sp_sphere:855 timer0 {'LK': 17, 'HK': 17}",
+      "sp_sphere:873 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "36",
+    "name": "Thanos",
+    "move_id": "sp_sphere:HK",
+    "move": "Death Sphere (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "23",
+      "act": "-",
+      "rec": "35",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "23",
+      "act": "1",
+      "rec": "35",
+      "hit": "+66",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 66
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl36_03_catch:155 timer0 {'LK': 60, 'HK': 60}",
+      "sp_sphere:855 timer0 {'LK': 17, 'HK': 17}",
+      "sp_sphere:873 cancel_timer {'LK': 16, 'HK': 16}"
+    ]
+  },
+  {
+    "char": "36",
+    "name": "Thanos",
+    "move_id": "sp_reality:*",
+    "move": "Gauntlet Reality",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "16",
+      "act": "-",
+      "rec": "176",
+      "hit": "Launch",
+      "blk": "-150"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "176",
+      "hit": "KD",
+      "blk": "-112"
+    },
+    "deltas": {
+      "act": null,
+      "hit": null,
+      "blk": 38
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl36_01_move:104 timer0 {'LP': 1, 'HP': 1}",
+      "pls36_03_move:121 timer0 {'LP': 60, 'HP': 60}",
+      "shl36_01_start:121 timer0 {'LP': 20, 'HP': 20}",
+      "pls36_03_move:122 timer1 {'LP': 0, 'HP': 0}",
+      "shl36_01_wait:145 timer1 {'LP': 49152, 'HP': 49152}",
+      "shl36_01_rush_end:210 timer0 {'LP': 30, 'HP': 30}",
+      "reality_wait:932 timer0 {'LP': 180, 'HP': 180}"
+    ]
+  },
+  {
+    "char": "36",
+    "name": "Thanos",
+    "move_id": "sp_space:*",
+    "move": "Gauntlet Space",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "15",
+      "act": "-",
+      "rec": "185",
+      "hit": "HKD",
+      "blk": "-168"
+    },
+    "measured": {
+      "st": "27",
+      "act": "1",
+      "rec": "172",
+      "hit": "HKD",
+      "blk": "-40"
+    },
+    "deltas": {
+      "st": 12,
+      "act": null,
+      "rec": -13,
+      "blk": 128
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "pls36_01_init0:117 timer0 {'LK': 140, 'HK': 140}",
+      "pls36_01_init0:118 timer1 {'LK': 0, 'HK': 0}",
+      "pls36_03_move:121 timer0 {'LK': 60, 'HK': 60}",
+      "pls36_03_move:122 timer1 {'LK': 0, 'HK': 0}",
+      "pls36_01_init1:136 timer0 {'LK': 130, 'HK': 130}",
+      "pls36_01_init1:137 timer1 {'LK': 258, 'HK': 258}",
+      "pls36_01_move1:207 timer0 {'LK': 0, 'HK': 0}",
+      "space_wait:1031 timer0 {'LK': 185, 'HK': 185}",
+      "space_wait:1032 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "36",
+    "name": "Thanos",
+    "move_id": "sp_power:*",
+    "move": "Power Gem",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "-",
+      "rec": "70",
+      "hit": "Launch",
+      "blk": "+12"
+    },
+    "measured": {
+      "st": "13",
+      "act": "1",
+      "rec": "70",
+      "hit": "Launch",
+      "blk": "+13"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 1
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "pls36_03_move:121 timer0 {'LP': 60, 'HP': 60}",
+      "pls36_03_move:122 timer1 {'LP': 0, 'HP': 0}",
+      "shl36_00_head_grow:219 timer0 {'LP': 16, 'HP': 16}",
+      "shl36_00_head_fly:256 timer0 {'LP': 48, 'HP': 48}",
+      "shl36_00_head_fly:257 timer1 {'LP': 0, 'HP': 0}",
+      "power_wait:1122 timer0 {'LP': 1, 'HP': 1}",
+      "power_start:1144 timer0 {'LP': 17, 'HP': 17}"
+    ]
+  },
+  {
+    "char": "36",
+    "name": "Thanos",
+    "move_id": "sp_soul:*",
+    "move": "Soul Gem",
+    "input": "214+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "13",
+      "act": "-",
+      "rec": "8",
+      "hit": "+14",
+      "blk": "+20"
+    },
+    "measured": {
+      "st": "13",
+      "act": "1",
+      "rec": "210",
+      "hit": "HKD",
+      "blk": "-57"
+    },
+    "deltas": {
+      "act": null,
+      "rec": 202,
+      "hit": null,
+      "blk": -77
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl36_04_init:98 timer1 {'LK': 20, 'HK': 20}",
+      "pls36_03_move:121 timer0 {'LK': 60, 'HK': 60}",
+      "pls36_03_move:122 timer1 {'LK': 0, 'HK': 0}",
+      "shl36_04_fly:147 timer1 {'LK': 0, 'HK': 0}",
+      "shl36_04_fly:151 timer1 {'LK': 0, 'HK': 0}",
+      "shl36_04_catch:178 timer0 {'LK': 120, 'HK': 120}",
+      "shl36_04_catch:179 timer1 {'LK': 0, 'HK': 0}",
+      "shl36_04_hold:213 timer0 {'LK': 0, 'HK': 0}",
+      "shl36_04_hold:217 timer1 {'LK': 0, 'HK': 0}",
+      "shl36_04_free:257 timer0 {'LK': 50, 'HK': 50}",
+      "shl36_04_flash_set:373 timer1 {'LK': 32, 'HK': 32}",
+      "soul_wait:1221 timer0 {'LK': 420, 'HK': 420}",
+      "soul_start:1235 timer0 {'LK': 420, 'HK': 420}"
+    ]
+  }
+]

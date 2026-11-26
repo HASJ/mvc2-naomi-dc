@@ -1,0 +1,363 @@
+[
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "norm_5hp",
+    "move": "Stand HP",
+    "input": "5HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "9",
+      "act": "2",
+      "rec": "8",
+      "hit": "+17",
+      "blk": "+10"
+    },
+    "measured": {
+      "st": "9",
+      "act": "2",
+      "rec": "45",
+      "hit": "+4",
+      "blk": "-27"
+    },
+    "deltas": {
+      "rec": 37,
+      "hit": -13,
+      "blk": -37
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "2",
+      "rec": "20",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "2",
+      "rec": "19",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "sp_psycharge:*",
+    "move": "Psy-Charge",
+    "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "5",
+      "rec": "17",
+      "hit": "-10",
+      "blk": "-4"
+    },
+    "measured": {
+      "st": "14",
+      "act": "5",
+      "rec": "17",
+      "hit": "KD",
+      "blk": "-4"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "sp_viper:LP",
+    "move": "Viper Beam (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "-",
+      "rec": "32",
+      "hit": "-4",
+      "blk": "-11"
+    },
+    "measured": {
+      "st": "23",
+      "act": "1",
+      "rec": "52",
+      "hit": "-16",
+      "blk": "-23"
+    },
+    "deltas": {
+      "st": 3,
+      "act": null,
+      "rec": 20,
+      "hit": -12,
+      "blk": -12
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl17_00_curve:266 timer1 {'LP': 0, 'HP': 0}",
+      "viper_move:1764 timer1 {'LP': 14, 'HP': 40}",
+      "viper_move:1765 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "sp_viper:HP",
+    "move": "Viper Beam (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "21",
+      "act": "-",
+      "rec": "32",
+      "hit": "-4",
+      "blk": "-11"
+    },
+    "measured": {
+      "st": "24",
+      "act": "1",
+      "rec": "78",
+      "hit": "-18",
+      "blk": "-25"
+    },
+    "deltas": {
+      "st": 3,
+      "act": null,
+      "rec": 46,
+      "hit": -14,
+      "blk": -14
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl17_00_curve:266 timer1 {'LP': 0, 'HP': 0}",
+      "viper_move:1764 timer1 {'LP': 14, 'HP': 40}",
+      "viper_move:1765 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "sp_crackdown:LK",
+    "move": "Crackdown (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "-",
+      "rec": "11",
+      "hit": "KD",
+      "blk": "+6"
+    },
+    "measured": {
+      "st": "18",
+      "act": "2",
+      "rec": "32",
+      "hit": "KD",
+      "blk": "-14"
+    },
+    "deltas": {
+      "st": 12,
+      "act": null,
+      "rec": 21,
+      "blk": -20
+    },
+    "note": "point_blank",
+    "code_timers": [
+      "shl17_04_show_init:140 timer0 {'LK': 14, 'HK': 14}",
+      "crackdown_move:1896 timer0 {'LK': 8, 'HK': 12}"
+    ]
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "sp_crackdown:HK",
+    "move": "Crackdown (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "6",
+      "act": "-",
+      "rec": "11",
+      "hit": "KD",
+      "blk": "+6"
+    },
+    "measured": {
+      "st": "18",
+      "act": "2",
+      "rec": "35",
+      "hit": "KD",
+      "blk": "-19"
+    },
+    "deltas": {
+      "st": 12,
+      "act": null,
+      "rec": 24,
+      "blk": -25
+    },
+    "note": "point_blank,far_whiff",
+    "code_timers": [
+      "shl17_04_show_init:140 timer0 {'LK': 14, 'HK': 14}",
+      "crackdown_move:1896 timer0 {'LK': 8, 'HK': 12}"
+    ]
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "sp_electrap:*",
+    "move": "Electrap",
+    "input": "214+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "35",
+      "act": "-",
+      "rec": "11",
+      "hit": "+10",
+      "blk": "+16"
+    },
+    "measured": {
+      "st": "35",
+      "act": "1",
+      "rec": "11",
+      "hit": "+10",
+      "blk": "+16"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "shl17_01_move:146 timer0 {'LK': 0, 'HK': 0}",
+      "shl17_01_move:161 timer1 {'LK': 0, 'HK': 0}",
+      "shl17_01_move:162 timer1 {'LK': 360, 'HK': 360}",
+      "shl17_01_burst:208 timer1 {'LK': 20, 'HK': 20}",
+      "shl17_01_burst:216 timer1 {'LK': 48, 'HK': 48}",
+      "shl17_01_shock:251 timer1 {'LK': 20, 'HK': 20}",
+      "shl17_01_shock:261 timer1 {'LK': 0, 'HK': 0}",
+      "shl17_01_shock:266 timer1 {'LK': 20, 'HK': 20}",
+      "shl17_01_catch:310 timer0 {'LK': 60, 'HK': 60}",
+      "shl17_01_spark_set:380 timer0 {'LK': 0, 'HK': 0}",
+      "shl17_01_spark_init:419 timer0 {'LK': 8, 'HK': 8}"
+    ]
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "sp_hviper:*",
+    "move": "Hyper Viper Beam",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "51",
+      "act": "-",
+      "rec": "26",
+      "hit": "Launch",
+      "blk": "+1"
+    },
+    "measured": {
+      "st": "29",
+      "act": "1",
+      "rec": "198",
+      "hit": "Launch",
+      "blk": "+1"
+    },
+    "deltas": {
+      "st": -22,
+      "act": null,
+      "rec": 172
+    },
+    "note": "st_from_hit,unblocked",
+    "code_timers": [
+      "shl17_03_curve:217 timer1 {'LP': 0, 'HP': 0}",
+      "hviper_move:1373 timer1 {'LP': 135, 'HP': 135}"
+    ]
+  },
+  {
+    "char": "17",
+    "name": "Cable",
+    "move_id": "sp_timeflip:*",
+    "move": "Time Flip",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "35",
+      "act": "-",
+      "rec": "47",
+      "hit": "-35",
+      "blk": "-29"
+    },
+    "measured": {
+      "st": "35",
+      "act": "1",
+      "rec": "2",
+      "hit": "KD",
+      "blk": "+32"
+    },
+    "deltas": {
+      "act": null,
+      "rec": -45,
+      "hit": null,
+      "blk": 61
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl17_05_init:81 timer0 {'LK': 24, 'HK': 24}",
+      "pls17_06_init0:82 timer0 {'LK': 0, 'HK': 0}",
+      "pls17_04_init1:158 timer0 {'LK': 10, 'HK': 10}",
+      "pls17_06_init1:173 timer0 {'LK': 30, 'HK': 30}",
+      "pls17_04_grow1:173 timer0 {'LK': 24, 'HK': 24}",
+      "pls17_04_spin1:190 timer0 {'LK': 9, 'HK': 9}",
+      "pls17_04_stretch1:205 timer0 {'LK': 10, 'HK': 10}"
+    ]
+  }
+]

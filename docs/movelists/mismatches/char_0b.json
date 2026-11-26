@@ -1,0 +1,235 @@
+[
+  {
+    "char": "0b",
+    "name": "Captain America",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "8",
+      "act": "7",
+      "rec": "12",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "0b",
+    "name": "Captain America",
+    "move_id": "sp_slash:HP",
+    "move": "Shield Slash (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "31",
+      "hit": "+1",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0b",
+    "name": "Captain America",
+    "move_id": "sp_stars:LP",
+    "move": "Stars & Stripes (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "16",
+      "rec": "15",
+      "hit": "Launch",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "3",
+      "act": "16",
+      "rec": "30",
+      "hit": "Launch",
+      "blk": "-28"
+    },
+    "deltas": {
+      "rec": 15,
+      "blk": -15
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0b",
+    "name": "Captain America",
+    "move_id": "sp_stars:HP",
+    "move": "Stars & Stripes (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "3",
+      "act": "24",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "-22"
+    },
+    "measured": {
+      "st": "3",
+      "act": "24",
+      "rec": "47",
+      "hit": "Launch",
+      "blk": "-53"
+    },
+    "deltas": {
+      "rec": 31,
+      "blk": -31
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0b",
+    "name": "Captain America",
+    "move_id": "sp_charge:LK",
+    "move": "Charging Star (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "15",
+      "rec": "32",
+      "hit": "Launch",
+      "blk": "-29"
+    },
+    "measured": {
+      "st": "10",
+      "act": "15",
+      "rec": "32",
+      "hit": "Launch",
+      "blk": "-25"
+    },
+    "deltas": {
+      "blk": 4
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "0b",
+    "name": "Captain America",
+    "move_id": "sp_charge:HK",
+    "move": "Charging Star (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "27",
+      "rec": "36",
+      "hit": "Launch",
+      "blk": "-45"
+    },
+    "measured": {
+      "st": "12",
+      "act": "27",
+      "rec": "36",
+      "hit": "Launch",
+      "blk": "-41"
+    },
+    "deltas": {
+      "blk": 4
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "0b",
+    "name": "Captain America",
+    "move_id": "sp_hstars:*",
+    "move": "Hyper Stars & Stripes",
+    "input": "623+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "12",
+      "act": "64(38)",
+      "rec": "56",
+      "hit": "Launch",
+      "blk": "-60"
+    },
+    "measured": {
+      "st": "12",
+      "act": "64(38)",
+      "rec": "56",
+      "hit": "Launch",
+      "blk": "-54"
+    },
+    "deltas": {
+      "blk": 6
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "0b",
+    "name": "Captain America",
+    "move_id": "sp_hcharge:*",
+    "move": "Hyper Charging Star",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "24",
+      "act": "6",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "24",
+      "act": "6",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-8"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "hcharge_charge:2746 timer0 {'LK': 32, 'HK': 32}"
+    ]
+  }
+]

@@ -1,0 +1,374 @@
+[
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "2",
+      "rec": "12",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "6",
+      "rec": "12",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_shot:LP",
+    "move": "Psycho Shot (LP)",
+    "input": "41236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "23",
+      "hit": "+6",
+      "blk": "-1"
+    },
+    "measured": {
+      "st": "22",
+      "act": "1",
+      "rec": "23",
+      "hit": "+6",
+      "blk": "-1"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_shot:HP",
+    "move": "Psycho Shot (HP)",
+    "input": "41236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "23",
+      "hit": "+6",
+      "blk": "-1"
+    },
+    "measured": {
+      "st": "22",
+      "act": "1",
+      "rec": "23",
+      "hit": "+18",
+      "blk": "+11"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 12,
+      "blk": 12
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_knee:LK",
+    "move": "Double Knee Press (LK)",
+    "input": "41236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "6",
+      "rec": "22",
+      "hit": "KD",
+      "blk": "-10"
+    },
+    "measured": {
+      "st": "10",
+      "act": "6",
+      "rec": "22",
+      "hit": "KD",
+      "blk": "-7"
+    },
+    "deltas": {
+      "blk": 3
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_knee:HK",
+    "move": "Double Knee Press (HK)",
+    "input": "41236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "10",
+      "act": "12",
+      "rec": "22",
+      "hit": "KD",
+      "blk": "-16"
+    },
+    "measured": {
+      "st": "10",
+      "act": "12",
+      "rec": "22",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "deltas": {
+      "blk": 3
+    },
+    "note": "far_whiff",
+    "code_timers": []
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_head:*",
+    "move": "Head Press",
+    "input": "[2]8+K",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "21",
+      "act": "4",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "21",
+      "act": "11",
+      "rec": "-",
+      "hit": "-77",
+      "blk": "-71"
+    },
+    "deltas": {
+      "act": 7,
+      "hit": null,
+      "blk": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "head_init:1684 timer0 {'LK': 0, 'HK': 0}",
+      "head_init:1686 timer0 {'LK': 5, 'HK': 5}",
+      "head_air:1783 timer0 {'LK': 10, 'HK': 10}"
+    ]
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_skull:*",
+    "move": "Somersault Skull Diver",
+    "input": "[2]8+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "45",
+      "act": "12",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "41",
+      "act": "22",
+      "rec": "22",
+      "hit": "KD",
+      "blk": "-12"
+    },
+    "deltas": {
+      "st": -4,
+      "act": 10,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_field:*",
+    "move": "Psycho Field",
+    "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "45",
+      "act": "-",
+      "rec": "5",
+      "hit": "+10",
+      "blk": "+16"
+    },
+    "measured": {
+      "st": "45",
+      "act": "1",
+      "rec": "5",
+      "hit": "+27",
+      "blk": "+33"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 17,
+      "blk": 17
+    },
+    "note": "",
+    "code_timers": [
+      "shl26_00_field_head_init:233 timer0 {'LP': 20, 'HP': 20}",
+      "shl26_00_field_head_wait:261 timer0 {'LP': 20, 'HP': 80}",
+      "shl26_00_field_head_fly:283 timer0 {'LP': 50, 'HP': 50}",
+      "shl26_00_field_head_fly:286 timer1 {'LP': 2, 'HP': 2}",
+      "shl26_00_field_spark_init:389 timer0 {'LP': 50, 'HP': 50}",
+      "shl26_00_field_spark_init:390 timer1 {'LP': 2, 'HP': 2}",
+      "shl26_00_field_spark2_init:501 timer0 {'LP': 50, 'HP': 50}",
+      "shl26_00_field_spark2_init:502 timer1 {'LP': 2, 'HP': 2}"
+    ]
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_nightmare:*",
+    "move": "Knee Press Nightmare",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "31",
+      "act": "65(61)",
+      "rec": "22",
+      "hit": "-35",
+      "blk": "-36"
+    },
+    "measured": {
+      "st": "31",
+      "act": "65(61)",
+      "rec": "22",
+      "hit": "KD",
+      "blk": "-34"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 2
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "shl26_01_fly:175 timer1 {'LK': 2, 'HK': 2}",
+      "shl26_01_fall:207 timer1 {'LK': 2, 'HK': 2}",
+      "shl26_01_land:230 timer1 {'LK': 2, 'HK': 2}",
+      "nightmare_flash:2045 timer0 {'LK': 2, 'HK': 2}",
+      "nightmare_kick_init:2099 timer0 {'LK': 4, 'HK': 4}"
+    ]
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_crusher:*",
+    "move": "Psycho Crusher",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "34",
+      "act": "9(6)",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "34",
+      "act": "9(6)",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-27"
+    },
+    "deltas": {
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "crusher_g_start:2342 timer0 {'LP': 96, 'HP': 96}",
+      "crusher_g_start:2343 timer1 {'LP': 7, 'HP': 7}",
+      "crusher_j_start:2496 timer0 {'LP': 96, 'HP': 96}",
+      "crusher_j_start:2497 timer1 {'LP': 7, 'HP': 7}"
+    ]
+  },
+  {
+    "char": "26",
+    "name": "M. Bison",
+    "move_id": "sp_explosion:*",
+    "move": "Psycho Explosion",
+    "input": "63214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "27",
+      "act": "-",
+      "rec": "37",
+      "hit": "-12",
+      "blk": "-19"
+    },
+    "measured": {
+      "st": "27",
+      "act": "-",
+      "rec": "37",
+      "hit": "KD",
+      "blk": "-9"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 10
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "shl26_00_explosion_fly:606 timer0 {'LP': 14, 'HP': 14}",
+      "shl26_00_explosion_fly:607 timer1 {'LP': 0, 'HP': 0}",
+      "shl26_00_explosion_hit:620 timer1 {'LP': 0, 'HP': 0}",
+      "explosion_shot:2846 timer0 {'LP': 0, 'HP': 0}",
+      "explosion_wait:2862 timer0 {'LP': 1, 'HP': 1}"
+    ]
+  }
+]

@@ -1,0 +1,227 @@
+[
+  {
+    "char": "2f",
+    "name": "Silver Samurai",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "6",
+      "act": "9",
+      "rec": "12",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00,mash_spaced",
+    "code_timers": []
+  },
+  {
+    "char": "2f",
+    "name": "Silver Samurai",
+    "move_id": "sp_shuriken:*",
+    "move": "Shuriken",
+    "input": "236+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "-",
+      "rec": "49",
+      "hit": "-31",
+      "blk": "-25"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "49",
+      "hit": "-11",
+      "blk": "-4"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 20,
+      "blk": 21
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2f_00_init:91 timer0 {'LP': 64, 'HP': 64}",
+      "shl2f_00_init:92 timer1 {'LP': 100, 'HP': 100}",
+      "shl2f_00_move:202 timer1 {'LP': 1000, 'HP': 1000}",
+      "sp_shuriken:914 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "2f",
+    "name": "Silver Samurai",
+    "move_id": "sp_rapid:*",
+    "move": "Hyakuretsutou",
+    "input": "P mash",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "-",
+      "rec": "-",
+      "hit": "Launch",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "53(23)",
+      "rec": "17",
+      "hit": "-3",
+      "blk": "-11"
+    },
+    "deltas": {
+      "st": 4,
+      "act": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "rapid_init:1092 timer0 {'LP': 30, 'HP': 30}"
+    ]
+  },
+  {
+    "char": "2f",
+    "name": "Silver Samurai",
+    "move_id": "sp_dash:*",
+    "move": "Running Hyakuretsutou",
+    "input": "6,6+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "1",
+      "act": "48(24)",
+      "rec": "66",
+      "hit": "Launch",
+      "blk": "-49"
+    },
+    "measured": {
+      "st": "1",
+      "act": "43(23)",
+      "rec": "66",
+      "hit": "Launch",
+      "blk": "-48"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 1
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": []
+  },
+  {
+    "char": "2f",
+    "name": "Silver Samurai",
+    "move_id": "sp_raimei:*",
+    "move": "Raimeiken",
+    "input": "236+KK",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "-",
+      "rec": "136",
+      "hit": "Launch",
+      "blk": "-119"
+    },
+    "measured": {
+      "st": "21",
+      "act": "1",
+      "rec": "125",
+      "hit": "Launch",
+      "blk": "-3"
+    },
+    "deltas": {
+      "st": 10,
+      "act": null,
+      "rec": -11,
+      "blk": 116
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "raimei_init:987 timer0 {'LK': 128, 'HK': 128}",
+      "raimei_init:988 timer1 {'LK': 30, 'HK': 30}"
+    ]
+  },
+  {
+    "char": "2f",
+    "name": "Silver Samurai",
+    "move_id": "sp_hshuriken:*",
+    "move": "Cho-Shuriken",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "77",
+      "hit": "Launch",
+      "blk": "-57"
+    },
+    "measured": {
+      "st": "22",
+      "act": "1",
+      "rec": "77",
+      "hit": "Launch",
+      "blk": "-42"
+    },
+    "deltas": {
+      "act": null,
+      "blk": 15
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl2f_00_init:91 timer0 {'LP': 64, 'HP': 64}",
+      "shl2f_00_init:92 timer1 {'LP': 100, 'HP': 100}",
+      "shl2f_00_move:202 timer1 {'LP': 1000, 'HP': 1000}"
+    ]
+  },
+  {
+    "char": "2f",
+    "name": "Silver Samurai",
+    "move_id": "sp_elem_k:*",
+    "move": "Toki-Rai / Toki-Hyo / Toki-En (P / LK / HK)",
+    "input": "214+KK/PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "96",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "95",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": -1
+    },
+    "note": "non_attack",
+    "code_timers": [
+      "pls2f_03_init:57 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}",
+      "pls2f_03_move:75 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}",
+      "pls2f_04_init:121 timer0 {'LP': 0, 'LK': 0, 'HP': 0, 'HK': 0}",
+      "pls2f_04_move:157 timer0 {'LP': 8, 'LK': 8, 'HP': 8, 'HK': 8}",
+      "elem_k_init:1639 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}"
+    ]
+  }
+]

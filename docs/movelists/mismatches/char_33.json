@@ -1,0 +1,241 @@
+[
+  {
+    "char": "33",
+    "name": "Iron Man",
+    "move_id": "norm_2hk",
+    "move": "Crouch HK",
+    "input": "2HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "3",
+      "rec": "36",
+      "hit": "Launch",
+      "blk": "-18"
+    },
+    "measured": {
+      "st": "11",
+      "act": "3",
+      "rec": "36",
+      "hit": "Launch",
+      "blk": "-16"
+    },
+    "deltas": {
+      "blk": 2
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "33",
+    "name": "Iron Man",
+    "move_id": "cmd_hp_lk",
+    "move": "Smart Bomb",
+    "input": "HP+LK",
+    "kind": "CMD",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "-",
+      "act": "-",
+      "rec": "65",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "rec": null
+    },
+    "note": "non_attack",
+    "code_timers": []
+  },
+  {
+    "char": "33",
+    "name": "Iron Man",
+    "move_id": "sp_repulsor:LP",
+    "move": "Repulsor Blast (LP)",
+    "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "7",
+      "act": "68(18)",
+      "rec": "8",
+      "hit": "KD",
+      "blk": "+7"
+    },
+    "measured": {
+      "st": "7",
+      "act": "68(18)",
+      "rec": "8",
+      "hit": "KD",
+      "blk": "-28"
+    },
+    "deltas": {
+      "blk": -35
+    },
+    "note": "",
+    "code_timers": [
+      "repulsor_init:1496 timer0 {'LP': 4, 'HP': 4}",
+      "repulsor_init:1497 timer1 {'LP': 8, 'HP': 12}",
+      "repulsor_shot:1518 timer1 {'LP': 8, 'HP': 12}",
+      "repulsor_shot:1521 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "33",
+    "name": "Iron Man",
+    "move_id": "sp_repulsor:HP",
+    "move": "Repulsor Blast (HP)",
+    "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "81(21)",
+      "rec": "11",
+      "hit": "KD",
+      "blk": "+4"
+    },
+    "measured": {
+      "st": "11",
+      "act": "81(21)",
+      "rec": "11",
+      "hit": "KD",
+      "blk": "-36"
+    },
+    "deltas": {
+      "blk": -40
+    },
+    "note": "",
+    "code_timers": [
+      "repulsor_init:1496 timer0 {'LP': 4, 'HP': 4}",
+      "repulsor_init:1497 timer1 {'LP': 8, 'HP': 12}",
+      "repulsor_shot:1518 timer1 {'LP': 8, 'HP': 12}",
+      "repulsor_shot:1521 timer0 {'LP': 40, 'HP': 40}"
+    ]
+  },
+  {
+    "char": "33",
+    "name": "Iron Man",
+    "move_id": "sp_unibeam:LP",
+    "move": "Unibeam (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "18",
+      "act": "-",
+      "rec": "41",
+      "hit": "+3",
+      "blk": "+9"
+    },
+    "measured": {
+      "st": "18",
+      "act": "1",
+      "rec": "41",
+      "hit": "-5",
+      "blk": "+1"
+    },
+    "deltas": {
+      "act": null,
+      "hit": -8,
+      "blk": -8
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl33_00_head_init:101 timer0 {'LP': 1, 'HP': 1}",
+      "unibeam_move:1331 timer0 {'LP': 10, 'HP': 10}",
+      "unibeam_wait:1343 cancel_timer {'LP': 16, 'HP': 16}",
+      "unibeam_air_init:1394 timer1 {'LP': 0, 'HP': 0}",
+      "unibeam_air_move:1406 timer0 {'LP': 10, 'HP': 10}",
+      "unibeam_air_shot:1429 timer0 {'LP': 28, 'HP': 28}"
+    ]
+  },
+  {
+    "char": "33",
+    "name": "Iron Man",
+    "move_id": "sp_unibeam:HP",
+    "move": "Unibeam (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "25",
+      "act": "-",
+      "rec": "58",
+      "hit": "-1",
+      "blk": "+5"
+    },
+    "measured": {
+      "st": "25",
+      "act": "1",
+      "rec": "58",
+      "hit": "-6",
+      "blk": "+0"
+    },
+    "deltas": {
+      "act": null,
+      "hit": -5,
+      "blk": -5
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl33_00_head_init:101 timer0 {'LP': 1, 'HP': 1}",
+      "unibeam_move:1331 timer0 {'LP': 10, 'HP': 10}",
+      "unibeam_wait:1343 cancel_timer {'LP': 16, 'HP': 16}",
+      "unibeam_air_init:1394 timer1 {'LP': 0, 'HP': 0}",
+      "unibeam_air_move:1406 timer0 {'LP': 10, 'HP': 10}",
+      "unibeam_air_shot:1429 timer0 {'LP': 28, 'HP': 28}"
+    ]
+  },
+  {
+    "char": "33",
+    "name": "Iron Man",
+    "move_id": "sp_proton:*",
+    "move": "Proton Cannon",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "14",
+      "act": "-",
+      "rec": "199",
+      "hit": "Launch",
+      "blk": "-52"
+    },
+    "measured": {
+      "st": "14",
+      "act": "1",
+      "rec": "199",
+      "hit": "KD",
+      "blk": "-31"
+    },
+    "deltas": {
+      "act": null,
+      "hit": null,
+      "blk": 21
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl33_04_head_init:100 timer0 {'LP': 4, 'HP': 4}",
+      "shl33_04_open:146 timer1 {'LP': 0, 'HP': 0}",
+      "proton_shot:1798 timer0 {'LP': 120, 'HP': 120}",
+      "proton_shot:1799 timer1 {'LP': 0, 'HP': 0}",
+      "proton_hold:1820 timer0 {'LP': 10, 'HP': 10}"
+    ]
+  }
+]

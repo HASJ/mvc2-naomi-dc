@@ -1,0 +1,322 @@
+[
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "norm_5hp",
+    "move": "Stand HP",
+    "input": "5HP",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "3",
+      "rec": "16",
+      "hit": "Launch",
+      "blk": "-6"
+    },
+    "measured": {
+      "st": "11",
+      "act": "3",
+      "rec": "32",
+      "hit": "Launch",
+      "blk": "-22"
+    },
+    "deltas": {
+      "rec": 16,
+      "blk": -16
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "norm_jmp",
+    "move": "Jump MP",
+    "input": "j.MP",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "2",
+      "rec": "9",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0b00",
+    "code_timers": []
+  },
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "norm_jmk",
+    "move": "Jump MK",
+    "input": "j.MK",
+    "kind": "NORM",
+    "air": true,
+    "status": "RANGE_UNPROVEN",
+    "computed": {
+      "st": "7",
+      "act": "2",
+      "rec": "15",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": null,
+    "deltas": {},
+    "note": "chain_not_air,first=0c00",
+    "code_timers": []
+  },
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "sp_bone:LP",
+    "move": "Bone-merang (LP)",
+    "input": "236+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "28",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "37",
+      "act": "1",
+      "rec": "13",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "deltas": {
+      "st": 15,
+      "act": null,
+      "rec": -15
+    },
+    "note": "st_from_hit,whiffed,unblocked",
+    "code_timers": [
+      "shl16_00_init:114 timer0 {'LP': 16, 'HP': 16}",
+      "shl16_00_init:116 timer1 {'LP': 0, 'HP': 0}",
+      "shl16_00_fly:165 timer0 {'LP': 60, 'HP': 60}",
+      "shl16_00_strike:192 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "sp_bone:HP",
+    "move": "Bone-merang (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "-",
+      "rec": "28",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "37",
+      "act": "1",
+      "rec": "13",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "deltas": {
+      "st": 15,
+      "act": null,
+      "rec": -15
+    },
+    "note": "st_from_hit,whiffed,unblocked",
+    "code_timers": [
+      "shl16_00_init:114 timer0 {'LP': 16, 'HP': 16}",
+      "shl16_00_init:116 timer1 {'LP': 0, 'HP': 0}",
+      "shl16_00_fly:165 timer0 {'LP': 60, 'HP': 60}",
+      "shl16_00_strike:192 timer1 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "sp_ricochet:LK",
+    "move": "Ricochet Slash (LK)",
+    "input": "214+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "41",
+      "act": "4",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "40",
+      "act": "21",
+      "rec": "16",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "st": -1,
+      "act": 17
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": [
+      "ricochet_turn:1232 timer0 {'LK': 3, 'HK': 3}",
+      "ricochet_turn:1233 timer1 {'LK': 0, 'HK': 0}",
+      "ricochet_atck:1254 timer1 {'LK': 1, 'HK': 1}",
+      "ricochet_atck:1282 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "sp_ricochet:HK",
+    "move": "Ricochet Slash (HK)",
+    "input": "214+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "41",
+      "act": "4",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "48",
+      "act": "4",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-35"
+    },
+    "deltas": {
+      "st": 7,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "ricochet_turn:1232 timer0 {'LK': 3, 'HK': 3}",
+      "ricochet_turn:1233 timer1 {'LK': 0, 'HK': 0}",
+      "ricochet_atck:1254 timer1 {'LK': 1, 'HK': 1}",
+      "ricochet_atck:1282 timer1 {'LK': 0, 'HK': 0}"
+    ]
+  },
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "sp_ride:*",
+    "move": "Ride and Slash",
+    "input": "63214+P",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "30",
+      "act": "15",
+      "rec": "16",
+      "hit": "-6",
+      "blk": "-38"
+    },
+    "measured": {
+      "st": "30",
+      "act": "15",
+      "rec": "16",
+      "hit": "KD",
+      "blk": "-30"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 8
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "sp_stinger:*",
+    "move": "Stinger Bones",
+    "input": "236+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "28",
+      "act": "-",
+      "rec": "80",
+      "hit": "-56",
+      "blk": "-63"
+    },
+    "measured": {
+      "st": "28",
+      "act": "-",
+      "rec": "80",
+      "hit": "KD",
+      "blk": "-37"
+    },
+    "deltas": {
+      "hit": null,
+      "blk": 26
+    },
+    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "code_timers": [
+      "shl16_03_init:72 timer0 {'LP': 0, 'HP': 0}",
+      "pls16_04_move:79 timer0 {'LP': 30, 'HP': 30}",
+      "shl16_03_move:92 timer0 {'LP': 1, 'HP': 1}",
+      "shl16_03_move:104 timer0 {'LP': 0, 'HP': 0}",
+      "stinger_move:1566 timer0 {'LP': 0, 'HP': 0}"
+    ]
+  },
+  {
+    "char": "16",
+    "name": "Marrow",
+    "move_id": "sp_burst:*",
+    "move": "Bone Burst",
+    "input": "214+PP",
+    "kind": "HYPER",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "29",
+      "act": "1",
+      "rec": "50",
+      "hit": "Launch",
+      "blk": "-6"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "shl16_01_init:103 timer1 {'LP': 1, 'HP': 1}",
+      "shl16_01_init:118 timer0 {'LP': 0, 'HP': 0}",
+      "shl16_01_move:134 timer1 {'LP': 0, 'HP': 0}",
+      "burst_init:1644 timer0 {'LP': 16, 'HP': 16}",
+      "burst_j_init:1754 timer0 {'LP': 16, 'HP': 16}"
+    ]
+  }
+]

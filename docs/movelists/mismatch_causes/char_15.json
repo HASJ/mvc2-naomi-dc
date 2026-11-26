@@ -1,0 +1,27 @@
+{
+ "15:norm_2hk": {
+  "cause": "Amingo's crouching kick resets its hit flags once, in crouch_kick, and crouch_kick_move only steps the animation, so the second boxed run (row 7 of pl15_crouch_k_02, ticks 19 to 21) cannot hit again. In the block trace the one block is the first run's, on move tick 10, and the box comes back with no second hit stop. The model times the advantage from the start of the last boxed run, tick 19 (row 7), which places guard contact nine ticks later than the game. The hit stop now matches the game: at a stop of 12 the model's gain is 5, and the trace's block pass runs 46 ticks against the whiff's 39, so the stop costs the attacker 7 of its 12 ticks and the clock gains the same five. With 39 ticks in all, a gain of 5 and a blockstun of 18, contact on tick 19 leaves 16 ticks (+2) and contact on tick 10 leaves 25 (-7): the 9 ticks of contact placement are the whole gap.",
+  "source": "data/char_15.c:391-406; src/s_pl15.c:404-431,606-609; tools/move_editor/frame_data.py:568-578,1257-1267; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-15-new.txt:22,43,77-78,205,230,253,260-262",
+  "kind": "residual"
+ },
+ "15:norm_2hp": {
+  "cause": "Amingo's 2HP re-arms ATCK_CROUCH_HP when cg_flag1 is set, and the re-armed box 77 sits 202 dots in front of him, so it only meets a body between 138 and 266 dots away. On hit Ryu stands 132 dots away at ticks 25 to 28, the re-armed hit misses, and the last hit is tick 9 with 12 ticks of hit stop and a gain of 4: 32 ticks remain and 25 - 32 = -7 against +9. On block the pushback leaves Ryu 142 dots away, the re-armed hit connects, and the column matches.",
+  "source": "src/s_pl15.c:586-596; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/pl_dmg.c:746-767; src/pl_dmg.c:918-959; src/chrdef.c:14-19; src/pl_main.c:907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184",
+  "kind": "situational"
+ },
+ "15:sp_midori:HP": {
+  "cause": "Amingo's Midori no Kanki leaves 21:10 on its type 1 row at tick 15, and midori_start sets timer0 = 24; midori_rise, midori_fall and midori_land each take one from it, and when it goes below 0 at tick 40 midori_land plays 21:11 from row 5, 9 rows of 3 ticks, for a total of 66. The routine run stops at line 1647, on the local VEC3 ofs it does not hold, so the row keeps 21:10's own active time of 2 and recovery of 12. The game's air rows keep the box to tick 39, the measured active time of 27(17), and the 66 ticks give the measured recovery of 27.",
+  "source": "src/s_pl15.c:1612-1663; src/s_pl15.c:1666-1700; src/s_pl15.c:1703-1712; src/s_pl15.c:1715-1739; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
+ "15:sp_midori:LP": {
+  "cause": "Amingo's Midori no Kanki leaves 21:10 on its type 1 row at tick 15, and midori_start sets timer0 = 32; midori_rise, midori_fall and midori_land each take one from it, and when it goes below 0 at tick 48 midori_land plays 21:11 from row 5, 9 rows of 3 ticks, for a total of 74. The routine run stops at line 1637, on the local VEC3 ofs it does not hold, so the row keeps 21:10's own active time of 2 and recovery of 12. The game's air rows keep the box to tick 47, the measured active time of 35(25), and the 74 ticks give the measured recovery of 27.",
+  "source": "src/s_pl15.c:1612-1663; src/s_pl15.c:1666-1700; src/s_pl15.c:1703-1712; src/s_pl15.c:1715-1739; tools/move_editor/frame_data.py:698-700",
+  "kind": "residual"
+ },
+ "15:sp_okite:*": {
+  "cause": "Amingo's Shokubutsu no Okite sends a vine (shl15_02) that sets Amingo's routine_2 to the catch path when pl_sp_catch_ck takes the opponent, and sets his timer0 to 0 when the hit is not a catch, which ends okite_reach_wait on the next call and plays the short miss animation (shl15_02.c:126-146; s_pl15.c:1411-1431). So the busy time depends on the pass: 279 ticks in the hit pass, 38 in the block pass and 323 in the far pass, where the vine also catches (trace-15.txt lines 877, 1040 and 461). The measured rec 258 is the hit pass's, and the measured +0 is the block pass's, where the defender and Amingo are free on the same tick (line 1038); the model has one busy time for every pass (rec 246), so it cannot give both. The startup column (22 against 21) is not traced.",
+  "source": "src/shl15_02.c:113-153; src/s_pl15.c:1382-1431; handoff/trace-15.txt line 461; handoff/trace-15.txt line 877; handoff/trace-15.txt line 1038; handoff/trace-15.txt line 1040",
+  "kind": "residual"
+ }
+}
