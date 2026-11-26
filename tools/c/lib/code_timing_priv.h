@@ -184,6 +184,10 @@ void ct_interp_free(CtInterp *it); /* frees every state it made, too */
 CtStatus ct_interp_run_entry(CtInterp *it, const char *name, CtState *state, CtStates *out);
 /* marks: whether it holds True and whether it holds False; returns whether it is not empty. */
 bool ct_interp_marks(const CtInterp *it, bool *has_true, bool *has_false);
+/* it.steps: the statements the runs of it have stepped so far. */
+int64_t ct_interp_steps(const CtInterp *it);
+/* _Interp.refine(text, st, fr, truth): records in st the values the outcome truth of the condition text fixes. */
+CtStatus ct_interp_refine(CtInterp *it, const char *text, CtState *st, const CtFrame *fr, bool truth);
 
 /* A subclass of _Interp (shot_hit's _RegInterp): the methods it overrides, each optional, called with ctx.
  *   reaches      replaces reaches(name).
@@ -244,6 +248,9 @@ typedef struct CtRepoIndex CtRepoIndex;
 CtRepoIndex *ct_repo_index_new(const char *root); /* _RepoIndex(root) */
 CtRepoIndex *ct_repo_index_empty(void);
 void ct_repo_index_macros(CtRepoIndex *idx, const char *text); /* _RepoIndex.macros */
+/* idx.defs[name].append((params, body, is_macro)), with copies, for a test's hand-given index; before the first
+ * touches. */
+void ct_repo_index_add(CtRepoIndex *idx, const char *name, const StrList *params, const char *body, bool is_macro);
 void ct_repo_index_solve(CtRepoIndex *idx);
 /* touches: false for None. */
 bool ct_repo_index_touches(CtRepoIndex *idx, const char *name, CtReach *out);
@@ -263,6 +270,9 @@ const char *ct_repo_index_def_body(const CtRepoIndex *idx, const char *name, siz
  * ct_work_entries_free, also after a refusal. */
 CtStatus ct_work_entries(const StrMap *funcs, StrMap *out);
 void ct_work_entries_free(StrMap *m);
+/* A test's stand-in for a mock of _work_entries that raises Unsupported("edited data"): while on, ct_work_entries
+ * gives that refusal. */
+void ct_test_set_work_entries_unsupported(bool on);
 /* _node_text, malloc'ed. */
 char *ct_node_text(const CtNode *n);
 

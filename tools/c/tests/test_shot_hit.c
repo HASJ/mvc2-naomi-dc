@@ -6,8 +6,13 @@
  * prints for it. A case's routines come from the test's own text (csrc_parse_functions, its tables from
  * csrc_parse_tables) or from a file of the repo (move_catalog_src_load). A text argument is a file's stripped text or a
  * text of the test's own. boxed(g, a) answers what the Python test's function answered for each pair the call asked.
- * A call made while a Python test mocks a reader is not a case: the C has no such seam. After the cases,
- * test_compute_advantage holds the seven ComputeAdvantageTests with the Python's literals. */
+ * A call made while a Python test mocks a reader is not a case. After the cases, test_compute_advantage holds the seven
+ * ComputeAdvantageTests with the Python's literals, and the cases that mock a reader follow with the test switches of
+ * shot_hit_priv.h and code_timing_priv.h: RegisterLagSyntheticTests' two (test_a_call_that_may_register_is_none,
+ * test_a_helper_the_index_cannot_read_is_none) and ShotRowTests' readers_none and reader_error as one case.
+ *
+ * The other ShotRowTests pin rows of real pages and are not ported: the suite pages_generated compares every generated
+ * file with the tracked one. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -18,7 +23,9 @@
 #include "dump_sh.h"
 #include "frame_data.h"
 #include "move_catalog_src.h"
+#include "pages_shared.h"
 #include "shot_hit.h"
+#include "shot_hit_priv.h"
 #include "test.h"
 #include "util.h"
 
@@ -312,8 +319,104 @@ static void test_compute_advantage(void)
     frame_data_map_free(&ref);
 }
 
+/* ---- RegisterLagSyntheticTests: the two cases that mock a reader ---- */
+
+#define SH_SET \
+    "void *s_set( PLAYER_WORK *pl_w )\n{\n\tPLAYER_WORK *ew ;\n" \
+    "\tew = work_get( 0, W_SHL, LIST_TOP ) ;\n\tew->work_func = s_main ;\n\tew->master_w = pl_w ;\n\treturn ew ;\n}\n\n"
+#define SH_MAIN \
+    "static void s_main( PLAYER_WORK *ew )\n{\n" \
+    "\tstatic void ( *s_jmp[] )( PLAYER_WORK *ew ) = {\n\t\ts_init, s_move, s_hit,\n\t} ;\n\n" \
+    "\ts_jmp[ew->routine_0]( ew ) ;\n}\n\n"
+#define SH_ATCK "\tew->atck_flag = HIT_ON | HIT_SHOT ;\n"
+#define SH_SETANIM "\tpl_char_set( ew, 21, 11 ) ;\n"
+#define SH_MOVE_REG "\tpl_char_move( ew ) ;\n\thit_work_set( ew ) ;\n"
+#define SH_HELPER "\tsome_helper( ew ) ;\n"
+
+/* _src(init, move): the shot's routines with these lines in s_init and s_move */
+static char *synthetic_src(const char *init, const char *move)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    sb_puts(&sb, SH_SET SH_MAIN "static void s_init( PLAYER_WORK *ew )\n{\n\tew->routine_0 ++ ;\n");
+    sb_puts(&sb, init);
+    sb_puts(&sb, "}\n\nstatic void s_move( PLAYER_WORK *ew )\n{\n");
+    sb_puts(&sb, move);
+    sb_puts(&sb, "}\n\nstatic void s_hit( PLAYER_WORK *ew )\n{\n\tpl_char_set( ew, 21, 13 ) ;\n}\n");
+    return sb_take(&sb);
+}
+
+static int boxed_true(void *ctx, int64_t g, int64_t a)
+{
+    (void)ctx, (void)g, (void)a;
+    return 1;
+}
+
+/* _lag(src): shot_register_lag from s_hit, with boxed always True and consts {}; false for None */
+static bool synthetic_lag(const char *init, const char *move, int64_t *out)
+{
+    char *src = synthetic_src(init, move);
+    StrMap funcs = csrc_parse_functions(src), tables = csrc_parse_tables(src, NULL), consts;
+    StrList anchors = {0};
+    bool found;
+    smap_init(&consts);
+    strlist_push(&anchors, "s_hit");
+    code_timing_log_clear();
+    found = shot_hit_register_lag(&funcs, &anchors, boxed_true, NULL, &tables, &consts, src, out);
+    code_timing_log_clear();
+    code_timing_reader_caches_clear();
+    strlist_free(&anchors);
+    smap_free(&consts);
+    csrc_tables_free(&tables);
+    csrc_funcs_free(&funcs);
+    free(src);
+    return found;
+}
+
+static void test_register_lag_with_a_mocked_reader(void)
+{
+    int64_t lag = -1;
+    calc_root_set(test_root());
+
+    /* test_a_call_that_may_register_is_none: runs_hit_work_set mocked to True */
+    sh_test_set_runs_hit_work_set(1);
+    CHECK(!synthetic_lag(SH_ATCK SH_SETANIM SH_HELPER, "", &lag));
+    sh_test_set_runs_hit_work_set(-1);
+
+    /* test_a_helper_the_index_cannot_read_is_none: the Python empties the repository index, so runs_hit_work_set gives
+     * None, which the caller reads as True. The C always builds the index and has no None: the case sets the answer
+     * True. The Python's mock of _repo_touches (frozenset(): the helper touches no parameter) is not reproduced: the
+     * helper is in no file, and comes before the shot is armed. */
+    sh_test_set_runs_hit_work_set(1);
+    CHECK(!synthetic_lag(SH_HELPER SH_ATCK SH_SETANIM, SH_MOVE_REG, &lag));
+    sh_test_set_runs_hit_work_set(-1);
+    /* the control: with the index read, the same routines give a lag of 1 */
+    lag = -1;
+    CHECK(synthetic_lag(SH_HELPER SH_ATCK SH_SETANIM, SH_MOVE_REG, &lag));
+    CHECK_INT_EQ(lag, 1);
+}
+
+/* ---- ShotRowTests.test_readers_none_keep_todays_numbers and test_reader_error_keeps_todays_numbers ----
+ * One case on one move (Ken's sp_hadou:LP, BEFORE's -16/-23; with the readers it computes -11/-18). Each class is
+ * checked on a fresh build of page 27: shot_owner_stop and shot_register_lag giving None, then _work_entries raising
+ * Unsupported("edited data"). */
+
+static void test_shot_row_readers_none_or_error(void)
+{
+    sh_test_set_readers_none(true);
+    pages_shared_check_fresh_row(0x27, "sp_hadou:LP", "-16", "-23");
+    sh_test_set_readers_none(false);
+
+    ct_test_set_work_entries_unsupported(true);
+    pages_shared_check_fresh_row(0x27, "sp_hadou:LP", "-16", "-23");
+    ct_test_set_work_entries_unsupported(false);
+    code_timing_log_clear();
+}
+
 void suite_shot_hit(void)
 {
     test_cases();
     test_compute_advantage();
+    test_register_lag_with_a_mocked_reader();
+    test_shot_row_readers_none_or_error();
 }

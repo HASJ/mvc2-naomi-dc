@@ -5,7 +5,10 @@
  * tests make, with the result line and the unknown_log lines lib/dump_ct.c prints for it (the printer the sweep and the
  * replay compare). A case's routines come from the test's own text (csrc_parse_functions) or from a file of the repo
  * (move_catalog_src_load). After the replay come the cases that read the reader's helpers of code_timing_priv.h
- * (_RepoIndex, _repo_touches, _work_entries) and the sweep of EveryInitTests, with the Python's literals. */
+ * (_RepoIndex, _repo_touches, _work_entries), the cases that read the interpreter (it.steps of
+ * HandoverSyntheticTests.test_an_expression_without_a_call_does_not_fork, the index of hand-given definitions of
+ * RepoIndexAliasTests.test_an_alias_or_a_cast_of_the_parameter_counts, and the three RefineTests) and the sweep of
+ * EveryInitTests, with the Python's literals. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -323,11 +326,131 @@ static void test_every_init(void)
     free(dir);
 }
 
+/* ---- the cases that read the interpreter (code_timing_priv.h) ---- */
+
+/* HandoverSyntheticTests.test_an_expression_without_a_call_does_not_fork */
+static void test_an_expression_without_a_call_does_not_fork(void)
+{
+    StrBuf sb;
+    StrMap funcs, consts;
+    CtAnim target = {21, 6};
+    CtInterp *it;
+    CtStates out = {0};
+    CtStatus st;
+    sb_init(&sb);
+    sb_puts(&sb, "static void a_init( PLAYER_WORK *pl_w )\n{\n");
+    for (int i = 0; i < 14; i++) sb_printf(&sb, "\tpl_w->v%d = pl_w->a%d ? 1 : 2 ;\n", i, i);
+    sb_puts(&sb, "\tpl_char_set( pl_w, Char_Special, 6 ) ;\n}\n");
+    funcs = csrc_parse_functions(sb.s);
+    smap_init(&consts);
+    smap_set(&consts, "Char_Special", smap_val_i(21)); /* SPECIAL21 */
+    it = ct_interp_new(&funcs, NULL, &consts, &target, false, NULL, NULL);
+    st = ct_interp_run_entry(it, "a_init", NULL, &out);
+    CHECK_INT_EQ((int64_t)st, (int64_t)CT_OK);
+    if (st == CT_OK) {
+        CHECK_INT_EQ((int64_t)out.n, 1); /* 2**14 paths if each ternary forked */
+        ct_states_free(it, &out);
+    }
+    CHECK(ct_interp_steps(it) < 100);
+    ct_interp_free(it);
+    code_timing_reader_caches_clear();
+    smap_free(&consts);
+    csrc_funcs_free(&funcs);
+    sb_free(&sb);
+}
+
+/* RepoIndexAliasTests.test_an_alias_or_a_cast_of_the_parameter_counts, on an index of hand-given definitions */
+static void test_an_alias_or_a_cast_of_the_parameter_counts(void)
+{
+    static const struct {
+        const char *name, *params[2], *body;
+        uint64_t touches; /* bit i: parameter i */
+    } defs[] = {
+        {"by_alias", {"pl_w", "n"}, "{ PLAYER_WORK *p = pl_w ;\n pl_char_set( p, Char_Special, n ) ; }", 3},
+        {"by_cast", {"pl_w", NULL}, "{ pl_char_move( ( PLAYER_WORK * )pl_w ) ; }", 1},
+        {"by_field", {"pl_w", NULL}, "{ pl_char_set( pl_w->target_w, Char_Stand, 0 ) ; }", 1},
+        {"direct", {"a", "pl_w"}, "{ pl_char_set( pl_w, Char_Stand, 0 ) ; }", 2}, /* an exact parameter is told apart */
+        {"none", {"pl_w", NULL}, "{ pl_w->x = 1 ; }", 0},
+    };
+    CtRepoIndex *idx = ct_repo_index_empty();
+    for (size_t i = 0; i < N_OF(defs); i++) {
+        StrList params = {0};
+        for (size_t k = 0; k < 2 && defs[i].params[k]; k++) strlist_push(&params, defs[i].params[k]);
+        ct_repo_index_add(idx, defs[i].name, &params, defs[i].body, false);
+        strlist_free(&params);
+    }
+    for (size_t i = 0; i < N_OF(defs); i++) {
+        CtReach r;
+        bool found = ct_repo_index_touches(idx, defs[i].name, &r);
+        CHECK(found);
+        if (found) {
+            CHECK(!r.neg);
+            CHECK_INT_EQ((int64_t)r.bits, (int64_t)defs[i].touches);
+        }
+    }
+    ct_repo_index_free(idx);
+}
+
+typedef struct {
+    const char *key;
+    int64_t val;
+} RefineEnt;
+
+/* RefineTests._refine: refine(text, st, fr, truth) on a state with env and the frame ("f", None, {"pl_w": _OBJ}, 0,
+ * (), {}); st.env must be want. */
+static void check_refine(const char *text, bool truth, const RefineEnt *env, size_t nenv, const RefineEnt *want,
+                         size_t nwant)
+{
+    StrMap funcs, bind, tables;
+    CtInterp *it;
+    CtState *st;
+    CtFrame fr;
+    smap_init(&funcs);
+    smap_init(&bind);
+    smap_init(&tables);
+    smap_set(&bind, "pl_w", smap_val_p((void *)calc_sym(CT_OBJ)));
+    it = ct_interp_new(&funcs, NULL, NULL, NULL, false, NULL, NULL);
+    st = ct_state_new(it);
+    for (size_t i = 0; i < nenv; i++) ct_state_set(st, calc_sym(env[i].key), true, env[i].val);
+    fr.name = calc_sym("f");
+    fr.fn = NULL;
+    fr.bind = &bind;
+    fr.depth = 0;
+    fr.stack = NULL;
+    fr.tables = &tables;
+    CHECK_INT_EQ((int64_t)ct_interp_refine(it, text, st, &fr, truth), (int64_t)CT_OK);
+    CHECK_INT_EQ((int64_t)st->env.n, (int64_t)nwant);
+    for (size_t i = 0; i < nwant; i++) {
+        bool known = false;
+        int64_t v = 0;
+        CHECK(ct_state_get(st, calc_sym(want[i].key), &known, &v) && known);
+        CHECK_INT_EQ(v, want[i].val);
+    }
+    ct_interp_free(it);
+    smap_free(&tables);
+    smap_free(&bind);
+    smap_free(&funcs);
+}
+
+static void test_refine(void)
+{
+    static const RefineEnt timer[] = {{"O.timer0", 2}}, both[] = {{"O.routine_2", 1}, {"O.timer0", 2}};
+    /* test_a_true_or_records_nothing */
+    check_refine("pl_w->routine_2 == 1 || pl_w->timer0 == 2", true, NULL, 0, NULL, 0);
+    /* test_a_false_and_records_only_what_it_does_not_overwrite */
+    check_refine("pl_w->routine_2 != 1 && pl_w->timer0 == 2", false, timer, N_OF(timer), timer, N_OF(timer));
+    /* test_a_true_and_records_both_terms */
+    check_refine("pl_w->routine_2 == 1 && pl_w->timer0 == 2", true, NULL, 0, both, N_OF(both));
+}
+
 void suite_code_timing(void)
 {
     test_answers();
     calc_root_set(test_root());
     test_repo_index();
     test_work_entries();
+    test_an_expression_without_a_call_does_not_fork();
+    test_an_alias_or_a_cast_of_the_parameter_counts();
+    test_refine();
     test_every_init();
 }

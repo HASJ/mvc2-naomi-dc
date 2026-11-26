@@ -528,6 +528,13 @@ static CtStatus hook_engine_call(void *ctx, CtInterp *it, const char *name, cons
 /* runs_hit_work_set: whether a routine the repository index reaches from name (itself included) through the calls in
  * its definitions names hit_work_set. The Python's search with its stack finds the same: a path cut at a routine already
  * on the stack is searched from that routine. The index is always built here, so None does not occur. */
+static int runs_hit_work_set_answer = -1; /* sh_test_set_runs_hit_work_set */
+
+void sh_test_set_runs_hit_work_set(int answer)
+{
+    runs_hit_work_set_answer = answer;
+}
+
 static bool runs_hit_work_set(RegCtx *rc, const char *name)
 {
     SmapVal v;
@@ -535,6 +542,7 @@ static bool runs_hit_work_set(RegCtx *rc, const char *name)
     StrMap seen;
     StrList todo = {0};
     bool found = false;
+    if (runs_hit_work_set_answer >= 0) return runs_hit_work_set_answer != 0;
     if (smap_get(&rc->hits, name, &v)) return v.i != 0;
     idx = ct_repo_index_current();
     smap_init(&seen);
@@ -828,6 +836,7 @@ bool shot_hit_register_lag(const StrMap *funcs, const StrList *anchors, ShotBoxe
     size_t i = 0;
     const char *entry;
     SmapVal ev;
+    if (sh_test_readers_none()) return false;
     sh_funcs_init(&f, funcs, tables);
     if (!sh_family(&f, anchors, &family, &roots)) {
         sh_funcs_free(&f);

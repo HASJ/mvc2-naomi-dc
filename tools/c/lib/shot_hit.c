@@ -643,6 +643,18 @@ CtStatus sh_shot_names(ShFuncs *f, const StrMap *family, const StrList *roots, S
 
 /* ---- Cause A: shot_owner_stop ---- */
 
+static bool readers_none; /* sh_test_set_readers_none */
+
+void sh_test_set_readers_none(bool on)
+{
+    readers_none = on;
+}
+
+bool sh_test_readers_none(void)
+{
+    return readers_none;
+}
+
 int shot_hit_owner_stop(const StrMap *funcs, const StrList *anchors, const StrMap *tables)
 {
     ShFuncs f;
@@ -652,6 +664,7 @@ int shot_hit_owner_stop(const StrMap *funcs, const StrList *anchors, const StrMa
     bool copy = false, none = false;
     CtStatus st;
     int out;
+    if (readers_none) return -1;
     sh_funcs_init(&f, funcs, tables);
     if (!sh_family(&f, anchors, &family, &roots)) {
         sh_funcs_free(&f);

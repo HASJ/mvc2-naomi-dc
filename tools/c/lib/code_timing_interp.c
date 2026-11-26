@@ -490,6 +490,11 @@ CtInterp *ct_interp_new(const StrMap *funcs, const StrMap *tables, const StrMap 
     return it;
 }
 
+int64_t ct_interp_steps(const CtInterp *it)
+{
+    return it->steps;
+}
+
 void ct_interp_free(CtInterp *it)
 {
     size_t i = 0;
@@ -1363,7 +1368,7 @@ static CtStatus ct_interp_run_switch(CtInterp *it, const CtNode *n, const CtStat
     return CT_OK;
 }
 
-static CtStatus ct_interp_refine(CtInterp *it, const char *text, CtState *st, const CtFrame *fr, bool truth);
+CtStatus ct_interp_refine(CtInterp *it, const char *text, CtState *st, const CtFrame *fr, bool truth);
 
 static CtStatus ct_interp_split(CtInterp *it, const char *text, const CtStates *states, const CtFrame *fr, CtStates *yes, CtStates *no)
 {
@@ -1416,7 +1421,7 @@ static void ct_interp_known(const CtFrame *fr, CtState *st, const char *name, in
     }
 }
 
-static CtStatus ct_interp_refine(CtInterp *it, const char *text, CtState *st, const CtFrame *fr, bool truth)
+CtStatus ct_interp_refine(CtInterp *it, const char *text, CtState *st, const CtFrame *fr, bool truth)
 {
     char *t = util_py_strip(text);
     StrList parts;
@@ -2678,6 +2683,14 @@ CtRepoIndex *ct_repo_index_empty(void)
     CtRepoIndex *idx = util_xcalloc(1, sizeof *idx);
     smap_init(&idx->index);
     return idx;
+}
+
+void ct_repo_index_add(CtRepoIndex *idx, const char *name, const StrList *params, const char *body, bool is_macro)
+{
+    StrList p = {0};
+    if (idx->solved) util_die("code_timing: ct_repo_index_add after the index was solved");
+    for (size_t i = 0; i < params->n; i++) strlist_push(&p, params->v[i]);
+    repo_add(idx, name, p, util_xstrdup(body), is_macro);
 }
 
 void ct_repo_index_free(CtRepoIndex *idx)

@@ -858,10 +858,21 @@ static char *node_text(const CtNode *n)
 
 /* ---- the helpers another module of the port reads (shot_hit) ---- */
 
+static bool work_entries_unsupported; /* ct_test_set_work_entries_unsupported */
+
+void ct_test_set_work_entries_unsupported(bool on)
+{
+    work_entries_unsupported = on;
+}
+
 CtStatus ct_work_entries(const StrMap *funcs, StrMap *out)
 {
     FuncTexts ft;
     CtStatus st;
+    if (work_entries_unsupported) {
+        smap_init(out);
+        return ct_unsupported("edited data");
+    }
     ft.funcs = funcs;
     smap_init(&ft.texts);
     st = work_entries(&ft, out);

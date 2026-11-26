@@ -35,4 +35,12 @@ void sh_bound_free(StrMap *bound);
 /* _hit_defines(): name -> SmapVal.i, cached by code_timing_source_root(). */
 const StrMap *sh_hit_defines(void);
 
+/* A test's stand-ins for the Python tests' mocks. sh_test_set_readers_none(true): shot_hit_owner_stop and
+ * shot_hit_register_lag give None, as with shot_owner_stop and shot_register_lag mocked to None. */
+void sh_test_set_readers_none(bool on);
+bool sh_test_readers_none(void);
+/* sh_test_set_runs_hit_work_set(1): _RegInterp.runs_hit_work_set answers True for every routine, as mocked; 0 False;
+ * -1 (the default) reads the index. */
+void sh_test_set_runs_hit_work_set(int answer);
+
 #endif
