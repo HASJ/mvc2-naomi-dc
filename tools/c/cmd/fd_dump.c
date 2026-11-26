@@ -1,0 +1,42 @@
+/* fd_dump: the text dumps of frame_data, compared with handoff/py/fd_load_dump.py.
+ *
+ *   fd_dump --root <repo> --out <dir> [--section load|fail] [--chars 00,01,...]
+ *
+ * load (the default) writes <out>/load/charXX.txt for every character (or those of --chars). fail reads the scratch
+ * root that handoff/fd_fail_setup.sh makes (pass it as --root) and writes <out>/fail/cases.txt. The line format is in
+ * the header comment of lib/dump_fd.c. */
+#include <stdio.h>
+#include <string.h>
+
+#include "dump_fd.h"
+#include "util.h"
+
+static void usage(void)
+{
+    fputs("usage: fd_dump --root <repo> --out <dir> [--section load|fail] [--chars 00,01,...]\n", stderr);
+}
+
+int main(int argc, char **argv)
+{
+    const char *root = NULL, *out = NULL, *section = "load", *chars = NULL;
+    for (int i = 1; i < argc; i++) {
+        const char *a = argv[i];
+        if (i + 1 < argc && !strcmp(a, "--root")) root = argv[++i];
+        else if (i + 1 < argc && !strcmp(a, "--out")) out = argv[++i];
+        else if (i + 1 < argc && !strcmp(a, "--section")) section = argv[++i];
+        else if (i + 1 < argc && !strcmp(a, "--chars")) chars = argv[++i];
+        else {
+            usage();
+            return 2;
+        }
+    }
+    if (!root || !out) {
+        usage();
+        return 2;
+    }
+    if (!util_mkdirs(out)) util_die("cannot create %s", out);
+    if (!strcmp(section, "load")) return dump_fd_load(root, out, chars);
+    if (!strcmp(section, "fail")) return dump_fd_fail(root, out);
+    usage();
+    return 2;
+}
