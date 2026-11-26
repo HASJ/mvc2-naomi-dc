@@ -79,6 +79,30 @@ static char *read_all_jobs(const char *jobs_dir)
     return sb_take(&sb);
 }
 
+/* text.splitlines(), without the line ends. */
+static StrList split_lines(const char *text)
+{
+    StrList lines = {0};
+    const char *p = text;
+    while (p && *p) {
+        const char *nl = strchr(p, '\n');
+        size_t len = nl ? (size_t)(nl - p) : strlen(p);
+        size_t keep = len && p[len - 1] == '\r' ? len - 1 : len;
+        char *line = util_xstrndup(p, keep);
+        strlist_push(&lines, line);
+        free(line);
+        p = nl ? nl + 1 : p + len;
+    }
+    return lines;
+}
+
+static bool has_line(const StrList *lines, const char *want)
+{
+    for (size_t i = 0; i < lines->n; i++)
+        if (!strcmp(lines->v[i], want)) return true;
+    return false;
+}
+
 /* ---- test_form_pages.py: SubsetWriteTests ---- */
 
 static void test_subset_write_jobs_index_and_mismatches(void)
@@ -151,11 +175,19 @@ static void test_subset_write_jobs_index_and_mismatches(void)
         gen_pages_free(&sub);
 
         jobs2 = read_all_jobs(outs.jobs);
-        CHECK(strstr(jobs2, "CHAR\t00\tChar 00") != NULL);
-        CHECK(strstr(jobs2, "CHAR\t05\tChar 05") != NULL);
-        CHECK(strstr(jobs2, "CHAR\t22\tChar 22") != NULL);
-        CHECK(strstr(jobs2, "JOB\tsp_x5:*\tSPEC\t236+P\tauto\tclose") != NULL);
-        CHECK(strstr(jobs2, "JOB\tsp_y:*\tSPEC\t214+K\tauto\tclose") != NULL);
+        {
+            static const char *const want_chars[] = {"CHAR\t00\tChar 00", "CHAR\t05\tChar 05", "CHAR\t22\tChar 22"};
+            StrList lines = split_lines(jobs2);
+            StrList chars = {0};
+            for (size_t i = 0; i < lines.n; i++)
+                if (util_startswith(lines.v[i], "CHAR")) strlist_push(&chars, lines.v[i]);
+            CHECK_INT_EQ((int64_t)chars.n, (int64_t)N_OF(want_chars));
+            for (size_t i = 0; i < chars.n && i < N_OF(want_chars); i++) CHECK_STR_EQ(chars.v[i], want_chars[i]);
+            CHECK(has_line(&lines, "JOB\tsp_x5:*\tSPEC\t236+P\tauto\tclose"));
+            CHECK(has_line(&lines, "JOB\tsp_y:*\tSPEC\t214+K\tauto\tclose"));
+            strlist_free(&chars);
+            strlist_free(&lines);
+        }
         free(jobs2);
     }
 
@@ -196,6 +228,8 @@ static void test_subset_write_jobs_index_and_mismatches(void)
 }
 
 /* ---- test_dhalsim_variants.py: DhalsimVariantsTests ---- */
+/* The editor tree case builds each EditorMove from a page row as editor_data._from_row does (category, label, input,
+ * move_id, states, atck_no, catalog_key, form: the fields state_groups reads). */
 
 static bool contains_ci(const char *hay, const char *needle)
 {
@@ -213,6 +247,31 @@ static bool contains_ci(const char *hay, const char *needle)
         if (i == nlen) return true;
     }
     return false;
+}
+
+/* str(row.recipe.get(key) or ""): the recipe's string at key, else "". */
+static const char *recipe_str(const GenRow *r, const char *key)
+{
+    const PyJson *v = r->recipe ? pyjson_obj_get(r->recipe, key) : NULL;
+    return v && pyjson_type(v) == PYJSON_STRING ? pyjson_get_str(v) : "";
+}
+
+/* editor_data._category(row): the recipe's kind first, then the section, "Command Normals" by default. */
+static const char *editor_category(const GenRow *r)
+{
+    static const char *const kinds[][2] = {
+        {"norm", "Normals"},  {"cmd", "Command Normals"},  {"combo", "Target Combos"}, {"throw", "Throws"},
+        {"spec", "Specials"}, {"followup", "Follow-ups"}, {"hyper", "Hypers"},
+    };
+    static const char *const secs[][2] = {
+        {"NORM", "Normals"}, {"CMD", "Command Normals"}, {"SPEC", "Specials"}, {"HYPER", "Hypers"},
+    };
+    const char *kind = recipe_str(r, "kind");
+    for (size_t i = 0; i < N_OF(kinds); i++)
+        if (!strcmp(kind, kinds[i][0])) return kinds[i][1];
+    for (size_t i = 0; i < N_OF(secs); i++)
+        if (!strcmp(r->sec, secs[i][0])) return secs[i][1];
+    return "Command Normals";
 }
 
 static void test_dhalsim_variants(void)
@@ -354,10 +413,7 @@ static void test_dhalsim_variants(void)
             const GenRow *r = &page.rows.v[i];
             SgEditorMove em;
             memset(&em, 0, sizeof em);
-            em.category = util_xstrdup(!strcmp(r->sec, "NORM") ? "Normals"
-                                       : !strcmp(r->sec, "CMD") ? "Command Moves"
-                                       : !strcmp(r->sec, "SPEC") ? "Specials"
-                                                                 : "Hypers");
+            em.category = util_xstrdup(editor_category(r));
             em.label = util_xstrdup(r->name);
             em.input = util_xstrdup(r->input);
             em.move_id = util_xstrdup(r->move_id);
@@ -367,7 +423,7 @@ static void test_dhalsim_variants(void)
             }
             em.has_atck_no = r->atck_no.present;
             em.atck_no = r->atck_no.value;
-            em.catalog_key = util_xstrdup("");
+            em.catalog_key = util_xstrdup(recipe_str(r, "key"));
             em.form = r->form ? util_xstrdup(r->form) : NULL;
             VEC_PUSH(&ems, em);
         }
