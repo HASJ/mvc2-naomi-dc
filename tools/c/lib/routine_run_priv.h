@@ -33,4 +33,38 @@ PyRe *rr_decl_re(void);
  * tuple in the Python). */
 bool rr_pure_expr(const RrExpr *n);
 
+/* ---- routine_run_machine.c ---- */
+
+RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMap *consts, const FdPlDatCharData *data,
+                          const RrRunOpts *opts, RrHooks *hooks);
+void rr_machine_free(RrMachine *m);
+RrStatus rr_load_row(RrMachine *m, RrWork *w, int32_t idx);
+RrStatus rr_char_set(RrMachine *m, RrWork *w, int64_t grp, int64_t no, int64_t frame);
+RrStatus rr_char_move(RrMachine *m, RrWork *w, int64_t *out);
+RrStatus rr_ev_int(RrMachine *m, const char *text, CalcMap *vars, const CFunc *fn, int64_t *out);
+RrStatus rr_run_main(RrMachine *m);
+void rr_snapshot(RrMachine *m, const CalcMap *vars, RrSnap *out);
+void rr_restore(RrMachine *m, const RrSnap *s, CalcMap *vars);
+void rr_snap_free(RrSnap *s);
+
+/* ---- routine_run_engine.c ---- */
+
+StrList rr_split_semicolons(const char *text);
+RrStatus rr_c_char_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rr_c_char_set2(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rr_c_char_move(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rr_c_end(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rr_c_hyper_start(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rr_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rr_c_renda_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rr_c_sp_catch_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rr_c_sp_ok_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rr_c_air_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+
+/* ---- routine_run_run.c ---- */
+
+PyRe *rr_assign_re(void);
+PyRe *rr_step_re(void);
+bool rr_is_keyword(const char *name);
+
 #endif

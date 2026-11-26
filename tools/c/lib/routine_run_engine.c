@@ -1,0 +1,286 @@
+/* routine_run_engine: _split_semicolons, _int and the core engine calls of routine_run.py (`_c_char_set`, `_c_char_set2`,
+ * `_c_char_move`, `_c_end`, `_c_hyper_start`, `_c_hit_reset`, `_c_renda_ck`, `_c_sp_catch_ck`, `custom_sp_types`,
+ * `_c_sp_ok_ck`, `_pl_akuma`, `_c_air_set`). */
+#include <stdlib.h>
+#include <string.h>
+
+#include "c_data.h"
+#include "csrc.h"
+#include "routine_run.h"
+#include "routine_run_priv.h"
+
+StrList rr_split_semicolons(const char *text)
+{
+    StrList out = {0};
+    StrBuf cur;
+    int depth = 0;
+    sb_init(&cur);
+    for (const char *p = text; *p; p++) {
+        char ch = *p;
+        if (ch == '(' || ch == '[' || ch == '{') depth++;
+        else if (ch == ')' || ch == ']' || ch == '}') depth--;
+        if (ch == ';' && depth == 0) {
+            strlist_push(&out, cur.s ? cur.s : "");
+            sb_clear(&cur);
+        } else {
+            sb_putc(&cur, ch);
+        }
+    }
+    strlist_push(&out, cur.s ? cur.s : "");
+    sb_free(&cur);
+    return out;
+}
+
+static RrStatus rr_int(CalcVal v, const char *what, int64_t *out)
+{
+    if (v.kind != CV_INT) return rr_unknown("an argument the run does not hold: %s", what);
+    *out = v.u.i;
+    return RS_OK;
+}
+
+RrStatus rr_c_char_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    int64_t grp = 0, anim = 0;
+    RrStatus st;
+    (void)self;
+    if (n < 3) return rr_internal("IndexError", "list index out of range");
+    if ((st = rr_int(args[1], "group", &grp)) != RS_OK) return st;
+    if ((st = rr_int(args[2], "animation", &anim)) != RS_OK) return st;
+    if ((st = rr_char_set(m, w, grp, anim, 0)) != RS_OK) return st;
+    *out = calc_none();
+    return RS_OK;
+}
+
+RrStatus rr_c_char_set2(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    int64_t grp = 0, anim = 0, row = 0;
+    RrStatus st;
+    (void)self;
+    if (n < 4) return rr_internal("IndexError", "list index out of range");
+    if ((st = rr_int(args[1], "group", &grp)) != RS_OK) return st;
+    if ((st = rr_int(args[2], "animation", &anim)) != RS_OK) return st;
+    if ((st = rr_int(args[3], "row", &row)) != RS_OK) return st;
+    if ((st = rr_char_set(m, w, grp, anim & 255, row)) != RS_OK) return st;
+    *out = calc_none();
+    return RS_OK;
+}
+
+RrStatus rr_c_char_move(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    int64_t end = 0;
+    RrStatus st;
+    (void)self;
+    (void)args;
+    (void)n;
+    if (w == m->fighter && !m->join_unknown) {
+        RrStepper s = {m->tick, m->cur_func};
+        VEC_PUSH(&m->steppers, s);
+    }
+    if ((st = rr_char_move(m, w, &end)) != RS_OK) return st;
+    *out = calc_int(end);
+    return RS_OK;
+}
+
+RrStatus rr_c_end(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)m;
+    (void)w;
+    (void)args;
+    (void)n;
+    (void)out;
+    return RS_MOVE_END;
+}
+
+RrStatus rr_c_hyper_start(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    CalcVal tt, smf;
+    (void)self;
+    (void)args;
+    (void)n;
+    if (w != m->fighter) return rr_unknown("a flash of a work that is not the fighter");
+    tt = routine_run_work_get(w, calc_sym("team_type"));
+    if (!routine_run_val_eq(tt, calc_int(0))) return rr_unknown("a flash with a team_type the run does not hold");
+    smf = routine_run_work_get(w, calc_sym("stop_move_flag"));
+    if (smf.kind == CV_NONE) return rr_unknown("a flash with a stop_move_flag the run does not hold");
+    if (m->flash_tick.kind != CV_NONE) return rr_unknown("a second flash");
+    m->flash_tick = calc_int(m->tick);
+    VEC_PUSH(&m->uncounted, m->tick);
+    if (smf.kind != CV_INT || smf.u.i != 0) {
+        if (m->freeze.kind == CV_NONE) return rr_unknown("a flash with stop_move_flag set and no freeze length");
+        m->stop_lo = m->tick + 1;
+        m->stop_hi = m->tick + (int32_t)m->freeze.u.i;
+    }
+    *out = calc_none();
+    return RS_OK;
+}
+
+RrStatus rr_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)m;
+    (void)w;
+    (void)args;
+    (void)n;
+    *out = calc_none();
+    return RS_OK;
+}
+
+RrStatus rr_c_renda_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    CalcVal tn, cf;
+    RrTraceRec tr;
+    (void)self;
+    (void)args;
+    (void)n;
+    if (w != m->fighter) return rr_unknown("a press check of a work that is not the fighter");
+    tn = routine_run_work_get(w, calc_sym("team_no"));
+    if (tn.kind == CV_INT && tn.u.i != 0) {
+        *out = calc_int(0);
+        return RS_OK;
+    }
+    cf = routine_run_work_get(w, calc_sym("cpu_flag"));
+    if (calc_set_has(w->poisoned, calc_sym("cpu_flag")) || !routine_run_val_eq(cf, calc_int(0))) {
+        return rr_unknown("a press check with a cpu_flag the run does not hold at 0");
+    }
+    if (m->presses) return rr_unknown("a press check while the job's input presses buttons during the move");
+    if (m->tick <= 1) return rr_unknown("a press check on tick 1, while the command input is pressed");
+    tr.tick = m->tick;
+    tr.func = m->cur_func;
+    tr.line = m->cur_line;
+    tr.field = calc_sym("pl_now_lvbt");
+    VEC_PUSH(&m->trace, tr);
+    *out = calc_int(0);
+    return RS_OK;
+}
+
+RrStatus rr_c_sp_catch_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    CalcVal hf;
+    RrStatus st;
+    (void)self;
+    (void)args;
+    (void)n;
+    if ((st = routine_run_read(m, routine_run_val_work(w), calc_sym("hit_flag"), &hf)) != RS_OK) return st;
+    if (hf.kind == CV_INT && (!(hf.u.i & 0x80) || (hf.u.i & 0x01))) {
+        *out = calc_int(0);
+        return RS_OK;
+    }
+    return rr_unknown("pl_sp_catch_ck with hit_flag set or unknown");
+}
+
+static IntVec cancel_cache;
+static bool cancel_cache_init;
+static IntVec cancel_override;
+static bool cancel_override_active;
+
+static bool intvec_has(const IntVec *v, int64_t x)
+{
+    for (size_t i = 0; i < v->n; i++)
+        if (v->v[i] == x) return true;
+    return false;
+}
+
+const IntVec *routine_run_custom_sp_types(void)
+{
+    if (cancel_override_active) return &cancel_override;
+    if (!cancel_cache_init) {
+        CancelVec rules = {0};
+        c_data_parse_cancel_rules(calc_root(), &rules);
+        for (size_t i = 0; i < rules.n; i++) {
+            if ((rules.v[i].flags & 0x02) && !intvec_has(&cancel_cache, rules.v[i].pl_type)) {
+                VEC_PUSH(&cancel_cache, rules.v[i].pl_type);
+            }
+            free(rules.v[i].comment);
+        }
+        VEC_FREE(&rules);
+        cancel_cache_init = true;
+    }
+    return &cancel_cache;
+}
+
+bool routine_run_is_custom_sp_type(int64_t pl_type) { return intvec_has(routine_run_custom_sp_types(), pl_type); }
+
+void routine_run_set_custom_sp_types_override(const int64_t *types, size_t n, bool active)
+{
+    VEC_FREE(&cancel_override);
+    cancel_override_active = active;
+    if (active) {
+        for (size_t i = 0; i < n; i++) VEC_PUSH(&cancel_override, types[i]);
+    }
+}
+
+static int64_t rr_pl_akuma(void)
+{
+    static bool loaded;
+    static int64_t akuma_id;
+    if (!loaded) {
+        char *path = util_path_join(calc_root(), "include/fighter.h");
+        char *raw = util_read_text(path);
+        char *stripped;
+        StrMap defs;
+        SmapVal v;
+        free(path);
+        if (!raw) util_die("routine_run: cannot read include/fighter.h");
+        stripped = csrc_strip_comments(raw);
+        free(raw);
+        defs = routine_run_file_defines(stripped);
+        free(stripped);
+        if (!smap_get(&defs, "PL_AKUMA", &v) || !util_py_int(v.p, 0, &akuma_id)) {
+            util_die("routine_run: PL_AKUMA not found in include/fighter.h");
+        }
+        routine_run_defines_free(&defs);
+        loaded = true;
+    }
+    return akuma_id;
+}
+
+RrStatus rr_c_sp_ok_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    CalcVal act;
+    RrStatus st;
+    (void)self;
+    (void)args;
+    (void)n;
+    if ((st = routine_run_read(m, routine_run_val_work(w), calc_sym("act_st"), &act)) != RS_OK) return st;
+    if (routine_run_val_eq(act, calc_int(29))) {
+        *out = calc_int(0);
+        return RS_OK;
+    }
+    if (routine_run_val_eq(act, calc_int(21))) {
+        CalcVal hf, pl_type;
+        if ((st = routine_run_read(m, routine_run_val_work(w), calc_sym("hit_flag"), &hf)) != RS_OK) return st;
+        pl_type = routine_run_work_get(w, calc_sym("pl_type"));
+        if (pl_type.kind != CV_INT || routine_run_is_custom_sp_type(pl_type.u.i)) {
+            CalcVal timer;
+            if (calc_set_has(w->poisoned, calc_sym("cancel_timer"))) {
+                timer = calc_none();
+            } else if (!calc_map_get(w->fields, calc_sym("cancel_timer"), &timer)) {
+                timer = calc_int(-1);
+            }
+            if (hf.kind != CV_INT || hf.u.i != 0 || timer.kind != CV_INT || timer.u.i > 0) {
+                return rr_unknown("sp_ok_ck in N_SPECIAL where the custom special-cancel branch may be taken");
+            }
+        }
+        if (hf.kind == CV_INT && !(hf.u.i & 0x80)) {
+            *out = calc_int(0);
+            return RS_OK;
+        }
+        if (pl_type.kind == CV_INT && pl_type.u.i != rr_pl_akuma()) {
+            *out = calc_int(0);
+            return RS_OK;
+        }
+    }
+    return rr_unknown("sp_ok_ck outside N_SUPER / non-hit N_SPECIAL");
+}
+
+RrStatus rr_c_air_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)m;
+    (void)args;
+    (void)n;
+    calc_map_set(w->fields, calc_sym("pl_stance"), calc_int(2));
+    *out = calc_none();
+    return RS_OK;
+}

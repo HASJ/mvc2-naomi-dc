@@ -457,4 +457,91 @@ bool routine_run_is_float_text(const char *text);
 /* _split_commas(text): the pieces at the commas outside brackets. */
 StrList routine_run_split_commas(const char *text);
 
+/* ---- RR2: hooks, machine methods, engine calls and run ---- */
+
+#define ROUTINE_RUN_MAX_STEPS 400000
+#define ROUTINE_RUN_MAX_DEPTH 40
+#define ROUTINE_RUN_HIT_GUARDED (-127) /* _wrap(0x80 | 0x01, 8, True) */
+
+typedef struct RrInertEntry {
+    const char *name;
+    const char *reason;
+} RrInertEntry;
+extern const RrInertEntry routine_run_core_inert[];
+extern const size_t routine_run_n_core_inert;
+
+/* Install a call into h->calls (allocates an RrCall owned by h; inner is kept and freed with h). */
+void routine_run_hooks_set_call(RrHooks *h, const char *name, RrCallFn fn, const RrCall *inner);
+void routine_run_install_core(RrHooks *h);
+void routine_run_hooks_init(RrHooks *h, RrStage stage);
+void routine_run_hooks_free(RrHooks *h);
+void routine_run_set_hooks(RrHooks *h); /* NULL goes back to the default */
+RrHooks *routine_run_hooks(void);       /* default RR_STAGE_FULL, made on first use */
+
+/* Machine methods exported for FL and FX (Part 8). */
+RrStatus routine_run_frame_jump(RrMachine *m, RrWork *w);
+RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out);
+RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v);
+RrStatus routine_run_ev_text(RrMachine *m, const char *text, CalcMap *vars, const CFunc *fn, CalcVal *out);
+RrStatus routine_run_key(RrMachine *m, const RrExpr *node, CalcMap *vars, const CFunc *fn, CalcVal *obj_out,
+                         CalcSym *name_out);
+CalcVal routine_run_cast(const CalcSym *words, size_t nwords, CalcVal v);
+RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFunc *fn, CalcVal *out);
+RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFunc *fn, CalcVal *out);
+RrStatus routine_run_compound(RrMachine *m, CalcSym op, CalcVal a, CalcVal b, CalcVal *out);
+RrStatus routine_run_skippable(const RrExpr *rhs);
+RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus routine_run_call(RrMachine *m, RrWork *work, CalcSym name, const CalcVal *args, size_t n, CalcVal *out);
+
+/* custom_sp_types(): pl_type values with bit 0x02 in cancel_rules[]. */
+const IntVec *routine_run_custom_sp_types(void);
+bool routine_run_is_custom_sp_type(int64_t pl_type);
+/* Test override for custom_sp_types (active=false clears it). */
+void routine_run_set_custom_sp_types_override(const int64_t *types, size_t n, bool active);
+
+/* Options for routine_run_run. Initialize with routine_run_opts_default(). */
+typedef struct RrRunOpts {
+    bool has_level;
+    int64_t level;
+    int32_t limit; /* 600 by default */
+    bool has_freeze;
+    int64_t freeze;
+    const StrMap *int_tables; /* NULL for None */
+    int8_t airborne;          /* -1 None, 0 False, 1 True */
+    bool has_facing;
+    int64_t facing;
+    const char *main; /* NULL for None */
+    bool has_sp_type;
+    int64_t sp_type;
+    bool presses;
+    bool has_act_st;
+    int64_t act_st;
+    const StrMap *file_defs; /* NULL for None */
+    bool has_routine_2;
+    int64_t routine_2;
+    bool has_guard;
+    int32_t guard_tick, guard_stop;
+} RrRunOpts;
+RrRunOpts routine_run_opts_default(void);
+
+/* routine_run: RS_OK with *ok true and *out filled, or *ok false after logging Unknown to code_timing_unknown_log;
+ * RS_INTERNAL when an uncaught built-in exception escapes. */
+RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap *consts, const FdPlDatCharData *data,
+                         const char *entry, const RrRunOpts *opts, bool *ok, RrRoutineRun *out);
+
+/* entry_covering and entry_for: interned routine name, or NULL for None. */
+CalcSym routine_run_entry_covering(const StrMap *funcs, const StrList *groups, size_t ngroups);
+CalcSym routine_run_entry_for(const StrMap *funcs, const char *const *setters, size_t nsetters);
+
+/* timing_from_run (Part 9): false for None, true with *out filled otherwise.
+ * hold_before_active, hold_after_active and has_hold are always false; projectile is false unless shot is true. */
+typedef struct RrTimingPatch {
+    bool shot;
+    int64_t startup, active, active_hits, active_gaps, recovery, total, last_active_end, hit_tick, run_count;
+} RrTimingPatch;
+bool routine_run_timing_from_run(const RrRoutineRun *run, const FdPlDatCharData *data, bool is_attack, bool projectile,
+                                 int64_t eff_start, RrTimingPatch *out);
+
+int64_t routine_run_busy_from_run(const RrRoutineRun *run, int64_t freeze);
+
 #endif
