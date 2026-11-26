@@ -1,7 +1,8 @@
 /* move_catalog: the first half of tools/move_editor/move_catalog.py, everything above `_derive_move` (lines 47 to 1171): the data
  * model, the forms block, the naming helpers, the command readers, the walk collector, the version set, the level map and the
  * `routine_2` and assist readers. `_Defs`, `_Src`, `_load_src` and `_src_from_text` are in move_catalog_src.h. `_derive_move`,
- * `build_catalog` and the override files are the second half (a later task), which calls what is declared here.
+ * `build_catalog` and the override files are the second half, declared at the end of this header (move_catalog_derive.c,
+ * move_catalog_build.c and move_catalog_ovr.c), which calls what is declared above it.
  *
  * The code is split by topic over four files: move_catalog.c (model, forms, naming), move_catalog_cmd.c (command readers),
  * move_catalog_walk.c (collector, spawn, versions, level map) and move_catalog_r2.c (`routine_2` and assist).
@@ -415,5 +416,125 @@ bool move_catalog_routine_2_fixed(const char *const *texts, size_t ntexts, const
 bool move_catalog_check_routine_2(const McSrc *src, const McDefs *defs, const char *name, int64_t *out);
 /* _start_routine_2(src, defs, sp_types): {"ground": v, "air": v} in that order. Free with move_catalog_optmap_free. */
 McOptMap move_catalog_start_routine_2(const McSrc *src, const McDefs *defs, const int64_t *sp_types, size_t ntypes);
+
+/* ==== the second half (lines 1172 to the end): move_catalog_derive.c, move_catalog_build.c, move_catalog_ovr.c ====
+ *
+ * Python dicts keyed by a state's (group, anim) or a hit's atck_no are McStatePtrs and McHitPtrs whose keys are unique, in insertion
+ * order. An exception that the override readers raise (ValueError) is a false return with *err set to a malloc'ed text
+ * "ValueError: <the Python's message>"; any other exception the Python would raise there (a TypeError, KeyError, IndexError or
+ * AttributeError of a malformed file) stops the program. Text compares and `lower()` act on ASCII bytes. */
+
+/* copy.deepcopy of the model objects. */
+McState *move_catalog_state_copy(const McState *s);
+McHit *move_catalog_hit_copy(const McHit *h);
+McTimer *move_catalog_timer_copy(const McTimer *t);
+McMove *move_catalog_move_copy(const McMove *m);
+
+/* ---- deriving a move (move_catalog_derive.c) ---- */
+
+/* _derive_move(key, roots, src, defs, sp_types, command, form_env): `form_env` is NULL for None (name -> SmapVal.i). True with *out (a
+ * new move). False when the Python raises: *err names the exception (a literal) and *out is NULL. */
+bool move_catalog_derive_move(const char *key, const char *const *roots, size_t nroots, const McSrc *src, const McDefs *defs, const int64_t *sp_types,
+                              size_t ntypes, const McCommand *command, const StrMap *form_env, McMove **out, const char **err);
+
+/* The walks of one stance (`_stance_states`, `_stance_hits`): the states and the hits it read, and whether it is complete. The three
+ * dicts of the Python (`walks` of states, `walks` of hits and `complete`) have the same keys in the same order, so one array holds them. */
+typedef struct {
+    const char *stance; /* "ground", "air" or "crouch" */
+    McStatePtrs states; /* owned */
+    McHitPtrs hits;     /* owned */
+    bool complete;
+} McStanceWalk;
+typedef VEC(McStanceWalk) McStanceWalks;
+void move_catalog_stance_walks_free(McStanceWalks *w);
+
+/* _add_vc_states(states, vc_states): every item of `vc_states` is appended to `states` (which then owns it) or freed, and `vc_states`
+ * is left empty. */
+void move_catalog_add_vc_states(McStatePtrs *states, McStatePtrs *vc_states);
+/* _stance_states(states, walks, complete), in place: `*states` becomes the returned list (the Python's caller drops the list it gave).
+ * A state taken from a walk is inserted as a copy. */
+void move_catalog_stance_states(McStatePtrs *states, const McStanceWalk *walks, size_t nwalks);
+/* _overwritten_atck(fn, local): the line numbers, sorted. `local` is a set of names: the keys of the map (src.funcs). */
+CLineSet move_catalog_overwritten_atck(const CFunc *fn, const StrMap *local);
+/* _stance_hits(hits, walks, complete), in place. */
+void move_catalog_stance_hits(McHitPtrs *hits, const McStanceWalk *walks, size_t nwalks);
+/* _order_hits(hits, defs). */
+McIntVec move_catalog_order_hits(const int64_t *hits, size_t n, const McDefs *defs);
+
+/* ---- naming, forms and the catalog (move_catalog_build.c) ---- */
+
+/* _name_move(move, defs, cmts, sp_rows_first): the last argument is not read by the Python, so the C has none. */
+void move_catalog_name_move(McMove *m, const McDefs *defs, const StrList *cmts);
+void move_catalog_label_states(McMove *m);
+/* _label_hits(move, char_hit_syms): the Python reads no `char_hit_syms`, so the C has none. */
+void move_catalog_label_hits(McMove *m);
+
+/* _form_reach(src, defs, cfg, char_id): form id -> a set of `com_*` names (sorted), in the order of cfg->forms. False when the walker
+ * raises (*err names the exception; the Python lets it out of build_catalog). */
+typedef struct {
+    char *fid;
+    StrList names;
+} McFormReach;
+typedef VEC(McFormReach) McFormReachVec;
+bool move_catalog_form_reach(const McSrc *src, const McDefs *defs, const McForms *cfg, int char_id, McFormReachVec *out, const char **err);
+void move_catalog_form_reach_free(McFormReachVec *r);
+/* _entry_signature(m) as the repr() of the Python's tuple. Two signatures are equal exactly when the tuples are. Malloc'ed. */
+char *move_catalog_entry_signature(const McMove *m);
+
+/* `actions` of build_catalog: (group, anim_idx, seq_name, comment); comment NULL is None. */
+typedef struct {
+    int64_t group, anim;
+    char *seq_name;
+    char *comment;
+} McAction;
+typedef VEC(McAction) McActions;
+void move_catalog_actions_free(McActions *a);
+
+/* build_catalog(root, char_id, actions, use_overrides, overrides). `actions` NULL is None; `overrides` NULL is None (read the file in
+ * `override_dir`, which OVERRIDE_DIR is in the Python). Returns NULL with *err (malloc'ed) when the Python raises: an exception of
+ * apply_overrides, or of the walker in _form_reach ("<Name>"). An exception of _derive_move, which the Python turns into a note
+ * ("Could not analyse routine ..."), stops the C program: the note holds the exception's message, which the C does not model. No
+ * real character raises there. */
+McCatalog *move_catalog_build_catalog(const char *root, int char_id, const McActions *actions, bool use_overrides, const PyJson *overrides,
+                                      const char *override_dir, char **err);
+/* The `make` callable of _form_moves: one entry for a command, its alternative commands and the form's env. */
+typedef McMove *(*McMakeFn)(void *ctx, const McCommand *cmd, const StrList *alts, const StrMap *form_env);
+/* One form's commands and alternative commands (`form_cmds[fid]`, `form_alts[fid]`), in the order of cfg->forms. */
+typedef struct {
+    const char *fid;
+    McCommandMap cmds;
+    McAlts alts;
+} McFormCmds;
+/* _form_moves(cfg, sp_types, form_cmds, form_alts, make): the new entries are appended to `out`. `forms` has one item per form of cfg. */
+void move_catalog_form_moves(const McForms *cfg, const int64_t *sp_types, size_t ntypes, const McFormCmds *forms, McMakeFn make, void *ctx,
+                             McMovePtrs *out);
+/* _add_unassigned(cat, actions). */
+void move_catalog_add_unassigned(McCatalog *cat, const McAction *actions, size_t nactions);
+
+/* ---- the override files (move_catalog_ovr.c) ---- */
+
+/* override_path(char_id): `<override_dir>/char_XX.json`. Malloc'ed. */
+char *move_catalog_override_path(const char *override_dir, int char_id);
+/* load_overrides(char_id): the loaded value, or an empty object when the file is missing, unreadable or not JSON. Never NULL. A
+ * lone surrogate escape, which pyjson refuses and the Python keeps, also gives the empty object. */
+PyJson *move_catalog_load_overrides(const char *override_dir, int char_id);
+/* dump_overrides(data). Malloc'ed. */
+char *move_catalog_dump_overrides(const PyJson *data);
+/* save_overrides(char_id, data): true with the paths it wrote appended to `written` (none or one). False with *err (malloc'ed) when
+ * the Python raises: "TypeError: overrides must be a dict", or "OSError: ..." when a file cannot be written. */
+bool move_catalog_save_overrides(const char *override_dir, int char_id, const PyJson *data, StrList *written, char **err);
+/* _ref(v): (group, anim). False with *err for a ValueError. */
+bool move_catalog_ref(const PyJson *v, int64_t *group, int64_t *anim, char **err);
+/* _override_versions(move, entry, field_name): the set (sorted, empty for every version) into the empty list *out. */
+bool move_catalog_override_versions(const McMove *m, const PyJson *entry, const char *field_name, StrList *out, char **err);
+bool move_catalog_add_state(McMove *m, const PyJson *add, char **err);
+bool move_catalog_add_hit_row(McMove *m, const PyJson *h, char **err);
+/* apply_overrides(cat, char_id, overrides): `overrides` NULL is None (read the file in `override_dir`). It is not changed. */
+bool move_catalog_apply_overrides(McCatalog *cat, const char *override_dir, int char_id, const PyJson *overrides, char **err);
+
+/* repr() of a str (UTF-8 bytes; the printable test knows the C1 controls, U+00A0, U+00AD, U+2028 and U+2029 and takes every other
+ * character above U+007F as printable) and of a loaded JSON value (str, int, float, True, False, None, list, dict), appended to sb. */
+void move_catalog_repr_str(StrBuf *sb, const char *s, size_t len);
+void move_catalog_repr_json(StrBuf *sb, const PyJson *v);
 
 #endif
