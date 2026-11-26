@@ -142,7 +142,13 @@ struct CtInterp {
     CalcArena *arena;
     StrMap texts; /* name -> malloc'ed CFunc.text, so a routine's text is joined once */
     VEC(CtState *) all; /* every live state, for ct_interp_free */
+    const CtInterpHooks *hooks; /* a subclass's overrides, or NULL */
 };
+
+void ct_interp_set_hooks(CtInterp *it, const CtInterpHooks *hooks)
+{
+    it->hooks = hooks;
+}
 
 static const StrList empty_list = {0};
 
@@ -243,6 +249,21 @@ static bool env_has(const CtState *s, CalcSym k)
     bool found;
     env_find(s, k, &found);
     return found;
+}
+
+bool ct_state_get(const CtState *s, CalcSym key, bool *known, int64_t *val)
+{
+    bool found;
+    ptrdiff_t i = env_find(s, key, &found);
+    if (!found) return false;
+    *known = s->env.v[i].known;
+    *val = s->env.v[i].val;
+    return true;
+}
+
+void ct_state_set(CtState *s, CalcSym key, bool known, int64_t val)
+{
+    env_set(s, key, known, val);
 }
 
 /* for k in [k for k in env if k.startswith(prefix)]: del env[k] */
@@ -412,6 +433,10 @@ static void sl_move(CtStates *dst, CtStates *src)
     for (size_t i = 0; i < src->n; i++) VEC_PUSH(dst, src->v[i]);
     VEC_FREE(src);
 }
+CtStates ct_states_dup(const CtStates *l)
+{
+    return sl_dup(l);
+}
 void ct_states_free(CtInterp *it, CtStates *l)
 {
     for (size_t i = 0; i < l->n; i++) ct_state_free(it, l->v[i]);
@@ -579,6 +604,7 @@ static bool ct_interp_reaches(CtInterp *it, const char *name, const ReachStack *
     bool found = false;
     PyReIter *iter;
     PyReMatch *m;
+    if (it->hooks && it->hooks->reaches) return it->hooks->reaches(it->hooks->ctx, name);
     if (smap_get(&it->reach, name, &v)) return v.i != 0;
     fn = func_of(it, name);
     if (reach_stack_has(stack, name) || !fn) return false;
@@ -674,7 +700,7 @@ static CalcSym ct_interp_key_of(const char *text, const CtFrame *fr)
     return out;
 }
 
-static bool ct_interp_lookup_in(const CtInterp *it, const CtState *st, const CtFrame *fr, const char *name, int64_t *out)
+static bool lookup_in_base(const CtInterp *it, const CtState *st, const CtFrame *fr, const char *name, int64_t *out)
 {
     CalcSym key = ct_interp_key_of(name, fr);
     bool found;
@@ -700,6 +726,12 @@ static bool ct_interp_lookup_in(const CtInterp *it, const CtState *st, const CtF
     return false;
 }
 
+static bool ct_interp_lookup_in(const CtInterp *it, const CtState *st, const CtFrame *fr, const char *name, int64_t *out)
+{
+    if (lookup_in_base(it, st, fr, name, out)) return true;
+    return it->hooks && it->hooks->lookup_in && it->hooks->lookup_in(it->hooks->ctx, st, fr, name, out);
+}
+
 typedef struct LookCtx {
     const CtInterp *it;
     const CtState *st;
@@ -719,6 +751,11 @@ static bool ct_interp_value(const CtInterp *it, const char *text, const CtState 
     c.st = st;
     c.fr = fr;
     return code_timing_evaluate(text, look_cb, &c, out);
+}
+
+bool ct_interp_value_of(const CtInterp *it, const char *text, const CtState *st, const CtFrame *fr, int64_t *out)
+{
+    return ct_interp_value(it, text, st, fr, out);
 }
 
 /* ---- running ---- */
@@ -767,6 +804,11 @@ static CtStatus ct_interp_uniq(CtInterp *it, CtStates *l)
     free(hashes);
     if (k > CT_MAX_STATES) return ct_unsupported("too many paths");
     return CT_OK;
+}
+
+CtStatus ct_interp_uniq_states(CtInterp *it, CtStates *l)
+{
+    return ct_interp_uniq(it, l);
 }
 
 static CtStatus ct_interp_run(CtInterp *it, const CtNode *n, const CtStates *states, const CtFrame *fr, CtOut *out);
@@ -1573,7 +1615,7 @@ static bool ct_interp_apply_op(const char *op, bool ak, int64_t a, bool bk, int6
     return true;
 }
 
-static CtStatus ct_interp_assign(CtInterp *it, const char *text, const CtStates *states, const CtFrame *fr)
+static CtStatus assign_base(CtInterp *it, const char *text, const CtStates *states, const CtFrame *fr)
 {
     CtAssign parts = ct_split_assign(text);
     CtStatus st;
@@ -1623,6 +1665,13 @@ static CtStatus ct_interp_assign(CtInterp *it, const char *text, const CtStates 
     }
     ct_assign_free(&parts);
     return CT_OK;
+}
+
+static CtStatus ct_interp_assign(CtInterp *it, const char *text, const CtStates *states, const CtFrame *fr)
+{
+    CtStatus st = assign_base(it, text, states, fr);
+    if (st == CT_OK && it->hooks && it->hooks->assign) st = it->hooks->assign(it->hooks->ctx, it, text, states, fr);
+    return st;
 }
 
 /* the branches a fork runs: a ternary's two (ct 1186), or the right side of `&&` / `||` (calls.branch, ct 1195) */
@@ -1978,7 +2027,7 @@ static CtStatus ct_interp_leaf_calls(CtInterp *it, const char *text, const CtSta
     return CT_OK;
 }
 
-static CtStatus ct_interp_opaque(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr, CtStates *out)
+static CtStatus opaque_base(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr, CtStates *out)
 {
     CtReach reach;
     bool found = ct_repo_touches(name, &reach);
@@ -2030,8 +2079,21 @@ static CtStatus ct_interp_opaque(CtInterp *it, const char *name, const StrList *
     return CT_OK;
 }
 
-static CtStatus ct_interp_engine_call(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr,
-                                      int64_t line, CtStates *out)
+static CtStatus ct_interp_opaque(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr, CtStates *out)
+{
+    CtStates pre;
+    CtStatus st;
+    if (!it->hooks || !it->hooks->opaque) return opaque_base(it, name, args, states, fr, out);
+    memset(out, 0, sizeof *out);
+    st = it->hooks->opaque(it->hooks->ctx, it, name, args, states, fr, &pre);
+    if (st != CT_OK) return st;
+    st = opaque_base(it, name, args, &pre, fr, out);
+    ct_states_free(it, &pre);
+    return st;
+}
+
+static CtStatus engine_call_base(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr,
+                                 int64_t line, CtStates *out)
 {
     char *a0;
     bool obj;
@@ -2095,6 +2157,17 @@ static CtStatus ct_interp_engine_call(CtInterp *it, const char *name, const StrL
     return CT_OK;
 }
 
+static CtStatus ct_interp_engine_call(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr,
+                                      int64_t line, CtStates *out)
+{
+    CtStatus st = engine_call_base(it, name, args, states, fr, line, out);
+    if (st == CT_OK && it->hooks && it->hooks->engine_call) {
+        st = it->hooks->engine_call(it->hooks->ctx, it, name, args, states, fr, out);
+        if (st != CT_OK) sl_drop(out);
+    }
+    return st;
+}
+
 static CtStatus ct_interp_call_func(CtInterp *it, const char *name, const StrList *args, const CtStates *states, const CtFrame *fr, CtStates *out)
 {
     CalcSym nsym = calc_sym(name);
@@ -2110,6 +2183,7 @@ static CtStatus ct_interp_call_func(CtInterp *it, const char *name, const StrLis
     CtOut o;
     CtStatus st;
     memset(out, 0, sizeof *out);
+    if (it->hooks && it->hooks->call_func) it->hooks->call_func(it->hooks->ctx, name, args);
     if (stack_has(fr->stack, nsym) || fr->depth + 1 > CT_MAX_DEPTH) return ct_unsupported("%s is recursive or too deep", name);
     fn = func_of(it, name);
     st = code_timing_tree(fn, &tree);
@@ -2619,7 +2693,7 @@ static struct {
     CtRepoIndex *idx;
 } repo_cache;
 
-bool ct_repo_touches(const char *name, CtReach *out)
+CtRepoIndex *ct_repo_index_current(void)
 {
     const char *root = code_timing_source_root();
     if (!repo_cache.idx || strcmp(repo_cache.root, root) != 0) {
@@ -2628,5 +2702,25 @@ bool ct_repo_touches(const char *name, CtReach *out)
         repo_cache.root = util_xstrdup(root);
         repo_cache.idx = ct_repo_index_new(root);
     }
-    return ct_repo_index_touches(repo_cache.idx, name, out);
+    return repo_cache.idx;
+}
+
+bool ct_repo_touches(const char *name, CtReach *out)
+{
+    return ct_repo_index_touches(ct_repo_index_current(), name, out);
+}
+
+bool ct_repo_index_defs(const CtRepoIndex *idx, const char *name, size_t *n)
+{
+    SmapVal v;
+    if (!smap_get(&idx->index, name, &v)) return false;
+    *n = idx->names.v[v.i].defs.n;
+    return true;
+}
+
+const char *ct_repo_index_def_body(const CtRepoIndex *idx, const char *name, size_t i)
+{
+    SmapVal v;
+    if (!smap_get(&idx->index, name, &v) || i >= idx->names.v[v.i].defs.n) util_die("code_timing: no definition %zu of %s", i, name);
+    return idx->names.v[v.i].defs.v[i].body;
 }

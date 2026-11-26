@@ -185,6 +185,37 @@ CtStatus ct_interp_run_entry(CtInterp *it, const char *name, CtState *state, CtS
 /* marks: whether it holds True and whether it holds False; returns whether it is not empty. */
 bool ct_interp_marks(const CtInterp *it, bool *has_true, bool *has_false);
 
+/* A subclass of _Interp (shot_hit's _RegInterp): the methods it overrides, each optional, called with ctx.
+ *   reaches      replaces reaches(name).
+ *   lookup_in    runs when the base lookup_in gives None (value, bump and assign all go through it).
+ *   assign       runs after the base assign, on the same states.
+ *   call_func    runs before the base call_func.
+ *   engine_call  runs after the base engine_call, with its input states and its output.
+ *   opaque       runs before the base opaque: *out (each element one reference) takes the place of the states. */
+typedef struct CtInterpHooks {
+    void *ctx;
+    bool (*reaches)(void *ctx, const char *name);
+    bool (*lookup_in)(void *ctx, const CtState *st, const CtFrame *fr, const char *name, int64_t *out);
+    CtStatus (*assign)(void *ctx, CtInterp *it, const char *text, const CtStates *states, const CtFrame *fr);
+    void (*call_func)(void *ctx, const char *name, const StrList *args);
+    CtStatus (*engine_call)(void *ctx, CtInterp *it, const char *name, const StrList *args, const CtStates *states,
+                            const CtFrame *fr, CtStates *out);
+    CtStatus (*opaque)(void *ctx, CtInterp *it, const char *name, const StrList *args, const CtStates *states,
+                       const CtFrame *fr, CtStates *out);
+} CtInterpHooks;
+/* The hooks stay the caller's and must outlive the runs; NULL removes them. */
+void ct_interp_set_hooks(CtInterp *it, const CtInterpHooks *hooks);
+/* value(text, st, fr): false for None. */
+bool ct_interp_value_of(const CtInterp *it, const char *text, const CtState *st, const CtFrame *fr, int64_t *out);
+/* uniq, in place. */
+CtStatus ct_interp_uniq_states(CtInterp *it, CtStates *l);
+/* list(states): one more reference on each. */
+CtStates ct_states_dup(const CtStates *l);
+/* env.get: false when the key is absent; *known false for None. */
+bool ct_state_get(const CtState *s, CalcSym key, bool *known, int64_t *val);
+/* env[key] = val, or None when known is false. */
+void ct_state_set(CtState *s, CalcSym key, bool known, int64_t val);
+
 /* ---- _RepoIndex and _repo_touches ---- */
 
 PyRe *ct_def_head_re(void); /* _DEF_HEAD_RE */
@@ -206,6 +237,21 @@ bool ct_repo_index_touches(CtRepoIndex *idx, const char *name, CtReach *out);
 void ct_repo_index_free(CtRepoIndex *idx);
 /* _repo_touches: the index of code_timing_source_root(), cached by that root. */
 bool ct_repo_touches(const char *name, CtReach *out);
+/* _repo_cache[str(SOURCE_ROOT)], built as _repo_touches builds it when it is not there. */
+CtRepoIndex *ct_repo_index_current(void);
+/* idx.defs.get(name): false when the name is not there, else *n definitions. */
+bool ct_repo_index_defs(const CtRepoIndex *idx, const char *name, size_t *n);
+/* The body of the i-th definition of name. */
+const char *ct_repo_index_def_body(const CtRepoIndex *idx, const char *name, size_t i);
+
+/* ---- the answers' helpers (code_timing_answers.c) ---- */
+
+/* _work_entries: entry -> StrList* of setters, in order; CT_UNSUPPORTED as the Python raises. Free with
+ * ct_work_entries_free, also after a refusal. */
+CtStatus ct_work_entries(const StrMap *funcs, StrMap *out);
+void ct_work_entries_free(StrMap *m);
+/* _node_text, malloc'ed. */
+char *ct_node_text(const CtNode *n);
 
 /* ---- the answers' helpers that flash_call.c uses (code_timing_answers.c) ---- */
 

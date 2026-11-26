@@ -856,6 +856,29 @@ static char *node_text(const CtNode *n)
     return sb_take(&sb);
 }
 
+/* ---- the helpers another module of the port reads (shot_hit) ---- */
+
+CtStatus ct_work_entries(const StrMap *funcs, StrMap *out)
+{
+    FuncTexts ft;
+    CtStatus st;
+    ft.funcs = funcs;
+    smap_init(&ft.texts);
+    st = work_entries(&ft, out);
+    ft_free(&ft);
+    return st;
+}
+
+void ct_work_entries_free(StrMap *m)
+{
+    work_entries_free(m);
+}
+
+char *ct_node_text(const CtNode *n)
+{
+    return node_text(n);
+}
+
 typedef VEC(CtSpawnPrior) Priors;
 
 /* _prior_type_stages: *none true for the Python's (None, False). */
