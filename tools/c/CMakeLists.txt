@@ -41,6 +41,23 @@ foreach(cmd_src IN LISTS MVC2TOOLS_CMDS)
   add_executable(${cmd_name} ${cmd_src})
   target_link_libraries(${cmd_name} PRIVATE mvc2tools)
 endforeach()
+# zlib (in the MSYS2 mingw32 toolchain), linked statically so no zlib1.dll is needed at run time. Only
+# cmd/gen_unifont.c uses it (it reads Unifont's .hex.gz); the exact name libz.a keeps find_library off the DLL import
+# library.
+find_library(ZLIB_STATIC_LIBRARY NAMES libz.a HINTS ${MVC2_COMPILER_DIR}/../lib)
+if(NOT ZLIB_STATIC_LIBRARY)
+  message(FATAL_ERROR "zlib not found next to ${CMAKE_C_COMPILER}: pacman -S mingw-w64-i686-zlib")
+endif()
+target_link_libraries(gen_unifont PRIVATE ${ZLIB_STATIC_LIBRARY})
+# GNU libunistring (in the MSYS2 mingw32 toolchain), linked statically: cmd/gen_unifont.c takes its upper case and NFD
+# from it, so the table follows libunistring's Unicode version. IN_LIBUNISTRING keeps the headers from declaring its
+# data (uninorm_nfd) as imported from a DLL.
+find_library(UNISTRING_STATIC_LIBRARY NAMES libunistring.a HINTS ${MVC2_COMPILER_DIR}/../lib)
+if(NOT UNISTRING_STATIC_LIBRARY)
+  message(FATAL_ERROR "libunistring not found next to ${CMAKE_C_COMPILER}: pacman -S mingw-w64-i686-libunistring")
+endif()
+target_compile_definitions(gen_unifont PRIVATE IN_LIBUNISTRING)
+target_link_libraries(gen_unifont PRIVATE ${UNISTRING_STATIC_LIBRARY})
 
 # The test runner: tests/runner.c plus every tests/test_*.c.
 file(GLOB MVC2TOOLS_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_*.c)
