@@ -21,7 +21,7 @@
   - `nnedi3` (`RD_FILTER_NNEDI3`, `2x`/`4x`): Separable `nns32` `win8x4` neural prescaler (`ps_nnedi3`, two passes for `2x`, four passes for `4x`) with `-0.25` (`2x`) / `-0.375` (`4x`) texel-center UV alignment (`tex_off_x`, `tex_off_y`).
   - `artcnn` (`RD_FILTER_ARTCNN`, `2x`/`4x`): ArtCNN C4F16 7-layer convolutional network (`ps_artcnn_l0`, `ps_artcnn_conv`, `ps_artcnn_l6`, `ps_artcnn_d2s`, `2x` single-stage or `4x` two-stage).
 - **Pre-baked Filter Weights (`ports/port/tools/gen_filter_weights.py` -> `ports/port/render/rd_gpu_weights.h`)**:
-  - `python ports/port/tools/gen_filter_weights.py --verify`: `ArtCNN_C4F16 max_err = 0.000e+00`, `NNEDI3_nns32 max_err_y = 0.000e+00, max_err_x = 1.665e-16`.
+  - `tools/c/build/gen_filter_weights --verify`: `ArtCNN_C4F16 max_err = 0.000e+00`, `NNEDI3_nns32 max_err_y = 0.000e+00, max_err_x = 1.665e-16`.
 - **Alpha Edge Padding & LRU Upscaled Cache (`rd_gpu_filter.c`)**:
   - `ps_alpha_pad` decodes palettes and pads transparent borders with nearest opaque RGB prior to upscaling.
   - `FTEX` LRU cache (`FTEX_CAP = 512`, `FTEX_MAX_BYTES = 256 MiB`, `DEFER_FRAMES = 4`).

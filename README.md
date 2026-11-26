@@ -37,7 +37,7 @@ Every commit bumps the mod's version, **v0.A.B.C.D**, kept in [`VERSION`](VERSIO
 - **C** counts minor changes: any other feature or change of behaviour;
 - **D** counts everything else: bug fixes, docs, build, refactors, tests and chores.
 
-A bump sets the numbers after it to 0, and none of them carries into the one before. `python tools/version.py bump roadmap|major|minor|fix` writes the new version; the commit's subject starts with it (`v0.6.16.5.0 feat: ...`), and `python tools/version.py tag` then tags the commit. The PC port shows the version in its window's title, writes it in `mvc2.log` and puts it in the executables' version information. The `0.x` tags without a `v` are upstream's port releases, not this numbering.
+A bump sets the numbers after it to 0, and none of them carries into the one before. `tools/c/build/mod_version bump roadmap|major|minor|fix` writes the new version; the commit's subject starts with it (`v0.6.16.5.0 feat: ...`), and `tools/c/build/mod_version tag` then tags the commit. The PC port shows the version in its window's title, writes it in `mvc2.log` and puts it in the executables' version information. The `0.x` tags without a `v` are upstream's port releases, not this numbering.
 
 ## Platforms
 

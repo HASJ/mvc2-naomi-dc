@@ -1,7 +1,7 @@
 /*
  * training_measure.h  Part 5 headless frame-data measurement (--measure-movelist <jobs.txt> <out.txt>)
  *
- * Reads the MVC2MJOB 1 manifest that tools/gen_movelists.py writes, boots canonical training once per character
+ * Reads the MVC2MJOB 1 manifest that tools/c/build/gen_movelists writes, boots canonical training once per character
  * (P1 = the character under test, P2 = Ryu as the reference defender), runs every job through the real game with
  * the Part 3 frame meter (frame_meter.c) and the Part 4 scripted dummy, and writes an MVC2MRES 1 file.
  */

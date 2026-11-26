@@ -33,7 +33,7 @@ get_filename_component(DEFAULT_DECOMP ${CMAKE_SOURCE_DIR}/.. ABSOLUTE)
 set(MVC2_DECOMP ${DEFAULT_DECOMP} CACHE PATH "the decompilation")
 set(GAME ${MVC2_DECOMP})
 
-# the mod's version (v0.A.B.C.D, bumped by every commit with tools/version.py): the window's title, the log and the
+# the mod's version (v0.A.B.C.D, bumped by every commit with tools/c/build/mod_version): the window's title, the log and the
 # Windows version information. It goes into a file of its own, never into the game's objects, so a bump changes
 # neither the patch id nor anything a replay checks
 set(MVC2_VERSION "" CACHE STRING "the version shown (empty: the one in the decompilation's VERSION file)")

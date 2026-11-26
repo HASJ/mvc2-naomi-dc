@@ -7,7 +7,7 @@
  *
  * Input:  MVC2MJOB 1   CHAR <hex> <name>  /  JOB <move_id> <sec> <input> <guard> <setup>
  * Output: MVC2MRES 1   RES <char> <move_id> <status> <st> <act> <act_hits> <rec> <hit> <blk> <note>
- * (tab separated; see tools/gen_movelists.py)
+ * (tab separated; see tools/c/lib/gen_page.h)
  */
 
 #include <limits.h>
@@ -78,7 +78,7 @@ static int                      g_boot_ok;
 static int                      g_trace; /* the job being measured is traced: one line per frame (see tm_trace_job) */
 static int                      g_trace_want; /* MVC2_MEASURE_TRACE is set */
 static FILE*                    g_trace_f;    /* MVC2_MEASURE_TRACE=<path>: the trace goes to that file (appended) instead of stderr, which
-                                                 tools/measure_movelists.py keeps only the last line of */
+                                                 measure_movelists (tools/c/lib/measure.c) keeps only the last line of */
 static const char*              g_trace_jobs; /* MVC2_MEASURE_JOB=<id>[,<id>...]: trace only the jobs whose move id contains one of these */
 static int                      g_control_phase = -1;
 static int                      g_control_entry; /* control_entry: the phase's handler reads input on its entry tick */

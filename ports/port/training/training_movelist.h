@@ -1,6 +1,6 @@
 /*
  * training_movelist.h  Part 5 in-training movelist overlay: the paged frame-data table of the P1 point character,
- * read on demand from movelists/char_XX.ml (written by tools/gen_movelists.py)
+ * read on demand from movelists/char_XX.ml (written by tools/c/build/gen_movelists)
  */
 
 #ifndef MVC2_TRAINING_MOVELIST_H
