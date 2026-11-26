@@ -202,4 +202,226 @@ void frame_data_from_char_data(int64_t char_id, const CharSourceData *cd, FdPlDa
 int64_t frame_data_frame_duration(const CGFrame *fr, int64_t hold_dur, bool *is_hold);
 bool frame_data_frame_is_active(const CGFrame *fr, const FrameBox *frame_boxes, size_t n_frame_boxes, bool count_atk_flag);
 
+/* ==== Task FD1: the timing of a sequence, the advantage, the assists and the timers (frame_data.py lines 471 to 617
+ * and 907 to 1810; compute_move_timing and the command normals are later tasks) ====
+ *
+ * A Python Optional[int] is a has_ flag beside the int. Where the Python raises on data it has read, the program stops
+ * with util_die, as in the loader half. */
+
+/* ---- frame_data_timing.c: TimingResult, compute_sequence_timing, the move chain, the invulnerability ---- */
+
+typedef struct {
+    int64_t ticks, prm, end;
+} FdRow; /* one (ticks, prm, end flag) tuple of TimingResult.rows */
+typedef VEC(FdRow) FdRows;
+
+/* TimingResult: every field of the dataclass, in its order. chain_note and flash_cite are malloc'ed (never NULL once
+ * initialised). image is borrowed (TimingResult shares the PlDatCharData's bytes); has_image false is None. */
+typedef struct {
+    bool has_startup;
+    int64_t startup;
+    int64_t active, active_hits, active_gaps, recovery, total, last_active_end, hit_tick, run_count, frame_count;
+    bool hold_before_active, hold_after_active, has_hold;
+    int64_t recovery_legacy;
+    bool projectile;
+    char *chain_note;
+    FdRows rows;
+    int64_t hit_row;
+    char *flash_cite;
+    int64_t eff_start;
+    bool has_raw_recovery;
+    int64_t raw_recovery;
+    bool has_image;
+    const uint8_t *image;
+    size_t image_len;
+    int64_t image_ofs;
+} FdTiming;
+
+void frame_data_timing_init(FdTiming *t); /* TimingResult(): the defaults */
+void frame_data_timing_free(FdTiming *t);
+void frame_data_timing_copy(FdTiming *dst, const FdTiming *src); /* dst must be uninitialised */
+bool frame_data_timing_is_attack(const FdTiming *t);
+int64_t frame_data_timing_remaining(const FdTiming *t);
+
+/* compute_sequence_timing: *out is initialised here. */
+void frame_data_compute_sequence_timing(const CGFrame *frames, size_t n_frames, const FrameBox *frame_boxes, size_t n_boxes,
+                                        int64_t hold_dur, bool count_atk_flag, FdTiming *out);
+/* _first_tick_spent: *out is initialised here. False where the Python returns t itself (out is then a copy of t). */
+bool frame_data_first_tick_spent(const FdTiming *t, FdTiming *out);
+void frame_data_shifted(const FdTiming *t, int64_t ticks, FdTiming *out); /* _shifted; *out is initialised here */
+
+typedef struct {
+    int64_t group, anim;
+    bool eff;
+} FdState; /* one (group, anim, is_effect) of a move's states */
+
+typedef struct {
+    int64_t group, anim;
+} FdGA;
+typedef VEC(FdGA) FdGAVec;
+
+typedef struct {
+    int64_t first, last;
+} FdSpan;
+typedef VEC(FdSpan) FdSpanVec;
+
+bool frame_data_body_free(const FrameBox *fb); /* _body_free */
+/* move_chain and invuln_spans: out is cleared first. */
+void frame_data_move_chain(const FdPlDatCharData *d, const FdState *states, size_t n_states, int64_t hold_dur, FdGAVec *out);
+void frame_data_invuln_spans(const FdPlDatCharData *d, const FdState *states, size_t n_states, int64_t hold_dur,
+                             FdSpanVec *out);
+char *frame_data_invuln_label(const FdSpan *spans, size_t n); /* malloc'ed */
+/* damage_durations: anim -> ticks of group 13, in the anims' order; out must be zeroed. */
+void frame_data_damage_durations(const FdPlDatCharData *d, FdI64Map *out);
+
+/* ---- frame_data_adv.c: code defense, reactions, the hit stop, the advantage, the properties ---- */
+
+typedef struct {
+    char *name;
+    StrList list;
+} FdNamedList; /* one str -> List[str] entry */
+typedef VEC(FdNamedList) FdNamedLists;
+void frame_data_named_lists_free(FdNamedLists *l);
+
+/* _function_bodies: name -> body, in the dict's order (a later definition of a name replaces the body in place). */
+void frame_data_function_bodies(const char *src, StrMap *out); /* out is initialised here; values are malloc'ed char * */
+void frame_data_function_bodies_free(StrMap *m);
+/* code_defense: {move macro: flags}; out is cleared first. */
+void frame_data_code_defense(const char *repo_root, int64_t char_id, int64_t depth, FdNamedLists *out);
+
+int64_t frame_data_dm_no_of(const HitData *hit);
+/* reaction_tag: NULL is None; the text is a static string or "DM<n>" written into buf. */
+const char *frame_data_reaction_tag(const HitData *hit, char buf[24]);
+int64_t frame_data_damage_anim_no(const HitData *hit, bool crouching);
+/* hit_stop_gain: has_image false is image=None. */
+int64_t frame_data_hit_stop_gain(const FdRow *rows, size_t n_rows, int64_t hit_row, int64_t stop, bool has_image,
+                                 const uint8_t *image, size_t image_len, int64_t image_ofs);
+const char *frame_data_format_signed(int64_t v, char buf[24]); /* returns buf */
+
+typedef struct {
+    bool has_blockstun;
+    int64_t blockstun;
+    bool has_hitstun;
+    int64_t hitstun;
+    char on_block[24], on_hit[24];
+    bool has_reaction;
+    char reaction[24];
+} FdAdvantage;
+
+/* row_starts: false is None; out is cleared first. */
+bool frame_data_row_starts(const FdTiming *t, IntVec *out);
+
+/* The fields of shot_hit.ShotHit that compute_advantage reads. owner_stop: -1 None, 0 False, 1 True. */
+typedef struct {
+    int owner_stop;
+    bool has_lag;
+    int64_t lag;
+    bool has_rearm_hits;
+    int64_t rearm_hits;
+    bool has_rearm_period;
+    int64_t rearm_period;
+    bool rearm_pre_dec;
+} FdShotHit;
+
+/* compute_advantage. hit NULL is None. hit_tick 0 is None (the Python tests it for truth only); has_hit_row false is
+ * hit_row=None. other_hits may hold NULL (None) entries. shot NULL is None. */
+void frame_data_compute_advantage(const FdTiming *t, const HitData *hit, const FdI64Map *ref_damage, int64_t hit_tick,
+                                  bool has_hit_row, int64_t hit_row, const HitData *const *other_hits, size_t n_other,
+                                  const FdShotHit *shot, bool stop_steps, FdAdvantage *out);
+/* derive_properties: hit NULL is None; out is cleared first (its strings are copies). */
+void frame_data_derive_properties(int64_t char_id, int64_t atck_no, const HitData *hit, const BounceRule *rules,
+                                  size_t n_rules, StrList *out);
+
+/* ---- frame_data_assist.c: assists, timers and move names ---- */
+
+extern const char *const frame_data_assist_names[3]; /* ASSIST_NAMES */
+
+/* AssistInfo: every field of the dataclass in its order; the strings are malloc'ed, slot is static. */
+typedef struct {
+    const char *slot;
+    char *macro;
+    char *name;
+    bool has_level;
+    int64_t level;
+    char *kind;
+    StrList thc_macros;
+    char *thc;
+    bool has_offset;
+    int64_t offset;
+    char *counter_macro;
+    char *counter_name;
+    bool has_counter_level;
+    int64_t counter_level;
+} FdAssistInfo;
+typedef VEC(FdAssistInfo) FdAssists; /* the {slot: AssistInfo} dict in its order */
+
+const char *frame_data_assist_strength(const FdAssistInfo *a);         /* "L", "H" or "" */
+const char *frame_data_assist_counter_strength(const FdAssistInfo *a); /* "L", "H" or "" */
+bool frame_data_assist_counter_differs(const FdAssistInfo *a);
+void frame_data_assists_free(FdAssists *v);
+
+/* _c_function_span: false is None; *start just after the `{`, *end just after the `}`. */
+bool frame_data_c_function_span(const char *src, const char *name, size_t *start, size_t *end);
+char *frame_data_c_function_body(const char *src, const char *name); /* NULL is None; malloc'ed */
+char *frame_data_brace_text(const char *text, size_t start);         /* _brace_text; malloc'ed */
+
+/* PersonalSite; the spans are (start, end) offsets in the routine's text. */
+typedef struct {
+    int64_t slot; /* the dict key (pl_personal) */
+    char *macro;
+    int64_t macro_span[2];
+    bool has_level;
+    int64_t level;
+    bool has_level_span;
+    int64_t level_span[2];
+} FdPersonalSite;
+typedef VEC(FdPersonalSite) FdPersonalSites; /* the dict in its order */
+void frame_data_personal_sites(const char *body, int64_t char_id, FdPersonalSites *out); /* out is cleared first */
+void frame_data_personal_sites_free(FdPersonalSites *v);
+
+/* _assist_types and _assist_offsets, cached by repo_root as the Python caches them. The pointers stay valid until
+ * frame_data_clear_source_caches. The program stops where the Python raises (a missing file). */
+const IntVec *frame_data_assist_steps(const char *repo_root);
+const StrList *frame_data_assist_type_list(const char *repo_root);
+const IntVec *frame_data_assist_offsets(const char *repo_root);
+/* clear_source_caches: the select-screen tables (the command normals' cache is the next task's). */
+void frame_data_clear_source_caches(void);
+
+/* parse_assist_details and parse_assists (out cleared first). parse_assists is the macro and name of each slot of
+ * parse_assist_details, so it shares the type. */
+void frame_data_parse_assist_details(const char *repo_root, int64_t char_id, FdAssists *out);
+
+/* TimerDuration; func, file and field are static or malloc'ed as noted. */
+typedef struct {
+    const char *macro; /* the dict key (static, from TIMER_GAUGE_SOURCES) */
+    const char *func;  /* static */
+    const char *file;  /* static */
+    int64_t line;
+    char *field; /* malloc'ed */
+    int64_t frames;
+    bool has_frames_max;
+    int64_t frames_max;
+    int64_t value_line, value_col, value_len;
+} FdTimerDuration;
+typedef VEC(FdTimerDuration) FdTimers;
+
+bool frame_data_timer_patchable(const FdTimerDuration *t);
+char *frame_data_timer_label(const FdTimerDuration *t); /* malloc'ed */
+void frame_data_extract_timer_durations(const char *repo_root, int64_t char_id, FdTimers *out); /* out cleared first */
+void frame_data_timers_free(FdTimers *v);
+/* _timer_number: false where int() raises. */
+bool frame_data_timer_number(const char *text, int64_t *out);
+
+char *frame_data_humanize(const char *macro); /* _humanize; malloc'ed */
+/* move_names: {macro: name} of one character (out is initialised here; values malloc'ed char *). The Python reads the
+ * headers of the tree its own file is in, whatever repo_root is; the C reads repo_root's (the same tree in every call
+ * the tools make). */
+void frame_data_move_names(const char *repo_root, int64_t char_id, StrMap *out);
+void frame_data_move_names_free(StrMap *m);
+
+/* unison_entries: {entry: (macro, level)}, as personal sites without the spans. */
+void frame_data_unison_entries(const char *repo_root, int64_t char_id, FdPersonalSites *out);
+/* assist_type_names: a copy (out is cleared first). */
+void frame_data_assist_type_names(const char *repo_root, StrList *out);
+
 #endif

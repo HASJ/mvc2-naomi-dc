@@ -4,7 +4,7 @@
  * Every Python dict is an array in the Python's iteration order, with lookups by key beside it. Names
  * of the scalars keep the Python names behind a CONST_ prefix.
  *
- * MovePhysicsSummary and compute_move_physics are not ported here: they belong to the frame-data step. */
+ * MovePhysicsSummary and compute_move_physics (the frame-data step, Task FD1) close the file. */
 #ifndef MVC2TOOLS_CONSTANTS_H
 #define MVC2TOOLS_CONSTANTS_H
 
@@ -159,5 +159,37 @@ const char *constants_guard_type_name(int64_t id);                  /* GUARD_TYP
 const char *constants_strength_level_name(int64_t id);              /* STRENGTH_LEVEL_NAMES[id] */
 const char *constants_hit_mark_name(int64_t id);                    /* HIT_MARK_NAMES[id] */
 const char *constants_hit_se_name(int64_t id);                      /* HIT_SE_NAMES[id] */
+
+/* ---- MovePhysicsSummary and compute_move_physics ---- */
+
+/* MovePhysicsSummary: every field of the Python dataclass, in its order. The three strings are malloc'ed. */
+typedef struct {
+    int64_t raw_damage;
+    int64_t chip_damage;
+    char *chip_reason;
+    int64_t blockstun_frames;
+    bool blockstun_is_default;
+    int64_t block_pushback_dots;
+    int64_t block_pushback_tier;
+    double ground_pushback_speed_dots;
+    double ground_pushback_total_dots;
+    double launch_angle_deg;
+    double launch_vx_dots;
+    double launch_vy_dots;
+    double launch_peak_height_dots;
+    double launch_air_time_frames;
+    double launch_horiz_distance_dots;
+    char *knockdown_label;
+    int64_t hit_meter_attacker;
+    int64_t hit_meter_defender;
+    char *hit_meter_note;
+} ConstMovePhysics;
+
+/* compute_move_physics. has_whiff false is whiff_gauge=None. The cosine and sine of the 32 launch angles are the values
+ * Python's math.cos and math.sin give (a table): mingw's libm differs from them at 5 of the 64 values, and the 32-bit ucrtbase.dll at 2. */
+void constants_compute_move_physics(int64_t damage, int64_t damage_type, int64_t atck_kind, int64_t damage_kind,
+                                    int64_t vector, int64_t power, int64_t guard_time, int64_t shc, int64_t hit_flag,
+                                    bool has_whiff, int64_t whiff_gauge, ConstMovePhysics *out);
+void constants_move_physics_free(ConstMovePhysics *p);
 
 #endif

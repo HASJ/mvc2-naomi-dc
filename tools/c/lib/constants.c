@@ -2,7 +2,11 @@
  * them), and the cdata dump checks them against it. */
 #include "constants.h"
 
+#include <math.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "util.h"
 
 const ConstChar constants_characters[CONSTANTS_N_CHARACTERS] = {
     {0x00, "Ryu", "PL_RYU"},
@@ -397,4 +401,213 @@ const char *constants_hit_se_name(int64_t id)
 {
     const ConstIdName *e = find_id_name(constants_hit_ses, CONSTANTS_N_HIT_SES, id);
     return e ? e->name : NULL;
+}
+
+/* ---- compute_move_physics ---- */
+
+/* (math.cos(i * (2.0 * math.pi / 32.0)), math.sin(...)) for i = 0 .. 31, as CPython 3.15 on Windows gives them. */
+static const double cs_tbl[32][2] = {
+    {0x1.0000000000000p+0, 0x0.0p+0},
+    {0x1.f6297cff75cb0p-1, 0x1.8f8b83c69a60ap-3},
+    {0x1.d906bcf328d46p-1, 0x1.87de2a6aea963p-2},
+    {0x1.a9b66290ea1a3p-1, 0x1.1c73b39ae68c8p-1},
+    {0x1.6a09e667f3bcdp-1, 0x1.6a09e667f3bcdp-1},
+    {0x1.1c73b39ae68c9p-1, 0x1.a9b66290ea1a3p-1},
+    {0x1.87de2a6aea964p-2, 0x1.d906bcf328d46p-1},
+    {0x1.8f8b83c69a60dp-3, 0x1.f6297cff75cb0p-1},
+    {0x1.1a62633145c07p-54, 0x1.0000000000000p+0},
+    {-0x1.8f8b83c69a608p-3, 0x1.f6297cff75cb0p-1},
+    {-0x1.87de2a6aea962p-2, 0x1.d906bcf328d46p-1},
+    {-0x1.1c73b39ae68c6p-1, 0x1.a9b66290ea1a4p-1},
+    {-0x1.6a09e667f3bccp-1, 0x1.6a09e667f3bcdp-1},
+    {-0x1.a9b66290ea1a4p-1, 0x1.1c73b39ae68c8p-1},
+    {-0x1.d906bcf328d46p-1, 0x1.87de2a6aea965p-2},
+    {-0x1.f6297cff75cb0p-1, 0x1.8f8b83c69a617p-3},
+    {-0x1.0000000000000p+0, 0x1.1a62633145c07p-53},
+    {-0x1.f6297cff75cb0p-1, -0x1.8f8b83c69a60ep-3},
+    {-0x1.d906bcf328d47p-1, -0x1.87de2a6aea961p-2},
+    {-0x1.a9b66290ea1a5p-1, -0x1.1c73b39ae68c6p-1},
+    {-0x1.6a09e667f3bcep-1, -0x1.6a09e667f3bccp-1},
+    {-0x1.1c73b39ae68c8p-1, -0x1.a9b66290ea1a3p-1},
+    {-0x1.87de2a6aea96dp-2, -0x1.d906bcf328d44p-1},
+    {-0x1.8f8b83c69a619p-3, -0x1.f6297cff75cafp-1},
+    {-0x1.a79394c9e8a0ap-53, -0x1.0000000000000p+0},
+    {0x1.8f8b83c69a60cp-3, -0x1.f6297cff75cb0p-1},
+    {0x1.87de2a6aea967p-2, -0x1.d906bcf328d45p-1},
+    {0x1.1c73b39ae68c5p-1, -0x1.a9b66290ea1a5p-1},
+    {0x1.6a09e667f3bcbp-1, -0x1.6a09e667f3bcep-1},
+    {0x1.a9b66290ea1a3p-1, -0x1.1c73b39ae68c8p-1},
+    {0x1.d906bcf328d44p-1, -0x1.87de2a6aea96ep-2},
+    {0x1.f6297cff75cafp-1, -0x1.8f8b83c69a61bp-3},
+};
+
+/* dm_no -> the first part of knockdown_label (NULL: "Reaction dm_no=N") */
+static const char *kd_label(int64_t dm_no)
+{
+    switch (dm_no) {
+    case 0: return "Ground Hitstun (Launches if Airborne)";
+    case 1: return "Air Launch (Air-Techable)";
+    case 2: return "Soft Knockdown (No Air Tech, Ground Roll Allowed)";
+    case 3: return "Dizzy Launch";
+    case 4: return "Sweep Knockdown (Soft KD, Ground Roll Allowed)";
+    case 5:
+    case 6: return "Hold Stun";
+    case 7: return "Spiral Launch (Air-Techable)";
+    case 8: return "Spiral Launch (Soft KD, No Air Tech)";
+    case 9: return "Ice Freeze Stun";
+    case 10: return "Knock Away (Wall Carry)";
+    case 11: return "Builtin Ground Bound";
+    case 12: return "Snapback (Forces Tag-Out)";
+    case 15: return "Electric / Spark Stun";
+    case 16: return "Dizzy Crumple";
+    case 17: return "Slam (Soft Knockdown, Ground Roll Allowed)";
+    case 18: return "Slam (No Air Tech, Soft KD)";
+    case 19: return "Sandbag Freeze";
+    case 20: return "Anakaris Curse";
+    case 21: return "HARD Knockdown (No Air Tech, No Ground Roll)";
+    default: return NULL;
+    }
+}
+
+static int64_t chip_of(int64_t damage)
+{
+    int64_t c = (int64_t)((double)damage / 8.0); /* int(damage / 8.0) truncates */
+    return c > 1 ? c : 1;
+}
+
+void constants_compute_move_physics(int64_t damage, int64_t damage_type, int64_t atck_kind, int64_t damage_kind,
+                                    int64_t vector, int64_t power, int64_t guard_time, int64_t shc, int64_t hit_flag,
+                                    bool has_whiff, int64_t whiff_gauge, ConstMovePhysics *out)
+{
+    StrBuf sb;
+    int64_t chip, blockstun, step_no, pushback = 0, pow_idx, ang_idx, dm_no, hit_atk, hit_def;
+    bool is_default;
+    double v0, decel, t_slide, total, cs, sn, raw_pow, vx, vy, peak, air, horiz;
+    const char *kd;
+    sb_init(&sb);
+    memset(out, 0, sizeof *out);
+    if (damage <= 0) {
+        chip = 0;
+        sb_puts(&sb, "0 (no base damage)");
+    } else if (hit_flag & CONST_NO_CHIP) {
+        chip = 0;
+        sb_puts(&sb, "0 (NO_CHIP set)");
+    } else if (atck_kind & 0xB0) {
+        chip = chip_of(damage);
+        sb_printf(&sb, "%lld (1/8 of %lld; ATR_CHIP N/A)", (long long)chip, (long long)damage);
+    } else {
+        chip = 0;
+        sb_printf(&sb, "0 (needs A_SPECIAL/A_HYPER or ATR_CHIP; would be %lld)", (long long)chip_of(damage));
+    }
+    out->chip_reason = sb_take(&sb);
+
+    if (guard_time > 0) {
+        blockstun = guard_time;
+        is_default = false;
+    } else {
+        is_default = true;
+        if (!(atck_kind & 0xF0) && (damage_kind & CONST_K_LV_MASK)) {
+            int64_t lv = damage_kind & CONST_K_LV_MASK;
+            blockstun = lv == 32 ? 14 : lv == 16 ? 11 : 18;
+        } else {
+            blockstun = 18;
+        }
+    }
+
+    if (damage_kind & (CONST_K_BACK_MAX | CONST_K_LV_MASK)) {
+        if (damage_kind & CONST_K_BACK_MAX) {
+            step_no = 4;
+        } else {
+            step_no = ((damage_kind & CONST_K_LV_MASK) >> 4) - 1;
+            if (step_no < 0) step_no = 0;
+            if (step_no > 4) step_no = 4;
+        }
+    } else {
+        step_no = 0;
+        if (power >= 5) step_no++;
+        if (power >= 12) step_no++;
+    }
+    for (int i = 0; i < constants_back_step_tbl[step_no].n; i++)
+        if (constants_back_step_tbl[step_no].v[i] > 0) pushback += constants_back_step_tbl[step_no].v[i];
+
+    pow_idx = power & 15;
+    v0 = (double)abs(constants_back_spd_tbl[pow_idx]) / 256.0;
+    decel = 1.9791666 / CONST_DOT_X_SCALE;
+    t_slide = v0 / decel;
+    total = 0.5 * v0 * t_slide;
+    if (!(total > (double)pushback)) total = (double)pushback; /* max(float(dots), ...) keeps the first on a tie */
+
+    ang_idx = (40 - (vector & 31)) & 31;
+    cs = cs_tbl[ang_idx][0];
+    sn = cs_tbl[ang_idx][1];
+    raw_pow = (double)constants_dm_pow_tbl[pow_idx];
+    vx = raw_pow * cs / 150.0;
+    vy = raw_pow * sn / 125.0;
+    if (vy > 0) {
+        double t_peak = vy / 0.375;
+        peak = (vy * vy) / (2.0 * 0.375);
+        air = 2.0 * t_peak;
+        horiz = fabs(vx) * air;
+    } else {
+        peak = air = horiz = 0.0;
+    }
+
+    dm_no = damage_type & CONST_DM_NO_MASK;
+    kd = kd_label(dm_no);
+    if (kd) sb_puts(&sb, kd);
+    else sb_printf(&sb, "Reaction dm_no=%lld", (long long)dm_no);
+    if (hit_flag & CONST_BLACK_COMBO) sb_puts(&sb, " | Launcher (SJ Cancel)");
+    if (hit_flag & CONST_AERIAL_FINISH) sb_puts(&sb, " | Air Finisher");
+    if (damage_type & CONST_FLY_SCREEN) sb_puts(&sb, " | Fly Screen");
+    if (damage_type & CONST_NO_VEC) sb_puts(&sb, " | Fixed Trajectory (NO_VEC)");
+    if (damage_type & CONST_NO_ZU) sb_puts(&sb, " | No Corner Pushback (NO_ZU)");
+    out->knockdown_label = sb_take(&sb);
+
+    if (atck_kind & CONST_A_HYPER) {
+        hit_def = 1;
+        hit_atk = 0;
+        sb_puts(&sb, "Hyper: +0 attacker (+1 defender); 144 = 1 bar");
+    } else {
+        int64_t base_g = shc & 63;
+        if (base_g == 0) {
+            if ((atck_kind & 0x40) || (atck_kind & CONST_A_SPECIAL)) base_g = 8;
+            else if (has_whiff) base_g = whiff_gauge;
+            else base_g = 2;
+        }
+        hit_def = base_g;
+        if (shc & 0x40) {
+            hit_atk = 0;
+            sb_printf(&sb, "shc 0x40 set: +0 attacker (+%lld defender)", (long long)hit_def);
+        } else {
+            hit_atk = base_g;
+            sb_printf(&sb, "Base +%lld/144 bar (scaled by combo_cnt & gauge_rate_tbl)", (long long)hit_atk);
+        }
+    }
+    out->hit_meter_note = sb_take(&sb);
+
+    out->raw_damage = damage;
+    out->chip_damage = chip;
+    out->blockstun_frames = blockstun;
+    out->blockstun_is_default = is_default;
+    out->block_pushback_dots = pushback;
+    out->block_pushback_tier = step_no;
+    out->ground_pushback_speed_dots = v0;
+    out->ground_pushback_total_dots = total;
+    out->launch_angle_deg = (double)ang_idx * 11.25;
+    out->launch_vx_dots = vx;
+    out->launch_vy_dots = vy;
+    out->launch_peak_height_dots = peak;
+    out->launch_air_time_frames = air;
+    out->launch_horiz_distance_dots = horiz;
+    out->hit_meter_attacker = hit_atk;
+    out->hit_meter_defender = hit_def;
+    sb_free(&sb);
+}
+
+void constants_move_physics_free(ConstMovePhysics *p)
+{
+    free(p->chip_reason);
+    free(p->knockdown_label);
+    free(p->hit_meter_note);
+    memset(p, 0, sizeof *p);
 }
