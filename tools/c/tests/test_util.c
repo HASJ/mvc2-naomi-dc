@@ -2,6 +2,7 @@
 #include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
+#include <windows.h>
 
 #include "test.h"
 #include "util.h"
@@ -32,6 +33,58 @@ static void on_die(const char *msg)
         util_die_hook = NULL;            \
         test_check(__FILE__, __LINE__, died_, "dies: " #expr); \
     } while (0)
+
+typedef struct {
+    HANDLE hook_set, resume;
+    bool started_clear, kept_worker_hook;
+} DieHookThread;
+
+static void on_worker_die(const char *msg)
+{
+    (void)msg;
+    abort();
+}
+
+static DWORD WINAPI check_worker_hook(LPVOID data)
+{
+    DieHookThread *worker = data;
+    worker->started_clear = util_die_hook == NULL;
+    util_die_hook = on_worker_die;
+    if (!SetEvent(worker->hook_set) || WaitForSingleObject(worker->resume, 5000) != WAIT_OBJECT_0)
+        return 1;
+    worker->kept_worker_hook = util_die_hook == on_worker_die;
+    util_die_hook = NULL;
+    return 0;
+}
+
+static void test_die_hook_thread(void)
+{
+    DieHookThread worker = {0};
+    worker.hook_set = CreateEventW(NULL, FALSE, FALSE, NULL);
+    worker.resume = CreateEventW(NULL, FALSE, FALSE, NULL);
+    CHECK(worker.hook_set && worker.resume);
+    if (worker.hook_set && worker.resume) {
+        util_die_hook = on_die;
+        HANDLE thread = CreateThread(NULL, 0, check_worker_hook, &worker, 0, NULL);
+        CHECK(thread);
+        if (thread) {
+            CHECK(WaitForSingleObject(worker.hook_set, 5000) == WAIT_OBJECT_0);
+            CHECK(util_die_hook == on_die);
+            util_die_hook = on_die;
+            CHECK(SetEvent(worker.resume));
+            CHECK(WaitForSingleObject(thread, INFINITE) == WAIT_OBJECT_0);
+            DWORD result = 1;
+            CHECK(GetExitCodeThread(thread, &result) && result == 0);
+            CHECK(worker.started_clear);
+            CHECK(worker.kept_worker_hook);
+            CHECK(util_die_hook == on_die);
+            CloseHandle(thread);
+        }
+        util_die_hook = NULL;
+    }
+    if (worker.resume) CloseHandle(worker.resume);
+    if (worker.hook_set) CloseHandle(worker.hook_set);
+}
 
 /* Check a StrList against an expected array. */
 static void check_list(const char *file, int line, const StrList *l, const char *const *want, size_t n)
@@ -635,6 +688,7 @@ static void test_hash(void)
 void suite_util(void)
 {
     test_memory();
+    test_die_hook_thread();
     test_strbuf();
     test_vec_strlist();
     test_strmap();

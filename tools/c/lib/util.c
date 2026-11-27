@@ -11,7 +11,7 @@
 
 /* ---- errors and memory ---- */
 
-void (*util_die_hook)(const char *msg) = NULL;
+_Thread_local void (*util_die_hook)(const char *msg) = NULL;
 
 void util_die(const char *fmt, ...)
 {

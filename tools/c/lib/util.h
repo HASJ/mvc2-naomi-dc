@@ -21,9 +21,9 @@
 
 /* ---- errors and memory ---- */
 
-/* Called with the message before util_die prints, when set; it must not return (the tests longjmp
- * out of it to check that a helper dies). NULL in the tools. */
-extern void (*util_die_hook)(const char *msg);
+/* Called on the thread that set it before util_die prints, when set. It must not return (the tests
+ * longjmp out of it to check that a helper dies). Each thread starts with its own NULL hook. */
+extern _Thread_local void (*util_die_hook)(const char *msg);
 /* Print "error: <message>" to stderr and exit with status 2. */
 _Noreturn void util_die(const char *fmt, ...) UTIL_PRINTF(1, 2);
 /* malloc, calloc, realloc, strdup and strndup that die when memory runs out. */
