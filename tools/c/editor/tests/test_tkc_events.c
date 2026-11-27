@@ -671,6 +671,313 @@ static void test_a_background_error_goes_to_the_handler(Tkc *tk)
     CHECK_STR_EQ(msg, "late trouble");
 }
 
+typedef struct {
+    StrBuf log;
+} ArgsLog;
+
+static void note_args(void *ctx, int argc, const char *const *argv)
+{
+    ArgsLog *a = ctx;
+    sb_printf(&a->log, "%d:", argc);
+    for (int i = 0; i < argc; i++) sb_printf(&a->log, "<%s>", argv[i]);
+}
+
+static void test_a_command_gets_the_words_tk_appends(Tkc *tk)
+{
+    start(tk);
+    ArgsLog a;
+    sb_init(&a.log);
+    const char *c = tkc_command_args(tk, NULL, note_args, &a);
+    TKC(tk, c);
+    CHECK_STR_EQ(a.log.s, "0:");
+    TKC(tk, c, "0.25", "0.75");
+    CHECK_STR_EQ(a.log.s, "0:2:<0.25><0.75>");
+    sb_clear(&a.log);
+    TKC(tk, c, "a b", "{", "$x [y]", "");
+    CHECK_STR_EQ(a.log.s, "4:<a b><{><$x [y]><>");
+    sb_free(&a.log);
+    CHECK_INT_EQ(handled, 0);
+}
+
+typedef struct {
+    Tkc *tk;
+    TkcTimer *slot;
+    int n;
+    int limit;
+} IdleArm;
+
+static void idle_rearm(void *ctx)
+{
+    IdleArm *p = ctx;
+    p->n++;
+    if (p->n < p->limit) tkc_after_idle(p->tk, &p->slot, idle_rearm, p);
+}
+
+static void test_an_idle_call_runs_once_when_tk_is_idle(Tkc *tk)
+{
+    int n = 0;
+    TkcTimer *slot = NULL;
+    start(tk);
+    tkc_after_idle(tk, &slot, bump, &n);
+    CHECK(slot != NULL && n == 0);
+    TKC(tk, "update", "idletasks");
+    CHECK(slot == NULL && n == 1);
+    TKC(tk, "update", "idletasks");
+    CHECK_INT_EQ(n, 1);
+
+    tkc_after_idle(tk, &slot, bump, &n);
+    tkc_after_cancel(tk, &slot);
+    CHECK(slot == NULL);
+    TKC(tk, "update", "idletasks");
+    CHECK_INT_EQ(n, 1);
+
+    IdleArm arm = {tk, NULL, 0, 5};
+    tkc_after_idle(tk, &arm.slot, idle_rearm, &arm);
+    TKC(tk, "update", "idletasks");
+    CHECK(arm.n == 1 && arm.slot != NULL);
+    TKC(tk, "update", "idletasks");
+    CHECK(arm.n == 2 && arm.slot != NULL);
+    tkc_after_cancel(tk, &arm.slot);
+    CHECK(arm.slot == NULL);
+    CHECK_INT_EQ(handled, 0);
+
+    char *err = NULL;
+    Tkc *b = tkc_new(true, &err);
+    CHECK(b != NULL);
+    if (!b) {
+        free(err);
+        return;
+    }
+    start(b);
+    late_fires = 0;
+    TkcTimer *pending = NULL;
+    tkc_after_idle(b, &pending, late, NULL);
+    CHECK(pending != NULL);
+    tkc_free(b);
+    CHECK(pending == NULL);
+    CHECK_INT_EQ(late_fires, 0);
+}
+
+typedef struct {
+    Tkc *tk;
+    const char *var;
+    int calls;
+} DropTrace;
+
+static void drop_own_var(void *ctx)
+{
+    DropTrace *d = ctx;
+    d->calls++;
+    tkc_var_drop(d->tk, d->var);
+}
+
+static size_t count_vars(Tkc *tk)
+{
+    TKC(tk, "info", "vars", "::mv::*");
+    StrList l = tkc_result_list(tk);
+    size_t n = l.n;
+    strlist_free(&l);
+    return n;
+}
+
+static void test_a_dropped_variable_has_no_trace(Tkc *tk)
+{
+    int n = 0;
+    start(tk);
+    const char *v = tkc_var(tk, "goto_var");
+    tkc_var_trace(tk, v, bump, &n);
+    tkc_var_set(tk, v, "a");
+    CHECK_INT_EQ(n, 1);
+    tkc_var_drop(tk, v);
+    TKC(tk, "info", "exists", v);
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    TKC(tk, "set", v, "b");
+    CHECK_INT_EQ(n, 1);
+    TKC(tk, "unset", "-nocomplain", v);
+    tkc_var_drop(tk, "::not_from_tkc_var"); /* no-op */
+
+    int second = 0;
+    const char *v2 = tkc_var(tk, "self_drop");
+    DropTrace dt = {tk, v2, 0};
+    /* Tcl runs the most recently added trace first, so register second before drop_own_var. */
+    tkc_var_trace(tk, v2, bump, &second);
+    tkc_var_trace(tk, v2, drop_own_var, &dt);
+    tkc_var_set(tk, v2, "x");
+    CHECK(dt.calls == 1 && second == 0);
+    TKC(tk, "info", "exists", v2);
+    CHECK_STR_EQ(tkc_result(tk), "0");
+
+    size_t before = count_vars(tk);
+    for (int i = 0; i < 1000; i++) {
+        int m = 0;
+        const char *tmp = tkc_var(tk, "round_var");
+        tkc_var_trace(tk, tmp, bump, &m);
+        tkc_var_drop(tk, tmp);
+    }
+    CHECK(count_vars(tk) == before);
+    CHECK_INT_EQ(handled, 0);
+}
+
+typedef struct {
+    Tkc *tk;
+    const char *target;
+    int *log;
+    int id;
+} DestroyChain;
+
+static void log_id(void *ctx)
+{
+    DestroyChain *dc = ctx;
+    dc->log[dc->id]++;
+}
+
+static void destroy_other(void *ctx)
+{
+    DestroyChain *dc = ctx;
+    dc->log[dc->id]++;
+    tkc_destroy(dc->tk, dc->target);
+}
+
+static void test_on_destroy_runs_once_however_the_widget_goes(Tkc *tk)
+{
+    start(tk);
+
+    int c1 = 0;
+    const char *f1 = TKW(tk, "ttk::frame", ".", "od1", "-width", "10");
+    tkc_on_destroy(tk, f1, bump, &c1);
+    tkc_destroy(tk, f1);
+    CHECK_INT_EQ(c1, 1);
+
+    int c2 = 0;
+    const char *outer_f = TKW(tk, "ttk::frame", ".", "od_outer", "-width", "10");
+    const char *inner_f = TKW(tk, "ttk::frame", outer_f, "od_inner", "-width", "5");
+    tkc_on_destroy(tk, inner_f, bump, &c2);
+    tkc_destroy(tk, outer_f);
+    CHECK_INT_EQ(c2, 1);
+
+    int c3 = 0;
+    const char *f3 = TKW(tk, "ttk::frame", ".", "od3", "-width", "10");
+    tkc_on_destroy(tk, f3, bump, &c3);
+    TKC(tk, "destroy", f3);
+    CHECK_INT_EQ(c3, 1);
+
+    int top_hits = 0;
+    const char *top = TKW(tk, "toplevel", ".", "od_top", "-width", "10");
+    TKC(tk, "wm", "withdraw", top);
+    TKW(tk, "ttk::frame", top, "c1", "-width", "5");
+    TKW(tk, "ttk::frame", top, "c2", "-width", "5");
+    TKW(tk, "ttk::frame", top, "c3", "-width", "5");
+    tkc_on_destroy(tk, top, bump, &top_hits);
+    tkc_destroy(tk, top);
+    CHECK_INT_EQ(top_hits, 1);
+
+    Seen before_b = {0}, after_b = {0};
+    int mid_hits = 0;
+    const char *f4 = TKW(tk, "ttk::frame", ".", "od4", "-width", "10");
+    tkc_bind(tk, f4, "<Destroy>", false, on_ev, &before_b);
+    tkc_on_destroy(tk, f4, bump, &mid_hits);
+    tkc_bind(tk, f4, "<Destroy>", true, on_ev, &after_b);
+    tkc_destroy(tk, f4);
+    CHECK(before_b.seen == 1 && mid_hits == 1 && after_b.seen == 1);
+
+    int chain_hits[2] = {0, 0};
+    const char *fa = TKW(tk, "ttk::frame", ".", "oda", "-width", "10");
+    const char *fb = TKW(tk, "ttk::frame", ".", "odb", "-width", "10");
+    DestroyChain dc_a = {tk, fb, chain_hits, 0};
+    DestroyChain dc_b = {tk, NULL, chain_hits, 1};
+    tkc_on_destroy(tk, fa, destroy_other, &dc_a);
+    tkc_on_destroy(tk, fb, log_id, &dc_b);
+    tkc_destroy(tk, fa);
+    CHECK(chain_hits[0] == 1 && chain_hits[1] == 1);
+
+    int two_a = 0, two_b = 0;
+    const char *f5 = TKW(tk, "ttk::frame", ".", "od5", "-width", "10");
+    tkc_on_destroy(tk, f5, bump, &two_a);
+    tkc_on_destroy(tk, f5, bump, &two_b);
+    tkc_destroy(tk, f5);
+    CHECK(two_a == 1 && two_b == 1);
+
+    char *err = NULL;
+    Tkc *other = tkc_new(true, &err);
+    CHECK(other != NULL);
+    if (!other) {
+        free(err);
+        return;
+    }
+    start(other);
+    late_fires = 0;
+    const char *fw = TKW(other, "ttk::frame", ".", "od_free", "-width", "10");
+    tkc_on_destroy(other, fw, late, NULL);
+    tkc_free(other);
+    CHECK_INT_EQ(late_fires, 0);
+    CHECK_INT_EQ(handled, 0);
+}
+
+typedef struct {
+    int count;
+    TkcMsgKind kind;
+    char parent[64], title[64], msg[128];
+    TkcMsgResult reply;
+} MsgHookLog;
+
+static TkcMsgResult fake_msg_hook(void *ctx, TkcMsgKind kind, const char *parent, const char *title, const char *m)
+{
+    MsgHookLog *log = ctx;
+    log->count++;
+    log->kind = kind;
+    snprintf(log->parent, sizeof log->parent, "%s", parent);
+    snprintf(log->title, sizeof log->title, "%s", title);
+    snprintf(log->msg, sizeof log->msg, "%s", m);
+    return log->reply;
+}
+
+static void test_msg_hook_and_var_untrace(Tkc *tk)
+{
+    start(tk);
+    MsgHookLog log = {0};
+    tkc_set_msg_hook(tk, fake_msg_hook, &log);
+
+    log.reply = TKC_MSG_OK;
+    tkc_msg_info(tk, NULL, "Info", "hello {a} $b [c]");
+    CHECK_INT_EQ(log.count, 1);
+    CHECK_INT_EQ(log.kind, TKC_MSG_INFO);
+    CHECK_STR_EQ(log.parent, ".");
+    CHECK_STR_EQ(log.title, "Info");
+    CHECK_STR_EQ(log.msg, "hello {a} $b [c]");
+
+    tkc_msg_error(tk, ".dlg", "Err", "bad");
+    CHECK_INT_EQ(log.count, 2);
+    CHECK_INT_EQ(log.kind, TKC_MSG_ERROR);
+    CHECK_STR_EQ(log.parent, ".dlg");
+
+    log.reply = TKC_MSG_YES;
+    CHECK(tkc_msg_yesno(tk, NULL, "Ask", "Continue?"));
+    CHECK_INT_EQ(log.kind, TKC_MSG_YESNO);
+
+    log.reply = TKC_MSG_NO;
+    CHECK(!tkc_msg_yesno(tk, NULL, "Ask", "Continue?"));
+    CHECK_INT_EQ(tkc_msg_yesnocancel(tk, NULL, "Save", "Save first?"), TKC_MSG_NO);
+    CHECK_INT_EQ(log.kind, TKC_MSG_YESNOCANCEL);
+
+    log.reply = TKC_MSG_CANCEL;
+    CHECK_INT_EQ(tkc_msg_yesnocancel(tk, NULL, "Save", "Save first?"), TKC_MSG_CANCEL);
+    tkc_set_msg_hook(tk, NULL, NULL);
+
+    /* tkc_var_untrace removes only the matching (fn, ctx) trace while leaving sibling traces active */
+    const char *v = tkc_var(tk, "untrace_var");
+    int a = 0, b = 0;
+    tkc_var_trace(tk, v, bump, &a);
+    tkc_var_trace(tk, v, bump, &b);
+    tkc_var_set(tk, v, "1");
+    CHECK(a == 1 && b == 1);
+    tkc_var_untrace(tk, v, bump, &a);
+    tkc_var_set(tk, v, "2");
+    CHECK(a == 1 && b == 2);
+    tkc_var_untrace(tk, v, bump, &b);
+    tkc_var_drop(tk, v);
+    CHECK_INT_EQ(handled, 0);
+}
+
 void suite_tkc_events(void)
 {
     char *err = NULL;
@@ -700,6 +1007,11 @@ void suite_tkc_events(void)
     test_a_path_without_a_dot_deletes_no_command(tk);
     test_tkc_free_inside_a_callback_dies(tk);
     test_an_update_inside_a_callback_defers_the_deletion(tk);
+    test_a_command_gets_the_words_tk_appends(tk);
+    test_an_idle_call_runs_once_when_tk_is_idle(tk);
+    test_a_dropped_variable_has_no_trace(tk);
+    test_on_destroy_runs_once_however_the_widget_goes(tk);
+    test_msg_hook_and_var_untrace(tk);
     tkc_free(tk);
     test_free_with_work_pending();
     test_destroying_the_root_spares_owners_without_a_dot();

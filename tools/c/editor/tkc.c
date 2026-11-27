@@ -12,20 +12,23 @@
 #include <tk.h>
 #include <windows.h>
 
-/* A C function behind a Tcl command: of tkc_command (fn) or of tkc_bind (efn). Freed when Tcl deletes the command and
- * no call of it is running, so a callback can destroy its own owner. */
+/* A C function behind a Tcl command: of tkc_command / tkc_on_destroy (fn), tkc_command_args (afn), or tkc_bind
+ * (efn). Freed when Tcl deletes the command and no call of it is running, so a callback can destroy its own owner. */
 typedef struct {
     Tkc *tk;
     Tcl_Command token;
     TkcFn fn;
+    TkcArgsFn afn;
     TkcEventFn efn;
     void *ctx;
     char *name;     /* the command's name */
     char *owner;    /* the widget path whose tkc_destroy deletes the command, or NULL */
     char *bind_key; /* "<tag>\x01<sequence>" of a binding, or NULL */
     int busy;       /* calls of it running now */
-    bool dead;      /* deleted while a callback ran: it calls nothing, and Tcl deletes it at idle (flush_dead) */
-    bool deleted;   /* Tcl has deleted the command */
+    bool on_destroy;
+    bool destroy_fired;
+    bool dead;    /* deleted while a callback ran: it calls nothing, and Tcl deletes it at idle (flush_dead) */
+    bool deleted; /* Tcl has deleted the command */
 } Cb;
 
 typedef struct {
@@ -33,6 +36,8 @@ typedef struct {
     char *var;
     TkcFn fn;
     void *ctx;
+    int busy;
+    bool dead;
 } Trace;
 
 struct TkcTimer {
@@ -41,6 +46,8 @@ struct TkcTimer {
     TkcTimer **slot; /* NULL: fire and forget */
     TkcFn fn;
     void *ctx;
+    bool idle;
+    bool deferred;
 };
 
 struct Tkc {
@@ -48,6 +55,7 @@ struct Tkc {
     size_t paths;      /* the n of the last tkc_path */
     size_t commands;   /* the n of the last command tkc_command or tkc_bind made */
     VEC(char *) names; /* the paths, variable and command names handed out, freed by tkc_free */
+    StrMap vars;       /* live variables created by tkc_var (1 = live, 0 = dropped) */
     char *err;         /* the message of the last failed command */
     char *var_value;   /* the copy the last tkc_var_get returned */
     VEC(Cb *) cbs;     /* every command's record not freed yet */
@@ -55,9 +63,13 @@ struct Tkc {
     VEC(TkcTimer *) timers; /* the pending ones */
     void (*on_error)(void *ctx, const char *msg); /* NULL: the message box */
     void *on_error_ctx;
-    int running;       /* entries of this Tkc running now: tkc_free refuses to run inside one */
-    bool idle_pending; /* flush_dead is scheduled with Tcl_DoWhenIdle */
-    bool closing;      /* in tkc_free: no C function runs any more */
+    TkcMsgHook msg_hook;
+    void *msg_hook_ctx;
+    int running;                  /* entries of this Tkc running now: tkc_free refuses to run inside one */
+    int idle_depth;               /* idle timer callbacks running now */
+    Tcl_TimerToken promote_token; /* 0ms timer promoting deferred idle calls */
+    bool idle_pending;            /* flush_dead is scheduled with Tcl_DoWhenIdle */
+    bool closing;                 /* in tkc_free: no C function runs any more */
 };
 
 static int depth; /* the entries from Tcl into C running now that have a recovery point, of every Tkc */
@@ -102,6 +114,8 @@ static void tcl_start(void)
 
 static int bgerror_proc(ClientData cd, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
 static char *trace_proc(ClientData cd, Tcl_Interp *interp, const char *part1, const char *part2, int flags);
+static void timer_proc(ClientData cd);
+static void promote_deferred_idle(ClientData cd);
 static void cb_free(Tkc *tk, Cb *cb);
 static void cb_delete(Tkc *tk, Cb *cb);
 static void flush_dead(ClientData cd);
@@ -143,6 +157,7 @@ Tkc *tkc_new(bool withdrawn, char **err)
     if (Tk_Init(interp) != TCL_OK) goto fail;
     Tkc *tk = util_xcalloc(1, sizeof *tk);
     tk->interp = interp;
+    smap_init(&tk->vars);
     TKC(tk, "namespace", "eval", "::mv", "");
     Tcl_CreateObjCommand(interp, "::mv::bgerror", bgerror_proc, tk, NULL);
     TKC(tk, "interp", "bgerror", "", "::mv::bgerror");
@@ -165,11 +180,16 @@ void tkc_free(Tkc *tk)
     if (tk->running) util_die("tk: tkc_free inside a callback of the same Tkc");
     tk->closing = true;
     if (tk->idle_pending) Tcl_CancelIdleCall(flush_dead, tk);
+    if (tk->promote_token) {
+        Tcl_DeleteTimerHandler(tk->promote_token);
+        tk->promote_token = NULL;
+    }
     unwait(tk);
     flush_dead(tk); /* depth 0 for this Tkc: its dead commands are deleted now */
     for (size_t i = 0; i < tk->timers.n; i++) {
         TkcTimer *t = tk->timers.v[i];
-        Tcl_DeleteTimerHandler(t->token);
+        if (t->idle && !t->deferred) Tcl_CancelIdleCall(timer_proc, t);
+        else if (!t->idle) Tcl_DeleteTimerHandler(t->token);
         if (t->slot && *t->slot == t) *t->slot = NULL;
         free(t);
     }
@@ -187,6 +207,7 @@ void tkc_free(Tkc *tk)
     }
     while (tk->cbs.n) cb_free(tk, tk->cbs.v[tk->cbs.n - 1]);
     VEC_FREE(&tk->cbs);
+    smap_free(&tk->vars);
     for (size_t i = 0; i < tk->names.n; i++) free(tk->names.v[i]);
     VEC_FREE(&tk->names);
     free(tk->err);
@@ -209,6 +230,10 @@ bool tkc_try_v(Tkc *tk, const char *const *argv, size_t argc)
     int rc = Tcl_EvalObjv(tk->interp, (int)argc, objv, TCL_EVAL_GLOBAL);
     for (size_t i = 0; i < argc; i++) Tcl_DecrRefCount(objv[i]);
     if (objv != small) free(objv);
+    if (tk->promote_token && tk->idle_depth == 0) {
+        Tcl_DeleteTimerHandler(tk->promote_token);
+        promote_deferred_idle(tk);
+    }
     if (rc == TCL_OK) return true;
     set_err(tk, Tcl_GetStringResult(tk->interp));
     return false;
@@ -347,6 +372,7 @@ const char *tkc_var(Tkc *tk, const char *name)
         if (!Tcl_GetVar2Ex(tk->interp, sb.s, NULL, TCL_GLOBAL_ONLY)) break;
     }
     const char *var = keep(tk, sb_take(&sb));
+    smap_set(&tk->vars, var, smap_val_i(1));
     tkc_var_set(tk, var, "");
     return var;
 }
@@ -419,8 +445,11 @@ static void die_hook(const char *msg)
 
 typedef struct {
     TkcFn fn;
+    TkcArgsFn afn;
     TkcEventFn efn;
     void *ctx;
+    int argc;
+    const char *const *argv;
     const TkcEvent *ev;
     void (*handler)(void *ctx, const char *msg);
     const char *msg;
@@ -430,6 +459,7 @@ typedef struct {
 static void call_run(Call *c)
 {
     if (c->fn) c->fn(c->ctx);
+    else if (c->afn) c->afn(c->ctx, c->argc, c->argv);
     else if (c->efn) c->brk = c->efn(c->ctx, c->ev);
     else c->handler(c->ctx, c->msg);
 }
@@ -617,37 +647,66 @@ static int cmd_proc(ClientData cd, Tcl_Interp *interp, int objc, Tcl_Obj *const 
     Tkc *tk = cb->tk;
     bool brk = false;
     if (!tk->closing && !cb->dead) {
-        Call c = {0};
-        TkcEvent ev;
-        c.ctx = cb->ctx;
-        if (cb->efn) {
-            ev.widget = ev_str(objv, objc, 1);
-            ev.x = ev_int(objv, objc, 2);
-            ev.y = ev_int(objv, objc, 3);
-            ev.x_root = ev_int(objv, objc, 4);
-            ev.y_root = ev_int(objv, objc, 5);
-            ev.state = (unsigned)ev_int(objv, objc, 6);
-            ev.keycode = ev_int(objv, objc, 7);
-            ev.keysym = ev_str(objv, objc, 8);
-            ev.text = ev_str(objv, objc, 9);
-            ev.delta = ev_int(objv, objc, 10);
-            ev.width = ev_int(objv, objc, 11);
-            ev.height = ev_int(objv, objc, 12);
-            c.efn = cb->efn;
-            c.ev = &ev;
+        if (cb->on_destroy) {
+            const char *w = ev_str(objv, objc, 1);
+            if (!cb->destroy_fired && cb->owner && !strcmp(w, cb->owner)) {
+                cb->destroy_fired = true;
+                Call c = {0};
+                c.ctx = cb->ctx;
+                c.fn = cb->fn;
+                cb->busy++;
+                enter(tk, &c);
+                cb_delete(tk, cb);
+                cb->busy--;
+            }
+        } else if (cb->afn) {
+            int argc = objc > 1 ? objc - 1 : 0;
+            const char *small[16];
+            const char **argv =
+                argc <= (int)(sizeof small / sizeof *small) ? small : util_xmalloc((size_t)argc * sizeof *argv);
+            for (int i = 0; i < argc; i++) argv[i] = Tcl_GetString(objv[i + 1]);
+            Call c = {0};
+            c.ctx = cb->ctx;
+            c.afn = cb->afn;
+            c.argc = argc;
+            c.argv = argv;
+            cb->busy++;
+            enter(tk, &c);
+            cb->busy--;
+            if (argv != small) free(argv);
         } else {
-            c.fn = cb->fn;
+            Call c = {0};
+            TkcEvent ev;
+            c.ctx = cb->ctx;
+            if (cb->efn) {
+                ev.widget = ev_str(objv, objc, 1);
+                ev.x = ev_int(objv, objc, 2);
+                ev.y = ev_int(objv, objc, 3);
+                ev.x_root = ev_int(objv, objc, 4);
+                ev.y_root = ev_int(objv, objc, 5);
+                ev.state = (unsigned)ev_int(objv, objc, 6);
+                ev.keycode = ev_int(objv, objc, 7);
+                ev.keysym = ev_str(objv, objc, 8);
+                ev.text = ev_str(objv, objc, 9);
+                ev.delta = ev_int(objv, objc, 10);
+                ev.width = ev_int(objv, objc, 11);
+                ev.height = ev_int(objv, objc, 12);
+                c.efn = cb->efn;
+                c.ev = &ev;
+            } else {
+                c.fn = cb->fn;
+            }
+            cb->busy++;
+            brk = enter(tk, &c) && c.brk;
+            cb->busy--;
         }
-        cb->busy++;
-        brk = enter(tk, &c) && c.brk;
-        cb->busy--;
     }
     if (cb->deleted && !cb->busy) cb_free(tk, cb);
     Tcl_ResetResult(interp);
     return brk ? TCL_BREAK : TCL_OK; /* break: the binding's later scripts and tags do not run */
 }
 
-static Cb *cb_new(Tkc *tk, const char *owner, TkcFn fn, TkcEventFn efn, void *ctx)
+static Cb *cb_new(Tkc *tk, const char *owner, TkcFn fn, TkcArgsFn afn, TkcEventFn efn, void *ctx)
 {
     StrBuf sb;
     sb_init(&sb);
@@ -656,6 +715,7 @@ static Cb *cb_new(Tkc *tk, const char *owner, TkcFn fn, TkcEventFn efn, void *ct
     cb->name = sb_take(&sb);
     cb->tk = tk;
     cb->fn = fn;
+    cb->afn = afn;
     cb->efn = efn;
     cb->ctx = ctx;
     cb->owner = owner ? util_xstrdup(owner) : NULL;
@@ -666,12 +726,17 @@ static Cb *cb_new(Tkc *tk, const char *owner, TkcFn fn, TkcEventFn efn, void *ct
 
 const char *tkc_command(Tkc *tk, const char *owner, TkcFn fn, void *ctx)
 {
-    return keep(tk, util_xstrdup(cb_new(tk, owner, fn, NULL, ctx)->name));
+    return keep(tk, util_xstrdup(cb_new(tk, owner, fn, NULL, NULL, ctx)->name));
+}
+
+const char *tkc_command_args(Tkc *tk, const char *owner, TkcArgsFn fn, void *ctx)
+{
+    return keep(tk, util_xstrdup(cb_new(tk, owner, NULL, fn, NULL, ctx)->name));
 }
 
 void tkc_bind(Tkc *tk, const char *tag, const char *sequence, bool add, TkcEventFn fn, void *ctx)
 {
-    Cb *cb = cb_new(tk, tag[0] == '.' ? tag : NULL, NULL, fn, ctx);
+    Cb *cb = cb_new(tk, tag[0] == '.' ? tag : NULL, NULL, NULL, fn, ctx);
     StrBuf sb;
     sb_init(&sb);
     sb_printf(&sb, "%s\x01%s", tag, sequence);
@@ -697,6 +762,22 @@ void tkc_bind(Tkc *tk, const char *tag, const char *sequence, bool add, TkcEvent
     }
 }
 
+void tkc_on_destroy(Tkc *tk, const char *path, TkcFn fn, void *ctx)
+{
+    Cb *cb = cb_new(tk, path, fn, NULL, NULL, ctx);
+    cb->on_destroy = true;
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "+%s %%W", cb->name);
+    char *script = sb_take(&sb);
+    bool ok = tkc_try(tk, "bind", path, "<Destroy>", script, (const char *)NULL);
+    free(script);
+    if (!ok) {
+        Tcl_DeleteCommandFromToken(tk->interp, cb->token);
+        util_die("tk: %s", tk->err);
+    }
+}
+
 /* ---- variable traces ---- */
 
 static char *trace_proc(ClientData cd, Tcl_Interp *interp, const char *part1, const char *part2, int flags)
@@ -704,13 +785,20 @@ static char *trace_proc(ClientData cd, Tcl_Interp *interp, const char *part1, co
     Trace *tr = cd;
     (void)part1;
     (void)part2;
-    if ((flags & TCL_INTERP_DESTROYED) || tr->tk->closing) return NULL;
+    if ((flags & TCL_INTERP_DESTROYED) || tr->tk->closing || tr->dead) return NULL;
     Tcl_InterpState saved = Tcl_SaveInterpState(interp, TCL_OK); /* the writer's tkc_result stays */
     Call c = {0};
     c.fn = tr->fn;
     c.ctx = tr->ctx;
+    tr->busy++;
     enter(tr->tk, &c);
+    tr->busy--;
+    bool free_it = tr->dead && !tr->busy;
     Tcl_RestoreInterpState(interp, saved);
+    if (free_it) {
+        free(tr->var);
+        free(tr);
+    }
     return NULL;
 }
 
@@ -730,6 +818,28 @@ void tkc_var_trace(Tkc *tk, const char *var, TkcFn fn, void *ctx)
     VEC_PUSH(&tk->traces, tr);
 }
 
+void tkc_var_drop(Tkc *tk, const char *var)
+{
+    SmapVal val;
+    if (!var || !smap_get(&tk->vars, var, &val) || val.i == 0) return;
+    smap_set(&tk->vars, var, smap_val_i(0));
+    for (size_t i = 0; i < tk->traces.n;) {
+        Trace *tr = tk->traces.v[i];
+        if (!strcmp(tr->var, var)) {
+            tr->dead = true;
+            Tcl_UntraceVar2(tk->interp, tr->var, NULL, TCL_TRACE_WRITES | TCL_GLOBAL_ONLY, trace_proc, tr);
+            tk->traces.v[i] = tk->traces.v[--tk->traces.n];
+            if (!tr->busy) {
+                free(tr->var);
+                free(tr);
+            }
+            continue;
+        }
+        i++;
+    }
+    Tcl_UnsetVar2(tk->interp, var, NULL, TCL_GLOBAL_ONLY);
+}
+
 /* ---- timers ---- */
 
 static void timer_unlink(Tkc *tk, TkcTimer *t)
@@ -742,20 +852,37 @@ static void timer_unlink(Tkc *tk, TkcTimer *t)
     }
 }
 
+static void promote_deferred_idle(ClientData cd)
+{
+    Tkc *tk = cd;
+    tk->promote_token = NULL;
+    if (tk->closing) return;
+    for (size_t i = 0; i < tk->timers.n; i++) {
+        TkcTimer *t = tk->timers.v[i];
+        if (t->idle && t->deferred) {
+            t->deferred = false;
+            Tcl_DoWhenIdle(timer_proc, t);
+        }
+    }
+}
+
 static void timer_proc(ClientData cd)
 {
     TkcTimer *t = cd;
     Tkc *tk = t->tk;
+    bool was_idle = t->idle;
     timer_unlink(tk, t);
     if (t->slot && *t->slot == t) *t->slot = NULL;
     Call c = {0};
     c.fn = t->fn;
     c.ctx = t->ctx;
     free(t); /* nothing of t is read below: the function may arm its slot again */
+    if (was_idle) tk->idle_depth++;
     enter(tk, &c);
+    if (was_idle) tk->idle_depth--;
 }
 
-void tkc_after(Tkc *tk, TkcTimer **slot, int ms, TkcFn fn, void *ctx)
+static void arm_timer(Tkc *tk, TkcTimer **slot, int ms, bool idle, TkcFn fn, void *ctx)
 {
     if (slot) tkc_after_cancel(tk, slot);
     TkcTimer *t = util_xcalloc(1, sizeof *t);
@@ -763,9 +890,29 @@ void tkc_after(Tkc *tk, TkcTimer **slot, int ms, TkcFn fn, void *ctx)
     t->slot = slot;
     t->fn = fn;
     t->ctx = ctx;
+    t->idle = idle;
     VEC_PUSH(&tk->timers, t);
-    t->token = Tcl_CreateTimerHandler(ms < 0 ? 0 : ms, timer_proc, t);
+    if (idle) {
+        if (tk->idle_depth > 0) {
+            t->deferred = true;
+            if (!tk->promote_token) tk->promote_token = Tcl_CreateTimerHandler(0, promote_deferred_idle, tk);
+        } else {
+            Tcl_DoWhenIdle(timer_proc, t);
+        }
+    } else {
+        t->token = Tcl_CreateTimerHandler(ms < 0 ? 0 : ms, timer_proc, t);
+    }
     if (slot) *slot = t;
+}
+
+void tkc_after(Tkc *tk, TkcTimer **slot, int ms, TkcFn fn, void *ctx)
+{
+    arm_timer(tk, slot, ms, false, fn, ctx);
+}
+
+void tkc_after_idle(Tkc *tk, TkcTimer **slot, TkcFn fn, void *ctx)
+{
+    arm_timer(tk, slot, 0, true, fn, ctx);
 }
 
 void tkc_after_cancel(Tkc *tk, TkcTimer **slot)
@@ -773,9 +920,74 @@ void tkc_after_cancel(Tkc *tk, TkcTimer **slot)
     TkcTimer *t = *slot;
     if (!t) return;
     *slot = NULL;
-    Tcl_DeleteTimerHandler(t->token);
+    if (t->idle && !t->deferred) Tcl_CancelIdleCall(timer_proc, t);
+    else if (!t->idle) Tcl_DeleteTimerHandler(t->token);
     timer_unlink(tk, t);
     free(t);
+}
+
+void tkc_var_untrace(Tkc *tk, const char *var, TkcFn fn, void *ctx)
+{
+    if (!tk || !var) return;
+    for (size_t i = 0; i < tk->traces.n;) {
+        Trace *tr = tk->traces.v[i];
+        if (!strcmp(tr->var, var) && tr->fn == fn && tr->ctx == ctx) {
+            tr->dead = true;
+            Tcl_UntraceVar2(tk->interp, tr->var, NULL, TCL_TRACE_WRITES | TCL_GLOBAL_ONLY, trace_proc, tr);
+            tk->traces.v[i] = tk->traces.v[--tk->traces.n];
+            if (!tr->busy) {
+                free(tr->var);
+                free(tr);
+            }
+            return;
+        }
+        i++;
+    }
+}
+
+/* ---- message boxes ---- */
+
+void tkc_set_msg_hook(Tkc *tk, TkcMsgHook fn, void *ctx)
+{
+    if (!tk) return;
+    tk->msg_hook = fn;
+    tk->msg_hook_ctx = ctx;
+}
+
+static TkcMsgResult msg_dispatch(Tkc *tk, TkcMsgKind kind, const char *parent, const char *title, const char *msg)
+{
+    const char *p = (parent && *parent) ? parent : ".";
+    const char *t = title ? title : "";
+    const char *m = msg ? msg : "";
+    if (tk->msg_hook) return tk->msg_hook(tk->msg_hook_ctx, kind, p, t, m);
+    const char *icon = kind == TKC_MSG_ERROR ? "error" : (kind == TKC_MSG_INFO ? "info" : "question");
+    const char *type = kind == TKC_MSG_YESNO ? "yesno" : (kind == TKC_MSG_YESNOCANCEL ? "yesnocancel" : "ok");
+    TKC(tk, "tk_messageBox", "-icon", icon, "-type", type, "-parent", p, "-title", t, "-message", m);
+    const char *res = tkc_result(tk);
+    if (!strcmp(res, "yes")) return TKC_MSG_YES;
+    if (!strcmp(res, "no")) return TKC_MSG_NO;
+    if (!strcmp(res, "cancel")) return TKC_MSG_CANCEL;
+    return TKC_MSG_OK;
+}
+
+void tkc_msg_info(Tkc *tk, const char *parent, const char *title, const char *msg)
+{
+    msg_dispatch(tk, TKC_MSG_INFO, parent, title, msg);
+}
+
+void tkc_msg_error(Tkc *tk, const char *parent, const char *title, const char *msg)
+{
+    msg_dispatch(tk, TKC_MSG_ERROR, parent, title, msg);
+}
+
+bool tkc_msg_yesno(Tkc *tk, const char *parent, const char *title, const char *msg)
+{
+    return msg_dispatch(tk, TKC_MSG_YESNO, parent, title, msg) == TKC_MSG_YES;
+}
+
+TkcMsgResult tkc_msg_yesnocancel(Tkc *tk, const char *parent, const char *title, const char *msg)
+{
+    return msg_dispatch(tk, TKC_MSG_YESNOCANCEL, parent, title, msg);
 }
 
 /* ---- the event loop ---- */
