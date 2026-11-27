@@ -320,10 +320,55 @@ static void op_free(SrcStageOp *o)
     free(o->macro);
 }
 
-static void ops_free(SrcStage *st)
+void src_stage_ops_free(SrcStageOpVec *ops)
 {
-    for (size_t i = 0; i < st->ops.n; i++) op_free(&st->ops.v[i]);
-    VEC_FREE(&st->ops);
+    for (size_t i = 0; i < ops->n; i++) op_free(&ops->v[i]);
+    VEC_FREE(ops);
+}
+
+SrcStageOpVec src_stage_ops_copy(const SrcStageOp *ops, size_t n)
+{
+    SrcStageOpVec out = {0};
+    if (!n) return out;
+    out.v = util_xcalloc(n, sizeof *out.v);
+    out.n = out.cap = n;
+    for (size_t i = 0; i < n; i++) out.v[i] = op_copy(&ops[i].op);
+    return out;
+}
+
+static bool opt_str_eq(const char *a, const char *b)
+{
+    if (a == b) return true;
+    if (!a || !b) return false;
+    return !strcmp(a, b);
+}
+
+static bool op_equal(const SrcOp *a, const SrcOp *b)
+{
+    if (!opt_str_eq(a->kind, b->kind) || !opt_str_eq(a->key, b->key) || !opt_str_eq(a->macro, b->macro)) return false;
+    if (a->level.set != b->level.set || (a->level.set && a->level.v != b->level.v)) return false;
+    if (a->entry.set != b->entry.set || (a->entry.set && a->entry.v != b->entry.v)) return false;
+    if (a->has_value != b->has_value) return false;
+    if (a->has_value) {
+        if (a->value.is_float != b->value.is_float) return false;
+        if (a->value.is_float ? a->value.f != b->value.f : a->value.i != b->value.i) return false;
+    }
+    if (a->twin != b->twin || a->has_rules != b->has_rules) return false;
+    if (a->n_rules != b->n_rules) return false;
+    for (size_t i = 0; i < a->n_rules; i++) {
+        const NmlRule *ra = &a->rules[i], *rb = &b->rules[i];
+        if (ra->src != rb->src || ra->tgt != rb->tgt || ra->dirs != rb->dirs) return false;
+        if (!opt_str_eq(ra->comment, rb->comment)) return false;
+    }
+    return true;
+}
+
+bool src_stage_ops_equal(const SrcStageOp *a, size_t na, const SrcStageOp *b, size_t nb)
+{
+    if (na != nb) return false;
+    for (size_t i = 0; i < na; i++)
+        if (!op_equal(&a[i].op, &b[i].op)) return false;
+    return true;
 }
 
 void src_stage_close(SrcStage *st)
@@ -335,7 +380,7 @@ void src_stage_close(SrcStage *st)
         st->mirror = NULL;
     }
     frame_data_clear_source_caches();
-    ops_free(st);
+    src_stage_ops_free(&st->ops);
     strlist_free(&st->touched);
     free(st->repo_root);
     st->repo_root = NULL;
@@ -379,7 +424,7 @@ bool src_stage_reset(SrcStage *st, const SrcOp *ops, size_t n, SrcPatchErr *err)
     clear_err(err);
     ok = copy_files(st, err);
     if (ok) { /* the Python's _copy_files raises before the ops and touched are cleared */
-        ops_free(st);
+        src_stage_ops_free(&st->ops);
         strlist_free(&st->touched);
     }
     for (size_t i = 0; i < n && ok; i++) ok = src_stage_apply(st, &copies[i].op, &w, err);

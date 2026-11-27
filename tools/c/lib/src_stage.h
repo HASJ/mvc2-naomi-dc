@@ -80,14 +80,19 @@ typedef struct {
     char *kind, *key, *macro;
     NmlRule *rules;
 } SrcStageOp;
+typedef VEC(SrcStageOp) SrcStageOpVec;
 
 typedef struct {
     char *repo_root;
     int64_t char_id;
     char *mirror;            /* the mirror folder; NULL once closed */
-    VEC(SrcStageOp) ops;     /* the staged ops, in order: ops.v[i].op is the SrcOp */
+    SrcStageOpVec ops;       /* the staged ops, in order: ops.v[i].op is the SrcOp */
     StrList touched;         /* the set of repo-relative files ("src/chrdef.c") the ops changed */
 } SrcStage;
+
+SrcStageOpVec src_stage_ops_copy(const SrcStageOp *ops, size_t n);
+void src_stage_ops_free(SrcStageOpVec *ops);
+bool src_stage_ops_equal(const SrcStageOp *a, size_t na, const SrcStageOp *b, size_t nb);
 
 /* SrcStage(repo_root, char_id): a new mirror with copies of the stage files that exist. False with *err on failure. */
 bool src_stage_open(SrcStage *st, const char *repo_root, int64_t char_id, SrcPatchErr *err);

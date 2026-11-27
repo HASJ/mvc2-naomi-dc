@@ -68,10 +68,11 @@ typedef struct {
     char *target;   /* SEQ_ITEM_NEXT: CGNext.target, a symbol name or "0" */
     int64_t value;  /* SEQ_ITEM_RAW: RawWord.value */
 } SeqItem;
+typedef VEC(SeqItem) SeqItemVec;
 
 typedef struct {
     char *name;
-    VEC(SeqItem) items;
+    SeqItemVec items;
     char *comment;
 } CharSequence;
 
@@ -195,6 +196,18 @@ size_t c_data_seq_byte_size(const CharSequence *seq);
 CGFrame **c_data_seq_frames(const CharSequence *seq, size_t *n);
 
 void c_data_free(CharSourceData *d); /* release everything a load_character filled in */
+/* Deep-copy / free helpers for editor undo snapshots (n == 0 returns an empty zeroed vector). */
+SeqItemVec c_data_seq_items_copy(const SeqItem *items, size_t n);
+void c_data_seq_items_free(SeqItemVec *v);
+FrameBoxVec c_data_frame_boxes_copy(const FrameBox *v, size_t n);
+HitBoxVec c_data_hit_boxes_copy(const HitBox *v, size_t n);
+HitDataVec c_data_hit_data_copy(const HitData *v, size_t n);
+void c_data_hit_data_free(HitDataVec *v);
+BounceVec c_data_bounce_rules_copy(const BounceRule *v, size_t n);
+void c_data_bounce_rules_free(BounceVec *v);
+CancelVec c_data_cancel_rules_copy(const CancelRule *v, size_t n);
+void c_data_cancel_rules_free(CancelVec *v);
+IntVec c_data_intvec_copy(const int64_t *v, size_t n);
 const char *c_data_char_name(int64_t char_id, char *buf, size_t buf_size); /* CHAR_BY_ID.get(id, (f"pl{id:02x}", ""))[0] */
 
 /* ---- the int-keyed dicts ---- */

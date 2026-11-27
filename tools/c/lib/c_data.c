@@ -536,8 +536,7 @@ void c_data_pair_str_map_free(PairStrMap *m)
 
 static void free_sequence(CharSequence *s)
 {
-    for (size_t i = 0; i < s->items.n; i++) free(s->items.v[i].target);
-    VEC_FREE(&s->items);
+    c_data_seq_items_free(&s->items);
     free(s->name);
     free(s->comment);
     free(s);
@@ -571,8 +570,7 @@ void c_data_free(CharSourceData *d)
     VEC_FREE(&d->decl_order);
     VEC_FREE(&d->frame_boxes);
     VEC_FREE(&d->hit_boxes);
-    for (size_t i = 0; i < d->hit_data.n; i++) free(d->hit_data.v[i].comment);
-    VEC_FREE(&d->hit_data);
+    c_data_hit_data_free(&d->hit_data);
     c_data_intstr_free(&d->atck_names);
     c_data_intstr_free(&d->sp_names);
     for (size_t i = 0; i < d->actions.n; i++) {
@@ -1248,4 +1246,112 @@ void c_data_free_chain_tables(StrMap *m)
         free(val.p);
     }
     smap_free(m);
+}
+
+/* ---- deep-copy and free helpers for snapshots ---- */
+
+SeqItemVec c_data_seq_items_copy(const SeqItem *items, size_t n)
+{
+    SeqItemVec out = {0};
+    if (!n) return out;
+    out.v = util_xmalloc(n * sizeof *out.v);
+    out.n = out.cap = n;
+    for (size_t i = 0; i < n; i++) {
+        out.v[i] = items[i];
+        out.v[i].target = items[i].target ? util_xstrdup(items[i].target) : NULL;
+    }
+    return out;
+}
+
+void c_data_seq_items_free(SeqItemVec *v)
+{
+    for (size_t i = 0; i < v->n; i++) free(v->v[i].target);
+    VEC_FREE(v);
+}
+
+FrameBoxVec c_data_frame_boxes_copy(const FrameBox *v, size_t n)
+{
+    FrameBoxVec out = {0};
+    if (!n) return out;
+    out.v = util_xmalloc(n * sizeof *out.v);
+    memcpy(out.v, v, n * sizeof *out.v);
+    out.n = out.cap = n;
+    return out;
+}
+
+HitBoxVec c_data_hit_boxes_copy(const HitBox *v, size_t n)
+{
+    HitBoxVec out = {0};
+    if (!n) return out;
+    out.v = util_xmalloc(n * sizeof *out.v);
+    memcpy(out.v, v, n * sizeof *out.v);
+    out.n = out.cap = n;
+    return out;
+}
+
+HitDataVec c_data_hit_data_copy(const HitData *v, size_t n)
+{
+    HitDataVec out = {0};
+    if (!n) return out;
+    out.v = util_xmalloc(n * sizeof *out.v);
+    out.n = out.cap = n;
+    for (size_t i = 0; i < n; i++) {
+        out.v[i] = v[i];
+        out.v[i].comment = v[i].comment ? util_xstrdup(v[i].comment) : NULL;
+    }
+    return out;
+}
+
+void c_data_hit_data_free(HitDataVec *v)
+{
+    for (size_t i = 0; i < v->n; i++) free(v->v[i].comment);
+    VEC_FREE(v);
+}
+
+BounceVec c_data_bounce_rules_copy(const BounceRule *v, size_t n)
+{
+    BounceVec out = {0};
+    if (!n) return out;
+    out.v = util_xmalloc(n * sizeof *out.v);
+    out.n = out.cap = n;
+    for (size_t i = 0; i < n; i++) {
+        out.v[i] = v[i];
+        out.v[i].comment = v[i].comment ? util_xstrdup(v[i].comment) : NULL;
+    }
+    return out;
+}
+
+void c_data_bounce_rules_free(BounceVec *v)
+{
+    for (size_t i = 0; i < v->n; i++) free(v->v[i].comment);
+    VEC_FREE(v);
+}
+
+CancelVec c_data_cancel_rules_copy(const CancelRule *v, size_t n)
+{
+    CancelVec out = {0};
+    if (!n) return out;
+    out.v = util_xmalloc(n * sizeof *out.v);
+    out.n = out.cap = n;
+    for (size_t i = 0; i < n; i++) {
+        out.v[i] = v[i];
+        out.v[i].comment = v[i].comment ? util_xstrdup(v[i].comment) : NULL;
+    }
+    return out;
+}
+
+void c_data_cancel_rules_free(CancelVec *v)
+{
+    for (size_t i = 0; i < v->n; i++) free(v->v[i].comment);
+    VEC_FREE(v);
+}
+
+IntVec c_data_intvec_copy(const int64_t *v, size_t n)
+{
+    IntVec out = {0};
+    if (!n) return out;
+    out.v = util_xmalloc(n * sizeof *out.v);
+    memcpy(out.v, v, n * sizeof *out.v);
+    out.n = out.cap = n;
+    return out;
 }

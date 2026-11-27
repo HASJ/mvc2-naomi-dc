@@ -1102,6 +1102,82 @@ static void test_pl_dat_patch_and_grow(void)
     free(dst);
 }
 
+static void test_snapshot_copy_helpers(void)
+{
+    SeqItem items[3] = {0};
+    items[0].kind = SEQ_ITEM_FRAME;
+    items[0].frame.ctr = 5;
+    items[1].kind = SEQ_ITEM_NEXT;
+    items[1].target = util_xstrdup("pl00_next");
+    items[2].kind = SEQ_ITEM_RAW;
+    items[2].value = 42;
+    SeqItemVec sc = c_data_seq_items_copy(items, 3);
+    CHECK_INT_EQ(sc.n, 3);
+    CHECK_STR_EQ(sc.v[1].target, "pl00_next");
+    CHECK(sc.v[1].target != items[1].target);
+    free(items[1].target);
+    CHECK_STR_EQ(sc.v[1].target, "pl00_next");
+    c_data_seq_items_free(&sc);
+    CHECK_INT_EQ(sc.n, 0);
+    SeqItemVec empty_sc = c_data_seq_items_copy(NULL, 0);
+    CHECK_INT_EQ(empty_sc.n, 0);
+
+    FrameBox fbs[2] = {{.atck_box = 3}, {.body_box0 = 9}};
+    FrameBoxVec fbc = c_data_frame_boxes_copy(fbs, 2);
+    CHECK_INT_EQ(fbc.n, 2);
+    CHECK_INT_EQ(fbc.v[0].atck_box, 3);
+    fbs[0].atck_box = 99;
+    CHECK_INT_EQ(fbc.v[0].atck_box, 3);
+    VEC_FREE(&fbc);
+
+    HitBox hbs[2] = {{-10, 20, -30, 40}, {0}};
+    HitBoxVec hbc = c_data_hit_boxes_copy(hbs, 2);
+    CHECK_INT_EQ(hbc.n, 2);
+    CHECK_INT_EQ(hbc.v[0].x, -10);
+    hbs[0].x = 55;
+    CHECK_INT_EQ(hbc.v[0].x, -10);
+    VEC_FREE(&hbc);
+
+    HitData hds[2] = {0};
+    hds[0].damage = 14;
+    hds[0].comment = util_xstrdup("Slash");
+    hds[1].damage = 8;
+    HitDataVec hdc = c_data_hit_data_copy(hds, 2);
+    CHECK_INT_EQ(hdc.n, 2);
+    CHECK_INT_EQ(hdc.v[0].damage, 14);
+    CHECK_STR_EQ(hdc.v[0].comment, "Slash");
+    CHECK(hdc.v[1].comment == NULL);
+    free(hds[0].comment);
+    hds[0].damage = 1;
+    CHECK_STR_EQ(hdc.v[0].comment, "Slash");
+    CHECK_INT_EQ(hdc.v[0].damage, 14);
+    c_data_hit_data_free(&hdc);
+
+    BounceRule brs[2] = {{0x05, 0x30, 1, 2, 0, 1.5, util_xstrdup("b1")}, {0x00, 0x10, 0, 1, 1, 0.0, NULL}};
+    BounceVec brc = c_data_bounce_rules_copy(brs, 2);
+    CHECK_INT_EQ(brc.n, 2);
+    CHECK_STR_EQ(brc.v[0].comment, "b1");
+    CHECK(brc.v[1].comment == NULL);
+    free(brs[0].comment);
+    CHECK_STR_EQ(brc.v[0].comment, "b1");
+    c_data_bounce_rules_free(&brc);
+
+    CancelRule crs[2] = {{0x05, 1, 4, 0x07, util_xstrdup("c1")}, {0x00, 0, 2, 0x01, NULL}};
+    CancelVec crc = c_data_cancel_rules_copy(crs, 2);
+    CHECK_INT_EQ(crc.n, 2);
+    CHECK_STR_EQ(crc.v[0].comment, "c1");
+    free(crs[0].comment);
+    CHECK_STR_EQ(crc.v[0].comment, "c1");
+    c_data_cancel_rules_free(&crc);
+
+    int64_t ints[4] = {2, 6, 8, 8};
+    IntVec ic = c_data_intvec_copy(ints, 4);
+    CHECK_INT_EQ(ic.n, 4);
+    ints[0] = 99;
+    CHECK_INT_EQ(ic.v[0], 2);
+    VEC_FREE(&ic);
+}
+
 void suite_c_data(void)
 {
     test_eval_and_ints();
@@ -1113,6 +1189,7 @@ void suite_c_data(void)
     test_to_bytes_and_compile();
     test_editing_helpers();
     test_code_tables_and_savers();
+    test_snapshot_copy_helpers();
     test_all_59_characters_parse_and_compile();
     test_c_serializer_roundtrip();
     test_pl_dat_patch_and_grow();

@@ -744,6 +744,45 @@ static void test_nml_normals_on_a_mirror(void)
     src_stage_close(&stage);
 }
 
+static void test_src_stage_ops_copy(void)
+{
+    NmlCase c;
+    nml_setup(&c, "opscopy");
+    CHECK(src_stage_apply(&c.stage, &c.op, &W, &E));
+    SrcStageOpVec copy = src_stage_ops_copy(c.stage.ops.v, c.stage.ops.n);
+    CHECK_INT_EQ(copy.n, 1);
+    CHECK(src_stage_ops_equal(c.stage.ops.v, c.stage.ops.n, copy.v, copy.n));
+    CHECK(copy.v[0].op.rules[0].comment == NULL && c.op.rules[0].comment == NULL);
+    copy.v[0].rules[0].dirs ^= 1;
+    CHECK(!src_stage_ops_equal(c.stage.ops.v, c.stage.ops.n, copy.v, copy.n));
+    copy.v[0].rules[0].dirs ^= 1;
+    CHECK(src_stage_ops_equal(c.stage.ops.v, c.stage.ops.n, copy.v, copy.n));
+    CHECK(src_stage_reset(&c.stage, &copy.v[0].op, 1, &E));
+    CHECK(src_stage_ops_equal(c.stage.ops.v, c.stage.ops.n, copy.v, copy.n));
+    src_stage_ops_free(&copy);
+    CHECK_INT_EQ(copy.n, 0);
+    {
+        char cmt[] = "test cmt";
+        NmlRule r = c.op.rules[0];
+        r.comment = cmt;
+        SrcOp op2 = SRC_OP("nml", "rules");
+        op2.macro = "pl00_sp_test";
+        op2.has_rules = true;
+        op2.rules = &r;
+        op2.n_rules = 1;
+        SrcStageOp src2 = {.op = op2};
+        SrcStageOpVec copy2 = src_stage_ops_copy(&src2, 1);
+        CHECK_INT_EQ(copy2.n, 1);
+        CHECK(src_stage_ops_equal(&src2, 1, copy2.v, copy2.n));
+        CHECK_STR_EQ(copy2.v[0].op.macro, op2.macro);
+        CHECK(copy2.v[0].op.macro != op2.macro);
+        CHECK_STR_EQ(copy2.v[0].op.rules[0].comment, r.comment);
+        CHECK(copy2.v[0].op.rules[0].comment != r.comment);
+        src_stage_ops_free(&copy2);
+    }
+    nml_teardown(&c);
+}
+
 void suite_src_stage(void)
 {
     set_mirror_base();
@@ -762,6 +801,7 @@ void suite_src_stage(void)
     test_nml_05_commit_keeps_rows_another_character_saved_meanwhile();
     test_nml_06_an_unchanged_op_is_not_kept();
     test_nml_normals_on_a_mirror();
+    test_src_stage_ops_copy();
     src_stage_set_temp_dir(NULL);
     strlist_free(&W);
     src_patch_err_free(&E);
