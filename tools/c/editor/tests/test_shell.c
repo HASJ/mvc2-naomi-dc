@@ -7,12 +7,14 @@
 
 #include "app.h"
 #include "constants.h"
+#include "key_actions.h"
 #include "keymap.h"
 #include "pyjson.h"
 #include "session.h"
 #include "test.h"
 #include "theme.h"
 #include "tkc.h"
+#include "tooltip.h"
 #include "util.h"
 
 void suite_shell(void);
@@ -723,7 +725,8 @@ static void test_every_later_command_says_so(void)
     int walked = 0;
     for (size_t i = 0; i < es.n; i++) {
         const Entry *e = &es.v[i];
-        if (strcmp(e->type, "command") || !strcmp(e->label, "Quit")) continue;
+        if (strcmp(e->type, "command") || !strcmp(e->label, "Quit") || !strcmp(e->label, "Keyboard Shortcuts"))
+            continue;
         bool works = false;
         for (int t = 0; t < 5; t++) works = works || (e->depth == 2 && !strcmp(e->label, APP_WORKSPACE_TITLES[t]));
         if (works) continue;
@@ -734,7 +737,7 @@ static void test_every_later_command_says_so(void)
         CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
         walked++;
     }
-    CHECK_INT_EQ(walked, 53); /* 59 commands, less Quit and the five workspaces */
+    CHECK_INT_EQ(walked, 52); /* 59 commands, less Quit, Keyboard Shortcuts, and the five workspaces */
     for (size_t i = 0; i < es.n; i++) { /* the checkbutton keeps its variable */
         if (strcmp(es.v[i].type, "checkbutton")) continue;
         app_set_status(app, "Ready.");
@@ -1136,6 +1139,126 @@ static void test_the_repository_is_found(void)
     free(got);
 }
 
+static void test_the_toolbar_and_the_status_bar_have_tips(void)
+{
+    OPEN(tk, app);
+    CHECK(tooltip_has(app->tips, app->cb_char));
+    CHECK(tooltip_has(app->tips, app->cb_pal));
+    CHECK(tooltip_has(app->tips, app->cb_form));
+    CHECK(tooltip_has(app->tips, app->btn_undo));
+    CHECK(tooltip_has(app->tips, app->btn_redo));
+    CHECK(tooltip_has(app->tips, app->btn_save));
+    CHECK(tooltip_has(app->tips, app->btn_test_game));
+    CHECK(tooltip_has(app->tips, app->status_lbl));
+    CHECK(tooltip_has(app->tips, app->progress_bar));
+
+    TKC(tk, "winfo", "parent", app->btn_save);
+    char *top = util_xstrdup(tkc_result(tk));
+    TKC(tk, "winfo", "children", top);
+    StrList tkids = tkc_result_list(tk);
+    if (tkids.n >= 3) {
+        CHECK(tooltip_has(app->tips, tkids.v[0]));
+        CHECK(tooltip_has(app->tips, tkids.v[2]));
+    }
+    strlist_free(&tkids);
+    free(top);
+
+    TKC(tk, "winfo", "parent", app->cb_form);
+    char *fbar = util_xstrdup(tkc_result(tk));
+    TKC(tk, "winfo", "children", fbar);
+    StrList fkids = tkc_result_list(tk);
+    if (fkids.n >= 1) CHECK(tooltip_has(app->tips, fkids.v[0]));
+    strlist_free(&fkids);
+    free(fbar);
+
+    TKC(tk, "winfo", "parent", app->status_lbl);
+    char *sbar = util_xstrdup(tkc_result(tk));
+    TKC(tk, "winfo", "children", sbar);
+    StrList skids = tkc_result_list(tk);
+    CHECK_INT_EQ(skids.n, 5);
+    for (size_t i = 0; i < skids.n; i++) CHECK(tooltip_has(app->tips, skids.v[i]));
+    strlist_free(&skids);
+    free(sbar);
+
+    ToolTip *t_save = tooltip_of(app->tips, app->btn_save);
+    ToolTip *t_redo = tooltip_of(app->tips, app->btn_redo);
+    CHECK(t_save && strstr(tooltip_text(t_save), "Ctrl+S") != NULL);
+    CHECK(t_redo && strstr(tooltip_text(t_redo), "Ctrl+Y") != NULL);
+    close_all(tk, app);
+}
+
+static void test_the_tip_colours_follow_the_theme(void)
+{
+    OPEN(tk, app);
+    tkc_update(tk);
+    ToolTip *tip = tooltip_of(app->tips, app->btn_save);
+    CHECK(tip != NULL);
+    if (tip) {
+        tooltip_set_delay(tip, 0);
+        app_set_theme(app, "dark");
+        TKC(tk, "event", "generate", app->btn_save, "<Enter>");
+        tkc_update(tk);
+        const char *win = tooltip_window(tip);
+        CHECK(win != NULL);
+        if (win) {
+            TKC(tk, "winfo", "children", win);
+            StrList ch = tkc_result_list(tk);
+            CHECK_INT_EQ(ch.n, 1);
+            if (ch.n == 1) {
+                CHECK_STR_EQ(R(ch.v[0], "cget", "-background"), theme_c(app->theme, "tip_bg"));
+                CHECK_STR_EQ(R(ch.v[0], "cget", "-foreground"), theme_c(app->theme, "tip_fg"));
+            }
+            strlist_free(&ch);
+        }
+        tooltip_hide(tip);
+        app_set_theme(app, "light");
+        TKC(tk, "event", "generate", app->btn_save, "<Enter>");
+        tkc_update(tk);
+        win = tooltip_window(tip);
+        CHECK(win != NULL);
+        if (win) {
+            TKC(tk, "winfo", "children", win);
+            StrList ch = tkc_result_list(tk);
+            CHECK_INT_EQ(ch.n, 1);
+            if (ch.n == 1) {
+                CHECK_STR_EQ(R(ch.v[0], "cget", "-background"), theme_c(app->theme, "tip_bg"));
+                CHECK_STR_EQ(R(ch.v[0], "cget", "-foreground"), theme_c(app->theme, "tip_fg"));
+            }
+            strlist_free(&ch);
+        }
+    }
+    close_all(tk, app);
+}
+
+static void test_help_opens_from_its_menu_entry(void)
+{
+    OPEN(tk, app);
+    invoke_named(app, "help");
+    CHECK(app->help_win != NULL);
+    if (app->help_win) CHECK_STR_EQ(R("wm", "title", app->help_win), "Keyboard shortcuts");
+    key_help_close(app);
+    CHECK(app->help_win == NULL);
+    close_all(tk, app);
+}
+
+static void test_find_and_go_to_still_say_not_built_yet(void)
+{
+    OPEN(tk, app);
+    static const char *const entries[5][2] = {
+        {"find", "Not built yet: Find Move."},
+        {"goto", "Not built yet: Go to...."},
+        {"tree_pick", "Not built yet: Select Move."},
+        {"tree_fold", "Not built yet: Fold Row."},
+        {"tree_unfold", "Not built yet: Unfold Row."},
+    };
+    for (size_t i = 0; i < 5; i++) {
+        app_set_status(app, "Ready.");
+        invoke_named(app, entries[i][0]);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), entries[i][1]);
+    }
+    close_all(tk, app);
+}
+
 void suite_shell(void)
 {
     test_the_window_and_the_status_bar();
@@ -1166,4 +1289,8 @@ void suite_shell(void)
     test_what_the_shell_cannot_apply_is_kept();
     test_closing_never_fails_on_the_state_file();
     test_the_repository_is_found();
+    test_the_toolbar_and_the_status_bar_have_tips();
+    test_the_tip_colours_follow_the_theme();
+    test_help_opens_from_its_menu_entry();
+    test_find_and_go_to_still_say_not_built_yet();
 }

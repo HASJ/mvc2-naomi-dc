@@ -10,6 +10,7 @@
 #include <windows.h>
 
 #include "constants.h"
+#include "key_actions.h"
 #include "keymap.h"
 #include "session.h"
 #include "util.h"
@@ -128,11 +129,12 @@ static bool not_built_event(void *ctx, const TkcEvent *ev)
 
 /* ---- theme ---- */
 
-/* _on_theme: the two lines that reach the shell (see app.h) */
+/* _on_theme: the shell theme and tooltip colours */
 static void on_theme(void *ctx, Theme *th)
 {
     App *app = ctx;
     theme_recolor(th, ".");
+    if (app->tips) tips_set_colors(app->tips, theme_c(th, "tip_bg"), theme_c(th, "tip_fg"));
     tkc_var_set(app->tk, app->var_theme, theme_mode(th));
 }
 
@@ -226,25 +228,15 @@ static void on_quit(void *ctx)
 }
 
 /* key_workspace (key_actions.py:51-57) */
-static void key_workspace(void *ctx)
+static void on_workspace_entry(void *ctx)
 {
     Act *a = ctx;
-    App *app = a->app;
-    Tkc *tk = app->tk;
-    TKC(tk, app->workspaces, "tabs");
-    StrList tabs = tkc_result_list(tk);
-    if (a->n >= 1 && (size_t)a->n <= tabs.n) {
-        char *tab = util_xstrdup(tabs.v[a->n - 1]);
-        TKC(tk, app->workspaces, "select", tab);
-        TKC(tk, app->workspaces, "tab", tab, "-text");
-        StrBuf sb;
-        sb_init(&sb);
-        sb_printf(&sb, "Workspace: %s.", tkc_result(tk));
-        app_set_status(app, sb.s);
-        sb_free(&sb);
-        free(tab);
-    }
-    strlist_free(&tabs);
+    key_workspace(a->app, a->n);
+}
+
+static void on_help_entry(void *ctx)
+{
+    key_help(ctx);
 }
 
 /* _build_menus (app.py:947-1062) */
@@ -290,7 +282,7 @@ static void build_menus(App *app)
     for (int n = 1; n <= 5; n++) {
         char name[8];
         snprintf(name, sizeof name, "ws_%d", n);
-        mcmd(app, m_ws, name, APP_WORKSPACE_TITLES[n - 1], key_workspace, act_new(app, NULL, n), name, NULL);
+        mcmd(app, m_ws, name, APP_WORKSPACE_TITLES[n - 1], on_workspace_entry, act_new(app, NULL, n), name, NULL);
     }
     TKC(tk, m_view, "add", "cascade", "-label", "Workspace", "-menu", m_ws);
     const char *m_insp = sub_menu(app, m_view);
@@ -364,7 +356,7 @@ static void build_menus(App *app)
     TKC(tk, mb, "add", "cascade", "-label", "Box", "-menu", m_box, "-underline", "0");
 
     const char *m_help = sub_menu(app, mb);
-    mcmd_later(app, m_help, "help", "Keyboard Shortcuts", "help", NULL);
+    mcmd(app, m_help, "help", "Keyboard Shortcuts", on_help_entry, app, "help", NULL);
     TKC(tk, mb, "add", "cascade", "-label", "Help", "-menu", m_help, "-underline", "0");
     TKC(tk, ".", "configure", "-menu", mb);
 }
@@ -398,7 +390,7 @@ static const char *later_button(App *app, const char *parent, const char *label,
     return path;
 }
 
-/* _build_toolbar (app.py:1162-1204), without the tooltips */
+/* _build_toolbar (app.py:1162-1204) */
 static void build_toolbar(App *app)
 {
     Tkc *tk = app->tk;
@@ -417,6 +409,7 @@ static void build_toolbar(App *app)
     for (size_t i = 0; i < CONSTANTS_N_CHARACTERS; i++) free(owned[i]);
     TKC(tk, "pack", app->cb_char, "-side", "left", "-padx", "2 8");
     tkc_bind(tk, app->cb_char, "<<ComboboxSelected>>", false, on_char_selected, app);
+    tooltip_attach(app->tips, app->cb_char, tooltip_field("char"));
 
     TKC(tk, "pack", TKW(tk, "ttk::label", top, "label", "-text", "Palette:"), "-side", "left");
     static const char *const colors[6] = {"Color 1", "Color 2", "Color 3", "Color 4", "Color 5", "Color 6"};
@@ -427,6 +420,7 @@ static void build_toolbar(App *app)
     TKC(tk, app->cb_pal, "current", "0");
     TKC(tk, "pack", app->cb_pal, "-side", "left", "-padx", "2 8");
     tkc_bind(tk, app->cb_pal, "<<ComboboxSelected>>", false, not_built_event, act_new(app, "Palette", 0));
+    tooltip_attach(app->tips, app->cb_pal, tooltip_field("palette"));
 
     app->frm_form = tkc_widget(tk, "ttk::frame", top, "frame", (const char *)NULL);
     TKC(tk, "pack", TKW(tk, "ttk::label", app->frm_form, "label", "-text", "Form:"), "-side", "left");
@@ -434,15 +428,19 @@ static void build_toolbar(App *app)
                        "-state", "readonly", "-width", "12");
     TKC(tk, "pack", app->cb_form, "-side", "left", "-padx", "2 8");
     tkc_bind(tk, app->cb_form, "<<ComboboxSelected>>", false, not_built_event, act_new(app, "Form", 0));
+    tooltip_attach(app->tips, app->cb_form, tooltip_field("form"));
 
     app->btn_undo = later_button(app, top, "Undo", "disabled");
     TKC(tk, "pack", app->btn_undo, "-side", "left", "-padx", "8 2");
+    tooltip_attach(app->tips, app->btn_undo, tooltip_field("undo"));
     app->btn_redo = later_button(app, top, "Redo", "disabled");
     TKC(tk, "pack", app->btn_redo, "-side", "left", "-padx", "2");
+    tooltip_attach(app->tips, app->btn_redo, tooltip_field("redo"));
     app->btn_save = later_button(app, top, "Save", NULL);
     TKC(tk, "pack", app->btn_save, "-side", "left", "-padx", "8 2");
     app->btn_test_game = later_button(app, top, "Test in Game", NULL);
     TKC(tk, "pack", app->btn_test_game, "-side", "left", "-padx", "2");
+    tooltip_attach(app->tips, app->btn_test_game, tooltip_field("test_in_game"));
 }
 
 /* _mod_version: the text of <repo>/VERSION stripped, "" when it cannot be read; malloc'ed */
@@ -464,7 +462,7 @@ static const char *new_var(Tkc *tk, const char *name, const char *value)
     return var;
 }
 
-/* _build_statusbar (app.py:1206-1221), without the tooltips */
+/* _build_statusbar (app.py:1206-1221) */
 static void build_statusbar(App *app)
 {
     Tkc *tk = app->tk;
@@ -476,14 +474,20 @@ static void build_statusbar(App *app)
     app->var_sb_version = new_var(tk, "sb_version", version);
     free(version);
     const char *vars[3] = {app->var_sb_char, app->var_sb_dirty, app->var_sb_version};
+    static const char *const sb_tips[3] = {"sb_char", "sb_dirty", "sb_version"};
     for (int i = 0; i < 3; i++) {
         const char *lbl = TKW(tk, "ttk::label", bar, "label", "-textvariable", vars[i], "-style", "Status.TLabel");
         TKC(tk, "pack", lbl, "-side", "left", "-padx", "0 4");
+        tooltip_attach(app->tips, lbl, tooltip_field(sb_tips[i]));
     }
     app->status_lbl = TKW(tk, "ttk::label", bar, "label", "-textvariable", app->var_status, "-style", "Status.TLabel",
                           "-anchor", "w");
     TKC(tk, "pack", app->status_lbl, "-side", "left", "-fill", "x", "-expand", "1");
+    tooltip_attach(app->tips, app->status_lbl, tooltip_field("status"));
     app->progress_bar = TKW(tk, "ttk::progressbar", bar, "progressbar", "-mode", "indeterminate", "-length", "120");
+    tooltip_attach(app->tips, app->progress_bar,
+                   "A long command (Rebuild EXE, Measure & Update Movelist) is running in the background; "
+                   "the editor stays usable.");
 }
 
 /* _build_ui (app.py:1127-1160) with five empty pages */
@@ -506,6 +510,8 @@ static void build_ui(App *app)
         TKC(tk, app->workspaces, "add", pages[i], "-text", APP_WORKSPACE_TITLES[i]);
         app->workspace_pages[i] = pages[i];
     }
+    tooltips_apply(app->tips, ".");
+    key_add_hints(app);
 }
 
 static void on_close_cmd(void *ctx)
@@ -544,6 +550,8 @@ App *app_new(Tkc *tk, const char *repo_root)
     app->theme = theme_new(tk, "follow", app_theme_uses_dark);
     app->state_path = NULL;
     app->state_kept = pyjson_new_object();
+    app->tips = tips_new(tk);
+    key_actions_init(app);
 
     /* _init_vars, the variables the shell has */
     app->var_char = new_var(tk, "char", "");
@@ -578,6 +586,8 @@ void app_free(App *app)
         free(p->acts.v[i]);
     }
     VEC_FREE(&p->acts);
+    mtv_matches_free(&app->goto_rows);
+    tips_free(app->tips);
     pyjson_free(p->window_restored);
     theme_free(app->theme);
     pyjson_free(app->state_kept);

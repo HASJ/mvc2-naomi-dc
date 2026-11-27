@@ -4,7 +4,10 @@
  * "Not built yet: <label>."; File > Quit, View > Workspace and View > Theme work.
  *
  * Where the C differs from the Python:
- *   - _on_theme runs only the two lines that reach the shell: theme_recolor(th, ".") and the write of var_theme;
+ *   - _on_theme reaches the shell (theme_recolor(th, "."), var_theme) and updates tooltip colours
+ *     (tips_set_colors with tip_bg / tip_fg); toolbar and status bar tooltips, tooltips_apply and key_add_hints run
+ *     during app_new; Help > Keyboard Shortcuts opens key_help, while Find, Go to and Move tree menu entries keep
+ *     "Not built yet: <label>." until Stage 3 mounts move_tree;
  *   - app_new sets the character box and the status bar to character 00 without loading its data (load_char is a later
  *     stage), and a remembered character does the same;
  *   - the four remembered keys no panel applies yet (tree_search, inspector, folded, sashes) are kept as read
@@ -13,7 +16,7 @@
  *     line to "Not built yet: Palette." or "Not built yet: Form.";
  *   - the menubar is made with -tearoff 0: tk.Menu(root) has no tear-off entry under the Tk 9 the Python editor runs
  *     on, while Tk 8.6 adds one at index 0 by default, which would move every entry of the menubar by one;
- *   - no keyboard shortcut is bound yet (_bind_shortcuts is a later stage); the menus show the keymap's accelerators;
+ *   - no keyboard shortcut is bound yet (_bind_shortcuts is Stage 3); the menus show the keymap's accelerators;
  *   - a remembered zoomed window is zoomed at once only when the root is in the normal state: a withdrawn or iconic
  *     root (the tests, a hidden or minimised start) would be shown by "wm state . zoomed" (it waits: see below);
  *   - app_find_repo_root tries the folder three above the program's folder (tools/c/build/move_editor.exe gives the
@@ -32,17 +35,19 @@
  *   - with no stderr handle (started from a console without a redirection), the error lines of app_run_gui and a die
  *     before the main loop attach to the parent's console first (app_attach_console).
  *
- * The const char * fields of App (paths and variable names) and the menu of app_menu_entry belong to the Tkc and live
- * until tkc_free. */
+ * The const char * fields of App (paths and variable names, plus goto_/help_ window paths and variable names while
+ * open) and the menu of app_menu_entry belong to the Tkc and live until tkc_free; tips belongs to App. */
 #ifndef MVC2EDITOR_APP_H
 #define MVC2EDITOR_APP_H
 
 #include <stdbool.h>
 #include <stdio.h>
 
+#include "move_tree_view.h"
 #include "pyjson.h"
 #include "theme.h"
 #include "tkc.h"
+#include "tooltip.h"
 
 typedef struct App { /* MoveEditorApp; later stages add their fields */
     Tkc *tk;
@@ -57,6 +62,10 @@ typedef struct App { /* MoveEditorApp; later stages add their fields */
     const char *status_lbl, *progress_bar;
     const char *var_status, *var_theme, *var_char, *var_palette, *var_form, *var_update_ml;
     const char *var_sb_char, *var_sb_dirty, *var_sb_version;
+    Tips *tips;
+    MoveTreeView *move_tree; /* NULL until the Move workspace is built (stage 3); the tests set one */
+    const char *goto_win, *goto_var, *goto_entry, *goto_list, *help_win, *help_text; /* NULL while closed */
+    MtvMatches goto_rows;                                                            /* _goto_rows */
     /* _menu_items and _menu_keys: private to app_shell.c behind the three functions below */
 } App;
 

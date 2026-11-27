@@ -1,0 +1,927 @@
+/* Suite key_actions: editor/key_actions.c on withdrawn roots with no main loop.
+ * Ports KeyTableTests / NavigationKeyTests / TooltipHintTests (tools/move_editor/test_keyboard2.py),
+ * TooltipCoverageTests (tools/move_editor/test_tooltips.py), and the Stage 2 Task 6 plan cases. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "app.h"
+#include "constants.h"
+#include "key_actions.h"
+#include "keymap.h"
+#include "move_tree_view.h"
+#include "state_groups.h"
+#include "test.h"
+#include "theme.h"
+#include "tkc.h"
+#include "tooltip.h"
+#include "util.h"
+
+void suite_key_actions(void);
+
+static int errors;
+static void on_error(void *ctx, const char *msg)
+{
+    (void)ctx;
+    errors++;
+    fprintf(stderr, "key_actions: callback died: %s\n", msg);
+}
+
+static bool fake_light(void) { return false; }
+
+static Tkc *open_tk(void)
+{
+    char *err = NULL;
+    Tkc *tk = tkc_new(true, &err);
+    if (!tk) {
+        fprintf(stderr, "key_actions: Tk did not start: %s\n", err ? err : "?");
+        free(err);
+        return NULL;
+    }
+    errors = 0;
+    tkc_set_error_handler(tk, on_error, NULL);
+    return tk;
+}
+
+static App *open_app(Tkc *tk)
+{
+    app_theme_uses_dark = fake_light;
+    return app_new(tk, test_root());
+}
+
+static void close_app(Tkc *tk, App *app)
+{
+    app_free(app);
+    tkc_free(tk);
+    CHECK_INT_EQ(errors, 0);
+    errors = 0;
+}
+
+static SgTree *make_sample_tree(void)
+{
+    SgTree *t = util_xcalloc(1, sizeof *t);
+    t->char_id = 0;
+
+    SgFolder *f0 = state_groups_folder_new("Normals");
+    SgEntry *e0 = state_groups_entry_new("norm_5lp", "Standing LP", "move", "5LP", "5lp_raw");
+    SgItem *i0 = state_groups_item_new("anim", 0, 2, "Stand LP", "PL00_LP", "norm", NULL, false, "");
+    SgItem *i1 = state_groups_item_new("hit", 12, 0, "LP Hit", "ATCK_12", "hit", NULL, false, "light poke");
+    VEC_PUSH(&e0->items, i0);
+    VEC_PUSH(&e0->items, i1);
+    VEC_PUSH(&f0->entries, e0);
+
+    SgFolder *f1 = state_groups_folder_new("Specials");
+    SgEntry *e1 = state_groups_entry_new("sp_hadou", "Hadouken", "move", "236P", "sp_hadou_raw");
+    SgItem *h0 = state_groups_item_new("anim", 6, 0, "Hadou Anim", "SP_HADOU", "sp", NULL, false, "");
+    VEC_PUSH(&e1->items, h0);
+    VEC_PUSH(&f1->entries, e1);
+
+    VEC_PUSH(&t->folders, f0);
+    VEC_PUSH(&t->folders, f1);
+    return t;
+}
+
+typedef struct {
+    int count;
+    const SgEntry *last_entry;
+    const SgItem *last_item;
+} PickRec;
+
+static void record_pick(void *ctx, const SgEntry *entry, const SgItem *item)
+{
+    PickRec *r = ctx;
+    r->count++;
+    r->last_entry = entry;
+    r->last_item = item;
+}
+
+static MoveTreeView *mount_tree(App *app, const SgTree *tree, PickRec *rec)
+{
+    MoveTreeView *mtv = move_tree_view_new(app->tk, app->tips, app->ws_move, rec ? record_pick : NULL, rec);
+    TKC(app->tk, "pack", move_tree_view_path(mtv), "-fill", "both", "-expand", "1");
+    move_tree_view_set_tree(mtv, tree);
+    app->move_tree = mtv;
+    tkc_update(app->tk);
+    return mtv;
+}
+
+/* A withdrawn Tk root cannot acquire keyboard focus; invoke the bound bridge command returning break ("3"). */
+static void fire_key_break(Tkc *tk, const char *widget, const char *key)
+{
+    CHECK(widget != NULL);
+    if (!widget) return;
+    TKC(tk, "focus", "-displayof", widget);
+    if (!strcmp(tkc_result(tk), widget)) {
+        TKC(tk, "event", "generate", widget, key);
+        return;
+    }
+    TKC(tk, "bind", widget, key);
+    StrList words = tkc_result_list(tk);
+    CHECK(words.n > 0);
+    if (words.n) {
+        TKC(tk, "catch", words.v[0]);
+        CHECK_STR_EQ(tkc_result(tk), "3");
+    }
+    strlist_free(&words);
+}
+
+static const char *selected_tab_text(App *app)
+{
+    Tkc *tk = app->tk;
+    TKC(tk, app->workspaces, "select");
+    char *sel = util_xstrdup(tkc_result(tk));
+    TKC(tk, app->workspaces, "tab", sel, "-text");
+    free(sel);
+    return tkc_result(tk);
+}
+
+/* ---- Ported cases from tools/move_editor/test_keyboard2.py & test_tooltips.py ---- */
+
+static void test_ctrl_1_to_5_select_the_workspaces(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    for (int n = 1; n <= 5; n++) {
+        key_workspace(app, n);
+        CHECK_STR_EQ(selected_tab_text(app), APP_WORKSPACE_TITLES[n - 1]);
+        char want[64];
+        snprintf(want, sizeof want, "Workspace: %s.", APP_WORKSPACE_TITLES[n - 1]);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
+    }
+    key_workspace(app, 0);
+    CHECK_STR_EQ(selected_tab_text(app), APP_WORKSPACE_TITLES[4]);
+    key_workspace(app, 6);
+    CHECK_STR_EQ(selected_tab_text(app), APP_WORKSPACE_TITLES[4]);
+    close_app(tk, app);
+}
+
+static void test_ctrl_f_shows_the_move_workspace_and_focuses_the_search(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = make_sample_tree();
+    MoveTreeView *mtv = mount_tree(app, tree, NULL);
+    key_workspace(app, 2);
+    CHECK_STR_EQ(selected_tab_text(app), "Character");
+
+    tkc_var_set(tk, move_tree_view_var_search(mtv), "hadou");
+    key_find(app);
+    TKC(tk, app->workspaces, "select");
+    CHECK_STR_EQ(tkc_result(tk), app->ws_move);
+    CHECK(strstr(tkc_var_get(tk, app->var_status), "Find") != NULL);
+    TKC(tk, move_tree_view_ent_search(mtv), "selection", "present");
+    CHECK_STR_EQ(tkc_result(tk), "1");
+    TKC(tk, move_tree_view_ent_search(mtv), "index", "insert");
+    CHECK_STR_EQ(tkc_result(tk), "5");
+
+    close_app(tk, app);
+    state_groups_tree_free(tree);
+}
+
+static void test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = make_sample_tree();
+    MoveTreeView *mtv = mount_tree(app, tree, NULL);
+    const SgEntry *entry = tree->folders.v[0]->entries.v[0];
+
+    key_goto(app);
+    CHECK(app->goto_win != NULL);
+    TKC(tk, "winfo", "exists", app->goto_win);
+    CHECK_STR_EQ(tkc_result(tk), "1");
+
+    tkc_var_set(tk, app->goto_var, entry->name);
+    tkc_update(tk);
+    CHECK(app->goto_rows.n > 0);
+    TKC(tk, app->goto_list, "get", "0", "end");
+    CHECK(strstr(tkc_result(tk), entry->name) != NULL);
+
+    int idx = -1;
+    for (size_t i = 0; i < app->goto_rows.n; i++) {
+        if (app->goto_rows.v[i].entry == entry && app->goto_rows.v[i].item == NULL) {
+            idx = (int)i;
+            break;
+        }
+    }
+    CHECK(idx >= 0);
+    key_goto_choose(app, idx);
+    CHECK(app->goto_win == NULL);
+
+    TKC(tk, move_tree_view_view(mtv), "selection");
+    StrList sel = tkc_result_list(tk);
+    CHECK_INT_EQ(sel.n, 1);
+    if (sel.n == 1) {
+        const SgEntry *got_e = NULL;
+        const SgItem *got_i = NULL;
+        CHECK(move_tree_view_row(mtv, sel.v[0], &got_e, &got_i));
+        CHECK(got_e == entry);
+        CHECK(got_i == NULL);
+    }
+    strlist_free(&sel);
+
+    close_app(tk, app);
+    state_groups_tree_free(tree);
+}
+
+static void test_the_goto_box_lists_moves_animations_and_hit_rows(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = make_sample_tree();
+    mount_tree(app, tree, NULL);
+    const SgEntry *entry = tree->folders.v[0]->entries.v[0];
+    const SgItem *anim = entry->items.v[0];
+    const SgItem *hit = entry->items.v[1];
+
+    MtvMatches anim_rows = key_goto_results(app, anim->name);
+    bool has_anim = false;
+    for (size_t i = 0; i < anim_rows.n; i++) {
+        if (anim_rows.v[i].item == anim) has_anim = true;
+    }
+    CHECK(has_anim);
+    mtv_matches_free(&anim_rows);
+
+    MtvMatches hit_rows = key_goto_results(app, hit->name);
+    bool has_hit = false;
+    for (size_t i = 0; i < hit_rows.n; i++) {
+        if (hit_rows.v[i].item == hit) has_hit = true;
+    }
+    CHECK(has_hit);
+    mtv_matches_free(&hit_rows);
+
+    MtvMatches move_rows = key_goto_results(app, entry->name);
+    bool has_move = false;
+    for (size_t i = 0; i < move_rows.n; i++) {
+        if (move_rows.v[i].entry == entry && move_rows.v[i].item == NULL) has_move = true;
+    }
+    CHECK(has_move);
+    mtv_matches_free(&move_rows);
+
+    close_app(tk, app);
+    state_groups_tree_free(tree);
+}
+
+static void test_escape_closes_the_goto_box(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    key_goto(app);
+    char *win = util_xstrdup(app->goto_win);
+    TKC(tk, "winfo", "exists", win);
+    CHECK_STR_EQ(tkc_result(tk), "1");
+    key_goto_close(app);
+    CHECK(app->goto_win == NULL);
+    TKC(tk, "winfo", "exists", win);
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    free(win);
+    close_app(tk, app);
+}
+
+static void test_tree_keys_select_fold_and_unfold(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = make_sample_tree();
+    MoveTreeView *mtv = mount_tree(app, tree, NULL);
+    const char *tv = move_tree_view_view(mtv);
+
+    TKC(tk, tv, "children", "");
+    StrList top = tkc_result_list(tk);
+    CHECK(top.n > 0);
+    char *folder = util_xstrdup(top.v[0]);
+    strlist_free(&top);
+
+    TKC(tk, tv, "item", folder, "-open", "1");
+    TKC(tk, tv, "focus", folder);
+    TKC(tk, tv, "selection", "set", folder);
+
+    key_tree_fold(app);
+    TKC(tk, tv, "item", folder, "-open");
+    CHECK_STR_EQ(tkc_result(tk), "0");
+
+    key_tree_unfold(app);
+    TKC(tk, tv, "item", folder, "-open");
+    CHECK_STR_EQ(tkc_result(tk), "1");
+
+    key_tree_unfold(app);
+    TKC(tk, tv, "children", folder);
+    StrList fkids = tkc_result_list(tk);
+    CHECK(fkids.n > 0);
+    char *child = util_xstrdup(fkids.v[0]);
+    strlist_free(&fkids);
+    TKC(tk, tv, "focus");
+    CHECK_STR_EQ(tkc_result(tk), child);
+
+    TKC(tk, tv, "item", child, "-open", "0");
+    key_tree_fold(app);
+    TKC(tk, tv, "focus");
+    CHECK_STR_EQ(tkc_result(tk), folder);
+
+    free(child);
+    free(folder);
+    close_app(tk, app);
+    state_groups_tree_free(tree);
+}
+
+static void test_enter_in_the_tree_picks_the_move(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = make_sample_tree();
+    PickRec rec = {0};
+    MoveTreeView *mtv = mount_tree(app, tree, &rec);
+    const char *tv = move_tree_view_view(mtv);
+
+    StrList entries = move_tree_view_iids(mtv, "entry");
+    CHECK(entries.n > 0);
+    TKC(tk, tv, "focus", entries.v[0]);
+    const SgEntry *want = NULL;
+    CHECK(move_tree_view_row(mtv, entries.v[0], &want, NULL));
+    strlist_free(&entries);
+
+    key_tree_pick(app);
+    CHECK_INT_EQ(rec.count, 1);
+    CHECK(rec.last_entry == want);
+    CHECK(rec.last_item == NULL);
+
+    close_app(tk, app);
+    state_groups_tree_free(tree);
+}
+
+static void test_f1_opens_a_window_listing_every_key_by_group(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    key_help(app);
+    CHECK(app->help_win != NULL);
+    CHECK(app->help_text != NULL);
+
+    TKC(tk, app->help_text, "get", "1.0", "end");
+    char *text = util_xstrdup(tkc_result(tk));
+    KeymapSheetGroup groups[5];
+    size_t ng = keymap_sheet(KEYMAP_KEYS, KEYMAP_N_KEYS, groups);
+    for (size_t gi = 0; gi < ng; gi++) {
+        CHECK(strstr(text, groups[gi].heading) != NULL);
+        for (size_t ri = 0; ri < groups[gi].n; ri++) {
+            CHECK(strstr(text, groups[gi].rows[ri]->accel) != NULL);
+            CHECK(strstr(text, groups[gi].rows[ri]->what) != NULL);
+        }
+    }
+    keymap_sheet_free(groups, ng);
+
+    const char *p_global = strstr(text, keymap_scope_title(KEYMAP_GLOBAL));
+    const char *p_canvas = strstr(text, keymap_scope_title(KEYMAP_CANVAS));
+    CHECK(p_global != NULL && p_canvas != NULL && p_global < p_canvas);
+    free(text);
+
+    TKC(tk, app->help_text, "cget", "-state");
+    CHECK_STR_EQ(tkc_result(tk), "disabled");
+
+    char *win = util_xstrdup(app->help_win);
+    key_help(app);
+    CHECK_STR_EQ(app->help_win, win);
+
+    key_help_close(app);
+    CHECK(app->help_win == NULL);
+    TKC(tk, "winfo", "exists", win);
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    free(win);
+    close_app(tk, app);
+}
+
+static void test_tooltips_end_with_their_key(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = make_sample_tree();
+    MoveTreeView *mtv = mount_tree(app, tree, NULL);
+    tooltip_attach(app->tips, move_tree_view_view(mtv), tooltip_field("move_tree"));
+    tooltip_attach(app->tips, move_tree_view_status(mtv), tooltip_field("tree_status"));
+    tooltips_apply(app->tips, move_tree_view_path(mtv));
+    key_add_hints(app);
+
+    const char *widgets[4] = {app->btn_save, app->btn_undo, app->btn_redo, app->btn_test_game};
+    const char *ids[4] = {"save", "undo", "redo", "test_game"};
+    for (int i = 0; i < 4; i++) {
+        ToolTip *t = tooltip_of(app->tips, widgets[i]);
+        CHECK(t != NULL);
+        if (t) CHECK(strstr(tooltip_text(t), keymap_accel(ids[i])) != NULL);
+    }
+    ToolTip *t_search = tooltip_of(app->tips, move_tree_view_ent_search(mtv));
+    ToolTip *t_view = tooltip_of(app->tips, move_tree_view_view(mtv));
+    CHECK(t_search != NULL && strstr(tooltip_text(t_search), "Ctrl+F") != NULL);
+    CHECK(t_view != NULL && strstr(tooltip_text(t_view), "Enter selects") != NULL);
+
+    char *b_save = util_xstrdup(tooltip_text(tooltip_of(app->tips, app->btn_save)));
+    char *b_undo = util_xstrdup(tooltip_text(tooltip_of(app->tips, app->btn_undo)));
+    char *b_search = util_xstrdup(tooltip_text(t_search));
+    key_add_hints(app);
+    CHECK_STR_EQ(tooltip_text(tooltip_of(app->tips, app->btn_save)), b_save);
+    CHECK_STR_EQ(tooltip_text(tooltip_of(app->tips, app->btn_undo)), b_undo);
+    CHECK_STR_EQ(tooltip_text(t_search), b_search);
+
+    free(b_save);
+    free(b_undo);
+    free(b_search);
+    close_app(tk, app);
+    state_groups_tree_free(tree);
+}
+
+static bool is_checked_class(const char *cls)
+{
+    static const char *const checked[] = {"TLabel",  "Label",   "TEntry",       "Entry",      "TSpinbox",
+                                          "TCombobox", "TCheckbutton", "Checkbutton", "TButton",  "Button",
+                                          "TScale",  "Scale",   "Text",         "Canvas"};
+    for (size_t i = 0; i < sizeof checked / sizeof checked[0]; i++) {
+        if (!strcmp(cls, checked[i])) return true;
+    }
+    return false;
+}
+
+static void collect_missing_tips(Tkc *tk, Tips *tips, const char *w, const char *parent_cls, StrList *out)
+{
+    TKC(tk, "winfo", "class", w);
+    char *cls = util_xstrdup(tkc_result(tk));
+    bool allowed_canvas = !strcmp(cls, "Canvas") && strstr(parent_cls, "Scrollable") != NULL;
+    if (is_checked_class(cls) && !tooltip_has(tips, w) && !allowed_canvas) strlist_push(out, w);
+    free(cls);
+
+    TKC(tk, "winfo", "children", w);
+    StrList kids = tkc_result_list(tk);
+    for (size_t i = 0; i < kids.n; i++) collect_missing_tips(tk, tips, kids.v[i], "", out);
+    strlist_free(&kids);
+}
+
+static void test_every_widget_has_a_tooltip(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    tkc_update(tk);
+    StrList missing = {0};
+    collect_missing_tips(tk, app->tips, ".", "", &missing);
+    CHECK_INT_EQ(missing.n, 0);
+    strlist_free(&missing);
+    close_app(tk, app);
+}
+
+static void test_a_widget_that_is_not_listed_is_reported(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    const char *stray = tkc_widget(tk, "ttk::entry", ".", "stray", (const char *)NULL);
+    CHECK(!tooltip_has(app->tips, stray));
+    StrList missing = {0};
+    collect_missing_tips(tk, app->tips, ".", "", &missing);
+    CHECK_INT_EQ(missing.n, 1);
+    if (missing.n >= 1) CHECK_STR_EQ(missing.v[0], stray);
+    strlist_free(&missing);
+    close_app(tk, app);
+}
+
+/* ---- Stage 2 Task 6 plan behaviour & regression cases ---- */
+
+static void test_the_goto_box_is_built_as_the_python(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    const Theme *th = app->theme;
+    key_goto(app);
+    tkc_update(tk);
+
+    TKC(tk, "wm", "title", app->goto_win);
+    CHECK_STR_EQ(tkc_result(tk), "Go to");
+    TKC(tk, "wm", "transient", app->goto_win);
+    CHECK_STR_EQ(tkc_result(tk), ".");
+    /* Tk 8.6 on Windows keeps wm geometry at "1x1+0+0" on a withdrawn transient toplevel until "." is mapped. */
+    TKC(tk, "wm", "state", app->goto_win);
+    CHECK_STR_EQ(tkc_result(tk), "withdrawn");
+    TKC(tk, "wm", "geometry", app->goto_win);
+    CHECK(util_startswith(tkc_result(tk), "720x380+") || !strcmp(tkc_result(tk), "1x1+0+0"));
+
+    TKC(tk, app->goto_entry, "cget", "-textvariable");
+    CHECK_STR_EQ(tkc_result(tk), app->goto_var);
+
+    TKC(tk, app->goto_list, "cget", "-activestyle");
+    CHECK_STR_EQ(tkc_result(tk), "none");
+    TKC(tk, app->goto_list, "cget", "-exportselection");
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    TKC(tk, app->goto_list, "cget", "-bg");
+    CHECK_STR_EQ(tkc_result(tk), theme_c(th, "field_bg"));
+    TKC(tk, app->goto_list, "cget", "-fg");
+    CHECK_STR_EQ(tkc_result(tk), theme_c(th, "field_fg"));
+    TKC(tk, app->goto_list, "cget", "-selectbackground");
+    CHECK_STR_EQ(tkc_result(tk), theme_c(th, "select"));
+    TKC(tk, app->goto_list, "cget", "-selectforeground");
+    CHECK_STR_EQ(tkc_result(tk), theme_c(th, "select_fg"));
+    TKC(tk, app->goto_list, "cget", "-highlightbackground");
+    CHECK_STR_EQ(tkc_result(tk), theme_c(th, "border"));
+    TKC(tk, app->goto_list, "cget", "-highlightcolor");
+    CHECK_STR_EQ(tkc_result(tk), theme_c(th, "focus"));
+
+    TKC(tk, "winfo", "parent", app->goto_entry);
+    char *top = util_xstrdup(tkc_result(tk));
+    TKC(tk, "winfo", "children", top);
+    StrList kids = tkc_result_list(tk);
+    CHECK_INT_EQ(kids.n, 4);
+    if (kids.n == 4) {
+        TKC(tk, kids.v[0], "cget", "-text");
+        CHECK_STR_EQ(tkc_result(tk), "Move, group, animation (grp06, 6:2) or hit row:");
+        TKC(tk, kids.v[3], "cget", "-text");
+        CHECK_STR_EQ(tkc_result(tk), "Enter selects, Up / Down move, Esc closes.");
+        TKC(tk, kids.v[3], "cget", "-style");
+        CHECK_STR_EQ(tkc_result(tk), "Muted.TLabel");
+    }
+    strlist_free(&kids);
+    free(top);
+
+    close_app(tk, app);
+}
+
+static void test_typing_fills_the_list(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = make_sample_tree();
+    mount_tree(app, tree, NULL);
+    key_goto(app);
+
+    TKC(tk, "winfo", "parent", app->goto_entry);
+    char *top = util_xstrdup(tkc_result(tk));
+    TKC(tk, "winfo", "children", top);
+    StrList kids = tkc_result_list(tk);
+    char *hint = util_xstrdup(kids.v[3]);
+    strlist_free(&kids);
+    free(top);
+
+    tkc_var_set(tk, app->goto_var, "hadou");
+    CHECK(app->goto_rows.n > 0);
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    TKC(tk, app->goto_list, "index", "active");
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    TKC(tk, hint, "cget", "-text");
+    char prefix[32];
+    snprintf(prefix, sizeof prefix, "%zu match(es). ", app->goto_rows.n);
+    CHECK(util_startswith(tkc_result(tk), prefix));
+
+    MtvMatches all = key_goto_results(app, "");
+    tkc_var_set(tk, app->goto_var, "   ");
+    CHECK_INT_EQ(app->goto_rows.n, all.n);
+    mtv_matches_free(&all);
+    TKC(tk, hint, "cget", "-text");
+    CHECK_STR_EQ(tkc_result(tk), "Enter selects, Up / Down move, Esc closes.");
+
+    free(hint);
+    close_app(tk, app);
+    state_groups_tree_free(tree);
+}
+
+static void test_the_arrows_move_the_highlight(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = util_xcalloc(1, sizeof *tree);
+    SgFolder *f = state_groups_folder_new("Normals");
+    for (int i = 0; i < 12; i++) {
+        char key[24], name[24];
+        snprintf(key, sizeof key, "m_%02d", i);
+        snprintf(name, sizeof name, "Move %02d", i);
+        VEC_PUSH(&f->entries, state_groups_entry_new(key, name, "move", "", key));
+    }
+    VEC_PUSH(&tree->folders, f);
+    mount_tree(app, tree, NULL);
+    key_goto(app);
+
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    fire_key_break(tk, app->goto_entry, "<Up>");
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    fire_key_break(tk, app->goto_entry, "<Down>");
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "1");
+    fire_key_break(tk, app->goto_entry, "<Next>");
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "9");
+    fire_key_break(tk, app->goto_entry, "<Next>");
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "11");
+    fire_key_break(tk, app->goto_entry, "<Down>");
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "11");
+    fire_key_break(tk, app->goto_entry, "<Prior>");
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "3");
+    fire_key_break(tk, app->goto_entry, "<Prior>");
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "0");
+
+    tkc_var_set(tk, app->goto_var, "zzzz-no-such");
+    CHECK_INT_EQ(app->goto_rows.n, 0);
+    fire_key_break(tk, app->goto_entry, "<Down>");
+    fire_key_break(tk, app->goto_entry, "<Up>");
+    fire_key_break(tk, app->goto_entry, "<Next>");
+    fire_key_break(tk, app->goto_entry, "<Prior>");
+    TKC(tk, app->goto_list, "curselection");
+    CHECK_STR_EQ(tkc_result(tk), "");
+
+    close_app(tk, app);
+    state_groups_tree_free(tree);
+}
+
+static void test_enter_goes_to_the_row_and_says_so(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = make_sample_tree();
+    MoveTreeView *mtv = mount_tree(app, tree, NULL);
+
+    /* <Return> in entry picks entry row 0 ("Standing LP"). */
+    key_goto(app);
+    fire_key_break(tk, app->goto_entry, "<Return>");
+    CHECK(app->goto_win == NULL);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Went to Standing LP.");
+
+    /* <Return> in list on an item row ("Stand LP", row 1 after parent entry "Standing LP"). */
+    key_goto(app);
+    tkc_var_set(tk, app->goto_var, "Stand LP");
+    fire_key_break(tk, app->goto_entry, "<Down>");
+    fire_key_break(tk, app->goto_list, "<Return>");
+    CHECK(app->goto_win == NULL);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Went to Standing LP / Stand LP.");
+
+    /* <Double-Button-1> in list. */
+    key_goto(app);
+    tkc_var_set(tk, app->goto_var, "Hadouken");
+    fire_key_break(tk, app->goto_list, "<Double-Button-1>");
+    CHECK(app->goto_win == NULL);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Went to Hadouken.");
+
+    /* Row missing from tree after tree swap while stale tree pointers remain alive. */
+    key_goto(app);
+    SgTree *empty = util_xcalloc(1, sizeof *empty);
+    move_tree_view_set_tree(mtv, empty);
+    key_goto_choose(app, 0);
+    CHECK(app->goto_win == NULL);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "'Standing LP' is not in the tree.");
+
+    close_app(tk, app);
+    state_groups_tree_free(empty);
+    state_groups_tree_free(tree);
+}
+
+static void test_escape_runs_once_though_two_bindings_see_it(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+
+    key_goto(app);
+    char *gwin = util_xstrdup(app->goto_win);
+    TKC(tk, "bind", gwin, "<Escape>");
+    CHECK(tkc_result(tk)[0] != '\0');
+    fire_key_break(tk, app->goto_entry, "<Escape>");
+    CHECK(app->goto_win == NULL);
+    TKC(tk, "winfo", "exists", gwin);
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    free(gwin);
+
+    key_help(app);
+    char *hwin1 = util_xstrdup(app->help_win);
+    TKC(tk, "bind", hwin1, "<Escape>");
+    CHECK(tkc_result(tk)[0] != '\0');
+    fire_key_break(tk, app->help_text, "<Escape>");
+    CHECK(app->help_win == NULL);
+    TKC(tk, "winfo", "exists", hwin1);
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    free(hwin1);
+
+    key_help(app);
+    char *hwin2 = util_xstrdup(app->help_win);
+    TKC(tk, "bind", hwin2, "<F1>");
+    CHECK(tkc_result(tk)[0] != '\0');
+    fire_key_break(tk, app->help_text, "<F1>");
+    CHECK(app->help_win == NULL);
+    TKC(tk, "winfo", "exists", hwin2);
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    free(hwin2);
+
+    close_app(tk, app);
+}
+
+static void test_a_second_ctrl_p_shows_the_same_box(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    key_goto(app);
+    char *first = util_xstrdup(app->goto_win);
+    key_goto(app);
+    CHECK_STR_EQ(app->goto_win, first);
+
+    TKC(tk, "wm", "protocol", first, "WM_DELETE_WINDOW");
+    char *cmd = util_xstrdup(tkc_result(tk));
+    TKC(tk, cmd);
+    free(cmd);
+    CHECK(app->goto_win == NULL);
+
+    key_goto(app);
+    CHECK(app->goto_win != NULL);
+    CHECK(strcmp(app->goto_win, first) != 0);
+    free(first);
+    close_app(tk, app);
+}
+
+static void test_the_box_opened_and_closed_100_times_leaves_no_variable_and_no_trace(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    for (int i = 0; i < 100; i++) {
+        key_goto(app);
+        key_goto_close(app);
+    }
+    TKC(tk, "info", "vars", "::mv::goto_var*");
+    CHECK_STR_EQ(tkc_result(tk), "");
+    close_app(tk, app);
+}
+
+static void test_more_matches_than_the_limit(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    SgTree *tree = util_xcalloc(1, sizeof *tree);
+    SgFolder *f = state_groups_folder_new("Normals");
+    for (int i = 0; i < 150; i++) {
+        char key[24], name[24];
+        snprintf(key, sizeof key, "m_%03d", i);
+        snprintf(name, sizeof name, "Alpha %03d", i);
+        SgEntry *e = state_groups_entry_new(key, name, "move", "", key);
+        VEC_PUSH(&e->items, state_groups_item_new("anim", 0, i, "Alpha anim", "RAW_A", "v", NULL, false, ""));
+        VEC_PUSH(&e->items, state_groups_item_new("hit", i, 0, "Alpha hit", "RAW_H", "h", NULL, false, ""));
+        VEC_PUSH(&f->entries, e);
+    }
+    VEC_PUSH(&tree->folders, f);
+    mount_tree(app, tree, NULL);
+
+    key_goto(app);
+    tkc_var_set(tk, app->goto_var, "alpha");
+    CHECK_INT_EQ(app->goto_rows.n, MTV_MATCH_LIMIT);
+    TKC(tk, app->goto_list, "size");
+    CHECK_STR_EQ(tkc_result(tk), "200");
+
+    close_app(tk, app);
+    state_groups_tree_free(tree);
+}
+
+static void test_no_tree(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    CHECK(app->move_tree == NULL);
+    MtvMatches res = key_goto_results(app, "");
+    CHECK_INT_EQ(res.n, 0);
+    mtv_matches_free(&res);
+    key_find(app);
+    key_tree_pick(app);
+    key_tree_fold(app);
+    key_tree_unfold(app);
+    close_app(tk, app);
+}
+
+static void test_the_key_sheet_is_read_only_text(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    key_help(app);
+    tkc_update(tk);
+
+    TKC(tk, "wm", "title", app->help_win);
+    CHECK_STR_EQ(tkc_result(tk), "Keyboard shortcuts");
+    TKC(tk, "wm", "transient", app->help_win);
+    CHECK_STR_EQ(tkc_result(tk), ".");
+    TKC(tk, "wm", "state", app->help_win);
+    CHECK_STR_EQ(tkc_result(tk), "withdrawn");
+    TKC(tk, "wm", "geometry", app->help_win);
+    CHECK(util_startswith(tkc_result(tk), "760x640+") || !strcmp(tkc_result(tk), "1x1+0+0"));
+
+    TKC(tk, app->help_text, "cget", "-state");
+    CHECK_STR_EQ(tkc_result(tk), "disabled");
+    TKC(tk, app->help_text, "cget", "-wrap");
+    CHECK_STR_EQ(tkc_result(tk), "word");
+    TKC(tk, app->help_text, "cget", "-tabs");
+    CHECK_STR_EQ(tkc_result(tk), "150");
+    TKC(tk, app->help_text, "tag", "cget", "h", "-font");
+    CHECK_STR_EQ(tkc_result(tk), "{Segoe UI} 11 bold");
+    TKC(tk, app->help_text, "tag", "cget", "k", "-font");
+    CHECK_STR_EQ(tkc_result(tk), "Consolas 10 bold");
+
+    close_app(tk, app);
+}
+
+void suite_key_actions(void)
+{
+    test_ctrl_1_to_5_select_the_workspaces();
+    test_ctrl_f_shows_the_move_workspace_and_focuses_the_search();
+    test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row();
+    test_the_goto_box_lists_moves_animations_and_hit_rows();
+    test_escape_closes_the_goto_box();
+    test_tree_keys_select_fold_and_unfold();
+    test_enter_in_the_tree_picks_the_move();
+    test_f1_opens_a_window_listing_every_key_by_group();
+    test_tooltips_end_with_their_key();
+    test_every_widget_has_a_tooltip();
+    test_a_widget_that_is_not_listed_is_reported();
+    test_the_goto_box_is_built_as_the_python();
+    test_typing_fills_the_list();
+    test_the_arrows_move_the_highlight();
+    test_enter_goes_to_the_row_and_says_so();
+    test_escape_runs_once_though_two_bindings_see_it();
+    test_a_second_ctrl_p_shows_the_same_box();
+    test_the_box_opened_and_closed_100_times_leaves_no_variable_and_no_trace();
+    test_more_matches_than_the_limit();
+    test_no_tree();
+    test_the_key_sheet_is_read_only_text();
+}
