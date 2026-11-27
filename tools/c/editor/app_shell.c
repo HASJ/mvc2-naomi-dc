@@ -1,0 +1,895 @@
+/* app_shell: the shell of the move editor (tools/move_editor/app.py without its panels); see app.h. */
+#include "app.h"
+
+#include <limits.h>
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <windows.h>
+
+#include "constants.h"
+#include "keymap.h"
+#include "session.h"
+#include "util.h"
+
+const char *const APP_WORKSPACE_TITLES[5] = {"Move", "Character", "Assists & Timers", "Movelist", "Gauge tables"};
+bool (*app_theme_uses_dark)(void) = NULL;
+
+/* BOX_SLOT_ORDER (app.py:161-170): the labels of Box > Toggle Layer */
+static const char *const BOX_SLOT_ORDER[8] = {"atck_box",  "atck_box2", "body_box0", "body_box1",
+                                              "body_box2", "body_box3", "catch_box", "push_box"};
+
+typedef struct {
+    const char *menu;
+    int index;
+} MenuItem;
+
+/* What a menu entry, a button or a binding needs when it runs: the app, the text it shows, a number. */
+typedef struct {
+    App *app;
+    char *text;
+    int n;
+} Act;
+
+typedef struct {
+    App pub; /* first, so that an App * is an AppPriv * */
+    StrMap menu_items; /* _menu_items: name -> MenuItem * */
+    StrMap menu_keys;  /* _menu_keys */
+    VEC(Act *) acts;
+    PyJson *window_restored; /* the "window" app_restore_state last applied, as cleaned; NULL for none */
+    bool mapped;             /* a <Map> of the root since app_new */
+    bool zoom_pending;       /* a remembered zoomed that restore_window could not apply yet */
+} AppPriv;
+
+static AppPriv *priv(const App *app)
+{
+    return (AppPriv *)app;
+}
+
+static Act *act_new(App *app, const char *text, int n)
+{
+    Act *a = util_xcalloc(1, sizeof *a);
+    a->app = app;
+    a->text = util_xstrdup(text ? text : "");
+    a->n = n;
+    VEC_PUSH(&priv(app)->acts, a);
+    return a;
+}
+
+/* f"{v:02X}" and f"{v:02x}" as Python writes them (a negative number keeps its sign before the digits) */
+static void py_hex02(char *out, size_t size, int v, bool upper)
+{
+    long long m = v;
+    const char *sign = m < 0 ? "-" : "";
+    if (m < 0) m = -m;
+    if (*sign) snprintf(out, size, upper ? "%s%llX" : "%s%llx", sign, m);
+    else snprintf(out, size, upper ? "%02llX" : "%02llx", m);
+}
+
+/* f"{char_id:02X}: {name}" with the name of CHAR_BY_ID, else f"pl{char_id:02x}"; malloc'ed */
+static char *char_label(int char_id)
+{
+    char up[24], low[24];
+    py_hex02(up, sizeof up, char_id, true);
+    py_hex02(low, sizeof low, char_id, false);
+    const ConstChar *c = constants_char_by_id(char_id);
+    StrBuf sb;
+    sb_init(&sb);
+    if (c) sb_printf(&sb, "%s: %s", up, c->name);
+    else sb_printf(&sb, "%s: pl%s", up, low);
+    return sb_take(&sb);
+}
+
+/* _refresh_statusbar: the character field and the unsaved count (the shell has nothing to save) */
+static void refresh_statusbar(App *app)
+{
+    if (!app->var_sb_char) return;
+    char *label = char_label(app->char_id);
+    tkc_var_set(app->tk, app->var_sb_char, label);
+    free(label);
+    tkc_var_set(app->tk, app->var_sb_dirty, "No unsaved changes");
+}
+
+void app_set_status(App *app, const char *text)
+{
+    tkc_var_set(app->tk, app->var_status, text);
+    refresh_statusbar(app);
+}
+
+/* The part of load_char the shell has: the character box and the status bar, no data */
+static void set_char(App *app, int char_id)
+{
+    app->char_id = char_id;
+    char *label = char_label(char_id);
+    tkc_var_set(app->tk, app->var_char, label);
+    free(label);
+    refresh_statusbar(app);
+}
+
+/* The command of every menu entry, button and selection a later stage builds */
+static void not_built(void *ctx)
+{
+    Act *a = ctx;
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "Not built yet: %s.", a->text);
+    app_set_status(a->app, sb.s);
+    sb_free(&sb);
+}
+
+static bool not_built_event(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    not_built(ctx);
+    return false;
+}
+
+/* ---- theme ---- */
+
+/* _on_theme: the two lines that reach the shell (see app.h) */
+static void on_theme(void *ctx, Theme *th)
+{
+    App *app = ctx;
+    theme_recolor(th, ".");
+    tkc_var_set(app->tk, app->var_theme, theme_mode(th));
+}
+
+void app_set_theme(App *app, const char *mode)
+{
+    theme_set_mode(app->theme, mode);
+    StrBuf sb;
+    sb_init(&sb);
+    if (!strcmp(mode, "follow"))
+        sb_printf(&sb, "Theme: follow Windows (%s).", theme_is_dark(app->theme) ? "dark" : "light");
+    else sb_printf(&sb, "Theme: %s.", mode);
+    app_set_status(app, sb.s);
+    sb_free(&sb);
+}
+
+static void on_theme_entry(void *ctx)
+{
+    Act *a = ctx;
+    app_set_theme(a->app, a->text);
+}
+
+static bool on_root_focus_in(void *ctx, const TkcEvent *ev)
+{
+    App *app = ctx;
+    if (!strcmp(ev->widget, ".")) theme_refresh(app->theme);
+    return false;
+}
+
+/* ---- menus ---- */
+
+/* _mcmd: key_id ("" for none) names the keymap entry that gives the accelerator; accel (not NULL) replaces it. */
+static void mcmd(App *app, const char *menu, const char *name, const char *label, TkcFn fn, void *ctx,
+                 const char *key_id, const char *accel)
+{
+    Tkc *tk = app->tk;
+    const char *text = accel ? accel : (*key_id ? keymap_accel(key_id) : "");
+    const char *cmd = tkc_command(tk, menu, fn, ctx);
+    TKC(tk, menu, "add", "command", "-label", label, "-command", cmd, "-accelerator", text);
+    TKC(tk, menu, "index", "end");
+    int64_t index = 0;
+    if (!tkc_result_int(tk, &index)) util_die("tk: menu index end of %s is %s", menu, tkc_result(tk));
+    MenuItem *item = util_xmalloc(sizeof *item);
+    item->menu = menu;
+    item->index = (int)index;
+    SmapVal old;
+    if (smap_get(&priv(app)->menu_items, name, &old)) free(old.p);
+    smap_set(&priv(app)->menu_items, name, smap_val_p(item));
+    if (*key_id) smap_set(&priv(app)->menu_keys, key_id, smap_val_i(1));
+}
+
+/* An entry whose command belongs to a later stage */
+static void mcmd_later(App *app, const char *menu, const char *name, const char *label, const char *key_id,
+                       const char *accel)
+{
+    mcmd(app, menu, name, label, not_built, act_new(app, label, 0), key_id, accel);
+}
+
+bool app_menu_entry(const App *app, const char *name, const char **menu, int *index)
+{
+    SmapVal v;
+    if (!smap_get(&priv(app)->menu_items, name, &v)) return false;
+    const MenuItem *item = v.p;
+    if (menu) *menu = item->menu;
+    if (index) *index = item->index;
+    return true;
+}
+
+bool app_menu_has_key(const App *app, const char *key_id)
+{
+    return smap_get(&priv(app)->menu_keys, key_id, NULL);
+}
+
+void app_menu_state(App *app, const char *name, bool enabled)
+{
+    const char *menu;
+    int index;
+    if (!app_menu_entry(app, name, &menu, &index)) return;
+    char idx[16];
+    snprintf(idx, sizeof idx, "%d", index);
+    TKC(app->tk, menu, "entryconfigure", idx, "-state", enabled ? "normal" : "disabled");
+}
+
+static const char *sub_menu(App *app, const char *parent)
+{
+    return TKW(app->tk, "menu", parent, "menu", "-tearoff", "0");
+}
+
+static void on_quit(void *ctx)
+{
+    app_on_close(ctx);
+}
+
+/* key_workspace (key_actions.py:51-57) */
+static void key_workspace(void *ctx)
+{
+    Act *a = ctx;
+    App *app = a->app;
+    Tkc *tk = app->tk;
+    TKC(tk, app->workspaces, "tabs");
+    StrList tabs = tkc_result_list(tk);
+    if (a->n >= 1 && (size_t)a->n <= tabs.n) {
+        char *tab = util_xstrdup(tabs.v[a->n - 1]);
+        TKC(tk, app->workspaces, "select", tab);
+        TKC(tk, app->workspaces, "tab", tab, "-text");
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "Workspace: %s.", tkc_result(tk));
+        app_set_status(app, sb.s);
+        sb_free(&sb);
+        free(tab);
+    }
+    strlist_free(&tabs);
+}
+
+/* _build_menus (app.py:947-1062) */
+static void build_menus(App *app)
+{
+    Tkc *tk = app->tk;
+    const char *mb = TKW(tk, "menu", ".", "menu", "-tearoff", "0"); /* tk.Menu(root): see app.h */
+    app->menubar = mb;
+    const char *m_file = sub_menu(app, mb);
+    mcmd_later(app, m_file, "save", "Save (C + BIN + backup)", "save", NULL);
+    mcmd_later(app, m_file, "reload", "Reload character", "reload", NULL);
+    TKC(tk, m_file, "add", "separator");
+    mcmd_later(app, m_file, "backups", "Backups / Restore...", "", NULL);
+    mcmd_later(app, m_file, "git", "Git Commit...", "", NULL);
+    TKC(tk, m_file, "add", "separator");
+    mcmd(app, m_file, "quit", "Quit", on_quit, app, "", NULL);
+    TKC(tk, mb, "add", "cascade", "-label", "File", "-menu", m_file, "-underline", "0");
+
+    const char *m_edit = sub_menu(app, mb);
+    mcmd_later(app, m_edit, "undo", "Undo", "undo", NULL);
+    mcmd_later(app, m_edit, "redo", "Redo", "redo", NULL);
+    mcmd_later(app, m_edit, "redo_alt", "Redo (second key)", "redo_alt", NULL);
+    TKC(tk, m_edit, "add", "separator");
+    mcmd_later(app, m_edit, "dup_frame", "Duplicate Frame", "dup_frame", NULL);
+    mcmd_later(app, m_edit, "del_frame", "Delete Frame", "del_frame", NULL);
+    TKC(tk, m_edit, "add", "separator");
+    mcmd_later(app, m_edit, "find", "Find Move", "find", NULL);
+    mcmd_later(app, m_edit, "goto", "Go to...", "goto", NULL);
+    TKC(tk, m_edit, "add", "separator");
+    mcmd_later(app, m_edit, "discard", "Discard Action", "", NULL);
+    TKC(tk, mb, "add", "cascade", "-label", "Edit", "-menu", m_edit, "-underline", "0");
+
+    const char *m_build = sub_menu(app, mb);
+    mcmd_later(app, m_build, "test_game", "Test in Game", "test_game", NULL);
+    mcmd_later(app, m_build, "rebuild", "Rebuild EXE", "rebuild", NULL);
+    TKC(tk, m_build, "add", "separator");
+    mcmd_later(app, m_build, "measure", "Measure & Update Movelist", "measure", NULL);
+    TKC(tk, m_build, "add", "checkbutton", "-label", "Update movelist (.ml) on Save", "-variable", app->var_update_ml);
+    TKC(tk, mb, "add", "cascade", "-label", "Build", "-menu", m_build, "-underline", "0");
+
+    const char *m_view = sub_menu(app, mb);
+    const char *m_ws = sub_menu(app, m_view);
+    for (int n = 1; n <= 5; n++) {
+        char name[8];
+        snprintf(name, sizeof name, "ws_%d", n);
+        mcmd(app, m_ws, name, APP_WORKSPACE_TITLES[n - 1], key_workspace, act_new(app, NULL, n), name, NULL);
+    }
+    TKC(tk, m_view, "add", "cascade", "-label", "Workspace", "-menu", m_ws);
+    const char *m_insp = sub_menu(app, m_view);
+    mcmd_later(app, m_insp, "insp_next", "Next tab", "insp_next", NULL);
+    mcmd_later(app, m_insp, "insp_prev", "Previous tab", "insp_prev", NULL);
+    TKC(tk, m_view, "add", "cascade", "-label", "Inspector", "-menu", m_insp);
+    const char *m_pane = sub_menu(app, m_view);
+    mcmd_later(app, m_pane, "pane_next", "Next pane", "pane_next", NULL);
+    mcmd_later(app, m_pane, "pane_prev", "Previous pane", "pane_prev", NULL);
+    TKC(tk, m_view, "add", "cascade", "-label", "Focus pane", "-menu", m_pane);
+    const char *m_tree = sub_menu(app, m_view);
+    mcmd_later(app, m_tree, "tree_pick", "Select Move", "tree_pick", NULL);
+    mcmd_later(app, m_tree, "tree_fold", "Fold Row", "tree_fold", NULL);
+    mcmd_later(app, m_tree, "tree_unfold", "Unfold Row", "tree_unfold", NULL);
+    TKC(tk, m_view, "add", "cascade", "-label", "Move tree", "-menu", m_tree);
+    const char *m_play = sub_menu(app, m_view);
+    static const char *const play[][2] = {
+        {"play", "Play / Pause"},       {"frame_back", "Frame back"},     {"frame_fwd", "Frame forward"},
+        {"frame_first", "First frame"}, {"frame_last", "Last frame"},     {"state_prev", "Previous state"},
+        {"state_next", "Next state"},
+    };
+    for (size_t i = 0; i < sizeof play / sizeof play[0]; i++)
+        mcmd_later(app, m_play, play[i][0], play[i][1], play[i][0], NULL);
+    TKC(tk, m_view, "add", "cascade", "-label", "Playback", "-menu", m_play);
+    TKC(tk, m_view, "add", "separator");
+    mcmd_later(app, m_view, "zoom_in", "Zoom In", "zoom_in", NULL);
+    mcmd_later(app, m_view, "zoom_out", "Zoom Out", "zoom_out", NULL);
+    mcmd_later(app, m_view, "center", "Center View", "", NULL);
+    const char *m_theme = sub_menu(app, m_view);
+    static const char *const modes[][2] = {{"follow", "Follow Windows"}, {"light", "Light"}, {"dark", "Dark"}};
+    for (size_t i = 0; i < 3; i++) {
+        const char *cmd = tkc_command(tk, m_theme, on_theme_entry, act_new(app, modes[i][0], 0));
+        TKC(tk, m_theme, "add", "radiobutton", "-label", modes[i][1], "-value", modes[i][0], "-variable",
+            app->var_theme, "-command", cmd);
+    }
+    TKC(tk, m_view, "add", "cascade", "-label", "Theme", "-menu", m_theme);
+    TKC(tk, mb, "add", "cascade", "-label", "View", "-menu", m_view, "-underline", "0");
+
+    const char *m_box = sub_menu(app, mb);
+    mcmd_later(app, m_box, "box_next", "Next Box", "box_next", NULL);
+    mcmd_later(app, m_box, "box_prev", "Previous Box", "box_prev", NULL);
+    mcmd_later(app, m_box, "box_add", "Add Box", "box_add", NULL);
+    mcmd_later(app, m_box, "box_delete", "Remove Box", "box_delete", NULL);
+    TKC(tk, m_box, "add", "separator");
+    const char *m_mv = sub_menu(app, m_box);
+    const char *m_rs = sub_menu(app, m_box);
+    static const char *const dirs[][3] = {
+        {"Left", "left", "Narrow"}, {"Right", "right", "Widen"}, {"Up", "up", "Shorten"}, {"Down", "down", "Heighten"}};
+    for (size_t i = 0; i < 4; i++) {
+        char name[32], label[32];
+        snprintf(name, sizeof name, "box_move_%s", dirs[i][0]);
+        snprintf(label, sizeof label, "Move %s", dirs[i][1]);
+        char *seq = keymap_seq_for("box_move", dirs[i][0]);
+        mcmd_later(app, m_mv, name, label, "box_move", seq);
+        free(seq);
+        snprintf(name, sizeof name, "box_resize_%s", dirs[i][0]);
+        seq = keymap_seq_for("box_resize", dirs[i][0]);
+        mcmd_later(app, m_rs, name, dirs[i][2], "box_resize", seq);
+        free(seq);
+    }
+    TKC(tk, m_box, "add", "cascade", "-label", "Move Box", "-menu", m_mv);
+    TKC(tk, m_box, "add", "cascade", "-label", "Resize Box", "-menu", m_rs);
+    const char *m_lay = sub_menu(app, m_box);
+    for (int n = 1; n <= 8; n++) {
+        char name[16], accel[8];
+        snprintf(name, sizeof name, "layer_%d", n);
+        snprintf(accel, sizeof accel, "%d", n);
+        mcmd_later(app, m_lay, name, BOX_SLOT_ORDER[n - 1], "layer_toggle", accel);
+    }
+    TKC(tk, m_box, "add", "cascade", "-label", "Toggle Layer", "-menu", m_lay);
+    TKC(tk, mb, "add", "cascade", "-label", "Box", "-menu", m_box, "-underline", "0");
+
+    const char *m_help = sub_menu(app, mb);
+    mcmd_later(app, m_help, "help", "Keyboard Shortcuts", "help", NULL);
+    TKC(tk, mb, "add", "cascade", "-label", "Help", "-menu", m_help, "-underline", "0");
+    TKC(tk, ".", "configure", "-menu", mb);
+}
+
+/* ---- toolbar, status bar, workspaces ---- */
+
+/* _on_char_selected: the character box picks a character (its data is a later stage) */
+static bool on_char_selected(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    App *app = ctx;
+    const char *s = tkc_var_get(app->tk, app->var_char);
+    if (!*s) return false;
+    const char *colon = strchr(s, ':');
+    char *head = colon ? util_xstrndup(s, (size_t)(colon - s)) : util_xstrdup(s);
+    int64_t cid = 0;
+    bool ok = util_py_int(head, 16, &cid);
+    free(head);
+    if (ok && cid >= INT_MIN && cid <= INT_MAX) set_char(app, (int)cid); /* char_data is always None in the shell */
+    return false;
+}
+
+/* ttk.Button(parent, text=label, command=..., **options): the command belongs to a later stage */
+static const char *later_button(App *app, const char *parent, const char *label, const char *state)
+{
+    Tkc *tk = app->tk;
+    const char *path = tkc_path(tk, parent, "button");
+    const char *cmd = tkc_command(tk, path, not_built, act_new(app, label, 0));
+    if (state) TKC(tk, "ttk::button", path, "-text", label, "-command", cmd, "-state", state);
+    else TKC(tk, "ttk::button", path, "-text", label, "-command", cmd);
+    return path;
+}
+
+/* _build_toolbar (app.py:1162-1204), without the tooltips */
+static void build_toolbar(App *app)
+{
+    Tkc *tk = app->tk;
+    const char *top = TKW(tk, "ttk::frame", ".", "frame", "-padding", "6 4");
+    TKC(tk, "pack", top, "-fill", "x");
+
+    TKC(tk, "pack", TKW(tk, "ttk::label", top, "label", "-text", "Character:"), "-side", "left");
+    const char *vals[CONSTANTS_N_CHARACTERS];
+    char *owned[CONSTANTS_N_CHARACTERS];
+    for (size_t i = 0; i < CONSTANTS_N_CHARACTERS; i++) owned[i] = char_label(constants_characters[i].id);
+    for (size_t i = 0; i < CONSTANTS_N_CHARACTERS; i++) vals[i] = owned[i];
+    char *char_vals = tkc_list(vals, CONSTANTS_N_CHARACTERS);
+    app->cb_char = TKW(tk, "ttk::combobox", top, "combobox", "-textvariable", app->var_char, "-values", char_vals,
+                       "-state", "readonly", "-width", "20");
+    free(char_vals);
+    for (size_t i = 0; i < CONSTANTS_N_CHARACTERS; i++) free(owned[i]);
+    TKC(tk, "pack", app->cb_char, "-side", "left", "-padx", "2 8");
+    tkc_bind(tk, app->cb_char, "<<ComboboxSelected>>", false, on_char_selected, app);
+
+    TKC(tk, "pack", TKW(tk, "ttk::label", top, "label", "-text", "Palette:"), "-side", "left");
+    static const char *const colors[6] = {"Color 1", "Color 2", "Color 3", "Color 4", "Color 5", "Color 6"};
+    char *pal_vals = tkc_list(colors, 6);
+    app->cb_pal = TKW(tk, "ttk::combobox", top, "combobox", "-textvariable", app->var_palette, "-values", pal_vals,
+                      "-state", "readonly", "-width", "9");
+    free(pal_vals);
+    TKC(tk, app->cb_pal, "current", "0");
+    TKC(tk, "pack", app->cb_pal, "-side", "left", "-padx", "2 8");
+    tkc_bind(tk, app->cb_pal, "<<ComboboxSelected>>", false, not_built_event, act_new(app, "Palette", 0));
+
+    app->frm_form = tkc_widget(tk, "ttk::frame", top, "frame", (const char *)NULL);
+    TKC(tk, "pack", TKW(tk, "ttk::label", app->frm_form, "label", "-text", "Form:"), "-side", "left");
+    app->cb_form = TKW(tk, "ttk::combobox", app->frm_form, "combobox", "-textvariable", app->var_form, "-values", "",
+                       "-state", "readonly", "-width", "12");
+    TKC(tk, "pack", app->cb_form, "-side", "left", "-padx", "2 8");
+    tkc_bind(tk, app->cb_form, "<<ComboboxSelected>>", false, not_built_event, act_new(app, "Form", 0));
+
+    app->btn_undo = later_button(app, top, "Undo", "disabled");
+    TKC(tk, "pack", app->btn_undo, "-side", "left", "-padx", "8 2");
+    app->btn_redo = later_button(app, top, "Redo", "disabled");
+    TKC(tk, "pack", app->btn_redo, "-side", "left", "-padx", "2");
+    app->btn_save = later_button(app, top, "Save", NULL);
+    TKC(tk, "pack", app->btn_save, "-side", "left", "-padx", "8 2");
+    app->btn_test_game = later_button(app, top, "Test in Game", NULL);
+    TKC(tk, "pack", app->btn_test_game, "-side", "left", "-padx", "2");
+}
+
+/* _mod_version: the text of <repo>/VERSION stripped, "" when it cannot be read; malloc'ed */
+static char *mod_version(const App *app)
+{
+    char *path = util_path_join(app->repo_root, "VERSION");
+    char *text = util_read_text(path);
+    free(path);
+    if (!text) return util_xstrdup("");
+    char *v = util_py_strip(text);
+    free(text);
+    return v;
+}
+
+static const char *new_var(Tkc *tk, const char *name, const char *value)
+{
+    const char *var = tkc_var(tk, name);
+    tkc_var_set(tk, var, value);
+    return var;
+}
+
+/* _build_statusbar (app.py:1206-1221), without the tooltips */
+static void build_statusbar(App *app)
+{
+    Tkc *tk = app->tk;
+    const char *bar = TKW(tk, "ttk::frame", ".", "frame", "-padding", "6 2");
+    TKC(tk, "pack", bar, "-fill", "x", "-side", "bottom");
+    app->var_sb_char = new_var(tk, "sb_char", "");
+    app->var_sb_dirty = new_var(tk, "sb_dirty", "No unsaved changes");
+    char *version = mod_version(app);
+    app->var_sb_version = new_var(tk, "sb_version", version);
+    free(version);
+    const char *vars[3] = {app->var_sb_char, app->var_sb_dirty, app->var_sb_version};
+    for (int i = 0; i < 3; i++) {
+        const char *lbl = TKW(tk, "ttk::label", bar, "label", "-textvariable", vars[i], "-style", "Status.TLabel");
+        TKC(tk, "pack", lbl, "-side", "left", "-padx", "0 4");
+    }
+    app->status_lbl = TKW(tk, "ttk::label", bar, "label", "-textvariable", app->var_status, "-style", "Status.TLabel",
+                          "-anchor", "w");
+    TKC(tk, "pack", app->status_lbl, "-side", "left", "-fill", "x", "-expand", "1");
+    app->progress_bar = TKW(tk, "ttk::progressbar", bar, "progressbar", "-mode", "indeterminate", "-length", "120");
+}
+
+/* _build_ui (app.py:1127-1160) with five empty pages */
+static void build_ui(App *app)
+{
+    Tkc *tk = app->tk;
+    build_menus(app);
+    build_toolbar(app);
+    build_statusbar(app); /* packed at the bottom before the workspaces, so it keeps its room */
+
+    app->workspaces = tkc_widget(tk, "ttk::notebook", ".", "notebook", (const char *)NULL);
+    TKC(tk, "pack", app->workspaces, "-fill", "both", "-expand", "1", "-padx", "6", "-pady", "2 2");
+    app->ws_move = tkc_widget(tk, "ttk::frame", app->workspaces, "frame", (const char *)NULL);
+    app->ws_char = TKW(tk, "ttk::frame", app->workspaces, "frame", "-padding", "10");
+    app->ws_assist = tkc_widget(tk, "ttk::frame", app->workspaces, "frame", (const char *)NULL);
+    app->ws_movelist = TKW(tk, "ttk::frame", app->workspaces, "frame", "-padding", "6");
+    app->ws_gauge = TKW(tk, "ttk::frame", app->workspaces, "frame", "-padding", "10");
+    const char *pages[5] = {app->ws_move, app->ws_char, app->ws_assist, app->ws_movelist, app->ws_gauge};
+    for (int i = 0; i < 5; i++) {
+        TKC(tk, app->workspaces, "add", pages[i], "-text", APP_WORKSPACE_TITLES[i]);
+        app->workspace_pages[i] = pages[i];
+    }
+}
+
+static void on_close_cmd(void *ctx)
+{
+    app_on_close(ctx);
+}
+
+/* <Map> of the root (a child's <Map> reaches the root's binding too, with %W the child): from now on the snapshot
+ * reads the window from Tk; a remembered zoomed waits for a map in the normal state. */
+static bool on_root_map(void *ctx, const TkcEvent *ev)
+{
+    App *app = ctx;
+    AppPriv *p = priv(app);
+    if (strcmp(ev->widget, ".")) return false;
+    p->mapped = true;
+    if (p->zoom_pending && TKC_TRY(app->tk, "wm", "state", ".") && !strcmp(tkc_result(app->tk), "normal")) {
+        p->zoom_pending = false;
+        TKC_TRY(app->tk, "wm", "state", ".", "zoomed");
+    }
+    return false;
+}
+
+App *app_new(Tkc *tk, const char *repo_root)
+{
+    AppPriv *p = util_xcalloc(1, sizeof *p);
+    smap_init(&p->menu_items);
+    smap_init(&p->menu_keys);
+    App *app = &p->pub;
+    app->tk = tk;
+    app->repo_root = util_xstrdup(repo_root);
+
+    TKC(tk, "wm", "title", ".", "UMvSC2 Move Property & Hitbox Editor (mvc2-naomi-dc)");
+    TKC(tk, "wm", "geometry", ".", "1580x940");
+    TKC(tk, "wm", "minsize", ".", "1200", "740");
+
+    app->theme = theme_new(tk, "follow", app_theme_uses_dark);
+    app->state_path = NULL;
+    app->state_kept = pyjson_new_object();
+
+    /* _init_vars, the variables the shell has */
+    app->var_char = new_var(tk, "char", "");
+    app->var_palette = new_var(tk, "palette", "Color 1 (LP)");
+    app->var_form = new_var(tk, "form", "");
+    app->var_update_ml = new_var(tk, "update_ml", "0");
+    app->var_status = new_var(tk, "status", "Ready.");
+    app->var_theme = new_var(tk, "theme", theme_mode(app->theme));
+
+    build_ui(app);
+    theme_listen(app->theme, on_theme, app);
+    on_theme(app, app->theme);
+    tkc_bind(tk, ".", "<FocusIn>", true, on_root_focus_in, app);
+    tkc_bind(tk, ".", "<Map>", true, on_root_map, app);
+    set_char(app, 0);
+    TKC(tk, "wm", "protocol", ".", "WM_DELETE_WINDOW", tkc_command(tk, ".", on_close_cmd, app));
+    return app;
+}
+
+void app_free(App *app)
+{
+    if (!app) return;
+    AppPriv *p = priv(app);
+    size_t it = 0;
+    const char *key;
+    SmapVal v;
+    while (smap_next(&p->menu_items, &it, &key, &v)) free(v.p);
+    smap_free(&p->menu_items);
+    smap_free(&p->menu_keys);
+    for (size_t i = 0; i < p->acts.n; i++) {
+        free(p->acts.v[i]->text);
+        free(p->acts.v[i]);
+    }
+    VEC_FREE(&p->acts);
+    pyjson_free(p->window_restored);
+    theme_free(app->theme);
+    pyjson_free(app->state_kept);
+    free(app->repo_root);
+    free(app->state_path);
+    free(p);
+}
+
+/* ---- remembered state ---- */
+
+static const char *const KEPT_KEYS[4] = {"tree_search", "inspector", "folded", "sashes"};
+
+static bool parse_int(const char **s, bool allow_minus, int *out)
+{
+    const char *p = *s;
+    bool neg = false;
+    if (allow_minus && *p == '-') {
+        neg = true;
+        p++;
+    }
+    if (*p < '0' || *p > '9') return false;
+    long long v = 0; /* up to 2147483648, the magnitude of INT_MIN */
+    bool fits = true;
+    for (; *p >= '0' && *p <= '9'; p++) {
+        int d = *p - '0';
+        if (!fits || v > 214748364LL || (v == 214748364LL && d > 8)) fits = false;
+        else v = v * 10 + d;
+    }
+    if (!fits || (!neg && v > INT_MAX)) return false;
+    *out = (int)(neg ? -v : v);
+    *s = p;
+    return true;
+}
+
+bool app_parse_geometry(const char *geometry, int *w, int *h, int *x, int *y)
+{
+    const char *p = geometry;
+    int v[4];
+    if (!parse_int(&p, false, &v[0]) || *p++ != 'x') return false;
+    if (!parse_int(&p, false, &v[1]) || *p++ != '+') return false;
+    if (!parse_int(&p, true, &v[2]) || *p++ != '+') return false;
+    if (!parse_int(&p, true, &v[3])) return false;
+    *w = v[0];
+    *h = v[1];
+    *x = v[2];
+    *y = v[3];
+    return true;
+}
+
+PyJson *app_state_snapshot(App *app)
+{
+    Tkc *tk = app->tk;
+    PyJson *st = pyjson_new_object();
+    pyjson_obj_set(st, "char", pyjson_new_int(app->char_id));
+    pyjson_obj_set(st, "theme", pyjson_new_cstr(theme_mode(app->theme)));
+    const PyJson *search = pyjson_obj_get(app->state_kept, "tree_search");
+    pyjson_obj_set(st, "tree_search", search ? pyjson_copy(search) : pyjson_new_cstr(""));
+    int w, h, x, y;
+    const AppPriv *p = priv(app);
+    if (!p->mapped || p->zoom_pending) { /* never shown as it was remembered: the remembered window, unchanged */
+        if (p->window_restored) pyjson_obj_set(st, "window", pyjson_copy(p->window_restored));
+    } else if (TKC_TRY(tk, "wm", "geometry", ".") && app_parse_geometry(tkc_result(tk), &w, &h, &x, &y)) {
+        PyJson *win = pyjson_new_object();
+        pyjson_obj_set(win, "w", pyjson_new_int(w));
+        pyjson_obj_set(win, "h", pyjson_new_int(h));
+        pyjson_obj_set(win, "x", pyjson_new_int(x));
+        pyjson_obj_set(win, "y", pyjson_new_int(y));
+        if (TKC_TRY(tk, "wm", "state", ".") && !strcmp(tkc_result(tk), "zoomed"))
+            pyjson_obj_set(win, "zoomed", pyjson_new_bool(true));
+        pyjson_obj_set(st, "window", win);
+    }
+    if (TKC_TRY(tk, app->workspaces, "select")) {
+        char *sel = util_xstrdup(tkc_result(tk));
+        if (TKC_TRY(tk, app->workspaces, "tab", sel, "-text"))
+            pyjson_obj_set(st, "workspace", pyjson_new_cstr(tkc_result(tk)));
+        free(sel);
+    }
+    const PyJson *v = pyjson_obj_get(app->state_kept, "inspector");
+    if (v) pyjson_obj_set(st, "inspector", pyjson_copy(v));
+    v = pyjson_obj_get(app->state_kept, "folded");
+    if (v && pyjson_arr_len(v)) pyjson_obj_set(st, "folded", pyjson_copy(v));
+    v = pyjson_obj_get(app->state_kept, "sashes");
+    if (v && pyjson_obj_len(v)) pyjson_obj_set(st, "sashes", pyjson_copy(v));
+    return st;
+}
+
+static jmp_buf *save_jump; /* the recovery point of the innermost app_save_state */
+static void save_die(const char *msg)
+{
+    (void)msg;
+    longjmp(*save_jump, 1);
+}
+
+bool app_save_state(App *app)
+{
+    if (!app->state_path) return false;
+    /* app.py: "except Exception: return False", remembering must never stop the editor closing */
+    void (*old_hook)(const char *) = util_die_hook;
+    jmp_buf *old_jump = save_jump;
+    jmp_buf here;
+    volatile bool ok = false;
+    save_jump = &here;
+    util_die_hook = save_die;
+    if (!setjmp(here)) {
+        PyJson *st = app_state_snapshot(app);
+        ok = session_save_state(app->state_path, st);
+        pyjson_free(st);
+    }
+    util_die_hook = old_hook;
+    save_jump = old_jump;
+    return ok;
+}
+
+/* restore_state's window: the fitted geometry, then zoomed. A root that is withdrawn or iconic (the tests, a hidden
+ * or minimised start) is not zoomed, since "wm state . zoomed" would show it: the zoom waits for on_root_map. */
+static void restore_window(App *app, const PyJson *win)
+{
+    Tkc *tk = app->tk;
+    AppPriv *p = priv(app);
+    pyjson_free(p->window_restored);
+    p->window_restored = pyjson_copy(win);
+    p->zoom_pending = false;
+    int64_t sw, sh;
+    if (!TKC_TRY(tk, "winfo", "screenwidth", ".") || !tkc_result_int(tk, &sw)) return;
+    if (!TKC_TRY(tk, "winfo", "screenheight", ".") || !tkc_result_int(tk, &sh)) return;
+    char *geometry = session_fit_geometry(win, (int)sw, (int)sh);
+    bool ok = TKC_TRY(tk, "wm", "geometry", ".", geometry);
+    free(geometry);
+    if (!ok) return;
+    const PyJson *z = pyjson_obj_get(win, "zoomed");
+    if (!(z && pyjson_type(z) == PYJSON_BOOL && pyjson_get_bool(z))) return;
+    if (TKC_TRY(tk, "wm", "state", ".") && !strcmp(tkc_result(tk), "normal")) TKC_TRY(tk, "wm", "state", ".", "zoomed");
+    else p->zoom_pending = true;
+}
+
+PyJson *app_restore_state(App *app, const PyJson *state)
+{
+    Tkc *tk = app->tk;
+    PyJson *st = state ? session_clean_state(state) : session_load_state(app->state_path);
+    if (!pyjson_obj_len(st)) return st;
+    const PyJson *win = pyjson_obj_get(st, "window");
+    if (win && pyjson_type(win) == PYJSON_OBJECT) restore_window(app, win);
+    const PyJson *theme = pyjson_obj_get(st, "theme");
+    if (theme && pyjson_type(theme) == PYJSON_STRING && pyjson_get_strlen(theme) &&
+        strcmp(pyjson_get_str(theme), theme_mode(app->theme)))
+        app_set_theme(app, pyjson_get_str(theme));
+    const PyJson *cid = pyjson_obj_get(st, "char");
+    if (cid && pyjson_type(cid) == PYJSON_INT && pyjson_get_int(cid) != app->char_id &&
+        pyjson_get_int(cid) >= INT_MIN && pyjson_get_int(cid) <= INT_MAX)
+        set_char(app, (int)pyjson_get_int(cid));
+    for (int i = 0; i < 4; i++) { /* kept as read: see app.h */
+        const PyJson *v = pyjson_obj_get(st, KEPT_KEYS[i]);
+        if (v) pyjson_obj_set(app->state_kept, KEPT_KEYS[i], pyjson_copy(v));
+    }
+    const PyJson *ws = pyjson_obj_get(st, "workspace");
+    if (ws && pyjson_type(ws) == PYJSON_STRING) {
+        for (int i = 0; i < 5; i++) {
+            TKC(tk, app->workspaces, "tab", app->workspace_pages[i], "-text");
+            if (!strcmp(tkc_result(tk), pyjson_get_str(ws)))
+                TKC(tk, app->workspaces, "select", app->workspace_pages[i]);
+        }
+    }
+    return st;
+}
+
+void app_on_close(App *app)
+{
+    app_save_state(app);
+    tkc_destroy(app->tk, ".");
+}
+
+/* ---- the program ---- */
+
+static bool is_dir(const char *path)
+{
+    DWORD a = GetFileAttributesA(path);
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static bool is_repo(const char *dir)
+{
+    char *data = util_path_join(dir, "data");
+    char *inc = util_path_join(dir, "include");
+    char *fighter = util_path_join(inc, "fighter.h");
+    bool ok = is_dir(data) && util_file_exists(fighter);
+    free(data);
+    free(inc);
+    free(fighter);
+    return ok;
+}
+
+/* GetFullPathNameA of path, malloc'ed; NULL when Windows refuses it */
+static char *full_path(const char *path)
+{
+    DWORD n = GetFullPathNameA(path, 0, NULL, NULL);
+    if (!n) return NULL;
+    char *out = util_xmalloc(n);
+    if (!GetFullPathNameA(path, n, out, NULL)) {
+        free(out);
+        return NULL;
+    }
+    return out;
+}
+
+char *app_find_repo_root(const char *start)
+{
+    if (start && is_repo(start)) return util_xstrdup(start);
+    char *cands[3] = {NULL, NULL, NULL};
+    char exe[MAX_PATH * 2];
+    DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
+    if (n && n < sizeof exe) {
+        char *up = util_path_join(exe, "../../../..");
+        cands[0] = full_path(up); /* the folder three above the program's folder */
+        free(up);
+    }
+    cands[1] = full_path(".");
+    if (cands[1]) cands[2] = util_path_join(cands[1], "mvc2-naomi-dc");
+    char *found = NULL;
+    for (int i = 0; i < 3; i++) {
+        if (!found && cands[i] && is_repo(cands[i])) found = util_xstrdup(cands[i]);
+        free(cands[i]);
+    }
+    return found;
+}
+
+void app_attach_console(FILE *stream)
+{
+    DWORD which = stream == stdout ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE;
+    HANDLE h = GetStdHandle(which);
+    if (h != NULL && h != INVALID_HANDLE_VALUE) return;
+    if (!AttachConsole(ATTACH_PARENT_PROCESS) && GetLastError() != ERROR_ACCESS_DENIED) return; /* denied: attached */
+    if (!freopen("CONOUT$", "w", stream)) return;
+}
+
+/* util_die prints its line after the hook returns: the line reaches the console the program was started from */
+static void die_attach(const char *msg)
+{
+    (void)msg;
+    app_attach_console(stderr);
+}
+
+/* How the parent asked the window to be shown: wShowWindow when STARTF_USESHOWWINDOW, else SW_SHOWDEFAULT */
+static int startup_show(void)
+{
+    STARTUPINFOW si;
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    GetStartupInfoW(&si);
+    return (si.dwFlags & STARTF_USESHOWWINDOW) ? si.wShowWindow : SW_SHOWDEFAULT;
+}
+
+int app_run_gui(const char *repo_root, int char_id)
+{
+    void (*old_hook)(const char *) = util_die_hook;
+    util_die_hook = die_attach; /* a callback's die goes to the Tkc's error handler instead (tkc.h) */
+    char *root_path = app_find_repo_root(repo_root);
+    if (!root_path) {
+        app_attach_console(stderr);
+        util_die_hook = old_hook;
+        fprintf(stderr, "move_editor: Could not locate mvc2-naomi-dc repository root.\n");
+        return 1;
+    }
+    session_enable_dpi_awareness(NULL); /* before the first Tk window exists, or Windows has already scaled us */
+    /* The show command is read before Tk starts: theme_new's "update idletasks" inside app_new maps the window. */
+    int show = startup_show();
+    char *err = NULL;
+    Tkc *tk = tkc_new(show == SW_HIDE, &err);
+    if (!tk) {
+        app_attach_console(stderr);
+        fprintf(stderr, "move_editor: %s\n", err ? err : "Tk could not start");
+        free(err);
+        free(root_path);
+        util_die_hook = old_hook;
+        return 1;
+    }
+    if (show == SW_SHOWMINIMIZED || show == SW_MINIMIZE || show == SW_SHOWMINNOACTIVE) TKC(tk, "wm", "iconify", ".");
+    TKC(tk, "tk", "scaling");
+    double scaling = session_sane_scaling(tkc_result(tk));
+    char num[40];
+    snprintf(num, sizeof num, "%.17g", scaling);
+    TKC(tk, "tk", "scaling", num);
+    App *app = app_new(tk, root_path);
+    double f = session_dpi_factor(scaling); /* the pixel sizes were written for 96 dpi: a scaled display gets more */
+    if (f > 1.0) {
+        char mw[24], mh[24];
+        snprintf(mw, sizeof mw, "%d", (int)(1200 * f));
+        snprintf(mh, sizeof mh, "%d", (int)(740 * f));
+        TKC(tk, "wm", "minsize", ".", mw, mh);
+        PyJson *win = pyjson_new_object();
+        pyjson_obj_set(win, "w", pyjson_new_int((int64_t)(1580 * f)));
+        pyjson_obj_set(win, "h", pyjson_new_int((int64_t)(940 * f)));
+        int64_t sw = 0, sh = 0;
+        TKC(tk, "winfo", "screenwidth", ".");
+        tkc_result_int(tk, &sw);
+        TKC(tk, "winfo", "screenheight", ".");
+        tkc_result_int(tk, &sh);
+        char *geometry = session_fit_geometry(win, (int)sw, (int)sh);
+        TKC(tk, "wm", "geometry", ".", geometry);
+        free(geometry);
+        pyjson_free(win);
+    }
+    app->state_path = session_default_path(root_path);
+    pyjson_free(app_restore_state(app, NULL));
+    if (show == SW_HIDE) { /* a window never shown has nothing to remember: the user's file stays as it is */
+        free(app->state_path);
+        app->state_path = NULL;
+    }
+    if (char_id != 0x00) set_char(app, char_id); /* a character named on the command line beats the remembered one */
+    tkc_mainloop(tk);
+    app_free(app);
+    tkc_free(tk);
+    free(root_path);
+    util_die_hook = old_hook;
+    return 0;
+}

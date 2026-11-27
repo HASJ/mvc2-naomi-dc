@@ -160,4 +160,9 @@ if(MVC2_EDITOR)
     MVC2_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
   target_link_libraries(move_editor_tests PRIVATE mvc2editor)
   add_test(NAME move_editor_tests COMMAND move_editor_tests)
+
+  # The program: the Windows GUI subsystem, so that no console window opens.
+  add_executable(move_editor WIN32 ${CMAKE_CURRENT_SOURCE_DIR}/editor/main.c)
+  target_link_libraries(move_editor PRIVATE mvc2editor)
+  target_link_options(move_editor PRIVATE -Wl,--large-address-aware)
 endif()

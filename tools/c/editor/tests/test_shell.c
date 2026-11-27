@@ -1,0 +1,1169 @@
+/* Suite shell: the shell of the move editor (editor/app_shell.c), on withdrawn roots with no main loop. Ports the
+ * shell's part of tools/move_editor/test_layout_shell.py (LayoutShellTests) and test_keyboard2.py (KeyTableTests,
+ * RememberedStateTests), with the cases of the plan and checks of what app.py builds. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "app.h"
+#include "constants.h"
+#include "keymap.h"
+#include "pyjson.h"
+#include "session.h"
+#include "test.h"
+#include "theme.h"
+#include "tkc.h"
+#include "util.h"
+
+void suite_shell(void);
+
+#define R(...) (TKC(tk, __VA_ARGS__), tkc_result(tk)) /* one command, its result */
+
+static int errors; /* dies inside callbacks: none is expected */
+static void on_error(void *ctx, const char *msg)
+{
+    (void)ctx;
+    errors++;
+    fprintf(stderr, "shell: a callback died: %s\n", msg);
+}
+
+static int dark_reads; /* how often the theme read "Windows" */
+static bool dark_answer = true;
+static bool fake_dark(void)
+{
+    dark_reads++;
+    return dark_answer;
+}
+
+static Tkc *open_tk(void)
+{
+    char *err = NULL;
+    Tkc *tk = tkc_new(true, &err);
+    if (!tk) {
+        fprintf(stderr, "shell: Tk did not start: %s\n", err ? err : "?");
+        free(err);
+        return NULL;
+    }
+    tkc_set_error_handler(tk, on_error, NULL);
+    return tk;
+}
+
+static App *open_app(Tkc *tk)
+{
+    dark_answer = true;
+    app_theme_uses_dark = fake_dark;
+    return app_new(tk, test_root());
+}
+
+/* one withdrawn Tkc and App, or a failed check and a return */
+#define OPEN(tk, app)          \
+    Tkc *tk = open_tk();       \
+    if (!tk) {                 \
+        CHECK(0);              \
+        return;                \
+    }                          \
+    App *app = open_app(tk)
+
+static void close_all(Tkc *tk, App *app)
+{
+    app_free(app);
+    tkc_free(tk);
+    CHECK_INT_EQ(errors, 0);
+    errors = 0;
+}
+
+static PyJson *json(const char *text)
+{
+    char *err = NULL;
+    PyJson *v = pyjson_loads(text, strlen(text), &err);
+    if (!v) fprintf(stderr, "shell: bad JSON in a case: %s\n", err ? err : "?");
+    free(err);
+    return v;
+}
+
+static char *tmp_file(const char *name)
+{
+    char *p = util_path_join(test_tmp(), name);
+    remove(p);
+    return p;
+}
+
+/* "pack info <w>" option, malloc'ed ("" when w is not packed or has no such option) */
+static char *pack_opt(Tkc *tk, const char *w, const char *opt)
+{
+    if (!TKC_TRY(tk, "pack", "info", w)) return util_xstrdup("");
+    StrList l = tkc_result_list(tk);
+    char *v = NULL;
+    for (size_t i = 0; i + 1 < l.n; i += 2)
+        if (!strcmp(l.v[i], opt)) v = util_xstrdup(l.v[i + 1]);
+    strlist_free(&l);
+    return v ? v : util_xstrdup("");
+}
+
+#define CHECK_PACK(w, opt, want)              \
+    do {                                      \
+        char *got_ = pack_opt(tk, (w), (opt)); \
+        CHECK_STR_EQ(got_, (want));           \
+        free(got_);                           \
+    } while (0)
+
+/* every entry of a menu and of its cascades, in order (test_keyboard2.py's _menu_entries) */
+typedef struct {
+    char *menu, *type, *label, *accel, *value;
+    int index, depth;
+} Entry;
+typedef VEC(Entry) Entries;
+
+static void walk(Tkc *tk, const char *menu, int depth, Entries *out)
+{
+    TKC(tk, menu, "index", "end");
+    int64_t last = -1;
+    if (strcmp(tkc_result(tk), "none") && !tkc_result_int(tk, &last)) return;
+    char *m = util_xstrdup(menu);
+    for (int64_t i = 0; i <= last; i++) {
+        char idx[24];
+        snprintf(idx, sizeof idx, "%lld", (long long)i);
+        Entry e = {0};
+        e.menu = util_xstrdup(m);
+        e.index = (int)i;
+        e.depth = depth;
+        e.type = util_xstrdup(R(m, "type", idx));
+        bool sep = !strcmp(e.type, "separator");
+        e.label = util_xstrdup(sep ? "" : R(m, "entrycget", idx, "-label"));
+        e.accel = util_xstrdup(!strcmp(e.type, "command") ? R(m, "entrycget", idx, "-accelerator") : "");
+        e.value = util_xstrdup(!strcmp(e.type, "radiobutton") ? R(m, "entrycget", idx, "-value") : "");
+        VEC_PUSH(out, e);
+        if (!strcmp(e.type, "cascade")) {
+            char *sub = util_xstrdup(R(m, "entrycget", idx, "-menu"));
+            walk(tk, sub, depth + 1, out);
+            free(sub);
+        }
+    }
+    free(m);
+}
+
+static void entries_free(Entries *es)
+{
+    for (size_t i = 0; i < es->n; i++) {
+        free(es->v[i].menu);
+        free(es->v[i].type);
+        free(es->v[i].label);
+        free(es->v[i].accel);
+        free(es->v[i].value);
+    }
+    VEC_FREE(es);
+}
+
+static char *dump(const Entries *es)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    for (size_t i = 0; i < es->n; i++) {
+        const Entry *e = &es->v[i];
+        for (int d = 0; d < e->depth; d++) sb_puts(&sb, "  ");
+        sb_puts(&sb, e->type);
+        if (*e->label) sb_printf(&sb, " %s", e->label);
+        if (!strcmp(e->type, "command")) sb_printf(&sb, " [%s]", e->accel);
+        if (*e->value) sb_printf(&sb, " = %s", e->value);
+        sb_putc(&sb, '\n');
+    }
+    return sb_take(&sb);
+}
+
+static void invoke(Tkc *tk, const char *menu, int index)
+{
+    char idx[16];
+    snprintf(idx, sizeof idx, "%d", index);
+    TKC(tk, menu, "invoke", idx);
+}
+
+static void invoke_named(App *app, const char *name)
+{
+    const char *menu;
+    int index;
+    CHECK(app_menu_entry(app, name, &menu, &index));
+    invoke(app->tk, menu, index);
+}
+
+static const char *selected_tab(App *app)
+{
+    Tkc *tk = app->tk;
+    char *sel = util_xstrdup(R(app->workspaces, "select"));
+    const char *text = R(app->workspaces, "tab", sel, "-text");
+    free(sel);
+    return text;
+}
+
+/* ---- the window ---- */
+
+static void test_the_window_and_the_status_bar(void)
+{
+    OPEN(tk, app);
+    CHECK_STR_EQ(R("wm", "title", "."), "UMvSC2 Move Property & Hitbox Editor (mvc2-naomi-dc)");
+    CHECK_STR_EQ(R("wm", "minsize", "."), "1200 740");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_dirty), "No unsaved changes");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "00: Ryu");
+    char *path = util_path_join(test_root(), "VERSION");
+    char *text = util_read_text(path);
+    CHECK(text != NULL);
+    if (text) {
+        text[strcspn(text, "\r\n")] = '\0';
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_version), text);
+    }
+    free(text);
+    free(path);
+    /* the other variables of _init_vars, the character box and the menubar of the root */
+    CHECK_INT_EQ(app->char_id, 0);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_char), "00: Ryu");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_palette), "Color 1"); /* cb_pal.current(0) replaced "Color 1 (LP)" */
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_form), "");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "0");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_theme), "follow");
+    CHECK_STR_EQ(R(".", "cget", "-menu"), app->menubar);
+    CHECK(app->state_path == NULL);
+    /* the close button runs app_on_close */
+    TKC(tk, "wm", "protocol", ".", "WM_DELETE_WINDOW");
+    CHECK(util_startswith(tkc_result(tk), "::mv::cmd"));
+    close_all(tk, app);
+}
+
+static void test_the_toolbar_as_app_py_builds_it(void)
+{
+    OPEN(tk, app);
+    TKC(tk, "pack", "slaves", ".");
+    StrList slaves = tkc_result_list(tk);
+    CHECK_INT_EQ(slaves.n, 3); /* toolbar, status bar, workspaces: the order of _build_ui */
+    if (slaves.n == 3) {
+        const char *top = slaves.v[0];
+        CHECK_STR_EQ(R("winfo", "class", top), "TFrame");
+        CHECK_STR_EQ(R(top, "cget", "-padding"), "6 4");
+        CHECK_PACK(top, "-fill", "x");
+        CHECK_PACK(top, "-side", "top");
+        CHECK_STR_EQ(slaves.v[2], app->workspaces);
+        TKC(tk, "winfo", "children", top);
+        StrList kids = tkc_result_list(tk);
+        CHECK_INT_EQ(kids.n, 9);
+        if (kids.n == 9) {
+            CHECK_STR_EQ(R("winfo", "class", kids.v[0]), "TLabel");
+            CHECK_STR_EQ(R(kids.v[0], "cget", "-text"), "Character:");
+            CHECK_PACK(kids.v[0], "-side", "left");
+            CHECK_STR_EQ(kids.v[1], app->cb_char);
+            CHECK_STR_EQ(R(kids.v[2], "cget", "-text"), "Palette:");
+            CHECK_PACK(kids.v[2], "-side", "left");
+            CHECK_STR_EQ(kids.v[3], app->cb_pal);
+            CHECK_STR_EQ(kids.v[4], app->frm_form);
+            CHECK_STR_EQ(kids.v[5], app->btn_undo);
+            CHECK_STR_EQ(kids.v[6], app->btn_redo);
+            CHECK_STR_EQ(kids.v[7], app->btn_save);
+            CHECK_STR_EQ(kids.v[8], app->btn_test_game);
+        }
+        strlist_free(&kids);
+        TKC(tk, "pack", "slaves", top);
+        StrList packed = tkc_result_list(tk);
+        CHECK_INT_EQ(packed.n, 8); /* the form frame is packed only for a character with forms */
+        strlist_free(&packed);
+    }
+    strlist_free(&slaves);
+
+    CHECK_STR_EQ(R("winfo", "class", app->cb_char), "TCombobox");
+    CHECK_STR_EQ(R(app->cb_char, "cget", "-textvariable"), app->var_char);
+    CHECK_STR_EQ(R(app->cb_char, "cget", "-state"), "readonly");
+    CHECK_STR_EQ(R(app->cb_char, "cget", "-width"), "20");
+    CHECK_PACK(app->cb_char, "-side", "left");
+    CHECK_PACK(app->cb_char, "-padx", "2 8");
+    TKC(tk, app->cb_char, "cget", "-values");
+    StrList vals = tkc_result_list(tk);
+    CHECK_INT_EQ(vals.n, CONSTANTS_N_CHARACTERS);
+    for (size_t i = 0; i < vals.n && i < CONSTANTS_N_CHARACTERS; i++) {
+        char want[64];
+        snprintf(want, sizeof want, "%02X: %s", constants_characters[i].id, constants_characters[i].name);
+        CHECK_STR_EQ(vals.v[i], want);
+    }
+    strlist_free(&vals);
+
+    CHECK_STR_EQ(R(app->cb_pal, "cget", "-textvariable"), app->var_palette);
+    CHECK_STR_EQ(R(app->cb_pal, "cget", "-values"), "{Color 1} {Color 2} {Color 3} {Color 4} {Color 5} {Color 6}");
+    CHECK_STR_EQ(R(app->cb_pal, "cget", "-state"), "readonly");
+    CHECK_STR_EQ(R(app->cb_pal, "cget", "-width"), "9");
+    CHECK_STR_EQ(R(app->cb_pal, "current"), "0");
+    CHECK_PACK(app->cb_pal, "-padx", "2 8");
+
+    CHECK_STR_EQ(R("winfo", "class", app->frm_form), "TFrame");
+    CHECK_STR_EQ(R("winfo", "manager", app->frm_form), "");
+    TKC(tk, "winfo", "children", app->frm_form);
+    StrList form = tkc_result_list(tk);
+    CHECK_INT_EQ(form.n, 2);
+    if (form.n == 2) {
+        CHECK_STR_EQ(R(form.v[0], "cget", "-text"), "Form:");
+        CHECK_PACK(form.v[0], "-side", "left");
+        CHECK_STR_EQ(form.v[1], app->cb_form);
+    }
+    strlist_free(&form);
+    CHECK_STR_EQ(R(app->cb_form, "cget", "-textvariable"), app->var_form);
+    CHECK_STR_EQ(R(app->cb_form, "cget", "-values"), "");
+    CHECK_STR_EQ(R(app->cb_form, "cget", "-state"), "readonly");
+    CHECK_STR_EQ(R(app->cb_form, "cget", "-width"), "12");
+    CHECK_PACK(app->cb_form, "-side", "left");
+    CHECK_PACK(app->cb_form, "-padx", "2 8");
+
+    const char *btns[4] = {app->btn_undo, app->btn_redo, app->btn_save, app->btn_test_game};
+    const char *texts[4] = {"Undo", "Redo", "Save", "Test in Game"};
+    const char *states[4] = {"disabled", "disabled", "normal", "normal"};
+    const char *padx[4] = {"8 2", "2", "8 2", "2"};
+    for (int i = 0; i < 4; i++) {
+        CHECK_STR_EQ(R("winfo", "class", btns[i]), "TButton");
+        CHECK_STR_EQ(R(btns[i], "cget", "-text"), texts[i]);
+        CHECK_STR_EQ(R(btns[i], "cget", "-state"), states[i]);
+        CHECK_PACK(btns[i], "-side", "left");
+        CHECK_PACK(btns[i], "-padx", padx[i]);
+    }
+    close_all(tk, app);
+}
+
+static void test_the_status_bar_as_app_py_builds_it(void)
+{
+    OPEN(tk, app);
+    char *bar = util_xstrdup(R("winfo", "parent", app->status_lbl));
+    CHECK_STR_EQ(R("winfo", "class", bar), "TFrame");
+    CHECK_STR_EQ(R(bar, "cget", "-padding"), "6 2");
+    CHECK_PACK(bar, "-fill", "x");
+    CHECK_PACK(bar, "-side", "bottom");
+    TKC(tk, "winfo", "children", bar);
+    StrList kids = tkc_result_list(tk);
+    CHECK_INT_EQ(kids.n, 5);
+    if (kids.n == 5) {
+        const char *vars[3] = {app->var_sb_char, app->var_sb_dirty, app->var_sb_version};
+        for (int i = 0; i < 3; i++) {
+            CHECK_STR_EQ(R("winfo", "class", kids.v[i]), "TLabel");
+            CHECK_STR_EQ(R(kids.v[i], "cget", "-textvariable"), vars[i]);
+            CHECK_STR_EQ(R(kids.v[i], "cget", "-style"), "Status.TLabel");
+            CHECK_PACK(kids.v[i], "-side", "left");
+            CHECK_PACK(kids.v[i], "-padx", "0 4");
+        }
+        CHECK_STR_EQ(kids.v[3], app->status_lbl);
+        CHECK_STR_EQ(kids.v[4], app->progress_bar);
+    }
+    strlist_free(&kids);
+    CHECK_STR_EQ(R(app->status_lbl, "cget", "-textvariable"), app->var_status);
+    CHECK_STR_EQ(R(app->status_lbl, "cget", "-style"), "Status.TLabel");
+    CHECK_STR_EQ(R(app->status_lbl, "cget", "-anchor"), "w");
+    CHECK_PACK(app->status_lbl, "-side", "left");
+    CHECK_PACK(app->status_lbl, "-fill", "x");
+    CHECK_PACK(app->status_lbl, "-expand", "1");
+    CHECK_STR_EQ(R("winfo", "class", app->progress_bar), "TProgressbar");
+    CHECK_STR_EQ(R(app->progress_bar, "cget", "-mode"), "indeterminate");
+    CHECK_STR_EQ(R(app->progress_bar, "cget", "-length"), "120");
+    CHECK_STR_EQ(R("winfo", "manager", app->progress_bar), ""); /* packed only while a long command runs */
+    /* set_status refreshes the character field: an id CHAR_BY_ID lacks is pl<id> */
+    app->char_id = 0x7f;
+    app_set_status(app, "Something.");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Something.");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "7F: pl7f");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_dirty), "No unsaved changes");
+    free(bar);
+    close_all(tk, app);
+}
+
+/* LayoutShellTests.test_five_workspaces */
+static void test_five_workspaces(void)
+{
+    OPEN(tk, app);
+    TKC(tk, app->workspaces, "tabs");
+    StrList tabs = tkc_result_list(tk);
+    CHECK_INT_EQ(tabs.n, 5);
+    for (size_t i = 0; i < tabs.n && i < 5; i++) {
+        CHECK_STR_EQ(R(app->workspaces, "tab", tabs.v[i], "-text"), APP_WORKSPACE_TITLES[i]);
+        CHECK_STR_EQ(tabs.v[i], app->workspace_pages[i]);
+    }
+    strlist_free(&tabs);
+    CHECK_STR_EQ(app->workspace_pages[0], app->ws_move);
+    CHECK_STR_EQ(app->workspace_pages[1], app->ws_char);
+    CHECK_STR_EQ(app->workspace_pages[2], app->ws_assist);
+    CHECK_STR_EQ(app->workspace_pages[3], app->ws_movelist);
+    CHECK_STR_EQ(app->workspace_pages[4], app->ws_gauge);
+    CHECK_STR_EQ(R("winfo", "class", app->workspaces), "TNotebook");
+    CHECK_PACK(app->workspaces, "-fill", "both");
+    CHECK_PACK(app->workspaces, "-expand", "1");
+    CHECK_PACK(app->workspaces, "-padx", "6");
+    CHECK_PACK(app->workspaces, "-pady", "2");
+    const char *padding[5] = {"", "10", "", "6", "10"};
+    for (int i = 0; i < 5; i++) {
+        CHECK_STR_EQ(R("winfo", "class", app->workspace_pages[i]), "TFrame");
+        CHECK_STR_EQ(R(app->workspace_pages[i], "cget", "-padding"), padding[i]);
+        TKC(tk, "winfo", "children", app->workspace_pages[i]);
+        CHECK_STR_EQ(tkc_result(tk), ""); /* the pages are empty in this stage */
+    }
+    CHECK_STR_EQ(selected_tab(app), "Move");
+    close_all(tk, app);
+}
+
+/* ---- the menus ---- */
+
+static const char MENUS[] = "cascade File\n"
+                            "  command Save (C + BIN + backup) [Ctrl+S]\n"
+                            "  command Reload character [Ctrl+R]\n"
+                            "  separator\n"
+                            "  command Backups / Restore... []\n"
+                            "  command Git Commit... []\n"
+                            "  separator\n"
+                            "  command Quit []\n"
+                            "cascade Edit\n"
+                            "  command Undo [Ctrl+Z]\n"
+                            "  command Redo [Ctrl+Y]\n"
+                            "  command Redo (second key) [Ctrl+Shift+Z]\n"
+                            "  separator\n"
+                            "  command Duplicate Frame [Ctrl+D]\n"
+                            "  command Delete Frame [Ctrl+Delete]\n"
+                            "  separator\n"
+                            "  command Find Move [Ctrl+F]\n"
+                            "  command Go to... [Ctrl+P]\n"
+                            "  separator\n"
+                            "  command Discard Action []\n"
+                            "cascade Build\n"
+                            "  command Test in Game [F5]\n"
+                            "  command Rebuild EXE [Ctrl+B]\n"
+                            "  separator\n"
+                            "  command Measure & Update Movelist [Ctrl+M]\n"
+                            "  checkbutton Update movelist (.ml) on Save\n"
+                            "cascade View\n"
+                            "  cascade Workspace\n"
+                            "    command Move [Ctrl+1]\n"
+                            "    command Character [Ctrl+2]\n"
+                            "    command Assists & Timers [Ctrl+3]\n"
+                            "    command Movelist [Ctrl+4]\n"
+                            "    command Gauge tables [Ctrl+5]\n"
+                            "  cascade Inspector\n"
+                            "    command Next tab [Ctrl+Tab]\n"
+                            "    command Previous tab [Ctrl+Shift+Tab]\n"
+                            "  cascade Focus pane\n"
+                            "    command Next pane [F6]\n"
+                            "    command Previous pane [Shift+F6]\n"
+                            "  cascade Move tree\n"
+                            "    command Select Move [Enter]\n"
+                            "    command Fold Row [Left]\n"
+                            "    command Unfold Row [Right]\n"
+                            "  cascade Playback\n"
+                            "    command Play / Pause [Space]\n"
+                            "    command Frame back [,]\n"
+                            "    command Frame forward [.]\n"
+                            "    command First frame [Home]\n"
+                            "    command Last frame [End]\n"
+                            "    command Previous state [[]\n"
+                            "    command Next state []]\n"
+                            "  separator\n"
+                            "  command Zoom In [+]\n"
+                            "  command Zoom Out [-]\n"
+                            "  command Center View []\n"
+                            "  cascade Theme\n"
+                            "    radiobutton Follow Windows = follow\n"
+                            "    radiobutton Light = light\n"
+                            "    radiobutton Dark = dark\n"
+                            "cascade Box\n"
+                            "  command Next Box [Tab]\n"
+                            "  command Previous Box [Shift+Tab]\n"
+                            "  command Add Box [Insert]\n"
+                            "  command Remove Box [Delete]\n"
+                            "  separator\n"
+                            "  cascade Move Box\n"
+                            "    command Move left [Left]\n"
+                            "    command Move right [Right]\n"
+                            "    command Move up [Up]\n"
+                            "    command Move down [Down]\n"
+                            "  cascade Resize Box\n"
+                            "    command Narrow [Alt+Left]\n"
+                            "    command Widen [Alt+Right]\n"
+                            "    command Shorten [Alt+Up]\n"
+                            "    command Heighten [Alt+Down]\n"
+                            "  cascade Toggle Layer\n"
+                            "    command atck_box [1]\n"
+                            "    command atck_box2 [2]\n"
+                            "    command body_box0 [3]\n"
+                            "    command body_box1 [4]\n"
+                            "    command body_box2 [5]\n"
+                            "    command body_box3 [6]\n"
+                            "    command catch_box [7]\n"
+                            "    command push_box [8]\n"
+                            "cascade Help\n"
+                            "  command Keyboard Shortcuts [F1]\n";
+
+/* _menu_items: every name and the label of its entry */
+static const char *const ITEMS[][2] = {
+    {"save", "Save (C + BIN + backup)"}, {"reload", "Reload character"}, {"backups", "Backups / Restore..."},
+    {"git", "Git Commit..."}, {"quit", "Quit"}, {"undo", "Undo"}, {"redo", "Redo"}, {"redo_alt", "Redo (second key)"},
+    {"dup_frame", "Duplicate Frame"}, {"del_frame", "Delete Frame"}, {"find", "Find Move"}, {"goto", "Go to..."},
+    {"discard", "Discard Action"}, {"test_game", "Test in Game"}, {"rebuild", "Rebuild EXE"},
+    {"measure", "Measure & Update Movelist"}, {"ws_1", "Move"}, {"ws_2", "Character"}, {"ws_3", "Assists & Timers"},
+    {"ws_4", "Movelist"}, {"ws_5", "Gauge tables"}, {"insp_next", "Next tab"}, {"insp_prev", "Previous tab"},
+    {"pane_next", "Next pane"}, {"pane_prev", "Previous pane"}, {"tree_pick", "Select Move"},
+    {"tree_fold", "Fold Row"}, {"tree_unfold", "Unfold Row"}, {"play", "Play / Pause"}, {"frame_back", "Frame back"},
+    {"frame_fwd", "Frame forward"}, {"frame_first", "First frame"}, {"frame_last", "Last frame"},
+    {"state_prev", "Previous state"}, {"state_next", "Next state"}, {"zoom_in", "Zoom In"}, {"zoom_out", "Zoom Out"},
+    {"center", "Center View"}, {"box_next", "Next Box"}, {"box_prev", "Previous Box"}, {"box_add", "Add Box"},
+    {"box_delete", "Remove Box"}, {"box_move_Left", "Move left"}, {"box_resize_Left", "Narrow"},
+    {"box_move_Right", "Move right"}, {"box_resize_Right", "Widen"}, {"box_move_Up", "Move up"},
+    {"box_resize_Up", "Shorten"}, {"box_move_Down", "Move down"}, {"box_resize_Down", "Heighten"},
+    {"layer_1", "atck_box"}, {"layer_2", "atck_box2"}, {"layer_3", "body_box0"}, {"layer_4", "body_box1"},
+    {"layer_5", "body_box2"}, {"layer_6", "body_box3"}, {"layer_7", "catch_box"}, {"layer_8", "push_box"},
+    {"help", "Keyboard Shortcuts"},
+};
+
+static void test_the_menus_as_app_py_builds_them(void)
+{
+    OPEN(tk, app);
+    Entries es = {0};
+    walk(tk, app->menubar, 0, &es);
+    char *got = dump(&es);
+    CHECK_STR_EQ(got, MENUS);
+    free(got);
+    for (size_t i = 0; i < es.n; i++) {
+        const Entry *e = &es.v[i];
+        char idx[16];
+        snprintf(idx, sizeof idx, "%d", e->index);
+        if (e->depth == 0) CHECK_STR_EQ(R(e->menu, "entrycget", idx, "-underline"), "0");
+        if (!strcmp(e->type, "cascade")) {
+            char *sub = util_xstrdup(R(e->menu, "entrycget", idx, "-menu"));
+            CHECK_STR_EQ(R(sub, "cget", "-tearoff"), "0");
+            free(sub);
+        }
+        if (!strcmp(e->type, "checkbutton"))
+            CHECK_STR_EQ(R(e->menu, "entrycget", idx, "-variable"), app->var_update_ml);
+        if (!strcmp(e->type, "radiobutton")) CHECK_STR_EQ(R(e->menu, "entrycget", idx, "-variable"), app->var_theme);
+    }
+    entries_free(&es);
+    for (size_t i = 0; i < sizeof ITEMS / sizeof ITEMS[0]; i++) {
+        const char *menu = NULL;
+        int index = -1;
+        CHECK(app_menu_entry(app, ITEMS[i][0], &menu, &index));
+        if (!menu) continue;
+        char idx[16];
+        snprintf(idx, sizeof idx, "%d", index);
+        CHECK_STR_EQ(R(menu, "entrycget", idx, "-label"), ITEMS[i][1]);
+    }
+    CHECK(!app_menu_entry(app, "no_such_entry", NULL, NULL));
+    close_all(tk, app);
+}
+
+/* LayoutShellTests.test_menus_hold_the_toolbar_commands */
+static void test_menus_hold_the_toolbar_commands(void)
+{
+    OPEN(tk, app);
+    char *mb = util_xstrdup(R(".", "cget", "-menu"));
+    static const char *const want[6] = {"File", "Edit", "Build", "View", "Box", "Help"};
+    TKC(tk, mb, "index", "end");
+    int64_t last = -1;
+    CHECK(tkc_result_int(tk, &last));
+    CHECK_INT_EQ(last + 1, 6);
+    for (int64_t i = 0; i <= last && i < 6; i++) {
+        char idx[16];
+        snprintf(idx, sizeof idx, "%lld", (long long)i);
+        CHECK_STR_EQ(R(mb, "entrycget", idx, "-label"), want[i]);
+    }
+    free(mb);
+    close_all(tk, app);
+}
+
+/* KeyTableTests.test_menus_show_every_accelerator, and the "a key without a menu entry" line */
+static void test_menus_show_every_accelerator(void)
+{
+    OPEN(tk, app);
+    Entries es = {0};
+    walk(tk, app->menubar, 0, &es);
+    StrMap shown;
+    smap_init(&shown);
+    for (size_t i = 0; i < es.n; i++)
+        if (!strcmp(es.v[i].type, "command") && *es.v[i].accel) smap_set(&shown, es.v[i].accel, smap_val_i(1));
+    entries_free(&es);
+    for (size_t i = 0; i < KEYMAP_N_KEYS; i++) {
+        const KeymapKey *k = &KEYMAP_KEYS[i];
+        bool want = k->n_seqs == 1 || !strcmp(k->id, "undo") || !strcmp(k->id, "redo") || !strcmp(k->id, "redo_alt") ||
+                    !strcmp(k->id, "save");
+        if (want && !smap_get(&shown, k->accel, NULL)) fprintf(stderr, "shell: %s: %s is not shown\n", k->id, k->accel);
+        if (want) CHECK(smap_get(&shown, k->accel, NULL));
+        if (!app_menu_has_key(app, k->id)) fprintf(stderr, "shell: %s: a key without a menu entry\n", k->id);
+        CHECK(app_menu_has_key(app, k->id));
+    }
+    static const char *const syms[4] = {"Left", "Right", "Up", "Down"};
+    for (int i = 0; i < 4; i++) {
+        char *mv = keymap_seq_for("box_move", syms[i]);
+        char *rs = keymap_seq_for("box_resize", syms[i]);
+        CHECK(smap_get(&shown, mv, NULL));
+        CHECK(smap_get(&shown, rs, NULL));
+        free(mv);
+        free(rs);
+    }
+    for (int n = 1; n <= 8; n++) {
+        char s[4];
+        snprintf(s, sizeof s, "%d", n);
+        CHECK(smap_get(&shown, s, NULL));
+    }
+    smap_free(&shown);
+    CHECK(!app_menu_has_key(app, "no_such_key"));
+    close_all(tk, app);
+}
+
+/* KeyTableTests.test_menu_entries_run_their_commands, and the other four of View > Workspace */
+static void test_menu_entries_run_their_commands(void)
+{
+    OPEN(tk, app);
+    TKC(tk, app->workspaces, "select", app->ws_move);
+    invoke_named(app, "ws_3");
+    CHECK_STR_EQ(selected_tab(app), "Assists & Timers");
+    TKC(tk, app->workspaces, "select", app->ws_move);
+    for (int n = 5; n >= 1; n--) { /* from the last, so each one moves the selection */
+        char name[8], status[64];
+        snprintf(name, sizeof name, "ws_%d", n);
+        invoke_named(app, name);
+        CHECK_STR_EQ(selected_tab(app), APP_WORKSPACE_TITLES[n - 1]);
+        snprintf(status, sizeof status, "Workspace: %s.", APP_WORKSPACE_TITLES[n - 1]);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status);
+    }
+    close_all(tk, app);
+}
+
+/* the plan's case, then View > Theme through its three entries */
+static void test_the_theme_menu_sets_the_theme(void)
+{
+    OPEN(tk, app);
+    app_set_theme(app, "dark");
+    CHECK(theme_is_dark(app->theme));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_theme), "dark");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Theme: dark.");
+    TKC(tk, app->menubar, "cget", "-background");
+    CHECK_STR_EQ(tkc_result(tk), "#202124");
+    app_set_theme(app, "light");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Theme: light.");
+
+    Entries es = {0};
+    walk(tk, app->menubar, 0, &es);
+    const char *theme_menu = NULL;
+    int first = -1;
+    for (size_t i = 0; i < es.n; i++)
+        if (!strcmp(es.v[i].type, "radiobutton") && first < 0) {
+            theme_menu = es.v[i].menu;
+            first = es.v[i].index;
+        }
+    CHECK(theme_menu != NULL);
+    if (theme_menu) {
+        invoke(tk, theme_menu, first + 2); /* Dark */
+        CHECK_STR_EQ(theme_mode(app->theme), "dark");
+        CHECK(theme_is_dark(app->theme));
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_theme), "dark");
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Theme: dark.");
+        CHECK_STR_EQ(R(app->menubar, "cget", "-background"), theme_dark("bg"));
+        invoke(tk, theme_menu, first + 1); /* Light */
+        CHECK_STR_EQ(theme_mode(app->theme), "light");
+        CHECK(!theme_is_dark(app->theme));
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_theme), "light");
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Theme: light.");
+        CHECK_STR_EQ(R(app->menubar, "cget", "-background"), theme_light("bg"));
+        dark_answer = true;
+        invoke(tk, theme_menu, first); /* Follow Windows: the fake says dark */
+        CHECK_STR_EQ(theme_mode(app->theme), "follow");
+        CHECK(theme_is_dark(app->theme));
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_theme), "follow");
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Theme: follow Windows (dark).");
+    }
+    entries_free(&es);
+    dark_answer = false;
+    app_set_theme(app, "follow"); /* the mode does not change: theme_set_mode applies again and reads Windows */
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Theme: follow Windows (light).");
+    close_all(tk, app);
+}
+
+/* _on_root_focus_in: the root's focus-in reads Windows again in follow mode, a child's does not, a forced mode does
+ * not */
+static void test_the_root_focus_in_reads_windows_again_on_follow(void)
+{
+    OPEN(tk, app);
+    CHECK(theme_is_dark(app->theme));
+    int before = dark_reads;
+    TKC(tk, "event", "generate", ".", "<FocusIn>"); /* Windows unchanged: one read, nothing applied */
+    CHECK_INT_EQ(dark_reads, before + 1);
+    CHECK(theme_is_dark(app->theme));
+    before = dark_reads;
+    dark_answer = false;
+    TKC(tk, "event", "generate", ".", "<FocusIn>"); /* changed: refresh's read, then apply's (as theme.py) */
+    CHECK_INT_EQ(dark_reads, before + 2);
+    CHECK(!theme_is_dark(app->theme));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_theme), "follow");
+    CHECK_STR_EQ(R(app->menubar, "cget", "-background"), theme_light("bg"));
+    before = dark_reads;
+    TKC(tk, "event", "generate", app->cb_char, "<FocusIn>"); /* the root's binding sees it with %W the box */
+    CHECK_INT_EQ(dark_reads, before);
+    app_set_theme(app, "dark");
+    before = dark_reads;
+    dark_answer = false;
+    TKC(tk, "event", "generate", ".", "<FocusIn>");
+    CHECK_INT_EQ(dark_reads, before);
+    CHECK(theme_is_dark(app->theme));
+    close_all(tk, app);
+}
+
+/* the plan's case */
+static void test_an_unported_command_says_so(void)
+{
+    OPEN(tk, app);
+    const char *menu;
+    int index;
+    CHECK(app_menu_entry(app, "save", &menu, &index));
+    char idx[16];
+    snprintf(idx, sizeof idx, "%d", index);
+    TKC(tk, menu, "invoke", idx);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Save (C + BIN + backup).");
+    close_all(tk, app);
+}
+
+/* every other menu entry, the toolbar's buttons and the palette and form boxes say "Not built yet" */
+static void test_every_later_command_says_so(void)
+{
+    OPEN(tk, app);
+    Entries es = {0};
+    walk(tk, app->menubar, 0, &es);
+    int walked = 0;
+    for (size_t i = 0; i < es.n; i++) {
+        const Entry *e = &es.v[i];
+        if (strcmp(e->type, "command") || !strcmp(e->label, "Quit")) continue;
+        bool works = false;
+        for (int t = 0; t < 5; t++) works = works || (e->depth == 2 && !strcmp(e->label, APP_WORKSPACE_TITLES[t]));
+        if (works) continue;
+        app_set_status(app, "Ready.");
+        invoke(tk, e->menu, e->index);
+        char want[96];
+        snprintf(want, sizeof want, "Not built yet: %s.", e->label);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
+        walked++;
+    }
+    CHECK_INT_EQ(walked, 53); /* 59 commands, less Quit and the five workspaces */
+    for (size_t i = 0; i < es.n; i++) { /* the checkbutton keeps its variable */
+        if (strcmp(es.v[i].type, "checkbutton")) continue;
+        app_set_status(app, "Ready.");
+        invoke(tk, es.v[i].menu, es.v[i].index);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "1");
+        invoke(tk, es.v[i].menu, es.v[i].index);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "0");
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    }
+    entries_free(&es);
+
+    const char *btns[4] = {app->btn_undo, app->btn_redo, app->btn_save, app->btn_test_game};
+    const char *texts[4] = {"Undo", "Redo", "Save", "Test in Game"};
+    for (int i = 0; i < 4; i++) {
+        app_set_status(app, "Ready.");
+        TKC(tk, btns[i], "invoke"); /* Undo and Redo are disabled: nothing runs */
+        if (i >= 2) {
+            char want[64];
+            snprintf(want, sizeof want, "Not built yet: %s.", texts[i]);
+            CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
+            continue;
+        }
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+        TKC(tk, btns[i], "configure", "-state", "normal");
+        TKC(tk, btns[i], "invoke");
+        char want[64];
+        snprintf(want, sizeof want, "Not built yet: %s.", texts[i]);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
+    }
+    app_set_status(app, "Ready.");
+    TKC(tk, "event", "generate", app->cb_pal, "<<ComboboxSelected>>");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Palette.");
+    TKC(tk, "event", "generate", app->cb_form, "<<ComboboxSelected>>");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Form.");
+    close_all(tk, app);
+}
+
+/* the character box: a pick sets the character, the box and the status bar (its data is a later stage) */
+static void test_a_picked_character_is_shown(void)
+{
+    OPEN(tk, app);
+    tkc_var_set(tk, app->var_char, "1E: Iceman"); /* what picking the row sets */
+    TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>");
+    CHECK_INT_EQ(app->char_id, 0x1e);
+    const ConstChar *c = constants_char_by_id(0x1e);
+    char want[64];
+    snprintf(want, sizeof want, "1E: %s", c ? c->name : "?");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_char), want);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), want);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    tkc_var_set(tk, app->var_char, "");
+    TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>"); /* nothing picked: nothing changes */
+    CHECK_INT_EQ(app->char_id, 0x1e);
+    close_all(tk, app);
+}
+
+static void test_menu_state_enables_and_disables_an_entry(void)
+{
+    OPEN(tk, app);
+    const char *menu;
+    int index;
+    CHECK(app_menu_entry(app, "undo", &menu, &index));
+    char idx[16];
+    snprintf(idx, sizeof idx, "%d", index);
+    CHECK_STR_EQ(R(menu, "entrycget", idx, "-state"), "normal");
+    app_menu_state(app, "undo", false);
+    CHECK_STR_EQ(R(menu, "entrycget", idx, "-state"), "disabled");
+    app_set_status(app, "Ready.");
+    TKC(tk, menu, "invoke", idx); /* a disabled entry runs nothing */
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    app_menu_state(app, "undo", true);
+    CHECK_STR_EQ(R(menu, "entrycget", idx, "-state"), "normal");
+    app_menu_state(app, "no_such_entry", false); /* nothing */
+    close_all(tk, app);
+}
+
+/* File > Quit and the close button: the state is saved, then the root is destroyed (a Tkc of each case's own) */
+static void quit_through(bool by_menu)
+{
+    OPEN(tk, app);
+    app->state_path = tmp_file(by_menu ? "shell_quit_state.json" : "shell_close_state.json");
+    app_set_theme(app, "dark");
+    if (by_menu) {
+        invoke_named(app, "quit");
+    } else {
+        char *cmd = util_xstrdup(R("wm", "protocol", ".", "WM_DELETE_WINDOW"));
+        TKC(tk, cmd); /* what the window manager runs */
+        free(cmd);
+    }
+    CHECK(!TKC_TRY(tk, "winfo", "exists", "."));
+    PyJson *st = session_load_state(app->state_path);
+    const PyJson *theme = pyjson_obj_get(st, "theme");
+    CHECK(theme && pyjson_type(theme) == PYJSON_STRING && !strcmp(pyjson_get_str(theme), "dark"));
+    const PyJson *ws = pyjson_obj_get(st, "workspace");
+    CHECK(ws && pyjson_type(ws) == PYJSON_STRING && !strcmp(pyjson_get_str(ws), "Move"));
+    pyjson_free(st);
+    remove(app->state_path);
+    close_all(tk, app);
+}
+
+static void test_file_quit_saves_and_closes(void)
+{
+    quit_through(true);
+}
+
+static void test_the_close_button_saves_and_closes(void)
+{
+    quit_through(false);
+}
+
+/* ---- the remembered state ---- */
+
+/* RememberedStateTests.test_a_fresh_editor_remembers_nothing_and_writes_nothing, and a close that writes nothing */
+static void test_a_fresh_editor_remembers_nothing_and_writes_nothing(void)
+{
+    char *real = session_default_path(test_root());
+    size_t n_before = 0, n_after = 0;
+    unsigned char *before = util_read_bytes(real, &n_before);
+    Tkc *tk = open_tk();
+    if (!tk) {
+        free(before);
+        free(real);
+        CHECK(0);
+        return;
+    }
+    App *app = open_app(tk);
+    CHECK(app->state_path == NULL);
+    CHECK(!app_save_state(app));
+    PyJson *got = app_restore_state(app, NULL);
+    CHECK(got && pyjson_type(got) == PYJSON_OBJECT && pyjson_obj_len(got) == 0);
+    pyjson_free(got);
+    app_on_close(app);
+    CHECK(!TKC_TRY(tk, "winfo", "exists", "."));
+    unsigned char *after = util_read_bytes(real, &n_after);
+    CHECK((before == NULL) == (after == NULL));
+    if (before && after) {
+        CHECK_INT_EQ(n_after, n_before);
+        if (n_after == n_before) CHECK_MEM_EQ(after, before, n_before);
+    }
+    free(before);
+    free(after);
+    free(real);
+    close_all(tk, app);
+}
+
+/* The lines of test_state_round_trips_through_the_editor about the workspace, the theme, the character and the
+ * window */
+static void test_state_round_trips_through_the_editor(void)
+{
+    OPEN(tk, app);
+    app->state_path = tmp_file("shell_state.json");
+    tkc_var_set(tk, app->var_char, "01: Zangief");
+    TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>");
+    TKC(tk, app->workspaces, "select", app->ws_assist);
+    app_set_theme(app, "dark");
+    TKC(tk, "wm", "geometry", ".", "1633x987+30+40");
+    tkc_update(tk);
+    TKC(tk, "event", "generate", ".", "<Map>"); /* changed: a root never mapped writes the remembered window */
+    CHECK(app_save_state(app));
+    char *text = util_read_text(app->state_path);
+    PyJson *saved = text ? json(text) : NULL;
+    free(text);
+    CHECK(saved != NULL);
+    if (saved) {
+        const PyJson *v = pyjson_obj_get(saved, "char");
+        CHECK(v && pyjson_type(v) == PYJSON_INT && pyjson_get_int(v) == 1);
+        v = pyjson_obj_get(saved, "theme");
+        CHECK(v && pyjson_type(v) == PYJSON_STRING && !strcmp(pyjson_get_str(v), "dark"));
+        v = pyjson_obj_get(saved, "workspace");
+        CHECK(v && pyjson_type(v) == PYJSON_STRING && !strcmp(pyjson_get_str(v), "Assists & Timers"));
+        v = pyjson_obj_get(saved, "tree_search");
+        CHECK(v && pyjson_type(v) == PYJSON_STRING && !strcmp(pyjson_get_str(v), ""));
+        PyJson *win = pyjson_obj_get(saved, "window");
+        CHECK(win && pyjson_type(win) == PYJSON_OBJECT);
+        if (win && pyjson_type(win) == PYJSON_OBJECT) {
+            const PyJson *x = pyjson_obj_get(win, "x"), *y = pyjson_obj_get(win, "y");
+            CHECK(x && pyjson_get_int(x) == 30);
+            CHECK(y && pyjson_get_int(y) == 40);
+            pyjson_obj_set(win, "w", pyjson_new_int(1500));
+            pyjson_obj_set(win, "h", pyjson_new_int(900));
+            pyjson_obj_set(win, "x", pyjson_new_int(55));
+            pyjson_obj_set(win, "y", pyjson_new_int(66));
+        }
+        char *out = pyjson_dumps(saved, -1, false, true);
+        CHECK(util_write_text(app->state_path, out));
+        free(out);
+        pyjson_free(saved);
+    }
+    /* move everything elsewhere, then restore from the file */
+    tkc_var_set(tk, app->var_char, "00: Ryu");
+    TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>");
+    app_set_theme(app, "light");
+    TKC(tk, app->workspaces, "select", app->ws_move);
+    CHECK_INT_EQ(app->char_id, 0);
+    PyJson *got = app_restore_state(app, NULL);
+    const PyJson *c = pyjson_obj_get(got, "char");
+    CHECK(c && pyjson_type(c) == PYJSON_INT && pyjson_get_int(c) == 1);
+    PyJson *want = json("{\"w\": 1500, \"h\": 900, \"x\": 55, \"y\": 66}");
+    CHECK(pyjson_equal(pyjson_obj_get(got, "window"), want));
+    pyjson_free(want);
+    pyjson_free(got);
+    CHECK_INT_EQ(app->char_id, 1);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");
+    CHECK_STR_EQ(theme_mode(app->theme), "dark");
+    CHECK_STR_EQ(selected_tab(app), "Assists & Timers");
+    tkc_update(tk);
+    CHECK(util_endswith(R("wm", "geometry", "."), "+55+66"));
+    remove(app->state_path);
+    close_all(tk, app);
+}
+
+/* the rule of the window: a root never mapped keeps the remembered window, a zoomed one included */
+static void test_a_remembered_zoomed_window_is_kept_until_the_root_is_mapped(void)
+{
+    OPEN(tk, app);
+    app->state_path = tmp_file("shell_zoomed.json");
+    PyJson *raw = json("{\"window\": {\"w\": 1500, \"h\": 900, \"x\": 10, \"y\": 20, \"zoomed\": true}}");
+    PyJson *clean = session_clean_state(raw);
+    const PyJson *want = pyjson_obj_get(clean, "window");
+    CHECK(want != NULL);
+    pyjson_free(app_restore_state(app, raw));
+    CHECK_STR_EQ(R("wm", "state", "."), "withdrawn"); /* the zoom waits */
+    PyJson *snap = app_state_snapshot(app);
+    CHECK(pyjson_equal(pyjson_obj_get(snap, "window"), want));
+    pyjson_free(snap);
+    CHECK(app_save_state(app));
+    PyJson *loaded = session_load_state(app->state_path);
+    CHECK(pyjson_equal(pyjson_obj_get(loaded, "window"), want));
+    pyjson_free(loaded);
+    pyjson_free(clean);
+    pyjson_free(raw);
+    remove(app->state_path);
+    close_all(tk, app);
+}
+
+static void test_nothing_remembered_gives_no_window(void)
+{
+    OPEN(tk, app);
+    tkc_update(tk);
+    PyJson *snap = app_state_snapshot(app);
+    CHECK(pyjson_obj_get(snap, "window") == NULL);
+    CHECK(pyjson_obj_get(snap, "char") != NULL);
+    pyjson_free(snap);
+    close_all(tk, app);
+}
+
+static void test_a_map_of_the_root_reads_the_window_from_tk(void)
+{
+    OPEN(tk, app);
+    PyJson *raw = json("{\"window\": {\"w\": 1500, \"h\": 900, \"x\": 55, \"y\": 66}}");
+    PyJson *clean = session_clean_state(raw);
+    pyjson_free(app_restore_state(app, raw));
+    TKC(tk, "wm", "geometry", ".", "1633x987+30+40");
+    tkc_update(tk);
+    PyJson *snap = app_state_snapshot(app);
+    CHECK(pyjson_equal(pyjson_obj_get(snap, "window"), pyjson_obj_get(clean, "window")));
+    pyjson_free(snap);
+    TKC(tk, "event", "generate", app->cb_char, "<Map>"); /* a child's map is not the root's */
+    snap = app_state_snapshot(app);
+    CHECK(pyjson_equal(pyjson_obj_get(snap, "window"), pyjson_obj_get(clean, "window")));
+    pyjson_free(snap);
+    TKC(tk, "event", "generate", ".", "<Map>");
+    snap = app_state_snapshot(app);
+    const PyJson *win = pyjson_obj_get(snap, "window");
+    CHECK(win != NULL);
+    if (win) {
+        const PyJson *x = pyjson_obj_get(win, "x"), *y = pyjson_obj_get(win, "y");
+        CHECK(x && pyjson_get_int(x) == 30);
+        CHECK(y && pyjson_get_int(y) == 40);
+        CHECK(pyjson_obj_get(win, "zoomed") == NULL);
+    }
+    CHECK_STR_EQ(R("wm", "state", "."), "withdrawn");
+    pyjson_free(snap);
+    pyjson_free(clean);
+    pyjson_free(raw);
+    close_all(tk, app);
+}
+
+/* a widget the snapshot asks is gone before the close: the save still writes, the close still closes. No die can be
+ * provoked in app_save_state without a test switch: every Tk call of the snapshot is a TKC_TRY, and the rest dies only
+ * when memory runs out. */
+static void test_a_save_never_stops_the_close(void)
+{
+    OPEN(tk, app);
+    app->state_path = tmp_file("shell_no_notebook.json");
+    tkc_destroy(tk, app->workspaces);
+    app_on_close(app);
+    CHECK(!TKC_TRY(tk, "winfo", "exists", "."));
+    PyJson *st = session_load_state(app->state_path);
+    CHECK(pyjson_obj_get(st, "char") != NULL);
+    CHECK(pyjson_obj_get(st, "workspace") == NULL);
+    pyjson_free(st);
+    remove(app->state_path);
+    close_all(tk, app);
+}
+
+static void test_a_damaged_state_file_leaves_the_editor_as_it_is(void)
+{
+    OPEN(tk, app);
+    app->state_path = tmp_file("shell_damaged.json");
+    CHECK(util_write_text(app->state_path, "{ not json"));
+    PyJson *got = app_restore_state(app, NULL);
+    CHECK(got && pyjson_obj_len(got) == 0);
+    pyjson_free(got);
+    CHECK_INT_EQ(app->char_id, 0);
+    remove(app->state_path);
+    close_all(tk, app);
+}
+
+static void test_a_remembered_window_larger_than_the_screen_is_fitted(void)
+{
+    OPEN(tk, app);
+    PyJson *st = json("{\"window\": {\"w\": 10000, \"h\": 600}}");
+    pyjson_free(app_restore_state(app, st));
+    pyjson_free(st);
+    tkc_update(tk);
+    int64_t sw = 0;
+    TKC(tk, "winfo", "screenwidth", ".");
+    CHECK(tkc_result_int(tk, &sw));
+    int64_t w = atoll(R("wm", "geometry", "."));
+    CHECK(w > 0 && w <= sw);
+    close_all(tk, app);
+}
+
+static void test_the_window_geometry_parser_reads_negative_positions(void)
+{
+    int w = 0, h = 0, x = 0, y = 0;
+    CHECK(app_parse_geometry("1500x900+-8+-8", &w, &h, &x, &y));
+    CHECK_INT_EQ(x, -8);
+    CHECK_INT_EQ(y, -8);
+    CHECK_INT_EQ(w, 1500);
+    CHECK_INT_EQ(h, 900);
+    CHECK(app_parse_geometry("1x2+3+4 and more", &w, &h, &x, &y)); /* re.match: the start is enough */
+    CHECK_INT_EQ(y, 4);
+    CHECK(!app_parse_geometry("1500x900", &w, &h, &x, &y));
+    CHECK(!app_parse_geometry("1500x900-8-8", &w, &h, &x, &y));
+    CHECK(!app_parse_geometry("x900+0+0", &w, &h, &x, &y));
+    CHECK(!app_parse_geometry("-1x900+0+0", &w, &h, &x, &y));
+    CHECK(!app_parse_geometry("1500x900+0+99999999999", &w, &h, &x, &y)); /* beyond an int */
+    CHECK(app_parse_geometry("1500x900+-2147483648+2147483647", &w, &h, &x, &y));
+    CHECK_INT_EQ(x, -2147483647 - 1);
+    CHECK_INT_EQ(y, 2147483647);
+}
+
+/* the plan's case */
+static void test_what_the_shell_cannot_apply_is_kept(void)
+{
+    OPEN(tk, app);
+    PyJson *raw = json("{\"char\": 1, \"theme\": \"dark\", \"workspace\": \"Movelist\", \"tree_search\": \"jump\", "
+                       "\"inspector\": \"Knockback & Bounce\", \"folded\": [\"Look\", \"Sound\"], "
+                       "\"sashes\": {\"tree\": 300, \"inspector\": 900, \"dock\": 500}}");
+    PyJson *all = session_clean_state(raw);
+    pyjson_free(raw);
+    PyJson *got = app_restore_state(app, all);
+    CHECK(pyjson_equal(got, all));
+    CHECK_INT_EQ(app->char_id, 1);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");
+    CHECK_STR_EQ(theme_mode(app->theme), "dark");
+    CHECK_STR_EQ(selected_tab(app), "Movelist");
+    PyJson *snap = app_state_snapshot(app);
+    static const char *const keys[7] = {"char", "theme", "workspace", "tree_search", "inspector", "folded", "sashes"};
+    for (int i = 0; i < 7; i++) {
+        const PyJson *a = pyjson_obj_get(snap, keys[i]), *b = pyjson_obj_get(all, keys[i]);
+        if (!(a && b && pyjson_equal(a, b))) fprintf(stderr, "shell: %s is not kept\n", keys[i]);
+        CHECK(a && b && pyjson_equal(a, b));
+    }
+    pyjson_free(snap);
+    pyjson_free(got);
+    pyjson_free(all);
+    close_all(tk, app);
+}
+
+/* the plan's case */
+static void test_closing_never_fails_on_the_state_file(void)
+{
+    OPEN(tk, app);
+    app->state_path = util_path_join(test_tmp(), "no/such/folder/state.json");
+    CHECK(!app_save_state(app));
+    app_on_close(app);
+    CHECK(!TKC_TRY(tk, "winfo", "exists", ".")); /* the root is gone */
+    close_all(tk, app);
+}
+
+/* ---- find_repo_root ---- */
+
+static void test_the_repository_is_found(void)
+{
+    char *got = app_find_repo_root(test_root());
+    CHECK_STR_EQ(got, test_root());
+    free(got);
+    /* a folder that is no repository: the program's folder, the working folder (the tests run from the repository) */
+    got = app_find_repo_root(test_tmp());
+    CHECK(got != NULL);
+    if (got) {
+        char *inc = util_path_join(got, "include/fighter.h");
+        CHECK(util_file_exists(inc));
+        free(inc);
+    }
+    free(got);
+}
+
+void suite_shell(void)
+{
+    test_the_window_and_the_status_bar();
+    test_the_toolbar_as_app_py_builds_it();
+    test_the_status_bar_as_app_py_builds_it();
+    test_five_workspaces();
+    test_the_menus_as_app_py_builds_them();
+    test_menus_hold_the_toolbar_commands();
+    test_menus_show_every_accelerator();
+    test_menu_entries_run_their_commands();
+    test_the_theme_menu_sets_the_theme();
+    test_the_root_focus_in_reads_windows_again_on_follow();
+    test_an_unported_command_says_so();
+    test_every_later_command_says_so();
+    test_a_picked_character_is_shown();
+    test_menu_state_enables_and_disables_an_entry();
+    test_file_quit_saves_and_closes();
+    test_the_close_button_saves_and_closes();
+    test_a_fresh_editor_remembers_nothing_and_writes_nothing();
+    test_state_round_trips_through_the_editor();
+    test_a_remembered_zoomed_window_is_kept_until_the_root_is_mapped();
+    test_nothing_remembered_gives_no_window();
+    test_a_map_of_the_root_reads_the_window_from_tk();
+    test_a_save_never_stops_the_close();
+    test_a_damaged_state_file_leaves_the_editor_as_it_is();
+    test_a_remembered_window_larger_than_the_screen_is_fitted();
+    test_the_window_geometry_parser_reads_negative_positions();
+    test_what_the_shell_cannot_apply_is_kept();
+    test_closing_never_fails_on_the_state_file();
+    test_the_repository_is_found();
+}
