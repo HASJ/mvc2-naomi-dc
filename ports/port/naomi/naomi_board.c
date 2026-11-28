@@ -33,6 +33,8 @@ static coro* game_coro;
 static INTR_FUNC intr[8];
 static int render_done;
 static unsigned frames;
+static uint64_t frames_us;          /* the timer at this frame's start: the frames' lengths so far */
+static uint32_t this_frame_us = SND_FRAME_US;
 static void (*stop_fn)(void);
 static void (*frame_fn)(void);
 static int arcade;              /* the cartridge's program, not the Dreamcast's */
@@ -263,6 +265,8 @@ int naomi_init(const HOST_PROGRAM* prog, const char* rom_path) {
 void naomi_run_frame(void) {
     PROF_START(t0);
     frames++;
+    this_frame_us = snd_base_us();
+    frames_us += this_frame_us;
     render_done = 0;
     nla_frame_input();
     if (frame_fn != NULL) {
@@ -314,27 +318,29 @@ void nlSetIntrFunction(int no, INTR_FUNC f) {
 
 /* the general timer, which counts the time played: set to 4, it counts 48828 a second; here it
    follows the frames, so that a run is the same every time */
-static unsigned tmr_base;
+static uint64_t tmr_base;
 
 void syTmrGenSetClock(int32_t clock) {
     (void)clock;
 }
 
 void syTmrGenStart(void) {
-    tmr_base = frames;
+    tmr_base = frames_us;
 }
 
 void syTmrGenSetCount(uint32_t count) {
     (void)count;
-    tmr_base = frames;
+    tmr_base = frames_us;
 }
 
+/* 48828 counts a second, as the frames' lengths add up */
 uint32_t syTmrGenGetCount(void) {
-    return (uint32_t)((frames - tmr_base) * 48828u / 60u);
+    return (uint32_t)((frames_us - tmr_base) * 48828u / 1000000u);
 }
 
-/* Shinobi's timer, in microseconds: it follows the frames and moves on a little each read, so a run
-   is the same every time */
+/* Shinobi's timer, in microseconds: it follows the frames, each as long as its sound (snd_set_rate: 16683 at the
+   default rate), and moves on a little each read, so a run is the same every time. On the board it is real time, as
+   the sound is, at any refresh */
 static unsigned frame_polls, polls_frame;
 
 uint32_t syTmrGetCount(void) {
@@ -343,10 +349,10 @@ uint32_t syTmrGetCount(void) {
         polls_frame = frames;
         frame_polls = 0;
     }
-    if (frame_polls < 16000) {
+    if (frame_polls + 683 < this_frame_us) {
         frame_polls++;
     }
-    return frames * 16683u + frame_polls;
+    return (uint32_t)(frames_us + frame_polls);
 }
 
 uint32_t syTmrDiffCount(uint32_t start, uint32_t end) {

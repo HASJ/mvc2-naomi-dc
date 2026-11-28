@@ -511,10 +511,8 @@ int main(int argc, char *argv[])
 	if (!g_gl) user_io_status_set("[9]", 1);
 	input_set_joy_passthrough(1);
 
-	// the OSD loop stays on CPU 0, the game gets both
-	CPU_ZERO(&set);
-	CPU_SET(0, &set);
-	sched_setaffinity(0, sizeof(set), &set);
+	// the OSD and pad loop stays on CPU 1, set above: the game's thread runs SCHED_FIFO on CPU 0, where the loop
+	// would wait for the game to wait (in a heavy stretch it never does)
 
 	for (;;)
 	{

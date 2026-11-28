@@ -16,7 +16,7 @@ typedef int(__cdecl* NV_INIT)(void);
 typedef int(__cdecl* NV_ID_BY_NAME)(const char* name, unsigned* id);
 typedef int(__cdecl* NV_VRR_INFO)(unsigned id, unsigned* info);
 
-int display_vrr(void* hwnd) {
+int display_vrr(void* hwnd, unsigned* bits) {
     static HMODULE nv;
     static int tried, ready;
     MONITORINFOEXA mi;
@@ -43,12 +43,16 @@ int display_vrr(void* hwnd) {
         by_name(mi.szDevice, &id) != 0) {
         return -1;
     }
-    /* NV_GET_VRR_INFO_V1: its version (its size, 24 bytes, and 1), then bIsVRREnabled in bit 0: set while this
-       program presents with VRR (bIsDisplayInVRRMode, bit 4, follows whatever presents) */
+    /* NV_GET_VRR_INFO_V1: its version (its size, 24 bytes, and 1), then bits: bIsVRREnabled (0: set while this
+       program presents with VRR), bIsVRRPossible (1), bIsVRRRequested (2), bIsVRRIndicatorEnabled (3) and
+       bIsDisplayInVRRMode (4: follows whatever presents) */
     memset(info, 0, sizeof info);
     info[0] = 24u | 1u << 16;
     if (vrr_info(id, info) != 0) {
         return -1;
+    }
+    if (bits != NULL) {
+        *bits = info[1] & 0x1F;
     }
     return info[1] & 1;
 }

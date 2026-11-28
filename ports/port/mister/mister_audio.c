@@ -292,10 +292,13 @@ static int by_size(const void* a, const void* b) {
 
 /* the game's frames a second: paced by the vblank, the refresh the driver's vsync follows (HDMI's, unless MiSTer.ini's
    vsync_adjust makes it the analog output's, mvc2.cfg's rate), measured as the middle half of 64 frames' lengths;
-   else the rate */
+   else the rate. A test run's is the board's, as the PC's (the frames' lengths are the board's timer) */
 static double frame_rate(uint64_t gap) {
     static uint32_t gaps[64], shown_us;
     static int n;
+    if (mister_test_run() && getenv("MVC2_FPS") == NULL) {
+        return 0;
+    }
     if (!mister_gl_vsynced() || wav != NULL) {
         return mister_rate();
     }

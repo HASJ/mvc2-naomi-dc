@@ -137,11 +137,10 @@ The timer, gauges, words and menus:
     variable refresh (or with it turned off), `on` for one with.
 - F11 or Alt+Enter: full screen on and off, as the kind chosen last (kept as `fullscreen_kind`, so the next start
   too).
-- Speed: `rate` in `mvc2.cfg`. The Naomi board runs a little slower than the Dreamcast: `rate = arcade` is the
-  board at 31 kHz (59.79 frames a second), `arcade15` at 15 kHz (59.01), `dc` the Dreamcast's 59.94 (the default),
-  or give a number from 57 to 61. The sound is made at the same rate, never stretched. With `fullscreen = exclusive`
-  and `vrr = on` on a G-Sync or FreeSync display, every frame is shown once, at that rate; a fixed 60 Hz display
-  shows one frame twice now and then (`vsync = off` tears instead).
+- Speed: `rate` in `mvc2.cfg`: `arcade`, `arcade15`, `dc` (the default) or a number from 57 to 61. See "As the
+  arcade" below.
+- Sound output: F1's SOUND OUTPUT, or `audio_device`, by its name. On Windows the game holds it to itself (SOUND
+  MODE, `audio_exclusive`) for the least delay; see "As the arcade".
 
 ### Unlock
 
@@ -153,6 +152,42 @@ unlocked, but games played this way still count in the records.
 `console = yes` opens a console beside the game with what it reports: the data it found, the controllers,
 and why it stopped if it does. It is off by default. Started from a terminal, the game writes there anyway; to
 keep it in a file, `mvc2.exe > log.txt 2>&1` in cmd, or `.\mvc2.exe 2>&1 | Out-File log.txt` in PowerShell.
+
+## As the arcade
+
+The closest the PC comes to a cabinet, in `mvc2.cfg`:
+
+```
+rate = arcade
+fullscreen = exclusive
+vrr = on
+renderer = gpu
+sprites = texel
+scale = integer
+resolution = 4.2
+# your sound card's own output, as F1's SOUND OUTPUT or the log names it
+audio_device = Speakers
+audio_exclusive = on
+```
+
+- **Speed.** The Naomi board runs a little slower than the Dreamcast. Nothing on it times the game: its video chip
+  scans a fixed number of dots and lines from its pixel clock, and the game moves on a frame at each vertical blank.
+  `arcade` (59.79 frames a second) is the board on a cabinet's VGA monitor at 31 kHz, 852 by 530 at 27 MHz;
+  `arcade15` (59.01) is the board at 15 kHz, 852 by 537 lines interlaced, a frame each field. `dc` (59.94) is the
+  Dreamcast's, and the default. The sound is made at the same rate, never stretched.
+- **Every frame shown once.** Exclusive full screen with `vrr = on` on a G-Sync or FreeSync display shows each frame
+  as it comes, at that rate. A fixed 60 Hz display keeps the speed but shows one frame twice now and then
+  (`vsync = off` tears instead).
+- **The board's pixels.** `sprites = texel` with `scale = integer` draws the characters' own pixels evenly, pixel for
+  pixel: at `resolution = 4.2` the picture is 2688 by 2016, 7 by 9 screen pixels to each of a character's, on a 4K
+  display.
+- **The sound on time.** In exclusive mode (`audio_exclusive = on`, the default) a frame's sound reaches the output
+  sooner than through Windows' mixer: about 30 ms against 90, measured on one sound card. A virtual device (an ASIO
+  host's virtual input, say) adds a buffer of its own, enough to hear the sound behind the picture; pick the card's
+  own output in F1's SOUND OUTPUT, and check SOUND MODE says EXCLUSIVE. Exclusive mode silences other programs on
+  that output while the game holds it. If it is refused, or the log says the output is "in use", another program
+  holds it, or an ASIO host runs it at another sample rate: set the output's format (Windows' Sound settings, the
+  output's Properties, Advanced) to that rate, such as 44100 Hz.
 
 ## Sound
 

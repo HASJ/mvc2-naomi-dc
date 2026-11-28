@@ -1,5 +1,5 @@
 /*
- * menu_sdl.c  The controls screen (F1): each player's keys and buttons, the renderer, full screen and exit, over the paused game
+ * menu_sdl.c  The controls screen (F1): each player's keys and buttons, the renderer, full screen, the sound's output and mode, and exit, over the paused game
  */
 
 #include <stdio.h>
@@ -13,7 +13,7 @@
 #include "menu_sdl.h"
 #include "menu_font.h"
 
-enum { SCALE = 2, CW = 6 * SCALE, CH = 19, LEFT = 32, TOP = 16 };     /* 24 lines */
+enum { SCALE = 2, CW = 6 * SCALE, CH = 17, LEFT = 32, TOP = 16 };     /* 26 lines */
 
 #define WHITE 0xFFFFFFFFu
 #define YELLOW 0xFFFFE040u
@@ -35,7 +35,10 @@ static const char* const labels[ACTIONS] = {
     "LIGHT KICK", "HEAVY KICK", "ASSIST 2", "START", "COIN",
 };
 
-enum { ROW_RENDERER = ACTIONS, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_FULL, ROW_DEFAULTS, ROW_DONE, ROW_EXIT, ROWS };
+enum {
+    ROW_RENDERER = ACTIONS, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_FULL, ROW_OUTPUT, ROW_MODE, ROW_DEFAULTS, ROW_DONE,
+    ROW_EXIT, ROWS
+};
 
 static int row_line(int a) {
     return 2 + a;
@@ -154,6 +157,34 @@ static void change_renderer(int dir) {
 #endif
 }
 
+/* the sound's output (sdl_audio.c), at once, kept in mvc2.cfg as audio_device: the default, then each output SDL
+   lists, by its name */
+static const char* output(void) {
+    const char* name = config_get("audio_device");
+    return name != NULL && name[0] != 0 ? name : "default";
+}
+
+static void change_output(int way) {
+    int n = sdl_audio_outputs(), i, now = -1;
+    for (i = 0; i < n; i++) {
+        if (strcmp(output(), sdl_audio_output(i)) == 0) {
+            now = i;
+        }
+    }
+    now = (now + 1 + way + n + 1) % (n + 1) - 1;    /* -1, the default */
+    config_set("audio_device", sdl_audio_output(now));
+    sdl_audio_use(output());
+}
+
+/* the sound's mode (sdl_audio.c), at once, kept in mvc2.cfg as audio_exclusive: exclusive (on, the default) or
+   shared; Windows only */
+static void change_mode(void) {
+    if (sdl_audio_mode() >= 0) {
+        config_set("audio_exclusive", sdl_audio_mode() == AUDIO_SHARED ? "on" : "off");
+        sdl_audio_mode_changed();
+    }
+}
+
 static const char* setting(int a, char* buf, size_t size) {
     size_t i;
     if (a == ROW_RENDERER) {
@@ -167,6 +198,17 @@ static const char* setting(int a, char* buf, size_t size) {
     } else if (a == ROW_FULL) {
         static const char* const kinds[] = { "OFF", "DESKTOP", "EXCLUSIVE" };
         snprintf(buf, size, "%s", kinds[fullscreen_kind()]);
+    } else if (a == ROW_OUTPUT) {
+        /* N/A: not there or didn't open, the default playing; cut to the screen's width */
+        size_t fit = (size_t)((dst_w - LEFT - LEFT / 2) / CW - 13 - 4);
+        snprintf(buf, size, "%s%s", sdl_audio_on_default() ? "N/A: " : "", output());
+        if (fit >= 3 && fit < size && strlen(buf) > fit) {
+            strcpy(buf + fit - 2, "..");
+        }
+        return buf;
+    } else if (a == ROW_MODE) {
+        static const char* const modes[] = { "SHARED", "EXCLUSIVE", "SHARED (EXCLUSIVE REFUSED)" };
+        snprintf(buf, size, "%s", sdl_audio_mode() >= 0 ? modes[sdl_audio_mode()] : "SHARED  (WINDOWS ONLY)");
     } else if (renderer_kind() != RENDERER_SOFT) {
         /* OpenGL: the resolution, not the aa */
         int i = gpu_picture(), w = 0, h = 0;
@@ -235,10 +277,11 @@ void menu_draw(uint32_t* frame, int w, int h) {
             draw_text(0, row_line(a), a == ROW_DONE ? "DONE" : "EXIT THE GAME", color);
             continue;
         }
-        if (a >= ROW_RENDERER && a <= ROW_FULL) {
+        if (a >= ROW_RENDERER && a <= ROW_MODE) {
             draw_text(0, row_line(a),
                       a == ROW_RENDERER ? "RENDERER" : a == ROW_PICTURE ? "PICTURE" : a == ROW_SPRITES ? "SPRITES"
-                      : a == ROW_HUD ? "HUD" : "FULL SCREEN", color);
+                      : a == ROW_HUD ? "HUD" : a == ROW_FULL ? "FULL SCREEN" : a == ROW_OUTPUT ? "SOUND OUTPUT"
+                      : "SOUND MODE", color);
             snprintf(line, sizeof line, "< %s >", setting(a, one, sizeof one));
             draw_text(13, row_line(a), line, color);
             continue;
@@ -256,8 +299,8 @@ void menu_draw(uint32_t* frame, int w, int h) {
         }
         draw_text(13, row_line(a), n > 0 ? line : "-", color);
     }
-    draw_text(0, 22, "UP/DOWN CHOOSE   LEFT/RIGHT PLAYER OR SETTING", GREY);
-    draw_text(0, 23, "ENTER/A SET   DEL/X DEFAULT   ESC/B DONE", GREY);
+    draw_text(0, row_line(ROWS), "UP/DOWN CHOOSE   LEFT/RIGHT PLAYER OR SETTING", GREY);
+    draw_text(0, row_line(ROWS) + 1, "ENTER/A SET   DEL/X DEFAULT   ESC/B DONE", GREY);
 }
 
 static void close_menu(void) {
@@ -287,6 +330,10 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         change_renderer(left ? -1 : 1);
     } else if ((left || right || enter) && row == ROW_FULL) {
         fullscreen_set((fullscreen_kind() + (left ? 2 : 1)) % 3);     /* off, desktop, exclusive */
+    } else if ((left || right || enter) && row == ROW_OUTPUT) {
+        change_output(left ? -1 : 1);
+    } else if ((left || right || enter) && row == ROW_MODE) {
+        change_mode();
     } else if (enter && row == ROW_PICTURE) {
         change_picture(1);
     } else if (left || right) {

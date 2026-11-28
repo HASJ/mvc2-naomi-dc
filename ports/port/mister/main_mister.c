@@ -4,6 +4,7 @@
  */
 
 #define _GNU_SOURCE     /* RUSAGE_THREAD */
+#include <dirent.h>
 #include <errno.h>
 #include <execinfo.h>
 #include <malloc.h>
@@ -16,6 +17,7 @@
 #include <ucontext.h>
 #include <unistd.h>
 #include <sys/resource.h>
+#include <sys/syscall.h>
 
 #include "mister_front.h"
 #include "naomi_host.h"
@@ -261,6 +263,10 @@ static void pace_init(void) {
 
 double mister_rate(void) {
     return frame_rate > 0 ? frame_rate : config_rate();
+}
+
+int mister_test_run(void) {
+    return test_run;
 }
 
 /* by the clock, unless the swap waited for the core's vblank */
@@ -659,6 +665,65 @@ void mister_on_cpu1(void) {
     sched_setaffinity(0, sizeof set, &set);
 }
 
+/* the wrapper's process (MiSTer_MVC2), 0 when the game runs without it */
+static int wrapper_pid(void) {
+    DIR* d = opendir("/proc");
+    struct dirent* e;
+    int pid = 0;
+    while (d != NULL && pid == 0 && (e = readdir(d)) != NULL) {
+        char path[300], name[32] = "";
+        FILE* f;
+        if (atoi(e->d_name) <= 0) {
+            continue;
+        }
+        snprintf(path, sizeof path, "/proc/%s/comm", e->d_name);
+        if ((f = fopen(path, "r")) != NULL) {
+            if (fgets(name, sizeof name, f) != NULL && strncmp(name, "MiSTer_MVC2", 11) == 0) {
+                pid = atoi(e->d_name);
+            }
+            fclose(f);
+        }
+    }
+    if (d != NULL) {
+        closedir(d);
+    }
+    return pid;
+}
+
+#ifndef SCHED_RESET_ON_FORK
+#define SCHED_RESET_ON_FORK 0x40000000
+#endif
+
+/* The game thread runs SCHED_FIFO at priority 10 (MVC2_GAME_FIFO=P another, 0 none), so no ordinary task takes CPU0
+   from it while it runs: the driver's thread there and the kernel's workers run while it waits for the swap (the
+   kernel's real-time limit still leaves them 5% of each second). The threads it starts after are ordinary ones
+   (SCHED_RESET_ON_FORK). Not while the wrapper's pad loop can run only on CPU0 (an older MiSTer_MVC2): in a heavy
+   stretch the game never waits, and the pads would go unread. Without FIFO it runs at nice -10 (MVC2_GAME_NICE=N
+   another). After the game's start, so a first start's unpacking runs as an ordinary task. */
+static void game_priority(void) {
+    const char* fifo = getenv("MVC2_GAME_FIFO");
+    const char* nice = getenv("MVC2_GAME_NICE");
+    int p = fifo != NULL ? atoi(fifo) : 10, w = wrapper_pid();
+    cpu_set_t on;
+    if (p > 0 && w > 0 && sched_getaffinity(w, sizeof on, &on) == 0 && CPU_ISSET(0, &on) && !CPU_ISSET(1, &on)) {
+        host_log("game thread: not SCHED_FIFO: the wrapper's pads are read on CPU0 only");
+        p = 0;
+    }
+    if (p > 0) {
+        struct sched_param sp;
+        sp.sched_priority = p;
+        if (sched_setscheduler(0, SCHED_FIFO | SCHED_RESET_ON_FORK, &sp) == 0) {
+            host_log("game thread: SCHED_FIFO %d", p);
+            return;
+        }
+        host_log("game thread: SCHED_FIFO %d: %s", p, strerror(errno));
+    }
+    p = nice != NULL ? atoi(nice) : -10;
+    if (setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), p) != 0) {
+        host_log("game thread: nice %d: %s", p, strerror(errno));
+    }
+}
+
 void* host_try_malloc(size_t bytes) {
     return malloc(bytes);
 }
@@ -795,6 +860,7 @@ int main(int argc, char** argv) {
     if (!start_game()) {
         return pick_why() != PICK_QUIT ? 10 + pick_why() : 1;
     }
+    game_priority();
     GAP gap = { 0 };
     for (;;) {
         uint64_t start, presenting, sounded, cpu, cpu_presenting;

@@ -22,5 +22,13 @@ enum { FULL_OFF, FULL_DESKTOP, FULL_EXCLUSIVE };
 int fullscreen_kind(void);                  /* FULL_OFF, _DESKTOP or _EXCLUSIVE */
 void fullscreen_set(int kind);              /* exclusive where it can be (not on Wayland), else the desktop's */
 void menu_draw(uint32_t* frame, int w, int h);
+int sdl_audio_outputs(void);                /* sdl_audio.c: the outputs, listed again */
+const char* sdl_audio_output(int i);        /* each one's name */
+void sdl_audio_use(const char* name);       /* at once; NULL or "default", the system's default */
+int sdl_audio_on_default(void);             /* 1 when audio_device's output isn't there */
+enum { AUDIO_SHARED, AUDIO_EXCLUSIVE, AUDIO_REFUSED };
+int sdl_audio_mode(void);                   /* AUDIO_*, as audio_exclusive asks and as it went; -1 not offered */
+void sdl_audio_mode_changed(void);          /* audio_exclusive, at once */
+void sdl_audio_turn(int paused);            /* main_sdl.c, each turn: the menu open over the game, or not */
 
 #endif

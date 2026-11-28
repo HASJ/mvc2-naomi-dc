@@ -35,6 +35,7 @@ void config_read(void);             /* start.c */
 void sdl_audio_open(void);         /* sdl_audio.c */
 void sdl_audio_frame(void);
 void sdl_audio_close(void);
+void sdl_audio_event(const SDL_Event* e);   /* an output unplugged */
 void snd_close(void);
 
 static SDL_Window* window;
@@ -282,7 +283,8 @@ static int watch_frames;
    compositor's clock, the sound stretched to match (sdl_audio.c). Locked frames on a VRR display come unevenly (the
    clock means nothing there), so they are only for a display known to be without. Which: mvc2.cfg's vrr = on or off,
    else NVIDIA's driver, asked after a second of frames (it says so only for a program presenting), else not known,
-   and the timer stays. The presents themselves can't tell: SDL's swapchains queue them, not waiting a refresh each */
+   and the timer stays. At another rate the timer paces whichever, and the log says which. The presents themselves
+   can't tell: SDL's swapchains queue them, not waiting a refresh each */
 enum { SYNC_TIMER, SYNC_ASKING, SYNC_VRR, SYNC_LOCKED };
 static int sync_mode, sync_n, sync_frames;
 static float sync_hz;
@@ -303,7 +305,7 @@ static int sync_clock(Uint64* last, Uint64* period) {
 }
 
 static void sync_say(const char* text) {
-    static char said[240];
+    static char said[320];
     if (strcmp(said, text) != 0) {
         snprintf(said, sizeof said, "%s", text);
         host_log("%s", text);
@@ -313,7 +315,7 @@ static void sync_say(const char* text) {
 /* vrr: 1 on, 0 off, -1 not known; how: who says */
 static void sync_set(int vrr, const char* how) {
     double freq = (double)SDL_GetPerformanceFrequency();
-    char text[240];
+    char text[320];
     Uint64 last, period;
     sync_mode = SYNC_TIMER, sync_step = 0, sync_keep = 0;
     if (vrr == 1) {
@@ -321,8 +323,12 @@ static void sync_set(int vrr, const char* how) {
         snprintf(text, sizeof text, "pacing: VRR on (%s): the timer at %.2f Hz, the display (%.2f Hz at most) following",
                  how, frame_rate, sync_hz);
     } else if (vrr < 0) {
-        snprintf(text, sizeof text, "pacing: VRR not known (%s): the timer at %.2f Hz (vrr = off locks the frames to the "
-                 "refreshes, for a display without)", how, frame_rate);
+        snprintf(text, sizeof text, "pacing: VRR not known (%s): the timer at %.2f Hz%s", how, frame_rate,
+                 fabs(frame_rate - BOARD_RATE) > 0.001 ? ""
+                 : " (vrr = off locks the frames to the refreshes, for a display without)");
+    } else if (fabs(frame_rate - BOARD_RATE) > 0.001) {
+        snprintf(text, sizeof text, "pacing: no VRR (%s): the timer at %.2f Hz, each frame shown at the refresh after "
+                 "it (locked to the refreshes only at the default rate)", how, frame_rate);
     } else if (!sync_clock(&last, &period) || fabs(period * sync_hz / freq - 1) > 0.005) {
         snprintf(text, sizeof text, "pacing: no VRR (%s), and no clock of the refreshes: the timer at %.2f Hz", how,
                  frame_rate);
@@ -343,9 +349,9 @@ static void sync_judge(void) {
     const SDL_DisplayMode* m = window != NULL ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : NULL;
     int vrr = vrr_wanted();
     sync_hz = m != NULL ? m->refresh_rate : 0;
-    sync_mode = SYNC_TIMER, sync_step = 0, sync_keep = 0;
-    if (frame_rate <= 0 || fabs(frame_rate - BOARD_RATE) > 0.001 || vsync_on != 1 || renderer == NULL ||
-        fullscreen_kind() != FULL_EXCLUSIVE || sync_hz <= 0 || (sync_n = (int)(sync_hz / BOARD_RATE + 0.5)) < 1) {
+    sync_mode = SYNC_TIMER, sync_step = 0, sync_keep = 0, sync_frames = 0;
+    if (frame_rate <= 0 || vsync_on != 1 || renderer == NULL || fullscreen_kind() != FULL_EXCLUSIVE || sync_hz <= 0 ||
+        (sync_n = (int)(sync_hz / BOARD_RATE + 0.5)) < 1) {
         char text[100];
         snprintf(text, sizeof text, "pacing: the timer at %.2f Hz", frame_rate);
         sync_say(text);
@@ -359,19 +365,43 @@ static void sync_judge(void) {
     sync_frames = 0;
 }
 
-/* after each present: NVIDIA's driver asked, a second into exclusive full screen */
+/* after each present: NVIDIA's driver asked, a second into exclusive full screen, and if it didn't say yes, once more
+   ten seconds in (a mode just switched to may not have its variable refresh yet); the log has its bits. Its "on" is
+   for presents it sees as the program's own, Direct3D's: with Vulkan's or OpenGL's it said off on a display whose
+   own readout showed its refresh following the game. So there its "off" is not known (the timer, unlocked), unless
+   the display is in VRR mode, which in exclusive full screen only this program's presents can have made it */
 static void sync_presented(void) {
-    if (sync_mode != SYNC_ASKING || ++sync_frames < 60) {
+    if (sync_mode == SYNC_ASKING ? ++sync_frames < 60 : sync_frames <= 0 || ++sync_frames != 600) {
         return;
     }
 #ifdef _WIN32
     {
+        const char* api = gpu != NULL ? SDL_GetGPUDeviceDriver(gpu) : glr ? "opengl" : "";
+        int seen = api != NULL && strcmp(api, "direct3d12") == 0;
+        unsigned bits = 0;
         int vrr = display_vrr(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER,
-                                                     NULL));
-        sync_set(vrr, vrr >= 0 ? "NVIDIA's driver" : "no NVIDIA driver to ask");
+                                                     NULL), &bits);
+        int asked = vrr >= 0;
+        char how[240];
+        snprintf(how, sizeof how, "NVIDIA's driver: on %s, possible %s, requested %s, indicator %s, display in VRR %s%s%s%s",
+                 bits & 1 ? "yes" : "no", bits & 2 ? "yes" : "no", bits & 4 ? "yes" : "no", bits & 8 ? "yes" : "no",
+                 bits & 16 ? "yes" : "no", vrr == 0 && !(bits & 16) && !seen ? "; it may not see " : "",
+                 vrr == 0 && !(bits & 16) && !seen ? api : "",
+                 vrr == 0 && !(bits & 16) && !seen ? "'s presents: the display's own refresh readout tells" : "");
+        if (vrr == 0 && (bits & 16)) {
+            vrr = 1;
+        } else if (vrr == 0 && !seen) {
+            vrr = -1;
+        }
+        if (vrr == 1 && sync_mode == SYNC_VRR) {
+            return;
+        }
+        sync_set(vrr, asked ? how : "no NVIDIA driver to ask");
+        sync_frames = asked && vrr != 1 && sync_frames < 600 ? sync_frames : 0;
     }
 #else
     sync_set(-1, "nothing to ask");
+    sync_frames = 0;
 #endif
 }
 
@@ -1419,6 +1449,7 @@ int main(int argc, char** argv) {
                 quit |= e.type == SDL_EVENT_QUIT;
                 continue;
             }
+            sdl_audio_event(&e);
             input_event(&e);
             if (window_key(&e)) {
                 continue;
@@ -1451,6 +1482,7 @@ int main(int argc, char** argv) {
             present_test();
             continue;
         }
+        sdl_audio_turn(menu_active());
         if (menu_active()) {
             present_menu();
             continue;

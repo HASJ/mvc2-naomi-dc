@@ -53,6 +53,7 @@ void mister_prof_start(void);
 int mister_pin(int cpu);    /* 1: pinned */
 void mister_on_cpu1(void);  /* the calling thread on CPU1 alone */
 double mister_rate(void);   /* the game's frames a second (mvc2.cfg's rate) */
+int mister_test_run(void);  /* MVC2_FRAMES: a run that must be the same every time */
 /* what the main thread is doing, for the samples: 0 the game, 1 presenting, 2 the sound's frame; others' are 3 */
 enum { MISTER_PHASES = 4 };
 extern volatile int mister_prof_phase;

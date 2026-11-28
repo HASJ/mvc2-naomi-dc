@@ -327,6 +327,9 @@ else()
     if(MVC2_SDL3)
         # OpenGL's fixed function (the MiSTer's rd_gl1), where SDL_GPU has neither Vulkan nor Direct3D 12
         list(APPEND FRONT_SOURCES ${PORT}/sdl/gl_sdl.c ${PORT}/render/rd_gl1.c ${PORT}/render/rd_gl1_tex.c)
+        if(WIN32)
+            list(APPEND FRONT_SOURCES ${PORT}/sdl/wasapi_win32.c)   # the sound in WASAPI's exclusive mode
+        endif()
     endif()
     endif()
 endif()
@@ -669,6 +672,9 @@ function(mvc2_executable TARGET)
         if(WIN32)
             # no console of its own (console_win32.c)
             set_target_properties(${TARGET} PROPERTIES WIN32_EXECUTABLE ON)
+            if(MVC2_SDL3)
+                target_link_libraries(${TARGET} PRIVATE ole32)    # WASAPI (wasapi_win32.c)
+            endif()
             # a fixed load address, so the RAM at MVC2_RAM_BASE stays free and runs are repeatable
             target_link_options(${TARGET} PRIVATE "-Wl,--disable-dynamicbase"
                 -Wl,--major-os-version,6,--minor-os-version,0,--major-subsystem-version,6,--minor-subsystem-version,0
