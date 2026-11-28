@@ -73,9 +73,10 @@ buttons on a pad not set up). The Dreamcast version has its own options.
 
 ## The OSD
 
-F12 (or the pad's OSD button) opens it. Its options are Pinedra's own, as for its games: the analog output
-(31 kHz 480p or 15 kHz), interlaced or progressive at 15 kHz, 60 or 50 Hz (the game is made for 60), and which
-output the frame rate follows. For a 15 kHz CRT, Pinedra Collection's "Enable 240p mode" (its Settings page) draws the
+F12 (or the pad's OSD button) opens it. The analog video settings are Pinedra's own, set once for every game in
+Pinedra Collection under Settings, Display (release 20261122 or later; the OSD says so): the analog output (31 kHz
+480p or 15 kHz), interlaced or progressive at 15 kHz, 60 or 50 Hz (the game is made for 60), and which output the
+frame rate follows. For a 15 kHz CRT, Pinedra Collection's "Enable 240p mode" (its Settings page) draws the
 game in 240 lines, shown without interlace. A line in `games/mvc2/env.txt` sets it for this game alone:
 `PND_240P=1` on, `PND_240P=0` off. The game's own settings (difficulty, timer and the rest) are in its options or the
 arcade's test menu, and kept in `games/mvc2`.
@@ -87,16 +88,19 @@ rate = arcade
 vsync = off
 ```
 
-- **Speed.** `arcade` (59.79) is the board on a cabinet's VGA monitor at 31 kHz: the OSD's 31 kHz 480p. `arcade15`
-  (59.01) is the board at 15 kHz, which draws 480 lines interlaced: the OSD's 15 kHz, interlaced, with the 240p mode
-  off. Or give a rate from 57 to 61. The game asks Pinedra for its rate on the analog output.
+- **Speed.** `arcade` (59.79) is the board on a cabinet's VGA monitor at 31 kHz: Display's 31 kHz 480p. `arcade15`
+  (59.01) is the board at 15 kHz, which draws 480 lines interlaced: Display's 15 kHz, interlaced, with the 240p mode
+  off. Or give a rate from 57 to 61. The game asks Pinedra for its rate on the analog output (release 20261124 or
+  later, GPU core 1.4.0; before it the game keeps the rate and the CRT stays near 60). `games/mvc2/logs/last-run.log`
+  then says `pinedra: the analog output at 59.0050 a second for 59.0133 asked`.
 - **Pacing.** With vsync on, the game waits for HDMI's refresh, which keeps MiSTer.ini's `video_mode` (60 Hz) even
   with no HDMI cable: the CRT scans at the rate but the game runs at 60. `vsync = off` paces the game by its own
   clock at the rate, as the CRT scans. Or keep vsync and have HDMI follow the rate: `vsync_adjust=1` or `2` under
   `[MVC2 Pinedra]` in MiSTer.ini. On a FreeSync TV on HDMI, `vrr = on` instead: each frame shown as it comes.
 
 A TV with only S-Video or composite: `vga_mode=svideo` or `vga_mode=cvbs` in MiSTer.ini (with `vga_scaler=0`), and
-15 kHz in the OSD. Pinedra's core makes the colour (release 20261115 or later; not yet tried on a real set).
+15 kHz in Pinedra Collection's Display settings. Pinedra's core makes the colour (release 20261115 or later; not yet
+tried on a real set).
 
 ## The ARM's clock
 
