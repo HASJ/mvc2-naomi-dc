@@ -16,9 +16,9 @@
  *   - a die of the source restore (Python's finally) replaces the die of the writers, as a raise in a finally does;
  *   - the page error is the library's text as is: editor_data_write_temp_ml already starts an OSError with
  *     "OSError: ", where app.py prints type(exc).__name__ itself; "Could not restore" drops that "OSError: " again;
- *   - a second start while an ended game has not been polled yet closes the old process handle when the new game
- *     starts (Python drops the Popen object); a previous DAT/EXE record replaced by the new one has its backup folder
- *     removed then, as Python's TemporaryDirectory is when it is collected;
+ *   - a press after the game has ended but before the poll saw it first ends that test as the poll does (restore,
+ *     status, button), and starts no new test when the page could not be restored; app.py backs up the files the
+ *     first test left patched instead, so its restore leaves them patched (the user's ruling of 2026-11-28);
  *   - the launch goes through test_spawn (NULL: proc_spawn) with no hidden or no-window flags and no redirection, as
  *     Popen([exe], cwd=dist_dir): the game window is the one window the editor means to show;
  *   - the paths in messages are full Windows paths (GetFullPathName), as str() of the Python's resolved Path;
@@ -454,7 +454,8 @@ bool app_prepare_temp_test_patch(App *app, bool include_src_c, char **err)
 
 /* ---- _restore_temp_test_patch (app.py:5477-5500) ---- */
 
-static bool restore(App *app, bool ui)
+/* failed (may be NULL): set when the page could not be restored; a failed copy of the DAT or an EXE is a die */
+static bool restore(App *app, bool ui, bool *failed)
 {
     bool ml_restored = false;
     if (app->test_ml_backup) {
@@ -469,6 +470,7 @@ static bool restore(App *app, bool ui)
             if (ui) app_set_status(app, status);
             else fprintf(stderr, "error: %s\n", status);
             free(status);
+            if (failed) *failed = true;
         }
         free(err);
         editor_data_backup_free(b);
@@ -491,7 +493,7 @@ static bool restore(App *app, bool ui)
 
 bool app_restore_temp_test_patch(App *app)
 {
-    return restore(app, true);
+    return restore(app, true, NULL);
 }
 
 /* ---- test_in_game (app.py:5502-5544) and its poll (5546-5556) ---- */
@@ -532,6 +534,18 @@ bool app_test_game_running(App *app)
     return app->test_proc && !proc_poll(app->test_proc);
 }
 
+/* the poll's end of a test whose game has ended: false when the page could not be restored (the status says so) */
+static bool end_ended_test(App *app)
+{
+    close_child(app);
+    bool failed = false;
+    bool restored = restore(app, true, &failed);
+    set_test_button(app, false);
+    if (restored)
+        app_set_status(app, "Test game closed; restored original PLXX_DAT.BIN (unsaved edits kept in editor).");
+    return !failed;
+}
+
 static void poll_test(void *ctx)
 {
     App *app = ctx;
@@ -540,11 +554,7 @@ static void poll_test(void *ctx)
         tkc_after(app->tk, &app->test_after_id, 250, poll_test, app);
         return;
     }
-    close_child(app);
-    bool restored = app_restore_temp_test_patch(app);
-    set_test_button(app, false);
-    if (restored)
-        app_set_status(app, "Test game closed; restored original PLXX_DAT.BIN (unsaved edits kept in editor).");
+    end_ended_test(app);
 }
 
 void app_test_in_game(App *app)
@@ -557,6 +567,10 @@ void app_test_in_game(App *app)
         set_test_button(app, false);
         app_set_status(app, "Stopped test game and restored original files (unsaved changes remain in editor).");
         return;
+    }
+    if (app->test_proc) { /* the earlier game has ended and the poll has not seen it yet: finish that test first */
+        tkc_after_cancel(app->tk, &app->test_after_id);
+        if (!end_ended_test(app)) return; /* not on top of files the restore left patched */
     }
     if (app_measure_running(app)) {
         tkc_msg_error(app->tk, NULL, "Test in Game",
@@ -610,7 +624,6 @@ void app_test_in_game(App *app)
         return;
     }
     free(perr);
-    close_child(app); /* the handle of an ended game the poll had not seen yet */
     app->test_proc = child;
     set_test_button(app, true);
     char *status = fmt("Testing unsaved changes in %s (C files untouched; will auto-restore when game closes).",
@@ -634,7 +647,7 @@ void app_stop_test_for_close(App *app)
 
 static void quiet_restore(void *ctx)
 {
-    restore(ctx, false);
+    restore(ctx, false, NULL);
 }
 
 void app_test_game_free(App *app)

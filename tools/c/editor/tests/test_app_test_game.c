@@ -647,25 +647,19 @@ static void test_test_game_restore_on_build_launch_stop_and_exit(void)
     CHECK(dat_is_orig(0));
     CHECK_INT_EQ(temp_dirs(), 0);
 
-    /* a second start before an ended game was polled: the new game replaces it */
+    /* the editor closes while the game runs: app_free restores the user's files (a second press after an ended game:
+     * test_a_second_press_after_the_game_ended_restores_first) */
     reset_files();
     spawn_reset();
-    app_test_in_game(app);
-    if (app->test_proc) proc_wait(app->test_proc, 10000);
+    put_file(page, "old page\n");
     spawn.block = true;
     app_test_in_game(app);
-    CHECK_INT_EQ(spawn.calls, 2);
     CHECK(app_test_game_running(app));
-    CHECK_INT_EQ(temp_dirs(), 1); /* the first record's folder went with it */
-
-    /* the editor closes while the game runs: app_free restores */
+    CHECK(!dat_is_orig(0));
     if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage -= 5;
     app_test_close(app, &errors);
-    /* the second start backed up the DAT and the page the first one wrote (the Python's _test_backup and
-     * _test_ml_backup are replaced, as app.py does): those come back, not the originals */
-    CHECK(!dat_is_orig(0));
-    CHECK(util_file_exists(page));
-    put_back_dats();
+    CHECK(dat_is_orig(0));
+    CHECK(file_is(page, "old page\n"));
     CHECK_INT_EQ(temp_dirs(), 0);
     put_file(release, "go\n");
 }
@@ -695,6 +689,154 @@ static bool prepare_dies(App *app)
     free(err);
     util_die_hook = old_hook;
     return false;
+}
+
+/* the statuses var_status shows from now on, kept in ::tg_statuses */
+static void trace_statuses(App *app, bool on)
+{
+    Tkc *tk = app->tk;
+    const char *var = app->var_status;
+    char *name = util_startswith(var, "::") ? util_xstrdup(var) : fmt("::%s", var);
+    if (on) {
+        char *body = fmt("lappend ::tg_statuses [set %s]", name);
+        TKC(tk, "set", "::tg_statuses", "");
+        TKC(tk, "proc", "::tg_status_written", "args", body);
+        TKC(tk, "trace", "add", "variable", name, "write", "::tg_status_written");
+        free(body);
+    } else {
+        TKC(tk, "trace", "remove", "variable", name, "write", "::tg_status_written");
+    }
+    free(name);
+}
+
+/* the index of the first traced status that starts with prefix, from index from; -1 */
+static int status_at(App *app, const char *prefix, int from)
+{
+    TKC(app->tk, "set", "::tg_statuses");
+    StrList seen = tkc_result_list(app->tk);
+    int at = -1;
+    for (size_t i = (size_t)(from < 0 ? 0 : from); i < seen.n && at < 0; i++)
+        if (util_startswith(seen.v[i], prefix)) at = (int)i;
+    strlist_free(&seen);
+    return at;
+}
+
+/* starts a test whose game exits at once, and waits until it has ended (the poll has not run) */
+static void start_ended_test(App *app)
+{
+    spawn.block = false;
+    app_test_in_game(app);
+    CHECK(app->test_proc != NULL);
+    if (app->test_proc) proc_wait(app->test_proc, 10000);
+    CHECK(app->test_proc != NULL && !app_test_game_running(app));
+}
+
+#define CLOSED_STATUS "Test game closed; restored original PLXX_DAT.BIN (unsaved edits kept in editor)."
+
+/* The user's ruling of 2026-11-28 (app.py backs up the files the first test left patched instead): a press after the
+ * earlier game ended, before the poll saw it, first ends that test as the poll does, then starts the new one from the
+ * user's own files, which the end of the second game gives back byte for byte. A page that cannot be restored there
+ * is reported as the poll reports it and starts no new test; a DAT that cannot be restored is the poll's die. */
+static void test_a_second_press_after_the_game_ended_restores_first(void)
+{
+    reset_files();
+    spawn_reset();
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app || !app->char_data || !app->char_data->hit_data.n) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    app->char_data->hit_data.v[0].damage += 5; /* an edit, so that the patched DAT differs */
+
+    /* the restore works */
+    put_file(page, "old page\n");
+    start_ended_test(app);
+    trace_statuses(app, true);
+    spawn.block = true;
+    app_test_in_game(app);
+    trace_statuses(app, false);
+    CHECK_INT_EQ(spawn.calls, 2);
+    CHECK(app_test_game_running(app));
+    int closed = status_at(app, CLOSED_STATUS, 0);
+    CHECK(closed >= 0);
+    CHECK(status_at(app, "Testing unsaved changes in mvc2dc.exe", closed + 1) > closed);
+    CHECK_STR_EQ(button_text(app), "Stop Test & Restore");
+    CHECK(!dat_is_orig(0));
+    CHECK_INT_EQ(temp_dirs(), 1);
+    put_file(release, "go\n");
+    CHECK(spin_until(app, not_testing, 10000)); /* the poll ends the second test */
+    CHECK(dat_is_orig(0));
+    CHECK(dat_is_orig(1));
+    CHECK(file_is(page, "old page\n"));
+    CHECK_INT_EQ(temp_dirs(), 0);
+    CHECK_STR_EQ(status(app), CLOSED_STATUS);
+    CHECK_STR_EQ(button_text(app), "Test in Game");
+    CHECK_INT_EQ(msgs.count, 0);
+
+    /* the page cannot be restored: the poll's statuses, the DAT restored, no second game */
+    reset_files();
+    spawn_reset();
+    put_file(page, "old page\n");
+    start_ended_test(app);
+    char *patched = read_all(page);
+    HANDLE lock = CreateFileA(page, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(lock != INVALID_HANDLE_VALUE);
+    trace_statuses(app, true);
+    app_test_in_game(app);
+    trace_statuses(app, false);
+    if (lock != INVALID_HANDLE_VALUE) CloseHandle(lock);
+    CHECK_INT_EQ(spawn.calls, 1);
+    CHECK(app->test_proc == NULL && app->test_backup == NULL && app->test_ml_backup == NULL);
+    char *shown = util_xstrdup(page); /* the page's path as the editor joins it: movelists/char_00.ml */
+    char *last = strrchr(shown, '\\');
+    if (last) *last = '/';
+    char *want = fmt("Could not restore %s: cannot write %s", shown, shown);
+    free(shown);
+    int failed = status_at(app, want, 0);
+    CHECK(failed >= 0);
+    CHECK(status_at(app, CLOSED_STATUS, failed + 1) > failed); /* the poll's next line, as app.py's */
+    CHECK(status_at(app, "Testing ", 0) < 0);
+    free(want);
+    CHECK_STR_EQ(status(app), CLOSED_STATUS);
+    CHECK_STR_EQ(button_text(app), "Test in Game");
+    CHECK(dat_is_orig(0));
+    CHECK(patched && file_is(page, patched) && !file_is(page, "old page\n")); /* the first test's page stays */
+    free(patched);
+    CHECK_INT_EQ(temp_dirs(), 0);
+    CHECK_INT_EQ(msgs.count, 0);
+
+    /* the DAT cannot be restored: the die the poll would raise, no second game */
+    reset_files();
+    spawn_reset();
+    put_file(page, "old page\n");
+    start_ended_test(app);
+    char *dat = dat_path(0x00);
+    lock = CreateFileA(dat, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(lock != INVALID_HANDLE_VALUE);
+    void (*old_hook)(const char *) = util_die_hook;
+    util_die_hook = prep_hook;
+    volatile bool died = false;
+    if (setjmp(prep_jump)) died = true;
+    else app_test_in_game(app);
+    util_die_hook = old_hook;
+    if (lock != INVALID_HANDLE_VALUE) CloseHandle(lock);
+    CHECK(died);
+    CHECK(prep_die && util_startswith(prep_die, "OSError: cannot copy "));
+    CHECK_INT_EQ(spawn.calls, 1);
+    CHECK(app->test_proc == NULL && app->test_backup == NULL && app->test_ml_backup == NULL);
+    CHECK(file_is(page, "old page\n")); /* the page comes back before the DAT */
+    CHECK(!dat_is_orig(0));
+    CHECK_INT_EQ(temp_dirs(), 0);
+    free(dat);
+    free(prep_die);
+    prep_die = NULL;
+    put_back_dats();
+
+    app->char_data->hit_data.v[0].damage -= 5;
+    app_test_close(app, &errors);
+    reset_files();
 }
 
 /* The exception path with a staged source already written: the sources go back, the patched DAT and the page backup
@@ -844,6 +986,7 @@ void suite_app_test_game(void)
     test_31_test_in_game_launches_the_dreamcast_exe();
     test_a_test_root_never_starts_the_real_game();
     test_test_game_restore_on_build_launch_stop_and_exit();
+    test_a_second_press_after_the_game_ended_restores_first();
     test_test_game_prepare_exception_state();
     test_rebuild_and_test_game_allow_each_other();
     put_file(release, "go\n");
