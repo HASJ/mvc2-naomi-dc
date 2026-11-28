@@ -65,7 +65,7 @@ static bool is_editor_only(const char *key)
         "hb_slot_note",   "fr_flag1_label",  "fr_flag1_jump",    "hb_lift_note",      "hd_summary",
         "hd_chip_info",   "hd_meter_info",   "hd_guard_time_eff","hd_dm_desc",        "hd_physics_detail",
         "hd_block_gain",  "cancel_status",   "hd_comment",       "assist_panel",      "whiff_sp_label",
-        "assist_jump",    "thc_jump",        "assist_props",
+        "assist_jump",    "thc_jump",        "assist_props",     "cancel_separate", /* the editor's per-strength mode */
     };
     for (size_t i = 0; i < sizeof list / sizeof *list; i++) {
         if (!strcmp(key, list[i])) return true;
