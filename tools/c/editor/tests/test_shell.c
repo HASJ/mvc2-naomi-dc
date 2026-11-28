@@ -819,11 +819,149 @@ static void check_built(App *app, const char *what)
     CHECK(strstr(status, "Not built yet") == NULL);
 }
 
-/* The plan's scan: every menu entry and every toolbar or workspace button is invoked once, under the test root, with
- * a measurement marked as running (Save, Test in Game, Rebuild and Measure refuse, Quit asks), and every message box
- * answered No or Cancel: none leaves "Not built yet" in the status bar, none dies, the editor stays open, nothing
- * starts. Git Commit is left out: it runs git in the repository, so its routing is proven in test_app_dialogs, under
- * that suite's git fence (test_a_folder_that_is_no_repository_opens_no_window,
+/* ---- the scan: a control counts only when its own callback ran ---- */
+
+typedef struct {
+    int calls;
+} Calls;
+
+static void count_call(void *ctx, int argc, const char *const *argv)
+{
+    (void)argc;
+    (void)argv;
+    ((Calls *)ctx)->calls++;
+}
+
+typedef struct {
+    int traced;        /* presses whose -command ran once, under an execution trace */
+    int variable_only; /* presses of a check button with no -command whose variable changed */
+    int prepared;      /* disabled controls (Undo, Redo) given a step to take first, then pressed */
+    int vanished;      /* buttons destroyed by an earlier press before their turn */
+    int failed;        /* presses that did neither: a no-op, a disabled control, a dead command */
+    int dedicated;     /* disabled controls left to the suite that sets up their state (named where counted) */
+    int intended;      /* presses the walk means to make: each control once, each check entry or button twice */
+    int missing;       /* intended presses not made: the control was gone before its first or second press */
+} Coverage;
+
+/* One press of a menu entry (index >= 0) or of a widget (index < 0): its -command (script, first word), when it has
+ * one, must run exactly once, which an execution trace on that Tcl command counts; a check entry or button (var not
+ * "") must also change its variable, on its first press and on its second; a control with neither fails. A disabled
+ * entry or button, whose invoke runs nothing, fails here. */
+static bool press(App *app, Coverage *cov, const char *what, const char *w, int index, const char *script,
+                  const char *var)
+{
+    Tkc *tk = app->tk;
+    char *cmd = util_xstrdup(*script && TKC_TRY(tk, "lindex", script, "0") ? tkc_result(tk) : "");
+    char *before = util_xstrdup(*var ? tkc_var_get(tk, var) : "");
+    Calls calls = {0};
+    char *tracer = util_xstrdup(tkc_command_args(tk, NULL, count_call, &calls));
+    bool traced = *cmd && TKC_TRY(tk, "trace", "add", "execution", cmd, "enter", tracer);
+    app_set_status(app, "Ready.");
+    char idx[16];
+    snprintf(idx, sizeof idx, "%d", index);
+    bool ran = index >= 0 ? TKC_TRY(tk, w, "invoke", idx) : TKC_TRY(tk, w, "invoke");
+    if (!ran) fprintf(stderr, "shell: %s: %s\n", what, tkc_result(tk));
+    if (traced) TKC_TRY(tk, "trace", "remove", "execution", cmd, "enter", tracer); /* gone with a destroyed widget */
+    TKC(tk, "rename", tracer, "");
+    bool changed = *var && strcmp(before, tkc_var_get(tk, var)) != 0;
+    bool ok = ran && (traced ? calls.calls == 1 : !*cmd) && (traced || *var) && (!*var || changed);
+    if (!ok)
+        fprintf(stderr, "shell: %s: nothing ran (command '%s', %s, %d calls, variable '%s' %s)\n", what, cmd,
+                traced ? "traced" : "not traced", calls.calls, var, changed ? "changed" : "unchanged");
+    if (!ok) cov->failed++;
+    else if (traced) cov->traced++;
+    else cov->variable_only++;
+    check_built(app, what);
+    free(tracer);
+    free(before);
+    free(cmd);
+    return ok;
+}
+
+/* Undo and Redo are disabled with empty stacks (the walk's File > Reload empties both): a step is pushed, and undone
+ * for Redo, so that the press runs their commands. True when the control is enabled after it. */
+static bool prepare_undo_redo(App *app, bool redo)
+{
+    app_push_undo(app);
+    if (redo) app_undo(app);
+    return redo ? app->redo_stack.n > 0 : app->undo_stack.n > 0;
+}
+
+/* a Tk button's -state, or a ttk button's state flag (ttk keeps both) */
+static bool button_disabled(Tkc *tk, const char *b)
+{
+    if (!strcmp(R(b, "cget", "-state"), "disabled")) return true;
+    return TKC_TRY(tk, b, "instate", "disabled") && !strcmp(tkc_result(tk), "1");
+}
+
+/* "flag1 -> atck" is disabled while the frame's flag1 names no attack: the frame is given the first attack after 0,
+ * as test_app_dock's test_the_flag1_button_jumps_to_its_attack does, and its flag1 is put back after the press */
+typedef struct {
+    CGFrame *frame;
+    int64_t saved;
+} Flag1Prep;
+
+static bool prepare_flag1(App *app, Flag1Prep *prep)
+{
+    CGFrame *fr = app_current_frame(app);
+    if (!fr || !app->char_data) return false;
+    for (size_t i = 1; i < app->char_data->hit_data.n; i++) {
+        if (c_data_hit_data_is_empty(&app->char_data->hit_data.v[i])) continue;
+        prep->frame = fr;
+        prep->saved = fr->flag1;
+        fr->flag1 = (int64_t)i;
+        app_sync_frame_to_ui(app);
+        return !button_disabled(app->tk, app->btn_flag1_jump);
+    }
+    return false;
+}
+
+static bool is_check(const char *type_or_class)
+{
+    return !strcmp(type_or_class, "checkbutton") || !strcmp(type_or_class, "TCheckbutton") ||
+           !strcmp(type_or_class, "Checkbutton");
+}
+
+/* press itself refuses what runs nothing: a disabled button, a disabled menu entry, a disabled check entry; and it
+ * counts a press whose command ran and a check entry with no command whose variable changed */
+static void test_the_scan_counts_only_presses_that_ran(void)
+{
+    OPEN(tk, app);
+    Coverage cov = {0};
+    Calls n = {0};
+    char *cmd = util_xstrdup(tkc_command_args(tk, NULL, count_call, &n));
+    const char *b = TKW(tk, "ttk::button", ".", "button", "-command", cmd);
+    CHECK(press(app, &cov, "probe button", b, -1, cmd, ""));
+    CHECK_INT_EQ(n.calls, 1);
+    TKC(tk, b, "state", "disabled");
+    CHECK(!press(app, &cov, "probe button, disabled (refusal expected)", b, -1, cmd, ""));
+    CHECK_INT_EQ(n.calls, 1);
+    const char *mn = TKW(tk, "menu", ".", "menu", "-tearoff", "0");
+    TKC(tk, mn, "add", "command", "-label", "probe", "-command", cmd, "-state", "disabled");
+    CHECK(!press(app, &cov, "probe entry, disabled (refusal expected)", mn, 0, cmd, ""));
+    tkc_var_set(tk, "::shell_scan_probe", "0");
+    TKC(tk, mn, "add", "checkbutton", "-label", "probe", "-variable", "::shell_scan_probe");
+    CHECK(press(app, &cov, "probe check entry", mn, 1, "", "::shell_scan_probe"));
+    TKC(tk, mn, "entryconfigure", "1", "-state", "disabled");
+    CHECK(!press(app, &cov, "probe check entry, disabled (refusal expected)", mn, 1, "", "::shell_scan_probe"));
+    CHECK_INT_EQ(n.calls, 1);
+    CHECK_INT_EQ(cov.traced, 1);
+    CHECK_INT_EQ(cov.variable_only, 1);
+    CHECK_INT_EQ(cov.failed, 3);
+    tkc_destroy(tk, b);
+    tkc_destroy(tk, mn);
+    TKC(tk, "rename", cmd, "");
+    free(cmd);
+    close_all(tk, app);
+}
+
+/* The plan's scan: every menu entry and every toolbar or workspace button is pressed, under the test root, with a
+ * measurement marked as running (Save, Test in Game, Rebuild and Measure refuse, Quit asks), and every message box
+ * answered No or Cancel. Each press must run the control's own callback (press above), a check entry or button is
+ * pressed twice (its first press and its second each change its variable), Undo and Redo are given a step first,
+ * none leaves "Not built yet" in the status bar, none dies, the editor stays open, nothing starts. Left out, one
+ * entry: Git Commit runs git in the repository, so its menu entry is invoked in test_app_dialogs, under that suite's
+ * git fence, and shows its message there (test_a_folder_that_is_no_repository_opens_no_window,
  * test_commit_files_uses_only_selected_paths). */
 static void test_every_entry_and_button_runs_and_none_is_not_built_yet(void)
 {
@@ -843,39 +981,54 @@ static void test_every_entry_and_button_runs_and_none_is_not_built_yet(void)
     Entries es = {0};
     walk(tk, app->menubar, 0, &es);
     static const char *const git[] = {"git"};
-    /* the walk's File > Reload, before the Edit menu, empties both undo stacks: Undo and Redo are disabled, so they are
-     * skipped and counted apart (test_undo_and_redo_move_snapshots_and_update_the_buttons runs them) */
-    static const char *const undo_redo[] = {"undo", "redo", "redo_alt"};
-    int considered = 0, invoked = 0, skipped = 0, stage3 = 0, stage4 = 0;
-    for (size_t i = 0; i < es.n; i++) {
+    static const char *const undo[] = {"undo"}, *const redo[] = {"redo", "redo_alt"};
+    Coverage menus = {0};
+    int entries = 0, left_out = 0, stage3 = 0, stage4 = 0;
+    for (size_t i = 0; i < es.n && root_alive(tk); i++) {
         const Entry *e = &es.v[i];
-        if (strcmp(e->type, "command") && strcmp(e->type, "checkbutton") && strcmp(e->type, "radiobutton")) continue;
-        if (entry_in(app, e, git, 1)) continue;
-        considered++;
+        if (strcmp(e->type, "command") && !is_check(e->type) && strcmp(e->type, "radiobutton")) continue;
+        if (entry_in(app, e, git, 1)) {
+            left_out++;
+            continue;
+        }
+        entries++;
         char idx[16];
         snprintf(idx, sizeof idx, "%d", e->index);
         if (!strcmp(R(e->menu, "entrycget", idx, "-state"), "disabled")) {
-            if (!entry_in(app, e, undo_redo, 3)) fprintf(stderr, "shell: skipped, disabled: %s\n", e->label);
-            CHECK(entry_in(app, e, undo_redo, 3));
-            skipped++;
-            continue;
+            bool is_undo = entry_in(app, e, undo, 1), is_redo = entry_in(app, e, redo, 2);
+            if ((is_undo || is_redo) && prepare_undo_redo(app, is_redo)) menus.prepared++;
+            else fprintf(stderr, "shell: disabled: %s\n", e->label);
         }
         stage3 += entry_in(app, e, STAGE3_ENTRIES, sizeof STAGE3_ENTRIES / sizeof STAGE3_ENTRIES[0]);
         stage4 += entry_in(app, e, STAGE4_ENTRIES, sizeof STAGE4_ENTRIES / sizeof STAGE4_ENTRIES[0]);
-        app_set_status(app, "Ready.");
-        invoke(tk, e->menu, e->index);
-        check_built(app, e->label);
-        CHECK(root_alive(tk));
-        if (!root_alive(tk)) break;
-        close_opened_windows(app);
-        invoked++;
+        char *script = util_xstrdup(R(e->menu, "entrycget", idx, "-command"));
+        char *var = util_xstrdup(is_check(e->type) ? R(e->menu, "entrycget", idx, "-variable") : "");
+        int presses = is_check(e->type) ? 2 : 1;
+        menus.intended += presses;
+        for (int n = 1; n <= presses; n++) {
+            if (!root_alive(tk)) {
+                fprintf(stderr, "shell: %s: the editor was gone before press %d of %d\n", e->label, n, presses);
+                menus.missing += presses - n + 1;
+                break;
+            }
+            char what[160];
+            snprintf(what, sizeof what, "%s (press %d of %d)", e->label, n, presses);
+            press(app, &menus, what, e->menu, e->index, script, var);
+            close_opened_windows(app);
+        }
+        free(script);
+        free(var);
     }
     entries_free(&es);
-    CHECK_INT_EQ(invoked + skipped, considered); /* invoked counts only the entries whose command ran */
-    CHECK(skipped >= 2);                          /* Undo and Redo */
-    CHECK_INT_EQ(stage3 + skipped, 14);           /* every skipped entry is a stage 3 one */
+    CHECK(root_alive(tk));
+    CHECK_INT_EQ(left_out, 1);
+    CHECK_INT_EQ(menus.failed, 0);
+    CHECK_INT_EQ(menus.missing, 0);
+    CHECK_INT_EQ(menus.traced + menus.variable_only, menus.intended); /* every intended press ran, once each */
+    CHECK(menus.prepared >= 1);         /* Undo, disabled after File > Reload; Redo follows its press */
+    CHECK_INT_EQ(stage3, 14);           /* every stage 3 and stage 4 entry was pressed */
     CHECK_INT_EQ(stage4, 32);
-    CHECK(invoked >= 14 - skipped + 32 + 5);
+    CHECK(entries >= 14 + 32 + 5);
     bool asked_close = false;
     for (int i = 0; i < m.count && i < APP_TEST_MSGS; i++) asked_close |= !strcmp(m.title[i], "Measurement running");
     CHECK(asked_close); /* Quit ran the close handler, which asked and kept the editor */
@@ -883,18 +1036,69 @@ static void test_every_entry_and_button_runs_and_none_is_not_built_yet(void)
     StrList buttons = {0};
     if (root_alive(tk)) find_buttons(tk, ".", &buttons);
     CHECK(buttons.n > 4);
-    int pressed = 0;
+    Coverage btns = {0};
+    Flag1Prep flag1 = {0};
     for (size_t i = 0; i < buttons.n && root_alive(tk); i++) {
-        if (strcmp(R("winfo", "exists", buttons.v[i]), "1")) continue; /* rebuilt by an earlier button */
-        app_set_status(app, "Ready.");
-        bool ran = TKC_TRY(tk, buttons.v[i], "invoke");
-        if (!ran) fprintf(stderr, "shell: %s: %s\n", buttons.v[i], tkc_result(tk));
-        CHECK(ran);
-        check_built(app, buttons.v[i]);
-        close_opened_windows(app);
-        pressed++;
+        const char *b = buttons.v[i];
+        if (strcmp(R("winfo", "exists", b), "1")) {
+            fprintf(stderr, "shell: gone before its first press: %s\n", b);
+            btns.vanished++;
+            continue;
+        }
+        if (button_disabled(tk, b)) {
+            bool is_undo = app->btn_undo && !strcmp(b, app->btn_undo);
+            bool is_redo = app->btn_redo && !strcmp(b, app->btn_redo);
+            if ((is_undo || is_redo) && prepare_undo_redo(app, is_redo)) btns.prepared++;
+            else if (app->btn_flag1_jump && !strcmp(b, app->btn_flag1_jump) && prepare_flag1(app, &flag1))
+                btns.prepared++;
+            else if (app->chk_cancel_separate && !strcmp(b, app->chk_cancel_separate)) {
+                btns.dedicated++; /* test_app_cancel's test_special_cancel_versions presses it on Strider's Gram */
+                continue;
+            } else {
+                char *text = util_xstrdup(R(b, "cget", "-text"));
+                fprintf(stderr, "shell: disabled: %s (%s)\n", b, text);
+                free(text);
+            }
+        }
+        char *cls = util_xstrdup(R("winfo", "class", b));
+        char *script = util_xstrdup(R(b, "cget", "-command"));
+        char *var = util_xstrdup(is_check(cls) ? R(b, "cget", "-variable") : "");
+        int presses = is_check(cls) ? 2 : 1;
+        btns.intended += presses;
+        for (int n = 1; n <= presses; n++) {
+            if (!root_alive(tk) || strcmp(R("winfo", "exists", b), "1")) {
+                fprintf(stderr, "shell: gone before press %d of %d: %s\n", n, presses, b);
+                btns.missing += presses - n + 1;
+                break;
+            }
+            char what[400];
+            snprintf(what, sizeof what, "%s (press %d of %d)", b, n, presses);
+            press(app, &btns, what, b, -1, script, var);
+            close_opened_windows(app);
+        }
+        free(cls);
+        free(script);
+        free(var);
+        if (flag1.frame) {
+            flag1.frame->flag1 = flag1.saved;
+            flag1.frame = NULL;
+            app_sync_frame_to_ui(app);
+        }
     }
-    CHECK(pressed > 4);
+    fprintf(stderr, "shell: scan: %d entries (%d presses intended, %d traced, %d variable only, %d prepared, %d "
+                    "missing), "
+                    "%zu buttons (%d presses intended, %d traced, %d variable only, %d prepared, %d gone, %d missing, "
+                    "%d left to their own test)\n",
+            entries, menus.intended, menus.traced, menus.variable_only, menus.prepared, menus.missing, buttons.n,
+            btns.intended, btns.traced, btns.variable_only, btns.prepared, btns.vanished, btns.missing,
+            btns.dedicated);
+    CHECK_INT_EQ(btns.failed, 0);
+    CHECK_INT_EQ(btns.vanished, 0);
+    CHECK_INT_EQ(btns.missing, 0);
+    CHECK_INT_EQ(btns.traced + btns.variable_only, btns.intended); /* every intended press ran, once each */
+    CHECK(btns.prepared >= 1);          /* flag1 -> atck, and Undo or Redo when the presses before left them disabled */
+    CHECK_INT_EQ(btns.dedicated, 1);    /* Separate per strength */
+    CHECK(btns.traced > 4);
     CHECK(root_alive(tk));
     strlist_free(&buttons);
     CHECK(!app_rebuild_running(app));
@@ -1666,6 +1870,7 @@ void suite_shell(void)
     test_the_root_focus_in_reads_windows_again_on_follow();
     test_the_save_entry_runs_save();
     test_the_stage_6_entries_and_buttons_reach_their_functions();
+    test_the_scan_counts_only_presses_that_ran();
     test_every_entry_and_button_runs_and_none_is_not_built_yet();
     test_the_pane_menu_cycles_focus();
     test_the_state_menu_steps_between_actions();

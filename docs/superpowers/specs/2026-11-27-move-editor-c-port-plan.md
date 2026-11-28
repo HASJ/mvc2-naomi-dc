@@ -136,9 +136,9 @@ After it: sprite and boxes are drawn, boxes move and resize with the mouse and t
 
 ### Stage 7: both editors side by side
 
-- [] 7.1 `move_editor_c.bat` starts `tools\c\build\move_editor.exe --repo` and says how to build it when it is missing.
-- [] 7.2 A check walks every menu entry and toolbar button: none answers "Not built yet".
-- [] 7.3 Nozzle lists every case of the Python test files that build a window, each with its C check or the reason it has none: `tools/c/editor/tests/ported_cases.md`. A behaviour with neither gets its check.
+- [x] 7.1 `move_editor_c.bat` starts `tools\c\build\move_editor.exe --repo` and says how to build it when it is missing.
+- [x] 7.2 A check walks every menu entry and toolbar button: none answers "Not built yet".
+- [x] 7.3 Nozzle lists every case of the Python test files that build a window, each with its C check or the reason it has none: `tools/c/editor/tests/ported_cases.md`. A behaviour with neither gets its check.
 - [] 7.4 One full run of `tools_c_tests` and `move_editor_tests` on the committed head.
 - [] 7.5 **Your check** on real work, with both launchers. What you find is corrected before stage 8.
 
