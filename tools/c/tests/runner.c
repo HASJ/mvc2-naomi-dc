@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "src_stage.h"
 #include "test.h"
 #include "util.h"
 
@@ -89,6 +90,8 @@ int main(int argc, char **argv)
     for (size_t i = 0; i < sizeof suites / sizeof suites[0]; i++) {
         int c0, f0;
         if (!wanted(suites[i].name, argc - 1, argv + 1)) continue;
+        /* Every suite starts with source mirrors inside its test workspace. */
+        src_stage_set_temp_dir(test_tmp());
         c0 = test_checks;
         f0 = test_failures;
         suites[i].run();
@@ -97,6 +100,7 @@ int main(int argc, char **argv)
         total_failures += test_failures - f0;
         ran++;
     }
+    src_stage_set_temp_dir(NULL);
     if (ran == 0) {
         printf("no suite matches the filters\n");
         return 1;

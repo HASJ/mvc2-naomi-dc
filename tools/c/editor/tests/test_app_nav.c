@@ -10,7 +10,6 @@
 
 #include "app.h"
 #include "c_data.h"
-#include "calc_core.h"
 #include "editor_data.h"
 #include "move_catalog.h"
 #include "pyjson.h"
@@ -73,14 +72,16 @@ static Tkc *open_tk(void)
 }
 
 /* one withdrawn Tkc and App, or a failed check and a return */
-#define OPEN(tk, app)                     \
+#define OPEN_WITH(tk, app, start)         \
     Tkc *tk = open_tk();                  \
     if (!tk) {                            \
         CHECK(0);                         \
         return;                           \
     }                                     \
     app_theme_uses_dark = fake_dark;      \
-    App *app = app_new(tk, test_root())
+    App *app = (start)
+
+#define OPEN(tk, app) OPEN_WITH(tk, app, app_new(tk, test_root()))
 
 static void close_all(Tkc *tk, App *app)
 {
@@ -703,10 +704,24 @@ static void test_09b_redirected_normal_shows_its_chain(void)
 
 /* ---- the Move and version choices ---- */
 
-/* No catalog: the Move dropdown reads (None), the version one All versions */
+/* Force the first source-stage open to fail before it can publish any character data. */
+static App *open_without_character(Tkc *tk)
+{
+    char *missing = util_path_join(test_tmp(), "app_nav_no_such_folder/sub");
+    src_stage_set_temp_dir(missing);
+    App *app = app_new(tk, test_root());
+    src_stage_set_temp_dir(test_tmp());
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Could not load 00: Ryu: "));
+    CHECK(strstr(tkc_var_get(tk, app->var_status), missing) != NULL);
+    free(missing);
+    return app;
+}
+
+/* No catalog: the Move dropdown reads (None), the version one All versions. */
 static void test_the_dropdowns_without_a_character(void)
 {
-    OPEN(tk, app);
+    OPEN_WITH(tk, app, open_without_character(tk));
+    char *status = util_xstrdup(tkc_var_get(tk, app->var_status));
     app_refresh_move_dropdown(app);
     CHECK_INT_EQ(choice_model_count(&app->cb_move), 1);
     CHECK_STR_EQ(choice_model_at(&app->cb_move, 0), "(None)");
@@ -725,7 +740,8 @@ static void test_the_dropdowns_without_a_character(void)
     app_add_hit_data_entry(app);
     CHECK(!app_jump_to_state(app, 0, 0, true));
     CHECK(app->current_action == NULL);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status);
+    free(status);
     close_all(tk, app);
 }
 
@@ -1235,8 +1251,6 @@ static void test_null_arguments(void)
 
 void suite_app_nav(void)
 {
-    calc_root_set(test_root()); /* the editor program sets it (editor_data.h), as gen_movelists does */
-    src_stage_set_temp_dir(test_tmp());
     test_load_char_fills_the_model();
     test_a_failed_load_keeps_the_old_character();
     test_33_unsaved_override_edits_count_as_unsaved();
@@ -1266,6 +1280,4 @@ void suite_app_nav(void)
     test_unsaved_areas_and_the_status_bar();
     test_has_attack_hitbox_and_pick_primary_state();
     test_null_arguments();
-    /* The temp folder stays test_tmp(): calc_root cannot be unset, so a later suite's load works, and its mirror
-     * must go under test_tmp(), not the system's temporary folder. */
 }

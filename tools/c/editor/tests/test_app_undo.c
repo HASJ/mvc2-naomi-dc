@@ -10,7 +10,6 @@
 
 #include "app.h"
 #include "c_data.h"
-#include "calc_core.h"
 #include "char_props.h"
 #include "constants.h"
 #include "move_catalog.h"
@@ -64,20 +63,13 @@ static void close_all(Tkc *tk, App *app)
 {
     app_free(app);
     tkc_free(tk);
-    src_stage_set_temp_dir(test_tmp()); /* a later suite's load mirrors under test_tmp() too */
     CHECK_INT_EQ(errors, 0);
     errors = 0;
 }
 
-/* Loads a character through the real loader (app_nav.c). Its source mirror goes under test_tmp(), and the
- * calculator's root is set as the editor program sets it. */
+/* The runner puts source mirrors under test_tmp(). */
 static void load_model(App *app, int char_id)
 {
-    char *mirror_dir = util_path_join(test_tmp(), "app_undo_mirrors");
-    util_mkdirs(mirror_dir);
-    src_stage_set_temp_dir(mirror_dir);
-    free(mirror_dir);
-    calc_root_set(test_root());
     CHECK(app_load_char(app, char_id, false));
     CHECK(app->char_data != NULL && app->saved_baseline != NULL);
 }

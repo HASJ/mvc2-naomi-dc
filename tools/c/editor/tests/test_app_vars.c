@@ -9,6 +9,7 @@
 #include "c_data.h"
 #include "constants.h"
 #include "pyjson.h"
+#include "src_stage.h"
 #include "test.h"
 #include "theme.h"
 #include "tkc.h"
@@ -46,14 +47,32 @@ static Tkc *open_tk(void)
 }
 
 /* one withdrawn Tkc and App, or a failed check and a return */
-#define OPEN(tk, app)                     \
+#define OPEN_WITH(tk, app, start)         \
     Tkc *tk = open_tk();                  \
     if (!tk) {                            \
         CHECK(0);                         \
         return;                           \
     }                                     \
     app_theme_uses_dark = fake_dark;      \
-    App *app = app_new(tk, test_root())
+    App *app = (start)
+
+#define OPEN(tk, app) OPEN_WITH(tk, app, app_new(tk, test_root()))
+
+/* A failed first load leaves the model and variables at their construction defaults. */
+static App *open_without_character(Tkc *tk)
+{
+    char *missing = util_path_join(test_tmp(), "app_vars_no_such_folder/sub");
+    src_stage_set_temp_dir(missing);
+    App *app = app_new(tk, test_root());
+    src_stage_set_temp_dir(test_tmp());
+    StrBuf status;
+    sb_init(&status);
+    sb_printf(&status, "Could not load 00: Ryu: cannot create %s", missing);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status.s);
+    sb_free(&status);
+    free(missing);
+    return app;
+}
 
 static void close_all(Tkc *tk, App *app)
 {
@@ -81,7 +100,7 @@ typedef struct {
 
 static void test_every_variable_has_its_python_default(void)
 {
-    OPEN(tk, app);
+    OPEN_WITH(tk, app, open_without_character(tk));
     char bounce[200];
     snprintf(bounce, sizeof bounce, "0: %s (%s)", constants_bounce_props[0].name, constants_bounce_props[0].desc);
     const Want want[] = {
@@ -208,7 +227,7 @@ static void test_every_variable_has_its_python_default(void)
         {app->var_hd_unk15, "hd_unk15", "0"},
         {app->var_hd_unk1a0, "hd_unk1a0", "0"},
         {app->var_hd_unk1a1, "hd_unk1a1", "0"},
-        {app->var_status, "status", "Ready."},
+        {app->var_status, "status", NULL}, /* error text checked by open_without_character */
         {app->var_theme, "theme", "follow"}, /* theme_new(tk, "follow", ...) */
     };
     size_t n = sizeof want / sizeof want[0];
@@ -217,7 +236,7 @@ static void test_every_variable_has_its_python_default(void)
     for (size_t i = 0; i < n; i++) {
         snprintf(full, sizeof full, "::mv::%s", want[i].name);
         CHECK_STR_EQ(want[i].field, full);
-        check_var(tk, want[i].field, want[i].value);
+        if (want[i].value) check_var(tk, want[i].field, want[i].value);
     }
     CHECK_STR_EQ(constants_guard_type_name(0), tkc_var_get(tk, "::mv::hd_guard"));
     CHECK(strlen(tkc_var_get(tk, "::mv::hd_strength")) > 0);
@@ -287,11 +306,12 @@ static void test_the_choice_models(void)
     CHECK_STR_EQ(app->cb_move.var, app->var_move);
     CHECK_STR_EQ(app->cb_version.var, app->var_version);
     CHECK_STR_EQ(app->cb_atck.var, app->var_atck);
-    CHECK_INT_EQ(choice_model_count(&app->cb_action), 0);
-    CHECK_INT_EQ(choice_model_count(&app->cb_move), 0);
-    CHECK_INT_EQ(choice_model_count(&app->cb_version), 0);
-    CHECK_INT_EQ(choice_model_count(&app->cb_atck), 0);
-    CHECK_INT_EQ(choice_model_current(&app->cb_action), -1);
+    /* Ryu's startup choices include category headers and the all-moves row. */
+    CHECK_INT_EQ(choice_model_count(&app->cb_action), 242);
+    CHECK_INT_EQ(choice_model_count(&app->cb_move), 50);
+    CHECK_INT_EQ(choice_model_count(&app->cb_version), 1);
+    CHECK_INT_EQ(choice_model_count(&app->cb_atck), 128);
+    CHECK_INT_EQ(choice_model_current(&app->cb_action), 0);
     close_all(tk, app);
 }
 
@@ -321,7 +341,7 @@ static void test_no_variable_name_has_a_number_after_a_dot(void)
 
 static void test_the_state_of_init(void)
 {
-    OPEN(tk, app);
+    OPEN_WITH(tk, app, open_without_character(tk));
     CHECK(app->char_data == NULL);
     CHECK(app->char_catalog == NULL);
     CHECK(app->pl_archive == NULL);
@@ -371,9 +391,13 @@ static void test_the_state_of_init(void)
     CHECK_STR_EQ(app->live_default_bg, theme_c(app->theme, "field_bg"));
     CHECK(app->backup_mgr.repo_root != NULL);
     CHECK(!app->suppress_callbacks);
-    CHECK(app->sg_tree == NULL && app->sash_after == NULL);
+    CHECK(app->sg_tree == NULL);
     CHECK(app->canvas == NULL && app->insp == NULL && app->timeline == NULL);
     CHECK_INT_EQ(app->acts_meta.n, 0);
+    CHECK(app_capture_snapshot(app) == NULL);
+    app_snapshot_free(NULL);
+    app_push_undo(app);
+    CHECK_INT_EQ(app->undo_stack.n, 0);
     close_all(tk, app);
 }
 
@@ -438,32 +462,12 @@ static int children(Tkc *tk, const char *w)
     return n;
 }
 
-/* What a load or a refresh calls: nothing happens and the status line stays "Ready." */
+/* The later stages' silent hooks leave the loaded editor alone. */
 static void test_the_silent_stubs_do_nothing(void)
 {
     OPEN(tk, app);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
-    /* app_undo */
-    CHECK(app_capture_snapshot(app) == NULL);
-    app_snapshot_free(NULL);
-    app_push_undo(app);
-    CHECK_INT_EQ(app->undo_stack.n, 0);
-    app_update_undo_buttons(app);
-    app_undo(app);
-    app_redo(app);
-    app_discard_selected_action(app);
-    /* app_tree and app_keys */
-    app_build_move_workspace(app, app->ws_move);
-    app_populate_move_tree(app);
-    app_sync_tree_highlight(app);
-    CHECK(!app_apply_saved_sashes(app));
-    PyJson *sashes = pyjson_new_object();
-    app_read_sashes(app, sashes);
-    pyjson_free(sashes);
-    app_bind_shortcuts(app);
-    CHECK(!app_press_key(app, "Control-s", NULL, 0));
-    app_cycle_pane(app, 1);
-    app_step_state(app, -1);
+    const char *status = "Loaded 00: Ryu (233 animations/states, 11 moves)";
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status);
     /* stage 4 */
     app_build_centre(app, app->ws_move);
     app_build_dock(app, app->ws_move);
@@ -489,8 +493,9 @@ static void test_the_silent_stubs_do_nothing(void)
     app_refresh_override_panel(app);
     app_apply_overrides_to_page(app);
     app_build_gauge_workspace(app, app->ws_gauge);
-    for (int i = 0; i < 5; i++) CHECK_INT_EQ(children(tk, app->workspace_pages[i]), 0);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    CHECK(children(tk, app->workspace_pages[0]) > 0);
+    for (int i = 1; i < 5; i++) CHECK_INT_EQ(children(tk, app->workspace_pages[i]), 0);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status);
     close_all(tk, app);
 }
 
@@ -602,7 +607,8 @@ static void test_the_reachable_stubs_say_not_built(void)
 /* _get_frame_box, _current_frames and _current_frame are real: they read char_data and current_seq */
 static void test_the_frame_readers(void)
 {
-    OPEN(tk, app);
+    App fixture = {0};
+    App *app = &fixture;
     FrameBox *fb = app_get_frame_box(app, 0);
     FrameBox zero = {0};
     CHECK(fb != NULL);
@@ -614,7 +620,8 @@ static void test_the_frame_readers(void)
     CHECK_INT_EQ(n, 0);
     CHECK(app_current_frame(app) == NULL);
 
-    app->char_data = util_xcalloc(1, sizeof *app->char_data); /* app_vars_free frees it */
+    CharSourceData data = {0};
+    app->char_data = &data;
     FrameBox a = {0}, b = {0};
     a.atck_box = 1;
     b.atck_box = 2;
@@ -651,7 +658,7 @@ static void test_the_frame_readers(void)
     CHECK_INT_EQ(app->current_frame_idx, 0);
     app->current_seq = NULL;
     VEC_FREE(&seq.items);
-    close_all(tk, app);
+    VEC_FREE(&data.frame_boxes);
 }
 
 static int fired;
@@ -684,8 +691,8 @@ static void test_app_free_before_and_after_tkc_free(void)
         errors = 0;
     }
     {
-        /* the tree's hook cancels its timer on a live Tk: the update after it runs nothing */
-        OPEN(tk, app);
+        /* Free an unpopulated tree before pumping Tk to check that its timer was cancelled. */
+        OPEN_WITH(tk, app, open_without_character(tk));
         tkc_after(tk, &app->sash_after, 0, count_fire, NULL);
         app_tree_free(app);
         CHECK(app->sash_after == NULL);

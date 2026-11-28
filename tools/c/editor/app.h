@@ -1,10 +1,10 @@
 /* The move editor's App (tools/move_editor/app.py's MoveEditorApp): one flat struct and the functions its sections call
  * across files.
  *
- * The shell (app_shell.c, stages 1 and 2) is the main window with its menus, toolbar, status bar and five empty
- * workspaces, the light and dark theme, and the state remembered between runs. A menu entry or button whose command
- * belongs to a later stage sets the status line to "Not built yet: <label>."; File > Quit, View > Workspace and
- * View > Theme work.
+ * The shell (app_shell.c) is the main window with its menus, toolbar, status bar and five workspaces, the light and
+ * dark theme, and the state remembered between runs. Stage 3 fills the Move workspace's frame (the four panes, the
+ * move tree and its foot), loads a character, and binds the keys; the other four workspaces are empty. A menu entry,
+ * button or key whose command belongs to a later stage sets the status line to "Not built yet: <label>.".
  *
  * The other sections each have one C file (the port plan's table) and declare their fields in their own
  * app_<section>_fields.inc (char_panel_fields.inc for char_panel.c), included inside struct App below. The state of
@@ -17,18 +17,15 @@
  * Where the C differs from the Python:
  *   - _on_theme reaches the shell (theme_recolor(th, "."), var_theme) and updates tooltip colours
  *     (tips_set_colors with tip_bg / tip_fg); toolbar and status bar tooltips, tooltips_apply and key_add_hints run
- *     during app_new; Help > Keyboard Shortcuts opens key_help, while Find, Go to and Move tree menu entries keep
- *     "Not built yet: <label>." until Stage 3 mounts move_tree;
- *   - app_new sets the character box and the status bar to character 00 without loading its data (app_load_char is
- *     not called yet), and a remembered character does the same;
- *   - the four remembered keys no panel applies yet (tree_search, inspector, folded, sashes) are kept as read
- *     (state_kept) and written back unchanged by app_state_snapshot;
- *   - a character picked in the toolbar's box sets the same three things; a palette or a form picked sets the status
- *     line to "Not built yet: Palette." or "Not built yet: Form.";
+ *     during app_new; Help > Keyboard Shortcuts opens key_help;
+ *   - app_new sets the character box and the status bar to character 00 before it loads that character
+ *     (app_load_char), so both name a character when the load cannot run; it also gives the calculator its root
+ *     (calc_root_set(repo_root)), which the Python's modules find by themselves;
+ *   - the two remembered keys no panel applies yet (inspector, folded) are kept as read (state_kept) and written
+ *     back unchanged by app_state_snapshot; with no move tree the snapshot's tree_search is "" and a restored one is
+ *     not applied;
  *   - the menubar is made with -tearoff 0: tk.Menu(root) has no tear-off entry under the Tk 9 the Python editor runs
  *     on, while Tk 8.6 adds one at index 0 by default, which would move every entry of the menubar by one;
- *   - no keyboard shortcut is bound yet (app_bind_shortcuts is not called yet); the menus show the keymap's
- *     accelerators;
  *   - a remembered zoomed window is zoomed at once only when the root is in the normal state: a withdrawn or iconic
  *     root (the tests, a hidden or minimised start) would be shown by "wm state . zoomed" (it waits: see below);
  *   - app_find_repo_root tries the folder three above the program's folder (tools/c/build/move_editor.exe gives the

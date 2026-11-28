@@ -10,6 +10,7 @@
 #include "key_actions.h"
 #include "keymap.h"
 #include "move_tree_view.h"
+#include "src_stage.h"
 #include "state_groups.h"
 #include "test.h"
 #include "theme.h"
@@ -855,8 +856,14 @@ static void test_no_tree(void)
         CHECK(0);
         return;
     }
+    char *missing = util_path_join(test_tmp(), "key_actions_no_such_folder/sub");
+    src_stage_set_temp_dir(missing);
     App *app = open_app(tk);
-    CHECK(app->move_tree == NULL);
+    src_stage_set_temp_dir(test_tmp());
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Could not load 00: Ryu: "));
+    CHECK(strstr(tkc_var_get(tk, app->var_status), missing) != NULL);
+    free(missing);
+    CHECK(app->move_tree != NULL && move_tree_view_tree(app->move_tree) == NULL);
     MtvMatches res = key_goto_results(app, "");
     CHECK_INT_EQ(res.n, 0);
     mtv_matches_free(&res);

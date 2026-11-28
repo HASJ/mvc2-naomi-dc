@@ -203,7 +203,9 @@ static void test_the_window_and_the_status_bar(void)
     OPEN(tk, app);
     CHECK_STR_EQ(R("wm", "title", "."), "UMvSC2 Move Property & Hitbox Editor (mvc2-naomi-dc)");
     CHECK_STR_EQ(R("wm", "minsize", "."), "1200 740");
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    const char *status = tkc_var_get(tk, app->var_status);
+    if (app->char_data) CHECK(util_startswith(status, "Loaded 00: "));
+    else CHECK_STR_EQ(status, "Ready.");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_dirty), "No unsaved changes");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "00: Ryu");
     char *path = util_path_join(test_root(), "VERSION");
@@ -394,7 +396,7 @@ static void test_five_workspaces(void)
         CHECK_STR_EQ(R("winfo", "class", app->workspace_pages[i]), "TFrame");
         CHECK_STR_EQ(R(app->workspace_pages[i], "cget", "-padding"), padding[i]);
         TKC(tk, "winfo", "children", app->workspace_pages[i]);
-        CHECK_STR_EQ(tkc_result(tk), ""); /* the pages are empty in this stage */
+        CHECK_STR_EQ(tkc_result(tk), i == 0 ? app->move_vp : ""); /* stage 3 builds the Move workspace only */
     }
     CHECK_STR_EQ(selected_tab(app), "Move");
     close_all(tk, app);
@@ -716,13 +718,40 @@ static void test_an_unported_command_says_so(void)
     close_all(tk, app);
 }
 
-/* every other menu entry, the toolbar's buttons and the palette and form boxes say "Not built yet" */
+/* the menu entries whose command stage 3 runs (app_shell.c's top comment) */
+static const char *const STAGE3_ENTRIES[14] = {
+    "reload",    "undo",      "redo",      "redo_alt",    "find",       "goto",       "discard",
+    "pane_next", "pane_prev", "tree_pick", "tree_fold", "tree_unfold", "state_prev", "state_next",
+};
+
+static bool is_stage3_entry(App *app, const Entry *e)
+{
+    for (int i = 0; i < 14; i++) {
+        const char *menu;
+        int index;
+        if (app_menu_entry(app, STAGE3_ENTRIES[i], &menu, &index) && !strcmp(menu, e->menu) && index == e->index)
+            return true;
+    }
+    return false;
+}
+
+/* a question a stage 3 command asks is answered No (Cancel), so no native dialog opens */
+static TkcMsgResult answer_no(void *ctx, TkcMsgKind kind, const char *parent, const char *title, const char *msg)
+{
+    (void)ctx;
+    (void)parent;
+    (void)title;
+    (void)msg;
+    return kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : kind == TKC_MSG_YESNO ? TKC_MSG_NO : TKC_MSG_OK;
+}
+
+/* Later menu entries and toolbar buttons announce their stub; the stage 3 commands have their own cases. */
 static void test_every_later_command_says_so(void)
 {
     OPEN(tk, app);
     Entries es = {0};
     walk(tk, app->menubar, 0, &es);
-    int walked = 0;
+    int walked = 0, live = 0;
     for (size_t i = 0; i < es.n; i++) {
         const Entry *e = &es.v[i];
         if (strcmp(e->type, "command") || !strcmp(e->label, "Quit") || !strcmp(e->label, "Keyboard Shortcuts"))
@@ -730,6 +759,10 @@ static void test_every_later_command_says_so(void)
         bool works = false;
         for (int t = 0; t < 5; t++) works = works || (e->depth == 2 && !strcmp(e->label, APP_WORKSPACE_TITLES[t]));
         if (works) continue;
+        if (is_stage3_entry(app, e)) {
+            live++;
+            continue;
+        }
         app_set_status(app, "Ready.");
         invoke(tk, e->menu, e->index);
         char want[96];
@@ -737,7 +770,8 @@ static void test_every_later_command_says_so(void)
         CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
         walked++;
     }
-    CHECK_INT_EQ(walked, 52); /* 59 commands, less Quit, Keyboard Shortcuts, and the five workspaces */
+    CHECK_INT_EQ(live, 14);
+    CHECK_INT_EQ(walked, 38); /* 59 commands, less Quit, Keyboard Shortcuts, the five workspaces and the 14 above */
     for (size_t i = 0; i < es.n; i++) { /* the checkbutton keeps its variable */
         if (strcmp(es.v[i].type, "checkbutton")) continue;
         app_set_status(app, "Ready.");
@@ -749,48 +783,158 @@ static void test_every_later_command_says_so(void)
     }
     entries_free(&es);
 
-    const char *btns[4] = {app->btn_undo, app->btn_redo, app->btn_save, app->btn_test_game};
-    const char *texts[4] = {"Undo", "Redo", "Save", "Test in Game"};
-    for (int i = 0; i < 4; i++) {
-        app_set_status(app, "Ready.");
-        TKC(tk, btns[i], "invoke"); /* Undo and Redo are disabled: nothing runs */
-        if (i >= 2) {
-            char want[64];
-            snprintf(want, sizeof want, "Not built yet: %s.", texts[i]);
-            CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
-            continue;
-        }
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
-        TKC(tk, btns[i], "configure", "-state", "normal");
-        TKC(tk, btns[i], "invoke");
-        char want[64];
-        snprintf(want, sizeof want, "Not built yet: %s.", texts[i]);
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
-    }
     app_set_status(app, "Ready.");
-    TKC(tk, "event", "generate", app->cb_pal, "<<ComboboxSelected>>");
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Palette.");
-    TKC(tk, "event", "generate", app->cb_form, "<<ComboboxSelected>>");
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Form.");
+    TKC(tk, app->btn_undo, "invoke");
+    TKC(tk, app->btn_redo, "invoke");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    TKC(tk, app->btn_save, "invoke");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Save.");
+    TKC(tk, app->btn_test_game, "invoke");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Test in Game.");
     close_all(tk, app);
 }
 
-/* the character box: a pick sets the character, the box and the status bar (its data is a later stage) */
+typedef struct {
+    const char *command;
+    int calls;
+} CommandCount;
+
+static void count_command(void *ctx, int argc, const char *const *argv)
+{
+    CommandCount *count = ctx;
+    if (argc > 0 && !strcmp(argv[0], count->command)) count->calls++;
+}
+
+/* A silent stage 3 stub has no UI effect. Trace the Tcl callback installed by the shell. */
+
+static void invoke_traced(App *app, const char *name)
+{
+    Tkc *tk = app->tk;
+    const char *menu;
+    int index;
+    bool found = app_menu_entry(app, name, &menu, &index);
+    CHECK(found);
+    if (!found) return;
+    char idx[16];
+    snprintf(idx, sizeof idx, "%d", index);
+    char *command = util_xstrdup(R(menu, "entrycget", idx, "-command"));
+    CommandCount count = {command, 0};
+    const char *trace = tkc_command_args(tk, NULL, count_command, &count);
+    bool traced = *command && TKC_TRY(tk, "trace", "add", "execution", command, "enter", trace);
+    CHECK(traced);
+    if (traced) {
+        invoke(tk, menu, index);
+        TKC(tk, "trace", "remove", "execution", command, "enter", trace);
+        CHECK_INT_EQ(count.calls, 1);
+    }
+    TKC(tk, "rename", trace, "");
+    free(command);
+}
+
+static void test_the_pane_menu_cycles_focus(void)
+{
+    OPEN(tk, app);
+    const char *names[] = {"pane_next", "pane_prev"};
+    for (size_t i = 0; i < 2; i++) {
+        TKC(tk, app->workspaces, "select", app->ws_gauge);
+        app_cycle_pane(app, i == 0 ? 1 : -1);
+        char *expected = util_xstrdup(selected_tab(app)); /* the stub leaves Gauge tables selected */
+        TKC(tk, app->workspaces, "select", app->ws_gauge);
+        invoke_traced(app, names[i]);
+        CHECK_STR_EQ(selected_tab(app), expected);
+        free(expected);
+    }
+    close_all(tk, app);
+}
+
+static void test_the_state_menu_steps_between_actions(void)
+{
+    OPEN(tk, app);
+    bool can_step = app->filtered_actions.n >= 2;
+    CHECK(can_step); /* needs app_nav */
+    const ActionEntry *prev = NULL, *next = NULL;
+    if (can_step) {
+        prev = app->filtered_actions.v[0];
+        next = app->filtered_actions.v[1];
+        app_select_action(app, next, false);
+        app->current_move = NULL;
+        app->current_editor_move = NULL;
+    }
+    invoke_traced(app, "state_prev");
+    if (can_step) CHECK(app->current_action == prev); /* needs app_nav */
+    app->current_move = NULL;
+    app->current_editor_move = NULL;
+    invoke_traced(app, "state_next");
+    if (can_step) CHECK(app->current_action == next); /* needs app_nav */
+    close_all(tk, app);
+}
+
+static void test_undo_and_redo_move_snapshots_and_update_the_buttons(void)
+{
+    OPEN(tk, app);
+    /* Stack transitions need a loaded character and the real app_undo.c. */
+    app_push_undo(app);
+    CHECK_STR_EQ(R(app->btn_undo, "cget", "-state"), "normal"); /* needs app_nav */
+    const char *redo[] = {"redo", "redo_alt"};
+    for (size_t i = 0; i < 3; i++) {
+        if (i < 2) invoke_named(app, "undo");
+        else TKC(tk, app->btn_undo, "invoke");
+        CHECK(app->undo_stack.n == 0 && app->redo_stack.n == 1); /* needs app_nav */
+        CHECK(!strcmp(R(app->btn_undo, "cget", "-state"), "disabled") &&
+              !strcmp(R(app->btn_redo, "cget", "-state"), "normal")); /* needs app_nav */
+
+        if (i < 2) invoke_named(app, redo[i]);
+        else TKC(tk, app->btn_redo, "invoke");
+        CHECK(app->undo_stack.n == 1 && app->redo_stack.n == 0); /* needs app_nav */
+        CHECK(!strcmp(R(app->btn_undo, "cget", "-state"), "normal") &&
+              !strcmp(R(app->btn_redo, "cget", "-state"), "disabled")); /* needs app_nav */
+    }
+    close_all(tk, app);
+}
+
+static void test_reload_and_discard_menu_entries(void)
+{
+    OPEN(tk, app);
+    tkc_set_msg_hook(tk, answer_no, NULL);
+    app_set_status(app, "Ready.");
+    invoke_named(app, "reload");
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Loaded 00: ")); /* needs app_nav */
+    invoke_named(app, "discard");
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Discarded unsaved changes for [")); /* needs app_nav */
+    close_all(tk, app);
+}
+
+static void test_the_palette_and_form_boxes_change_the_preview(void)
+{
+    OPEN(tk, app);
+    TKC(tk, app->cb_pal, "current", "2");
+    TKC(tk, "event", "generate", app->cb_pal, "<<ComboboxSelected>>");
+    CHECK_INT_EQ(app->palette_idx, 2); /* needs app_nav */
+
+    app_load_char(app, 0x01, false); /* Zangief has a second form. */
+    if (app->char_id == 0x01) TKC(tk, app->cb_form, "current", "1");
+    TKC(tk, "event", "generate", app->cb_form, "<<ComboboxSelected>>");
+    CHECK_INT_EQ(app->form_idx, 1); /* needs app_nav */
+    close_all(tk, app);
+}
+
+/* the character box: a pick loads the character (app_on_char_selected) and shows it in the box and the status bar */
 static void test_a_picked_character_is_shown(void)
 {
     OPEN(tk, app);
     tkc_var_set(tk, app->var_char, "1E: Iceman"); /* what picking the row sets */
     TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>");
-    CHECK_INT_EQ(app->char_id, 0x1e);
+    CHECK_INT_EQ(app->char_id, 0x1e); /* needs app_nav */
     const ConstChar *c = constants_char_by_id(0x1e);
-    char want[64];
+    char want[64], loaded[80];
     snprintf(want, sizeof want, "1E: %s", c ? c->name : "?");
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_char), want);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), want);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    snprintf(loaded, sizeof loaded, "Loaded %s (", want);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_char), want);    /* needs app_nav */
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), want); /* needs app_nav */
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), loaded)); /* needs app_nav */
     tkc_var_set(tk, app->var_char, "");
     TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>"); /* nothing picked: nothing changes */
-    CHECK_INT_EQ(app->char_id, 0x1e);
+    CHECK_INT_EQ(app->char_id, 0x1e); /* needs app_nav */
     close_all(tk, app);
 }
 
@@ -802,12 +946,16 @@ static void test_menu_state_enables_and_disables_an_entry(void)
     CHECK(app_menu_entry(app, "undo", &menu, &index));
     char idx[16];
     snprintf(idx, sizeof idx, "%d", index);
+    CHECK_STR_EQ(R(menu, "entrycget", idx, "-state"), "disabled");
+    app_push_undo(app); /* there is now a snapshot to undo */
     CHECK_STR_EQ(R(menu, "entrycget", idx, "-state"), "normal");
     app_menu_state(app, "undo", false);
     CHECK_STR_EQ(R(menu, "entrycget", idx, "-state"), "disabled");
     app_set_status(app, "Ready.");
     TKC(tk, menu, "invoke", idx); /* a disabled entry runs nothing */
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    CHECK_INT_EQ(app->undo_stack.n, 1);
+    CHECK_INT_EQ(app->redo_stack.n, 0);
     app_menu_state(app, "undo", true);
     CHECK_STR_EQ(R(menu, "entrycget", idx, "-state"), "normal");
     app_menu_state(app, "no_such_entry", false); /* nothing */
@@ -903,7 +1051,7 @@ static void test_state_round_trips_through_the_editor(void)
     CHECK(saved != NULL);
     if (saved) {
         const PyJson *v = pyjson_obj_get(saved, "char");
-        CHECK(v && pyjson_type(v) == PYJSON_INT && pyjson_get_int(v) == 1);
+        CHECK(v && pyjson_type(v) == PYJSON_INT && pyjson_get_int(v) == 1); /* needs app_nav */
         v = pyjson_obj_get(saved, "theme");
         CHECK(v && pyjson_type(v) == PYJSON_STRING && !strcmp(pyjson_get_str(v), "dark"));
         v = pyjson_obj_get(saved, "workspace");
@@ -934,13 +1082,13 @@ static void test_state_round_trips_through_the_editor(void)
     CHECK_INT_EQ(app->char_id, 0);
     PyJson *got = app_restore_state(app, NULL);
     const PyJson *c = pyjson_obj_get(got, "char");
-    CHECK(c && pyjson_type(c) == PYJSON_INT && pyjson_get_int(c) == 1);
+    CHECK(c && pyjson_type(c) == PYJSON_INT && pyjson_get_int(c) == 1); /* needs app_nav (the saved char) */
     PyJson *want = json("{\"w\": 1500, \"h\": 900, \"x\": 55, \"y\": 66}");
     CHECK(pyjson_equal(pyjson_obj_get(got, "window"), want));
     pyjson_free(want);
     pyjson_free(got);
-    CHECK_INT_EQ(app->char_id, 1);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");
+    CHECK_INT_EQ(app->char_id, 1);                                      /* needs app_nav */
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");     /* needs app_nav */
     CHECK_STR_EQ(theme_mode(app->theme), "dark");
     CHECK_STR_EQ(selected_tab(app), "Assists & Timers");
     tkc_update(tk);
@@ -1082,7 +1230,7 @@ static void test_the_window_geometry_parser_reads_negative_positions(void)
     CHECK_INT_EQ(y, 2147483647);
 }
 
-/* the plan's case */
+/* the plan's case: stage 3 applies tree_search and the sashes, and keeps what it cannot apply (inspector, folded) */
 static void test_what_the_shell_cannot_apply_is_kept(void)
 {
     OPEN(tk, app);
@@ -1093,13 +1241,25 @@ static void test_what_the_shell_cannot_apply_is_kept(void)
     pyjson_free(raw);
     PyJson *got = app_restore_state(app, all);
     CHECK(pyjson_equal(got, all));
-    CHECK_INT_EQ(app->char_id, 1);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");
+    CHECK_INT_EQ(app->char_id, 1);                                  /* needs app_nav */
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief"); /* needs app_nav */
     CHECK_STR_EQ(theme_mode(app->theme), "dark");
     CHECK_STR_EQ(selected_tab(app), "Movelist");
+    CHECK(app->move_tree != NULL);
+    if (app->move_tree) CHECK_STR_EQ(tkc_var_get(tk, move_tree_view_var_search(app->move_tree)), "jump");
+    SmapVal sv;
+    CHECK(smap_get(&app->saved_sashes, "tree", &sv) && sv.i == 300);
+    CHECK(smap_get(&app->saved_sashes, "inspector", &sv) && sv.i == 900);
+    CHECK(smap_get(&app->saved_sashes, "dock", &sv) && sv.i == 500);
+    CHECK(pyjson_obj_get(app->state_kept, "tree_search") == NULL); /* applied, not kept */
+    CHECK(pyjson_obj_get(app->state_kept, "sashes") == NULL);
+    CHECK(pyjson_obj_get(app->state_kept, "inspector") != NULL);
+    CHECK(pyjson_obj_get(app->state_kept, "folded") != NULL);
     PyJson *snap = app_state_snapshot(app);
-    static const char *const keys[7] = {"char", "theme", "workspace", "tree_search", "inspector", "folded", "sashes"};
-    for (int i = 0; i < 7; i++) {
+    const PyJson *sc = pyjson_obj_get(snap, "char");
+    CHECK(sc && pyjson_equal(sc, pyjson_obj_get(all, "char"))); /* needs app_nav */
+    static const char *const keys[6] = {"theme", "workspace", "tree_search", "inspector", "folded", "sashes"};
+    for (int i = 0; i < 6; i++) {
         const PyJson *a = pyjson_obj_get(snap, keys[i]), *b = pyjson_obj_get(all, keys[i]);
         if (!(a && b && pyjson_equal(a, b))) fprintf(stderr, "shell: %s is not kept\n", keys[i]);
         CHECK(a && b && pyjson_equal(a, b));
@@ -1241,21 +1401,63 @@ static void test_help_opens_from_its_menu_entry(void)
     close_all(tk, app);
 }
 
-static void test_find_and_go_to_still_say_not_built_yet(void)
+/* the plan's case, at stage 3: Find and Go to reach the move tree the Move workspace mounts */
+static void test_find_and_go_to_reach_the_move_tree(void)
 {
     OPEN(tk, app);
-    static const char *const entries[5][2] = {
-        {"find", "Not built yet: Find Move."},
-        {"goto", "Not built yet: Go to...."},
-        {"tree_pick", "Not built yet: Select Move."},
-        {"tree_fold", "Not built yet: Fold Row."},
-        {"tree_unfold", "Not built yet: Unfold Row."},
-    };
-    for (size_t i = 0; i < 5; i++) {
-        app_set_status(app, "Ready.");
-        invoke_named(app, entries[i][0]);
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), entries[i][1]);
+    CHECK(app->move_tree != NULL);
+    if (!app->move_tree) {
+        close_all(tk, app);
+        return;
     }
+    const char *search = move_tree_view_ent_search(app->move_tree);
+    move_tree_view_set_search(app->move_tree, "standing");
+    TKC(tk, search, "selection", "clear");
+    TKC(tk, app->workspaces, "select", app->ws_gauge);
+    app_set_status(app, "Ready.");
+    /* A withdrawn root cannot take focus, but Tk still receives the request for the search field. */
+    const char *focus_words[] = {"focus", search};
+    char *focus_cmd = tkc_list(focus_words, 2);
+    CommandCount focus = {focus_cmd, 0};
+    const char *trace = tkc_command_args(tk, NULL, count_command, &focus);
+    TKC(tk, "trace", "add", "execution", "focus", "enter", trace);
+    invoke_named(app, "find");
+    TKC(tk, "trace", "remove", "execution", "focus", "enter", trace);
+    TKC(tk, "rename", trace, "");
+    free(focus_cmd);
+    CHECK_INT_EQ(focus.calls, 1);
+    CHECK_STR_EQ(R(search, "selection", "present"), "1");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Find: type to narrow the move tree, Esc clears the search.");
+    CHECK_STR_EQ(selected_tab(app), "Move");
+    app_set_status(app, "Ready.");
+    invoke_named(app, "goto");
+    CHECK(app->goto_win != NULL);
+    if (app->goto_win) CHECK_STR_EQ(R("winfo", "exists", app->goto_win), "1");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    key_goto_close(app);
+    CHECK(app->goto_win == NULL);
+    close_all(tk, app);
+}
+
+static void test_the_move_tree_menu_folds_and_unfolds_a_folder(void)
+{
+    OPEN(tk, app);
+    CHECK(app->move_tree != NULL);
+    if (!app->move_tree) {
+        close_all(tk, app);
+        return;
+    }
+    const char *tree = move_tree_view_view(app->move_tree);
+    const char *folder = "test_folder";
+    TKC(tk, tree, "insert", "", "end", "-id", folder, "-open", "1");
+    TKC(tk, tree, "insert", folder, "end", "-text", "A move");
+    TKC(tk, tree, "focus", folder);
+    invoke_named(app, "tree_fold");
+    CHECK_STR_EQ(R(tree, "item", folder, "-open"), "0");
+    invoke_named(app, "tree_unfold");
+    CHECK_STR_EQ(R(tree, "item", folder, "-open"), "1");
+    invoke_named(app, "tree_pick");
+    CHECK_STR_EQ(R(tree, "item", folder, "-open"), "0");
     close_all(tk, app);
 }
 
@@ -1273,6 +1475,11 @@ void suite_shell(void)
     test_the_root_focus_in_reads_windows_again_on_follow();
     test_an_unported_command_says_so();
     test_every_later_command_says_so();
+    test_the_pane_menu_cycles_focus();
+    test_the_state_menu_steps_between_actions();
+    test_undo_and_redo_move_snapshots_and_update_the_buttons();
+    test_reload_and_discard_menu_entries();
+    test_the_palette_and_form_boxes_change_the_preview();
     test_a_picked_character_is_shown();
     test_menu_state_enables_and_disables_an_entry();
     test_file_quit_saves_and_closes();
@@ -1292,5 +1499,6 @@ void suite_shell(void)
     test_the_toolbar_and_the_status_bar_have_tips();
     test_the_tip_colours_follow_the_theme();
     test_help_opens_from_its_menu_entry();
-    test_find_and_go_to_still_say_not_built_yet();
+    test_find_and_go_to_reach_the_move_tree();
+    test_the_move_tree_menu_folds_and_unfolds_a_folder();
 }

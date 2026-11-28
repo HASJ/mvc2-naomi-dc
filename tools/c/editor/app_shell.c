@@ -1,5 +1,15 @@
 /* app_shell: the shell of the move editor (tools/move_editor/app.py without its panels); see app.h. The variables of
- * _init_vars and the rest of __init__ are app_vars.c's (app_vars_init); _refresh_statusbar is app_nav.c's. */
+ * _init_vars and the rest of __init__ are app_vars.c's (app_vars_init); _refresh_statusbar is app_nav.c's.
+ *
+ * Stage 3 is wired in: app_new
+ * builds the Move workspace (app_build_move_workspace), binds the shortcuts (app_bind_shortcuts) and loads character
+ * 00 (app_load_char); Reload, Undo, Redo, Discard Action, Find, Go to, Focus pane, Move tree and Previous / Next state
+ * run their app.h functions, as do the character, palette and form boxes and the Undo and Redo buttons; the snapshot
+ * reads tree_search from the move tree and the sashes from the panes, and a restore applies both, so only inspector and
+ * folded are still kept as read (state_kept). Where it differs from app.py, and why:
+ *   - app_new still sets the character box to 00 before app_load_char (set_char), so the box and the status bar name
+ *     a character when the load cannot run;
+ *   - with no move tree (none was built) the snapshot's tree_search is "" and a restored one is not applied. */
 #include "app.h"
 
 #include <limits.h>
@@ -10,6 +20,7 @@
 
 #include <windows.h>
 
+#include "calc_core.h"
 #include "constants.h"
 #include "key_actions.h"
 #include "keymap.h"
@@ -106,13 +117,6 @@ static void not_built(void *ctx)
     sb_free(&sb);
 }
 
-static bool not_built_event(void *ctx, const TkcEvent *ev)
-{
-    (void)ev;
-    not_built(ctx);
-    return false;
-}
-
 /* ---- theme ---- */
 
 /* _on_theme: the shell theme and tooltip colours */
@@ -120,6 +124,7 @@ static void on_theme(void *ctx, Theme *th)
 {
     App *app = ctx;
     theme_recolor(th, ".");
+    if (app->move_tree) move_tree_view_apply_theme(app->move_tree, th);
     if (app->tips) tips_set_colors(app->tips, theme_c(th, "tip_bg"), theme_c(th, "tip_fg"));
     tkc_var_set(app->tk, app->var_theme, theme_mode(th));
 }
@@ -225,6 +230,73 @@ static void on_help_entry(void *ctx)
     key_help(ctx);
 }
 
+/* the stage 3 commands (app.py:962-1062) */
+static void on_reload(void *ctx)
+{
+    App *app = ctx;
+    app_load_char(app, app->char_id, true);
+}
+
+static void on_undo(void *ctx)
+{
+    app_undo(ctx);
+}
+
+static void on_redo(void *ctx)
+{
+    app_redo(ctx);
+}
+
+static void on_discard(void *ctx)
+{
+    app_discard_selected_action(ctx);
+}
+
+static void on_find(void *ctx)
+{
+    key_find(ctx);
+}
+
+static void on_goto(void *ctx)
+{
+    key_goto(ctx);
+}
+
+static void on_pane_next(void *ctx)
+{
+    app_cycle_pane(ctx, 1);
+}
+
+static void on_pane_prev(void *ctx)
+{
+    app_cycle_pane(ctx, -1);
+}
+
+static void on_tree_pick(void *ctx)
+{
+    key_tree_pick(ctx);
+}
+
+static void on_tree_fold(void *ctx)
+{
+    key_tree_fold(ctx);
+}
+
+static void on_tree_unfold(void *ctx)
+{
+    key_tree_unfold(ctx);
+}
+
+static void on_state_prev(void *ctx)
+{
+    app_step_state(ctx, -1);
+}
+
+static void on_state_next(void *ctx)
+{
+    app_step_state(ctx, 1);
+}
+
 /* _build_menus (app.py:947-1062) */
 static void build_menus(App *app)
 {
@@ -233,7 +305,7 @@ static void build_menus(App *app)
     app->menubar = mb;
     const char *m_file = sub_menu(app, mb);
     mcmd_later(app, m_file, "save", "Save (C + BIN + backup)", "save", NULL);
-    mcmd_later(app, m_file, "reload", "Reload character", "reload", NULL);
+    mcmd(app, m_file, "reload", "Reload character", on_reload, app, "reload", NULL);
     TKC(tk, m_file, "add", "separator");
     mcmd_later(app, m_file, "backups", "Backups / Restore...", "", NULL);
     mcmd_later(app, m_file, "git", "Git Commit...", "", NULL);
@@ -242,17 +314,17 @@ static void build_menus(App *app)
     TKC(tk, mb, "add", "cascade", "-label", "File", "-menu", m_file, "-underline", "0");
 
     const char *m_edit = sub_menu(app, mb);
-    mcmd_later(app, m_edit, "undo", "Undo", "undo", NULL);
-    mcmd_later(app, m_edit, "redo", "Redo", "redo", NULL);
-    mcmd_later(app, m_edit, "redo_alt", "Redo (second key)", "redo_alt", NULL);
+    mcmd(app, m_edit, "undo", "Undo", on_undo, app, "undo", NULL);
+    mcmd(app, m_edit, "redo", "Redo", on_redo, app, "redo", NULL);
+    mcmd(app, m_edit, "redo_alt", "Redo (second key)", on_redo, app, "redo_alt", NULL);
     TKC(tk, m_edit, "add", "separator");
     mcmd_later(app, m_edit, "dup_frame", "Duplicate Frame", "dup_frame", NULL);
     mcmd_later(app, m_edit, "del_frame", "Delete Frame", "del_frame", NULL);
     TKC(tk, m_edit, "add", "separator");
-    mcmd_later(app, m_edit, "find", "Find Move", "find", NULL);
-    mcmd_later(app, m_edit, "goto", "Go to...", "goto", NULL);
+    mcmd(app, m_edit, "find", "Find Move", on_find, app, "find", NULL);
+    mcmd(app, m_edit, "goto", "Go to...", on_goto, app, "goto", NULL);
     TKC(tk, m_edit, "add", "separator");
-    mcmd_later(app, m_edit, "discard", "Discard Action", "", NULL);
+    mcmd(app, m_edit, "discard", "Discard Action", on_discard, app, "", NULL);
     TKC(tk, mb, "add", "cascade", "-label", "Edit", "-menu", m_edit, "-underline", "0");
 
     const char *m_build = sub_menu(app, mb);
@@ -276,13 +348,13 @@ static void build_menus(App *app)
     mcmd_later(app, m_insp, "insp_prev", "Previous tab", "insp_prev", NULL);
     TKC(tk, m_view, "add", "cascade", "-label", "Inspector", "-menu", m_insp);
     const char *m_pane = sub_menu(app, m_view);
-    mcmd_later(app, m_pane, "pane_next", "Next pane", "pane_next", NULL);
-    mcmd_later(app, m_pane, "pane_prev", "Previous pane", "pane_prev", NULL);
+    mcmd(app, m_pane, "pane_next", "Next pane", on_pane_next, app, "pane_next", NULL);
+    mcmd(app, m_pane, "pane_prev", "Previous pane", on_pane_prev, app, "pane_prev", NULL);
     TKC(tk, m_view, "add", "cascade", "-label", "Focus pane", "-menu", m_pane);
     const char *m_tree = sub_menu(app, m_view);
-    mcmd_later(app, m_tree, "tree_pick", "Select Move", "tree_pick", NULL);
-    mcmd_later(app, m_tree, "tree_fold", "Fold Row", "tree_fold", NULL);
-    mcmd_later(app, m_tree, "tree_unfold", "Unfold Row", "tree_unfold", NULL);
+    mcmd(app, m_tree, "tree_pick", "Select Move", on_tree_pick, app, "tree_pick", NULL);
+    mcmd(app, m_tree, "tree_fold", "Fold Row", on_tree_fold, app, "tree_fold", NULL);
+    mcmd(app, m_tree, "tree_unfold", "Unfold Row", on_tree_unfold, app, "tree_unfold", NULL);
     TKC(tk, m_view, "add", "cascade", "-label", "Move tree", "-menu", m_tree);
     const char *m_play = sub_menu(app, m_view);
     static const char *const play[][2] = {
@@ -290,8 +362,13 @@ static void build_menus(App *app)
         {"frame_first", "First frame"}, {"frame_last", "Last frame"},     {"state_prev", "Previous state"},
         {"state_next", "Next state"},
     };
-    for (size_t i = 0; i < sizeof play / sizeof play[0]; i++)
-        mcmd_later(app, m_play, play[i][0], play[i][1], play[i][0], NULL);
+    for (size_t i = 0; i < sizeof play / sizeof play[0]; i++) {
+        TkcFn fn = !strcmp(play[i][0], "state_prev") ? on_state_prev
+                   : !strcmp(play[i][0], "state_next") ? on_state_next
+                                                       : NULL;
+        if (fn) mcmd(app, m_play, play[i][0], play[i][1], fn, app, play[i][0], NULL);
+        else mcmd_later(app, m_play, play[i][0], play[i][1], play[i][0], NULL);
+    }
     TKC(tk, m_view, "add", "cascade", "-label", "Playback", "-menu", m_play);
     TKC(tk, m_view, "add", "separator");
     mcmd_later(app, m_view, "zoom_in", "Zoom In", "zoom_in", NULL);
@@ -349,31 +426,43 @@ static void build_menus(App *app)
 
 /* ---- toolbar, status bar, workspaces ---- */
 
-/* _on_char_selected: the character box picks a character (its data is a later stage) */
+/* the character, palette and form boxes (_on_char_selected, _on_palette_selected, _on_form_selected) */
 static bool on_char_selected(void *ctx, const TkcEvent *ev)
 {
     (void)ev;
-    App *app = ctx;
-    const char *s = tkc_var_get(app->tk, app->var_char);
-    if (!*s) return false;
-    const char *colon = strchr(s, ':');
-    char *head = colon ? util_xstrndup(s, (size_t)(colon - s)) : util_xstrdup(s);
-    int64_t cid = 0;
-    bool ok = util_py_int(head, 16, &cid);
-    free(head);
-    if (ok && cid >= INT_MIN && cid <= INT_MAX) set_char(app, (int)cid); /* char_data is always None in the shell */
+    app_on_char_selected(ctx);
     return false;
 }
 
-/* ttk.Button(parent, text=label, command=..., **options): the command belongs to a later stage */
-static const char *later_button(App *app, const char *parent, const char *label, const char *state)
+static bool on_palette_selected(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    app_on_palette_selected(ctx);
+    return false;
+}
+
+static bool on_form_selected(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    app_on_form_selected(ctx);
+    return false;
+}
+
+/* ttk.Button(parent, text=label, command=fn, **options) */
+static const char *button(App *app, const char *parent, const char *label, const char *state, TkcFn fn, void *ctx)
 {
     Tkc *tk = app->tk;
     const char *path = tkc_path(tk, parent, "button");
-    const char *cmd = tkc_command(tk, path, not_built, act_new(app, label, 0));
+    const char *cmd = tkc_command(tk, path, fn, ctx);
     if (state) TKC(tk, "ttk::button", path, "-text", label, "-command", cmd, "-state", state);
     else TKC(tk, "ttk::button", path, "-text", label, "-command", cmd);
     return path;
+}
+
+/* a button whose command belongs to a later stage */
+static const char *later_button(App *app, const char *parent, const char *label, const char *state)
+{
+    return button(app, parent, label, state, not_built, act_new(app, label, 0));
 }
 
 /* _build_toolbar (app.py:1162-1204) */
@@ -405,7 +494,7 @@ static void build_toolbar(App *app)
     free(pal_vals);
     TKC(tk, app->cb_pal, "current", "0");
     TKC(tk, "pack", app->cb_pal, "-side", "left", "-padx", "2 8");
-    tkc_bind(tk, app->cb_pal, "<<ComboboxSelected>>", false, not_built_event, act_new(app, "Palette", 0));
+    tkc_bind(tk, app->cb_pal, "<<ComboboxSelected>>", false, on_palette_selected, app);
     tooltip_attach(app->tips, app->cb_pal, tooltip_field("palette"));
 
     app->frm_form = tkc_widget(tk, "ttk::frame", top, "frame", (const char *)NULL);
@@ -413,13 +502,13 @@ static void build_toolbar(App *app)
     app->cb_form = TKW(tk, "ttk::combobox", app->frm_form, "combobox", "-textvariable", app->var_form, "-values", "",
                        "-state", "readonly", "-width", "12");
     TKC(tk, "pack", app->cb_form, "-side", "left", "-padx", "2 8");
-    tkc_bind(tk, app->cb_form, "<<ComboboxSelected>>", false, not_built_event, act_new(app, "Form", 0));
+    tkc_bind(tk, app->cb_form, "<<ComboboxSelected>>", false, on_form_selected, app);
     tooltip_attach(app->tips, app->cb_form, tooltip_field("form"));
 
-    app->btn_undo = later_button(app, top, "Undo", "disabled");
+    app->btn_undo = button(app, top, "Undo", "disabled", on_undo, app);
     TKC(tk, "pack", app->btn_undo, "-side", "left", "-padx", "8 2");
     tooltip_attach(app->tips, app->btn_undo, tooltip_field("undo"));
-    app->btn_redo = later_button(app, top, "Redo", "disabled");
+    app->btn_redo = button(app, top, "Redo", "disabled", on_redo, app);
     TKC(tk, "pack", app->btn_redo, "-side", "left", "-padx", "2");
     tooltip_attach(app->tips, app->btn_redo, tooltip_field("redo"));
     app->btn_save = later_button(app, top, "Save", NULL);
@@ -476,7 +565,7 @@ static void build_statusbar(App *app)
                    "the editor stays usable.");
 }
 
-/* _build_ui (app.py:1127-1160) with five empty pages */
+/* _build_ui (app.py:1127-1160): the Move workspace is built, the other four pages are empty */
 static void build_ui(App *app)
 {
     Tkc *tk = app->tk;
@@ -496,6 +585,7 @@ static void build_ui(App *app)
         TKC(tk, app->workspaces, "add", pages[i], "-text", APP_WORKSPACE_TITLES[i]);
         app->workspace_pages[i] = pages[i];
     }
+    app_build_move_workspace(app, app->ws_move);
     tooltips_apply(app->tips, ".");
     key_add_hints(app);
 }
@@ -542,11 +632,14 @@ App *app_new(Tkc *tk, const char *repo_root)
     app_vars_init(app); /* the rest of __init__ and _init_vars */
 
     build_ui(app);
+    app_bind_shortcuts(app);
     theme_listen(app->theme, on_theme, app);
     on_theme(app, app->theme);
     tkc_bind(tk, ".", "<FocusIn>", true, on_root_focus_in, app);
     tkc_bind(tk, ".", "<Map>", true, on_root_map, app);
-    set_char(app, 0);
+    set_char(app, 0); /* see the top of this file */
+    calc_root_set(app->repo_root);
+    app_load_char(app, 0x00, false);
     TKC(tk, "wm", "protocol", ".", "WM_DELETE_WINDOW", tkc_command(tk, ".", on_close_cmd, app));
     return app;
 }
@@ -598,7 +691,7 @@ void app_free(App *app)
 
 /* ---- remembered state ---- */
 
-static const char *const KEPT_KEYS[4] = {"tree_search", "inspector", "folded", "sashes"};
+static const char *const KEPT_KEYS[2] = {"inspector", "folded"};
 
 static bool parse_int(const char **s, bool allow_minus, int *out)
 {
@@ -643,8 +736,8 @@ PyJson *app_state_snapshot(App *app)
     PyJson *st = pyjson_new_object();
     pyjson_obj_set(st, "char", pyjson_new_int(app->char_id));
     pyjson_obj_set(st, "theme", pyjson_new_cstr(theme_mode(app->theme)));
-    const PyJson *search = pyjson_obj_get(app->state_kept, "tree_search");
-    pyjson_obj_set(st, "tree_search", search ? pyjson_copy(search) : pyjson_new_cstr(""));
+    const char *search = app->move_tree ? tkc_var_get(tk, move_tree_view_var_search(app->move_tree)) : "";
+    pyjson_obj_set(st, "tree_search", pyjson_new_cstr(search));
     int w, h, x, y;
     const AppPriv *p = priv(app);
     if (!p->mapped || p->zoom_pending) { /* never shown as it was remembered: the remembered window, unchanged */
@@ -669,8 +762,10 @@ PyJson *app_state_snapshot(App *app)
     if (v) pyjson_obj_set(st, "inspector", pyjson_copy(v));
     v = pyjson_obj_get(app->state_kept, "folded");
     if (v && pyjson_arr_len(v)) pyjson_obj_set(st, "folded", pyjson_copy(v));
-    v = pyjson_obj_get(app->state_kept, "sashes");
-    if (v && pyjson_obj_len(v)) pyjson_obj_set(st, "sashes", pyjson_copy(v));
+    PyJson *sashes = pyjson_new_object();
+    app_read_sashes(app, sashes);
+    if (pyjson_obj_len(sashes)) pyjson_obj_set(st, "sashes", sashes);
+    else pyjson_free(sashes);
     return st;
 }
 
@@ -737,8 +832,11 @@ PyJson *app_restore_state(App *app, const PyJson *state)
     const PyJson *cid = pyjson_obj_get(st, "char");
     if (cid && pyjson_type(cid) == PYJSON_INT && pyjson_get_int(cid) != app->char_id &&
         pyjson_get_int(cid) >= INT_MIN && pyjson_get_int(cid) <= INT_MAX)
-        set_char(app, (int)pyjson_get_int(cid));
-    for (int i = 0; i < 4; i++) { /* kept as read: see app.h */
+        app_load_char(app, (int)pyjson_get_int(cid), false);
+    const PyJson *search = pyjson_obj_get(st, "tree_search");
+    if (search && pyjson_type(search) == PYJSON_STRING && app->move_tree)
+        move_tree_view_set_search(app->move_tree, pyjson_get_str(search));
+    for (int i = 0; i < 2; i++) { /* kept as read: see app.h */
         const PyJson *v = pyjson_obj_get(st, KEPT_KEYS[i]);
         if (v) pyjson_obj_set(app->state_kept, KEPT_KEYS[i], pyjson_copy(v));
     }
@@ -749,6 +847,17 @@ PyJson *app_restore_state(App *app, const PyJson *state)
             if (!strcmp(tkc_result(tk), pyjson_get_str(ws)))
                 TKC(tk, app->workspaces, "select", app->workspace_pages[i]);
         }
+    }
+    const PyJson *sashes = pyjson_obj_get(st, "sashes");
+    if (sashes && pyjson_type(sashes) == PYJSON_OBJECT) {
+        smap_free(&app->saved_sashes);
+        smap_init(&app->saved_sashes);
+        for (size_t i = 0; i < pyjson_obj_len(sashes); i++) {
+            const PyJson *v = pyjson_obj_val(sashes, i);
+            if (pyjson_type(v) == PYJSON_INT)
+                smap_set(&app->saved_sashes, pyjson_obj_key(sashes, i), smap_val_i(pyjson_get_int(v)));
+        }
+        app_apply_saved_sashes(app);
     }
     return st;
 }
@@ -895,7 +1004,8 @@ int app_run_gui(const char *repo_root, int char_id)
         free(app->state_path);
         app->state_path = NULL;
     }
-    if (char_id != 0x00) set_char(app, char_id); /* a character named on the command line beats the remembered one */
+    /* a character named on the command line beats the remembered one */
+    if (char_id != 0x00) app_load_char(app, char_id, false);
     tkc_mainloop(tk);
     app_free(app);
     tkc_free(tk);

@@ -1,0 +1,798 @@
+/* Suite app_keys: the key dispatcher, the pane cycle and the state step (editor/app_keys.c), on withdrawn roots with
+ * no main loop.
+ *
+ * Ports:
+ *   - tools/move_editor/test_keyboard2.py: KeyTableTests (test_every_key_has_a_handler_a_binding_and_a_menu_entry,
+ *     test_a_key_with_a_control_held_never_reaches_a_plain_canvas_key, test_plain_canvas_keys_are_not_global),
+ *     NavigationKeyTests (test_ctrl_1_to_5_select_the_workspaces, test_ctrl_1_to_5_work_inside_a_text_field,
+ *     test_ctrl_tab_is_bound_on_the_classes_that_use_it_themselves,
+ *     test_ctrl_f_shows_the_move_workspace_and_focuses_the_search, test_ctrl_f_also_works_with_focus_in_a_field,
+ *     test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row,
+ *     test_the_goto_box_lists_moves_animations_and_hit_rows,
+ *     test_goto_with_a_search_active_clears_it_to_find_the_row, test_escape_closes_the_goto_box,
+ *     test_tree_keys_select_fold_and_unfold, test_enter_in_the_tree_picks_the_move),
+ *     FrameCommandKeyTests (test_ctrl_r_reloads_the_character, test_ctrl_r_asks_before_it_throws_edits_away);
+ *   - tools/move_editor/test_layout_shell.py: LayoutShellTests (test_f6_cycles_the_four_panes,
+ *     test_ctrl_z_in_the_traits_box_does_not_run_the_editors_undo, test_bracket_keys_step_the_state);
+ *   - tools/move_editor/test_catalog_forms.py: EditorStanceTests (_step_state on Spider-Man sp_swing (21,12));
+ *   - TCombobox <Up>/<Down> stepping (app.py:701-725) and Stage 4-6 stub dispatch checks. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "app.h"
+#include "key_actions.h"
+#include "keymap.h"
+#include "move_catalog.h"
+#include "move_tree_view.h"
+#include "src_stage.h"
+#include "state_groups.h"
+#include "test.h"
+#include "tkc.h"
+#include "util.h"
+
+void suite_app_keys(void);
+
+#define R(...) (TKC(tk, __VA_ARGS__), tkc_result(tk))
+
+static int errors;
+static void on_error(void *ctx, const char *msg)
+{
+    (void)ctx;
+    errors++;
+    fprintf(stderr, "app_keys: callback died: %s\n", msg);
+}
+
+static bool fake_light(void)
+{
+    return false;
+}
+
+static Tkc *open_tk(void)
+{
+    char *err = NULL;
+    Tkc *tk = tkc_new(true, &err);
+    if (!tk) {
+        fprintf(stderr, "app_keys: Tk did not start: %s\n", err ? err : "?");
+        free(err);
+        return NULL;
+    }
+    errors = 0;
+    tkc_set_error_handler(tk, on_error, NULL);
+    return tk;
+}
+
+static App *open_app(Tkc *tk)
+{
+    app_theme_uses_dark = fake_light;
+    return app_new(tk, test_root());
+}
+
+#define OPEN(tk, app)    \
+    Tkc *tk = open_tk(); \
+    if (!tk) {           \
+        CHECK(0);        \
+        return;          \
+    }                    \
+    App *app = open_app(tk)
+
+static void close_all(Tkc *tk, App *app)
+{
+    app_free(app);
+    tkc_free(tk);
+    CHECK_INT_EQ(errors, 0);
+    errors = 0;
+}
+
+static const char *selected_ws_text(App *app)
+{
+    Tkc *tk = app->tk;
+    TKC(tk, app->workspaces, "select");
+    char *sel = util_xstrdup(tkc_result(tk));
+    TKC(tk, app->workspaces, "tab", sel, "-text");
+    free(sel);
+    return tkc_result(tk);
+}
+
+/* ---- KeyTableTests (tools/move_editor/test_keyboard2.py) ---- */
+
+static void test_every_key_has_a_handler_a_binding_and_a_menu_entry(void)
+{
+    OPEN(tk, app);
+    StrList clashes = keymap_clashes(KEYMAP_KEYS, KEYMAP_N_KEYS);
+    CHECK_INT_EQ(clashes.n, 0);
+    strlist_free(&clashes);
+
+    const char *canvas_w = app->canvas ? app->canvas : app->pane_centre;
+    const char *tree_w = move_tree_view_view(app->move_tree);
+
+    for (size_t i = 0; i < KEYMAP_N_KEYS; i++) {
+        const KeymapKey *k = &KEYMAP_KEYS[i];
+        CHECK(smap_get(&app->key_handlers, k->id, NULL));
+        CHECK(app_menu_has_key(app, k->id));
+        const char *tag = k->scope == KEYMAP_CANVAS ? canvas_w : k->scope == KEYMAP_TREE ? tree_w : "all";
+        for (size_t s = 0; s < k->n_seqs; s++) {
+            const char *script = R("bind", tag, k->seqs[s]);
+            CHECK(script && script[0] != '\0');
+        }
+    }
+    CHECK_INT_EQ(smap_len(&app->key_handlers), KEYMAP_N_KEYS);
+    close_all(tk, app);
+}
+
+static void test_a_key_with_a_control_held_never_reaches_a_plain_canvas_key(void)
+{
+    OPEN(tk, app);
+    TKC(tk, app->workspaces, "select", app->ws_move);
+    bool before = tkc_var_get_bool(tk, app->var_show_layer[0]);
+    app_set_status(app, "Ready.");
+    CHECK(!app_press_key(app, "Key-1", NULL, 0x4u));
+    CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_show_layer[0]), before);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    CHECK(!app_press_key(app, "Tab", NULL, 0x4u));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    /* Control held on a plain tree key is also declined */
+    CHECK(!app_press_key(app, "Left", move_tree_view_view(app->move_tree), 0x4u));
+    close_all(tk, app);
+}
+
+static void test_plain_canvas_keys_are_not_global(void)
+{
+    OPEN(tk, app);
+    const char *insp_w = app->insp ? app->insp : app->pane_inspector;
+    const char *ent_search = move_tree_view_ent_search(app->move_tree);
+    CHECK(!app_press_key(app, "Tab", insp_w, 0));
+    CHECK(!app_press_key(app, "Delete", ent_search, 0));
+    CHECK(!app_press_key(app, "Left", app->btn_save, 0));
+    CHECK(!app_press_key(app, "Key-1", app->btn_save, 0));
+    /* Plain tree keys are not global either */
+    CHECK(!app_press_key(app, "Return", app->btn_save, 0));
+    close_all(tk, app);
+}
+
+/* ---- NavigationKeyTests (tools/move_editor/test_keyboard2.py) ---- */
+
+static void test_ctrl_1_to_5_select_the_workspaces(void)
+{
+    OPEN(tk, app);
+    for (int n = 1; n <= 5; n++) {
+        char spec[32];
+        snprintf(spec, sizeof spec, "Control-Key-%d", n);
+        CHECK(app_press_key(app, spec, app->btn_save, 0));
+        CHECK_STR_EQ(selected_ws_text(app), APP_WORKSPACE_TITLES[n - 1]);
+    }
+    TKC(tk, app->workspaces, "select", app->ws_move);
+    close_all(tk, app);
+}
+
+static void test_ctrl_1_to_5_work_inside_a_text_field(void)
+{
+    OPEN(tk, app);
+    const char *ent_search = move_tree_view_ent_search(app->move_tree);
+    CHECK(app_press_key(app, "Control-Key-2", ent_search, 0));
+    CHECK_STR_EQ(selected_ws_text(app), "Character");
+    TKC(tk, app->workspaces, "select", app->ws_move);
+    close_all(tk, app);
+}
+
+static void test_ctrl_tab_is_bound_on_the_classes_that_use_it_themselves(void)
+{
+    OPEN(tk, app);
+    static const char *const tab_classes[] = {"Text", "TNotebook"};
+    for (size_t i = 0; i < 2; i++) {
+        CHECK(R("bind", tab_classes[i], "<Control-Tab>")[0] != '\0');
+        CHECK(R("bind", tab_classes[i], "<Control-Shift-Tab>")[0] != '\0');
+        CHECK(R("bind", tab_classes[i], "<Control-ISO_Left_Tab>")[0] != '\0');
+    }
+    static const char *const field_classes[] = {"Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox", "Text"};
+    for (size_t i = 0; i < 6; i++) {
+        CHECK(R("bind", field_classes[i], "<Control-f>")[0] != '\0');
+        CHECK(R("bind", field_classes[i], "<Control-p>")[0] != '\0');
+        CHECK(R("bind", field_classes[i], "<Control-b>")[0] != '\0');
+    }
+    /* Stage 4 inspector stubs still report their menu label via press_key */
+    CHECK(app_press_key(app, "Control-Tab", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Next tab.");
+    CHECK(app_press_key(app, "Control-Shift-Tab", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Previous tab.");
+    close_all(tk, app);
+}
+
+static void test_ctrl_f_shows_the_move_workspace_and_focuses_the_search(void)
+{
+    OPEN(tk, app);
+    TKC(tk, app->workspaces, "select", app->ws_char);
+    CHECK(app_press_key(app, "Control-f", app->btn_save, 0));
+    CHECK_STR_EQ(R(app->workspaces, "select"), app->ws_move);
+    CHECK(strstr(tkc_var_get(tk, app->var_status), "Find") != NULL);
+    close_all(tk, app);
+}
+
+static void test_ctrl_f_also_works_with_focus_in_a_field(void)
+{
+    OPEN(tk, app);
+    const char *ent_search = move_tree_view_ent_search(app->move_tree);
+    CHECK(app_press_key(app, "Control-f", ent_search, 0));
+    CHECK(strstr(tkc_var_get(tk, app->var_status), "Find") != NULL);
+    close_all(tk, app);
+}
+
+static void test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row(void)
+{
+    OPEN(tk, app);
+    CHECK(app_press_key(app, "Control-p", NULL, 0));
+    CHECK(app->goto_win != NULL);
+    CHECK_STR_EQ(R("winfo", "exists", app->goto_win), "1");
+
+    const SgTree *tree = move_tree_view_tree(app->move_tree);
+    CHECK(tree != NULL);
+    const SgEntry *entry = NULL;
+    for (size_t f = 0; tree && f < tree->folders.n && !entry; f++) {
+        if (tree->folders.v[f]->entries.n > 0) entry = tree->folders.v[f]->entries.v[0];
+    }
+    CHECK(entry != NULL);
+    if (entry) {
+        tkc_var_set(tk, app->goto_var, entry->name);
+        tkc_update(tk);
+        CHECK(app->goto_rows.n > 0);
+        TKC(tk, app->goto_list, "get", "0", "end");
+        StrList labels = tkc_result_list(tk);
+        bool has_name = false;
+        for (size_t i = 0; i < labels.n && !has_name; i++)
+            if (strstr(labels.v[i], entry->name) != NULL) has_name = true;
+        strlist_free(&labels);
+        CHECK(has_name);
+
+        int idx = -1;
+        for (size_t i = 0; i < app->goto_rows.n; i++) {
+            if (app->goto_rows.v[i].entry == entry && app->goto_rows.v[i].item == NULL) {
+                idx = (int)i;
+                break;
+            }
+        }
+        CHECK(idx >= 0);
+        if (idx >= 0) {
+            key_goto_choose(app, idx);
+            CHECK(app->goto_win == NULL);
+            TKC(tk, move_tree_view_view(app->move_tree), "selection");
+            StrList sel = tkc_result_list(tk);
+            CHECK_INT_EQ(sel.n, 1);
+            if (sel.n == 1) {
+                const SgEntry *got_e = NULL;
+                const SgItem *got_it = NULL;
+                CHECK(move_tree_view_row(app->move_tree, sel.v[0], &got_e, &got_it));
+                CHECK(got_e == entry);
+            }
+            strlist_free(&sel);
+        }
+    }
+    close_all(tk, app);
+}
+
+static void test_the_goto_box_lists_moves_animations_and_hit_rows(void)
+{
+    OPEN(tk, app);
+    const SgTree *tree = move_tree_view_tree(app->move_tree);
+    CHECK(tree != NULL);
+    bool has_anim = false;
+    const SgEntry *item_entry = NULL;
+    for (size_t f = 0; tree && f < tree->folders.n; f++) {
+        for (size_t e = 0; e < tree->folders.v[f]->entries.n; e++) {
+            const SgEntry *ent = tree->folders.v[f]->entries.v[e];
+            if (!item_entry && ent->items.n > 0) item_entry = ent;
+            for (size_t k = 0; k < ent->items.n; k++) {
+                if (!strcmp(ent->items.v[k]->kind, "anim")) has_anim = true;
+            }
+        }
+    }
+    CHECK(has_anim);
+    CHECK(item_entry != NULL);
+    if (item_entry) {
+        const SgItem *it = item_entry->items.v[0];
+        MtvMatches rows = key_goto_results(app, it->name);
+        bool found_it = false;
+        for (size_t i = 0; i < rows.n && !found_it; i++)
+            if (rows.v[i].item == it) found_it = true;
+        mtv_matches_free(&rows);
+        CHECK(found_it);
+
+        rows = key_goto_results(app, item_entry->name);
+        bool found_ent = false;
+        for (size_t i = 0; i < rows.n && !found_ent; i++)
+            if (rows.v[i].item == NULL) found_ent = true;
+        mtv_matches_free(&rows);
+        CHECK(found_ent);
+    }
+    close_all(tk, app);
+}
+
+static void test_goto_with_a_search_active_clears_it_to_find_the_row(void)
+{
+    OPEN(tk, app);
+    const SgTree *tree = move_tree_view_tree(app->move_tree);
+    const SgEntry *entry = NULL;
+    for (size_t f = 0; tree && f < tree->folders.n && !entry; f++) {
+        if (tree->folders.v[f]->entries.n > 0) entry = tree->folders.v[f]->entries.v[0];
+    }
+    CHECK(entry != NULL);
+    if (entry) {
+        move_tree_view_set_search(app->move_tree, "zzzz-no-such-move");
+        CHECK(move_tree_view_goto(app->move_tree, entry, NULL));
+        CHECK_STR_EQ(tkc_var_get(tk, move_tree_view_var_search(app->move_tree)), "");
+    }
+    close_all(tk, app);
+}
+
+static void test_escape_closes_the_goto_box(void)
+{
+    OPEN(tk, app);
+    CHECK(app_press_key(app, "Control-p", NULL, 0));
+    CHECK(app->goto_win != NULL);
+    CHECK_STR_EQ(R("winfo", "exists", app->goto_win), "1");
+    /* Invoke the Escape binding installed on the entry */
+    TKC(tk, "bind", app->goto_entry, "<Escape>");
+    StrList words = tkc_result_list(tk);
+    CHECK(words.n > 0);
+    if (words.n > 0) {
+        TKC(tk, "catch", words.v[0]);
+        CHECK_STR_EQ(tkc_result(tk), "3");
+    }
+    strlist_free(&words);
+    CHECK(app->goto_win == NULL);
+    /* Also verify key_goto_close directly */
+    key_goto(app);
+    CHECK(app->goto_win != NULL);
+    key_goto_close(app);
+    CHECK(app->goto_win == NULL);
+    close_all(tk, app);
+}
+
+static void test_tree_keys_select_fold_and_unfold(void)
+{
+    OPEN(tk, app);
+    const char *view = move_tree_view_view(app->move_tree);
+    TKC(tk, view, "children", "");
+    StrList roots = tkc_result_list(tk);
+    char *folder = NULL;
+    for (size_t i = 0; i < roots.n && !folder; i++) {
+        TKC(tk, view, "children", roots.v[i]);
+        StrList ch = tkc_result_list(tk);
+        if (ch.n > 0) folder = util_xstrdup(roots.v[i]);
+        strlist_free(&ch);
+    }
+    strlist_free(&roots);
+    CHECK(folder != NULL);
+    if (folder) {
+        TKC(tk, view, "item", folder, "-open", "1");
+        TKC(tk, view, "focus", folder);
+        TKC(tk, view, "selection", "set", folder);
+
+        CHECK(app_press_key(app, "Left", view, 0));
+        CHECK_STR_EQ(R(view, "item", folder, "-open"), "0");
+
+        CHECK(app_press_key(app, "Right", view, 0));
+        CHECK_STR_EQ(R(view, "item", folder, "-open"), "1");
+
+        CHECK(app_press_key(app, "Right", view, 0));
+        TKC(tk, view, "children", folder);
+        StrList ch = tkc_result_list(tk);
+        CHECK(ch.n > 0);
+        if (ch.n > 0) {
+            CHECK_STR_EQ(R(view, "focus"), ch.v[0]);
+            TKC(tk, view, "item", ch.v[0], "-open", "0");
+            CHECK(app_press_key(app, "Left", view, 0));
+            CHECK_STR_EQ(R(view, "focus"), folder);
+        }
+        strlist_free(&ch);
+        free(folder);
+    }
+    close_all(tk, app);
+}
+
+static void test_enter_in_the_tree_picks_the_move(void)
+{
+    OPEN(tk, app);
+    const char *view = move_tree_view_view(app->move_tree);
+    StrList entries = move_tree_view_iids(app->move_tree, "entry");
+    char *target_iid = NULL;
+    const SgEntry *target_entry = NULL;
+    for (size_t i = 0; i < entries.n && !target_iid; i++) {
+        const SgEntry *e = NULL;
+        const SgItem *it = NULL;
+        if (!move_tree_view_row(app->move_tree, entries.v[i], &e, &it) || !e || it) continue;
+        /* Pick an entry with at least one anim item and none equal to the current action */
+        bool has_anim = false;
+        bool has_cur = false;
+        for (size_t k = 0; k < e->items.n; k++) {
+            if (!strcmp(e->items.v[k]->kind, "anim")) {
+                has_anim = true;
+                if (app->current_action && e->items.v[k]->ref[0] == app->current_action->group &&
+                    e->items.v[k]->ref[1] == app->current_action->anim_idx)
+                    has_cur = true;
+            }
+        }
+        if (has_anim && !has_cur) {
+            target_iid = util_xstrdup(entries.v[i]);
+            target_entry = e;
+        }
+    }
+    strlist_free(&entries);
+    CHECK(target_iid != NULL);
+    if (target_iid && target_entry) {
+        int64_t before_g = app->current_action->group;
+        int64_t before_a = app->current_action->anim_idx;
+        TKC(tk, view, "focus", target_iid);
+        CHECK(app_press_key(app, "Return", view, 0));
+        CHECK(app->current_action != NULL);
+        CHECK(app->current_action->group != before_g || app->current_action->anim_idx != before_a);
+        free(target_iid);
+    }
+    close_all(tk, app);
+}
+
+/* ---- LayoutShellTests (tools/move_editor/test_layout_shell.py) ---- */
+
+static void test_f6_cycles_the_four_panes(void)
+{
+    OPEN(tk, app);
+    CHECK(app->pane_tree && app->pane_centre && app->pane_inspector && app->pane_dock);
+    /* From another workspace, F6 switches back to Move workspace */
+    TKC(tk, app->workspaces, "select", app->ws_char);
+    CHECK(app_press_key(app, "F6", NULL, 0));
+    CHECK_STR_EQ(R(app->workspaces, "select"), app->ws_move);
+
+    /* On Move workspace (withdrawn root has no live focus), F6 and Shift+F6 run and update status */
+    CHECK(app_press_key(app, "F6", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Focus: tree pane.");
+    CHECK(app_press_key(app, "Shift-F6", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Focus: tree pane.");
+    /* F6 works even from inside a text field (KEYMAP_GLOBAL) */
+    TKC(tk, app->workspaces, "select", app->ws_gauge);
+    CHECK(app_press_key(app, "F6", move_tree_view_ent_search(app->move_tree), 0));
+    CHECK_STR_EQ(R(app->workspaces, "select"), app->ws_move);
+    close_all(tk, app);
+}
+
+static void test_ctrl_z_in_the_traits_box_does_not_run_the_editors_undo(void)
+{
+    OPEN(tk, app);
+    /* Stage 5's txt_traits is a Tk Text widget; use a Text widget on ws_char to test class "Text". */
+    const char *txt = tkc_widget(tk, "text", app->ws_char, "traits", (const char *)NULL);
+    CHECK_STR_EQ(R("winfo", "class", txt), "Text");
+
+    app_push_undo(app);
+    CHECK_INT_EQ(app->undo_stack.n, 1);
+    CHECK_INT_EQ(app->redo_stack.n, 0);
+
+    CHECK(!app_press_key(app, "Control-z", txt, 0));
+    CHECK_INT_EQ(app->undo_stack.n, 1);
+    CHECK(!app_press_key(app, "Control-y", txt, 0));
+    CHECK(!app_press_key(app, "Control-Shift-z", txt, 0));
+
+    /* Outside Text (canvas or TEntry), Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z run undo and redo */
+    CHECK(app_press_key(app, "Control-z", NULL, 0));
+    CHECK_INT_EQ(app->undo_stack.n, 0);
+    CHECK_INT_EQ(app->redo_stack.n, 1);
+    CHECK(app_press_key(app, "Control-y", NULL, 0));
+    CHECK_INT_EQ(app->undo_stack.n, 1);
+    CHECK_INT_EQ(app->redo_stack.n, 0);
+    CHECK(app_press_key(app, "Control-z", move_tree_view_ent_search(app->move_tree), 0));
+    CHECK_INT_EQ(app->undo_stack.n, 0);
+    CHECK_INT_EQ(app->redo_stack.n, 1);
+    CHECK(app_press_key(app, "Control-Shift-z", NULL, 0));
+    CHECK_INT_EQ(app->undo_stack.n, 1);
+    CHECK_INT_EQ(app->redo_stack.n, 0);
+    close_all(tk, app);
+}
+
+static void test_bracket_keys_step_the_state(void)
+{
+    OPEN(tk, app);
+    StrList items = move_tree_view_iids(app->move_tree, "item");
+    char *pick_iid = NULL;
+    for (size_t i = 0; i < items.n && !pick_iid; i++) {
+        const SgEntry *ent = NULL;
+        const SgItem *it = NULL;
+        if (!move_tree_view_row(app->move_tree, items.v[i], &ent, &it) || !ent || !it) continue;
+        if (strcmp(it->kind, "anim") != 0) continue;
+        int n_anim = 0;
+        for (size_t k = 0; k < ent->items.n; k++)
+            if (!strcmp(ent->items.v[k]->kind, "anim")) n_anim++;
+        if (n_anim >= 2) pick_iid = util_xstrdup(items.v[i]);
+    }
+    strlist_free(&items);
+    CHECK(pick_iid != NULL);
+    if (pick_iid) {
+        move_tree_view_pick(app->move_tree, pick_iid);
+        free(pick_iid);
+        tkc_update(tk);
+        CHECK(app->current_action != NULL);
+        int64_t start_g = app->current_action->group;
+        int64_t start_a = app->current_action->anim_idx;
+        bool moved = false;
+        CHECK(app_press_key(app, "bracketright", NULL, 0));
+        if (app->current_action->group != start_g || app->current_action->anim_idx != start_a) moved = true;
+        CHECK(app_press_key(app, "bracketleft", NULL, 0));
+        if (app->current_action->group != start_g || app->current_action->anim_idx != start_a) moved = true;
+        CHECK(moved);
+    }
+
+    /* [ and ] are KEYMAP_NOFIELD: blocked inside text/number/combobox fields */
+    CHECK(!app_press_key(app, "bracketright", move_tree_view_ent_search(app->move_tree), 0));
+    CHECK(!app_press_key(app, "bracketleft", app->sp_hit_row, 0));
+    CHECK(!app_press_key(app, "bracketright", app->cb_pal, 0));
+
+    /* Fallback to filtered_actions when no move is selected, clamped at ends */
+    CHECK(app->filtered_actions.n >= 2);
+    if (app->filtered_actions.n >= 2) {
+        const ActionEntry *a0 = app->filtered_actions.v[0];
+        const ActionEntry *a1 = app->filtered_actions.v[1];
+        app_select_action(app, a0, false);
+        app->current_move = NULL;
+        app->current_editor_move = NULL;
+        app_step_state(app, -1); /* clamped at 0 */
+        CHECK(app->current_action == a0);
+        app_step_state(app, 1);
+        CHECK(app->current_action == a1);
+        app->current_move = NULL;
+        app->current_editor_move = NULL;
+        app_step_state(app, -1);
+        CHECK(app->current_action == a0);
+    }
+    close_all(tk, app);
+}
+
+/* ---- FrameCommandKeyTests (tools/move_editor/test_keyboard2.py) ---- */
+
+typedef struct {
+    int calls;
+    TkcMsgKind last_kind;
+    char title[128];
+    TkcMsgResult answer;
+} MsgLog;
+
+static TkcMsgResult msg_hook(void *ctx, TkcMsgKind kind, const char *parent, const char *title, const char *msg)
+{
+    (void)parent;
+    (void)msg;
+    MsgLog *log = ctx;
+    log->calls++;
+    log->last_kind = kind;
+    snprintf(log->title, sizeof log->title, "%s", title ? title : "");
+    return log->answer;
+}
+
+static void test_ctrl_r_reloads_the_character(void)
+{
+    OPEN(tk, app);
+    MsgLog log = {0, TKC_MSG_INFO, "", TKC_MSG_NO};
+    tkc_set_msg_hook(tk, msg_hook, &log);
+    app->dirty_data = false;
+    app_set_status(app, "Ready.");
+    CHECK(app_press_key(app, "Control-r", NULL, 0));
+    CHECK_INT_EQ(log.calls, 0);
+    CHECK_INT_EQ(app->char_id, 0x00);
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Loaded 00: "));
+    close_all(tk, app);
+}
+
+static void test_ctrl_r_asks_before_it_throws_edits_away(void)
+{
+    OPEN(tk, app);
+    MsgLog log = {0, TKC_MSG_INFO, "", TKC_MSG_NO};
+    tkc_set_msg_hook(tk, msg_hook, &log);
+    app->dirty_data = true;
+
+    /* User says No: edits kept */
+    CHECK(app_press_key(app, "Control-r", NULL, 0));
+    CHECK_INT_EQ(log.calls, 1);
+    CHECK_INT_EQ(log.last_kind, TKC_MSG_YESNO);
+    CHECK_STR_EQ(log.title, "Unsaved Changes");
+    CHECK(app->dirty_data);
+
+    /* User says Yes: reloads and clears dirty_data */
+    log.answer = TKC_MSG_YES;
+    CHECK(app_press_key(app, "Control-r", NULL, 0));
+    CHECK_INT_EQ(log.calls, 2);
+    CHECK(!app->dirty_data);
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Loaded 00: "));
+    close_all(tk, app);
+}
+
+/* ---- EditorStanceTests._step_state (tools/move_editor/test_catalog_forms.py) ---- */
+
+static void test_step_state_spiderman_sp_swing(void)
+{
+    OPEN(tk, app);
+    CHECK(app_load_char(app, 0x0C, false));
+    const McMove *swing = move_catalog_catalog_move_by_key(app->char_catalog, "sp_swing");
+    CHECK(swing != NULL);
+    if (swing) {
+        CHECK(app_jump_to_state(app, 21, 12, false));
+        app->current_move = swing;
+        app->current_editor_move = NULL;
+        free(app->current_version_key);
+        app->current_version_key = util_xstrdup("HK");
+
+        /* No ground state precedes (21, 12) for HK Web Swing */
+        CHECK(app_press_key(app, "bracketleft", NULL, 0));
+        CHECK_INT_EQ(app->current_action->group, 21);
+        CHECK_INT_EQ(app->current_action->anim_idx, 12);
+
+        /* Stepping forward stays in ground states (never air swing 21,14..16) */
+        CHECK(app_press_key(app, "bracketright", NULL, 0));
+        CHECK(!(app->current_action->group == 21 &&
+                (app->current_action->anim_idx == 14 || app->current_action->anim_idx == 15 ||
+                 app->current_action->anim_idx == 16)));
+        CHECK(app->current_action->group != 21 || app->current_action->anim_idx != 12);
+    }
+    close_all(tk, app);
+}
+
+/* ---- TCombobox <Up>/<Down> stepping (app.py:701-725) ---- */
+
+static void fire_class_key_break(Tkc *tk, const char *cls, const char *seq, const char *widget)
+{
+    TKC(tk, "bind", cls, seq);
+    StrList words = tkc_result_list(tk);
+    CHECK(words.n > 0);
+    if (words.n > 0) {
+        /* Invoke the bridge command directly with %W = widget (the rest 0/"") */
+        const char *argv[14] = {words.v[0], widget, "0", "0", "0", "0", "0", "0", "", "", "0", "0", "0", NULL};
+        char *cmd = tkc_list(argv, 13);
+        TKC(tk, "catch", cmd);
+        CHECK_STR_EQ(tkc_result(tk), "3"); /* TCL_BREAK */
+        free(cmd);
+    }
+    strlist_free(&words);
+}
+
+static void test_combobox_up_down_stepping(void)
+{
+    OPEN(tk, app);
+    CHECK(R("bind", "TCombobox", "<Up>")[0] != '\0');
+    CHECK(R("bind", "TCombobox", "<Down>")[0] != '\0');
+
+    TKC(tk, app->cb_pal, "current", "0");
+    app->palette_idx = 0;
+
+    /* Down steps 0 -> 1 and emits <<ComboboxSelected>> */
+    fire_class_key_break(tk, "TCombobox", "<Down>", app->cb_pal);
+    CHECK_STR_EQ(R(app->cb_pal, "current"), "1");
+    CHECK_INT_EQ(app->palette_idx, 1);
+
+    /* Up steps 1 -> 0 and emits <<ComboboxSelected>> */
+    fire_class_key_break(tk, "TCombobox", "<Up>", app->cb_pal);
+    CHECK_STR_EQ(R(app->cb_pal, "current"), "0");
+    CHECK_INT_EQ(app->palette_idx, 0);
+
+    /* Up at 0 clamps at 0 */
+    fire_class_key_break(tk, "TCombobox", "<Up>", app->cb_pal);
+    CHECK_STR_EQ(R(app->cb_pal, "current"), "0");
+
+    /* Down at last index (5) clamps at 5 */
+    TKC(tk, app->cb_pal, "current", "5");
+    app->palette_idx = 5;
+    fire_class_key_break(tk, "TCombobox", "<Down>", app->cb_pal);
+    CHECK_STR_EQ(R(app->cb_pal, "current"), "5");
+
+    /* Unselected combobox (current == -1) jumps to 0 */
+    const char *cb_tmp = TKW(tk, "ttk::combobox", app->ws_char, "cbtmp", "-values", "A B C");
+    CHECK_STR_EQ(R(cb_tmp, "current"), "-1");
+    fire_class_key_break(tk, "TCombobox", "<Down>", cb_tmp);
+    CHECK_STR_EQ(R(cb_tmp, "current"), "0");
+
+    /* Empty combobox breaks safely without error */
+    const char *cb_empty = TKW(tk, "ttk::combobox", app->ws_char, "cbempty", "-values", "");
+    fire_class_key_break(tk, "TCombobox", "<Down>", cb_empty);
+    CHECK_STR_EQ(R(cb_empty, "current"), "-1");
+
+    close_all(tk, app);
+}
+
+/* ---- Stage 4-6 stub dispatch, nofield/skip rules, and F1 help ---- */
+
+static void test_stage_4_to_6_stubs_and_nofield_rules(void)
+{
+    OPEN(tk, app);
+    const char *ent_search = move_tree_view_ent_search(app->move_tree);
+    const char *tree_w = move_tree_view_view(app->move_tree);
+
+    /* Global stubs */
+    CHECK(app_press_key(app, "Control-s", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Save (C + BIN + backup).");
+    CHECK(app_press_key(app, "F5", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Test in Game.");
+    CHECK(app_press_key(app, "Control-b", ent_search, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Rebuild EXE.");
+    CHECK(app_press_key(app, "Control-m", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Measure & Update Movelist.");
+
+    /* F1 works from inside a text field */
+    CHECK(app_press_key(app, "F1", ent_search, 0));
+    CHECK(app->help_win != NULL);
+    key_help_close(app);
+    CHECK(app->help_win == NULL);
+
+    /* Nofield keys: act on canvas, ignored in entry, skip classes honored */
+    CHECK(app_press_key(app, "Control-d", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Duplicate Frame.");
+    CHECK(!app_press_key(app, "Control-d", ent_search, 0));
+    CHECK(app_press_key(app, "Control-Delete", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Delete Frame.");
+    CHECK(!app_press_key(app, "Control-Delete", ent_search, 0));
+
+    CHECK(app_press_key(app, "space", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Play / Pause.");
+    CHECK(!app_press_key(app, "space", ent_search, 0));
+    CHECK(!app_press_key(app, "space", app->btn_save, 0)); /* TButton in _USES_SPACE */
+    CHECK(!app_press_key(app, "space", tree_w, 0));        /* Treeview in _USES_SPACE */
+
+    CHECK(app_press_key(app, "comma", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Frame back.");
+    CHECK(app_press_key(app, "period", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Frame forward.");
+    CHECK(!app_press_key(app, "period", app->sp_hit_row, 0));
+
+    CHECK(app_press_key(app, "Home", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: First frame.");
+    CHECK(!app_press_key(app, "Home", tree_w, 0)); /* Treeview in _USES_HOME */
+    CHECK(app_press_key(app, "End", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Last frame.");
+    CHECK(!app_press_key(app, "End", tree_w, 0));
+
+    /* Canvas stubs receive key_ctx_keysym */
+    CHECK(app_press_key(app, "Tab", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Next Box.");
+    CHECK(app_press_key(app, "Shift-Tab", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Previous Box.");
+    CHECK(app_press_key(app, "Left", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Move left.");
+    CHECK(app_press_key(app, "<Alt-Right>", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Widen.");
+    CHECK(app_press_key(app, "Delete", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Remove Box.");
+    CHECK(app_press_key(app, "Insert", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Add Box.");
+    CHECK(app_press_key(app, "Key-1", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: atck_box.");
+    CHECK(app_press_key(app, "8", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: push_box.");
+    CHECK(!app_press_key(app, "Key-9", NULL, 0));
+    CHECK(app_press_key(app, "plus", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Zoom In.");
+    CHECK(app_press_key(app, "minus", NULL, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Zoom Out.");
+    /* key_ctx is cleared after dispatch */
+    CHECK_STR_EQ(app->key_ctx_keysym, "");
+    CHECK_INT_EQ(app->key_ctx_state, 0);
+
+    close_all(tk, app);
+}
+
+void suite_app_keys(void)
+{
+    src_stage_set_temp_dir(test_tmp());
+    test_every_key_has_a_handler_a_binding_and_a_menu_entry();
+    test_a_key_with_a_control_held_never_reaches_a_plain_canvas_key();
+    test_plain_canvas_keys_are_not_global();
+    test_ctrl_1_to_5_select_the_workspaces();
+    test_ctrl_1_to_5_work_inside_a_text_field();
+    test_ctrl_tab_is_bound_on_the_classes_that_use_it_themselves();
+    test_ctrl_f_shows_the_move_workspace_and_focuses_the_search();
+    test_ctrl_f_also_works_with_focus_in_a_field();
+    test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row();
+    test_the_goto_box_lists_moves_animations_and_hit_rows();
+    test_goto_with_a_search_active_clears_it_to_find_the_row();
+    test_escape_closes_the_goto_box();
+    test_tree_keys_select_fold_and_unfold();
+    test_enter_in_the_tree_picks_the_move();
+    test_f6_cycles_the_four_panes();
+    test_ctrl_z_in_the_traits_box_does_not_run_the_editors_undo();
+    test_bracket_keys_step_the_state();
+    test_ctrl_r_reloads_the_character();
+    test_ctrl_r_asks_before_it_throws_edits_away();
+    test_step_state_spiderman_sp_swing();
+    test_combobox_up_down_stepping();
+    test_stage_4_to_6_stubs_and_nofield_rules();
+}
