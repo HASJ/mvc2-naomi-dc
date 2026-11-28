@@ -18,8 +18,8 @@ typedef enum BOUNCE_MODE {
 } BOUNCE_MODE;
 
 typedef struct PL_BOUNCE_STATE {
-	Uint8 gb_used;		/* 1 once a ground bounce has been used in the current combo */
-	Uint8 wb_used;		/* 1 once a wall bounce has been used in the current combo */
+	Uint8 gb_used;		/* 1 once a ground bounce has happened in the current combo */
+	Uint8 wb_used;		/* 1 once a wall bounce has happened in the current combo */
 	Uint8 mode;			/* active BOUNCE_MODE while in PL_DAMAGE */
 	Sint8 wall_dir;		/* +1 moving toward WALL_RIGHT, -1 moving toward WALL_LEFT */
 	Uint8 char_switched;/* 1 once airborne rebound anim transitioned rising -> falling */
@@ -210,6 +210,7 @@ static void bounce_wall_fly_move( PLAYER_WORK *pl_w, PL_BOUNCE_STATE *st, int do
 			pl_w->spd.y = DOT_Y( rebound_y ) ;
 			pl_w->acc.y = -DOT_Y( 0.375f ) ;
 			pl_w->pl_stance = STANCE_AIR ;
+			st->wb_used = 1 ;
 			st->mode = BOUNCE_MODE_WALL_REBOUND ;
 			st->char_switched = 0 ;
 			pl_char_set( pl_w, Char_Damage, 17 ) ;
@@ -306,7 +307,6 @@ void pl_bounce_on_damage_post( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, BOUNC
 		dm_w->acc.y = -DOT_Y( 0.375f ) ;
 		bounce_spin_face_dir( dm_w ) ;
 		if( is_forced || !st->gb_used ){
-			st->gb_used = 1 ;
 			st->mode = BOUNCE_MODE_GROUND_FALL ;
 			st->wall_dir = 0 ;
 			st->char_switched = 0 ;
@@ -336,7 +336,6 @@ void pl_bounce_on_damage_post( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, BOUNC
 		bounce_spin_face_dir( dm_w ) ;
 		pl_char_set( dm_w, Char_Damage, 28 ) ;
 		if( is_forced || !st->wb_used ){
-			st->wb_used = 1 ;
 			st->mode = BOUNCE_MODE_WALL_FLY ;
 			dm_w->ukemi_flag = 0 ;
 		} else {
@@ -384,6 +383,7 @@ int pl_bounce_dm_move( PLAYER_WORK *pl_w )
 			pl_w->spd.y = DOT_Y( rise_y ) ;
 			pl_w->acc.y = -DOT_Y( 0.375f ) ;
 			pl_w->pl_stance = STANCE_AIR ;
+			st->gb_used = 1 ;
 			st->mode = BOUNCE_MODE_GROUND_RISE ;
 			st->char_switched = 0 ;
 			bounce_spin_face_dir( pl_w ) ;
