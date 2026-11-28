@@ -8,7 +8,7 @@
  * - _apply_overrides_to_page also re-indexes em_by_key and cat_by_key into the new move list and catalogue: the
  *   Python's dicts keep the old objects alive, the C's would point at freed memory.
  * - _commit_overrides formats its status before the rebuild, which frees the move the text names.
- * - the Measure button calls app_measure_movelist (the Python's measure_movelist), a silent stub of stage 6.
+ * - the Measure button calls app_measure_movelist (the Python's measure_movelist, in app_jobs.c).
  * - the four field contexts of _wire_field's lambdas are an array in App (ov_ctx), not closures.
  * - str.strip of a field's text strips the Unicode spaces as app_hit_data.c does (mismatch_triage_uni_isspace). */
 #include "app.h"

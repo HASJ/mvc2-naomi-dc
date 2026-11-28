@@ -18,7 +18,7 @@
  *   table order when re-appending baseline bounce rules; this only shows when an action's ids include two attacks that
  *   both have saved bounce rules, and because the game matches rules by pl_type and atck_no only the row order of
  *   src/pl_bounce.c after the next save differs;
- * - navigation, Stage 4 and Stage 5 refresh calls go through app.h prototypes (stubs until those sections land). */
+ * - navigation, Stage 4 and Stage 5 refresh calls go through app.h prototypes. */
 #include "app.h"
 
 #include <stdio.h>

@@ -5,18 +5,14 @@
  * dark theme, and the state remembered between runs. It builds the four Move panes and binds their shortcuts before
  * loading a character. Theme changes recolour the Move widgets and refresh the live readout, timeline and drawing.
  * The shell applies every remembered key, including the inspector tab and folded groups, so state_kept is empty.
- * Closing saves the state and stops playback before destroying the root. The shell calls the builders of the other
- * four workspaces (stage 5), which stay empty until their tasks fill them. Every menu entry, toolbar button and key
- * calls its section's function, a silent stub until a later task writes it.
+ * Closing goes through app_on_close (app_save.c), which asks about unsaved edits and running jobs, saves the state
+ * and stops playback before destroying the root. The shell calls the builders of the other four workspaces. Every
+ * menu entry, toolbar button and key calls its section's function.
  *
  * The other sections each have one C file (the port plan's table) and declare their fields in their own
  * app_<section>_fields.inc (char_panel_fields.inc for char_panel.c), included inside struct App below. The state of
- * __init__ and the variables of _init_vars are app_vars_fields.inc, set by app_vars_init. A section that a later task
- * fills is a stub file until then: its functions do nothing (a bool gives false, a pointer NULL), whether the user
- * reaches them from a menu, a button or a key or not (app_reload_character and app_on_close keep what the shell did
- * before stage 6: see app_save.c). Every
- * section has a free hook, app_<section>_free, which app_free runs (the stage 6 sections first, stage 3 last), then
- * app_vars_free.
+ * __init__ and the variables of _init_vars are app_vars_fields.inc, set by app_vars_init. Every section has a free
+ * hook, app_<section>_free, which app_free runs (the stage 6 sections first, stage 3 last), then app_vars_free.
  *
  * Where the C differs from the Python:
  *   - _on_theme catches Tk errors from the three Move workspace refreshes with a local util_die hook;
