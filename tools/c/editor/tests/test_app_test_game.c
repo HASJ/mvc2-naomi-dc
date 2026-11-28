@@ -732,12 +732,39 @@ static void start_ended_test(App *app)
 }
 
 #define CLOSED_STATUS "Test game closed; restored original PLXX_DAT.BIN (unsaved edits kept in editor)."
+#define RETRIED_STATUS "Restored original files from previous test (unsaved edits kept in editor)."
+
+/* After a press that retried a failed restore (statuses traced): the retry gave back the user's files and started one
+ * new test from them; the end of that test gives them back byte for byte and leaves no backup or temp folder. */
+static void retried_then_tested(App *app)
+{
+    CHECK_INT_EQ(spawn.calls, 2);
+    CHECK(app_test_game_running(app));
+    int retried = status_at(app, RETRIED_STATUS, 0);
+    CHECK(retried >= 0);
+    CHECK(status_at(app, "Testing unsaved changes in mvc2dc.exe", retried + 1) > retried);
+    CHECK_STR_EQ(button_text(app), "Stop Test & Restore");
+    CHECK(!dat_is_orig(0));
+    CHECK(!file_is(page, "old page\n")); /* the new test's page */
+    CHECK_INT_EQ(temp_dirs(), 1);
+    put_file(release, "go\n");
+    CHECK(spin_until(app, not_testing, 10000)); /* the poll ends the new test */
+    CHECK(dat_is_orig(0));
+    CHECK(dat_is_orig(1));
+    CHECK(file_is(page, "old page\n"));
+    CHECK(app->test_backup == NULL && app->test_ml_backup == NULL);
+    CHECK_INT_EQ(temp_dirs(), 0);
+    CHECK_STR_EQ(status(app), CLOSED_STATUS);
+    CHECK_STR_EQ(button_text(app), "Test in Game");
+    CHECK_INT_EQ(msgs.count, 0);
+}
 
 /* The user's ruling of 2026-11-28 (app.py backs up the files the first test left patched instead): a press after the
  * earlier game ended, before the poll saw it, first ends that test as the poll does, then starts the new one from the
  * user's own files, which the end of the second game gives back byte for byte. A page that cannot be restored there
  * starts no new test and stays the status (the poll's "closed" line does not cover it); a DAT that cannot be restored
- * is the poll's die. */
+ * is the poll's die. Either way the failed file's backup is kept (the DAT's with its temp folder), and the next press,
+ * once the file is free, retries the restore before it starts the new test (app_test_game.c end_ended_test). */
 static void test_a_second_press_after_the_game_ended_restores_first(void)
 {
     reset_files();
@@ -789,7 +816,13 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     trace_statuses(app, false);
     if (lock != INVALID_HANDLE_VALUE) CloseHandle(lock);
     CHECK_INT_EQ(spawn.calls, 1);
-    CHECK(app->test_proc == NULL && app->test_backup == NULL && app->test_ml_backup == NULL);
+    /* the DAT came back, so its backup and temp folder are gone; the page's backup is kept for the retry */
+    CHECK(app->test_proc == NULL && app->test_backup == NULL);
+    CHECK(app->test_ml_backup != NULL);
+    if (app->test_ml_backup) {
+        const EdMlBackup *b = app->test_ml_backup;
+        CHECK(b->has_data && b->len == strlen("old page\n") && !memcmp(b->data, "old page\n", b->len));
+    }
     char *shown = util_xstrdup(page); /* the page's path as the editor joins it: movelists/char_00.ml */
     char *last = strrchr(shown, '\\');
     if (last) *last = '/';
@@ -807,6 +840,12 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     free(patched);
     CHECK_INT_EQ(temp_dirs(), 0);
     CHECK_INT_EQ(msgs.count, 0);
+    /* unlocked, the next press retries the page's restore, then starts the new test through the fake launch */
+    spawn.block = true;
+    trace_statuses(app, true);
+    app_test_in_game(app);
+    trace_statuses(app, false);
+    retried_then_tested(app);
 
     /* the DAT cannot be restored: the die the poll would raise, no second game */
     reset_files();
@@ -826,14 +865,21 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     CHECK(died);
     CHECK(prep_die && util_startswith(prep_die, "OSError: cannot copy "));
     CHECK_INT_EQ(spawn.calls, 1);
-    CHECK(app->test_proc == NULL && app->test_backup == NULL && app->test_ml_backup == NULL);
+    /* the page came back, so its backup is gone; the DAT's failed backup and its temp folder are kept for the retry */
+    CHECK(app->test_proc == NULL && app->test_ml_backup == NULL);
+    CHECK(app->test_backup != NULL);
     CHECK(file_is(page, "old page\n")); /* the page comes back before the DAT */
     CHECK(!dat_is_orig(0));
-    CHECK_INT_EQ(temp_dirs(), 0);
+    CHECK_INT_EQ(temp_dirs(), 1);
     free(dat);
     free(prep_die);
     prep_die = NULL;
-    put_back_dats();
+    /* unlocked, the next press retries the DAT's restore, then starts the new test through the fake launch */
+    spawn.block = true;
+    trace_statuses(app, true);
+    app_test_in_game(app);
+    trace_statuses(app, false);
+    retried_then_tested(app);
 
     app->char_data->hit_data.v[0].damage -= 5;
     app_test_close(app, &errors);
