@@ -44,6 +44,12 @@ static const BOUNCE_RULE bounce_rules[] = {
 	{ PL_KEN            , ATCK_STAND_HK , 0, BOUNCE_PROP_WALL        , 1, 6.50f },	/* Ken 5HK: launches (launch_rules), bounces if it reaches the wall */
 	{ PL_JUGGERNAUT     , ATCK_JUMP_HP  , 1, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Juggernaut 0e: ATCK_JUMP_HP */
 	{ PL_JUGGERNAUT     , ATCK_JUMP_HK  , 0, BOUNCE_PROP_WALL        , 1, 0.00f },	/* Juggernaut 11: ATCK_JUMP_HK */
+	{ PL_STRIDER        , 48            , 0, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Strider Hiryu 30 */
+	{ PL_STRIDER        , 50            , 0, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Strider Hiryu 32 */
+	{ PL_STRIDER        , 75            , 0, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Strider Hiryu 4b: pl05_at_vajra, Vajra: leap, wa */
+	{ PL_STRIDER        , 57            , 1, BOUNCE_PROP_WALL        , 1, 0.00f },	/* Strider Hiryu 39 */
+	{ PL_STRIDER        , 59            , 1, BOUNCE_PROP_WALL        , 1, 0.00f },	/* Strider Hiryu 3b */
+	{ PL_STRIDER        , 66            , 0, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Strider Hiryu 42 */
 } ;
 
 /* Launches for rules above: the speed, in dots a frame, a matching wall bounce throws the victim
