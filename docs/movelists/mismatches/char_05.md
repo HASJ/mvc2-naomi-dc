@@ -1,6 +1,18 @@
 # Computed versus measured mismatches: Strider Hiryu (05)
 
-22 move(s) where the in-game measurement differs from the computed frame data.
+28 move(s) where the in-game measurement differs from the computed frame data.
+
+## Strider Hiryu (05): Stand HK `norm_5hk`
+
+Input `5HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 11 | 11 |  |
+| act | 5 | 5 |  |
+| rec | 23 | 23 |  |
+| hit | +4 | Launch |  |
+| blk | -3 | -3 |  |
 
 ## Strider Hiryu (05): Jump MP `norm_jmp`
 
@@ -30,6 +42,21 @@ Input `3+HK`, status OK.
 
 Harness note: far_whiff
 
+## Strider Hiryu (05): Ame no Murakumo (HP) `sp_murakumo:HP`
+
+Input `236+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 35 | 35 |  |
+| act | 4 | 4 |  |
+| rec | 31 | 31 |  |
+| hit | HKD | KD |  |
+| blk | -17 | -17 |  |
+
+Harness note: far_clock,keep_rec
+- code timer: `murakumo_init:1537 timer0 {'LP': 1, 'HP': 12}`
+
 ## Strider Hiryu (05): Warp (Teleport) (LP) `sp_warp:LP`
 
 Input `421+LP`, status OK.
@@ -38,7 +65,7 @@ Input `421+LP`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 60 | 32 | -28 |
+| rec | 55 | 32 | -23 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -53,7 +80,7 @@ Input `421+HP`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 60 | 32 | -28 |
+| rec | 55 | 32 | -23 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -68,7 +95,7 @@ Input `421+LK`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 60 | 66 | +6 |
+| rec | 55 | 66 | +11 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -83,12 +110,70 @@ Input `421+HK`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 60 | 66 | +6 |
+| rec | 55 | 66 | +11 |
 | hit | - | - |  |
 | blk | - | - |  |
 
 Harness note: non_attack
 - code timer: `warp_init:1601 timer0 {'LP': 20, 'LK': 20, 'HP': 20, 'HK': 20}`
+
+## Strider Hiryu (05): Gram (LP) `sp_gram:LP`
+
+Input `623+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 22 | 22 |  |
+| act | 4 | 4 |  |
+| rec | 35 | 35 |  |
+| hit | KD | Launch |  |
+| blk | -13 | -13 |  |
+
+Harness note: st_only,keep_act,keep_rec
+- code timer: `gram_init:1764 timer0 {'LP': 15, 'HP': 15}`
+
+## Strider Hiryu (05): Gram (HP) `sp_gram:HP`
+
+Input `623+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 22 | 22 |  |
+| act | 4 | 4 |  |
+| rec | 35 | 35 |  |
+| hit | KD | Launch |  |
+| blk | -13 | -13 |  |
+
+Harness note: st_only,keep_act,keep_rec
+- code timer: `gram_init:1764 timer0 {'LP': 15, 'HP': 15}`
+
+## Strider Hiryu (05): Low Gram (LK) `sp_lgram:LK`
+
+Input `623+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 20 | 20 |  |
+| act | 4 | 4 |  |
+| rec | 35 | 35 |  |
+| hit | KD | Launch |  |
+| blk | -13 | -13 |  |
+
+Harness note: st_only,keep_act,keep_rec
+- code timer: `lgram_init:1811 timer0 {'LK': 13, 'HK': 13}`
+
+## Strider Hiryu (05): Air Gram (LP) `sp_jgram:LP`
+
+Input `air 623+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 19 | 19 |  |
+| act | 4 | 4 |  |
+| rec | 36 | 36 |  |
+| hit | KD | Launch |  |
+| blk | - | -13 |  |
+- code timer: `jgram_init:1860 timer0 {'LP': 14, 'HP': 14}`
 
 ## Strider Hiryu (05): Kabe Hari Tsuki (LP) `sp_kabe:LP`
 
@@ -148,7 +233,7 @@ Input `[Wall] 6`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 68 | 31 | -37 |
+| rec | 63 | 31 | -32 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -258,7 +343,7 @@ Input `214+K`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
-| st | 42 | 48 | +6 |
+| st | 18 | 48 | +30 |
 | act | 10 | 17 | +7 |
 | rec | - | 20 |  |
 | hit | KD | KD |  |

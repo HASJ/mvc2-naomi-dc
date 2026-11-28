@@ -1,7 +1,7 @@
 MVC2ML 1
 CHAR	05	Strider Hiryu	full
-ASSIST	alpha	Ame no Murakumo (H)	Ground	Legion	Pos:+64,Dmg:14,Mid,KD,Slash that dashes in
-ASSIST	beta	Vajra (H)	Variety	Legion	Pos:+80,Dmg:17,Mid,KD,Invuln:12-29F,Vanishes first and drops in from above
+ASSIST	alpha	Ame no Murakumo (H)	Ground	Legion	Pos:+64,Dmg:14,Mid,HKD,GB,Slash that dashes in
+ASSIST	beta	Vajra (H)	Variety	Legion	Pos:+80,Dmg:17,Mid,KD,GB,Invuln:8-13F,Vanishes first and drops in from above
 ASSIST	gamma	Formation A (H)	Projectile	Legion	Pos:+80,Dmg:16,Mid,Launch,Projectile,Tiger or robot is the projectile
 TRAIT	Kabe Hari Tsuki leaps to the wall and clings to it for 300F; from the wall he can punch, kick off, slide down with a kick, dash to the other wall (twice at most) or let go.
 TRAIT	Formation A summons a running tiger with LK or a flying robot with HK; Formation B sends the panther.
@@ -28,23 +28,23 @@ MOVE	NORM	Jump MK	j.MK	6	5	16	+16	+11	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	10	5	27	+15	+10	M	Overhead,AirFin,Calc:Rec
 MOVE	CMD	Slide	3+HK	18	16	16	KD	-14	M	Low
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
-MOVE	SPEC	Ame no Murakumo (LP)	236+LP	24	4	31	KD	-17	M	
-MOVE	SPEC	Ame no Murakumo (HP)	236+HP	35	4	31	KD	-17	M	Calc:Rec
+MOVE	SPEC	Ame no Murakumo (LP)	236+LP	24	4	31	KD	-17	M	GB
+MOVE	SPEC	Ame no Murakumo (HP)	236+HP	35	4	31	KD	-17	M	GB,Calc:Rec
 MOVE	SPEC	Warp (Teleport) (LP)	421+LP	-	-	32	-	-	M	Invuln:18-32F
 MOVE	SPEC	Warp (Teleport) (HP)	421+HP	-	-	32	-	-	M	Invuln:18-32F
 MOVE	SPEC	Warp (Teleport) (LK)	421+LK	-	-	66	-	-	M	Invuln:18-32F
 MOVE	SPEC	Warp (Teleport) (HK)	421+HK	-	-	66	-	-	M	Invuln:18-32F
 MOVE	SPEC	Gram (LP)	623+LP	22	4	35	Launch	-13	M	Calc:Act/Rec/Blk
 MOVE	SPEC	Gram (HP)	623+HP	22	4	35	Launch	-13	M	Calc:Act/Rec/Blk
-MOVE	SPEC	Low Gram (LK)	623+LK	20	4	35	Launch	-13	M	Calc:Act/Rec/Blk
-MOVE	SPEC	Low Gram (HK)	623+HK	20	4	35	Launch	-13	M	Calc:Act/Rec/Blk
-MOVE	SPEC	Air Gram (LP)	air 623+LP	19	4	36	Launch	-13	M	
-MOVE	SPEC	Air Gram (HP)	air 623+HP	19	4	36	Launch	-13	M	
+MOVE	SPEC	Low Gram (LK)	623+LK	20	4	35	Launch	-13	M	WB,Calc:Act/Rec/Blk
+MOVE	SPEC	Low Gram (HK)	623+HK	20	4	35	Launch	-13	M	WB,Calc:Act/Rec/Blk
+MOVE	SPEC	Air Gram (LP)	air 623+LP	19	4	36	Launch	-13	M	WB
+MOVE	SPEC	Air Gram (HP)	air 623+HP	19	4	36	Launch	-13	M	WB
 MOVE	SPEC	Kabe Hari Tsuki (LP)	214+LP	-	-	52	-	-	M	Stance,Dur:300F
 MOVE	SPEC	Kabe Hari Tsuki (HP)	214+HP	-	-	52	-	-	M	Stance,Dur:300F
 MOVE	SPEC	  > Wall Punch	[Wall] P	7	4	20	Launch	-2	M	Calc:Hit/Blk
 MOVE	SPEC	  > Wall Kick (LK)	[Wall] LK	17	4	20	Launch	-	M	Calc:Hit
-MOVE	SPEC	  > Wall Kick (HK)	[Wall] HK	17	4	20	Launch	-	M	Calc:Hit
+MOVE	SPEC	  > Wall Kick (HK)	[Wall] HK	17	4	20	Launch	-	M	GB,Calc:Hit
 MOVE	SPEC	  > Wall Slide Kick	[Wall] 2+K	9	20	14	Launch	-	M	Calc:Hit
 MOVE	SPEC	  > Wall Dash	[Wall] 4,6	-	-	65	-	-	M	Dur:240F
 MOVE	SPEC	  > Wall Release	[Wall] 6	-	-	31	-	-	M	
@@ -55,7 +55,7 @@ MOVE	SPEC	Excalibur (LP)	air 236+LP	17	32	72	KD	-62	M
 MOVE	SPEC	Excalibur (HP)	air 236+HP	17	24	49	Launch	-19	M	
 MOVE	SPEC	Excalibur (LK)	air 236+LK	17	9	20	Launch	-16	M	
 MOVE	SPEC	Excalibur (HK)	air 236+HK	17	24	38	Launch	-20	M	
-MOVE	SPEC	Vajra	214+K	48	17	20	KD	-	M	Invuln:12-29F,Calc:Hit
+MOVE	SPEC	Vajra	214+K	48	17	20	KD	-	M	GB,Invuln:8-13F,Calc:Hit
 MOVE	SPEC	Formation C	[4]6+K	50	1	38	Launch	-44	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Formation B (Send Panther) (LP)	[4]6+LP	-	-	36	-	-	M	Projectile
 MOVE	SPEC	Formation B (Send Panther) (HP)	[4]6+HP	-	-	36	-	-	M	Projectile

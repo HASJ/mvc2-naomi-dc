@@ -2,6 +2,35 @@
   {
     "char": "05",
     "name": "Strider Hiryu",
+    "move_id": "norm_5hk",
+    "move": "Stand HK",
+    "input": "5HK",
+    "kind": "NORM",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "11",
+      "act": "5",
+      "rec": "23",
+      "hit": "+4",
+      "blk": "-3"
+    },
+    "measured": {
+      "st": "11",
+      "act": "5",
+      "rec": "23",
+      "hit": "Launch",
+      "blk": "-3"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",
@@ -54,6 +83,37 @@
   {
     "char": "05",
     "name": "Strider Hiryu",
+    "move_id": "sp_murakumo:HP",
+    "move": "Ame no Murakumo (HP)",
+    "input": "236+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "35",
+      "act": "4",
+      "rec": "31",
+      "hit": "HKD",
+      "blk": "-17"
+    },
+    "measured": {
+      "st": "35",
+      "act": "4",
+      "rec": "31",
+      "hit": "KD",
+      "blk": "-17"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "far_clock,keep_rec",
+    "code_timers": [
+      "murakumo_init:1537 timer0 {'LP': 1, 'HP': 12}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
     "move_id": "sp_warp:LP",
     "move": "Warp (Teleport) (LP)",
     "input": "421+LP",
@@ -63,7 +123,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "60",
+      "rec": "55",
       "hit": "-",
       "blk": "-"
     },
@@ -75,7 +135,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": -28
+      "rec": -23
     },
     "note": "non_attack",
     "code_timers": [
@@ -94,7 +154,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "60",
+      "rec": "55",
       "hit": "-",
       "blk": "-"
     },
@@ -106,7 +166,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": -28
+      "rec": -23
     },
     "note": "non_attack",
     "code_timers": [
@@ -125,7 +185,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "60",
+      "rec": "55",
       "hit": "-",
       "blk": "-"
     },
@@ -137,7 +197,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": 6
+      "rec": 11
     },
     "note": "non_attack",
     "code_timers": [
@@ -156,7 +216,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "60",
+      "rec": "55",
       "hit": "-",
       "blk": "-"
     },
@@ -168,11 +228,135 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": 6
+      "rec": 11
     },
     "note": "non_attack",
     "code_timers": [
       "warp_init:1601 timer0 {'LP': 20, 'LK': 20, 'HP': 20, 'HK': 20}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_gram:LP",
+    "move": "Gram (LP)",
+    "input": "623+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "4",
+      "rec": "35",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "22",
+      "act": "4",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-13"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "st_only,keep_act,keep_rec",
+    "code_timers": [
+      "gram_init:1764 timer0 {'LP': 15, 'HP': 15}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_gram:HP",
+    "move": "Gram (HP)",
+    "input": "623+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "22",
+      "act": "4",
+      "rec": "35",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "22",
+      "act": "4",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-13"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "st_only,keep_act,keep_rec",
+    "code_timers": [
+      "gram_init:1764 timer0 {'LP': 15, 'HP': 15}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_lgram:LK",
+    "move": "Low Gram (LK)",
+    "input": "623+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "20",
+      "act": "4",
+      "rec": "35",
+      "hit": "KD",
+      "blk": "-13"
+    },
+    "measured": {
+      "st": "20",
+      "act": "4",
+      "rec": "35",
+      "hit": "Launch",
+      "blk": "-13"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "st_only,keep_act,keep_rec",
+    "code_timers": [
+      "lgram_init:1811 timer0 {'LK': 13, 'HK': 13}"
+    ]
+  },
+  {
+    "char": "05",
+    "name": "Strider Hiryu",
+    "move_id": "sp_jgram:LP",
+    "move": "Air Gram (LP)",
+    "input": "air 623+LP",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "19",
+      "act": "4",
+      "rec": "36",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "19",
+      "act": "4",
+      "rec": "36",
+      "hit": "Launch",
+      "blk": "-13"
+    },
+    "deltas": {
+      "hit": null
+    },
+    "note": "",
+    "code_timers": [
+      "jgram_init:1860 timer0 {'LP': 14, 'HP': 14}"
     ]
   },
   {
@@ -284,7 +468,7 @@
     "computed": {
       "st": "-",
       "act": "-",
-      "rec": "68",
+      "rec": "63",
       "hit": "-",
       "blk": "-"
     },
@@ -296,7 +480,7 @@
       "blk": "-"
     },
     "deltas": {
-      "rec": -37
+      "rec": -32
     },
     "note": "non_attack",
     "code_timers": []
@@ -518,7 +702,7 @@
     "air": false,
     "status": "OK",
     "computed": {
-      "st": "42",
+      "st": "18",
       "act": "10",
       "rec": "-",
       "hit": "KD",
@@ -532,7 +716,7 @@
       "blk": "-"
     },
     "deltas": {
-      "st": 6,
+      "st": 30,
       "act": 7
     },
     "note": "whiffed,unblocked",
