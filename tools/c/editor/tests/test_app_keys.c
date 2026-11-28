@@ -818,6 +818,30 @@ static void test_combobox_up_down_stepping(void)
 
 /* ---- the stage 6 keys, nofield/skip rules, and F1 help ---- */
 
+/* What Tk runs for seq in widget: each tag of its bindtags in order, the editor's binding (::mv::cmd) called with
+ * %W = widget (the rest 0/""), until one breaks. The number of the editor's bindings run. */
+static int fire_bound_key(Tkc *tk, const char *widget, const char *seq)
+{
+    TKC(tk, "bindtags", widget);
+    StrList tags = tkc_result_list(tk);
+    int ran = 0;
+    for (size_t t = 0; t < tags.n; t++) {
+        TKC(tk, "bind", tags.v[t], seq);
+        if (!strstr(tkc_result(tk), "::mv::cmd")) continue;
+        StrList words = tkc_result_list(tk);
+        const char *argv[14] = {words.v[0], widget, "0", "0", "0", "0", "0", "0", "", "", "0", "0", "0", NULL};
+        char *cmd = tkc_list(argv, 13);
+        TKC(tk, "catch", cmd);
+        bool broke = !strcmp(tkc_result(tk), "3"); /* TCL_BREAK */
+        free(cmd);
+        strlist_free(&words);
+        ran++;
+        if (broke) break;
+    }
+    strlist_free(&tags);
+    return ran;
+}
+
 /* The key of id is chord, global (it acts in a field too), and bound to the editor's dispatcher */
 static void check_stage_6_key(Tkc *tk, App *app, const char *id, const char *chord)
 {
@@ -833,7 +857,7 @@ static void check_stage_6_key(Tkc *tk, App *app, const char *id, const char *cho
 
 /* test_keyboard2.py FrameCommandKeyTests.test_ctrl_m_measures_and_ctrl_b_rebuilds: the Python's two mocks are the
  * refusals only measure_movelist and _on_rebuild_exe show, under the test root (app_test.h), so nothing starts. Ctrl+M
- * stops at the test root's missing mvc2dc.exe; Ctrl+B, pressed in the search field, at a measurement marked as running
+ * stops at the test root's missing mvc2dc.exe; Ctrl+B, its installed binding run in the search field, at a measurement marked as running
  * (else it would start a rebuild job, which the test root refuses only on its worker thread). */
 static void test_ctrl_m_measures_and_ctrl_b_rebuilds(void)
 {
@@ -846,7 +870,8 @@ static void test_ctrl_m_measures_and_ctrl_b_rebuilds(void)
     app_test_check_msg(&m, 1, "Measure & Update Movelist", APP_TEST_MEASURE_NO_EXE);
     CHECK(!app_measure_running(app));
     app->measure_pending = true;
-    CHECK(app_press_key(app, "Control-b", move_tree_view_ent_search(app->move_tree), 0)); /* beats the field's key */
+    /* the installed binding, run in the search field as Tk runs it: it beats the field's own key */
+    CHECK_INT_EQ(fire_bound_key(tk, move_tree_view_ent_search(app->move_tree), "<Control-b>"), 1);
     app_test_check_msg(&m, 2, "Rebuild EXE", APP_TEST_REBUILD_BUSY);
     CHECK(!app_rebuild_running(app));
     app->measure_pending = false;
@@ -870,7 +895,7 @@ static void test_stage_6_keys_and_nofield_rules(void)
     app_test_record_msgs(tk, &m);
     app_test_use_test_root(app);
     app->measure_pending = true;
-    CHECK(app_press_key(app, "Control-s", ent_search, 0));
+    CHECK_INT_EQ(fire_bound_key(tk, ent_search, "<Control-s>"), 1); /* the installed binding, as Tk runs it */
     app_test_check_msg(&m, 1, "Save", APP_TEST_SAVE_BUSY);
     CHECK(app_press_key(app, "F5", ent_search, 0));
     app_test_check_msg(&m, 2, "Test in Game", APP_TEST_TEST_BUSY);

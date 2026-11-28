@@ -501,16 +501,18 @@ static void test_escape_puts_the_old_value_back_and_shift_arrows_step_ten(void)
         put_text(app, "gauge", "40");
         CHECK(app_field_escape(f->field));
         CHECK_STR_EQ(value_of(app, "gauge"), "32");
+        /* each step stages its value itself, as one undo step */
+        size_t depth = app->undo_stack.n;
         app_field_step(f->field, 10); /* Shift+Up */
+        CHECK_INT_EQ(staged_value(app, "gauge"), 42);
+        CHECK_INT_EQ(app->undo_stack.n, depth + 1);
         tkc_update(tk);
         CHECK_STR_EQ(value_of(app, "gauge"), "42");
-        stage_shown(app, "gauge");
-        CHECK_INT_EQ(staged_value(app, "gauge"), 42);
         app_field_step(field(app, "gauge")->field, -10); /* Shift+Down */
+        CHECK_INT_EQ(staged_value(app, "gauge"), 32);
+        CHECK_INT_EQ(app->undo_stack.n, depth + 2);
         tkc_update(tk);
         CHECK_STR_EQ(value_of(app, "gauge"), "32");
-        stage_shown(app, "gauge");
-        CHECK_INT_EQ(staged_value(app, "gauge"), 32);
     }
     app_test_close(app, &errors);
 }

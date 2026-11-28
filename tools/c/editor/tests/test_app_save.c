@@ -800,6 +800,8 @@ static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
     CHECK_INT_EQ(app->src_stage->ops.n, 1);
     if (app->src_stage->ops.n) CHECK_STR_EQ(app->src_stage->ops.v[0].op.kind, "timer");
     CHECK(scratch_hash(&files) == before); /* staged: nothing written yet */
+    /* another text, not committed: after Save the spinbox must show the saved value again, rebuilt from the files */
+    tkc_var_set_int(app->tk, timer_var(app, "pl07_sp_charge"), old + 7);
 
     /* a move picked before Save is picked again by (category, move_id, input) in the new moves */
     CHECK(app->editor_moves.n > 0);
@@ -855,6 +857,7 @@ static void test_save_writes_the_right_line_of_a_scratch_copy(void)
     type_char_field(app, "walk_fwd", "1100");
     type_char_field(app, "size_top", "100");
     CHECK_INT_EQ(app->src_stage->ops.n, 2);
+    tkc_var_set(app->tk, char_field_var(app, "walk_fwd"), "1234"); /* not committed: Save must show the saved 1100 */
     CHECK_INT_EQ(save_caught(app), 1);
     CHECK_INT_EQ(app->src_stage->ops.n, 0);
     CHECK_STR_EQ(tkc_var_get(app->tk, char_field_var(app, "walk_fwd")), "1100");

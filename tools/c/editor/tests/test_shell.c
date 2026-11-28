@@ -843,16 +843,25 @@ static void test_every_entry_and_button_runs_and_none_is_not_built_yet(void)
     Entries es = {0};
     walk(tk, app->menubar, 0, &es);
     static const char *const git[] = {"git"};
-    int invoked = 0, stage3 = 0, stage4 = 0;
+    /* the walk's File > Reload, before the Edit menu, empties both undo stacks: Undo and Redo are disabled, so they are
+     * skipped and counted apart (test_undo_and_redo_move_snapshots_and_update_the_buttons runs them) */
+    static const char *const undo_redo[] = {"undo", "redo", "redo_alt"};
+    int considered = 0, invoked = 0, skipped = 0, stage3 = 0, stage4 = 0;
     for (size_t i = 0; i < es.n; i++) {
         const Entry *e = &es.v[i];
         if (strcmp(e->type, "command") && strcmp(e->type, "checkbutton") && strcmp(e->type, "radiobutton")) continue;
         if (entry_in(app, e, git, 1)) continue;
-        stage3 += entry_in(app, e, STAGE3_ENTRIES, sizeof STAGE3_ENTRIES / sizeof STAGE3_ENTRIES[0]);
-        stage4 += entry_in(app, e, STAGE4_ENTRIES, sizeof STAGE4_ENTRIES / sizeof STAGE4_ENTRIES[0]);
+        considered++;
         char idx[16];
         snprintf(idx, sizeof idx, "%d", e->index);
-        if (!strcmp(R(e->menu, "entrycget", idx, "-state"), "disabled")) continue;
+        if (!strcmp(R(e->menu, "entrycget", idx, "-state"), "disabled")) {
+            if (!entry_in(app, e, undo_redo, 3)) fprintf(stderr, "shell: skipped, disabled: %s\n", e->label);
+            CHECK(entry_in(app, e, undo_redo, 3));
+            skipped++;
+            continue;
+        }
+        stage3 += entry_in(app, e, STAGE3_ENTRIES, sizeof STAGE3_ENTRIES / sizeof STAGE3_ENTRIES[0]);
+        stage4 += entry_in(app, e, STAGE4_ENTRIES, sizeof STAGE4_ENTRIES / sizeof STAGE4_ENTRIES[0]);
         app_set_status(app, "Ready.");
         invoke(tk, e->menu, e->index);
         check_built(app, e->label);
@@ -862,9 +871,11 @@ static void test_every_entry_and_button_runs_and_none_is_not_built_yet(void)
         invoked++;
     }
     entries_free(&es);
-    CHECK_INT_EQ(stage3, 14);
+    CHECK_INT_EQ(invoked + skipped, considered); /* invoked counts only the entries whose command ran */
+    CHECK(skipped >= 2);                          /* Undo and Redo */
+    CHECK_INT_EQ(stage3 + skipped, 14);           /* every skipped entry is a stage 3 one */
     CHECK_INT_EQ(stage4, 32);
-    CHECK(invoked >= 14 + 32 + 5);
+    CHECK(invoked >= 14 - skipped + 32 + 5);
     bool asked_close = false;
     for (int i = 0; i < m.count && i < APP_TEST_MSGS; i++) asked_close |= !strcmp(m.title[i], "Measurement running");
     CHECK(asked_close); /* Quit ran the close handler, which asked and kept the editor */
