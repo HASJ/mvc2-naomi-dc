@@ -50,17 +50,24 @@ struct TkcTimer {
     bool deferred;
 };
 
+struct TkcImage {
+    TkcImage **slot;
+    const char *name; /* in tk->names, lives until tkc_free */
+};
+
 struct Tkc {
     Tcl_Interp *interp;
     size_t paths;      /* the n of the last tkc_path */
     size_t commands;   /* the n of the last command tkc_command or tkc_bind made */
-    VEC(char *) names; /* the paths, variable and command names handed out, freed by tkc_free */
+    size_t image_seq;  /* the n of the last image tkc_photo_png made */
+    VEC(char *) names; /* the paths, variable, command and image names handed out, freed by tkc_free */
     StrMap vars;       /* live variables created by tkc_var (1 = live, 0 = dropped) */
     char *err;         /* the message of the last failed command */
     char *var_value;   /* the copy the last tkc_var_get returned */
     VEC(Cb *) cbs;     /* every command's record not freed yet */
     VEC(Trace *) traces;
     VEC(TkcTimer *) timers; /* the pending ones */
+    VEC(TkcImage *) images; /* live images, deleted by tkc_image_delete or tkc_free */
     void (*on_error)(void *ctx, const char *msg); /* NULL: the message box */
     void *on_error_ctx;
     TkcMsgHook msg_hook;
@@ -194,6 +201,13 @@ void tkc_free(Tkc *tk)
         free(t);
     }
     VEC_FREE(&tk->timers);
+    for (size_t i = 0; i < tk->images.n; i++) {
+        TkcImage *img = tk->images.v[i];
+        if (!Tcl_InterpDeleted(tk->interp)) tkc_try(tk, "image", "delete", img->name, (const char *)NULL);
+        if (img->slot && *img->slot == img) *img->slot = NULL;
+        free(img);
+    }
+    VEC_FREE(&tk->images);
     for (size_t i = 0; i < tk->traces.n; i++) {
         Trace *tr = tk->traces.v[i];
         Tcl_UntraceVar2(tk->interp, tr->var, NULL, TCL_TRACE_WRITES | TCL_GLOBAL_ONLY, trace_proc, tr);
@@ -988,6 +1002,73 @@ bool tkc_msg_yesno(Tkc *tk, const char *parent, const char *title, const char *m
 TkcMsgResult tkc_msg_yesnocancel(Tkc *tk, const char *parent, const char *title, const char *msg)
 {
     return msg_dispatch(tk, TKC_MSG_YESNOCANCEL, parent, title, msg);
+}
+
+/* ---- photo images ---- */
+
+static void image_unlink(Tkc *tk, TkcImage *img)
+{
+    for (size_t i = 0; i < tk->images.n; i++) {
+        if (tk->images.v[i] == img) {
+            tk->images.v[i] = tk->images.v[--tk->images.n];
+            return;
+        }
+    }
+}
+
+const char *tkc_photo_png(Tkc *tk, TkcImage **slot, const uint8_t *png, size_t len)
+{
+    if (!slot) util_die("tk: null image slot");
+    tkc_image_delete(tk, slot);
+    if (len > (size_t)INT_MAX) util_die("tk: photo image too large (%zu bytes)", len);
+    if (len > 0 && !png) util_die("tk: null photo image data");
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "::mv::img%zu", ++tk->image_seq);
+    Tcl_Obj *objv[8];
+    objv[0] = Tcl_NewStringObj("image", -1);
+    objv[1] = Tcl_NewStringObj("create", -1);
+    objv[2] = Tcl_NewStringObj("photo", -1);
+    objv[3] = Tcl_NewStringObj(sb.s, -1);
+    objv[4] = Tcl_NewStringObj("-format", -1);
+    objv[5] = Tcl_NewStringObj("png", -1);
+    objv[6] = Tcl_NewStringObj("-data", -1);
+    objv[7] = Tcl_NewByteArrayObj(len ? (const unsigned char *)png : (const unsigned char *)"", (int)len);
+    for (int i = 0; i < 8; i++) Tcl_IncrRefCount(objv[i]);
+    int rc = Tcl_EvalObjv(tk->interp, 8, objv, TCL_EVAL_GLOBAL);
+    for (int i = 0; i < 8; i++) Tcl_DecrRefCount(objv[i]);
+    if (tk->promote_token && tk->idle_depth == 0) {
+        Tcl_DeleteTimerHandler(tk->promote_token);
+        promote_deferred_idle(tk);
+    }
+    if (rc != TCL_OK) {
+        sb_free(&sb);
+        set_err(tk, Tcl_GetStringResult(tk->interp));
+        util_die("tk: %s", tk->err);
+    }
+    const char *name = keep(tk, sb_take(&sb));
+    TkcImage *img = util_xcalloc(1, sizeof *img);
+    img->slot = slot;
+    img->name = name;
+    VEC_PUSH(&tk->images, img);
+    *slot = img;
+    return name;
+}
+
+const char *tkc_image_name(const TkcImage *img)
+{
+    return img ? img->name : "";
+}
+
+void tkc_image_delete(Tkc *tk, TkcImage **slot)
+{
+    if (!slot) return;
+    TkcImage *img = *slot;
+    if (!img) return;
+    *slot = NULL;
+    image_unlink(tk, img);
+    if (!Tcl_InterpDeleted(tk->interp)) tkc_try(tk, "image", "delete", img->name, (const char *)NULL);
+    free(img);
 }
 
 /* ---- the event loop ---- */

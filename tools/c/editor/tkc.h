@@ -141,6 +141,16 @@ void tkc_msg_error(Tkc *tk, const char *parent, const char *title, const char *m
 bool tkc_msg_yesno(Tkc *tk, const char *parent, const char *title, const char *msg);
 TkcMsgResult tkc_msg_yesnocancel(Tkc *tk, const char *parent, const char *title, const char *msg);
 
+typedef struct TkcImage TkcImage; /* one Tk photo image */
+/* "image create photo <name> -format png -data <the bytes as one byte array>" (tk.PhotoImage(data=png,
+ * format="png"), app.py:3475). An image in *slot is deleted first. The name "::mv::img<n>" lives until tkc_free.
+ * Data Tk cannot read: util_die("tk: <message>") with *slot NULL. tkc_free deletes the images still in a slot and
+ * sets the slot to NULL; the slot must outlive the image or be deleted, as tkc_after's. */
+const char *tkc_photo_png(Tkc *tk, TkcImage **slot, const uint8_t *png, size_t len);
+const char *tkc_image_name(const TkcImage *img); /* the name for "-image" */
+/* "image delete"; *slot NULL; nothing (tk not read) when *slot is NULL */
+void tkc_image_delete(Tkc *tk, TkcImage **slot);
+
 void tkc_update(Tkc *tk);   /* "update" */
 void tkc_mainloop(Tkc *tk); /* until the root window is destroyed */
 

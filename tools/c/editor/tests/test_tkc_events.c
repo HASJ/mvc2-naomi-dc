@@ -7,6 +7,7 @@
 
 #include <windows.h>
 
+#include "pl_dat.h"
 #include "test.h"
 #include "tkc.h"
 #include "util.h"
@@ -978,6 +979,201 @@ static void test_msg_hook_and_var_untrace(Tkc *tk)
     CHECK_INT_EQ(handled, 0);
 }
 
+static size_t count_images(Tkc *tk)
+{
+    TKC(tk, "image", "names");
+    StrList l = tkc_result_list(tk);
+    size_t n = l.n;
+    strlist_free(&l);
+    return n;
+}
+
+static size_t count_img_commands(Tkc *tk)
+{
+    TKC(tk, "info", "commands", "::mv::img*");
+    StrList l = tkc_result_list(tk);
+    size_t n = l.n;
+    strlist_free(&l);
+    return n;
+}
+
+static bool image_exists(Tkc *tk, const char *name)
+{
+    TKC(tk, "image", "names");
+    StrList l = tkc_result_list(tk);
+    bool found = false;
+    for (size_t i = 0; i < l.n; i++) {
+        if (!strcmp(l.v[i], name)) {
+            found = true;
+            break;
+        }
+    }
+    strlist_free(&l);
+    return found;
+}
+
+static void test_photo_png_reads_back_its_pixels(Tkc *tk)
+{
+    static const uint8_t rgba[2 * 2 * 4] = {
+        0, 0, 0, 0,       10, 20, 30, 255,
+        40, 50, 60, 255,  70, 80, 90, 255,
+    };
+    start(tk);
+    size_t len = 0;
+    uint8_t *png = pl_dat_rgba_to_png_bytes(2, 2, rgba, &len);
+    CHECK(png != NULL && len > 0);
+    TkcImage *slot = NULL;
+    const char *name = tkc_photo_png(tk, &slot, png, len);
+    free(png);
+    CHECK(slot != NULL);
+    CHECK_STR_EQ(tkc_image_name(slot), name);
+    TKC(tk, "image", "width", name);
+    CHECK_STR_EQ(tkc_result(tk), "2");
+    TKC(tk, "image", "height", name);
+    CHECK_STR_EQ(tkc_result(tk), "2");
+    TKC(tk, "image", "type", name);
+    CHECK_STR_EQ(tkc_result(tk), "photo");
+    TKC(tk, name, "get", "1", "0");
+    CHECK_STR_EQ(tkc_result(tk), "10 20 30");
+    TKC(tk, name, "transparency", "get", "0", "0");
+    CHECK_STR_EQ(tkc_result(tk), "1");
+    TKC(tk, name, "transparency", "get", "1", "0");
+    CHECK_STR_EQ(tkc_result(tk), "0");
+    tkc_image_delete(tk, &slot);
+    CHECK_INT_EQ(handled, 0);
+}
+
+static void test_photo_png_on_a_used_slot_deletes_the_old_image(Tkc *tk)
+{
+    static const uint8_t rgba[4] = {12, 34, 56, 255};
+    start(tk);
+    size_t len = 0;
+    uint8_t *png = pl_dat_rgba_to_png_bytes(1, 1, rgba, &len);
+    CHECK(png != NULL && len > 0);
+    TkcImage *slot = NULL;
+    const char *first = tkc_photo_png(tk, &slot, png, len);
+    CHECK(image_exists(tk, first));
+    const char *second = tkc_photo_png(tk, &slot, png, len);
+    free(png);
+    CHECK(slot != NULL);
+    CHECK_STR_EQ(tkc_image_name(slot), second);
+    CHECK(strcmp(first, second) != 0);
+    CHECK(!image_exists(tk, first));
+    CHECK(image_exists(tk, second));
+    tkc_image_delete(tk, &slot);
+    CHECK_INT_EQ(handled, 0);
+}
+
+static void test_image_delete_removes_the_name_and_clears_the_slot(Tkc *tk)
+{
+    static const uint8_t rgba[4] = {99, 88, 77, 255};
+    start(tk);
+    size_t len = 0;
+    uint8_t *png = pl_dat_rgba_to_png_bytes(1, 1, rgba, &len);
+    CHECK(png != NULL && len > 0);
+    TkcImage *slot = NULL;
+    const char *name = tkc_photo_png(tk, &slot, png, len);
+    free(png);
+    CHECK(image_exists(tk, name));
+    tkc_image_delete(tk, &slot);
+    CHECK(slot == NULL);
+    CHECK(!image_exists(tk, name));
+    tkc_image_delete(tk, &slot);
+    tkc_image_delete(NULL, &slot);
+    CHECK(slot == NULL);
+    CHECK_INT_EQ(handled, 0);
+}
+
+typedef struct {
+    Tkc *tk;
+    TkcImage *slot;
+} BadPngCtx;
+
+static void make_bad_png(void *ctx)
+{
+    static const uint8_t junk[8] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
+    BadPngCtx *b = ctx;
+    tkc_photo_png(b->tk, &b->slot, junk, sizeof junk);
+}
+
+static void test_unreadable_png_dies_in_a_callback_and_the_window_stays(Tkc *tk)
+{
+    static const uint8_t rgba[4] = {1, 2, 3, 255};
+    start(tk);
+    size_t before = count_images(tk);
+    BadPngCtx b = {tk, NULL};
+    const char *cmd = tkc_command(tk, NULL, make_bad_png, &b);
+    TKC(tk, cmd);
+    CHECK_INT_EQ(handled, 1);
+    CHECK(!strncmp(msg, "tk: ", 4));
+    CHECK(b.slot == NULL);
+    TKC(tk, "winfo", "exists", ".");
+    CHECK_STR_EQ(tkc_result(tk), "1");
+    CHECK(count_images(tk) == before);
+
+    /* Also when the slot already held an image: old image is deleted and slot ends NULL. */
+    size_t len = 0;
+    uint8_t *png = pl_dat_rgba_to_png_bytes(1, 1, rgba, &len);
+    const char *prev = tkc_photo_png(tk, &b.slot, png, len);
+    free(png);
+    CHECK(image_exists(tk, prev));
+    msg[0] = '\0';
+    TKC(tk, cmd);
+    CHECK_INT_EQ(handled, 2);
+    CHECK(!strncmp(msg, "tk: ", 4));
+    CHECK(b.slot == NULL);
+    CHECK(!image_exists(tk, prev));
+    CHECK(count_images(tk) == before);
+}
+
+static void test_tkc_free_deletes_the_images_and_clears_their_slots(void)
+{
+    static const uint8_t rgba[4] = {5, 6, 7, 255};
+    char *err = NULL;
+    Tkc *b = tkc_new(true, &err);
+    CHECK(b != NULL);
+    if (!b) {
+        free(err);
+        return;
+    }
+    start(b);
+    size_t len = 0;
+    uint8_t *png = pl_dat_rgba_to_png_bytes(1, 1, rgba, &len);
+    CHECK(png != NULL && len > 0);
+    TkcImage *s1 = NULL, *s2 = NULL;
+    const char *n1 = tkc_photo_png(b, &s1, png, len);
+    const char *n2 = tkc_photo_png(b, &s2, png, len);
+    free(png);
+    CHECK(s1 != NULL && s2 != NULL);
+    CHECK(image_exists(b, n1) && image_exists(b, n2));
+    tkc_free(b);
+    CHECK(s1 == NULL && s2 == NULL);
+    /* After tkc_free, deleting a NULL slot must not read b. */
+    tkc_image_delete(b, &s1);
+    tkc_image_delete(b, &s2);
+    CHECK_INT_EQ(handled, 0);
+}
+
+static void test_photo_names_do_not_pile_up(Tkc *tk)
+{
+    static const uint8_t rgba[4] = {200, 100, 50, 255};
+    start(tk);
+    size_t img_before = count_images(tk);
+    size_t cmd_before = count_img_commands(tk);
+    size_t len = 0;
+    uint8_t *png = pl_dat_rgba_to_png_bytes(1, 1, rgba, &len);
+    CHECK(png != NULL && len > 0);
+    for (int i = 0; i < 1000; i++) {
+        TkcImage *slot = NULL;
+        tkc_photo_png(tk, &slot, png, len);
+        tkc_image_delete(tk, &slot);
+    }
+    free(png);
+    CHECK(count_images(tk) == img_before);
+    CHECK(count_img_commands(tk) == cmd_before);
+    CHECK_INT_EQ(handled, 0);
+}
+
 void suite_tkc_events(void)
 {
     char *err = NULL;
@@ -1012,7 +1208,13 @@ void suite_tkc_events(void)
     test_a_dropped_variable_has_no_trace(tk);
     test_on_destroy_runs_once_however_the_widget_goes(tk);
     test_msg_hook_and_var_untrace(tk);
+    test_photo_png_reads_back_its_pixels(tk);
+    test_photo_png_on_a_used_slot_deletes_the_old_image(tk);
+    test_image_delete_removes_the_name_and_clears_the_slot(tk);
+    test_unreadable_png_dies_in_a_callback_and_the_window_stays(tk);
+    test_photo_names_do_not_pile_up(tk);
     tkc_free(tk);
     test_free_with_work_pending();
     test_destroying_the_root_spares_owners_without_a_dot();
+    test_tkc_free_deletes_the_images_and_clears_their_slots();
 }
