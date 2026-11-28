@@ -443,30 +443,6 @@ static void test_the_silent_stubs_do_nothing(void)
 {
     OPEN(tk, app);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
-    /* app_nav */
-    CHECK(!app_load_char(app, 0x01, true));
-    CHECK_INT_EQ(app->char_id, 0);
-    app_set_form(app, 1);
-    app_refresh_action_list(app, true);
-    CHECK(!app_jump_to_state(app, 0, 0, true));
-    app_refresh_move_dropdown(app);
-    app_refresh_version_dropdown(app);
-    app_pick_editor_move(app, NULL);
-    app_select_catalog_move(app, NULL);
-    app_set_version(app, "*");
-    app_sync_hit_from_action(app, NULL);
-    app_select_action(app, NULL, true);
-    app_refresh_atck_dropdown(app);
-    app_select_atck_no(app, 0, false);
-    app_add_hit_data_entry(app);
-    StrList areas = app_unsaved_areas(app);
-    CHECK_INT_EQ(areas.n, 0);
-    strlist_free(&areas);
-    CHECK(!app_overrides_dirty(app));
-    app_on_char_selected(app);
-    app_on_palette_selected(app);
-    app_on_form_selected(app);
-    app_on_hit_row_spin(app);
     /* app_undo */
     CHECK(app_capture_snapshot(app) == NULL);
     app_snapshot_free(NULL);

@@ -257,6 +257,14 @@ void app_on_char_selected(App *app);
 void app_on_palette_selected(App *app);
 void app_on_form_selected(App *app);
 void app_on_hit_row_spin(App *app);
+void app_on_action_selected(App *app);
+void app_on_move_selected(App *app);
+void app_on_version_selected(App *app);
+void app_on_sync_toggled(App *app);
+bool app_has_attack_hitbox(const FrameBox *fb); /* _has_attack_hitbox: other sections call it too */
+/* _pick_primary_state: the state a move with several states shows first; no item gives (0, 0, false) */
+GenState app_pick_primary_state(App *app, const GenState *states, size_t n);
+char *app_action_dropdown_label(const App *app, const ActionEntry *act); /* malloc'ed; the caller frees it */
 void app_nav_free(App *app);
 
 /* ---- app_undo.c, stage 3 (Task 3.6): snapshots, undo and redo, Discard Action ---- */

@@ -1,142 +1,1193 @@
-/* app_nav: loading a character and the navigation (tools/move_editor/app.py:2287-2922, with _unsaved_areas and
- * _refresh_statusbar of 1095-1126, _on_hit_row_spin of 1308-1323 and _overrides_dirty of 4768-4770). A stub of
- * Task 3.4 until Task 3.5 writes it: each function does nothing (a bool gives false, a list is empty), but
- * app_refresh_statusbar, the shell's placeholder moved here unchanged, and app_nav_free, which frees acts_meta.
+/* app_nav: loading a character and the navigation (tools/move_editor/app.py:2287-2715 and 2854-2921, with
+ * _unsaved_areas and _refresh_statusbar of 1095-1126, _on_hit_row_spin of 1308-1322, the "No Attack Hitbox" text of
+ * _update_physics_readouts at 4400-4405 and _overrides_dirty of 4768-4770): the character's data, the form and palette
+ * selectors, the Action / State, Move, version and hit row choices kept in step, and the status bar.
  *
  * Where it differs from app.py, and why:
- * - app_refresh_statusbar shows the character and "No unsaved changes" only: nothing can be edited yet;
- * - app_load_char loads nothing (app_new shows character 00 without its data, as the shell did). */
+ * - a load reads everything first (load_character, the chain tables, the plain normals, the overrides, the catalog,
+ *   the ternary links, PLxx_DAT.BIN, the editor moves and the source stage, so build_editor_moves and SrcStage run
+ *   before the sprite cache, the form selector and the flags are reset) and changes the App only once all of it was
+ *   read; a step that fails or dies leaves the old character whole (char_id and the character box included), sets the
+ *   status line to "Could not load <XX: name>: <message>" and gives false; the Python raises out of load_char with the
+ *   App half switched;
+ * - what points into the old character is cleared before it is freed: current_action and current_seq (NULL until the
+ *   action list selects one; the Python keeps the old objects when the new character has no action), the action rows,
+ *   the Move dropdown rows, _em_by_key and _cat_by_key, edited_whiffs (cleared earlier than the Python) and _box_burst
+ *   (made inactive: its snapshot left with the undo stack, so the Python's burst could not match again either);
+ * - the unsaved prompt is the Python's tkc_msg_yesno: a hook's TKC_MSG_CANCEL counts as No (askyesno has no Cancel);
+ * - app_sync_hit_from_action also sets var_hd_summary to the "No Attack Hitbox" text when no_active_hit_data becomes
+ *   true (the Python's _update_physics_readouts sets it, a later stage here);
+ * - a NULL em, mv, act or vkey argument does nothing, and a NULL widget path (cb_form, frm_form, cb_pal, sp_hit_row)
+ *   is skipped;
+ * - a category, character box or hit row text that int() refuses does nothing (the Python raises ValueError in the
+ *   callback); a number outside int64 dies, which a callback's recovery point reports;
+ * - nm[:56] of the hit row list counts UTF-8 code points;
+ * - app_has_attack_hitbox, app_pick_primary_state (which takes GenState items and gives the one it picks; no item
+ *   gives (0, 0, false) where the Python raises IndexError) and app_action_dropdown_label (malloc'ed) are shared: other
+ *   sections call them in the Python (3187, 4401, 4759). */
 #include "app.h"
 
+#include <limits.h>
+#include <setjmp.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+#include "constants.h"
+#include "frame_data_cmd.h"
+
+static const char *s0(const char *s)
+{
+    return s ? s : "";
+}
+
+static void set_vkey(App *app, const char *key) /* key may be current_version_key itself */
+{
+    char *k = util_xstrdup(s0(key));
+    free(app->current_version_key);
+    app->current_version_key = k;
+}
+
+static bool var_sync(App *app)
+{
+    return tkc_var_get_bool(app->tk, app->var_sync_action_hit);
+}
+
+static void set_var_char(App *app, int char_id)
+{
+    char *label = app_char_label(char_id);
+    tkc_var_set(app->tk, app->var_char, label);
+    free(label);
+}
+
+static const ActionEntry *find_action(const App *app, int64_t group, int64_t anim)
+{
+    if (!app->char_data) return NULL;
+    for (size_t i = 0; i < app->char_data->actions.n; i++) {
+        const ActionEntry *a = &app->char_data->actions.v[i];
+        if (a->group == group && a->anim_idx == anim) return a;
+    }
+    return NULL;
+}
+
+static const CharSequence *find_seq(const App *app, const char *name)
+{
+    SmapVal v;
+    if (!app->char_data || !name || !smap_get(&app->char_data->sequences, name, &v)) return NULL;
+    return v.p;
+}
+
+static bool is_filtered(const App *app, const ActionEntry *act)
+{
+    for (size_t i = 0; i < app->filtered_actions.n; i++)
+        if (app->filtered_actions.v[i] == act) return true;
+    return false;
+}
+
+static bool em_has_state(const EdMove *em, int64_t group, int64_t anim)
+{
+    for (size_t i = 0; i < em->states.n; i++)
+        if (em->states.v[i].group == group && em->states.v[i].anim == anim) return true;
+    return false;
+}
+
+/* (group, anim, effect) of catalog states, for app_pick_primary_state; free the array */
+static GenState *gen_states(const McStatePtrs *v)
+{
+    GenState *g = util_xcalloc(v->n ? v->n : 1, sizeof *g);
+    for (size_t i = 0; i < v->n; i++) g[i] = (GenState){v->v[i]->group, v->v[i]->anim, v->v[i]->effect};
+    return g;
+}
+
+static GenState pick_mc(App *app, const McStatePtrs *v)
+{
+    GenState *g = gen_states(v);
+    GenState prim = app_pick_primary_state(app, g, v->n);
+    free(g);
+    return prim;
+}
+
+/* "No Attack Hitbox ..." of _update_physics_readouts (4400-4405) */
+static void set_no_hit_summary(App *app)
+{
+    char *lbl = app->current_action ? app_action_dropdown_label(app, app->current_action) : util_xstrdup("this state");
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb,
+              "No Attack Hitbox on %s (movement / teleport / visual clone).\n"
+              "Move Hit Data is N/A. Select an attacking state or uncheck 'Sync Action <-> Hit Data' to inspect a "
+              "HIT_DATA entry.",
+              lbl);
+    tkc_var_set(app->tk, app->var_hd_summary, sb.s);
+    sb_free(&sb);
+    free(lbl);
+}
+
+/* ---- load_char ---- */
+
+/* What a load reads before the App changes: owned until it is swapped in or freed */
+typedef struct {
+    jmp_buf jb;
+    char die_msg[512];
+    char *err; /* malloc'ed: why the load failed; NULL: it worked */
+    CharSourceData *cd;
+    bool cd_loaded;
+    StrMap chain;
+    AppPlainRedirects redirect;
+    McActions acts;
+    char *odir;
+    PyJson *ov_saved, *ov;
+    McCatalog *cat;
+    SgLinks links;
+    PlDatArchive *arc;
+    EdMoves moves;
+    SrcStage *stage;
+} NavLoad;
+
+static NavLoad *nav_loading; /* the load whose read runs: its recovery point */
+static void nav_die(const char *msg)
+{
+    snprintf(nav_loading->die_msg, sizeof nav_loading->die_msg, "%s", msg);
+    longjmp(nav_loading->jb, 1);
+}
+
+static void nav_load_free(NavLoad *ld)
+{
+    if (ld->stage) {
+        if (ld->stage->mirror) src_stage_close(ld->stage);
+        free(ld->stage);
+    }
+    if (ld->arc) {
+        pl_dat_close(ld->arc);
+        free(ld->arc);
+    }
+    editor_data_moves_free(&ld->moves);
+    state_groups_links_free(&ld->links);
+    if (ld->cat) move_catalog_catalog_free(ld->cat);
+    pyjson_free(ld->ov);
+    pyjson_free(ld->ov_saved);
+    free(ld->odir);
+    move_catalog_actions_free(&ld->acts);
+    VEC_FREE(&ld->redirect);
+    c_data_free_chain_tables(&ld->chain);
+    if (ld->cd) {
+        if (ld->cd_loaded) c_data_free(ld->cd);
+        free(ld->cd);
+    }
+    free(ld->err);
+    free(ld);
+}
+
+/* app.py:2300-2315 and 2330-2333, the reads: no Tk call (a die jumps out of here) */
+static void nav_read(App *app, int char_id, NavLoad *ld)
+{
+    const char *root = app->repo_root;
+    ld->cd = util_xcalloc(1, sizeof *ld->cd);
+    if (!c_data_load_character(root, char_id, ld->cd, &ld->err)) {
+        if (!ld->err) ld->err = util_xstrdup("load_character failed");
+        return;
+    }
+    ld->cd_loaded = true;
+    c_data_parse_chain_tables(root, char_id, &ld->chain);
+    FdPlainNormalVec pn = frame_data_extract_plain_normals(root, char_id);
+    for (size_t i = 0; i < pn.n; i++) { /* {(g, a): key ... if (g, a) != key}: a repeated (g, a) keeps its place */
+        const FdPlainNormal *p = &pn.v[i];
+        if (p->group == p->fgrp && p->anim == p->level) continue;
+        size_t j = 0;
+        while (j < ld->redirect.n && (ld->redirect.v[j].group != p->group || ld->redirect.v[j].anim != p->anim)) j++;
+        AppPlainRedirect r = {p->group, p->anim, p->fgrp, p->level};
+        if (j < ld->redirect.n) ld->redirect.v[j] = r;
+        else VEC_PUSH(&ld->redirect, r);
+    }
+    frame_data_plain_normals_free(&pn);
+    for (size_t i = 0; i < ld->cd->actions.n; i++) {
+        const ActionEntry *a = &ld->cd->actions.v[i];
+        SmapVal v;
+        const CharSequence *seq = a->seq_name && smap_get(&ld->cd->sequences, a->seq_name, &v) ? v.p : NULL;
+        McAction ma = {a->group, a->anim_idx, util_xstrdup(s0(a->seq_name)), util_xstrdup(seq ? s0(seq->comment) : "")};
+        VEC_PUSH(&ld->acts, ma);
+    }
+    ld->odir = move_catalog_override_dir(root);
+    ld->ov_saved = move_catalog_load_overrides(ld->odir, char_id);
+    ld->ov = pyjson_copy(ld->ov_saved);
+    ld->cat = move_catalog_build_catalog(root, char_id, &ld->acts, true, ld->ov, ld->odir, &ld->err);
+    if (!ld->cat) {
+        if (!ld->err) ld->err = util_xstrdup("build_catalog failed");
+        return;
+    }
+    ld->links = state_groups_ternary_links(root, char_id, ld->cat);
+    char *label = app_char_label(char_id), name[64];
+    *strchr(label, ':') = '\0';
+    snprintf(name, sizeof name, "ports/build-dist/disc/PL%s_DAT.BIN", label);
+    free(label);
+    char *dat = util_path_join(root, name);
+    if (util_file_exists(dat)) {
+        char msg[512];
+        ld->arc = util_xcalloc(1, sizeof *ld->arc);
+        if (!pl_dat_open(ld->arc, dat, msg, sizeof msg)) {
+            free(ld->arc);
+            ld->arc = NULL;
+            ld->err = util_xstrdup(msg);
+        }
+    }
+    free(dat);
+    if (ld->err) return;
+    if (!editor_data_build_editor_moves(root, char_id, ld->cd, ld->cat, &app->bounce_rules, ld->ov, &ld->moves,
+                                        &ld->err)) {
+        if (!ld->err) ld->err = util_xstrdup("build_editor_moves failed");
+        return;
+    }
+    SrcPatchErr perr = {0};
+    ld->stage = util_xcalloc(1, sizeof *ld->stage);
+    if (!src_stage_open(ld->stage, root, char_id, &perr)) {
+        ld->err = util_xstrdup(perr.msg ? perr.msg : s0(perr.type));
+        src_patch_err_free(&perr);
+    }
+}
+
+/* nav_read with the die caught: the NavLoad, err set when the read failed */
+static NavLoad *nav_read_guarded(App *app, int char_id)
+{
+    NavLoad *ld = util_xcalloc(1, sizeof *ld);
+    smap_init(&ld->chain);
+    void (*old_hook)(const char *) = util_die_hook;
+    NavLoad *old_loading = nav_loading;
+    nav_loading = ld;
+    util_die_hook = nav_die;
+    bool died = false;
+    if (!setjmp(ld->jb)) nav_read(app, char_id, ld);
+    else died = true;
+    util_die_hook = old_hook;
+    nav_loading = old_loading;
+    if (died) {
+        free(ld->err);
+        ld->err = util_xstrdup(ld->die_msg);
+    }
+    return ld;
+}
+
+static void snapshots_clear(AppSnapshots *v)
+{
+    for (size_t i = 0; i < v->n; i++) app_snapshot_free(v->v[i]);
+    VEC_FREE(v);
+}
+
+/* _refresh_form_selector: the Form selector of a character with forms, reset to its normal form; hidden otherwise */
+static void refresh_form_selector(App *app)
+{
+    Tkc *tk = app->tk;
+    int n = 0;
+    const char *const *labels = pl_dat_form_labels(app->char_id, &n);
+    app->form_idx = 0;
+    if (n > 0) {
+        if (app->cb_form) {
+            char *list = tkc_list(labels, (size_t)n);
+            bool ok = TKC_TRY(tk, app->cb_form, "configure", "-values", list);
+            free(list);
+            if (!ok) util_die("tk: %s", tkc_error(tk));
+            TKC(tk, app->cb_form, "current", "0");
+        }
+        if (app->frm_form) {
+            TKC(tk, "winfo", "manager", app->frm_form);
+            if (!*tkc_result(tk)) {
+                if (app->cb_pal) TKC(tk, "pack", app->frm_form, "-side", "left", "-after", app->cb_pal);
+                else TKC(tk, "pack", app->frm_form, "-side", "left");
+            }
+        }
+    } else {
+        tkc_var_set(tk, app->var_form, "");
+        if (app->frm_form) TKC(tk, "pack", "forget", app->frm_form);
+    }
+}
 
 bool app_load_char(App *app, int char_id, bool prompt_dirty)
 {
-    (void)app;
-    (void)char_id;
-    (void)prompt_dirty;
-    return false;
+    if (prompt_dirty && (app->dirty_data || app->dirty_src_c || app_overrides_dirty(app)) && app->char_data) {
+        if (!tkc_msg_yesno(app->tk, NULL, "Unsaved Changes",
+                           "You have unsaved changes. Discard and switch character?")) {
+            set_var_char(app, app->char_id); /* revert the character box */
+            return false;
+        }
+    }
+    app_stop_play(app);
+    NavLoad *ld = nav_read_guarded(app, char_id);
+    if (ld->err) {
+        set_var_char(app, app->char_id);
+        char *label = app_char_label(char_id);
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "Could not load %s: %s", label, ld->err);
+        free(label);
+        nav_load_free(ld);
+        app_set_status(app, sb.s);
+        sb_free(&sb);
+        return false;
+    }
+
+    app->char_id = char_id;
+    set_var_char(app, char_id);
+    /* what points into the old character goes first */
+    app->current_action = NULL;
+    app->current_seq = NULL;
+    VEC_FREE(&app->filtered_actions);
+    state_groups_rows_free(&app->action_rows);
+    VEC_FREE(&app->move_dd);
+    smap_free(&app->em_by_key);
+    smap_init(&app->em_by_key);
+    smap_free(&app->cat_by_key);
+    smap_init(&app->cat_by_key);
+    for (size_t i = 0; i < app->edited_whiffs.n; i++) free(app->edited_whiffs.v[i].file_path);
+    VEC_FREE(&app->edited_whiffs);
+    app->box_burst.active = false;
+    app->box_burst.snap = NULL;
+    app->current_move = NULL;
+    app->current_editor_move = NULL;
+    /* then the old character, replaced by the new one */
+    editor_data_moves_free(&app->editor_moves);
+    app->editor_moves = ld->moves;
+    ld->moves = (EdMoves){0};
+    if (app->char_data) {
+        c_data_free(app->char_data);
+        free(app->char_data);
+    }
+    app->char_data = ld->cd;
+    ld->cd = NULL;
+    c_data_free_chain_tables(&app->chain_tables);
+    app->chain_tables = ld->chain;
+    smap_init(&ld->chain);
+    VEC_FREE(&app->plain_redirect);
+    app->plain_redirect = ld->redirect;
+    ld->redirect = (AppPlainRedirects){0};
+    move_catalog_actions_free(&app->acts_meta);
+    app->acts_meta = ld->acts;
+    ld->acts = (McActions){0};
+    pyjson_free(app->overrides_saved);
+    app->overrides_saved = ld->ov_saved;
+    ld->ov_saved = NULL;
+    pyjson_free(app->overrides);
+    app->overrides = ld->ov;
+    ld->ov = NULL;
+    state_groups_links_free(&app->state_links);
+    app->state_links = ld->links;
+    ld->links = (SgLinks){0};
+    if (app->char_catalog) move_catalog_catalog_free(app->char_catalog);
+    app->char_catalog = ld->cat;
+    ld->cat = NULL;
+    if (app->pl_archive) {
+        pl_dat_close(app->pl_archive);
+        free(app->pl_archive);
+    }
+    app->pl_archive = ld->arc;
+    ld->arc = NULL;
+    if (app->src_stage) {
+        src_stage_close(app->src_stage);
+        free(app->src_stage);
+    }
+    app->src_stage = ld->stage;
+    ld->stage = NULL;
+    nav_load_free(ld);
+
+    app_clear_sprite_cache(app);
+    refresh_form_selector(app);
+    app->dirty_data = false;
+    app->dirty_src_c = false;
+    app->bounce_dirty = false;
+    app->cancel_dirty = false;
+    app->normal_whiff_dirty = false;
+    snapshots_clear(&app->undo_stack);
+    snapshots_clear(&app->redo_stack);
+    set_vkey(app, "*");
+    app->no_active_hit_data = false;
+
+    tkc_var_set(app->tk, app->var_category, "All Categories");
+    app_refresh_src_panels(app, true);
+    app_refresh_move_dropdown(app);
+    app_populate_move_tree(app);
+    app_refresh_override_panel(app);
+    app_refresh_action_list(app, false);
+    app_refresh_atck_dropdown(app);
+    app_center_canvas(app);
+    app_snapshot_free(app->saved_baseline);
+    app->saved_baseline = app_capture_snapshot(app);
+    app_update_undo_buttons(app);
+    char *label = app_char_label(char_id);
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "Loaded %s (%lld animations/states, %lld moves)", label, (long long)app->char_data->actions.n,
+              (long long)app->char_catalog->moves.n);
+    free(label);
+    app_set_status(app, sb.s);
+    sb_free(&sb);
+    return true;
+}
+
+void app_on_char_selected(App *app)
+{
+    const char *s = tkc_var_get(app->tk, app->var_char);
+    if (!*s) return;
+    const char *colon = strchr(s, ':');
+    char *head = colon ? util_xstrndup(s, (size_t)(colon - s)) : util_xstrdup(s);
+    int64_t cid = 0;
+    bool ok = util_py_int(head, 16, &cid);
+    free(head);
+    if (!ok || cid < INT_MIN || cid > INT_MAX) return;
+    if ((int)cid != app->char_id || !app->char_data) app_load_char(app, (int)cid, true);
+}
+
+void app_on_palette_selected(App *app)
+{
+    if (!app->cb_pal) return;
+    TKC(app->tk, app->cb_pal, "current");
+    int64_t idx = -1;
+    if (!tkc_result_int(app->tk, &idx)) idx = -1;
+    app->palette_idx = idx < 0 ? 0 : idx > 5 ? 5 : (int)idx;
+    app_clear_sprite_cache(app);
+    app_redraw_canvas(app);
 }
 
 void app_set_form(App *app, int form_idx)
 {
-    (void)app;
-    (void)form_idx;
+    int n = 0;
+    pl_dat_form_labels(app->char_id, &n);
+    if (n <= 0) return;
+    form_idx = form_idx < 0 ? 0 : form_idx > n - 1 ? n - 1 : form_idx;
+    if (app->cb_form) {
+        char buf[16];
+        snprintf(buf, sizeof buf, "%d", form_idx);
+        TKC(app->tk, app->cb_form, "current", buf);
+    }
+    if (form_idx != app->form_idx) {
+        app->form_idx = form_idx;
+        app_clear_sprite_cache(app);
+        app_redraw_canvas(app);
+    }
+}
+
+void app_on_form_selected(App *app)
+{
+    if (!app->cb_form) return;
+    TKC(app->tk, app->cb_form, "current");
+    int64_t idx = -1;
+    if (!tkc_result_int(app->tk, &idx)) idx = -1;
+    app_set_form(app, idx < INT_MIN ? INT_MIN : idx > INT_MAX ? INT_MAX : (int)idx);
+}
+
+/* ---- the Action / State list ---- */
+
+char *app_action_dropdown_label(const App *app, const ActionEntry *act)
+{
+    if (app->char_catalog) {
+        const char *st = move_catalog_catalog_state_label(app->char_catalog, act->group, act->anim_idx);
+        if (*st) {
+            StrBuf sb;
+            sb_init(&sb);
+            sb_printf(&sb, "[%02lld:%02lld] %s", (long long)act->group, (long long)act->anim_idx, st);
+            return sb_take(&sb);
+        }
+    }
+    return util_xstrdup(s0(act->display_label));
+}
+
+static int action_row_index(const App *app, const ActionEntry *act)
+{
+    for (size_t i = 0; i < app->action_rows.n; i++)
+        if (app->action_rows.v[i].action == act) return (int)i;
+    return -1;
 }
 
 void app_refresh_action_list(App *app, bool keep_current)
 {
-    (void)app;
-    (void)keep_current;
+    if (!app->char_data) return;
+    const char *cat = tkc_var_get(app->tk, app->var_category);
+    bool has_filter = false;
+    int64_t grp = 0;
+    const char *colon = strchr(cat, ':');
+    if (strcmp(cat, "All Categories") && colon) {
+        char *head = util_xstrndup(cat, (size_t)(colon - cat));
+        bool ok = util_py_int(head, 10, &grp);
+        free(head);
+        if (!ok) return; /* int() raises ValueError */
+        has_filter = true;
+    }
+    SgActs shown = {0};
+    for (size_t i = 0; i < app->char_data->actions.n; i++) {
+        const ActionEntry *a = &app->char_data->actions.v[i];
+        if (!has_filter || a->group == grp) VEC_PUSH(&shown, a);
+    }
+    SgActionRows rows = state_groups_group_actions(shown.v, shown.n, app->char_catalog, &app->state_links);
+    VEC_FREE(&shown);
+    state_groups_rows_free(&app->action_rows);
+    app->action_rows = rows;
+    VEC_FREE(&app->filtered_actions);
+    const char **texts = util_xcalloc(rows.n ? rows.n : 1, sizeof *texts);
+    for (size_t i = 0; i < rows.n; i++) {
+        texts[i] = rows.v[i].text;
+        if (rows.v[i].action) VEC_PUSH(&app->filtered_actions, rows.v[i].action);
+    }
+    choice_model_set_values(&app->cb_action, texts, rows.n);
+    free(texts);
+    if (!app->filtered_actions.n) return;
+    if (keep_current && app->current_action && is_filtered(app, app->current_action)) {
+        choice_model_set_current(&app->cb_action, action_row_index(app, app->current_action));
+        return;
+    }
+    const ActionEntry *first = app->filtered_actions.v[0]; /* standing idle (0, 0) on a fresh load, when listed */
+    for (size_t i = 0; i < app->filtered_actions.n; i++)
+        if (app->filtered_actions.v[i]->group == 0 && app->filtered_actions.v[i]->anim_idx == 0) {
+            first = app->filtered_actions.v[i];
+            break;
+        }
+    choice_model_set_current(&app->cb_action, action_row_index(app, first));
+    app_select_action(app, first, true);
+}
+
+void app_on_action_selected(App *app)
+{
+    int idx = choice_model_current(&app->cb_action);
+    if (idx < 0 || (size_t)idx >= app->action_rows.n) return;
+    const ActionEntry *act = app->action_rows.v[idx].action;
+    if (!act) { /* a move header is a label, not a choice: put the previous selection back */
+        int back = action_row_index(app, app->current_action);
+        if (back >= 0 && app->current_action) choice_model_set_current(&app->cb_action, back);
+        return;
+    }
+    app_select_action(app, act, true);
 }
 
 bool app_jump_to_state(App *app, int64_t group, int64_t anim_idx, bool sync_hit)
 {
-    (void)app;
-    (void)group;
-    (void)anim_idx;
-    (void)sync_hit;
-    return false;
+    if (!app->char_data) return false;
+    const ActionEntry *target = find_action(app, group, anim_idx);
+    if (!target) return false;
+    if (!is_filtered(app, target)) {
+        tkc_var_set(app->tk, app->var_category, "All Categories");
+        app_refresh_action_list(app, true);
+    }
+    if (is_filtered(app, target)) choice_model_set_current(&app->cb_action, action_row_index(app, target));
+    app_select_action(app, target, sync_hit);
+    return true;
+}
+
+/* ---- the Move and version choices ---- */
+
+static char *editor_move_label(const EdMove *m)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "  %s  [%s]%s", s0(m->label), s0(m->input), m->unused ? "  [UNUSED IN ENGINE]" : "");
+    return sb_take(&sb);
+}
+
+static void push_head(AppMoveDdRows *rows, StrList *vals, const char *head)
+{
+    AppMoveDdRow r = {"head", head, NULL, NULL};
+    VEC_PUSH(rows, r);
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "\xe2\x94\x80\xe2\x94\x80 %s \xe2\x94\x80\xe2\x94\x80", head); /* U+2500 U+2500 */
+    strlist_push(vals, sb.s);
+    sb_free(&sb);
 }
 
 void app_refresh_move_dropdown(App *app)
 {
-    (void)app;
+    if (!app->char_catalog) {
+        const char *none[] = {"(None)"};
+        choice_model_set_values(&app->cb_move, none, 1);
+        tkc_var_set(app->tk, app->var_move, "(None)");
+        return;
+    }
+    AppMoveDdRows rows = {0};
+    StrList vals = {0};
+    AppMoveDdRow none = {"none", NULL, NULL, NULL};
+    VEC_PUSH(&rows, none);
+    strlist_push(&vals, "(All / None)");
+    for (size_t c = 0; c < EDITOR_DATA_N_CATEGORIES; c++) {
+        const char *cat = editor_data_categories[c];
+        bool any = false;
+        for (size_t i = 0; i < app->editor_moves.n; i++) {
+            const EdMove *m = &app->editor_moves.v[i];
+            if (strcmp(s0(m->category), cat)) continue;
+            if (!any) push_head(&rows, &vals, cat);
+            any = true;
+            AppMoveDdRow r = {"move", NULL, m, NULL};
+            VEC_PUSH(&rows, r);
+            char *lbl = editor_move_label(m);
+            strlist_push(&vals, lbl);
+            free(lbl);
+        }
+    }
+    StrMap listed;
+    smap_init(&listed);
+    for (size_t i = 0; i < app->editor_moves.n; i++) {
+        const char *key = s0(app->editor_moves.v[i].catalog_key);
+        if (*key) smap_set(&listed, key, smap_val_i(0));
+    }
+    bool any = false;
+    for (size_t i = 0; i < app->char_catalog->moves.n; i++) {
+        const McMove *mv = app->char_catalog->moves.v[i];
+        if (smap_get(&listed, s0(mv->key), NULL)) continue;
+        if (!any) push_head(&rows, &vals, "Other");
+        any = true;
+        AppMoveDdRow r = {"other", NULL, NULL, mv};
+        VEC_PUSH(&rows, r);
+        char *lbl = move_catalog_move_dropdown_label(mv);
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "  %s", lbl);
+        strlist_push(&vals, sb.s);
+        sb_free(&sb);
+        free(lbl);
+    }
+    smap_free(&listed);
+    VEC_FREE(&app->move_dd);
+    app->move_dd = rows;
+    choice_model_set_values(&app->cb_move, (const char *const *)vals.v, vals.n);
+    strlist_free(&vals);
+    int pick = 0;
+    for (size_t i = 0; i < rows.n; i++) {
+        const AppMoveDdRow *r = &rows.v[i];
+        if (app->current_editor_move ? !strcmp(r->kind, "move") && r->em == app->current_editor_move
+                                     : app->current_move && !strcmp(r->kind, "other") && r->mv == app->current_move) {
+            pick = (int)i;
+            break;
+        }
+    }
+    choice_model_set_current(&app->cb_move, pick);
+}
+
+/* _editor_move_for_state: the selected move when it owns the state, else the best match for the selected catalog move
+ * and version, else the first one in dropdown order */
+static const EdMove *editor_move_for_state(const App *app, int64_t group, int64_t anim)
+{
+    VEC(const EdMove *) pool = {0};
+    for (size_t i = 0; i < app->editor_moves.n; i++)
+        if (em_has_state(&app->editor_moves.v[i], group, anim)) VEC_PUSH(&pool, &app->editor_moves.v[i]);
+    if (!pool.n) return NULL;
+    const char *key = app->current_move ? s0(app->current_move->key) : "";
+    const EdMove *cur = app->current_editor_move, *out = NULL;
+    for (size_t i = 0; i < pool.n && cur; i++)
+        if (pool.v[i] == cur && !strcmp(s0(cur->catalog_key), key)) out = cur;
+    for (int pass = 0; pass < 2 && !out; pass++) {
+        size_t k = 0;
+        for (size_t i = 0; i < pool.n; i++) {
+            const EdMove *m = pool.v[i];
+            if (pass == 0 ? !strcmp(s0(m->catalog_key), key) : !strcmp(s0(m->vkey), app->current_version_key))
+                pool.v[k++] = m;
+        }
+        if (k) pool.n = k; /* a test no move passes keeps the pool */
+    }
+    if (!out) out = pool.v[0];
+    VEC_FREE(&pool);
+    return out;
 }
 
 void app_refresh_version_dropdown(App *app)
 {
-    (void)app;
+    const McMove *mv = app->current_move;
+    if (!mv || !mv->versions.n) {
+        const char *all[] = {"All versions"};
+        choice_model_set_values(&app->cb_version, all, 1);
+        tkc_var_set(app->tk, app->var_version, "All versions");
+        set_vkey(app, "*");
+        return;
+    }
+    const char **vals = util_xcalloc(mv->versions.n, sizeof *vals);
+    for (size_t i = 0; i < mv->versions.n; i++) vals[i] = mv->versions.v[i].label;
+    choice_model_set_values(&app->cb_version, vals, mv->versions.n);
+    free(vals);
+    size_t pick = 0;
+    for (size_t i = 0; i < mv->versions.n; i++)
+        if (!strcmp(s0(mv->versions.v[i].key), app->current_version_key)) {
+            pick = i;
+            break;
+        }
+    choice_model_set_current(&app->cb_version, (int)pick);
+    set_vkey(app, mv->versions.v[pick].key);
 }
 
-void app_pick_editor_move(App *app, const EdMove *em)
+void app_on_move_selected(App *app)
 {
-    (void)app;
-    (void)em;
+    if (!app->char_catalog) return;
+    int idx = choice_model_current(&app->cb_move);
+    AppMoveDdRow row = {"none", NULL, NULL, NULL};
+    if (idx >= 0 && (size_t)idx < app->move_dd.n) row = app->move_dd.v[idx]; /* a copy: the refreshes rebuild move_dd */
+    if (!strcmp(row.kind, "head")) { /* a category header is a label, not a choice: put the previous selection back */
+        app_refresh_move_dropdown(app);
+        return;
+    }
+    if (!strcmp(row.kind, "none")) {
+        app->current_move = NULL;
+        app->current_editor_move = NULL;
+        app_refresh_version_dropdown(app);
+        app_refresh_move_timeline(app);
+        app_refresh_override_panel(app);
+        return;
+    }
+    if (!strcmp(row.kind, "move")) {
+        app_pick_editor_move(app, row.em);
+        return;
+    }
+    app_select_catalog_move(app, row.mv);
 }
 
 void app_select_catalog_move(App *app, const McMove *mv)
 {
-    (void)app;
-    (void)mv;
+    if (!mv) return;
+    app->current_editor_move = NULL;
+    app->current_move = mv;
+    const McForms *forms = app->char_catalog ? app->char_catalog->forms : NULL;
+    if (forms && mv->form) /* a move of one form: preview that form (form None keeps the pick) */
+        for (size_t i = 0; i < forms->forms.n; i++)
+            if (!strcmp(s0(forms->forms.v[i].id), mv->form)) {
+                app_set_form(app, i > INT_MAX ? INT_MAX : (int)i);
+                break;
+            }
+    app_refresh_override_panel(app);
+    set_vkey(app, mv->versions.n ? mv->versions.v[0].key : "*");
+    app_refresh_version_dropdown(app);
+    if (mv->states.n) {
+        /* the first non-effect state with attack frames, else the first state; no row: its command's stance */
+        McStatePtrs v = move_catalog_move_states_for(mv, app->current_version_key, editor_data_move_air(mv, NULL, NULL),
+                                                     false);
+        GenState prim = pick_mc(app, v.n ? &v : &mv->states);
+        VEC_FREE(&v);
+        app_jump_to_state(app, prim.group, prim.anim, var_sync(app));
+    } else {
+        app_refresh_move_timeline(app);
+    }
+}
+
+void app_pick_editor_move(App *app, const EdMove *em)
+{
+    if (!em) return;
+    app->current_editor_move = em;
+    if (em->form_index.present) { /* a move of one form: preview it in that form's palette (a shared one keeps it) */
+        int64_t fi = em->form_index.value;
+        app_set_form(app, fi < 0 ? 0 : fi > INT_MAX ? INT_MAX : (int)fi);
+    }
+    app_refresh_override_panel(app);
+    const McMove *mv = app->char_catalog && *s0(em->catalog_key)
+                           ? move_catalog_catalog_move_by_key(app->char_catalog, em->catalog_key)
+                           : NULL;
+    app->current_move = mv;
+    if (mv && move_catalog_move_version(mv, s0(em->vkey))) set_vkey(app, em->vkey);
+    else set_vkey(app, mv && mv->versions.n ? mv->versions.v[0].key : "*");
+    app_refresh_version_dropdown(app);
+    if (em->states.n) {
+        /* the first state with an attack hitbox, else the move's primary state (a dash into a slash opens the slash) */
+        GenState prim = app_pick_primary_state(app, em->states.v, em->states.n);
+        app_jump_to_state(app, prim.group, prim.anim, var_sync(app));
+        if (app->current_editor_move != em) { /* the state mapped to another entry (shared states): keep the pick */
+            app->current_editor_move = em;
+            app_refresh_move_dropdown(app);
+            app_refresh_override_panel(app);
+        }
+    } else { /* e.g. an air throw: nothing in the animation scripts to show */
+        app_refresh_move_timeline(app);
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "%s: no animation state of its own.", s0(em->label));
+        app_set_status(app, sb.s);
+        sb_free(&sb);
+    }
+}
+
+bool app_has_attack_hitbox(const FrameBox *fb)
+{
+    if (!fb) return false;
+    int64_t atck2 = fb->atck_box2 >= 0x8000 ? fb->atck_box2 - 0x10000 : fb->atck_box2;
+    return (fb->atck_box & CONST_BOX_MASK) || (atck2 > 0 && (atck2 & CONST_BOX_MASK));
+}
+
+GenState app_pick_primary_state(App *app, const GenState *states, size_t n)
+{
+    if (!n) return (GenState){0, 0, false};
+    for (size_t i = 0; i < n && app->char_data; i++) {
+        if (states[i].effect) continue;
+        const ActionEntry *act = find_action(app, states[i].group, states[i].anim);
+        const CharSequence *seq = act ? find_seq(app, act->seq_name) : NULL;
+        if (!seq) continue;
+        size_t nf = 0;
+        CGFrame **frames = c_data_seq_frames(seq, &nf);
+        bool hit = false;
+        for (size_t f = 0; f < nf && !hit; f++)
+            hit = app_has_attack_hitbox(app_get_frame_box(app, frames[f]->box)) && !(frames[f]->atck & CONST_ATE);
+        free(frames);
+        if (hit) return states[i];
+    }
+    for (size_t i = 0; i < n; i++)
+        if (!states[i].effect) return states[i];
+    return states[0];
+}
+
+void app_on_version_selected(App *app)
+{
+    const McMove *mv = app->current_move;
+    if (!mv || !mv->versions.n) return;
+    int idx = choice_model_current(&app->cb_version);
+    if (idx >= 0 && (size_t)idx < mv->versions.n) app_set_version(app, mv->versions.v[idx].key);
 }
 
 void app_set_version(App *app, const char *vkey)
 {
-    (void)app;
-    (void)vkey;
+    const McMove *mv = app->current_move;
+    if (!vkey || !mv || !move_catalog_move_version(mv, vkey)) return;
+    set_vkey(app, vkey);
+    app_refresh_version_dropdown(app);
+    /* the version picks the matching entry of the Move dropdown (Hadouken (LP) -> Hadouken (HP)) */
+    const EdMove *cur = app->current_editor_move;
+    if (cur) {
+        VEC(const EdMove *) same = {0};
+        for (size_t i = 0; i < app->editor_moves.n; i++) {
+            const EdMove *m = &app->editor_moves.v[i];
+            if (!strcmp(s0(m->catalog_key), s0(mv->key)) && !strcmp(s0(m->vkey), app->current_version_key))
+                VEC_PUSH(&same, m);
+        }
+        size_t k = 0;
+        for (size_t i = 0; i < same.n; i++) /* those of cur's category, when there are any */
+            if (!strcmp(s0(same.v[i]->category), s0(cur->category))) k++;
+        if (k) {
+            size_t j = 0;
+            for (size_t i = 0; i < same.n; i++)
+                if (!strcmp(s0(same.v[i]->category), s0(cur->category))) same.v[j++] = same.v[i];
+            same.n = j;
+        }
+        bool has_cur = false;
+        for (size_t i = 0; i < same.n; i++) has_cur = has_cur || same.v[i] == cur;
+        const char *cc = s0(cur->category);
+        if (same.n && !has_cur && (!strcmp(cc, "Specials") || !strcmp(cc, "Hypers") || !strcmp(cc, "Assists"))) {
+            app->current_editor_move = same.v[0];
+            app_refresh_move_dropdown(app);
+        }
+        VEC_FREE(&same);
+    }
+    /* if the current state isn't valid for this version, switch to a matching state */
+    int air = editor_data_move_air(mv, app->current_editor_move, NULL); /* the stance of the version's row */
+    if (app->current_action) {
+        int64_t g = app->current_action->group, a = app->current_action->anim_idx;
+        McStatePtrs v = move_catalog_move_states_for(mv, app->current_version_key, air, true); /* a VC's too */
+        bool found = false;
+        for (size_t i = 0; i < v.n; i++) found = found || (v.v[i]->group == g && v.v[i]->anim == a);
+        if (v.n && !found) {
+            GenState prim = pick_mc(app, &v);
+            VEC_FREE(&v);
+            app_jump_to_state(app, prim.group, prim.anim, var_sync(app));
+            return;
+        }
+        VEC_FREE(&v);
+    }
+    if (var_sync(app)) {
+        int64_t hid = 0;
+        if (move_catalog_move_primary_hit(mv, app->current_version_key, air, &hid)) app_select_atck_no(app, hid, true);
+    }
+    app_refresh_move_timeline(app);
+}
+
+/* ---- the hit row ---- */
+
+void app_on_sync_toggled(App *app)
+{
+    if (var_sync(app) && app->current_action) app_sync_hit_from_action(app, app->current_action);
 }
 
 void app_sync_hit_from_action(App *app, const ActionEntry *act)
 {
-    (void)app;
-    (void)act;
+    if (!act) return;
+    bool has = false;
+    int64_t chosen = 0;
+    /* 1) the catalog state's hits for the current version */
+    const McMove *mv = app->current_move;
+    for (size_t i = 0; mv && i < mv->states.n; i++) {
+        const McState *st = mv->states.v[i];
+        if (st->group != act->group || st->anim != act->anim_idx) continue;
+        const McIntVec *vh = move_catalog_hitmap_get(&st->hits, app->current_version_key);
+        if (!vh || !vh->n) vh = move_catalog_hitmap_get(&st->hits, "*");
+        if ((!vh || !vh->n) && st->hits.n) vh = &st->hits.v[0].ids;
+        if (vh && vh->n) {
+            has = true;
+            chosen = vh->v[0];
+        }
+        break;
+    }
+    /* 2) the movelist page's hit row of the move that owns the state (command normals have no catalog move, and their
+     *    states carry no atck_no in the source the candidates are read from) */
+    const EdMove *em = app->current_editor_move;
+    if (!has && em && em->atck_no.present && em_has_state(em, act->group, act->anim_idx)) {
+        has = true;
+        chosen = em->atck_no.value;
+    }
+    /* 3) the ActionEntry's detected candidates */
+    if (!has && act->atck_candidates.n) {
+        has = true;
+        chosen = act->atck_candidates.v[0];
+    }
+    if (has && app->char_data && chosen >= 0 && (uint64_t)chosen < app->char_data->hit_data.n) {
+        app->no_active_hit_data = false;
+        app_select_atck_no(app, chosen, true);
+    } else {
+        app->no_active_hit_data = true;
+        app_sync_whiff_special_ui(app);
+        app_update_physics_readouts(app);
+        set_no_hit_summary(app);
+    }
 }
 
 void app_select_action(App *app, const ActionEntry *act, bool sync_hit)
 {
-    (void)app;
-    (void)act;
-    (void)sync_hit;
+    if (!act) return;
+    app_stop_play(app);
+    app->current_action = act;
+    app->current_seq = (CharSequence *)find_seq(app, act->seq_name);
+    app->current_frame_idx = 0;
+    app->current_tick_in_frame = 0;
+    /* the Move and version choices follow when the state belongs to a catalog move */
+    if (app->char_catalog) {
+        McMoveStates matches = move_catalog_catalog_state_info(app->char_catalog, act->group, act->anim_idx);
+        if (matches.n) {
+            const McMoveState *pick = &matches.v[0];
+            bool kept = false;
+            for (size_t i = 0; i < matches.n && app->current_move && !kept; i++)
+                if (matches.v[i].move == app->current_move) {
+                    pick = &matches.v[i];
+                    kept = true;
+                }
+            const McMove *mv = pick->move;
+            const McState *st = pick->state;
+            if (!kept) app->current_move = mv;
+            if (st->versions.n && !move_catalog_strset_has(&st->versions, app->current_version_key)) {
+                const char *k = mv->versions.n ? mv->versions.v[0].key : "*";
+                for (size_t i = 0; i < mv->versions.n; i++)
+                    if (move_catalog_strset_has(&st->versions, mv->versions.v[i].key)) {
+                        k = mv->versions.v[i].key;
+                        break;
+                    }
+                set_vkey(app, k);
+            }
+        } else {
+            app->current_move = NULL;
+            set_vkey(app, "*");
+        }
+        VEC_FREE(&matches);
+        app->current_editor_move = editor_move_for_state(app, act->group, act->anim_idx);
+        app_refresh_move_dropdown(app);
+        app_refresh_version_dropdown(app);
+    }
+    app_sync_frame_to_ui(app);
+    app_refresh_timeline(app);
+    app_refresh_move_timeline(app);
+    app_sync_tree_highlight(app);
+    if (sync_hit && var_sync(app)) {
+        app_sync_hit_from_action(app, act);
+    } else {
+        app->no_active_hit_data = false;
+        app_sync_whiff_special_ui(app);
+    }
+    app_sync_cancel_to_ui(app);
+    app_redraw_canvas(app);
+}
+
+/* nm[:56], counted in code points */
+static char *cut_code_points(const char *s, size_t max)
+{
+    size_t i = 0, cps = 0;
+    for (; s[i]; i++)
+        if (((unsigned char)s[i] & 0xC0) != 0x80 && cps++ == max) break;
+    return util_xstrndup(s, i);
 }
 
 void app_refresh_atck_dropdown(App *app)
 {
-    (void)app;
+    if (!app->char_data) return;
+    const HitDataVec *hd = &app->char_data->hit_data;
+    StrList vals = {0};
+    for (size_t idx = 0; idx < hd->n; idx++) {
+        const char *cat_lbl = app->char_catalog ? move_catalog_catalog_hit_label(app->char_catalog, (int64_t)idx) : "";
+        const char *nm = cat_lbl;
+        if (!*nm) nm = s0(hd->v[idx].comment);
+        if (!*nm) nm = s0(c_data_intstr_get(&app->char_data->atck_names, (int64_t)idx));
+        char *cut = cut_code_points(nm, 56);
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "0x%02llX (%3lld) ", (unsigned long long)idx, (long long)idx);
+        if (c_data_hit_data_is_empty(&hd->v[idx])) sb_puts(&sb, "[empty]");
+        else sb_printf(&sb, "dmg=%lld", (long long)hd->v[idx].damage);
+        sb_printf(&sb, " \xe2\x80\x94 %s", cut); /* U+2014 */
+        strlist_push(&vals, sb.s);
+        sb_free(&sb);
+        free(cut);
+    }
+    choice_model_set_values(&app->cb_atck, (const char *const *)vals.v, vals.n);
+    size_t n = vals.n;
+    strlist_free(&vals);
+    if (app->current_atck_no >= 0 && (uint64_t)app->current_atck_no < n)
+        choice_model_set_current(&app->cb_atck, (int)app->current_atck_no);
+    app->refreshing_hit_row = true;
+    tkc_var_set_int(app->tk, app->var_hit_row, app->current_atck_no);
+    bool ok = true;
+    if (app->sp_hit_row) {
+        char to[24];
+        snprintf(to, sizeof to, "%lld", (long long)(n ? n - 1 : 0));
+        ok = TKC_TRY(app->tk, app->sp_hit_row, "configure", "-to", to);
+    }
+    app->refreshing_hit_row = false; /* the Python's finally */
+    if (!ok) util_die("tk: %s", tkc_error(app->tk));
 }
 
 void app_select_atck_no(App *app, int64_t atck_no, bool from_sync)
 {
-    (void)app;
-    (void)atck_no;
-    (void)from_sync;
+    if (!app->char_data) return;
+    if (atck_no < 0 || (uint64_t)atck_no >= app->char_data->hit_data.n) return;
+    app->no_active_hit_data = false;
+    app->current_atck_no = atck_no;
+    app_refresh_atck_dropdown(app);
+    choice_model_set_current(&app->cb_atck, (int)atck_no);
+    app_sync_hit_data_to_ui(app);
+    app_redraw_canvas(app);
+    if (from_sync || !var_sync(app)) return;
+    /* jump to the move's primary state for this atck_no */
+    if (app->char_catalog) {
+        McMovePtrs mvs = move_catalog_catalog_moves_for_hit(app->char_catalog, atck_no);
+        const McMove *mv = mvs.n ? mvs.v[0] : NULL;
+        VEC_FREE(&mvs);
+        if (mv) {
+            app->current_move = mv;
+            const McHit *hi = NULL; /* pick a version that uses this atck_no */
+            for (size_t i = 0; i < mv->hits.n && !hi; i++)
+                if (mv->hits.v[i]->atck_no == atck_no) hi = mv->hits.v[i];
+            if (hi && hi->versions.n)
+                for (size_t i = 0; i < mv->versions.n; i++)
+                    if (move_catalog_strset_has(&hi->versions, mv->versions.v[i].key)) {
+                        set_vkey(app, mv->versions.v[i].key);
+                        break;
+                    }
+            /* the stance that plays this hit row, else the move's own */
+            McStatePtrs v = move_catalog_move_states_for(mv, app->current_version_key,
+                                                         editor_data_move_air(mv, app->current_editor_move, hi), false);
+            const McStatePtrs *use = v.n ? &v : &mv->states;
+            if (use->n) {
+                GenState prim = pick_mc(app, use);
+                VEC_FREE(&v);
+                app_jump_to_state(app, prim.group, prim.anim, false);
+                return;
+            }
+            VEC_FREE(&v);
+        }
+    }
+    /* fallback: the first ActionEntry listing this atck_no */
+    for (size_t i = 0; i < app->char_data->actions.n; i++) {
+        const ActionEntry *a = &app->char_data->actions.v[i];
+        for (size_t j = 0; j < a->atck_candidates.n; j++)
+            if (a->atck_candidates.v[j] == atck_no) {
+                app_jump_to_state(app, a->group, a->anim_idx, false);
+                return;
+            }
+    }
 }
 
 void app_add_hit_data_entry(App *app)
 {
-    (void)app;
+    if (!app->char_data) return;
+    app_push_undo(app);
+    HitDataVec *hd = &app->char_data->hit_data;
+    size_t slot = hd->n; /* the first empty slot from 0x12, else a new one */
+    for (size_t i = 0x12; i < hd->n; i++)
+        if (c_data_hit_data_is_empty(&hd->v[i])) {
+            slot = i;
+            break;
+        }
+    HitData h;
+    memset(&h, 0, sizeof h);
+    h.damage = 10;
+    h.hit_stop = 10;
+    h.guard_time = 0;
+    h.damage_kind = 0x20;
+    h.hit_mark = 1;
+    h.score = 8;
+    h.hit_se = 6;
+    h.comment = util_xstrdup("Custom Attack");
+    if (slot == hd->n) {
+        VEC_PUSH(hd, h);
+    } else {
+        free(hd->v[slot].comment);
+        hd->v[slot] = h;
+    }
+    app->dirty_data = true;
+    app_refresh_atck_dropdown(app);
+    app_select_atck_no(app, (int64_t)slot, true);
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "Created new attack entry at atck_no 0x%02llX (%lld).", (unsigned long long)slot, (long long)slot);
+    app_set_status(app, sb.s);
+    sb_free(&sb);
 }
 
-/* _refresh_statusbar: the character field and the unsaved count (the shell has nothing to save) */
+void app_on_hit_row_spin(App *app)
+{
+    if (app->refreshing_hit_row || !app->char_data) return;
+    char *s = util_py_strip(tkc_var_get(app->tk, app->var_hit_row));
+    int64_t row = 0;
+    bool ok = util_py_int(s, 0, &row);
+    free(s);
+    if (!ok) return;
+    size_t n = app->char_data->hit_data.n;
+    if (row >= 0 && (uint64_t)row < n) {
+        if (row != app->current_atck_no) app_select_atck_no(app, row, false);
+        return;
+    }
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "Hit row %lld: this character has rows 0 to %lld.", (long long)row, (long long)n - 1);
+    app_set_status(app, sb.s);
+    sb_free(&sb);
+    tkc_var_set_int(app->tk, app->var_hit_row, app->current_atck_no);
+}
+
+/* ---- the status bar ---- */
+
+StrList app_unsaved_areas(const App *app)
+{
+    StrList areas = {0};
+    if (app->dirty_data) strlist_push(&areas, "character data");
+    bool props = false, other = false;
+    for (size_t i = 0; app->src_stage && i < app->src_stage->ops.n; i++) {
+        if (!strcmp(s0(app->src_stage->ops.v[i].op.kind), "prop")) props = true;
+        else other = true;
+    }
+    if (props) strlist_push(&areas, "character properties");
+    if (other || (app->dirty_src_c && !props)) strlist_push(&areas, "source");
+    if (app->bounce_dirty) strlist_push(&areas, "bounces");
+    if (app->cancel_dirty) strlist_push(&areas, "cancels");
+    if (app->normal_whiff_dirty || app->edited_whiffs.n) strlist_push(&areas, "gauge");
+    if (app_overrides_dirty(app)) strlist_push(&areas, "movelist page");
+    return areas;
+}
+
 void app_refresh_statusbar(App *app)
 {
     if (!app->var_sb_char) return;
     char *label = app_char_label(app->char_id);
     tkc_var_set(app->tk, app->var_sb_char, label);
     free(label);
-    tkc_var_set(app->tk, app->var_sb_dirty, "No unsaved changes");
-}
-
-StrList app_unsaved_areas(const App *app)
-{
-    (void)app;
-    return (StrList){0};
+    StrList areas = app_unsaved_areas(app);
+    if (areas.n) {
+        char *joined = strlist_join(&areas, ", ");
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "Unsaved: %lld (%s)", (long long)areas.n, joined);
+        tkc_var_set(app->tk, app->var_sb_dirty, sb.s);
+        sb_free(&sb);
+        free(joined);
+    } else {
+        tkc_var_set(app->tk, app->var_sb_dirty, "No unsaved changes");
+    }
+    strlist_free(&areas);
 }
 
 bool app_overrides_dirty(const App *app)
 {
-    (void)app;
-    return false;
-}
-
-void app_on_char_selected(App *app)
-{
-    (void)app;
-}
-
-void app_on_palette_selected(App *app)
-{
-    (void)app;
-}
-
-void app_on_form_selected(App *app)
-{
-    (void)app;
-}
-
-void app_on_hit_row_spin(App *app)
-{
-    (void)app;
+    if (!app->overrides || !app->overrides_saved) return app->overrides != app->overrides_saved;
+    return !pyjson_equal(app->overrides, app->overrides_saved);
 }
 
 void app_nav_free(App *app)
