@@ -1,84 +1,836 @@
 /* app_boxes: the hitbox editor and its slot controls (tools/move_editor/app.py:1386-1453, 3774-3963;
- * key_actions.py:244-357). Stage 4.2 fills these stubs.
+ * key_actions.py:244-357).
  *
- * Where it differs from app.py, and why: nothing is edited yet. */
+ * Where it differs from app.py, and why:
+ * - wired spinboxes (HitBox ID, X, Half-W, Y, Half-H, Lift) get no -command at creation; app_wire installs it so
+ *   each arrow click runs commit("spin") -> apply once;
+ * - a Tk variable read or int parse that would raise TclError / ValueError in Python, or an out-of-range FrameBox /
+ *   HitBox index (including pushbox edits past hit_boxes.n), prints "error: ..." to stderr and returns early, leaving
+ *   earlier writes and the pushed undo snapshot intact and the window open;
+ * - app->selected_box_slot is always kept as a canonical static APP_BOX_SLOT_ORDER string pointer so tkc_var_get's
+ *   transient buffer can never dangle;
+ * - app_sync_hitbox_fields_to_ui resets suppress_callbacks on every exit path and skips cb_hb_slot configuration if
+ *   cb_hb_slot is NULL. */
 #include "app.h"
 
-void app_key_box_next(App *app)
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "constants.h"
+#include "field_bits.h"
+
+/* app.h request */
+bool app_try_redraw_canvas(App *app);
+
+/* THROW_PROX_LABEL (app.py:173) */
+static const char THROW_PROX_LABEL[] = "atck_box2 (THROW/PROX 0x8000, not a hitbox)";
+/* _refresh_hb_slot_selector note (app.py:3789) */
+static const char THROW_PROX_NOTE[] =
+    "Throw/proximity box: bit 0x8000 makes the engine ignore it as an attack hitbox.";
+
+/* key_actions.py:19-21 */
+static const double BURST_SECONDS = 1.0;
+enum { BOX_STEP = 1, BOX_STEP_BIG = 8 };
+
+static const char *const B3_LABELS[4] = {
+    "0x0000 (Type 4)",
+    "0x2000 (Type 5)",
+    "0x4000 (Type 6)",
+    "0x6000 (Type 7)",
+};
+
+static const char *const PUSH_STANCE_LABELS[4] = {
+    "0: Stand (252)",
+    "1: Crouch (253)",
+    "2: Air (254)",
+    "3: Down (255)",
+};
+
+/* ---- helpers ---- */
+
+static bool is_tcl_bool(const char *s)
 {
-    (void)app;
+    while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r' || *s == '\v' || *s == '\f') s++;
+    const char *end = s + strlen(s);
+    while (end > s && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\n' || end[-1] == '\r' || end[-1] == '\v' ||
+                       end[-1] == '\f'))
+        end--;
+    size_t len = (size_t)(end - s);
+    if (!len || len > 5) return false;
+    char low[6];
+    for (size_t i = 0; i < len; i++) low[i] = (char)((s[i] >= 'A' && s[i] <= 'Z') ? s[i] + 32 : s[i]);
+    low[len] = '\0';
+    return !strcmp(low, "0") || !strcmp(low, "1") || !strcmp(low, "true") || !strcmp(low, "false") ||
+           !strcmp(low, "yes") || !strcmp(low, "no") || !strcmp(low, "on") || !strcmp(low, "off");
 }
 
-void app_key_box_prev(App *app)
+static bool boolvar_get(Tkc *tk, const char *var, bool *out)
 {
-    (void)app;
+    const char *s = tkc_var_get(tk, var);
+    if (!is_tcl_bool(s)) {
+        fprintf(stderr, "error: expected boolean value but got \"%s\"\n", s);
+        return false;
+    }
+    *out = tkc_var_get_bool(tk, var);
+    return true;
 }
 
-void app_key_box_move(App *app)
+static bool intvar_get(Tkc *tk, const char *var, int64_t *out)
 {
-    (void)app;
+    if (!app_intvar_get(tk, var, out)) {
+        fprintf(stderr, "error: expected floating-point number but got \"%s\"\n", tkc_var_get(tk, var));
+        return false;
+    }
+    return true;
 }
 
-void app_key_box_resize(App *app)
+static void attach_field_tip(App *app, const char *widget, const char *key)
 {
-    (void)app;
+    const char *text = tooltip_field(key);
+    if (text && *text) tooltip_attach(app->tips, widget, text);
 }
 
-void app_key_box_delete(App *app)
+static const char *canonical_slot(const char *slot)
 {
-    (void)app;
+    if (!slot) return APP_BOX_SLOT_ORDER[0];
+    for (size_t i = 0; i < 8; i++) {
+        if (!strcmp(slot, APP_BOX_SLOT_ORDER[i])) return APP_BOX_SLOT_ORDER[i];
+    }
+    return APP_BOX_SLOT_ORDER[0];
 }
 
-void app_key_box_add(App *app)
+static size_t count_fb_users(const CharSourceData *cd, int64_t fb_idx)
 {
-    (void)app;
+    StrList u = c_data_count_frame_box_users(cd, fb_idx);
+    size_t n = u.n;
+    strlist_free(&u);
+    return n;
 }
 
-void app_boxes_free(App *app)
+static size_t count_hb_users(const CharSourceData *cd, int64_t hb_idx)
 {
-    (void)app;
+    IntVec u = c_data_count_hit_box_users(cd, hb_idx);
+    size_t n = u.n;
+    VEC_FREE(&u);
+    return n;
 }
+
+static bool maybe_clone_fb(App *app, CGFrame *fr)
+{
+    bool clone_shared = false;
+    if (!boolvar_get(app->tk, app->var_clone_shared, &clone_shared)) return false;
+    if (clone_shared && count_fb_users(app->char_data, fr->box) > 1)
+        fr->box = c_data_clone_frame_box(app->char_data, fr->box);
+    return true;
+}
+
+static bool key_shift(const App *app)
+{
+    return (app->key_ctx_state & 0x1u) != 0;
+}
+
+static bool arrow_delta(const char *keysym, int *dx, int *dy)
+{
+    if (!keysym) return false;
+    if (!strcmp(keysym, "Left")) {
+        *dx = -1;
+        *dy = 0;
+        return true;
+    }
+    if (!strcmp(keysym, "Right")) {
+        *dx = 1;
+        *dy = 0;
+        return true;
+    }
+    if (!strcmp(keysym, "Up")) {
+        *dx = 0;
+        *dy = -1;
+        return true;
+    }
+    if (!strcmp(keysym, "Down")) {
+        *dx = 0;
+        *dy = 1;
+        return true;
+    }
+    return false;
+}
+
+/* ---- static forward declarations for widget callbacks ---- */
+
+static void on_hb_slot_selected(App *app);
+static void on_push_stance_changed(App *app);
+static void clone_current_frame_box(App *app);
+static void remove_box_from_slot(App *app);
+static void on_hb_id_changed(App *app);
+static void on_hb_coords_changed(App *app);
+
+static bool ev_hb_slot_selected(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    on_hb_slot_selected(ctx);
+    return false;
+}
+
+static bool ev_hb_flags(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    app_on_hb_flags_changed(ctx);
+    return false;
+}
+
+static bool ev_push_stance(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    on_push_stance_changed(ctx);
+    return false;
+}
+
+static void cmd_add_box(void *ctx)
+{
+    app_add_box_to_slot(ctx);
+}
+
+static void cmd_remove_box(void *ctx)
+{
+    remove_box_from_slot(ctx);
+}
+
+static void cmd_clone_fb(void *ctx)
+{
+    clone_current_frame_box(ctx);
+}
+
+static void cmd_hb_id(void *ctx)
+{
+    on_hb_id_changed(ctx);
+}
+
+static void cmd_hb_flags(void *ctx)
+{
+    app_on_hb_flags_changed(ctx);
+}
+
+static void cmd_hb_lift(void *ctx)
+{
+    app_on_hb_lift_changed(ctx);
+}
+
+static void cmd_hb_coords(void *ctx)
+{
+    on_hb_coords_changed(ctx);
+}
+
+/* ---- app_build_hitbox_editor (app.py:1386-1452) ---- */
 
 void app_build_hitbox_editor(App *app, const char *parent)
 {
-    (void)app;
-    (void)parent;
+    Tkc *tk = app->tk;
+    const char *hb_frame = TKW(tk, "ttk::labelframe", parent, "labelframe", "-text",
+                               "Hitbox Editor (drag edges/corners on the canvas or edit the numbers)", "-padding", "4");
+    TKC(tk, "pack", hb_frame, "-fill", "x", "-pady", "3");
+
+    /* Row 0: Slot combobox + throw/prox note */
+    const char *hb_r0 = tkc_widget(tk, "ttk::frame", hb_frame, "frame", (const char *)NULL);
+    TKC(tk, "pack", hb_r0, "-fill", "x", "-pady", "0 3");
+    const char *lbl_slot = TKW(tk, "ttk::label", hb_r0, "label", "-text", "Slot:");
+    TKC(tk, "pack", lbl_slot, "-side", "left");
+
+    char *slot_vals = tkc_list(APP_BOX_SLOT_ORDER, 8);
+    app->cb_hb_slot = TKW(tk, "ttk::combobox", hb_r0, "combobox", "-textvariable", app->var_hb_slot_disp, "-values",
+                          slot_vals, "-state", "readonly", "-width", "34");
+    free(slot_vals);
+    TKC(tk, "pack", app->cb_hb_slot, "-side", "left", "-padx", "2 6");
+    tkc_bind(tk, app->cb_hb_slot, "<<ComboboxSelected>>", false, ev_hb_slot_selected, app);
+    attach_field_tip(app, app->cb_hb_slot, "hb_slot");
+
+    const char *note_font_parts[3] = {"Segoe UI", "8", "bold"};
+    char *note_font = tkc_list(note_font_parts, 3);
+    const char *lbl_note = TKW(tk, "ttk::label", hb_r0, "label", "-textvariable", app->var_hb_slot_note, "-style",
+                               "Accent.TLabel", "-font", note_font);
+    free(note_font);
+    TKC(tk, "pack", lbl_note, "-side", "left");
+    attach_field_tip(app, lbl_note, "hb_throw_prox");
+
+    /* Row 1: Add / Remove / Clone, HitBox ID, Throw Box, Body3 Type */
+    const char *hb_r1 = tkc_widget(tk, "ttk::frame", hb_frame, "frame", (const char *)NULL);
+    TKC(tk, "pack", hb_r1, "-fill", "x");
+
+    const char *b_add = tkc_path(tk, hb_r1, "button");
+    TKC(tk, "ttk::button", b_add, "-text", "Add Box", "-command", tkc_command(tk, b_add, cmd_add_box, app));
+    TKC(tk, "pack", b_add, "-side", "left", "-padx", "2");
+
+    const char *b_rem = tkc_path(tk, hb_r1, "button");
+    TKC(tk, "ttk::button", b_rem, "-text", "Remove Box", "-command", tkc_command(tk, b_rem, cmd_remove_box, app));
+    TKC(tk, "pack", b_rem, "-side", "left", "-padx", "2");
+
+    const char *b_cln = tkc_path(tk, hb_r1, "button");
+    TKC(tk, "ttk::button", b_cln, "-text", "Clone FrameBox", "-command", tkc_command(tk, b_cln, cmd_clone_fb, app));
+    TKC(tk, "pack", b_cln, "-side", "left", "-padx", "2 8");
+
+    const char *lbl_hbid = TKW(tk, "ttk::label", hb_r1, "label", "-text", "HitBox ID:");
+    TKC(tk, "pack", lbl_hbid, "-side", "left");
+    const char *sp_hbid = TKW(tk, "ttk::spinbox", hb_r1, "spinbox", "-from", "0", "-to", "8191", "-textvariable",
+                              app->var_hb_id, "-width", "5");
+    TKC(tk, "pack", sp_hbid, "-side", "left", "-padx", "2 6");
+    app_wire(app, sp_hbid, app->var_hb_id, cmd_hb_id, app, true, 0, 8191, "HitBox ID", false, true);
+
+    const char *chk_throw = tkc_path(tk, hb_r1, "checkbutton");
+    TKC(tk, "ttk::checkbutton", chk_throw, "-text", "Throw Box (0x8000)", "-variable", app->var_hb_throw_bit,
+        "-command", tkc_command(tk, chk_throw, cmd_hb_flags, app));
+    TKC(tk, "pack", chk_throw, "-side", "left", "-padx", "4");
+
+    const char *lbl_b3 = TKW(tk, "ttk::label", hb_r1, "label", "-text", "Body3 Type:");
+    TKC(tk, "pack", lbl_b3, "-side", "left");
+    char *b3_vals = tkc_list(B3_LABELS, 4);
+    const char *cb_b3 = TKW(tk, "ttk::combobox", hb_r1, "combobox", "-textvariable", app->var_hb_body3_type, "-values",
+                            b3_vals, "-state", "readonly", "-width", "15");
+    free(b3_vals);
+    TKC(tk, "pack", cb_b3, "-side", "left", "-padx", "2");
+    tkc_bind(tk, cb_b3, "<<ComboboxSelected>>", false, ev_hb_flags, app);
+
+    /* Row 2: X / Half-W / Y / Half-H, Push Stance, Share Info */
+    const char *hb_r2 = tkc_widget(tk, "ttk::frame", hb_frame, "frame", (const char *)NULL);
+    TKC(tk, "pack", hb_r2, "-fill", "x", "-pady", "3 0");
+
+    const struct {
+        const char *lbl;
+        const char *name;
+        const char *var;
+    } coord_fields[4] = {
+        {"X:", "X", app->var_hb_x},
+        {"Half-W:", "Half-W", app->var_hb_w},
+        {"Y:", "Y", app->var_hb_y},
+        {"Half-H:", "Half-H", app->var_hb_h},
+    };
+    for (size_t i = 0; i < 4; i++) {
+        const char *lbl = TKW(tk, "ttk::label", hb_r2, "label", "-text", coord_fields[i].lbl);
+        TKC(tk, "pack", lbl, "-side", "left");
+        const char *sp = TKW(tk, "ttk::spinbox", hb_r2, "spinbox", "-from", "-2048", "-to", "2048", "-textvariable",
+                             coord_fields[i].var, "-width", "6");
+        TKC(tk, "pack", sp, "-side", "left", "-padx", "2 6");
+        app_wire(app, sp, coord_fields[i].var, cmd_hb_coords, app, true, -2048, 2048, coord_fields[i].name, false,
+                 true);
+    }
+
+    const char *lbl_ps = TKW(tk, "ttk::label", hb_r2, "label", "-text", "Push Stance:");
+    TKC(tk, "pack", lbl_ps, "-side", "left");
+    char *ps_vals = tkc_list(PUSH_STANCE_LABELS, 4);
+    const char *cb_ps = TKW(tk, "ttk::combobox", hb_r2, "combobox", "-textvariable", app->var_hb_push_stance, "-values",
+                            ps_vals, "-state", "readonly", "-width", "16");
+    free(ps_vals);
+    TKC(tk, "pack", cb_ps, "-side", "left", "-padx", "2 6");
+    tkc_bind(tk, cb_ps, "<<ComboboxSelected>>", false, ev_push_stance, app);
+
+    const char *lbl_share = TKW(tk, "ttk::label", hb_r2, "label", "-textvariable", app->var_hb_share_info, "-style",
+                                "Muted.TLabel");
+    TKC(tk, "pack", lbl_share, "-side", "left", "-padx", "4");
+
+    /* Row 3: Turned lift, Lift spinbox, Lift note */
+    const char *hb_r3 = tkc_widget(tk, "ttk::frame", hb_frame, "frame", (const char *)NULL);
+    TKC(tk, "pack", hb_r3, "-fill", "x", "-pady", "3 0");
+
+    const char *chk_lift = tkc_path(tk, hb_r3, "checkbutton");
+    TKC(tk, "ttk::checkbutton", chk_lift, "-text", "Turned lift", "-variable", app->var_hb_lift_on, "-command",
+        tkc_command(tk, chk_lift, cmd_hb_flags, app));
+    TKC(tk, "pack", chk_lift, "-side", "left", "-padx", "4");
+
+    const char *lbl_lift = TKW(tk, "ttk::label", hb_r3, "label", "-text", "Lift:");
+    TKC(tk, "pack", lbl_lift, "-side", "left");
+    const char *sp_lift = TKW(tk, "ttk::spinbox", hb_r3, "spinbox", "-from", "0", "-to", "255", "-textvariable",
+                              app->var_hb_lift, "-width", "4");
+    TKC(tk, "pack", sp_lift, "-side", "left", "-padx", "2 6");
+    app_wire(app, sp_lift, app->var_hb_lift, cmd_hb_lift, app, true, 0, 255, "Lift", false, true);
+
+    const char *lbl_lnote = TKW(tk, "ttk::label", hb_r3, "label", "-textvariable", app->var_hb_lift_note, "-style",
+                                "Muted.TLabel");
+    TKC(tk, "pack", lbl_lnote, "-side", "left", "-padx", "4");
+}
+
+/* ---- Hitbox Slot Controls (app.py:3774-3962) ---- */
+
+static void on_hb_slot_selected(App *app)
+{
+    Tkc *tk = app->tk;
+    if (app->cb_hb_slot) {
+        int64_t idx = -1;
+        TKC(tk, app->cb_hb_slot, "current");
+        if (tkc_result_int(tk, &idx) && idx >= 0 && idx < 8)
+            tkc_var_set(tk, app->var_hb_slot, APP_BOX_SLOT_ORDER[idx]);
+    }
+    app->selected_box_slot = canonical_slot(tkc_var_get(tk, app->var_hb_slot));
+    app_sync_hitbox_fields_to_ui(app);
+    app_redraw_canvas(app);
+}
+
+static void refresh_hb_slot_selector(App *app, const FrameBox *fb)
+{
+    Tkc *tk = app->tk;
+    bool is_throw2 = (fb->atck_box2 & 0x8000) != 0;
+    const char *labels[8];
+    for (size_t i = 0; i < 8; i++) {
+        labels[i] = (i == 1 && is_throw2) ? THROW_PROX_LABEL : APP_BOX_SLOT_ORDER[i];
+    }
+    if (app->cb_hb_slot) {
+        char *vals = tkc_list(labels, 8);
+        bool ok = TKC_TRY(tk, app->cb_hb_slot, "configure", "-values", vals);
+        free(vals);
+        if (!ok) util_die("tk: %s", tkc_error(tk));
+    }
+    char *slot = util_xstrdup(tkc_var_get(tk, app->var_hb_slot));
+    const char *disp = slot;
+    for (size_t i = 0; i < 8; i++) {
+        if (!strcmp(slot, APP_BOX_SLOT_ORDER[i])) {
+            disp = labels[i];
+            break;
+        }
+    }
+    tkc_var_set(tk, app->var_hb_slot_disp, disp);
+    free(slot);
+    tkc_var_set(tk, app->var_hb_slot_note, is_throw2 ? THROW_PROX_NOTE : "");
+}
+
+static void on_push_stance_changed(App *app)
+{
+    Tkc *tk = app->tk;
+    char *text = util_xstrdup(tkc_var_get(tk, app->var_hb_push_stance));
+    char *colon = strchr(text, ':');
+    if (colon) *colon = '\0';
+    int64_t st = 0;
+    bool ok = util_py_int(text, 10, &st);
+    if (!ok) {
+        fprintf(stderr, "error: invalid literal for int() with base 10: '%s'\n", text);
+        free(text);
+        return;
+    }
+    free(text);
+    if (st < 0) st = 0;
+    if (st > 3) st = 3;
+    app->selected_push_stance = (int)st;
+    app->selected_box_slot = APP_BOX_SLOT_ORDER[7]; /* "push_box" */
+    tkc_var_set(tk, app->var_hb_slot, "push_box");
+    app_sync_hitbox_fields_to_ui(app);
+    app_redraw_canvas(app);
 }
 
 void app_sync_hitbox_fields_to_ui(App *app)
 {
-    (void)app;
+    CGFrame *fr = app_current_frame(app);
+    if (!fr || !app->char_data) return;
+    FrameBox *fb = app_get_frame_box(app, fr->box);
+    HitBox *hb = NULL;
+    int64_t hb_idx = app_resolve_box_for_slot(app, fb, app->selected_box_slot, &hb);
+    refresh_hb_slot_selector(app, fb);
+
+    Tkc *tk = app->tk;
+    app->suppress_callbacks = true;
+    tkc_var_set_int(tk, app->var_hb_id, hb_idx);
+    if (hb) {
+        tkc_var_set_int(tk, app->var_hb_x, hb->x);
+        tkc_var_set_int(tk, app->var_hb_w, hb->w);
+        tkc_var_set_int(tk, app->var_hb_y, hb->y);
+        tkc_var_set_int(tk, app->var_hb_h, hb->h);
+    } else {
+        tkc_var_set_int(tk, app->var_hb_x, 0);
+        tkc_var_set_int(tk, app->var_hb_w, 0);
+        tkc_var_set_int(tk, app->var_hb_y, 0);
+        tkc_var_set_int(tk, app->var_hb_h, 0);
+    }
+    tkc_var_set(tk, app->var_hb_throw_bit, (fb->atck_box2 & 0x8000) ? "1" : "0");
+
+    int64_t b3_hi = fb->body_box3 & 0x6000;
+    const char *b3_label = B3_LABELS[0];
+    if (b3_hi == 0x2000) b3_label = B3_LABELS[1];
+    else if (b3_hi == 0x4000) b3_label = B3_LABELS[2];
+    else if (b3_hi == 0x6000) b3_label = B3_LABELS[3];
+    tkc_var_set(tk, app->var_hb_body3_type, b3_label);
+
+    int64_t lift = 0;
+    bool has_lift = field_bits_catch2_lift(fb->catch_box2, &lift);
+    tkc_var_set(tk, app->var_hb_lift_on, has_lift ? "1" : "0");
+    tkc_var_set_int(tk, app->var_hb_lift, has_lift ? lift : 0);
+
+    int64_t group = app->current_action ? app->current_action->group : -1;
+    char *lnote = field_bits_lift_note(group, app->current_frame_idx, fr->box);
+    tkc_var_set(tk, app->var_hb_lift_note, lnote);
+    free(lnote);
+
+    size_t fb_users = count_fb_users(app->char_data, fr->box);
+    size_t hb_users = count_hb_users(app->char_data, hb_idx);
+    char info[128];
+    snprintf(info, sizeof info, "FrameBox#%lld shared by %zu seqs | HitBox#%lld by %zu fboxes", (long long)fr->box,
+             fb_users, (long long)hb_idx, hb_users);
+    tkc_var_set(tk, app->var_hb_share_info, info);
+    app->suppress_callbacks = false;
 }
 
-size_t app_frame_slots(App *app, const char *out[8])
+static void clone_current_frame_box(App *app)
 {
-    (void)app;
-    (void)out;
-    return 0;
+    CGFrame *fr = app_current_frame(app);
+    if (!fr || !app->char_data) return;
+    app_push_undo(app);
+    int64_t new_fb = c_data_clone_frame_box(app->char_data, fr->box);
+    fr->box = new_fb;
+    app->dirty_data = true;
+    app_sync_frame_to_ui(app);
+    if (!app_try_redraw_canvas(app)) return;
+    char msg[128];
+    snprintf(msg, sizeof msg, "Cloned FrameBox into new row #%lld for current frame.", (long long)new_fb);
+    app_set_status(app, msg);
 }
 
 void app_add_box_to_slot(App *app)
 {
-    (void)app;
+    CGFrame *fr = app_current_frame(app);
+    if (!fr || !app->char_data) return;
+    if (!strcmp(app->selected_box_slot, "push_box")) {
+        tkc_msg_info(app->tk, NULL, "Pushbox",
+                     "Pushbox slots (252..255) always exist; edit its coordinates directly.");
+        return;
+    }
+    app_push_undo(app);
+    if (!maybe_clone_fb(app, fr)) return;
+    if (fr->box < 0 || (uint64_t)fr->box >= app->char_data->frame_boxes.n) {
+        fprintf(stderr, "error: list index out of range\n");
+        return;
+    }
+    FrameBox *fb = &app->char_data->frame_boxes.v[fr->box];
+    HitBox default_hb = strstr(app->selected_box_slot, "atck") ? (HitBox){-40, 28, -55, 22} : (HitBox){0, 26, -50, 30};
+    int64_t new_id = c_data_allocate_hit_box(app->char_data, &default_hb);
+    int64_t flags = app_get_slot_raw(app, fb, app->selected_box_slot) & ~CONST_BOX_MASK;
+    app_set_slot_raw(app, fb, app->selected_box_slot, flags | new_id);
+    app->dirty_data = true;
+    app_sync_frame_to_ui(app);
+    app_refresh_timeline(app);
+    if (!app_try_redraw_canvas(app)) return;
+    char msg[128];
+    snprintf(msg, sizeof msg, "Added HitBox #%lld to %s (FrameBox #%lld).", (long long)new_id, app->selected_box_slot,
+             (long long)fr->box);
+    app_set_status(app, msg);
+}
+
+static void remove_box_from_slot(App *app)
+{
+    CGFrame *fr = app_current_frame(app);
+    if (!fr || !app->char_data) return;
+    if (!strcmp(app->selected_box_slot, "push_box")) {
+        tkc_msg_info(app->tk, NULL, "Pushbox", "Pushbox cannot be removed; set w=0, h=0 if needed.");
+        return;
+    }
+    app_push_undo(app);
+    if (!maybe_clone_fb(app, fr)) return;
+    if (fr->box < 0 || (uint64_t)fr->box >= app->char_data->frame_boxes.n) {
+        fprintf(stderr, "error: list index out of range\n");
+        return;
+    }
+    FrameBox *fb = &app->char_data->frame_boxes.v[fr->box];
+    app_set_slot_raw(app, fb, app->selected_box_slot, 0);
+    app->dirty_data = true;
+    app_sync_frame_to_ui(app);
+    app_refresh_timeline(app);
+    if (!app_try_redraw_canvas(app)) return;
+    char msg[128];
+    snprintf(msg, sizeof msg, "Cleared %s on FrameBox #%lld.", app->selected_box_slot, (long long)fr->box);
+    app_set_status(app, msg);
+}
+
+static void on_hb_id_changed(App *app)
+{
+    if (app->suppress_callbacks || !app->char_data) return;
+    CGFrame *fr = app_current_frame(app);
+    if (!fr || !strcmp(app->selected_box_slot, "push_box")) return;
+    app_push_undo(app);
+    int64_t raw_id = 0;
+    if (!intvar_get(app->tk, app->var_hb_id, &raw_id)) return;
+    int64_t new_id = (raw_id < 0 ? 0 : raw_id) & CONST_BOX_MASK;
+    while ((uint64_t)new_id >= app->char_data->hit_boxes.n) {
+        HitBox zero = {0, 0, 0, 0};
+        VEC_PUSH(&app->char_data->hit_boxes, zero);
+    }
+    if (!maybe_clone_fb(app, fr)) return;
+    if (fr->box < 0 || (uint64_t)fr->box >= app->char_data->frame_boxes.n) {
+        fprintf(stderr, "error: list index out of range\n");
+        return;
+    }
+    FrameBox *fb = &app->char_data->frame_boxes.v[fr->box];
+    int64_t flags = app_get_slot_raw(app, fb, app->selected_box_slot) & ~CONST_BOX_MASK;
+    app_set_slot_raw(app, fb, app->selected_box_slot, flags | new_id);
+    app->dirty_data = true;
+    app_sync_frame_to_ui(app);
+    app_refresh_timeline(app);
+    app_redraw_canvas(app);
 }
 
 void app_on_hb_flags_changed(App *app)
 {
-    (void)app;
+    if (app->suppress_callbacks || !app->char_data) return;
+    CGFrame *fr = app_current_frame(app);
+    if (!fr) return;
+    app_push_undo(app);
+    if (!maybe_clone_fb(app, fr)) return;
+    if (fr->box < 0 || (uint64_t)fr->box >= app->char_data->frame_boxes.n) {
+        fprintf(stderr, "error: list index out of range\n");
+        return;
+    }
+    FrameBox *fb = &app->char_data->frame_boxes.v[fr->box];
+
+    bool throw_bit = false;
+    if (!boolvar_get(app->tk, app->var_hb_throw_bit, &throw_bit)) return;
+    fb->atck_box2 = field_bits_merge_bits(fb->atck_box2, throw_bit ? 0x8000 : 0, 0x8000);
+
+    StrList parts = util_py_split_ws(tkc_var_get(app->tk, app->var_hb_body3_type));
+    int64_t b3_hi = 0;
+    bool b3_ok = parts.n > 0 && util_py_int(parts.v[0], 16, &b3_hi);
+    if (!b3_ok) {
+        fprintf(stderr, "error: invalid literal for int() with base 16: '%s'\n", parts.n ? parts.v[0] : "");
+        strlist_free(&parts);
+        return;
+    }
+    strlist_free(&parts);
+    fb->body_box3 = field_bits_merge_bits(fb->body_box3, b3_hi, 0x6000);
+
+    bool lift_on = false;
+    if (!boolvar_get(app->tk, app->var_hb_lift_on, &lift_on)) return;
+    if (lift_on) {
+        int64_t lv = 0;
+        if (!intvar_get(app->tk, app->var_hb_lift, &lv)) return;
+        if (lv < 0) lv = 0;
+        if (lv > 255) lv = 255;
+        fb->catch_box2 = field_bits_with_catch2_lift(fb->catch_box2, true, lv);
+    } else {
+        fb->catch_box2 = field_bits_with_catch2_lift(fb->catch_box2, false, 0);
+    }
+
+    app->dirty_data = true;
+    app_sync_frame_to_ui(app);
+    app_redraw_canvas(app);
 }
 
 void app_on_hb_lift_changed(App *app)
 {
-    (void)app;
+    bool lift_on = false;
+    if (!boolvar_get(app->tk, app->var_hb_lift_on, &lift_on)) return;
+    if (lift_on) app_on_hb_flags_changed(app);
+}
+
+static void on_hb_coords_changed(App *app)
+{
+    if (app->suppress_callbacks || !app->char_data) return;
+    CGFrame *fr = app_current_frame(app);
+    if (!fr) return;
+    app_push_undo(app);
+
+    int64_t hb_idx = 0;
+    if (strcmp(app->selected_box_slot, "push_box") != 0) {
+        if (!maybe_clone_fb(app, fr)) return;
+        if (fr->box < 0 || (uint64_t)fr->box >= app->char_data->frame_boxes.n) {
+            fprintf(stderr, "error: list index out of range\n");
+            return;
+        }
+        FrameBox *fb = &app->char_data->frame_boxes.v[fr->box];
+        int64_t raw = app_get_slot_raw(app, fb, app->selected_box_slot);
+        hb_idx = raw & CONST_BOX_MASK;
+        if (hb_idx <= 0) return;
+        bool clone_shared = false;
+        if (!boolvar_get(app->tk, app->var_clone_shared, &clone_shared)) return;
+        if (clone_shared && count_hb_users(app->char_data, hb_idx) > 1) {
+            if ((uint64_t)hb_idx >= app->char_data->hit_boxes.n) {
+                fprintf(stderr, "error: list index out of range\n");
+                return;
+            }
+            HitBox copy = app->char_data->hit_boxes.v[hb_idx];
+            int64_t new_id = c_data_allocate_hit_box(app->char_data, &copy);
+            app_set_slot_raw(app, fb, app->selected_box_slot, (raw & ~CONST_BOX_MASK) | new_id);
+            hb_idx = new_id;
+        }
+    } else {
+        hb_idx = (int64_t)CONST_PUSH_BOX_BASE + app->selected_push_stance;
+    }
+
+    if (hb_idx < 0 || (uint64_t)hb_idx >= app->char_data->hit_boxes.n) {
+        fprintf(stderr, "error: list index out of range\n");
+        return;
+    }
+    HitBox *hb = &app->char_data->hit_boxes.v[hb_idx];
+    int64_t v = 0;
+    if (!intvar_get(app->tk, app->var_hb_x, &v)) return;
+    hb->x = v;
+    if (!intvar_get(app->tk, app->var_hb_w, &v)) return;
+    hb->w = v < 0 ? 0 : v;
+    if (!intvar_get(app->tk, app->var_hb_y, &v)) return;
+    hb->y = v;
+    if (!intvar_get(app->tk, app->var_hb_h, &v)) return;
+    hb->h = v < 0 ? 0 : v;
+
+    app->dirty_data = true;
+    app_sync_hitbox_fields_to_ui(app);
+    app_redraw_canvas(app);
+}
+
+/* ---- Box keyboard commands (key_actions.py:245-357) ---- */
+
+size_t app_frame_slots(App *app, const char *out[8])
+{
+    CGFrame *fr = app_current_frame(app);
+    if (!fr || !app->char_data) return 0;
+    FrameBox *fb = app_get_frame_box(app, fr->box);
+    size_t n = 0;
+    for (size_t i = 0; i < 8; i++) {
+        const char *s = APP_BOX_SLOT_ORDER[i];
+        if (!strcmp(s, "push_box") || (app_get_slot_raw(app, fb, s) & CONST_BOX_MASK) > 0) out[n++] = s;
+    }
+    return n;
+}
+
+static void key_box_cycle(App *app, int delta)
+{
+    const char *slots[8];
+    size_t n = app_frame_slots(app, slots);
+    if (!n) return;
+    int cur = delta > 0 ? -1 : 0;
+    for (size_t i = 0; i < n; i++) {
+        if (app->selected_box_slot && !strcmp(slots[i], app->selected_box_slot)) {
+            cur = (int)i;
+            break;
+        }
+    }
+    int nxt = ((cur + delta) % (int)n + (int)n) % (int)n;
+    const char *slot = slots[nxt];
+    app->selected_box_slot = slot;
+    tkc_var_set(app->tk, app->var_hb_slot, slot);
+    app_sync_hitbox_fields_to_ui(app);
+    if (!app_try_redraw_canvas(app)) return;
+    CGFrame *fr = app_current_frame(app);
+    int64_t idx = 0;
+    if (fr) {
+        HitBox *hb = NULL;
+        idx = app_resolve_box_for_slot(app, app_get_frame_box(app, fr->box), slot, &hb);
+    }
+    char msg[128];
+    snprintf(msg, sizeof msg, "Selected %s (HitBox #%lld); box %d of %zu.", slot, (long long)idx, nxt + 1, n);
+    app_set_status(app, msg);
+}
+
+void app_key_box_next(App *app)
+{
+    key_box_cycle(app, 1);
+}
+
+void app_key_box_prev(App *app)
+{
+    key_box_cycle(app, -1);
+}
+
+static void box_undo(App *app, const char *what)
+{
+    double now = app_clock();
+    const EditorSnapshot *top = app->undo_stack.n ? app->undo_stack.v[app->undo_stack.n - 1] : NULL;
+    if (app->box_burst.active && top && top == app->box_burst.snap &&
+        app->box_burst.frame_idx == app->current_frame_idx && app->box_burst.slot &&
+        !strcmp(app->box_burst.slot, app->selected_box_slot) && app->box_burst.what &&
+        !strcmp(app->box_burst.what, what) && (now - app->box_burst.time) < BURST_SECONDS) {
+        app->box_burst.time = now;
+        return;
+    }
+    app_push_undo(app);
+    top = app->undo_stack.n ? app->undo_stack.v[app->undo_stack.n - 1] : NULL;
+    app->box_burst.active = true;
+    app->box_burst.snap = top;
+    app->box_burst.time = now;
+    app->box_burst.frame_idx = app->current_frame_idx;
+    app->box_burst.slot = app->selected_box_slot;
+    app->box_burst.what = what;
 }
 
 bool app_nudge_box(App *app, int dx, int dy, int dw, int dh, const char *what)
 {
-    (void)app;
-    (void)dx;
-    (void)dy;
-    (void)dw;
-    (void)dh;
-    (void)what;
-    return false;
+    CGFrame *fr = app_current_frame(app);
+    if (!fr || !app->char_data) return false;
+    const char *slot = app->selected_box_slot;
+    FrameBox *fb = app_get_frame_box(app, fr->box);
+    HitBox *hb = NULL;
+    int64_t idx = app_resolve_box_for_slot(app, fb, slot, &hb);
+    if (!hb || idx <= 0) {
+        char msg[128];
+        snprintf(msg, sizeof msg, "%s has no box on this frame: Insert adds one.", slot);
+        app_set_status(app, msg);
+        return false;
+    }
+    box_undo(app, what);
+    app->drag_cloned_done = false;
+    app_ensure_unshared_for_drag(app);
+    app->drag_cloned_done = false;
+    fr = app_current_frame(app);
+    if (!fr) return false;
+    fb = app_get_frame_box(app, fr->box);
+    idx = app_resolve_box_for_slot(app, fb, slot, &hb);
+    if (!hb) return false;
+    bool face_right = false;
+    if (!boolvar_get(app->tk, app->var_face_right, &face_right)) return false;
+    if (dx) hb->x += face_right ? -dx : dx;
+    if (dy) hb->y += !strcmp(slot, "push_box") ? -dy : dy;
+    if (dw) {
+        hb->w += dw;
+        if (hb->w < 1) hb->w = 1;
+    }
+    if (dh) {
+        hb->h += dh;
+        if (hb->h < 1) hb->h = 1;
+    }
+    app->dirty_data = true;
+    app_sync_hitbox_fields_to_ui(app);
+    if (!app_try_redraw_canvas(app)) return false;
+    char msg[160];
+    snprintf(msg, sizeof msg, "%s (HitBox #%lld): x %lld, y %lld, half-width %lld, half-height %lld.", slot,
+             (long long)idx, (long long)hb->x, (long long)hb->y, (long long)hb->w, (long long)hb->h);
+    app_set_status(app, msg);
+    return true;
+}
+
+void app_key_box_move(App *app)
+{
+    int dx = 0, dy = 0;
+    if (!arrow_delta(app->key_ctx_keysym, &dx, &dy)) return;
+    int n = key_shift(app) ? BOX_STEP_BIG : BOX_STEP;
+    app_nudge_box(app, dx * n, dy * n, 0, 0, "move");
+}
+
+void app_key_box_resize(App *app)
+{
+    int dx = 0, dy = 0;
+    if (!arrow_delta(app->key_ctx_keysym, &dx, &dy)) return;
+    int n = key_shift(app) ? BOX_STEP_BIG : BOX_STEP;
+    app_nudge_box(app, 0, 0, dx * n, dy * n, "resize");
+}
+
+void app_key_box_delete(App *app)
+{
+    if (!strcmp(app->selected_box_slot, "push_box")) {
+        app_set_status(app, "The pushbox cannot be removed; set its width and height to 0 if needed.");
+        return;
+    }
+    CGFrame *fr = app_current_frame(app);
+    if (!fr || !app->char_data) return;
+    FrameBox *fb = app_get_frame_box(app, fr->box);
+    if ((app_get_slot_raw(app, fb, app->selected_box_slot) & CONST_BOX_MASK) == 0) {
+        char msg[128];
+        snprintf(msg, sizeof msg, "%s has no box on this frame.", app->selected_box_slot);
+        app_set_status(app, msg);
+        return;
+    }
+    remove_box_from_slot(app);
+}
+
+void app_key_box_add(App *app)
+{
+    if (!strcmp(app->selected_box_slot, "push_box")) {
+        app_set_status(app, "The pushbox always exists; edit its numbers or move it with the arrows.");
+        return;
+    }
+    app_add_box_to_slot(app);
+}
+
+void app_boxes_free(App *app)
+{
+    (void)app; /* cb_hb_slot belongs to Tkc */
 }
