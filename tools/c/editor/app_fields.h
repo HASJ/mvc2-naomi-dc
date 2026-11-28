@@ -38,6 +38,8 @@
  * _parse_float: the text stripped, every "," read as ".", then float(); nan and inf are false. out may be NULL. */
 bool app_parse_int(const char *text, int64_t *out);
 bool app_parse_float(const char *text, double *out);
+/* tkinter's IntVar.get on an existing variable: app_parse_int first, then a finite Tcl double truncated to int64. */
+bool app_intvar_get(Tkc *tk, const char *var, int64_t *out);
 
 /* _ChoiceModel: the list behind a choice with no widget. choice_model_set_current also sets the variable, as
  * ttk::combobox current does. */

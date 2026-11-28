@@ -80,6 +80,37 @@ static void test_parse_int_and_float(void)
     CHECK(!app_parse_float("", NULL));
 }
 
+static void test_intvar_get_reads_as_tkinter(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) return;
+    const char *var = tkc_var(tk, "intvar");
+    static const struct {
+        const char *text;
+        int64_t value;
+    } valid[] = {
+        {"12", 12}, {"-3", -3}, {" 7 ", 7}, {"0x10", 16}, {"010", 10}, {"1.5", 1}, {"-1.5", -1}, {"12.0", 12},
+        {"-9223372036854775808.0", INT64_MIN}, {"9223372036854775807", INT64_MAX},
+    };
+    for (size_t i = 0; i < sizeof valid / sizeof valid[0]; i++) {
+        int64_t value = 0;
+        tkc_var_set(tk, var, valid[i].text);
+        CHECK(app_intvar_get(tk, var, &value));
+        CHECK_INT_EQ(value, valid[i].value);
+    }
+    static const char *const invalid[] = {
+        "abc", "", "inf", "nan", "9223372036854775808", "9223372036854775808.0", "-1e19",
+    };
+    for (size_t i = 0; i < sizeof invalid / sizeof invalid[0]; i++) {
+        int64_t value = 123;
+        tkc_var_set(tk, var, invalid[i]);
+        CHECK(!app_intvar_get(tk, var, &value));
+        CHECK_INT_EQ(value, 123);
+    }
+    tkc_free(tk);
+    CHECK_INT_EQ(errors, 0);
+}
+
 /* ---- _ChoiceModel ---- */
 
 static void test_choice_model_tracks_var_and_index(void)
@@ -699,6 +730,7 @@ static void test_wire_field_commit_invalid_escape_and_step(void)
 void suite_app_fields(void)
 {
     test_parse_int_and_float();
+    test_intvar_get_reads_as_tkinter();
     test_choice_model_tracks_var_and_index();
     test_scrollable_frame_configure_recolor_wheel_and_destroy();
     test_wire_field_commit_invalid_escape_and_step();

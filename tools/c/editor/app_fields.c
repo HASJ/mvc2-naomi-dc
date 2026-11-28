@@ -190,6 +190,17 @@ bool app_parse_float(const char *text, double *out)
     return ok;
 }
 
+bool app_intvar_get(Tkc *tk, const char *var, int64_t *out)
+{
+    if (app_parse_int(tkc_var_get(tk, var), out)) return true;
+    double value;
+    /* 2^63 is the first double outside int64_t at the upper end. INT64_MAX would round up to it. */
+    if (!tkc_var_get_double(tk, var, &value) || !isfinite(value) || value < -0x1p63 || value >= 0x1p63)
+        return false;
+    if (out) *out = (int64_t)value;
+    return true;
+}
+
 /* ---- _ChoiceModel ---- */
 
 void choice_model_init(ChoiceModel *m, Tkc *tk, const char *var)
