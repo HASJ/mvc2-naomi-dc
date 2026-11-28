@@ -76,9 +76,8 @@ buttons on a pad not set up). The Dreamcast version has its own options.
 F12 (or the pad's OSD button) opens it. The analog video settings are Pinedra's own, set once for every game in
 Pinedra Collection under Settings, Display (release 20261122 or later; the OSD says so): the analog output (31 kHz
 480p or 15 kHz), interlaced or progressive at 15 kHz, 60 or 50 Hz (the game is made for 60), and which output the
-frame rate follows. For a 15 kHz CRT, Pinedra Collection's "Enable 240p mode" (its Settings page) draws the
-game in 240 lines, shown without interlace. A line in `games/mvc2/env.txt` sets it for this game alone:
-`PND_240P=1` on, `PND_240P=0` off. The game's own settings (difficulty, timer and the rest) are in its options or the
+frame rate follows. For a 15 kHz CRT, the line `PND_240P=1` in `games/mvc2/env.txt` draws the game in 240 lines,
+shown without interlace; without it the game is 480 lines interlaced, as the board drew. The game's own settings (difficulty, timer and the rest) are in its options or the
 arcade's test menu, and kept in `games/mvc2`.
 
 The game runs at 59.94 frames a second, the TV's refresh set to match. As the arcade, in `games/mvc2/mvc2.cfg`:
