@@ -23,7 +23,8 @@
  *   callback); a number outside int64 dies, which a callback's recovery point reports;
  * - nm[:56] of the hit row list counts UTF-8 code points;
  * - app_has_attack_hitbox, app_pick_primary_state (which takes GenState items and gives the one it picks; no item
- *   gives (0, 0, false) where the Python raises IndexError) and app_action_dropdown_label (malloc'ed) are shared: other
+ *   gives (0, 0, false) where the Python raises IndexError), app_pick_primary_mc_state (the same on catalog states,
+ *   a borrowed entry; no item gives NULL) and app_action_dropdown_label (malloc'ed) are shared: other
  *   sections call them in the Python (3187, 4401, 4759). */
 #include "app.h"
 
@@ -819,6 +820,17 @@ GenState app_pick_primary_state(App *app, const GenState *states, size_t n)
     for (size_t i = 0; i < n; i++)
         if (!states[i].effect) return states[i];
     return states[0];
+}
+
+const McState *app_pick_primary_mc_state(App *app, const McStatePtrs *states)
+{
+    if (!states || !states->n) return NULL;
+    GenState prim = pick_mc(app, states);
+    for (size_t i = 0; i < states->n; i++) { /* the first equal item is the one the rule stopped at */
+        const McState *s = states->v[i];
+        if (s->group == prim.group && s->anim == prim.anim && s->effect == prim.effect) return s;
+    }
+    return states->v[0];
 }
 
 void app_on_version_selected(App *app)

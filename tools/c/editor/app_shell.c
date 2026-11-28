@@ -720,7 +720,7 @@ static void build_statusbar(App *app)
                    "the editor stays usable.");
 }
 
-/* _build_ui (app.py:1127-1160): the Move workspace is built, the other four pages are empty */
+/* _build_ui (app.py:1127-1160) */
 static void build_ui(App *app)
 {
     Tkc *tk = app->tk;
@@ -741,6 +741,10 @@ static void build_ui(App *app)
         app->workspace_pages[i] = pages[i];
     }
     app_build_move_workspace(app, app->ws_move);
+    app_build_character_workspace(app, app->ws_char);
+    app_build_assist_workspace(app, app->ws_assist);
+    app_build_movelist_workspace(app, app->ws_movelist);
+    app_build_gauge_workspace(app, app->ws_gauge);
     tooltips_apply(app->tips, ".");
     key_add_hints(app);
 }

@@ -34,7 +34,7 @@
     StrMap ov_flags;                   /* name -> Tk variable name (a const char * of the Tkc) */
     StrMap ov_widgets;                 /* name -> widget path (a const char * of the Tkc) */
     bool ov_loading;                   /* _ov_loading: the panel is being filled (its events are not edits) */
-    StrMap assist_widgets;             /* slot -> StrMap * (name -> widget path): the maps are owned */
+    StrMap assist_widgets;             /* slot -> StrMap * (name -> Tk variable name): the maps are owned */
     StrMap timer_vars;                 /* macro -> Tk variable name (a const char * of the Tkc) */
     StrMap src_after;                  /* _src_after: key -> a pending apply timer, app_assists.c's values */
     GenRow *live_c;                    /* owned (gen_row_free, then free); NULL: none, or an assist */

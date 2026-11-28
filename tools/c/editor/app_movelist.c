@@ -15,7 +15,29 @@ void app_refresh_override_panel(App *app)
     (void)app;
 }
 
+void app_refresh_movelist_table(App *app)
+{
+    (void)app;
+}
+
 void app_apply_overrides_to_page(App *app)
+{
+    (void)app;
+}
+
+void app_override_field_edited(App *app, const char *field)
+{
+    (void)app;
+    (void)field;
+}
+
+void app_override_flag_edited(App *app, const char *flag)
+{
+    (void)app;
+    (void)flag;
+}
+
+void app_override_traits_edited(App *app)
 {
     (void)app;
 }

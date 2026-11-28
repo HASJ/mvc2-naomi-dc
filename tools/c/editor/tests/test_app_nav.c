@@ -1228,6 +1228,47 @@ static void test_has_attack_hitbox_and_pick_primary_state(void)
     close_all(tk, app);
 }
 
+/* app_pick_primary_mc_state: the rule of _pick_primary_state (app.py:2593-2604) on catalog states, giving the entry */
+static McStatePtrs mc_states(const int64_t (*ga)[3], size_t n)
+{
+    McStatePtrs v = {0};
+    for (size_t i = 0; i < n; i++) {
+        McState *s = move_catalog_state_new(ga[i][0], ga[i][1]);
+        s->effect = ga[i][2] != 0;
+        VEC_PUSH(&v, s);
+    }
+    return v;
+}
+
+static void mc_states_free(McStatePtrs *v)
+{
+    for (size_t i = 0; i < v->n; i++) move_catalog_state_free(v->v[i]);
+    VEC_FREE(v);
+}
+
+static void test_pick_primary_mc_state(void)
+{
+    OPEN(tk, app);
+    McStatePtrs empty = {0};
+    CHECK(app_pick_primary_mc_state(app, NULL) == NULL);
+    CHECK(app_pick_primary_mc_state(app, &empty) == NULL);
+    const int64_t st[][3] = {{21, 0, 1}, {999, 1, 0}, {998, 2, 0}};
+    McStatePtrs v = mc_states(st, 3);
+    CHECK(app_pick_primary_mc_state(app, &v) == v.v[1]); /* no character: the first non-effect state */
+    mc_states_free(&v);
+    const int64_t eff[][3] = {{21, 0, 1}, {21, 1, 1}};
+    v = mc_states(eff, 2);
+    CHECK(app_pick_primary_mc_state(app, &v) == v.v[0]); /* only effects: the first */
+    mc_states_free(&v);
+    LOAD(tk, app, 0x00);
+    /* Ryu's Shoryuken HP (21, 3) has attack frames: picked over a state that has none, and over a later equal one */
+    const int64_t sh[][3] = {{0, 0, 0}, {21, 3, 0}, {21, 3, 0}};
+    v = mc_states(sh, 3);
+    CHECK(app_pick_primary_mc_state(app, &v) == v.v[1]);
+    mc_states_free(&v);
+    close_all(tk, app);
+}
+
 /* A NULL em, mv, act or vkey does nothing */
 static void test_null_arguments(void)
 {
@@ -1279,5 +1320,6 @@ void suite_app_nav(void)
     test_add_hit_data_entry();
     test_unsaved_areas_and_the_status_bar();
     test_has_attack_hitbox_and_pick_primary_state();
+    test_pick_primary_mc_state();
     test_null_arguments();
 }

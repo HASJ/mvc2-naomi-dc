@@ -5,8 +5,9 @@
  * dark theme, and the state remembered between runs. It builds the four Move panes and binds their shortcuts before
  * loading a character. Theme changes recolour the Move widgets and refresh the live readout, timeline and drawing.
  * The shell applies every remembered key, including the inspector tab and folded groups, so state_kept is empty.
- * Closing saves the state and stops playback before destroying the root. The other four workspaces are empty. A menu
- * entry or button whose command belongs to a later stage sets the status line to "Not built yet: <label>.".
+ * Closing saves the state and stops playback before destroying the root. The shell calls the builders of the other
+ * four workspaces (stage 5), which stay empty until their tasks fill them. A menu entry or button whose command
+ * belongs to a later stage sets the status line to "Not built yet: <label>.".
  *
  * The other sections each have one C file (the port plan's table) and declare their fields in their own
  * app_<section>_fields.inc (char_panel_fields.inc for char_panel.c), included inside struct App below. The state of
@@ -68,6 +69,7 @@
 #include "gen_page.h"
 #include "move_catalog.h"
 #include "move_tree_view.h"
+#include "movelist_table.h"
 #include "pl_dat.h"
 #include "proc.h"
 #include "pyjson.h"
@@ -132,6 +134,29 @@ typedef struct {
 } AppBoxBurst;
 
 typedef VEC(ScrollableFrame *) AppScrollers;
+
+struct App;
+
+/* One editable field of char_panel.c (char_fields: ident -> AppCharField *). The paths are borrowed from Tkc. */
+typedef struct AppCharField {
+    struct App *app;
+    char *ident;              /* owned */
+    const char *var;          /* Tk variable name (dropped on clear/destroy) */
+    const char *widget;       /* ttk::spinbox path */
+    AppField *field;          /* owned by widget */
+    const char *equiv;        /* Muted.TLabel path, or NULL */
+    const CharProp *prop;     /* into app->char_cp; NULL for constants */
+    const CharConstant *cnst; /* into app->char_cp; NULL for props */
+} AppCharField;
+
+/* One THC hyper row of an assist slot in app_assists.c (app.py:4561-4576). */
+typedef struct AppAssistThcRow {
+    int64_t key;      /* k: FdPersonalSite.slot, not the vector index */
+    bool has_arg;     /* true when len(thc_keys) > 1 (Silver Samurai) */
+    int64_t arg;      /* k when has_arg, else 0 */
+    const char *mvar; /* Tk variable name for move combobox */
+    const char *lvar; /* Tk variable name for level combobox */
+} AppAssistThcRow;
 
 /* BOX_COLORS (app.py:150-159), in the order of BOX_SLOT_ORDER */
 typedef struct {
@@ -275,6 +300,8 @@ void app_on_sync_toggled(App *app);
 bool app_has_attack_hitbox(const FrameBox *fb); /* _has_attack_hitbox: other sections call it too */
 /* _pick_primary_state: the state a move with several states shows first; no item gives (0, 0, false) */
 GenState app_pick_primary_state(App *app, const GenState *states, size_t n);
+/* The same rule on catalog states (stage 5's callers): a borrowed entry of states; NULL or no item gives NULL */
+const McState *app_pick_primary_mc_state(App *app, const McStatePtrs *states);
 char *app_action_dropdown_label(const App *app, const ActionEntry *act); /* malloc'ed; the caller frees it */
 void app_nav_free(App *app);
 
@@ -416,25 +443,40 @@ void app_apply_special_whiff(App *app);       /* _apply_special_whiff (4386) */
 
 /* ---- char_panel.c, stage 5: the Character workspace (char_panel.py, app.py:1884-1899) ---- */
 
+int app_char_columns(int width);
 void app_build_character_workspace(App *app, const char *page);
 void app_refresh_src_panels(App *app, bool rebuild);
+void app_refresh_character_panel(App *app, bool rebuild);
+void app_char_layout(App *app, bool force, int width_override); /* <= 0 reads char_box width */
 void app_char_panel_free(App *app);
 
 /* ---- app_assists.c, stage 5: the Assists & Timers workspace (app.py:1900-1919, 4471-4763) ---- */
 
+enum { APP_SRC_DEBOUNCE_MS = 500 }; /* SRC_DEBOUNCE_MS (app.py:186) */
 void app_build_assist_workspace(App *app, const char *page);
+void app_refresh_assist_panel(App *app);
+void app_assist_changed(App *app, const char *slot, const char *field, bool has_entry, int64_t entry);
+void app_timer_changed(App *app, const char *macro);
+bool app_stage_op(App *app, const SrcOp *op);
+void app_jump_to_assist_move(App *app, const char *slot);
+void app_jump_to_macro(App *app, const char *macro, bool has_level, int64_t level);
 void app_assists_free(App *app);
 
 /* ---- app_movelist.c, stage 5: the Movelist workspace and the overrides (app.py:1920-1930, 4768-4935) ---- */
 
 void app_build_movelist_workspace(App *app, const char *page);
 void app_refresh_override_panel(App *app);
+void app_refresh_movelist_table(App *app);
 void app_apply_overrides_to_page(App *app);
+void app_override_field_edited(App *app, const char *field);
+void app_override_flag_edited(App *app, const char *flag);
+void app_override_traits_edited(App *app);
 void app_movelist_free(App *app);
 
 /* ---- app_gauge.c, stage 5: the Gauge tables workspace (app.py:1931-2019) ---- */
 
 void app_build_gauge_workspace(App *app, const char *page);
+/* app_apply_normal_whiff_table is app_cancel.c's (stage 4); app_gauge.c calls it. */
 void app_gauge_free(App *app);
 
 /* ---- app_save.c, stage 6: Save (app.py:4465-4470, 4936-5086) ---- */
