@@ -32,7 +32,7 @@ static bool root_withdrawn(Tkc *tk)
     return TKC_TRY(tk, "wm", "state", ".") && !strcmp(tkc_result(tk), "withdrawn");
 }
 
-static void show_move_workspace(App *app)
+void key_show_move_workspace(App *app)
 {
     TKC(app->tk, app->workspaces, "select");
     if (strcmp(tkc_result(app->tk), app->ws_move) != 0)
@@ -53,7 +53,7 @@ void key_actions_init(App *app)
 void key_find(App *app)
 {
     if (!app->move_tree) return;
-    show_move_workspace(app);
+    key_show_move_workspace(app);
     move_tree_view_focus_search(app->move_tree);
     app_set_status(app, "Find: type to narrow the move tree, Esc clears the search.");
 }
@@ -244,7 +244,7 @@ void key_goto(App *app)
         mtv_matches_free(&app->goto_rows);
     }
 
-    show_move_workspace(app);
+    key_show_move_workspace(app);
     const char *win = tkc_widget(tk, "toplevel", ".", "goto", (const char *)NULL);
     if (root_withdrawn(tk)) TKC(tk, "wm", "withdraw", win);
     TKC(tk, "wm", "title", win, "Go to");
@@ -501,4 +501,7 @@ void key_add_hints(App *app)
         sb_free(&search_hint);
         append_hint(app->tips, move_tree_view_view(app->move_tree), "Enter selects, Left / Right fold");
     }
+    append_hint(app->tips, app->canvas,
+                "Tab / Shift+Tab select a box, arrows move it (Shift: 8), Alt+arrows resize, Delete removes, "
+                "Insert adds, 1-8 layers, + / - zoom");
 }
