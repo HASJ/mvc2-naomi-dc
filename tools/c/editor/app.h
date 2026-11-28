@@ -448,6 +448,9 @@ void app_build_character_workspace(App *app, const char *page);
 void app_refresh_src_panels(App *app, bool rebuild);
 void app_refresh_character_panel(App *app, bool rebuild);
 void app_char_layout(App *app, bool force, int width_override); /* <= 0 reads char_box width */
+/* _char_commit and _char_commit_const up to _stage_op: true when *op is to be staged (op->key is ident). A bad
+ * property value refreshes the panel; a bad constant is marked and reported in the status. */
+bool app_char_field_op(App *app, const char *ident, SrcOp *op);
 void app_char_panel_free(App *app);
 
 /* ---- app_assists.c, stage 5: the Assists & Timers workspace (app.py:1900-1919, 4471-4763) ---- */

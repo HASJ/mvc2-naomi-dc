@@ -88,7 +88,7 @@ static void check_theme(App *app, const char *mode)
     CHECK_STR_EQ(R(app->timeline, "cget", "-background"), theme_c(th, "tl_bg"));
     CHECK_STR_EQ(R(app->timeline, "cget", "-highlightbackground"), theme_c(th, "tl_edge"));
     CHECK_STR_EQ(R(app->timeline, "cget", "-highlightcolor"), theme_c(th, "focus"));
-    CHECK_INT_EQ(app->scrollers.n, 3);
+    CHECK(app->scrollers.n >= 3); /* the inspector's three tabs, then one per stage 5 page that scrolls */
     for (size_t i = 0; i < app->scrollers.n; i++) {
         const char *canvas = scrollable_frame_canvas(app->scrollers.v[i]);
         CHECK_STR_EQ(R(canvas, "cget", "-background"), theme_c(th, "bg"));
@@ -245,8 +245,8 @@ static void test_old_inspector_tab_names_map_to_the_merged_tabs(void)
         {"Gauge", "Gauge, Cancels & Other", 2},    {"Cancels", "Gauge, Cancels & Other", 2},
         {"Other", "Gauge, Cancels & Other", 2},
     };
-    CHECK_INT_EQ(app->scrollers.n, 3);
-    for (size_t i = 0; i < sizeof cases / sizeof cases[0] && app->scrollers.n == 3; i++) {
+    CHECK(app->scrollers.n >= 3); /* the first three are the inspector's tabs */
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0] && app->scrollers.n >= 3; i++) {
         char json[80];
         snprintf(json, sizeof json, "{\"inspector\":\"%s\"}", cases[i].old);
         /* start on another tab, so the restore has to move */
