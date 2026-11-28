@@ -9,11 +9,14 @@
  *     Theme *th = theme_new(tk, "follow", NULL);   applies at once
  *     theme_listen(th, fn, ctx);                    fn(ctx, th) after every apply
  *     theme_set_mode(th, "dark");  theme_refresh(th);  theme_recolor(th, ".");
+ *     theme_window_title_bar(th, win);              for each titled toplevel, when it is made
  *     theme_free(th);                               before or after tkc_free: it makes no Tk call
  *
  * A Tcl error while applying (the Python's TclError, which Theme.apply lets out) is util_die("tk: <message>").
  *
  * Differences from the Python:
+ *   - the user's ruling of 2026-11-28 (dark theme): every titled toplevel under "." gets the title bar of the theme,
+ *     through theme_window_title_bar when it is made and through each apply; theme.py does it for the root alone.
  *   - recolor walks every child "winfo children" lists; tkinter's winfo_children skips the windows tkinter did not
  *     make (a menubar's clones, a combobox's drop-down). recolor treats only Text and Menu, so the drop-down's listbox
  *     is left as it is in both; a menubar's clone gets the colours the master menu already passed to it.
@@ -30,6 +33,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "tkc.h"
 
@@ -47,11 +51,16 @@ bool theme_windows_uses_dark(void);
 /* set_dark_title_bar(root, dark): "update idletasks", then DwmSetWindowAttribute (DWMWA_USE_IMMERSIVE_DARK_MODE, 20) on
  * the HWND of "wm frame ."; false when Tk refuses either command or Windows has no such setting (before 10 20H1). */
 bool theme_set_dark_title_bar(Tkc *tk, bool dark);
+/* The call that sets the attribute on a frame: NULL is DwmSetWindowAttribute; the tests give a fake. */
+extern bool (*theme_dwm_call)(uintptr_t hwnd, bool dark);
 
 /* Theme(root, mode): mode NULL or unknown is "follow"; uses_dark NULL is theme_windows_uses_dark. Applies at once, as
  * Theme.__init__ does. */
 Theme *theme_new(Tkc *tk, const char *mode, bool (*uses_dark)(void));
 void theme_free(Theme *th); /* NULL allowed; no Tk call, so the Tkc may be gone */
+/* The title bar of a titled toplevel that was just made: "update idletasks", then the attribute with the theme of now
+ * on its "wm frame"; false when the window is gone or Windows refuses. Later changes reach it through theme_apply. */
+bool theme_window_title_bar(const Theme *th, const char *window);
 const char *theme_mode(const Theme *th); /* "follow", "light" or "dark" */
 bool theme_is_dark(const Theme *th);     /* Theme.dark: what is applied now */
 bool theme_title_bar_ok(const Theme *th);

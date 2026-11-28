@@ -1,5 +1,7 @@
 /* Keyboard commands that need no panel and the shell's tooltips / key sheet, ported from
- * tools/move_editor/key_actions.py lines 26-242 and 389-408. */
+ * tools/move_editor/key_actions.py lines 26-242 and 389-408.
+ *
+ * Differs by the user's ruling of 2026-11-28 (dark theme): Go to and the key sheet have the theme's title bar. */
 #include "key_actions.h"
 
 #include <stdio.h>
@@ -312,6 +314,7 @@ void key_goto(App *app)
 
     goto_refill(g);
     TKC(tk, "focus", ent);
+    (void)theme_window_title_bar(th, win);
 }
 
 void key_goto_choose(App *app, int index)
@@ -458,6 +461,7 @@ void key_help(App *app)
     TKC(tk, "wm", "protocol", win, "WM_DELETE_WINDOW", tkc_command(tk, win, on_help_close_cmd, app));
     tkc_on_destroy(tk, win, on_help_destroy, h);
     TKC(tk, "focus", txt);
+    (void)theme_window_title_bar(th, win);
 }
 
 void key_help_close(App *app)

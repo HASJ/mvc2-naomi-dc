@@ -9,7 +9,8 @@
  * - The file list of the git window is in app->scrollers while the window lives, so a theme change recolours it;
  *   app.py leaves that ScrollableFrame out of _scrollers.
  * - The user's ruling of 2026-11-28 (dark theme): both windows have the theme's bg, from the start and after a theme
- *   change, and so has the file list from the start; app.py gives neither a colour.
+ *   change, and so has the file list from the start; app.py gives neither a colour. Their title bars follow too
+ *   (theme_window_title_bar, once the window is built).
  * - A window destroyed while "Confirm Restore" is up restores nothing.
  * - Where app.py raises (a backup or git call, a character id without a name), the C dies with the error's class and
  *   text, which the bridge's error handler shows; a restore after which the character cannot be loaded stops there,
@@ -322,6 +323,7 @@ void app_open_backup_dialog(App *app)
     TKC(tk, "pack", button(d, buttons, "Restore Selected Backup", on_restore), "-side", "left");
     TKC(tk, "pack", button(d, buttons, "Close", close_dialog), "-side", "right");
     populate(d);
+    (void)theme_window_title_bar(app->theme, d->win);
 }
 
 /* ---- Git Commit ---- */
@@ -567,6 +569,7 @@ void app_open_git_dialog(App *app)
     TKC(tk, log, "configure", "-style", "Muted.TLabel");
     TKC(tk, "pack", button(d, bottom, "Cancel", close_dialog), "-side", "right", "-padx", "2");
     TKC(tk, "pack", button(d, bottom, "Commit Selected Files", on_commit), "-side", "right", "-padx", "2");
+    (void)theme_window_title_bar(app->theme, d->win);
 }
 
 void app_dialogs_free(App *app)

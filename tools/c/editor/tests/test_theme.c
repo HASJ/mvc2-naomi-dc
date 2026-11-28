@@ -5,6 +5,7 @@
  * after it. Every root is withdrawn and every case sets its error handler first, so the default handler (a message
  * box) is never reached; no case shows a window or takes the focus. */
 #include <setjmp.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -212,6 +213,97 @@ static void test_recolor_treats_text_and_menu_and_leaves_the_rest(Tkc *tk)
     CHECK_INT_EQ(handled, 0);
 }
 
+/* ---- the title bars, through a fake of the DWM call ---- */
+
+static struct {
+    uintptr_t hwnd;
+    bool dark;
+} dwm[64];
+static size_t dwm_n;
+static uintptr_t dwm_ok_hwnd; /* the one frame the fake says yes to */
+
+static bool fake_dwm(uintptr_t hwnd, bool dark)
+{
+    if (dwm_n < sizeof dwm / sizeof *dwm) {
+        dwm[dwm_n].hwnd = hwnd;
+        dwm[dwm_n].dark = dark;
+        dwm_n++;
+    }
+    return hwnd == dwm_ok_hwnd;
+}
+
+static uintptr_t frame_of(Tkc *tk, const char *w)
+{
+    TKC(tk, "wm", "frame", w);
+    return (uintptr_t)strtoull(tkc_result(tk), NULL, 16);
+}
+
+/* the calls for w's frame since dwm_n was last set to 0; *dark: what the last one asked */
+static int dwm_calls_for(Tkc *tk, const char *w, bool *dark)
+{
+    uintptr_t hwnd = frame_of(tk, w);
+    int n = 0;
+    for (size_t i = 0; i < dwm_n; i++) {
+        if (dwm[i].hwnd != hwnd) continue;
+        *dark = dwm[i].dark;
+        n++;
+    }
+    return n;
+}
+
+static void check_title_bar(Tkc *tk, const char *w, bool want)
+{
+    bool dark = !want;
+    CHECK_INT_EQ(dwm_calls_for(tk, w, &dark), 1);
+    CHECK_INT_EQ(dark, want);
+}
+
+static void test_every_titled_window_gets_the_title_bar_of_the_theme(Tkc *tk)
+{
+    start(tk);
+    theme_dwm_call = fake_dwm;
+    dwm_ok_hwnd = frame_of(tk, ".");
+    Theme *a = theme_new(tk, "dark", fake_dark);
+    static const char *const wins[3] = {".tb_made", ".tb_other", ".tb_tip"};
+    for (int i = 0; i < 3; i++) {
+        TKC(tk, "toplevel", wins[i]);
+        TKC(tk, "wm", "withdraw", wins[i]);
+    }
+    TKC(tk, "wm", "overrideredirect", ".tb_tip", "1"); /* as a tooltip: no title bar */
+
+    /* when it is made: that window alone, with the theme of now */
+    dwm_n = 0;
+    (void)theme_window_title_bar(a, ".tb_made");
+    CHECK_INT_EQ(dwm_n, 1);
+    check_title_bar(tk, ".tb_made", true);
+
+    /* on a change: the root first, then every titled toplevel; title_bar_ok is the root's answer */
+    static const char *const modes[2] = {"light", "dark"};
+    for (int i = 0; i < 2; i++) {
+        dwm_n = 0;
+        theme_set_mode(a, modes[i]);
+        CHECK_INT_EQ(dwm_n, 3);
+        CHECK(dwm_n > 0 && dwm[0].hwnd == frame_of(tk, "."));
+        check_title_bar(tk, ".", i == 1);
+        check_title_bar(tk, ".tb_made", i == 1);
+        check_title_bar(tk, ".tb_other", i == 1);
+        CHECK(theme_title_bar_ok(a));
+    }
+
+    TKC(tk, "destroy", ".tb_made");
+    dwm_n = 0;
+    CHECK(!theme_window_title_bar(a, ".tb_made"));
+    CHECK_INT_EQ(dwm_n, 0);
+    theme_set_mode(a, "light");
+    CHECK_INT_EQ(dwm_n, 2);
+    check_title_bar(tk, ".tb_other", false);
+
+    TKC(tk, "destroy", ".tb_other", ".tb_tip");
+    theme_free(a);
+    theme_dwm_call = NULL;
+    CHECK_INT_EQ(handled, 0);
+}
+
 /* set_dark_title_bar on a withdrawn root, in both modes and through apply: it may be false (the root has no frame
  * of its own yet), but it does not fail and the root stays withdrawn. */
 static void test_the_title_bar_call_does_not_fail_on_a_withdrawn_root(Tkc *tk)
@@ -383,6 +475,7 @@ void suite_theme(void)
     test_listeners_run_after_every_apply_in_order(tk);
     test_recolor_treats_text_and_menu_and_leaves_the_rest(tk);
     test_the_title_bar_call_does_not_fail_on_a_withdrawn_root(tk);
+    test_every_titled_window_gets_the_title_bar_of_the_theme(tk);
     test_a_listener_that_changes_the_mode(tk);
     test_an_apply_interrupted_by_an_idle_change_of_mode(tk);
     test_a_null_role_is_a_key_error(tk);

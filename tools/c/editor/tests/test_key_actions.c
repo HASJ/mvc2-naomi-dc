@@ -1,6 +1,7 @@
 /* Suite key_actions: editor/key_actions.c on withdrawn roots with no main loop.
  * Ports KeyTableTests / NavigationKeyTests / TooltipHintTests (tools/move_editor/test_keyboard2.py),
  * TooltipCoverageTests (tools/move_editor/test_tooltips.py), and the Stage 2 Task 6 plan cases. */
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -922,6 +923,73 @@ static void test_the_key_sheet_is_read_only_text(void)
     close_app(tk, app);
 }
 
+static struct {
+    uintptr_t hwnd;
+    bool dark;
+} dwm[64]; /* what the fake of the DWM call was asked */
+static size_t dwm_n;
+
+static bool fake_dwm(uintptr_t hwnd, bool dark)
+{
+    if (dwm_n < sizeof dwm / sizeof *dwm) {
+        dwm[dwm_n].hwnd = hwnd;
+        dwm[dwm_n].dark = dark;
+        dwm_n++;
+    }
+    return true;
+}
+
+/* since dwm_n was set to 0, the window's title bar was asked for, last with the theme of now */
+static void check_title_bar(Tkc *tk, const char *win, bool want)
+{
+    TKC(tk, "wm", "frame", win);
+    uintptr_t hwnd = (uintptr_t)strtoull(tkc_result(tk), NULL, 16);
+    int calls = 0;
+    bool dark = !want;
+    for (size_t i = 0; i < dwm_n; i++) {
+        if (dwm[i].hwnd != hwnd) continue;
+        dark = dwm[i].dark;
+        calls++;
+    }
+    CHECK(calls > 0);
+    CHECK_INT_EQ(dark, want);
+}
+
+/* Help and Go to: opened in each theme, changed to the other and back while open */
+static void test_help_and_goto_have_the_title_bar_of_the_theme(void)
+{
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    theme_dwm_call = fake_dwm;
+    App *app = open_app(tk);
+    static const char *const modes[2] = {"dark", "light"};
+    for (int go = 0; go < 2; go++) {
+        for (int first = 0; first < 2; first++) {
+            app_set_theme(app, modes[first]);
+            dwm_n = 0; /* a destroyed window's frame handle may come again */
+            if (go) key_goto(app);
+            else key_help(app);
+            const char *win = go ? app->goto_win : app->help_win;
+            CHECK(win != NULL);
+            for (int step = 0; win && step < 3; step++) {
+                const char *mode = modes[(first + step) % 2];
+                if (step) {
+                    dwm_n = 0;
+                    app_set_theme(app, mode);
+                }
+                check_title_bar(tk, win, !strcmp(mode, "dark"));
+            }
+            if (go) key_goto_close(app);
+            else key_help_close(app);
+        }
+    }
+    theme_dwm_call = NULL;
+    close_app(tk, app);
+}
+
 void suite_key_actions(void)
 {
     test_ctrl_1_to_5_select_the_workspaces();
@@ -945,4 +1013,5 @@ void suite_key_actions(void)
     test_more_matches_than_the_limit();
     test_no_tree();
     test_the_key_sheet_is_read_only_text();
+    test_help_and_goto_have_the_title_bar_of_the_theme();
 }

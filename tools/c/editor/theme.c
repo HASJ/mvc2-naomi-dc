@@ -134,17 +134,29 @@ bool theme_windows_uses_dark(void)
     return false;
 }
 
-bool theme_set_dark_title_bar(Tkc *tk, bool dark)
+bool (*theme_dwm_call)(uintptr_t hwnd, bool dark) = NULL;
+
+static bool dwm_immersive_dark(uintptr_t hwnd, bool dark)
 {
-    if (!TKC_TRY(tk, "update", "idletasks")) return false;
-    if (!TKC_TRY(tk, "wm", "frame", ".")) return false;
+    BOOL value = dark ? TRUE : FALSE;
+    HRESULT res = DwmSetWindowAttribute((HWND)hwnd, 20, &value, sizeof value);
+    return res == S_OK;
+}
+
+/* the attribute on the frame of a toplevel ("wm frame") */
+static bool set_frame_dark(Tkc *tk, const char *window, bool dark)
+{
+    if (!TKC_TRY(tk, "wm", "frame", window)) return false;
     const char *frame = tkc_result(tk);
     char *end = NULL;
     unsigned long long hwnd = strtoull(frame, &end, 16); /* int(root.wm_frame(), 16): "0x..." */
     if (!*frame || !end || *end) return false;
-    BOOL value = dark ? TRUE : FALSE;
-    HRESULT res = DwmSetWindowAttribute((HWND)(uintptr_t)hwnd, 20, &value, sizeof value);
-    return res == S_OK;
+    return (theme_dwm_call ? theme_dwm_call : dwm_immersive_dark)((uintptr_t)hwnd, dark);
+}
+
+bool theme_set_dark_title_bar(Tkc *tk, bool dark)
+{
+    return TKC_TRY(tk, "update", "idletasks") && set_frame_dark(tk, ".", dark);
 }
 
 /* ---- the theme ---- */
@@ -372,6 +384,21 @@ static void configure_option_db(Theme *th)
         TKC(th->tk, "option", "add", lines[i][0], C(lines[i][1]), "80");
 }
 
+/* every toplevel under "." that has a title bar: not a tooltip, which overrides the window manager */
+static void other_title_bars(const Theme *th)
+{
+    Tkc *tk = th->tk;
+    TKC(tk, "winfo", "children", ".");
+    StrList children = tkc_result_list(tk);
+    for (size_t i = 0; i < children.n; i++) {
+        const char *w = children.v[i];
+        if (!TKC_TRY(tk, "winfo", "class", w) || strcmp(tkc_result(tk), "Toplevel") != 0) continue;
+        if (!TKC_TRY(tk, "wm", "overrideredirect", w) || strcmp(tkc_result(tk), "0") != 0) continue;
+        (void)set_frame_dark(tk, w, th->dark);
+    }
+    strlist_free(&children);
+}
+
 void theme_apply(Theme *th)
 {
     unsigned long me = ++th->applies;
@@ -384,12 +411,19 @@ void theme_apply(Theme *th)
      * would set the title bar back and run the listeners again with nothing new */
     if (th->applies != me) return;
     th->title_bar_ok = title_bar_ok;
+    other_title_bars(th);
     /* for fn in list(self._listeners): a copy, so a listener added or a nested apply does not move this loop */
     size_t n = th->listeners.n;
     Listener *copy = util_xcalloc(n ? n : 1, sizeof *copy);
     if (n) memcpy(copy, th->listeners.v, n * sizeof *copy);
     for (size_t i = 0; i < n; i++) copy[i].fn(copy[i].ctx, th);
     free(copy);
+}
+
+bool theme_window_title_bar(const Theme *th, const char *window)
+{
+    /* Tk gives a new toplevel its frame when it maps it, at idle; th->dark is read after: a handler may change it */
+    return TKC_TRY(th->tk, "update", "idletasks") && set_frame_dark(th->tk, window, th->dark);
 }
 
 /* ---- helpers for the plain Tk widgets ---- */

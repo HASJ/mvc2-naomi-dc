@@ -1519,12 +1519,44 @@ static void check_window_colours(App *app, const char *win, const char *pane, co
     CHECK_STR_EQ(R(scrollable_frame_canvas(app->scrollers.v[0]), "cget", "-background"), bg);
 }
 
+static struct {
+    uintptr_t hwnd;
+    bool dark;
+} dwm[64]; /* what the fake of the DWM call was asked */
+static size_t dwm_n;
+
+static bool fake_dwm(uintptr_t hwnd, bool dark)
+{
+    if (dwm_n < sizeof dwm / sizeof *dwm) {
+        dwm[dwm_n].hwnd = hwnd;
+        dwm[dwm_n].dark = dark;
+        dwm_n++;
+    }
+    return true;
+}
+
+/* since dwm_n was set to 0, the window's title bar was asked for, last with the theme of now */
+static void check_title_bar(Tkc *tk, const char *win, bool want)
+{
+    uintptr_t hwnd = (uintptr_t)strtoull(R("wm", "frame", win), NULL, 16);
+    int calls = 0;
+    bool dark = !want;
+    for (size_t i = 0; i < dwm_n; i++) {
+        if (dwm[i].hwnd != hwnd) continue;
+        dark = dwm[i].dark;
+        calls++;
+    }
+    CHECK(calls > 0);
+    CHECK_INT_EQ(dark, want);
+}
+
 /* opened in each theme, changed to the other and back while open */
 static void check_follows_the_theme(App *app, bool git)
 {
     static const char *const modes[2] = {"dark", "light"};
     for (int first = 0; first < 2; first++) {
         app_set_theme(app, modes[first]);
+        dwm_n = 0; /* a destroyed window's frame handle may come again */
         BackupWin b = {0};
         GitWin g = {0};
         char *pane = NULL;
@@ -1542,7 +1574,11 @@ static void check_follows_the_theme(App *app, bool git)
         }
         for (int step = 0; win && step < 3; step++) {
             const char *mode = modes[(first + step) % 2];
-            if (step) app_set_theme(app, mode);
+            if (step) {
+                dwm_n = 0;
+                app_set_theme(app, mode);
+            }
+            check_title_bar(app->tk, win, !strcmp(mode, "dark"));
             check_window_colours(app, win, pane, strcmp(mode, "dark") ? theme_light("bg") : theme_dark("bg"));
         }
         if (win) tkc_destroy(app->tk, win);
@@ -1559,6 +1595,7 @@ static void test_the_dialogs_follow_the_theme(void)
     put(dir, "notes.txt", "changed\n");
     int errors;
     Hooks h;
+    theme_dwm_call = fake_dwm;
     App *app = open_at(dir, &h, &errors);
     if (app) {
         check_follows_the_theme(app, false);
@@ -1566,6 +1603,7 @@ static void test_the_dialogs_follow_the_theme(void)
         CHECK_INT_EQ(h.msgs.n, 0);
         close_app(app, &h, &errors);
     }
+    theme_dwm_call = NULL;
     remove_tree(dir);
     free(dir);
 }
