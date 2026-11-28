@@ -1,0 +1,140 @@
+diff --git a/ports/port/training/training_measure.c b/ports/port/training/training_measure.c
+index f76077f..89d7480 100644
+--- a/ports/port/training/training_measure.c
++++ b/ports/port/training/training_measure.c
+@@ -91,6 +91,10 @@ typedef struct TM_TRACK {
+     int      idle_run;
+     int      atk_frames;     /* frames P1 was attacking in this pass */
+     int      first_box_idx;  /* the attack frame (1-based) of the first attack box, hitstop or not; 0 = none */
++    int      first_box_st;   /* the first box's attack frame without the hitstop and super-freeze frames before it: its startup on the move's own clock */
++    int      stop_frames;    /* attack frames spent in hitstop or a super freeze so far */
++    int      first_box_hs;   /* the first attack box came out on a hitstop frame (the contact was on its first frame): the frame meter cannot see it */
++    int      p1_hitstop;     /* P1 itself was in hitstop on an attacking frame: its own attack touched P2 (a shot that hits does not do this) */
+     int      move_frames;    /* attacking frames outside hitstop and a super freeze (the move's own clock) */
+     int      move_first_box; /* move_frames at the first attack box; 0 = none */
+     int      move_last_box;  /* move_frames at the last attack box (a multi-part move: its last hit) */
+@@ -155,6 +159,9 @@ static void tm_observe(void) {
+         g_tr.busy_frames = 0;
+     }
+     if (p1->is_attacking) {
++        if (p1->in_hitstop) {
++            g_tr.p1_hitstop = 1;
++        }
+         if (!g_tr.p1_attacked) {
+             g_tr.atck_first = p1->atck_no;
+             g_tr.anim_first = p1->anim_no;
+@@ -165,6 +172,11 @@ static void tm_observe(void) {
+         g_tr.atk_frames++;
+         if (p1->has_atck_box && g_tr.first_box_idx == 0) {
+             g_tr.first_box_idx = g_tr.atk_frames;
++            g_tr.first_box_hs = p1->in_hitstop && !g_snap.hyper_stop;
++            g_tr.first_box_st = g_tr.atk_frames - g_tr.stop_frames;
++        }
++        if (p1->in_hitstop || g_snap.hyper_stop) {
++            g_tr.stop_frames++;
+         }
+         if (!p1->in_hitstop && !g_snap.hyper_stop) {
+             g_tr.move_frames++;
+@@ -729,6 +741,12 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
+ 
+ /* ----------------------------------------------------------------- passes */
+ 
++/* A job whose input has a MP / MK is a chain: the medium normal is the light button pressed again (tm_buttons, tm_chain_press).
++   The one decision tm_run_pass (the range proof) and tm_measure_job (the pass logic) both go by. */
++static int tm_job_is_chain(const TM_JOB* job) {
++    return strstr(job->input, "MP") != NULL || strstr(job->input, "MK") != NULL;
++}
++
+ typedef struct TM_PASS {
+     int started;      /* the frame meter recorded a move */
+     int p1_attacked;
+@@ -739,6 +757,7 @@ typedef struct TM_PASS {
+     int timed_out;
+     int chain_ok, chain_contact;
+     int first_box_idx, move_frames, move_first_box, move_last_box, box_frames;
++    int p1_hitstop, first_box_hs, first_box_st;
+     int busy_started, busy_done, busy_frames;
+     int chain_st; /* the chained move's own startup, from its animation's first attack box; 0 = not proven (see tm_chain_startup) */
+     /* the range proof: the animation the job's tag expects (-1 = no tag) against the one P1 played; for a chain job (MP / MK) the
+@@ -747,6 +766,14 @@ typedef struct TM_PASS {
+     float gap_first, dy_first;
+ } TM_PASS;
+ 
++/* A far pass in which P2 was hit, but not by P1's own attack: P1 never entered hitstop, and its melee box came out first and
++   unobstructed. A shot the move fires after its melee part (Cable's 5HP, Tron's 5HK) crosses the whole stage and stuns P2, which
++   says nothing against the melee part having whiffed, so the pass still times the move. A pass where P1 was in hitstop (its body
++   touched P2: Jin's 5HK travels 245 units) or where the move has no melee box (a plain fireball) does not qualify. */
++static int tm_whiff_stunned_by_shot(const TM_PASS* w) {
++    return w->p2_stun && !w->p1_hitstop && w->first_box_idx > 0 && w->move_first_box == w->first_box_idx;
++}
++
+ /* The chained move's startup is the clock of its animation's first attack box (a box on a contact-hitstop frame counts), and
+    only when the whole chain is proven: the light normal touched P2 (its box and a hitstop frame), a new animation followed it,
+    and that animation had a box and touched P2 too. Without that the pass proves nothing about the chained move, and the frame
+@@ -861,6 +888,9 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
+     out->chain_ok = g_tr.chain_ok;
+     out->chain_contact = g_tr.chain_contact;
+     out->first_box_idx = g_tr.first_box_idx;
++    out->p1_hitstop = g_tr.p1_hitstop;
++    out->first_box_hs = g_tr.first_box_hs;
++    out->first_box_st = g_tr.first_box_st;
+     out->move_frames = g_tr.move_frames;
+     out->move_first_box = g_tr.move_first_box;
+     out->move_last_box = g_tr.move_last_box;
+@@ -875,8 +905,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
+     out->anim_first = g_tr.anim_first;
+     out->dy_first = g_tr.dy_first;
+     if (out->range_exp >= 0 && g_tr.p1_attacked) {
+-        int chain_job = strstr(job->input, "MP") != NULL || strstr(job->input, "MK") != NULL;
+-        if (!chain_job) {
++        if (!tm_job_is_chain(job)) {
+             out->anim_seen = g_tr.anim_first;
+         } else if (g_tr.anim_seg > 0) {
+             /* a chain came out only if the last animation is a medium normal of the expected group: a press after landing is
+@@ -894,6 +923,11 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
+                 (unsigned)(out->anim_seen < 0 ? 0 : out->anim_seen), (unsigned)g_tr.anim_first, out->gap_first, out->dy_first,
+                 out->range_bad);
+     }
++    if (g_trace) {
++        fprintf(stderr, "PASSEND %s guard=%d far=%d started=%d st=%d act=%d hits=%d rec=%d p2stun=%d p2blk=%d box1=%d mv1=%d mvlast=%d mvf=%d boxf=%d\n",
++                job->move_id, guard, far, out->started, out->st, out->act, out->hits, out->rec, out->p2_stun, out->p2_block,
++                out->first_box_idx, out->move_first_box, out->move_last_box, out->move_frames, out->box_frames);
++    }
+     out->has_adv = g_fm.has_advantage[0];
+     out->adv = g_fm.last_advantage[0];
+ }
+@@ -1086,7 +1120,7 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
+         }
+         return;
+     }
+-    chain = strstr(job->input, "MP") != NULL || strstr(job->input, "MK") != NULL;
++    chain = tm_job_is_chain(job);
+ 
+     /* The frame meter drops the first active frame when the move connects (hitstop wins over the box check),
+        so startup, active, hits and recovery come from a pass where P2 is out of reach. */
+@@ -1132,7 +1166,7 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
+     }
+     /* a chain needs a hit: on a whiff the second press just starts another plain attack, whose number differs from the
+        first, so whiff.chain_ok proves nothing. A chain job always reads the hit pass. */
+-    use_whiff = whiff.started && !whiff.p2_stun && !chain;
++    use_whiff = whiff.started && (!whiff.p2_stun || tm_whiff_stunned_by_shot(&whiff)) && !chain;
+     src = use_whiff ? &whiff : &hit;
+     res->status = "OK";
+     res->st = src->st;
+@@ -1148,6 +1182,16 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
+         res->hits = src->box_frames;
+         res->rec = src->move_frames - src->move_last_box;
+     }
++    if (!use_whiff && !chain && strcmp(job->sec, "HYPER") != 0 && src == &hit && hit.first_box_st > 0 && hit.first_box_hs && res->st != hit.first_box_st) {
++        /* the contact came on the first box's first frame and no box frame followed it: hitstop hid the whole first part from
++           the frame meter, which timed a later box or shot (Amingo's 2HP has two sets of boxes, Cable's 5HP a shot after the
++           gun butt). The first box's frame on the move's own clock (hitstop and a super freeze before it do not count) is the
++           startup, the same reading as st_only; the active frames it cannot see are left to the generator. A move whose meter
++           startup already equals it is left alone, and so is a hyper: its super freeze makes the meter's and the move clock's
++           startups differ for a reason that has nothing to do with hitstop hiding a box. */
++        res->st = hit.first_box_st;
++        res->hits = res->act = 0;
++    }
+     if (chain) {
+         /* the frame meter's startup is the last normal it saw, and it never sees a chained box that comes out in the contact's
+            hitstop: the light normal's startup would stand in for the chained one. Report the chained animation's own startup
