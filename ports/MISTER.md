@@ -87,11 +87,18 @@ rate = arcade
 vsync = off
 ```
 
+Started from Pinedra Collection (release 20261128 or later), the rate is the game's Frame rate in its settings
+there: 59.79 Hz (Arcade 31kHz, its default), 59.01 Hz (Arcade 15kHz) or 59.94 Hz (the Dreamcast's). Pinedra
+Collection writes it into `games/mvc2/mvc2.cfg` (and `PND_HZ` into `games/mvc2/env.txt`) at each start, over the
+`rate` line there; the cfg's own `rate` counts only for the menu entries under _Other. Its entry starts the arcade
+version. The other settings below stay the cfg's.
+
 - **Speed.** `arcade` (59.79) is the board on a cabinet's VGA monitor at 31 kHz: Display's 31 kHz 480p. `arcade15`
   (59.01) is the board at 15 kHz, which draws 480 lines interlaced: Display's 15 kHz, interlaced, with the 240p mode
   off. Or give a rate from 57 to 61. The game asks Pinedra for its rate on the analog output (release 20261124 or
   later, GPU core 1.4.0; before it the game keeps the rate and the CRT stays near 60). `games/mvc2/logs/last-run.log`
-  then says `pinedra: the analog output at 59.0050 a second for 59.0133 asked`.
+  then says `pinedra: the analog output at 59.0050 a second for 59.0133 asked`. From Pinedra Collection, choose the
+  same rate as its Frame rate: 59.79 Hz or 59.01 Hz.
 - **Pacing.** With vsync on, the game waits for HDMI's refresh, which keeps MiSTer.ini's `video_mode` (60 Hz) even
   with no HDMI cable: the CRT scans at the rate but the game runs at 60. `vsync = off` paces the game by its own
   clock at the rate, as the CRT scans. Or keep vsync and have HDMI follow the rate: `vsync_adjust=1` or `2` under
