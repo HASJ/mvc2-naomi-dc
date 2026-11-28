@@ -1,9 +1,7 @@
 /* app_keys: the key dispatcher, the pane cycle and the state step (tools/move_editor/app.py:632-820).
  *
  * Where it differs from app.py, and why:
- *   - while stage 4 has not built canvas, insp or timeline (NULL), the canvas scope and the four F6 panes fall back
- *     to pane_centre, pane_inspector and pane_dock; a scoped key (canvas or tree) whose target widget is NULL is
- *     skipped instead of falling through to bind "all";
+ *   - the Move panes exist before app_bind_shortcuts, and a second call leaves the installed bindings in place;
  *   - Tk 8.6 on win32 does not bind emacs-style <Control-f>, <Control-b> or <Control-p> on Entry/TEntry/Spinbox/
  *     TSpinbox/TCombobox/Text by default (unlike Tk 9 / X11 / aqua), while TNotebook binds <Control-Tab>,
  *     <Control-Shift-Tab> and (under catch) <Control-ISO_Left_Tab> with break, Text binds <Control-Tab> and
@@ -148,11 +146,6 @@ static const char *const *class_overrides(const char *key_id, size_t *n)
     return NULL;
 }
 
-static const char *canvas_target(const App *app)
-{
-    return app->canvas ? app->canvas : app->pane_centre;
-}
-
 static const char *tree_target(const App *app)
 {
     return app->move_tree ? move_tree_view_view(app->move_tree) : NULL;
@@ -255,14 +248,15 @@ static bool on_combobox_down(void *ctx, const TkcEvent *ev)
 
 void app_bind_shortcuts(App *app)
 {
+    if (app->key_binds) return; /* scoped bindings append to each widget's other bindings */
     Tkc *tk = app->tk;
     smap_free(&app->key_handlers);
     smap_init(&app->key_handlers);
     for (size_t i = 0; i < N_KEY_ACTIONS; i++) smap_set(&app->key_handlers, KEY_ACTIONS[i].id, smap_val_i((int64_t)i));
 
-    if (!app->key_binds) app->key_binds = util_xcalloc(KEYMAP_N_KEYS, sizeof *app->key_binds);
+    app->key_binds = util_xcalloc(KEYMAP_N_KEYS, sizeof *app->key_binds);
 
-    const char *canvas_w = canvas_target(app);
+    const char *canvas_w = app->canvas;
     const char *tree_w = tree_target(app);
 
     for (size_t i = 0; i < KEYMAP_N_KEYS; i++) {
@@ -307,7 +301,7 @@ static bool seq_matches_spec(const char *seq, const char *spec)
 bool app_press_key(App *app, const char *spec, const char *widget, unsigned state)
 {
     if (!spec || !*spec) return false;
-    const char *canvas_w = canvas_target(app);
+    const char *canvas_w = app->canvas;
     const char *tree_w = tree_target(app);
     const char *w = widget ? widget : canvas_w;
 
@@ -361,9 +355,9 @@ static void get_panes(const App *app, AppPane out[4])
 {
     const char *tree_w = tree_target(app);
     out[0] = (AppPane){"tree", app->pane_tree, tree_w ? tree_w : app->pane_tree};
-    out[1] = (AppPane){"canvas", app->pane_centre, app->canvas ? app->canvas : app->pane_centre};
-    out[2] = (AppPane){"inspector", app->pane_inspector, app->insp ? app->insp : app->pane_inspector};
-    out[3] = (AppPane){"timeline", app->pane_dock, app->timeline ? app->timeline : app->pane_dock};
+    out[1] = (AppPane){"canvas", app->pane_centre, app->canvas};
+    out[2] = (AppPane){"inspector", app->pane_inspector, app->insp};
+    out[3] = (AppPane){"timeline", app->pane_dock, app->timeline};
 }
 
 static int current_pane(const App *app, const AppPane panes[4])

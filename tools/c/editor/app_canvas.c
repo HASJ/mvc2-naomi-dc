@@ -28,9 +28,6 @@
 #include "constants.h"
 #include "pyfloat.h"
 
-/* app.h request */
-bool app_try_redraw_canvas(App *app);
-
 static const double CANVAS_PI = 3.14159265358979323846;
 
 /* THROW_PROX_CANVAS_LABEL (app.py:174) */

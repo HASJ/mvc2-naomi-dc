@@ -7,6 +7,7 @@
 
 #include "app.h"
 #include "constants.h"
+#include "fold_group.h"
 #include "key_actions.h"
 #include "keymap.h"
 #include "pyjson.h"
@@ -1245,7 +1246,8 @@ static void test_the_window_geometry_parser_reads_negative_positions(void)
     CHECK_INT_EQ(y, 2147483647);
 }
 
-/* the plan's case: stage 3 applies tree_search and the sashes, and keeps what it cannot apply (inspector, folded) */
+/* the plan's case: since stage 4 the shell applies every remembered key, the inspector tab and the folded groups
+ * included, so it keeps nothing aside (state_kept stays empty) */
 static void test_what_the_shell_cannot_apply_is_kept(void)
 {
     OPEN(tk, app);
@@ -1266,10 +1268,16 @@ static void test_what_the_shell_cannot_apply_is_kept(void)
     CHECK(smap_get(&app->saved_sashes, "tree", &sv) && sv.i == 300);
     CHECK(smap_get(&app->saved_sashes, "inspector", &sv) && sv.i == 900);
     CHECK(smap_get(&app->saved_sashes, "dock", &sv) && sv.i == 500);
-    CHECK(pyjson_obj_get(app->state_kept, "tree_search") == NULL); /* applied, not kept */
-    CHECK(pyjson_obj_get(app->state_kept, "sashes") == NULL);
-    CHECK(pyjson_obj_get(app->state_kept, "inspector") != NULL);
-    CHECK(pyjson_obj_get(app->state_kept, "folded") != NULL);
+    CHECK_INT_EQ(pyjson_obj_len(app->state_kept), 0);
+    TKC(tk, app->insp, "select");
+    char *insp_tab = util_xstrdup(tkc_result(tk));
+    CHECK_STR_EQ(R(app->insp, "tab", insp_tab, "-text"), "Knockback & Bounce");
+    free(insp_tab);
+    static const char *const folded[] = {"Look", "Sound"};
+    for (size_t i = 0; i < 2; i++) {
+        SmapVal group;
+        CHECK(smap_get(&app->frame_groups, folded[i], &group) && fold_group_folded(group.p));
+    }
     PyJson *snap = app_state_snapshot(app);
     const PyJson *sc = pyjson_obj_get(snap, "char");
     CHECK(sc && pyjson_equal(sc, pyjson_obj_get(all, "char"))); /* needs app_nav */

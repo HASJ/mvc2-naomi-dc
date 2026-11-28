@@ -20,9 +20,6 @@
 #include "constants.h"
 #include "field_bits.h"
 
-/* app.h request */
-bool app_try_redraw_canvas(App *app);
-
 /* THROW_PROX_LABEL (app.py:173) */
 static const char THROW_PROX_LABEL[] = "atck_box2 (THROW/PROX 0x8000, not a hitbox)";
 /* _refresh_hb_slot_selector note (app.py:3789) */

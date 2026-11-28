@@ -12,6 +12,9 @@
  *   - Go to refills before C frees the old entries. Python keeps them alive and may say "'X' is not in the tree.";
  *   - _on_tree_pick copies what it reads of the entry and the item before it calls anything, since a call may set a
  *     new tree and free the old one;
+ *   - _place_sashes first pushes out a pending live readout and runs "update idletasks". On a mapped window both
+ *     editors hold the sashes; on a withdrawn root (the tests) this timer ran before the start-up's pending relayout,
+ *     which then moved them (the Python does the same when withdrawn). Settled first, both cases hold;
  *   - the pending _place_sashes is cancelled when move_vp is destroyed and in app_tree_free (a Tk "after" of a
  *     destroyed widget raises TclError in Python and would read freed memory in C);
  *   - app->move_tree is set to NULL when the tree's frame is destroyed (the view frees itself then);
@@ -61,6 +64,10 @@ static void place_sashes(void *ctx)
 {
     App *app = ctx;
     Tkc *tk = app->tk;
+    /* Settle what the start-up still owes first. This is a timer, and timers run before the pending idle relayout,
+     * which would move the sashes after they are set. */
+    if (app->live_after_id) app_flush_live_readout(app);
+    if (!TKC_TRY(tk, "update", "idletasks")) return;
     int64_t w = 0, h = 0;
     if (!TKC_TRY(tk, "winfo", "width", app->move_top) || !tkc_result_int(tk, &w)) return;
     if (!TKC_TRY(tk, "winfo", "height", app->move_vp) || !tkc_result_int(tk, &h)) return;

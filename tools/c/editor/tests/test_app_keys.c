@@ -94,6 +94,18 @@ static const char *selected_ws_text(App *app)
     return tkc_result(tk);
 }
 
+typedef struct {
+    const char *want; /* the command to count */
+    int wanted;
+} FocusLog;
+
+/* an "enter" execution trace: argv[0] is the command about to run */
+static void log_focus(void *ctx, int argc, const char *const *argv)
+{
+    FocusLog *log = ctx;
+    if (argc > 0 && !strcmp(argv[0], log->want)) log->wanted++;
+}
+
 /* ---- KeyTableTests (tools/move_editor/test_keyboard2.py) ---- */
 
 static void test_every_key_has_a_handler_a_binding_and_a_menu_entry(void)
@@ -103,7 +115,7 @@ static void test_every_key_has_a_handler_a_binding_and_a_menu_entry(void)
     CHECK_INT_EQ(clashes.n, 0);
     strlist_free(&clashes);
 
-    const char *canvas_w = app->canvas ? app->canvas : app->pane_centre;
+    const char *canvas_w = app->canvas;
     const char *tree_w = move_tree_view_view(app->move_tree);
 
     for (size_t i = 0; i < KEYMAP_N_KEYS; i++) {
@@ -139,14 +151,50 @@ static void test_a_key_with_a_control_held_never_reaches_a_plain_canvas_key(void
 static void test_plain_canvas_keys_are_not_global(void)
 {
     OPEN(tk, app);
-    const char *insp_w = app->insp ? app->insp : app->pane_inspector;
     const char *ent_search = move_tree_view_ent_search(app->move_tree);
-    CHECK(!app_press_key(app, "Tab", insp_w, 0));
+    CHECK(!app_press_key(app, "Tab", app->insp, 0));
     CHECK(!app_press_key(app, "Delete", ent_search, 0));
     CHECK(!app_press_key(app, "Left", app->btn_save, 0));
     CHECK(!app_press_key(app, "Key-1", app->btn_save, 0));
     /* Plain tree keys are not global either */
     CHECK(!app_press_key(app, "Return", app->btn_save, 0));
+    close_all(tk, app);
+}
+
+/* Every binding script app_bind_shortcuts installs, in table order. */
+static StrList binding_scripts(App *app)
+{
+    Tkc *tk = app->tk;
+    StrList out = {0};
+    const char *tree_w = move_tree_view_view(app->move_tree);
+    for (size_t i = 0; i < KEYMAP_N_KEYS; i++) {
+        const KeymapKey *k = &KEYMAP_KEYS[i];
+        const char *tag = k->scope == KEYMAP_CANVAS ? app->canvas : k->scope == KEYMAP_TREE ? tree_w : "all";
+        for (size_t s = 0; s < k->n_seqs; s++) strlist_push(&out, R("bind", tag, k->seqs[s]));
+    }
+    static const char *const classes[] = {"Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox", "Text", "TNotebook"};
+    static const char *const seqs[] = {"<Control-f>",   "<Control-p>",         "<Control-b>",
+                                       "<Control-Tab>", "<Control-Shift-Tab>", "<Control-ISO_Left_Tab>"};
+    for (size_t c = 0; c < sizeof classes / sizeof classes[0]; c++)
+        for (size_t s = 0; s < sizeof seqs / sizeof seqs[0]; s++)
+            strlist_push(&out, R("bind", classes[c], seqs[s]));
+    return out;
+}
+
+static void test_a_second_bind_leaves_each_binding_once(void)
+{
+    OPEN(tk, app);
+    StrList before = binding_scripts(app);
+    app_bind_shortcuts(app);
+    StrList after = binding_scripts(app);
+    CHECK_INT_EQ(after.n, before.n);
+    for (size_t i = 0; i < before.n && i < after.n; i++) CHECK_STR_EQ(after.v[i], before.v[i]);
+    strlist_free(&before);
+    strlist_free(&after);
+    /* and the one binding still reaches its command */
+    bool shown = tkc_var_get_bool(tk, app->var_show_layer[0]);
+    CHECK(app_press_key(app, "Key-1", app->canvas, 0));
+    CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_show_layer[0]), !shown);
     close_all(tk, app);
 }
 
@@ -178,18 +226,16 @@ static void test_ctrl_1_to_5_work_inside_a_text_field(void)
 static void test_ctrl_tab_is_bound_on_the_classes_that_use_it_themselves(void)
 {
     OPEN(tk, app);
+    /* Tk binds some of these itself (TNotebook's Ctrl+Tab), so a script that merely exists proves nothing: it has to
+     * be the editor's command */
     static const char *const tab_classes[] = {"Text", "TNotebook"};
-    for (size_t i = 0; i < 2; i++) {
-        CHECK(R("bind", tab_classes[i], "<Control-Tab>")[0] != '\0');
-        CHECK(R("bind", tab_classes[i], "<Control-Shift-Tab>")[0] != '\0');
-        CHECK(R("bind", tab_classes[i], "<Control-ISO_Left_Tab>")[0] != '\0');
-    }
+    static const char *const tab_seqs[] = {"<Control-Tab>", "<Control-Shift-Tab>", "<Control-ISO_Left_Tab>"};
+    for (size_t i = 0; i < 2; i++)
+        for (size_t s = 0; s < 3; s++) CHECK(strstr(R("bind", tab_classes[i], tab_seqs[s]), "::mv::cmd") != NULL);
     static const char *const field_classes[] = {"Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox", "Text"};
-    for (size_t i = 0; i < 6; i++) {
-        CHECK(R("bind", field_classes[i], "<Control-f>")[0] != '\0');
-        CHECK(R("bind", field_classes[i], "<Control-p>")[0] != '\0');
-        CHECK(R("bind", field_classes[i], "<Control-b>")[0] != '\0');
-    }
+    static const char *const field_seqs[] = {"<Control-f>", "<Control-p>", "<Control-b>"};
+    for (size_t i = 0; i < 6; i++)
+        for (size_t s = 0; s < 3; s++) CHECK(strstr(R("bind", field_classes[i], field_seqs[s]), "::mv::cmd") != NULL);
     /* The global dispatcher also handles both inspector shortcuts. */
     CHECK(app_press_key(app, "Control-Tab", NULL, 0));
     CHECK(app_press_key(app, "Control-Shift-Tab", NULL, 0));
@@ -200,7 +246,16 @@ static void test_ctrl_f_shows_the_move_workspace_and_focuses_the_search(void)
 {
     OPEN(tk, app);
     TKC(tk, app->workspaces, "select", app->ws_char);
+    /* a withdrawn root cannot take focus, but Tk still receives the request for the search field */
+    const char *words[] = {"focus", move_tree_view_ent_search(app->move_tree)};
+    char *request = tkc_list(words, 2);
+    FocusLog log = {.want = request};
+    const char *trace = tkc_command_args(tk, NULL, log_focus, &log);
+    TKC(tk, "trace", "add", "execution", "focus", "enter", trace);
     CHECK(app_press_key(app, "Control-f", app->btn_save, 0));
+    TKC(tk, "trace", "remove", "execution", "focus", "enter", trace);
+    CHECK_INT_EQ(log.wanted, 1);
+    free(request);
     CHECK_STR_EQ(R(app->workspaces, "select"), app->ws_move);
     CHECK(strstr(tkc_var_get(tk, app->var_status), "Find") != NULL);
     close_all(tk, app);
@@ -428,6 +483,56 @@ static void test_enter_in_the_tree_picks_the_move(void)
     close_all(tk, app);
 }
 
+typedef struct {
+    int calls;
+    const SgEntry *entry;
+    const SgItem *item;
+} Picks;
+
+static void count_pick(void *ctx, const SgEntry *entry, const SgItem *item)
+{
+    Picks *picks = ctx;
+    picks->calls++;
+    picks->entry = entry;
+    picks->item = item;
+}
+
+/* The count of the same Python test (it replaces on_pick): a second tree view with a counting handler stands in for
+ * the app's while Return is pressed. */
+static void test_enter_in_the_tree_picks_the_focused_entry_once(void)
+{
+    OPEN(tk, app);
+    MoveTreeView *real = app->move_tree;
+    Picks picks = {0};
+    MoveTreeView *counted = move_tree_view_new(tk, app->tips, app->pane_tree, count_pick, &picks);
+    move_tree_view_set_tree(counted, move_tree_view_tree(real));
+    app->move_tree = counted;
+    const char *view = move_tree_view_view(counted);
+
+    StrList entries = move_tree_view_iids(counted, "entry");
+    CHECK(entries.n > 1);
+    if (entries.n > 1) {
+        const SgEntry *want = NULL;
+        const SgItem *item = NULL;
+        CHECK(move_tree_view_row(counted, entries.v[1], &want, &item));
+        TKC(tk, view, "focus", entries.v[1]);
+        tkc_update(tk);
+        picks = (Picks){0};
+        CHECK(app_press_key(app, "Return", view, 0));
+        tkc_update(tk); /* <<TreeviewSelect>> of the selection Return made is delivered here */
+        CHECK_INT_EQ(picks.calls, 1);
+        CHECK(want != NULL && picks.entry == want);
+        CHECK(picks.item == NULL);
+    }
+    strlist_free(&entries);
+
+    app->move_tree = real;
+    char *path = util_xstrdup(move_tree_view_path(counted));
+    tkc_destroy(tk, path);
+    free(path);
+    close_all(tk, app);
+}
+
 /* ---- LayoutShellTests (tools/move_editor/test_layout_shell.py) ---- */
 
 static void test_f6_cycles_the_four_panes(void)
@@ -439,11 +544,32 @@ static void test_f6_cycles_the_four_panes(void)
     CHECK(app_press_key(app, "F6", NULL, 0));
     CHECK_STR_EQ(R(app->workspaces, "select"), app->ws_move);
 
-    /* On Move workspace (withdrawn root has no live focus), F6 and Shift+F6 run and update status */
-    CHECK(app_press_key(app, "F6", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Focus: tree pane.");
-    CHECK(app_press_key(app, "Shift-F6", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Focus: tree pane.");
+    /* The Python checks the order of app._panes(): tree, canvas, inspector, timeline. A withdrawn root has no live
+     * focus, so "focus" is made to answer with a widget of each pane in turn, and each key must go to its neighbour. */
+    static const char *const names[4] = {"tree", "canvas", "inspector", "timeline"};
+    const char *targets[4] = {move_tree_view_view(app->move_tree), app->canvas, app->insp, app->timeline};
+    TKC(tk, "rename", "focus", "::mv_test_focus");
+    for (int from = 0; from < 4; from++) {
+        for (int delta = 1; delta >= -1; delta -= 2) {
+            int to = (from + delta + 4) % 4;
+            /* "format <path> -displayof ." is <path>: format ignores what it has no field for */
+            TKC(tk, "interp", "alias", "", "focus", "", "format", targets[from]);
+            const char *words[] = {"focus", targets[to]};
+            char *request = tkc_list(words, 2);
+            FocusLog log = {.want = request};
+            const char *trace = tkc_command_args(tk, NULL, log_focus, &log);
+            TKC(tk, "trace", "add", "execution", "focus", "enter", trace);
+            CHECK(app_press_key(app, delta > 0 ? "F6" : "Shift-F6", NULL, 0));
+            TKC(tk, "trace", "remove", "execution", "focus", "enter", trace);
+            CHECK_INT_EQ(log.wanted, 1);
+            free(request);
+            char want[48];
+            snprintf(want, sizeof want, "Focus: %s pane.", names[to]);
+            CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
+            TKC(tk, "interp", "alias", "", "focus", "");
+        }
+    }
+    TKC(tk, "rename", "::mv_test_focus", "focus");
     /* F6 works even from inside a text field (KEYMAP_GLOBAL) */
     TKC(tk, app->workspaces, "select", app->ws_gauge);
     CHECK(app_press_key(app, "F6", move_tree_view_ent_search(app->move_tree), 0));
@@ -757,6 +883,7 @@ void suite_app_keys(void)
     test_every_key_has_a_handler_a_binding_and_a_menu_entry();
     test_a_key_with_a_control_held_never_reaches_a_plain_canvas_key();
     test_plain_canvas_keys_are_not_global();
+    test_a_second_bind_leaves_each_binding_once();
     test_ctrl_1_to_5_select_the_workspaces();
     test_ctrl_1_to_5_work_inside_a_text_field();
     test_ctrl_tab_is_bound_on_the_classes_that_use_it_themselves();
@@ -768,6 +895,7 @@ void suite_app_keys(void)
     test_escape_closes_the_goto_box();
     test_tree_keys_select_fold_and_unfold();
     test_enter_in_the_tree_picks_the_move();
+    test_enter_in_the_tree_picks_the_focused_entry_once();
     test_f6_cycles_the_four_panes();
     test_ctrl_z_in_the_traits_box_does_not_run_the_editors_undo();
     test_bracket_keys_step_the_state();
