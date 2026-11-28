@@ -87,6 +87,9 @@ missing program.
 Native Windows builds compile `gen_unifont` and `gen_patch_api` under the port's build directory.
 They require the MSYS2 MinGW32 packages for PCRE2, zlib and GNU libunistring.
 
+For graphics comparisons, `ports/tools/graphics_test.ps1` uses `tools/c/build/make_filter_sheet.exe`
+to write one PNG sheet per captured frame. Build it with `cmake --build tools/c/build --target make_filter_sheet`.
+
 The SDL builds' own screens (the controls screen, the training HUD and notes, the name boxes, the playback list and the
 netplay menu) draw text in any language. ASCII is the 5 by 7 font; every other character is GNU Unifont 18.0.01's
 (`port/font`, under the SIL Open Font License 1.1). On native Windows, `gen_unifont` builds the table using GNU

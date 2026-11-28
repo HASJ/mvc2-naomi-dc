@@ -43,9 +43,8 @@ foreach(cmd_src IN LISTS MVC2TOOLS_CMDS)
   add_executable(${cmd_name} ${cmd_src})
   target_link_libraries(${cmd_name} PRIVATE mvc2tools)
 endforeach()
-# zlib (in the MSYS2 mingw32 toolchain), linked statically so no zlib1.dll is needed at run time. Only
-# cmd/gen_unifont.c uses it (it reads Unifont's .hex.gz); the exact name libz.a keeps find_library off the DLL import
-# library.
+# Link zlib statically for the Unifont gzip reader and the filter sheet PNG writer.
+# The exact name libz.a keeps find_library off the DLL import library.
 find_library(ZLIB_STATIC_LIBRARY NAMES libz.a HINTS ${MVC2_COMPILER_DIR}/../lib)
 if(NOT ZLIB_STATIC_LIBRARY)
   message(FATAL_ERROR "zlib not found next to ${CMAKE_C_COMPILER}: pacman -S mingw-w64-i686-zlib")
@@ -60,6 +59,8 @@ if(NOT UNISTRING_STATIC_LIBRARY)
 endif()
 target_compile_definitions(gen_unifont PRIVATE IN_LIBUNISTRING)
 target_link_libraries(gen_unifont PRIVATE ${UNISTRING_STATIC_LIBRARY})
+target_link_libraries(make_filter_sheet PRIVATE ${ZLIB_STATIC_LIBRARY} ${UNISTRING_STATIC_LIBRARY})
+target_link_options(make_filter_sheet PRIVATE -municode)
 
 # The test runner: tests/runner.c plus every tests/test_*.c.
 file(GLOB MVC2TOOLS_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_*.c)

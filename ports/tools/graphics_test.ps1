@@ -13,6 +13,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Dist = Join-Path $Root 'ports\build-dist'
+$SheetTool = Join-Path $Root 'tools\c\build\make_filter_sheet.exe'
+if (-not (Test-Path -LiteralPath $SheetTool -PathType Leaf)) {
+    throw 'make_filter_sheet.exe is missing. Build it with cmake --build tools/c/build --target make_filter_sheet.'
+}
 if ($OutDir -eq '') {
     $OutDir = Join-Path $Root 'ports\build\graphics_test_out'
 }
@@ -165,3 +169,16 @@ $SumFile = Join-Path $OutDir '_summary.py'
 Set-Content -Path $SumFile -Value $SummaryPy -Encoding UTF8
 & python $SumFile $OutDir '1050,2760,4600' @($AllCases | ForEach-Object { $_.Name })
 Remove-Item $SumFile -Force -ErrorAction SilentlyContinue
+
+foreach ($frame in @(1050, 2760, 4600)) {
+    $panels = @(
+        foreach ($case in $AllCases) {
+            $shot = Join-Path (Join-Path $OutDir $case.Name) "shot_$frame.bmp"
+            if (Test-Path -LiteralPath $shot -PathType Leaf) { "$($case.Name)=$shot" }
+        }
+    )
+    if ($panels.Count -eq 0) { continue }
+    $sheet = Join-Path $OutDir "filter_$frame.png"
+    & $SheetTool --out $sheet @panels
+    if ($LASTEXITCODE -ne 0) { throw "make_filter_sheet failed for frame $frame (exit $LASTEXITCODE)." }
+}
