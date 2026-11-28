@@ -25,6 +25,8 @@ Checklists marked with...
 |---|---|
 | 0.5 | Current build: the changes made so far to the character select and the system (see v0.5) |
 | 0.6 | Training mode modernization, plus each character's movelist |
+| 0.6.50 | The tools made for this repo ported from Python to C |
+| 0.6.70 | Speed and optimization research |
 | 0.7 | All characters modified |
 | 0.8 | All assists rebalanced |
 | 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists |
@@ -46,7 +48,7 @@ Items that belong to no version yet are under Unscheduled.
   - LP = Alpha assist
   - LK = Beta assist
   - HP = Gamma assist
-- [/] Display the highlighted character standing animation instead of a frozen sprite
+- [x] Display the highlighted character standing animation instead of a frozen sprite
 - [x] Display chosen character palette
 - [x] After confirming a character, the displayed character plays its taunt and then a random win pose
 - [x] Ability to undo a character select with the LK button from the assist select menu
@@ -72,7 +74,21 @@ Items that belong to no version yet are under Unscheduled.
   - Needs refinement
     - Define what "refinement" is with a proper plan of action
       - [/] Animation and sound effects are lacking
-- [-] Combos cannot kill a character if the combo started with the opponent at +33% health
+  - [] Devise a solution for the wall bounce infinites
+    - [?] After the first wall bounce, stop the victims from hitting the wall and just cause a soft knockdown (unless the move has a hard knockdown property)
+- Movement
+  - [] Dashes maintain more momentum after being cancelled with a `2` input
+    - [] Dash momentum is cancelled with a `1` input instead
+- Opening gambit
+  - [] Allow complete movement freedom except super jumps and flight
+  - [] Allow assist calls but assists will only attack after the fight start announcement
+  - [] Calling an assist at the wrong time will cause the assist to stay on the screen for double the duration
+  - [] The assist can be active tagged into even if they don't attack
+  - [] Assists called before the announcement or tagged out point characters that are hit within three seconds of the fight announcement have their cooldowns multiplied by three
+- Combo restrictions
+  - [-] Combos cannot kill a character if the combo started with the opponent at +33% health
+  - [?] Instead of an outright limit, damage scaling might be better
+
   - Only Heavy characters should be able to bypass this rule
     - Juggernaut
     - Hulk
@@ -116,7 +132,8 @@ Items that belong to no version yet are under Unscheduled.
     - [x] Extra assists costs 25% gauge units
     - Any other input is just the selected assist that do not cost gauge units
 - [x] Counter-tag
-  - Costs 250% gauge units
+  - [x] Costs 250% gauge units
+    - [] Costs 100% gauge units during the first 10 seconds of the match
   - [x] Activated by tagging while the point character is getting hit
   - [x] The point character is still vulnerable and it is up to the player to protect them
   - [x] Each team member has one counter-tag available per match
@@ -125,8 +142,8 @@ Items that belong to no version yet are under Unscheduled.
     - Ground (DownBack + Tag)
     - Incoming height (Back + Tag)
     - Superjump height (UpBack + Tag)
-- [-] Pushblock
-  - Changes deferred
+- [] Pushblock
+  - [] Need to be understood how it works
 - [x] Super Hop
   - The Move Editor's Character tab edits each character's minimum stop height, frames to stop the rise, steering,
     and sideways speed limits. The steering and limits default to that character's super jump values.
@@ -138,8 +155,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - Design: [2026-11-19-v0.6-training-mode-design.md](superpowers/specs/2026-11-19-v0.6-training-mode-design.md)
 - The tools live in the PC port's overlay, Dreamcast mode only. The dummy is a scripted controller that presses player 2's buttons
 - Order: save states and speed, session recording, displays, dummy, movelists
-- Status (2026-11-25): the move editor work, the frame-data mismatch rounds and netplay's one replay file per match are
-  done. The mismatch list is down to 624 rows, 374 of them real disagreements: 287 have their cause written down and 87
+- Status (2026-11-26): the move editor work, the frame-data mismatch rounds and netplay's one replay file per match are
+  done. The mismatch list is down to 594 rows, 316 of them real disagreements: 236 have their cause written down and 80
   are open (see Frame data in the move list). One thing stays open: the author's own check of session recording with the
   real renderer and audio. v0.7 items come after
 - Native options (Dreamcast training menu, `src/pl_sw.c`): dummy mode, stance, guard, air recovery, dummy change, damage display, delayed hyper free, mash level, damage level, game speed and auto gauge
@@ -239,7 +256,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Generated from the move editor's move catalog for every character: 59 `movelists/char_XX.ml` pages, with `docs/movelists/*.txt` copies, by `tools/gen_movelists.py`
   - [x] Frame data in the move list: computed from the character data first, then measured in-game (`tools/measure_movelists.py`), with a list of moves where the two disagree (`docs/movelists/mismatches.md`)
     - Measured: 1613 of the 1771 rows of the 56 playable characters (`[M]`). The rest keep their computed timing, marked `[C]` or `[-]`: 100 moves with no static timing (air and ground throws, charge and beam placeholder normals, moves whose command is never checked), 56 chained normals the harness could not prove (below), Sakura's Shun Goku Satsu, which does not start in its pass, and Dhalsim's far 2MK, which comes out as the near one
-    - 624 rows are in the list (2026-11-25, down from 719), and 374 of them are real disagreements: a measured row with a column where `[C]` and `[M]` both hold a number and the numbers differ. `docs/movelists/mismatch_triage.md` sorts them into 13 buckets and gives 287 of them their cause, with the source lines that prove it (`docs/movelists/mismatch_causes.json`). 64 of those depend on the situation of the measurement (the distance, the height, where a shot meets the opponent), so no single number is right; the other 223 are rules of the game that the generator does not model yet. 87 rows are open: read and not explained. A measured row whose column still shows the computed number names it in its Properties (`Calc:Rec`)
+    - 594 rows are in the list (2026-11-26, down from 719), and 316 of them are real disagreements: a measured row with a column where `[C]` and `[M]` both hold a number and the numbers differ. `docs/movelists/mismatch_triage.md` sorts them into 13 buckets and gives 236 of them their cause, with the source lines that prove it (`docs/movelists/mismatch_causes.json`). 77 of those depend on the situation of the measurement (the distance, the height, where a shot meets the opponent), so no single number is right; the other 159 are rules of the game that the generator does not model yet. 80 rows are open: read and not explained. A measured row whose column still shows the computed number names it in its Properties (`Calc:Rec`)
     - [x] The generator runs a move's own C routines tick by tick (`tools/move_editor/routine_run.py`, with float positions for jumps and landings and with the move's shots and effects), reads the call that starts a hyper combo's freeze (`flash_call.py`), the hits a routine re-arms (`rearm.py`) and a shot's own hit (`shot_hit.py`), and the catalog gives a move with two versions two rows. The rules of the game found on the way are in `docs/HOW_THE_GAME_WORKS.md` (hit stop, how a frame line is stepped, what ends a move, hitting more than once, push-back)
     - [/] Computed startup versus the game (Ryu's j.LK 8 against 4, his chained j.MK 10 against 7): the game does not delay jump attacks
       - [x] Some characters' code plays another animation for a plain normal (Ryu's j.LK is group 20 anim 3, not group 12 anim 0), so `[C]` timed the wrong one: `[C]` now follows the code's pick (`extract_plain_normals`), 18 of the 27 changed rows match `[M]`
@@ -250,7 +267,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
     - [x] Mecha Zangief's lariats and giant Son Son's normals are measured in their form; Cable's Crackdown is measured at point-blank
     - [x] The generator reads the move's C routines (`tools/move_editor/code_timing.py`): the init routine's first step, the animation flag that spawns a projectile, and the states entered when the animation before them runs out. Where the code cannot be read it answers nothing, and a move's override cites the source lines instead (`spawn`, `busy_timer`)
     - [x] A move that stays active until it lands (a dive kick) lists no active frames, with a note on the page
-    - [/] Leftover rows (2026-11-25): 87 of the 374 real disagreements have no cause yet. Each was read once and not explained; they are the rows with an empty Cause cell in `docs/movelists/mismatch_triage.md` (16 special moves and 14 normals in the advantage buckets, 12 projectile hypers, 9 specials with no active frames listed, and smaller groups). Not started: the rules the cause entries call fixable (a shot's own attack row, shots that re-arm on a fixed count, `pl_frame_jump` during the hyper combo freeze, a button read that is 0 when nothing is pressed), about twenty rows to measure again (a charge held too short, a press too early in the jump, a pass that ends before the move), and Juggernaut's Headcrush, whose hard knockdown the harness cannot read
+    - [/] Leftover rows (2026-11-26): 80 of the 316 real disagreements have no cause yet. The last round (round 9) ended here: its lanes fixed the rows whose rule could be read from the code, and 17 rows left the list only because their block value is now a blank (the blocked run of the move's routine meets a test it cannot follow) instead of a wrong number. Each was read once and not explained; they are the rows with an empty Cause cell in `docs/movelists/mismatch_triage.md`. Not started: the rules the cause entries call fixable (a shot's own attack row, shots that re-arm on a fixed count, `pl_frame_jump` during the hyper combo freeze, a button read that is 0 when nothing is pressed), about twenty rows to measure again (a charge held too short, a press too early in the jump, a pass that ends before the move), and Juggernaut's Headcrush, whose hard knockdown the harness cannot read
     - [x] Dhalsim's near and far rows are measured with the dummy placed for each (`range:near` / `range:far`). Three stay computed: far 2MK (the near animation comes out), far j.MP (unproven) and j.2MK (the manifest's input holds down from the first press)
     - [x] Silver Samurai's 5MK measured -25 on block against a computed -13: the blocked 5LK pushes him out of reach and the chained 5MK whiffs, and the meter counted the whiff. A chain's hit and block are now only read when the chained attack itself touches P2, after a retry with the fighters pressed together and the second press held from the first frame; otherwise they stay computed (`chain_whiffed`). Silver Samurai's 5MK keeps the computed -13 (it cannot reach a blocking opponent from a 5LK)
   - [x] Full pages (`[FULL]`) for all 56 playable characters: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups; every measurable move has an in-game `[M]` measurement with 0 TIMEOUT rows and one NO_ATTACK row (Sakura's Shun Goku Satsu does not start in its pass)
@@ -271,6 +288,35 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
     - [x] New fields: a frame's draw priority and shadow, the turned lift of a held animation, and each character's defence rate
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
+
+# v0.6.50: The tools ported to C
+
+The tools written for this mod are Python, and they are slow: the movelist generator takes about two minutes and the full test run about 65 minutes. Nearly all of that time is Python stepping through the game's C routines (`code_timing.py`, `routine_run.py`). This version ports them to C, the game's own language, before the character work of v0.7 leans on them.
+
+- Rules of the port
+  - C11, built with the port's compiler (`C:/msys64/mingw32/bin/gcc.exe`). No C++ and no new Python
+  - The programs live in `tools/c/`, a CMake project of its own that uses the port's cmake and gcc
+  - A Python tool is removed only when its C program writes the same output, byte for byte, for all 59 characters: the pages, the `.ml` files, the jobs file and the mismatch report
+  - The tests are ported with the tool they test, and the whole run has a time goal: minutes, not an hour
+  - Tools that came with the decompilation and the ports (such as `ports/port/tools/gen_host.py`) are not part of this
+- [x] The calculator's core, where the time goes
+  - [x] The reader of the game's C source and data (`csrc.py`, `c_data.py`, `pl_dat.py`)
+  - [x] The routine run (`routine_run.py`, `routine_run_float.py`, `routine_run_effects.py`) and `code_timing.py`
+- [x] The frame data built on it: `frame_data.py`, `rearm.py`, `shot_hit.py`, `flash_call.py`, `state_groups.py`, `throw_states.py`, `move_catalog.py`
+- [x] The movelist generator (`gen_movelists.py`): pages, `.ml` files, the jobs file and the mismatch report
+  - [] The characters' pages built in parallel
+- [x] The measurement runner and the report tools (`measure_movelists.py`, `mismatch_triage.py`)
+- [x] The tests (`test_movelists.py` and the `move_editor/test_*.py` modules of the calculator), with one generation shared by the tests that read the pages
+- [] The move editor (`tools/move_editor/app.py` and its panels) is rewritten in C (decided on 2026-11-26, in place of that day's earlier decision to keep it as a Tkinter window in Python)
+  - [x] The data layer the editor saves through (`editor_data.py`, `override_edit.py`, `src_patch.py`, `nml_cancels.py`, `char_props.py`) is rewritten with it. `backup_git.py` is ported already (`backup_tool`)
+  - The Python modules the editor imports (the calculator and `gen_movelists.py` among them) stay in the tree until the C editor replaces the Python one, and are removed then
+- [x] The small tools: `tools/version.py`, `ports/port/tools/gen_filter_weights.py`, the netplay tests and the PowerShell art scripts
+
+# v0.6.70: Speed and optimization research
+
+Deferred from v0.6.50 on 2026-11-26: it comes after the tools and the move editor are in C.
+
+- [] Speed and optimization research
 
 # v0.7: All characters modified
 - [] Wall/Ground Bounce

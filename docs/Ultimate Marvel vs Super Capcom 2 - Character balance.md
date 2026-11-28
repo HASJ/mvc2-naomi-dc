@@ -68,43 +68,62 @@
   - [x] Make it cancellable into supers
 
 ## Bison
-  - [] Randomly, display his name as "Bipson"
-  - Gameplay redesign is to take the Psycho in Psycho Power to it's ultimate limits
-    - Jump scare teleports
-    - Horizontal vanishing ground and air dash
-      - Inspired by Slayer and SF5 Bison
-      - Unwiedly, the player has to be intentional on what he wants to do
-        - Holding '6' or Dash determines how far Bison will appear from the initial spot
-        - 
+
+- [] Randomly, display his name as "Bipson"
+- Gameplay redesign is to take the Psycho in Psycho Power to it's ultimate limits
+  - Jump scare teleports
+  - Horizontal vanishing ground and air dash
+    - Inspired by Slayer and SF5 Bison
+    - Unwiedly, the player has to be intentional on what he wants to do
+      - Holding '6' or Dash determines how far Bison will appear from the initial spot
+      -
 
 ## Strider
+
 - Can cancel even normal double jump rising momentum with superhop (pressing `2`)
-- [x] j236x
+- 5HP
+  - [] Super Jump cancellable
+  - [] Change Launch Angle to 31
+- [] j236x
   - Allow Strider to move after the special move
 - 236LP
-  - Reduce startup
-  - Reduce recovery
+  - [] Reduce startup
+  - [] Reduce recovery
 - 236HP
-  - Reduce startup
-  - Ground bounce on hit
-  - Reduce recovery
+  - [] Reduce startup
+  - [] Ground bounce on hit
+  - [] Reduce recovery
 - 623LP
-  - Reduce startup
+  - [] Special cancellable
+  - [] Reduce startup
 - 214LK
   - Massively reduce startup
   - Jump cancellable on block
+    - Jump has superjump properties (steering)
   - Tracks/homing but does not follow to superjump height
 - 214HK
+  - Massively reduce startup
   - Massively reduce recovery
   - Tracks/homing everywhere and as an assist too
 - 623HP
   - Full screen
-  - Wall bounce on hit
+  - Hard knockdown on hit
+  - Special cancellable
 - 421x
-  - Reduce recovery
+  - [] Reduce recovery
   - LK/HK versions
-    - Allow move and attack
-    - Turn towards the opponent's direction
+    - [] Allow move and attack
+    - [] Turn towards the opponent's direction
+- 22x
+  - Same as 421x
+  - Homing
+  - Can be used while airborne
+  - Each button has a different position relative to the opponent
+    - [] LP = UpLeft of the opponent
+    - [] HP = UpRight of the opponent
+    - [] LK = DownLeft of the opponent (on the ground, Strider appears at 421K height)
+    - [] HK = DownRight of the opponent (on the ground, Strider appears at 421K height)
+    - Costs 50% gauge units
 
 # Marvel
 
