@@ -1,0 +1,1859 @@
+/* test_app_save: Save and the unsaved prompts (app_save.c) on a scratch game root. Ports test_editor.py
+ * MoveEditorVerificationTests (test_26, test_29, test_32, test_33), test_char_workspace.py CharacterWorkspaceTests
+ * (test_save_writes_the_right_line_of_a_scratch_copy, test_switching_character_asks_first_when_a_property_is_staged),
+ * test_keyboard2.py FrameCommandKeyTests (the two Ctrl+R tests) and CloseTests, and adds the plan's
+ * test_save_failure_boundaries, test_close_ignores_normal_save_refusal and a test of the write order.
+ *
+ * Every Save runs with game_root set to a scratch copy under test_tmp() (the data/ and src/ files of pl00 and pl07, the
+ * stage files, include/, PL00_DAT.BIN, char_00.json), with a backup manager and a source stage opened on that copy, a
+ * fake measurer (editor_data_set_tool_argv: this program run again hidden, "move_editor_tests.exe app_save
+ * --save-helper wait=F exit=N") and a fake cmake (a .cmd file that runs the same helper), so that no test starts a real
+ * measurement or build. The suite takes a fingerprint of the real files a Save could reach before its first test and
+ * checks at its end that it is unchanged. */
+#include "app_test.h"
+
+#include <setjmp.h>
+#include <stdarg.h>
+
+#include "session.h"
+
+void suite_app_save(void);
+
+/* ---- the helper child ---- */
+
+static const char *arg_value(int argc, char **argv, const char *key)
+{
+    size_t n = strlen(key);
+    for (int i = 1; i < argc; i++)
+        if (!strncmp(argv[i], key, n)) return argv[i] + n;
+    return NULL;
+}
+
+static bool is_helper(int argc, char **argv)
+{
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--save-helper")) return true;
+    return false;
+}
+
+static void save_helper(int argc, char **argv)
+{
+    const char *wait = arg_value(argc, argv, "wait="), *code = arg_value(argc, argv, "exit=");
+    if (wait) {
+        ULONGLONG t0 = GetTickCount64();
+        while (!util_file_exists(wait) && GetTickCount64() - t0 < 60000) Sleep(10);
+    }
+    printf("measured 1 job\n");
+    fflush(stdout);
+    ExitProcess(code ? (UINT)atoi(code) : 0);
+}
+
+/* ---- paths and files ---- */
+
+static char *fmt(const char *f, ...) UTIL_PRINTF(1, 2);
+static char *fmt(const char *f, ...)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    va_list ap;
+    va_start(ap, f);
+    sb_vprintf(&sb, f, ap);
+    va_end(ap);
+    return sb_take(&sb);
+}
+
+static char root[MAX_PATH];           /* the scratch game root */
+static char self_exe[MAX_PATH];       /* this program */
+static char release[MAX_PATH * 2];    /* the fakes wait for it */
+static char cmake_path[MAX_PATH * 2]; /* the fake cmake */
+
+static bool is_absolute(const char *p)
+{
+    return p[0] == '\\' || p[0] == '/' || (p[0] && p[1] == ':');
+}
+
+/* a path under the scratch root; an absolute input fails the check and gives a scratch path instead */
+static char *in_root(const char *rel)
+{
+    if (is_absolute(rel)) {
+        fprintf(stderr, "test_app_save: not under the scratch root: %s\n", rel);
+        CHECK(0);
+        rel = "rejected_absolute_path";
+    }
+    char *p = util_path_join(root, rel);
+    for (char *s = p; *s; s++)
+        if (*s == '/') *s = '\\';
+    return p;
+}
+
+static char *in_repo(const char *rel)
+{
+    char *p = util_path_join(test_root(), rel);
+    for (char *s = p; *s; s++)
+        if (*s == '/') *s = '\\';
+    return p;
+}
+
+static void mkparent(const char *path)
+{
+    char *dir = util_xstrdup(path);
+    char *slash = strrchr(dir, '\\');
+    if (slash) {
+        *slash = 0;
+        util_mkdirs(dir);
+    }
+    free(dir);
+}
+
+static void put_file(const char *path, const char *text)
+{
+    mkparent(path);
+    SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+    CHECK(util_write_bytes(path, text, strlen(text)));
+}
+
+static char *read_all(const char *path)
+{
+    size_t n = 0;
+    unsigned char *b = util_read_bytes(path, &n);
+    if (!b) return NULL;
+    char *s = util_xstrndup((const char *)b, n);
+    free(b);
+    return s;
+}
+
+static bool same_bytes(const char *a, const char *b)
+{
+    size_t na = 0, nb = 0;
+    unsigned char *x = util_read_bytes(a, &na), *y = util_read_bytes(b, &nb);
+    bool same = x && y && na == nb && !memcmp(x, y, na);
+    free(x);
+    free(y);
+    return same;
+}
+
+static uint64_t mtime_of(const char *path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &d)) return 0;
+    return ((uint64_t)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime;
+}
+
+/* the repo-relative file rel, copied from the real repo into the scratch root (when it exists there) */
+static void copy_in(const char *rel)
+{
+    char *src = in_repo(rel), *dst = in_root(rel);
+    if (util_file_exists(src)) {
+        mkparent(dst);
+        SetFileAttributesA(dst, FILE_ATTRIBUTE_NORMAL);
+        CHECK(CopyFileA(src, dst, FALSE));
+    }
+    free(src);
+    free(dst);
+}
+
+static void copy_tree(const char *src, const char *dst)
+{
+    util_mkdirs(dst);
+    char *pat = fmt("%s\\*", src);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pat, &fd);
+    free(pat);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+        char *s = fmt("%s\\%s", src, fd.cFileName), *d = fmt("%s\\%s", dst, fd.cFileName);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) { /* a junction or a link: never followed */
+        } else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            copy_tree(s, d);
+        } else {
+            CHECK(CopyFileA(s, d, FALSE));
+        }
+        free(s);
+        free(d);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
+/* deletes a folder under test_tmp() and everything in it; a junction or a link (at any level, the folder itself too)
+ * is removed as a link and never entered, so nothing outside the scratch folder is touched */
+static void remove_tree(const char *dir)
+{
+    size_t n = strlen(test_tmp());
+    if (_strnicmp(dir, test_tmp(), n) || (dir[n] != '\\' && dir[n] != '/')) {
+        CHECK(0);
+        return;
+    }
+    DWORD attr = GetFileAttributesA(dir);
+    if (attr == INVALID_FILE_ATTRIBUTES) return;
+    if (attr & FILE_ATTRIBUTE_REPARSE_POINT) {
+        if (!RemoveDirectoryA(dir)) DeleteFileA(dir);
+        return;
+    }
+    char *pat = fmt("%s\\*", dir);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pat, &fd);
+    free(pat);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+            char *p = fmt("%s\\%s", dir, fd.cFileName);
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) RemoveDirectoryA(p);
+                else DeleteFileA(p);
+            } else {
+                SetFileAttributesA(p, FILE_ATTRIBUTE_NORMAL);
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
+                else DeleteFileA(p);
+            }
+            free(p);
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    RemoveDirectoryA(dir);
+}
+
+/* a fresh scratch root: the files Save reads, writes or backs up for pl00 and pl07 */
+static void fresh_root(void)
+{
+    remove_tree(root);
+    util_mkdirs(root);
+    static const int ids[2] = {0x00, 0x07};
+    for (int k = 0; k < 2; k++) {
+        static const char *const data[4] = {"data/char_%02x.c", "data/frame_box%02x.c", "data/hit_%02x.c",
+                                            "data/hit_dt%02x.c"};
+        for (int i = 0; i < 4; i++) {
+            char *rel = fmt(data[i], ids[k]);
+            copy_in(rel);
+            free(rel);
+        }
+        StrList files = src_stage_stage_files(ids[k]);
+        for (size_t i = 0; i < files.n; i++) copy_in(files.v[i]);
+        strlist_free(&files);
+    }
+    copy_in("src/pl_act.c");
+    copy_in("src/pl_bounce.c");
+    copy_in("src/pl_com.c");
+    copy_in("ports/build-dist/disc/PL00_DAT.BIN");
+    copy_in("tools/move_editor/move_overrides/char_00.json");
+    char *inc = in_repo("include"), *dinc = in_root("include");
+    copy_tree(inc, dinc);
+    free(inc);
+    free(dinc);
+    char *p = in_root("ports/build-dist/mvc2dc.exe");
+    put_file(p, "dummy exe\n");
+    free(p);
+    p = in_root("ports/port/dist/movelists/char_00.ml");
+    put_file(p, "measured page\n");
+    free(p);
+    snprintf(release, sizeof release, "%s\\release.flag", root);
+    snprintf(cmake_path, sizeof cmake_path, "%s\\fake_cmake.cmd", root);
+    char *text = fmt("@echo off\r\nif \"%%~1\"==\"--install\" exit /b 0\r\n"
+                     "\"%s\" app_save --save-helper \"wait=%s\" exit=0\r\nexit /b %%errorlevel%%\r\n",
+                     self_exe, release);
+    put_file(cmake_path, text);
+    free(text);
+}
+
+static void do_release(void)
+{
+    put_file(release, "go\n");
+}
+
+static bool wait_workers(unsigned ms)
+{
+    ULONGLONG t0 = GetTickCount64();
+    while (app_jobs_live_workers() != 0 && GetTickCount64() - t0 < ms) Sleep(5);
+    return app_jobs_live_workers() == 0;
+}
+
+/* ---- the real files: a fingerprint ---- */
+
+static void fnv(uint64_t *h, const void *data, size_t n)
+{
+    const unsigned char *p = data;
+    for (size_t i = 0; i < n; i++) {
+        *h ^= p[i];
+        *h *= 1099511628211ULL;
+    }
+}
+
+/* the names, sizes and times of a folder's files (and their bytes when content), in the folder's order */
+static void fp_walk(uint64_t *h, const char *dir, bool recurse, bool content)
+{
+    char *pat = fmt("%s\\*", dir);
+    WIN32_FIND_DATAA fd;
+    HANDLE f = FindFirstFileA(pat, &fd);
+    free(pat);
+    fnv(h, dir, strlen(dir));
+    if (f == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+        char *p = fmt("%s\\%s", dir, fd.cFileName);
+        fnv(h, p, strlen(p));
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (recurse) fp_walk(h, p, recurse, content);
+        } else {
+            fnv(h, &fd.nFileSizeLow, sizeof fd.nFileSizeLow);
+            fnv(h, &fd.nFileSizeHigh, sizeof fd.nFileSizeHigh);
+            fnv(h, &fd.ftLastWriteTime, sizeof fd.ftLastWriteTime);
+            if (content) {
+                size_t n = 0;
+                unsigned char *b = util_read_bytes(p, &n);
+                if (b) fnv(h, b, n);
+                free(b);
+            }
+        }
+        free(p);
+    } while (FindNextFileA(f, &fd));
+    FindClose(f);
+}
+
+/* data/, src/, include/, the overrides, ports/build-dist (its files and disc/), the backups and the state file */
+static uint64_t real_fingerprint(void)
+{
+    uint64_t h = 14695981039346656037ULL;
+    static const struct {
+        const char *rel;
+        bool recurse, content;
+    } dirs[] = {
+        {"data", false, true},
+        {"src", false, true},
+        {"include", true, true},
+        {"tools/move_editor/move_overrides", false, true},
+        {"ports/build-dist", false, false},
+        {"ports/build-dist/disc", false, false},
+        {"ports/build-dist/movelists", false, false},
+        {"backups", true, false},
+    };
+    for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; i++) {
+        char *p = in_repo(dirs[i].rel);
+        fp_walk(&h, p, dirs[i].recurse, dirs[i].content);
+        free(p);
+    }
+    char *st = session_default_path(test_root());
+    size_t n = 0;
+    unsigned char *b = util_read_bytes(st, &n);
+    if (b) fnv(&h, b, n);
+    else fnv(&h, "no state", 8);
+    free(b);
+    free(st);
+    return h;
+}
+
+/* ---- the fake measurer (editor_data_set_tool_argv) ---- */
+
+static struct {
+    volatile LONG calls; /* measurements started (gen_movelists asked for) */
+    bool wait;
+} fake;
+
+static bool fake_tool(void *ctx, const char *repo_root, const char *name, StrList *argv)
+{
+    (void)ctx;
+    (void)repo_root;
+    strlist_push(argv, self_exe);
+    strlist_push(argv, "app_save");
+    strlist_push(argv, "--save-helper");
+    if (!strcmp(name, "gen_movelists")) {
+        InterlockedIncrement(&fake.calls);
+        return true;
+    }
+    if (fake.wait) {
+        char *a = fmt("wait=%s", release);
+        strlist_push(argv, a);
+        free(a);
+    }
+    strlist_push(argv, "exit=0");
+    return true;
+}
+
+/* ---- the message boxes ---- */
+
+typedef struct {
+    int count;
+    TkcMsgKind kind[16];
+    char title[16][128];
+    char msg[16][2048];
+    TkcMsgResult yesno, ync;
+} Msgs;
+
+static Msgs msgs;
+
+static TkcMsgResult record_msg(void *ctx, TkcMsgKind kind, const char *parent, const char *title, const char *msg)
+{
+    (void)ctx;
+    (void)parent;
+    if (msgs.count < 16) {
+        msgs.kind[msgs.count] = kind;
+        snprintf(msgs.title[msgs.count], sizeof msgs.title[0], "%s", title ? title : "");
+        snprintf(msgs.msg[msgs.count], sizeof msgs.msg[0], "%s", msg ? msg : "");
+    }
+    msgs.count++;
+    return kind == TKC_MSG_YESNO ? msgs.yesno : kind == TKC_MSG_YESNOCANCEL ? msgs.ync : TKC_MSG_OK;
+}
+
+static void msgs_reset(void)
+{
+    memset(&msgs, 0, sizeof msgs);
+    msgs.yesno = TKC_MSG_NO;
+    msgs.ync = TKC_MSG_CANCEL;
+}
+
+/* ---- the scratch app ---- */
+
+static int clock_n;          /* the backup clock: one second a call */
+static char *break_on_clock; /* a file the clock overwrites once (after preflight, before the writes) */
+static bool break_readonly;  /* the clock makes that file read-only instead */
+
+static void scratch_clock(struct tm *now, void *ctx)
+{
+    (void)ctx;
+    memset(now, 0, sizeof *now);
+    now->tm_year = 126;
+    now->tm_mon = 10;
+    now->tm_mday = 28;
+    now->tm_hour = 12 + clock_n / 3600;
+    now->tm_min = clock_n / 60 % 60;
+    now->tm_sec = clock_n % 60;
+    clock_n++;
+    if (break_on_clock) {
+        if (break_readonly) SetFileAttributesA(break_on_clock, FILE_ATTRIBUTE_READONLY);
+        else put_file(break_on_clock, "/* no table here */\n");
+        free(break_on_clock);
+        break_on_clock = NULL;
+        break_readonly = false;
+    }
+}
+
+/* a stage on the scratch root instead of the real one (no op staged yet); false when it cannot be opened */
+static bool use_scratch_stage(App *app)
+{
+    SrcStage *st = util_xcalloc(1, sizeof *st);
+    SrcPatchErr e = {0};
+    bool ok = src_stage_open(st, root, app->char_id, &e);
+    if (!ok) fprintf(stderr, "test_app_save: stage: %s\n", e.msg ? e.msg : "?");
+    CHECK(ok);
+    src_patch_err_free(&e);
+    if (!ok) {
+        free(st);
+        return false;
+    }
+    if (app->src_stage) {
+        CHECK_INT_EQ(app->src_stage->ops.n, 0);
+        src_stage_close(app->src_stage);
+        free(app->src_stage);
+    }
+    app->src_stage = st;
+    return true;
+}
+
+static void use_scratch_backups(App *app)
+{
+    backup_git_manager_free(&app->backup_mgr);
+    backup_git_manager_init(&app->backup_mgr, root);
+    app->backup_mgr.clock = scratch_clock;
+    app->backup_mgr.clock_ctx = NULL;
+}
+
+/* An editor on char_id whose Save can only reach the scratch root */
+static App *open_app(int *errors, int char_id)
+{
+    fresh_root();
+    App *app = app_test_open(errors);
+    if (!app) return NULL;
+    msgs_reset();
+    fake.calls = 0;
+    fake.wait = false;
+    tkc_set_msg_hook(app->tk, record_msg, NULL);
+    app->game_root = root;
+    app->rebuild_cmake = cmake_path;
+    app_test_clock_set(100.0);
+    if (char_id != app->char_id || !app->char_data) app_test_load_char(app, char_id);
+    use_scratch_backups(app);
+    if (!use_scratch_stage(app)) { /* the fixture ends: no Save may run on another stage */
+        app_test_close(app, errors);
+        return NULL;
+    }
+    return app;
+}
+
+static const char *status(App *app)
+{
+    return tkc_var_get(app->tk, app->var_status);
+}
+
+static bool spin_until(App *app, bool (*cond)(App *), unsigned ms)
+{
+    ULONGLONG t0 = GetTickCount64();
+    while (GetTickCount64() - t0 < ms) {
+        tkc_update(app->tk);
+        if (cond(app)) return true;
+        Sleep(5);
+    }
+    return cond(app);
+}
+
+static bool not_measuring(App *app)
+{
+    return !app_measure_running(app);
+}
+
+static bool not_rebuilding(App *app)
+{
+    return !app_rebuild_running(app);
+}
+
+/* a running measurement that waits for do_release */
+static void start_blocked_measure(App *app)
+{
+    DeleteFileA(release);
+    fake.wait = true;
+    app_start_measure(app, app->char_id);
+    CHECK(app_measure_running(app));
+}
+
+static void finish_measure(App *app)
+{
+    do_release();
+    CHECK(wait_workers(30000));
+    if (app) spin_until(app, not_measuring, 10000);
+    fake.wait = false;
+}
+
+/* _stage_op without the panels: apply op to the stage; dirty_src_c as the Python sets it */
+static bool stage_op(App *app, SrcOp op)
+{
+    StrList written = {0};
+    SrcPatchErr e = {0};
+    bool ok = src_stage_apply(app->src_stage, &op, &written, &e);
+    if (!ok) fprintf(stderr, "test_app_save: stage_op: %s\n", e.msg ? e.msg : "?");
+    strlist_free(&written);
+    src_patch_err_free(&e);
+    if (ok) app->dirty_src_c = true;
+    return ok;
+}
+
+static SrcOp prop_op(const char *ident, int64_t value)
+{
+    SrcOp op = SRC_OP("prop", ident);
+    op.has_value = true;
+    op.value = CHAR_PROPS_INT(value);
+    return op;
+}
+
+/* the snapshots under the scratch backups */
+static int count_snapshots(void)
+{
+    char *pat = fmt("%s\\backups\\move_editor\\snapshots\\*", root);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pat, &fd);
+    free(pat);
+    int n = 0;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (strcmp(fd.cFileName, ".") && strcmp(fd.cFileName, "..") && (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+            n++;
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    return n;
+}
+
+/* the snapshot name the status shows: "Backup (NAME)" or "backup 'NAME'" */
+static char *status_snapshot(App *app)
+{
+    const char *s = status(app), *a = strstr(s, "Backup ("), *b = strstr(s, "backup '");
+    if (a) {
+        a += 8;
+        const char *e = strchr(a, ')');
+        return e ? util_xstrndup(a, (size_t)(e - a)) : NULL;
+    }
+    if (b) {
+        b += 8;
+        const char *e = strchr(b, '\'');
+        return e ? util_xstrndup(b, (size_t)(e - b)) : NULL;
+    }
+    return NULL;
+}
+
+/* the "files" of the snapshot the status names, joined with "|" ("" when there is none) */
+static char *snapshot_files(App *app)
+{
+    char *name = status_snapshot(app);
+    if (!name) return util_xstrdup("");
+    char *path = fmt("%s\\backups\\move_editor\\snapshots\\%s\\manifest.json", root, name);
+    free(name);
+    char *text = read_all(path);
+    free(path);
+    StrBuf sb;
+    sb_init(&sb);
+    char *err = NULL;
+    PyJson *m = text ? pyjson_loads(text, strlen(text), &err) : NULL;
+    free(err);
+    const PyJson *files = m ? pyjson_obj_get(m, "files") : NULL;
+    for (size_t i = 0; files && i < pyjson_arr_len(files); i++) {
+        if (i) sb_puts(&sb, "|");
+        sb_puts(&sb, pyjson_get_str(pyjson_arr_get(files, i)));
+    }
+    pyjson_free(m);
+    free(text);
+    return sb_take(&sb);
+}
+
+/* util_die out of app_save_all, as the Tk callback error path sees it */
+static jmp_buf die_jump;
+static char died[2048];
+static void (*die_saved)(const char *);
+
+static void die_hook(const char *msg)
+{
+    snprintf(died, sizeof died, "%s", msg);
+    longjmp(die_jump, 1);
+}
+
+/* 1: Save returned true, 0: false, -1: it died (the text in died) */
+static int save_caught(App *app)
+{
+    died[0] = 0;
+    die_saved = util_die_hook;
+    util_die_hook = die_hook;
+    if (setjmp(die_jump)) {
+        util_die_hook = die_saved;
+        return -1;
+    }
+    bool ok = app_save_all(app);
+    util_die_hook = die_saved;
+    return ok ? 1 : 0;
+}
+
+static StrList split_lines(const char *s)
+{
+    StrList l = {0};
+    const char *p = s;
+    while (*p) {
+        const char *e = strchr(p, '\n');
+        size_t n = e ? (size_t)(e - p) : strlen(p);
+        char *line = util_xstrndup(p, n);
+        strlist_push(&l, line);
+        free(line);
+        p += n + (e ? 1 : 0);
+    }
+    return l;
+}
+
+/* the lines that differ between two files of the same length in lines */
+static int changed_lines(const char *a_path, const char *b_path, int *n_a, int *n_b)
+{
+    char *a = read_all(a_path), *b = read_all(b_path);
+    StrList la = split_lines(a ? a : ""), lb = split_lines(b ? b : "");
+    *n_a = (int)la.n;
+    *n_b = (int)lb.n;
+    int changed = 0;
+    for (size_t i = 0; i < la.n && i < lb.n; i++) changed += strcmp(la.v[i], lb.v[i]) != 0;
+    strlist_free(&la);
+    strlist_free(&lb);
+    free(a);
+    free(b);
+    return changed;
+}
+
+static uint64_t scratch_hash(const StrList *rels)
+{
+    uint64_t h = 14695981039346656037ULL;
+    for (size_t i = 0; i < rels->n; i++) {
+        char *p = in_root(rels->v[i]);
+        size_t n = 0;
+        unsigned char *b = util_read_bytes(p, &n);
+        if (b) fnv(&h, b, n);
+        free(b);
+        free(p);
+    }
+    return h;
+}
+
+static bool root_alive(Tkc *tk)
+{
+    return TKC_TRY(tk, "winfo", "exists", ".") && !strcmp(tkc_result(tk), "1");
+}
+
+static int64_t timer_frames(const SrcStage *st, const char *root_or_null, int char_id, const char *macro)
+{
+    FdTimers t = {0};
+    if (root_or_null) frame_data_extract_timer_durations(root_or_null, char_id, &t);
+    else src_stage_timers(st, &t);
+    int64_t frames = -1;
+    for (size_t i = 0; i < t.n; i++)
+        if (t.v[i].macro && !strcmp(t.v[i].macro, macro)) frames = t.v[i].frames;
+    frame_data_timers_free(&t);
+    return frames;
+}
+
+static bool em_by_key_points_into_the_moves(App *app)
+{
+    bool ok = app->editor_moves.n > 0;
+    for (size_t i = 0; i < app->editor_moves.n; i++) {
+        SgEditorMove sg;
+        editor_data_sg_move(&app->editor_moves.v[i], &sg);
+        char *k = state_groups_editor_key(&sg);
+        state_groups_editor_move_free(&sg);
+        SmapVal v;
+        if (!smap_get(&app->em_by_key, k, &v)) ok = false;
+        else {
+            const EdMove *m = v.p;
+            if (m < app->editor_moves.v || m >= app->editor_moves.v + app->editor_moves.n) ok = false;
+        }
+        free(k);
+    }
+    return ok;
+}
+
+static const char *const C_CODE_MSG =
+    "Changes were written to src/*.c (bounce rules or whiff meter). Rebuild mvc2dc.exe now so the PC port uses them?";
+
+/* ---- the staged source ops ---- */
+
+/* test_editor.py MoveEditorVerificationTests.test_26_app_writes_staged_ops_and_timer_spinbox_stages: the timer op is
+ * staged on the stage directly (the Assists workspace is a stage 5 stub here), and Save is the whole Save on the
+ * scratch root instead of _write_src_stage alone */
+static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x07);
+    CHECK(app != NULL);
+    if (!app) return;
+    int64_t old = timer_frames(app->src_stage, NULL, 0x07, "pl07_sp_charge");
+    CHECK(old >= 0);
+    StrList files = src_stage_stage_files(0x07);
+    uint64_t before = scratch_hash(&files);
+    SrcOp op = SRC_OP("timer", "pl07_sp_charge");
+    op.has_value = true;
+    op.value = CHAR_PROPS_INT(old + 30);
+    CHECK(stage_op(app, op));
+    CHECK_INT_EQ(timer_frames(app->src_stage, NULL, 0x07, "pl07_sp_charge"), old + 30);
+    CHECK_INT_EQ(app->src_stage->ops.n, 1);
+    if (app->src_stage->ops.n) CHECK_STR_EQ(app->src_stage->ops.v[0].op.kind, "timer");
+    CHECK(scratch_hash(&files) == before); /* staged: nothing written yet */
+
+    /* a move picked before Save is picked again by (category, move_id, input) in the new moves */
+    CHECK(app->editor_moves.n > 0);
+    char *cat = NULL, *id = NULL, *input = NULL;
+    if (app->editor_moves.n) {
+        const EdMove *m = &app->editor_moves.v[app->editor_moves.n / 2];
+        app_pick_editor_move(app, m);
+        cat = util_xstrdup(m->category ? m->category : "");
+        id = util_xstrdup(m->move_id ? m->move_id : "");
+        input = util_xstrdup(m->input ? m->input : "");
+    }
+    CHECK_INT_EQ(save_caught(app), 1);
+    CHECK_INT_EQ(app->src_stage->ops.n, 0);
+    CHECK_INT_EQ(timer_frames(NULL, root, 0x07, "pl07_sp_charge"), old + 30);
+    CHECK(scratch_hash(&files) != before);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_YESNO);
+    CHECK_STR_EQ(msgs.title[0], "C Code Edited");
+    CHECK_STR_EQ(msgs.msg[0], C_CODE_MSG);
+    CHECK(app->dirty_src_c);
+    CHECK(util_startswith(status(app), "Saved C + PL07_DAT.BIN + Backup ("));
+    CHECK(util_endswith(status(app), "). Click 'Rebuild EXE' to compile src/*.c edits."));
+    const EdMove *cur = app->current_editor_move;
+    CHECK(cur != NULL);
+    if (cur && cat) {
+        CHECK(cur >= app->editor_moves.v && cur < app->editor_moves.v + app->editor_moves.n);
+        CHECK_STR_EQ(cur->category ? cur->category : "", cat);
+        CHECK_STR_EQ(cur->move_id ? cur->move_id : "", id);
+        CHECK_STR_EQ(cur->input ? cur->input : "", input);
+    }
+    CHECK(em_by_key_points_into_the_moves(app));
+    free(cat);
+    free(id);
+    free(input);
+    strlist_free(&files);
+    app_stop_play(app);
+    app->dirty_src_c = false;
+    app_test_close(app, &errors);
+}
+
+/* test_char_workspace.py CharacterWorkspaceTests.test_save_writes_the_right_line_of_a_scratch_copy: the two property
+ * ops are staged on the stage directly (the Character workspace is a stage 5 stub here) */
+static void test_save_writes_the_right_line_of_a_scratch_copy(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
+    CHECK(stage_op(app, prop_op("size_top", 100)));
+    CHECK_INT_EQ(save_caught(app), 1);
+    CHECK_INT_EQ(app->src_stage->ops.n, 0);
+    CharProps cp = {0};
+    SrcPatchErr e = {0};
+    CHECK(char_props_read_character(root, 0x00, &cp, &e));
+    src_patch_err_free(&e);
+    const CharProp *walk = char_props_get(&cp, "walk_fwd"), *size = char_props_get(&cp, "size_top");
+    CHECK(walk && walk->value == 1100);
+    CHECK(size && size->value == 100);
+    char_props_free(&cp);
+    int changed = 0;
+    static const char *const rels[2] = {"src/chrmove.c", "src/chrdef.c"};
+    for (int i = 0; i < 2; i++) {
+        char *a = in_repo(rels[i]), *b = in_root(rels[i]);
+        int na = 0, nb = 0;
+        changed += changed_lines(a, b, &na, &nb);
+        CHECK_INT_EQ(na, nb);
+        free(a);
+        free(b);
+    }
+    CHECK_INT_EQ(changed, 2); /* one number in each table, no other line */
+    app->dirty_src_c = false;
+    app_test_close(app, &errors);
+}
+
+/* ---- the movelist page overrides ---- */
+
+/* test_editor.py MoveEditorVerificationTests.test_32_movelist_page_panel_edits_undo_and_save, its Save part: the panel
+ * edits are a stage 5 stub here, so the name is edited in the model, and the writers are the real ones on the scratch
+ * root instead of mocks */
+static void test_32_movelist_page_panel_edits_undo_and_save(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    char *ov = in_root("tools/move_editor/move_overrides/char_00.json");
+    char *before = read_all(ov);
+    CHECK(before != NULL);
+    CHECK(!app_overrides_dirty(app));
+    PyJson *moves = pyjson_obj_get(app->overrides, "moves");
+    PyJson *had = moves ? pyjson_obj_get(moves, "sp_hadou") : NULL;
+    CHECK(had != NULL);
+    if (had) pyjson_obj_set(had, "name", pyjson_new_cstr("Fireball"));
+    CHECK(app_overrides_dirty(app));
+
+    CHECK_INT_EQ(save_caught(app), 1);
+    char *files = snapshot_files(app);
+    CHECK(strstr(files, "tools/move_editor/move_overrides/char_00.json") != NULL);
+    free(files);
+    CHECK(!app_overrides_dirty(app));
+    CHECK(app->overrides_saved != app->overrides); /* a deep copy */
+    char *raw = read_all(ov);
+    char *text = raw ? util_replace(raw, "\r\n", "\n") : NULL;
+    char *err = NULL;
+    PyJson *saved = text ? pyjson_loads(text, strlen(text), &err) : NULL;
+    free(err);
+    CHECK(saved && pyjson_equal(saved, app->overrides));
+    const PyJson *sm = saved ? pyjson_obj_get(saved, "moves") : NULL;
+    const PyJson *sh = sm ? pyjson_obj_get(sm, "sp_hadou") : NULL;
+    const PyJson *nm = sh ? pyjson_obj_get(sh, "name") : NULL;
+    CHECK(nm && !strcmp(pyjson_get_str(nm), "Fireball"));
+    char *dump = saved ? move_catalog_dump_overrides(saved) : NULL;
+    CHECK(dump && text && !strcmp(text, dump));
+    free(dump);
+    pyjson_free(saved);
+
+    /* nothing changed since: the file and the backup list are left alone */
+    CHECK_INT_EQ(save_caught(app), 1);
+    files = snapshot_files(app);
+    CHECK(strstr(files, "char_00.json") == NULL);
+    free(files);
+    char *again = read_all(ov);
+    CHECK(again && raw && !strcmp(again, raw));
+    CHECK(raw && before && strcmp(raw, before) != 0); /* the hand-made layout was rewritten once, on the change */
+    free(again);
+    free(raw);
+    free(text);
+    free(before);
+    free(ov);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* test_editor.py MoveEditorVerificationTests.test_33_unsaved_override_edits_count_as_unsaved, and the close's list */
+static void test_33_unsaved_override_edits_count_as_unsaved(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    PyJson *traits = pyjson_new_array();
+    pyjson_arr_append(traits, pyjson_new_cstr("Changed in memory"));
+    pyjson_obj_set(app->overrides, "traits", traits);
+    app_load_char(app, 0x01, true);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Unsaved Changes");
+    CHECK_INT_EQ(app->char_id, 0x00); /* declined: still on the first character */
+    msgs_reset();
+    app_on_close(app); /* Cancel */
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.msg[0], "Save changes before closing?\n\nUnsaved: movelist page.");
+    CHECK(root_alive(app->tk));
+    pyjson_free(app->overrides);
+    app->overrides = pyjson_copy(app->overrides_saved);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* ---- the measurement after Save ---- */
+
+/* test_editor.py MoveEditorVerificationTests.test_29_update_on_save_measures_only_when_checked_and_rebuilt: through
+ * Save (_measure_after_save is static), with the fake measurer */
+static void test_29_update_on_save_measures_only_when_checked_and_rebuilt(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(!tkc_var_get_bool(app->tk, app->var_update_ml));
+    CHECK_INT_EQ(save_caught(app), 1);
+    CHECK(wait_workers(5000));
+    CHECK_INT_EQ(fake.calls, 0);
+    char *snap = status_snapshot(app);
+    char *want = fmt("Saved C sources, patched PL00_DAT.BIN, and kept backup '%s'.", snap ? snap : "?");
+    CHECK_STR_EQ(status(app), want);
+    free(want);
+    free(snap);
+
+    tkc_var_set(app->tk, app->var_update_ml, "1");
+    char *dat = in_root("ports/build-dist/disc/PL00_DAT.BIN");
+    char *kept = fmt("%s.kept", dat);
+    CHECK(MoveFileA(dat, kept)); /* no PL00_DAT.BIN installed: nothing measured */
+    CHECK_INT_EQ(save_caught(app), 1);
+    CHECK(wait_workers(5000));
+    CHECK_INT_EQ(fake.calls, 0);
+    CHECK(MoveFileA(kept, dat));
+
+    app->dirty_src_c = true;
+    CHECK_INT_EQ(save_caught(app), 1);
+    CHECK(wait_workers(5000));
+    CHECK_INT_EQ(fake.calls, 0);
+    snap = status_snapshot(app);
+    want = fmt("Saved C sources, patched PL00_DAT.BIN, and kept backup '%s'. Movelist not updated: rebuild the EXE "
+               "first, then use Measure & Update Movelist.",
+               snap ? snap : "?");
+    CHECK_STR_EQ(status(app), want);
+    free(want);
+    free(snap);
+
+    app->dirty_src_c = false;
+    msgs_reset();
+    CHECK_INT_EQ(save_caught(app), 1);
+    CHECK(wait_workers(20000));
+    CHECK_INT_EQ(fake.calls, 1);
+    CHECK(spin_until(app, not_measuring, 20000));
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Measure & Update Movelist");
+    free(dat);
+    free(kept);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* ---- switching and reloading ---- */
+
+/* test_char_workspace.py CharacterWorkspaceTests.test_switching_character_asks_first_when_a_property_is_staged: the
+ * switch is app_nav's yes/no (ruling 7), and Yes discards without a Save */
+static void test_switching_character_asks_first_when_a_property_is_staged(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
+    app_load_char(app, 0x01, true);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_YESNO);
+    CHECK_INT_EQ(app->char_id, 0x00);
+    CHECK_INT_EQ(app->src_stage->ops.n, 1);
+    msgs.yesno = TKC_MSG_YES;
+    app_load_char(app, 0x01, true);
+    tkc_update(app->tk);
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK_INT_EQ(app->char_id, 0x01);
+    CHECK(app->src_stage && app->src_stage->ops.n == 0);
+    CHECK_INT_EQ(count_snapshots(), 0); /* discarded, not saved */
+    CharProps real = {0}, staged = {0};
+    SrcPatchErr e = {0};
+    CHECK(char_props_read_character(test_root(), 0x01, &real, &e));
+    src_patch_err_free(&e);
+    CHECK(app->src_stage && src_stage_properties(app->src_stage, &staged, &e));
+    src_patch_err_free(&e);
+    const CharProp *a = char_props_get(&real, "walk_fwd"), *b = char_props_get(&staged, "walk_fwd");
+    CHECK(a && b && a->value == b->value);
+    char_props_free(&real);
+    char_props_free(&staged);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+static const char *invoke_menu(App *app, const char *name)
+{
+    const char *menu = NULL;
+    int index = 0;
+    if (!app_menu_entry(app, name, &menu, &index)) return "no entry";
+    char num[16];
+    snprintf(num, sizeof num, "%d", index);
+    return TKC_TRY(app->tk, menu, "invoke", num) ? "" : tkc_result(app->tk);
+}
+
+/* test_keyboard2.py FrameCommandKeyTests.test_ctrl_r_reloads_the_character, and the menu's Reload: nothing unsaved,
+ * no question, a new load of the same character */
+static void test_ctrl_r_reloads_the_character(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    const CharSourceData *before = app->char_data;
+    CHECK(app_press_key(app, "Control-r", NULL, 0));
+    CHECK_INT_EQ(msgs.count, 0);
+    CHECK_INT_EQ(app->char_id, 0x00);
+    CHECK(app->char_data != NULL && app->char_data != before);
+    before = app->char_data;
+    CHECK_STR_EQ(invoke_menu(app, "reload"), "");
+    CHECK_INT_EQ(msgs.count, 0);
+    CHECK(app->char_data != NULL && app->char_data != before);
+    CHECK_INT_EQ(count_snapshots(), 0);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* test_keyboard2.py FrameCommandKeyTests.test_ctrl_r_asks_before_it_throws_edits_away: No keeps the edits, Yes reloads
+ * without a Save */
+static void test_ctrl_r_asks_before_it_throws_edits_away(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    app->dirty_data = true;
+    const CharSourceData *before = app->char_data;
+    CHECK(app_press_key(app, "Control-r", NULL, 0));
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_YESNO);
+    CHECK_STR_EQ(msgs.title[0], "Unsaved Changes");
+    CHECK_STR_EQ(msgs.msg[0], "You have unsaved changes. Discard and switch character?");
+    CHECK(app->dirty_data); /* the edits are kept when the user says no */
+    CHECK(app->char_data == before);
+    msgs.yesno = TKC_MSG_YES;
+    CHECK_STR_EQ(invoke_menu(app, "reload"), "");
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK(!app->dirty_data);
+    CHECK(app->char_data != before);
+    CHECK_INT_EQ(count_snapshots(), 0);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* ---- closing: test_keyboard2.py CloseTests ---- */
+
+static void set_state_path(App *app)
+{
+    free(app->state_path);
+    app->state_path = fmt("%s\\state.json", root);
+    DeleteFileA(app->state_path);
+}
+
+/* test_close_with_nothing_unsaved_does_not_ask */
+static void test_close_with_nothing_unsaved_does_not_ask(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    set_state_path(app);
+    app_on_close(app);
+    CHECK_INT_EQ(msgs.count, 0);
+    CHECK(!root_alive(app->tk));
+    CHECK_INT_EQ(count_snapshots(), 0);
+    CHECK(util_file_exists(app->state_path)); /* the state is remembered on close */
+    app_test_close(app, &errors);
+}
+
+/* test_cancel_keeps_the_editor_open_and_changes_nothing */
+static void test_cancel_keeps_the_editor_open_and_changes_nothing(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    set_state_path(app);
+    app->dirty_data = true;
+    app->bounce_dirty = true;
+    app_on_close(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_YESNOCANCEL);
+    CHECK_STR_EQ(msgs.title[0], "Unsaved Changes");
+    CHECK_STR_EQ(msgs.msg[0], "Save changes before closing?\n\nUnsaved: character data, bounces.");
+    CHECK(root_alive(app->tk));
+    CHECK_INT_EQ(count_snapshots(), 0);
+    CHECK(!util_file_exists(app->state_path));
+    CHECK(app->dirty_data && app->bounce_dirty);
+    app->dirty_data = app->bounce_dirty = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+typedef struct {
+    int snapshots;    /* at the destroy */
+    bool state_saved; /* at the destroy */
+    int destroys;
+    const char *state_path;
+} DestroySeen;
+
+static void on_root_destroyed(void *ctx)
+{
+    DestroySeen *d = ctx;
+    d->snapshots = count_snapshots();
+    d->state_saved = util_file_exists(d->state_path);
+    d->destroys++;
+}
+
+/* test_yes_saves_then_closes: Save, then the state, then the destroy */
+static void test_yes_saves_then_closes(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    set_state_path(app);
+    app->dirty_data = true;
+    msgs.ync = TKC_MSG_YES;
+    DestroySeen seen = {-1, false, 0, app->state_path};
+    tkc_on_destroy(app->tk, ".", on_root_destroyed, &seen);
+    app_on_close(app);
+    CHECK_INT_EQ(seen.destroys, 1);
+    CHECK_INT_EQ(seen.snapshots, 1); /* saved before the destroy */
+    CHECK(seen.state_saved);
+    CHECK(!root_alive(app->tk));
+    CHECK(!app->dirty_data);
+    CHECK_INT_EQ(msgs.count, 1); /* the question; the save asks nothing more */
+    app_test_close(app, &errors);
+}
+
+/* test_no_closes_without_saving */
+static void test_no_closes_without_saving(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    set_state_path(app);
+    app->dirty_data = true;
+    msgs.ync = TKC_MSG_NO;
+    app_on_close(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(!root_alive(app->tk));
+    CHECK_INT_EQ(count_snapshots(), 0);
+    CHECK(util_file_exists(app->state_path));
+    app->dirty_data = false;
+    app_test_close(app, &errors);
+}
+
+/* test_unsaved_source_edits_and_overrides_are_also_asked_about, with each area's word */
+static void test_unsaved_source_edits_and_overrides_are_also_asked_about(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    app->cancel_dirty = true;
+    app_on_close(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.msg[0], "Save changes before closing?\n\nUnsaved: cancels.");
+    CHECK(root_alive(app->tk));
+    app->cancel_dirty = false;
+    msgs_reset();
+    app->dirty_src_c = true;
+    app_on_close(app);
+    CHECK_STR_EQ(msgs.msg[0], "Save changes before closing?\n\nUnsaved: source.");
+    msgs_reset();
+    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
+    app->normal_whiff_dirty = true;
+    app_on_close(app);
+    CHECK_STR_EQ(msgs.msg[0], "Save changes before closing?\n\nUnsaved: character properties, gauge.");
+    CHECK(root_alive(app->tk));
+    app->dirty_src_c = app->normal_whiff_dirty = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_editor: a real measurement and rebuild of the
+ * fakes, blocked */
+static void test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_editor(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    start_blocked_measure(app);
+    app_on_close(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_YESNO);
+    CHECK_STR_EQ(msgs.title[0], "Measurement running");
+    CHECK_STR_EQ(msgs.msg[0], "A measurement is still running. Closing the editor does not stop the game or the "
+                              "scripts it started, and the last step (copying the page into the game folder) would "
+                              "be skipped.\n\nClose anyway?");
+    CHECK(root_alive(app->tk));
+    finish_measure(app);
+    msgs_reset();
+
+    DeleteFileA(release);
+    app_on_rebuild_exe(app);
+    CHECK(app_rebuild_running(app));
+    app_on_close(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_YESNO);
+    CHECK_STR_EQ(msgs.title[0], "Rebuild running");
+    CHECK_STR_EQ(msgs.msg[0], "A rebuild is still running. Closing the editor does not stop the compiler, so "
+                              "ports/build-dist may be left half installed.\n\nClose anyway?");
+    CHECK(root_alive(app->tk));
+    do_release();
+    CHECK(spin_until(app, not_rebuilding, 20000));
+    CHECK(wait_workers(20000));
+    app->dirty_src_c = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* test_the_close_button_and_quit_run_the_same_handler */
+static void test_the_close_button_and_quit_run_the_same_handler(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    TKC(app->tk, "wm", "protocol", ".", "WM_DELETE_WINDOW");
+    CHECK(util_startswith(tkc_result(app->tk), "::mv::cmd"));
+    app->dirty_data = true; /* the question shows which handler ran */
+    invoke_menu(app, "quit");
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Unsaved Changes");
+    TKC(app->tk, "wm", "protocol", ".", "WM_DELETE_WINDOW");
+    char *cmd = util_xstrdup(tkc_result(app->tk));
+    TKC(app->tk, cmd);
+    free(cmd);
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK_STR_EQ(msgs.title[1], "Unsaved Changes");
+    CHECK(root_alive(app->tk));
+    app->dirty_data = false;
+    invoke_menu(app, "quit");
+    CHECK(!root_alive(app->tk));
+    app_test_close(app, &errors);
+}
+
+/* ---- the write order and the failure boundaries ---- */
+
+/* rel of a path under the real repo ("src/x.c"), or the path as it is */
+static char *repo_rel(const char *path)
+{
+    const char *r = test_root();
+    size_t n = strlen(r);
+    if (_strnicmp(path, r, n) || (path[n] != '\\' && path[n] != '/')) {
+        fprintf(stderr, "test_app_save: not under the repo: %s\n", path);
+        CHECK(0);
+        return NULL;
+    }
+    char *rel = util_xstrdup(path + n + 1);
+    for (char *s = rel; *s; s++)
+        if (*s == '\\') *s = '/';
+    return rel;
+}
+
+/* Every flag dirty: the snapshot holds the files in the Python's order, before any write; then every flag is clear */
+static void test_save_backs_up_then_writes_in_the_python_order(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    app->dirty_data = true;
+    CHECK(app->atck_gauge_tbl.n > 0);
+    if (app->atck_gauge_tbl.n) app->atck_gauge_tbl.v[0] += 1;
+    app->normal_whiff_dirty = true;
+    WhiffGaugeEntry we = {0};
+    char *whiff_rel = NULL;
+    CHECK(app->char_data->whiff_gauges.n > 0);
+    if (app->char_data->whiff_gauges.n) {
+        we = app->char_data->whiff_gauges.v[0];
+        whiff_rel = repo_rel(we.file_path);
+    }
+    if (whiff_rel) {
+        copy_in(whiff_rel);
+        we.file_path = in_root(whiff_rel);
+        AppEditedWhiff w = {util_xstrdup(we.file_path), we.line_no, &we, we.amount + 1};
+        VEC_PUSH(&app->edited_whiffs, w);
+    }
+    app->bounce_dirty = true;
+    app->cancel_dirty = true;
+    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
+    PyJson *traits = pyjson_new_array();
+    pyjson_arr_append(traits, pyjson_new_cstr("Saved in order"));
+    pyjson_obj_set(app->overrides, "traits", traits);
+    char *act = in_root("src/pl_act.c"), *dat = in_root("ports/build-dist/disc/PL00_DAT.BIN");
+    uint64_t dat_time = mtime_of(dat);
+    Sleep(20);
+
+    CHECK_INT_EQ(save_caught(app), 1);
+    char *files = snapshot_files(app);
+    const char *order[] = {"ports/build-dist/disc/PL00_DAT.BIN", "data/char_00.c", "data/frame_box00.c",
+                           "data/hit_00.c", "data/hit_dt00.c", whiff_rel ? whiff_rel : "data/hit_dt00.c",
+                           "src/pl_act.c", "src/pl_bounce.c", "src/pl_com.c", "src/chrmove.c",
+                           "tools/move_editor/move_overrides/char_00.json"};
+    StrList got = {0};
+    for (const char *p = files; *p;) {
+        const char *e = strchr(p, '|');
+        size_t n = e ? (size_t)(e - p) : strlen(p);
+        char *item = util_xstrndup(p, n);
+        strlist_push(&got, item);
+        free(item);
+        p += n + (e ? 1 : 0);
+    }
+    long last = -1;
+    for (size_t i = 0; i < sizeof order / sizeof order[0]; i++) {
+        long found = -1;
+        for (size_t j = 0; j < got.n && found < 0; j++)
+            if (!strcmp(got.v[j], order[i])) found = (long)j;
+        if (found <= last && !(i == 5 && found == last))
+            fprintf(stderr, "test_app_save: %s is not in its place in %s\n", order[i], files);
+        CHECK(found > last || (i == 5 && found == last)); /* the whiff file may be one listed before it */
+        if (found > last) last = found;
+    }
+    strlist_free(&got);
+    free(files);
+    CHECK(!app->dirty_data && !app->normal_whiff_dirty && !app->bounce_dirty && !app->cancel_dirty);
+    CHECK_INT_EQ(app->edited_whiffs.n, 0);
+    CHECK_INT_EQ(app->src_stage->ops.n, 0);
+    CHECK(!app_overrides_dirty(app));
+    CHECK(app->dirty_src_c);
+    CHECK(app->pl_archive != NULL);
+    char *real_act = in_repo("src/pl_act.c");
+    CHECK(!same_bytes(act, real_act)); /* the normal whiff table */
+    free(real_act);
+    if (whiff_rel) {
+        char *a = in_repo(whiff_rel);
+        CHECK(!same_bytes(a, we.file_path)); /* the special whiff */
+        CHECK_INT_EQ(we.amount, app->char_data->whiff_gauges.v[0].amount + 1);
+        free(a);
+    }
+    CHECK(mtime_of(dat) != dat_time); /* the DAT was replaced */
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "C Code Edited");
+
+    /* Yes to the question: the rebuild (the fake cmake) */
+    msgs_reset();
+    msgs.yesno = TKC_MSG_YES;
+    app->bounce_dirty = true;
+    do_release();
+    CHECK_INT_EQ(save_caught(app), 1);
+    CHECK(app_rebuild_running(app));
+    CHECK(spin_until(app, not_rebuilding, 20000));
+    CHECK(wait_workers(20000));
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK_STR_EQ(msgs.title[1], "Build Complete");
+    CHECK(!app->dirty_src_c);
+    free(we.file_path);
+    free(whiff_rel);
+    free(act);
+    free(dat);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* the repo-relative file of a character property */
+static char *prop_file(const char *ident, int char_id)
+{
+    CharProps cp = {0};
+    SrcPatchErr e = {0};
+    char *f = NULL;
+    if (char_props_read_character(test_root(), char_id, &cp, &e)) {
+        const CharProp *p = char_props_get(&cp, ident);
+        if (p && p->file) f = util_xstrdup(p->file);
+    }
+    src_patch_err_free(&e);
+    char_props_free(&cp);
+    return f ? f : util_xstrdup("?");
+}
+
+static void test_save_failure_boundaries(void)
+{
+    int errors = 0;
+
+    /* no character: nothing, silently */
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    CharSourceData *loaded = app->char_data;
+    app->char_data = NULL;
+    CHECK_INT_EQ(save_caught(app), 0);
+    app->char_data = loaded;
+    CHECK_INT_EQ(msgs.count, 0);
+
+    /* a measurement running */
+    start_blocked_measure(app);
+    CHECK_INT_EQ(save_caught(app), 0);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
+    CHECK_STR_EQ(msgs.title[0], "Save");
+    CHECK_STR_EQ(msgs.msg[0], "A measurement is running in the game folder. Wait for it to finish, then save.");
+    finish_measure(app);
+    CHECK_INT_EQ(count_snapshots(), 0);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    /* the preflight refuses: nothing is written */
+    char *walk_file = prop_file("walk_fwd", 0x00);
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    char *hit = in_root("data/hit_00.c"), *chr = in_root("data/char_00.c");
+    uint64_t hit_time = mtime_of(hit), chr_time = mtime_of(chr);
+    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
+    char *broken = in_root(walk_file);
+    put_file(broken, "/* no table here */\n");
+    free(broken);
+    app->dirty_data = true;
+    CHECK_INT_EQ(save_caught(app), 0);
+    if (died[0]) fprintf(stderr, "test_app_save: preflight died: %s\n", died);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
+    CHECK_STR_EQ(msgs.title[0], "Cannot save the assist and timer edits");
+    CHECK(util_endswith(msgs.msg[0], "\n\nNothing was saved."));
+    CHECK_INT_EQ(count_snapshots(), 0);
+    CHECK(mtime_of(hit) == hit_time && mtime_of(chr) == chr_time);
+    CHECK(app->dirty_data);
+    CHECK_INT_EQ(app->src_stage->ops.n, 1);
+    app->dirty_data = app->dirty_src_c = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    /* the backup fails: an exception, before any write */
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    hit_time = mtime_of(hit);
+    char *backups = in_root("backups");
+    put_file(backups, "a file where the folder goes\n");
+    free(backups);
+    app->dirty_data = true;
+    CHECK_INT_EQ(save_caught(app), -1);
+    CHECK(died[0] != 0);
+    CHECK(mtime_of(hit) == hit_time);
+    CHECK(app->dirty_data);
+    CHECK_INT_EQ(msgs.count, 0);
+    app->dirty_data = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    /* a character file cannot be written: the one before it is, the ones after it are not */
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    hit_time = mtime_of(hit);
+    chr_time = mtime_of(chr);
+    char *fb = in_root("data/frame_box00.c");
+    SetFileAttributesA(fb, FILE_ATTRIBUTE_READONLY);
+    app->dirty_data = true;
+    app->bounce_dirty = true;
+    Sleep(20);
+    CHECK_INT_EQ(save_caught(app), -1);
+    CHECK(util_startswith(died, "cannot write "));
+    CHECK(mtime_of(hit) != hit_time); /* data/hit_00.c is written first */
+    CHECK(mtime_of(chr) == chr_time); /* data/char_00.c comes after data/frame_box00.c */
+    CHECK(app->dirty_data && app->bounce_dirty);
+    CHECK_INT_EQ(count_snapshots(), 1);
+    SetFileAttributesA(fb, FILE_ATTRIBUTE_NORMAL);
+    free(fb);
+    app->dirty_data = app->bounce_dirty = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    /* a table writer finds no table: still a code change, the flag is cleared */
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    char *bounce = in_root("src/pl_bounce.c");
+    put_file(bounce, "/* no table */\n");
+    app->bounce_dirty = true;
+    CHECK_INT_EQ(save_caught(app), 1);
+    CHECK(!app->bounce_dirty);
+    CHECK(app->dirty_src_c);
+    char *text = read_all(bounce);
+    CHECK(text && !strcmp(text, "/* no table */\n"));
+    free(text);
+    free(bounce);
+    CHECK(util_startswith(status(app), "Saved C + PL00_DAT.BIN + Backup ("));
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "C Code Edited");
+    app->dirty_src_c = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    /* the replay fails at the second op (its file changed between the preflight and the writes): the first op is in
+     * src/, the stage keeps both, the Save goes on. The second op is a timer (its writer reads its own file alone; a
+     * property's reads both property tables) */
+    app = open_app(&errors, 0x07);
+    if (!app) return;
+    char *walk07 = prop_file("walk_fwd", 0x07);
+    int64_t old = timer_frames(app->src_stage, NULL, 0x07, "pl07_sp_charge");
+    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
+    SrcOp timer = SRC_OP("timer", "pl07_sp_charge");
+    timer.has_value = true;
+    timer.value = CHAR_PROPS_INT(old + 30);
+    CHECK(stage_op(app, timer));
+    StrList timer_files = {0};
+    frame_data_timer_source_files(0x07, &timer_files);
+    CHECK(timer_files.n > 0);
+    if (timer_files.n) {
+        char *rel = fmt("src/%s", timer_files.v[0]);
+        break_on_clock = in_root(rel);
+        free(rel);
+    }
+    strlist_free(&timer_files);
+    CHECK_INT_EQ(save_caught(app), 0);
+    if (died[0]) fprintf(stderr, "test_app_save: replay died: %s\n", died);
+    free(break_on_clock);
+    break_on_clock = NULL;
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
+    CHECK_STR_EQ(msgs.title[0], "Assist and timer edits not fully written");
+    CHECK(util_endswith(msgs.msg[0], "\n\nSome of them may already be in src/; the backup has the originals."));
+    CHECK_STR_EQ(msgs.title[1], "C Code Edited");
+    CHECK_INT_EQ(app->src_stage->ops.n, 2);
+    char *a = in_repo(walk07), *b = in_root(walk07);
+    int na = 0, nb = 0;
+    CHECK_INT_EQ(changed_lines(a, b, &na, &nb), 1);
+    free(a);
+    free(b);
+    free(walk07);
+    CHECK(util_startswith(status(app), "Saved C + PL07_DAT.BIN + Backup ("));
+    app->dirty_src_c = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    /* the override file cannot be written: shown, kept dirty, the Save goes on */
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    char *tmpdir = in_root("tools/move_editor/move_overrides/char_00.json.tmp");
+    util_mkdirs(tmpdir);
+    free(tmpdir);
+    PyJson *traits = pyjson_new_array();
+    pyjson_arr_append(traits, pyjson_new_cstr("Not saved"));
+    pyjson_obj_set(app->overrides, "traits", traits);
+    app->bounce_dirty = true;
+    CHECK_INT_EQ(save_caught(app), 0);
+    CHECK(msgs.count >= 1);
+    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
+    CHECK_STR_EQ(msgs.title[0], "Movelist page not saved");
+    CHECK(util_startswith(msgs.msg[0], "char_00.json could not be written: "));
+    CHECK(util_endswith(msgs.msg[0], "\n\nThe backup has the original."));
+    CHECK(strstr(msgs.msg[0], "OSError") == NULL);
+    CHECK(app_overrides_dirty(app));
+    CHECK(!app->bounce_dirty); /* a later row ran */
+    pyjson_free(app->overrides);
+    app->overrides = pyjson_copy(app->overrides_saved);
+    app->dirty_src_c = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    /* the DAT cannot be patched: an exception after the tables */
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    char *dat = in_root("ports/build-dist/disc/PL00_DAT.BIN");
+    char *real_dat = in_repo("ports/build-dist/disc/PL00_DAT.BIN");
+    char *dat_tmp = fmt("%s.tmp", dat);
+    util_mkdirs(dat_tmp);
+    app->dirty_data = true;
+    app->bounce_dirty = true;
+    CHECK_INT_EQ(save_caught(app), -1);
+    CHECK(died[0] != 0);
+    CHECK(!app->bounce_dirty);
+    CHECK(app->dirty_data);
+    CHECK(same_bytes(dat, real_dat));
+    RemoveDirectoryA(dat_tmp);
+    free(dat_tmp);
+    app->dirty_data = false;
+    app->dirty_src_c = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    /* no DAT installed: the files are saved, the status says so anyway, nothing is measured */
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    CHECK(DeleteFileA(dat));
+    tkc_var_set(app->tk, app->var_update_ml, "1");
+    CHECK_INT_EQ(save_caught(app), 1);
+    char *snap = status_snapshot(app);
+    char *want = fmt("Saved C sources, patched PL00_DAT.BIN, and kept backup '%s'.", snap ? snap : "?");
+    CHECK_STR_EQ(status(app), want);
+    free(want);
+    free(snap);
+    CHECK(wait_workers(5000));
+    CHECK_INT_EQ(fake.calls, 0);
+    CHECK(!util_file_exists(dat));
+    app_stop_play(app);
+    app_test_close(app, &errors);
+    free(dat);
+    free(real_dat);
+    free(hit);
+    free(chr);
+    free(walk_file);
+}
+
+/* ---- the review's boundaries (Task 6.2 fix round) ---- */
+
+/* the cleanup never enters a junction: the link goes, the folder it points at stays */
+static void test_remove_tree_never_enters_a_junction(void)
+{
+    char *target = fmt("%s\\junction_target", test_tmp()), *tree = fmt("%s\\junction_tree", test_tmp());
+    char *keep = fmt("%s\\keep.txt", target), *link = fmt("%s\\link", tree);
+    remove_tree(tree);
+    util_mkdirs(target);
+    util_mkdirs(tree);
+    put_file(keep, "keep\n");
+    char *cmd = fmt("cmd.exe /c mklink /J \"%s\" \"%s\"", link, target);
+    STARTUPINFOA si;
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    PROCESS_INFORMATION pi;
+    bool made = CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    if (made) {
+        WaitForSingleObject(pi.hProcess, 10000);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    DWORD attr = GetFileAttributesA(link);
+    CHECK(made && attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_REPARSE_POINT));
+    remove_tree(tree);
+    CHECK(GetFileAttributesA(tree) == INVALID_FILE_ATTRIBUTES); /* the tree and its link are gone */
+    char *kept = read_all(keep);
+    CHECK(kept && !strcmp(kept, "keep\n")); /* what the link pointed at is not */
+    free(kept);
+    remove_tree(link); /* given a link itself: only the link */
+    remove_tree(target);
+    free(cmd);
+    free(target);
+    free(tree);
+    free(keep);
+    free(link);
+}
+
+/* Test in Game's stand-in: this program again, hidden, waiting for the release */
+static int spawned;
+
+static bool spawn_blocked(const char *const *argv, size_t argc, const ProcSpawnOptions *opt, ProcChild *child,
+                          char **err, unsigned long *winerr)
+{
+    (void)argv;
+    (void)argc;
+    (void)opt;
+    spawned++;
+    char *wait = fmt("wait=%s", release);
+    const char *hargv[4] = {self_exe, "app_save", "--save-helper", wait};
+    ProcSpawnOptions o;
+    memset(&o, 0, sizeof o);
+    o.creation_flags = 0x08000000; /* CREATE_NO_WINDOW */
+    o.show_window = 0;
+    o.std_nul = true;
+    bool ok = proc_spawn(hargv, 4, &o, child, err, winerr);
+    free(wait);
+    return ok;
+}
+
+/* the first file named name under dir (malloc'ed), or NULL */
+static char *find_named(const char *dir, const char *name)
+{
+    char *pat = fmt("%s\\*", dir);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pat, &fd);
+    free(pat);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    char *found = NULL;
+    do {
+        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;
+        char *p = fmt("%s\\%s", dir, fd.cFileName);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            found = find_named(p, name);
+            free(p);
+        } else if (!_stricmp(fd.cFileName, name)) {
+            found = p;
+        } else {
+            free(p);
+        }
+    } while (!found && FindNextFileA(h, &fd));
+    FindClose(h);
+    return found;
+}
+
+/* Close, Yes, while Test in Game's temporary patch is in place: the test game is stopped and restored first, so the
+ * snapshot holds the user's DAT and the DAT on disk ends with the saved edit (app.py:5582-5591) */
+static void test_closing_with_yes_during_test_in_game_saves_the_edit_not_the_patch(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    set_state_path(app);
+    static char tg_tmp[MAX_PATH * 2];
+    snprintf(tg_tmp, sizeof tg_tmp, "%s\\tg_tmp", root);
+    util_mkdirs(tg_tmp);
+    app->test_temp_parent = tg_tmp;
+    app->test_spawn = spawn_blocked;
+    spawned = 0;
+    DeleteFileA(release);
+    char *dat = in_root("ports/build-dist/disc/PL00_DAT.BIN");
+    char *orig = in_root("orig_dat.bin"), *patched = in_root("patched_dat.bin");
+    CHECK(CopyFileA(dat, orig, FALSE));
+    CHECK(app->char_data && app->char_data->hit_data.n > 0);
+    if (app->char_data && app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage += 5;
+    app->dirty_data = true;
+
+    app_test_in_game(app);
+    CHECK_INT_EQ(spawned, 1);
+    CHECK(app->test_proc != NULL);
+    CHECK(!same_bytes(dat, orig)); /* the temporary patch is in place */
+    CHECK(CopyFileA(dat, patched, FALSE));
+    msgs.ync = TKC_MSG_YES;
+    app_on_close(app);
+    CHECK(!root_alive(app->tk));
+    CHECK(app->test_proc == NULL);
+    CHECK_INT_EQ(count_snapshots(), 1);
+    char *snaps = in_root("backups/move_editor/snapshots");
+    char *snap_dat = find_named(snaps, "PL00_DAT.BIN");
+    CHECK(snap_dat != NULL);
+    CHECK(snap_dat && same_bytes(snap_dat, orig)); /* the backup has the user's DAT, not the temporary patch */
+    CHECK(!same_bytes(dat, orig));                 /* the saved edit stays on disk after the restore */
+    CHECK(same_bytes(dat, patched));               /* the same edit the test game had */
+    CHECK(!app->dirty_data);
+    CHECK(util_file_exists(app->state_path));
+    free(snap_dat);
+    free(snaps);
+    free(dat);
+    free(orig);
+    free(patched);
+    app_test_close(app, &errors);
+}
+
+/* Staged source ops and a dirty override, and the stage's write fails hard after the preflight: the override file is
+ * left as it was, as the Python's overrides come after the replay (app.py:5021-5040) */
+static void test_a_hard_stage_failure_leaves_the_override_untouched(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    char *walk_file = prop_file("walk_fwd", 0x00);
+    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
+    PyJson *traits = pyjson_new_array();
+    pyjson_arr_append(traits, pyjson_new_cstr("Not written yet"));
+    pyjson_obj_set(app->overrides, "traits", traits);
+    CHECK(app_overrides_dirty(app));
+    char *ov = in_root("tools/move_editor/move_overrides/char_00.json"), *ov_before = in_root("ov_before.json");
+    CHECK(CopyFileA(ov, ov_before, FALSE));
+    char *broken = in_root(walk_file);
+    break_on_clock = in_root(walk_file);
+    break_readonly = true;
+    CHECK_INT_EQ(save_caught(app), -1);
+    CHECK(died[0] != 0);
+    CHECK(same_bytes(ov, ov_before)); /* never reached */
+    CHECK(app_overrides_dirty(app));
+    CHECK_INT_EQ(app->src_stage->ops.n, 1);
+    SetFileAttributesA(broken, FILE_ATTRIBUTE_NORMAL);
+    free(break_on_clock);
+    break_on_clock = NULL;
+    break_readonly = false;
+    pyjson_free(app->overrides);
+    app->overrides = pyjson_copy(app->overrides_saved);
+    app->dirty_src_c = false;
+    app_stop_play(app);
+    app_test_close(app, &errors);
+    free(broken);
+    free(ov);
+    free(ov_before);
+    free(walk_file);
+}
+
+/* A Save that refuses does not stop the close; nor does the second refusal of a running measurement */
+static void test_close_ignores_normal_save_refusal(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    set_state_path(app);
+    char *walk_file = prop_file("walk_fwd", 0x00);
+    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
+    char *broken = in_root(walk_file);
+    put_file(broken, "/* no table here */\n");
+    free(broken);
+    free(walk_file);
+    msgs.ync = TKC_MSG_YES;
+    app_on_close(app);
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK_STR_EQ(msgs.title[0], "Unsaved Changes");
+    CHECK_STR_EQ(msgs.msg[0], "Save changes before closing?\n\nUnsaved: character properties.");
+    CHECK_STR_EQ(msgs.title[1], "Cannot save the assist and timer edits");
+    CHECK(!root_alive(app->tk));
+    CHECK(util_file_exists(app->state_path));
+    CHECK_INT_EQ(count_snapshots(), 0);
+    app_test_close(app, &errors);
+
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    set_state_path(app);
+    start_blocked_measure(app);
+    app->dirty_data = true;
+    msgs.yesno = TKC_MSG_YES;
+    msgs.ync = TKC_MSG_YES;
+    app_on_close(app); /* it stops the busy bar itself: its ttk timer would call winfo on the destroyed root */
+    CHECK_INT_EQ(msgs.count, 3);
+    CHECK_STR_EQ(msgs.title[0], "Measurement running");
+    CHECK_STR_EQ(msgs.title[1], "Unsaved Changes");
+    CHECK_STR_EQ(msgs.msg[1], "Save changes before closing?\n\nUnsaved: character data.");
+    CHECK(msgs.kind[2] == TKC_MSG_ERROR);
+    CHECK_STR_EQ(msgs.title[2], "Save");
+    CHECK_STR_EQ(msgs.msg[2], "A measurement is running in the game folder. Wait for it to finish, then save.");
+    CHECK(!root_alive(app->tk));
+    CHECK(util_file_exists(app->state_path));
+    CHECK_INT_EQ(count_snapshots(), 0);
+    do_release();
+    CHECK(wait_workers(30000));
+    app_test_pump(app->tk, 200); /* the bar's ttk timer would fire here: no background error */
+    fake.wait = false;
+    app->dirty_data = false;
+    app_test_close(app, &errors);
+}
+
+void suite_app_save(void)
+{
+    if (is_helper(__argc, __argv)) save_helper(__argc, __argv);
+    snprintf(root, sizeof root, "%s\\save_root", test_tmp());
+    GetModuleFileNameA(NULL, self_exe, (DWORD)sizeof self_exe);
+    uint64_t real_before = real_fingerprint();
+    editor_data_set_tool_argv(fake_tool, NULL);
+    test_26_app_writes_staged_ops_and_timer_spinbox_stages();
+    test_save_writes_the_right_line_of_a_scratch_copy();
+    test_32_movelist_page_panel_edits_undo_and_save();
+    test_33_unsaved_override_edits_count_as_unsaved();
+    test_29_update_on_save_measures_only_when_checked_and_rebuilt();
+    test_switching_character_asks_first_when_a_property_is_staged();
+    test_ctrl_r_reloads_the_character();
+    test_ctrl_r_asks_before_it_throws_edits_away();
+    test_close_with_nothing_unsaved_does_not_ask();
+    test_cancel_keeps_the_editor_open_and_changes_nothing();
+    test_yes_saves_then_closes();
+    test_no_closes_without_saving();
+    test_unsaved_source_edits_and_overrides_are_also_asked_about();
+    test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_editor();
+    test_the_close_button_and_quit_run_the_same_handler();
+    test_save_backs_up_then_writes_in_the_python_order();
+    test_save_failure_boundaries();
+    test_close_ignores_normal_save_refusal();
+    test_remove_tree_never_enters_a_junction();
+    test_closing_with_yes_during_test_in_game_saves_the_edit_not_the_patch();
+    test_a_hard_stage_failure_leaves_the_override_untouched();
+    do_release();
+    CHECK(wait_workers(30000)); /* the tool hook stays until every fake worker has returned */
+    editor_data_set_tool_argv(NULL, NULL);
+    bool unchanged = real_fingerprint() == real_before;
+    if (!unchanged) fprintf(stderr, "test_app_save: a real file changed\n");
+    CHECK(unchanged); /* data/, src/, include/, the overrides, ports/build-dist, the backups, the state file */
+    remove_tree(root);
+}

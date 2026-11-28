@@ -357,14 +357,16 @@ static void test_27_measure_button_runs_on_a_worker_thread_and_refreshes(void)
     app_measure_movelist(app); /* already running: no second thread */
     CHECK_STR_EQ(status(app), "A measurement is already running.");
     CHECK_INT_EQ(fake.calls, 1);
-    CHECK(!app_save_all(app)); /* stage 6 stub until Task 6.2: no "Save" refusal yet */
+    CHECK(!app_save_all(app)); /* Save refuses too (app.py:4962) */
     app_test_in_game(app);
     app_on_rebuild_exe(app);
-    CHECK_INT_EQ(msgs.count, 2);
-    CHECK_STR_EQ(msgs.title[0], "Test in Game");
-    CHECK_STR_EQ(msgs.msg[0], "A measurement is running in the game folder. Wait for it to finish, then test.");
-    CHECK_STR_EQ(msgs.title[1], "Rebuild EXE");
-    CHECK_STR_EQ(msgs.msg[1], "A measurement is using mvc2dc.exe. Wait for it to finish, then rebuild.");
+    CHECK_INT_EQ(msgs.count, 3);
+    CHECK_STR_EQ(msgs.title[0], "Save");
+    CHECK_STR_EQ(msgs.msg[0], "A measurement is running in the game folder. Wait for it to finish, then save.");
+    CHECK_STR_EQ(msgs.title[1], "Test in Game");
+    CHECK_STR_EQ(msgs.msg[1], "A measurement is running in the game folder. Wait for it to finish, then test.");
+    CHECK_STR_EQ(msgs.title[2], "Rebuild EXE");
+    CHECK_STR_EQ(msgs.msg[2], "A measurement is using mvc2dc.exe. Wait for it to finish, then rebuild.");
     CHECK(!app_rebuild_running(app));
     CHECK(app->test_proc == NULL);
 
