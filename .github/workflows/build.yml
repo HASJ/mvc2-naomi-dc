@@ -108,6 +108,9 @@ jobs:
             mingw-w64-i686-cmake
             mingw-w64-i686-ninja
             mingw-w64-i686-python
+            mingw-w64-i686-pcre2
+            mingw-w64-i686-zlib
+            mingw-w64-i686-libunistring
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

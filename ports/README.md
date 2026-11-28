@@ -84,11 +84,14 @@ the folder has one), from `port/dist`, and `licenses/unifont/`. On Windows the i
 `tools/c/build/sign_patch_manifest.exe`: build `tools/c` first (`tools/c/README.md`), or the install stops and names the
 missing program.
 
+Native Windows builds compile `gen_unifont` and `gen_patch_api` under the port's build directory.
+They require the MSYS2 MinGW32 packages for PCRE2, zlib and GNU libunistring.
+
 The SDL builds' own screens (the controls screen, the training HUD and notes, the name boxes, the playback list and the
 netplay menu) draw text in any language. ASCII is the 5 by 7 font; every other character is GNU Unifont 18.0.01's
-(`port/font`, under the SIL Open Font License 1.1), which `port/tools/gen_unifont.py` makes into a table at build
-time. Letters are drawn upper case, as the 5 by 7 font is; an accented Latin letter is the 5 by 7 font's letter with
-Unifont's marks (the table comes from the build's Python and its Unicode decompositions), and a combining mark goes over the
+(`port/font`, under the SIL Open Font License 1.1). On native Windows, `gen_unifont` builds the table using GNU
+libunistring's uppercase mappings and Unicode decompositions. Letters are drawn upper case, as in the 5 by 7 font.
+An accented Latin letter combines the 5 by 7 font's letter with Unifont's marks, and a combining mark goes over the
 character before it. Characters past U+FFFF (emoji) and bytes that are not UTF-8 show as U+FFFD, and scripts whose
 letters join or reorder (Arabic, the Indic scripts) are drawn letter by letter, unshaped. Typed text comes from the
 keyboard and the IME through SDL's text input, and Backspace removes a whole character. `--text-check` is the

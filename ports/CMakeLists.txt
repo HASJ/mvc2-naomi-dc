@@ -59,6 +59,27 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "the game stores addresses in 32 bits: build for a 32-bit target (MSYS2 mingw32, or 32-bit ARM Linux)")
 endif()
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
+
+# Build the two native generators with the port's compiler, in a separate CMake project so the
+# tools' build settings stay local to them. Non-native builds use the existing host Python tools.
+if(CMAKE_HOST_WIN32 AND WIN32 AND NOT CMAKE_CROSSCOMPILING)
+    include(ExternalProject)
+    set(PORT_CODEGEN_BIN ${CMAKE_BINARY_DIR}/host-tools/bin)
+    set(PORT_UNIFONT_EXE ${PORT_CODEGEN_BIN}/gen_unifont.exe)
+    set(PORT_PATCH_API_EXE ${PORT_CODEGEN_BIN}/gen_patch_api.exe)
+    ExternalProject_Add(mvc2_port_generators
+        SOURCE_DIR ${GAME}/tools/c
+        BINARY_DIR ${CMAKE_BINARY_DIR}/host-tools/build
+        CMAKE_ARGS -DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}
+                   -DCMAKE_BUILD_TYPE:STRING=RelWithDebInfo -DMVC2_EDITOR:BOOL=OFF
+                   -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_BINARY_DIR}/host-tools/install
+                   -DCMAKE_RUNTIME_OUTPUT_DIRECTORY:PATH=${PORT_CODEGEN_BIN}
+                   -DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO:PATH=${PORT_CODEGEN_BIN}
+        BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config RelWithDebInfo --target gen_unifont gen_patch_api
+        BUILD_BYPRODUCTS ${PORT_UNIFONT_EXE} ${PORT_PATCH_API_EXE}
+        BUILD_ALWAYS TRUE
+        INSTALL_COMMAND "")
+endif()
 # where the host maps the game's 32 MB of main RAM: the SH-4's address, unless a host without an MMU needs another
 # (the PSP: its RAM ends at 0x0C000000, and only the Dreamcast's 16 MB fit)
 if(PSP)
@@ -297,10 +318,18 @@ else()
     # the overlays' glyphs past ASCII, from GNU Unifont (port/font; menu_sdl.c draws them)
     set(UNIFONT_C ${CMAKE_BINARY_DIR}/gen/unifont_data.c)
     set(UNIFONT_FILES ${PORT}/font/unifont-18.0.01.hex.gz ${PORT}/font/unifont-combining-18.0.01.txt)
+    if(TARGET mvc2_port_generators)
+        set(UNIFONT_COMMAND ${PORT_UNIFONT_EXE})
+        set(UNIFONT_TOOL_DEPS mvc2_port_generators ${PORT_UNIFONT_EXE})
+    else()
+        set(UNIFONT_COMMAND Python3::Interpreter -I ${PORT}/tools/gen_unifont.py)
+        set(UNIFONT_TOOL_DEPS ${PORT}/tools/gen_unifont.py)
+    endif()
     add_custom_command(OUTPUT ${UNIFONT_C}
-        COMMAND Python3::Interpreter -I ${PORT}/tools/gen_unifont.py ${UNIFONT_FILES} ${UNIFONT_C}
-        DEPENDS ${UNIFONT_FILES} ${PORT}/tools/gen_unifont.py
-        COMMENT "Making the overlays' glyph table from GNU Unifont")
+        COMMAND ${UNIFONT_COMMAND} ${UNIFONT_FILES} ${UNIFONT_C}
+        DEPENDS ${UNIFONT_FILES} ${UNIFONT_TOOL_DEPS}
+        COMMENT "Making the overlays' glyph table from GNU Unifont"
+        VERBATIM)
     list(APPEND FRONT_SOURCES ${UNIFONT_C})
 endif()
 if(NINTENDO_3DS)
@@ -518,12 +547,19 @@ if(WIN32 AND NOT NINTENDO_3DS AND NOT PSP)
     target_compile_options(mvc2_ggpo PRIVATE -O2 -w -fno-exceptions -fno-rtti)
 
     set(PATCH_GEN ${GEN}/patch_api)
+    if(TARGET mvc2_port_generators)
+        set(PATCH_API_COMMAND ${PORT_PATCH_API_EXE})
+        set(PATCH_API_TOOL_DEPS mvc2_port_generators ${PORT_PATCH_API_EXE})
+    else()
+        set(PATCH_API_COMMAND Python3::Interpreter ${PORT}/tools/gen_patch_api.py)
+        set(PATCH_API_TOOL_DEPS ${PORT}/tools/gen_patch_api.py)
+    endif()
     add_custom_command(
         OUTPUT ${PATCH_GEN}/patch_api_gen.h ${PATCH_GEN}/host_api_fill.c ${PATCH_GEN}/dll_thunks.c ${PATCH_GEN}/patch_id.txt
-        COMMAND Python3::Interpreter ${PORT}/tools/gen_patch_api.py
-                ${CMAKE_NM} ${CMAKE_BINARY_DIR}/dc.o ${PATCH_GEN} ${UNDERSCORE}
-        DEPENDS ${CMAKE_BINARY_DIR}/dc.o ${PORT}/tools/gen_patch_api.py
-        COMMENT "Generating MVC2_HOST_API table and dc_game.dll thunks")
+        COMMAND ${PATCH_API_COMMAND} ${CMAKE_NM} ${CMAKE_BINARY_DIR}/dc.o ${PATCH_GEN} ${UNDERSCORE}
+        DEPENDS ${CMAKE_BINARY_DIR}/dc.o ${PATCH_API_TOOL_DEPS}
+        COMMENT "Generating MVC2_HOST_API table and dc_game.dll thunks"
+        VERBATIM)
     add_custom_target(mvc2_patch_api_gen
         DEPENDS ${PATCH_GEN}/patch_api_gen.h ${PATCH_GEN}/host_api_fill.c ${PATCH_GEN}/dll_thunks.c ${PATCH_GEN}/patch_id.txt)
 
