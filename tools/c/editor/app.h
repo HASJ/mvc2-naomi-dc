@@ -6,14 +6,15 @@
  * loading a character. Theme changes recolour the Move widgets and refresh the live readout, timeline and drawing.
  * The shell applies every remembered key, including the inspector tab and folded groups, so state_kept is empty.
  * Closing saves the state and stops playback before destroying the root. The shell calls the builders of the other
- * four workspaces (stage 5), which stay empty until their tasks fill them. A menu entry or button whose command
- * belongs to a later stage sets the status line to "Not built yet: <label>.".
+ * four workspaces (stage 5), which stay empty until their tasks fill them. Every menu entry, toolbar button and key
+ * calls its section's function, a silent stub until a later task writes it.
  *
  * The other sections each have one C file (the port plan's table) and declare their fields in their own
  * app_<section>_fields.inc (char_panel_fields.inc for char_panel.c), included inside struct App below. The state of
  * __init__ and the variables of _init_vars are app_vars_fields.inc, set by app_vars_init. A section that a later task
- * fills is a stub file until then: its functions do nothing (a bool gives false, a pointer NULL), and one the user
- * reaches from a menu, a button or a key sets "Not built yet: <its menu label>." as the shell's own entries do. Every
+ * fills is a stub file until then: its functions do nothing (a bool gives false, a pointer NULL), whether the user
+ * reaches them from a menu, a button or a key or not (app_reload_character and app_on_close keep what the shell did
+ * before stage 6: see app_save.c). Every
  * section has a free hook, app_<section>_free, which app_free runs (the stage 6 sections first, stage 3 last), then
  * app_vars_free.
  *
@@ -232,7 +233,6 @@ bool app_save_state(App *app);        /* false when state_path is NULL or the fi
 /* NULL: read state_path; returns what was applied (the cleaned state, an empty object for none); the caller frees
  * it. */
 PyJson *app_restore_state(App *app, const PyJson *state);
-void app_on_close(App *app); /* saves the state, then destroys the root */
 /* run_gui: finds the repository, makes the process DPI aware, opens the window, restores the state, applies char_id
  * when it is not 0, and runs the main loop. 0 when the window was closed; 1 when no repository was found or Tk could
  * not start (a line on stderr). */
@@ -481,18 +481,27 @@ void app_gauge_free(App *app);
 
 /* ---- app_save.c, stage 6: Save (app.py:4465-4470, 4936-5086) ---- */
 
-void app_save_all(App *app);
+bool app_save_all(App *app); /* save_all: true when everything was saved */
+void app_reload_character(App *app); /* File > Reload character and Ctrl+R */
+void app_on_close(App *app);         /* window close and File > Quit: saves the state, then destroys the root */
 void app_save_free(App *app);
 
 /* ---- app_jobs.c, stage 6: Measure & Update Movelist, Rebuild EXE (app.py:5091-5224) ---- */
 
 void app_measure_movelist(App *app);
 void app_on_rebuild_exe(App *app);
+bool app_measure_running(const App *app);
+bool app_rebuild_running(const App *app);
+void app_start_measure(App *app, int char_id);
 void app_jobs_free(App *app);
 
 /* ---- app_test_game.c, stage 6: Test in Game (app.py:5392-5557) ---- */
 
 void app_test_in_game(App *app);
+bool app_test_game_running(App *app);
+bool app_prepare_temp_test_patch(App *app, bool include_src_c, char **err); /* err, when set, is the caller's */
+bool app_restore_temp_test_patch(App *app);
+void app_stop_test_for_close(App *app);
 void app_test_game_free(App *app);
 
 /* ---- app_dialogs.c, stage 6: the backup and git windows (app.py:5225-5391) ---- */

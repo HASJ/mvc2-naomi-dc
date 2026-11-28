@@ -104,17 +104,6 @@ static void set_char(App *app, int char_id)
     app_refresh_statusbar(app);
 }
 
-/* The command of every menu entry, button and selection a later stage builds */
-static void not_built(void *ctx)
-{
-    Act *a = ctx;
-    StrBuf sb;
-    sb_init(&sb);
-    sb_printf(&sb, "Not built yet: %s.", a->text);
-    app_set_status(a->app, sb.s);
-    sb_free(&sb);
-}
-
 /* ---- theme ---- */
 
 typedef struct ThemeRefresh {
@@ -216,13 +205,6 @@ static void mcmd(App *app, const char *menu, const char *name, const char *label
     if (*key_id) smap_set(&priv(app)->menu_keys, key_id, smap_val_i(1));
 }
 
-/* An entry whose command belongs to a later stage */
-static void mcmd_later(App *app, const char *menu, const char *name, const char *label, const char *key_id,
-                       const char *accel)
-{
-    mcmd(app, menu, name, label, not_built, act_new(app, label, 0), key_id, accel);
-}
-
 bool app_menu_entry(const App *app, const char *name, const char **menu, int *index)
 {
     SmapVal v;
@@ -270,12 +252,43 @@ static void on_help_entry(void *ctx)
     key_help(ctx);
 }
 
-/* the stage 3 commands (app.py:962-1062) */
+/* the stage 6 commands (app.py:962-995, 1200-1204): TkcFn adapters of the sections' functions */
+static void on_save(void *ctx)
+{
+    app_save_all(ctx);
+}
+
 static void on_reload(void *ctx)
 {
-    App *app = ctx;
-    app_load_char(app, app->char_id, true);
+    app_reload_character(ctx);
 }
+
+static void on_backups(void *ctx)
+{
+    app_open_backup_dialog(ctx);
+}
+
+static void on_git(void *ctx)
+{
+    app_open_git_dialog(ctx);
+}
+
+static void on_test_game(void *ctx)
+{
+    app_test_in_game(ctx);
+}
+
+static void on_rebuild(void *ctx)
+{
+    app_on_rebuild_exe(ctx);
+}
+
+static void on_measure(void *ctx)
+{
+    app_measure_movelist(ctx);
+}
+
+/* the stage 3 commands (app.py:962-1062) */
 
 static void on_undo(void *ctx)
 {
@@ -458,11 +471,11 @@ static void build_menus(App *app)
     const char *mb = TKW(tk, "menu", ".", "menu", "-tearoff", "0"); /* tk.Menu(root): see app.h */
     app->menubar = mb;
     const char *m_file = sub_menu(app, mb);
-    mcmd_later(app, m_file, "save", "Save (C + BIN + backup)", "save", NULL);
+    mcmd(app, m_file, "save", "Save (C + BIN + backup)", on_save, app, "save", NULL);
     mcmd(app, m_file, "reload", "Reload character", on_reload, app, "reload", NULL);
     TKC(tk, m_file, "add", "separator");
-    mcmd_later(app, m_file, "backups", "Backups / Restore...", "", NULL);
-    mcmd_later(app, m_file, "git", "Git Commit...", "", NULL);
+    mcmd(app, m_file, "backups", "Backups / Restore...", on_backups, app, "", NULL);
+    mcmd(app, m_file, "git", "Git Commit...", on_git, app, "", NULL);
     TKC(tk, m_file, "add", "separator");
     mcmd(app, m_file, "quit", "Quit", on_quit, app, "", NULL);
     TKC(tk, mb, "add", "cascade", "-label", "File", "-menu", m_file, "-underline", "0");
@@ -482,10 +495,10 @@ static void build_menus(App *app)
     TKC(tk, mb, "add", "cascade", "-label", "Edit", "-menu", m_edit, "-underline", "0");
 
     const char *m_build = sub_menu(app, mb);
-    mcmd_later(app, m_build, "test_game", "Test in Game", "test_game", NULL);
-    mcmd_later(app, m_build, "rebuild", "Rebuild EXE", "rebuild", NULL);
+    mcmd(app, m_build, "test_game", "Test in Game", on_test_game, app, "test_game", NULL);
+    mcmd(app, m_build, "rebuild", "Rebuild EXE", on_rebuild, app, "rebuild", NULL);
     TKC(tk, m_build, "add", "separator");
-    mcmd_later(app, m_build, "measure", "Measure & Update Movelist", "measure", NULL);
+    mcmd(app, m_build, "measure", "Measure & Update Movelist", on_measure, app, "measure", NULL);
     TKC(tk, m_build, "add", "checkbutton", "-label", "Update movelist (.ml) on Save", "-variable", app->var_update_ml);
     TKC(tk, mb, "add", "cascade", "-label", "Build", "-menu", m_build, "-underline", "0");
 
@@ -614,12 +627,6 @@ static const char *button(App *app, const char *parent, const char *label, const
     return path;
 }
 
-/* a button whose command belongs to a later stage */
-static const char *later_button(App *app, const char *parent, const char *label, const char *state)
-{
-    return button(app, parent, label, state, not_built, act_new(app, label, 0));
-}
-
 /* _build_toolbar (app.py:1162-1204) */
 static void build_toolbar(App *app)
 {
@@ -666,9 +673,9 @@ static void build_toolbar(App *app)
     app->btn_redo = button(app, top, "Redo", "disabled", on_redo, app);
     TKC(tk, "pack", app->btn_redo, "-side", "left", "-padx", "2");
     tooltip_attach(app->tips, app->btn_redo, tooltip_field("redo"));
-    app->btn_save = later_button(app, top, "Save", NULL);
+    app->btn_save = button(app, top, "Save", NULL, on_save, app);
     TKC(tk, "pack", app->btn_save, "-side", "left", "-padx", "8 2");
-    app->btn_test_game = later_button(app, top, "Test in Game", NULL);
+    app->btn_test_game = button(app, top, "Test in Game", NULL, on_test_game, app);
     TKC(tk, "pack", app->btn_test_game, "-side", "left", "-padx", "2");
     tooltip_attach(app->tips, app->btn_test_game, tooltip_field("test_in_game"));
 }
@@ -1051,13 +1058,6 @@ PyJson *app_restore_state(App *app, const PyJson *state)
         app_apply_saved_sashes(app);
     }
     return st;
-}
-
-void app_on_close(App *app)
-{
-    app_save_state(app);
-    app_stop_play(app);
-    tkc_destroy(app->tk, ".");
 }
 
 /* ---- the program ---- */

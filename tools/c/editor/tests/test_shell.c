@@ -396,9 +396,9 @@ static void test_five_workspaces(void)
     for (int i = 0; i < 5; i++) {
         CHECK_STR_EQ(R("winfo", "class", app->workspace_pages[i]), "TFrame");
         CHECK_STR_EQ(R(app->workspace_pages[i], "cget", "-padding"), padding[i]);
-        TKC(tk, "winfo", "children", app->workspace_pages[i]);
-        CHECK_STR_EQ(tkc_result(tk), i == 0 ? app->move_vp : ""); /* stage 3 builds the Move workspace only */
     }
+    TKC(tk, "winfo", "children", app->ws_move);
+    CHECK_STR_EQ(tkc_result(tk), app->move_vp);
     CHECK_STR_EQ(selected_tab(app), "Move");
     close_all(tk, app);
 }
@@ -705,8 +705,8 @@ static void test_the_root_focus_in_reads_windows_again_on_follow(void)
     close_all(tk, app);
 }
 
-/* the plan's case */
-static void test_an_unported_command_says_so(void)
+/* the plan's case: File > Save has its label, its accelerator and a command (not run: Save writes files) */
+static void test_the_save_entry_has_its_command(void)
 {
     OPEN(tk, app);
     const char *menu;
@@ -714,8 +714,9 @@ static void test_an_unported_command_says_so(void)
     CHECK(app_menu_entry(app, "save", &menu, &index));
     char idx[16];
     snprintf(idx, sizeof idx, "%d", index);
-    TKC(tk, menu, "invoke", idx);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Save (C + BIN + backup).");
+    CHECK_STR_EQ(R(menu, "entrycget", idx, "-label"), "Save (C + BIN + backup)");
+    CHECK_STR_EQ(R(menu, "entrycget", idx, "-accelerator"), "Ctrl+S");
+    CHECK(*R(menu, "entrycget", idx, "-command"));
     close_all(tk, app);
 }
 
@@ -756,8 +757,9 @@ static TkcMsgResult answer_no(void *ctx, TkcMsgKind kind, const char *parent, co
     return kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : kind == TKC_MSG_YESNO ? TKC_MSG_NO : TKC_MSG_OK;
 }
 
-/* Later menu entries and toolbar buttons announce their stub. Stages 3 and 4 have separate suites. */
-static void test_every_later_command_says_so(void)
+/* The stage 6 menu entries and toolbar buttons have a command; none is run (they start the game, build, write
+ * files or open windows once their tasks land). Stages 3 and 4 have separate suites. */
+static void test_every_later_command_has_its_command(void)
 {
     OPEN(tk, app);
     Entries es = {0};
@@ -778,11 +780,9 @@ static void test_every_later_command_says_so(void)
             stage4++;
             continue;
         }
-        app_set_status(app, "Ready.");
-        invoke(tk, e->menu, e->index);
-        char want[96];
-        snprintf(want, sizeof want, "Not built yet: %s.", e->label);
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
+        char idx[16];
+        snprintf(idx, sizeof idx, "%d", e->index);
+        CHECK(*R(e->menu, "entrycget", idx, "-command"));
         walked++;
     }
     CHECK_INT_EQ(stage3, 14);
@@ -803,10 +803,9 @@ static void test_every_later_command_says_so(void)
     TKC(tk, app->btn_undo, "invoke");
     TKC(tk, app->btn_redo, "invoke");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
-    TKC(tk, app->btn_save, "invoke");
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Save.");
-    TKC(tk, app->btn_test_game, "invoke");
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Test in Game.");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    CHECK(*R(app->btn_save, "cget", "-command"));
+    CHECK(*R(app->btn_test_game, "cget", "-command"));
     close_all(tk, app);
 }
 
@@ -845,6 +844,25 @@ static void invoke_traced(App *app, const char *name)
     }
     TKC(tk, "rename", trace, "");
     free(command);
+}
+
+/* The six stage 6 entries have a command and the accelerator of their key (none is run: see above) */
+static void test_the_stage_6_entries_have_their_commands(void)
+{
+    OPEN(tk, app);
+    static const char *const names[] = {"save", "backups", "git", "test_game", "rebuild", "measure"};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        const char *menu;
+        int index;
+        bool found = app_menu_entry(app, names[i], &menu, &index);
+        CHECK(found);
+        if (!found) continue;
+        char idx[16];
+        snprintf(idx, sizeof idx, "%d", index);
+        CHECK(*R(menu, "entrycget", idx, "-command"));
+        CHECK_STR_EQ(R(menu, "entrycget", idx, "-accelerator"), keymap_accel(names[i])); /* "" for backups, git */
+    }
+    close_all(tk, app);
 }
 
 static void test_the_pane_menu_cycles_focus(void)
@@ -1496,8 +1514,9 @@ void suite_shell(void)
     test_menu_entries_run_their_commands();
     test_the_theme_menu_sets_the_theme();
     test_the_root_focus_in_reads_windows_again_on_follow();
-    test_an_unported_command_says_so();
-    test_every_later_command_says_so();
+    test_the_save_entry_has_its_command();
+    test_every_later_command_has_its_command();
+    test_the_stage_6_entries_have_their_commands();
     test_the_pane_menu_cycles_focus();
     test_the_state_menu_steps_between_actions();
     test_undo_and_redo_move_snapshots_and_update_the_buttons();

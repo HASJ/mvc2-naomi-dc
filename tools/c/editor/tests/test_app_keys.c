@@ -814,23 +814,33 @@ static void test_combobox_up_down_stepping(void)
     close_all(tk, app);
 }
 
-/* ---- Stage 6 stub dispatch, nofield/skip rules, and F1 help ---- */
+/* ---- the stage 6 keys, nofield/skip rules, and F1 help ---- */
 
-static void test_stage_6_stubs_and_nofield_rules(void)
+/* The key of id is chord, global (it acts in a field too), and bound to the editor's dispatcher; it is not pressed:
+ * its command starts the game, builds, measures or writes files once stage 6 lands */
+static void check_stage_6_key(Tkc *tk, App *app, const char *id, const char *chord)
+{
+    const KeymapKey *k = keymap_by_id(id);
+    CHECK(k != NULL);
+    if (!k) return;
+    CHECK(k->n_seqs > 0 && !strcmp(k->seqs[0], chord));
+    CHECK(k->scope == KEYMAP_GLOBAL);
+    CHECK(keymap_applies(k, "TEntry"));
+    CHECK(app_menu_has_key(app, id));
+    CHECK(strstr(R("bind", "all", chord), "::mv::cmd") != NULL);
+}
+
+static void test_stage_6_keys_and_nofield_rules(void)
 {
     OPEN(tk, app);
     const char *ent_search = move_tree_view_ent_search(app->move_tree);
     const char *tree_w = move_tree_view_view(app->move_tree);
 
-    /* Global stubs */
-    CHECK(app_press_key(app, "Control-s", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Save (C + BIN + backup).");
-    CHECK(app_press_key(app, "F5", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Test in Game.");
-    CHECK(app_press_key(app, "Control-b", ent_search, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Rebuild EXE.");
-    CHECK(app_press_key(app, "Control-m", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Measure & Update Movelist.");
+    /* The stage 6 keys: mapped and bound, not pressed */
+    check_stage_6_key(tk, app, "save", "<Control-s>");
+    check_stage_6_key(tk, app, "test_game", "<F5>");
+    check_stage_6_key(tk, app, "rebuild", "<Control-b>");
+    check_stage_6_key(tk, app, "measure", "<Control-m>");
 
     /* F1 works from inside a text field */
     CHECK(app_press_key(app, "F1", ent_search, 0));
@@ -903,5 +913,5 @@ void suite_app_keys(void)
     test_ctrl_r_asks_before_it_throws_edits_away();
     test_step_state_spiderman_sp_swing();
     test_combobox_up_down_stepping();
-    test_stage_6_stubs_and_nofield_rules();
+    test_stage_6_keys_and_nofield_rules();
 }

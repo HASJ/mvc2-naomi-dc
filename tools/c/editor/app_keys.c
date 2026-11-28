@@ -31,7 +31,12 @@ struct KeyBindCtx {
 
 static void act_reload(App *app)
 {
-    app_load_char(app, app->char_id, true);
+    app_reload_character(app);
+}
+
+static void act_save(App *app)
+{
+    app_save_all(app);
 }
 
 static void act_pane_next(App *app)
@@ -86,7 +91,7 @@ static const struct {
     {"undo", app_undo},
     {"redo", app_redo},
     {"redo_alt", app_redo},
-    {"save", app_save_all},
+    {"save", act_save},
     {"test_game", app_test_in_game},
     {"pane_next", act_pane_next},
     {"pane_prev", act_pane_prev},

@@ -419,42 +419,6 @@ static void test_the_layer_and_whiff_variables_get_no_tooltip(void)
     close_all(tk, app);
 }
 
-/* the status line after a call, put back to "Ready." */
-static void check_status(Tkc *tk, App *app, const char *want)
-{
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
-    tkc_var_set(tk, app->var_status, "Ready.");
-}
-
-static int children(Tkc *tk, const char *w)
-{
-    TKC(tk, "winfo", "children", w);
-    StrList l = tkc_result_list(tk);
-    int n = (int)l.n;
-    strlist_free(&l);
-    return n;
-}
-
-/* The later stages' silent hooks leave the loaded editor alone. */
-static void test_the_silent_stubs_do_nothing(void)
-{
-    OPEN(tk, app);
-    const char *status = "Loaded 00: Ryu (233 animations/states, 11 moves)";
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status);
-    /* stage 5 */
-    app_build_character_workspace(app, app->ws_char);
-    app_refresh_src_panels(app, true);
-    app_build_assist_workspace(app, app->ws_assist);
-    app_build_movelist_workspace(app, app->ws_movelist);
-    app_refresh_override_panel(app);
-    app_apply_overrides_to_page(app);
-    app_build_gauge_workspace(app, app->ws_gauge);
-    CHECK(children(tk, app->workspace_pages[0]) > 0);
-    for (int i = 1; i < 5; i++) CHECK_INT_EQ(children(tk, app->workspace_pages[i]), 0);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status);
-    close_all(tk, app);
-}
-
 /* The status bar keeps the shell's text: the character and nothing unsaved */
 static void test_refresh_statusbar_is_the_shells(void)
 {
@@ -468,25 +432,6 @@ static void test_refresh_statusbar_is_the_shells(void)
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_dirty), "No unsaved changes");
     app_set_status(app, "Hello.");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Hello.");
-    close_all(tk, app);
-}
-
-/* What the user reaches says "Not built yet: <its menu label>." */
-static void test_the_reachable_stubs_say_not_built(void)
-{
-    OPEN(tk, app);
-    app_save_all(app);
-    check_status(tk, app, "Not built yet: Save (C + BIN + backup).");
-    app_test_in_game(app);
-    check_status(tk, app, "Not built yet: Test in Game.");
-    app_measure_movelist(app);
-    check_status(tk, app, "Not built yet: Measure & Update Movelist.");
-    app_on_rebuild_exe(app);
-    check_status(tk, app, "Not built yet: Rebuild EXE.");
-    app_open_backup_dialog(app);
-    check_status(tk, app, "Not built yet: Backups / Restore....");
-    app_open_git_dialog(app);
-    check_status(tk, app, "Not built yet: Git Commit....");
     close_all(tk, app);
 }
 
@@ -626,9 +571,7 @@ void suite_app_vars(void)
     test_the_state_of_init();
     test_the_shared_constants();
     test_the_layer_and_whiff_variables_get_no_tooltip();
-    test_the_silent_stubs_do_nothing();
     test_refresh_statusbar_is_the_shells();
-    test_the_reachable_stubs_say_not_built();
     test_the_frame_readers();
     test_field_registry_tracks_widget_lifetime();
     test_app_free_before_and_after_tkc_free();
