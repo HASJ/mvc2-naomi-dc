@@ -736,7 +736,8 @@ static void start_ended_test(App *app)
 /* The user's ruling of 2026-11-28 (app.py backs up the files the first test left patched instead): a press after the
  * earlier game ended, before the poll saw it, first ends that test as the poll does, then starts the new one from the
  * user's own files, which the end of the second game gives back byte for byte. A page that cannot be restored there
- * is reported as the poll reports it and starts no new test; a DAT that cannot be restored is the poll's die. */
+ * starts no new test and stays the status (the poll's "closed" line does not cover it); a DAT that cannot be restored
+ * is the poll's die. */
 static void test_a_second_press_after_the_game_ended_restores_first(void)
 {
     reset_files();
@@ -775,7 +776,7 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     CHECK_STR_EQ(button_text(app), "Test in Game");
     CHECK_INT_EQ(msgs.count, 0);
 
-    /* the page cannot be restored: the poll's statuses, the DAT restored, no second game */
+    /* the page cannot be restored: its failure stays the status, the DAT restored, no second game */
     reset_files();
     spawn_reset();
     put_file(page, "old page\n");
@@ -796,10 +797,10 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     free(shown);
     int failed = status_at(app, want, 0);
     CHECK(failed >= 0);
-    CHECK(status_at(app, CLOSED_STATUS, failed + 1) > failed); /* the poll's next line, as app.py's */
+    CHECK(status_at(app, CLOSED_STATUS, failed + 1) < 0); /* a press keeps the failure on screen */
     CHECK(status_at(app, "Testing ", 0) < 0);
+    CHECK_STR_EQ(status(app), want);
     free(want);
-    CHECK_STR_EQ(status(app), CLOSED_STATUS);
     CHECK_STR_EQ(button_text(app), "Test in Game");
     CHECK(dat_is_orig(0));
     CHECK(patched && file_is(page, patched) && !file_is(page, "old page\n")); /* the first test's page stays */

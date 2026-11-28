@@ -17,7 +17,8 @@
  *   - the page error is the library's text as is: editor_data_write_temp_ml already starts an OSError with
  *     "OSError: ", where app.py prints type(exc).__name__ itself; "Could not restore" drops that "OSError: " again;
  *   - a press after the game has ended but before the poll saw it first ends that test as the poll does (restore,
- *     status, button), and starts no new test when the page could not be restored; app.py backs up the files the
+ *     status, button), and starts no new test when the page could not be restored, leaving that failure as the
+ *     status (the poll writes its "closed" line over it, as app.py does); app.py backs up the files the
  *     first test left patched instead, so its restore leaves them patched (the user's ruling of 2026-11-28);
  *   - the launch goes through test_spawn (NULL: proc_spawn) with no hidden or no-window flags and no redirection, as
  *     Popen([exe], cwd=dist_dir): the game window is the one window the editor means to show;
@@ -534,14 +535,16 @@ bool app_test_game_running(App *app)
     return app->test_proc && !proc_poll(app->test_proc);
 }
 
-/* the poll's end of a test whose game has ended: false when the page could not be restored (the status says so) */
-static bool end_ended_test(App *app)
+/* the poll's end of a test whose game has ended: false when the page could not be restored (the status says so). The
+ * poll (pressed false) then writes its "closed" line over that status, as app.py does; a press keeps the failure on
+ * screen, since it is why no new test starts. */
+static bool end_ended_test(App *app, bool pressed)
 {
     close_child(app);
     bool failed = false;
     bool restored = restore(app, true, &failed);
     set_test_button(app, false);
-    if (restored)
+    if (restored && !(pressed && failed))
         app_set_status(app, "Test game closed; restored original PLXX_DAT.BIN (unsaved edits kept in editor).");
     return !failed;
 }
@@ -554,7 +557,7 @@ static void poll_test(void *ctx)
         tkc_after(app->tk, &app->test_after_id, 250, poll_test, app);
         return;
     }
-    end_ended_test(app);
+    end_ended_test(app, false);
 }
 
 void app_test_in_game(App *app)
@@ -570,7 +573,7 @@ void app_test_in_game(App *app)
     }
     if (app->test_proc) { /* the earlier game has ended and the poll has not seen it yet: finish that test first */
         tkc_after_cancel(app->tk, &app->test_after_id);
-        if (!end_ended_test(app)) return; /* not on top of files the restore left patched */
+        if (!end_ended_test(app, true)) return; /* not on top of files the restore left patched */
     }
     if (app_measure_running(app)) {
         tkc_msg_error(app->tk, NULL, "Test in Game",
