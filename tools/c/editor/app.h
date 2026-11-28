@@ -63,6 +63,7 @@
 #include "app_fields.h"
 #include "backup_git.h"
 #include "c_data.h"
+#include "col_flow.h" /* WrapFlow (app_dock_fields.inc), ColumnFlow (app_inspector_fields.inc) */
 #include "editor_data.h"
 #include "gen_page.h"
 #include "move_catalog.h"
@@ -190,8 +191,8 @@ extern bool (*app_theme_uses_dark)(void);
 char *app_find_repo_root(const char *start);
 /* MoveEditorApp(root, repo): builds the window on tk, reads no state. A Tcl error is util_die("tk: ..."). */
 App *app_new(Tkc *tk, const char *repo_root);
-/* No Tk call but tkc_after_cancel of the App's timers (nothing once tkc_free has run): before tkc_free with no event
- * in between, or after it; NULL allowed. */
+/* No Tk call but tkc_after_cancel of the App's timers and tkc_image_delete of its images
+ * (nothing once tkc_free has run): before tkc_free with no event in between, or after it; NULL allowed. */
 void app_free(App *app);
 void app_set_status(App *app, const char *text); /* set_status: var_status, then app_refresh_statusbar */
 void app_set_theme(App *app, const char *mode);  /* View > Theme; the status line names the mode */
@@ -321,6 +322,17 @@ void app_key_zoom_in(App *app);
 void app_key_zoom_out(App *app);
 void app_canvas_free(App *app);
 
+int64_t app_get_slot_raw(const App *app, const FrameBox *fb, const char *slot);   /* _get_slot_raw (3406) */
+void app_set_slot_raw(App *app, FrameBox *fb, const char *slot, int64_t value);   /* _set_slot_raw (3411) */
+int64_t app_resolve_box_for_slot(App *app, const FrameBox *fb, const char *slot, HitBox **hb); /* (3415); *hb NULL: None */
+void app_ensure_unshared_for_drag(App *app); /* _ensure_unshared_for_drag (3682); also key_actions.py:301 */
+void app_on_canvas_hover(App *app, double x, double y);     /* _on_canvas_hover (3641) */
+void app_on_canvas_lpress(App *app, double x, double y);    /* _on_canvas_lpress (3656) */
+void app_on_canvas_ldrag(App *app, double x, double y);     /* _on_canvas_ldrag (3705) */
+void app_on_canvas_lrelease(App *app);                      /* _on_canvas_lrelease (3750); the event is unused */
+void app_on_canvas_pan_start(App *app, double x, double y); /* _on_canvas_pan_start (3762) */
+void app_on_canvas_pan_move(App *app, double x, double y);  /* _on_canvas_pan_move (3765) */
+
 /* ---- app_boxes.c, stage 4: the hitbox editor (app.py:1386-1453, 3774-3963; key_actions.py:244-357) ---- */
 
 void app_key_box_next(App *app);
@@ -330,6 +342,14 @@ void app_key_box_resize(App *app); /* the arrow of key_ctx_keysym; Shift in key_
 void app_key_box_delete(App *app);
 void app_key_box_add(App *app);
 void app_boxes_free(App *app);
+
+void app_build_hitbox_editor(App *app, const char *parent); /* the hitbox part of _build_centre (1386-1452) */
+void app_sync_hitbox_fields_to_ui(App *app);                /* _sync_hitbox_fields_to_ui (3798) */
+size_t app_frame_slots(App *app, const char *out[8]);       /* _frame_slots (key_actions.py:245); APP_BOX_SLOT_ORDER strings */
+void app_add_box_to_slot(App *app);                         /* _add_box_to_slot (3850) */
+void app_on_hb_flags_changed(App *app);                     /* _on_hb_flags_changed (3909) */
+void app_on_hb_lift_changed(App *app);                      /* _on_hb_lift_changed (3928) */
+bool app_nudge_box(App *app, int dx, int dy, int dw, int dh, const char *what); /* _nudge_box (key_actions.py:287) */
 
 /* ---- app_dock.c, stage 4: the player, the timelines, the frame fields, the live readout (app.py:1751-1883,
  * 2716-2853, 2927-3383) ---- */
@@ -352,6 +372,17 @@ void app_toggle_play(App *app);
 void app_stop_play(App *app);
 void app_dock_free(App *app);
 
+void app_flush_live_readout(App *app);   /* _flush_live_readout (2725); also jobs (5169) */
+void app_refresh_live_readout(App *app); /* _refresh_live_readout (2738); also on_theme (928) */
+void app_set_folded_groups(App *app, const StrList *names); /* set_folded_groups (5680); also restore_state (5661) */
+void app_on_timeline_click(App *app, double x);             /* _on_timeline_click (3216) */
+int64_t app_frame_dur(const App *app, const CGFrame *fr);   /* _frame_dur (2940) */
+int64_t *app_current_invuln_spans(App *app, size_t *n);     /* _current_invuln_spans (2971): n (start, end) pairs, malloc'ed */
+void app_advance_ticks(App *app, int64_t ticks);            /* _advance_ticks (3297) */
+void app_next_tick(App *app);                               /* next_tick (3293) */
+void app_on_frame_fields_changed(App *app);                 /* _on_frame_fields_changed (3031) */
+void app_on_spawn_toggled(App *app);                        /* _on_spawn_toggled (3066) */
+
 /* ---- app_inspector.c, stage 4: the inspector notebook (app.py:1454-1750; key_actions.py:59-74) ---- */
 
 void app_build_inspector(App *app, const char *parent);
@@ -366,11 +397,21 @@ void app_sync_whiff_special_ui(App *app);
 void app_sync_hit_data_to_ui(App *app);
 void app_hit_data_free(App *app);
 
+HitData *app_current_hit_data(App *app); /* _current_hit_data (3968); NULL: None */
+void app_on_hit_data_changed(App *app);  /* _on_hit_data_changed (4093); also save (4965) */
+void app_on_vector_slider(App *app);     /* _on_vector_slider (4087) */
+void app_apply_kd_preset(App *app);      /* _apply_kd_preset (4185) */
+void app_on_bounce_changed(App *app);    /* _on_bounce_changed (4222) */
+
 /* ---- app_cancel.c, stage 4: the bounce and cancel fields and the physics readouts (app.py:4251-4456) ---- */
 
 void app_sync_cancel_to_ui(App *app);
 void app_update_physics_readouts(App *app);
 void app_cancel_free(App *app);
+
+void app_on_cancel_changed(App *app);         /* _on_cancel_changed (4345) */
+void app_apply_normal_whiff_table(App *app);  /* _apply_normal_whiff_table (4377); also the Gauge workspace (1948) */
+void app_apply_special_whiff(App *app);       /* _apply_special_whiff (4386) */
 
 /* ---- char_panel.c, stage 5: the Character workspace (char_panel.py, app.py:1884-1899) ---- */
 

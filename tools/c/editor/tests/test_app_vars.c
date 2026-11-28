@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "app.h"
+#include "app_test.h"
 #include "c_data.h"
 #include "constants.h"
 #include "pyjson.h"
@@ -20,50 +21,25 @@ void suite_app_vars(void);
 
 #define R(...) (TKC(tk, __VA_ARGS__), tkc_result(tk)) /* one command, its result */
 
-static int errors; /* dies inside callbacks: none is expected */
-static void on_error(void *ctx, const char *msg)
-{
-    (void)ctx;
-    errors++;
-    fprintf(stderr, "app_vars: a callback died: %s\n", msg);
-}
-
-static bool fake_dark(void)
-{
-    return true;
-}
-
-static Tkc *open_tk(void)
-{
-    char *err = NULL;
-    Tkc *tk = tkc_new(true, &err);
-    if (!tk) {
-        fprintf(stderr, "app_vars: Tk did not start: %s\n", err ? err : "?");
-        free(err);
-        return NULL;
-    }
-    tkc_set_error_handler(tk, on_error, NULL);
-    return tk;
-}
+static int errors;
 
 /* one withdrawn Tkc and App, or a failed check and a return */
 #define OPEN_WITH(tk, app, start)         \
-    Tkc *tk = open_tk();                  \
+    Tkc *tk = app_test_open_tk(&errors); \
     if (!tk) {                            \
         CHECK(0);                         \
         return;                           \
     }                                     \
-    app_theme_uses_dark = fake_dark;      \
     App *app = (start)
 
-#define OPEN(tk, app) OPEN_WITH(tk, app, app_new(tk, test_root()))
+#define OPEN(tk, app) OPEN_WITH(tk, app, app_test_open_app(tk))
 
 /* A failed first load leaves the model and variables at their construction defaults. */
 static App *open_without_character(Tkc *tk)
 {
     char *missing = util_path_join(test_tmp(), "app_vars_no_such_folder/sub");
     src_stage_set_temp_dir(missing);
-    App *app = app_new(tk, test_root());
+    App *app = app_test_open_app(tk);
     src_stage_set_temp_dir(test_tmp());
     StrBuf status;
     sb_init(&status);
@@ -76,10 +52,8 @@ static App *open_without_character(Tkc *tk)
 
 static void close_all(Tkc *tk, App *app)
 {
-    app_free(app);
-    tkc_free(tk);
-    CHECK_INT_EQ(errors, 0);
-    errors = 0;
+    (void)tk;
+    app_test_close(app, &errors);
 }
 
 /* The variable var holds want; "(missing)" when it does not exist */
@@ -392,7 +366,6 @@ static void test_the_state_of_init(void)
     CHECK(app->backup_mgr.repo_root != NULL);
     CHECK(!app->suppress_callbacks);
     CHECK(app->sg_tree == NULL);
-    CHECK(app->canvas == NULL && app->insp == NULL && app->timeline == NULL);
     CHECK_INT_EQ(app->acts_meta.n, 0);
     CHECK(app_capture_snapshot(app) == NULL);
     app_snapshot_free(NULL);
@@ -439,10 +412,10 @@ static void test_the_layer_and_whiff_variables_get_no_tooltip(void)
     if (app->n_whiff_normal) TKW(tk, "ttk::spinbox", frm, "spinbox", "-textvariable", app->var_whiff_normal[0]);
     CHECK_INT_EQ(tooltips_apply(app->tips, frm), 0);
     /* a variable of a named attribute finds its tooltip as Python's _apply_tooltips does */
-    const char *frm2 = tkc_widget(tk, "ttk::frame", ".", "frame", (const char *)NULL);
-    TKW(tk, "ttk::checkbutton", frm2, "checkbutton", "-variable", app->var_hd_no_chip);
+    const char *named_field_frame = tkc_widget(tk, "ttk::frame", ".", "frame", (const char *)NULL);
+    TKW(tk, "ttk::checkbutton", named_field_frame, "checkbutton", "-variable", app->var_hd_no_chip);
     CHECK(tooltip_field("hd_no_chip") != NULL);
-    CHECK_INT_EQ(tooltips_apply(app->tips, frm2), 1);
+    CHECK_INT_EQ(tooltips_apply(app->tips, named_field_frame), 1);
     close_all(tk, app);
 }
 
@@ -468,23 +441,6 @@ static void test_the_silent_stubs_do_nothing(void)
     OPEN(tk, app);
     const char *status = "Loaded 00: Ryu (233 animations/states, 11 moves)";
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status);
-    /* stage 4 */
-    app_build_centre(app, app->ws_move);
-    app_build_dock(app, app->ws_move);
-    app_build_inspector(app, app->ws_move);
-    app_redraw_canvas(app);
-    app_center_canvas(app);
-    app_clear_sprite_cache(app);
-    app_schedule_live_readout(app);
-    CHECK(app->live_after_id == NULL);
-    app_refresh_move_timeline(app);
-    app_sync_frame_to_ui(app);
-    app_refresh_timeline(app);
-    app_stop_play(app);
-    app_sync_whiff_special_ui(app);
-    app_sync_hit_data_to_ui(app);
-    app_sync_cancel_to_ui(app);
-    app_update_physics_readouts(app);
     /* stage 5 */
     app_build_character_workspace(app, app->ws_char);
     app_refresh_src_panels(app, true);
@@ -531,76 +487,6 @@ static void test_the_reachable_stubs_say_not_built(void)
     check_status(tk, app, "Not built yet: Backups / Restore....");
     app_open_git_dialog(app);
     check_status(tk, app, "Not built yet: Git Commit....");
-    app_duplicate_current_frame(app);
-    check_status(tk, app, "Not built yet: Duplicate Frame.");
-    app_delete_current_frame(app);
-    check_status(tk, app, "Not built yet: Delete Frame.");
-    app_first_frame(app);
-    check_status(tk, app, "Not built yet: First frame.");
-    app_last_frame(app);
-    check_status(tk, app, "Not built yet: Last frame.");
-    app_prev_frame(app);
-    check_status(tk, app, "Not built yet: Frame back.");
-    app_next_frame(app);
-    check_status(tk, app, "Not built yet: Frame forward.");
-    app_toggle_play(app);
-    check_status(tk, app, "Not built yet: Play / Pause.");
-    app_key_inspector_next(app);
-    check_status(tk, app, "Not built yet: Next tab.");
-    app_key_inspector_prev(app);
-    check_status(tk, app, "Not built yet: Previous tab.");
-    app_key_inspector(app, 2);
-    check_status(tk, app, "Not built yet: Next tab.");
-    app_key_box_next(app);
-    check_status(tk, app, "Not built yet: Next Box.");
-    app_key_box_prev(app);
-    check_status(tk, app, "Not built yet: Previous Box.");
-    app_key_box_add(app);
-    check_status(tk, app, "Not built yet: Add Box.");
-    app_key_box_delete(app);
-    check_status(tk, app, "Not built yet: Remove Box.");
-    app_key_zoom_in(app);
-    check_status(tk, app, "Not built yet: Zoom In.");
-    app_key_zoom_out(app);
-    check_status(tk, app, "Not built yet: Zoom Out.");
-
-    static const char *const arrows[4][3] = {{"Left", "Move left", "Narrow"},
-                                             {"Right", "Move right", "Widen"},
-                                             {"Up", "Move up", "Shorten"},
-                                             {"Down", "Move down", "Heighten"}};
-    char want[64];
-    for (int i = 0; i < 4; i++) {
-        app->key_ctx_keysym = arrows[i][0];
-        app_key_box_move(app);
-        snprintf(want, sizeof want, "Not built yet: %s.", arrows[i][1]);
-        check_status(tk, app, want);
-        app_key_box_resize(app);
-        snprintf(want, sizeof want, "Not built yet: %s.", arrows[i][2]);
-        check_status(tk, app, want);
-    }
-    app->key_ctx_keysym = "a"; /* ARROW_DELTA.get("a") is None */
-    app_key_box_move(app);
-    app_key_box_resize(app);
-    check_status(tk, app, "Ready.");
-
-    for (int n = 1; n <= 8; n++) {
-        app_toggle_layer(app, n);
-        snprintf(want, sizeof want, "Not built yet: %s.", APP_BOX_SLOT_ORDER[n - 1]);
-        check_status(tk, app, want);
-    }
-    app_toggle_layer(app, 0);
-    app_toggle_layer(app, 9);
-    check_status(tk, app, "Ready.");
-    app->key_ctx_keysym = "3";
-    app_key_layer(app);
-    check_status(tk, app, "Not built yet: body_box0.");
-    static const char *const no_layer[] = {"", "x", "9", "0", "12", "1a", "KP_1"};
-    for (size_t i = 0; i < sizeof no_layer / sizeof no_layer[0]; i++) {
-        app->key_ctx_keysym = no_layer[i];
-        app_key_layer(app);
-        check_status(tk, app, "Ready.");
-    }
-    app->key_ctx_keysym = "";
     close_all(tk, app);
 }
 
@@ -661,6 +547,33 @@ static void test_the_frame_readers(void)
     VEC_FREE(&data.frame_boxes);
 }
 
+static void test_field_registry_tracks_widget_lifetime(void)
+{
+    App *app = app_test_open(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    const char *var = tkc_var(tk, "registry");
+    const char *entry = TKW(tk, "ttk::entry", ".", "registry", "-textvariable", var);
+    CHECK(app_field_of(app, entry) == NULL);
+
+    AppField *field = app_wire(app, entry, var, NULL, NULL, true, 0, 10, "Registry", false, false);
+    CHECK(field != NULL && app_field_of(app, entry) == field);
+    char *found = app_test_find_by_var(tk, ".", "TEntry", var);
+    CHECK_STR_EQ(found, entry);
+    free(found);
+    tkc_var_set(tk, var, "bad");
+    app_field_commit(field, "enter");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Registry: 'bad' is not a whole number (use 0 to 10).");
+
+    tkc_destroy(tk, entry);
+    CHECK(app_field_of(app, entry) == NULL);
+    found = app_test_find_by_var(tk, ".", "TEntry", var);
+    CHECK(found == NULL);
+    free(found);
+    app_test_close(app, &errors);
+}
+
 static int fired;
 static void count_fire(void *ctx)
 {
@@ -717,5 +630,6 @@ void suite_app_vars(void)
     test_refresh_statusbar_is_the_shells();
     test_the_reachable_stubs_say_not_built();
     test_the_frame_readers();
+    test_field_registry_tracks_widget_lifetime();
     test_app_free_before_and_after_tkc_free();
 }

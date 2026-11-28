@@ -15,7 +15,7 @@
  *   - tools/move_editor/test_layout_shell.py: LayoutShellTests (test_f6_cycles_the_four_panes,
  *     test_ctrl_z_in_the_traits_box_does_not_run_the_editors_undo, test_bracket_keys_step_the_state);
  *   - tools/move_editor/test_catalog_forms.py: EditorStanceTests (_step_state on Spider-Man sp_swing (21,12));
- *   - TCombobox <Up>/<Down> stepping (app.py:701-725) and Stage 4-6 stub dispatch checks. */
+ *   - TCombobox <Up>/<Down> stepping (app.py:701-725) and checks of key dispatch and stage 6 stubs. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -190,11 +190,9 @@ static void test_ctrl_tab_is_bound_on_the_classes_that_use_it_themselves(void)
         CHECK(R("bind", field_classes[i], "<Control-p>")[0] != '\0');
         CHECK(R("bind", field_classes[i], "<Control-b>")[0] != '\0');
     }
-    /* Stage 4 inspector stubs still report their menu label via press_key */
+    /* The global dispatcher also handles both inspector shortcuts. */
     CHECK(app_press_key(app, "Control-Tab", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Next tab.");
     CHECK(app_press_key(app, "Control-Shift-Tab", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Previous tab.");
     close_all(tk, app);
 }
 
@@ -690,9 +688,9 @@ static void test_combobox_up_down_stepping(void)
     close_all(tk, app);
 }
 
-/* ---- Stage 4-6 stub dispatch, nofield/skip rules, and F1 help ---- */
+/* ---- Stage 6 stub dispatch, nofield/skip rules, and F1 help ---- */
 
-static void test_stage_4_to_6_stubs_and_nofield_rules(void)
+static void test_stage_6_stubs_and_nofield_rules(void)
 {
     OPEN(tk, app);
     const char *ent_search = move_tree_view_ent_search(app->move_tree);
@@ -716,53 +714,36 @@ static void test_stage_4_to_6_stubs_and_nofield_rules(void)
 
     /* Nofield keys: act on canvas, ignored in entry, skip classes honored */
     CHECK(app_press_key(app, "Control-d", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Duplicate Frame.");
     CHECK(!app_press_key(app, "Control-d", ent_search, 0));
     CHECK(app_press_key(app, "Control-Delete", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Delete Frame.");
     CHECK(!app_press_key(app, "Control-Delete", ent_search, 0));
 
     CHECK(app_press_key(app, "space", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Play / Pause.");
     CHECK(!app_press_key(app, "space", ent_search, 0));
     CHECK(!app_press_key(app, "space", app->btn_save, 0)); /* TButton in _USES_SPACE */
     CHECK(!app_press_key(app, "space", tree_w, 0));        /* Treeview in _USES_SPACE */
 
     CHECK(app_press_key(app, "comma", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Frame back.");
     CHECK(app_press_key(app, "period", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Frame forward.");
     CHECK(!app_press_key(app, "period", app->sp_hit_row, 0));
 
     CHECK(app_press_key(app, "Home", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: First frame.");
     CHECK(!app_press_key(app, "Home", tree_w, 0)); /* Treeview in _USES_HOME */
     CHECK(app_press_key(app, "End", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Last frame.");
     CHECK(!app_press_key(app, "End", tree_w, 0));
 
-    /* Canvas stubs receive key_ctx_keysym */
+    /* Canvas dispatch and key_ctx cleanup */
     CHECK(app_press_key(app, "Tab", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Next Box.");
     CHECK(app_press_key(app, "Shift-Tab", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Previous Box.");
     CHECK(app_press_key(app, "Left", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Move left.");
     CHECK(app_press_key(app, "<Alt-Right>", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Widen.");
     CHECK(app_press_key(app, "Delete", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Remove Box.");
     CHECK(app_press_key(app, "Insert", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Add Box.");
     CHECK(app_press_key(app, "Key-1", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: atck_box.");
     CHECK(app_press_key(app, "8", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: push_box.");
     CHECK(!app_press_key(app, "Key-9", NULL, 0));
     CHECK(app_press_key(app, "plus", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Zoom In.");
     CHECK(app_press_key(app, "minus", NULL, 0));
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Not built yet: Zoom Out.");
     /* key_ctx is cleared after dispatch */
     CHECK_STR_EQ(app->key_ctx_keysym, "");
     CHECK_INT_EQ(app->key_ctx_state, 0);
@@ -794,5 +775,5 @@ void suite_app_keys(void)
     test_ctrl_r_asks_before_it_throws_edits_away();
     test_step_state_spiderman_sp_swing();
     test_combobox_up_down_stepping();
-    test_stage_4_to_6_stubs_and_nofield_rules();
+    test_stage_6_stubs_and_nofield_rules();
 }

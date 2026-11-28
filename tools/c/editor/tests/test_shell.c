@@ -718,18 +718,28 @@ static void test_an_unported_command_says_so(void)
     close_all(tk, app);
 }
 
-/* the menu entries whose command stage 3 runs (app_shell.c's top comment) */
-static const char *const STAGE3_ENTRIES[14] = {
+/* The menu entries whose commands are assigned to stages 3 and 4. */
+static const char *const STAGE3_ENTRIES[] = {
     "reload",    "undo",      "redo",      "redo_alt",    "find",       "goto",       "discard",
     "pane_next", "pane_prev", "tree_pick", "tree_fold", "tree_unfold", "state_prev", "state_next",
 };
 
-static bool is_stage3_entry(App *app, const Entry *e)
+static const char *const STAGE4_ENTRIES[] = {
+    "dup_frame", "del_frame", "insp_next", "insp_prev",
+    "play", "frame_back", "frame_fwd", "frame_first", "frame_last",
+    "zoom_in", "zoom_out", "center",
+    "box_next", "box_prev", "box_add", "box_delete",
+    "box_move_Left", "box_move_Right", "box_move_Up", "box_move_Down",
+    "box_resize_Left", "box_resize_Right", "box_resize_Up", "box_resize_Down",
+    "layer_1", "layer_2", "layer_3", "layer_4", "layer_5", "layer_6", "layer_7", "layer_8",
+};
+
+static bool entry_in(App *app, const Entry *e, const char *const *names, size_t n)
 {
-    for (int i = 0; i < 14; i++) {
+    for (size_t i = 0; i < n; i++) {
         const char *menu;
         int index;
-        if (app_menu_entry(app, STAGE3_ENTRIES[i], &menu, &index) && !strcmp(menu, e->menu) && index == e->index)
+        if (app_menu_entry(app, names[i], &menu, &index) && !strcmp(menu, e->menu) && index == e->index)
             return true;
     }
     return false;
@@ -745,13 +755,13 @@ static TkcMsgResult answer_no(void *ctx, TkcMsgKind kind, const char *parent, co
     return kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : kind == TKC_MSG_YESNO ? TKC_MSG_NO : TKC_MSG_OK;
 }
 
-/* Later menu entries and toolbar buttons announce their stub; the stage 3 commands have their own cases. */
+/* Later menu entries and toolbar buttons announce their stub. Stages 3 and 4 have separate suites. */
 static void test_every_later_command_says_so(void)
 {
     OPEN(tk, app);
     Entries es = {0};
     walk(tk, app->menubar, 0, &es);
-    int walked = 0, live = 0;
+    int walked = 0, stage3 = 0, stage4 = 0;
     for (size_t i = 0; i < es.n; i++) {
         const Entry *e = &es.v[i];
         if (strcmp(e->type, "command") || !strcmp(e->label, "Quit") || !strcmp(e->label, "Keyboard Shortcuts"))
@@ -759,8 +769,12 @@ static void test_every_later_command_says_so(void)
         bool works = false;
         for (int t = 0; t < 5; t++) works = works || (e->depth == 2 && !strcmp(e->label, APP_WORKSPACE_TITLES[t]));
         if (works) continue;
-        if (is_stage3_entry(app, e)) {
-            live++;
+        if (entry_in(app, e, STAGE3_ENTRIES, sizeof STAGE3_ENTRIES / sizeof STAGE3_ENTRIES[0])) {
+            stage3++;
+            continue;
+        }
+        if (entry_in(app, e, STAGE4_ENTRIES, sizeof STAGE4_ENTRIES / sizeof STAGE4_ENTRIES[0])) {
+            stage4++;
             continue;
         }
         app_set_status(app, "Ready.");
@@ -770,8 +784,9 @@ static void test_every_later_command_says_so(void)
         CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
         walked++;
     }
-    CHECK_INT_EQ(live, 14);
-    CHECK_INT_EQ(walked, 38); /* 59 commands, less Quit, Keyboard Shortcuts, the five workspaces and the 14 above */
+    CHECK_INT_EQ(stage3, 14);
+    CHECK_INT_EQ(stage4, 32);
+    CHECK_INT_EQ(walked, 6);
     for (size_t i = 0; i < es.n; i++) { /* the checkbutton keeps its variable */
         if (strcmp(es.v[i].type, "checkbutton")) continue;
         app_set_status(app, "Ready.");

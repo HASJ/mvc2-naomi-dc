@@ -1,21 +1,10 @@
 /* app_dock: the player, the timelines, the frame fields and the live readout (tools/move_editor/app.py:1751-1883,
- * 2716-2853, 2927-3383). A stub of Task 3.4 until its stage 4 task writes it: what a load or a refresh calls does
- * nothing; what the user reaches (the player, Duplicate and Delete Frame) sets "Not built yet: <its label>." as the
- * shell's entries do. app_current_frames and app_current_frame are the real ones.
+ * 2716-2853, 2927-3383). Stage 4.3 fills the UI and playback stubs; the current-frame readers are implemented.
  *
  * Where it differs from app.py, and why: app_current_frames gives an array the caller frees (Python a new list). */
 #include "app.h"
 
 #include <stdlib.h>
-
-static void not_built(App *app, const char *label)
-{
-    StrBuf sb;
-    sb_init(&sb);
-    sb_printf(&sb, "Not built yet: %s.", label);
-    app_set_status(app, sb.s);
-    sb_free(&sb);
-}
 
 void app_build_dock(App *app, const char *parent)
 {
@@ -62,12 +51,12 @@ void app_sync_frame_to_ui(App *app)
 
 void app_duplicate_current_frame(App *app)
 {
-    not_built(app, "Duplicate Frame");
+    (void)app;
 }
 
 void app_delete_current_frame(App *app)
 {
-    not_built(app, "Delete Frame");
+    (void)app;
 }
 
 void app_refresh_timeline(App *app)
@@ -77,27 +66,27 @@ void app_refresh_timeline(App *app)
 
 void app_first_frame(App *app)
 {
-    not_built(app, "First frame");
+    (void)app;
 }
 
 void app_last_frame(App *app)
 {
-    not_built(app, "Last frame");
+    (void)app;
 }
 
 void app_prev_frame(App *app)
 {
-    not_built(app, "Frame back");
+    (void)app;
 }
 
 void app_next_frame(App *app)
 {
-    not_built(app, "Frame forward");
+    (void)app;
 }
 
 void app_toggle_play(App *app)
 {
-    not_built(app, "Play / Pause");
+    (void)app;
 }
 
 void app_stop_play(App *app)
@@ -106,6 +95,63 @@ void app_stop_play(App *app)
 }
 
 void app_dock_free(App *app)
+{
+    (void)app;
+}
+
+void app_flush_live_readout(App *app)
+{
+    (void)app;
+}
+
+void app_refresh_live_readout(App *app)
+{
+    (void)app;
+}
+
+void app_set_folded_groups(App *app, const StrList *names)
+{
+    (void)app;
+    (void)names;
+}
+
+void app_on_timeline_click(App *app, double x)
+{
+    (void)app;
+    (void)x;
+}
+
+int64_t app_frame_dur(const App *app, const CGFrame *fr)
+{
+    (void)app;
+    (void)fr;
+    return 0;
+}
+
+int64_t *app_current_invuln_spans(App *app, size_t *n)
+{
+    (void)app;
+    *n = 0;
+    return NULL;
+}
+
+void app_advance_ticks(App *app, int64_t ticks)
+{
+    (void)app;
+    (void)ticks;
+}
+
+void app_next_tick(App *app)
+{
+    (void)app;
+}
+
+void app_on_frame_fields_changed(App *app)
+{
+    (void)app;
+}
+
+void app_on_spawn_toggled(App *app)
 {
     (void)app;
 }

@@ -18,3 +18,18 @@ void app_cancel_free(App *app)
 {
     (void)app;
 }
+
+void app_on_cancel_changed(App *app)
+{
+    (void)app;
+}
+
+void app_apply_normal_whiff_table(App *app)
+{
+    (void)app;
+}
+
+void app_apply_special_whiff(App *app)
+{
+    (void)app;
+}
