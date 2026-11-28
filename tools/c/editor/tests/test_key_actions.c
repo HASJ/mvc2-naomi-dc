@@ -476,17 +476,26 @@ static bool is_checked_class(const char *cls)
     return false;
 }
 
-static void collect_missing_tips(Tkc *tk, Tips *tips, const char *w, const char *parent_cls, StrList *out)
+static void collect_missing_tips(App *app, const char *w, bool parent_is_scrollable, StrList *out)
 {
+    Tkc *tk = app->tk;
     TKC(tk, "winfo", "class", w);
-    char *cls = util_xstrdup(tkc_result(tk));
-    bool allowed_canvas = !strcmp(cls, "Canvas") && strstr(parent_cls, "Scrollable") != NULL;
-    if (is_checked_class(cls) && !tooltip_has(tips, w) && !allowed_canvas) strlist_push(out, w);
-    free(cls);
+    const char *cls = tkc_result(tk);
+    bool allowed_canvas = parent_is_scrollable && !strcmp(cls, "Canvas");
+    if (is_checked_class(cls) && !allowed_canvas && !tooltip_has(app->tips, w)) strlist_push(out, w);
+
+    /* test_tooltips.py checks the parent's ScrollableFrame type. In C its Tk class is TFrame. */
+    bool is_scrollable = false;
+    for (size_t i = 0; i < app->scrollers.n; i++) {
+        if (!strcmp(w, scrollable_frame_path(app->scrollers.v[i]))) {
+            is_scrollable = true;
+            break;
+        }
+    }
 
     TKC(tk, "winfo", "children", w);
     StrList kids = tkc_result_list(tk);
-    for (size_t i = 0; i < kids.n; i++) collect_missing_tips(tk, tips, kids.v[i], "", out);
+    for (size_t i = 0; i < kids.n; i++) collect_missing_tips(app, kids.v[i], is_scrollable, out);
     strlist_free(&kids);
 }
 
@@ -500,7 +509,12 @@ static void test_every_widget_has_a_tooltip(void)
     App *app = open_app(tk);
     tkc_update(tk);
     StrList missing = {0};
-    collect_missing_tips(tk, app->tips, ".", "", &missing);
+    collect_missing_tips(app, ".", false, &missing);
+    for (size_t i = 0; i < missing.n; i++) {
+        const char *w = missing.v[i];
+        TKC(tk, "winfo", "class", w);
+        fprintf(stderr, "Missing tooltip for %s (%s)\n", w, tkc_result(tk));
+    }
     CHECK_INT_EQ(missing.n, 0);
     strlist_free(&missing);
     close_app(tk, app);
@@ -517,7 +531,7 @@ static void test_a_widget_that_is_not_listed_is_reported(void)
     const char *stray = tkc_widget(tk, "ttk::entry", ".", "stray", (const char *)NULL);
     CHECK(!tooltip_has(app->tips, stray));
     StrList missing = {0};
-    collect_missing_tips(tk, app->tips, ".", "", &missing);
+    collect_missing_tips(app, ".", false, &missing);
     CHECK_INT_EQ(missing.n, 1);
     if (missing.n >= 1) CHECK_STR_EQ(missing.v[0], stray);
     strlist_free(&missing);

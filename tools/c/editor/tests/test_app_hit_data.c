@@ -1,0 +1,282 @@
+
+#include "app_test.h"
+#include "constants.h"
+
+void suite_app_hit_data(void);
+
+#define OPEN(id)                        \
+    int errors;                         \
+    App *app = app_test_open(&errors);  \
+    CHECK(app != NULL);                 \
+    if (!app) return;                   \
+    Tkc *tk = app->tk;                  \
+    if (!app_test_load_char(app, id)) { \
+        app_test_close(app, &errors);   \
+        return;                         \
+    }
+
+#define REQUIRE(cond)                   \
+    do {                                \
+        bool ok = (cond);               \
+        CHECK(ok);                      \
+        if (!ok) {                      \
+            app_test_close(app, &errors); \
+            return;                     \
+        }                               \
+    } while (0)
+
+static bool select_first_special(App *app)
+{
+    for (size_t i = 0; i < app->char_data->actions.n; i++) {
+        const ActionEntry *a = &app->char_data->actions.v[i];
+        if (a->group == 21) {
+            app_select_action(app, a, true);
+            return !app->no_active_hit_data && app_current_hit_data(app);
+        }
+    }
+    return false;
+}
+
+static bool select_normal(App *app)
+{
+    return app_test_pick_state(app, 7, 0) && !app->no_active_hit_data && app_current_hit_data(app);
+}
+
+/* MoveEditorVerificationTests, tools/move_editor/test_editor.py, hit data portion. */
+static void test_07_gui_smoke_and_hitbox_drag(void)
+{
+    OPEN(0x1E);
+    REQUIRE(select_first_special(app));
+    tkc_var_set_int(tk, app->var_hd_damage, 22);
+    tkc_var_set_int(tk, app->var_hd_special, 1);
+    app_on_hit_data_changed(app);
+    CHECK_INT_EQ(app_current_hit_data(app)->damage, 22);
+    CHECK(app_current_hit_data(app)->atck_kind & CONST_A_SPECIAL);
+    CHECK(app->dirty_data);
+    app_test_close(app, &errors);
+}
+
+/* MoveEditorVerificationTests, tools/move_editor/test_editor.py, part 5. */
+static void test_08_strider_moves_sync_undo_discard(void)
+{
+    OPEN(0x05);
+    app_select_atck_no(app, 0x4C, false);
+    REQUIRE(app_current_hit_data(app) && !app->no_active_hit_data);
+    int64_t original = app_current_hit_data(app)->damage;
+    tkc_var_set_int(tk, app->var_hd_damage, original + 5);
+    app_on_hit_data_changed(app);
+    CHECK_INT_EQ(app_current_hit_data(app)->damage, original + 5);
+    app_undo(app);
+    CHECK_INT_EQ(app_current_hit_data(app)->damage, original);
+    app_redo(app);
+    CHECK_INT_EQ(app_current_hit_data(app)->damage, original + 5);
+    app_discard_selected_action(app);
+    CHECK_INT_EQ(app_current_hit_data(app)->damage, original);
+    app_undo(app);
+    CHECK_INT_EQ(app_current_hit_data(app)->damage, original + 5);
+    app_test_close(app, &errors);
+}
+
+/* HitRowFormTests, tools/move_editor/test_form_round_trip.py. */
+static void test_hit_row_survives_the_form_for_every_byte_value(void)
+{
+    OPEN(0x1E);
+
+    REQUIRE(select_first_special(app));
+    HitData *hd = app_current_hit_data(app);
+    for (int b = 0; b < 256; b++) {
+        for (size_t i = 0; i < C_DATA_HIT_DATA_FIELDS; i++) hd->v[i] = b;
+        hd->vector = b < 128 ? b : b - 256;
+        size_t before_n, after_n;
+        uint8_t *before = c_data_compile_hit_data_bin(hd, 1, 1, &before_n);
+        app_sync_hit_data_to_ui(app);
+        int64_t damage;
+        bool read = tkc_var_get_int(tk, app->var_hd_damage, &damage);
+        CHECK(read && damage == b);
+        app_on_hit_data_changed(app);
+        uint8_t *after = c_data_compile_hit_data_bin(hd, 1, 1, &after_n);
+        CHECK_INT_EQ(before_n, after_n);
+        if (before_n == after_n) CHECK_MEM_EQ(before, after, before_n);
+        free(before);
+        free(after);
+    }
+    app_test_close(app, &errors);
+}
+
+/* HitRowFormTests, tools/move_editor/test_form_round_trip.py. */
+static void test_a_named_level_replaces_an_unknown_label(void)
+{
+    OPEN(0x1E);
+    REQUIRE(select_first_special(app));
+    HitData *hd = app_current_hit_data(app);
+    hd->damage_kind = 0x60;
+    app_sync_hit_data_to_ui(app);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_hd_strength), "0x60: Unknown");
+    hd->damage_kind = 0x40;
+    app_sync_hit_data_to_ui(app);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_hd_strength), constants_strength_level_name(0x40));
+    hd->atck_kind = 0x03;
+    app_sync_hit_data_to_ui(app);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_hd_guard), "3: Unknown");
+    app_test_close(app, &errors);
+}
+
+static void test_each_kd_preset_sets_its_reaction(void)
+{
+    OPEN(0);
+    REQUIRE(select_normal(app));
+    REQUIRE(app->cb_kd_preset != NULL);
+    const int want[] = {0, 1, 2, 2, 4, 1, 1, 17, 16, 12};
+    TKC(tk, app->cb_kd_preset, "cget", "-values");
+    StrList presets = tkc_result_list(tk);
+    CHECK_INT_EQ(presets.n, sizeof want / sizeof want[0]);
+    for (size_t i = 0; i < presets.n && i < sizeof want / sizeof want[0]; i++) {
+        HitData *hd = app_current_hit_data(app);
+        hd->damage_type = 9;
+        hd->hit_flag = CONST_BLACK_COMBO | CONST_AERIAL_FINISH;
+        app_sync_hit_data_to_ui(app);
+        tkc_var_set(tk, app->var_hd_kd_preset, presets.v[i]);
+        app_apply_kd_preset(app);
+        CHECK_INT_EQ(hd->damage_type & CONST_DM_NO_MASK, want[i]);
+        if (i == 0) CHECK_INT_EQ(hd->hit_flag & (CONST_BLACK_COMBO | CONST_AERIAL_FINISH), 0);
+        if (i == 1) CHECK_INT_EQ(hd->hit_flag & CONST_BLACK_COMBO, 0);
+        if (i == 5) {
+            CHECK(hd->hit_flag & CONST_NO_WEIGHT);
+            CHECK(hd->damage_type & CONST_NO_VEC);
+            CHECK_INT_EQ(hd->power & 15, 11);
+            CHECK_INT_EQ(hd->vector, 0);
+        }
+        if (i == 6) CHECK(hd->damage_type & CONST_NO_VEC);
+    }
+    strlist_free(&presets);
+    app_test_close(app, &errors);
+}
+
+static void test_a_bounce_height_that_is_not_a_number_is_0(void)
+{
+    OPEN(0);
+    REQUIRE(select_normal(app));
+    tkc_var_set(tk, app->var_bounce_prop, "1");
+    const char *values[] = {"abc", "nan", "inf"};
+    for (size_t i = 0; i < 3; i++) {
+        tkc_var_set(tk, app->var_bounce_height, values[i]);
+        app_on_bounce_changed(app);
+        const BounceRule *rule = NULL;
+        for (size_t j = 0; j < app->bounce_rules.n; j++) {
+            const BounceRule *candidate = &app->bounce_rules.v[j];
+            if (candidate->pl_type == 0 && candidate->atck_no == app->current_atck_no) rule = candidate;
+        }
+        CHECK(rule != NULL);
+        if (rule) {
+            CHECK_INT_EQ(rule->prop, 1);
+            if (i == 2) CHECK(rule->height > 1e100);
+            else CHECK(rule->height == 0.0);
+        }
+    }
+    CHECK(app->bounce_dirty && app->dirty_src_c);
+    app_test_close(app, &errors);
+}
+
+static void test_the_vector_slider_rounds_to_int_and_applies(void)
+{
+    OPEN(0);
+    REQUIRE(select_normal(app));
+    REQUIRE(app->insp != NULL);
+    char *scale = app_test_find_by_var(tk, app->insp, "TScale", app->var_hd_vector);
+    REQUIRE(scale != NULL);
+    size_t before = app->undo_stack.n;
+    TKC(tk, scale, "set", "18.75");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_hd_vector), "18");
+    CHECK_INT_EQ(app_current_hit_data(app)->vector, 18);
+    CHECK_INT_EQ(app->undo_stack.n, before + 1);
+    free(scale);
+    app_test_close(app, &errors);
+}
+
+static void test_guard_damage_kind_and_type_are_written_whole(void)
+{
+    OPEN(0);
+    REQUIRE(select_normal(app));
+    HitData *hd = app_current_hit_data(app);
+    hd->atck_kind = hd->damage_kind = hd->damage_type = 255;
+    app_sync_hit_data_to_ui(app);
+    tkc_var_set(tk, app->var_hd_guard, "2");
+    tkc_var_set(tk, app->var_hd_strength, "0x20");
+    tkc_var_set(tk, app->var_hd_element, "3");
+    tkc_var_set(tk, app->var_hd_dm_no, "12");
+    const char *const clear[] = {app->var_hd_special, app->var_hd_hyper, app->var_hd_cls40, app->var_hd_cls80,
+                                 app->var_hd_k_low, app->var_hd_k_back_max, app->var_hd_fly_screen,
+                                 app->var_hd_no_vec, app->var_hd_no_zu};
+    for (size_t i = 0; i < sizeof clear / sizeof clear[0]; i++) tkc_var_set_int(tk, clear[i], 0);
+    app_on_hit_data_changed(app);
+    CHECK_INT_EQ(hd->atck_kind, 2);
+    CHECK_INT_EQ(hd->damage_kind, 0x23);
+    CHECK_INT_EQ(hd->damage_type, 12);
+    app_test_close(app, &errors);
+}
+
+static void test_a_hit_data_edit_that_stops_half_way_is_undone_whole(void)
+{
+    OPEN(0);
+    REQUIRE(select_normal(app));
+    HitData *hd = app_current_hit_data(app);
+    HitData original = *hd;
+    char *comment = util_xstrdup(hd->comment ? hd->comment : "");
+    tkc_var_set(tk, app->var_hd_comment, "  Partial edit  ");
+    tkc_var_set_int(tk, app->var_hd_damage, original.damage == 99 ? 98 : 99);
+    tkc_var_set(tk, app->var_hd_guard, "abc");
+    size_t before = app->undo_stack.n;
+    app_on_hit_data_changed(app);
+    CHECK_STR_EQ(hd->comment, "Partial edit");
+    CHECK_INT_EQ(hd->damage, original.damage == 99 ? 98 : 99);
+    CHECK_MEM_EQ(hd->v + 1, original.v + 1, sizeof original.v - sizeof original.damage);
+    CHECK_INT_EQ(app->undo_stack.n, before + 1);
+    CHECK(!app->dirty_data);
+    app_undo(app);
+    hd = app_current_hit_data(app);
+    CHECK_MEM_EQ(hd->v, original.v, sizeof original.v);
+    CHECK_STR_EQ(hd->comment ? hd->comment : "", comment);
+    free(comment);
+    app_test_close(app, &errors);
+}
+
+static void test_a_hit_data_spin_arrow_pushes_one_undo(void)
+{
+    OPEN(0);
+    REQUIRE(select_normal(app));
+    REQUIRE(app->insp != NULL);
+    char *spin = app_test_find_by_var(tk, app->insp, "TSpinbox", app->var_hd_damage);
+    REQUIRE(spin != NULL);
+    CHECK(app_field_of(app, spin) != NULL);
+    TKC(tk, spin, "cget", "-command");
+    StrList command = tkc_result_list(tk);
+    CHECK_INT_EQ(command.n, 1);
+    if (command.n == 1) {
+        size_t before = app->undo_stack.n;
+        int64_t original = app_current_hit_data(app)->damage;
+        int64_t next = original < 255 ? original + 1 : original - 1;
+        tkc_var_set_int(tk, app->var_hd_damage, next);
+        TKC(tk, command.v[0]);
+        CHECK_INT_EQ(app_current_hit_data(app)->damage, next);
+        CHECK_INT_EQ(app->undo_stack.n, before + 1);
+        app_undo(app);
+        CHECK_INT_EQ(app_current_hit_data(app)->damage, original);
+    }
+    strlist_free(&command);
+    free(spin);
+    app_test_close(app, &errors);
+}
+
+void suite_app_hit_data(void)
+{
+    test_07_gui_smoke_and_hitbox_drag();
+    test_08_strider_moves_sync_undo_discard();
+    test_hit_row_survives_the_form_for_every_byte_value();
+    test_a_named_level_replaces_an_unknown_label();
+    test_each_kd_preset_sets_its_reaction();
+    test_a_bounce_height_that_is_not_a_number_is_0();
+    test_the_vector_slider_rounds_to_int_and_applies();
+    test_guard_damage_kind_and_type_are_written_whole();
+    test_a_hit_data_edit_that_stops_half_way_is_undone_whole();
+    test_a_hit_data_spin_arrow_pushes_one_undo();
+}

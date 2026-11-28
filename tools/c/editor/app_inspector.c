@@ -1,19 +1,434 @@
+
 /* app_inspector: the inspector notebook (tools/move_editor/app.py:1454-1750; key_actions.py:59-74).
- * Stage 4.4 fills these stubs.
  *
- * Where it differs from app.py, and why: there is no inspector yet. */
+ * Where it differs from app.py, and why:
+ * - app_wire alone installs each wired spinbox's command; Python first sets a command that _wire_field replaces.
+ * - The notebook paths are borrowed from Tkc and the flows from their widgets; App owns only the vector. */
 #include "app.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "constants.h"
+#include "key_actions.h"
+
+/* session.py:26 */
+static const char *const inspector_tabs[] = {"Hit, Guard & Stun", "Knockback & Bounce", "Gauge, Cancels & Other"};
+
+/* app.py:1595-1606 */
+static const char *const presets[] = {
+    "Ground Hitstun (ZU = 0)",
+    "Air Launch - Techable (BU_O = 1)",
+    "Soft Knockdown - No Air Tech (dm_no = 2)",
+    "Hard Knockdown - No Air/Ground Tech (dm_no = 21)",
+    "Sweep Knockdown (AS = 4)",
+    "Launcher - Super Jump Cancel (BLACK_COMBO)",
+    "Air Combo Finisher (AERIAL_FINISH)",
+    "Slam - Soft Knockdown (dm_no = 17)",
+    "Dizzy Crumple (dm_no = 16)",
+    "Snapback (dm_no = 12)",
+};
+
+static void hit_changed(void *ctx) { app_on_hit_data_changed(ctx); }
+static void bounce_changed(void *ctx) { app_on_bounce_changed(ctx); }
+static void cancel_changed(void *ctx) { app_on_cancel_changed(ctx); }
+static void apply_preset(void *ctx) { app_apply_kd_preset(ctx); }
+static void apply_whiff(void *ctx) { app_apply_special_whiff(ctx); }
+
+static bool hit_selected(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    hit_changed(ctx);
+    return false;
+}
+
+static bool bounce_selected(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    bounce_changed(ctx);
+    return false;
+}
+
+static void vector_changed(void *ctx, int argc, const char *const *argv)
+{
+    (void)argc;
+    (void)argv;
+    app_on_vector_slider(ctx);
+}
+
+static void tip(App *app, const char *widget, const char *key)
+{
+    const char *text = tooltip_field(key);
+    if (text) tooltip_attach(app->tips, widget, text);
+}
+
+static ColumnFlow *tab(App *app, const char *title)
+{
+    ScrollableFrame *sf = scrollable_frame_new(app->tk, app->insp);
+    TKC(app->tk, app->insp, "add", scrollable_frame_path(sf), "-text", title);
+    VEC_PUSH(&app->scrollers, sf);
+    ColumnFlow *flow = column_flow_new(app->tk, scrollable_frame_inner(sf), COL_FLOW_MIN_CELL_WIDTH);
+    VEC_PUSH(&app->insp_flows, flow);
+    return flow;
+}
+
+static const char *section(Tkc *tk, const char *parent, const char *title)
+{
+    const char *box = TKW(tk, "ttk::labelframe", parent, "section", "-text", title, "-padding", "5");
+    TKC(tk, "pack", box, "-fill", "x", "-padx", "4", "-pady", "3");
+    return box;
+}
+
+static const char *row(Tkc *tk, const char *parent, const char *pady)
+{
+    const char *frame = tkc_widget(tk, "ttk::frame", parent, "row", NULL);
+    TKC(tk, "pack", frame, "-fill", "x", "-pady", pady);
+    return frame;
+}
+
+static const char *label(Tkc *tk, const char *parent, const char *text, const char *padx)
+{
+    const char *widget = TKW(tk, "ttk::label", parent, "label", "-text", text);
+    TKC(tk, "pack", widget, "-side", "left", "-padx", padx);
+    return widget;
+}
+
+static void readout(Tkc *tk, const char *parent, const char *var, const char *style, const char *font, const char *pady)
+{
+    const char *widget = TKW(tk, "ttk::label", parent, "readout", "-textvariable", var,
+                             "-style", style, "-justify", "left", "-wraplength", "480");
+    if (font) TKC(tk, widget, "configure", "-font", font);
+    TKC(tk, "pack", widget, "-anchor", "w", "-pady", pady);
+}
+
+static void spin(App *app, const char *parent, const char *text, const char *var, int lo, int hi,
+                 const char *width, const char *key)
+{
+    Tkc *tk = app->tk;
+    char from[16], to[16];
+    snprintf(from, sizeof from, "%d", lo);
+    snprintf(to, sizeof to, "%d", hi);
+    const char *lbl = label(tk, parent, text, "0");
+    const char *widget = TKW(tk, "ttk::spinbox", parent, "spin", "-from", from, "-to", to,
+                             "-textvariable", var, "-width", width);
+    TKC(tk, "pack", widget, "-side", "left", "-padx", "2 8");
+    char *name = util_py_rstrip_chars(text, ":");
+    app_wire(app, widget, var, hit_changed, app, true, lo, hi, name, false, true);
+    free(name);
+    tip(app, lbl, key);
+    tip(app, widget, key);
+}
+
+static void check(App *app, const char *parent, const char *text, const char *var, TkcFn apply,
+                  const char *key, const char *padx)
+{
+    Tkc *tk = app->tk;
+    const char *widget = tkc_path(tk, parent, "check");
+    TKC(tk, "ttk::checkbutton", widget, "-text", text, "-variable", var, "-command",
+        tkc_command(tk, widget, apply, app));
+    TKC(tk, "pack", widget, "-side", "left", "-padx", padx);
+    tip(app, widget, key);
+}
+
+static void button(App *app, const char *parent, const char *text, TkcFn apply, const char *padx)
+{
+    Tkc *tk = app->tk;
+    const char *widget = tkc_path(tk, parent, "button");
+    TKC(tk, "ttk::button", widget, "-text", text, "-command", tkc_command(tk, widget, apply, app));
+    TKC(tk, "pack", widget, "-side", "left", "-padx", padx);
+}
+
+static const char *combo(App *app, const char *parent, const char *var, const char *width,
+                         const char *const *names, size_t count, const char *key, TkcEventFn apply)
+{
+    Tkc *tk = app->tk;
+    char *values = tkc_list(names, count);
+    const char *widget = TKW(tk, "ttk::combobox", parent, "combo", "-textvariable", var,
+                             "-values", values, "-state", "readonly", "-width", width);
+    free(values);
+    if (apply) tkc_bind(tk, widget, "<<ComboboxSelected>>", false, apply, app);
+    tip(app, widget, key);
+    return widget;
+}
+
+static void hit_cell(App *app, const char *cell)
+{
+    Tkc *tk = app->tk;
+    const char *id = section(tk, cell, "Attack Identity");
+    const char *r = row(tk, id, "0");
+    label(tk, r, "Name / Note:", "0");
+    const char *entry = TKW(tk, "ttk::entry", r, "comment", "-textvariable", app->var_hd_comment);
+    TKC(tk, "pack", entry, "-side", "left", "-fill", "x", "-expand", "1", "-padx", "4");
+    app_wire(app, entry, app->var_hd_comment, hit_changed, app, false, 0, 0, "Name / Note", false, false);
+    tip(app, entry, "hd_comment");
+
+    const char *damage = section(tk, cell, "Damage, Chip & Attack Class");
+    r = row(tk, damage, "0");
+    spin(app, r, "Damage on Hit:", app->var_hd_damage, 0, 255, "6", "hd_damage");
+    const char *chip = TKW(tk, "ttk::label", r, "chip", "-textvariable", app->var_hd_chip_info,
+                           "-style", "Info.TLabel");
+    TKC(tk, "pack", chip, "-side", "left", "-padx", "4");
+
+    r = row(tk, damage, "3 0");
+    check(app, r, "Special Move (Chip + Meter)", app->var_hd_special, hit_changed, "hd_special", "2");
+    check(app, r, "Hyper Combo (Chip + Scaling)", app->var_hd_hyper, hit_changed, "hd_hyper", "2");
+    r = row(tk, damage, "3 0");
+    check(app, r, "Cmd/Throw (0x40)", app->var_hd_cls40, hit_changed, "hd_cls40", "2");
+    check(app, r, "Chip Bit (0x80)", app->var_hd_cls80, hit_changed, "hd_cls80", "2");
+
+    r = row(tk, damage, "3 0");
+    check(app, r, "No Chip Damage", app->var_hd_no_chip, hit_changed, "hd_no_chip", "2");
+    check(app, r, "No Combo Scaling", app->var_hd_no_scale, hit_changed, "hd_no_scale", "2");
+    r = row(tk, damage, "3 0");
+    check(app, r, "Don't Count Combo", app->var_hd_no_combo, hit_changed, "hd_no_combo", "2");
+    check(app, r, "Non-Lethal (No KO)", app->var_hd_no_ko, hit_changed, "hd_no_ko", "2");
+}
+
+static void guard_cell(App *app, const char *cell)
+{
+    Tkc *tk = app->tk;
+    const char *box = section(tk, cell, "Guard, Strength, Stun & Timing");
+    const char *guard[CONSTANTS_N_GUARD_TYPES], *strength[CONSTANTS_N_STRENGTH_LEVELS];
+    const char *element[CONSTANTS_N_ELEMENTS];
+    for (size_t i = 0; i < CONSTANTS_N_GUARD_TYPES; i++) guard[i] = constants_guard_types[i].name;
+    for (size_t i = 0; i < CONSTANTS_N_STRENGTH_LEVELS; i++) strength[i] = constants_strength_levels[i].name;
+    for (size_t i = 0; i < CONSTANTS_N_ELEMENTS; i++) element[i] = constants_elements[i].name;
+
+    const char *r = row(tk, box, "0");
+    label(tk, r, "Guard:", "0");
+    const char *widget = combo(app, r, app->var_hd_guard, "24", guard, CONSTANTS_N_GUARD_TYPES,
+                               "hd_guard", hit_selected);
+    TKC(tk, "pack", widget, "-side", "left", "-padx", "2 8");
+
+    r = row(tk, box, "3 0");
+    label(tk, r, "Strength:", "0");
+    widget = combo(app, r, app->var_hd_strength, "24", strength, CONSTANTS_N_STRENGTH_LEVELS,
+                   "hd_strength", hit_selected);
+    TKC(tk, "pack", widget, "-side", "left", "-padx", "2");
+
+    r = row(tk, box, "3 0");
+    check(app, r, "Lower-Body Hit Anim (K_LOW)", app->var_hd_k_low, hit_changed, "hd_k_low", "2");
+    check(app, r, "Max Block Push (K_BACK_MAX)", app->var_hd_k_back_max, hit_changed, "hd_k_back_max", "6");
+    r = row(tk, box, "3 0");
+    label(tk, r, "Element:", "0 2");
+    widget = combo(app, r, app->var_hd_element, "20", element, CONSTANTS_N_ELEMENTS, "hd_element", hit_selected);
+    TKC(tk, "pack", widget, "-side", "left");
+
+    r = row(tk, box, "4 0");
+    spin(app, r, "Hitstop:", app->var_hd_hit_stop, 0, 255, "5", "hd_hit_stop");
+    spin(app, r, "Blockstun (0=default):", app->var_hd_guard_time, 0, 255, "5", "hd_guard_time");
+    const char *eff = TKW(tk, "ttk::label", r, "effective", "-textvariable", app->var_hd_guard_time_eff,
+                          "-style", "Info.TLabel");
+    TKC(tk, "pack", eff, "-side", "left");
+
+    r = row(tk, box, "3 0");
+    spin(app, r, "Air Tech Lockout:", app->var_hd_sandbag_time, 0, 255, "5", "hd_sandbag");
+    spin(app, r, "Down Time:", app->var_hd_sleep_time, 0, 255, "5", "hd_sleep");
+    r = row(tk, box, "3 0");
+    spin(app, r, "Throw Invuln:", app->var_hd_catch_ng, 0, 63, "4", "hd_catch_ng");
+    r = row(tk, box, "3 0");
+    spin(app, r, "Dizzy/Stun:", app->var_hd_piyo, 0, 255, "4", "hd_piyo");
+    spin(app, r, "Hit Count:", app->var_hd_hit_cnt, 0, 255, "4", "hd_hit_cnt");
+    r = row(tk, box, "3 0");
+    spin(app, r, "Armor Damage:", app->var_hd_jug, 0, 255, "4", "hd_jug");
+    spin(app, r, "Abyss Armor Dmg:", app->var_hd_abyss_jug, 0, 255, "4", "hd_abyss_jug");
+}
+
+static void knockback_cell(App *app, const char *cell)
+{
+    Tkc *tk = app->tk;
+    const char *box = section(tk, cell, "Knockback, Launch Trajectory & Knockdown (On Hit / On Block)");
+    const char *r = row(tk, box, "0");
+    label(tk, r, "Knockdown Preset:", "0");
+    app->cb_kd_preset = combo(app, r, app->var_hd_kd_preset, "34", presets, sizeof presets / sizeof presets[0],
+                              "hd_kd_preset", NULL);
+    TKC(tk, "pack", app->cb_kd_preset, "-side", "left", "-padx", "4");
+    button(app, r, "Apply Preset", apply_preset, "0");
+
+    r = row(tk, box, "4 0");
+    label(tk, r, "Reaction Type:", "0");
+    const char *reactions[CONSTANTS_N_DM_TYPES];
+    for (size_t i = 0; i < CONSTANTS_N_DM_TYPES; i++) reactions[i] = constants_dm_types[i].name;
+    const char *widget = combo(app, r, app->var_hd_dm_no, "38", reactions, CONSTANTS_N_DM_TYPES,
+                               "hd_dm_no", hit_selected);
+    TKC(tk, "pack", widget, "-side", "left", "-padx", "4", "-fill", "x", "-expand", "1");
+    readout(tk, box, app->var_hd_dm_desc, "Muted.TLabel", NULL, "1 2");
+
+    r = row(tk, box, "0");
+    check(app, r, "Launcher (Super Jump Cancel)", app->var_hd_black_combo, hit_changed, "hd_black_combo", "2");
+    check(app, r, "Aerial Finisher", app->var_hd_aerial_fin, hit_changed, "hd_aerial_fin", "2");
+    r = row(tk, box, "2 0");
+    check(app, r, "Camera Follow Offscreen", app->var_hd_fly_screen, hit_changed, "hd_fly_screen", "2");
+    r = row(tk, box, "2 0");
+    check(app, r, "Fixed Angle (NO_VEC)", app->var_hd_no_vec, hit_changed, "hd_no_vec", "2");
+    check(app, r, "No Corner Pushback (NO_ZU)", app->var_hd_no_zu, hit_changed, "hd_no_zu", "2");
+    r = row(tk, box, "2 0");
+    check(app, r, "Ignore Weight (NO_WEIGHT)", app->var_hd_no_weight, hit_changed, "hd_no_weight", "2");
+
+    r = row(tk, box, "4 0");
+    spin(app, r, "Knockback Power (0..15):", app->var_hd_power, 0, 15, "5", "hd_power");
+    r = row(tk, box, "3 0");
+    spin(app, r, "Launch Angle (0..31):", app->var_hd_vector, -128, 127, "5", "hd_vector");
+    const char *scale = tkc_path(tk, r, "scale");
+    TKC(tk, "ttk::scale", scale, "-from", "0", "-to", "31", "-variable", app->var_hd_vector,
+        "-orient", "horizontal", "-length", "110", "-command", tkc_command_args(tk, scale, vector_changed, app));
+    TKC(tk, "pack", scale, "-side", "left", "-padx", "4");
+    tip(app, scale, "hd_vector");
+
+    widget = TKW(tk, "ttk::label", box, "physics", "-textvariable", app->var_hd_physics_detail, "-font", "Consolas 9",
+                 "-justify", "left", "-style", "InfoDark.TLabel");
+    TKC(tk, "pack", widget, "-anchor", "w", "-pady", "3 0");
+}
+
+static void bounce_cell(App *app, const char *cell)
+{
+    Tkc *tk = app->tk;
+    const char *box = section(tk, cell, "Ground Bounce & Wall Bounce (src/pl_bounce.c)");
+    const char *r = row(tk, box, "0");
+    label(tk, r, "Bounce Property:", "0");
+    const char *props[CONSTANTS_N_BOUNCE_PROPS];
+    StrList labels = {0};
+    for (size_t i = 0; i < CONSTANTS_N_BOUNCE_PROPS; i++) {
+        const ConstIdNameDesc *p = &constants_bounce_props[i];
+        StrBuf text;
+        sb_init(&text);
+        sb_printf(&text, "%d: %s (%s)", p->id, p->name, p->desc);
+        char *value = sb_take(&text);
+        VEC_PUSH(&labels, value);
+        props[i] = value;
+    }
+    const char *widget = combo(app, r, app->var_bounce_prop, "36", props, CONSTANTS_N_BOUNCE_PROPS,
+                               "hd_bounce_prop", bounce_selected);
+    strlist_free(&labels);
+    TKC(tk, "pack", widget, "-side", "left", "-padx", "4");
+
+    r = row(tk, box, "3 0");
+    check(app, r, "Require Airborne Target", app->var_bounce_need_air, bounce_changed, "hd_bounce_air", "2");
+    check(app, r, "Suppress Offscreen Camera", app->var_bounce_no_fly, bounce_changed, "hd_bounce_nofly", "6");
+    r = row(tk, box, "3 0");
+    label(tk, r, "Bounce Height:", "0 2");
+    widget = TKW(tk, "ttk::entry", r, "height", "-textvariable", app->var_bounce_height, "-width", "6");
+    TKC(tk, "pack", widget, "-side", "left");
+    app_wire(app, widget, app->var_bounce_height, bounce_changed, app, false, 0, 0, "Bounce Height", false, false);
+    tip(app, widget, "hd_bounce_height");
+}
+
+static void gauge_cell(App *app, const char *cell)
+{
+    Tkc *tk = app->tk;
+    const char *box = section(tk, cell, "Gauge Generation (On Hit / On Whiff / On Block) [144 = 1 Bar]");
+    const char *r = row(tk, box, "0");
+    spin(app, r, "On Hit Base (0..63):", app->var_hd_shc, 0, 63, "5", "hd_shc");
+    r = row(tk, box, "3 0");
+    check(app, r, "No Attacker Meter on Hit", app->var_hd_shc_nogauge, hit_changed, "hd_shc_nogauge", "0");
+    readout(tk, box, app->var_hd_meter_info, "Plain.TLabel", NULL, "2 2");
+
+    r = row(tk, box, "3 0");
+    tip(app, label(tk, r, "On Whiff (Special Move):", "0"), "whiff_sp");
+    const char *whiff = TKW(tk, "ttk::spinbox", r, "whiff", "-from", "-144", "-to", "144",
+                            "-textvariable", app->var_whiff_sp_amt, "-width", "5");
+    TKC(tk, "pack", whiff, "-side", "left", "-padx", "4");
+    tip(app, whiff, "whiff_sp");
+    button(app, r, "Update pl_gauge_add", apply_whiff, "2");
+    readout(tk, box, app->var_whiff_sp_label, "Muted.TLabel", NULL, "2 0");
+
+    const char *note = TKW(tk, "ttk::label", box, "note", "-style", "Muted.TLabel",
+                           "-wraplength", "480", "-justify", "left", "-text",
+                           "On Whiff for normals is one table for every character: Gauge tables workspace.");
+    TKC(tk, "pack", note, "-anchor", "w", "-pady", "4 0");
+    tip(app, note, "gauge_note");
+    note = TKW(tk, "ttk::label", box, "note", "-style", "Muted.TLabel",
+               "-wraplength", "480", "-justify", "left", "-text",
+               "On Block Gain: +0 extra hit meter (block only grants startup whiff gauge if applicable;"
+               " chip via Guard Flags).");
+    TKC(tk, "pack", note, "-anchor", "w", "-pady", "2 0");
+}
+
+static void cancel_cell(App *app, const char *cell)
+{
+    Tkc *tk = app->tk;
+    const char *box = section(tk, cell, "Cancel Options (Current & Custom Overrides in src/pl_com.c)");
+    readout(tk, box, app->var_cancel_status, "InfoDark.TLabel", "Consolas 8", "0 3");
+    const char *r = row(tk, box, "0");
+    check(app, r, "Grant Jump Cancel", app->var_cancel_jump, cancel_changed, "cancel_jump", "2");
+    check(app, r, "Grant Special Cancel", app->var_cancel_special, cancel_changed, "cancel_special", "8");
+    r = row(tk, box, "3 0");
+    check(app, r, "Grant Hyper Cancel", app->var_cancel_hyper, cancel_changed, "cancel_hyper", "2");
+}
+
+static void other_cell(App *app, const char *cell)
+{
+    Tkc *tk = app->tk;
+    const char *box = section(tk, cell, "Hit Spark, Sound, AI & Other Fields");
+    const char *r = row(tk, box, "0");
+    spin(app, r, "Hit Spark:", app->var_hd_mark, 0, 255, "5", "hd_mark");
+    spin(app, r, "Hit Sound:", app->var_hd_se, 0, 255, "5", "hd_se");
+    r = row(tk, box, "3 0");
+    spin(app, r, "Score:", app->var_hd_score, 0, 255, "5", "hd_score");
+    spin(app, r, "Range Byte:", app->var_hd_range, 0, 255, "5", "hd_range");
+    r = row(tk, box, "3 0");
+    spin(app, r, "AI Answer:", app->var_hd_cpu_ans, 0, 255, "5", "hd_cpu_ans");
+    r = row(tk, box, "3 0");
+    spin(app, r, "AI Range Box 1:", app->var_hd_rbox1, 0, 255, "5", "hd_rbox1");
+    spin(app, r, "AI Range Box 2:", app->var_hd_rbox2, 0, 255, "5", "hd_rbox2");
+    r = row(tk, box, "3 0");
+    spin(app, r, "Special Flag (unk_13):", app->var_hd_unk13, 0, 255, "4", "hd_unk13");
+    spin(app, r, "Hyper/Move ID (unk_15):", app->var_hd_unk15, 0, 255, "4", "hd_unk15");
+    r = row(tk, box, "3 0");
+    spin(app, r, "Pad [0] (unk_1a[0]):", app->var_hd_unk1a0, 0, 255, "4", "hd_unk1a0");
+    spin(app, r, "Pad [1] (unk_1a[1]):", app->var_hd_unk1a1, 0, 255, "4", "hd_unk1a1");
+}
 
 void app_build_inspector(App *app, const char *parent)
 {
-    (void)app;
-    (void)parent;
+    Tkc *tk = app->tk;
+    const char *box = TKW(tk, "ttk::labelframe", parent, "summary", "-text", "Move Property Summary", "-padding", "5");
+    TKC(tk, "pack", box, "-fill", "x", "-pady", "0 4");
+    const char *summary = TKW(tk, "ttk::label", box, "summary", "-textvariable", app->var_hd_summary,
+                              "-font", "Consolas 9", "-justify", "left", "-wraplength", "480");
+    TKC(tk, "pack", summary, "-fill", "x");
+    app->insp = tkc_widget(tk, "ttk::notebook", parent, "inspector", NULL);
+    TKC(tk, "pack", app->insp, "-fill", "both", "-expand", "1");
+
+    ColumnFlow *flow = tab(app, inspector_tabs[0]);
+    hit_cell(app, column_flow_cell(flow));
+    guard_cell(app, column_flow_cell(flow));
+    flow = tab(app, inspector_tabs[1]);
+    knockback_cell(app, column_flow_cell(flow));
+    bounce_cell(app, column_flow_cell(flow));
+    flow = tab(app, inspector_tabs[2]);
+    gauge_cell(app, column_flow_cell(flow));
+    cancel_cell(app, column_flow_cell(flow));
+    other_cell(app, column_flow_cell(flow));
 }
 
 void app_key_inspector(App *app, int delta)
 {
-    (void)app;
-    (void)delta;
+    key_show_move_workspace(app);
+    if (!app->insp) return;
+    Tkc *tk = app->tk;
+    TKC(tk, app->insp, "tabs");
+    StrList tabs = tkc_result_list(tk);
+    if (tabs.n) {
+        TKC(tk, app->insp, "select");
+        const char *selected = tkc_result(tk);
+        int64_t current = 0;
+        for (size_t i = 0; i < tabs.n; i++)
+            if (!strcmp(selected, tabs.v[i])) {
+                current = (int64_t)i;
+                break;
+            }
+        const char *next = tabs.v[util_py_mod(current + delta, (int64_t)tabs.n)];
+        TKC(tk, app->insp, "select", next);
+        TKC(tk, app->insp, "tab", next, "-text");
+        StrBuf status;
+        sb_init(&status);
+        sb_printf(&status, "Inspector: %s.", tkc_result(tk));
+        app_set_status(app, status.s);
+        sb_free(&status);
+    }
+    strlist_free(&tabs);
 }
 
 void app_key_inspector_next(App *app)
@@ -28,5 +443,5 @@ void app_key_inspector_prev(App *app)
 
 void app_inspector_free(App *app)
 {
-    (void)app;
+    VEC_FREE(&app->insp_flows);
 }

@@ -3,3 +3,5 @@
 
     const char *insp; /* the inspector notebook (app.py:1459); NULL until stage 4 builds it. Declared by Task 3.4
                        * because stage 3's key dispatcher reads it (the inspector pane) */
+    const char *cb_kd_preset;
+    VEC(ColumnFlow *) insp_flows;

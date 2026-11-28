@@ -1,21 +1,107 @@
-/* app_hit_data: the HitData fields (tools/move_editor/app.py:3968-4250). Stage 4.4 fills the editor stubs.
+
+/* app_hit_data: the HitData fields (tools/move_editor/app.py:3968-4250).
  *
- * Where it differs from app.py, and why: there are no HitData fields yet. */
+ * Where it differs from app.py, and why:
+ * - Parse and index errors print a single line and stop the local call chain, as Tk catches Python's traceback.
+ * - A failure inside app_update_physics_readouts stops at its void interface; the hit-data handler still redraws.
+ * - Combo indices are limited to int64_t by the editor model. */
 #include "app.h"
 
-void app_sync_whiff_special_ui(App *app)
+#include <inttypes.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "constants.h"
+#include "field_bits.h"
+#include "mismatch_triage.h"
+#include "pyfloat.h"
+
+/* app.h request */
+bool app_inspector_read_int(Tkc *tk, const char *var, int64_t *out);
+bool app_inspector_read_bool(Tkc *tk, const char *var, bool *out);
+bool app_inspector_read_choice(Tkc *tk, const char *var, int base, int64_t *out);
+char *app_inspector_rule_comment(int64_t char_id, const char *label);
+size_t app_inspector_whiff_index(const App *app, const WhiffGaugeEntry *entry);
+
+/* tkinter.IntVar.get retries a failed integer read as a double. */
+bool app_inspector_read_int(Tkc *tk, const char *var, int64_t *out)
 {
-    (void)app;
+    if (app_intvar_get(tk, var, out)) return true;
+    const char *text = tkc_var_get(tk, var);
+    double value;
+    if (tkc_var_get_double(tk, var, &value))
+        fprintf(stderr, "error: %s\n", isinf(value) ? "cannot convert float infinity to integer"
+                                                      : "integer outside int64 range");
+    else
+        fprintf(stderr, "error: expected floating-point number but got \"%s\"\n", text);
+    return false;
 }
 
-void app_sync_hit_data_to_ui(App *app)
+bool app_inspector_read_bool(Tkc *tk, const char *var, bool *out)
 {
-    (void)app;
+    const char *text = tkc_var_get(tk, var);
+    TKC(tk, "string", "is", "boolean", "-strict", text);
+    if (!strcmp(tkc_result(tk), "1")) {
+        *out = tkc_var_get_bool(tk, var);
+        return true;
+    }
+    fprintf(stderr, "error: expected boolean value but got \"%s\"\n", text);
+    return false;
 }
 
-void app_hit_data_free(App *app)
+bool app_inspector_read_choice(Tkc *tk, const char *var, int base, int64_t *out)
 {
-    (void)app;
+    const char *text = tkc_var_get(tk, var);
+    char *prefix = util_xstrndup(text, strcspn(text, ":"));
+    /* app_parse_int checks representability without letting util_py_int abort on overflow. */
+    bool ok = app_parse_int(prefix, NULL) && util_py_int(prefix, base, out);
+    if (!ok) {
+        StrBuf repr;
+        sb_init(&repr);
+        move_catalog_repr_str(&repr, prefix, strlen(prefix));
+        fprintf(stderr, "error: invalid literal for int() with base %d: %s\n", base, repr.s);
+        sb_free(&repr);
+    }
+    free(prefix);
+    return ok;
+}
+
+char *app_inspector_rule_comment(int64_t char_id, const char *label)
+{
+    const ConstChar *character = constants_char_by_id(char_id);
+    StrBuf text;
+    sb_init(&text);
+    sb_printf(&text, "%s %s", character ? character->name : "", label);
+    /* Python cmt[:48] counts code points, not bytes. */
+    size_t offset = 0, points = 0;
+    for (; text.s[offset]; offset++)
+        if (((unsigned char)text.s[offset] & 0xC0) != 0x80 && points++ == 48) break;
+    text.s[offset] = '\0';
+    return sb_take(&text);
+}
+
+size_t app_inspector_whiff_index(const App *app, const WhiffGaugeEntry *entry)
+{
+    for (size_t i = 0; i < app->edited_whiffs.n; i++) {
+        const AppEditedWhiff *edit = &app->edited_whiffs.v[i];
+        if (edit->line_no == entry->line_no && !strcmp(edit->file_path, entry->file_path)) return i;
+    }
+    return app->edited_whiffs.n;
+}
+
+static char *strip_text(const char *text)
+{
+    size_t n = strlen(text), first = n, last = 0;
+    for (size_t i = 0, len; i < n; i += len) {
+        uint32_t cp = mismatch_triage_utf8_decode(text + i, n - i, &len);
+        if (!mismatch_triage_uni_isspace(cp)) {
+            if (first == n) first = i;
+            last = i + len;
+        }
+    }
+    return first < last ? util_xstrndup(text + first, last - first) : util_xstrdup("");
 }
 
 HitData *app_current_hit_data(App *app)
@@ -25,22 +111,393 @@ HitData *app_current_hit_data(App *app)
     return &app->char_data->hit_data.v[index];
 }
 
-void app_on_hit_data_changed(App *app)
+static bool sync_whiff_special_ui(App *app)
 {
-    (void)app;
+    Tkc *tk = app->tk;
+    for (size_t i = 0; i < app->n_whiff_normal; i++)
+        tkc_var_set_int(tk, app->var_whiff_normal[i], i < app->atck_gauge_tbl.n ? app->atck_gauge_tbl.v[i] : 0);
+
+    const ActionEntry *act = app->current_action;
+    const WhiffGaugeEntry *entry = act && act->whiff_entries.n ? act->whiff_entries.v[0] : NULL;
+    if (!entry && app->char_data) {
+        int64_t group = act ? act->group : -1;
+        for (size_t i = 0; i < app->char_data->whiff_gauges.n; i++) {
+            const WhiffGaugeEntry *candidate = &app->char_data->whiff_gauges.v[i];
+            if (candidate->has_group && candidate->group == group) {
+                entry = candidate;
+                break;
+            }
+        }
+    }
+
+    StrBuf label;
+    sb_init(&label);
+    if (entry) {
+        size_t index = app_inspector_whiff_index(app, entry);
+        int64_t amount = index < app->edited_whiffs.n ? app->edited_whiffs.v[index].amount : entry->amount;
+        tkc_var_set_int(tk, app->var_whiff_sp_amt, amount);
+        sb_printf(&label, "%s (s_pl%02x.c:%" PRId64 ")", entry->func_name, (unsigned)app->char_id, entry->line_no);
+    } else {
+        tkc_var_set_int(tk, app->var_whiff_sp_amt, 0);
+        int64_t row = app->current_atck_no;
+        if (row < 0x12 && constants_standard_atck_name(row)) {
+            size_t level = (size_t)(row % 3);
+            if (level >= app->atck_gauge_tbl.n) {
+                fputs("error: list index out of range\n", stderr);
+                sb_free(&label);
+                return false;
+            }
+            sb_printf(&label, "Normal uses atck_gauge_tbl[%zu] = %" PRId64, level, app->atck_gauge_tbl.v[level]);
+        } else {
+            sb_puts(&label, "No pl_gauge_add call found on this animation");
+        }
+    }
+    tkc_var_set(tk, app->var_whiff_sp_label, label.s);
+    sb_free(&label);
+    return true;
+}
+
+void app_sync_whiff_special_ui(App *app)
+{
+    sync_whiff_special_ui(app);
+}
+
+static size_t bounce_index(const App *app)
+{
+    for (size_t i = 0; i < app->bounce_rules.n; i++) {
+        const BounceRule *r = &app->bounce_rules.v[i];
+        if (r->pl_type == app->char_id && r->atck_no == app->current_atck_no) return i;
+    }
+    return app->bounce_rules.n;
+}
+
+static void sync_bounce_to_ui(App *app)
+{
+    Tkc *tk = app->tk;
+    size_t index = bounce_index(app);
+    const BounceRule *rule = index < app->bounce_rules.n ? &app->bounce_rules.v[index] : NULL;
+    int64_t prop = rule ? rule->prop : 0;
+    const ConstIdNameDesc *name = &constants_bounce_props[prop >= 0 && prop < CONSTANTS_N_BOUNCE_PROPS ? prop : 0];
+    StrBuf label;
+    sb_init(&label);
+    sb_printf(&label, "%" PRId64 ": %s (%s)", prop, name->name, name->desc);
+    char *height = rule ? pyfloat_format(rule->height, "g") : util_xstrdup("0.0");
+
+    app->suppress_callbacks = true;
+    tkc_var_set(tk, app->var_bounce_prop, label.s);
+    tkc_var_set_int(tk, app->var_bounce_need_air, !rule || rule->need_air);
+    tkc_var_set_int(tk, app->var_bounce_no_fly, !rule || rule->no_fly_screen);
+    tkc_var_set(tk, app->var_bounce_height, height);
+    app->suppress_callbacks = false;
+
+    free(height);
+    sb_free(&label);
+}
+
+void app_sync_hit_data_to_ui(App *app)
+{
+    const HitData *hd = app_current_hit_data(app);
+    if (!sync_whiff_special_ui(app)) return;
+    sync_bounce_to_ui(app);
+    app_sync_cancel_to_ui(app);
+    if (!hd) return;
+
+    Tkc *tk = app->tk;
+    app->suppress_callbacks = true;
+    tkc_var_set(tk, app->var_hd_comment, hd->comment ? hd->comment : "");
+#define SET(var, value) tkc_var_set_int(tk, app->var_hd_##var, (value))
+    SET(damage, hd->damage);
+    SET(special, !!(hd->atck_kind & CONST_A_SPECIAL));
+    SET(hyper, !!(hd->atck_kind & CONST_A_HYPER));
+    SET(cls40, !!(hd->atck_kind & CONST_A_CLS_40));
+    SET(cls80, !!(hd->atck_kind & CONST_A_CLS_80));
+
+    SET(no_chip, !!(hd->hit_flag & CONST_NO_CHIP));
+    SET(no_weight, !!(hd->hit_flag & CONST_NO_WEIGHT));
+    SET(no_scale, !!(hd->hit_flag & CONST_NO_SCALE));
+    SET(no_combo, !!(hd->hit_flag & CONST_NO_COMBO));
+    SET(no_ko, !!(hd->hit_flag & CONST_NO_KO));
+    SET(black_combo, !!(hd->hit_flag & CONST_BLACK_COMBO));
+    SET(aerial_fin, !!(hd->hit_flag & CONST_AERIAL_FINISH));
+
+    SET(shc, hd->shc & 63);
+    SET(shc_nogauge, !!(hd->shc & 0x40));
+
+    char *guard = field_bits_choice_label(constants_guard_types, CONSTANTS_N_GUARD_TYPES,
+                                          hd->atck_kind & CONST_A_GUARD_MASK, 0);
+    tkc_var_set(tk, app->var_hd_guard, guard);
+    free(guard);
+    char *strength = field_bits_choice_label(constants_strength_levels, CONSTANTS_N_STRENGTH_LEVELS,
+                                             hd->damage_kind & CONST_K_LV_MASK, 2);
+    tkc_var_set(tk, app->var_hd_strength, strength);
+    free(strength);
+    SET(k_low, !!(hd->damage_kind & CONST_K_LOW));
+    SET(k_back_max, !!(hd->damage_kind & CONST_K_BACK_MAX));
+    const char *element = constants_element_name(hd->damage_kind & CONST_K_ELEM_MASK);
+    tkc_var_set(tk, app->var_hd_element, element ? element : constants_elements[0].name);
+
+    SET(hit_stop, hd->hit_stop);
+    SET(guard_time, hd->guard_time);
+    SET(sandbag_time, hd->sandbag_time);
+    SET(sleep_time, hd->sleep_time);
+    SET(catch_ng, hd->catch_ng_time & 0x3F);
+    SET(piyo, hd->piyo);
+    SET(hit_cnt, hd->hit_cnt);
+    SET(jug, hd->jug);
+    SET(abyss_jug, hd->abyss_jug);
+
+    int64_t dm_no = hd->damage_type & CONST_DM_NO_MASK;
+    const ConstIdNameDesc *dm = constants_dm_type(dm_no);
+    char unknown[32];
+    snprintf(unknown, sizeof unknown, "%" PRId64 ": Unknown", dm_no);
+    tkc_var_set(tk, app->var_hd_dm_no, dm ? dm->name : unknown);
+    tkc_var_set(tk, app->var_hd_dm_desc, dm ? dm->desc : "");
+    SET(fly_screen, !!(hd->damage_type & CONST_FLY_SCREEN));
+    SET(no_vec, !!(hd->damage_type & CONST_NO_VEC));
+    SET(no_zu, !!(hd->damage_type & CONST_NO_ZU));
+
+    SET(power, hd->power & 15);
+    SET(vector, hd->vector);
+    SET(mark, hd->hit_mark);
+    SET(se, hd->hit_se);
+    SET(score, hd->score);
+    SET(range, hd->atck_range);
+    SET(cpu_ans, hd->cpu_answer_no);
+    SET(rbox1, hd->range_box);
+    SET(rbox2, hd->range_box2);
+    SET(unk13, hd->unk_13);
+    SET(unk15, hd->unk_15);
+    SET(unk1a0, hd->unk_1a_0);
+    SET(unk1a1, hd->unk_1a_1);
+#undef SET
+    app->suppress_callbacks = false;
+    app_update_physics_readouts(app);
 }
 
 void app_on_vector_slider(App *app)
 {
-    (void)app;
+    if (app->suppress_callbacks) return;
+    int64_t vector;
+    if (!app_inspector_read_int(app->tk, app->var_hd_vector, &vector)) return;
+    /* IntVar.get has already truncated the scale's float, so round(float(vector)) is vector in the scale range. */
+    tkc_var_set_int(app->tk, app->var_hd_vector, vector);
+    app_on_hit_data_changed(app);
+}
+
+static int64_t clamp(int64_t value, int64_t lo, int64_t hi)
+{
+    return value < lo ? lo : value > hi ? hi : value;
+}
+
+typedef struct {
+    const char *var;
+    int mask;
+} FlagField;
+
+static bool read_flags(Tkc *tk, const FlagField *fields, size_t n, int64_t *bits)
+{
+    for (size_t i = 0; i < n; i++) {
+        bool enabled;
+        if (!app_inspector_read_bool(tk, fields[i].var, &enabled)) return false;
+        if (enabled) *bits |= fields[i].mask;
+    }
+    return true;
+}
+
+void app_on_hit_data_changed(App *app)
+{
+    if (app->suppress_callbacks || !app->char_data || app->no_active_hit_data) return;
+    HitData *hd = app_current_hit_data(app);
+    if (!hd) return;
+    app_push_undo(app);
+
+    Tkc *tk = app->tk;
+    char *comment = strip_text(tkc_var_get(tk, app->var_hd_comment));
+    free(hd->comment);
+    hd->comment = comment;
+
+    int64_t value;
+#define READ(var) app_inspector_read_int(tk, app->var_hd_##var, &value)
+#define ASSIGN(field, var, lo, hi)             \
+    do {                                      \
+        if (!READ(var)) return;               \
+        hd->field = clamp(value, (lo), (hi));  \
+    } while (0)
+    ASSIGN(damage, damage, 0, 255);
+
+    if (!app_inspector_read_choice(tk, app->var_hd_guard, 10, &value)) return;
+    int64_t attack_kind = value & CONST_A_GUARD_MASK;
+    const FlagField attack_flags[] = {
+        {app->var_hd_special, CONST_A_SPECIAL}, {app->var_hd_hyper, CONST_A_HYPER},
+        {app->var_hd_cls40, CONST_A_CLS_40}, {app->var_hd_cls80, CONST_A_CLS_80},
+    };
+    if (!read_flags(tk, attack_flags, sizeof attack_flags / sizeof attack_flags[0], &attack_kind)) return;
+    hd->atck_kind = attack_kind;
+
+    int64_t hit_flags = 0;
+    const FlagField hit_fields[] = {
+        {app->var_hd_no_chip, CONST_NO_CHIP}, {app->var_hd_no_weight, CONST_NO_WEIGHT},
+        {app->var_hd_no_scale, CONST_NO_SCALE}, {app->var_hd_no_combo, CONST_NO_COMBO},
+        {app->var_hd_no_ko, CONST_NO_KO}, {app->var_hd_black_combo, CONST_BLACK_COMBO},
+        {app->var_hd_aerial_fin, CONST_AERIAL_FINISH},
+    };
+    if (!read_flags(tk, hit_fields, sizeof hit_fields / sizeof hit_fields[0], &hit_flags)) return;
+    hd->hit_flag = field_bits_merge_bits(hd->hit_flag, hit_flags, 0xFE);
+
+    bool no_gauge;
+    if (!READ(shc) || !app_inspector_read_bool(tk, app->var_hd_shc_nogauge, &no_gauge)) return;
+    hd->shc = field_bits_merge_bits(hd->shc, (value & 63) | (no_gauge ? 0x40 : 0), 0x7F);
+
+    int64_t level, element;
+    if (!app_inspector_read_choice(tk, app->var_hd_strength, 0, &level) ||
+        !app_inspector_read_choice(tk, app->var_hd_element, 0, &element))
+        return;
+    int64_t damage_kind = (level & CONST_K_LV_MASK) | (element & CONST_K_ELEM_MASK);
+    const FlagField damage_flags[] = {
+        {app->var_hd_k_low, CONST_K_LOW}, {app->var_hd_k_back_max, CONST_K_BACK_MAX},
+    };
+    if (!read_flags(tk, damage_flags, sizeof damage_flags / sizeof damage_flags[0], &damage_kind)) return;
+    hd->damage_kind = damage_kind;
+
+    ASSIGN(hit_stop, hit_stop, 0, 255);
+    ASSIGN(guard_time, guard_time, 0, 255);
+    ASSIGN(sandbag_time, sandbag_time, 0, 255);
+    ASSIGN(sleep_time, sleep_time, 0, 255);
+    if (!READ(catch_ng)) return;
+    hd->catch_ng_time = field_bits_merge_bits(hd->catch_ng_time, clamp(value, 0, 63), 0x3F);
+    ASSIGN(piyo, piyo, 0, 255);
+    ASSIGN(hit_cnt, hit_cnt, 0, 255);
+    ASSIGN(jug, jug, 0, 255);
+    ASSIGN(abyss_jug, abyss_jug, 0, 255);
+
+    if (!app_inspector_read_choice(tk, app->var_hd_dm_no, 10, &value)) return;
+    int64_t dm_no = value & CONST_DM_NO_MASK;
+    int64_t damage_type = dm_no;
+    const FlagField type_flags[] = {
+        {app->var_hd_fly_screen, CONST_FLY_SCREEN}, {app->var_hd_no_vec, CONST_NO_VEC},
+        {app->var_hd_no_zu, CONST_NO_ZU},
+    };
+    if (!read_flags(tk, type_flags, sizeof type_flags / sizeof type_flags[0], &damage_type)) return;
+    hd->damage_type = damage_type;
+    const ConstIdNameDesc *dm = constants_dm_type(dm_no);
+    tkc_var_set(tk, app->var_hd_dm_desc, dm ? dm->desc : "");
+
+    if (!READ(power)) return;
+    hd->power = field_bits_merge_bits(hd->power, clamp(value, 0, 15), 0x0F);
+    ASSIGN(vector, vector, -128, 127);
+    ASSIGN(hit_mark, mark, 0, 255);
+    ASSIGN(hit_se, se, 0, 255);
+    ASSIGN(score, score, 0, 255);
+    ASSIGN(atck_range, range, 0, 255);
+    ASSIGN(cpu_answer_no, cpu_ans, 0, 255);
+    ASSIGN(range_box, rbox1, 0, 255);
+    ASSIGN(range_box2, rbox2, 0, 255);
+    ASSIGN(unk_13, unk13, 0, 255);
+    ASSIGN(unk_15, unk15, 0, 255);
+    ASSIGN(unk_1a_0, unk1a0, 0, 255);
+    ASSIGN(unk_1a_1, unk1a1, 0, 255);
+#undef ASSIGN
+#undef READ
+
+    app->dirty_data = true;
+    app_update_physics_readouts(app);
+    app_redraw_canvas(app);
+}
+
+static void set_reaction(App *app, int id)
+{
+    tkc_var_set(app->tk, app->var_hd_dm_no, constants_dm_type(id)->name);
 }
 
 void app_apply_kd_preset(App *app)
 {
-    (void)app;
+    Tkc *tk = app->tk;
+    const char *preset = tkc_var_get(tk, app->var_hd_kd_preset);
+    if (!app_current_hit_data(app) || strstr(preset, "Select preset")) return;
+    if (strstr(preset, "ZU = 0")) {
+        set_reaction(app, 0);
+        tkc_var_set_int(tk, app->var_hd_black_combo, 0);
+        tkc_var_set_int(tk, app->var_hd_aerial_fin, 0);
+    } else if (strstr(preset, "BU_O = 1")) {
+        set_reaction(app, 1);
+        tkc_var_set_int(tk, app->var_hd_black_combo, 0);
+    } else if (strstr(preset, "dm_no = 2")) {
+        /* The substring also matches Hard Knockdown (dm_no = 21), as in app.py. */
+        set_reaction(app, 2);
+    } else if (strstr(preset, "dm_no = 21")) {
+        set_reaction(app, 21);
+    } else if (strstr(preset, "AS = 4")) {
+        set_reaction(app, 4);
+    } else if (strstr(preset, "BLACK_COMBO")) {
+        set_reaction(app, 1);
+        tkc_var_set_int(tk, app->var_hd_no_vec, 1);
+        tkc_var_set_int(tk, app->var_hd_no_weight, 1);
+        tkc_var_set_int(tk, app->var_hd_black_combo, 1);
+        tkc_var_set_int(tk, app->var_hd_vector, 0);
+        tkc_var_set_int(tk, app->var_hd_power, 11);
+    } else if (strstr(preset, "AERIAL_FINISH")) {
+        set_reaction(app, 1);
+        tkc_var_set_int(tk, app->var_hd_no_vec, 1);
+        tkc_var_set_int(tk, app->var_hd_aerial_fin, 1);
+    } else if (strstr(preset, "dm_no = 17")) {
+        set_reaction(app, 17);
+    } else if (strstr(preset, "dm_no = 16")) {
+        set_reaction(app, 16);
+    } else if (strstr(preset, "dm_no = 12")) {
+        set_reaction(app, 12);
+    }
+    app_on_hit_data_changed(app);
 }
 
 void app_on_bounce_changed(App *app)
+{
+    if (app->suppress_callbacks || !app->char_data || app->no_active_hit_data) return;
+    app_push_undo(app);
+
+    Tkc *tk = app->tk;
+    int64_t prop;
+    bool need_air, no_fly;
+    if (!app_inspector_read_choice(tk, app->var_bounce_prop, 10, &prop) ||
+        !app_inspector_read_bool(tk, app->var_bounce_need_air, &need_air) ||
+        !app_inspector_read_bool(tk, app->var_bounce_no_fly, &no_fly))
+        return;
+    double height;
+    char *height_text = strip_text(tkc_var_get(tk, app->var_bounce_height));
+    bool parsed_height = pyfloat_from_str(height_text, &height, NULL);
+    free(height_text);
+    if (!parsed_height || !(height > 0.0))
+        height = 0.0;
+
+    BounceVec *rules = &app->bounce_rules;
+    size_t index = bounce_index(app);
+    if (!prop) {
+        if (index < rules->n) {
+            free(rules->v[index].comment);
+            memmove(&rules->v[index], &rules->v[index + 1], (rules->n - index - 1) * sizeof *rules->v);
+            rules->n--;
+        }
+    } else {
+        const HitData *hd = app_current_hit_data(app);
+        char fallback[32];
+        int64_t row = app->current_atck_no;
+        if (row < 0) snprintf(fallback, sizeof fallback, "0x-%" PRIx64, 0 - (uint64_t)row);
+        else snprintf(fallback, sizeof fallback, "0x%02" PRIx64, (uint64_t)row);
+        const char *label = hd && hd->comment && *hd->comment ? hd->comment : fallback;
+        BounceRule rule = {app->char_id, app->current_atck_no, need_air, prop, no_fly, height,
+                           app_inspector_rule_comment(app->char_id, label)};
+        if (index < rules->n) {
+            free(rules->v[index].comment);
+            rules->v[index] = rule;
+        } else {
+            VEC_PUSH(rules, rule);
+        }
+    }
+    app->bounce_dirty = true;
+    app->dirty_src_c = true;
+    app_update_physics_readouts(app);
+}
+
+void app_hit_data_free(App *app)
 {
     (void)app;
 }
