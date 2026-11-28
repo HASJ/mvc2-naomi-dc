@@ -36,6 +36,8 @@ target_link_libraries(mvc2tools PUBLIC winhttp ws2_32) # WinHTTP and Winsock: th
 
 # One program per cmd/*.c, named after the file stem.
 file(GLOB MVC2TOOLS_CMDS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cmd/*.c)
+# cmd/move_editor_save_dump.c links the editor's library: it is built under MVC2_EDITOR below.
+list(FILTER MVC2TOOLS_CMDS EXCLUDE REGEX "/move_editor_save_dump\\.c$")
 foreach(cmd_src IN LISTS MVC2TOOLS_CMDS)
   get_filename_component(cmd_name ${cmd_src} NAME_WE)
   add_executable(${cmd_name} ${cmd_src})
@@ -165,4 +167,9 @@ if(MVC2_EDITOR)
   add_executable(move_editor WIN32 ${CMAKE_CURRENT_SOURCE_DIR}/editor/main.c)
   target_link_libraries(move_editor PRIVATE mvc2editor)
   target_link_options(move_editor PRIVATE -Wl,--large-address-aware)
+
+  # Task 6.5's write comparison: the editor on a fixture, five fixed edits, one Save (a console program).
+  add_executable(move_editor_save_dump ${CMAKE_CURRENT_SOURCE_DIR}/cmd/move_editor_save_dump.c)
+  target_link_libraries(move_editor_save_dump PRIVATE mvc2editor)
+  target_link_options(move_editor_save_dump PRIVATE -Wl,--large-address-aware)
 endif()
