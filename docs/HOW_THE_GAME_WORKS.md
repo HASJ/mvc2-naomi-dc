@@ -857,11 +857,13 @@ change `dm_no` before `dm_tbl` is called:
   (`src/pl_dmg.c:246-249`).
 - A KO makes it 2 (`src/pl_dmg.c:255-266`).
 - The mod's bounces (`src/pl_bounce.c`) make it 2 for a hit that a row of `bounce_rules` names
-  (`pl_bounce_on_damage_pre`, `src/pl_bounce.c:259-281`), and then set the bounce's motion after the reaction has run
-  (`src/pl_bounce.c:283-350`). A rule with `need_air` applies only to a fighter in `STANCE_AIR`
-  (`src/pl_bounce.c:115`). Each fighter bounces once off the ground and once off the wall in a combo (`gb_used`,
-  `wb_used`), until `combo_reset` clears them (`src/pl_bounce.c:251-257`, `src/combo.c:120`). Snapbacks, dizzies,
-  holds and the sandbag reaction are never bounced (`src/pl_bounce.c:106`).
+  (`pl_bounce_on_damage_pre`, `src/pl_bounce.c:260-282`), and then set the bounce's motion after the reaction has run
+  (`src/pl_bounce.c:284-349`). A rule with `need_air` applies only to a fighter in `STANCE_AIR`
+  (`src/pl_bounce.c:115`). Each fighter normally gets one ground bounce and one wall bounce per combo. A bounce
+  counts as used (`gb_used`, `wb_used`) when the fighter rebounds off the floor or wall
+  (`src/pl_bounce.c:386`, `src/pl_bounce.c:213`). Forced bounces still rebound even if that bounce is already used.
+  `combo_reset` clears both flags (`src/pl_bounce.c:252-258`, `src/combo.c:120`). Snapbacks, dizzies, holds and the
+  sandbag reaction are never bounced (`src/pl_bounce.c:106`).
 
 Then `dm_tbl[pl_stance][dm_no]` picks the routine (`src/pl_dmg.c:150-158`, `src/pl_dmg.c:320`), and the stance
 changes it again. A fighter in the air pushed along the ground (`dm_zuri`, 0) is knocked away instead (`dm_buttobi`),
