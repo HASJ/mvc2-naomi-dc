@@ -7,7 +7,9 @@
  *   - a Tk error in the three theme refreshes is caught via the local util_die hook;
  *   - app_new still sets the character box to 00 before app_load_char (set_char), so the box and the status bar name
  *     a character when the load cannot run;
- *   - with no move tree (none was built) the snapshot's tree_search is "" and a restored one is not applied. */
+ *   - with no move tree (none was built) the snapshot's tree_search is "" and a restored one is not applied;
+ *   - app_refresh_statusbar_at_idle refreshes the status bar again at idle after every app_push_undo, so the first
+ *     edit's unsaved text shows at once (the user's ruling of 2026-11-28; the Python waits for the next action). */
 #include "app.h"
 
 #include <limits.h>
@@ -48,6 +50,7 @@ typedef struct {
     PyJson *window_restored; /* the "window" app_restore_state last applied, as cleaned; NULL for none */
     bool mapped;             /* a <Map> of the root since app_new */
     bool zoom_pending;       /* a remembered zoomed that restore_window could not apply yet */
+    TkcTimer *sb_idle;       /* app_refresh_statusbar_at_idle's pending refresh */
 } AppPriv;
 
 static AppPriv *priv(const App *app)
@@ -92,6 +95,19 @@ void app_set_status(App *app, const char *text)
 {
     tkc_var_set(app->tk, app->var_status, text);
     app_refresh_statusbar(app);
+}
+
+static void statusbar_at_idle(void *ctx)
+{
+    app_refresh_statusbar(ctx);
+}
+
+/* An edit pushes its undo step (which refreshes the bar) before it sets its dirty flag: the bar is refreshed again
+ * when Tk is next idle, after the edit's handler has returned. */
+void app_refresh_statusbar_at_idle(App *app)
+{
+    if (!app || !app->tk) return;
+    tkc_after_idle(app->tk, &priv(app)->sb_idle, statusbar_at_idle, app);
 }
 
 /* The part of load_char the shell has: the character box and the status bar, no data */
@@ -814,6 +830,7 @@ void app_free(App *app)
 {
     if (!app) return;
     AppPriv *p = priv(app);
+    tkc_after_cancel(app->tk, &p->sb_idle);
     /* the sections' free hooks, the last stage first, then the state of app_vars */
     app_dialogs_free(app);
     app_test_game_free(app);

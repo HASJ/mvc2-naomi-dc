@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "app.h"
+#include "app_test.h"
 #include "c_data.h"
 #include "char_props.h"
 #include "constants.h"
@@ -760,8 +761,130 @@ static void test_null_and_unloaded_guards(void)
     close_all(tk, app);
 }
 
+/* ---- the status bar after the first edit (the user's ruling of 2026-11-28; no Python case) ----
+ * Each edit runs on a clean character as its handler would; tkc_update lets Tk reach idle, as it does after any
+ * handler. The bar must then name the unsaved area; an Undo after it shows what the C shows today. */
+
+static const char *sb_dirty(App *app)
+{
+    tkc_update(app->tk);
+    return tkc_var_get(app->tk, app->var_sb_dirty);
+}
+
+static void check_undo_after(App *app)
+{
+    app_undo(app);
+    CHECK_STR_EQ(sb_dirty(app), "No unsaved changes");
+}
+
+static bool select_special(App *app)
+{
+    for (size_t i = 0; i < app->filtered_actions.n; i++) {
+        if (app->filtered_actions.v[i]->group == 21) {
+            app_select_action(app, app->filtered_actions.v[i], true);
+            return true;
+        }
+    }
+    return false;
+}
+
+static void test_statusbar_first_frame_field_edit(void)
+{
+    int errs = 0;
+    App *app = app_test_open(&errs);
+    CHECK(app != NULL);
+    if (!app) return;
+    if (app_test_load_char(app, 0x1E) && app_test_pick_state(app, 7, 0)) { /* Akuma */
+        CHECK_STR_EQ(sb_dirty(app), "No unsaved changes");
+        CGFrame *fr = app_current_frame(app);
+        CHECK(fr != NULL);
+        if (fr) {
+            tkc_var_set_int(app->tk, app->var_fr_ctr, (fr->ctr + 1) & 0xFF);
+            app_on_frame_fields_changed(app);
+            CHECK(app->dirty_data);
+            CHECK_STR_EQ(sb_dirty(app), "Unsaved: 1 (character data)");
+            check_undo_after(app);
+        }
+    }
+    app_test_close(app, &errs);
+}
+
+static void test_statusbar_first_box_edit(void)
+{
+    int errs = 0;
+    App *app = app_test_open(&errs);
+    CHECK(app != NULL);
+    if (!app) return;
+    if (app_test_load_char(app, 0x1E) && select_special(app)) {
+        tkc_var_set(app->tk, app->var_clone_shared, "0");
+        CHECK_STR_EQ(sb_dirty(app), "No unsaved changes");
+        bool on = tkc_var_get_bool(app->tk, app->var_hb_throw_bit);
+        tkc_var_set(app->tk, app->var_hb_throw_bit, on ? "0" : "1");
+        app_on_hb_flags_changed(app);
+        CHECK(app->dirty_data);
+        CHECK_STR_EQ(sb_dirty(app), "Unsaved: 1 (character data)");
+        check_undo_after(app);
+    } else {
+        CHECK(0);
+    }
+    app_test_close(app, &errs);
+}
+
+static void test_statusbar_first_hit_data_edit(void)
+{
+    int errs = 0;
+    App *app = app_test_open(&errs);
+    CHECK(app != NULL);
+    if (!app) return;
+    if (app_test_load_char(app, 0x1E) && select_special(app) && !app->no_active_hit_data &&
+        app_current_hit_data(app)) {
+        CHECK_STR_EQ(sb_dirty(app), "No unsaved changes");
+        int64_t dmg = app_current_hit_data(app)->damage;
+        tkc_var_set_int(app->tk, app->var_hd_damage, dmg < 255 ? dmg + 1 : dmg - 1);
+        app_on_hit_data_changed(app);
+        CHECK(app->dirty_data);
+        CHECK_STR_EQ(sb_dirty(app), "Unsaved: 1 (character data)");
+        check_undo_after(app);
+    } else {
+        CHECK(0);
+    }
+    app_test_close(app, &errs);
+}
+
+static void test_statusbar_first_override_edit(void)
+{
+    int errs = 0;
+    App *app = app_test_open(&errs);
+    CHECK(app != NULL);
+    if (!app) return;
+    const EdMove *had = NULL;
+    if (app_test_load_char(app, 0x00)) { /* Ryu */
+        for (size_t i = 0; i < app->editor_moves.n && !had; i++) {
+            const EdMove *m = &app->editor_moves.v[i];
+            if (!strcmp(m->catalog_key, "sp_hadou") && !strcmp(m->vkey, "LP")) had = m;
+        }
+        CHECK(had != NULL);
+        if (had) app_pick_editor_move(app, had);
+    }
+    if (had && app->current_editor_move == had) {
+        CHECK_STR_EQ(sb_dirty(app), "No unsaved changes");
+        SmapVal v;
+        CHECK(smap_get(&app->ov_vars, "name", &v));
+        tkc_var_set(app->tk, v.p, "Fireball");
+        app_override_field_edited(app, "name");
+        CHECK(app_overrides_dirty(app));
+        CHECK_STR_EQ(sb_dirty(app), "Unsaved: 1 (movelist page)");
+        check_undo_after(app);
+    }
+    app_test_close(app, &errs);
+}
+
 void suite_app_undo(void)
 {
+    test_statusbar_first_frame_field_edit();
+    test_statusbar_first_box_edit();
+    test_statusbar_first_hit_data_edit();
+    test_statusbar_first_override_edit();
     test_08_strider_moves_sync_undo_discard();
     test_undo_cap_60_and_redo_clear();
     test_snapshot_restores_all_collections();

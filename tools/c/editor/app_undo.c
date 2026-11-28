@@ -18,7 +18,9 @@
  *   table order when re-appending baseline bounce rules; this only shows when an action's ids include two attacks that
  *   both have saved bounce rules, and because the game matches rules by pl_type and atck_no only the row order of
  *   src/pl_bounce.c after the next save differs;
- * - navigation, Stage 4 and Stage 5 refresh calls go through app.h prototypes. */
+ * - navigation, Stage 4 and Stage 5 refresh calls go through app.h prototypes;
+ * - app_push_undo also asks for a status bar refresh at idle, so the first edit shows as unsaved at once (the user's
+ *   ruling of 2026-11-28; in the Python the edit sets its dirty flag after the push's refresh, the bar lags a step). */
 #include "app.h"
 
 #include <stdio.h>
@@ -300,6 +302,7 @@ void app_push_undo(App *app)
     }
     clear_snapshots(app, &app->redo_stack);
     app_update_undo_buttons(app);
+    app_refresh_statusbar_at_idle(app);
 }
 
 void app_update_undo_buttons(App *app)

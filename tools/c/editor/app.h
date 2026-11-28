@@ -283,6 +283,7 @@ void app_refresh_atck_dropdown(App *app);
 void app_select_atck_no(App *app, int64_t atck_no, bool from_sync);
 void app_add_hit_data_entry(App *app);
 void app_refresh_statusbar(App *app);
+void app_refresh_statusbar_at_idle(App *app); /* app_refresh_statusbar when Tk is next idle (app_shell.c) */
 StrList app_unsaved_areas(const App *app); /* the caller frees it */
 bool app_overrides_dirty(const App *app);
 void app_on_char_selected(App *app);
