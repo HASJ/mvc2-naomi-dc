@@ -127,9 +127,12 @@ static inline void app_test_clock_step(double dt)
     app_test_clock_state()->step = dt;
 }
 
+/* As app_run_gui after its main loop: the root is destroyed first, so that every widget's <Destroy> callback runs
+ * while the App is alive and frees what the widget owns; then the App, then the bridge. */
 static inline void app_test_close(App *app, int *errors)
 {
     Tkc *tk = app->tk;
+    if (TKC_TRY(tk, "winfo", "exists", ".") && !strcmp(tkc_result(tk), "1")) tkc_destroy(tk, ".");
     app_free(app);
     tkc_free(tk);
     if (app_clock == app_test_clock_read) app_clock = app_test_clock_state()->saved;
