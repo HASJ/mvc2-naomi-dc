@@ -803,6 +803,7 @@ static void test_remove_keeps_the_box_row(void)
         int64_t idx = app_resolve_box_for_slot(app, fb, "atck_box", &hb);
         CHECK(idx > 0 && hb != NULL);
         HitBox saved = hb ? *hb : (HitBox){0};
+        const char *next_slot = (fb->atck_box2 & CONST_BOX_MASK) ? "atck_box2" : "body_box0";
 
         TKC(app->tk, btn_rem, "invoke");
         CHECK_INT_EQ(app->char_data->hit_boxes.n, rows_before);
@@ -815,8 +816,11 @@ static void test_remove_keeps_the_box_row(void)
             CHECK_INT_EQ(remaining->y, saved.y);
             CHECK_INT_EQ(remaining->h, saved.h);
         }
+        /* app.py:3021-3029, 3884-3887 selects the next populated slot before formatting the status. */
+        CHECK_STR_EQ(app->selected_box_slot, next_slot);
+        CHECK_STR_EQ(tkc_var_get(app->tk, app->var_hb_slot), next_slot);
         char want[128];
-        snprintf(want, sizeof want, "Cleared atck_box on FrameBox #%lld.", (long long)app_current_frame(app)->box);
+        snprintf(want, sizeof want, "Cleared %s on FrameBox #%lld.", next_slot, (long long)app_current_frame(app)->box);
         CHECK_STR_EQ(tkc_var_get(app->tk, app->var_status), want);
 
         /* Pushbox refuses Add and Remove via tkc_msg_info */

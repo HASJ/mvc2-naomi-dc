@@ -1,6 +1,28 @@
 /* The fields of app_dock.c (stage 4), inside struct App (app.h): the player, the timelines, the frame fields and the
- * live readout, app.py:1751-1883, 2716-2853, 2927-3383 (2716-2780, the live readout, is in the plan's app_nav range:
- * it fills the cells _build_dock makes). */
+ * live readout, app.py:1751-1883, 2716-2853, 2927-3383, 5672-5686. All const char * paths are owned by the Tkc;
+ * tip_flag1_jump and frame_flow are owned by their Tk widgets (freed on <Destroy>). */
 
-    const char *timeline; /* the frame timeline canvas (app.py:1784); NULL until stage 4 builds it. Declared by
-                           * Task 3.4 because stage 3's key dispatcher reads it (the timeline pane) */
+    const char *timeline;       /* the frame timeline canvas (app.py:1784) */
+    const char *btn_play;       /* Play / Pause button (app.py:1763) */
+    const char *chk_fr_spawn;   /* "spawn 0x80" checkbutton (app.py:1833) */
+    const char *btn_flag1_jump; /* "flag1 -> atck" jump button (app.py:1826) */
+    ToolTip *tip_flag1_jump;    /* dynamic tooltip of btn_flag1_jump (app.py:1828) */
+    WrapFlow *frame_flow;       /* WrapFlow of frame-field FoldGroups (app.py:1794) */
+    const char *move_states_bar; /* Move Timeline chained-state button bar (app.py:1879) */
+    const char *live_cells[2][5]; /* live_cells["C"|"M"][APP_LIVE_COLS[i]] (app.py:1865-1871) */
+
+    /* Fixed callback contexts for dock buttons (owned by App, no per-refresh heap allocation). */
+    struct AppDockSpeedCb {
+        struct App *app;
+        const char *val;
+    } dock_speed_cbs[5];
+    struct AppDockScaleCb {
+        struct App *app;
+        double mult;
+        int delta;
+    } dock_scale_cbs[4];
+    struct AppDockStateCb {
+        struct App *app;
+        int64_t group;
+        int64_t anim;
+    } dock_state_cbs[14];

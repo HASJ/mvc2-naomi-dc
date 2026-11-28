@@ -397,14 +397,21 @@ static void test_the_tree_foot_as_app_py_builds_it(void)
 
 /* ---- the sashes ---- */
 
-/* Lay out the withdrawn window before servicing timers. Startup may take longer than the first timer delay, and
- * a full update would then service that timer before the geometry idles. */
+/* Settle the withdrawn layout before servicing the sash timer. The first live readout changes the dock's
+ * geometry request (app.py:2738-2779), so Tk would redistribute the pane sizes after the sash was set. */
+static void settle_sash_fixture(Tkc *tk, App *app)
+{
+    TKC(tk, "update", "idletasks");
+    app_flush_live_readout(app);
+    TKC(tk, "update", "idletasks");
+}
+
 static void test_the_sashes_are_placed_once_the_window_has_a_size(void)
 {
     OPEN(tk, app);
     CHECK(app->sash_after != NULL); /* _place_sashes in 80 ms */
     CHECK_INT_EQ(app->sash_tries, 0);
-    TKC(tk, "update", "idletasks");
+    settle_sash_fixture(tk, app);
     pump_ms(tk, 400);
     CHECK(app->sash_after == NULL);
     CHECK_INT_EQ(app->sash_tries, 0);
@@ -434,7 +441,7 @@ static void test_the_saved_sashes_are_placed_once_the_window_has_a_size(void)
     smap_set(&app->saved_sashes, "tree", smap_val_i(450));
     smap_set(&app->saved_sashes, "inspector", smap_val_i(800));
     smap_set(&app->saved_sashes, "dock", smap_val_i(400));
-    TKC(tk, "update", "idletasks");
+    settle_sash_fixture(tk, app);
     pump_ms(tk, 400);
     CHECK(app->sash_after == NULL);
     CHECK_INT_EQ(app->sash_tries, 0);
