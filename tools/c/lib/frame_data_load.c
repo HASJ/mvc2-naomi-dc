@@ -873,7 +873,9 @@ void frame_data_from_char_data(int64_t char_id, const CharSourceData *cd, FdPlDa
                 if (!s) util_die("KeyError: '%s' (from_char_data sequences)", cur);
                 for (size_t k = 0; k < s->items.n; k++) {
                     if (s->items.v[k].kind != SEQ_ITEM_FRAME) continue;
-                    VEC_PUSH(&run, s->items.v[k].frame);
+                    CGFrame f = s->items.v[k].frame;
+                    f.prm &= 0xFF; /* the DAT byte, as read_frames gives it: the literal -128 is 0x80 */
+                    VEC_PUSH(&run, f);
                     if (s->items.v[k].frame.end & 0x80) {
                         done = true;
                         break;
@@ -889,6 +891,7 @@ void frame_data_from_char_data(int64_t char_id, const CharSourceData *cd, FdPlDa
         }
     }
     frame_data_read_flat_rows_source(cd, &out->anims, &flat);
+    for (size_t i = 0; i < flat.rows.n; i++) flat.rows.v[i].prm &= 0xFF; /* the DAT byte, as above */
     out->char_id = char_id;
     out->source = "source";
     for (size_t i = 0; i < cd->spr_prm.n; i++) VEC_PUSH(&out->spr_prm, cd->spr_prm.v[i]);

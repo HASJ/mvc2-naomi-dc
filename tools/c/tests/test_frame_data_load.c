@@ -417,6 +417,44 @@ static void test_row_tests(void)
     sb_free(&o);
 }
 
+/* The source view holds each frame's prm as the DAT byte (0..255), as the binary reader does, while the editable
+ * source frame keeps its C literal: "-128" in data/char_XX.c is the byte 0x80 in PLXX_DAT.BIN (Strider, 05, since
+ * eaac809; test_editor_data.c test_adapter_equals_binary_timing compares the rows' prm of both views). Run on
+ * test_source's parsed fixture after its snapshot checks: pl00_a_00's first frame is set to -128 in memory. */
+static void check_source_view_prm_is_the_dat_byte(CharSourceData *cd)
+{
+    SmapVal sv = {0};
+    CGFrame *src = NULL;
+    if (smap_get(&cd->sequences, "pl00_a_00", &sv) && sv.p) {
+        CharSequence *seq = sv.p;
+        if (seq->items.n > 0 && seq->items.v[0].kind == SEQ_ITEM_FRAME) src = &seq->items.v[0].frame;
+    }
+    CHECK(src != NULL);
+    if (!src) return;
+    int64_t old = src->prm;
+    src->prm = -128;
+    FdPlDatCharData d;
+    frame_data_from_char_data(0x00, cd, &d);
+    const FdAnim *a = frame_data_anims_get(&d.anims, 0, 0); /* pl00_a_tbl[0] is pl00_a_00 */
+    CHECK(a != NULL && a->frames.n > 0);
+    if (a && a->frames.n > 0) {
+        CHECK_INT_EQ(a->frames.v[0].prm, 128);
+        FdTiming t;
+        frame_data_compute_sequence_timing(a->frames.v, a->frames.n, d.frame_boxes.v, d.frame_boxes.n,
+                                           FRAME_DATA_HOLD_DUR, false, &t);
+        CHECK(t.rows.n > 0);
+        if (t.rows.n > 0) CHECK_INT_EQ(t.rows.v[0].prm, 128);
+        frame_data_timing_free(&t);
+    }
+    int64_t at = -1;
+    CHECK(frame_data_map_get(&d.start, frame_data_ga_key(0, 0), &at));
+    CHECK(at >= 0 && (uint64_t)at < d.rows.n);
+    if (at >= 0 && (uint64_t)at < d.rows.n) CHECK_INT_EQ(d.rows.v[at].prm, 128); /* the flat rows too */
+    CHECK_INT_EQ(src->prm, -128); /* the editable source frame keeps its literal */
+    frame_data_free(&d);
+    src->prm = old;
+}
+
 static void test_source(void)
 {
     char *dir = util_path_join(test_tmp(), "fd_load"), *path, *err = NULL;
@@ -462,6 +500,7 @@ static void test_source(void)
     CHECK_SB(&o, x_src_flat);
     sb_printf(&o, "%zu %zu %s %s", d.frame_boxes.n, d.hit_data.n, d.path ? d.path : "None", d.has_image ? "image" : "None");
     CHECK_SB(&o, x_src_counts);
+    check_source_view_prm_is_the_dat_byte(&cd);
     /* read_flat_rows_source(cd, {(2, 1): [], (0, 0): []}) */
     memset(&an2, 0, sizeof an2);
     {
