@@ -1,7 +1,15 @@
 /* app_canvas: the sprite and hitbox canvas, mouse dragging/panning, layers and zoom keys
  * (tools/move_editor/app.py:1324-1385, 3388-3769; key_actions.py:359-387).
  *
- * Where it differs from app.py, and why:
+ * The view differs from app.py on the user's ruling of 2026-11-28 (the sprite loaded out of sight, above the top-left
+ * corner: Python centres on a canvas that is still 1x1). Center View and a character load put the middle of the
+ * current frame's sprite, not the axis, in the middle of the canvas (without a sprite: Python's 45% and 78%), and wait
+ * for a real size when there is none. The view is then automatic until a pan by hand moves the origin: a change of
+ * zoom or of 4:3 aspect (also a typed zoom, on Return or on leaving the box) centres the current sprite again, and a
+ * <Configure> that changes the canvas size keeps what was centred in the middle (the axis shifts by half the change,
+ * whatever frame is up). A redraw never moves the origin, so the axis stands still while frames and moves change.
+ *
+ * Where else it differs from app.py, and why:
  * - app_get_frame_box gives a zero FrameBox of this file that the next call clears where Python makes a new one (the
  *   caller does not own it);
  * - app_set_slot_raw ignores unknown slots, which Python would set as extra FrameBox attributes;
@@ -12,8 +20,8 @@
  * - app_redraw_canvas drops the unused rslot loop variable in the AI range loop and uses libm cos/sin for the
  *   trajectory (which may differ from CPython's in the last bit);
  * - sprite_cache maps the Python repr of (fr.spr, palette_idx, form_idx, face_right, fr.zoom, round(sx, 3),
- *   round(sy, 3)) to a malloc'ed {TkcImage *img; double rox_s, roy_s}; app_clear_sprite_cache and app_canvas_free
- *   delete every Tk image through tkc_image_delete and free the entries;
+ *   round(sy, 3)) to a malloc'ed SpriteCacheEntry (the image, its scaled origin and its size);
+ *   app_clear_sprite_cache and app_canvas_free delete every Tk image through tkc_image_delete and free the entries;
  * - app_on_canvas_lpress frees any stale drag_pre_snapshot before replacing it, and app_on_canvas_lrelease frees
  *   drag_pre_snapshot if the drag did not move, frees evicted/redo snapshots and clears box_burst if it pointed to one;
  * - app_redraw_canvas, app_center_canvas and app_on_canvas_hover return early if app->canvas is NULL. */
@@ -39,6 +47,8 @@ typedef struct {
     TkcImage *img;
     double rox_s;
     double roy_s;
+    int width; /* of img, in canvas pixels */
+    int height;
 } SpriteCacheEntry;
 
 /* ---- variable and math helpers ---- */
@@ -267,6 +277,8 @@ static void canvas_image(Tkc *tk, const char *c, double x, double y, const char 
     if (!ok) util_die("tk: %s", tkc_error(tk));
 }
 
+static bool view_follow(App *app);
+
 /* ---- event forwarders for _build_centre ---- */
 
 static void cmd_redraw(void *ctx)
@@ -277,6 +289,21 @@ static void cmd_redraw(void *ctx)
 static void cmd_center(void *ctx)
 {
     app_center_canvas(ctx);
+}
+
+/* The zoom arrows and the 4:3 box */
+static void cmd_scale_changed(void *ctx)
+{
+    view_follow(ctx);
+    app_redraw_canvas(ctx);
+}
+
+/* A typed zoom: Return, or the box is left. As the arrows: always drawn, centred only while the view is automatic. */
+static bool ev_zoom_typed(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    cmd_scale_changed(ctx);
+    return false;
 }
 
 static bool ev_canvas_focus(void *ctx, const TkcEvent *ev)
@@ -327,6 +354,7 @@ static bool ev_canvas_pan_move(void *ctx, const TkcEvent *ev)
 static bool ev_canvas_configure(void *ctx, const TkcEvent *ev)
 {
     (void)ev;
+    view_follow(ctx);
     app_redraw_canvas(ctx);
     return false;
 }
@@ -345,9 +373,11 @@ void app_build_centre(App *app, const char *parent)
 
     const char *sp_z = tkc_path(tk, opts, "spinbox");
     TKC(tk, "ttk::spinbox", sp_z, "-from", "1", "-to", "8", "-textvariable", app->var_zoom, "-width", "3", "-command",
-        tkc_command(tk, sp_z, cmd_redraw, app));
+        tkc_command(tk, sp_z, cmd_scale_changed, app));
     TKC(tk, "pack", sp_z, "-side", "left", "-padx", "2 6");
     attach_field_tip(app, sp_z, "zoom");
+    tkc_bind(tk, sp_z, "<Return>", true, ev_zoom_typed, app);
+    tkc_bind(tk, sp_z, "<FocusOut>", true, ev_zoom_typed, app);
 
     const struct {
         const char *txt;
@@ -361,8 +391,9 @@ void app_build_centre(App *app, const char *parent)
     };
     for (size_t i = 0; i < sizeof view_opts / sizeof view_opts[0]; i++) {
         const char *cb = tkc_path(tk, opts, "checkbutton");
+        bool scales = view_opts[i].var == app->var_aspect_43;
         TKC(tk, "ttk::checkbutton", cb, "-text", view_opts[i].txt, "-variable", view_opts[i].var, "-command",
-            tkc_command(tk, cb, cmd_redraw, app));
+            tkc_command(tk, cb, scales ? cmd_scale_changed : cmd_redraw, app));
         TKC(tk, "pack", cb, "-side", "left", "-padx", "2");
         attach_field_tip(app, cb, view_opts[i].tip_key);
     }
@@ -425,7 +456,7 @@ void app_build_centre(App *app, const char *parent)
     app_build_hitbox_editor(app, parent);
 }
 
-/* ---- _aspect_scales, _center_canvas (app.py:3388-3399) ---- */
+/* ---- _aspect_scales (app.py:3388-3393) ---- */
 
 static bool aspect_scales(const App *app, double *sx, double *sy)
 {
@@ -445,19 +476,130 @@ static bool aspect_scales(const App *app, double *sx, double *sy)
     return true;
 }
 
+/* ---- the frame's sprite, scaled for the canvas ---- */
+
+/* *out: the cache entry of the frame's sprite (made on a miss), NULL when it cannot be rendered. false, with the error
+ * printed, when its image would be too large. */
+static bool sprite_entry(App *app, const CGFrame *fr, bool face_right, double sx, double sy, SpriteCacheEntry **out)
+{
+    const int64_t *prm = (fr->zoom >= 0 && (uint64_t)fr->zoom < app->char_data->spr_prm.n)
+                             ? app->char_data->spr_prm.v[fr->zoom].row
+                             : NULL;
+    char *key = sprite_cache_key(fr->spr, app->palette_idx, app->form_idx, face_right, fr->zoom, sx, sy);
+    SmapVal sv;
+    SpriteCacheEntry *ent = smap_get(&app->sprite_cache, key, &sv) ? sv.p : NULL;
+    if (!ent) {
+        PlImage rendered = {0};
+        if (app_render_sprite(app->pl_archive, fr->spr, app->palette_idx, face_right, prm, app->form_idx, &rendered)) {
+            double scaled_w = rint((double)rendered.width * sx);
+            double scaled_h = rint((double)rendered.height * sy);
+            if (isfinite(scaled_w) && scaled_w < 1.0) scaled_w = 1.0;
+            if (isfinite(scaled_h) && scaled_h < 1.0) scaled_h = 1.0;
+            double pixels = scaled_w * scaled_h;
+            if (!isfinite(pixels) || pixels > SPRITE_PIXEL_LIMIT) {
+                fprintf(stderr, "error: sprite image too large at this zoom (%.0fx%.0f)\n", scaled_w, scaled_h);
+                pl_image_free(&rendered);
+                free(key);
+                *out = NULL;
+                return false;
+            }
+
+            PlImage scaled = {0};
+            pl_dat_scale_rgba_nearest(rendered.width, rendered.height, rendered.rgba, rendered.origin_x,
+                                      rendered.origin_y, sx, sy, &scaled);
+            double rox_s = rendered.origin_x * sx;
+            double roy_s = rendered.origin_y * sy;
+            pl_image_free(&rendered);
+
+            int width = scaled.width, height = scaled.height;
+            size_t png_len = 0;
+            uint8_t *png = pl_dat_rgba_to_png_bytes(scaled.width, scaled.height, scaled.rgba, &png_len);
+            pl_image_free(&scaled);
+
+            ent = util_xcalloc(1, sizeof *ent);
+            ent->rox_s = rox_s;
+            ent->roy_s = roy_s;
+            ent->width = width;
+            ent->height = height;
+            tkc_photo_png(app->tk, &ent->img, png, png_len);
+            free(png);
+
+            if (smap_len(&app->sprite_cache) > SPRITE_CACHE_LIMIT) app_clear_sprite_cache(app);
+            smap_set(&app->sprite_cache, key, smap_val_p(ent));
+        }
+    }
+    free(key);
+    *out = ent;
+    return true;
+}
+
+/* ---- the view: _center_canvas (app.py:3395-3399), then the user's ruling of 2026-11-28 (see the top) ---- */
+
+/* The canvas's size; false while it has none (Tk answers 1 before the first geometry pass). */
+static bool canvas_size(App *app, int64_t *w, int64_t *h)
+{
+    TKC(app->tk, "winfo", "width", app->canvas);
+    if (!tkc_result_int(app->tk, w)) return false;
+    TKC(app->tk, "winfo", "height", app->canvas);
+    return tkc_result_int(app->tk, h) && *w > 1 && *h > 1;
+}
+
+/* Sets the origin so that the middle of the sprite's rectangle, as the redraw places it, is the middle of a w x h
+ * canvas; with no sprite to measure, Python's 45% and 78%. */
+static void place_view(App *app, int64_t w, int64_t h)
+{
+    app->view_w = w;
+    app->view_h = h;
+    app->view_measured = false;
+    app->origin_px_x = (double)w * 0.45;
+    app->origin_px_y = (double)h * 0.78;
+    double sx = 0.0, sy = 0.0;
+    if (!aspect_scales(app, &sx, &sy)) return;
+    app->view_sx = sx;
+    app->view_sy = sy;
+    const CGFrame *fr = app_current_frame(app);
+    if (!fr || !app->char_data || !app->pl_archive || fr->spr < 0) return;
+    bool face_right = false;
+    if (!boolvar_get(app->tk, app->var_face_right, &face_right)) return;
+    SpriteCacheEntry *ent = NULL;
+    if (!sprite_entry(app, fr, face_right, sx, sy, &ent) || !ent) return;
+    app->origin_px_x = (double)w / 2.0 + ent->rox_s - (double)ent->width / 2.0;
+    app->origin_px_y = (double)h / 2.0 + ent->roy_s - (double)ent->height / 2.0;
+    app->view_measured = true;
+}
+
+/* Centres an automatic view again if the canvas's size or the dot scales are not those it was centred on; true if it
+ * did. The caller redraws. A new size alone keeps the axis where it was from the middle, so that the sprite that was
+ * centred stays so: the layout can resize the canvas when another move is picked, and measuring whatever frame is up
+ * then would make the axis jump. */
+static bool view_follow(App *app)
+{
+    if (!app->canvas || !app->view_auto) return false;
+    int64_t w = 0, h = 0;
+    if (!canvas_size(app, &w, &h)) return false;
+    double sx = 0.0, sy = 0.0;
+    if (!aspect_scales(app, &sx, &sy)) return false;
+    bool same_scale = sx == app->view_sx && sy == app->view_sy;
+    if (w == app->view_w && h == app->view_h && same_scale) return false;
+    if (same_scale && app->view_measured && app->view_w) {
+        app->origin_px_x += (double)(w - app->view_w) / 2.0;
+        app->origin_px_y += (double)(h - app->view_h) / 2.0;
+        app->view_w = w;
+        app->view_h = h;
+    } else {
+        place_view(app, w, h);
+    }
+    return true;
+}
+
 void app_center_canvas(App *app)
 {
     if (!app->canvas) return;
-    Tkc *tk = app->tk;
-    int64_t cw = 0, ch = 0;
-    TKC(tk, "winfo", "width", app->canvas);
-    tkc_result_int(tk, &cw);
-    if (!cw) cw = 680;
-    TKC(tk, "winfo", "height", app->canvas);
-    tkc_result_int(tk, &ch);
-    if (!ch) ch = 520;
-    app->origin_px_x = (double)cw * 0.45;
-    app->origin_px_y = (double)ch * 0.78;
+    app->view_auto = true;
+    app->view_w = 0; /* until it has a size: the first <Configure> with one centres */
+    app->view_h = 0;
+    int64_t w = 0, h = 0;
+    if (canvas_size(app, &w, &h)) place_view(app, w, h);
     app_redraw_canvas(app);
 }
 
@@ -602,50 +744,8 @@ static bool redraw_canvas(App *app)
     bool face_right = false;
     if (!boolvar_get(tk, app->var_face_right, &face_right)) return false;
     if (app->pl_archive && fr->spr >= 0) {
-        const int64_t *prm = (fr->zoom >= 0 && (uint64_t)fr->zoom < app->char_data->spr_prm.n)
-                                 ? app->char_data->spr_prm.v[fr->zoom].row
-                                 : NULL;
-        char *key = sprite_cache_key(fr->spr, app->palette_idx, app->form_idx, face_right, fr->zoom, sx, sy);
-        SmapVal sv;
-        SpriteCacheEntry *ent = smap_get(&app->sprite_cache, key, &sv) ? sv.p : NULL;
-        if (!ent) {
-            PlImage rendered = {0};
-            if (app_render_sprite(app->pl_archive, fr->spr, app->palette_idx, face_right, prm, app->form_idx,
-                                  &rendered)) {
-                double scaled_w = rint((double)rendered.width * sx);
-                double scaled_h = rint((double)rendered.height * sy);
-                if (isfinite(scaled_w) && scaled_w < 1.0) scaled_w = 1.0;
-                if (isfinite(scaled_h) && scaled_h < 1.0) scaled_h = 1.0;
-                double pixels = scaled_w * scaled_h;
-                if (!isfinite(pixels) || pixels > SPRITE_PIXEL_LIMIT) {
-                    fprintf(stderr, "error: sprite image too large at this zoom (%.0fx%.0f)\n", scaled_w, scaled_h);
-                    pl_image_free(&rendered);
-                    free(key);
-                    return false;
-                }
-
-                PlImage scaled = {0};
-                pl_dat_scale_rgba_nearest(rendered.width, rendered.height, rendered.rgba, rendered.origin_x,
-                                          rendered.origin_y, sx, sy, &scaled);
-                double rox_s = rendered.origin_x * sx;
-                double roy_s = rendered.origin_y * sy;
-                pl_image_free(&rendered);
-
-                size_t png_len = 0;
-                uint8_t *png = pl_dat_rgba_to_png_bytes(scaled.width, scaled.height, scaled.rgba, &png_len);
-                pl_image_free(&scaled);
-
-                ent = util_xcalloc(1, sizeof *ent);
-                ent->rox_s = rox_s;
-                ent->roy_s = roy_s;
-                tkc_photo_png(tk, &ent->img, png, png_len);
-                free(png);
-
-                if (smap_len(&app->sprite_cache) > SPRITE_CACHE_LIMIT) app_clear_sprite_cache(app);
-                smap_set(&app->sprite_cache, key, smap_val_p(ent));
-            }
-        }
-        free(key);
+        SpriteCacheEntry *ent = NULL;
+        if (!sprite_entry(app, fr, face_right, sx, sy, &ent)) return false;
         if (ent && ent->img) canvas_image(tk, c, ox - ent->rox_s, oy - ent->roy_s, tkc_image_name(ent->img));
     }
 
@@ -1045,8 +1145,12 @@ void app_on_canvas_pan_start(App *app, double x, double y)
 
 void app_on_canvas_pan_move(App *app, double x, double y)
 {
-    app->origin_px_x = x - app->drag_pan_origin[0];
-    app->origin_px_y = y - app->drag_pan_origin[1];
+    double ox = x - app->drag_pan_origin[0];
+    double oy = y - app->drag_pan_origin[1];
+    /* a motion that moves the origin is a pan by hand: from here on it stays where the user puts it */
+    if (ox != app->origin_px_x || oy != app->origin_px_y) app->view_auto = false;
+    app->origin_px_x = ox;
+    app->origin_px_y = oy;
     app_redraw_canvas(app);
 }
 
@@ -1088,6 +1192,7 @@ static void zoom(App *app, int delta)
     else if (z >= ZOOM_MAX - delta) z = ZOOM_MAX;
     else z += delta;
     tkc_var_set_int(app->tk, app->var_zoom, z);
+    view_follow(app);
     if (!redraw_canvas(app)) return;
     char msg[32];
     snprintf(msg, sizeof msg, "Zoom %lld.", (long long)z);

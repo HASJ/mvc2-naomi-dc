@@ -442,6 +442,7 @@ static void test_the_32_stage_4_entries_run_their_commands(void)
     CHECK_STR_EQ(tkc_var_get(tk, app->var_zoom), "4");
     invoke(app, "zoom_out");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_zoom), "3");
+    tkc_update(tk); /* a canvas without a size is not centred: Center View would only note that it is due */
     app->origin_px_x = -500;
     invoke(app, "center");
     CHECK(app->origin_px_x > 0);

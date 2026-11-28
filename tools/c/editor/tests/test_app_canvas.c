@@ -449,7 +449,328 @@ static void test_aspect_scales_follow_the_zoom_and_the_4_3_box(void)
     app_test_close(app, &errors);
 }
 
-static void test_center_uses_the_size_tk_reports(void)
+/* ---- the view: the sprite in the middle of the drawing area (the user's ruling of 2026-11-28) ---- */
+
+static bool canvas_wh(App *app, int64_t *w, int64_t *h)
+{
+    TKC(app->tk, "winfo", "width", app->canvas);
+    bool ok = tkc_result_int(app->tk, w);
+    TKC(app->tk, "winfo", "height", app->canvas);
+    return tkc_result_int(app->tk, h) && ok && *w > 1 && *h > 1;
+}
+
+/* The sprite's rectangle (its middle and size), read from the canvas's image item; false when no sprite is drawn. */
+static bool sprite_rect(App *app, double *mx, double *my, int64_t *iw, int64_t *ih)
+{
+    Tkc *tk = app->tk;
+    TKC(tk, app->canvas, "find", "all");
+    StrList items = tkc_result_list(tk);
+    bool found = false;
+    for (size_t i = 0; i < items.n && !found; i++) {
+        TKC(tk, app->canvas, "type", items.v[i]);
+        if (strcmp(tkc_result(tk), "image")) continue;
+        TKC(tk, app->canvas, "itemcget", items.v[i], "-image");
+        char *img = util_xstrdup(tkc_result(tk));
+        int64_t w = 0, h = 0;
+        TKC(tk, "image", "width", img);
+        CHECK(tkc_result_int(tk, &w));
+        TKC(tk, "image", "height", img);
+        CHECK(tkc_result_int(tk, &h));
+        free(img);
+        TKC(tk, app->canvas, "coords", items.v[i]);
+        StrList c = tkc_result_list(tk);
+        if (c.n == 2) {
+            *mx = strtod(c.v[0], NULL) + (double)w / 2.0;
+            *my = strtod(c.v[1], NULL) + (double)h / 2.0;
+            *iw = w;
+            *ih = h;
+            found = true;
+        }
+        strlist_free(&c);
+    }
+    strlist_free(&items);
+    return found;
+}
+
+static int64_t sprite_width(App *app)
+{
+    int64_t iw = 0, ih = 0;
+    double mx = 0.0, my = 0.0;
+    CHECK(sprite_rect(app, &mx, &my, &iw, &ih));
+    return iw;
+}
+
+static bool sprite_is_centred(App *app)
+{
+    int64_t w = 0, h = 0, iw = 0, ih = 0;
+    double mx = 0.0, my = 0.0;
+    if (!canvas_wh(app, &w, &h) || !sprite_rect(app, &mx, &my, &iw, &ih)) return false;
+    bool centred = dbl_near(mx, (double)w / 2.0, 1.0) && dbl_near(my, (double)h / 2.0, 1.0);
+    if (!centred)
+        fprintf(stderr, "app_canvas: sprite middle (%.1f, %.1f) on a %lldx%lld canvas\n", mx, my, (long long)w,
+                (long long)h);
+    return centred;
+}
+
+/* What Tk sends a mapped canvas; a withdrawn root's gets none by itself. A canvas that was never mapped has no
+ * window to take an event until "winfo id" makes one (which shows nothing). */
+static void send_configure(App *app)
+{
+    TKC(app->tk, "winfo", "id", app->canvas);
+    TKC(app->tk, "event", "generate", app->canvas, "<Configure>");
+}
+
+/* Gives the canvas of a withdrawn root another real size and delivers the event. */
+static void resize_canvas(App *app, int dw, int dh)
+{
+    int64_t w0 = 0, h0 = 0, w1 = 0, h1 = 0;
+    CHECK(canvas_wh(app, &w0, &h0));
+    char sw[24], sh[24];
+    snprintf(sw, sizeof sw, "%lld", (long long)(w0 + dw));
+    snprintf(sh, sizeof sh, "%lld", (long long)(h0 + dh));
+    TKC(app->tk, "place", app->canvas, "-x", "0", "-y", "0", "-width", sw, "-height", sh);
+    tkc_update(app->tk);
+    CHECK(canvas_wh(app, &w1, &h1));
+    CHECK_INT_EQ(w1, w0 + dw);
+    CHECK_INT_EQ(h1, h0 + dh);
+    send_configure(app);
+}
+
+static void pan_by(App *app, double dx, double dy)
+{
+    app_on_canvas_pan_start(app, 100.0, 120.0);
+    app_on_canvas_pan_move(app, 100.0 + dx, 120.0 + dy);
+}
+
+static bool origin_is(const App *app, double x, double y)
+{
+    bool same = dbl_near(app->origin_px_x, x, 1e-9) && dbl_near(app->origin_px_y, y, 1e-9);
+    if (!same)
+        fprintf(stderr, "app_canvas: origin (%.2f, %.2f), expected (%.2f, %.2f)\n", app->origin_px_x,
+                app->origin_px_y, x, y);
+    return same;
+}
+
+/* The app as the user gets it: character 00 loaded before the canvas had a size, then the first real size. */
+static App *open_sized(int *errors)
+{
+    App *app = app_test_open(errors);
+    if (!app) {
+        CHECK(0);
+        return NULL;
+    }
+    tkc_update(app->tk);
+    send_configure(app);
+    return app;
+}
+
+static void test_a_load_before_the_canvas_has_a_size_is_centred_by_the_first_one(void)
+{
+    int errors = 0;
+    App *app = app_test_open(&errors);
+    if (!app) {
+        CHECK(0);
+        return;
+    }
+    CHECK(app->char_data != NULL && app->pl_archive != NULL);
+    int64_t w = 0, h = 0;
+    CHECK(!canvas_wh(app, &w, &h));
+    CHECK(origin_is(app, 280.0, 380.0)); /* nothing was measured */
+    app_center_canvas(app);
+    CHECK(origin_is(app, 280.0, 380.0));
+
+    tkc_update(app->tk);
+    CHECK(canvas_wh(app, &w, &h));
+    send_configure(app);
+    CHECK(sprite_is_centred(app));
+    app_test_close(app, &errors);
+}
+
+static void test_center_puts_the_middle_of_the_sprite_on_the_middle_of_the_canvas(void)
+{
+    int errors = 0;
+    App *app = open_sized(&errors);
+    if (!app) return;
+    const int chars[] = {0x00, 0x1E, 0x22};
+    for (size_t i = 0; i < sizeof chars / sizeof chars[0]; i++) {
+        CHECK(app_test_load_char(app, chars[i]));
+        CHECK(sprite_is_centred(app)); /* a load centres */
+        app->origin_px_x = 999.0;
+        app->origin_px_y = 888.0;
+        app_center_canvas(app);
+        CHECK(sprite_is_centred(app));
+    }
+    /* no sprite to measure: the Python's placement, on the real size */
+    int64_t w = 0, h = 0;
+    CHECK(canvas_wh(app, &w, &h));
+    CGFrame *fr = app_current_frame(app);
+    CHECK(fr != NULL);
+    if (fr) {
+        int64_t spr = fr->spr;
+        fr->spr = -1;
+        app_center_canvas(app);
+        CHECK(dbl_near(app->origin_px_x, (double)w * 0.45, 1e-12));
+        CHECK(dbl_near(app->origin_px_y, (double)h * 0.78, 1e-12));
+        fr->spr = spr;
+    }
+    app_test_close(app, &errors);
+}
+
+static void test_the_view_follows_the_area_until_a_pan_by_hand(void)
+{
+    int errors = 0;
+    App *app = open_sized(&errors);
+    if (!app) return;
+    resize_canvas(app, 160, -60);
+    CHECK(sprite_is_centred(app));
+
+    /* a press and a motion that goes nowhere is no pan */
+    pan_by(app, 0.0, 0.0);
+    resize_canvas(app, -90, 40);
+    CHECK(sprite_is_centred(app));
+
+    double x = app->origin_px_x, y = app->origin_px_y;
+    pan_by(app, 37.0, -21.0);
+    CHECK(origin_is(app, x + 37.0, y - 21.0));
+    resize_canvas(app, 120, 80);
+    CHECK(origin_is(app, x + 37.0, y - 21.0));
+    app_key_zoom_in(app);
+    CHECK(origin_is(app, x + 37.0, y - 21.0));
+    app_key_zoom_out(app);
+    send_configure(app);
+    CHECK(origin_is(app, x + 37.0, y - 21.0));
+
+    app_center_canvas(app); /* Center View */
+    CHECK(sprite_is_centred(app));
+    resize_canvas(app, -70, -30);
+    CHECK(sprite_is_centred(app));
+
+    pan_by(app, 25.0, 25.0);
+    CHECK(app_test_load_char(app, 0x1E)); /* a load makes the view automatic again */
+    CHECK(sprite_is_centred(app));
+    resize_canvas(app, 50, 50);
+    CHECK(sprite_is_centred(app));
+    app_test_close(app, &errors);
+}
+
+static void test_zoom_and_aspect_centre_an_automatic_view(void)
+{
+    int errors = 0;
+    App *app = open_sized(&errors);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    app_key_zoom_in(app);
+    CHECK(sprite_is_centred(app));
+    app_key_zoom_out(app);
+    app_key_zoom_out(app);
+    CHECK(sprite_is_centred(app));
+
+    char *aspect = app_test_find_by_var(tk, ".", "TCheckbutton", app->var_aspect_43);
+    CHECK(aspect != NULL);
+    for (int i = 0; aspect && i < 2; i++) {
+        TKC(tk, aspect, "invoke");
+        CHECK(sprite_is_centred(app));
+    }
+
+    char *spin = app_test_find_by_var(tk, ".", "TSpinbox", app->var_zoom);
+    CHECK(spin != NULL);
+    if (spin) {
+        TKC(tk, "event", "generate", spin, "<<Increment>>"); /* the arrow */
+        CHECK(sprite_is_centred(app));
+        int64_t at_old_zoom = sprite_width(app);
+        tkc_var_set(tk, app->var_zoom, "5"); /* typed, then the box is left */
+        TKC(tk, "event", "generate", spin, "<FocusOut>");
+        int64_t at_5 = sprite_width(app);
+        CHECK(at_5 > at_old_zoom);
+        CHECK(sprite_is_centred(app));
+
+        /* leaving the box with the zoom unchanged moves nothing, on another frame either */
+        double x = app->origin_px_x, y = app->origin_px_y;
+        app_next_frame(app);
+        TKC(tk, "event", "generate", spin, "<FocusOut>");
+        CHECK(origin_is(app, x, y));
+
+        pan_by(app, 11.0, 12.0);
+        tkc_var_set(tk, app->var_zoom, "2"); /* typed after a pan: drawn at the new size, nothing moves */
+        TKC(tk, "event", "generate", spin, "<FocusOut>");
+        CHECK(sprite_width(app) < at_5);
+        CHECK(origin_is(app, x + 11.0, y + 12.0));
+        TKC(tk, "event", "generate", spin, "<<Increment>>");
+        CHECK(origin_is(app, x + 11.0, y + 12.0));
+        if (aspect) TKC(tk, aspect, "invoke");
+        CHECK(origin_is(app, x + 11.0, y + 12.0));
+    }
+    free(spin);
+    free(aspect);
+    app_test_close(app, &errors);
+}
+
+/* Where the axis is from the middle of the canvas: what a layout resize must keep. */
+static bool axis_from_middle(App *app, double *x, double *y)
+{
+    int64_t w = 0, h = 0;
+    if (!canvas_wh(app, &w, &h)) return false;
+    *x = app->origin_px_x - (double)w / 2.0;
+    *y = app->origin_px_y - (double)h / 2.0;
+    return true;
+}
+
+static bool axis_is(App *app, double x, double y)
+{
+    double ax = 0.0, ay = 0.0;
+    bool same = axis_from_middle(app, &ax, &ay) && dbl_near(ax, x, 1e-9) && dbl_near(ay, y, 1e-9);
+    if (!same) fprintf(stderr, "app_canvas: axis (%.2f, %.2f) from the middle, expected (%.2f, %.2f)\n", ax, ay, x, y);
+    return same;
+}
+
+/* Every frame of the current move, a step back, a tick and some playback. True while the axis kept its place from the
+ * middle of the canvas, which a withdrawn root's layout may resize between two moves. */
+static bool axis_stands_still_while_the_frames_run(App *app, double x, double y)
+{
+    size_t n = 0;
+    CGFrame **frs = app_current_frames(app, &n);
+    free(frs);
+    bool still = n > 0;
+    for (size_t i = 0; i < n && still; i++) {
+        app_next_frame(app);
+        tkc_update(app->tk);
+        still = axis_is(app, x, y);
+    }
+    app_prev_frame(app);
+    app_next_tick(app);
+    app_test_clock_set(100.0);
+    app_test_clock_step(0.1);
+    app_toggle_play(app);
+    app_test_pump(app->tk, 200);
+    app_stop_play(app);
+    return still && axis_is(app, x, y);
+}
+
+static void test_frames_and_moves_never_move_the_axis(void)
+{
+    int errors = 0;
+    App *app = open_sized(&errors);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x1E));
+    double x = 0.0, y = 0.0;
+    CHECK(axis_from_middle(app, &x, &y));
+    double ox = app->origin_px_x, oy = app->origin_px_y;
+    app_next_frame(app); /* no update: nothing resizes the canvas */
+    app_next_tick(app);
+    CHECK(origin_is(app, ox, oy));
+    CHECK(axis_stands_still_while_the_frames_run(app, x, y));
+    CHECK(pick_frame_with_atck_box(app));
+    tkc_update(app->tk);
+    CHECK(axis_is(app, x, y));
+    CHECK(axis_stands_still_while_the_frames_run(app, x, y));
+    resize_canvas(app, 90, -50); /* with another sprite up than the one the view was centred on */
+    CHECK(axis_is(app, x, y));
+    app_test_close(app, &errors);
+}
+
+/* The one test that shows its window: only a mapped canvas gets Tk's own <Configure>, and only a mapped window of a
+ * fixed size shows that picking other moves and stepping frames leave the origin itself alone. */
+static void test_a_shown_window_centres_the_sprite_by_itself(void)
 {
     int errors = 0;
     App *app = app_test_open(&errors);
@@ -458,20 +779,38 @@ static void test_center_uses_the_size_tk_reports(void)
         return;
     }
     Tkc *tk = app->tk;
-    TKC(tk, "winfo", "width", app->canvas);
-    int64_t cw = 0;
-    CHECK(tkc_result_int(tk, &cw));
-    TKC(tk, "winfo", "height", app->canvas);
-    int64_t ch = 0;
-    CHECK(tkc_result_int(tk, &ch));
-    if (!cw) cw = 680;
-    if (!ch) ch = 520;
+    TKC(tk, "wm", "deiconify", ".");
+    app_test_pump(tk, 200);
+    TKC(tk, "winfo", "viewable", app->canvas);
+    CHECK_STR_EQ(tkc_result(tk), "1");
+    CHECK(sprite_is_centred(app));
 
-    app->origin_px_x = 999.0;
-    app->origin_px_y = 888.0;
-    app_center_canvas(app);
-    CHECK(dbl_near(app->origin_px_x, (double)cw * 0.45, 1e-12));
-    CHECK(dbl_near(app->origin_px_y, (double)ch * 0.78, 1e-12));
+    int64_t w0 = 0, h0 = 0, w1 = 0, h1 = 0;
+    CHECK(canvas_wh(app, &w0, &h0));
+    TKC(tk, "wm", "geometry", ".", "1300x800");
+    app_test_pump(tk, 200);
+    CHECK(canvas_wh(app, &w1, &h1));
+    CHECK(w1 != w0 || h1 != h0);
+    CHECK(sprite_is_centred(app));
+
+    CHECK(app_test_load_char(app, 0x1E));
+    app_test_pump(tk, 100);
+    CHECK(sprite_is_centred(app));
+    double x = app->origin_px_x, y = app->origin_px_y;
+    for (size_t i = 1; i <= 4 && i * 20 < app->filtered_actions.n; i++) {
+        app_select_action(app, app->filtered_actions.v[i * 20], true);
+        app_test_pump(tk, 20);
+        CHECK(origin_is(app, x, y));
+    }
+    CHECK(pick_frame_with_atck_box(app));
+    app_test_pump(tk, 20);
+    for (int i = 0; i < 6; i++) {
+        app_next_frame(app);
+        tkc_update(tk);
+        CHECK(origin_is(app, x, y));
+    }
+
+    TKC(tk, "wm", "withdraw", ".");
     app_test_close(app, &errors);
 }
 
@@ -1261,7 +1600,12 @@ void suite_app_canvas(void)
     test_a_press_that_does_not_move_pushes_no_undo();
     test_the_throw_box_is_drawn_purple_and_dashed_with_its_label();
     test_aspect_scales_follow_the_zoom_and_the_4_3_box();
-    test_center_uses_the_size_tk_reports();
+    test_a_load_before_the_canvas_has_a_size_is_centred_by_the_first_one();
+    test_center_puts_the_middle_of_the_sprite_on_the_middle_of_the_canvas();
+    test_the_view_follows_the_area_until_a_pan_by_hand();
+    test_zoom_and_aspect_centre_an_automatic_view();
+    test_frames_and_moves_never_move_the_axis();
+    test_a_shown_window_centres_the_sprite_by_itself();
     test_slot_helpers();
     test_dots_rect_mirrors_with_face_right();
     test_handles_and_boxes_are_hit_in_the_python_order();
