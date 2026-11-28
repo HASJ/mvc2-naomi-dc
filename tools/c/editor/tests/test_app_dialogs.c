@@ -1504,6 +1504,72 @@ static void test_open_windows_survive_the_teardown(void)
     free(dir);
 }
 
+/* ---- tests: the theme ---- */
+
+/* The window's own background and, where it has a file list, the list's pane: the theme's bg, which is what the
+ * editor's other scrolling panes have. */
+static void check_window_colours(App *app, const char *win, const char *pane, const char *bg)
+{
+    Tkc *tk = app->tk;
+    tkc_update(tk);
+    CHECK_STR_EQ(R(win, "cget", "-background"), bg);
+    if (!pane) return;
+    CHECK_STR_EQ(R(pane, "cget", "-background"), bg);
+    CHECK(app->scrollers.n > 1);
+    CHECK_STR_EQ(R(scrollable_frame_canvas(app->scrollers.v[0]), "cget", "-background"), bg);
+}
+
+/* opened in each theme, changed to the other and back while open */
+static void check_follows_the_theme(App *app, bool git)
+{
+    static const char *const modes[2] = {"dark", "light"};
+    for (int first = 0; first < 2; first++) {
+        app_set_theme(app, modes[first]);
+        BackupWin b = {0};
+        GitWin g = {0};
+        char *pane = NULL;
+        const char *win = NULL;
+        if (git) {
+            g = open_git(app);
+            if (git_win_ok(&g)) {
+                win = g.win;
+                pane = find(app->tk, g.win, "Canvas", NULL, NULL);
+                CHECK(pane != NULL);
+            }
+        } else {
+            b = open_backups(app);
+            win = b.win;
+        }
+        for (int step = 0; win && step < 3; step++) {
+            const char *mode = modes[(first + step) % 2];
+            if (step) app_set_theme(app, mode);
+            check_window_colours(app, win, pane, strcmp(mode, "dark") ? theme_light("bg") : theme_dark("bg"));
+        }
+        if (win) tkc_destroy(app->tk, win);
+        free(pane);
+        git_win_free(&g);
+        backup_win_free(&b);
+    }
+}
+
+static void test_the_dialogs_follow_the_theme(void)
+{
+    char *dir = mini_repo("theme");
+    if (!dir) return;
+    put(dir, "notes.txt", "changed\n");
+    int errors;
+    Hooks h;
+    App *app = open_at(dir, &h, &errors);
+    if (app) {
+        check_follows_the_theme(app, false);
+        check_follows_the_theme(app, true);
+        CHECK_INT_EQ(h.msgs.n, 0);
+        close_app(app, &h, &errors);
+    }
+    remove_tree(dir);
+    free(dir);
+}
+
 /* ---- the suite ---- */
 
 /* name in UTF-8; NULL value: unset */
@@ -1628,6 +1694,7 @@ void suite_app_dialogs(void)
         test_commit_files_uses_only_selected_paths();
         test_a_folder_that_is_no_repository_opens_no_window();
         test_a_closed_window_leaves_nothing_and_opens_again();
+        test_the_dialogs_follow_the_theme();
         test_open_windows_survive_the_teardown();
     } else {
         fprintf(stderr, "app_dialogs: git reaches a repository above %s: no git test run\n", scratch_base);

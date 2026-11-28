@@ -8,6 +8,8 @@
  * - Under a withdrawn root (the tests) the window is withdrawn before it gets its geometry and its grab.
  * - The file list of the git window is in app->scrollers while the window lives, so a theme change recolours it;
  *   app.py leaves that ScrollableFrame out of _scrollers.
+ * - The user's ruling of 2026-11-28 (dark theme): both windows have the theme's bg, from the start and after a theme
+ *   change, and so has the file list from the start; app.py gives neither a colour.
  * - A window destroyed while "Confirm Restore" is up restores nothing.
  * - Where app.py raises (a backup or git call, a character id without a name), the C dies with the error's class and
  *   text, which the bridge's error handler shows; a restore after which the character cannot be loaded stops there,
@@ -87,6 +89,20 @@ static void close_dialog(void *ctx)
     tkc_destroy(d->app->tk, d->win);
 }
 
+/* ttk draws no background for a toplevel: its own shows round the children packed with a margin */
+static void dialog_background(AppDialog *d)
+{
+    TKC(d->app->tk, d->win, "configure", "-background", theme_c(d->app->theme, "bg"));
+}
+
+/* ttk sends this once a theme's styles are in place; the window's binding gets its children's events too */
+static bool ev_dialog_theme_changed(void *ctx, const TkcEvent *ev)
+{
+    AppDialog *d = ctx;
+    if (!strcmp(ev->widget, d->win)) dialog_background(d);
+    return false;
+}
+
 /* tk.Toplevel(self.root) with its title, geometry, transient and grab */
 static AppDialog *dialog_new(App *app, const char *stem, const char *title, const char *geometry)
 {
@@ -97,6 +113,8 @@ static AppDialog *dialog_new(App *app, const char *stem, const char *title, cons
     d->next = app->dialogs;
     app->dialogs = d;
     tkc_on_destroy(tk, d->win, on_dialog_destroy, d);
+    dialog_background(d);
+    tkc_bind(tk, d->win, "<<ThemeChanged>>", false, ev_dialog_theme_changed, d);
     TKC(tk, "wm", "protocol", d->win, "WM_DELETE_WINDOW", tkc_command(tk, d->win, close_dialog, d));
     if (TKC_TRY(tk, "wm", "state", ".") && !strcmp(tkc_result(tk), "withdrawn")) TKC(tk, "wm", "withdraw", d->win);
     TKC(tk, "wm", "title", d->win, title);
@@ -462,6 +480,7 @@ static void files_and_diff(AppDialog *d)
     d->scroller = scrollable_frame_new(tk, left);
     TKC(tk, "pack", scrollable_frame_path(d->scroller), "-fill", "both", "-expand", "1");
     VEC_PUSH(&app->scrollers, d->scroller);
+    scrollable_frame_recolor(d->scroller, theme_c(app->theme, "bg")); /* a theme change reaches it through the list */
     tkc_on_destroy(tk, scrollable_frame_path(d->scroller), forget_scroller, d);
     d->file_vars = util_xcalloc(d->status.n ? d->status.n : 1, sizeof *d->file_vars);
     for (size_t i = 0; i < d->status.n; i++) {
