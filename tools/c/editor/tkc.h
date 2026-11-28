@@ -51,7 +51,8 @@ const char *tkc_widget(Tkc *tk, const char *widget_cmd, const char *parent, cons
  * ("" too) deletes no command. Inside a callback the commands are deleted at idle (see tkc_command). */
 void tkc_destroy(Tkc *tk, const char *path);
 
-/* Variables: the Python attribute self.var_x is tkc_var(tk, "var_x"). A read or write that Tcl refuses is
+/* Variables: the Python attribute self.var_x of the app is tkc_var(tk, "x") (app_vars.c; the name tooltips_apply
+ * looks up), a widget's own variable has the name its module gives it. A read or write that Tcl refuses is
  * util_die("tk: <message>"). */
 const char *tkc_var(Tkc *tk, const char *name); /* "::mv::<name>", set to ""; a name in use gets ".2", ".3", ... */
 void tkc_var_set(Tkc *tk, const char *var, const char *value);

@@ -1,22 +1,34 @@
-/* The shell of the move editor (tools/move_editor/app.py, the window without its panels): the main window with its
- * menus, toolbar, status bar and five empty workspaces, the light and dark theme, and the state remembered between
- * runs. A menu entry or button whose command belongs to a later stage sets the status line to
- * "Not built yet: <label>."; File > Quit, View > Workspace and View > Theme work.
+/* The move editor's App (tools/move_editor/app.py's MoveEditorApp): one flat struct and the functions its sections call
+ * across files.
+ *
+ * The shell (app_shell.c, stages 1 and 2) is the main window with its menus, toolbar, status bar and five empty
+ * workspaces, the light and dark theme, and the state remembered between runs. A menu entry or button whose command
+ * belongs to a later stage sets the status line to "Not built yet: <label>."; File > Quit, View > Workspace and
+ * View > Theme work.
+ *
+ * The other sections each have one C file (the port plan's table) and declare their fields in their own
+ * app_<section>_fields.inc (char_panel_fields.inc for char_panel.c), included inside struct App below. The state of
+ * __init__ and the variables of _init_vars are app_vars_fields.inc, set by app_vars_init. A section that a later task
+ * fills is a stub file until then: its functions do nothing (a bool gives false, a pointer NULL), and one the user
+ * reaches from a menu, a button or a key sets "Not built yet: <its menu label>." as the shell's own entries do. Every
+ * section has a free hook, app_<section>_free, which app_free runs (the stage 6 sections first, stage 3 last), then
+ * app_vars_free.
  *
  * Where the C differs from the Python:
  *   - _on_theme reaches the shell (theme_recolor(th, "."), var_theme) and updates tooltip colours
  *     (tips_set_colors with tip_bg / tip_fg); toolbar and status bar tooltips, tooltips_apply and key_add_hints run
  *     during app_new; Help > Keyboard Shortcuts opens key_help, while Find, Go to and Move tree menu entries keep
  *     "Not built yet: <label>." until Stage 3 mounts move_tree;
- *   - app_new sets the character box and the status bar to character 00 without loading its data (load_char is a later
- *     stage), and a remembered character does the same;
+ *   - app_new sets the character box and the status bar to character 00 without loading its data (app_load_char is
+ *     not called yet), and a remembered character does the same;
  *   - the four remembered keys no panel applies yet (tree_search, inspector, folded, sashes) are kept as read
  *     (state_kept) and written back unchanged by app_state_snapshot;
  *   - a character picked in the toolbar's box sets the same three things; a palette or a form picked sets the status
  *     line to "Not built yet: Palette." or "Not built yet: Form.";
  *   - the menubar is made with -tearoff 0: tk.Menu(root) has no tear-off entry under the Tk 9 the Python editor runs
  *     on, while Tk 8.6 adds one at index 0 by default, which would move every entry of the menubar by one;
- *   - no keyboard shortcut is bound yet (_bind_shortcuts is Stage 3); the menus show the keymap's accelerators;
+ *   - no keyboard shortcut is bound yet (app_bind_shortcuts is not called yet); the menus show the keymap's
+ *     accelerators;
  *   - a remembered zoomed window is zoomed at once only when the root is in the normal state: a withdrawn or iconic
  *     root (the tests, a hidden or minimised start) would be shown by "wm state . zoomed" (it waits: see below);
  *   - app_find_repo_root tries the folder three above the program's folder (tools/c/build/move_editor.exe gives the
@@ -33,23 +45,103 @@
  *     mapped, anything else shows it as run_gui does. A hidden start reads the state and never writes it
  *     (state_path is NULL after the restore);
  *   - with no stderr handle (started from a console without a redirection), the error lines of app_run_gui and a die
- *     before the main loop attach to the parent's console first (app_attach_console).
+ *     before the main loop attach to the parent's console first (app_attach_console);
+ *   - a Tk variable is "::mv::<the attribute without var_>" ("::mv::char", "::mv::hd_damage"); the two dicts and the
+ *     list of _init_vars are arrays: var_show_layer[i] is "::mv::show_layer_<APP_BOX_SLOT_ORDER[i]>" and
+ *     var_whiff_normal[i] "::mv::whiff_normal_<i>" (Python's have tkinter's PY_VAR names, so no tooltip finds them;
+ *     tooltips_apply finds none for these names either).
  *
- * The const char * fields of App (paths and variable names, plus goto_/help_ window paths and variable names while
- * open) and the menu of app_menu_entry belong to the Tkc and live until tkc_free; tips belongs to App. */
+ * Ownership: the const char * fields of App (widget paths and variable names, plus goto_/help_ window paths and
+ * variable names while open) and the menu of app_menu_entry belong to the Tkc and live until tkc_free; tips belongs to
+ * App. Each .inc says what its fields own; a value of a type a section defines (an incomplete struct below) is freed
+ * by that section's free hook. */
 #ifndef MVC2EDITOR_APP_H
 #define MVC2EDITOR_APP_H
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 
+#include "app_fields.h"
+#include "backup_git.h"
+#include "c_data.h"
+#include "editor_data.h"
+#include "gen_page.h"
+#include "move_catalog.h"
 #include "move_tree_view.h"
+#include "pl_dat.h"
+#include "proc.h"
 #include "pyjson.h"
+#include "src_stage.h"
+#include "state_groups.h"
 #include "theme.h"
 #include "tkc.h"
 #include "tooltip.h"
+#include "util.h"
 
-typedef struct App { /* MoveEditorApp; later stages add their fields */
+/* ---- the types the fields use ---- */
+
+/* _EditorSnapshot (app.py:306-330): defined in app_undo.c */
+typedef struct EditorSnapshot EditorSnapshot;
+typedef VEC(EditorSnapshot *) AppSnapshots;
+
+/* One row of the Move dropdown (_move_dd): kind "none", "head", "move" or "other" (static strings); head is the
+ * category of a "head" row (static); em is the EditorMove of a "move" row (into editor_moves), mv the catalog move of
+ * an "other" row (into char_catalog). */
+typedef struct {
+    const char *kind;
+    const char *head;
+    const EdMove *em;
+    const McMove *mv;
+} AppMoveDdRow;
+typedef VEC(AppMoveDdRow) AppMoveDdRows;
+
+/* One item of edited_whiffs, the dict (file_path, line_no) -> (WhiffGaugeEntry, amount), in insertion order: file_path
+ * is owned, entry points into char_data->whiff_gauges. */
+typedef struct {
+    char *file_path;
+    int64_t line_no;
+    WhiffGaugeEntry *entry;
+    int64_t amount;
+} AppEditedWhiff;
+typedef VEC(AppEditedWhiff) AppEditedWhiffs;
+
+/* One item of plain_redirect, the dict (group, anim) a plain normal really plays -> the catalog's (fgrp, level) */
+typedef struct {
+    int64_t group, anim;
+    int64_t fgrp, level;
+} AppPlainRedirect;
+typedef VEC(AppPlainRedirect) AppPlainRedirects;
+
+/* One item of box_screen_rects, the dict slot -> (x0, y0, x1, y1), in insertion order; slot is an APP_BOX_SLOT_ORDER
+ * string */
+typedef struct {
+    const char *slot;
+    double x0, y0, x1, y1;
+} AppBoxRect;
+typedef VEC(AppBoxRect) AppBoxRects;
+
+/* _box_burst (key_actions.py:33): (undo snapshot, time, (frame_idx, slot, what)); active false is None. snap is only
+ * compared with the top of undo_stack; slot and what are static strings. */
+typedef struct {
+    bool active;
+    const EditorSnapshot *snap;
+    double time;
+    int64_t frame_idx;
+    const char *slot;
+    const char *what;
+} AppBoxBurst;
+
+typedef VEC(ScrollableFrame *) AppScrollers;
+
+/* BOX_COLORS (app.py:150-159), in the order of BOX_SLOT_ORDER */
+typedef struct {
+    const char *slot, *color, *label;
+} AppBoxColor;
+
+typedef struct App { /* MoveEditorApp */
+    /* the shell (app_shell.c, stages 1 and 2) */
     Tkc *tk;
     Theme *theme;
     char *repo_root;
@@ -60,14 +152,36 @@ typedef struct App { /* MoveEditorApp; later stages add their fields */
     PyJson *state_kept;             /* the remembered keys this stage cannot apply: see above */
     const char *cb_char, *cb_pal, *frm_form, *cb_form, *btn_undo, *btn_redo, *btn_save, *btn_test_game;
     const char *status_lbl, *progress_bar;
-    const char *var_status, *var_theme, *var_char, *var_palette, *var_form, *var_update_ml;
     const char *var_sb_char, *var_sb_dirty, *var_sb_version;
     Tips *tips;
     MoveTreeView *move_tree; /* NULL until the Move workspace is built (stage 3); the tests set one */
     const char *goto_win, *goto_var, *goto_entry, *goto_list, *help_win, *help_text; /* NULL while closed */
     MtvMatches goto_rows;                                                            /* _goto_rows */
-    /* _menu_items and _menu_keys: private to app_shell.c behind the three functions below */
+    /* _menu_items and _menu_keys: private to app_shell.c behind app_menu_entry, app_menu_has_key, app_menu_state */
+
+    /* the sections, in the order of the port plan's table */
+#include "app_vars_fields.inc"
+#include "app_nav_fields.inc"
+#include "app_undo_fields.inc"
+#include "app_tree_fields.inc"
+#include "app_keys_fields.inc"
+#include "app_canvas_fields.inc"
+#include "app_boxes_fields.inc"
+#include "app_dock_fields.inc"
+#include "app_inspector_fields.inc"
+#include "app_hit_data_fields.inc"
+#include "app_cancel_fields.inc"
+#include "char_panel_fields.inc"
+#include "app_assists_fields.inc"
+#include "app_movelist_fields.inc"
+#include "app_gauge_fields.inc"
+#include "app_save_fields.inc"
+#include "app_jobs_fields.inc"
+#include "app_test_game_fields.inc"
+#include "app_dialogs_fields.inc"
 } App;
+
+/* ---- app_shell.c, stages 1 and 2 ---- */
 
 /* "Move", "Character", "Assists & Timers", "Movelist", "Gauge tables" */
 extern const char *const APP_WORKSPACE_TITLES[5];
@@ -79,9 +193,11 @@ extern bool (*app_theme_uses_dark)(void);
 char *app_find_repo_root(const char *start);
 /* MoveEditorApp(root, repo): builds the window on tk, reads no state. A Tcl error is util_die("tk: ..."). */
 App *app_new(Tkc *tk, const char *repo_root);
-void app_free(App *app); /* no Tk call: before tkc_free with no event in between, or after it; NULL allowed */
-void app_set_status(App *app, const char *text);
-void app_set_theme(App *app, const char *mode); /* View > Theme; the status line names the mode */
+/* No Tk call but tkc_after_cancel of the App's timers (nothing once tkc_free has run): before tkc_free with no event
+ * in between, or after it; NULL allowed. */
+void app_free(App *app);
+void app_set_status(App *app, const char *text); /* set_status: var_status, then app_refresh_statusbar */
+void app_set_theme(App *app, const char *mode);  /* View > Theme; the status line names the mode */
 bool app_menu_entry(const App *app, const char *name, const char **menu, int *index); /* _menu_items[name] */
 bool app_menu_has_key(const App *app, const char *key_id);                           /* key_id in _menu_keys */
 void app_menu_state(App *app, const char *name, bool enabled); /* an unknown name is nothing */
@@ -101,5 +217,186 @@ int app_run_gui(const char *repo_root, int char_id);
 /* A program of the GUI subsystem started from a console without a redirection has no standard handles: stream (stdout
  * or stderr) is reopened on the console of the parent, when it has one. Nothing when the handle exists. */
 void app_attach_console(FILE *stream);
+/* f"{char_id:02X}: {name}" with the name of CHAR_BY_ID, else f"{char_id:02X}: pl{char_id:02x}" (app.py:2297-2298);
+ * malloc'ed */
+char *app_char_label(int char_id);
+
+/* ---- app_vars.c, stage 3 (Task 3.4): the constants of app.py:149-191 the sections share, and the state ---- */
+
+extern const AppBoxColor APP_BOX_COLORS[8];      /* BOX_COLORS */
+extern const char *const APP_BOX_SLOT_ORDER[8];  /* BOX_SLOT_ORDER */
+extern const char *const APP_LIVE_COLS[5];       /* LIVE_COLS: "st", "act", "rec", "hit", "blk" */
+enum { APP_LIVE_DEBOUNCE_MS = 150 };             /* LIVE_DEBOUNCE_MS */
+extern const char *const APP_LIVE_DIFF_BG;       /* LIVE_DIFF_BG: "#ffb3b3" */
+/* The state of __init__ (app.py:345-448) and _init_vars with the choice models (451-459): parses the bounce rules,
+ * the cancel rules and the whiff gauge table of repo_root, makes every Tk variable once with its Python default. Run
+ * once by app_new, after the theme and before the widgets. */
+void app_vars_init(App *app);
+void app_vars_free(App *app); /* frees what app_vars_fields.inc owns; cancels live_after_id and play_after_id */
+
+/* ---- app_nav.c, stage 3 (Task 3.5): loading a character and the navigation ---- */
+
+bool app_load_char(App *app, int char_id, bool prompt_dirty);
+void app_set_form(App *app, int form_idx);
+void app_refresh_action_list(App *app, bool keep_current);
+bool app_jump_to_state(App *app, int64_t group, int64_t anim_idx, bool sync_hit);
+void app_refresh_move_dropdown(App *app);
+void app_refresh_version_dropdown(App *app);
+void app_pick_editor_move(App *app, const EdMove *em);
+void app_select_catalog_move(App *app, const McMove *mv);
+void app_set_version(App *app, const char *vkey);
+void app_sync_hit_from_action(App *app, const ActionEntry *act);
+void app_select_action(App *app, const ActionEntry *act, bool sync_hit);
+void app_refresh_atck_dropdown(App *app);
+void app_select_atck_no(App *app, int64_t atck_no, bool from_sync);
+void app_add_hit_data_entry(App *app);
+void app_refresh_statusbar(App *app);
+StrList app_unsaved_areas(const App *app); /* the caller frees it */
+bool app_overrides_dirty(const App *app);
+void app_on_char_selected(App *app);
+void app_on_palette_selected(App *app);
+void app_on_form_selected(App *app);
+void app_on_hit_row_spin(App *app);
+void app_nav_free(App *app);
+
+/* ---- app_undo.c, stage 3 (Task 3.6): snapshots, undo and redo, Discard Action ---- */
+
+EditorSnapshot *app_capture_snapshot(App *app);
+void app_snapshot_free(EditorSnapshot *snap); /* NULL allowed */
+void app_restore_snapshot(App *app, const EditorSnapshot *snap);
+void app_push_undo(App *app);
+void app_update_undo_buttons(App *app);
+void app_undo(App *app);
+void app_redo(App *app);
+void app_discard_selected_action(App *app);
+void app_undo_free(App *app);
+
+/* ---- app_tree.c, stage 3 (Task 3.7): the Move workspace's panes, sashes, tree foot and move tree ---- */
+
+void app_build_move_workspace(App *app, const char *page);
+void app_populate_move_tree(App *app);
+void app_sync_tree_highlight(App *app);
+bool app_apply_saved_sashes(App *app);
+void app_read_sashes(App *app, PyJson *sashes_obj);
+void app_tree_free(App *app);
+
+/* ---- app_keys.c, stage 3 (Task 3.7): the key dispatcher, the panes, the state step ---- */
+
+void app_bind_shortcuts(App *app);
+bool app_press_key(App *app, const char *spec, const char *widget, unsigned state);
+void app_cycle_pane(App *app, int delta);
+void app_step_state(App *app, int delta);
+void app_keys_free(App *app);
+
+/* ---- app_canvas.c, stage 4: the canvas (app.py:1324-1385, 3388-3769; key_actions.py:359-387) ---- */
+
+void app_build_centre(App *app, const char *parent);
+void app_redraw_canvas(App *app);
+void app_center_canvas(App *app);
+/* _get_frame_box: char_data->frame_boxes[fb_idx], or a zero FrameBox that the next call clears when there is no
+ * character or fb_idx is out of range (Python's new FrameBox()) */
+FrameBox *app_get_frame_box(App *app, int64_t fb_idx);
+void app_clear_sprite_cache(App *app); /* sprite_cache.clear() (app.py:2316, 2358, 2383, 3477) */
+void app_toggle_layer(App *app, int n);
+void app_key_layer(App *app); /* key_layer: the digit of key_ctx_keysym */
+void app_key_zoom_in(App *app);
+void app_key_zoom_out(App *app);
+void app_canvas_free(App *app);
+
+/* ---- app_boxes.c, stage 4: the hitbox editor (app.py:1386-1453, 3774-3963; key_actions.py:244-357) ---- */
+
+void app_key_box_next(App *app);
+void app_key_box_prev(App *app);
+void app_key_box_move(App *app);   /* the arrow of key_ctx_keysym; Shift in key_ctx_state */
+void app_key_box_resize(App *app); /* the arrow of key_ctx_keysym; Shift in key_ctx_state */
+void app_key_box_delete(App *app);
+void app_key_box_add(App *app);
+void app_boxes_free(App *app);
+
+/* ---- app_dock.c, stage 4: the player, the timelines, the frame fields, the live readout (app.py:1751-1883,
+ * 2716-2853, 2927-3383) ---- */
+
+void app_build_dock(App *app, const char *parent);
+void app_schedule_live_readout(App *app);
+void app_refresh_move_timeline(App *app);
+/* _current_frames: the CGFrame items of current_seq (into it), NULL and 0 for none; the caller frees the array */
+CGFrame **app_current_frames(const App *app, size_t *n);
+CGFrame *app_current_frame(App *app); /* _current_frame: clamps current_frame_idx; NULL for none */
+void app_sync_frame_to_ui(App *app);
+void app_duplicate_current_frame(App *app);
+void app_delete_current_frame(App *app);
+void app_refresh_timeline(App *app);
+void app_first_frame(App *app);
+void app_last_frame(App *app);
+void app_prev_frame(App *app);
+void app_next_frame(App *app);
+void app_toggle_play(App *app);
+void app_stop_play(App *app);
+void app_dock_free(App *app);
+
+/* ---- app_inspector.c, stage 4: the inspector notebook (app.py:1454-1750; key_actions.py:59-74) ---- */
+
+void app_build_inspector(App *app, const char *parent);
+void app_key_inspector(App *app, int delta);
+void app_key_inspector_next(App *app);
+void app_key_inspector_prev(App *app);
+void app_inspector_free(App *app);
+
+/* ---- app_hit_data.c, stage 4: the HitData fields (app.py:3968-4250) ---- */
+
+void app_sync_whiff_special_ui(App *app);
+void app_sync_hit_data_to_ui(App *app);
+void app_hit_data_free(App *app);
+
+/* ---- app_cancel.c, stage 4: the bounce and cancel fields and the physics readouts (app.py:4251-4456) ---- */
+
+void app_sync_cancel_to_ui(App *app);
+void app_update_physics_readouts(App *app);
+void app_cancel_free(App *app);
+
+/* ---- char_panel.c, stage 5: the Character workspace (char_panel.py, app.py:1884-1899) ---- */
+
+void app_build_character_workspace(App *app, const char *page);
+void app_refresh_src_panels(App *app, bool rebuild);
+void app_char_panel_free(App *app);
+
+/* ---- app_assists.c, stage 5: the Assists & Timers workspace (app.py:1900-1919, 4471-4763) ---- */
+
+void app_build_assist_workspace(App *app, const char *page);
+void app_assists_free(App *app);
+
+/* ---- app_movelist.c, stage 5: the Movelist workspace and the overrides (app.py:1920-1930, 4768-4935) ---- */
+
+void app_build_movelist_workspace(App *app, const char *page);
+void app_refresh_override_panel(App *app);
+void app_apply_overrides_to_page(App *app);
+void app_movelist_free(App *app);
+
+/* ---- app_gauge.c, stage 5: the Gauge tables workspace (app.py:1931-2019) ---- */
+
+void app_build_gauge_workspace(App *app, const char *page);
+void app_gauge_free(App *app);
+
+/* ---- app_save.c, stage 6: Save (app.py:4465-4470, 4936-5086) ---- */
+
+void app_save_all(App *app);
+void app_save_free(App *app);
+
+/* ---- app_jobs.c, stage 6: Measure & Update Movelist, Rebuild EXE (app.py:5091-5224) ---- */
+
+void app_measure_movelist(App *app);
+void app_on_rebuild_exe(App *app);
+void app_jobs_free(App *app);
+
+/* ---- app_test_game.c, stage 6: Test in Game (app.py:5392-5557) ---- */
+
+void app_test_in_game(App *app);
+void app_test_game_free(App *app);
+
+/* ---- app_dialogs.c, stage 6: the backup and git windows (app.py:5225-5391) ---- */
+
+void app_open_backup_dialog(App *app);
+void app_open_git_dialog(App *app);
+void app_dialogs_free(App *app);
 
 #endif

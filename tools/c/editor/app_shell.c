@@ -1,4 +1,5 @@
-/* app_shell: the shell of the move editor (tools/move_editor/app.py without its panels); see app.h. */
+/* app_shell: the shell of the move editor (tools/move_editor/app.py without its panels); see app.h. The variables of
+ * _init_vars and the rest of __init__ are app_vars.c's (app_vars_init); _refresh_statusbar is app_nav.c's. */
 #include "app.h"
 
 #include <limits.h>
@@ -17,10 +18,6 @@
 
 const char *const APP_WORKSPACE_TITLES[5] = {"Move", "Character", "Assists & Timers", "Movelist", "Gauge tables"};
 bool (*app_theme_uses_dark)(void) = NULL;
-
-/* BOX_SLOT_ORDER (app.py:161-170): the labels of Box > Toggle Layer */
-static const char *const BOX_SLOT_ORDER[8] = {"atck_box",  "atck_box2", "body_box0", "body_box1",
-                                              "body_box2", "body_box3", "catch_box", "push_box"};
 
 typedef struct {
     const char *menu;
@@ -69,8 +66,7 @@ static void py_hex02(char *out, size_t size, int v, bool upper)
     else snprintf(out, size, upper ? "%02llX" : "%02llx", m);
 }
 
-/* f"{char_id:02X}: {name}" with the name of CHAR_BY_ID, else f"pl{char_id:02x}"; malloc'ed */
-static char *char_label(int char_id)
+char *app_char_label(int char_id)
 {
     char up[24], low[24];
     py_hex02(up, sizeof up, char_id, true);
@@ -83,30 +79,20 @@ static char *char_label(int char_id)
     return sb_take(&sb);
 }
 
-/* _refresh_statusbar: the character field and the unsaved count (the shell has nothing to save) */
-static void refresh_statusbar(App *app)
-{
-    if (!app->var_sb_char) return;
-    char *label = char_label(app->char_id);
-    tkc_var_set(app->tk, app->var_sb_char, label);
-    free(label);
-    tkc_var_set(app->tk, app->var_sb_dirty, "No unsaved changes");
-}
-
 void app_set_status(App *app, const char *text)
 {
     tkc_var_set(app->tk, app->var_status, text);
-    refresh_statusbar(app);
+    app_refresh_statusbar(app);
 }
 
 /* The part of load_char the shell has: the character box and the status bar, no data */
 static void set_char(App *app, int char_id)
 {
     app->char_id = char_id;
-    char *label = char_label(char_id);
+    char *label = app_char_label(char_id);
     tkc_var_set(app->tk, app->var_char, label);
     free(label);
-    refresh_statusbar(app);
+    app_refresh_statusbar(app);
 }
 
 /* The command of every menu entry, button and selection a later stage builds */
@@ -350,7 +336,7 @@ static void build_menus(App *app)
         char name[16], accel[8];
         snprintf(name, sizeof name, "layer_%d", n);
         snprintf(accel, sizeof accel, "%d", n);
-        mcmd_later(app, m_lay, name, BOX_SLOT_ORDER[n - 1], "layer_toggle", accel);
+        mcmd_later(app, m_lay, name, APP_BOX_SLOT_ORDER[n - 1], "layer_toggle", accel);
     }
     TKC(tk, m_box, "add", "cascade", "-label", "Toggle Layer", "-menu", m_lay);
     TKC(tk, mb, "add", "cascade", "-label", "Box", "-menu", m_box, "-underline", "0");
@@ -400,7 +386,7 @@ static void build_toolbar(App *app)
     TKC(tk, "pack", TKW(tk, "ttk::label", top, "label", "-text", "Character:"), "-side", "left");
     const char *vals[CONSTANTS_N_CHARACTERS];
     char *owned[CONSTANTS_N_CHARACTERS];
-    for (size_t i = 0; i < CONSTANTS_N_CHARACTERS; i++) owned[i] = char_label(constants_characters[i].id);
+    for (size_t i = 0; i < CONSTANTS_N_CHARACTERS; i++) owned[i] = app_char_label(constants_characters[i].id);
     for (size_t i = 0; i < CONSTANTS_N_CHARACTERS; i++) vals[i] = owned[i];
     char *char_vals = tkc_list(vals, CONSTANTS_N_CHARACTERS);
     app->cb_char = TKW(tk, "ttk::combobox", top, "combobox", "-textvariable", app->var_char, "-values", char_vals,
@@ -553,13 +539,7 @@ App *app_new(Tkc *tk, const char *repo_root)
     app->tips = tips_new(tk);
     key_actions_init(app);
 
-    /* _init_vars, the variables the shell has */
-    app->var_char = new_var(tk, "char", "");
-    app->var_palette = new_var(tk, "palette", "Color 1 (LP)");
-    app->var_form = new_var(tk, "form", "");
-    app->var_update_ml = new_var(tk, "update_ml", "0");
-    app->var_status = new_var(tk, "status", "Ready.");
-    app->var_theme = new_var(tk, "theme", theme_mode(app->theme));
+    app_vars_init(app); /* the rest of __init__ and _init_vars */
 
     build_ui(app);
     theme_listen(app->theme, on_theme, app);
@@ -575,6 +555,26 @@ void app_free(App *app)
 {
     if (!app) return;
     AppPriv *p = priv(app);
+    /* the sections' free hooks, the last stage first, then the state of app_vars */
+    app_dialogs_free(app);
+    app_test_game_free(app);
+    app_jobs_free(app);
+    app_save_free(app);
+    app_gauge_free(app);
+    app_movelist_free(app);
+    app_assists_free(app);
+    app_char_panel_free(app);
+    app_cancel_free(app);
+    app_hit_data_free(app);
+    app_inspector_free(app);
+    app_dock_free(app);
+    app_boxes_free(app);
+    app_canvas_free(app);
+    app_keys_free(app);
+    app_tree_free(app);
+    app_undo_free(app);
+    app_nav_free(app);
+    app_vars_free(app);
     size_t it = 0;
     const char *key;
     SmapVal v;
