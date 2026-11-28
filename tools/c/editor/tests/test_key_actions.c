@@ -500,25 +500,42 @@ static void collect_missing_tips(App *app, const char *w, bool parent_is_scrolla
     strlist_free(&kids);
 }
 
+/* TooltipCoverageTests.test_every_widget_has_a_tooltip (tools/move_editor/test_tooltips.py): a new editor with each of
+ * CHARS loaded (read only), then every checked widget of the window has a tooltip. The empty editor (no character) is
+ * checked first, as before. */
 static void test_every_widget_has_a_tooltip(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
+    static const int CHARS[] = {-1, 0x00, 0x1C, 0x22, 0x0B}; /* -1: no character loaded */
+    for (size_t c = 0; c < sizeof CHARS / sizeof CHARS[0]; c++) {
+        Tkc *tk = open_tk();
+        if (!tk) {
+            CHECK(0);
+            return;
+        }
+        App *app = open_app(tk);
+        char what[96];
+        if (CHARS[c] >= 0) {
+            bool loaded = app_load_char(app, CHARS[c], false);
+            snprintf(what, sizeof what, "char %02X loads", (unsigned)CHARS[c]);
+            test_check(__FILE__, __LINE__, loaded, what);
+            if (!loaded) fprintf(stderr, "load_char: %s\n", tkc_var_get(tk, app->var_status));
+        }
+        TKC(tk, "update", "idletasks");
+        StrList missing = {0};
+        collect_missing_tips(app, ".", false, &missing);
+        for (size_t i = 0; i < missing.n; i++) {
+            const char *w = missing.v[i];
+            TKC(tk, "winfo", "class", w);
+            if (CHARS[c] >= 0) fprintf(stderr, "char %02X: missing tooltip for %s (%s)\n", (unsigned)CHARS[c], w,
+                                       tkc_result(tk));
+            else fprintf(stderr, "no char: missing tooltip for %s (%s)\n", w, tkc_result(tk));
+        }
+        if (CHARS[c] >= 0) snprintf(what, sizeof what, "char %02X: no widget without a tooltip", (unsigned)CHARS[c]);
+        else snprintf(what, sizeof what, "no character: no widget without a tooltip");
+        test_check(__FILE__, __LINE__, missing.n == 0, what);
+        strlist_free(&missing);
+        close_app(tk, app);
     }
-    App *app = open_app(tk);
-    tkc_update(tk);
-    StrList missing = {0};
-    collect_missing_tips(app, ".", false, &missing);
-    for (size_t i = 0; i < missing.n; i++) {
-        const char *w = missing.v[i];
-        TKC(tk, "winfo", "class", w);
-        fprintf(stderr, "Missing tooltip for %s (%s)\n", w, tkc_result(tk));
-    }
-    CHECK_INT_EQ(missing.n, 0);
-    strlist_free(&missing);
-    close_app(tk, app);
 }
 
 static void test_a_widget_that_is_not_listed_is_reported(void)

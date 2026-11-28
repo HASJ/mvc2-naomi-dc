@@ -5,7 +5,7 @@
  *   test_a_mode_only_move_selects_the_mode_line_and_renders_in_its_colour: the catalog and drawing part (a mode-only move
  *     has catalog entries, and a frame of its states draws in other colours in the mode). Its loop over the editor's moves
  *     (form_index) needs editor_data, which stays in Python (plan.md: the editor is not ported).
- *   test_the_app_previews_a_mode_only_move_in_the_mode_palette: not ported (the Tk app).
+ *   test_the_app_previews_a_mode_only_move_in_the_mode_palette: in tools/c/editor/tests/test_app_forms.c.
  *
  * It writes <test_tmp>/form_palettes/char_XX.txt per mode character, which was compared once with
  * handoff/py/form_palettes_ref.py. The archives are ports/build-dist/disc/PLXX_DAT.BIN, as in the Python. */
