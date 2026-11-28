@@ -333,6 +333,7 @@ typedef struct CANCEL_RULE {
 	Uint8 act_kind;	/* 0 = atck_no, 1 = pl_sp_type */
 	Uint8 move_id;
 	Uint8 flags;
+	Uint8 vers;	/* LP, LK, HP, HK in bits 0 through 3; 0 matches any. */
 } CANCEL_RULE;
 
 static const CANCEL_RULE cancel_rules[] = {
@@ -349,11 +350,17 @@ static Uint8 cancel_rule_flags( const PLAYER_WORK *pl_w )
 	Uint8 out = 0 ;
 	int i ;
 	int n = ( int )( sizeof( cancel_rules ) / sizeof( cancel_rules[0] ) ) ;
+#ifdef HOST_PORT
+	Uint8 vers = ( Uint8 )( 1 << ( 2 * !!pl_w->atck_level + !!pl_w->atck_pk ) ) ;
+#endif
 
 	for( i = 0 ; i < n ; i ++ ){
 		const CANCEL_RULE *r = &cancel_rules[i] ;
 		if( r->pl_type == 0xff ) break ;
 		if( r->pl_type != pl_w->pl_type ) continue ;
+#ifdef HOST_PORT
+		if( r->vers && !( r->vers & vers ) ) continue ;
+#endif
 		if( r->act_kind == 1 ){
 			if( pl_w->act_st == N_SPECIAL && r->move_id == pl_w->pl_sp_type ) out |= r->flags ;
 		} else {

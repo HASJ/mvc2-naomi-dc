@@ -341,6 +341,7 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     VEC_FREE(&app->edited_whiffs);
     app->box_burst.active = false;
     app->box_burst.snap = NULL;
+    app_cancel_free(app);
     app->current_move = NULL;
     app->current_editor_move = NULL;
     /* then the old character, replaced by the new one */
@@ -723,6 +724,7 @@ void app_on_move_selected(App *app)
         app_refresh_version_dropdown(app);
         app_refresh_move_timeline(app);
         app_refresh_override_panel(app);
+        app_sync_cancel_to_ui(app);
         return;
     }
     if (!strcmp(row.kind, "move")) {
@@ -756,6 +758,7 @@ void app_select_catalog_move(App *app, const McMove *mv)
         app_jump_to_state(app, prim.group, prim.anim, var_sync(app));
     } else {
         app_refresh_move_timeline(app);
+        app_sync_cancel_to_ui(app);
     }
 }
 
@@ -786,6 +789,7 @@ void app_pick_editor_move(App *app, const EdMove *em)
         }
     } else { /* e.g. an air throw: nothing in the animation scripts to show */
         app_refresh_move_timeline(app);
+        app_sync_cancel_to_ui(app);
         StrBuf sb;
         sb_init(&sb);
         sb_printf(&sb, "%s: no animation state of its own.", s0(em->label));
@@ -884,16 +888,17 @@ void app_set_version(App *app, const char *vkey)
         if (v.n && !found) {
             GenState prim = pick_mc(app, &v);
             VEC_FREE(&v);
-            app_jump_to_state(app, prim.group, prim.anim, var_sync(app));
-            return;
+            if (app_jump_to_state(app, prim.group, prim.anim, var_sync(app))) return;
+        } else {
+            VEC_FREE(&v);
         }
-        VEC_FREE(&v);
     }
     if (var_sync(app)) {
         int64_t hid = 0;
         if (move_catalog_move_primary_hit(mv, app->current_version_key, air, &hid)) app_select_atck_no(app, hid, true);
     }
     app_refresh_move_timeline(app);
+    app_sync_cancel_to_ui(app);
 }
 
 /* ---- the hit row ---- */

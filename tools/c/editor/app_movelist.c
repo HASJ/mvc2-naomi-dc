@@ -407,6 +407,7 @@ void app_apply_overrides_to_page(App *app)
     app_refresh_move_dropdown(app);
     app_refresh_version_dropdown(app);
     app_refresh_override_panel(app);
+    app_sync_cancel_to_ui(app);
     app_schedule_live_readout(app);
 }
 

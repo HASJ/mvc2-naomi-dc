@@ -1113,6 +1113,7 @@ void c_data_parse_cancel_rules(const char *root, CancelVec *out)
         r.move_id = constants_atck_name_to_id(parts.v[2], &id) ? id : -1;
         if (r.move_id < 0) r.move_id = py_int0(parts.v[2]);
         r.flags = py_int0(parts.v[3]);
+        if (parts.n >= 5) r.vers = (uint8_t)py_int0(parts.v[4]);
         {
             char *cmt = cd_grp(rm, 2);
             r.comment = util_py_strip(cmt ? cmt : "");
@@ -1178,6 +1179,10 @@ bool c_data_save_cancel_rules(const char *root, const CancelRule *rules, size_t 
         cd_sb_ljust(&body, id_str.s, 14);
         sb_puts(&body, ", 0x");
         cd_sb_hex(&body, r->flags, 2);
+        if (r->vers && r->vers != CANCEL_VERS_ALL) {
+            sb_puts(&body, ", 0x");
+            cd_sb_hex(&body, r->vers, 2);
+        }
         sb_printf(&body, " },\t/* %s */\n", cmt.s);
         sb_free(&id_str);
         sb_free(&cmt);

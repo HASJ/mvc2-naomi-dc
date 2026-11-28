@@ -128,6 +128,8 @@ static const char sample_9_text[] =
     "\t{ PL_RYU, 0, ATCK_STAND_HP, 0x01 },\t/* a */\n"
     "\t{ 0xFF, 0, 0, 0 },\n"
     "\t{ PL_KEN, 1, 5, 0x06 },\n"
+    "\t{ PL_KEN, 1, 6, 0x04, 0x04 },\t/* HP */\n"
+    "\t{ PL_KEN, 1, 7, 0x02, 0x0f },\t/* All */\n"
     "\t{ 1, 2 },\n"
     "/* CANCEL_RULES_END */\n"
     "int y;\n";

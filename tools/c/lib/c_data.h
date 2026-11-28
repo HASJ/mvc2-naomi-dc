@@ -117,12 +117,15 @@ typedef struct {
 } BounceRule;
 typedef VEC(BounceRule) BounceVec;
 
+enum { CANCEL_VERS_ALL = 0x0f };
+
 typedef struct {
     int64_t pl_type;
     int64_t act_kind; /* 0 = atck_no, 1 = pl_sp_type */
     int64_t move_id;
     int64_t flags; /* 0x01=Jump, 0x02=Special, 0x04=Hyper */
     char *comment;
+    uint8_t vers; /* LP, LK, HP, HK in bits 0 through 3; 0 means all. */
 } CancelRule;
 typedef VEC(CancelRule) CancelVec;
 

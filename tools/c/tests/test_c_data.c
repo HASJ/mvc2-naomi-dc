@@ -772,8 +772,8 @@ static void test_code_tables_and_savers(void)
         CHECK(br.v[3].height == 0.0); /* "bad" is not a float */
     }
     c_data_parse_cancel_rules(root, &cr);
-    CHECK_INT_EQ(cr.n, 2); /* the 0xFF row and the short row are skipped */
-    if (cr.n == 2) {
+    CHECK_INT_EQ(cr.n, 4); /* the 0xFF row and the short row are skipped */
+    if (cr.n == 4) {
         CHECK_INT_EQ(cr.v[0].pl_type, 0);
         CHECK_INT_EQ(cr.v[0].act_kind, 0);
         CHECK_INT_EQ(cr.v[0].move_id, 2);
@@ -783,6 +783,10 @@ static void test_code_tables_and_savers(void)
         CHECK_INT_EQ(cr.v[1].act_kind, 1);
         CHECK_INT_EQ(cr.v[1].move_id, 5);
         CHECK_INT_EQ(cr.v[1].flags, 6);
+        CHECK_INT_EQ(cr.v[0].vers, 0);
+        CHECK_INT_EQ(cr.v[1].vers, 0);
+        CHECK_INT_EQ(cr.v[2].vers, 0x04);
+        CHECK_INT_EQ(cr.v[3].vers, 0x0f);
     }
 
     CHECK(c_data_save_atck_gauge_tbl(root, gauge, 4));
@@ -790,7 +794,7 @@ static void test_code_tables_and_savers(void)
     CHECK(file_equals(p, "int y;\r\nstatic Sint16 atck_gauge_tbl[4] = { 3, 7, 9, 9 };\r\n"));
     free(p);
 
-    if (br.n == 4 && cr.n == 2) {
+    if (br.n == 4 && cr.n == 4) {
         br.v[0].height = 1.25;
         CHECK(c_data_save_bounce_rules(root, br.v, br.n));
         p = util_path_join(root, "src/pl_bounce.c");
@@ -808,6 +812,8 @@ static void test_code_tables_and_savers(void)
         CHECK(file_equals(p,
                           "int x;\r\n/* CANCEL_RULES_BEGIN */\r\n"
                           "\t{ PL_KEN            , 1, 5             , 0x06 },\t/* Ken sp 5 */\r\n"
+                          "\t{ PL_KEN            , 1, 6             , 0x04, 0x04 },\t/* HP */\r\n"
+                          "\t{ PL_KEN            , 1, 7             , 0x02 },\t/* All */\r\n"
                           "\t/* CANCEL_RULES_END */\r\nint y;\r\n"));
         free(p);
     }
@@ -1162,9 +1168,10 @@ static void test_snapshot_copy_helpers(void)
     CHECK_STR_EQ(brc.v[0].comment, "b1");
     c_data_bounce_rules_free(&brc);
 
-    CancelRule crs[2] = {{0x05, 1, 4, 0x07, util_xstrdup("c1")}, {0x00, 0, 2, 0x01, NULL}};
+    CancelRule crs[2] = {{0x05, 1, 4, 0x07, util_xstrdup("c1"), 4}, {0x00, 0, 2, 0x01, NULL, 0}};
     CancelVec crc = c_data_cancel_rules_copy(crs, 2);
     CHECK_INT_EQ(crc.n, 2);
+    CHECK_INT_EQ(crc.v[0].vers, 4);
     CHECK_STR_EQ(crc.v[0].comment, "c1");
     free(crs[0].comment);
     CHECK_STR_EQ(crc.v[0].comment, "c1");

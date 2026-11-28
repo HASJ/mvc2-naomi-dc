@@ -47,13 +47,49 @@ static bool current_cancel_key(App *app, CancelKey *key)
     return false;
 }
 
-static size_t cancel_index(const App *app, const CancelKey *key)
+static bool cancel_matches(const App *app, const CancelKey *key, const CancelRule *rule)
 {
+    return rule->pl_type == app->char_id && rule->act_kind == key->kind && rule->move_id == key->id;
+}
+
+static unsigned cancel_rule_mask(const CancelRule *rule)
+{
+    return rule->vers ? rule->vers : CANCEL_VERS_ALL;
+}
+
+static bool can_separate_cancel(const App *app)
+{
+    const McMove *move = app->current_move;
+    return move && move->sp_types.n && move->versions.n >= 2;
+}
+
+static unsigned cancel_version_mask(const App *app)
+{
+    const char *key = app->current_version_key;
+    if (!can_separate_cancel(app) || !key || !strcmp(key, "*")) return CANCEL_VERS_ALL;
+    const McVersion *version = move_catalog_move_version(app->current_move, key);
+    if (!version || !version->combos.n) return CANCEL_VERS_ALL;
+
+    unsigned mask = 0;
+    for (size_t i = 0; i < version->combos.n; i++) {
+        CVer combo = version->combos.v[i];
+        mask |= 1u << (2 * !!combo.level + !!combo.pk);
+    }
+    return mask;
+}
+
+static int64_t cancel_flags(const App *app, const CancelKey *key, unsigned mask, bool *split)
+{
+    int64_t flags = 0;
+    *split = false;
     for (size_t i = 0; i < app->cancel_rules.n; i++) {
         const CancelRule *r = &app->cancel_rules.v[i];
-        if (r->pl_type == app->char_id && r->act_kind == key->kind && r->move_id == key->id) return i;
+        if (!cancel_matches(app, key, r)) continue;
+        unsigned rule_mask = cancel_rule_mask(r);
+        if (rule_mask != CANCEL_VERS_ALL) *split = true;
+        if (rule_mask & mask) flags |= r->flags;
     }
-    return app->cancel_rules.n;
+    return flags;
 }
 
 /* app.py:4292-4307. The normal's catalog slot can point at a state outside groups 7-12. */
@@ -91,14 +127,23 @@ static void normal_chain(StrBuf *status, const App *app, int64_t group, int64_t 
 void app_sync_cancel_to_ui(App *app)
 {
     Tkc *tk = app->tk;
+    const char *move_key = app->current_move ? app->current_move->key : NULL;
+    if (app->cancel_separate_move_key && (!move_key || strcmp(app->cancel_separate_move_key, move_key)))
+        app_cancel_free(app);
+
     CancelKey key;
-    size_t index = current_cancel_key(app, &key) ? cancel_index(app, &key) : app->cancel_rules.n;
-    int64_t flags = index < app->cancel_rules.n ? app->cancel_rules.v[index].flags : 0;
+    bool split = false;
+    int64_t flags = current_cancel_key(app, &key) ? cancel_flags(app, &key, cancel_version_mask(app), &split) : 0;
+    bool can_separate = can_separate_cancel(app);
+    bool suppressed = app->suppress_callbacks;
     app->suppress_callbacks = true;
+    if (app->chk_cancel_separate)
+        TKC(tk, app->chk_cancel_separate, "state", can_separate ? "!disabled" : "disabled");
+    tkc_var_set_int(tk, app->var_cancel_separate, can_separate && (split || app->cancel_separate_move_key));
     tkc_var_set_int(tk, app->var_cancel_jump, !!(flags & 1));
     tkc_var_set_int(tk, app->var_cancel_special, !!(flags & 2));
     tkc_var_set_int(tk, app->var_cancel_hyper, !!(flags & 4));
-    app->suppress_callbacks = false;
+    app->suppress_callbacks = suppressed;
 
     const ActionEntry *act = app->current_action;
     size_t n_frames;
@@ -156,12 +201,64 @@ void app_sync_cancel_to_ui(App *app)
     sb_free(&status);
 }
 
+static void apply_cancel_flags(App *app, const CancelKey *key, unsigned mask, int64_t flags)
+{
+    app_push_undo(app);
+    CancelVec *rules = &app->cancel_rules;
+    size_t target = SIZE_MAX;
+    /* A shared edit reuses the first row and its comment. A split prefers a row with matching flags. */
+    if (flags && mask != CANCEL_VERS_ALL) {
+        for (size_t i = 0; i < rules->n; i++) {
+            const CancelRule *r = &rules->v[i];
+            if (cancel_matches(app, key, r) && r->flags == flags) {
+                target = i;
+                break;
+            }
+        }
+    }
+
+    size_t n = 0;
+    for (size_t i = 0; i < rules->n; i++) {
+        CancelRule r = rules->v[i];
+        if (cancel_matches(app, key, &r)) {
+            unsigned remaining = cancel_rule_mask(&r) & ~mask;
+            if (i == target || (flags && target == SIZE_MAX && !remaining)) {
+                target = i;
+                r.flags = flags;
+                remaining |= mask;
+            }
+            if (!remaining) {
+                free(r.comment);
+                continue;
+            }
+            r.vers = remaining == CANCEL_VERS_ALL ? 0 : (uint8_t)remaining;
+        }
+        rules->v[n++] = r;
+    }
+    rules->n = n;
+
+    if (flags && target == SIZE_MAX) {
+        StrBuf label;
+        sb_init(&label);
+        if (key->label && *key->label) sb_puts(&label, key->label);
+        else if (key->kind == 0) sb_printf(&label, "0x%02" PRIx64, (uint64_t)key->id);
+        if (mask != CANCEL_VERS_ALL) sb_printf(&label, " %s", app->current_version_key);
+        CancelRule rule = {app->char_id, key->kind, key->id, flags,
+                           app_inspector_rule_comment(app->char_id, label.s ? label.s : ""),
+                           mask == CANCEL_VERS_ALL ? 0 : (uint8_t)mask};
+        sb_free(&label);
+        VEC_PUSH(rules, rule);
+    }
+    app->cancel_dirty = true;
+    app->dirty_src_c = true;
+    app_sync_cancel_to_ui(app);
+}
+
 void app_on_cancel_changed(App *app)
 {
     if (app->suppress_callbacks || !app->char_data) return;
     CancelKey key;
     if (!current_cancel_key(app, &key)) return;
-    app_push_undo(app);
 
     Tkc *tk = app->tk;
     bool jump, special, hyper;
@@ -169,33 +266,27 @@ void app_on_cancel_changed(App *app)
         !app_inspector_read_bool(tk, app->var_cancel_special, &special) ||
         !app_inspector_read_bool(tk, app->var_cancel_hyper, &hyper))
         return;
-    int flags = (jump ? 1 : 0) | (special ? 2 : 0) | (hyper ? 4 : 0);
-    CancelVec *rules = &app->cancel_rules;
-    size_t index = cancel_index(app, &key);
-    if (!flags) {
-        if (index < rules->n) {
-            free(rules->v[index].comment);
-            memmove(&rules->v[index], &rules->v[index + 1], (rules->n - index - 1) * sizeof *rules->v);
-            rules->n--;
-        }
-    } else {
-        char fallback[32];
-        const char *label = key.label ? key.label : "";
-        if (key.kind == 0 && !*label) {
-            snprintf(fallback, sizeof fallback, "0x%02" PRIx64, (uint64_t)key.id);
-            label = fallback;
-        }
-        CancelRule rule = {app->char_id, key.kind, key.id, flags, app_inspector_rule_comment(app->char_id, label)};
-        if (index < rules->n) {
-            free(rules->v[index].comment);
-            rules->v[index] = rule;
-        } else {
-            VEC_PUSH(rules, rule);
-        }
+    int64_t flags = (jump ? 1 : 0) | (special ? 2 : 0) | (hyper ? 4 : 0);
+    unsigned mask = tkc_var_get_bool(tk, app->var_cancel_separate) ? cancel_version_mask(app) : CANCEL_VERS_ALL;
+    apply_cancel_flags(app, &key, mask, flags);
+}
+
+void app_on_cancel_separate_changed(App *app)
+{
+    if (app->suppress_callbacks || !app->char_data || !can_separate_cancel(app)) return;
+    app_cancel_free(app);
+    if (tkc_var_get_bool(app->tk, app->var_cancel_separate)) {
+        app->cancel_separate_move_key = util_xstrdup(app->current_move->key);
+        return;
     }
-    app->cancel_dirty = true;
-    app->dirty_src_c = true;
-    app_sync_cancel_to_ui(app);
+
+    CancelKey key;
+    if (!current_cancel_key(app, &key)) return;
+    bool split;
+    int64_t flags = cancel_flags(app, &key, cancel_version_mask(app), &split);
+    if (!split) return;
+    apply_cancel_flags(app, &key, CANCEL_VERS_ALL, flags);
+    app_set_status(app, "Applied the selected version's cancel settings to all versions.");
 }
 
 static bool update_physics_readouts(App *app);
@@ -368,5 +459,6 @@ void app_update_physics_readouts(App *app)
 
 void app_cancel_free(App *app)
 {
-    (void)app;
+    free(app->cancel_separate_move_key);
+    app->cancel_separate_move_key = NULL;
 }

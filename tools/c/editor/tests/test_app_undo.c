@@ -366,7 +366,7 @@ static void test_snapshot_restores_all_collections(void)
     VEC_PUSH(&app->bounce_rules, extra_br);
 
     /* 6. cancel_rules */
-    CancelRule extra_cr = {0x05, 0, 0x30, 0x07, util_xstrdup("test cancel")};
+    CancelRule extra_cr = {0x05, 0, 0x30, 0x07, util_xstrdup("test cancel"), 0};
     VEC_PUSH(&app->cancel_rules, extra_cr);
 
     /* 7. atck_gauge_tbl */

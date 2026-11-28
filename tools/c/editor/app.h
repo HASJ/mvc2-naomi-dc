@@ -435,6 +435,7 @@ void app_update_physics_readouts(App *app);
 void app_cancel_free(App *app);
 
 void app_on_cancel_changed(App *app);         /* _on_cancel_changed (4345) */
+void app_on_cancel_separate_changed(App *app);
 void app_apply_normal_whiff_table(App *app);  /* _apply_normal_whiff_table (4377); also the Gauge workspace (1948) */
 void app_apply_special_whiff(App *app);       /* _apply_special_whiff (4386) */
 

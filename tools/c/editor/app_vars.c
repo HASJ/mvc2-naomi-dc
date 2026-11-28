@@ -243,6 +243,7 @@ static void init_vars(App *app)
         {&app->var_cancel_jump, "cancel_jump", "0"},
         {&app->var_cancel_special, "cancel_special", "0"},
         {&app->var_cancel_hyper, "cancel_hyper", "0"},
+        {&app->var_cancel_separate, "cancel_separate", "0"},
         /* presentation and AI */
         {&app->var_hd_mark, "hd_mark", "0"},
         {&app->var_hd_se, "hd_se", "0"},

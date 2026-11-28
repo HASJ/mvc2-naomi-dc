@@ -586,6 +586,7 @@ static void dump_global(const DumpOpts *opts)
             sb_printf(&o, "[%zu] = CancelRule(pl_type=%lld, act_kind=%lld, move_id=%lld, flags=%lld, comment=", i, (long long)r->pl_type,
                       (long long)r->act_kind, (long long)r->move_id, (long long)r->flags);
             put_q(&o, r->comment);
+            if (r->vers && r->vers != CANCEL_VERS_ALL) sb_printf(&o, ", vers=%u", (unsigned)r->vers);
             sb_puts(&o, ")\n");
         }
     sb_printf(&o, "C_CONSTANTS %d\n", C_DATA_N_C_CONSTANTS);

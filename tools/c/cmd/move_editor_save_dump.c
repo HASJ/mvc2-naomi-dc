@@ -798,7 +798,7 @@ static int edit_strider(App *app)
     size_t idx = app->cancel_rules.n;
     for (size_t i = 0; i < app->cancel_rules.n; i++) {
         const CancelRule *r = &app->cancel_rules.v[i];
-        if (r->pl_type == run.char_id && r->flags == 0x03 && r->act_kind == 1) idx = i;
+        if (r->pl_type == run.char_id && r->flags == 0x03 && r->act_kind == 1 && r->vers == 0) idx = i;
     }
     if (idx == app->cancel_rules.n || !app->cancel_dirty) return failed("edit 5: no special-move cancel rule was set");
     const CancelRule *r = &app->cancel_rules.v[idx];

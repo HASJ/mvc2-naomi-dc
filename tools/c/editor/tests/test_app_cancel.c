@@ -72,6 +72,95 @@ static void test_09_cancel_options_and_overrides(void)
     app_test_close(app, &errors);
 }
 
+static void test_special_cancel_versions(void)
+{
+    OPEN(0x05);
+    REQUIRE(app_test_pick_state(app, 7, 0));
+    CHECK(TKC_TRY(tk, app->chk_cancel_separate, "instate", "disabled"));
+    CHECK_STR_EQ(tkc_result(tk), "1");
+
+    REQUIRE(pick_gram(app));
+    tkc_var_set_int(tk, app->var_sync_action_hit, 0);
+    REQUIRE(app_jump_to_state(app, 21, 5, false)); /* Gram's shared startup state. */
+    const ActionEntry *startup = app->current_action;
+    c_data_cancel_rules_free(&app->cancel_rules); /* Use a fixture independent of the checkout's authored rules. */
+    app_sync_cancel_to_ui(app);
+    CHECK(!tkc_var_get_bool(tk, app->var_cancel_separate));
+    CHECK(TKC_TRY(tk, app->chk_cancel_separate, "instate", "!disabled"));
+    CHECK_STR_EQ(tkc_result(tk), "1");
+
+    tkc_var_set_int(tk, app->var_cancel_jump, 1);
+    app_on_cancel_changed(app);
+    REQUIRE(app->cancel_rules.n == 1);
+    CHECK_INT_EQ(app->cancel_rules.v[0].vers, 0);
+    free(app->cancel_rules.v[0].comment);
+    app->cancel_rules.v[0].comment = util_xstrdup("Gram startup");
+    app_set_version(app, "HP");
+    CHECK(app->current_action == startup);
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_jump));
+
+    size_t undo_n = app->undo_stack.n, rules_n = app->cancel_rules.n;
+    CHECK(TKC_TRY(tk, app->chk_cancel_separate, "invoke"));
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_separate));
+    CHECK_INT_EQ(app->undo_stack.n, undo_n);
+    CHECK_INT_EQ(app->cancel_rules.n, rules_n);
+    app_set_version(app, "LP");
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_separate));
+    app_set_version(app, "HP");
+
+    tkc_var_set_int(tk, app->var_cancel_hyper, 1);
+    app_on_cancel_changed(app);
+    REQUIRE(app->cancel_rules.n == rules_n + 1);
+    CHECK_INT_EQ(app->cancel_rules.v[rules_n - 1].vers, 0x0b);
+    CHECK_STR_EQ(app->cancel_rules.v[rules_n - 1].comment, "Gram startup");
+    CHECK_INT_EQ(app->cancel_rules.v[rules_n].vers, 0x04);
+    CHECK(strstr(app->cancel_rules.v[rules_n].comment, "HP") != NULL);
+    app_set_version(app, "LP");
+    CHECK(app->current_action == startup);
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_jump));
+    CHECK(!tkc_var_get_bool(tk, app->var_cancel_hyper));
+    CHECK(strstr(tkc_var_get(tk, app->var_cancel_status), "Hyper: Yes (Custom Override)") == NULL);
+    app_set_version(app, "HP");
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_hyper));
+    CHECK(strstr(tkc_var_get(tk, app->var_cancel_status), "Hyper: Yes (Custom Override)") != NULL);
+
+    CHECK(TKC_TRY(tk, app->chk_cancel_separate, "invoke"));
+    CHECK(!tkc_var_get_bool(tk, app->var_cancel_separate));
+    CHECK(strstr(tkc_var_get(tk, app->var_status), "all versions") != NULL);
+    REQUIRE(app->cancel_rules.n == rules_n);
+    CHECK_INT_EQ(app->cancel_rules.v[rules_n - 1].vers, 0);
+    CHECK_STR_EQ(app->cancel_rules.v[rules_n - 1].comment, "Gram startup");
+    app_set_version(app, "LP");
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_hyper));
+    app_undo(app);
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_separate));
+    CHECK(!tkc_var_get_bool(tk, app->var_cancel_hyper));
+    app_set_version(app, "HP");
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_hyper));
+    app_redo(app);
+    CHECK(!tkc_var_get_bool(tk, app->var_cancel_separate));
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_hyper));
+    app_test_close(app, &errors);
+}
+
+static void test_separate_cancel_mode_without_edits_is_transient(void)
+{
+    OPEN(0x05);
+    REQUIRE(pick_gram(app));
+    c_data_cancel_rules_free(&app->cancel_rules);
+    app_sync_cancel_to_ui(app);
+    size_t undo_n = app->undo_stack.n;
+    CHECK(TKC_TRY(tk, app->chk_cancel_separate, "invoke"));
+    CHECK(tkc_var_get_bool(tk, app->var_cancel_separate));
+    CHECK(!app->cancel_dirty && !app->dirty_src_c);
+    CHECK_INT_EQ(app->undo_stack.n, undo_n);
+    REQUIRE(app_test_pick_state(app, 7, 0));
+    CHECK(!tkc_var_get_bool(tk, app->var_cancel_separate));
+    REQUIRE(pick_gram(app));
+    CHECK(!tkc_var_get_bool(tk, app->var_cancel_separate));
+    app_test_close(app, &errors);
+}
+
 static void test_command_normal_cancel_status_for_all_overrides(void)
 {
     OPEN(0);
@@ -256,6 +345,8 @@ void suite_app_cancel(void)
 {
     test_09b_redirected_normal_shows_its_chain();
     test_09_cancel_options_and_overrides();
+    test_special_cancel_versions();
+    test_separate_cancel_mode_without_edits_is_transient();
     test_command_normal_cancel_status_for_all_overrides();
     test_the_normal_whiff_table_applies_and_undoes();
     test_a_whiff_value_that_is_not_a_number_pushes_undo_only();

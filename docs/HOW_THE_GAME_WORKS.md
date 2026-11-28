@@ -496,6 +496,9 @@ source with no row keeps its vanilla chain. The table ships empty, so nothing ch
 when a rule allows `M` and `L` otherwise (so a source that allows both `L` and `M` on one button never reaches `L`; the
 editor warns). The chain table has the same shape: the medium comes from a second light press, never from a fresh one.
 
+Jump, special and hyper cancel overrides in `cancel_rules[]` are shared across a special's versions by default, and
+the C Move Editor's **Separate per strength** option lets the host port apply them to individual versions.
+
 **The string guard.** Every normal that starts or continues a string (a plain start, a chain, a rule) sets a bit in
 `PLAYER_WORK.nml_used[4]` (offset `0x560`). The bit is the id `((stance * 2 + pk) * 3 + lv) * 5 + dircls`, 0..89, where
 `dircls` is 0 neutral, 1 forward, 2 back, 3 up, 4 down (up and down in the air only), so `6HP` and `5HP` are different

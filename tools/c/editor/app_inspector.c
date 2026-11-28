@@ -33,6 +33,7 @@ static const char *const presets[] = {
 static void hit_changed(void *ctx) { app_on_hit_data_changed(ctx); }
 static void bounce_changed(void *ctx) { app_on_bounce_changed(ctx); }
 static void cancel_changed(void *ctx) { app_on_cancel_changed(ctx); }
+static void cancel_separate_changed(void *ctx) { app_on_cancel_separate_changed(ctx); }
 static void apply_preset(void *ctx) { app_apply_kd_preset(ctx); }
 static void apply_whiff(void *ctx) { app_apply_special_whiff(ctx); }
 
@@ -120,8 +121,8 @@ static void spin(App *app, const char *parent, const char *text, const char *var
     tip(app, widget, key);
 }
 
-static void check(App *app, const char *parent, const char *text, const char *var, TkcFn apply,
-                  const char *key, const char *padx)
+static const char *check(App *app, const char *parent, const char *text, const char *var, TkcFn apply,
+                         const char *key, const char *padx)
 {
     Tkc *tk = app->tk;
     const char *widget = tkc_path(tk, parent, "check");
@@ -129,6 +130,7 @@ static void check(App *app, const char *parent, const char *text, const char *va
         tkc_command(tk, widget, apply, app));
     TKC(tk, "pack", widget, "-side", "left", "-padx", padx);
     tip(app, widget, key);
+    return widget;
 }
 
 static void button(App *app, const char *parent, const char *text, TkcFn apply, const char *padx)
@@ -355,6 +357,9 @@ static void cancel_cell(App *app, const char *cell)
     check(app, r, "Grant Special Cancel", app->var_cancel_special, cancel_changed, "cancel_special", "8");
     r = row(tk, box, "3 0");
     check(app, r, "Grant Hyper Cancel", app->var_cancel_hyper, cancel_changed, "cancel_hyper", "2");
+    app->chk_cancel_separate = check(app, r, "Separate per strength", app->var_cancel_separate,
+                                    cancel_separate_changed, "cancel_separate", "8");
+    TKC(tk, app->chk_cancel_separate, "state", "disabled");
 }
 
 static void other_cell(App *app, const char *cell)

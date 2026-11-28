@@ -145,7 +145,9 @@
     /* bounce */
     const char *var_bounce_prop, *var_bounce_need_air, *var_bounce_no_fly, *var_bounce_height;
     /* cancel options */
-    const char *var_cancel_status, *var_cancel_jump, *var_cancel_special, *var_cancel_hyper;
+    const char *var_cancel_status, *var_cancel_jump, *var_cancel_special, *var_cancel_hyper, *var_cancel_separate;
+    const char *chk_cancel_separate;
+    char *cancel_separate_move_key; /* Explicit opt-in while this move is selected. */
     /* presentation and AI */
     const char *var_hd_mark, *var_hd_se, *var_hd_score, *var_hd_range, *var_hd_cpu_ans, *var_hd_rbox1, *var_hd_rbox2;
     const char *var_hd_unk13, *var_hd_unk15, *var_hd_unk1a0, *var_hd_unk1a1;
