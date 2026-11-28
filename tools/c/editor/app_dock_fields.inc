@@ -3,6 +3,7 @@
  * tip_flag1_jump and frame_flow are owned by their Tk widgets (freed on <Destroy>). */
 
     const char *timeline;       /* the frame timeline canvas (app.py:1784) */
+    int64_t timeline_drawn_w;   /* the width Tk reported when the strip was last drawn */
     const char *btn_play;       /* Play / Pause button (app.py:1763) */
     const char *chk_fr_spawn;   /* "spawn 0x80" checkbutton (app.py:1833) */
     const char *btn_flag1_jump; /* "flag1 -> atck" jump button (app.py:1826) */

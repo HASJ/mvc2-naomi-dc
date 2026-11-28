@@ -15,6 +15,8 @@
  *   re-raising (Python's try/finally);
  * - app_refresh_move_timeline destroys old state buttons with tkc_destroy so their Tk commands are removed at once
  *   instead of accumulating until tkc_free, and cuts labels past 22 UTF-8 code points to 21 plus U+2026;
+ * - the frame strip is drawn again when a <Configure> changes its width (the user's ruling of 2026-11-28 on start-up
+ *   drawing): Python draws it while it is still 1x1, so 200 px wide, and a click misses the frame drawn there;
  * - app_dock_free cancels play_after_id and live_after_id (both no-ops once tkc_free has cleared the slots);
  * - app_advance_ticks treats a negative current_frame_idx as out of range, where Python's frs[idx] would wrap; no
  *   code path sets a negative index while frames exist. */
@@ -171,6 +173,17 @@ static bool cb_timeline_focus(void *ctx, const TkcEvent *ev)
 static bool cb_timeline_click(void *ctx, const TkcEvent *ev)
 {
     app_on_timeline_click(ctx, (double)ev->x);
+    return false;
+}
+
+/* A new width alone: playback and frame edits already redraw the strip, and a <Configure> can come without one. */
+static bool cb_timeline_configure(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    App *app = ctx;
+    int64_t w = 0;
+    TKC(app->tk, "winfo", "width", app->timeline);
+    if (tkc_result_int(app->tk, &w) && w > 1 && w != app->timeline_drawn_w) app_refresh_timeline(app);
     return false;
 }
 
@@ -332,6 +345,7 @@ void app_build_dock(App *app, const char *parent)
     TKC(tk, "pack", app->timeline, "-fill", "x", "-pady", "0 3");
     tkc_bind(tk, app->timeline, "<Button-1>", false, cb_timeline_focus, app);
     tkc_bind(tk, app->timeline, "<Button-1>", true, cb_timeline_click, app);
+    tkc_bind(tk, app->timeline, "<Configure>", false, cb_timeline_configure, app);
     tooltip_attach(app->tips, app->timeline, tooltip_field("timeline"));
 
     /* CG_FRAME fields in folded groups */
@@ -1263,6 +1277,7 @@ void app_refresh_timeline(App *app)
     tkc_result_int(tk, &rw);
     TKC(tk, "winfo", "height", app->timeline);
     tkc_result_int(tk, &rh);
+    app->timeline_drawn_w = rw;
     int64_t w_i = rw ? rw : 600;
     int64_t h_i = rh ? rh : 26;
     double w = (double)(w_i > 200 ? w_i : 200);

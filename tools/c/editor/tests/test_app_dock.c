@@ -1097,6 +1097,154 @@ static void test_a_timeline_click_picks_the_frame_and_the_tick(void)
     app_test_close(app, &errors);
 }
 
+/* ---- The strip and the width it is drawn for ---- */
+
+static int64_t strip_width(App *app)
+{
+    int64_t w = 0;
+    TKC(app->tk, "winfo", "width", app->timeline);
+    CHECK(tkc_result_int(app->tk, &w));
+    return w;
+}
+
+/* How far right the strip's drawing goes. */
+static double strip_drawn_right(App *app)
+{
+    TKC(app->tk, app->timeline, "bbox", "all");
+    StrList box = tkc_result_list(app->tk);
+    double right = box.n == 4 ? strtod(box.v[2], NULL) : 0.0;
+    strlist_free(&box);
+    return right;
+}
+
+/* The frame rectangles reach the strip's two ends; their 1 or 2 px outline adds up to 2 px to the bbox. */
+static bool strip_is_filled(App *app)
+{
+    double right = strip_drawn_right(app);
+    int64_t w = strip_width(app);
+    bool filled = right >= (double)w && right <= (double)w + 2.0;
+    if (!filled) fprintf(stderr, "app_dock: strip drawn to %.0f, %lld wide\n", right, (long long)w);
+    return filled;
+}
+
+/* The untagged rectangles are the frames, left to right. *x: the middle of the last one; returns its item id,
+ * malloc'ed, or NULL. */
+static char *last_frame_rect(App *app, double *x)
+{
+    Tkc *tk = app->tk;
+    TKC(tk, app->timeline, "find", "all");
+    StrList items = tkc_result_list(tk);
+    char *found = NULL;
+    for (size_t i = items.n; i > 0 && !found; i--) {
+        TKC(tk, app->timeline, "type", items.v[i - 1]);
+        if (strcmp(tkc_result(tk), "rectangle")) continue;
+        TKC(tk, app->timeline, "gettags", items.v[i - 1]);
+        if (*tkc_result(tk)) continue;
+        TKC(tk, app->timeline, "coords", items.v[i - 1]);
+        StrList xy = tkc_result_list(tk);
+        if (xy.n == 4) {
+            *x = (strtod(xy.v[0], NULL) + strtod(xy.v[2], NULL)) / 2.0;
+            found = util_xstrdup(items.v[i - 1]);
+        }
+        strlist_free(&xy);
+    }
+    strlist_free(&items);
+    return found;
+}
+
+/* A withdrawn root gives the strip a size but no window, and so no <Configure>. Making the window first, as mapping
+ * the root does, makes Tk send the <Configure> of the sizes given before and after. */
+static App *open_with_a_sized_strip(int *errors)
+{
+    App *app = app_test_open(errors);
+    CHECK(app != NULL);
+    if (!app) return NULL;
+    const ActionEntry *a = first_multi_frame_action(app, 3);
+    CHECK(a != NULL);
+    if (a) CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
+    tkc_update(app->tk);
+    TKC(app->tk, "winfo", "id", app->timeline);
+    tkc_update(app->tk);
+    return app;
+}
+
+static void test_the_strip_fills_its_bar_once_it_has_a_size(void)
+{
+    int errors = 0;
+    App *app = open_with_a_sized_strip(&errors);
+    if (!app) return;
+    CHECK(strip_width(app) > 200);
+    CHECK(strip_is_filled(app));
+    app_test_close(app, &errors);
+}
+
+static void test_a_click_picks_the_frame_drawn_under_the_pointer(void)
+{
+    int errors = 0;
+    App *app = open_with_a_sized_strip(&errors);
+    if (!app) return;
+    CHECK_INT_EQ(app->current_frame_idx, 0);
+
+    double x = 0.0;
+    char *rect = last_frame_rect(app, &x);
+    CHECK(rect != NULL);
+    free(rect);
+    char at[32];
+    snprintf(at, sizeof at, "%d", (int)x);
+    TKC(app->tk, "event", "generate", app->timeline, "<Button-1>", "-x", at, "-y", "14");
+
+    CHECK(app->current_frame_idx > 0);
+    double now_x = 0.0;
+    rect = last_frame_rect(app, &now_x); /* the click redrew the strip */
+    CHECK(rect != NULL);
+    if (rect) {
+        CHECK(now_x == x);
+        TKC(app->tk, app->timeline, "itemcget", rect, "-outline");
+        CHECK_STR_EQ(tkc_result(app->tk), theme_c(app->theme, "tl_cur"));
+    }
+    free(rect);
+    app_test_close(app, &errors);
+}
+
+static char *strip_items(App *app)
+{
+    TKC(app->tk, app->timeline, "find", "all");
+    return util_xstrdup(tkc_result(app->tk));
+}
+
+static void test_only_a_new_width_draws_the_strip_again(void)
+{
+    int errors = 0;
+    App *app = open_with_a_sized_strip(&errors);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    char *before = strip_items(app); /* a redraw makes new items, with new ids */
+    CHECK(*before != '\0');
+
+    TKC(tk, "event", "generate", app->timeline, "<Configure>");
+    char *after = strip_items(app);
+    CHECK_STR_EQ(after, before);
+    free(after);
+
+    char width[32];
+    snprintf(width, sizeof width, "%lld", (long long)strip_width(app));
+    TKC(tk, "place", app->timeline, "-x", "0", "-y", "0", "-width", width, "-height", "40");
+    tkc_update(tk);
+    after = strip_items(app); /* taller only */
+    CHECK_STR_EQ(after, before);
+    free(after);
+
+    TKC(tk, "place", "configure", app->timeline, "-width", "520");
+    tkc_update(tk);
+    CHECK_INT_EQ(strip_width(app), 520);
+    CHECK(strip_is_filled(app));
+    after = strip_items(app);
+    CHECK(strcmp(after, before) != 0);
+    free(after);
+    free(before);
+    app_test_close(app, &errors);
+}
+
 static void test_the_flag1_button_jumps_to_its_attack(void)
 {
     int errors = 0;
@@ -1768,6 +1916,9 @@ void suite_app_dock(void)
     test_prio_and_shadow_show_and_apply();
     test_prio_and_shadow_survive_the_form_for_every_byte_value();
     test_a_timeline_click_picks_the_frame_and_the_tick();
+    test_the_strip_fills_its_bar_once_it_has_a_size();
+    test_a_click_picks_the_frame_drawn_under_the_pointer();
+    test_only_a_new_width_draws_the_strip_again();
     test_the_flag1_button_jumps_to_its_attack();
     test_prev_tick_steps_back_across_frames();
     test_play_step_advances_by_the_clock();
