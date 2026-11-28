@@ -127,3 +127,27 @@ The user's own modified and staged files in the main checkout were never staged 
 
 A Codex task costs about 10 to 20 points of its 5-hour window and a full window about 11 points of its week. The
 remaining stages do not fit in what was left of either week; plan the order around the resets.
+
+## Resumed 2026-11-28 08:30 (UTC-3): stage 4 closed
+
+The sections above describe the stop of 07:32. What changed since:
+
+- **Task 4.5 landed**: `a4a02a4`, `v0.6.24.79.0`. Written by Throttle (Claude Sonnet) on top of the stopped Codex
+  work, reviewed once by Hinge (Codex) with no finding. On a clean copy of the head: 0 warnings, `move_editor_tests`
+  23 suites, 10118 checks, 0 failures. In the main tree: full build 0 warnings, `tools_c_tests` 58 suites, 81100
+  checks, 0 failures. Beads `.4.6` and stage 4 (`.4`) are closed.
+- **The sash question is answered.** The Python was run (the user asked for it). On a withdrawn root it drifts as the
+  C tests did (saved 450/800/400 ends at 436/796/553; default 300/1004/543 ends at 408/1052/553). On a mapped window
+  it holds all three layouts tried, and so does the C: the timer that places the sashes ran before the start-up's
+  pending idle relayout only when the window is withdrawn. `place_sashes` now lets the layout settle first
+  (`update idletasks`), the two tests of `test_app_tree.c` run in natural order again, and
+  `test_move_workspace.c` checks the saved and the default sashes after a plain start-up. In the real C window
+  (captures) saved 450/800/400 and the default 300/1004/543 were still there at close.
+- **Captures** in light and dark on Ryu and Sakura were taken by the separate-desktop method. Found and left as the
+  Python's behaviour (the Python does the same; noted in `follow-ups.md` of the ledger): when the start does not
+  reload a character (Ryu), the canvas view and the timeline keep the layout of the unmapped window until the first
+  selection, so the sprite is off the canvas.
+- **Team** since the resume, on the Facade board: Abacus (supervisor), coders Throttle (Sonnet), Axle (Opus high),
+  Beacon (Opus medium), reviewer Hinge (Codex). Tasks go by complexity; Hinge reviews each delivery once.
+- **In progress**: the frames of stages 5 and 6 (beads `.5.1`), Beacon, in `wt/edc-frame` from `a4a02a4`.
+- **New follow-up** (beads `mvc2-naomi-dc-2pp`, after stage 8): a move's projectiles shown with the move.
