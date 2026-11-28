@@ -730,13 +730,13 @@ static bool copy_file(const char *from_root, const char *to_root, const char *re
     return ok;
 }
 
-/* _scratch_repo, plus the headers a mirror of the root needs (src_stage.h) */
+/* _scratch_repo, plus the headers a mirror of the root needs (src_stage.h): all of them, since the Assists page reads
+ * every character's move names under the stage's mirror */
 static char *scratch_repo(int char_id)
 {
     char *tmp = util_path_join(test_tmp(), "char_panel_repo");
     StrList files = src_stage_stage_files(char_id);
     for (int id = 0; id <= 0x3a; id++) {
-        if (id >= 0x18 && id <= 0x1a) continue;
         char rel[32];
         snprintf(rel, sizeof rel, "include/pl%02x_def.h", id);
         strlist_push(&files, rel);

@@ -289,10 +289,11 @@ static void test_the_choice_models(void)
     close_all(tk, app);
 }
 
-/* tkc_var gives "<name>.2" to a name in use: app_new makes each variable once */
+/* tkc_var gives "<name>.2" to a name in use: app_new makes each variable once. Without a character, because a loaded
+ * one builds the Assists page, whose three slots share their variables' stems on purpose. */
 static void test_no_variable_name_has_a_number_after_a_dot(void)
 {
-    OPEN(tk, app);
+    OPEN_WITH(tk, app, open_without_character(tk));
     TKC(tk, "info", "vars", "::mv::*");
     StrList names = tkc_result_list(tk);
     CHECK(names.n >= 123 + 8 + 4 + 3); /* _init_vars and the status bar's three */
