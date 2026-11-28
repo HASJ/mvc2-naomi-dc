@@ -1,5 +1,5 @@
 /* Suite app_vars: the state and the Tk variables of the move editor (editor/app_vars.c: app.py:149-191, 345-459,
- * 472-622) and the stub sections Task 3.4 leaves for the later tasks, on withdrawn roots with no main loop. The table
+ * 472-622) and the shared helpers the other sections call, on withdrawn roots with no main loop. The table
  * of variables is written from app.py's _init_vars, in its order. */
 #include <stdio.h>
 #include <stdlib.h>

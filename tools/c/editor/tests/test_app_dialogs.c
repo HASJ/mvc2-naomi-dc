@@ -13,6 +13,7 @@
  *   - the App under test gets a scratch folder as repo_root and as its backup manager's root before a dialog opens. */
 #include "app_test.h"
 
+#include <ctype.h>
 #include <inttypes.h>
 
 #include "backup_git.h"
@@ -87,24 +88,39 @@ static char *scratch_base; /* test_tmp()/app_dialogs */
 
 static char *cat(const char *a, const char *b) { return util_path_join(a, b); }
 
+/* deletes path (a file, or a folder and everything in it) under test_tmp() only; a junction or a link, at any level and
+ * path itself too, is removed as a link and never entered, so nothing outside the scratch folder is touched */
 static void remove_tree(const char *path)
 {
+    const char *root = test_tmp();
+    size_t n = 0;
+    for (; root[n] && path[n]; n++) {
+        bool sep = (root[n] == '/' || root[n] == '\\') && (path[n] == '/' || path[n] == '\\');
+        if (!sep && tolower((unsigned char)root[n]) != tolower((unsigned char)path[n])) break;
+    }
+    if (root[n] || (path[n] != '\\' && path[n] != '/')) {
+        fprintf(stderr, "app_dialogs: not under test_tmp(): %s\n", path);
+        CHECK(0);
+        return;
+    }
     DWORD attr = GetFileAttributesA(path);
     if (attr == INVALID_FILE_ATTRIBUTES) return;
+    if (attr & FILE_ATTRIBUTE_REPARSE_POINT) {
+        if (!RemoveDirectoryA(path)) DeleteFileA(path);
+        return;
+    }
     if (attr & FILE_ATTRIBUTE_READONLY) SetFileAttributesA(path, attr & ~(DWORD)FILE_ATTRIBUTE_READONLY);
     if (!(attr & FILE_ATTRIBUTE_DIRECTORY)) {
         DeleteFileA(path);
         return;
     }
-    if (!(attr & FILE_ATTRIBUTE_REPARSE_POINT)) {
-        StrList names = util_list_dir(path, "*");
-        for (size_t i = 0; i < names.n; i++) {
-            char *child = cat(path, names.v[i]);
-            remove_tree(child);
-            free(child);
-        }
-        strlist_free(&names);
+    StrList names = util_list_dir(path, "*");
+    for (size_t i = 0; i < names.n; i++) {
+        char *child = cat(path, names.v[i]);
+        remove_tree(child);
+        free(child);
     }
+    strlist_free(&names);
     RemoveDirectoryA(path);
 }
 
@@ -120,7 +136,8 @@ static void copy_tree(const char *from, const char *to)
     do {
         if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
         char *src = cat(from, fd.cFileName), *dst = cat(to, fd.cFileName);
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) copy_tree(src, dst);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) { /* a junction or a link: never followed */
+        } else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) copy_tree(src, dst);
         else CHECK(CopyFileA(src, dst, FALSE));
         free(src);
         free(dst);
@@ -1534,6 +1551,47 @@ static void restore_git_vars(const StrList *saved)
     }
 }
 
+/* remove_tree, as test_app_save's: a junction in the tree is removed as a link, and what it points at is kept */
+static void test_remove_tree_never_enters_a_junction(void)
+{
+    char *target = cat(scratch_base, "junction_target"), *tree = cat(scratch_base, "junction_tree");
+    char *keep = cat(target, "keep.txt"), *link = cat(tree, "link");
+    remove_tree(tree);
+    CHECK(util_mkdirs(target));
+    CHECK(util_mkdirs(tree));
+    CHECK(util_write_bytes(keep, "keep\n", 5));
+    size_t need = strlen(link) + strlen(target) + 32;
+    char *cmd = malloc(need);
+    CHECK(cmd != NULL);
+    if (!cmd) return;
+    snprintf(cmd, need, "cmd.exe /c mklink /J \"%s\" \"%s\"", link, target);
+    STARTUPINFOA si;
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    PROCESS_INFORMATION pi;
+    bool made = CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    if (made) {
+        WaitForSingleObject(pi.hProcess, 10000);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    DWORD attr = GetFileAttributesA(link);
+    CHECK(made && attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_REPARSE_POINT));
+    remove_tree(tree);
+    CHECK(GetFileAttributesA(tree) == INVALID_FILE_ATTRIBUTES); /* the tree and its link are gone */
+    char *kept = util_read_text(keep);
+    CHECK(kept && !strcmp(kept, "keep\n")); /* what the link pointed at is not */
+    free(kept);
+    remove_tree(target);
+    free(cmd);
+    free(target);
+    free(tree);
+    free(keep);
+    free(link);
+}
+
 void suite_app_dialogs(void)
 {
     scratch_base = cat(test_tmp(), "app_dialogs");
@@ -1575,6 +1633,7 @@ void suite_app_dialogs(void)
         fprintf(stderr, "app_dialogs: git reaches a repository above %s: no git test run\n", scratch_base);
     }
 
+    test_remove_tree_never_enters_a_junction();
     restore_git_vars(&inherited);
     strlist_free(&inherited);
     remove_tree(scratch_base);

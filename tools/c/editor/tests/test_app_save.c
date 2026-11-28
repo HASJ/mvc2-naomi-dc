@@ -710,11 +710,76 @@ static bool em_by_key_points_into_the_moves(App *app)
 static const char *const C_CODE_MSG =
     "Changes were written to src/*.c (bounce rules or whiff meter). Rebuild mvc2dc.exe now so the PC port uses them?";
 
+/* ---- the panels ---- */
+
+/* the Tk variable of the Assists workspace's timer spinbox of macro ("" when it has none) */
+static const char *timer_var(App *app, const char *macro)
+{
+    SmapVal v;
+    return smap_get(&app->timer_vars, macro, &v) ? v.p : "";
+}
+
+/* the Character workspace's field ident ("" when it has none) */
+static const char *char_field_var(App *app, const char *ident)
+{
+    SmapVal v;
+    return smap_get(&app->char_fields, ident, &v) ? ((const AppCharField *)v.p)->var : "";
+}
+
+/* test_char_workspace.py's _type: the field shows text, then Enter commits it */
+static void type_char_field(App *app, const char *ident, const char *text)
+{
+    SmapVal v;
+    bool found = smap_get(&app->char_fields, ident, &v);
+    CHECK(found);
+    if (!found) return;
+    AppCharField *f = v.p;
+    tkc_var_set(app->tk, f->var, text);
+    app_field_commit(f->field, "enter"); /* a staged edit rebuilds the panel, which may free f */
+    tkc_update(app->tk);
+}
+
+/* test_char_workspace.py: var_sb_dirty up to " (" is "Unsaved: 1" while dirty_src_c, else "No unsaved changes" */
+static void check_sb_dirty(App *app)
+{
+    const char *sb = tkc_var_get(app->tk, app->var_sb_dirty);
+    const char *paren = strstr(sb, " (");
+    char *head = paren ? util_xstrndup(sb, (size_t)(paren - sb)) : util_xstrdup(sb);
+    CHECK_STR_EQ(head, app->dirty_src_c ? "Unsaved: 1" : "No unsaved changes");
+    free(head);
+}
+
+/* the Movelist table's rows whose name (ML_COLUMNS[0]) is name */
+static int table_rows_named(App *app, const char *name)
+{
+    Tkc *tk = app->tk;
+    const char *view = movelist_table_view(app->ml_table);
+    TKC(tk, view, "children", "");
+    StrList secs = tkc_result_list(tk);
+    int n = 0;
+    for (size_t i = 0; i < secs.n; i++) {
+        const MlRow *r = movelist_table_row(app->ml_table, secs.v[i]);
+        if (r) {
+            n += r->values[0] && !strcmp(r->values[0], name);
+            continue;
+        }
+        TKC(tk, view, "children", secs.v[i]);
+        StrList kids = tkc_result_list(tk);
+        for (size_t j = 0; j < kids.n; j++) {
+            r = movelist_table_row(app->ml_table, kids.v[j]);
+            n += r && r->values[0] && !strcmp(r->values[0], name);
+        }
+        strlist_free(&kids);
+    }
+    strlist_free(&secs);
+    return n;
+}
+
 /* ---- the staged source ops ---- */
 
 /* test_editor.py MoveEditorVerificationTests.test_26_app_writes_staged_ops_and_timer_spinbox_stages: the timer op is
- * staged on the stage directly (the Assists workspace is a stage 5 stub here), and Save is the whole Save on the
- * scratch root instead of _write_src_stage alone */
+ * staged through the Assists workspace's spinbox, and Save is the whole Save on the scratch root instead of
+ * _write_src_stage alone; after it the spinbox and the status bar show the saved state */
 static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
 {
     int errors = 0;
@@ -725,10 +790,12 @@ static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
     CHECK(old >= 0);
     StrList files = src_stage_stage_files(0x07);
     uint64_t before = scratch_hash(&files);
-    SrcOp op = SRC_OP("timer", "pl07_sp_charge");
-    op.has_value = true;
-    op.value = CHAR_PROPS_INT(old + 30);
-    CHECK(stage_op(app, op));
+    int64_t shown = -1;
+    CHECK(util_py_int(tkc_var_get(app->tk, timer_var(app, "pl07_sp_charge")), 10, &shown));
+    CHECK_INT_EQ(shown, old);
+    tkc_var_set_int(app->tk, timer_var(app, "pl07_sp_charge"), old + 30);
+    app_timer_changed(app, "pl07_sp_charge");
+    CHECK(app->dirty_src_c);
     CHECK_INT_EQ(timer_frames(app->src_stage, NULL, 0x07, "pl07_sp_charge"), old + 30);
     CHECK_INT_EQ(app->src_stage->ops.n, 1);
     if (app->src_stage->ops.n) CHECK_STR_EQ(app->src_stage->ops.v[0].op.kind, "timer");
@@ -755,6 +822,10 @@ static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
     CHECK(app->dirty_src_c);
     CHECK(util_startswith(status(app), "Saved C + PL07_DAT.BIN + Backup ("));
     CHECK(util_endswith(status(app), "). Click 'Rebuild EXE' to compile src/*.c edits."));
+    shown = -1;
+    CHECK(util_py_int(tkc_var_get(app->tk, timer_var(app, "pl07_sp_charge")), 10, &shown));
+    CHECK_INT_EQ(shown, old + 30); /* the spinbox, rebuilt from the saved files */
+    check_sb_dirty(app);
     const EdMove *cur = app->current_editor_move;
     CHECK(cur != NULL);
     if (cur && cat) {
@@ -773,18 +844,21 @@ static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
     app_test_close(app, &errors);
 }
 
-/* test_char_workspace.py CharacterWorkspaceTests.test_save_writes_the_right_line_of_a_scratch_copy: the two property
- * ops are staged on the stage directly (the Character workspace is a stage 5 stub here) */
+/* test_char_workspace.py CharacterWorkspaceTests.test_save_writes_the_right_line_of_a_scratch_copy: the two properties
+ * are typed into the Character workspace's fields; after Save the field and the status bar show the saved state */
 static void test_save_writes_the_right_line_of_a_scratch_copy(void)
 {
     int errors = 0;
     App *app = open_app(&errors, 0x00);
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
-    CHECK(stage_op(app, prop_op("size_top", 100)));
+    type_char_field(app, "walk_fwd", "1100");
+    type_char_field(app, "size_top", "100");
+    CHECK_INT_EQ(app->src_stage->ops.n, 2);
     CHECK_INT_EQ(save_caught(app), 1);
     CHECK_INT_EQ(app->src_stage->ops.n, 0);
+    CHECK_STR_EQ(tkc_var_get(app->tk, char_field_var(app, "walk_fwd")), "1100");
+    check_sb_dirty(app);
     CharProps cp = {0};
     SrcPatchErr e = {0};
     CHECK(char_props_read_character(root, 0x00, &cp, &e));
@@ -810,9 +884,9 @@ static void test_save_writes_the_right_line_of_a_scratch_copy(void)
 
 /* ---- the movelist page overrides ---- */
 
-/* test_editor.py MoveEditorVerificationTests.test_32_movelist_page_panel_edits_undo_and_save, its Save part: the panel
- * edits are a stage 5 stub here, so the name is edited in the model, and the writers are the real ones on the scratch
- * root instead of mocks */
+/* test_editor.py MoveEditorVerificationTests.test_32_movelist_page_panel_edits_undo_and_save, its Save part: the name
+ * is edited in the Movelist workspace's panel (the in-memory part is test_app_movelist's), the writers are the real
+ * ones on the scratch root instead of mocks; after Save the panel, the table and the status bar show the saved state */
 static void test_32_movelist_page_panel_edits_undo_and_save(void)
 {
     int errors = 0;
@@ -823,10 +897,27 @@ static void test_32_movelist_page_panel_edits_undo_and_save(void)
     char *before = read_all(ov);
     CHECK(before != NULL);
     CHECK(!app_overrides_dirty(app));
-    PyJson *moves = pyjson_obj_get(app->overrides, "moves");
-    PyJson *had = moves ? pyjson_obj_get(moves, "sp_hadou") : NULL;
-    CHECK(had != NULL);
-    if (had) pyjson_obj_set(had, "name", pyjson_new_cstr("Fireball"));
+    const EdMove *hadou = NULL;
+    for (size_t i = 0; i < app->editor_moves.n && !hadou; i++) {
+        const EdMove *m = &app->editor_moves.v[i];
+        if (!strcmp(m->category, "Specials") && !strcmp(m->catalog_key, "sp_hadou") && !strcmp(m->vkey, "LP"))
+            hadou = m;
+    }
+    CHECK(hadou != NULL);
+    if (!hadou) {
+        free(ov);
+        free(before);
+        app_test_close(app, &errors);
+        return;
+    }
+    app_pick_editor_move(app, hadou);
+    SmapVal nv;
+    const char *name_var = smap_get(&app->ov_vars, "name", &nv) ? nv.p : "";
+    CHECK_STR_EQ(tkc_var_get(app->tk, name_var), "Hadouken");
+    int hadouken_rows = table_rows_named(app, "Hadouken");
+    CHECK(hadouken_rows > 0);
+    tkc_var_set(app->tk, name_var, "Fireball");
+    app_override_field_edited(app, "name");
     CHECK(app_overrides_dirty(app));
 
     CHECK_INT_EQ(save_caught(app), 1);
@@ -835,6 +926,10 @@ static void test_32_movelist_page_panel_edits_undo_and_save(void)
     free(files);
     CHECK(!app_overrides_dirty(app));
     CHECK(app->overrides_saved != app->overrides); /* a deep copy */
+    CHECK_STR_EQ(tkc_var_get(app->tk, name_var), "Fireball"); /* the panel */
+    CHECK_INT_EQ(table_rows_named(app, "Fireball"), hadouken_rows); /* the table */
+    CHECK_INT_EQ(table_rows_named(app, "Hadouken"), 0);
+    check_sb_dirty(app); /* "No unsaved changes": an override Save leaves no source edit */
     char *raw = read_all(ov);
     char *text = raw ? util_replace(raw, "\r\n", "\n") : NULL;
     char *err = NULL;
@@ -980,6 +1075,122 @@ static void test_switching_character_asks_first_when_a_property_is_staged(void)
     CHECK(a && b && a->value == b->value);
     char_props_free(&real);
     char_props_free(&staged);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* The character box with unsaved edits, as the user picks another character: app_nav's yes / no "Unsaved Changes"
+ * (app.py:2288-2293; the Python asks only that, with no Cancel and no Save). No, and a Cancel (what the hook can
+ * answer; the C takes anything but Yes as No), keep the character and put the box back. Yes discards and switches, also while a
+ * measurement runs: it saves nothing, so Save's "measurement running" refusal never shows. */
+static void test_the_character_box_with_unsaved_edits_asks_yes_no_or_cancel(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    char *ryu = app_char_label(0x00), *zangief = app_char_label(0x01);
+    app->dirty_data = true;
+    static const TkcMsgResult answers[2] = {TKC_MSG_NO, TKC_MSG_CANCEL};
+    for (int i = 0; i < 2; i++) {
+        msgs.yesno = answers[i];
+        tkc_var_set(tk, app->var_char, zangief);
+        TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>");
+        CHECK_INT_EQ(msgs.count, i + 1);
+        CHECK(msgs.kind[i] == TKC_MSG_YESNO);
+        CHECK_STR_EQ(msgs.title[i], "Unsaved Changes");
+        CHECK_STR_EQ(msgs.msg[i], "You have unsaved changes. Discard and switch character?");
+        CHECK_INT_EQ(app->char_id, 0x00);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_char), ryu); /* the box is put back */
+        CHECK(app->dirty_data);
+    }
+    start_blocked_measure(app);
+    msgs.yesno = TKC_MSG_YES;
+    tkc_var_set(tk, app->var_char, zangief);
+    TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>");
+    CHECK_INT_EQ(msgs.count, 3); /* the question only: no Save, so no refusal */
+    CHECK_INT_EQ(app->char_id, 0x01);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_char), zangief);
+    CHECK(!app->dirty_data);
+    CHECK_INT_EQ(count_snapshots(), 0);
+    CHECK(app_measure_running(app)); /* the measurement of pl00 goes on */
+    finish_measure(app);
+    CHECK_INT_EQ(msgs.count, 4);
+    CHECK_STR_EQ(msgs.title[3], "Measure & Update Movelist");
+    CHECK(util_startswith(status(app), "pl00 movelist "));
+    free(ryu);
+    free(zangief);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+}
+
+/* the Build menu's check button whose variable is var (its menu and index), or false */
+static bool menu_check_of(App *app, const char *menu, const char *var, char **out_menu, int *out_index)
+{
+    Tkc *tk = app->tk;
+    TKC(tk, menu, "index", "end");
+    int64_t last = -1;
+    if (!strcmp(tkc_result(tk), "none") || !tkc_result_int(tk, &last)) return false;
+    for (int64_t i = 0; i <= last; i++) {
+        char idx[24];
+        snprintf(idx, sizeof idx, "%lld", (long long)i);
+        TKC(tk, menu, "type", idx);
+        if (!strcmp(tkc_result(tk), "cascade")) {
+            TKC(tk, menu, "entrycget", idx, "-menu");
+            char *sub = util_xstrdup(tkc_result(tk));
+            bool found = menu_check_of(app, sub, var, out_menu, out_index);
+            free(sub);
+            if (found) return true;
+        } else if (!strcmp(tkc_result(tk), "checkbutton")) {
+            TKC(tk, menu, "entrycget", idx, "-variable");
+            if (!strcmp(tkc_result(tk), var)) {
+                *out_menu = util_xstrdup(menu);
+                *out_index = (int)i;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/* The two "Update movelist (.ml) on Save" boxes are the variable Save reads (_measure_after_save, app.py:5078-5080):
+ * ticked in the Movelist workspace, Save measures (the fake measurer runs once); unticked in the Build menu, Save
+ * measures nothing */
+static void test_the_update_on_save_boxes_are_what_save_reads(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    char *box = app_test_find_by_var(tk, app->ws_movelist, "TCheckbutton", app->var_update_ml);
+    char *menu = NULL;
+    int index = -1;
+    bool in_menu = menu_check_of(app, app->menubar, app->var_update_ml, &menu, &index);
+    CHECK(box != NULL);
+    CHECK(in_menu);
+    if (box && in_menu) {
+        TKC(tk, box, "invoke");
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "1");
+        CHECK_INT_EQ(save_caught(app), 1);
+        CHECK(wait_workers(20000));
+        CHECK_INT_EQ(fake.calls, 1);
+        CHECK(spin_until(app, not_measuring, 20000));
+        CHECK_INT_EQ(msgs.count, 1);
+        CHECK_STR_EQ(msgs.title[0], "Measure & Update Movelist");
+
+        char idx[16];
+        snprintf(idx, sizeof idx, "%d", index);
+        TKC(tk, menu, "invoke", idx);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "0");
+        CHECK_INT_EQ(save_caught(app), 1);
+        CHECK(wait_workers(5000));
+        CHECK_INT_EQ(fake.calls, 1); /* no second measurement */
+        CHECK_INT_EQ(msgs.count, 1);
+    }
+    free(box);
+    free(menu);
     app_stop_play(app);
     app_test_close(app, &errors);
 }
@@ -1834,6 +2045,8 @@ void suite_app_save(void)
     test_33_unsaved_override_edits_count_as_unsaved();
     test_29_update_on_save_measures_only_when_checked_and_rebuilt();
     test_switching_character_asks_first_when_a_property_is_staged();
+    test_the_character_box_with_unsaved_edits_asks_yes_no_or_cancel();
+    test_the_update_on_save_boxes_are_what_save_reads();
     test_ctrl_r_reloads_the_character();
     test_ctrl_r_asks_before_it_throws_edits_away();
     test_close_with_nothing_unsaved_does_not_ask();

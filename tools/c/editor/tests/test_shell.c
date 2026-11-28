@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "app.h"
+#include "app_test.h"
 #include "constants.h"
 #include "fold_group.h"
 #include "key_actions.h"
@@ -705,10 +706,14 @@ static void test_the_root_focus_in_reads_windows_again_on_follow(void)
     close_all(tk, app);
 }
 
-/* the plan's case: File > Save has its label, its accelerator and a command (not run: Save writes files) */
-static void test_the_save_entry_has_its_command(void)
+/* the plan's case: File > Save has its label and its accelerator, and runs app_save_all: under the test root, with a
+ * measurement marked as running, it shows Save's own refusal and writes nothing */
+static void test_the_save_entry_runs_save(void)
 {
     OPEN(tk, app);
+    AppTestMsgs m;
+    app_test_record_msgs(tk, &m);
+    app_test_use_test_root(app);
     const char *menu;
     int index;
     CHECK(app_menu_entry(app, "save", &menu, &index));
@@ -716,7 +721,12 @@ static void test_the_save_entry_has_its_command(void)
     snprintf(idx, sizeof idx, "%d", index);
     CHECK_STR_EQ(R(menu, "entrycget", idx, "-label"), "Save (C + BIN + backup)");
     CHECK_STR_EQ(R(menu, "entrycget", idx, "-accelerator"), "Ctrl+S");
-    CHECK(*R(menu, "entrycget", idx, "-command"));
+    CHECK(app->char_data != NULL);
+    app->measure_pending = true;
+    invoke(tk, menu, index);
+    app_test_check_msg(&m, 1, "Save", APP_TEST_SAVE_BUSY);
+    app->measure_pending = false;
+    app_test_end_test_root();
     close_all(tk, app);
 }
 
@@ -757,55 +767,132 @@ static TkcMsgResult answer_no(void *ctx, TkcMsgKind kind, const char *parent, co
     return kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : kind == TKC_MSG_YESNO ? TKC_MSG_NO : TKC_MSG_OK;
 }
 
-/* The stage 6 menu entries and toolbar buttons have a command; none is run (they start the game, build, write
- * files or open windows once their tasks land). Stages 3 and 4 have separate suites. */
-static void test_every_later_command_has_its_command(void)
+#define BACKUP_TITLE "Backups & Restore (Originals + Snapshots)"
+
+/* the toplevel child of "." with this title (malloc'ed), or NULL */
+static char *toplevel_titled(Tkc *tk, const char *title)
+{
+    TKC(tk, "winfo", "children", ".");
+    StrList kids = tkc_result_list(tk);
+    char *found = NULL;
+    for (size_t i = 0; i < kids.n && !found; i++)
+        if (!strcmp(R("winfo", "class", kids.v[i]), "Toplevel") && !strcmp(R("wm", "title", kids.v[i]), title))
+            found = util_xstrdup(kids.v[i]);
+    strlist_free(&kids);
+    return found;
+}
+
+/* the windows an invoked command may leave open: the help, the go-to box and the backup window */
+static void close_opened_windows(App *app)
+{
+    if (app->help_win) key_help_close(app);
+    if (app->goto_win) key_goto_close(app);
+    char *win = toplevel_titled(app->tk, BACKUP_TITLE);
+    if (win) tkc_destroy(app->tk, win);
+    free(win);
+}
+
+/* the buttons and check buttons at or under w, outside the menus and the toplevels (tips, dialogs) */
+static void find_buttons(Tkc *tk, const char *w, StrList *out)
+{
+    const char *cls = R("winfo", "class", w);
+    if (!strcmp(cls, "Toplevel") || !strcmp(cls, "Menu")) return;
+    if (!strcmp(cls, "TButton") || !strcmp(cls, "Button") || !strcmp(cls, "TCheckbutton") ||
+        !strcmp(cls, "Checkbutton"))
+        strlist_push(out, w);
+    TKC(tk, "winfo", "children", w);
+    StrList kids = tkc_result_list(tk);
+    for (size_t i = 0; i < kids.n; i++) find_buttons(tk, kids.v[i], out);
+    strlist_free(&kids);
+}
+
+static bool root_alive(Tkc *tk)
+{
+    return TKC_TRY(tk, "winfo", "exists", ".") && !strcmp(tkc_result(tk), "1");
+}
+
+/* the status the last invoke left has no "Not built yet"; what invoked it is printed when it does */
+static void check_built(App *app, const char *what)
+{
+    const char *status = tkc_var_get(app->tk, app->var_status);
+    if (strstr(status, "Not built yet")) fprintf(stderr, "shell: %s: %s\n", what, status);
+    CHECK(strstr(status, "Not built yet") == NULL);
+}
+
+/* The plan's scan: every menu entry and every toolbar or workspace button is invoked once, under the test root, with
+ * a measurement marked as running (Save, Test in Game, Rebuild and Measure refuse, Quit asks), and every message box
+ * answered No or Cancel: none leaves "Not built yet" in the status bar, none dies, the editor stays open, nothing
+ * starts. Git Commit is left out: it runs git in the repository, so its routing is proven in test_app_dialogs, under
+ * that suite's git fence (test_a_folder_that_is_no_repository_opens_no_window,
+ * test_commit_files_uses_only_selected_paths). */
+static void test_every_entry_and_button_runs_and_none_is_not_built_yet(void)
 {
     OPEN(tk, app);
+    AppTestMsgs m;
+    app_test_record_msgs(tk, &m);
+    app_test_use_test_root(app);
+    free(app->state_path);
+    app->state_path = tmp_file("shell_scan_state.json"); /* a close that goes through writes only here */
+    char *backups = util_path_join(test_tmp(), "shell_scan_backups");
+    util_mkdirs(backups);
+    backup_git_manager_free(&app->backup_mgr);
+    backup_git_manager_init(&app->backup_mgr, backups);
+    CHECK(app->char_data != NULL);
+    app->measure_pending = true;
+
     Entries es = {0};
     walk(tk, app->menubar, 0, &es);
-    int walked = 0, stage3 = 0, stage4 = 0;
+    static const char *const git[] = {"git"};
+    int invoked = 0, stage3 = 0, stage4 = 0;
     for (size_t i = 0; i < es.n; i++) {
         const Entry *e = &es.v[i];
-        if (strcmp(e->type, "command") || !strcmp(e->label, "Quit") || !strcmp(e->label, "Keyboard Shortcuts"))
-            continue;
-        bool works = false;
-        for (int t = 0; t < 5; t++) works = works || (e->depth == 2 && !strcmp(e->label, APP_WORKSPACE_TITLES[t]));
-        if (works) continue;
-        if (entry_in(app, e, STAGE3_ENTRIES, sizeof STAGE3_ENTRIES / sizeof STAGE3_ENTRIES[0])) {
-            stage3++;
-            continue;
-        }
-        if (entry_in(app, e, STAGE4_ENTRIES, sizeof STAGE4_ENTRIES / sizeof STAGE4_ENTRIES[0])) {
-            stage4++;
-            continue;
-        }
+        if (strcmp(e->type, "command") && strcmp(e->type, "checkbutton") && strcmp(e->type, "radiobutton")) continue;
+        if (entry_in(app, e, git, 1)) continue;
+        stage3 += entry_in(app, e, STAGE3_ENTRIES, sizeof STAGE3_ENTRIES / sizeof STAGE3_ENTRIES[0]);
+        stage4 += entry_in(app, e, STAGE4_ENTRIES, sizeof STAGE4_ENTRIES / sizeof STAGE4_ENTRIES[0]);
         char idx[16];
         snprintf(idx, sizeof idx, "%d", e->index);
-        CHECK(*R(e->menu, "entrycget", idx, "-command"));
-        walked++;
-    }
-    CHECK_INT_EQ(stage3, 14);
-    CHECK_INT_EQ(stage4, 32);
-    CHECK_INT_EQ(walked, 6);
-    for (size_t i = 0; i < es.n; i++) { /* the checkbutton keeps its variable */
-        if (strcmp(es.v[i].type, "checkbutton")) continue;
+        if (!strcmp(R(e->menu, "entrycget", idx, "-state"), "disabled")) continue;
         app_set_status(app, "Ready.");
-        invoke(tk, es.v[i].menu, es.v[i].index);
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "1");
-        invoke(tk, es.v[i].menu, es.v[i].index);
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "0");
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+        invoke(tk, e->menu, e->index);
+        check_built(app, e->label);
+        CHECK(root_alive(tk));
+        if (!root_alive(tk)) break;
+        close_opened_windows(app);
+        invoked++;
     }
     entries_free(&es);
+    CHECK_INT_EQ(stage3, 14);
+    CHECK_INT_EQ(stage4, 32);
+    CHECK(invoked >= 14 + 32 + 5);
+    bool asked_close = false;
+    for (int i = 0; i < m.count && i < APP_TEST_MSGS; i++) asked_close |= !strcmp(m.title[i], "Measurement running");
+    CHECK(asked_close); /* Quit ran the close handler, which asked and kept the editor */
 
-    app_set_status(app, "Ready.");
-    TKC(tk, app->btn_undo, "invoke");
-    TKC(tk, app->btn_redo, "invoke");
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
-    CHECK(*R(app->btn_save, "cget", "-command"));
-    CHECK(*R(app->btn_test_game, "cget", "-command"));
+    StrList buttons = {0};
+    if (root_alive(tk)) find_buttons(tk, ".", &buttons);
+    CHECK(buttons.n > 4);
+    int pressed = 0;
+    for (size_t i = 0; i < buttons.n && root_alive(tk); i++) {
+        if (strcmp(R("winfo", "exists", buttons.v[i]), "1")) continue; /* rebuilt by an earlier button */
+        app_set_status(app, "Ready.");
+        bool ran = TKC_TRY(tk, buttons.v[i], "invoke");
+        if (!ran) fprintf(stderr, "shell: %s: %s\n", buttons.v[i], tkc_result(tk));
+        CHECK(ran);
+        check_built(app, buttons.v[i]);
+        close_opened_windows(app);
+        pressed++;
+    }
+    CHECK(pressed > 4);
+    CHECK(root_alive(tk));
+    strlist_free(&buttons);
+    CHECK(!app_rebuild_running(app));
+    CHECK(!app_test_game_running(app));
+    CHECK(!util_file_exists(app->state_path));
+    app->measure_pending = false;
+    app_stop_play(app);
+    app_test_end_test_root();
+    free(backups);
     close_all(tk, app);
 }
 
@@ -820,7 +907,7 @@ static void count_command(void *ctx, int argc, const char *const *argv)
     if (argc > 0 && !strcmp(argv[0], count->command)) count->calls++;
 }
 
-/* A silent stage 3 stub has no UI effect. Trace the Tcl callback installed by the shell. */
+/* A command whose effect a withdrawn root cannot show: trace the Tcl callback installed by the shell. */
 
 static void invoke_traced(App *app, const char *name)
 {
@@ -846,10 +933,16 @@ static void invoke_traced(App *app, const char *name)
     free(command);
 }
 
-/* The six stage 6 entries have a command and the accelerator of their key (none is run: see above) */
-static void test_the_stage_6_entries_have_their_commands(void)
+/* The six stage 6 entries and the toolbar's Save and Test in Game reach their functions. Under the test root, with a
+ * measurement marked as running, each shows what only its function shows (app_save.c, app_test_game.c, app_jobs.c);
+ * with none running, Measure and Test in Game stop at the test root's missing mvc2dc.exe. Backups opens the real
+ * window, withdrawn as the root is. Git Commit's routing is test_app_dialogs' (it runs git). */
+static void test_the_stage_6_entries_and_buttons_reach_their_functions(void)
 {
     OPEN(tk, app);
+    AppTestMsgs m;
+    app_test_record_msgs(tk, &m);
+    app_test_use_test_root(app);
     static const char *const names[] = {"save", "backups", "git", "test_game", "rebuild", "measure"};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         const char *menu;
@@ -859,9 +952,55 @@ static void test_the_stage_6_entries_have_their_commands(void)
         if (!found) continue;
         char idx[16];
         snprintf(idx, sizeof idx, "%d", index);
-        CHECK(*R(menu, "entrycget", idx, "-command"));
         CHECK_STR_EQ(R(menu, "entrycget", idx, "-accelerator"), keymap_accel(names[i])); /* "" for backups, git */
     }
+    CHECK(app->char_data != NULL);
+
+    app->measure_pending = true;
+    invoke_named(app, "save");
+    app_test_check_msg(&m, 1, "Save", APP_TEST_SAVE_BUSY);
+    TKC(tk, app->btn_save, "invoke");
+    app_test_check_msg(&m, 2, "Save", APP_TEST_SAVE_BUSY);
+    invoke_named(app, "test_game");
+    app_test_check_msg(&m, 3, "Test in Game", APP_TEST_TEST_BUSY);
+    TKC(tk, app->btn_test_game, "invoke");
+    app_test_check_msg(&m, 4, "Test in Game", APP_TEST_TEST_BUSY);
+    invoke_named(app, "rebuild");
+    app_test_check_msg(&m, 5, "Rebuild EXE", APP_TEST_REBUILD_BUSY);
+    CHECK(!app_rebuild_running(app));
+    app_set_status(app, "Ready.");
+    invoke_named(app, "measure");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), APP_TEST_MEASURE_BUSY);
+    CHECK_INT_EQ(m.count, 5);
+
+    app->measure_pending = false;
+    invoke_named(app, "measure");
+    app_test_check_msg(&m, 6, "Measure & Update Movelist", APP_TEST_MEASURE_NO_EXE);
+    CHECK(!app_measure_running(app));
+    TKC(tk, app->btn_test_game, "invoke");
+    app_test_check_msg(&m, 7, "Test in Game", NULL);
+    if (m.count == 7) {
+        CHECK(util_startswith(m.text[6], "Could not find "));
+        CHECK(strstr(m.text[6], "stage6_test_root") != NULL);
+        CHECK(util_endswith(m.text[6], "mvc2dc.exe.\nBuild the PC port first."));
+    }
+    CHECK(!app_test_game_running(app));
+
+    char *backups = util_path_join(test_tmp(), "shell_backups");
+    util_mkdirs(backups);
+    backup_git_manager_free(&app->backup_mgr);
+    backup_git_manager_init(&app->backup_mgr, backups);
+    invoke_named(app, "backups");
+    char *win = toplevel_titled(tk, BACKUP_TITLE);
+    CHECK(win != NULL);
+    if (win) {
+        CHECK_STR_EQ(R("wm", "state", win), "withdrawn");
+        tkc_destroy(tk, win);
+    }
+    free(win);
+    free(backups);
+    CHECK_INT_EQ(m.count, 7);
+    app_test_end_test_root();
     close_all(tk, app);
 }
 
@@ -872,7 +1011,7 @@ static void test_the_pane_menu_cycles_focus(void)
     for (size_t i = 0; i < 2; i++) {
         TKC(tk, app->workspaces, "select", app->ws_gauge);
         app_cycle_pane(app, i == 0 ? 1 : -1);
-        char *expected = util_xstrdup(selected_tab(app)); /* the stub leaves Gauge tables selected */
+        char *expected = util_xstrdup(selected_tab(app)); /* where the pane cycle lands from Gauge tables */
         TKC(tk, app->workspaces, "select", app->ws_gauge);
         invoke_traced(app, names[i]);
         CHECK_STR_EQ(selected_tab(app), expected);
@@ -885,7 +1024,7 @@ static void test_the_state_menu_steps_between_actions(void)
 {
     OPEN(tk, app);
     bool can_step = app->filtered_actions.n >= 2;
-    CHECK(can_step); /* needs app_nav */
+    CHECK(can_step);
     const ActionEntry *prev = NULL, *next = NULL;
     if (can_step) {
         prev = app->filtered_actions.v[0];
@@ -895,11 +1034,11 @@ static void test_the_state_menu_steps_between_actions(void)
         app->current_editor_move = NULL;
     }
     invoke_traced(app, "state_prev");
-    if (can_step) CHECK(app->current_action == prev); /* needs app_nav */
+    if (can_step) CHECK(app->current_action == prev);
     app->current_move = NULL;
     app->current_editor_move = NULL;
     invoke_traced(app, "state_next");
-    if (can_step) CHECK(app->current_action == next); /* needs app_nav */
+    if (can_step) CHECK(app->current_action == next);
     close_all(tk, app);
 }
 
@@ -908,20 +1047,20 @@ static void test_undo_and_redo_move_snapshots_and_update_the_buttons(void)
     OPEN(tk, app);
     /* Stack transitions need a loaded character and the real app_undo.c. */
     app_push_undo(app);
-    CHECK_STR_EQ(R(app->btn_undo, "cget", "-state"), "normal"); /* needs app_nav */
+    CHECK_STR_EQ(R(app->btn_undo, "cget", "-state"), "normal");
     const char *redo[] = {"redo", "redo_alt"};
     for (size_t i = 0; i < 3; i++) {
         if (i < 2) invoke_named(app, "undo");
         else TKC(tk, app->btn_undo, "invoke");
-        CHECK(app->undo_stack.n == 0 && app->redo_stack.n == 1); /* needs app_nav */
+        CHECK(app->undo_stack.n == 0 && app->redo_stack.n == 1);
         CHECK(!strcmp(R(app->btn_undo, "cget", "-state"), "disabled") &&
-              !strcmp(R(app->btn_redo, "cget", "-state"), "normal")); /* needs app_nav */
+              !strcmp(R(app->btn_redo, "cget", "-state"), "normal"));
 
         if (i < 2) invoke_named(app, redo[i]);
         else TKC(tk, app->btn_redo, "invoke");
-        CHECK(app->undo_stack.n == 1 && app->redo_stack.n == 0); /* needs app_nav */
+        CHECK(app->undo_stack.n == 1 && app->redo_stack.n == 0);
         CHECK(!strcmp(R(app->btn_undo, "cget", "-state"), "normal") &&
-              !strcmp(R(app->btn_redo, "cget", "-state"), "disabled")); /* needs app_nav */
+              !strcmp(R(app->btn_redo, "cget", "-state"), "disabled"));
     }
     close_all(tk, app);
 }
@@ -932,9 +1071,9 @@ static void test_reload_and_discard_menu_entries(void)
     tkc_set_msg_hook(tk, answer_no, NULL);
     app_set_status(app, "Ready.");
     invoke_named(app, "reload");
-    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Loaded 00: ")); /* needs app_nav */
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Loaded 00: "));
     invoke_named(app, "discard");
-    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Discarded unsaved changes for [")); /* needs app_nav */
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Discarded unsaved changes for ["));
     close_all(tk, app);
 }
 
@@ -943,12 +1082,12 @@ static void test_the_palette_and_form_boxes_change_the_preview(void)
     OPEN(tk, app);
     TKC(tk, app->cb_pal, "current", "2");
     TKC(tk, "event", "generate", app->cb_pal, "<<ComboboxSelected>>");
-    CHECK_INT_EQ(app->palette_idx, 2); /* needs app_nav */
+    CHECK_INT_EQ(app->palette_idx, 2);
 
     app_load_char(app, 0x01, false); /* Zangief has a second form. */
     if (app->char_id == 0x01) TKC(tk, app->cb_form, "current", "1");
     TKC(tk, "event", "generate", app->cb_form, "<<ComboboxSelected>>");
-    CHECK_INT_EQ(app->form_idx, 1); /* needs app_nav */
+    CHECK_INT_EQ(app->form_idx, 1);
     close_all(tk, app);
 }
 
@@ -958,17 +1097,17 @@ static void test_a_picked_character_is_shown(void)
     OPEN(tk, app);
     tkc_var_set(tk, app->var_char, "1E: Iceman"); /* what picking the row sets */
     TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>");
-    CHECK_INT_EQ(app->char_id, 0x1e); /* needs app_nav */
+    CHECK_INT_EQ(app->char_id, 0x1e);
     const ConstChar *c = constants_char_by_id(0x1e);
     char want[64], loaded[80];
     snprintf(want, sizeof want, "1E: %s", c ? c->name : "?");
     snprintf(loaded, sizeof loaded, "Loaded %s (", want);
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_char), want);    /* needs app_nav */
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), want); /* needs app_nav */
-    CHECK(util_startswith(tkc_var_get(tk, app->var_status), loaded)); /* needs app_nav */
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_char), want);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), want);
+    CHECK(util_startswith(tkc_var_get(tk, app->var_status), loaded));
     tkc_var_set(tk, app->var_char, "");
     TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>"); /* nothing picked: nothing changes */
-    CHECK_INT_EQ(app->char_id, 0x1e); /* needs app_nav */
+    CHECK_INT_EQ(app->char_id, 0x1e);
     close_all(tk, app);
 }
 
@@ -1085,7 +1224,7 @@ static void test_state_round_trips_through_the_editor(void)
     CHECK(saved != NULL);
     if (saved) {
         const PyJson *v = pyjson_obj_get(saved, "char");
-        CHECK(v && pyjson_type(v) == PYJSON_INT && pyjson_get_int(v) == 1); /* needs app_nav */
+        CHECK(v && pyjson_type(v) == PYJSON_INT && pyjson_get_int(v) == 1);
         v = pyjson_obj_get(saved, "theme");
         CHECK(v && pyjson_type(v) == PYJSON_STRING && !strcmp(pyjson_get_str(v), "dark"));
         v = pyjson_obj_get(saved, "workspace");
@@ -1116,13 +1255,13 @@ static void test_state_round_trips_through_the_editor(void)
     CHECK_INT_EQ(app->char_id, 0);
     PyJson *got = app_restore_state(app, NULL);
     const PyJson *c = pyjson_obj_get(got, "char");
-    CHECK(c && pyjson_type(c) == PYJSON_INT && pyjson_get_int(c) == 1); /* needs app_nav (the saved char) */
+    CHECK(c && pyjson_type(c) == PYJSON_INT && pyjson_get_int(c) == 1); /* the saved char */
     PyJson *want = json("{\"w\": 1500, \"h\": 900, \"x\": 55, \"y\": 66}");
     CHECK(pyjson_equal(pyjson_obj_get(got, "window"), want));
     pyjson_free(want);
     pyjson_free(got);
-    CHECK_INT_EQ(app->char_id, 1);                                      /* needs app_nav */
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");     /* needs app_nav */
+    CHECK_INT_EQ(app->char_id, 1);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");
     CHECK_STR_EQ(theme_mode(app->theme), "dark");
     CHECK_STR_EQ(selected_tab(app), "Assists & Timers");
     tkc_update(tk);
@@ -1276,8 +1415,8 @@ static void test_what_the_shell_cannot_apply_is_kept(void)
     pyjson_free(raw);
     PyJson *got = app_restore_state(app, all);
     CHECK(pyjson_equal(got, all));
-    CHECK_INT_EQ(app->char_id, 1);                                  /* needs app_nav */
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief"); /* needs app_nav */
+    CHECK_INT_EQ(app->char_id, 1);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");
     CHECK_STR_EQ(theme_mode(app->theme), "dark");
     CHECK_STR_EQ(selected_tab(app), "Movelist");
     CHECK(app->move_tree != NULL);
@@ -1298,7 +1437,7 @@ static void test_what_the_shell_cannot_apply_is_kept(void)
     }
     PyJson *snap = app_state_snapshot(app);
     const PyJson *sc = pyjson_obj_get(snap, "char");
-    CHECK(sc && pyjson_equal(sc, pyjson_obj_get(all, "char"))); /* needs app_nav */
+    CHECK(sc && pyjson_equal(sc, pyjson_obj_get(all, "char")));
     static const char *const keys[6] = {"theme", "workspace", "tree_search", "inspector", "folded", "sashes"};
     for (int i = 0; i < 6; i++) {
         const PyJson *a = pyjson_obj_get(snap, keys[i]), *b = pyjson_obj_get(all, keys[i]);
@@ -1514,9 +1653,9 @@ void suite_shell(void)
     test_menu_entries_run_their_commands();
     test_the_theme_menu_sets_the_theme();
     test_the_root_focus_in_reads_windows_again_on_follow();
-    test_the_save_entry_has_its_command();
-    test_every_later_command_has_its_command();
-    test_the_stage_6_entries_have_their_commands();
+    test_the_save_entry_runs_save();
+    test_the_stage_6_entries_and_buttons_reach_their_functions();
+    test_every_entry_and_button_runs_and_none_is_not_built_yet();
     test_the_pane_menu_cycles_focus();
     test_the_state_menu_steps_between_actions();
     test_undo_and_redo_move_snapshots_and_update_the_buttons();

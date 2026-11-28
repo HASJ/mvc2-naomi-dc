@@ -2,7 +2,7 @@
  * 1095-1126, 1308-1322, 4400-4405 and 4768-4770). The cases ported from tools/move_editor/test_editor.py
  * (MoveEditorVerificationTests) and test_catalog_forms.py (EditorStanceTests) keep the Python's names. Every case
  * checks the model (app->current_*, the choice models and the Tk variables app_nav sets), not what other sections
- * draw, so it passes with the stub sections and with the real ones. Real characters are loaded read only; the source
+ * draw, so it does not depend on how those sections draw. Real characters are loaded read only; the source
  * stage mirrors go under test_tmp(). */
 #include <stdio.h>
 #include <stdlib.h>

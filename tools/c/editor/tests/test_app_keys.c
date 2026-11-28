@@ -15,12 +15,14 @@
  *   - tools/move_editor/test_layout_shell.py: LayoutShellTests (test_f6_cycles_the_four_panes,
  *     test_ctrl_z_in_the_traits_box_does_not_run_the_editors_undo, test_bracket_keys_step_the_state);
  *   - tools/move_editor/test_catalog_forms.py: EditorStanceTests (_step_state on Spider-Man sp_swing (21,12));
- *   - TCombobox <Up>/<Down> stepping (app.py:701-725) and checks of key dispatch and stage 6 stubs. */
+ *   - TCombobox <Up>/<Down> stepping (app.py:701-725) and checks of key dispatch and of the stage 6 keys reaching
+ *     their functions. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "app.h"
+#include "app_test.h"
 #include "key_actions.h"
 #include "keymap.h"
 #include "move_catalog.h"
@@ -816,8 +818,7 @@ static void test_combobox_up_down_stepping(void)
 
 /* ---- the stage 6 keys, nofield/skip rules, and F1 help ---- */
 
-/* The key of id is chord, global (it acts in a field too), and bound to the editor's dispatcher; it is not pressed:
- * its command starts the game, builds, measures or writes files once stage 6 lands */
+/* The key of id is chord, global (it acts in a field too), and bound to the editor's dispatcher */
 static void check_stage_6_key(Tkc *tk, App *app, const char *id, const char *chord)
 {
     const KeymapKey *k = keymap_by_id(id);
@@ -830,17 +831,56 @@ static void check_stage_6_key(Tkc *tk, App *app, const char *id, const char *cho
     CHECK(strstr(R("bind", "all", chord), "::mv::cmd") != NULL);
 }
 
+/* test_keyboard2.py FrameCommandKeyTests.test_ctrl_m_measures_and_ctrl_b_rebuilds: the Python's two mocks are the
+ * refusals only measure_movelist and _on_rebuild_exe show, under the test root (app_test.h), so nothing starts. Ctrl+M
+ * stops at the test root's missing mvc2dc.exe; Ctrl+B, pressed in the search field, at a measurement marked as running
+ * (else it would start a rebuild job, which the test root refuses only on its worker thread). */
+static void test_ctrl_m_measures_and_ctrl_b_rebuilds(void)
+{
+    OPEN(tk, app);
+    AppTestMsgs m;
+    app_test_record_msgs(tk, &m);
+    app_test_use_test_root(app);
+    CHECK(app->char_data != NULL);
+    CHECK(app_press_key(app, "Control-m", NULL, 0));
+    app_test_check_msg(&m, 1, "Measure & Update Movelist", APP_TEST_MEASURE_NO_EXE);
+    CHECK(!app_measure_running(app));
+    app->measure_pending = true;
+    CHECK(app_press_key(app, "Control-b", move_tree_view_ent_search(app->move_tree), 0)); /* beats the field's key */
+    app_test_check_msg(&m, 2, "Rebuild EXE", APP_TEST_REBUILD_BUSY);
+    CHECK(!app_rebuild_running(app));
+    app->measure_pending = false;
+    app_test_end_test_root();
+    close_all(tk, app);
+}
+
 static void test_stage_6_keys_and_nofield_rules(void)
 {
     OPEN(tk, app);
     const char *ent_search = move_tree_view_ent_search(app->move_tree);
     const char *tree_w = move_tree_view_view(app->move_tree);
 
-    /* The stage 6 keys: mapped and bound, not pressed */
+    /* The stage 6 keys: mapped and bound; Ctrl+S and F5, pressed in a field, reach Save and Test in Game, which refuse
+     * while a measurement is marked as running (the test root keeps anything else from starting) */
     check_stage_6_key(tk, app, "save", "<Control-s>");
     check_stage_6_key(tk, app, "test_game", "<F5>");
     check_stage_6_key(tk, app, "rebuild", "<Control-b>");
     check_stage_6_key(tk, app, "measure", "<Control-m>");
+    AppTestMsgs m;
+    app_test_record_msgs(tk, &m);
+    app_test_use_test_root(app);
+    app->measure_pending = true;
+    CHECK(app_press_key(app, "Control-s", ent_search, 0));
+    app_test_check_msg(&m, 1, "Save", APP_TEST_SAVE_BUSY);
+    CHECK(app_press_key(app, "F5", ent_search, 0));
+    app_test_check_msg(&m, 2, "Test in Game", APP_TEST_TEST_BUSY);
+    app_set_status(app, "Ready.");
+    CHECK(app_press_key(app, "Control-m", ent_search, 0));
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), APP_TEST_MEASURE_BUSY);
+    CHECK_INT_EQ(m.count, 2);
+    app->measure_pending = false;
+    app_test_end_test_root();
+    tkc_set_msg_hook(tk, app_test_answer_no, NULL);
 
     /* F1 works from inside a text field */
     CHECK(app_press_key(app, "F1", ent_search, 0));
@@ -913,5 +953,6 @@ void suite_app_keys(void)
     test_ctrl_r_asks_before_it_throws_edits_away();
     test_step_state_spiderman_sp_swing();
     test_combobox_up_down_stepping();
+    test_ctrl_m_measures_and_ctrl_b_rebuilds();
     test_stage_6_keys_and_nofield_rules();
 }

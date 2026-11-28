@@ -1,5 +1,6 @@
-/* The Assists & Timers workspace (app_assists.c). In this tree app_refresh_src_panels (char_panel.c, Task 5.1) is a
- * stub, so a load or a staged edit does not rebuild the panel: the tests call app_refresh_assist_panel themselves. */
+/* The Assists & Timers workspace (app_assists.c). A load or a staged edit rebuilds the panel through
+ * app_refresh_src_panels (char_panel.c); the tests also call app_refresh_assist_panel themselves, so that each case
+ * starts from a panel built for what it has just set up. */
 #include "app_test.h"
 
 #include <inttypes.h>
@@ -342,8 +343,8 @@ static void test_24_counter_that_differs_is_its_own_value(void)
     app_test_close(app, &errors);
 }
 
-/* MoveEditorVerificationTests, tools/move_editor/test_editor.py (_write_src_stage is stage 6: its commit, reset and
- * refresh are run here on a scratch copy) */
+/* MoveEditorVerificationTests, tools/move_editor/test_editor.py (_write_src_stage is static in app_save.c: its commit,
+ * reset and refresh are run here on a scratch copy; test_app_save runs the whole Save) */
 static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
 {
     char *tmp = util_path_join(test_tmp(), "assists_t26");

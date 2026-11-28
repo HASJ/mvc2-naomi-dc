@@ -1,11 +1,9 @@
 /* Suite char_panel: the Character workspace (editor/char_panel.c) on withdrawn roots.
  * Ports CharacterWorkspaceTests (tools/move_editor/test_char_workspace.py) and the three Character layout tests of
  * Polish14Tests (tools/move_editor/test_polish14.py).
- * app_stage_op is another section's. type_value commits the field and looks at what the commit did: if it staged, there
- * is one new op and one new undo step. If it staged nothing, the op the panel built goes to app_stage_op, which stages
- * nothing while it is a stub; the helper then stages it through the library (what _stage_op does: an undo step, apply,
- * dirty_src_c, refresh). An app_stage_op that does stage it there shows a commit that did not call it: a failure. So
- * the suite passes both before and after app_stage_op is real. */
+ * type_value commits the field and looks at what the commit did: if it staged, there is one new op and one new undo
+ * step. If it staged nothing and the field is valid, the op the panel builds for what it shows must stage nothing
+ * through app_stage_op either: one that does shows a commit that did not call it, a failure. */
 #include "app_test.h"
 
 #include "char_props.h"
@@ -60,25 +58,14 @@ static bool is_invalid(App *app, const char *ident)
     return !strcmp(tkc_result(app->tk), "1");
 }
 
-/* Stage what the field shows, if the panel builds an op for it: through app_stage_op, or through the library while that
- * is a stub. True when app_stage_op staged it. */
+/* Stage what the field shows, if the panel builds an op for it, through app_stage_op (what a commit of the field
+ * calls). True when that staged something. */
 static bool stage_shown(App *app, const char *ident)
 {
     SrcOp op;
     if (!app_char_field_op(app, ident, &op)) return false;
     size_t ops = app->src_stage->ops.n;
-    if (app_stage_op(app, &op) || app->src_stage->ops.n != ops) return true;
-    app_push_undo(app);
-    StrList written = {0};
-    SrcPatchErr err = {0};
-    bool ok = src_stage_apply(app->src_stage, &op, &written, &err);
-    if (!ok) fprintf(stderr, "char_panel: %s: %s\n", ident, err.msg ? err.msg : "?");
-    CHECK(ok);
-    strlist_free(&written);
-    src_patch_err_free(&err);
-    app->dirty_src_c = true;
-    app_refresh_src_panels(app, false);
-    return false;
+    return app_stage_op(app, &op) || app->src_stage->ops.n != ops;
 }
 
 /* _type */

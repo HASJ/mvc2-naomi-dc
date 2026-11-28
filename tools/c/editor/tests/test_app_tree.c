@@ -3,8 +3,7 @@
  * selects_that_state, test_tree_search_narrows), test_polish14.py (the version and hit rows of the tree) and
  * test_keyboard2.py (the tree_search of RememberedStateTests), with checks of what app.py builds.
  *
- * The checks that go through app_nav.c (still a stub here) are written as they must behave with the real one and marked
- * "needs app_nav". load_model fills the model the way load_char does when app_load_char does not. */
+ * load_model loads through app_load_char, and fills the model the way load_char does only if that load fails. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -624,7 +623,7 @@ static void test_picking_a_tree_item_selects_that_state(void)
         int64_t ref[2] = {anims.v[0].ref[0], anims.v[0].ref[1]};
         move_tree_view_pick(app->move_tree, anims.v[0].iid);
         tkc_update(tk);
-        CHECK(app->current_action != NULL); /* needs app_nav */
+        CHECK(app->current_action != NULL);
         if (app->current_action) {
             CHECK_INT_EQ(app->current_action->group, ref[0]);
             CHECK_INT_EQ(app->current_action->anim_idx, ref[1]);
@@ -656,8 +655,8 @@ static void test_a_move_with_versions_has_version_rows_that_select_them(void)
         tkc_update(tk);
         CHECK(app->current_move != NULL);
         if (app->current_move) CHECK_STR_EQ(app->current_move->key, "sp_hadou");
-        CHECK_STR_EQ(app->current_version_key, "HP");                                 /* needs app_nav */
-        CHECK(strstr(tkc_var_get(tk, app->var_version), "Heavy Punch") != NULL);      /* needs app_nav */
+        CHECK_STR_EQ(app->current_version_key, "HP");
+        CHECK(strstr(tkc_var_get(tk, app->var_version), "Heavy Punch") != NULL);
         if (app->move_tree) {
             Rows again = tree_items(app, "ver"); /* a pick may render the tree again: its iids are read anew */
             for (size_t i = 0; i < again.n; i++) {
@@ -689,10 +688,10 @@ static void test_a_hit_row_of_the_tree_selects_that_row(void)
         int64_t row = h->ref[0];
         move_tree_view_pick(app->move_tree, h->iid);
         tkc_update(tk);
-        CHECK_INT_EQ(app->current_atck_no, row); /* needs app_nav */
+        CHECK_INT_EQ(app->current_atck_no, row);
         char want[32];
         snprintf(want, sizeof want, "%lld", (long long)row);
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_hit_row), want); /* needs app_nav */
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_hit_row), want);
     }
     rows_free(&hits);
     close_all(tk, app);
@@ -717,13 +716,13 @@ static void test_the_hit_row_box_reaches_a_row_the_tree_does_not_list(void)
     snprintf(s, sizeof s, "%lld", (long long)target);
     tkc_var_set(tk, app->var_hit_row, s);
     app_on_hit_row_spin(app);
-    CHECK_INT_EQ(app->current_atck_no, target); /* needs app_nav */
+    CHECK_INT_EQ(app->current_atck_no, target);
     char out[32];
     snprintf(out, sizeof out, "%lld", (long long)(last + 50));
     tkc_var_set(tk, app->var_hit_row, out); /* out of range: refused, the box goes back */
     app_on_hit_row_spin(app);
-    CHECK_INT_EQ(app->current_atck_no, target);             /* needs app_nav */
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_hit_row), s);     /* needs app_nav */
+    CHECK_INT_EQ(app->current_atck_no, target);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_hit_row), s);
     close_all(tk, app);
 }
 

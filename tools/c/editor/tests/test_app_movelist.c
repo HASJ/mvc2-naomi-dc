@@ -140,7 +140,7 @@ static void run_binding(Tkc *tk, const char *widget, const char *seq)
     strlist_free(&words);
 }
 
-/* MoveEditorVerificationTests, tools/move_editor/test_editor.py: the in-memory part (Save is stage 6) */
+/* MoveEditorVerificationTests, tools/move_editor/test_editor.py: the in-memory part (the Save part: test_app_save) */
 static void test_32_movelist_page_panel_edits_undo_and_save(void)
 {
     OPEN(0x00);
@@ -638,21 +638,44 @@ static void test_invalid_override_value_shows_status_and_reverts(void)
     app_test_close(app, &errors);
 }
 
-static void test_measure_button_calls_stage6_stub(void)
+/* The workspace's Measure button runs measure_movelist: under the test root (app_test.h) it stops at the missing
+ * mvc2dc.exe, and with a measurement marked as running it says so; neither changes the page or starts anything. The
+ * workspace's "Update movelist (.ml) on Save" box is var_update_ml, the variable Save reads (test_app_save proves the
+ * read). */
+static void test_the_measure_button_runs_the_measurement(void)
 {
     OPEN(0x00);
     REQUIRE(app->btn_measure != NULL);
     TKC(tk, app->btn_measure, "cget", "-text");
     CHECK_STR_EQ(tkc_result(tk), "Measure & Update Movelist");
     CHECK(tooltip_has(app->tips, app->btn_measure));
-    char *status = util_xstrdup(tkc_var_get(tk, app->var_status));
+    AppTestMsgs m;
+    app_test_record_msgs(tk, &m);
+    app_test_use_test_root(app);
     size_t depth = app->undo_stack.n;
     TKC(tk, app->btn_measure, "invoke");
-    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status); /* stage 6 is a silent stub: nothing changed */
+    app_test_check_msg(&m, 1, "Measure & Update Movelist", APP_TEST_MEASURE_NO_EXE);
+    CHECK(!app_measure_running(app));
+    app->measure_pending = true;
+    TKC(tk, app->btn_measure, "invoke");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), APP_TEST_MEASURE_BUSY);
+    CHECK_INT_EQ(m.count, 1);
+    app->measure_pending = false;
     CHECK_INT_EQ(app->undo_stack.n, depth);
     CHECK(!app_overrides_dirty(app));
-    CHECK(!app_measure_running(app));
-    free(status);
+
+    char *box = app_test_find_by_var(tk, app->ws_movelist, "TCheckbutton", app->var_update_ml);
+    CHECK(box != NULL);
+    if (box) {
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "0");
+        TKC(tk, box, "invoke");
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "1");
+        TKC(tk, box, "invoke");
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_update_ml), "0");
+    }
+    free(box);
+    app_test_end_test_root();
+    tkc_set_msg_hook(tk, app_test_answer_no, NULL);
     app_test_close(app, &errors);
 }
 
@@ -671,5 +694,5 @@ void suite_app_movelist(void)
     test_on_ml_blocked_status_messages();
     test_apply_overrides_keeps_selection_and_reindexes_tree_maps();
     test_invalid_override_value_shows_status_and_reverts();
-    test_measure_button_calls_stage6_stub();
+    test_the_measure_button_runs_the_measurement();
 }
