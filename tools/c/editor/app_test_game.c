@@ -16,10 +16,14 @@
  *   - a die of the source restore (Python's finally) replaces the die of the writers, as a raise in a finally does;
  *   - the page error is the library's text as is: editor_data_write_temp_ml already starts an OSError with
  *     "OSError: ", where app.py prints type(exc).__name__ itself; "Could not restore" drops that "OSError: " again;
+ *   - a failed restore keeps its backup: a movelist page that cannot be written keeps test_ml_backup and leaves its
+ *     "Could not restore ..." message as the status (neither the poll nor Stop writes over it), and a DAT or EXE that
+ *     cannot be written tries the remaining files, keeps only the failed copies and their originals in test_backup, and
+ *     still resets the Stop button/menu label before raising the die; any new press or prepare retries the pending
+ *     restore first and starts no new test until recovery succeeds;
  *   - a press after the game has ended but before the poll saw it first ends that test as the poll does (restore,
- *     status, button), and starts no new test when the page could not be restored, leaving that failure as the
- *     status (the poll writes its "closed" line over it, as app.py does); app.py backs up the files the
- *     first test left patched instead, so its restore leaves them patched (the user's ruling of 2026-11-28);
+ *     button, status), and starts no new test when the restore fails; app.py discards failed backups and backs up
+ *     patched files on the next press instead (the user's rulings of 2026-11-28);
  *   - the launch goes through test_spawn (NULL: proc_spawn) with no hidden or no-window flags and no redirection, as
  *     Popen([exe], cwd=dist_dir): the game window is the one window the editor means to show;
  *   - the paths in messages are full Windows paths (GetFullPathName), as str() of the Python's resolved Path;
@@ -229,13 +233,21 @@ static void prep_free(Prep *p)
     free(p);
 }
 
+static void die_owned(char *msg)
+{
+    char buf[512];
+    snprintf(buf, sizeof buf, "%s", msg ? msg : "MemoryError");
+    free(msg);
+    util_die("%s", buf);
+}
+
 /* fn, or the local cleanup and the die passed on */
 static void run_or_rethrow(Prep *p, CaughtFn fn)
 {
     char *die = NULL;
     if (run_caught(fn, p, &die)) return;
     prep_free(p);
-    util_die("%s", die);
+    die_owned(die);
 }
 
 /* _bak */
@@ -395,12 +407,35 @@ static void publish(App *app, Prep *p)
     p->bk = NULL;
 }
 
+static bool restore(App *app, bool ui, bool *failed);
+
+static void ui_restore(void *ctx)
+{
+    restore(ctx, true, NULL);
+}
+
+static bool root_alive(App *app)
+{
+    return app->tk && TKC_TRY(app->tk, "winfo", "exists", ".") && !strcmp(tkc_result(app->tk), "1");
+}
+
 bool app_prepare_temp_test_patch(App *app, bool include_src_c, char **err)
 {
     if (err) *err = NULL;
     if (!app->char_data) {
         if (err) *err = util_xstrdup("No character loaded.");
         return false;
+    }
+    if (app->test_backup || app->test_ml_backup) {
+        bool failed = false;
+        restore(app, true, &failed);
+        if (failed || app->test_backup || app->test_ml_backup) {
+            if (err) {
+                const char *st = (app->tk && app->var_status) ? tkc_var_get(app->tk, app->var_status) : NULL;
+                *err = util_xstrdup(st && st[0] ? st : "Could not restore files from the previous test.");
+            }
+            return false;
+        }
     }
     char *root = game_root(app);
     char *dat = fmt("%s\\ports\\build-dist\\disc\\PL%02X_DAT.BIN", root, app->char_id);
@@ -438,13 +473,20 @@ bool app_prepare_temp_test_patch(App *app, bool include_src_c, char **err)
         }
         if (!fine) {
             prep_free(p);
-            util_die("%s", die);
+            die_owned(die);
         }
         if (!p->build_ok) {
             publish(app, p);
-            app_restore_temp_test_patch(app);
-            if (err) *err = fmt("Temporary build failed:\n%s", p->build_msg ? p->build_msg : "");
+            char *build_msg = p->build_msg;
+            p->build_msg = NULL;
             prep_free(p);
+            char *rdie = NULL;
+            if (!run_caught(ui_restore, app, &rdie)) {
+                free(build_msg);
+                die_owned(rdie);
+            }
+            if (err) *err = fmt("Temporary build failed:\n%s", build_msg ? build_msg : "");
+            free(build_msg);
             return false;
         }
     }
@@ -455,16 +497,20 @@ bool app_prepare_temp_test_patch(App *app, bool include_src_c, char **err)
 
 /* ---- _restore_temp_test_patch (app.py:5477-5500) ---- */
 
-/* failed (may be NULL): set when the page could not be restored; a failed copy of the DAT or an EXE is a die */
+/* failed (may be NULL): set when the page could not be restored; a failed copy of the DAT or an EXE keeps only the
+ * failed copies and their originals in test_backup and dies with the first copy error. */
 static bool restore(App *app, bool ui, bool *failed)
 {
     bool ml_restored = false;
     if (app->test_ml_backup) {
         EdMlBackup *b = app->test_ml_backup;
-        app->test_ml_backup = NULL;
         char *err = NULL;
-        if (editor_data_restore_ml(b, &err)) ml_restored = true;
-        else {
+        if (editor_data_restore_ml(b, &err)) {
+            app->test_ml_backup = NULL;
+            editor_data_backup_free(b);
+            free(b);
+            ml_restored = true;
+        } else {
             const char *exc = err ? err : "";
             if (util_startswith(exc, "OSError: ")) exc += strlen("OSError: ");
             char *status = fmt("Could not restore %s: %s", b->path, exc);
@@ -474,21 +520,39 @@ static bool restore(App *app, bool ui, bool *failed)
             if (failed) *failed = true;
         }
         free(err);
-        editor_data_backup_free(b);
-        free(b);
     }
     if (!app->test_backup) return ml_restored;
     struct AppTestBackup *bk = app->test_backup;
-    app->test_backup = NULL;
     char *fail = NULL;
-    for (size_t i = 0; i < bk->orig.n && !fail; i++) {
-        if (!util_file_exists(bk->bak.v[i])) continue;
-        if (!CopyFileA(bk->bak.v[i], bk->orig.v[i], FALSE))
-            fail = fmt("OSError: cannot copy %s to %s: [WinError %lu]", bk->bak.v[i], bk->orig.v[i],
-                       (unsigned long)GetLastError());
+    size_t keep = 0;
+    for (size_t i = 0; i < bk->orig.n; i++) {
+        bool ok = !util_file_exists(bk->bak.v[i]);
+        if (!ok) {
+            ok = CopyFileA(bk->bak.v[i], bk->orig.v[i], FALSE) != 0;
+            if (ok) {
+                SetFileAttributesA(bk->bak.v[i], FILE_ATTRIBUTE_NORMAL);
+                DeleteFileA(bk->bak.v[i]);
+            } else if (!fail) {
+                fail = fmt("OSError: cannot copy %s to %s: [WinError %lu]", bk->bak.v[i], bk->orig.v[i],
+                           (unsigned long)GetLastError());
+            }
+        }
+        if (ok) {
+            free(bk->orig.v[i]);
+            free(bk->bak.v[i]);
+        } else {
+            bk->orig.v[keep] = bk->orig.v[i];
+            bk->bak.v[keep] = bk->bak.v[i];
+            keep++;
+        }
     }
-    backup_discard(bk); /* finally: td.cleanup() */
-    if (fail) util_die("%s", fail);
+    bk->orig.n = keep;
+    bk->bak.n = keep;
+    if (keep == 0) {
+        app->test_backup = NULL;
+        backup_discard(bk);
+    }
+    if (fail) die_owned(fail);
     return true;
 }
 
@@ -535,17 +599,19 @@ bool app_test_game_running(App *app)
     return app->test_proc && !proc_poll(app->test_proc);
 }
 
-/* the poll's end of a test whose game has ended: false when the page could not be restored (the status says so). The
- * poll (pressed false) then writes its "closed" line over that status, as app.py does; a press keeps the failure on
- * screen, since it is why no new test starts. */
-static bool end_ended_test(App *app, bool pressed)
+/* Ends an already-exited test or retries a failed restore: false when the page could not be restored (the status
+ * keeps the "Could not restore ..." message even when the DAT copy succeeded). */
+static bool end_ended_test(App *app)
 {
+    bool had_proc = app->test_proc != NULL;
     close_child(app);
+    set_test_button(app, false);
     bool failed = false;
     bool restored = restore(app, true, &failed);
-    set_test_button(app, false);
-    if (restored && !(pressed && failed))
-        app_set_status(app, "Test game closed; restored original PLXX_DAT.BIN (unsaved edits kept in editor).");
+    if (restored && !failed)
+        app_set_status(app, had_proc
+                                ? "Test game closed; restored original PLXX_DAT.BIN (unsaved edits kept in editor)."
+                                : "Restored original files from previous test (unsaved edits kept in editor).");
     return !failed;
 }
 
@@ -557,23 +623,26 @@ static void poll_test(void *ctx)
         tkc_after(app->tk, &app->test_after_id, 250, poll_test, app);
         return;
     }
-    end_ended_test(app, false);
+    end_ended_test(app);
 }
 
 void app_test_in_game(App *app)
 {
     if (!app->char_data) return;
     if (app_test_game_running(app)) {
+        tkc_after_cancel(app->tk, &app->test_after_id);
         stop_child(app);
         close_child(app);
-        app_restore_temp_test_patch(app);
         set_test_button(app, false);
-        app_set_status(app, "Stopped test game and restored original files (unsaved changes remain in editor).");
+        bool failed = false;
+        restore(app, true, &failed);
+        if (!failed)
+            app_set_status(app, "Stopped test game and restored original files (unsaved changes remain in editor).");
         return;
     }
-    if (app->test_proc) { /* the earlier game has ended and the poll has not seen it yet: finish that test first */
+    if (app->test_proc || app->test_backup || app->test_ml_backup) {
         tkc_after_cancel(app->tk, &app->test_after_id);
-        if (!end_ended_test(app, true)) return; /* not on top of files the restore left patched */
+        if (!end_ended_test(app)) return; /* retry failed restores and block new tests until recovered */
     }
     if (app_measure_running(app)) {
         tkc_msg_error(app->tk, NULL, "Test in Game",
@@ -617,13 +686,17 @@ void app_test_in_game(App *app)
         started = (app->test_spawn ? app->test_spawn : proc_spawn)(argv, 1, &opt, child, &perr, &winerr);
     if (!started) {
         free(child);
-        app_restore_temp_test_patch(app);
         char *msg = fmt("Failed to launch %s:\n%s", base_name(exe), perr ? perr : "");
-        tkc_msg_error(app->tk, NULL, "Test in Game", msg);
-        free(msg);
         free(perr);
         free(exe);
         free(dist);
+        char *rdie = NULL;
+        if (!run_caught(ui_restore, app, &rdie)) {
+            free(msg);
+            die_owned(rdie);
+        }
+        tkc_msg_error(app->tk, NULL, "Test in Game", msg);
+        free(msg);
         return;
     }
     free(perr);
@@ -645,6 +718,7 @@ void app_stop_test_for_close(App *app)
     tkc_after_cancel(app->tk, &app->test_after_id);
     stop_child(app);
     close_child(app);
+    if (root_alive(app)) set_test_button(app, false);
     app_restore_temp_test_patch(app);
 }
 
@@ -663,5 +737,9 @@ void app_test_game_free(App *app)
     if (!run_caught(quiet_restore, app, &die)) {
         fprintf(stderr, "error: %s\n", die);
         free(die);
+    }
+    if (app->test_backup) {
+        backup_free(app->test_backup);
+        app->test_backup = NULL;
     }
 }
