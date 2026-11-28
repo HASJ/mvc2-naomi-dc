@@ -496,6 +496,7 @@ void app_on_rebuild_exe(App *app);
 bool app_measure_running(const App *app);
 bool app_rebuild_running(const App *app);
 void app_start_measure(App *app, int char_id);
+int app_jobs_live_workers(void); /* worker threads that have not returned yet (tests) */
 void app_jobs_free(App *app);
 
 /* ---- app_test_game.c, stage 6: Test in Game (app.py:5392-5557) ---- */

@@ -1,0 +1,873 @@
+/* test_app_jobs: Measure & Update Movelist and Rebuild EXE (app_jobs.c) on a scratch game root, with a fake measurer
+ * and a fake cmake. Ports test_editor.py MoveEditorVerificationTests (test_27, test_27b, test_28) and test_keyboard2.py
+ * BackgroundCommandTests, and adds the close and final-copy gate checks of the stage 6 plan's review focus 2 and 3.
+ *
+ * The fakes are this test program run again as a hidden child: "move_editor_tests.exe app_jobs --jobs-helper lines=F
+ * wait=F done=F exit=N" prints the file F, waits until the file F exists, writes the file F and exits with N (each part
+ * optional; the runner selects this suite by "app_jobs", and no other part is a suite name). The measurer's tool hook
+ * (editor_data_set_tool_argv) gives that command for gen_movelists and measure_movelists; the fake cmake is a .cmd file
+ * that runs it for --build and exits 0 for --install. Nothing runs the game, a real build or a real measurement, and
+ * only files under test_tmp() are written. */
+#include "app_test.h"
+
+#include <stdarg.h>
+
+void suite_app_jobs(void);
+
+/* ---- the helper child ---- */
+
+static const char *arg_value(int argc, char **argv, const char *key)
+{
+    size_t n = strlen(key);
+    for (int i = 1; i < argc; i++)
+        if (!strncmp(argv[i], key, n)) return argv[i] + n;
+    return NULL;
+}
+
+static bool is_helper(int argc, char **argv)
+{
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--jobs-helper")) return true;
+    return false;
+}
+
+static void jobs_helper(int argc, char **argv)
+{
+    const char *lines = arg_value(argc, argv, "lines="), *wait = arg_value(argc, argv, "wait=");
+    const char *done = arg_value(argc, argv, "done="), *code = arg_value(argc, argv, "exit=");
+    if (lines) {
+        size_t n = 0;
+        unsigned char *b = util_read_bytes(lines, &n);
+        if (b) fwrite(b, 1, n, stdout);
+        free(b);
+        fflush(stdout);
+    }
+    if (wait) {
+        ULONGLONG t0 = GetTickCount64();
+        while (!util_file_exists(wait) && GetTickCount64() - t0 < 60000) Sleep(10);
+    }
+    if (done) util_write_text(done, "done\n");
+    fflush(stdout);
+    ExitProcess(code ? (UINT)atoi(code) : 0);
+}
+
+/* ---- the scratch root and the files ---- */
+
+static char *fmt(const char *f, ...) UTIL_PRINTF(1, 2);
+static char *fmt(const char *f, ...)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    va_list ap;
+    va_start(ap, f);
+    sb_vprintf(&sb, f, ap);
+    va_end(ap);
+    return sb_take(&sb);
+}
+
+static char root[MAX_PATH];          /* the scratch game root */
+static char self_exe[MAX_PATH];      /* this program */
+static char release[MAX_PATH * 2];   /* the fakes wait for it */
+static char done_flag[MAX_PATH * 2]; /* a fake writes it when it ends */
+static char page_out[MAX_PATH * 2];  /* the installed page the measurement copies to */
+static char calls_file[MAX_PATH * 2];
+
+static void put_file(const char *path, const char *text)
+{
+    char *dir = util_xstrdup(path);
+    char *slash = strrchr(dir, '\\');
+    if (slash) {
+        *slash = 0;
+        util_mkdirs(dir);
+    }
+    free(dir);
+    CHECK(util_write_bytes(path, text, strlen(text)));
+}
+
+static char *read_all(const char *path)
+{
+    size_t n = 0;
+    unsigned char *b = util_read_bytes(path, &n);
+    if (!b) return NULL;
+    char *s = util_xstrndup((const char *)b, n);
+    free(b);
+    return s;
+}
+
+static int count_lines(const char *path)
+{
+    char *s = read_all(path);
+    int n = 0;
+    for (const char *p = s; p && *p; p++) n += *p == '\n';
+    free(s);
+    return n;
+}
+
+static void setup_root(void)
+{
+    snprintf(root, sizeof root, "%s\\jobs_root", test_tmp());
+    GetModuleFileNameA(NULL, self_exe, (DWORD)sizeof self_exe);
+    snprintf(release, sizeof release, "%s\\release.flag", root);
+    snprintf(done_flag, sizeof done_flag, "%s\\done.flag", root);
+    snprintf(page_out, sizeof page_out, "%s\\ports\\build-dist\\movelists\\char_00.ml", root);
+    snprintf(calls_file, sizeof calls_file, "%s\\calls.txt", root);
+    char *p = fmt("%s\\ports\\build-dist\\mvc2dc.exe", root);
+    put_file(p, "dummy exe\n");
+    free(p);
+    p = fmt("%s\\ports\\port\\dist\\movelists\\char_00.ml", root);
+    put_file(p, "measured page\n");
+    free(p);
+}
+
+/* a fresh start: nothing released, no done flag, no installed page, no calls */
+static void reset_files(void)
+{
+    DeleteFileA(release);
+    DeleteFileA(done_flag);
+    DeleteFileA(page_out);
+    DeleteFileA(calls_file);
+}
+
+static void do_release(void)
+{
+    put_file(release, "go\n");
+}
+
+static bool wait_workers(unsigned ms)
+{
+    ULONGLONG t0 = GetTickCount64();
+    while (app_jobs_live_workers() != 0 && GetTickCount64() - t0 < ms) Sleep(5);
+    return app_jobs_live_workers() == 0;
+}
+
+/* ---- the fake measurer (editor_data_set_tool_argv) ---- */
+
+static struct {
+    volatile LONG calls;      /* measurements started (gen_movelists asked for) */
+    volatile DWORD thread;    /* the thread that asked */
+    volatile LONG die;        /* util_die in the hook */
+    char lines[MAX_PATH * 2]; /* "" : print nothing */
+    bool wait, done;
+    int code;
+} fake;
+
+static void fake_reset(void)
+{
+    fake.calls = 0;
+    fake.thread = 0;
+    fake.die = 0;
+    fake.lines[0] = 0;
+    fake.wait = fake.done = false;
+    fake.code = 0;
+}
+
+static void fake_lines(const char *text)
+{
+    snprintf(fake.lines, sizeof fake.lines, "%s\\lines.txt", root);
+    put_file(fake.lines, text);
+}
+
+static bool fake_tool(void *ctx, const char *repo_root, const char *name, StrList *argv)
+{
+    (void)ctx;
+    (void)repo_root;
+    strlist_push(argv, self_exe);
+    strlist_push(argv, "app_jobs");
+    strlist_push(argv, "--jobs-helper");
+    if (!strcmp(name, "gen_movelists")) {
+        InterlockedIncrement(&fake.calls);
+        fake.thread = GetCurrentThreadId();
+        if (fake.die) util_die("RuntimeError: no python");
+        return true;
+    }
+    char *a;
+    if (fake.lines[0]) {
+        a = fmt("lines=%s", fake.lines);
+        strlist_push(argv, a);
+        free(a);
+    }
+    if (fake.wait) {
+        a = fmt("wait=%s", release);
+        strlist_push(argv, a);
+        free(a);
+    }
+    if (fake.done) {
+        a = fmt("done=%s", done_flag);
+        strlist_push(argv, a);
+        free(a);
+    }
+    a = fmt("exit=%d", fake.code);
+    strlist_push(argv, a);
+    free(a);
+    return true;
+}
+
+/* the fake cmake: --install exits 0; --build counts the call, then runs the helper (blocked when wait) */
+static char *fake_cmake(int build_exit, bool wait, bool done)
+{
+    char *path = fmt("%s\\fake_cmake.cmd", root);
+    char *text = fmt("@echo off\r\nif \"%%~1\"==\"--install\" exit /b 0\r\necho x>>\"%s\"\r\n"
+                     "\"%s\" app_jobs --jobs-helper %s%s%s%s%s%s exit=%d\r\nexit /b %%errorlevel%%\r\n",
+                     calls_file, self_exe, wait ? "\"wait=" : "", wait ? release : "", wait ? "\"" : "",
+                     done ? " \"done=" : "", done ? done_flag : "", done ? "\"" : "", build_exit);
+    put_file(path, text);
+    free(text);
+    return path;
+}
+
+/* ---- the message boxes ---- */
+
+typedef struct {
+    int count;
+    TkcMsgKind kind[16];
+    char title[16][128];
+    char msg[16][2048];
+    TkcMsgResult yesno;
+} Msgs;
+
+static Msgs msgs;
+
+/* every reach for a real tool the fail-closed seams turned away (a refused launch, a rebuild of the test root with no
+ * fake cmake); the suite's last check wants none */
+static int refused;
+
+static bool refuse_spawn(const char *const *argv, size_t argc, const ProcSpawnOptions *opt, ProcChild *child, char **err,
+                         unsigned long *winerr)
+{
+    (void)argv;
+    (void)argc;
+    (void)opt;
+    (void)child;
+    (void)winerr;
+    refused++;
+    *err = util_xstrdup("refused: this suite starts no game");
+    return false;
+}
+
+static TkcMsgResult record_msg(void *ctx, TkcMsgKind kind, const char *parent, const char *title, const char *msg)
+{
+    (void)ctx;
+    (void)parent;
+    if (msg && strstr(msg, "is a test root")) refused++;
+    if (msgs.count < 16) {
+        msgs.kind[msgs.count] = kind;
+        snprintf(msgs.title[msgs.count], sizeof msgs.title[0], "%s", title ? title : "");
+        snprintf(msgs.msg[msgs.count], sizeof msgs.msg[0], "%s", msg ? msg : "");
+    }
+    msgs.count++;
+    return kind == TKC_MSG_YESNO ? msgs.yesno : kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : TKC_MSG_OK;
+}
+
+static App *open_app(int *errors)
+{
+    App *app = app_test_open(errors);
+    if (!app) return NULL;
+    memset(&msgs, 0, sizeof msgs);
+    msgs.yesno = TKC_MSG_NO;
+    tkc_set_msg_hook(app->tk, record_msg, NULL);
+    app->game_root = root;          /* with it, a rebuild with no rebuild_cmake fails closed */
+    app->test_spawn = refuse_spawn; /* and Test in Game starts nothing */
+    app_test_clock_set(100.0);
+    return app;
+}
+
+static const char *status(App *app)
+{
+    return tkc_var_get(app->tk, app->var_status);
+}
+
+static bool spin_until(App *app, bool (*cond)(App *), unsigned ms)
+{
+    ULONGLONG t0 = GetTickCount64();
+    while (GetTickCount64() - t0 < ms) {
+        tkc_update(app->tk);
+        if (cond(app)) return true;
+        Sleep(5);
+    }
+    return cond(app);
+}
+
+static bool has_msg(App *app)
+{
+    (void)app;
+    return msgs.count > 0;
+}
+
+static bool not_measuring(App *app)
+{
+    return !app_measure_running(app);
+}
+
+static bool not_rebuilding(App *app)
+{
+    return !app_rebuild_running(app);
+}
+
+static const char *menu_state(App *app, const char *name)
+{
+    const char *menu = NULL;
+    int index = 0;
+    if (!app_menu_entry(app, name, &menu, &index)) return "?";
+    char num[16];
+    snprintf(num, sizeof num, "%d", index);
+    TKC(app->tk, menu, "entrycget", num, "-state");
+    return tkc_result(app->tk);
+}
+
+static const char *bar_manager(App *app)
+{
+    TKC(app->tk, "winfo", "manager", app->progress_bar);
+    return tkc_result(app->tk);
+}
+
+/* ---- Measure ---- */
+
+/* test_editor.py MoveEditorVerificationTests.test_27_measure_button_runs_on_a_worker_thread_and_refreshes */
+static void test_27_measure_button_runs_on_a_worker_thread_and_refreshes(void)
+{
+    reset_files();
+    fake_reset();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    fake_lines("measured 9 jobs\r\n\r\n   running job 3/9   \r\n");
+    fake.wait = true;
+
+    app_measure_movelist(app);
+    CHECK(app_measure_running(app));
+    CHECK_STR_EQ(menu_state(app, "measure"), "disabled");
+    CHECK_STR_EQ(bar_manager(app), "pack");
+    if (app->btn_measure) {
+        TKC(app->tk, app->btn_measure, "cget", "-state");
+        CHECK_STR_EQ(tkc_result(app->tk), "disabled");
+    }
+    CHECK_STR_EQ(status(app), "Measuring pl00 in the game (takes minutes; the game window stays minimized)...");
+    ULONGLONG t0 = GetTickCount64();
+    while (!strstr(status(app), "running job 3/9") && GetTickCount64() - t0 < 10000) {
+        tkc_update(app->tk);
+        Sleep(5);
+    }
+    /* the newest line, stripped; a blank line before it changed nothing */
+    CHECK_STR_EQ(status(app), "Measuring pl00 (0:00): running job 3/9");
+    CHECK_INT_EQ(fake.calls, 1);
+    CHECK(fake.thread != 0 && fake.thread != GetCurrentThreadId()); /* not the Tk thread */
+
+    app_measure_movelist(app); /* already running: no second thread */
+    CHECK_STR_EQ(status(app), "A measurement is already running.");
+    CHECK_INT_EQ(fake.calls, 1);
+    CHECK(!app_save_all(app)); /* stage 6 stub until Task 6.2: no "Save" refusal yet */
+    app_test_in_game(app);
+    app_on_rebuild_exe(app);
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK_STR_EQ(msgs.title[0], "Test in Game");
+    CHECK_STR_EQ(msgs.msg[0], "A measurement is running in the game folder. Wait for it to finish, then test.");
+    CHECK_STR_EQ(msgs.title[1], "Rebuild EXE");
+    CHECK_STR_EQ(msgs.msg[1], "A measurement is using mvc2dc.exe. Wait for it to finish, then rebuild.");
+    CHECK(!app_rebuild_running(app));
+    CHECK(app->test_proc == NULL);
+
+    msgs.count = 0;
+    do_release();
+    CHECK(spin_until(app, has_msg, 20000));
+    CHECK(!app_measure_running(app));
+    tkc_update(app->tk);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_INFO);
+    CHECK_STR_EQ(msgs.title[0], "Measure & Update Movelist");
+    char *dst_dir = editor_data_dist_movelist_dir(root);
+    char *want = fmt("measured 9 jobs; char_00.ml copied to %s", dst_dir);
+    char *want_msg = fmt("pl00: %s", want), *want_status = fmt("pl00 movelist updated: %s", want);
+    CHECK_STR_EQ(msgs.msg[0], want_msg);
+    CHECK_STR_EQ(status(app), want_status);
+    free(dst_dir);
+    free(want);
+    free(want_msg);
+    free(want_status);
+    char *page = read_all(page_out);
+    CHECK(page && !strcmp(page, "measured page\n"));
+    free(page);
+    CHECK_STR_EQ(menu_state(app, "measure"), "normal");
+    CHECK_STR_EQ(bar_manager(app), "");
+    if (app->btn_measure) {
+        TKC(app->tk, app->btn_measure, "cget", "-text");
+        CHECK_STR_EQ(tkc_result(app->tk), "Measure & Update Movelist");
+    }
+    CHECK(app->measure_after_id == NULL);
+    CHECK(app->measure_thread == NULL && app->measure_queue == NULL);
+    app_test_close(app, &errors);
+}
+
+/* test_editor.py MoveEditorVerificationTests.test_27b_a_finished_measurement_still_counts_as_running_until_its_result_
+ * is_shown */
+static void test_27b_a_finished_measurement_still_counts_as_running_until_its_result_is_shown(void)
+{
+    reset_files();
+    fake_reset();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    fake_lines("measured 9 jobs\r\n");
+
+    app_start_measure(app, 0x00);
+    CHECK(wait_workers(20000)); /* the worker is done; the Tk poll has not run */
+    CHECK(app_measure_running(app));
+    app_start_measure(app, 0x00); /* refused: still running until its result is shown */
+    app_measure_movelist(app);
+    CHECK_STR_EQ(status(app), "A measurement is already running.");
+    CHECK_INT_EQ(fake.calls, 1);
+    CHECK_INT_EQ(msgs.count, 0);
+
+    CHECK(spin_until(app, has_msg, 5000));
+    CHECK(!app_measure_running(app));
+    CHECK_STR_EQ(menu_state(app, "measure"), "normal");
+    CHECK_INT_EQ(fake.calls, 1);
+    app_test_close(app, &errors);
+}
+
+/* test_editor.py MoveEditorVerificationTests.test_28_measure_failure_is_shown_and_unsaved_edits_are_confirmed, with the
+ * guards before it in their order and a util_die of the worker */
+static void test_28_measure_failure_is_shown_and_unsaved_edits_are_confirmed(void)
+{
+    reset_files();
+    fake_reset();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CharSourceData *loaded = app->char_data; /* app_new loads pl00: hide it for the no-character case */
+    app->char_data = NULL;
+    app_measure_movelist(app); /* no character: nothing */
+    app->char_data = loaded;
+    CHECK_INT_EQ(msgs.count, 0);
+    CHECK(!app_measure_running(app));
+    CHECK_INT_EQ(fake.calls, 0);
+    CHECK(app_test_load_char(app, 0x00));
+
+    /* no installed EXE */
+    char *bare = fmt("%s\\bare_root", root);
+    util_mkdirs(bare);
+    app->game_root = bare;
+    app_measure_movelist(app);
+    app->game_root = root;
+    free(bare);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Measure & Update Movelist");
+    CHECK_STR_EQ(msgs.msg[0], "Could not find ports/build-dist/mvc2dc.exe.\nBuild and install the PC port first.");
+
+    /* unsaved edits, declined */
+    msgs.count = 0;
+    app->dirty_data = true;
+    app_measure_movelist(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_YESNO);
+    CHECK_STR_EQ(msgs.title[0], "Unsaved changes");
+    CHECK_STR_EQ(msgs.msg[0], "The measurement uses the installed PLXX_DAT.BIN, which does not have your unsaved "
+                              "edits.\n\nSave first (turn on 'Update movelist (.ml) on Save' to measure after saving). "
+                              "Measure the installed data anyway?");
+    CHECK(!app_measure_running(app));
+    CHECK_INT_EQ(fake.calls, 0);
+    CHECK_STR_EQ(menu_state(app, "measure"), "normal");
+
+    /* confirmed; the measurer fails */
+    msgs.count = 0;
+    msgs.yesno = TKC_MSG_YES;
+    fake_lines("measured 2 jobs\r\nmvc2dc.exe exited with code 3\r\n");
+    fake.code = 3;
+    app_measure_movelist(app);
+    CHECK(spin_until(app, not_measuring, 20000));
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK_STR_EQ(msgs.title[1], "Measure & Update Movelist");
+    CHECK(msgs.kind[1] == TKC_MSG_ERROR);
+    CHECK_STR_EQ(msgs.msg[1], "pl00: measure_movelists.exe failed (exit code 3): mvc2dc.exe exited with code 3");
+    CHECK_STR_EQ(status(app), "pl00 movelist NOT updated: measure_movelists.exe failed (exit code 3): "
+                              "mvc2dc.exe exited with code 3");
+    CHECK(!util_file_exists(page_out));
+    CHECK_STR_EQ(menu_state(app, "measure"), "normal");
+
+    /* the worker dies: its text is the result, and only the result dialog shows it */
+    msgs.count = 0;
+    fake.code = 0;
+    fake.die = 1;
+    app_measure_movelist(app);
+    CHECK(spin_until(app, not_measuring, 20000));
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK(msgs.kind[1] == TKC_MSG_ERROR);
+    CHECK_STR_EQ(msgs.msg[1], "pl00: RuntimeError: no python");
+    CHECK_STR_EQ(status(app), "pl00 movelist NOT updated: RuntimeError: no python");
+    CHECK_INT_EQ(errors, 0); /* not the callback error handler */
+    CHECK_STR_EQ(bar_manager(app), "");
+    app->dirty_data = false;
+    app_test_close(app, &errors);
+}
+
+/* test_keyboard2.py BackgroundCommandTests.test_measure_shows_progress_and_elapsed_time_in_the_status_bar, and the cut
+ * of a long line to 140 characters */
+static void test_measure_shows_progress_and_elapsed_time_in_the_status_bar(void)
+{
+    reset_files();
+    fake_reset();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    fake_lines("frame 120 of 600\r\n");
+    fake.wait = true;
+    app_test_clock_set(1000.0);
+    app_start_measure(app, 0);
+    CHECK_STR_EQ(bar_manager(app), "pack");
+    if (app->btn_measure) {
+        TKC(app->tk, app->btn_measure, "cget", "-text");
+        CHECK_STR_EQ(tkc_result(app->tk), "Measuring...");
+    }
+    app_test_clock_set(1075.5);
+    ULONGLONG t0 = GetTickCount64();
+    while (!strstr(status(app), "frame 120") && GetTickCount64() - t0 < 10000) {
+        tkc_update(app->tk);
+        Sleep(5);
+    }
+    CHECK_STR_EQ(status(app), "Measuring pl00 (1:15): frame 120 of 600");
+    do_release();
+    CHECK(spin_until(app, has_msg, 20000));
+    CHECK_STR_EQ(bar_manager(app), "");
+
+    /* 150 e-acute (U+00E9) and an x: 140 code points stay */
+    reset_files();
+    msgs.count = 0;
+    StrBuf sb;
+    sb_init(&sb);
+    for (int i = 0; i < 150; i++) sb_printf(&sb, "\xc3\xa9"); /* U+00E9 */
+    sb_printf(&sb, "x\r\n");
+    char *long_line = sb_take(&sb);
+    fake_lines(long_line);
+    free(long_line);
+    app_start_measure(app, 0);
+    t0 = GetTickCount64();
+    while ((!app->measure_last || !app->measure_last[0]) && GetTickCount64() - t0 < 10000) {
+        tkc_update(app->tk);
+        Sleep(5);
+    }
+    CHECK(app->measure_last != NULL);
+    if (app->measure_last) {
+        CHECK_INT_EQ(strlen(app->measure_last), 280);
+        CHECK(util_endswith(status(app), app->measure_last));
+    }
+    do_release();
+    CHECK(spin_until(app, has_msg, 20000));
+    app_test_close(app, &errors);
+}
+
+/* ---- Rebuild ---- */
+
+/* test_keyboard2.py BackgroundCommandTests.test_rebuild_runs_in_the_background_and_the_window_stays_live */
+static void test_rebuild_runs_in_the_background_and_the_window_stays_live(void)
+{
+    reset_files();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    char *cmake = fake_cmake(0, true, false);
+    app->rebuild_cmake = cmake;
+    app->dirty_src_c = true;
+    ULONGLONG t0 = GetTickCount64();
+    CHECK(app_press_key(app, "Control-b", NULL, 0));
+    CHECK(GetTickCount64() - t0 < 1000); /* the key returns at once */
+    CHECK(app_rebuild_running(app));
+    CHECK(strstr(status(app), "Rebuilding") != NULL);
+    CHECK_STR_EQ(status(app), "Rebuilding mvc2dc.exe (0:00)...");
+    CHECK_STR_EQ(menu_state(app, "rebuild"), "disabled");
+    CHECK_STR_EQ(bar_manager(app), "pack");
+    tkc_update(app->tk); /* the UI is live: events are handled while the build runs */
+    tkc_var_set_int(app->tk, app->var_zoom, 4);
+    int64_t zoom = 0;
+    CHECK(tkc_var_get_int(app->tk, app->var_zoom, &zoom));
+    CHECK_INT_EQ(zoom, 4);
+    t0 = GetTickCount64();
+    while (count_lines(calls_file) < 1 && GetTickCount64() - t0 < 10000) Sleep(5);
+    app_press_key(app, "Control-b", NULL, 0);
+    CHECK(strstr(status(app), "already running") != NULL);
+    CHECK_INT_EQ(count_lines(calls_file), 1); /* a second press does not start a second build */
+    do_release();
+    CHECK(spin_until(app, has_msg, 20000));
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_INFO);
+    CHECK_STR_EQ(msgs.title[0], "Build Complete");
+    CHECK_STR_EQ(msgs.msg[0], "Rebuilt and installed mvc2dc.exe (the Dreamcast version) to ports/build-dist/.");
+    CHECK(!app->dirty_src_c);
+    CHECK_STR_EQ(menu_state(app, "rebuild"), "normal");
+    CHECK_STR_EQ(bar_manager(app), "");
+    CHECK_STR_EQ(status(app), "Rebuilt and installed mvc2dc.exe (the Dreamcast version) to ports/build-dist/.");
+    CHECK(app->rebuild_after_id == NULL && app->rebuild_thread == NULL && app->rebuild_queue == NULL);
+    app_test_close(app, &errors);
+    free(cmake);
+}
+
+/* test_keyboard2.py BackgroundCommandTests.test_a_finished_rebuild_still_counts_as_running_until_its_result_is_shown */
+static void test_a_finished_rebuild_still_counts_as_running_until_its_result_is_shown(void)
+{
+    reset_files();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    char *cmake = fake_cmake(0, false, false);
+    app->rebuild_cmake = cmake;
+    CHECK(app_press_key(app, "Control-b", NULL, 0));
+    CHECK(wait_workers(20000)); /* the worker is done; nothing has polled its result yet */
+    CHECK(app_rebuild_running(app));
+    app_press_key(app, "Control-b", NULL, 0);
+    CHECK(strstr(status(app), "already running") != NULL);
+    CHECK_INT_EQ(count_lines(calls_file), 1);
+    CHECK(spin_until(app, has_msg, 5000));
+    CHECK(spin_until(app, not_rebuilding, 5000));
+    CHECK_INT_EQ(count_lines(calls_file), 1);
+    app_test_close(app, &errors);
+    free(cmake);
+}
+
+/* Not ported: the fail-closed seam. With game_root set and no rebuild_cmake, Rebuild fails without running anything. */
+static void test_a_test_root_never_runs_the_real_cmake(void)
+{
+    reset_files();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app->rebuild_cmake == NULL);
+    app->dirty_src_c = true;
+    app_on_rebuild_exe(app);
+    CHECK(spin_until(app, has_msg, 20000));
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Build Failed");
+    CHECK_STR_EQ(msgs.msg[0], "RuntimeError: game_root is a test root and rebuild_cmake is not set; cmake was not run");
+    CHECK(app->dirty_src_c);
+    CHECK_INT_EQ(count_lines(calls_file), 0);
+    CHECK(spin_until(app, not_rebuilding, 5000));
+    refused--; /* the one refusal this test asked for */
+    app_test_close(app, &errors);
+}
+
+/* test_keyboard2.py BackgroundCommandTests.test_a_failed_or_crashed_rebuild_reports_the_error: a build that fails and a
+ * cmake that cannot start */
+static void test_a_failed_or_crashed_rebuild_reports_the_error(void)
+{
+    reset_files();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    char *cmake = fake_cmake(2, false, false);
+    char *missing = fmt("%s\\no_such_cmake.exe", root);
+    const char *programs[2] = {cmake, missing};
+    for (int i = 0; i < 2; i++) {
+        msgs.count = 0;
+        app->dirty_src_c = true;
+        app->rebuild_cmake = programs[i];
+        app_on_rebuild_exe(app);
+        CHECK(spin_until(app, has_msg, 20000));
+        CHECK_INT_EQ(msgs.count, 1);
+        CHECK(msgs.kind[0] == TKC_MSG_ERROR);
+        CHECK_STR_EQ(msgs.title[0], "Build Failed");
+        if (i == 0) CHECK(util_startswith(msgs.msg[0], "cmake --build failed:\n"));
+        else CHECK(strstr(msgs.msg[0], "could not be started") != NULL);
+        CHECK_STR_EQ(status(app), "Build failed (see error dialog).");
+        CHECK(app->dirty_src_c); /* a failure leaves the edits unbuilt */
+        CHECK_STR_EQ(menu_state(app, "rebuild"), "normal");
+        CHECK(spin_until(app, not_rebuilding, 5000));
+    }
+    CHECK_INT_EQ(errors, 0);
+    app->dirty_src_c = false;
+    app_test_close(app, &errors);
+    free(cmake);
+    free(missing);
+}
+
+/* test_keyboard2.py BackgroundCommandTests.test_measure_and_rebuild_do_not_run_together */
+static void test_measure_and_rebuild_do_not_run_together(void)
+{
+    reset_files();
+    fake_reset();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    char *cmake = fake_cmake(0, true, false);
+    app->rebuild_cmake = cmake;
+    app_on_rebuild_exe(app);
+    app_measure_movelist(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Measure & Update Movelist");
+    CHECK_STR_EQ(msgs.msg[0], "A rebuild is replacing mvc2dc.exe. Wait for it to finish, then measure.");
+    CHECK_INT_EQ(fake.calls, 0);
+    do_release();
+    CHECK(spin_until(app, not_rebuilding, 20000));
+    CHECK(wait_workers(5000));
+
+    reset_files();
+    msgs.count = 0;
+    fake.wait = true;
+    app_start_measure(app, 0);
+    app_on_rebuild_exe(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Rebuild EXE");
+    CHECK_STR_EQ(msgs.msg[0], "A measurement is using mvc2dc.exe. Wait for it to finish, then rebuild.");
+    CHECK(!app_rebuild_running(app));
+    do_release();
+    CHECK(spin_until(app, not_measuring, 20000));
+    CHECK_INT_EQ(count_lines(calls_file), 0); /* no build ran */
+    app_test_close(app, &errors);
+    free(cmake);
+}
+
+/* ---- closing: review focus 2 ---- */
+
+/* An abandoned job: the worker and its child finish, but the installed page, the dialogs and the App get nothing. */
+static void test_job_close_abandons_pending_copy_and_dialog(void)
+{
+    /* 1. closed while the measurer is blocked before publication */
+    reset_files();
+    fake_reset();
+    int errors = 0;
+    App *app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    fake_lines("measured 9 jobs\r\n");
+    fake.wait = fake.done = true;
+    app_start_measure(app, 0);
+    ULONGLONG t0 = GetTickCount64();
+    while (fake.calls < 1 && GetTickCount64() - t0 < 10000) Sleep(5);
+    Sleep(200); /* the measurer child runs */
+    app_test_close(app, &errors);
+    CHECK_INT_EQ(app_jobs_live_workers(), 1); /* not joined, not ended */
+    do_release();
+    CHECK(wait_workers(20000));
+    CHECK(util_file_exists(done_flag)); /* the child was not terminated */
+    CHECK(!util_file_exists(page_out)); /* the gate skipped the copy */
+    CHECK_INT_EQ(msgs.count, 0);
+
+    /* 2. the worker completes before the poll; then two frees */
+    reset_files();
+    fake_reset();
+    app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    fake_lines("measured 9 jobs\r\n");
+    app_start_measure(app, 0);
+    CHECK(wait_workers(20000));
+    CHECK(util_file_exists(page_out)); /* a gate passed before close may finish its copy */
+    app_jobs_free(app);
+    CHECK(!app_measure_running(app));
+    CHECK(app->measure_after_id == NULL && app->measure_queue == NULL && app->measure_thread == NULL);
+    app_jobs_free(app);
+    app_test_pump(app->tk, 400);
+    CHECK_INT_EQ(msgs.count, 0);
+    app_test_close(app, &errors);
+
+    /* 3. the root window is destroyed while the measurer is blocked */
+    reset_files();
+    fake_reset();
+    app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    fake_lines("measured 9 jobs\r\n");
+    fake.wait = true;
+    app_start_measure(app, 0);
+    /* the started progress bar's own Tcl timer (ttk::progressbar::Autoincrement) calls winfo on the destroyed root,
+     * which Tk reports as a background error: the bar is stopped first, so that only the jobs' poll runs after it */
+    TKC(app->tk, app->progress_bar, "stop");
+    tkc_destroy(app->tk, ".");
+    CHECK_INT_EQ(errors, 0);
+    app_test_pump(app->tk, 400); /* the poll finds no root and drops the job */
+    CHECK_INT_EQ(errors, 0);
+    CHECK(app->measure_queue == NULL && app->measure_after_id == NULL);
+    CHECK(!app_measure_running(app));
+    do_release();
+    CHECK(wait_workers(20000));
+    app_test_pump(app->tk, 300);
+    CHECK(!util_file_exists(page_out));
+    CHECK_INT_EQ(msgs.count, 0);
+    app_test_close(app, &errors);
+
+    /* 4. a rebuild blocked across close: its child is not terminated and nothing is reported */
+    reset_files();
+    app = open_app(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x00));
+    char *cmake = fake_cmake(0, true, true);
+    app->rebuild_cmake = cmake;
+    app_on_rebuild_exe(app);
+    t0 = GetTickCount64();
+    while (count_lines(calls_file) < 1 && GetTickCount64() - t0 < 10000) Sleep(5);
+    app_test_close(app, &errors);
+    do_release();
+    CHECK(wait_workers(20000));
+    CHECK(util_file_exists(done_flag));
+    CHECK_INT_EQ(msgs.count, 0);
+    free(cmake);
+}
+
+/* editor_data_measure_and_sync_gated: a gate that says false skips the copy and gives false with no message; the old
+ * entry point (no gate) copies */
+static int gate_calls;
+static bool gate_no(void *ctx)
+{
+    (void)ctx;
+    gate_calls++;
+    return false;
+}
+
+static void test_measure_gate_skips_the_final_copy(void)
+{
+    reset_files();
+    fake_reset();
+    fake_lines("measured 1 job\r\n");
+    char *msg = (char *)"unset";
+    gate_calls = 0;
+    CHECK(!editor_data_measure_and_sync_gated(root, 0, NULL, NULL, 60000, gate_no, NULL, &msg));
+    CHECK_INT_EQ(gate_calls, 1);
+    CHECK(msg == NULL);
+    CHECK(!util_file_exists(page_out));
+
+    msg = NULL;
+    CHECK(editor_data_measure_and_sync(root, 0, NULL, NULL, 60000, &msg));
+    CHECK(msg != NULL && util_startswith(msg, "measured 1 job; char_00.ml copied to "));
+    free(msg);
+    char *page = read_all(page_out);
+    CHECK(page && !strcmp(page, "measured page\n"));
+    free(page);
+}
+
+void suite_app_jobs(void)
+{
+    if (is_helper(__argc, __argv)) jobs_helper(__argc, __argv);
+    setup_root();
+    editor_data_set_tool_argv(fake_tool, NULL);
+    test_measure_gate_skips_the_final_copy();
+    test_27_measure_button_runs_on_a_worker_thread_and_refreshes();
+    test_27b_a_finished_measurement_still_counts_as_running_until_its_result_is_shown();
+    test_28_measure_failure_is_shown_and_unsaved_edits_are_confirmed();
+    test_measure_shows_progress_and_elapsed_time_in_the_status_bar();
+    test_rebuild_runs_in_the_background_and_the_window_stays_live();
+    test_a_finished_rebuild_still_counts_as_running_until_its_result_is_shown();
+    test_a_failed_or_crashed_rebuild_reports_the_error();
+    test_a_test_root_never_runs_the_real_cmake();
+    test_measure_and_rebuild_do_not_run_together();
+    test_job_close_abandons_pending_copy_and_dialog();
+    do_release();
+    CHECK(wait_workers(30000)); /* the tool hook stays until every fake worker has returned */
+    editor_data_set_tool_argv(NULL, NULL);
+    CHECK_INT_EQ(refused, 0); /* no test reached for the real cmake or the game */
+}

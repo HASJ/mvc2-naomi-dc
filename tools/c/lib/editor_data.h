@@ -195,6 +195,14 @@ bool editor_data_run_streaming(const StrList *cmd, const char *cwd, EdLineFn on_
  * from a worker thread. on_line may be NULL. */
 bool editor_data_measure_and_sync(const char *repo_root, int64_t char_id, EdLineFn on_line, void *ctx, unsigned long timeout_ms,
                                   char **msg);
+/* The final-copy gate of measure_and_sync_gated: called once, on the calling thread, just before the page is copied
+ * into the game folder. false skips the copy and the drop of the measured cache. */
+typedef bool (*EdBeforeSyncFn)(void *ctx);
+/* measure_and_sync with a gate (NULL: always copy, which is editor_data_measure_and_sync). A gate that says false gives
+ * false with *msg NULL: the publication was cancelled (the move editor closed while the measurement ran). */
+bool editor_data_measure_and_sync_gated(const char *repo_root, int64_t char_id, EdLineFn on_line, void *line_ctx,
+                                        unsigned long timeout_ms, EdBeforeSyncFn before_sync, void *sync_ctx,
+                                        char **msg);
 
 /* MlBackup. */
 typedef struct {

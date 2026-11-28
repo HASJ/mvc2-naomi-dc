@@ -1,5 +1,6 @@
 /* editor_data_run: measure_and_sync and the hidden child processes it runs (editor_data.py's _run_streaming, _tool_argv and
- * measure_and_sync; see editor_data.h). */
+ * measure_and_sync; see editor_data.h). measure_and_sync_gated is the same pipeline with a gate just before the copy
+ * into the game folder, which the Python does not have (the move editor skips that copy once it has closed). */
 #include "editor_data.h"
 
 #include <inttypes.h>
@@ -131,9 +132,20 @@ bool editor_data_run_streaming(const StrList *cmd, const char *cwd, EdLineFn on_
     wchar_t *clw = wide(cl), *cwdw = cwd ? wide(cwd) : NULL, *envw = child_env();
     free(cl);
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
-    HANDLE rd = NULL, wr = NULL;
+    HANDLE rd = NULL, wr = NULL, job = NULL, watcher = NULL;
+    PROCESS_INFORMATION pi;
+    memset(&pi, 0, sizeof pi);
+    Watch w;
+    memset(&w, 0, sizeof w);
+    const char *failed_call = NULL; /* a start-up failure: released below, then the die */
+    DWORD failed_err = 0;
     HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
-    if (!CreatePipe(&rd, &wr, &sa, 0)) util_die("editor_data: CreatePipe failed (%lu)", (unsigned long)GetLastError());
+    if (!CreatePipe(&rd, &wr, &sa, 0)) {
+        failed_call = "CreatePipe";
+        failed_err = GetLastError();
+        rd = wr = NULL;
+        goto start_failed;
+    }
     SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
     STARTUPINFOW si;
     memset(&si, 0, sizeof si);
@@ -143,20 +155,26 @@ bool editor_data_run_streaming(const StrList *cmd, const char *cwd, EdLineFn on_
     si.hStdInput = nul;
     si.hStdOutput = wr;
     si.hStdError = wr;
-    PROCESS_INFORMATION pi;
-    memset(&pi, 0, sizeof pi);
     /* suspended until it is in the job, so every process it starts is in the job too (no kill-on-close: the job ends nothing
-     * unless the deadline passes) */
-    HANDLE job = CreateJobObjectW(NULL, NULL);
-    if (!job) util_die("editor_data: CreateJobObject failed (%lu)", (unsigned long)GetLastError());
+     * unless the deadline passes); the watchdog exists before the child runs */
+    job = CreateJobObjectW(NULL, NULL);
+    if (!job) {
+        failed_call = "CreateJobObject";
+        failed_err = GetLastError();
+        goto start_failed;
+    }
     BOOL started = CreateProcessW(NULL, clw, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED,
                                   envw, cwdw, &si, &pi);
     DWORD winerr = started ? 0 : GetLastError();
+    if (!started) memset(&pi, 0, sizeof pi);
     CloseHandle(wr);
+    wr = NULL;
     if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+    nul = INVALID_HANDLE_VALUE;
     free(clw);
     free(cwdw);
     free(envw);
+    clw = cwdw = envw = NULL;
     if (!started) {
         CloseHandle(rd);
         CloseHandle(job);
@@ -164,16 +182,26 @@ bool editor_data_run_streaming(const StrList *cmd, const char *cwd, EdLineFn on_
         return false;
     }
     if (!AssignProcessToJobObject(job, pi.hProcess)) {
-        DWORD e = GetLastError();
-        TerminateProcess(pi.hProcess, 1);
-        util_die("editor_data: AssignProcessToJobObject failed (%lu)", (unsigned long)e);
+        failed_call = "AssignProcessToJobObject";
+        failed_err = GetLastError();
+        goto start_failed;
+    }
+    w.job = job;
+    w.timeout = timeout_ms ? (DWORD)timeout_ms : INFINITE;
+    w.done = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!w.done) {
+        failed_call = "CreateEvent";
+        failed_err = GetLastError();
+        goto start_failed;
+    }
+    watcher = CreateThread(NULL, 0, watch_thread, &w, 0, NULL);
+    if (!watcher) {
+        failed_call = "CreateThread";
+        failed_err = GetLastError();
+        goto start_failed;
     }
     ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
-    Watch w = {job, CreateEventW(NULL, TRUE, FALSE, NULL), timeout_ms ? (DWORD)timeout_ms : INFINITE, 0};
-    if (!w.done) util_die("editor_data: CreateEvent failed (%lu)", (unsigned long)GetLastError());
-    HANDLE watcher = CreateThread(NULL, 0, watch_thread, &w, 0, NULL);
-    if (!watcher) util_die("editor_data: CreateThread failed (%lu)", (unsigned long)GetLastError());
     StrBuf pending;
     sb_init(&pending);
     char buf[4096];
@@ -201,6 +229,25 @@ bool editor_data_run_streaming(const StrList *cmd, const char *cwd, EdLineFn on_
     CloseHandle(pi.hProcess);
     *code = w.timed_out ? -1 : (int)exit_code;
     return true;
+
+start_failed:
+    /* the child is still suspended: end it, release every handle and buffer, then report */
+    if (pi.hProcess) {
+        TerminateProcess(pi.hProcess, 1);
+        WaitForSingleObject(pi.hProcess, 5000);
+        CloseHandle(pi.hProcess);
+    }
+    if (pi.hThread) CloseHandle(pi.hThread);
+    if (w.done) CloseHandle(w.done);
+    if (job) CloseHandle(job);
+    if (rd) CloseHandle(rd);
+    if (wr) CloseHandle(wr);
+    if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+    free(clw);
+    free(cwdw);
+    free(envw);
+    util_die("editor_data: %s failed (%lu)", failed_call, (unsigned long)failed_err);
+    return false;
 }
 
 /* ---- measure_and_sync ---- */
@@ -216,6 +263,13 @@ static char *failed(const char *what, int rc, const StrList *lines)
 
 bool editor_data_measure_and_sync(const char *repo_root, int64_t char_id, EdLineFn on_line, void *ctx, unsigned long timeout_ms,
                                   char **msg)
+{
+    return editor_data_measure_and_sync_gated(repo_root, char_id, on_line, ctx, timeout_ms, NULL, NULL, msg);
+}
+
+bool editor_data_measure_and_sync_gated(const char *repo_root, int64_t char_id, EdLineFn on_line, void *ctx,
+                                        unsigned long timeout_ms, EdBeforeSyncFn before_sync, void *sync_ctx,
+                                        char **msg)
 {
     char *root = editor_data_full_path(repo_root);
     StrList gen = {0}, measure = {0}, lines = {0};
@@ -273,6 +327,11 @@ bool editor_data_measure_and_sync(const char *repo_root, int64_t char_id, EdLine
     char *src = fmt("%s\\ports\\port\\dist\\movelists\\%s", root, name);
     if (!util_file_exists(src)) {
         out = fmt("%s was not generated", src);
+        free(src);
+        strlist_free(&problems);
+        goto done;
+    }
+    if (before_sync && !before_sync(sync_ctx)) { /* cancelled: no copy, no cache drop, no message */
         free(src);
         strlist_free(&problems);
         goto done;

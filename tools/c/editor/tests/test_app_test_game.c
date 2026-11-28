@@ -1,0 +1,854 @@
+/* test_app_test_game: Test in Game (app_test_game.c) on a scratch game root. Ports the temporary-patch part of
+ * test_editor.py MoveEditorVerificationTests.test_08_strider_moves_sync_undo_discard and its test_30, test_34 and
+ * test_31, and adds the restore, exception and race checks of the stage 6 plan's review focus 3 and 4.
+ *
+ * game_root points at a scratch root holding a dummy mvc2dc.exe and mvc2.exe, copies of PL00_DAT.BIN and PL05_DAT.BIN
+ * and a copy of src/pl_bounce.c; test_temp_parent keeps the mvc2_test_ folders under test_tmp(). The launch goes
+ * through the test_spawn seam, which records its arguments and starts this test program again as a hidden inert child
+ * ("move_editor_tests.exe app_test_game --tg-helper wait=F": it waits until the file F exists, at most a minute). The
+ * fake cmake is a .cmd file. Nothing runs the game or a real build, and only files under test_tmp() are written. */
+#include "app_test.h"
+
+#include <setjmp.h>
+#include <stdarg.h>
+
+void suite_app_test_game(void);
+
+static char *fmt(const char *f, ...) UTIL_PRINTF(1, 2);
+static char *fmt(const char *f, ...)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    va_list ap;
+    va_start(ap, f);
+    sb_vprintf(&sb, f, ap);
+    va_end(ap);
+    return sb_take(&sb);
+}
+
+/* ---- the helper child ---- */
+
+static void tg_helper(int argc, char **argv)
+{
+    const char *wait = NULL;
+    for (int i = 1; i < argc; i++)
+        if (!strncmp(argv[i], "wait=", 5)) wait = argv[i] + 5;
+    if (wait) {
+        ULONGLONG t0 = GetTickCount64();
+        while (!util_file_exists(wait) && GetTickCount64() - t0 < 60000) Sleep(10);
+    }
+    ExitProcess(0);
+}
+
+static bool is_helper(int argc, char **argv)
+{
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--tg-helper")) return true;
+    return false;
+}
+
+/* ---- the scratch root ---- */
+
+static char root[MAX_PATH], temp_parent[MAX_PATH * 2], self_exe[MAX_PATH], release[MAX_PATH * 2];
+static char exe_dc[MAX_PATH * 2], exe_pc[MAX_PATH * 2], page[MAX_PATH * 2], bounce_src[MAX_PATH * 2];
+static unsigned char *orig_dat[2];
+static size_t orig_dat_len[2];
+static const int dat_ids[2] = {0x00, 0x05};
+
+static void put_file(const char *path, const char *text)
+{
+    char *dir = util_xstrdup(path);
+    char *slash = strrchr(dir, '\\');
+    if (slash) {
+        *slash = 0;
+        util_mkdirs(dir);
+    }
+    free(dir);
+    CHECK(util_write_bytes(path, text, strlen(text)));
+}
+
+static char *read_all(const char *path)
+{
+    size_t n = 0;
+    unsigned char *b = util_read_bytes(path, &n);
+    if (!b) return NULL;
+    char *s = util_xstrndup((const char *)b, n);
+    free(b);
+    return s;
+}
+
+static bool file_is(const char *path, const char *text)
+{
+    char *s = read_all(path);
+    bool same = s && !strcmp(s, text);
+    free(s);
+    return same;
+}
+
+static char *dat_path(int id)
+{
+    return fmt("%s\\ports\\build-dist\\disc\\PL%02X_DAT.BIN", root, id);
+}
+
+static bool dat_is_orig(int k)
+{
+    char *p = dat_path(dat_ids[k]);
+    size_t n = 0;
+    unsigned char *b = util_read_bytes(p, &n);
+    free(p);
+    bool same = b && n == orig_dat_len[k] && !memcmp(b, orig_dat[k], n);
+    free(b);
+    return same;
+}
+
+static void put_back_dats(void)
+{
+    for (int k = 0; k < 2; k++) {
+        if (!orig_dat[k]) continue;
+        char *p = dat_path(dat_ids[k]);
+        util_write_bytes(p, orig_dat[k], orig_dat_len[k]);
+        free(p);
+    }
+}
+
+/* the mvc2_test_ folders left behind */
+static int temp_dirs(void)
+{
+    char *pattern = fmt("%s\\mvc2_test_*", temp_parent);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    free(pattern);
+    int n = 0;
+    if (h != INVALID_HANDLE_VALUE) {
+        do n++;
+        while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    return n;
+}
+
+static bool setup_root(void)
+{
+    char *rel = fmt("%s\\tg_root", test_tmp());
+    GetFullPathNameA(rel, (DWORD)sizeof root, root, NULL); /* the full form the messages and the launch use */
+    free(rel);
+    snprintf(temp_parent, sizeof temp_parent, "%s\\tg_tmp", test_tmp());
+    util_mkdirs(temp_parent);
+    GetModuleFileNameA(NULL, self_exe, (DWORD)sizeof self_exe);
+    snprintf(release, sizeof release, "%s\\release.flag", root);
+    snprintf(exe_dc, sizeof exe_dc, "%s\\ports\\build-dist\\mvc2dc.exe", root);
+    snprintf(exe_pc, sizeof exe_pc, "%s\\ports\\build-dist\\mvc2.exe", root);
+    snprintf(page, sizeof page, "%s\\ports\\build-dist\\movelists\\char_00.ml", root);
+    snprintf(bounce_src, sizeof bounce_src, "%s\\src\\pl_bounce.c", root);
+    put_file(exe_dc, "dummy exe\n");
+    put_file(exe_pc, "dummy mvc2\n");
+    for (int k = 0; k < 2; k++) {
+        char *real = fmt("%s\\ports\\build-dist\\disc\\PL%02X_DAT.BIN", test_root(), dat_ids[k]);
+        orig_dat[k] = util_read_bytes(real, &orig_dat_len[k]);
+        free(real);
+        if (!orig_dat[k]) {
+            fprintf(stderr, "app_test_game: PL%02X_DAT.BIN is not installed in the work folder\n", dat_ids[k]);
+            return false;
+        }
+        char *p = dat_path(dat_ids[k]);
+        put_file(p, "");
+        CHECK(util_write_bytes(p, orig_dat[k], orig_dat_len[k]));
+        free(p);
+    }
+    char *real_src = fmt("%s\\src\\pl_bounce.c", test_root());
+    put_file(bounce_src, "");
+    CHECK(CopyFileA(real_src, bounce_src, FALSE));
+    free(real_src);
+    return true;
+}
+
+static void reset_files(void)
+{
+    DeleteFileA(release);
+    DeleteFileA(page);
+    put_file(exe_dc, "dummy exe\n");
+    put_file(exe_pc, "dummy mvc2\n");
+    put_back_dats();
+}
+
+/* the fake cmake: --install exits 0; --build writes "built exe" over mvc2dc.exe, then exits with build_exit (after the
+ * helper has waited for the release when wait) */
+static char *fake_cmake(int build_exit, bool wait)
+{
+    char *path = fmt("%s\\fake_cmake.cmd", root);
+    char *helper = wait ? fmt("\"%s\" app_test_game --tg-helper \"wait=%s\"\r\n", self_exe, release) : util_xstrdup("");
+    char *text = fmt("@echo off\r\nif \"%%~1\"==\"--install\" exit /b 0\r\n%secho built exe>\"%s\"\r\n"
+                     "exit /b %d\r\n",
+                     helper, exe_dc, build_exit);
+    put_file(path, text);
+    free(text);
+    free(helper);
+    return path;
+}
+
+/* ---- the launch seam ---- */
+
+static struct {
+    int calls;
+    char argv0[MAX_PATH * 2], cwd[MAX_PATH * 2];
+    size_t argc;
+    int show_window;
+    bool std_nul;
+    unsigned long flags;
+    bool fail;  /* the launch fails with "boom" */
+    bool block; /* the child waits for the release; else it exits at once */
+} spawn;
+
+static bool fake_spawn(const char *const *argv, size_t argc, const ProcSpawnOptions *opt, ProcChild *child, char **err,
+                       unsigned long *winerr)
+{
+    spawn.calls++;
+    snprintf(spawn.argv0, sizeof spawn.argv0, "%s", argc ? argv[0] : "");
+    snprintf(spawn.cwd, sizeof spawn.cwd, "%s", opt && opt->cwd ? opt->cwd : "");
+    spawn.argc = argc;
+    spawn.show_window = opt ? opt->show_window : -2;
+    spawn.std_nul = opt && opt->std_nul;
+    spawn.flags = opt ? opt->creation_flags : 0;
+    if (spawn.fail) {
+        if (err) *err = util_xstrdup("boom");
+        if (winerr) *winerr = 5;
+        return false;
+    }
+    char *wait = fmt("wait=%s", spawn.block ? release : "");
+    const char *hargv[4] = {self_exe, "app_test_game", "--tg-helper", wait};
+    ProcSpawnOptions o;
+    memset(&o, 0, sizeof o);
+    o.creation_flags = 0x08000000; /* CREATE_NO_WINDOW: the stand-in is inert and hidden */
+    o.show_window = 0;
+    o.std_nul = true;
+    bool ok = proc_spawn(hargv, spawn.block ? 4 : 3, &o, child, err, winerr);
+    free(wait);
+    return ok;
+}
+
+static void spawn_reset(void)
+{
+    memset(&spawn, 0, sizeof spawn);
+}
+
+/* ---- the app ---- */
+
+typedef struct {
+    int count;
+    TkcMsgKind kind[16];
+    char title[16][128];
+    char msg[16][2048];
+} Msgs;
+
+static Msgs msgs;
+
+/* every reach for a real tool the fail-closed seams turned away (the measurer, a build of the test root with no fake
+ * cmake, a launch with no test_spawn); the suite's last check wants none */
+static int refused;
+
+static bool refuse_tool(void *ctx, const char *root_dir, const char *name, StrList *argv)
+{
+    (void)ctx;
+    (void)root_dir;
+    (void)name;
+    (void)argv;
+    refused++;
+    return false;
+}
+
+static TkcMsgResult record_msg(void *ctx, TkcMsgKind kind, const char *parent, const char *title, const char *msg)
+{
+    (void)ctx;
+    (void)parent;
+    if (msg && strstr(msg, "is a test root")) refused++;
+    if (msgs.count < 16) {
+        msgs.kind[msgs.count] = kind;
+        snprintf(msgs.title[msgs.count], sizeof msgs.title[0], "%s", title ? title : "");
+        snprintf(msgs.msg[msgs.count], sizeof msgs.msg[0], "%s", msg ? msg : "");
+    }
+    msgs.count++;
+    return kind == TKC_MSG_YESNO ? TKC_MSG_NO : kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : TKC_MSG_OK;
+}
+
+static App *open_app(int *errors, int char_id)
+{
+    App *app = app_test_open(errors);
+    if (!app) return NULL;
+    memset(&msgs, 0, sizeof msgs);
+    tkc_set_msg_hook(app->tk, record_msg, NULL);
+    app->game_root = root;
+    app->test_temp_parent = temp_parent;
+    app->test_spawn = fake_spawn;
+    if (!app_test_load_char(app, char_id)) return app;
+    return app;
+}
+
+static const char *status(App *app)
+{
+    return tkc_var_get(app->tk, app->var_status);
+}
+
+static const char *button_text(App *app)
+{
+    if (!app->btn_test_game) return "?";
+    TKC(app->tk, app->btn_test_game, "cget", "-text");
+    return tkc_result(app->tk);
+}
+
+static const char *menu_label(App *app)
+{
+    const char *menu = NULL;
+    int index = 0;
+    if (!app_menu_entry(app, "test_game", &menu, &index)) return "?";
+    char num[16];
+    snprintf(num, sizeof num, "%d", index);
+    TKC(app->tk, menu, "entrycget", num, "-label");
+    return tkc_result(app->tk);
+}
+
+static bool not_testing(App *app)
+{
+    return app->test_proc == NULL;
+}
+
+static bool spin_until(App *app, bool (*cond)(App *), unsigned ms)
+{
+    ULONGLONG t0 = GetTickCount64();
+    while (GetTickCount64() - t0 < ms) {
+        tkc_update(app->tk);
+        if (cond(app)) return true;
+        Sleep(5);
+    }
+    return cond(app);
+}
+
+static const EdMove *pick_move_dd(App *app, const char *category, const char *catalog_key, const char *vkey,
+                                  const char *move_id)
+{
+    for (size_t i = 0; i < app->move_dd.n; i++) {
+        const AppMoveDdRow *r = &app->move_dd.v[i];
+        if (strcmp(r->kind, "move") != 0 || !r->em) continue;
+        const EdMove *em = r->em;
+        if (category && (!em->category || strcmp(em->category, category) != 0)) continue;
+        if (catalog_key && (!em->catalog_key || strcmp(em->catalog_key, catalog_key) != 0)) continue;
+        if (vkey && (!em->vkey || strcmp(em->vkey, vkey) != 0)) continue;
+        if (move_id && (!em->move_id || strcmp(em->move_id, move_id) != 0)) continue;
+        choice_model_set_current(&app->cb_move, (int)i);
+        app_on_move_selected(app);
+        return em;
+    }
+    CHECK(0);
+    return NULL;
+}
+
+/* ---- the temporary patch ---- */
+
+/* test_editor.py MoveEditorVerificationTests.test_08_strider_moves_sync_undo_discard, step 6: a temporary patch and
+ * its restore leave PL05_DAT.BIN identical */
+static void test_08_strider_moves_sync_undo_discard(void)
+{
+    reset_files();
+    int errors = 0;
+    App *app = open_app(&errors, 0x05);
+    CHECK(app != NULL);
+    if (!app || !app->char_data) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    CHECK(app->char_data->hit_data.n > 0);
+    if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage += 5;
+    char *err = (char *)"unset";
+    CHECK(app_prepare_temp_test_patch(app, false, &err));
+    CHECK(err == NULL);
+    CHECK(!dat_is_orig(1));
+    CHECK(app_restore_temp_test_patch(app));
+    CHECK(dat_is_orig(1));
+    CHECK_INT_EQ(temp_dirs(), 0);
+    if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage -= 5;
+    app_test_close(app, &errors);
+}
+
+/* test_editor.py MoveEditorVerificationTests.test_30_test_in_game_shows_the_edited_page_and_restores_the_old_one */
+static void test_30_test_in_game_shows_the_edited_page_and_restores_the_old_one(void)
+{
+    reset_files();
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app || !app->char_data) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    char *rerr = NULL;
+    char *untouched = editor_data_render_temp_ml(app->repo_root, 0x00, app->char_data, app->char_catalog,
+                                                 &app->bounce_rules, app->overrides, &rerr);
+    CHECK(untouched != NULL);
+    free(rerr);
+    /* an edit that changes Ryu 5LP's startup */
+    pick_move_dd(app, NULL, NULL, NULL, "norm_5lp");
+    app->current_frame_idx = 0;
+    CGFrame *fr = app_current_frame(app);
+    CHECK(fr != NULL);
+    if (fr) tkc_var_set_int(app->tk, app->var_fr_ctr, fr->ctr + 3);
+    app_on_frame_fields_changed(app);
+
+    const char *olds[2] = {"old page\n", NULL}; /* a page was installed / none was */
+    for (int i = 0; i < 2; i++) {
+        if (olds[i]) put_file(page, olds[i]);
+        else DeleteFileA(page);
+        char *err = (char *)"unset";
+        CHECK(app_prepare_temp_test_patch(app, false, &err));
+        CHECK(err == NULL);
+        CHECK(util_file_exists(page));
+        char *edited = read_all(page);
+        CHECK(edited && untouched && strcmp(edited, untouched) != 0);
+        free(edited);
+        CHECK(!dat_is_orig(0));
+        CHECK(app_restore_temp_test_patch(app));
+        CHECK(app->test_ml_backup == NULL);
+        CHECK(dat_is_orig(0));
+        if (olds[i]) CHECK(file_is(page, olds[i]));
+        else CHECK(!util_file_exists(page));
+    }
+    CHECK(!app_restore_temp_test_patch(app)); /* a second restore has nothing left to do */
+    CHECK_INT_EQ(temp_dirs(), 0);
+    free(untouched);
+    app_undo(app);
+    app_test_close(app, &errors);
+}
+
+/* test_editor.py MoveEditorVerificationTests.test_34_test_in_game_page_shows_an_unsaved_rename_and_leaves_the_file_
+ * alone (the rename is made in the overrides directly: the Movelist workspace is stage 5) */
+static void test_34_test_in_game_page_shows_an_unsaved_rename_and_leaves_the_file_alone(void)
+{
+    reset_files();
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app || !app->char_data) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    char *ov_path = fmt("%s\\tools\\move_editor\\move_overrides\\char_00.json", test_root());
+    char *ov_bytes = read_all(ov_path);
+    CHECK(ov_bytes != NULL);
+    PyJson *moves = pyjson_obj_get(app->overrides, "moves");
+    PyJson *hadou = moves ? pyjson_obj_get(moves, "sp_hadou") : NULL;
+    CHECK(hadou != NULL);
+    if (hadou) pyjson_obj_set(hadou, "name", pyjson_new_cstr("Unsaved Fireball"));
+    /* _commit_overrides rebuilds the catalog from the overrides (_apply_overrides_to_page, a stage 5 stub here): the
+     * catalog entry gets the same name */
+    McMove *mv = NULL;
+    for (size_t i = 0; app->char_catalog && i < app->char_catalog->moves.n; i++)
+        if (!strcmp(app->char_catalog->moves.v[i]->key, "sp_hadou")) mv = app->char_catalog->moves.v[i];
+    CHECK(mv != NULL);
+    char *old_name = mv ? mv->name : NULL;
+    if (mv) mv->name = util_xstrdup("Unsaved Fireball");
+    CHECK(app_overrides_dirty(app));
+    char *err = (char *)"unset";
+    CHECK(app_prepare_temp_test_patch(app, false, &err));
+    CHECK(err == NULL);
+    char *text = read_all(page);
+    CHECK(text && strstr(text, "Unsaved Fireball") != NULL);
+    free(text);
+    CHECK(app_restore_temp_test_patch(app));
+    CHECK(app_overrides_dirty(app)); /* still unsaved */
+    CHECK(ov_bytes && file_is(ov_path, ov_bytes)); /* nothing was written to move_overrides/ */
+    CHECK(dat_is_orig(0));
+    pyjson_free(app->overrides);
+    app->overrides = pyjson_copy(app->overrides_saved);
+    if (mv) {
+        free(mv->name);
+        mv->name = old_name;
+    }
+    free(ov_bytes);
+    free(ov_path);
+    app_test_close(app, &errors);
+}
+
+/* test_editor.py MoveEditorVerificationTests.test_31_test_in_game_launches_the_dreamcast_exe, and the poll of a game
+ * that exits at once */
+static void test_31_test_in_game_launches_the_dreamcast_exe(void)
+{
+    reset_files();
+    spawn_reset();
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app || !app->char_data) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    app_test_in_game(app);
+    CHECK_INT_EQ(spawn.calls, 1);
+    CHECK_INT_EQ(spawn.argc, 1);
+    CHECK_STR_EQ(spawn.argv0, exe_dc);
+    char *dist = fmt("%s\\ports\\build-dist", root);
+    CHECK_STR_EQ(spawn.cwd, dist);
+    free(dist);
+    CHECK_INT_EQ(spawn.show_window, -1); /* no hidden or no-window flags, no redirection */
+    CHECK(!spawn.std_nul);
+    CHECK_INT_EQ(spawn.flags, 0);
+    CHECK_INT_EQ(msgs.count, 0);
+    CHECK_STR_EQ(button_text(app), "Stop Test & Restore");
+    CHECK_STR_EQ(menu_label(app), "Stop Test & Restore");
+    CHECK_STR_EQ(status(app),
+                 "Testing unsaved changes in mvc2dc.exe (C files untouched; will auto-restore when game closes).");
+    CHECK(app->test_after_id != NULL);
+    CHECK(spin_until(app, not_testing, 10000)); /* the game exits at once: the poll restores */
+    CHECK_STR_EQ(status(app), "Test game closed; restored original PLXX_DAT.BIN (unsaved edits kept in editor).");
+    CHECK_STR_EQ(button_text(app), "Test in Game");
+    CHECK_STR_EQ(menu_label(app), "Test in Game");
+    CHECK(dat_is_orig(0));
+    CHECK(!util_file_exists(page));
+    CHECK(app->test_backup == NULL && app->test_ml_backup == NULL);
+    CHECK_INT_EQ(temp_dirs(), 0);
+    app_test_close(app, &errors);
+}
+
+/* Not ported: the fail-closed seam. With game_root set and no test_spawn, Test in Game starts nothing and restores. */
+static void test_a_test_root_never_starts_the_real_game(void)
+{
+    reset_files();
+    spawn_reset();
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app || !app->char_data) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    app->test_spawn = NULL;
+    app_test_in_game(app);
+    CHECK_INT_EQ(spawn.calls, 0);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Test in Game");
+    CHECK_STR_EQ(msgs.msg[0],
+                 "Failed to launch mvc2dc.exe:\ngame_root is a test root and test_spawn is not set; nothing was started");
+    CHECK(app->test_proc == NULL);
+    CHECK(dat_is_orig(0));
+    CHECK(!util_file_exists(page));
+    CHECK_INT_EQ(temp_dirs(), 0);
+    refused--; /* the one refusal this test asked for */
+    app_test_close(app, &errors);
+}
+
+/* ---- restore paths: review focus 3 and 4 ---- */
+
+static void test_test_game_restore_on_build_launch_stop_and_exit(void)
+{
+    reset_files();
+    spawn_reset();
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app || !app->char_data) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    CHECK(app->char_data->hit_data.n > 0); /* an edit, so that the patched DAT differs */
+    if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage += 5;
+
+    /* no installed EXE */
+    DeleteFileA(exe_dc);
+    app_test_in_game(app);
+    CHECK_INT_EQ(spawn.calls, 0);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Test in Game");
+    char *want = fmt("Could not find %s.\nBuild the PC port first.", exe_dc);
+    CHECK_STR_EQ(msgs.msg[0], want);
+    free(want);
+    CHECK(dat_is_orig(0));
+
+    /* the temporary build fails after it replaced mvc2dc.exe */
+    reset_files();
+    msgs.count = 0;
+    spawn_reset();
+    char *cmake = fake_cmake(1, false);
+    app->rebuild_cmake = cmake;
+    app->dirty_src_c = true;
+    put_file(page, "old page\n");
+    app_test_in_game(app);
+    CHECK_INT_EQ(spawn.calls, 0);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Test in Game");
+    CHECK(util_startswith(msgs.msg[0], "Temporary build failed:\ncmake --build failed:"));
+    CHECK(dat_is_orig(0));
+    CHECK(file_is(exe_dc, "dummy exe\n"));
+    CHECK(file_is(exe_pc, "dummy mvc2\n"));
+    CHECK(file_is(page, "old page\n"));
+    CHECK(app->test_backup == NULL && app->test_ml_backup == NULL && app->test_proc == NULL);
+    CHECK(app->dirty_src_c);
+    CHECK_INT_EQ(temp_dirs(), 0);
+    free(cmake);
+
+    /* the build works and the launch fails */
+    reset_files();
+    msgs.count = 0;
+    spawn_reset();
+    spawn.fail = true;
+    cmake = fake_cmake(0, false);
+    app->rebuild_cmake = cmake;
+    app_test_in_game(app);
+    CHECK_INT_EQ(spawn.calls, 1);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Test in Game");
+    CHECK_STR_EQ(msgs.msg[0], "Failed to launch mvc2dc.exe:\nboom");
+    CHECK(dat_is_orig(0));
+    CHECK(file_is(exe_dc, "dummy exe\n")); /* the temporary build is undone */
+    CHECK(!util_file_exists(page));
+    CHECK(app->test_proc == NULL && app->test_backup == NULL);
+    CHECK_INT_EQ(temp_dirs(), 0);
+    CHECK_STR_EQ(button_text(app), "Test in Game");
+    app->dirty_src_c = false;
+    app->rebuild_cmake = NULL;
+    free(cmake);
+
+    /* a second press stops the game and restores */
+    reset_files();
+    msgs.count = 0;
+    spawn_reset();
+    spawn.block = true;
+    app_test_in_game(app);
+    CHECK(app_test_game_running(app));
+    CHECK(!dat_is_orig(0));
+    app_test_in_game(app);
+    CHECK(!app_test_game_running(app));
+    CHECK(app->test_proc == NULL);
+    CHECK_STR_EQ(status(app), "Stopped test game and restored original files (unsaved changes remain in editor).");
+    CHECK_STR_EQ(button_text(app), "Test in Game");
+    CHECK_STR_EQ(menu_label(app), "Test in Game");
+    CHECK(dat_is_orig(0));
+    CHECK_INT_EQ(temp_dirs(), 0);
+    CHECK_INT_EQ(msgs.count, 0);
+
+    /* close while the game runs, twice */
+    reset_files();
+    spawn_reset();
+    spawn.block = true;
+    app_test_in_game(app);
+    CHECK(app_test_game_running(app));
+    app_stop_test_for_close(app);
+    CHECK(app->test_proc == NULL && app->test_after_id == NULL);
+    CHECK(dat_is_orig(0));
+    app_stop_test_for_close(app);
+    CHECK_INT_EQ(temp_dirs(), 0);
+
+    /* close after the game ended but before the poll saw it */
+    reset_files();
+    spawn_reset();
+    app_test_in_game(app);
+    CHECK(app->test_proc != NULL);
+    if (app->test_proc) proc_wait(app->test_proc, 10000);
+    CHECK(!app_test_game_running(app));
+    CHECK(app->test_proc != NULL);
+    app_stop_test_for_close(app);
+    CHECK(app->test_proc == NULL);
+    CHECK(dat_is_orig(0));
+    CHECK_INT_EQ(temp_dirs(), 0);
+
+    /* a second start before an ended game was polled: the new game replaces it */
+    reset_files();
+    spawn_reset();
+    app_test_in_game(app);
+    if (app->test_proc) proc_wait(app->test_proc, 10000);
+    spawn.block = true;
+    app_test_in_game(app);
+    CHECK_INT_EQ(spawn.calls, 2);
+    CHECK(app_test_game_running(app));
+    CHECK_INT_EQ(temp_dirs(), 1); /* the first record's folder went with it */
+
+    /* the editor closes while the game runs: app_free restores */
+    if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage -= 5;
+    app_test_close(app, &errors);
+    /* the second start backed up the DAT and the page the first one wrote (the Python's _test_backup and
+     * _test_ml_backup are replaced, as app.py does): those come back, not the originals */
+    CHECK(!dat_is_orig(0));
+    CHECK(util_file_exists(page));
+    put_back_dats();
+    CHECK_INT_EQ(temp_dirs(), 0);
+    put_file(release, "go\n");
+}
+
+static jmp_buf prep_jump;
+static char *prep_die;
+
+static void prep_hook(const char *msg)
+{
+    free(prep_die);
+    prep_die = util_xstrdup(msg);
+    if (strstr(msg, "is a test root")) refused++;
+    longjmp(prep_jump, 1);
+}
+
+/* app_prepare_temp_test_patch(app, true) under a recovery point: true when it died (the text in prep_die) */
+static bool prepare_dies(App *app)
+{
+    void (*old_hook)(const char *) = util_die_hook;
+    util_die_hook = prep_hook;
+    if (setjmp(prep_jump)) {
+        util_die_hook = old_hook;
+        return true;
+    }
+    char *err = NULL;
+    app_prepare_temp_test_patch(app, true, &err);
+    free(err);
+    util_die_hook = old_hook;
+    return false;
+}
+
+/* The exception path with a staged source already written: the sources go back, the patched DAT and the page backup
+ * stay, and no DAT/EXE record is published. */
+static void test_test_game_prepare_exception_state(void)
+{
+    reset_files();
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app || !app->char_data) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    char *bounce_before = read_all(bounce_src);
+    CHECK(bounce_before != NULL);
+    CHECK(app->char_data->hit_data.n > 0); /* an edit, so that the patched DAT differs */
+    if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage += 5;
+    CHECK(app->bounce_rules.n > 0);
+    if (app->bounce_rules.n) app->bounce_rules.v[0].height += 7.0;
+    app->bounce_dirty = true;
+    app->dirty_src_c = true;
+    char *missing = fmt("%s\\src\\no_such_pl.c", root);
+    WhiffGaugeEntry entry;
+    memset(&entry, 0, sizeof entry);
+    entry.func_name = (char *)"no_such_func";
+    entry.file_path = missing;
+    entry.line_no = 1;
+    entry.amount = 5;
+    AppEditedWhiff w;
+    memset(&w, 0, sizeof w);
+    w.file_path = util_xstrdup(missing);
+    w.line_no = 1;
+    w.entry = &entry;
+    w.amount = 9;
+    VEC_PUSH(&app->edited_whiffs, w);
+    put_file(page, "old page\n");
+
+    CHECK(prepare_dies(app));
+    CHECK(prep_die && strstr(prep_die, "no_such_pl.c") != NULL);
+    char *bounce_after = read_all(bounce_src);
+    CHECK(bounce_before && bounce_after && !strcmp(bounce_before, bounce_after)); /* the finally put it back */
+    free(bounce_after);
+    CHECK_INT_EQ(entry.amount, 5);
+    CHECK(!dat_is_orig(0));               /* the patch stays, as in Python */
+    CHECK(app->test_backup == NULL);      /* no DAT/EXE record */
+    CHECK(app->test_ml_backup != NULL);   /* the page backup stays */
+    CHECK(!file_is(page, "old page\n"));  /* the edited page is in the game folder */
+    CHECK_INT_EQ(temp_dirs(), 0);         /* the private folder is gone */
+    CHECK(file_is(exe_dc, "dummy exe\n")); /* the build never started */
+    CHECK(app_restore_temp_test_patch(app)); /* the page alone */
+    CHECK(file_is(page, "old page\n"));
+    CHECK(!dat_is_orig(0));
+
+    free(app->edited_whiffs.v[0].file_path);
+    app->edited_whiffs.n = 0;
+    if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage -= 5;
+    if (app->bounce_rules.n) app->bounce_rules.v[0].height -= 7.0;
+    app->bounce_dirty = app->dirty_src_c = false;
+    free(missing);
+    free(bounce_before);
+    free(prep_die);
+    prep_die = NULL;
+    put_back_dats();
+    app_test_close(app, &errors);
+}
+
+static bool rebuild_done(App *app)
+{
+    return !app_rebuild_running(app);
+}
+
+/* Review focus 3: Rebuild and Test in Game do not refuse each other, in either order; the measurement refuses a
+ * running test game. */
+static void test_rebuild_and_test_game_allow_each_other(void)
+{
+    reset_files();
+    spawn_reset();
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app || !app->char_data) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    char *cmake = fake_cmake(0, true);
+    app->rebuild_cmake = cmake;
+
+    /* a rebuild runs; Test in Game starts */
+    app_on_rebuild_exe(app);
+    CHECK(app_rebuild_running(app));
+    spawn.block = true;
+    app_test_in_game(app);
+    CHECK_INT_EQ(spawn.calls, 1);
+    CHECK(app_test_game_running(app));
+    CHECK(app_rebuild_running(app));
+    CHECK_INT_EQ(msgs.count, 0);
+    app_measure_movelist(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Measure & Update Movelist");
+    CHECK_STR_EQ(msgs.msg[0], "A rebuild is replacing mvc2dc.exe. Wait for it to finish, then measure.");
+    put_file(release, "go\n");
+    CHECK(spin_until(app, rebuild_done, 20000));
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK_STR_EQ(msgs.title[1], "Build Complete");
+    CHECK(spin_until(app, not_testing, 10000)); /* the released stand-in exits */
+    CHECK(dat_is_orig(0));
+    CHECK(file_is(exe_dc, "built exe\r\n")); /* no C edits: the test kept no EXE backup */
+
+    /* a test game runs; Rebuild starts, and the measurement is refused */
+    reset_files();
+    msgs.count = 0;
+    spawn_reset();
+    spawn.block = true;
+    app_test_in_game(app);
+    CHECK(app_test_game_running(app));
+    app_measure_movelist(app);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.title[0], "Measure & Update Movelist");
+    CHECK_STR_EQ(msgs.msg[0], "Close the test game first: the measurement starts the game from the same folder.");
+    CHECK(!app_measure_running(app));
+    app_on_rebuild_exe(app);
+    CHECK(app_rebuild_running(app));
+    CHECK(app_test_game_running(app));
+    put_file(release, "go\n");
+    CHECK(spin_until(app, rebuild_done, 20000));
+    CHECK(spin_until(app, not_testing, 10000));
+    CHECK(file_is(exe_dc, "built exe\r\n")); /* the install replaced it under the test game, as in Python */
+    CHECK(dat_is_orig(0));
+    CHECK_INT_EQ(temp_dirs(), 0);
+    app->rebuild_cmake = NULL;
+    app_test_close(app, &errors);
+    free(cmake);
+}
+
+void suite_app_test_game(void)
+{
+    if (is_helper(__argc, __argv)) tg_helper(__argc, __argv);
+    if (!setup_root()) {
+        CHECK(0);
+        return;
+    }
+    editor_data_set_tool_argv(refuse_tool, NULL); /* this suite measures nothing */
+    test_08_strider_moves_sync_undo_discard();
+    test_30_test_in_game_shows_the_edited_page_and_restores_the_old_one();
+    test_34_test_in_game_page_shows_an_unsaved_rename_and_leaves_the_file_alone();
+    test_31_test_in_game_launches_the_dreamcast_exe();
+    test_a_test_root_never_starts_the_real_game();
+    test_test_game_restore_on_build_launch_stop_and_exit();
+    test_test_game_prepare_exception_state();
+    test_rebuild_and_test_game_allow_each_other();
+    put_file(release, "go\n");
+    put_back_dats();
+    for (int k = 0; k < 2; k++) free(orig_dat[k]);
+    editor_data_set_tool_argv(NULL, NULL);
+    CHECK_INT_EQ(refused, 0); /* no test reached for the real cmake, the measurer or the game */
+}
