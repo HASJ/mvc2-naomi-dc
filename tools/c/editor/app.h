@@ -231,6 +231,19 @@ extern const char *const APP_LIVE_DIFF_BG;       /* LIVE_DIFF_BG: "#ffb3b3" */
 void app_vars_init(App *app);
 void app_vars_free(App *app); /* frees what app_vars_fields.inc owns; cancels live_after_id and play_after_id */
 
+/* time.perf_counter (app.py:3355, 3372) and time.monotonic (key_actions.py:277), both QueryPerformanceCounter on
+ * Windows CPython 3.13+: seconds. Tests put a fake clock here and put it back. */
+extern double (*app_clock)(void);
+/* self.pl_archive.render_sprite as _redraw_canvas calls it (app.py:3468): pl_dat_render_sprite. Tests put a spy here
+ * (the mock.patch.object of test_editor.py:1368, 1408). */
+extern bool (*app_render_sprite)(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bool flip_h, const int64_t *spr_prm,
+                                 int64_t form, PlImage *out);
+/* self._wire_field (app.py:822-905): app_wire_field on app->tk with var_status, recorded in app->fields under the
+ * widget until the widget's <Destroy>. */
+AppField *app_wire(App *app, const char *widget, const char *var, AppFieldApplyFn apply, void *ctx, bool numeric,
+                   int64_t lo, int64_t hi, const char *name, bool real, bool is_spinbox);
+AppField *app_field_of(const App *app, const char *widget); /* w._mv_commit's field (app.py:901), for tests; NULL: none */
+
 /* ---- app_nav.c, stage 3 (Task 3.5): loading a character and the navigation ---- */
 
 bool app_load_char(App *app, int char_id, bool prompt_dirty);

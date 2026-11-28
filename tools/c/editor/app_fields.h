@@ -79,6 +79,9 @@ typedef struct AppField AppField; /* owned by its widget: freed on its <Destroy>
 AppField *app_wire_field(Tkc *tk, const char *widget, const char *var, const char *status_var,
                          AppFieldApplyFn apply, void *ctx, bool numeric, int64_t lo, int64_t hi,
                          const char *name, bool real, bool is_spinbox);
+/* app_wire's borrowed registry. Detach with NULL before the map is freed. */
+void app_field_set_registry(AppField *f, StrMap *registry);
+
 /* What the bindings run, for tests and scripts (Python's _mv_focus_in / _mv_commit / _mv_escape / _mv_step): a
  * withdrawn window has no focus to send key events to. trigger: "enter", "focusout", "spin" or another word. */
 void app_field_focus_in(AppField *f);

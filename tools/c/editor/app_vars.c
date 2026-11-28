@@ -12,12 +12,15 @@
  *   them first): a missing src/pl_act.c dies the same way, only later;
  * - the dicts and sets of __init__ are StrMaps or VECs (see app_vars_fields.inc); a queue or a thread of app.py is a
  *   pointer to a type of the section that uses it, NULL until that section makes one;
- * - _key_ctx is key_ctx_keysym ("") and key_ctx_state (0); _box_burst None is box_burst.active false. */
+ * - _key_ctx is key_ctx_keysym ("") and key_ctx_state (0); _box_burst None is box_burst.active false;
+ * - app_wire records the AppField in a widget-path map for tests, where Python attaches callables to the widget. */
 #include "app.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <windows.h>
 
 #include "constants.h"
 #include "util.h"
@@ -32,6 +35,36 @@ const char *const APP_BOX_SLOT_ORDER[8] = {"atck_box",  "atck_box2", "body_box0"
                                            "body_box2", "body_box3", "catch_box", "push_box"};
 const char *const APP_LIVE_COLS[5] = {"st", "act", "rec", "hit", "blk"};
 const char *const APP_LIVE_DIFF_BG = "#ffb3b3";
+
+static double clock_seconds(void)
+{
+    LARGE_INTEGER count, frequency;
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&count);
+    return (double)count.QuadPart / (double)frequency.QuadPart;
+}
+
+double (*app_clock)(void) = clock_seconds;
+bool (*app_render_sprite)(PlDatArchive *, int64_t, int64_t, bool, const int64_t *, int64_t, PlImage *) =
+    pl_dat_render_sprite;
+
+AppField *app_wire(App *app, const char *widget, const char *var, AppFieldApplyFn apply, void *ctx, bool numeric,
+                   int64_t lo, int64_t hi, const char *name, bool real, bool is_spinbox)
+{
+    AppField *f = app_wire_field(app->tk, widget, var, app->var_status, apply, ctx, numeric, lo, hi, name, real,
+                                 is_spinbox);
+    AppField *previous = app_field_of(app, widget);
+    if (previous) app_field_set_registry(previous, NULL);
+    smap_set(&app->fields, widget, (SmapVal){.p = f});
+    app_field_set_registry(f, &app->fields);
+    return f;
+}
+
+AppField *app_field_of(const App *app, const char *widget)
+{
+    SmapVal field;
+    return smap_get(&app->fields, widget, &field) ? field.p : NULL;
+}
 
 static const char *new_var(Tkc *tk, const char *name, const char *value)
 {
@@ -70,6 +103,7 @@ static void init_state(App *app)
     app->origin_px_y = 380.0;
     app->selected_box_slot = APP_BOX_SLOT_ORDER[0];
 
+    smap_init(&app->fields);
     smap_init(&app->key_handlers);
     app->key_ctx_keysym = "";
     app->key_ctx_state = 0;
@@ -363,6 +397,10 @@ void app_vars_free(App *app)
     smap_free(&app->sprite_cache);
     VEC_FREE(&app->box_screen_rects);
     VEC_FREE(&app->scrollers);
+    /* A widget may still be alive when app_free runs. Its <Destroy> must not use the freed map. */
+    it = 0;
+    while (smap_next(&app->fields, &it, &key, &v)) app_field_set_registry(v.p, NULL);
+    smap_free(&app->fields);
     smap_free(&app->key_handlers);
     smap_free(&app->saved_sashes);
     smap_free(&app->folded_groups);

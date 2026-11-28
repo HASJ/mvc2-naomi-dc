@@ -426,6 +426,7 @@ struct AppField {
     void *ctx;
     int64_t lo, hi;
     bool numeric, real;
+    StrMap *registry; /* borrowed from app_wire; detached by app_vars_free */
     char *orig; /* state["orig"]: NULL is None */
     int busy;   /* calls of this field that may run Tk callbacks, running now */
     bool dead;  /* the widget was destroyed: freed when no call runs */
@@ -660,10 +661,16 @@ static void on_field_write(void *ctx)
     free(text);
 }
 
+void app_field_set_registry(AppField *f, StrMap *registry)
+{
+    f->registry = registry;
+}
+
 static void on_field_destroy(void *ctx)
 {
     AppField *f = ctx;
     f->dead = true;
+    if (f->registry) smap_del(f->registry, f->widget);
     if (f->numeric && f->var) tkc_var_untrace(f->tk, f->var, on_field_write, f);
     if (!f->busy) field_free(f);
 }

@@ -83,7 +83,7 @@
     const char *selected_box_slot; /* an APP_BOX_SLOT_ORDER string; "atck_box" */
     int selected_push_stance;      /* 0 Stand, 1 Crouch, 2 Air, 3 Down */
     AppBoxRects box_screen_rects;  /* owned */
-    const char *drag_mode;         /* _drag_mode: a static string ("move", "n", ..., "pan"); NULL: none */
+    const char *drag_mode;         /* _drag_mode: a static string ("move", "n", ...); NULL: none */
     double drag_start_px[2];
     double drag_orig_dots[4]; /* (left, top, right, bottom) */
     double drag_pan_origin[2];
@@ -91,6 +91,7 @@
 
     /* ---- the rest of __init__ (431-448); theme, state_path and the menus are the shell's ---- */
     AppScrollers scrollers; /* _scrollers: each owned by its widget */
+    StrMap fields;          /* widget path -> AppField * (owned by the widget) */
     StrMap key_handlers;    /* _key_handlers: key id -> SmapVal.i, an index into app_keys.c's table */
     /* _init_key_state (key_actions.py:31-35); goto_win and help_win are the shell's */
     const char *key_ctx_keysym; /* _key_ctx[0]: the keysym of the key running a command, "" for none (borrowed) */
