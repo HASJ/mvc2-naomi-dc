@@ -2,8 +2,8 @@
  *
  * Integers are int64_t. Where Python would grow past 64 bits the helpers stop the program with
  * util_die, so a difference from the Python is never silent. Strings are ASCII; bytes above 0x7f
- * pass through untouched and are never treated as whitespace or line breaks. Windows only (the
- * file helpers use the Windows API). */
+ * pass through untouched and are never treated as whitespace or line breaks. The file helpers
+ * support Windows and POSIX hosts; the other C tools are Windows-only. */
 #ifndef MVC2TOOLS_UTIL_H
 #define MVC2TOOLS_UTIL_H
 

@@ -21,8 +21,8 @@
 #include <string.h>
 
 #include "c_data.h"
-#include "dump_groups.h"
-#include "dump_walk.h"
+#include "fixtures/dump_groups.h"
+#include "fixtures/dump_walk.h"
 #include "move_catalog.h"
 #include "pyjson.h"
 #include "pyre.h"

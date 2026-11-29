@@ -10,8 +10,11 @@ unchanged, from <https://unifoundry.com/pub/unifont/unifont-18.0.01/>:
   (`font/precompiled/` in `unifont-18.0.01.tar.gz`);
 - `OFL-1.1.txt`: the SIL Open Font License 1.1 (in `unifont-18.0.01.tar.gz`).
 
-`port/tools/gen_unifont.py` makes the build's glyph table from the first two (`unifont_data.c` in the build's `gen/`
-folder). The install puts this file and the license in `licenses/unifont/`.
+`tools/c/cmd/gen_unifont.c` (relative to the repository root) makes the build's glyph table from the first two
+(`unifont_data.c` in the build's `gen/` folder). The port builds and runs this C generator on the build machine;
+the standalone `tools/c/host` project supports non-native SDL builds. Uppercase mappings and decompositions follow
+GNU libunistring's Unicode data (Unicode 17 with libunistring 1.4.2, matching the Python 3.15 reference).
+The install puts the font license in `licenses/unifont/`.
 
 ## Copyright and license
 

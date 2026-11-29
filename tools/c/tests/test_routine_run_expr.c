@@ -9,7 +9,7 @@
 
 #include "calc_core.h"
 #include "code_timing.h"
-#include "dump_rr.h"
+#include "fixtures/dump_rr.h"
 #include "move_catalog_src.h"
 #include "routine_run.h"
 #include "test.h"

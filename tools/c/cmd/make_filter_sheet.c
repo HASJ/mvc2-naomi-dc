@@ -14,7 +14,7 @@
 enum { PAD = 8, HEADER = 26, RGB = 3 };
 
 typedef struct { int w, h; uint8_t *pixels; } Image;
-typedef struct { const char *out; int cols, tile_w, tile_h; bool crop; double box[4]; StrList items; } Options;
+typedef struct { const char *out; int cols, tile_w, tile_h; bool crop, help; double box[4]; StrList items; } Options;
 
 static const uint8_t font[][7] = {
     [' '] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
@@ -301,8 +301,11 @@ static void read_box(const char *value, double box[4])
 
 static Options parse_options(int argc, char **argv)
 {
+    enum { OPT_OUT, OPT_COLS, OPT_TILE_W, OPT_TILE_H, OPT_BOX, OPT_HELP };
+    static const char *const names[] = {"--out", "--cols", "--tile-w", "--tile-h", "--box", "--help"};
     Options opts = {.cols = 2, .tile_w = 640, .tile_h = 360};
     bool flags = true;
+    const char *box = NULL;
     for (int i = 1; i < argc; i++) {
         const char *arg = argv[i];
         if (flags && !strcmp(arg, "--")) {
@@ -310,24 +313,43 @@ static Options parse_options(int argc, char **argv)
             continue;
         }
         if (!flags || arg[0] != '-') {
-            if (!strchr(arg, '=')) util_die("make_filter_sheet: expected LABEL=PATH, got %s", arg);
             strlist_push(&opts.items, arg);
             continue;
         }
         const char *equals = strchr(arg, '=');
         size_t n = equals ? (size_t)(equals - arg) : strlen(arg);
-        if (!equals && i + 1 == argc) util_die("make_filter_sheet: missing value for %s", arg);
+        int option = -1;
+        if (n == 2 && !strncmp(arg, "-h", n)) option = OPT_HELP;
+        else if (n > 2 && !strncmp(arg, "--", 2)) {
+            for (size_t j = 0; j < sizeof names / sizeof *names; j++) {
+                if (strncmp(arg, names[j], n)) continue;
+                if (option != -1) util_die("make_filter_sheet: ambiguous option %.*s", (int)n, arg);
+                option = (int)j;
+            }
+        }
+        if (option == -1) util_die("make_filter_sheet: unknown option %.*s", (int)n, arg);
+        if (option == OPT_HELP) {
+            if (equals) util_die("make_filter_sheet: help takes no value");
+            opts.help = true;
+            return opts;
+        }
+        if (!equals && (i + 1 == argc || !strncmp(argv[i + 1], "--", 2) || !strcmp(argv[i + 1], "-h")))
+            util_die("make_filter_sheet: missing value for %s", arg);
         const char *value = equals ? equals + 1 : argv[++i];
-        if (n == 5 && !strncmp(arg, "--out", n)) opts.out = value;
-        else if (n == 6 && !strncmp(arg, "--cols", n)) opts.cols = positive_int(value);
-        else if (n == 8 && !strncmp(arg, "--tile-w", n)) opts.tile_w = positive_int(value);
-        else if (n == 8 && !strncmp(arg, "--tile-h", n)) opts.tile_h = positive_int(value);
-        else if (n == 5 && !strncmp(arg, "--box", n)) {
-            read_box(value, opts.box);
-            opts.crop = true;
-        } else util_die("make_filter_sheet: unknown option %.*s", (int)n, arg);
+        if (option == OPT_OUT) opts.out = value;
+        else if (option == OPT_COLS) opts.cols = positive_int(value);
+        else if (option == OPT_TILE_W) opts.tile_w = positive_int(value);
+        else if (option == OPT_TILE_H) opts.tile_h = positive_int(value);
+        else if (option == OPT_BOX) box = value;
     }
     if (!opts.out || !*opts.out || !opts.items.n) util_die("%s", usage);
+    if (box && *box) {
+        read_box(box, opts.box);
+        opts.crop = true;
+    }
+    for (size_t i = 0; i < opts.items.n; i++) {
+        if (!strchr(opts.items.v[i], '=')) util_die("make_filter_sheet: expected LABEL=PATH, got %s", opts.items.v[i]);
+    }
     return opts;
 }
 
@@ -371,12 +393,10 @@ int wmain(int argc, wchar_t **wide_argv)
         argv[i] = util_xmalloc((size_t)size);
         WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide_argv[i], -1, argv[i], size, NULL, NULL);
     }
-    if (argc == 2 && (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h"))) fputs(usage, stdout);
-    else {
-        Options opts = parse_options(argc, argv);
-        build_sheet(&opts);
-        strlist_free(&opts.items);
-    }
+    Options opts = parse_options(argc, argv);
+    if (opts.help) fputs(usage, stdout);
+    else build_sheet(&opts);
+    strlist_free(&opts.items);
     for (int i = 0; i < argc; i++) free(argv[i]);
     free(argv);
     return 0;

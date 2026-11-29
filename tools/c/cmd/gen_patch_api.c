@@ -18,16 +18,22 @@
  *  - the line split and the word split know the ASCII line breaks and spaces only;
  *  - DC_O goes to nm as given, where the Python passes str(Path(DC_O)), with / turned into \ and doubled
  *    separators collapsed; nm names no file in its output for a single object, so the output is the same;
- *  - the arguments come from the wide command line as UTF-8. */
+ *  - on Windows the arguments come from the wide command line as UTF-8; on POSIX the target nm is run directly
+ *    with its stdout captured and stderr inherited. Its symbol output is ASCII on the supported inputs. */
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
-
 #include "proc.h"
+#else
+#include <errno.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 #include "sha256.h"
 #include "util.h"
 
@@ -38,6 +44,7 @@ static const char *const LIBC[] = {
     "srand", "abs", "atoi", "strchr", "memchr",
 };
 
+#ifdef _WIN32
 static char **utf8_argv(int *argc)
 {
     int n = 0;
@@ -55,6 +62,7 @@ static char **utf8_argv(int *argc)
     *argc = n;
     return out;
 }
+#endif
 
 static void fail(const char *fmt, const char *a, const char *b)
 {
@@ -76,15 +84,14 @@ static bool is_libc(const char *name)
     return false;
 }
 
-/* read_undefined: the sorted set of the names nm lists as undefined, without the leading _ of a 32-bit Windows
- * object (underscore), the dc. ones, the ones that still start with _ and the C library's */
-static StrList read_undefined(const char *nm, const char *dc_o, bool underscore)
+/* Run the target's nm on the host. Do not interpret paths as shell commands. */
+static char *nm_output(const char *nm, const char *dc_o)
 {
+#ifdef _WIN32
     const char *argv[3] = {nm, "-u", dc_o};
     ProcResult res;
     char *err = NULL, *text;
     unsigned long winerr = 0;
-    StrList lines, syms = {0}, out = {0};
     if (!proc_run(argv, 3, NULL, &res, &err, &winerr)) fail("cannot run %s: %s", nm, err ? err : "");
     if (res.code != 0) {
         char code[32];
@@ -93,6 +100,52 @@ static StrList read_undefined(const char *nm, const char *dc_o, bool underscore)
         fail("%s -u returned non-zero exit status %s", nm, code);
     }
     text = proc_text(res.out, res.out_len, NULL);
+    proc_result_free(&res);
+    free(err);
+    return text;
+#else
+    int fds[2], status;
+    pid_t pid, waited;
+    ssize_t n;
+    char buf[8192];
+    StrBuf out;
+    if (pipe(fds) != 0) fail("cannot run %s: %s", nm, strerror(errno));
+    pid = fork();
+    if (pid < 0) fail("cannot run %s: %s", nm, strerror(errno));
+    if (pid == 0) {
+        close(fds[0]);
+        if (dup2(fds[1], STDOUT_FILENO) == -1) _exit(126);
+        if (fds[1] != STDOUT_FILENO) close(fds[1]);
+        execlp(nm, nm, "-u", dc_o, (char *)NULL);
+        _exit(127);
+    }
+    close(fds[1]);
+    sb_init(&out);
+    do {
+        n = read(fds[0], buf, sizeof buf);
+        if (n > 0) sb_putn(&out, buf, (size_t)n);
+    } while (n > 0 || (n < 0 && errno == EINTR));
+    if (n < 0) fail("cannot read %s: %s", nm, strerror(errno));
+    close(fds[0]);
+    do {
+        waited = waitpid(pid, &status, 0);
+    } while (waited < 0 && errno == EINTR);
+    if (waited < 0) fail("cannot wait for %s: %s", nm, strerror(errno));
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        char code[32];
+        snprintf(code, sizeof code, "%d", WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+        fail("%s -u returned non-zero exit status %s", nm, code);
+    }
+    return sb_take(&out);
+#endif
+}
+
+/* read_undefined: the sorted set of the names nm lists as undefined, without the leading _ of a 32-bit Windows
+ * object (underscore), the dc. ones, the ones that still start with _ and the C library's */
+static StrList read_undefined(const char *nm, const char *dc_o, bool underscore)
+{
+    char *text = nm_output(nm, dc_o);
+    StrList lines, syms = {0}, out = {0};
     lines = util_py_splitlines(text, false);
     for (size_t i = 0; i < lines.n; i++) {
         StrList parts = util_py_split_ws(lines.v[i]);
@@ -109,8 +162,6 @@ static StrList read_undefined(const char *nm, const char *dc_o, bool underscore)
     strlist_free(&syms);
     strlist_free(&lines);
     free(text);
-    proc_result_free(&res);
-    free(err);
     return out;
 }
 
@@ -199,10 +250,17 @@ static char *make_thunks(const StrList *syms, const char *prefix)
     return text;
 }
 
+#ifdef _WIN32
 int main(void)
+#else
+int main(int argc, char **argv)
+#endif
 {
+#ifdef _WIN32
     int argc;
-    char **argv = utf8_argv(&argc), *thunks, *text, hex[65], patch_id[64];
+    char **argv = utf8_argv(&argc);
+#endif
+    char *thunks, *text, hex[65], patch_id[64];
     const char *args[3], *nm, *dc_o, *outdir, *prefix;
     size_t nargs = 0, dc_len = 0;
     bool underscore = false;
@@ -299,7 +357,9 @@ int main(void)
     strlist_free(&syms);
     strlist_free(&h);
     strlist_free(&f);
+#ifdef _WIN32
     for (int i = 0; i < argc; i++) free(argv[i]);
     free(argv);
+#endif
     return 0;
 }

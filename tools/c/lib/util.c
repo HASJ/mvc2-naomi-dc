@@ -4,10 +4,12 @@
 #include <stdio.h>
 #include <string.h>
 
-#ifndef _WIN32
-#error "util.c uses the Windows API for files and directories"
-#endif
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <dirent.h>
+#include <sys/stat.h>
+#endif
 
 /* ---- errors and memory ---- */
 
@@ -386,7 +388,12 @@ bool util_write_text(const char *path, const char *text)
 
 bool util_file_exists(const char *path)
 {
+#ifdef _WIN32
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+#else
+    struct stat st;
+    return stat(path, &st) == 0;
+#endif
 }
 
 static int glob_fold(int c)
@@ -424,6 +431,7 @@ static int cmp_str(const void *a, const void *b)
 StrList util_list_dir(const char *dir, const char *pattern)
 {
     StrList out = {0};
+#ifdef _WIN32
     char *glob = util_path_join(dir, "*");
     WIN32_FIND_DATAA fd;
     HANDLE h = FindFirstFileA(glob, &fd);
@@ -434,19 +442,35 @@ StrList util_list_dir(const char *dir, const char *pattern)
             strlist_push(&out, fd.cFileName);
     } while (FindNextFileA(h, &fd));
     FindClose(h);
+#else
+    DIR *d = opendir(dir);
+    struct dirent *ent;
+    if (!d) return out;
+    while ((ent = readdir(d)) != NULL)
+        if (strcmp(ent->d_name, ".") && strcmp(ent->d_name, "..") && glob_match(pattern, ent->d_name))
+            strlist_push(&out, ent->d_name);
+    closedir(d);
+#endif
     if (out.n > 1) qsort(out.v, out.n, sizeof *out.v, cmp_str);
     return out;
 }
 
 static bool is_sep(char c)
 {
+#ifdef _WIN32
     return c == '/' || c == '\\';
+#else
+    return c == '/';
+#endif
 }
 
 char *util_path_join(const char *a, const char *b)
 {
     StrBuf sb;
-    bool absolute = is_sep(b[0]) || (((b[0] | 0x20) >= 'a' && (b[0] | 0x20) <= 'z') && b[1] == ':');
+    bool absolute = is_sep(b[0]);
+#ifdef _WIN32
+    absolute = absolute || (((b[0] | 0x20) >= 'a' && (b[0] | 0x20) <= 'z') && b[1] == ':');
+#endif
     size_t la = strlen(a);
     if (absolute || la == 0) return util_xstrdup(b);
     if (b[0] == '\0') return util_xstrdup(a);
@@ -459,8 +483,22 @@ char *util_path_join(const char *a, const char *b)
 
 static bool is_dir(const char *path)
 {
+#ifdef _WIN32
     DWORD a = GetFileAttributesA(path);
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+#else
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+static void make_dir(const char *path)
+{
+#ifdef _WIN32
+    CreateDirectoryA(path, NULL);
+#else
+    mkdir(path, 0777);
+#endif
 }
 
 bool util_mkdirs(const char *dir)
@@ -470,14 +508,18 @@ bool util_mkdirs(const char *dir)
     bool ok;
     while (n > 1 && is_sep(p[n - 1])) p[--n] = '\0';
     for (size_t i = 1; i < n; i++) {
-        if (is_sep(p[i]) && p[i - 1] != ':' && !is_sep(p[i - 1])) {
+        if (is_sep(p[i]) && !is_sep(p[i - 1])
+#ifdef _WIN32
+            && p[i - 1] != ':'
+#endif
+        ) {
             char c = p[i];
             p[i] = '\0';
-            CreateDirectoryA(p, NULL);
+            make_dir(p);
             p[i] = c;
         }
     }
-    CreateDirectoryA(p, NULL);
+    make_dir(p);
     ok = is_dir(p);
     free(p);
     return ok;

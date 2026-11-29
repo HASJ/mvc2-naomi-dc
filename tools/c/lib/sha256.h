@@ -1,6 +1,6 @@
-/* sha256: SHA-256 (FIPS 180-4) of a buffer, of a stream of buffers and of a file, computed by the Windows CNG library (bcrypt) for the C port
- * of the tools (hashlib.sha256 in the Python). The digest is 32 bytes; the hex form is hexdigest(): 64 lowercase hex
- * digits and a NUL. Windows only for the file call, which takes a UTF-8 path and opens it with the wide API. */
+/* sha256: SHA-256 (FIPS 180-4) of a buffer, a stream of buffers or a file, computed by Windows CNG (bcrypt)
+ * or OpenSSL on POSIX hosts. The digest is 32 bytes; the hex form is hexdigest(): 64 lowercase hex
+ * digits and a NUL. The Windows file call takes a UTF-8 path and opens it with the wide API. */
 #ifndef MVC2TOOLS_SHA256_H
 #define MVC2TOOLS_SHA256_H
 
@@ -10,7 +10,7 @@
 
 typedef struct {
     void *alg;  /* BCRYPT_ALG_HANDLE */
-    void *hash; /* BCRYPT_HASH_HANDLE */
+    void *hash; /* BCRYPT_HASH_HANDLE or EVP_MD_CTX */
 } Sha256;
 
 void sha256_init(Sha256 *c);
@@ -24,7 +24,7 @@ void sha256_hex(const unsigned char digest[32], char hex[65]);
 /* hashlib.sha256(data).hexdigest(). */
 void sha256_hex_of(const void *data, size_t len, char hex[65]);
 /* The hexdigest of a file's bytes, read in chunks of 65536 bytes as the Python's _sha256 reads it. False when the file
- * cannot be opened or read; then *winerr (when not NULL) is GetLastError(). */
+ * cannot be opened or read; then *winerr (when not NULL) is GetLastError() on Windows or errno on POSIX. */
 bool sha256_file(const char *path_utf8, char hex[65], unsigned long *winerr);
 
 #endif

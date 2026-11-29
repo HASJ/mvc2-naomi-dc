@@ -36,8 +36,6 @@ target_link_libraries(mvc2tools PUBLIC winhttp ws2_32) # WinHTTP and Winsock: th
 
 # One program per cmd/*.c, named after the file stem.
 file(GLOB MVC2TOOLS_CMDS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cmd/*.c)
-# cmd/move_editor_save_dump.c links the editor's library: it is built under MVC2_EDITOR below.
-list(FILTER MVC2TOOLS_CMDS EXCLUDE REGEX "/move_editor_save_dump\\.c$")
 foreach(cmd_src IN LISTS MVC2TOOLS_CMDS)
   get_filename_component(cmd_name ${cmd_src} NAME_WE)
   add_executable(${cmd_name} ${cmd_src})
@@ -62,8 +60,9 @@ target_link_libraries(gen_unifont PRIVATE ${UNISTRING_STATIC_LIBRARY})
 target_link_libraries(make_filter_sheet PRIVATE ${ZLIB_STATIC_LIBRARY} ${UNISTRING_STATIC_LIBRARY})
 target_link_options(make_filter_sheet PRIVATE -municode)
 
-# The test runner: tests/runner.c plus every tests/test_*.c.
+# The test runner: tests/runner.c plus every tests/test_*.c and test-only fixture printers.
 file(GLOB MVC2TOOLS_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_*.c)
+file(GLOB MVC2TOOLS_TEST_FIXTURES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/*.c)
 list(SORT MVC2TOOLS_TESTS)
 set(SUITE_LINES "")
 foreach(test_src IN LISTS MVC2TOOLS_TESTS)
@@ -82,7 +81,7 @@ if(NOT "${SUITES_OLD}" STREQUAL "${SUITE_LINES}")
 endif()
 
 get_filename_component(MVC2_REPO_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
-add_executable(tools_c_tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/runner.c ${MVC2TOOLS_TESTS})
+add_executable(tools_c_tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/runner.c ${MVC2TOOLS_TESTS} ${MVC2TOOLS_TEST_FIXTURES})
 target_include_directories(tools_c_tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 target_compile_definitions(tools_c_tests PRIVATE MVC2_REPO_ROOT="${MVC2_REPO_ROOT_DIR}"
   MVC2_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
@@ -168,9 +167,4 @@ if(MVC2_EDITOR)
   add_executable(move_editor WIN32 ${CMAKE_CURRENT_SOURCE_DIR}/editor/main.c)
   target_link_libraries(move_editor PRIVATE mvc2editor)
   target_link_options(move_editor PRIVATE -Wl,--large-address-aware)
-
-  # Task 6.5's write comparison: the editor on a fixture, five fixed edits, one Save (a console program).
-  add_executable(move_editor_save_dump ${CMAKE_CURRENT_SOURCE_DIR}/cmd/move_editor_save_dump.c)
-  target_link_libraries(move_editor_save_dump PRIVATE mvc2editor)
-  target_link_options(move_editor_save_dump PRIVATE -Wl,--large-address-aware)
 endif()

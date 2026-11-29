@@ -17,7 +17,7 @@
 #include "code_timing.h"
 #include "code_timing_priv.h"
 #include "csrc.h"
-#include "dump_ct.h"
+#include "fixtures/dump_ct.h"
 #include "move_catalog_src.h"
 #include "test.h"
 #include "util.h"

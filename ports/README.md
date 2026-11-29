@@ -61,7 +61,7 @@ or `.bin` of track 3), or its files already extracted.
 ## PC (Windows, MSYS2 mingw32)
 
 32-bit, because the game stores addresses in 32 bits. Needs `mingw-w64-i686-gcc`, `-cmake`, `-ninja` and
-Python 3, and SDL3: MSYS2's `mingw-w64-i686-sdl3` where it still has one, or the `i686-w64-mingw32` folder of
+Python 3 (for the remaining decompilation tools, including `fmac.py` and `gen_host.py`), and SDL3: MSYS2's `mingw-w64-i686-sdl3` where it still has one, or the `i686-w64-mingw32` folder of
 libsdl's `SDL3-devel-VERSION-mingw.tar.gz`, given as `-DCMAKE_PREFIX_PATH=FOLDER`. From this folder:
 
     cmake -G Ninja -B build -DCMAKE_C_COMPILER=gcc
@@ -85,15 +85,28 @@ the folder has one), from `port/dist`, and `licenses/unifont/`. On Windows the i
 missing program.
 
 Native Windows builds compile `gen_unifont` and `gen_patch_api` under the port's build directory.
-They require the MSYS2 MinGW32 packages for PCRE2, zlib and GNU libunistring.
+They use `tools/c` with `MVC2_EDITOR=OFF` and require the MSYS2 MinGW32 packages for PCRE2, zlib and GNU libunistring.
+Other SDL builds use the standalone `tools/c/host` project and a native host compiler (`MVC2_HOST_C_COMPILER`),
+not the target compiler. The host needs CMake 3.21 or newer, zlib and libunistring; a Windows target also needs
+the patch API generator (OpenSSL Crypto on non-Windows hosts). Use libunistring 1.4.2 (Unicode 17) for the
+verified Python 3.15 glyph baseline. The 3DS and PSP do not use these generators. Native generator builds and
+reference parity were verified; cross-host checks covered syntax and the generator harness only. A full cross-port
+build/install was not verified, and Windows-target cross packaging is unsupported: the install still invokes the
+Windows `sign_patch_manifest.exe` described above.
+
+The repository's `move_editor.bat` launches the C move editor. It retains the existing overrides and editor state
+under `tools/move_editor/`; see [tools/c/README.md](../tools/c/README.md) for its build instructions.
 
 For graphics comparisons, `ports/tools/graphics_test.ps1` uses `tools/c/build/make_filter_sheet.exe`
-to write one PNG sheet per captured frame. Build it with `cmake --build tools/c/build --target make_filter_sheet`.
+to write one PNG sheet per captured frame. Configure `tools/c/build` as described in the tools README (the editor
+can be disabled with `-DMVC2_EDITOR=OFF`), then run `cmake --build tools/c/build --target make_filter_sheet`
+from the repository root. The benchmark summary still uses Python 3. The harness runs the game; the standalone
+converter can process existing BMP captures without it.
 
 The SDL builds' own screens (the controls screen, the training HUD and notes, the name boxes, the playback list and the
 netplay menu) draw text in any language. ASCII is the 5 by 7 font; every other character is GNU Unifont 18.0.01's
-(`port/font`, under the SIL Open Font License 1.1). On native Windows, `gen_unifont` builds the table using GNU
-libunistring's uppercase mappings and Unicode decompositions. Letters are drawn upper case, as in the 5 by 7 font.
+(`port/font`, under the SIL Open Font License 1.1). `gen_unifont` builds the table using GNU
+libunistring's uppercase mappings and Unicode decompositions (Unicode 17 with libunistring 1.4.2). Letters are drawn upper case, as in the 5 by 7 font.
 An accented Latin letter combines the 5 by 7 font's letter with Unifont's marks, and a combining mark goes over the
 character before it. Characters past U+FFFF (emoji) and bytes that are not UTF-8 show as U+FFFD, and scripts whose
 letters join or reorder (Arabic, the Indic scripts) are drawn letter by letter, unshaped. Typed text comes from the

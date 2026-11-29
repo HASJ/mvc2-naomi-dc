@@ -33,8 +33,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "dump_catalog1.h"
-#include "dump_walk.h"
+#include "fixtures/dump_catalog1.h"
+#include "fixtures/dump_walk.h"
 #include "move_catalog.h"
 #include "move_catalog_src.h"
 #include "pyjson.h"

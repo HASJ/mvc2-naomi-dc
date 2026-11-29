@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "dump_throw.h"
+#include "fixtures/dump_throw.h"
 #include "move_catalog_src.h"
 #include "test.h"
 #include "util.h"
