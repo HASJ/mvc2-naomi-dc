@@ -25,11 +25,11 @@ Checklists marked with...
 |---|---|
 | 0.5 | Current build: the changes made so far to the character select and the system (see v0.5) |
 | 0.6 | Training mode modernization, plus each character's movelist |
-| 0.6.50 | The tools made for this repo ported from Python to C |
+| 0.6.50 | The move editor, movelist and related tools ported from Python to C |
 | 0.6.70 | Speed and optimization research |
 | 0.7 | All characters modified |
 | 0.8 | All assists rebalanced |
-| 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists |
+| 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists; all remaining Python tools ported to C |
 | 1.0 | The game's UI/UX completely redone, with the options, such as netplay and graphical options, integrated |
 | 1.1 | Versus CPU improvements and survival mode |
 | 1.2 | Netplay and leaderboards server online |
@@ -298,7 +298,7 @@ The tools written for this mod are Python, and they are slow: the movelist gener
   - The programs live in `tools/c/`, a CMake project of its own that uses the port's cmake and gcc
   - A Python tool is removed only when its C program writes the same output, byte for byte, for all 59 characters: the pages, the `.ml` files, the jobs file and the mismatch report
   - The tests are ported with the tool they test, and the whole run has a time goal: minutes, not an hour
-  - Tools that came with the decompilation and the ports (such as `ports/port/tools/gen_host.py`) are not part of this
+  - The remaining Python tools, including those that came with the decompilation and the ports (such as `ports/port/tools/gen_host.py`), are deferred to v0.9
 - [x] The calculator's core, where the time goes
   - [x] The reader of the game's C source and data (`csrc.py`, `c_data.py`, `pl_dat.py`)
   - [x] The routine run (`routine_run.py`, `routine_run_float.py`, `routine_run_effects.py`) and `code_timing.py`
@@ -340,10 +340,18 @@ Deferred from v0.6.50 on 2026-11-26: it comes after the tools and the move edito
 
 - [] Rebalance the assists of every character (α/β/γ)
 
-# v0.9: Hidden custom assist type
+# v0.9: Hidden custom assist type and remaining tools ported to C
 
 - [] A hidden new assist type: custom
   - Players can set any move as the assist, even jumping moves
+- [] Complete the conversion of every remaining Python tool to C (25 tracked scripts as of 2026-11-28)
+  - [] PSP and port utilities: `ports/port/psp/divzero_as.py` and `ports/port/tools/{fmac,gen_host,hostdiff,psp_order,psp_samples,psp_snd0}.py`
+  - [] Fightcade replay tools: `ports/tools/fcreplay/{fcrun,fcspec,fcstat,flyreplay,mkreplay,scrd,syms}.py`
+  - [] Automated testing and diagnostics: `ports/tools/hunt/{battery,cpu,hunt,idle,menu,report,roster,sheet}.py`
+  - [] Sound tracing: `ports/tools/sndtrace.py`
+  - [] Character packing and ROM tools: `tools/{chrpack,mvc2rom}.py`
+  - Use C11; preserve existing command-line interfaces, data formats, outputs and supported workflows. Port and run the tests, check output parity where applicable, and update build rules, launchers and documentation before deleting the obsolete Python implementations.
+  - Completion requires no remaining tracked Python scripts or Python dependency in the repository's tool workflows; verify all affected native and cross-host build paths.
 
 # v1.0: UI/UX and options
 
