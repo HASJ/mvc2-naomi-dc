@@ -17,3 +17,5 @@ agents.md
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+debug.log
+AGENTS - Copia.md
