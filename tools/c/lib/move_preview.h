@@ -1,0 +1,71 @@
+/* Whole-move animation playback. Durations are runtime ticks, not CG_FRAME
+ * ctr values. Copies of the displayed rows deliberately cannot edit the DAT. */
+#ifndef MVC2TOOLS_MOVE_PREVIEW_H
+#define MVC2TOOLS_MOVE_PREVIEW_H
+
+#include "gen_build_timing.h"
+#include "editor_data.h"
+
+typedef struct {
+    CGFrame frame;
+    int32_t group, anim, row;
+    int32_t first_tick, duration;
+} MovePreviewSpan;
+
+typedef struct {
+    VEC(MovePreviewSpan) spans;
+    int32_t total;
+    int64_t separate_flash; /* flash ticks not explicitly stepped by the model */
+    bool forward; /* representative forward-held path rather than released input */
+    bool neutral_jump; /* first airborne tick of a normal-speed neutral jump */
+    bool high_jump; /* first ascending neutral-jump tick meeting the command height */
+    unsigned directional_jump; /* 1 forward, 2 back, first airborne tick */
+    unsigned entry_range; /* 0 unspecified, 1 within range, 2 beyond range */
+    bool wall_punch; /* fresh wall cling, after punch command, through return to cling */
+    unsigned wall_action; /* sp_stick dispatch index for explicit wall scenario */
+    bool assist_attack; /* attack portion only, after entry landing */
+    bool fresh_entry; /* normal-speed fresh-round nonflight context */
+    bool strike_lk; /* Commando Strike's human LK variant */
+    bool immediate_release; /* release buttons after the activation tick */
+    unsigned sakura_form; /* 0 unspecified, 1 normal, 2 dark */
+    bool combo_guarded; /* prerequisite attacks connect on guard; final attack whiffs */
+    unsigned air_throw_button; /* 0 unspecified, 1 HP, 2 HK; paired neutral jumps */
+} MovePreview;
+
+typedef enum {
+    MOVE_PREVIEW_MODELED,
+    MOVE_PREVIEW_MISSING_RECIPE,
+    MOVE_PREVIEW_CONTEXT_REQUIRED,
+    MOVE_PREVIEW_INTERPRETER_FAILED
+} MovePreviewStatus;
+
+/* The ordinary ground entries in the Throws tree have no GenRow.
+ * button=1 HP, 2 HK; catch_no is the actual tree's masked catch number.
+ * Representative forward throw, close neutral grounded Ryu, no escape. */
+MovePreviewStatus move_preview_build_ground_throw(const char *repo_root, const char *source_root,
+                                                 const FdPlDatCharData *data, int64_t catch_no,
+                                                 unsigned button, MovePreview *out, char **reason);
+MovePreviewStatus move_preview_build_extra_throw(const char *repo_root, const char *source_root,
+                                                const FdPlDatCharData *data, const GenRow *row,
+                                                MovePreview *out, char **reason);
+void move_preview_free(MovePreview *p);
+/* Compress consecutive visits to the same runtime row (not merely sprite).
+ * A return to a row after another row is a separate span. False on incomplete
+ * or invalid trace; never return a plausible-looking partial timeline. */
+bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
+                           int64_t freeze, MovePreview *out);
+/* One complete modeled path for the row's input/stance/version. source_root
+ * may be the editor's staged source mirror. On refusal *reason is owned. */
+MovePreviewStatus move_preview_build_status(const char *repo_root, const char *source_root,
+                                           const FdPlDatCharData *data, const GenRow *row,
+                                           MovePreview *out, char **reason);
+bool move_preview_build(const char *repo_root, const char *source_root,
+                        const FdPlDatCharData *data, const GenRow *row,
+                        MovePreview *out, char **reason);
+MovePreviewStatus move_preview_build_editor_status(const char *repo_root, const char *source_root,
+                                                  const FdPlDatCharData *data, const EdMove *move,
+                                                  MovePreview *out, char **reason);
+/* 0-based tick. NULL outside the modeled timeline. */
+const MovePreviewSpan *move_preview_at(const MovePreview *p, int64_t tick);
+
+#endif

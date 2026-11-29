@@ -10,6 +10,7 @@
 #include "pyre.h"
 #include "routine_run.h"
 #include "routine_run_effects.h"
+#include "routine_run_priv.h"
 
 static const int WALK_FREE[4] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST};
 static const int WALK_STOP[2] = {RRX_W_PLS_ST, RRX_W_SHL_ST};
@@ -223,7 +224,8 @@ RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
 {
     RrxFx *fx = rrx_fx(m);
     PyReMatch *sm = pyre_match(re_stem(), name, 0, PYRE_END);
-    char *stem_buf = sm ? pyre_m_group(sm, 1) : util_xstrdup(name);
+    char *stem_buf = m->preview && !strcmp(name, "Shl38_set") ? util_xstrdup("shl38_00") :
+                     sm ? pyre_m_group(sm, 1) : util_xstrdup(name);
     CalcSym stem;
     const RrxFile *f;
     int64_t stype = 0;
@@ -237,6 +239,8 @@ RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
     for (char *p = stem_buf; *p; p++) *p = (char)tolower((unsigned char)*p);
     stem = calc_sym(stem_buf);
     free(stem_buf);
+    /* A new line must not inherit a prior line's terminal-state proof. */
+    if (fx->preview_released_line == stem) fx->preview_released_line = NULL;
 
     f = routine_run_effects_file(stem);
     has_type = routine_run_shot_type_of(stem, args, n, &stype);
@@ -392,7 +396,7 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
     if (!stopped && rrx_fighter_box(m)) fx->contact = true;
 
     had_hs = calc_map_get(m->fighter->fields, s_hs, &saved_hs);
-    calc_map_set(m->fighter->fields, s_hs, fx->contact ? calc_none() : calc_int(0));
+    calc_map_set(m->fighter->fields, s_hs, fx->contact && !m->preview ? calc_none() : calc_int(0));
 
     st = stopped ? rrx_walk(m, fx, WALK_STOP, 2) : rrx_walk(m, fx, WALK_FREE, 4);
 
@@ -491,6 +495,10 @@ RrStatus rrx_after_fighter(RrMachine *m, int tick)
                         VEC_FREE(&st_works);
                         return st;
                     }
+                }
+                if ((st = rr_record_freeze_tick(m)) != RS_OK) {
+                    VEC_FREE(&st_works);
+                    return st;
                 }
             }
         }

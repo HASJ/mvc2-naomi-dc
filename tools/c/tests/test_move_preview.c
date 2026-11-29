@@ -1,0 +1,615 @@
+#include "move_preview.h"
+#include "editor_data.h"
+#include "calc_core.h"
+#include "src_stage.h"
+#include "test.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+
+void suite_move_preview(void);
+
+static void test_spans(void)
+{
+    FdPlDatCharData data = {0};
+    CGFrame f = {0};
+    f.spr = 123;
+    VEC_PUSH(&data.rows, f);
+    VEC_PUSH(&data.rows, f); /* same sprite but a distinct editable row */
+    RrRoutineRun run = {0};
+    run.total = 5;
+    const RrRunTick ticks[] = {{1,22,0,0,0},{2,22,0,0,0},{3,22,0,1,0},
+                              {4,22,0,0,0},{5,22,1,0,0}};
+    for (size_t i = 0; i < sizeof ticks / sizeof ticks[0]; i++) VEC_PUSH(&run.ticks, ticks[i]);
+    RrRunTick hold = {2,22,0,0,0};
+    VEC_PUSH(&run.freeze_ticks, hold);
+    VEC_PUSH(&run.freeze_ticks, hold);
+    MovePreview p = {0};
+    CHECK(move_preview_from_run(&data, &run, 2, &p));
+    CHECK_INT_EQ(p.total, 7);
+    CHECK_INT_EQ(p.spans.n, 4);
+    if (p.spans.n == 4) {
+        CHECK_INT_EQ(p.spans.v[0].duration, 4);
+        CHECK_INT_EQ(p.spans.v[1].first_tick, 4);
+        CHECK_INT_EQ(p.spans.v[2].row, 0);
+        CHECK_INT_EQ(p.spans.v[3].anim, 1);
+        CHECK(move_preview_at(&p, 3) == &p.spans.v[0]);
+        CHECK(move_preview_at(&p, 4) == &p.spans.v[1]);
+        CHECK(move_preview_at(&p, 6) == &p.spans.v[3]);
+    }
+    CHECK(!move_preview_at(&p, -1));
+    CHECK(!move_preview_at(&p, 7));
+    move_preview_free(&p);
+    run.freeze_ticks.v[1].tick = 0;
+    CHECK(!move_preview_from_run(&data, &run, 2, &p));
+    CHECK_INT_EQ(p.spans.n, 0);
+    CHECK_INT_EQ(p.total, 0);
+    run.freeze_ticks.v[1].tick = 2;
+    run.ticks.v[4].row = 2;
+    CHECK(!move_preview_from_run(&data, &run, 2, &p));
+    CHECK_INT_EQ(p.total, 0);
+    routine_run_result_free(&run);
+    VEC_FREE(&data.rows);
+}
+
+static void test_refusal_categories(void)
+{
+    FdPlDatCharData data = {0};
+    MovePreview p = {0};
+    char *reason = NULL;
+    CHECK_INT_EQ(move_preview_build_status(test_root(), test_root(), &data, NULL, &p, &reason),
+                 MOVE_PREVIEW_MISSING_RECIPE);
+    CHECK(reason != NULL);
+    free(reason);
+    GenRow row = gen_row_new("CMD", "Test move", "");
+    pyjson_obj_set(row.recipe, "kind", pyjson_new_string("throw", 5));
+    CHECK_INT_EQ(move_preview_build_status(test_root(), test_root(), &data, &row, &p, &reason),
+                 MOVE_PREVIEW_CONTEXT_REQUIRED);
+    CHECK(reason && strstr(reason, "opponent"));
+    free(reason);
+    pyjson_obj_set(row.recipe, "kind", pyjson_new_string("combo", 5));
+    CHECK_INT_EQ(move_preview_build_status(test_root(), test_root(), &data, &row, &p, &reason),
+                 MOVE_PREVIEW_CONTEXT_REQUIRED);
+    CHECK(reason && strstr(reason, "final hit"));
+    free(reason);
+    pyjson_obj_set(row.recipe, "kind", pyjson_new_string("spec", 4));
+    CHECK_INT_EQ(move_preview_build_status(test_root(), test_root(), &data, &row, &p, &reason),
+                 MOVE_PREVIEW_MISSING_RECIPE);
+    free(reason);
+    GenState state = {21, 0, false};
+    VEC_PUSH(&row.states, state);
+    CHECK_INT_EQ(move_preview_build_status(test_root(), test_root(), NULL, &row, &p, &reason),
+                 MOVE_PREVIEW_INTERPRETER_FAILED);
+    CHECK(reason && strstr(reason, "data"));
+    CHECK_INT_EQ(p.total, 0);
+    CHECK_INT_EQ(p.spans.n, 0);
+    free(reason);
+    gen_row_free(&row);
+}
+
+static void test_real(int id, const char *key, int want, bool forward)
+{
+    CharSourceData cd = {0};
+    char *err = NULL;
+    bool loaded = c_data_load_character(test_root(), id, &cd, &err);
+    CHECK(loaded);
+    free(err);
+    if (!loaded) return;
+    char *od = move_catalog_override_dir(test_root());
+    McCatalog *cat = move_catalog_build_catalog(test_root(), id, NULL, true, NULL, od, &err);
+    free(od);
+    CHECK(cat != NULL);
+    free(err);
+    if (!cat) { c_data_free(&cd); return; }
+    EdMoves moves = {0};
+    CHECK(editor_data_build_editor_moves(test_root(), id, &cd, cat, NULL, NULL, &moves, &err));
+    free(err);
+    FdPlDatCharData data = {0};
+    frame_data_from_char_data(id, &cd, &data);
+    bool found = false;
+    for (size_t i = 0; i < moves.n; i++) {
+        const EdMove *m = &moves.v[i];
+        if (!m->row || (strcmp(m->catalog_key, key) && strcmp(m->move_id, key))) continue;
+        found = true;
+        MovePreview p = {0};
+        char *reason = NULL;
+        bool ok = move_preview_build(test_root(), test_root(), &data, m->row, &p, &reason);
+        if (reason) fprintf(stderr, "%s: %s\n", key, reason);
+        CHECK(ok);
+        if (ok) {
+            CHECK_INT_EQ(p.total, want);
+            CHECK_INT_EQ(p.separate_flash, 0);
+            CHECK_INT_EQ(p.forward, forward);
+            if (id == 0x00 && !strcmp(key, "norm_jlp")) CHECK(p.neutral_jump);
+            bool held = false, changed_state = false;
+            for (size_t j = 0; j < p.spans.n; j++) {
+                const MovePreviewSpan *s = &p.spans.v[j];
+                held |= s->duration > 10;
+                changed_state |= s->anim != p.spans.v[0].anim;
+                CHECK(move_preview_at(&p, s->first_tick) == s);
+                CHECK(move_preview_at(&p, s->first_tick + s->duration - 1) == s);
+            }
+            if (id != 0x00) {
+                CHECK(held);
+                CHECK(changed_state);
+            }
+        }
+        free(reason);
+        move_preview_free(&p);
+        if (id == 0x05) {
+            /* The same recipe, rebuilt from staged source without saving.
+             * Neither duration comes from a CG_FRAME ctr. */
+            SrcStage stage = {0};
+            SrcPatchErr e = {0};
+            StrList written = {0};
+            src_stage_set_temp_dir(test_tmp());
+            bool opened = src_stage_open(&stage, test_root(), id, &e);
+            CHECK(opened);
+            if (opened) {
+                SrcOp op = SRC_OP("timer", "pl05_legion_summon_window");
+                op.has_value = true;
+                op.value = CHAR_PROPS_INT(120);
+                CHECK(src_stage_apply(&stage, &op, &written, &e));
+                op = SRC_OP("timer", "pl05_legion_post_summon_hold");
+                op.has_value = true;
+                op.value = CHAR_PROPS_INT(45);
+                CHECK(src_stage_apply(&stage, &op, &written, &e));
+                reason = NULL;
+                bool changed = move_preview_build(test_root(), stage.mirror, &data, m->row, &p, &reason);
+                if (reason) fprintf(stderr, "staged %s: %s\n", key, reason);
+                CHECK(changed);
+                if (changed) CHECK_INT_EQ(p.total, want + 14);
+                free(reason);
+                move_preview_free(&p);
+                src_stage_close(&stage);
+                reason = NULL;
+                CHECK(move_preview_build(test_root(), test_root(), &data, m->row, &p, &reason));
+                CHECK_INT_EQ(p.total, want);
+                free(reason);
+                move_preview_free(&p);
+            }
+            strlist_free(&written);
+            src_patch_err_free(&e);
+            src_stage_set_temp_dir(NULL);
+        }
+        break;
+    }
+    CHECK(found);
+    frame_data_free(&data);
+    editor_data_moves_free(&moves);
+    move_catalog_catalog_free(cat);
+    c_data_free(&cd);
+}
+
+static void test_wall_punch(void)
+{
+    CharSourceData cd = {0};
+    char *err = NULL;
+    bool loaded = c_data_load_character(test_root(), 0x05, &cd, &err);
+    CHECK(loaded);
+    free(err);
+    if (!loaded) return;
+    FdPlDatCharData data = {0};
+    frame_data_from_char_data(0x05, &cd, &data);
+    GenRow row = gen_row_new("SPEC", "Wall Punch", "[Wall] P");
+    free(row.move_id);
+    row.move_id = util_xstrdup("sp_kabe>wall_punch");
+    pyjson_obj_set(row.recipe, "kind", pyjson_new_string("followup", 8));
+    GenState state = {20, 9, false};
+    VEC_PUSH(&row.states, state);
+    MovePreview p = {0};
+    char *reason = NULL;
+    bool ok = move_preview_build(test_root(), test_root(), &data, &row, &p, &reason);
+    if (reason) fprintf(stderr, "wall punch: %s\n", reason);
+    CHECK(ok);
+    if (ok) {
+        CHECK(p.wall_punch && !p.forward && !p.neutral_jump);
+        const FdFrames *frames = frame_data_frames(&data, 20, 9);
+        int64_t expected = 0;
+        for (size_t i = 0; i < frames->n; i++) expected += (uint8_t)frames->v[i].ctr;
+        CHECK(expected > 0);
+        CHECK_INT_EQ(p.total, expected);
+        for (size_t i = 0; i < p.spans.n; i++) {
+            CHECK_INT_EQ(p.spans.v[i].group, 20);
+            CHECK_INT_EQ(p.spans.v[i].anim, 9);
+        }
+        CHECK(!move_preview_at(&p, p.total));
+    }
+    free(reason);
+    move_preview_free(&p);
+    gen_row_free(&row);
+    frame_data_free(&data);
+    c_data_free(&cd);
+}
+
+static void test_wall_followups(void)
+{
+    CharSourceData cd = {0};
+    char *err = NULL;
+    bool loaded = c_data_load_character(test_root(), 0x05, &cd, &err);
+    CHECK(loaded);
+    free(err);
+    if (!loaded) return;
+    FdPlDatCharData data = {0};
+    frame_data_from_char_data(0x05, &cd, &data);
+    /* LP wall contact: 33 integrations of DOT_Y(6), -DOT_Y(.25),
+     * s_pl05.c:kabe_init/kabe_jump. These four paths execute the
+     * follow-up routines from that height, not a concatenated animation. */
+    const struct {
+        const char *id;
+        unsigned action;
+        int group, first, last, total;
+    } cases[] = {
+        {"sp_kabe>wall_kick_lk", 4, 20, 10, 13, 39},
+        {"sp_kabe>wall_kick_hk", 4, 20, 12, 13, 39},
+        {"sp_kabe>wall_slide_kick", 6, 20, 14, 15, 42},
+        {"sp_kabe>wall_release", 7, 1, 1, 3, 25},
+        {"sp_kabe>wall_dash", 5, 20, 7, 6, 65},
+        /* timer0 = 300 at wall entry, 299 after command acceptance;
+         * UP held through the 298 displayed climb ticks, then expiry. */
+        {"sp_kabe>wall_climb", 1, 20, 4, 4, 298},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        GenRow row = gen_row_new("SPEC", "Wall follow-up", "");
+        free(row.move_id);
+        row.move_id = util_xstrdup(cases[i].id);
+        pyjson_obj_set(row.recipe, "kind", pyjson_new_string("followup", 8));
+        GenState first = {cases[i].group, cases[i].first, false};
+        GenState last = {cases[i].group, cases[i].last, false};
+        VEC_PUSH(&row.states, first);
+        if (cases[i].action == 5) {
+            GenState travel = {20, 8, false};
+            VEC_PUSH(&row.states, travel);
+        }
+        if (first.anim != last.anim) VEC_PUSH(&row.states, last);
+        MovePreview p = {0};
+        char *reason = NULL;
+        bool ok = move_preview_build(test_root(), test_root(), &data, &row, &p, &reason);
+        if (reason) fprintf(stderr, "%s: %s\n", cases[i].id, reason);
+        CHECK(ok);
+        if (ok) {
+            CHECK_INT_EQ(p.wall_action, cases[i].action);
+            CHECK(!p.wall_punch && !p.forward && !p.neutral_jump);
+            CHECK_INT_EQ(p.total, cases[i].total);
+            CHECK_INT_EQ(p.spans.v[0].anim, cases[i].first);
+            CHECK_INT_EQ(p.spans.v[p.spans.n - 1].anim, cases[i].last);
+            if (cases[i].action == 5) {
+                int travel = 0;
+                for (size_t j = 0; j < p.spans.n; j++)
+                    if (p.spans.v[j].anim == 8) travel += p.spans.v[j].duration;
+                CHECK_INT_EQ(travel, 33); /* leap_timer=32; contact only after --timer < 0 */
+            }
+            CHECK(!move_preview_at(&p, p.total));
+        }
+        free(reason);
+        move_preview_free(&p);
+        if (cases[i].action == 5) {
+            /* Opposite facing starts from the other real camera wall. */
+            pyjson_obj_set(row.recipe, "facing", pyjson_new_int(0));
+            reason = NULL;
+            CHECK(move_preview_build(test_root(), test_root(), &data, &row, &p, &reason));
+            CHECK_INT_EQ(p.total, cases[i].total);
+            free(reason);
+            move_preview_free(&p);
+        }
+        gen_row_free(&row);
+    }
+    frame_data_free(&data);
+    c_data_free(&cd);
+}
+
+static void test_assists(void)
+{
+    CharSourceData cd = {0};
+    char *err = NULL;
+    bool loaded = c_data_load_character(test_root(), 0, &cd, &err);
+    CHECK(loaded);
+    free(err);
+    if (!loaded) return;
+    char *od = move_catalog_override_dir(test_root());
+    McCatalog *cat = move_catalog_build_catalog(test_root(), 0, NULL, true, NULL, od, &err);
+    free(od);
+    CHECK(cat != NULL);
+    free(err);
+    if (!cat) { c_data_free(&cd); return; }
+    EdMoves moves = {0};
+    CHECK(editor_data_build_editor_moves(test_root(), 0, &cd, cat, NULL, NULL, &moves, &err));
+    free(err);
+    FdPlDatCharData data = {0};
+    frame_data_from_char_data(0, &cd, &data);
+    const int durations[] = {85, 50, 63};
+    unsigned seen = 0;
+    for (size_t i = 0; i < moves.n; i++) {
+        const EdMove *m = &moves.v[i];
+        if (!m->assist) continue;
+        int slot = -1;
+        for (int j = 0; j < 3; j++)
+            if (!strcmp(m->assist->slot, frame_data_assist_names[j])) slot = j;
+        CHECK(slot >= 0);
+        if (slot < 0) continue;
+        CHECK(!(seen & (1u << slot)));
+        seen |= 1u << slot;
+        CHECK(m->row == NULL);
+        MovePreview p = {0};
+        char *reason = NULL;
+        MovePreviewStatus status = move_preview_build_editor_status(test_root(), test_root(), &data, m, &p, &reason);
+        if (reason) fprintf(stderr, "assist %s: %s\n", m->assist->slot, reason);
+        CHECK_INT_EQ(status, MOVE_PREVIEW_MODELED);
+        CHECK(p.assist_attack && !p.forward && !p.neutral_jump);
+        CHECK_INT_EQ(p.total, durations[slot]);
+        CHECK(move_preview_at(&p, p.total - 1) != NULL);
+        CHECK(!move_preview_at(&p, p.total));
+        CHECK(m->row == NULL);
+        free(reason);
+        move_preview_free(&p);
+        EdAssistLink wrong = *m->assist;
+        wrong.info.has_level = true;
+        wrong.info.level = 0;
+        EdMove mismatch = *m;
+        mismatch.assist = &wrong;
+        reason = NULL;
+        CHECK_INT_EQ(move_preview_build_editor_status(test_root(), test_root(), &data, &mismatch, &p, &reason),
+                     MOVE_PREVIEW_INTERPRETER_FAILED);
+        CHECK(reason != NULL);
+        CHECK_INT_EQ(p.total, 0);
+        free(reason);
+        move_preview_free(&p);
+    }
+    CHECK_INT_EQ(seen, 7);
+    frame_data_free(&data);
+    editor_data_moves_free(&moves);
+    move_catalog_catalog_free(cat);
+    c_data_free(&cd);
+}
+
+static void test_normal_continuation(void)
+{
+    CharSourceData cd = {0};
+    char *err = NULL;
+    bool loaded = c_data_load_character(test_root(), 5, &cd, &err);
+    CHECK(loaded);
+    free(err);
+    if (!loaded) return;
+    char *od = move_catalog_override_dir(test_root());
+    McCatalog *cat = move_catalog_build_catalog(test_root(), 5, NULL, true, NULL, od, &err);
+    free(od);
+    CHECK(cat != NULL);
+    free(err);
+    if (!cat) { c_data_free(&cd); return; }
+    EdMoves moves = {0};
+    CHECK(editor_data_build_editor_moves(test_root(), 5, &cd, cat, NULL, NULL, &moves, &err));
+    free(err);
+    FdPlDatCharData data = {0};
+    frame_data_from_char_data(5, &cd, &data);
+    bool found = false;
+    for (size_t i = 0; i < moves.n; i++) {
+        EdMove *m = &moves.v[i];
+        if (!m->row || strcmp(m->label, "Slide") || strcmp(m->category, "Command Normals")) continue;
+        found = true;
+        MovePreview model = {0};
+        char *reason = NULL;
+        bool ok = move_preview_build(test_root(), test_root(), &data, m->row, &model, &reason);
+        if (reason) fprintf(stderr, "slide continuation: %s\n", reason);
+        CHECK(ok);
+        free(reason);
+        if (ok) {
+            CHECK(model.spans.n > 1);
+            CHECK_INT_EQ(model.spans.v[model.spans.n - 1].group, 10);
+            CHECK_INT_EQ(model.spans.v[model.spans.n - 1].anim, 4);
+        }
+        move_preview_free(&model);
+        /* A source-selected recovery cannot excuse the wrong first state. */
+        if (m->row->states.n) {
+            GenState old = m->row->states.v[0];
+            m->row->states.v[0] = (GenState){7, 0, false};
+            CHECK(!move_preview_build(test_root(), test_root(), &data, m->row, &model, &reason));
+            CHECK(model.total == 0 && model.spans.n == 0 && reason);
+            free(reason);
+            move_preview_free(&model);
+            m->row->states.v[0] = old;
+        }
+        break;
+    }
+    CHECK(found);
+    frame_data_free(&data);
+    editor_data_moves_free(&moves);
+    move_catalog_catalog_free(cat);
+    c_data_free(&cd);
+}
+
+static void test_ground_throws(void)
+{
+    for (int id=0; id<=2; id+=2) {
+        CharSourceData cd={0};
+        char *err=NULL;
+        CHECK(c_data_load_character(test_root(),id,&cd,&err));
+        free(err);
+        FdPlDatCharData d={0};
+        frame_data_from_char_data(id,&cd,&d);
+        for (unsigned button=1;button<=2;button++) {
+            int catch_no=id==0 ? (button==1 ? 1 : 0) : (button==1 ? 0 : 1);
+            MovePreview p={0};
+            char *reason=NULL;
+            MovePreviewStatus status=move_preview_build_ground_throw(test_root(),test_root(),&d,catch_no,button,&p,&reason);
+            if(status!=MOVE_PREVIEW_MODELED) fprintf(stderr,"throw %02x/%u: %s\n",id,button,reason?reason:"unknown");
+            CHECK_INT_EQ(status,MOVE_PREVIEW_MODELED);
+            if(status==MOVE_PREVIEW_MODELED){
+                /* pl00 and pl02 catch rows: sum of actual counters,
+                 * initial 10-tick freeze, and PL02 HK's 4-tick
+                 * caught_slam_hard_init freeze from hit_dt02. */
+                int expected=id==0?(button==1?60:70):(button==1?80:90);
+                CHECK_INT_EQ(p.total,expected);
+                CHECK_INT_EQ(p.spans.v[0].group,15);
+                CHECK_INT_EQ(p.spans.v[0].anim,catch_no);
+                CHECK(p.spans.v[0].duration>=11);
+                CHECK(move_preview_at(&p,p.total-1)!=NULL);
+                CHECK(move_preview_at(&p,p.total)==NULL);
+            }
+            free(reason);move_preview_free(&p);
+        }
+        MovePreview p={0};char *reason=NULL;
+        CHECK_INT_EQ(move_preview_build_ground_throw(test_root(),test_root(),&d,id==0?0:1,1,&p,&reason),MOVE_PREVIEW_INTERPRETER_FAILED);
+        CHECK_INT_EQ(p.total,0);free(reason);
+        /* Actual geometry gates entry. Keep the throw bit and index,
+         * but move the attack box so the explicit opponent is out of reach. */
+        int64_t stand=-1;
+        CHECK(frame_data_map_get(&d.start,frame_data_ga_key(0,0),&stand));
+        int64_t box=d.frame_boxes.v[d.rows.v[stand].box].atck_box2 & 0x1fff;
+        CHECK(box>0 && (uint64_t)box<d.hit_boxes.n);
+        HitBox old=d.hit_boxes.v[box];
+        d.hit_boxes.v[box].x=30000;
+        reason=NULL;
+        CHECK_INT_EQ(move_preview_build_ground_throw(test_root(),test_root(),&d,id==0?1:0,1,&p,&reason),MOVE_PREVIEW_INTERPRETER_FAILED);
+        CHECK_INT_EQ(p.total,0);free(reason);
+        d.hit_boxes.v[box]=old;
+        /* A removed release event cannot yield a successful full throw. */
+        int64_t start=-1;
+        CHECK(frame_data_map_get(&d.start,frame_data_ga_key(15,id==0?1:0),&start));
+        int64_t release=start;
+        while((uint64_t)release<d.rows.n && !d.rows.v[release].ftype && !(d.rows.v[release].end&128)) release++;
+        CHECK(d.rows.v[release].ftype!=0);
+        int64_t old_type=d.rows.v[release].ftype;
+        d.rows.v[release].ftype=0;
+        reason=NULL;
+        CHECK_INT_EQ(move_preview_build_ground_throw(test_root(),test_root(),&d,id==0?1:0,1,&p,&reason),MOVE_PREVIEW_INTERPRETER_FAILED);
+        CHECK_INT_EQ(p.total,0);free(reason);
+        d.rows.v[release].ftype=old_type;
+        if(id==2) {
+            /* Editing the hard slam's hit data, unlike a raw CG_FRAME
+             * counter, changes the extra runtime freeze. */
+            CHECK(d.hit_data.n>0x20);
+            d.hit_data.v[0x20].hit_stop+=3;
+            reason=NULL;
+            MovePreviewStatus status=move_preview_build_ground_throw(test_root(),test_root(),&d,1,2,&p,&reason);
+            if(status!=MOVE_PREVIEW_MODELED) fprintf(stderr,"edited hard slam: %s\n",reason?reason:"unknown");
+            CHECK_INT_EQ(status,MOVE_PREVIEW_MODELED);
+            CHECK_INT_EQ(p.total,93);
+            free(reason);move_preview_free(&p);
+            d.hit_data.v[0x20].hit_stop-=3;
+        }
+        frame_data_free(&d);c_data_free(&cd);
+    }
+}
+
+static void test_ground_throw_extension(void)
+{
+    /* id, button, source catch number, first Char_Catch animation,
+     * complete interpreter clock including release hit stop. */
+    const int routes[][5] = {
+        {0x10,1,0,0,54},{0x13,1,0,0,53},{0x1b,1,0,0,72},
+        {0x1e,1,1,1,90},{0x1e,2,0,0,89},{0x21,1,0,0,66},
+        {0x23,1,0,0,63},{0x23,2,2,2,40},{0x30,1,2,2,84},{0x30,2,1,1,66},
+        {0x16,1,0,0,94},{0x20,2,1,2,112},{0x24,1,5,5,84},{0x27,1,0,0,125}
+    };
+    for(size_t i=0;i<sizeof routes/sizeof *routes;i++){
+        int id=routes[i][0],button=routes[i][1],no=routes[i][2];
+        CharSourceData cd={0};char *err=NULL;
+        if(!c_data_load_character(test_root(),id,&cd,&err)){CHECK(false);free(err);continue;}
+        FdPlDatCharData d={0};frame_data_from_char_data(id,&cd,&d);
+        MovePreview p={0};char *reason=NULL;
+        MovePreviewStatus status=move_preview_build_ground_throw(test_root(),test_root(),&d,no,button,&p,&reason);
+        if(status!=MOVE_PREVIEW_MODELED) fprintf(stderr,"extension %02x/%d catch %d: %s\n",id,button,no,reason?reason:"unknown");
+        CHECK_INT_EQ(status,MOVE_PREVIEW_MODELED);
+        CHECK_INT_EQ(p.total,routes[i][4]);
+        const MovePreviewSpan *first=move_preview_at(&p,0);
+        CHECK(first!=NULL);
+        if(first){
+            CHECK_INT_EQ(first->group,15);
+            CHECK_INT_EQ(first->anim,routes[i][3]);
+        }
+        CHECK(move_preview_at(&p,p.total-1)!=NULL);
+        CHECK(move_preview_at(&p,p.total)==NULL);
+        free(reason);move_preview_free(&p);
+        reason=NULL;
+        CHECK_INT_EQ(move_preview_build_ground_throw(test_root(),test_root(),&d,63,button,&p,&reason),
+                     MOVE_PREVIEW_INTERPRETER_FAILED);
+        CHECK_INT_EQ(p.total,0);
+        free(reason);
+        if(id==0x1b) {
+            /* Both slam dispatchers use the hit data clock. */
+            CHECK(d.hit_data.n>0x20);
+            d.hit_data.v[0x20].hit_stop+=3;
+            reason=NULL;
+            CHECK_INT_EQ(move_preview_build_ground_throw(test_root(),test_root(),&d,no,button,&p,&reason),
+                         MOVE_PREVIEW_MODELED);
+            CHECK_INT_EQ(p.total,75);
+            free(reason);move_preview_free(&p);
+            d.hit_data.v[0x20].hit_stop-=3;
+            /* Standing push-box contact now lies beyond the throw reach. */
+            CHECK(d.hit_boxes.n>252);
+            d.hit_boxes.v[252].w=120;
+            reason=NULL;
+            CHECK_INT_EQ(move_preview_build_ground_throw(test_root(),test_root(),&d,no,button,&p,&reason),
+                         MOVE_PREVIEW_INTERPRETER_FAILED);
+            CHECK_INT_EQ(p.total,0);
+            free(reason);
+        }
+        frame_data_free(&d);c_data_free(&cd);
+    }
+}
+
+static void test_air_throws(void)
+{
+    const int ids[]={0x00,0x02,0x13,0x23,0x27,0x1b,0x1e,0x20,0x28,0x10};
+    const int ticks[]={62,30,42,75,90,34,77,89,60,30};
+    for (size_t k=0;k<sizeof ids/sizeof *ids;k++) {
+        int id=ids[k]; CharSourceData cd={0}; char *err=NULL;
+        bool loaded=c_data_load_character(test_root(),id,&cd,&err);
+        CHECK(loaded); free(err); if (!loaded) continue;
+        char *od=move_catalog_override_dir(test_root());
+        McCatalog *cat=move_catalog_build_catalog(test_root(),id,NULL,true,NULL,od,&err);
+        free(od); CHECK(cat!=NULL); free(err);
+        if (!cat) {c_data_free(&cd); continue;}
+        EdMoves moves={0}; FdPlDatCharData d={0};
+        CHECK(editor_data_build_editor_moves(test_root(),id,&cd,cat,NULL,NULL,&moves,&err));
+        free(err); frame_data_from_char_data(id,&cd,&d);
+        bool found=false;
+        for (size_t i=0;i<moves.n;i++) {
+            const EdMove *m=&moves.v[i];
+            if (!m->row || !m->row->move_id || strncmp(m->row->move_id,"throw_",6) ||
+                strncmp(m->row->input,"j.",2)) continue;
+            found=true; MovePreview p={0}; char *reason=NULL;
+            MovePreviewStatus s=move_preview_build_status(test_root(),test_root(),&d,m->row,&p,&reason);
+            if (s!=MOVE_PREVIEW_MODELED)
+                fprintf(stderr,"AIR %02x %s: %s\n",id,m->row->input,reason?reason:"unknown");
+            CHECK_INT_EQ(s,MOVE_PREVIEW_MODELED);
+            if (s==MOVE_PREVIEW_MODELED) {
+                CHECK_INT_EQ(p.total,ticks[k]);
+                CHECK_INT_EQ(p.air_throw_button,(id==0 || id==0x28)?2:1);
+                CHECK_INT_EQ(p.spans.v[0].group,15);
+                CHECK(move_preview_at(&p,p.total-1)!=NULL);
+                CHECK(move_preview_at(&p,p.total)==NULL);
+            }
+            free(reason); move_preview_free(&p);
+            /* Removing the catch reach from the actual jump rows must
+             * prevent a successful throw, even with the same catch no. */
+            for (size_t j=0;j<d.frame_boxes.n;j++) d.frame_boxes.v[j].atck_box2=0;
+            reason=NULL;
+            CHECK_INT_EQ(move_preview_build_status(test_root(),test_root(),&d,m->row,&p,&reason),
+                         MOVE_PREVIEW_INTERPRETER_FAILED);
+            CHECK_INT_EQ(p.total,0);
+            free(reason); move_preview_free(&p);
+        }
+        CHECK(found);
+        frame_data_free(&d); editor_data_moves_free(&moves); move_catalog_catalog_free(cat); c_data_free(&cd);
+    }
+}
+
+void suite_move_preview(void)
+{
+    calc_root_set(test_root());
+    test_spans();
+    test_refusal_categories();
+    test_real(0x00, "norm_5lp", 14, false);
+    test_real(0x00, "norm_jlp", 19, false);
+    test_real(0x05, "sp_legion", 209, false);
+    test_real(0x0d, "sp_crush", 194, true);
+    test_wall_punch();
+    test_wall_followups();
+    test_assists();
+    test_ground_throws();
+    test_ground_throw_extension();
+    test_normal_continuation();
+    test_air_throws();
+}

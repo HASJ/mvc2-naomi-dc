@@ -602,7 +602,8 @@ static StrMap *shot_master_writes(const char *stem, bool has_type, int64_t shot_
     if (!src) return new_writes();
     funcs = &src->funcs;
     sb_init(&sb);
-    sb_printf(&sb, "%s_set", stem);
+    if (!strcmp(stem, "shl38_00")) sb_puts(&sb, "Shl38_set");
+    else sb_printf(&sb, "%s_set", stem);
     set_name = sb_take(&sb);
     it = 0;
     while (smap_next(funcs, &it, &name, &fv))

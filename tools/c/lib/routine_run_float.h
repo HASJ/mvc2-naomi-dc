@@ -29,6 +29,7 @@ typedef struct RrfTable {
     int ndims;
     int32_t dims[RRF_MAX_DIMS];
     bool has_members;
+    bool automatic_readonly; /* preview-local constant initializer, no escaping pointer */
     StrList members;
     CalcIntMap *values;
 } RrfTable;
@@ -98,6 +99,7 @@ CalcVal rrf_val_fstruct(const RrfRef *r);
 CalcVal rrf_table_arr(CalcArena *a, const RrfTable *t);
 /* FArr.decay: an FPtr, RS_UNKNOWN when more than one dimension is left. */
 RrStatus rrf_decay(CalcArena *a, const RrfRef *arr, CalcVal *out);
+RrStatus rrf_preview_local_table(RrMachine *m, const char *text, CalcMap *vars);
 /* FPtr.moved(k). */
 CalcVal rrf_moved(CalcArena *a, const RrfRef *p, int64_t k);
 
@@ -119,6 +121,9 @@ CalcMap *rrf_floats(RrMachine *m, RrWork *w);
 /* fget: CV_NONE where the run does not hold the float; fset: v rounded to float32 (CV_NONE for None). */
 CalcVal rrf_fget(RrMachine *m, RrWork *w, const char *name);
 RrStatus rrf_fset(RrMachine *m, RrWork *w, const char *name, CalcVal v);
+/* Preview-only first airborne tick from the actual neutral-jump tables. */
+RrStatus rrf_preview_jump_start(RrMachine *m, const char *source_root, unsigned direction);
+RrStatus rrf_preview_jump_to_height(RrMachine *m, float height);
 /* float_tables(m, fn): name -> RrfTable *, the routine's own tables over the file's tables named once. fn may be NULL.
  * Cached for the process. */
 const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn);

@@ -66,6 +66,7 @@ void routine_run_result_free(RrRoutineRun *r)
     VEC_FREE(&r->moved);
     VEC_FREE(&r->steppers);
     VEC_FREE(&r->hit_reads);
+    VEC_FREE(&r->freeze_ticks);
 }
 
 /* ---- constants ---- */
@@ -193,6 +194,7 @@ static bool tbl_eq(const RrTbl *a, const RrTbl *b)
     if (a == b) return true;
     if (a->kind != b->kind) return false;
     if (a->kind == 'f') return strlist_eq(a->fn_rows, b->fn_rows);
+    if (a->kind == 'p') return a->int_rows == b->int_rows && a->offset == b->offset && a->bits == b->bits;
     return citem_eq(a->int_rows, b->int_rows);
 }
 
@@ -234,6 +236,8 @@ bool routine_run_val_eq(CalcVal a, CalcVal b)
             if (a.u.fref->dims[i] != b.u.fref->dims[i]) return false;
         return true;
     case CV_FPTR:
+        return a.u.fref == b.u.fref || (a.u.fref->tab == b.u.fref->tab && a.u.fref->off == b.u.fref->off &&
+            a.u.fref->lower == b.u.fref->lower && a.u.fref->upper == b.u.fref->upper);
     case CV_FSTRUCT:
         return a.u.fref == b.u.fref || (a.u.fref->tab == b.u.fref->tab && a.u.fref->off == b.u.fref->off);
     case CV_FLOCAL: return flocal_eq(a.u.farr, b.u.farr);
@@ -271,7 +275,8 @@ static void put_tbl(StrBuf *sb, const RrTbl *t)
         arr = t->int_rows ? citem_json(t->int_rows) : pyjson_new_array();
     }
     s = pyjson_dumps(arr, -1, false, true);
-    sb_puts(sb, t->kind == 'f' ? "tbl:fn" : "tbl:int");
+    if (t->kind == 'p') sb_printf(sb, "tbl:ptr%d+%lld", t->bits, (long long)t->offset);
+    else sb_puts(sb, t->kind == 'f' ? "tbl:fn" : "tbl:int");
     sb_puts(sb, s);
     free(s);
     pyjson_free(arr);
@@ -416,8 +421,25 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
         *out = calc_set_has(w->poisoned, hit_flag) ? calc_none() : routine_run_work_get(w, hit_flag);
         return RS_OK;
     }
+    if (m->preview_throw_target && (w == m->fighter || w == m->preview_throw_target) &&
+        (name == target_w || !strcmp(name, "catch_flag"))) {
+        *out = calc_set_has(w->poisoned, name) ? calc_none() : routine_run_work_get(w, name);
+        return RS_OK;
+    }
     if (name == target_w && w == m->fighter) {
+        if (m->preview_combo_target) {
+            *out = routine_run_val_work(m->preview_combo_target);
+            return RS_OK;
+        }
+        if (m->preview_wall_target) {
+            *out = routine_run_val_work(m->preview_wall_target);
+            return RS_OK;
+        }
         *out = routine_run_val_opaque(routine_run_opaque_new(m->arena, target_w));
+        return RS_OK;
+    }
+    if (m->preview_wall_action == 5 && w == m->fighter && !strcmp(name, "wall_flag")) {
+        *out = calc_set_has(w->poisoned, name) ? calc_none() : routine_run_work_get(w, name);
         return RS_OK;
     }
     *out = calc_none();
@@ -449,7 +471,12 @@ void routine_run_work_base_set(RrWork *w, CalcSym name, CalcVal v)
 RrStatus routine_run_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 {
     if (w->ops && w->ops->set) return w->ops->set(m, w, name, v);
-    routine_run_work_base_set(w, name, v);
+    if (m->preview_throw_target && w == m->preview_throw_target && m->preview_throw_released)
+        return rr_unknown("a write to the victim after unmodeled release movement");
+    if (m->preview_throw_target && w == m->preview_throw_target && !strcmp(name, "dm_hit_w") &&
+        routine_run_is_work(v) && v.u.work == m->fighter) {
+        calc_map_set(w->fields, name, v);
+    } else routine_run_work_base_set(w, name, v);
     return RS_OK;
 }
 
@@ -534,6 +561,13 @@ static RrStatus vssys_get(RrMachine *m, const RrVsSys *vs, CalcSym name, CalcVal
         *out = calc_int(m->stop_lo <= m->tick && m->tick <= m->stop_hi ? 1 : 0);
     } else if (!strcmp(name, "vs_st")) {
         *out = calc_int(4); /* VS_FIGHT (include/vs_sys.h:11) */
+    } else if (m->preview && (!strcmp(name, "slow_bit") || !strcmp(name, "slow_step"))) {
+        *out = calc_int(0); /* representative normal-speed scenario */
+    } else if (m->preview_fresh_main && m->data->char_id == 0x17 &&
+               !strcmp(name, "team_hyper_flag")) {
+        /* vs_sys.c:vs_sys_init; fresh point-character attack, not a
+         * team hyper. The written-field check above still wins. */
+        *out = calc_int(0);
     } else if (!strcmp(name, "push_bit")) {
         RrTraceRec r = {m->tick, m->cur_func, m->cur_line, calc_sym("push_bit")};
         VEC_PUSH(&m->trace, r);

@@ -143,7 +143,8 @@ RrStatus rr_c_renda_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVa
     if (calc_set_has(w->poisoned, calc_sym("cpu_flag")) || !routine_run_val_eq(cf, calc_int(0))) {
         return rr_unknown("a press check with a cpu_flag the run does not hold at 0");
     }
-    if (m->presses) return rr_unknown("a press check while the job's input presses buttons during the move");
+    if (m->presses && !(m->preview_release_after_command && m->tick > 1))
+        return rr_unknown("a press check while the job's input presses buttons during the move");
     if (m->tick <= 1) return rr_unknown("a press check on tick 1, while the command input is pressed");
     tr.tick = m->tick;
     tr.func = m->cur_func;

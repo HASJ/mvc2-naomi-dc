@@ -2,6 +2,8 @@
  * routine sees, FloatEval, float_expr, the landing and brake calls, _after_fighter, _result and install. Part A (the
  * numbers, the names, the tables of the file and touches_float) is in routine_run_float.c. */
 #include <stdio.h>
+#include <math.h>
+#include <float.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,6 +11,7 @@
 #include "routine_run.h"
 #include "routine_run_float.h"
 #include "routine_run_priv.h"
+#include "char_props.h"
 
 #define N_NML_ATCK 20 /* include/pl_def.h:88-89 */
 #define N_SPECIAL 21
@@ -237,6 +240,54 @@ RrStatus rrf_table_value(RrMachine *m, RrfTable *t, int64_t i, CalcVal *out)
 
 static RrfTable *tab_of(const RrfRef *r) { return (RrfTable *)r->tab; }
 
+static void local_table_cleanup(void *p)
+{
+    StrMap *tables = p;
+    rrf_tables_free(tables);
+    free(tables);
+}
+
+/* Only constant, read-only automatic arrays are modeled. Allocate each
+ * declaration independently, evaluate all elements at entry, and refuse
+ * mutation and pointer escape instead of sharing mutable process caches. */
+static bool local_float_constant(const RrExpr *n)
+{
+    if (n->kind == RX_NUM || n->kind == RX_FLT) return true;
+    if (n->kind == RX_UN && (!strcmp(n->s, "-") || !strcmp(n->s, "+")))
+        return local_float_constant(n->a);
+    return n->kind == RX_CALL && n->a->kind == RX_ID && n->n == 1 &&
+        (!strcmp(n->a->s, "DOT_X") || !strcmp(n->a->s, "DOT_Y")) &&
+        local_float_constant(n->items[0]);
+}
+
+RrStatus rrf_preview_local_table(RrMachine *m, const char *text, CalcMap *vars)
+{
+    StrMap empty, *tables = util_xmalloc(sizeof *tables);
+    SmapVal v;
+    const char *key;
+    size_t it = 0;
+    RrStatus st = RS_OK;
+    smap_init(&empty);
+    *tables = rrf_tables_in(text, &empty);
+    smap_free(&empty);
+    calc_arena_on_free(m->arena, local_table_cleanup, tables);
+    if (!smap_next(tables, &it, &key, &v)) return rr_unknown("invalid automatic float initializer");
+    RrfTableList *list = v.p;
+    RrfTable *t = list->v[0];
+    if (list->n != 1 || smap_next(tables, &it, &key, &v) || t->ndims < 2 || t->has_members)
+        return rr_unknown("unsupported automatic float declaration");
+    for (size_t i = 0; i < t->items.n; ++i) {
+        const RrExpr *n;
+        CalcVal value;
+        if ((st = routine_run_parse_expr(t->items.v[i], &n)) != RS_OK) return st;
+        if (!local_float_constant(n)) return rr_unknown("nonconstant automatic float initializer");
+        if ((st = rrf_table_value(m, t, (int64_t)i, &value)) != RS_OK) return st;
+    }
+    t->automatic_readonly = true;
+    calc_map_set(vars, t->name, rrf_table_arr(m->arena, t));
+    return RS_OK;
+}
+
 RrStatus rrf_struct_member(RrMachine *m, const RrfRef *s, const char *name, CalcVal *out)
 {
     const RrfTable *t = s->tab;
@@ -290,6 +341,32 @@ static RrStatus fe_local_array(Fe *e, const RrExpr *n, bool *is, RrfLocalArr **a
     return RS_OK;
 }
 
+/* Check before arithmetic: don't overflow on hostile edited offsets, and
+ * don't allow a row pointer to wander into the next row. Strict timing
+ * retains its legacy semantics. */
+static RrStatus fe_move_pointer(RrMachine *m, const RrfRef *p, int64_t k, bool subtract, CalcVal *out)
+{
+    if (m->preview) {
+        int64_t stride = rrf_stride(p->tab);
+        if (subtract && k == INT64_MIN) return rr_unknown("float pointer offset overflow");
+        if (subtract) k = -k;
+        if (stride <= 0 || p->off < p->lower || p->off > p->upper ||
+            k < (p->lower - p->off) / stride || k > (p->upper - p->off) / stride)
+            return rr_unknown("float pointer outside its array bounds");
+        *out = rrf_moved(m->arena, p, k);
+    } else {
+        *out = rrf_moved(m->arena, p, subtract ? util_sub(0, k) : k);
+    }
+    return RS_OK;
+}
+
+static RrStatus fe_pointer_element(RrMachine *m, const RrfRef *p, CalcVal *out)
+{
+    if (m->preview && (p->off < p->lower || p->off >= p->upper))
+        return rr_unknown("dereference outside float array bounds");
+    return rrf_element(m, tab_of(p), p->off, out);
+}
+
 static RrStatus fe_index(Fe *e, CalcVal base, CalcVal iv, CalcVal *out)
 {
     int64_t i = 0;
@@ -308,8 +385,9 @@ static RrStatus fe_index(Fe *e, CalcVal base, CalcVal iv, CalcVal *out)
         return rrf_element(e->m, tab_of(r), off, out);
     }
     if (base.kind == CV_FPTR) {
-        CalcVal p = rrf_moved(e->m->arena, base.u.fref, i);
-        return rrf_element(e->m, tab_of(p.u.fref), p.u.fref->off, out);
+        CalcVal p;
+        if ((st = fe_move_pointer(e->m, base.u.fref, i, false, &p)) != RS_OK) return st;
+        return fe_pointer_element(e->m, p.u.fref, out);
     }
     return rr_unknown("a float index into something that is not a table");
 }
@@ -354,8 +432,7 @@ static RrStatus fe_bin(Fe *e, const RrExpr *n, CalcVal *out)
     if ((st = fe_ev(e, n->a, &a)) != RS_OK || (st = fe_ev(e, n->b, &b)) != RS_OK) return st;
     if (a.kind == CV_FARR && (st = rrf_decay(e->m->arena, a.u.fref, &a)) != RS_OK) return st;
     if (a.kind == CV_FPTR && (!strcmp(op, "+") || !strcmp(op, "-")) && b.kind == CV_INT) {
-        *out = rrf_moved(e->m->arena, a.u.fref, op[0] == '+' ? b.u.i : util_sub(0, b.u.i));
-        return RS_OK;
+        return fe_move_pointer(e->m, a.u.fref, b.u.i, op[0] == '-', out);
     }
     if (!is_flt(a) && !is_flt(b)) {
         if (a.kind == CV_NONE || b.kind == CV_NONE) {
@@ -379,6 +456,14 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
     RrStatus st = RS_OK;
     if (callee->kind != RX_ID) return rr_unknown("a call through a pointer with a float argument");
     name = callee->s;
+    if (m->preview && !strcmp(name, "fabs") && n->n == 1) {
+        CalcVal v;
+        if ((st = fe_ev(e, n->items[0], &v)) != RS_OK) return st;
+        if (v.kind == CV_NONE) { *out = calc_none(); return RS_OK; }
+        if (!routine_run_is_num(v)) return rr_unknown("fabs of a non-numeric value");
+        *out = calc_dbl(fabs(as_float(v)));
+        return RS_OK;
+    }
     if (!strcmp(name, "DOT_X") || !strcmp(name, "DOT_Y")) {
         CalcVal v, k;
         if (n->n != 1) return rr_unknown("%s with %zu arguments", name, n->n);
@@ -386,7 +471,8 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         if ((st = rrf_literal(name[4] == 'X' ? "1.6666666f" : "2.142857f", &k)) != RS_OK) return st;
         return rrf_arith("*", v, k, out);
     }
-    if (smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL)) {
+    if ((smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL)) ||
+        (m->preview && !strcmp(name, "dust_ofs_set") && n->n == 4)) {
         for (size_t i = 0; i < n->n; i++)
             if ((st = routine_run_skippable(n->items[i])) != RS_OK) return st;
         *out = calc_none();
@@ -448,7 +534,7 @@ static RrStatus fe_assign(Fe *e, const RrExpr *n, CalcVal *out)
         if (!strcmp(op, "+=") && fe_product(e, rhs) && fe_fused(e)) return fused_err(e);
         if ((st = fe_ev(e, lhs, &old)) != RS_OK) return st;
         if (old.kind == CV_FPTR && (!strcmp(op, "+=") || !strcmp(op, "-=")) && v.kind == CV_INT) {
-            v = rrf_moved(e->m->arena, old.u.fref, op[0] == '+' ? v.u.i : util_sub(0, v.u.i));
+            if ((st = fe_move_pointer(e->m, old.u.fref, v.u.i, op[0] == '-', &v)) != RS_OK) return st;
         } else if (is_flt(old) || is_flt(v)) {
             if ((st = rrf_arith(bop, old, v, &v)) != RS_OK) return st;
         } else if (old.kind == CV_NONE || v.kind == CV_NONE) {
@@ -472,6 +558,8 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
         CalcVal old = calc_none();
         const CalcSet *fv = rrf_float_vars(e->vars);
         calc_map_get(e->vars, lhs->s, &old);
+        if (old.kind == CV_FARR && old.u.fref->tab->automatic_readonly)
+            return rr_unknown("assignment to an automatic float array");
         if (v.kind == CV_FPTR || v.kind == CV_FSTRUCT) {
             /* kept */
         } else if ((fv && calc_set_has(fv, lhs->s)) || is_flt(old)) {
@@ -513,6 +601,12 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
         return RS_OK;
     }
     if (lhs->kind == RX_IDX) {
+        const RrExpr *root = lhs;
+        CalcVal base;
+        while (root->kind == RX_IDX) root = root->a;
+        if (root->kind == RX_ID && calc_map_get(e->vars, root->s, &base) &&
+            base.kind == CV_FARR && base.u.fref->tab->automatic_readonly)
+            return rr_unknown("write to an automatic float array");
         bool is;
         RrfLocalArr *arr = NULL;
         int64_t idx = 0;
@@ -569,6 +663,8 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             }
             return routine_run_read(m, obj, n->s, out);
         }
+        if (obj.kind == CV_FPTR && m->preview && (obj.u.fref->off < obj.u.fref->lower || obj.u.fref->off >= obj.u.fref->upper))
+            return rr_unknown("member access outside float array bounds");
         if (obj.kind == CV_FPTR && obj.u.fref->tab->has_members)
             obj = rrf_val_fstruct(rrf_ref_new(m->arena, obj.u.fref->tab, obj.u.fref->off, 0, NULL));
         if (obj.kind == CV_FSTRUCT) return rrf_struct_member(m, obj.u.fref, n->s, out);
@@ -599,7 +695,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
     case RX_DEREF:
         if ((st = fe_ev(e, n->a, &v)) != RS_OK) return st;
         if (v.kind == CV_FARR && (st = rrf_decay(m->arena, v.u.fref, &v)) != RS_OK) return st;
-        if (v.kind == CV_FPTR) return rrf_element(m, tab_of(v.u.fref), v.u.fref->off, out);
+        if (v.kind == CV_FPTR) return fe_pointer_element(m, v.u.fref, out);
         return rr_unknown("a float dereference the run does not read");
     case RX_ADDR: {
         const RrExpr *inner = n->a;
@@ -610,8 +706,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
                 int64_t i = 0;
                 if (base.kind == CV_FARR && (st = rrf_decay(m->arena, base.u.fref, &base)) != RS_OK) return st;
                 if ((st = fe_int(iv, &i)) != RS_OK) return st;
-                *out = rrf_moved(m->arena, base.u.fref, i);
-                return RS_OK;
+                return fe_move_pointer(m, base.u.fref, i, false, out);
             }
         }
         return rr_unknown("the address of a float the run does not follow");
@@ -690,7 +785,9 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         CalcVal old, nw;
         bool inc = !strcmp(n->s, "++");
         if ((st = fe_ev(e, n->a, &old)) != RS_OK) return st;
-        if (old.kind == CV_FPTR) nw = rrf_moved(m->arena, old.u.fref, inc ? 1 : -1);
+        if (old.kind == CV_FPTR) {
+            if ((st = fe_move_pointer(m, old.u.fref, inc ? 1 : -1, false, &nw)) != RS_OK) return st;
+        }
         else if (old.kind == CV_NONE) nw = calc_none();
         else if ((st = rrf_arith(inc ? "+" : "-", old, calc_int(1), &nw)) != RS_OK) return st;
         if ((st = fe_store(e, n->a, nw, &v)) != RS_OK) return st;
@@ -815,6 +912,234 @@ bool rrf_is_special(RrMachine *m)
 /* pl_stance and the other direct writes of w.fields */
 static void put_field(RrWork *w, const char *name, int64_t v) { calc_map_set(w->fields, calc_sym(name), calc_int(v)); }
 
+RrStatus rrf_preview_jump_start(RrMachine *m, const char *source_root, unsigned direction)
+{
+    CharPropsInts speed = {0}, limits = {0}, body = {0};
+    SrcPatchErr err = {0};
+    RrStatus st = RS_OK;
+    RrWork *w = m->fighter;
+    int64_t cid = m->data->char_id;
+    if (cid < 0 || cid >= 59 || direction > 2 || !source_root ||
+        !char_props_table_values(source_root, "src/chrmove.c", "jump_spd_tbl", &speed, &err) ||
+        !char_props_table_values(source_root, "src/chrmove.c", "jump_limit_tbl", &limits, &err) ||
+        speed.n < (size_t)(cid * 12 + direction * 4 + 4) || limits.n < (size_t)(cid * 2 + 2)) {
+        st = rr_unknown("the preview cannot read the character's normal jump tables");
+        goto done;
+    }
+    const int64_t *p = speed.v + cid * 12 + direction * 4, *lim = limits.v + cid * 2;
+    /* pl_act.c:1373-1397 and pl_sub.c:778-806. Normal jump, no speed boost.
+     * The attack may start on the first airborne tick, before pl_jump_move. */
+    CalcVal dir = routine_run_work_get(w, calc_sym("pl_dir"));
+    if (dir.kind != CV_INT || (dir.u.i != 0 && dir.u.i != 1) || p[0] <= 0 || p[1] >= 0) {
+        st = rr_unknown("the preview cannot establish a normal jump's facing or vertical rates");
+        goto done;
+    }
+    float sx = (float)p[2] * 1.6666666f / 256.0f;
+    float ax = (float)p[3] * 1.6666666f / 256.0f;
+    float lo = (float)lim[0] * 1.6666666f / 256.0f;
+    float hi = (float)lim[1] * 1.6666666f / 256.0f;
+    if (dir.u.i) { sx = -sx; ax = -ax; }
+    if (lo > hi) { st = rr_unknown("invalid jump speed limits"); goto done; }
+    const char *names[] = {"ground_y", "pos.y", "pos.x", "spd.y", "acc.y", "spd.x", "acc.x"};
+    float values[] = {0.0f, 0.0f, 0.0f, (float)p[0] * 2.142857f / 256.0f,
+                      (float)p[1] * 2.142857f / 256.0f, sx, ax};
+    for (size_t i = 0; i < sizeof values / sizeof *values; i++)
+        if ((st = rrf_fset(m, w, names[i], calc_f32(values[i]))) != RS_OK) goto done;
+    /* pl_sub.c:375-400, pl_data_tbl.c:150-152. Ordinary playable
+     * neutral takeoff at ground y=0, with the normal body scale. The
+     * source body table is required before any geometric helper may
+     * read these dimensions. Leave missing/unsupported geometry unknown. */
+    if ((cid < 0x18 || cid > 0x1a) &&
+        char_props_table_values(source_root, "src/chrdef.c", "pl_size_tbl", &body, &err) &&
+        body.n == 59 * 4) {
+        const char *fields[] = {"size_top", "size_bottom", "size_front", "size_back"};
+        for (size_t i = 0; i < 4; i++) put_field(w, fields[i], body.v[cid * 4 + i]);
+        if ((st = rrf_fset(m, w, "scale.y", calc_f32(1.0f))) != RS_OK) goto done;
+    }
+    put_field(w, "jump_dir", (int)direction - 1);
+    put_field(w, "sjump_flag", 0);
+    put_field(w, "speed_up_flag", 0);
+    put_field(w, "fly_flag", 0);
+    put_field(w, "jump_move_flag", 0);
+    put_field(w, "jump_hit_flag", 0);
+    put_field(w, "hop_stop_cnt", 0);
+    put_field(w, "air_guard_cnt", 0);
+    m->preview_jump_lo = lo;
+    m->preview_jump_hi = hi;
+    m->preview_jump = true;
+done:
+    src_patch_err_free(&err);
+    VEC_FREE(&speed);
+    VEC_FREE(&limits);
+    VEC_FREE(&body);
+    return st;
+}
+
+/* pl_main.c:546-564: on idle airborne ticks the attack check precedes
+ * pl_jump_move. Advance only the neutral jump's vertical physics to the
+ * first eligible attack tick, excluding the preceding idle ticks. */
+RrStatus rrf_preview_jump_to_height(RrMachine *m, float height)
+{
+    RrWork *w = m->fighter;
+    CalcVal y = rrf_fget(m,w,"pos.y"), sy = rrf_fget(m,w,"spd.y");
+    CalcVal ay = rrf_fget(m,w,"acc.y"), sx = rrf_fget(m,w,"spd.x");
+    if (!m->preview_jump || !isfinite(height) || height <= 0 ||
+        !is_flt(y) || !is_flt(sy) || !is_flt(ay) || !is_flt(sx) ||
+        as_float(sx) != 0 || as_float(ay) >= 0)
+        return rr_unknown("high normal requires a neutral ascending jump");
+    for (unsigned t = 0; t < 600; ++t) {
+        if (as_float(y) > height) {
+            RrStatus st = rrf_fset(m,w,"pos.y",y);
+            return st == RS_OK ? rrf_fset(m,w,"spd.y",sy) : st;
+        }
+        if (as_float(sy) <= 0) break;
+        RrStatus st = rrf_arith("+",y,sy,&y);
+        if (st != RS_OK) return st;
+        st = rrf_arith("+",sy,ay,&sy);
+        if (st != RS_OK) return st;
+    }
+    return rr_unknown("height not reached during ascending neutral jump");
+}
+
+/* o_sub1.c:171-178. Despite its name this is a stage-top test, not
+ * pl_land_ck. Only a preview with actual body and position state may
+ * take the branch. Use the same initialized stage top as RX_MEM. */
+static RrStatus c_preview_ground_ck(const RrCall *self, RrMachine *m, RrWork *w,
+                                    const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self;
+    if (!m->preview_jump || w != m->fighter || n != 1 ||
+        !routine_run_is_work(a[0]) || a[0].u.work != w)
+        return rr_unknown("ground_ck requires modeled neutral-jump geometry");
+    CalcVal y = rrf_fget(m, w, "pos.y"), scale = rrf_fget(m, w, "scale.y"), bottom;
+    RrStatus st = routine_run_read(m, a[0], calc_sym("size_bottom"), &bottom);
+    if (st != RS_OK) return st;
+    if (y.kind != CV_F32 || scale.kind != CV_F32 || bottom.kind != CV_INT ||
+        bottom.u.i < 0 || bottom.u.i > 255 || !isfinite(y.u.f) ||
+        !isfinite(scale.u.f) || scale.u.f <= 0.0f || not_known(m, w, "size_bottom"))
+        return rr_unknown("ground_ck requires known body size, scale and position");
+    const float h = -16.0f * 2.142857f + (float)bottom.u.i * scale.u.f * 2.142857f;
+    const float top = 900.0f + 98.4f + 240.0f;
+    if (!isfinite(h) || !isfinite(y.u.f + h)) return rr_unknown("ground_ck geometry overflow");
+    *out = calc_int(y.u.f + h <= top);
+    return RS_OK;
+}
+
+static bool jump_field_is(RrWork *w, const char *name, int64_t expected)
+{
+    CalcSym sym = calc_sym(name);
+    return !calc_set_has(w->poisoned, sym) && routine_run_val_eq(routine_run_work_get(w, sym), calc_int(expected));
+}
+
+static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
+                                   const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self; (void)a;
+    if (!m->preview_jump || w != m->fighter || n != 1 ||
+        !jump_field_is(w, "sjump_flag", 0) || !jump_field_is(w, "speed_up_flag", 0))
+        return rr_unknown("pl_jump_move requires a modeled normal-speed jump");
+    *out = calc_none();
+    if (jump_field_is(w, "jump_move_flag", 1)) return RS_OK;
+    if (!jump_field_is(w, "jump_move_flag", 0)) return rr_unknown("unknown jump_move_flag");
+    put_field(w, "jump_move_flag", 1);
+    /* pl_sub.c:879-905: position before velocity, once per tick. */
+    CalcVal y = rrf_fget(m, w, "pos.y"), sy = rrf_fget(m, w, "spd.y");
+    CalcVal ay = rrf_fget(m, w, "acc.y"), x = rrf_fget(m, w, "pos.x"), sx = rrf_fget(m, w, "spd.x");
+    CalcVal next;
+    RrStatus st;
+    if (y.kind == CV_NONE || sy.kind == CV_NONE || ay.kind == CV_NONE)
+        return rr_unknown("pl_jump_move has unknown vertical physics at tick %d (%s%s%s)", m->tick,
+                          y.kind == CV_NONE ? "position " : "", sy.kind == CV_NONE ? "velocity " : "",
+                          ay.kind == CV_NONE ? "acceleration" : "");
+    if ((st = rrf_arith("+", y, sy, &next)) != RS_OK || (st = rrf_fset(m, w, "pos.y", next)) != RS_OK ||
+        (st = rrf_arith("+", sy, ay, &next)) != RS_OK || (st = rrf_fset(m, w, "spd.y", next)) != RS_OK) return st;
+    /* Facing changes alter the horizontal clamp. Preserve unknowns instead of
+     * inventing a position when a character's main routine obscures it. */
+    if (sx.kind != CV_NONE) {
+        CalcVal dir = routine_run_work_get(w, calc_sym("pl_dir"));
+        if (calc_set_has(w->poisoned, calc_sym("pl_dir")) || dir.kind != CV_INT || (dir.u.i != 0 && dir.u.i != 1)) sx = calc_none();
+        else {
+            float lo = m->preview_jump_lo, hi = m->preview_jump_hi;
+            if (dir.u.i) { float t = lo; lo = -hi; hi = -t; }
+            float v = (float)rrf_as_double(sx);
+            sx = calc_f32(v < lo ? lo : v > hi ? hi : v);
+        }
+    }
+    if ((st = rrf_fset(m, w, "spd.x", sx)) != RS_OK || (st = rrf_arith("+", x, sx, &next)) != RS_OK)
+        return st;
+    return rrf_fset(m, w, "pos.x", next);
+}
+
+/* pl_sub.c:1739: abs(target.x - fighter.x) > range. At normal attack
+ * entry, test both explicit relative-distance scenarios. The caller checks
+ * the selected animation against the recipe. No target coordinates are
+ * fabricated; later distance checks or a second check remain unsupported. */
+static RrStatus c_preview_far_ck(const RrCall *self, RrMachine *m, RrWork *w,
+                                 const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self;
+    if (!m->preview || w != m->fighter || m->tick != 1 || m->preview_range_used ||
+        (m->preview_range != 1 && m->preview_range != 2) || n != 2 ||
+        !routine_run_is_work(a[0]) || a[0].u.work != w || !routine_run_is_num(a[1]))
+        return rr_unknown("pl_far_ck requires an explicit normal-entry range scenario");
+    double range = a[1].kind == CV_INT ? (double)a[1].u.i : rrf_as_double(a[1]);
+    if (!isfinite(range) || range <= 0.0 || range >= FLT_MAX)
+        return rr_unknown("pl_far_ck has no established positive range");
+    m->preview_range_used = true;
+    *out = calc_int(m->preview_range == 2);
+    return RS_OK;
+}
+
+/* pl_sub.c:1752-1759: the near scenario is inside both bounds;
+ * the far scenario is already beyond the horizontal bound. No later
+ * opponent position or second range decision is inferred. */
+static RrStatus c_preview_far_xy_ck(const RrCall *self, RrMachine *m, RrWork *w,
+                                    const CalcVal *a, size_t n, CalcVal *out)
+{
+    if (n != 3 || !routine_run_is_num(a[2]))
+        return rr_unknown("pl_far_xy_ck has no established vertical range");
+    double y = as_float(a[2]);
+    if (!isfinite(y) || y <= 0.0 || y >= FLT_MAX)
+        return rr_unknown("pl_far_xy_ck has no established positive vertical range");
+    return c_preview_far_ck(self, m, w, a, 2, out);
+}
+
+/* s_pl10.c:9-14 and s_pl18.c:10-15: consume the signed animation
+ * displacement, applying its facing-dependent horizontal movement. A
+ * missing starting position stays unknown; clearing cg_rival is still exact. */
+static RrStatus c_preview_cg_move_x(const RrCall *self, RrMachine *m, RrWork *w,
+                                    const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self;
+    if (!m->preview || (m->data->char_id != 0x10 && m->data->char_id != 0x18) ||
+        w != m->fighter || n != 1 || !routine_run_is_work(a[0]) || a[0].u.work != w)
+        return rr_unknown("CG_MOVE_X requires the reviewed fighter macro");
+    CalcVal rival = routine_run_work_get(w, calc_sym("cg_rival"));
+    if (rival.kind != CV_INT || calc_set_has(w->poisoned, calc_sym("cg_rival")))
+        return rr_unknown("CG_MOVE_X has unknown animation displacement");
+    *out = calc_none();
+    if (!rival.u.i) return RS_OK;
+    CalcVal dir = routine_run_work_get(w, calc_sym("disp_dir")), next = calc_none();
+    RrStatus st;
+    if (dir.kind == CV_INT && !calc_set_has(w->poisoned, calc_sym("disp_dir"))) {
+        float dx = (float)routine_run_wrap(rival.u.i, 16, true) * 1.6666666f;
+        st = rrf_arith(dir.u.i ? "-" : "+", rrf_fget(m, w, "pos.x"), calc_f32(dx), &next);
+        if (st != RS_OK) return st;
+    }
+    if ((st = rrf_fset(m, w, "pos.x", next)) != RS_OK) return st;
+    return routine_run_work_set(m, w, calc_sym("cg_rival"), calc_int(0));
+}
+
+static RrStatus c_preview_sjump_top(const RrCall *self, RrMachine *m, RrWork *w,
+                                  const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self; (void)a;
+    if (!m->preview_jump || w != m->fighter || n != 1 || !jump_field_is(w, "sjump_flag", 0))
+        return rr_unknown("pl_sjump_top_ck requires a modeled jump state");
+    *out = calc_none(); /* pl_sub.c:1051-1056: the branch is only for sjump_flag == 1. */
+    return RS_OK;
+}
+
 static RrStatus c_rate_clr_x(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *a, size_t n, CalcVal *out)
 {
     RrStatus st;
@@ -832,11 +1157,16 @@ static RrStatus c_land_ck(const RrCall *self, RrMachine *m, RrWork *w, const Cal
     (void)self, (void)a, (void)n;
     if (act.kind == CV_NONE && !has_act && rrf_is_special(m)) act = calc_int(N_SPECIAL);
     if (act.kind == CV_NONE) return rr_unknown("pl_land_ck reads act_st, which the run does not hold");
-    if (act.kind == CV_INT && act.u.i == N_NML_ATCK)
+    bool normal = act.kind == CV_INT && act.u.i == N_NML_ATCK;
+    if (normal && (!m->preview_jump || m->has_guard || !jump_field_is(w, "hit_flag", 0)))
         return rr_unknown("pl_land_ck of a normal attack reads hit_flag and the opponent's guard_cnt");
     y = rrf_fget(m, w, "pos.y");
     if (y.kind == CV_NONE) return rr_unknown("a landing test on a height the run does not hold (pl_land_ck)");
-    if ((st = ground(m, w, &g)) != RS_OK || (st = rrf_compare(">", y, g, &c)) != RS_OK) return st;
+    if ((st = ground(m, w, &g)) != RS_OK) return st;
+    /* pl_act.c:1048-1054: a whiff against a nonguarding opponent lands
+     * 20 dots below the ground threshold; the actual landing snaps to ground. */
+    if (normal && (st = rrf_arith("+", g, calc_f32(-20.0f * 2.142857f), &g)) != RS_OK) return st;
+    if ((st = rrf_compare(">", y, g, &c)) != RS_OK) return st;
     if (c.u.i) {
         put_field(w, "pl_stance", STANCE_AIR);
         *out = calc_int(0);
@@ -892,7 +1222,32 @@ static RrStatus c_land_ck3(const RrCall *self, RrMachine *m, RrWork *w, const Ca
 static RrStatus c_land_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *a, size_t n, CalcVal *out)
 {
     (void)self, (void)m, (void)w, (void)a, (void)n, (void)out;
+    /* Landing transfers to N_LAND, outside the selected attack's timeline. */
+    if (m->preview_jump && w == m->fighter && n == 1) return RS_MOVE_END;
     return rr_unknown("pl_land_set hands the fighter to the engine's landing state (N_LAND), which the run does not play");
+}
+
+/* pl_act.c:553-565. Evaluate the real no-turn predicate for a reviewed
+ * stationary round-opening attack. Do not simulate a crossover, wall
+ * collision, or opponent AI with invented geometry. */
+static RrStatus c_preview_turn_ck(const RrCall *self, RrMachine *m, RrWork *w,
+                                 const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self;
+    if (!m->preview_stationary_rival || w != m->fighter || n != 1 ||
+        !routine_run_is_work(a[0]) || a[0].u.work != w)
+        return rr_unknown("pl_turn_ck requires a modeled opponent position");
+    CalcVal x = rrf_fget(m,w,"pos.x"), sx = rrf_fget(m,w,"spd.x"), ax = rrf_fget(m,w,"acc.x");
+    CalcVal dir = routine_run_work_get(w,calc_sym("pl_dir"));
+    if (x.kind != CV_F32 || x.u.f != m->preview_start_x || sx.kind != CV_F32 || sx.u.f != 0.0f ||
+        ax.kind != CV_F32 || ax.u.f != 0.0f || dir.kind != CV_INT || (dir.u.i != 0 && dir.u.i != 1) ||
+        not_known(m,w,"pl_dir")) return rr_unknown("pl_turn_ck requires stationary known geometry");
+    float threshold = m->preview_rival_x + (dir.u.i ? 14.0f : -14.0f) * 1.6666666f;
+    if (!(dir.u.i ? x.u.f <= threshold : x.u.f > threshold))
+        return rr_unknown("pl_turn_ck would enter an unmodeled turn action");
+    RrStatus st = routine_run_work_set(m,w,calc_sym("disp_dir"),dir);
+    if (st == RS_OK) *out = calc_int(0);
+    return st;
 }
 
 static RrStatus c_brake_stop(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *a, size_t n, CalcVal *out)
@@ -976,11 +1331,18 @@ void routine_run_float_install(RrHooks *h)
     VEC_PUSH(&h->expr, rrf_float_expr);
     calc_set_update(h->float_fields, rrf_float_members());
     routine_run_hooks_set_call(h, "pl_land_ck", c_land_ck, NULL);
+    routine_run_hooks_set_call(h, "pl_jump_move", c_preview_jump_move, NULL);
+    routine_run_hooks_set_call(h, "ground_ck", c_preview_ground_ck, NULL);
+    routine_run_hooks_set_call(h, "pl_far_ck", c_preview_far_ck, NULL);
+    routine_run_hooks_set_call(h, "pl_far_xy_ck", c_preview_far_xy_ck, NULL);
+    routine_run_hooks_set_call(h, "CG_MOVE_X", c_preview_cg_move_x, NULL);
+    routine_run_hooks_set_call(h, "pl_sjump_top_ck", c_preview_sjump_top, NULL);
     routine_run_hooks_set_call(h, "pl_land_ck3", c_land_ck3, NULL);
     routine_run_hooks_set_call(h, "pl_land_y_ck", c_land_y_ck, NULL);
     routine_run_hooks_set_call(h, "pl_land_set", c_land_set, NULL);
     routine_run_hooks_set_call(h, "pl_brake_set", c_brake_set, NULL);
     routine_run_hooks_set_call(h, "pl_brake_stop", c_brake_stop, NULL);
+    routine_run_hooks_set_call(h, "pl_turn_ck", c_preview_turn_ck, NULL);
     routine_run_hooks_set_call(h, "RATE_CLR_X", c_rate_clr_x, NULL);
     smap_del(&h->inert, "pl_brake_set");
     smap_del(&h->inert, "pl_brake_stop");

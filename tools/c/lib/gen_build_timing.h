@@ -151,6 +151,29 @@ typedef struct GenRunOpts {
     bool has_guard;
     int32_t guard_tick;
     int32_t guard_stop;
+    bool has_held_switch;
+    uint16_t held_switch;
+    bool preview; /* opt in to display-only trace additions and preview-specific simulation assumptions */
+    bool preview_jump;
+    unsigned preview_jump_direction; /* 0 neutral, 1 forward, 2 back */
+    float preview_jump_min_height; /* first ascending tick strictly above this height */
+    bool preview_fresh_entry; /* explicit fresh-round nonflight fallback */
+    bool preview_kouryuu; /* source-selected first uppercut, no catalog states */
+    bool preview_strike; /* human LK entry into Commando Strike */
+    unsigned preview_special_button; /* 1 punch, 2 kick; exact command variant */
+    unsigned preview_sakura_form; /* 0 unspecified, 1 normal, 2 dark */
+    bool preview_release_after_command;
+    unsigned preview_range;
+    const FdPlDatCharData *preview_throw_opponent;
+    unsigned preview_throw_button;
+    int64_t preview_throw_no;
+    unsigned preview_wall_action; /* Strider: sp_stick dispatch index, 0 means ordinary preview */
+    const char *assist_macro; /* preview-only assist attack after landing; NULL otherwise */
+    int assist_personal;
+    bool normal_preview;
+    bool preview_normal_continuations; /* last-resort, source-executed recovery states */
+    int64_t normal_group, normal_no, normal_lever;
+    const RrComboRoute *preview_combo;
 } GenRunOpts;
 
 GenRunOpts gen_build_run_opts_default(void); /* use_run = true; all other fields zero/absent */

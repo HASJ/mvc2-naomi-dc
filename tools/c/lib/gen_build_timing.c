@@ -2,12 +2,14 @@
 #include "gen_build_timing.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "calc_core.h"
 #include "pyre.h"
+#include "rearm.h"
 
 /* ---- module state and caches ---- */
 
@@ -1307,12 +1309,172 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
     VEC(StrList) groups = {0};
     StrMap consts;
     RrRunOpts rro;
-    char main_buf[32];
+    char main_buf[32], normal_init[32], normal_move[32], assist_init[32], assist_move[32];
+    int64_t stance = 0, pk = 0, atck_type = 0;
+    int64_t wall_timer = 0;
+    float wall_height = 0.0f;
+    GenState kouryuu_states[2];
+    GenState strike_state = {21, 12, false};
     bool ok = false;
     RrStatus st;
 
     memset(out, 0, sizeof *out);
     if (!data || !opts.use_run || !routine_run_on) return false;
+    if (opts.preview && opts.preview_throw_opponent) {
+        if (n_states || !(opts.airborne ?
+            routine_run_air_throw_supported(data->char_id, opts.preview_throw_button) :
+            routine_run_ground_throw_supported(data->char_id, opts.preview_throw_button))) return false;
+        cs = load_char_src((int)data->char_id);
+        if (!cs) return false;
+        snprintf(normal_move, sizeof normal_move, "pl%02x_catch", (unsigned)data->char_id);
+        entry = calc_sym(normal_move);
+        if (!smap_get(&cs->src->funcs, entry, NULL)) return false;
+        goto run;
+    }
+    if (opts.preview && opts.preview_strike) {
+        /* s_pl38.c:strike_ck selects atck_level for human commands.
+         * For LK, sp_strike's (strike_level << 1) + 12 selects 21:12.
+         * Validate the real dispatch and its observed state, not a duration. */
+        if (data->char_id != 0x38 || !opts.preview_fresh_entry || n_states || opts.assist_macro ||
+            !opts.level.present || opts.level.value != 0 || !opts.sp_type.present || opts.sp_type.value != 8 ||
+            opts.airborne || (opts.routine_2.present && opts.routine_2.value)) return false;
+        cs = load_char_src(0x38);
+        if (!cs || !smap_get(&cs->src->funcs, "pl38_sp_atck", NULL)) return false;
+        states = &strike_state;
+        n_states = 1;
+        first = (FdGA){strike_state.group, strike_state.anim};
+        entry = calc_sym("pl38_sp_atck");
+        goto run;
+    }
+    if (opts.preview && opts.preview_kouryuu) {
+        /* s_pl23.c:kouryuu_init first sets the alternate arm, then replaces
+         * it before the display tick on the first uppercut of the round.
+         * Both state selections come from the actual staged source table. */
+        if (data->char_id != 0x23 || !opts.preview_fresh_entry || n_states ||
+            !opts.level.present || opts.level.value < 0 || opts.level.value > 1) return false;
+        cs = load_char_src(0x23);
+        SmapVal tab;
+        if (!cs || !smap_get(&cs->src->int_tables, "kouryuu_char", &tab)) return false;
+        const CItem *items = tab.p;
+        if (items->n != 4) return false;
+        for (size_t i = 0; i < 2; i++) {
+            const CItem *item = &items->items[opts.level.value + (i == 0 ? 2 : 0)];
+            int64_t anim;
+            if (!item->text || !util_py_int(item->text, 10, &anim) || anim < 0 || anim > 255) return false;
+            kouryuu_states[i] = (GenState){21, anim, false};
+        }
+        states = kouryuu_states;
+        n_states = 2;
+        if (!opts.assist_macro) {
+            if (!opts.sp_type.present || opts.sp_type.value != 1 || opts.airborne ||
+                (opts.routine_2.present && opts.routine_2.value) ||
+                !smap_get(&cs->src->funcs, "pl23_sp_atck", NULL)) return false;
+            first = (FdGA){states[0].group, states[0].anim};
+            entry = calc_sym("pl23_sp_atck");
+            goto run;
+        }
+    }
+    if (opts.preview && opts.assist_macro) {
+        cs = load_char_src((int)data->char_id);
+        if (!cs || opts.assist_personal < 0 || opts.assist_personal > 2) return false;
+        snprintf(assist_init, sizeof assist_init, "pl%02x_sp_assist", (unsigned)(data->char_id & 0xff));
+        snprintf(assist_move, sizeof assist_move, "pl%02x_sp_atck", (unsigned)(data->char_id & 0xff));
+        if (!smap_get(&cs->src->funcs, assist_init, NULL) || !smap_get(&cs->src->funcs, assist_move, NULL)) return false;
+        entry = calc_sym(assist_move);
+        for (size_t i = 0; i < n_states; i++) if (!states[i].effect) {
+            first = (FdGA){states[i].group, states[i].anim};
+            has_first = true;
+            break;
+        }
+        if (!has_first) return false;
+        goto run;
+    }
+    if (opts.preview && opts.preview_wall_action) {
+        /* s_pl05.c: kabe_stick sets the fresh timer, then sp_stick
+         * decrements it before stick_wait_move accepts LP on the next tick.
+         * Read the staged source, not the override's descriptive duration. */
+        if (data->char_id != 0x05 || !n_states || states[0].effect) return false;
+        int64_t expected_group = opts.preview_wall_action == 7 ? 1 : 20;
+        int64_t expected_anim = opts.preview_wall_action == 3 ? 9 :
+            opts.preview_wall_action == 4 ? (opts.level.value ? 12 : 10) :
+            opts.preview_wall_action == 5 ? 7 : opts.preview_wall_action == 6 ? 14 : opts.preview_wall_action == 1 ? 4 : 1;
+        if (states[0].group != expected_group || states[0].anim != expected_anim) return false;
+        cs = load_char_src(0x05);
+        if (!cs || !smap_get(&cs->src->funcs, "sp_kabe", NULL)) return false;
+        const CFunc *fn = csrc_func_get(&cs->src->funcs, "kabe_stick");
+        if (!fn) return false;
+        char *body = csrc_func_text(fn);
+        PyReMatch *match = pyre_search(pyre_cached("pl_w->timer0\\s*=\\s*(\\d+)\\s*;", 0), body, 0, PYRE_END);
+        if (match) {
+            char *num = pyre_m_group(match, 1);
+            if (!util_py_int(num, 10, &wall_timer)) wall_timer = 0;
+            free(num);
+            pyre_match_free(match);
+        }
+        free(body);
+        if (wall_timer <= 1 || wall_timer > INT16_MAX) return false;
+        wall_timer--;
+        /* BACK edge, then FORWARD edge on the next tick. Both command
+         * ticks pass through sp_stick's countdown before dispatch. */
+        if (opts.preview_wall_action == 5 && --wall_timer <= 0) return false;
+        if (opts.preview_wall_action != 3) {
+            /* Conditional on contact at the first eligible tick of the LP
+             * approach. kabe_jump integrates y once per timer decrement,
+             * and kabe_stick does not move y. Read the staged constants;
+             * no horizontal position or opponent geometry is invented. */
+            const CFunc *init = csrc_func_get(&cs->src->funcs, "kabe_init");
+            const CFunc *jump = csrc_func_get(&cs->src->funcs, "kabe_jump");
+            if (!init || !jump) return false;
+            char *init_body = csrc_func_text(init);
+            char *jump_body = csrc_func_text(jump);
+            PyReMatch *kin = pyre_search(pyre_cached(
+                "pl_w->timer0\\s*=\\s*(\\d+)\\s*;.*?pl_w->spd\\.y\\s*=\\s*pl_w->atck_level\\s*\\?\\s*DOT_Y\\(\\s*[0-9.]+f\\s*\\)\\s*:\\s*DOT_Y\\(\\s*([0-9.]+)f\\s*\\)\\s*;\\s*pl_w->acc\\.y\\s*=\\s*-DOT_Y\\(\\s*([0-9.]+)f\\s*\\)", PYRE_S),
+                init_body, 0, PYRE_END);
+            PyReMatch *step = pyre_search(pyre_cached(
+                "pl_w->pos\\.y\\s*\\+=\\s*pl_w->spd\\.y\\s*;\\s*pl_w->spd\\.y\\s*\\+=\\s*pl_w->acc\\.y\\s*;.*?if\\(\\s*--pl_w->timer0\\s*>=\\s*0\\s*\\)\\s*return\\s*;", PYRE_S),
+                jump_body, 0, PYRE_END);
+            bool valid = kin && step;
+            if (valid) {
+                char *ticks = pyre_m_group(kin, 1), *speed = pyre_m_group(kin, 2), *acc = pyre_m_group(kin, 3);
+                int64_t n = 0;
+                char *se, *ae;
+                float v = strtof(speed, &se) * 2.142857f;
+                float a = -strtof(acc, &ae) * 2.142857f;
+                valid = util_py_int(ticks, 10, &n) && n >= 0 && n < 600 && !*se && !*ae &&
+                        isfinite(v) && isfinite(a);
+                for (int64_t i = 0; valid && i <= n; i++) {
+                    wall_height += v;
+                    v += a;
+                    valid = isfinite(wall_height) && wall_height > 0.0f;
+                }
+                free(ticks); free(speed); free(acc);
+            }
+            if (kin) pyre_match_free(kin);
+            if (step) pyre_match_free(step);
+            free(init_body); free(jump_body);
+            if (!valid) return false;
+        }
+        first = (FdGA){expected_group, expected_anim};
+        entry = calc_sym("sp_kabe");
+        goto run;
+    }
+    if (opts.preview && opts.normal_preview) {
+        if (!rearm_nml_group(opts.normal_group, &stance, &pk, &atck_type)) return false;
+        cs = load_char_src((int)data->char_id);
+        if (!cs) return false;
+        snprintf(normal_init, sizeof normal_init, "pl%02x_atck_set", (unsigned)(data->char_id & 0xff));
+        snprintf(normal_move, sizeof normal_move, "pl%02x_atck", (unsigned)(data->char_id & 0xff));
+        if (!smap_get(&cs->src->funcs, normal_init, NULL) || !smap_get(&cs->src->funcs, normal_move, NULL)) return false;
+        entry = calc_sym(normal_move);
+        for (size_t i = 0; i < n_states; i++) if (!states[i].effect) {
+            first.group = states[i].group;
+            first.anim = states[i].anim;
+            has_first = true;
+            break;
+        }
+        if (!has_first) return false;
+        goto run;
+    }
     for (size_t i = 0; i < n_states; i++) {
         if (!states[i].effect) {
             const PyJson *arr = routines_get(routines, states[i].group, states[i].anim);
@@ -1375,11 +1537,32 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
     }
     free(setters);
 
+run:
     if (!cs->has_file_defs) {
         cs->file_defs = routine_run_file_defines(cs->src->stripped);
         cs->has_file_defs = true;
     }
     consts = gen_build_consts_for((int)data->char_id, cs->src);
+    if (opts.preview) {
+        /* Character identity checks (e.g. Strider's Abyss camera
+         * exception, Kobun's Tron branch) are engine constants, not
+         * per-character move numbers. Read the actual fighter header. */
+        char *path = util_path_join(calc_root(), "include/fighter.h");
+        char *raw = util_read_text(path);
+        free(path);
+        if (raw) {
+            char *stripped = csrc_strip_comments(raw);
+            StrMap fighters = code_timing_parse_defines(stripped);
+            size_t it = 0;
+            const char *name;
+            SmapVal value;
+            while (smap_next(&fighters, &it, &name, &value))
+                if (util_startswith(name, "PL_") && !smap_get(&consts, name, NULL)) smap_set(&consts, name, value);
+            smap_free(&fighters);
+            free(stripped);
+            free(raw);
+        }
+    }
     rro = routine_run_opts_default();
     rro.has_level = opts.level.present;
     rro.level = opts.level.value;
@@ -1402,20 +1585,100 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
     rro.has_guard = opts.has_guard;
     rro.guard_tick = opts.guard_tick;
     rro.guard_stop = opts.guard_stop;
+    rro.has_held_switch = opts.has_held_switch;
+    rro.held_switch = opts.held_switch;
+    rro.preview = opts.preview;
+    rro.preview_jump = opts.preview_jump;
+    rro.preview_jump_direction = opts.preview_jump_direction;
+    rro.preview_jump_min_height = opts.preview_jump_min_height;
+    rro.preview_fresh_entry = opts.preview_fresh_entry;
+    rro.preview_strike = opts.preview_strike;
+    rro.preview_special_button = opts.preview_special_button;
+    rro.preview_sakura_form = opts.preview_sakura_form;
+    rro.preview_release_after_command = opts.preview_release_after_command;
+    rro.preview_range = opts.preview_range;
+    rro.preview_throw_opponent = opts.preview_throw_opponent;
+    rro.preview_throw_button = opts.preview_throw_button;
+    rro.preview_throw_no = opts.preview_throw_no;
+    rro.preview_wall_action = opts.preview_wall_action;
+    rro.preview_wall_height = wall_height;
+    rro.preview_wall_timer = wall_timer;
+    rro.preview_source_root = gen_build_src_root();
+    if (opts.preview && opts.assist_macro) {
+        SmapVal sp;
+        if (!smap_get(&consts, opts.assist_macro, &sp)) {
+            smap_free(&consts);
+            return false;
+        }
+        rro.assist_init = assist_init;
+        rro.assist_personal = opts.assist_personal;
+        rro.assist_sp_type = sp.i;
+        /* Validate the level after executing the entry, never seed it. */
+        rro.airborne = 0;
+    }
+    if (opts.preview && opts.normal_preview) {
+        rro.normal_init = normal_init;
+        rro.normal_stance = stance;
+        rro.normal_pk = pk;
+        rro.normal_type = atck_type;
+        rro.normal_no = opts.normal_no;
+        rro.normal_lever = opts.normal_lever;
+        rro.preview_normal_continuations = opts.preview_normal_continuations && !opts.preview_combo;
+        rro.preview_combo = opts.preview_combo;
+    }
 
+    StrMap chain_ptrs, preview_tables;
+    if (opts.preview) {
+        chain_ptrs = csrc_parse_chain_ptr_tables(cs->src->stripped, &cs->src->int_tables);
+        smap_copy(&preview_tables, &cs->src->int_tables);
+        size_t it = 0;
+        const char *key;
+        SmapVal val;
+        while (smap_next(&chain_ptrs, &it, &key, &val)) smap_set(&preview_tables, key, val);
+        rro.int_tables = &preview_tables;
+    }
     st = routine_run_run(&cs->src->funcs, &cs->src->tables, &consts, data, entry, &rro, &ok, out);
+    if (opts.preview) {
+        smap_free(&preview_tables);
+        csrc_int_tables_free(&chain_ptrs);
+    }
     smap_free(&consts);
     if (st != RS_OK) {
         routine_run_err_clear();
         return false;
     }
     if (!ok) return false;
+    if (opts.preview && opts.preview_throw_opponent) {
+        if (out->states.n) {
+            bool valid = true;
+            for (size_t i = 0; i < out->states.n; i++) if (out->states.v[i].group != 15) valid = false;
+            if (valid) return true;
+        }
+        routine_run_result_free(out);
+        memset(out, 0, sizeof *out);
+        return false;
+    }
 
     {
-        bool r2_truthy = opts.routine_2.present && opts.routine_2.value != 0;
+        bool r2_truthy = (opts.routine_2.present && opts.routine_2.value != 0) || (opts.preview && opts.assist_macro);
+        size_t first_state = 0;
+        /* Some normal entry routines select a default row, then replace it
+         * before the very first displayed tick (e.g. Storm's up/down MP).
+         * Recognize only an exact matching final selection on tick one;
+         * never hide a displayed animation or a freeze-frame selection. */
+        if (opts.preview && opts.normal_preview && !opts.preview_combo && !r2_truthy &&
+            out->states.n && out->states.v[0].tick == 1 && out->ticks.n &&
+            out->ticks.v[0].tick == 1 && !out->freeze_ticks.n &&
+            (out->states.v[0].group != first.group || out->states.v[0].anim != first.anim) &&
+            out->ticks.v[0].group == first.group && out->ticks.v[0].anim == first.anim) {
+            size_t k = 0;
+            while (k + 1 < out->states.n && out->states.v[k + 1].tick == 1) k++;
+            if (out->states.v[k].group == first.group && out->states.v[k].anim == first.anim)
+                first_state = k;
+        }
         bool bad_first = out->states.n == 0 ||
-                         (!r2_truthy && (out->states.v[0].group != first.group || out->states.v[0].anim != first.anim)) ||
-                         (r2_truthy && !state_in_listed(states, n_states, out->states.v[0].group, out->states.v[0].anim));
+                         (!r2_truthy && (out->states.v[first_state].group != first.group || out->states.v[first_state].anim != first.anim)) ||
+                         (r2_truthy && !state_in_listed(states, n_states, out->states.v[first_state].group, out->states.v[first_state].anim));
         if (bad_first) {
             StrBuf msg;
             sb_init(&msg);
@@ -1427,14 +1690,40 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
             memset(out, 0, sizeof *out);
             return false;
         }
-        for (size_t i = 0; i < out->states.n; i++) {
+        bool extra = false;
+        for (size_t i = first_state; i < out->states.n; i++) {
             if (!state_in_listed(states, n_states, out->states.v[i].group, out->states.v[i].anim)) {
+                /* This fallback never substitutes a different entry or
+                 * relaxes the strict generator. It accepts only normal
+                 * dispatcher-owned states after the actual matching entry,
+                 * and only normal/command-normal or jump animations. */
+                const RrRunState *s = &out->states.v[i];
+                if (opts.preview && opts.normal_preview && opts.preview_normal_continuations &&
+                    !opts.preview_combo && i > 0 && s->tick > out->states.v[0].tick &&
+                    s->normal_continuation && (s->group == 1 || s->group == 20 ||
+                    (s->group >= 7 && s->group <= 12))) {
+                    extra = true;
+                    continue;
+                }
                 StrBuf msg;
                 sb_init(&msg);
                 sb_printf(&msg, "run: plays %ld:%ld, which the row does not list", (long)out->states.v[i].group,
                           (long)out->states.v[i].anim);
                 code_timing_log(entry, msg.s);
                 sb_free(&msg);
+                routine_run_result_free(out);
+                memset(out, 0, sizeof *out);
+                return false;
+            }
+        }
+        if (extra) for (size_t j = 0; j < n_states; j++) {
+            if (states[j].effect) continue;
+            bool observed = false;
+            for (size_t i = first_state; i < out->states.n; i++)
+                if (out->states.v[i].group == states[j].group &&
+                    out->states.v[i].anim == states[j].anim) observed = true;
+            if (!observed) {
+                code_timing_log(entry, "run: normal continuation omits a declared fighter state");
                 routine_run_result_free(out);
                 memset(out, 0, sizeof *out);
                 return false;

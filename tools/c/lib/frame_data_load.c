@@ -199,6 +199,7 @@ void frame_data_free(FdPlDatCharData *d)
     frame_data_group_tables_free(&d->group_tables);
     frame_data_anims_free(&d->anims);
     VEC_FREE(&d->frame_boxes);
+    VEC_FREE(&d->hit_boxes);
     frame_data_hit_data_free(&d->hit_data);
     free(d->path);
     VEC_FREE(&d->rows);
@@ -896,6 +897,7 @@ void frame_data_from_char_data(int64_t char_id, const CharSourceData *cd, FdPlDa
     out->source = "source";
     for (size_t i = 0; i < cd->spr_prm.n; i++) VEC_PUSH(&out->spr_prm, cd->spr_prm.v[i]);
     fd_copy_boxes(&out->frame_boxes, &cd->frame_boxes);
+    out->hit_boxes = c_data_hit_boxes_copy(cd->hit_boxes.v, cd->hit_boxes.n);
     fd_copy_hits(&out->hit_data, &cd->hit_data);
     out->path = NULL;
     out->rows = flat.rows;

@@ -520,7 +520,7 @@ static RrStatus rrx_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, Calc
         *out = calc_int(0);
         return RS_OK;
     }
-    if (!strcmp(name, "hit_flag") && w->fx->hit_zero) {
+    if (!strcmp(name, "hit_flag") && (w->fx->hit_zero || m->preview)) {
         *out = calc_int(0);
         return RS_OK;
     }
@@ -607,6 +607,18 @@ static bool rrx_ops_in_effect(const RrMachine *m)
 static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args, size_t n, bool *taken, CalcVal *out)
 {
     *taken = false;
+    /* s_pl28.c:20-27 and shl28_00.c:10-20 describe the same
+     * obj_mtx overlay. Use the spawned card's own typed storage,
+     * never the fighter's tlocal or an untracked allocation stub. */
+    if (m->preview && m->data->char_id == 0x28 && !strcmp(name, "EF28_LW")) {
+        *taken = true;
+        if (n != 1 || !routine_run_is_work(args[0]) ||
+            !args[0].u.work->fx || !args[0].u.work->fx->linked ||
+            strcmp(args[0].u.work->fx->stem, "shl28_00"))
+            return rr_unknown("EF28_LW requires a live Gambit card effect");
+        *out = routine_run_val_local(routine_run_local_new(m->arena, args[0].u.work->fx->own));
+        return RS_OK;
+    }
     if (m->fx && m->fx->cur_file && calc_set_has(m->fx->cur_file->lw_macros, name) && n > 0 && routine_run_is_work(args[0])) {
         *taken = true;
         if (!args[0].u.work->fx) {
@@ -829,6 +841,13 @@ void rrx_refresh(RrMachine *m, RrxFx *fx)
             CalcSym fstem;
             while (calc_set_next(files, &fi, &fstem)) {
                 if (calc_set_has(spawned, fstem) && !calc_set_has(followed, fstem)) {
+                    /* The detached Web Throw ball cannot make line_st
+                     * positive again. Keep only the committed terminal
+                     * -1 from that effect; retain loss of its shot trace
+                     * and all other foreign writes. */
+                    if (m->preview && fstem == fx->preview_released_line &&
+                        !strcmp(name, "line_st") && held_int && held.u.i == -1)
+                        continue;
                     has_unfollowed = true;
                     if (!held_int) {
                         all_const_held = false;
@@ -848,6 +867,38 @@ void rrx_refresh(RrMachine *m, RrxFx *fx)
 
 void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why)
 {
+    /* shl0c_01.c:130-144 and shl0e_03.c:129-143: the actual
+     * line routine commits routine_1=1 and master's line_st=-1
+     * before reading the ball's size/speed table. After that,
+     * the detached ball can only write -1 again (on a hit).
+     * A whiff timeline can finish when that terminal miss is
+     * already known, even if the detached projectile is lost.
+     * Never infer a miss from an unexecuted or ambiguous line. */
+    if (m->preview && !m->preview_throw_target && !m->preview_combo_target &&
+        w->fx->linked &&
+        ((m->data->char_id == 0x0c && !strcmp(w->fx->stem, "shl0c_01")) ||
+         (m->data->char_id == 0x0e && !strcmp(w->fx->stem, "shl0e_03"))) &&
+        !calc_set_has(w->poisoned, calc_sym("master_w")) &&
+        !calc_set_has(w->poisoned, calc_sym("routine_0")) &&
+        !calc_set_has(w->poisoned, calc_sym("routine_1")) &&
+        !calc_set_has(m->fighter->poisoned, calc_sym("line_st")) &&
+        routine_run_val_eq(routine_run_work_get(w, calc_sym("master_w")),
+                           routine_run_val_work(m->fighter)) &&
+        routine_run_val_eq(routine_run_work_get(w, calc_sym("routine_0")), calc_int(1)) &&
+        routine_run_val_eq(routine_run_work_get(w, calc_sym("routine_1")), calc_int(1))) {
+        CalcVal held;
+        size_t count = 0;
+        bool exact = false;
+        for (size_t i = 0; i < fx->spawned.n; i++)
+            if (fx->spawned.v[i].stem == w->fx->stem) {
+                count++;
+                exact = fx->spawned.v[i].exact;
+            }
+        if (count == 1 && exact &&
+            calc_map_get(m->fighter->local, calc_sym("line_st"), &held) &&
+            routine_run_val_eq(held, calc_int(-1)))
+            fx->preview_released_line = w->fx->stem;
+    }
     StrBuf sb;
     const RrxFile *f;
     sb_init(&sb);

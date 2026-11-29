@@ -7,6 +7,7 @@
 #include "code_timing.h"
 #include "routine_run.h"
 #include "routine_run_priv.h"
+#include "routine_run_float.h"
 
 PyRe *rr_assign_re(void) { return pyre_cached("(?<![=!<>])=(?!=)", 0); }
 PyRe *rr_step_re(void) { return pyre_cached("\\+\\+|--", 0); }
@@ -44,8 +45,142 @@ static RrStatus rr_guard_hit(RrMachine *m)
     return RS_OK;
 }
 
-static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, int32_t limit, int32_t *total_out)
+RrStatus rr_record_freeze_tick(RrMachine *m)
 {
+    RrWork *fighter = m->fighter;
+    CalcVal gv, nv;
+    const CGFrame *row;
+    RrRunTick rt;
+    if (!m->preview) return RS_OK;
+    if (fighter->cur < 0 || (size_t)fighter->cur >= m->data->rows.n)
+        return rr_unknown("the freeze displays no animation");
+    gv = routine_run_work_get(fighter, calc_sym("char_no.b.grp"));
+    nv = routine_run_work_get(fighter, calc_sym("char_no.b.no"));
+    row = &m->data->rows.v[fighter->cur];
+    rt = (RrRunTick){m->tick, gv.kind == CV_INT ? (int32_t)gv.u.i : 0,
+                    nv.kind == CV_INT ? (int32_t)nv.u.i : 0, fighter->cur, (int32_t)row->box};
+    VEC_PUSH(&m->freeze_ticks, rt);
+    return RS_OK;
+}
+
+/* pl_act.c:167-229,1029-1038, pl_main.c:1136-1162.
+ * A new button is pressed on the earliest unfrozen tick whose current
+ * animation permits chaining after contact. Use the actual retained table,
+ * never a separately initialized animation or a hardcoded chain number.
+ * The selected route is standing and neutral after its back+P starter;
+ * there is no rival throw overlap, speed-up, or alternate cancel rule. */
+static RrStatus rr_combo_cancel(RrMachine *m, const char *init, const RrComboStep *next, bool *taken)
+{
+    RrWork *f = m->fighter;
+    CalcVal v, arg = routine_run_val_work(f), dummy;
+    RrStatus st;
+    *taken = false;
+    const char *inhibitors[] = {"auto_guard_timer", "atck_ng_timer"};
+    for (size_t i = 0; i < sizeof inhibitors / sizeof *inhibitors; i++) {
+        if ((st = routine_run_read(m, arg, calc_sym(inhibitors[i]), &v)) != RS_OK) return st;
+        if (v.kind != CV_INT) return rr_unknown("combo attack eligibility is unknown");
+        if (v.u.i) return RS_OK;
+    }
+    if ((st = routine_run_read(m, arg, calc_sym("hit_flag"), &v)) != RS_OK) return st;
+    if (v.kind != CV_INT) return rr_unknown("combo contact state is unknown");
+    if (!v.u.i) return RS_OK;
+    if ((st = routine_run_read(m, arg, calc_sym("cg_atck_flag"), &v)) != RS_OK) return st;
+    if (v.kind != CV_INT) return rr_unknown("combo cancel phase is unknown");
+    if (v.u.i & 0x20) return RS_OK; /* CG_ATCK_NG */
+    if (!routine_run_val_eq(routine_run_work_get(f, calc_sym("act_st")), calc_int(20)) ||
+        !routine_run_val_eq(routine_run_work_get(f, calc_sym("pl_stance")), calc_int(0)))
+        return rr_unknown("combo cancel needs a standing normal attack");
+    CalcMap *vars = calc_map_new();
+    calc_map_set(vars, calc_sym("pl_w"), arg);
+    char expr[40];
+    snprintf(expr, sizeof expr, "pl_w->chain_tbl[%u]", next->button);
+    st = routine_run_ev_text(m, expr, vars, NULL, &v);
+    calc_map_free(vars);
+    if (st != RS_OK) return st;
+    if (v.kind != CV_INT || v.u.i < 3 || v.u.i > 127)
+        return rr_unknown("combo input is not a target-combo entry of the active chain table");
+    int64_t nml = v.u.i;
+    if ((st = routine_run_read(m, arg, calc_sym("jump_atk_cnt"), &v)) != RS_OK) return st;
+    if (v.kind != CV_INT) return rr_unknown("combo jump allowance is unknown");
+    int64_t values[] = {nml, 0, next->button >= 2, next->button & 1, 0, 0, 0, 0, 0, 20, v.u.i | 0x11, 0};
+    const char *names[] = {"nml_no", "atck_lever", "atck_pk", "atck_level", "atck_type",
+                           "routine_2", "routine_3", "pl_stop_new", "pl_stop_now", "old_act_st", "jump_atk_cnt", "routine_1"};
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+        CalcSym name = calc_sym(names[i]);
+        if ((st = routine_run_work_set(m, f, name, calc_int(values[i]))) != RS_OK) return st;
+        calc_set_discard(f->poisoned, name);
+    }
+    /* atck_type_set snaps a standing fighter to ground before setup. */
+    CalcVal ground = rrf_fget(m, f, "ground_y");
+    if (ground.kind != CV_F32) return rr_unknown("combo ground is unknown");
+    if ((st = rrf_fset(m, f, "pos.y", ground)) != RS_OK) return st;
+    if ((st = routine_run_call(m, f, calc_sym(init), &arg, 1, &dummy)) != RS_OK) return st;
+    if (!routine_run_val_eq(routine_run_work_get(f, calc_sym("hit_flag")), calc_int(0)))
+        return rr_unknown("combo entry did not reset contact");
+    *taken = true;
+    return RS_OK;
+}
+
+static RrStatus rr_combo_check_entry(RrMachine *m, const RrComboStep *step)
+{
+    RrWork *f = m->fighter;
+    const char *names[] = {"char_no.b.grp", "char_no.b.no", "atck_no"};
+    int64_t expected[] = {step->group, step->anim, step->atck};
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+        CalcSym name = calc_sym(names[i]);
+        if (calc_set_has(f->poisoned, name) ||
+            !routine_run_val_eq(routine_run_work_get(f, name), calc_int(expected[i])))
+            return rr_unknown("combo entry did not select expected animation and attack");
+    }
+    return RS_OK;
+}
+
+/* hit.c:60-94,144-147 and pl_dmg.c:184-186,557-562. An explicit
+ * blocking player overlaps the first active attack box of each
+ * prerequisite. Stop length is the selected attack's actual hit data.
+ * pl_main.c:255-266 and pl_sub.c:1591-1613 run character main and
+ * animation jump during stop, without calling the ordinary attack action. */
+static RrStatus rr_combo_contact(RrMachine *m, const RrComboStep *step, bool *contact)
+{
+    RrWork *f = m->fighter;
+    RrStatus st;
+    if (*contact) return RS_OK;
+    const CGFrame *row = &m->data->rows.v[f->cur];
+    FrameBox box = frame_data_frame_box(m->data, row->box);
+    if (!(row->atck & 0x80) || (!(box.atck_box & 0x1fff) &&
+        !(box.atck_box2 > 0 && box.atck_box2 < 0x8000 && (box.atck_box2 & 0x1fff))))
+        return RS_OK;
+    if ((st = rr_combo_check_entry(m, step)) != RS_OK) return st;
+    const HitData *hit = frame_data_hit(m->data, step->atck & 0x7f);
+    if (!hit || hit->hit_stop < 0 || hit->hit_stop > 255 || (hit->atck_kind & 8))
+        return rr_unknown("combo contact has no valid hit-stop data");
+    /* guard_ng_ck records the prospective damage reaction even when the
+     * training dummy guards. guard_char_set then leaves it in PL_NORM.
+     * The actual damage reaction and rival position are not simulated. */
+    calc_map_set(m->preview_combo_target->fields, calc_sym("dm_no"),
+                 calc_int(hit->damage_type & 0x1f));
+    calc_map_set(m->preview_combo_target->fields, calc_sym("dm_hit_w"), routine_run_val_work(f));
+    CalcSym hf = calc_sym("hit_flag"), hs = calc_sym("hit_stop");
+    if (!routine_run_val_eq(routine_run_work_get(f, hf), calc_int(0)))
+        return rr_unknown("combo contact is already set");
+    calc_map_set(f->fields, hf, calc_int(ROUTINE_RUN_HIT_GUARDED));
+    calc_set_discard(f->poisoned, hf);
+    for (int64_t left = hit->hit_stop; left > 0; left--) {
+        calc_map_set(f->fields, hs, calc_int(left));
+        if ((st = rr_run_main(m)) != RS_OK ||
+            (st = routine_run_frame_jump(m, f)) != RS_OK ||
+            (st = rr_record_freeze_tick(m)) != RS_OK) return st;
+    }
+    calc_map_set(f->fields, hs, calc_int(0));
+    *contact = true;
+    return RS_OK;
+}
+
+static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_init, unsigned range, unsigned wall_action,
+                             const RrRunOpts *opts, int32_t limit, int32_t *total_out)
+{
+    const RrComboRoute *combo = opts->preview_combo;
+    bool return_to_cling = wall_action == 3 || wall_action == 5 || wall_action == 6;
     RrWork *fighter = m->fighter;
     SmapVal fv;
     StrList params;
@@ -55,11 +190,20 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, int32_t limit, int32_t
     CalcSym s_no = calc_sym("char_no.b.no");
     CalcSym s_hf = calc_sym("hit_flag");
     CalcSym s_prm = calc_sym("cg_prm");
+    size_t combo_step = 0;
+    bool combo_contact = false;
 
     if (!smap_get(m->funcs, entry, &fv)) return rr_unknown("no routine %s", entry);
     params = code_timing_params(fv.p);
     nparams = params.n;
     strlist_free(&params);
+    if (opts->preview && opts->preview_throw_opponent) {
+        const CtNode *tree = NULL;
+        if (!m->main || !smap_get(m->funcs,m->main,&fv) ||
+            code_timing_tree(fv.p,&tree) != CT_OK || !tree ||
+            tree->kind != CTK_BLOCK || tree->items.n)
+            return rr_unknown("ground throw requires a reviewed empty character main");
+    }
 
     for (int32_t t = 1; t <= limit; t++) {
         CalcVal args[2];
@@ -75,23 +219,82 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, int32_t limit, int32_t
             SmapVal pv;
             while (smap_next(m->pending, &it, &pk, &pv)) calc_set_add(fighter->poisoned, calc_sym(pk));
         }
+        /* pl_sub.c:pl_sw_set copies the preceding raw held input to
+         * pl_last_lvbt. After the command's three-tick unknown hold
+         * window, the released-input Storm neutral-jump route has a
+         * known previous tick too. Do not invent the initial UP edge
+         * or apply this to button-mash/assist/other input histories. */
+        if (m->preview_jump && m->data->char_id == 0x2a && !m->presses &&
+            m->has_held_switch && !m->held_switch && !m->preview_assist &&
+            t > ROUTINE_RUN_HOLD_TICKS + 1)
+            routine_run_work_base_set(fighter, calc_sym("pl_last_lvbt"), calc_int(0));
         args[0] = routine_run_val_work(fighter);
         if (nparams > 1) {
             args[1] = routine_run_val_local(routine_run_local_new(m->arena, fighter));
             nargs = 2;
         }
         st = rr_run_main(m);
+        if (combo && m->main_failed) return rr_unknown("combo character main could not execute");
+        if (opts->preview_throw_opponent && m->main_failed)
+            return rr_unknown("ground throw character main could not execute");
+        /* pl_main.c resets this after TBL_MAIN and before the action routine. */
+        if (st == RS_OK && m->preview_jump) {
+            calc_set_discard(fighter->poisoned, calc_sym("jump_move_flag"));
+            st = routine_run_work_set(m, fighter, calc_sym("jump_move_flag"), calc_int(0));
+        }
+        bool stopped = false;
         if (st == RS_OK) {
             CalcVal hs = routine_run_work_get(fighter, s_hs);
-            if (calc_set_has(fighter->poisoned, s_hs) || !routine_run_val_eq(hs, calc_int(0))) {
+            if (m->preview_throw_target && hs.kind == CV_INT && hs.u.i > 0 && !calc_set_has(fighter->poisoned, s_hs)) {
+                stopped = true;
+                st = routine_run_work_set(m, fighter, s_hs, calc_int(hs.u.i - 1));
+                if (st == RS_OK) st = routine_run_frame_jump(m, fighter);
+                if (st == RS_OK) st = routine_run_work_set(m, fighter, calc_sym("catch_flag"), calc_int(1));
+            } else if (calc_set_has(fighter->poisoned, s_hs) || !routine_run_val_eq(hs, calc_int(0))) {
                 st = rr_unknown("a hit stop the run does not hold at 0");
             }
         }
-        if (st == RS_OK) {
+        if (st == RS_OK && !stopped) {
             CalcVal dummy;
-            st = routine_run_call(m, fighter, entry, args, nargs, &dummy);
+            if (t == 1 && opts->preview && opts->preview_throw_opponent) st = rr_ground_throw_start(m, opts);
+            else if (t == 1 && normal_init) {
+                m->preview_range = range;
+                st = routine_run_call(m, fighter, calc_sym(normal_init), args, 1, &dummy);
+                m->preview_range = 0;
+                if (st == RS_OK && combo) st = rr_combo_check_entry(m, &combo->steps[0]);
+            } else {
+                bool taken = false;
+                if (combo && combo_contact && combo_step + 1 < combo->n) {
+                    st = rr_combo_cancel(m, normal_init, &combo->steps[combo_step + 1], &taken);
+                    if (st == RS_OK && taken) {
+                        combo_step++;
+                        combo_contact = false;
+                        st = rr_combo_check_entry(m, &combo->steps[combo_step]);
+                    }
+                }
+                if (st == RS_OK && !taken) {
+                    m->preview_normal_step = opts->preview_normal_continuations && normal_init && !combo;
+                    st = routine_run_call(m, fighter, entry, args, nargs, &dummy);
+                    m->preview_normal_step = false;
+                }
+            }
         }
         if (st == RS_MOVE_END) {
+            if (m->preview_throw_target && !m->preview_throw_released) {
+                /* s_pl10.c:2510-2518 can release and return to jump on
+                 * the same tick. pl_caught (pl_main.c:1902-1904) handles
+                 * an explicit release before inspecting the hold flag.
+                 * Only blow release has no additional attacker hit stop. */
+                CalcVal type = routine_run_work_get(m->preview_throw_target, calc_sym("catch_type"));
+                if (type.kind == CV_INT && type.u.i == 1) {
+                    RrStatus release = rr_ground_throw_tick(m);
+                    if (release != RS_OK) return release;
+                }
+                if (!m->preview_throw_released) return rr_unknown("ground throw ended without a modeled victim release");
+            }
+            if (combo && combo_step + 1 != combo->n)
+                return rr_unknown("combo ends before all requested inputs can cancel");
+            if (return_to_cling) return rr_unknown("wall attack leaves the wall rather than returning to cling");
             if (m->flash_tick.kind != CV_NONE && m->stop_hi >= t) {
                 return rr_unknown("the move ends inside the freeze");
             }
@@ -99,6 +302,25 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, int32_t limit, int32_t
             return RS_OK;
         }
         if (st != RS_OK) return st;
+        if (opts->preview_normal_continuations &&
+            (calc_set_has(fighter->poisoned, calc_sym("act_st")) ||
+             calc_set_has(fighter->poisoned, calc_sym("routine_1")) ||
+             !routine_run_val_eq(routine_run_work_get(fighter, calc_sym("act_st")), calc_int(20)) ||
+             !routine_run_val_eq(routine_run_work_get(fighter, calc_sym("routine_1")), calc_int(0))))
+            return rr_unknown("normal continuation left its original action before completion");
+        if (m->preview_throw_target && (st = rr_ground_throw_tick(m)) != RS_OK) return st;
+        if (wall_action == 5) {
+            /* pl_main.c:297, pl_sub.c:1093-1105: after the action,
+             * clamp to the ordinary walls and publish contact for the
+             * next tick. Fixed camera X mode, no wide-wall or fly screen. */
+            CalcVal x = rrf_fget(m, fighter, "pos.x");
+            if (x.kind != CV_F32) return rr_unknown("wall dash has unknown horizontal position");
+            int64_t flag = 0;
+            if (x.u.f <= -285.0f) { x = calc_f32(-285.0f); flag = 2; }
+            else if (x.u.f >= 285.0f) { x = calc_f32(285.0f); flag = 1; }
+            if ((st = rrf_fset(m, fighter, "pos.x", x)) != RS_OK ||
+                (st = routine_run_work_set(m, fighter, calc_sym("wall_flag"), calc_int(flag))) != RS_OK) return st;
+        }
         if (fighter->cur < 0) return rr_unknown("the move sets no animation");
         {
             const CGFrame *row = &m->data->rows.v[fighter->cur];
@@ -111,6 +333,22 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, int32_t limit, int32_t
         }
         for (size_t i = 0; i < m->hooks->after_fighter.n; i++) {
             if ((st = m->hooks->after_fighter.v[i](m, t)) != RS_OK) return st;
+        }
+        if (combo && combo_step + 1 < combo->n &&
+            (st = rr_combo_contact(m, &combo->steps[combo_step], &combo_contact)) != RS_OK)
+            return st;
+        /* sp_stick_chg changes the substate but does not select the idle
+         * animation until the NEXT tick. Retain the actual displayed row
+         * on the transition tick, then stop before stick_wait_init. */
+        if (return_to_cling && (calc_set_has(fighter->poisoned, calc_sym("timer1")) ||
+                           calc_set_has(fighter->poisoned, calc_sym("routine_3")) ||
+                           calc_set_has(fighter->poisoned, calc_sym("routine_2"))))
+            return rr_unknown("wall return-to-cling state is unknown");
+        if (return_to_cling && routine_run_val_eq(routine_run_work_get(fighter, calc_sym("timer1")), calc_int(0)) &&
+            routine_run_val_eq(routine_run_work_get(fighter, calc_sym("routine_3")), calc_int(0)) &&
+            routine_run_val_eq(routine_run_work_get(fighter, calc_sym("routine_2")), calc_int(3))) {
+            *total_out = t;
+            return RS_OK;
         }
         if (m->has_guard) {
             if (t == m->guard_tick) {
@@ -129,7 +367,11 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, int32_t limit, int32_t
                 if (m->freeze.kind == CV_NONE) return rr_unknown("a flash on a row with cg_prm < 0 and no freeze length");
                 for (int64_t k = 0; k < m->freeze.u.i; k++) {
                     if ((st = routine_run_frame_jump(m, fighter)) != RS_OK) return st;
+                    if ((st = rr_record_freeze_tick(m)) != RS_OK) return st;
                 }
+            } else if (m->preview && m->freeze.kind == CV_INT) {
+                for (int64_t k = 0; k < m->freeze.u.i; k++)
+                    if ((st = rr_record_freeze_tick(m)) != RS_OK) return st;
             }
         }
     }
@@ -147,19 +389,125 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
 
     *ok = false;
     memset(out, 0, sizeof *out);
+    if (opts.preview_throw_opponent && (!opts.preview || opts.preview_combo || opts.normal_init ||
+        opts.has_guard || opts.assist_init || opts.preview_wall_action || opts.preview_jump ||
+        (opts.airborne != 0 && opts.airborne != 1))) {
+        code_timing_log(entry, "run: incompatible throw preview context");
+        return RS_OK;
+    }
+    if (opts.preview_combo && (!opts.preview || data->char_id != 0x12 ||
+        !opts.normal_init || !opts.preview_combo->steps || opts.preview_combo->n < 2 ||
+        opts.preview_combo->n > 6 || opts.has_guard || opts.airborne != 0 ||
+        opts.normal_stance != 0 || opts.normal_type != 0 || opts.normal_pk != 0 ||
+        (opts.normal_no != 0 && opts.normal_no != 2) || opts.normal_lever != 0x0400)) {
+        code_timing_log(entry, "run: invalid Hayato combo preview context");
+        return RS_OK;
+    }
+    if (opts.preview_combo) for (size_t i = 1; i < opts.preview_combo->n; i++)
+        if (opts.preview_combo->steps[i].button > 3) {
+            code_timing_log(entry, "run: invalid combo button");
+            return RS_OK;
+        }
+    if (opts.preview && opts.has_guard) {
+        code_timing_log(entry, "run: preview represents a whiff, not a guarded move");
+        return RS_OK;
+    }
+    if (opts.preview_wall_action && (!opts.preview || data->char_id != 0x05 ||
+        strcmp(entry, "sp_kabe") || opts.preview_wall_timer <= 0 || opts.preview_wall_timer > INT16_MAX ||
+        (opts.preview_wall_action != 1 && opts.preview_wall_action != 3 && opts.preview_wall_action != 4 && opts.preview_wall_action != 5 && opts.preview_wall_action != 6 &&
+         opts.preview_wall_action != 7) ||
+        (opts.preview_wall_action != 3 && !(opts.preview_wall_height > 0.0f)))) {
+        code_timing_log(entry, "run: invalid wall follow-up context");
+        return RS_OK;
+    }
+    if (opts.preview && opts.has_freeze && (opts.freeze < 0 || opts.freeze > opts.limit)) {
+        code_timing_log(entry, "run: preview freeze length is outside the simulation limit");
+        return RS_OK;
+    }
     if (!smap_get(funcs, entry, NULL)) {
         code_timing_log(entry, "run: the entry is not a routine of the file");
         return RS_OK;
     }
     m = rr_machine_new(funcs, tables, consts, data, &opts, hooks);
     m->entry = calc_sym(entry);
+    if (opts.preview_combo) {
+        /* Fresh round, no prior weak attack or installed free hyper. */
+        calc_map_set(m->fighter->local, calc_sym("weak_flag"), calc_int(0));
+        calc_map_set(m->fighter->local, calc_sym("flash_flag"), calc_int(0));
+        calc_map_set(m->fighter->local, calc_sym("hyper_timer"), calc_int(0));
+        calc_map_set(m->fighter->fields, calc_sym("jump_atk_cnt"), calc_int(0));
+        calc_map_set(m->fighter->fields, calc_sym("auto_guard_timer"), calc_int(0));
+        calc_map_set(m->fighter->fields, calc_sym("atck_ng_timer"), calc_int(0));
+        m->preview_combo_target = routine_run_work_new(m->arena, calc_sym("combo_target"), NULL);
+        calc_map_set(m->preview_combo_target->fields, calc_sym("dm_no"), calc_int(0));
+        VEC_PUSH(&m->works, m->preview_combo_target);
+    }
+    if (opts.preview && opts.preview_jump && opts.airborne == 1 && !opts.has_guard) {
+        st = rrf_preview_jump_start(m, opts.preview_source_root ? opts.preview_source_root : calc_root(),
+                                    opts.preview_jump_direction);
+        if (st == RS_OK && opts.preview_jump_min_height > 0)
+            st = rrf_preview_jump_to_height(m, opts.preview_jump_min_height);
+        if (st == RS_OK && opts.normal_init) {
+            /* act_jump enters N_JUMP_AIR before checking normals;
+             * act_st_set saves that action when the attack is selected. */
+            st = routine_run_work_set(m, m->fighter, calc_sym("old_act_st"), calc_int(3));
+        }
+    }
+    if (st == RS_OK && opts.preview && opts.preview_fresh_entry && opts.normal_init &&
+        opts.airborne == 0 && opts.normal_stance == 0 && opts.has_facing &&
+        (opts.facing == 0 || opts.facing == 1) &&
+        (data->char_id == 0x07 || data->char_id == 0x39 || data->char_id == 0x2f)) {
+        /* pl_data_tbl.c:150-152 and pl_sub.c:303-305. A stationary
+         * opposing point fighter at the other round-start position.
+         * The turn helper refuses this scenario if movement occurs. */
+        m->preview_start_x = (opts.facing ? -128.0f : 128.0f) * 1.6666666f;
+        m->preview_rival_x = -m->preview_start_x;
+        m->preview_stationary_rival = true;
+        st = rrf_fset(m, m->fighter, "pos.x", calc_f32(m->preview_start_x));
+        const char *fields[] = {"ground_y", "pos.y", "spd.x", "spd.y", "acc.x", "acc.y"};
+        for (size_t i = 0; i < sizeof fields / sizeof *fields && st == RS_OK; i++)
+            st = rrf_fset(m, m->fighter, fields[i], calc_f32(0.0f));
+    }
     if (opts.has_guard) {
         m->has_guard = true;
         m->guard_tick = opts.guard_tick;
         m->guard_stop = opts.guard_stop;
     }
     for (size_t i = 0; i < hooks->on_start.n && st == RS_OK; i++) st = hooks->on_start.v[i](m);
-    if (st == RS_OK) st = rr_run_ticks(m, m->entry, opts.limit, &total);
+    if (st == RS_OK && opts.preview_wall_action && opts.preview_wall_action != 3) {
+        st = rrf_fset(m, m->fighter, "ground_y", calc_f32(0.0f));
+        if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.y", calc_f32(opts.preview_wall_height));
+    }
+    if (st == RS_OK && opts.preview_wall_action == 5) {
+        CalcVal dir = routine_run_work_get(m->fighter, calc_sym("pl_dir"));
+        if (dir.kind != CV_INT || (dir.u.i != 0 && dir.u.i != 1)) st = rr_unknown("wall dash has unknown facing");
+        else {
+            st = rrf_fset(m, m->fighter, "pos.x", calc_f32(dir.u.i ? -285.0f : 285.0f));
+            if (st == RS_OK) st = routine_run_work_set(m, m->fighter, calc_sym("wall_flag"), calc_int(dir.u.i + 1));
+        }
+    }
+    if (st == RS_OK && m->preview_assist) {
+        /* Ground-relative origin at the end of act_change_assist_move.
+         * Horizontal world position and rival geometry remain unknown. */
+        const char *fields[] = {"ground_y", "pos.y", "spd.x", "spd.y", "acc.x", "acc.y"};
+        for (size_t i = 0; i < sizeof fields / sizeof *fields && st == RS_OK; i++)
+            st = rrf_fset(m, m->fighter, fields[i], calc_f32(0.0f));
+        CalcVal arg = routine_run_val_work(m->fighter), dummy;
+        m->preview_assist_init = true;
+        if (st == RS_OK) st = routine_run_call(m, m->fighter, calc_sym(opts.assist_init), &arg, 1, &dummy);
+        m->preview_assist_init = false;
+        if (st == RS_OK && (calc_set_has(m->fighter->poisoned, calc_sym("act_st")) ||
+            calc_set_has(m->fighter->poisoned, calc_sym("pl_sp_type")) ||
+            (opts.has_level && calc_set_has(m->fighter->poisoned, calc_sym("atck_level"))) ||
+            !routine_run_val_eq(routine_run_work_get(m->fighter, calc_sym("act_st")), calc_int(21)) ||
+            !routine_run_val_eq(routine_run_work_get(m->fighter, calc_sym("pl_sp_type")), calc_int(opts.assist_sp_type)) ||
+            (opts.has_level && !routine_run_val_eq(routine_run_work_get(m->fighter, calc_sym("atck_level")), calc_int(opts.level)))))
+            st = rr_unknown("assist entry did not select the catalog's special and level");
+        if (st == RS_MOVE_END) st = rr_unknown("assist selection ended before the attack");
+    }
+    if (st == RS_OK) st = rr_run_ticks(m, m->entry, opts.preview ? opts.normal_init : NULL,
+                                       opts.preview ? opts.preview_range : 0, opts.preview_wall_action,
+                                       &opts, opts.limit, &total);
 
     if (st == RS_UNKNOWN) {
         StrBuf sb;
@@ -170,6 +518,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         } else {
             sb_printf(&sb, "run: %s: %s", entry, routine_run_err.why ? routine_run_err.why : "");
         }
+        if (opts.preview && m->main_failed) sb_printf(&sb, " [character main: %s]", m->main_failed);
         code_timing_log(entry, sb.s);
         sb_free(&sb);
         routine_run_err_clear();
@@ -194,6 +543,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     for (size_t i = 0; i < m->trace.n; i++) VEC_PUSH(&out->trace, m->trace.v[i]);
     for (size_t i = 0; i < m->steppers.n; i++) VEC_PUSH(&out->steppers, m->steppers.v[i]);
     for (size_t i = 0; i < m->hit_reads.n; i++) VEC_PUSH(&out->hit_reads, m->hit_reads.v[i]);
+    for (size_t i = 0; i < m->freeze_ticks.n; i++) VEC_PUSH(&out->freeze_ticks, m->freeze_ticks.v[i]);
     for (size_t i = 0; i < hooks->result.n; i++) hooks->result.v[i](m, out);
 
     rr_machine_free(m);

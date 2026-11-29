@@ -81,6 +81,7 @@ struct RrxFx {
     RrWork *end[5];
     VEC(RrxSpawned) spawned;
     CalcSet *lost;
+    CalcSym preview_released_line; /* sole Web Throw line has committed its terminal miss */
     bool has_lost_attack_tick;
     int32_t lost_attack_tick;
     bool has_box_tick;

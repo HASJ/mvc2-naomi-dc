@@ -621,6 +621,8 @@ RrfRef *rrf_ref_new(CalcArena *a, const RrfTable *t, int64_t off, int ndims, con
     r->tab = t;
     r->tab_name = t->name;
     r->off = off;
+    r->lower = 0;
+    r->upper = (int64_t)t->items.n;
     r->ndims = (uint8_t)ndims;
     for (int i = 0; i < ndims; i++) r->dims[i] = dims[i];
     return r;
@@ -642,14 +644,21 @@ CalcVal rrf_table_arr(CalcArena *a, const RrfTable *t) { return rrf_val_farr(rrf
 
 RrStatus rrf_decay(CalcArena *a, const RrfRef *arr, CalcVal *out)
 {
+    if (arr->tab->automatic_readonly) return rr_unknown("pointer into an automatic float table");
     if (arr->ndims != 1) return rr_unknown("a pointer to a row of the float table %s", arr->tab_name);
-    *out = rrf_val_fptr(rrf_ref_new(a, arr->tab, arr->off, 0, NULL));
+    RrfRef *p = rrf_ref_new(a, arr->tab, arr->off, 0, NULL);
+    p->lower = arr->off;
+    p->upper = arr->off + (int64_t)arr->dims[0] * rrf_stride(arr->tab);
+    *out = rrf_val_fptr(p);
     return RS_OK;
 }
 
 CalcVal rrf_moved(CalcArena *a, const RrfRef *p, int64_t k)
 {
-    return rrf_val_fptr(rrf_ref_new(a, p->tab, util_add(p->off, util_mul(k, rrf_stride(p->tab))), 0, NULL));
+    RrfRef *r = rrf_ref_new(a, p->tab, util_add(p->off, util_mul(k, rrf_stride(p->tab))), 0, NULL);
+    r->lower = p->lower;
+    r->upper = p->upper;
+    return rrf_val_fptr(r);
 }
 
 /* ---- which expressions are float ones ---- */

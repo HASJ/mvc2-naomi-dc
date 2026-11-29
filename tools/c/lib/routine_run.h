@@ -39,6 +39,7 @@ typedef struct RrRunTick {
 typedef struct RrRunState {
     int32_t tick, group, anim;
     int32_t first_row; /* the row the pl_char_set / pl_char_set2 call starts on */
+    bool normal_continuation; /* fighter state selected during the original normal action */
 } RrRunState;
 
 typedef struct RrSpawn {
@@ -83,6 +84,9 @@ typedef struct RrRoutineRun {
     RrMovedVec moved;
     RrStepperVec steppers;
     RrIntVec hit_reads;
+    /* Preview-only omitted hyper freeze frames, in display order. Each tick is the owning flash's call number.
+     * Insert after that call's regular tick. A stop window already present in ticks is not repeated here. */
+    RrRunTickVec freeze_ticks;
 } RrRoutineRun;
 
 /* Frees what the result owns (its vectors), not the struct itself. */
@@ -98,6 +102,7 @@ typedef enum RrStatus {
     RS_CONTINUE, /* _Continue */
     RS_RETURN,   /* _Return: the value is in m->ret */
     RS_FORK,     /* _Fork */
+    RS_GOTO,     /* preview-only intra-function jump; target in m->jump_label */
     RS_INTERNAL  /* an exception the Python would not catch: routine_run_err.cls and .why (Python's str() of it) */
 } RrStatus;
 
@@ -162,15 +167,18 @@ typedef struct RrVsSys {
     bool scr; /* ScrWork */
 } RrVsSys;
 typedef struct RrTbl {
-    char kind;              /* 'f' fn, 'i' int */
+    char kind;              /* 'f' fn, 'i' int, 'p' read-only preview pointer */
     const StrList *fn_rows; /* kind 'f': the names, owned by the table reader's cache */
-    const CItem *int_rows;  /* kind 'i': a CItem list (text NULL), owned by its reader */
+    const CItem *int_rows;  /* kinds 'i'/'p': a CItem list (text NULL), owned by its reader */
+    int64_t offset;         /* 'p': element offset, including one past end */
+    int bits;               /* 'p': signed pointee width, 0 before typed assignment */
 } RrTbl;
 struct RrfTable; /* FL's FTable, opaque outside FL */
 typedef struct RrfRef {
     const struct RrfTable *tab;
     CalcSym tab_name; /* FTable.name, copied at construction for the dumps */
     int64_t off;
+    int64_t lower, upper; /* element-slot bounds of a decayed array; upper is one-past */
     uint8_t ndims;
     int32_t dims[4];
 } RrfRef;
@@ -303,6 +311,28 @@ struct RrMachine {
     size_t dpos;
     const StrMap *funcs; /* name -> const CFunc *; rrx._in_file swaps it */
     bool presses;
+    bool has_held_switch;
+    uint16_t held_switch;
+    bool preview;
+    bool preview_normal_step; /* set only around the original normal dispatcher */
+    bool preview_fresh_main; /* reviewed first attack after round initialization */
+    const char *preview_source_root; /* borrowed for the duration of the run */
+    bool preview_jump;   /* representative unboosted normal jump */
+    bool preview_stationary_rival; /* reviewed first standing normal from round positions */
+    float preview_start_x, preview_rival_x;
+    float preview_jump_lo, preview_jump_hi;
+    unsigned preview_range; /* 0 unknown, 1 within range, 2 beyond range; normal entry only */
+    bool preview_range_used;
+    unsigned preview_wall_action; /* no new button edge after accepted wall command */
+    RrWork *preview_wall_target; /* non-boss target identity only; no geometry */
+    RrWork *preview_combo_target; /* ordinary blocking rival, no geometry */
+    RrWork *preview_throw_target;
+    const FdPlDatCharData *preview_throw_data;
+    bool preview_throw_released;
+    bool preview_throw_air;
+    bool preview_assist; /* partner input is released */
+    bool preview_assist_init; /* executing the actual assist selection routine */
+    bool preview_release_after_command;
     CalcSym main;        /* NULL for None */
     CalcSet *main_writes;
     char *main_failed;   /* NULL for None; malloc'ed */
@@ -327,6 +357,7 @@ struct RrMachine {
     VEC(RrWork *) spawned;
     RrRunStateVec states;
     RrRunTickVec ticks;
+    RrRunTickVec freeze_ticks;
     RrStepperVec steppers; /* (tick, routine) of each pl_char_move of the fighter by its move's routines */
     RrIntVec hit_reads;    /* the ticks on which a routine reads the fighter's hit_flag */
     bool has_guard;        /* guard: (hit tick, hit stop) of the guarded pass; has_guard false is None */
@@ -334,6 +365,7 @@ struct RrMachine {
     int32_t stop_lo, stop_hi; /* stop_window, (0, -1) at start */
     CalcVal flash_tick;    /* an int or None */
     CalcSym cur_func;
+    CalcSym jump_label;
     int32_t cur_line;
     int64_t steps;
     int32_t depth;
@@ -499,6 +531,18 @@ bool routine_run_is_custom_sp_type(int64_t pl_type);
 /* Test override for custom_sp_types (active=false clears it). */
 void routine_run_set_custom_sp_types_override(const int64_t *types, size_t n, bool active);
 
+/* Explicit preview route: every step must enter the source-selected attack.
+ * For steps after the starter, button is the chain_tbl column (LP, HP, LK, HK).
+ * The model assumes guarded contact on each prerequisite, and a final whiff. */
+typedef struct {
+    int64_t group, anim, atck;
+    unsigned button;
+} RrComboStep;
+typedef struct {
+    const RrComboStep *steps;
+    size_t n;
+} RrComboRoute;
+
 /* Options for routine_run_run. Initialize with routine_run_opts_default(). */
 typedef struct RrRunOpts {
     bool has_level;
@@ -521,7 +565,37 @@ typedef struct RrRunOpts {
     int64_t routine_2;
     bool has_guard;
     int32_t guard_tick, guard_stop;
+    /* Explicit, constant pl_sw_new input for a preview scenario. Other input reads retain their usual policy. */
+    bool has_held_switch;
+    uint16_t held_switch;
+    bool preview; /* normal-speed whiff; captures omitted freeze ticks; omits reviewed cosmetic helpers */
+    bool preview_jump; /* opt into the first airborne tick of a normal jump */
+    unsigned preview_jump_direction; /* 0 neutral, 1 forward, 2 back */
+    float preview_jump_min_height;
+    bool preview_fresh_entry;
+    bool preview_strike;
+    unsigned preview_special_button; /* 1 punch, 2 kick */
+    unsigned preview_sakura_form; /* explicit Sakura form, 1 normal / 2 dark */
+    bool preview_release_after_command;
+    unsigned preview_range; /* explicit normal-entry range scenario */
+    unsigned preview_wall_action;
+    float preview_wall_height; /* ground-relative height at first eligible LP wall contact */
+    int64_t preview_wall_timer; /* remaining timer after first idle command tick */
+    const FdPlDatCharData *preview_throw_opponent;
+    unsigned preview_throw_button; /* 1 HP, 2 HK */
+    int64_t preview_throw_no;
+    const char *assist_init;
+    int assist_personal;
+    int64_t assist_sp_type;
+    const char *preview_source_root; /* staged or real chrmove.c */
+    const char *normal_init; /* preview-only: normal attack entry setup, once on the first tick */
+    bool preview_normal_continuations;
+    int64_t normal_stance, normal_pk, normal_type, normal_no, normal_lever;
+    const RrComboRoute *preview_combo; /* borrowed for this run only */
 } RrRunOpts;
+/* Character and button whose grounded catch/hold/release path was reviewed. */
+bool routine_run_ground_throw_supported(int64_t char_id, unsigned button);
+bool routine_run_air_throw_supported(int64_t char_id, unsigned button);
 RrRunOpts routine_run_opts_default(void);
 
 /* routine_run: RS_OK with *ok true and *out filled, or *ok false after logging Unknown to code_timing_unknown_log;

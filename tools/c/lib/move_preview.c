@@ -1,0 +1,537 @@
+#include "move_preview.h"
+#include "frame_data_cmd.h"
+#include "nml_cancels.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+
+void move_preview_free(MovePreview *p)
+{
+    VEC_FREE(&p->spans);
+    p->total = 0;
+    p->separate_flash = 0;
+    p->forward = false;
+    p->neutral_jump = false;
+    p->high_jump = false;
+    p->directional_jump = 0;
+    p->entry_range = 0;
+    p->wall_punch = false;
+    p->wall_action = 0;
+    p->assist_attack = false;
+    p->fresh_entry = false;
+    p->strike_lk = false;
+    p->immediate_release = false;
+    p->sakura_form = 0;
+    p->combo_guarded = false;
+    p->air_throw_button = 0;
+}
+
+static bool append_tick(const FdPlDatCharData *data, const RrRunTick *t, MovePreview *out)
+{
+    if (t->row < 0 || (size_t)t->row >= data->rows.n || out->total == INT32_MAX) return false;
+    MovePreviewSpan *last = out->spans.n ? &out->spans.v[out->spans.n - 1] : NULL;
+    if (last && last->row == t->row && last->group == t->group && last->anim == t->anim) {
+        last->duration++;
+    } else {
+        MovePreviewSpan span = {data->rows.v[t->row], t->group, t->anim, t->row, out->total, 1};
+        VEC_PUSH(&out->spans, span);
+    }
+    out->total++;
+    return true;
+}
+
+bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
+                           int64_t freeze, MovePreview *out)
+{
+    *out = (MovePreview){0};
+    if (!data || !run || run->total <= 0 || run->ticks.n != (size_t)run->total) return false;
+    if (run->freeze_ticks.n > (size_t)(INT32_MAX - run->total)) return false;
+    size_t flash = 0;
+    for (size_t i = 0; i < run->ticks.n; i++) {
+        const RrRunTick *t = &run->ticks.v[i];
+        if (t->tick != (int32_t)i + 1 || !append_tick(data, t, out)) goto bad;
+        while (flash < run->freeze_ticks.n && run->freeze_ticks.v[flash].tick == t->tick)
+            if (!append_tick(data, &run->freeze_ticks.v[flash++], out)) goto bad;
+    }
+    if (flash != run->freeze_ticks.n) goto bad;
+    /* The calculator can skip an unstepped hyper flash, during which some
+     * sprites actually animate. Do not invent those frames or stretch a pose
+     * to fill the omitted interval. Report the separate flash duration. */
+    out->separate_flash = !flash && run->uncounted.n == 1 && freeze > 0 ? freeze : 0;
+    return true;
+bad:
+    move_preview_free(out);
+    return false;
+}
+
+const MovePreviewSpan *move_preview_at(const MovePreview *p, int64_t tick)
+{
+    if (!p || tick < 0 || tick >= p->total) return NULL;
+    size_t lo = 0, hi = p->spans.n;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        const MovePreviewSpan *s = &p->spans.v[mid];
+        if (tick < s->first_tick) hi = mid;
+        else if (tick >= (int64_t)s->first_tick + s->duration) lo = mid + 1;
+        else return s;
+    }
+    return NULL;
+}
+
+static const PyJson *get(const PyJson *r, const char *key)
+{
+    return r && pyjson_type(r) == PYJSON_OBJECT ? pyjson_obj_get(r, key) : NULL;
+}
+
+static GenOptionalInt number(const PyJson *r, const char *key)
+{
+    const PyJson *v = get(r, key);
+    return v && pyjson_type(v) == PYJSON_INT ? (GenOptionalInt){true, pyjson_get_int(v)} : (GenOptionalInt){0};
+}
+
+static bool flag(const PyJson *r, const char *key)
+{
+    const PyJson *v = get(r, key);
+    return v && pyjson_type(v) == PYJSON_BOOL && pyjson_get_bool(v);
+}
+
+/* The catalog deliberately retains last-hit timing and editing semantics.
+ * Build a separate, source-derived route for display only. */
+static MovePreviewStatus combo_preview(const char *repo_root, const char *source_root,
+                                       const FdPlDatCharData *data, const GenRow *row,
+                                       MovePreview *out, char **reason)
+{
+    const char *source = source_root ? source_root : repo_root;
+    RrComboStep steps[6] = {0};
+    GenState states[6] = {0};
+    RrComboRoute route = {steps, 0};
+    GenRunOpts opts = gen_build_run_opts_default();
+    FdTargetComboVec combos;
+    bool valid = false;
+    if (!data || data->char_id != 0x12 || !row->input) goto unsupported;
+    /* Clear the source parser when an editor changes staged tables. */
+    frame_data_cmd_caches_clear();
+    combos = frame_data_extract_target_combos(source, data->char_id, NULL);
+    for (size_t i = 0; i < combos.n; i++) {
+        const FdTargetCombo *c = &combos.v[i];
+        if (strcmp(c->notation, row->input)) continue;
+        if (!c->has_start_atck || c->steps.n < 1 || c->steps.n >= 6 ||
+            (strcmp(c->starter, "4+LP") && strcmp(c->starter, "4+HP"))) break;
+        route.n = c->steps.n + 1;
+        steps[0] = (RrComboStep){c->start_group, c->start_anim, c->start_atck, 0};
+        opts.normal_no = !strcmp(c->starter, "4+HP") ? 2 : 0;
+        valid = true;
+        for (size_t j = 1; j < route.n; j++) {
+            const FdComboStep *s = &c->steps.v[j - 1];
+            unsigned b = !strcmp(s->button, "LP") ? 0 : !strcmp(s->button, "HP") ? 1 :
+                         !strcmp(s->button, "LK") ? 2 : !strcmp(s->button, "HK") ? 3 : 4;
+            if (!s->has_atck_no || b > 3) { valid = false; break; }
+            steps[j] = (RrComboStep){s->group, s->anim, s->atck_no, b};
+        }
+        break;
+    }
+    frame_data_target_combos_free(&combos);
+    frame_data_cmd_caches_clear();
+    if (!valid || !row->states.n || row->states.v[0].effect ||
+        row->states.v[0].group != steps[route.n-1].group ||
+        row->states.v[0].anim != steps[route.n-1].anim) goto unsupported;
+    /* pl_act.c gives normal-cancel overrides priority over chain_tbl. An
+     * override cannot name Hayato's extended nml_no >= 3 entries. */
+    {
+        NmlRuleMap rules = {0};
+        SrcPatchErr err = {0};
+        char *path = util_path_join(source, "src/pl_com.c");
+        bool ok = util_file_exists(path) && nml_cancels_read_rules(source, &rules, &err);
+        free(path);
+        const NmlRuleVec *r = nml_cancels_rules_of(&rules, data->char_id);
+        if (r) for (size_t j = 0; j + 1 < route.n; j++)
+            for (size_t k = 0; k < r->n; k++)
+                if (r->v[k].src == (steps[j].atck & 0x7f)) ok = false;
+        nml_cancels_rule_map_free(&rules);
+        src_patch_err_free(&err);
+        if (!ok) goto unsupported;
+    }
+    for (size_t j = 0; j < route.n; j++)
+        states[j] = (GenState){steps[j].group, steps[j].anim, false};
+    opts.preview = true;
+    opts.preview_fresh_entry = true;
+    opts.normal_preview = true;
+    opts.normal_group = 7; /* standing punch */
+    opts.normal_lever = 0x0400; /* KEY_BACK */
+    opts.facing = (GenOptionalInt){true, 1};
+    opts.has_held_switch = true;
+    opts.preview_release_after_command = true;
+    opts.preview_combo = &route;
+    char *old_root = util_xstrdup(gen_build_src_root());
+    gen_build_timing_clear_caches();
+    gen_build_set_src_root(source);
+    size_t log_start = code_timing_unknown_log.n;
+    RrRoutineRun run = {0};
+    bool ok = gen_build_routine_run_of(data, states, route.n, NULL, &opts, &run) &&
+              move_preview_from_run(data, &run, 0, out);
+    out->combo_guarded = ok;
+    if (!ok && reason) {
+        const char *msg = "The source did not execute the complete combo route.";
+        for (size_t i = code_timing_unknown_log.n; i > log_start; i--) {
+            const char *s = code_timing_unknown_log.v[i - 1].text;
+            if (util_startswith(s, "run:")) { msg = s; break; }
+        }
+        *reason = util_xstrdup(msg);
+    }
+    routine_run_result_free(&run);
+    gen_build_timing_clear_caches();
+    gen_build_set_src_root(old_root);
+    free(old_root);
+    while (code_timing_unknown_log.n > log_start) {
+        CtLogLine *line = &code_timing_unknown_log.v[--code_timing_unknown_log.n];
+        free(line->name);
+        free(line->text);
+    }
+    return ok ? MOVE_PREVIEW_MODELED : MOVE_PREVIEW_INTERPRETER_FAILED;
+unsupported:
+    if (reason) *reason = util_xstrdup("Target combo recipe lists only the final hit; a matching source route with no overriding cancel rule is required.");
+    return MOVE_PREVIEW_CONTEXT_REQUIRED;
+}
+
+MovePreviewStatus move_preview_build_status(const char *repo_root, const char *source_root,
+                                           const FdPlDatCharData *data, const GenRow *row,
+                                           MovePreview *out, char **reason)
+{
+    *out = (MovePreview){0};
+    if (reason) *reason = NULL;
+    const PyJson *r = row ? row->recipe : NULL, *kind = get(r, "kind");
+    if (kind && pyjson_type(kind) == PYJSON_STRING) {
+        const char *name = pyjson_get_str(kind);
+        if (!strcmp(name, "throw")) {
+            return move_preview_build_extra_throw(repo_root, source_root, data, row, out, reason);
+        }
+        if (!strcmp(name, "combo")) {
+            return combo_preview(repo_root, source_root, data, row, out, reason);
+        }
+    }
+    const PyJson *key = get(r, "key"), *macro = get(r, "macro");
+    bool kouryuu = data && data->char_id == 0x23 && kind && pyjson_type(kind) == PYJSON_STRING &&
+        ((!strcmp(pyjson_get_str(kind), "spec") && key && pyjson_type(key) == PYJSON_STRING &&
+          !strcmp(pyjson_get_str(key), "sp_kouryuu")) ||
+         (!strcmp(pyjson_get_str(kind), "assist") && macro && pyjson_type(macro) == PYJSON_STRING &&
+          !strcmp(pyjson_get_str(macro), "pl23_sp_kouryuu")));
+    bool strike = data && data->char_id == 0x38 && kind && pyjson_type(kind) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind), "spec") && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(key), "sp_strike");
+    if (!row || (!row->states.n && !kouryuu && !strike) || !kind || pyjson_type(kind) != PYJSON_STRING) {
+        if (reason) *reason = util_xstrdup("No executable move recipe for this selection.");
+        return MOVE_PREVIEW_MISSING_RECIPE;
+    }
+    if (!data) {
+        if (reason) *reason = util_xstrdup("Character animation data is unavailable.");
+        return MOVE_PREVIEW_INTERPRETER_FAILED;
+    }
+    GenRunOpts opts = gen_build_run_opts_default();
+    opts.level = number(r, "level");
+    opts.freeze = number(r, "freeze").value;
+    opts.airborne = flag(r, "air");
+    opts.facing = number(r, "facing");
+    opts.sp_type = number(r, "sp_type");
+    opts.presses = flag(r, "presses");
+    opts.act_st = number(r, "act_st");
+    opts.routine_2 = number(r, "routine_2");
+    opts.preview = true;
+    /* Exact human command handlers in s_pl15.c:139, s_pl1f.c:202,
+     * s_pl28.c:192; corresponding plXX_def.h constants. The alternate
+     * assist/two-button dispatchers must not use these values. */
+    if (!opts.sp_type.present && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind),"spec")) {
+        const char *k = pyjson_get_str(key);
+        if (data->char_id == 0x15 && !strcmp(k,"sp_daichi_catch")) opts.sp_type = (GenOptionalInt){true,0};
+        if (data->char_id == 0x1f && !strcmp(k,"sp_cheer")) opts.sp_type = (GenOptionalInt){true,5};
+        if (data->char_id == 0x28 && !strcmp(k,"sp_slash")) opts.sp_type = (GenOptionalInt){true,3};
+    }
+    /* s_pl05.c:warp_ck and jexcalibur_ck call com_sw_set; pl_com.c:1462-1465
+     * selects punch/kick and level from the accepted command bits. Only
+     * use the exact catalog variant, never infer from the animation. */
+    if (data->char_id == 0x05 && row->input && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind),"spec") &&
+        (!strcmp(pyjson_get_str(key),"sp_warp") || !strcmp(pyjson_get_str(key),"sp_jexcalibur"))) {
+        const char *button = strrchr(row->input,'+');
+        if (button && (!strcmp(button,"+LP") || !strcmp(button,"+HP"))) opts.preview_special_button = 1;
+        if (button && (!strcmp(button,"+LK") || !strcmp(button,"+HK"))) opts.preview_special_button = 2;
+    }
+    if (data->char_id == 0x22) {
+        /* char_22.json declares normal as the default and obj_flag as the
+         * form selector. Explicitly select the requested form, including
+         * the default for rows without a form qualifier. */
+        const PyJson *form = get(r, "form");
+        const char *name = row->form ? row->form :
+            form && pyjson_type(form) == PYJSON_STRING ? pyjson_get_str(form) : NULL;
+        if (!name || !*name || !strcmp(name, "normal")) opts.preview_sakura_form = 1;
+        else if (!strcmp(name, "dark")) opts.preview_sakura_form = 2;
+    }
+    opts.preview_kouryuu = kouryuu && !row->states.n;
+    opts.preview_strike = strike && !row->states.n;
+    if (opts.preview_kouryuu || opts.preview_strike) opts.preview_fresh_entry = true;
+    if (opts.preview_strike) opts.level = (GenOptionalInt){true, 0};
+    if (!strcmp(pyjson_get_str(kind), "assist")) {
+        GenOptionalInt personal = number(r, "personal");
+        if (!macro || pyjson_type(macro) != PYJSON_STRING || !personal.present || personal.value < 0 || personal.value > 2) {
+            if (reason) *reason = util_xstrdup("No executable assist selection recipe.");
+            return MOVE_PREVIEW_MISSING_RECIPE;
+        }
+        opts.assist_macro = pyjson_get_str(macro);
+        opts.assist_personal = (int)personal.value;
+    }
+    if (data->char_id == 0x05 && row->move_id && !strcmp(pyjson_get_str(kind), "followup")) {
+        if (!strcmp(row->move_id, "sp_kabe>wall_punch")) opts.preview_wall_action = 3;
+        else if (!strcmp(row->move_id, "sp_kabe>wall_kick_lk") ||
+                 !strcmp(row->move_id, "sp_kabe>wall_kick_hk")) opts.preview_wall_action = 4;
+        else if (!strcmp(row->move_id, "sp_kabe>wall_slide_kick")) opts.preview_wall_action = 6;
+        else if (!strcmp(row->move_id, "sp_kabe>wall_dash")) opts.preview_wall_action = 5;
+        else if (!strcmp(row->move_id, "sp_kabe>wall_release")) opts.preview_wall_action = 7;
+        else if (!strcmp(row->move_id, "sp_kabe>wall_climb")) opts.preview_wall_action = 1;
+    }
+    const PyJson *normal = get(r, "nml");
+    if (normal && pyjson_type(normal) == PYJSON_ARRAY && pyjson_arr_len(normal) == 3 &&
+        pyjson_type(pyjson_arr_get(normal, 0)) == PYJSON_INT &&
+        pyjson_type(pyjson_arr_get(normal, 1)) == PYJSON_INT &&
+        pyjson_type(pyjson_arr_get(normal, 2)) == PYJSON_INT) {
+        opts.normal_preview = true;
+        opts.normal_group = pyjson_get_int(pyjson_arr_get(normal, 0));
+        opts.normal_no = pyjson_get_int(pyjson_arr_get(normal, 1));
+        opts.normal_lever = pyjson_get_int(pyjson_arr_get(normal, 2));
+    }
+    if (!opts.facing.present) opts.facing = (GenOptionalInt){true, 1};
+    opts.has_held_switch = true;
+    if (opts.preview_wall_action) {
+        opts.airborne = true;
+        opts.presses = false;
+        opts.level = (GenOptionalInt){true, !strcmp(row->move_id, "sp_kabe>wall_kick_hk")};
+        /* The climb has no fixed animation length. Hold UP until the
+         * source's cling timer expires; this is one labeled route, not an
+         * assumed arbitrary duration or a claim about the DOWN route. */
+        if (opts.preview_wall_action == 1) opts.held_switch = 0x2000;
+    }
+    /* A fresh preview must not reuse cached source text after timer edits or
+     * Save. The generator uses these caches on the UI thread too. Restore its
+     * root after the preview, keeping calc_root on the real engine sources. */
+    char *old_root = util_xstrdup(gen_build_src_root());
+    gen_build_timing_clear_caches();
+    gen_build_set_src_root(source_root ? source_root : repo_root);
+    size_t log_start = code_timing_unknown_log.n;
+    RrRoutineRun run = {0};
+    GenRunOpts initial_opts = opts;
+    bool continuation_retry = false;
+retry_scenarios:
+    opts = initial_opts;
+    opts.preview_normal_continuations = continuation_retry;
+    bool ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
+    /* A released-input path may depend on an unknown rival position. Try a
+     * documented forward-held path rather than pretending to know that state. */
+    bool forward = false;
+    if (!ok && !opts.preview_wall_action && !opts.assist_macro) {
+        routine_run_result_free(&run);
+        run = (RrRoutineRun){0};
+        opts.held_switch = 0x0800;
+        forward = true;
+        ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
+    }
+    /* Keep already established paths. If an airborne recipe needs a height,
+     * try the explicit first-airborne-tick scenario from chrmove.c. */
+    bool neutral_jump = false;
+    if (!ok && opts.airborne && !opts.preview_wall_action && !opts.assist_macro) {
+        opts.preview_jump = true;
+        neutral_jump = true;
+        for (int attempt = 0; attempt < 2 && !ok; attempt++) {
+            routine_run_result_free(&run);
+            run = (RrRoutineRun){0};
+            forward = attempt != 0;
+            opts.held_switch = forward ? 0x0800 : 0;
+            ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
+        }
+    }
+    bool needs_range = false;
+    for (size_t i = log_start; !ok && opts.normal_preview && i < code_timing_unknown_log.n; i++)
+        if (strstr(code_timing_unknown_log.v[i].text, "pl_far_ck requires an explicit normal-entry range scenario"))
+            needs_range = true;
+    if (needs_range) {
+        for (unsigned range = 1; range <= 2 && !ok; range++) {
+            opts.preview_range = range;
+            for (int jump = 0; jump <= (int)opts.airborne && !ok; jump++) {
+                opts.preview_jump = jump != 0;
+                neutral_jump = opts.preview_jump;
+                for (int attempt = 0; attempt < 2 && !ok; attempt++) {
+                    routine_run_result_free(&run);
+                    run = (RrRoutineRun){0};
+                    forward = attempt != 0;
+                    opts.held_switch = forward ? 0x0800 : 0;
+                    ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
+                }
+            }
+        }
+    }
+    /* Preserve all established scenarios first. A fresh-round nonflight
+     * entry is a separate, explicitly labeled path, not a global default. */
+    if (!ok && !opts.preview_wall_action && !opts.assist_macro &&
+        strcmp(pyjson_get_str(kind), "followup") && (!opts.routine_2.present || !opts.routine_2.value)) {
+        opts.preview_fresh_entry = true;
+        opts.preview_jump = opts.airborne;
+        neutral_jump = opts.preview_jump;
+        for (unsigned range = 0; range <= (needs_range ? 2u : 0u) && !ok; range++) {
+            opts.preview_range = range;
+            for (int attempt = 0; attempt < 2 && !ok; attempt++) {
+                routine_run_result_free(&run);
+                run = (RrRoutineRun){0};
+                forward = attempt != 0;
+                opts.held_switch = forward ? 0x0800 : 0;
+                ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
+            }
+        }
+    }
+    bool needs_release = false;
+    for (size_t i = log_start; !ok && i < code_timing_unknown_log.n; i++) {
+        const char *msg = code_timing_unknown_log.v[i].text;
+        if (strstr(msg, "while the job's input presses buttons") ||
+            strstr(msg, "while the command's press is down")) needs_release = true;
+    }
+    /* pl_sub.c:766-770: a button released on the tick following the
+     * activation has neither a held bit nor a new press edge. Do not
+     * guess the original activation edge on tick one. No new presses,
+     * no held direction, and no repeated mash/release durations invented. */
+    if (!ok && needs_release && !opts.assist_macro && !opts.preview_wall_action &&
+        strcmp(pyjson_get_str(kind), "followup") && (!opts.routine_2.present || !opts.routine_2.value)) {
+        opts.preview_release_after_command = true;
+        opts.held_switch = 0;
+        forward = false;
+        for (int fresh = 0; fresh <= 1 && !ok; fresh++) {
+            opts.preview_fresh_entry = fresh || opts.preview_kouryuu || opts.preview_strike;
+            for (unsigned range = 0; range <= (needs_range ? 2u : 0u) && !ok; range++) {
+                opts.preview_range = range;
+                for (int jump = 0; jump <= (int)opts.airborne && !ok; jump++) {
+                    routine_run_result_free(&run);
+                    run = (RrRoutineRun){0};
+                    opts.preview_jump = jump != 0;
+                    neutral_jump = opts.preview_jump;
+                    ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
+                }
+            }
+        }
+    }
+    /* The two split directional-jump animation sets are selected by
+     * jump_dir in the source, not by held input after neutral takeoff.
+     * Try the actual directional takeoff table only after all previous
+     * scenarios fail, so existing established paths stay preferred. */
+    if (!ok && opts.normal_preview && opts.airborne && !opts.preview_wall_action &&
+        !opts.assist_macro && (data->char_id == 0x20 || data->char_id == 0x24)) {
+        opts = initial_opts;
+        opts.preview_normal_continuations = continuation_retry;
+        opts.preview_jump = true;
+        opts.preview_fresh_entry = true;
+        neutral_jump = false;
+        forward = false;
+        opts.held_switch = 0;
+        for (unsigned direction = 1; direction <= 2 && !ok; direction++) {
+            routine_run_result_free(&run);
+            run = (RrRoutineRun){0};
+            opts.preview_jump_direction = direction;
+            ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
+        }
+    }
+    /* These down-kick command variants select a different animation only
+     * above a source-defined height. Try the earliest eligible neutral
+     * jump tick, not an arbitrary airborne coordinate. */
+    if (!ok && initial_opts.normal_preview && initial_opts.airborne &&
+        initial_opts.normal_no == 2 && initial_opts.normal_group == 12 &&
+        (initial_opts.normal_lever & 0x1000) && !initial_opts.assist_macro) {
+        float height = 0;
+        switch (data->char_id) {
+        case 0x07: case 0x39: height = 240.0f; break; /* s_pl07.c:621, s_pl39.c:572 */
+        case 0x36: height = 80.0f * 2.142857f; break; /* s_pl36.c:361 */
+        case 0x2d: height = 88.0f * 2.142857f; break; /* s_pl2d.c:626 */
+        case 0x2e: case 0x33: case 0x37: height = 64.0f * 2.142857f; break;
+        }
+        if (height > 0) {
+            opts = initial_opts;
+            opts.preview_normal_continuations = continuation_retry;
+            opts.preview_jump = true;
+            opts.preview_fresh_entry = true;
+            opts.preview_jump_min_height = height;
+            neutral_jump = true;
+            forward = false;
+            routine_run_result_free(&run);
+            run = (RrRoutineRun){0};
+            ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
+        }
+    }
+    if (!ok && opts.normal_preview && !continuation_retry &&
+        data->char_id != 0x18 && data->char_id != 0x19 && data->char_id != 0x1a) {
+        for (size_t i = log_start; i < code_timing_unknown_log.n; i++) {
+            if (strstr(code_timing_unknown_log.v[i].text, "which the row does not list")) {
+                continuation_retry = true;
+                routine_run_result_free(&run);
+                run = (RrRoutineRun){0};
+                goto retry_scenarios;
+            }
+        }
+    }
+    if (ok) {
+        ok = move_preview_from_run(data, &run, opts.freeze, out);
+        out->forward = ok && forward;
+        out->neutral_jump = ok && neutral_jump;
+        out->high_jump = ok && opts.preview_jump_min_height > 0;
+        out->directional_jump = ok ? opts.preview_jump_direction : 0;
+        out->entry_range = ok ? opts.preview_range : 0;
+        out->wall_punch = ok && opts.preview_wall_action == 3;
+        out->wall_action = ok ? opts.preview_wall_action : 0;
+        out->assist_attack = ok && opts.assist_macro;
+        out->fresh_entry = ok && opts.preview_fresh_entry;
+        out->strike_lk = ok && opts.preview_strike;
+        out->immediate_release = ok && opts.preview_release_after_command;
+        out->sakura_form = ok ? opts.preview_sakura_form : 0;
+    }
+    if (!ok && reason) {
+        const char *msg = "The routine model could not determine a complete animation path.";
+        for (size_t i = code_timing_unknown_log.n; i > log_start; i--) {
+            const char *s = code_timing_unknown_log.v[i - 1].text;
+            if (util_startswith(s, "run:")) { msg = s; break; }
+        }
+        *reason = util_xstrdup(msg);
+    }
+    routine_run_result_free(&run);
+    gen_build_timing_clear_caches();
+    gen_build_set_src_root(old_root);
+    free(old_root);
+    /* Do not accumulate effect-model diagnostics from repeated previews. */
+    while (code_timing_unknown_log.n > log_start) {
+        CtLogLine *line = &code_timing_unknown_log.v[--code_timing_unknown_log.n];
+        free(line->name);
+        free(line->text);
+    }
+    return ok ? MOVE_PREVIEW_MODELED : MOVE_PREVIEW_INTERPRETER_FAILED;
+}
+
+bool move_preview_build(const char *repo_root, const char *source_root,
+                        const FdPlDatCharData *data, const GenRow *row,
+                        MovePreview *out, char **reason)
+{
+    return move_preview_build_status(repo_root, source_root, data, row, out, reason) == MOVE_PREVIEW_MODELED;
+}
+
+MovePreviewStatus move_preview_build_editor_status(const char *repo_root, const char *source_root,
+                                                  const FdPlDatCharData *data, const EdMove *move,
+                                                  MovePreview *out, char **reason)
+{
+    if (!move || !move->assist)
+        return move_preview_build_status(repo_root, source_root, data, move ? move->row : NULL, out, reason);
+    const FdAssistInfo *info = &move->assist->info;
+    int personal = -1;
+    for (int i = 0; i < 3; i++) if (info->slot && !strcmp(info->slot, frame_data_assist_names[i])) personal = i;
+    GenRow row = gen_row_new("Assists", move->label, move->input);
+    pyjson_obj_set(row.recipe, "kind", pyjson_new_cstr("assist"));
+    pyjson_obj_set(row.recipe, "personal", pyjson_new_int(personal));
+    if (info->macro) pyjson_obj_set(row.recipe, "macro", pyjson_new_cstr(info->macro));
+    if (info->has_level) pyjson_obj_set(row.recipe, "level", pyjson_new_int(info->level));
+    if (move->form) row.form = util_xstrdup(move->form);
+    for (size_t i = 0; i < move->states.n; i++) VEC_PUSH(&row.states, move->states.v[i]);
+    MovePreviewStatus result = move_preview_build_status(repo_root, source_root, data, &row, out, reason);
+    gen_row_free(&row);
+    return result;
+}

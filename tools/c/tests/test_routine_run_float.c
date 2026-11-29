@@ -15,6 +15,7 @@
 #include "move_catalog_src.h"
 #include "routine_run.h"
 #include "routine_run_float.h"
+#include "routine_run_priv.h"
 #include "test.h"
 #include "util.h"
 
@@ -141,6 +142,76 @@ static void test_synthetic_routines(void)
     }
 }
 
+static void test_preview_array_and_camera(void)
+{
+    static const struct { const char *init; bool ok; int ticks; } cases[] = {
+        {"Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; pl_w->timer0 = (Sint32)speed[1][0] ;", true, 5},
+        {"Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; pl_w->timer0 = (Sint32)speed[0][2] ;", false, 0},
+        {"Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; speed[0][0] = 7.0f ; pl_w->timer0 = 5 ;", false, 0},
+        {"Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[0] ; pl_w->timer0 = (Sint32)*p ;", false, 0},
+        {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[0] ; p += 2 ; p -- ; pl_w->timer0 = (Sint32)*p ;", true, 4},
+        {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[0] ; pl_w->timer0 = (Sint32)p[2] ;", false, 0},
+        {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[1] ; pl_w->timer0 = (Sint32)p[-1] ;", false, 0},
+        {"pl_w->pos.x = scr_work.eye[0].x + 10.0f ; pl_w->timer0 = 5 ;", true, 5},
+        {"pl_w->pos.x = scr_work.eye[0].x + 10.0f ; if( pl_w->pos.x > 0.0f ) pl_w->timer0 = 5 ; else pl_w->timer0 = 6 ;", false, 0},
+    };
+    for (size_t i = 0; i < N_OF(cases); i++) {
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, RRF_SRC_FMT, "sp_f", cases[i].init, "if( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;");
+        McSrc *src = move_catalog_src_from_text(sb.s, NULL);
+        RrRunOpts opts = float_opts(0);
+        RrRoutineRun res;
+        opts.preview = true;
+        bool ok = run_src(0x0d, src, "sp_f", &opts, &res);
+        if (ok != cases[i].ok) fprintf(stderr, "preview float case %zu: expected %d, got %d\n", i, cases[i].ok, ok);
+        CHECK_INT_EQ(ok, cases[i].ok);
+        if (ok) {
+            CHECK_INT_EQ(res.total, cases[i].ticks);
+            routine_run_result_free(&res);
+        }
+        code_timing_reader_caches_clear();
+        move_catalog_src_free(src);
+        sb_free(&sb);
+    }
+}
+
+static void test_preview_ground_ck(void)
+{
+    StrMap empty;
+    smap_init(&empty);
+    RrRunOpts opts = float_opts(0);
+    opts.preview = true;
+    opts.airborne = 1;
+    RrMachine *m = rr_machine_new(&empty, &empty, &empty, get_data(0x2a), &opts, routine_run_hooks());
+    CHECK_INT_EQ(rrf_preview_jump_start(m, test_root(), 0), RS_OK);
+    CalcVal arg = routine_run_val_work(m->fighter), result = calc_none();
+    CHECK(routine_run_val_eq(routine_run_work_get(m->fighter, calc_sym("size_bottom")), calc_int(0)));
+    CHECK_INT_EQ(routine_run_call_named(m, calc_sym("ground_ck"), &arg, 1, &result), RS_OK);
+    CHECK(routine_run_val_eq(result, calc_int(1)));
+    CHECK_INT_EQ(rrf_fset(m, m->fighter, "pos.y", calc_f32(1400.0f)), RS_OK);
+    CHECK_INT_EQ(routine_run_call_named(m, calc_sym("ground_ck"), &arg, 1, &result), RS_OK);
+    CHECK(routine_run_val_eq(result, calc_int(0)));
+    CHECK_INT_EQ(rrf_fset(m, m->fighter, "pos.y", calc_f32(1250.0f)), RS_OK);
+    CHECK_INT_EQ(routine_run_call_named(m, calc_sym("ground_ck"), &arg, 1, &result), RS_OK);
+    CHECK(routine_run_val_eq(result, calc_int(1)));
+    CHECK_INT_EQ(routine_run_work_set(m, m->fighter, calc_sym("size_bottom"), calc_int(16)), RS_OK);
+    CHECK_INT_EQ(routine_run_call_named(m, calc_sym("ground_ck"), &arg, 1, &result), RS_OK);
+    CHECK(routine_run_val_eq(result, calc_int(0)));
+    calc_set_add(m->fighter->poisoned, calc_sym("size_bottom"));
+    CHECK_INT_EQ(routine_run_call_named(m, calc_sym("ground_ck"), &arg, 1, &result), RS_UNKNOWN);
+    routine_run_err_clear();
+    calc_set_discard(m->fighter->poisoned, calc_sym("size_bottom"));
+    CHECK_INT_EQ(rrf_fset(m, m->fighter, "scale.y", calc_none()), RS_OK);
+    CHECK_INT_EQ(routine_run_call_named(m, calc_sym("ground_ck"), &arg, 1, &result), RS_UNKNOWN);
+    routine_run_err_clear();
+    m->preview_jump = false;
+    CHECK_INT_EQ(routine_run_call_named(m, calc_sym("ground_ck"), &arg, 1, &result), RS_UNKNOWN);
+    routine_run_err_clear();
+    rr_machine_free(m);
+    smap_free(&empty);
+}
+
 static void test_a_fused_sum_gives_none(void)
 {
     McSrc *src = move_catalog_src_from_text(RRF_FUSED_SRC, NULL);
@@ -230,6 +301,8 @@ void suite_routine_run_float(void)
     routine_run_hooks_init(&hooks, RR_STAGE_FLOAT);
     routine_run_set_hooks(&hooks);
     test_synthetic_routines();
+    test_preview_array_and_camera();
+    test_preview_ground_ck();
     test_a_fused_sum_gives_none();
     test_real_runs();
     routine_run_set_hooks(NULL);

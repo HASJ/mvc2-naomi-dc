@@ -129,6 +129,7 @@ typedef struct {
     bool has_image; /* false is None */
     uint8_t *image; /* Part 5 (malloc'ed, image_len bytes, NULL when empty) */
     size_t image_len;
+    HitBoxVec hit_boxes; /* source geometry for explicit catch previews */
 } FdPlDatCharData;
 
 void frame_data_free(FdPlDatCharData *d);

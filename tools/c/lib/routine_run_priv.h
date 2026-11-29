@@ -40,6 +40,9 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
 void rr_machine_free(RrMachine *m);
 RrStatus rr_load_row(RrMachine *m, RrWork *w, int32_t idx);
 RrStatus rr_char_set(RrMachine *m, RrWork *w, int64_t grp, int64_t no, int64_t frame);
+RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts);
+RrStatus rr_ground_throw_check(RrMachine *m, CalcVal *out);
+RrStatus rr_ground_throw_tick(RrMachine *m);
 RrStatus rr_char_move(RrMachine *m, RrWork *w, int64_t *out);
 RrStatus rr_ev_int(RrMachine *m, const char *text, CalcMap *vars, const CFunc *fn, int64_t *out);
 RrStatus rr_run_main(RrMachine *m);
@@ -66,5 +69,6 @@ RrStatus rr_c_air_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal
 PyRe *rr_assign_re(void);
 PyRe *rr_step_re(void);
 bool rr_is_keyword(const char *name);
+RrStatus rr_record_freeze_tick(RrMachine *m);
 
 #endif

@@ -777,6 +777,465 @@ static void test_guarded_pass(void)
     }
 }
 
+static void test_void_pointer_locals(void)
+{
+    char *code = make_shape_src("\tpl_w->timer0 = 4 ;",
+                                "\tvoid *unused, *alias = pl_w ;\n"
+                                "\tunused = alias ;\n"
+                                "\tif( unused == 0 ) pl_w->timer0 = 1 ;", NULL);
+    RrRoutineRun res;
+    CHECK(run_synth(0x0D, code, "sp_a", NULL, &res));
+    CHECK_INT_EQ(res.total, 4);
+    routine_run_result_free(&res);
+    free(code);
+}
+
+static void test_explicit_held_switch(void)
+{
+    char *code = make_shape_src("\tpl_w->timer0 = 20 ;",
+                                "\tif( pl_w->timer0 == 2 && ( pl_w->pl_sw_new & 0x0800 ) ) pl_w->timer0 = 1 ;", NULL);
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 20);
+    routine_run_result_free(&res);
+    opts.has_held_switch = true;
+    opts.held_switch = 0x0800;
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 19);
+    routine_run_result_free(&res);
+    free(code);
+}
+
+static void test_preview_whiff_helpers(void)
+{
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    const char *cases[] = {
+        "PLAYER_WORK *em = pl_catch_ck( pl_w ); if( em ) pl_w->timer0 = 1 ;",
+        "PLAYER_WORK *em = pl_catch_ck2( pl_w ); if( em != 0 ) pl_w->timer0 = 1 ;",
+        "armor_set( pl_w, 10, 30, 60 ); if( pl_w->armor_timer != 10 || pl_w->armor_hit_flag || pl_w->armor_cnt || pl_w->armor_time != 30 || pl_w->armor_max != 60 ) pl_w->timer0 = 1 ;",
+        "Timer_Gauge_Set( pl_w, &pl_w->timer0, 0 ); scr_excep_clr();",
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        char *code = make_shape_src("pl_w->timer0 = 4 ;", cases[i], NULL);
+        opts.preview = false;
+        CHECK(!run_synth(0x0D, code, "sp_a", &opts, &res));
+        routine_run_result_free(&res);
+        opts.preview = true;
+        CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+        CHECK_INT_EQ(res.total, 4);
+        routine_run_result_free(&res);
+        free(code);
+    }
+    char *code = make_shape_src("pl_w->timer0 = 4 ;", "armor_set( pl_w, 10, 0, 0 ); if(pl_w->armor_time != 50 || pl_w->armor_max != 60) pl_w->timer0 = 1;", NULL);
+    opts.preview_source_root = test_root();
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 4);
+    routine_run_result_free(&res);
+    opts.preview_source_root = "nonexistent-test-root";
+    CHECK(!run_synth(0x0D, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+}
+
+static void test_preview_direct_flash(void)
+{
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    const char *calls[] = {"pl_hyper_flash( pl_w, 0, 1 );", "pl_hyper_flash3( pl_w, 0 );"};
+    opts.has_freeze = true;
+    opts.freeze = 5;
+    for (size_t i = 0; i < sizeof calls / sizeof *calls; i++) {
+        StrBuf init;
+        sb_init(&init);
+        sb_printf(&init, "pl_w->timer0 = 4 ; %s", calls[i]);
+        char *code = make_shape_src(init.s, "if( pl_w->hyper_bg != 1 || pl_w->hyper_bg_tm != 16 ) pl_w->timer0 = 1 ;", NULL);
+        opts.preview = false;
+        CHECK(!run_synth(0x0D, code, "sp_a", &opts, &res));
+        routine_run_result_free(&res);
+        opts.preview = true;
+        CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+        CHECK_INT_EQ(res.total, 4);
+        CHECK_INT_EQ(res.freeze_ticks.n, 5);
+        routine_run_result_free(&res);
+        free(code);
+        sb_free(&init);
+    }
+}
+
+static void test_preview_fabs(void)
+{
+    RrHooks hooks, *saved = routine_run_hooks();
+    routine_run_hooks_init(&hooks, RR_STAGE_FLOAT);
+    routine_run_set_hooks(&hooks);
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    char *code = make_shape_src("pl_w->timer0 = 4 ; pl_w->spd.x = -2.5f ;",
+                                "if( fabs( pl_w->spd.x ) != 2.5 ) pl_w->timer0 = 1 ;", NULL);
+    CHECK(!run_synth(0x0D, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    opts.preview = true;
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 4);
+    routine_run_result_free(&res);
+    free(code);
+    routine_run_set_hooks(saved);
+    routine_run_hooks_free(&hooks);
+}
+
+static void test_preview_chain_pointer_tables(void)
+{
+    const char *tables = "static Sint8 lp_tbl[4] = { 1, 2, 0, 2 };\n"
+                         "static Sint8 hp_tbl[4] = { -1, -1, -1, 2 };\n"
+                         "static Sint8 *atck_tbl[2] = { lp_tbl, hp_tbl };\n"
+                         "static Sint8 *nml_tbl[2] = { lp_tbl, missing };\n"
+                         "static Sint8 *jump_tbl[2] = { lp_tbl, hp_tbl };\n"
+                         "static Sint8 *nml_atck_tbl[2] = { lp_tbl, hp_tbl };\n"
+                         "static Sint8 *jump_atck_tbl[2] = { hp_tbl, lp_tbl };\n";
+    StrMap nums = csrc_parse_int_tables(tables);
+    StrMap pointers = csrc_parse_chain_ptr_tables(tables, &nums);
+    SmapVal value;
+    CHECK(!smap_get(&nums, "atck_tbl", NULL));
+    CHECK(smap_get(&pointers, "atck_tbl", &value));
+    CHECK(!smap_get(&pointers, "nml_tbl", NULL));
+    CHECK(smap_get(&pointers, "jump_tbl", NULL));
+    CHECK(smap_get(&pointers, "nml_atck_tbl", NULL));
+    CHECK(smap_get(&pointers, "jump_atck_tbl", NULL));
+    if (smap_get(&pointers, "atck_tbl", &value)) {
+        smap_set(&nums, "atck_tbl", value);
+        RrRunOpts opts = routine_run_opts_default();
+        RrRoutineRun res;
+        opts.preview = true;
+        opts.int_tables = &nums;
+        char *code = make_shape_src("pl_w->timer0 = 4 ;",
+            "pl_w->chain_tbl = atck_tbl[1]; if( atck_tbl[1][0] != -1 ) pl_w->timer0 = 1 ;", NULL);
+        CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+        CHECK_INT_EQ(res.total, 4);
+        routine_run_result_free(&res);
+        free(code);
+        smap_del(&nums, "atck_tbl");
+    }
+    csrc_int_tables_free(&pointers);
+    csrc_int_tables_free(&nums);
+}
+
+static void test_preview_goto(void)
+{
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    char *code = make_shape_src("pl_w->timer0 = 99; goto enter; if(0) { pl_w->timer0 = 88; enter: pl_w->timer0 = 3; }", "", NULL);
+    CHECK(!run_synth(0x0D, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    opts.preview = true;
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 3);
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("pl_w->timer0 = 4;", "if(pl_w->timer0 >= 3) goto skip; pl_w->timer0 = 1; skip: ;", NULL);
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 3);
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("goto inner; while(0) { inner: pl_w->timer0 = 3; }", "", NULL);
+    CHECK(!run_synth(0x0D, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+}
+
+static void test_preview_integer_pointers(void)
+{
+    const char *tables = "static Sint32 rates[4] = { 7, 0xfffffffe, 5, 3 };\n"
+                         "static Sint16 offsets[3] = { 9, 0xfffe, 4 };\n"
+                         "static Sint8 chain[4] = { 4, 0xff, 6, 2 };\n";
+    const char *init = "Sint32 *p; Sint16 *q; Sint32 first; p = rates; p += 1; q = &offsets[1]; "
+                       "first = *p++; pl_w->timer0 = first + *p + *q + q[1];";
+    char *code = make_shape_src(init, "", tables);
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    opts.preview = true;
+    CHECK(run_synth(0x0d, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 5);
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("Sint32 *p = &rates[4]; pl_w->timer0 = *p;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("Sint32 *p = rates; p--; pl_w->timer0 = 3;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("Sint16 *p = rates; pl_w->timer0 = *p;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("Sint32 *p = &rates[pl_w->timer1]; pl_w->timer0 = *p;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+
+    code = make_shape_src("Sint8 *p; p = &chain[1]; pl_w->chain_tbl = p; "
+                          "if(!pl_w->chain_tbl || pl_w->chain_tbl == NULL || pl_w->chain_tbl != p) return; "
+                          "pl_w->timer0 = *pl_w->chain_tbl + pl_w->chain_tbl[1];", "", tables);
+    CHECK(run_synth(0x0d, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 5);
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("Sint16 *p = chain; pl_w->timer0 = *p;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("Sint8 *p = &chain[4]; pl_w->timer0 = *p;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+
+    code = make_shape_src("pl_w->chain_tbl = chain; pl_w->chain_tbl = NULL; "
+                          "if(!pl_w->chain_tbl) pl_w->timer0 = 3;", "", tables);
+    CHECK(run_synth(0x0d, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 3);
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("pl_w->chain_tbl = rates; pl_w->timer0 = 3;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("pl_w->chain_tbl = chain; pl_w->chain_tbl[0] = 3; pl_w->timer0 = 3;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("pl_w->chain_tbl = chain; pl_w->timer0 = pl_w->chain_tbl[4];", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("Sint8 *p = 1; pl_w->timer0 = 3;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("pl_w->chain_tbl = chain; pl_w->chain_tbl = pl_w->timer1; "
+                          "if(!pl_w->chain_tbl) pl_w->timer0 = 3;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+
+    const char *aliases = "static Sint32 a[8] = { 0,1,2,3,4,5,6,7 };\n"
+                          "static Sint32 b[8] = { 7,6,5,4,3,2,1,0 };\n"
+                          "static Sint32 *tornado_spd_tbl[2] = { a, b };\n"
+                          "static Sint16 c[12] = { 0,1,2,3,4,5,6,7,8,9,10,11 };\n"
+                          "static Sint32 *smash_spd_tbl[2] = { c, c };\n";
+    StrMap nums = csrc_parse_int_tables(aliases);
+    StrMap ptrs = csrc_parse_chain_ptr_tables(aliases, &nums);
+    SmapVal v;
+    CHECK(smap_get(&ptrs, "tornado_spd_tbl", &v));
+    CHECK(!smap_get(&ptrs, "smash_spd_tbl", NULL));
+    if (smap_get(&ptrs, "tornado_spd_tbl", &v)) {
+        smap_set(&nums, "tornado_spd_tbl", v);
+        opts.int_tables = &nums;
+        code = make_shape_src("Sint32 *p = tornado_spd_tbl[1]; p += 2; pl_w->timer0 = *p;", "", NULL);
+        CHECK(run_synth(0x0d, code, "sp_a", &opts, &res));
+        CHECK_INT_EQ(res.total, 5);
+        routine_run_result_free(&res);
+        free(code);
+        smap_del(&nums, "tornado_spd_tbl");
+    }
+    csrc_int_tables_free(&ptrs);
+    csrc_int_tables_free(&nums);
+}
+
+static void test_preview_nested_return(void)
+{
+    const char *helper = "static int inner( PLAYER_WORK *pl_w )\n{\n return 5;\n}\n"
+                         "static int outer( PLAYER_WORK *pl_w )\n{\n return inner(pl_w);\n}\n";
+    char *code = make_shape_src("pl_w->timer0 = outer(pl_w);", "", helper);
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    opts.preview = true;
+    CHECK(run_synth(0x0d, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 5);
+    routine_run_result_free(&res);
+    free(code);
+}
+
+static void test_preview_entry_range(void)
+{
+    RrHooks hooks, *saved = routine_run_hooks();
+    routine_run_hooks_init(&hooks, RR_STAGE_FLOAT);
+    routine_run_set_hooks(&hooks);
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    char *code = make_shape_src("pl_w->timer0 = 4 ; if( pl_far_ck( pl_w, 5.0f ) ) pl_w->timer0 = 7 ;", "", NULL);
+    opts.normal_init = "a_init";
+    opts.preview = true;
+    CHECK(!run_synth(0x0D, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    for (unsigned range = 1; range <= 2; range++) {
+        opts.preview_range = range;
+        CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+        CHECK_INT_EQ(res.total, range == 1 ? 4 : 7);
+        routine_run_result_free(&res);
+    }
+    free(code);
+    code = make_shape_src("pl_w->timer0 = 4 ; if( pl_far_xy_ck( pl_w, 5.0f, 10.0f ) ) pl_w->timer0 = 7 ;", "", NULL);
+    for (unsigned range = 1; range <= 2; range++) {
+        opts.preview_range = range;
+        CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+        CHECK_INT_EQ(res.total, range == 1 ? 4 : 7);
+        routine_run_result_free(&res);
+    }
+    free(code);
+    code = make_shape_src("pl_w->timer0 = 4 ;", "if( pl_far_ck( pl_w, 5.0f ) ) pl_w->timer0 = 1 ;", NULL);
+    CHECK(!run_synth(0x0D, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    routine_run_set_hooks(saved);
+    routine_run_hooks_free(&hooks);
+}
+
+static void test_preview_jump_physics(void)
+{
+    RrHooks hooks, *saved = routine_run_hooks();
+    routine_run_hooks_init(&hooks, RR_STAGE_FLOAT);
+    routine_run_set_hooks(&hooks);
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    opts.preview = true;
+    opts.preview_jump = true;
+    opts.preview_source_root = test_root();
+    opts.airborne = 1;
+    opts.has_facing = true;
+    opts.facing = 1;
+    opts.has_act_st = true;
+    opts.act_st = 20;
+    /* Hulk's neutral row in chrmove.c: 2048 / -96. The two calls
+     * must move only once, with position updated before velocity. */
+    char *code = make_shape_src("pl_w->timer0 = 4 ;",
+        "pl_jump_move( pl_w ); pl_jump_move( pl_w ); pl_sjump_top_ck( pl_w );"
+        "if( pl_w->timer0 == 4 && ( pl_w->pos.y != 2048 * 2.142857f / 256.0f ||"
+        "pl_w->spd.y != 2048 * 2.142857f / 256.0f + -96 * 2.142857f / 256.0f ) ) pl_w->timer0 = 1 ;", NULL);
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 4);
+    routine_run_result_free(&res);
+    free(code);
+    /* y after nine steps is -44, crossing the normal whiff threshold
+     * of -20 dots, whereas ground level was crossed on step five. */
+    code = make_shape_src("pl_w->timer0 = 100 ; pl_w->pos.y = 10.0f ; pl_w->spd.y = -2.0f ; pl_w->acc.y = -1.0f ;",
+        "pl_jump_move( pl_w ); pl_jump_move( pl_w ); if( pl_land_ck( pl_w ) ) pl_land_set( pl_w );", NULL);
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 9);
+    routine_run_result_free(&res);
+    opts.preview = false;
+    CHECK(!run_synth(0x0D, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    routine_run_set_hooks(saved);
+    routine_run_hooks_free(&hooks);
+}
+
+static void test_preview_freeze(void)
+{
+    char *code = make_shape_src("\tpl_w->timer0 = 20 ;\n\tpl_hyper_start( pl_w ) ;", "", NULL);
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun ordinary, preview;
+    opts.has_freeze = true;
+    opts.freeze = 5;
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &ordinary));
+    opts.preview = true;
+    CHECK(run_synth(0x0D, code, "sp_a", &opts, &preview));
+    CHECK_INT_EQ(ordinary.freeze_ticks.n, 0);
+    CHECK_INT_EQ(preview.freeze_ticks.n, 5);
+    CHECK_INT_EQ(preview.total, ordinary.total);
+    CHECK_INT_EQ(preview.ticks.n, ordinary.ticks.n);
+    CHECK_INT_EQ(preview.uncounted.n, ordinary.uncounted.n);
+    for (size_t i = 0; i < preview.freeze_ticks.n && preview.ticks.n; i++) {
+        CHECK_INT_EQ(preview.freeze_ticks.v[i].tick, 1);
+        CHECK_INT_EQ(preview.freeze_ticks.v[i].row, preview.ticks.v[0].row);
+    }
+    routine_run_result_free(&ordinary);
+    routine_run_result_free(&preview);
+    free(code);
+}
+
+static void test_preview_hold_row(void)
+{
+    const FdPlDatCharData *data = get_data(0x0d);
+    int64_t row = -1;
+    CHECK(frame_data_map_get(&data->start, frame_data_ga_key(21, 0), &row));
+    CHECK(row >= 0 && (size_t)row < data->rows.n);
+    if (row < 0 || (size_t)row >= data->rows.n) return;
+    CGFrame *f = &cached_data[0x0d]->rows.v[row];
+    int64_t saved = f->ctr;
+    f->ctr = 255;
+    char *code = make_shape_src("\tpl_w->timer0 = 20 ;", "", NULL);
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun run = {0};
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &run));
+    routine_run_result_free(&run);
+    opts.preview = true;
+    CHECK(run_synth(0x0d, code, "sp_a", &opts, &run));
+    CHECK_INT_EQ(run.total, 20);
+    CHECK_INT_EQ(run.ticks.n, 20);
+    for (size_t i = 0; i < run.ticks.n; i++) CHECK_INT_EQ(run.ticks.v[i].row, row);
+    routine_run_result_free(&run);
+    f->ctr = saved;
+    free(code);
+}
+
+static void test_gamma_crush_preview(void)
+{
+    McSrc *src = load_char_src(0x0D);
+    StrMap consts = build_consts(0x0D, src);
+    StrMap defs = routine_run_file_defines(src->stripped);
+    RrHooks full, *saved = routine_run_hooks();
+    RrRunOpts opts = routine_run_opts_default();
+    RrRoutineRun res;
+    bool ok = false;
+    routine_run_hooks_init(&full, RR_STAGE_FULL);
+    routine_run_set_hooks(&full);
+    opts.preview = true;
+    opts.has_freeze = true;
+    opts.freeze = 45;
+    opts.has_facing = true;
+    opts.facing = 1;
+    opts.airborne = 0;
+    opts.main = "pl0d_main";
+    opts.int_tables = &src->int_tables;
+    opts.file_defs = &defs;
+    CHECK_INT_EQ(routine_run_run(&src->funcs, &src->tables, &consts, get_data(0x0D), "sp_crush",
+                                 &opts, &ok, &res), RS_OK);
+    CHECK(!ok); /* neutral direction would require opponent position */
+    routine_run_result_free(&res);
+    opts.has_held_switch = true;
+    opts.held_switch = 0x0800;
+    CHECK_INT_EQ(routine_run_run(&src->funcs, &src->tables, &consts, get_data(0x0D), "sp_crush",
+                                 &opts, &ok, &res), RS_OK);
+    CHECK(ok);
+    CHECK_INT_EQ(res.total, 149);
+    CHECK_INT_EQ(res.ticks.n, 149);
+    CHECK_INT_EQ(res.freeze_ticks.n, 45);
+    CHECK_INT_EQ(res.states.n, 4);
+    if (res.states.n == 4) {
+        const int anims[] = {0, 1, 4, 5};
+        const int ticks[] = {1, 50, 99, 134};
+        for (size_t i = 0; i < 4; i++) {
+            CHECK_INT_EQ(res.states.v[i].group, 22);
+            CHECK_INT_EQ(res.states.v[i].anim, anims[i]);
+            CHECK_INT_EQ(res.states.v[i].tick, ticks[i]);
+        }
+    }
+    routine_run_result_free(&res);
+    routine_run_set_hooks(saved);
+    routine_run_hooks_free(&full);
+    routine_run_defines_free(&defs);
+    smap_free(&consts);
+    code_timing_reader_caches_clear();
+    move_catalog_src_free(src);
+}
+
 void suite_routine_run(void)
 {
     RrHooks core_hooks;
@@ -793,6 +1252,20 @@ void suite_routine_run(void)
     test_shapes_and_round9_synth();
     test_real_runs();
     test_guarded_pass();
+    test_void_pointer_locals();
+    test_explicit_held_switch();
+    test_preview_whiff_helpers();
+    test_preview_direct_flash();
+    test_preview_fabs();
+    test_preview_chain_pointer_tables();
+    test_preview_goto();
+    test_preview_integer_pointers();
+    test_preview_nested_return();
+    test_preview_entry_range();
+    test_preview_jump_physics();
+    test_preview_freeze();
+    test_preview_hold_row();
+    test_gamma_crush_preview();
 
     routine_run_set_hooks(NULL);
     routine_run_hooks_free(&core_hooks);

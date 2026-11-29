@@ -82,6 +82,7 @@ struct CItem {
     char *text;
     CItem *items;
     size_t n;
+    unsigned pointer_bits; /* reviewed signed integer element width; zero otherwise */
 };
 
 /* _brace_items: the items of a `{ ... }` body (the text between the outer braces). The result is a list. */
@@ -89,6 +90,9 @@ CItem csrc_brace_items(const char *body);
 void csrc_item_free(CItem *it); /* frees what the item owns, not the item itself */
 /* parse_int_tables: name -> CItem* (each a list), in source order. */
 StrMap csrc_parse_int_tables(const char *stripped);
+/* Preview-only aliases used by the normal attack chain tables. Only accept
+ * arrays of pointers to known integer arrays; returned items are owned. */
+StrMap csrc_parse_chain_ptr_tables(const char *stripped, const StrMap *int_tables);
 void csrc_int_tables_free(StrMap *tables);
 
 /* ---- expression evaluation ---- */

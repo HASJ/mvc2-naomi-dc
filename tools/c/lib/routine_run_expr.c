@@ -28,7 +28,7 @@ PyRe *rr_decl_re(void)
 {
     return pyre_cached("^\\s*(?:(?:static|const|register)\\s+)*"
                        "(?P<type>Sint8|Uint8|Sint16|Uint16|Sint32|Uint32|int|short|char|long|unsigned|signed|Float|float|double|VEC3"
-                       "|PLAYER_WORK|COL_WORK|[A-Z0-9_]+_LOCAL_W)\\b"
+                       "|PLAYER_WORK|COL_WORK|[A-Z0-9_]+_LOCAL_W|void(?=\\s*\\*))\\b"
                        "(?P<rest>[\\s*].*)$",
                        PYRE_S);
 }

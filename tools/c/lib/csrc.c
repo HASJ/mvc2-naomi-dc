@@ -26,7 +26,7 @@ static const ReDef *re_defs(size_t *n)
         {"_FUNC_HEAD_RE", "^(?:static\\s+)?(?:const\\s+)?[A-Za-z_][\\w \\t\\*]*?[ \\t\\*](\\w+)\\s*\\(", 0, &g_res.func_head},
         {"_TABLE_HEAD_RE", "\\(\\s*\\*\\s*(\\w+)\\s*(?:\\[[^\\]]*\\]\\s*)+\\)\\s*\\([^)]*\\)\\s*=\\s*\\{", 0, &g_res.table_head},
         {"_INT_TABLE_RE",
-         "(?:static\\s+)?(?:const\\s+)?(?:Uint8|Uint16|Uint32|Sint8|Sint16|Sint32|int|short|char|long|unsigned(?:\\s+\\w+)?)"
+         "(?:static\\s+)?(?:const\\s+)?(Uint8|Uint16|Uint32|Sint8|Sint16|Sint32|int|short|char|long|unsigned(?:\\s+\\w+)?)"
          "\\s+(\\w+)\\s*(?:\\[[^\\]]*\\]\\s*)+=\\s*\\{",
          0, &g_res.int_table},
         {"_TOKEN_RE",
@@ -515,12 +515,13 @@ void csrc_item_free(CItem *it)
     it->items = NULL;
     it->text = NULL;
     it->n = 0;
+    it->pointer_bits = 0;
 }
 
 CItem csrc_brace_items(const char *body)
 {
     StrList parts = csrc_split_top_level(body, ',');
-    CItem list = {NULL, NULL, 0};
+    CItem list = {0};
     if (parts.n) list.items = util_xcalloc(parts.n, sizeof *list.items);
     for (size_t i = 0; i < parts.n; i++) {
         const char *p = parts.v[i];
@@ -551,6 +552,13 @@ void csrc_int_tables_free(StrMap *tables)
     smap_free(tables);
 }
 
+static void mark_pointer_width(CItem *item, unsigned bits)
+{
+    if (item->text) return;
+    item->pointer_bits = bits;
+    for (size_t i = 0; i < item->n; i++) mark_pointer_width(&item->items[i], bits);
+}
+
 StrMap csrc_parse_int_tables(const char *stripped)
 {
     const CsrcRegexes *r = csrc_res();
@@ -562,17 +570,80 @@ StrMap csrc_parse_int_tables(const char *stripped)
         int64_t start = pyre_m_end(m, 0) - 1;
         int64_t end = csrc_match_brace(stripped, start);
         char *body = slice(stripped, start + 1, end);
-        char *name = pyre_m_group(m, 1);
+        char *type = pyre_m_group(m, 1), *name = pyre_m_group(m, 2);
         CItem *item = util_xmalloc(sizeof *item);
         SmapVal old;
         *item = csrc_brace_items(body);
+        if (!strcmp(type, "Sint8")) mark_pointer_width(item, 8);
+        else if (!strcmp(type, "Sint16")) mark_pointer_width(item, 16);
+        else if (!strcmp(type, "Sint32")) mark_pointer_width(item, 32);
         if (smap_get(&out, name, &old)) {
             csrc_item_free(old.p);
             free(old.p);
         }
         smap_set(&out, name, smap_val_p(item));
         free(name);
+        free(type);
         free(body);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(iter);
+    return out;
+}
+
+StrMap csrc_parse_chain_ptr_tables(const char *stripped, const StrMap *int_tables)
+{
+    StrMap out;
+    PyRe *re = pyre_cached("\\bstatic\\s+(Sint8|Sint16|Sint32)\\s*\\*\\s*(atck_tbl|nml_tbl|jump_tbl|nml_atck_tbl|jump_atck_tbl|tornado_spd_tbl|smash_spd_tbl|cpu_tbl|cpu_beat_tbl)\\s*\\[\\s*(\\d+)\\s*\\]\\s*=\\s*\\{", 0);
+    PyReIter *iter = pyre_finditer(re, stripped, 0, PYRE_END);
+    PyReMatch *m;
+    smap_init(&out);
+    while ((m = pyre_iter_next(iter)) != NULL) {
+        int64_t start = pyre_m_end(m, 0) - 1, end = csrc_match_brace(stripped, start);
+        char *type = pyre_m_group(m, 1), *name = pyre_m_group(m, 2), *size = pyre_m_group(m, 3);
+        bool speed = !strcmp(name, "tornado_spd_tbl") || !strcmp(name, "smash_spd_tbl");
+        bool cpu = !strcmp(name, "cpu_tbl") || !strcmp(name, "cpu_beat_tbl");
+        size_t width = speed ? (!strcmp(name, "tornado_spd_tbl") ? 8 : 12) : 4;
+        if (end > start) {
+            char *body = slice(stripped, start + 1, end);
+            CItem *item = util_xmalloc(sizeof *item);
+            *item = csrc_brace_items(body);
+            bool valid = item->n > 0 && item->n == strtoul(size, NULL, 10) &&
+                         !strcmp(type, cpu ? "Sint16" : speed ? "Sint32" : "Sint8") && (!cpu || item->n == 4);
+            for (size_t i = 0; valid && i < item->n; i++) {
+                SmapVal alias;
+                const char *target = item->items[i].text;
+                valid = target && smap_get(int_tables, target, &alias) &&
+                        ((CItem *)alias.p)->pointer_bits == (cpu ? 16u : speed ? 32u : 8u);
+                if (valid) {
+                    CItem *a = alias.p;
+                    valid = cpu ? a->n > 0 && a->n % 2 == 0 : a->n == width;
+                    if (cpu) for (size_t j = 0; valid && j < a->n; j++) valid = a->items[j].text != NULL;
+                }
+                /* Speed aliases must refer to actual Sint32 arrays, not
+                 * an arbitrary equal-length table with different element type. */
+                if (valid && speed) {
+                    PyReMatch *id = pyre_match(pyre_cached("^[A-Za-z_]\\w*$", 0), target, 0, PYRE_END);
+                    valid = id != NULL;
+                    pyre_match_free(id);
+                    if (valid) {
+                        StrBuf pat;
+                        sb_init(&pat);
+                        sb_printf(&pat, "\\bstatic\\s+(?:const\\s+)?Sint32\\s+%s\\s*\\[\\s*%zu\\s*\\]\\s*=\\s*\\{", target, width);
+                        PyReMatch *decl = pyre_search(pyre_cached(pat.s, 0), stripped, 0, PYRE_END);
+                        valid = decl != NULL;
+                        pyre_match_free(decl);
+                        sb_free(&pat);
+                    }
+                }
+            }
+            if (valid && !smap_get(&out, name, NULL)) smap_set(&out, name, smap_val_p(item));
+            else { csrc_item_free(item); free(item); }
+            free(body);
+        }
+        free(name);
+        free(type);
+        free(size);
         pyre_match_free(m);
     }
     pyre_iter_free(iter);
