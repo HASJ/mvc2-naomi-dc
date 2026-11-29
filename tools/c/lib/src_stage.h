@@ -96,8 +96,8 @@ bool src_stage_ops_equal(const SrcStageOp *a, size_t na, const SrcStageOp *b, si
 
 /* SrcStage(repo_root, char_id): a new mirror with copies of the stage files that exist. False with *err on failure. */
 bool src_stage_open(SrcStage *st, const char *repo_root, int64_t char_id, SrcPatchErr *err);
-/* reset: copy the real files again and replay ops on them (n 0: drop every staged edit). ops may be st's own. False at
- * the first op that fails, the ops before it staged, as in the Python. */
+/* reset: copy the real files into a new mirror and replay ops (n 0: drop every staged edit). ops may be st's own.
+ * On failure the old mirror and staged ops are preserved; on success the new stage replaces the old one. */
 bool src_stage_reset(SrcStage *st, const SrcOp *ops, size_t n, SrcPatchErr *err);
 /* close: remove the mirror and free the stage. */
 void src_stage_close(SrcStage *st);

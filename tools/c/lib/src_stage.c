@@ -6,6 +6,7 @@
 
 #include "backup_git.h"
 #include "pyfloat.h"
+#include "sha256.h"
 #include "src_stage.h"
 
 const char *const src_stage_kinds[SRC_STAGE_N_KINDS] = {"assist", "unison", "counter", "offset",
@@ -62,6 +63,43 @@ bool src_stage_run_op(const char *root, int64_t char_id, const SrcOp *op, StrLis
     const char *k = op->kind;
     SrcPatchSlot slot = SRC_PATCH_SLOT_NAME(op->key);
     clear_err(err);
+    if (!strcmp(k, "restore-file")) {
+        /* Internal undo rebase operation. Its before-image hash prevents
+         * overwriting edits made outside the editor since the last Save. */
+        StrList paths = src_stage_stage_files(char_id);
+        bool allowed = false;
+        for (size_t i = 0; i < paths.n; i++)
+            if (!strcmp(paths.v[i], op->key)) allowed = true;
+        strlist_free(&paths);
+        strlist_free(written);
+        if (!allowed || !op->macro || strlen(op->macro) < 65 || op->macro[64] != '\n')
+            return src_patch_fail(err, "Invalid source undo image");
+        char *path = backup_git_path_join(root, op->key);
+        size_t n = 0;
+        unsigned char *old = util_read_bytes(path, &n);
+        char hash[65] = {0};
+        if (old) sha256_hex_of(old, n, hash);
+        const char *desired = op->macro + 65;
+        size_t desired_n = strlen(desired);
+        bool equal = old && n == desired_n && !memcmp(old, desired, n);
+        bool matches = old && !strncmp(hash, op->macro, 64);
+        free(old);
+        if (!matches) {
+            bool ok = src_patch_fail(err, "Source changed since the saved baseline: %s", path);
+            free(path);
+            return ok;
+        }
+        if (!equal) {
+            if (!util_write_bytes(path, desired, desired_n)) {
+                bool ok = fail_os(err, "write", path);
+                free(path);
+                return ok;
+            }
+            strlist_push(written, path);
+        }
+        free(path);
+        return true;
+    }
     if (!strcmp(k, "assist"))
         return src_patch_set_assist(root, char_id, slot, op->macro, op->level, op->twin, written, err);
     if (!strcmp(k, "unison"))
@@ -416,21 +454,21 @@ bool src_stage_apply(SrcStage *st, const SrcOp *op, StrList *written, SrcPatchEr
 
 bool src_stage_reset(SrcStage *st, const SrcOp *ops, size_t n, SrcPatchErr *err)
 {
-    SrcStageOp *copies = n ? calloc(n, sizeof *copies) : NULL;
+    SrcStage next;
     StrList w = {0};
-    bool ok;
-    if (n && !copies) util_die("out of memory");
-    for (size_t i = 0; i < n; i++) copies[i] = op_copy(&ops[i]); /* ops may be st->ops */
     clear_err(err);
-    ok = copy_files(st, err);
-    if (ok) { /* the Python's _copy_files raises before the ops and touched are cleared */
-        src_stage_ops_free(&st->ops);
-        strlist_free(&st->touched);
+    bool ok = src_stage_open(&next, st->repo_root, st->char_id, err);
+    for (size_t i = 0; i < n && ok; i++) {
+        strlist_free(&w);
+        ok = src_stage_apply(&next, &ops[i], &w, err);
     }
-    for (size_t i = 0; i < n && ok; i++) ok = src_stage_apply(st, &copies[i].op, &w, err);
-    for (size_t i = 0; i < n; i++) op_free(&copies[i]);
-    free(copies);
     strlist_free(&w);
+    if (ok) {
+        src_stage_close(st);
+        *st = next;
+    } else if (next.repo_root) {
+        src_stage_close(&next);
+    }
     return ok;
 }
 
