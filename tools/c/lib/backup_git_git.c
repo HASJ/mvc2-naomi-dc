@@ -3,10 +3,13 @@
 #include "backup_git.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 
 #include "backup_git_priv.h"
 #include "constants.h"
+#include "mod_version.h"
 #include "proc.h"
 #include "pyre.h"
 
@@ -71,6 +74,7 @@ static bool git_run(const char *root, const char *const *args, size_t nargs, Git
     opt.env = (const char *const *)env.v;
     opt.nenv = env.n;
     opt.timeout_ms = backup_git_timeout_ms;
+    opt.kill_tree_on_close = true;
     ok = proc_run(argv, nargs + 3, &opt, &res, &perr, &werr);
     if (!ok) {
         bg_err_set(err, bg_oserror_class(werr), false, "[WinError %lu] git could not be started: %s", werr,
@@ -378,6 +382,35 @@ static char *fail_text(const GitRun *r)
     return bg_ustrip(r->out);
 }
 
+/* The legacy CLI stays useful for ordinary repositories, but cannot bypass the mod's
+ * versioning contract by omitting VERSION from its selection or staging its deletion. */
+static bool generic_commit_allowed(const char *root, bool *allowed, BackupGitErr *err)
+{
+    char *path = backup_git_path_join(root, "VERSION");
+    wchar_t *wide = bg_wide(path);
+    DWORD a = GetFileAttributesW(wide), e = GetLastError();
+    free(wide);
+    free(path);
+    *allowed = false;
+    if (a != INVALID_FILE_ATTRIBUTES || (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND)) return true;
+    GitRun r;
+    const char *const tracked[] = {"ls-files", "--", "VERSION"};
+    if (!git_run(root, tracked, 3, &r, err)) return false;
+    bool absent = r.code == 0 && !r.out[0];
+    git_run_free(&r);
+    if (!absent) return true;
+    const char *const head[] = {"rev-parse", "--verify", "HEAD"};
+    if (!git_run(root, head, 3, &r, err)) return false;
+    bool has_head = r.code == 0;
+    git_run_free(&r);
+    if (!has_head) { *allowed = true; return true; } /* ordinary unborn repository */
+    const char *const tree[] = {"ls-tree", "HEAD", "--", "VERSION"};
+    if (!git_run(root, tree, 4, &r, err)) return false;
+    *allowed = r.code == 0 && !r.out[0];
+    git_run_free(&r);
+    return true;
+}
+
 bool backup_git_commit_files(const char *repo_root, const StrList *paths, const char *message, bool *ok, char **msg,
                              BackupGitErr *err)
 {
@@ -418,6 +451,20 @@ bool backup_git_commit_files(const char *repo_root, const StrList *paths, const 
             return true;
         }
         free(top);
+    }
+    {
+        bool allowed;
+        if (!generic_commit_allowed(root, &allowed, err)) {
+            free(root);
+            free(m);
+            return false;
+        }
+        if (!allowed) {
+            *msg = util_xstrdup("Refused to commit: VERSION requires an explicit version bump.");
+            free(root);
+            free(m);
+            return true;
+        }
     }
     args = util_xcalloc(paths->n + 4, sizeof *args);
     args[0] = "add";
@@ -469,6 +516,291 @@ fail:
     free(root);
     free(m);
     return false;
+}
+
+/* ---- versioned commit ---- */
+
+/* Run a checked git command. A failure after VERSION is written must still reach the
+ * restoration path, even when the process failed to launch or timed out. */
+static bool git_checked(const char *root, const char *const *args, size_t n, char **out, char **problem)
+{
+    GitRun r;
+    BackupGitErr e = {0};
+    if (!git_run(root, args, n, &r, &e)) {
+        *problem = util_xstrdup(e.msg ? e.msg : "git could not be run");
+        backup_git_err_free(&e);
+        return false;
+    }
+    bool ok = r.code == 0;
+    if (!ok) {
+        *problem = fail_text(&r);
+        if (!(*problem)[0]) {
+            free(*problem);
+            *problem = fmt("git %s failed (exit %d).",
+                           !strcmp(args[0], "--literal-pathspecs") ? args[1] : args[0], r.code);
+        }
+    }
+    else if (out) *out = bg_ustrip(r.out);
+    git_run_free(&r);
+    return ok;
+}
+
+static bool read_version_bytes(const wchar_t *path, unsigned char **out, size_t *len)
+{
+    *out = NULL;
+    DWORD attr = GetFileAttributesW(path);
+    if (attr == INVALID_FILE_ATTRIBUTES ||
+        (attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_READONLY))) return false;
+    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER size;
+    DWORD got = 0;
+    bool ok = GetFileSizeEx(h, &size) && size.QuadPart > 0 && size.QuadPart <= 65536;
+    if (ok) {
+        *len = (size_t)size.QuadPart;
+        *out = util_xmalloc(*len);
+        ok = ReadFile(h, *out, (DWORD)*len, &got, NULL) && got == *len;
+    }
+    CloseHandle(h);
+    if (!ok) { free(*out); *out = NULL; }
+    return ok;
+}
+
+static bool version_matches(const wchar_t *path, const void *bytes, size_t len)
+{
+    unsigned char *actual = NULL;
+    size_t n = 0;
+    bool ok = read_version_bytes(path, &actual, &n) && n == len && !memcmp(actual, bytes, len);
+    free(actual);
+    return ok;
+}
+
+/* Prepare and flush a sibling file before replacing VERSION. A failed preparation
+ * cannot truncate the original. The same routine restores its exact original bytes. */
+static bool replace_version(const wchar_t *dir, const wchar_t *path, const void *bytes, size_t len)
+{
+    wchar_t tmp[MAX_PATH];
+    if (!GetTempFileNameW(dir, L"mv", 0, tmp)) return false;
+    HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, TRUNCATE_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    DWORD written = 0;
+    bool ok = h != INVALID_HANDLE_VALUE &&
+              WriteFile(h, bytes, (DWORD)len, &written, NULL) && written == len && FlushFileBuffers(h);
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    if (ok) ok = MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (!ok) DeleteFileW(tmp);
+    return ok;
+}
+
+static bool selected_file(const char *root, const char *path)
+{
+    /* Git's status paths use / and are relative. Reject Windows aliases and broad
+     * pathspecs before they can expand the selected set or include VERSION. */
+    if (!path[0] || path[0] == '/' || strpbrk(path, "\\:\r\n") || !_stricmp(path, "VERSION")) return false;
+    const char *part = path;
+    for (const char *p = path; ; p++) {
+        if (*p && *p != '/') continue;
+        if (p == part || p[-1] == '.' || p[-1] == ' ') return false;
+        if (!*p) break;
+        part = p + 1;
+    }
+    char *full = backup_git_path_join(root, path);
+    wchar_t *w = bg_wide(full);
+    DWORD attr = GetFileAttributesW(w), e = GetLastError();
+    free(w);
+    free(full);
+    return attr != INVALID_FILE_ATTRIBUTES ? !(attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) :
+           e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
+}
+
+bool backup_git_commit_versioned(const char *repo_root, const StrList *paths, const char *message, int bump_kind,
+                                 bool *ok, char **msg, BackupGitErr *err)
+{
+    char *root = backup_git_path_norm(repo_root), *m = bg_ustrip(message);
+    char *top = NULL, *head = NULL, *new_head = NULL, *text = NULL, *problem = NULL;
+    char *version = NULL, *subject = NULL, *bumped = NULL, *ref = NULL, *vpath = NULL, *blob = NULL;
+    wchar_t *wpath = NULL, *wroot = NULL;
+    unsigned char *original = NULL;
+    size_t original_len = 0;
+    const char **args = NULL;
+    bool written = false, committed = false;
+    ModVersion old, next;
+    *ok = false;
+    *msg = NULL;
+    (void)err;
+    if (!paths || !paths->n) { problem = util_xstrdup("No files selected for commit."); goto done; }
+    if (!m[0]) { problem = util_xstrdup("Commit message cannot be empty."); goto done; }
+    if (bump_kind < 0 || bump_kind >= MOD_VERSION_KINDS) {
+        problem = util_xstrdup("Select a version bump kind before committing."); goto done;
+    }
+    if (!git_checked(root, (const char *const[]){"rev-parse", "--show-toplevel"}, 2, &top, &problem)) goto done;
+    if (!top[0] || !bg_same_dir(top, root)) {
+        problem = util_xstrdup("Refused to commit: root is not the top level of its own git repository."); goto done;
+    }
+    for (size_t i = 0; i < paths->n; i++) {
+        if (!selected_file(root, paths->v[i])) {
+            problem = fmt("Refused to commit: invalid selected file '%s' (VERSION is automatic).", paths->v[i]);
+            goto done;
+        }
+    }
+    if (!git_checked(root, (const char *const[]){"rev-parse", "--verify", "HEAD"}, 3, &head, &problem)) goto done;
+    if (!git_checked(root, (const char *const[]){"ls-files", "-v", "--", "VERSION"}, 4, &text, &problem)) goto done;
+    if (strcmp(text, "H VERSION")) { problem = util_xstrdup("VERSION must be a normal tracked file."); goto done; }
+    free(text); text = NULL;
+    if (!git_checked(root, (const char *const[]){"status", "--porcelain=v1", "-uall", "--", "VERSION"}, 5,
+                     &text, &problem)) goto done;
+    if (text[0]) { problem = util_xstrdup("VERSION has staged or unstaged changes; resolve them before committing."); goto done; }
+    free(text); text = NULL;
+    vpath = backup_git_path_join(root, "VERSION");
+    wpath = bg_wide(vpath);
+    wroot = bg_wide(root);
+    if (!read_version_bytes(wpath, &original, &original_len)) {
+        problem = util_xstrdup("Cannot read a writable, ordinary VERSION file."); goto done;
+    }
+    if (!mod_version_parse((const char *)original, original_len, &old, &problem) ||
+        !mod_version_next(&old, bump_kind, &next, &problem)) goto done;
+    /* Explicitly check the content against HEAD as well, rather than relying on the index stat cache. */
+    if (!git_checked(root, (const char *const[]){"rev-parse", "HEAD:VERSION", ":VERSION"}, 3, &text, &problem)) goto done;
+    char *nl = strchr(text, '\n');
+    if (!nl) { problem = util_xstrdup("Cannot verify VERSION against HEAD."); goto done; }
+    *nl++ = 0;
+    if (strcmp(text, nl)) { problem = util_xstrdup("VERSION differs in the index and HEAD."); goto done; }
+    blob = util_xstrdup(text);
+    free(text); text = NULL;
+    bool hash_ok = git_checked(root, (const char *const[]){"hash-object", "--path=VERSION", "VERSION"}, 3,
+                               &text, &problem) && !strcmp(blob, text);
+    if (!hash_ok) {
+        if (!problem) problem = util_xstrdup("VERSION working-tree content differs from HEAD.");
+        goto done;
+    }
+    free(text); text = NULL;
+    version = mod_version_show(&next);
+    ref = fmt("refs/tags/%s", version);
+    GitRun tag;
+    BackupGitErr tag_err = {0};
+    if (!git_run(root, (const char *const[]){"show-ref", "--verify", "--quiet", ref}, 4, &tag, &tag_err)) {
+        problem = util_xstrdup(tag_err.msg ? tag_err.msg : "Cannot check the version tag.");
+        backup_git_err_free(&tag_err);
+        goto done;
+    }
+    int tag_code = tag.code;
+    git_run_free(&tag);
+    if (tag_code != 1) {
+        problem = tag_code == 0 ? fmt("Version tag %s already exists; no commit was made.", version) :
+                                 fmt("Cannot check whether version tag %s exists.", version);
+        goto done;
+    }
+
+    args = util_xcalloc(paths->n + 7, sizeof *args);
+    args[0] = "--literal-pathspecs"; args[1] = "add"; args[2] = "--";
+    for (size_t i = 0; i < paths->n; i++) args[3 + i] = paths->v[i];
+    if (!git_checked(root, args, paths->n + 3, NULL, &problem)) goto done;
+    args[1] = "diff"; args[2] = "--cached"; args[3] = "--name-only"; args[4] = "--";
+    for (size_t i = 0; i < paths->n; i++) args[5 + i] = paths->v[i];
+    if (!git_checked(root, args, paths->n + 5, &text, &problem)) goto done;
+    if (!text[0]) { problem = util_xstrdup("Selected files have no changes to commit."); goto done; }
+    free(text); text = NULL;
+    /* Recheck HEAD and the VERSION index entry after preparing the selected paths.
+     * A concurrent change is not permission to overwrite a new version baseline. */
+    if (!git_checked(root, (const char *const[]){"rev-parse", "HEAD", ":VERSION"}, 3, &text, &problem)) goto done;
+    nl = strchr(text, '\n');
+    if (!nl) { problem = util_xstrdup("Cannot recheck HEAD and VERSION."); goto done; }
+    *nl++ = 0;
+    if (strcmp(head, text) || strcmp(blob, nl)) {
+        problem = util_xstrdup("HEAD or the VERSION index entry changed; no commit was made."); goto done;
+    }
+    free(text); text = NULL;
+    bumped = fmt("%s\n", version);
+    if (!version_matches(wpath, original, original_len) ||
+        !replace_version(wroot, wpath, bumped, strlen(bumped))) {
+        problem = util_xstrdup("VERSION changed or could not be replaced; no commit was made."); goto done;
+    }
+    written = true;
+    subject = fmt("%s %s", version, m);
+    args[0] = "--literal-pathspecs"; args[1] = "commit"; args[2] = "--only";
+    args[3] = "-m"; args[4] = subject; args[5] = "--";
+    for (size_t i = 0; i < paths->n; i++) args[6 + i] = paths->v[i];
+    args[6 + paths->n] = "VERSION";
+    bool commit_ok = git_checked(root, args, paths->n + 7, NULL, &problem);
+    /* Even a timeout or failing post-commit hook can leave a new HEAD. Never roll
+     * back VERSION if a commit was made or HEAD cannot be determined. */
+    char *head_problem = NULL;
+    if (!git_checked(root, (const char *const[]){"rev-parse", "--verify", "HEAD"}, 3,
+                     &new_head, &head_problem)) {
+        free(problem);
+        problem = fmt("Commit outcome unknown; HEAD could not be read (%s). VERSION retained; inspect Git before retrying.",
+                      head_problem);
+        free(head_problem);
+        written = false; /* deliberately do not roll back an unknown commit */
+        goto done;
+    }
+    committed = strcmp(head, new_head) != 0;
+    if (!commit_ok || !committed) {
+        if (committed) {
+            char *why = problem;
+            problem = fmt("HEAD changed to %s during commit, but Git reported failure: %s. VERSION retained; no tag created.",
+                          new_head, why ? why : "unknown error");
+            free(why);
+        } else if (!problem) problem = util_xstrdup("Git did not create a commit.");
+        goto done;
+    }
+    /* Validate the new commit itself (including hook-edited subject or VERSION)
+     * and tag that object, not whichever commit HEAD might later point at. */
+    char *parent = fmt("%s^", new_head);
+    bool parent_ok = git_checked(root, (const char *const[]){"rev-parse", parent}, 2, &text, &problem) &&
+                     !strcmp(head, text);
+    free(parent);
+    free(text); text = NULL;
+    if (!parent_ok) goto tag_failed;
+    if (!git_checked(root, (const char *const[]){"log", "-1", "--format=%s", new_head}, 4, &text, &problem)) goto tag_failed;
+    if (!util_startswith(text, version) || text[strlen(version)] != ' ') goto tag_failed;
+    free(text); text = NULL;
+    char *tree_version = fmt("%s:VERSION", new_head);
+    bool content_ok = git_checked(root, (const char *const[]){"show", tree_version}, 2, &text, &problem) &&
+                      !strcmp(text, version);
+    free(tree_version);
+    if (!content_ok) goto tag_failed;
+    if (!git_checked(root, (const char *const[]){"tag", "--", version, new_head}, 4, NULL, &problem)) goto tag_failed;
+    *ok = true;
+    *msg = fmt("Committed %s and created tag %s.\n%s", new_head, version, subject);
+    goto done;
+
+tag_failed: {
+        char *why = problem;
+        problem = fmt("Commit %s succeeded, but tag %s could not be created or verified: %s. The commit and VERSION were retained; inspect Git before retrying.",
+                      new_head, version, why ? why : "the commit did not match the version contract");
+        free(why);
+    }
+done:
+    if (written && !committed) {
+        bool restored = version_matches(wpath, original, original_len) ||
+                        (version_matches(wpath, bumped, strlen(bumped)) &&
+                         replace_version(wroot, wpath, original, original_len));
+        /* --only normally leaves the real VERSION index entry intact on failure.
+         * Repair only this originally clean path if Git nevertheless changed it. */
+        GitRun r;
+        BackupGitErr e = {0};
+        if (git_run(root, (const char *const[]){"diff", "--cached", "--quiet", "--", "VERSION"}, 5, &r, &e)) {
+            if (r.code == 1) {
+                git_run_free(&r);
+                if (!git_run(root, (const char *const[]){"reset", "-q", "HEAD", "--", "VERSION"}, 5, &r, &e)) restored = false;
+                else if (r.code != 0) restored = false;
+            } else if (r.code != 0) restored = false;
+            git_run_free(&r);
+        } else restored = false;
+        backup_git_err_free(&e);
+        if (!restored) {
+            char *why = problem;
+            problem = fmt("%s\nVERSION restoration incomplete; inspect the file and index before retrying.",
+                          why ? why : "Commit failed.");
+            free(why);
+        }
+    }
+    if (!*ok) *msg = problem ? problem : util_xstrdup("Commit refused.");
+    else free(problem);
+    free(args); free(original); free(wpath); free(wroot); free(vpath);
+    free(ref); free(bumped); free(subject); free(version); free(blob);
+    free(text); free(new_head); free(head); free(top); free(m); free(root);
+    return true;
 }
 
 /* ---- rebuild_pc_port ---- */

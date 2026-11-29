@@ -17,6 +17,7 @@
 
 #include "backup_git.h"
 #include "backup_git_priv.h"
+#include "mod_version.h"
 #include "proc.h"
 #include "sha256.h"
 #include "test.h"
@@ -697,6 +698,159 @@ static void refusals(void)
     free(outer_git);
 }
 
+/* The versioned editor API is deliberately stricter than the generic CLI. */
+#define VGIT(repo, out, ...) git_in(repo, (const char *const[]){__VA_ARGS__}, \
+                                   sizeof((const char *const[]){__VA_ARGS__}) / sizeof(const char *), out)
+static void versioned_commits(void)
+{
+    char *repo = side_path("versioned"), *vpath = side_path("versioned/VERSION");
+    char *a = side_path("versioned/a.txt"), *b = side_path("versioned/b.txt"), *fresh = side_path("versioned/new.txt");
+    char *pre = side_path("versioned/.git/hooks/pre-commit"), *post = side_path("versioned/.git/hooks/post-commit");
+    const char original[] = "v0.1.2.3.4\r\n";
+    StrList paths = {0};
+    BackupGitErr e = {0};
+    bool ok = false;
+    char *msg = NULL, *out = NULL, *staged = NULL;
+    CHECK(write_file(vpath, original, sizeof original - 1));
+    CHECK(write_file(a, "old a\n", 6));
+    CHECK(write_file(b, "old b\n", 6));
+    CHECK_INT_EQ(VGIT(repo, NULL, "init", "-q", "-b", "master"), 0);
+    CHECK_INT_EQ(VGIT(repo, NULL, "config", "core.autocrlf", "false"), 0);
+    CHECK_INT_EQ(VGIT(repo, NULL, "config", "core.hooksPath", ".git/hooks"), 0);
+    CHECK_INT_EQ(VGIT(repo, NULL, "config", "commit.gpgsign", "false"), 0);
+    CHECK_INT_EQ(VGIT(repo, NULL, "add", "-A"), 0);
+    CHECK_INT_EQ(VGIT(repo, NULL, "commit", "-q", "-m", "base"), 0);
+    CHECK(write_file(a, "new a\n", 6));
+    CHECK(write_file(b, "new b\n", 6));
+    CHECK_INT_EQ(VGIT(repo, NULL, "add", "b.txt"), 0);
+    CHECK_INT_EQ(VGIT(repo, &staged, "show", ":b.txt"), 0);
+    strlist_push(&paths, "a.txt");
+
+    CHECK(backup_git_commit_files(repo, &paths, "bypass", &ok, &msg, &e));
+    CHECK(!ok && msg && strstr(msg, "explicit version bump"));
+    free(msg); msg = NULL;
+    CHECK(backup_git_commit_versioned(repo, &paths, "bad kind", -1, &ok, &msg, &e));
+    CHECK(!ok && msg && strstr(msg, "bump kind"));
+    free(msg); msg = NULL;
+    CHECK_INT_EQ(commit_count(repo), 1);
+
+    CHECK(write_file(vpath, "v0.1.2.3.5\n", 11));
+    CHECK(backup_git_commit_versioned(repo, &paths, "dirty VERSION", MOD_VERSION_MINOR, &ok, &msg, &e));
+    CHECK(!ok && msg && strstr(msg, "VERSION"));
+    free(msg); msg = NULL;
+    size_t n = 0;
+    unsigned char *bytes = util_read_bytes(vpath, &n);
+    CHECK(bytes && n == 11 && !memcmp(bytes, "v0.1.2.3.5\n", 11));
+    free(bytes);
+    CHECK_INT_EQ(VGIT(repo, NULL, "add", "VERSION"), 0);
+    CHECK(backup_git_commit_versioned(repo, &paths, "staged VERSION", MOD_VERSION_MINOR, &ok, &msg, &e));
+    CHECK(!ok && msg && strstr(msg, "VERSION"));
+    free(msg); msg = NULL;
+    CHECK_INT_EQ(VGIT(repo, NULL, "checkout", "HEAD", "--", "VERSION"), 0);
+
+    CHECK_INT_EQ(VGIT(repo, NULL, "tag", "v0.1.2.4.0"), 0);
+    CHECK(backup_git_commit_versioned(repo, &paths, "collision", MOD_VERSION_MINOR, &ok, &msg, &e));
+    CHECK(!ok && msg && strstr(msg, "already exists"));
+    free(msg); msg = NULL;
+    CHECK_INT_EQ(commit_count(repo), 1);
+    CHECK_INT_EQ(VGIT(repo, &out, "diff", "--cached", "--name-only"), 0);
+    CHECK_STR_EQ(out, "b.txt\n");
+    free(out); out = NULL;
+    CHECK_INT_EQ(VGIT(repo, NULL, "tag", "-d", "v0.1.2.4.0"), 0);
+
+    const char reject[] = "#!/bin/sh\necho stage9-precommit-refusal >&2\nexit 1\n";
+    CHECK(write_file(pre, reject, sizeof reject - 1));
+    CHECK(backup_git_commit_versioned(repo, &paths, "hook refusal", MOD_VERSION_MINOR, &ok, &msg, &e));
+    CHECK(!ok && msg && strstr(msg, "stage9-precommit-refusal"));
+    if (msg && strstr(msg, "restoration incomplete")) printf("versioned commit: %s\n", msg);
+    CHECK(msg && !strstr(msg, "restoration incomplete"));
+    free(msg); msg = NULL;
+    CHECK_INT_EQ(commit_count(repo), 1);
+    bytes = util_read_bytes(vpath, &n);
+    CHECK(bytes && n == sizeof original - 1 && !memcmp(bytes, original, n));
+    free(bytes);
+    CHECK_INT_EQ(VGIT(repo, &out, "diff", "--cached", "--name-only", "--", "VERSION"), 0);
+    CHECK_STR_EQ(out, "");
+    free(out); out = NULL;
+    CHECK_INT_EQ(VGIT(repo, &out, "show", ":b.txt"), 0);
+    CHECK_STR_EQ(out, staged);
+    free(out); out = NULL;
+    wchar_t *w = bg_wide(pre);
+    CHECK(DeleteFileW(w));
+    free(w);
+
+    CHECK(write_file(fresh, "new file\n", 9));
+    strlist_push(&paths, "new.txt");
+    CHECK(backup_git_commit_versioned(repo, &paths, "minor change", MOD_VERSION_MINOR, &ok, &msg, &e));
+    if (!ok) printf("versioned commit unexpectedly refused: %s\n", msg ? msg : "(null)");
+    CHECK(ok);
+    free(msg); msg = NULL;
+    CHECK_INT_EQ(commit_count(repo), 2);
+    CHECK_INT_EQ(VGIT(repo, &out, "log", "-1", "--format=%s"), 0);
+    CHECK_STR_EQ(out, "v0.1.2.4.0 minor change\n");
+    free(out); out = NULL;
+    CHECK_INT_EQ(VGIT(repo, &out, "show", "--format=", "--name-only", "HEAD"), 0);
+    CHECK_STR_EQ(out, "VERSION\na.txt\nnew.txt\n");
+    free(out); out = NULL;
+    CHECK_INT_EQ(VGIT(repo, &out, "diff", "--cached", "--name-only"), 0);
+    CHECK_STR_EQ(out, "b.txt\n");
+    free(out); out = NULL;
+    char *head = NULL;
+    CHECK_INT_EQ(VGIT(repo, &head, "rev-parse", "HEAD"), 0);
+    CHECK_INT_EQ(VGIT(repo, &out, "rev-parse", "refs/tags/v0.1.2.4.0"), 0);
+    CHECK_STR_EQ(out, head);
+    free(out); out = NULL;
+    CHECK_INT_EQ(VGIT(repo, &out, "show", ":b.txt"), 0);
+    CHECK_STR_EQ(out, staged);
+    free(out); out = NULL;
+
+    /* Selected files already match HEAD; the version bump alone must not produce a commit. */
+    StrList clean = {0};
+    strlist_push(&clean, "new.txt");
+    CHECK(backup_git_commit_versioned(repo, &clean, "no changes", MOD_VERSION_FIX, &ok, &msg, &e));
+    CHECK(!ok && msg && strstr(msg, "no changes to commit"));
+    free(msg); msg = NULL;
+    strlist_free(&clean);
+    CHECK_INT_EQ(commit_count(repo), 2);
+    CHECK_INT_EQ(VGIT(repo, &out, "show", "HEAD:VERSION"), 0);
+    CHECK_STR_EQ(out, "v0.1.2.4.0\n");
+    free(out); out = NULL;
+
+    /* A post-commit hook takes the next tag after our preflight. The commit and
+     * bumped VERSION must survive, and the competing tag must never be moved. */
+    const char race[] = "#!/bin/sh\ngit tag v0.1.2.4.1 HEAD^\n";
+    CHECK(write_file(post, race, sizeof race - 1));
+    CHECK(write_file(a, "another\n", 8));
+    strlist_free(&paths);
+    strlist_push(&paths, "a.txt");
+    CHECK(backup_git_commit_versioned(repo, &paths, "tag race", MOD_VERSION_FIX, &ok, &msg, &e));
+    CHECK(!ok && msg && strstr(msg, "succeeded, but tag"));
+    free(msg); msg = NULL;
+    CHECK_INT_EQ(commit_count(repo), 3);
+    CHECK_INT_EQ(VGIT(repo, &out, "rev-parse", "refs/tags/v0.1.2.4.1"), 0);
+    CHECK_STR_EQ(out, head);
+    free(out); out = NULL;
+    CHECK_INT_EQ(VGIT(repo, &out, "show", "HEAD:VERSION"), 0);
+    CHECK_STR_EQ(out, "v0.1.2.4.1\n");
+    free(out); out = NULL;
+    CHECK_INT_EQ(VGIT(repo, &out, "show", ":b.txt"), 0);
+    CHECK_STR_EQ(out, staged);
+    free(out); out = NULL;
+    w = bg_wide(vpath);
+    CHECK(DeleteFileW(w));
+    free(w);
+    CHECK_INT_EQ(VGIT(repo, NULL, "add", "-u", "--", "VERSION"), 0);
+    CHECK(backup_git_commit_files(repo, &paths, "bypass deleted VERSION", &ok, &msg, &e));
+    CHECK(!ok && msg && strstr(msg, "explicit version bump"));
+    CHECK_INT_EQ(commit_count(repo), 3);
+
+    free(msg); free(head); free(staged);
+    backup_git_err_free(&e);
+    strlist_free(&paths);
+    free(pre); free(post); free(repo); free(vpath); free(a); free(b); free(fresh);
+}
+#undef VGIT
+
 void suite_backup_git(void)
 {
     wchar_t tmpw[MAX_PATH + 2];
@@ -766,7 +920,10 @@ void suite_backup_git(void)
 
     run_steps();
     test_05();
-    if (have_git) refusals();
+    if (have_git) {
+        refusals();
+        versioned_commits();
+    }
 
     if (cwd_n) SetCurrentDirectoryW(old_cwd);
     while (nsaved) restore_var(&saved[--nsaved]);

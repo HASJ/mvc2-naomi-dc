@@ -130,10 +130,18 @@ bool backup_git_get_diff(const char *repo_root, const StrList *paths, int64_t ma
 bool backup_git_get_recent_commits(const char *repo_root, int64_t limit, StrList *out, BackupGitErr *err);
 /* suggest_commit_groups(status_items, active_char_id). Pure: no git. */
 void backup_git_suggest_commit_groups(const BackupGitStatusList *items, BackupGitCharId active, BackupGitGroupList *out);
-/* commit_files(rel_paths, message): *ok and *msg (malloc'ed) are the Python's (bool, str). Returns false only where the
- * Python raises (git missing, a timeout). See the top of this file for the check of the top level. */
+/* Generic commit_files for repositories without VERSION. Versioned repositories must use the explicit bump API.
+ * *ok and *msg (malloc'ed) are the Python's (bool, str). Returns false for failure to run git. */
 bool backup_git_commit_files(const char *repo_root, const StrList *paths, const char *message, bool *ok, char **msg,
                              BackupGitErr *err);
+/* Requires a clean, tracked VERSION and an explicit MOD_VERSION_* bump kind (mod_version.h).
+ * Commits the selected working-tree files plus VERSION, prefixes the subject and creates the version tag on
+ * the exact new commit. Unrelated staged files remain staged. A pre-commit failure restores VERSION;
+ * selected files prepared with git add may remain staged after failure.
+ * a tag failure after commit leaves the commit intact and explicitly reports the partial outcome.
+ * *ok is true only when both commit and tag succeed; *msg is owned by the caller. */
+bool backup_git_commit_versioned(const char *repo_root, const StrList *paths, const char *message, int bump_kind,
+                                 bool *ok, char **msg, BackupGitErr *err);
 
 /* The 30-second limit of every git call (GitManager._run's timeout), in milliseconds. Tests may lower it. */
 extern unsigned long backup_git_timeout_ms;
