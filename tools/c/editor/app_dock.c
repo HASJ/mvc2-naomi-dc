@@ -1258,22 +1258,21 @@ void app_on_frame_fields_changed(App *app)
     if (app->suppress_callbacks) return;
     CGFrame *fr = app_current_frame(app);
     if (!fr) return;
-    app_push_undo(app);
-
+    CGFrame next = *fr;
     int64_t v = 0;
     bool b = false;
-    if (!read_intvar(app, app->var_fr_ctr, &v)) return;
-    fr->ctr = v & 0xFF;
-    if (!read_intvar(app, app->var_fr_spr, &v)) return;
-    fr->spr = v;
-    if (!read_intvar(app, app->var_fr_box, &v)) return;
-    fr->box = v > 0 ? v : 0;
-    if (app->char_data) {
-        while ((uint64_t)fr->box >= app->char_data->frame_boxes.n) {
-            FrameBox zero = {0};
-            VEC_PUSH(&app->char_data->frame_boxes, zero);
-        }
-    }
+#define FRAME_READ(field, var, lo, hi, mask) \
+    do { \
+        if (!read_intvar(app, app->var_fr_##var, &v)) return; \
+        if (v < (lo) || v > (hi)) { \
+            app_set_status(app, "Frame field out of range: " #var); \
+            return; \
+        } \
+        next.field = v & (mask); \
+    } while (0)
+    FRAME_READ(ctr, ctr, -128, 255, 0xFF);
+    FRAME_READ(spr, spr, INT32_MIN, INT32_MAX, -1);
+    FRAME_READ(box, box, 0, 65535, 0xFFFF);
     int64_t atck = 0;
     if (!read_boolvar(app, app->var_fr_atk, &b)) return;
     if (b) atck |= CONST_ATK;
@@ -1281,26 +1280,26 @@ void app_on_frame_fields_changed(App *app)
     if (b) atck |= CONST_ATE;
     if (!read_boolvar(app, app->var_fr_ng, &b)) return;
     if (b) atck |= CONST_CG_ATCK_NG;
-    fr->atck = field_bits_merge_bits(fr->atck, atck, 0xE0);
+    next.atck = field_bits_merge_bits(next.atck, atck, 0xE0);
+    FRAME_READ(flag1, flag1, 0, 255, 0xFF);
+    FRAME_READ(se, se, 0, 255, 0xFF);
+    FRAME_READ(zoom, zoom, 0, 255, 0xFF);
+    FRAME_READ(prio, prio, -128, 255, 0xFF);
+    FRAME_READ(shadow, shadow, 0, 255, 0xFF);
+    FRAME_READ(prm, prm, -128, 255, 0xFF);
+    FRAME_READ(ftype, type, -128, 255, 0xFF);
+    FRAME_READ(flag2, flag2, 0, 255, 0xFF);
+    FRAME_READ(rival, rival, -32768, 65535, 0xFFFF);
+#undef FRAME_READ
 
-    if (!read_intvar(app, app->var_fr_flag1, &v)) return;
-    fr->flag1 = v & 0xFF;
-    if (!read_intvar(app, app->var_fr_se, &v)) return;
-    fr->se = v & 0xFF;
-    if (!read_intvar(app, app->var_fr_zoom, &v)) return;
-    fr->zoom = v & 0xFF;
-    if (!read_intvar(app, app->var_fr_prio, &v)) return;
-    fr->prio = v & 0xFF;
-    if (!read_intvar(app, app->var_fr_shadow, &v)) return;
-    fr->shadow = v & 0xFF;
-    if (!read_intvar(app, app->var_fr_prm, &v)) return;
-    fr->prm = v & 0xFF;
-    if (!read_intvar(app, app->var_fr_type, &v)) return;
-    fr->ftype = v & 0xFF;
-    if (!read_intvar(app, app->var_fr_flag2, &v)) return;
-    fr->flag2 = v & 0xFF;
-    if (!read_intvar(app, app->var_fr_rival, &v)) return;
-    fr->rival = v & 0xFFFF;
+    app_push_undo(app);
+    if (app->char_data) {
+        while ((uint64_t)next.box >= app->char_data->frame_boxes.n) {
+            FrameBox zero = {0};
+            VEC_PUSH(&app->char_data->frame_boxes, zero);
+        }
+    }
+    *fr = next;
 
     app->dirty_data = true;
     app_sync_frame_to_ui(app);
@@ -1312,7 +1311,7 @@ void app_on_spawn_toggled(App *app)
 {
     if (app->suppress_callbacks) return;
     int64_t cur_v = 0;
-    if (!read_intvar(app, app->var_fr_type, &cur_v)) return;
+    if (!read_intvar(app, app->var_fr_type, &cur_v) || cur_v < -128 || cur_v > 255) return;
     bool spawn = false;
     if (!read_boolvar(app, app->var_fr_spawn, &spawn)) return;
     int64_t cur = cur_v & 0xFF;

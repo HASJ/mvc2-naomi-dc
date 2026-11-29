@@ -792,7 +792,7 @@ static bool on_root_map(void *ctx, const TkcEvent *ev)
     return false;
 }
 
-App *app_new(Tkc *tk, const char *repo_root)
+static App *app_new_impl(Tkc *tk, const char *repo_root, bool exclusive)
 {
     AppPriv *p = util_xcalloc(1, sizeof *p);
     smap_init(&p->menu_items);
@@ -800,6 +800,21 @@ App *app_new(Tkc *tk, const char *repo_root)
     App *app = &p->pub;
     app->tk = tk;
     app->repo_root = util_xstrdup(repo_root);
+    if (exclusive && !app_repository_lock(app)) {
+        app_attach_console(stderr);
+        fprintf(stderr, "move_editor: repository already in use or lock unavailable.\n");
+        free(app->repo_root);
+        free(p);
+        return NULL;
+    }
+
+    /* Recovery must precede app_vars_init, which parses the live source tables. */
+    if (exclusive && (!app_save_recover(app) || !app_test_recover(app))) {
+        app_repository_unlock(app);
+        free(app->repo_root);
+        free(p);
+        return NULL;
+    }
 
     TKC(tk, "wm", "title", ".", "UMvSC2 Move Property & Hitbox Editor (mvc2-naomi-dc)");
     TKC(tk, "wm", "geometry", ".", "1580x940");
@@ -824,6 +839,11 @@ App *app_new(Tkc *tk, const char *repo_root)
     app_load_char(app, 0x00, false);
     TKC(tk, "wm", "protocol", ".", "WM_DELETE_WINDOW", tkc_command(tk, ".", on_close_cmd, app));
     return app;
+}
+
+App *app_new(Tkc *tk, const char *repo_root)
+{
+    return app_new_impl(tk, repo_root, false);
 }
 
 void app_free(App *app)
@@ -867,6 +887,7 @@ void app_free(App *app)
     pyjson_free(p->window_restored);
     theme_free(app->theme);
     pyjson_free(app->state_kept);
+    app_repository_unlock(app);
     free(app->repo_root);
     free(app->state_path);
     free(p);
@@ -1190,7 +1211,13 @@ int app_run_gui(const char *repo_root, int char_id, bool char_given)
     char num[40];
     snprintf(num, sizeof num, "%.17g", scaling);
     TKC(tk, "tk", "scaling", num);
-    App *app = app_new(tk, root_path);
+    App *app = app_new_impl(tk, root_path, true);
+    if (!app) {
+        tkc_free(tk);
+        free(root_path);
+        util_die_hook = old_hook;
+        return 1;
+    }
     double f = session_dpi_factor(scaling); /* the pixel sizes were written for 96 dpi: a scaled display gets more */
     if (f > 1.0) {
         char mw[24], mh[24];

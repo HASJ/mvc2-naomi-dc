@@ -293,17 +293,24 @@ static bool update_physics_readouts(App *app);
 
 void app_apply_normal_whiff_table(App *app)
 {
-    app_push_undo(app);
     int64_t values[sizeof app->var_whiff_normal / sizeof app->var_whiff_normal[0]];
-    for (size_t i = 0; i < app->n_whiff_normal; i++)
+    if (app->n_whiff_normal > sizeof values / sizeof values[0]) return;
+    for (size_t i = 0; i < app->n_whiff_normal; i++) {
         if (!app_inspector_read_int(app->tk, app->var_whiff_normal[i], &values[i])) return;
+        if (values[i] < INT16_MIN || values[i] > INT16_MAX) {
+            app_set_status(app, "Normal whiff gauge must fit a signed 16-bit integer.");
+            return;
+        }
+    }
+    if (app->atck_gauge_tbl.n == app->n_whiff_normal &&
+        (!app->n_whiff_normal || !memcmp(app->atck_gauge_tbl.v, values, app->n_whiff_normal * sizeof values[0]))) return;
+    app_push_undo(app);
 
     IntVec next = {0};
     for (size_t i = 0; i < app->n_whiff_normal; i++) VEC_PUSH(&next, values[i]);
     VEC_FREE(&app->atck_gauge_tbl);
     app->atck_gauge_tbl = next;
-    app->normal_whiff_dirty = true;
-    app->dirty_src_c = true;
+    app_recompute_dirty(app);
     app_sync_whiff_special_ui(app);
     if (!update_physics_readouts(app)) return;
     app_set_status(app, "Updated atck_gauge_tbl in memory (Save & Rebuild EXE to apply in game).");
@@ -317,9 +324,21 @@ void app_apply_special_whiff(App *app)
                      "No pl_gauge_add(pl_w, N) call was matched directly to this animation.");
         return;
     }
-    app_push_undo(app);
     int64_t amount;
     if (!app_inspector_read_int(app->tk, app->var_whiff_sp_amt, &amount)) return;
+    if (amount < INT16_MIN || amount > INT16_MAX) {
+        app_set_status(app, "Special whiff gauge must fit a signed 16-bit integer.");
+        return;
+    }
+    bool changed = false;
+    for (size_t i = 0; i < act->whiff_entries.n; i++) {
+        WhiffGaugeEntry *entry = act->whiff_entries.v[i];
+        size_t index = app_inspector_whiff_index(app, entry);
+        int64_t current = index < app->edited_whiffs.n ? app->edited_whiffs.v[index].amount : entry->amount;
+        if (current != amount) changed = true;
+    }
+    if (!changed) return;
+    app_push_undo(app);
     for (size_t i = 0; i < act->whiff_entries.n; i++) {
         WhiffGaugeEntry *entry = act->whiff_entries.v[i];
         size_t index = app_inspector_whiff_index(app, entry);
@@ -331,7 +350,7 @@ void app_apply_special_whiff(App *app)
             VEC_PUSH(&app->edited_whiffs, edit);
         }
     }
-    app->dirty_src_c = true;
+    app_recompute_dirty(app);
     if (!update_physics_readouts(app)) return;
     StrBuf status;
     sb_init(&status);

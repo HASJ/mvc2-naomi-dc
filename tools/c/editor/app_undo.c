@@ -26,12 +26,32 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 
 #include "constants.h"
+#include "sha256.h"
 #include "src_patch.h"
 #include "util.h"
 
 enum { APP_UNDO_LIMIT = 60 };
+
+typedef struct {
+    char *path;
+    unsigned char *bytes;
+    size_t len;
+} SourceImageFile;
+typedef struct {
+    size_t refs;
+    VEC(SourceImageFile) files;
+} SourceImage;
+typedef struct {
+    char *path;
+    char digest[65]; /* "-" means verified absence */
+} DiskFile;
+typedef struct {
+    char *root;
+    VEC(DiskFile) files;
+} DiskImage;
 
 struct EditorSnapshot {
     StrMap sequences; /* seq_name -> SeqItemVec * (owned) */
@@ -55,6 +75,11 @@ struct EditorSnapshot {
     bool no_active_hit_data;
     const char *box_slot; /* APP_BOX_SLOT_ORDER string (static), or NULL */
     SrcStageOpVec src_ops;
+    SourceImage *source;
+    DiskImage disk; /* populated only for the saved baseline, never history */
+    uint64_t source_generation;
+    int char_id;
+    IntVec effective_whiffs;
     PyJson *overrides; /* owned; NULL when app->overrides was NULL */
 };
 
@@ -109,7 +134,209 @@ static void intvec_add_unique(IntVec *v, int64_t val)
     VEC_PUSH(v, val);
 }
 
-EditorSnapshot *app_capture_snapshot(App *app)
+static bool same_text(const char *a, const char *b)
+{
+    return a == b || (a && b && !strcmp(a, b));
+}
+
+static bool same_bytes(const void *a, size_t na, const void *b, size_t nb)
+{
+    return na == nb && (!na || !memcmp(a, b, na));
+}
+
+static void source_image_free(SourceImage *image)
+{
+    if (!image || --image->refs) return;
+    for (size_t i = 0; i < image->files.n; i++) {
+        free(image->files.v[i].path);
+        free(image->files.v[i].bytes);
+    }
+    VEC_FREE(&image->files);
+    free(image);
+}
+
+/* Inspect every relative ancestor as well as the file. A directory, reparse
+ * point, inaccessible object, or failed read is not an absent source file. */
+static bool source_file_state(const char *root, const char *rel, bool *exists)
+{
+    DWORD root_attr = GetFileAttributesA(root);
+    if (root_attr == INVALID_FILE_ATTRIBUTES || !(root_attr & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    char *p = util_path_join(root, rel);
+    size_t start = strlen(p) - strlen(rel);
+    bool ok = true;
+    *exists = false;
+    for (char *q = p + start; ; q++) {
+        if (*q && *q != '/' && *q != '\\') continue;
+        char c = *q;
+        *q = 0;
+        DWORD a = GetFileAttributesA(p), e = GetLastError();
+        *q = c;
+        if (a == INVALID_FILE_ATTRIBUTES) {
+            ok = e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
+            break;
+        }
+        if ((a & FILE_ATTRIBUTE_REPARSE_POINT) ||
+            (!!(a & FILE_ATTRIBUTE_DIRECTORY) != !!c)) {
+            ok = false;
+            break;
+        }
+        if (!c) { *exists = true; break; }
+    }
+    free(p);
+    return ok;
+}
+
+static SourceImage *source_image_read(const SrcStage *stage)
+{
+    if (!stage) return NULL;
+    SourceImage *image = util_xcalloc(1, sizeof *image);
+    image->refs = 1;
+    StrList paths = src_stage_stage_files(stage->char_id);
+    for (size_t i = 0; i < paths.n; i++) {
+        SourceImageFile f = {0};
+        f.path = util_xstrdup(paths.v[i]);
+        char *path = util_path_join(stage->mirror, f.path);
+        bool exists;
+        bool ok = source_file_state(stage->mirror, f.path, &exists);
+        if (ok && exists) {
+            f.bytes = util_read_bytes(path, &f.len);
+            ok = f.bytes && !memchr(f.bytes, 0, f.len);
+        }
+        if (!ok) {
+            free(path);
+            free(f.path);
+            free(f.bytes);
+            source_image_free(image);
+            strlist_free(&paths);
+            return NULL;
+        }
+        free(path);
+        VEC_PUSH(&image->files, f);
+    }
+    strlist_free(&paths);
+    return image;
+}
+
+static void disk_image_free(DiskImage *disk)
+{
+    for (size_t i = 0; i < disk->files.n; i++) free(disk->files.v[i].path);
+    VEC_FREE(&disk->files);
+    free(disk->root);
+    disk->root = NULL;
+}
+
+static bool disk_digest(const char *root, const char *rel, char digest[65])
+{
+    bool exists;
+    if (!source_file_state(root, rel, &exists)) return false;
+    if (!exists) { strcpy(digest, "-"); return true; }
+    char *p = util_path_join(root, rel);
+    bool ok = sha256_file(p, digest, NULL);
+    free(p);
+    return ok;
+}
+
+static bool disk_add(DiskImage *disk, const char *rel)
+{
+    for (size_t i = 0; i < disk->files.n; i++)
+        if (!_stricmp(disk->files.v[i].path, rel)) return true;
+    DiskFile f = {0};
+    if (!disk_digest(disk->root, rel, f.digest)) return false;
+    f.path = util_xstrdup(rel);
+    VEC_PUSH(&disk->files, f);
+    return true;
+}
+
+static const DiskFile *disk_file(const DiskImage *disk, const char *rel)
+{
+    for (size_t i = 0; i < disk->files.n; i++)
+        if (!_stricmp(disk->files.v[i].path, rel)) return &disk->files.v[i];
+    return NULL;
+}
+
+/* The source mirror's bytes are the editable state, not a comprehensive
+ * baseline for the on-disk destinations of Save. Hash those separately. */
+static bool disk_image_capture(App *app, EditorSnapshot *snap)
+{
+    if (!app->src_stage || !snap->source) return false;
+    DiskImage *disk = &snap->disk;
+    disk->root = util_xstrdup(app->src_stage->repo_root);
+    for (size_t i = 0; i < snap->source->files.n; i++) {
+        const SourceImageFile *f = &snap->source->files.v[i];
+        if (!disk_add(disk, f->path)) return false;
+        /* At a saved baseline, the stage has no operations. If its copy
+         * silently omitted a file or is stale, refuse rather than bless it. */
+        if (!snap->src_ops.n) {
+            char want[65] = "-";
+            if (f->bytes) sha256_hex_of(f->bytes, f->len, want);
+            const DiskFile *saved = disk_file(disk, f->path);
+            if (!saved || strcmp(want, saved->digest)) return false;
+        }
+    }
+    const char *const formats[] = {"data/char_%02x.c", "data/frame_box%02x.c",
+        "data/hit_%02x.c", "data/hit_dt%02x.c", "tools/move_editor/move_overrides/char_%02x.json",
+        "ports/build-dist/disc/PL%02X_DAT.BIN"};
+    char rel[128];
+    for (size_t i = 0; i < sizeof formats / sizeof *formats; i++) {
+        snprintf(rel, sizeof rel, formats[i], (unsigned)app->char_id);
+        if (!disk_add(disk, rel)) return false;
+    }
+    return disk_add(disk, "src/pl_act.c") && disk_add(disk, "src/pl_bounce.c") &&
+           disk_add(disk, "src/pl_com.c");
+}
+
+static bool same_source_file(const SourceImageFile *a, const SourceImageFile *b)
+{
+    return a && b && (!!a->bytes == !!b->bytes) && same_bytes(a->bytes, a->len, b->bytes, b->len);
+}
+
+static const SourceImageFile *image_file(const SourceImage *image, const char *path)
+{
+    for (size_t i = 0; image && i < image->files.n; i++)
+        if (!strcmp(image->files.v[i].path, path)) return &image->files.v[i];
+    return NULL;
+}
+
+/* External edits to staged-source files invalidate an exact-byte history.
+ * Refuse Save before publication rather than baking such edits into a baseline
+ * that an older undo snapshot could then overwrite. */
+bool app_source_baseline_matches(App *app)
+{
+    const EditorSnapshot *base = app->saved_baseline;
+    if (!app->src_stage) return !app->char_data;
+    if (!base || !base->source || !base->disk.root || base->char_id != app->char_id ||
+        _stricmp(base->disk.root, app->src_stage->repo_root)) return false;
+    /* Never accept a newly introduced writer destination without a baseline. */
+    for (size_t i = 0; i < app->src_stage->touched.n; i++)
+        if (!disk_file(&base->disk, app->src_stage->touched.v[i])) return false;
+    for (size_t i = 0; i < base->disk.files.n; i++) {
+        const DiskFile *f = &base->disk.files.v[i];
+        char digest[65];
+        if (!disk_digest(base->disk.root, f->path, digest) || strcmp(digest, f->digest)) return false;
+    }
+    return true;
+}
+
+static SourceImage *source_image_for(App *app, const EditorSnapshot *snap, bool fresh)
+{
+    if (!app->src_stage) return NULL;
+    const EditorSnapshot *candidates[] = {
+        app->saved_baseline,
+        app->undo_stack.n ? app->undo_stack.v[app->undo_stack.n - 1] : NULL,
+        app->redo_stack.n ? app->redo_stack.v[app->redo_stack.n - 1] : NULL
+    };
+    for (size_t i = 0; !fresh && i < sizeof candidates / sizeof candidates[0]; i++) {
+        const EditorSnapshot *c = candidates[i];
+        if (c && c->source && c->char_id == snap->char_id && c->source_generation == snap->source_generation &&
+            src_stage_ops_equal(c->src_ops.v, c->src_ops.n, snap->src_ops.v, snap->src_ops.n)) {
+            c->source->refs++;
+            return c->source;
+        }
+    }
+    return source_image_read(app->src_stage);
+}
+
+static EditorSnapshot *capture_snapshot(App *app, bool fresh)
 {
     if (!app || !app->char_data) return NULL;
     const CharSourceData *cd = app->char_data;
@@ -133,6 +360,13 @@ EditorSnapshot *app_capture_snapshot(App *app)
     snap->cancel_rules = c_data_cancel_rules_copy(app->cancel_rules.v, app->cancel_rules.n);
     snap->atck_gauge_tbl = c_data_intvec_copy(app->atck_gauge_tbl.v, app->atck_gauge_tbl.n);
     snap->edited_whiffs = edited_whiffs_copy(&app->edited_whiffs);
+    for (size_t i = 0; i < cd->whiff_gauges.n; i++) {
+        const WhiffGaugeEntry *w = &cd->whiff_gauges.v[i];
+        int64_t amount = w->amount;
+        for (size_t j = 0; j < app->edited_whiffs.n; j++)
+            if (app->edited_whiffs.v[j].entry == w) amount = app->edited_whiffs.v[j].amount;
+        VEC_PUSH(&snap->effective_whiffs, amount);
+    }
 
     snap->dirty_data = app->dirty_data;
     snap->dirty_src_c = app->dirty_src_c;
@@ -150,8 +384,31 @@ EditorSnapshot *app_capture_snapshot(App *app)
     snap->no_active_hit_data = app->no_active_hit_data;
     snap->box_slot = canonical_box_slot(app->selected_box_slot);
     if (app->src_stage) snap->src_ops = src_stage_ops_copy(app->src_stage->ops.v, app->src_stage->ops.n);
+    snap->source_generation = app->source_generation;
+    snap->char_id = app->char_id;
+    snap->source = source_image_for(app, snap, fresh);
+    if (app->src_stage && !snap->source) {
+        app_snapshot_free(snap);
+        util_die("Cannot capture source undo image");
+    }
     snap->overrides = app->overrides ? pyjson_copy(app->overrides) : NULL;
     return snap;
+}
+
+EditorSnapshot *app_capture_snapshot(App *app)
+{
+    return capture_snapshot(app, false);
+}
+
+void app_capture_baseline(App *app)
+{
+    EditorSnapshot *next = capture_snapshot(app, true);
+    if (next && !disk_image_capture(app, next)) {
+        app_snapshot_free(next);
+        util_die("Cannot capture saved disk baseline; reload before saving");
+    }
+    app_snapshot_free(app->saved_baseline);
+    app->saved_baseline = next;
 }
 
 void app_snapshot_free(EditorSnapshot *snap)
@@ -173,13 +430,163 @@ void app_snapshot_free(EditorSnapshot *snap)
     VEC_FREE(&snap->atck_gauge_tbl);
     edited_whiffs_free(&snap->edited_whiffs);
     src_stage_ops_free(&snap->src_ops);
+    source_image_free(snap->source);
+    disk_image_free(&snap->disk);
+    VEC_FREE(&snap->effective_whiffs);
     pyjson_free(snap->overrides);
     free(snap);
 }
 
-void app_restore_snapshot(App *app, const EditorSnapshot *snap)
+/* Restore the staged source state first. Failure must not consume undo history
+ * or apply any part of the character snapshot. */
+static bool restore_stage(App *app, const EditorSnapshot *snap)
 {
-    if (!app || !app->char_data || !snap) return;
+    if (!app->src_stage) return true;
+    bool rebase = snap->source_generation != app->source_generation;
+    if (!rebase && src_stage_ops_equal(app->src_stage->ops.v, app->src_stage->ops.n,
+                                       snap->src_ops.v, snap->src_ops.n)) return true;
+    if (!app_source_baseline_matches(app)) {
+        app_set_status(app, "Undo refused: the saved disk baseline changed outside the editor.");
+        return false;
+    }
+    SrcOp *ops = NULL;
+    size_t n = 0;
+    StrList owned = {0};
+    if (rebase) {
+        const SourceImage *base = app->saved_baseline ? app->saved_baseline->source : NULL;
+        if (!base || !snap->source) {
+            app_set_status(app, "Undo refused: the source baseline changed outside the editor.");
+            return false;
+        }
+        ops = util_xcalloc(base->files.n, sizeof *ops);
+        for (size_t i = 0; i < base->files.n; i++) {
+            const SourceImageFile *a = &base->files.v[i], *b = image_file(snap->source, a->path);
+            if (same_source_file(a, b)) continue;
+            if (!b || !a->bytes || !b->bytes) {
+                strlist_free(&owned);
+                free(ops);
+                app_set_status(app, "Undo refused: a source file's presence changed.");
+                return false;
+            }
+            char hash[65];
+            sha256_hex_of(a->bytes, a->len, hash);
+            StrBuf image;
+            sb_init(&image);
+            sb_puts(&image, hash);
+            sb_putc(&image, '\n');
+            sb_putn(&image, (const char *)b->bytes, b->len);
+            strlist_push(&owned, image.s);
+            sb_free(&image);
+            ops[n] = SRC_OP("restore-file", a->path);
+            ops[n++].macro = owned.v[owned.n - 1];
+        }
+    } else {
+        n = snap->src_ops.n;
+        ops = n ? util_xmalloc(n * sizeof *ops) : NULL;
+        for (size_t i = 0; i < n; i++) ops[i] = snap->src_ops.v[i].op;
+    }
+    SrcPatchErr err = {0};
+    bool ok = src_stage_reset(app->src_stage, ops, n, &err);
+    free(ops);
+    strlist_free(&owned);
+    if (!ok) app_set_status(app, err.msg ? err.msg : "Could not restore staged sources.");
+    src_patch_err_free(&err);
+    return ok;
+}
+
+static bool sequence_equal(const SeqItemVec *a, const SeqItemVec *b)
+{
+    if (a->n != b->n) return false;
+    for (size_t i = 0; i < a->n; i++) {
+        const SeqItem *x = &a->v[i], *y = &b->v[i];
+        if (x->kind != y->kind) return false;
+        if (x->kind == SEQ_ITEM_FRAME &&
+            (memcmp(&x->frame, &y->frame, offsetof(CGFrame, is_ef)) || x->frame.is_ef != y->frame.is_ef)) return false;
+        if (x->kind == SEQ_ITEM_NEXT && !same_text(x->target, y->target)) return false;
+        if (x->kind == SEQ_ITEM_RAW && x->value != y->value) return false;
+    }
+    return true;
+}
+
+static bool data_equal(const CharSourceData *cd, const EditorSnapshot *base)
+{
+    if (smap_len(&cd->sequences) != smap_len(&base->sequences)) return false;
+    size_t it = 0;
+    const char *key;
+    SmapVal v, b;
+    while (smap_next(&cd->sequences, &it, &key, &v)) {
+        const CharSequence *seq = v.p;
+        if (!smap_get(&base->sequences, key, &b) || !sequence_equal(&seq->items, b.p)) return false;
+    }
+    if (!same_bytes(cd->frame_boxes.v, cd->frame_boxes.n * sizeof(FrameBox),
+                    base->frame_boxes.v, base->frame_boxes.n * sizeof(FrameBox)) ||
+        !same_bytes(cd->hit_boxes.v, cd->hit_boxes.n * sizeof(HitBox),
+                    base->hit_boxes.v, base->hit_boxes.n * sizeof(HitBox)) ||
+        cd->hit_data.n != base->hit_data.n) return false;
+    for (size_t i = 0; i < cd->hit_data.n; i++)
+        if (memcmp(cd->hit_data.v[i].v, base->hit_data.v[i].v, sizeof cd->hit_data.v[i].v) ||
+            !same_text(cd->hit_data.v[i].comment, base->hit_data.v[i].comment)) return false;
+    return true;
+}
+
+static bool bounce_equal(const BounceVec *a, const BounceVec *b)
+{
+    if (a->n != b->n) return false;
+    /* Compare per-key rule order, ignoring reorderings between independent keys. */
+    for (size_t i = 0; i < a->n; i++) {
+        const BounceRule *x = &a->v[i];
+        size_t ordinal = 0, j = 0;
+        for (size_t k = 0; k < i; k++)
+            if (a->v[k].pl_type == x->pl_type && a->v[k].atck_no == x->atck_no) ordinal++;
+        for (; j < b->n; j++)
+            if (b->v[j].pl_type == x->pl_type && b->v[j].atck_no == x->atck_no && !ordinal--) break;
+        if (j == b->n) return false;
+        const BounceRule *y = &b->v[j];
+        if (x->need_air != y->need_air || x->prop != y->prop || x->no_fly_screen != y->no_fly_screen ||
+            x->height != y->height || !same_text(x->comment, y->comment)) return false;
+    }
+    return true;
+}
+
+static bool cancel_equal(const CancelVec *a, const CancelVec *b)
+{
+    if (a->n != b->n) return false;
+    for (size_t i = 0; i < a->n; i++) {
+        const CancelRule *x = &a->v[i], *y = &b->v[i];
+        if (x->pl_type != y->pl_type || x->act_kind != y->act_kind || x->move_id != y->move_id ||
+            x->flags != y->flags || x->vers != y->vers || !same_text(x->comment, y->comment)) return false;
+    }
+    return true;
+}
+
+void app_recompute_dirty(App *app)
+{
+    const EditorSnapshot *base = app->saved_baseline;
+    if (!base || !app->char_data) return;
+    app->dirty_data = !data_equal(app->char_data, base);
+    app->bounce_dirty = !bounce_equal(&app->bounce_rules, &base->bounce_rules);
+    app->cancel_dirty = !cancel_equal(&app->cancel_rules, &base->cancel_rules);
+    app->normal_whiff_dirty = !same_bytes(app->atck_gauge_tbl.v, app->atck_gauge_tbl.n * sizeof(int64_t),
+                                         base->atck_gauge_tbl.v, base->atck_gauge_tbl.n * sizeof(int64_t));
+    for (size_t i = 0; i < app->edited_whiffs.n; ) {
+        AppEditedWhiff *w = &app->edited_whiffs.v[i];
+        if (w->entry && w->amount == w->entry->amount) {
+            free(w->file_path);
+            memmove(w, w + 1, (--app->edited_whiffs.n - i) * sizeof *w);
+        } else i++;
+    }
+    app->dirty_src_c = app->bounce_dirty || app->cancel_dirty || app->normal_whiff_dirty ||
+                       app->edited_whiffs.n || (app->src_stage && app->src_stage->ops.n);
+}
+
+bool app_restore_snapshot(App *app, const EditorSnapshot *snap)
+{
+    if (!app || !app->char_data || !snap || snap->char_id != app->char_id) return false;
+    bool refresh_src = app->src_stage &&
+        (snap->source_generation != app->source_generation ||
+         !src_stage_ops_equal(app->src_stage->ops.v, app->src_stage->ops.n,
+                              snap->src_ops.v, snap->src_ops.n));
+    if (!restore_stage(app, snap)) return false;
     CharSourceData *cd = app->char_data;
     app_stop_play(app);
 
@@ -221,35 +628,25 @@ void app_restore_snapshot(App *app, const EditorSnapshot *snap)
     VEC_FREE(&app->atck_gauge_tbl);
     app->atck_gauge_tbl = tbl_copy;
 
-    AppEditedWhiffs ew_copy = edited_whiffs_copy(&snap->edited_whiffs);
+    AppEditedWhiffs ew_copy = {0};
+    if (snap->source_generation == app->source_generation) {
+        ew_copy = edited_whiffs_copy(&snap->edited_whiffs);
+    } else {
+        for (size_t i = 0; i < cd->whiff_gauges.n && i < snap->effective_whiffs.n; i++) {
+            WhiffGaugeEntry *w = &cd->whiff_gauges.v[i];
+            if (snap->effective_whiffs.v[i] != w->amount) {
+                AppEditedWhiff edit = {util_xstrdup(w->file_path), w->line_no, w, snap->effective_whiffs.v[i]};
+                VEC_PUSH(&ew_copy, edit);
+            }
+        }
+    }
     edited_whiffs_free(&app->edited_whiffs);
     app->edited_whiffs = ew_copy;
 
-    app->dirty_data = snap->dirty_data;
-    app->dirty_src_c = snap->dirty_src_c;
-    app->bounce_dirty = snap->bounce_dirty;
-    app->cancel_dirty = snap->cancel_dirty;
-    app->normal_whiff_dirty = snap->normal_whiff_dirty;
+    app_recompute_dirty(app);
     app->selected_box_slot = canonical_box_slot(snap->box_slot);
 
-    if (app->src_stage && !src_stage_ops_equal(app->src_stage->ops.v, app->src_stage->ops.n, snap->src_ops.v,
-                                               snap->src_ops.n)) {
-        size_t n = snap->src_ops.n;
-        SrcOp *ops = n ? util_xmalloc(n * sizeof *ops) : NULL;
-        for (size_t i = 0; i < n; i++) ops[i] = snap->src_ops.v[i].op;
-        SrcPatchErr err = {0};
-        bool ok = src_stage_reset(app->src_stage, ops, n, &err);
-        free(ops);
-        if (!ok) {
-            char msg[512];
-            snprintf(msg, sizeof msg, "%s: %s", err.type ? err.type : "SrcPatchError",
-                     err.msg ? err.msg : "src_stage_reset failed");
-            src_patch_err_free(&err);
-            util_die("%s", msg);
-        }
-        src_patch_err_free(&err);
-        app_refresh_src_panels(app, false);
-    }
+    if (refresh_src) app_refresh_src_panels(app, false);
 
     if (snap->overrides && (!app->overrides || !pyjson_equal(snap->overrides, app->overrides))) {
         PyJson *ov_copy = pyjson_copy(snap->overrides);
@@ -284,6 +681,7 @@ void app_restore_snapshot(App *app, const EditorSnapshot *snap)
     app_refresh_move_timeline(app);
     app_redraw_canvas(app);
     app_update_undo_buttons(app);
+    return true;
 }
 
 void app_push_undo(App *app)
@@ -321,11 +719,16 @@ void app_undo(App *app)
 {
     if (!app || !app->undo_stack.n || !app->char_data) return;
     EditorSnapshot *cur = app_capture_snapshot(app);
+    EditorSnapshot *snap = app->undo_stack.v[app->undo_stack.n - 1];
+    if (!app_restore_snapshot(app, snap)) {
+        app_snapshot_free(cur);
+        return;
+    }
+    app->undo_stack.n--;
     if (cur) VEC_PUSH(&app->redo_stack, cur);
-    EditorSnapshot *snap = app->undo_stack.v[--app->undo_stack.n];
     forget_burst_snap(app, snap);
-    app_restore_snapshot(app, snap);
     app_snapshot_free(snap);
+    app_update_undo_buttons(app);
     app_set_status(app, "Undid last change.");
 }
 
@@ -333,10 +736,15 @@ void app_redo(App *app)
 {
     if (!app || !app->redo_stack.n || !app->char_data) return;
     EditorSnapshot *cur = app_capture_snapshot(app);
+    EditorSnapshot *snap = app->redo_stack.v[app->redo_stack.n - 1];
+    if (!app_restore_snapshot(app, snap)) {
+        app_snapshot_free(cur);
+        return;
+    }
+    app->redo_stack.n--;
     if (cur) VEC_PUSH(&app->undo_stack, cur);
-    EditorSnapshot *snap = app->redo_stack.v[--app->redo_stack.n];
-    app_restore_snapshot(app, snap);
     app_snapshot_free(snap);
+    app_update_undo_buttons(app);
     app_set_status(app, "Redid change.");
 }
 
@@ -443,6 +851,7 @@ void app_discard_selected_action(App *app)
 
     app->current_frame_idx = 0;
     app->current_tick_in_frame = 0;
+    app_recompute_dirty(app);
     app_refresh_atck_dropdown(app);
     app_sync_frame_to_ui(app);
     app_sync_hit_data_to_ui(app);

@@ -1381,7 +1381,8 @@ static void test_play_step_advances_by_the_clock(void)
 
     ULONGLONG t0 = GetTickCount64();
     int steps = 1;
-    while (steps < 4 && GetTickCount64() - t0 < 800) {
+    /* The fake clock controls playback math, not how quickly a loaded host dispatches Tk timers. */
+    while (steps < 4 && GetTickCount64() - t0 < 10000) {
         app_test_pump(app->tk, 20);
         steps = (int)llround((app_test_clock_state()->next - 100.0) / 0.0625) - 1;
     }
@@ -1517,7 +1518,7 @@ static void test_the_move_timeline_shows_at_most_14_chips(void)
 
 /* ---- Review focus (a), (b), (d), (e), (f) ---- */
 
-static void test_a_frame_edit_that_stops_half_way_is_undone_whole(void)
+static void test_invalid_frame_edit_is_atomic(void)
 {
     int errors = 0;
     App *app = app_test_open(&errors);
@@ -1537,15 +1538,28 @@ static void test_a_frame_edit_that_stops_half_way_is_undone_whole(void)
     tkc_var_set_int(app->tk, app->var_fr_zoom, (orig.zoom + 1) & 0x1F);
     app_on_frame_fields_changed(app);
 
-    /* Earlier writes ran, later writes did not, dirty_data stayed false, undo was pushed once. */
-    CHECK_INT_EQ(app->undo_stack.n, undo_before + 1);
-    CHECK_INT_EQ(fr->ctr, (orig.ctr + 5) & 0x7F);
-    CHECK_INT_EQ(fr->flag1, (orig.flag1 + 1) & 0xFF);
+    /* A late invalid field must leave the model and history untouched. */
+    CHECK_INT_EQ(app->undo_stack.n, undo_before);
+    CHECK_INT_EQ(fr->ctr, orig.ctr);
+    CHECK_INT_EQ(fr->flag1, orig.flag1);
     CHECK_INT_EQ(fr->se, orig.se);
     CHECK_INT_EQ(fr->zoom, orig.zoom);
     CHECK(!app->dirty_data);
 
-    /* One undo restores the whole frame. */
+    size_t boxes_before = app->char_data->frame_boxes.n;
+    tkc_var_set_int(app->tk, app->var_fr_se, orig.se);
+    tkc_var_set_int(app->tk, app->var_fr_box, 65536);
+    app_on_frame_fields_changed(app);
+    CHECK_INT_EQ(app->char_data->frame_boxes.n, boxes_before);
+    CHECK_INT_EQ(app->undo_stack.n, undo_before);
+    CHECK(!app->dirty_data);
+    tkc_var_set_int(app->tk, app->var_fr_box, orig.box);
+    app_on_frame_fields_changed(app);
+    CHECK_INT_EQ(app->undo_stack.n, undo_before + 1);
+    CHECK_INT_EQ(fr->ctr, (orig.ctr + 5) & 0x7F);
+    CHECK_INT_EQ(fr->flag1, (orig.flag1 + 1) & 0xFF);
+    CHECK(app->dirty_data);
+    /* One undo restores the accepted edit. */
     app_undo(app);
     fr = app_current_frame(app);
     CHECK_INT_EQ(fr->ctr, orig.ctr);
@@ -2194,7 +2208,7 @@ void suite_app_dock(void)
     test_scaling_a_state_with_nothing_to_scale_still_pushes_undo();
     test_an_effect_state_has_no_invuln_spans();
     test_the_move_timeline_shows_at_most_14_chips();
-    test_a_frame_edit_that_stops_half_way_is_undone_whole();
+    test_invalid_frame_edit_is_atomic();
     test_suppress_is_reset_after_a_sync_that_stops();
     test_a_spin_arrow_applies_once_and_pushes_one_undo();
     test_enter_then_focus_out_pushes_one_undo();

@@ -154,6 +154,9 @@ extern unsigned long backup_git_timeout_ms;
  * Returns false only where the Python raises (the program cannot be started). Never call it on a real root: the user
  * and other agents share ports/build. */
 bool backup_git_rebuild_pc_port(const char *repo_root, const char *cmake, bool *ok, char **msg, BackupGitErr *err);
+/* Test builds install into a private prefix before publishing any runtime files. */
+bool backup_git_rebuild_pc_port_to(const char *repo_root, const char *cmake, const char *prefix,
+                                   bool *ok, char **msg, BackupGitErr *err);
 
 /* ---- the command line of backup_tool ---- */
 

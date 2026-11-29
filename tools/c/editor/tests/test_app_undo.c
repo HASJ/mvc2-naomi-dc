@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 
 #include "app.h"
 #include "app_test.h"
@@ -609,7 +610,7 @@ static void test_discard_reverts_frames_boxes_bounce_and_whiffs(void)
     int64_t orig_other_ctr = other_seq->items.v[other_fr_pos].frame.ctr;
     FrameBox orig_other_fb = cd->frame_boxes.v[other_fb_idx];
 
-    /* Set a mixed dirty-flag pattern: Discard must leave all five flags unchanged */
+    /* Set stale dirty flags: Discard must derive them from the saved baseline. */
     app->dirty_data = true;
     app->dirty_src_c = false;
     app->bounce_dirty = true;
@@ -654,12 +655,12 @@ static void test_discard_reverts_frames_boxes_bounce_and_whiffs(void)
     CHECK_INT_EQ(other_seq->items.v[other_fr_pos].frame.ctr, orig_other_ctr + 13);
     CHECK_INT_EQ(cd->frame_boxes.v[other_fb_idx].atck_box, orig_other_fb.atck_box ^ 5);
 
-    /* Dirty flags unchanged by Discard */
+    /* Dirty flags represent the remaining edits, not the stale flag pattern. */
     CHECK(app->dirty_data);
-    CHECK(!app->dirty_src_c);
+    CHECK(app->dirty_src_c);
     CHECK(app->bounce_dirty);
     CHECK(!app->cancel_dirty);
-    CHECK(app->normal_whiff_dirty);
+    CHECK(!app->normal_whiff_dirty);
 
     /* Baseline bounce rule restored once with original values/comment; extra action rule dropped; other char kept */
     CHECK_INT_EQ(app->bounce_rules.n, orig_bounce_n + 2);
@@ -759,6 +760,63 @@ static void test_null_and_unloaded_guards(void)
         CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
     }
     close_all(tk, app);
+}
+
+/* A minimal, entirely private fixture tests both the staged image and the
+ * separate disk baseline without mutating the loaded repository. */
+static void test_disk_baseline_refuses_inaccessible_and_changed_files(void)
+{
+    char *root = util_path_join(test_tmp(), "undo_disk_baseline");
+    char *src = util_path_join(root, "src");
+    CHECK(util_mkdirs(src));
+    char *stage_file = util_path_join(src, "s_pl00.c");
+    char *rules = util_path_join(src, "pl_bounce.c");
+    DeleteFileA(stage_file);
+    DeleteFileA(rules);
+    RemoveDirectoryA(stage_file);
+    RemoveDirectoryA(rules);
+    CHECK(util_write_text(rules, "original rules\n"));
+    SrcStage stage = {0};
+    SrcPatchErr err = {0};
+    CHECK(src_stage_open(&stage, root, 0, &err));
+    src_patch_err_free(&err);
+    if (!stage.mirror) goto done;
+    CharSourceData cd = {0};
+    App app = {.src_stage = &stage, .char_data = &cd, .repo_root = root};
+    app_capture_baseline(&app);
+    CHECK(app_source_baseline_matches(&app));
+    CHECK(CreateDirectoryA(stage_file, NULL));
+    CHECK(!app_source_baseline_matches(&app));
+    CHECK(RemoveDirectoryA(stage_file));
+    CHECK(app_source_baseline_matches(&app));
+    CHECK(util_write_text(stage_file, "external source\n"));
+    HANDLE locked = CreateFileA(stage_file, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(locked != INVALID_HANDLE_VALUE);
+    CHECK(!app_source_baseline_matches(&app));
+    if (locked != INVALID_HANDLE_VALUE) CloseHandle(locked);
+    CHECK(DeleteFileA(stage_file));
+    CHECK(app_source_baseline_matches(&app));
+    CHECK(util_write_text(rules, "external rules\n"));
+    CHECK(!app_source_baseline_matches(&app));
+    CHECK(util_write_text(rules, "original rules\n"));
+    CHECK(app_source_baseline_matches(&app));
+    locked = CreateFileA(rules, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(locked != INVALID_HANDLE_VALUE);
+    CHECK(!app_source_baseline_matches(&app));
+    if (locked != INVALID_HANDLE_VALUE) CloseHandle(locked);
+    CHECK(app_source_baseline_matches(&app));
+    strlist_push(&stage.touched, "src/untracked_writer_destination.c");
+    CHECK(!app_source_baseline_matches(&app));
+    strlist_free(&stage.touched);
+    CHECK(app_source_baseline_matches(&app));
+    CHECK(DeleteFileA(rules));
+    app_snapshot_free(app.saved_baseline);
+    src_stage_close(&stage);
+done:
+    free(stage_file);
+    free(rules);
+    free(src);
+    free(root);
 }
 
 /* ---- the status bar after the first edit (the user's ruling of 2026-11-28; no Python case) ----
@@ -891,4 +949,5 @@ void suite_app_undo(void)
     test_discard_reverts_frames_boxes_bounce_and_whiffs();
     test_forget_burst_snap();
     test_null_and_unloaded_guards();
+    test_disk_baseline_refuses_inaccessible_and_changed_files();
 }

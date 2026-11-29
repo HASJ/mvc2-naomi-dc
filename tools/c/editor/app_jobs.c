@@ -183,6 +183,7 @@ static bool queue_gate(void *ctx)
 
 typedef struct {
     JobQueue *q;
+    HANDLE repo_lock; /* keeps writer exclusion alive if the UI disappears */
     char *root, *cmake;
     int char_id;
     bool ok;
@@ -194,16 +195,24 @@ typedef struct {
 
 static Job *job_new(JobQueue *q, const char *root, int char_id, const char *cmake)
 {
-    Job *job = util_xcalloc(1, sizeof *job);
+    Job *job = calloc(1, sizeof *job);
+    if (!job) return NULL;
     job->q = q;
-    job->root = util_xstrdup(root);
-    job->cmake = cmake ? util_xstrdup(cmake) : NULL;
+    job->root = dup_or_null(root);
+    job->cmake = cmake ? dup_or_null(cmake) : NULL;
+    if (!job->root || (cmake && !job->cmake)) {
+        free(job->root);
+        free(job->cmake);
+        free(job);
+        return NULL;
+    }
     job->char_id = char_id;
     return job;
 }
 
 static void job_free(Job *job)
 {
+    if (job->repo_lock) CloseHandle(job->repo_lock);
     free(job->root);
     free(job->cmake);
     free(job->msg);
@@ -288,13 +297,16 @@ static unsigned __stdcall rebuild_main(void *arg)
 }
 
 /* Starts the worker; a thread that cannot start publishes a failure result instead, as the worker would. */
-static HANDLE start_worker(Job *job, unsigned (__stdcall *fn)(void *), unsigned *id)
+static HANDLE start_worker(App *app, Job *job, unsigned (__stdcall *fn)(void *), unsigned *id)
 {
     InterlockedIncrement(&live_workers);
-    uintptr_t h = _beginthreadex(NULL, 0, fn, job, 0, id);
+    uintptr_t h = 0;
+    if (DuplicateHandle(GetCurrentProcess(), (HANDLE)app->repo_lock, GetCurrentProcess(),
+                        &job->repo_lock, 0, FALSE, DUPLICATE_SAME_ACCESS))
+        h = _beginthreadex(NULL, 0, fn, job, 0, id);
     if (h) return (HANDLE)h;
     *id = 0;
-    queue_publish(job->q, false, util_xstrdup("RuntimeError: can't start new thread"));
+    queue_publish(job->q, false, dup_or_null("RuntimeError: can't start new thread"));
     queue_release(job->q);
     job_free(job);
     InterlockedDecrement(&live_workers);
@@ -381,6 +393,8 @@ static void drop_measure(App *app)
         app->measure_thread = NULL;
     }
     app->measure_pending = false;
+    if (app->mutation_operation && !strcmp(app->mutation_operation, "Measure"))
+        app_mutation_end(app);
 }
 
 static void drop_rebuild(App *app)
@@ -397,6 +411,8 @@ static void drop_rebuild(App *app)
         app->rebuild_thread = NULL;
     }
     app->rebuild_pending = false;
+    if (app->mutation_operation && !strcmp(app->mutation_operation, "Rebuild"))
+        app_mutation_end(app);
 }
 
 /* ---- Measure & Update Movelist ---- */
@@ -441,11 +457,182 @@ void app_measure_movelist(App *app)
 }
 
 static void poll_measure(void *ctx);
+static void poll_rebuild(void *ctx);
+
+/* A timer allocation failure must not strand an active writer. Preserve its
+ * guard and join it before returning to terminal-result handling. This rare
+ * fallback can block the UI until the bounded subprocess run completes. */
+static _Thread_local jmp_buf *poll_jump;
+
+static void poll_die(const char *msg)
+{
+    (void)msg;
+    longjmp(*poll_jump, 1);
+}
+
+static bool arm_poll(App *app, bool measure)
+{
+    jmp_buf jump;
+    jmp_buf *old_jump = poll_jump;
+    void (*old_hook)(const char *) = util_die_hook;
+    poll_jump = &jump;
+    util_die_hook = poll_die;
+    volatile bool ok = false;
+    if (!setjmp(jump)) {
+        tkc_after(app->tk, measure ? &app->measure_after_id : &app->rebuild_after_id,
+                  measure ? 200 : 250, measure ? poll_measure : poll_rebuild, app);
+        ok = true;
+    }
+    util_die_hook = old_hook;
+    poll_jump = old_jump;
+    return ok;
+}
+
+static bool clear_build_marker(App *app)
+{
+    jmp_buf jump;
+    jmp_buf *old_jump = poll_jump;
+    void (*old_hook)(const char *) = util_die_hook;
+    poll_jump = &jump;
+    util_die_hook = poll_die;
+    volatile bool ok = false;
+    if (!setjmp(jump)) ok = app_clear_rebuild_needed(app);
+    util_die_hook = old_hook;
+    poll_jump = old_jump;
+    return ok;
+}
+
+/* All fallible UI and timer setup occurs before ownership is transferred to
+ * the worker. Keep the partial state on the heap across util_die/longjmp. */
+typedef struct StartJob {
+    jmp_buf jump;
+    struct StartJob *previous;
+    void (*old_hook)(const char *);
+    JobQueue *queue;
+    Job *job;
+    void *thread;
+    bool queue_ready, acquired, ui_started;
+    bool had_lock, was_busy;
+    char message[512];
+} StartJob;
+
+static _Thread_local StartJob *starting_job;
+
+static void start_die(const char *msg)
+{
+    snprintf(starting_job->message, sizeof starting_job->message, "%s", msg);
+    longjmp(starting_job->jump, 1);
+}
+
+/* Cleanup must not itself throw before the mutation guard is released. The
+ * widgets may have disappeared, so restoring their state is best effort. */
+static void reset_start_ui(App *app, bool measure)
+{
+    if (measure && app->btn_measure)
+        TKC_TRY(app->tk, app->btn_measure, "configure", "-state", "normal", "-text", "Measure & Update Movelist");
+    const char *menu;
+    int index;
+    if (app_menu_entry(app, measure ? "measure" : "rebuild", &menu, &index)) {
+        char idx[16];
+        snprintf(idx, sizeof idx, "%d", index);
+        TKC_TRY(app->tk, menu, "entryconfigure", idx, "-state", "normal");
+    }
+    if (app->progress_bar) {
+        TKC_TRY(app->tk, app->progress_bar, "stop");
+        TKC_TRY(app->tk, "pack", "forget", app->progress_bar);
+    }
+}
+
+static void start_job(App *app, bool measure, int char_id)
+{
+    StartJob *s = util_xcalloc(1, sizeof *s);
+    s->had_lock = app->repo_lock != NULL;
+    s->was_busy = app_mutation_busy(app);
+    s->old_hook = util_die_hook;
+    s->previous = starting_job;
+    starting_job = s;
+    util_die_hook = start_die;
+    if (setjmp(s->jump)) {
+        /* No worker has been started on this path. */
+    } else if (app_mutation_begin(app, measure ? "Measure" : "Rebuild")) {
+        s->acquired = true;
+        if (measure && app_rebuild_needed(app)) {
+            snprintf(s->message, sizeof s->message, "Rebuild EXE first: installed code may be stale.");
+        } else if (!measure && !app_mark_rebuild_needed(app)) {
+            snprintf(s->message, sizeof s->message, "Cannot persist rebuild-required state; build refused.");
+        } else {
+            s->queue = util_xcalloc(1, measure ? sizeof(struct AppMeasureQueue) : sizeof(struct AppRebuildQueue));
+            queue_init(s->queue);
+            s->queue_ready = true;
+            s->job = job_new(s->queue, jobs_root(app), char_id, measure ? NULL : app->rebuild_cmake);
+            if (!s->job) util_die("Cannot allocate background job");
+            s->thread = util_xcalloc(1, measure ? sizeof(struct AppMeasureThread) : sizeof(struct AppRebuildThread));
+            s->ui_started = true;
+            if (measure) {
+                app->measure_char = char_id;
+                char *last = util_xstrdup("");
+                free(app->measure_last);
+                app->measure_last = last;
+                set_measure_state(app, true);
+                char status[160];
+                snprintf(status, sizeof status, "Measuring pl%02x in the game (takes minutes; the game window stays minimized)...", char_id);
+                app_set_status(app, status);
+                tkc_after(app->tk, &app->measure_after_id, 200, poll_measure, app);
+                struct AppMeasureThread *th = s->thread;
+                app->measure_queue = (struct AppMeasureQueue *)s->queue;
+                app->measure_thread = th;
+                app->measure_pending = true;
+                th->handle = start_worker(app, s->job, measure_main, &th->id);
+            } else {
+                app->rebuilding_generation = app->source_generation;
+                s->job->refuse = app->game_root && !app->rebuild_cmake;
+                app_menu_state(app, "rebuild", false);
+                progress(app, true);
+                app_set_status(app, "Rebuilding mvc2dc.exe (0:00)...");
+                tkc_after(app->tk, &app->rebuild_after_id, 250, poll_rebuild, app);
+                struct AppRebuildThread *th = s->thread;
+                app->rebuild_queue = (struct AppRebuildQueue *)s->queue;
+                app->rebuild_thread = th;
+                app->rebuild_pending = true;
+                th->handle = start_worker(app, s->job, rebuild_main, &th->id);
+            }
+            /* start_worker consumes the worker reference even on failure. */
+            util_die_hook = s->old_hook;
+            starting_job = s->previous;
+            free(s);
+            return;
+        }
+    }
+    util_die_hook = s->old_hook;
+    starting_job = s->previous;
+    if (s->acquired) app_mutation_end(app);
+    else if (!s->was_busy && !s->had_lock && app->repo_lock && !app->repo_lock_session)
+        app_repository_unlock(app); /* begin itself may have failed after locking */
+    if (s->job) job_free(s->job);
+    if (s->queue_ready) {
+        queue_release(s->queue);
+        queue_release(s->queue);
+    } else free(s->queue);
+    free(s->thread);
+    if (s->ui_started) {
+        tkc_after_cancel(app->tk, measure ? &app->measure_after_id : &app->rebuild_after_id);
+    }
+    bool reset_ui = s->ui_started;
+    char message[sizeof s->message];
+    memcpy(message, s->message, sizeof message);
+    free(s);
+    if (reset_ui) reset_start_ui(app, measure);
+    if (message[0]) {
+        app_set_status(app, message);
+        error_dialog(app, measure ? "Measure & Update Movelist" : "Rebuild EXE", message);
+    }
+}
 
 /* _finish_measure (app.py:5163-5173) */
 static void finish_measure(App *app, bool ok, const char *msg)
 {
     app->measure_pending = false;
+    app_mutation_end(app);
     set_measure_state(app, false);
     int cid = app->measure_char;
     char *status = fmt("pl%02x movelist %s: %s", cid, ok ? "updated" : "NOT updated", msg);
@@ -471,7 +658,6 @@ static void poll_measure(void *ctx)
     char *msg, *line;
     if (queue_take(&app->measure_queue->q, &ok, &msg, &line)) {
         free(line);
-        if (!msg) msg = util_xstrdup("");
         /* the worker has published its result: join it, then drop the UI's handle and reference */
         if (app->measure_thread) {
             join_close(app->measure_thread->handle);
@@ -480,8 +666,17 @@ static void poll_measure(void *ctx)
         }
         queue_release(&app->measure_queue->q);
         app->measure_queue = NULL;
-        finish_measure(app, ok, msg);
+        finish_measure(app, ok, msg ? msg : "");
         free(msg);
+        return;
+    }
+    /* Schedule before fallible status formatting or Tk calls. A callback
+     * failure then cannot prevent the terminal result from being polled. */
+    if (!arm_poll(app, true)) {
+        free(line);
+        if (app->measure_thread && app->measure_thread->handle)
+            WaitForSingleObject(app->measure_thread->handle, INFINITE);
+        poll_measure(app);
         return;
     }
     if (line) {
@@ -493,8 +688,9 @@ static void poll_measure(void *ctx)
                 if (cp == 140) break;
                 cp++;
             }
+            char *last = util_xstrndup(stripped, i);
             free(app->measure_last);
-            app->measure_last = util_xstrndup(stripped, i);
+            app->measure_last = last;
         }
         free(stripped);
         free(line);
@@ -505,30 +701,12 @@ static void poll_measure(void *ctx)
     app_set_status(app, status);
     free(status);
     free(el);
-    tkc_after(app->tk, &app->measure_after_id, 200, poll_measure, app);
 }
 
 /* _start_measure (app.py:5119-5140) */
 void app_start_measure(App *app, int char_id)
 {
-    if (app_measure_running(app)) return;
-    app->measure_char = char_id;
-    free(app->measure_last);
-    app->measure_last = util_xstrdup("");
-    struct AppMeasureQueue *mq = util_xcalloc(1, sizeof *mq);
-    queue_init(&mq->q);
-    app->measure_queue = mq;
-    Job *job = job_new(&mq->q, jobs_root(app), char_id, NULL);
-
-    app->measure_pending = true;
-    set_measure_state(app, true);
-    char *status = fmt("Measuring pl%02x in the game (takes minutes; the game window stays minimized)...", char_id);
-    app_set_status(app, status);
-    free(status);
-    struct AppMeasureThread *th = util_xcalloc(1, sizeof *th);
-    th->handle = start_worker(job, measure_main, &th->id);
-    app->measure_thread = th;
-    tkc_after(app->tk, &app->measure_after_id, 200, poll_measure, app);
+    if (!app_measure_running(app)) start_job(app, true, char_id);
 }
 
 /* ---- Rebuild EXE ---- */
@@ -551,14 +729,18 @@ static void poll_rebuild(void *ctx)
     char *msg, *line;
     bool done = queue_take(&app->rebuild_queue->q, &ok, &msg, &line);
     free(line);
-    if (done && !msg) msg = util_xstrdup("");
     if (!done) {
+        if (!arm_poll(app, false)) {
+            if (app->rebuild_thread && app->rebuild_thread->handle)
+                WaitForSingleObject(app->rebuild_thread->handle, INFINITE);
+            poll_rebuild(app);
+            return;
+        }
         char *el = elapsed(app);
         char *status = fmt("Rebuilding mvc2dc.exe (%s)...", el);
         app_set_status(app, status);
         free(status);
         free(el);
-        tkc_after(app->tk, &app->rebuild_after_id, 250, poll_rebuild, app);
         return;
     }
     if (app->rebuild_thread) {
@@ -569,15 +751,26 @@ static void poll_rebuild(void *ctx)
     queue_release(&app->rebuild_queue->q);
     app->rebuild_queue = NULL;
     app->rebuild_pending = false;
+    bool marker_ok = true;
+    if (ok) {
+        app->built_generation = app->rebuilding_generation;
+        if (app->built_generation == app->source_generation) marker_ok = clear_build_marker(app);
+    }
+    app_mutation_end(app);
     app_menu_state(app, "rebuild", true);
     progress(app, false);
     if (ok) {
-        app->dirty_src_c = false;
-        app_set_status(app, msg);
-        tkc_msg_info(app->tk, NULL, "Build Complete", msg);
+        if (!marker_ok) {
+            app_set_status(app, "Built, but could not clear rebuild-required state.");
+            tkc_msg_error(app->tk, NULL, "Build warning", "Build completed but the persistent rebuild marker could not be cleared.");
+            free(msg);
+            return;
+        }
+        app_set_status(app, msg ? msg : "");
+        tkc_msg_info(app->tk, NULL, "Build Complete", msg ? msg : "");
     } else {
         app_set_status(app, "Build failed (see error dialog).");
-        tkc_msg_error(app->tk, NULL, "Build Failed", msg);
+        tkc_msg_error(app->tk, NULL, "Build Failed", msg ? msg : "");
     }
     free(msg);
 }
@@ -593,20 +786,7 @@ void app_on_rebuild_exe(App *app)
         app_set_status(app, "A rebuild is already running.");
         return;
     }
-    struct AppRebuildQueue *rq = util_xcalloc(1, sizeof *rq);
-    queue_init(&rq->q);
-    app->rebuild_queue = rq;
-    Job *job = job_new(&rq->q, jobs_root(app), 0, app->rebuild_cmake);
-    job->refuse = app->game_root && !app->rebuild_cmake;
-
-    app->rebuild_pending = true;
-    app_menu_state(app, "rebuild", false);
-    progress(app, true);
-    app_set_status(app, "Rebuilding mvc2dc.exe (0:00)...");
-    struct AppRebuildThread *th = util_xcalloc(1, sizeof *th);
-    th->handle = start_worker(job, rebuild_main, &th->id);
-    app->rebuild_thread = th;
-    tkc_after(app->tk, &app->rebuild_after_id, 250, poll_rebuild, app);
+    start_job(app, false, 0);
 }
 
 /* ---- closing ---- */

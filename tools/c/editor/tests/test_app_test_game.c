@@ -8,6 +8,7 @@
  * ("move_editor_tests.exe app_test_game --tg-helper wait=F": it waits until the file F exists, at most a minute). The
  * fake cmake is a .cmd file. Nothing runs the game or a real build, and only files under test_tmp() are written. */
 #include "app_test.h"
+#include "app_test_journal.h"
 
 #include <setjmp.h>
 #include <stdarg.h>
@@ -164,6 +165,9 @@ static bool setup_root(void)
 
 static void reset_files(void)
 {
+    App scratch = {0};
+    scratch.repo_root = root;
+    CHECK(app_clear_rebuild_needed(&scratch));
     DeleteFileA(release);
     DeleteFileA(page);
     put_file(exe_dc, "dummy exe\n");
@@ -171,15 +175,18 @@ static void reset_files(void)
     put_back_dats();
 }
 
-/* the fake cmake: --install exits 0; --build writes "built exe" over mvc2dc.exe, then exits with build_exit (after the
+/* the fake cmake: --install writes to the requested prefix; --build exits with build_exit (after the
  * helper has waited for the release when wait) */
 static char *fake_cmake(int build_exit, bool wait)
 {
     char *path = fmt("%s\\fake_cmake.cmd", root);
     char *helper = wait ? fmt("\"%s\" app_test_game --tg-helper \"wait=%s\"\r\n", self_exe, release) : util_xstrdup("");
-    char *text = fmt("@echo off\r\nif \"%%~1\"==\"--install\" exit /b 0\r\n%secho built exe>\"%s\"\r\n"
+    char *text = fmt("@echo off\r\nif \"%%~1\"==\"--install\" (\r\n"
+                     "  if not exist \"%%~4\" mkdir \"%%~4\"\r\n"
+                     "  echo built exe>\"%%~4\\mvc2dc.exe\"\r\n"
+                     "  exit /b 0\r\n)\r\n%s"
                      "exit /b %d\r\n",
-                     helper, exe_dc, build_exit);
+                     helper, build_exit);
     put_file(path, text);
     free(text);
     free(helper);
@@ -548,6 +555,7 @@ static void test_test_game_restore_on_build_launch_stop_and_exit(void)
     }
     CHECK(app->char_data->hit_data.n > 0); /* an edit, so that the patched DAT differs */
     if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage += 5;
+    app_sync_hit_data_to_ui(app);
 
     /* no installed EXE */
     DeleteFileA(exe_dc);
@@ -560,7 +568,7 @@ static void test_test_game_restore_on_build_launch_stop_and_exit(void)
     free(want);
     CHECK(dat_is_orig(0));
 
-    /* the temporary build fails after it replaced mvc2dc.exe */
+    /* the temporary build fails before publishing a replacement mvc2dc.exe */
     reset_files();
     msgs.count = 0;
     spawn_reset();
@@ -579,6 +587,26 @@ static void test_test_game_restore_on_build_launch_stop_and_exit(void)
     CHECK(file_is(page, "old page\n"));
     CHECK(app->test_backup == NULL && app->test_ml_backup == NULL && app->test_proc == NULL);
     CHECK(app->dirty_src_c);
+    CHECK_INT_EQ(temp_dirs(), 0);
+    free(cmake);
+
+    /* A successful build/install exit is not sufficient if the required
+     * runtime is absent. The original executable must not be launched. */
+    reset_files();
+    msgs.count = 0;
+    spawn_reset();
+    cmake = fake_cmake(0, false);
+    put_file(cmake, "@echo off\r\nexit /b 0\r\n");
+    app->rebuild_cmake = cmake;
+    app->dirty_src_c = true;
+    app_test_in_game(app);
+    CHECK_INT_EQ(spawn.calls, 0);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK_STR_EQ(msgs.msg[0], "Temporary installation did not produce mvc2dc.exe.");
+    CHECK(dat_is_orig(0));
+    CHECK(file_is(exe_dc, "dummy exe\n"));
+    CHECK(!util_file_exists(page));
+    CHECK(!app_test_pending(app) && !app_mutation_busy(app));
     CHECK_INT_EQ(temp_dirs(), 0);
     free(cmake);
 
@@ -662,33 +690,6 @@ static void test_test_game_restore_on_build_launch_stop_and_exit(void)
     CHECK(file_is(page, "old page\n"));
     CHECK_INT_EQ(temp_dirs(), 0);
     put_file(release, "go\n");
-}
-
-static jmp_buf prep_jump;
-static char *prep_die;
-
-static void prep_hook(const char *msg)
-{
-    free(prep_die);
-    prep_die = util_xstrdup(msg);
-    if (strstr(msg, "is a test root")) refused++;
-    longjmp(prep_jump, 1);
-}
-
-/* app_prepare_temp_test_patch(app, true) under a recovery point: true when it died (the text in prep_die) */
-static bool prepare_dies(App *app)
-{
-    void (*old_hook)(const char *) = util_die_hook;
-    util_die_hook = prep_hook;
-    if (setjmp(prep_jump)) {
-        util_die_hook = old_hook;
-        return true;
-    }
-    char *err = NULL;
-    app_prepare_temp_test_patch(app, true, &err);
-    free(err);
-    util_die_hook = old_hook;
-    return false;
 }
 
 /* the statuses var_status shows from now on, kept in ::tg_statuses */
@@ -816,29 +817,26 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     trace_statuses(app, false);
     if (lock != INVALID_HANDLE_VALUE) CloseHandle(lock);
     CHECK_INT_EQ(spawn.calls, 1);
-    /* the DAT came back, so its backup and temp folder are gone; the page's backup is kept for the retry */
-    CHECK(app->test_proc == NULL && app->test_backup == NULL);
-    CHECK(app->test_ml_backup != NULL);
-    if (app->test_ml_backup) {
-        const EdMlBackup *b = app->test_ml_backup;
-        CHECK(b->has_data && b->len == strlen("old page\n") && !memcmp(b->data, "old page\n", b->len));
-    }
-    char *shown = util_xstrdup(page); /* the page's path as the editor joins it: movelists/char_00.ml */
-    char *last = strrchr(shown, '\\');
-    if (last) *last = '/';
-    char *want = fmt("Could not restore %s: cannot write %s", shown, shown);
-    free(shown);
+    /* The DAT came back, but the durable page original and mutation guard remain. */
+    CHECK(app->test_proc == NULL && app->test_backup != NULL);
+    CHECK(app_test_pending(app) && app_mutation_busy(app));
+    char *journal = test_journal_path(app);
+    char *old_page = util_path_join(journal, "old.0");
+    CHECK(file_is(old_page, "old page\n"));
+    free(old_page);
+    free(journal);
+    char *want = fmt("Could not restore %s", page);
     int failed = status_at(app, want, 0);
     CHECK(failed >= 0);
     CHECK(status_at(app, CLOSED_STATUS, failed + 1) < 0); /* a press keeps the failure on screen */
     CHECK(status_at(app, "Testing ", 0) < 0);
-    CHECK_STR_EQ(status(app), want);
+    CHECK(util_startswith(status(app), want));
     free(want);
     CHECK_STR_EQ(button_text(app), "Test in Game");
     CHECK(dat_is_orig(0));
     CHECK(patched && file_is(page, patched) && !file_is(page, "old page\n")); /* the first test's page stays */
     free(patched);
-    CHECK_INT_EQ(temp_dirs(), 0);
+    CHECK_INT_EQ(temp_dirs(), 1);
     CHECK_INT_EQ(msgs.count, 0);
     /* unlocked, the next press retries the page's restore, then starts the new test through the fake launch */
     spawn.block = true;
@@ -847,7 +845,7 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     trace_statuses(app, false);
     retried_then_tested(app);
 
-    /* the DAT cannot be restored: the die the poll would raise, no second game */
+    /* The DAT cannot be restored: retain the journal and start no second game. */
     reset_files();
     spawn_reset();
     put_file(page, "old page\n");
@@ -855,25 +853,17 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     char *dat = dat_path(0x00);
     lock = CreateFileA(dat, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     CHECK(lock != INVALID_HANDLE_VALUE);
-    void (*old_hook)(const char *) = util_die_hook;
-    util_die_hook = prep_hook;
-    volatile bool died = false;
-    if (setjmp(prep_jump)) died = true;
-    else app_test_in_game(app);
-    util_die_hook = old_hook;
+    app_test_in_game(app);
     if (lock != INVALID_HANDLE_VALUE) CloseHandle(lock);
-    CHECK(died);
-    CHECK(prep_die && util_startswith(prep_die, "OSError: cannot copy "));
+    CHECK(util_startswith(status(app), "Could not restore "));
     CHECK_INT_EQ(spawn.calls, 1);
     /* the page came back, so its backup is gone; the DAT's failed backup and its temp folder are kept for the retry */
     CHECK(app->test_proc == NULL && app->test_ml_backup == NULL);
-    CHECK(app->test_backup != NULL);
+    CHECK(app->test_backup != NULL && app_test_pending(app) && app_mutation_busy(app));
     CHECK(file_is(page, "old page\n")); /* the page comes back before the DAT */
     CHECK(!dat_is_orig(0));
     CHECK_INT_EQ(temp_dirs(), 1);
     free(dat);
-    free(prep_die);
-    prep_die = NULL;
     /* unlocked, the next press retries the DAT's restore, then starts the new test through the fake launch */
     spawn.block = true;
     trace_statuses(app, true);
@@ -886,8 +876,7 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     reset_files();
 }
 
-/* The exception path with a staged source already written: the sources go back, the patched DAT and the page backup
- * stay, and no DAT/EXE record is published. */
+/* A source writer failure after temporary changes rolls all files back. */
 static void test_test_game_prepare_exception_state(void)
 {
     reset_files();
@@ -922,21 +911,23 @@ static void test_test_game_prepare_exception_state(void)
     VEC_PUSH(&app->edited_whiffs, w);
     put_file(page, "old page\n");
 
-    CHECK(prepare_dies(app));
-    CHECK(prep_die && strstr(prep_die, "no_such_pl.c") != NULL);
+    char *error = NULL;
+    CHECK(!app_prepare_temp_test_patch(app, true, &error));
+    CHECK(error != NULL);
+    free(error);
     char *bounce_after = read_all(bounce_src);
     CHECK(bounce_before && bounce_after && !strcmp(bounce_before, bounce_after)); /* the finally put it back */
     free(bounce_after);
     CHECK_INT_EQ(entry.amount, 5);
-    CHECK(!dat_is_orig(0));               /* the patch stays, as in Python */
-    CHECK(app->test_backup == NULL);      /* no DAT/EXE record */
-    CHECK(app->test_ml_backup != NULL);   /* the page backup stays */
-    CHECK(!file_is(page, "old page\n"));  /* the edited page is in the game folder */
+    CHECK(dat_is_orig(0));
+    CHECK(app->test_backup == NULL && !app_test_pending(app));
+    CHECK(app->test_ml_backup == NULL);
+    CHECK(file_is(page, "old page\n"));
     CHECK_INT_EQ(temp_dirs(), 0);         /* the private folder is gone */
     CHECK(file_is(exe_dc, "dummy exe\n")); /* the build never started */
-    CHECK(app_restore_temp_test_patch(app)); /* the page alone */
+    CHECK(!app_restore_temp_test_patch(app)); /* no pending rollback */
     CHECK(file_is(page, "old page\n"));
-    CHECK(!dat_is_orig(0));
+    CHECK(dat_is_orig(0));
 
     free(app->edited_whiffs.v[0].file_path);
     app->edited_whiffs.n = 0;
@@ -945,8 +936,6 @@ static void test_test_game_prepare_exception_state(void)
     app->bounce_dirty = app->dirty_src_c = false;
     free(missing);
     free(bounce_before);
-    free(prep_die);
-    prep_die = NULL;
     put_back_dats();
     app_test_close(app, &errors);
 }
@@ -956,9 +945,56 @@ static bool rebuild_done(App *app)
     return !app_rebuild_running(app);
 }
 
-/* Review focus 3: Rebuild and Test in Game do not refuse each other, in either order; the measurement refuses a
- * running test game. */
-static void test_rebuild_and_test_game_allow_each_other(void)
+/* Simulate interruption without running or killing any real game: discard
+ * only the in-memory journal handle, then reopen its durable manifest. */
+static void test_restart_recovery(void)
+{
+    reset_files();
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    put_file(page, "old page\n");
+    app->char_data->hit_data.v[0].damage += 5;
+    char *err = NULL;
+    CHECK(app_prepare_temp_test_patch(app, false, &err));
+    CHECK(err == NULL);
+    free(err);
+    CHECK(!dat_is_orig(0));
+    CHECK(app_test_pending(app));
+    test_journal_free(app->test_backup);
+    app->test_backup = NULL;
+    app_mutation_end(app);
+    CHECK(app_test_pending(app));
+    CHECK(app_mutation_begin(app, "Test"));
+    char *dir = test_journal_path(app);
+    char *old = util_path_join(dir, "old.0");
+    char *patched_page = read_all(page);
+    CHECK(patched_page != NULL);
+    put_file(page, "external edit\n");
+    CHECK(!app_test_recover(app));
+    CHECK(file_is(page, "external edit\n"));
+    CHECK(app_test_pending(app));
+    if (patched_page) put_file(page, patched_page);
+    free(patched_page);
+    put_file(old, "corrupt original\n");
+    CHECK(!app_test_recover(app));
+    CHECK(app_test_pending(app));
+    CHECK(file_is(old, "corrupt original\n"));
+    put_file(old, "old page\n");
+    free(old);
+    free(dir);
+    CHECK(app_test_recover(app));
+    app_mutation_end(app);
+    CHECK(!app_test_pending(app));
+    CHECK(dat_is_orig(0));
+    CHECK(file_is(page, "old page\n"));
+    CHECK_INT_EQ(temp_dirs(), 0);
+    app_test_close(app, &errors);
+}
+
+/* Writers must exclude one another, including through direct callbacks. */
+static void test_rebuild_and_test_game_exclude_each_other(void)
 {
     reset_files();
     spawn_reset();
@@ -972,32 +1008,34 @@ static void test_rebuild_and_test_game_allow_each_other(void)
     char *cmake = fake_cmake(0, true);
     app->rebuild_cmake = cmake;
 
-    /* a rebuild runs; Test in Game starts */
+    /* A rebuild runs; Test in Game must not patch or launch. */
     app_on_rebuild_exe(app);
     CHECK(app_rebuild_running(app));
     spawn.block = true;
     app_test_in_game(app);
-    CHECK_INT_EQ(spawn.calls, 1);
-    CHECK(app_test_game_running(app));
+    CHECK_INT_EQ(spawn.calls, 0);
+    CHECK(!app_test_game_running(app));
+    CHECK(dat_is_orig(0));
     CHECK(app_rebuild_running(app));
-    CHECK_INT_EQ(msgs.count, 0);
-    app_measure_movelist(app);
     CHECK_INT_EQ(msgs.count, 1);
-    CHECK_STR_EQ(msgs.title[0], "Measure & Update Movelist");
-    CHECK_STR_EQ(msgs.msg[0], "A rebuild is replacing mvc2dc.exe. Wait for it to finish, then measure.");
+    app_measure_movelist(app);
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK_STR_EQ(msgs.title[1], "Measure & Update Movelist");
+    CHECK_STR_EQ(msgs.msg[1], "A rebuild is replacing mvc2dc.exe. Wait for it to finish, then measure.");
     put_file(release, "go\n");
     CHECK(spin_until(app, rebuild_done, 20000));
-    CHECK_INT_EQ(msgs.count, 2);
-    CHECK_STR_EQ(msgs.title[1], "Build Complete");
-    CHECK(spin_until(app, not_testing, 10000)); /* the released stand-in exits */
+    CHECK_INT_EQ(msgs.count, 3);
+    CHECK_STR_EQ(msgs.title[2], "Build Complete");
     CHECK(dat_is_orig(0));
     CHECK(file_is(exe_dc, "built exe\r\n")); /* no C edits: the test kept no EXE backup */
 
-    /* a test game runs; Rebuild starts, and the measurement is refused */
+    /* A test game runs; Rebuild, Save and Measure are refused. */
     reset_files();
     msgs.count = 0;
     spawn_reset();
     spawn.block = true;
+    app->char_data->hit_data.v[0].damage += 5;
+    app_sync_hit_data_to_ui(app);
     app_test_in_game(app);
     CHECK(app_test_game_running(app));
     app_measure_movelist(app);
@@ -1006,17 +1044,58 @@ static void test_rebuild_and_test_game_allow_each_other(void)
     CHECK_STR_EQ(msgs.msg[0], "Close the test game first: the measurement starts the game from the same folder.");
     CHECK(!app_measure_running(app));
     app_on_rebuild_exe(app);
-    CHECK(app_rebuild_running(app));
+    CHECK(!app_rebuild_running(app));
     CHECK(app_test_game_running(app));
+    CHECK(!app_save_all(app));
+    CHECK(!dat_is_orig(0));
     put_file(release, "go\n");
     CHECK(spin_until(app, rebuild_done, 20000));
     CHECK(spin_until(app, not_testing, 10000));
-    CHECK(file_is(exe_dc, "built exe\r\n")); /* the install replaced it under the test game, as in Python */
+    CHECK(file_is(exe_dc, "dummy exe\n"));
     CHECK(dat_is_orig(0));
     CHECK_INT_EQ(temp_dirs(), 0);
     app->rebuild_cmake = NULL;
     app_test_close(app, &errors);
     free(cmake);
+}
+
+static void test_initialization_interruption(void)
+{
+    App app = {0};
+    app.repo_root = root;
+    app.test_temp_parent = temp_parent;
+    char *pending = test_journal_path(&app);
+    char *staging = fmt("%s.initializing.interrupted", pending);
+    char *sentinel = util_path_join(staging, "manifest.tmp");
+    CHECK(util_mkdirs(staging));
+    put_file(sentinel, "incomplete manifest\n");
+    CHECK(!test_journal_pending(&app));
+    TestJournal *j = test_journal_open(&app, true);
+    CHECK(j != NULL);
+    CHECK(test_journal_pending(&app));
+    if (j) {
+        CHECK(test_journal_restore(j, false, NULL));
+        test_journal_free(j);
+    }
+    CHECK(!test_journal_pending(&app));
+    CHECK(file_is(sentinel, "incomplete manifest\n"));
+    CHECK(DeleteFileA(sentinel));
+    CHECK(RemoveDirectoryA(staging));
+
+    /* An old unknown pending journal is still a blocker, never discarded. */
+    CHECK(CreateDirectoryA(pending, NULL));
+    CHECK(test_journal_pending(&app));
+    j = test_journal_open(&app, true);
+    CHECK(j == NULL);
+    test_journal_free(j);
+    j = test_journal_open(&app, false);
+    CHECK(j == NULL);
+    test_journal_free(j);
+    CHECK(test_journal_pending(&app));
+    CHECK(RemoveDirectoryA(pending));
+    free(sentinel);
+    free(staging);
+    free(pending);
 }
 
 void suite_app_test_game(void)
@@ -1035,7 +1114,9 @@ void suite_app_test_game(void)
     test_test_game_restore_on_build_launch_stop_and_exit();
     test_a_second_press_after_the_game_ended_restores_first();
     test_test_game_prepare_exception_state();
-    test_rebuild_and_test_game_allow_each_other();
+    test_restart_recovery();
+    test_initialization_interruption();
+    test_rebuild_and_test_game_exclude_each_other();
     put_file(release, "go\n");
     put_back_dats();
     for (int k = 0; k < 2; k++) free(orig_dat[k]);

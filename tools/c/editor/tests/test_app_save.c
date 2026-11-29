@@ -16,6 +16,7 @@
 #include <stdarg.h>
 
 #include "session.h"
+#include "sha256.h"
 
 void suite_app_save(void);
 
@@ -445,6 +446,7 @@ static bool use_scratch_stage(App *app)
         free(app->src_stage);
     }
     app->src_stage = st;
+    app_capture_baseline(app);
     return true;
 }
 
@@ -739,13 +741,14 @@ static void type_char_field(App *app, const char *ident, const char *text)
     tkc_update(app->tk);
 }
 
-/* test_char_workspace.py: var_sb_dirty up to " (" is "Unsaved: 1" while dirty_src_c, else "No unsaved changes" */
+/* Saved source edits still require rebuilding, but are no longer unsaved. */
 static void check_sb_dirty(App *app)
 {
     const char *sb = tkc_var_get(app->tk, app->var_sb_dirty);
     const char *paren = strstr(sb, " (");
     char *head = paren ? util_xstrndup(sb, (size_t)(paren - sb)) : util_xstrdup(sb);
-    CHECK_STR_EQ(head, app->dirty_src_c ? "Unsaved: 1" : "No unsaved changes");
+    CHECK_STR_EQ(head, app->dirty_src_c ? "Unsaved: 1" :
+                 app->source_generation != app->built_generation ? "Saved sources need rebuild" : "No unsaved changes");
     free(head);
 }
 
@@ -821,9 +824,10 @@ static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
     CHECK(msgs.kind[0] == TKC_MSG_YESNO);
     CHECK_STR_EQ(msgs.title[0], "C Code Edited");
     CHECK_STR_EQ(msgs.msg[0], C_CODE_MSG);
-    CHECK(app->dirty_src_c);
-    CHECK(util_startswith(status(app), "Saved C + PL07_DAT.BIN + Backup ("));
-    CHECK(util_endswith(status(app), "). Click 'Rebuild EXE' to compile src/*.c edits."));
+    CHECK(!app->dirty_src_c);
+    CHECK(app->source_generation != app->built_generation);
+    CHECK(util_startswith(status(app), "Saved C sources and backup ("));
+    CHECK(util_endswith(status(app), "); DAT not installed. Click 'Rebuild EXE' to compile src/*.c edits."));
     shown = -1;
     CHECK(util_py_int(tkc_var_get(app->tk, timer_var(app, "pl07_sp_charge")), 10, &shown));
     CHECK_INT_EQ(shown, old + 30); /* the spinbox, rebuilt from the saved files */
@@ -882,6 +886,95 @@ static void test_save_writes_the_right_line_of_a_scratch_copy(void)
     }
     CHECK_INT_EQ(changed, 2); /* one number in each table, no other line */
     app->dirty_src_c = false;
+    app_test_close(app, &errors);
+}
+
+static char *prop_file(const char *ident, int char_id);
+
+static int64_t staged_walk(App *app)
+{
+    CharProps props = {0};
+    SrcPatchErr e = {0};
+    bool ok = src_stage_properties(app->src_stage, &props, &e);
+    CHECK(ok);
+    const CharProp *p = ok ? char_props_get(&props, "walk_fwd") : NULL;
+    CHECK(p != NULL);
+    int64_t value = p ? p->value : -1;
+    char_props_free(&props);
+    src_patch_err_free(&e);
+    return value;
+}
+
+/* History crosses the Save boundary: old source bytes must be replayed onto
+ * the saved disk baseline, while undo/redo itself never publishes them. */
+static void test_undo_redo_after_save(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    if (!app) return;
+    int64_t before = staged_walk(app), changed = before == 1100 ? 1101 : 1100;
+    char *value = fmt("%lld", (long long)changed);
+    type_char_field(app, "walk_fwd", value);
+    free(value);
+    CHECK_INT_EQ(staged_walk(app), changed);
+    CHECK(app->dirty_src_c);
+    CHECK(app->undo_stack.n > 0);
+    CHECK_INT_EQ(save_caught(app), 1);
+    CHECK(!app->dirty_src_c);
+    CHECK_INT_EQ(app->src_stage->ops.n, 0);
+    CHECK_INT_EQ(staged_walk(app), changed);
+    char *rel = prop_file("walk_fwd", 0x00), *file = in_root(rel);
+    char saved_hash[65], actual[65];
+    CHECK(sha256_file(file, saved_hash, NULL));
+    uint64_t gen = app->source_generation;
+    app_undo(app);
+    CHECK_INT_EQ(staged_walk(app), before);
+    CHECK(app->dirty_src_c);
+    CHECK(app->src_stage->ops.n > 0);
+    CHECK_INT_EQ(app->source_generation, gen);
+    CHECK(sha256_file(file, actual, NULL));
+    CHECK_STR_EQ(actual, saved_hash);
+    app_redo(app);
+    CHECK_INT_EQ(staged_walk(app), changed);
+    CHECK(!app->dirty_src_c);
+    CHECK_INT_EQ(app->src_stage->ops.n, 0);
+    CHECK(sha256_file(file, actual, NULL));
+    CHECK_STR_EQ(actual, saved_hash);
+    free(rel); free(file);
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    CHECK(app_test_pick_state(app, 7, 0));
+    HitData *hd = app_current_hit_data(app);
+    CHECK(hd != NULL && !app->no_active_hit_data);
+    if (hd && !app->no_active_hit_data) {
+        before = hd->damage;
+        changed = before == 255 ? 254 : before + 1;
+        tkc_var_set_int(app->tk, app->var_hd_damage, changed);
+        CHECK(app_on_hit_data_changed(app));
+        CHECK_INT_EQ(app_current_hit_data(app)->damage, changed);
+        CHECK(app->dirty_data);
+        CHECK_INT_EQ(save_caught(app), 1);
+        CHECK(!app->dirty_data);
+        file = in_root("data/hit_dt00.c");
+        CHECK(sha256_file(file, saved_hash, NULL));
+        app_undo(app);
+        hd = app_current_hit_data(app);
+        CHECK(hd && hd->damage == before);
+        CHECK(app->dirty_data);
+        CHECK(sha256_file(file, actual, NULL));
+        CHECK_STR_EQ(actual, saved_hash);
+        app_redo(app);
+        hd = app_current_hit_data(app);
+        CHECK(hd && hd->damage == changed);
+        CHECK(!app->dirty_data);
+        CHECK(sha256_file(file, actual, NULL));
+        CHECK_STR_EQ(actual, saved_hash);
+        free(file);
+    }
+    app_stop_play(app);
     app_test_close(app, &errors);
 }
 
@@ -1014,12 +1107,14 @@ static void test_29_update_on_save_measures_only_when_checked_and_rebuilt(void)
     char *dat = in_root("ports/build-dist/disc/PL00_DAT.BIN");
     char *kept = fmt("%s.kept", dat);
     CHECK(MoveFileA(dat, kept)); /* no PL00_DAT.BIN installed: nothing measured */
+    app_capture_baseline(app); /* fixture models loading without the installed DAT */
     CHECK_INT_EQ(save_caught(app), 1);
     CHECK(wait_workers(5000));
     CHECK_INT_EQ(fake.calls, 0);
     CHECK(MoveFileA(kept, dat));
+    app_capture_baseline(app); /* fixture models loading after a port install */
 
-    app->dirty_src_c = true;
+    app->source_generation++;
     CHECK_INT_EQ(save_caught(app), 1);
     CHECK(wait_workers(5000));
     CHECK_INT_EQ(fake.calls, 0);
@@ -1031,7 +1126,7 @@ static void test_29_update_on_save_measures_only_when_checked_and_rebuilt(void)
     free(want);
     free(snap);
 
-    app->dirty_src_c = false;
+    app->built_generation = app->source_generation;
     msgs_reset();
     CHECK_INT_EQ(save_caught(app), 1);
     CHECK(wait_workers(20000));
@@ -1401,11 +1496,9 @@ static void test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_ed
     start_blocked_measure(app);
     app_on_close(app);
     CHECK_INT_EQ(msgs.count, 1);
-    CHECK(msgs.kind[0] == TKC_MSG_YESNO);
+    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
     CHECK_STR_EQ(msgs.title[0], "Measurement running");
-    CHECK_STR_EQ(msgs.msg[0], "A measurement is still running. Closing the editor does not stop the game or the "
-                              "scripts it started, and the last step (copying the page into the game folder) would "
-                              "be skipped.\n\nClose anyway?");
+    CHECK_STR_EQ(msgs.msg[0], "Wait for the measurement to finish before closing.");
     CHECK(root_alive(app->tk));
     finish_measure(app);
     msgs_reset();
@@ -1415,15 +1508,14 @@ static void test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_ed
     CHECK(app_rebuild_running(app));
     app_on_close(app);
     CHECK_INT_EQ(msgs.count, 1);
-    CHECK(msgs.kind[0] == TKC_MSG_YESNO);
+    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
     CHECK_STR_EQ(msgs.title[0], "Rebuild running");
-    CHECK_STR_EQ(msgs.msg[0], "A rebuild is still running. Closing the editor does not stop the compiler, so "
-                              "ports/build-dist may be left half installed.\n\nClose anyway?");
+    CHECK_STR_EQ(msgs.msg[0], "Wait for the rebuild to finish before closing.");
     CHECK(root_alive(app->tk));
     do_release();
     CHECK(spin_until(app, not_rebuilding, 20000));
     CHECK(wait_workers(20000));
-    app->dirty_src_c = false;
+    CHECK(app->built_generation == app->source_generation);
     app_stop_play(app);
     app_test_close(app, &errors);
 }
@@ -1537,7 +1629,8 @@ static void test_save_backs_up_then_writes_in_the_python_order(void)
     CHECK_INT_EQ(app->edited_whiffs.n, 0);
     CHECK_INT_EQ(app->src_stage->ops.n, 0);
     CHECK(!app_overrides_dirty(app));
-    CHECK(app->dirty_src_c);
+    CHECK(!app->dirty_src_c);
+    CHECK(app->source_generation != app->built_generation);
     CHECK(app->pl_archive != NULL);
     char *real_act = in_repo("src/pl_act.c");
     CHECK(!same_bytes(act, real_act)); /* the normal whiff table */
@@ -1646,16 +1739,16 @@ static void test_save_failure_boundaries(void)
     put_file(backups, "a file where the folder goes\n");
     free(backups);
     app->dirty_data = true;
-    CHECK_INT_EQ(save_caught(app), -1);
-    CHECK(died[0] != 0);
+    CHECK_INT_EQ(save_caught(app), 0);
     CHECK(mtime_of(hit) == hit_time);
     CHECK(app->dirty_data);
-    CHECK_INT_EQ(msgs.count, 0);
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
     app->dirty_data = false;
     app_stop_play(app);
     app_test_close(app, &errors);
 
-    /* a character file cannot be written: the one before it is, the ones after it are not */
+    /* a character file cannot be written: no live file changes */
     app = open_app(&errors, 0x00);
     if (!app) return;
     hit_time = mtime_of(hit);
@@ -1665,10 +1758,10 @@ static void test_save_failure_boundaries(void)
     app->dirty_data = true;
     app->bounce_dirty = true;
     Sleep(20);
-    CHECK_INT_EQ(save_caught(app), -1);
-    CHECK(util_startswith(died, "cannot write "));
-    CHECK(mtime_of(hit) != hit_time); /* data/hit_00.c is written first */
-    CHECK(mtime_of(chr) == chr_time); /* data/char_00.c comes after data/frame_box00.c */
+    CHECK_INT_EQ(save_caught(app), 0);
+    CHECK_STR_EQ(msgs.title[0], "Save failed");
+    CHECK(mtime_of(hit) == hit_time);
+    CHECK(mtime_of(chr) == chr_time);
     CHECK(app->dirty_data && app->bounce_dirty);
     CHECK_INT_EQ(count_snapshots(), 1);
     SetFileAttributesA(fb, FILE_ATTRIBUTE_NORMAL);
@@ -1677,29 +1770,53 @@ static void test_save_failure_boundaries(void)
     app_stop_play(app);
     app_test_close(app, &errors);
 
-    /* a table writer finds no table: still a code change, the flag is cleared */
+    /* a table writer finds no table: refuse, preserve dirty state and baseline */
     app = open_app(&errors, 0x00);
     if (!app) return;
     char *bounce = in_root("src/pl_bounce.c");
     put_file(bounce, "/* no table */\n");
     app->bounce_dirty = true;
-    CHECK_INT_EQ(save_caught(app), 1);
-    CHECK(!app->bounce_dirty);
-    CHECK(app->dirty_src_c);
+    EditorSnapshot *baseline = app->saved_baseline;
+    CHECK_INT_EQ(save_caught(app), 0);
+    CHECK(app->bounce_dirty);
+    CHECK(app->saved_baseline == baseline);
+    CHECK(app->source_generation == app->built_generation);
     char *text = read_all(bounce);
     CHECK(text && !strcmp(text, "/* no table */\n"));
     free(text);
     free(bounce);
-    CHECK(util_startswith(status(app), "Saved C + PL00_DAT.BIN + Backup ("));
+    CHECK(!util_startswith(status(app), "Saved C"));
     CHECK_INT_EQ(msgs.count, 1);
-    CHECK_STR_EQ(msgs.title[0], "C Code Edited");
+    CHECK_STR_EQ(msgs.title[0], "Save failed");
     app->dirty_src_c = false;
     app_stop_play(app);
     app_test_close(app, &errors);
 
-    /* the replay fails at the second op (its file changed between the preflight and the writes): the first op is in
-     * src/, the stage keeps both, the Save goes on. The second op is a timer (its writer reads its own file alone; a
-     * property's reads both property tables) */
+    /* A valid external edit to a nonstaged character table must not be
+     * overwritten by the editor's stale in-memory data. */
+    app = open_app(&errors, 0x00);
+    if (!app) return;
+    char *original_text = read_all(chr);
+    CHECK(original_text != NULL);
+    if (original_text) {
+        char *external = fmt("%s\n/* external edit */\n", original_text);
+        put_file(chr, external);
+        app->dirty_data = true;
+        EditorSnapshot *saved = app->saved_baseline;
+        CHECK_INT_EQ(save_caught(app), 0);
+        CHECK(app->dirty_data && app->saved_baseline == saved);
+        CHECK_INT_EQ(count_snapshots(), 0);
+        CHECK(msgs.count == 1 && strstr(msgs.msg[0], "changed outside the editor"));
+        char *after = read_all(chr);
+        CHECK_STR_EQ(after, external);
+        free(after);
+        free(external);
+        free(original_text);
+    }
+    app_stop_play(app);
+    app_test_close(app, &errors);
+
+    /* the replay fails at the second op; neither staged operation reaches the real files. */
     app = open_app(&errors, 0x07);
     if (!app) return;
     char *walk07 = prop_file("walk_fwd", 0x07);
@@ -1722,29 +1839,35 @@ static void test_save_failure_boundaries(void)
     if (died[0]) fprintf(stderr, "test_app_save: replay died: %s\n", died);
     free(break_on_clock);
     break_on_clock = NULL;
-    CHECK_INT_EQ(msgs.count, 2);
+    CHECK_INT_EQ(msgs.count, 1);
     CHECK(msgs.kind[0] == TKC_MSG_ERROR);
-    CHECK_STR_EQ(msgs.title[0], "Assist and timer edits not fully written");
-    CHECK(util_endswith(msgs.msg[0], "\n\nSome of them may already be in src/; the backup has the originals."));
-    CHECK_STR_EQ(msgs.title[1], "C Code Edited");
+    CHECK_STR_EQ(msgs.title[0], "Save failed");
+    CHECK(util_endswith(msgs.msg[0], "Your edits remain unsaved."));
     CHECK_INT_EQ(app->src_stage->ops.n, 2);
     char *a = in_repo(walk07), *b = in_root(walk07);
     int na = 0, nb = 0;
-    CHECK_INT_EQ(changed_lines(a, b, &na, &nb), 1);
+    CHECK_INT_EQ(changed_lines(a, b, &na, &nb), 0);
     free(a);
     free(b);
     free(walk07);
-    CHECK(util_startswith(status(app), "Saved C + PL07_DAT.BIN + Backup ("));
+    CHECK(!util_startswith(status(app), "Saved C"));
     app->dirty_src_c = false;
     app_stop_play(app);
     app_test_close(app, &errors);
 
-    /* the override file cannot be written: shown, kept dirty, the Save goes on */
+    /* an override destination locked against replacement: earlier outputs are rolled back */
     app = open_app(&errors, 0x00);
     if (!app) return;
-    char *tmpdir = in_root("tools/move_editor/move_overrides/char_00.json.tmp");
-    util_mkdirs(tmpdir);
-    free(tmpdir);
+    char *ov = in_root("tools/move_editor/move_overrides/char_00.json");
+    char *original = in_root("original_char.c");
+    CHECK(CopyFileA(chr, original, FALSE));
+    /* A character file absent before Save must disappear again on rollback. */
+    CHECK(DeleteFileA(hit));
+    app_capture_baseline(app); /* fixture models a character file absent at load */
+    EditorSnapshot *before_baseline = app->saved_baseline;
+    HANDLE locked = CreateFileA(ov, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                                FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(locked != INVALID_HANDLE_VALUE);
     PyJson *traits = pyjson_new_array();
     pyjson_arr_append(traits, pyjson_new_cstr("Not saved"));
     pyjson_obj_set(app->overrides, "traits", traits);
@@ -1752,53 +1875,65 @@ static void test_save_failure_boundaries(void)
     CHECK_INT_EQ(save_caught(app), 0);
     CHECK(msgs.count >= 1);
     CHECK(msgs.kind[0] == TKC_MSG_ERROR);
-    CHECK_STR_EQ(msgs.title[0], "Movelist page not saved");
-    CHECK(util_startswith(msgs.msg[0], "char_00.json could not be written: "));
-    CHECK(util_endswith(msgs.msg[0], "\n\nThe backup has the original."));
-    CHECK(strstr(msgs.msg[0], "OSError") == NULL);
+    CHECK_STR_EQ(msgs.title[0], "Save failed");
+    CHECK(util_endswith(msgs.msg[0], "Your edits remain unsaved."));
     CHECK(app_overrides_dirty(app));
-    CHECK(!app->bounce_dirty); /* a later row ran */
+    CHECK(app->bounce_dirty);
+    CHECK(app->saved_baseline == before_baseline);
+    CHECK(!util_file_exists(hit));
+    CHECK(same_bytes(chr, original));
+    CHECK(!app_save_pending(app));
+    if (locked != INVALID_HANDLE_VALUE) CloseHandle(locked);
+    free(original);
+    free(ov);
     pyjson_free(app->overrides);
     app->overrides = pyjson_copy(app->overrides_saved);
     app->dirty_src_c = false;
     app_stop_play(app);
     app_test_close(app, &errors);
 
-    /* the DAT cannot be patched: an exception after the tables */
+    /* the DAT cannot be patched: refuse before publishing any output */
     app = open_app(&errors, 0x00);
     if (!app) return;
     char *dat = in_root("ports/build-dist/disc/PL00_DAT.BIN");
     char *real_dat = in_repo("ports/build-dist/disc/PL00_DAT.BIN");
-    char *dat_tmp = fmt("%s.tmp", dat);
-    util_mkdirs(dat_tmp);
+    char *dat_before = in_root("dat_before.bin");
+    put_file(dat, "invalid DAT");
+    CHECK(CopyFileA(dat, dat_before, FALSE));
     app->dirty_data = true;
     app->bounce_dirty = true;
-    CHECK_INT_EQ(save_caught(app), -1);
-    CHECK(died[0] != 0);
-    CHECK(!app->bounce_dirty);
+    CHECK_INT_EQ(save_caught(app), 0);
+    CHECK(app->bounce_dirty);
     CHECK(app->dirty_data);
-    CHECK(same_bytes(dat, real_dat));
-    RemoveDirectoryA(dat_tmp);
-    free(dat_tmp);
+    CHECK(same_bytes(dat, dat_before));
+    free(dat_before);
     app->dirty_data = false;
     app->dirty_src_c = false;
     app_stop_play(app);
     app_test_close(app, &errors);
 
-    /* no DAT installed: the files are saved, the status says so anyway, nothing is measured */
+    /* no DAT installed: report accurately that only sources were saved, and do not measure */
     app = open_app(&errors, 0x00);
     if (!app) return;
     CHECK(DeleteFileA(dat));
+    app_capture_baseline(app); /* fixture models a port with no installed DAT at load */
     tkc_var_set(app->tk, app->var_update_ml, "1");
     CHECK_INT_EQ(save_caught(app), 1);
     char *snap = status_snapshot(app);
-    char *want = fmt("Saved C sources, patched PL00_DAT.BIN, and kept backup '%s'.", snap ? snap : "?");
+    char *want = fmt("Saved C sources and kept backup '%s'; PL00_DAT.BIN not installed.", snap ? snap : "?");
     CHECK_STR_EQ(status(app), want);
     free(want);
     free(snap);
     CHECK(wait_workers(5000));
     CHECK_INT_EQ(fake.calls, 0);
     CHECK(!util_file_exists(dat));
+    CHECK(CreateDirectoryA(dat, NULL));
+    app->dirty_data = true;
+    msgs_reset();
+    CHECK_INT_EQ(save_caught(app), 0);
+    CHECK(app->dirty_data);
+    CHECK(msgs.count == 1 && strstr(msgs.msg[0], "Cannot access installed DAT"));
+    CHECK(RemoveDirectoryA(dat));
     app_stop_play(app);
     app_test_close(app, &errors);
     free(dat);
@@ -1964,8 +2099,8 @@ static void test_a_hard_stage_failure_leaves_the_override_untouched(void)
     char *broken = in_root(walk_file);
     break_on_clock = in_root(walk_file);
     break_readonly = true;
-    CHECK_INT_EQ(save_caught(app), -1);
-    CHECK(died[0] != 0);
+    CHECK_INT_EQ(save_caught(app), 0);
+    CHECK_STR_EQ(msgs.title[0], "Save failed");
     CHECK(same_bytes(ov, ov_before)); /* never reached */
     CHECK(app_overrides_dirty(app));
     CHECK_INT_EQ(app->src_stage->ops.n, 1);
@@ -1984,8 +2119,8 @@ static void test_a_hard_stage_failure_leaves_the_override_untouched(void)
     free(walk_file);
 }
 
-/* A Save that refuses does not stop the close; nor does the second refusal of a running measurement */
-static void test_close_ignores_normal_save_refusal(void)
+/* Refused Save or a running measurement must keep the window and dirty edits alive. */
+static void test_close_preserves_unsaved_on_refusal(void)
 {
     int errors = 0;
     App *app = open_app(&errors, 0x00);
@@ -2004,8 +2139,9 @@ static void test_close_ignores_normal_save_refusal(void)
     CHECK_STR_EQ(msgs.title[0], "Unsaved Changes");
     CHECK_STR_EQ(msgs.msg[0], "Save changes before closing?\n\nUnsaved: character properties.");
     CHECK_STR_EQ(msgs.title[1], "Cannot save the assist and timer edits");
-    CHECK(!root_alive(app->tk));
-    CHECK(util_file_exists(app->state_path));
+    CHECK(root_alive(app->tk));
+    CHECK(!util_file_exists(app->state_path));
+    CHECK_INT_EQ(app->src_stage->ops.n, 1);
     CHECK_INT_EQ(count_snapshots(), 0);
     app_test_close(app, &errors);
 
@@ -2016,22 +2152,92 @@ static void test_close_ignores_normal_save_refusal(void)
     app->dirty_data = true;
     msgs.yesno = TKC_MSG_YES;
     msgs.ync = TKC_MSG_YES;
-    app_on_close(app); /* it stops the busy bar itself: its ttk timer would call winfo on the destroyed root */
-    CHECK_INT_EQ(msgs.count, 3);
+    app_on_close(app);
+    CHECK_INT_EQ(msgs.count, 1);
     CHECK_STR_EQ(msgs.title[0], "Measurement running");
-    CHECK_STR_EQ(msgs.title[1], "Unsaved Changes");
-    CHECK_STR_EQ(msgs.msg[1], "Save changes before closing?\n\nUnsaved: character data.");
-    CHECK(msgs.kind[2] == TKC_MSG_ERROR);
-    CHECK_STR_EQ(msgs.title[2], "Save");
-    CHECK_STR_EQ(msgs.msg[2], "A measurement is running in the game folder. Wait for it to finish, then save.");
-    CHECK(!root_alive(app->tk));
-    CHECK(util_file_exists(app->state_path));
+    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
+    CHECK(root_alive(app->tk));
+    CHECK(app->dirty_data);
+    CHECK(!util_file_exists(app->state_path));
     CHECK_INT_EQ(count_snapshots(), 0);
-    do_release();
-    CHECK(wait_workers(30000));
-    app_test_pump(app->tk, 200); /* the bar's ttk timer would fire here: no background error */
-    fake.wait = false;
+    finish_measure(app);
     app->dirty_data = false;
+    app_test_close(app, &errors);
+}
+
+/* Model interruption after publication of an existing and a previously absent file.
+ * Recovery is idempotent, refuses an unrelated external modification, and leaves the journal
+ * available for a subsequent successful recovery. */
+static void test_save_journal_recovery(void)
+{
+    int errors = 0;
+    App *app = open_app(&errors, 0x00);
+    if (!app) return;
+    char *dir = in_root("backups/move_editor/save_pending");
+    char *pending = fmt("%s\\pending", dir);
+    char *old0 = fmt("%s\\old.0", dir), *new0 = fmt("%s\\new.0", dir), *new1 = fmt("%s\\new.1", dir);
+    char *existing = in_root("data/recovery_existing.c"), *created = in_root("data/recovery_created.c");
+    CHECK(util_mkdirs(dir));
+    put_file(old0, "original\n");
+    put_file(new0, "replacement\n");
+    put_file(new1, "created\n");
+    put_file(existing, "external edit\n");
+    put_file(created, "created\n");
+    char oh[65], nh0[65], nh1[65], digest[65];
+    CHECK(sha256_file(old0, oh, NULL));
+    CHECK(sha256_file(new0, nh0, NULL));
+    CHECK(sha256_file(new1, nh1, NULL));
+    char *body = fmt("+data\\recovery_existing.c\t%s\t%s\n-data\\recovery_created.c\t-\t%s\n", oh, nh0, nh1);
+    sha256_hex_of(body, strlen(body), digest);
+    char *manifest = fmt("MVC2-SAVE-2 %s\n%s", digest, body);
+    put_file(pending, manifest);
+    free(body);
+    free(manifest);
+    /* A corrupt original or replacement refuses the entire recovery before
+     * even the otherwise safe, independently recoverable entry is touched. */
+    put_file(old0, "corrupt original\n");
+    CHECK(!app_save_recover(app));
+    CHECK(util_file_exists(created));
+    CHECK(app_save_pending(app));
+    put_file(old0, "original\n");
+    put_file(new1, "corrupt replacement\n");
+    CHECK(!app_save_recover(app));
+    CHECK(util_file_exists(created));
+    CHECK(app_save_pending(app));
+    put_file(new1, "created\n");
+    CHECK(app_save_pending(app));
+    CHECK(!app_save_recover(app));
+    CHECK(app_save_pending(app));
+    CHECK(!util_file_exists(created)); /* unaffected entry was rolled back */
+    char *text = read_all(existing);
+    CHECK_STR_EQ(text, "external edit\n");
+    free(text);
+    CHECK(util_file_exists(old0));
+    CHECK(util_file_exists(new0));
+    put_file(existing, "replacement\n");
+    CHECK(app_save_recover(app));
+    CHECK(!app_save_pending(app));
+    text = read_all(existing);
+    CHECK_STR_EQ(text, "original\n");
+    free(text);
+    CHECK(!util_file_exists(created));
+    CHECK(!util_file_exists(dir));
+    CHECK(app_save_recover(app));
+
+    /* A commit marker means the new bytes are authoritative, even if cleanup was interrupted. */
+    CHECK(util_mkdirs(dir));
+    char *committed = fmt("%s\\committed", dir);
+    put_file(committed, "+data\\recovery_existing.c\n");
+    put_file(old0, "original\n");
+    put_file(new0, "replacement\n");
+    put_file(existing, "replacement\n");
+    CHECK(app_save_recover(app));
+    text = read_all(existing);
+    CHECK_STR_EQ(text, "replacement\n");
+    free(text);
+    CHECK(!util_file_exists(dir));
+
+    free(committed); free(existing); free(created); free(old0); free(new0); free(new1); free(pending); free(dir);
     app_test_close(app, &errors);
 }
 
@@ -2044,6 +2250,7 @@ void suite_app_save(void)
     editor_data_set_tool_argv(fake_tool, NULL);
     test_26_app_writes_staged_ops_and_timer_spinbox_stages();
     test_save_writes_the_right_line_of_a_scratch_copy();
+    test_undo_redo_after_save();
     test_32_movelist_page_panel_edits_undo_and_save();
     test_33_unsaved_override_edits_count_as_unsaved();
     test_29_update_on_save_measures_only_when_checked_and_rebuilt();
@@ -2061,7 +2268,8 @@ void suite_app_save(void)
     test_the_close_button_and_quit_run_the_same_handler();
     test_save_backs_up_then_writes_in_the_python_order();
     test_save_failure_boundaries();
-    test_close_ignores_normal_save_refusal();
+    test_close_preserves_unsaved_on_refusal();
+    test_save_journal_recovery();
     test_remove_tree_never_enters_a_junction();
     test_closing_with_yes_during_test_in_game_saves_the_edit_not_the_patch();
     test_a_hard_stage_failure_leaves_the_override_untouched();

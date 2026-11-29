@@ -764,7 +764,7 @@ static void test_05_backup_restore_and_git_helpers(void)
     check_file(dir, HIT, mod, mod_len);
     CHECK_INT_EQ(count_backups(app), 4);
 
-    /* accepted: unsaved edits are dropped without a question, and the tables are read again from the files */
+    /* accepted: the confirmation explicitly warns that unsaved edits will be lost. */
     msgs_clear(&h);
     h.yesno = TKC_MSG_YES;
     app->dirty_data = true;
@@ -776,6 +776,7 @@ static void test_05_backup_restore_and_git_helpers(void)
     check_file(dir, HIT, hit, hit_len);
     check_file(dir, BIN, bin, bin_len);
     CHECK_INT_EQ(h.msgs.n, 2);
+    sb_puts(&question, "\n\nThis will discard unsaved editor changes. Continue only if you want to discard them.");
     check_msg(&h, 0, TKC_MSG_YESNO, b.win, "Confirm Restore", question.s);
     check_msg(&h, 1, TKC_MSG_INFO, b.win, "Restore Complete", result.s);
     CHECK(!app->dirty_data);
@@ -1339,6 +1340,83 @@ done:
     free(dir);
 }
 
+static void test_versioned_commit_requires_kind_and_tags(void)
+{
+    char *dir = mini_repo("versioned_commit");
+    if (!dir) return;
+    put(dir, "VERSION", "v0.2.3.4.5\n");
+    CHECK(GIT_WRITE(dir, "add", "VERSION"));
+    CHECK(GIT_WRITE(dir, "commit", "-q", "-m", "seed VERSION", "--", "VERSION"));
+    put(dir, "data/char_00.c", "int a = 5;\n");
+    put(dir, "notes.txt", "staged elsewhere\n");
+    CHECK(GIT_WRITE(dir, "add", "notes.txt"));
+    char *head = GIT_TEXT(dir, "rev-parse", "HEAD");
+    int errors;
+    Hooks h;
+    App *app = open_at(dir, &h, &errors);
+    if (!app) {
+        free(head);
+        remove_tree(dir);
+        free(dir);
+        return;
+    }
+    Tkc *tk = app->tk;
+    GitWin g = open_git(app);
+    StrList combos = {0};
+    char *bump = NULL;
+    if (!git_win_ok(&g)) goto done;
+    find_all(tk, g.win, "TCombobox", &combos);
+    for (size_t i = 0; i < combos.n; i++) {
+        if (!strcmp(R(combos.v[i], "cget", "-values"), "roadmap major minor fix"))
+            bump = util_xstrdup(combos.v[i]);
+    }
+    CHECK(bump != NULL);
+    if (!bump) goto done;
+    CHECK_STR_EQ(R(bump, "get"), "");
+    CHECK_STR_EQ(R(bump, "cget", "-state"), "readonly");
+    CHECK_ONLY(tk, &g, "data/char_00.c");
+    set_message(tk, &g, "fix character");
+    click(tk, g.win, "TButton", "Commit Selected Files");
+    check_msg(&h, 0, TKC_MSG_ERROR, g.win, "Git Commit Failed", "Select a version bump kind before committing.");
+    CHECK_GIT(dir, head, "rev-parse", "HEAD");
+    CHECK_GIT(dir, "v0.2.3.4.5\n", "show", "HEAD:VERSION");
+    CHECK_GIT(dir, "notes.txt\n", "diff", "--cached", "--name-only");
+    CHECK(exists(tk, g.win));
+    TKC(tk, bump, "set", "fix");
+
+    /* A colliding tag must refuse before changing VERSION or the index. */
+    CHECK(GIT_WRITE(dir, "tag", "v0.2.3.4.6"));
+    msgs_clear(&h);
+    click(tk, g.win, "TButton", "Commit Selected Files");
+    check_msg(&h, 0, TKC_MSG_ERROR, g.win, "Git Commit Failed", NULL);
+    CHECK(h.msgs.n && strstr(h.msgs.v[0].text, "already exists"));
+    CHECK_GIT(dir, head, "rev-parse", "HEAD");
+    CHECK_GIT(dir, "notes.txt\n", "diff", "--cached", "--name-only");
+    CHECK_GIT(dir, "", "diff", "--name-only", "--", "VERSION");
+    CHECK(GIT_WRITE(dir, "tag", "-d", "v0.2.3.4.6"));
+
+    msgs_clear(&h);
+    click(tk, g.win, "TButton", "Commit Selected Files");
+    check_msg(&h, 0, TKC_MSG_INFO, g.win, "Git Commit", NULL);
+    CHECK(h.msgs.n && strstr(h.msgs.v[0].text, "created tag v0.2.3.4.6"));
+    CHECK(!exists(tk, g.win));
+    CHECK_GIT(dir, "v0.2.3.4.6 fix character\n", "log", "-1", "--format=%s");
+    CHECK_GIT(dir, "VERSION\ndata/char_00.c\n", "show", "--format=", "--name-only", "HEAD");
+    CHECK_GIT(dir, "v0.2.3.4.6\n", "show", "HEAD:VERSION");
+    CHECK_GIT(dir, "notes.txt\n", "diff", "--cached", "--name-only");
+    char *new_head = GIT_TEXT(dir, "rev-parse", "HEAD");
+    CHECK_GIT(dir, new_head, "rev-parse", "refs/tags/v0.2.3.4.6");
+    free(new_head);
+done:
+    free(bump);
+    strlist_free(&combos);
+    git_win_free(&g);
+    free(head);
+    close_app(app, &h, &errors);
+    remove_tree(dir);
+    free(dir);
+}
+
 static void test_a_folder_that_is_no_repository_opens_no_window(void)
 {
     char *dir = fixture("plain");
@@ -1730,6 +1808,7 @@ void suite_app_dialogs(void)
         test_get_diff_for_checked_files();
         test_get_recent_commits_limits_and_empty_history();
         test_commit_files_uses_only_selected_paths();
+        test_versioned_commit_requires_kind_and_tags();
         test_a_folder_that_is_no_repository_opens_no_window();
         test_a_closed_window_leaves_nothing_and_opens_again();
         test_the_dialogs_follow_the_theme();

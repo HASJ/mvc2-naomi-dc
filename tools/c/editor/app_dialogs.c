@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "constants.h"
+#include "mod_version.h"
 
 #define DIFF_MAX_CHARS 40000 /* get_diff's max_chars */
 #define RECENT_MAX_CHARS 95  /* recent[:95] */
@@ -39,7 +40,8 @@ typedef struct AppDialog {
     const char *tree, *var_filter;
     BackupGitInfoList backups; /* backups_ref: the rows, by their iid */
     /* the git window */
-    const char *combo, *diff_txt, *var_group, *var_msg;
+    const char *combo, *diff_txt, *var_group, *var_msg, *var_bump;
+    bool versioned;
     BackupGitStatusList status;
     BackupGitGroupList groups;
     const char **file_vars; /* one per status item, NULL before its check button is made */
@@ -79,6 +81,7 @@ static void on_dialog_destroy(void *ctx)
     drop_var(tk, d->var_filter);
     drop_var(tk, d->var_group);
     drop_var(tk, d->var_msg);
+    drop_var(tk, d->var_bump);
     for (size_t i = 0; d->file_vars && i < d->status.n; i++) drop_var(tk, d->file_vars[i]);
     d->dead = true;
     if (!d->busy) dialog_free(d);
@@ -148,7 +151,7 @@ static const char *button(AppDialog *d, const char *parent, const char *text, Tk
 }
 
 /* the call that app.py would see raise: the error's class and text. Frees err. */
-static void die_backup(const char *what, BackupGitErr *err)
+static _Noreturn void die_backup(const char *what, BackupGitErr *err)
 {
     char text[2048];
     snprintf(text, sizeof text, "%s: %s: %s", what, err->type ? err->type : "Error", err->msg ? err->msg : "");
@@ -204,12 +207,15 @@ static void on_manual_backup(void *ctx)
 {
     AppDialog *d = ctx;
     App *app = d->app;
+    if (!app_mutation_begin(app, "Backup")) return;
     char summary[48];
     snprintf(summary, sizeof summary, "Manual backup for pl%02x", (unsigned)app->char_id);
     BackupGitCharId cid = {true, app->char_id};
     BackupGitInfo made = {0};
     BackupGitErr err = {0};
-    if (!backup_git_create_snapshot(&app->backup_mgr, cid, "manual", summary, NULL, &made, &err))
+    bool ok = backup_git_create_snapshot(&app->backup_mgr, cid, "manual", summary, NULL, &made, &err);
+    app_mutation_end(app);
+    if (!ok)
         die_backup("manual backup", &err);
     backup_git_info_free(&made);
     populate(d);
@@ -224,19 +230,6 @@ static const char *base_name(const char *path)
     return name;
 }
 
-/* parse_bounce_rules and parse_atck_gauge_tbl again: the restore may have changed their sources */
-static void reload_code_tables(App *app)
-{
-    BounceVec rules = {0};
-    c_data_parse_bounce_rules(app->repo_root, &rules);
-    c_data_bounce_rules_free(&app->bounce_rules);
-    app->bounce_rules = rules;
-    IntVec table = {0};
-    c_data_parse_atck_gauge_tbl(app->repo_root, &table);
-    VEC_FREE(&app->atck_gauge_tbl);
-    app->atck_gauge_tbl = table;
-}
-
 /* false when the restore failed: *err says why */
 static bool restore(AppDialog *d, const BackupGitInfo *info, BackupGitErr *err)
 {
@@ -245,9 +238,28 @@ static bool restore(AppDialog *d, const BackupGitInfo *info, BackupGitErr *err)
     StrList restored = {0};
     BackupGitInfo safety = {0};
     bool has_safety = false;
+    for (size_t i = 0; i < pyjson_arr_len(info->files); i++) {
+        const char *path = pyjson_get_str(pyjson_arr_get(info->files, i));
+        if (path && (util_startswith(path, "src/") || util_startswith(path, "src\\") ||
+                     util_startswith(path, "include/") || util_startswith(path, "include\\"))) {
+            if (!app_mark_rebuild_needed(app)) {
+                err->type = "OSError";
+                err->msg = util_xstrdup("Cannot persist rebuild-required state; restore refused");
+                return false;
+            }
+            break;
+        }
+    }
     if (!backup_git_restore_backup(&app->backup_mgr, info, &restored, &has_safety, &safety, err)) return false;
+    for (size_t i = 0; i < restored.n; i++) {
+        const char *path = restored.v[i];
+        if (util_startswith(path, "src/") || util_startswith(path, "src\\") ||
+            util_startswith(path, "include/") || util_startswith(path, "include\\")) {
+            app_note_sources_saved(app);
+            break;
+        }
+    }
     backup_git_info_free(&safety); /* the safety snapshot stays on disk */
-    reload_code_tables(app);
     if (!app_load_char(app, app->char_id, false)) {
         strlist_free(&restored);
         return true;
@@ -277,16 +289,22 @@ static void on_restore(void *ctx)
     strlist_free(&selected);
     if (at >= d->backups.n) return;
     const BackupGitInfo *info = &d->backups.v[at];
+    if (!app_mutation_begin(d->app, "Restore")) return;
     StrBuf question;
     sb_init(&question);
     sb_printf(&question,
               "Restore %zu file(s) from '%s' (%s)?\nA safety backup of the current files will be saved first.",
               pyjson_arr_len(info->files), info->label, info->timestamp);
+    StrList unsaved = app_unsaved_areas(d->app);
+    if (unsaved.n)
+        sb_puts(&question, "\n\nThis will discard unsaved editor changes. Continue only if you want to discard them.");
+    strlist_free(&unsaved);
     d->busy++; /* keeps d, and with it info, while the message boxes are up */
     bool yes = tkc_msg_yesno(tk, d->win, "Confirm Restore", question.s);
     sb_free(&question);
     BackupGitErr err = {0};
     bool failed = yes && !d->dead && !restore(d, info, &err);
+    app_mutation_end(d->app);
     dialog_leave(d);
     if (failed) die_backup("restore backup", &err);
 }
@@ -402,12 +420,17 @@ static void on_commit(void *ctx)
     AppDialog *d = ctx;
     App *app = d->app;
     Tkc *tk = app->tk;
+    if (!app_mutation_begin(app, "Git Commit")) return;
     StrList paths = checked_paths(d);
     char *message = util_xstrdup(tkc_var_get(tk, d->var_msg));
     bool ok = false;
     char *out = NULL;
     BackupGitErr err = {0};
-    bool ran = backup_git_commit_files(app->repo_root, &paths, message, &ok, &out, &err);
+    int kind = d->versioned ? mod_version_kind(tkc_var_get(tk, d->var_bump)) : -1;
+    bool ran = d->versioned
+        ? backup_git_commit_versioned(app->repo_root, &paths, message, kind, &ok, &out, &err)
+        : backup_git_commit_files(app->repo_root, &paths, message, &ok, &out, &err);
+    app_mutation_end(app);
     strlist_free(&paths);
     if (!ran) {
         free(message);
@@ -543,6 +566,9 @@ void app_open_git_dialog(App *app)
         return;
     }
     AppDialog *d = dialog_new(app, "git", "Git Commit Changes (Single-Responsibility Commits)", "860x580");
+    char *version_path = util_path_join(app->repo_root, "VERSION");
+    d->versioned = util_file_exists(version_path);
+    free(version_path);
 
     BackupGitErr err = {0};
     if (!backup_git_get_status(app->repo_root, &d->status, &err)) die_backup("git status", &err);
@@ -550,6 +576,15 @@ void app_open_git_dialog(App *app)
     backup_git_suggest_commit_groups(&d->status, active, &d->groups);
 
     preset_row(d);
+    if (d->versioned) {
+        const char *row = frame(tk, d->win, "bump");
+        label(tk, row, "Choose bump kind (required):");
+        d->var_bump = tkc_var(tk, "git_bump");
+        tkc_var_set(tk, d->var_bump, "");
+        const char *combo = TKW(tk, "ttk::combobox", row, "kind", "-textvariable", d->var_bump,
+                                "-values", "roadmap major minor fix", "-state", "readonly", "-width", "14");
+        TKC(tk, "pack", combo, "-side", "left", "-padx", "6");
+    }
     files_and_diff(d);
 
     const char *msg_row = frame(tk, d->win, "message");

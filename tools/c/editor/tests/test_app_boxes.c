@@ -11,7 +11,7 @@
  *      test_lift_edit_undoes_and_clones_a_shared_row, test_lift_number_waits_for_the_box,
  *      test_lift_spinbox_calls_the_waiting_handler);
  *   - Additional tests for slot selection, push stance, frame-box clone, remove keeping row, id table growth,
- *     empty-slot coords undo and out-of-range pushbox edit. */
+ *     empty-slot coords and out-of-range pushbox edit. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -877,7 +877,7 @@ static void test_an_id_past_the_table_grows_the_rows_up_to_8191(void)
     app_test_close(app, &errors);
 }
 
-static void test_coords_on_an_empty_slot_push_undo_and_change_nothing(void)
+static void test_coords_on_an_empty_slot_change_nothing(void)
 {
     int errors = 0;
     App *app = app_test_open(&errors);
@@ -901,7 +901,7 @@ static void test_coords_on_an_empty_slot_push_undo_and_change_nothing(void)
         if (fld) {
             tkc_var_set_int(app->tk, app->var_hb_x, 42);
             app_field_commit(fld, "enter");
-            CHECK_INT_EQ(app->undo_stack.n, 1);
+            CHECK_INT_EQ(app->undo_stack.n, 0);
             CHECK(!app->dirty_data);
         }
         free(sp_x);
@@ -909,7 +909,7 @@ static void test_coords_on_an_empty_slot_push_undo_and_change_nothing(void)
     app_test_close(app, &errors);
 }
 
-static void test_a_pushbox_edit_past_the_table_changes_nothing_but_undo(void)
+static void test_a_pushbox_edit_past_the_table_changes_nothing(void)
 {
     int errors = 0;
     App *app = app_test_open(&errors);
@@ -934,11 +934,8 @@ static void test_a_pushbox_edit_past_the_table_changes_nothing_but_undo(void)
         if (fld) {
             tkc_var_set_int(app->tk, app->var_hb_x, 15);
             app_field_commit(fld, "enter");
-            CHECK_INT_EQ(app->undo_stack.n, 1);
-            CHECK(!app->dirty_data);
-            CHECK_INT_EQ(app->char_data->hit_boxes.n, 10);
-            app_undo(app);
             CHECK_INT_EQ(app->undo_stack.n, 0);
+            CHECK(!app->dirty_data);
             CHECK_INT_EQ(app->char_data->hit_boxes.n, 10);
         }
         free(sp_x);
@@ -995,6 +992,6 @@ void suite_app_boxes(void)
     test_clone_makes_a_private_frame_box();
     test_remove_keeps_the_box_row();
     test_an_id_past_the_table_grows_the_rows_up_to_8191();
-    test_coords_on_an_empty_slot_push_undo_and_change_nothing();
-    test_a_pushbox_edit_past_the_table_changes_nothing_but_undo();
+    test_coords_on_an_empty_slot_change_nothing();
+    test_a_pushbox_edit_past_the_table_changes_nothing();
 }

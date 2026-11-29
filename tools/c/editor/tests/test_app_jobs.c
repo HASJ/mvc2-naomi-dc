@@ -122,6 +122,9 @@ static void setup_root(void)
 /* a fresh start: nothing released, no done flag, no installed page, no calls */
 static void reset_files(void)
 {
+    App scratch = {0};
+    scratch.repo_root = root;
+    CHECK(app_clear_rebuild_needed(&scratch));
     DeleteFileA(release);
     DeleteFileA(done_flag);
     DeleteFileA(page_out);
@@ -318,6 +321,49 @@ static const char *bar_manager(App *app)
 {
     TKC(app->tk, "winfo", "manager", app->progress_bar);
     return tkc_result(app->tk);
+}
+
+/* Fail a real Tk call after the mutation guard and queue have been acquired,
+ * but before the worker starts. Both start paths must unwind completely. */
+static void test_job_start_unwinds_on_widget_failure(void)
+{
+    int errors = 0;
+    reset_files();
+    fake_reset();
+    App *app = open_app(&errors);
+    if (!app) return;
+    const char *bar = app->progress_bar;
+    app->progress_bar = ".missing_stage9_progress_bar";
+    app_start_measure(app, app->char_id);
+    CHECK(!app_mutation_busy(app));
+    CHECK(!app->repo_lock);
+    CHECK(!app_measure_running(app));
+    CHECK(!app->measure_queue && !app->measure_thread && !app->measure_after_id);
+    CHECK_INT_EQ(app_jobs_live_workers(), 0);
+    CHECK_INT_EQ(fake.calls, 0);
+    CHECK_STR_EQ(menu_state(app, "measure"), "normal");
+    CHECK_INT_EQ(msgs.count, 1);
+    app_on_rebuild_exe(app);
+    CHECK(!app_mutation_busy(app));
+    CHECK(!app->repo_lock);
+    CHECK(!app_rebuild_running(app));
+    CHECK(!app->rebuild_queue && !app->rebuild_thread && !app->rebuild_after_id);
+    CHECK_INT_EQ(app_jobs_live_workers(), 0);
+    CHECK_STR_EQ(menu_state(app, "rebuild"), "normal");
+    CHECK_INT_EQ(msgs.count, 2);
+    CHECK(app_rebuild_needed(app)); /* conservative marker remains */
+    CHECK(app_clear_rebuild_needed(app));
+    app->progress_bar = bar;
+    App other = {0};
+    other.repo_root = root;
+    CHECK(app_repository_lock(&other));
+    app_repository_unlock(&other);
+    app_start_measure(app, app->char_id);
+    CHECK(app_measure_running(app));
+    CHECK(spin_until(app, not_measuring, 20000));
+    CHECK(wait_workers(20000));
+    CHECK_INT_EQ(fake.calls, 1);
+    app_test_close(app, &errors);
 }
 
 /* ---- Measure ---- */
@@ -577,6 +623,7 @@ static void test_rebuild_runs_in_the_background_and_the_window_stays_live(void)
     char *cmake = fake_cmake(0, true, false);
     app->rebuild_cmake = cmake;
     app->dirty_src_c = true;
+    app_note_sources_saved(app);
     ULONGLONG t0 = GetTickCount64();
     CHECK(app_press_key(app, "Control-b", NULL, 0));
     CHECK(GetTickCount64() - t0 < 1000); /* the key returns at once */
@@ -601,7 +648,8 @@ static void test_rebuild_runs_in_the_background_and_the_window_stays_live(void)
     CHECK(msgs.kind[0] == TKC_MSG_INFO);
     CHECK_STR_EQ(msgs.title[0], "Build Complete");
     CHECK_STR_EQ(msgs.msg[0], "Rebuilt and installed mvc2dc.exe (the Dreamcast version) to ports/build-dist/.");
-    CHECK(!app->dirty_src_c);
+    CHECK(app->dirty_src_c); /* a build does not save the editor's model */
+    CHECK_INT_EQ(app->source_generation, app->built_generation);
     CHECK_STR_EQ(menu_state(app, "rebuild"), "normal");
     CHECK_STR_EQ(bar_manager(app), "");
     CHECK_STR_EQ(status(app), "Rebuilt and installed mvc2dc.exe (the Dreamcast version) to ports/build-dist/.");
@@ -856,7 +904,24 @@ void suite_app_jobs(void)
 {
     if (is_helper(__argc, __argv)) jobs_helper(__argc, __argv);
     setup_root();
+    /* Two editor sessions (including differently spelled roots) cannot hold
+       the same repository writer lock at once. */
+    App first = {0}, second = {0};
+    first.repo_root = root;
+    char *alias = util_path_join(root, ".");
+    second.repo_root = alias;
+    CHECK(app_repository_lock(&first));
+    CHECK(!app_repository_lock(&second));
+    CHECK(app_mark_rebuild_needed(&first));
+    CHECK(app_rebuild_needed(&second)); /* a new session with zeroed counters still sees the marker */
+    app_repository_unlock(&first);
+    CHECK(app_repository_lock(&second));
+    CHECK(app_clear_rebuild_needed(&second));
+    CHECK(!app_rebuild_needed(&second));
+    app_repository_unlock(&second);
+    free(alias);
     editor_data_set_tool_argv(fake_tool, NULL);
+    test_job_start_unwinds_on_widget_failure();
     test_measure_gate_skips_the_final_copy();
     test_27_measure_button_runs_on_a_worker_thread_and_refreshes();
     test_27b_a_finished_measurement_still_counts_as_running_until_its_result_is_shown();

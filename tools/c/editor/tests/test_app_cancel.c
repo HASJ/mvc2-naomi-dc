@@ -209,7 +209,7 @@ static void test_the_normal_whiff_table_applies_and_undoes(void)
     app_test_close(app, &errors);
 }
 
-static void test_a_whiff_value_that_is_not_a_number_pushes_undo_only(void)
+static void test_a_whiff_value_that_is_not_a_number_changes_nothing(void)
 {
     OPEN(0);
     REQUIRE(app->n_whiff_normal == 4 && app->atck_gauge_tbl.n == 4);
@@ -219,7 +219,7 @@ static void test_a_whiff_value_that_is_not_a_number_pushes_undo_only(void)
     tkc_var_set_int(tk, app->var_whiff_normal[0], original[0] + 1);
     tkc_var_set(tk, app->var_whiff_normal[1], "abc");
     app_apply_normal_whiff_table(app);
-    CHECK_INT_EQ(app->undo_stack.n, before + 1);
+    CHECK_INT_EQ(app->undo_stack.n, before);
     CHECK_MEM_EQ(app->atck_gauge_tbl.v, original, sizeof original);
     CHECK(!app->normal_whiff_dirty && !app->dirty_src_c);
     app_test_close(app, &errors);
@@ -349,7 +349,7 @@ void suite_app_cancel(void)
     test_separate_cancel_mode_without_edits_is_transient();
     test_command_normal_cancel_status_for_all_overrides();
     test_the_normal_whiff_table_applies_and_undoes();
-    test_a_whiff_value_that_is_not_a_number_pushes_undo_only();
+    test_a_whiff_value_that_is_not_a_number_changes_nothing();
     test_the_special_whiff_writes_every_entry_of_the_animation();
     test_the_cancel_key_falls_back_to_the_special_move_key();
     test_an_out_of_range_bounce_property_stops_the_readout();

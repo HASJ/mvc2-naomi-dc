@@ -284,11 +284,6 @@ void app_on_vector_slider(App *app)
     app_on_hit_data_changed(app);
 }
 
-static int64_t clamp(int64_t value, int64_t lo, int64_t hi)
-{
-    return value < lo ? lo : value > hi ? hi : value;
-}
-
 typedef struct {
     const char *var;
     int mask;
@@ -304,34 +299,36 @@ static bool read_flags(Tkc *tk, const FlagField *fields, size_t n, int64_t *bits
     return true;
 }
 
-void app_on_hit_data_changed(App *app)
+bool app_on_hit_data_changed(App *app)
 {
-    if (app->suppress_callbacks || !app->char_data || app->no_active_hit_data) return;
-    HitData *hd = app_current_hit_data(app);
-    if (!hd) return;
-    app_push_undo(app);
-
+    if (app->suppress_callbacks || !app->char_data || app->no_active_hit_data) return true;
+    HitData *original = app_current_hit_data(app);
+    if (!original) return true;
+    HitData candidate = *original;
+    HitData *hd = &candidate;
     Tkc *tk = app->tk;
-    char *comment = strip_text(tkc_var_get(tk, app->var_hd_comment));
-    free(hd->comment);
-    hd->comment = comment;
 
     int64_t value;
 #define READ(var) app_inspector_read_int(tk, app->var_hd_##var, &value)
 #define ASSIGN(field, var, lo, hi)             \
     do {                                      \
-        if (!READ(var)) return;               \
-        hd->field = clamp(value, (lo), (hi));  \
+        if (!READ(var)) return false;         \
+        if (value < (lo) || value > (hi)) {    \
+            app_set_status(app, "Hit data field out of range: " #var); \
+            return false;                     \
+        }                                     \
+        hd->field = value;                    \
     } while (0)
     ASSIGN(damage, damage, 0, 255);
 
-    if (!app_inspector_read_choice(tk, app->var_hd_guard, 10, &value)) return;
+    if (!app_inspector_read_choice(tk, app->var_hd_guard, 10, &value) ||
+        value < 0 || value > CONST_A_GUARD_MASK) return false;
     int64_t attack_kind = value & CONST_A_GUARD_MASK;
     const FlagField attack_flags[] = {
         {app->var_hd_special, CONST_A_SPECIAL}, {app->var_hd_hyper, CONST_A_HYPER},
         {app->var_hd_cls40, CONST_A_CLS_40}, {app->var_hd_cls80, CONST_A_CLS_80},
     };
-    if (!read_flags(tk, attack_flags, sizeof attack_flags / sizeof attack_flags[0], &attack_kind)) return;
+    if (!read_flags(tk, attack_flags, sizeof attack_flags / sizeof attack_flags[0], &attack_kind)) return false;
     hd->atck_kind = attack_kind;
 
     int64_t hit_flags = 0;
@@ -341,49 +338,49 @@ void app_on_hit_data_changed(App *app)
         {app->var_hd_no_ko, CONST_NO_KO}, {app->var_hd_black_combo, CONST_BLACK_COMBO},
         {app->var_hd_aerial_fin, CONST_AERIAL_FINISH},
     };
-    if (!read_flags(tk, hit_fields, sizeof hit_fields / sizeof hit_fields[0], &hit_flags)) return;
+    if (!read_flags(tk, hit_fields, sizeof hit_fields / sizeof hit_fields[0], &hit_flags)) return false;
     hd->hit_flag = field_bits_merge_bits(hd->hit_flag, hit_flags, 0xFE);
 
     bool no_gauge;
-    if (!READ(shc) || !app_inspector_read_bool(tk, app->var_hd_shc_nogauge, &no_gauge)) return;
+    if (!READ(shc) || value < 0 || value > 63 ||
+        !app_inspector_read_bool(tk, app->var_hd_shc_nogauge, &no_gauge)) return false;
     hd->shc = field_bits_merge_bits(hd->shc, (value & 63) | (no_gauge ? 0x40 : 0), 0x7F);
 
     int64_t level, element;
     if (!app_inspector_read_choice(tk, app->var_hd_strength, 0, &level) ||
-        !app_inspector_read_choice(tk, app->var_hd_element, 0, &element))
-        return;
+        !app_inspector_read_choice(tk, app->var_hd_element, 0, &element) ||
+        level < 0 || (level & ~CONST_K_LV_MASK) || element < 0 || element > CONST_K_ELEM_MASK)
+        return false;
     int64_t damage_kind = (level & CONST_K_LV_MASK) | (element & CONST_K_ELEM_MASK);
     const FlagField damage_flags[] = {
         {app->var_hd_k_low, CONST_K_LOW}, {app->var_hd_k_back_max, CONST_K_BACK_MAX},
     };
-    if (!read_flags(tk, damage_flags, sizeof damage_flags / sizeof damage_flags[0], &damage_kind)) return;
+    if (!read_flags(tk, damage_flags, sizeof damage_flags / sizeof damage_flags[0], &damage_kind)) return false;
     hd->damage_kind = damage_kind;
 
     ASSIGN(hit_stop, hit_stop, 0, 255);
     ASSIGN(guard_time, guard_time, 0, 255);
     ASSIGN(sandbag_time, sandbag_time, 0, 255);
     ASSIGN(sleep_time, sleep_time, 0, 255);
-    if (!READ(catch_ng)) return;
-    hd->catch_ng_time = field_bits_merge_bits(hd->catch_ng_time, clamp(value, 0, 63), 0x3F);
+    if (!READ(catch_ng) || value < 0 || value > 63) return false;
+    hd->catch_ng_time = field_bits_merge_bits(hd->catch_ng_time, value, 0x3F);
     ASSIGN(piyo, piyo, 0, 255);
     ASSIGN(hit_cnt, hit_cnt, 0, 255);
     ASSIGN(jug, jug, 0, 255);
     ASSIGN(abyss_jug, abyss_jug, 0, 255);
 
-    if (!app_inspector_read_choice(tk, app->var_hd_dm_no, 10, &value)) return;
+    if (!app_inspector_read_choice(tk, app->var_hd_dm_no, 10, &value) ||
+        value < 0 || value > CONST_DM_NO_MASK) return false;
     int64_t dm_no = value & CONST_DM_NO_MASK;
     int64_t damage_type = dm_no;
     const FlagField type_flags[] = {
         {app->var_hd_fly_screen, CONST_FLY_SCREEN}, {app->var_hd_no_vec, CONST_NO_VEC},
         {app->var_hd_no_zu, CONST_NO_ZU},
     };
-    if (!read_flags(tk, type_flags, sizeof type_flags / sizeof type_flags[0], &damage_type)) return;
+    if (!read_flags(tk, type_flags, sizeof type_flags / sizeof type_flags[0], &damage_type)) return false;
     hd->damage_type = damage_type;
-    const ConstIdNameDesc *dm = constants_dm_type(dm_no);
-    tkc_var_set(tk, app->var_hd_dm_desc, dm ? dm->desc : "");
-
-    if (!READ(power)) return;
-    hd->power = field_bits_merge_bits(hd->power, clamp(value, 0, 15), 0x0F);
+    if (!READ(power) || value < 0 || value > 15) return false;
+    hd->power = field_bits_merge_bits(hd->power, value, 0x0F);
     ASSIGN(vector, vector, -128, 127);
     ASSIGN(hit_mark, mark, 0, 255);
     ASSIGN(hit_se, se, 0, 255);
@@ -399,9 +396,21 @@ void app_on_hit_data_changed(App *app)
 #undef ASSIGN
 #undef READ
 
+    candidate.comment = strip_text(tkc_var_get(tk, app->var_hd_comment));
+    if (!memcmp(candidate.v, original->v, sizeof candidate.v) &&
+        !strcmp(candidate.comment, original->comment ? original->comment : "")) {
+        free(candidate.comment);
+        return true;
+    }
+    app_push_undo(app);
+    free(original->comment);
+    *original = candidate;
     app->dirty_data = true;
+    const ConstIdNameDesc *dm = constants_dm_type(dm_no);
+    tkc_var_set(tk, app->var_hd_dm_desc, dm ? dm->desc : "");
     app_update_physics_readouts(app);
     app_redraw_canvas(app);
+    return true;
 }
 
 static void set_reaction(App *app, int id)
@@ -421,10 +430,9 @@ void app_apply_kd_preset(App *app)
     } else if (strstr(preset, "BU_O = 1")) {
         set_reaction(app, 1);
         tkc_var_set_int(tk, app->var_hd_black_combo, 0);
-    } else if (strstr(preset, "dm_no = 2")) {
-        /* The substring also matches Hard Knockdown (dm_no = 21), as in app.py. */
+    } else if (strstr(preset, "dm_no = 2)")) {
         set_reaction(app, 2);
-    } else if (strstr(preset, "dm_no = 21")) {
+    } else if (strstr(preset, "dm_no = 21)")) {
         set_reaction(app, 21);
     } else if (strstr(preset, "AS = 4")) {
         set_reaction(app, 4);

@@ -165,6 +165,11 @@ typedef struct App { /* MoveEditorApp */
     Tkc *tk;
     Theme *theme;
     char *repo_root;
+    void *repo_lock; /* Windows mutex handle; exclusive for a GUI session or a scratch mutation */
+    const char *mutation_operation; /* borrowed static name; NULL when idle */
+    bool repo_lock_session;
+    bool closing;
+    uint64_t source_generation, built_generation, rebuilding_generation;
     char *state_path; /* NULL: nothing is remembered (the tests); malloc'ed, app_free frees it */
     int char_id;
     const char *menubar, *workspaces, *ws_move, *ws_char, *ws_assist, *ws_movelist, *ws_gauge;
@@ -305,8 +310,11 @@ void app_nav_free(App *app);
 /* ---- app_undo.c, stage 3 (Task 3.6): snapshots, undo and redo, Discard Action ---- */
 
 EditorSnapshot *app_capture_snapshot(App *app);
+void app_capture_baseline(App *app);
+void app_recompute_dirty(App *app);
+bool app_source_baseline_matches(App *app);
 void app_snapshot_free(EditorSnapshot *snap); /* NULL allowed */
-void app_restore_snapshot(App *app, const EditorSnapshot *snap);
+bool app_restore_snapshot(App *app, const EditorSnapshot *snap);
 void app_push_undo(App *app);
 void app_update_undo_buttons(App *app);
 void app_undo(App *app);
@@ -430,7 +438,7 @@ void app_sync_hit_data_to_ui(App *app);
 void app_hit_data_free(App *app);
 
 HitData *app_current_hit_data(App *app); /* _current_hit_data (3968); NULL: None */
-void app_on_hit_data_changed(App *app);  /* _on_hit_data_changed (4093); also save (4965) */
+bool app_on_hit_data_changed(App *app);  /* false when a pending form edit is invalid */
 void app_on_vector_slider(App *app);     /* _on_vector_slider (4087) */
 void app_apply_kd_preset(App *app);      /* _apply_kd_preset (4185) */
 void app_on_bounce_changed(App *app);    /* _on_bounce_changed (4222) */
@@ -490,6 +498,8 @@ void app_gauge_free(App *app);
 /* ---- app_save.c, stage 6: Save (app.py:4465-4470, 4936-5086) ---- */
 
 bool app_save_all(App *app); /* save_all: true when everything was saved */
+bool app_save_recover(App *app); /* recover interrupted publication before reading repository data */
+bool app_save_pending(const App *app);
 void app_reload_character(App *app); /* File > Reload character and Ctrl+R */
 void app_on_close(App *app);         /* window close and File > Quit: saves the state, then destroys the root */
 void app_save_free(App *app);
@@ -504,12 +514,25 @@ void app_start_measure(App *app, int char_id);
 int app_jobs_live_workers(void); /* worker threads that have not returned yet (tests) */
 void app_jobs_free(App *app);
 
+/* app_mutation.c: serialize repository writers on the UI thread, including modal reentry. */
+bool app_repository_lock(App *app);
+void app_repository_unlock(App *app);
+bool app_mutation_begin(App *app, const char *operation);
+void app_mutation_end(App *app);
+bool app_mutation_busy(const App *app);
+void app_note_sources_saved(App *app);
+bool app_rebuild_needed(const App *app);
+bool app_mark_rebuild_needed(const App *app);
+bool app_clear_rebuild_needed(const App *app);
+
 /* ---- app_test_game.c, stage 6: Test in Game (app.py:5392-5557) ---- */
 
 void app_test_in_game(App *app);
 bool app_test_game_running(App *app);
 bool app_prepare_temp_test_patch(App *app, bool include_src_c, char **err); /* err, when set, is the caller's */
 bool app_restore_temp_test_patch(App *app);
+bool app_test_recover(App *app);
+bool app_test_pending(const App *app);
 void app_stop_test_for_close(App *app);
 void app_test_game_free(App *app);
 

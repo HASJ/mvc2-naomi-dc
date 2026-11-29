@@ -143,6 +143,9 @@ typedef struct {
     PlDatArchive *arc;
     EdMoves moves;
     SrcStage *stage;
+    BounceVec bounce;
+    CancelVec cancel;
+    IntVec gauge;
 } NavLoad;
 
 static NavLoad *nav_loading; /* the load whose read runs: its recovery point */
@@ -175,6 +178,9 @@ static void nav_load_free(NavLoad *ld)
         if (ld->cd_loaded) c_data_free(ld->cd);
         free(ld->cd);
     }
+    c_data_bounce_rules_free(&ld->bounce);
+    c_data_cancel_rules_free(&ld->cancel);
+    VEC_FREE(&ld->gauge);
     free(ld->err);
     free(ld);
 }
@@ -189,6 +195,9 @@ static void nav_read(App *app, int char_id, NavLoad *ld)
         return;
     }
     ld->cd_loaded = true;
+    c_data_parse_bounce_rules(root, &ld->bounce);
+    c_data_parse_cancel_rules(root, &ld->cancel);
+    c_data_parse_atck_gauge_tbl(root, &ld->gauge);
     c_data_parse_chain_tables(root, char_id, &ld->chain);
     FdPlainNormalVec pn = frame_data_extract_plain_normals(root, char_id);
     for (size_t i = 0; i < pn.n; i++) { /* {(g, a): key ... if (g, a) != key}: a repeated (g, a) keeps its place */
@@ -233,7 +242,7 @@ static void nav_read(App *app, int char_id, NavLoad *ld)
     }
     free(dat);
     if (ld->err) return;
-    if (!editor_data_build_editor_moves(root, char_id, ld->cd, ld->cat, &app->bounce_rules, ld->ov, &ld->moves,
+    if (!editor_data_build_editor_moves(root, char_id, ld->cd, ld->cat, &ld->bounce, ld->ov, &ld->moves,
                                         &ld->err)) {
         if (!ld->err) ld->err = util_xstrdup("build_editor_moves failed");
         return;
@@ -303,7 +312,17 @@ static void refresh_form_selector(App *app)
 
 bool app_load_char(App *app, int char_id, bool prompt_dirty)
 {
-    if (prompt_dirty && (app->dirty_data || app->dirty_src_c || app_overrides_dirty(app)) && app->char_data) {
+    /* Never reload from temporary on-disk data while a test or publication is active. */
+    if (app_mutation_busy(app) && strcmp(app->mutation_operation, "Restore") &&
+        strcmp(app->mutation_operation, "Measure") && strcmp(app->mutation_operation, "Rebuild")) {
+        set_var_char(app, app->char_id);
+        app_set_status(app, "Character reload refused while a repository operation is active.");
+        return false;
+    }
+    StrList areas = app_unsaved_areas(app);
+    bool dirty = areas.n != 0;
+    strlist_free(&areas);
+    if (prompt_dirty && dirty && app->char_data) {
         if (!tkc_msg_yesno(app->tk, NULL, "Unsaved Changes",
                            "You have unsaved changes. Discard and switch character?")) {
             set_var_char(app, app->char_id); /* revert the character box */
@@ -389,6 +408,15 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     }
     app->src_stage = ld->stage;
     ld->stage = NULL;
+    c_data_bounce_rules_free(&app->bounce_rules);
+    app->bounce_rules = ld->bounce;
+    ld->bounce = (BounceVec){0};
+    c_data_cancel_rules_free(&app->cancel_rules);
+    app->cancel_rules = ld->cancel;
+    ld->cancel = (CancelVec){0};
+    VEC_FREE(&app->atck_gauge_tbl);
+    app->atck_gauge_tbl = ld->gauge;
+    ld->gauge = (IntVec){0};
     nav_load_free(ld);
 
     app_clear_sprite_cache(app);
@@ -411,8 +439,7 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     app_refresh_action_list(app, false);
     app_refresh_atck_dropdown(app);
     app_center_canvas(app);
-    app_snapshot_free(app->saved_baseline);
-    app->saved_baseline = app_capture_snapshot(app);
+    app_capture_baseline(app);
     app_update_undo_buttons(app);
     char *label = app_char_label(char_id);
     StrBuf sb;
@@ -1214,6 +1241,8 @@ void app_refresh_statusbar(App *app)
         tkc_var_set(app->tk, app->var_sb_dirty, sb.s);
         sb_free(&sb);
         free(joined);
+    } else if (app_rebuild_needed(app)) {
+        tkc_var_set(app->tk, app->var_sb_dirty, "Saved sources need rebuild");
     } else {
         tkc_var_set(app->tk, app->var_sb_dirty, "No unsaved changes");
     }

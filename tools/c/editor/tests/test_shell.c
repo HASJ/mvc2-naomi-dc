@@ -785,6 +785,7 @@ static char *toplevel_titled(Tkc *tk, const char *title)
 /* the windows an invoked command may leave open: the help, the go-to box and the backup window */
 static void close_opened_windows(App *app)
 {
+    app_close_move_preview(app);
     if (app->help_win) key_help_close(app);
     if (app->goto_win) key_goto_close(app);
     char *win = toplevel_titled(app->tk, BACKUP_TITLE);
@@ -1045,6 +1046,12 @@ static void test_every_entry_and_button_runs_and_none_is_not_built_yet(void)
             btns.vanished++;
             continue;
         }
+        /* Whole-move preview needs a selected move recipe. The dock suite
+         * tests its real button invocation, disabled state and playback. */
+        if (app->btn_preview_move && !strcmp(b, app->btn_preview_move)) {
+            btns.dedicated++;
+            continue;
+        }
         if (button_disabled(tk, b)) {
             bool is_undo = app->btn_undo && !strcmp(b, app->btn_undo);
             bool is_redo = app->btn_redo && !strcmp(b, app->btn_redo);
@@ -1097,7 +1104,7 @@ static void test_every_entry_and_button_runs_and_none_is_not_built_yet(void)
     CHECK_INT_EQ(btns.missing, 0);
     CHECK_INT_EQ(btns.traced + btns.variable_only, btns.intended); /* every intended press ran, once each */
     CHECK(btns.prepared >= 1);          /* flag1 -> atck, and Undo or Redo when the presses before left them disabled */
-    CHECK_INT_EQ(btns.dedicated, 1);    /* Separate per strength */
+    CHECK_INT_EQ(btns.dedicated, 2);    /* Separate per strength; whole-move preview */
     CHECK(btns.traced > 4);
     CHECK(root_alive(tk));
     strlist_free(&buttons);

@@ -144,9 +144,14 @@ static void test_apply_bad_integer_triggers_error_and_leaves_table_intact(void)
     check_table(app, before, 4);
     CHECK(!app->normal_whiff_dirty);
     CHECK(!app->dirty_src_c);
-    CHECK_INT_EQ(app->undo_stack.n, depth + 1); /* the Python pushes its undo step before int(v.get()) raises */
+    CHECK_INT_EQ(app->undo_stack.n, depth); /* invalid candidates must not consume undo history */
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_whiff_normal[1]), "abc");
+    tkc_var_set_int(tk, app->var_whiff_normal[1], 32768);
+    TKC(tk, app->btn_apply_normals, "invoke");
+    check_table(app, before, 4);
+    CHECK_INT_EQ(app->undo_stack.n, depth);
+    CHECK(!app->normal_whiff_dirty && !app->dirty_src_c);
     free(status);
     app_test_close(app, &errors);
 }
@@ -154,19 +159,27 @@ static void test_apply_bad_integer_triggers_error_and_leaves_table_intact(void)
 static void test_load_char_clears_normal_whiff_dirty(void)
 {
     OPEN(0x00);
-    int64_t next[4];
-    for (size_t i = 0; i < 4; i++) next[i] = app->atck_gauge_tbl.v[i] + 1;
+    int64_t before[4], next[4];
+    for (size_t i = 0; i < 4; i++) {
+        before[i] = app->atck_gauge_tbl.v[i];
+        next[i] = before[i] + 1;
+    }
     set_vars(app, next);
     TKC(tk, app->btn_apply_normals, "invoke");
     REQUIRE(app->normal_whiff_dirty);
     tkc_var_set_int(tk, app->var_whiff_normal[0], next[0] + 10); /* typed, never applied */
     CHECK(app_load_char(app, 0x01, false));
     CHECK_INT_EQ(app->char_id, 0x01);
-    check_table(app, next, 4); /* one table for every character: it stays in memory */
+    /* Explicit discard reloads the shared table; an unsaved edit must not survive as clean. */
+    check_table(app, before, 4);
     CHECK(!app->normal_whiff_dirty);
-    int64_t v = -1;
-    CHECK(tkc_var_get_int(tk, app->var_whiff_normal[0], &v));
-    CHECK_INT_EQ(v, next[0]);
+    CHECK(!app->dirty_src_c);
+    CHECK_INT_EQ(app->undo_stack.n, 0);
+    for (size_t i = 0; i < 4; i++) {
+        int64_t v = -1;
+        CHECK(tkc_var_get_int(tk, app->var_whiff_normal[i], &v));
+        CHECK_INT_EQ(v, before[i]);
+    }
     app_test_close(app, &errors);
 }
 

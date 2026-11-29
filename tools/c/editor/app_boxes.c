@@ -5,8 +5,7 @@
  * - wired spinboxes (HitBox ID, X, Half-W, Y, Half-H, Lift) get no -command at creation; app_wire installs it so
  *   each arrow click runs commit("spin") -> apply once;
  * - a Tk variable read or int parse that would raise TclError / ValueError in Python, or an out-of-range FrameBox /
- *   HitBox index (including pushbox edits past hit_boxes.n), prints "error: ..." to stderr and returns early, leaving
- *   earlier writes and the pushed undo snapshot intact and the window open;
+ *   HitBox index (including pushbox edits past hit_boxes.n), rejects the edit before modifying the model;
  * - app->selected_box_slot is always kept as a canonical static APP_BOX_SLOT_ORDER string pointer so tkc_var_get's
  *   transient buffer can never dangle;
  * - app_sync_hitbox_fields_to_ui resets suppress_callbacks on every exit path and skips cb_hb_slot configuration if
@@ -119,6 +118,23 @@ static bool maybe_clone_fb(App *app, CGFrame *fr)
     if (!boolvar_get(app->tk, app->var_clone_shared, &clone_shared)) return false;
     if (clone_shared && count_fb_users(app->char_data, fr->box) > 1)
         fr->box = c_data_clone_frame_box(app->char_data, fr->box);
+    return true;
+}
+
+/* Check clone prerequisites before a form edit creates its undo snapshot. */
+static bool box_form_prepare(App *app, const CGFrame *fr, bool *clone)
+{
+    if (fr->box < 0 || (uint64_t)fr->box >= app->char_data->frame_boxes.n) {
+        app_set_status(app, "Invalid FrameBox index");
+        return false;
+    }
+    bool shared;
+    if (!boolvar_get(app->tk, app->var_clone_shared, &shared)) return false;
+    *clone = shared && count_fb_users(app->char_data, fr->box) > 1;
+    if (*clone && app->char_data->frame_boxes.n > UINT16_MAX) {
+        app_set_status(app, "FrameBox table is full");
+        return false;
+    }
     return true;
 }
 
@@ -536,19 +552,16 @@ static void on_hb_id_changed(App *app)
     if (app->suppress_callbacks || !app->char_data) return;
     CGFrame *fr = app_current_frame(app);
     if (!fr || !strcmp(app->selected_box_slot, "push_box")) return;
+    int64_t new_id = 0;
+    bool clone;
+    if (!intvar_get(app->tk, app->var_hb_id, &new_id) || new_id < 0 || new_id > CONST_BOX_MASK ||
+        !box_form_prepare(app, fr, &clone)) return;
     app_push_undo(app);
-    int64_t raw_id = 0;
-    if (!intvar_get(app->tk, app->var_hb_id, &raw_id)) return;
-    int64_t new_id = (raw_id < 0 ? 0 : raw_id) & CONST_BOX_MASK;
     while ((uint64_t)new_id >= app->char_data->hit_boxes.n) {
         HitBox zero = {0, 0, 0, 0};
         VEC_PUSH(&app->char_data->hit_boxes, zero);
     }
-    if (!maybe_clone_fb(app, fr)) return;
-    if (fr->box < 0 || (uint64_t)fr->box >= app->char_data->frame_boxes.n) {
-        fprintf(stderr, "error: list index out of range\n");
-        return;
-    }
+    if (clone) fr->box = c_data_clone_frame_box(app->char_data, fr->box);
     FrameBox *fb = &app->char_data->frame_boxes.v[fr->box];
     int64_t flags = app_get_slot_raw(app, fb, app->selected_box_slot) & ~CONST_BOX_MASK;
     app_set_slot_raw(app, fb, app->selected_box_slot, flags | new_id);
@@ -563,21 +576,18 @@ void app_on_hb_flags_changed(App *app)
     if (app->suppress_callbacks || !app->char_data) return;
     CGFrame *fr = app_current_frame(app);
     if (!fr) return;
-    app_push_undo(app);
-    if (!maybe_clone_fb(app, fr)) return;
-    if (fr->box < 0 || (uint64_t)fr->box >= app->char_data->frame_boxes.n) {
-        fprintf(stderr, "error: list index out of range\n");
-        return;
-    }
-    FrameBox *fb = &app->char_data->frame_boxes.v[fr->box];
-
+    bool clone;
+    if (!box_form_prepare(app, fr, &clone)) return;
+    FrameBox candidate = app->char_data->frame_boxes.v[fr->box];
+    FrameBox *fb = &candidate;
     bool throw_bit = false;
     if (!boolvar_get(app->tk, app->var_hb_throw_bit, &throw_bit)) return;
     fb->atck_box2 = field_bits_merge_bits(fb->atck_box2, throw_bit ? 0x8000 : 0, 0x8000);
 
     StrList parts = util_py_split_ws(tkc_var_get(app->tk, app->var_hb_body3_type));
     int64_t b3_hi = 0;
-    bool b3_ok = parts.n > 0 && util_py_int(parts.v[0], 16, &b3_hi);
+    bool b3_ok = parts.n > 0 && app_parse_int(parts.v[0], &b3_hi) &&
+                 b3_hi >= 0 && !(b3_hi & ~0x6000);
     if (!b3_ok) {
         fprintf(stderr, "error: invalid literal for int() with base 16: '%s'\n", parts.n ? parts.v[0] : "");
         strlist_free(&parts);
@@ -590,14 +600,15 @@ void app_on_hb_flags_changed(App *app)
     if (!boolvar_get(app->tk, app->var_hb_lift_on, &lift_on)) return;
     if (lift_on) {
         int64_t lv = 0;
-        if (!intvar_get(app->tk, app->var_hb_lift, &lv)) return;
-        if (lv < 0) lv = 0;
-        if (lv > 255) lv = 255;
+        if (!intvar_get(app->tk, app->var_hb_lift, &lv) || lv < 0 || lv > 255) return;
         fb->catch_box2 = field_bits_with_catch2_lift(fb->catch_box2, true, lv);
     } else {
         fb->catch_box2 = field_bits_with_catch2_lift(fb->catch_box2, false, 0);
     }
 
+    app_push_undo(app);
+    if (clone) fr->box = c_data_clone_frame_box(app->char_data, fr->box);
+    app->char_data->frame_boxes.v[fr->box] = candidate;
     app->dirty_data = true;
     app_sync_frame_to_ui(app);
     app_redraw_canvas(app);
@@ -615,31 +626,27 @@ static void on_hb_coords_changed(App *app)
     if (app->suppress_callbacks || !app->char_data) return;
     CGFrame *fr = app_current_frame(app);
     if (!fr) return;
-    app_push_undo(app);
-
+    HitBox candidate;
+    if (!intvar_get(app->tk, app->var_hb_x, &candidate.x) ||
+        !intvar_get(app->tk, app->var_hb_w, &candidate.w) ||
+        !intvar_get(app->tk, app->var_hb_y, &candidate.y) ||
+        !intvar_get(app->tk, app->var_hb_h, &candidate.h) ||
+        candidate.x < INT16_MIN || candidate.x > INT16_MAX ||
+        candidate.y < INT16_MIN || candidate.y > INT16_MAX ||
+        candidate.w < 0 || candidate.w > INT16_MAX ||
+        candidate.h < 0 || candidate.h > INT16_MAX) return;
     int64_t hb_idx = 0;
+    bool clone_fb = false, clone_hb = false;
+    int64_t raw = 0;
     if (strcmp(app->selected_box_slot, "push_box") != 0) {
-        if (!maybe_clone_fb(app, fr)) return;
-        if (fr->box < 0 || (uint64_t)fr->box >= app->char_data->frame_boxes.n) {
-            fprintf(stderr, "error: list index out of range\n");
-            return;
-        }
+        if (!box_form_prepare(app, fr, &clone_fb)) return;
         FrameBox *fb = &app->char_data->frame_boxes.v[fr->box];
-        int64_t raw = app_get_slot_raw(app, fb, app->selected_box_slot);
+        raw = app_get_slot_raw(app, fb, app->selected_box_slot);
         hb_idx = raw & CONST_BOX_MASK;
         if (hb_idx <= 0) return;
         bool clone_shared = false;
         if (!boolvar_get(app->tk, app->var_clone_shared, &clone_shared)) return;
-        if (clone_shared && count_hb_users(app->char_data, hb_idx) > 1) {
-            if ((uint64_t)hb_idx >= app->char_data->hit_boxes.n) {
-                fprintf(stderr, "error: list index out of range\n");
-                return;
-            }
-            HitBox copy = app->char_data->hit_boxes.v[hb_idx];
-            int64_t new_id = c_data_allocate_hit_box(app->char_data, &copy);
-            app_set_slot_raw(app, fb, app->selected_box_slot, (raw & ~CONST_BOX_MASK) | new_id);
-            hb_idx = new_id;
-        }
+        clone_hb = clone_shared && (clone_fb || count_hb_users(app->char_data, hb_idx) > 1);
     } else {
         hb_idx = (int64_t)CONST_PUSH_BOX_BASE + app->selected_push_stance;
     }
@@ -648,17 +655,19 @@ static void on_hb_coords_changed(App *app)
         fprintf(stderr, "error: list index out of range\n");
         return;
     }
-    HitBox *hb = &app->char_data->hit_boxes.v[hb_idx];
-    int64_t v = 0;
-    if (!intvar_get(app->tk, app->var_hb_x, &v)) return;
-    hb->x = v;
-    if (!intvar_get(app->tk, app->var_hb_w, &v)) return;
-    hb->w = v < 0 ? 0 : v;
-    if (!intvar_get(app->tk, app->var_hb_y, &v)) return;
-    hb->y = v;
-    if (!intvar_get(app->tk, app->var_hb_h, &v)) return;
-    hb->h = v < 0 ? 0 : v;
-
+    if (clone_hb && app->char_data->hit_boxes.n > CONST_BOX_MASK) {
+        app_set_status(app, "HitBox table is full");
+        return;
+    }
+    app_push_undo(app);
+    if (clone_fb) fr->box = c_data_clone_frame_box(app->char_data, fr->box);
+    if (clone_hb) {
+        int64_t new_id = c_data_allocate_hit_box(app->char_data, &candidate);
+        FrameBox *fb = &app->char_data->frame_boxes.v[fr->box];
+        app_set_slot_raw(app, fb, app->selected_box_slot, (raw & ~CONST_BOX_MASK) | new_id);
+        hb_idx = new_id;
+    }
+    app->char_data->hit_boxes.v[hb_idx] = candidate;
     app->dirty_data = true;
     app_sync_hitbox_fields_to_ui(app);
     app_redraw_canvas(app);

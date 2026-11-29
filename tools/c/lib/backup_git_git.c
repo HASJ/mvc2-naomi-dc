@@ -842,6 +842,7 @@ static bool run_cmake(const char *cmake, const char *const *argv, size_t argc, c
     memset(&opt, 0, sizeof opt);
     opt.env = (const char *const *)env->v;
     opt.nenv = env->n;
+    opt.kill_tree_on_close = true;
     if (!proc_run(av, argc + 1, &opt, &res, &perr, &werr)) {
         bg_err_set(err, bg_oserror_class(werr), false, "[WinError %lu] %s could not be started: %s", werr, cmake,
                    perr ? perr : "");
@@ -862,11 +863,13 @@ static bool run_cmake(const char *cmake, const char *const *argv, size_t argc, c
     return true;
 }
 
-bool backup_git_rebuild_pc_port(const char *repo_root, const char *cmake, bool *ok, char **msg, BackupGitErr *err)
+bool backup_git_rebuild_pc_port_to(const char *repo_root, const char *cmake, const char *prefix,
+                                  bool *ok, char **msg, BackupGitErr *err)
 {
     char *root = backup_git_path_norm(repo_root);
     char *ports = backup_git_path_join(root, "ports");
-    char *build = backup_git_path_join(ports, "build"), *dist = backup_git_path_join(ports, "build-dist");
+    char *build = backup_git_path_join(ports, "build");
+    char *dist = prefix ? util_xstrdup(prefix) : backup_git_path_join(ports, "build-dist");
     StrList env = python_environ();
     const char *path = proc_env_get(&env, "PATH");
     char *newpath = fmt("C:\\msys64\\mingw32\\bin;%s", path ? path : "");
@@ -909,4 +912,9 @@ done:
     free(ports);
     free(root);
     return ran;
+}
+
+bool backup_git_rebuild_pc_port(const char *repo_root, const char *cmake, bool *ok, char **msg, BackupGitErr *err)
+{
+    return backup_git_rebuild_pc_port_to(repo_root, cmake, NULL, ok, msg, err);
 }

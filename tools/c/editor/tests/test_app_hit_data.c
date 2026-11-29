@@ -126,7 +126,7 @@ static void test_each_kd_preset_sets_its_reaction(void)
     OPEN(0);
     REQUIRE(select_normal(app));
     REQUIRE(app->cb_kd_preset != NULL);
-    const int want[] = {0, 1, 2, 2, 4, 1, 1, 17, 16, 12};
+    const int want[] = {0, 1, 2, 21, 4, 1, 1, 17, 16, 12};
     TKC(tk, app->cb_kd_preset, "cget", "-values");
     StrList presets = tkc_result_list(tk);
     CHECK_INT_EQ(presets.n, sizeof want / sizeof want[0]);
@@ -215,7 +215,7 @@ static void test_guard_damage_kind_and_type_are_written_whole(void)
     app_test_close(app, &errors);
 }
 
-static void test_a_hit_data_edit_that_stops_half_way_is_undone_whole(void)
+static void test_invalid_hit_data_edit_is_atomic(void)
 {
     OPEN(0);
     REQUIRE(select_normal(app));
@@ -227,11 +227,23 @@ static void test_a_hit_data_edit_that_stops_half_way_is_undone_whole(void)
     tkc_var_set(tk, app->var_hd_guard, "abc");
     size_t before = app->undo_stack.n;
     app_on_hit_data_changed(app);
+    CHECK_STR_EQ(hd->comment ? hd->comment : "", comment);
+    CHECK_MEM_EQ(hd->v, original.v, sizeof original.v);
+    CHECK_INT_EQ(app->undo_stack.n, before);
+    CHECK(!app->dirty_data);
+    app_sync_hit_data_to_ui(app);
+    tkc_var_set(tk, app->var_hd_comment, "  Partial edit  ");
+    tkc_var_set_int(tk, app->var_hd_damage, 256);
+    app_on_hit_data_changed(app);
+    CHECK_MEM_EQ(hd->v, original.v, sizeof original.v);
+    CHECK_INT_EQ(app->undo_stack.n, before);
+    CHECK(!app->dirty_data);
+    tkc_var_set_int(tk, app->var_hd_damage, original.damage == 99 ? 98 : 99);
+    app_on_hit_data_changed(app);
     CHECK_STR_EQ(hd->comment, "Partial edit");
     CHECK_INT_EQ(hd->damage, original.damage == 99 ? 98 : 99);
-    CHECK_MEM_EQ(hd->v + 1, original.v + 1, sizeof original.v - sizeof original.damage);
     CHECK_INT_EQ(app->undo_stack.n, before + 1);
-    CHECK(!app->dirty_data);
+    CHECK(app->dirty_data);
     app_undo(app);
     hd = app_current_hit_data(app);
     CHECK_MEM_EQ(hd->v, original.v, sizeof original.v);
@@ -277,6 +289,6 @@ void suite_app_hit_data(void)
     test_a_bounce_height_that_is_not_a_number_is_0();
     test_the_vector_slider_rounds_to_int_and_applies();
     test_guard_damage_kind_and_type_are_written_whole();
-    test_a_hit_data_edit_that_stops_half_way_is_undone_whole();
+    test_invalid_hit_data_edit_is_atomic();
     test_a_hit_data_spin_arrow_pushes_one_undo();
 }
