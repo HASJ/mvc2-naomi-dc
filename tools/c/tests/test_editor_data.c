@@ -27,13 +27,14 @@
 #include "c_data.h"
 #include "calc_core.h"
 #include "editor_data.h"
+#include "editor_data_priv.h"
 #include "frame_data.h"
 #include "gen_build.h"
 #include "gen_page.h"
 #include "move_catalog.h"
 #include "pl_dat.h"
-#include "pyjson.h"
 #include "proc.h"
+#include "pyjson.h"
 #include "test.h"
 #include "util.h"
 
@@ -1192,7 +1193,6 @@ static void test_streaming_tree_cleanup(bool abort_callback)
     free(dir);
 }
 
-/* ==== MeasuredTests ==== */
 /* The parent exits and the descendant redirects both outputs. EOF is not
  * evidence that the whole job has finished. */
 static void test_streaming_waits_for_quiet_descendant(void)
@@ -1289,6 +1289,7 @@ static void test_streaming_owner_crash(void)
     free(dir);
 }
 
+/* ==== MeasuredTests ==== */
 
 static void test_measured_cache_is_reused(void)
 {
@@ -1714,8 +1715,116 @@ static void test_mode_only_moves_select_the_mode_line(void)
     }
 }
 
+static EdMove hyper_test_row(bool heavy)
+{
+    const char *key = heavy ? "HP" : "LP";
+    EdMove m = editor_data_move_new("Hypers", heavy ? "Test Hyper (HP)" : "Test Hyper (LP)",
+                                    "236+PP", heavy ? "sp_test:HP" : "sp_test:LP");
+    free(m.catalog_key);
+    m.catalog_key = util_xstrdup("sp_test");
+    free(m.vkey);
+    m.vkey = util_xstrdup(key);
+    m.air = 0;
+    m.row = util_xmalloc(sizeof *m.row);
+    *m.row = gen_row_new("Hypers", m.label, m.input);
+    free(m.row->move_id);
+    m.row->move_id = util_xstrdup(m.move_id);
+    pyjson_obj_set(m.row->recipe, "key", pyjson_new_cstr(m.catalog_key));
+    pyjson_obj_set(m.row->recipe, "vkey", pyjson_new_cstr(key));
+    pyjson_obj_set(m.row->recipe, "level", pyjson_new_int(heavy ? 1 : 0));
+    GenState state = {.group = 22, .anim = 0};
+    VEC_PUSH(&m.states, state);
+    VEC_PUSH(&m.row->states, state);
+    return m;
+}
+
+static void test_hyper_strength_projection(void)
+{
+    McCatalog *cat = move_catalog_catalog_new(0);
+    McMove *mv = move_catalog_move_new("sp_test", "Test Hyper");
+    free(mv->kind);
+    mv->kind = util_xstrdup("Hyper");
+    free(mv->command);
+    mv->command = util_xstrdup("236+PP");
+    McVersionSet vs = move_catalog_version_set(true, false, 1u);
+    mv->versions = vs.versions;
+    vs.versions = (McVersionVec){0};
+    move_catalog_version_set_free(&vs);
+    McState *state = move_catalog_state_new(22, 0);
+    move_catalog_strset_add(&state->versions, "LP");
+    move_catalog_strset_add(&state->versions, "HP");
+    VEC_PUSH(&mv->states, state);
+    VEC_PUSH(&cat->moves, mv);
+    const McVersion *rep = editor_data_hyper_representative(mv);
+    CHECK(rep && !strcmp(rep->key, "HP"));
+
+    /* Distinct labels, inputs, stances, forms and routine branches are not aliases. */
+    for (int diff = 0; diff < 7; diff++) {
+        EdMoves rows = {0};
+        EdMove low = hyper_test_row(false), high = hyper_test_row(true);
+        if (diff == 1) { free(high.label); high.label = util_xstrdup("Test Hyper (Branch)"); }
+        if (diff == 2) { free(high.input); high.input = util_xstrdup("214+PP"); }
+        if (diff == 3) high.air = 1;
+        if (diff == 4) high.form = util_xstrdup("other");
+        if (diff == 5) pyjson_obj_set(high.row->recipe, "routine_2", pyjson_new_int(2));
+        if (diff == 6) high.states.v[0].anim = 1;
+        VEC_PUSH(&rows, low);
+        EdMove normal = editor_data_move_new("Normals", "Stand LP", "5LP", "normal");
+        VEC_PUSH(&rows, normal);
+        VEC_PUSH(&rows, high);
+        editor_data_group_hyper_rows(&rows, cat);
+        CHECK_INT_EQ(rows.n, diff ? 3 : 2);
+        CHECK(editor_data_hyper_grouped(&rows, mv) == (diff == 0));
+        if (!diff && rows.n == 2) {
+            CHECK_STR_EQ(rows.v[0].label, "Test Hyper");
+            CHECK_STR_EQ(rows.v[0].vkey, "HP");
+            CHECK_STR_EQ(rows.v[0].move_id, "sp_test:HP");
+            CHECK_STR_EQ(rows.v[0].row->move_id, "sp_test:HP");
+            CHECK_INT_EQ(rows.v[0].states.n, 1);
+            CHECK_STR_EQ(rows.v[1].label, "Stand LP");
+        }
+        editor_data_moves_free(&rows);
+    }
+    CHECK_INT_EQ(mv->versions.n, 2);
+    CHECK_INT_EQ(mv->states.n, 1);
+    CHECK_INT_EQ(state->versions.n, 2);
+    McState *branch = move_catalog_state_new(22, 1);
+    move_catalog_strset_add(&branch->versions, "LP");
+    VEC_PUSH(&mv->states, branch);
+    CHECK(editor_data_hyper_representative(mv) == NULL);
+    move_catalog_catalog_free(cat);
+}
+
+static void test_real_grouped_hypers(void)
+{
+    const struct { int cid; const char *key, *rep; } cases[] = {
+        {0x05, "sp_legion", "HK"}, {0x0D, "sp_crush", "HP"}
+    };
+    for (size_t k = 0; k < sizeof cases / sizeof *cases; k++) {
+        Loaded *l = load(cases[k].cid);
+        const McMove *mv = move_catalog_catalog_move_by_key(l->cat, cases[k].key);
+        CHECK(mv != NULL);
+        if (!mv) continue;
+        const McVersion *rep = editor_data_hyper_representative(mv);
+        CHECK(rep && !strcmp(rep->key, cases[k].rep));
+        CHECK(editor_data_hyper_grouped(&l->moves, mv));
+        CHECK_INT_EQ(mv->versions.n, 2);
+        size_t n = 0;
+        for (size_t i = 0; i < l->moves.n; i++) {
+            const EdMove *m = &l->moves.v[i];
+            if (strcmp(m->category, "Hypers") || strcmp(m->catalog_key, mv->key)) continue;
+            n++;
+            CHECK(m->grouped_hyper);
+            CHECK(m->states.n > 0);
+            CHECK_STR_EQ(m->input, mv->command);
+        }
+        CHECK_INT_EQ(n, 1);
+    }
+}
+
 void suite_editor_data(void)
 {
+    if (__argc == 3 && !strcmp(__argv[2], "--stream-owner-helper")) stream_owner_helper();
     calc_root_set(test_root()); /* the editor program sets it, as gen_movelists does */
     const char *range = getenv("EDITOR_DATA_TEST_CHARS");
     unsigned lo = 0, hi = 0;
@@ -1728,6 +1837,8 @@ void suite_editor_data(void)
     test_adapter_equals_binary_timing();
     test_adapter_shares_edited_boxes();
     test_ryu_has_every_category_it_can();
+    test_hyper_strength_projection();
+    test_real_grouped_hypers();
     test_every_category_is_covered();
     test_strider_wall_cling_followups();
     test_a_command_no_routine_reads_has_no_move();

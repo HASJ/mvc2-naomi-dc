@@ -458,6 +458,141 @@ static EdMove from_row(GenRow *row)
     return m;
 }
 
+static bool same_nullable(const char *a, const char *b)
+{
+    return a && b ? !strcmp(a, b) : a == b;
+}
+
+static bool covers_version(const StrList *versions, const char *key)
+{
+    return !versions->n || move_catalog_strset_has(versions, key);
+}
+
+const McVersion *editor_data_hyper_representative(const McMove *move)
+{
+    if (!move || strcmp(move->kind, "Hyper") || move->versions.n != 2 || move->alt_commands.n)
+        return NULL;
+    /* Both buttons are required by this command. com_sw_set (src/pl_com.c:1462-1465)
+     * assigns the heavy level last, so there is no separately selectable light version. */
+    int pk = util_endswith(move->command, "+PP") ? 0 : util_endswith(move->command, "+KK") ? 1 : -1;
+    if (pk < 0) return NULL;
+    const McVersion *low = move_catalog_move_version(move, pk ? "LK" : "LP");
+    const McVersion *high = move_catalog_move_version(move, pk ? "HK" : "HP");
+    if (!low || !high) return NULL;
+    if (low->combos.n != 1 || high->combos.n != 1 ||
+        low->combos.v[0].level != 0 || high->combos.v[0].level != 1 ||
+        low->combos.v[0].pk != pk || high->combos.v[0].pk != pk) return NULL;
+    int64_t ll = 0, hl = 0;
+    bool lm = move_catalog_keyint_get(&move->version_levels, low->key, &ll);
+    bool hm = move_catalog_keyint_get(&move->version_levels, high->key, &hl);
+    if (lm != hm || (lm && ll != hl)) return NULL;
+    /* Keep distinct branch/stance/hit coverage. The raw catalog remains available even
+     * when every state and hit belongs equally to both inferred aliases. */
+    for (size_t i = 0; i < move->states.n; i++) {
+        const McState *s = move->states.v[i];
+        if (covers_version(&s->versions, low->key) != covers_version(&s->versions, high->key)) return NULL;
+        const McIntVec *a = move_catalog_hitmap_get(&s->hits, low->key);
+        const McIntVec *b = move_catalog_hitmap_get(&s->hits, high->key);
+        if ((a ? a->n : 0) != (b ? b->n : 0)) return NULL;
+        for (size_t j = 0; a && j < a->n; j++) if (a->v[j] != b->v[j]) return NULL;
+    }
+    for (size_t i = 0; i < move->hits.n; i++)
+        if (covers_version(&move->hits.v[i]->versions, low->key) !=
+            covers_version(&move->hits.v[i]->versions, high->key)) return NULL;
+    return high;
+}
+
+bool editor_data_hyper_grouped(const EdMoves *moves, const McMove *move)
+{
+    bool found = false;
+    if (!editor_data_hyper_representative(move)) return false;
+    for (size_t i = 0; i < moves->n; i++) {
+        const EdMove *m = &moves->v[i];
+        if (strcmp(m->category, "Hypers") || strcmp(m->catalog_key, move->key) ||
+            !same_nullable(m->form, move->form)) continue;
+        if (!m->grouped_hyper) return false;
+        found = true;
+    }
+    return found;
+}
+
+static bool same_recipe_except_strength(const PyJson *a, const PyJson *b)
+{
+    PyJson *x = pyjson_copy(a), *y = pyjson_copy(b);
+    pyjson_obj_del(x, "level");
+    pyjson_obj_del(y, "level");
+    pyjson_obj_del(x, "vkey");
+    pyjson_obj_del(y, "vkey");
+    bool equal = pyjson_equal(x, y);
+    pyjson_free(x);
+    pyjson_free(y);
+    return equal;
+}
+
+static size_t strength_suffix_base(const EdMove *m)
+{
+    size_t n = strlen(m->label), v = strlen(m->vkey);
+    if (n <= v + 3 || m->label[n - v - 3] != ' ' ||
+        m->label[n - v - 2] != '(' || m->label[n - 1] != ')' ||
+        strncmp(m->label + n - v - 1, m->vkey, v)) return 0;
+    return n - v - 3;
+}
+
+static bool alias_rows(const EdMove *a, const EdMove *b)
+{
+    size_t n = strength_suffix_base(a);
+    if (!n || n != strength_suffix_base(b) || strncmp(a->label, b->label, n) ||
+        strcmp(a->input, b->input) || strcmp(a->setup, b->setup) ||
+        a->air != b->air || a->unused != b->unused || !same_nullable(a->form, b->form) ||
+        !a->row || !b->row || strcmp(a->row->measure_input, b->row->measure_input) ||
+        strcmp(a->row->guard, b->row->guard) || a->row->child || b->row->child ||
+        a->row->non_attack != b->row->non_attack ||
+        a->atck_no.present != b->atck_no.present ||
+        (a->atck_no.present && a->atck_no.value != b->atck_no.value) ||
+        a->states.n != b->states.n ||
+        !pyjson_equal(a->row->routines, b->row->routines) ||
+        !pyjson_equal(a->row->spawn, b->row->spawn) ||
+        !same_recipe_except_strength(a->row->recipe, b->row->recipe)) return false;
+    for (size_t i = 0; i < a->states.n; i++) {
+        const GenState *x = &a->states.v[i], *y = &b->states.v[i];
+        if (x->group != y->group || x->anim != y->anim || x->effect != y->effect) return false;
+    }
+    return true;
+}
+
+void editor_data_group_hyper_rows(EdMoves *moves, const McCatalog *catalog)
+{
+    for (size_t i = 0; i < moves->n; i++) {
+        EdMove *a = &moves->v[i];
+        if (strcmp(a->category, "Hypers") || a->grouped_hyper) continue;
+        const McMove *mv = move_catalog_catalog_move_by_key(catalog, a->catalog_key);
+        const McVersion *rep = editor_data_hyper_representative(mv);
+        if (!rep || strcmp(a->input, mv->command) || !same_nullable(a->form, mv->form)) continue;
+        if (!strcmp(a->vkey, "*")) {
+            a->grouped_hyper = true; /* the generator already emits the canonical PP/KK input */
+            continue;
+        }
+        const char *low = !strcmp(rep->key, "HP") ? "LP" : "LK";
+        if (strcmp(a->vkey, low) && strcmp(a->vkey, rep->key)) continue;
+        for (size_t j = i + 1; j < moves->n; j++) {
+            EdMove *b = &moves->v[j];
+            if (strcmp(b->category, "Hypers") || strcmp(a->catalog_key, b->catalog_key) ||
+                strcmp(b->vkey, !strcmp(a->vkey, low) ? rep->key : low) || !alias_rows(a, b)) continue;
+            size_t base = strength_suffix_base(a);
+            if (!strcmp(a->vkey, low)) {
+                editor_data_move_free(a);
+                *a = *b;
+            } else editor_data_move_free(b);
+            a->label[base] = '\0';
+            a->grouped_hyper = true;
+            /* Keep the representative row, including its actual move_id, recipe and measurement key. */
+            memmove(moves->v + j, moves->v + j + 1, (moves->n - j - 1) * sizeof *moves->v);
+            moves->n--;
+            break;
+        }
+    }
+}
+
 int editor_data_default_air(const McMove *move)
 {
     bool any = false, all_air = true;
@@ -613,6 +748,7 @@ bool editor_data_build_editor_moves(const char *repo_root, int64_t char_id, cons
     }
     EdMoves moves = {0};
     for (size_t i = 0; i < page.rows.n; i++) VEC_PUSH(&moves, from_row(&page.rows.v[i]));
+    editor_data_group_hyper_rows(&moves, catalog);
     if (catalog->forms) {
         for (size_t i = 0; i < moves.n; i++) {
             EdMove *m = &moves.v[i];
@@ -672,6 +808,7 @@ void editor_data_sg_move(const EdMove *m, SgEditorMove *out)
     out->atck_no = m->atck_no.value;
     out->catalog_key = util_xstrdup(m->catalog_key);
     out->form = m->form ? util_xstrdup(m->form) : NULL;
+    out->grouped_hyper = m->grouped_hyper;
 }
 
 /* ---- the movelist pages in the game folder ---- */

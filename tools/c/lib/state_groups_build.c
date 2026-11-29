@@ -256,7 +256,15 @@ SgEntry *state_groups_builder_catalog_entry(SgBuilder *b, const McMove *m)
             state_groups_builder_add(b, e, state_groups_builder_hit_item(b, sp->atck_nos.v[k], "throw", "", ""));
     }
     sort_items(e);
-    if (m->versions.n > 1) {
+    bool grouped = false, distinct = false;
+    for (size_t i = 0; i < b->nmoves; i++) {
+        const SgEditorMove *em = &b->moves[i];
+        if (strcmp(em->category, "Hypers") || strcmp(em->catalog_key, m->key) ||
+            !same_opt(em->form, m->form)) continue;
+        if (em->grouped_hyper) grouped = true;
+        else distinct = true;
+    }
+    if (m->versions.n > 1 && !(grouped && !distinct)) {
         SgItemPtrs vers = {0};
         for (size_t n = 0; n < m->versions.n; n++) {
             const McVersion *v = &m->versions.v[n];

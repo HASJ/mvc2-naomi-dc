@@ -880,6 +880,30 @@ static void test_17_picking_a_move_opens_its_state_and_a_state_maps_back(void)
     close_all(tk, app);
 }
 
+static void test_grouped_hyper_selection(void)
+{
+    OPEN(tk, app);
+    LOAD(tk, app, 0x05);
+    const EdMove *em = PICK(app, .catalog_key = "sp_legion", .category = "Hypers");
+    REQUIRE(tk, app, em != NULL);
+    CHECK(em->grouped_hyper);
+    CHECK_STR_EQ(app->current_version_key, "HK");
+    CHECK_INT_EQ(choice_model_count(&app->cb_version), 1);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_version), "KK");
+    REQUIRE(tk, app, app->current_move != NULL);
+    CHECK(move_catalog_move_version(app->current_move, "LK") != NULL);
+    app_on_version_selected(app);
+    CHECK_STR_EQ(app->current_version_key, "HK");
+    CHECK(app->current_editor_move == em);
+    const SgEntry *entry = state_groups_tree_entry(app->sg_tree, "Hypers", "Legion");
+    REQUIRE(tk, app, entry != NULL);
+    for (size_t i = 0; i < entry->items.n; i++) CHECK(strcmp(entry->items.v[i]->kind, "ver") != 0);
+    SgItemPtrs anims = state_groups_entry_anims(entry);
+    CHECK(anims.n > 0);
+    VEC_FREE(&anims);
+    close_all(tk, app);
+}
+
 /* The (All / None) row clears the move; a move with no state of its own says so */
 static void test_the_none_row_and_a_move_without_states(void)
 {
@@ -1312,6 +1336,7 @@ void suite_app_nav(void)
     test_15_unused_move_is_tagged();
     test_16_strider_followups_between_specials_and_hypers();
     test_17_picking_a_move_opens_its_state_and_a_state_maps_back();
+    test_grouped_hyper_selection();
     test_the_none_row_and_a_move_without_states();
     test_08_strider_moves_sync_undo_discard();
     test_35_command_normal_selects_its_hit_data();

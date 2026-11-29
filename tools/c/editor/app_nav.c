@@ -696,6 +696,15 @@ void app_refresh_version_dropdown(App *app)
         set_vkey(app, "*");
         return;
     }
+    if (editor_data_hyper_grouped(&app->editor_moves, mv)) {
+        const McVersion *rep = editor_data_hyper_representative(mv);
+        const char *label[] = {util_endswith(mv->command, "+PP") ? "PP" : "KK"};
+        choice_model_set_values(&app->cb_version, label, 1);
+        choice_model_set_current(&app->cb_version, 0);
+        tkc_var_set(app->tk, app->var_version, label[0]);
+        set_vkey(app, rep->key);
+        return;
+    }
     const char **vals = util_xcalloc(mv->versions.n, sizeof *vals);
     for (size_t i = 0; i < mv->versions.n; i++) vals[i] = mv->versions.v[i].label;
     choice_model_set_values(&app->cb_version, vals, mv->versions.n);
@@ -847,6 +856,10 @@ void app_on_version_selected(App *app)
     const McMove *mv = app->current_move;
     if (!mv || !mv->versions.n) return;
     int idx = choice_model_current(&app->cb_version);
+    if (editor_data_hyper_grouped(&app->editor_moves, mv)) {
+        if (idx == 0) app_set_version(app, editor_data_hyper_representative(mv)->key);
+        return;
+    }
     if (idx >= 0 && (size_t)idx < mv->versions.n) app_set_version(app, mv->versions.v[idx].key);
 }
 
@@ -858,7 +871,7 @@ void app_set_version(App *app, const char *vkey)
     app_refresh_version_dropdown(app);
     /* the version picks the matching entry of the Move dropdown (Hadouken (LP) -> Hadouken (HP)) */
     const EdMove *cur = app->current_editor_move;
-    if (cur) {
+    if (cur && !editor_data_hyper_grouped(&app->editor_moves, mv)) {
         VEC(const EdMove *) same = {0};
         for (size_t i = 0; i < app->editor_moves.n; i++) {
             const EdMove *m = &app->editor_moves.v[i];

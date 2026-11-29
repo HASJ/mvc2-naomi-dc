@@ -218,6 +218,7 @@ typedef struct {
     int64_t atck_no;
     char *catalog_key;
     char *form;
+    bool grouped_hyper; /* the editor projected this hyper's strength aliases onto one row */
 } SgEditorMove;
 void state_groups_editor_move_free(SgEditorMove *em); /* frees what it owns, not em */
 /* editor_key(em). Malloc'ed. */

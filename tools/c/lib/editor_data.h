@@ -140,6 +140,7 @@ typedef struct {
     GenOptionalInt form_index;
     EdAssistLink *assist; /* owned; NULL but on an assist entry */
     int air;         /* MC_NONE, 0 or 1 */
+    bool grouped_hyper; /* editor-only: a fixed PP/KK command's inferred strength aliases */
 } EdMove;
 typedef VEC(EdMove) EdMoves;
 
@@ -147,6 +148,10 @@ typedef VEC(EdMove) EdMoves;
 EdMove editor_data_move_new(const char *category, const char *label, const char *input, const char *move_id);
 void editor_data_move_free(EdMove *m);   /* frees what it owns, not m */
 void editor_data_moves_free(EdMoves *v); /* the moves and the array */
+/* Raw canonical version of a grouped PP/KK hyper; NULL when the catalog has distinct or ambiguous variants. */
+const McVersion *editor_data_hyper_representative(const McMove *move);
+/* Whether the editor's rows for this catalog move have all been grouped. */
+bool editor_data_hyper_grouped(const EdMoves *moves, const McMove *move);
 /* primary_state: the first fighter state, else the first state; false for None. */
 bool editor_data_primary_state(const EdMove *m, GenState *out);
 
@@ -159,7 +164,8 @@ const char *editor_data_assist_version(const McMove *move, bool has_level, int64
 /* _assist_moves(root, char_id, cat, assists): the assist entries, appended to *out. */
 void editor_data_assist_moves(const char *repo_root, int64_t char_id, const McCatalog *cat, const GenAssistRow *assists, size_t n,
                               EdMoves *out);
-/* build_editor_moves(root, char_id, cd, catalog, bounce, overrides): every move the page lists, then the assists; grouped by
+/* build_editor_moves(root, char_id, cd, catalog, bounce, overrides): page moves with artificial hyper strength aliases
+ * grouped for display, then the assists; grouped by
  * CATEGORIES, in page order inside a group. bounce NULL is the cached disk rules; overrides NULL reads the override file. On
  * true *out holds the moves (it is overwritten). */
 bool editor_data_build_editor_moves(const char *repo_root, int64_t char_id, const CharSourceData *cd, const McCatalog *catalog,
