@@ -86,6 +86,7 @@ static int wanted(const char *name, int nfilters, char **filters)
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IONBF, 0);
     int ran = 0, total_checks = 0, total_failures = 0;
     for (size_t i = 0; i < sizeof suites / sizeof suites[0]; i++) {
         int c0, f0;
