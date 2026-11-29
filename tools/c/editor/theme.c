@@ -275,7 +275,7 @@ static void style_call(Theme *th, const char *verb, const char *style, ...)
 /* One list word of the items (ending with NULL), kept until the end of _configure_ttk. */
 static const char *list_word(Theme *th, ...)
 {
-    const char *items[16];
+    const char *items[16] = {0};
     size_t n = 0;
     va_list ap;
     va_start(ap, th);
