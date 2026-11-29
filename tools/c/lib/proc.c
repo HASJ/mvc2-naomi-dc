@@ -1,4 +1,8 @@
 /* proc: a hidden child process with captured output. See proc.h. */
+/* Windows 10 process-creation job-list attribute; older hosts fail closed. */
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
 #include "proc.h"
 
 #include <string.h>
@@ -167,15 +171,44 @@ static wchar_t *env_block(const char *const *env, size_t n)
 typedef struct {
     HANDLE h;
     StrBuf buf;
+    bool eof;
 } PipeRead;
 
-static DWORD WINAPI read_thread(LPVOID arg)
+/* Poll each pipe in bounded chunks, with no reader thread or allocation
+ * failure capable of escaping while the child is alive. */
+static bool read_chunk(PipeRead *r, bool *progress)
 {
-    PipeRead *r = arg;
+    if (r->eof) return true;
     char buf[4096];
-    DWORD got;
-    while (ReadFile(r->h, buf, sizeof buf, &got, NULL) && got > 0) sb_putn(&r->buf, buf, got);
-    return 0;
+    DWORD available, got;
+    if (!PeekNamedPipe(r->h, NULL, 0, NULL, &available, NULL)) {
+        if (GetLastError() != ERROR_BROKEN_PIPE) return false;
+        r->eof = true;
+        return true;
+    }
+    if (!available) return true;
+    if (!ReadFile(r->h, buf, available < sizeof buf ? available : sizeof buf, &got, NULL)) return false;
+    if (r->buf.len > SIZE_MAX - got - 1) {
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return false;
+    }
+    size_t need = r->buf.len + got + 1;
+    if (need > r->buf.cap) {
+        size_t cap = r->buf.cap ? r->buf.cap : 64;
+        while (cap < need) {
+            if (cap > SIZE_MAX / 2) { cap = need; break; }
+            cap *= 2;
+        }
+        char *p = realloc(r->buf.s, cap);
+        if (!p) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return false; }
+        r->buf.s = p;
+        r->buf.cap = cap;
+    }
+    memcpy(r->buf.s + r->buf.len, buf, got);
+    r->buf.len += got;
+    r->buf.s[r->buf.len] = 0;
+    *progress = got != 0;
+    return true;
 }
 
 static void close_all(HANDLE *hs, size_t n)
@@ -186,6 +219,44 @@ static void close_all(HANDLE *hs, size_t n)
     }
 }
 
+/* Create the process already inside a kill-on-close job, without a window
+ * between CreateProcess and AssignProcessToJobObject. Fail closed on older
+ * hosts or incompatible enclosing jobs instead of leaving an orphan writer. */
+static BOOL create_child(wchar_t *cmd, BOOL inherit, DWORD flags, wchar_t *env, wchar_t *cwd,
+                         STARTUPINFOW *si, PROCESS_INFORMATION *pi, bool contain, HANDLE *job)
+{
+    *job = NULL;
+    if (!contain && !inherit) return CreateProcessW(NULL, cmd, NULL, NULL, FALSE, flags, env, cwd, si, pi);
+    HANDLE j = contain ? CreateJobObjectW(NULL, NULL) : NULL;
+    if (contain && !j) return FALSE;
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit = {0};
+    limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    SIZE_T bytes = 0;
+    DWORD count = (contain ? 1 : 0) + (inherit ? 1 : 0);
+    InitializeProcThreadAttributeList(NULL, count, 0, &bytes);
+    STARTUPINFOEXW ex = {0};
+    ex.StartupInfo = *si;
+    ex.StartupInfo.cb = sizeof ex;
+    ex.lpAttributeList = bytes ? malloc(bytes) : NULL;
+    BOOL initialized = ex.lpAttributeList && InitializeProcThreadAttributeList(ex.lpAttributeList, count, 0, &bytes);
+    HANDLE handles[3] = {si->hStdInput, si->hStdOutput, si->hStdError};
+    size_t nhandles = handles[1] == handles[2] ? 2 : 3;
+    BOOL ok = initialized &&
+              (!contain || (SetInformationJobObject(j, JobObjectExtendedLimitInformation, &limit, sizeof limit) &&
+               UpdateProcThreadAttribute(ex.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, &j, sizeof j, NULL, NULL))) &&
+              (!inherit || UpdateProcThreadAttribute(ex.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                                     handles, nhandles * sizeof *handles, NULL, NULL)) &&
+              CreateProcessW(NULL, cmd, NULL, NULL, inherit, flags | EXTENDED_STARTUPINFO_PRESENT, env, cwd,
+                             &ex.StartupInfo, pi);
+    DWORD e = GetLastError();
+    if (initialized) DeleteProcThreadAttributeList(ex.lpAttributeList);
+    free(ex.lpAttributeList);
+    if (ok) *job = j;
+    else if (j) CloseHandle(j);
+    SetLastError(e);
+    return ok;
+}
+
 bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, ProcResult *res, char **err,
               unsigned long *winerr)
 {
@@ -194,9 +265,9 @@ bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, Proc
     HANDLE h[5] = {NULL, NULL, NULL, NULL, NULL};
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
-    PipeRead ro, re;
-    HANDLE th[2] = {NULL, NULL};
-    DWORD code = 0, last_err = 0, wait;
+    PipeRead ro = {0}, re = {0};
+    HANDLE job = NULL;
+    DWORD code = 0, last_err = 0;
     BOOL started;
     wchar_t *cmdw, *envw = NULL, *cwdw = NULL;
     char *cmd;
@@ -209,20 +280,25 @@ bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, Proc
         if (winerr) *winerr = ERROR_INVALID_PARAMETER;
         return false;
     }
-    if (!CreatePipe(&h[0], &h[1], &sa, 0) || !CreatePipe(&h[2], &h[3], &sa, 0)) {
-        last_err = GetLastError();
-        close_all(h, 5);
-        if (err) *err = fmt_msg("CreatePipe failed (%lu)", (unsigned long)last_err);
-        if (winerr) *winerr = last_err;
-        return false;
-    }
-    SetHandleInformation(h[0], HANDLE_FLAG_INHERIT, 0);
-    SetHandleInformation(h[2], HANDLE_FLAG_INHERIT, 0);
-    h[4] = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+    /* Allocate before spawning. Subsequent capture uses fallible realloc. */
+    sb_init(&ro.buf);
+    sb_init(&re.buf);
     cmd = proc_cmdline(argv, argc);
     cmdw = wide(cmd);
     if (opt && opt->env) envw = env_block(opt->env, opt->nenv);
     if (opt && opt->cwd) cwdw = wide(opt->cwd);
+    if (!CreatePipe(&h[0], &h[1], &sa, 0) || !CreatePipe(&h[2], &h[3], &sa, 0) ||
+        !SetHandleInformation(h[0], HANDLE_FLAG_INHERIT, 0) ||
+        !SetHandleInformation(h[2], HANDLE_FLAG_INHERIT, 0) ||
+        (h[4] = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL)) == INVALID_HANDLE_VALUE) {
+        last_err = GetLastError();
+        close_all(h, 5);
+        free(cmd); free(cmdw); free(envw); free(cwdw);
+        sb_free(&ro.buf); sb_free(&re.buf);
+        if (err) *err = fmt_msg("Preparing capture handles failed (%lu)", (unsigned long)last_err);
+        if (winerr) *winerr = last_err;
+        return false;
+    }
     memset(&si, 0, sizeof si);
     si.cb = sizeof si;
     si.dwFlags = STARTF_USESTDHANDLES;
@@ -233,8 +309,8 @@ bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, Proc
     si.hStdInput = h[4] == INVALID_HANDLE_VALUE ? NULL : h[4];
     si.hStdOutput = h[1];
     si.hStdError = h[3];
-    started = CreateProcessW(NULL, cmdw, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, envw, cwdw, &si,
-                             &pi);
+    started = create_child(cmdw, TRUE, CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, envw, cwdw, &si, &pi,
+                           opt && opt->kill_tree_on_close, &job);
     last_err = GetLastError(); /* before CloseHandle, which may change it */
     free(cmdw);
     free(envw);
@@ -245,6 +321,7 @@ bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, Proc
     close_all(&h[4], 1);
     if (!started) {
         close_all(h, 4);
+        sb_free(&ro.buf); sb_free(&re.buf);
         if (err) *err = fmt_msg("CreateProcess failed (%lu) on: %s", (unsigned long)last_err, cmd);
         if (winerr) *winerr = last_err;
         free(cmd);
@@ -253,29 +330,56 @@ bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, Proc
     free(cmd);
     ro.h = h[0];
     re.h = h[2];
-    sb_init(&ro.buf);
-    sb_init(&re.buf);
-    th[0] = CreateThread(NULL, 0, read_thread, &ro, 0, NULL);
-    th[1] = CreateThread(NULL, 0, read_thread, &re, 0, NULL);
-    if (!th[0]) read_thread(&ro); /* no thread: read here (a full other pipe could then stall the child) */
-    if (!th[1]) read_thread(&re);
-    wait = WaitForSingleObject(pi.hProcess, (opt && opt->timeout_ms) ? opt->timeout_ms : INFINITE);
-    if (wait == WAIT_TIMEOUT) {
-        timed_out = true;
-        TerminateProcess(pi.hProcess, 1);
-        WaitForSingleObject(pi.hProcess, INFINITE);
+    ProcChild child = {.process = pi.hProcess, .job = job};
+    ULONGLONG start = GetTickCount64();
+    bool failed = false;
+    for (;;) {
+        bool exited = proc_poll(&child);
+        bool out_progress = false, err_progress = false;
+        if (!read_chunk(&ro, &out_progress) || !read_chunk(&re, &err_progress)) {
+            last_err = GetLastError();
+            failed = true;
+            break;
+        }
+        if (exited && (job ? !out_progress && !err_progress : ro.eof && re.eof)) break;
+        if (opt && opt->timeout_ms && opt->timeout_ms != PROC_INFINITE &&
+            (!exited || !job) && GetTickCount64() - start >= opt->timeout_ms) {
+            timed_out = true;
+            break;
+        }
+        if (!out_progress && !err_progress) Sleep(5);
     }
-    /* The pipes end when every holder of their write ends is gone (the child and anything it started). */
-    for (int i = 0; i < 2; i++) {
-        if (th[i]) {
-            WaitForSingleObject(th[i], INFINITE);
-            CloseHandle(th[i]);
+    if (failed || timed_out) {
+        proc_kill(&child);
+        if (!proc_wait(&child, PROC_INFINITE)) {
+            failed = true;
+            last_err = GetLastError();
+        }
+        /* After the contained tree is dead, drain the remaining buffered data.
+         * For uncontained children, an escaped writer cannot keep us waiting. */
+        if (!failed) {
+            bool a, b;
+            do {
+                a = b = false;
+                if (!read_chunk(&ro, &a) || !read_chunk(&re, &b)) {
+                    last_err = GetLastError();
+                    failed = true;
+                    break;
+                }
+            } while (job && (a || b));
         }
     }
-    GetExitCodeProcess(pi.hProcess, &code);
+    code = (DWORD)child.code;
+    if (job) CloseHandle(job);
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
     close_all(h, 4);
+    if (failed) {
+        sb_free(&ro.buf); sb_free(&re.buf);
+        if (err) *err = fmt_msg("Process capture failed (%lu)", (unsigned long)last_err);
+        if (winerr) *winerr = last_err;
+        return false;
+    }
     res->timed_out = timed_out;
     res->code = timed_out ? -1 : (int)code;
     res->out_len = ro.buf.len;
@@ -324,7 +428,8 @@ bool proc_spawn(const char *const *argv, size_t argc, const ProcSpawnOptions *op
     cmdw = wide(cmd);
     if (opt && opt->env) envw = env_block(opt->env, opt->nenv);
     if (opt && opt->cwd) cwdw = wide(opt->cwd);
-    started = CreateProcessW(NULL, cmdw, NULL, NULL, inherit, flags, envw, cwdw, &si, &pi);
+    HANDLE job = NULL;
+    started = create_child(cmdw, inherit, flags, envw, cwdw, &si, &pi, opt && opt->kill_tree_on_close, &job);
     last_err = GetLastError();
     free(cmdw);
     free(envw);
@@ -341,15 +446,27 @@ bool proc_spawn(const char *const *argv, size_t argc, const ProcSpawnOptions *op
     CloseHandle(pi.hThread);
     ch->process = pi.hProcess;
     ch->pid = pi.dwProcessId;
+    ch->job = job;
     return true;
 }
 
 bool proc_wait(ProcChild *ch, unsigned long timeout_ms)
 {
     DWORD code = 0;
+    ULONGLONG start = GetTickCount64();
     if (ch->exited) return true;
     if (!ch->process) return false;
     if (WaitForSingleObject(ch->process, (DWORD)timeout_ms) != WAIT_OBJECT_0) return false;
+    if (ch->job) {
+        for (;;) {
+            JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info;
+            if (!QueryInformationJobObject(ch->job, JobObjectBasicAccountingInformation, &info, sizeof info, NULL))
+                return false;
+            if (!info.ActiveProcesses) break;
+            if (timeout_ms != PROC_INFINITE && GetTickCount64() - start >= timeout_ms) return false;
+            Sleep(5);
+        }
+    }
     GetExitCodeProcess(ch->process, &code);
     ch->code = (int)code;
     ch->exited = true;
@@ -363,13 +480,16 @@ bool proc_poll(ProcChild *ch)
 
 void proc_kill(ProcChild *ch)
 {
-    if (ch->process && !proc_poll(ch)) TerminateProcess(ch->process, 1);
+    if (ch->job) TerminateJobObject(ch->job, 1);
+    else if (ch->process && !proc_poll(ch)) TerminateProcess(ch->process, 1);
 }
 
 void proc_close(ProcChild *ch)
 {
     if (ch->process) CloseHandle(ch->process);
     ch->process = NULL;
+    if (ch->job) CloseHandle(ch->job);
+    ch->job = NULL;
 }
 
 void proc_result_free(ProcResult *r)

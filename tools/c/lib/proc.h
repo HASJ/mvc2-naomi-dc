@@ -6,8 +6,9 @@
  * arguments as Python's subprocess.list2cmdline builds it (proc_cmdline), and the program is found as CreateProcess finds
  * it from that command line (lpApplicationName NULL), as subprocess does: through this process's PATH, with ".exe"
  * added, and a .bat or .cmd file runs through cmd.exe. Standard input is NUL (subprocess passes the parent's on: the C
- * never lets a child wait on a console). Both outputs are read on their own threads, so neither pipe can fill up and
- * block the child.
+ * never lets a child wait on a console). Both output pipes are drained in bounded alternating reads without reader
+ * threads. Only the designated standard handles are inherited. With kill_tree_on_close, an atomic Windows job
+ * assignment contains all descendants and the timeout covers the entire job, including quiet descendants.
  *
  * Windows only. Not a shell: nothing on the command line is expanded. */
 #ifndef MVC2TOOLS_PROC_H
@@ -25,6 +26,7 @@ typedef struct {
     const char *cwd;          /* NULL: this process's current directory */
     bool use_show_window;
     int show_window; /* the wShowWindow when use_show_window, e.g. 7 (SW_SHOWMINNOACTIVE) */
+    bool kill_tree_on_close; /* Windows job assigned at process creation */
 } ProcOptions;
 
 typedef struct {
@@ -36,7 +38,7 @@ typedef struct {
 
 /* Run argv[0] with the arguments argv[1..argc-1] and wait for it. opt may be NULL (inherit everything, no timeout).
  * True when the child ran (whatever its exit code, and also after a timeout, with timed_out set and the output read so
- * far). False when it could not be started: then *err (when not NULL) is a malloc'ed message and *winerr (when not NULL)
+ * far). False when startup or capture fails: then *err (when not NULL) is a malloc'ed message and *winerr (when not NULL)
  * GetLastError() of the failed call (2 when the program is not found, as Python's FileNotFoundError [WinError 2]). */
 bool proc_run(const char *const *argv, size_t argc, const ProcOptions *opt, ProcResult *res, char **err,
               unsigned long *winerr);
@@ -52,6 +54,7 @@ typedef struct {
     int show_window;              /* < 0: no STARTF_USESHOWWINDOW; else the wShowWindow, e.g. 7 (SW_SHOWMINNOACTIVE) */
     bool std_nul;                 /* true: standard input, output and error are NUL (subprocess.DEVNULL); false: none
                                    * are passed, as Popen without stdin, stdout or stderr */
+    bool kill_tree_on_close;
 } ProcSpawnOptions;
 
 typedef struct {
@@ -59,6 +62,7 @@ typedef struct {
     unsigned long pid;
     bool exited; /* the child has ended and code holds its exit code (Popen.returncode is not None) */
     int code;
+    void *job; /* optional owning job handle */
 } ProcChild;
 
 #define PROC_INFINITE 0xFFFFFFFFUL
@@ -67,13 +71,13 @@ typedef struct {
  * False when it could not be started, with *err and *winerr as proc_run gives them. */
 bool proc_spawn(const char *const *argv, size_t argc, const ProcSpawnOptions *opt, ProcChild *ch, char **err,
                 unsigned long *winerr);
-/* Wait up to timeout_ms (PROC_INFINITE: as long as it runs). True when the child has exited (code set). */
+/* Wait up to timeout_ms (PROC_INFINITE: as long as it runs). True when the child and its owning job have exited (code set). */
 bool proc_wait(ProcChild *ch, unsigned long timeout_ms);
 /* Popen.poll(): true when the child has exited (code set), without waiting. */
 bool proc_poll(ProcChild *ch);
-/* Popen.kill() and Popen.terminate() on Windows: TerminateProcess(h, 1) when the child still runs. No wait. */
+/* Popen.kill() and Popen.terminate() on Windows: terminate the owning job or the standalone child. No wait. */
 void proc_kill(ProcChild *ch);
-/* Close the handle; the exit code stays in ch. */
+/* Close the handles; the exit code stays in ch. Closing an owning job terminates remaining descendants. */
 void proc_close(ProcChild *ch);
 
 /* subprocess.list2cmdline(argv): an argument is quoted only when it is empty or holds a space or a tab; backslashes are

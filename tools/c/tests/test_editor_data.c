@@ -33,6 +33,7 @@
 #include "move_catalog.h"
 #include "pl_dat.h"
 #include "pyjson.h"
+#include "proc.h"
 #include "test.h"
 #include "util.h"
 
@@ -1113,18 +1114,17 @@ typedef struct {
     size_t n;
 } Grandchildren;
 
-static void on_timeout_line(void *ctx, const char *line)
+static void capture_pings(Grandchildren *g, DWORD owner)
 {
-    Grandchildren *g = ctx;
-    if (strcmp(line, "ready") || g->n) return;
-    /* the pings whose parent is a cmd.exe this process started */
+    if (g->n) return;
+    /* Only descendants of this specific fake process owner. */
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE) return;
-    DWORD self = GetCurrentProcessId(), cmds[8];
+    DWORD cmds[8];
     size_t ncmd = 0;
     PROCESSENTRY32 pe = {.dwSize = sizeof pe};
     for (BOOL more = Process32First(snap, &pe); more; more = Process32Next(snap, &pe))
-        if (pe.th32ParentProcessID == self && !_stricmp(pe.szExeFile, "cmd.exe") && ncmd < 8) cmds[ncmd++] = pe.th32ProcessID;
+        if (pe.th32ParentProcessID == owner && !_stricmp(pe.szExeFile, "cmd.exe") && ncmd < 8) cmds[ncmd++] = pe.th32ProcessID;
     pe.dwSize = sizeof pe;
     for (BOOL more = Process32First(snap, &pe); more; more = Process32Next(snap, &pe)) {
         if (_stricmp(pe.szExeFile, "PING.EXE")) continue;
@@ -1137,9 +1137,20 @@ static void on_timeout_line(void *ctx, const char *line)
     CloseHandle(snap);
 }
 
-static void test_a_timeout_ends_the_child_and_its_children(void)
+static void on_timeout_line(void *ctx, const char *line)
 {
-    char *dir = fresh_dir("timeout");
+    if (!strcmp(line, "ready")) capture_pings(ctx, GetCurrentProcessId());
+}
+
+static void abort_on_line(void *ctx, const char *line)
+{
+    on_timeout_line(ctx, line);
+    if (!strcmp(line, "ready")) util_die("injected progress callback failure");
+}
+
+static void test_streaming_tree_cleanup(bool abort_callback)
+{
+    char *dir = fresh_dir(abort_callback ? "callback_failure" : "timeout");
     write_file(dir, "stub.cmd",
                "@echo off\r\n"
                "start \"\" /b ping -n 30 127.0.0.1\r\n"
@@ -1155,9 +1166,14 @@ static void test_a_timeout_ends_the_child_and_its_children(void)
     int code = 0;
     char *err = NULL;
     ULONGLONG t0 = GetTickCount64();
-    CHECK(editor_data_run_streaming(&cmd, dir, on_timeout_line, &g, 2000, &code, &lines, &err));
+    void (*old_hook)(const char *) = util_die_hook;
+    bool ok = editor_data_run_streaming(&cmd, dir, abort_callback ? abort_on_line : on_timeout_line, &g,
+                                        abort_callback ? 30000 : 2000, &code, &lines, &err);
+    CHECK(ok == !abort_callback);
+    CHECK(util_die_hook == old_hook);
+    if (abort_callback) CHECK(err && strstr(err, "injected progress callback failure"));
+    else report(err);
     ULONGLONG took = GetTickCount64() - t0;
-    report(err);
     free(err);
     CHECK_INT_EQ(code, -1);
     if (took >= 10000) printf("  the call took %llu ms\n", (unsigned long long)took);
@@ -1177,6 +1193,102 @@ static void test_a_timeout_ends_the_child_and_its_children(void)
 }
 
 /* ==== MeasuredTests ==== */
+/* The parent exits and the descendant redirects both outputs. EOF is not
+ * evidence that the whole job has finished. */
+static void test_streaming_waits_for_quiet_descendant(void)
+{
+    char *dir = fresh_dir("quiet_descendant");
+    write_file(dir, "stub.cmd",
+               "@echo off\r\n"
+               "start \"\" /b ping -n 30 127.0.0.1 >nul 2>&1\r\n"
+               "echo ready\r\n"
+               "exit /b 0\r\n");
+    char *stub = fmt("%s\\stub.cmd", dir);
+    StrList cmd = {0}, lines = {0};
+    strlist_push(&cmd, "cmd.exe");
+    strlist_push(&cmd, "/d");
+    strlist_push(&cmd, "/c");
+    strlist_push(&cmd, stub);
+    int code = 0;
+    char *err = NULL;
+    ULONGLONG t0 = GetTickCount64();
+    CHECK(editor_data_run_streaming(&cmd, dir, NULL, NULL, 600, &code, &lines, &err));
+    CHECK_INT_EQ(code, -1);
+    CHECK(GetTickCount64() - t0 < 10000);
+    CHECK(line_index(&lines, "ready") != (size_t)-1);
+    free(err);
+    strlist_free(&cmd);
+    strlist_free(&lines);
+    free(stub);
+    free(dir);
+}
+
+/* A second invocation is a disposable stand-in for the editor process. It
+ * runs only the known scratch script, never a real tool or game. */
+static void stream_owner_helper(void)
+{
+    char *dir = fmt("%s/editor_data/owner_crash", test_tmp());
+    char *stub = fmt("%s\\stub.cmd", dir);
+    StrList cmd = {0}, lines = {0};
+    strlist_push(&cmd, "cmd.exe");
+    strlist_push(&cmd, "/d");
+    strlist_push(&cmd, "/c");
+    strlist_push(&cmd, stub);
+    char *err = NULL;
+    int code = 0;
+    (void)editor_data_run_streaming(&cmd, dir, NULL, NULL, 30000, &code, &lines, &err);
+    free(err); free(stub); free(dir);
+    strlist_free(&cmd); strlist_free(&lines);
+    exit(3); /* The parent test must terminate us first. */
+}
+
+static void test_streaming_owner_crash(void)
+{
+    char *dir = fresh_dir("owner_crash");
+    write_file(dir, "stub.cmd",
+               "@echo off\r\n"
+               "start \"\" /b ping -n 30 127.0.0.1 >nul 2>&1\r\n"
+               "echo ready>ready.txt\r\n"
+               "ping -n 30 127.0.0.1 >nul\r\n");
+    char exe[MAX_PATH * 4];
+    DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
+    CHECK(n && n < sizeof exe);
+    if (!n || n >= sizeof exe) { free(dir); return; }
+    const char *const args[] = {exe, "editor_data", "--stream-owner-helper"};
+    ProcSpawnOptions opt = {.cwd = dir, .show_window = SW_HIDE, .std_nul = true, .kill_tree_on_close = true};
+    ProcChild owner;
+    char *err = NULL;
+    bool started = proc_spawn(args, 3, &opt, &owner, &err, NULL);
+    CHECK(started);
+    report(err);
+    free(err);
+    if (started) {
+        char *ready = util_path_join(dir, "ready.txt");
+        Grandchildren g = {0};
+        ULONGLONG start = GetTickCount64();
+        while (GetTickCount64() - start < 5000 && !g.n &&
+               WaitForSingleObject(owner.process, 0) == WAIT_TIMEOUT) {
+            if (util_file_exists(ready)) capture_pings(&g, owner.pid);
+            if (!g.n) Sleep(10);
+        }
+        CHECK(g.n > 0);
+        CHECK(WaitForSingleObject(owner.process, 0) == WAIT_TIMEOUT);
+        /* Terminate the fake owner alone. Do NOT terminate or close the outer
+         * job until after checking its grandchildren have died independently. */
+        CHECK(TerminateProcess(owner.process, 1));
+        CHECK(WaitForSingleObject(owner.process, 3000) == WAIT_OBJECT_0);
+        for (size_t i = 0; i < g.n; i++) {
+            CHECK(WaitForSingleObject(g.pings[i], 3000) == WAIT_OBJECT_0);
+            CloseHandle(g.pings[i]);
+        }
+        proc_kill(&owner); /* fallback cleanup even if containment failed */
+        CHECK(proc_wait(&owner, 3000));
+        proc_close(&owner);
+        free(ready);
+    }
+    free(dir);
+}
+
 
 static void test_measured_cache_is_reused(void)
 {
@@ -1633,7 +1745,10 @@ void suite_editor_data(void)
     test_problem_lines_make_it_not_ok_but_the_page_is_still_copied();
     test_a_failed_script_copies_nothing();
     test_a_missing_program_is_reported();
-    test_a_timeout_ends_the_child_and_its_children();
+    test_streaming_tree_cleanup(false);
+    test_streaming_tree_cleanup(true);
+    test_streaming_waits_for_quiet_descendant();
+    test_streaming_owner_crash();
     test_measured_cache_is_reused();
     test_cached_pointers_survive_other_roots();
     test_measured_covers_the_pages_rows();

@@ -1,9 +1,13 @@
 /* editor_data_run: measure_and_sync and the hidden child processes it runs (editor_data.py's _run_streaming, _tool_argv and
  * measure_and_sync; see editor_data.h). measure_and_sync_gated is the same pipeline with a gate just before the copy
  * into the game folder, which the Python does not have (the move editor skips that copy once it has closed). */
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
 #include "editor_data.h"
 
 #include <inttypes.h>
+#include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
@@ -82,23 +86,44 @@ static wchar_t *child_env(void)
     return block;
 }
 
-/* The deadline of one run, as the Python's threading.Timer: it fires timeout after the start whether the child has ended or
- * not, and ends the whole job (the child and every process it started), so a grandchild that holds the pipe's write end
- * cannot keep ReadFile waiting. done is set when the reading has ended. */
-typedef struct {
-    HANDLE job, done;
-    DWORD timeout;
-    volatile LONG timed_out;
-} Watch;
+/* No watchdog or reader thread borrows a caller's stack. The pipe is polled
+ * and drained in bounded chunks; the deadline covers every descendant, even
+ * those that close stdout before exiting. */
+typedef struct StreamCatch {
+    jmp_buf jump;
+    StrBuf pending;
+    char message[512];
+    struct StreamCatch *previous;
+    void (*old_hook)(const char *);
+} StreamCatch;
 
-static DWORD WINAPI watch_thread(LPVOID arg)
+static _Thread_local StreamCatch *stream_catch;
+
+static void stream_die(const char *msg)
 {
-    Watch *w = arg;
-    if (WaitForSingleObject(w->done, w->timeout) == WAIT_TIMEOUT) {
-        InterlockedExchange(&w->timed_out, 1);
-        TerminateJobObject(w->job, 1);
-    }
-    return 0;
+    snprintf(stream_catch->message, sizeof stream_catch->message, "%s", msg);
+    longjmp(stream_catch->jump, 1);
+}
+
+static bool job_idle(HANDLE job, bool *idle)
+{
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info;
+    if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &info, sizeof info, NULL))
+        return false;
+    *idle = info.ActiveProcesses == 0;
+    return true;
+}
+
+static bool stop_job(HANDLE job)
+{
+    bool idle;
+    if (!job_idle(job, &idle)) return false;
+    if (!idle && !TerminateJobObject(job, 1)) return false;
+    do {
+        if (!job_idle(job, &idle)) return false;
+        if (!idle) Sleep(5);
+    } while (!idle);
+    return true;
 }
 
 /* raw.decode("utf-8", "replace").rstrip("\r\n") of one line. proc_text also turns a lone \r into \n, so the line is decoded
@@ -119,8 +144,8 @@ static void emit(const char *raw, size_t len, EdLineFn on_line, void *ctx, StrLi
         start = i + 1;
     }
     strlist_push(lines, out.s);
-    if (on_line) on_line(ctx, out.s);
     sb_free(&out);
+    if (on_line) on_line(ctx, lines->v[lines->n - 1]);
 }
 
 bool editor_data_run_streaming(const StrList *cmd, const char *cwd, EdLineFn on_line, void *ctx, unsigned long timeout_ms,
@@ -132,11 +157,15 @@ bool editor_data_run_streaming(const StrList *cmd, const char *cwd, EdLineFn on_
     wchar_t *clw = wide(cl), *cwdw = cwd ? wide(cwd) : NULL, *envw = child_env();
     free(cl);
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
-    HANDLE rd = NULL, wr = NULL, job = NULL, watcher = NULL;
+    HANDLE rd = NULL, wr = NULL, job = NULL;
     PROCESS_INFORMATION pi;
     memset(&pi, 0, sizeof pi);
-    Watch w;
-    memset(&w, 0, sizeof w);
+    StreamCatch *c = calloc(1, sizeof *c);
+    if (!c) {
+        free(clw); free(cwdw); free(envw);
+        if (err) *err = util_xstrdup("Cannot allocate streaming state");
+        return false;
+    }
     const char *failed_call = NULL; /* a start-up failure: released below, then the die */
     DWORD failed_err = 0;
     HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
@@ -146,26 +175,43 @@ bool editor_data_run_streaming(const StrList *cmd, const char *cwd, EdLineFn on_
         rd = wr = NULL;
         goto start_failed;
     }
-    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
-    STARTUPINFOW si;
+    if (nul == INVALID_HANDLE_VALUE || !SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0)) {
+        failed_call = "prepare standard handles";
+        failed_err = GetLastError();
+        goto start_failed;
+    }
+    STARTUPINFOEXW si;
     memset(&si, 0, sizeof si);
-    si.cb = sizeof si;
-    si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
-    si.wShowWindow = 7; /* SW_SHOWMINNOACTIVE */
-    si.hStdInput = nul;
-    si.hStdOutput = wr;
-    si.hStdError = wr;
-    /* suspended until it is in the job, so every process it starts is in the job too (no kill-on-close: the job ends nothing
-     * unless the deadline passes); the watchdog exists before the child runs */
+    si.StartupInfo.cb = sizeof si;
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    si.StartupInfo.wShowWindow = 7; /* SW_SHOWMINNOACTIVE */
+    si.StartupInfo.hStdInput = nul;
+    si.StartupInfo.hStdOutput = wr;
+    si.StartupInfo.hStdError = wr;
+    /* Attach at creation, not after it. The kernel kills the whole tree if
+     * the editor dies, and only these two standard handles are inherited. */
     job = CreateJobObjectW(NULL, NULL);
     if (!job) {
         failed_call = "CreateJobObject";
         failed_err = GetLastError();
         goto start_failed;
     }
-    BOOL started = CreateProcessW(NULL, clw, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED,
-                                  envw, cwdw, &si, &pi);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit = {0};
+    limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    SIZE_T bytes = 0;
+    InitializeProcThreadAttributeList(NULL, 2, 0, &bytes);
+    si.lpAttributeList = bytes ? malloc(bytes) : NULL;
+    BOOL initialized = si.lpAttributeList && InitializeProcThreadAttributeList(si.lpAttributeList, 2, 0, &bytes);
+    HANDLE inherit[] = {nul, wr};
+    BOOL started = initialized && SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limit, sizeof limit) &&
+                   UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, &job, sizeof job, NULL, NULL) &&
+                   UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit, sizeof inherit, NULL, NULL) &&
+                   CreateProcessW(NULL, clw, NULL, NULL, TRUE,
+                                  CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT,
+                                  envw, cwdw, &si.StartupInfo, &pi);
     DWORD winerr = started ? 0 : GetLastError();
+    if (initialized) DeleteProcThreadAttributeList(si.lpAttributeList);
+    free(si.lpAttributeList);
     if (!started) memset(&pi, 0, sizeof pi);
     CloseHandle(wr);
     wr = NULL;
@@ -178,56 +224,73 @@ bool editor_data_run_streaming(const StrList *cmd, const char *cwd, EdLineFn on_
     if (!started) {
         CloseHandle(rd);
         CloseHandle(job);
+        free(c);
         if (err) *err = fmt("cannot start %s: [WinError %lu]", cmd->n ? cmd->v[0] : "", (unsigned long)winerr);
         return false;
     }
-    if (!AssignProcessToJobObject(job, pi.hProcess)) {
-        failed_call = "AssignProcessToJobObject";
-        failed_err = GetLastError();
-        goto start_failed;
-    }
-    w.job = job;
-    w.timeout = timeout_ms ? (DWORD)timeout_ms : INFINITE;
-    w.done = CreateEventW(NULL, TRUE, FALSE, NULL);
-    if (!w.done) {
-        failed_call = "CreateEvent";
-        failed_err = GetLastError();
-        goto start_failed;
-    }
-    watcher = CreateThread(NULL, 0, watch_thread, &w, 0, NULL);
-    if (!watcher) {
-        failed_call = "CreateThread";
-        failed_err = GetLastError();
-        goto start_failed;
-    }
-    ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
-    StrBuf pending;
-    sb_init(&pending);
-    char buf[4096];
-    DWORD got;
-    while (ReadFile(rd, buf, sizeof buf, &got, NULL) && got) {
-        for (DWORD i = 0; i < got; i++) {
-            sb_putc(&pending, buf[i]);
-            if (buf[i] == '\n') {
-                emit(pending.s, pending.len, on_line, ctx, lines);
-                sb_clear(&pending);
+    c->old_hook = util_die_hook;
+    c->previous = stream_catch;
+    stream_catch = c;
+    util_die_hook = stream_die;
+    bool failed = false;
+    volatile bool timed_out = false;
+    if (setjmp(c->jump)) {
+        failed = true;
+    } else {
+        sb_init(&c->pending);
+        ULONGLONG start = GetTickCount64();
+        bool eof = false;
+        for (;;) {
+            bool idle;
+            if (!job_idle(job, &idle)) util_die("Cannot query measurement process tree");
+            if (!idle && timeout_ms && timeout_ms != PROC_INFINITE && GetTickCount64() - start >= timeout_ms) {
+                timed_out = true;
+                if (!stop_job(job)) util_die("Cannot terminate measurement process tree");
+                idle = true;
+            }
+            DWORD available = 0;
+            if (!eof && !PeekNamedPipe(rd, NULL, 0, NULL, &available, NULL)) {
+                if (GetLastError() != ERROR_BROKEN_PIPE) util_die("Cannot inspect measurement output");
+                eof = true;
+            }
+            if (!available) {
+                if (idle) break;
+                Sleep(5);
+                continue;
+            }
+            char buf[4096];
+            DWORD got;
+            if (!ReadFile(rd, buf, available < sizeof buf ? available : sizeof buf, &got, NULL))
+                util_die("Cannot read measurement output");
+            for (DWORD i = 0; i < got; i++) {
+                sb_putc(&c->pending, buf[i]);
+                if (buf[i] == '\n') {
+                    emit(c->pending.s, c->pending.len, on_line, ctx, lines);
+                    sb_clear(&c->pending);
+                }
             }
         }
+        if (c->pending.len) emit(c->pending.s, c->pending.len, on_line, ctx, lines);
     }
-    if (pending.len) emit(pending.s, pending.len, on_line, ctx, lines);
-    sb_free(&pending);
+    util_die_hook = c->old_hook;
+    stream_catch = c->previous;
+    /* Even a failing progress callback cannot escape while a writer is alive. */
+    bool stopped = stop_job(job);
+    sb_free(&c->pending);
     CloseHandle(rd);
-    WaitForSingleObject(pi.hProcess, INFINITE);
-    SetEvent(w.done);
-    WaitForSingleObject(watcher, INFINITE);
-    CloseHandle(watcher);
-    CloseHandle(w.done);
     CloseHandle(job);
     DWORD exit_code = 0;
-    GetExitCodeProcess(pi.hProcess, &exit_code);
+    bool exited = WaitForSingleObject(pi.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+                  GetExitCodeProcess(pi.hProcess, &exit_code);
     CloseHandle(pi.hProcess);
-    *code = w.timed_out ? -1 : (int)exit_code;
+    if (failed || !stopped || !exited) {
+        if (err) *err = util_xstrdup(failed ? c->message : "Cannot confirm measurement process tree exited");
+        free(c);
+        return false;
+    }
+    free(c);
+    *code = timed_out ? -1 : (int)exit_code;
     return true;
 
 start_failed:
@@ -238,7 +301,6 @@ start_failed:
         CloseHandle(pi.hProcess);
     }
     if (pi.hThread) CloseHandle(pi.hThread);
-    if (w.done) CloseHandle(w.done);
     if (job) CloseHandle(job);
     if (rd) CloseHandle(rd);
     if (wr) CloseHandle(wr);
@@ -246,6 +308,7 @@ start_failed:
     free(clw);
     free(cwdw);
     free(envw);
+    free(c);
     util_die("editor_data: %s failed (%lu)", failed_call, (unsigned long)failed_err);
     return false;
 }

@@ -453,6 +453,7 @@ MeasureBatchResult measure_run_batch(const char *dist, const char *jobs_name, co
     ProcOptions options = {
         .env = (const char *const *)env.v, .nenv = env.n, .cwd = dist,
         .timeout_ms = timeout_ms, .use_show_window = true, .show_window = SW_SHOWMINNOACTIVE,
+        .kill_tree_on_close = true,
     };
     ProcResult child;
     char *error = NULL;

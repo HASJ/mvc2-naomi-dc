@@ -221,10 +221,41 @@ static void child_cases(void)
     }
 }
 
+static void contained_tree_cases(void)
+{
+    ProcResult r;
+    /* A quiet descendant outlives its root. The deadline must cover it too. */
+    char *path = util_path_join(test_tmp(), "proc_tree.cmd");
+    const char quiet[] = "@echo off\r\nstart \"\" /b ping.exe -n 30 127.0.0.1 >nul 2>&1\r\nexit /b 0\r\n";
+    CHECK(util_write_bytes(path, quiet, sizeof quiet - 1));
+    const char *const a[] = {"cmd.exe", "/d", "/c", path};
+    ProcOptions o = {.timeout_ms = 600, .kill_tree_on_close = true};
+    ULONGLONG start = GetTickCount64();
+    if (run(a, sizeof a / sizeof *a, &o, &r)) {
+        CHECK(r.timed_out);
+        CHECK_INT_EQ(r.code, -1);
+        CHECK(GetTickCount64() - start < 10000);
+        proc_result_free(&r);
+    } else CHECK(0);
+    /* Capture a burst larger than a pipe buffer from both streams. */
+    const char burst[] = "@echo off\r\nfor /L %%i in (1,1,3000) do (\r\necho 1234567890\r\necho 0987654321 1>&2\r\n)\r\n";
+    CHECK(util_write_bytes(path, burst, sizeof burst - 1));
+    o.timeout_ms = 15000;
+    if (run(a, sizeof a / sizeof *a, &o, &r)) {
+        CHECK(!r.timed_out);
+        CHECK_INT_EQ(r.code, 0);
+        CHECK(r.out_len > 30000);
+        CHECK(r.err_len > 30000);
+        proc_result_free(&r);
+    } else CHECK(0);
+    free(path);
+}
+
 void suite_proc(void)
 {
     cmdline_cases();
     text_cases();
     env_cases();
     child_cases();
+    contained_tree_cases();
 }
