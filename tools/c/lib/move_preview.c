@@ -18,6 +18,7 @@ void move_preview_free(MovePreview *p)
     p->entry_range = 0;
     p->wall_punch = false;
     p->wall_action = 0;
+    p->corner_whiff = false;
     p->assist_attack = false;
     p->fresh_entry = false;
     p->strike_lk = false;
@@ -461,6 +462,22 @@ retry_scenarios:
             ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
         }
     }
+    if (!ok && !initial_opts.airborne && !initial_opts.assist_macro &&
+        key && pyjson_type(key) == PYJSON_STRING &&
+        (data->char_id == 0x07 || data->char_id == 0x39) &&
+        !strcmp(pyjson_get_str(key), "sp_weapon_x")) {
+        opts = initial_opts;
+        opts.preview_fresh_entry = true;
+        opts.preview_corner_whiff = true;
+        forward = false;
+        neutral_jump = false;
+        for (int release = 0; release <= 1 && !ok; release++) {
+            routine_run_result_free(&run);
+            run = (RrRoutineRun){0};
+            opts.preview_release_after_command = release != 0;
+            ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
+        }
+    }
     if (!ok && opts.normal_preview && !continuation_retry &&
         data->char_id != 0x18 && data->char_id != 0x19 && data->char_id != 0x1a) {
         for (size_t i = log_start; i < code_timing_unknown_log.n; i++) {
@@ -481,6 +498,7 @@ retry_scenarios:
         out->entry_range = ok ? opts.preview_range : 0;
         out->wall_punch = ok && opts.preview_wall_action == 3;
         out->wall_action = ok ? opts.preview_wall_action : 0;
+        out->corner_whiff = ok && opts.preview_corner_whiff;
         out->assist_attack = ok && opts.assist_macro;
         out->fresh_entry = ok && opts.preview_fresh_entry;
         out->strike_lk = ok && opts.preview_strike;

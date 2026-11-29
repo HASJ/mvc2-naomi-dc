@@ -1,5 +1,7 @@
 /* Roster-wide replay regression. The frozen successful traces retain the
- * original 901-move baseline and append 347 validated physics/table traces.
+ * original 1248 signatures (including 17 Abyss entries) and append 490
+ * independently captured playable-roster traces at the Stage 9 checkpoint.
+ * This protects all 1721 modeled playable entries without expanding Abyss.
  * New successful traces are allowed; old ones must
  * retain the same ordered spans, durations, animation rows and sprite fields.
  * Capture mode is a standalone audit executable, never used by the tests. */

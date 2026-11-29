@@ -12,6 +12,7 @@
 #include "routine_run.h"
 #include "routine_run_priv.h"
 #include "routine_run_float.h"
+#include "routine_run_effects.h"
 #include "char_props.h"
 
 /* ---- small helpers ---- */
@@ -78,6 +79,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
     m->preview_fresh_main = opts.preview && opts.preview_fresh_entry;
     m->preview_source_root = opts.preview_source_root ? opts.preview_source_root : calc_root();
     m->preview_wall_action = opts.preview ? opts.preview_wall_action : 0;
+    m->preview_corner_whiff = opts.preview && opts.preview_corner_whiff;
     m->preview_assist = opts.preview && opts.assist_init;
     if (opts.main && smap_get(funcs, opts.main, NULL)) {
         m->main = calc_sym(opts.main);
@@ -1130,6 +1132,36 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         }
         if ((st = routine_run_ev(m, n->a, vars, fn, &base)) != RS_OK) return st;
         if ((st = routine_run_ev(m, n->b, vars, fn, &iv)) != RS_OK) return st;
+        /* s_pl0c.c: sting_spd_set deliberately walks the two contiguous
+         * four-component strength records of one phase on the target ABI.
+         * Preserve that specific eight-element extent, not arbitrary
+         * multidimensional pointer arithmetic. */
+        if (m->preview && m->data->char_id == 0x0c && fn &&
+            !strcmp(fn->name, "sting_spd_set") && n->a->kind == RX_IDX &&
+            n->a->a->kind == RX_ID && !strcmp(n->a->a->s, "pl0c_sting_spd_tbl") &&
+            n->b->kind == RX_NUM && n->b->num == 0 &&
+            iv.kind == CV_INT && iv.u.i == 0 && base.kind == CV_TBL &&
+            base.u.tbl->kind == 'i') {
+            const CItem *phase = base.u.tbl->int_rows;
+            if (!phase || phase->pointer_bits != 32 || phase->n != 2)
+                return rr_unknown("unexpected Spider Sting speed phase layout");
+            for (size_t r = 0; r < 2; r++) {
+                const CItem *row = &phase->items[r];
+                if (row->text || row->pointer_bits != 32 || row->n != 4)
+                    return rr_unknown("unexpected Spider Sting strength record layout");
+                for (size_t c = 0; c < 4; c++)
+                    if (!row->items[c].text)
+                        return rr_unknown("unexpected Spider Sting speed component");
+            }
+            CItem *flat = calc_arena_alloc(m->arena, sizeof *flat);
+            CItem *items = calc_arena_alloc(m->arena, 8 * sizeof *items);
+            *flat = (CItem){.items = items, .n = 8, .pointer_bits = 32};
+            for (size_t r = 0; r < 2; r++)
+                for (size_t c = 0; c < 4; c++)
+                    items[r * 4 + c] = phase->items[r].items[c];
+            *out = make_int_tbl(m, flat);
+            return RS_OK;
+        }
         return rr_index(m, base, iv, out);
     }
     case RX_UN: {
@@ -1183,6 +1215,17 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (inner->kind == RX_IDX && inner->a->kind == RX_MEM && !strcmp(inner->a->s, "tlocal") &&
             inner->b->kind == RX_NUM && inner->b->num == 0) {
             return routine_run_ev(m, inner->a, vars, fn, out);
+        }
+        /* shl11_02_main casts &ew->obj_flag to SHL11_02_LOCAL_W.
+         * Its animation identity is persistent storage on that effect. */
+        if (m->preview && fn && !strcmp(fn->name, "shl11_02_main") &&
+            inner->kind == RX_MEM && !strcmp(inner->s, "obj_flag")) {
+            if ((st = routine_run_ev(m, inner->a, vars, fn, &v)) != RS_OK) return st;
+            if (v.kind == CV_WORK && v.u.work->fx && v.u.work->fx->linked &&
+                !strcmp(v.u.work->fx->stem, "shl11_02")) {
+                *out = routine_run_val_local(routine_run_local_new(m->arena, v.u.work->fx->own));
+                return RS_OK;
+            }
         }
         if (m->preview && inner->kind == RX_IDX && inner->a->kind == RX_ID) {
             SmapVal known;

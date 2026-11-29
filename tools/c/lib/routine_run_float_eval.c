@@ -10,6 +10,7 @@
 #include "code_timing.h"
 #include "routine_run.h"
 #include "routine_run_float.h"
+#include "routine_run_effects.h"
 #include "routine_run_priv.h"
 #include "char_props.h"
 
@@ -127,12 +128,24 @@ RrStatus rrf_fset(RrMachine *m, RrWork *w, const char *name, CalcVal v)
 
 /* ---- the float tables a routine sees ---- */
 
+typedef struct {
+    StrMap view;   /* borrowed tables, including character file globals */
+    StrMap local;  /* owns tables parsed from the function body */
+    StrMap effect; /* owns tables parsed from the reviewed effect file */
+} RrfCachedTables;
+
 const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
 {
     static StrMap cache;
     static bool init;
     int cid = (int)m->data->char_id;
     const RrfFileTables *ft = rrf_file_tables(cid);
+    /* shl1f_00.c:9-12 declares the spark's file-scope position table.
+     * Import that reviewed global only, not unrelated function-local
+     * tables in the effect source or tables from another effect. */
+    const RrxFile *effect = m->preview && m->fx && fn &&
+        !strcmp(fn->name, "shl1f_00_spark_main") && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem, "shl1f_00") ? m->fx->cur_file : NULL;
     StrBuf key;
     SmapVal hv;
     StrMap *hit;
@@ -142,6 +155,9 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
         init = true;
     }
     sb_init(&key);
+    /* The spark's global initializer may change without changing its
+     * function body, e.g. after an editor source-stage edit. */
+    if (effect) sb_printf(&key, "%s\x01%s\x01", effect->stem, effect->stripped);
     if (fn) {
         text = csrc_func_text(fn);
         sb_printf(&key, "%02x\x01%s\x01%s", cid, fn->name, text);
@@ -151,10 +167,13 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
     if (smap_get(&cache, key.s, &hv)) {
         sb_free(&key);
         free(text);
-        return hv.p;
+        return &((RrfCachedTables *)hv.p)->view;
     }
-    hit = util_xmalloc(sizeof *hit);
+    RrfCachedTables *cached = util_xmalloc(sizeof *cached);
+    hit = &cached->view;
     smap_init(hit);
+    smap_init(&cached->local);
+    smap_init(&cached->effect);
     {
         size_t it = 0;
         const char *k;
@@ -164,9 +183,20 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
             if (l->n == 1) smap_set(hit, k, smap_val_p(l->v[0]));
         }
     }
+    if (effect) {
+        StrMap structs = rrf_float_structs(effect->stripped);
+        cached->effect = rrf_tables_in(effect->stripped, &structs);
+        SmapVal v;
+        if (smap_get(&cached->effect, "shl1f_00_pos_ofs", &v)) {
+            const RrfTableList *l = v.p;
+            if (l->n == 1) smap_set(hit, "shl1f_00_pos_ofs", smap_val_p(l->v[0]));
+        }
+        /* Tables remain owned by the process cache, as for local tables. */
+        rrf_structs_free(&structs);
+    }
     if (fn) {
         char *stripped = csrc_strip_comments(text);
-        StrMap own = rrf_float_structs(stripped), merged, *tabs = util_xmalloc(sizeof *tabs);
+        StrMap own = rrf_float_structs(stripped), merged;
         size_t it = 0;
         const char *k;
         SmapVal v;
@@ -174,9 +204,9 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
         while (smap_next(&ft->structs, &it, &k, &v)) smap_set(&merged, k, v);
         it = 0;
         while (smap_next(&own, &it, &k, &v)) smap_set(&merged, k, v);
-        *tabs = rrf_tables_in(stripped, &merged); /* kept for the process, as the Python's _fn_tables keeps them */
+        cached->local = rrf_tables_in(stripped, &merged); /* kept for the process, as the Python's _fn_tables keeps them */
         it = 0;
-        while (smap_next(tabs, &it, &k, &v)) {
+        while (smap_next(&cached->local, &it, &k, &v)) {
             const RrfTableList *l = v.p;
             smap_set(hit, k, smap_val_p(l->v[0]));
         }
@@ -184,7 +214,7 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
         rrf_structs_free(&own);
         free(stripped);
     }
-    smap_set(&cache, key.s, smap_val_p(hit));
+    smap_set(&cache, key.s, smap_val_p(cached));
     sb_free(&key);
     free(text);
     return hit;
@@ -448,6 +478,32 @@ static RrStatus fe_bin(Fe *e, const RrExpr *n, CalcVal *out)
     return rr_unknown("a float operation the run does not read (%s)", op);
 }
 
+/* src/lib/libnaomi/nlmath.c:86-127. Angles are unsigned 16-bit turns.
+ * Follow its single-precision continued fraction and quadrant selection. */
+static int preview_arctan(float x)
+{
+    const float two_pi = 6.2831855f;
+    float a = fabsf(x) <= 1.0f ? x : 1.0f / x;
+    float t = 0.0f;
+    for (int n = 13; n >= 1; n--)
+        t = (float)n * (float)n * a * a / ((float)(n * 2) + t + 1.0f);
+    a = a / (t + 1.0f);
+    int n = (int)((a + two_pi) * 65536.0f / two_pi + 0.5f) & 0xffff;
+    if (x > 1.0f) return (0x4000 - n) & 0xffff;
+    if (x < -1.0f) return (0xc000 - n) & 0xffff;
+    return n;
+}
+
+static int preview_arctan2(float y, float x)
+{
+    if (x >= y) {
+        if (x >= -y) return x == 0.0f ? 0 : preview_arctan(y / x);
+        return y == 0.0f ? 0xc000 : (0xc000 - preview_arctan(x / y)) & 0xffff;
+    }
+    if (x >= -y) return y == 0.0f ? 0x4000 : (0x4000 - preview_arctan(x / y)) & 0xffff;
+    return x == 0.0f ? 0x8000 : (preview_arctan(y / x) + 0x8000) & 0xffff;
+}
+
 static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
 {
     RrMachine *m = e->m;
@@ -456,6 +512,18 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
     RrStatus st = RS_OK;
     if (callee->kind != RX_ID) return rr_unknown("a call through a pointer with a float argument");
     name = callee->s;
+    if (m->preview && !strcmp(name, "nlArcTan2") && n->n == 2) {
+        CalcVal y, x;
+        if ((st = fe_ev(e, n->items[0], &y)) != RS_OK ||
+            (st = fe_ev(e, n->items[1], &x)) != RS_OK) return st;
+        if (y.kind == CV_NONE || x.kind == CV_NONE) { *out = calc_none(); return RS_OK; }
+        if (!routine_run_is_num(y) || !routine_run_is_num(x))
+            return rr_unknown("nlArcTan2 requires numeric arguments");
+        float yf = (float)as_float(y), xf = (float)as_float(x);
+        if (!isfinite(yf) || !isfinite(xf)) return rr_unknown("nlArcTan2 requires finite arguments");
+        *out = calc_int(preview_arctan2(yf, xf));
+        return RS_OK;
+    }
     if (m->preview && !strcmp(name, "fabs") && n->n == 1) {
         CalcVal v;
         if ((st = fe_ev(e, n->items[0], &v)) != RS_OK) return st;

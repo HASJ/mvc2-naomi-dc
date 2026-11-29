@@ -1601,6 +1601,7 @@ run:
     rro.preview_throw_button = opts.preview_throw_button;
     rro.preview_throw_no = opts.preview_throw_no;
     rro.preview_wall_action = opts.preview_wall_action;
+    rro.preview_corner_whiff = opts.preview_corner_whiff;
     rro.preview_wall_height = wall_height;
     rro.preview_wall_timer = wall_timer;
     rro.preview_source_root = gen_build_src_root();
@@ -1698,6 +1699,61 @@ run:
                  * dispatcher-owned states after the actual matching entry,
                  * and only normal/command-normal or jump animations. */
                 const RrRunState *s = &out->states.v[i];
+                /* s_pl0c.c: sting_land selects the heavy landing (6),
+                 * not the light landing (5) listed by the static scan.
+                 * Accept only the actual final transition of Spider Sting. */
+                if (opts.preview && data->char_id == 0x0c &&
+                    (strcmp(entry, "sp_sting") == 0 ||
+                     (opts.assist_macro && strcmp(entry, "pl0c_sp_atck") == 0)) &&
+                    first.group == 21 && first.anim == 1 && i > first_state &&
+                    i + 1 == out->states.n && s->group == 21 && s->anim == 6 &&
+                    out->states.v[i - 1].group == 21 &&
+                    (out->states.v[i - 1].anim == 3 || out->states.v[i - 1].anim == 4))
+                    continue;
+                /* s_pl17.c: viper_wait and hviper_wait select recovery
+                 * through char_no.b.no. The static catalog misses these
+                 * indirect setters. Verify their grounded sequence. */
+                if (opts.preview && data->char_id == 0x17 && i > first_state &&
+                    i + 1 == out->states.n &&
+                    ((first.group == 21 && (first.anim == 2 || first.anim == 3) &&
+                      (!strcmp(entry, "sp_viper") ||
+                       (opts.assist_macro && !strcmp(entry, "pl17_sp_atck"))) &&
+                      s->group == 21 && s->anim == 5 &&
+                      out->states.v[i - 1].group == 21 && out->states.v[i - 1].anim == 4) ||
+                     (first.group == 22 && first.anim == 0 && !strcmp(entry, "sp_hviper") &&
+                      s->group == 22 && s->anim == 2 &&
+                      out->states.v[i - 1].group == 22 && out->states.v[i - 1].anim == 1)))
+                    continue;
+                /* Recovery setters which the catalog's literal scan misses.
+                 * Each exception is restricted to the matching source
+                 * dispatcher, predecessor and exact recovery animation. */
+                if (opts.preview && i > first_state) {
+                    const RrRunState *prev = &out->states.v[i - 1];
+                    bool last = i + 1 == out->states.n;
+                    if (data->char_id == 0x07 && !strcmp(entry, "sp_fatal") &&
+                        first.group == 22 && (first.anim == 11 || first.anim == 12) &&
+                        ((s->group == 1 && s->anim == 1 && prev->group == 22 && prev->anim == 13) ||
+                         (last && s->group == 1 && s->anim == 4 && prev->group == 1 && prev->anim == 1)))
+                        continue; /* fatal_slash, fatal_fall */
+                    if (data->char_id == 0x09 && !strcmp(entry, "sp_arctic") &&
+                        first.group == 22 && (first.anim == 0 || first.anim == 1) && last &&
+                        s->group == 22 && prev->group == 22 &&
+                        ((prev->anim == 2 && s->anim == 6) || (prev->anim == 3 && s->anim == 7)))
+                        continue; /* arctic_keep: pl_char_set2 */
+                    if (data->char_id == 0x0c && !strcmp(entry, "sp_hwebthrow") &&
+                        first.group == 22 && first.anim == 32 && last &&
+                        prev->group == 22 && prev->anim == 34 && s->group == 1 && s->anim == 3)
+                        continue; /* hwebthrow_fall: missed web */
+                    if (data->char_id == 0x1b && opts.normal_preview && first.group == 21 &&
+                        first.anim == 21 && last && prev->group == 21 && prev->anim == 21 &&
+                        s->group == 21 && s->anim == 24)
+                        continue; /* lever_atck0_set: end of Reishiki hold */
+                    if (data->char_id == 0x21 && !strcmp(entry, "sp_break") &&
+                        first.group == 21 && first.anim == 25 && s->group == 21 &&
+                        s->anim >= 7 && s->anim <= 14 && prev->group == 21 &&
+                        (prev->anim == 25 || (prev->anim >= 7 && prev->anim <= 14)))
+                        continue; /* break_shot: break_char indexed by shot number */
+                }
                 if (opts.preview && opts.normal_preview && opts.preview_normal_continuations &&
                     !opts.preview_combo && i > 0 && s->tick > out->states.v[0].tick &&
                     s->normal_continuation && (s->group == 1 || s->group == 20 ||

@@ -30,13 +30,24 @@ static MovePreviewStatus build_throw(const char *repo_root, const char *source_r
     GenRunOpts opts = gen_build_run_opts_default();
     opts.preview = true;
     opts.airborne = air;
+    /* The additional routes begin before any install or special history. */
+    if (air && (data->char_id == 0x01 || data->char_id == 0x08 ||
+                data->char_id == 0x0d || data->char_id == 0x1c ||
+                data->char_id == 0x26 || data->char_id == 0x31)) {
+        opts.preview_fresh_entry = true;
+        opts.act_st.present = true;
+        opts.act_st.value = 3;
+    }
     opts.preview_throw_opponent = &target;
     opts.preview_throw_button = button;
     opts.preview_throw_no = catch_no;
     RrRoutineRun run = {0};
     bool ok = gen_build_routine_run_of(data, NULL, 0, NULL, &opts, &run);
     if (ok) ok = move_preview_from_run(data, &run, 0, out);
-    if (ok && air) out->air_throw_button=button;
+    if (ok && air) {
+        out->air_throw_button=button;
+        out->fresh_entry=opts.preview_fresh_entry;
+    }
     if (!ok && reason) {
         const char *msg = "The routine model could not determine the complete throw.";
         for (size_t i = code_timing_unknown_log.n; i > log_start; i--) {
@@ -82,6 +93,12 @@ MovePreviewStatus move_preview_build_extra_throw(const char *repo_root, const ch
         {0x20,"j.4/6+HP",1,2},
         {0x28,"j.4/6+HK",2,2},
         {0x10,"j.2/4/6+HP",1,1},
+        {0x01,"j.2/4/6+HP",1,8},
+        {0x08,"j.4/6+HK",2,2},
+        {0x0d,"j.4/6+HP",1,1},
+        {0x1c,"j.2/4/6+HP",1,1},
+        {0x26,"j.4/6+HP",1,1},
+        {0x31,"j.4/6+HP/HK",2,2},
     };
     *out=(MovePreview){0};
     if (reason) *reason=NULL;

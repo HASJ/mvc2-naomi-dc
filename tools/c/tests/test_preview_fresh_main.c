@@ -17,6 +17,31 @@ static void test_entry_and_input_context(void)
         {0x05,"Specials","Warp (Teleport) (LP)",32,1}, {0x05,"Specials","Warp (Teleport) (HP)",32,1},
         {0x05,"Specials","Warp (Teleport) (LK)",61,1}, {0x05,"Specials","Warp (Teleport) (HK)",61,1},
         {0x07,"Normals","Stand MP",24,1}, {0x07,"Normals","Stand MK",25,1},
+        {0x07,"Command Normals","Jump Down HK (high)",35,1},
+        {0x07,"Hypers","Fatal Claw",181,1},
+        {0x07,"Hypers","Weapon X",122,1},
+        {0x39,"Hypers","Weapon X",122,1},
+        {0x09,"Hypers","Arctic Attack",215,1},
+        {0x0c,"Hypers","Ultimate Web Throw",166,1},
+        {0x1b,"Command Normals","Reishiki Kikou Ken",268,1},
+        {0x21,"Hypers","Sonic Break",134,1},
+        {0x0c,"Specials","Spider Sting (LP)",48,1},
+        {0x0c,"Specials","Spider Sting (HP)",76,1},
+        {0x0c,"Assists","Spider Sting (H)",76,1},
+        {0x15,"Specials","Daichi no Kodomo (LK)",32,1},
+        {0x15,"Specials","Daichi no Kodomo (HK)",32,1},
+        {0x17,"Specials","Viper Beam (LP)",75,1},
+        {0x17,"Specials","Viper Beam (HP)",102,1},
+        {0x17,"Hypers","Hyper Viper Beam",273,1},
+        {0x17,"Assists","Viper Beam (L)",75,1},
+        {0x28,"Specials","Cajun Slash (LP)",41,1},
+        {0x28,"Specials","Cajun Slash (HP)",70,1},
+        {0x2d,"Command Normals","Dive Kick",50,1},
+        {0x2e,"Command Normals","Dive Kick",24,1},
+        {0x33,"Command Normals","Dive Kick",26,1},
+        {0x36,"Command Normals","Jump Down HK (high)",21,1},
+        {0x37,"Command Normals","Dive Kick",32,1},
+        {0x39,"Command Normals","Jump Down HK (high)",36,1},
         {0x39,"Normals","Stand MP",24,1}, {0x39,"Normals","Stand MK",25,1},
         {0x1c,"Specials","Mega Buster (charged)",46,1}, {0x1c,"Assists","Mega Buster",46,2},
         {0x1d,"Specials","Roll Buster",63,1}, {0x1d,"Assists","Roll Buster",63,1},
@@ -44,7 +69,7 @@ static void test_entry_and_input_context(void)
         {0x2a,"Command Normals","Jump MP (stick down)",50,1},
     };
     int seen[sizeof cases / sizeof *cases] = {0};
-    const int ids[] = {0x01,0x05,0x07,0x09,0x17,0x1c,0x1d,0x20,0x24,0x27,0x2a,0x2d,0x39};
+    const int ids[] = {0x01,0x05,0x07,0x09,0x0c,0x15,0x17,0x1b,0x1c,0x1d,0x20,0x21,0x24,0x27,0x28,0x2a,0x2d,0x2e,0x33,0x36,0x37,0x39};
     for (size_t j = 0; j < sizeof ids / sizeof *ids; j++) {
         int id = ids[j];
         CharSourceData cd = {0}; char *err = NULL;
@@ -70,10 +95,26 @@ static void test_entry_and_input_context(void)
                 CHECK_INT_EQ(status,MOVE_PREVIEW_MODELED);
                 CHECK_INT_EQ(p.total,cases[k].ticks);
                 if (!strcmp(m->category,"Assists")) CHECK(p.assist_attack);
-                else if (id == 0x09 || id == 0x01) CHECK(p.fresh_entry);
+                else if ((id == 0x09 && strcmp(m->category,"Hypers")) || id == 0x01) CHECK(p.fresh_entry);
                 if (id == 0x2a) CHECK(p.neutral_jump && !p.forward);
                 if (id == 0x20 || id == 0x24) CHECK(p.directional_jump == 1 && !p.neutral_jump);
                 if (id == 0x27) CHECK(p.neutral_jump && !p.directional_jump);
+                if (id == 0x0c && strstr(m->label,"Spider Sting") && p.spans.n) {
+                    const MovePreviewSpan *last = &p.spans.v[p.spans.n - 1];
+                    CHECK_INT_EQ(last->group,21);
+                    CHECK_INT_EQ(last->anim,strstr(m->label,"(LP)") ? 5 : 6);
+                }
+                if ((id == 0x07 || id == 0x39) && !strcmp(m->label,"Weapon X")) {
+                    CHECK(p.corner_whiff);
+                    CHECK(p.spans.n && p.spans.v[0].group == 22);
+                    CHECK(!p.forward);
+                }
+                if (id == 0x17 && strstr(m->label,"Viper Beam") && p.spans.n) {
+                    const MovePreviewSpan *last = &p.spans.v[p.spans.n - 1];
+                    bool hyper = !strcmp(m->category,"Hypers");
+                    CHECK_INT_EQ(last->group,hyper ? 22 : 21);
+                    CHECK_INT_EQ(last->anim,hyper ? 2 : 5);
+                }
                 if (id == 0x2a && !strcmp(m->category,"Command Normals") && p.spans.n) {
                     CHECK_INT_EQ(p.spans.v[0].group,11);
                     CHECK_INT_EQ(p.spans.v[0].anim,strstr(m->label,"stick up") ? 7 : 6);

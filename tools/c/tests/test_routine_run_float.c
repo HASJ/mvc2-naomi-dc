@@ -15,6 +15,7 @@
 #include "move_catalog_src.h"
 #include "routine_run.h"
 #include "routine_run_float.h"
+#include "routine_run_effects.h"
 #include "routine_run_priv.h"
 #include "test.h"
 #include "util.h"
@@ -212,6 +213,40 @@ static void test_preview_ground_ck(void)
     smap_free(&empty);
 }
 
+static void test_preview_effect_table_cache(void)
+{
+    const RrxFile *real = routine_run_effects_file("shl1f_00");
+    SmapVal fn, a, b;
+    CHECK(real && smap_get(real->funcs, "shl1f_00_spark_main", &fn));
+    if (!real || !smap_get(real->funcs, "shl1f_00_spark_main", &fn)) return;
+    RrxFile first = *real, second = *real;
+    first.stripped = "static Float shl1f_00_pos_ofs[4] = {1.0f,2.0f,3.0f,4.0f};";
+    second.stripped = "static Float shl1f_00_pos_ofs[4] = {9.0f,2.0f,3.0f,4.0f};";
+    RrxFx fx = {0};
+    RrMachine m = {0};
+    m.data = get_data(0x1f);
+    m.preview = true;
+    m.fx = &fx;
+    fx.cur_file = &first;
+    const StrMap *one = rrf_float_tables(&m, fn.p);
+    fx.cur_file = &second;
+    const StrMap *two = rrf_float_tables(&m, fn.p);
+    CHECK(one != two);
+    bool got_a = smap_get(one, "shl1f_00_pos_ofs", &a);
+    bool got_b = smap_get(two, "shl1f_00_pos_ofs", &b);
+    CHECK(got_a && got_b);
+    if (got_a && got_b) {
+        CHECK(a.p != b.p);
+        const RrfTable *ta = a.p, *tb = b.p;
+        CHECK(ta->items.n == 4 && tb->items.n == 4);
+        if (ta->items.n && tb->items.n) CHECK(strcmp(ta->items.v[0], tb->items.v[0]) != 0);
+    }
+    fx.cur_file = &first;
+    CHECK(rrf_float_tables(&m, fn.p) == one);
+    m.preview = false;
+    CHECK(!smap_get(rrf_float_tables(&m, fn.p), "shl1f_00_pos_ofs", &a));
+}
+
 static void test_a_fused_sum_gives_none(void)
 {
     McSrc *src = move_catalog_src_from_text(RRF_FUSED_SRC, NULL);
@@ -303,6 +338,7 @@ void suite_routine_run_float(void)
     test_synthetic_routines();
     test_preview_array_and_camera();
     test_preview_ground_ck();
+    test_preview_effect_table_cache();
     test_a_fused_sum_gives_none();
     test_real_runs();
     routine_run_set_hooks(NULL);

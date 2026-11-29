@@ -201,8 +201,15 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
         const CtNode *tree = NULL;
         if (!m->main || !smap_get(m->funcs,m->main,&fv) ||
             code_timing_tree(fv.p,&tree) != CT_OK || !tree ||
-            tree->kind != CTK_BLOCK || tree->items.n)
+            tree->kind != CTK_BLOCK ||
+            (tree->items.n && !(opts->airborne == 1 && opts->preview_fresh_entry)))
             return rr_unknown("ground throw requires a reviewed empty character main");
+        /* pl1c_tlocal_init clears both these members. No Hyper Mega
+         * Man install or shake from prior damage in this fresh context. */
+        if (opts->airborne == 1 && opts->preview_fresh_entry && m->data->char_id == 0x1c) {
+            calc_map_set(fighter->local, calc_sym("sp_time"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("shake_flag"), calc_int(0));
+        }
     }
 
     for (int32_t t = 1; t <= limit; t++) {
@@ -321,6 +328,30 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             if ((st = rrf_fset(m, fighter, "pos.x", x)) != RS_OK ||
                 (st = routine_run_work_set(m, fighter, calc_sym("wall_flag"), calc_int(flag))) != RS_OK) return st;
         }
+        if (m->preview_corner_whiff) {
+            /* pl_main.c:293-298 and pl_sub.c:1074-1105. These routes
+             * use ordinary screen walls. Refuse a flight or timer change
+             * rather than silently imposing the ordinary clamp. */
+            const char *flags[] = {"wall_ng_timer", "wall_wide_timer", "fly_flag"};
+            for (size_t i = 0; i < sizeof flags / sizeof *flags; i++) {
+                CalcSym f = calc_sym(flags[i]);
+                if (calc_set_has(fighter->poisoned, f) ||
+                    !routine_run_val_eq(routine_run_work_get(fighter, f), calc_int(0)))
+                    return rr_unknown("corner whiff leaves ordinary wall context");
+            }
+            CalcVal x = rrf_fget(m, fighter, "pos.x");
+            if (x.kind != CV_F32 || x.u.f < -100000.0f || x.u.f > 100000.0f)
+                return rr_unknown("corner whiff has unknown or invalid horizontal position");
+            float left = m->preview_corner_eye_x - 285.0f;
+            float right = m->preview_corner_eye_x + 285.0f;
+            int64_t flag = 0;
+            /* The original compares Sint32 coordinates, then clamps
+             * to the floating point edge. */
+            if ((int32_t)x.u.f <= (int32_t)left) { x = calc_f32(left); flag = 2; }
+            else if ((int32_t)x.u.f >= (int32_t)right) { x = calc_f32(right); flag = 1; }
+            if ((st = rrf_fset(m, fighter, "pos.x", x)) != RS_OK ||
+                (st = routine_run_work_set(m, fighter, calc_sym("wall_flag"), calc_int(flag))) != RS_OK) return st;
+        }
         if (fighter->cur < 0) return rr_unknown("the move sets no animation");
         {
             const CGFrame *row = &m->data->rows.v[fighter->cur];
@@ -420,6 +451,13 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         code_timing_log(entry, "run: invalid wall follow-up context");
         return RS_OK;
     }
+    if (opts.preview_corner_whiff && (!opts.preview || !opts.preview_fresh_entry ||
+        opts.airborne != 0 || !opts.has_facing || (opts.facing != 0 && opts.facing != 1) ||
+        opts.preview_wall_action || opts.preview_throw_opponent || opts.preview_combo || opts.normal_init || opts.assist_init ||
+        (data->char_id != 0x07 && data->char_id != 0x39) || strcmp(entry, "sp_weapon_x"))) {
+        code_timing_log(entry, "run: invalid corner whiff context");
+        return RS_OK;
+    }
     if (opts.preview && opts.has_freeze && (opts.freeze < 0 || opts.freeze > opts.limit)) {
         code_timing_log(entry, "run: preview freeze length is outside the simulation limit");
         return RS_OK;
@@ -474,6 +512,25 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         m->guard_stop = opts.guard_stop;
     }
     for (size_t i = 0; i < hooks->on_start.n && st == RS_OK; i++) st = hooks->on_start.v[i](m);
+    if (st == RS_OK && m->preview_corner_whiff) {
+        /* scr.c:362-363,842-866,1427-1436: at the stage end, a
+         * stationary rival on the outer ordinary wall pins the normal
+         * camera goal to that end for every attacker X inside the
+         * screen. The midpoint for separation >400 is also at or
+         * beyond the stage-limited goal. Start one round-opening
+         * separation (pl_data_tbl.c:150-152) inside that wall.
+         * Only horizontal geometry is asserted; no contact is modeled. */
+        float sign = opts.facing ? 1.0f : -1.0f;
+        m->preview_corner_eye_x = sign * (1280.0f - 320.0f);
+        float x = sign * (1280.0f - 320.0f + 285.0f - 2.0f * 128.0f * 1.6666666f);
+        st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
+        const char *floats[] = {"ground_y", "pos.y", "spd.x", "spd.y", "acc.x", "acc.y"};
+        for (size_t i = 0; i < sizeof floats / sizeof *floats && st == RS_OK; i++)
+            st = rrf_fset(m, m->fighter, floats[i], calc_f32(0.0f));
+        const char *flags[] = {"wall_flag", "wall_ng_timer", "wall_wide_timer", "fly_flag"};
+        for (size_t i = 0; i < sizeof flags / sizeof *flags && st == RS_OK; i++)
+            st = routine_run_work_set(m, m->fighter, calc_sym(flags[i]), calc_int(0));
+    }
     if (st == RS_OK && opts.preview_wall_action && opts.preview_wall_action != 3) {
         st = rrf_fset(m, m->fighter, "ground_y", calc_f32(0.0f));
         if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.y", calc_f32(opts.preview_wall_height));

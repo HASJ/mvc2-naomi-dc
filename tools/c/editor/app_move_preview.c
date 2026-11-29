@@ -255,7 +255,7 @@ void app_open_move_preview(App *app)
              model.wall_action == 1 ? ", LP wall approach, UP held until cling expires" :
              model.wall_action == 5 ? ", wall dash: BACK then FORWARD, fixed horizontal camera" :
              model.wall_action ? ", LP wall approach: first eligible contact, then follow-up" : "",
-             model.fresh_entry ? ", fresh-round nonflight entry" : "",
+             model.fresh_entry && !model.corner_whiff ? ", fresh-round nonflight entry" : "",
              model.strike_lk ? ", human LK strike" : "");
     if (model.separate_flash)
         snprintf(note, sizeof note, "%dF playback + %lldF unstepped flash | read-only modeled path",
@@ -280,6 +280,10 @@ void app_open_move_preview(App *app)
     if (model.sakura_form) {
         size_t used = strlen(note);
         snprintf(note + used, sizeof note - used, " | %s entry", model.sakura_form == 2 ? "Dark Sakura" : "Sakura");
+    }
+    if (model.corner_whiff) {
+        size_t used = strlen(note);
+        snprintf(note + used, sizeof note - used, " | stage-end whiff, stationary rival X at outer wall");
     }
     TKC(tk, "pack", TKW(tk, "ttk::label", body, "label", "-text", note), "-anchor", "w");
     p->canvas = TKW(tk, "canvas", body, "canvas", "-width", "760", "-height", "310",

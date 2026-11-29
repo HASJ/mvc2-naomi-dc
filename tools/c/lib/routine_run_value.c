@@ -438,7 +438,7 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
         *out = routine_run_val_opaque(routine_run_opaque_new(m->arena, target_w));
         return RS_OK;
     }
-    if (m->preview_wall_action == 5 && w == m->fighter && !strcmp(name, "wall_flag")) {
+    if ((m->preview_wall_action == 5 || m->preview_corner_whiff) && w == m->fighter && !strcmp(name, "wall_flag")) {
         *out = calc_set_has(w->poisoned, name) ? calc_none() : routine_run_work_get(w, name);
         return RS_OK;
     }

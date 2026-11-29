@@ -324,6 +324,8 @@ struct RrMachine {
     unsigned preview_range; /* 0 unknown, 1 within range, 2 beyond range; normal entry only */
     bool preview_range_used;
     unsigned preview_wall_action; /* no new button edge after accepted wall command */
+    bool preview_corner_whiff;
+    float preview_corner_eye_x;
     RrWork *preview_wall_target; /* non-boss target identity only; no geometry */
     RrWork *preview_combo_target; /* ordinary blocking rival, no geometry */
     RrWork *preview_throw_target;
@@ -579,6 +581,7 @@ typedef struct RrRunOpts {
     bool preview_release_after_command;
     unsigned preview_range; /* explicit normal-entry range scenario */
     unsigned preview_wall_action;
+    bool preview_corner_whiff;
     float preview_wall_height; /* ground-relative height at first eligible LP wall contact */
     int64_t preview_wall_timer; /* remaining timer after first idle command tick */
     const FdPlDatCharData *preview_throw_opponent;

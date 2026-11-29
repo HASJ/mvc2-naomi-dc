@@ -789,6 +789,12 @@ slot on the victim (`src/pl_main.c`). A throw is consequently an interaction bet
 thrower's animation script. A faithful reconstruction needs a reachable catch, a defined opponent state and the
 actual hold/release path, including any escape or hit-stop assumptions.
 
+On release, `caught_blow_init`, `caught_slam_init` and `caught_slam_hard_init` read the attack row from
+`catch_w->hit_data_tbl[atck_no & ATCK_NO_MASK]`, using the victim's attack number and the linked thrower's table,
+not `dm_hit_w` (`src/pl_main.c:1963`, `2131`, `2555`). The slam initializers also assign the attack row's hit-stop
+to both works (`2142`, `2567`). This matters even when the victim's previous damage-source pointer has not been
+set to the thrower.
+
 ---
 
 ## Hits, damage and gauges
@@ -956,6 +962,14 @@ At the screen's edge the step goes to the attacker. When the pushed fighter is a
 `NO_ZU`, and the attacker is not at a wall itself, the step moves the attacker back instead
 (`src/pl_dmg.c:939-950`). The wall is `wall_flag`, which `pl_wall_ck` sets when it holds the fighter 285 units either
 side of the camera's eye (`src/pl_sub.c:1093-1104`).
+
+The ordinary wall check is skipped while `wall_ng_timer` or `wall_wide_timer` is nonzero; the latter has its own
+wider check. The ordinary check compares the X coordinates after truncating them to `Sint32`, then clamps the
+actual floating-point position to the edge and sets `WALL_LEFT` or `WALL_RIGHT` (`src/pl_sub.c:1074-1117`). The
+normal horizontal camera aims to keep both players within 200 units of its goal, or uses their midpoint if
+their separation exceeds 400; the goal is limited to the stage bounds minus 320 units on each side
+(`src/scr.c:842-866`, `1427-1436`). Consequently screen-wall-dependent rush endings are sensitive to the
+camera and opponent positions, rather than to a fixed world X coordinate.
 
 Three bits of `atck_attr` change the push-back (`include/pl_work.h:533-541`). `ATR_BACK_POS` pushes the fighter away
 from where the attacking player stands (`back_move_push`, `src/pl_dmg.c:963-976`). `ATR_BACK_WORK` pushes it away from

@@ -28,8 +28,8 @@ bool routine_run_ground_throw_supported(int64_t char_id, unsigned button)
 bool routine_run_air_throw_supported(int64_t char_id, unsigned button)
 {
     switch (char_id) {
-    case 0x00: return button == 2;
-    case 0x28: return button == 2;
+    case 0x00: case 0x28: case 0x08: case 0x31: return button == 2;
+    case 0x01: case 0x0d: case 0x1c: case 0x26: return button == 1;
     case 0x02: case 0x13: case 0x23: case 0x27:
     case 0x10: case 0x1b: case 0x1e: case 0x20: return button == 1;
     default: return false;
@@ -360,8 +360,13 @@ RrStatus rr_ground_throw_tick(RrMachine *m)
     }
     if (known(e,"routine_2",0)) {
         CalcVal at=routine_run_work_get(e,calc_sym("atck_no"));
-        CalcVal dm=routine_run_work_get(e,calc_sym("dm_hit_w"));
-        if (at.kind!=CV_INT || !routine_run_is_work(dm) || dm.u.work!=f)
+        /* caught_blow_init, caught_slam_init and caught_slam_hard_init
+         * fetch hit data from catch_w, not dm_hit_w. Some ordinary air
+         * throws set only the victim attack number (PL01, PL0D). */
+        CalcVal dm=routine_run_work_get(e,calc_sym("catch_w"));
+        if (at.kind!=CV_INT || calc_set_has(e->poisoned,calc_sym("atck_no")) ||
+            calc_set_has(e->poisoned,calc_sym("catch_w")) ||
+            !routine_run_is_work(dm) || dm.u.work!=f)
             return rr_unknown("throw release has unknown damage source");
         const HitData *hit=frame_data_hit(m->data,at.u.i & 0x7f);
         /* Standard damage and handicap, fresh full-health human Ryu,

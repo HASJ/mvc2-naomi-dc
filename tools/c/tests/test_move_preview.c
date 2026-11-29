@@ -551,8 +551,9 @@ static void test_ground_throw_extension(void)
 
 static void test_air_throws(void)
 {
-    const int ids[]={0x00,0x02,0x13,0x23,0x27,0x1b,0x1e,0x20,0x28,0x10};
-    const int ticks[]={62,30,42,75,90,34,77,89,60,30};
+    const int ids[]={0x00,0x02,0x13,0x23,0x27,0x1b,0x1e,0x20,0x28,0x10,
+                     0x01,0x08,0x0d,0x1c,0x26,0x31};
+    const int ticks[]={62,30,42,75,90,34,77,89,60,30,48,57,32,40,36,75};
     for (size_t k=0;k<sizeof ids/sizeof *ids;k++) {
         int id=ids[k]; CharSourceData cd={0}; char *err=NULL;
         bool loaded=c_data_load_character(test_root(),id,&cd,&err);
@@ -576,7 +577,8 @@ static void test_air_throws(void)
             CHECK_INT_EQ(s,MOVE_PREVIEW_MODELED);
             if (s==MOVE_PREVIEW_MODELED) {
                 CHECK_INT_EQ(p.total,ticks[k]);
-                CHECK_INT_EQ(p.air_throw_button,(id==0 || id==0x28)?2:1);
+                CHECK_INT_EQ(p.air_throw_button,(id==0 || id==0x28 || id==0x08 || id==0x31)?2:1);
+                CHECK_INT_EQ(p.fresh_entry,k>=10);
                 CHECK_INT_EQ(p.spans.v[0].group,15);
                 CHECK(move_preview_at(&p,p.total-1)!=NULL);
                 CHECK(move_preview_at(&p,p.total)==NULL);
