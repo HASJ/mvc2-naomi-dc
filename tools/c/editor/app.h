@@ -396,6 +396,13 @@ void app_next_frame(App *app);
 void app_toggle_play(App *app);
 void app_stop_play(App *app);
 void app_dock_free(App *app);
+/* Read-only runtime playback of the selected move. */
+void app_open_move_preview(App *app);
+void app_close_move_preview(App *app);
+void app_move_preview_seek(App *app, int64_t tick);
+int64_t app_move_preview_total(const App *app);
+int64_t app_move_preview_tick(const App *app);
+void app_move_preview_summary(App *app, const GenRow *live_row);
 
 void app_flush_live_readout(App *app);   /* _flush_live_readout (2725); also jobs (5169) */
 void app_refresh_live_readout(App *app); /* _refresh_live_readout (2738); also on_theme (928) */
@@ -404,13 +411,6 @@ void app_on_timeline_click(App *app, double x);             /* _on_timeline_clic
 int64_t app_frame_dur(const App *app, const CGFrame *fr);   /* _frame_dur (2940) */
 int64_t *app_current_invuln_spans(App *app, size_t *n);     /* _current_invuln_spans (2971): n (start, end) pairs, malloc'ed */
 void app_advance_ticks(App *app, int64_t ticks);            /* _advance_ticks (3297) */
-/* Read-only runtime playback of the selected move. */
-void app_open_move_preview(App *app);
-void app_close_move_preview(App *app);
-void app_move_preview_seek(App *app, int64_t tick);
-int64_t app_move_preview_total(const App *app);
-int64_t app_move_preview_tick(const App *app);
-void app_move_preview_summary(App *app, const GenRow *live_row);
 void app_next_tick(App *app);                               /* next_tick (3293) */
 void app_on_frame_fields_changed(App *app);                 /* _on_frame_fields_changed (3031) */
 void app_on_spawn_toggled(App *app);                        /* _on_spawn_toggled (3066) */

@@ -2092,20 +2092,6 @@ static void test_a_regular_sequence_shows_only_its_own_frames(void)
     app_test_close(app, &errors);
 }
 
-void suite_app_dock(void)
-{
-    test_10_timing_ignores_atk_flag_and_throw_box2();
-    test_11_invuln_on_timeline_and_summary();
-    test_12_throw_prox_box_is_labelled_and_not_active();
-    test_13_spawn_checkbox_toggles_bit_0x80_and_undoes();
-    test_18_live_readout_matches_measured_then_edit_highlights_and_undo_clears();
-    test_18b_live_readout_highlights_a_real_advantage_mismatch();
-    test_19_live_readout_assist_and_unmeasured();
-    test_ctrl_d_duplicates_and_ctrl_delete_removes_the_frame();
-    test_ctrl_d_and_ctrl_delete_leave_a_text_field_alone();
-    test_frame_field_applies_on_focus_loss();
-    test_unusable_frame_value_turns_the_field_red();
-    test_playback_keys_move_the_frame();
 static void test_whole_move_preview_preserves_raw_editor(void)
 {
     int errors = 0;
@@ -2171,6 +2157,20 @@ static void test_whole_move_preview_preserves_raw_editor(void)
     app_test_close(app, &errors);
 }
 
+void suite_app_dock(void)
+{
+    test_10_timing_ignores_atk_flag_and_throw_box2();
+    test_11_invuln_on_timeline_and_summary();
+    test_12_throw_prox_box_is_labelled_and_not_active();
+    test_13_spawn_checkbox_toggles_bit_0x80_and_undoes();
+    test_18_live_readout_matches_measured_then_edit_highlights_and_undo_clears();
+    test_18b_live_readout_highlights_a_real_advantage_mismatch();
+    test_19_live_readout_assist_and_unmeasured();
+    test_ctrl_d_duplicates_and_ctrl_delete_removes_the_frame();
+    test_ctrl_d_and_ctrl_delete_leave_a_text_field_alone();
+    test_frame_field_applies_on_focus_loss();
+    test_unusable_frame_value_turns_the_field_red();
+    test_playback_keys_move_the_frame();
     test_playback_keys_leave_a_number_field_alone();
     test_preview_uses_runtime_zero_and_hold_durations();
     test_playback_skips_zero_duration_rows();
@@ -2205,5 +2205,5 @@ static void test_whole_move_preview_preserves_raw_editor(void)
     test_200_move_timeline_refreshes_leave_no_pile_up();
     test_a_split_animation_shows_its_later_declaration();
     test_a_regular_sequence_shows_only_its_own_frames();
-}
     test_whole_move_preview_preserves_raw_editor();
+}

@@ -1781,8 +1781,8 @@ void app_set_folded_groups(App *app, const StrList *names)
 /* ---- Free hook ---- */
 
 void app_dock_free(App *app)
-    app_close_move_preview(app);
 {
+    app_close_move_preview(app);
     tkc_after_cancel(app->tk, &app->play_after_id);
     tkc_after_cancel(app->tk, &app->live_after_id);
     app->is_playing = false;
