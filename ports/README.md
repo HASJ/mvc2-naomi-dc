@@ -119,7 +119,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 - `MVC2_PRESS=n:key,...` has player 1 press start, up, down, left, right or b1 to b6 at frame n, and
   `n:coin` and `n:switch` put a coin in or switch versions;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
-  `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK` and `MVC2_FREEPLAY`, not `unlock =` or `freeplay =`;
+  `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, `MVC2_FREEPLAY` and `MVC2_REGION`, not `unlock =`, `freeplay =` or `region =`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks.
 
 ### Controls

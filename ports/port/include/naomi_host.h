@@ -107,6 +107,7 @@ struct tm;
 void host_clock(struct tm* tm);
 extern int host_unlock;             /* unlock = all */
 extern int host_freeplay;           /* freeplay = on */
+extern int host_country;            /* region: the arcade board's NLA_COUNTRY */
 void* host_user_eeprom(void);       /* the game's settings, as the EEPROM keeps them (nl_am.c), or NULL */
 void* host_user_backup(void);       /* and its book-keeping, as the backup memory does */
 void nlaUpdateUserEEPROM(void);     /* each saved to its file */

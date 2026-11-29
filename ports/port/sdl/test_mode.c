@@ -28,8 +28,15 @@ typedef struct {
     int32_t id, coin_all, service_all, play_all, coin, service, play;
 } BOOK;
 
-/* the board is a USA one: its settings as the game starts them */
-static const SYS_SET usa = { BOOK_ID, 1, 1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0 };
+/* the board's country's settings as the game starts them (system.c's sys_set_tbl: Korea's difficulty is 3) */
+static SYS_SET own(void) {
+    SYS_SET s = { BOOK_ID, 1, 1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0 };
+    s.country = host_country;
+    if (host_country == 3) {
+        s.difficulty = 3;
+    }
+    return s;
+}
 
 enum { MAIN, DATA, CONFIG };
 /* the configuration's lines, at the rows the arcade's menu has them */
@@ -95,15 +102,16 @@ static void help(const char* a, const char* b, const char* c) {
 
 /* the settings differ from the country's own */
 static int changed(const SYS_SET* s) {
-    return s->stereo != usa.stereo || s->demo_sound_half != usa.demo_sound_half || s->cont_enable != usa.cont_enable ||
-           s->difficulty != usa.difficulty || s->damage_level != usa.damage_level || s->time_speed != usa.time_speed ||
-           s->speed_fix != usa.speed_fix || s->event_flag != usa.event_flag ||
-           s->no_challenge_flag != usa.no_challenge_flag;
+    SYS_SET def = own();
+    return s->stereo != def.stereo || s->demo_sound_half != def.demo_sound_half || s->cont_enable != def.cont_enable ||
+           s->difficulty != def.difficulty || s->damage_level != def.damage_level || s->time_speed != def.time_speed ||
+           s->speed_fix != def.speed_fix || s->event_flag != def.event_flag ||
+           s->no_challenge_flag != def.no_challenge_flag;
 }
 
 static void read_settings(void) {
     const char* f = config_get("freeplay");
-    now = game_set() != NULL && game_set()->id == BOOK_ID ? *game_set() : usa;
+    now = game_set() != NULL && game_set()->id == BOOK_ID ? *game_set() : own();
     set = now;
     freeplay_now = freeplay = f != NULL && strcmp(f, "on") == 0;
 }
@@ -243,7 +251,7 @@ static void save(void) {
     if (g != NULL) {
         *g = set;
         g->id = BOOK_ID;
-        g->country = usa.country;
+        g->country = host_country;
         nlaUpdateUserEEPROM();
     }
     if (freeplay != freeplay_now) {
@@ -295,7 +303,7 @@ int test_mode_keys(int keys) {
             page = MAIN;
             cursor = 1;
         } else if ((keys & TM_OK) && cursor == C_DEFAULT) {
-            set = usa;
+            set = own();
             freeplay = 0;
         } else if (keys & (TM_LEFT | TM_RIGHT | TM_OK)) {
             modify(keys & TM_LEFT ? -1 : 1);

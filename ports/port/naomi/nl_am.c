@@ -34,7 +34,10 @@ void nlaGetBootFlag(void) {
 void nlaInitSystem(void) {
 }
 
+int host_country = NLA_COUNTRY_USA;
+
 NLA_SYSTEM_FLAG* nlaGetSystemFlag(void) {
+    system_flag.Country = host_country;
     return &system_flag;
 }
 

@@ -513,6 +513,21 @@ int start_game(void) {
         unlock = getenv("MVC2_FRAMES") == NULL ? config_get("unlock") : NULL;
         host_unlock = unlock != NULL && strcmp(unlock, "all") == 0;
     }
+    {
+        /* the arcade board's country, as its BIOS sets it */
+        static const char* const names[] = { "japan", "usa", "export", "korea", "australia" };
+        const char* region = getenv("MVC2_REGION");
+        int i;
+        if (region == NULL && getenv("MVC2_FRAMES") == NULL) {
+            region = config_get("region");
+        }
+        host_country = 1;
+        for (i = 0; region != NULL && i < 5; i++) {
+            if (strcmp(region, names[i]) == 0) {
+                host_country = i;
+            }
+        }
+    }
     if (getenv("MVC2_FREEPLAY") != NULL) {
         host_freeplay = atoi(getenv("MVC2_FREEPLAY")) != 0;
     } else {

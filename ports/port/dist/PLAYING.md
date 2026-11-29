@@ -147,6 +147,13 @@ The timer, gauges, words and menus:
 `unlock = all` lets you choose every character, colour and stage. Your saves keep only what you really
 unlocked, but games played this way still count in the records.
 
+### Region
+
+`region` sets the arcade board's country: `usa` (the default), `japan`, `export`, `korea` or `australia`. The
+Japanese board has its own unlock order, its own curve for the computer's difficulty, and some different names
+and pictures; each country has its own warning screen. Changing it puts the test menu's settings back to that
+country's defaults. The Dreamcast version is the USA disc's either way.
+
 ### Console (Windows)
 
 `console = yes` opens a console beside the game with what it reports: the data it found, the controllers,
