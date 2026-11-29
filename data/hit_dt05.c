@@ -83,10 +83,10 @@ const HIT_DATA hit_dt_05[] = {
 	{  17,            2 | NO_VEC, A_SPECIAL | 0x80,        K_L,    0,    8,   10,     0, 0x11,   9, 0x80,       3, SC300, SD_KIK_L,   5,  90, 124,    0,                 NO_WEIGHT,  1,     0,  0,     0,     0,   0,        5, { 0, 0 } },	/* 4b: pl05_at_vajra, Vajra: leap, warp above the far side, dive */
 	{   7,            2 | NO_VEC, A_SPECIAL | 0x80,        K_L,    0,    6,   10,     0, 0x1e,  11, 0x80,      12, SC300,       15,   5,  90, 128,    0,                 NO_WEIGHT,  1,     0,  0,     0,    32,   0,        6, { 0, 0 } },	/* 4c */
 	{ 0 },	/* 4d */
-	{   7,         BU_O | NO_VEC, A_SPECIAL | 0x80,        K_L,    0,    6,   10,     0, 0x1e,   5, 0x80,      13, SC300,       15,   5,  90, 132,    0,                 NO_WEIGHT,  1,     0,  0,     0,    32,   0,        6, { 0, 0 } },	/* 4e */
-	{   7,            2 | NO_VEC, A_SPECIAL | 0x80,        K_L,    0,    6,   10,     0, 0x11,   9, 0x80,      14, SC300,       15,   5,  90, 134,    0,                 NO_WEIGHT,  1,     0,  0,     0,    32,   0,        6, { 0, 0 } },	/* 4f */
+	{   7,         BU_O | NO_VEC, A_SPECIAL | 0x80,        K_L,    0,    6,   10,     0, 0x19,   9, 0x80,      13, SC300,       15,   5,  90, 132,    0,                 NO_WEIGHT,  1,     0,  0,     0,    32,   0,        6, { 0, 0 } },	/* 4e */
+	{   7,            2 | NO_VEC, A_SPECIAL | 0x80,        K_L,    0,    6,   10,     0, 0x12,   8, 0x80,      14, SC300,       15,   5,  90, 134,    0,                 NO_WEIGHT,  1,     0,  0,     0,    32,   0,        6, { 0, 0 } },	/* 4f */
 	{ 0 },	/* 50 */
-	{   7,         BU_O | NO_VEC, A_SPECIAL | 0x80,        K_L,    0,    6,   10,     0, 0x1c,   9, 0x80,      13, SC300,       15,   5,  90, 138,    0,                 NO_WEIGHT,  1,     0,  0,     0,    32,   0,        6, { 0, 0 } },	/* 51 */
+	{   7,         BU_O | NO_VEC, A_SPECIAL | 0x80,        K_L,    0,    6,   10,     0, 0x17,   9, 0x80,      13, SC300,       15,   5,  90, 138,    0,                 NO_WEIGHT,  1,     0,  0,     0,    32,   0,        6, { 0, 0 } },	/* 51 */
 	{  12,          BU_O | NO_ZU, A_SPECIAL | 0x80,    K_L | 2,    0,   10,   20,     0, 0x1e,   7, 0x80,       3, SC300,        8,   5,  90, 140,    0,                 NO_WEIGHT,  1,     0,  0,     0,     0,   0,        4, { 0, 0 } },	/* 52: pl05_at_formation_c, Formation C, on Strider and the bird's bomb (shl05_03 type 2) */
 	{   6,    5 | NO_VEC | NO_ZU, A_HYPER | 0x80,        K_L,    0,    1,   20,     0, 0x10,   1, 0x80,      16, SC300,       16,   5,  90, 119,    0,         NO_WEIGHT | NO_KO,  1,     0, 41,     0,     0,   0,        3, { 0, 0 } },	/* 53 */
 	{ 0 },	/* 54 */
