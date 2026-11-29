@@ -329,6 +329,7 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     set_var_char(app, char_id);
     /* what points into the old character goes first */
     app->current_action = NULL;
+    app_close_move_preview(app);
     app->current_seq = NULL;
     VEC_FREE(&app->filtered_actions);
     state_groups_rows_free(&app->action_rows);
@@ -348,6 +349,7 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     editor_data_moves_free(&app->editor_moves);
     app->editor_moves = ld->moves;
     ld->moves = (EdMoves){0};
+    app->preview_throw_button = 0;
     if (app->char_data) {
         c_data_free(app->char_data);
         free(app->char_data);
@@ -747,6 +749,7 @@ void app_select_catalog_move(App *app, const McMove *mv)
                 break;
             }
     app_refresh_override_panel(app);
+    app->preview_throw_button = 0;
     set_vkey(app, mv->versions.n ? mv->versions.v[0].key : "*");
     app_refresh_version_dropdown(app);
     if (mv->states.n) {
@@ -773,6 +776,7 @@ void app_pick_editor_move(App *app, const EdMove *em)
     app_refresh_override_panel(app);
     const McMove *mv = app->char_catalog && *s0(em->catalog_key)
                            ? move_catalog_catalog_move_by_key(app->char_catalog, em->catalog_key)
+    app->preview_throw_button = 0;
                            : NULL;
     app->current_move = mv;
     if (mv && move_catalog_move_version(mv, s0(em->vkey))) set_vkey(app, em->vkey);
@@ -801,6 +805,7 @@ void app_pick_editor_move(App *app, const EdMove *em)
 bool app_has_attack_hitbox(const FrameBox *fb)
 {
     if (!fb) return false;
+    app->preview_throw_button = 0;
     int64_t atck2 = fb->atck_box2 >= 0x8000 ? fb->atck_box2 - 0x10000 : fb->atck_box2;
     return (fb->atck_box & CONST_BOX_MASK) || (atck2 > 0 && (atck2 & CONST_BOX_MASK));
 }
@@ -993,6 +998,7 @@ void app_select_action(App *app, const ActionEntry *act, bool sync_hit)
     app_sync_frame_to_ui(app);
     app_refresh_timeline(app);
     app_refresh_move_timeline(app);
+    app->preview_throw_button = 0;
     app_sync_tree_highlight(app);
     if (sync_hit && var_sync(app)) {
         app_sync_hit_from_action(app, act);

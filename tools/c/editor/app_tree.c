@@ -424,11 +424,32 @@ static void adopt_entry(App *app, const char *key)
 }
 
 /* _on_tree_pick */
+/* Tree-only ordinary throws have no catalog GenRow. Keep their preview
+ * selection independent of the normal frame-data selection. */
+static void pick_ground_throw_preview(App *app, const char *key, const char *input)
+{
+    int64_t no;
+    if (!util_startswith(key, "throw:")) return;
+    const char *suffix = key + 6;
+    char *end = NULL;
+    long parsed = strtol(suffix, &end, 10);
+    if (end == suffix || strcmp(end, ":ground") || parsed < 0 || parsed > 63) return;
+    no = parsed;
+    unsigned button = !strcmp(input, "4/6+HP") ? 1 : !strcmp(input, "4/6+HK") ? 2 : 0;
+    if (!button) return;
+    app->preview_throw_no = no;
+    app->preview_throw_button = button;
+    app_move_preview_summary(app, NULL);
+}
+
 static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
 {
     App *app = ctx;
     if (!app->char_data) return;
+    app_close_move_preview(app);
+    app->preview_throw_button = 0;
     char *key = util_xstrdup(entry->key);
+    char *input = util_xstrdup(entry->input ? entry->input : "");
     free(app->tree_prefer);
     app->tree_prefer = util_xstrdup(key);
     bool sync = tkc_var_get_bool(app->tk, app->var_sync_action_hit);
@@ -444,6 +465,8 @@ static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
                 if (!strcmp(entry->items.v[i]->kind, "anim")) first = entry->items.v[i];
             if (first) app_jump_to_state(app, first->ref[0], first->ref[1], sync);
         }
+        pick_ground_throw_preview(app, key, input);
+        free(input);
         free(key);
         return;
     }
@@ -454,6 +477,9 @@ static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
     if (!strcmp(kind, "anim")) app_jump_to_state(app, ref0, ref1, sync);
     else if (!strcmp(kind, "ver")) app_set_version(app, ikey); /* a version of the move: what the Version box did */
     else app_select_atck_no(app, ref0, false);
+    if (!strcmp(kind, "anim")) pick_ground_throw_preview(app, key, input);
+    app_move_preview_summary(app, NULL);
+    free(input);
     free(ikey);
     free(key);
 }

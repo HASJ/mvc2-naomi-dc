@@ -10,6 +10,11 @@
     ToolTip *tip_flag1_jump;    /* dynamic tooltip of btn_flag1_jump (app.py:1828) */
     WrapFlow *frame_flow;       /* WrapFlow of frame-field FoldGroups (app.py:1794) */
     const char *move_states_bar; /* Move Timeline chained-state button bar (app.py:1879) */
+    const char *btn_preview_move;
+    const char *preview_duration_label;
+    unsigned preview_throw_button; /* explicitly picked ordinary ground throw; 0 = none */
+    int64_t preview_throw_no;
+    struct AppMovePreview *move_preview; /* owned by app_move_preview.c */
     const char *live_cells[2][5]; /* live_cells["C"|"M"][APP_LIVE_COLS[i]] (app.py:1865-1871) */
 
     /* Fixed callback contexts for dock buttons (owned by App, no per-refresh heap allocation). */

@@ -223,6 +223,11 @@ static void cb_flush_live(void *ctx)
     app_flush_live_readout(ctx);
 }
 
+static void cb_preview_move(void *ctx)
+{
+    app_open_move_preview(ctx);
+}
+
 static void cb_jump_state(void *ctx)
 {
     struct AppDockStateCb *c = ctx;
@@ -403,6 +408,22 @@ void app_build_dock(App *app, const char *parent)
             "-style", "InfoDark.TLabel", "-wraplength", "440", "-justify", "left"),
         "-side", "left");
 
+    const char *preview_bar = tkc_widget(tk, "ttk::frame", mv_frame, "frame", (const char *)NULL);
+    TKC(tk, "pack", preview_bar, "-fill", "x", "-pady", "2 0");
+    app->btn_preview_move = tkc_path(tk, preview_bar, "button");
+    TKC(tk, "ttk::button", app->btn_preview_move, "-text", "Preview whole move", "-state", "disabled", "-command",
+        tkc_command(tk, app->btn_preview_move, cb_preview_move, app));
+    TKC(tk, "pack", app->btn_preview_move, "-side", "left", "-padx", "0 4");
+    tooltip_attach(app->tips, app->btn_preview_move,
+                   "Play a modeled move including code-controlled holds, loops and state transitions. "
+                   "Raw state and frame fields remain editable separately.");
+    app->preview_duration_label = TKW(tk, "ttk::label", preview_bar, "label", "-text", "", "-wraplength", "270",
+                                      "-justify", "left", "-style", "Muted.TLabel");
+    TKC(tk, "pack", app->preview_duration_label, "-side", "left", "-fill", "x", "-expand", "1");
+    tooltip_attach(app->tips, app->preview_duration_label,
+                   "Whole-move runtime playback duration, including modeled holds and loops. "
+                   "A missing recipe or unmodeled path is reported instead of a guessed duration.");
+
     const char *dur_bar = tkc_widget(tk, "ttk::frame", mv_frame, "frame", (const char *)NULL);
     TKC(tk, "pack", dur_bar, "-fill", "x", "-pady", "2 0");
     TKC(tk, "pack", TKW(tk, "ttk::label", dur_bar, "label", "-text", "State Speed:"), "-side", "left", "-padx", "0 2");
@@ -491,6 +512,8 @@ void app_schedule_live_readout(App *app)
 {
     tkc_after_cancel(app->tk, &app->live_after_id);
     tkc_after(app->tk, &app->live_after_id, APP_LIVE_DEBOUNCE_MS, cb_flush_live, app);
+    app_close_move_preview(app);
+    app_move_preview_summary(app, NULL);
 }
 
 static _Thread_local jmp_buf *flush_jump;
@@ -666,6 +689,7 @@ void app_refresh_live_readout(App *app)
     tkc_var_set(app->tk, app->var_live_props, props_txt);
     tkc_var_set(app->tk, app->var_live_measured, measured_txt);
     tkc_var_set(app->tk, app->var_live_recipe, recipe_txt);
+    app_move_preview_summary(app, app->live_c);
     free(props_txt);
     free(measured_txt);
     free(recipe_txt);
@@ -850,7 +874,7 @@ void app_refresh_move_timeline(App *app)
 
     StrBuf timing;
     sb_init(&timing);
-    sb_printf(&timing, "%s [%s]: %zu main states, %lldF anim total%s", mv->name ? mv->name : "", vkey, main_count,
+    sb_printf(&timing, "%s [%s]: %zu main states, %lldF anim total (stored rows only)%s", mv->name ? mv->name : "", vkey, main_count,
               (long long)total_f, tbuf.len ? tbuf.s : "");
     tkc_var_set(tk, app->var_move_timing, timing.s);
     sb_free(&timing);
@@ -858,11 +882,10 @@ void app_refresh_move_timeline(App *app)
 
     StrBuf notes;
     sb_init(&notes);
-    /* Legion's summon pose is the 2-frame loop at the end of 22:00; s_pl05.c's countdowns (legion_wait 111,
-     * legion_move 40) decide how long it holds, and 22:33 is only the recovery. The timeline cannot show that. */
+    /* Source-editing hint, not a special case in the playback implementation. */
     if (app->char_id == 0x05 && mv->key && !strcmp(mv->key, "sp_legion"))
         sb_puts(&notes, "The summon pose loops at the end of 22:00. 22:33 is the recovery animation. "
-                        "Change the pose timers (Legion summon window, Legion post-summon hold) in Assists & Timers.");
+                        "Preview whole move follows the runtime countdowns. Change the pose timers in Assists & Timers.");
     size_t n_notes = mv->notes.n < 3 ? mv->notes.n : 3;
     for (size_t i = 0; i < n_notes; i++) {
         if (notes.len > 0) sb_puts(&notes, " \xe2\x80\xa2 "); /* U+2022 */
@@ -1758,6 +1781,7 @@ void app_set_folded_groups(App *app, const StrList *names)
 /* ---- Free hook ---- */
 
 void app_dock_free(App *app)
+    app_close_move_preview(app);
 {
     tkc_after_cancel(app->tk, &app->play_after_id);
     tkc_after_cancel(app->tk, &app->live_after_id);

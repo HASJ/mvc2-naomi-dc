@@ -2106,6 +2106,71 @@ void suite_app_dock(void)
     test_frame_field_applies_on_focus_loss();
     test_unusable_frame_value_turns_the_field_red();
     test_playback_keys_move_the_frame();
+static void test_whole_move_preview_preserves_raw_editor(void)
+{
+    int errors = 0;
+    App *app = app_test_open(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(app_test_load_char(app, 0x05));
+    /* An unselected recipe must not leave an invocable stale preview. */
+    const EdMove *saved_move = app->current_editor_move;
+    app->current_editor_move = NULL;
+    app_move_preview_summary(app, NULL);
+    TKC(app->tk, app->btn_preview_move, "instate", "disabled");
+    CHECK_STR_EQ(tkc_result(app->tk), "1");
+    TKC(app->tk, app->btn_preview_move, "invoke");
+    CHECK_INT_EQ(app_move_preview_total(app), 0);
+    app->current_editor_move = saved_move;
+    const EdMove *move = pick_move_dd(app, "Hypers", "sp_legion", NULL, NULL, NULL);
+    if (move) {
+        const ActionEntry *action = app->current_action;
+        size_t frame = app->current_frame_idx;
+        CGFrame *raw = app_current_frame(app);
+        TKC(app->tk, app->btn_preview_move, "invoke");
+        CHECK_INT_EQ(app_move_preview_total(app), 209);
+        CHECK_INT_EQ(app_move_preview_tick(app), 0);
+        app_move_preview_seek(app, 160);
+        CHECK_INT_EQ(app_move_preview_tick(app), 160);
+        app_move_preview_seek(app, 9999);
+        CHECK_INT_EQ(app_move_preview_tick(app), 208);
+        app_move_preview_seek(app, -1);
+        CHECK_INT_EQ(app_move_preview_tick(app), 0);
+        CHECK(app->current_action == action);
+        CHECK_INT_EQ(app->current_frame_idx, frame);
+        CHECK(app_current_frame(app) == raw);
+        app_close_move_preview(app);
+        CHECK_INT_EQ(app_move_preview_total(app), 0);
+        CHECK_INT_EQ(app_move_preview_tick(app), -1);
+        TKC(app->tk, app->btn_preview_move, "instate", "!disabled");
+        CHECK_STR_EQ(tkc_result(app->tk), "1");
+        TKC(app->tk, app->btn_preview_move, "invoke");
+        CHECK_INT_EQ(app_move_preview_total(app), 209);
+        CHECK(app_test_load_char(app, 0x0d));
+        CHECK_INT_EQ(app_move_preview_total(app), 0);
+    }
+    CHECK(app_test_load_char(app, 0x00));
+    move = pick_move_dd(app, "Assists", NULL, NULL, NULL, "alpha");
+    if (move) {
+        CHECK(move->row == NULL);
+        const ActionEntry *action = app->current_action;
+        size_t frame = app->current_frame_idx;
+        CGFrame *raw = app_current_frame(app);
+        TKC(app->tk, app->btn_preview_move, "instate", "!disabled");
+        CHECK_STR_EQ(tkc_result(app->tk), "1");
+        TKC(app->tk, app->btn_preview_move, "invoke");
+        CHECK_INT_EQ(app_move_preview_total(app), 85);
+        app_move_preview_seek(app, 9999);
+        CHECK_INT_EQ(app_move_preview_tick(app), 84);
+        CHECK(app->current_action == action);
+        CHECK_INT_EQ(app->current_frame_idx, frame);
+        CHECK(app_current_frame(app) == raw);
+        app_close_move_preview(app);
+        CHECK_INT_EQ(app_move_preview_total(app), 0);
+    }
+    app_test_close(app, &errors);
+}
+
     test_playback_keys_leave_a_number_field_alone();
     test_preview_uses_runtime_zero_and_hold_durations();
     test_playback_skips_zero_duration_rows();
@@ -2141,3 +2206,4 @@ void suite_app_dock(void)
     test_a_split_animation_shows_its_later_declaration();
     test_a_regular_sequence_shows_only_its_own_frames();
 }
+    test_whole_move_preview_preserves_raw_editor();
