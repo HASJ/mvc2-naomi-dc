@@ -350,7 +350,9 @@ partners that come in: the variable counter's (`src/pl_team.c:822-824`) and the 
 `team_type` 6 (`src/pl_team.c:911-914`). A character's own hyper combo can set it too, as Ryu's Shinkuu Hadouken does
 when `team_type` is 6 (`src/s_pl00.c:1491-1496`).
 
-The flash is a work in `W_PLS_ST` (`src/hyper_ef.c:15`). It counts `timer0` down from 44, and at the end it gives each
+The flash is a work in `W_PLS_ST` (`src/hyper_ef.c:15`). Its normal initialization sets `timer0` to 44; the move
+routine returns while `--timer0 >= 0`, so an uninterrupted countdown takes 45 calls, not 44. This is separate from
+the fighter's own routine time, and the fighter's jump-coded animation frames can advance during it. At the end it gives each
 fighter of the other side 10 frames of hit stop, unless that fighter is being thrown, and ends the freeze with
 `pl_hyper_stop_clr` (`src/hyper_ef.c:68-72`, `src/hyper_ef.c:84-101`). The freeze also ends early when its fighter
 leaves `N_SUPER` and `N_CHANGE` (`pl_hyper_stop_ck`, `src/pl_sub.c:1582`).
@@ -473,6 +475,13 @@ static Sint8 hp_tbl[4] = { -1, -1, -1, -1 } ;	/* after a heavy: nothing */
 So the medium attack is a second press of a light button during a light attack that touched. That one table is both the
 chain combo system and the answer to having four attack buttons for six strengths.
 
+The table's elements are signed eight-bit values (`Sint8`), so `0xff` represents -1, not attack 255. Several
+characters select their chain table through an array of pointers to individual four-element tables. The pointer
+identifies the current attack's legal continuations, and can change as the attack progresses. A target combo therefore
+depends on the actual contact, frame's cancel flags, current attack number, table and next input at the time of the
+cancel. The total duration of a target combo cannot be obtained by adding the complete durations of its component
+normals: a successful cancel interrupts the preceding attack before its ordinary recovery ends.
+
 **Per-move normal cancel rules (mod).** `pl_nml_atck_ck` (`src/pl_act.c`) is the one place a normal cancels into
 another normal; the attack routines call it each frame (`act_nml_atck` in `pl_main.c`). It runs only while the fighter
 is in `N_NML_ATCK`, has hit or been blocked (`hit_flag`), and the current animation frame does not carry `CG_ATCK_NG`.
@@ -550,6 +559,13 @@ A fighter never switches itself. It writes a request number into `change_req`, a
   (`vital_red_wait`). The landing is in `act_change_assist_move` (`src/pl_main.c:1673-1691`): the partner falls by its
   own speeds, and when it reaches the ground it stands (`Char_Stand` 0). If the point fighter is being thrown or hit by
   then (`routine_1` at `PL_CAUGHT` or above), the partner only stands and never attacks.
+  The entrance starts with `pl_assist_in_set`, `Char_Jump` 1 and `stun_cnt = 80` (`src/pl_main.c`,
+  `act_change_assist_init`). On landing the routine zeroes both speed and acceleration in X and Y before invoking
+  the character's assist slot. The attack itself is only one part of the visit. In `act_change_assist_end`, the
+  partner stands on the ground in `Char_Change` 4 with `timer0 = 40`, or 120 when `pl_active_tag_out_ck` succeeds;
+  the latter branch also clears `catch_ng_timer` and sets `dm_flag = -128`. Subsequent calls step the animation;
+  when `--timer0 < 0`, the routine requests the next change stage (`change_type = 2`). Neither wait is part of
+  the attack's own animation duration.
 - **Snapback.** Down, down-forward, forward and an assist button, for one gauge level (`pl_snapback_ck`). If it hits,
   the fighter it struck is sent off the screen and the partner the button chose comes in instead.
 - **Variable counter.** While guarding: back, down-back, down and an assist button, for one gauge level
@@ -632,6 +648,10 @@ A hyper combo is a special move with three differences:
 The move's first step calls `pl_hyper_start` (`src/pl_sub.c`), which takes the gauge (`pl_gauge_sub`), starts the flash
 and the sounds, darkens the other fighters' palettes and sets the freeze described earlier.
 
+`COM_ALL_SW` commands use the pair of buttons together, so a routine that does not distinguish the individual
+strengths has no separate light and heavy hyper. This does not rule out distinct ground/air, form, command or
+directional branches: the routine and its command table decide which paths exist.
+
 ### Animation: the script is the move
 
 Every animation is a list of frames in the character's `data/char_XX.c`, grouped by kind.
@@ -705,6 +725,27 @@ count of their own:
   (`src/s_pl11.c:1766-1767`).
 - **A landing.** An air move usually ends when the fighter touches the ground (next section).
 
+Two examples show why a single displayed pose may cover many more ticks than its `CG_FRAME.ctr`:
+
+- **Strider's Legion.** `legion_wait` sets `timer0 = 111` when it encounters the animation's `cg_type` signal
+  and starts the hyper flash. `legion_move` keeps stepping the animation, summons the animals at further
+  `cg_type` signals, and on timer expiry switches to a separate 40-tick countdown in `legion_keep`. Only when
+  that countdown expires does it select `Char_Super` 33 for the ending (`src/s_pl05.c`, `legion_wait`,
+  `legion_move`, `legion_keep`, `legion_end`). These are successive phases of the same command. The repeated
+  pose, summon window and post-summon hold are not separate moves.
+- **Hulk's Gamma Crush.** `crush_jump` starts a 24-tick rise; `crush_rise` steps the animation and the physics,
+  then stops the speeds and sets a 10-tick turn timer. `crush_turn` counts this timer without calling
+  `pl_char_move`, so the existing pose remains on screen. At expiry it selects one of three descent animations
+  according to a new directional press or the opponent's position, and creates the falling attack's shots
+  (`src/s_pl0d.c`, `crush_jump`, `crush_rise`, `crush_turn`; `data/char_0d.c`, `pl0d_super_00_loop`). The loop
+  and held pose belong to the same move; the shots have their own lifetime and attack boxes.
+
+A runtime animation timeline must follow the actual routine, including a repeated visit to a row, a tick on which
+the routine does not step the animation, and transitions to other animation groups. Equal sprites alone do not
+mean equal animation rows: their boxes, flags and other fields may differ. The raw `ctr` remains an editable
+script value, not a measurement of the whole time the pose is visible. The number of game ticks is also distinct
+from the number of rendered pictures under the speed rule described above.
+
 ### Air moves and landing
 
 A fighter in the air moves by `pos += spd`, then `spd += acc`, once in each call of its routine. Ryu's air Tatsumaki
@@ -718,6 +759,35 @@ The jump's own landing is `pl_land_ck` and `pl_land_set` (`src/pl_act.c:1043-106
 forward or back (`jump_dir` -1, 0 or 1, `src/pl_act.c:1381-1383`). One exception makes a missed air attack cost more: in `N_NML_ATCK`, when `hit_flag` is clear
 and the opponent has not guarded (`guard_cnt` 0), the landing line is 20 dots below the ground
 (`src/pl_act.c:1049-1052`). The fighter falls those 20 dots before it lands.
+
+An air attack inherits the jump's position, velocity and acceleration at the instant of the command. Its duration
+can therefore depend on jump direction, height, timing of the input, flight state and whether the attack connects.
+Starting every air move at an arbitrary height with zero vertical speed does not reproduce a normal jump.
+
+**Strider's wall follow-ups.** Kabe Hari Tsuki aims at the camera-relative wall: `kabe_init` calculates X speed
+from the wall position and a divisor of 32, and chooses Y speed by punch strength. `kabe_jump` checks landing
+first, then waits for the countdown to pass below zero and for the appropriate `wall_flag` bit. After the cling
+animation, `kabe_stick` sets `timer0 = 300`, and `sp_stick` uses `timer1` to dispatch waiting, climbing, descending,
+punch, kick, dash, sliding kick or release. The input in `stick_wait_move` chooses the branch; BACK followed by
+FORWARD within the command timer selects dash (`pl05_kdash_ck_back`, `pl05_kdash_ck_forward`). The dash chooses
+the other camera wall, sets `leap_timer = 32`, and needs both the decremented timer below zero and actual wall
+contact before changing facing and playing the cling animation. Finishing that animation resets the cling timer
+to 240 (`src/s_pl05.c`, `stick_dash_start`, `stick_dash_jump`, `stick_dash_stick`). Follow-up duration thus depends
+on a valid prior wall state, input, and geometry, not merely the duration of the selected `Char_Extra` animation.
+
+### Throws and the caught fighter
+
+An ordinary throw starts with the character's reach/command check through `pl_tbl_catch_ck` and the shared
+`pl_catch_set` (`src/pl_act.c`). The latter links both fighters through `catch_w` and `catch_pair.w`, calls the
+character's catch-set slot, puts the thrower in `PL_CATCH` / `N_CATCH` and the victim in `PL_CAUGHT` / `N_CAUGHT`,
+resets their routine steps, and initializes the victim's catch fields. A special grab uses `pl_sp_catch_set`, which
+links and initializes the victim without replacing the attacker's special routine with the ordinary catch state.
+
+During an ordinary throw, `pl_catch` dispatches the thrower's `TBL_CATCH` routine. `pl_caught` handles escape,
+release and victim-specific `catch_type` movement; while the pair is held, it can call the thrower's `TBL_HOLD`
+slot on the victim (`src/pl_main.c`). A throw is consequently an interaction between two works, not just the
+thrower's animation script. A faithful reconstruction needs a reachable catch, a defined opponent state and the
+actual hold/release path, including any escape or hit-stop assumptions.
 
 ---
 
