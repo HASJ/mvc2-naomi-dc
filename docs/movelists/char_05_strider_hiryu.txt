@@ -59,9 +59,9 @@ Specials
   Warp (Teleport) (HK)              | 421+HK       | -  | -   | 66  | -      | -   | [M] | Invuln:18-32F
   Gram (LP)                         | 623+LP       | 22 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
   Gram (HP)                         | 623+HP       | 22 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
-  Low Gram (LK)                     | 623+LK       | 20 | 4   | 35  | Launch | -13 | [M] | Wall Bounce,Calc:Act/Rec/Blk
+  Low Gram (LK)                     | 623+LK       | 20 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
   Low Gram (HK)                     | 623+HK       | 20 | 4   | 35  | Launch | -13 | [M] | Wall Bounce,Calc:Act/Rec/Blk
-  Air Gram (LP)                     | air 623+LP   | 19 | 4   | 36  | Launch | -13 | [M] | Wall Bounce
+  Air Gram (LP)                     | air 623+LP   | 19 | 4   | 36  | Launch | -13 | [M] |
   Air Gram (HP)                     | air 623+HP   | 19 | 4   | 36  | Launch | -13 | [M] | Wall Bounce
   Kabe Hari Tsuki (LP)              | 214+LP       | -  | -   | 52  | -      | -   | [M] | Stance,Dur:300F
   Kabe Hari Tsuki (HP)              | 214+HP       | -  | -   | 52  | -      | -   | [M] | Stance,Dur:300F

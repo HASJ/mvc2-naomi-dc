@@ -36,9 +36,9 @@ MOVE	SPEC	Warp (Teleport) (LK)	421+LK	-	-	66	-	-	M	Invuln:18-32F
 MOVE	SPEC	Warp (Teleport) (HK)	421+HK	-	-	66	-	-	M	Invuln:18-32F
 MOVE	SPEC	Gram (LP)	623+LP	22	4	35	Launch	-13	M	Calc:Act/Rec/Blk
 MOVE	SPEC	Gram (HP)	623+HP	22	4	35	Launch	-13	M	Calc:Act/Rec/Blk
-MOVE	SPEC	Low Gram (LK)	623+LK	20	4	35	Launch	-13	M	WB,Calc:Act/Rec/Blk
+MOVE	SPEC	Low Gram (LK)	623+LK	20	4	35	Launch	-13	M	Calc:Act/Rec/Blk
 MOVE	SPEC	Low Gram (HK)	623+HK	20	4	35	Launch	-13	M	WB,Calc:Act/Rec/Blk
-MOVE	SPEC	Air Gram (LP)	air 623+LP	19	4	36	Launch	-13	M	WB
+MOVE	SPEC	Air Gram (LP)	air 623+LP	19	4	36	Launch	-13	M	
 MOVE	SPEC	Air Gram (HP)	air 623+HP	19	4	36	Launch	-13	M	WB
 MOVE	SPEC	Kabe Hari Tsuki (LP)	214+LP	-	-	52	-	-	M	Stance,Dur:300F
 MOVE	SPEC	Kabe Hari Tsuki (HP)	214+HP	-	-	52	-	-	M	Stance,Dur:300F

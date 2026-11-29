@@ -320,7 +320,7 @@ Input `air 236+LK`, status OK.
 | st | 17 | 17 |  |
 | act | 8 | 9 | +1 |
 | rec | - | 20 |  |
-| hit | Launch | Launch |  |
+| hit | KD | Launch |  |
 | blk | - | -16 |  |
 - code timer: `jexcalibur_start:2796 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}`
 

@@ -643,7 +643,7 @@
       "st": "17",
       "act": "8",
       "rec": "-",
-      "hit": "Launch",
+      "hit": "KD",
       "blk": "-"
     },
     "measured": {
@@ -654,7 +654,8 @@
       "blk": "-16"
     },
     "deltas": {
-      "act": 1
+      "act": 1,
+      "hit": null
     },
     "note": "",
     "code_timers": [
