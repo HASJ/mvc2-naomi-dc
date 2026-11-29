@@ -88,6 +88,7 @@ int main(int argc, char **argv)
 {
     const char *repo = NULL;
     int char_id = 0;
+    bool char_given = false;
     StrList unknown = {0};
     bool options_done = false;
     for (int i = 1; i < argc; i++) {
@@ -143,6 +144,8 @@ int main(int argc, char **argv)
         } else if (!read_char_id(value, &char_id)) {
             strlist_free(&unknown);
             return usage_error("argument --char: invalid <lambda> value: '%s'%s", value, "");
+        } else {
+            char_given = true;
         }
     }
     if (unknown.n) {
@@ -153,5 +156,5 @@ int main(int argc, char **argv)
         return rc;
     }
     strlist_free(&unknown);
-    return app_run_gui(repo, char_id);
+    return app_run_gui(repo, char_id, char_given);
 }

@@ -1112,7 +1112,7 @@ static char *full_path(const char *path)
 
 char *app_find_repo_root(const char *start)
 {
-    if (start && is_repo(start)) return util_xstrdup(start);
+    if (start) return *start && is_repo(start) ? util_xstrdup(start) : NULL;
     char *cands[3] = {NULL, NULL, NULL};
     char exe[MAX_PATH * 2];
     DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
@@ -1157,7 +1157,7 @@ static int startup_show(void)
     return (si.dwFlags & STARTF_USESHOWWINDOW) ? si.wShowWindow : SW_SHOWDEFAULT;
 }
 
-int app_run_gui(const char *repo_root, int char_id)
+int app_run_gui(const char *repo_root, int char_id, bool char_given)
 {
     void (*old_hook)(const char *) = util_die_hook;
     util_die_hook = die_attach; /* a callback's die goes to the Tkc's error handler instead (tkc.h) */
@@ -1165,7 +1165,10 @@ int app_run_gui(const char *repo_root, int char_id)
     if (!root_path) {
         app_attach_console(stderr);
         util_die_hook = old_hook;
-        fprintf(stderr, "move_editor: Could not locate mvc2-naomi-dc repository root.\n");
+        if (repo_root)
+            fprintf(stderr, "move_editor: Invalid explicit repository root: %s\n", repo_root);
+        else
+            fprintf(stderr, "move_editor: Could not locate mvc2-naomi-dc repository root.\n");
         return 1;
     }
     session_enable_dpi_awareness(NULL); /* before the first Tk window exists, or Windows has already scaled us */
@@ -1214,7 +1217,7 @@ int app_run_gui(const char *repo_root, int char_id)
         app->state_path = NULL;
     }
     /* a character named on the command line beats the remembered one */
-    if (char_id != 0x00) app_load_char(app, char_id, false);
+    if (char_given) app_load_char(app, char_id, false);
     tkc_mainloop(tk);
     app_free(app);
     tkc_free(tk);

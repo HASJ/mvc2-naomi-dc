@@ -1683,8 +1683,15 @@ static void test_the_repository_is_found(void)
     char *got = app_find_repo_root(test_root());
     CHECK_STR_EQ(got, test_root());
     free(got);
-    /* a folder that is no repository: the program's folder, the working folder (the tests run from the repository) */
+    /* Explicit invalid roots must not fall back to an unrelated repository. */
     got = app_find_repo_root(test_tmp());
+    CHECK(got == NULL);
+    free(got);
+    got = app_find_repo_root("");
+    CHECK(got == NULL);
+    free(got);
+    /* Discovery is permitted only when the option is omitted. */
+    got = app_find_repo_root(NULL);
     CHECK(got != NULL);
     if (got) {
         char *inc = util_path_join(got, "include/fighter.h");

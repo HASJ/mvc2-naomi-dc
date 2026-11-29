@@ -208,8 +208,8 @@ extern const char *const APP_WORKSPACE_TITLES[5];
 /* The function the theme reads Windows' app setting with (theme_new's third argument); NULL, the default, is
  * theme_windows_uses_dark. Set it before app_new: the tests give a fake. */
 extern bool (*app_theme_uses_dark)(void);
-/* find_repo_root: start when it holds data/ and include/fighter.h, else the folder three above the program's, the
- * working folder, or its mvc2-naomi-dc; malloc'ed; NULL when none is found. */
+/* find_repo_root: an explicit start must hold data/ and include/fighter.h. Only NULL enables discovery from the
+ * executable or working directory; malloc'ed; NULL when none is found. */
 char *app_find_repo_root(const char *start);
 /* MoveEditorApp(root, repo): builds the window on tk, reads no state. A Tcl error is util_die("tk: ..."). */
 App *app_new(Tkc *tk, const char *repo_root);
@@ -230,9 +230,9 @@ bool app_save_state(App *app);        /* false when state_path is NULL or the fi
  * it. */
 PyJson *app_restore_state(App *app, const PyJson *state);
 /* run_gui: finds the repository, makes the process DPI aware, opens the window, restores the state, applies char_id
- * when it is not 0, and runs the main loop. 0 when the window was closed; 1 when no repository was found or Tk could
+ * when char_given is true, and runs the main loop. 0 when the window was closed; 1 when no repository was found or Tk could
  * not start (a line on stderr). */
-int app_run_gui(const char *repo_root, int char_id);
+int app_run_gui(const char *repo_root, int char_id, bool char_given);
 /* A program of the GUI subsystem started from a console without a redirection has no standard handles: stream (stdout
  * or stderr) is reopened on the console of the parent, when it has one. Nothing when the handle exists. */
 void app_attach_console(FILE *stream);
