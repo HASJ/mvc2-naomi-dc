@@ -272,14 +272,21 @@ void app_open_move_preview(App *app)
         snprintf(note, sizeof note, "%dF modeled combo | guarded prerequisite attacks, final whiff | attacker-only playback",
                  model.total);
     if (model.air_throw_button)
-        snprintf(note, sizeof note, "%dF modeled air throw (%s) | paired neutral jumps with Ryu, forward throw, no escape | attacker-only playback",
+        snprintf(note, sizeof note, "%dF modeled air throw (%s) | paired jumps with Ryu, forward throw, no escape | attacker-only playback",
                  model.total, model.air_throw_button == 1 ? "HP" : "HK");
-    if (ground_throw)
+    if (model.crouch_throw)
+        snprintf(note, sizeof note, "%dF modeled crouch throw (HK) | close standing Ryu, down-forward, no escape | attacker-only playback",
+                 model.total);
+    else if (ground_throw)
         snprintf(note, sizeof note, "%dF modeled forward throw | close standing Ryu, no escape | attacker-only playback",
                  model.total);
     if (model.sakura_form) {
         size_t used = strlen(note);
         snprintf(note + used, sizeof note - used, " | %s entry", model.sakura_form == 2 ? "Dark Sakura" : "Sakura");
+    }
+    if (model.zangief_mecha) {
+        size_t used = strlen(note);
+        snprintf(note + used, sizeof note - used, " | Mecha Zangief after Iron Body");
     }
     if (model.corner_whiff) {
         size_t used = strlen(note);

@@ -9,6 +9,7 @@
  *   - RrMachine.consts:  name -> SmapVal.i, the int64_t value of the constant (the Python's Mapping[str, int]);
  *   - RrMachine.ftabs:   routine name -> SmapVal.p, a `const StrMap *` from code_timing_local_tables (table name ->
  *                        StrList *), owned by code_timing's cache (the Python's ct._local_tables(fn), rr `ftables`);
+ *                        preview instead owns the full CTable maps, including multiple rows;
  *   - RrMachine.itabs:   routine name -> SmapVal.p, a `StrMap *` from csrc_parse_int_tables of the routine's text (table
  *                        name -> CItem *), malloc'ed and owned by the machine (free each with csrc_int_tables_free, then free);
  *   - RrMachine.pending: field name -> SmapVal.p, a `StrList *` of "file:line" texts, malloc'ed and owned by the map's
@@ -167,8 +168,9 @@ typedef struct RrVsSys {
     bool scr; /* ScrWork */
 } RrVsSys;
 typedef struct RrTbl {
-    char kind;              /* 'f' fn, 'i' int, 'p' read-only preview pointer */
+    char kind;              /* 'f' fn, 'F' fn matrix, 'i' int, 'p' read-only preview pointer */
     const StrList *fn_rows; /* kind 'f': the names, owned by the table reader's cache */
+    const CRowVec *fn_matrix; /* kind 'F': rows owned by the preview table cache */
     const CItem *int_rows;  /* kinds 'i'/'p': a CItem list (text NULL), owned by its reader */
     int64_t offset;         /* 'p': element offset, including one past end */
     int bits;               /* 'p': signed pointee width, 0 before typed assignment */
@@ -328,10 +330,14 @@ struct RrMachine {
     float preview_corner_eye_x;
     RrWork *preview_wall_target; /* non-boss target identity only; no geometry */
     RrWork *preview_combo_target; /* ordinary blocking rival, no geometry */
+    RrWork *preview_hop_target; /* hop kick's target catch-inhibit timer */
     RrWork *preview_throw_target;
     const FdPlDatCharData *preview_throw_data;
     bool preview_throw_released;
+    int64_t preview_throw_damage_bound;
     bool preview_throw_air;
+    bool preview_throw_crouch;
+    unsigned preview_throw_renda;
     bool preview_assist; /* partner input is released */
     bool preview_assist_init; /* executing the actual assist selection routine */
     bool preview_release_after_command;
@@ -582,6 +588,7 @@ typedef struct RrRunOpts {
     unsigned preview_range; /* explicit normal-entry range scenario */
     unsigned preview_wall_action;
     bool preview_corner_whiff;
+    bool preview_zangief_mecha;
     float preview_wall_height; /* ground-relative height at first eligible LP wall contact */
     int64_t preview_wall_timer; /* remaining timer after first idle command tick */
     const FdPlDatCharData *preview_throw_opponent;

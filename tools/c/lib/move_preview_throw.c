@@ -33,10 +33,22 @@ static MovePreviewStatus build_throw(const char *repo_root, const char *source_r
     /* The additional routes begin before any install or special history. */
     if (air && (data->char_id == 0x01 || data->char_id == 0x08 ||
                 data->char_id == 0x0d || data->char_id == 0x1c ||
-                data->char_id == 0x26 || data->char_id == 0x31)) {
+                data->char_id == 0x26 || data->char_id == 0x31 ||
+                data->char_id == 0x1d || data->char_id == 0x0f ||
+                data->char_id == 0x17 || data->char_id == 0x24 ||
+                data->char_id == 0x2e || data->char_id == 0x33 ||
+                data->char_id == 0x14 || data->char_id == 0x15 ||
+                data->char_id == 0x21 || data->char_id == 0x25 ||
+                data->char_id == 0x12)) {
         opts.preview_fresh_entry = true;
         opts.act_st.present = true;
         opts.act_st.value = 3;
+    }
+    if (!air && button==2 && ((data->char_id==1 && catch_no==2) ||
+                             (data->char_id==6 && catch_no==1))) {
+        opts.preview_fresh_entry=true;
+        opts.act_st.present=true;
+        opts.act_st.value=6;
     }
     opts.preview_throw_opponent = &target;
     opts.preview_throw_button = button;
@@ -48,6 +60,9 @@ static MovePreviewStatus build_throw(const char *repo_root, const char *source_r
         out->air_throw_button=button;
         out->fresh_entry=opts.preview_fresh_entry;
     }
+    if (ok && !air && button==2 && ((data->char_id==1 && catch_no==2) ||
+                                   (data->char_id==6 && catch_no==1)))
+        out->crouch_throw=true;
     if (!ok && reason) {
         const char *msg = "The routine model could not determine the complete throw.";
         for (size_t i = code_timing_unknown_log.n; i > log_start; i--) {
@@ -99,9 +114,26 @@ MovePreviewStatus move_preview_build_extra_throw(const char *repo_root, const ch
         {0x1c,"j.2/4/6+HP",1,1},
         {0x26,"j.4/6+HP",1,1},
         {0x31,"j.4/6+HP/HK",2,2},
+        {0x1d,"j.2/4/6+HP",1,1},
+        {0x0f,"j.4/6+HP/HK",1,2},
+        {0x17,"j.2/4/6+HK",2,0},
+        {0x24,"j.4/6+HP/HK",1,2},
+        {0x2e,"j.4/6+HP",1,1},
+        {0x33,"j.4/6+HP",1,1},
+        {0x14,"j.4/6+HP",1,2},
+        {0x15,"j.4/6+HP",1,0},
+        {0x21,"j.4/6+HP",1,2},
+        {0x25,"j.2/4/6+HP",1,2},
+        {0x12,"j.4/6+HK",2,2},
     };
     *out=(MovePreview){0};
     if (reason) *reason=NULL;
+    if (data && row && row->input) {
+        if (data->char_id==1 && !strcmp(row->input,"3+HK"))
+            return build_throw(repo_root,source_root,data,2,2,false,out,reason);
+        if (data->char_id==6 && !strcmp(row->input,"1/3+HK"))
+            return build_throw(repo_root,source_root,data,1,2,false,out,reason);
+    }
     if (data && row && row->input) for (size_t i=0;i<sizeof paths/sizeof *paths;i++) {
         if (data->char_id==paths[i].id && !strcmp(row->input,paths[i].input))
             return build_throw(repo_root,source_root,data,paths[i].no,paths[i].button,true,out,reason);

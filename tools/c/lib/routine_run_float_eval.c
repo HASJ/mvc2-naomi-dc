@@ -465,6 +465,14 @@ static RrStatus fe_bin(Fe *e, const RrExpr *n, CalcVal *out)
         return fe_move_pointer(e->m, a.u.fref, b.u.i, op[0] == '-', out);
     }
     if (!is_flt(a) && !is_flt(b)) {
+        /* shinkuu_shot tests its beam constructor's returned pointer
+         * against zero. Float arguments do not make that a float result. */
+        if (e->m->preview && e->m->data->char_id == 0x00 &&
+            !strcmp(e->fn->name, "shinkuu_shot") && !strcmp(op, "==") &&
+            a.kind == CV_WORK && b.kind == CV_INT && b.u.i == 0) {
+            *out = calc_int(0);
+            return RS_OK;
+        }
         if (a.kind == CV_NONE || b.kind == CV_NONE) {
             *out = calc_none();
             return RS_OK;
@@ -546,7 +554,13 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         *out = calc_none();
         return RS_OK;
     }
-    if (smap_get(&m->hooks->calls, name, NULL) || smap_get(m->funcs, name, NULL)) {
+    /* These source constructors take Float offsets. Run the normal shot
+     * dispatcher with the actual arguments, including their side effects. */
+    bool beam_set = m->preview &&
+        ((!strcmp(name, "shl00_01_set") && m->data->char_id == 0x00 && n->n == 4) ||
+         (!strcmp(name, "shl1e_01_set") && m->data->char_id == 0x1e && n->n == 4) ||
+         (!strcmp(name, "shl22_01_set") && m->data->char_id == 0x22 && n->n == 3));
+    if (beam_set || smap_get(&m->hooks->calls, name, NULL) || smap_get(m->funcs, name, NULL)) {
         CalcVal *args = util_xcalloc(n->n ? n->n : 1, sizeof *args);
         for (size_t i = 0; i < n->n && st == RS_OK; i++) st = fe_ev(e, n->items[i], &args[i]);
         for (size_t i = 0; i < n->n && st == RS_OK; i++)
@@ -662,6 +676,19 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             }
             if ((st = rrf_num(v)) != RS_OK || (st = rrf_fset(m, obj.u.work, name, v)) != RS_OK) return st;
             *out = rrf_fget(m, obj.u.work, name);
+            return RS_OK;
+        }
+        /* The beam head stores the two Float offsets in its obj_mtx
+         * overlay. Keep single precision without changing generic local
+         * storage (which is deliberately integer-only in strict mode). */
+        if (m->preview && m->fx && m->fx->cur_file && obj.kind == CV_LOCAL &&
+            obj.u.local->work != m->fighter && (!strcmp(name, "x") || !strcmp(name, "y")) &&
+            (!strcmp(m->fx->cur_file->stem, "shl00_01") ||
+             !strcmp(m->fx->cur_file->stem, "shl1e_01") ||
+             !strcmp(m->fx->cur_file->stem, "shl22_01"))) {
+            if (v.kind != CV_NONE && (st = to_f32_val(v, &v)) != RS_OK) return st;
+            calc_map_set(obj.u.local->work->local, calc_sym(name), v);
+            *out = v;
             return RS_OK;
         }
         if ((st = rrf_to_int(v, &iv)) != RS_OK || (st = routine_run_write(m, obj, name, iv)) != RS_OK) return st;
@@ -1318,6 +1345,48 @@ static RrStatus c_preview_turn_ck(const RrCall *self, RrMachine *m, RrWork *w,
     return st;
 }
 
+/* pl_act.c:934-939: no crouch transition for an airborne fighter or
+ * a released DOWN direction. The crouch action itself is outside
+ * the selected attack's timeline and is not simulated here. */
+static RrStatus c_preview_crouch_ck(const RrCall *self, RrMachine *m, RrWork *w,
+                                   const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self;
+    if (!m->preview || w != m->fighter || n != 1 ||
+        !routine_run_is_work(a[0]) || a[0].u.work != w)
+        return rr_unknown("pl_crouch_ck requires a preview fighter");
+    CalcVal stance, held;
+    RrStatus st = routine_run_read(m, a[0], calc_sym("pl_stance"), &stance);
+    if (st != RS_OK) return st;
+    if (stance.kind != CV_INT) return rr_unknown("pl_crouch_ck has unknown stance");
+    if (stance.u.i != STANCE_AIR) {
+        st = routine_run_read(m, a[0], calc_sym("pl_new_lvbt"), &held);
+        if (st != RS_OK) return st;
+        if (held.kind != CV_INT || (held.u.i & 0x1000))
+            return rr_unknown("pl_crouch_ck would enter an unmodeled crouch action");
+    }
+    *out = calc_int(0);
+    return RS_OK;
+}
+
+/* pl_act.c:324-329 checks the raw held UP direction. Released UP
+ * does not transition to a new jump; refuse the transition otherwise. */
+static RrStatus c_preview_jump_ck(const RrCall *self, RrMachine *m, RrWork *w,
+                                 const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self;
+    if (!m->preview || w != m->fighter || n != 1 ||
+        !routine_run_is_work(a[0]) || a[0].u.work != w)
+        return rr_unknown("pl_jump_ck requires a preview fighter");
+    CalcVal held;
+    RrStatus st = routine_run_read(m, a[0], calc_sym("pl_new_lvbt"), &held);
+    if (st != RS_OK) return st;
+    if (held.kind != CV_INT || (held.u.i & 0x2000))
+        return rr_unknown("pl_jump_ck would enter an unmodeled jump action");
+    *out = calc_int(0);
+    return RS_OK;
+}
+
 static RrStatus c_brake_stop(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *a, size_t n, CalcVal *out)
 {
     CalcVal ax = rrf_fget(m, w, "acc.x"), sx = rrf_fget(m, w, "spd.x"), p, c;
@@ -1411,6 +1480,8 @@ void routine_run_float_install(RrHooks *h)
     routine_run_hooks_set_call(h, "pl_brake_set", c_brake_set, NULL);
     routine_run_hooks_set_call(h, "pl_brake_stop", c_brake_stop, NULL);
     routine_run_hooks_set_call(h, "pl_turn_ck", c_preview_turn_ck, NULL);
+    routine_run_hooks_set_call(h, "pl_crouch_ck", c_preview_crouch_ck, NULL);
+    routine_run_hooks_set_call(h, "pl_jump_ck", c_preview_jump_ck, NULL);
     routine_run_hooks_set_call(h, "RATE_CLR_X", c_rate_clr_x, NULL);
     smap_del(&h->inert, "pl_brake_set");
     smap_del(&h->inert, "pl_brake_stop");

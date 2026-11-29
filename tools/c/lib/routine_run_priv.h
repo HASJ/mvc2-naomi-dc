@@ -43,6 +43,7 @@ RrStatus rr_char_set(RrMachine *m, RrWork *w, int64_t grp, int64_t no, int64_t f
 RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts);
 RrStatus rr_ground_throw_check(RrMachine *m, CalcVal *out);
 RrStatus rr_ground_throw_tick(RrMachine *m);
+RrStatus rr_ground_throw_damage(RrMachine *m);
 RrStatus rr_char_move(RrMachine *m, RrWork *w, int64_t *out);
 RrStatus rr_ev_int(RrMachine *m, const char *text, CalcMap *vars, const CFunc *fn, int64_t *out);
 RrStatus rr_run_main(RrMachine *m);

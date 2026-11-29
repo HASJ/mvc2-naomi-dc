@@ -530,6 +530,8 @@ static RrStatus rrx_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, Calc
 
 static const RrWorkOps rrx_work_ops = {rrx_work_set, rrx_work_engine_read};
 
+static void arena_map_cleanup(void *p) { smap_free(p); }
+
 RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
 {
     RrWork *ew = routine_run_work_new(m->arena, name, NULL);
@@ -549,7 +551,19 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
 
     sb_init(&own_name);
     sb_printf(&own_name, "%s.work", name);
-    wfx->own = routine_run_work_new(m->arena, calc_sym(own_name.s), &f->ltypes);
+    const StrMap *types = &f->ltypes;
+    if (m->preview && m->entry && !strcmp(m->entry, "sp_kikoushou") &&
+        !strcmp(f->stem, "shl1b_00")) {
+        /* SHL1B_00_LOCAL_W.char_no (line 9) is Uint16. The unrelated
+         * shl1b_00_10_tbl element's Uint8 char_no (line 757) must not
+         * truncate the effect's saved master animation to its low byte. */
+        StrMap *own_types = calc_arena_alloc(m->arena, sizeof *own_types);
+        smap_copy(own_types, types);
+        smap_set(own_types, "char_no", smap_val_i(ROUTINE_RUN_WIDTH(16, false)));
+        calc_arena_on_free(m->arena, arena_map_cleanup, own_types);
+        types = own_types;
+    }
+    wfx->own = routine_run_work_new(m->arena, calc_sym(own_name.s), types);
     sb_free(&own_name);
     return ew;
 }

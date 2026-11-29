@@ -29,8 +29,10 @@ typedef struct {
     bool strike_lk; /* Commando Strike's human LK variant */
     bool immediate_release; /* release buttons after the activation tick */
     unsigned sakura_form; /* 0 unspecified, 1 normal, 2 dark */
+    bool zangief_mecha; /* Iron Body form for reviewed corner entries */
     bool combo_guarded; /* prerequisite attacks connect on guard; final attack whiffs */
-    unsigned air_throw_button; /* 0 unspecified, 1 HP, 2 HK; paired neutral jumps */
+    unsigned air_throw_button; /* 0 unspecified, 1 HP, 2 HK; paired jumps */
+    bool crouch_throw; /* down-forward HK against standing Ryu */
 } MovePreview;
 
 typedef enum {

@@ -1,7 +1,9 @@
 /* Roster-wide replay regression. The frozen successful traces retain the
  * original 1248 signatures (including 17 Abyss entries) and append 490
  * independently captured playable-roster traces at the Stage 9 checkpoint.
- * This protects all 1721 modeled playable entries without expanding Abyss.
+ * The resumed inventory adds 11 more independently captured playable
+ * signatures; the next pass adds 41. This protects 1773 playable entries
+ * without expanding Abyss.
  * New successful traces are allowed; old ones must
  * retain the same ordered spans, durations, animation rows and sprite fields.
  * Capture mode is a standalone audit executable, never used by the tests. */

@@ -24,8 +24,10 @@ void move_preview_free(MovePreview *p)
     p->strike_lk = false;
     p->immediate_release = false;
     p->sakura_form = 0;
+    p->zangief_mecha = false;
     p->combo_guarded = false;
     p->air_throw_button = 0;
+    p->crouch_throw = false;
 }
 
 static bool append_tick(const FdPlDatCharData *data, const RrRunTick *t, MovePreview *out)
@@ -462,15 +464,52 @@ retry_scenarios:
             ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
         }
     }
-    if (!ok && !initial_opts.airborne && !initial_opts.assist_macro &&
+    bool corner_excalibur = data->char_id == 0x05 && initial_opts.airborne &&
+        !initial_opts.assist_macro && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(key), "sp_jexcalibur");
+    bool corner_powerbomb_assist = data->char_id == 0x01 && !initial_opts.airborne &&
+        initial_opts.assist_macro && !strcmp(initial_opts.assist_macro, "pl01_sp_powerbomb");
+    if (!ok && (corner_excalibur || corner_powerbomb_assist ||
+        (!initial_opts.airborne && !initial_opts.assist_macro &&
         key && pyjson_type(key) == PYJSON_STRING &&
-        (data->char_id == 0x07 || data->char_id == 0x39) &&
-        !strcmp(pyjson_get_str(key), "sp_weapon_x")) {
+        ((data->char_id == 0x01 &&
+          (!strcmp(pyjson_get_str(key), "sp_powerbomb") ||
+           !strcmp(pyjson_get_str(key), "sp_powerbomb@mecha") ||
+           !strcmp(pyjson_get_str(key), "sp_fab"))) ||
+         (data->char_id == 0x07 &&
+          (!strcmp(pyjson_get_str(key), "sp_weapon_x") ||
+           !strcmp(pyjson_get_str(key), "sp_barrage") ||
+           !strcmp(pyjson_get_str(key), "sp_barrage_x"))) ||
+         (data->char_id == 0x39 &&
+          (!strcmp(pyjson_get_str(key), "sp_weapon_x") ||
+           !strcmp(pyjson_get_str(key), "sp_berserker") ||
+           !strcmp(pyjson_get_str(key), "sp_berserker_x"))) ||
+         (data->char_id == 0x1e &&
+          (!strcmp(pyjson_get_str(key), "sp_ashura") ||
+           !strcmp(pyjson_get_str(key), "sp_ashura_b"))) ||
+         (data->char_id == 0x22 &&
+          !strcmp(pyjson_get_str(key), "sp_ashura_f")))))) {
         opts = initial_opts;
         opts.preview_fresh_entry = true;
         opts.preview_corner_whiff = true;
+        opts.preview_zangief_mecha = data->char_id == 0x01 && !corner_powerbomb_assist &&
+            !strcmp(pyjson_get_str(key), "sp_powerbomb@mecha");
+        opts.preview_jump = corner_excalibur;
+        /* Ashura accepts two punches or two kicks (s_pl1e.c:242-274,
+         * s_pl22.c:304-330). com_sw_set selects the pair and the heavy
+         * bit; neither catalog's LP/LK version label is a single press. */
+        if ((data->char_id == 0x1e || data->char_id == 0x22) && row->input) {
+            const char *pair = strrchr(row->input, '+');
+            if (pair && (!strcmp(pair, "+PP") || !strcmp(pair, "+KK"))) {
+                opts.preview_special_button = !strcmp(pair, "+PP") ? 1 : 2;
+                opts.level = (GenOptionalInt){true, 1};
+                /* s_pl22.c:304-315 selects pl22_sp_ashura_f (16). */
+                if (data->char_id == 0x22)
+                    opts.sp_type = (GenOptionalInt){true, 16};
+            }
+        }
         forward = false;
-        neutral_jump = false;
+        neutral_jump = corner_excalibur;
         for (int release = 0; release <= 1 && !ok; release++) {
             routine_run_result_free(&run);
             run = (RrRoutineRun){0};
@@ -504,6 +543,7 @@ retry_scenarios:
         out->strike_lk = ok && opts.preview_strike;
         out->immediate_release = ok && opts.preview_release_after_command;
         out->sakura_form = ok ? opts.preview_sakura_form : 0;
+        out->zangief_mecha = ok && opts.preview_zangief_mecha;
     }
     if (!ok && reason) {
         const char *msg = "The routine model could not determine a complete animation path.";

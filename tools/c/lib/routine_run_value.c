@@ -194,6 +194,13 @@ static bool tbl_eq(const RrTbl *a, const RrTbl *b)
     if (a == b) return true;
     if (a->kind != b->kind) return false;
     if (a->kind == 'f') return strlist_eq(a->fn_rows, b->fn_rows);
+    if (a->kind == 'F') {
+        if (a->fn_matrix == b->fn_matrix) return true;
+        if (!a->fn_matrix || !b->fn_matrix || a->fn_matrix->n != b->fn_matrix->n) return false;
+        for (size_t i = 0; i < a->fn_matrix->n; i++)
+            if (!strlist_eq(&a->fn_matrix->v[i], &b->fn_matrix->v[i])) return false;
+        return true;
+    }
     if (a->kind == 'p') return a->int_rows == b->int_rows && a->offset == b->offset && a->bits == b->bits;
     return citem_eq(a->int_rows, b->int_rows);
 }
@@ -271,12 +278,20 @@ static void put_tbl(StrBuf *sb, const RrTbl *t)
     if (t->kind == 'f') {
         arr = pyjson_new_array();
         for (size_t i = 0; t->fn_rows && i < t->fn_rows->n; i++) pyjson_arr_append(arr, pyjson_new_cstr(t->fn_rows->v[i]));
+    } else if (t->kind == 'F') {
+        arr = pyjson_new_array();
+        for (size_t i = 0; t->fn_matrix && i < t->fn_matrix->n; i++) {
+            PyJson *row = pyjson_new_array();
+            const StrList *names = &t->fn_matrix->v[i];
+            for (size_t j = 0; j < names->n; j++) pyjson_arr_append(row, pyjson_new_cstr(names->v[j]));
+            pyjson_arr_append(arr, row);
+        }
     } else {
         arr = t->int_rows ? citem_json(t->int_rows) : pyjson_new_array();
     }
     s = pyjson_dumps(arr, -1, false, true);
     if (t->kind == 'p') sb_printf(sb, "tbl:ptr%d+%lld", t->bits, (long long)t->offset);
-    else sb_puts(sb, t->kind == 'f' ? "tbl:fn" : "tbl:int");
+    else sb_puts(sb, t->kind == 'f' || t->kind == 'F' ? "tbl:fn" : "tbl:int");
     sb_puts(sb, s);
     free(s);
     pyjson_free(arr);
@@ -433,6 +448,10 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
         }
         if (m->preview_wall_target) {
             *out = routine_run_val_work(m->preview_wall_target);
+            return RS_OK;
+        }
+        if (m->preview_hop_target) {
+            *out = routine_run_val_work(m->preview_hop_target);
             return RS_OK;
         }
         *out = routine_run_val_opaque(routine_run_opaque_new(m->arena, target_w));

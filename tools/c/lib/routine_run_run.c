@@ -202,7 +202,11 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
         if (!m->main || !smap_get(m->funcs,m->main,&fv) ||
             code_timing_tree(fv.p,&tree) != CT_OK || !tree ||
             tree->kind != CTK_BLOCK ||
-            (tree->items.n && !(opts->airborne == 1 && opts->preview_fresh_entry)))
+            (tree->items.n && !(opts->preview_fresh_entry &&
+              (opts->airborne == 1 ||
+               (opts->preview_throw_button==2 &&
+                ((m->data->char_id==1 && opts->preview_throw_no==2) ||
+                 (m->data->char_id==6 && opts->preview_throw_no==1)))))))
             return rr_unknown("ground throw requires a reviewed empty character main");
         /* pl1c_tlocal_init clears both these members. No Hyper Mega
          * Man install or shake from prior damage in this fresh context. */
@@ -451,10 +455,26 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         code_timing_log(entry, "run: invalid wall follow-up context");
         return RS_OK;
     }
+    bool corner_excalibur = data->char_id == 0x05 && opts.airborne == 1 && opts.preview_jump &&
+        !opts.assist_init && !strcmp(entry, "sp_jexcalibur");
+    bool corner_powerbomb_assist = data->char_id == 0x01 && opts.assist_init &&
+        opts.assist_sp_type == 4 && !strcmp(entry, "pl01_sp_atck");
     if (opts.preview_corner_whiff && (!opts.preview || !opts.preview_fresh_entry ||
-        opts.airborne != 0 || !opts.has_facing || (opts.facing != 0 && opts.facing != 1) ||
-        opts.preview_wall_action || opts.preview_throw_opponent || opts.preview_combo || opts.normal_init || opts.assist_init ||
-        (data->char_id != 0x07 && data->char_id != 0x39) || strcmp(entry, "sp_weapon_x"))) {
+        (opts.airborne != 0 && !corner_excalibur) || !opts.has_facing || (opts.facing != 0 && opts.facing != 1) ||
+        opts.preview_wall_action || opts.preview_throw_opponent || opts.preview_combo || opts.normal_init ||
+        (opts.assist_init && !corner_powerbomb_assist) ||
+        !(corner_excalibur || corner_powerbomb_assist ||
+          (data->char_id == 0x01 &&
+           (!strcmp(entry, "sp_powerbomb") || !strcmp(entry, "sp_fab"))) ||
+          (data->char_id == 0x07 &&
+           (!strcmp(entry, "sp_weapon_x") || !strcmp(entry, "sp_barrage") ||
+            !strcmp(entry, "sp_barrage_x"))) ||
+          (data->char_id == 0x39 &&
+           (!strcmp(entry, "sp_weapon_x") || !strcmp(entry, "sp_berserker") ||
+            !strcmp(entry, "sp_berserker_x"))) ||
+          (data->char_id == 0x1e &&
+           (!strcmp(entry, "sp_ashura") || !strcmp(entry, "sp_ashura_b"))) ||
+          (data->char_id == 0x22 && !strcmp(entry, "sp_ashura_f"))))) {
         code_timing_log(entry, "run: invalid corner whiff context");
         return RS_OK;
     }
@@ -525,7 +545,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         float x = sign * (1280.0f - 320.0f + 285.0f - 2.0f * 128.0f * 1.6666666f);
         st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
         const char *floats[] = {"ground_y", "pos.y", "spd.x", "spd.y", "acc.x", "acc.y"};
-        for (size_t i = 0; i < sizeof floats / sizeof *floats && st == RS_OK; i++)
+        for (size_t i = 0; !corner_excalibur && i < sizeof floats / sizeof *floats && st == RS_OK; i++)
             st = rrf_fset(m, m->fighter, floats[i], calc_f32(0.0f));
         const char *flags[] = {"wall_flag", "wall_ng_timer", "wall_wide_timer", "fly_flag"};
         for (size_t i = 0; i < sizeof flags / sizeof *flags && st == RS_OK; i++)

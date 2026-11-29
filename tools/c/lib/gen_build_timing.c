@@ -1602,6 +1602,7 @@ run:
     rro.preview_throw_no = opts.preview_throw_no;
     rro.preview_wall_action = opts.preview_wall_action;
     rro.preview_corner_whiff = opts.preview_corner_whiff;
+    rro.preview_zangief_mecha = opts.preview_zangief_mecha;
     rro.preview_wall_height = wall_height;
     rro.preview_wall_timer = wall_timer;
     rro.preview_source_root = gen_build_src_root();
@@ -1677,6 +1678,19 @@ run:
             if (out->states.v[k].group == first.group && out->states.v[k].anim == first.anim)
                 first_state = k;
         }
+        /* The catalog's literal scan selects the team-hyper startup
+         * (6). The ordinary team_type=0 barrage_x_init selects 5. */
+        bool solo_barrage_x = opts.preview && opts.preview_corner_whiff &&
+            !opts.assist_macro && first.group == 22 && first.anim == 6 &&
+            ((data->char_id == 0x07 && !strcmp(entry, "sp_barrage_x")) ||
+             (data->char_id == 0x39 && !strcmp(entry, "sp_berserker_x")));
+        if (solo_barrage_x) first.anim = 5;
+        /* powerbomb_init selects the team-only state 61 for team_type=8,
+         * but the reviewed point-fighter entry uses 15:22. Both states
+         * are listed by the catalog. */
+        if (opts.preview && opts.preview_corner_whiff && data->char_id == 0x01 &&
+            !strcmp(entry, "sp_powerbomb") && first.group == 15 && first.anim == 61 &&
+            state_in_listed(states, n_states, 15, 22)) first.anim = 22;
         bool bad_first = out->states.n == 0 ||
                          (!r2_truthy && (out->states.v[first_state].group != first.group || out->states.v[first_state].anim != first.anim)) ||
                          (r2_truthy && !state_in_listed(states, n_states, out->states.v[first_state].group, out->states.v[first_state].anim));
@@ -1727,6 +1741,26 @@ run:
                 /* Recovery setters which the catalog's literal scan misses.
                  * Each exception is restricted to the matching source
                  * dispatcher, predecessor and exact recovery animation. */
+                if (solo_barrage_x && i == first_state && s->group == 22 && s->anim == 5)
+                    continue;
+                /* barrage_x_move / berserker_x_move select timer1 + 7
+                 * after toggling timer1. The second slash is 22:8. */
+                if (solo_barrage_x && i > first_state && s->group == 22 && s->anim == 8 &&
+                    out->states.v[i - 1].group == 22 && out->states.v[i - 1].anim == 7)
+                    continue;
+                if (opts.preview && opts.preview_corner_whiff && i > first_state &&
+                    first.group == 21 && (first.anim == 22 || first.anim == 23) &&
+                    opts.level.present && (opts.level.value == 0 || opts.level.value == 1) &&
+                    ((data->char_id == 0x07 && !strcmp(entry, "sp_barrage")) ||
+                     (data->char_id == 0x39 && !strcmp(entry, "sp_berserker")))) {
+                    /* barrage_move / berserker_move toggle timer1 and
+                     * set timer1 * 3 + atck_level + 25. The static scan
+                     * misses the alternate slash, not a new move. */
+                    const RrRunState *prev = &out->states.v[i - 1];
+                    if (s->group == 21 && s->anim == 28 + opts.level.value &&
+                        prev->group == 21 && prev->anim == 25 + opts.level.value)
+                        continue;
+                }
                 if (opts.preview && i > first_state) {
                     const RrRunState *prev = &out->states.v[i - 1];
                     bool last = i + 1 == out->states.n;

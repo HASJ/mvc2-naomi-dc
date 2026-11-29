@@ -11,6 +11,28 @@ void suite_preview_fresh_main(void);
 static void test_entry_and_input_context(void)
 {
     static const struct { int id; const char *category, *label; int ticks, count; } cases[] = {
+        {0x00,"Command Normals","Jumping Kick",34,1},
+        {0x1e,"Command Normals","Hop Kick",27,1},
+        {0x1e,"Specials","Ashura Senkuu F (PP)",68,1},
+        {0x1e,"Specials","Ashura Senkuu F (KK)",61,1},
+        {0x1e,"Specials","Ashura Senkuu B (PP)",44,1},
+        {0x1e,"Specials","Ashura Senkuu B (KK)",48,1},
+        {0x22,"Specials","Ashura Senkuu F (PP)",64,1},
+        {0x22,"Specials","Ashura Senkuu F (KK)",57,1},
+        {0x2f,"Normals","Stand HP",57,1},
+        {0x2f,"Normals","Stand MP",53,1},
+        {0x11,"Normals","Crouch HK",36,1},
+        {0x1e,"Specials","Tenma Kuujinkyaku (LK)",13,1},
+        {0x01,"Specials","Flying Powerbomb (LK)",79,1},
+        {0x01,"Specials","Flying Powerbomb (HK)",95,1},
+        {0x01,"Specials","Mecha Flying Powerbomb (LK)",95,1},
+        {0x01,"Specials","Mecha Flying Powerbomb (HK)",155,1},
+        {0x01,"Hypers","Final Atomic Buster",75,1},
+        {0x01,"Assists","Flying Powerbomb (L)",79,1},
+        {0x05,"Specials","Excalibur (LP)",99,1},
+        {0x05,"Specials","Excalibur (HP)",57,1},
+        {0x05,"Specials","Excalibur (LK)",22,1},
+        {0x05,"Specials","Excalibur (HK)",22,1},
         {0x01,"Specials","Aerial Russian Slam (LK)",28,1},
         {0x01,"Specials","Aerial Russian Slam (HK)",44,1},
         {0x01,"Assists","Aerial Russian Slam (H)",44,1},
@@ -21,6 +43,12 @@ static void test_entry_and_input_context(void)
         {0x07,"Hypers","Fatal Claw",181,1},
         {0x07,"Hypers","Weapon X",122,1},
         {0x39,"Hypers","Weapon X",122,1},
+        {0x07,"Specials","Berserker Barrage (LP)",42,1},
+        {0x07,"Specials","Berserker Barrage (HP)",65,1},
+        {0x39,"Specials","Berserker Barrage (LP)",42,1},
+        {0x39,"Specials","Berserker Barrage (HP)",48,1},
+        {0x07,"Hypers","Berserker Barrage X",175,1},
+        {0x39,"Hypers","Berserker Barrage X",175,1},
         {0x09,"Hypers","Arctic Attack",215,1},
         {0x0c,"Hypers","Ultimate Web Throw",166,1},
         {0x1b,"Command Normals","Reishiki Kikou Ken",268,1},
@@ -69,7 +97,7 @@ static void test_entry_and_input_context(void)
         {0x2a,"Command Normals","Jump MP (stick down)",50,1},
     };
     int seen[sizeof cases / sizeof *cases] = {0};
-    const int ids[] = {0x01,0x05,0x07,0x09,0x0c,0x15,0x17,0x1b,0x1c,0x1d,0x20,0x21,0x24,0x27,0x28,0x2a,0x2d,0x2e,0x33,0x36,0x37,0x39};
+    const int ids[] = {0x00,0x01,0x05,0x07,0x09,0x0c,0x11,0x15,0x17,0x1b,0x1c,0x1d,0x1e,0x20,0x21,0x22,0x24,0x27,0x28,0x2a,0x2d,0x2e,0x2f,0x33,0x36,0x37,0x39};
     for (size_t j = 0; j < sizeof ids / sizeof *ids; j++) {
         int id = ids[j];
         CharSourceData cd = {0}; char *err = NULL;
@@ -97,6 +125,13 @@ static void test_entry_and_input_context(void)
                 if (!strcmp(m->category,"Assists")) CHECK(p.assist_attack);
                 else if ((id == 0x09 && strcmp(m->category,"Hypers")) || id == 0x01) CHECK(p.fresh_entry);
                 if (id == 0x2a) CHECK(p.neutral_jump && !p.forward);
+                if (strstr(m->label,"Ashura Senkuu")) CHECK(p.corner_whiff && p.fresh_entry && !p.forward);
+                if (id == 0x01 && (strstr(m->label,"Flying Powerbomb") || !strcmp(m->label,"Final Atomic Buster"))) {
+                    CHECK(p.corner_whiff && !p.forward);
+                    CHECK(p.zangief_mecha == (strstr(m->label,"Mecha") != NULL));
+                }
+                if (id == 0x05 && strstr(m->label,"Excalibur"))
+                    CHECK(p.corner_whiff && p.neutral_jump && p.fresh_entry && !p.forward);
                 if (id == 0x20 || id == 0x24) CHECK(p.directional_jump == 1 && !p.neutral_jump);
                 if (id == 0x27) CHECK(p.neutral_jump && !p.directional_jump);
                 if (id == 0x0c && strstr(m->label,"Spider Sting") && p.spans.n) {
@@ -108,6 +143,18 @@ static void test_entry_and_input_context(void)
                     CHECK(p.corner_whiff);
                     CHECK(p.spans.n && p.spans.v[0].group == 22);
                     CHECK(!p.forward);
+                }
+                if ((id == 0x07 || id == 0x39) && strstr(m->label,"Berserker Barrage")) {
+                    bool hyper = !strcmp(m->category, "Hypers");
+                    int level = strstr(m->label, "(HP)") != NULL;
+                    bool alternate = false;
+                    CHECK(p.corner_whiff && p.fresh_entry && !p.forward);
+                    CHECK(p.spans.n && p.spans.v[0].group == (hyper ? 22 : 21));
+                    CHECK(p.spans.n && p.spans.v[0].anim == (hyper ? 5 : 22 + (id == 0x07 ? level : 0)));
+                    for (size_t n = 0; n < p.spans.n; n++)
+                        if (p.spans.v[n].group == (hyper ? 22 : 21) &&
+                            p.spans.v[n].anim == (hyper ? 8 : 28 + level)) alternate = true;
+                    CHECK(alternate);
                 }
                 if (id == 0x17 && strstr(m->label,"Viper Beam") && p.spans.n) {
                     const MovePreviewSpan *last = &p.spans.v[p.spans.n - 1];
