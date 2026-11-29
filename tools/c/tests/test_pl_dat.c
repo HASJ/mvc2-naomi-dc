@@ -1,5 +1,6 @@
 /* Tests of pl_dat. Expected values for the small cases come from running Python 3 on tools/move_editor/pl_dat.py.
  * The tests that read the disc use <root>/ports/build-dist/disc; the files they write go to <build>/test_tmp/. */
+#include <math.h>
 #include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
@@ -962,6 +963,81 @@ static void test_ryu_archive(void)
     free(path);
 }
 
+static void test_malformed_dat_bounds(void)
+{
+    static const uint8_t bad_offsets[16] = {8, 0, 0, 0, 255, 255, 255, 255};
+    static const uint8_t bad_count[4] = {255, 255, 255, 255};
+    static const uint8_t cell[8] = {4, 0, 0, 0, 1, 1, 1, 1};
+    static const uint8_t sprite[22] = {4, 0, 0, 0, 2, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 255, 127, 255, 127, 0, 0, 0, 0};
+    static const uint8_t pixel[4] = {0};
+    PlDatArchive a = {0};
+    PlImage img = {0};
+    a.cell_adrs.ptr = bad_offsets; a.cell_adrs.len = sizeof bad_offsets;
+    a.spr_adrs.ptr = bad_offsets; a.spr_adrs.len = sizeof bad_offsets;
+    CHECK_INT_EQ(pl_dat_cell_count(&a), 2);
+    CHECK(pl_dat_decode_cell(&a, 1).idx == NULL);
+    CHECK(!pl_dat_render_sprite(&a, 1, 0, false, NULL, 0, &img));
+    a.cell_adrs.ptr = bad_count; a.cell_adrs.len = sizeof bad_count;
+    a.spr_adrs.ptr = bad_count; a.spr_adrs.len = sizeof bad_count;
+    CHECK_INT_EQ(pl_dat_cell_count(&a), 0);
+    CHECK_INT_EQ(pl_dat_spr_count(&a), 0);
+    a.cell_adrs.ptr = cell; a.cell_adrs.len = sizeof cell;
+    a.spr_adrs.ptr = sprite; a.spr_adrs.len = sizeof sprite;
+    CHECK(pl_dat_decode_cell(&a, 0).idx != NULL);
+    CHECK(pl_dat_decode_cell(&a, INT64_C(4294967296)).idx == NULL);
+    CHECK(!pl_dat_render_sprite(&a, 0, 0, false, NULL, 0, &img));
+    pl_dat_close(&a);
+    DIES(pl_dat_pad32(pixel, SIZE_MAX, NULL));
+    DIES(pl_dat_scale_rgba_nearest(1, 1, pixel, 0, 0, NAN, 1, &img));
+    DIES(pl_dat_scale_rgba_nearest(1, 1, pixel, 0, 0, 65536, 65536, &img));
+    DIES(pl_dat_scale_rgba_nearest(65536, 65536, pixel, 0, 0, 1, 1, &img));
+    size_t len;
+    DIES(pl_dat_rgba_to_png_bytes(65536, 65536, pixel, &len));
+}
+
+static void test_patch_refuses_malformed_archive(void)
+{
+    uint8_t raw[96] = {64};
+    char err[256];
+    char *dir = tmp_dir("test_pl_dat");
+    char *src = util_path_join(dir, "malformed.BIN");
+    char *dst = util_path_join(dir, "malformed-out.BIN");
+    static const uint8_t sentinel[] = {1, 2, 3};
+    PlSlice empty = {0};
+    CHECK(util_write_bytes(dst, sentinel, sizeof sentinel));
+    for (int i = 0; i < 3; i++) {
+        /* Header overlap, beyond EOF, decreasing nonzero offsets. */
+        raw[4] = i == 0 ? 63 : i == 1 ? 97 : 80;
+        raw[8] = i == 2 ? 64 : 0;
+        CHECK(util_write_bytes(src, raw, sizeof raw));
+        CHECK(pl_dat_patch_pl_dat(src, empty, empty, empty, empty, dst, err, sizeof err) < 0);
+        size_t n;
+        uint8_t *copy = util_read_bytes(src, &n);
+        CHECK(copy && n == sizeof raw && !memcmp(copy, raw, n));
+        free(copy);
+        copy = util_read_bytes(dst, &n);
+        CHECK(copy && n == sizeof sentinel && !memcmp(copy, sentinel, n));
+        free(copy);
+    }
+    raw[4] = raw[8] = 96; /* legal repeated empty EOF boundaries */
+    CHECK(util_write_bytes(src, raw, sizeof raw));
+    PlSlice huge = {sentinel, UINT32_MAX - 31u};
+    CHECK(pl_dat_patch_pl_dat(src, huge, empty, empty, empty, dst, err, sizeof err) < 0);
+    huge.len = SIZE_MAX;
+    CHECK(pl_dat_patch_pl_dat(src, huge, empty, empty, empty, dst, err, sizeof err) < 0);
+    size_t n;
+    uint8_t *copy = util_read_bytes(dst, &n);
+    CHECK(copy && n == sizeof sentinel && !memcmp(copy, sentinel, n));
+    free(copy);
+    CHECK(pl_dat_patch_pl_dat(src, empty, empty, empty, empty, dst, err, sizeof err) > 0);
+    remove(src);
+    remove(dst);
+    free(src);
+    free(dst);
+    free(dir);
+}
+
 void suite_pl_dat(void)
 {
     test_pad32();
@@ -980,4 +1056,6 @@ void suite_pl_dat(void)
     test_engine_formulas();
     test_mode_palettes();
     test_sakura_labels();
+    test_malformed_dat_bounds();
+    test_patch_refuses_malformed_archive();
 }

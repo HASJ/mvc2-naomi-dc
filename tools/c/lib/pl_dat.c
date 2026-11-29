@@ -24,6 +24,7 @@ static uint16_t rd_u16(const uint8_t *p)
 
 uint8_t *pl_dat_pad32(const uint8_t *data, size_t len, size_t *out_len)
 {
+    if (len > SIZE_MAX - 31) util_die("pad32: size overflow");
     size_t rem = len % 32;
     size_t n = rem == 0 ? len : len + (32 - rem);
     uint8_t *out = util_xcalloc(n ? n : 1, 1);
@@ -58,7 +59,10 @@ uint8_t *pl_dat_lz_unpack(const uint8_t *data, size_t n_data, size_t ofs, size_t
             }
         } else {
             /* Python indexes data[pos] here and raises IndexError when the flag byte was the last one */
-            if (pos >= n_data) util_die("lz_unpack: IndexError, the stream ends after a flag byte");
+            if (pos >= n_data) {
+                free(out);
+                util_die("lz_unpack: IndexError, the stream ends after a flag byte");
+            }
             out[dst] = data[pos];
             dst++;
             pos++;
@@ -155,6 +159,26 @@ uint32_t pl_dat_adler32(const uint8_t *data, size_t len)
 
 typedef VEC(uint8_t) ByteVec;
 
+/* Match the editor's 64 MiB RGBA pixel budget before any allocation or multiplication. */
+#define PL_DAT_MAX_PIXELS INT64_C(16777216)
+
+static bool rgba_size(int64_t w, int64_t h, size_t *bytes)
+{
+    if (w < 0 || h < 0 || w > PL_DAT_MAX_PIXELS || h > PL_DAT_MAX_PIXELS ||
+        (h != 0 && w > PL_DAT_MAX_PIXELS / h)) return false;
+    *bytes = (size_t)w * (size_t)h * 4;
+    return true;
+}
+
+static bool scaled_size(int64_t w, int64_t h, double sx, double sy, int64_t *nw, int64_t *nh, size_t *bytes)
+{
+    double x = rint((double)w * sx), y = rint((double)h * sy);
+    if (!isfinite(x) || !isfinite(y) || x > PL_DAT_MAX_PIXELS || y > PL_DAT_MAX_PIXELS) return false;
+    *nw = x < 1 ? 1 : (int64_t)x;
+    *nh = y < 1 ? 1 : (int64_t)y;
+    return rgba_size(*nw, *nh, bytes);
+}
+
 static void bv_put(ByteVec *v, const void *data, size_t n)
 {
     const uint8_t *p = data;
@@ -183,14 +207,15 @@ uint8_t *pl_dat_rgba_to_png_bytes(int64_t width, int64_t height, const uint8_t *
 {
     static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
     ByteVec out = {0}, raw = {0}, idat = {0}, ihdr = {0};
-    size_t stride, pos;
+    size_t stride, pos, bytes;
     uint8_t *res;
     if (width < 0 || height < 0) util_die("rgba_to_png_bytes: negative size %lld x %lld", (long long)width, (long long)height);
+    if (!rgba_size(width, height, &bytes)) util_die("rgba_to_png_bytes: image too large");
     stride = (size_t)width * 4;
     /* each scanline is prefixed with the PNG filter byte 0 */
     for (int64_t y = 0; y < height; y++) {
         VEC_PUSH(&raw, 0);
-        bv_put(&raw, rgba + (size_t)y * stride, stride);
+        if (stride) bv_put(&raw, rgba + (size_t)y * stride, stride);
     }
     bv_be32(&ihdr, (uint32_t)width);
     bv_be32(&ihdr, (uint32_t)height);
@@ -241,7 +266,8 @@ void pl_image_free(PlImage *img)
 
 static void image_copy(int64_t width, int64_t height, const uint8_t *rgba, double ox, double oy, PlImage *out)
 {
-    size_t n = (size_t)(width > 0 && height > 0 ? width * height * 4 : 0);
+    size_t n = 0;
+    if (width > 0 && height > 0 && !rgba_size(width, height, &n)) util_die("image_copy: image too large");
     out->width = width;
     out->height = height;
     out->rgba = util_xmalloc(n ? n : 1);
@@ -254,19 +280,17 @@ void pl_dat_scale_rgba_nearest(int64_t width, int64_t height, const uint8_t *rgb
                                double scale_y, PlImage *out)
 {
     int64_t new_w, new_h;
-    size_t row_stride, out_stride;
+    size_t row_stride, out_stride, bytes;
     int64_t *src_xs;
     if (width <= 0 || height <= 0 || (fabs(scale_x - 1.0) < 1e-6 && fabs(scale_y - 1.0) < 1e-6)) {
         image_copy(width, height, rgba, origin_x, origin_y, out);
         return;
     }
-    new_w = (int64_t)rint((double)width * scale_x);
-    new_h = (int64_t)rint((double)height * scale_y);
-    if (new_w < 1) new_w = 1;
-    if (new_h < 1) new_h = 1;
+    if (!rgba_size(width, height, &bytes) || !scaled_size(width, height, scale_x, scale_y, &new_w, &new_h, &bytes))
+        util_die("scale_rgba_nearest: invalid or oversized image");
     out->width = new_w;
     out->height = new_h;
-    out->rgba = util_xcalloc((size_t)new_w * (size_t)new_h * 4, 1);
+    out->rgba = util_xcalloc(bytes, 1);
     row_stride = (size_t)width * 4;
     out_stride = (size_t)new_w * 4;
     src_xs = util_xmalloc((size_t)new_w * sizeof *src_xs);
@@ -448,13 +472,15 @@ void pl_dat_close(PlDatArchive *a)
 int64_t pl_dat_cell_count(const PlDatArchive *a)
 {
     if (a->cell_adrs.len < 4) return 0;
-    return rd_u32(a->cell_adrs.ptr) / 4;
+    uint32_t end = rd_u32(a->cell_adrs.ptr);
+    return end <= a->cell_adrs.len ? end / 4 : 0;
 }
 
 int64_t pl_dat_spr_count(const PlDatArchive *a)
 {
     if (a->spr_adrs.len < 4) return 0;
-    return rd_u32(a->spr_adrs.ptr) / 4;
+    uint32_t end = rd_u32(a->spr_adrs.ptr);
+    return end <= a->spr_adrs.len ? end / 4 : 0;
 }
 
 PlCell pl_dat_decode_cell(PlDatArchive *a, int64_t cell_no)
@@ -468,7 +494,7 @@ PlCell pl_dat_decode_cell(PlDatArchive *a, int64_t cell_no)
     uint8_t *raw, *out;
     const int32_t *tcol, *trow;
     PlCellSlot *slot;
-    if (cell_no >= 0 && (size_t)cell_no < a->n_cell_cache && a->cell_cache[cell_no].done) {
+    if (cell_no >= 0 && (uint64_t)cell_no < a->n_cell_cache && a->cell_cache[cell_no].done) {
         slot = &a->cell_cache[cell_no];
         res.w = slot->w;
         res.h = slot->h;
@@ -478,7 +504,7 @@ PlCell pl_dat_decode_cell(PlDatArchive *a, int64_t cell_no)
     if (cell_no < 0 || cell_no >= max_cells) return none;
     if ((uint64_t)cell_no * 4 + 4 > a->cell_adrs.len) util_die("decode_cell: struct.error, cell %lld is past the cell table", (long long)cell_no);
     co = rd_u32(a->cell_adrs.ptr + (size_t)cell_no * 4);
-    if (co + 4 > a->cell_adrs.len) return none;
+    if (co > a->cell_adrs.len || a->cell_adrs.len - co < 4) return none;
     hdr = a->cell_adrs.ptr + co;
     w_draw = hdr[0] * 8;
     h_draw = hdr[1] * 8;
@@ -499,7 +525,11 @@ PlCell pl_dat_decode_cell(PlDatArchive *a, int64_t cell_no)
             int k;
             if (dx >= cw) continue;
             k = tcol[dx] + r;
-            if ((size_t)(k >> 1) >= (((size_t)cw * (size_t)ch) >> 1)) util_die("decode_cell: IndexError, twiddle offset %d is past the cell data", k);
+            if ((size_t)(k >> 1) >= (((size_t)cw * (size_t)ch) >> 1)) {
+                free(raw);
+                free(out);
+                util_die("decode_cell: IndexError, twiddle offset %d is past the cell data", k);
+            }
             out[row_ofs + (size_t)dx] = (uint8_t)((raw[k >> 1] >> ((k & 1) * 4)) & 0x0F);
         }
     }
@@ -564,7 +594,7 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
                           PlImage *out)
 {
     int64_t real_no, max_spr;
-    size_t so;
+    size_t so, bytes;
     unsigned cnt;
     int64_t ox = 0, oy = 0;
     VEC(Placed) placed = {0};
@@ -579,18 +609,17 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
     if (real_no >= max_spr) return false;
     if ((uint64_t)real_no * 4 + 4 > a->spr_adrs.len) util_die("render_sprite: struct.error, sprite %lld is past the sprite table", (long long)real_no);
     so = rd_u32(a->spr_adrs.ptr + (size_t)real_no * 4);
-    if (so + 2 > a->spr_adrs.len) return false;
+    if (so > a->spr_adrs.len || a->spr_adrs.len - so < 2) return false;
     cnt = rd_u16(a->spr_adrs.ptr + so);
     if (cnt == 0 || cnt > 512) return false;
 
-    for (unsigned j = 0; j < cnt; j++) {
+    for (unsigned j = 0; j < cnt && j < (a->spr_adrs.len - so - 2) / 8; j++) {
         size_t rec_ofs = so + 2 + (size_t)j * 8;
         const uint8_t *rec;
         int px, py;
         unsigned attr, cno;
         PlCell cell;
         Placed p;
-        if (rec_ofs + 8 > a->spr_adrs.len) break;
         rec = a->spr_adrs.ptr + rec_ofs;
         px = (int16_t)rd_u16(rec);
         py = (int16_t)rd_u16(rec + 2);
@@ -620,11 +649,11 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
     }
     width = max_x - min_x;
     height = max_y - min_y;
-    if (width <= 0 || height <= 0) {
+    if (!rgba_size(width, height, &bytes) || !bytes) {
         VEC_FREE(&placed);
         return false;
     }
-    buf = util_xcalloc((size_t)width * (size_t)height * 4, 1);
+    buf = util_xcalloc(bytes, 1);
     for (size_t i = 0; i < placed.n; i++) {
         const Placed *p = &placed.v[i];
         for (int dy = 0; dy < p->h; dy++) {
@@ -667,6 +696,11 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
         sy = zm_y > 0 ? ((double)zm_y / 1000.0) : 1.0;
         if (sx != 1.0 || sy != 1.0) {
             PlImage scaled;
+            int64_t nw, nh;
+            if (!scaled_size(cur.width, cur.height, sx, sy, &nw, &nh, &bytes)) {
+                pl_image_free(&cur);
+                return false;
+            }
             pl_dat_scale_rgba_nearest(cur.width, cur.height, cur.rgba, cur.origin_x, cur.origin_y, sx, sy, &scaled);
             pl_image_free(&cur);
             cur = scaled;
@@ -715,10 +749,9 @@ int64_t pl_dat_patch_pl_dat(const char *bin_path, PlSlice part5, PlSlice part6, 
     unsigned char *raw = util_read_bytes(bin_path, &n);
     uint32_t offsets[16];
     PlSlice given[16];
-    uint8_t *padded[16] = {0};
     size_t padded_len[16] = {0};
     uint32_t out_offsets[16] = {0};
-    ByteVec result = {0};
+    uint8_t *result;
     size_t cursor;
     const char *target = out_path ? out_path : bin_path;
     char *tmp;
@@ -731,7 +764,20 @@ int64_t pl_dat_patch_pl_dat(const char *bin_path, PlSlice part5, PlSlice part6, 
         free(raw);
         return -1;
     }
-    for (int i = 0; i < 16; i++) offsets[i] = rd_u32(raw + 4 * i);
+    /* A damaged header is not an empty part. Refuse rather than silently
+     * dropping data that this patch was not asked to change. Zero offsets,
+     * repeated boundaries and empty parts at EOF are legal. */
+    uint32_t previous = 64;
+    for (int i = 0; i < 16; i++) {
+        offsets[i] = rd_u32(raw + 4 * i);
+        if (!offsets[i]) continue;
+        if (offsets[i] < previous || offsets[i] > n) {
+            set_err(err, err_size, "%s has an invalid DAT part offset at index %d", bin_path, i);
+            free(raw);
+            return -1;
+        }
+        previous = offsets[i];
+    }
     for (int i = 0; i < 16; i++) given[i] = slice_part(raw, n, offsets, i);
     given[5] = part5;
     given[6] = part6;
@@ -747,38 +793,50 @@ int64_t pl_dat_patch_pl_dat(const char *bin_path, PlSlice part5, PlSlice part6, 
             out_offsets[i] = 0;
             continue;
         }
+        /* Validate every part and the total before allocating or reading any
+         * replacement bytes. The format stores 32-bit offsets. */
+        if ((given[i].len && !given[i].ptr) || given[i].len > UINT32_MAX - 31u) {
+            set_err(err, err_size, "DAT part %d has an invalid size", i);
+            free(raw);
+            return -1;
+        }
+        uint64_t padded = ((uint64_t)given[i].len + 31u) & ~UINT64_C(31);
+        if (padded > UINT32_MAX - cursor || padded > SIZE_MAX - cursor) {
+            set_err(err, err_size, "DAT reconstruction exceeds the offset range at part %d", i);
+            free(raw);
+            return -1;
+        }
         out_offsets[i] = (uint32_t)cursor;
-        padded[i] = pl_dat_pad32(given[i].ptr, given[i].len, &padded_len[i]);
+        padded_len[i] = (size_t)padded;
         cursor += padded_len[i];
     }
+    result = util_xcalloc(cursor, 1);
     for (int i = 0; i < 16; i++) {
         uint8_t le[4] = {(uint8_t)out_offsets[i], (uint8_t)(out_offsets[i] >> 8), (uint8_t)(out_offsets[i] >> 16),
                          (uint8_t)(out_offsets[i] >> 24)};
-        bv_put(&result, le, 4);
+        memcpy(result + 4 * i, le, 4);
     }
     for (int i = 0; i < 16; i++) {
-        if (padded[i]) bv_put(&result, padded[i], padded_len[i]);
-        free(padded[i]);
+        if (given[i].len) memcpy(result + out_offsets[i], given[i].ptr, given[i].len);
     }
     free(raw);
 
     tmp = tmp_path_for(target);
-    if (!util_write_bytes(tmp, result.v, result.n)) {
+    if (!util_write_bytes(tmp, result, cursor)) {
         set_err(err, err_size, "cannot write %s", tmp);
         free(tmp);
-        VEC_FREE(&result);
+        free(result);
         return -1;
     }
     if (!MoveFileExA(tmp, target, MOVEFILE_REPLACE_EXISTING)) {
         set_err(err, err_size, "cannot replace %s with %s (error %lu)", target, tmp, (unsigned long)GetLastError());
         free(tmp);
-        VEC_FREE(&result);
+        free(result);
         return -1;
     }
     free(tmp);
     {
-        int64_t len = (int64_t)result.n;
-        VEC_FREE(&result);
-        return len;
+        free(result);
+        return (int64_t)cursor;
     }
 }
