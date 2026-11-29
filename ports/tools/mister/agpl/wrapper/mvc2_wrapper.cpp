@@ -463,6 +463,7 @@ int main(int argc, char *argv[])
 		logf("core is %s, not %s", user_io_get_core_name(), kCoreName);
 		back_to_menu();
 	}
+	if (cfg.spd_quirk) logf("spd_quirk=%d", cfg.spd_quirk);
 	for (int i = 0; i < mgl_get()->count; i++)
 	{
 		const char *p = mgl_get()->item[i].path;
