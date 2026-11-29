@@ -673,6 +673,111 @@ void app_refresh_live_readout(App *app)
 
 /* ---- Move timeline & state duration scaling (app.py:2781-2852) ---- */
 
+/* ---- Current frame, durations, timing summary, invuln (app.py:2927-2980) ---- */
+
+/* A group table of the character names this sequence. */
+static bool seq_in_a_table(const CharSourceData *cd, const char *name)
+{
+    for (size_t g = 0; g < cd->char_tbl.n; g++) {
+        SmapVal tv;
+        if (!smap_get(&cd->group_tables, cd->char_tbl.v[g], &tv) || !tv.p) continue;
+        const StrList *t = tv.p;
+        for (size_t k = 0; k < t->n; k++)
+            if (!strcmp(t->v[k], name)) return true;
+    }
+    return false;
+}
+
+/* The declarations one animation plays, first one first. The game reads a sequence's frames on through the memory
+ * after it until an END_OF_DATA frame, so an animation split over adjacent declarations (Strider's pl05_super_00, whose
+ * last frame has no END_OF_DATA, then pl05_super_00_loop) walks into the next one, as frame_data_from_char_data does.
+ * The walk goes on while the declarations so far have no END_OF_DATA frame and no CG_NEXT, and the next declaration is
+ * a sequence (not a table) that no group table names and that starts with a frame of the same kind (an EF_FRAME and a
+ * CG_FRAME have records of different sizes, so one never runs on into the other). A regular sequence is itself. */
+static void anim_seqs(const CharSourceData *cd, CharSequence *first, CharSequence ***out, size_t *n)
+{
+    VEC(CharSequence *) chain = {0};
+    VEC_PUSH(&chain, first);
+    size_t at = SIZE_MAX;
+    for (CharSequence *s = first; s;) {
+        bool open = s->items.n > 0, is_ef = false;
+        for (size_t k = 0; k < s->items.n && open; k++) {
+            const SeqItem *it = &s->items.v[k];
+            open = it->kind == SEQ_ITEM_FRAME && !(it->frame.end & CONST_END_OF_DATA);
+            is_ef = it->frame.is_ef;
+        }
+        CharSequence *next = NULL;
+        if (open && cd) {
+            if (at == SIZE_MAX) { /* where the first declaration is */
+                for (size_t i = 0; i < cd->decl_order.n && at == SIZE_MAX; i++) {
+                    SmapVal v;
+                    if (!cd->decl_order.v[i].is_tbl && smap_get(&cd->sequences, cd->decl_order.v[i].name, &v) &&
+                        v.p == first)
+                        at = i;
+                }
+            }
+            if (at != SIZE_MAX && at + 1 < cd->decl_order.n && !cd->decl_order.v[at + 1].is_tbl) {
+                const char *name = cd->decl_order.v[at + 1].name;
+                SmapVal v;
+                if (smap_get(&cd->sequences, name, &v) && v.p && !seq_in_a_table(cd, name)) {
+                    CharSequence *c = v.p;
+                    if (c->items.n && c->items.v[0].kind == SEQ_ITEM_FRAME && c->items.v[0].frame.is_ef == is_ef)
+                        next = c;
+                }
+            }
+            if (next) at++;
+        }
+        if (next) VEC_PUSH(&chain, next);
+        s = next;
+    }
+    *out = chain.v;
+    *n = chain.n;
+}
+
+CGFrame **app_current_frames(const App *app, size_t *n)
+{
+    *n = 0;
+    if (!app->current_seq) return NULL;
+    CharSequence **seqs;
+    size_t ns;
+    anim_seqs(app->char_data, app->current_seq, &seqs, &ns);
+    size_t cap = 0;
+    for (size_t i = 0; i < ns; i++) cap += seqs[i]->items.n;
+    CGFrame **out = util_xmalloc((cap + 1) * sizeof *out);
+    size_t k = 0;
+    for (size_t i = 0; i < ns; i++)
+        for (size_t j = 0; j < seqs[i]->items.n; j++)
+            if (seqs[i]->items.v[j].kind == SEQ_ITEM_FRAME) out[k++] = &seqs[i]->items.v[j].frame;
+    free(seqs);
+    *n = k;
+    return out;
+}
+
+/* The declaration that holds frame idx of the current animation, its item index there and its frame count. */
+static CharSequence *current_frame_owner(App *app, int64_t idx, size_t *item, size_t *owner_frames)
+{
+    if (!app->current_seq || idx < 0) return NULL;
+    CharSequence **seqs;
+    size_t ns;
+    anim_seqs(app->char_data, app->current_seq, &seqs, &ns);
+    CharSequence *owner = NULL;
+    int64_t seen = -1;
+    for (size_t i = 0; i < ns && !owner; i++) {
+        size_t nf = 0;
+        for (size_t j = 0; j < seqs[i]->items.n; j++) {
+            if (seqs[i]->items.v[j].kind != SEQ_ITEM_FRAME) continue;
+            nf++;
+            if (++seen == idx) {
+                owner = seqs[i];
+                *item = j;
+            }
+        }
+        if (owner) *owner_frames = nf;
+    }
+    free(seqs);
+    return owner;
+}
+
 void app_refresh_move_timeline(App *app)
 {
     app_schedule_live_readout(app);
@@ -713,10 +818,16 @@ void app_refresh_move_timeline(App *app)
         }
         SmapVal seq_v;
         if (act && act->seq_name && smap_get(&app->char_data->sequences, act->seq_name, &seq_v)) {
-            size_t nf = 0;
-            CGFrame **frs = c_data_seq_frames(seq_v.p, &nf);
-            for (size_t f = 0; f < nf; f++) total_f += app_frame_dur(app, frs[f]);
-            free(frs);
+            CharSequence **seqs;
+            size_t ns;
+            anim_seqs(app->char_data, seq_v.p, &seqs, &ns); /* a split animation counts its later declarations too */
+            for (size_t s = 0; s < ns; s++) {
+                size_t nf = 0;
+                CGFrame **frs = c_data_seq_frames(seqs[s], &nf);
+                for (size_t f = 0; f < nf; f++) total_f += app_frame_dur(app, frs[f]);
+                free(frs);
+            }
+            free(seqs);
         }
     }
 
@@ -841,14 +952,7 @@ static void scale_current_state_duration(App *app, double mult, int delta)
     }
 }
 
-/* ---- Current frame, durations, timing summary, invuln (app.py:2927-2980) ---- */
-
-CGFrame **app_current_frames(const App *app, size_t *n)
-{
-    *n = 0;
-    if (!app->current_seq) return NULL;
-    return c_data_seq_frames(app->current_seq, n);
-}
+/* ---- Current frame, durations, timing summary, invuln (app.py:2927-2980): app_current_frames is above ---- */
 
 CGFrame *app_current_frame(App *app)
 {
@@ -1196,66 +1300,58 @@ void app_duplicate_current_frame(App *app)
     if (!app->current_seq) return;
     CGFrame *fr = app_current_frame(app);
     if (!fr) return;
+    size_t i = 0, owner_n = 0;
+    CharSequence *owner = current_frame_owner(app, app->current_frame_idx, &i, &owner_n);
+    if (!owner) return;
     app_push_undo(app);
 
-    SeqItemVec *items = &app->current_seq->items;
-    int64_t seen = -1;
-    for (size_t i = 0; i < items->n; i++) {
-        if (items->v[i].kind != SEQ_ITEM_FRAME) continue;
-        seen++;
-        if (seen == app->current_frame_idx) {
-            SeqItem dup = {0};
-            dup.kind = SEQ_ITEM_FRAME;
-            dup.frame = items->v[i].frame;
-            if (dup.frame.end & CONST_END_OF_DATA) dup.frame.end &= ~CONST_END_OF_DATA;
-            VEC_PUSH(items, dup);
-            memmove(&items->v[i + 1], &items->v[i], (items->n - 1 - i) * sizeof *items->v);
-            items->v[i] = dup;
-            app->dirty_data = true;
-            app->current_frame_idx++;
-            app_sync_frame_to_ui(app);
-            app_refresh_timeline(app);
-            app_redraw_canvas(app);
-            return;
-        }
-    }
+    SeqItemVec *items = &owner->items; /* the declaration that holds the frame */
+    SeqItem dup = {0};
+    dup.kind = SEQ_ITEM_FRAME;
+    dup.frame = items->v[i].frame;
+    if (dup.frame.end & CONST_END_OF_DATA) dup.frame.end &= ~CONST_END_OF_DATA;
+    VEC_PUSH(items, dup);
+    memmove(&items->v[i + 1], &items->v[i], (items->n - 1 - i) * sizeof *items->v);
+    items->v[i] = dup;
+    app->dirty_data = true;
+    app->current_frame_idx++;
+    app_sync_frame_to_ui(app);
+    app_refresh_timeline(app);
+    app_redraw_canvas(app);
 }
 
 void app_delete_current_frame(App *app)
 {
     if (!app->current_seq) return;
-    size_t n_frs = 0;
-    CGFrame **frs = app_current_frames(app, &n_frs);
-    free(frs);
-    if (n_frs <= 1) {
+    size_t i = 0, owner_n = 0;
+    CharSequence *owner = current_frame_owner(app, app->current_frame_idx, &i, &owner_n);
+    if (!owner) return;
+    if (owner_n <= 1) { /* the frame's own declaration keeps a frame (a split animation's later part too) */
         tkc_msg_info(app->tk, NULL, "Delete Frame", "Cannot delete the only frame in a sequence.");
         return;
     }
     app_push_undo(app);
 
-    SeqItemVec *items = &app->current_seq->items;
-    int64_t seen = -1;
-    for (size_t i = 0; i < items->n; i++) {
-        if (items->v[i].kind != SEQ_ITEM_FRAME) continue;
-        seen++;
-        if (seen == app->current_frame_idx) {
-            bool was_end = (items->v[i].frame.end & CONST_END_OF_DATA) != 0;
-            memmove(&items->v[i], &items->v[i + 1], (items->n - 1 - i) * sizeof *items->v);
-            items->n--;
-            size_t n_rem = 0;
-            CGFrame **rem = app_current_frames(app, &n_rem);
-            if (was_end && n_rem > 0) rem[n_rem - 1]->end |= CONST_END_OF_DATA;
-            if (n_rem > 0 && app->current_frame_idx > (int64_t)n_rem - 1)
-                app->current_frame_idx = (int64_t)n_rem - 1;
-            free(rem);
-            app->current_tick_in_frame = 0;
-            app->dirty_data = true;
-            app_sync_frame_to_ui(app);
-            app_refresh_timeline(app);
-            app_redraw_canvas(app);
-            return;
-        }
+    SeqItemVec *items = &owner->items;
+    bool was_end = (items->v[i].frame.end & CONST_END_OF_DATA) != 0;
+    memmove(&items->v[i], &items->v[i + 1], (items->n - 1 - i) * sizeof *items->v);
+    items->n--;
+    if (was_end) { /* the declaration's last frame ends it now */
+        for (size_t j = items->n; j-- > 0;)
+            if (items->v[j].kind == SEQ_ITEM_FRAME) {
+                items->v[j].frame.end |= CONST_END_OF_DATA;
+                break;
+            }
     }
+    size_t n_rem = 0;
+    CGFrame **rem = app_current_frames(app, &n_rem);
+    if (n_rem > 0 && app->current_frame_idx > (int64_t)n_rem - 1) app->current_frame_idx = (int64_t)n_rem - 1;
+    free(rem);
+    app->current_tick_in_frame = 0;
+    app->dirty_data = true;
+    app_sync_frame_to_ui(app);
+    app_refresh_timeline(app);
+    app_redraw_canvas(app);
 }
 
 /* ---- Timeline strip drawing & click (app.py:3170-3233) ---- */

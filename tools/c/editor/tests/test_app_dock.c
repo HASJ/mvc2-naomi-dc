@@ -25,7 +25,7 @@
  *     FramePrioShadowTests (test_prio_and_shadow_show_and_apply,
  *     test_prio_and_shadow_survive_the_form_for_every_byte_value);
  *   - New tests for timeline clicks, flag1 jump, prev_tick, fake-clock playback, state scaling, effect invuln,
- *     14-chip cap, review focus (a)/(b)/(d)/(e)/(f) and suppress_callbacks recovery. */
+ *     14-chip cap, review focus (a)/(b)/(d)/(e)/(f), suppress_callbacks recovery and split animations. */
 #include <math.h>
 #include <setjmp.h>
 #include <stdio.h>
@@ -1888,6 +1888,203 @@ static void test_200_move_timeline_refreshes_leave_no_pile_up(void)
     app_test_close(app, &errors);
 }
 
+/* ---- Split animations (mvc2-naomi-dc-5hr.7.5.1) ---- */
+
+static CharSequence *seq_named(App *app, const char *name)
+{
+    SmapVal v;
+    return smap_get(&app->char_data->sequences, name, &v) ? v.p : NULL;
+}
+
+static size_t seq_frame_count(const CharSequence *s)
+{
+    size_t n = 0;
+    CGFrame **frs = s ? c_data_seq_frames(s, &n) : NULL;
+    free(frs);
+    return n;
+}
+
+/* the "NF anim total" the move timeline shows; -1 when it shows none */
+static int64_t move_anim_total(App *app)
+{
+    const char *t = tkc_var_get(app->tk, app->var_move_timing);
+    const char *p = t ? strstr(t, "F anim total") : NULL;
+    if (!p) return -1;
+    while (p > t && p[-1] >= '0' && p[-1] <= '9') p--;
+    return strtoll(p, NULL, 10);
+}
+
+/* Strider's Legion (22:0) plays pl05_super_00's four frames and then, as the game reads on through the memory, the
+ * unreferenced pl05_super_00_loop's two (sprites 276 and 277, 3F each, the second ending and looping). The editor shows
+ * those six real frames; Duplicate and Delete work in the declaration that holds the frame, and undo puts it back. */
+static void test_a_split_animation_shows_its_later_declaration(void)
+{
+    int errors = 0;
+    App *app = app_test_open(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    AppTestMsgs msgs;
+    app_test_record_msgs(app->tk, &msgs);
+    CHECK(app_test_load_char(app, 0x05));
+    CHECK(app_jump_to_state(app, 22, 0, false));
+    CHECK(app->current_action && app->current_action->seq_name &&
+          !strcmp(app->current_action->seq_name, "pl05_super_00"));
+    CharSequence *head = seq_named(app, "pl05_super_00"), *loop = seq_named(app, "pl05_super_00_loop");
+    CHECK(head && loop && app->current_seq == head);
+    if (!head || !loop || app->current_seq != head) {
+        app_test_close(app, &errors);
+        return;
+    }
+    CHECK_INT_EQ(seq_frame_count(head), 4);
+    CHECK_INT_EQ(seq_frame_count(loop), 2);
+
+    size_t n = 0;
+    CGFrame **frs = app_current_frames(app, &n);
+    CHECK_INT_EQ(n, 6);
+    if (n == 6) {
+        CHECK(frs[3] == &head->items.v[3].frame);
+        CHECK(frs[4] == &loop->items.v[0].frame && frs[5] == &loop->items.v[1].frame); /* the real frames */
+        CHECK_INT_EQ(frs[4]->spr, 276);
+        CHECK_INT_EQ(frs[5]->spr, 277);
+        CHECK_INT_EQ(app_frame_dur(app, frs[4]), 3);
+        CHECK_INT_EQ(app_frame_dur(app, frs[5]), 3);
+        CHECK(!(frs[4]->end & CONST_END_OF_DATA) && (frs[5]->end & CONST_END_OF_DATA));
+    }
+    free(frs);
+    app_last_frame(app);
+    CHECK_INT_EQ(app->current_frame_idx, 5);
+    CGFrame *last = app_current_frame(app);
+    CHECK(last && last->spr == 277);
+
+
+    /* the move timeline's anim total counts the loop too: it equals the frames frame_data_from_char_data shows */
+    if (app->current_move) {
+        app_refresh_move_timeline(app);
+        FdPlDatCharData view;
+        frame_data_from_char_data(0x05, app->char_data, &view);
+        const McMove *mv = app->current_move;
+        const char *vkey = app->current_version_key ? app->current_version_key : "*";
+        int air = editor_data_move_air(mv, app->current_editor_move, NULL);
+        McStatePtrs filtered = move_catalog_move_states_for(mv, vkey, air, false);
+        const McState *const *st_v =
+            filtered.n ? (const McState *const *)filtered.v : (const McState *const *)mv->states.v;
+        size_t st_n = filtered.n ? filtered.n : mv->states.n;
+        int64_t want = 0;
+        bool has_legion = false;
+        for (size_t i = 0; i < st_n; i++) {
+            if (st_v[i]->effect) continue;
+            has_legion |= st_v[i]->group == 22 && st_v[i]->anim == 0;
+            const FdAnim *an = frame_data_anims_get(&view.anims, st_v[i]->group, st_v[i]->anim);
+            for (size_t f = 0; an && f < an->frames.n; f++) want += app_frame_dur(app, &an->frames.v[f]);
+        }
+        VEC_FREE(&filtered);
+        frame_data_free(&view);
+        CHECK(has_legion);
+        CHECK_INT_EQ(move_anim_total(app), want);
+    } else {
+        CHECK(0); /* Legion's state selects its move */
+    }
+
+    /* Duplicate the first loop frame: the loop declaration grows, pl05_super_00 keeps its four */
+    app->current_frame_idx = 4;
+    app_sync_frame_to_ui(app);
+    app_duplicate_current_frame(app);
+    CHECK_INT_EQ(seq_frame_count(head), 4);
+    CHECK_INT_EQ(seq_frame_count(loop), 3);
+    CHECK_INT_EQ(app->current_frame_idx, 5);
+    frs = app_current_frames(app, &n);
+    CHECK_INT_EQ(n, 7);
+    free(frs);
+    app_undo(app);
+    loop = seq_named(app, "pl05_super_00_loop");
+    head = seq_named(app, "pl05_super_00");
+    CHECK_INT_EQ(seq_frame_count(head), 4);
+    CHECK_INT_EQ(seq_frame_count(loop), 2);
+
+    /* Delete the ending loop frame: the loop's remaining frame ends it */
+    app->current_frame_idx = 5;
+    app_delete_current_frame(app);
+    CHECK_INT_EQ(seq_frame_count(head), 4);
+    CHECK_INT_EQ(seq_frame_count(loop), 1);
+    CHECK(loop->items.n && loop->items.v[0].kind == SEQ_ITEM_FRAME && loop->items.v[0].frame.spr == 276 &&
+          (loop->items.v[0].frame.end & CONST_END_OF_DATA));
+    CHECK(!(head->items.v[3].frame.end & CONST_END_OF_DATA)); /* pl05_super_00 still runs on into the loop */
+    CHECK_INT_EQ(app->current_frame_idx, 4);
+    CHECK_INT_EQ(msgs.count, 0);
+
+    /* the loop's only frame is refused, and nothing changes */
+    app_delete_current_frame(app);
+    app_test_check_msg(&msgs, 1, "Delete Frame", "Cannot delete the only frame in a sequence.");
+    CHECK_INT_EQ(seq_frame_count(loop), 1);
+    CHECK_INT_EQ(seq_frame_count(head), 4);
+
+    app_undo(app);
+    loop = seq_named(app, "pl05_super_00_loop");
+    CHECK_INT_EQ(seq_frame_count(loop), 2);
+    CHECK(loop && loop->items.n > 2 && loop->items.v[1].frame.spr == 277 &&
+          (loop->items.v[1].frame.end & CONST_END_OF_DATA) && loop->items.v[2].kind == SEQ_ITEM_NEXT);
+
+    /* a next declaration of the other record kind (EF_FRAME after CG_FRAME) is not run into */
+    if (loop && loop->items.n) {
+        loop->items.v[0].frame.is_ef = true;
+        frs = app_current_frames(app, &n);
+        CHECK_INT_EQ(n, 4);
+        free(frs);
+        loop->items.v[0].frame.is_ef = false;
+        frs = app_current_frames(app, &n);
+        CHECK_INT_EQ(n, 6);
+        free(frs);
+    }
+
+    /* Ouroboros (22:2) runs the same way into pl05_super_02_loop's one frame */
+    CHECK(app_jump_to_state(app, 22, 2, false));
+    CharSequence *ouro = seq_named(app, "pl05_super_02"), *oloop = seq_named(app, "pl05_super_02_loop");
+    frs = app_current_frames(app, &n);
+    CHECK(ouro && oloop && app->current_seq == ouro);
+    CHECK_INT_EQ(n, seq_frame_count(ouro) + 1);
+    if (oloop && n == seq_frame_count(ouro) + 1) CHECK(frs[n - 1] == &oloop->items.v[0].frame);
+    free(frs);
+    app_test_close(app, &errors);
+}
+
+/* A sequence that ends with END_OF_DATA (or a CG_NEXT) is just itself: every Ryu and Strider state whose declaration
+ * has an END_OF_DATA frame shows exactly that declaration's frames. */
+static void test_a_regular_sequence_shows_only_its_own_frames(void)
+{
+    int errors = 0;
+    App *app = app_test_open(&errors);
+    CHECK(app != NULL);
+    if (!app) return;
+    const int64_t chars[2] = {0x00, 0x05};
+    for (int c = 0; c < 2; c++) {
+        CHECK(app_test_load_char(app, chars[c]));
+        size_t checked = 0;
+        for (size_t i = 0; app->char_data && i < app->char_data->actions.n; i++) {
+            const ActionEntry *a = &app->char_data->actions.v[i];
+            CharSequence *s = a->seq_name ? seq_named(app, a->seq_name) : NULL;
+            if (!s) continue;
+            bool ends = false;
+            for (size_t k = 0; k < s->items.n && !ends; k++)
+                ends = s->items.v[k].kind != SEQ_ITEM_FRAME || (s->items.v[k].frame.end & CONST_END_OF_DATA);
+            if (!ends) continue;
+            app->current_seq = s; /* app_current_frames reads only the current sequence and the character */
+            size_t n = 0, want = 0;
+            CGFrame **frs = app_current_frames(app, &n);
+            CGFrame **own = c_data_seq_frames(s, &want);
+            bool same = n == want;
+            for (size_t f = 0; same && f < n; f++) same = frs[f] == own[f];
+            CHECK(same);
+            free(frs);
+            free(own);
+            checked++;
+        }
+        CHECK(checked > 0);
+        app->current_seq = NULL;
+        app_jump_to_state(app, app->char_data->actions.v[0].group, app->char_data->actions.v[0].anim_idx, false);
+    }
+    app_test_close(app, &errors);
+}
+
 void suite_app_dock(void)
 {
     test_10_timing_ignores_atk_flag_and_throw_box2();
@@ -1934,4 +2131,6 @@ void suite_app_dock(void)
     test_app_free_while_playing_leaves_no_timer();
     test_the_timing_summary_reads_as_python_formats_it();
     test_200_move_timeline_refreshes_leave_no_pile_up();
+    test_a_split_animation_shows_its_later_declaration();
+    test_a_regular_sequence_shows_only_its_own_frames();
 }
