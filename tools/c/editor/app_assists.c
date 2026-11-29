@@ -637,23 +637,49 @@ static void build_assist_slot(App *app, size_t idx, const char *slot, const FdAs
     smap_set(&app->assist_widgets, slot, smap_val_p(w));
 }
 
+/* the tips of a move countdown's row (frames false) and spinbox: it is not a Timer_Gauge_Set gauge; malloc'ed */
+static char *fmt_countdown_tip(const FdTimerDuration *td, bool frames)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    if (frames)
+        sb_printf(&sb,
+                  "Length in game frames (60 per second) of this countdown: the number %s sets in src/%s:%" PRId64
+                  ".\nRead by: the move's own code in src/%s counts %s down each frame; no gauge shows it.",
+                  td->func, td->file, td->line, td->file, td->field);
+    else
+        sb_printf(&sb,
+                  "A countdown the move's own code sets with one number: %s sets %s = %" PRId64 " (src/%s:%" PRId64
+                  ") and the move counts it down each frame. It has no Timer_Gauge_Set gauge.",
+                  td->func, td->field, td->frames, td->file, td->line);
+    return sb_take(&sb);
+}
+
 static void build_timer_rows(App *app, const SrcStage *stage, const StrMap *names)
 {
     Tkc *tk = app->tk;
     FdTimers timers = {0};
-    src_stage_timers(stage, &timers);
-    if (timers.n) {
-        TKC(tk, "pack",
-            TKW(tk, "ttk::label", app->timer_box, "label", "-text", "Timers & installs (Timer_Gauge_Set)", "-font",
-                "TkDefaultFont 9 bold"),
-            "-anchor", "w");
-    }
+    frame_data_editor_timer_durations(stage->mirror, stage->char_id, &timers); /* installs, then move countdowns */
+    bool gauge_title = false, countdown_title = false;
     for (size_t i = 0; i < timers.n; i++) {
         const FdTimerDuration *td = &timers.v[i];
+        const char *display = frame_data_timer_display_name(td); /* a countdown of the move's own code */
+        bool *titled = display ? &countdown_title : &gauge_title;
+        if (!*titled) {
+            *titled = true;
+            TKC(tk, "pack",
+                TKW(tk, "ttk::label", app->timer_box, "label", "-text",
+                    display ? "Move countdowns (set in the move's code, no gauge)"
+                            : "Timers & installs (Timer_Gauge_Set)",
+                    "-font", "TkDefaultFont 9 bold"),
+                "-anchor", "w");
+        }
         const char *row = tkc_widget(tk, "ttk::frame", app->timer_box, "frame", (const char *)NULL);
         TKC(tk, "pack", row, "-fill", "x", "-pady", "1");
-        char *label = sp_label(names, td->macro);
+        char *label = display ? util_xstrdup(display) : sp_label(names, td->macro);
         char *tl = frame_data_timer_label(td);
+        char *row_tip = display ? fmt_countdown_tip(td, false) : NULL;
+        char *frames_tip = display ? fmt_countdown_tip(td, true) : NULL;
         StrBuf text;
         sb_init(&text);
         sb_printf(&text, "%s  %s  (%s:%" PRId64 ")", label, tl, td->file, td->line);
@@ -662,7 +688,7 @@ static void build_timer_rows(App *app, const SrcStage *stage, const StrMap *name
         const char *row_lbl = TKW(tk, "ttk::label", row, "label", "-text", text.s, "-width", "64");
         sb_free(&text);
         TKC(tk, "pack", row_lbl, "-side", "left");
-        tooltip_attach(app->tips, row_lbl, tooltip_field("timer_row"));
+        tooltip_attach(app->tips, row_lbl, row_tip ? row_tip : tooltip_field("timer_row"));
         if (frame_data_timer_patchable(td)) {
             const char *var = tkc_var(tk, "as_timer");
             tkc_var_set_int(tk, var, td->frames);
@@ -675,7 +701,7 @@ static void build_timer_rows(App *app, const SrcStage *stage, const StrMap *name
             tkc_bind(tk, sp, "<FocusOut>", false, on_timer_event, c);
             TKC(tk, "pack", sp, "-side", "left");
             TKC(tk, "pack", TKW(tk, "ttk::label", row, "label", "-text", "frames"), "-side", "left", "-padx", "2");
-            tooltip_attach(app->tips, sp, tooltip_field("timer_frames"));
+            tooltip_attach(app->tips, sp, frames_tip ? frames_tip : tooltip_field("timer_frames"));
             smap_set(&app->timer_vars, td->macro, smap_val_p((void *)var));
         } else {
             TKC(tk, "pack",
@@ -683,6 +709,8 @@ static void build_timer_rows(App *app, const SrcStage *stage, const StrMap *name
                     "Muted.TLabel"),
                 "-side", "left");
         }
+        free(row_tip);
+        free(frames_tip);
     }
     frame_data_timers_free(&timers);
 }
@@ -867,7 +895,7 @@ void app_timer_changed(App *app, const char *macro)
     const char *var = smap_get(&app->timer_vars, macro, &v) ? v.p : NULL;
     if (!stage || !var) return;
     FdTimers timers = {0};
-    src_stage_timers(stage, &timers);
+    frame_data_editor_timer_durations(stage->mirror, stage->char_id, &timers);
     const FdTimerDuration *td = NULL;
     for (size_t i = 0; i < timers.n && !td; i++)
         if (!strcmp(timers.v[i].macro, macro)) td = &timers.v[i];

@@ -822,6 +822,217 @@ static void test_jump_to_macro_miss_messages(void)
     app_test_close(app, &errors);
 }
 
+/* ---- Strider's Legion countdowns (mvc2-naomi-dc-5hr.7.5.2) ---- */
+
+#define LEGION_SUMMON "pl05_legion_summon_window"
+#define LEGION_HOLD "pl05_legion_post_summon_hold"
+
+/* a scratch copy of a character's stage files (and every character's header, which the stage mirrors) */
+static char *scratch_stage_root(int64_t cid, const char *name)
+{
+    char *tmp = util_path_join(test_tmp(), name);
+    StrList files = src_stage_stage_files(cid);
+    for (int ch = 0; ch < 0x3b; ch++) {
+        char hdr[32];
+        snprintf(hdr, sizeof hdr, "include/pl%02x_def.h", ch);
+        strlist_push(&files, hdr);
+    }
+    for (size_t i = 0; i < files.n; i++) {
+        char *from = util_path_join(test_root(), files.v[i]);
+        if (util_file_exists(from)) {
+            char *to = util_path_join(tmp, files.v[i]);
+            char *dir = util_xstrndup(to, (size_t)(strrchr(to, '/') - to));
+            util_mkdirs(dir);
+            char *t = util_read_text(from);
+            CHECK(util_write_text(to, t));
+            free(t);
+            free(dir);
+            free(to);
+        }
+        free(from);
+    }
+    strlist_free(&files);
+    return tmp;
+}
+
+/* the lines of a text, split at "\n" */
+static StrList text_lines(const char *t)
+{
+    StrList l = {0};
+    for (const char *p = t; p;) {
+        const char *nl = strchr(p, '\n');
+        char *s = nl ? util_xstrndup(p, (size_t)(nl - p)) : util_xstrdup(p);
+        strlist_push(&l, s);
+        free(s);
+        p = nl ? nl + 1 : NULL;
+    }
+    return l;
+}
+
+/* the 1-based line of the first line equal to want after the line that starts with after; 0 for none */
+static int64_t line_after(const StrList *l, const char *after, const char *want)
+{
+    bool in = false;
+    for (size_t i = 0; i < l->n; i++) {
+        if (!in) in = util_startswith(l->v[i], after);
+        else if (!strcmp(l->v[i], want)) return (int64_t)i + 1;
+    }
+    return 0;
+}
+
+/* the value the panel's spinbox of a timer key shows; -1 when the panel has no spinbox for it */
+static int64_t timer_shown(App *app, const char *key)
+{
+    SmapVal v;
+    int64_t n = -1;
+    if (!smap_get(&app->timer_vars, key, &v)) return -1;
+    if (!util_py_int(tkc_var_get(app->tk, v.p), 10, &n)) return -1;
+    return n;
+}
+
+static void set_timer(App *app, const char *key, int64_t frames)
+{
+    SmapVal v;
+    CHECK(smap_get(&app->timer_vars, key, &v));
+    if (!smap_get(&app->timer_vars, key, &v)) return;
+    tkc_var_set_int(app->tk, v.p, frames);
+    app_timer_changed(app, key);
+}
+
+/* legion_wait sets timer0 = 111 (the summon window) and legion_move timer0 = 40 (the hold before legion_keep goes to
+ * 22:33): two distinct rows of the Assists & Timers panel, staged, undone, written to a scratch copy and read back, and
+ * only those two numbers change. */
+static void test_the_two_legion_countdowns_are_their_own_controls(void)
+{
+    char *tmp = scratch_stage_root(0x05, "assists_legion");
+    char *before = real_src(0x05);
+    char *opath = util_path_join(test_root(), "src/s_pl05.c");
+    char *orig = util_read_text(opath);
+    free(opath);
+    StrList ol = text_lines(orig ? orig : "");
+    int64_t summon_line = line_after(&ol, "static void legion_wait(", "\t\tpl_w->timer0 = 111 ;");
+    int64_t hold_line = line_after(&ol, "static void legion_move(", "\t\tpl_w->timer0 = 40 ;");
+    CHECK(summon_line > 0 && hold_line > summon_line);
+    OPEN(0x05);
+
+    /* the panel shows both, with their names, values and sites, next to the Ouroboros install timer */
+    CHECK_INT_EQ(timer_shown(app, LEGION_SUMMON), 111);
+    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 40);
+    CHECK(timer_shown(app, "pl05_sp_ouroboros") > 0);
+    char want[128];
+    snprintf(want, sizeof want, "Legion summon window  Dur:111F  (s_pl05.c:%lld)", (long long)summon_line);
+    char *row = find_widget(tk, app->timer_box, "TLabel", want);
+    CHECK(row != NULL);
+    const ToolTip *tt = row ? tooltip_of(app->tips, row) : NULL;
+    const char *tip = tt ? tooltip_text(tt) : NULL; /* not the Timer_Gauge_Set tip */
+    CHECK(tip && strstr(tip, "legion_wait sets timer0 = 111") && strstr(tip, "no Timer_Gauge_Set gauge"));
+    free(row);
+    snprintf(want, sizeof want, "Legion post-summon hold  Dur:40F  (s_pl05.c:%lld)", (long long)hold_line);
+    CHECK(has_label(tk, app->timer_box, want));
+    CHECK(has_label(tk, app->timer_box, "Move countdowns (set in the move's code, no gauge)"));
+    FdTimers plain = {0}; /* the movelist and dump reader keeps only the Timer_Gauge_Set installs */
+    frame_data_extract_timer_durations(test_root(), 0x05, &plain);
+    for (size_t i = 0; i < plain.n; i++)
+        CHECK(strcmp(plain.v[i].macro, LEGION_SUMMON) && strcmp(plain.v[i].macro, LEGION_HOLD));
+    frame_data_timers_free(&plain);
+
+    /* both staged as their own ops; the real sources stay as they are */
+    set_timer(app, LEGION_SUMMON, 120);
+    set_timer(app, LEGION_HOLD, 45);
+    REQUIRE(app->src_stage->ops.n == 2);
+    CHECK_STR_EQ(app->src_stage->ops.v[0].op.kind, "timer");
+    CHECK_STR_EQ(app->src_stage->ops.v[0].op.key, LEGION_SUMMON);
+    CHECK_STR_EQ(app->src_stage->ops.v[1].op.kind, "timer");
+    CHECK_STR_EQ(app->src_stage->ops.v[1].op.key, LEGION_HOLD);
+    app_refresh_assist_panel(app);
+    CHECK_INT_EQ(timer_shown(app, LEGION_SUMMON), 120);
+    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 45);
+    char *now = real_src(0x05);
+    CHECK_STR_EQ(now, before);
+    free(now);
+
+    /* undo takes back the hold only; redo brings it again */
+    app_undo(app);
+    app_refresh_assist_panel(app);
+    CHECK_INT_EQ(app->src_stage->ops.n, 1);
+    CHECK_INT_EQ(timer_shown(app, LEGION_SUMMON), 120);
+    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 40);
+    app_redo(app);
+    app_refresh_assist_panel(app);
+    CHECK_INT_EQ(app->src_stage->ops.n, 2);
+    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 45);
+
+    /* written to the scratch copy: exactly the two numbers change */
+    SrcStageOpVec ops = src_stage_ops_copy(app->src_stage->ops.v, app->src_stage->ops.n);
+    src_stage_close(app->src_stage);
+    SrcPatchErr err = {0};
+    CHECK(src_stage_open(app->src_stage, tmp, 0x05, &err));
+    SrcOp *flat = util_xmalloc(ops.n * sizeof *flat);
+    for (size_t i = 0; i < ops.n; i++) flat[i] = ops.v[i].op;
+    CHECK(src_stage_reset(app->src_stage, flat, ops.n, &err));
+    free(flat);
+    src_stage_ops_free(&ops);
+    StrList written = {0};
+    CHECK(src_stage_commit(app->src_stage, &written, &err));
+    CHECK_INT_EQ(written.n, 1);
+    if (written.n) CHECK(strstr(written.v[0], "s_pl05.c") != NULL);
+    strlist_free(&written);
+    CHECK(src_stage_reset(app->src_stage, NULL, 0, &err));
+    char *path = util_path_join(tmp, "src/s_pl05.c");
+    char *out = util_read_text(path);
+    StrList nl = text_lines(out ? out : "");
+    CHECK_INT_EQ(nl.n, ol.n);
+    size_t changed = 0;
+    for (size_t i = 0; i < nl.n && i < ol.n; i++) {
+        if (!strcmp(nl.v[i], ol.v[i])) continue;
+        changed++;
+        if ((int64_t)i + 1 == summon_line) CHECK_STR_EQ(nl.v[i], "\t\tpl_w->timer0 = 120 ;");
+        else if ((int64_t)i + 1 == hold_line) CHECK_STR_EQ(nl.v[i], "\t\tpl_w->timer0 = 45 ;");
+        else CHECK(0);
+    }
+    CHECK_INT_EQ(changed, 2);
+    strlist_free(&nl);
+
+    /* read back: the rebuilt panel shows the written values */
+    app_refresh_src_panels(app, false);
+    app_refresh_assist_panel(app);
+    CHECK_INT_EQ(app->src_stage->ops.n, 0);
+    CHECK_INT_EQ(timer_shown(app, LEGION_SUMMON), 120);
+    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 45);
+
+    /* fail closed: a second timer0 assignment in legion_wait leaves no summon control, the hold stays */
+    src_stage_close(app->src_stage);
+    char *amb = util_xstrdup(out ? out : "");
+    char *at = strstr(amb, "\t\tpl_w->timer0 = 120 ;");
+    CHECK(at != NULL);
+    if (at) {
+        StrBuf sb;
+        sb_init(&sb);
+        sb_putn(&sb, amb, (size_t)(at - amb));
+        sb_puts(&sb, "\t\tpl_w->timer0 = 7 ;\n");
+        sb_puts(&sb, at);
+        CHECK(util_write_text(path, sb.s));
+        sb_free(&sb);
+    }
+    CHECK(src_stage_open(app->src_stage, tmp, 0x05, &err));
+    app_refresh_assist_panel(app);
+    CHECK_INT_EQ(timer_shown(app, LEGION_SUMMON), -1);
+    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 45);
+    src_patch_err_free(&err);
+    free(amb);
+    free(out);
+    free(path);
+
+    now = real_src(0x05);
+    CHECK_STR_EQ(now, before);
+    free(now);
+    free(before);
+    strlist_free(&ol);
+    free(orig);
+    free(tmp);
+    app_test_close(app, &errors);
+}
+
 void suite_app_assists(void)
 {
     test_21_assist_and_timer_metadata_load();
@@ -838,4 +1049,5 @@ void suite_app_assists(void)
     test_defer_src_edit_cancels_previous_and_cleans_up();
     test_refresh_then_free_neither_leaks_nor_double_frees();
     test_jump_to_macro_miss_messages();
+    test_the_two_legion_countdowns_are_their_own_controls();
 }

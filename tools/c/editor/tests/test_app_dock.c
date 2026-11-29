@@ -1956,6 +1956,13 @@ static void test_a_split_animation_shows_its_later_declaration(void)
     CGFrame *last = app_current_frame(app);
     CHECK(last && last->spr == 277);
 
+    const char *notes = tkc_var_get(app->tk, app->var_move_notes);
+    CHECK(notes && strstr(notes, "summon pose loops at the end of 22:00"));
+    CHECK(notes && strstr(notes, "Assists & Timers"));
+    CHECK(app_jump_to_state(app, 22, 33, false));
+    notes = tkc_var_get(app->tk, app->var_move_notes);
+    CHECK(notes && strstr(notes, "22:33 is the recovery animation"));
+    CHECK(app_jump_to_state(app, 22, 0, false));
 
     /* the move timeline's anim total counts the loop too: it equals the frames frame_data_from_char_data shows */
     if (app->current_move) {

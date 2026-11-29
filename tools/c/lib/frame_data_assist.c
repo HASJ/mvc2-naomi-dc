@@ -1076,6 +1076,96 @@ void frame_data_extract_timer_durations(const char *repo_root, int64_t char_id, 
     }
 }
 
+/* the countdowns frame_data_editor_timer_durations adds: one explicit file, function and field each */
+typedef struct {
+    int64_t char_id;
+    const char *file, *func, *field, *macro, *label;
+} FdTimerSite;
+
+static const FdTimerSite fd_editor_timer_sites[] = {
+    {0x05, "s_pl05.c", "legion_wait", "timer0", "pl05_legion_summon_window", "Legion summon window"},
+    {0x05, "s_pl05.c", "legion_move", "timer0", "pl05_legion_post_summon_hold", "Legion post-summon hold"},
+};
+
+const char *frame_data_timer_display_name(const FdTimerDuration *t)
+{
+    for (size_t i = 0; i < sizeof fd_editor_timer_sites / sizeof *fd_editor_timer_sites; i++)
+        if (t->macro && !strcmp(t->macro, fd_editor_timer_sites[i].macro)) return fd_editor_timer_sites[i].label;
+    return NULL;
+}
+
+/* the one "field = number;" of the site's function; false when the function is missing or holds none or several */
+static bool fd_editor_site(const char *repo_root, const FdTimerSite *ts, FdTimerDuration *td)
+{
+    char rel[40];
+    snprintf(rel, sizeof rel, "src/%s", ts->file);
+    char *path = util_path_join(repo_root, rel);
+    char *src = util_file_exists(path) ? util_read_text(path) : NULL;
+    free(path);
+    size_t s0, s1;
+    if (!src || !fd_function_span(src, ts->func, &s0, &s1)) {
+        free(src);
+        return false;
+    }
+    char *body = util_xstrndup(src + s0, s1 - s0);
+    char *esc = pyre_escape(ts->field);
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "\\b%s\\s*=\\s*(0x[0-9a-fA-F]+|\\d+)\\s*;", esc);
+    char *pat = sb_take(&sb);
+    PyRe *re = pyre_compile(pat, 0, NULL);
+    if (!re) util_die("bad pattern %s", pat);
+    PyReIter *it = pyre_finditer(re, body, 0, PYRE_END);
+    PyReMatch *m;
+    size_t n = 0;
+    int64_t vs = 0, ve = 0, frames = 0;
+    bool number = true;
+    while ((m = pyre_iter_next(it)) != NULL) {
+        if (n++ == 0) {
+            char *g = pyre_m_group(m, 1);
+            number = frame_data_timer_number(g, &frames);
+            vs = pyre_m_start(m, 1);
+            ve = pyre_m_end(m, 1);
+            free(g);
+        }
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    pyre_free(re);
+    free(pat);
+    free(esc);
+    free(body);
+    bool ok = n == 1 && number && frames > 0;
+    if (ok) {
+        int64_t at = (int64_t)s0 + vs, nl = -1;
+        for (int64_t k = at - 1; k >= 0 && nl < 0; k--)
+            if (src[k] == '\n') nl = k;
+        td->macro = ts->macro;
+        td->func = ts->func;
+        td->file = ts->file;
+        td->line = fd_count_nl(src, (size_t)at) + 1;
+        td->field = util_xstrdup(ts->field);
+        td->frames = frames;
+        td->has_frames_max = false;
+        td->frames_max = 0;
+        td->value_line = td->line;
+        td->value_col = at - (nl + 1);
+        td->value_len = ve - vs;
+    }
+    free(src);
+    return ok;
+}
+
+void frame_data_editor_timer_durations(const char *repo_root, int64_t char_id, FdTimers *out)
+{
+    frame_data_extract_timer_durations(repo_root, char_id, out);
+    for (size_t i = 0; i < sizeof fd_editor_timer_sites / sizeof *fd_editor_timer_sites; i++) {
+        FdTimerDuration td;
+        if (fd_editor_timer_sites[i].char_id == char_id && fd_editor_site(repo_root, &fd_editor_timer_sites[i], &td))
+            VEC_PUSH(out, td);
+    }
+}
+
 /* ---- the public accessors ---- */
 
 void frame_data_unison_entries(const char *repo_root, int64_t char_id, FdPersonalSites *out)

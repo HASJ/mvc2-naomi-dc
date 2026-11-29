@@ -858,9 +858,14 @@ void app_refresh_move_timeline(App *app)
 
     StrBuf notes;
     sb_init(&notes);
+    /* Legion's summon pose is the 2-frame loop at the end of 22:00; s_pl05.c's countdowns (legion_wait 111,
+     * legion_move 40) decide how long it holds, and 22:33 is only the recovery. The timeline cannot show that. */
+    if (app->char_id == 0x05 && mv->key && !strcmp(mv->key, "sp_legion"))
+        sb_puts(&notes, "The summon pose loops at the end of 22:00. 22:33 is the recovery animation. "
+                        "Change the pose timers (Legion summon window, Legion post-summon hold) in Assists & Timers.");
     size_t n_notes = mv->notes.n < 3 ? mv->notes.n : 3;
     for (size_t i = 0; i < n_notes; i++) {
-        if (i > 0) sb_puts(&notes, " \xe2\x80\xa2 "); /* U+2022 */
+        if (notes.len > 0) sb_puts(&notes, " \xe2\x80\xa2 "); /* U+2022 */
         sb_puts(&notes, mv->notes.v[i]);
     }
     tkc_var_set(tk, app->var_move_notes, notes.s);

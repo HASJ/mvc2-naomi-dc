@@ -76,7 +76,7 @@ bool src_stage_run_op(const char *root, int64_t char_id, const SrcOp *op, StrLis
         FdTimerDuration *td = NULL;
         bool ok;
         int64_t frames = int_value(op);
-        frame_data_extract_timer_durations(root, char_id, &t);
+        frame_data_editor_timer_durations(root, char_id, &t); /* the installs and the editor's own countdowns */
         for (size_t i = 0; i < t.n && !td; i++)
             if (!strcmp(t.v[i].macro, op->key)) td = &t.v[i];
         if (!td) {

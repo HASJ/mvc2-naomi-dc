@@ -427,6 +427,15 @@ void frame_data_extract_timer_durations(const char *repo_root, int64_t char_id, 
  * dict's order, repeats kept; out is cleared first and stays empty for a character with none. */
 void frame_data_timer_source_files(int64_t char_id, StrList *out);
 void frame_data_timers_free(FdTimers *v);
+/* The editor's timers: extract_timer_durations' Timer_Gauge_Set installs, then a few countdowns that a move's own code
+ * sets with one literal and that have no gauge (Strider's Legion: legion_wait's timer0 = 111, the summon window, and
+ * legion_move's timer0 = 40, the hold before legion_keep goes to 22:33). Each is one explicit file, function and field;
+ * a site whose function does not hold exactly one "field = number;" is left out. Its macro is the operation key
+ * (pl05_legion_summon_window, pl05_legion_post_summon_hold), and line is the line of the number.
+ * extract_timer_durations itself (the movelists and the dumps) does not return them. out is cleared first. */
+void frame_data_editor_timer_durations(const char *repo_root, int64_t char_id, FdTimers *out);
+/* the display name of one of those countdowns ("Legion summon window"), NULL for a Timer_Gauge_Set timer */
+const char *frame_data_timer_display_name(const FdTimerDuration *t);
 /* _timer_number: false where int() raises. */
 bool frame_data_timer_number(const char *text, int64_t *out);
 
