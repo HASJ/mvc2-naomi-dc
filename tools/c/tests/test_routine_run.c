@@ -920,6 +920,30 @@ static void test_preview_chain_pointer_tables(void)
     csrc_int_tables_free(&nums);
 }
 
+static void test_preview_beat_pointer_tables(void)
+{
+    static const struct {const char *data; bool valid;} cases[] = {
+        {"static Sint16 script[] = {0xff, 0x1c, 0x10, 0xff, 0x04, 0x7fff};",true},
+        {"static Sint16 script[] = {0xff, 0x1c, 0x10};",false},
+        {"static Sint16 script[] = {0xff, 0x7fff};",false},
+        {"static Sint16 script[] = {0x100, 0x1c, 0x7fff};",false},
+        {"static Sint16 script[] = {0xff, 32, 0x7fff};",false},
+        {"static Sint16 script[] = {0xff, 0, 0, 0xff, 0, 0x7fff};",false},
+        {"static Sint16 script[] = {0xff, 0, 0x7fff, 0xff, 0, 0x7fff};",false},
+        {"static Uint16 script[] = {0xff, 0, 0x7fff};",false},
+    };
+    for(size_t i=0;i<sizeof cases/sizeof *cases;i++) {
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb,"%s\nstatic Sint16 *cpu_beat_tbl[4] = {script, script, script, script};",cases[i].data);
+        StrMap nums=csrc_parse_int_tables(sb.s), ptrs=csrc_parse_chain_ptr_tables(sb.s,&nums);
+        CHECK(smap_get(&ptrs,"cpu_beat_tbl",NULL)==cases[i].valid);
+        csrc_int_tables_free(&ptrs);
+        csrc_int_tables_free(&nums);
+        sb_free(&sb);
+    }
+}
+
 static void test_preview_goto(void)
 {
     RrRunOpts opts = routine_run_opts_default();
@@ -1273,6 +1297,7 @@ void suite_routine_run(void)
     test_preview_direct_flash();
     test_preview_fabs();
     test_preview_chain_pointer_tables();
+    test_preview_beat_pointer_tables();
     test_preview_goto();
     test_preview_integer_pointers();
     test_preview_nested_return();

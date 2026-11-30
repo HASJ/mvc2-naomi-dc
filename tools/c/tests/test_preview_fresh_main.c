@@ -21,6 +21,8 @@ static const struct {
 } inventory_routes[] = {
     {0x1c,"Hypers","Rush Drill",342,12,22,{{7,0},{8,96},{34,276},{15,313}},4},
     {0x1d,"Hypers","Rush Drill",358,21,22,{{7,0},{8,112},{34,292},{15,329}},4},
+    {0x1c,"Hypers","Beat Plane",324,8,22,{{17,0},{18,91},{33,271},{26,308}},4},
+    {0x1d,"Hypers","Beat Plane",345,15,22,{{17,0},{18,112},{33,292},{26,329}},4},
     {0x2b,"Hypers","Hyper Birdie",276,11,22,{{9,0},{10,264}},2},
     {0x2d,"Specials","Mystic Smash (LK)",61,18,21,{{3,0},{6,3},{9,7},{11,37}},4},
     {0x2d,"Specials","Mystic Smash (HK)",106,29,21,{{3,0},{6,3},{9,7},{5,31},{7,45},{9,49},{11,82}},7},
@@ -49,6 +51,8 @@ static void test_inventory_context_guards(void)
     } cases[] = {
         {0x1c,4,0,"sp_drill",NULL,0,true},
         {0x1d,4,0,"sp_drill",NULL,0,true},
+        {0x1c,5,0,"sp_beat",NULL,0,true},
+        {0x1d,5,0,"sp_beat",NULL,0,true},
         {0x2b,1,0,"sp_birdie",NULL,0,false},
         {0x2d,0,0,"pl2d_sp_atck",NULL,0,false},
         {0x2d,0,1,"pl2d_sp_atck",NULL,0,false},
@@ -109,7 +113,8 @@ static void test_inventory_context_guards(void)
         code_timing_log_clear();
         CHECK_INT_EQ(routine_run_run(&src->funcs,&src->tables,&assist_constants,&data,cases[i].entry,&opts,&ok,&run),RS_OK);
         CHECK(!ok && !run.states.n);
-        const char *reason = cases[i].held ? "run: invalid neutral Rush Drill context" : "run: invalid corner whiff context";
+        const char *reason = cases[i].held ? (!strcmp(cases[i].entry,"sp_beat") ?
+            "run: invalid neutral Beat Plane context" : "run: invalid neutral Rush Drill context") : "run: invalid corner whiff context";
         if (cases[i].id == 0x30)
             reason = "run: pl30_sp_atck: assist entry did not select the catalog's special and level";
         smap_free(&assist_constants);

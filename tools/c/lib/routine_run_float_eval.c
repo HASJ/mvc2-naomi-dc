@@ -196,9 +196,38 @@ static StrMap effect_int_struct(const RrxFile *effect, const CFunc *fn, const ch
     const bool silhouette = !strcmp(effect->stem,"shl03_02") && !strcmp(fn->name,"shl03_02_init");
     const bool rocket = !strcmp(effect->stem,"shl34_00") && !strcmp(fn->name,"shl34_00_punch_init");
     const bool shield = !strcmp(effect->stem,"shl0b_00") && !strcmp(fn->name,"shl0b_00_hit_set");
+    const bool beat = !strcmp(effect->stem,"shl1c_08") && !strcmp(fn->name,"shl1c_08_init");
     const bool rocket_trail = !strcmp(effect->stem,"shl34_00") &&
         (!strcmp(fn->name,"shl34_00_link_init") || !strcmp(fn->name,"shl34_00_trail_move"));
-    if (!silhouette && !rocket && !shield && !rocket_trail) return result;
+    if (!silhouette && !rocket && !shield && !rocket_trail && !beat) return result;
+    if (beat) {
+        PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL1C_08_DATA\\s*\\{\\s*Sint8\\s+order\\s*;\\s*Uint8\\s+char_no\\s*;\\s*\\}\\s*SHL1C_08_DATA\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
+        if (!decl) return result;
+        pyre_match_free(decl);
+        PyReMatch *table = pyre_search(pyre_cached("static\\s+SHL1C_08_DATA\\s+(shl1c_08_data\\s*\\[5\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),effect->stripped,0,PYRE_END);
+        if (!table) return result;
+        char *initializer = pyre_m_group(table,1);
+        pyre_match_free(table);
+        StrList names = {0};
+        strlist_push(&names,"order");
+        strlist_push(&names,"char_no");
+        smap_init(&structs);
+        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
+        StrBuf declaration;
+        sb_init(&declaration);
+        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
+        result = rrf_tables_in(declaration.s,&structs);
+        SmapVal value;
+        if (smap_get(&result,"shl1c_08_data",&value)) {
+            RrfTableList *list = value.p;
+            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = 8;
+        }
+        sb_free(&declaration);
+        smap_free(&structs);
+        strlist_free(&names);
+        free(initializer);
+        return result;
+    }
     if (shield) {
         PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL0B_00_HIT\\s*\\{\\s*Uint8\\s+atck_no\\s*;\\s*Sint16\\s+x\\s*,\\s*y\\s*;\\s*Sint16\\s+spd_x\\s*,\\s*spd_y\\s*;\\s*\\}\\s*SHL0B_00_HIT\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
         if (!decl) return result;
@@ -317,6 +346,8 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
          ((!strcmp(fn->name,"shl34_00_punch_init") || !strcmp(fn->name,"shl34_00_link_init") ||
            !strcmp(fn->name,"shl34_00_trail_move")) && !strcmp(m->fx->cur_file->stem,"shl34_00")) ||
          (!strcmp(fn->name,"shl0b_00_hit_set") && !strcmp(m->fx->cur_file->stem,"shl0b_00")) ||
+         (!strcmp(fn->name,"shl1c_08_init") && !strcmp(m->fx->cur_file->stem,"shl1c_08") &&
+          (cid == 0x1c || cid == 0x1d)) ||
          (!strcmp(fn->name,"pls0e_01_init") && !strcmp(m->fx->cur_file->stem,"pls0e_01")) ||
          (!strcmp(fn->name,"pls08_00_init") && !strcmp(m->fx->cur_file->stem,"pls08_00")) ||
          ((!strcmp(fn->name,"ef_rafale_reach") || !strcmp(fn->name,"ef_rafale_back") ||
@@ -517,7 +548,8 @@ RrStatus rrf_table_value(RrMachine *m, RrfTable *t, int64_t i, CalcVal *out)
         /* The shield's first field is Uint8, its four offsets are Sint16. */
         bool shield_attack = !strcmp(t->name,"shl0b_00_hit_tbl") &&
             t->members.n == 5 && i % 5 == 0;
-        v = calc_int(routine_run_wrap(v.u.i,shield_attack ? 8 : t->integer_bits,!shield_attack));
+        bool beat_anim = !strcmp(t->name,"shl1c_08_data") && t->members.n == 2 && i % 2 == 1;
+        v = calc_int(routine_run_wrap(v.u.i,shield_attack ? 8 : t->integer_bits,!shield_attack && !beat_anim));
     } else if ((st = to_f32_val(v, &v)) != RS_OK) return st;
     if (!t->values) t->values = calc_intmap_new();
     calc_intmap_set(t->values, i, v);
@@ -1553,6 +1585,11 @@ RrStatus rrf_float_expr(RrMachine *m, const char *text, CalcMap *vars, const CFu
     if (dm) {
         char *ty = pyre_m_group(dm, 1);
         bool is_struct = smap_get(&rrf_file_tables((int)m->data->char_id)->structs, ty, NULL);
+        if (m->preview && !strcmp(ty,"SHL1C_08_DATA") && fn &&
+            !strcmp(fn->name,"shl1c_08_init") && m->fx && m->fx->cur_file &&
+            !strcmp(m->fx->cur_file->stem,"shl1c_08") &&
+            (m->data->char_id == 0x1c || m->data->char_id == 0x1d))
+            is_struct = smap_get(rrf_float_tables(m,fn),"shl1c_08_data",NULL);
         free(ty);
         if (is_struct) {
             char *g2 = pyre_m_group(dm, 2), *init = pyre_m_start(dm, 3) >= 0 ? pyre_m_group(dm, 3) : NULL;
@@ -2156,6 +2193,24 @@ static RrStatus after_fighter(RrMachine *m, int tick)
     CalcVal fly = calc_int(0);
     calc_map_get(w->fields, calc_sym("fly_flag"), &fly);
     if (!(fly.kind == CV_INT && fly.u.i == 0)) {
+        /* pl_main.c:297-299, pl_sub.c:1074-1092: ordinary wall check
+         * raises a flying fighter toward ground + DOT_Y(16), or lowers
+         * it toward the grounded rival. The neutral fresh Beat route
+         * has no wall exemption, catch or directional movement. */
+        if (m->preview && m->entry && !strcmp(m->entry,"sp_beat") &&
+            (m->data->char_id == 0x1c || m->data->char_id == 0x1d) &&
+            m->preview_wall_target && fly.kind == CV_INT && fly.u.i == 1) {
+            CalcVal y=rrf_fget(m,w,"pos.y"), g=rrf_fget(m,w,"ground_y");
+            CalcVal ey=rrf_fget(m,m->preview_wall_target,"pos.y");
+            if (y.kind != CV_F32 || g.kind != CV_F32 || ey.kind != CV_F32)
+                return rr_unknown("Beat Plane wall clamp requires known heights");
+            float d=ey.u.f-y.u.f+128.0f*2.142857f, z=y.u.f;
+            if(d<0.0f) z+=d/8.0f;
+            else { d=z-g.u.f-16.0f*2.142857f; if(d<0.0f) z-=d/2.0f; }
+            float top=900.0f+98.4f+240.0f-96.0f*2.142857f;
+            if(z>top) z=top;
+            return rrf_fset(m,w,"pos.y",calc_f32(z));
+        }
         RrMoved mv;
         RrStatus st = rrf_fset(m, w, "pos.y", calc_none());
         if (st != RS_OK) return st;

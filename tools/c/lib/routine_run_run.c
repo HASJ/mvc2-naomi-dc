@@ -549,11 +549,13 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     }
     bool rush_drill = opts.preview && (data->char_id == 0x1c || data->char_id == 0x1d) &&
         opts.has_sp_type && opts.sp_type == 4 && !strcmp(entry,"sp_drill");
-    if (rush_drill && (!neutral_input || !opts.preview_fresh_entry || !opts.has_facing ||
+    bool beat_plane = opts.preview && (data->char_id == 0x1c || data->char_id == 0x1d) &&
+        opts.has_sp_type && opts.sp_type == 5 && !strcmp(entry,"sp_beat");
+    if ((rush_drill || beat_plane) && (!neutral_input || !opts.preview_fresh_entry || !opts.has_facing ||
         (opts.facing != 0 && opts.facing != 1) || opts.airborne != 0 ||
         opts.assist_init || opts.normal_init || opts.preview_jump || opts.preview_wall_action ||
         opts.preview_corner_whiff || opts.preview_throw_opponent || opts.preview_combo)) {
-        code_timing_log(entry, "run: invalid neutral Rush Drill context");
+        code_timing_log(entry, beat_plane ? "run: invalid neutral Beat Plane context" : "run: invalid neutral Rush Drill context");
         return RS_OK;
     }
     m = rr_machine_new(funcs, tables, consts, data, &opts, hooks);
@@ -565,7 +567,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
          * timer applies (pl_sub.c:127,146; pl_main.c:283-286). */
         calc_map_set(m->fighter->fields,calc_sym("speed_up_flag"),calc_int(0));
     }
-    if (rush_drill) {
+    if (rush_drill || beat_plane) {
         /* pl_sub.c:303-310 sets side zero facing right; pl_data_tbl.c:
          * 150-152 puts side zero at negative X. The released drill
          * stays still while pl1c_main/pl1d_main step its actual timer. */
@@ -573,10 +575,18 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         calc_map_set(m->fighter->local,calc_sym("sp_time"),calc_int(0));
         calc_map_set(m->fighter->local,calc_sym("shake_flag"),calc_int(0));
         calc_map_set(m->fighter->fields,calc_sym("routine_3"),calc_int(0));
+        if (beat_plane) {
+            /* Round-start local work is clear (pl_sub.c:tlocal_clear;
+             * s_pl1c.c/pl1d.c:tlocal_init). The initial held switch
+             * is released before the five arms are created. */
+            calc_map_set(m->fighter->local,calc_sym("sw_shot"),calc_int(0));
+            calc_map_set(m->fighter->local,calc_sym("arm_fire"),calc_int(0));
+        }
         m->preview_wall_target=routine_run_work_new(m->arena,calc_sym("neutral_install_rival"),NULL);
         VEC_PUSH(&m->works,m->preview_wall_target);
         st=rrf_fset(m,m->fighter,"pos.x",calc_f32(x));
         if(st==RS_OK) st=rrf_fset(m,m->preview_wall_target,"pos.x",calc_f32(-x));
+        if(st==RS_OK && beat_plane) st=rrf_fset(m,m->preview_wall_target,"pos.y",calc_f32(0.0f));
         const char *fields[]={"ground_y","pos.y","spd.x","spd.y","acc.x","acc.y"};
         for(size_t i=0;i<sizeof fields/sizeof *fields && st==RS_OK;i++) st=rrf_fset(m,m->fighter,fields[i],calc_f32(0.0f));
     }

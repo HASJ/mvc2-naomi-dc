@@ -1081,6 +1081,14 @@ static RrStatus rr_lookup(RrMachine *m, CalcSym name, CalcMap *vars, const CFunc
         *out = calc_int(sv.i);
         return RS_OK;
     }
+    /* Roll uses Mega Man's arm effect, which includes pl1c_def.h, not
+     * pl1d_def.h (shl1c_08.c:4,73,78; pl1c_def.h:25,32). */
+    if (m->preview && m->data->char_id == 0x1d && m->entry &&
+        !strcmp(m->entry,"sp_beat") && fn && !strcmp(fn->name,"shl1c_08_init") &&
+        m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl1c_08")) {
+        if (!strcmp(name,"pl1c_at_beat")) { *out=calc_int(0x4e); return RS_OK; }
+        if (!strcmp(name,"pl1c_at_beat_2")) { *out=calc_int(0x3f); return RS_OK; }
+    }
     if (m->int_tables && smap_get(m->int_tables, name, &sv)) {
         *out = make_int_tbl(m, sv.p);
         return RS_OK;

@@ -604,7 +604,8 @@ StrMap csrc_parse_chain_ptr_tables(const char *stripped, const StrMap *int_table
         int64_t start = pyre_m_end(m, 0) - 1, end = csrc_match_brace(stripped, start);
         char *type = pyre_m_group(m, 1), *name = pyre_m_group(m, 2), *size = pyre_m_group(m, 3);
         bool speed = !strcmp(name, "tornado_spd_tbl") || !strcmp(name, "smash_spd_tbl");
-        bool cpu = !strcmp(name, "cpu_tbl") || !strcmp(name, "cpu_beat_tbl");
+        bool beat = !strcmp(name, "cpu_beat_tbl");
+        bool cpu = !strcmp(name, "cpu_tbl") || beat;
         size_t width = speed ? (!strcmp(name, "tornado_spd_tbl") ? 8 : 12) : 4;
         if (end > start) {
             char *body = slice(stripped, start + 1, end);
@@ -620,8 +621,16 @@ StrMap csrc_parse_chain_ptr_tables(const char *stripped, const StrMap *int_table
                         !((CItem *)alias.p)->pointer_unsigned;
                 if (valid) {
                     CItem *a = alias.p;
-                    valid = cpu ? a->n > 0 && a->n % 2 == 0 : a->n == width;
+                    valid = cpu ? a->n > 0 && a->n % (beat ? 3u : 2u) == 0 : a->n == width;
                     if (cpu) for (size_t j = 0; valid && j < a->n; j++) valid = a->items[j].text != NULL;
+                    if (beat) for (size_t j = 0; valid && j < a->n; j++) {
+                        const char *s = a->items[j].text;
+                        char *tail;
+                        long n = strtol(s, &tail, 0);
+                        valid = tail != s && !*tail && n >= 0 &&
+                            (j % 3 == 0 ? n <= 0xff : j % 3 == 1 ? n <= 31 :
+                             n > 0 && n <= 0x7fff && ((n == 0x7fff) == (j + 1 == a->n)));
+                    }
                 }
                 /* Speed aliases must refer to actual Sint32 arrays, not
                  * an arbitrary equal-length table with different element type. */
