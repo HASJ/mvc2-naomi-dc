@@ -205,6 +205,7 @@ void frame_data_free(FdPlDatCharData *d)
     VEC_FREE(&d->rows);
     frame_data_map_free(&d->start);
     frame_data_map_free(&d->loop);
+    frame_data_map_free(&d->omega_short_box);
     free(d->image);
     memset(d, 0, sizeof *d);
 }
@@ -833,6 +834,31 @@ static void fd_copy_hits(HitDataVec *dst, const HitDataVec *src)
     }
 }
 
+/* shl30_03.c:150 really reads ew (the head), not nw (the newly
+ * allocated part). Its cg_adrs points at a short EF_CHAR_DATA frame.
+ * CHAR_DATA::frame_box_no is the little-endian word at byte 18; that
+ * can lie beyond the short record. Resolve only the exact head rows
+ * using the packed character image, including CG_NEXT relocation words.
+ * Never reinterpret host structs or read beyond the image. */
+static void fd_omega_short_boxes(FdPlDatCharData *d, const uint8_t *buf, size_t len, int64_t table)
+{
+    if (d->char_id != 0x30 || !buf || table <= 0 || (uint64_t)table >= len || len-(size_t)table < 40) return;
+    for (int64_t a = 7; a <= 9; a++) {
+        int64_t start, at = u32_at(buf, len, table + a*4);
+        if (at <= 0 || !frame_data_map_get(&d->start, frame_data_ga_key(27,a), &start)) continue;
+        for (int64_t i = 0; i < 2; i++) {
+            int64_t row = start+i, off = at+i*8;
+            if (row < 0 || (uint64_t)row >= d->rows.n || !d->rows.v[row].is_ef ||
+                off < 0 || (uint64_t)off >= len || len-(size_t)off < 20) continue;
+            const CGFrame *f = &d->rows.v[row];
+            if (f->ctr != buf[off+2] || f->end != buf[off+3] ||
+                (uint32_t)f->spr != (uint32_t)u32_at(buf,len,off+4)) continue;
+            int64_t box = buf[off+18] | ((int64_t)buf[off+19] << 8);
+            if ((uint64_t)box < d->frame_boxes.n) frame_data_map_set(&d->omega_short_box,row,box);
+        }
+    }
+}
+
 void frame_data_from_char_data(int64_t char_id, const CharSourceData *cd, FdPlDatCharData *out)
 {
     StrMap seq_pos, referenced;
@@ -904,6 +930,12 @@ void frame_data_from_char_data(int64_t char_id, const CharSourceData *cd, FdPlDa
     out->start = flat.start;
     out->loop = flat.loop;
     out->has_image = false;
+    if (char_id == 0x30 && cd->char_tbl.n > 27) {
+        size_t len;
+        uint8_t *buf = c_data_compile_char_bin(cd,&len);
+        fd_omega_short_boxes(out,buf,len,u32_at(buf,len,(int64_t)cd->spr_prm.n*16+27*4));
+        free(buf);
+    }
     VEC_FREE(&run);
     strlist_free(&seq_order);
     smap_free(&seq_pos);
@@ -966,6 +998,8 @@ FdStatus frame_data_load_char_binary(const char *repo_root, int64_t char_id, con
     out->loop = flat.loop;
     out->has_image = true;
     out->image_len = arc.parts[5].len;
+    if (char_id == 0x30 && out->char_tbl.n > 27)
+        fd_omega_short_boxes(out,arc.parts[5].ptr,arc.parts[5].len,out->char_tbl.v[27]);
     out->image = NULL;
     if (arc.parts[5].len) {
         out->image = util_xmalloc(arc.parts[5].len);

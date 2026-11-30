@@ -166,7 +166,7 @@ typedef struct RrScratch {
     CalcVal xyz[3];
     struct RrScratch *vec_array[2]; /* immutable bounded automatic VEC3[2] */
 } RrScratch;
-typedef struct RrOpaque { CalcSym label; } RrOpaque;     /* one per construction */
+typedef struct RrOpaque { CalcSym label; int64_t row; } RrOpaque; /* one per construction; row is -1 unless a bounded animation identity */
 typedef struct RrVsSys {
     RrMachine *m;
     CalcSet *written;
@@ -452,6 +452,7 @@ const RrShotSrc *routine_run_shot_src(const char *stem);
  * identifier argument; the define lines become blanks, the line numbers do not move. Takes ownership of text (heap) and
  * returns the expanded text, or the same pointer when the define does not have exactly that shape. */
 char *routine_run_expand_stmt_macro(char *text, const char *macro);
+char *routine_run_expand_stmts2_macro(char *text, const char *macro);
 /* shot_master_writes(stem, shot_type): field -> StrList * of "stem.c:line", in the Python dict's order. has_type false is
  * None. A new map the caller frees with routine_run_shot_writes_free. */
 StrMap *routine_run_shot_master_writes(const char *stem, bool has_type, int64_t shot_type);

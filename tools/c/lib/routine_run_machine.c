@@ -866,14 +866,42 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
             return RS_OK;
         }
         /* These chains traverse the same live list maintained by work_get/free. */
+        if (m->preview && m->data->char_id == 0x30 && w->fx && w->fx->linked &&
+            !strcmp(w->fx->stem,"shl30_03") && !strcmp(name,"frame_box_tbl")) {
+            *out = routine_run_val_opaque(routine_run_opaque_new(m->arena,calc_sym("strike_frame_box_table")));
+            return RS_OK;
+        }
+        /* hit_work.c:174-195 preserves the freed node's behind_w. The
+         * Strike retract routines explicitly free a pair in that order. */
+        if (m->preview && m->data->char_id == 0x30 && w->fx && !w->fx->linked &&
+            !strcmp(w->fx->stem,"shl30_03") && !strcmp(name,"behind_w") && m->cur_func &&
+            (!strcmp(m->cur_func,"shl30_03_head_wind") || !strcmp(m->cur_func,"shl30_03_part_wind"))) {
+            RrWork *next = w->fx->behind;
+            if (!next || !next->fx || !next->fx->linked || strcmp(next->fx->stem,"shl30_03"))
+                return rr_unknown("Strike retract has no live adjacent part");
+            *out = routine_run_val_work(next);
+            return RS_OK;
+        }
         if (m->preview && w->fx && w->fx->linked &&
-            (!strcmp(w->fx->stem,"pls0e_01") || !strcmp(w->fx->stem,"pls0c_04")) &&
+            (!strcmp(w->fx->stem,"pls0e_01") || !strcmp(w->fx->stem,"pls0c_04") ||
+             (m->data->char_id == 0x30 && !strcmp(w->fx->stem,"shl30_03"))) &&
             (!strcmp(name,"before_w") || !strcmp(name,"behind_w"))) {
             RrWork *neighbor = !strcmp(name,"before_w") ? w->fx->before : w->fx->behind;
             *out = neighbor ? routine_run_val_work(neighbor) : calc_int(0);
             return RS_OK;
         }
         *out = routine_run_work_get(w, name);
+        return RS_OK;
+    }
+    /* The head's short EF row is distinct from the static CHAR_DATA
+     * assigned to nw. Resolve the actual cast, not the static record. */
+    if (m->preview && m->data->char_id == 0x30 && obj.kind == CV_OPAQUE &&
+        !strcmp(obj.u.opaque->label,"strike_short_row") && !strcmp(name,"frame_box_no") &&
+        m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl30_03")) {
+        int64_t box;
+        if (!frame_data_map_get(&m->data->omega_short_box,obj.u.opaque->row,&box))
+            return rr_unknown("Strike head's short-row cast is not a bounded frame-box index");
+        *out = calc_int(box);
         return RS_OK;
     }
     if (obj.kind == CV_LOCAL || routine_run_is_scratch(obj) || routine_run_is_vssys(obj)) {
@@ -886,6 +914,12 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
 {
     if (routine_run_is_work(obj)) {
         CalcSym alias = rr_elem_alias(m,obj.u.work,name);
+        if (m->preview && m->data->char_id == 0x30 && obj.u.work->fx && obj.u.work->fx->linked &&
+            !strcmp(obj.u.work->fx->stem,"shl30_03") && !strcmp(name,"cg_adrs") &&
+            v.kind == CV_OPAQUE && !strcmp(v.u.opaque->label,"shl30_03_char")) {
+            calc_map_set(obj.u.work->fields,name,v);
+            return RS_OK;
+        }
         if (alias) {
             RrLocal l = {obj.u.work};
             routine_run_local_set(&l,alias,v);
@@ -931,6 +965,20 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
         !strcmp(name, "scr_x") && (v.kind == CV_F32 || v.kind == CV_NONE)) {
         calc_map_set(m->fighter->local, name, v);
         return RS_OK;
+    }
+    /* The coil head retains a real pointer to its tail in the typed
+     * obj_mtx overlay. Preserve only a same-chain live allocation. */
+    if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+        obj.kind == CV_LOCAL && v.kind == CV_WORK && v.u.work->fx && v.u.work->fx->linked &&
+        !strcmp(m->fx->cur_file->stem,"shl30_03") && !strcmp(name,"tip_w") &&
+        !strcmp(v.u.work->fx->stem,"shl30_03")) {
+        for (RrWork *w = m->fx->top[v.u.work->fx->kind]; w; w = w->fx->behind) {
+            if (w->fx->own == obj.u.local->work && !strcmp(w->fx->stem,v.u.work->fx->stem)) {
+                calc_map_set(obj.u.local->work->local,name,v);
+                return RS_OK;
+            }
+        }
+        return rr_unknown("coil tail pointer has no live owner");
     }
     if (obj.kind == CV_LOCAL || routine_run_is_scratch(obj) || routine_run_is_vssys(obj)) {
         return routine_run_obj_set(m, obj, name, v);
@@ -1625,6 +1673,16 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
     case RX_ADDR: {
         const RrExpr *inner = n->a;
         CalcVal v;
+        if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+            !strcmp(m->fx->cur_file->stem,"shl30_03") && inner->kind == RX_ID &&
+            !strcmp(inner->s,"shl30_03_char")) {
+            PyReMatch *decl = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_03_char\\s*=\\s*\\{\\s*0\\s*,\\s*\\{\\s*0\\s*\\}\\s*,\\s*0x2e\\s*\\}",0),
+                m->fx->cur_file->stripped,0,PYRE_END);
+            if (!decl) return rr_unknown("unreviewed Strike static collision record");
+            pyre_match_free(decl);
+            *out = routine_run_val_opaque(routine_run_opaque_new(m->arena,inner->s));
+            return RS_OK;
+        }
         if (m->preview && m->data->char_id == 0x17 && m->entry &&
             !strcmp(m->entry,"sp_timeflip") && fn && !strcmp(fn->name,"pls17_04_set") &&
             inner->kind == RX_MEM && !strcmp(inner->s,"char_no") &&
@@ -1827,6 +1885,14 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
     }
     if ((st = routine_run_ev(m, n->a, vars, fn, &a)) != RS_OK) return st;
     if ((st = routine_run_ev(m, n->b, vars, fn, &b)) != RS_OK) return st;
+    if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem,"shl30_03") && !strcmp(op,"+") &&
+        a.kind == CV_OPAQUE && !strcmp(a.u.opaque->label,"strike_frame_box_table")) {
+        if (b.kind != CV_INT || b.u.i < 0 || (uint64_t)b.u.i >= m->data->frame_boxes.n)
+            return rr_unknown("Strike frame-box index outside its table");
+        *out = b;
+        return RS_OK;
+    }
     if (a.kind == CV_GROUND || b.kind == CV_GROUND) {
         CalcVal other = a.kind == CV_GROUND ? b : a;
         if ((!strcmp(op, "==") || !strcmp(op, "!=")) && routine_run_val_eq(other, calc_int(ROUTINE_RUN_STANCE_AIR))) {
@@ -1842,6 +1908,14 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
         return RS_OK;
     }
     if (m->preview && (!strcmp(op, "==") || !strcmp(op, "!="))) {
+        /* shl30_03.c:197: distinguish the chain's own live work callbacks
+         * from another list entry. Both values are parsed function identities. */
+        if (m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+            !strcmp(m->fx->cur_file->stem,"shl30_03") && fn &&
+            !strcmp(fn->name,"shl30_03_move") && a.kind == CV_FN && b.kind == CV_FN) {
+            *out = calc_int(routine_run_val_eq(a,b) == !strcmp(op,"=="));
+            return RS_OK;
+        }
         /* Only owned, concrete work identities in the combo scenario.
          * In particular, chain08_atck checks the last attack's owner. */
         if (m->preview_combo_target && a.kind == CV_WORK && b.kind == CV_WORK &&
@@ -2257,6 +2331,31 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
 {
     SmapVal sv;
     PyReMatch *sm;
+    /* pl_char.c:46-72: select the actual short effect row. The chain's
+     * sprite selections are not fighter animation transitions. */
+    if (m->preview && !strcmp(name, "ef_char_set2") && n == 4 && m->fx && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem, "shl30_03") &&
+        args[0].kind == CV_WORK && args[0].u.work->fx && args[0].u.work->fx->linked &&
+        !strcmp(args[0].u.work->fx->stem, m->fx->cur_file->stem)) {
+        int64_t idx;
+        if (args[1].kind != CV_INT || args[1].u.i != 27 || args[2].kind != CV_INT ||
+            args[2].u.i < 0 || args[2].u.i > 255 || args[3].kind != CV_INT || args[3].u.i < 0 ||
+            !frame_data_map_get(&m->data->start,frame_data_ga_key(27,args[2].u.i),&idx) ||
+            idx < 0 || (uint64_t)idx >= m->data->rows.n ||
+            (uint64_t)args[3].u.i >= m->data->rows.n-(uint64_t)idx ||
+            !m->data->rows.v[idx+args[3].u.i].is_ef)
+            return rr_unknown("Strike chain requires a known short effect row");
+        size_t saved = m->states.n;
+        RrStatus st = rr_char_set(m,args[0].u.work,27,args[2].u.i,args[3].u.i);
+        m->states.n = saved;
+        if (st == RS_OK) {
+            RrOpaque *ptr = routine_run_opaque_new(m->arena,calc_sym("strike_short_row"));
+            ptr->row = args[0].u.work->cur;
+            calc_map_set(args[0].u.work->fields,calc_sym("cg_adrs"),routine_run_val_opaque(ptr));
+        }
+        *out = calc_none();
+        return st;
+    }
     if (m->preview && m->data->char_id == 0x17 && m->entry &&
         !strcmp(m->entry,"sp_timeflip") &&
         (!strcmp(name,"ef_char_set") || !strcmp(name,"ef_char_move"))) {

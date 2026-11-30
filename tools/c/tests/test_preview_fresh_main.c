@@ -242,6 +242,7 @@ typedef struct { int id; const char *category, *label; } TypedRow;
 
 /* Set by a test to run a character's rows as if they belonged to another character id. */
 static int typed_row_char_override = -1;
+static bool typed_row_remove_strike_box;
 static bool build_typed_row(const TypedRow *row, MovePreview *p)
 {
     bool ok = false;
@@ -257,6 +258,7 @@ static bool build_typed_row(const TypedRow *row, MovePreview *p)
     CHECK(editor_data_build_editor_moves(test_root(),row->id,&cd,cat,NULL,NULL,&moves,&err));
     free(err);
     FdPlDatCharData data = {0}; frame_data_from_char_data(row->id,&cd,&data);
+    if (typed_row_remove_strike_box) frame_data_map_free(&data.omega_short_box);
     if (typed_row_char_override >= 0) data.char_id = typed_row_char_override;
     int found = 0;
     for (size_t i = 0; i < moves.n; i++) {
@@ -404,6 +406,45 @@ static void test_cajun_explosion_guards(void)
         routine_run_result_free(&run);
     }
     move_catalog_src_free(src);
+}
+
+static void test_omega_strike_rows(void)
+{
+    const struct { const char *category, *label; int ticks, spans, first, last; } cases[] = {
+        {"Specials","Omega Strike (LK)",58,18,44,47},
+        {"Specials","Omega Strike (HK)",54,17,43,46},
+        {"Assists","Omega Strike (H)",54,17,43,46},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        TypedRow row = {0x30,cases[i].category,cases[i].label};
+        MovePreview p = {0};
+        CHECK(build_typed_row(&row,&p));
+        CHECK(p.corner_whiff && !p.forward);
+        CHECK(p.assist_attack == !strcmp(cases[i].category,"Assists"));
+        CHECK_INT_EQ(p.total,cases[i].ticks);
+        CHECK_INT_EQ(p.spans.n,cases[i].spans);
+        if (p.spans.n) {
+            CHECK_INT_EQ(p.spans.v[0].group,21);
+            CHECK_INT_EQ(p.spans.v[0].anim,cases[i].first);
+            CHECK_INT_EQ(p.spans.v[p.spans.n-1].group,21);
+            CHECK_INT_EQ(p.spans.v[p.spans.n-1].anim,cases[i].last);
+        }
+        CHECK(move_preview_at(&p,p.total-1) != NULL);
+        CHECK(!move_preview_at(&p,p.total));
+        move_preview_free(&p);
+        typed_row_char_override = 0x0b;
+        MovePreview other = {0};
+        CHECK(!build_typed_row(&row,&other));
+        typed_row_char_override = -1;
+        move_preview_free(&other);
+    }
+    /* The head reads a bounded word from the actual packed EF row.
+     * A missing identity must reject the route, not silently lose its chain. */
+    typed_row_remove_strike_box = true;
+    MovePreview invalid = {0};
+    CHECK(!build_typed_row(&(TypedRow){0x30,"Specials","Omega Strike (LK)"},&invalid));
+    typed_row_remove_strike_box = false;
+    move_preview_free(&invalid);
 }
 
 /* Death Bite (0e): sp_bite runs bite_start/bite_shot/bite_wait/bite_end with its real chain of shl0e_02 shots and
@@ -1026,6 +1067,7 @@ void suite_preview_fresh_main(void)
     test_cajun_explosion_guards();
     test_killer_bee_stays_unmodeled();
     test_death_bite_row();
+    test_omega_strike_rows();
     test_mystic_smash_homing();
     test_king_combo_reset();
 }

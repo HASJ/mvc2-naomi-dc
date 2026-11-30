@@ -615,6 +615,107 @@ static char *rr_expand_copy_macro(char *text, const char *macro)
     return sb_take(&out);
 }
 
+/* A two- or three-parameter statement-list macro (not wrapped in braces), expanded at call sites whose
+ * arguments are plain identifiers: shl30_03.c:27-37 SHL30_03_PART_SET( d, s ). The definition's
+ * lines are blanked so later line numbers stay the same; a call with any other argument shape is left
+ * untouched (and the effect then fails as before). */
+static char *rr_expand_stmts_macro(char *text, const char *macro, int count)
+{
+    size_t mlen = strlen(macro);
+    char *def = NULL;
+    for (char *p = text; (p = strstr(p, "#define")) != NULL; p += 7) {
+        char *q = p + 7;
+        while (*q == ' ' || *q == '\t') q++;
+        if (!strncmp(q, macro, mlen) && !rr_ident_ch(q[mlen])) { def = p; break; }
+    }
+    if (!def) return text;
+    char *q = def + 7;
+    while (*q == ' ' || *q == '\t') q++;
+    q += mlen;
+    while (*q == ' ' || *q == '\t') q++;
+    if (*q != '(') return text;
+    q++;
+    char *params[3] = {NULL};
+    for (int pi = 0; pi < count; pi++) {
+        while (*q == ' ' || *q == '\t') q++;
+        char *ps = q;
+        while (rr_ident_ch(*q)) q++;
+        if (q == ps) { for (int j = 0; j < count; j++) free(params[j]); return text; }
+        params[pi] = util_xstrndup(ps, (size_t)(q - ps));
+        while (*q == ' ' || *q == '\t') q++;
+        if (*q != (pi + 1 < count ? ',' : ')')) { for (int j = 0; j < count; j++) free(params[j]); return text; }
+        q++;
+    }
+    StrBuf body;
+    sb_init(&body);
+    char *end = q;
+    while (*end && !(*end == '\n' && (end == q || end[-1] != '\\'))) {
+        if (*end == '\\' && end[1] == '\n') { sb_putc(&body, ' '); end += 2; continue; }
+        if (*end == '\\' && end[1] == '\r' && end[2] == '\n') { sb_putc(&body, ' '); end += 3; continue; }
+        if (*end != '\r') sb_putc(&body, *end == '\t' ? ' ' : *end);
+        end++;
+    }
+    char *btxt = sb_take(&body);
+    size_t plen[3] = {0}; for (int j = 0; j < count; j++) plen[j] = strlen(params[j]);
+    StrBuf out;
+    sb_init(&out);
+    for (char *p = text; *p;) {
+        if (p == def) {
+            for (; p < end; p++) sb_putc(&out, *p == '\n' ? '\n' : ' ');
+            continue;
+        }
+        if (!strncmp(p, macro, mlen) && !rr_ident_ch(p[mlen]) && (p == text || !rr_ident_ch(p[-1]))) {
+            char *c = p + mlen;
+            while (*c == ' ' || *c == '\t') c++;
+            if (*c == '(') {
+                char *a[3] = {NULL};
+                size_t alen[3] = {0};
+                char *s = c + 1;
+                bool good = true;
+                for (int ai = 0; ai < count && good; ai++) {
+                    while (*s == ' ' || *s == '\t') s++;
+                    char *as = s;
+                    while (rr_ident_ch(*s)) s++;
+                    a[ai] = as;
+                    alen[ai] = (size_t)(s - as);
+                    while (*s == ' ' || *s == '\t') s++;
+                    if (!alen[ai] || *s != (ai + 1 < count ? ',' : ')')) good = false;
+                    else s++;
+                }
+                if (good) {
+                    for (char *b = btxt; *b;) {
+                        bool replaced = false;
+                        for (int j = 0; j < count; j++) {
+                            if (!strncmp(b, params[j], plen[j]) && !rr_ident_ch(b[plen[j]]) && (b == btxt || !rr_ident_ch(b[-1]))) {
+                                sb_putn(&out, a[j], alen[j]);
+                                b += plen[j];
+                                replaced = true;
+                                break;
+                            }
+                        }
+                        if (!replaced) sb_putc(&out, *b++);
+                    }
+                    while (*s == ' ' || *s == '\t') s++;
+                    if (*s == ';') s++;
+                    sb_putc(&out, ';');
+                    p = s;
+                    continue;
+                }
+            }
+        }
+        sb_putc(&out, *p++);
+    }
+    free(btxt);
+    for (int j = 0; j < count; j++) free(params[j]);
+    free(text);
+    return sb_take(&out);
+}
+
+char *routine_run_expand_stmts2_macro(char *text, const char *macro)
+{
+    return rr_expand_stmts_macro(text, macro, 2);
+}
+
 const RrShotSrc *routine_run_shot_src(const char *stem)
 {
     static StrMap cache;
@@ -641,6 +742,7 @@ const RrShotSrc *routine_run_shot_src(const char *stem)
     if (!strcmp(stem, "shl14_02")) text = routine_run_expand_stmt_macro(text, "SHL14_02_MOVE");
     /* shl14_01.c:21-23: Tenchi Tsuukan's staff move step is the same kind of statement macro. */
     if (!strcmp(stem, "shl14_01")) text = routine_run_expand_stmt_macro(text, "SHL14_01_MOVE");
+    if (!strcmp(stem, "shl30_03")) text = routine_run_expand_stmts2_macro(text, "SHL30_03_PART_SET");
     /* shl28_00.c:23-33,827: Royal Flush's shower copies its master through this statement macro. */
     if (!strcmp(stem, "shl28_00")) text = rr_expand_copy_macro(text, "SHL28_00_COPY");
     src = util_xmalloc(sizeof *src);

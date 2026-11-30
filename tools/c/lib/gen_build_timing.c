@@ -1454,6 +1454,26 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
         entry = calc_sym("pl38_sp_atck");
         goto run;
     }
+    if (opts.preview && data->char_id == 0x30 && !opts.assist_macro && opts.preview_corner_whiff &&
+        opts.preview_fresh_entry && !opts.airborne && opts.sp_type.present && opts.sp_type.value == 4 &&
+        opts.level.present && (opts.level.value == 0 || opts.level.value == 1) &&
+        opts.routine_2.present && !opts.routine_2.value && n_states) {
+        /* s_pl30.c:strike_ck -> pl30_sp_atck special 4 -> sp_strike. strike_init
+         * picks its animation through strike_tbl[level][0] (a table index the
+         * catalog scan cannot follow), so the human row lists 21:44/21:43 but no
+         * routine owns it. The listed fighter state is the one the run must start
+         * with; the first-state check below compares it with the executed state. */
+        cs = load_char_src(0x30);
+        if (!cs || !smap_get(&cs->src->funcs, "pl30_sp_atck", NULL)) return false;
+        for (size_t i = 0; i < n_states; i++) if (!states[i].effect) {
+            first = (FdGA){states[i].group, states[i].anim};
+            has_first = true;
+            break;
+        }
+        if (!has_first || first.group != 21 || first.anim != 44 - opts.level.value) return false;
+        entry = calc_sym("pl30_sp_atck");
+        goto run;
+    }
     if (opts.preview && opts.preview_kouryuu) {
         /* s_pl23.c:kouryuu_init first sets the alternate arm, then replaces
          * it before the display tick on the first uppercut of the round.
@@ -2100,6 +2120,17 @@ run:
                         out->states.n == first_state + 2 && first.group == 21 && first.anim == 0 &&
                         last && prev->group == 21 && prev->anim == 0 &&
                         s->group == 21 && s->anim == 1)
+                        continue;
+                    /* s_pl30.c:1586,1654: the released Strike selects
+                     * its final retract animation through strike_ret_tbl. */
+                    if (data->char_id == 0x30 && !strcmp(entry,"pl30_sp_atck") &&
+                        opts.preview_corner_whiff && opts.level.present &&
+                        (opts.level.value == 0 || opts.level.value == 1) &&
+                        ((!opts.assist_macro && opts.sp_type.present && opts.sp_type.value == 4) ||
+                         (opts.assist_macro && !strcmp(opts.assist_macro,"pl30_sp_strike") && opts.level.value == 1)) &&
+                        first.group == 21 && first.anim == 44 - opts.level.value && last &&
+                        prev->group == 21 && prev->anim == first.anim &&
+                        s->group == 21 && s->anim == 47 - opts.level.value)
                         continue;
                     /* s_pl17.c:crackdown_dash selects the recovery
                      * by attack strength, not the catalog's literal scan. */

@@ -45,12 +45,14 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
           (!strcmp(fn->name,"pls17_04_init0") || !strcmp(fn->name,"pls17_04_init1") ||
            !strcmp(fn->name,"shl17_05_init"))) ||
          (m->data->char_id == 0x0c &&
-          (!strcmp(fn->name,"pls0c_04_chain_set") || !strcmp(fn->name,"pls0c_04_aim"))));
+          (!strcmp(fn->name,"pls0c_04_chain_set") || !strcmp(fn->name,"pls0c_04_aim"))) ||
+         /* shl30_03.c: ew->pos = m_w->pos (head_init, tip_move) and the scale copy of SHL30_03_PART_SET */
+         (m->data->char_id == 0x30 && !strncmp(fn->name,"shl30_03_",9)));
 }
 
 static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
 {
-    if (m->data->char_id == 0x0e || m->data->char_id == 0x0c)
+    if (m->data->char_id == 0x0e || m->data->char_id == 0x0c || m->data->char_id == 0x30)
         return preview_vector_copy(m,fn);
     if (!m->preview_corner_whiff || !m->fx || !m->fx->cur_file) return false;
     const char *stem = m->fx->cur_file->stem;
@@ -545,6 +547,11 @@ static bool preview_trig_expr(const RrExpr *n)
 
 static bool fe_floaty(const Fe *e, const RrExpr *n)
 {
+    /* shl30_03.c: lw->ofs[i].x|y are the Float offsets of the effect's obj_mtx overlay. */
+    if (n && n->kind == RX_MEM && e->m->preview && e->m->fx && e->m->fx->cur_file &&
+        !strcmp(e->m->fx->cur_file->stem, "shl30_03") && (!strcmp(n->s, "x") || !strcmp(n->s, "y")) &&
+        n->a && n->a->kind == RX_IDX && n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "ofs"))
+        return true;
     if (n && n->kind == RX_MEM && n->a && n->a->kind == RX_ID &&
         !strcmp(n->a->s,"scr_work") && e->m->preview_corner_whiff &&
         (!strcmp(n->s,"scr_left") || !strcmp(n->s,"scr_right") || !strcmp(n->s,"scr_top") ||
@@ -1217,10 +1224,47 @@ static RrStatus fe_assign(Fe *e, const RrExpr *n, CalcVal *out)
     return fe_store(e, lhs, v, out);
 }
 
+/* shl30_03.c:13-17,28: SHL30_03_LOCAL_W::ofs[3] is an array of {Float x, y} in the effect's obj_mtx
+ * overlay. An access "lw->ofs[i].x|y" of that effect's own work resolves to the local key "ofs[i].x|y",
+ * kept as a single-precision float like the other float overlays of this file. */
+static RrStatus shl30_ofs_key(Fe *e, const RrExpr *n, RrWork **w, char *key, size_t keysz, bool *is)
+{
+    RrMachine *m = e->m;
+    CalcVal obj, iv;
+    RrStatus st;
+    int64_t i;
+    *is = false;
+    if (!m->preview || !m->fx || !m->fx->cur_file || strcmp(m->fx->cur_file->stem, "shl30_03") ||
+        n->kind != RX_MEM || (strcmp(n->s, "x") && strcmp(n->s, "y")) || !n->a || n->a->kind != RX_IDX ||
+        !n->a->a || n->a->a->kind != RX_MEM || strcmp(n->a->a->s, "ofs")) return RS_OK;
+    if ((st = routine_run_ev(m, n->a->a->a, e->vars, e->fn, &obj)) != RS_OK) return st;
+    if (obj.kind != CV_LOCAL || obj.u.local->work == m->fighter)
+        return rr_unknown("an ofs member of a local work the run does not hold");
+    if ((st = fe_ev(e, n->a->b, &iv)) != RS_OK) return st;
+    if ((st = fe_int(iv, &i)) != RS_OK) return st;
+    if (i < 0 || i > 2) return rr_unknown("an ofs index outside the three offsets");
+    snprintf(key, keysz, "ofs[%d].%s", (int)i, n->s);
+    *w = obj.u.local->work;
+    *is = true;
+    return RS_OK;
+}
+
 static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
 {
     RrMachine *m = e->m;
     RrStatus st;
+    {
+        RrWork *ow = NULL;
+        char key[24];
+        bool is;
+        if ((st = shl30_ofs_key(e, lhs, &ow, key, sizeof key, &is)) != RS_OK) return st;
+        if (is) {
+            if (v.kind != CV_NONE && ((st = rrf_num(v)) != RS_OK || (st = to_f32_val(v, &v)) != RS_OK)) return st;
+            calc_map_set(ow->local, calc_sym(key), v);
+            *out = v;
+            return RS_OK;
+        }
+    }
     if (v.kind == CV_FARR && (st = rrf_decay(m->arena, v.u.fref, &v)) != RS_OK) return st;
     if (lhs->kind == RX_ID) {
         CalcVal old = calc_none();
@@ -1424,6 +1468,18 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
     }
     case RX_MEM: {
         CalcVal obj;
+        {
+            RrWork *ow = NULL;
+            char key[24];
+            bool is;
+            if ((st = shl30_ofs_key(e, n, &ow, key, sizeof key, &is)) != RS_OK) return st;
+            if (is) {
+                CalcVal got = calc_none();
+                if (!calc_map_get(ow->local, calc_sym(key), &got)) got = calc_none();
+                *out = got;
+                return RS_OK;
+            }
+        }
         if (m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
             (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
             (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp")) ||

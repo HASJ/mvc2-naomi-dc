@@ -815,11 +815,13 @@ RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *wor
     m->int_tables = &f->int_tables;
     fx->cur_file = f;
     StrMap web_tables;
-    bool web_import = m->preview && !strcmp(f->stem,"pls0c_04");
+    /* shl30_03.c:40 declares shl30_01_circle extern; shl30_01.c:73 defines it. */
+    bool circle_import = m->preview && !strcmp(f->stem,"shl30_03");
+    bool web_import = m->preview && (!strcmp(f->stem,"pls0c_04") || circle_import);
     if (web_import) {
-        const RrxFile *shared = routine_run_effects_file("pls0c_02");
+        const RrxFile *shared = routine_run_effects_file(circle_import ? "shl30_01" : "pls0c_02");
         smap_copy(&web_tables,&f->int_tables);
-        const char *names[] = {"pls0c_02_ofs","pls0c_02_char_tbl"};
+        const char *names[] = {"pls0c_02_ofs","pls0c_02_char_tbl","shl30_01_circle"};
         for (size_t i=0;shared && i<sizeof names/sizeof *names;i++)
             if (smap_get(&shared->int_tables,names[i],&sv))
                 smap_set(&web_tables,names[i],sv);

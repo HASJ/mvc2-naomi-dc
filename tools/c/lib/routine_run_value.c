@@ -566,6 +566,7 @@ RrOpaque *routine_run_opaque_new(CalcArena *a, CalcSym label)
 {
     RrOpaque *o = calc_arena_alloc(a, sizeof *o);
     o->label = label;
+    o->row = -1;
     return o;
 }
 

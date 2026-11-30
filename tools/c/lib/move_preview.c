@@ -371,6 +371,17 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         opts.act_st = (GenOptionalInt){true, 29};
         opts.routine_2 = (GenOptionalInt){true, 1};
     }
+    /* s_pl30.c:strike_ck (human 236+LK/HK) accepts the neutral command and
+     * enters pl30_sp_atck with special 4 (pl30_sp_strike); the catalog level is
+     * atck_level and routine_2 starts at zero. Scoped to the exact Omega Red
+     * recipe; every other character and every other Omega row is untouched. */
+    if (data->char_id == 0x30 && !opts.airborne && !opts.sp_type.present && key &&
+        pyjson_type(key) == PYJSON_STRING && !strcmp(pyjson_get_str(kind), "spec") &&
+        !strcmp(pyjson_get_str(key), "sp_strike") && opts.level.present &&
+        (opts.level.value == 0 || opts.level.value == 1)) {
+        opts.sp_type = (GenOptionalInt){true, 4};
+        opts.routine_2 = (GenOptionalInt){true, 0};
+    }
     opts.preview_kouryuu = kouryuu && !row->states.n;
     opts.preview_strike = strike && !row->states.n;
     if (opts.preview_kouryuu || opts.preview_strike) opts.preview_fresh_entry = true;
@@ -604,7 +615,8 @@ retry_scenarios:
          (data->char_id == 0x34 && initial_opts.assist_personal == 0 &&
           !strcmp(initial_opts.assist_macro, "pl34_sp_rocket")) ||
          (data->char_id == 0x2d && initial_opts.assist_personal == 1 &&
-          !strcmp(initial_opts.assist_macro, "pl2d_sp_smash")));
+          !strcmp(initial_opts.assist_macro, "pl2d_sp_smash")) ||
+         (data->char_id == 0x30 && !strcmp(initial_opts.assist_macro, "pl30_sp_strike")));
     bool corner_drill_cmd = data->char_id == 0x39 && initial_opts.preview_drill_cmd &&
         !initial_opts.airborne && !initial_opts.assist_macro;
     if (!ok && (corner_drill_cmd || corner_excalibur || corner_powerbomb_assist || corner_dive || corner_assist ||
@@ -648,6 +660,7 @@ retry_scenarios:
                                    !strcmp(pyjson_get_str(key), "sp_escape"))) ||
          (data->char_id == 0x28 && !strcmp(pyjson_get_str(key), "sp_explosion") &&
           initial_opts.sp_type.present && initial_opts.sp_type.value == 10) ||
+         (data->char_id == 0x30 && !strcmp(pyjson_get_str(key), "sp_strike")) ||
          (data->char_id == 0x13 && !strcmp(pyjson_get_str(key), "sp_magie")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_crackdown")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_timeflip") &&

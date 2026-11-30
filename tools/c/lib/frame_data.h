@@ -130,6 +130,7 @@ typedef struct {
     uint8_t *image; /* Part 5 (malloc'ed, image_len bytes, NULL when empty) */
     size_t image_len;
     HitBoxVec hit_boxes; /* source geometry for explicit catch previews */
+    FdI64Map omega_short_box; /* slot 30: bounded CHAR_DATA cast of Strike head's EF row */
 } FdPlDatCharData;
 
 void frame_data_free(FdPlDatCharData *d);

@@ -8,6 +8,7 @@
 #include "routine_run.h"
 #include "routine_run_priv.h"
 #include "routine_run_float.h"
+#include "routine_run_effects.h"
 #include "char_props.h"
 
 PyRe *rr_assign_re(void) { return pyre_cached("(?<![=!<>])=(?!=)", 0); }
@@ -294,6 +295,20 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             }
         }
         if (st == RS_MOVE_END) {
+            if (m->preview_corner_whiff && m->data->char_id == 0x30 && !strcmp(entry,"pl30_sp_atck") &&
+                ((opts->assist_init && opts->assist_sp_type == 4) || (!opts->assist_init && opts->has_sp_type && opts->sp_type == 4))) {
+                /* Strike is modeled only if the real chain was created,
+                 * executed without lost work and completely freed. */
+                CalcSym stem = calc_sym("shl30_03");
+                bool spawned = false;
+                if (!m->fx || calc_set_has(m->fx->lost,stem)) return rr_unknown("Strike chain lifecycle was lost");
+                for (size_t i = 0; i < m->fx->spawned.n; i++)
+                    if (m->fx->spawned.v[i].stem == stem && m->fx->spawned.v[i].exact) spawned = true;
+                if (!spawned) return rr_unknown("Strike chain was not spawned");
+                for (size_t i = 0; i <= RRX_W_DM; i++)
+                    for (RrWork *w = m->fx->top[i]; w; w = w->fx->behind)
+                        if (w->fx->stem == stem) return rr_unknown("Strike chain still has live work at move end");
+            }
             if (m->preview_throw_target && !m->preview_throw_released) {
                 /* s_pl10.c:2510-2518 can release and return to jump on
                  * the same tick. pl_caught (pl_main.c:1902-1904) handles
@@ -522,6 +537,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
          (data->char_id == 0x0e && opts.assist_sp_type == 1 && !strcmp(entry, "pl0e_sp_atck")) ||
          (data->char_id == 0x0b && opts.assist_sp_type == 0 && !strcmp(entry, "pl0b_sp_atck")) ||
          (data->char_id == 0x0c && opts.assist_sp_type == 2 && !strcmp(entry, "pl0c_sp_atck")) ||
+         /* s_pl30.c:sp_strike (special 4) of Omega Red's assist */
+         (data->char_id == 0x30 && opts.assist_sp_type == 4 && !strcmp(entry, "pl30_sp_atck")) ||
          engo || smash || rocket);
     if (opts.preview_corner_whiff && (!opts.preview || !opts.preview_fresh_entry ||
         (opts.airborne != 0 && !corner_excalibur && !corner_dive) || !opts.has_facing || (opts.facing != 0 && opts.facing != 1) ||
@@ -556,6 +573,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           pow || tenchi ||
           (data->char_id == 0x26 && (!strcmp(entry,"sp_head") || !strcmp(entry,"sp_crusher") || !strcmp(entry,"sp_skull") || !strcmp(entry,"sp_warp"))) ||
           (data->char_id == 0x31 && !strcmp(entry,"sp_tele")) ||
+          (data->char_id == 0x30 && !opts.assist_init && opts.has_sp_type && opts.sp_type == 4 &&
+           !strcmp(entry,"pl30_sp_atck")) ||
           (data->char_id == 0x29 && !strcmp(entry, "sp_headcrush")) ||
           (data->char_id == 0x32 && !strcmp(entry, "sp_tackle")) ||
           (data->char_id == 0x37 && !strcmp(entry, "sp_typhoon"))))) {
