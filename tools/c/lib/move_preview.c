@@ -240,6 +240,58 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
     opts.act_st = number(r, "act_st");
     opts.routine_2 = number(r, "routine_2");
     opts.preview = true;
+    /* s_pl2f.c: the non-element shuriken and motion-input rapid slash
+     * are both executable before an element install. The latter also
+     * has a mash command, but the ordinary 623+P route is released. */
+    if (data->char_id == 0x2f && !opts.airborne &&
+        key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind),"spec") &&
+        (!strcmp(pyjson_get_str(key),"sp_shuriken") || !strcmp(pyjson_get_str(key),"sp_rapid"))) {
+        opts.preview_fresh_entry = true;
+        opts.presses = false;
+    }
+    /* The combined install row admits the punch command: elem_p_ck
+     * enters sp_elem_k through pl2f_sp_elem_p. Select a first Toki-Rai. */
+    if (data->char_id == 0x2f && !opts.airborne && key &&
+        pyjson_type(key) == PYJSON_STRING && !strcmp(pyjson_get_str(key),"sp_elem_k") &&
+        !strcmp(pyjson_get_str(kind),"hyper")) {
+        opts.preview_fresh_entry = true;
+        opts.sp_type = (GenOptionalInt){true,11};
+        opts.preview_special_button = 1;
+    }
+    /* s_pl2a.c:lattack_ck accepts the first neutral HP+LK command. */
+    if (data->char_id == 0x2a && !strcmp(pyjson_get_str(kind), "cmd") &&
+        row->input && !strcmp(row->input,"HP+LK") && !opts.airborne &&
+        row->states.n == 1 && !row->states.v[0].effect &&
+        row->states.v[0].group == 22 && row->states.v[0].anim == 0) {
+        opts.sp_type = (GenOptionalInt){true,4};
+        opts.level = (GenOptionalInt){true,0};
+        opts.act_st = (GenOptionalInt){true,21};
+        opts.routine_2 = (GenOptionalInt){true,0};
+        opts.preview_fresh_entry = true;
+    }
+    /* bomb_ck in s_pl2e.c and s_pl33.c accepts HP+LK with no
+     * direction as strength 1 and enters the special dispatcher. */
+    if ((data->char_id == 0x2e || data->char_id == 0x33) &&
+        !strcmp(pyjson_get_str(kind), "cmd") && row->input &&
+        !strcmp(row->input, "HP+LK") && !opts.airborne &&
+        row->states.n == 1 && !row->states.v[0].effect &&
+        row->states.v[0].group == 21 &&
+        row->states.v[0].anim == (data->char_id == 0x2e ? 16 : 10)) {
+        opts.sp_type = (GenOptionalInt){true,3};
+        opts.level = (GenOptionalInt){true,1};
+        opts.act_st = (GenOptionalInt){true,21};
+        opts.routine_2 = (GenOptionalInt){true,0};
+        opts.preview_fresh_entry = true;
+    }
+    /* shinkuu_ck explicitly resets both routine counters and enters
+     * N_SUPER even when the static recipe's fields are absent. */
+    if (data->char_id == 0x22 && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(key), "sp_shinkuu") &&
+        opts.sp_type.present && opts.sp_type.value == 8 && !opts.airborne) {
+        opts.routine_2 = (GenOptionalInt){true, 0};
+        opts.act_st = (GenOptionalInt){true, 29};
+    }
     /* Exact human command handlers in s_pl15.c:139, s_pl1f.c:202,
      * s_pl28.c:192; corresponding plXX_def.h constants. The alternate
      * assist/two-button dispatchers must not use these values. */
@@ -282,6 +334,10 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         }
         opts.assist_macro = pyjson_get_str(macro);
         opts.assist_personal = (int)personal.value;
+        if (data->char_id == 0x2f &&
+            ((!strcmp(opts.assist_macro,"pl2f_sp_rapid") && opts.assist_personal == 0) ||
+             (!strcmp(opts.assist_macro,"pl2f_sp_shuriken") && opts.assist_personal == 1)))
+            opts.preview_fresh_entry = true;
     }
     if (data->char_id == 0x05 && row->move_id && !strcmp(pyjson_get_str(kind), "followup")) {
         if (!strcmp(row->move_id, "sp_kabe>wall_punch")) opts.preview_wall_action = 3;
@@ -319,6 +375,17 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
     char *old_root = util_xstrdup(gen_build_src_root());
     gen_build_timing_clear_caches();
     gen_build_set_src_root(source_root ? source_root : repo_root);
+    /* These command-grab hypers have a genuine normal hyper flash
+     * in shungoku_wait / apple_init. The strict catalog has no flash
+     * timing for these rows. Read the engine timer rather than borrowing
+     * a duration from another move or editing generated page metadata. */
+    if (!opts.freeze && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind),"hyper") &&
+        (((data->char_id == 0x1e || data->char_id == 0x22) && !strcmp(pyjson_get_str(key),"sp_shungoku")) ||
+         (data->char_id == 0x1f && !strcmp(pyjson_get_str(key),"sp_apple")))) {
+        int64_t freeze = 0;
+        if (gen_build_super_freeze_ticks(gen_build_src_root(),&freeze,NULL)) opts.freeze = freeze;
+    }
     size_t log_start = code_timing_unknown_log.n;
     RrRoutineRun run = {0};
     GenRunOpts initial_opts = opts;
@@ -393,7 +460,10 @@ retry_scenarios:
     for (size_t i = log_start; !ok && i < code_timing_unknown_log.n; i++) {
         const char *msg = code_timing_unknown_log.v[i].text;
         if (strstr(msg, "while the job's input presses buttons") ||
-            strstr(msg, "while the command's press is down")) needs_release = true;
+            strstr(msg, "while the command's press is down") ||
+            (data->char_id == 0x25 && key && pyjson_type(key) == PYJSON_STRING &&
+             !strcmp(pyjson_get_str(key), "sp_inferno") &&
+             strstr(msg, "inferno_move:") && strstr(msg, "lever &"))) needs_release = true;
     }
     /* pl_sub.c:766-770: a button released on the tick following the
      * activation has neither a held bit nor a new press edge. Do not
@@ -469,7 +539,18 @@ retry_scenarios:
         !strcmp(pyjson_get_str(key), "sp_jexcalibur");
     bool corner_powerbomb_assist = data->char_id == 0x01 && !initial_opts.airborne &&
         initial_opts.assist_macro && !strcmp(initial_opts.assist_macro, "pl01_sp_powerbomb");
-    if (!ok && (corner_excalibur || corner_powerbomb_assist ||
+    bool corner_dive = data->char_id == 0x0f && initial_opts.airborne &&
+        initial_opts.normal_preview && initial_opts.normal_group == 12 &&
+        initial_opts.normal_no == 2;
+    bool corner_assist = initial_opts.assist_macro &&
+        ((data->char_id == 0x07 && !strcmp(initial_opts.assist_macro, "pl07_sp_barrage")) ||
+         (data->char_id == 0x16 && !strcmp(initial_opts.assist_macro, "pl16_sp_ricochet")) ||
+         (data->char_id == 0x32 && !strcmp(initial_opts.assist_macro, "pl32_sp_tackle")) ||
+         (data->char_id == 0x37 && !strcmp(initial_opts.assist_macro, "pl37_sp_typhoon")) ||
+         (data->char_id == 0x0e && !strcmp(initial_opts.assist_macro, "pl0e_sp_rush")) ||
+         (data->char_id == 0x0b && !strcmp(initial_opts.assist_macro, "pl0b_sp_slash")) ||
+         (data->char_id == 0x0c && !strcmp(initial_opts.assist_macro, "pl0c_sp_swing")));
+    if (!ok && (corner_excalibur || corner_powerbomb_assist || corner_dive || corner_assist ||
         (!initial_opts.airborne && !initial_opts.assist_macro &&
         key && pyjson_type(key) == PYJSON_STRING &&
         ((data->char_id == 0x01 &&
@@ -486,15 +567,36 @@ retry_scenarios:
            !strcmp(pyjson_get_str(key), "sp_berserker_x"))) ||
          (data->char_id == 0x1e &&
           (!strcmp(pyjson_get_str(key), "sp_ashura") ||
-           !strcmp(pyjson_get_str(key), "sp_ashura_b"))) ||
+           !strcmp(pyjson_get_str(key), "sp_ashura_b") ||
+           !strcmp(pyjson_get_str(key), "sp_shungoku"))) ||
          (data->char_id == 0x22 &&
-          !strcmp(pyjson_get_str(key), "sp_ashura_f")))))) {
+          (!strcmp(pyjson_get_str(key), "sp_ashura_f") ||
+           !strcmp(pyjson_get_str(key), "sp_shungoku"))) ||
+         (data->char_id == 0x16 && !strcmp(pyjson_get_str(key), "sp_ricochet")) ||
+         (data->char_id == 0x06 && !strcmp(pyjson_get_str(key), "sp_super")) ||
+         (data->char_id == 0x05 && !strcmp(pyjson_get_str(key), "sp_kabe")) ||
+         (data->char_id == 0x0e && !strcmp(pyjson_get_str(key), "sp_rush")) ||
+         (data->char_id == 0x0b && (!strcmp(pyjson_get_str(key), "sp_slash") ||
+                                  !strcmp(pyjson_get_str(key), "sp_cartwheel"))) ||
+         (data->char_id == 0x0c && !strcmp(pyjson_get_str(key), "sp_swing")) ||
+         (data->char_id == 0x13 && !strcmp(pyjson_get_str(key), "sp_magie")) ||
+         (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_crackdown")) ||
+         (data->char_id == 0x24 && !strcmp(pyjson_get_str(key), "sp_hooligan")) ||
+         (data->char_id == 0x26 && (!strcmp(pyjson_get_str(key), "sp_head") ||
+                                  !strcmp(pyjson_get_str(key), "sp_skull") ||
+                                  !strcmp(pyjson_get_str(key), "sp_warp"))) ||
+         (data->char_id == 0x31 && !strcmp(pyjson_get_str(key), "sp_tele")) ||
+         (data->char_id == 0x29 && !strcmp(pyjson_get_str(key), "sp_headcrush")) ||
+         (data->char_id == 0x32 && !strcmp(pyjson_get_str(key), "sp_tackle")) ||
+         (data->char_id == 0x37 && !strcmp(pyjson_get_str(key), "sp_typhoon")))))) {
         opts = initial_opts;
         opts.preview_fresh_entry = true;
         opts.preview_corner_whiff = true;
         opts.preview_zangief_mecha = data->char_id == 0x01 && !corner_powerbomb_assist &&
             !strcmp(pyjson_get_str(key), "sp_powerbomb@mecha");
-        opts.preview_jump = corner_excalibur;
+        opts.preview_jump = corner_excalibur || corner_dive;
+        if (corner_dive && initial_opts.normal_lever & 0x1000)
+            opts.preview_jump_min_height = 64.0f * 2.142857f; /* s_pl0f.c:540 */
         /* Ashura accepts two punches or two kicks (s_pl1e.c:242-274,
          * s_pl22.c:304-330). com_sw_set selects the pair and the heavy
          * bit; neither catalog's LP/LK version label is a single press. */
@@ -509,7 +611,7 @@ retry_scenarios:
             }
         }
         forward = false;
-        neutral_jump = corner_excalibur;
+        neutral_jump = opts.preview_jump;
         for (int release = 0; release <= 1 && !ok; release++) {
             routine_run_result_free(&run);
             run = (RrRoutineRun){0};

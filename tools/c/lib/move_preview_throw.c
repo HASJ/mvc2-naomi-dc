@@ -1,5 +1,6 @@
 /* Ground throw entry for the Throws tree, whose ordinary throws have no GenRow. */
 #include "move_preview.h"
+#include "pl_dat.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,8 +10,9 @@ static MovePreviewStatus build_throw(const char *repo_root, const char *source_r
 {
     *out = (MovePreview){0};
     if (reason) *reason = NULL;
-    if (!data || !(air ? routine_run_air_throw_supported(data->char_id, button) :
-                         routine_run_ground_throw_supported(data->char_id, button))) {
+    bool command=data && !air && routine_run_command_throw_supported(data->char_id,button,catch_no);
+    if (!data || (!command && !(air ? routine_run_air_throw_supported(data->char_id, button) :
+                         routine_run_ground_throw_supported(data->char_id, button)))) {
         if (reason) *reason = util_xstrdup("No reviewed standing throw scenario for this fighter and button.");
         return MOVE_PREVIEW_CONTEXT_REQUIRED;
     }
@@ -39,10 +41,18 @@ static MovePreviewStatus build_throw(const char *repo_root, const char *source_r
                 data->char_id == 0x2e || data->char_id == 0x33 ||
                 data->char_id == 0x14 || data->char_id == 0x15 ||
                 data->char_id == 0x21 || data->char_id == 0x25 ||
-                data->char_id == 0x12)) {
+                data->char_id == 0x12 || data->char_id == 0x09 ||
+                data->char_id == 0x32 || data->char_id == 0x05 ||
+                data->char_id == 0x06 || data->char_id == 0x16 ||
+                data->char_id == 0x11 || data->char_id == 0x37)) {
         opts.preview_fresh_entry = true;
         opts.act_st.present = true;
         opts.act_st.value = 3;
+    }
+    if (command) {
+        opts.preview_fresh_entry=true;
+        opts.act_st.present=true;
+        opts.act_st.value=0;
     }
     if (!air && button==2 && ((data->char_id==1 && catch_no==2) ||
                              (data->char_id==6 && catch_no==1))) {
@@ -53,6 +63,17 @@ static MovePreviewStatus build_throw(const char *repo_root, const char *source_r
     opts.preview_throw_opponent = &target;
     opts.preview_throw_button = button;
     opts.preview_throw_no = catch_no;
+    PlDatArchive grips = {0};
+    bool have_grips = false;
+    if ((data->char_id==6 && command) || ((data->char_id==0x11 || data->char_id==0x37) && air)) {
+        char *disc=frame_data_default_disc_dir(repo_root);
+        char *path=frame_data_pl_dat_path(data->char_id,disc);
+        char message[256];
+        have_grips=pl_dat_open(&grips,path,message,sizeof message);
+        free(path);free(disc);
+        if (have_grips && grips.parts[3].len>=128*8)
+            opts.preview_throw_grips=grips.parts[3].ptr;
+    }
     RrRoutineRun run = {0};
     bool ok = gen_build_routine_run_of(data, NULL, 0, NULL, &opts, &run);
     if (ok) ok = move_preview_from_run(data, &run, 0, out);
@@ -72,6 +93,7 @@ static MovePreviewStatus build_throw(const char *repo_root, const char *source_r
         *reason = util_xstrdup(msg);
     }
     routine_run_result_free(&run);
+    if (have_grips) pl_dat_close(&grips);
     frame_data_free(&target);
     gen_build_timing_clear_caches();
     gen_build_set_src_root(old_root);
@@ -125,10 +147,25 @@ MovePreviewStatus move_preview_build_extra_throw(const char *repo_root, const ch
         {0x21,"j.4/6+HP",1,2},
         {0x25,"j.2/4/6+HP",1,2},
         {0x12,"j.4/6+HK",2,2},
+        {0x09,"j.4/6+HP",1,2},
+        {0x32,"j.4/6+HP",1,3},
+        {0x05,"j.4/6+HP",1,1},
+        {0x06,"j.4/6+HP",1,4},
+        {0x16,"j.4/6+HP",1,1},
+        {0x11,"j.4/6+HP",1,1},
+        {0x37,"j.4/6+HP",1,3},
     };
     *out=(MovePreview){0};
     if (reason) *reason=NULL;
     if (data && row && row->input) {
+        if (data->char_id==1 && !strcmp(row->input,"214+LP"))
+            return build_throw(repo_root,source_root,data,0xc9,1,false,out,reason);
+        if (data->char_id==6 && !strcmp(row->input,"63214+P"))
+            return build_throw(repo_root,source_root,data,0x43,1,false,out,reason);
+        if (data->char_id==0x1e && !strcmp(row->input,"63214+HK"))
+            return build_throw(repo_root,source_root,data,0xc4,2,false,out,reason);
+        if (data->char_id==0x25 && !strcmp(row->input,"63214+HP"))
+            return build_throw(repo_root,source_root,data,0xc3,1,false,out,reason);
         if (data->char_id==1 && !strcmp(row->input,"3+HK"))
             return build_throw(repo_root,source_root,data,2,2,false,out,reason);
         if (data->char_id==6 && !strcmp(row->input,"1/3+HK"))

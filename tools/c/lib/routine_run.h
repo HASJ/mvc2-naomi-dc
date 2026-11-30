@@ -160,7 +160,12 @@ typedef struct RrMachine RrMachine;
 typedef struct RrWork RrWork;
 
 typedef struct RrLocal { RrWork *work; } RrLocal;       /* one per construction */
-typedef struct RrScratch { uint32_t serial; } RrScratch; /* one per construction; serial for dumps only */
+typedef struct RrScratch {
+    uint32_t serial;
+    bool vector; /* immutable preview VEC3 value, copied on assignment */
+    CalcVal xyz[3];
+    struct RrScratch *vec_array[2]; /* immutable bounded automatic VEC3[2] */
+} RrScratch;
 typedef struct RrOpaque { CalcSym label; } RrOpaque;     /* one per construction */
 typedef struct RrVsSys {
     RrMachine *m;
@@ -173,7 +178,7 @@ typedef struct RrTbl {
     const CRowVec *fn_matrix; /* kind 'F': rows owned by the preview table cache */
     const CItem *int_rows;  /* kinds 'i'/'p': a CItem list (text NULL), owned by its reader */
     int64_t offset;         /* 'p': element offset, including one past end */
-    int bits;               /* 'p': signed pointee width, 0 before typed assignment */
+    int bits;               /* 'p': positive signed / negative unsigned pointee width */
 } RrTbl;
 struct RrfTable; /* FL's FTable, opaque outside FL */
 typedef struct RrfRef {
@@ -333,10 +338,15 @@ struct RrMachine {
     RrWork *preview_hop_target; /* hop kick's target catch-inhibit timer */
     RrWork *preview_throw_target;
     const FdPlDatCharData *preview_throw_data;
+    const uint8_t *preview_throw_grips; /* Ryu's 128 eight-byte DAT grip records */
     bool preview_throw_released;
+    bool preview_throw_wall_running;
+    int preview_throw_wall_dist;
+    int64_t preview_throw_release_type, preview_throw_release_atck;
     int64_t preview_throw_damage_bound;
     bool preview_throw_air;
     bool preview_throw_crouch;
+    unsigned preview_throw_command;
     unsigned preview_throw_renda;
     bool preview_assist; /* partner input is released */
     bool preview_assist_init; /* executing the actual assist selection routine */
@@ -592,6 +602,7 @@ typedef struct RrRunOpts {
     float preview_wall_height; /* ground-relative height at first eligible LP wall contact */
     int64_t preview_wall_timer; /* remaining timer after first idle command tick */
     const FdPlDatCharData *preview_throw_opponent;
+    const uint8_t *preview_throw_grips;
     unsigned preview_throw_button; /* 1 HP, 2 HK */
     int64_t preview_throw_no;
     const char *assist_init;
@@ -606,6 +617,7 @@ typedef struct RrRunOpts {
 /* Character and button whose grounded catch/hold/release path was reviewed. */
 bool routine_run_ground_throw_supported(int64_t char_id, unsigned button);
 bool routine_run_air_throw_supported(int64_t char_id, unsigned button);
+bool routine_run_command_throw_supported(int64_t char_id, unsigned button, int64_t no);
 RrRunOpts routine_run_opts_default(void);
 
 /* routine_run: RS_OK with *ok true and *out filled, or *ok false after logging Unknown to code_timing_unknown_log;

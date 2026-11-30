@@ -947,7 +947,8 @@ static void test_preview_integer_pointers(void)
 {
     const char *tables = "static Sint32 rates[4] = { 7, 0xfffffffe, 5, 3 };\n"
                          "static Sint16 offsets[3] = { 9, 0xfffe, 4 };\n"
-                         "static Sint8 chain[4] = { 4, 0xff, 6, 2 };\n";
+                         "static Sint8 chain[4] = { 4, 0xff, 6, 2 };\n"
+                         "const Uint8 levels[4] = { 255, 4, 6, 2 };\n";
     const char *init = "Sint32 *p; Sint16 *q; Sint32 first; p = rates; p += 1; q = &offsets[1]; "
                        "first = *p++; pl_w->timer0 = first + *p + *q + q[1];";
     char *code = make_shape_src(init, "", tables);
@@ -958,6 +959,20 @@ static void test_preview_integer_pointers(void)
     opts.preview = true;
     CHECK(run_synth(0x0d, code, "sp_a", &opts, &res));
     CHECK_INT_EQ(res.total, 5);
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("const Uint8 *p; p = &levels[0]; "
+                          "if (*p++ == 255 && *p == 4) pl_w->timer0 = *p + p[1];", "", tables);
+    CHECK(run_synth(0x0d, code, "sp_a", &opts, &res));
+    CHECK_INT_EQ(res.total, 10);
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("Sint8 *p = levels; pl_w->timer0 = *p;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
+    routine_run_result_free(&res);
+    free(code);
+    code = make_shape_src("Uint8 *p = chain; pl_w->timer0 = *p;", "", tables);
+    CHECK(!run_synth(0x0d, code, "sp_a", &opts, &res));
     routine_run_result_free(&res);
     free(code);
     code = make_shape_src("Sint32 *p = &rates[4]; pl_w->timer0 = *p;", "", tables);

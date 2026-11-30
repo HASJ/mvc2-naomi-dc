@@ -145,13 +145,21 @@ RrStatus rr_c_renda_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVa
     }
     if (m->presses && !(m->preview_release_after_command && m->tick > 1))
         return rr_unknown("a press check while the job's input presses buttons during the move");
-    if (m->tick <= 1) return rr_unknown("a press check on tick 1, while the command input is pressed");
+    /* s_pl2f.c: com_raimei is 236+KK, and raimei_ck dispatches
+     * raimei_init on command acceptance. Its immediate raimei_move
+     * therefore sees the activation edge (pl_com.c:1508-1513).
+     * Select that explicit fresh human command, with no later mash. */
+    bool raimei_edge = m->preview_fresh_main && m->data->char_id == 0x2f &&
+        !m->preview_assist && !m->presses && m->tick == 1 &&
+        m->entry && !strcmp(m->entry,"sp_raimei") && m->cur_func &&
+        !strcmp(m->cur_func,"raimei_move") && routine_run_val_eq(tn,calc_int(0));
+    if (m->tick <= 1 && !raimei_edge) return rr_unknown("a press check on tick 1, while the command input is pressed");
     tr.tick = m->tick;
     tr.func = m->cur_func;
     tr.line = m->cur_line;
     tr.field = calc_sym("pl_now_lvbt");
     VEC_PUSH(&m->trace, tr);
-    *out = calc_int(0);
+    *out = calc_int(raimei_edge ? 1 : 0);
     return RS_OK;
 }
 

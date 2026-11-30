@@ -695,6 +695,7 @@ bool rrf_touches_float(const RrExpr *n, const CalcMap *vars, const StrMap *table
         bool in_vars = vars && calc_map_get(vars, n->s, &v);
         if (fv && calc_set_has(fv, n->s)) return true;
         if (rrf_is_float_value(v)) return true;
+        if (v.kind == CV_SCRATCH && (v.u.scratch->vector || v.u.scratch->vec_array[0])) return true;
         if (!in_vars && tables && smap_get(tables, n->s, NULL)) return true;
         break;
     }

@@ -117,7 +117,19 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
     if (opts.has_sp_type) calc_map_set(fighter->fields, calc_sym("pl_sp_type"), calc_int(opts.sp_type));
     if (opts.has_act_st) calc_map_set(fighter->fields, calc_sym("act_st"), calc_int(opts.act_st));
     if (opts.has_routine_2) calc_map_set(fighter->fields, calc_sym("routine_2"), calc_int(opts.routine_2));
+    /* s_pl03.c:illusion_ck selects the actual grounded/air dispatcher
+     * and resets both counters before the first action tick. */
+    if (opts.preview && !m->preview_assist && data->char_id == 0x03 &&
+        opts.has_sp_type && opts.sp_type == 6 && opts.has_routine_2 &&
+        opts.routine_2 == 0 && (opts.airborne == 0 || opts.airborne == 1)) {
+        calc_map_set(fighter->fields, calc_sym("type"), calc_int(opts.airborne));
+        calc_map_set(fighter->fields, calc_sym("routine_3"), calc_int(0));
+    }
     if (opts.has_level && !m->preview_assist) calc_map_set(fighter->fields, calc_sym("atck_level"), calc_int(opts.level));
+    /* pl_sub.c:130,149: point character's team slot is zero. */
+    if (m->preview && !m->preview_assist && data->char_id == 0x11 &&
+        opts.has_sp_type && opts.sp_type == 7)
+        calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(0));
     if (opts.preview && !m->preview_assist && opts.preview_special_button >= 1 && opts.preview_special_button <= 2)
         calc_map_set(fighter->fields, calc_sym("atck_pk"), calc_int(opts.preview_special_button - 1));
     /* s_pl22.c: sp_dark toggles obj_flag between the two forms; the
@@ -193,7 +205,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             calc_map_set(fighter->local, calc_sym("col_timer"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("dash_ef_flag"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("dash_flag"), calc_int(0));
-        } else if (data->char_id == 0x05 && opts.preview_corner_whiff && opts.airborne == 1) {
+        } else if (data->char_id == 0x05 && opts.preview_corner_whiff) {
             /* pl05_tlocal_init clears this timer before the first Excalibur. */
             calc_map_set(fighter->local, calc_sym("zanzo_timer"), calc_int(0));
         } else if (data->char_id == 0x09) {
@@ -205,7 +217,10 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             calc_map_set(fighter->local, calc_sym("arm_hit_cnt"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("col_timer"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("col_step"), calc_int(0));
-            if (opts.airborne == 0) {
+            if (opts.airborne == 1 && opts.preview_throw_opponent) {
+                calc_map_set(fighter->fields, calc_sym("char_no.b.grp"), calc_int(1));
+                calc_map_set(fighter->fields, calc_sym("char_no.b.no"), calc_int(0));
+            } else if (opts.airborne == 0) {
                 calc_map_set(fighter->fields, calc_sym("char_no.b.grp"), calc_int(0));
                 calc_map_set(fighter->fields, calc_sym("char_no.b.no"), calc_int(0));
             }
@@ -227,10 +242,32 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
              * or lose it on a whiff. Never seed the shield pointer. */
             calc_map_set(fighter->local, calc_sym("shield_st"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("guard_flag"), calc_int(0));
-        } else if (data->char_id == 0x11 && opts.normal_init) {
+        } else if (data->char_id == 0x06 && opts.preview_throw_opponent &&
+                   (opts.airborne==1 || opts.preview_throw_no==0x43)) {
+            /* pl06_tlocal_init clears these before the first throw. */
+            calc_map_set(fighter->local,calc_sym("flash_timer"),calc_int(0));
+            calc_map_set(fighter->local,calc_sym("col_step"),calc_int(0));
+            calc_map_set(fighter->local,calc_sym("beam_flag"),calc_int(0));
+            calc_map_set(fighter->fields,calc_sym("pl_color"),calc_int(0));
+        } else if (data->char_id == 0x32 && opts.preview_throw_opponent && opts.airborne==1) {
+            /* pl_sub.c:tlocal_clear; no armor install or idle glow in
+             * the initial round with the representative RNG state 1. */
+            const char *names[]={"idle_step","frame_cnt","voice_cnt","dive_flag","sp_armor_flag"};
+            for (size_t i=0;i<sizeof names/sizeof *names;i++)
+                calc_map_set(fighter->local,calc_sym(names[i]),calc_int(0));
+            calc_map_set(fighter->fields,calc_sym("char_no.b.grp"),calc_int(1));
+            calc_map_set(fighter->fields,calc_sym("char_no.w"),calc_int(0x100));
+        } else if (data->char_id == 0x11 &&
+                   (opts.normal_init || (opts.has_sp_type && opts.sp_type == 4) ||
+                    (opts.preview_throw_opponent && opts.airborne == 1))) {
             /* s_pl11.c:361-382: no previously charged Stars command
              * in the first normal after pl_sub.c:tlocal_clear. */
             calc_map_set(fighter->local, calc_sym("charge_flag"), calc_int(0));
+            /* stars_ck clears charge_cnt for LP and when beginning HP's
+             * charge. pl11_main releases HP before the first charge
+             * increment if the button is released immediately. */
+            if (opts.has_sp_type && opts.sp_type == 4)
+                calc_map_set(fighter->local, calc_sym("charge_cnt"), calc_int(0));
         } else if (data->char_id == 0x12) {
             /* No previous weak attack or Plasma Field install.
              * s_pl12.c:flash_ck, free_hyper_cnt; pl_sub.c:tlocal_clear. */
@@ -253,13 +290,16 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             calc_map_set(fighter->local, calc_sym("burning_flag"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("burning_end_flag"), calc_int(0));
             calc_map_set(fighter->fields, calc_sym("vital_new"), calc_int(144));
-        } else if (data->char_id == 0x2d && opts.normal_init) {
+        } else if (data->char_id == 0x2d && (opts.normal_init ||
+                   (opts.has_sp_type && opts.sp_type == 0))) {
             /* s_pl2d.c:flag_clr, power_color, dive_color; round-local
              * state before any Mystic install, orb, or dive. */
             calc_map_set(fighter->local, calc_sym("power_step"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("orb_fire_flag"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("orb_flag"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("dive_flag"), calc_int(0));
+            if (opts.has_sp_type && opts.sp_type == 0)
+                calc_map_set(fighter->fields, calc_sym("vital_new"), calc_int(144));
             if (opts.airborne == 0) {
                 calc_map_set(fighter->fields, calc_sym("char_no.b.grp"), calc_int(0));
                 calc_map_set(fighter->fields, calc_sym("char_no.b.no"), calc_int(0));
@@ -271,16 +311,54 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             calc_map_set(fighter->local, calc_sym("elem"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("elem_flag"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("dash_timer"), calc_int(0));
+            if (opts.has_sp_type && opts.sp_type == 3 && !m->preview_assist)
+                calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(0));
+            if (!m->preview_assist && opts.has_sp_type && opts.sp_type == 2)
+                calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(0)); /* pl_sub.c:130,149: point fighter */
             calc_map_set(fighter->fields, calc_sym("tlocal[19]"), calc_int(0));
             calc_map_set(fighter->fields, calc_sym("tlocal[0]"), calc_int(0));
             calc_map_set(fighter->fields, calc_sym("tlocal[16]"), calc_int(0));
             calc_map_set(fighter->fields, calc_sym("tlocal[17]"), calc_int(0));
+            if (opts.has_sp_type && opts.sp_type == 11) {
+                calc_map_set(fighter->local, calc_sym("elem_timer"), calc_int(0));
+                calc_map_set(fighter->local, calc_sym("elem_lv"), calc_int(0));
+                calc_map_set(fighter->fields, calc_sym("pl_no"), calc_int(0));
+            }
+        } else if ((data->char_id == 0x1c || data->char_id == 0x1d) &&
+                   opts.has_sp_type && opts.sp_type == 6 && !m->preview_assist) {
+            /* First round before a weapon selection: PLAYER_WORK is zeroed
+             * in pl_sub.c, and pl1c/pl1d_tlocal_init preserve item only.
+             * Item zero is the actual ball dispatcher. */
+            calc_map_set(fighter->local, calc_sym("item"), calc_int(0));
+            calc_map_set(fighter->fields, calc_sym("routine_3"), calc_int(0));
+        } else if (data->char_id == 0x26 && opts.preview_corner_whiff && opts.has_sp_type &&
+                   (opts.sp_type == 3 || opts.sp_type == 4)) {
+            /* head_ck/skull_ck record the ground command's stance. */
+            calc_map_set(fighter->local,calc_sym("air"),calc_int(0));
+        } else if (data->char_id == 0x26 && opts.preview_corner_whiff && opts.has_sp_type &&
+                   opts.sp_type == 2 && opts.has_level && (opts.level == 0 || opts.level == 1)) {
+            /* warp_ck: the catalog's measured LP/HP command has atck_pk=0. */
+            calc_map_set(fighter->fields,calc_sym("routine_3"),calc_int(opts.level));
+            calc_map_set(fighter->fields,calc_sym("atck_pk"),calc_int(0));
+        } else if (data->char_id == 0x25 && opts.has_sp_type && opts.sp_type == 5) {
+            /* First Inferno before any flame history (pl_sub.c:tlocal_clear). */
+            calc_map_set(fighter->local, calc_sym("flame_cnt"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("flame_no"), calc_int(0));
         } else if (data->char_id == 0x31) {
             /* Spiral: no glow or Maximum Speed installed at round entry.
              * Do not override the conservative foreign sword-flag reads. */
             calc_map_set(fighter->local, calc_sym("glow"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("glow_timer"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("maxspeed_flag"), calc_int(0));
+            /* First Dancing Sword command before any sword is summoned:
+             * pl_sub.c:tlocal_clear, s_pl31.c:sp_sword_ck. */
+            if (opts.has_sp_type && opts.sp_type == 0) {
+                for (int i = 0; i < 6; i++) {
+                    char key[32];
+                    snprintf(key, sizeof key, "sword_flag[%d]", i);
+                    calc_map_set(fighter->local, calc_sym(key), calc_int(0));
+                }
+            }
         } else if (data->char_id == 0x23) {
             /* s_pl23.c:kouryuu_init, tlocal_clear at round start. */
             calc_map_set(fighter->local, calc_sym("kouryuu_cnt"), calc_int(0));
@@ -315,11 +393,46 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         calc_map_set(fighter->fields, calc_sym("disp_flag"), calc_int(1));
         calc_map_set(fighter->fields, calc_sym("be_flag"), calc_int(1));
         calc_map_set(fighter->fields, calc_sym("change_type"), calc_int(7));
+        if (data->char_id == 0x2a && opts.assist_sp_type == 2 && opts.assist_personal == 1) {
+            /* pl_sub.c:tlocal_clear before the first partner appearance.
+             * Unlike the human command, pl2a_sp_assist does not set DASH_CNT. */
+            calc_map_set(fighter->fields, calc_sym("tlocal[1]"), calc_int(0));
+            calc_map_set(fighter->fields, calc_sym("tlocal[2]"), calc_int(0));
+            calc_map_set(fighter->fields, calc_sym("tlocal[4]"), calc_int(0));
+            calc_map_set(fighter->fields, calc_sym("tlocal[15]"), calc_int(0));
+            calc_map_set(fighter->fields, calc_sym("fly_flag"), calc_int(0));
+        }
+        if (data->char_id == 0x2f && (opts.assist_sp_type == 0 || opts.assist_sp_type == 3))
+            calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(1));
         /* First assist with the initial shield attached (shl0b_00_set).
          * Neither Stars nor Charging Star throws the shield. */
         if (data->char_id == 0x0b && (opts.assist_sp_type == 1 || opts.assist_sp_type == 3)) {
             calc_map_set(fighter->local, calc_sym("shield_st"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("guard_flag"), calc_int(0));
+        }
+        /* pl11_tlocal_init clears charge_cnt; pl11_sp_assist directly
+         * selects Charging Stars without charging on a first assist. */
+        if (data->char_id == 0x11 && opts.assist_sp_type == 4) {
+            calc_map_set(fighter->local, calc_sym("charge_cnt"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("charge_flag"), calc_int(0));
+        }
+        if (data->char_id == 0x31 && opts.assist_sp_type == 7) {
+            /* First partner appearance: no swords yet summoned. */
+            for (int i = 0; i < 6; i++) {
+                char key[32];
+                snprintf(key, sizeof key, "sword_flag[%d]", i);
+                calc_map_set(fighter->local, calc_sym(key), calc_int(0));
+            }
+            calc_map_set(fighter->local, calc_sym("glow"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("glow_timer"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("maxspeed_flag"), calc_int(0));
+        }
+        if (data->char_id == 0x2d && opts.assist_sp_type == 0) {
+            calc_map_set(fighter->local, calc_sym("power_step"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("orb_fire_flag"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("orb_flag"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("dive_flag"), calc_int(0));
+            calc_map_set(fighter->fields, calc_sym("vital_new"), calc_int(144));
         }
         /* pl_main.c:act_change_assist_move selects Char_Stand 0 before
          * calling TBL_SP_ASSIST. This is the animation identity at entry,
@@ -330,11 +443,44 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         }
         /* Cable's beam level helper returns immediately for a partner.
          * Choose the first partner from pl_team.c:change_delay. */
-        if (data->char_id == 0x17 && opts.assist_sp_type == 4)
+        if ((data->char_id == 0x17 && opts.assist_sp_type == 4) ||
+            (data->char_id == 0x12 && opts.assist_sp_type == 0))
             calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(1));
+        if (data->char_id == 0x37 && opts.assist_sp_type == 1) {
+            /* First-round partner before Saotome Shine; pl37_tlocal_init
+             * clears all remaining local fields. */
+            calc_map_set(fighter->local, calc_sym("burning_flag"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("burning_end_flag"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("col_timer"), calc_int(0));
+            calc_map_set(fighter->local, calc_sym("col_step"), calc_int(0));
+            calc_map_set(fighter->fields, calc_sym("vital_new"), calc_int(144));
+        }
     }
 
     m->fighter = fighter;
+    if (m->preview_fresh_main && !m->preview_assist && data->char_id == 0x2a &&
+        opts.has_sp_type && opts.sp_type == 4 && opts.airborne == 0) {
+        /* s_pl2a.c:lattack_ck, first command rather than a second dash. */
+        calc_map_set(fighter->fields, calc_sym("tlocal[1]"), calc_int(2));
+        calc_map_set(fighter->fields, calc_sym("tlocal[2]"), calc_int(16));
+        calc_map_set(fighter->fields, calc_sym("tlocal[4]"), calc_int(1));
+        calc_map_set(fighter->fields, calc_sym("tlocal[15]"), calc_int(0));
+        calc_map_set(fighter->fields, calc_sym("jump_com_cnt"), calc_int(1));
+    }
+    if (opts.preview && !opts.preview_throw_opponent && !opts.preview_combo &&
+        ((data->char_id == 0x02 && opts.has_sp_type && opts.sp_type == 7 && opts.airborne == 1) ||
+         (data->char_id == 0x04 && ((opts.has_sp_type && opts.sp_type == 3 && !m->preview_assist) ||
+                                   (m->preview_assist && opts.assist_sp_type == 3))))) {
+        /* A single unchanged ordinary rival for the duration of these
+         * whiffs. Mummy Drop cannot catch a crouching opponent; source
+         * mummy_catch tests that stance before doing the catch check.
+         * Crossfire records and compares only the rival character ID. */
+        m->preview_hop_target = routine_run_work_new(m->arena, calc_sym("whiff_target"), NULL);
+        calc_map_set(m->preview_hop_target->fields, calc_sym("pl_type"), calc_int(0));
+        if (data->char_id == 0x04)
+            calc_map_set(m->preview_hop_target->fields, calc_sym("pl_stance"), calc_int(1));
+        VEC_PUSH(&m->works, m->preview_hop_target);
+    }
     if (opts.preview && opts.normal_init && !opts.preview_combo &&
         !opts.airborne && opts.normal_stance == 0 && opts.normal_pk == 1 &&
         opts.normal_no == 2 && opts.normal_lever == 0x0800 &&
@@ -598,12 +744,47 @@ RrStatus routine_run_frame_jump(RrMachine *m, RrWork *w)
 
 static RrStatus rr_int_pointer(RrMachine *m, CalcVal base, int64_t delta, int bits, CalcVal *out);
 
+/* PL2F_LOCAL_W overlays the same tlocal words. Keep one canonical
+ * storage location for the install timer and level, rather than two
+ * independent values. Only the reviewed install context uses this. */
+static CalcSym rr_elem_alias(RrMachine *m, RrWork *w, CalcSym name)
+{
+    if (!m->preview_fresh_main || m->data->char_id != 0x2f || w != m->fighter ||
+        !m->entry || strcmp(m->entry,"sp_elem_k")) return NULL;
+    if (!strcmp(name,"tlocal[6]")) return calc_sym("elem_timer");
+    if (!strcmp(name,"tlocal[21]")) return calc_sym("elem_lv");
+    return NULL;
+}
+
 RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
 {
     if (routine_run_is_work(obj)) {
         RrWork *w = obj.u.work;
+        CalcSym alias = rr_elem_alias(m,w,name);
+        if (alias) {
+            RrLocal l = {w};
+            *out = routine_run_local_get(&l,alias);
+            return RS_OK;
+        }
+        /* pl_sub.c:765-771: previous relative switch follows the
+         * preceding raw input. After the unknown activation window,
+         * an explicitly released human Inferno has neither direction. */
+        if (m->preview_fresh_main && m->data->char_id == 0x25 &&
+            m->entry && !strcmp(m->entry, "sp_inferno") && w == m->fighter &&
+            (!m->presses || m->preview_release_after_command) &&
+            m->has_held_switch && !m->held_switch &&
+            m->tick > ROUTINE_RUN_HOLD_TICKS + 1 && !strcmp(name, "pl_sw_old")) {
+            *out = calc_int(0);
+            return RS_OK;
+        }
         bool is_press = routine_run_is_button_press(name);
         if (is_press || routine_run_is_button_held(name)) {
+            if (m->preview_fresh_main && m->data->char_id == 0x2a && w == m->fighter &&
+                !m->preview_assist && m->tick == 1 && !m->held_switch &&
+                !strcmp(name,"pl_new_lvbt") && m->cur_func && !strcmp(m->cur_func,"lattack_init")) {
+                *out = calc_int(0x0140);
+                return RS_OK;
+            }
             /* Cable's accepted 236+LP/HP or 236+PP command sets the
              * activation edge on the first action tick (s_pl17.c:
              * viper_ck/hviper_ck; pl_com.c:com_sw_set). Only model
@@ -657,6 +838,21 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
             *out = calc_none();
             return RS_OK;
         }
+        CalcVal ef = routine_run_work_get(m->fighter,calc_sym("ef_w"));
+        if (m->preview && w->fx && !w->fx->linked &&
+            ef.kind == CV_WORK && ef.u.work == w &&
+            (m->data->char_id == 0x14 || m->data->char_id == 0x37)) {
+            *out = calc_none();
+            return RS_OK;
+        }
+        /* These chains traverse the same live list maintained by work_get/free. */
+        if (m->preview && w->fx && w->fx->linked &&
+            (!strcmp(w->fx->stem,"pls0e_01") || !strcmp(w->fx->stem,"pls0c_04")) &&
+            (!strcmp(name,"before_w") || !strcmp(name,"behind_w"))) {
+            RrWork *neighbor = !strcmp(name,"before_w") ? w->fx->before : w->fx->behind;
+            *out = neighbor ? routine_run_val_work(neighbor) : calc_int(0);
+            return RS_OK;
+        }
         *out = routine_run_work_get(w, name);
         return RS_OK;
     }
@@ -669,10 +865,28 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
 RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
 {
     if (routine_run_is_work(obj)) {
+        CalcSym alias = rr_elem_alias(m,obj.u.work,name);
+        if (alias) {
+            RrLocal l = {obj.u.work};
+            routine_run_local_set(&l,alias,v);
+            return RS_OK;
+        }
         /* PLAYER_WORK::chain_tbl is a Sint8*. Retain its immutable parsed
          * array identity for preview cancellation checks. The strict frame
          * data interpreter continues to discard pointer-valued fields. */
         if (m->preview && obj.u.work == m->fighter) {
+            /* These constructors return the live work subsequently polled
+             * by the master's state machine. Keep only the reviewed
+             * effect identity, not an untracked allocation stub. */
+            if (!strcmp(name,"ef_w") && v.kind == CV_WORK && v.u.work->fx &&
+                v.u.work->fx->linked &&
+                ((m->data->char_id == 0x14 &&
+                  !strcmp(v.u.work->fx->stem,"shl14_03")) ||
+                 (m->data->char_id == 0x37 &&
+                  !strcmp(v.u.work->fx->stem,"shl37_01")))) {
+                calc_map_set(obj.u.work->fields,name,v);
+                return RS_OK;
+            }
             if (!strcmp(name, "chain_tbl")) {
                 if (v.kind == CV_TBL) {
                     RrStatus st = rr_int_pointer(m, v, 0, 8, &v);
@@ -688,6 +902,12 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
         }
         if (routine_run_float_prefix(name) || calc_set_has(m->hooks->float_fields, name)) return RS_OK;
         return routine_run_work_set(m, obj.u.work, name, v);
+    }
+    if (m->preview_corner_whiff && m->data->char_id == 0x16 &&
+        obj.kind == CV_LOCAL && obj.u.local->work == m->fighter &&
+        !strcmp(name, "scr_x") && (v.kind == CV_F32 || v.kind == CV_NONE)) {
+        calc_map_set(m->fighter->local, name, v);
+        return RS_OK;
     }
     if (obj.kind == CV_LOCAL || routine_run_is_scratch(obj) || routine_run_is_vssys(obj)) {
         return routine_run_obj_set(m, obj, name, v);
@@ -924,8 +1144,9 @@ static RrStatus rr_int_pointer(RrMachine *m, CalcVal base, int64_t delta, int bi
         return rr_unknown("an integer array too large to model");
 #endif
     unsigned width = t->int_rows->pointer_bits;
-    if ((width != 8 && width != 16 && width != 32) || (bits && (unsigned)bits != width) ||
-        (t->kind == 'p' && (unsigned)t->bits != width))
+    int type = t->int_rows->pointer_unsigned ? -(int)width : (int)width;
+    if ((width != 8 && width != 16 && width != 32) || (bits && bits != type) ||
+        (t->kind == 'p' && t->bits != type))
         return rr_unknown("an integer pointer with an incompatible pointee type");
     for (size_t i = 0; i < t->int_rows->n; i++)
         if (!t->int_rows->items[i].text) return rr_unknown("an integer pointer to a multidimensional array");
@@ -936,7 +1157,7 @@ static RrStatus rr_int_pointer(RrMachine *m, CalcVal base, int64_t delta, int bi
     p->kind = 'p';
     p->int_rows = t->int_rows;
     p->offset = off + delta;
-    p->bits = (int)width;
+    p->bits = type;
     *out = routine_run_val_tbl(p);
     return RS_OK;
 }
@@ -966,6 +1187,12 @@ static RrStatus rr_index(RrMachine *m, CalcVal base, CalcVal idx, CalcVal *out)
 {
     const RrTbl *tbl;
     if (routine_run_is_scratch(base)) {
+        if (base.kind == CV_SCRATCH && base.u.scratch->vec_array[0]) {
+            if (idx.kind != CV_INT || idx.u.i < 0 || idx.u.i >= 2)
+                return rr_unknown("automatic vector index out of bounds");
+            *out = routine_run_val_scratch(base.u.scratch->vec_array[idx.u.i]);
+            return RS_OK;
+        }
         *out = base;
         return RS_OK;
     }
@@ -983,7 +1210,7 @@ static RrStatus rr_index(RrMachine *m, CalcVal base, CalcVal idx, CalcVal *out)
         calc_map_free(empty);
         if (st != RS_OK) return st;
         if (out->kind != CV_INT) return rr_unknown("an integer pointer points to a noninteger initializer");
-        *out = calc_int(routine_run_wrap(out->u.i, tbl->bits, true));
+        *out = calc_int(routine_run_wrap(out->u.i, abs(tbl->bits), tbl->bits > 0));
         return RS_OK;
     }
     if (tbl->kind == 'f') {
@@ -1097,6 +1324,21 @@ static RrStatus rr_assign(RrMachine *m, const RrExpr *n, CalcMap *vars, const CF
     const RrExpr *lhs = n->a, *rhs = n->b;
     RrStatus st;
     CalcVal v;
+    if (m->preview && fn && !strcmp(fn->name,"pls0c_04_init") &&
+        !strcmp(op,"=") && lhs->kind==RX_CALL && lhs->a->kind==RX_ID &&
+        !strcmp(lhs->a->s,"PLS0C_02_KEY") && lhs->n==1 &&
+        rhs->kind==RX_ID && !strcmp(rhs->s,"pls0c_04_list")) {
+        if ((st=routine_run_ev(m,lhs->items[0],vars,fn,&v))!=RS_OK) return st;
+        if (!routine_run_is_work(v) || !v.u.work->fx ||
+            strcmp(v.u.work->fx->stem,"pls0c_04"))
+            return rr_unknown("web key cursor requires swing work");
+        const RrxFile *f=routine_run_effects_file("pls0c_04");
+        PyReMatch *decl=f?pyre_search(pyre_cached("static\\s+Sint16\\s*\\*\\s*pls0c_04_list\\s*\\[\\s*\\]\\s*=\\s*\\{\\s*pls0c_04_key\\s*\\[0\\]\\s*,\\s*pls0c_04_key\\s*\\[1\\]\\s*,\\s*0\\s*,?\\s*\\}",0),f->stripped,0,PYRE_END):NULL;
+        if (!decl) return rr_unknown("unreviewed swing key list layout");
+        pyre_match_free(decl);
+        *out=calc_none();
+        return routine_run_work_set(m,v.u.work,calc_sym("$web_key_cursor"),calc_int(0));
+    }
     if (lhs->kind == RX_CALL && lhs->a->kind == RX_ID && lhs->n == 1 &&
         (!strcmp(lhs->a->s, "HI_BYTE") || !strcmp(lhs->a->s, "LO_BYTE"))) {
         bool hi = !strcmp(lhs->a->s, "HI_BYTE");
@@ -1160,6 +1402,18 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
     case RX_ID: return rr_lookup(m, n->s, vars, fn, out);
     case RX_MEM: {
         CalcVal obj;
+        /* Offline sys_task increments the game clock after each task tick.
+         * Choose a reachable activation phase divisible by 16 for Tron's
+         * dust-only normal: pls10_05.c neither hits nor writes the fighter.
+         * No absolute clock value or gameplay timer is inferred. */
+        if (m->preview &&
+            ((m->data->char_id == 0x10 && !strcmp(m->cur_func, "crouch_kick_move")) ||
+             (m->data->char_id == 0x0c && !strcmp(m->cur_func, "pls0c_04_show"))) &&
+            !strcmp(n->s, "game_timer0") && n->a && n->a->kind == RX_ID &&
+            !strcmp(n->a->s, "Sys")) {
+            *out = calc_int((m->tick - 1) & 15);
+            return RS_OK;
+        }
         /* The wall dash selects camera X mode 1 (scr_x_stop). Its
          * stationary eye is the coordinate origin of this scenario. */
         if (m->preview && !strcmp(n->s, "x") && n->a && n->a->kind == RX_IDX &&
@@ -1169,7 +1423,10 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             /* The general camera coordinate is unknown, not zero.
              * Position-only assignments may propagate it; a branch
              * requiring its value must still refuse execution. */
-            *out = m->preview_wall_action == 5 ? calc_f32(0.0f) : calc_none();
+            *out = m->preview_wall_action == 5 ? calc_f32(0.0f) :
+                m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
+                    (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp"))) ?
+                calc_f32(m->preview_corner_eye_x) : calc_none();
             return RS_OK;
         }
         if ((st = routine_run_ev(m, n->a, vars, fn, &obj)) != RS_OK) return st;
@@ -1206,11 +1463,11 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             iv.kind == CV_INT && iv.u.i == 0 && base.kind == CV_TBL &&
             base.u.tbl->kind == 'i') {
             const CItem *phase = base.u.tbl->int_rows;
-            if (!phase || phase->pointer_bits != 32 || phase->n != 2)
+            if (!phase || phase->pointer_bits != 32 || phase->pointer_unsigned || phase->n != 2)
                 return rr_unknown("unexpected Spider Sting speed phase layout");
             for (size_t r = 0; r < 2; r++) {
                 const CItem *row = &phase->items[r];
-                if (row->text || row->pointer_bits != 32 || row->n != 4)
+                if (row->text || row->pointer_bits != 32 || row->pointer_unsigned || row->n != 4)
                     return rr_unknown("unexpected Spider Sting strength record layout");
                 for (size_t c = 0; c < 4; c++)
                     if (!row->items[c].text)
@@ -1281,11 +1538,13 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         }
         /* shl11_02_main casts &ew->obj_flag to SHL11_02_LOCAL_W.
          * Its animation identity is persistent storage on that effect. */
-        if (m->preview && fn && !strcmp(fn->name, "shl11_02_main") &&
+        if (m->preview && fn &&
+            (!strcmp(fn->name, "shl11_02_main") || !strcmp(fn->name, "shl11_03_main")) &&
             inner->kind == RX_MEM && !strcmp(inner->s, "obj_flag")) {
             if ((st = routine_run_ev(m, inner->a, vars, fn, &v)) != RS_OK) return st;
             if (v.kind == CV_WORK && v.u.work->fx && v.u.work->fx->linked &&
-                !strcmp(v.u.work->fx->stem, "shl11_02")) {
+                ((!strcmp(fn->name,"shl11_02_main") && !strcmp(v.u.work->fx->stem,"shl11_02")) ||
+                 (!strcmp(fn->name,"shl11_03_main") && !strcmp(v.u.work->fx->stem,"shl11_03")))) {
                 *out = routine_run_val_local(routine_run_local_new(m->arena, v.u.work->fx->own));
                 return RS_OK;
             }
@@ -1498,7 +1757,9 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
         *out = a;
         return RS_OK;
     }
-    if (m->preview && a.kind == CV_TBL && a.u.tbl->kind == 'p' && b.kind == CV_INT &&
+    if (m->preview && a.kind == CV_TBL &&
+        (a.u.tbl->kind == 'p' || (a.u.tbl->kind == 'i' && a.u.tbl->int_rows &&
+                                  a.u.tbl->int_rows->pointer_bits)) && b.kind == CV_INT &&
         (!strcmp(op, "+") || !strcmp(op, "-"))) {
         if (op[0] == '-' && b.u.i == INT64_MIN) return rr_unknown("integer pointer offset overflow");
         return rr_int_pointer(m, a, op[0] == '+' ? b.u.i : -b.u.i, 0, out);
@@ -1720,7 +1981,9 @@ static RrStatus rr_call_expr(RrMachine *m, const RrExpr *n, CalcMap *vars, const
         if ((!strcmp(name, "HI_BYTE") || !strcmp(name, "LO_BYTE")) && n->n == 1) {
             return rr_byte_of(m, name, n->items[0], vars, fn, out);
         }
-        if (smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL)) {
+        if (smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL) &&
+            !(m->preview_corner_whiff && m->preview_wall_target && !strcmp(name,"pl_dir_set") &&
+              (m->data->char_id == 0x17 || m->data->char_id == 0x24 || m->data->char_id == 0x26 || m->data->char_id == 0x31))) {
             for (size_t i = 0; i < n->n; i++) {
                 if ((st = routine_run_skippable(n->items[i])) != RS_OK) return st;
             }
@@ -1810,10 +2073,178 @@ static bool rr_pure_inert(RrMachine *m, CalcSym name, const CalcSym *seen, size_
     return ok;
 }
 
+/* pls0c_02_key_next: the two-entry swing key pointer list followed by
+ * its NULL sentinel. Represent the pointer overlay with a bounded cursor;
+ * execute the source arithmetic on the actual linked work records. */
+static RrStatus rr_web_key_next(RrMachine *m,RrWork *ew,CalcVal *out)
+{
+    const RrxFile *f=routine_run_effects_file("pls0c_04");
+    SmapVal sv;
+    CalcVal cursor=routine_run_work_get(ew,calc_sym("$web_key_cursor"));
+    CalcVal count=routine_run_work_get(ew,calc_sym("timer1"));
+    if (!f || !smap_get(&f->int_tables,"pls0c_04_key",&sv) ||
+        cursor.kind!=CV_INT || cursor.u.i<0 || cursor.u.i>2 ||
+        count.kind!=CV_INT || count.u.i<1 || count.u.i>12)
+        return rr_unknown("invalid swing key cursor or chain");
+    const CItem *table=sv.p;
+    if (table->n!=8 || table->pointer_bits!=16 || table->pointer_unsigned)
+        return rr_unknown("unreviewed swing key table layout");
+    int row=cursor.u.i==0?0:1;
+    int k[4];
+    for (int i=0;i<4;i++) {
+        const char *s=table->items[row*4+i].text;
+        char *end;
+        if (!s) return rr_unknown("non-scalar swing key");
+        long v=strtol(s,&end,0);
+        if (*end || v<INT16_MIN || v>INT16_MAX) return rr_unknown("nonconstant swing key");
+        k[i]=(int)v;
+    }
+    if (k[2]<=0) return rr_unknown("zero swing key duration");
+    CalcVal ax=rrf_fget(m,ew,"acc.x");
+    if (ax.kind!=CV_F32) return rr_unknown("unknown swing key starting angle");
+    float z=((float)k[0]-ax.u.f)*(float)k[1];
+    if (z<0.0f) z+=256.0f;
+    z*= (float)k[1];
+    z/=12.0f;
+    RrStatus st;
+    if ((st=routine_run_work_set(m,ew,calc_sym("$web_key_cursor"),calc_int(row+1)))!=RS_OK ||
+        (st=rrf_fset(m,ew,"acc.x",calc_f32((float)k[0])))!=RS_OK ||
+        (st=rrf_fset(m,ew,"acc.y",calc_f32(0.0f)))!=RS_OK ||
+        (st=rrf_fset(m,ew,"acc.z",calc_f32(z)))!=RS_OK ||
+        (st=routine_run_work_set(m,ew,calc_sym("timer0"),calc_int(k[2])))!=RS_OK) return st;
+    /* key++ occurs after multiplying by the direction; timer is key[2]. */
+    for (int i=1;i<count.u.i;i++) {
+        RrWork *w=ew->fx->behind;
+        if (!w || !w->fx || !w->fx->linked || strcmp(w->fx->stem,"pls0c_04"))
+            return rr_unknown("broken swing key chain");
+        CalcVal ay=rrf_fget(m,ew,"acc.y"), sy=rrf_fget(m,w,"spd.y");
+        if (ay.kind!=CV_F32 || sy.kind!=CV_F32) return rr_unknown("unknown swing link speed");
+        float y=ay.u.f+sy.u.f;
+        if (y<0.0f) y+=256.0f;
+        if (y>=256.0f) y-=256.0f;
+        if ((st=rrf_fset(m,w,"acc.y",calc_f32(y)))!=RS_OK ||
+            (st=rrf_fset(m,w,"acc.z",calc_f32(z)))!=RS_OK ||
+            (st=routine_run_work_set(m,w,calc_sym("timer0"),calc_int(k[2])))!=RS_OK ||
+            (st=rrf_fset(m,w,"spd.z",calc_f32(z/(float)k[2])))!=RS_OK) return st;
+        ew=w;
+    }
+    *out=calc_int(cursor.u.i!=2);
+    return RS_OK;
+}
+
 RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args, size_t n, CalcVal *out)
 {
     SmapVal sv;
     PyReMatch *sm;
+    if (m->preview && m->data->char_id==0x0c && n>=1 &&
+        routine_run_is_work(args[0]) && args[0].u.work->fx &&
+        !strcmp(args[0].u.work->fx->stem,"pls0c_04")) {
+        if (!strcmp(name,"pls0c_02_key_next") && n==1)
+            return rr_web_key_next(m,args[0].u.work,out);
+        if (!strcmp(name,"pls0c_02_spin") && n==2) {
+            const RrxFile *f=routine_run_effects_file("pls0c_02");
+            if (f) return rrx_in_file_call(m,rrx_fx(m),f,args[0].u.work,name,args,n,out);
+        }
+    }
+    if (m->preview_corner_whiff && m->data->char_id == 0x0b &&
+        !strcmp(name,"shl0b_00_hit_ck") && n == 2 &&
+        routine_run_is_work(args[0]) && args[0].u.work->fx &&
+        !strcmp(args[0].u.work->fx->stem,"shl0b_00")) {
+        /* hit.c:354-378 and shl0b_00.c:1113-1125: the shield can
+         * collide with its own master even on a whiff. */
+        RrWork *a = args[0].u.work, *b = m->fighter;
+        const FdPlDatCharData *d = m->data;
+        if (a->cur < 0 || b->cur < 0 || (size_t)a->cur >= d->rows.n || (size_t)b->cur >= d->rows.n)
+            return rr_unknown("shield catch requires live frames");
+        int64_t ai = d->rows.v[a->cur].box, bi = d->rows.v[b->cur].box;
+        if (ai < 0 || bi < 0 || (size_t)ai >= d->frame_boxes.n || (size_t)bi >= d->frame_boxes.n)
+            return rr_unknown("shield catch requires frame boxes");
+        const FrameBox *ab = &d->frame_boxes.v[ai], *db = &d->frame_boxes.v[bi];
+        CalcVal ax = rrf_fget(m,a,"pos.x"), ay = rrf_fget(m,a,"pos.y");
+        CalcVal bx = rrf_fget(m,b,"pos.x"), by = rrf_fget(m,b,"pos.y");
+        CalcVal ad = routine_run_work_get(a,calc_sym("disp_dir")), bd = routine_run_work_get(b,calc_sym("disp_dir"));
+        if (ax.kind != CV_F32 || ay.kind != CV_F32 || bx.kind != CV_F32 || by.kind != CV_F32 ||
+            ad.kind != CV_INT || bd.kind != CV_INT || ad.u.i < 0 || ad.u.i > 1 || bd.u.i < 0 || bd.u.i > 1 ||
+            calc_set_has(a->poisoned,calc_sym("disp_dir")) || calc_set_has(b->poisoned,calc_sym("disp_dir")))
+            return rr_unknown("shield catch requires known positions and facing");
+        CalcVal sx = rrf_fget(m,a,"scale.x"), sy = rrf_fget(m,a,"scale.y");
+        CalcVal tx = rrf_fget(m,b,"scale.x"), ty = rrf_fget(m,b,"scale.y");
+        if (sx.kind != CV_F32 || sy.kind != CV_F32 || tx.kind != CV_F32 || ty.kind != CV_F32 ||
+            sx.u.f != 1.0f || sy.u.f != 1.0f || tx.u.f != 1.0f || ty.u.f != 1.0f)
+            return rr_unknown("shield catch requires unit scale");
+        size_t ia = (size_t)(ab->catch_box & 255);
+        if (ia >= d->hit_boxes.n) return rr_unknown("shield catch box out of bounds");
+        const HitBox *h = &d->hit_boxes.v[ia];
+        int64_t ids[] = {db->body_box0,db->body_box1,db->body_box2,db->body_box3};
+        for (size_t i=0; i<4; i++) {
+            if (i==3 && !ids[i]) break;
+            size_t ib=(size_t)(ids[i]&255);
+            if (ib>=d->hit_boxes.n) return rr_unknown("shield master body box out of bounds");
+            const HitBox *g=&d->hit_boxes.v[ib];
+            float dx=(float)routine_run_wrap(h->x,16,true)*1.6666666f;
+            float ex=(float)routine_run_wrap(g->x,16,true)*1.6666666f;
+            if(ad.u.i) dx=-dx;
+            if(bd.u.i) ex=-ex;
+            dx=(dx+ax.u.f)-(ex+bx.u.f);
+            if(dx<0) dx=-dx;
+            float aw=(float)routine_run_wrap(h->w,16,true)*1.6666666f;
+            float bw=(float)routine_run_wrap(g->w,16,true)*1.6666666f;
+            if(aw==0 || dx>aw+bw) continue;
+            float dy=(-(float)routine_run_wrap(h->y,16,true)*2.142857f+ay.u.f)-
+                     (-(float)routine_run_wrap(g->y,16,true)*2.142857f+by.u.f);
+            if(dy<0) dy=-dy;
+            float ah=(float)routine_run_wrap(h->h,16,true)*2.142857f;
+            float bh=(float)routine_run_wrap(g->h,16,true)*2.142857f;
+            if(ah!=0 && dy<=ah+bh) { *out=calc_int(1); return RS_OK; }
+        }
+        *out=calc_int(0);
+        return RS_OK;
+    }
+    /* s_pl08.c:1920-1922: RNG selects only a non-attacking spark.
+     * pls08_01.c:9-108 reads its master and updates/frees itself;
+     * neither path changes fighter state. Keep the RNG unknown and
+     * permit the interpreter to join both fighter-state branches. */
+    if (m->preview && m->data->char_id == 0x08 && m->cur_func &&
+        !strcmp(m->cur_func, "thrust_dash")) {
+        if (!strcmp(name, "nlRand") && n == 0) {
+            *out = calc_none();
+            return RS_OK;
+        }
+        if (!strcmp(name, "pls08_01_set") && n == 2 &&
+            routine_run_is_work(args[0]) && args[0].u.work == m->fighter &&
+            routine_run_val_eq(args[1], calc_int(0xff))) {
+            *out = calc_none();
+            return RS_OK;
+        }
+    }
+    /* burst_ef.c:368: cosmetic particle allocation, no master writes. */
+    if (m->preview && m->preview_corner_whiff && m->data->char_id == 0x13 &&
+        m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem, "shl13_00") &&
+        !strcmp(name, "burst_set") && n == 4 && routine_run_is_work(args[0]) &&
+        args[0].u.work->fx && routine_run_val_eq(args[2], calc_int(1)) &&
+        routine_run_val_eq(args[3], calc_int(0xc9))) {
+        *out = calc_none();
+        return RS_OK;
+    }
+    if (m->preview_corner_whiff && m->preview_wall_target && !strcmp(name,"pl_dir_set") &&
+        (m->data->char_id == 0x17 || m->data->char_id == 0x24 || m->data->char_id == 0x26 || m->data->char_id == 0x31)) {
+        /* pl_act.c:570-579: face the stationary corner rival, preserving
+         * the real 14-dot hysteresis even after crossing its position. */
+        if (n != 1 || args[0].kind != CV_WORK || args[0].u.work != m->fighter)
+            return rr_unknown("corner facing requires the selected fighter");
+        CalcVal x = rrf_fget(m,m->fighter,"pos.x"), rival = rrf_fget(m,m->preview_wall_target,"pos.x");
+        CalcSym f = calc_sym("pl_dir");
+        CalcVal dir = routine_run_work_get(m->fighter,f);
+        if (x.kind != CV_F32 || rival.kind != CV_F32 || dir.kind != CV_INT ||
+            (dir.u.i != 0 && dir.u.i != 1) || calc_set_has(m->fighter->poisoned,f))
+            return rr_unknown("corner facing requires known geometry");
+        float threshold = rival.u.f + (dir.u.i ? 14.0f : -14.0f)*1.6666666f;
+        if (dir.u.i ? threshold < x.u.f : threshold >= x.u.f) dir.u.i ^= 1;
+        RrStatus st = routine_run_work_set(m,m->fighter,f,dir);
+        if (st == RS_OK) st = routine_run_work_set(m,m->fighter,calc_sym("disp_dir"),dir);
+        *out = calc_none();
+        return st;
+    }
     /* shl1b_00.c:279-289 only selects the knockback attribute of
      * an actual hit. In a no-contact preview this cannot change the
      * shot's timer, hit cadence, or master's recovery. Execute the
@@ -1835,15 +2266,50 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     /* The shield request is implemented in its own source file, not
      * s_pl0b.c. Execute it on the same fighter-local record. */
     if (m->preview && m->data->char_id == 0x0b &&
+        !strcmp(name,"shl0b_00_frame_set") && n == 2 &&
+        routine_run_is_work(args[0]) && args[0].u.work->fx &&
+        !strcmp(args[0].u.work->fx->stem,"shl0b_00") &&
+        routine_run_val_eq(routine_run_work_get(args[0].u.work,calc_sym("type")),calc_int(0)) &&
+        (!strcmp(m->entry,"sp_slash") || (m->preview_assist && !strcmp(m->entry,"pl0b_sp_atck")))) {
+        /* Held shield positioning is display-only in Slash. The actual
+         * throw_init resets position, direction, animation and attack data. */
+        *out = calc_none();
+        return RS_OK;
+    }
+    if (m->preview && m->data->char_id == 0x0b &&
         !strcmp(name, "shield_req") && n == 3 && args[0].kind == CV_LOCAL &&
         args[0].u.local->work == m->fighter &&
-        args[1].kind == CV_INT && args[1].u.i == 0 &&
-        args[2].kind == CV_INT && args[2].u.i == 1) {
+        args[1].kind == CV_INT && args[2].kind == CV_INT &&
+        ((args[1].u.i == 0 && args[2].u.i == 1) ||
+         (args[1].u.i == 1 && (args[2].u.i == 1 || args[2].u.i == 2)))) {
         const RrxFile *f = routine_run_effects_file("shl0b_00");
         if (f) return rrx_in_file_call(m, rrx_fx(m), f, m->fighter, name, args, n, out);
     }
     /* s_pl1c.c/s_pl1d.c: color_set only writes the palette through
      * ef_color_set, unlike color_start/color_move which control timing. */
+    /* BODY_SIZE_SET writes four adjacent unsigned byte extents, in
+     * little-endian order (include/pl_work.h). */
+    if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "BODY_SIZE_SET") &&
+        n == 2 && routine_run_is_work(args[0]) && args[0].u.work->fx &&
+        args[1].kind == CV_INT &&
+        (!strcmp(m->fx->cur_file->stem, "shl34_00") ||
+         !strcmp(m->fx->cur_file->stem, "shl03_02"))) {
+        static const char *const fields[] = {"size_top","size_bottom","size_front","size_back"};
+        for (unsigned i = 0; i < 4; i++) {
+            RrStatus st = routine_run_work_set(m, args[0].u.work, calc_sym(fields[i]),
+                                               calc_int(((uint32_t)args[1].u.i >> (i*8)) & 255));
+            if (st != RS_OK) return st;
+        }
+        *out = calc_none();
+        return RS_OK;
+    }
+    /* shadow.c's W_BACK sprite never affects the master's lifecycle. */
+    if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "pl_shadow_set") &&
+        n == 1 && routine_run_is_work(args[0]) && args[0].u.work->fx &&
+        !strcmp(m->fx->cur_file->stem, "shl03_02")) {
+        *out = calc_none();
+        return RS_OK;
+    }
     if (rr_preview_color_cycle(m) && !strcmp(name, "color_set") && n == 2 &&
         routine_run_is_work(args[0]) && args[0].u.work == m->fighter &&
         args[1].kind == CV_INT && args[1].u.i >= 0 &&
@@ -1901,7 +2367,8 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
-    if (m->preview_wall_action == 5 && !strcmp(name, "dm00_00_set") && n == 1 &&
+    if ((m->preview_wall_action == 5 || (m->preview_corner_whiff && m->data->char_id == 0x05)) &&
+        !strcmp(name, "dm00_00_set") && n == 1 &&
         routine_run_is_work(args[0]) && args[0].u.work == m->fighter) {
         /* dm00_00.c pins the clinging master to eye.x +/-285. The
          * post-action wall clamp already establishes that exact x. */
@@ -1914,6 +2381,25 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     if (m->preview && ((!strcmp(name, "Timer_Gauge_Set") && n == 3) ||
                        (!strcmp(name, "scr_excep_clr") && n == 0))) {
         *out = calc_none();
+        return RS_OK;
+    }
+    /* pl_dmg.c:2466-2475: attack power-up writes these exact fields,
+     * clearing mutually exclusive defence and speed power-ups. */
+    if (m->preview && !strcmp(name,"atck_plus_set") && n==3 &&
+        args[0].kind==CV_WORK && args[0].u.work==m->fighter &&
+        args[1].kind==CV_INT && args[2].kind==CV_INT) {
+        RrStatus st=routine_run_work_set(m,m->fighter,calc_sym("atck_plus_timer"),args[1]);
+        if (st!=RS_OK) return st;
+        CalcVal timer=routine_run_work_get(m->fighter,calc_sym("atck_plus_timer"));
+        if (timer.kind!=CV_INT) return rr_unknown("unknown attack power-up timer");
+        if ((st=routine_run_work_set(m,m->fighter,calc_sym("atck_plus"),
+            timer.u.i ? args[2] : calc_int(0)))!=RS_OK) return st;
+        if (timer.u.i) {
+            const char *const fields[]={"def_plus_timer","def_plus","speed_plus_timer","speed_up_flag"};
+            for (size_t i=0;i<sizeof fields/sizeof *fields;i++)
+                if ((st=routine_run_work_set(m,m->fighter,calc_sym(fields[i]),calc_int(0)))!=RS_OK) return st;
+        }
+        *out=calc_none();
         return RS_OK;
     }
     /* pl_sub.c:1415-1438,1504-1527: both direct flash helpers call
@@ -1955,12 +2441,58 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         routine_run_is_work(args[0]) && args[0].u.work == m->fighter &&
         args[1].kind == CV_INT && args[1].u.i == 0)
         return RS_MOVE_END;
+    /* pl_com.c:896-954,1303-1335. The representative fresh standing
+     * command uses consecutive direction changes and a new button on
+     * the final direction (timer 14, enough for light or heavy).
+     * Validate the actual command array before admitting its final edge;
+     * the character's catch check and dispatch still execute. */
+    if (m->preview_throw_command && m->tick==1 && m->cur_func &&
+        !strcmp(m->cur_func,"catch_com_ck") && !strcmp(name,"com_nml_ck") &&
+        n==3 && routine_run_is_work(args[0]) && args[0].u.work==m->fighter &&
+        args[1].kind==CV_TBL && routine_run_is_scratch(args[2]) &&
+        m->preview_fresh_main && !m->presses) {
+        static const int64_t qcb[]={3,0x1000,0,0,0x1000,0x1400,0x0400,0x0200};
+        static const int64_t hcb[]={5,0x1000,0,0,0x0800,0x1800,0x1000,0x1400,0x0400,0x0100};
+        int64_t seq[10];
+        bool short_command=m->data->char_id==1;
+        size_t count=short_command?8:10;
+        memcpy(seq,short_command?qcb:hcb,count*sizeof *seq);
+        if(m->data->char_id==6){seq[2]=13;seq[9]=0x0300;}
+        if(m->data->char_id==0x1e)seq[9]=0x0020;
+        if (!args[1].u.tbl->int_rows || args[1].u.tbl->int_rows->n!=count)
+            return rr_unknown("command throw table shape changed");
+        for (size_t i=0;i<count;i++) {
+            CalcVal v;
+            RrStatus st=rr_index(m,args[1],calc_int(i),&v);
+            if (st!=RS_OK) return st;
+            if (!routine_run_val_eq(v,calc_int(seq[i])))
+                return rr_unknown("command throw input table changed");
+        }
+        *out=calc_int(1);
+        return RS_OK;
+    }
+    if (m->preview_throw_command && m->tick==1 && m->cur_func &&
+        !strcmp(m->cur_func,"catch_com_ck") && !strcmp(name,"pl_catch_set") &&
+        n==2 && routine_run_is_work(args[0]) && args[0].u.work==m->fighter &&
+        routine_run_is_work(args[1]) && args[1].u.work==m->preview_throw_target) {
+        *out=calc_none();
+        return rr_ground_throw_init(m);
+    }
+    /* pls09_05.c:17-134: held-victim tint and sparks do not change
+     * the thrower or the victim's animation clock. */
+    if (m->preview_throw_air && m->data->char_id==9 &&
+        !strcmp(name,"pls09_05_set") && n==1 &&
+        routine_run_is_work(args[0]) && args[0].u.work==m->fighter) {
+        *out=calc_none();
+        return RS_OK;
+    }
     /* pl_sub.c:1249-1327. Both mash thresholds are strictly positive
      * regardless of RNG; with no inputs after the initial throw, neither
      * count decreases. Keep the random counters unknown to direct reads. */
-    if (m->preview_throw_crouch && m->data->char_id==1 &&
+    if (((m->preview_throw_crouch && m->data->char_id==1 && m->tick>10) ||
+         (m->preview_throw_command==0xc3 && m->data->char_id==0x25)) &&
         !m->presses && (!m->has_held_switch || !m->held_switch) &&
-        !m->preview_throw_released && m->tick>10 && n>=1 &&
+        !m->preview_throw_released && n>=1 &&
         routine_run_is_work(args[0])) {
         RrWork *w=args[0].u.work;
         bool victim=w==m->preview_throw_target, fighter=w==m->fighter;
@@ -1974,7 +2506,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
             *out=calc_none();
             return RS_OK;
         }
-        if (n==1 && (m->preview_throw_renda&bit) &&
+        if (n==1 && m->tick>10 && (m->preview_throw_renda&bit) &&
             calc_set_has(w->poisoned,calc_sym("renda_timer")) &&
             m->preview_throw_damage_bound<144 &&
             ((victim && !strcmp(name,"hold_renda_ck")) ||
@@ -1982,6 +2514,13 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
             *out=calc_int(0);
             return RS_OK;
         }
+    }
+    if (m->preview_throw_air && m->data->char_id==0x11 &&
+        !strcmp(name,"catch_em_pos_set1") && n==2 &&
+        routine_run_is_work(args[0]) && args[0].u.work==m->fighter &&
+        routine_run_is_work(args[1]) && args[1].u.work==m->preview_throw_target) {
+        *out=calc_none();
+        return rr_ground_throw_inverse(m);
     }
     if (m->preview_throw_target && !strcmp(name,"catch_damage") &&
         n==1 && routine_run_is_work(args[0]) && args[0].u.work==m->fighter) {
@@ -1996,7 +2535,8 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     }
     /* Akuma's air throw requests landing dust (s_pl1e.c:3049).
      * land_dust.c:230-240 updates effects, vibration and land_flag only. */
-    if (m->preview_throw_air && m->preview_throw_target && m->data->char_id == 0x1e &&
+    if (m->preview_throw_air && m->preview_throw_target &&
+        (m->data->char_id == 0x1e || m->data->char_id==0x05) &&
         !strcmp(name,"land_dust_set") && n == 2 && routine_run_is_scratch(args[0]) &&
         args[1].kind == CV_INT) {
         *out = calc_none();
@@ -2004,7 +2544,8 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     }
     /* Gambit's throw release requests a hit mark and sound only
      * (s_pl28.c:2516-2517, hit_mark.c:44, sound.c:843). */
-    if (m->preview_throw_air && m->preview_throw_target && (m->data->char_id == 0x28 || m->data->char_id == 0x15 || m->data->char_id == 0x25) &&
+    if (m->preview_throw_target && (m->preview_throw_command==0xc3 ||
+        (m->preview_throw_air && (m->data->char_id == 0x28 || m->data->char_id == 0x15 || m->data->char_id == 0x25))) &&
         ((!strcmp(name,"hitmark_set") && n == 4 && routine_run_is_scratch(args[0]) &&
           args[1].kind == CV_INT && args[2].kind == CV_INT && args[3].kind == CV_INT) ||
          (!strcmp(name,"hit_se_req") && n == 2 && routine_run_is_work(args[0]) &&
@@ -2029,12 +2570,25 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
+    /* Jin's type-15 wall effect has timing feedback: the approach is
+     * stepped after player movement in rr_ground_throw_tick. */
+    if (m->preview_throw_air && m->data->char_id==0x37 &&
+        !strcmp(name,"pls37_00_set") && n==3 && routine_run_is_work(args[0]) &&
+        args[0].u.work==m->fighter && routine_run_val_eq(args[1],calc_int(15)) &&
+        routine_run_val_eq(args[2],calc_int(0))) {
+        if (m->preview_throw_wall_running || m->preview_throw_wall_dist)
+            return rr_unknown("duplicate Jin throw wall effect");
+        m->preview_throw_wall_running=true;
+        *out=calc_none();
+        return RS_OK;
+    }
     /* Marrow's throw overlay only follows the master's CG flag and
      * position; src/pls16_03.c never writes back to the fighter. */
     if (m->preview_throw_target && m->data->char_id == 0x16 &&
         !strcmp(name, "pls16_03_set") && n == 2 &&
         routine_run_is_work(args[0]) && args[0].u.work == m->fighter &&
-        routine_run_val_eq(args[1],calc_int(0))) {
+        (routine_run_val_eq(args[1],calc_int(0)) ||
+         (m->preview_throw_air && routine_run_val_eq(args[1],calc_int(1))))) {
         *out = calc_none();
         return RS_OK;
     }
@@ -2149,9 +2703,9 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
 
 static RrStatus rr_exec_node(RrMachine *m, const CtNode *n, CalcMap *vars, const CFunc *fn);
 
-/* Resume at a label in a block or conditional arm, then execute the
- * enclosing block's remaining statements. Entry into loops/switches is
- * deliberately unsupported: those need their own continuation semantics. */
+/* Resume at a label in a block, conditional arm or switch body, then
+ * execute the enclosing block's remaining statements. Loops still require
+ * their own continuation semantics. */
 static size_t rr_label_count(const CtNode *n, CalcSym label)
 {
     if (!n) return 0;
@@ -2176,6 +2730,11 @@ static RrStatus rr_resume_label(RrMachine *m, const CtNode *n, CalcSym label, Ca
         RrStatus st = rr_resume_label(m, n->a, label, vars, fn, found);
         if (st != RS_OK || *found) return st;
         return rr_resume_label(m, n->b, label, vars, fn, found);
+    } else if (n->kind == CTK_SWITCH && n->a && n->a->kind == CTK_BLOCK) {
+        /* A goto enters the selected label directly, without evaluating
+         * the switch expression; a subsequent break exits this switch. */
+        RrStatus st = rr_resume_label(m, n->a, label, vars, fn, found);
+        return *found && st == RS_BREAK ? RS_OK : st;
     }
     return RS_OK;
 }
@@ -2198,7 +2757,13 @@ RrStatus routine_run_call(RrMachine *m, RrWork *work, CalcSym name, const CalcVa
     params = code_timing_params(fn);
     vars = calc_map_new();
     for (size_t i = 0; i < params.n; i++) {
-        calc_map_set(vars, calc_sym(params.v[i]), i < n ? args[i] : calc_none());
+        CalcVal arg = i < n ? args[i] : calc_none();
+        /* shl0b_00_throw_init passes sub_type + 255 to Uint8 no. */
+        if (m->preview && m->fx && m->fx->cur_file &&
+            !strcmp(m->fx->cur_file->stem,"shl0b_00") && !strcmp(name,"shl0b_00_hit_set") &&
+            !strcmp(params.v[i],"no") && arg.kind == CV_INT)
+            arg = calc_int(routine_run_wrap(arg.u.i,8,false));
+        calc_map_set(vars, calc_sym(params.v[i]), arg);
     }
     strlist_free(&params);
     ct_st = code_timing_tree(fn, &tree);
@@ -2376,13 +2941,15 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
         pyre_match_free(dm);
         nsym = calc_sym(name);
         has_star = strchr(part, '*') != NULL;
-        if (m->preview && (!strcmp(ty, "Sint8") || !strcmp(ty, "Sint16") || !strcmp(ty, "Sint32"))) {
+        int ptr_bits;
+        bool ptr_signed;
+        if (m->preview && type_width(ty, &ptr_bits, &ptr_signed)) {
             const char *p = part;
             while (isspace((unsigned char)*p)) p++;
             if (*p++ == '*') {
                 while (isspace((unsigned char)*p)) p++;
                 if (isalpha((unsigned char)*p) || *p == '_')
-                    calc_map_set(vars, rr_iptr_key(nsym), calc_int(!strcmp(ty, "Sint8") ? 8 : !strcmp(ty, "Sint16") ? 16 : 32));
+                    calc_map_set(vars, rr_iptr_key(nsym), calc_int(ptr_signed ? ptr_bits : -ptr_bits));
             }
         }
         if (is_float_ty && !has_star) {
@@ -2401,7 +2968,27 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
             calc_set_add(fset, nsym);
         }
         if (!strcmp(ty, "VEC3") && !has_star) {
-            calc_map_set(vars, nsym, routine_run_val_scratch(routine_run_scratch_new(m->arena)));
+            RrScratch *scratch=routine_run_scratch_new(m->arena);
+            if ((m->preview_throw_air && m->data->char_id==0x11 &&
+                (!strcmp(m->cur_func,"jump_p_set") || !strcmp(m->cur_func,"nml_catch_init"))) ||
+                (m->preview && m->data->char_id==0x0c && !strcmp(m->cur_func,"pls0c_04_aim")) ||
+                (m->preview_corner_whiff && m->data->char_id==0x06 && !strcmp(m->cur_func,"super_start"))) {
+                if (strchr(part,'[')) {
+                    if (!strstr(part,"[2]")) {
+                        st=rr_unknown("unreviewed automatic vector array extent");
+                        break;
+                    }
+                    for (int j=0;j<2;j++) {
+                        scratch->vec_array[j]=routine_run_scratch_new(m->arena);
+                        scratch->vec_array[j]->vector=true;
+                        for(int k=0;k<3;k++) scratch->vec_array[j]->xyz[k]=calc_none();
+                    }
+                } else {
+                    scratch->vector=true;
+                    for(int k=0;k<3;k++) scratch->xyz[k]=calc_none();
+                }
+            }
+            calc_map_set(vars, nsym, routine_run_val_scratch(scratch));
         } else if (has_init && !strchr(init, '{')) {
             CalcVal v;
             st = routine_run_ev_text(m, init, vars, fn, &v);

@@ -10,6 +10,7 @@
 #include "pyre.h"
 #include "routine_run.h"
 #include "routine_run_effects.h"
+#include "routine_run_float.h"
 #include "routine_run_priv.h"
 
 static const int WALK_FREE[4] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST};
@@ -182,6 +183,49 @@ RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const Ca
     (void)rrx_fx(m);
     if (n < 1) return rr_internal("IndexError", "list index out of range");
     if (is_effect_work(args[0])) {
+        if (m->preview_corner_whiff && m->data->char_id == 0x0b &&
+            !strcmp(args[0].u.work->fx->stem,"shl0b_00")) {
+            RrWork *ew = args[0].u.work;
+            CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
+            CalcVal s = rrf_fget(m,ew,"scale.x");
+            /* o_sub1.c:121-135: at unit scale and Z=0 every unsigned
+             * body extent satisfies the visibility test while x is
+             * inside the normal camera's horizontal bounds. */
+            if (x.kind == CV_F32 && z.kind == CV_F32 && z.u.f == 0.0f &&
+                s.kind == CV_F32 && s.u.f == 1.0f &&
+                x.u.f >= m->preview_corner_eye_x-320.0f &&
+                x.u.f <= m->preview_corner_eye_x+320.0f) {
+                *out = calc_int(1);
+                return RS_OK;
+            }
+        }
+        if (m->preview_corner_whiff && m->data->char_id == 0x0e &&
+            !strcmp(args[0].u.work->fx->stem,"shl0e_00")) {
+            /* o_sub1.c:121-135, scr.c:318-325,387: the normal camera's
+             * horizontal focal length equals its depth at Z=0. */
+            RrWork *ew = args[0].u.work;
+            CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
+            CalcVal s = rrf_fget(m,ew,"scale.x");
+            CalcVal front = routine_run_work_get(ew,calc_sym("size_front"));
+            CalcVal back = routine_run_work_get(ew,calc_sym("size_back"));
+            CalcVal dir = routine_run_work_get(ew,calc_sym("disp_dir"));
+            if (x.kind == CV_F32 && z.kind == CV_F32 && z.u.f == 0.0f &&
+                s.kind == CV_F32 && s.u.f == 1.0f &&
+                routine_run_val_eq(front,calc_int(32)) && routine_run_val_eq(back,calc_int(32)) &&
+                dir.kind == CV_INT && (dir.u.i == 0 || dir.u.i == 1) &&
+                !calc_set_has(ew->poisoned,calc_sym("size_front")) &&
+                !calc_set_has(ew->poisoned,calc_sym("size_back")) &&
+                !calc_set_has(ew->poisoned,calc_sym("disp_dir")) &&
+                x.u.f > -30000.0f && x.u.f < 30000.0f) {
+                float f = front.u.i * s.u.f * 1.6666666f;
+                float b = back.u.i * s.u.f * 1.6666666f;
+                float sx = x.u.f - m->preview_corner_eye_x + 320.0f;
+                uint16_t at = (uint16_t)(int)(sx + 64.0f * 1.6666666f + (dir.u.i ? f : b));
+                uint16_t limit = (uint16_t)(int)(f + b + 128.0f * 1.6666666f + 640.0f);
+                *out = calc_int(at <= limit);
+                return RS_OK;
+            }
+        }
         const RrxFile *f = routine_run_effects_file(args[0].u.work->fx->stem);
         if (f && f->anchored) {
             RrTraceRec tr = {m->tick, m->cur_func, m->cur_line, calc_sym("scr_in_x_ck")};

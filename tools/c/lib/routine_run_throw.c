@@ -35,10 +35,19 @@ bool routine_run_air_throw_supported(int64_t char_id, unsigned button)
     case 0x10: case 0x1b: case 0x1e: case 0x20: return button == 1;
     case 0x1d: return button == 1;
     case 0x0f: case 0x24: case 0x2e: case 0x33:
-    case 0x14: case 0x15: case 0x21: case 0x25: return button == 1;
+    case 0x14: case 0x15: case 0x21: case 0x25: case 0x09:
+    case 0x32: case 0x05: case 0x06: case 0x16: case 0x11: case 0x37: return button == 1;
     case 0x17: case 0x12: return button == 2;
     default: return false;
     }
+}
+
+bool routine_run_command_throw_supported(int64_t id, unsigned button, int64_t no)
+{
+    return (id==1 && button==1 && no==0xc9) ||
+           (id==6 && button==1 && no==0x43) ||
+           (id==0x1e && button==2 && no==0xc4) ||
+           (id==0x25 && button==1 && no==0xc3);
 }
 
 static void put(RrWork *w, const char *name, int64_t v)
@@ -188,7 +197,7 @@ static size_t jump_ascending(const FdPlDatCharData *d, ThrowJump j, ThrowJump *o
 /* Only these source catch checks permit low airborne entry. */
 static bool low_air_catch(int64_t id)
 {
-    return id==0x0f || id==0x2e || id==0x33 || id==0x14;
+    return id==0x0f || id==0x2e || id==0x33 || id==0x14 || id==0x32 || id==0x37;
 }
 
 static size_t jump_flight(const FdPlDatCharData *d, ThrowJump j, ThrowJump *out)
@@ -246,7 +255,9 @@ static bool jump_pair(const FdPlDatCharData *d, const FdPlDatCharData *e, const 
     if (d->char_id!=0x0f && d->char_id!=0x17 && d->char_id!=0x24 &&
         d->char_id!=0x2e && d->char_id!=0x33 && d->char_id!=0x14 &&
         d->char_id!=0x15 && d->char_id!=0x21 && d->char_id!=0x25 &&
-        d->char_id!=0x12) return false;
+        d->char_id!=0x12 && d->char_id!=0x09 && d->char_id!=0x32 &&
+        d->char_id!=0x05 && d->char_id!=0x06 && d->char_id!=0x16 &&
+        d->char_id!=0x11 && d->char_id!=0x37) return false;
     /* Try further actual neutral-jump poses, including descent and, for
      * the catch checks without a height restriction, low altitude. */
     float min_y=low_air_catch(d->char_id)?0.0f:64.0f*2.142857f;
@@ -333,25 +344,37 @@ RrStatus rr_ground_throw_check(RrMachine *m, CalcVal *out)
 RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
 {
     bool air=opts->airborne==1;
+    bool command=!air && routine_run_command_throw_supported(m->data->char_id,
+                       opts->preview_throw_button,opts->preview_throw_no);
     bool crouch=!air && opts->preview_throw_button==2 &&
         ((m->data->char_id==1 && opts->preview_throw_no==2) ||
          (m->data->char_id==6 && opts->preview_throw_no==1));
     if (!m->preview || !opts->preview_throw_opponent || opts->preview_throw_opponent->char_id != 0 ||
-        !(air ? routine_run_air_throw_supported(m->data->char_id, opts->preview_throw_button) :
-                routine_run_ground_throw_supported(m->data->char_id, opts->preview_throw_button)) ||
-        opts->preview_throw_no < 0 || opts->preview_throw_no > 63 ||
-        (!air && (m->data->char_id==1 || m->data->char_id==6) && !crouch))
+        !(command || (air ? routine_run_air_throw_supported(m->data->char_id, opts->preview_throw_button) :
+                routine_run_ground_throw_supported(m->data->char_id, opts->preview_throw_button))) ||
+        opts->preview_throw_no < 0 || (!command && opts->preview_throw_no > 63) ||
+        (!command && !air && (m->data->char_id==1 || m->data->char_id==6) && !crouch))
         return rr_unknown("unsupported ground throw scenario");
     RrWork *f=m->fighter;
     RrWork *e=routine_run_work_new(m->arena,calc_sym("throw_target"),NULL);
     m->preview_throw_target=e;
     m->preview_throw_air=air;
     m->preview_throw_crouch=crouch;
+    m->preview_throw_command=command?(unsigned)opts->preview_throw_no:0;
     m->preview_throw_data=opts->preview_throw_opponent;
+    m->preview_throw_grips=opts->preview_throw_grips;
+    if (m->preview_throw_command==0x43 && !m->preview_throw_grips)
+        return rr_unknown("beam throw requires original Ryu grip data");
+    if (air && m->data->char_id==0x11 && !m->preview_throw_grips)
+        return rr_unknown("Jill air throw requires original Ryu grip data");
+    if (air && m->data->char_id==0x37 && !m->preview_throw_grips)
+        return rr_unknown("Jin air throw requires original Ryu grip data");
     VEC_PUSH(&m->works,e);
     float contact_x;
     if (!stance_contact(m->data,m->preview_throw_data,air?2:crouch?1:0,air?2:0,&contact_x))
         return rr_unknown("no valid push-box contact scenario");
+    if (m->preview_throw_command==0x43 && contact_x>=200.0f)
+        return rr_unknown("beam throw initial position outside fixed camera scenario");
     if (crouch) {
         float x;
         if (!stance_contact(m->data,m->preview_throw_data,0,0,&x))
@@ -386,7 +409,7 @@ RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
         /* Initialize the normal-speed clamp from the same source table used
          * by pl_jump_move. The paired jump below supplies the actual pose
          * and velocity, rather than restarting the jump at throw entry. */
-        if (m->data->char_id == 0x28) {
+        if (m->data->char_id == 0x28 || m->data->char_id == 0x06) {
             put(f,"pl_dir",1);
             if ((st=rrf_preview_jump_start(m,opts->preview_source_root,0))!=RS_OK) return st;
         }
@@ -402,14 +425,18 @@ RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
     put(e,"nml_catch_ng_timer",0);put(e,"change_req",0);put(e,"team_no",0);
     put(e,"catch_cnt",0);put(e,"catch_dm_cnt",0);put(e,"dm_elem",0);
     put(e,"cpu_flag",0);
+    if (m->preview_throw_command==0x43) put(e,"wall_flag",0);
     /* pl_nml_atck_ck, pl_act.c: heavy normal with forward held. */
-    put(f,"atck_lever",crouch?0x1800:0x0800);put(f,"atck_pk",opts->preview_throw_button-1);
+    put(f,"atck_lever",command?0x0400:crouch?0x1800:0x0800);put(f,"atck_pk",opts->preview_throw_button-1);
     put(f,"atck_level",1);put(f,"nml_no",2);
     CalcVal fv=routine_run_val_work(f),ev=routine_run_val_work(e),out;
     calc_map_set(f->fields,calc_sym("target_w"),ev);
     calc_map_set(e->fields,calc_sym("target_w"),fv);
-    if ((st=rrf_fset(m,f,"pos.x",calc_f32(0)))!=RS_OK ||
-        (st=rrf_fset(m,e,"pos.x",calc_f32(contact_x)))!=RS_OK ||
+    /* Jin's forward catch starts at the right corner, with the camera
+     * already at its stage limit (scr.c:362,1427-1456). */
+    float fx=air && m->data->char_id==0x37?1245.0f-contact_x:0.0f;
+    if ((st=rrf_fset(m,f,"pos.x",calc_f32(fx)))!=RS_OK ||
+        (st=rrf_fset(m,e,"pos.x",calc_f32(fx+contact_x)))!=RS_OK ||
         (st=rrf_fset(m,f,"pos.y",calc_f32(fj.y)))!=RS_OK ||
         (st=rrf_fset(m,e,"pos.y",calc_f32(ej.y)))!=RS_OK ||
         (st=rrf_fset(m,e,"ground_y",calc_f32(0)))!=RS_OK ||
@@ -418,6 +445,15 @@ RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
         (st=rrf_fset(m,f,"acc.y",calc_f32(fj.ay)))!=RS_OK ||
         (st=rrf_fset(m,f,"spd.x",calc_f32(fj.sx)))!=RS_OK ||
         (st=rrf_fset(m,f,"acc.x",calc_f32(fj.ax)))!=RS_OK)) return st;
+    if (command) {
+        /* Enter at the final accepted directional/button edge, before
+         * the character's catch_com_ck selects or initializes a throw. */
+        if ((st=routine_run_call(m,f,calc_sym("catch_com_ck"),&fv,1,&out))!=RS_OK) return st;
+        if (!routine_run_val_eq(out,calc_int(1)) || !known(f,"catch_no",opts->preview_throw_no) ||
+            !known(f,"routine_1",1) || !known(e,"routine_1",2))
+            return rr_unknown("command catch was not accepted");
+        return RS_OK;
+    }
     char name[32];
     snprintf(name,sizeof name,"pl%02x_catch_ck",(unsigned)m->data->char_id);
     if ((st=routine_run_call(m,f,calc_sym(name),&fv,1,&out))!=RS_OK) return st;
@@ -425,6 +461,20 @@ RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
     if (!routine_run_is_work(out) || out.u.work != e || n.kind != CV_INT ||
         calc_set_has(f->poisoned,calc_sym("catch_no")) || (n.u.i & 63)!=opts->preview_throw_no)
         return rr_unknown("catch check did not select the requested grounded throw");
+    return rr_ground_throw_init(m);
+}
+
+RrStatus rr_ground_throw_init(RrMachine *m)
+{
+    RrWork *f=m->fighter,*e=m->preview_throw_target;
+    CalcVal fv=routine_run_val_work(f),ev=routine_run_val_work(e),out;
+    CalcVal n=routine_run_work_get(f,calc_sym("catch_no"));
+    bool air=m->preview_throw_air,crouch=m->preview_throw_crouch;
+    RrStatus st;
+    char name[32];
+    if (n.kind!=CV_INT || calc_set_has(f->poisoned,calc_sym("catch_no")) ||
+        (m->preview_throw_command && n.u.i!=m->preview_throw_command))
+        return rr_unknown("unverified catch initializer");
     /* pl_act.c:633-660: link the distinct works before the character
      * initializer, then enter PL_CATCH and PL_CAUGHT. */
     calc_map_set(f->fields,calc_sym("catch_w"),ev);
@@ -481,6 +531,88 @@ RrStatus rr_ground_throw_damage(RrMachine *m)
     return RS_OK;
 }
 
+/* pl_dm.c:127-164. Jill's inverse grip moves the attacker relative to
+ * the held Ryu. The camera may track either work: requiring both x
+ * positions in +/-140 keeps every interpolated camera position within
+ * the normal +/-285 wall margin. No clamp is needed in this scenario. */
+RrStatus rr_ground_throw_inverse(RrMachine *m)
+{
+    RrWork *f=m->fighter,*e=m->preview_throw_target;
+    CalcVal grip=routine_run_work_get(f,calc_sym("cg_rival"));
+    CalcVal ex=rrf_fget(m,e,"pos.x"),ey=rrf_fget(m,e,"pos.y");
+    CalcVal fx=rrf_fget(m,f,"pos.x");
+    CalcVal dir=routine_run_work_get(e,calc_sym("disp_dir"));
+    if (!m->preview_throw_grips || grip.kind!=CV_INT || (grip.u.i&255)>=128 ||
+        calc_set_has(f->poisoned,calc_sym("cg_rival")) ||
+        ex.kind!=CV_F32 || ey.kind!=CV_F32 || fx.kind!=CV_F32 ||
+        dir.kind!=CV_INT || (dir.u.i!=0 && dir.u.i!=1) ||
+        calc_set_has(e->poisoned,calc_sym("disp_dir")) || !known(f,"disp_dir",1))
+        return rr_unknown("unknown inverse throw grip");
+    const uint8_t *p=m->preview_throw_grips+8*(grip.u.i&255);
+    int64_t x=routine_run_wrap((uint16_t)(p[0]|p[1]<<8),16,true);
+    int64_t y=routine_run_wrap((uint16_t)(p[2]|p[3]<<8),16,true);
+    float nx=ex.u.f+(dir.u.i?-1.0f:1.0f)*(float)x*1.6666666f;
+    if (fabsf(fx.u.f)>=140.0f || fabsf(ex.u.f)>=140.0f || fabsf(nx)>=140.0f)
+        return rr_unknown("inverse grip leaves reviewed camera geometry");
+    RrStatus st=rrf_fset(m,f,"pos.x",calc_f32(nx));
+    if (st!=RS_OK) return st;
+    st=rrf_fset(m,f,"pos.y",calc_f32(ey.u.f-(float)y*2.142857f));
+    if (st!=RS_OK) return st;
+    put(e,"disp_dir",(p[5]&1)^1);
+    put(e,"char_no.b.no",p[4]);
+    put(e,"catch_grip_old",grip.u.i&255);
+    e->cur=-1;
+    calc_set_add(e->poisoned,calc_sym("prio"));
+    calc_set_add(f->poisoned,calc_sym("prio"));
+    return RS_OK;
+}
+
+/* Right corner: stage_right=1280, capped camera eye=960. Both works
+ * remain to the right of eye-200 during the hold, so scr_x_normal cannot
+ * move the camera away from its cap. Reproduce pl_wall_ck for the
+ * attacker, followed by catch_pos_set and the victim's wall clamp. */
+static RrStatus jin_corner_hold(RrMachine *m, int64_t grip)
+{
+    RrWork *f=m->fighter,*e=m->preview_throw_target;
+    CalcVal fx=rrf_fget(m,f,"pos.x"),fy=rrf_fget(m,f,"pos.y");
+    if (fx.kind!=CV_F32 || fy.kind!=CV_F32 || !isfinite(fx.u.f) ||
+        fx.u.f<760.0f || fx.u.f>1400.0f || (grip&255)>=128 ||
+        !known(f,"disp_dir",1)) return rr_unknown("Jin throw leaves reviewed corner geometry");
+    const uint8_t *p=m->preview_throw_grips+8*(grip&255);
+    float dx=(float)routine_run_wrap((uint16_t)(p[0]|p[1]<<8),16,true)*1.6666666f;
+    float dy=(float)routine_run_wrap((uint16_t)(p[2]|p[3]<<8),16,true)*2.142857f;
+    float x=fminf(fx.u.f,1245.0f),ex=x-dx;
+    if (ex>=1245.0f) { ex=1245.0f; x=ex+dx; }
+    if (x<760.0f || x>1245.0f || ex<760.0f || ex>1245.0f || fabsf(x-ex)>400.0f)
+        return rr_unknown("Jin grip leaves fixed corner camera");
+    RrStatus st;
+    if ((st=rrf_fset(m,f,"pos.x",calc_f32(x)))!=RS_OK ||
+        (st=rrf_fset(m,e,"pos.x",calc_f32(ex)))!=RS_OK ||
+        (st=rrf_fset(m,e,"pos.y",calc_f32(fy.u.f+dy)))!=RS_OK) return st;
+    put(e,"disp_dir",(p[5]&1)^1);put(e,"char_no.b.no",p[4]);
+    put(e,"catch_grip_old",grip&255);e->cur=-1;
+    put(e,"wall_flag",ex==1245.0f?1:0);
+    calc_set_add(f->poisoned,calc_sym("prio"));
+    calc_set_add(e->poisoned,calc_sym("prio"));
+    /* all_move.c: the W_PLS list runs after the player works. In
+     * pls37_00_init15 the first approach step runs on the spawn tick.
+     * pls37_00_edge15/run15/pos15/come15: signed-short distance,
+     * reverse-facing effect at the right screen edge, then proximity.
+     * Once the effect starts waiting it never writes edge_flag again. */
+    if (m->preview_throw_wall_running) {
+        int dist=m->preview_throw_wall_dist;
+        if ((float)dist>352.0f*1.6666666f) dist=586;
+        dist=(int)((float)dist+8.0f*1.6666666f);
+        m->preview_throw_wall_dist=dist;
+        int d=(int)((1280.0f-(float)dist)-x);
+        if (d>-16 && d<16) {
+            calc_map_set(f->local,calc_sym("edge_flag"),calc_int(1));
+            m->preview_throw_wall_running=false;
+        }
+    }
+    return RS_OK;
+}
+
 RrStatus rr_ground_throw_tick(RrMachine *m)
 {
     RrWork *f=m->fighter,*e=m->preview_throw_target;
@@ -515,6 +647,56 @@ RrStatus rr_ground_throw_tick(RrMachine *m)
         CalcVal grip=routine_run_work_get(f,calc_sym("cg_rival"));
         if (grip.kind!=CV_INT || calc_set_has(f->poisoned,calc_sym("cg_rival")))
             return rr_unknown("unknown throw grip");
+        if (m->preview_throw_air && m->data->char_id==0x37)
+            return jin_corner_hold(m,grip.u.i);
+        if (m->preview_throw_air && m->data->char_id==0x11) {
+            /* s_pl11.c:3331-3335: the held victim stays in place
+             * until the thrower enters the second substate. */
+            CalcVal step=routine_run_work_get(f,calc_sym("routine_2"));
+            CalcVal fx=rrf_fget(m,f,"pos.x"),ex=rrf_fget(m,e,"pos.x");
+            if (step.kind!=CV_INT || calc_set_has(f->poisoned,calc_sym("routine_2")) ||
+                fx.kind!=CV_F32 || ex.kind!=CV_F32 || fabsf(fx.u.f)>=140.0f ||
+                fabsf(ex.u.f)>=140.0f)
+                return rr_unknown("unknown inverse grip hold context");
+            return step.u.i>=2?rr_ground_throw_inverse(m):RS_OK;
+        }
+        if (m->preview_throw_command==0x43) {
+            /* s_pl06.c:2796-2799 calls catch_pos_set only while the
+             * thrower's CG type is nonzero. Neutral beam direction leaves
+             * both x positions fixed during the subsequent lift.
+             * scr_x_normal leaves eye=0 when both x stay inside +/-200.
+             * In that context pl_wall_ck cannot signal wall contact. */
+            CalcVal cg=routine_run_work_get(f,calc_sym("cg_type"));
+            CalcVal fx=rrf_fget(m,f,"pos.x");
+            CalcVal ex=rrf_fget(m,e,"pos.x");
+            if (cg.kind!=CV_INT || fx.kind!=CV_F32 || ex.kind!=CV_F32 ||
+                calc_set_has(f->poisoned,calc_sym("cg_type")))
+                return rr_unknown("unknown beam throw hold geometry");
+            if (cg.u.i) {
+                const uint8_t *p=m->preview_throw_grips+8*(grip.u.i&127);
+                if ((grip.u.i&255)>=128 || !known(f,"disp_dir",1))
+                    return rr_unknown("unreviewed beam grip");
+                int64_t x=routine_run_wrap((uint16_t)(p[0]|p[1]<<8),16,true);
+                int64_t y=routine_run_wrap((uint16_t)(p[2]|p[3]<<8),16,true);
+                CalcVal fy=rrf_fget(m,f,"pos.y");
+                if (fy.kind!=CV_F32) return rr_unknown("unknown beam throw grip height");
+                ex=calc_f32(fx.u.f-(float)x*1.6666666f);
+                RrStatus st=rrf_fset(m,e,"pos.x",ex);
+                if (st!=RS_OK) return st;
+                st=rrf_fset(m,e,"pos.y",calc_f32(fy.u.f+(float)y*2.142857f));
+                if (st!=RS_OK) return st;
+                put(e,"disp_dir",(p[5]&1)^1);
+                put(e,"char_no.b.no",p[4]);
+                e->cur=-1; /* held pose is not a recorded timeline */
+                put(e,"catch_grip_old",grip.u.i&255);
+            }
+            if (fabsf(fx.u.f)>=200.0f || fabsf(ex.u.f)>=200.0f)
+                return rr_unknown("beam throw leaves stationary camera scenario");
+            put(e,"wall_flag",0);
+            calc_set_add(e->poisoned,calc_sym("prio"));
+            calc_set_add(f->poisoned,calc_sym("prio"));
+            return RS_OK;
+        }
         put(e,"catch_grip_old",grip.u.i & 255);
         e->cur=-1;
         calc_set_add(e->poisoned,calc_sym("pos"));
@@ -559,6 +741,12 @@ RrStatus rr_ground_throw_tick(RrMachine *m)
         put(e,"routine_2",1);put(e,"catch_cnt",type.u.i==3?2:1);put(e,"pl_stance",2);
         if(type.u.i==2 || type.u.i==3 || type.u.i==11){put(f,"hit_stop",hit->hit_stop);put(e,"hit_stop",hit->hit_stop);}
         m->preview_throw_released=true;
+        if (m->preview_throw_air && m->data->char_id==0x37) {
+            m->preview_throw_wall_running=false;
+            calc_set_add(f->poisoned,calc_sym("pos.x"));
+        }
+        m->preview_throw_release_type=type.u.i;
+        m->preview_throw_release_atck=at.u.i;
         /* Release movement, damage bookkeeping and victim animation are
          * outside this fighter-only preview; later reads must be unknown. */
         calc_set_add(e->poisoned,calc_sym("routine_1"));

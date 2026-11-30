@@ -437,7 +437,8 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
         return RS_OK;
     }
     if (m->preview_throw_target && (w == m->fighter || w == m->preview_throw_target) &&
-        (name == target_w || !strcmp(name, "catch_flag"))) {
+        (name == target_w || !strcmp(name, "catch_flag") ||
+         (m->preview_throw_command==0x43 && w==m->preview_throw_target && !strcmp(name,"wall_flag")))) {
         *out = calc_set_has(w->poisoned, name) ? calc_none() : routine_run_work_get(w, name);
         return RS_OK;
     }
@@ -459,6 +460,14 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
     }
     if ((m->preview_wall_action == 5 || m->preview_corner_whiff) && w == m->fighter && !strcmp(name, "wall_flag")) {
         *out = calc_set_has(w->poisoned, name) ? calc_none() : routine_run_work_get(w, name);
+        return RS_OK;
+    }
+    if (m->preview && !m->preview_throw_target && !m->preview_combo_target &&
+        w == m->fighter && !strcmp(name,"hit_box_no") &&
+        ((m->data->char_id == 0x2d && !strcmp(m->cur_func,"shl2d_00_init")) ||
+         (m->data->char_id == 0x13 && !strcmp(m->cur_func,"ef_rafale_link_move")))) {
+        /* The preview is a whiff with no incoming hits. */
+        *out = calc_int(0);
         return RS_OK;
     }
     *out = calc_none();
@@ -490,8 +499,22 @@ void routine_run_work_base_set(RrWork *w, CalcSym name, CalcVal v)
 RrStatus routine_run_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 {
     if (w->ops && w->ops->set) return w->ops->set(m, w, name, v);
-    if (m->preview_throw_target && w == m->preview_throw_target && m->preview_throw_released)
+    if (m->preview_throw_target && w == m->preview_throw_target && m->preview_throw_released) {
+        /* s_pl16.c:2192-2209 repeats its release marker on multiple
+         * CG events. caught_blow (pl_main.c:1946-2025) has already
+         * advanced routine_2; it cannot rerun damage init from these
+         * assignments, which never reset routine_1 or routine_2.
+         * Accept only the same release, and retain unknown victim state. */
+        if (m->preview_throw_air && m->data->char_id==0x16 && m->cur_func &&
+            !strcmp(m->cur_func,"jump_p_end") && m->preview_throw_release_type==1 &&
+            ((!strcmp(name,"dm_hit_w") && routine_run_is_work(v) && v.u.work==m->fighter) ||
+             (!strcmp(name,"catch_type") && routine_run_val_eq(v,calc_int(m->preview_throw_release_type))) ||
+             (!strcmp(name,"atck_no") && routine_run_val_eq(v,calc_int(m->preview_throw_release_atck))))) {
+            calc_set_add(w->poisoned,name);
+            return RS_OK;
+        }
         return rr_unknown("a write to the victim after unmodeled release movement");
+    }
     if (m->preview_throw_target && w == m->preview_throw_target && !strcmp(name, "dm_hit_w") &&
         routine_run_is_work(v) && v.u.work == m->fighter) {
         calc_map_set(w->fields, name, v);
@@ -533,6 +556,7 @@ RrScratch *routine_run_scratch_new(CalcArena *a)
 {
     static uint32_t serial;
     RrScratch *s = calc_arena_alloc(a, sizeof *s);
+    memset(s,0,sizeof *s);
     s->serial = ++serial;
     return s;
 }

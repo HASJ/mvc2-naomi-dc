@@ -21,6 +21,30 @@
 
 static bool is_flt(CalcVal v) { return v.kind == CV_F32 || v.kind == CV_DBL; }
 static bool is_vec3(const char *name) { return !strcmp(name, "pos") || !strcmp(name, "spd") || !strcmp(name, "acc"); }
+static bool preview_vector_copy(RrMachine *m, const CFunc *fn)
+{
+    return m->preview && fn &&
+        ((m->data->char_id == 0x15 && !strcmp(fn->name,"midori_start")) ||
+         (m->data->char_id == 0x06 && m->preview_corner_whiff && !strcmp(fn->name,"super_start")) ||
+         (m->preview_throw_air && m->data->char_id == 0x11 &&
+          (!strcmp(fn->name,"jump_p_set") || !strcmp(fn->name,"nml_catch_init"))) ||
+         (m->data->char_id == 0x10 &&
+          (!strcmp(fn->name,"kobun_move") || !strcmp(fn->name,"crouch_kick_move"))) ||
+         (m->data->char_id == 0x0e && m->preview_corner_whiff &&
+          (!strcmp(fn->name,"pls0e_01_init") || !strcmp(fn->name,"pls0e_01_out") ||
+           !strcmp(fn->name,"pls0e_01_hold") || !strcmp(fn->name,"pls0e_01_back") ||
+           !strcmp(fn->name,"shl0e_00_init") || !strcmp(fn->name,"shl0e_00_move"))) ||
+         (m->data->char_id == 0x13 && m->preview_corner_whiff &&
+          !strcmp(fn->name,"ef_magie_burst")) ||
+         (m->data->char_id == 0x0c &&
+          (!strcmp(fn->name,"pls0c_04_chain_set") || !strcmp(fn->name,"pls0c_04_aim"))));
+}
+
+static int vector_axis(const char *name)
+{
+    if (!name[0] || name[1]) return -1;
+    return name[0]=='x' ? 0 : name[0]=='y' ? 1 : name[0]=='z' ? 2 : -1;
+}
 
 /* float(v) of a number (an int, a float or a Dbl) */
 static double as_float(CalcVal v) { return v.kind == CV_INT ? rrf_int_to_double(v.u.i) : rrf_as_double(v); }
@@ -132,7 +156,89 @@ typedef struct {
     StrMap view;   /* borrowed tables, including character file globals */
     StrMap local;  /* owns tables parsed from the function body */
     StrMap effect; /* owns tables parsed from the reviewed effect file */
+    StrMap integer; /* owns reviewed integer struct tables */
 } RrfCachedTables;
+
+/* Two effect tables use homogeneous signed integer structures. Parse
+ * the original member declaration and initializer, retaining the exact
+ * integer width. The synthetic type name is solely a parser adapter. */
+static StrMap effect_int_struct(const RrxFile *effect, const CFunc *fn, const char *body)
+{
+    StrMap result, structs;
+    smap_init(&result);
+    if (!effect || !fn) return result;
+    const bool silhouette = !strcmp(effect->stem,"shl03_02") && !strcmp(fn->name,"shl03_02_init");
+    const bool rocket = !strcmp(effect->stem,"shl34_00") && !strcmp(fn->name,"shl34_00_punch_init");
+    const bool shield = !strcmp(effect->stem,"shl0b_00") && !strcmp(fn->name,"shl0b_00_hit_set");
+    if (!silhouette && !rocket && !shield) return result;
+    if (shield) {
+        PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL0B_00_HIT\\s*\\{\\s*Uint8\\s+atck_no\\s*;\\s*Sint16\\s+x\\s*,\\s*y\\s*;\\s*Sint16\\s+spd_x\\s*,\\s*spd_y\\s*;\\s*\\}\\s*SHL0B_00_HIT\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
+        if (!decl) return result;
+        pyre_match_free(decl);
+        PyReMatch *table = pyre_search(pyre_cached("static\\s+SHL0B_00_HIT\\s+(shl0b_00_hit_tbl\\s*\\[\\s*\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),effect->stripped,0,PYRE_END);
+        if (!table) return result;
+        char *initializer = pyre_m_group(table,1);
+        pyre_match_free(table);
+        StrList names = {0};
+        const char *fields[] = {"atck_no","x","y","spd_x","spd_y"};
+        for (size_t i = 0; i < sizeof fields / sizeof *fields; ++i) strlist_push(&names,fields[i]);
+        smap_init(&structs);
+        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
+        StrBuf declaration;
+        sb_init(&declaration);
+        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
+        result = rrf_tables_in(declaration.s,&structs);
+        SmapVal value;
+        if (smap_get(&result,"shl0b_00_hit_tbl",&value)) {
+            RrfTableList *list = value.p;
+            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = 16;
+        }
+        sb_free(&declaration);
+        smap_free(&structs);
+        strlist_free(&names);
+        free(initializer);
+        return result;
+    }
+    const char *pattern = silhouette ?
+        "static\\s+struct\\s*\\{\\s*Sint16\\s+(\\w+(?:\\s*,\\s*\\w+)*)\\s*;\\s*\\}\\s*(shl03_02_tbl\\s*\\[\\s*\\]\\s*=\\s*\\{[^;]+\\})" :
+        "typedef\\s+struct\\s+SHL34_00_FIST\\s*\\{\\s*Sint32\\s+(\\w+(?:\\s*,\\s*\\w+)*)\\s*;\\s*\\}\\s*SHL34_00_FIST\\s*;";
+    PyReMatch *decl = pyre_search(pyre_cached(pattern,PYRE_S),silhouette ? body : effect->stripped,0,PYRE_END);
+    if (!decl) return result;
+    char *members = pyre_m_group(decl,1), *initializer = NULL;
+    if (silhouette) initializer = pyre_m_group(decl,2);
+    else {
+        PyReMatch *table = pyre_search(pyre_cached("static\\s+SHL34_00_FIST\\s+(fist_tbl\\s*\\[6\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),body,0,PYRE_END);
+        if (table) { initializer = pyre_m_group(table,1); pyre_match_free(table); }
+    }
+    pyre_match_free(decl);
+    if (initializer) {
+        StrList split = util_py_split(members,",");
+        StrList names = {0};
+        for (size_t i = 0; i < split.n; i++) {
+            char *member = util_py_strip(split.v[i]);
+            strlist_push(&names,member);
+            free(member);
+        }
+        strlist_free(&split);
+        smap_init(&structs);
+        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
+        StrBuf declaration;
+        sb_init(&declaration);
+        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
+        result = rrf_tables_in(declaration.s,&structs);
+        size_t it = 0; const char *key; SmapVal value;
+        while (smap_next(&result,&it,&key,&value)) {
+            RrfTableList *list = value.p;
+            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = silhouette ? 16 : 32;
+        }
+        sb_free(&declaration);
+        smap_free(&structs);
+        strlist_free(&names);
+    }
+    free(members);
+    free(initializer);
+    return result;
+}
 
 const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
 {
@@ -143,9 +249,18 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
     /* shl1f_00.c:9-12 declares the spark's file-scope position table.
      * Import that reviewed global only, not unrelated function-local
      * tables in the effect source or tables from another effect. */
-    const RrxFile *effect = m->preview && m->fx && fn &&
-        !strcmp(fn->name, "shl1f_00_spark_main") && m->fx->cur_file &&
-        !strcmp(m->fx->cur_file->stem, "shl1f_00") ? m->fx->cur_file : NULL;
+    const RrxFile *effect = m->preview && m->fx && fn && m->fx->cur_file &&
+        ((!strcmp(fn->name,"shl1f_00_spark_main") && !strcmp(m->fx->cur_file->stem,"shl1f_00")) ||
+         (!strcmp(fn->name,"shl03_02_init") && !strcmp(m->fx->cur_file->stem,"shl03_02")) ||
+         (!strcmp(fn->name,"shl34_00_punch_init") && !strcmp(m->fx->cur_file->stem,"shl34_00")) ||
+         (!strcmp(fn->name,"shl0b_00_hit_set") && !strcmp(m->fx->cur_file->stem,"shl0b_00")) ||
+         (!strcmp(fn->name,"pls0e_01_init") && !strcmp(m->fx->cur_file->stem,"pls0e_01")) ||
+         (!strcmp(fn->name,"pls08_00_init") && !strcmp(m->fx->cur_file->stem,"pls08_00")) ||
+         ((!strcmp(fn->name,"ef_rafale_reach") || !strcmp(fn->name,"ef_rafale_back") ||
+           !strcmp(fn->name,"ef_rafale_link_start") || !strcmp(fn->name,"ef_rafale_link_keep") ||
+           !strcmp(fn->name,"ef_magie_burst")) &&
+          !strcmp(m->fx->cur_file->stem,"shl13_00"))) ?
+        m->fx->cur_file : NULL;
     StrBuf key;
     SmapVal hv;
     StrMap *hit;
@@ -174,6 +289,7 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
     smap_init(hit);
     smap_init(&cached->local);
     smap_init(&cached->effect);
+    smap_init(&cached->integer);
     {
         size_t it = 0;
         const char *k;
@@ -190,6 +306,22 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
         if (smap_get(&cached->effect, "shl1f_00_pos_ofs", &v)) {
             const RrfTableList *l = v.p;
             if (l->n == 1) smap_set(hit, "shl1f_00_pos_ofs", smap_val_p(l->v[0]));
+        }
+        if (smap_get(&cached->effect, "pls0e_01_spd_tbl", &v)) {
+            const RrfTableList *l = v.p;
+            if (l->n == 1) smap_set(hit, "pls0e_01_spd_tbl", smap_val_p(l->v[0]));
+        }
+        if (smap_get(&cached->effect, "pls08_00_spd_tbl", &v)) {
+            const RrfTableList *l = v.p;
+            if (l->n == 1) smap_set(hit, "pls08_00_spd_tbl", smap_val_p(l->v[0]));
+        }
+        if (smap_get(&cached->effect, "shl13_00_ofs", &v)) {
+            const RrfTableList *l = v.p;
+            if (l->n == 1) smap_set(hit, "shl13_00_ofs", smap_val_p(l->v[0]));
+        }
+        if (smap_get(&cached->effect, "shl13_00_pos", &v)) {
+            const RrfTableList *l = v.p;
+            if (l->n == 1) smap_set(hit, "shl13_00_pos", smap_val_p(l->v[0]));
         }
         /* Tables remain owned by the process cache, as for local tables. */
         rrf_structs_free(&structs);
@@ -209,6 +341,14 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
         while (smap_next(&cached->local, &it, &k, &v)) {
             const RrfTableList *l = v.p;
             smap_set(hit, k, smap_val_p(l->v[0]));
+        }
+        if (effect) {
+            cached->integer = effect_int_struct(effect,fn,stripped);
+            it = 0;
+            while (smap_next(&cached->integer,&it,&k,&v)) {
+                const RrfTableList *l = v.p;
+                if (l->n == 1) smap_set(hit,k,smap_val_p(l->v[0]));
+            }
         }
         smap_free(&merged);
         rrf_structs_free(&own);
@@ -237,7 +377,45 @@ static void fe_init(Fe *e, RrMachine *m, CalcMap *vars, const CFunc *fn)
     e->tables = rrf_float_tables(m, fn);
 }
 
-static bool fe_floaty(const Fe *e, const RrExpr *n) { return rrf_touches_float(n, e->vars, e->tables); }
+static bool corner_float_member(const RrExpr *n)
+{
+    if (!n) return false;
+    if (n->kind == RX_MEM) {
+        if (!strcmp(n->s, "scr_x")) return true;
+        if (!strcmp(n->s, "x") && n->a && n->a->kind == RX_IDX &&
+            n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "eye") &&
+            n->a->a->a && n->a->a->a->kind == RX_ID && !strcmp(n->a->a->a->s, "scr_work"))
+            return true;
+    }
+    if (corner_float_member(n->a) || corner_float_member(n->b) || corner_float_member(n->c))
+        return true;
+    for (size_t i = 0; i < n->n; i++)
+        if (corner_float_member(n->items[i])) return true;
+    return false;
+}
+
+static bool preview_trig_expr(const RrExpr *n)
+{
+    if (!n) return false;
+    if (n->kind == RX_CALL && n->a && n->a->kind == RX_ID && n->n == 1 &&
+        (!strcmp(n->a->s, "nlSin") || !strcmp(n->a->s, "nlCos"))) return true;
+    if (preview_trig_expr(n->a) || preview_trig_expr(n->b) || preview_trig_expr(n->c)) return true;
+    for (size_t i = 0; i < n->n; i++) if (preview_trig_expr(n->items[i])) return true;
+    return false;
+}
+
+static bool fe_floaty(const Fe *e, const RrExpr *n)
+{
+    if (n && n->kind == RX_MEM && n->a && n->a->kind == RX_ID &&
+        !strcmp(n->a->s,"scr_work") && e->m->preview_corner_whiff &&
+        (!strcmp(n->s,"scr_left") || !strcmp(n->s,"scr_right") || !strcmp(n->s,"scr_top") ||
+         (e->m->data->char_id == 0x0b && (!strcmp(n->s,"stage_left") || !strcmp(n->s,"stage_right")))) &&
+        (e->m->data->char_id == 0x13 || e->m->data->char_id == 0x0b)) return true;
+    return rrf_touches_float(n, e->vars, e->tables) ||
+        (e->m->preview && preview_trig_expr(n)) ||
+        (e->m->preview_corner_whiff && (e->m->data->char_id == 0x16 || e->m->data->char_id == 0x05 ||
+          e->m->data->char_id == 0x26) && corner_float_member(n));
+}
 
 static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out);
 static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out);
@@ -261,7 +439,13 @@ RrStatus rrf_table_value(RrMachine *m, RrfTable *t, int64_t i, CalcVal *out)
     calc_map_free(vars);
     if (st != RS_OK) return st;
     if (!routine_run_is_num(v)) return rr_unknown("an item of the float table %s the run does not read", t->name);
-    if ((st = to_f32_val(v, &v)) != RS_OK) return st;
+    if (t->integer_bits) {
+        if (v.kind != CV_INT) return rr_unknown("noninteger member initializer in %s",t->name);
+        /* The shield's first field is Uint8, its four offsets are Sint16. */
+        bool shield_attack = !strcmp(t->name,"shl0b_00_hit_tbl") &&
+            t->members.n == 5 && i % 5 == 0;
+        v = calc_int(routine_run_wrap(v.u.i,shield_attack ? 8 : t->integer_bits,!shield_attack));
+    } else if ((st = to_f32_val(v, &v)) != RS_OK) return st;
     if (!t->values) t->values = calc_intmap_new();
     calc_intmap_set(t->values, i, v);
     *out = v;
@@ -402,6 +586,11 @@ static RrStatus fe_index(Fe *e, CalcVal base, CalcVal iv, CalcVal *out)
     int64_t i = 0;
     RrStatus st = fe_int(iv, &i);
     if (st != RS_OK) return st;
+    if (base.kind == CV_SCRATCH && base.u.scratch->vec_array[0]) {
+        if (i < 0 || i >= 2) return rr_unknown("automatic vector index out of bounds");
+        *out = routine_run_val_scratch(base.u.scratch->vec_array[i]);
+        return RS_OK;
+    }
     if (base.kind == CV_FARR) {
         const RrfRef *r = base.u.fref;
         int64_t inner = 1, off;
@@ -439,6 +628,23 @@ static RrStatus fused_err(const Fe *e)
     return rr_unknown("a float sum with a product in %s, a routine with an FMAC site (ports/port/data/fmac_dc.tsv)", e->fn->name);
 }
 
+/* The listed DC FMAC sites in taiyou_move/taiyou_end are exactly the
+ * two scale sums (ports/port/data/fmac_dc.tsv, generated fmac/s_pl15.c).
+ * Match their operand structure as well as the function name. */
+static bool preview_taiyou_fmac(const Fe *e, const RrExpr *n)
+{
+    if (!e->m->preview || e->m->data->char_id != 0x15 || !e->fn ||
+        (strcmp(e->fn->name,"taiyou_move") && strcmp(e->fn->name,"taiyou_end"))) return false;
+    const RrExpr *a=n->a, *b=n->b;
+    return a && a->kind==RX_MEM &&
+        (!strcmp(a->s,"pl_scale.x") || !strcmp(a->s,"pl_scale.y")) &&
+        b && b->kind==RX_BIN && !strcmp(b->s,"*") &&
+        b->a && b->a->kind==RX_BIN && !strcmp(b->a->s,"/") &&
+        b->a->a && b->a->a->kind==RX_MEM && !strcmp(b->a->a->s,"acc.y") &&
+        b->a->b && b->a->b->kind==RX_MEM && !strcmp(b->a->b->s,"acc.x") &&
+        b->b && b->b->kind==RX_FLT && !strcmp(b->b->s,"1.0f");
+}
+
 static RrStatus fe_bin(Fe *e, const RrExpr *n, CalcVal *out)
 {
     const char *op = n->s;
@@ -458,7 +664,37 @@ static RrStatus fe_bin(Fe *e, const RrExpr *n, CalcVal *out)
         *out = calc_int(t ? 1 : 0);
         return RS_OK;
     }
-    if (!strcmp(op, "+") && (fe_product(e, n->a) || fe_product(e, n->b)) && fe_fused(e)) return fused_err(e);
+    if (!strcmp(op, "+") && (fe_product(e, n->a) || fe_product(e, n->b)) && fe_fused(e)) {
+        /* Exact DC FMAC sites in s_pl31.c:1419-1420. The target
+         * position must be known; no host double rounding. */
+        const RrExpr *p=n->a, *q=n->b;
+        if (e->m->preview_corner_whiff && e->m->data->char_id==0x31 &&
+            e->fn && !strcmp(e->fn->name,"tele_wait") &&
+            p && p->kind==RX_BIN && !strcmp(p->s,"*") &&
+            p->b && p->b->kind==RX_CALL && p->b->a && p->b->a->kind==RX_ID &&
+            p->b->n==1 && p->b->items[0]->kind==RX_FLT &&
+            !strcmp(p->b->items[0]->s,"1.0f") &&
+            q && q->kind==RX_MEM && q->a && q->a->kind==RX_MEM &&
+            !strcmp(q->a->s,"target_w") &&
+            ((!strcmp(p->b->a->s,"DOT_X") && !strcmp(q->s,"pos.x")) ||
+             (!strcmp(p->b->a->s,"DOT_Y") && !strcmp(q->s,"pos.y")))) {
+            CalcVal x,y,z,xf,yf,zf;
+            if ((st=fe_ev(e,p->a,&x))!=RS_OK || (st=fe_ev(e,p->b,&y))!=RS_OK ||
+                (st=fe_ev(e,q,&z))!=RS_OK) return st;
+            if (x.kind==CV_NONE || y.kind==CV_NONE || z.kind==CV_NONE) return fused_err(e);
+            if ((st=rrf_num(x))!=RS_OK || (st=rrf_num(y))!=RS_OK || (st=rrf_num(z))!=RS_OK ||
+                (st=to_f32_val(x,&xf))!=RS_OK || (st=to_f32_val(y,&yf))!=RS_OK ||
+                (st=to_f32_val(z,&zf))!=RS_OK) return st;
+            float f=fmaf(xf.u.f,yf.u.f,zf.u.f);
+            if (!isfinite(f)) return rr_unknown("nonfinite teleport FMAC");
+            *out=calc_f32(f);
+            return RS_OK;
+        }
+        if (!preview_taiyou_fmac(e,n)) return fused_err(e);
+        /* Multiplication by exactly 1.0f cannot introduce another
+         * rounding for finite Float operands; evaluating the divided
+         * product then adding is identical to the selected FMAC. */
+    }
     if ((st = fe_ev(e, n->a, &a)) != RS_OK || (st = fe_ev(e, n->b, &b)) != RS_OK) return st;
     if (a.kind == CV_FARR && (st = rrf_decay(e->m->arena, a.u.fref, &a)) != RS_OK) return st;
     if (a.kind == CV_FPTR && (!strcmp(op, "+") || !strcmp(op, "-")) && b.kind == CV_INT) {
@@ -512,6 +748,20 @@ static int preview_arctan2(float y, float x)
     return x == 0.0f ? 0x8000 : (preview_arctan(y / x) + 0x8000) & 0xffff;
 }
 
+/* src/lib/libnaomi/nlmath.c:136-143,417-434. Execute its actual
+ * continued fraction instead of substituting the host sine library. */
+static float preview_nlsin(uint16_t angle)
+{
+    float h=(float)angle*6.2831855f/65536.0f/2.0f;
+    int n=(int)(h/1.5707964f+0.5f);
+    h=h-(float)n*1.5707964f;
+    float h2=h*h,t=0.0f;
+    for (int k=11;k>=3;k-=2) t=h2/((float)k-t);
+    h=h/(1.0f-t);
+    float s=h*2.0f/(h*h+1.0f);
+    return n&1 ? -s : s;
+}
+
 static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
 {
     RrMachine *m = e->m;
@@ -520,6 +770,107 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
     RrStatus st = RS_OK;
     if (callee->kind != RX_ID) return rr_unknown("a call through a pointer with a float argument");
     name = callee->s;
+    bool web_aim = m->preview && m->data->char_id==0x0c && e->fn && !strcmp(e->fn->name,"pls0c_04_aim");
+    bool optic_aim = m->preview_corner_whiff && m->data->char_id==0x06 && e->fn && !strcmp(e->fn->name,"super_start");
+    if ((web_aim || optic_aim) && !strcmp(name,"caldir_pos_256") && n->n==2) {
+        const RrExpr *from=n->items[0], *to=n->items[1];
+        CalcVal hand, target;
+        if (from->kind!=RX_ADDR || to->kind!=RX_ADDR) return rr_unknown("unreviewed angle operands");
+        if (web_aim) {
+            if (from->a->kind!=RX_ID || to->a->kind!=RX_MEM || strcmp(to->a->s,"pos"))
+                return rr_unknown("unreviewed swing aim operands");
+            if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a->a,&target))!=RS_OK) return st;
+            if (target.kind!=CV_WORK || !target.u.work->fx || strcmp(target.u.work->fx->stem,"pls0c_04"))
+                return rr_unknown("unknown swing aim target");
+        } else {
+            if (from->a->kind!=RX_IDX || to->a->kind!=RX_IDX) return rr_unknown("unreviewed optic aim operands");
+            if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a,&target))!=RS_OK) return st;
+            if (target.kind!=CV_SCRATCH || !target.u.scratch->vector) return rr_unknown("unknown optic aim target");
+        }
+        if (hand.kind!=CV_SCRATCH || !hand.u.scratch->vector) return rr_unknown("unknown aim origin");
+        CalcVal hx=hand.u.scratch->xyz[0],hy=hand.u.scratch->xyz[1];
+        CalcVal tx=web_aim ? rrf_fget(m,target.u.work,"pos.x") : target.u.scratch->xyz[0];
+        CalcVal ty=web_aim ? rrf_fget(m,target.u.work,"pos.y") : target.u.scratch->xyz[1];
+        if (hx.kind!=CV_F32 || hy.kind!=CV_F32 || tx.kind!=CV_F32 || ty.kind!=CV_F32)
+            return rr_unknown("unknown swing aim geometry (%d,%d,%d,%d)",hx.kind,hy.kind,tx.kind,ty.kind);
+        /* o_sub1.c:200 and libnaomi/nlmatha.src:11-65. The SH-4
+         * routine indexes the exact 129-entry angle table by the rounded
+         * smaller/larger absolute ratio, then applies the octant. */
+        static const uint8_t atan_table[129]={
+            0,0,1,1,1,2,2,2,3,3,3,3,4,4,4,5,
+            5,5,6,6,6,7,7,7,8,8,8,8,9,9,9,10,
+            10,10,11,11,11,11,12,12,12,13,13,13,13,14,14,14,
+            15,15,15,15,16,16,16,17,17,17,17,18,18,18,18,19,
+            19,19,19,20,20,20,20,21,21,21,21,22,22,22,22,23,
+            23,23,23,23,24,24,24,24,25,25,25,25,25,26,26,26,
+            26,26,27,27,27,27,27,28,28,28,28,28,29,29,29,29,
+            29,29,30,30,30,30,30,31,31,31,31,31,31,32,32,32,32
+        };
+        static const uint16_t octant[8]={0x0000,0x0101,0x0081,0x0080,0x0201,0x0100,0x0180,0x0181};
+        float x=tx.u.f-hx.u.f,y=ty.u.f-hy.u.f;
+        if (!isfinite(x)||!isfinite(y)||(x==0.0f&&y==0.0f))
+            return rr_unknown("degenerate swing aim geometry");
+        unsigned oct=(y<0.0f?4u:0u)|(x<0.0f?1u:0u);
+        x=fabsf(x); y=fabsf(y);
+        if (y>x) { float t=x;x=y;y=t;oct|=2; }
+        unsigned i=(unsigned)fmaf(128.0f,y/x,0.5f);
+        if (i>128) return rr_unknown("swing angle index overflow");
+        unsigned o=octant[oct];
+        int angle=(int)(o>>1)+(o&1?-(int)atan_table[i]:(int)atan_table[i]);
+        *out=calc_int((64-angle)&255);
+        return RS_OK;
+    }
+    /* s_pl08.c:1873-1891,2932-2941. The reviewed Psy-Thrust caller
+     * passes two distinct automatic Float output slots. Evaluate the
+     * source helper's arithmetic and write back to those slots, rather
+     * than inventing a speed or allowing arbitrary pointer writes. */
+    if (m->preview && m->data->char_id == 0x08 && e->fn &&
+        !strcmp(e->fn->name, "thrust_dir_set") &&
+        !strcmp(name, "sp_spd_set") && n->n == 4) {
+        CalcVal fighter, speed, dir, ax, ay, ignored;
+        const CalcSet *fv = rrf_float_vars(e->vars);
+        const RrExpr *x = n->items[2], *y = n->items[3];
+        if (x->kind != RX_ADDR || y->kind != RX_ADDR ||
+            x->a->kind != RX_ID || y->a->kind != RX_ID ||
+            !strcmp(x->a->s, y->a->s) || !fv ||
+            !calc_set_has(fv, x->a->s) || !calc_set_has(fv, y->a->s))
+            return rr_unknown("unreviewed Psy-Thrust speed output slots");
+        if ((st = fe_ev(e, n->items[0], &fighter)) != RS_OK ||
+            (st = fe_ev(e, n->items[1], &speed)) != RS_OK) return st;
+        if (fighter.kind != CV_WORK || fighter.u.work != m->fighter ||
+            speed.kind != CV_INT || speed.u.i < INT16_MIN || speed.u.i > INT16_MAX)
+            return rr_unknown("unknown Psy-Thrust speed arguments");
+        dir = routine_run_work_get(m->fighter, calc_sym("dir"));
+        ax = rrf_fget(m, m->fighter, "acc.x");
+        ay = rrf_fget(m, m->fighter, "acc.y");
+        if (dir.kind != CV_INT || dir.u.i < 0 || dir.u.i > 31 ||
+            ax.kind != CV_F32 || ay.kind != CV_F32)
+            return rr_unknown("unknown Psy-Thrust direction or acceleration");
+        uint16_t ang = (uint16_t)(((40 - dir.u.i) & 31) << 11);
+        int c = ang;
+        if (c > 0x8000) c = 0x10000 - c;
+        float s = (float)speed.u.i * 256.0f;
+        float vx = s * preview_nlsin((uint16_t)(0x4000 - c)) * 1000.0f / 100000.0f / 256.0f * 1.6666666f + ax.u.f;
+        float vy = s * preview_nlsin(ang) * 1000.0f / 125000.0f / 256.0f * 2.142857f + ay.u.f;
+        if ((st = fe_store(e, x->a, calc_f32(vx), &ignored)) != RS_OK ||
+            (st = fe_store(e, y->a, calc_f32(vy), &ignored)) != RS_OK) return st;
+        *out = calc_none();
+        return RS_OK;
+    }
+    if (m->preview && (!strcmp(name,"nlCos") || !strcmp(name,"nlSin")) && n->n==1) {
+        CalcVal a;
+        if ((st=fe_ev(e,n->items[0],&a)) != RS_OK) return st;
+        if (a.kind==CV_NONE) { *out=calc_none(); return RS_OK; }
+        if (a.kind!=CV_INT) return rr_unknown("a non-integer nlSin/nlCos angle");
+        uint16_t ang=(uint16_t)a.u.i;
+        if (!strcmp(name,"nlCos")) {
+            int x=ang;
+            if (x>0x8000) x=0x10000-x;
+            ang=(uint16_t)(0x4000-x);
+        }
+        *out=calc_f32(preview_nlsin(ang));
+        return RS_OK;
+    }
     if (m->preview && !strcmp(name, "nlArcTan2") && n->n == 2) {
         CalcVal y, x;
         if ((st = fe_ev(e, n->items[0], &y)) != RS_OK ||
@@ -538,6 +889,16 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         if (v.kind == CV_NONE) { *out = calc_none(); return RS_OK; }
         if (!routine_run_is_num(v)) return rr_unknown("fabs of a non-numeric value");
         *out = calc_dbl(fabs(as_float(v)));
+        return RS_OK;
+    }
+    /* pls10_05.c creates only W_EF particles; no hit or master writes. */
+    if (m->preview && m->data->char_id == 0x10 && !strcmp(name,"pls10_05_burst_set") &&
+        n->n == 3 && preview_vector_copy(m,e->fn)) {
+        for (size_t i=0;i<n->n;i++) {
+            CalcVal v;
+            if ((st=fe_ev(e,n->items[i],&v)) != RS_OK) return st;
+        }
+        *out=calc_none();
         return RS_OK;
     }
     if (!strcmp(name, "DOT_X") || !strcmp(name, "DOT_Y")) {
@@ -560,7 +921,9 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         ((!strcmp(name, "shl00_01_set") && m->data->char_id == 0x00 && n->n == 4) ||
          (!strcmp(name, "shl1e_01_set") && m->data->char_id == 0x1e && n->n == 4) ||
          (!strcmp(name, "shl22_01_set") && m->data->char_id == 0x22 && n->n == 3));
-    if (beam_set || smap_get(&m->hooks->calls, name, NULL) || smap_get(m->funcs, name, NULL)) {
+    bool throw_marker = m->preview_throw_air && m->data->char_id == 0x11 &&
+        (!strcmp(name,"nage_hit_set") || !strcmp(name,"hit_mark_set"));
+    if (beam_set || throw_marker || smap_get(&m->hooks->calls, name, NULL) || smap_get(m->funcs, name, NULL)) {
         CalcVal *args = util_xcalloc(n->n ? n->n : 1, sizeof *args);
         for (size_t i = 0; i < n->n && st == RS_OK; i++) st = fe_ev(e, n->items[i], &args[i]);
         for (size_t i = 0; i < n->n && st == RS_OK; i++)
@@ -605,6 +968,26 @@ static RrStatus fe_assign(Fe *e, const RrExpr *n, CalcVal *out)
     const RrExpr *lhs = n->a, *rhs = n->b;
     CalcVal v, delta, old;
     RrStatus st;
+    /* Beam throw's neutral lift copies the thrower's position to the
+     * captured victim. Preserve actual coordinates for the wall check. */
+    if (e->m->preview_throw_command==0x43 && !strcmp(op,"=") &&
+        lhs->kind==RX_MEM && rhs->kind==RX_MEM &&
+        !strcmp(lhs->s,"pos") && !strcmp(rhs->s,"pos")) {
+        CalcVal dst, src;
+        if ((st=fe_ev(e,lhs->a,&dst))!=RS_OK ||
+            (st=fe_ev(e,rhs->a,&src))!=RS_OK) return st;
+        if (dst.kind==CV_WORK && dst.u.work==e->m->preview_throw_target &&
+            src.kind==CV_WORK && src.u.work==e->m->fighter) {
+            for (const char *c="xyz";*c;c++) {
+                char key[6];
+                snprintf(key,sizeof key,"pos.%c",*c);
+                if ((st=rrf_fset(e->m,dst.u.work,key,rrf_fget(e->m,src.u.work,key)))!=RS_OK)
+                    return st;
+            }
+            *out=calc_none();
+            return RS_OK;
+        }
+    }
     if ((st = fe_ev(e, rhs, &v)) != RS_OK) return st;
     delta = v;
     if (strcmp(op, "=")) {
@@ -640,6 +1023,21 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
         CalcVal old = calc_none();
         const CalcSet *fv = rrf_float_vars(e->vars);
         calc_map_get(e->vars, lhs->s, &old);
+        /* Strider's post-release landing dust copies a position whose
+         * components need not be known. Keep scratch storage, not stale
+         * coordinates; no other float assignment is relaxed. */
+        if (m->preview_throw_air && m->preview_throw_target &&
+            m->data->char_id == 0x05 && old.kind == CV_SCRATCH && v.kind == CV_NONE &&
+            !old.u.scratch->vector) {
+            *out = calc_none();
+            return RS_OK;
+        }
+        if (preview_vector_copy(m,e->fn) && old.kind == CV_SCRATCH &&
+            v.kind == CV_SCRATCH && v.u.scratch->vector) {
+            calc_map_set(e->vars,lhs->s,v);
+            *out=v;
+            return RS_OK;
+        }
         if (old.kind == CV_FARR && old.u.fref->tab->automatic_readonly)
             return rr_unknown("assignment to an automatic float array");
         if (v.kind == CV_FPTR || v.kind == CV_FSTRUCT) {
@@ -659,17 +1057,21 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
     if (lhs->kind == RX_MEM) {
         CalcVal obj, iv;
         const char *name = lhs->s;
-        if ((st = routine_run_ev(m, lhs->a, e->vars, e->fn, &obj)) != RS_OK) return st;
+        st = preview_vector_copy(m,e->fn) && lhs->a->kind == RX_IDX ?
+            fe_ev(e,lhs->a,&obj) : routine_run_ev(m,lhs->a,e->vars,e->fn,&obj);
+        if (st != RS_OK) return st;
         if (obj.kind == CV_NONE && lhs->a->kind == RX_ID && calc_map_get(e->vars, lhs->a->s, NULL)) {
             *out = v;
             return RS_OK;
         }
         if (obj.kind == CV_WORK && rrf_is_float_name(name)) {
-            if (is_vec3(name)) {
+            if (is_vec3(name) || ((m->data->char_id == 0x0e || m->data->char_id == 0x0c) && preview_vector_copy(m,e->fn) && !strcmp(name,"scale"))) {
                 for (const char *c = "xyz"; *c; c++) {
-                    char key[8];
+                    char key[16];
                     snprintf(key, sizeof key, "%s.%c", name, *c);
-                    if ((st = rrf_fset(m, obj.u.work, key, calc_none())) != RS_OK) return st;
+                    CalcVal axis = preview_vector_copy(m,e->fn) && v.kind == CV_SCRATCH &&
+                        v.u.scratch->vector ? v.u.scratch->xyz[vector_axis((char[2]){*c,0})] : calc_none();
+                    if ((st = rrf_fset(m, obj.u.work, key, axis)) != RS_OK) return st;
                 }
                 *out = calc_none();
                 return RS_OK;
@@ -678,9 +1080,43 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             *out = rrf_fget(m, obj.u.work, name);
             return RS_OK;
         }
+        if (preview_vector_copy(m,e->fn) && obj.kind == CV_SCRATCH && obj.u.scratch->vector) {
+            int axis=vector_axis(name);
+            if (axis<0) return rr_unknown("a non-axis member of a preview VEC3");
+            RrScratch *copy=routine_run_scratch_new(m->arena);
+            copy->vector=true;
+            memcpy(copy->xyz,obj.u.scratch->xyz,sizeof copy->xyz);
+            if (v.kind != CV_NONE && (st=to_f32_val(v,&v)) != RS_OK) return st;
+            copy->xyz[axis]=v;
+            if (lhs->a->kind == RX_ID)
+                calc_map_set(e->vars,lhs->a->s,routine_run_val_scratch(copy));
+            else if (lhs->a->kind == RX_IDX) {
+                CalcVal ignored;
+                if ((st = fe_store(e,lhs->a,routine_run_val_scratch(copy),&ignored)) != RS_OK) return st;
+            } else return rr_unknown("unreviewed vector component assignment");
+            *out=v;
+            return RS_OK;
+        }
         /* The beam head stores the two Float offsets in its obj_mtx
          * overlay. Keep single precision without changing generic local
          * storage (which is deliberately integer-only in strict mode). */
+        if (m->preview_corner_whiff && m->data->char_id == 0x16 &&
+            obj.kind == CV_LOCAL && obj.u.local->work == m->fighter &&
+            !strcmp(name, "scr_x")) {
+            /* PL16_LOCAL_W::scr_x is a Float, not an integer counter. */
+            if (v.kind != CV_NONE && (st = to_f32_val(v, &v)) != RS_OK) return st;
+            calc_map_set(m->fighter->local, calc_sym(name), v);
+            *out = v;
+            return RS_OK;
+        }
+        if (m->preview && m->data->char_id==0x0c && obj.kind==CV_LOCAL &&
+            obj.u.local->work==m->fighter &&
+            (!strcmp(name,"hand_x") || !strcmp(name,"hand_y"))) {
+            if (v.kind!=CV_NONE && (st=to_f32_val(v,&v))!=RS_OK) return st;
+            calc_map_set(m->fighter->local,calc_sym(name),v);
+            *out=v;
+            return RS_OK;
+        }
         if (m->preview && m->fx && m->fx->cur_file && obj.kind == CV_LOCAL &&
             obj.u.local->work != m->fighter && (!strcmp(name, "x") || !strcmp(name, "y")) &&
             (!strcmp(m->fx->cur_file->stem, "shl00_01") ||
@@ -696,6 +1132,23 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
         return RS_OK;
     }
     if (lhs->kind == RX_IDX) {
+        CalcVal vec;
+        if (preview_vector_copy(m,e->fn) && lhs->a->kind == RX_ID &&
+            calc_map_get(e->vars,lhs->a->s,&vec) && vec.kind == CV_SCRATCH &&
+            vec.u.scratch->vec_array[0]) {
+            CalcVal idx;
+            int64_t i = 0;
+            if ((st=fe_ev(e,lhs->b,&idx)) != RS_OK || (st=fe_int(idx,&i)) != RS_OK) return st;
+            if (i < 0 || i >= 2) return rr_unknown("automatic vector index out of bounds");
+            if (v.kind != CV_SCRATCH || !v.u.scratch->vector)
+                return rr_unknown("unknown automatic vector array assignment");
+            RrScratch *copy=routine_run_scratch_new(m->arena);
+            memcpy(copy->vec_array,vec.u.scratch->vec_array,sizeof copy->vec_array);
+            copy->vec_array[i]=v.u.scratch;
+            calc_map_set(e->vars,lhs->a->s,routine_run_val_scratch(copy));
+            *out=v;
+            return RS_OK;
+        }
         const RrExpr *root = lhs;
         CalcVal base;
         while (root->kind == RX_IDX) root = root->a;
@@ -728,6 +1181,15 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
     RrMachine *m = e->m;
     RrStatus st;
     CalcVal v;
+    if (m->preview_throw_air && m->data->char_id==0x37 && n->kind==RX_MEM &&
+        (!strcmp(n->s,"stage_left") || !strcmp(n->s,"stage_right"))) {
+        CalcVal obj;
+        if ((st=fe_ev(e,n->a,&obj))!=RS_OK) return st;
+        if (obj.kind==CV_SCRWORK) {
+            *out=calc_f32(!strcmp(n->s,"stage_left")?-1280.0f:1280.0f);
+            return RS_OK;
+        }
+    }
     if (!fe_floaty(e, n)) return routine_run_ev(m, n, e->vars, e->fn, out);
     switch (n->kind) {
     case RX_FLT: return rrf_literal(n->s, out);
@@ -746,9 +1208,27 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
     }
     case RX_MEM: {
         CalcVal obj;
+        if (m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
+            (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp"))) &&
+            !strcmp(n->s, "x") && n->a && n->a->kind == RX_IDX &&
+            n->a->b && n->a->b->kind == RX_NUM && n->a->b->num == 0 &&
+            n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "eye") &&
+            n->a->a->a && n->a->a->a->kind == RX_ID && !strcmp(n->a->a->a->s, "scr_work"))
+            return routine_run_ev(m, n, e->vars, e->fn, out);
         if ((st = fe_ev(e, n->a, &obj)) != RS_OK) return st;
         if (obj.kind == CV_WORK) {
-            if (is_vec3(n->s)) {
+            if (is_vec3(n->s) || ((m->data->char_id == 0x0e || m->data->char_id == 0x0c) && preview_vector_copy(m,e->fn) && !strcmp(n->s,"scale"))) {
+                if (preview_vector_copy(m,e->fn)) {
+                    RrScratch *copy=routine_run_scratch_new(m->arena);
+                    copy->vector=true;
+                    for (int i=0;i<3;i++) {
+                        char key[16];
+                        snprintf(key,sizeof key,"%s.%c",n->s,"xyz"[i]);
+                        copy->xyz[i]=rrf_fget(m,obj.u.work,key);
+                    }
+                    *out=routine_run_val_scratch(copy);
+                    return RS_OK;
+                }
                 *out = calc_none();
                 return RS_OK;
             }
@@ -765,10 +1245,38 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (obj.kind == CV_FSTRUCT) return rrf_struct_member(m, obj.u.fref, n->s, out);
         if (obj.kind == CV_SCRWORK) {
             if (!strcmp(n->s, "stage_top")) return to_f32_val(calc_dbl(900.0 + 98.4 + 240.0), out); /* src/scr.c:364 */
+            if (m->preview_corner_whiff && m->fx && m->fx->cur_file &&
+                ((m->data->char_id == 0x13 && !strcmp(m->entry,"sp_magie") &&
+                  !strcmp(m->fx->cur_file->stem,"shl13_00")) ||
+                 (m->data->char_id == 0x0b && !strcmp(m->fx->cur_file->stem,"shl0b_00") &&
+                  (!strcmp(m->entry,"sp_slash") || (m->preview_assist && !strcmp(m->entry,"pl0b_sp_atck"))))) &&
+                !calc_set_has(obj.u.vs->written,calc_sym(n->s))) {
+                /* scr.c:873-889,1453-1456: fixed corner and grounded eye. */
+                if (!strcmp(n->s,"scr_left")) { *out=calc_f32(m->preview_corner_eye_x-320.0f); return RS_OK; }
+                if (!strcmp(n->s,"scr_right")) { *out=calc_f32(m->preview_corner_eye_x+320.0f); return RS_OK; }
+                if (!strcmp(n->s,"scr_top")) { *out=calc_f32(95.0f+98.4f+240.0f); return RS_OK; }
+                if (m->data->char_id == 0x0b) {
+                    if (!strcmp(n->s,"stage_left")) { *out=calc_f32(-1280.0f); return RS_OK; }
+                    if (!strcmp(n->s,"stage_right")) { *out=calc_f32(1280.0f); return RS_OK; }
+                }
+            }
             *out = calc_none();
             return RS_OK;
         }
+        if (m->preview_corner_whiff && m->data->char_id == 0x16 &&
+            obj.kind == CV_LOCAL && obj.u.local->work == m->fighter && !strcmp(n->s, "scr_x"))
+            return routine_run_obj_get(m, obj, n->s, out);
+        if (m->preview && m->data->char_id==0x0c && obj.kind==CV_LOCAL &&
+            obj.u.local->work==m->fighter &&
+            (!strcmp(n->s,"hand_x") || !strcmp(n->s,"hand_y")))
+            return routine_run_obj_get(m,obj,n->s,out);
         if (routine_run_is_scratch(obj)) {
+            if (preview_vector_copy(m,e->fn) && obj.kind==CV_SCRATCH && obj.u.scratch->vector) {
+                int axis=vector_axis(n->s);
+                if (axis<0) return rr_unknown("a non-axis member of a preview VEC3");
+                *out=obj.u.scratch->xyz[axis];
+                return RS_OK;
+            }
             *out = calc_none();
             return RS_OK;
         }
@@ -794,13 +1302,45 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         return rr_unknown("a float dereference the run does not read");
     case RX_ADDR: {
         const RrExpr *inner = n->a;
+        if (preview_vector_copy(m,e->fn) && inner->kind == RX_ID &&
+            calc_map_get(e->vars,inner->s,&v) && v.kind == CV_SCRATCH &&
+            v.u.scratch->vector) {
+            *out=v;
+            return RS_OK;
+        }
         if (inner->kind == RX_IDX) {
             CalcVal base, iv;
             if ((st = fe_ev(e, inner->a, &base)) != RS_OK || (st = fe_ev(e, inner->b, &iv)) != RS_OK) return st;
+            if (preview_vector_copy(m,e->fn) && base.kind==CV_SCRATCH && base.u.scratch->vec_array[0]) {
+                int64_t i;
+                if ((st=fe_int(iv,&i))!=RS_OK) return st;
+                if (i<0 || i>=2) return rr_unknown("automatic vector address out of bounds");
+                *out=routine_run_val_scratch(base.u.scratch->vec_array[i]);
+                return RS_OK;
+            }
             if ((base.kind == CV_FARR && base.u.fref->ndims == 1) || base.kind == CV_FPTR) {
                 int64_t i = 0;
                 if (base.kind == CV_FARR && (st = rrf_decay(m->arena, base.u.fref, &base)) != RS_OK) return st;
                 if ((st = fe_int(iv, &i)) != RS_OK) return st;
+                /* fang_jump intentionally traverses the complete contiguous
+                 * [air][strength][axis] Float table from its first scalar.
+                 * Only that exact address expression can obtain the eight
+                 * element extent; other row pointers keep their row bounds. */
+                const RrfTable *t = base.u.fref->tab;
+                if (m->preview && m->data->char_id == 0x0e && e->fn &&
+                    !strcmp(e->fn->name, "fang_jump") && !strcmp(t->name, "fang_spd") &&
+                    !t->has_members && !t->automatic_readonly && t->ndims == 3 &&
+                    t->dims[0] == 2 && t->dims[1] == 2 && t->dims[2] == 2 &&
+                    t->items.n == 8 && base.u.fref->off == 0 && i == 0 &&
+                    inner->a->kind == RX_IDX && inner->a->a->kind == RX_IDX &&
+                    inner->a->a->a->kind == RX_ID &&
+                    !strcmp(inner->a->a->a->s, "fang_spd") &&
+                    inner->a->b->kind == RX_NUM && inner->a->b->num == 0 &&
+                    inner->a->a->b->kind == RX_NUM && inner->a->a->b->num == 0 &&
+                    inner->b->kind == RX_NUM && inner->b->num == 0) {
+                    *out = rrf_val_fptr(rrf_ref_new(m->arena, t, 0, 0, NULL));
+                    return RS_OK;
+                }
                 return fe_move_pointer(m, base.u.fref, i, false, out);
             }
         }
@@ -967,6 +1507,40 @@ RrStatus rrf_float_expr(RrMachine *m, const char *text, CalcMap *vars, const CFu
 }
 
 /* ---- the engine calls ---- */
+
+/* src/o_sub1.c:207-220. The engine advances position once along the
+ * new velocity; lattack_spd_set explicitly subtracts this step again. */
+static RrStatus c_dir_spd_move(const RrCall *self, RrMachine *m, RrWork *w,
+                               const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self;
+    if (!m->preview || m->data->char_id != 0x2a || w != m->fighter || n != 2 ||
+        a[0].kind != CV_WORK || a[0].u.work != w || a[1].kind != CV_INT ||
+        a[1].u.i < INT16_MIN || a[1].u.i > INT16_MAX ||
+        !m->cur_func || strcmp(m->cur_func,"lattack_spd_set"))
+        return rr_unknown("unreviewed dir_spd_move call");
+    CalcVal dir = routine_run_work_get(w,calc_sym("dir"));
+    CalcVal ax = rrf_fget(m,w,"acc.x"), ay = rrf_fget(m,w,"acc.y");
+    if (dir.kind != CV_INT || dir.u.i < 0 || dir.u.i > 31 ||
+        ax.kind != CV_F32 || ay.kind != CV_F32)
+        return rr_unknown("unknown Lightning Attack direction or acceleration");
+    uint16_t angle = (uint16_t)(((40-dir.u.i)&31)<<11);
+    int c = angle;
+    if (c > 0x8000) c = 0x10000-c;
+    float s = (float)a[1].u.i * 256.0f;
+    float vx = s*preview_nlsin((uint16_t)(0x4000-c))*1000.0f/100000.0f/256.0f*1.6666666f+ax.u.f;
+    float vy = s*preview_nlsin(angle)*1000.0f/125000.0f/256.0f*2.142857f+ay.u.f;
+    CalcVal x = rrf_fget(m,w,"pos.x"), y = rrf_fget(m,w,"pos.y"), p;
+    RrStatus st;
+    if ((st=rrf_fset(m,w,"spd.x",calc_f32(vx))) != RS_OK ||
+        (st=rrf_fset(m,w,"spd.y",calc_f32(vy))) != RS_OK) return st;
+    if ((st=rrf_arith("+",x,calc_f32(vx),&p)) != RS_OK ||
+        (st=rrf_fset(m,w,"pos.x",p)) != RS_OK ||
+        (st=rrf_arith("+",y,calc_f32(vy),&p)) != RS_OK ||
+        (st=rrf_fset(m,w,"pos.y",p)) != RS_OK) return st;
+    *out=calc_none();
+    return RS_OK;
+}
 
 static RrStatus ground(RrMachine *m, RrWork *w, CalcVal *out)
 {
@@ -1319,6 +1893,24 @@ static RrStatus c_land_set(const RrCall *self, RrMachine *m, RrWork *w, const Ca
     (void)self, (void)m, (void)w, (void)a, (void)n, (void)out;
     /* Landing transfers to N_LAND, outside the selected attack's timeline. */
     if (m->preview_jump && w == m->fighter && n == 1) return RS_MOVE_END;
+    if (m->preview_corner_whiff && m->data->char_id==0x0c && w==m->fighter && n==1 &&
+        routine_run_is_work(a[0]) && a[0].u.work==w &&
+        !strcmp(m->cur_func,"sp_swing_end") &&
+        routine_run_val_eq(routine_run_work_get(w,calc_sym("type")),calc_int(0))) {
+        CalcVal y=rrf_fget(m,w,"pos.y"),g=rrf_fget(m,w,"ground_y");
+        if (y.kind==CV_F32 && g.kind==CV_F32 && y.u.f==g.u.f &&
+            routine_run_val_eq(routine_run_work_get(w,calc_sym("pl_stance")),calc_int(STANCE_STAND)))
+            return RS_MOVE_END;
+    }
+    if (m->preview && m->data->char_id == 0x1f && w == m->fighter && n == 1 &&
+        routine_run_is_work(a[0]) && a[0].u.work == w &&
+        !strcmp(m->cur_func,"missile_j_fall") && !strcmp(m->entry,"sp_missile_j")) {
+        /* The ground-start jump has actually landed through pl_land_ck. */
+        CalcVal y=rrf_fget(m,w,"pos.y"), g=rrf_fget(m,w,"ground_y");
+        if (y.kind == CV_F32 && g.kind == CV_F32 && y.u.f == g.u.f &&
+            routine_run_val_eq(routine_run_work_get(w,calc_sym("pl_stance")),calc_int(STANCE_STAND)))
+            return RS_MOVE_END;
+    }
     return rr_unknown("pl_land_set hands the fighter to the engine's landing state (N_LAND), which the run does not play");
 }
 
@@ -1468,6 +2060,7 @@ void routine_run_float_install(RrHooks *h)
     VEC_PUSH(&h->expr, rrf_float_expr);
     calc_set_update(h->float_fields, rrf_float_members());
     routine_run_hooks_set_call(h, "pl_land_ck", c_land_ck, NULL);
+    routine_run_hooks_set_call(h, "dir_spd_move", c_dir_spd_move, NULL);
     routine_run_hooks_set_call(h, "pl_jump_move", c_preview_jump_move, NULL);
     routine_run_hooks_set_call(h, "ground_ck", c_preview_ground_ck, NULL);
     routine_run_hooks_set_call(h, "pl_far_ck", c_preview_far_ck, NULL);

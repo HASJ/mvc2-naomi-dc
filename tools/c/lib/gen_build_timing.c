@@ -1320,10 +1320,72 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
 
     memset(out, 0, sizeof *out);
     if (!data || !opts.use_run || !routine_run_on) return false;
+    GenState lightning_states[] = {{22,0,false},{22,7,false},{21,20,false}};
+    GenState samurai_states[2];
+    if (opts.preview && opts.preview_fresh_entry && data->char_id == 0x2f &&
+        !opts.airborne && !opts.presses && opts.level.present &&
+        (opts.level.value == 0 || opts.level.value == 1) &&
+        ((!opts.assist_macro && opts.sp_type.present &&
+          (opts.sp_type.value == 0 || opts.sp_type.value == 3)) ||
+         (opts.assist_macro && opts.level.value == 1 &&
+          ((!strcmp(opts.assist_macro,"pl2f_sp_rapid") && opts.assist_personal == 0) ||
+           (!strcmp(opts.assist_macro,"pl2f_sp_shuriken") && opts.assist_personal == 1))))) {
+        bool rapid = opts.assist_macro ? opts.assist_personal == 0 : opts.sp_type.value == 3;
+        /* sp_shuriken selects elem+56; rapid_init's non-element row
+         * selects 0x29/0x2b, with recovery incremented by rapid_move.
+         * The interpreter must still execute the table and transitions. */
+        int anim = rapid ? 0x29 + 2*(int)opts.level.value : 56;
+        samurai_states[0] = (GenState){21,anim,false};
+        samurai_states[1] = (GenState){21,anim+1,false};
+        states = samurai_states;
+        n_states = rapid ? 2 : 1;
+        if (!opts.assist_macro) {
+            cs = load_char_src(0x2f);
+            entry = calc_sym("pl2f_sp_atck");
+            if (!cs || !smap_get(&cs->src->funcs,entry,NULL)) return false;
+            first = (FdGA){21,anim};
+            goto run;
+        }
+    }
+    if (opts.preview && opts.preview_fresh_entry && data->char_id == 0x2a &&
+        !opts.airborne && !opts.assist_macro && !opts.held_switch &&
+        opts.sp_type.present && opts.sp_type.value == 4 &&
+        opts.level.present && opts.level.value == 0 &&
+        opts.act_st.present && opts.act_st.value == 21 &&
+        opts.routine_2.present && opts.routine_2.value == 0 &&
+        n_states == 1 && !states[0].effect && states[0].group == 22 && states[0].anim == 0) {
+        /* lattack_init selects direction 24 (8 if mirrored), then
+         * lattack_start mirrors it back and selects (24>>2)+1. */
+        cs = load_char_src(0x2a);
+        entry = calc_sym("pl2a_sp_atck");
+        if (!cs || !smap_get(&cs->src->funcs, entry, NULL)) return false;
+        states = lightning_states;
+        n_states = sizeof lightning_states / sizeof *lightning_states;
+        first = (FdGA){22,0};
+        goto run;
+    }
+    if (opts.preview && opts.preview_fresh_entry && !opts.airborne &&
+        !opts.assist_macro && !opts.held_switch &&
+        (data->char_id == 0x2e || data->char_id == 0x33) &&
+        opts.sp_type.present && opts.sp_type.value == 3 &&
+        opts.level.present && opts.level.value == 1 &&
+        opts.act_st.present && opts.act_st.value == 21 &&
+        opts.routine_2.present && opts.routine_2.value == 0 &&
+        n_states == 1 && !states[0].effect && states[0].group == 21 &&
+        states[0].anim == (data->char_id == 0x2e ? 16 : 10)) {
+        /* The command recipe has no special setter metadata. Execute
+         * the public dispatcher, which supplies the local-work pointer. */
+        cs = load_char_src((int)data->char_id);
+        entry = calc_sym(data->char_id == 0x2e ? "pl2e_sp_atck" : "pl33_sp_atck");
+        if (!cs || !smap_get(&cs->src->funcs, entry, NULL)) return false;
+        first = (FdGA){states[0].group,states[0].anim};
+        goto run;
+    }
     if (opts.preview && opts.preview_throw_opponent) {
-        if (n_states || !(opts.airborne ?
+        if (n_states || (!(opts.airborne==0 && routine_run_command_throw_supported(data->char_id,
+                          opts.preview_throw_button,opts.preview_throw_no)) && !(opts.airborne ?
             routine_run_air_throw_supported(data->char_id, opts.preview_throw_button) :
-            routine_run_ground_throw_supported(data->char_id, opts.preview_throw_button))) return false;
+            routine_run_ground_throw_supported(data->char_id, opts.preview_throw_button)))) return false;
         cs = load_char_src((int)data->char_id);
         if (!cs) return false;
         snprintf(normal_move, sizeof normal_move, "pl%02x_catch", (unsigned)data->char_id);
@@ -1381,6 +1443,11 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
         snprintf(assist_move, sizeof assist_move, "pl%02x_sp_atck", (unsigned)(data->char_id & 0xff));
         if (!smap_get(&cs->src->funcs, assist_init, NULL) || !smap_get(&cs->src->funcs, assist_move, NULL)) return false;
         entry = calc_sym(assist_move);
+        if (data->char_id == 0x2a && !strcmp(opts.assist_macro,"pl2a_sp_lattack_a") &&
+            opts.assist_personal == 1 && !opts.airborne && !opts.held_switch) {
+            states = lightning_states;
+            n_states = sizeof lightning_states / sizeof *lightning_states;
+        }
         for (size_t i = 0; i < n_states; i++) if (!states[i].effect) {
             first = (FdGA){states[i].group, states[i].anim};
             has_first = true;
@@ -1475,6 +1542,19 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
         if (!has_first) return false;
         goto run;
     }
+    /* s_pl16.c:burst_ck selects the ground dispatch before burst_init.
+     * The scanner includes two mutually exclusive initializers; the
+     * actual command determines which one is reachable. */
+    if (opts.preview && data->char_id == 0x16 && !opts.airborne &&
+        !opts.assist_macro && opts.sp_type.present && opts.sp_type.value == 5 &&
+        n_states && !states[0].effect && states[0].group == 22 && states[0].anim == 0) {
+        cs = load_char_src(0x16);
+        if (!cs || !smap_get(&cs->src->funcs, "sp_burst", NULL)) return false;
+        opts.routine_2 = (GenOptionalInt){true,0};
+        first = (FdGA){22,0};
+        entry = calc_sym("sp_burst");
+        goto run;
+    }
     for (size_t i = 0; i < n_states; i++) {
         if (!states[i].effect) {
             const PyJson *arr = routines_get(routines, states[i].group, states[i].anim);
@@ -1563,6 +1643,23 @@ run:
             free(raw);
         }
     }
+    if (opts.preview && opts.preview_throw_opponent && opts.airborne==0 &&
+        routine_run_command_throw_supported(data->char_id,opts.preview_throw_button,opts.preview_throw_no)) {
+        const char *headers[]={"include/com.h","include/key.h"};
+        for (size_t i=0;i<sizeof headers/sizeof *headers;i++) {
+            char *path=util_path_join(calc_root(),headers[i]);
+            char *raw=util_read_text(path);
+            free(path);
+            if (raw) {
+                char *stripped=csrc_strip_comments(raw);
+                StrMap defs=code_timing_parse_defines(stripped);
+                size_t it=0; const char *name; SmapVal value;
+                while (smap_next(&defs,&it,&name,&value))
+                    if (!smap_get(&consts,name,NULL)) smap_set(&consts,name,value);
+                smap_free(&defs); free(stripped); free(raw);
+            }
+        }
+    }
     rro = routine_run_opts_default();
     rro.has_level = opts.level.present;
     rro.level = opts.level.value;
@@ -1598,6 +1695,7 @@ run:
     rro.preview_release_after_command = opts.preview_release_after_command;
     rro.preview_range = opts.preview_range;
     rro.preview_throw_opponent = opts.preview_throw_opponent;
+    rro.preview_throw_grips = opts.preview_throw_grips;
     rro.preview_throw_button = opts.preview_throw_button;
     rro.preview_throw_no = opts.preview_throw_no;
     rro.preview_wall_action = opts.preview_wall_action;
@@ -1653,7 +1751,27 @@ run:
     if (opts.preview && opts.preview_throw_opponent) {
         if (out->states.n) {
             bool valid = true;
-            for (size_t i = 0; i < out->states.n; i++) if (out->states.v[i].group != 15) valid = false;
+            /* s_pl05.c:3900-3943: Strider's air throw releases its
+             * victim and then performs the actual backwards dash and
+             * dash recovery. The throw executor has checked release. */
+            bool strider_air=data->char_id==5 && opts.airborne==1 &&
+                opts.preview_throw_no==1 && opts.preview_throw_button==1;
+            size_t dash=0;
+            bool jill_air=data->char_id==0x11 && opts.airborne==1 &&
+                opts.preview_throw_no==1 && opts.preview_throw_button==1;
+            size_t land=0;
+            for (size_t i = 0; i < out->states.n; i++) {
+                if (strider_air && i>0 && out->states.v[i].group==2) {
+                    if ((dash==0 && out->states.v[i].anim==1) ||
+                        (dash==1 && out->states.v[i].anim==3)) dash++;
+                    else valid=false;
+                } else if (jill_air && i>0 && out->states.v[i].group==1 &&
+                           out->states.v[i].anim==5 && i+1==out->states.n) {
+                    land++;
+                } else if (out->states.v[i].group != 15 || dash || land) valid=false;
+            }
+            if (strider_air && dash!=2) valid=false;
+            if (jill_air && land!=1) valid=false;
             if (valid) return true;
         }
         routine_run_result_free(out);
@@ -1691,9 +1809,66 @@ run:
         if (opts.preview && opts.preview_corner_whiff && data->char_id == 0x01 &&
             !strcmp(entry, "sp_powerbomb") && first.group == 15 && first.anim == 61 &&
             state_in_listed(states, n_states, 15, 22)) first.anim = 22;
+        /* fang_init's airborne branch selects 2/3, which the literal
+         * catalog scan records even for ground commands. A ground
+         * command (including alpha assist) actually starts in 0/1. */
+        bool ground_fang = opts.preview && data->char_id == 0x0e && !opts.airborne &&
+            first.group == 21 && (first.anim == 2 || first.anim == 3) &&
+            ((!opts.assist_macro && !strcmp(entry, "sp_fang") && opts.level.present &&
+              opts.level.value == first.anim - 2) ||
+             (opts.assist_macro && !strcmp(opts.assist_macro, "pl0e_sp_fang") &&
+              opts.assist_personal == 0 && first.anim == 2));
+        if (ground_fang) first.anim -= 2;
+        /* Gamma assist personal 2 dispatches charge_air with type=1,
+         * sub_type=2; charge_a_char[5] is 9, not the ground entry 0. */
+        bool gamma_charge = opts.preview && data->char_id == 0x0d &&
+            opts.assist_macro && !strcmp(opts.assist_macro,"pl0d_sp_charge") &&
+            opts.assist_personal == 2 && first.group == 21 && first.anim == 0;
+        if (gamma_charge) first.anim = 9;
+        /* mega_init selects team-only 8 or solo-ground 0; shock_init
+         * writes standing stance (0) as the animation argument. */
+        bool solo_mega = opts.preview && data->char_id == 0x06 &&
+            !opts.airborne && !opts.assist_macro && !strcmp(entry,"sp_mega") &&
+            first.group == 22 && first.anim == 8;
+        if (solo_mega) first.anim = 0;
+        /* s_pl08.c:thrust_init uses 32 when grounded; the literal scan
+         * sees the airborne branch 31 first. The neutral command's
+         * default direction is 8 (thrust_init), selecting 25 through
+         * pl08_thrust_char_tbl. thrust_end then enters jump 2. */
+        bool ground_thrust = opts.preview && data->char_id == 0x08 &&
+            !opts.airborne && !opts.assist_macro && !strcmp(entry,"sp_thrust") &&
+            first.group == 21 && first.anim == 31 && state_in_listed(states,n_states,21,32);
+        if (ground_thrust) first.anim = 32;
+        /* bull_init (s_pl3a.c) selects 8 when the presentation work is
+         * allocated, 11 only on allocation failure. bull_roll and
+         * bull_wait each increment the animation on the whiff route.
+         * Verify that complete allocated-work route, not an arbitrary
+         * alternate state picked from the catalog. */
+        bool bull_allocated = opts.preview && data->char_id == 0x3a &&
+            !opts.airborne && !opts.assist_macro && !strcmp(entry,"sp_bull") &&
+            first.group == 21 && first.anim == 11 && out->states.n == 3 &&
+            out->states.v[0].group == 21 && out->states.v[0].anim == 8 &&
+            out->states.v[1].group == 21 && out->states.v[1].anim == 9 &&
+            out->states.v[2].group == 21 && out->states.v[2].anim == 10;
+        if (bull_allocated) first.anim = 8;
+        if (opts.preview && data->char_id == 0x2c && !opts.airborne &&
+            !opts.assist_macro && !strcmp(entry,"sp_shock") &&
+            first.group == 22 && first.anim == 1 &&
+            state_in_listed(states,n_states,22,0)) first.anim = 0;
+        /* stars_init selects the shield branch when shield_st == 0.
+         * Both actual initial animations are already in the row. */
+        if (opts.preview && data->char_id == 0x0b && !opts.assist_macro &&
+            !opts.airborne && !strcmp(entry,"sp_stars") &&
+            first.group == 21 && (first.anim == 5 || first.anim == 6) &&
+            out->states.n && out->states.v[first_state].group == 21 &&
+            out->states.v[first_state].anim == first.anim + 4 &&
+            state_in_listed(states,n_states,21,first.anim+4))
+            first.anim += 4;
         bool bad_first = out->states.n == 0 ||
                          (!r2_truthy && (out->states.v[first_state].group != first.group || out->states.v[first_state].anim != first.anim)) ||
-                         (r2_truthy && !state_in_listed(states, n_states, out->states.v[first_state].group, out->states.v[first_state].anim));
+                         (r2_truthy && !state_in_listed(states, n_states, out->states.v[first_state].group, out->states.v[first_state].anim) &&
+                          !((ground_fang || gamma_charge) && out->states.v[first_state].group == first.group &&
+                            out->states.v[first_state].anim == first.anim));
         if (bad_first) {
             StrBuf msg;
             sb_init(&msg);
@@ -1713,6 +1888,18 @@ run:
                  * dispatcher-owned states after the actual matching entry,
                  * and only normal/command-normal or jump animations. */
                 const RrRunState *s = &out->states.v[i];
+                if ((ground_fang || gamma_charge) && i == first_state && s->group == first.group && s->anim == first.anim)
+                    continue;
+                if (solo_mega && i == first_state && s->group == 22 && s->anim == 0)
+                    continue;
+                if (bull_allocated && s->group == 21 && s->anim == 8 + (int)i)
+                    continue;
+                if (ground_thrust && i > first_state) {
+                    const RrRunState *prev = &out->states.v[i-1];
+                    if ((s->group == 21 && s->anim == 25 && prev->group == 21 && prev->anim == 32) ||
+                        (s->group == 1 && s->anim == 2 && prev->group == 21 && prev->anim == 25))
+                        continue;
+                }
                 /* s_pl0c.c: sting_land selects the heavy landing (6),
                  * not the light landing (5) listed by the static scan.
                  * Accept only the actual final transition of Spider Sting. */
@@ -1750,20 +1937,63 @@ run:
                     continue;
                 if (opts.preview && opts.preview_corner_whiff && i > first_state &&
                     first.group == 21 && (first.anim == 22 || first.anim == 23) &&
-                    opts.level.present && (opts.level.value == 0 || opts.level.value == 1) &&
-                    ((data->char_id == 0x07 && !strcmp(entry, "sp_barrage")) ||
-                     (data->char_id == 0x39 && !strcmp(entry, "sp_berserker")))) {
+                    ((data->char_id == 0x07 && (!strcmp(entry, "sp_barrage") ||
+                       (opts.assist_macro && !strcmp(opts.assist_macro, "pl07_sp_barrage")))) ||
+                     (data->char_id == 0x39 && !strcmp(entry, "sp_berserker") &&
+                      opts.level.present && (opts.level.value == 0 || opts.level.value == 1)))) {
                     /* barrage_move / berserker_move toggle timer1 and
                      * set timer1 * 3 + atck_level + 25. The static scan
                      * misses the alternate slash, not a new move. */
                     const RrRunState *prev = &out->states.v[i - 1];
-                    if (s->group == 21 && s->anim == 28 + opts.level.value &&
-                        prev->group == 21 && prev->anim == 25 + opts.level.value)
+                    /* Bone-claw Wolverine shares startup 22 for both
+                     * strengths; his follow-up still uses atck_level. */
+                    int level = data->char_id == 0x39 ? opts.level.value : first.anim - 22;
+                    if (s->group == 21 && s->anim == 28 + level &&
+                        prev->group == 21 && prev->anim == 25 + level)
                         continue;
                 }
+                /* s_pl32.c:tackle_rush chooses animation 2 when grounded.
+                 * The literal scan records the airborne ending (3).
+                 * Restrict the alternative to the actual light tackle. */
+                if (opts.preview && opts.preview_corner_whiff && data->char_id == 0x32 &&
+                    (!strcmp(entry, "sp_tackle") ||
+                     (opts.assist_macro && !strcmp(opts.assist_macro, "pl32_sp_tackle"))) &&
+                    i > first_state && i + 1 == out->states.n &&
+                    s->group == 21 && s->anim == 2 &&
+                    out->states.v[i-1].group == 21 && out->states.v[i-1].anim == 0)
+                    continue;
                 if (opts.preview && i > first_state) {
                     const RrRunState *prev = &out->states.v[i - 1];
                     bool last = i + 1 == out->states.n;
+                    /* s_pl06.c:super_start uses caldir_pos_256, then
+                     * mirrors the angle and selects beam_dir+10. The
+                     * level ground target with the reviewed corner
+                     * facing gives direction 12. super_stop then selects
+                     * the fixed ground recovery 26. */
+                    if (data->char_id == 0x06 && opts.preview_corner_whiff &&
+                        !strcmp(entry,"sp_super") && !opts.airborne &&
+                        first.group == 21 && first.anim == 9 && s->group == 21 &&
+                        prev->group == 21 &&
+                        ((s->anim == 22 && (prev->anim == 9 || prev->anim == 22)) ||
+                         (last && s->anim == 26 && prev->anim == 22))) continue;
+                    /* s_pl17.c:crackdown_dash selects the recovery
+                     * by attack strength, not the catalog's literal scan. */
+                    if (data->char_id == 0x17 && !strcmp(entry,"sp_crackdown") &&
+                        opts.preview_corner_whiff && opts.level.present &&
+                        (opts.level.value == 0 || opts.level.value == 1) &&
+                        first.group == 21 && first.anim == 18 && last &&
+                        prev->group == 21 && prev->anim == 18 &&
+                        s->group == 21 && s->anim == 19 + opts.level.value)
+                        continue;
+                    /* Far Dhalsim kicks use atck_level+6 (light/heavy
+                     * input), not nml_no+6. A medium is a light chain. */
+                    if (data->char_id == 0x25 && opts.normal_preview && !opts.preview_combo &&
+                        first.group == 10 && (first.anim == 4 || first.anim == 5) &&
+                        opts.normal_group == 10 && opts.normal_no == first.anim - 3 &&
+                        last && prev->group == 10 && prev->anim == first.anim &&
+                        s->group == 10 && s->anim == first.anim + 2 &&
+                        state_in_listed(states,n_states,10,first.anim+3))
+                        continue;
                     if (data->char_id == 0x07 && !strcmp(entry, "sp_fatal") &&
                         first.group == 22 && (first.anim == 11 || first.anim == 12) &&
                         ((s->group == 1 && s->anim == 1 && prev->group == 22 && prev->anim == 13) ||
@@ -1774,6 +2004,16 @@ run:
                         s->group == 22 && prev->group == 22 &&
                         ((prev->anim == 2 && s->anim == 6) || (prev->anim == 3 && s->anim == 7)))
                         continue; /* arctic_keep: pl_char_set2 */
+                    if (data->char_id == 0x15 && !strcmp(entry, "sp_midori") &&
+                        first.group == 21 && first.anim == 10 && last &&
+                        s->group == 21 && s->anim == 11 && prev->group == 21 &&
+                        (prev->anim == 2 || prev->anim == 12 || prev->anim == 15))
+                        continue; /* s_pl15.c:midori_land selects 21:11 row 5 */
+                    if (data->char_id == 0x25 && !strcmp(entry, "sp_inferno") &&
+                        first.group == 22 && first.anim == 0 && last &&
+                        prev->group == 22 && prev->anim == 0 &&
+                        s->group == 22 && s->anim == 2)
+                        continue; /* s_pl25.c:inferno_flame grounded recovery */
                     if (data->char_id == 0x0c && !strcmp(entry, "sp_hwebthrow") &&
                         first.group == 22 && first.anim == 32 && last &&
                         prev->group == 22 && prev->anim == 34 && s->group == 1 && s->anim == 3)

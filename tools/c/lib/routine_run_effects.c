@@ -11,6 +11,7 @@
 #include "pyre.h"
 #include "routine_run.h"
 #include "routine_run_effects.h"
+#include "routine_run_float.h"
 
 static const int WALK_FREE[4] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST};
 
@@ -542,6 +543,13 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     calc_map_set(ew->fields, calc_sym("work_kind"), calc_int(kind));
     ew->ops = &rrx_work_ops;
     ew->fx = wfx;
+    if (m->preview_corner_whiff && !strcmp(f->stem,"shl0b_00"))
+        rrf_fset(m,ew,"pos.z",calc_f32(0.0f)); /* hit_work.c:93 */
+    if (m->preview && !strcmp(f->stem,"pls0c_04")) {
+        const char *zero[] = {"acc.x","acc.y","acc.z","spd.y","spd.z"};
+        for (size_t i=0;i<sizeof zero/sizeof *zero;i++)
+            rrf_fset(m,ew,zero[i],calc_f32(0.0f)); /* hit_work.c:93 */
+    }
 
     wfx->stem = f->stem;
     wfx->kind = kind;
@@ -564,6 +572,12 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         types = own_types;
     }
     wfx->own = routine_run_work_new(m->arena, calc_sym(own_name.s), types);
+    if (m->preview && !strcmp(f->stem, "shl13_00")) {
+        /* work_get2 zeroes the whole allocation (hit_work.c:93).
+         * Both catch flags are members of the effect's obj_mtx overlay. */
+        calc_map_set(wfx->own->local, calc_sym("rafale_catch_flag"), calc_int(0));
+        calc_map_set(wfx->own->local, calc_sym("magie_catch_flag"), calc_int(0));
+    }
     sb_free(&own_name);
     return ew;
 }
@@ -621,6 +635,12 @@ static bool rrx_ops_in_effect(const RrMachine *m)
 static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args, size_t n, bool *taken, CalcVal *out)
 {
     *taken = false;
+    if (m->preview && m->data->char_id == 0x0b && !strcmp(name,"PL0B_LW") &&
+        n == 1 && routine_run_is_work(args[0]) && args[0].u.work == m->fighter) {
+        *taken = true;
+        *out = routine_run_val_local(routine_run_local_new(m->arena, m->fighter));
+        return RS_OK;
+    }
     /* s_pl28.c:20-27 and shl28_00.c:10-20 describe the same
      * obj_mtx overlay. Use the spawned card's own typed storage,
      * never the fighter's tlocal or an untracked allocation stub. */
@@ -756,8 +776,20 @@ RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *wor
     m->consts = consts;
     m->int_tables = &f->int_tables;
     fx->cur_file = f;
+    StrMap web_tables;
+    bool web_import = m->preview && !strcmp(f->stem,"pls0c_04");
+    if (web_import) {
+        const RrxFile *shared = routine_run_effects_file("pls0c_02");
+        smap_copy(&web_tables,&f->int_tables);
+        const char *names[] = {"pls0c_02_ofs","pls0c_02_char_tbl"};
+        for (size_t i=0;shared && i<sizeof names/sizeof *names;i++)
+            if (smap_get(&shared->int_tables,names[i],&sv))
+                smap_set(&web_tables,names[i],sv);
+        m->int_tables=&web_tables;
+    }
 
     st = routine_run_call(m, work, fn_name, args, n, out);
+    if (web_import) smap_free(&web_tables);
 
     /* finally: Machine._restore may have put a copy in place */
     smap_set(&fx->statics, f->stem, smap_val_p(m->statics));
@@ -855,6 +887,13 @@ void rrx_refresh(RrMachine *m, RrxFx *fx)
             CalcSym fstem;
             while (calc_set_next(files, &fi, &fstem)) {
                 if (calc_set_has(spawned, fstem) && !calc_set_has(followed, fstem)) {
+                    /* shl06_01.c:191,264,609: flash_timer belongs to the
+                     * beam's SHL06_01_LOCAL_W, not the fighter's PL06
+                     * local state. The shared name confuses the lexical
+                     * scan. Preserve the other unmodeled effect writes. */
+                    if ((m->preview_throw_air || m->preview_throw_command==0x43) && m->data->char_id==6 &&
+                        !strcmp(fstem,"shl06_01") && !strcmp(name,"flash_timer"))
+                        continue;
                     /* The detached Web Throw ball cannot make line_st
                      * positive again. Keep only the committed terminal
                      * -1 from that effect; retain loss of its shot trace
@@ -919,7 +958,16 @@ void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why)
     sb_printf(&sb, "effect: %s", why);
     code_timing_log(w->fx->stem, sb.s);
     sb_free(&sb);
-    calc_set_add(fx->lost, w->fx->stem);
+    /* Sakura's type-5 detached sparks (shl22_00.c:251-289,488-505)
+     * never change master work. A lost spark cannot invalidate the
+     * independently executing type-4 follower's routine_2 write.
+     * Still record lost attack timing; this is only a fighter preview. */
+    bool detached_spark = m->preview && m->data->char_id == 0x22 &&
+        !m->preview_throw_target && !m->preview_combo_target &&
+        !strcmp(w->fx->stem, "shl22_00") &&
+        !calc_set_has(w->poisoned, calc_sym("type")) &&
+        routine_run_val_eq(routine_run_work_get(w, calc_sym("type")), calc_int(5));
+    if (!detached_spark) calc_set_add(fx->lost, w->fx->stem);
     f = routine_run_effects_file(w->fx->stem);
     if ((!f || f->attacks) && !fx->has_lost_attack_tick) {
         fx->has_lost_attack_tick = true;

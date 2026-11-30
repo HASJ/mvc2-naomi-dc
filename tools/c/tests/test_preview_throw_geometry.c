@@ -23,6 +23,17 @@ void suite_preview_throw_geometry(void)
         {0x01,2,132,10,"3+HK"},
         {0x06,2,46,6,"1/3+HK"},
         {0x12,2,78,7,"j.4/6+HK"},
+        {0x09,1,84,20,"j.4/6+HP"},
+        {0x01,1,38,5,"214+LP"},
+        {0x1e,2,117,16,"63214+HK"},
+        {0x32,1,114,7,"j.4/6+HP"},
+        {0x05,1,82,17,"j.4/6+HP"},
+        {0x06,1,92,15,"j.4/6+HP"},
+        {0x16,1,94,17,"j.4/6+HP"},
+        {0x25,1,192,23,"63214+HP"},
+        {0x06,1,50,14,"63214+P"},
+        {0x11,1,95,18,"j.4/6+HP"},
+        {0x37,1,65,16,"j.4/6+HP"},
     };
     calc_root_set(test_root());
     for (size_t k=0;k<sizeof cases/sizeof *cases;k++) {
@@ -46,6 +57,18 @@ void suite_preview_throw_geometry(void)
             found++;
             MovePreview p={0}; char *reason=NULL;
             MovePreviewStatus st=move_preview_build_status(test_root(),test_root(),&d,m->row,&p,&reason);
+            if ((id==6 && !strcmp(cases[k].input,"63214+P")) || id==0x11 || id==0x37) {
+                char *disc=frame_data_default_disc_dir(test_root());
+                char *path=frame_data_pl_dat_path(id,disc);
+                bool exists=util_file_exists(path);
+                free(path);free(disc);
+                if (!exists) {
+                    CHECK_INT_EQ(st,MOVE_PREVIEW_INTERPRETER_FAILED);
+                    CHECK(reason && strstr(reason,"requires original Ryu grip data"));
+                    free(reason);move_preview_free(&p);
+                    continue;
+                }
+            }
             if (st!=MOVE_PREVIEW_MODELED) fprintf(stderr,"AIR %02x: %s\n",id,reason?reason:"unknown");
             CHECK_INT_EQ(st,MOVE_PREVIEW_MODELED);
             if (st==MOVE_PREVIEW_MODELED) {
@@ -55,13 +78,28 @@ void suite_preview_throw_geometry(void)
                     CHECK_INT_EQ(p.air_throw_button,cases[k].button);
                     CHECK(p.fresh_entry);
                 }
-                CHECK(p.crouch_throw == (cases[k].input[0]!='j'));
+                CHECK(p.crouch_throw == (!strcmp(cases[k].input,"3+HK") ||
+                                         !strcmp(cases[k].input,"1/3+HK")));
                 CHECK_INT_EQ(p.spans.v[0].group,15);
+                if (id==5) {
+                    CHECK_INT_EQ(p.spans.v[p.spans.n-1].group,2);
+                    CHECK_INT_EQ(p.spans.v[p.spans.n-1].anim,3);
+                }
+                if (id==0x11) {
+                    CHECK_INT_EQ(p.spans.v[p.spans.n-1].group,1);
+                    CHECK_INT_EQ(p.spans.v[p.spans.n-1].anim,5);
+                }
+                if (id==0x37) {
+                    CHECK_INT_EQ(p.spans.v[0].anim,18);
+                    CHECK_INT_EQ(p.spans.v[p.spans.n-1].group,15);
+                    CHECK_INT_EQ(p.spans.v[p.spans.n-1].anim,19);
+                }
                 CHECK(move_preview_at(&p,p.total-1)!=NULL);
                 CHECK(move_preview_at(&p,p.total)==NULL);
             }
             free(reason); move_preview_free(&p);
-            if (id==0x14 || id==0x15 || id==0x21 || id==0x25 || id==1) {
+            if (id==0x14 || id==0x15 || id==0x21 || id==0x25 ||
+                (id==1 && !strcmp(cases[k].input,"3+HK"))) {
                 /* A potentially lethal held hit must not be previewed
                  * as a successful ordinary release. */
                 for (size_t j=0;j<d.hit_data.n;j++) d.hit_data.v[j].damage=144;

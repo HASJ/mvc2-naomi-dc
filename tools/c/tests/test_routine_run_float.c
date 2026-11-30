@@ -155,6 +155,9 @@ static void test_preview_array_and_camera(void)
         {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[1] ; pl_w->timer0 = (Sint32)p[-1] ;", false, 0},
         {"pl_w->pos.x = scr_work.eye[0].x + 10.0f ; pl_w->timer0 = 5 ;", true, 5},
         {"pl_w->pos.x = scr_work.eye[0].x + 10.0f ; if( pl_w->pos.x > 0.0f ) pl_w->timer0 = 5 ; else pl_w->timer0 = 6 ;", false, 0},
+        {"if( nlCos(0) > 0.99f && nlSin(0x4000) > 0.99f && nlCos(0x8000) < -0.99f && nlSin(0xc000) < -0.99f ) pl_w->timer0 = 5 ; else pl_w->timer0 = 6 ;", true, 5},
+        {"if( nlCos(pl_w->wall_flag) > 0.0f ) pl_w->timer0 = 5 ; else pl_w->timer0 = 6 ;", false, 0},
+        {"if( nlSin(0.5f) > 0.0f ) pl_w->timer0 = 5 ; else pl_w->timer0 = 6 ;", false, 0},
     };
     for (size_t i = 0; i < N_OF(cases); i++) {
         StrBuf sb;
@@ -259,6 +262,39 @@ static void test_a_fused_sum_gives_none(void)
     move_catalog_src_free(src);
 }
 
+static void test_preview_effect_integer_struct(void)
+{
+    const struct { const char *stem, *fn, *table; int id, bits, count, sample, value; } cases[] = {
+        {"shl03_02","shl03_02_init","shl03_02_tbl",0x03,16,20,3,-0x200},
+        {"shl34_00","shl34_00_punch_init","fist_tbl",0x34,32,24,0,0x690000}
+    };
+    for (size_t i = 0; i < N_OF(cases); i++) {
+        const RrxFile *f = routine_run_effects_file(cases[i].stem);
+        SmapVal fn,t;
+        CHECK(f && smap_get(f->funcs,cases[i].fn,&fn));
+        if (!f || !smap_get(f->funcs,cases[i].fn,&fn)) continue;
+        RrxFx fx = {0};
+        RrMachine m = {0};
+        m.data = get_data(cases[i].id);
+        m.preview = true;
+        m.fx = &fx;
+        fx.cur_file = f;
+        const StrMap *tables = rrf_float_tables(&m,fn.p);
+        CHECK(smap_get(tables,cases[i].table,&t));
+        if (smap_get(tables,cases[i].table,&t)) {
+            RrfTable *table = t.p;
+            CHECK_INT_EQ(table->integer_bits,cases[i].bits);
+            CHECK_INT_EQ(table->items.n,cases[i].count);
+            CHECK_INT_EQ(table->members.n,4);
+            CalcVal got = calc_none();
+            CHECK_INT_EQ(rrf_table_value(&m,table,cases[i].sample,&got),RS_OK);
+            CHECK(routine_run_val_eq(got,calc_int(cases[i].value)));
+        }
+        m.preview = false;
+        CHECK(!smap_get(rrf_float_tables(&m,fn.p),cases[i].table,&t));
+    }
+}
+
 /* ---- ExemplarTests and the Round9RunTests left to FL ---- */
 
 static void active_range(const RrRoutineRun *res, const FdPlDatCharData *data, int32_t *first, int32_t *last)
@@ -339,6 +375,7 @@ void suite_routine_run_float(void)
     test_preview_array_and_camera();
     test_preview_ground_ck();
     test_preview_effect_table_cache();
+    test_preview_effect_integer_struct();
     test_a_fused_sum_gives_none();
     test_real_runs();
     routine_run_set_hooks(NULL);

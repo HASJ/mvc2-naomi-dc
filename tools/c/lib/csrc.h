@@ -82,7 +82,8 @@ struct CItem {
     char *text;
     CItem *items;
     size_t n;
-    unsigned pointer_bits; /* reviewed signed integer element width; zero otherwise */
+    unsigned pointer_bits; /* reviewed integer element width; zero otherwise */
+    bool pointer_unsigned;
 };
 
 /* _brace_items: the items of a `{ ... }` body (the text between the outer braces). The result is a list. */

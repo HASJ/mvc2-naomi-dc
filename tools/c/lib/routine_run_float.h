@@ -30,6 +30,7 @@ typedef struct RrfTable {
     int32_t dims[RRF_MAX_DIMS];
     bool has_members;
     bool automatic_readonly; /* preview-local constant initializer, no escaping pointer */
+    unsigned integer_bits; /* reviewed homogeneous signed integer struct table */
     StrList members;
     CalcIntMap *values;
 } RrfTable;

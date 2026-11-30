@@ -516,6 +516,7 @@ void csrc_item_free(CItem *it)
     it->text = NULL;
     it->n = 0;
     it->pointer_bits = 0;
+    it->pointer_unsigned = false;
 }
 
 CItem csrc_brace_items(const char *body)
@@ -552,11 +553,12 @@ void csrc_int_tables_free(StrMap *tables)
     smap_free(tables);
 }
 
-static void mark_pointer_width(CItem *item, unsigned bits)
+static void mark_pointer_width(CItem *item, unsigned bits, bool is_unsigned)
 {
     if (item->text) return;
     item->pointer_bits = bits;
-    for (size_t i = 0; i < item->n; i++) mark_pointer_width(&item->items[i], bits);
+    item->pointer_unsigned = is_unsigned;
+    for (size_t i = 0; i < item->n; i++) mark_pointer_width(&item->items[i], bits, is_unsigned);
 }
 
 StrMap csrc_parse_int_tables(const char *stripped)
@@ -574,9 +576,9 @@ StrMap csrc_parse_int_tables(const char *stripped)
         CItem *item = util_xmalloc(sizeof *item);
         SmapVal old;
         *item = csrc_brace_items(body);
-        if (!strcmp(type, "Sint8")) mark_pointer_width(item, 8);
-        else if (!strcmp(type, "Sint16")) mark_pointer_width(item, 16);
-        else if (!strcmp(type, "Sint32")) mark_pointer_width(item, 32);
+        if (!strcmp(type, "Sint8") || !strcmp(type, "Uint8")) mark_pointer_width(item, 8, type[0] == 'U');
+        else if (!strcmp(type, "Sint16") || !strcmp(type, "Uint16")) mark_pointer_width(item, 16, type[0] == 'U');
+        else if (!strcmp(type, "Sint32") || !strcmp(type, "Uint32")) mark_pointer_width(item, 32, type[0] == 'U');
         if (smap_get(&out, name, &old)) {
             csrc_item_free(old.p);
             free(old.p);
@@ -614,7 +616,8 @@ StrMap csrc_parse_chain_ptr_tables(const char *stripped, const StrMap *int_table
                 SmapVal alias;
                 const char *target = item->items[i].text;
                 valid = target && smap_get(int_tables, target, &alias) &&
-                        ((CItem *)alias.p)->pointer_bits == (cpu ? 16u : speed ? 32u : 8u);
+                        ((CItem *)alias.p)->pointer_bits == (cpu ? 16u : speed ? 32u : 8u) &&
+                        !((CItem *)alias.p)->pointer_unsigned;
                 if (valid) {
                     CItem *a = alias.p;
                     valid = cpu ? a->n > 0 && a->n % 2 == 0 : a->n == width;

@@ -165,6 +165,7 @@ typedef struct GenRunOpts {
     bool preview_release_after_command;
     unsigned preview_range;
     const FdPlDatCharData *preview_throw_opponent;
+    const uint8_t *preview_throw_grips;
     unsigned preview_throw_button;
     int64_t preview_throw_no;
     unsigned preview_wall_action; /* Strider: sp_stick dispatch index, 0 means ordinary preview */
