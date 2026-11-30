@@ -664,6 +664,7 @@ retry_scenarios:
          (data->char_id == 0x16 && !strcmp(pyjson_get_str(key), "sp_ricochet")) ||
          (data->char_id == 0x06 && !strcmp(pyjson_get_str(key), "sp_super")) ||
          (data->char_id == 0x05 && !strcmp(pyjson_get_str(key), "sp_kabe")) ||
+         (data->char_id == 0x04 && !strcmp(pyjson_get_str(key), "sp_illusion")) ||
          (data->char_id == 0x0e && (!strcmp(pyjson_get_str(key), "sp_rush") ||
                                     !strcmp(pyjson_get_str(key), "sp_bite"))) ||
          (data->char_id == 0x0b && (!strcmp(pyjson_get_str(key), "sp_slash") ||

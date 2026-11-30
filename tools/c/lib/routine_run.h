@@ -336,6 +336,11 @@ struct RrMachine {
     bool preview_drill_cmd; /* s_pl39.c:drill_ck neutral HP+LK; only with preview_corner_whiff */
     unsigned preview_giant; /* s_pl14.c:enou_atck_ck, installed giant: 1 LP, 2 HP, 3 K */
     float preview_corner_eye_x;
+    bool preview_dynamic_camera;
+    unsigned preview_camera_y_mode, preview_camera_stop_y_mode;
+    float preview_camera_eye_y, preview_camera_self_top, preview_camera_rival_top;
+    FdPlDatCharData *preview_camera_rival_data;
+    size_t preview_camera_rival_last;
     RrWork *preview_wall_target; /* non-boss target identity only; no geometry */
     RrWork *preview_combo_target; /* ordinary blocking rival, no geometry */
     RrWork *preview_hop_target; /* hop kick's target catch-inhibit timer */

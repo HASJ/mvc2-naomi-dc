@@ -150,6 +150,7 @@ RrStatus rrx_on_start(RrMachine *m);
 RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n);
 RrStatus rrx_after_fighter(RrMachine *m, int tick);
 RrStatus rr_lunch_no_contact(RrMachine *m, RrWork *w);
+RrStatus rr_camera_no_contact(RrMachine *m, RrWork *w);
 void rrx_result(RrMachine *m, RrRoutineRun *res);
 
 #endif

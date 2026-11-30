@@ -239,7 +239,33 @@ static StrMap effect_int_struct(const RrxFile *effect, const CFunc *fn, const ch
     const bool rocket_trail = !strcmp(effect->stem,"shl34_00") &&
         (!strcmp(fn->name,"shl34_00_link_init") || !strcmp(fn->name,"shl34_00_trail_move"));
     const bool tenchi_part = !strcmp(effect->stem,"shl14_01") && !strcmp(fn->name,"shl14_01_fall");
-    if (!silhouette && !rocket && !shield && !rocket_trail && !beat && !tenchi_part) return result;
+    const bool illusion = !strcmp(effect->stem,"shl04_05") &&
+        (!strcmp(fn->name,"shl04_05_move_set") || !strcmp(fn->name,"shl04_05_strike") || !strcmp(fn->name,"shl04_05_back"));
+    if (!silhouette && !rocket && !shield && !rocket_trail && !beat && !tenchi_part && !illusion) return result;
+    if (illusion) {
+        /* shl04_05.c:10-41: immutable mixed Float/Sint32/Uint8 rows. */
+        PyReMatch *decl=pyre_search(pyre_cached("typedef\\s+struct\\s+SHL04_05_MOVE\\s*\\{\\s*Float\\s+x\\s*,\\s*y\\s*;\\s*Sint32\\s+rot\\s*;\\s*Uint8\\s+char_no\\s*;\\s*Uint8\\s+atck_no\\s*;\\s*Uint8\\s+unk_e\\s*;\\s*Uint8\\s+time\\s*;\\s*\\}\\s*SHL04_05_MOVE\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
+        if (!decl) return result;
+        pyre_match_free(decl);
+        PyReMatch *table=pyre_search(pyre_cached("static\\s+SHL04_05_MOVE\\s+(shl04_05_move_tbl\\s*\\[\\s*\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),effect->stripped,0,PYRE_END);
+        if (!table) return result;
+        char *initializer=pyre_m_group(table,1);
+        pyre_match_free(table);
+        StrList names={0};
+        const char *fields[]={"x","y","rot","char_no","atck_no","unk_e","time"};
+        for(size_t i=0;i<sizeof fields/sizeof *fields;i++) strlist_push(&names,fields[i]);
+        smap_init(&structs);
+        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
+        StrBuf declaration;
+        sb_init(&declaration);
+        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
+        result=rrf_tables_in(declaration.s,&structs);
+        sb_free(&declaration);
+        smap_free(&structs);
+        strlist_free(&names);
+        free(initializer);
+        return result;
+    }
     if (tenchi_part) {
         /* shl14_01.c:9-12,18-24: a part's offset on the head, Sint16 x and y per part number. */
         PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL14_01_DATA\\s*\\{\\s*Sint16\\s+x\\s*,\\s*y\\s*;\\s*\\}\\s*SHL14_01_DATA\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
@@ -419,6 +445,8 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
           (cid == 0x1c || cid == 0x1d)) ||
          (!strcmp(fn->name,"pls0e_01_init") && !strcmp(m->fx->cur_file->stem,"pls0e_01")) ||
          (!strcmp(fn->name,"pls08_00_init") && !strcmp(m->fx->cur_file->stem,"pls08_00")) ||
+         (cid==0x04 && !strcmp(m->fx->cur_file->stem,"shl04_05") &&
+          (!strcmp(fn->name,"shl04_05_move_set") || !strcmp(fn->name,"shl04_05_strike") || !strcmp(fn->name,"shl04_05_back"))) ||
          (cid == 0x14 && !strcmp(fn->name,"shl14_01_fall") && !strcmp(m->fx->cur_file->stem,"shl14_01")) ||
          /* shl2c_03.c:10-12: Hyper Grav's four-magnet start offsets, a file-scope table. */
          (cid == 0x2c && !strcmp(fn->name,"shl2c_03_main") && !strcmp(m->fx->cur_file->stem,"shl2c_03")) ||
@@ -574,8 +602,23 @@ static bool preview_trig_expr(const RrExpr *n)
     return false;
 }
 
+/* Screen edges are Float members, including when nested in an expression
+ * with no other Float operand (e.g. the two-edge sum in fly_move). */
+static bool camera_edge_expr(const RrExpr *n)
+{
+    if (!n) return false;
+    if (n->kind==RX_MEM && n->a && n->a->kind==RX_ID &&
+        !strcmp(n->a->s,"scr_work") &&
+        (!strcmp(n->s,"scr_left") || !strcmp(n->s,"scr_right") ||
+         !strcmp(n->s,"scr_top") || !strcmp(n->s,"scr_bottom"))) return true;
+    if (camera_edge_expr(n->a) || camera_edge_expr(n->b) || camera_edge_expr(n->c)) return true;
+    for (size_t i=0;i<n->n;i++) if (camera_edge_expr(n->items[i])) return true;
+    return false;
+}
+
 static bool fe_floaty(const Fe *e, const RrExpr *n)
 {
+    if (e->m->preview_dynamic_camera && camera_edge_expr(n)) return true;
     if (e->m->preview && e->m->data->char_id == 0x30 && e->m->fx && e->m->fx->cur_file &&
         !strcmp(e->m->fx->cur_file->stem,"shl30_01") && coil_float_expr(n)) return true;
     /* shl30_03.c: lw->ofs[i].x|y are the Float offsets of the effect's obj_mtx overlay. */
@@ -586,8 +629,10 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
     if (n && n->kind == RX_MEM && n->a && n->a->kind == RX_ID &&
         !strcmp(n->a->s,"scr_work") && e->m->preview_corner_whiff &&
         (!strcmp(n->s,"scr_left") || !strcmp(n->s,"scr_right") || !strcmp(n->s,"scr_top") ||
+         (e->m->preview_dynamic_camera && !strcmp(n->s,"scr_bottom")) ||
          (e->m->data->char_id == 0x0b && (!strcmp(n->s,"stage_left") || !strcmp(n->s,"stage_right")))) &&
         (e->m->data->char_id == 0x13 || e->m->data->char_id == 0x0b ||
+         (e->m->data->char_id == 0x04 && e->m->entry && !strcmp(e->m->entry,"sp_illusion")) ||
          (e->m->data->char_id == 0x14 && e->m->entry && !strcmp(e->m->entry,"sp_wall")) ||
          (e->m->data->char_id == 0x2b && e->m->fx && e->m->fx->cur_file &&
           !strcmp(e->m->fx->cur_file->stem,"shl2b_00")) ||
@@ -629,7 +674,11 @@ RrStatus rrf_table_value(RrMachine *m, RrfTable *t, int64_t i, CalcVal *out)
     calc_map_free(vars);
     if (st != RS_OK) return st;
     if (!routine_run_is_num(v)) return rr_unknown("an item of the float table %s the run does not read", t->name);
-    if (t->integer_bits) {
+    if (!strcmp(t->name,"shl04_05_move_tbl") && t->members.n==7 && i%7>=2) {
+        if (v.kind!=CV_INT) return rr_unknown("noninteger Pharaoh Illusion table member");
+        v=calc_int(routine_run_wrap(v.u.i,i%7==2?32:8,i%7==2));
+        if (i%7==6 && !v.u.i) return rr_unknown("zero Pharaoh Illusion movement duration");
+    } else if (t->integer_bits) {
         if (v.kind != CV_INT) return rr_unknown("noninteger member initializer in %s",t->name);
         /* The shield's first field is Uint8, its four offsets are Sint16. */
         bool shield_attack = !strcmp(t->name,"shl0b_00_hit_tbl") &&
@@ -869,6 +918,31 @@ static RrStatus fe_bin(Fe *e, const RrExpr *n, CalcVal *out)
         /* Exact DC FMAC sites in s_pl31.c:1419-1420. The target
          * position must be known; no host double rounding. */
         const RrExpr *p=n->a, *q=n->b;
+        /* s_pl04.c:1719-1720, sole fly_move FMAC in fmac_dc.tsv:
+         * the sine times 10 plus the already evaluated height error. */
+        if (e->m->preview_corner_whiff && e->m->data->char_id==0x04 &&
+            e->m->entry && !strcmp(e->m->entry,"sp_illusion") &&
+            e->fn && !strcmp(e->fn->name,"fly_move") &&
+            q && q->kind==RX_BIN && !strcmp(q->s,"*") &&
+            q->a && q->a->kind==RX_CALL && q->a->a && q->a->a->kind==RX_ID &&
+            !strcmp(q->a->a->s,"nlSin") && q->a->n==1 &&
+            q->b && q->b->kind==RX_FLT && !strcmp(q->b->s,"10.0f") &&
+            p && p->kind==RX_BIN && !strcmp(p->s,"-") &&
+            p->b && p->b->kind==RX_MEM && !strcmp(p->b->s,"pos.y")) {
+            CalcVal x,y,z;
+            if ((st=fe_ev(e,q->a,&x))!=RS_OK || (st=fe_ev(e,q->b,&y))!=RS_OK ||
+                (st=fe_ev(e,p,&z))!=RS_OK) return st;
+            CalcVal xf,yf,zf;
+            if (x.kind==CV_NONE || y.kind==CV_NONE || z.kind==CV_NONE)
+                return rr_unknown("Pharaoh Illusion FMAC operands unknown: sine=%d scale=%d height=%d",x.kind,y.kind,z.kind);
+            if ((st=rrf_num(x))!=RS_OK || (st=rrf_num(y))!=RS_OK || (st=rrf_num(z))!=RS_OK ||
+                (st=to_f32_val(x,&xf))!=RS_OK || (st=to_f32_val(y,&yf))!=RS_OK ||
+                (st=to_f32_val(z,&zf))!=RS_OK) return st;
+            float f=fmaf(xf.u.f,yf.u.f,zf.u.f);
+            if (!isfinite(f)) return rr_unknown("nonfinite Pharaoh Illusion FMAC");
+            *out=calc_f32(f);
+            return RS_OK;
+        }
         if (e->m->preview_corner_whiff && e->m->data->char_id==0x31 &&
             e->fn && !strcmp(e->fn->name,"tele_wait") &&
             p && p->kind==RX_BIN && !strcmp(p->s,"*") &&
@@ -1581,7 +1655,25 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             obj = rrf_val_fstruct(rrf_ref_new(m->arena, obj.u.fref->tab, obj.u.fref->off, 0, NULL));
         if (obj.kind == CV_FSTRUCT) return rrf_struct_member(m, obj.u.fref, n->s, out);
         if (obj.kind == CV_SCRWORK) {
+            if (m->preview_dynamic_camera && !calc_set_has(obj.u.vs->written,calc_sym(n->s))) {
+                float center=m->preview_camera_eye_y+98.4f;
+                if (!strcmp(n->s,"scr_left")) { *out=calc_f32(m->preview_corner_eye_x-320.0f); return RS_OK; }
+                if (!strcmp(n->s,"scr_right")) { *out=calc_f32(m->preview_corner_eye_x+320.0f); return RS_OK; }
+                if (!strcmp(n->s,"scr_top")) { *out=calc_f32(center+240.0f); return RS_OK; }
+                if (!strcmp(n->s,"scr_bottom")) { *out=calc_f32(center-240.0f); return RS_OK; }
+            }
             if (!strcmp(n->s, "stage_top")) return to_f32_val(calc_dbl(900.0 + 98.4 + 240.0), out); /* src/scr.c:364 */
+            /* Pharaoh Illusion explicitly sets base Y mode and normal X.
+             * scr.c:842-866,1029-1035,1453-1457: settled corner eye,
+             * pinned by the stationary rival, at base height 95. */
+            if (m->preview_corner_whiff && m->data->char_id == 0x04 &&
+                m->entry && !strcmp(m->entry,"sp_illusion") &&
+                !calc_set_has(obj.u.vs->written,calc_sym(n->s))) {
+                if (!strcmp(n->s,"scr_left")) { *out=calc_f32(m->preview_corner_eye_x-320.0f); return RS_OK; }
+                if (!strcmp(n->s,"scr_right")) { *out=calc_f32(m->preview_corner_eye_x+320.0f); return RS_OK; }
+                if (!strcmp(n->s,"scr_top")) { *out=calc_f32(95.0f+98.4f+240.0f); return RS_OK; }
+                if (!strcmp(n->s,"scr_bottom")) { *out=calc_f32(95.0f+98.4f-240.0f); return RS_OK; }
+            }
             /* s_pl14.c:2723-2735: Wall Walk selects camera X mode 1 and Y
              * mode 7 (scr.c:276-283); the held eye and base height are the
              * corner scenario's fixed eye (scr.c:1029-1035, 1453-1456). */

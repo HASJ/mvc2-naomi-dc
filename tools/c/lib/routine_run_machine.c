@@ -2380,6 +2380,7 @@ static RrStatus rr_call_expr(RrMachine *m, const RrExpr *n, CalcMap *vars, const
             *out=calc_none(); return RS_OK;
         }
         if (smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL) &&
+            !(m->preview_dynamic_camera && !strcmp(name,"scr_excep_set")) &&
             !(m->preview_corner_whiff && m->preview_wall_target && !strcmp(name,"pl_dir_set") &&
               (m->data->char_id == 0x17 || m->data->char_id == 0x24 || m->data->char_id == 0x26 || m->data->char_id == 0x31))) {
             for (size_t i = 0; i < n->n; i++) {
@@ -2534,6 +2535,19 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
 {
     SmapVal sv;
     PyReMatch *sm;
+    if (m->preview_dynamic_camera && !strcmp(name,"scr_excep_set")) {
+        if(n!=3 || args[0].kind!=CV_WORK || args[0].u.work!=m->fighter ||
+            args[1].kind!=CV_INT || args[2].kind!=CV_INT ||
+            (args[1].u.i!=0 && args[1].u.i!=1 && args[1].u.i!=7) ||
+            (args[2].u.i!=0 && args[2].u.i!=3 && args[2].u.i!=4 && args[2].u.i!=7))
+            return rr_unknown("unreviewed camera exception mode");
+        m->preview_camera_y_mode=(unsigned)args[2].u.i;
+        *out=calc_none(); return RS_OK;
+    }
+    if (m->preview_dynamic_camera && !strcmp(name,"scr_excep_clr") && n==0) {
+        m->preview_camera_y_mode=0;
+        *out=calc_none(); return RS_OK;
+    }
     if (m->preview_heal_partner && m->cur_func && !strcmp(m->cur_func,"heal_hit")) {
         RrWork *partner=m->preview_heal_partner;
         if (!strcmp(name,"heal_hit_ck")) {
@@ -3892,6 +3906,19 @@ static RrStatus rr_expr_stmt(RrMachine *m, const char *raw, CalcMap *vars, const
 {
     char *text = util_py_strip(raw);
     RrStatus st = RS_OK;
+    /* include/pl_def.h:19 expands this object-like macro using the
+     * caller's pl_w, not a global macro evaluation environment. */
+    if (m->preview_dynamic_camera && !strcmp(text,"SCR_EXCEP_SET")) {
+        CalcVal owner, ignored;
+        if (!calc_map_get(vars,calc_sym("pl_w"),&owner) || owner.kind != CV_WORK ||
+            owner.u.work != m->fighter) st=rr_unknown("camera reset owner is unknown");
+        else {
+            CalcVal args[]={owner,calc_int(0),calc_int(0)};
+            st=routine_run_call_named(m,calc_sym("scr_excep_set"),args,3,&ignored);
+        }
+        free(text);
+        return st;
+    }
     if (!*text || (util_startswith(text, "static") && strchr(text, '{'))) {
         free(text);
         return RS_OK;

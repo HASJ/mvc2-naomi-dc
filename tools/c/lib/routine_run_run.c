@@ -10,11 +10,65 @@
 #include "routine_run_priv.h"
 #include "routine_run_float.h"
 #include "routine_run_effects.h"
+#include "routine_run_contact.h"
 #include "char_props.h"
 
 static void heal_data_free(void *p)
 {
     frame_data_free(p);
+}
+
+/* Verify the explicit standing corner scenario against every row in
+ * Ryu's idle loop. Unknown geometry or a real hit rejects the whiff. */
+static RrStatus rr_camera_rival_setup(RrMachine *m,const RrRunOpts *opts,float sign)
+{
+    CharSourceData cd={0}; char *err=NULL;
+    if(!c_data_load_character(m->preview_source_root,0,&cd,&err)) {
+        free(err); return rr_unknown("camera route requires Ryu collision data");
+    }
+    free(err);
+    FdPlDatCharData *d=calc_arena_alloc(m->arena,sizeof *d);
+    memset(d,0,sizeof *d); frame_data_from_char_data(0,&cd,d); c_data_free(&cd);
+    calc_arena_on_free(m->arena,heal_data_free,d);
+    int64_t row;
+    if(!frame_data_map_get(&d->start,frame_data_ga_key(0,0),&row) || row<0 || (uint64_t)row>=d->rows.n)
+        return rr_unknown("camera route rival has no standing animation");
+    bool loop=false;
+    for(size_t i=(size_t)row;i<d->rows.n;i++) if(d->rows.v[i].end&0x80) {
+        int64_t next;
+        loop=frame_data_map_get(&d->loop,(int64_t)i,&next) && next==row;
+        m->preview_camera_rival_last=i; break;
+    }
+    if(!loop) return rr_unknown("camera route rival idle loop not bounded");
+    m->preview_camera_rival_data=d;
+    RrWork *e=m->preview_wall_target;
+    e->cur=row;
+    calc_map_set(e->fields,calc_sym("disp_dir"),calc_int(opts->facing^1));
+    RrStatus st=rrf_fset(m,e,"pos.x",calc_f32(m->preview_corner_eye_x+sign*285.0f));
+    if(st==RS_OK) st=rrf_fset(m,e,"pos.y",calc_f32(0.0f));
+    if(st==RS_OK) st=rrf_fset(m,e,"scale.x",calc_f32(1.0f));
+    if(st==RS_OK) st=rrf_fset(m,e,"scale.y",calc_f32(1.0f));
+    return st;
+}
+
+RrStatus rr_camera_no_contact(RrMachine *m,RrWork *w)
+{
+    const FdPlDatCharData *d=m->data,*v=m->preview_camera_rival_data;
+    RrWork *e=m->preview_wall_target;
+    if(!v || !e || w->cur<0 || (uint64_t)w->cur>=d->rows.n || e->cur<0 ||
+       m->preview_camera_rival_last>=v->rows.n) return rr_unknown("camera route collision row unknown");
+    const CGFrame *r=&d->rows.v[w->cur];
+    if(w==m->fighter && !(r->atck&0x80)) return RS_OK;
+    if(r->box<0 || (uint64_t)r->box>=d->frame_boxes.n) return rr_unknown("camera route frame box unknown");
+    const FrameBox *b=&d->frame_boxes.v[r->box];
+    if(!(b->atck_box&0x1fff) && (int16_t)b->atck_box2<=0) return RS_OK;
+    for(size_t i=(size_t)e->cur;i<=m->preview_camera_rival_last;i++) {
+        RrContact c;
+        RrStatus st=rr_contact_boxes(m,w,e,d,r->box,v,v->rows.v[i].box,&c);
+        if(st!=RS_OK) return st;
+        if(c.body_kind) return rr_unknown("camera route overlaps standing rival at tick %d",m->tick);
+    }
+    return RS_OK;
 }
 
 /* Pre-existing neutral Magneto flight at the outer wall, 120 source
@@ -535,6 +589,23 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
                 }
             }
             if(m->preview_lunch_rival_data && (st=rr_lunch_finish(m))!=RS_OK) return st;
+            if (m->preview_dynamic_camera && m->data->char_id==0x04 && !strcmp(entry,"sp_illusion")) {
+                CalcSym stem=calc_sym("shl04_05");
+                unsigned types=0, count=0;
+                if(!m->fx || calc_set_has(m->fx->lost,stem)) return rr_unknown("Pharaoh Illusion hand lifecycle was lost");
+                for(size_t i=0;i<m->fx->spawned.n;i++) {
+                    const RrxSpawned *s=&m->fx->spawned.v[i];
+                    if(s->stem!=stem) continue;
+                    if(!s->exact || !s->has_shot_type || s->shot_type<0 || s->shot_type>1)
+                        return rr_unknown("Pharaoh Illusion hand identity unknown");
+                    types|=1u<<(unsigned)s->shot_type;
+                    count++;
+                }
+                if(count!=2 || types!=3) return rr_unknown("Pharaoh Illusion requires both hands");
+                for(size_t i=0;i<=RRX_W_DM;i++)
+                    for(RrWork *w=m->fx->top[i];w;w=w->fx->behind)
+                        if(w->fx->stem==stem) return rr_unknown("Pharaoh Illusion hand still live at recovery");
+            }
             if (m->preview && m->data->char_id == 0x36 && !strcmp(entry,"sp_soul")) {
                 const char *stems[]={"shl36_04","pls36_03"};
                 for (size_t s=0;s<sizeof stems/sizeof *stems;s++) {
@@ -781,6 +852,9 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     bool tenchi = data->char_id == 0x14 && !opts.assist_init && !strcmp(entry,"sp_tenchi");
     /* s_pl14.c:2712-2720, the ground special that runs the screen's walls. */
     bool wall_walk = data->char_id == 0x14 && !opts.assist_init && !strcmp(entry,"sp_wall");
+    /* s_pl04.c:1801 selects normal X and base Y camera modes (7,7). */
+    bool illusion = data->char_id == 0x04 && !opts.assist_init && neutral_input &&
+        !strcmp(entry,"sp_illusion");
     /* s_pl28.c:sp_strike/sp_escape, ground specials of the point fighter. */
     bool cajun_escape = data->char_id == 0x28 && !opts.assist_init && !strcmp(entry,"sp_escape");
     /* s_pl28.c:1952-1975, the backward hyper (pl28_sp_explosion, 10). */
@@ -834,7 +908,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x0c && !strcmp(entry, "sp_swing")) ||
           (data->char_id == 0x11 && (!strcmp(entry,"sp_cerberus") || !strcmp(entry,"sp_crow"))) ||
           (data->char_id == 0x2b && !strcmp(entry,"sp_hbirdie")) ||
-          drill_cmd || king || lunch || engo || smash || cage || okite || help || explosion || rocket || timeflip || cajun || wall_walk ||
+          drill_cmd || king || lunch || engo || smash || cage || okite || help || explosion || rocket || timeflip || cajun || wall_walk || illusion ||
           (data->char_id == 0x3a && !opts.assist_init && !strcmp(entry,"sp_engo")) ||
           (data->char_id == 0x13 && !strcmp(entry, "sp_magie")) ||
           (data->char_id == 0x17 && !strcmp(entry, "sp_crackdown")) ||
@@ -1019,14 +1093,27 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
          * Only horizontal geometry is asserted; no contact is modeled. */
         float sign = opts.facing ? 1.0f : -1.0f;
         m->preview_corner_eye_x = sign * (1280.0f - 320.0f);
+        if(illusion) {
+            CharPropsInts body={0}; SrcPatchErr err={0};
+            if(!char_props_table_values(m->preview_source_root,"src/chrdef.c","pl_size_tbl",&body,&err) || body.n!=59*4 ||
+                body.v[data->char_id*4]<0 || body.v[data->char_id*4]>255 || body.v[0]<0 || body.v[0]>255)
+                st=rr_unknown("camera route requires bounded source body heights");
+            else {
+                m->preview_dynamic_camera=true;
+                m->preview_camera_eye_y=95.0f;
+                m->preview_camera_self_top=body.v[data->char_id*4]*2.142857f;
+                m->preview_camera_rival_top=body.v[0]*2.142857f;
+            }
+            VEC_FREE(&body); src_patch_err_free(&err);
+        }
         /* Okite starts one side's round-opening offset inside the wall
          * so the extending vine can reach the visibility boundary. */
         float gap = (okite ? 1.0f : 2.0f) * 128.0f * 1.6666666f;
         float x = sign * (1280.0f - 320.0f + 285.0f - gap);
-        st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
+        if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
         if (data->char_id == 0x0e || data->char_id == 0x0b || data->char_id == 0x0c ||
             data->char_id == 0x11 || data->char_id == 0x3a || data->char_id == 0x2b ||
-            cage || okite || help || explosion || rocket || pow || tenchi || timeflip || wall_walk || cajun_explosion) {
+            cage || okite || help || explosion || rocket || pow || tenchi || timeflip || wall_walk || cajun_explosion || illusion) {
             /* Side zero and unit scale at entry, including the partner landing
              * (pl_sub.c:128,206,384; pl_team.c:984; pl_main.c:1673). */
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.z", calc_f32(0.0f));
@@ -1070,13 +1157,15 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         bool engo_main = engo || (data->char_id == 0x3a && !strcmp(entry,"sp_engo"));
         if (data->char_id == 0x29 || data->char_id == 0x06 || cartwheel || (data->char_id == 0x05 && !strcmp(entry,"sp_kabe")) ||
             (data->char_id == 0x13 && !strcmp(entry,"sp_magie")) ||
-            data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || lunch || engo_main || help || cajun_escape) {
+            data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || lunch || engo_main || help || cajun_escape ||
+            m->preview_dynamic_camera) {
             /* headcrush_rush tests whether the whiff target is alive.
              * The corner opponent is a healthy, stationary Ryu. */
             m->preview_wall_target = routine_run_work_new(m->arena, calc_sym("corner_target"), NULL);
             calc_map_set(m->preview_wall_target->fields, calc_sym("pl_type"), calc_int(0));
             calc_map_set(m->preview_wall_target->fields, calc_sym("vital_new"), calc_int(144));
             VEC_PUSH(&m->works, m->preview_wall_target);
+            if(st==RS_OK && m->preview_dynamic_camera) st=rr_camera_rival_setup(m,&opts,sign);
             if(st==RS_OK && lunch) st=rr_lunch_setup(m,&opts,sign);
             if (st == RS_OK && (data->char_id == 0x06 || cartwheel || data->char_id == 0x13 || data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || help || cajun_escape)) {
                 calc_map_set(m->preview_wall_target->fields, calc_sym("pl_stance"), calc_int(0));

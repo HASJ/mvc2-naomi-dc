@@ -12,6 +12,7 @@
 #include "routine_run_effects.h"
 #include "routine_run_float.h"
 #include "routine_run_priv.h"
+#include <math.h>
 
 /* all_move.c: W_DM runs after the ordinary shot lists, not in freeze. */
 static const int WALK_FREE[] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST, RRX_W_DM};
@@ -553,6 +554,29 @@ static bool rrx_fighter_box(const RrMachine *m)
     return frame_box_has_atck(&m->data->frame_boxes.v[b]);
 }
 
+/* scr.c:461-473 resets rise_y on every fight-camera frame. Modes 0,3,4
+ * select the body height, mode 7 returns to base; all use divisor 4.
+ * The corner's stationary rival pins the ordinary X goal at the stage end.
+ * all_move.c:34 puts the camera after the shot lists, before W_DM. */
+static RrStatus rrx_camera_frame(RrMachine *m, unsigned mode)
+{
+    CalcVal y=rrf_fget(m,m->fighter,"pos.y");
+    if(y.kind!=CV_F32 || !isfinite(y.u.f)) return rr_unknown("camera requires finite fighter height");
+    float h=y.u.f+m->preview_camera_self_top;
+    float eh=m->preview_camera_rival_top;
+    float rise;
+    switch(mode) {
+        case 0: rise=fmaxf(h,eh); break;
+        case 3: rise=h; break;
+        case 4: rise=eh; break;
+        case 7: rise=350.0f; break;
+        default: return rr_unknown("unknown vertical camera mode");
+    }
+    float goal=fminf(900.0f,95.0f+fmaxf(0.0f,rise-350.0f));
+    m->preview_camera_eye_y+=(goal-m->preview_camera_eye_y)/4.0f;
+    return RS_OK;
+}
+
 static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
 {
     int32_t saved_lo = m->stop_lo, saved_hi = m->stop_hi;
@@ -570,7 +594,11 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
     had_hs = calc_map_get(m->fighter->fields, s_hs, &saved_hs);
     calc_map_set(m->fighter->fields, s_hs, fx->contact && !m->preview ? calc_none() : calc_int(0));
 
-    st = stopped ? rrx_walk(m, fx, WALK_STOP, 2) : rrx_walk(m, fx, WALK_FREE, sizeof WALK_FREE / sizeof *WALK_FREE);
+    if (m->preview_dynamic_camera) {
+        st = stopped ? rrx_walk(m,fx,WALK_STOP,2) : rrx_walk(m,fx,WALK_FREE,4);
+        if (st==RS_OK) st=rrx_camera_frame(m, stopped ? m->preview_camera_stop_y_mode : m->preview_camera_y_mode);
+        if (st==RS_OK && !stopped) st=rrx_walk(m,fx,WALK_FREE+4,1);
+    } else st = stopped ? rrx_walk(m, fx, WALK_STOP, 2) : rrx_walk(m, fx, WALK_FREE, sizeof WALK_FREE / sizeof *WALK_FREE);
 
     /* finally */
     m->stop_lo = saved_lo;
@@ -582,6 +610,14 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
     if (st != RS_OK) return st;
 
     rrx_alive(fx, &alive);
+    if (!stopped && m->preview_camera_rival_data) {
+        st=rr_camera_no_contact(m,m->fighter);
+        for(size_t i=0;st==RS_OK && i<alive.n;i++) {
+            RrWork *w=alive.v[i];
+            if(w->fx->in_hit_list) st=rr_camera_no_contact(m,w);
+        }
+        if(st!=RS_OK) { VEC_FREE(&alive); return st; }
+    }
     if (!stopped && m->preview_lunch_rival_data) {
         st=rr_lunch_no_contact(m,m->fighter);
         for(size_t i=0;st==RS_OK && i<alive.n;i++) {
@@ -642,6 +678,8 @@ RrStatus rrx_after_fighter(RrMachine *m, int tick)
     }
     stopped = (m->flash_tick.kind == CV_INT && m->flash_tick.u.i == tick) || (m->stop_lo <= tick && tick <= m->stop_hi);
     if (calc_set_len(fx->lost) > 0) rrx_refresh(m, fx);
+    if (m->preview_dynamic_camera && m->flash_tick.kind==CV_INT && m->flash_tick.u.i==tick)
+        m->preview_camera_stop_y_mode=m->preview_camera_y_mode; /* hyper_ef.c:191 */
     if ((st = rrx_frame(m, fx, stopped, false)) != RS_OK) return st;
 
     if (m->flash_tick.kind == CV_INT && m->flash_tick.u.i == tick && m->stop_hi < tick) {
@@ -663,14 +701,14 @@ RrStatus rrx_after_fighter(RrMachine *m, int tick)
             for (size_t i = 0; i < st_works.n; i++) {
                 rrx_lose(m, fx, st_works.v[i], "a work in an _ST list through a freeze whose length the run does not hold");
             }
-        } else if (st_works.n > 0 || need_jump) {
+        } else if (st_works.n > 0 || need_jump || (m->preview_dynamic_camera && m->freeze.kind==CV_INT)) {
             m->freeze_stepped = true;
             for (int64_t k = 0; k < m->freeze.u.i; k++) {
                 if ((st = routine_run_frame_jump(m, f)) != RS_OK) {
                     VEC_FREE(&st_works);
                     return st;
                 }
-                if (st_works.n > 0) {
+                if (st_works.n > 0 || m->preview_dynamic_camera) {
                     if ((st = rrx_frame(m, fx, true, true)) != RS_OK) {
                         VEC_FREE(&st_works);
                         return st;

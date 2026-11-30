@@ -248,6 +248,7 @@ static int typed_row_remove_soul_anim = -1;
 static bool typed_row_remove_heal_anim;
 static bool typed_row_remove_lunch_anim;
 static bool typed_row_lunch_collision;
+static bool typed_row_remove_illusion_hand, typed_row_camera_collision;
 static bool build_typed_row(const TypedRow *row, MovePreview *p)
 {
     bool ok = false;
@@ -269,6 +270,9 @@ static bool build_typed_row(const TypedRow *row, MovePreview *p)
         frame_data_map_set(&data.start, frame_data_ga_key(27,typed_row_remove_soul_anim), -1);
     if (typed_row_remove_heal_anim) frame_data_map_set(&data.start,frame_data_ga_key(27,16),-1);
     if (typed_row_remove_lunch_anim) frame_data_map_set(&data.start,frame_data_ga_key(23,4),-1);
+    if (typed_row_remove_illusion_hand) frame_data_map_set(&data.start,frame_data_ga_key(22,25),-1);
+    if (typed_row_camera_collision)
+        for(size_t i=1;i<data.hit_boxes.n;i++) data.hit_boxes.v[i].w=data.hit_boxes.v[i].h=512;
     if (typed_row_lunch_collision) {
         /* An oversized attack must not be treated as a whiff merely
          * because this scenario has a hovering rival. */
@@ -522,6 +526,24 @@ static void test_lunch_rush_lifecycle(void)
     typed_row_lunch_collision=true;
     CHECK(!build_typed_row(&row,&p));
     typed_row_lunch_collision=false;
+    move_preview_free(&p);
+}
+
+static void test_camera_routes(void)
+{
+    TypedRow illusion={0x04,"Hypers","Pharaoh Illusion"};
+    MovePreview p={0};
+    CHECK(build_typed_row(&illusion,&p));
+    CHECK(p.corner_whiff && p.fresh_entry);
+    CHECK_INT_EQ(p.total,307); CHECK_INT_EQ(p.spans.n,16);
+    move_preview_free(&p);
+    typed_row_remove_illusion_hand=true;
+    CHECK(!build_typed_row(&illusion,&p));
+    typed_row_remove_illusion_hand=false;
+    move_preview_free(&p);
+    typed_row_camera_collision=true;
+    CHECK(!build_typed_row(&illusion,&p));
+    typed_row_camera_collision=false;
     move_preview_free(&p);
 }
 
@@ -1184,4 +1206,5 @@ void suite_preview_fresh_main(void)
     test_mystic_smash_homing();
     test_king_combo_reset();
     test_lunch_rush_lifecycle();
+    test_camera_routes();
 }
