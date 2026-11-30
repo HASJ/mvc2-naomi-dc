@@ -675,7 +675,13 @@ static char *rr_expand_stmts_macro(char *text, const char *macro, int count)
                 for (int ai = 0; ai < count && good; ai++) {
                     while (*s == ' ' || *s == '\t') s++;
                     char *as = s;
-                    while (rr_ident_ch(*s)) s++;
+                    /* shl36_04.c root/part creation passes the already
+                     * held player through this exact overlay expression.
+                     * Its evaluation is a read, just like a plain id. */
+                    const char *soul_owner = "SHL36_04_LW( gw )->pl_w";
+                    if (ai == 1 && !strcmp(macro,"SHL36_04_PART_SET") &&
+                        !strncmp(s,soul_owner,strlen(soul_owner))) s += strlen(soul_owner);
+                    else while (rr_ident_ch(*s)) s++;
                     a[ai] = as;
                     alen[ai] = (size_t)(s - as);
                     while (*s == ' ' || *s == '\t') s++;
@@ -743,6 +749,7 @@ const RrShotSrc *routine_run_shot_src(const char *stem)
     /* shl14_01.c:21-23: Tenchi Tsuukan's staff move step is the same kind of statement macro. */
     if (!strcmp(stem, "shl14_01")) text = routine_run_expand_stmt_macro(text, "SHL14_01_MOVE");
     if (!strcmp(stem, "shl30_03")) text = routine_run_expand_stmts2_macro(text, "SHL30_03_PART_SET");
+    if (!strcmp(stem, "shl36_04")) text = routine_run_expand_stmts2_macro(text, "SHL36_04_PART_SET");
     /* shl28_00.c:23-33,827: Royal Flush's shower copies its master through this statement macro. */
     if (!strcmp(stem, "shl28_00")) text = rr_expand_copy_macro(text, "SHL28_00_COPY");
     if (!strcmp(stem, "shl30_01")) text = rr_expand_stmts_macro(text, "SHL30_01_CHAR_SET", 3);

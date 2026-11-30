@@ -48,12 +48,14 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
           (!strcmp(fn->name,"pls0c_04_chain_set") || !strcmp(fn->name,"pls0c_04_aim"))) ||
          /* shl30_03.c: ew->pos = m_w->pos (head_init, tip_move) and the scale copy of SHL30_03_PART_SET */
          (m->data->char_id == 0x30 && (!strncmp(fn->name,"shl30_03_",9) || !strncmp(fn->name,"shl30_01_",9) ||
-          !strcmp(fn->name,"pls30_00_ground"))));
+          !strcmp(fn->name,"pls30_00_ground"))) ||
+         (m->data->char_id == 0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
+          (!strncmp(fn->name,"shl36_04_",9) || !strncmp(fn->name,"pls36_03_",9))));
 }
 
 static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
 {
-    if (m->data->char_id == 0x0e || m->data->char_id == 0x0c || m->data->char_id == 0x30)
+    if (m->data->char_id == 0x0e || m->data->char_id == 0x0c || m->data->char_id == 0x30 || m->data->char_id == 0x36)
         return preview_vector_copy(m,fn);
     if (!m->preview_corner_whiff || !m->fx || !m->fx->cur_file) return false;
     const char *stem = m->fx->cur_file->stem;
@@ -965,13 +967,21 @@ static float preview_nlsin(uint16_t angle)
 RrStatus rrf_preview_dir_move(RrMachine *m, CalcVal fighter, CalcVal speed)
 {
     RrStatus st;
-    if (fighter.kind != CV_WORK || fighter.u.work != m->fighter ||
+    bool soul_circle = m->preview && m->data->char_id == 0x36 &&
+        m->entry && !strcmp(m->entry,"sp_soul") && m->cur_func &&
+        !strcmp(m->cur_func,"pls36_03_move") && fighter.kind == CV_WORK &&
+        fighter.u.work->fx && fighter.u.work->fx->linked &&
+        !strcmp(fighter.u.work->fx->stem,"pls36_03") &&
+        routine_run_val_eq(routine_run_work_get(fighter.u.work,calc_sym("master_w")),routine_run_val_work(m->fighter)) &&
+        routine_run_val_eq(routine_run_work_get(fighter.u.work,calc_sym("type")),calc_int(6));
+    if (fighter.kind != CV_WORK || (fighter.u.work != m->fighter && !soul_circle) ||
         speed.kind != CV_INT || speed.u.i < INT16_MIN || speed.u.i > INT16_MAX)
         return rr_unknown("unknown dir_move arguments");
-    CalcVal dir = routine_run_work_get(m->fighter, calc_sym("dir"));
-    CalcVal px = rrf_fget(m, m->fighter, "pos.x");
-    CalcVal py = rrf_fget(m, m->fighter, "pos.y");
-    if (calc_set_has(m->fighter->poisoned, calc_sym("dir")) ||
+    RrWork *w=fighter.u.work;
+    CalcVal dir = routine_run_work_get(w, calc_sym("dir"));
+    CalcVal px = rrf_fget(m, w, "pos.x");
+    CalcVal py = rrf_fget(m, w, "pos.y");
+    if (calc_set_has(w->poisoned, calc_sym("dir")) ||
         dir.kind != CV_INT || dir.u.i < 0 || dir.u.i > 31 ||
         px.kind != CV_F32 || py.kind != CV_F32)
         return rr_unknown("unknown dir_move direction or position");
@@ -981,8 +991,8 @@ RrStatus rrf_preview_dir_move(RrMachine *m, CalcVal fighter, CalcVal speed)
     float s = (float)speed.u.i * 256.0f;
     float nx = px.u.f + s * preview_nlsin((uint16_t)(0x4000 - c)) * 1000.0f / 100000.0f / 256.0f * 1.6666666f;
     float ny = py.u.f + s * preview_nlsin(ang) * 1000.0f / 125000.0f / 256.0f * 2.142857f;
-    if ((st = rrf_fset(m, m->fighter, "pos.x", calc_f32(nx))) != RS_OK) return st;
-    return rrf_fset(m, m->fighter, "pos.y", calc_f32(ny));
+    if ((st = rrf_fset(m, w, "pos.x", calc_f32(nx))) != RS_OK) return st;
+    return rrf_fset(m, w, "pos.y", calc_f32(ny));
 }
 
 static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
@@ -995,7 +1005,9 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
     name = callee->s;
     bool web_aim = m->preview && m->data->char_id==0x0c && e->fn && !strcmp(e->fn->name,"pls0c_04_aim");
     bool optic_aim = m->preview_corner_whiff && m->data->char_id==0x06 && e->fn && !strcmp(e->fn->name,"super_start");
-    if ((web_aim || optic_aim) && !strcmp(name,"caldir_pos_256") && n->n==2) {
+    bool soul_aim = m->preview && m->data->char_id==0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
+        e->fn && !strcmp(e->fn->name,"shl36_04_init");
+    if ((web_aim || optic_aim || soul_aim) && !strcmp(name,"caldir_pos_256") && n->n==2) {
         const RrExpr *from=n->items[0], *to=n->items[1];
         CalcVal hand, target;
         if (from->kind!=RX_ADDR || to->kind!=RX_ADDR) return rr_unknown("unreviewed angle operands");
@@ -1005,6 +1017,12 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
             if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a->a,&target))!=RS_OK) return st;
             if (target.kind!=CV_WORK || !target.u.work->fx || strcmp(target.u.work->fx->stem,"pls0c_04"))
                 return rr_unknown("unknown swing aim target");
+        } else if (soul_aim) {
+            if (from->a->kind!=RX_MEM || strcmp(from->a->s,"pos") ||
+                to->a->kind!=RX_ID || strcmp(to->a->s,"v"))
+                return rr_unknown("unreviewed Soul Gem aim operands");
+            if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a,&target))!=RS_OK) return st;
+            if (target.kind!=CV_SCRATCH || !target.u.scratch->vector) return rr_unknown("unknown Soul Gem target vector");
         } else {
             if (from->a->kind!=RX_IDX || to->a->kind!=RX_IDX) return rr_unknown("unreviewed optic aim operands");
             if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a,&target))!=RS_OK) return st;
@@ -1849,10 +1867,14 @@ static RrStatus c_dir_spd_move(const RrCall *self, RrMachine *m, RrWork *w,
                                const CalcVal *a, size_t n, CalcVal *out)
 {
     (void)self;
-    if (!m->preview || m->data->char_id != 0x2a || w != m->fighter || n != 2 ||
+    bool soul = m->preview && m->data->char_id==0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
+        m->cur_func && !strcmp(m->cur_func,"shl36_04_init") && w->fx && w->fx->linked &&
+        !strcmp(w->fx->stem,"shl36_04") &&
+        routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(m->fighter));
+    if (!m->preview || (!soul && (m->data->char_id != 0x2a || w != m->fighter)) || n != 2 ||
         a[0].kind != CV_WORK || a[0].u.work != w || a[1].kind != CV_INT ||
         a[1].u.i < INT16_MIN || a[1].u.i > INT16_MAX ||
-        !m->cur_func || strcmp(m->cur_func,"lattack_spd_set"))
+        !m->cur_func || (!soul && strcmp(m->cur_func,"lattack_spd_set")))
         return rr_unknown("unreviewed dir_spd_move call");
     CalcVal dir = routine_run_work_get(w,calc_sym("dir"));
     CalcVal ax = rrf_fget(m,w,"acc.x"), ay = rrf_fget(m,w,"acc.y");

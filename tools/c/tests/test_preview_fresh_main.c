@@ -244,6 +244,7 @@ typedef struct { int id; const char *category, *label; } TypedRow;
 static int typed_row_char_override = -1;
 static bool typed_row_remove_strike_box;
 static bool typed_row_remove_coil_anim;
+static int typed_row_remove_soul_anim = -1;
 static bool build_typed_row(const TypedRow *row, MovePreview *p)
 {
     bool ok = false;
@@ -261,6 +262,8 @@ static bool build_typed_row(const TypedRow *row, MovePreview *p)
     FdPlDatCharData data = {0}; frame_data_from_char_data(row->id,&cd,&data);
     if (typed_row_remove_strike_box) frame_data_map_free(&data.omega_short_box);
     if (typed_row_remove_coil_anim) frame_data_map_set(&data.start, frame_data_ga_key(27,1), -1);
+    if (typed_row_remove_soul_anim >= 0)
+        frame_data_map_set(&data.start, frame_data_ga_key(27,typed_row_remove_soul_anim), -1);
     if (typed_row_char_override >= 0) data.char_id = typed_row_char_override;
     int found = 0;
     for (size_t i = 0; i < moves.n; i++) {
@@ -452,6 +455,28 @@ static void test_omega_strike_rows(void)
 /* The released Coil preview is the actual missed-catch route, not a
  * simulated directional throw of a captured victim. Both point strengths
  * and the assist must spawn, execute and free the linked chain. */
+static void test_soul_gem_lifecycle(void)
+{
+    TypedRow row={0x36,"Hypers","Soul Gem"};
+    MovePreview p={0};
+    CHECK(build_typed_row(&row,&p));
+    CHECK_INT_EQ(p.total,162);
+    CHECK_INT_EQ(p.spans.n,30);
+    CHECK(p.fresh_entry);
+    CHECK(move_preview_at(&p,p.total-1)!=NULL);
+    CHECK(!move_preview_at(&p,p.total));
+    move_preview_free(&p);
+    /* Missing either the hand's six trailing pieces or its activation
+     * circles must reject the route, even if the fighter can still end. */
+    const int required[]={15,20};
+    for (size_t i=0;i<sizeof required/sizeof *required;i++) {
+        typed_row_remove_soul_anim=required[i];
+        CHECK(!build_typed_row(&row,&p));
+        move_preview_free(&p);
+    }
+    typed_row_remove_soul_anim=-1;
+}
+
 static void test_omega_coil_rows(void)
 {
     const struct { const char *category, *label; int ticks, spans, first; } cases[] = {
@@ -1106,6 +1131,7 @@ void suite_preview_fresh_main(void)
     test_death_bite_row();
     test_omega_strike_rows();
     test_omega_coil_rows();
+    test_soul_gem_lifecycle();
     test_mystic_smash_homing();
     test_king_combo_reset();
 }

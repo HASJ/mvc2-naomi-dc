@@ -1020,6 +1020,18 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
         }
         return rr_unknown("coil tail pointer has no live owner");
     }
+    /* SHL36_04_LOCAL_W::pl_w holds the owning point fighter,
+     * shared by the hand, root and six trailing parts. */
+    if (m->preview && m->data->char_id == 0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
+        m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl36_04") &&
+        obj.kind == CV_LOCAL && !strcmp(name,"pl_w") && v.kind == CV_WORK && v.u.work == m->fighter) {
+        for (RrWork *w=m->fx->top[RRX_W_SHL]; w; w=w->fx->behind)
+            if (w->fx->linked && !strcmp(w->fx->stem,"shl36_04") && w->fx->own == obj.u.local->work) {
+                calc_map_set(obj.u.local->work->local,name,v);
+                return RS_OK;
+            }
+        return rr_unknown("Soul Gem owner overlay is not live");
+    }
     if (obj.kind == CV_LOCAL || routine_run_is_scratch(obj) || routine_run_is_vssys(obj)) {
         return routine_run_obj_set(m, obj, name, v);
     }
@@ -1553,6 +1565,9 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (m->preview &&
             ((m->data->char_id == 0x10 && !strcmp(m->cur_func, "crouch_kick_move")) ||
              (m->data->char_id == 0x0c && !strcmp(m->cur_func, "pls0c_04_show")) ||
+             /* shl36_04_move: the clock selects only the palette. */
+             (m->data->char_id == 0x36 && m->preview_wall_target && m->entry &&
+              !strcmp(m->entry,"sp_soul") && !strcmp(m->cur_func,"shl36_04_move")) ||
              /* s_pl14.c:enou_rush 2381-2383: the clock only picks the rush's colour
               * entry and gates one dust_set; neither is read back by the move. */
              (m->preview_giant == 3 && !strcmp(m->cur_func, "enou_rush"))) &&
@@ -2492,6 +2507,43 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         if (st == RS_OK) *out = calc_int(end);
         return st;
     }
+    if (m->preview && m->data->char_id == 0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
+        (!strcmp(name,"ef_char_set") || !strcmp(name,"ef_char_move")) && m->fx && m->fx->cur_file) {
+        bool set = !strcmp(name,"ef_char_set");
+        if (n != (set ? 3u : 1u) || args[0].kind != CV_WORK ||
+            !args[0].u.work->fx || !args[0].u.work->fx->linked)
+            return rr_unknown("Soul Gem effect animation requires live work");
+        RrWork *ew=args[0].u.work;
+        bool circle=!strcmp(ew->fx->stem,"pls36_03") && !strcmp(m->fx->cur_file->stem,"pls36_03") &&
+            routine_run_val_eq(routine_run_work_get(ew,calc_sym("master_w")),routine_run_val_work(m->fighter)) &&
+            routine_run_val_eq(routine_run_work_get(ew,calc_sym("type")),calc_int(6));
+        CalcVal master=routine_run_work_get(ew,calc_sym("master_w"));
+        CalcVal type=routine_run_work_get(ew,calc_sym("type"));
+        bool part=!strcmp(ew->fx->stem,"shl36_04") && !strcmp(m->fx->cur_file->stem,"shl36_04") &&
+            master.kind==CV_WORK && master.u.work->fx && master.u.work->fx->linked &&
+            !strcmp(master.u.work->fx->stem,"shl36_04") &&
+            routine_run_val_eq(routine_run_work_get(master.u.work,calc_sym("master_w")),routine_run_val_work(m->fighter)) &&
+            type.kind==CV_INT && type.u.i>=2 && type.u.i<=7;
+        if (!circle && !part) return rr_unknown("Soul Gem animation outside reviewed hand parts/circles");
+        if (set) {
+            int64_t idx, anim=circle?20:15;
+            if (!routine_run_val_eq(args[1],calc_int(27)) || !routine_run_val_eq(args[2],calc_int(anim)) ||
+                !frame_data_map_get(&m->data->start,frame_data_ga_key(27,anim),&idx) ||
+                idx<0 || (uint64_t)idx>=m->data->rows.n || !m->data->rows.v[idx].is_ef)
+                return rr_unknown("Soul Gem effect requires the source short animation rows");
+            size_t saved=m->states.n;
+            RrStatus st=rr_char_set(m,ew,27,anim,0);
+            m->states.n=saved;
+            *out=calc_none();
+            return st;
+        }
+        if (ew->cur<0 || (uint64_t)ew->cur>=m->data->rows.n || !m->data->rows.v[ew->cur].is_ef)
+            return rr_unknown("Soul Gem effect has no short animation row");
+        int64_t end;
+        RrStatus st=rr_char_move(m,ew,&end);
+        if(st==RS_OK)*out=calc_int(end);
+        return st;
+    }
     if (m->preview && m->data->char_id == 0x17 && m->entry &&
         !strcmp(m->entry,"sp_timeflip") &&
         (!strcmp(name,"ef_char_set") || !strcmp(name,"ef_char_move"))) {
@@ -2867,6 +2919,11 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         return RS_OK;
     }
     /* o_sub1.c:dir_move, Cajun Strike's fall only (s_pl28.c:1604). */
+    if (m->preview && m->data->char_id == 0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
+        n == 2 && !strcmp(name,"dir_move") && !strcmp(m->cur_func,"pls36_03_move")) {
+        *out=calc_none();
+        return rrf_preview_dir_move(m,args[0],args[1]);
+    }
     if (m->preview && m->preview_corner_whiff && m->data->char_id == 0x28 && n == 2 &&
         !strcmp(name, "dir_move") && m->entry && !strcmp(m->entry, "sp_strike") &&
         !strcmp(m->cur_func, "strike_fall"))
@@ -3586,6 +3643,7 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
             if (!strcmp(ty,"SHL30_01_VEC2") || (m->preview_throw_air && m->data->char_id==0x11 &&
                 (!strcmp(m->cur_func,"jump_p_set") || !strcmp(m->cur_func,"nml_catch_init"))) ||
                 (m->preview && m->data->char_id==0x0c && !strcmp(m->cur_func,"pls0c_04_aim")) ||
+                (m->preview && m->data->char_id==0x36 && !strcmp(m->cur_func,"shl36_04_init")) ||
                 (m->preview_corner_whiff && m->data->char_id==0x06 && !strcmp(m->cur_func,"super_start"))) {
                 if (strchr(part,'[')) {
                     if (!strstr(part,"[2]")) {

@@ -295,6 +295,21 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             }
         }
         if (st == RS_MOVE_END) {
+            if (m->preview && m->data->char_id == 0x36 && !strcmp(entry,"sp_soul")) {
+                const char *stems[]={"shl36_04","pls36_03"};
+                for (size_t s=0;s<sizeof stems/sizeof *stems;s++) {
+                    CalcSym stem=calc_sym(stems[s]);
+                    bool spawned=false;
+                    if (!m->fx || calc_set_has(m->fx->lost,stem))
+                        return rr_unknown("Soul Gem hand or circle lifecycle was lost");
+                    for (size_t i=0;i<m->fx->spawned.n;i++)
+                        if (m->fx->spawned.v[i].stem==stem && m->fx->spawned.v[i].exact) spawned=true;
+                    if (!spawned) return rr_unknown("Soul Gem did not spawn its source effect");
+                    for (size_t i=0;i<=RRX_W_DM;i++)
+                        for (RrWork *w=m->fx->top[i];w;w=w->fx->behind)
+                            if (w->fx->stem==stem) return rr_unknown("Soul Gem still has live effect work at move end");
+                }
+            }
             if (m->preview_corner_whiff && m->data->char_id == 0x30 && !strcmp(entry,"pl30_sp_atck") &&
                 ((opts->assist_init && opts->assist_sp_type == 4) || (!opts->assist_init && opts->has_sp_type && opts->sp_type == 4))) {
                 /* Strike is modeled only if the real chain was created,
@@ -614,6 +629,31 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     }
     m = rr_machine_new(funcs, tables, consts, data, &opts, hooks);
     m->entry = calc_sym(entry);
+    if (opts.preview && opts.preview_fresh_entry && data->char_id == 0x36 &&
+        !strcmp(entry,"sp_soul") && !opts.assist_init && opts.airborne == 0 &&
+        opts.has_sp_type && opts.sp_type == 6 && opts.has_facing &&
+        (opts.facing == 0 || opts.facing == 1)) {
+        /* pl_data_tbl.c:150-152 ordinary round-opening positions,
+         * with an unchanged standing Ryu as the target. Size comes
+         * from the same body table used by player setup. */
+        float x=(opts.facing ? -128.0f : 128.0f)*1.6666666f;
+        CharPropsInts body={0}; SrcPatchErr err={0};
+        if (!char_props_table_values(m->preview_source_root,"src/chrdef.c","pl_size_tbl",&body,&err) || body.n!=59*4)
+            st=rr_unknown("Soul Gem requires the rival body table");
+        else {
+            m->preview_wall_target=routine_run_work_new(m->arena,calc_sym("soul_rival"),NULL);
+            VEC_PUSH(&m->works,m->preview_wall_target);
+            calc_map_set(m->fighter->fields,calc_sym("team_no"),calc_int(0)); /* pl_sub.c:130,149 */
+            calc_map_set(m->preview_wall_target->fields,calc_sym("pl_type"),calc_int(0));
+            calc_map_set(m->preview_wall_target->fields,calc_sym("size_top"),calc_int(body.v[0]));
+            st=rrf_fset(m,m->fighter,"pos.x",calc_f32(x));
+            if(st==RS_OK) st=rrf_fset(m,m->preview_wall_target,"pos.x",calc_f32(-x));
+            if(st==RS_OK) st=rrf_fset(m,m->preview_wall_target,"pos.y",calc_f32(0.0f));
+            if(st==RS_OK) st=rrf_fset(m,m->fighter,"pos.y",calc_f32(0.0f));
+            if(st==RS_OK) st=rrf_fset(m,m->fighter,"ground_y",calc_f32(0.0f));
+        }
+        VEC_FREE(&body); src_patch_err_free(&err);
+    }
     if (opts.preview && opts.preview_giant && data->char_id == 0x14 && !opts.assist_init &&
         !strcmp(entry,"sp_enou") && opts.has_sp_type && opts.sp_type == 7 &&
         opts.has_routine_2 && opts.routine_2 == 1 && opts.preview_giant <= 3 &&
