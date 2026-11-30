@@ -761,6 +761,31 @@ static void test_15_own_air_dash_tables_and_flight(void)
     }
 }
 
+static void test_coil_drain_round_trip(void)
+{
+    const char *ids[] = {"coil:health_gain","coil:health_loss","coil:meter_gain","coil:meter_loss"};
+    const int values[] = {1,2,1,2};
+    char *tmp = temp_repo(0x30,"coil_drain");
+    Snap base = snapshot(tmp,0x30);
+    for (int i=0;i<4;i++) {
+        CHECK(const_val(tmp,0x30,ids[i]) == values[i]);
+        OK(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(0),&W,&E));
+        CHECK(const_val(tmp,0x30,ids[i]) == 0);
+        for (int j=0;j<4;j++) if (i!=j) CHECK(const_val(tmp,0x30,ids[j]) == values[j]);
+        OK(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(144),&W,&E));
+        CHECK(const_val(tmp,0x30,ids[i]) == 144);
+        OK(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(values[i]),&W,&E));
+        REFUSED(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(-1),&W,&E));
+        REFUSED(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(145),&W,&E));
+        REFUSED(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_FLOAT(1.5),&W,&E));
+    }
+    Snap now = snapshot(tmp,0x30);
+    CHECK_SNAP_SAME(&now,&base);
+    snap_free(&now);
+    snap_free(&base);
+    free(tmp);
+}
+
 /* ---- test_copied_tables.py ---- */
 
 static void check_table(const char *name, const int *want, size_t n)
@@ -801,6 +826,7 @@ void suite_char_props(void)
     test_13_hex_and_crlf_are_kept();
     test_14_constant_round_trip();
     test_15_own_air_dash_tables_and_flight();
+    test_coil_drain_round_trip();
     test_knock_back_tables_match_chrdef();
     strlist_free(&W);
     src_patch_err_free(&E);

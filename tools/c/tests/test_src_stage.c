@@ -246,6 +246,48 @@ static void test_20_stage_op_preflight_commit(void)
     free(tmp);
 }
 
+static void test_coil_drain_staging(void)
+{
+    char *tmp = cp_temp_repo(0x30,"coil_drain"), *file = backup_git_path_join(tmp,"src/shl30_01.c");
+    SrcStage stage;
+    SrcOp op = SRC_OP("prop","coil:health_loss");
+    size_t n;
+    unsigned char *original = read_all(file,&n);
+    CharProps cp = {0};
+    CHECK(src_stage_open(&stage,tmp,0x30,&E));
+    op.has_value = true;
+    op.value = CHAR_PROPS_INT(7);
+    CHECK(src_stage_apply(&stage,&op,&W,&E));
+    CHECK_INT_EQ(stage.ops.n,1);
+    CHECK(same_file(file,original,n));
+    CHECK(src_stage_properties(&stage,&cp,&E));
+    const CharConstant *c = char_props_constant(&cp,"coil:health_loss");
+    CHECK(c && c->value == 7);
+    char_props_free(&cp);
+    StrList backup = src_stage_backup_files(&stage);
+    CHECK_INT_EQ(backup.n,1);
+    CHECK_STR_EQ(only(&backup),file);
+    strlist_free(&backup);
+    op.value = CHAR_PROPS_INT(145);
+    CHECK(!src_stage_apply(&stage,&op,&W,&E));
+    src_patch_err_free(&E);
+    CHECK_INT_EQ(stage.ops.n,1);
+    CHECK(src_stage_preflight(&stage,&E));
+    CHECK(src_stage_commit(&stage,&W,&E));
+    CHECK(!same_file(file,original,n));
+    CHECK(src_stage_reset(&stage,NULL,0,&E));
+    CHECK(src_stage_properties(&stage,&cp,&E));
+    c = char_props_constant(&cp,"coil:health_loss");
+    CHECK(c && c->value == 7);
+    char_props_free(&cp);
+    src_stage_close(&stage);
+    char_props_clear_cache();
+    free(original);
+    free(file);
+    rm_tree(tmp);
+    free(tmp);
+}
+
 /* ---- test_frame_data.py ---- */
 
 static void test_the_stage_reads_its_mirror(void)
@@ -790,6 +832,7 @@ void suite_src_stage(void)
     test_stage_files_and_the_mirror();
     test_describe_and_refusals();
     test_20_stage_op_preflight_commit();
+    test_coil_drain_staging();
     test_the_stage_reads_its_mirror();
     test_25_stage_preflight_backup_commit_on_a_scratch_repo();
     test_timer_op_and_a_refusal_stages_nothing();

@@ -1304,6 +1304,73 @@ static bool cp_flight_constants(const char *root, int64_t char_id, CharProps *cp
     return true;
 }
 
+/* The two branches of shl30_01_dm share their amounts between ground,
+ * air and assist Coil. Match the complete routine, not an arbitrary
+ * call to the same engine function elsewhere in the source. */
+static const char *const coil_drain_file = "src/shl30_01.c";
+static const struct {
+    const char *id, *name, *unit, *desc;
+} coil_drain_fields[] = {
+    {"coil:health_gain", "Punch: health restored", "HP units/event",
+     "Health restored to Omega Red each drain event (limited by recoverable health)."},
+    {"coil:health_loss", "Punch: victim health lost", "HP units/event",
+     "Health removed from the held opponent each drain event."},
+    {"coil:meter_gain", "Kick: meter gained", "gauge units/event",
+     "Hyper meter added to Omega Red's team each drain event."},
+    {"coil:meter_loss", "Kick: victim meter lost", "gauge units/event",
+     "Hyper meter removed from the victim's team each drain event."},
+};
+
+static PyReMatch *coil_drain_match(const char *masked)
+{
+    return pyre_search(pyre_cached(
+        "static\\s+void\\s+shl30_01_dm\\s*\\(\\s*PLAYER_WORK\\s*\\*ew\\s*,\\s*"
+        "SHL30_01_LOCAL_W\\s*\\*lw\\s*,\\s*PLAYER_WORK\\s*\\*pl_w\\s*\\)\\s*\\{\\s*"
+        "if\\s*\\(\\s*pl_w->routine_2\\s*==\\s*9\\s*\\)\\s*\\{\\s*"
+        "vital_add\\s*\\(\\s*pl_w\\s*,\\s*(0|[1-9][0-9]*)\\s*\\)\\s*;\\s*"
+        "hold_damage\\s*\\(\\s*pl_w->catch_w\\s*,\\s*-(0|[1-9][0-9]*)\\s*\\)\\s*;\\s*\\}\\s*"
+        "else\\s*\\{\\s*pl_gauge_add\\s*\\(\\s*pl_w\\s*,\\s*(0|[1-9][0-9]*)\\s*\\)\\s*;\\s*"
+        "pl_gauge_add\\s*\\(\\s*pl_w->catch_w\\s*,\\s*-(0|[1-9][0-9]*)\\s*\\)\\s*;\\s*\\}\\s*\\}", 0),
+        masked, 0, PYRE_END);
+}
+
+static bool cp_coil_drain(const char *root, CharProps *cp, SrcPatchErr *err)
+{
+    const char *text, *masked;
+    if (!cp_file(root, coil_drain_file, &text, &masked, err)) return false;
+    PyReMatch *m = coil_drain_match(masked);
+    if (!m) {
+        add_ro(cp, "Carbonadium Coil", "Drain amounts", coil_drain_file, 0,
+            "shl30_01_dm", "Unrecognized drain routine",
+            "The original two literal drain branches must be present to edit these amounts safely.");
+        return true;
+    }
+    int64_t amounts[4];
+    for (int i = 0; i < 4; i++) {
+        char *g = pyre_m_group(m,i+1);
+        bool ok = util_py_int(g,10,&amounts[i]) && amounts[i] >= 0 && amounts[i] <= 144;
+        free(g);
+        if (!ok) {
+            pyre_match_free(m);
+            add_ro(cp, "Carbonadium Coil", "Drain amounts", coil_drain_file, 0,
+                "shl30_01_dm", "Drain value outside safe range",
+                "Amounts must be integer magnitudes from zero to 144 units per event.");
+            return true;
+        }
+    }
+    for (int i = 0; i < 4; i++) {
+        char *expr = pyre_m_group(m,i+1);
+        add_const(cp, util_xstrdup(coil_drain_fields[i].id), "Carbonadium Coil",
+            util_xstrdup(coil_drain_fields[i].name), coil_drain_file,
+            cp_line_of(masked,(size_t)pyre_m_start(m,i+1)), "shl30_01_dm",
+            expr, (double)amounts[i], true, coil_drain_fields[i].unit,
+            util_xstrdup(coil_drain_fields[i].desc), "coil_drain", "");
+        free(expr);
+    }
+    pyre_match_free(m);
+    return true;
+}
+
 /* ---------------------------------------------------------------------------
  * The reader
  * --------------------------------------------------------------------------- */
@@ -1345,7 +1412,8 @@ static bool cp_read(const char *root, int64_t char_id, CharProps *cp, SrcPatchEr
     }
     free(path);
     free(rel);
-    return ok && cp_flight_constants(root, char_id, cp, err);
+    return ok && cp_flight_constants(root, char_id, cp, err) &&
+        (char_id != 0x30 || cp_coil_drain(root, cp, err));
 }
 
 bool char_props_read_character(const char *root, int64_t char_id, CharProps *out, SrcPatchErr *err)
@@ -1518,6 +1586,32 @@ static bool cp_set_constant(const char *root, const CharConstant *c, const char 
     SrcPatchEdits edits = {0};
     if (!cp_file(root, c->file, &text, &masked, err)) return false;
     path = backup_git_path_join(root, c->file);
+    if (!strcmp(c->kind, "coil_drain")) {
+        double amount = num_float(value);
+        int field = -1;
+        for (int j = 0; j < 4; j++)
+            if (!strcmp(const_id,coil_drain_fields[j].id)) field = j;
+        if (field < 0 || !isfinite(amount) || amount != trunc(amount) || amount < 0 || amount > 144) {
+            src_patch_fail(err, "%s: enter a whole number from 0 to 144 units per drain event", c->name);
+            goto done;
+        }
+        m = coil_drain_match(masked);
+        if (!m) {
+            src_patch_fail(err, "Carbonadium Coil drain routine changed; read the properties again");
+            goto done;
+        }
+        char *old = pyre_m_group(m,field+1);
+        if (strcmp(old,c->expr)) {
+            src_patch_fail(err, "Carbonadium Coil drain amount changed; read the properties again");
+        } else {
+            char *repl = xprintf("%lld",(long long)amount);
+            ok = write_edit(path,text,(size_t)pyre_m_start(m,field+1),(size_t)pyre_m_end(m,field+1),repl,written,err);
+            free(repl);
+        }
+        free(old);
+        pyre_match_free(m);
+        goto done;
+    }
     if (!strcmp(c->kind, "table")) {
         StrList parts = util_py_split(const_id, ":");
         CpTable t;
@@ -1713,6 +1807,7 @@ StrList char_props_files_for(int64_t char_id)
     for (int i = 0; i < 3; i++) strlist_push(&l, char_props_src_files[i]);
     for (int i = 0; i < 6; i++) strlist_push(&l, char_props_read_site_files[i]);
     strlist_push(&l, own);
+    if (char_id == 0x30) strlist_push(&l, coil_drain_file);
     free(own);
     return l;
 }

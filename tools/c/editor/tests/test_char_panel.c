@@ -1045,6 +1045,29 @@ static void test_char_refreshing_guard_and_rebuild_hygiene(void)
     app_test_close(app, &errors);
 }
 
+static void test_coil_drain_fields(void)
+{
+    OPEN();
+    CHECK(field(app,"coil:health_gain") == NULL);
+    app_test_load_char(app,0x30);
+    CHECK_STR_EQ(value_of(app,"coil:health_gain"),"1");
+    CHECK_STR_EQ(value_of(app,"coil:health_loss"),"2");
+    CHECK_STR_EQ(value_of(app,"coil:meter_gain"),"1");
+    CHECK_STR_EQ(value_of(app,"coil:meter_loss"),"2");
+    type_value(app,"coil:health_loss","7");
+    CHECK(staged_constant(app,"coil:health_loss") == 7);
+    CHECK(staged_constant(app,"coil:health_gain") == 1);
+    CHECK(staged_constant(app,"coil:meter_loss") == 2);
+    size_t ops = app->src_stage->ops.n;
+    type_value(app,"coil:meter_loss","145");
+    CHECK_INT_EQ(app->src_stage->ops.n,ops);
+    CHECK(staged_constant(app,"coil:meter_loss") == 2);
+    type_value(app,"coil:meter_gain","1.5");
+    CHECK_INT_EQ(app->src_stage->ops.n,ops);
+    CHECK(staged_constant(app,"coil:meter_gain") == 1);
+    app_test_close(app,&errors);
+}
+
 /* ---- the suite ---- */
 
 /* every stage file of Ryu, one after the other */
@@ -1091,6 +1114,7 @@ void suite_char_panel(void)
     test_char_groups_are_created_in_reading_order();
     test_jump_summary_edge_cases();
     test_char_refreshing_guard_and_rebuild_hygiene();
+    test_coil_drain_fields();
     char *after = real_sources();
     CHECK(!strcmp(before, after)); /* no test changed the real src/ */
     free(before);

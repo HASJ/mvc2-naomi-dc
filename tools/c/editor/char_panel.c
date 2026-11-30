@@ -335,7 +335,7 @@ bool app_char_field_op(App *app, const char *ident, SrcOp *op)
         return true;
     }
     const CharConstant *c = f->cnst;
-    bool frames = !strcmp(c->kind, "frames");
+    bool frames = !strcmp(c->kind, "frames") || !strcmp(c->kind, "coil_drain");
     const char *text = tkc_var_get(app->tk, f->var);
     int64_t whole = 0;
     double v = 0.0;
@@ -421,15 +421,16 @@ static void char_const_field(App *app, const char *parent, const CharConstant *c
     char *value = pyfloat_format(c->value, "g");
     tkc_var_set(tk, var, value);
     free(value);
-    bool whole = !strcmp(c->kind, "frames");
-    const char *spin = TKW(tk, "ttk::spinbox", parent, "spin", "-from", whole ? "1" : "0", "-to",
-                           whole ? "32767" : "999", "-increment", whole ? "1" : "0.1", "-width", "9",
+    bool drain = !strcmp(c->kind, "coil_drain");
+    bool whole = drain || !strcmp(c->kind, "frames");
+    const char *spin = TKW(tk, "ttk::spinbox", parent, "spin", "-from", whole && !drain ? "1" : "0", "-to",
+                           drain ? "144" : whole ? "32767" : "999", "-increment", whole ? "1" : "0.1", "-width", "9",
                            "-textvariable", var);
     grid_at(tk, spin, row, col, 1);
     TKC(tk, "grid", "configure", spin, "-padx", "2", "-pady", "1", "-sticky", "w");
     AppCharField *f = new_field(app, c->id, var, spin);
     f->cnst = c;
-    f->field = app_wire(app, spin, var, on_char_commit, f, true, whole ? 1 : 0, whole ? 32767 : 999, c->name,
+    f->field = app_wire(app, spin, var, on_char_commit, f, true, whole && !drain ? 1 : 0, drain ? 144 : whole ? 32767 : 999, c->name,
                         !whole, true);
     char *tip = const_tip(c);
     tooltip_attach(app->tips, spin, tip);
@@ -693,6 +694,12 @@ static void build_panel(App *app, const CharProps *cp)
     build_air_limits(app, cp);
     build_air_dash(app, cp);
     build_dash_flight(app, cp);
+    if (cp->char_id == 0x30) {
+        const char *coil = char_group(app, "Carbonadium Coil", false);
+        int r = const_rows(app, coil, cp, "Carbonadium Coil", 0);
+        muted(app, coil, "Shared by ground, air and assist Coil. Amounts per drain event, not per frame. "
+              "144 units = a full health bar or one meter level.", "char_hint", r, 0, 4);
+    }
 
     const char *f = char_group(app, "Body", false);
     for (int r = 0; r < 9; r++) {
