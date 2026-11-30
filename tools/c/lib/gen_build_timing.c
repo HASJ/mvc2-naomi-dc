@@ -1322,6 +1322,7 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
     if (!data || !opts.use_run || !routine_run_on) return false;
     GenState lightning_states[] = {{22,0,false},{22,7,false},{21,20,false}};
     GenState samurai_states[2];
+    GenState omega_states[2];
     GenState smash_states[] = {{21,3,false},{21,6,false},{21,7,false},{21,11,false},{21,9,false},{21,5,false}};
     /* smash_init selects ground startup 3 indirectly, before smash_start
      * selects 6. Preserve the strict catalog's literal state scan. */
@@ -1453,6 +1454,32 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
         first = (FdGA){strike_state.group, strike_state.anim};
         entry = calc_sym("pl38_sp_atck");
         goto run;
+    }
+    if (opts.preview && data->char_id == 0x30 && opts.level.present &&
+        n_states == 2 && states[0].effect && states[1].effect &&
+        states[0].group == 27 && states[0].anim == 10 &&
+        states[1].group == 27 && states[1].anim == 11 &&
+        !opts.presses && !opts.held_switch &&
+        ((!opts.assist_macro && opts.sp_type.present && opts.routine_2.present && !opts.routine_2.value &&
+          ((!opts.airborne && opts.sp_type.value == 2 && (opts.level.value == 1 || opts.level.value == 2)) ||
+           (opts.airborne && opts.sp_type.value == 3 && (opts.level.value == 2 || opts.level.value == 3)))) ||
+         (opts.assist_macro && !strcmp(opts.assist_macro,"pl30_sp_coil") && opts.assist_personal == 0 &&
+          !opts.airborne && opts.level.value == 2))) {
+        /* s_pl30.c:1193-1195,1382-1384: the literal catalog scan only
+         * found effect states. Validate the real startup and miss-table
+         * selections executed by the original coil dispatcher. */
+        int anim = (opts.airborne ? 0x14 : 0) + 2 * (int)opts.level.value;
+        omega_states[0] = (GenState){21,anim,false};
+        omega_states[1] = (GenState){21,anim+1,false};
+        states = omega_states;
+        n_states = 2;
+        if (!opts.assist_macro) {
+            cs = load_char_src(0x30);
+            entry = calc_sym("pl30_sp_atck");
+            if (!cs || !smap_get(&cs->src->funcs,entry,NULL)) return false;
+            first = (FdGA){21,anim};
+            goto run;
+        }
     }
     if (opts.preview && data->char_id == 0x30 && !opts.assist_macro && opts.preview_corner_whiff &&
         opts.preview_fresh_entry && !opts.airborne && opts.sp_type.present && opts.sp_type.value == 4 &&

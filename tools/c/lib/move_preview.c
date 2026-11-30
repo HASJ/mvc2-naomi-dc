@@ -382,6 +382,21 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         opts.sp_type = (GenOptionalInt){true, 4};
         opts.routine_2 = (GenOptionalInt){true, 0};
     }
+    /* s_pl30.c:coil_ck/jcoil_ck select the public dispatcher's 2/3
+     * entries. The recipe already contains the remapped attack level. */
+    if (data->char_id == 0x30 && !opts.sp_type.present && key &&
+        pyjson_type(key) == PYJSON_STRING && !strcmp(pyjson_get_str(kind),"spec") &&
+        opts.level.present && row->input &&
+        ((!opts.airborne && !strcmp(pyjson_get_str(key),"sp_coil") &&
+          ((!strcmp(row->input,"236+LP") && opts.level.value == 2) ||
+           (!strcmp(row->input,"236+HP") && opts.level.value == 1))) ||
+         (opts.airborne && !strcmp(pyjson_get_str(key),"sp_jcoil") &&
+          ((!strcmp(row->input,"air 236+LK") && opts.level.value == 2) ||
+           (!strcmp(row->input,"air 236+HK") && opts.level.value == 3))))) {
+        opts.sp_type = (GenOptionalInt){true, opts.airborne ? 3 : 2};
+        opts.routine_2 = (GenOptionalInt){true, 0};
+        opts.preview_fresh_entry = true;
+    }
     opts.preview_kouryuu = kouryuu && !row->states.n;
     opts.preview_strike = strike && !row->states.n;
     if (opts.preview_kouryuu || opts.preview_strike) opts.preview_fresh_entry = true;
@@ -394,6 +409,7 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         }
         opts.assist_macro = pyjson_get_str(macro);
         opts.assist_personal = (int)personal.value;
+        if (data->char_id == 0x30 && !strcmp(opts.assist_macro,"pl30_sp_coil") && opts.assist_personal == 0) opts.preview_fresh_entry = true;
         if (data->char_id == 0x2f &&
             ((!strcmp(opts.assist_macro,"pl2f_sp_rapid") && opts.assist_personal == 0) ||
              (!strcmp(opts.assist_macro,"pl2f_sp_shuriken") && opts.assist_personal == 1)))

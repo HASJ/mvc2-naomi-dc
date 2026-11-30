@@ -867,6 +867,11 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         }
         /* These chains traverse the same live list maintained by work_get/free. */
         if (m->preview && m->data->char_id == 0x30 && w->fx && w->fx->linked &&
+            !strcmp(w->fx->stem,"shl30_01") && !strcmp(name,"frame_box_tbl")) {
+            *out = routine_run_val_opaque(routine_run_opaque_new(m->arena,calc_sym("coil_frame_box_table")));
+            return RS_OK;
+        }
+        if (m->preview && m->data->char_id == 0x30 && w->fx && w->fx->linked &&
             !strcmp(w->fx->stem,"shl30_03") && !strcmp(name,"frame_box_tbl")) {
             *out = routine_run_val_opaque(routine_run_opaque_new(m->arena,calc_sym("strike_frame_box_table")));
             return RS_OK;
@@ -884,10 +889,24 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         }
         if (m->preview && w->fx && w->fx->linked &&
             (!strcmp(w->fx->stem,"pls0e_01") || !strcmp(w->fx->stem,"pls0c_04") ||
-             (m->data->char_id == 0x30 && !strcmp(w->fx->stem,"shl30_03"))) &&
+             (m->data->char_id == 0x30 && (!strcmp(w->fx->stem,"shl30_03") || !strcmp(w->fx->stem,"shl30_01")))) &&
             (!strcmp(name,"before_w") || !strcmp(name,"behind_w"))) {
             RrWork *neighbor = !strcmp(name,"before_w") ? w->fx->before : w->fx->behind;
             *out = neighbor ? routine_run_val_work(neighbor) : calc_int(0);
+            return RS_OK;
+        }
+        /* shl30_01_end frees each of the 14 parts before walking its
+         * retained behind pointer. Only the same head's live parts
+         * may be reached through this otherwise dead node. */
+        if (m->preview && m->data->char_id == 0x30 && w->fx && !w->fx->linked &&
+            !strcmp(w->fx->stem,"shl30_01") && !strcmp(name,"behind_w") &&
+            m->cur_func && !strcmp(m->cur_func,"shl30_01_end")) {
+            RrWork *next = w->fx->behind;
+            CalcVal head = routine_run_work_get(w,calc_sym("master_w"));
+            if (!next || !next->fx || !next->fx->linked || strcmp(next->fx->stem,"shl30_01") ||
+                head.kind != CV_WORK || !routine_run_val_eq(head,routine_run_work_get(next,calc_sym("master_w"))))
+                return rr_unknown("Coil free traversal left its chain");
+            *out = routine_run_val_work(next);
             return RS_OK;
         }
         *out = routine_run_work_get(w, name);
@@ -904,6 +923,19 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         *out = calc_int(box);
         return RS_OK;
     }
+    if (m->preview && m->data->char_id == 0x30 && obj.kind == CV_OPAQUE &&
+        !strcmp(obj.u.opaque->label,"shl30_01_char") && !strcmp(name,"frame_box_no") &&
+        m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl30_01")) {
+        /* shl30_01.c:109: the dedicated collision record, not the short sprite row.
+         * Before 94c6b82 flattened CHAR_DATA's byte array into named fields,
+         * its third initializer was the Uint16 frame_box_no at offset 0x12. */
+        PyReMatch *match = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_01_char\\s*=\\s*\\{\\s*0\\s*,\\s*\\{\\s*0\\s*\\}\\s*,\\s*0x2e\\s*\\}",0),
+            m->fx->cur_file->stripped,0,PYRE_END);
+        if (!match || m->data->frame_boxes.n <= 0x2e) { pyre_match_free(match); return rr_unknown("unreviewed Coil collision record"); }
+        pyre_match_free(match);
+        *out = calc_int(0x2e);
+        return RS_OK;
+    }
     if (obj.kind == CV_LOCAL || routine_run_is_scratch(obj) || routine_run_is_vssys(obj)) {
         return routine_run_obj_get(m, obj, name, out);
     }
@@ -917,6 +949,12 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
         if (m->preview && m->data->char_id == 0x30 && obj.u.work->fx && obj.u.work->fx->linked &&
             !strcmp(obj.u.work->fx->stem,"shl30_03") && !strcmp(name,"cg_adrs") &&
             v.kind == CV_OPAQUE && !strcmp(v.u.opaque->label,"shl30_03_char")) {
+            calc_map_set(obj.u.work->fields,name,v);
+            return RS_OK;
+        }
+        if (m->preview && m->data->char_id == 0x30 && obj.u.work->fx && obj.u.work->fx->linked &&
+            !strcmp(obj.u.work->fx->stem,"shl30_01") && !strcmp(name,"cg_adrs") &&
+            v.kind == CV_OPAQUE && !strcmp(v.u.opaque->label,"shl30_01_char")) {
             calc_map_set(obj.u.work->fields,name,v);
             return RS_OK;
         }
@@ -970,8 +1008,10 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
      * obj_mtx overlay. Preserve only a same-chain live allocation. */
     if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
         obj.kind == CV_LOCAL && v.kind == CV_WORK && v.u.work->fx && v.u.work->fx->linked &&
-        !strcmp(m->fx->cur_file->stem,"shl30_03") && !strcmp(name,"tip_w") &&
-        !strcmp(v.u.work->fx->stem,"shl30_03")) {
+        ((!strcmp(m->fx->cur_file->stem,"shl30_03") && !strcmp(name,"tip_w") &&
+          !strcmp(v.u.work->fx->stem,"shl30_03")) ||
+         (!strcmp(m->fx->cur_file->stem,"shl30_01") && !strcmp(name,"last_w") &&
+          !strcmp(v.u.work->fx->stem,"shl30_01")))) {
         for (RrWork *w = m->fx->top[v.u.work->fx->kind]; w; w = w->fx->behind) {
             if (w->fx->own == obj.u.local->work && !strcmp(w->fx->stem,v.u.work->fx->stem)) {
                 calc_map_set(obj.u.local->work->local,name,v);
@@ -1449,6 +1489,13 @@ static RrStatus rr_assign(RrMachine *m, const RrExpr *n, CalcMap *vars, const CF
             if ((st = routine_run_compound(m, binop, old_b, v, &v)) != RS_OK) return st;
         }
         if ((st = routine_run_ev(m, target, vars, fn, &cur)) != RS_OK) return st;
+        /* shl30_01_head_wind uses two automatic ints as byte temporaries.
+         * Before a full assignment their high bits are never observable:
+         * the source masks them or assigns to Uint8 dir/wind_turn. */
+        if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+            !strcmp(m->fx->cur_file->stem,"shl30_01") && fn && !strcmp(fn->name,"shl30_01_head_wind") &&
+            !hi && target->kind == RX_ID && (!strcmp(target->s,"ang") || !strcmp(target->s,"turn")) &&
+            cur.kind == CV_NONE && !strcmp(op,"=")) cur = calc_int(0);
         if (cur.kind == CV_INT && v.kind == CV_INT) {
             int64_t nv = hi ? ((cur.u.i & 0x00FF) | ((v.u.i & 0xFF) << 8)) : ((cur.u.i & 0xFF00) | (v.u.i & 0xFF));
             if ((st = rr_store(m, target, calc_int(nv), vars, fn)) != RS_OK) return st;
@@ -1597,6 +1644,33 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         }
         if ((st = routine_run_ev(m, n->a, vars, fn, &base)) != RS_OK) return st;
         if ((st = routine_run_ev(m, n->b, vars, fn, &iv)) != RS_OK) return st;
+        /* shl30_01_init takes the first row and advances by level*4
+         * over the contiguous Sint16 offset records. Restrict the
+         * flattened extent to the two named arrays and their actual shape. */
+        if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+            !strcmp(m->fx->cur_file->stem,"shl30_01") && fn && !strcmp(fn->name,"shl30_01_init") &&
+            n->a->kind == RX_ID && (!strcmp(n->a->s,"shl30_01_ofs_a") || !strcmp(n->a->s,"shl30_01_ofs_b")) &&
+            n->b->kind == RX_NUM && n->b->num == 0 && iv.kind == CV_INT && iv.u.i == 0 &&
+            base.kind == CV_TBL && base.u.tbl->kind == 'i') {
+            const CItem *table = base.u.tbl->int_rows;
+            size_t rows = !strcmp(n->a->s,"shl30_01_ofs_a") ? 4 : 5;
+            if (!table || table->n != rows || table->pointer_bits != 16 || table->pointer_unsigned)
+                return rr_unknown("unexpected Coil offset table layout");
+            CItem *flat = calc_arena_alloc(m->arena,sizeof *flat);
+            CItem *items = calc_arena_alloc(m->arena,rows * 4 * sizeof *items);
+            for (size_t r = 0; r < rows; r++) {
+                const CItem *row = &table->items[r];
+                if (row->text || row->n != 4 || row->pointer_bits != 16 || row->pointer_unsigned)
+                    return rr_unknown("unexpected Coil offset row layout");
+                for (size_t c = 0; c < 4; c++) {
+                    if (!row->items[c].text) return rr_unknown("unexpected Coil offset component");
+                    items[r*4+c] = row->items[c];
+                }
+            }
+            *flat = (CItem){.items=items,.n=rows*4,.pointer_bits=16};
+            *out = make_int_tbl(m,flat);
+            return RS_OK;
+        }
         /* s_pl0c.c: sting_spd_set deliberately walks the two contiguous
          * four-component strength records of one phase on the target ABI.
          * Preserve that specific eight-element extent, not arbitrary
@@ -1680,6 +1754,11 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
                 m->fx->cur_file->stripped,0,PYRE_END);
             if (!decl) return rr_unknown("unreviewed Strike static collision record");
             pyre_match_free(decl);
+            *out = routine_run_val_opaque(routine_run_opaque_new(m->arena,inner->s));
+            return RS_OK;
+        }
+        if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+            !strcmp(m->fx->cur_file->stem,"shl30_01") && inner->kind == RX_ID && !strcmp(inner->s,"shl30_01_char")) {
             *out = routine_run_val_opaque(routine_run_opaque_new(m->arena,inner->s));
             return RS_OK;
         }
@@ -1893,6 +1972,13 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
         *out = b;
         return RS_OK;
     }
+    if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem,"shl30_01") && !strcmp(op,"+") &&
+        a.kind == CV_OPAQUE && !strcmp(a.u.opaque->label,"coil_frame_box_table") &&
+        b.kind == CV_INT && b.u.i == 0x2e && (uint64_t)b.u.i < m->data->frame_boxes.n) {
+        *out = b; /* Store a bounded index, never a host pointer. */
+        return RS_OK;
+    }
     if (a.kind == CV_GROUND || b.kind == CV_GROUND) {
         CalcVal other = a.kind == CV_GROUND ? b : a;
         if ((!strcmp(op, "==") || !strcmp(op, "!=")) && routine_run_val_eq(other, calc_int(ROUTINE_RUN_STANCE_AIR))) {
@@ -1908,6 +1994,14 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
         return RS_OK;
     }
     if (m->preview && (!strcmp(op, "==") || !strcmp(op, "!="))) {
+        if (m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+            !strcmp(m->fx->cur_file->stem,"shl30_01") && fn && !strcmp(fn->name,"shl30_01_follow") &&
+            a.kind == CV_WORK && b.kind == CV_WORK && a.u.work->fx && b.u.work->fx &&
+            a.u.work->fx->linked && b.u.work->fx->linked &&
+            !strcmp(a.u.work->fx->stem,"shl30_01") && !strcmp(b.u.work->fx->stem,"shl30_01")) {
+            *out = calc_int((a.u.work == b.u.work) == !strcmp(op,"=="));
+            return RS_OK;
+        }
         /* shl30_03.c:197: distinguish the chain's own live work callbacks
          * from another list entry. Both values are parsed function identities. */
         if (m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
@@ -2009,6 +2103,13 @@ static RrStatus rr_byte_of(RrMachine *m, const char *name, const RrExpr *arg, Ca
     RrStatus st;
     SmapVal tv;
     bool has_t = false;
+    if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem,"shl30_01") && fn && !strcmp(fn->name,"shl30_01_head_wind") &&
+        !strcmp(name,"LO_BYTE") && arg->kind == RX_ID && (!strcmp(arg->s,"ang") || !strcmp(arg->s,"turn"))) {
+        if ((st = routine_run_ev(m,arg,vars,fn,&v)) != RS_OK) return st;
+        *out = v.kind == CV_INT ? calc_int(routine_run_wrap(v.u.i & 255,8,true)) : calc_none();
+        return RS_OK;
+    }
     if (arg->kind != RX_MEM) return rr_unknown("%s of a value that is not a field", name);
     if ((st = routine_run_key(m, arg, vars, fn, &obj, &field_name)) != RS_OK) return st;
     if (routine_run_is_work(obj)) {
@@ -2334,7 +2435,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     /* pl_char.c:46-72: select the actual short effect row. The chain's
      * sprite selections are not fighter animation transitions. */
     if (m->preview && !strcmp(name, "ef_char_set2") && n == 4 && m->fx && m->fx->cur_file &&
-        !strcmp(m->fx->cur_file->stem, "shl30_03") &&
+        (!strcmp(m->fx->cur_file->stem, "shl30_03") || !strcmp(m->fx->cur_file->stem, "shl30_01")) &&
         args[0].kind == CV_WORK && args[0].u.work->fx && args[0].u.work->fx->linked &&
         !strcmp(args[0].u.work->fx->stem, m->fx->cur_file->stem)) {
         int64_t idx;
@@ -2344,16 +2445,51 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
             idx < 0 || (uint64_t)idx >= m->data->rows.n ||
             (uint64_t)args[3].u.i >= m->data->rows.n-(uint64_t)idx ||
             !m->data->rows.v[idx+args[3].u.i].is_ef)
-            return rr_unknown("Strike chain requires a known short effect row");
+            return rr_unknown("Omega chain requires a known short effect row");
         size_t saved = m->states.n;
         RrStatus st = rr_char_set(m,args[0].u.work,27,args[2].u.i,args[3].u.i);
         m->states.n = saved;
-        if (st == RS_OK) {
+        if (st == RS_OK && !strcmp(m->fx->cur_file->stem,"shl30_03")) {
             RrOpaque *ptr = routine_run_opaque_new(m->arena,calc_sym("strike_short_row"));
             ptr->row = args[0].u.work->cur;
             calc_map_set(args[0].u.work->fields,calc_sym("cg_adrs"),routine_run_val_opaque(ptr));
         }
         *out = calc_none();
+        return st;
+    }
+    /* pls30_00.c:130-149: ground contact starts the separate short
+     * sprite effect, which advances to END and frees itself. */
+    if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem,"pls30_00") && m->cur_func &&
+        !strcmp(m->cur_func,"pls30_00_ground") &&
+        (!strcmp(name,"ef_char_set") || !strcmp(name,"ef_char_move"))) {
+        bool set = !strcmp(name,"ef_char_set");
+        if (n != (set ? 3u : 1u) || args[0].kind != CV_WORK ||
+            !args[0].u.work->fx || !args[0].u.work->fx->linked ||
+            strcmp(args[0].u.work->fx->stem,"pls30_00"))
+            return rr_unknown("Coil ground effect requires its live sprite work");
+        RrWork *ew = args[0].u.work;
+        if (!routine_run_val_eq(routine_run_work_get(ew,calc_sym("master_w")),routine_run_val_work(m->fighter)) ||
+            !routine_run_val_eq(routine_run_work_get(ew,calc_sym("type")),calc_int(2)))
+            return rr_unknown("Coil ground effect requires its source type and owner");
+        if (set) {
+            int64_t idx;
+            if (args[1].kind != CV_INT || args[1].u.i != 27 ||
+                args[2].kind != CV_INT || args[2].u.i != 11 ||
+                !frame_data_map_get(&m->data->start,frame_data_ga_key(27,11),&idx) ||
+                idx < 0 || (uint64_t)idx >= m->data->rows.n || !m->data->rows.v[idx].is_ef)
+                return rr_unknown("Coil ground effect requires its short sprite rows");
+            size_t saved = m->states.n;
+            RrStatus st = rr_char_set(m,ew,27,11,0);
+            m->states.n = saved;
+            *out = calc_none();
+            return st;
+        }
+        if (ew->cur < 0 || (uint64_t)ew->cur >= m->data->rows.n || !m->data->rows.v[ew->cur].is_ef)
+            return rr_unknown("Coil ground effect has no short sprite row");
+        int64_t end;
+        RrStatus st = rr_char_move(m,ew,&end);
+        if (st == RS_OK) *out = calc_int(end);
         return st;
     }
     if (m->preview && m->data->char_id == 0x17 && m->entry &&
@@ -3445,9 +3581,9 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
             }
             calc_set_add(fset, nsym);
         }
-        if (!strcmp(ty, "VEC3") && !has_star) {
+        if ((!strcmp(ty, "VEC3") || (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl30_01") && !strcmp(ty,"SHL30_01_VEC2"))) && !has_star) {
             RrScratch *scratch=routine_run_scratch_new(m->arena);
-            if ((m->preview_throw_air && m->data->char_id==0x11 &&
+            if (!strcmp(ty,"SHL30_01_VEC2") || (m->preview_throw_air && m->data->char_id==0x11 &&
                 (!strcmp(m->cur_func,"jump_p_set") || !strcmp(m->cur_func,"nml_catch_init"))) ||
                 (m->preview && m->data->char_id==0x0c && !strcmp(m->cur_func,"pls0c_04_aim")) ||
                 (m->preview_corner_whiff && m->data->char_id==0x06 && !strcmp(m->cur_func,"super_start"))) {

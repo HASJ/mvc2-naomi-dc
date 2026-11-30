@@ -47,7 +47,8 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
          (m->data->char_id == 0x0c &&
           (!strcmp(fn->name,"pls0c_04_chain_set") || !strcmp(fn->name,"pls0c_04_aim"))) ||
          /* shl30_03.c: ew->pos = m_w->pos (head_init, tip_move) and the scale copy of SHL30_03_PART_SET */
-         (m->data->char_id == 0x30 && !strncmp(fn->name,"shl30_03_",9)));
+         (m->data->char_id == 0x30 && (!strncmp(fn->name,"shl30_03_",9) || !strncmp(fn->name,"shl30_01_",9) ||
+          !strcmp(fn->name,"pls30_00_ground"))));
 }
 
 static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
@@ -63,8 +64,32 @@ static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
            (m->data->char_id == 0x34 && (!strcmp(stem,"shl34_00") || !strcmp(stem,"pls34_00")));
 }
 
+static bool coil_float_name(const char *name)
+{
+    return !strcmp(name,"start_x") || !strcmp(name,"start_y") ||
+           !strcmp(name,"ofs_x") || !strcmp(name,"ofs_y") || !strcmp(name,"old_x");
+}
+
+static bool coil_float_expr(const RrExpr *n)
+{
+    if (!n) return false;
+    if (n->kind == RX_MEM && coil_float_name(n->s)) return true;
+    if (coil_float_expr(n->a) || coil_float_expr(n->b) || coil_float_expr(n->c)) return true;
+    for (size_t i = 0; i < n->n; i++) if (coil_float_expr(n->items[i])) return true;
+    return false;
+}
+
 static bool rocket_work_float(const RrMachine *m, CalcVal obj, const char *name)
 {
+    /* shl30_01.c:18-25: five Float members of the live coil obj_mtx overlay. */
+    if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem,"shl30_01") && obj.kind == CV_LOCAL && coil_float_name(name)) {
+        /* SHL30_01_LW resolves to the separately allocated own overlay,
+         * not the effect's PLAYER_WORK itself. Check its live owner. */
+        for (RrWork *w = m->fx->top[RRX_W_SHL]; w; w = w->fx->behind)
+            if (w->fx->linked && !strcmp(w->fx->stem,"shl30_01") && w->fx->own == obj.u.local->work)
+                return true;
+    }
     /* shl14_01.c:12-17: the Float ground_y of Tenchi Tsuukan's SHL14_01_LOCAL_W (obj_flag overlay). */
     if (m->preview_corner_whiff && m->data->char_id == 0x14 && m->entry && !strcmp(m->entry,"sp_tenchi") &&
         m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl14_01") &&
@@ -547,6 +572,8 @@ static bool preview_trig_expr(const RrExpr *n)
 
 static bool fe_floaty(const Fe *e, const RrExpr *n)
 {
+    if (e->m->preview && e->m->data->char_id == 0x30 && e->m->fx && e->m->fx->cur_file &&
+        !strcmp(e->m->fx->cur_file->stem,"shl30_01") && coil_float_expr(n)) return true;
     /* shl30_03.c: lw->ofs[i].x|y are the Float offsets of the effect's obj_mtx overlay. */
     if (n && n->kind == RX_MEM && e->m->preview && e->m->fx && e->m->fx->cur_file &&
         !strcmp(e->m->fx->cur_file->stem, "shl30_03") && (!strcmp(n->s, "x") || !strcmp(n->s, "y")) &&
@@ -1331,6 +1358,19 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
         if (preview_vector_copy(m,e->fn) && obj.kind == CV_SCRATCH && obj.u.scratch->vector) {
             int axis=vector_axis(name);
             if (axis<0) return rr_unknown("a non-axis member of a preview VEC3");
+            /* shl30_01_vec(dir,&v) writes two components through its output
+             * pointer. Unlike a by-value vector assignment these writes must
+             * survive return to the caller's automatic SHL30_01_VEC2. */
+            if (m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
+                !strcmp(m->fx->cur_file->stem,"shl30_01") && e->fn &&
+                !strcmp(e->fn->name,"shl30_01_vec") && lhs->a->kind == RX_ID &&
+                !strcmp(lhs->a->s,"v")) {
+                if (axis >= 2 || v.kind == CV_NONE) return rr_unknown("unknown coil vector component");
+                if ((st=to_f32_val(v,&v)) != RS_OK) return st;
+                obj.u.scratch->xyz[axis]=v;
+                *out=v;
+                return RS_OK;
+            }
             RrScratch *copy=routine_run_scratch_new(m->arena);
             copy->vector=true;
             memcpy(copy->xyz,obj.u.scratch->xyz,sizeof copy->xyz);

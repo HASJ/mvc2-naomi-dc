@@ -309,6 +309,18 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
                     for (RrWork *w = m->fx->top[i]; w; w = w->fx->behind)
                         if (w->fx->stem == stem) return rr_unknown("Strike chain still has live work at move end");
             }
+            if (m->preview && m->data->char_id == 0x30 && !strcmp(entry,"pl30_sp_atck") &&
+                ((opts->assist_init && opts->assist_sp_type == 2) || (!opts->assist_init && opts->has_sp_type && (opts->sp_type == 2 || opts->sp_type == 3)))) {
+                CalcSym stem = calc_sym("shl30_01");
+                bool spawned = false;
+                if (!m->fx || calc_set_has(m->fx->lost,stem) || calc_set_has(m->fx->lost,calc_sym("pls30_00"))) return rr_unknown("Coil chain or ground effect lifecycle was lost");
+                for (size_t i = 0; i < m->fx->spawned.n; i++)
+                    if (m->fx->spawned.v[i].stem == stem && m->fx->spawned.v[i].exact) spawned = true;
+                if (!spawned) return rr_unknown("Coil chain was not spawned");
+                for (size_t i = 0; i <= RRX_W_DM; i++)
+                    for (RrWork *w = m->fx->top[i]; w; w = w->fx->behind)
+                        if (w->fx->stem == stem || !strcmp(w->fx->stem,"pls30_00")) return rr_unknown("Coil chain or ground effect still has live work at move end");
+            }
             if (m->preview_throw_target && !m->preview_throw_released) {
                 /* s_pl10.c:2510-2518 can release and return to jump on
                  * the same tick. pl_caught (pl_main.c:1902-1904) handles
@@ -619,6 +631,18 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
          * routine_2), and the monkey timer starts at 240. */
         calc_map_set(m->fighter->fields, calc_sym("routine_3"), calc_int(0));
         calc_map_set(m->fighter->local, calc_sym("monkey_timer"), calc_int(240));
+    }
+    if (opts.preview && opts.preview_fresh_entry && data->char_id == 0x30 && !strcmp(entry,"pl30_sp_atck") &&
+        opts.airborne == 0 && opts.has_facing && (opts.facing == 0 || opts.facing == 1) &&
+        ((!opts.assist_init && opts.has_sp_type && opts.sp_type == 2) ||
+         (opts.assist_init && opts.assist_sp_type == 2 && opts.assist_personal == 0))) {
+        /* Grounded, released Coil: the source compares the chain against
+         * its own start_x/start_y. Use the ordinary round-opening X
+         * (pl_data_tbl.c:150-152) rather than an unknown absolute origin. */
+        float x = (opts.facing ? -128.0f : 128.0f) * 1.6666666f;
+        st = rrf_fset(m,m->fighter,"pos.x",calc_f32(x));
+        if (st == RS_OK) st = rrf_fset(m,m->fighter,"pos.y",calc_f32(0.0f));
+        if (st == RS_OK) st = rrf_fset(m,m->fighter,"ground_y",calc_f32(0.0f));
     }
     if (opts.preview && opts.assist_init && !strcmp(opts.assist_init,"pl30_sp_assist") &&
         data->char_id == 0x30 && !strcmp(entry,"pl30_sp_atck") && opts.airborne == 0 &&

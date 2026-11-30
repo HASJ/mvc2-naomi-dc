@@ -243,6 +243,7 @@ typedef struct { int id; const char *category, *label; } TypedRow;
 /* Set by a test to run a character's rows as if they belonged to another character id. */
 static int typed_row_char_override = -1;
 static bool typed_row_remove_strike_box;
+static bool typed_row_remove_coil_anim;
 static bool build_typed_row(const TypedRow *row, MovePreview *p)
 {
     bool ok = false;
@@ -259,6 +260,7 @@ static bool build_typed_row(const TypedRow *row, MovePreview *p)
     free(err);
     FdPlDatCharData data = {0}; frame_data_from_char_data(row->id,&cd,&data);
     if (typed_row_remove_strike_box) frame_data_map_free(&data.omega_short_box);
+    if (typed_row_remove_coil_anim) frame_data_map_set(&data.start, frame_data_ga_key(27,1), -1);
     if (typed_row_char_override >= 0) data.char_id = typed_row_char_override;
     int found = 0;
     for (size_t i = 0; i < moves.n; i++) {
@@ -445,6 +447,41 @@ static void test_omega_strike_rows(void)
     CHECK(!build_typed_row(&(TypedRow){0x30,"Specials","Omega Strike (LK)"},&invalid));
     typed_row_remove_strike_box = false;
     move_preview_free(&invalid);
+}
+
+/* The released Coil preview is the actual missed-catch route, not a
+ * simulated directional throw of a captured victim. Both point strengths
+ * and the assist must spawn, execute and free the linked chain. */
+static void test_omega_coil_rows(void)
+{
+    const struct { const char *category, *label; int ticks, spans, first; } cases[] = {
+        {"Specials","Carbonadium Coil (LP)",97,20,4},
+        {"Specials","Carbonadium Coil (HP)",98,20,2},
+        {"Specials","Kuuchuu Carbonadium Coil (LK)",74,17,24},
+        {"Specials","Kuuchuu Carbonadium Coil (HK)",49,11,26},
+        {"Assists","Carbonadium Coil",97,20,4},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        TypedRow row = {0x30,cases[i].category,cases[i].label};
+        MovePreview p = {0};
+        CHECK(build_typed_row(&row,&p));
+        CHECK(!p.forward);
+        CHECK(p.assist_attack == !strcmp(cases[i].category,"Assists"));
+        CHECK_INT_EQ(p.total,cases[i].ticks);
+        CHECK_INT_EQ(p.spans.n,cases[i].spans);
+        if (p.spans.n) {
+            CHECK_INT_EQ(p.spans.v[0].group,21);
+            CHECK_INT_EQ(p.spans.v[0].anim,cases[i].first);
+            CHECK_INT_EQ(p.spans.v[p.spans.n-1].anim,cases[i].first+1);
+        }
+        CHECK(move_preview_at(&p,p.total-1) != NULL);
+        CHECK(!move_preview_at(&p,p.total));
+        move_preview_free(&p);
+        typed_row_remove_coil_anim = true;
+        CHECK(!build_typed_row(&row,&p));
+        typed_row_remove_coil_anim = false;
+        move_preview_free(&p);
+    }
 }
 
 /* Death Bite (0e): sp_bite runs bite_start/bite_shot/bite_wait/bite_end with its real chain of shl0e_02 shots and
@@ -1068,6 +1105,7 @@ void suite_preview_fresh_main(void)
     test_killer_bee_stays_unmodeled();
     test_death_bite_row();
     test_omega_strike_rows();
+    test_omega_coil_rows();
     test_mystic_smash_homing();
     test_king_combo_reset();
 }

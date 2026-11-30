@@ -601,6 +601,13 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         calc_map_set(wfx->own->local,calc_sym("mov.x"),calc_f32(0.0f));
         calc_map_set(wfx->own->local,calc_sym("mov.y"),calc_f32(0.0f));
     }
+    if (m->preview && !strcmp(f->stem, "shl30_01")) {
+        /* work_get zeroes the complete allocation (hit_work.c:93).
+         * Early ground contact enters head_wind_set before the slow phase
+         * initializes wind_turn; timer also receives bytewise writes. */
+        calc_map_set(wfx->own->local, calc_sym("wind_turn"), calc_int(0));
+        calc_map_set(wfx->own->local, calc_sym("timer"), calc_int(0));
+    }
     if (m->preview && !strcmp(f->stem, "shl13_00")) {
         /* work_get2 zeroes the whole allocation (hit_work.c:93).
          * Both catch flags are members of the effect's obj_mtx overlay. */

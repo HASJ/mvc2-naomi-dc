@@ -745,6 +745,7 @@ const RrShotSrc *routine_run_shot_src(const char *stem)
     if (!strcmp(stem, "shl30_03")) text = routine_run_expand_stmts2_macro(text, "SHL30_03_PART_SET");
     /* shl28_00.c:23-33,827: Royal Flush's shower copies its master through this statement macro. */
     if (!strcmp(stem, "shl28_00")) text = rr_expand_copy_macro(text, "SHL28_00_COPY");
+    if (!strcmp(stem, "shl30_01")) text = rr_expand_stmts_macro(text, "SHL30_01_CHAR_SET", 3);
     src = util_xmalloc(sizeof *src);
     src->funcs = csrc_parse_functions(text);
     smap_init(&src->tabs);

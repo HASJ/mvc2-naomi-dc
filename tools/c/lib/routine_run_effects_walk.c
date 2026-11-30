@@ -530,6 +530,11 @@ static bool rrx_shows_box(const RrMachine *m, const RrWork *w)
     int64_t b;
     if (!val_truthy(routine_run_work_get(w, calc_sym("atck_flag"))) || w->cur < 0) return false;
     b = m->data->rows.v[w->cur].box;
+    if (m->preview && m->data->char_id == 0x30 && w->fx && !strcmp(w->fx->stem,"shl30_01")) {
+        CalcVal box = routine_run_work_get(w,calc_sym("frame_box"));
+        if (box.kind != CV_INT || box.u.i != 0x2e) return false;
+        b = box.u.i;
+    }
     if (b < 0 || (size_t)b >= m->data->frame_boxes.n) return false;
     return frame_box_has_atck(&m->data->frame_boxes.v[b]);
 }
