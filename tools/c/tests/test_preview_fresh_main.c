@@ -638,10 +638,14 @@ static void test_death_bite_row(void)
     move_preview_free(&other);
 }
 
-static void test_killer_bee_stays_unmodeled(void)
+/* The hit route against a living Ryu (test_preview_bee.c carries the detail): five hits, the capture and the slam. */
+static void test_killer_bee_hit_route(void)
 {
     MovePreview p = {0};
-    CHECK(!build_typed_row(&(TypedRow){0x24,"Hypers","Killer Bee Assault"},&p));
+    CHECK(build_typed_row(&(TypedRow){0x24,"Hypers","Killer Bee Assault"},&p));
+    CHECK(p.bee.present);
+    CHECK_INT_EQ(p.bee.hit_n,5);
+    CHECK(p.bee.catch_tick > 0 && p.bee.slam_tick > p.bee.catch_tick);
     move_preview_free(&p);
 }
 
@@ -1221,7 +1225,7 @@ void suite_preview_fresh_main(void)
     test_rogue_typed_rows();
     test_corner_screen_edge_rows();
     test_cajun_explosion_guards();
-    test_killer_bee_stays_unmodeled();
+    test_killer_bee_hit_route();
     test_death_bite_row();
     test_omega_strike_rows();
     test_omega_coil_rows();

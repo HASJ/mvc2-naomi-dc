@@ -30,6 +30,7 @@ void move_preview_free(MovePreview *p)
     p->air_throw_button = 0;
     p->crouch_throw = false;
     p->grav = (RrGravFacts){0};
+    p->bee = (RrBeeFacts){0};
 }
 
 static bool append_tick(const FdPlDatCharData *data, const RrRunTick *t, MovePreview *out)
@@ -65,6 +66,7 @@ bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
      * to fill the omitted interval. Report the separate flash duration. */
     out->separate_flash = !flash && run->uncounted.n == 1 && freeze > 0 ? freeze : 0;
     out->grav = run->grav;
+    out->bee = run->bee;
     return true;
 bad:
     move_preview_free(out);
@@ -412,6 +414,11 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
     if (data->char_id == 0x2c && !opts.airborne && key && pyjson_type(key) == PYJSON_STRING &&
         !strcmp(pyjson_get_str(kind), "spec") && !strcmp(pyjson_get_str(key), "sp_grav"))
         opts.level = (GenOptionalInt){true, 1};
+    /* Killer Bee Assault is previewed from the round opening against a living Ryu (routine_run_bee.c), so the run
+     * needs the fresh entry's known positions. Scoped to Cammy's ground sp_killerbee. */
+    if (data->char_id == 0x24 && !opts.airborne && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind), "hyper") && !strcmp(pyjson_get_str(key), "sp_killerbee"))
+        opts.preview_fresh_entry = true;
     if (!strcmp(pyjson_get_str(kind), "assist")) {
         GenOptionalInt personal = number(r, "personal");
         if (!macro || pyjson_type(macro) != PYJSON_STRING || !personal.present || personal.value < 0 || personal.value > 2) {

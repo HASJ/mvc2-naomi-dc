@@ -2076,6 +2076,13 @@ run:
                       s->group == 22 && s->anim == 2 &&
                       out->states.v[i - 1].group == 22 && out->states.v[i - 1].anim == 1)))
                     continue;
+                /* s_pl24.c:2361-2383: killerbee_atck_set selects each dive's
+                 * animation from killerbee_char_tbl by its direction (22:3
+                 * to 22:11), which the catalog's literal scan cannot list.
+                 * Only the hit route's run (routine_run_bee.c) plays them. */
+                if (opts.preview && data->char_id == 0x24 && !strcmp(entry, "sp_killerbee") &&
+                    out->bee.present && i > first_state && s->group == 22 && s->anim >= 3 && s->anim <= 11)
+                    continue;
                 /* Recovery setters which the catalog's literal scan misses.
                  * Each exception is restricted to the matching source
                  * dispatcher, predecessor and exact recovery animation. */

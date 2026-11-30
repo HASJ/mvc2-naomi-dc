@@ -10,6 +10,7 @@
 #include "pyjson.h"
 #include "routine_run.h"
 #include "routine_run_priv.h"
+#include "routine_run_bee.h"
 #include "routine_run_grav.h"
 
 /* ---- statuses ---- */
@@ -484,6 +485,11 @@ RrStatus routine_run_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, Cal
         bool handled = false;
         RrStatus gs = rr_grav_engine_read(m, w, name, out, &handled);
         if (handled || gs != RS_OK) return gs;
+    }
+    if (m->bee) {
+        bool handled = false;
+        RrStatus bs = rr_bee_engine_read(m, w, name, out, &handled);
+        if (handled || bs != RS_OK) return bs;
     }
     if (w->ops && w->ops->engine_read) return w->ops->engine_read(m, w, name, out);
     return routine_run_work_base_engine_read(m, w, name, out);

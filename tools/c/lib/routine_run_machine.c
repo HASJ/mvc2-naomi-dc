@@ -13,6 +13,7 @@
 #include "routine_run_priv.h"
 #include "routine_run_float.h"
 #include "routine_run_effects.h"
+#include "routine_run_bee.h"
 #include "routine_run_grav.h"
 #include "char_props.h"
 
@@ -1636,7 +1637,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             /* The general camera coordinate is unknown, not zero.
              * Position-only assignments may propagate it; a branch
              * requiring its value must still refuse execution. */
-            *out = m->preview_wall_action == 5 ? calc_f32(0.0f) :
+            *out = m->bee ? calc_f32(rr_bee_eye_x(m)) : m->preview_wall_action == 5 ? calc_f32(0.0f) :
                 m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
                     (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
                     (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp")) ||
@@ -2400,6 +2401,7 @@ static RrStatus rr_call_expr(RrMachine *m, const RrExpr *n, CalcMap *vars, const
         }
         if (smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL) &&
             !(m->preview_dynamic_camera && !strcmp(name,"scr_excep_set")) &&
+            !(m->bee && !strcmp(name,"scr_excep_set")) &&
             !(m->preview_corner_whiff && m->preview_wall_target && !strcmp(name,"pl_dir_set") &&
               (m->data->char_id == 0x17 || m->data->char_id == 0x24 || m->data->char_id == 0x26 || m->data->char_id == 0x31))) {
             for (size_t i = 0; i < n->n; i++) {
@@ -2559,6 +2561,11 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         RrStatus gs=rr_grav_call(m,name,args,n,out,&handled);
         if (handled || gs!=RS_OK) return gs;
     }
+    if (m->bee) {
+        bool handled=false;
+        RrStatus bs=rr_bee_call(m,name,args,n,out,&handled);
+        if (handled || bs!=RS_OK) return bs;
+    }
     if (m->preview_dynamic_camera && !strcmp(name,"scr_excep_set")) {
         if(n!=3 || args[0].kind!=CV_WORK || args[0].u.work!=m->fighter ||
             args[1].kind!=CV_INT || args[2].kind!=CV_INT ||
@@ -2571,6 +2578,11 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     if (m->preview_dynamic_camera && !strcmp(name,"scr_excep_clr") && n==0) {
         m->preview_camera_y_mode=0;
         *out=calc_none(); return RS_OK;
+    }
+    if(m->bee && m->cur_func &&
+       !strcmp(m->cur_func,"killerbee_dive") && !strcmp(name,"dir_move") && n==2) {
+        *out=calc_none();
+        return rrf_preview_dir_move(m,args[0],args[1]);
     }
     if (m->preview_heal_partner && m->cur_func && !strcmp(m->cur_func,"heal_hit")) {
         RrWork *partner=m->preview_heal_partner;
@@ -3873,6 +3885,7 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
                 (m->preview && m->data->char_id==0x0c && !strcmp(m->cur_func,"pls0c_04_aim")) ||
                 (m->grav && (!strcmp(m->cur_func,"shl2c_03_start") || !strcmp(m->cur_func,"shl2c_03_hold"))) ||
                 (m->preview && m->data->char_id==0x36 && !strcmp(m->cur_func,"shl36_04_init")) ||
+                (m->bee && !strcmp(m->cur_func,"killerbee_dir_ck")) ||
                 (m->preview_corner_whiff && m->data->char_id==0x06 && !strcmp(m->cur_func,"super_start"))) {
                 if (strchr(part,'[')) {
                     if (!strstr(part,"[2]")) {
@@ -3933,7 +3946,7 @@ static RrStatus rr_expr_stmt(RrMachine *m, const char *raw, CalcMap *vars, const
     RrStatus st = RS_OK;
     /* include/pl_def.h:19 expands this object-like macro using the
      * caller's pl_w, not a global macro evaluation environment. */
-    if (m->preview_dynamic_camera && !strcmp(text,"SCR_EXCEP_SET")) {
+    if ((m->preview_dynamic_camera || m->bee) && !strcmp(text,"SCR_EXCEP_SET")) {
         CalcVal owner, ignored;
         if (!calc_map_get(vars,calc_sym("pl_w"),&owner) || owner.kind != CV_WORK ||
             owner.u.work != m->fighter) st=rr_unknown("camera reset owner is unknown");

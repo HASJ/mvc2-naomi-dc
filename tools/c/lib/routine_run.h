@@ -104,6 +104,24 @@ typedef struct RrGravFacts {
     float rival_x0, rival_x1;                   /* the rival's x at the start and the end of the run */
 } RrGravFacts;
 
+/* Cammy's Killer Bee Assault against a living Ryu: what the run observed, filled by routine_run_bee.c from the routines'
+ * and the opponent model's own state; only parity is an input. */
+#define RR_BEE_HITS 5
+#define RR_BEE_TRACK 256
+typedef struct RrBeeFacts {
+    bool present;
+    int32_t parity;                 /* which side pl_list_set put first on the move's first pass (0: the fighter's) */
+    int32_t flash_tick;             /* the tick that called pl_hyper_start */
+    int32_t hit_n;
+    int32_t hit_tick[RR_BEE_HITS];  /* the tick whose hit check registered each hit */
+    int32_t hit_atck[RR_BEE_HITS];  /* its atck_no */
+    int32_t catch_tick, slam_tick, land_tick, fighter_end;
+    int32_t stop_ticks;             /* ticks the fighter spent in hit stop */
+    int32_t vital;                  /* the opponent's vitality floor at the end (144 at the start) */
+    int32_t track_n;                /* positions after each tick, from tick 1 */
+    float fx[RR_BEE_TRACK], fy[RR_BEE_TRACK], rx[RR_BEE_TRACK], ry[RR_BEE_TRACK];
+} RrBeeFacts;
+
 /* RoutineRun: every field of the Python dataclass, in its order. The CalcSym names are interned for the process, so a result
  * holds no pointer into a run's arena. */
 typedef struct RrRoutineRun {
@@ -127,6 +145,7 @@ typedef struct RrRoutineRun {
      * Insert after that call's regular tick. A stop window already present in ticks is not repeated here. */
     RrRunTickVec freeze_ticks;
     RrGravFacts grav; /* present only for Magneto's Hyper Grav */
+    RrBeeFacts bee;   /* present only for Cammy's Killer Bee Assault */
 } RrRoutineRun;
 
 /* Frees what the result owns (its vectors), not the struct itself. */
@@ -386,6 +405,7 @@ struct RrMachine {
     RrWork *preview_heal_partner; /* stationary living point teammate in Jill's heal assist */
     FdPlDatCharData *preview_heal_data; /* owned by the arena */
     struct RrGrav *grav; /* Magneto's Hyper Grav scenario (routine_run_grav.c); NULL elsewhere */
+    struct RrBee *bee;   /* Cammy's Killer Bee Assault scenario (routine_run_bee.c); NULL elsewhere */
     bool preview_heal_applied;
     FdPlDatCharData *preview_lunch_rival_data;
     size_t preview_lunch_rival_last;

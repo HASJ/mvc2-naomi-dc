@@ -11,6 +11,7 @@
 #include "routine_run_float.h"
 #include "routine_run_effects.h"
 #include "routine_run_contact.h"
+#include "routine_run_bee.h"
 #include "routine_run_grav.h"
 #include "char_props.h"
 
@@ -502,6 +503,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             args[1] = routine_run_val_local(routine_run_local_new(m->arena, fighter));
             nargs = 2;
         }
+        if (m->bee && (st = rr_bee_before(m, t)) != RS_OK) return st;
         st = rr_run_main(m);
         if (combo && m->main_failed) return rr_unknown("combo character main could not execute");
         if (opts->preview_throw_opponent && m->main_failed)
@@ -515,11 +517,14 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
         bool stopped = false;
         if (st == RS_OK) {
             CalcVal hs = routine_run_work_get(fighter, s_hs);
-            if (m->preview_throw_target && hs.kind == CV_INT && hs.u.i > 0 && !calc_set_has(fighter->poisoned, s_hs)) {
+            if ((m->preview_throw_target || m->bee) && hs.kind == CV_INT && hs.u.i > 0 && !calc_set_has(fighter->poisoned, s_hs)) {
+                /* pl_main.c:259-266: catch_flag only for a fighter in PL_CATCH, which the throw model's always is. */
                 stopped = true;
                 st = routine_run_work_set(m, fighter, s_hs, calc_int(hs.u.i - 1));
                 if (st == RS_OK) st = routine_run_frame_jump(m, fighter);
-                if (st == RS_OK) st = routine_run_work_set(m, fighter, calc_sym("catch_flag"), calc_int(1));
+                if (st == RS_OK && (m->preview_throw_target ||
+                    routine_run_val_eq(routine_run_work_get(fighter, calc_sym("routine_1")), calc_int(1))))
+                    st = routine_run_work_set(m, fighter, calc_sym("catch_flag"), calc_int(1));
             } else if (calc_set_has(fighter->poisoned, s_hs) || !routine_run_val_eq(hs, calc_int(0))) {
                 st = rr_unknown("a hit stop the run does not hold at 0");
             }
@@ -553,6 +558,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             /* Hyper Grav: the fighter's move is over, the magnets (and the held opponent) are not. Run the
              * surviving effect works to work_free; this does not change the fighter's busy time. */
             if (m->grav && (st = rr_grav_tail(m, t, limit)) != RS_OK) return st;
+            if (m->bee && (st = rr_bee_end(m, t)) != RS_OK) return st;
             if (m->preview_heal_partner) {
                 CalcSym stem=calc_sym("pls11_00");
                 bool spawned=false;
@@ -680,6 +686,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
              !routine_run_val_eq(routine_run_work_get(fighter, calc_sym("routine_1")), calc_int(0))))
             return rr_unknown("normal continuation left its original action before completion");
         if (m->preview_throw_target && (st = rr_ground_throw_tick(m)) != RS_OK) return st;
+        if (m->bee && (st = rr_bee_after(m, t, stopped)) != RS_OK) return st;
         if (wall_action == 5) {
             /* pl_main.c:297, pl_sub.c:1093-1105: after the action,
              * clamp to the ordinary walls and publish contact for the
@@ -952,6 +959,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     /* Hyper Grav (special): living standing Ryu at round-opening separation (pl_data_tbl.c:150-152). The assist
      * form is placed with the other assist setup below. */
     if (!opts.assist_init && rr_grav_scenario(&opts, data, entry)) st = rr_grav_setup(m, &opts, entry);
+    /* Killer Bee Assault: the same round-opening Ryu, alive through the dives, the capture and the slam. */
+    if (st == RS_OK && rr_bee_scenario(&opts, data, entry)) st = rr_bee_setup(m, &opts, entry);
     if (opts.preview && opts.preview_fresh_entry && data->char_id == 0x36 &&
         !strcmp(entry,"sp_soul") && !opts.assist_init && opts.airborne == 0 &&
         opts.has_sp_type && opts.sp_type == 6 && opts.has_facing &&
@@ -1281,6 +1290,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     for (size_t i = 0; i < m->freeze_ticks.n; i++) VEC_PUSH(&out->freeze_ticks, m->freeze_ticks.v[i]);
     for (size_t i = 0; i < hooks->result.n; i++) hooks->result.v[i](m, out);
     if (m->grav) rr_grav_result(m, &out->grav);
+    if (m->bee) rr_bee_result(m, &out->bee);
 
     rr_machine_free(m);
     *ok = true;

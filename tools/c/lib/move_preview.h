@@ -35,6 +35,7 @@ typedef struct {
     unsigned air_throw_button; /* 0 unspecified, 1 HP, 2 HK; paired jumps */
     bool crouch_throw; /* down-forward HK against standing Ryu */
     RrGravFacts grav; /* Magneto's Hyper Grav: the strength shown (level), assist form, capture/release ticks */
+    RrBeeFacts bee;   /* Cammy's Killer Bee Assault: the hits, the capture and the slam against a living Ryu */
 } MovePreview;
 
 typedef enum {
