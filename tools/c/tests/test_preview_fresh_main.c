@@ -29,6 +29,8 @@ static const struct {
     {0x0f,"Hypers","Electric Cage",162,28,22,{{2,0},{4,134}},2},
     {0x20,"Hypers","Please Help Me",121,19,22,{{4,0}},1},
     {0x26,"Hypers","Psycho Explosion",136,11,22,{{0,0}},1},
+    {0x26,"Hypers","Psycho Crusher",139,31,21,{{21,0},{40,28},{22,79},{23,109}},4},
+    {0x14,"Hypers","Pow (ride the effect)",206,31,22,{{5,0}},1},
     {0x34,"Specials","Rocket Punch (LP)",67,36,21,{{0,0},{1,43}},2},
     {0x34,"Specials","Rocket Punch (HP)",64,35,21,{{0,0},{1,40}},2},
     {0x34,"Assists","Rocket Punch (L)",67,36,21,{{0,0},{1,43}},2},
@@ -54,6 +56,14 @@ static void test_inventory_context_guards(void)
         {0x0f,3,1,"sp_cage",NULL,0,false},
         {0x20,6,1,"help_main",NULL,0,false},
         {0x26,14,1,"sp_explosion",NULL,0,false},
+        /* the rows recovered from typed tables, matrices and pointers: only their own entries and no assist */
+        {0x0a,0,0,"sp_dive",NULL,0,false},
+        {0x0a,0,0,"sp_shungoku","pl0a_sp_assist",0,false},
+        {0x14,0,0,"sp_enou",NULL,0,false},
+        {0x14,0,0,"sp_pow","pl14_sp_assist",0,false},
+        {0x24,0,0,"sp_killerbee",NULL,0,false},
+        {0x26,0,0,"sp_field",NULL,0,false},
+        {0x26,0,0,"sp_crusher","pl26_sp_assist",0,false},
         {0x34,1,0,"sp_rocket",NULL,0,false},
         {0x34,0,2,"sp_rocket",NULL,0,false},
         {0x34,0,0,"pl34_sp_atck","pl34_sp_assist",1,false},
@@ -107,6 +117,126 @@ static void test_inventory_context_guards(void)
         routine_run_result_free(&run);
         move_catalog_src_free(src);
     }
+}
+
+/* The rows recovered from typed tables, matrices and pointers hold only inside their own character, entry and scenario. */
+static void test_typed_row_guards(void)
+{
+    static const struct { int src_id, char_id; const char *entry; int airborne; bool corner; } cases[] = {
+        {0x14,0x0b,"sp_pow",0,true},        /* another character */
+        {0x26,0x24,"sp_crusher",0,true},
+        {0x0a,0x0b,"sp_shungoku",0,true},
+        {0x14,0x14,"sp_pow",1,true},        /* in the air */
+        {0x26,0x26,"sp_crusher",1,true},
+        {0x0a,0x0a,"sp_shungoku",1,true},
+        {0x14,0x14,"sp_pow",0,false},       /* no corner scenario: the run has no held state to read */
+        {0x26,0x26,"sp_crusher",0,false},
+        {0x0a,0x0a,"sp_shungoku",0,false},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        char file[32];
+        snprintf(file,sizeof file,"src/s_pl%02x.c",cases[i].src_id);
+        char *path = util_path_join(test_root(),file);
+        McSrc *src = move_catalog_src_load(path);
+        free(path);
+        CHECK(src && smap_get(&src->funcs,cases[i].entry,NULL));
+        if (!src) continue;
+        RrRunOpts opts = routine_run_opts_default();
+        opts.preview = true;
+        opts.preview_fresh_entry = true;
+        opts.preview_corner_whiff = cases[i].corner;
+        opts.airborne = cases[i].airborne;
+        opts.has_facing = true;
+        opts.facing = 1;
+        FdPlDatCharData data = {.char_id=cases[i].char_id};
+        RrRoutineRun run = {0};
+        bool ok = true;
+        code_timing_log_clear();
+        CHECK_INT_EQ(routine_run_run(&src->funcs,&src->tables,NULL,&data,cases[i].entry,&opts,&ok,&run),RS_OK);
+        CHECK(!ok && !run.states.n);
+        if (cases[i].corner || cases[i].airborne) {
+            CHECK(code_timing_unknown_log.n == 1 &&
+                  !strcmp(code_timing_unknown_log.v[0].text,"run: invalid corner whiff context"));
+        }
+        code_timing_log_clear();
+        routine_run_result_free(&run);
+        move_catalog_src_free(src);
+    }
+}
+
+typedef struct { int id; const char *category, *label; } TypedRow;
+
+static bool build_typed_row(const TypedRow *row, MovePreview *p)
+{
+    bool ok = false;
+    CharSourceData cd = {0}; char *err = NULL;
+    bool loaded = c_data_load_character(test_root(),row->id,&cd,&err);
+    CHECK(loaded); free(err); err = NULL;
+    if (!loaded) return false;
+    char *od = move_catalog_override_dir(test_root());
+    McCatalog *cat = move_catalog_build_catalog(test_root(),row->id,NULL,true,NULL,od,&err);
+    free(od); CHECK(cat != NULL); free(err); err = NULL;
+    if (!cat) { c_data_free(&cd); return false; }
+    EdMoves moves = {0};
+    CHECK(editor_data_build_editor_moves(test_root(),row->id,&cd,cat,NULL,NULL,&moves,&err));
+    free(err);
+    FdPlDatCharData data = {0}; frame_data_from_char_data(row->id,&cd,&data);
+    int found = 0;
+    for (size_t i = 0; i < moves.n; i++) {
+        const EdMove *m = &moves.v[i];
+        if (strcmp(m->label,row->label) || strcmp(m->category,row->category)) continue;
+        char *reason = NULL;
+        found++;
+        ok = move_preview_build_editor_status(test_root(),test_root(),&data,m,p,&reason) == MOVE_PREVIEW_MODELED;
+        if (reason) fprintf(stderr,"%02x %s: %s\n",row->id,m->label,reason);
+        free(reason);
+    }
+    CHECK_INT_EQ(found,1);
+    frame_data_free(&data); editor_data_moves_free(&moves); move_catalog_catalog_free(cat); c_data_free(&cd);
+    return ok;
+}
+
+/* Rogue (0a): Stand HK steps past the end of her five-entry step table (src/s_pl0a.c:672-686), and her stolen Shun Goku
+ * Satsu runs Akuma's routine from the corner. Both are fresh entries of the editor's own rows. */
+static void test_rogue_typed_rows(void)
+{
+    static const struct {
+        TypedRow row; int ticks, spans, group, anim; bool corner, fresh; int last_first_tick;
+    } cases[] = {
+        {{0x0a,"Normals","Stand HK"},37,13,8,2,false,false,35},
+        {{0x0a,"Hypers","Shun Goku Satsu (Akuma's power)"},37,2,22,5,true,true,4},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        MovePreview p = {0};
+        CHECK(build_typed_row(&cases[i].row,&p));
+        CHECK(!p.forward);
+        CHECK_INT_EQ(p.corner_whiff,cases[i].corner);
+        CHECK_INT_EQ(p.fresh_entry,cases[i].fresh);
+        CHECK_INT_EQ(p.total,cases[i].ticks);
+        CHECK_INT_EQ(p.spans.n,cases[i].spans);
+        for (size_t n = 0; n < p.spans.n; n++) {
+            CHECK_INT_EQ(p.spans.v[n].group,cases[i].group);
+            CHECK_INT_EQ(p.spans.v[n].anim,cases[i].anim);
+        }
+        if (p.spans.n) CHECK_INT_EQ(p.spans.v[p.spans.n - 1].first_tick,cases[i].last_first_tick);
+        CHECK(move_preview_at(&p,p.total - 1) != NULL);
+        CHECK(!move_preview_at(&p,p.total));
+        move_preview_free(&p);
+    }
+    /* The same preview of another Rogue move still has no step overrun to read: it keeps its own timeline. */
+    MovePreview other = {0};
+    const TypedRow row = {0x0a,"Normals","Stand HP"};
+    CHECK(build_typed_row(&row,&other));
+    CHECK_INT_EQ(other.total,48);
+    move_preview_free(&other);
+}
+
+/* Killer Bee Assault (24) stays unmodeled: its dive follows the scrolling camera, the opponent's speed and engine angles. */
+static void test_killer_bee_stays_unmodeled(void)
+{
+    MovePreview p = {0};
+    CHECK(!build_typed_row(&(TypedRow){0x24,"Hypers","Killer Bee Assault"},&p));
+    move_preview_free(&p);
 }
 
 static void test_mystic_smash_homing(void)
@@ -371,7 +501,7 @@ static void test_entry_and_input_context(void)
     };
     int seen[sizeof cases / sizeof *cases] = {0};
     int inventory_seen[sizeof inventory_routes / sizeof *inventory_routes] = {0};
-    const int ids[] = {0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0b,0x0c,0x0e,0x0f,0x10,0x11,0x15,0x16,0x17,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x31,0x32,0x33,0x34,0x36,0x37,0x39,0x3a};
+    const int ids[] = {0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0b,0x0c,0x0e,0x0f,0x10,0x11,0x14,0x15,0x16,0x17,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x31,0x32,0x33,0x34,0x36,0x37,0x39,0x3a};
     for (size_t j = 0; j < sizeof ids / sizeof *ids; j++) {
         int id = ids[j];
         CharSourceData cd = {0}; char *err = NULL;
@@ -661,6 +791,9 @@ void suite_preview_fresh_main(void)
     for (size_t i = 0; i < sizeof seen / sizeof *seen; i++) CHECK(seen[i]);
     test_entry_and_input_context();
     test_inventory_context_guards();
+    test_typed_row_guards();
+    test_rogue_typed_rows();
+    test_killer_bee_stays_unmodeled();
     test_mystic_smash_homing();
     test_king_combo_reset();
 }

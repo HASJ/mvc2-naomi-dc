@@ -661,6 +661,16 @@ static RrStatus fe_index(Fe *e, CalcVal base, CalcVal iv, CalcVal *out)
     if (base.kind == CV_FARR) {
         const RrfRef *r = base.u.fref;
         int64_t inner = 1, off;
+        /* Rogue's standing heavy kick has frames whose type is 8 and 16, past the five entries of her
+         * local step_tbl (src/s_pl0a.c:674,684, "Steps of the lengths the animation picks"). The source
+         * reads memory beyond the object, whose content the repository does not hold: the step distance
+         * stays an unheld value (never a guess), and anything that later branches on the position
+         * refuses as usual. Only that routine, that table and a small overrun are covered. */
+        if (e->m->preview && e->m->data->char_id == 0x0a && e->fn && !strcmp(e->fn->name, "nml_move_steps") &&
+            r->tab_name && !strcmp(r->tab_name, "step_tbl") && r->ndims == 1 && r->off == 0 && i >= r->dims[0] && i < 64) {
+            *out = calc_none();
+            return RS_OK;
+        }
         if (!(i >= 0 && i < r->dims[0])) return rr_unknown("an index past the end of the float table %s", r->tab_name);
         for (int d = 1; d < r->ndims; d++) inner = util_mul(inner, r->dims[d]);
         off = util_add(r->off, util_mul(util_mul(i, inner), rrf_stride(r->tab)));

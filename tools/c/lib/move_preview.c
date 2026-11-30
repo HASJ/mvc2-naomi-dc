@@ -585,6 +585,7 @@ retry_scenarios:
           (!strcmp(pyjson_get_str(key), "sp_weapon_x") ||
            !strcmp(pyjson_get_str(key), "sp_berserker") ||
            !strcmp(pyjson_get_str(key), "sp_berserker_x"))) ||
+         (data->char_id == 0x0a && !strcmp(pyjson_get_str(key), "sp_shungoku")) ||
          (data->char_id == 0x1e &&
           (!strcmp(pyjson_get_str(key), "sp_ashura") ||
            !strcmp(pyjson_get_str(key), "sp_ashura_b") ||
@@ -608,6 +609,7 @@ retry_scenarios:
          (data->char_id == 0x13 && !strcmp(pyjson_get_str(key), "sp_magie")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_crackdown")) ||
          (data->char_id == 0x24 && !strcmp(pyjson_get_str(key), "sp_hooligan")) ||
+         (data->char_id == 0x14 && !strcmp(pyjson_get_str(key), "sp_pow")) ||
          (data->char_id == 0x0f && !strcmp(pyjson_get_str(key), "sp_cage")) ||
          (data->char_id == 0x15 && !strcmp(pyjson_get_str(key), "sp_okite")) ||
          (data->char_id == 0x20 && !strcmp(pyjson_get_str(key), "sp_help")) ||
@@ -615,6 +617,7 @@ retry_scenarios:
           initial_opts.level.present && (initial_opts.level.value == 0 || initial_opts.level.value == 1)) ||
          (data->char_id == 0x26 && (!strcmp(pyjson_get_str(key), "sp_explosion") ||
                                   !strcmp(pyjson_get_str(key), "sp_head") ||
+                                  !strcmp(pyjson_get_str(key), "sp_crusher") ||
                                   !strcmp(pyjson_get_str(key), "sp_skull") ||
                                   !strcmp(pyjson_get_str(key), "sp_warp"))) ||
          (data->char_id == 0x31 && !strcmp(pyjson_get_str(key), "sp_tele")) ||

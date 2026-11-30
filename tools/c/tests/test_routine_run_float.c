@@ -180,6 +180,128 @@ static void test_preview_array_and_camera(void)
     }
 }
 
+/* Run a made-up source: prefix (helper routines), then the synthetic routine of RRF_SRC_FMT with the init and wait text. */
+static bool run_prefixed(int cid, bool preview, const char *prefix, const char *init, const char *wait, int32_t *total)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "%s", prefix);
+    sb_printf(&sb, RRF_SRC_FMT, "sp_f", init, wait);
+    McSrc *src = move_catalog_src_from_text(sb.s, NULL);
+    RrRunOpts opts = float_opts(0);
+    RrRoutineRun res;
+    opts.preview = preview;
+    bool ok = run_src(cid, src, "sp_f", &opts, &res);
+    if (ok) {
+        if (total) *total = res.total;
+        routine_run_result_free(&res);
+    }
+    code_timing_reader_caches_clear();
+    move_catalog_src_free(src);
+    sb_free(&sb);
+    return ok;
+}
+
+/* Rogue's nml_move_steps (src/s_pl0a.c:672-686) indexes its five-entry step_tbl with a frame type that can be 8 or 16.
+ * Only that routine, that table, that character and an overrun of at most 63 entries leave the step unheld in a preview. */
+static void test_preview_step_table_overrun(void)
+{
+    #define STEP_FN(name, tbl) \
+        "static void " name "( PLAYER_WORK *pl_w )\n{\n\tstatic Float " tbl "[] = { 0.0f, -4.0f, -4.0f, -8.0f, -80.0f } ;\n" \
+        "\tFloat spd ;\n\tspd = pl_w->cg_type ;\n\tspd = " tbl "[( int )spd] ;\n\tpl_w->pos.x += spd ;\n}\n"
+    static const struct { int cid; bool preview; const char *prefix, *init, *wait; bool ok; int ticks; const char *what; } cases[] = {
+        {0x0a, true, STEP_FN("nml_move_steps","step_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = 8 ; nml_move_steps( pl_w ) ;", "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", true, 3, "Rogue, type 8"},
+        {0x0a, true, STEP_FN("nml_move_steps","step_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = 16 ; nml_move_steps( pl_w ) ;", "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", true, 3, "Rogue, type 16"},
+        {0x0a, true, STEP_FN("nml_move_steps","step_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = 4 ; nml_move_steps( pl_w ) ;", "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", true, 3, "Rogue, inside the table"},
+        {0x0a, true, STEP_FN("nml_move_steps","step_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = 64 ; nml_move_steps( pl_w ) ;", "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", false, 0, "overrun of 64 or more"},
+        {0x0a, true, STEP_FN("nml_move_steps","step_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = -1 ; nml_move_steps( pl_w ) ;", "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", false, 0, "negative index"},
+        {0x0a, false, STEP_FN("nml_move_steps","step_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = 8 ; nml_move_steps( pl_w ) ;", "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", false, 0, "preview off"},
+        {0x0b, true, STEP_FN("nml_move_steps","step_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = 8 ; nml_move_steps( pl_w ) ;", "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", false, 0, "another character"},
+        {0x0a, true, STEP_FN("nml_move_other","step_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = 8 ; nml_move_other( pl_w ) ;", "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", false, 0, "another routine"},
+        {0x0a, true, STEP_FN("nml_move_steps","other_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = 8 ; nml_move_steps( pl_w ) ;", "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", false, 0, "another table"},
+        {0x0a, true, STEP_FN("nml_move_steps","step_tbl"), "\tpl_w->timer0 = 3 ; pl_w->cg_type = 8 ; nml_move_steps( pl_w ) ;", "\tif( pl_w->pos.x > 0.0f ) pl_w->timer0 = 9 ;\n\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", false, 0, "branch on the unheld step"},
+    };
+    for (size_t i = 0; i < N_OF(cases); i++) {
+        int32_t total = 0;
+        bool ok = run_prefixed(cases[i].cid, cases[i].preview, cases[i].prefix, cases[i].init, cases[i].wait, &total);
+        if (ok != cases[i].ok) fprintf(stderr, "step table case %zu (%s): expected %d, got %d\n", i, cases[i].what, cases[i].ok, ok);
+        CHECK_INT_EQ(ok, cases[i].ok);
+        if (ok) CHECK_INT_EQ(total, cases[i].ticks);
+    }
+    #undef STEP_FN
+}
+
+/* The automatic integer matrix of src/s_pl24.c:2326 ("Uint8 dir_tbl[32][4] = {...}"): exact extents, plain literals that fit
+ * the type, read only and in preview; nothing is padded, truncated or guessed. */
+static void test_preview_integer_matrix(void)
+{
+    static const struct { bool preview; const char *init; bool ok; int ticks; } cases[] = {
+        {true, "Uint8 m[2][3] = { { 1, 2, 3 }, { 4, 5, 6 } } ; pl_w->timer0 = m[1][2] ;", true, 6},
+        {true, "Uint8 m[2][3] = { { 1, 2, 3 }, { 4, 5, 6 } } ; pl_w->timer0 = m[0][0] ;", true, 1},
+        {true, "Uint8 m[2][3] = { { 0x0c, 0x00, 0x1f }, { 4, 5, 6 } } ; pl_w->timer0 = m[0][2] ;", true, 31},
+        {true, "Sint8 m[1][2] = { { -3, 4 } } ; pl_w->timer0 = m[0][1] ;", true, 4},
+        {true, "Uint8 m[2][2][2] = { { { 1, 2 }, { 3, 4 } }, { { 5, 6 }, { 7, 8 } } } ; pl_w->timer0 = m[1][0][1] ;", true, 6},
+        {true, "Uint8 m[2][3] = { { 1, 2, 3 }, { 4, 5, 6 } } ; pl_w->timer0 = m[2][0] ;", false, 0},
+        {true, "Uint8 m[2][3] = { { 1, 2, 3 }, { 4, 5, 6 } } ; pl_w->timer0 = m[0][3] ;", false, 0},
+        {true, "Uint8 m[2][3] = { { 1, 2, 3 }, { 4, 5, 6 } } ; pl_w->timer0 = m[-1][0] ;", false, 0},
+        {true, "Uint8 m[2][3] = { { 1, 2 }, { 4, 5, 6 } } ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Uint8 m[2][3] = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 } } ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Uint8 m[3][3] = { { 1, 2, 3 }, { 4, 5, 6 } } ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Uint8 m[2][3] = { 1, 2, 3, 4, 5, 6 } ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Uint8 m[2][3] = { { 1, 2, 3 }, { 4, 5, 256 } } ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Uint8 m[2][3] = { { 1, 2, 3 }, { 4, 5, -1 } } ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Sint8 m[1][2] = { { -3, 128 } } ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Uint8 m[2][2] = { { 1, 2 }, { 3, 2 + 2 } } ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Uint8 m[2][2] = { { 1, 2 }, { 3, pl_w->timer1 } } ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Uint8 m[2][2] = { { 1, 2 }, { 3, 4 } } ; m[0][0] = 7 ; pl_w->timer0 = 3 ;", false, 0},
+        {true, "Uint8 *q = 0 ; Uint8 m[2][2] ; pl_w->timer0 = 3 ;", false, 0},
+        {false, "Uint8 m[2][3] = { { 1, 2, 3 }, { 4, 5, 6 } } ; pl_w->timer0 = m[1][2] ;", false, 0},
+    };
+    for (size_t i = 0; i < N_OF(cases); i++) {
+        int32_t total = 0;
+        bool ok = run_prefixed(0x0d, cases[i].preview, "", cases[i].init, "\tif( !--pl_w->timer0 ) pl_stand_ret( pl_w ) ;", &total);
+        if (ok != cases[i].ok) fprintf(stderr, "integer matrix case %zu: expected %d, got %d\n", i, cases[i].ok, ok);
+        CHECK_INT_EQ(ok, cases[i].ok);
+        if (ok) CHECK_INT_EQ(total, cases[i].ticks);
+    }
+}
+
+/* shl14_02.c:17-18: a one-parameter statement macro is expanded where it is called, nothing else is touched. */
+static void test_statement_macro_expansion(void)
+{
+    static const struct { const char *in, *out, *has; } cases[] = {
+        {"#define M( w )\t{ ( w )->a += ( w )->b ; \\\n\t\t  ( w )->c += 1 ; }\nvoid f( void ){ M( ew ) ; x ; }\n",
+         NULL, "void f( void ){ { ( ew )->a += ( ew )->b ;"},
+        /* no define: unchanged */
+        {"void f( void ){ M( ew ) ; }\n", "void f( void ){ M( ew ) ; }\n"},
+        /* the body is not one braced statement */
+        {"#define M( w ) ( w )->a += 1\nvoid f( void ){ M( ew ) ; }\n", "#define M( w ) ( w )->a += 1\nvoid f( void ){ M( ew ) ; }\n"},
+        /* two parameters */
+        {"#define M( w, v ) { ( w )->a = v ; }\nvoid f( void ){ M( ew, 1 ) ; }\n", "#define M( w, v ) { ( w )->a = v ; }\nvoid f( void ){ M( ew, 1 ) ; }\n"},
+        /* an argument that is not a plain identifier stays a call */
+        {"#define M( w ) { ( w )->a = 1 ; }\nvoid f( void ){ M( ew->x ) ; }\n", NULL, "M( ew->x )"},
+        /* another macro with the same prefix is not the macro */
+        {"#define MM( w ) { ( w )->a = 1 ; }\nvoid f( void ){ MM( ew ) ; }\n", "#define MM( w ) { ( w )->a = 1 ; }\nvoid f( void ){ MM( ew ) ; }\n"},
+        /* a longer name that ends like the macro is not a call */
+        {"#define M( w ) { ( w )->a = 1 ; }\nvoid f( void ){ XM( ew ) ; }\n", "                                 \nvoid f( void ){ XM( ew ) ; }\n"},
+    };
+    for (size_t i = 0; i < N_OF(cases); i++) {
+        char *got = routine_run_expand_stmt_macro(util_xstrdup(cases[i].in), "M");
+        if (cases[i].out) {
+            if (strcmp(got, cases[i].out)) fprintf(stderr, "macro case %zu: got [%s]\n", i, got);
+            CHECK(!strcmp(got, cases[i].out));
+        } else {
+            CHECK(strstr(got, cases[i].has) != NULL);
+            if (i == 0) CHECK(strstr(got, "#define") == NULL && strstr(got, "->c += 1 ; } x ;") != NULL);
+        }
+        size_t nin = 0, nout = 0;
+        for (const char *p = cases[i].in; *p; p++) nin += *p == '\n';
+        for (const char *p = got; *p; p++) nout += *p == '\n';
+        CHECK_INT_EQ(nin, nout);
+        free(got);
+    }
+}
+
 static void test_preview_ground_ck(void)
 {
     StrMap empty;
@@ -373,6 +495,9 @@ void suite_routine_run_float(void)
     routine_run_set_hooks(&hooks);
     test_synthetic_routines();
     test_preview_array_and_camera();
+    test_preview_step_table_overrun();
+    test_preview_integer_matrix();
+    test_statement_macro_expansion();
     test_preview_ground_ck();
     test_preview_effect_table_cache();
     test_preview_effect_integer_struct();

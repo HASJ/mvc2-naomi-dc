@@ -413,6 +413,104 @@ CalcSet *routine_run_reach_of(const StrMap *funcs, const char *name)
 
 /* ---- _shot_src ---- */
 
+static bool rr_ident_ch(char c) { return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+/* A one-parameter statement macro, "#define NAME( p ) { ... }" (backslash lines allowed), expanded in place at each
+ * "NAME( arg ) ;" call, as the C preprocessor does. It takes ownership of text and returns the expanded text (the same
+ * pointer when nothing applies). The define lines become blanks and the expansion stays on the
+ * call's line, so the line numbers of the routines do not move. Nothing is changed unless the define has exactly that
+ * shape. */
+char *routine_run_expand_stmt_macro(char *text, const char *macro)
+{
+    size_t mlen = strlen(macro);
+    char *def = NULL;
+    for (char *p = text; (p = strstr(p, "#define")) != NULL; p += 7) {
+        char *q = p + 7;
+        while (*q == ' ' || *q == '\t') q++;
+        if (!strncmp(q, macro, mlen) && !rr_ident_ch(q[mlen])) { def = p; break; }
+    }
+    if (!def) return text;
+    char *q = def + 7;
+    while (*q == ' ' || *q == '\t') q++;
+    q += mlen;
+    while (*q == ' ' || *q == '\t') q++;
+    if (*q != '(') return text;
+    q++;
+    while (*q == ' ' || *q == '\t') q++;
+    char *ps = q;
+    while (rr_ident_ch(*q)) q++;
+    size_t plen = (size_t)(q - ps);
+    if (!plen) return text;
+    char *param = util_xstrndup(ps, plen);
+    while (*q == ' ' || *q == '\t') q++;
+    if (*q != ')') { free(param); return text; }
+    q++;
+    StrBuf body;
+    sb_init(&body);
+    char *end = q;
+    while (*end && !(*end == '\n' && (end == q || end[-1] != '\\'))) {
+        if (*end == '\\' && end[1] == '\n') { sb_putc(&body, ' '); end += 2; continue; }
+        if (*end == '\\' && end[1] == '\r' && end[2] == '\n') { sb_putc(&body, ' '); end += 3; continue; }
+        if (*end != '\r') sb_putc(&body, *end == '\t' ? ' ' : *end);
+        end++;
+    }
+    size_t b0 = 0, b1 = body.len;
+    while (b0 < b1 && body.s[b0] == ' ') b0++;
+    while (b1 > b0 && body.s[b1 - 1] == ' ') b1--;
+    if (b1 - b0 < 2 || body.s[b0] != '{' || body.s[b1 - 1] != '}') { sb_free(&body); free(param); return text; }
+    char *btxt = util_xstrndup(body.s + b0, b1 - b0);
+    sb_free(&body);
+
+    StrBuf out;
+    sb_init(&out);
+    for (char *p = text; *p;) {
+        if (p == def) {
+            for (; p < end; p++) sb_putc(&out, *p == '\n' ? '\n' : ' ');
+            continue;
+        }
+        if (!strncmp(p, macro, mlen) && !rr_ident_ch(p[mlen]) && (p == text || !rr_ident_ch(p[-1]))) {
+            char *c = p + mlen;
+            while (*c == ' ' || *c == '\t') c++;
+            if (*c == '(') {
+                int depth = 0;
+                char *a0 = c + 1, *a1 = NULL;
+                for (char *s = c; *s; s++) {
+                    if (*s == '(') depth++;
+                    else if (*s == ')' && --depth == 0) { a1 = s; break; }
+                }
+                if (a1) {
+                    char *arg = util_xstrndup(a0, (size_t)(a1 - a0));
+                    size_t s0 = 0, s1 = strlen(arg);
+                    while (s0 < s1 && (arg[s0] == ' ' || arg[s0] == '\t')) s0++;
+                    while (s1 > s0 && (arg[s1 - 1] == ' ' || arg[s1 - 1] == '\t')) s1--;
+                    bool simple = s1 > s0;
+                    for (size_t i = s0; i < s1; i++) if (!rr_ident_ch(arg[i])) simple = false;
+                    if (simple) {
+                        for (char *b = btxt; *b;) {
+                            if (!strncmp(b, param, plen) && !rr_ident_ch(b[plen]) && (b == btxt || !rr_ident_ch(b[-1]))) {
+                                sb_putn(&out, arg + s0, s1 - s0);
+                                b += plen;
+                            } else sb_putc(&out, *b++);
+                        }
+                        char *after = a1 + 1;
+                        while (*after == ' ' || *after == '\t') after++;
+                        if (*after == ';') after++;
+                        free(arg);
+                        p = after;
+                        continue;
+                    }
+                    free(arg);
+                }
+            }
+        }
+        sb_putc(&out, *p++);
+    }
+    free(btxt);
+    free(param);
+    free(text);
+    return sb_take(&out);
+}
+
 const RrShotSrc *routine_run_shot_src(const char *stem)
 {
     static StrMap cache;
@@ -435,6 +533,8 @@ const RrShotSrc *routine_run_shot_src(const char *stem)
         smap_set(&cache, stem, smap_val_p(NULL));
         return NULL;
     }
+    /* shl14_02.c:17-18: the shot's move step is a statement macro, not a routine. */
+    if (!strcmp(stem, "shl14_02")) text = routine_run_expand_stmt_macro(text, "SHL14_02_MOVE");
     src = util_xmalloc(sizeof *src);
     src->funcs = csrc_parse_functions(text);
     smap_init(&src->tabs);

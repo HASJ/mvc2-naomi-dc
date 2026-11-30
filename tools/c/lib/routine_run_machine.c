@@ -898,7 +898,10 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
             if (!strcmp(name,"ef_w") && v.kind == CV_WORK && v.u.work->fx &&
                 v.u.work->fx->linked &&
                 ((m->data->char_id == 0x14 &&
-                  !strcmp(v.u.work->fx->stem,"shl14_03")) ||
+                  (!strcmp(v.u.work->fx->stem,"shl14_03") ||
+                   (!strcmp(v.u.work->fx->stem,"shl14_02") && m->entry && !strcmp(m->entry,"sp_pow")))) ||
+                 (m->data->char_id == 0x26 && m->entry && !strcmp(m->entry,"sp_crusher") &&
+                  !strcmp(v.u.work->fx->stem,"shl26_02")) ||
                  (m->data->char_id == 0x37 &&
                   !strcmp(v.u.work->fx->stem,"shl37_01")))) {
                 calc_map_set(obj.u.work->fields,name,v);
@@ -3001,6 +3004,100 @@ static void rr_full_snap_free(RrFullSnap *full)
 
 /* ---- statements ---- */
 
+static void auto_int_matrix_cleanup(void *p)
+{
+    csrc_item_free(p);
+    free(p);
+}
+
+/* Preview-only bounded automatic integer matrix: `Uint8 name[R][C] = { {...}, ... };`. The declared extents must be
+ * exactly the initializer's, every leaf a plain integer literal that fits the element type, so no element is ever
+ * padded, truncated or guessed. The matrix is read-only data of the routine's frame; it is indexed like the
+ * routine's static integer tables. *handled is false when the text is not such a declaration. */
+static bool auto_int_matrix_shape(const CItem *it, const int64_t *dims, int nd, int bits, bool is_signed)
+{
+    if (it->text || (int64_t)it->n != dims[0]) return false;
+    for (size_t i = 0; i < it->n; i++) {
+        const CItem *c = &it->items[i];
+        if (nd > 1) {
+            if (!auto_int_matrix_shape(c, dims + 1, nd - 1, bits, is_signed)) return false;
+        } else {
+            char *end = NULL;
+            const char *s = c->text;
+            long long v;
+            if (!s || c->n) return false;
+            while (isspace((unsigned char)*s)) s++;
+            if (!*s) return false;
+            errno = 0;
+            v = strtoll(s, &end, 0);
+            if (errno || end == s) return false;
+            while (isspace((unsigned char)*end)) end++;
+            if (*end) return false;
+            if (v != routine_run_wrap(v, bits, is_signed)) return false;
+        }
+    }
+    return true;
+}
+
+static RrStatus rr_declare_int_matrix(RrMachine *m, const char *ty, const char *rest, CalcMap *vars, bool *handled)
+{
+    int bits;
+    bool is_signed;
+    int64_t dims[4];
+    int nd = 0;
+    const char *p = rest, *lb, *eq;
+    char *name, *body;
+    int64_t open, close;
+    CItem *item;
+    *handled = false;
+    if (!m->preview || !type_width(ty, &bits, &is_signed) || !(eq = strchr(rest, '=')) || !strchr(rest, '{')) return RS_OK;
+    while (isspace((unsigned char)*p)) p++;
+    if (!(isalpha((unsigned char)*p) || *p == '_')) return RS_OK;
+    lb = p;
+    while (isalnum((unsigned char)*p) || *p == '_') p++;
+    name = util_xstrndup(lb, (size_t)(p - lb));
+    while (isspace((unsigned char)*p)) p++;
+    while (*p == '[' && nd < 4) {
+        char *end = NULL;
+        long long d;
+        p++;
+        d = strtoll(p, &end, 10);
+        if (end == p || d <= 0 || d > 4096) { free(name); return RS_OK; }
+        p = end;
+        while (isspace((unsigned char)*p)) p++;
+        if (*p++ != ']') { free(name); return RS_OK; }
+        dims[nd++] = d;
+        while (isspace((unsigned char)*p)) p++;
+    }
+    if (nd < 2 || p != eq) { free(name); return RS_OK; }
+    *handled = true;
+    p = eq + 1;
+    while (isspace((unsigned char)*p)) p++;
+    if (*p != '{') { free(name); return rr_unknown("an automatic integer matrix initializer the run does not read"); }
+    open = p - rest;
+    close = csrc_match_brace(rest, open);
+    if (close <= open || rest[close] != '}') { free(name); return rr_unknown("an automatic integer matrix initializer the run does not read"); }
+    for (p = rest + close + 1; *p; p++)
+        if (!isspace((unsigned char)*p) && *p != ';') {
+            free(name);
+            return rr_unknown("an automatic integer matrix initializer the run does not read");
+        }
+    body = util_xstrndup(rest + open + 1, (size_t)(close - open - 1));
+    item = util_xmalloc(sizeof *item);
+    *item = csrc_brace_items(body);
+    free(body);
+    if (!auto_int_matrix_shape(item, dims, nd, bits, is_signed)) {
+        csrc_item_free(item);
+        free(item);
+        free(name);
+        return rr_unknown("an automatic integer matrix whose extents or elements are not exactly its initializer");
+    }
+    calc_arena_on_free(m->arena, auto_int_matrix_cleanup, item);
+    calc_map_set(vars, calc_sym(name), make_int_tbl(m, item));
+    free(name);
+    return RS_OK;
+}
+
 static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_outer, CalcMap *vars, const CFunc *fn)
 {
     PyReMatch *st_m = pyre_match(pyre_cached("^\\s*static\\b", 0), text, 0, PYRE_END);
@@ -3021,6 +3118,15 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
         if (array) {
             pyre_match_free(array);
             st = rrf_preview_local_table(m, text, vars);
+            free(ty);
+            free(rest);
+            return st;
+        }
+    }
+    {
+        bool handled = false;
+        st = rr_declare_int_matrix(m, ty, rest, vars, &handled);
+        if (handled) {
             free(ty);
             free(rest);
             return st;

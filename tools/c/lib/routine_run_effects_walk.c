@@ -209,7 +209,10 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
             !strcmp(m->entry,"sp_okite") && !strcmp(ew->fx->stem,"shl15_02");
         bool help = !both_axes && m->data->char_id == 0x20 && m->entry &&
             !strcmp(m->entry,"help_main") && !strcmp(ew->fx->stem,"shl20_01");
-        if (m->preview_corner_whiff && (fang || servant || escape || birdie || cage || explosion || okite || help)) {
+        /* shl14_02.c:73-110: SonSon's Pow shot (size 80 by 80, side 0) grows from scale 0.04. */
+        bool pow = !both_axes && m->data->char_id == 0x14 && m->entry &&
+            !strcmp(m->entry,"sp_pow") && !strcmp(ew->fx->stem,"shl14_02");
+        if (m->preview_corner_whiff && (fang || servant || escape || birdie || cage || explosion || okite || help || pow)) {
             /* o_sub1.c:121-135, scr.c:318-325,387: the normal camera's
              * horizontal focal length equals its depth at Z=0. */
             CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
@@ -217,14 +220,14 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
             CalcVal front = routine_run_work_get(ew,calc_sym("size_front"));
             CalcVal back = routine_run_work_get(ew,calc_sym("size_back"));
             CalcVal dir = routine_run_work_get(ew,calc_sym("disp_dir"));
-            int front_size = cage ? 93 : explosion ? 56 : escape || birdie ? 64 : 32;
+            int front_size = cage ? 93 : explosion ? 56 : pow ? 80 : escape || birdie ? 64 : 32;
             int back_size = birdie ? 48 : front_size;
-            bool owner = !(cage || explosion || okite || help) ||
+            bool owner = !(cage || explosion || okite || help || pow) ||
                 (!calc_set_has(ew->poisoned,calc_sym("master_w")) &&
                  routine_run_val_eq(routine_run_work_get(ew,calc_sym("master_w")),
                                     routine_run_val_work(m->fighter)));
             if (owner && x.kind == CV_F32 && z.kind == CV_F32 && z.u.f == 0.0f &&
-                s.kind == CV_F32 && s.u.f == (explosion ? 1.25f : 1.0f) &&
+                s.kind == CV_F32 && (pow ? s.u.f > 0.0f && s.u.f <= 1.0f : s.u.f == (explosion ? 1.25f : 1.0f)) &&
                 routine_run_val_eq(front,calc_int(front_size)) &&
                 routine_run_val_eq(back,calc_int(back_size)) &&
                 dir.kind == CV_INT && (dir.u.i == 0 || dir.u.i == 1) &&
@@ -263,7 +266,7 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
                 *out = calc_int(visible);
                 return RS_OK;
             }
-            if (servant || escape || birdie || cage || explosion || okite || help) return rr_unknown("effect visibility requires known ordinary corner geometry");
+            if (servant || escape || birdie || cage || explosion || okite || help || pow) return rr_unknown("effect visibility requires known ordinary corner geometry");
         }
         const RrxFile *f = routine_run_effects_file(ew->fx->stem);
         if (!both_axes && f && f->anchored) {

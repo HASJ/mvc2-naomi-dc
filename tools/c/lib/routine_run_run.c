@@ -483,6 +483,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         !strcmp(entry,"help_main") && opts.has_sp_type && opts.sp_type == 7;
     bool explosion = data->char_id == 0x26 && !opts.assist_init &&
         !strcmp(entry,"sp_explosion") && opts.has_sp_type && opts.sp_type == 15;
+    bool pow = data->char_id == 0x14 && !opts.assist_init && !strcmp(entry,"sp_pow");
     bool rocket = data->char_id == 0x34 && neutral_input &&
         (opts.assist_init ? opts.assist_sp_type == 0 && opts.assist_personal == 0 &&
                            !strcmp(entry,"pl34_sp_atck") && !strcmp(opts.assist_init,"pl34_sp_assist") :
@@ -510,6 +511,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x39 &&
            (!strcmp(entry, "sp_weapon_x") || !strcmp(entry, "sp_berserker") ||
             !strcmp(entry, "sp_berserker_x"))) ||
+          (data->char_id == 0x0a && !strcmp(entry, "sp_shungoku")) ||
           (data->char_id == 0x1e &&
            (!strcmp(entry, "sp_ashura") || !strcmp(entry, "sp_ashura_b") || !strcmp(entry,"sp_shungoku"))) ||
           (data->char_id == 0x22 && (!strcmp(entry, "sp_ashura_f") || !strcmp(entry,"sp_shungoku"))) ||
@@ -526,7 +528,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x13 && !strcmp(entry, "sp_magie")) ||
           (data->char_id == 0x17 && !strcmp(entry, "sp_crackdown")) ||
           (data->char_id == 0x24 && !strcmp(entry, "sp_hooligan")) ||
-          (data->char_id == 0x26 && (!strcmp(entry,"sp_head") || !strcmp(entry,"sp_skull") || !strcmp(entry,"sp_warp"))) ||
+          pow ||
+          (data->char_id == 0x26 && (!strcmp(entry,"sp_head") || !strcmp(entry,"sp_crusher") || !strcmp(entry,"sp_skull") || !strcmp(entry,"sp_warp"))) ||
           (data->char_id == 0x31 && !strcmp(entry,"sp_tele")) ||
           (data->char_id == 0x29 && !strcmp(entry, "sp_headcrush")) ||
           (data->char_id == 0x32 && !strcmp(entry, "sp_tackle")) ||
@@ -645,7 +648,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
         if (data->char_id == 0x0e || data->char_id == 0x0b || data->char_id == 0x0c ||
             data->char_id == 0x11 || data->char_id == 0x3a || data->char_id == 0x2b ||
-            cage || okite || help || explosion || rocket) {
+            cage || okite || help || explosion || rocket || pow) {
             /* Side zero and unit scale at entry, including the partner landing
              * (pl_sub.c:128,206,384; pl_team.c:984; pl_main.c:1673). */
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.z", calc_f32(0.0f));

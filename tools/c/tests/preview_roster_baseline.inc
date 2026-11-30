@@ -1921,3 +1921,7 @@
     {0x34, UINT64_C(0x6c4c422038aeffa8), UINT64_C(0x1bfdb801e61f92a4)},
     {0x15, UINT64_C(0xbff8e4f52797ddb2), UINT64_C(0x0cdc71cc2d08adc2)},
     {0x30, UINT64_C(0x6b159cc190bfd439), UINT64_C(0x432b40c017be538a)},
+    {0x0a, UINT64_C(0xf400d1be4ac056d5), UINT64_C(0x47d3e5d7d6574c3a)},
+    {0x0a, UINT64_C(0xed1dcf17733cab98), UINT64_C(0xd03d03e7f0e650fb)},
+    {0x14, UINT64_C(0xb44b55aabb79f44d), UINT64_C(0x3ff0aa55a2db8ea8)},
+    {0x26, UINT64_C(0xfbd7e5b310b1a648), UINT64_C(0xba06cbcbc86f9245)},

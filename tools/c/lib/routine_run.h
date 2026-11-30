@@ -446,6 +446,10 @@ typedef struct RrShotSrc {
     StrMap tabs;
 } RrShotSrc;
 const RrShotSrc *routine_run_shot_src(const char *stem);
+/* A one-parameter statement macro "#define NAME( p ) { ... }" expanded in place at each "NAME( arg ) ;" call with a simple
+ * identifier argument; the define lines become blanks, the line numbers do not move. Takes ownership of text (heap) and
+ * returns the expanded text, or the same pointer when the define does not have exactly that shape. */
+char *routine_run_expand_stmt_macro(char *text, const char *macro);
 /* shot_master_writes(stem, shot_type): field -> StrList * of "stem.c:line", in the Python dict's order. has_type false is
  * None. A new map the caller frees with routine_run_shot_writes_free. */
 StrMap *routine_run_shot_master_writes(const char *stem, bool has_type, int64_t shot_type);
