@@ -511,6 +511,110 @@ char *routine_run_expand_stmt_macro(char *text, const char *macro)
     return sb_take(&out);
 }
 
+/* shl28_00.c:23-33: SHL28_00_COPY( ew, mw ) is a two-parameter statement macro whose body is a plain statement
+ * list (no braces). Expand the reviewed call in shl28_00_t9_init (Royal Flush's shower), preserving the other
+ * existing shot paths. The call becomes "{ body with a, b ; }" on the call's own line,
+ * as the C preprocessor does; the arguments are pure reads (ew, ew->master_w, pl_w), so repeating them changes
+ * nothing. The define lines become blanks, so the line numbers of the routines do not move. The text is changed
+ * only when the define has exactly this shape (two plain identifier parameters). Takes ownership of text. */
+static char *rr_expand_copy_macro(char *text, const char *macro)
+{
+    const char *init = strstr(text, "static void shl28_00_t9_init( PLAYER_WORK *ew )\n{");
+    if (!init) return text;
+    const char *call = strstr(init, "SHL28_00_COPY( ew, ew->master_w ) ;");
+    const char *next_func = strstr(init + 1, "static void ");
+    if (!call || !next_func || call >= next_func) return text;
+    size_t mlen = strlen(macro);
+    char *def = NULL;
+    for (char *p = text; (p = strstr(p, "#define")) != NULL; p += 7) {
+        char *q = p + 7;
+        while (*q == ' ' || *q == '\t') q++;
+        if (!strncmp(q, macro, mlen) && !rr_ident_ch(q[mlen])) { def = p; break; }
+    }
+    if (!def) return text;
+    char *q = def + 7;
+    while (*q == ' ' || *q == '\t') q++;
+    q += mlen;
+    while (*q == ' ' || *q == '\t') q++;
+    if (*q != '(') return text;
+    q++;
+    char *params[2] = {NULL, NULL};
+    for (int i = 0; i < 2; i++) {
+        while (*q == ' ' || *q == '\t') q++;
+        char *ps = q;
+        while (rr_ident_ch(*q)) q++;
+        if (q == ps) { free(params[0]); return text; }
+        params[i] = util_xstrndup(ps, (size_t)(q - ps));
+        while (*q == ' ' || *q == '\t') q++;
+        if (i == 0 && *q == ',') q++;
+        else if (i == 0) { free(params[0]); return text; }
+    }
+    if (*q != ')') { free(params[0]); free(params[1]); return text; }
+    q++;
+    StrBuf body;
+    sb_init(&body);
+    char *end = q;
+    while (*end && !(*end == '\n' && (end == q || end[-1] != '\\'))) {
+        if (*end == '\\' && end[1] == '\n') { sb_putc(&body, ' '); end += 2; continue; }
+        if (*end == '\\' && end[1] == '\r' && end[2] == '\n') { sb_putc(&body, ' '); end += 3; continue; }
+        if (*end != '\r') sb_putc(&body, *end == '\t' ? ' ' : *end);
+        end++;
+    }
+    char *btxt = util_xstrndup(body.s, body.len);
+    sb_free(&body);
+
+    StrBuf out;
+    sb_init(&out);
+    for (char *p = text; *p;) {
+        if (p == def) {
+            for (; p < end; p++) sb_putc(&out, *p == '\n' ? '\n' : ' ');
+            continue;
+        }
+        if (p == call && !strncmp(p, macro, mlen) && !rr_ident_ch(p[mlen]) && (p == text || !rr_ident_ch(p[-1]))) {
+            char *c = p + mlen;
+            while (*c == ' ' || *c == '\t') c++;
+            if (*c == '(') {
+                int depth = 0;
+                char *a0 = c + 1, *comma = NULL, *a1 = NULL;
+                for (char *s = c; *s; s++) {
+                    if (*s == '(') depth++;
+                    else if (*s == ')' && --depth == 0) { a1 = s; break; }
+                    else if (*s == ',' && depth == 1 && !comma) comma = s;
+                }
+                char *after = a1 ? a1 + 1 : NULL;
+                while (after && (*after == ' ' || *after == '\t')) after++;
+                if (a1 && comma && *after == ';') {
+                    char *args[2] = { util_xstrndup(a0, (size_t)(comma - a0)), util_xstrndup(comma + 1, (size_t)(a1 - comma - 1)) };
+                    sb_putn(&out, "{ ", 2);
+                    for (char *b = btxt; *b;) {
+                        int hit = -1;
+                        for (int k = 0; k < 2; k++) {
+                            size_t pl = strlen(params[k]);
+                            if (!strncmp(b, params[k], pl) && !rr_ident_ch(b[pl]) && (b == btxt || !rr_ident_ch(b[-1]))) {
+                                hit = k;
+                                sb_putn(&out, args[k], strlen(args[k]));
+                                b += pl;
+                                break;
+                            }
+                        }
+                        if (hit < 0) sb_putc(&out, *b++);
+                    }
+                    sb_putn(&out, " ; }", 4);
+                    free(args[0]); free(args[1]);
+                    p = after + 1;
+                    continue;
+                }
+            }
+        }
+        sb_putc(&out, *p++);
+    }
+    free(btxt);
+    free(params[0]);
+    free(params[1]);
+    free(text);
+    return sb_take(&out);
+}
+
 const RrShotSrc *routine_run_shot_src(const char *stem)
 {
     static StrMap cache;
@@ -537,6 +641,8 @@ const RrShotSrc *routine_run_shot_src(const char *stem)
     if (!strcmp(stem, "shl14_02")) text = routine_run_expand_stmt_macro(text, "SHL14_02_MOVE");
     /* shl14_01.c:21-23: Tenchi Tsuukan's staff move step is the same kind of statement macro. */
     if (!strcmp(stem, "shl14_01")) text = routine_run_expand_stmt_macro(text, "SHL14_01_MOVE");
+    /* shl28_00.c:23-33,827: Royal Flush's shower copies its master through this statement macro. */
+    if (!strcmp(stem, "shl28_00")) text = rr_expand_copy_macro(text, "SHL28_00_COPY");
     src = util_xmalloc(sizeof *src);
     src->funcs = csrc_parse_functions(text);
     smap_init(&src->tabs);
