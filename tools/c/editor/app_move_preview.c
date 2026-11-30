@@ -288,6 +288,14 @@ void app_open_move_preview(App *app)
         size_t used = strlen(note);
         snprintf(note + used, sizeof note - used, " | Mecha Zangief after Iron Body");
     }
+    if (model.grav.present) {
+        /* Hyper Grav: say which strength the preview shows (the special is the HK version, atck_level 1, which
+         * reaches the opponent at round-opening separation; the assist is always level 1) and how it ended. */
+        size_t used = strlen(note);
+        snprintf(note + used, sizeof note - used, " | Hyper Grav %s strength, %s",
+                 model.grav.level ? "HK (level 1)" : "LK (level 0)",
+                 model.grav.capture_tick >= 0 ? "magnet catches Ryu" : "magnets miss Ryu");
+    }
     if (model.corner_whiff) {
         size_t used = strlen(note);
         snprintf(note + used, sizeof note - used, "%s",model.lunch_hover ?

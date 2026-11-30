@@ -66,6 +66,44 @@ typedef VEC(RrStepper) RrStepperVec;
 typedef VEC(RrOptInt) RrOptIntVec;
 typedef VEC(RrHitRec) RrHitRecVec;
 
+/* Magneto's Hyper Grav (shl2c_03): what the run observed of the four magnets, the hit pass, the capture, the hold and
+ * the release. Ticks are the fighter's pass numbers (the same clock as the spans). -1 is "did not happen". All of it is
+ * filled by routine_run_grav.c from the routines' own state; nothing here is an input. */
+#define RR_GRAV_MAGNETS 4
+#define RR_GRAV_REG_MAX 16
+#define RR_GRAV_CHECK_MAX 64
+#define RR_GRAV_REFRESH_MAX 40
+typedef struct RrGravCheck {
+    int32_t tick;
+    int32_t magnet;     /* type 0..3 */
+    bool hit;
+    bool y_overlap;     /* the vertical test passed against the pair reported in clearance */
+    float clearance;    /* the overlapping pair (hit) or else the pair nearest in x: |dx| - (attack w + body w) * scale * 1.6666666, > 0 is a miss */
+    float x_magnet, y_magnet;
+} RrGravCheck;
+typedef struct RrGravFacts {
+    bool present;
+    bool assist;
+    int32_t level;                              /* the fighter's atck_level while the magnets were thrown */
+    int32_t reg_n[RR_GRAV_MAGNETS];
+    int32_t reg_tick[RR_GRAV_MAGNETS][RR_GRAV_REG_MAX]; /* every pass a magnet entered the hit list */
+    int32_t spawn_tick[RR_GRAV_MAGNETS];
+    int32_t check_n;
+    RrGravCheck check[RR_GRAV_CHECK_MAX];       /* each contact check of a registered magnet against the rival */
+    int32_t hit_tick, hit_magnet;               /* hit_set + pl_hit_ck + pl_damage, at the end of that pass */
+    int32_t capture_tick, capture_magnet;       /* the pass shl2c_03_fly took the opponent */
+    int32_t refresh_n;
+    int32_t refresh_tick[RR_GRAV_REFRESH_MAX];  /* passes the hold re-aimed (every fifth pass) */
+    int32_t release_tick;                       /* the pass shl2c_03_release ran */
+    int32_t end_tick[RR_GRAV_MAGNETS];          /* the pass shl2c_03_end cleared the magnet's flag bit */
+    int32_t free_tick[RR_GRAV_MAGNETS];         /* the pass the work was freed */
+    int32_t flags_clear_tick;                   /* first pass magnet_flag was 0 again */
+    int32_t fighter_end;                        /* the tick the fighter's own move returned (its busy total + 1) */
+    int32_t last_tick;                          /* the last pass of the effect tail */
+    bool eye_ok;                                /* every visibility test agreed at the eye extremes */
+    float rival_x0, rival_x1;                   /* the rival's x at the start and the end of the run */
+} RrGravFacts;
+
 /* RoutineRun: every field of the Python dataclass, in its order. The CalcSym names are interned for the process, so a result
  * holds no pointer into a run's arena. */
 typedef struct RrRoutineRun {
@@ -88,6 +126,7 @@ typedef struct RrRoutineRun {
     /* Preview-only omitted hyper freeze frames, in display order. Each tick is the owning flash's call number.
      * Insert after that call's regular tick. A stop window already present in ticks is not repeated here. */
     RrRunTickVec freeze_ticks;
+    RrGravFacts grav; /* present only for Magneto's Hyper Grav */
 } RrRoutineRun;
 
 /* Frees what the result owns (its vectors), not the struct itself. */
@@ -346,6 +385,7 @@ struct RrMachine {
     RrWork *preview_hop_target; /* hop kick's target catch-inhibit timer */
     RrWork *preview_heal_partner; /* stationary living point teammate in Jill's heal assist */
     FdPlDatCharData *preview_heal_data; /* owned by the arena */
+    struct RrGrav *grav; /* Magneto's Hyper Grav scenario (routine_run_grav.c); NULL elsewhere */
     bool preview_heal_applied;
     FdPlDatCharData *preview_lunch_rival_data;
     size_t preview_lunch_rival_last;

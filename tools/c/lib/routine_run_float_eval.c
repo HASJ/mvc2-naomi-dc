@@ -44,6 +44,10 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
           !strcmp(m->entry,"sp_timeflip") &&
           (!strcmp(fn->name,"pls17_04_init0") || !strcmp(fn->name,"pls17_04_init1") ||
            !strcmp(fn->name,"shl17_05_init"))) ||
+         (m->data->char_id == 0x2c && m->grav &&
+          (!strcmp(fn->name,"shl2c_03_main") || !strcmp(fn->name,"shl2c_03_start") ||
+           !strcmp(fn->name,"shl2c_03_fly") || !strcmp(fn->name,"shl2c_03_hold") ||
+           !strcmp(fn->name,"pls2c_01_ground"))) ||
          (m->data->char_id == 0x0c &&
           (!strcmp(fn->name,"pls0c_04_chain_set") || !strcmp(fn->name,"pls0c_04_aim"))) ||
          /* shl30_03.c: ew->pos = m_w->pos (head_init, tip_move) and the scale copy of SHL30_03_PART_SET */
@@ -57,7 +61,7 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
 static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
 {
     if (m->data->char_id == 0x0e || m->data->char_id == 0x0c || m->data->char_id == 0x30 || m->data->char_id == 0x36 ||
-        m->preview_heal_partner)
+        m->preview_heal_partner || (m->data->char_id == 0x2c && m->grav))
         return preview_vector_copy(m,fn);
     if (!m->preview_corner_whiff || !m->fx || !m->fx->cur_file) return false;
     const char *stem = m->fx->cur_file->stem;
@@ -1083,7 +1087,10 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
     bool optic_aim = m->preview_corner_whiff && m->data->char_id==0x06 && e->fn && !strcmp(e->fn->name,"super_start");
     bool soul_aim = m->preview && m->data->char_id==0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
         e->fn && !strcmp(e->fn->name,"shl36_04_init");
-    if ((web_aim || optic_aim || soul_aim) && !strcmp(name,"caldir_pos_256") && n->n==2) {
+    bool grav_aim=m->preview && m->grav && m->data->char_id==0x2c && e->fn && !strcmp(e->fn->name,"shl2c_03_start");
+    /* shl2c_03_hold aims between its own two VEC3 elements (src/shl2c_03.c:225): the optic-style operand branch. */
+    bool grav_hold=m->preview && m->grav && m->data->char_id==0x2c && e->fn && !strcmp(e->fn->name,"shl2c_03_hold");
+    if ((web_aim || optic_aim || soul_aim || grav_aim || grav_hold) &&!strcmp(name,"caldir_pos_256") && n->n==2) {
         const RrExpr *from=n->items[0], *to=n->items[1];
         CalcVal hand, target;
         if (from->kind!=RX_ADDR || to->kind!=RX_ADDR) return rr_unknown("unreviewed angle operands");
@@ -1093,6 +1100,12 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
             if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a->a,&target))!=RS_OK) return st;
             if (target.kind!=CV_WORK || !target.u.work->fx || strcmp(target.u.work->fx->stem,"pls0c_04"))
                 return rr_unknown("unknown swing aim target");
+        } else if (grav_aim) {
+            if (from->a->kind!=RX_MEM || strcmp(from->a->s,"pos") || to->a->kind!=RX_ID || strcmp(to->a->s,"v"))
+                return rr_unknown("unreviewed Hyper Grav aim operands");
+            if ((st=fe_ev(e,from->a->a,&hand))!=RS_OK || (st=fe_ev(e,to->a,&target))!=RS_OK) return st;
+            if (hand.kind!=CV_WORK || hand.u.work!=m->fighter || target.kind!=CV_SCRATCH || !target.u.scratch->vector)
+                return rr_unknown("unknown Hyper Grav aim operands");
         } else if (soul_aim) {
             if (from->a->kind!=RX_MEM || strcmp(from->a->s,"pos") ||
                 to->a->kind!=RX_ID || strcmp(to->a->s,"v"))
@@ -1104,8 +1117,9 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
             if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a,&target))!=RS_OK) return st;
             if (target.kind!=CV_SCRATCH || !target.u.scratch->vector) return rr_unknown("unknown optic aim target");
         }
-        if (hand.kind!=CV_SCRATCH || !hand.u.scratch->vector) return rr_unknown("unknown aim origin");
-        CalcVal hx=hand.u.scratch->xyz[0],hy=hand.u.scratch->xyz[1];
+        if (!grav_aim && (hand.kind!=CV_SCRATCH || !hand.u.scratch->vector)) return rr_unknown("unknown aim origin");
+        CalcVal hx=grav_aim ? rrf_fget(m,m->fighter,"pos.x") : hand.u.scratch->xyz[0];
+        CalcVal hy=grav_aim ? rrf_fget(m,m->fighter,"pos.y") : hand.u.scratch->xyz[1];
         CalcVal tx=web_aim ? rrf_fget(m,target.u.work,"pos.x") : target.u.scratch->xyz[0];
         CalcVal ty=web_aim ? rrf_fget(m,target.u.work,"pos.y") : target.u.scratch->xyz[1];
         if (hx.kind!=CV_F32 || hy.kind!=CV_F32 || tx.kind!=CV_F32 || ty.kind!=CV_F32)
@@ -1965,10 +1979,14 @@ static RrStatus c_dir_spd_move(const RrCall *self, RrMachine *m, RrWork *w,
         m->cur_func && !strcmp(m->cur_func,"shl36_04_init") && w->fx && w->fx->linked &&
         !strcmp(w->fx->stem,"shl36_04") &&
         routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(m->fighter));
-    if (!m->preview || (!soul && (m->data->char_id != 0x2a || w != m->fighter)) || n != 2 ||
+    bool grav=m->data->char_id==0x2c && m->grav && w->fx && w->fx->linked &&
+        !strcmp(w->fx->stem,"shl2c_03") && m->cur_func &&
+        (!strcmp(m->cur_func,"shl2c_03_fly") || !strcmp(m->cur_func,"shl2c_03_hold")) &&
+        routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(m->fighter));
+    if (!m->preview || (!soul && !grav && (m->data->char_id != 0x2a || w != m->fighter)) || n != 2 ||
         a[0].kind != CV_WORK || a[0].u.work != w || a[1].kind != CV_INT ||
         a[1].u.i < INT16_MIN || a[1].u.i > INT16_MAX ||
-        !m->cur_func || (!soul && strcmp(m->cur_func,"lattack_spd_set")))
+        !m->cur_func || (!soul && !grav && strcmp(m->cur_func,"lattack_spd_set")))
         return rr_unknown("unreviewed dir_spd_move call");
     CalcVal dir = routine_run_work_get(w,calc_sym("dir"));
     CalcVal ax = rrf_fget(m,w,"acc.x"), ay = rrf_fget(m,w,"acc.y");

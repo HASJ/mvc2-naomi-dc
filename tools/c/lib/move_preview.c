@@ -29,6 +29,7 @@ void move_preview_free(MovePreview *p)
     p->combo_guarded = false;
     p->air_throw_button = 0;
     p->crouch_throw = false;
+    p->grav = (RrGravFacts){0};
 }
 
 static bool append_tick(const FdPlDatCharData *data, const RrRunTick *t, MovePreview *out)
@@ -63,6 +64,7 @@ bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
      * sprites actually animate. Do not invent those frames or stretch a pose
      * to fill the omitted interval. Report the separate flash duration. */
     out->separate_flash = !flash && run->uncounted.n == 1 && freeze > 0 ? freeze : 0;
+    out->grav = run->grav;
     return true;
 bad:
     move_preview_free(out);
@@ -402,6 +404,14 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
     opts.preview_strike = strike && !row->states.n;
     if (opts.preview_kouryuu || opts.preview_strike) opts.preview_fresh_entry = true;
     if (opts.preview_strike) opts.level = (GenOptionalInt){true, 0};
+    /* Hyper Grav (special) is previewed as the HK version, atck_level 1 (src/pl_act.c:216-217: LK 0, HK 1;
+     * src/shl2c_03.c:135: magnets fly at 900 instead of 400), so the preview shows the real capture at round-opening
+     * separation. This is a scenario input of the preview only, scoped to Magneto's sp_grav: the recipe, the frame
+     * data, the measured timings and the strict pages keep the catalog's own level. The LK path (400, a miss at
+     * this separation) stays reachable as the tested alternate (the routine_run options with level 0). */
+    if (data->char_id == 0x2c && !opts.airborne && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind), "spec") && !strcmp(pyjson_get_str(key), "sp_grav"))
+        opts.level = (GenOptionalInt){true, 1};
     if (!strcmp(pyjson_get_str(kind), "assist")) {
         GenOptionalInt personal = number(r, "personal");
         if (!macro || pyjson_type(macro) != PYJSON_STRING || !personal.present || personal.value < 0 || personal.value > 2) {
@@ -410,6 +420,9 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         }
         opts.assist_macro = pyjson_get_str(macro);
         opts.assist_personal = (int)personal.value;
+        if (data->char_id == 0x2c && opts.assist_personal == 1 &&
+            !strcmp(opts.assist_macro,"pl2c_sp_grav"))
+            opts.preview_fresh_entry = true;
         if (data->char_id == 0x11 && !strcmp(opts.assist_macro,"pl11_sp_heal") && opts.assist_personal == 0)
             opts.preview_fresh_entry = true;
         if (data->char_id == 0x30 && !strcmp(opts.assist_macro,"pl30_sp_coil") && opts.assist_personal == 0) opts.preview_fresh_entry = true;

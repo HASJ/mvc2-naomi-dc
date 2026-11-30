@@ -11,6 +11,7 @@
 #include "routine_run.h"
 #include "routine_run_effects.h"
 #include "routine_run_float.h"
+#include "routine_run_grav.h"
 #include "routine_run_priv.h"
 #include <math.h>
 
@@ -609,6 +610,11 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
 
     if (st != RS_OK) return st;
 
+    if (m->grav && !stopped) {
+        /* Hyper Grav: observe the magnets and make the hit pass while in_hit_list is still set. */
+        st = rr_grav_frame(m, fx, stopped);
+        if (st != RS_OK) return st;
+    }
     rrx_alive(fx, &alive);
     if (!stopped && m->preview_camera_rival_data) {
         st=rr_camera_no_contact(m,m->fighter);

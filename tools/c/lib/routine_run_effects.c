@@ -549,6 +549,11 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     calc_map_set(ew->fields, calc_sym("work_kind"), calc_int(kind));
     ew->ops = &rrx_work_ops;
     ew->fx = wfx;
+    if(m->grav && !strcmp(f->stem,"shl2c_03")) {
+        /* work_get2 zeroes all fields (hit_work.c:93). */
+        rrf_fset(m,ew,"ground_y",calc_f32(0.0f));
+        rrf_fset(m,ew,"pos.z",calc_f32(0.0f));
+    }
     if (m->preview_corner_whiff && (!strcmp(f->stem,"shl0b_00") ||
         !strcmp(f->stem,"shl11_00") || !strcmp(f->stem,"shl3a_01") || !strcmp(f->stem,"shl2b_00") ||
         (m->entry && ((!strcmp(m->entry,"sp_explosion") && !strcmp(f->stem,"shl26_00")) ||

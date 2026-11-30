@@ -11,6 +11,7 @@
 #include "routine_run_float.h"
 #include "routine_run_effects.h"
 #include "routine_run_contact.h"
+#include "routine_run_grav.h"
 #include "char_props.h"
 
 static void heal_data_free(void *p)
@@ -549,6 +550,9 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             }
         }
         if (st == RS_MOVE_END) {
+            /* Hyper Grav: the fighter's move is over, the magnets (and the held opponent) are not. Run the
+             * surviving effect works to work_free; this does not change the fighter's busy time. */
+            if (m->grav && (st = rr_grav_tail(m, t, limit)) != RS_OK) return st;
             if (m->preview_heal_partner) {
                 CalcSym stem=calc_sym("pls11_00");
                 bool spawned=false;
@@ -945,6 +949,9 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     }
     m = rr_machine_new(funcs, tables, consts, data, &opts, hooks);
     m->entry = calc_sym(entry);
+    /* Hyper Grav (special): living standing Ryu at round-opening separation (pl_data_tbl.c:150-152). The assist
+     * form is placed with the other assist setup below. */
+    if (!opts.assist_init && rr_grav_scenario(&opts, data, entry)) st = rr_grav_setup(m, &opts, entry);
     if (opts.preview && opts.preview_fresh_entry && data->char_id == 0x36 &&
         !strcmp(entry,"sp_soul") && !opts.assist_init && opts.airborne == 0 &&
         opts.has_sp_type && opts.sp_type == 6 && opts.has_facing &&
@@ -1214,6 +1221,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             !strcmp(opts.assist_init,"pl11_sp_assist") && opts.has_facing &&
             (opts.facing==0 || opts.facing==1))
             st=rr_heal_setup(m,&opts);
+        if (st == RS_OK && rr_grav_scenario(&opts, data, entry)) st = rr_grav_setup(m, &opts, entry);
         /* Ground-relative origin at the end of act_change_assist_move.
          * Horizontal world position and rival geometry remain unknown. */
         const char *fields[] = {"ground_y", "pos.y", "spd.x", "spd.y", "acc.x", "acc.y"};
@@ -1272,6 +1280,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     for (size_t i = 0; i < m->hit_reads.n; i++) VEC_PUSH(&out->hit_reads, m->hit_reads.v[i]);
     for (size_t i = 0; i < m->freeze_ticks.n; i++) VEC_PUSH(&out->freeze_ticks, m->freeze_ticks.v[i]);
     for (size_t i = 0; i < hooks->result.n; i++) hooks->result.v[i](m, out);
+    if (m->grav) rr_grav_result(m, &out->grav);
 
     rr_machine_free(m);
     *ok = true;

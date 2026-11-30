@@ -13,6 +13,7 @@
 #include "routine_run_priv.h"
 #include "routine_run_float.h"
 #include "routine_run_effects.h"
+#include "routine_run_grav.h"
 #include "char_props.h"
 
 /* ---- small helpers ---- */
@@ -1705,6 +1706,16 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             *out=routine_run_val_work(m->preview_heal_partner);
             return RS_OK;
         }
+        /* shl2c_03.c:hold: the team's point slot of the magnets' own side (Hyper Grav's scenario). */
+        if (m->grav && fn && !strcmp(fn->name,"shl2c_03_hold") &&
+            n->b->kind==RX_NUM && n->b->num==0 && inner->kind==RX_IDX &&
+            inner->a->kind==RX_MEM && !strcmp(inner->a->s,"team_w") &&
+            inner->a->a->kind==RX_ID && !strcmp(inner->a->a->s,"vs_sys_work")) {
+            if ((st=routine_run_ev(m,inner->b,vars,fn,&iv))!=RS_OK) return st;
+            if (!routine_run_val_eq(iv,routine_run_work_get(m->fighter,calc_sym("pl_no"))))
+                return rr_unknown("Hyper Grav hold reads a team slot other than its own side");
+            return rr_grav_team_point(m,&iv,out);
+        }
         if (m->preview && inner->kind == RX_MEM && !strcmp(inner->s, "chain_tbl")) {
             if ((st = routine_run_ev(m, inner, vars, fn, &base)) != RS_OK ||
                 (st = routine_run_ev(m, n->b, vars, fn, &iv)) != RS_OK) return st;
@@ -2097,6 +2108,14 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
             !strcmp(m->fx->cur_file->stem,"shl30_03") && fn &&
             !strcmp(fn->name,"shl30_03_move") && a.kind == CV_FN && b.kind == CV_FN) {
             *out = calc_int(routine_run_val_eq(a,b) == !strcmp(op,"=="));
+            return RS_OK;
+        }
+        /* Hyper Grav: shl2c_03_fly:150 compares the hit's owner (em_w) with the fighter's target, shl2c_03_hold:203 the
+         * catch pair's back link with the magnet; all are the scenario's own concrete works, so identity is the
+         * answer. */
+        if (m->grav && fn && (!strcmp(fn->name,"shl2c_03_fly") || !strcmp(fn->name,"shl2c_03_hold")) &&
+            a.kind == CV_WORK && b.kind == CV_WORK) {
+            *out = calc_int((a.u.work == b.u.work) == !strcmp(op,"=="));
             return RS_OK;
         }
         /* Only owned, concrete work identities in the combo scenario.
@@ -2535,6 +2554,11 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
 {
     SmapVal sv;
     PyReMatch *sm;
+    if (m->grav) {
+        bool handled=false;
+        RrStatus gs=rr_grav_call(m,name,args,n,out,&handled);
+        if (handled || gs!=RS_OK) return gs;
+    }
     if (m->preview_dynamic_camera && !strcmp(name,"scr_excep_set")) {
         if(n!=3 || args[0].kind!=CV_WORK || args[0].u.work!=m->fighter ||
             args[1].kind!=CV_INT || args[2].kind!=CV_INT ||
@@ -3847,6 +3871,7 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
             if (!strcmp(ty,"SHL30_01_VEC2") || (m->preview_throw_air && m->data->char_id==0x11 &&
                 (!strcmp(m->cur_func,"jump_p_set") || !strcmp(m->cur_func,"nml_catch_init"))) ||
                 (m->preview && m->data->char_id==0x0c && !strcmp(m->cur_func,"pls0c_04_aim")) ||
+                (m->grav && (!strcmp(m->cur_func,"shl2c_03_start") || !strcmp(m->cur_func,"shl2c_03_hold"))) ||
                 (m->preview && m->data->char_id==0x36 && !strcmp(m->cur_func,"shl36_04_init")) ||
                 (m->preview_corner_whiff && m->data->char_id==0x06 && !strcmp(m->cur_func,"super_start"))) {
                 if (strchr(part,'[')) {
