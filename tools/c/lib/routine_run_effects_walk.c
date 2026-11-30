@@ -218,6 +218,11 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
         bool escape = m->data->char_id == 0x11 && !strcmp(ew->fx->stem,"shl11_00");
         bool birdie = m->data->char_id == 0x2b && !strcmp(ew->fx->stem,"shl2b_00");
         bool fang = m->data->char_id == 0x0e && !strcmp(ew->fx->stem,"shl0e_00");
+        /* shl0e_02.c:56-66: Death Bite's chain links (size 32 by 32). */
+        bool bite_line = m->data->char_id == 0x0e && m->entry && !strcmp(m->entry,"sp_bite") &&
+            !strcmp(ew->fx->stem,"pls0e_02");
+        bool bite = bite_line || (m->data->char_id == 0x0e && m->entry && !strcmp(m->entry,"sp_bite") &&
+            !strcmp(ew->fx->stem,"shl0e_02"));
         bool cage = !both_axes && m->data->char_id == 0x0f && m->entry &&
             !strcmp(m->entry,"sp_cage") && !strcmp(ew->fx->stem,"shl0f_00");
         bool explosion = !both_axes && m->data->char_id == 0x26 && m->entry &&
@@ -229,7 +234,7 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
         /* shl14_02.c:73-110: SonSon's Pow shot (size 80 by 80, side 0) grows from scale 0.04. */
         bool pow = !both_axes && m->data->char_id == 0x14 && m->entry &&
             !strcmp(m->entry,"sp_pow") && !strcmp(ew->fx->stem,"shl14_02");
-        if (m->preview_corner_whiff && (fang || servant || escape || birdie || cage || explosion || okite || help || pow)) {
+        if (m->preview_corner_whiff && (fang || bite || servant || escape || birdie || cage || explosion || okite || help || pow)) {
             /* o_sub1.c:121-135, scr.c:318-325,387: the normal camera's
              * horizontal focal length equals its depth at Z=0. */
             CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
@@ -237,9 +242,9 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
             CalcVal front = routine_run_work_get(ew,calc_sym("size_front"));
             CalcVal back = routine_run_work_get(ew,calc_sym("size_back"));
             CalcVal dir = routine_run_work_get(ew,calc_sym("disp_dir"));
-            int front_size = cage ? 93 : explosion ? 56 : pow ? 80 : escape || birdie ? 64 : 32;
+            int front_size = cage ? 93 : explosion ? 56 : pow ? 80 : escape || birdie ? 64 : bite_line ? 16 : 32;
             int back_size = birdie ? 48 : front_size;
-            bool owner = !(cage || explosion || okite || help || pow) ||
+            bool owner = !(cage || explosion || okite || help || pow || bite) ||
                 (!calc_set_has(ew->poisoned,calc_sym("master_w")) &&
                  routine_run_val_eq(routine_run_work_get(ew,calc_sym("master_w")),
                                     routine_run_val_work(m->fighter)));
@@ -283,7 +288,7 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
                 *out = calc_int(visible);
                 return RS_OK;
             }
-            if (servant || escape || birdie || cage || explosion || okite || help || pow) return rr_unknown("effect visibility requires known ordinary corner geometry");
+            if (servant || bite || escape || birdie || cage || explosion || okite || help || pow) return rr_unknown("effect visibility requires known ordinary corner geometry");
         }
         const RrxFile *f = routine_run_effects_file(ew->fx->stem);
         if (!both_axes && f && f->anchored) {

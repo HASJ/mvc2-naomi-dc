@@ -203,6 +203,9 @@ static void test_typed_row_guards(void)
         {0x28,0x28,"sp_escape",1,true},
         {0x28,0x28,"sp_strike",0,false},    /* no corner scenario */
         {0x28,0x28,"sp_escape",0,false},
+        {0x0e,0x0b,"sp_bite",0,true},
+        {0x0e,0x0e,"sp_bite",1,true},
+        {0x0e,0x0e,"sp_bite",0,false},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         char file[32];
@@ -401,6 +404,41 @@ static void test_cajun_explosion_guards(void)
         routine_run_result_free(&run);
     }
     move_catalog_src_free(src);
+}
+
+/* Death Bite (0e): sp_bite runs bite_start/bite_shot/bite_wait/bite_end with its real chain of shl0e_02 shots and
+ * pls0e_02 line pieces; the shots stop at the held screen edge, and the move ends when the first line piece has
+ * come back (pls0e_02.c:206-216 sets bite_st to -1). */
+static void test_death_bite_row(void)
+{
+    const TypedRow row = {0x0e,"Hypers","Death Bite"};
+    static const struct { int anim, tick; } path[] = {{7,0},{8,165}};
+    MovePreview p = {0};
+    CHECK(build_typed_row(&row,&p));
+    CHECK(p.corner_whiff && !p.forward);
+    CHECK_INT_EQ(p.total,189);
+    CHECK_INT_EQ(p.spans.n,43);
+    size_t next = 0;
+    for (size_t n = 0; n < p.spans.n; n++) {
+        const MovePreviewSpan *s = &p.spans.v[n];
+        CHECK_INT_EQ(s->group,22);
+        if (next && s->anim == path[next-1].anim) continue;
+        CHECK(next < sizeof path / sizeof *path);
+        if (next == sizeof path / sizeof *path) break;
+        CHECK_INT_EQ(s->anim,path[next].anim);
+        CHECK_INT_EQ(s->first_tick,path[next].tick);
+        next++;
+    }
+    CHECK_INT_EQ(next,sizeof path / sizeof *path);
+    CHECK(move_preview_at(&p,p.total - 1) != NULL);
+    CHECK(!move_preview_at(&p,p.total));
+    move_preview_free(&p);
+    /* The same row under another character id has no sp_bite entry or chain to run. */
+    typed_row_char_override = 0x0b;
+    MovePreview other = {0};
+    CHECK(!build_typed_row(&row,&other));
+    typed_row_char_override = -1;
+    move_preview_free(&other);
 }
 
 static void test_killer_bee_stays_unmodeled(void)
@@ -987,6 +1025,7 @@ void suite_preview_fresh_main(void)
     test_corner_screen_edge_rows();
     test_cajun_explosion_guards();
     test_killer_bee_stays_unmodeled();
+    test_death_bite_row();
     test_mystic_smash_homing();
     test_king_combo_reset();
 }

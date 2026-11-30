@@ -563,6 +563,12 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         for (size_t i = 0; i < sizeof zero / sizeof *zero; i++)
             rrf_fset(m,ew,zero[i],calc_f32(0.0f)); /* hit_work.c:93 */
     }
+    if (m->preview_corner_whiff && m->data->char_id == 0x0e && m->entry && !strcmp(m->entry,"sp_bite") &&
+        (!strcmp(f->stem,"pls0e_02") || !strcmp(f->stem,"shl0e_02"))) {
+        const char *zero[] = {"pos.x","pos.y","pos.z","spd.x","spd.y","spd.z","acc.x","acc.y","acc.z"};
+        for (size_t i = 0; i < sizeof zero / sizeof *zero; i++)
+            rrf_fset(m,ew,zero[i],calc_f32(0.0f)); /* hit_work.c:93: work_get2 zeroes the allocation. */
+    }
     if (m->preview && !strcmp(f->stem,"pls0c_04")) {
         const char *zero[] = {"acc.x","acc.y","acc.z","spd.y","spd.z"};
         for (size_t i=0;i<sizeof zero/sizeof *zero;i++)

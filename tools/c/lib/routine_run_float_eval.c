@@ -34,7 +34,10 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
          (m->data->char_id == 0x0e && m->preview_corner_whiff &&
           (!strcmp(fn->name,"pls0e_01_init") || !strcmp(fn->name,"pls0e_01_out") ||
            !strcmp(fn->name,"pls0e_01_hold") || !strcmp(fn->name,"pls0e_01_back") ||
-           !strcmp(fn->name,"shl0e_00_init") || !strcmp(fn->name,"shl0e_00_move"))) ||
+           !strcmp(fn->name,"shl0e_00_init") || !strcmp(fn->name,"shl0e_00_move") ||
+           /* shl0e_02.c:12-23,56-66: Death Bite's chain copies position and scale. */
+           (m->entry && !strcmp(m->entry,"sp_bite") &&
+            (!strcmp(fn->name,"shl0e_02_set") || !strcmp(fn->name,"shl0e_02_init"))))) ||
          (m->data->char_id == 0x13 && m->preview_corner_whiff &&
           !strcmp(fn->name,"ef_magie_burst")) ||
          (m->data->char_id == 0x17 && m->preview_corner_whiff && m->entry &&

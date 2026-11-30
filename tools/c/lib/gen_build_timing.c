@@ -1588,6 +1588,20 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
         if (!has_first) return false;
         goto run;
     }
+    /* s_pl0e.c:1626-1640,1646-1681: Death Bite's actual special routine
+     * is sp_bite (routine_2 stage table); bite_start alone would re-enter
+     * bite_init after bite_shot advances routine_2. Scoped to the ground
+     * hyper command (pl0e_sp_bite) of character 0e only. */
+    if (opts.preview && data->char_id == 0x0e && !opts.airborne &&
+        !opts.assist_macro && opts.sp_type.present && opts.sp_type.value == 4 &&
+        state_in_listed(states, n_states, 22, 7) && state_in_listed(states, n_states, 22, 8)) {
+        cs = load_char_src(0x0e);
+        if (!cs || !smap_get(&cs->src->funcs, "sp_bite", NULL)) return false;
+        opts.routine_2 = (GenOptionalInt){true,0};
+        first = (FdGA){22,7};
+        entry = calc_sym("sp_bite");
+        goto run;
+    }
     /* s_pl16.c:burst_ck selects the ground dispatch before burst_init.
      * The scanner includes two mutually exclusive initializers; the
      * actual command determines which one is reachable. */

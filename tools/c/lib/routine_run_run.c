@@ -543,7 +543,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x16 && !strcmp(entry, "sp_ricochet")) ||
           (data->char_id == 0x06 && !strcmp(entry, "sp_super")) ||
           (data->char_id == 0x05 && !strcmp(entry, "sp_kabe")) ||
-          (data->char_id == 0x0e && !strcmp(entry, "sp_rush")) ||
+          (data->char_id == 0x0e && (!strcmp(entry, "sp_rush") || !strcmp(entry, "sp_bite"))) ||
           (data->char_id == 0x0b && (!strcmp(entry, "sp_slash") || !strcmp(entry,"sp_cartwheel"))) ||
           (data->char_id == 0x0c && !strcmp(entry, "sp_swing")) ||
           (data->char_id == 0x11 && (!strcmp(entry,"sp_cerberus") || !strcmp(entry,"sp_crow"))) ||
