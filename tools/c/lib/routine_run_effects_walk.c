@@ -201,7 +201,13 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
         bool escape = m->data->char_id == 0x11 && !strcmp(ew->fx->stem,"shl11_00");
         bool birdie = m->data->char_id == 0x2b && !strcmp(ew->fx->stem,"shl2b_00");
         bool fang = m->data->char_id == 0x0e && !strcmp(ew->fx->stem,"shl0e_00");
-        if (m->preview_corner_whiff && (fang || servant || escape || birdie)) {
+        bool cage = !both_axes && m->data->char_id == 0x0f && m->entry &&
+            !strcmp(m->entry,"sp_cage") && !strcmp(ew->fx->stem,"shl0f_00");
+        bool explosion = !both_axes && m->data->char_id == 0x26 && m->entry &&
+            !strcmp(m->entry,"sp_explosion") && !strcmp(ew->fx->stem,"shl26_00");
+        bool help = !both_axes && m->data->char_id == 0x20 && m->entry &&
+            !strcmp(m->entry,"help_main") && !strcmp(ew->fx->stem,"shl20_01");
+        if (m->preview_corner_whiff && (fang || servant || escape || birdie || cage || explosion || help)) {
             /* o_sub1.c:121-135, scr.c:318-325,387: the normal camera's
              * horizontal focal length equals its depth at Z=0. */
             CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
@@ -209,10 +215,16 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
             CalcVal front = routine_run_work_get(ew,calc_sym("size_front"));
             CalcVal back = routine_run_work_get(ew,calc_sym("size_back"));
             CalcVal dir = routine_run_work_get(ew,calc_sym("disp_dir"));
-            if (x.kind == CV_F32 && z.kind == CV_F32 && z.u.f == 0.0f &&
-                s.kind == CV_F32 && s.u.f == 1.0f &&
-                routine_run_val_eq(front,calc_int(escape || birdie ? 64 : 32)) &&
-                routine_run_val_eq(back,calc_int(birdie ? 48 : escape ? 64 : 32)) &&
+            int front_size = cage ? 93 : explosion ? 56 : escape || birdie ? 64 : 32;
+            int back_size = birdie ? 48 : front_size;
+            bool owner = !(cage || explosion || help) ||
+                (!calc_set_has(ew->poisoned,calc_sym("master_w")) &&
+                 routine_run_val_eq(routine_run_work_get(ew,calc_sym("master_w")),
+                                    routine_run_val_work(m->fighter)));
+            if (owner && x.kind == CV_F32 && z.kind == CV_F32 && z.u.f == 0.0f &&
+                s.kind == CV_F32 && s.u.f == (explosion ? 1.25f : 1.0f) &&
+                routine_run_val_eq(front,calc_int(front_size)) &&
+                routine_run_val_eq(back,calc_int(back_size)) &&
                 dir.kind == CV_INT && (dir.u.i == 0 || dir.u.i == 1) &&
                 !calc_set_has(ew->poisoned,calc_sym("size_front")) &&
                 !calc_set_has(ew->poisoned,calc_sym("size_back")) &&
@@ -249,7 +261,7 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
                 *out = calc_int(visible);
                 return RS_OK;
             }
-            if (servant || escape || birdie) return rr_unknown("effect visibility requires known ordinary corner geometry");
+            if (servant || escape || birdie || cage || explosion || help) return rr_unknown("effect visibility requires known ordinary corner geometry");
         }
         const RrxFile *f = routine_run_effects_file(ew->fx->stem);
         if (!both_axes && f && f->anchored) {
@@ -275,6 +287,36 @@ RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const Ca
     (void)rrx_fx(m);
     if (n < 1) return rr_internal("IndexError", "list index out of range");
     return rrx_screen_visibility(m,is_effect_work(args[0]) ? args[0].u.work : NULL,false,out);
+}
+
+RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    if (n != 1 || !is_effect_work(args[0]) || !m->preview_corner_whiff ||
+        m->data->char_id != 0x34 || !m->fx || !m->fx->cur_file ||
+        strcmp(m->fx->cur_file->stem,"shl34_00") || strcmp(w->fx->stem,"shl34_00"))
+        return rr_unknown("a call the run does not model: scr_in_y_ck");
+    CalcVal y = rrf_fget(m,w,"pos.y"), z = rrf_fget(m,w,"pos.z");
+    CalcVal scale = rrf_fget(m,w,"scale.y");
+    CalcVal master_y = rrf_fget(m,m->fighter,"pos.y");
+    CalcVal top = routine_run_work_get(w,calc_sym("size_top"));
+    CalcVal bottom = routine_run_work_get(w,calc_sym("size_bottom"));
+    if (y.kind != CV_F32 || !(y.u.f >= -30000.0f && y.u.f <= 30000.0f) ||
+        !routine_run_val_eq(z,calc_f32(0.0f)) || !routine_run_val_eq(scale,calc_f32(1.0f)) ||
+        !routine_run_val_eq(master_y,calc_f32(0.0f)) ||
+        !routine_run_val_eq(top,calc_int(32)) || !routine_run_val_eq(bottom,calc_int(32)) ||
+        calc_set_has(w->poisoned,calc_sym("size_top")) || calc_set_has(w->poisoned,calc_sym("size_bottom")) ||
+        calc_set_has(w->poisoned,calc_sym("master_w")) ||
+        !routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(m->fighter)))
+        return rr_unknown("Rocket Punch visibility requires an ordinary grounded camera");
+    /* o_sub1.c:141-150 and scr.c:1455: unit scale, zero depth and grounded eye. */
+    float screen_y = 95.0f + 98.4f + 240.0f - y.u.f;
+    float padding = 16.0f * 2.142857f + bottom.u.i * 2.142857f;
+    float height = top.u.i * 2.142857f + bottom.u.i * 2.142857f + 32.0f * 2.142857f;
+    uint16_t at = (uint16_t)(int)(screen_y + padding);
+    uint16_t limit = (uint16_t)(int)(height + 480.0f);
+    *out = calc_int(at <= limit);
+    return RS_OK;
 }
 
 RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)

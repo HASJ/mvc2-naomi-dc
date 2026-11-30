@@ -515,6 +515,12 @@ static RrStatus rrx_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 
 static RrStatus rrx_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out)
 {
+    if (m->preview_corner_whiff && m->data->char_id == 0x34 &&
+        !strcmp(w->fx->stem,"shl34_00") && !strcmp(name,"behind_w")) {
+        RrWork *behind = w->fx->behind;
+        *out = behind ? routine_run_val_work(behind) : calc_int(0);
+        return RS_OK;
+    }
     if (!strcmp(name, "hit_box_no")) {
         RrTraceRec tr = {m->tick, m->cur_func, m->cur_line, calc_sym("hit_box_no")};
         VEC_PUSH(&m->trace, tr);
@@ -544,8 +550,17 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     ew->ops = &rrx_work_ops;
     ew->fx = wfx;
     if (m->preview_corner_whiff && (!strcmp(f->stem,"shl0b_00") ||
-        !strcmp(f->stem,"shl11_00") || !strcmp(f->stem,"shl3a_01") || !strcmp(f->stem,"shl2b_00")))
+        !strcmp(f->stem,"shl11_00") || !strcmp(f->stem,"shl3a_01") || !strcmp(f->stem,"shl2b_00") ||
+        (m->entry && ((!strcmp(m->entry,"sp_explosion") && !strcmp(f->stem,"shl26_00")) ||
+                      (!strcmp(m->entry,"help_main") && !strcmp(f->stem,"shl20_01"))))))
         rrf_fset(m,ew,"pos.z",calc_f32(0.0f)); /* hit_work.c:93 */
+    bool rocket = m->preview_corner_whiff && m->data->char_id == 0x34 &&
+        !strcmp(f->stem,"shl34_00");
+    if (rocket) {
+        const char *zero[] = {"pos.y","pos.z","spd.y","acc.y"};
+        for (size_t i = 0; i < sizeof zero / sizeof *zero; i++)
+            rrf_fset(m,ew,zero[i],calc_f32(0.0f)); /* hit_work.c:93 */
+    }
     if (m->preview && !strcmp(f->stem,"pls0c_04")) {
         const char *zero[] = {"acc.x","acc.y","acc.z","spd.y","spd.z"};
         for (size_t i=0;i<sizeof zero/sizeof *zero;i++)
@@ -573,6 +588,11 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         types = own_types;
     }
     wfx->own = routine_run_work_new(m->arena, calc_sym(own_name.s), types);
+    if (rocket) {
+        calc_map_set(wfx->own->local,calc_sym("cnt"),calc_int(0));
+        calc_map_set(wfx->own->local,calc_sym("mov.x"),calc_f32(0.0f));
+        calc_map_set(wfx->own->local,calc_sym("mov.y"),calc_f32(0.0f));
+    }
     if (m->preview && !strcmp(f->stem, "shl13_00")) {
         /* work_get2 zeroes the whole allocation (hit_work.c:93).
          * Both catch flags are members of the effect's obj_mtx overlay. */
@@ -640,6 +660,15 @@ static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args
         n == 1 && routine_run_is_work(args[0]) && args[0].u.work == m->fighter) {
         *taken = true;
         *out = routine_run_val_local(routine_run_local_new(m->arena, m->fighter));
+        return RS_OK;
+    }
+    if (m->preview_corner_whiff && m->data->char_id == 0x0f && m->fx && m->fx->cur_file &&
+        m->entry && !strcmp(m->entry,"sp_cage") && !strcmp(m->fx->cur_file->stem,"shl0f_00") &&
+        !strcmp(name,"PL0F_LW")) {
+        *taken = true;
+        if (n != 1 || !routine_run_is_work(args[0]) || args[0].u.work != m->fighter)
+            return rr_unknown("PL0F_LW requires the Electric Cage owner");
+        *out = routine_run_val_local(routine_run_local_new(m->arena,m->fighter));
         return RS_OK;
     }
     /* s_pl28.c:20-27 and shl28_00.c:10-20 describe the same
@@ -1060,6 +1089,7 @@ void routine_run_effects_install(RrHooks *h)
     routine_run_hooks_set_call(h, "hit_work_set", rrx_c_hit_work_set, NULL);
     routine_run_hooks_set_call(h, "HIT_RESET", rrx_c_hit_reset, NULL);
     routine_run_hooks_set_call(h, "scr_in_x_ck", rrx_c_scr_in_x_ck, NULL);
+    routine_run_hooks_set_call(h, "scr_in_y_ck", rrx_c_scr_in_y_ck, NULL);
     for (size_t i = 0; i < 2; i++) {
         SmapVal sv;
         if (smap_get(&h->calls, wrapped[i], &sv)) {

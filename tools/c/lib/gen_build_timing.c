@@ -2020,6 +2020,18 @@ run:
                         prev->group == 21 &&
                         ((s->anim == 22 && (prev->anim == 9 || prev->anim == 22)) ||
                          (last && s->anim == 26 && prev->anim == 22))) continue;
+                    /* s_pl34.c:rocket_wait selects recovery after the fist returns. */
+                    if (data->char_id == 0x34 && opts.preview_corner_whiff && !opts.airborne &&
+                        opts.level.present &&
+                        ((opts.assist_macro && opts.assist_personal == 0 &&
+                          !strcmp(opts.assist_macro,"pl34_sp_rocket") && !strcmp(entry,"pl34_sp_atck") &&
+                          opts.level.value == 0) ||
+                         (!opts.assist_macro && !strcmp(entry,"sp_rocket") &&
+                          (opts.level.value == 0 || opts.level.value == 1))) &&
+                        out->states.n == first_state + 2 && first.group == 21 && first.anim == 0 &&
+                        last && prev->group == 21 && prev->anim == 0 &&
+                        s->group == 21 && s->anim == 1)
+                        continue;
                     /* s_pl17.c:crackdown_dash selects the recovery
                      * by attack strength, not the catalog's literal scan. */
                     if (data->char_id == 0x17 && !strcmp(entry,"sp_crackdown") &&

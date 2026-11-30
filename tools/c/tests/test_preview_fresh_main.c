@@ -26,6 +26,12 @@ static const struct {
     {0x2d,"Specials","Mystic Smash (HK)",106,29,21,{{3,0},{6,3},{9,7},{5,31},{7,45},{9,49},{11,82}},7},
     {0x2d,"Assists","Mystic Smash",72,20,21,{{3,0},{6,3},{9,7},{5,29},{11,48}},5},
     {0x3a,"Hypers","King Kobun",783,102,22,{{5,0},{11,701}},2},
+    {0x0f,"Hypers","Electric Cage",162,28,22,{{2,0},{4,134}},2},
+    {0x20,"Hypers","Please Help Me",121,19,22,{{4,0}},1},
+    {0x26,"Hypers","Psycho Explosion",136,11,22,{{0,0}},1},
+    {0x34,"Specials","Rocket Punch (LP)",67,36,21,{{0,0},{1,43}},2},
+    {0x34,"Specials","Rocket Punch (HP)",64,35,21,{{0,0},{1,40}},2},
+    {0x34,"Assists","Rocket Punch (L)",67,36,21,{{0,0},{1,43}},2},
 };
 
 static void test_inventory_context_guards(void)
@@ -43,6 +49,12 @@ static void test_inventory_context_guards(void)
         {0x2d,0,1,"pl2d_sp_atck",NULL,0,false},
         {0x2d,1,2,"pl2d_sp_atck","pl2d_sp_assist",2,false},
         {0x3a,6,0,"sp_king",NULL,0,false},
+        {0x0f,3,1,"sp_cage",NULL,0,false},
+        {0x20,6,1,"help_main",NULL,0,false},
+        {0x26,14,1,"sp_explosion",NULL,0,false},
+        {0x34,1,0,"sp_rocket",NULL,0,false},
+        {0x34,0,2,"sp_rocket",NULL,0,false},
+        {0x34,0,0,"pl34_sp_atck","pl34_sp_assist",1,false},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         char file[32];
@@ -346,7 +358,7 @@ static void test_entry_and_input_context(void)
     };
     int seen[sizeof cases / sizeof *cases] = {0};
     int inventory_seen[sizeof inventory_routes / sizeof *inventory_routes] = {0};
-    const int ids[] = {0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0b,0x0c,0x0e,0x0f,0x10,0x11,0x15,0x16,0x17,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x31,0x32,0x33,0x36,0x37,0x39,0x3a};
+    const int ids[] = {0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0b,0x0c,0x0e,0x0f,0x10,0x11,0x15,0x16,0x17,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x31,0x32,0x33,0x34,0x36,0x37,0x39,0x3a};
     for (size_t j = 0; j < sizeof ids / sizeof *ids; j++) {
         int id = ids[j];
         CharSourceData cd = {0}; char *err = NULL;

@@ -847,7 +847,10 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
             *out = calc_none();
             return RS_OK;
         }
-        if (routine_run_is_engine_field(name)) return routine_run_work_engine_read(m, w, name, out);
+        if (routine_run_is_engine_field(name) ||
+            (m->preview_corner_whiff && m->data->char_id == 0x34 && w->fx &&
+             !strcmp(w->fx->stem,"shl34_00") && !strcmp(name,"behind_w")))
+            return routine_run_work_engine_read(m, w, name, out);
         if (calc_set_has(w->poisoned, name)) {
             *out = calc_none();
             return RS_OK;
@@ -1440,7 +1443,9 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             *out = m->preview_wall_action == 5 ? calc_f32(0.0f) :
                 m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
                     (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
-                    (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp"))) ?
+                    (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp")) ||
+                    (m->data->char_id == 0x20 && m->entry && !strcmp(m->entry,"help_main") && m->fx &&
+                     m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl20_01"))) ?
                 calc_f32(m->preview_corner_eye_x) : calc_none();
             return RS_OK;
         }
@@ -1754,6 +1759,13 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
             (a.u.work == m->fighter || a.u.work == m->preview_combo_target) &&
             (b.u.work == m->fighter || b.u.work == m->preview_combo_target)) {
             *out = calc_int((a.u.work == b.u.work) == !strcmp(op, "=="));
+            return RS_OK;
+        }
+        if (m->preview_corner_whiff && m->data->char_id == 0x34 && fn &&
+            !strcmp(fn->name,"shl34_00_link_init") && a.kind == CV_WORK && b.kind == CV_WORK &&
+            a.u.work->fx && b.u.work->fx && a.u.work->fx->linked && b.u.work->fx->linked &&
+            !strcmp(a.u.work->fx->stem,"shl34_00") && !strcmp(b.u.work->fx->stem,"shl34_00")) {
+            *out = calc_int((a.u.work == b.u.work) == !strcmp(op,"=="));
             return RS_OK;
         }
         bool ap = a.kind == CV_TBL && a.u.tbl->kind == 'p';
@@ -2387,7 +2399,9 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
          (m->preview_corner_whiff && !strcmp(m->fx->cur_file->stem,args[0].u.work->fx->stem) &&
           ((m->data->char_id == 0x11 && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
            (m->data->char_id == 0x2b && !strcmp(m->fx->cur_file->stem,"shl2b_00")) ||
-           (m->data->char_id == 0x3a && !strcmp(m->fx->cur_file->stem,"shl3a_01")))))) {
+           (m->data->char_id == 0x3a && !strcmp(m->fx->cur_file->stem,"shl3a_01")) ||
+           (m->data->char_id == 0x20 && m->entry && !strcmp(m->entry,"help_main") &&
+            !strcmp(m->fx->cur_file->stem,"shl20_01")))))) {
         *out = calc_none();
         return RS_OK;
     }

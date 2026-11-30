@@ -21,7 +21,7 @@
 
 static bool is_flt(CalcVal v) { return v.kind == CV_F32 || v.kind == CV_DBL; }
 static bool is_vec3(const char *name) { return !strcmp(name, "pos") || !strcmp(name, "spd") || !strcmp(name, "acc"); }
-static bool preview_vector_copy(RrMachine *m, const CFunc *fn)
+static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
 {
     return m->preview && fn &&
         ((m->data->char_id == 0x15 && !strcmp(fn->name,"midori_start")) ||
@@ -38,6 +38,25 @@ static bool preview_vector_copy(RrMachine *m, const CFunc *fn)
           !strcmp(fn->name,"ef_magie_burst")) ||
          (m->data->char_id == 0x0c &&
           (!strcmp(fn->name,"pls0c_04_chain_set") || !strcmp(fn->name,"pls0c_04_aim"))));
+}
+
+static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
+{
+    if (m->data->char_id == 0x0e || m->data->char_id == 0x0c)
+        return preview_vector_copy(m,fn);
+    if (!m->preview_corner_whiff || !m->fx || !m->fx->cur_file) return false;
+    const char *stem = m->fx->cur_file->stem;
+    return (m->data->char_id == 0x20 && !strcmp(stem,"shl20_01")) ||
+           (m->data->char_id == 0x34 && (!strcmp(stem,"shl34_00") || !strcmp(stem,"pls34_00")));
+}
+
+static bool rocket_work_float(const RrMachine *m, CalcVal obj, const char *name)
+{
+    return m->preview_corner_whiff && m->data->char_id == 0x34 &&
+           m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl34_00") &&
+           obj.kind == CV_LOCAL && obj.u.local->work != m->fighter &&
+           (!strcmp(name,"mov.x") || !strcmp(name,"mov.y") ||
+            !strcmp(name,"ofs[0]") || !strcmp(name,"ofs[1]"));
 }
 
 static int vector_axis(const char *name)
@@ -159,9 +178,8 @@ typedef struct {
     StrMap integer; /* owns reviewed integer struct tables */
 } RrfCachedTables;
 
-/* Two effect tables use homogeneous signed integer structures. Parse
- * the original member declaration and initializer, retaining the exact
- * integer width. The synthetic type name is solely a parser adapter. */
+/* Parse reviewed effect table declarations and initializers, retaining
+ * the source fields and widths. RR_INT_STRUCT adapts them to the parser. */
 static StrMap effect_int_struct(const RrxFile *effect, const CFunc *fn, const char *body)
 {
     StrMap result, structs;
@@ -170,7 +188,9 @@ static StrMap effect_int_struct(const RrxFile *effect, const CFunc *fn, const ch
     const bool silhouette = !strcmp(effect->stem,"shl03_02") && !strcmp(fn->name,"shl03_02_init");
     const bool rocket = !strcmp(effect->stem,"shl34_00") && !strcmp(fn->name,"shl34_00_punch_init");
     const bool shield = !strcmp(effect->stem,"shl0b_00") && !strcmp(fn->name,"shl0b_00_hit_set");
-    if (!silhouette && !rocket && !shield) return result;
+    const bool rocket_trail = !strcmp(effect->stem,"shl34_00") &&
+        (!strcmp(fn->name,"shl34_00_link_init") || !strcmp(fn->name,"shl34_00_trail_move"));
+    if (!silhouette && !rocket && !shield && !rocket_trail) return result;
     if (shield) {
         PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL0B_00_HIT\\s*\\{\\s*Uint8\\s+atck_no\\s*;\\s*Sint16\\s+x\\s*,\\s*y\\s*;\\s*Sint16\\s+spd_x\\s*,\\s*spd_y\\s*;\\s*\\}\\s*SHL0B_00_HIT\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
         if (!decl) return result;
@@ -197,6 +217,40 @@ static StrMap effect_int_struct(const RrxFile *effect, const CFunc *fn, const ch
         smap_free(&structs);
         strlist_free(&names);
         free(initializer);
+        return result;
+    }
+    if (rocket_trail) {
+        PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL34_00_REACH\\s*\\{\\s*Sint16\\s+x\\s*,\\s*y\\s*;\\s*\\}\\s*SHL34_00_REACH\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
+        if (!decl) return result;
+        pyre_match_free(decl);
+        const char *reach_pattern = "static\\s+SHL34_00_REACH\\s+((?:shl34_00_reach_tbl|link_tbl)\\s*\\[\\d+\\]\\s*=\\s*\\{[^;]+\\})";
+        const char *sources[] = {effect->stripped, body};
+        StrBuf declarations;
+        sb_init(&declarations);
+        for (size_t i = 0; i < sizeof sources / sizeof *sources; i++) {
+            PyReMatch *table = pyre_search(pyre_cached(reach_pattern,PYRE_S),sources[i],0,PYRE_END);
+            if (!table) continue;
+            char *initializer = pyre_m_group(table,1);
+            sb_printf(&declarations,"static RR_INT_STRUCT %s;\n",initializer);
+            free(initializer);
+            pyre_match_free(table);
+        }
+        StrList names = {0};
+        strlist_push(&names,"x");
+        strlist_push(&names,"y");
+        smap_init(&structs);
+        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
+        if (declarations.s) result = rrf_tables_in(declarations.s,&structs);
+        size_t it = 0;
+        const char *key;
+        SmapVal value;
+        while (smap_next(&result,&it,&key,&value)) {
+            RrfTableList *list = value.p;
+            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = 16;
+        }
+        smap_free(&structs);
+        strlist_free(&names);
+        sb_free(&declarations);
         return result;
     }
     const char *pattern = silhouette ?
@@ -252,7 +306,8 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
     const RrxFile *effect = m->preview && m->fx && fn && m->fx->cur_file &&
         ((!strcmp(fn->name,"shl1f_00_spark_main") && !strcmp(m->fx->cur_file->stem,"shl1f_00")) ||
          (!strcmp(fn->name,"shl03_02_init") && !strcmp(m->fx->cur_file->stem,"shl03_02")) ||
-         (!strcmp(fn->name,"shl34_00_punch_init") && !strcmp(m->fx->cur_file->stem,"shl34_00")) ||
+         ((!strcmp(fn->name,"shl34_00_punch_init") || !strcmp(fn->name,"shl34_00_link_init") ||
+           !strcmp(fn->name,"shl34_00_trail_move")) && !strcmp(m->fx->cur_file->stem,"shl34_00")) ||
          (!strcmp(fn->name,"shl0b_00_hit_set") && !strcmp(m->fx->cur_file->stem,"shl0b_00")) ||
          (!strcmp(fn->name,"pls0e_01_init") && !strcmp(m->fx->cur_file->stem,"pls0e_01")) ||
          (!strcmp(fn->name,"pls08_00_init") && !strcmp(m->fx->cur_file->stem,"pls08_00")) ||
@@ -415,12 +470,16 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
           !strcmp(e->m->fx->cur_file->stem,"shl2b_00")) ||
          (e->m->data->char_id == 0x3a && e->m->fx && e->m->fx->cur_file &&
           !strcmp(e->m->fx->cur_file->stem,"shl3a_01")) ||
+         (e->m->data->char_id == 0x34 && e->m->fx && e->m->fx->cur_file &&
+          !strcmp(e->m->fx->cur_file->stem,"shl34_00")) ||
          (e->m->data->char_id == 0x07 && e->m->fx && e->m->fx->cur_file &&
           !strcmp(e->m->fx->cur_file->stem,"dm00_01")))) return true;
     return rrf_touches_float(n, e->vars, e->tables) ||
         (e->m->preview && preview_trig_expr(n)) ||
         (e->m->preview_corner_whiff && (e->m->data->char_id == 0x16 || e->m->data->char_id == 0x05 ||
-          e->m->data->char_id == 0x26 || e->m->data->char_id == 0x11) && corner_float_member(n));
+          e->m->data->char_id == 0x26 || e->m->data->char_id == 0x11 ||
+          (e->m->data->char_id == 0x20 && e->m->entry && !strcmp(e->m->entry,"help_main") &&
+           e->m->fx && e->m->fx->cur_file && !strcmp(e->m->fx->cur_file->stem,"shl20_01"))) && corner_float_member(n));
 }
 
 static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out);
@@ -1071,11 +1130,12 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             return RS_OK;
         }
         if (obj.kind == CV_WORK && rrf_is_float_name(name)) {
-            if (is_vec3(name) || ((m->data->char_id == 0x0e || m->data->char_id == 0x0c) && preview_vector_copy(m,e->fn) && !strcmp(name,"scale"))) {
+            bool copy_scale = !strcmp(name,"scale") && preview_scale_copy(m,e->fn);
+            if (is_vec3(name) || copy_scale) {
                 for (const char *c = "xyz"; *c; c++) {
                     char key[16];
                     snprintf(key, sizeof key, "%s.%c", name, *c);
-                    CalcVal axis = preview_vector_copy(m,e->fn) && v.kind == CV_SCRATCH &&
+                    CalcVal axis = (copy_scale || preview_vector_copy(m,e->fn)) && v.kind == CV_SCRATCH &&
                         v.u.scratch->vector ? v.u.scratch->xyz[vector_axis((char[2]){*c,0})] : calc_none();
                     if ((st = rrf_fset(m, obj.u.work, key, axis)) != RS_OK) return st;
                 }
@@ -1133,6 +1193,12 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             *out = v;
             return RS_OK;
         }
+        if (rocket_work_float(m,obj,name)) {
+            if (v.kind != CV_NONE && (st = to_f32_val(v,&v)) != RS_OK) return st;
+            calc_map_set(obj.u.local->work->local,calc_sym(name),v);
+            *out = v;
+            return RS_OK;
+        }
         if ((st = rrf_to_int(v, &iv)) != RS_OK || (st = routine_run_write(m, obj, name, iv)) != RS_OK) return st;
         *out = iv;
         return RS_OK;
@@ -1175,6 +1241,12 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             return RS_OK;
         }
         if ((st = routine_run_key(m, lhs, e->vars, e->fn, &obj, &name)) != RS_OK) return st;
+        if (rocket_work_float(m,obj,name)) {
+            if (v.kind != CV_NONE && (st = to_f32_val(v,&v)) != RS_OK) return st;
+            calc_map_set(obj.u.local->work->local,calc_sym(name),v);
+            *out = v;
+            return RS_OK;
+        }
         if ((st = rrf_to_int(v, &iv)) != RS_OK || (st = routine_run_write(m, obj, name, iv)) != RS_OK) return st;
         *out = iv;
         return RS_OK;
@@ -1216,7 +1288,9 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         CalcVal obj;
         if (m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
             (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
-            (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp"))) &&
+            (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp")) ||
+            (m->data->char_id == 0x20 && m->entry && !strcmp(m->entry,"help_main") && m->fx &&
+             m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl20_01"))) &&
             !strcmp(n->s, "x") && n->a && n->a->kind == RX_IDX &&
             n->a->b && n->a->b->kind == RX_NUM && n->a->b->num == 0 &&
             n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "eye") &&
@@ -1224,8 +1298,8 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             return routine_run_ev(m, n, e->vars, e->fn, out);
         if ((st = fe_ev(e, n->a, &obj)) != RS_OK) return st;
         if (obj.kind == CV_WORK) {
-            if (is_vec3(n->s) || ((m->data->char_id == 0x0e || m->data->char_id == 0x0c) && preview_vector_copy(m,e->fn) && !strcmp(n->s,"scale"))) {
-                if (preview_vector_copy(m,e->fn)) {
+            if (is_vec3(n->s) || (!strcmp(n->s,"scale") && preview_scale_copy(m,e->fn))) {
+                if (preview_vector_copy(m,e->fn) || (!strcmp(n->s,"scale") && preview_scale_copy(m,e->fn))) {
                     RrScratch *copy=routine_run_scratch_new(m->arena);
                     copy->vector=true;
                     for (int i=0;i<3;i++) {
@@ -1253,7 +1327,8 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (obj.kind == CV_SCRWORK) {
             if (!strcmp(n->s, "stage_top")) return to_f32_val(calc_dbl(900.0 + 98.4 + 240.0), out); /* src/scr.c:364 */
             if (m->preview_corner_whiff && m->fx && m->fx->cur_file &&
-                ((m->data->char_id == 0x2b && !strcmp(m->fx->cur_file->stem,"shl2b_00")) ||
+                ((m->data->char_id == 0x34 && !strcmp(m->fx->cur_file->stem,"shl34_00")) ||
+                 (m->data->char_id == 0x2b && !strcmp(m->fx->cur_file->stem,"shl2b_00")) ||
                  (m->data->char_id == 0x3a && !strcmp(m->fx->cur_file->stem,"shl3a_01")) ||
                  (m->data->char_id == 0x07 && m->preview_assist &&
                   !strcmp(m->fx->cur_file->stem,"dm00_01")) ||
@@ -1281,6 +1356,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             obj.u.local->work==m->fighter &&
             (!strcmp(n->s,"hand_x") || !strcmp(n->s,"hand_y")))
             return routine_run_obj_get(m,obj,n->s,out);
+        if (rocket_work_float(m,obj,n->s)) return routine_run_obj_get(m,obj,n->s,out);
         if (routine_run_is_scratch(obj)) {
             if (preview_vector_copy(m,e->fn) && obj.kind==CV_SCRATCH && obj.u.scratch->vector) {
                 int axis=vector_axis(n->s);

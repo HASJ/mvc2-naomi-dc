@@ -566,6 +566,8 @@ retry_scenarios:
          (data->char_id == 0x0b && !strcmp(initial_opts.assist_macro, "pl0b_sp_slash")) ||
          (data->char_id == 0x0c && !strcmp(initial_opts.assist_macro, "pl0c_sp_swing")) ||
          (data->char_id == 0x3a && !strcmp(initial_opts.assist_macro, "pl3a_sp_engo")) ||
+         (data->char_id == 0x34 && initial_opts.assist_personal == 0 &&
+          !strcmp(initial_opts.assist_macro, "pl34_sp_rocket")) ||
          (data->char_id == 0x2d && initial_opts.assist_personal == 1 &&
           !strcmp(initial_opts.assist_macro, "pl2d_sp_smash")));
     if (!ok && (corner_excalibur || corner_powerbomb_assist || corner_dive || corner_assist ||
@@ -606,7 +608,12 @@ retry_scenarios:
          (data->char_id == 0x13 && !strcmp(pyjson_get_str(key), "sp_magie")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_crackdown")) ||
          (data->char_id == 0x24 && !strcmp(pyjson_get_str(key), "sp_hooligan")) ||
-         (data->char_id == 0x26 && (!strcmp(pyjson_get_str(key), "sp_head") ||
+         (data->char_id == 0x0f && !strcmp(pyjson_get_str(key), "sp_cage")) ||
+         (data->char_id == 0x20 && !strcmp(pyjson_get_str(key), "sp_help")) ||
+         (data->char_id == 0x34 && !strcmp(pyjson_get_str(key), "sp_rocket") &&
+          initial_opts.level.present && (initial_opts.level.value == 0 || initial_opts.level.value == 1)) ||
+         (data->char_id == 0x26 && (!strcmp(pyjson_get_str(key), "sp_explosion") ||
+                                  !strcmp(pyjson_get_str(key), "sp_head") ||
                                   !strcmp(pyjson_get_str(key), "sp_skull") ||
                                   !strcmp(pyjson_get_str(key), "sp_warp"))) ||
          (data->char_id == 0x31 && !strcmp(pyjson_get_str(key), "sp_tele")) ||

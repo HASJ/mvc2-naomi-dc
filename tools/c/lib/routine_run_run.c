@@ -475,6 +475,17 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
                            !strcmp(opts.assist_init,"pl2d_sp_assist") :
                            opts.has_sp_type && opts.sp_type == 1 && opts.has_level &&
                            (opts.level == 0 || opts.level == 1));
+    bool cage = data->char_id == 0x0f && !opts.assist_init &&
+        !strcmp(entry,"sp_cage") && opts.has_sp_type && opts.sp_type == 4;
+    bool help = data->char_id == 0x20 && !opts.assist_init &&
+        !strcmp(entry,"help_main") && opts.has_sp_type && opts.sp_type == 7;
+    bool explosion = data->char_id == 0x26 && !opts.assist_init &&
+        !strcmp(entry,"sp_explosion") && opts.has_sp_type && opts.sp_type == 15;
+    bool rocket = data->char_id == 0x34 && neutral_input &&
+        (opts.assist_init ? opts.assist_sp_type == 0 && opts.assist_personal == 0 &&
+                           !strcmp(entry,"pl34_sp_atck") && !strcmp(opts.assist_init,"pl34_sp_assist") :
+                          !strcmp(entry,"sp_rocket") && (!opts.has_sp_type || opts.sp_type == 0) &&
+                          opts.has_level && (opts.level == 0 || opts.level == 1));
     bool corner_assist = opts.assist_init &&
         ((data->char_id == 0x07 && (opts.assist_sp_type == 1 || opts.assist_sp_type == 2) && !strcmp(entry, "pl07_sp_atck")) ||
          (data->char_id == 0x16 && opts.assist_sp_type == 2 && !strcmp(entry, "pl16_sp_atck")) ||
@@ -483,7 +494,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
          (data->char_id == 0x0e && opts.assist_sp_type == 1 && !strcmp(entry, "pl0e_sp_atck")) ||
          (data->char_id == 0x0b && opts.assist_sp_type == 0 && !strcmp(entry, "pl0b_sp_atck")) ||
          (data->char_id == 0x0c && opts.assist_sp_type == 2 && !strcmp(entry, "pl0c_sp_atck")) ||
-         engo || smash);
+         engo || smash || rocket);
     if (opts.preview_corner_whiff && (!opts.preview || !opts.preview_fresh_entry ||
         (opts.airborne != 0 && !corner_excalibur && !corner_dive) || !opts.has_facing || (opts.facing != 0 && opts.facing != 1) ||
         opts.preview_wall_action || opts.preview_throw_opponent || opts.preview_combo || (opts.normal_init && !corner_dive) ||
@@ -508,7 +519,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x0c && !strcmp(entry, "sp_swing")) ||
           (data->char_id == 0x11 && (!strcmp(entry,"sp_cerberus") || !strcmp(entry,"sp_crow"))) ||
           (data->char_id == 0x2b && !strcmp(entry,"sp_hbirdie")) ||
-          king || engo || smash ||
+          king || engo || smash || cage || help || explosion || rocket ||
           (data->char_id == 0x3a && !opts.assist_init && !strcmp(entry,"sp_engo")) ||
           (data->char_id == 0x13 && !strcmp(entry, "sp_magie")) ||
           (data->char_id == 0x17 && !strcmp(entry, "sp_crackdown")) ||
@@ -621,7 +632,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         float x = sign * (1280.0f - 320.0f + 285.0f - 2.0f * 128.0f * 1.6666666f);
         st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
         if (data->char_id == 0x0e || data->char_id == 0x0b || data->char_id == 0x0c ||
-            data->char_id == 0x11 || data->char_id == 0x3a || data->char_id == 0x2b) {
+            data->char_id == 0x11 || data->char_id == 0x3a || data->char_id == 0x2b ||
+            cage || help || explosion || rocket) {
             /* Side zero and unit scale at entry, including the partner landing
              * (pl_sub.c:128,206,384; pl_team.c:984; pl_main.c:1673). */
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.z", calc_f32(0.0f));
@@ -629,18 +641,31 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "scale.y", calc_f32(1.0f));
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "scale.z", calc_f32(1.0f));
         }
+        if (st == RS_OK && help)
+            st = routine_run_work_set(m,m->fighter,calc_sym("team_no"),calc_int(0)); /* pl_sub.c:130,149 */
+        if (st == RS_OK && rocket && opts.assist_init) {
+            /* pl_sub.c:tlocal_clear and s_pl34.c:327-348. The entering
+             * partner has no kick or flight palette to update. */
+            calc_map_set(m->fighter->local,calc_sym("kick_timer"),calc_int(0));
+            calc_map_set(m->fighter->local,calc_sym("color_flag"),calc_int(0));
+        }
+        if (st == RS_OK && rocket && !opts.assist_init) {
+            /* s_pl34.c:215-223: grounded point command. */
+            st = routine_run_work_set(m,m->fighter,calc_sym("routine_3"),calc_int(0));
+            if (st == RS_OK) st = routine_run_work_set(m,m->fighter,calc_sym("pl_sp_type"),calc_int(0));
+        }
         bool cartwheel = data->char_id == 0x0b && !strcmp(entry,"sp_cartwheel");
         bool engo_main = engo || (data->char_id == 0x3a && !strcmp(entry,"sp_engo"));
         if (data->char_id == 0x29 || data->char_id == 0x06 || cartwheel || (data->char_id == 0x05 && !strcmp(entry,"sp_kabe")) ||
             (data->char_id == 0x13 && !strcmp(entry,"sp_magie")) ||
-            data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || engo_main) {
+            data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || engo_main || help) {
             /* headcrush_rush tests whether the whiff target is alive.
              * The corner opponent is a healthy, stationary Ryu. */
             m->preview_wall_target = routine_run_work_new(m->arena, calc_sym("corner_target"), NULL);
             calc_map_set(m->preview_wall_target->fields, calc_sym("pl_type"), calc_int(0));
             calc_map_set(m->preview_wall_target->fields, calc_sym("vital_new"), calc_int(144));
             VEC_PUSH(&m->works, m->preview_wall_target);
-            if (st == RS_OK && (data->char_id == 0x06 || cartwheel || data->char_id == 0x13 || data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king)) {
+            if (st == RS_OK && (data->char_id == 0x06 || cartwheel || data->char_id == 0x13 || data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || help)) {
                 calc_map_set(m->preview_wall_target->fields, calc_sym("pl_stance"), calc_int(0));
                 st = rrf_fset(m,m->preview_wall_target,"pos.x",calc_f32(m->preview_corner_eye_x + sign*285.0f));
                 if (st == RS_OK) st = rrf_fset(m,m->preview_wall_target,"pos.y",calc_f32(0.0f));

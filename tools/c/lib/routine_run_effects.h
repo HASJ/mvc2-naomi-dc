@@ -143,6 +143,7 @@ RrStatus rrx_c_hit_work_set(const RrCall *self, RrMachine *m, RrWork *w, const C
 RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_preview_scr_in_ck(RrMachine *m, RrWork *work, CalcVal *out);
 RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 
 RrStatus rrx_on_start(RrMachine *m);
