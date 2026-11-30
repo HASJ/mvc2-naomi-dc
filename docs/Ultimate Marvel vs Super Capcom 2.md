@@ -291,7 +291,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 
 # v0.6.50: The tools ported to C
 
-The tools written for this mod are Python, and they are slow: the movelist generator takes about two minutes and the full test run about 65 minutes. Nearly all of that time is Python stepping through the game's C routines (`code_timing.py`, `routine_run.py`). This version ports them to C, the game's own language, before the character work of v0.7 leans on them.
+The mod's movelist generator, calculator, editor and supporting tools now run in C. The former Python generator and test suite spent most of their time stepping through the game's C routines.
 
 - Rules of the port
   - C11, built with the port's compiler (`C:/msys64/mingw32/bin/gcc.exe`). No C++ and no new Python
@@ -304,19 +304,18 @@ The tools written for this mod are Python, and they are slow: the movelist gener
   - [x] The routine run (`routine_run.py`, `routine_run_float.py`, `routine_run_effects.py`) and `code_timing.py`
 - [x] The frame data built on it: `frame_data.py`, `rearm.py`, `shot_hit.py`, `flash_call.py`, `state_groups.py`, `throw_states.py`, `move_catalog.py`
 - [x] The movelist generator (`gen_movelists.py`): pages, `.ml` files, the jobs file and the mismatch report
-  - [] The characters' pages built in parallel
 - [x] The measurement runner and the report tools (`measure_movelists.py`, `mismatch_triage.py`)
 - [x] The tests (`test_movelists.py` and the `move_editor/test_*.py` modules of the calculator), with one generation shared by the tests that read the pages
-- [] The move editor (`tools/move_editor/app.py` and its panels) is rewritten in C (decided on 2026-11-26, in place of that day's earlier decision to keep it as a Tkinter window in Python)
+- [x] The C move editor in `tools/c/editor/` replaced the Python editor. `move_editor.bat` starts the C executable.
   - [x] The data layer the editor saves through (`editor_data.py`, `override_edit.py`, `src_patch.py`, `nml_cancels.py`, `char_props.py`) is rewritten with it. `backup_git.py` is ported already (`backup_tool`)
-  - The Python modules the editor imports (the calculator and `gen_movelists.py` among them) stay in the tree until the C editor replaces the Python one, and are removed then
+  - The cutover removed the Python editor and its imported calculator and generator modules. The existing move override data remains in `tools/move_editor/move_overrides/`.
 - [x] The small tools: `tools/version.py`, `ports/port/tools/gen_filter_weights.py`, the netplay tests and the PowerShell art scripts
 
 # v0.6.70: Speed and optimization research
 
 Deferred from v0.6.50 on 2026-11-26: it comes after the tools and the move editor are in C.
 
-- [] Speed and optimization research
+- [/] Speed and optimization research (Beads `mvc2-naomi-dc-gcw`). The serial 59-character baseline and the first two-process comparison are recorded there. The research will profile generation and check byte-for-byte output parity when building character pages in parallel.
 
 # v0.7: All characters modified
 - [] Wall/Ground Bounce
