@@ -768,17 +768,21 @@ static void test_coil_drain_round_trip(void)
     char *tmp = temp_repo(0x30,"coil_drain");
     Snap base = snapshot(tmp,0x30);
     for (int i=0;i<4;i++) {
+        const int max = i < 2 ? 144 : 72;
+        CHECK_INT_EQ(char_props_coil_drain_max(ids[i]), max);
         CHECK(const_val(tmp,0x30,ids[i]) == values[i]);
         OK(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(0),&W,&E));
         CHECK(const_val(tmp,0x30,ids[i]) == 0);
         for (int j=0;j<4;j++) if (i!=j) CHECK(const_val(tmp,0x30,ids[j]) == values[j]);
-        OK(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(144),&W,&E));
-        CHECK(const_val(tmp,0x30,ids[i]) == 144);
+        OK(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(max),&W,&E));
+        CHECK(const_val(tmp,0x30,ids[i]) == max);
         OK(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(values[i]),&W,&E));
         REFUSED(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(-1),&W,&E));
-        REFUSED(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(145),&W,&E));
+        REFUSED(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(max+1),&W,&E));
+        REFUSED(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_INT(32767),&W,&E));
         REFUSED(char_props_set_constant(tmp,0x30,ids[i],CHAR_PROPS_FLOAT(1.5),&W,&E));
     }
+    CHECK_INT_EQ(char_props_coil_drain_max("coil:unknown"), -1);
     Snap now = snapshot(tmp,0x30);
     CHECK_SNAP_SAME(&now,&base);
     snap_free(&now);

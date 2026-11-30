@@ -1310,16 +1310,30 @@ static bool cp_flight_constants(const char *root, int64_t char_id, CharProps *cp
 static const char *const coil_drain_file = "src/shl30_01.c";
 static const struct {
     const char *id, *name, *unit, *desc;
+    int max;
 } coil_drain_fields[] = {
     {"coil:health_gain", "Punch: health restored", "HP units/event",
-     "Health restored to Omega Red each drain event (limited by recoverable health)."},
+     "Health restored to Omega Red each drain event (limited by recoverable health).", 144},
     {"coil:health_loss", "Punch: victim health lost", "HP units/event",
-     "Health removed from the held opponent each drain event."},
+     "Health removed from the held opponent each drain event.", 144},
     {"coil:meter_gain", "Kick: meter gained", "gauge units/event",
-     "Hyper meter added to Omega Red's team each drain event."},
+     "Hyper meter added to Omega Red's team each drain event. Maximum 72 before the optional double-gauge rule.", 72},
     {"coil:meter_loss", "Kick: victim meter lost", "gauge units/event",
-     "Hyper meter removed from the victim's team each drain event."},
+     "Hyper meter removed from the victim's team each drain event. Maximum 72 before the optional double-gauge rule.", 72},
 };
+
+/* pl_dmg.c:vital_add/vital_sub clamp health at 0..144. Larger health
+ * magnitudes are unnecessary for one event. gauge_add uses Sint16
+ * arithmetic and handles only ONE carry/borrow of 144 per call, and
+ * TARGET_DC may double the signed argument before that arithmetic.
+ * 72 therefore preserves the 0..144 remainder for every legal
+ * starting gauge value with either home-rule setting. */
+int char_props_coil_drain_max(const char *ident)
+{
+    for (size_t i = 0; i < sizeof coil_drain_fields / sizeof *coil_drain_fields; i++)
+        if (!strcmp(ident, coil_drain_fields[i].id)) return coil_drain_fields[i].max;
+    return -1;
+}
 
 static PyReMatch *coil_drain_match(const char *masked)
 {
@@ -1348,13 +1362,13 @@ static bool cp_coil_drain(const char *root, CharProps *cp, SrcPatchErr *err)
     int64_t amounts[4];
     for (int i = 0; i < 4; i++) {
         char *g = pyre_m_group(m,i+1);
-        bool ok = util_py_int(g,10,&amounts[i]) && amounts[i] >= 0 && amounts[i] <= 144;
+        bool ok = util_py_int(g,10,&amounts[i]) && amounts[i] >= 0 && amounts[i] <= coil_drain_fields[i].max;
         free(g);
         if (!ok) {
             pyre_match_free(m);
             add_ro(cp, "Carbonadium Coil", "Drain amounts", coil_drain_file, 0,
                 "shl30_01_dm", "Drain value outside safe range",
-                "Amounts must be integer magnitudes from zero to 144 units per event.");
+                "Health amounts must be 0..144 and meter amounts 0..72 (safe with doubled gauge).");
             return true;
         }
     }
@@ -1591,8 +1605,9 @@ static bool cp_set_constant(const char *root, const CharConstant *c, const char 
         int field = -1;
         for (int j = 0; j < 4; j++)
             if (!strcmp(const_id,coil_drain_fields[j].id)) field = j;
-        if (field < 0 || !isfinite(amount) || amount != trunc(amount) || amount < 0 || amount > 144) {
-            src_patch_fail(err, "%s: enter a whole number from 0 to 144 units per drain event", c->name);
+        int max = char_props_coil_drain_max(const_id);
+        if (field < 0 || !isfinite(amount) || amount != trunc(amount) || amount < 0 || amount > max) {
+            src_patch_fail(err, "%s: enter a whole number from 0 to %d units per drain event", c->name, max);
             goto done;
         }
         m = coil_drain_match(masked);

@@ -423,14 +423,17 @@ static void char_const_field(App *app, const char *parent, const CharConstant *c
     free(value);
     bool drain = !strcmp(c->kind, "coil_drain");
     bool whole = drain || !strcmp(c->kind, "frames");
+    int max = drain ? char_props_coil_drain_max(c->id) : whole ? 32767 : 999;
+    char upper[24];
+    snprintf(upper, sizeof upper, "%d", max);
     const char *spin = TKW(tk, "ttk::spinbox", parent, "spin", "-from", whole && !drain ? "1" : "0", "-to",
-                           drain ? "144" : whole ? "32767" : "999", "-increment", whole ? "1" : "0.1", "-width", "9",
+                           upper, "-increment", whole ? "1" : "0.1", "-width", "9",
                            "-textvariable", var);
     grid_at(tk, spin, row, col, 1);
     TKC(tk, "grid", "configure", spin, "-padx", "2", "-pady", "1", "-sticky", "w");
     AppCharField *f = new_field(app, c->id, var, spin);
     f->cnst = c;
-    f->field = app_wire(app, spin, var, on_char_commit, f, true, whole && !drain ? 1 : 0, drain ? 144 : whole ? 32767 : 999, c->name,
+    f->field = app_wire(app, spin, var, on_char_commit, f, true, whole && !drain ? 1 : 0, max, c->name,
                         !whole, true);
     char *tip = const_tip(c);
     tooltip_attach(app->tips, spin, tip);
@@ -697,8 +700,8 @@ static void build_panel(App *app, const CharProps *cp)
     if (cp->char_id == 0x30) {
         const char *coil = char_group(app, "Carbonadium Coil", false);
         int r = const_rows(app, coil, cp, "Carbonadium Coil", 0);
-        muted(app, coil, "Shared by ground, air and assist Coil. Amounts per drain event, not per frame. "
-              "144 units = a full health bar or one meter level.", "char_hint", r, 0, 4);
+        muted(app, coil, "Ground and air hold: amounts per drain event, not per frame. The assist auto-throws. "
+              "144 units = a health bar or one meter level. Meter max 72 keeps doubled gauge safe.", "char_hint", r, 0, 4);
     }
 
     const char *f = char_group(app, "Body", false);

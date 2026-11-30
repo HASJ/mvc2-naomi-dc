@@ -114,6 +114,9 @@ void char_props_free(CharProps *cp);
 /* get / constant: NULL where the Python raises KeyError */
 CharProp *char_props_get(const CharProps *cp, const char *ident);
 CharConstant *char_props_constant(const CharProps *cp, const char *ident);
+/* Maximum safe magnitude of a Coil drain source argument, including
+ * the Dreamcast double-gauge rule. Returns -1 for an unknown id. */
+int char_props_coil_drain_max(const char *ident);
 /* groups(): the groups of the props, then of the constants, each once, in order */
 StrList char_props_groups(const CharProps *cp);
 

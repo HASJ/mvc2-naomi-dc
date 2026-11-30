@@ -1059,12 +1059,47 @@ static void test_coil_drain_fields(void)
     CHECK(staged_constant(app,"coil:health_gain") == 1);
     CHECK(staged_constant(app,"coil:meter_loss") == 2);
     size_t ops = app->src_stage->ops.n;
-    type_value(app,"coil:meter_loss","145");
+    type_value(app,"coil:meter_loss","73");
     CHECK_INT_EQ(app->src_stage->ops.n,ops);
     CHECK(staged_constant(app,"coil:meter_loss") == 2);
     type_value(app,"coil:meter_gain","1.5");
     CHECK_INT_EQ(app->src_stage->ops.n,ops);
     CHECK(staged_constant(app,"coil:meter_gain") == 1);
+    type_value(app,"coil:meter_loss","72");
+    CHECK(staged_constant(app,"coil:meter_loss") == 72);
+    app_undo(app);
+    CHECK(staged_constant(app,"coil:meter_loss") == 2);
+    app_redo(app);
+    CHECK(staged_constant(app,"coil:meter_loss") == 72);
+    /* Replay the exact UI operations through the normal source-stage
+     * writer on a scratch copy; then reopen and check disk values. */
+    char *tmp = scratch_repo(0x30);
+    SrcStageOpVec saved = src_stage_ops_copy(app->src_stage->ops.v, app->src_stage->ops.n);
+    SrcPatchErr err = {0};
+    src_stage_close(app->src_stage);
+    bool opened = src_stage_open(app->src_stage,tmp,0x30,&err);
+    CHECK(opened);
+    if (opened) {
+        SrcOp replay[2];
+        CHECK_INT_EQ(saved.n,2);
+        for (size_t i=0;i<saved.n && i<2;i++) replay[i]=saved.v[i].op;
+        CHECK(src_stage_reset(app->src_stage,replay,saved.n<2?saved.n:2,&err));
+        StrList written = {0};
+        CHECK(src_stage_commit(app->src_stage,&written,&err));
+        CHECK_INT_EQ(written.n,1);
+        strlist_free(&written);
+        CHECK(src_stage_reset(app->src_stage,NULL,0,&err));
+        app_refresh_src_panels(app,false);
+        CHECK_STR_EQ(value_of(app,"coil:health_loss"),"7");
+        CHECK_STR_EQ(value_of(app,"coil:meter_loss"),"72");
+        CHECK_STR_EQ(value_of(app,"coil:health_gain"),"1");
+        CHECK_STR_EQ(value_of(app,"coil:meter_gain"),"1");
+        CHECK_INT_EQ(changed_lines(test_root(),tmp,"src/shl30_01.c"),2);
+    }
+    src_patch_err_free(&err);
+    src_stage_ops_free(&saved);
+    free(tmp);
+    (void)tk;
     app_test_close(app,&errors);
 }
 
