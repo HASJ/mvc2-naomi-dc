@@ -61,6 +61,10 @@ RrStatus rrx_c_work_get(const RrCall *self, RrMachine *m, RrWork *w, const CalcV
     sb_free(&wname);
     base = is_effect_work(args[0]) ? args[0].u.work : NULL;
     if ((st = rrx_link(fx, ew, base, mode)) != RS_OK) return st;
+    if (m->preview_lunch_rival_data && !strcmp(f->stem,"shl3a_01")) {
+        if(m->preview_lunch_count>=41) return rr_unknown("Lunch Rush allocates more than one line and forty pieces");
+        m->preview_lunch_works[m->preview_lunch_count++]=ew;
+    }
     *out = routine_run_val_work(ew);
     return RS_OK;
 }
@@ -578,6 +582,14 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
     if (st != RS_OK) return st;
 
     rrx_alive(fx, &alive);
+    if (!stopped && m->preview_lunch_rival_data) {
+        st=rr_lunch_no_contact(m,m->fighter);
+        for(size_t i=0;st==RS_OK && i<alive.n;i++) {
+            RrWork *w=alive.v[i];
+            if(w->fx->in_hit_list) st=rr_lunch_no_contact(m,w);
+        }
+        if(st!=RS_OK) { VEC_FREE(&alive); return st; }
+    }
     for (size_t i = 0; i < alive.n; i++) {
         RrWork *w = alive.v[i];
         bool shows = rrx_shows_box(m, w);

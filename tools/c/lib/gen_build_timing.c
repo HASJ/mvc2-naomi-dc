@@ -1673,6 +1673,19 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
         entry = calc_sym("sp_burst");
         goto run;
     }
+    /* s_pl3a.c:pl_sp_tbl[0][pl3a_sp_lunch] selects Alpha's
+     * lunch_init/start/move/wait/end. The catalog combines partner types. */
+    if (opts.preview && opts.preview_fresh_entry && data->char_id == 0x3a &&
+        !opts.airborne && !opts.assist_macro && opts.sp_type.present &&
+        opts.sp_type.value == 3 && state_in_listed(states,n_states,22,2) &&
+        state_in_listed(states,n_states,22,3) && state_in_listed(states,n_states,22,4)) {
+        cs = load_char_src(0x3a);
+        if (!cs || !smap_get(&cs->src->funcs,"pl3a_sp_atck",NULL)) return false;
+        opts.routine_2 = (GenOptionalInt){true,0};
+        first = (FdGA){22,2};
+        entry = calc_sym("pl3a_sp_atck");
+        goto run;
+    }
     for (size_t i = 0; i < n_states; i++) {
         if (!states[i].effect) {
             const PyJson *arr = routines_get(routines, states[i].group, states[i].anim);

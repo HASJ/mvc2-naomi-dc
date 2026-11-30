@@ -246,6 +246,8 @@ static bool typed_row_remove_strike_box;
 static bool typed_row_remove_coil_anim;
 static int typed_row_remove_soul_anim = -1;
 static bool typed_row_remove_heal_anim;
+static bool typed_row_remove_lunch_anim;
+static bool typed_row_lunch_collision;
 static bool build_typed_row(const TypedRow *row, MovePreview *p)
 {
     bool ok = false;
@@ -266,6 +268,12 @@ static bool build_typed_row(const TypedRow *row, MovePreview *p)
     if (typed_row_remove_soul_anim >= 0)
         frame_data_map_set(&data.start, frame_data_ga_key(27,typed_row_remove_soul_anim), -1);
     if (typed_row_remove_heal_anim) frame_data_map_set(&data.start,frame_data_ga_key(27,16),-1);
+    if (typed_row_remove_lunch_anim) frame_data_map_set(&data.start,frame_data_ga_key(23,4),-1);
+    if (typed_row_lunch_collision) {
+        /* An oversized attack must not be treated as a whiff merely
+         * because this scenario has a hovering rival. */
+        for(size_t i=1;i<data.hit_boxes.n;i++) data.hit_boxes.v[i].h=512;
+    }
     if (typed_row_char_override >= 0) data.char_id = typed_row_char_override;
     int found = 0;
     for (size_t i = 0; i < moves.n; i++) {
@@ -494,6 +502,27 @@ static void test_soul_gem_lifecycle(void)
         move_preview_free(&p);
     }
     typed_row_remove_soul_anim=-1;
+}
+
+static void test_lunch_rush_lifecycle(void)
+{
+    TypedRow row={0x3a,"Hypers","Lunch Rush"};
+    MovePreview p={0};
+    CHECK(build_typed_row(&row,&p));
+    CHECK(p.lunch_hover && p.corner_whiff && p.fresh_entry && !p.assist_attack);
+    CHECK_INT_EQ(p.total,393);
+    CHECK_INT_EQ(p.spans.n,117);
+    CHECK(move_preview_at(&p,p.total-1)!=NULL);
+    CHECK(!move_preview_at(&p,p.total));
+    move_preview_free(&p);
+    typed_row_remove_lunch_anim=true;
+    CHECK(!build_typed_row(&row,&p));
+    typed_row_remove_lunch_anim=false;
+    move_preview_free(&p);
+    typed_row_lunch_collision=true;
+    CHECK(!build_typed_row(&row,&p));
+    typed_row_lunch_collision=false;
+    move_preview_free(&p);
 }
 
 static void test_omega_coil_rows(void)
@@ -1154,4 +1183,5 @@ void suite_preview_fresh_main(void)
     test_heal_assist_lifecycle();
     test_mystic_smash_homing();
     test_king_combo_reset();
+    test_lunch_rush_lifecycle();
 }

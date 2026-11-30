@@ -173,12 +173,13 @@ typedef struct RrVsSys {
     bool scr; /* ScrWork */
 } RrVsSys;
 typedef struct RrTbl {
-    char kind;              /* 'f' fn, 'F' fn matrix, 'i' int, 'p' read-only preview pointer */
+    char kind;              /* 'f' fn, 'F' fn matrix, 'i' int, 'p' read-only preview pointer, 'b' Lunch byte overlay */
     const StrList *fn_rows; /* kind 'f': the names, owned by the table reader's cache */
     const CRowVec *fn_matrix; /* kind 'F': rows owned by the preview table cache */
     const CItem *int_rows;  /* kinds 'i'/'p': a CItem list (text NULL), owned by its reader */
     int64_t offset;         /* 'p': element offset, including one past end */
     int bits;               /* 'p': positive signed / negative unsigned pointee width */
+    RrWork *byte_owner;     /* 'b': exact fighter owning PL3A_LOCAL_W.piece_cnt */
 } RrTbl;
 struct RrfTable; /* FL's FTable, opaque outside FL */
 typedef struct RrfRef {
@@ -341,6 +342,10 @@ struct RrMachine {
     RrWork *preview_heal_partner; /* stationary living point teammate in Jill's heal assist */
     FdPlDatCharData *preview_heal_data; /* owned by the arena */
     bool preview_heal_applied;
+    FdPlDatCharData *preview_lunch_rival_data;
+    size_t preview_lunch_rival_last;
+    RrWork *preview_lunch_works[41];
+    size_t preview_lunch_count;
     RrWork *preview_throw_target;
     const FdPlDatCharData *preview_throw_data;
     const uint8_t *preview_throw_grips; /* Ryu's 128 eight-byte DAT grip records */

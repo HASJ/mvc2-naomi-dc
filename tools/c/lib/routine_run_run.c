@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 #include "code_timing.h"
 #include "routine_run.h"
@@ -14,6 +15,109 @@
 static void heal_data_free(void *p)
 {
     frame_data_free(p);
+}
+
+/* Pre-existing neutral Magneto flight at the outer wall, 120 source
+ * height units above ground. pl_fly.c:53-72 leaves position unchanged;
+ * pl_sub.c:1082-1091 permits this height above grounded Servbot. Test
+ * every frame of the actual hover loop, not a fabricated absent rival. */
+static RrStatus rr_lunch_setup(RrMachine *m,const RrRunOpts *opts,float sign)
+{
+    CharSourceData cd={0}; char *err=NULL;
+    if(!c_data_load_character(m->preview_source_root,0x2c,&cd,&err)) {
+        free(err); return rr_unknown("Lunch Rush requires Magneto hover collision data");
+    }
+    free(err);
+    FdPlDatCharData *d=calc_arena_alloc(m->arena,sizeof *d);
+    memset(d,0,sizeof *d); frame_data_from_char_data(0x2c,&cd,d); c_data_free(&cd);
+    calc_arena_on_free(m->arena,heal_data_free,d);
+    int64_t row;
+    if(!frame_data_map_get(&d->start,frame_data_ga_key(26,1),&row) || row<0 || (uint64_t)row>=d->rows.n)
+        return rr_unknown("Lunch Rush rival has no flight idle animation");
+    bool loop=false;
+    for(size_t i=(size_t)row;i<d->rows.n;i++) {
+        if(d->rows.v[i].end&0x80) {
+            int64_t next;
+            loop=frame_data_map_get(&d->loop,(int64_t)i,&next) && next==row;
+            m->preview_lunch_rival_last=i; break;
+        }
+    }
+    if(!loop) return rr_unknown("Lunch Rush rival flight idle loop not bounded");
+    m->preview_lunch_rival_data=d;
+    RrWork *e=m->preview_wall_target;
+    e->cur=row;
+    calc_map_set(e->fields,calc_sym("pl_type"),calc_int(0x2c));
+    calc_map_set(e->fields,calc_sym("disp_dir"),calc_int(opts->facing^1));
+    RrStatus st=rrf_fset(m,e,"pos.x",calc_f32(m->preview_corner_eye_x+sign*285.0f));
+    if(st==RS_OK) st=rrf_fset(m,e,"pos.y",calc_f32(120.0f*2.142857f));
+    return st;
+}
+
+/* hit.c:83-122,226-258: exact unit-scale overlap test. All possible
+ * neutral hover rows must miss every registered piece and fighter strike. */
+RrStatus rr_lunch_no_contact(RrMachine *m,RrWork *w)
+{
+    const FdPlDatCharData *d=m->data,*v=m->preview_lunch_rival_data;
+    RrWork *e=m->preview_wall_target;
+    if(w->cur<0 || (uint64_t)w->cur>=d->rows.n || !v || !e || e->cur<0 ||
+        m->preview_lunch_rival_last>=v->rows.n) return rr_unknown("Lunch Rush collision row unknown");
+    const CGFrame *r=&d->rows.v[w->cur];
+    if(w==m->fighter && !(r->atck&0x80)) return RS_OK;
+    if(r->box<0 || (uint64_t)r->box>=d->frame_boxes.n) return rr_unknown("Lunch Rush attack frame box unknown");
+    const FrameBox *a=&d->frame_boxes.v[r->box];
+    int64_t hits[]={a->atck_box&0x1fff,(int16_t)a->atck_box2>0?a->atck_box2&0x1fff:0};
+    if(!hits[0] && !hits[1]) return RS_OK;
+    CalcVal x=rrf_fget(m,w,"pos.x"),y=rrf_fget(m,w,"pos.y"),ex=rrf_fget(m,e,"pos.x"),ey=rrf_fget(m,e,"pos.y");
+    CalcVal sx=rrf_fget(m,w,"scale.x"),sy=rrf_fget(m,w,"scale.y");
+    CalcVal dir=routine_run_work_get(w,calc_sym("disp_dir")),ed=routine_run_work_get(e,calc_sym("disp_dir"));
+    if(x.kind!=CV_F32 || y.kind!=CV_F32 || ex.kind!=CV_F32 || ey.kind!=CV_F32 ||
+       sx.kind!=CV_F32 || sy.kind!=CV_F32 || sx.u.f!=1.0f || sy.u.f!=1.0f ||
+       dir.kind!=CV_INT || dir.u.i<0 || dir.u.i>1 || ed.kind!=CV_INT || ed.u.i<0 || ed.u.i>1 ||
+       calc_set_has(w->poisoned,calc_sym("disp_dir"))) return rr_unknown("Lunch Rush collision geometry unknown");
+    for(size_t i=0;i<2;i++) if(hits[i]) {
+        if((uint64_t)hits[i]>=d->hit_boxes.n) return rr_unknown("Lunch Rush attack box out of bounds");
+        const HitBox *h=&d->hit_boxes.v[hits[i]];
+        for(size_t k=(size_t)e->cur;k<=m->preview_lunch_rival_last;k++) {
+            int64_t db=v->rows.v[k].box;
+            if(db<0 || (uint64_t)db>=v->frame_boxes.n) return rr_unknown("Lunch Rush rival box unknown");
+            const FrameBox *b=&v->frame_boxes.v[db];
+            int64_t bodies[]={b->body_box0&0x1fff,b->body_box1&0x1fff,b->body_box2&0x1fff,b->body_box3&0x1fff};
+            for(size_t j=0;j<4;j++) if(bodies[j]) {
+                if((uint64_t)bodies[j]>=v->hit_boxes.n) return rr_unknown("Lunch Rush body box out of bounds");
+                const HitBox *g=&v->hit_boxes.v[bodies[j]];
+                float dx=x.u.f+(dir.u.i?-h->x:h->x)*1.6666666f-ex.u.f-(ed.u.i?-g->x:g->x)*1.6666666f;
+                float dy=y.u.f-h->y*2.142857f-ey.u.f+g->y*2.142857f;
+                if(g->w && g->h && (g->w+h->w)*1.6666666f>fabsf(dx) && (g->h+h->h)*2.142857f>fabsf(dy))
+                    return rr_unknown("Lunch Rush overlaps hovering rival at tick %d",m->tick);
+            }
+        }
+    }
+    return RS_OK;
+}
+
+static RrStatus rr_lunch_finish(RrMachine *m)
+{
+    if(!m->fx || calc_set_len(m->fx->lost) || m->preview_lunch_count!=41)
+        return rr_unknown("Lunch Rush did not retain one line and forty pieces");
+    RrLocal l={m->fighter};
+    for(int i=0;i<4;i++) {
+        char key[32]; snprintf(key,sizeof key,"piece_cnt.w[%d]",i);
+        if(!routine_run_val_eq(routine_run_local_get(&l,calc_sym(key)),calc_int(0)))
+            return rr_unknown("Lunch Rush piece pool not exhausted");
+    }
+    for(size_t i=0;i<41;i++) {
+        RrWork *w=m->preview_lunch_works[i];
+        if(!w || !w->fx || w->fx->linked ||
+           !routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(m->fighter)) ||
+           (i && !routine_run_val_eq(routine_run_work_get(w,calc_sym("type")),calc_int(40-i))) ||
+           (!i && !routine_run_val_eq(routine_run_work_get(w,calc_sym("timer1")),calc_int(-1))))
+            return rr_unknown("Lunch Rush line or piece ownership/lifetime incomplete");
+    }
+    /* 480 remaining flight ticks at entry, conservatively charge the
+     * entire modeled move and any freeze ticks against the timer. */
+    if(m->tick<=0 || (uint64_t)m->tick+m->freeze_ticks.n>=480)
+        return rr_unknown("Lunch Rush outlasts reviewed hover scenario");
+    return RS_OK;
 }
 
 /* The point teammate calls Jill while walking back; the rival stands
@@ -430,6 +534,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
                         return rr_unknown("Heal effect did not reach its source free routine");
                 }
             }
+            if(m->preview_lunch_rival_data && (st=rr_lunch_finish(m))!=RS_OK) return st;
             if (m->preview && m->data->char_id == 0x36 && !strcmp(entry,"sp_soul")) {
                 const char *stems[]={"shl36_04","pls36_03"};
                 for (size_t s=0;s<sizeof stems/sizeof *stems;s++) {
@@ -653,6 +758,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     bool neutral_input = !opts.presses && (!opts.has_held_switch || !opts.held_switch);
     bool king = data->char_id == 0x3a && !opts.assist_init && neutral_input &&
         !strcmp(entry,"sp_king") && opts.has_sp_type && opts.sp_type == 5;
+    bool lunch = data->char_id == 0x3a && !opts.assist_init && neutral_input &&
+        !strcmp(entry,"pl3a_sp_atck") && opts.has_sp_type && opts.sp_type == 3;
     bool engo = data->char_id == 0x3a && !strcmp(entry,"pl3a_sp_atck") &&
         (opts.assist_init ? opts.assist_sp_type == 1 && !strcmp(opts.assist_init,"pl3a_sp_assist") :
                            opts.has_sp_type && opts.sp_type == 1);
@@ -727,7 +834,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x0c && !strcmp(entry, "sp_swing")) ||
           (data->char_id == 0x11 && (!strcmp(entry,"sp_cerberus") || !strcmp(entry,"sp_crow"))) ||
           (data->char_id == 0x2b && !strcmp(entry,"sp_hbirdie")) ||
-          drill_cmd || king || engo || smash || cage || okite || help || explosion || rocket || timeflip || cajun || wall_walk ||
+          drill_cmd || king || lunch || engo || smash || cage || okite || help || explosion || rocket || timeflip || cajun || wall_walk ||
           (data->char_id == 0x3a && !opts.assist_init && !strcmp(entry,"sp_engo")) ||
           (data->char_id == 0x13 && !strcmp(entry, "sp_magie")) ||
           (data->char_id == 0x17 && !strcmp(entry, "sp_crackdown")) ||
@@ -963,13 +1070,14 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         bool engo_main = engo || (data->char_id == 0x3a && !strcmp(entry,"sp_engo"));
         if (data->char_id == 0x29 || data->char_id == 0x06 || cartwheel || (data->char_id == 0x05 && !strcmp(entry,"sp_kabe")) ||
             (data->char_id == 0x13 && !strcmp(entry,"sp_magie")) ||
-            data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || engo_main || help || cajun_escape) {
+            data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || lunch || engo_main || help || cajun_escape) {
             /* headcrush_rush tests whether the whiff target is alive.
              * The corner opponent is a healthy, stationary Ryu. */
             m->preview_wall_target = routine_run_work_new(m->arena, calc_sym("corner_target"), NULL);
             calc_map_set(m->preview_wall_target->fields, calc_sym("pl_type"), calc_int(0));
             calc_map_set(m->preview_wall_target->fields, calc_sym("vital_new"), calc_int(144));
             VEC_PUSH(&m->works, m->preview_wall_target);
+            if(st==RS_OK && lunch) st=rr_lunch_setup(m,&opts,sign);
             if (st == RS_OK && (data->char_id == 0x06 || cartwheel || data->char_id == 0x13 || data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || help || cajun_escape)) {
                 calc_map_set(m->preview_wall_target->fields, calc_sym("pl_stance"), calc_int(0));
                 st = rrf_fset(m,m->preview_wall_target,"pos.x",calc_f32(m->preview_corner_eye_x + sign*285.0f));

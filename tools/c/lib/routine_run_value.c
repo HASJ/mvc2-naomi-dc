@@ -202,6 +202,7 @@ static bool tbl_eq(const RrTbl *a, const RrTbl *b)
         return true;
     }
     if (a->kind == 'p') return a->int_rows == b->int_rows && a->offset == b->offset && a->bits == b->bits;
+    if (a->kind == 'b') return a->byte_owner == b->byte_owner;
     return citem_eq(a->int_rows, b->int_rows);
 }
 
@@ -290,7 +291,8 @@ static void put_tbl(StrBuf *sb, const RrTbl *t)
         arr = t->int_rows ? citem_json(t->int_rows) : pyjson_new_array();
     }
     s = pyjson_dumps(arr, -1, false, true);
-    if (t->kind == 'p') sb_printf(sb, "tbl:ptr%d+%lld", t->bits, (long long)t->offset);
+    if (t->kind == 'b') sb_puts(sb, "tbl:lunch-piece-bytes");
+    else if (t->kind == 'p') sb_printf(sb, "tbl:ptr%d+%lld", t->bits, (long long)t->offset);
     else sb_puts(sb, t->kind == 'f' || t->kind == 'F' ? "tbl:fn" : "tbl:int");
     sb_puts(sb, s);
     free(s);

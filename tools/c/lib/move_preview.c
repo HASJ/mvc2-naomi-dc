@@ -19,6 +19,7 @@ void move_preview_free(MovePreview *p)
     p->wall_punch = false;
     p->wall_action = 0;
     p->corner_whiff = false;
+    p->lunch_hover = false;
     p->assist_attack = false;
     p->fresh_entry = false;
     p->strike_lk = false;
@@ -672,6 +673,7 @@ retry_scenarios:
                                    !strcmp(pyjson_get_str(key), "sp_crow"))) ||
          (data->char_id == 0x3a && !strcmp(pyjson_get_str(key), "sp_engo")) ||
          (data->char_id == 0x3a && !strcmp(pyjson_get_str(key), "sp_king")) ||
+         (data->char_id == 0x3a && initial_opts.sp_type.present && initial_opts.sp_type.value == 3) ||
          (data->char_id == 0x2d && !strcmp(pyjson_get_str(key), "sp_smash")) ||
          (data->char_id == 0x2b && !strcmp(pyjson_get_str(key), "sp_hbirdie")) ||
          (data->char_id == 0x28 && (!strcmp(pyjson_get_str(key), "sp_strike") ||
@@ -752,6 +754,7 @@ retry_scenarios:
         out->wall_punch = ok && opts.preview_wall_action == 3;
         out->wall_action = ok ? opts.preview_wall_action : 0;
         out->corner_whiff = ok && opts.preview_corner_whiff;
+        out->lunch_hover = out->corner_whiff && data->char_id==0x3a && opts.sp_type.present && opts.sp_type.value==3 && !opts.assist_macro;
         out->assist_attack = ok && opts.assist_macro;
         out->fresh_entry = ok && opts.preview_fresh_entry;
         out->strike_lk = ok && opts.preview_strike;

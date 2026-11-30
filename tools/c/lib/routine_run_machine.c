@@ -195,7 +195,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         if (data->char_id == 0x3a && !m->preview_assist && opts.has_sp_type)
             calc_map_set(fighter->fields, calc_sym("pl_personal"), calc_int(0));
         if (data->char_id==0x3a && opts.preview_corner_whiff &&
-            ((opts.has_sp_type && (opts.sp_type==1 || opts.sp_type==5)) || (m->preview_assist && opts.assist_sp_type==1))) {
+            ((opts.has_sp_type && (opts.sp_type==1 || opts.sp_type==3 || opts.sp_type==5)) || (m->preview_assist && opts.assist_sp_type==1))) {
             /* Fresh local work; king_ck establishes temporary heavy armor
              * before the first action, unlike the ordinary punch command. */
             bool king=!m->preview_assist && opts.has_sp_type && opts.sp_type==5;
@@ -1305,10 +1305,49 @@ static CalcSym rr_iptr_key(CalcSym name)
     return key;
 }
 
+/* PL3A_LOCAL_W.piece_cnt at offset 0x10 overlays four Uint32 words
+ * and sixteen Sint8 bytes (include/pl3a_def.h). Dreamcast is little
+ * endian. The source indexes the first fifteen kinds; no other local
+ * storage or pointer arithmetic is exposed. Read and write the same
+ * four words the parsed lunch_init initializes, preserving snapshots. */
+static bool lunch_bytes_context(const RrMachine *m)
+{
+    return m->preview && m->preview_corner_whiff && m->data->char_id==0x3a &&
+        m->entry && !strcmp(m->entry,"pl3a_sp_atck") && m->fx && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem,"shl3a_01") && m->cur_func && !strcmp(m->cur_func,"shl3a_01_mode_set");
+}
+
+static RrStatus lunch_byte(RrMachine *m,const RrTbl *p,CalcVal idx,CalcVal *out,const CalcVal *write)
+{
+    if(!lunch_bytes_context(m) || p->byte_owner!=m->fighter || idx.kind!=CV_INT || idx.u.i<0 || idx.u.i>=15)
+        return rr_unknown("Lunch Rush piece pointer outside its owned fifteen kinds");
+    char key[32];
+    snprintf(key,sizeof key,"piece_cnt.w[%d]",(int)idx.u.i/4);
+    RrLocal l={m->fighter};
+    CalcVal word=routine_run_local_get(&l,calc_sym(key));
+    if(word.kind!=CV_INT) return rr_unknown("Lunch Rush piece word unknown");
+    unsigned shift=(unsigned)(idx.u.i%4)*8;
+    uint32_t bits=(uint32_t)word.u.i;
+    int64_t count=routine_run_wrap((bits>>shift)&255u,8,true);
+    if(count<0 || count>40) return rr_unknown("Lunch Rush piece count invalid");
+    if(write) {
+        if(write->kind!=CV_INT || count<=0 || write->u.i!=count-1)
+            return rr_unknown("Lunch Rush piece count write is not the source decrement");
+        bits=(bits&~(UINT32_C(255)<<shift))|((uint32_t)write->u.i<<shift);
+        routine_run_local_set(&l,calc_sym(key),calc_int(bits));
+    }
+    if(out) *out=calc_int(count);
+    return RS_OK;
+}
+
 static RrStatus rr_iptr_assignment(RrMachine *m, CalcMap *vars, CalcSym name, CalcVal *v)
 {
     CalcVal width;
     if (m->preview && calc_map_get(vars, rr_iptr_key(name), &width) && width.kind == CV_INT) {
+        if (v->kind == CV_TBL && v->u.tbl->kind=='b') {
+            if(lunch_bytes_context(m) && !strcmp(name,"cnt") && width.u.i==8 && v->u.tbl->byte_owner==m->fighter) return RS_OK;
+            return rr_unknown("Lunch Rush piece pointer assigned outside its source binding");
+        }
         if (v->kind == CV_TBL) return rr_int_pointer(m, *v, 0, (int)width.u.i, v);
         if (v->kind != CV_NONE && (v->kind != CV_INT || v->u.i != 0))
             return rr_unknown("an integer pointer assignment without a modeled array");
@@ -1332,6 +1371,7 @@ static RrStatus rr_index(RrMachine *m, CalcVal base, CalcVal idx, CalcVal *out)
     if (idx.kind != CV_INT) return rr_unknown("a table index the run does not hold");
     if (base.kind != CV_TBL) return rr_unknown("an index into something that is not a table");
     tbl = base.u.tbl;
+    if (tbl->kind == 'b') return lunch_byte(m,tbl,idx,out,NULL);
     if (tbl->kind == 'p') {
         CalcVal p;
         RrStatus st = rr_int_pointer(m, base, idx.u.i, 0, &p);
@@ -1446,6 +1486,13 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
             calc_map_set(vars, target->s, v);
         }
         return RS_OK;
+    }
+    if (lunch_bytes_context(m) && target->kind==RX_IDX && target->a->kind==RX_ID && !strcmp(target->a->s,"cnt")) {
+        CalcVal idx;
+        if ((st=routine_run_ev(m,target->a,vars,fn,&obj))!=RS_OK ||
+            (st=routine_run_ev(m,target->b,vars,fn,&idx))!=RS_OK) return st;
+        if(obj.kind!=CV_TBL || obj.u.tbl->kind!='b') return rr_unknown("Lunch Rush piece pointer lost");
+        return lunch_byte(m,obj.u.tbl,idx,NULL,&v);
     }
     /* pls17_04_set stores through a static Uint16 pointer to its own
      * newly allocated effect's char_no. Keep that exact object binding,
@@ -1778,6 +1825,17 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
     case RX_ADDR: {
         const RrExpr *inner = n->a;
         CalcVal v;
+        if (lunch_bytes_context(m) && inner->kind==RX_IDX && inner->a->kind==RX_MEM &&
+            !strcmp(inner->a->s,"tlocal") && inner->b->kind==RX_ID && !strcmp(inner->b->s,"TM_PIECE")) {
+            CalcVal index;
+            if ((st=routine_run_ev(m,inner->a->a,vars,fn,&v))!=RS_OK ||
+                (st=routine_run_ev(m,inner->b,vars,fn,&index))!=RS_OK) return st;
+            if(v.kind!=CV_WORK || v.u.work!=m->fighter || !routine_run_val_eq(index,calc_int(4)))
+                return rr_unknown("Lunch Rush piece overlay owner or offset differs");
+            RrTbl *p=calc_arena_alloc(m->arena,sizeof *p);
+            memset(p,0,sizeof *p); p->kind='b'; p->byte_owner=m->fighter;
+            *out=routine_run_val_tbl(p); return RS_OK;
+        }
         if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
             !strcmp(m->fx->cur_file->stem,"shl30_03") && inner->kind == RX_ID &&
             !strcmp(inner->s,"shl30_03_char")) {
@@ -2307,6 +2365,19 @@ static RrStatus rr_call_expr(RrMachine *m, const RrExpr *n, CalcMap *vars, const
         }
         if ((!strcmp(name, "HI_BYTE") || !strcmp(name, "LO_BYTE")) && n->n == 1) {
             return rr_byte_of(m, name, n->items[0], vars, fn, out);
+        }
+        /* The sound call is inert, but its argument consumes Rnd().
+         * Evaluate it under the existing fixed-point RNG scenario. */
+        if (m->preview && m->data->char_id==0x3a && m->fx && m->fx->cur_file &&
+            !strcmp(m->fx->cur_file->stem,"shl3a_01") && m->cur_func &&
+            !strcmp(m->cur_func,"shl3a_01_mode_lunch") && !strcmp(name,"pl_voice_req") && n->n==2) {
+            CalcVal owner,voice;
+            if ((st=routine_run_ev(m,n->items[0],vars,fn,&owner))!=RS_OK ||
+                (st=routine_run_ev(m,n->items[1],vars,fn,&voice))!=RS_OK) return st;
+            if(owner.kind!=CV_WORK || !owner.u.work->fx || !owner.u.work->fx->linked ||
+               strcmp(owner.u.work->fx->stem,"shl3a_01") || voice.kind!=CV_INT || voice.u.i<22 || voice.u.i>27)
+                return rr_unknown("Lunch Rush voice has unknown owner or index");
+            *out=calc_none(); return RS_OK;
         }
         if (smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL) &&
             !(m->preview_corner_whiff && m->preview_wall_target && !strcmp(name,"pl_dir_set") &&

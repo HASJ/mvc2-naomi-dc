@@ -1,0 +1,9 @@
+# Lunch Rush preview validation
+
+Servbot (slot 3a), Lunch Rush: 393 ticks, 117 spans. This is an explicitly labeled stage-corner whiff against a Magneto already in neutral flight, not a general model of damage from a connecting Lunch Rush. The rival has 480 flight ticks remaining and starts 120 source height units above the ground. The modeled interval (including freeze ticks) must remain shorter than the remaining flight interval. Source-derived hover animation/body boxes are checked against the fighter and all active registered effects; an overlap rejects this scenario.
+
+The Alpha dispatch executes the actual lunch initialization/start/move/wait/end routines. The line owns forty pieces, with a bounded signed-byte view of the four initialized piece-pool words. Each write must be the source decrement to one of fifteen kinds. Completion requires all four pool words to be zero, forty pieces plus the line to have their original owner and correct type sequence, no live linked work, a completed line timer, and no lost effect. Voice selection evaluates its actual RNG argument rather than deleting the expression.
+
+Evidence in the isolated `inventory-lunch-prime/.audit`: lunch6 focused suite 3,419 checks, zero failures; negative tests reject a missing required piece animation and a deliberate hitbox overlap. Lunch6 roster audit plus lunch7 recheck of slots 06, 11, 37 (after restoring byte-identical read-only DAT fixtures) preserves every prior successful row and signature and adds Lunch Rush. Lunch7 strict output matches all 59 c29 pages, and strict check passes. The three initially absent throw results were fixture failures, not accepted regressions. No live game or DAT edits were used.
+
+This batch does not establish the final inventory gate or the expanded captured Coil routes.

@@ -290,7 +290,9 @@ void app_open_move_preview(App *app)
     }
     if (model.corner_whiff) {
         size_t used = strlen(note);
-        snprintf(note + used, sizeof note - used, " | stage-end whiff, stationary rival X at outer wall");
+        snprintf(note + used, sizeof note - used, "%s",model.lunch_hover ?
+                 " | stage-end whiff against neutral hovering Magneto" :
+                 " | stage-end whiff, stationary rival X at outer wall");
     }
     TKC(tk, "pack", TKW(tk, "ttk::label", body, "label", "-text", note), "-anchor", "w");
     p->canvas = TKW(tk, "canvas", body, "canvas", "-width", "760", "-height", "310",
