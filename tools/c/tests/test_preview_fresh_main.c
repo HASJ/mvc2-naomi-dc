@@ -32,6 +32,8 @@ static const struct {
     {0x34,"Specials","Rocket Punch (LP)",67,36,21,{{0,0},{1,43}},2},
     {0x34,"Specials","Rocket Punch (HP)",64,35,21,{{0,0},{1,40}},2},
     {0x34,"Assists","Rocket Punch (L)",67,36,21,{{0,0},{1,43}},2},
+    {0x15,"Hypers","Shokubutsu no Okite",156,9,22,{{3,0},{4,140}},2},
+    {0x30,"Assists","Burrowing Coil (L)",48,14,21,{{61,0},{62,40}},2},
 };
 
 static void test_inventory_context_guards(void)
@@ -55,6 +57,8 @@ static void test_inventory_context_guards(void)
         {0x34,1,0,"sp_rocket",NULL,0,false},
         {0x34,0,2,"sp_rocket",NULL,0,false},
         {0x34,0,0,"pl34_sp_atck","pl34_sp_assist",1,false},
+        {0x15,4,1,"sp_okite",NULL,0,false},
+        {0x30,9,0,"pl30_sp_atck","pl30_sp_assist",1,false},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         char file[32];
@@ -68,7 +72,7 @@ static void test_inventory_context_guards(void)
         RrRunOpts opts = routine_run_opts_default();
         opts.preview = true;
         opts.preview_fresh_entry = true;
-        opts.preview_corner_whiff = !cases[i].held;
+        opts.preview_corner_whiff = !cases[i].held && cases[i].id != 0x30;
         opts.has_held_switch = cases[i].held;
         opts.held_switch = 1;
         opts.airborne = 0;
@@ -81,13 +85,22 @@ static void test_inventory_context_guards(void)
         opts.assist_init = cases[i].assist_init;
         opts.assist_personal = cases[i].personal;
         opts.assist_sp_type = cases[i].sp_type;
+        StrMap assist_constants;
+        smap_init(&assist_constants);
+        if (cases[i].id == 0x30) {
+            /* Beta picks Omega Strike even when the caller requests Burrowing Coil. */
+            smap_set(&assist_constants,"pl30_sp_strike",smap_val_i(4)); /* pl30_def.h */
+        }
         FdPlDatCharData data = {.char_id=cases[i].id};
         RrRoutineRun run = {0};
         bool ok = true;
         code_timing_log_clear();
-        CHECK_INT_EQ(routine_run_run(&src->funcs,&src->tables,NULL,&data,cases[i].entry,&opts,&ok,&run),RS_OK);
+        CHECK_INT_EQ(routine_run_run(&src->funcs,&src->tables,&assist_constants,&data,cases[i].entry,&opts,&ok,&run),RS_OK);
         CHECK(!ok && !run.states.n);
         const char *reason = cases[i].held ? "run: invalid neutral Rush Drill context" : "run: invalid corner whiff context";
+        if (cases[i].id == 0x30)
+            reason = "run: pl30_sp_atck: assist entry did not select the catalog's special and level";
+        smap_free(&assist_constants);
         CHECK(code_timing_unknown_log.n == 1 &&
               !strcmp(code_timing_unknown_log.v[0].text,reason));
         code_timing_log_clear();
@@ -358,7 +371,7 @@ static void test_entry_and_input_context(void)
     };
     int seen[sizeof cases / sizeof *cases] = {0};
     int inventory_seen[sizeof inventory_routes / sizeof *inventory_routes] = {0};
-    const int ids[] = {0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0b,0x0c,0x0e,0x0f,0x10,0x11,0x15,0x16,0x17,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x31,0x32,0x33,0x34,0x36,0x37,0x39,0x3a};
+    const int ids[] = {0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0b,0x0c,0x0e,0x0f,0x10,0x11,0x15,0x16,0x17,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x31,0x32,0x33,0x34,0x36,0x37,0x39,0x3a};
     for (size_t j = 0; j < sizeof ids / sizeof *ids; j++) {
         int id = ids[j];
         CharSourceData cd = {0}; char *err = NULL;
@@ -384,7 +397,7 @@ static void test_entry_and_input_context(void)
                 MovePreviewStatus status = move_preview_build_editor_status(test_root(),test_root(),&data,m,&p,&reason);
                 if (reason) fprintf(stderr,"%02x %s: %s\n",id,m->label,reason);
                 CHECK_INT_EQ(status,MOVE_PREVIEW_MODELED);
-                CHECK(!p.forward && p.corner_whiff == (id != 0x1c && id != 0x1d));
+                CHECK(!p.forward && p.corner_whiff == (id != 0x1c && id != 0x1d && id != 0x30));
                 CHECK(p.assist_attack == !strcmp(m->category,"Assists"));
                 CHECK_INT_EQ(p.total,inventory_routes[k].ticks);
                 CHECK_INT_EQ(p.spans.n,inventory_routes[k].spans);

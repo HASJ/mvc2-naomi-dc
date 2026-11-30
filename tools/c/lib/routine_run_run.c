@@ -477,6 +477,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
                            (opts.level == 0 || opts.level == 1));
     bool cage = data->char_id == 0x0f && !opts.assist_init &&
         !strcmp(entry,"sp_cage") && opts.has_sp_type && opts.sp_type == 4;
+    bool okite = data->char_id == 0x15 && !opts.assist_init && neutral_input &&
+        !strcmp(entry,"sp_okite") && opts.has_sp_type && opts.sp_type == 5;
     bool help = data->char_id == 0x20 && !opts.assist_init &&
         !strcmp(entry,"help_main") && opts.has_sp_type && opts.sp_type == 7;
     bool explosion = data->char_id == 0x26 && !opts.assist_init &&
@@ -519,7 +521,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x0c && !strcmp(entry, "sp_swing")) ||
           (data->char_id == 0x11 && (!strcmp(entry,"sp_cerberus") || !strcmp(entry,"sp_crow"))) ||
           (data->char_id == 0x2b && !strcmp(entry,"sp_hbirdie")) ||
-          king || engo || smash || cage || help || explosion || rocket ||
+          king || engo || smash || cage || okite || help || explosion || rocket ||
           (data->char_id == 0x3a && !opts.assist_init && !strcmp(entry,"sp_engo")) ||
           (data->char_id == 0x13 && !strcmp(entry, "sp_magie")) ||
           (data->char_id == 0x17 && !strcmp(entry, "sp_crackdown")) ||
@@ -551,6 +553,13 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     }
     m = rr_machine_new(funcs, tables, consts, data, &opts, hooks);
     m->entry = calc_sym(entry);
+    if (opts.preview && opts.assist_init && !strcmp(opts.assist_init,"pl30_sp_assist") &&
+        data->char_id == 0x30 && !strcmp(entry,"pl30_sp_atck") && opts.airborne == 0 &&
+        opts.assist_personal == 2 && opts.assist_sp_type == 9 && opts.has_level && opts.level == 0) {
+        /* Gamma dispatch (s_pl30.c:2448-2464) before either speed
+         * timer applies (pl_sub.c:127,146; pl_main.c:283-286). */
+        calc_map_set(m->fighter->fields,calc_sym("speed_up_flag"),calc_int(0));
+    }
     if (rush_drill) {
         /* pl_sub.c:303-310 sets side zero facing right; pl_data_tbl.c:
          * 150-152 puts side zero at negative X. The released drill
@@ -629,11 +638,14 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
          * Only horizontal geometry is asserted; no contact is modeled. */
         float sign = opts.facing ? 1.0f : -1.0f;
         m->preview_corner_eye_x = sign * (1280.0f - 320.0f);
-        float x = sign * (1280.0f - 320.0f + 285.0f - 2.0f * 128.0f * 1.6666666f);
+        /* Okite starts one side's round-opening offset inside the wall
+         * so the extending vine can reach the visibility boundary. */
+        float gap = (okite ? 1.0f : 2.0f) * 128.0f * 1.6666666f;
+        float x = sign * (1280.0f - 320.0f + 285.0f - gap);
         st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
         if (data->char_id == 0x0e || data->char_id == 0x0b || data->char_id == 0x0c ||
             data->char_id == 0x11 || data->char_id == 0x3a || data->char_id == 0x2b ||
-            cage || help || explosion || rocket) {
+            cage || okite || help || explosion || rocket) {
             /* Side zero and unit scale at entry, including the partner landing
              * (pl_sub.c:128,206,384; pl_team.c:984; pl_main.c:1673). */
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.z", calc_f32(0.0f));

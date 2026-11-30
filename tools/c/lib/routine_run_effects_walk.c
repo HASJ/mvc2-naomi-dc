@@ -205,9 +205,11 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
             !strcmp(m->entry,"sp_cage") && !strcmp(ew->fx->stem,"shl0f_00");
         bool explosion = !both_axes && m->data->char_id == 0x26 && m->entry &&
             !strcmp(m->entry,"sp_explosion") && !strcmp(ew->fx->stem,"shl26_00");
+        bool okite = !both_axes && m->data->char_id == 0x15 && m->entry &&
+            !strcmp(m->entry,"sp_okite") && !strcmp(ew->fx->stem,"shl15_02");
         bool help = !both_axes && m->data->char_id == 0x20 && m->entry &&
             !strcmp(m->entry,"help_main") && !strcmp(ew->fx->stem,"shl20_01");
-        if (m->preview_corner_whiff && (fang || servant || escape || birdie || cage || explosion || help)) {
+        if (m->preview_corner_whiff && (fang || servant || escape || birdie || cage || explosion || okite || help)) {
             /* o_sub1.c:121-135, scr.c:318-325,387: the normal camera's
              * horizontal focal length equals its depth at Z=0. */
             CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
@@ -217,7 +219,7 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
             CalcVal dir = routine_run_work_get(ew,calc_sym("disp_dir"));
             int front_size = cage ? 93 : explosion ? 56 : escape || birdie ? 64 : 32;
             int back_size = birdie ? 48 : front_size;
-            bool owner = !(cage || explosion || help) ||
+            bool owner = !(cage || explosion || okite || help) ||
                 (!calc_set_has(ew->poisoned,calc_sym("master_w")) &&
                  routine_run_val_eq(routine_run_work_get(ew,calc_sym("master_w")),
                                     routine_run_val_work(m->fighter)));
@@ -261,7 +263,7 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
                 *out = calc_int(visible);
                 return RS_OK;
             }
-            if (servant || escape || birdie || cage || explosion || help) return rr_unknown("effect visibility requires known ordinary corner geometry");
+            if (servant || escape || birdie || cage || explosion || okite || help) return rr_unknown("effect visibility requires known ordinary corner geometry");
         }
         const RrxFile *f = routine_run_effects_file(ew->fx->stem);
         if (!both_axes && f && f->anchored) {

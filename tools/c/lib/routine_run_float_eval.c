@@ -24,7 +24,8 @@ static bool is_vec3(const char *name) { return !strcmp(name, "pos") || !strcmp(n
 static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
 {
     return m->preview && fn &&
-        ((m->data->char_id == 0x15 && !strcmp(fn->name,"midori_start")) ||
+        ((m->data->char_id == 0x15 && (!strcmp(fn->name,"midori_start") ||
+           (m->preview_corner_whiff && !strcmp(fn->name,"shl15_02_init")))) ||
          (m->data->char_id == 0x06 && m->preview_corner_whiff && !strcmp(fn->name,"super_start")) ||
          (m->preview_throw_air && m->data->char_id == 0x11 &&
           (!strcmp(fn->name,"jump_p_set") || !strcmp(fn->name,"nml_catch_init"))) ||
@@ -46,7 +47,8 @@ static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
         return preview_vector_copy(m,fn);
     if (!m->preview_corner_whiff || !m->fx || !m->fx->cur_file) return false;
     const char *stem = m->fx->cur_file->stem;
-    return (m->data->char_id == 0x20 && !strcmp(stem,"shl20_01")) ||
+    return (m->data->char_id == 0x15 && !strcmp(stem,"shl15_02")) ||
+           (m->data->char_id == 0x20 && !strcmp(stem,"shl20_01")) ||
            (m->data->char_id == 0x34 && (!strcmp(stem,"shl34_00") || !strcmp(stem,"pls34_00")));
 }
 

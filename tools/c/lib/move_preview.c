@@ -609,6 +609,7 @@ retry_scenarios:
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_crackdown")) ||
          (data->char_id == 0x24 && !strcmp(pyjson_get_str(key), "sp_hooligan")) ||
          (data->char_id == 0x0f && !strcmp(pyjson_get_str(key), "sp_cage")) ||
+         (data->char_id == 0x15 && !strcmp(pyjson_get_str(key), "sp_okite")) ||
          (data->char_id == 0x20 && !strcmp(pyjson_get_str(key), "sp_help")) ||
          (data->char_id == 0x34 && !strcmp(pyjson_get_str(key), "sp_rocket") &&
           initial_opts.level.present && (initial_opts.level.value == 0 || initial_opts.level.value == 1)) ||
