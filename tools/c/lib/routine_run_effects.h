@@ -19,6 +19,7 @@
 #define RRX_W_SHL_ST 2
 #define RRX_W_PLS 3
 #define RRX_W_PLS_ST 4
+#define RRX_W_DM 10
 
 #define RRX_LIST_TOP 0
 #define RRX_LIST_END 1
@@ -77,8 +78,8 @@ typedef struct RrxEffectHit {
 } RrxEffectHit;
 
 struct RrxFx {
-    RrWork *top[5]; /* indexed by RRX_W_SHL (1) .. RRX_W_PLS_ST (4) */
-    RrWork *end[5];
+    RrWork *top[RRX_W_DM + 1]; /* engine work-list indices */
+    RrWork *end[RRX_W_DM + 1];
     VEC(RrxSpawned) spawned;
     CalcSet *lost;
     CalcSym preview_released_line; /* sole Web Throw line has committed its terminal miss */
@@ -140,6 +141,7 @@ RrStatus rrx_c_ef_wk(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal 
 RrStatus rrx_c_char_part_copy(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_c_hit_work_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+RrStatus rrx_preview_scr_in_ck(RrMachine *m, RrWork *work, CalcVal *out);
 RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 

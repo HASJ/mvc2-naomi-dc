@@ -1322,6 +1322,22 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
     if (!data || !opts.use_run || !routine_run_on) return false;
     GenState lightning_states[] = {{22,0,false},{22,7,false},{21,20,false}};
     GenState samurai_states[2];
+    GenState smash_states[] = {{21,3,false},{21,6,false},{21,7,false},{21,11,false},{21,9,false},{21,5,false}};
+    /* smash_init selects ground startup 3 indirectly, before smash_start
+     * selects 6. Preserve the strict catalog's literal state scan. */
+    if (opts.preview && data->char_id==0x2d && !opts.airborne &&
+        opts.preview_fresh_entry && state_in_listed(states,n_states,21,6) &&
+        ((!opts.assist_macro && opts.sp_type.present && opts.sp_type.value==1 &&
+          opts.level.present && (opts.level.value==0 || opts.level.value==1)) ||
+         (opts.assist_macro && !strcmp(opts.assist_macro,"pl2d_sp_smash") && opts.assist_personal==1))) {
+        states=smash_states; n_states=sizeof smash_states/sizeof *smash_states;
+        if (!opts.assist_macro) {
+            cs=load_char_src(0x2d); entry=calc_sym("pl2d_sp_atck");
+            if (!cs || !smap_get(&cs->src->funcs,entry,NULL)) return false;
+            opts.routine_2=(GenOptionalInt){true,0};
+            first=(FdGA){21,3}; goto run;
+        }
+    }
     if (opts.preview && opts.preview_fresh_entry && data->char_id == 0x2f &&
         !opts.airborne && !opts.presses && opts.level.present &&
         (opts.level.value == 0 || opts.level.value == 1) &&
@@ -1704,6 +1720,13 @@ run:
     rro.preview_wall_height = wall_height;
     rro.preview_wall_timer = wall_timer;
     rro.preview_source_root = gen_build_src_root();
+    /* The source decrements TM_KING from 600 after its startup. The
+     * ordinary 600-tick safety limit cannot include startup and recovery. */
+    if (opts.preview && opts.preview_fresh_entry && opts.preview_corner_whiff &&
+        !opts.assist_macro && !opts.airborne && !opts.presses &&
+        (!opts.has_held_switch || !opts.held_switch) && data->char_id == 0x3a &&
+        !strcmp(entry,"sp_king") && opts.sp_type.present && opts.sp_type.value == 5)
+        rro.limit = 900;
     if (opts.preview && opts.assist_macro) {
         SmapVal sp;
         if (!smap_get(&consts, opts.assist_macro, &sp)) {
@@ -1965,6 +1988,27 @@ run:
                 if (opts.preview && i > first_state) {
                     const RrRunState *prev = &out->states.v[i - 1];
                     bool last = i + 1 == out->states.n;
+                    /* s_pl3a.c:sp_engo sets 21:5 then 21:6 when its
+                     * actual countdown reaches zero. The static scan
+                     * misses the timer-driven recovery in the punch row. */
+                    if (data->char_id == 0x3a && opts.preview_corner_whiff &&
+                        ((!opts.assist_macro && (!strcmp(entry,"sp_engo") ||
+                            (!strcmp(entry,"pl3a_sp_atck") && opts.sp_type.present && opts.sp_type.value==1))) ||
+                         (opts.assist_macro && !strcmp(opts.assist_macro,"pl3a_sp_engo"))) &&
+                        first.group==21 && first.anim==5 && out->states.n==first_state+2 && last &&
+                        prev->group==21 && prev->anim==5 && s->group==21 && s->anim==6) continue;
+                    /* s_pl07.c:2880-2883,1830-1832,1653-1654:
+                     * gamma assist uses direction 2/6 (14), then the
+                     * incremented recovery (15) on the no-contact fall.
+                     * c_land_set checks the executed ground crossing. */
+                    if (data->char_id == 0x07 && opts.preview_corner_whiff &&
+                        opts.assist_macro && !strcmp(opts.assist_macro,"pl07_sp_drill") &&
+                        opts.assist_personal == 2 && first.group == 21 && first.anim == 9 &&
+                        out->states.n == first_state + 3 &&
+                        out->states.v[first_state].group == 21 && out->states.v[first_state].anim == 8 &&
+                        s->group == 21 && prev->group == 21 &&
+                        ((s->anim == 14 && prev->anim == 8) ||
+                         (last && s->anim == 15 && prev->anim == 14))) continue;
                     /* s_pl06.c:super_start uses caldir_pos_256, then
                      * mirrors the angle and selects beam_dir+10. The
                      * level ground target with the reviewed corner

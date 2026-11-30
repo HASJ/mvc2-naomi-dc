@@ -465,6 +465,7 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
     if (m->preview && !m->preview_throw_target && !m->preview_combo_target &&
         w == m->fighter && !strcmp(name,"hit_box_no") &&
         ((m->data->char_id == 0x2d && !strcmp(m->cur_func,"shl2d_00_init")) ||
+         (m->preview_corner_whiff && m->data->char_id == 0x2b && !strcmp(m->cur_func,"shl2b_00_move")) ||
          (m->data->char_id == 0x13 && !strcmp(m->cur_func,"ef_rafale_link_move")))) {
         /* The preview is a whiff with no incoming hits. */
         *out = calc_int(0);
@@ -604,6 +605,10 @@ static RrStatus vssys_get(RrMachine *m, const RrVsSys *vs, CalcSym name, CalcVal
         *out = calc_int(m->stop_lo <= m->tick && m->tick <= m->stop_hi ? 1 : 0);
     } else if (!strcmp(name, "vs_st")) {
         *out = calc_int(4); /* VS_FIGHT (include/vs_sys.h:11) */
+    } else if (m->preview_corner_whiff && m->data->char_id==0x3a && m->entry &&
+               !strcmp(m->entry,"sp_king") && !strcmp(name,"time_over")) {
+        /* The fresh round has sufficient clock for this ten-second install. */
+        *out=calc_int(0);
     } else if (m->preview && (!strcmp(name, "slow_bit") || !strcmp(name, "slow_step"))) {
         *out = calc_int(0); /* representative normal-speed scenario */
     } else if (m->preview_fresh_main && m->data->char_id == 0x17 &&

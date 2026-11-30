@@ -240,6 +240,20 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
     opts.act_st = number(r, "act_st");
     opts.routine_2 = number(r, "routine_2");
     opts.preview = true;
+    /* s_pl3a.c: the merged punch/kick Engo recipe has no unique
+     * sp_type. Select the actual punch command (214+P), light strength
+     * for the combined row. */
+    if (data->char_id == 0x3a && !opts.airborne && key &&
+        pyjson_type(key) == PYJSON_STRING) {
+        const char *k = pyjson_get_str(key);
+        if (!strcmp(k,"sp_engo") && !strcmp(pyjson_get_str(kind),"spec") &&
+            row->input && !strcmp(row->input,"214+P")) {
+            opts.sp_type = (GenOptionalInt){true,1};
+            if (!opts.level.present) opts.level = (GenOptionalInt){true,0};
+            opts.routine_2 = (GenOptionalInt){true,0};
+            opts.preview_fresh_entry = true;
+        }
+    }
     /* s_pl2f.c: the non-element shuriken and motion-input rapid slash
      * are both executable before an element install. The latter also
      * has a mash command, but the ordinary 623+P route is released. */
@@ -543,13 +557,17 @@ retry_scenarios:
         initial_opts.normal_preview && initial_opts.normal_group == 12 &&
         initial_opts.normal_no == 2;
     bool corner_assist = initial_opts.assist_macro &&
-        ((data->char_id == 0x07 && !strcmp(initial_opts.assist_macro, "pl07_sp_barrage")) ||
+        ((data->char_id == 0x07 && (!strcmp(initial_opts.assist_macro, "pl07_sp_barrage") ||
+                                  !strcmp(initial_opts.assist_macro, "pl07_sp_drill"))) ||
          (data->char_id == 0x16 && !strcmp(initial_opts.assist_macro, "pl16_sp_ricochet")) ||
          (data->char_id == 0x32 && !strcmp(initial_opts.assist_macro, "pl32_sp_tackle")) ||
          (data->char_id == 0x37 && !strcmp(initial_opts.assist_macro, "pl37_sp_typhoon")) ||
          (data->char_id == 0x0e && !strcmp(initial_opts.assist_macro, "pl0e_sp_rush")) ||
          (data->char_id == 0x0b && !strcmp(initial_opts.assist_macro, "pl0b_sp_slash")) ||
-         (data->char_id == 0x0c && !strcmp(initial_opts.assist_macro, "pl0c_sp_swing")));
+         (data->char_id == 0x0c && !strcmp(initial_opts.assist_macro, "pl0c_sp_swing")) ||
+         (data->char_id == 0x3a && !strcmp(initial_opts.assist_macro, "pl3a_sp_engo")) ||
+         (data->char_id == 0x2d && initial_opts.assist_personal == 1 &&
+          !strcmp(initial_opts.assist_macro, "pl2d_sp_smash")));
     if (!ok && (corner_excalibur || corner_powerbomb_assist || corner_dive || corner_assist ||
         (!initial_opts.airborne && !initial_opts.assist_macro &&
         key && pyjson_type(key) == PYJSON_STRING &&
@@ -579,6 +597,12 @@ retry_scenarios:
          (data->char_id == 0x0b && (!strcmp(pyjson_get_str(key), "sp_slash") ||
                                   !strcmp(pyjson_get_str(key), "sp_cartwheel"))) ||
          (data->char_id == 0x0c && !strcmp(pyjson_get_str(key), "sp_swing")) ||
+         (data->char_id == 0x11 && (!strcmp(pyjson_get_str(key), "sp_cerberus") ||
+                                   !strcmp(pyjson_get_str(key), "sp_crow"))) ||
+         (data->char_id == 0x3a && !strcmp(pyjson_get_str(key), "sp_engo")) ||
+         (data->char_id == 0x3a && !strcmp(pyjson_get_str(key), "sp_king")) ||
+         (data->char_id == 0x2d && !strcmp(pyjson_get_str(key), "sp_smash")) ||
+         (data->char_id == 0x2b && !strcmp(pyjson_get_str(key), "sp_hbirdie")) ||
          (data->char_id == 0x13 && !strcmp(pyjson_get_str(key), "sp_magie")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_crackdown")) ||
          (data->char_id == 0x24 && !strcmp(pyjson_get_str(key), "sp_hooligan")) ||

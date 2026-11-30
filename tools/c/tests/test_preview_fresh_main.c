@@ -1,12 +1,186 @@
 #include "move_preview.h"
 #include "editor_data.h"
 #include "calc_core.h"
+#include "code_timing.h"
+#include "move_catalog_src.h"
+#include "routine_run_float.h"
+#include "routine_run_priv.h"
 #include "test.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 void suite_preview_fresh_main(void);
+
+static const struct {
+    int id;
+    const char *category, *label;
+    int ticks, spans, group;
+    struct { int anim, tick; } path[7];
+    size_t path_n;
+} inventory_routes[] = {
+    {0x1c,"Hypers","Rush Drill",342,12,22,{{7,0},{8,96},{34,276},{15,313}},4},
+    {0x1d,"Hypers","Rush Drill",358,21,22,{{7,0},{8,112},{34,292},{15,329}},4},
+    {0x2b,"Hypers","Hyper Birdie",276,11,22,{{9,0},{10,264}},2},
+    {0x2d,"Specials","Mystic Smash (LK)",61,18,21,{{3,0},{6,3},{9,7},{11,37}},4},
+    {0x2d,"Specials","Mystic Smash (HK)",106,29,21,{{3,0},{6,3},{9,7},{5,31},{7,45},{9,49},{11,82}},7},
+    {0x2d,"Assists","Mystic Smash",72,20,21,{{3,0},{6,3},{9,7},{5,29},{11,48}},5},
+    {0x3a,"Hypers","King Kobun",783,102,22,{{5,0},{11,701}},2},
+};
+
+static void test_inventory_context_guards(void)
+{
+    static const struct {
+        int id, sp_type, level;
+        const char *entry, *assist_init;
+        int personal;
+        bool held;
+    } cases[] = {
+        {0x1c,4,0,"sp_drill",NULL,0,true},
+        {0x1d,4,0,"sp_drill",NULL,0,true},
+        {0x2b,1,0,"sp_birdie",NULL,0,false},
+        {0x2d,0,0,"pl2d_sp_atck",NULL,0,false},
+        {0x2d,0,1,"pl2d_sp_atck",NULL,0,false},
+        {0x2d,1,2,"pl2d_sp_atck","pl2d_sp_assist",2,false},
+        {0x3a,6,0,"sp_king",NULL,0,false},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        char file[32];
+        snprintf(file,sizeof file,"src/s_pl%02x.c",cases[i].id);
+        char *path = util_path_join(test_root(),file);
+        McSrc *src = move_catalog_src_load(path);
+        free(path);
+        CHECK(src && smap_get(&src->funcs,cases[i].entry,NULL));
+        if (!src) continue;
+
+        RrRunOpts opts = routine_run_opts_default();
+        opts.preview = true;
+        opts.preview_fresh_entry = true;
+        opts.preview_corner_whiff = !cases[i].held;
+        opts.has_held_switch = cases[i].held;
+        opts.held_switch = 1;
+        opts.airborne = 0;
+        opts.has_facing = true;
+        opts.facing = 1;
+        opts.has_sp_type = true;
+        opts.sp_type = cases[i].sp_type;
+        opts.has_level = true;
+        opts.level = cases[i].level;
+        opts.assist_init = cases[i].assist_init;
+        opts.assist_personal = cases[i].personal;
+        opts.assist_sp_type = cases[i].sp_type;
+        FdPlDatCharData data = {.char_id=cases[i].id};
+        RrRoutineRun run = {0};
+        bool ok = true;
+        code_timing_log_clear();
+        CHECK_INT_EQ(routine_run_run(&src->funcs,&src->tables,NULL,&data,cases[i].entry,&opts,&ok,&run),RS_OK);
+        CHECK(!ok && !run.states.n);
+        const char *reason = cases[i].held ? "run: invalid neutral Rush Drill context" : "run: invalid corner whiff context";
+        CHECK(code_timing_unknown_log.n == 1 &&
+              !strcmp(code_timing_unknown_log.v[0].text,reason));
+        code_timing_log_clear();
+        routine_run_result_free(&run);
+        move_catalog_src_free(src);
+    }
+}
+
+static void test_mystic_smash_homing(void)
+{
+    CharSourceData cd = {0};
+    char *err = NULL;
+    bool loaded = c_data_load_character(test_root(),0x2d,&cd,&err);
+    CHECK(loaded);
+    free(err);
+    if (!loaded) return;
+
+    FdPlDatCharData data = {0};
+    frame_data_from_char_data(0x2d,&cd,&data);
+    StrMap empty;
+    smap_init(&empty);
+    RrRunOpts opts = routine_run_opts_default();
+    opts.preview = opts.preview_fresh_entry = opts.preview_corner_whiff = true;
+    opts.has_sp_type = true;
+    opts.sp_type = 1;
+    RrMachine *m = rr_machine_new(&empty,&empty,&empty,&data,&opts,routine_run_hooks());
+    m->entry = calc_sym("pl2d_sp_atck");
+    m->cur_func = calc_sym("smash_fly");
+    RrWork *rival = routine_run_work_new(m->arena,calc_sym("rival"),NULL);
+    m->preview_wall_target = rival;
+    VEC_PUSH(&m->works,rival);
+    CHECK_INT_EQ(routine_run_work_set(m,rival,calc_sym("be_flag"),calc_int(1)),RS_OK);
+    CHECK_INT_EQ(routine_run_work_set(m,rival,calc_sym("size_top"),calc_int(60)),RS_OK);
+    CHECK_INT_EQ(routine_run_work_set(m,rival,calc_sym("size_bottom"),calc_int(8)),RS_OK);
+    CHECK_INT_EQ(rrf_fset(m,rival,"pos.x",calc_f32(0.0f)),RS_OK);
+    CHECK_INT_EQ(rrf_fset(m,rival,"pos.y",calc_f32(0.0f)),RS_OK);
+    CHECK_INT_EQ(rrf_fset(m,m->fighter,"pos.x",calc_f32(0.0f)),RS_OK);
+    CHECK_INT_EQ(rrf_fset(m,m->fighter,"pos.y",calc_f32(60.0f*2.142857f)),RS_OK);
+
+    RrLocal *local = routine_run_local_new(m->arena,m->fighter);
+    routine_run_local_set(local,calc_sym("smash_type"),calc_int(0));
+    CalcVal args[] = {routine_run_val_work(m->fighter),
+                      routine_run_val_local(routine_run_local_new(m->arena,rival))};
+    CalcVal out = calc_int(99);
+    CalcSym homing = calc_sym("smash_homing");
+    CHECK_INT_EQ(routine_run_call_named(m,homing,args,2,&out),RS_UNKNOWN);
+    CHECK(!m->states.n);
+    args[1] = routine_run_val_local(local);
+    CHECK_INT_EQ(routine_run_call_named(m,homing,args,2,&out),RS_OK);
+    CHECK_INT_EQ(out.kind,CV_NONE);
+    CHECK(m->states.n == 1 && m->states.v[0].group == 21 && m->states.v[0].anim == 5);
+
+    CHECK_INT_EQ(rrf_fset(m,m->fighter,"pos.x",calc_f32(500.0f)),RS_OK);
+    out = calc_int(99);
+    CHECK_INT_EQ(routine_run_call_named(m,homing,args,2,&out),RS_OK);
+    CHECK_INT_EQ(out.kind,CV_NONE);
+    CHECK(m->states.n == 2 && m->states.v[1].group == 21 && m->states.v[1].anim == 9);
+    /* The body-table loader stores raw values before the homing bounds check. */
+    calc_map_set(rival->fields,calc_sym("size_top"),calc_int(256));
+    CHECK_INT_EQ(routine_run_call_named(m,homing,args,2,&out),RS_UNKNOWN);
+    CHECK_INT_EQ(m->states.n,2);
+    routine_run_err_clear();
+    rr_machine_free(m);
+    smap_free(&empty);
+    frame_data_free(&data);
+    c_data_free(&cd);
+}
+
+static void test_king_combo_reset(void)
+{
+    FdPlDatCharData data = {.char_id=0x3a};
+    StrMap empty;
+    smap_init(&empty);
+    RrRunOpts opts = routine_run_opts_default();
+    opts.preview = opts.preview_fresh_entry = opts.preview_corner_whiff = true;
+    opts.has_sp_type = true;
+    opts.sp_type = 5;
+    RrMachine *m = rr_machine_new(&empty,&empty,&empty,&data,&opts,routine_run_hooks());
+    m->entry = m->cur_func = calc_sym("sp_king");
+    m->preview_wall_target = routine_run_work_new(m->arena,calc_sym("rival"),NULL);
+    VEC_PUSH(&m->works,m->preview_wall_target);
+    const char *fields[] = {"stun_ng_flag","combo_reset_flag","assist_dm_cnt","combo_dm_cnt","dm_hit_cnt"};
+    for (size_t i = 0; i < sizeof fields / sizeof *fields; i++)
+        CHECK_INT_EQ(routine_run_work_set(m,m->fighter,calc_sym(fields[i]),calc_int(1)),RS_OK);
+
+    CalcVal out = calc_int(99);
+    CalcVal arg = routine_run_val_work(m->preview_wall_target);
+    CalcSym reset = calc_sym("combo_reset");
+    CHECK_INT_EQ(routine_run_call_named(m,reset,&arg,1,&out),RS_UNKNOWN);
+    arg = routine_run_val_work(m->fighter);
+    CHECK_INT_EQ(routine_run_call_named(m,reset,&arg,1,&out),RS_OK);
+    CHECK_INT_EQ(out.kind,CV_NONE);
+    for (size_t i = 0; i < sizeof fields / sizeof *fields; i++)
+        CHECK(routine_run_val_eq(routine_run_work_get(m->fighter,calc_sym(fields[i])),calc_int(0)));
+
+    CalcSym stun = calc_sym(fields[0]);
+    CHECK_INT_EQ(routine_run_work_set(m,m->fighter,stun,calc_int(1)),RS_OK);
+    CalcVal vs = {.kind=CV_VSSYS,.u.vs=m->vs};
+    CHECK_INT_EQ(routine_run_obj_set(m,vs,calc_sym("combo_total[1]"),calc_int(1)),RS_OK);
+    CHECK_INT_EQ(routine_run_call_named(m,reset,&arg,1,&out),RS_UNKNOWN);
+    CHECK(routine_run_val_eq(routine_run_work_get(m->fighter,stun),calc_int(1)));
+    routine_run_err_clear();
+    rr_machine_free(m);
+    smap_free(&empty);
+}
 
 static void test_entry_and_input_context(void)
 {
@@ -41,6 +215,11 @@ static void test_entry_and_input_context(void)
         {0x07,"Normals","Stand MP",24,1}, {0x07,"Normals","Stand MK",25,1},
         {0x07,"Command Normals","Jump Down HK (high)",35,1},
         {0x07,"Hypers","Fatal Claw",181,1},
+        {0x07,"Assists","Drill Claw (H)",37,1},
+        {0x11,"Specials","Cerberus Escape",51,1},
+        {0x11,"Specials","Crow Escape",60,1},
+        {0x3a,"Specials","Engo Kougeki, punch",70,1},
+        {0x3a,"Assists","Engo Kougeki (L)",70,1},
         {0x07,"Hypers","Weapon X",122,1},
         {0x39,"Hypers","Weapon X",122,1},
         {0x07,"Specials","Berserker Barrage (LP)",42,1},
@@ -166,7 +345,8 @@ static void test_entry_and_input_context(void)
         {0x26,"Specials","Warp (H)",73,1},
     };
     int seen[sizeof cases / sizeof *cases] = {0};
-    const int ids[] = {0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0b,0x0c,0x0e,0x0f,0x10,0x11,0x15,0x16,0x17,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2c,0x2d,0x2e,0x2f,0x31,0x32,0x33,0x36,0x37,0x39,0x3a};
+    int inventory_seen[sizeof inventory_routes / sizeof *inventory_routes] = {0};
+    const int ids[] = {0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0b,0x0c,0x0e,0x0f,0x10,0x11,0x15,0x16,0x17,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x31,0x32,0x33,0x36,0x37,0x39,0x3a};
     for (size_t j = 0; j < sizeof ids / sizeof *ids; j++) {
         int id = ids[j];
         CharSourceData cd = {0}; char *err = NULL;
@@ -183,6 +363,34 @@ static void test_entry_and_input_context(void)
         FdPlDatCharData data = {0}; frame_data_from_char_data(id,&cd,&data);
         for (size_t i = 0; i < moves.n; i++) {
             EdMove *m = &moves.v[i];
+            for (size_t k = 0; k < sizeof inventory_routes / sizeof *inventory_routes; k++) {
+                if (inventory_routes[k].id != id || strcmp(inventory_routes[k].label,m->label) ||
+                    strcmp(inventory_routes[k].category,m->category)) continue;
+                inventory_seen[k]++;
+                MovePreview p = {0};
+                char *reason = NULL;
+                MovePreviewStatus status = move_preview_build_editor_status(test_root(),test_root(),&data,m,&p,&reason);
+                if (reason) fprintf(stderr,"%02x %s: %s\n",id,m->label,reason);
+                CHECK_INT_EQ(status,MOVE_PREVIEW_MODELED);
+                CHECK(!p.forward && p.corner_whiff == (id != 0x1c && id != 0x1d));
+                CHECK(p.assist_attack == !strcmp(m->category,"Assists"));
+                CHECK_INT_EQ(p.total,inventory_routes[k].ticks);
+                CHECK_INT_EQ(p.spans.n,inventory_routes[k].spans);
+                size_t next = 0;
+                for (size_t n = 0; n < p.spans.n; n++) {
+                    const MovePreviewSpan *span = &p.spans.v[n];
+                    CHECK_INT_EQ(span->group,inventory_routes[k].group);
+                    if (next && span->anim == inventory_routes[k].path[next-1].anim) continue;
+                    CHECK(next < inventory_routes[k].path_n);
+                    if (next == inventory_routes[k].path_n) break;
+                    CHECK_INT_EQ(span->anim,inventory_routes[k].path[next].anim);
+                    CHECK_INT_EQ(span->first_tick,inventory_routes[k].path[next].tick);
+                    next++;
+                }
+                CHECK_INT_EQ(next,inventory_routes[k].path_n);
+                free(reason);
+                move_preview_free(&p);
+            }
             for (size_t k = 0; k < sizeof cases / sizeof *cases; k++) {
                 if (cases[k].id != id || strcmp(cases[k].label,m->label) || strcmp(cases[k].category,m->category)) continue;
                 seen[k]++;
@@ -208,10 +416,37 @@ static void test_entry_and_input_context(void)
                     CHECK(p.corner_whiff && !p.forward);
                     CHECK_INT_EQ(p.spans.n,id == 0x0b ? 14 : 18);
                 }
-                if (id == 0x3a) {
+                if (id == 0x3a && strstr(m->label,"Bull Mover")) {
                     CHECK_INT_EQ(p.spans.n,32);
                     CHECK(p.spans.n && p.spans.v[0].group == 21 && p.spans.v[0].anim == 8);
                     CHECK(p.spans.n && p.spans.v[p.spans.n-1].group == 21 && p.spans.v[p.spans.n-1].anim == 10);
+                }
+                if (id == 0x3a && strstr(m->label,"Engo Kougeki")) {
+                    CHECK(p.corner_whiff && !p.forward);
+                    CHECK_INT_EQ(p.spans.n,18);
+                    CHECK(p.spans.n && p.spans.v[0].group==21 && p.spans.v[0].anim==5);
+                    CHECK(p.spans.n && p.spans.v[p.spans.n-1].group==21 && p.spans.v[p.spans.n-1].anim==6);
+                    for (size_t n=0;n<p.spans.n;n++) CHECK(p.spans.v[n].group==21 && (p.spans.v[n].anim==5 || p.spans.v[n].anim==6));
+                }
+                if (id == 0x07 && !strcmp(m->label,"Drill Claw (H)")) {
+                    static const int path[]={8,14,15};
+                    size_t next=0;
+                    CHECK(p.corner_whiff && p.assist_attack && !p.forward);
+                    CHECK_INT_EQ(p.spans.n,21);
+                    for (size_t n=0;n<p.spans.n;n++) {
+                        const MovePreviewSpan *s=&p.spans.v[n];
+                        CHECK_INT_EQ(s->group,21);
+                        if(next && s->anim==path[next-1]) continue;
+                        CHECK(next<sizeof path/sizeof *path);
+                        if(next<sizeof path/sizeof *path) CHECK_INT_EQ(s->anim,path[next++]);
+                    }
+                    CHECK_INT_EQ(next,3);
+                }
+                if(id==0x11 && (!strcmp(m->label,"Cerberus Escape") || !strcmp(m->label,"Crow Escape"))) {
+                    bool crow=!strcmp(m->label,"Crow Escape");
+                    CHECK(p.corner_whiff && !p.forward);
+                    CHECK_INT_EQ(p.spans.n,crow?10:14);
+                    CHECK(p.spans.n && p.spans.v[0].group==21 && p.spans.v[0].anim==(crow?4:0));
                 }
                 if (id == 0x2f && strstr(m->label,"Shuriken"))
                     CHECK(p.spans.n && p.spans.v[0].group == 21 && p.spans.v[0].anim == 56);
@@ -334,6 +569,7 @@ static void test_entry_and_input_context(void)
         frame_data_free(&data); editor_data_moves_free(&moves); move_catalog_catalog_free(cat); c_data_free(&cd);
     }
     for (size_t k = 0; k < sizeof cases / sizeof *cases; k++) CHECK_INT_EQ(seen[k],cases[k].count);
+    for (size_t k = 0; k < sizeof inventory_routes / sizeof *inventory_routes; k++) CHECK_INT_EQ(inventory_seen[k],1);
 }
 
 void suite_preview_fresh_main(void)
@@ -399,4 +635,7 @@ void suite_preview_fresh_main(void)
     }
     for (size_t i = 0; i < sizeof seen / sizeof *seen; i++) CHECK(seen[i]);
     test_entry_and_input_context();
+    test_inventory_context_guards();
+    test_mystic_smash_homing();
+    test_king_combo_reset();
 }

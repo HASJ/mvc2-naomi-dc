@@ -13,12 +13,13 @@
 #include "routine_run_float.h"
 #include "routine_run_priv.h"
 
-static const int WALK_FREE[4] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST};
+/* all_move.c: W_DM runs after the ordinary shot lists, not in freeze. */
+static const int WALK_FREE[] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST, RRX_W_DM};
 static const int WALK_STOP[2] = {RRX_W_PLS_ST, RRX_W_SHL_ST};
 
 static PyRe *re_stem(void)
 {
-    return pyre_cached("^((?:shl|pls)[0-9a-f]{2}_[0-9a-f]{2})", PYRE_I);
+    return pyre_cached("^((?:shl|pls|dm)[0-9a-f]{2}_[0-9a-f]{2})", PYRE_I);
 }
 
 static bool is_effect_work(CalcVal v)
@@ -48,7 +49,9 @@ RrStatus rrx_c_work_get(const RrCall *self, RrMachine *m, RrWork *w, const CalcV
     if (!f) return rr_unknown("work_get outside an effect's file");
     if (n < 3) return rr_internal("IndexError", "list index out of range");
     if ((st = rrx_int(args[1], "list", &kind)) != RS_OK) return st;
-    if (kind != RRX_W_SHL && kind != RRX_W_SHL_ST && kind != RRX_W_PLS && kind != RRX_W_PLS_ST) {
+    bool damage = m->preview && kind == RRX_W_DM &&
+        (!strcmp(f->stem,"dm00_01") || !strcmp(f->stem,"dm00_09"));
+    if (kind != RRX_W_SHL && kind != RRX_W_SHL_ST && kind != RRX_W_PLS && kind != RRX_W_PLS_ST && !damage) {
         return rr_unknown("work_get into list %lld, which the run does not walk", (long long)kind);
     }
     if ((st = rrx_int(args[2], "mode", &mode)) != RS_OK) return st;
@@ -176,16 +179,11 @@ RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const Calc
     return RS_OK;
 }
 
-RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, CalcVal *out)
 {
-    (void)self;
-    (void)w;
-    (void)rrx_fx(m);
-    if (n < 1) return rr_internal("IndexError", "list index out of range");
-    if (is_effect_work(args[0])) {
-        if (m->preview_corner_whiff && m->data->char_id == 0x0b &&
-            !strcmp(args[0].u.work->fx->stem,"shl0b_00")) {
-            RrWork *ew = args[0].u.work;
+    if (ew) {
+        if (!both_axes && m->preview_corner_whiff && m->data->char_id == 0x0b &&
+            !strcmp(ew->fx->stem,"shl0b_00")) {
             CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
             CalcVal s = rrf_fget(m,ew,"scale.x");
             /* o_sub1.c:121-135: at unit scale and Z=0 every unsigned
@@ -199,11 +197,13 @@ RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const Ca
                 return RS_OK;
             }
         }
-        if (m->preview_corner_whiff && m->data->char_id == 0x0e &&
-            !strcmp(args[0].u.work->fx->stem,"shl0e_00")) {
+        bool servant = m->data->char_id == 0x3a && !strcmp(ew->fx->stem,"shl3a_01");
+        bool escape = m->data->char_id == 0x11 && !strcmp(ew->fx->stem,"shl11_00");
+        bool birdie = m->data->char_id == 0x2b && !strcmp(ew->fx->stem,"shl2b_00");
+        bool fang = m->data->char_id == 0x0e && !strcmp(ew->fx->stem,"shl0e_00");
+        if (m->preview_corner_whiff && (fang || servant || escape || birdie)) {
             /* o_sub1.c:121-135, scr.c:318-325,387: the normal camera's
              * horizontal focal length equals its depth at Z=0. */
-            RrWork *ew = args[0].u.work;
             CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
             CalcVal s = rrf_fget(m,ew,"scale.x");
             CalcVal front = routine_run_work_get(ew,calc_sym("size_front"));
@@ -211,7 +211,8 @@ RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const Ca
             CalcVal dir = routine_run_work_get(ew,calc_sym("disp_dir"));
             if (x.kind == CV_F32 && z.kind == CV_F32 && z.u.f == 0.0f &&
                 s.kind == CV_F32 && s.u.f == 1.0f &&
-                routine_run_val_eq(front,calc_int(32)) && routine_run_val_eq(back,calc_int(32)) &&
+                routine_run_val_eq(front,calc_int(escape || birdie ? 64 : 32)) &&
+                routine_run_val_eq(back,calc_int(birdie ? 48 : escape ? 64 : 32)) &&
                 dir.kind == CV_INT && (dir.u.i == 0 || dir.u.i == 1) &&
                 !calc_set_has(ew->poisoned,calc_sym("size_front")) &&
                 !calc_set_has(ew->poisoned,calc_sym("size_back")) &&
@@ -222,19 +223,58 @@ RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const Ca
                 float sx = x.u.f - m->preview_corner_eye_x + 320.0f;
                 uint16_t at = (uint16_t)(int)(sx + 64.0f * 1.6666666f + (dir.u.i ? f : b));
                 uint16_t limit = (uint16_t)(int)(f + b + 128.0f * 1.6666666f + 640.0f);
-                *out = calc_int(at <= limit);
+                bool visible = at <= limit;
+                if (both_axes && visible) {
+                    /* o_sub1.c:98-114 and scr.c:1455. Both point
+                     * fighters stay on the floor in this camera setup. */
+                    CalcVal y=rrf_fget(m,ew,"pos.y"), sy=rrf_fget(m,ew,"scale.y");
+                    CalcVal my=rrf_fget(m,m->fighter,"pos.y"), gy=rrf_fget(m,m->fighter,"ground_y");
+                    CalcVal top=routine_run_work_get(ew,calc_sym("size_top"));
+                    CalcVal bottom=routine_run_work_get(ew,calc_sym("size_bottom"));
+                    if (y.kind!=CV_F32 || sy.kind!=CV_F32 || sy.u.f!=1.0f ||
+                        my.kind!=CV_F32 || gy.kind!=CV_F32 || my.u.f!=0.0f || gy.u.f!=0.0f ||
+                        calc_set_has(ew->poisoned,calc_sym("master_w")) ||
+                        !routine_run_val_eq(routine_run_work_get(ew,calc_sym("master_w")),
+                                            routine_run_val_work(m->fighter)) ||
+                        !routine_run_val_eq(top,calc_int(birdie ? 112 : 128)) ||
+                        !routine_run_val_eq(bottom,calc_int(birdie ? 0 : 8)) ||
+                        calc_set_has(ew->poisoned,calc_sym("size_top")) || calc_set_has(ew->poisoned,calc_sym("size_bottom")) ||
+                        !(y.u.f >= -30000.0f && y.u.f <= 30000.0f))
+                        return rr_unknown("effect visibility requires an ordinary grounded camera");
+                    float screen_y=95.0f+98.4f+240.0f-y.u.f;
+                    uint16_t py=(uint16_t)(int)(screen_y+(16.0f+bottom.u.i)*2.142857f);
+                    uint16_t ly=(uint16_t)(int)((top.u.i+bottom.u.i+32.0f)*2.142857f+480.0f);
+                    visible=py<=ly;
+                }
+                *out = calc_int(visible);
                 return RS_OK;
             }
+            if (servant || escape || birdie) return rr_unknown("effect visibility requires known ordinary corner geometry");
         }
-        const RrxFile *f = routine_run_effects_file(args[0].u.work->fx->stem);
-        if (f && f->anchored) {
+        const RrxFile *f = routine_run_effects_file(ew->fx->stem);
+        if (!both_axes && f && f->anchored) {
             RrTraceRec tr = {m->tick, m->cur_func, m->cur_line, calc_sym("scr_in_x_ck")};
             VEC_PUSH(&m->trace, tr);
             *out = calc_int(1);
             return RS_OK;
         }
     }
-    return rr_unknown("scr_in_x_ck of a work whose position the run does not hold");
+    return rr_unknown("%s of a work whose position the run does not hold",
+                      both_axes ? "scr_in_ck" : "scr_in_x_ck");
+}
+
+RrStatus rrx_preview_scr_in_ck(RrMachine *m, RrWork *work, CalcVal *out)
+{
+    return rrx_screen_visibility(m,work,true,out);
+}
+
+RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)w;
+    (void)rrx_fx(m);
+    if (n < 1) return rr_internal("IndexError", "list index out of range");
+    return rrx_screen_visibility(m,is_effect_work(args[0]) ? args[0].u.work : NULL,false,out);
 }
 
 RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
@@ -294,6 +334,7 @@ RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
         VEC_PUSH(&fx->spawned, rec);
     }
     if (!f || !smap_get(f->funcs, name, NULL)) {
+        if (!strncmp(stem,"dm",2)) return rr_unknown("missing damage-work constructor: %s",name);
         code_timing_log(name, "effect: the set routine is not in its file");
         calc_set_add(fx->lost, stem);
         if (!fx->has_lost_attack_tick) {
@@ -316,6 +357,7 @@ RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
         }
         VEC_FREE(&after);
         VEC_FREE(&before);
+        if (!strncmp(stem,"dm",2)) return st;
         sb_init(&msg);
         if (routine_run_err.has_where) {
             sb_printf(&msg, "effect: %s:%d: %s", routine_run_err.where_func, routine_run_err.where_line,
@@ -353,6 +395,7 @@ static RrStatus rrx_walk(RrMachine *m, RrxFx *fx, const int *lists, size_t nlist
                 CalcVal fn = routine_run_work_get(w, s_wf);
                 const RrxFile *f = routine_run_effects_file(w->fx->stem);
                 if (fn.kind != CV_FN || !f || !smap_get(f->funcs, fn.u.fn, NULL)) {
+                    if (w->fx->kind == RRX_W_DM) return rr_unknown("unknown damage-work routine");
                     StrBuf why;
                     sb_init(&why);
                     sb_printf(&why, "a work whose routine the run does not hold (%s)", w->name);
@@ -363,6 +406,7 @@ static RrStatus rrx_walk(RrMachine *m, RrxFx *fx, const int *lists, size_t nlist
                     CalcVal dummy = calc_none();
                     RrStatus st = rrx_in_file_call(m, fx, f, w, fn.u.fn, &arg, 1, &dummy);
                     if (st == RS_UNKNOWN) {
+                        if (w->fx->kind == RRX_W_DM) return st;
                         StrBuf why;
                         sb_init(&why);
                         if (routine_run_err.has_where) {
@@ -442,7 +486,7 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
     had_hs = calc_map_get(m->fighter->fields, s_hs, &saved_hs);
     calc_map_set(m->fighter->fields, s_hs, fx->contact && !m->preview ? calc_none() : calc_int(0));
 
-    st = stopped ? rrx_walk(m, fx, WALK_STOP, 2) : rrx_walk(m, fx, WALK_FREE, 4);
+    st = stopped ? rrx_walk(m, fx, WALK_STOP, 2) : rrx_walk(m, fx, WALK_FREE, sizeof WALK_FREE / sizeof *WALK_FREE);
 
     /* finally */
     m->stop_lo = saved_lo;

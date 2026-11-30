@@ -13,7 +13,7 @@
 #include "routine_run_effects.h"
 #include "routine_run_float.h"
 
-static const int WALK_FREE[4] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST};
+static const int WALK_FREE[] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST, RRX_W_DM};
 
 /* ---- compiled patterns ---- */
 
@@ -543,7 +543,8 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     calc_map_set(ew->fields, calc_sym("work_kind"), calc_int(kind));
     ew->ops = &rrx_work_ops;
     ew->fx = wfx;
-    if (m->preview_corner_whiff && !strcmp(f->stem,"shl0b_00"))
+    if (m->preview_corner_whiff && (!strcmp(f->stem,"shl0b_00") ||
+        !strcmp(f->stem,"shl11_00") || !strcmp(f->stem,"shl3a_01") || !strcmp(f->stem,"shl2b_00")))
         rrf_fset(m,ew,"pos.z",calc_f32(0.0f)); /* hit_work.c:93 */
     if (m->preview && !strcmp(f->stem,"pls0c_04")) {
         const char *zero[] = {"acc.x","acc.y","acc.z","spd.y","spd.z"};
@@ -621,7 +622,7 @@ static size_t rrx_ops_live_count(RrMachine *m)
 {
     size_t n = 0;
     if (!m->fx) return 0;
-    for (int i = 0; i < 4; i++) {
+    for (size_t i = 0; i < sizeof WALK_FREE / sizeof *WALK_FREE; i++) {
         for (RrWork *w = m->fx->top[WALK_FREE[i]]; w; w = w->fx->behind) n++;
     }
     return n;
@@ -1041,7 +1042,7 @@ void rrx_unlink(RrxFx *fx, RrWork *w)
 void rrx_alive(const RrxFx *fx, RrxWorkVec *out)
 {
     out->n = 0;
-    for (int i = 0; i < 4; i++) {
+    for (size_t i = 0; i < sizeof WALK_FREE / sizeof *WALK_FREE; i++) {
         for (RrWork *w = fx->top[WALK_FREE[i]]; w; w = w->fx->behind) VEC_PUSH(out, w);
     }
 }

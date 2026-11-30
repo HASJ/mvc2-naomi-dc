@@ -410,11 +410,17 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
         !strcmp(n->a->s,"scr_work") && e->m->preview_corner_whiff &&
         (!strcmp(n->s,"scr_left") || !strcmp(n->s,"scr_right") || !strcmp(n->s,"scr_top") ||
          (e->m->data->char_id == 0x0b && (!strcmp(n->s,"stage_left") || !strcmp(n->s,"stage_right")))) &&
-        (e->m->data->char_id == 0x13 || e->m->data->char_id == 0x0b)) return true;
+        (e->m->data->char_id == 0x13 || e->m->data->char_id == 0x0b ||
+         (e->m->data->char_id == 0x2b && e->m->fx && e->m->fx->cur_file &&
+          !strcmp(e->m->fx->cur_file->stem,"shl2b_00")) ||
+         (e->m->data->char_id == 0x3a && e->m->fx && e->m->fx->cur_file &&
+          !strcmp(e->m->fx->cur_file->stem,"shl3a_01")) ||
+         (e->m->data->char_id == 0x07 && e->m->fx && e->m->fx->cur_file &&
+          !strcmp(e->m->fx->cur_file->stem,"dm00_01")))) return true;
     return rrf_touches_float(n, e->vars, e->tables) ||
         (e->m->preview && preview_trig_expr(n)) ||
         (e->m->preview_corner_whiff && (e->m->data->char_id == 0x16 || e->m->data->char_id == 0x05 ||
-          e->m->data->char_id == 0x26) && corner_float_member(n));
+          e->m->data->char_id == 0x26 || e->m->data->char_id == 0x11) && corner_float_member(n));
 }
 
 static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out);
@@ -1209,6 +1215,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
     case RX_MEM: {
         CalcVal obj;
         if (m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
+            (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
             (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp"))) &&
             !strcmp(n->s, "x") && n->a && n->a->kind == RX_IDX &&
             n->a->b && n->a->b->kind == RX_NUM && n->a->b->num == 0 &&
@@ -1246,7 +1253,11 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (obj.kind == CV_SCRWORK) {
             if (!strcmp(n->s, "stage_top")) return to_f32_val(calc_dbl(900.0 + 98.4 + 240.0), out); /* src/scr.c:364 */
             if (m->preview_corner_whiff && m->fx && m->fx->cur_file &&
-                ((m->data->char_id == 0x13 && !strcmp(m->entry,"sp_magie") &&
+                ((m->data->char_id == 0x2b && !strcmp(m->fx->cur_file->stem,"shl2b_00")) ||
+                 (m->data->char_id == 0x3a && !strcmp(m->fx->cur_file->stem,"shl3a_01")) ||
+                 (m->data->char_id == 0x07 && m->preview_assist &&
+                  !strcmp(m->fx->cur_file->stem,"dm00_01")) ||
+                 (m->data->char_id == 0x13 && !strcmp(m->entry,"sp_magie") &&
                   !strcmp(m->fx->cur_file->stem,"shl13_00")) ||
                  (m->data->char_id == 0x0b && !strcmp(m->fx->cur_file->stem,"shl0b_00") &&
                   (!strcmp(m->entry,"sp_slash") || (m->preview_assist && !strcmp(m->entry,"pl0b_sp_atck"))))) &&
@@ -1704,9 +1715,28 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
                                    const CalcVal *a, size_t n, CalcVal *out)
 {
     (void)self; (void)a;
-    if (!m->preview_jump || w != m->fighter || n != 1 ||
+    bool drill = m->preview_corner_whiff && m->preview_assist &&
+        m->data->char_id == 0x07 && m->cur_func && !strcmp(m->cur_func,"drill_fly");
+    if ((!m->preview_jump && !drill) || w != m->fighter || n != 1 ||
         !jump_field_is(w, "sjump_flag", 0) || !jump_field_is(w, "speed_up_flag", 0))
         return rr_unknown("pl_jump_move requires a modeled normal-speed jump");
+    float jump_lo = m->preview_jump_lo, jump_hi = m->preview_jump_hi;
+    if (drill) {
+        /* drill_fly supplies its own airborne rates, not a normal takeoff.
+         * pl_sub.c:883-905 still applies the ordinary jump speed clamp. */
+        CharPropsInts limits = {0};
+        SrcPatchErr err = {0};
+        bool valid = char_props_table_values(m->preview_source_root,"src/chrmove.c","jump_limit_tbl",&limits,&err) &&
+            limits.n >= 16;
+        if (valid) {
+            jump_lo = (float)limits.v[14] * 1.6666666f / 256.0f;
+            jump_hi = (float)limits.v[15] * 1.6666666f / 256.0f;
+            valid = jump_lo <= jump_hi;
+        }
+        VEC_FREE(&limits);
+        src_patch_err_free(&err);
+        if (!valid) return rr_unknown("Drill Claw normal jump limits unavailable");
+    }
     *out = calc_none();
     if (jump_field_is(w, "jump_move_flag", 1)) return RS_OK;
     if (!jump_field_is(w, "jump_move_flag", 0)) return rr_unknown("unknown jump_move_flag");
@@ -1728,7 +1758,7 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
         CalcVal dir = routine_run_work_get(w, calc_sym("pl_dir"));
         if (calc_set_has(w->poisoned, calc_sym("pl_dir")) || dir.kind != CV_INT || (dir.u.i != 0 && dir.u.i != 1)) sx = calc_none();
         else {
-            float lo = m->preview_jump_lo, hi = m->preview_jump_hi;
+            float lo = jump_lo, hi = jump_hi;
             if (dir.u.i) { float t = lo; lo = -hi; hi = -t; }
             float v = (float)rrf_as_double(sx);
             sx = calc_f32(v < lo ? lo : v > hi ? hi : v);
@@ -1893,6 +1923,21 @@ static RrStatus c_land_set(const RrCall *self, RrMachine *m, RrWork *w, const Ca
     (void)self, (void)m, (void)w, (void)a, (void)n, (void)out;
     /* Landing transfers to N_LAND, outside the selected attack's timeline. */
     if (m->preview_jump && w == m->fighter && n == 1) return RS_MOVE_END;
+    if (m->preview_corner_whiff && m->preview_assist && m->data->char_id == 0x07 &&
+        w == m->fighter && n == 1 && routine_run_is_work(a[0]) && a[0].u.work == w &&
+        m->cur_func && !strcmp(m->cur_func,"drill_fall")) {
+        /* s_pl07.c:1742-1749 has executed the ground crossing and
+         * cleared all four rates. N_LAND is no longer the assist attack. */
+        CalcVal y = rrf_fget(m,w,"pos.y"), g = rrf_fget(m,w,"ground_y");
+        const char *rates[] = {"spd.x","spd.y","acc.x","acc.y"};
+        bool stopped = true;
+        for (size_t i=0; i<sizeof rates/sizeof *rates; i++) {
+            CalcVal v = rrf_fget(m,w,rates[i]);
+            if (v.kind != CV_F32 || v.u.f != 0.0f) stopped = false;
+        }
+        if (stopped && y.kind == CV_F32 && g.kind == CV_F32 && y.u.f == g.u.f &&
+            jump_field_is(w,"pl_stance",STANCE_STAND)) return RS_MOVE_END;
+    }
     if (m->preview_corner_whiff && m->data->char_id==0x0c && w==m->fighter && n==1 &&
         routine_run_is_work(a[0]) && a[0].u.work==w &&
         !strcmp(m->cur_func,"sp_swing_end") &&

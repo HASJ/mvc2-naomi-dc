@@ -191,6 +191,18 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
          * ordinary special dispatcher indexes this before the move number. */
         if (data->char_id == 0x3a && !m->preview_assist && opts.has_sp_type)
             calc_map_set(fighter->fields, calc_sym("pl_personal"), calc_int(0));
+        if (data->char_id==0x3a && opts.preview_corner_whiff &&
+            ((opts.has_sp_type && (opts.sp_type==1 || opts.sp_type==5)) || (m->preview_assist && opts.assist_sp_type==1))) {
+            /* Fresh local work; king_ck establishes temporary heavy armor
+             * before the first action, unlike the ordinary punch command. */
+            bool king=!m->preview_assist && opts.has_sp_type && opts.sp_type==5;
+            calc_map_set(fighter->fields,calc_sym("tlocal[0]"),calc_int(0));
+            calc_map_set(fighter->fields,calc_sym("tlocal[9]"),calc_int(0));
+            calc_map_set(fighter->fields,calc_sym("vital_new"),calc_int(144));
+            calc_map_set(fighter->fields,calc_sym("pl_color"),calc_int(0));
+            calc_map_set(fighter->fields,calc_sym("obj_flag"),calc_int(king?10:0));
+            calc_map_set(fighter->fields,calc_sym("armor_flag"),calc_int(king?0x80:0));
+        }
         if (opts.airborne == 0 && !opts.normal_init)
             calc_map_set(fighter->fields, calc_sym("pl_stance"), calc_int(0));
         if (opts.airborne == 1 && opts.preview_jump) {
@@ -291,14 +303,14 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             calc_map_set(fighter->local, calc_sym("burning_end_flag"), calc_int(0));
             calc_map_set(fighter->fields, calc_sym("vital_new"), calc_int(144));
         } else if (data->char_id == 0x2d && (opts.normal_init ||
-                   (opts.has_sp_type && opts.sp_type == 0))) {
+                   (opts.has_sp_type && (opts.sp_type == 0 || (m->preview_corner_whiff && opts.sp_type == 1))))) {
             /* s_pl2d.c:flag_clr, power_color, dive_color; round-local
              * state before any Mystic install, orb, or dive. */
             calc_map_set(fighter->local, calc_sym("power_step"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("orb_fire_flag"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("orb_flag"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("dive_flag"), calc_int(0));
-            if (opts.has_sp_type && opts.sp_type == 0)
+            if (opts.has_sp_type && (opts.sp_type == 0 || (m->preview_corner_whiff && opts.sp_type == 1)))
                 calc_map_set(fighter->fields, calc_sym("vital_new"), calc_int(144));
             if (opts.airborne == 0) {
                 calc_map_set(fighter->fields, calc_sym("char_no.b.grp"), calc_int(0));
@@ -427,7 +439,9 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             calc_map_set(fighter->local, calc_sym("glow_timer"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("maxspeed_flag"), calc_int(0));
         }
-        if (data->char_id == 0x2d && opts.assist_sp_type == 0) {
+        if (data->char_id == 0x2d && (opts.assist_sp_type == 0 ||
+            (m->preview_corner_whiff && opts.assist_sp_type == 1 && opts.assist_personal == 1 &&
+             !strcmp(opts.assist_init,"pl2d_sp_assist")))) {
             calc_map_set(fighter->local, calc_sym("power_step"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("orb_fire_flag"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("orb_flag"), calc_int(0));
@@ -1425,6 +1439,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
              * requiring its value must still refuse execution. */
             *out = m->preview_wall_action == 5 ? calc_f32(0.0f) :
                 m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
+                    (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
                     (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp"))) ?
                 calc_f32(m->preview_corner_eye_x) : calc_none();
             return RS_OK;
@@ -2136,6 +2151,68 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
 {
     SmapVal sv;
     PyReMatch *sm;
+    if (m->preview_corner_whiff && m->preview_fresh_main && m->data->char_id == 0x3a &&
+        m->entry && !strcmp(m->entry,"sp_king") && m->cur_func && !strcmp(m->cur_func,"sp_king") &&
+        !strcmp(name,"combo_reset")) {
+        if (n != 1 || !routine_run_is_work(args[0]) || args[0].u.work != m->fighter ||
+            !m->preview_wall_target || m->preview_assist || m->presses ||
+            (m->has_held_switch && m->held_switch) || m->preview_throw_target || m->preview_combo_target ||
+            calc_set_has(m->vs->written,calc_sym("combo_total")))
+            return rr_unknown("King Kobun combo reset requires the point fighter and a fresh opposing team");
+        /* combo.c:110-123 runs these writes, resets this fighter's bounce
+         * state, then reads the opposing team's total. vs_sys_init zeros
+         * the totals and calls pl_bounce_reset_all. This route executes no
+         * hit or bounce writers, so the bounce reset is idempotent and
+         * the untouched opposing total takes the first return. */
+        const char *fields[] = {"stun_ng_flag","combo_reset_flag","assist_dm_cnt","combo_dm_cnt","dm_hit_cnt"};
+        for (size_t i = 0; i < sizeof fields / sizeof *fields; i++) {
+            RrStatus st = routine_run_work_set(m,m->fighter,calc_sym(fields[i]),calc_int(0));
+            if (st != RS_OK) return st;
+        }
+        *out = calc_none();
+        return RS_OK;
+    }
+    if (m->preview_corner_whiff && m->data->char_id == 0x2d &&
+        m->entry && !strcmp(m->entry,"pl2d_sp_atck") && m->cur_func && !strcmp(m->cur_func,"smash_fly") &&
+        !strcmp(name,"smash_homing")) {
+        CalcSym sp_type = calc_sym("pl_sp_type");
+        if (n != 2 || !routine_run_is_work(args[0]) || args[0].u.work != m->fighter ||
+            args[1].kind != CV_LOCAL || !args[1].u.local || args[1].u.local->work != m->fighter ||
+            !m->preview_wall_target || calc_set_has(m->fighter->poisoned,sp_type) ||
+            !routine_run_val_eq(routine_run_work_get(m->fighter,sp_type),calc_int(1)))
+            return rr_unknown("Mystic Smash homing requires its own fighter, locals and rival");
+        /* s_pl2d.c:1392-1410. Exactly one active opponent in the
+         * three-slot loop; inactive reserve slots are skipped. */
+        RrWork *em=m->preview_wall_target, *w=m->fighter;
+        CalcVal x=rrf_fget(m,w,"pos.x"), y=rrf_fget(m,w,"pos.y"), ex=rrf_fget(m,em,"pos.x"), ey=rrf_fget(m,em,"pos.y");
+        CalcVal top=routine_run_work_get(em,calc_sym("size_top")), bottom=routine_run_work_get(em,calc_sym("size_bottom"));
+        CalcSym field=calc_sym("smash_type");
+        CalcVal type=routine_run_local_get(args[1].u.local,field);
+        if (x.kind!=CV_F32 || y.kind!=CV_F32 || ex.kind!=CV_F32 || ey.kind!=CV_F32 ||
+            !isfinite(x.u.f) || !isfinite(y.u.f) || !isfinite(ex.u.f) || !isfinite(ey.u.f) ||
+            top.kind!=CV_INT || bottom.kind!=CV_INT || top.u.i<0 || top.u.i>255 ||
+            bottom.u.i<0 || bottom.u.i>255 || top.u.i+bottom.u.i == 0 ||
+            calc_set_has(em->poisoned,calc_sym("be_flag")) ||
+            !routine_run_val_eq(routine_run_work_get(em,calc_sym("be_flag")),calc_int(1)) ||
+            calc_set_has(em->poisoned,calc_sym("size_top")) || calc_set_has(em->poisoned,calc_sym("size_bottom")) ||
+            type.kind!=CV_INT || (type.u.i!=0 && type.u.i!=1))
+            return rr_unknown("Mystic Smash homing requires known rival and local geometry");
+        float r=(top.u.i+bottom.u.i)*2.142857f, dx=x.u.f-ex.u.f, dy=y.u.f-ey.u.f+bottom.u.i*2.142857f-r;
+        bool near=dx*dx+dy*dy<r*r;
+        *out = calc_none();
+        if (near != (type.u.i != 0)) {
+            routine_run_local_set(args[1].u.local,field,calc_int(near));
+            return rr_char_set(m,w,21,near?5:9,0);
+        }
+        return RS_OK;
+    }
+    if (m->preview_corner_whiff && m->cur_func && !strcmp(name,"scr_in_ck") &&
+        n == 1 && routine_run_is_work(args[0]) && args[0].u.work->fx &&
+        ((m->data->char_id == 0x11 && !strcmp(m->cur_func,"shl11_00_b_move") &&
+          !strcmp(args[0].u.work->fx->stem,"shl11_00")) ||
+         (m->data->char_id == 0x2b && !strcmp(m->cur_func,"shl2b_00_move") &&
+          !strcmp(args[0].u.work->fx->stem,"shl2b_00"))))
+        return rrx_preview_scr_in_ck(m,args[0].u.work,out);
     if (m->preview && m->data->char_id==0x0c && n>=1 &&
         routine_run_is_work(args[0]) && args[0].u.work->fx &&
         !strcmp(args[0].u.work->fx->stem,"pls0c_04")) {
@@ -2306,7 +2383,11 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     /* shadow.c's W_BACK sprite never affects the master's lifecycle. */
     if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "pl_shadow_set") &&
         n == 1 && routine_run_is_work(args[0]) && args[0].u.work->fx &&
-        !strcmp(m->fx->cur_file->stem, "shl03_02")) {
+        (!strcmp(m->fx->cur_file->stem, "shl03_02") ||
+         (m->preview_corner_whiff && !strcmp(m->fx->cur_file->stem,args[0].u.work->fx->stem) &&
+          ((m->data->char_id == 0x11 && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
+           (m->data->char_id == 0x2b && !strcmp(m->fx->cur_file->stem,"shl2b_00")) ||
+           (m->data->char_id == 0x3a && !strcmp(m->fx->cur_file->stem,"shl3a_01")))))) {
         *out = calc_none();
         return RS_OK;
     }
@@ -2656,7 +2737,15 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     bool inferno_spawn = m->preview && m->data->char_id == 0x35 &&
         !strcmp(name, "shl35_03_start") && n == 1 &&
         routine_run_is_work(args[0]) && args[0].u.work == m->fighter;
-    if (sm || commando_spawn || inferno_spawn) {
+    /* Execute reviewed damage-work constructors and their actual list
+     * lifecycle. Only these two source files are supported here. */
+    bool damage_spawn = m->preview_corner_whiff && n == 1 && routine_run_is_work(args[0]) &&
+        args[0].u.work == m->fighter && m->entry && m->cur_func &&
+        ((m->data->char_id == 0x07 && m->preview_assist && !strcmp(m->entry,"pl07_sp_atck") &&
+          !strcmp(name,"dm00_01_set")) ||
+         (m->data->char_id == 0x2d && !strcmp(m->entry,"pl2d_sp_atck") &&
+          !strcmp(m->cur_func,"smash_init") && !strcmp(name,"dm00_09_set")));
+    if (sm || commando_spawn || inferno_spawn || damage_spawn) {
         PyReMatch *stem_m;
         RrSpawn sp = {m->tick, name};
         RrWork *stub;
