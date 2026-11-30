@@ -409,6 +409,8 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         }
         opts.assist_macro = pyjson_get_str(macro);
         opts.assist_personal = (int)personal.value;
+        if (data->char_id == 0x11 && !strcmp(opts.assist_macro,"pl11_sp_heal") && opts.assist_personal == 0)
+            opts.preview_fresh_entry = true;
         if (data->char_id == 0x30 && !strcmp(opts.assist_macro,"pl30_sp_coil") && opts.assist_personal == 0) opts.preview_fresh_entry = true;
         if (data->char_id == 0x2f &&
             ((!strcmp(opts.assist_macro,"pl2f_sp_rapid") && opts.assist_personal == 0) ||

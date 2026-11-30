@@ -1321,6 +1321,7 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
     memset(out, 0, sizeof *out);
     if (!data || !opts.use_run || !routine_run_on) return false;
     GenState lightning_states[] = {{22,0,false},{22,7,false},{21,20,false}};
+    GenState heal_states[] = {{21,19,false},{21,21,false}};
     GenState samurai_states[2];
     GenState omega_states[2];
     GenState smash_states[] = {{21,3,false},{21,6,false},{21,7,false},{21,11,false},{21,9,false},{21,5,false}};
@@ -1536,6 +1537,16 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
         snprintf(assist_move, sizeof assist_move, "pl%02x_sp_atck", (unsigned)(data->char_id & 0xff));
         if (!smap_get(&cs->src->funcs, assist_init, NULL) || !smap_get(&cs->src->funcs, assist_move, NULL)) return false;
         entry = calc_sym(assist_move);
+        /* s_pl11.c: heal_init and heal_hit select 19+timer1 and
+         * 21+timer1 indirectly; the strict catalog's literal scan
+         * cannot identify those fighter states. Use the even-clock
+         * assist scenario only, with the real dispatcher. */
+        if (data->char_id==0x11 && !strcmp(opts.assist_macro,"pl11_sp_heal") &&
+            opts.assist_personal==0 && opts.preview_fresh_entry && !opts.airborne &&
+            !opts.held_switch && !opts.presses) {
+            states=heal_states;
+            n_states=sizeof heal_states/sizeof *heal_states;
+        }
         if (data->char_id == 0x2a && !strcmp(opts.assist_macro,"pl2a_sp_lattack_a") &&
             opts.assist_personal == 1 && !opts.airborne && !opts.held_switch) {
             states = lightning_states;

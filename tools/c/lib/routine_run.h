@@ -338,6 +338,9 @@ struct RrMachine {
     RrWork *preview_wall_target; /* non-boss target identity only; no geometry */
     RrWork *preview_combo_target; /* ordinary blocking rival, no geometry */
     RrWork *preview_hop_target; /* hop kick's target catch-inhibit timer */
+    RrWork *preview_heal_partner; /* stationary living point teammate in Jill's heal assist */
+    FdPlDatCharData *preview_heal_data; /* owned by the arena */
+    bool preview_heal_applied;
     RrWork *preview_throw_target;
     const FdPlDatCharData *preview_throw_data;
     const uint8_t *preview_throw_grips; /* Ryu's 128 eight-byte DAT grip records */

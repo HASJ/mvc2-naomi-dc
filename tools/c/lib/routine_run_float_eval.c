@@ -50,12 +50,14 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
          (m->data->char_id == 0x30 && (!strncmp(fn->name,"shl30_03_",9) || !strncmp(fn->name,"shl30_01_",9) ||
           !strcmp(fn->name,"pls30_00_ground"))) ||
          (m->data->char_id == 0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
-          (!strncmp(fn->name,"shl36_04_",9) || !strncmp(fn->name,"pls36_03_",9))));
+          (!strncmp(fn->name,"shl36_04_",9) || !strncmp(fn->name,"pls36_03_",9))) ||
+         (m->preview_heal_partner && !strcmp(fn->name,"pls11_00_heal_init")));
 }
 
 static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
 {
-    if (m->data->char_id == 0x0e || m->data->char_id == 0x0c || m->data->char_id == 0x30 || m->data->char_id == 0x36)
+    if (m->data->char_id == 0x0e || m->data->char_id == 0x0c || m->data->char_id == 0x30 || m->data->char_id == 0x36 ||
+        m->preview_heal_partner)
         return preview_vector_copy(m,fn);
     if (!m->preview_corner_whiff || !m->fx || !m->fx->cur_file) return false;
     const char *stem = m->fx->cur_file->stem;

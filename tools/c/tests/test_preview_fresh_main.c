@@ -245,6 +245,7 @@ static int typed_row_char_override = -1;
 static bool typed_row_remove_strike_box;
 static bool typed_row_remove_coil_anim;
 static int typed_row_remove_soul_anim = -1;
+static bool typed_row_remove_heal_anim;
 static bool build_typed_row(const TypedRow *row, MovePreview *p)
 {
     bool ok = false;
@@ -264,6 +265,7 @@ static bool build_typed_row(const TypedRow *row, MovePreview *p)
     if (typed_row_remove_coil_anim) frame_data_map_set(&data.start, frame_data_ga_key(27,1), -1);
     if (typed_row_remove_soul_anim >= 0)
         frame_data_map_set(&data.start, frame_data_ga_key(27,typed_row_remove_soul_anim), -1);
+    if (typed_row_remove_heal_anim) frame_data_map_set(&data.start,frame_data_ga_key(27,16),-1);
     if (typed_row_char_override >= 0) data.char_id = typed_row_char_override;
     int found = 0;
     for (size_t i = 0; i < moves.n; i++) {
@@ -455,6 +457,23 @@ static void test_omega_strike_rows(void)
 /* The released Coil preview is the actual missed-catch route, not a
  * simulated directional throw of a captured victim. Both point strengths
  * and the assist must spawn, execute and free the linked chain. */
+static void test_heal_assist_lifecycle(void)
+{
+    TypedRow row={0x11,"Assists","Heal (H)"};
+    MovePreview p={0};
+    CHECK(build_typed_row(&row,&p));
+    CHECK(p.assist_attack && p.fresh_entry);
+    CHECK_INT_EQ(p.total,46);
+    CHECK_INT_EQ(p.spans.n,6);
+    CHECK(move_preview_at(&p,p.total-1)!=NULL);
+    CHECK(!move_preview_at(&p,p.total));
+    move_preview_free(&p);
+    typed_row_remove_heal_anim=true;
+    CHECK(!build_typed_row(&row,&p));
+    typed_row_remove_heal_anim=false;
+    move_preview_free(&p);
+}
+
 static void test_soul_gem_lifecycle(void)
 {
     TypedRow row={0x36,"Hypers","Soul Gem"};
@@ -1132,6 +1151,7 @@ void suite_preview_fresh_main(void)
     test_omega_strike_rows();
     test_omega_coil_rows();
     test_soul_gem_lifecycle();
+    test_heal_assist_lifecycle();
     test_mystic_smash_homing();
     test_king_combo_reset();
 }

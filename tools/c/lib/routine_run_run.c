@@ -11,6 +11,102 @@
 #include "routine_run_effects.h"
 #include "char_props.h"
 
+static void heal_data_free(void *p)
+{
+    frame_data_free(p);
+}
+
+/* The point teammate calls Jill while walking back; the rival stands
+ * at the opposite x=80. The point releases back at the assist landing.
+ * change_delay copies the point position, then pl_assist_in_set and
+ * act_change_assist_move integrate the entrance until ground contact.
+ * The two initial positions are explicit scenario inputs, not game defaults. */
+static RrStatus rr_heal_setup(RrMachine *m, const RrRunOpts *opts)
+{
+    CharSourceData cd={0};
+    char *err=NULL;
+    if (!c_data_load_character(calc_root(),0,&cd,&err)) {
+        free(err);
+        return rr_unknown("Heal requires Ryu teammate animation and collision data");
+    }
+    free(err);
+    FdPlDatCharData *d=calc_arena_alloc(m->arena,sizeof *d);
+    memset(d,0,sizeof *d);
+    frame_data_from_char_data(0,&cd,d);
+    c_data_free(&cd);
+    calc_arena_on_free(m->arena,heal_data_free,d);
+    m->preview_heal_data=d;
+    int64_t row;
+    if (!frame_data_map_get(&d->start,frame_data_ga_key(0,0),&row) ||
+        row<0 || (uint64_t)row>=d->rows.n)
+        return rr_unknown("Heal requires standing teammate animation");
+    /* Ryu's release from back-walk selects stand 5, an alias of
+     * stand 0 (data/char_00.c). All its idle frames have the same
+     * body box; otherwise a fixed collision row is not sufficient. */
+    int64_t release;
+    if(!frame_data_map_get(&d->start,frame_data_ga_key(0,5),&release) || release!=row)
+        return rr_unknown("Heal teammate no longer uses the reviewed standing alias");
+    bool loop=false;
+    for(size_t i=(size_t)row;i<d->rows.n;i++) {
+        if(d->rows.v[i].box!=d->rows.v[row].box)
+            return rr_unknown("Heal teammate idle collision changes during the scenario");
+        if(d->rows.v[i].end&0x80) {
+            int64_t next;
+            loop=frame_data_map_get(&d->loop,(int64_t)i,&next) && next==row;
+            break;
+        }
+    }
+    if(!loop) return rr_unknown("Heal requires a bounded standing animation loop");
+    CharPropsInts table={0}; SrcPatchErr te={0};
+    bool ok=char_props_table_values(m->preview_source_root,"src/chrdef.c","change_in_ofs_tbl",&table,&te) &&
+        table.n==59*3 && table.v[0x11*3]>=-384 && table.v[0x11*3]<=384;
+    float offset=ok ? (float)table.v[0x11*3]*1.6666666f : 0.0f;
+    VEC_FREE(&table); src_patch_err_free(&te);
+    if (!ok) return rr_unknown("Heal requires bounded assist entry offset");
+    CharPropsInts rates={0}; SrcPatchErr re={0};
+    ok=char_props_table_values(m->preview_source_root,"src/chrmove.c","walk_spd_tbl",&rates,&re) &&
+        rates.n==59*2 && rates.v[1]<0 && rates.v[1]>=INT16_MIN;
+    float back=ok ? (float)rates.v[1]*1.6666666f/256.0f : 0.0f;
+    VEC_FREE(&rates); src_patch_err_free(&re);
+    if(!ok) return rr_unknown("Heal requires the teammate's backward walk rate");
+    float sign=opts->facing ? 1.0f : -1.0f;
+    float point=-80.0f*sign, x=point-sign*(offset+640.0f);
+    float y=64.0f*2.142857f, ay=-0.75f*2.142857f;
+    float sy=-y/20.0f-ay*20.0f/2.0f;
+    float sx=sign*640.0f/21.0f;
+    unsigned t=0;
+    /* pl_sub.c:821-840, pl_main.c:499-517: ordinary Ryu is
+     * already walking, with no speed-up, acceleration or guard.
+     * His point position changes during the 21 entrance updates. */
+    do { x+=sx; y+=sy; sy+=ay; point+=sign*back; ++t; } while (y>0 && t<120);
+    if (y>0 || x<-285.0f || x>285.0f || point<-285.0f || point>285.0f)
+        return rr_unknown("Heal assist entry leaves the selected interior-screen scenario");
+    RrWork *p=routine_run_work_new(m->arena,calc_sym("heal_teammate"),NULL);
+    VEC_PUSH(&m->works,p);
+    m->preview_heal_partner=p;
+    p->cur=row;
+    calc_map_set(p->fields,calc_sym("pl_type"),calc_int(0));
+    calc_map_set(p->fields,calc_sym("pl_no"),calc_int(0));
+    calc_map_set(p->fields,calc_sym("team_no"),calc_int(0));
+    calc_map_set(p->fields,calc_sym("disp_dir"),calc_int(opts->facing));
+    /* Explicit recoverable-health scenario: 100 live, 144 recoverable. */
+    calc_map_set(p->fields,calc_sym("vital_new"),calc_int(100));
+    calc_map_set(p->fields,calc_sym("vital_red"),calc_int(144));
+    const char *fields[]={"pos.y","pos.z","ground_y"};
+    RrStatus st=rrf_fset(m,p,"pos.x",calc_f32(point));
+    if(st==RS_OK)st=rrf_fset(m,m->fighter,"pos.x",calc_f32(x));
+    for(size_t i=0;i<sizeof fields/sizeof *fields && st==RS_OK;i++) {
+        st=rrf_fset(m,p,fields[i],calc_f32(0.0f));
+        if(st==RS_OK)st=rrf_fset(m,m->fighter,fields[i],calc_f32(0.0f));
+    }
+    if(st==RS_OK)st=rrf_fset(m,m->fighter,"scale.x",calc_f32(1.0f));
+    if(st==RS_OK)st=rrf_fset(m,m->fighter,"scale.y",calc_f32(1.0f));
+    if(st==RS_OK)st=rrf_fset(m,m->fighter,"scale.z",calc_f32(1.0f));
+    if(st==RS_OK)st=rrf_fset(m,p,"scale.x",calc_f32(1.0f));
+    if(st==RS_OK)st=rrf_fset(m,p,"scale.y",calc_f32(1.0f));
+    return st;
+}
+
 PyRe *rr_assign_re(void) { return pyre_cached("(?<![=!<>])=(?!=)", 0); }
 PyRe *rr_step_re(void) { return pyre_cached("\\+\\+|--", 0); }
 
@@ -295,6 +391,45 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             }
         }
         if (st == RS_MOVE_END) {
+            if (m->preview_heal_partner) {
+                CalcSym stem=calc_sym("pls11_00");
+                bool spawned=false;
+                if (!m->preview_heal_applied ||
+                    !routine_run_val_eq(routine_run_work_get(m->preview_heal_partner,calc_sym("vital_new")),calc_int(110)) ||
+                    !m->fx || calc_set_has(m->fx->lost,stem))
+                    return rr_unknown("Heal did not restore teammate vitality and preserve its effect");
+                for(size_t i=0;i<m->fx->spawned.n;i++)
+                    if(m->fx->spawned.v[i].stem==stem && m->fx->spawned.v[i].exact &&
+                       m->fx->spawned.v[i].has_shot_type && m->fx->spawned.v[i].shot_type==8) spawned=true;
+                if(!spawned) return rr_unknown("Heal did not spawn its source effect");
+                /* The short sprite intentionally outlasts Jill's recovery.
+                 * pls11_00_heal_move only advances its own animation and
+                 * frees itself on END. Finish that actual source work,
+                 * without adding its tail to the fighter's busy time. */
+                RrWork *tail=NULL;
+                for(size_t i=0;i<=RRX_W_DM;i++) {
+                    for(RrWork *w=m->fx->top[i];w;w=w->fx->behind) {
+                        if(tail || w->fx->stem!=stem ||
+                           !routine_run_val_eq(routine_run_work_get(w,calc_sym("type")),calc_int(8)) ||
+                           !routine_run_val_eq(routine_run_work_get(w,calc_sym("routine_0")),calc_int(1)))
+                            return rr_unknown("unexpected work after Heal recovery");
+                        tail=w;
+                    }
+                }
+                if(tail) {
+                    const RrxFile *file=routine_run_effects_file("pls11_00");
+                    if(!file) return rr_unknown("Heal effect source unavailable");
+                    for(int32_t end=t;tail->fx->linked && end<=limit;end++) {
+                        m->tick=end;
+                        CalcVal arg=routine_run_val_work(tail),dummy;
+                        RrStatus step=rrx_in_file_call(m,m->fx,file,tail,calc_sym("pls11_00_main"),&arg,1,&dummy);
+                        if(step!=RS_OK) return step;
+                    }
+                    m->tick=t;
+                    if(tail->fx->linked || calc_set_has(m->fx->lost,stem))
+                        return rr_unknown("Heal effect did not reach its source free routine");
+                }
+            }
             if (m->preview && m->data->char_id == 0x36 && !strcmp(entry,"sp_soul")) {
                 const char *stems[]={"shl36_04","pls36_03"};
                 for (size_t s=0;s<sizeof stems/sizeof *stems;s++) {
@@ -877,6 +1012,11 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         }
     }
     if (st == RS_OK && m->preview_assist) {
+        if (opts.preview_fresh_entry && data->char_id==0x11 && opts.assist_personal==0 &&
+            opts.assist_sp_type==9 && !strcmp(entry,"pl11_sp_atck") &&
+            !strcmp(opts.assist_init,"pl11_sp_assist") && opts.has_facing &&
+            (opts.facing==0 || opts.facing==1))
+            st=rr_heal_setup(m,&opts);
         /* Ground-relative origin at the end of act_change_assist_move.
          * Horizontal world position and rival geometry remain unknown. */
         const char *fields[] = {"ground_y", "pos.y", "spd.x", "spd.y", "acc.x", "acc.y"};
