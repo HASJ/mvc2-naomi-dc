@@ -330,6 +330,13 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         if (data->char_id == 0x1f && !strcmp(k,"sp_cheer")) opts.sp_type = (GenOptionalInt){true,5};
         if (data->char_id == 0x28 && !strcmp(k,"sp_slash")) opts.sp_type = (GenOptionalInt){true,3};
     }
+    /* s_pl28.c:62,168: the catalog's merged Explosion row carries no
+     * sp_type; its command is 214+KK, which selects pl28_sp_explosion (10,
+     * pl28_def.h:15). The forward variant (236+KK) is another command. */
+    if (!opts.sp_type.present && data->char_id == 0x28 && !opts.airborne && !opts.assist_macro &&
+        key && pyjson_type(key) == PYJSON_STRING && !strcmp(pyjson_get_str(key),"sp_explosion") &&
+        !strcmp(pyjson_get_str(kind),"hyper") && row->input && !strcmp(row->input,"214+KK"))
+        opts.sp_type = (GenOptionalInt){true,10};
     /* s_pl05.c:warp_ck and jexcalibur_ck call com_sw_set; pl_com.c:1462-1465
      * selects punch/kick and level from the accepted command bits. Only
      * use the exact catalog variant, never infer from the animation. */
@@ -638,6 +645,8 @@ retry_scenarios:
          (data->char_id == 0x2b && !strcmp(pyjson_get_str(key), "sp_hbirdie")) ||
          (data->char_id == 0x28 && (!strcmp(pyjson_get_str(key), "sp_strike") ||
                                    !strcmp(pyjson_get_str(key), "sp_escape"))) ||
+         (data->char_id == 0x28 && !strcmp(pyjson_get_str(key), "sp_explosion") &&
+          initial_opts.sp_type.present && initial_opts.sp_type.value == 10) ||
          (data->char_id == 0x13 && !strcmp(pyjson_get_str(key), "sp_magie")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_crackdown")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_timeflip") &&

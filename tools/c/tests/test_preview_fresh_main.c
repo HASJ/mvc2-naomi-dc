@@ -333,6 +333,9 @@ static void test_corner_screen_edge_rows(void)
         {{0x28,"Specials","Cajun Strike"},53,19,{{21,15,0},{21,17,25},{21,19,33},{1,4,41}},4},
         {{0x28,"Specials","Cajun Escape"},89,32,{{21,15,0},{21,17,25},{21,18,33},{1,4,77}},4},
         {{0x14,"Specials","Wall Walk"},106,36,{{0,2,0},{21,28,12},{21,22,37},{21,29,82}},4},
+        /* s_pl28.c:1952-2146: 22:15 until the 34th jump tick at the held edge, the wall pose 22:7 with the flash
+         * (45 frozen ticks inside its third row), and the dive to pl_jump_ret. */
+        {{0x28,"Hypers","Cajun Explosion"},130,34,{{22,15,0},{22,7,40}},2},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         MovePreview p = {0};
@@ -358,6 +361,46 @@ static void test_corner_screen_edge_rows(void)
         CHECK(!move_preview_at(&p,p.total));
         move_preview_free(&p);
     }
+}
+
+/* Cajun Explosion's route holds only for Gambit's own backward hyper (sp_type 10), from the corner whiff scenario. */
+static void test_cajun_explosion_guards(void)
+{
+    static const struct { int char_id, sp_type; bool has_sp_type, corner; int airborne; } cases[] = {
+        {0x28,0,false,true,0},      /* the command's own sp_type missing */
+        {0x28,14,true,true,0},      /* the forward variant (pl28_sp_explosion_f) is another command */
+        {0x24,10,true,true,0},      /* another character */
+        {0x28,10,true,true,1},      /* in the air */
+        {0x28,10,true,false,0},     /* no corner scenario: no held eye to read */
+    };
+    char *path = util_path_join(test_root(),"src/s_pl28.c");
+    McSrc *src = move_catalog_src_load(path);
+    free(path);
+    CHECK(src && smap_get(&src->funcs,"sp_explosion",NULL));
+    if (!src) return;
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        RrRunOpts opts = routine_run_opts_default();
+        opts.preview = true;
+        opts.preview_fresh_entry = true;
+        opts.preview_corner_whiff = cases[i].corner;
+        opts.airborne = cases[i].airborne;
+        opts.has_facing = true;
+        opts.facing = 1;
+        opts.has_sp_type = cases[i].has_sp_type;
+        opts.sp_type = cases[i].sp_type;
+        FdPlDatCharData data = {.char_id=cases[i].char_id};
+        RrRoutineRun run = {0};
+        bool ok = true;
+        code_timing_log_clear();
+        CHECK_INT_EQ(routine_run_run(&src->funcs,&src->tables,NULL,&data,"sp_explosion",&opts,&ok,&run),RS_OK);
+        CHECK(!ok && !run.states.n);
+        if (cases[i].corner || cases[i].airborne)
+            CHECK(code_timing_unknown_log.n == 1 &&
+                  !strcmp(code_timing_unknown_log.v[0].text,"run: invalid corner whiff context"));
+        code_timing_log_clear();
+        routine_run_result_free(&run);
+    }
+    move_catalog_src_free(src);
 }
 
 static void test_killer_bee_stays_unmodeled(void)
@@ -942,6 +985,7 @@ void suite_preview_fresh_main(void)
     test_raimeiken_constructor_scope();
     test_rogue_typed_rows();
     test_corner_screen_edge_rows();
+    test_cajun_explosion_guards();
     test_killer_bee_stays_unmodeled();
     test_mystic_smash_homing();
     test_king_combo_reset();

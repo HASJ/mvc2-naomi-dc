@@ -1894,6 +1894,15 @@ run:
             !opts.airborne && !opts.assist_macro && !strcmp(entry,"sp_thrust") &&
             first.group == 21 && first.anim == 31 && state_in_listed(states,n_states,21,32);
         if (ground_thrust) first.anim = 32;
+        /* s_pl28.c:1974: explosion_init selects 22:15 (pl_sp_type is not
+         * pl28_sp_explosion_f) through a ternary the catalog's literal scan
+         * does not read. The row lists the later states 22:7 and 1:4 only. */
+        bool cajun_explosion = opts.preview && opts.preview_corner_whiff && data->char_id == 0x28 &&
+            !opts.airborne && !opts.assist_macro && !strcmp(entry,"sp_explosion") &&
+            opts.sp_type.present && opts.sp_type.value == 10 && first.group == 1 && first.anim == 4 &&
+            out->states.n && out->states.v[0].group == 22 && out->states.v[0].anim == 15 &&
+            state_in_listed(states,n_states,22,7);
+        if (cajun_explosion) { first.group = 22; first.anim = 15; }
         /* bull_init (s_pl3a.c) selects 8 when the presentation work is
          * allocated, 11 only on allocation failure. bull_roll and
          * bull_wait each increment the animation on the whiff route.
@@ -1946,6 +1955,8 @@ run:
                 if ((ground_fang || gamma_charge) && i == first_state && s->group == first.group && s->anim == first.anim)
                     continue;
                 if (solo_mega && i == first_state && s->group == 22 && s->anim == 0)
+                    continue;
+                if (cajun_explosion && i == first_state && s->group == 22 && s->anim == 15)
                     continue;
                 if (bull_allocated && s->group == 21 && s->anim == 8 + (int)i)
                     continue;

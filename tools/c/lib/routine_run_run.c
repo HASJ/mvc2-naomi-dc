@@ -499,7 +499,10 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     bool wall_walk = data->char_id == 0x14 && !opts.assist_init && !strcmp(entry,"sp_wall");
     /* s_pl28.c:sp_strike/sp_escape, ground specials of the point fighter. */
     bool cajun_escape = data->char_id == 0x28 && !opts.assist_init && !strcmp(entry,"sp_escape");
-    bool cajun = cajun_escape || (data->char_id == 0x28 && !opts.assist_init && !strcmp(entry,"sp_strike"));
+    /* s_pl28.c:1952-1975, the backward hyper (pl28_sp_explosion, 10). */
+    bool cajun_explosion = data->char_id == 0x28 && !opts.assist_init && !strcmp(entry,"sp_explosion") &&
+        opts.has_sp_type && opts.sp_type == 10;
+    bool cajun = cajun_escape || cajun_explosion || (data->char_id == 0x28 && !opts.assist_init && !strcmp(entry,"sp_strike"));
     bool timeflip = data->char_id == 0x17 && !opts.assist_init && neutral_input &&
         !strcmp(entry,"sp_timeflip") && opts.has_sp_type && opts.sp_type == 1;
     bool rocket = data->char_id == 0x34 && neutral_input &&
@@ -698,7 +701,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
         if (data->char_id == 0x0e || data->char_id == 0x0b || data->char_id == 0x0c ||
             data->char_id == 0x11 || data->char_id == 0x3a || data->char_id == 0x2b ||
-            cage || okite || help || explosion || rocket || pow || tenchi || timeflip || wall_walk) {
+            cage || okite || help || explosion || rocket || pow || tenchi || timeflip || wall_walk || cajun_explosion) {
             /* Side zero and unit scale at entry, including the partner landing
              * (pl_sub.c:128,206,384; pl_team.c:984; pl_main.c:1673). */
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.z", calc_f32(0.0f));

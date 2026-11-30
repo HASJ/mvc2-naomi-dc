@@ -1479,7 +1479,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
                 m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
                     (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
                     (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp")) ||
-                    (m->data->char_id == 0x28 && (!strcmp(m->entry,"sp_strike") || !strcmp(m->entry,"sp_escape"))) ||
+                    (m->data->char_id == 0x28 && (!strcmp(m->entry,"sp_strike") || !strcmp(m->entry,"sp_escape") || !strcmp(m->entry,"sp_explosion"))) ||
                     (m->data->char_id == 0x14 && !strcmp(m->entry,"sp_wall")) ||
                     (m->data->char_id == 0x20 && m->entry && !strcmp(m->entry,"help_main") && m->fx &&
                      m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl20_01"))) ?

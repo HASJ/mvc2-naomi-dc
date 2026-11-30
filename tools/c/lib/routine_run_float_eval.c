@@ -561,7 +561,7 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
         (e->m->preview_corner_whiff && (e->m->data->char_id == 0x16 || e->m->data->char_id == 0x05 ||
           e->m->data->char_id == 0x26 || e->m->data->char_id == 0x11 ||
           (e->m->data->char_id == 0x14 && e->m->entry && !strcmp(e->m->entry,"sp_wall")) ||
-          (e->m->data->char_id == 0x28 && e->m->entry && (!strcmp(e->m->entry,"sp_strike") || !strcmp(e->m->entry,"sp_escape"))) ||
+          (e->m->data->char_id == 0x28 && e->m->entry && (!strcmp(e->m->entry,"sp_strike") || !strcmp(e->m->entry,"sp_escape") || !strcmp(e->m->entry,"sp_explosion"))) ||
           (e->m->data->char_id == 0x20 && e->m->entry && !strcmp(e->m->entry,"help_main") &&
            e->m->fx && e->m->fx->cur_file && !strcmp(e->m->fx->cur_file->stem,"shl20_01"))) && corner_float_member(n));
 }
@@ -1424,7 +1424,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
             (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
             (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp")) ||
-            (m->data->char_id == 0x28 && m->entry && (!strcmp(m->entry,"sp_strike") || !strcmp(m->entry,"sp_escape"))) ||
+            (m->data->char_id == 0x28 && m->entry && (!strcmp(m->entry,"sp_strike") || !strcmp(m->entry,"sp_escape") || !strcmp(m->entry,"sp_explosion"))) ||
             (m->data->char_id == 0x14 && m->entry && !strcmp(m->entry,"sp_wall")) ||
             (m->data->char_id == 0x20 && m->entry && !strcmp(m->entry,"help_main") && m->fx &&
              m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl20_01"))) &&
