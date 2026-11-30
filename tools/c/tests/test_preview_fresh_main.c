@@ -149,6 +149,15 @@ static void test_typed_row_guards(void)
         {0x14,0x14,"sp_tenchi",0,false},
         {0x26,0x26,"sp_crusher",0,false},
         {0x0a,0x0a,"sp_shungoku",0,false},
+        {0x14,0x0b,"sp_wall",0,true},       /* Wall Walk, another character */
+        {0x14,0x14,"sp_wall",1,true},       /* in the air */
+        {0x14,0x14,"sp_wall",0,false},      /* no corner scenario: no held eye to read */
+        {0x28,0x24,"sp_strike",0,true},     /* Cajun Strike and Escape, another character */
+        {0x28,0x24,"sp_escape",0,true},
+        {0x28,0x28,"sp_strike",1,true},     /* in the air */
+        {0x28,0x28,"sp_escape",1,true},
+        {0x28,0x28,"sp_strike",0,false},    /* no corner scenario */
+        {0x28,0x28,"sp_escape",0,false},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         char file[32];
@@ -268,6 +277,44 @@ static void test_raimeiken_constructor_scope(void)
 }
 
 /* Killer Bee Assault (24) stays unmodeled: its dive follows the scrolling camera, the opponent's speed and engine angles. */
+/* W4 rows recovered from the corner scenario: Cajun Strike and Escape (s_pl28.c sp_strike/sp_escape) and Wall Walk
+ * (s_pl14.c sp_wall). Each follows its own source route to the landing or the end, from the held camera edge. */
+static void test_corner_screen_edge_rows(void)
+{
+    static const struct {
+        TypedRow row; int ticks, spans;
+        struct { int group, anim, tick; } path[4]; size_t path_n;
+    } cases[] = {
+        {{0x28,"Specials","Cajun Strike"},53,19,{{21,15,0},{21,17,25},{21,19,33},{1,4,41}},4},
+        {{0x28,"Specials","Cajun Escape"},89,32,{{21,15,0},{21,17,25},{21,18,33},{1,4,77}},4},
+        {{0x14,"Specials","Wall Walk"},106,36,{{0,2,0},{21,28,12},{21,22,37},{21,29,82}},4},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+        MovePreview p = {0};
+        CHECK(build_typed_row(&cases[i].row,&p));
+        CHECK(p.corner_whiff && !p.forward);
+        CHECK_INT_EQ(p.total,cases[i].ticks);
+        CHECK_INT_EQ(p.spans.n,cases[i].spans);
+        size_t next = 0;
+        int last_group = -1, last_anim = -1;
+        for (size_t n = 0; n < p.spans.n; n++) {
+            const MovePreviewSpan *s = &p.spans.v[n];
+            if (s->group == last_group && s->anim == last_anim) continue;
+            last_group = s->group; last_anim = s->anim;
+            CHECK(next < cases[i].path_n);
+            if (next == cases[i].path_n) break;
+            CHECK_INT_EQ(s->group,cases[i].path[next].group);
+            CHECK_INT_EQ(s->anim,cases[i].path[next].anim);
+            CHECK_INT_EQ(s->first_tick,cases[i].path[next].tick);
+            next++;
+        }
+        CHECK_INT_EQ(next,cases[i].path_n);
+        CHECK(move_preview_at(&p,p.total - 1) != NULL);
+        CHECK(!move_preview_at(&p,p.total));
+        move_preview_free(&p);
+    }
+}
+
 static void test_killer_bee_stays_unmodeled(void)
 {
     MovePreview p = {0};
@@ -846,6 +893,7 @@ void suite_preview_fresh_main(void)
     test_typed_row_guards();
     test_raimeiken_constructor_scope();
     test_rogue_typed_rows();
+    test_corner_screen_edge_rows();
     test_killer_bee_stays_unmodeled();
     test_mystic_smash_homing();
     test_king_combo_reset();

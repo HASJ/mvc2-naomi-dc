@@ -547,6 +547,7 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
         (!strcmp(n->s,"scr_left") || !strcmp(n->s,"scr_right") || !strcmp(n->s,"scr_top") ||
          (e->m->data->char_id == 0x0b && (!strcmp(n->s,"stage_left") || !strcmp(n->s,"stage_right")))) &&
         (e->m->data->char_id == 0x13 || e->m->data->char_id == 0x0b ||
+         (e->m->data->char_id == 0x14 && e->m->entry && !strcmp(e->m->entry,"sp_wall")) ||
          (e->m->data->char_id == 0x2b && e->m->fx && e->m->fx->cur_file &&
           !strcmp(e->m->fx->cur_file->stem,"shl2b_00")) ||
          (e->m->data->char_id == 0x3a && e->m->fx && e->m->fx->cur_file &&
@@ -559,6 +560,8 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
         (e->m->preview && preview_trig_expr(n)) ||
         (e->m->preview_corner_whiff && (e->m->data->char_id == 0x16 || e->m->data->char_id == 0x05 ||
           e->m->data->char_id == 0x26 || e->m->data->char_id == 0x11 ||
+          (e->m->data->char_id == 0x14 && e->m->entry && !strcmp(e->m->entry,"sp_wall")) ||
+          (e->m->data->char_id == 0x28 && e->m->entry && (!strcmp(e->m->entry,"sp_strike") || !strcmp(e->m->entry,"sp_escape"))) ||
           (e->m->data->char_id == 0x20 && e->m->entry && !strcmp(e->m->entry,"help_main") &&
            e->m->fx && e->m->fx->cur_file && !strcmp(e->m->fx->cur_file->stem,"shl20_01"))) && corner_float_member(n));
 }
@@ -917,6 +920,32 @@ static float preview_nlsin(uint16_t angle)
     h=h/(1.0f-t);
     float s=h*2.0f/(h*h+1.0f);
     return n&1 ? -s : s;
+}
+
+/* src/o_sub1.c:223-232 dir_move, called by Cajun Strike's fall
+ * (s_pl28.c:1604) on the fighter itself. Same arithmetic as the
+ * reviewed dir_spd_move (Psy-Thrust) without the acceleration terms. */
+RrStatus rrf_preview_dir_move(RrMachine *m, CalcVal fighter, CalcVal speed)
+{
+    RrStatus st;
+    if (fighter.kind != CV_WORK || fighter.u.work != m->fighter ||
+        speed.kind != CV_INT || speed.u.i < INT16_MIN || speed.u.i > INT16_MAX)
+        return rr_unknown("unknown dir_move arguments");
+    CalcVal dir = routine_run_work_get(m->fighter, calc_sym("dir"));
+    CalcVal px = rrf_fget(m, m->fighter, "pos.x");
+    CalcVal py = rrf_fget(m, m->fighter, "pos.y");
+    if (calc_set_has(m->fighter->poisoned, calc_sym("dir")) ||
+        dir.kind != CV_INT || dir.u.i < 0 || dir.u.i > 31 ||
+        px.kind != CV_F32 || py.kind != CV_F32)
+        return rr_unknown("unknown dir_move direction or position");
+    uint16_t ang = (uint16_t)(((40 - dir.u.i) & 31) << 11);
+    int c = ang;
+    if (c > 0x8000) c = 0x10000 - c;
+    float s = (float)speed.u.i * 256.0f;
+    float nx = px.u.f + s * preview_nlsin((uint16_t)(0x4000 - c)) * 1000.0f / 100000.0f / 256.0f * 1.6666666f;
+    float ny = py.u.f + s * preview_nlsin(ang) * 1000.0f / 125000.0f / 256.0f * 2.142857f;
+    if ((st = rrf_fset(m, m->fighter, "pos.x", calc_f32(nx))) != RS_OK) return st;
+    return rrf_fset(m, m->fighter, "pos.y", calc_f32(ny));
 }
 
 static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
@@ -1391,6 +1420,8 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
             (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
             (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp")) ||
+            (m->data->char_id == 0x28 && m->entry && (!strcmp(m->entry,"sp_strike") || !strcmp(m->entry,"sp_escape"))) ||
+            (m->data->char_id == 0x14 && m->entry && !strcmp(m->entry,"sp_wall")) ||
             (m->data->char_id == 0x20 && m->entry && !strcmp(m->entry,"help_main") && m->fx &&
              m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl20_01"))) &&
             !strcmp(n->s, "x") && n->a && n->a->kind == RX_IDX &&
@@ -1428,8 +1459,15 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (obj.kind == CV_FSTRUCT) return rrf_struct_member(m, obj.u.fref, n->s, out);
         if (obj.kind == CV_SCRWORK) {
             if (!strcmp(n->s, "stage_top")) return to_f32_val(calc_dbl(900.0 + 98.4 + 240.0), out); /* src/scr.c:364 */
-            if (m->preview_corner_whiff && m->fx && m->fx->cur_file &&
-                ((m->data->char_id == 0x34 && !strcmp(m->fx->cur_file->stem,"shl34_00")) ||
+            /* s_pl14.c:2723-2735: Wall Walk selects camera X mode 1 and Y
+             * mode 7 (scr.c:276-283); the held eye and base height are the
+             * corner scenario's fixed eye (scr.c:1029-1035, 1453-1456). */
+            bool wall_walk_main = m->preview_corner_whiff && m->data->char_id == 0x14 &&
+                m->entry && !strcmp(m->entry,"sp_wall");
+            if ((wall_walk_main ||
+                 (m->preview_corner_whiff && m->fx && m->fx->cur_file)) &&
+                (wall_walk_main || (m->fx && m->fx->cur_file && (
+                (m->data->char_id == 0x34 && !strcmp(m->fx->cur_file->stem,"shl34_00")) ||
                  (m->data->char_id == 0x2b && !strcmp(m->fx->cur_file->stem,"shl2b_00")) ||
                  (m->data->char_id == 0x3a && !strcmp(m->fx->cur_file->stem,"shl3a_01")) ||
                  (((m->data->char_id == 0x07 && m->preview_assist) || m->preview_drill_cmd) &&
@@ -1437,7 +1475,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
                  (m->data->char_id == 0x13 && !strcmp(m->entry,"sp_magie") &&
                   !strcmp(m->fx->cur_file->stem,"shl13_00")) ||
                  (m->data->char_id == 0x0b && !strcmp(m->fx->cur_file->stem,"shl0b_00") &&
-                  (!strcmp(m->entry,"sp_slash") || (m->preview_assist && !strcmp(m->entry,"pl0b_sp_atck"))))) &&
+                  (!strcmp(m->entry,"sp_slash") || (m->preview_assist && !strcmp(m->entry,"pl0b_sp_atck"))))))) &&
                 !calc_set_has(obj.u.vs->written,calc_sym(n->s))) {
                 /* scr.c:873-889,1453-1456: fixed corner and grounded eye. */
                 if (!strcmp(n->s,"scr_left")) { *out=calc_f32(m->preview_corner_eye_x-320.0f); return RS_OK; }

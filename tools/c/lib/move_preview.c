@@ -622,13 +622,16 @@ retry_scenarios:
          (data->char_id == 0x3a && !strcmp(pyjson_get_str(key), "sp_king")) ||
          (data->char_id == 0x2d && !strcmp(pyjson_get_str(key), "sp_smash")) ||
          (data->char_id == 0x2b && !strcmp(pyjson_get_str(key), "sp_hbirdie")) ||
+         (data->char_id == 0x28 && (!strcmp(pyjson_get_str(key), "sp_strike") ||
+                                   !strcmp(pyjson_get_str(key), "sp_escape"))) ||
          (data->char_id == 0x13 && !strcmp(pyjson_get_str(key), "sp_magie")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_crackdown")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_timeflip") &&
           initial_opts.sp_type.present && initial_opts.sp_type.value == 1) ||
          (data->char_id == 0x24 && !strcmp(pyjson_get_str(key), "sp_hooligan")) ||
          (data->char_id == 0x14 && (!strcmp(pyjson_get_str(key), "sp_pow") ||
-                                    !strcmp(pyjson_get_str(key), "sp_tenchi"))) ||
+                                    !strcmp(pyjson_get_str(key), "sp_tenchi") ||
+                                    !strcmp(pyjson_get_str(key), "sp_wall"))) ||
          (data->char_id == 0x0f && !strcmp(pyjson_get_str(key), "sp_cage")) ||
          (data->char_id == 0x15 && !strcmp(pyjson_get_str(key), "sp_okite")) ||
          (data->char_id == 0x20 && !strcmp(pyjson_get_str(key), "sp_help")) ||

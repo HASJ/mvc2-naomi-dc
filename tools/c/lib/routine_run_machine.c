@@ -1475,10 +1475,31 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
                 m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
                     (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
                     (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp")) ||
+                    (m->data->char_id == 0x28 && (!strcmp(m->entry,"sp_strike") || !strcmp(m->entry,"sp_escape"))) ||
+                    (m->data->char_id == 0x14 && !strcmp(m->entry,"sp_wall")) ||
                     (m->data->char_id == 0x20 && m->entry && !strcmp(m->entry,"help_main") && m->fx &&
                      m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl20_01"))) ?
                 calc_f32(m->preview_corner_eye_x) : calc_none();
             return RS_OK;
+        }
+        /* pl_sub.c:765-766 and the pad's edge word: pad_sw.on is set only on the
+         * frame a button goes down. Wall Walk's wall_off_ck (s_pl14.c:2962,2975)
+         * reads it after the command's window; with no scripted presses it is 0. */
+        if (m->preview && m->preview_corner_whiff && m->data->char_id == 0x14 && !strcmp(n->s, "pad_sw.on") &&
+            n->a && m->entry &&
+            !strcmp(m->entry, "sp_wall") && fn && !strcmp(fn->name, "wall_off_ck")) {
+            CalcVal owner;
+            if ((st = routine_run_ev(m, n->a, vars, fn, &owner)) != RS_OK) return st;
+            if (routine_run_is_work(owner) && owner.u.work == m->fighter && !m->presses &&
+                (!m->has_held_switch || !m->held_switch) && m->tick > ROUTINE_RUN_HOLD_TICKS + 1) {
+                RrTraceRec tr;
+                tr.tick = m->tick; tr.func = m->cur_func; tr.line = m->cur_line;
+                tr.field = calc_sym("pad_sw.on");
+                VEC_PUSH(&m->trace, tr);
+                *out = calc_int(0);
+                return RS_OK;
+            }
+            return rr_unknown("pad_sw.on read before the command's input window ends");
         }
         if ((st = routine_run_ev(m, n->a, vars, fn, &obj)) != RS_OK) return st;
         return routine_run_read(m, obj, n->s, out);
@@ -2550,6 +2571,22 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
+    /* scr.c:1293-1296: the Cajun jump to the screen edge sets camera X mode
+     * 1 (a held camera, scr.c scr_excep_set 1,13) and the wall rebound
+     * hands it back. The corner scenario already holds the eye at the
+     * stage end for both (the stationary rival pins the goal there), so
+     * the call writes scr_work.x_mode only. Scoped to these two moves. */
+    if (m->preview && m->preview_corner_whiff && m->data->char_id == 0x28 && n == 0 &&
+        !strcmp(name, "scr_excep_x_clr") && m->entry &&
+        (!strcmp(m->entry, "sp_strike") || !strcmp(m->entry, "sp_escape"))) {
+        *out = calc_none();
+        return RS_OK;
+    }
+    /* o_sub1.c:dir_move, Cajun Strike's fall only (s_pl28.c:1604). */
+    if (m->preview && m->preview_corner_whiff && m->data->char_id == 0x28 && n == 2 &&
+        !strcmp(name, "dir_move") && m->entry && !strcmp(m->entry, "sp_strike") &&
+        !strcmp(m->cur_func, "strike_fall"))
+        { *out = calc_none(); return rrf_preview_dir_move(m, args[0], args[1]); }
     /* gauge.c:192-195,437-458: the timer gauge observes the timer but
      * does not write to it; scr.c:1271-1288 only resets camera modes.
      * This preview does not model HUD or camera geometry. */

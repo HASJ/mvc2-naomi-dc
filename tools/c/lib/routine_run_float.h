@@ -123,6 +123,7 @@ CalcMap *rrf_floats(RrMachine *m, RrWork *w);
 CalcVal rrf_fget(RrMachine *m, RrWork *w, const char *name);
 RrStatus rrf_fset(RrMachine *m, RrWork *w, const char *name, CalcVal v);
 /* Preview-only first airborne tick from the actual neutral-jump tables. */
+RrStatus rrf_preview_dir_move(RrMachine *m, CalcVal fighter, CalcVal speed);
 RrStatus rrf_preview_jump_start(RrMachine *m, const char *source_root, unsigned direction);
 RrStatus rrf_preview_jump_to_height(RrMachine *m, float height);
 /* float_tables(m, fn): name -> RrfTable *, the routine's own tables over the file's tables named once. fn may be NULL.
