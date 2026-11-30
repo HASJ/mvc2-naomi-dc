@@ -608,6 +608,8 @@ retry_scenarios:
          (data->char_id == 0x2b && !strcmp(pyjson_get_str(key), "sp_hbirdie")) ||
          (data->char_id == 0x13 && !strcmp(pyjson_get_str(key), "sp_magie")) ||
          (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_crackdown")) ||
+         (data->char_id == 0x17 && !strcmp(pyjson_get_str(key), "sp_timeflip") &&
+          initial_opts.sp_type.present && initial_opts.sp_type.value == 1) ||
          (data->char_id == 0x24 && !strcmp(pyjson_get_str(key), "sp_hooligan")) ||
          (data->char_id == 0x14 && !strcmp(pyjson_get_str(key), "sp_pow")) ||
          (data->char_id == 0x0f && !strcmp(pyjson_get_str(key), "sp_cage")) ||

@@ -37,6 +37,10 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
            !strcmp(fn->name,"shl0e_00_init") || !strcmp(fn->name,"shl0e_00_move"))) ||
          (m->data->char_id == 0x13 && m->preview_corner_whiff &&
           !strcmp(fn->name,"ef_magie_burst")) ||
+         (m->data->char_id == 0x17 && m->preview_corner_whiff && m->entry &&
+          !strcmp(m->entry,"sp_timeflip") &&
+          (!strcmp(fn->name,"pls17_04_init0") || !strcmp(fn->name,"pls17_04_init1") ||
+           !strcmp(fn->name,"shl17_05_init"))) ||
          (m->data->char_id == 0x0c &&
           (!strcmp(fn->name,"pls0c_04_chain_set") || !strcmp(fn->name,"pls0c_04_aim"))));
 }
@@ -47,7 +51,9 @@ static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
         return preview_vector_copy(m,fn);
     if (!m->preview_corner_whiff || !m->fx || !m->fx->cur_file) return false;
     const char *stem = m->fx->cur_file->stem;
-    return (m->data->char_id == 0x15 && !strcmp(stem,"shl15_02")) ||
+    return (m->data->char_id == 0x17 && m->entry && !strcmp(m->entry,"sp_timeflip") &&
+            (!strcmp(stem,"pls17_04") || !strcmp(stem,"shl17_05"))) ||
+           (m->data->char_id == 0x15 && !strcmp(stem,"shl15_02")) ||
            (m->data->char_id == 0x20 && !strcmp(stem,"shl20_01")) ||
            (m->data->char_id == 0x34 && (!strcmp(stem,"shl34_00") || !strcmp(stem,"pls34_00")));
 }

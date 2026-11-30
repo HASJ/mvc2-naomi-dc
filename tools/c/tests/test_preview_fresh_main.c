@@ -36,6 +36,7 @@ static const struct {
     {0x34,"Assists","Rocket Punch (L)",67,36,21,{{0,0},{1,43}},2},
     {0x15,"Hypers","Shokubutsu no Okite",156,9,22,{{3,0},{4,140}},2},
     {0x30,"Assists","Burrowing Coil (L)",48,14,21,{{61,0},{62,40}},2},
+    {0x17,"Hypers","Time Flip",106,20,22,{{6,0}},1},
 };
 
 static void test_inventory_context_guards(void)
@@ -68,6 +69,7 @@ static void test_inventory_context_guards(void)
         {0x34,0,2,"sp_rocket",NULL,0,false},
         {0x34,0,0,"pl34_sp_atck","pl34_sp_assist",1,false},
         {0x15,4,1,"sp_okite",NULL,0,false},
+        {0x17,0,1,"sp_timeflip",NULL,0,false},
         {0x30,9,0,"pl30_sp_atck","pl30_sp_assist",1,false},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {

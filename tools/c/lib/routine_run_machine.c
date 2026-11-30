@@ -1334,6 +1334,24 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
         }
         return RS_OK;
     }
+    /* pls17_04_set stores through a static Uint16 pointer to its own
+     * newly allocated effect's char_no. Keep that exact object binding,
+     * without permitting arbitrary writes through integer pointers. */
+    if (m->preview && m->data->char_id == 0x17 && m->entry &&
+        !strcmp(m->entry,"sp_timeflip") && fn && !strcmp(fn->name,"pls17_04_set") &&
+        target->kind == RX_DEREF && target->a->kind == RX_ID &&
+        !strcmp(target->a->s,"pls17_04_char_no_p")) {
+        if ((st = routine_run_ev(m,target->a,vars,fn,&obj)) != RS_OK) return st;
+        if (obj.kind != CV_WORK || !obj.u.work->fx || !obj.u.work->fx->linked ||
+            strcmp(obj.u.work->fx->stem,"pls17_04"))
+            return rr_unknown("Time Flip char_no pointer requires live owned effect work");
+        CalcVal owner = routine_run_work_get(obj.u.work,calc_sym("master_w"));
+        if (owner.kind != CV_WORK || owner.u.work != m->fighter || v.kind != CV_INT)
+            return rr_unknown("Time Flip char_no pointer has unknown owner or animation");
+        RrLocal l = {obj.u.work->fx->own};
+        routine_run_local_set(&l,calc_sym("char_no"),calc_int(routine_run_wrap(v.u.i,16,false)));
+        return RS_OK;
+    }
     if ((st = routine_run_key(m, target, vars, fn, &obj, &name)) != RS_OK) return st;
     return routine_run_write(m, obj, name, v);
 }
@@ -1551,6 +1569,18 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
     case RX_ADDR: {
         const RrExpr *inner = n->a;
         CalcVal v;
+        if (m->preview && m->data->char_id == 0x17 && m->entry &&
+            !strcmp(m->entry,"sp_timeflip") && fn && !strcmp(fn->name,"pls17_04_set") &&
+            inner->kind == RX_MEM && !strcmp(inner->s,"char_no") &&
+            inner->a->kind == RX_CALL && inner->a->a->kind == RX_ID &&
+            !strcmp(inner->a->a->s,"PLS17_04_LW") && inner->a->n == 1) {
+            if ((st = routine_run_ev(m,inner->a->items[0],vars,fn,&v)) != RS_OK) return st;
+            if (v.kind != CV_WORK || !v.u.work->fx || !v.u.work->fx->linked ||
+                strcmp(v.u.work->fx->stem,"pls17_04"))
+                return rr_unknown("Time Flip char_no address requires live effect work");
+            *out = v;
+            return RS_OK;
+        }
         if (inner->kind == RX_ID && calc_map_get(vars, inner->s, &v) && routine_run_is_scratch(v)) {
             *out = v;
             return RS_OK;
@@ -2166,6 +2196,40 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
 {
     SmapVal sv;
     PyReMatch *sm;
+    if (m->preview && m->data->char_id == 0x17 && m->entry &&
+        !strcmp(m->entry,"sp_timeflip") &&
+        (!strcmp(name,"ef_char_set") || !strcmp(name,"ef_char_move"))) {
+        bool set = !strcmp(name,"ef_char_set");
+        if (n != (set ? 3u : 1u) || args[0].kind != CV_WORK ||
+            !args[0].u.work->fx || !args[0].u.work->fx->linked ||
+            strcmp(args[0].u.work->fx->stem,"pls17_04"))
+            return rr_unknown("Time Flip effect animation requires live sprite effect");
+        RrWork *ew = args[0].u.work;
+        CalcVal owner = routine_run_work_get(ew,calc_sym("master_w"));
+        if (owner.kind != CV_WORK || owner.u.work != m->fighter)
+            return rr_unknown("Time Flip sprite effect has unknown owner");
+        /* pl_char.c:17-40,76-90 use the same signed byte counter and
+         * END loop as pl_char_* but with the short EF_FRAME rows. */
+        if (set) {
+            int64_t idx;
+            if (args[1].kind != CV_INT || args[1].u.i != 27 ||
+                args[2].kind != CV_INT || args[2].u.i < 6 || args[2].u.i > 9 ||
+                !frame_data_map_get(&m->data->start,frame_data_ga_key(27,args[2].u.i),&idx) ||
+                idx < 0 || (size_t)idx >= m->data->rows.n || !m->data->rows.v[idx].is_ef)
+                return rr_unknown("Time Flip requires its short effect animation rows");
+            size_t saved = m->states.n;
+            RrStatus st = rr_char_set(m,ew,27,args[2].u.i,0);
+            m->states.n = saved;
+            *out = calc_none();
+            return st;
+        }
+        if (ew->cur < 0 || (size_t)ew->cur >= m->data->rows.n || !m->data->rows.v[ew->cur].is_ef)
+            return rr_unknown("Time Flip sprite effect has no short animation row");
+        int64_t end;
+        RrStatus st = rr_char_move(m,ew,&end);
+        if (st == RS_OK) *out = calc_int(end);
+        return st;
+    }
     if (m->preview_corner_whiff && m->preview_fresh_main && m->data->char_id == 0x3a &&
         m->entry && !strcmp(m->entry,"sp_king") && m->cur_func && !strcmp(m->cur_func,"sp_king") &&
         !strcmp(name,"combo_reset")) {

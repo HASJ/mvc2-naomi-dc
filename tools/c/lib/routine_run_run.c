@@ -484,6 +484,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     bool explosion = data->char_id == 0x26 && !opts.assist_init &&
         !strcmp(entry,"sp_explosion") && opts.has_sp_type && opts.sp_type == 15;
     bool pow = data->char_id == 0x14 && !opts.assist_init && !strcmp(entry,"sp_pow");
+    bool timeflip = data->char_id == 0x17 && !opts.assist_init && neutral_input &&
+        !strcmp(entry,"sp_timeflip") && opts.has_sp_type && opts.sp_type == 1;
     bool rocket = data->char_id == 0x34 && neutral_input &&
         (opts.assist_init ? opts.assist_sp_type == 0 && opts.assist_personal == 0 &&
                            !strcmp(entry,"pl34_sp_atck") && !strcmp(opts.assist_init,"pl34_sp_assist") :
@@ -523,7 +525,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x0c && !strcmp(entry, "sp_swing")) ||
           (data->char_id == 0x11 && (!strcmp(entry,"sp_cerberus") || !strcmp(entry,"sp_crow"))) ||
           (data->char_id == 0x2b && !strcmp(entry,"sp_hbirdie")) ||
-          king || engo || smash || cage || okite || help || explosion || rocket ||
+          king || engo || smash || cage || okite || help || explosion || rocket || timeflip ||
           (data->char_id == 0x3a && !opts.assist_init && !strcmp(entry,"sp_engo")) ||
           (data->char_id == 0x13 && !strcmp(entry, "sp_magie")) ||
           (data->char_id == 0x17 && !strcmp(entry, "sp_crackdown")) ||
@@ -648,7 +650,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
         if (data->char_id == 0x0e || data->char_id == 0x0b || data->char_id == 0x0c ||
             data->char_id == 0x11 || data->char_id == 0x3a || data->char_id == 0x2b ||
-            cage || okite || help || explosion || rocket || pow) {
+            cage || okite || help || explosion || rocket || pow || timeflip) {
             /* Side zero and unit scale at entry, including the partner landing
              * (pl_sub.c:128,206,384; pl_team.c:984; pl_main.c:1673). */
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.z", calc_f32(0.0f));
@@ -656,7 +658,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "scale.y", calc_f32(1.0f));
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "scale.z", calc_f32(1.0f));
         }
-        if (st == RS_OK && help)
+        if (st == RS_OK && (help || timeflip))
             st = routine_run_work_set(m,m->fighter,calc_sym("team_no"),calc_int(0)); /* pl_sub.c:130,149 */
         if (st == RS_OK && rocket && opts.assist_init) {
             /* pl_sub.c:tlocal_clear and s_pl34.c:327-348. The entering

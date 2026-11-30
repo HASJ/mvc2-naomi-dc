@@ -1925,3 +1925,4 @@
     {0x0a, UINT64_C(0xed1dcf17733cab98), UINT64_C(0xd03d03e7f0e650fb)},
     {0x14, UINT64_C(0xb44b55aabb79f44d), UINT64_C(0x3ff0aa55a2db8ea8)},
     {0x26, UINT64_C(0xfbd7e5b310b1a648), UINT64_C(0xba06cbcbc86f9245)},
+    {0x17, UINT64_C(0x84ef305bae16f362), UINT64_C(0xfba090942d8b0bf2)},

@@ -182,6 +182,23 @@ RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const Calc
 static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, CalcVal *out)
 {
     if (ew) {
+        if (!both_axes && m->preview_corner_whiff && m->data->char_id == 0x17 &&
+            m->entry && !strcmp(m->entry,"sp_timeflip") && !strcmp(ew->fx->stem,"shl17_05")) {
+            /* The source shot stays inside the normal camera during
+             * its 24-update countdown. o_sub1.c:121-135: at unit
+             * scale, Z=0, nonnegative body extents cannot exclude a
+             * center inside the horizontal camera bounds. */
+            CalcVal x=rrf_fget(m,ew,"pos.x"), z=rrf_fget(m,ew,"pos.z"),
+                s=rrf_fget(m,ew,"scale.x"), owner=routine_run_work_get(ew,calc_sym("master_w"));
+            if (owner.kind==CV_WORK && owner.u.work==m->fighter &&
+                x.kind==CV_F32 && z.kind==CV_F32 && z.u.f==0.0f &&
+                s.kind==CV_F32 && s.u.f==1.0f && x.u.f>=m->preview_corner_eye_x-320.0f &&
+                x.u.f<=m->preview_corner_eye_x+320.0f) {
+                *out=calc_int(1);
+                return RS_OK;
+            }
+            return rr_unknown("Time Flip requires its owned shot inside the camera");
+        }
         if (!both_axes && m->preview_corner_whiff && m->data->char_id == 0x0b &&
             !strcmp(ew->fx->stem,"shl0b_00")) {
             CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
