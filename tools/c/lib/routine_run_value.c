@@ -616,6 +616,14 @@ static RrStatus vssys_get(RrMachine *m, const RrVsSys *vs, CalcSym name, CalcVal
         /* vs_sys.c:vs_sys_init; fresh point-character attack, not a
          * team hyper. The written-field check above still wins. */
         *out = calc_int(0);
+    } else if (m->preview && !m->preview_assist && m->data->char_id == 0x14 && m->entry &&
+               !strcmp(m->entry, "sp_enou") && !strcmp(name, "team_hyper_flag") &&
+               routine_run_val_eq(routine_run_work_get(m->fighter, calc_sym("team_type")), calc_int(0))) {
+        /* pl_team.c:team_hyper_ck (1031-1042) rebuilds the flag from the
+         * fighters whose team_type is 4 or 5. En'Ou's own fighter is team
+         * type 0 here (checked) and no partner combo exists in the
+         * single-fighter run, so the bit for this side is clear. */
+        *out = calc_int(0);
     } else if (!strcmp(name, "push_bit")) {
         RrTraceRec r = {m->tick, m->cur_func, m->cur_line, calc_sym("push_bit")};
         VEC_PUSH(&m->trace, r);

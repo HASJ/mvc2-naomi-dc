@@ -427,6 +427,15 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
 
     *ok = false;
     memset(out, 0, sizeof *out);
+    if (opts.preview_giant && (!opts.preview || data->char_id != 0x14 ||
+        strcmp(entry, "sp_enou") || opts.preview_giant > 3 || opts.airborne != 0 ||
+        !opts.has_sp_type || opts.sp_type != 7 || !opts.has_routine_2 || opts.routine_2 != 1 ||
+        opts.assist_init || opts.normal_init || opts.preview_throw_opponent || opts.preview_combo ||
+        opts.preview_corner_whiff || opts.preview_wall_action || opts.preview_jump ||
+        opts.presses || (opts.has_held_switch && opts.held_switch))) {
+        code_timing_log(entry, "run: invalid installed giant preview context");
+        return RS_OK;
+    }
     if (opts.preview_throw_opponent && (!opts.preview || opts.preview_combo || opts.normal_init ||
         opts.has_guard || opts.assist_init || opts.preview_wall_action || opts.preview_jump ||
         (opts.airborne != 0 && opts.airborne != 1))) {
@@ -571,6 +580,24 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     }
     m = rr_machine_new(funcs, tables, consts, data, &opts, hooks);
     m->entry = calc_sym(entry);
+    if (opts.preview && opts.preview_giant && data->char_id == 0x14 && !opts.assist_init &&
+        !strcmp(entry,"sp_enou") && opts.has_sp_type && opts.sp_type == 7 &&
+        opts.has_routine_2 && opts.routine_2 == 1 && opts.preview_giant <= 3 &&
+        !opts.presses && (!opts.has_held_switch || !opts.held_switch)) {
+        /* s_pl14.c:enou_grow_end (2235-2246) and enou_stand_set (2686-2691):
+         * the installed giant stands in routine_2 1 / routine_3 0 with a
+         * fresh 240-frame monkey timer. enou_ck (280-287) selected the
+         * special and N_SUPER. The grow's scale reaches 1.0 (2217-2220). */
+        calc_map_set(m->fighter->fields, calc_sym("routine_3"), calc_int(0));
+        calc_map_set(m->fighter->local, calc_sym("monkey_timer"), calc_int(240));
+    } else if (opts.preview && data->char_id == 0x14 && !opts.assist_init && !strcmp(entry,"sp_enou") &&
+        opts.has_sp_type && opts.sp_type == 7 && opts.has_routine_2 && opts.routine_2 == 0) {
+        /* s_pl14.c:enou_ck:280-287, the accepted En'Ou command: routine_3 is
+         * cleared with routine_2 (the recipe supplies pl_sp_type, N_SUPER and
+         * routine_2), and the monkey timer starts at 240. */
+        calc_map_set(m->fighter->fields, calc_sym("routine_3"), calc_int(0));
+        calc_map_set(m->fighter->local, calc_sym("monkey_timer"), calc_int(240));
+    }
     if (opts.preview && opts.assist_init && !strcmp(opts.assist_init,"pl30_sp_assist") &&
         data->char_id == 0x30 && !strcmp(entry,"pl30_sp_atck") && opts.airborne == 0 &&
         opts.assist_personal == 2 && opts.assist_sp_type == 9 && opts.has_level && opts.level == 0) {

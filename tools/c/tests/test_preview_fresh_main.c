@@ -43,6 +43,11 @@ static const struct {
     {0x14,"Hypers","Tenchi Tsuukan",154,12,22,{{0,0},{1,1}},2},
     /* s_pl2f.c:1019-1043: raimei_move runs shl2f_02_start's 24 works (shl2f_02.c:66-91); the master reads none of them */
     {0x2f,"Hypers","Raimeiken",192,43,21,{{4,0},{5,174}},2},
+    /* s_pl14.c: installed giant input edges, return to the giant's stand, and the timed En'Ou install. */
+    {0x14,"Specials","Giant LP (downward punch)",37,7,22,{{32,0}},1},
+    {0x14,"Specials","Giant HP (uppercut)",33,8,22,{{52,0}},1},
+    {0x14,"Specials","Giant Rush (K)",104,36,22,{{33,0},{41,8},{37,72}},3},
+    {0x14,"Hypers","En'Ou (giant monkey)",300,9,22,{{54,0},{63,67},{67,285},{61,286}},4},
 };
 
 static void test_inventory_context_guards(void)
@@ -131,6 +136,44 @@ static void test_inventory_context_guards(void)
         routine_run_result_free(&run);
         move_catalog_src_free(src);
     }
+}
+
+static void test_installed_giant_context(void)
+{
+    const struct { int id, air, stage, type; unsigned button; bool assist, held; } invalid[] = {
+        {0x0b,0,1,7,1,false,false},
+        {0x14,1,1,7,1,false,false},
+        {0x14,0,0,7,1,false,false},
+        {0x14,0,1,6,1,false,false},
+        {0x14,0,1,7,4,false,false},
+        {0x14,0,1,7,1,true,false},
+        {0x14,0,1,7,1,false,true},
+    };
+    StrMap empty;
+    smap_init(&empty);
+    for (size_t i = 0; i < sizeof invalid / sizeof *invalid; i++) {
+        RrRunOpts opts = routine_run_opts_default();
+        opts.preview = true;
+        opts.preview_giant = invalid[i].button;
+        opts.airborne = invalid[i].air;
+        opts.has_sp_type = opts.has_routine_2 = true;
+        opts.sp_type = invalid[i].type;
+        opts.routine_2 = invalid[i].stage;
+        opts.assist_init = invalid[i].assist ? "pl14_sp_assist" : NULL;
+        opts.has_held_switch = invalid[i].held;
+        opts.held_switch = invalid[i].held;
+        FdPlDatCharData data = {.char_id=invalid[i].id};
+        RrRoutineRun run = {0};
+        bool ok = true;
+        code_timing_log_clear();
+        CHECK_INT_EQ(routine_run_run(&empty,&empty,&empty,&data,"sp_enou",&opts,&ok,&run),RS_OK);
+        CHECK(!ok && !run.states.n);
+        CHECK(code_timing_unknown_log.n == 1 &&
+              !strcmp(code_timing_unknown_log.v[0].text,"run: invalid installed giant preview context"));
+        routine_run_result_free(&run);
+    }
+    code_timing_log_clear();
+    smap_free(&empty);
 }
 
 /* The rows recovered from typed tables, matrices and pointers hold only inside their own character, entry and scenario. */
@@ -611,7 +654,8 @@ static void test_entry_and_input_context(void)
                 MovePreviewStatus status = move_preview_build_editor_status(test_root(),test_root(),&data,m,&p,&reason);
                 if (reason) fprintf(stderr,"%02x %s: %s\n",id,m->label,reason);
                 CHECK_INT_EQ(status,MOVE_PREVIEW_MODELED);
-                CHECK(!p.forward && p.corner_whiff == (id != 0x1c && id != 0x1d && id != 0x30 && id != 0x2f));
+                bool installed_giant = id == 0x14 && (!strncmp(m->label,"Giant",5) || !strncmp(m->label,"En'Ou",5));
+                CHECK(!p.forward && p.corner_whiff == (id != 0x1c && id != 0x1d && id != 0x30 && id != 0x2f && !installed_giant));
                 CHECK(p.assist_attack == !strcmp(m->category,"Assists"));
                 CHECK_INT_EQ(p.total,inventory_routes[k].ticks);
                 CHECK_INT_EQ(p.spans.n,inventory_routes[k].spans);
@@ -890,6 +934,7 @@ void suite_preview_fresh_main(void)
     for (size_t i = 0; i < sizeof seen / sizeof *seen; i++) CHECK(seen[i]);
     test_entry_and_input_context();
     test_inventory_context_guards();
+    test_installed_giant_context();
     test_typed_row_guards();
     test_raimeiken_constructor_scope();
     test_rogue_typed_rows();

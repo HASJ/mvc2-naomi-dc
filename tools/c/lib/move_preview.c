@@ -350,6 +350,20 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         if (!name || !*name || !strcmp(name, "normal")) opts.preview_sakura_form = 1;
         else if (!strcmp(name, "dark")) opts.preview_sakura_form = 2;
     }
+    /* s_pl14.c:2117-2164, enou_atck_ck: the giant's own buttons, from the
+     * installed form (enou_grow_end hands over routine_2 1, routine_3 0 via
+     * enou_stand_set; the freeze and monkey timer belong to the hyper). The
+     * stick is neutral and the button is a single tap (see the machine). */
+    if (data->char_id == 0x14 && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind), "spec") && row->form && !strcmp(row->form, "giant") &&
+        !opts.airborne && row->states.n && (!strcmp(pyjson_get_str(key), "giant_lp") ||
+        !strcmp(pyjson_get_str(key), "giant_hp") || !strcmp(pyjson_get_str(key), "giant_rush"))) {
+        opts.preview_giant = !strcmp(pyjson_get_str(key), "giant_lp") ? 1 :
+                             !strcmp(pyjson_get_str(key), "giant_hp") ? 2 : 3;
+        opts.sp_type = (GenOptionalInt){true, 7};
+        opts.act_st = (GenOptionalInt){true, 29};
+        opts.routine_2 = (GenOptionalInt){true, 1};
+    }
     opts.preview_kouryuu = kouryuu && !row->states.n;
     opts.preview_strike = strike && !row->states.n;
     if (opts.preview_kouryuu || opts.preview_strike) opts.preview_fresh_entry = true;

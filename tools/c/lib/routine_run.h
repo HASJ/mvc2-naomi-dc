@@ -333,6 +333,7 @@ struct RrMachine {
     unsigned preview_wall_action; /* no new button edge after accepted wall command */
     bool preview_corner_whiff;
     bool preview_drill_cmd; /* s_pl39.c:drill_ck neutral HP+LK; only with preview_corner_whiff */
+    unsigned preview_giant; /* s_pl14.c:enou_atck_ck, installed giant: 1 LP, 2 HP, 3 K */
     float preview_corner_eye_x;
     RrWork *preview_wall_target; /* non-boss target identity only; no geometry */
     RrWork *preview_combo_target; /* ordinary blocking rival, no geometry */
@@ -605,6 +606,7 @@ typedef struct RrRunOpts {
     bool preview_corner_whiff;
     bool preview_zangief_mecha;
     bool preview_drill_cmd;
+    unsigned preview_giant; /* En'Ou's giant, scoped scenario (see routine_run_run) */
     float preview_wall_height; /* ground-relative height at first eligible LP wall contact */
     int64_t preview_wall_timer; /* remaining timer after first idle command tick */
     const FdPlDatCharData *preview_throw_opponent;

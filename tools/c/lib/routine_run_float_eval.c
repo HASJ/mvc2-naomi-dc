@@ -1105,7 +1105,11 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         tenchi_dust = no.kind == CV_INT && no.u.i == -1;
     }
     if ((smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL)) || tenchi_dust ||
-        (m->preview && !strcmp(name, "dust_ofs_set") && n->n == 4)) {
+        (m->preview && !strcmp(name, "dust_ofs_set") && n->n == 4) ||
+        /* ef_dust.c:108-125: dust_set reads the caster and fills one W_EF work (scale 3.8, 0.4);
+         * nothing of the fighter changes. s_pl14.c:enou_rush:2383 only. */
+        (m->preview_giant == 3 && !strcmp(name, "dust_set") && n->n == 5 && m->cur_func &&
+         !strcmp(m->cur_func, "enou_rush"))) {
         for (size_t i = 0; i < n->n; i++)
             if ((st = routine_run_skippable(n->items[i])) != RS_OK) return st;
         *out = calc_none();

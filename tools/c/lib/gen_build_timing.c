@@ -1380,6 +1380,22 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
         first = (FdGA){22,0};
         goto run;
     }
+    if (opts.preview && opts.preview_giant) {
+        /* s_pl14.c:enou_atck_ck, run from the installed giant (routine_2 1,
+         * enou_grow_end/enou_stand_set). The row's first state is the one
+         * the button selects: LP 22:32, HP 22:52, a kick 22:33. */
+        static const int64_t giant_first[] = {0, 32, 52, 33};
+        if (data->char_id != 0x14 || opts.preview_giant > 3 || opts.airborne || opts.assist_macro ||
+            opts.held_switch || opts.presses || n_states < 1 || states[0].effect ||
+            states[0].group != 22 || states[0].anim != giant_first[opts.preview_giant] ||
+            !opts.sp_type.present || opts.sp_type.value != 7 ||
+            !opts.routine_2.present || opts.routine_2.value != 1) return false;
+        cs = load_char_src(0x14);
+        entry = calc_sym("sp_enou");
+        if (!cs || !smap_get(&cs->src->funcs, entry, NULL)) return false;
+        first = (FdGA){22, giant_first[opts.preview_giant]};
+        goto run;
+    }
     if (opts.preview && opts.preview_fresh_entry && !opts.airborne &&
         !opts.assist_macro && !opts.held_switch &&
         (data->char_id == 0x2e || data->char_id == 0x33) &&
@@ -1732,6 +1748,7 @@ run:
     rro.preview_corner_whiff = opts.preview_corner_whiff;
     rro.preview_zangief_mecha = opts.preview_zangief_mecha;
     rro.preview_drill_cmd = opts.preview_drill_cmd;
+    rro.preview_giant = opts.preview_giant;
     rro.preview_wall_height = wall_height;
     rro.preview_wall_timer = wall_timer;
     rro.preview_source_root = gen_build_src_root();
@@ -2105,6 +2122,13 @@ run:
                         first.anim == 21 && last && prev->group == 21 && prev->anim == 21 &&
                         s->group == 21 && s->anim == 24)
                         continue; /* lever_atck0_set: end of Reishiki hold */
+                    /* s_pl14.c:enou_rush_wait selects 22:37 when the rush's
+                     * timer runs out; the row lists the wind-up and the rush
+                     * loop (33, 41), not this fixed run-out. */
+                    if (data->char_id == 0x14 && opts.preview_giant == 3 && last &&
+                        first.group == 22 && first.anim == 33 &&
+                        s->group == 22 && s->anim == 37 && prev->group == 22 && prev->anim == 41)
+                        continue;
                     if (data->char_id == 0x21 && !strcmp(entry, "sp_break") &&
                         first.group == 21 && first.anim == 25 && s->group == 21 &&
                         s->anim >= 7 && s->anim <= 14 && prev->group == 21 &&

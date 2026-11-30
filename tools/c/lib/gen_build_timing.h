@@ -172,6 +172,7 @@ typedef struct GenRunOpts {
     bool preview_corner_whiff; /* explicit stage-end geometry for reviewed rushes */
     bool preview_zangief_mecha; /* reviewed corner entry after Iron Body */
     bool preview_drill_cmd; /* s_pl39.c:drill_ck neutral HP+LK command (Drill Claw) */
+    unsigned preview_giant; /* s_pl14.c:enou_atck_ck from the installed giant: 1 LP, 2 HP, 3 K; 0 none */
     const char *assist_macro; /* preview-only assist attack after landing; NULL otherwise */
     int assist_personal;
     bool normal_preview;

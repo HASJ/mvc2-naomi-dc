@@ -83,6 +83,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
     m->preview_drill_cmd = m->preview_corner_whiff && opts.preview_drill_cmd && data->char_id == 0x39 &&
         !opts.assist_init && opts.has_sp_type && opts.sp_type == 1;
     m->preview_assist = opts.preview && opts.assist_init;
+    m->preview_giant = opts.preview && !opts.assist_init && data->char_id == 0x14 ? opts.preview_giant : 0;
     if (opts.main && smap_get(funcs, opts.main, NULL)) {
         m->main = calc_sym(opts.main);
         m->main_writes = routine_run_main_routine_writes(funcs, opts.main);
@@ -1456,7 +1457,10 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
          * No absolute clock value or gameplay timer is inferred. */
         if (m->preview &&
             ((m->data->char_id == 0x10 && !strcmp(m->cur_func, "crouch_kick_move")) ||
-             (m->data->char_id == 0x0c && !strcmp(m->cur_func, "pls0c_04_show"))) &&
+             (m->data->char_id == 0x0c && !strcmp(m->cur_func, "pls0c_04_show")) ||
+             /* s_pl14.c:enou_rush 2381-2383: the clock only picks the rush's colour
+              * entry and gates one dust_set; neither is read back by the move. */
+             (m->preview_giant == 3 && !strcmp(m->cur_func, "enou_rush"))) &&
             !strcmp(n->s, "game_timer0") && n->a && n->a->kind == RX_ID &&
             !strcmp(n->a->s, "Sys")) {
             *out = calc_int((m->tick - 1) & 15);
@@ -1481,6 +1485,27 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
                      m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl20_01"))) ?
                 calc_f32(m->preview_corner_eye_x) : calc_none();
             return RS_OK;
+        }
+        /* s_pl14.c:enou_atck_ck/enou_rush with the installed giant: a single tap.
+         * The button goes down on the command tick (pad_sw.on, include/key.h:
+         * LP 0x0200, HP 0x0100, a kick 0x0040) and is up from the next tick
+         * (pad_sw.now). The stick stays neutral. No other read is answered. */
+        if (m->preview_giant && n->a && fn &&
+            ((!strcmp(n->s, "pad_sw.on") && !strcmp(fn->name, "enou_atck_ck")) ||
+             (!strcmp(n->s, "pad_sw.now") && !strcmp(fn->name, "enou_rush")))) {
+            CalcVal owner;
+            if ((st = routine_run_ev(m, n->a, vars, fn, &owner)) != RS_OK) return st;
+            bool on = !strcmp(n->s, "pad_sw.on");
+            if (routine_run_is_work(owner) && owner.u.work == m->fighter &&
+                ((on && m->tick == 1) || (!on && m->tick > 1))) {
+                RrTraceRec tr;
+                tr.tick = m->tick; tr.func = m->cur_func; tr.line = m->cur_line;
+                tr.field = calc_sym(n->s);
+                VEC_PUSH(&m->trace, tr);
+                *out = calc_int(on ? (m->preview_giant == 1 ? 0x0200 : m->preview_giant == 2 ? 0x0100 : 0x0040) : 0);
+                return RS_OK;
+            }
+            return rr_unknown("the giant's button word is read outside its tap scenario");
         }
         /* pl_sub.c:765-766 and the pad's edge word: pad_sw.on is set only on the
          * frame a button goes down. Wall Walk's wall_off_ck (s_pl14.c:2962,2975)
@@ -2054,6 +2079,11 @@ static RrStatus rr_call_expr(RrMachine *m, const RrExpr *n, CalcMap *vars, const
     RrStatus st;
     if (callee->kind == RX_ID && !calc_map_get(vars, callee->s, NULL)) {
         name = callee->s;
+        /* s_pl14.c:enou_stand_set is the giant's own return to its stand,
+         * the boundary pl_stand_ret is for other moves; the move ends there. */
+        if (m->preview_giant && !strcmp(name, "enou_stand_set") && n->n == 1 && m->cur_func &&
+            !strncmp(m->cur_func, "enou_", 5))
+            return RS_MOVE_END;
         if (rr_preview_color_cycle(m) && !strcmp(name, "color_start") && n->n == 2 &&
             n->items[1]->kind == RX_ID && strlen(n->items[1]->s) == 6 &&
             !strncmp(n->items[1]->s, "col_", 4) && isdigit((unsigned char)n->items[1]->s[4]) &&
@@ -2274,6 +2304,25 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
          * the totals and calls pl_bounce_reset_all. This route executes no
          * hit or bounce writers, so the bounce reset is idempotent and
          * the untouched opposing total takes the first return. */
+        const char *fields[] = {"stun_ng_flag","combo_reset_flag","assist_dm_cnt","combo_dm_cnt","dm_hit_cnt"};
+        for (size_t i = 0; i < sizeof fields / sizeof *fields; i++) {
+            RrStatus st = routine_run_work_set(m,m->fighter,calc_sym(fields[i]),calc_int(0));
+            if (st != RS_OK) return st;
+        }
+        *out = calc_none();
+        return RS_OK;
+    }
+    if (m->preview && !m->preview_assist && m->data->char_id == 0x14 && m->entry &&
+        !strcmp(m->entry,"sp_enou") && m->cur_func && !strncmp(m->cur_func,"enou_",5) &&
+        !strcmp(name,"combo_reset")) {
+        if (n != 1 || !routine_run_is_work(args[0]) || args[0].u.work != m->fighter ||
+            m->presses || (m->has_held_switch && m->held_switch) || m->preview_throw_target ||
+            m->preview_combo_target || calc_set_has(m->vs->written,calc_sym("combo_total")) ||
+            calc_set_has(m->vs->written,calc_sym("combo_hit_total")))
+            return rr_unknown("En'Ou combo reset requires the lone fighter and untouched combo totals");
+        /* combo.c:110-123 as for King Kobun above: the five writes, the
+         * idempotent bounce reset, then the opposing combo total vs_sys_init
+         * zeroed (no hit executes in this run) takes the first return. */
         const char *fields[] = {"stun_ng_flag","combo_reset_flag","assist_dm_cnt","combo_dm_cnt","dm_hit_cnt"};
         for (size_t i = 0; i < sizeof fields / sizeof *fields; i++) {
             RrStatus st = routine_run_work_set(m,m->fighter,calc_sym(fields[i]),calc_int(0));
