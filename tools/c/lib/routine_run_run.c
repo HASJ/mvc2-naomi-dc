@@ -13,6 +13,7 @@
 #include "routine_run_contact.h"
 #include "routine_run_bee.h"
 #include "routine_run_grav.h"
+#include "routine_run_maximum.h"
 #include "char_props.h"
 
 static void heal_data_free(void *p)
@@ -514,10 +515,12 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             calc_set_discard(fighter->poisoned, calc_sym("jump_move_flag"));
             st = routine_run_work_set(m, fighter, calc_sym("jump_move_flag"), calc_int(0));
         }
+        if (st == RS_OK && m->maximum) st = rr_maximum_before(m, t);
         bool stopped = false;
         if (st == RS_OK) {
             CalcVal hs = routine_run_work_get(fighter, s_hs);
-            if ((m->preview_throw_target || m->bee) && hs.kind == CV_INT && hs.u.i > 0 && !calc_set_has(fighter->poisoned, s_hs)) {
+            if (m->maximum) st = rr_maximum_hit_stop(m, &stopped);
+            else if ((m->preview_throw_target || m->bee) && hs.kind == CV_INT && hs.u.i > 0 && !calc_set_has(fighter->poisoned, s_hs)) {
                 /* pl_main.c:259-266: catch_flag only for a fighter in PL_CATCH, which the throw model's always is. */
                 stopped = true;
                 st = routine_run_work_set(m, fighter, s_hs, calc_int(hs.u.i - 1));
@@ -599,6 +602,27 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
                 }
             }
             if(m->preview_lunch_rival_data && (st=rr_lunch_finish(m))!=RS_OK) return st;
+            if (m->maximum && (st = rr_maximum_finish(m, t)) != RS_OK) return st;
+            if (m->preview_dynamic_camera && m->data->char_id==0x0c && !strcmp(entry,"sp_maximum")) {
+                CalcSym stem=calc_sym("dm00_05");
+                unsigned count=0, owned=0;
+                if(!m->fx || calc_set_has(m->fx->lost,stem)) return rr_unknown("Maximum Spider edge work was lost");
+                for(size_t i=0;i<m->fx->spawned.n;i++) {
+                    const RrxSpawned *s=&m->fx->spawned.v[i];
+                    if(s->stem!=stem) continue;
+                    if(!s->exact) return rr_unknown("Maximum Spider edge work was not constructed");
+                    count++;
+                }
+                for(size_t i=0;i<m->spawned.n;i++) {
+                    RrWork *w=m->spawned.v[i];
+                    if(!w->fx || w->fx->stem!=stem) continue;
+                    if(w->fx->kind!=RRX_W_DM || w->fx->linked ||
+                       !routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(fighter)))
+                        return rr_unknown("Maximum Spider edge work ownership or cleanup failed");
+                    owned++;
+                }
+                if(count!=1 || owned!=1) return rr_unknown("Maximum Spider requires its exact edge work");
+            }
             if (m->preview_dynamic_camera && m->data->char_id==0x04 && !strcmp(entry,"sp_illusion")) {
                 CalcSym stem=calc_sym("shl04_05");
                 unsigned types=0, count=0;
@@ -699,7 +723,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             if ((st = rrf_fset(m, fighter, "pos.x", x)) != RS_OK ||
                 (st = routine_run_work_set(m, fighter, calc_sym("wall_flag"), calc_int(flag))) != RS_OK) return st;
         }
-        if (m->preview_corner_whiff) {
+        if (m->preview_corner_whiff && !rr_maximum_skips_wall(m, stopped)) {
             /* pl_main.c:293-298 and pl_sub.c:1074-1105. These routes
              * use ordinary screen walls. Refuse a flight or timer change
              * rather than silently imposing the ordinary clamp. */
@@ -723,6 +747,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             if ((st = rrf_fset(m, fighter, "pos.x", x)) != RS_OK ||
                 (st = routine_run_work_set(m, fighter, calc_sym("wall_flag"), calc_int(flag))) != RS_OK) return st;
         }
+        if (m->maximum && (st = rr_maximum_after(m, t, stopped)) != RS_OK) return st;
         if (fighter->cur < 0) return rr_unknown("the move sets no animation");
         {
             const CGFrame *row = &m->data->rows.v[fighter->cur];
@@ -866,6 +891,12 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     /* s_pl04.c:1801 selects normal X and base Y camera modes (7,7). */
     bool illusion = data->char_id == 0x04 && !opts.assist_init && neutral_input &&
         !strcmp(entry,"sp_illusion");
+    /* A human may steer Maximum Spider's first dive upward using the
+     * directional table in s_pl0c.c:2176-2178. Keep this distinct from
+     * the neutral homing route, which must reject an actual collision. */
+    bool maximum = data->char_id==0x0c && !opts.assist_init && !opts.presses &&
+        !strcmp(entry,"sp_maximum") && (neutral_input ||
+        (opts.has_held_switch && opts.held_switch==0x2000));
     /* s_pl28.c:sp_strike/sp_escape, ground specials of the point fighter. */
     bool cajun_escape = data->char_id == 0x28 && !opts.assist_init && !strcmp(entry,"sp_escape");
     /* s_pl28.c:1952-1975, the backward hyper (pl28_sp_explosion, 10). */
@@ -916,7 +947,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x05 && !strcmp(entry, "sp_kabe")) ||
           (data->char_id == 0x0e && (!strcmp(entry, "sp_rush") || !strcmp(entry, "sp_bite"))) ||
           (data->char_id == 0x0b && (!strcmp(entry, "sp_slash") || !strcmp(entry,"sp_cartwheel"))) ||
-          (data->char_id == 0x0c && !strcmp(entry, "sp_swing")) ||
+          (data->char_id == 0x0c && (!strcmp(entry, "sp_swing") || maximum)) ||
           (data->char_id == 0x11 && (!strcmp(entry,"sp_cerberus") || !strcmp(entry,"sp_crow"))) ||
           (data->char_id == 0x2b && !strcmp(entry,"sp_hbirdie")) ||
           drill_cmd || king || lunch || engo || smash || cage || okite || help || explosion || rocket || timeflip || cajun || wall_walk || illusion ||
@@ -1109,7 +1140,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
          * Only horizontal geometry is asserted; no contact is modeled. */
         float sign = opts.facing ? 1.0f : -1.0f;
         m->preview_corner_eye_x = sign * (1280.0f - 320.0f);
-        if(illusion) {
+        if(illusion || maximum) {
             CharPropsInts body={0}; SrcPatchErr err={0};
             if(!char_props_table_values(m->preview_source_root,"src/chrdef.c","pl_size_tbl",&body,&err) || body.n!=59*4 ||
                 body.v[data->char_id*4]<0 || body.v[data->char_id*4]>255 || body.v[0]<0 || body.v[0]>255)
@@ -1180,10 +1211,13 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             m->preview_wall_target = routine_run_work_new(m->arena, calc_sym("corner_target"), NULL);
             calc_map_set(m->preview_wall_target->fields, calc_sym("pl_type"), calc_int(0));
             calc_map_set(m->preview_wall_target->fields, calc_sym("vital_new"), calc_int(144));
+            if (m->preview_dynamic_camera && data->char_id==0x0c)
+                calc_map_set(m->preview_wall_target->fields,calc_sym("routine_1"),calc_int(0)); /* PL_NORM */
             VEC_PUSH(&m->works, m->preview_wall_target);
             if(st==RS_OK && m->preview_dynamic_camera) st=rr_camera_rival_setup(m,&opts,sign);
             if(st==RS_OK && lunch) st=rr_lunch_setup(m,&opts,sign);
-            if (st == RS_OK && (data->char_id == 0x06 || cartwheel || data->char_id == 0x13 || data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || help || cajun_escape)) {
+            if (st == RS_OK && (data->char_id == 0x06 || cartwheel || data->char_id == 0x13 || data->char_id == 0x17 || data->char_id == 0x24 || data->char_id == 0x26 || data->char_id == 0x31 || smash || king || help || cajun_escape ||
+                (data->char_id == 0x0c && !strcmp(entry,"sp_maximum")))) {
                 calc_map_set(m->preview_wall_target->fields, calc_sym("pl_stance"), calc_int(0));
                 st = rrf_fset(m,m->preview_wall_target,"pos.x",calc_f32(m->preview_corner_eye_x + sign*285.0f));
                 if (st == RS_OK) st = rrf_fset(m,m->preview_wall_target,"pos.y",calc_f32(0.0f));
@@ -1205,6 +1239,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
                 }
             }
         }
+        if (st == RS_OK && rr_maximum_scenario(&opts, data, entry, neutral_input)) st = rr_maximum_setup(m, &opts);
         const char *floats[] = {"ground_y", "pos.y", "spd.x", "spd.y", "acc.x", "acc.y"};
         for (size_t i = 0; !corner_excalibur && !corner_dive && i < sizeof floats / sizeof *floats && st == RS_OK; i++)
             st = rrf_fset(m, m->fighter, floats[i], calc_f32(0.0f));
@@ -1291,6 +1326,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     for (size_t i = 0; i < hooks->result.n; i++) hooks->result.v[i](m, out);
     if (m->grav) rr_grav_result(m, &out->grav);
     if (m->bee) rr_bee_result(m, &out->bee);
+    if (m->maximum) rr_maximum_result(m, &out->maximum);
 
     rr_machine_free(m);
     *ok = true;

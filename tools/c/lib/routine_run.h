@@ -121,6 +121,25 @@ typedef struct RrBeeFacts {
     int32_t track_n;                /* positions after each tick, from tick 1 */
     float fx[RR_BEE_TRACK], fy[RR_BEE_TRACK], rx[RR_BEE_TRACK], ry[RR_BEE_TRACK];
 } RrBeeFacts;
+/* Maximum Spider's connecting route (routine_run_maximum.c): ticks are the run's loop ticks. */
+#define RR_MAXIMUM_HITS 8
+#define RR_MAXIMUM_TRACK 256
+typedef struct RrMaximumFacts {
+    bool present;
+    int32_t parity;     /* 0: pl_list_set takes the fighter first on tick 1 */
+    int32_t flash_tick; /* the tick of pl_hyper_start */
+    int32_t hit_n;      /* hits registered on the opponent */
+    int32_t hit_tick[RR_MAXIMUM_HITS], hit_atck[RR_MAXIMUM_HITS], hit_stop[RR_MAXIMUM_HITS];
+    int32_t stop_ticks; /* the fighter's hit stop ticks, all hits */
+    int32_t fly_tick;   /* the hit that set the opponent's fly_screen_flag */
+    int32_t end_tick;   /* the tick the move returned on */
+    bool end_by_stage_end; /* pl_stage_end_ck's pl_stand_ret ended it (pl_sub.c:1203-1222) */
+    int32_t vital;      /* the opponent's health floor after the last hit */
+    int32_t track_n;    /* per tick, after the frame's hit check: */
+    float fx[RR_MAXIMUM_TRACK], fy[RR_MAXIMUM_TRACK], rx[RR_MAXIMUM_TRACK], ry[RR_MAXIMUM_TRACK];
+    float eye_x[RR_MAXIMUM_TRACK], eye_y[RR_MAXIMUM_TRACK];
+    int32_t rrow[RR_MAXIMUM_TRACK]; /* the opponent's flat animation row */
+} RrMaximumFacts;
 
 /* RoutineRun: every field of the Python dataclass, in its order. The CalcSym names are interned for the process, so a result
  * holds no pointer into a run's arena. */
@@ -146,6 +165,7 @@ typedef struct RrRoutineRun {
     RrRunTickVec freeze_ticks;
     RrGravFacts grav; /* present only for Magneto's Hyper Grav */
     RrBeeFacts bee;   /* present only for Cammy's Killer Bee Assault */
+    RrMaximumFacts maximum; /* present only for Maximum Spider's connecting route */
 } RrRoutineRun;
 
 /* Frees what the result owns (its vectors), not the struct itself. */
@@ -409,6 +429,7 @@ struct RrMachine {
     bool preview_heal_applied;
     FdPlDatCharData *preview_lunch_rival_data;
     size_t preview_lunch_rival_last;
+    struct RrMaximum *maximum; /* routine_run_maximum.c: Maximum Spider's connecting route, else NULL */
     RrWork *preview_lunch_works[41];
     size_t preview_lunch_count;
     RrWork *preview_throw_target;

@@ -25,6 +25,7 @@ typedef struct {
     unsigned wall_action; /* sp_stick dispatch index for explicit wall scenario */
     bool corner_whiff; /* explicit stage-end camera and ordinary wall scenario */
     bool lunch_hover; /* Lunch Rush against an already hovering Magneto */
+    RrMaximumFacts maximum; /* Maximum Spider's connecting route against a standing Ryu (routine_run_maximum.h) */
     bool assist_attack; /* attack portion only, after entry landing */
     bool fresh_entry; /* normal-speed fresh-round nonflight context */
     bool strike_lk; /* Commando Strike's human LK variant */

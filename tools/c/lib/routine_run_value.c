@@ -624,6 +624,12 @@ static RrStatus vssys_get(RrMachine *m, const RrVsSys *vs, CalcSym name, CalcVal
                !strcmp(m->entry,"sp_king") && !strcmp(name,"time_over")) {
         /* The fresh round has sufficient clock for this ten-second install. */
         *out=calc_int(0);
+    } else if (m->preview_corner_whiff && m->preview_fresh_main && !m->preview_assist &&
+               m->data->char_id==0x0c && m->entry &&
+               !strcmp(m->entry,"sp_maximum") && !strcmp(name,"time_over")) {
+        /* vs_sys.c:141,216-224,256-261: fresh point-fighter round
+         * with enough clock for this bounded dash and recovery. */
+        *out=calc_int(0);
     } else if (m->preview && (!strcmp(name, "slow_bit") || !strcmp(name, "slow_step"))) {
         *out = calc_int(0); /* representative normal-speed scenario */
     } else if (m->preview_fresh_main && m->data->char_id == 0x17 &&

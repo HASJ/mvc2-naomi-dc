@@ -1,6 +1,7 @@
 #include "move_preview.h"
 #include "frame_data_cmd.h"
 #include "nml_cancels.h"
+#include "routine_run_maximum.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,7 @@ void move_preview_free(MovePreview *p)
     p->wall_action = 0;
     p->corner_whiff = false;
     p->lunch_hover = false;
+    p->maximum = (RrMaximumFacts){0};
     p->assist_attack = false;
     p->fresh_entry = false;
     p->strike_lk = false;
@@ -67,6 +69,7 @@ bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
     out->separate_flash = !flash && run->uncounted.n == 1 && freeze > 0 ? freeze : 0;
     out->grav = run->grav;
     out->bee = run->bee;
+    out->maximum = run->maximum;
     return true;
 bad:
     move_preview_free(out);
@@ -689,7 +692,8 @@ retry_scenarios:
                                     !strcmp(pyjson_get_str(key), "sp_bite"))) ||
          (data->char_id == 0x0b && (!strcmp(pyjson_get_str(key), "sp_slash") ||
                                   !strcmp(pyjson_get_str(key), "sp_cartwheel"))) ||
-         (data->char_id == 0x0c && !strcmp(pyjson_get_str(key), "sp_swing")) ||
+         (data->char_id == 0x0c && (!strcmp(pyjson_get_str(key), "sp_swing") ||
+                                   !strcmp(pyjson_get_str(key), "sp_maximum"))) ||
          (data->char_id == 0x11 && (!strcmp(pyjson_get_str(key), "sp_cerberus") ||
                                    !strcmp(pyjson_get_str(key), "sp_crow"))) ||
          (data->char_id == 0x3a && !strcmp(pyjson_get_str(key), "sp_engo")) ||
@@ -727,6 +731,11 @@ retry_scenarios:
         opts = initial_opts;
         opts.preview_fresh_entry = true;
         opts.preview_corner_whiff = true;
+        if (rr_maximum_up_alternate && data->char_id == 0x0c && key && pyjson_type(key) == PYJSON_STRING &&
+            !strcmp(pyjson_get_str(key), "sp_maximum")) {
+            opts.has_held_switch = true;
+            opts.held_switch = 0x2000;
+        }
         opts.preview_zangief_mecha = data->char_id == 0x01 && !corner_powerbomb_assist &&
             !strcmp(pyjson_get_str(key), "sp_powerbomb@mecha");
         opts.preview_jump = corner_excalibur || corner_dive;
@@ -774,7 +783,8 @@ retry_scenarios:
         out->entry_range = ok ? opts.preview_range : 0;
         out->wall_punch = ok && opts.preview_wall_action == 3;
         out->wall_action = ok ? opts.preview_wall_action : 0;
-        out->corner_whiff = ok && opts.preview_corner_whiff;
+        /* Maximum Spider's connecting route runs at round-opening positions, not at the stage end. */
+        out->corner_whiff = ok && opts.preview_corner_whiff && !out->maximum.present;
         out->lunch_hover = out->corner_whiff && data->char_id==0x3a && opts.sp_type.present && opts.sp_type.value==3 && !opts.assist_macro;
         out->assist_attack = ok && opts.assist_macro;
         out->fresh_entry = ok && opts.preview_fresh_entry;

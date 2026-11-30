@@ -49,6 +49,8 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
           (!strcmp(fn->name,"shl2c_03_main") || !strcmp(fn->name,"shl2c_03_start") ||
            !strcmp(fn->name,"shl2c_03_fly") || !strcmp(fn->name,"shl2c_03_hold") ||
            !strcmp(fn->name,"pls2c_01_ground"))) ||
+         (m->data->char_id == 0x0c && m->preview_corner_whiff && m->entry &&
+          !strcmp(m->entry,"sp_maximum") && !strcmp(fn->name,"maximum_dir_get")) ||
          (m->data->char_id == 0x0c &&
           (!strcmp(fn->name,"pls0c_04_chain_set") || !strcmp(fn->name,"pls0c_04_aim"))) ||
          (m->bee && !strcmp(fn->name,"killerbee_dir_ck")) ||
@@ -644,12 +646,19 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
         !strcmp(e->m->fx->cur_file->stem, "shl30_03") && (!strcmp(n->s, "x") || !strcmp(n->s, "y")) &&
         n->a && n->a->kind == RX_IDX && n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "ofs"))
         return true;
+    if (n && n->kind==RX_MEM && n->a && n->a->kind==RX_ID &&
+        !strcmp(n->a->s,"bg") && e->m->preview_corner_whiff &&
+        e->m->data->char_id==0x0c && e->m->entry && !strcmp(e->m->entry,"sp_maximum") &&
+        e->fn && (!strcmp(e->fn->name,"maximum_y_ck") || !strcmp(e->fn->name,"maximum_x_ck")) &&
+        (!strcmp(n->s,"scr_left") || !strcmp(n->s,"scr_right") ||
+         !strcmp(n->s,"scr_top") || !strcmp(n->s,"scr_bottom"))) return true;
     if (n && n->kind == RX_MEM && n->a && n->a->kind == RX_ID &&
         !strcmp(n->a->s,"scr_work") && e->m->preview_corner_whiff &&
         (!strcmp(n->s,"scr_left") || !strcmp(n->s,"scr_right") || !strcmp(n->s,"scr_top") ||
          (e->m->preview_dynamic_camera && !strcmp(n->s,"scr_bottom")) ||
          (e->m->data->char_id == 0x0b && (!strcmp(n->s,"stage_left") || !strcmp(n->s,"stage_right")))) &&
         (e->m->data->char_id == 0x13 || e->m->data->char_id == 0x0b ||
+         (e->m->data->char_id == 0x0c && e->m->entry && !strcmp(e->m->entry,"sp_maximum")) ||
          (e->m->data->char_id == 0x04 && e->m->entry && !strcmp(e->m->entry,"sp_illusion")) ||
          (e->m->data->char_id == 0x14 && e->m->entry && !strcmp(e->m->entry,"sp_wall")) ||
          (e->m->data->char_id == 0x2b && e->m->fx && e->m->fx->cur_file &&
@@ -937,6 +946,29 @@ static RrStatus fe_bin(Fe *e, const RrExpr *n, CalcVal *out)
         /* Exact DC FMAC sites in s_pl31.c:1419-1420. The target
          * position must be known; no host double rounding. */
         const RrExpr *p=n->a, *q=n->b;
+        /* s_pl0c.c:2474-2475: the two left-product FMAC sites listed
+         * in fmac_dc.tsv. Evaluate the complete preceding speed chain
+         * before fusing its last scale with the matching acceleration. */
+        if (e->m->preview_corner_whiff && e->m->data->char_id==0x0c &&
+            e->m->entry && !strcmp(e->m->entry,"sp_maximum") &&
+            e->fn && !strcmp(e->fn->name,"maximum_spd_set") &&
+            p && p->kind==RX_BIN && !strcmp(p->s,"*") &&
+            p->b && p->b->kind==RX_FLT && q && q->kind==RX_MEM &&
+            q->a && q->a->kind==RX_ID && !strcmp(q->a->s,"pl_w") &&
+            ((!strcmp(q->s,"acc.x") && !strcmp(p->b->s,"1.6666666f")) ||
+             (!strcmp(q->s,"acc.y") && !strcmp(p->b->s,"2.142857f")))) {
+            CalcVal x,y,z,xf,yf,zf;
+            if ((st=fe_ev(e,p->a,&x))!=RS_OK || (st=fe_ev(e,p->b,&y))!=RS_OK ||
+                (st=fe_ev(e,q,&z))!=RS_OK) return st;
+            if (x.kind==CV_NONE || y.kind==CV_NONE || z.kind==CV_NONE) return fused_err(e);
+            if ((st=rrf_num(x))!=RS_OK || (st=rrf_num(y))!=RS_OK || (st=rrf_num(z))!=RS_OK ||
+                (st=to_f32_val(x,&xf))!=RS_OK || (st=to_f32_val(y,&yf))!=RS_OK ||
+                (st=to_f32_val(z,&zf))!=RS_OK) return st;
+            float f=fmaf(xf.u.f,yf.u.f,zf.u.f);
+            if (!isfinite(f)) return rr_unknown("nonfinite Maximum Spider FMAC");
+            *out=calc_f32(f);
+            return RS_OK;
+        }
         /* s_pl04.c:1719-1720, sole fly_move FMAC in fmac_dc.tsv:
          * the sine times 10 plus the already evaluated height error. */
         if (e->m->preview_corner_whiff && e->m->data->char_id==0x04 &&
@@ -1106,7 +1138,11 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
     /* shl2c_03_hold aims between its own two VEC3 elements (src/shl2c_03.c:225): the optic-style operand branch. */
     bool grav_hold=m->preview && m->grav && m->data->char_id==0x2c && e->fn && !strcmp(e->fn->name,"shl2c_03_hold");
     bool bee_aim=m->bee && e->fn && !strcmp(e->fn->name,"killerbee_dir_ck");
-    if ((web_aim || optic_aim || soul_aim || grav_aim || grav_hold || bee_aim) &&!strcmp(name,"caldir_pos_256") && n->n==2) {
+    bool maximum_aim = m->preview_corner_whiff && m->data->char_id==0x0c &&
+        m->entry && !strcmp(m->entry,"sp_maximum") && e->fn &&
+        !strcmp(e->fn->name,"maximum_dir_get");
+    if ((web_aim || optic_aim || soul_aim || grav_aim || grav_hold || bee_aim || maximum_aim) &&
+        !strcmp(name,"caldir_pos_256") && n->n==2) {
         const RrExpr *from=n->items[0], *to=n->items[1];
         CalcVal hand, target;
         if (from->kind!=RX_ADDR || to->kind!=RX_ADDR) return rr_unknown("unreviewed angle operands");
@@ -1135,6 +1171,14 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
                 return rr_unknown("unreviewed Soul Gem aim operands");
             if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a,&target))!=RS_OK) return st;
             if (target.kind!=CV_SCRATCH || !target.u.scratch->vector) return rr_unknown("unknown Soul Gem target vector");
+        } else if (maximum_aim) {
+            /* s_pl0c.c:2484-2491: both operands are the local vector copies. */
+            if (from->a->kind!=RX_ID || to->a->kind!=RX_ID ||
+                strcmp(from->a->s,"pos") || strcmp(to->a->s,"em_pos"))
+                return rr_unknown("unreviewed Maximum Spider aim operands");
+            if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a,&target))!=RS_OK) return st;
+            if (target.kind!=CV_SCRATCH || !target.u.scratch->vector)
+                return rr_unknown("unknown Maximum Spider aim target");
         } else {
             if (from->a->kind!=RX_IDX || to->a->kind!=RX_IDX) return rr_unknown("unreviewed optic aim operands");
             if ((st=fe_ev(e,from->a,&hand))!=RS_OK || (st=fe_ev(e,to->a,&target))!=RS_OK) return st;
@@ -1708,6 +1752,13 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
                 if (!strcmp(n->s,"scr_bottom")) { *out=calc_f32(center-240.0f); return RS_OK; }
             }
             if (!strcmp(n->s, "stage_top")) return to_f32_val(calc_dbl(900.0 + 98.4 + 240.0), out); /* src/scr.c:364 */
+            /* s_pl0c.c:2032 holds camera X; scr.c:1453-1454 defines its edges. */
+            if (m->preview_corner_whiff && m->data->char_id == 0x0c &&
+                m->entry && !strcmp(m->entry,"sp_maximum") &&
+                !calc_set_has(obj.u.vs->written,calc_sym(n->s))) {
+                if (!strcmp(n->s,"scr_left")) { *out=calc_f32(m->preview_corner_eye_x-320.0f); return RS_OK; }
+                if (!strcmp(n->s,"scr_right")) { *out=calc_f32(m->preview_corner_eye_x+320.0f); return RS_OK; }
+            }
             /* Pharaoh Illusion explicitly sets base Y mode and normal X.
              * scr.c:842-866,1029-1035,1453-1457: settled corner eye,
              * pinned by the stationary rival, at base height 95. */

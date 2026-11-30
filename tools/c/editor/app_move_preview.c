@@ -296,6 +296,10 @@ void app_open_move_preview(App *app)
                  model.grav.level ? "HK (level 1)" : "LK (level 0)",
                  model.grav.capture_tick >= 0 ? "magnet catches Ryu" : "magnets miss Ryu");
     }
+    if (model.maximum.present) {
+        size_t used = strlen(note);
+        snprintf(note + used, sizeof note - used, " | dashes connect on a standing Ryu at round-opening distance");
+    }
     if (model.corner_whiff) {
         size_t used = strlen(note);
         snprintf(note + used, sizeof note - used, "%s",model.lunch_hover ?

@@ -800,6 +800,15 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         }
         bool is_press = routine_run_is_button_press(name);
         if (is_press || routine_run_is_button_held(name)) {
+            /* pl_sub.c:765-771: UP is unchanged by relative facing.
+             * This scenario holds UP after activation; the source's
+             * maximum_dash_start samples the relative held lever. */
+            if (m->preview_dynamic_camera && m->data->char_id==0x0c &&
+                w==m->fighter && m->has_held_switch && m->held_switch==0x2000 &&
+                m->tick>ROUTINE_RUN_HOLD_TICKS && !strcmp(name,"pl_new_lvbt")) {
+                *out=calc_int(0x2000);
+                return RS_OK;
+            }
             if (m->preview_fresh_main && m->data->char_id == 0x2a && w == m->fighter &&
                 !m->preview_assist && m->tick == 1 && !m->held_switch &&
                 !strcmp(name,"pl_new_lvbt") && m->cur_func && !strcmp(m->cur_func,"lattack_init")) {
@@ -1006,6 +1015,16 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
         obj.kind == CV_LOCAL && obj.u.local->work == m->fighter &&
         !strcmp(name, "scr_x") && (v.kind == CV_F32 || v.kind == CV_NONE)) {
         calc_map_set(m->fighter->local, name, v);
+        return RS_OK;
+    }
+    /* s_pl0c.c:2021,2213: Maximum Spider retains its actual opponent.
+     * Only retain the known live rival in this scoped player overlay. */
+    if (m->preview_dynamic_camera && m->data->char_id == 0x0c && m->entry &&
+        !strcmp(m->entry,"sp_maximum") && obj.kind == CV_LOCAL &&
+        obj.u.local->work == m->fighter && !strcmp(name,"maximum_em_w")) {
+        if (v.kind != CV_WORK || v.u.work != m->preview_wall_target)
+            return rr_unknown("Maximum Spider opponent identity is unknown");
+        calc_map_set(m->fighter->local,name,v);
         return RS_OK;
     }
     /* The coil head retains a real pointer to its tail in the typed
@@ -1628,6 +1647,13 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             *out = calc_int((m->tick - 1) & 15);
             return RS_OK;
         }
+        /* s_pl0c.c:2400 only compares the system task with the attract demo's 1. The connecting route is a round
+         * being played from the menus: task 2 (sys_mode.c:720, select.c:420). */
+        if (m->maximum && fn && !strcmp(fn->name, "maximum_turn") && !strcmp(n->s, "task_no") && n->a &&
+            n->a->kind == RX_ID && !strcmp(n->a->s, "Sys")) {
+            *out = calc_int(2);
+            return RS_OK;
+        }
         /* The wall dash selects camera X mode 1 (scr_x_stop). Its
          * stationary eye is the coordinate origin of this scenario. */
         if (m->preview && !strcmp(n->s, "x") && n->a && n->a->kind == RX_IDX &&
@@ -1861,6 +1887,13 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
             !strcmp(m->fx->cur_file->stem,"shl30_01") && inner->kind == RX_ID && !strcmp(inner->s,"shl30_01_char")) {
             *out = routine_run_val_opaque(routine_run_opaque_new(m->arena,inner->s));
+            return RS_OK;
+        }
+        if (m->preview_corner_whiff && m->data->char_id == 0x0c &&
+            m->entry && !strcmp(m->entry,"sp_maximum") && fn &&
+            (!strcmp(fn->name,"maximum_y_ck") || !strcmp(fn->name,"maximum_x_ck")) &&
+            inner->kind == RX_ID && !strcmp(inner->s,"scr_work")) {
+            *out = (CalcVal){.kind=CV_SCRWORK,.u.vs=m->scr};
             return RS_OK;
         }
         if (m->preview && m->data->char_id == 0x17 && m->entry &&
@@ -3463,7 +3496,9 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
          (m->preview_drill_cmd && !m->preview_assist && !strcmp(m->entry,"pl39_sp_atck") &&
           !strcmp(m->cur_func,"drill_init") && !strcmp(name,"dm00_01_set")) ||
          (m->data->char_id == 0x2d && !strcmp(m->entry,"pl2d_sp_atck") &&
-          !strcmp(m->cur_func,"smash_init") && !strcmp(name,"dm00_09_set")));
+          !strcmp(m->cur_func,"smash_init") && !strcmp(name,"dm00_09_set")) ||
+         (m->data->char_id == 0x0c && !strcmp(m->entry,"sp_maximum") &&
+          !strcmp(m->cur_func,"maximum_dash_start") && !strcmp(name,"dm00_05_set")));
     if (sm || commando_spawn || inferno_spawn || raimei_spawn || damage_spawn) {
         PyReMatch *stem_m;
         RrSpawn sp = {m->tick, name};
@@ -3956,6 +3991,19 @@ static RrStatus rr_expr_stmt(RrMachine *m, const char *raw, CalcMap *vars, const
         }
         free(text);
         return st;
+    }
+    /* s_pl0c.c:2418,2447: only the reviewed camera alias declaration. */
+    if (m->preview_corner_whiff && m->data->char_id==0x0c && m->entry &&
+        !strcmp(m->entry,"sp_maximum") && fn &&
+        (!strcmp(fn->name,"maximum_y_ck") || !strcmp(fn->name,"maximum_x_ck"))) {
+        PyReMatch *bg = pyre_match(pyre_cached("^SCR_WORK\\s*\\*\\s*bg\\s*(?:=\\s*&\\s*scr_work\\s*)?$",0),text,0,PYRE_END);
+        if (bg) {
+            calc_map_set(vars,calc_sym("bg"),strchr(text,'=') ?
+                (CalcVal){.kind=CV_SCRWORK,.u.vs=m->scr} : calc_none());
+            pyre_match_free(bg);
+            free(text);
+            return RS_OK;
+        }
     }
     if (!*text || (util_startswith(text, "static") && strchr(text, '{'))) {
         free(text);

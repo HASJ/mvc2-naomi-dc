@@ -555,18 +555,23 @@ static void test_lunch_rush_lifecycle(void)
 
 static void test_camera_routes(void)
 {
-    TypedRow illusion={0x04,"Hypers","Pharaoh Illusion"};
+    TypedRow illusion={0x04,"Hypers","Pharaoh Illusion"}, maximum={0x0c,"Hypers","Maximum Spider"};
     MovePreview p={0};
     CHECK(build_typed_row(&illusion,&p));
-    CHECK(p.corner_whiff && p.fresh_entry);
+    CHECK(p.corner_whiff && p.fresh_entry && !p.maximum.present);
     CHECK_INT_EQ(p.total,307); CHECK_INT_EQ(p.spans.n,16);
     move_preview_free(&p);
     typed_row_remove_illusion_hand=true;
     CHECK(!build_typed_row(&illusion,&p));
     typed_row_remove_illusion_hand=false;
     move_preview_free(&p);
+    CHECK(build_typed_row(&maximum,&p));
+    CHECK(!p.corner_whiff && p.fresh_entry && p.maximum.present);
+    CHECK_INT_EQ(p.total,203); CHECK_INT_EQ(p.spans.n,34);
+    move_preview_free(&p);
     typed_row_camera_collision=true;
-    CHECK(!build_typed_row(&illusion,&p));
+    /* Oversized boxes: the bodies would push apart on the first tick, which the connecting model refuses. */
+    CHECK(!build_typed_row(&maximum,&p));
     typed_row_camera_collision=false;
     move_preview_free(&p);
 }

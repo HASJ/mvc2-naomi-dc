@@ -12,6 +12,7 @@
 #include "routine_run_effects.h"
 #include "routine_run_float.h"
 #include "routine_run_grav.h"
+#include "routine_run_maximum.h"
 #include "routine_run_priv.h"
 #include <math.h>
 
@@ -52,7 +53,9 @@ RrStatus rrx_c_work_get(const RrCall *self, RrMachine *m, RrWork *w, const CalcV
     if (n < 3) return rr_internal("IndexError", "list index out of range");
     if ((st = rrx_int(args[1], "list", &kind)) != RS_OK) return st;
     bool damage = m->preview && kind == RRX_W_DM &&
-        (!strcmp(f->stem,"dm00_01") || !strcmp(f->stem,"dm00_09"));
+        (!strcmp(f->stem,"dm00_01") || !strcmp(f->stem,"dm00_09") ||
+         (m->preview_corner_whiff && m->data->char_id == 0x0c && m->entry &&
+          !strcmp(m->entry,"sp_maximum") && !strcmp(f->stem,"dm00_05")));
     if (kind != RRX_W_SHL && kind != RRX_W_SHL_ST && kind != RRX_W_PLS && kind != RRX_W_PLS_ST && !damage) {
         return rr_unknown("work_get into list %lld, which the run does not walk", (long long)kind);
     }
@@ -597,7 +600,8 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
 
     if (m->preview_dynamic_camera) {
         st = stopped ? rrx_walk(m,fx,WALK_STOP,2) : rrx_walk(m,fx,WALK_FREE,4);
-        if (st==RS_OK) st=rrx_camera_frame(m, stopped ? m->preview_camera_stop_y_mode : m->preview_camera_y_mode);
+        if (st==RS_OK) st=m->maximum ? rr_maximum_camera(m, stopped) :
+            rrx_camera_frame(m, stopped ? m->preview_camera_stop_y_mode : m->preview_camera_y_mode);
         if (st==RS_OK && !stopped) st=rrx_walk(m,fx,WALK_FREE+4,1);
     } else st = stopped ? rrx_walk(m, fx, WALK_STOP, 2) : rrx_walk(m, fx, WALK_FREE, sizeof WALK_FREE / sizeof *WALK_FREE);
 
@@ -616,6 +620,7 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
         if (st != RS_OK) return st;
     }
     rrx_alive(fx, &alive);
+    if (m->maximum && (st = rr_maximum_hits(m, stopped)) != RS_OK) { VEC_FREE(&alive); return st; }
     if (!stopped && m->preview_camera_rival_data) {
         st=rr_camera_no_contact(m,m->fighter);
         for(size_t i=0;st==RS_OK && i<alive.n;i++) {

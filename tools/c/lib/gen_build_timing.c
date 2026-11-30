@@ -2179,6 +2179,16 @@ run:
                         last && prev->group == 21 && prev->anim == 0 &&
                         s->group == 21 && s->anim == 1)
                         continue;
+                    /* s_pl0c.c:2190,2314 compute a Super pose from the
+                     * six-bit movement direction; 2375 selects landing.
+                     * These are actual interpreted source states, not a
+                     * replacement for the strict catalog's listed states. */
+                    if (data->char_id==0x0c && opts.preview_corner_whiff &&
+                        !strcmp(entry,"sp_maximum") && first.group==22 &&
+                        (first.anim==0 || first.anim==1) && prev->group==22 &&
+                        ((s->group==22 && s->anim>=2 && s->anim<=27 && prev->anim>=0 && prev->anim<=27) ||
+                         (last && s->group==1 && s->anim==3 && (prev->anim==2 || prev->anim==3))))
+                        continue;
                     /* s_pl30.c:1586,1654: the released Strike selects
                      * its final retract animation through strike_ret_tbl. */
                     if (data->char_id == 0x30 && !strcmp(entry,"pl30_sp_atck") &&
