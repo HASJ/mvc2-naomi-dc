@@ -298,6 +298,20 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         opts.routine_2 = (GenOptionalInt){true,0};
         opts.preview_fresh_entry = true;
     }
+    /* s_pl39.c:drill_ck accepts HP+LK (sw_now_ck 0x0140) with no stick
+     * direction on the ground; it enters pl39_sp_drill (1) with both
+     * routine counters at zero. The command row lists only the ground
+     * startup 21:8. The stick direction is chosen from drill_stick_tbl. */
+    if (data->char_id == 0x39 && !strcmp(pyjson_get_str(kind), "cmd") && row->input &&
+        !strcmp(row->input, "HP+LK") && !opts.airborne &&
+        row->states.n == 1 && !row->states.v[0].effect &&
+        row->states.v[0].group == 21 && row->states.v[0].anim == 8) {
+        opts.sp_type = (GenOptionalInt){true,1};
+        opts.act_st = (GenOptionalInt){true,21};
+        opts.routine_2 = (GenOptionalInt){true,0};
+        opts.preview_fresh_entry = true;
+        opts.preview_drill_cmd = true;
+    }
     /* shinkuu_ck explicitly resets both routine counters and enters
      * N_SUPER even when the static recipe's fields are absent. */
     if (data->char_id == 0x22 && key && pyjson_type(key) == PYJSON_STRING &&
@@ -570,7 +584,9 @@ retry_scenarios:
           !strcmp(initial_opts.assist_macro, "pl34_sp_rocket")) ||
          (data->char_id == 0x2d && initial_opts.assist_personal == 1 &&
           !strcmp(initial_opts.assist_macro, "pl2d_sp_smash")));
-    if (!ok && (corner_excalibur || corner_powerbomb_assist || corner_dive || corner_assist ||
+    bool corner_drill_cmd = data->char_id == 0x39 && initial_opts.preview_drill_cmd &&
+        !initial_opts.airborne && !initial_opts.assist_macro;
+    if (!ok && (corner_drill_cmd || corner_excalibur || corner_powerbomb_assist || corner_dive || corner_assist ||
         (!initial_opts.airborne && !initial_opts.assist_macro &&
         key && pyjson_type(key) == PYJSON_STRING &&
         ((data->char_id == 0x01 &&

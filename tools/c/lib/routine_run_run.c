@@ -251,7 +251,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
         if (opts->preview_throw_opponent && m->main_failed)
             return rr_unknown("ground throw character main could not execute");
         /* pl_main.c resets this after TBL_MAIN and before the action routine. */
-        if (st == RS_OK && (m->preview_jump || (m->preview_corner_whiff && m->preview_assist &&
+        if (st == RS_OK && (m->preview_jump || m->preview_drill_cmd || (m->preview_corner_whiff && m->preview_assist &&
             m->data->char_id == 0x07 && opts->assist_sp_type == 1))) {
             calc_set_discard(fighter->poisoned, calc_sym("jump_move_flag"));
             st = routine_run_work_set(m, fighter, calc_sym("jump_move_flag"), calc_int(0));
@@ -491,6 +491,10 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
                            !strcmp(entry,"pl34_sp_atck") && !strcmp(opts.assist_init,"pl34_sp_assist") :
                           !strcmp(entry,"sp_rocket") && (!opts.has_sp_type || opts.sp_type == 0) &&
                           opts.has_level && (opts.level == 0 || opts.level == 1));
+    /* s_pl39.c:drill_ck: neutral human HP+LK on the ground, special 1. */
+    bool drill_cmd = data->char_id == 0x39 && opts.preview_drill_cmd && !opts.assist_init &&
+        neutral_input && !opts.airborne && opts.has_sp_type && opts.sp_type == 1 &&
+        !strcmp(entry,"pl39_sp_atck");
     bool corner_assist = opts.assist_init &&
         ((data->char_id == 0x07 && (opts.assist_sp_type == 1 || opts.assist_sp_type == 2) && !strcmp(entry, "pl07_sp_atck")) ||
          (data->char_id == 0x16 && opts.assist_sp_type == 2 && !strcmp(entry, "pl16_sp_atck")) ||
@@ -525,7 +529,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x0c && !strcmp(entry, "sp_swing")) ||
           (data->char_id == 0x11 && (!strcmp(entry,"sp_cerberus") || !strcmp(entry,"sp_crow"))) ||
           (data->char_id == 0x2b && !strcmp(entry,"sp_hbirdie")) ||
-          king || engo || smash || cage || okite || help || explosion || rocket || timeflip ||
+          drill_cmd || king || engo || smash || cage || okite || help || explosion || rocket || timeflip ||
           (data->char_id == 0x3a && !opts.assist_init && !strcmp(entry,"sp_engo")) ||
           (data->char_id == 0x13 && !strcmp(entry, "sp_magie")) ||
           (data->char_id == 0x17 && !strcmp(entry, "sp_crackdown")) ||
@@ -670,6 +674,25 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         }
         if (st == RS_OK && (help || timeflip))
             st = routine_run_work_set(m,m->fighter,calc_sym("team_no"),calc_int(0)); /* pl_sub.c:130,149 */
+        if (st == RS_OK && m->preview_drill_cmd) {
+            /* s_pl39.c:drill_ck (sw_now_ck 0x0140 accepted, no stick bits):
+             * sw = 2 - pl_dir, dir = drill_stick_tbl[sw] - 1, refused when
+             * sw & (1 << pl_dir). Executed here for the accepted command. */
+            CalcVal pd = routine_run_work_get(m->fighter, calc_sym("pl_dir"));
+            CharPropsInts tbl = {0};
+            SrcPatchErr terr = {0};
+            if (pd.kind != CV_INT || (pd.u.i != 0 && pd.u.i != 1) ||
+                !char_props_table_values(opts.preview_source_root ? opts.preview_source_root : calc_root(),
+                                         "src/s_pl39.c", "drill_stick_tbl", &tbl, &terr) || tbl.n < 16) {
+                st = rr_unknown("Drill Claw command has unknown facing or stick table");
+            } else {
+                int64_t sw = 2 - pd.u.i, dirv = tbl.v[sw];
+                if (!dirv || (sw & (1 << pd.u.i))) st = rr_unknown("drill_ck refuses the neutral command");
+                else st = routine_run_work_set(m, m->fighter, calc_sym("dir"), calc_int(dirv - 1));
+            }
+            VEC_FREE(&tbl);
+            src_patch_err_free(&terr);
+        }
         if (st == RS_OK && rocket && opts.assist_init) {
             /* pl_sub.c:tlocal_clear and s_pl34.c:327-348. The entering
              * partner has no kick or flight palette to update. */

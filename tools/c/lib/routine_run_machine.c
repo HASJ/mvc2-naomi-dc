@@ -80,6 +80,8 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
     m->preview_source_root = opts.preview_source_root ? opts.preview_source_root : calc_root();
     m->preview_wall_action = opts.preview ? opts.preview_wall_action : 0;
     m->preview_corner_whiff = opts.preview && opts.preview_corner_whiff;
+    m->preview_drill_cmd = m->preview_corner_whiff && opts.preview_drill_cmd && data->char_id == 0x39 &&
+        !opts.assist_init && opts.has_sp_type && opts.sp_type == 1;
     m->preview_assist = opts.preview && opts.assist_init;
     if (opts.main && smap_get(funcs, opts.main, NULL)) {
         m->main = calc_sym(opts.main);
@@ -2832,6 +2834,8 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         args[0].u.work == m->fighter && m->entry && m->cur_func &&
         ((m->data->char_id == 0x07 && m->preview_assist && !strcmp(m->entry,"pl07_sp_atck") &&
           !strcmp(name,"dm00_01_set")) ||
+         (m->preview_drill_cmd && !m->preview_assist && !strcmp(m->entry,"pl39_sp_atck") &&
+          !strcmp(m->cur_func,"drill_init") && !strcmp(name,"dm00_01_set")) ||
          (m->data->char_id == 0x2d && !strcmp(m->entry,"pl2d_sp_atck") &&
           !strcmp(m->cur_func,"smash_init") && !strcmp(name,"dm00_09_set")));
     if (sm || commando_spawn || inferno_spawn || damage_spawn) {

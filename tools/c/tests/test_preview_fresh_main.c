@@ -75,6 +75,8 @@ static void test_inventory_context_guards(void)
         {0x15,4,1,"sp_okite",NULL,0,false},
         {0x17,0,1,"sp_timeflip",NULL,0,false},
         {0x30,9,0,"pl30_sp_atck","pl30_sp_assist",1,false},
+        /* the Wolverine (39) command drill needs its own preview_drill_cmd flag, which these cases leave off */
+        {0x39,1,0,"pl39_sp_atck",NULL,0,false},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         char file[32];
@@ -411,6 +413,7 @@ static void test_entry_and_input_context(void)
         {0x36,"Command Normals","Jump Down HK (high)",21,1},
         {0x37,"Command Normals","Dive Kick",32,1},
         {0x39,"Command Normals","Jump Down HK (high)",36,1},
+        {0x39,"Command Normals","Drill Claw",37,1},
         {0x39,"Normals","Stand MP",24,1}, {0x39,"Normals","Stand MK",25,1},
         {0x1c,"Specials","Mega Buster (charged)",46,1}, {0x1c,"Assists","Mega Buster",46,2},
         {0x1d,"Specials","Roll Buster",63,1}, {0x1d,"Assists","Roll Buster",63,1},
@@ -594,6 +597,21 @@ static void test_entry_and_input_context(void)
                     static const int path[]={8,14,15};
                     size_t next=0;
                     CHECK(p.corner_whiff && p.assist_attack && !p.forward);
+                    CHECK_INT_EQ(p.spans.n,21);
+                    for (size_t n=0;n<p.spans.n;n++) {
+                        const MovePreviewSpan *s=&p.spans.v[n];
+                        CHECK_INT_EQ(s->group,21);
+                        if(next && s->anim==path[next-1]) continue;
+                        CHECK(next<sizeof path/sizeof *path);
+                        if(next<sizeof path/sizeof *path) CHECK_INT_EQ(s->anim,path[next++]);
+                    }
+                    CHECK_INT_EQ(next,3);
+                }
+                if (id == 0x39 && !strcmp(m->label,"Drill Claw")) {
+                    /* s_pl39.c:drill_ck/drill_init/drill_fly/drill_fall: 21:8 -> 21:14 -> 21:15 */
+                    static const int path[]={8,14,15};
+                    size_t next=0;
+                    CHECK(p.corner_whiff && p.fresh_entry && !p.assist_attack && !p.forward);
                     CHECK_INT_EQ(p.spans.n,21);
                     for (size_t n=0;n<p.spans.n;n++) {
                         const MovePreviewSpan *s=&p.spans.v[n];

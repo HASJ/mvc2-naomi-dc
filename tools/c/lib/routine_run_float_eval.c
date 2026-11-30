@@ -511,7 +511,7 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
           !strcmp(e->m->fx->cur_file->stem,"shl3a_01")) ||
          (e->m->data->char_id == 0x34 && e->m->fx && e->m->fx->cur_file &&
           !strcmp(e->m->fx->cur_file->stem,"shl34_00")) ||
-         (e->m->data->char_id == 0x07 && e->m->fx && e->m->fx->cur_file &&
+         ((e->m->data->char_id == 0x07 || e->m->preview_drill_cmd) && e->m->fx && e->m->fx->cur_file &&
           !strcmp(e->m->fx->cur_file->stem,"dm00_01")))) return true;
     return rrf_touches_float(n, e->vars, e->tables) ||
         (e->m->preview && preview_trig_expr(n)) ||
@@ -1380,7 +1380,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
                 ((m->data->char_id == 0x34 && !strcmp(m->fx->cur_file->stem,"shl34_00")) ||
                  (m->data->char_id == 0x2b && !strcmp(m->fx->cur_file->stem,"shl2b_00")) ||
                  (m->data->char_id == 0x3a && !strcmp(m->fx->cur_file->stem,"shl3a_01")) ||
-                 (m->data->char_id == 0x07 && m->preview_assist &&
+                 (((m->data->char_id == 0x07 && m->preview_assist) || m->preview_drill_cmd) &&
                   !strcmp(m->fx->cur_file->stem,"dm00_01")) ||
                  (m->data->char_id == 0x13 && !strcmp(m->entry,"sp_magie") &&
                   !strcmp(m->fx->cur_file->stem,"shl13_00")) ||
@@ -1846,8 +1846,8 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
                                    const CalcVal *a, size_t n, CalcVal *out)
 {
     (void)self; (void)a;
-    bool drill = m->preview_corner_whiff && m->preview_assist &&
-        m->data->char_id == 0x07 && m->cur_func && !strcmp(m->cur_func,"drill_fly");
+    bool drill = m->preview_corner_whiff && m->cur_func && !strcmp(m->cur_func,"drill_fly") &&
+        ((m->preview_assist && m->data->char_id == 0x07) || m->preview_drill_cmd);
     if ((!m->preview_jump && !drill) || w != m->fighter || n != 1 ||
         !jump_field_is(w, "sjump_flag", 0) || !jump_field_is(w, "speed_up_flag", 0))
         return rr_unknown("pl_jump_move requires a modeled normal-speed jump");
@@ -1857,11 +1857,14 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
          * pl_sub.c:883-905 still applies the ordinary jump speed clamp. */
         CharPropsInts limits = {0};
         SrcPatchErr err = {0};
+        /* pl_jump_move indexes the table by pl_type * 2 (pl_sub.c:894);
+         * both drill characters have pl_type equal to their character id. */
+        size_t lim = (size_t)m->data->char_id * 2;
         bool valid = char_props_table_values(m->preview_source_root,"src/chrmove.c","jump_limit_tbl",&limits,&err) &&
-            limits.n >= 16;
+            limits.n >= lim + 2;
         if (valid) {
-            jump_lo = (float)limits.v[14] * 1.6666666f / 256.0f;
-            jump_hi = (float)limits.v[15] * 1.6666666f / 256.0f;
+            jump_lo = (float)limits.v[lim] * 1.6666666f / 256.0f;
+            jump_hi = (float)limits.v[lim + 1] * 1.6666666f / 256.0f;
             valid = jump_lo <= jump_hi;
         }
         VEC_FREE(&limits);
@@ -2054,7 +2057,7 @@ static RrStatus c_land_set(const RrCall *self, RrMachine *m, RrWork *w, const Ca
     (void)self, (void)m, (void)w, (void)a, (void)n, (void)out;
     /* Landing transfers to N_LAND, outside the selected attack's timeline. */
     if (m->preview_jump && w == m->fighter && n == 1) return RS_MOVE_END;
-    if (m->preview_corner_whiff && m->preview_assist && m->data->char_id == 0x07 &&
+    if (m->preview_corner_whiff && ((m->preview_assist && m->data->char_id == 0x07) || m->preview_drill_cmd) &&
         w == m->fighter && n == 1 && routine_run_is_work(a[0]) && a[0].u.work == w &&
         m->cur_func && !strcmp(m->cur_func,"drill_fall")) {
         /* s_pl07.c:1742-1749 has executed the ground crossing and

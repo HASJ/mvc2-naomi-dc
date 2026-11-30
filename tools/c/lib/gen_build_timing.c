@@ -1397,6 +1397,20 @@ bool gen_build_routine_run_of(const FdPlDatCharData *data, const GenState *state
         first = (FdGA){states[0].group,states[0].anim};
         goto run;
     }
+    if (opts.preview && opts.preview_fresh_entry && opts.preview_drill_cmd &&
+        data->char_id == 0x39 && !opts.airborne && !opts.assist_macro && !opts.held_switch &&
+        opts.sp_type.present && opts.sp_type.value == 1 &&
+        opts.act_st.present && opts.act_st.value == 21 &&
+        opts.routine_2.present && opts.routine_2.value == 0 &&
+        n_states == 1 && !states[0].effect && states[0].group == 21 && states[0].anim == 8) {
+        /* The command recipe has no special setter metadata. Execute the
+         * public dispatcher after drill_ck's acceptance (s_pl39.c:161-190). */
+        cs = load_char_src(0x39);
+        entry = calc_sym("pl39_sp_atck");
+        if (!cs || !smap_get(&cs->src->funcs, entry, NULL)) return false;
+        first = (FdGA){21,8};
+        goto run;
+    }
     if (opts.preview && opts.preview_throw_opponent) {
         if (n_states || (!(opts.airborne==0 && routine_run_command_throw_supported(data->char_id,
                           opts.preview_throw_button,opts.preview_throw_no)) && !(opts.airborne ?
@@ -1717,6 +1731,7 @@ run:
     rro.preview_wall_action = opts.preview_wall_action;
     rro.preview_corner_whiff = opts.preview_corner_whiff;
     rro.preview_zangief_mecha = opts.preview_zangief_mecha;
+    rro.preview_drill_cmd = opts.preview_drill_cmd;
     rro.preview_wall_height = wall_height;
     rro.preview_wall_timer = wall_timer;
     rro.preview_source_root = gen_build_src_root();
@@ -2004,6 +2019,18 @@ run:
                     if (data->char_id == 0x07 && opts.preview_corner_whiff &&
                         opts.assist_macro && !strcmp(opts.assist_macro,"pl07_sp_drill") &&
                         opts.assist_personal == 2 && first.group == 21 && first.anim == 9 &&
+                        out->states.n == first_state + 3 &&
+                        out->states.v[first_state].group == 21 && out->states.v[first_state].anim == 8 &&
+                        s->group == 21 && prev->group == 21 &&
+                        ((s->anim == 14 && prev->anim == 8) ||
+                         (last && s->anim == 15 && prev->anim == 14))) continue;
+                    /* s_pl39.c:drill_init/drill_fly/drill_fall: the neutral
+                     * command selects direction 2 (14 = 2*2+10), whose
+                     * no-contact fall plays 15 (char_no.b.no + 1). The row
+                     * lists only the ground startup 21:8. */
+                    if (data->char_id == 0x39 && opts.preview_corner_whiff && opts.preview_drill_cmd &&
+                        !opts.assist_macro && !strcmp(entry,"pl39_sp_atck") &&
+                        first.group == 21 && first.anim == 8 &&
                         out->states.n == first_state + 3 &&
                         out->states.v[first_state].group == 21 && out->states.v[first_state].anim == 8 &&
                         s->group == 21 && prev->group == 21 &&
