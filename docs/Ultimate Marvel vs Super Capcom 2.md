@@ -29,6 +29,7 @@ Checklists marked with...
 | 0.6.70 | Speed and optimization research |
 | 0.7 | All characters modified |
 | 0.8 | All assists rebalanced |
+| 0.8.50 | An adaptable AI that learns the game |
 | 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists; all remaining Python tools ported to C |
 | 1.0 | The game's UI/UX completely redone, with the options, such as netplay and graphical options, integrated |
 | 1.1 | Versus CPU improvements and survival mode |
@@ -338,6 +339,14 @@ Deferred from v0.6.50 on 2026-11-26: it comes after the tools and the move edito
 # v0.8: All assists rebalanced
 
 - [] Rebalance the assists of every character (α/β/γ)
+
+# v0.8.50: Adaptable AI
+
+- [] An adaptable AI that learns the game itself
+  - [] Learns how to combo
+  - [] Finds new combos
+  - [] Invents new strategies for teams whose assists are picked at random
+  - [] Plays well enough to compete at a high level
 
 # v0.9: Hidden custom assist type and remaining tools ported to C
 
