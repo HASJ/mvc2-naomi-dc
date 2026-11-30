@@ -39,6 +39,10 @@ static const struct {
     {0x15,"Hypers","Shokubutsu no Okite",156,9,22,{{3,0},{4,140}},2},
     {0x30,"Assists","Burrowing Coil (L)",48,14,21,{{61,0},{62,40}},2},
     {0x17,"Hypers","Time Flip",106,20,22,{{6,0}},1},
+    /* shl14_01.c: the staff head's own fall and landing run for real; the master holds no hit stop (s_pl14.c:1657-1679) */
+    {0x14,"Hypers","Tenchi Tsuukan",154,12,22,{{0,0},{1,1}},2},
+    /* s_pl2f.c:1019-1043: raimei_move runs shl2f_02_start's 24 works (shl2f_02.c:66-91); the master reads none of them */
+    {0x2f,"Hypers","Raimeiken",192,43,21,{{4,0},{5,174}},2},
 };
 
 static void test_inventory_context_guards(void)
@@ -66,6 +70,7 @@ static void test_inventory_context_guards(void)
         {0x0a,0,0,"sp_shungoku","pl0a_sp_assist",0,false},
         {0x14,0,0,"sp_enou",NULL,0,false},
         {0x14,0,0,"sp_pow","pl14_sp_assist",0,false},
+        {0x14,0,0,"sp_tenchi","pl14_sp_assist",0,false},
         {0x24,0,0,"sp_killerbee",NULL,0,false},
         {0x26,0,0,"sp_field",NULL,0,false},
         {0x26,0,0,"sp_crusher","pl26_sp_assist",0,false},
@@ -139,6 +144,9 @@ static void test_typed_row_guards(void)
         {0x26,0x26,"sp_crusher",1,true},
         {0x0a,0x0a,"sp_shungoku",1,true},
         {0x14,0x14,"sp_pow",0,false},       /* no corner scenario: the run has no held state to read */
+        {0x14,0x0b,"sp_tenchi",0,true},     /* Tenchi Tsuukan: another character, in the air, without the scenario */
+        {0x14,0x14,"sp_tenchi",1,true},
+        {0x14,0x14,"sp_tenchi",0,false},
         {0x26,0x26,"sp_crusher",0,false},
         {0x0a,0x0a,"sp_shungoku",0,false},
     };
@@ -175,6 +183,8 @@ static void test_typed_row_guards(void)
 
 typedef struct { int id; const char *category, *label; } TypedRow;
 
+/* Set by a test to run a character's rows as if they belonged to another character id. */
+static int typed_row_char_override = -1;
 static bool build_typed_row(const TypedRow *row, MovePreview *p)
 {
     bool ok = false;
@@ -190,6 +200,7 @@ static bool build_typed_row(const TypedRow *row, MovePreview *p)
     CHECK(editor_data_build_editor_moves(test_root(),row->id,&cd,cat,NULL,NULL,&moves,&err));
     free(err);
     FdPlDatCharData data = {0}; frame_data_from_char_data(row->id,&cd,&data);
+    if (typed_row_char_override >= 0) data.char_id = typed_row_char_override;
     int found = 0;
     for (size_t i = 0; i < moves.n; i++) {
         const EdMove *m = &moves.v[i];
@@ -237,6 +248,22 @@ static void test_rogue_typed_rows(void)
     const TypedRow row = {0x0a,"Normals","Stand HP"};
     CHECK(build_typed_row(&row,&other));
     CHECK_INT_EQ(other.total,48);
+    move_preview_free(&other);
+}
+
+/* Raimeiken's constructor runs only for character 2f's own sp_raimei: the same rows under another id have no
+ * shl2f_02_start to hold, so the run stops at the call as before. */
+static void test_raimeiken_constructor_scope(void)
+{
+    const TypedRow row = {0x2f,"Hypers","Raimeiken"};
+    MovePreview p = {0};
+    CHECK(build_typed_row(&row,&p));
+    CHECK_INT_EQ(p.total,192);
+    move_preview_free(&p);
+    typed_row_char_override = 0x0b;
+    MovePreview other = {0};
+    CHECK(!build_typed_row(&row,&other));
+    typed_row_char_override = -1;
     move_preview_free(&other);
 }
 
@@ -537,7 +564,7 @@ static void test_entry_and_input_context(void)
                 MovePreviewStatus status = move_preview_build_editor_status(test_root(),test_root(),&data,m,&p,&reason);
                 if (reason) fprintf(stderr,"%02x %s: %s\n",id,m->label,reason);
                 CHECK_INT_EQ(status,MOVE_PREVIEW_MODELED);
-                CHECK(!p.forward && p.corner_whiff == (id != 0x1c && id != 0x1d && id != 0x30));
+                CHECK(!p.forward && p.corner_whiff == (id != 0x1c && id != 0x1d && id != 0x30 && id != 0x2f));
                 CHECK(p.assist_attack == !strcmp(m->category,"Assists"));
                 CHECK_INT_EQ(p.total,inventory_routes[k].ticks);
                 CHECK_INT_EQ(p.spans.n,inventory_routes[k].spans);
@@ -817,6 +844,7 @@ void suite_preview_fresh_main(void)
     test_entry_and_input_context();
     test_inventory_context_guards();
     test_typed_row_guards();
+    test_raimeiken_constructor_scope();
     test_rogue_typed_rows();
     test_killer_bee_stays_unmodeled();
     test_mystic_smash_homing();

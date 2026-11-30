@@ -484,6 +484,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     bool explosion = data->char_id == 0x26 && !opts.assist_init &&
         !strcmp(entry,"sp_explosion") && opts.has_sp_type && opts.sp_type == 15;
     bool pow = data->char_id == 0x14 && !opts.assist_init && !strcmp(entry,"sp_pow");
+    /* Tenchi Tsuukan (s_pl14.c sp_tenchi): grounded point command, same camera/ground context as Pow. */
+    bool tenchi = data->char_id == 0x14 && !opts.assist_init && !strcmp(entry,"sp_tenchi");
     bool timeflip = data->char_id == 0x17 && !opts.assist_init && neutral_input &&
         !strcmp(entry,"sp_timeflip") && opts.has_sp_type && opts.sp_type == 1;
     bool rocket = data->char_id == 0x34 && neutral_input &&
@@ -534,7 +536,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
           (data->char_id == 0x13 && !strcmp(entry, "sp_magie")) ||
           (data->char_id == 0x17 && !strcmp(entry, "sp_crackdown")) ||
           (data->char_id == 0x24 && !strcmp(entry, "sp_hooligan")) ||
-          pow ||
+          pow || tenchi ||
           (data->char_id == 0x26 && (!strcmp(entry,"sp_head") || !strcmp(entry,"sp_crusher") || !strcmp(entry,"sp_skull") || !strcmp(entry,"sp_warp"))) ||
           (data->char_id == 0x31 && !strcmp(entry,"sp_tele")) ||
           (data->char_id == 0x29 && !strcmp(entry, "sp_headcrush")) ||
@@ -664,7 +666,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
         if (data->char_id == 0x0e || data->char_id == 0x0b || data->char_id == 0x0c ||
             data->char_id == 0x11 || data->char_id == 0x3a || data->char_id == 0x2b ||
-            cage || okite || help || explosion || rocket || pow || timeflip) {
+            cage || okite || help || explosion || rocket || pow || tenchi || timeflip) {
             /* Side zero and unit scale at entry, including the partner landing
              * (pl_sub.c:128,206,384; pl_team.c:984; pl_main.c:1673). */
             if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.z", calc_f32(0.0f));

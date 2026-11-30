@@ -535,6 +535,8 @@ const RrShotSrc *routine_run_shot_src(const char *stem)
     }
     /* shl14_02.c:17-18: the shot's move step is a statement macro, not a routine. */
     if (!strcmp(stem, "shl14_02")) text = routine_run_expand_stmt_macro(text, "SHL14_02_MOVE");
+    /* shl14_01.c:21-23: Tenchi Tsuukan's staff move step is the same kind of statement macro. */
+    if (!strcmp(stem, "shl14_01")) text = routine_run_expand_stmt_macro(text, "SHL14_01_MOVE");
     src = util_xmalloc(sizeof *src);
     src->funcs = csrc_parse_functions(text);
     smap_init(&src->tabs);

@@ -553,6 +553,7 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         !strcmp(f->stem,"shl11_00") || !strcmp(f->stem,"shl3a_01") || !strcmp(f->stem,"shl2b_00") ||
         (m->entry && ((!strcmp(m->entry,"sp_explosion") && !strcmp(f->stem,"shl26_00")) ||
                       (m->data->char_id == 0x14 && !strcmp(m->entry,"sp_pow") && !strcmp(f->stem,"shl14_02")) ||
+                      (m->data->char_id == 0x14 && !strcmp(m->entry,"sp_tenchi") && !strcmp(f->stem,"shl14_01")) ||
                       (!strcmp(m->entry,"help_main") && !strcmp(f->stem,"shl20_01"))))))
         rrf_fset(m,ew,"pos.z",calc_f32(0.0f)); /* hit_work.c:93 */
     bool rocket = m->preview_corner_whiff && m->data->char_id == 0x34 &&

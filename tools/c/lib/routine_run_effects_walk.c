@@ -314,10 +314,16 @@ RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const Ca
 RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
 {
     (void)self;
-    if (n != 1 || !is_effect_work(args[0]) || !m->preview_corner_whiff ||
+    /* shl34_00 (Rocket Punch, size 32 by 32) and shl14_01.c:60-100 (Tenchi Tsuukan's parts, size 48 by 48). */
+    bool tenchi = n == 1 && m->preview_corner_whiff && m->data->char_id == 0x14 && m->entry &&
+        !strcmp(m->entry,"sp_tenchi") && m->fx && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem,"shl14_01") && is_effect_work(args[0]) && !strcmp(args[0].u.work->fx->stem,"shl14_01");
+    int expect = tenchi ? 48 : 32;
+    if (!tenchi && (n != 1 || !is_effect_work(args[0]) || !m->preview_corner_whiff ||
         m->data->char_id != 0x34 || !m->fx || !m->fx->cur_file ||
-        strcmp(m->fx->cur_file->stem,"shl34_00") || strcmp(w->fx->stem,"shl34_00"))
+        strcmp(m->fx->cur_file->stem,"shl34_00") || strcmp(w->fx->stem,"shl34_00")))
         return rr_unknown("a call the run does not model: scr_in_y_ck");
+    if (tenchi) w = args[0].u.work;
     CalcVal y = rrf_fget(m,w,"pos.y"), z = rrf_fget(m,w,"pos.z");
     CalcVal scale = rrf_fget(m,w,"scale.y");
     CalcVal master_y = rrf_fget(m,m->fighter,"pos.y");
@@ -326,7 +332,7 @@ RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const Ca
     if (y.kind != CV_F32 || !(y.u.f >= -30000.0f && y.u.f <= 30000.0f) ||
         !routine_run_val_eq(z,calc_f32(0.0f)) || !routine_run_val_eq(scale,calc_f32(1.0f)) ||
         !routine_run_val_eq(master_y,calc_f32(0.0f)) ||
-        !routine_run_val_eq(top,calc_int(32)) || !routine_run_val_eq(bottom,calc_int(32)) ||
+        !routine_run_val_eq(top,calc_int(expect)) || !routine_run_val_eq(bottom,calc_int(expect)) ||
         calc_set_has(w->poisoned,calc_sym("size_top")) || calc_set_has(w->poisoned,calc_sym("size_bottom")) ||
         calc_set_has(w->poisoned,calc_sym("master_w")) ||
         !routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(m->fighter)))

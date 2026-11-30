@@ -2473,6 +2473,9 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "pl_shadow_set") &&
         n == 1 && routine_run_is_work(args[0]) && args[0].u.work->fx &&
         (!strcmp(m->fx->cur_file->stem, "shl03_02") ||
+         /* shl14_01.c:173: Tenchi Tsuukan's staff head only sets its own shadow sprite. */
+         (m->data->char_id == 0x14 && m->entry && !strcmp(m->entry,"sp_tenchi") &&
+          !strcmp(m->fx->cur_file->stem,"shl14_01") && !strcmp(m->fx->cur_file->stem,args[0].u.work->fx->stem)) ||
          (m->preview_corner_whiff && !strcmp(m->fx->cur_file->stem,args[0].u.work->fx->stem) &&
           ((m->data->char_id == 0x11 && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
            (m->data->char_id == 0x2b && !strcmp(m->fx->cur_file->stem,"shl2b_00")) ||
@@ -2828,6 +2831,11 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     bool inferno_spawn = m->preview && m->data->char_id == 0x35 &&
         !strcmp(name, "shl35_03_start") && n == 1 &&
         routine_run_is_work(args[0]) && args[0].u.work == m->fighter;
+    /* shl2f_02_start (shl2f_02.c:66-91) is Raimeiken's constructor: 24 effect works from eight Rnd()-chosen
+     * rows. The master's own timeline never reads them; run it through the effect dispatcher. */
+    bool raimei_spawn = m->preview && m->data->char_id == 0x2f && m->entry &&
+        !strcmp(m->entry,"sp_raimei") && !strcmp(name, "shl2f_02_start") && n == 1 &&
+        routine_run_is_work(args[0]) && args[0].u.work == m->fighter;
     /* Execute reviewed damage-work constructors and their actual list
      * lifecycle. Only these two source files are supported here. */
     bool damage_spawn = m->preview_corner_whiff && n == 1 && routine_run_is_work(args[0]) &&
@@ -2838,7 +2846,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
           !strcmp(m->cur_func,"drill_init") && !strcmp(name,"dm00_01_set")) ||
          (m->data->char_id == 0x2d && !strcmp(m->entry,"pl2d_sp_atck") &&
           !strcmp(m->cur_func,"smash_init") && !strcmp(name,"dm00_09_set")));
-    if (sm || commando_spawn || inferno_spawn || damage_spawn) {
+    if (sm || commando_spawn || inferno_spawn || raimei_spawn || damage_spawn) {
         PyReMatch *stem_m;
         RrSpawn sp = {m->tick, name};
         RrWork *stub;

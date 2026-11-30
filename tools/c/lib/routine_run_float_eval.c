@@ -60,6 +60,11 @@ static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
 
 static bool rocket_work_float(const RrMachine *m, CalcVal obj, const char *name)
 {
+    /* shl14_01.c:12-17: the Float ground_y of Tenchi Tsuukan's SHL14_01_LOCAL_W (obj_flag overlay). */
+    if (m->preview_corner_whiff && m->data->char_id == 0x14 && m->entry && !strcmp(m->entry,"sp_tenchi") &&
+        m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl14_01") &&
+        obj.kind == CV_LOCAL && obj.u.local->work != m->fighter && !strcmp(name,"ground_y"))
+        return true;
     return m->preview_corner_whiff && m->data->char_id == 0x34 &&
            m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl34_00") &&
            obj.kind == CV_LOCAL && obj.u.local->work != m->fighter &&
@@ -199,7 +204,37 @@ static StrMap effect_int_struct(const RrxFile *effect, const CFunc *fn, const ch
     const bool beat = !strcmp(effect->stem,"shl1c_08") && !strcmp(fn->name,"shl1c_08_init");
     const bool rocket_trail = !strcmp(effect->stem,"shl34_00") &&
         (!strcmp(fn->name,"shl34_00_link_init") || !strcmp(fn->name,"shl34_00_trail_move"));
-    if (!silhouette && !rocket && !shield && !rocket_trail && !beat) return result;
+    const bool tenchi_part = !strcmp(effect->stem,"shl14_01") && !strcmp(fn->name,"shl14_01_fall");
+    if (!silhouette && !rocket && !shield && !rocket_trail && !beat && !tenchi_part) return result;
+    if (tenchi_part) {
+        /* shl14_01.c:9-12,18-24: a part's offset on the head, Sint16 x and y per part number. */
+        PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL14_01_DATA\\s*\\{\\s*Sint16\\s+x\\s*,\\s*y\\s*;\\s*\\}\\s*SHL14_01_DATA\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
+        if (!decl) return result;
+        pyre_match_free(decl);
+        PyReMatch *table = pyre_search(pyre_cached("const\\s+SHL14_01_DATA\\s+(shl14_01_tbl\\s*\\[\\s*15\\s*\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),effect->stripped,0,PYRE_END);
+        if (!table) return result;
+        char *initializer = pyre_m_group(table,1);
+        pyre_match_free(table);
+        StrList names = {0};
+        strlist_push(&names,"x");
+        strlist_push(&names,"y");
+        smap_init(&structs);
+        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
+        StrBuf declaration;
+        sb_init(&declaration);
+        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
+        result = rrf_tables_in(declaration.s,&structs);
+        SmapVal value;
+        if (smap_get(&result,"shl14_01_tbl",&value)) {
+            RrfTableList *list = value.p;
+            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = 16;
+        }
+        sb_free(&declaration);
+        smap_free(&structs);
+        strlist_free(&names);
+        free(initializer);
+        return result;
+    }
     if (beat) {
         PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL1C_08_DATA\\s*\\{\\s*Sint8\\s+order\\s*;\\s*Uint8\\s+char_no\\s*;\\s*\\}\\s*SHL1C_08_DATA\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
         if (!decl) return result;
@@ -350,6 +385,9 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
           (cid == 0x1c || cid == 0x1d)) ||
          (!strcmp(fn->name,"pls0e_01_init") && !strcmp(m->fx->cur_file->stem,"pls0e_01")) ||
          (!strcmp(fn->name,"pls08_00_init") && !strcmp(m->fx->cur_file->stem,"pls08_00")) ||
+         (cid == 0x14 && !strcmp(fn->name,"shl14_01_fall") && !strcmp(m->fx->cur_file->stem,"shl14_01")) ||
+         /* shl2c_03.c:10-12: Hyper Grav's four-magnet start offsets, a file-scope table. */
+         (cid == 0x2c && !strcmp(fn->name,"shl2c_03_main") && !strcmp(m->fx->cur_file->stem,"shl2c_03")) ||
          ((!strcmp(fn->name,"ef_rafale_reach") || !strcmp(fn->name,"ef_rafale_back") ||
            !strcmp(fn->name,"ef_rafale_link_start") || !strcmp(fn->name,"ef_rafale_link_keep") ||
            !strcmp(fn->name,"ef_magie_burst")) &&
@@ -408,6 +446,10 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
         if (smap_get(&cached->effect, "pls08_00_spd_tbl", &v)) {
             const RrfTableList *l = v.p;
             if (l->n == 1) smap_set(hit, "pls08_00_spd_tbl", smap_val_p(l->v[0]));
+        }
+        if (smap_get(&cached->effect, "shl2c_03_pos_tbl", &v)) {
+            const RrfTableList *l = v.p;
+            if (l->n == 1) smap_set(hit, "shl2c_03_pos_tbl", smap_val_p(l->v[0]));
         }
         if (smap_get(&cached->effect, "shl13_00_ofs", &v)) {
             const RrfTableList *l = v.p;
@@ -1023,7 +1065,17 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         if ((st = rrf_literal(name[4] == 'X' ? "1.6666666f" : "2.142857f", &k)) != RS_OK) return st;
         return rrf_arith("*", v, k, out);
     }
-    if ((smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL)) ||
+    /* land_dust.c:230-238: with no = -1 land_dust_set only allocates four W_EF dust works at the point
+     * (no land_flag, no vibration); shl14_01.c:264 passes -1. It writes nothing of the fighter. */
+    bool tenchi_dust = m->preview && !strcmp(name, "land_dust_set") && n->n == 2 && m->data->char_id == 0x14 &&
+        m->entry && !strcmp(m->entry,"sp_tenchi") && m->fx && m->fx->cur_file &&
+        !strcmp(m->fx->cur_file->stem,"shl14_01");
+    if (tenchi_dust) {
+        CalcVal no;
+        if ((st = fe_ev(e, n->items[1], &no)) != RS_OK) return st;
+        tenchi_dust = no.kind == CV_INT && no.u.i == -1;
+    }
+    if ((smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL)) || tenchi_dust ||
         (m->preview && !strcmp(name, "dust_ofs_set") && n->n == 4)) {
         for (size_t i = 0; i < n->n; i++)
             if ((st = routine_run_skippable(n->items[i])) != RS_OK) return st;
