@@ -59,6 +59,8 @@ static Uint16 com_formation_a[] = { 3, COM_GROUND, pl05_sp_formation_a, 0, KEY_D
 static Uint16 com_formation_b[] = { 32, 0, pl05_sp_formation_b, 0, KEY_BACK, KEY_FORWARD, KEY_PUNCH } ;	/* Formation B */
 static Uint16 com_formation_c[] = { 32, COM_GROUND, pl05_sp_formation_c, 0, KEY_BACK, KEY_FORWARD, KEY_KICK } ;	/* Formation C */
 static Uint16 com_kabe[] = { 3, COM_GROUND, pl05_sp_kabe, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Kabe Hari Tsuki */
+/* the same from the Formation B robot launch (COM_FREE: the launch is a special move, which sp_ok_ck refuses) */
+static Uint16 com_kabe_front[] = { 3, COM_GROUND | COM_FREE, pl05_sp_kabe, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;
 static Uint16 com_ragnarok[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl05_sp_ragnarok, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Ragnarok */
 static Uint16 com_legion[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl05_sp_legion, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Legion */
 static Uint16 com_ouroboros[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl05_sp_ouroboros, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Ouroboros */
@@ -253,7 +255,13 @@ static Uint8 warp_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 kabe_ck( PLAYER_WORK *pl_w )
 {
-	if( !com_nml_ck( pl_w, com_kabe, &pl_w->com_w7 ) ) return 0 ;
+	PL05_LOCAL_W *lw = ( PL05_LOCAL_W * )pl_w->tlocal ;
+	/* the robot launch (Formation B again) can be cancelled into it, once the robot is off, to the wall he faces */
+	Uint8 front = pl_w->act_st == N_SPECIAL && pl_w->pl_sp_type == pl05_sp_formation_b_shot && lw->robot_go_flag
+	 && pl_w->routine_1 == PL_NORM && pl_w->pl_stance != STANCE_AIR && !pl_w->sp_ng_timer && !pl_w->atck_ng_timer ;
+
+	if( !com_nml_ck( pl_w, front ? com_kabe_front : com_kabe, &pl_w->com_w7 ) ) return 0 ;
+	lw->kabe_front_flag = front ;
 	com_sw_set( pl_w, &pl_w->com_w7 ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -1638,7 +1646,12 @@ static void warp_in( PLAYER_WORK *pl_w )
 			pl_jump_ret( pl_w ) ;
 			return ;
 		}
-		pl_char_set( pl_w, Char_Special, 4 ) ;
+		/* the kick warps reappear facing the opponent and steer and act in the air like a super jump's fall */
+		pl_w->sjump_flag = 2 ;
+		pl_w->sjump_cnt = 7 ;
+		pl_w->hop_stop_cnt = 0 ;
+		pl_w->hop_active = 0 ;
+		pl_jump_ret( pl_w ) ;
 	}
 }
 
@@ -1939,7 +1952,8 @@ static void kabe_init( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 	lw->pl05_wall_flag = 0 ;
 	lw->pl05_wall_flag1 = 0 ;
 	lw->wall_cnt = 2 ;
-	x = pl_w->pl_dir ? scr_work.eye[0].x + -333.33334f : scr_work.eye[0].x + 333.33334f ;
+	/* the wall behind him, or the one he faces when it comes from the Formation B launch */
+	x = ( pl_w->pl_dir ^ lw->kabe_front_flag ) ? scr_work.eye[0].x + -333.33334f : scr_work.eye[0].x + 333.33334f ;
 	pl_w->spd.x = ( x - pl_w->pos.x ) / 32.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->spd.y = pl_w->atck_level ? DOT_Y( 10.0f ) : DOT_Y( 6.0f ) ;
@@ -1965,8 +1979,13 @@ static void kabe_jump( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 		return ;
 	}
 	if( --pl_w->timer0 >= 0 ) return ;
-	if( !( pl_w->wall_flag & ( pl_w->pl_dir + 1 ) ) ) return ;
+	if( !( pl_w->wall_flag & ( ( pl_w->pl_dir ^ lw->kabe_front_flag ) + 1 ) ) ) return ;
 	pl_w->routine_2 ++ ;
+	if( lw->kabe_front_flag ){
+		/* on the wall he faced, he hangs facing the stage */
+		pl_w->pl_dir ^= 1 ;
+		pl_w->disp_dir = pl_w->pl_dir ;
+	}
 	dm00_00_set( pl_w ) ;
 	SCR_EXCEP_SET ;
 	if( pl_w->target_w->pl_type == PL_ABYSS3 ) scr_excep_set( pl_w, 1, 13 ) ;
@@ -3122,8 +3141,10 @@ static void vajra_in( PLAYER_WORK *pl_w );
 static void vajra_dive( PLAYER_WORK *pl_w );
 static void vajra_land( PLAYER_WORK *pl_w );
 
+static Uint8 vajra_block_jump_ck( PLAYER_WORK *pl_w );
+
 /*==============================================================*/
-/*			Vajra: a leap back, a warp above the far side,		*/
+/*			Vajra: a leap back, a warp above the opponent,		*/
 /*			and a dive back down								*/
 /*==============================================================*/
 static void sp_vajra( PLAYER_WORK *pl_w )
@@ -3132,6 +3153,7 @@ static void sp_vajra( PLAYER_WORK *pl_w )
 		vajra_init, vajra_start, vajra_jump, vajra_out, vajra_in, vajra_dive, vajra_land,
 	} ;
 
+	if( vajra_block_jump_ck( pl_w ) ) return ;
 	vajra_jmp[pl_w->routine_2]( pl_w ) ;
 }
 
@@ -3195,6 +3217,26 @@ static void vajra_jump( PLAYER_WORK *pl_w )
 	pl_char_set( pl_w, Char_Special, 35 ) ;
 }
 
+/*==============================================================*/
+/*			Where Vajra reappears: over the opponent's x. The	*/
+/*			heavy kick and the assist follow his height too,	*/
+/*			wherever he is (off the top of the screen as well);	*/
+/*			the light kick follows only up to a normal jump's	*/
+/*			height, and a variable counter keeps the ground		*/
+/*==============================================================*/
+#define	VAJRA_LK_FOLLOW_Y	DOT_Y( 120.0f )
+
+static void vajra_home_set( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *tw = pl_w->target_w ;
+	Float height = tw->pos.y - pl_w->ground_y ;
+
+	pl_w->pos.x = tw->pos.x ;
+	if( height < 0.0f || pl_w->team_type == 3 ) height = 0.0f ;
+	else if( !pl_w->atck_level && pl_w->team_type != 8 && height > VAJRA_LK_FOLLOW_Y ) height = VAJRA_LK_FOLLOW_Y ;
+	pl_w->pos.y = pl_w->ground_y + height ;
+}
+
 /*--------------------------------------------------------------*/
 static void vajra_out( PLAYER_WORK *pl_w )
 {
@@ -3205,9 +3247,7 @@ static void vajra_out( PLAYER_WORK *pl_w )
 	pl_w->spd.y += pl_w->acc.y ;
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_2 ++ ;
-		if( pl_w->team_type == 8 || pl_w->team_type == 3 ) pl_w->pos.x = pl_w->target_w->pos.x ;
-		else pl_w->pos.x = scr_work.eye[0].x + ( pl_w->atck_level ? 640.0f : DOT_X( 128.0f ) ) + -320.0f ;
-		pl_w->pos.y = pl_w->ground_y ;
+		vajra_home_set( pl_w ) ;
 		shl05_05_set( pl_w, 1 ) ;
 		pl_w->pos.x += pl_w->pl_dir ? -DOT_X( 80.0f ) : DOT_X( 80.0f ) ;
 		pl_w->pos.y += DOT_Y( 160.0f ) ;
@@ -3249,6 +3289,37 @@ static void vajra_dive( PLAYER_WORK *pl_w )
 static void vajra_land( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			The light kick Vajra, once blocked, cancels into	*/
+/*			a jump that steers like a super jump but rises no	*/
+/*			higher than a normal one (up on the stick)			*/
+/*==============================================================*/
+#define	VAJRA_BLOCK_JUMP_SPD_Y	DOT_Y( 8.5f )
+
+static Uint8 vajra_block_jump_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->routine_2 < 5 || pl_w->team_type == 3 || pl_w->team_type == 8 ) return 0 ;
+	if( !pl_w->atck_pk || pl_w->atck_level ) return 0 ;
+	if( ( pl_w->hit_flag & ( HR_HIT | HR_GUARD ) ) != ( HR_HIT | HR_GUARD ) ) return 0 ;
+	if( !( pl_w->pl_sw_new & KEY_UP ) ) return 0 ;
+	if( pl_w->target_w->fly_screen_flag ) return 0 ;
+	pl_w->jump_dir = ( pl_w->pl_sw_new & KEY_FORWARD ) ? 0 : ( pl_w->pl_sw_new & KEY_BACK ) ? 1 : -1 ;
+	pl_w->pl_stance = STANCE_AIR ;
+	pl_w->sjump_flag = 1 ;
+	pl_jump_spd_set( pl_w ) ;
+	pl_w->spd.y = VAJRA_BLOCK_JUMP_SPD_Y ;
+	pl_w->hop_stop_cnt = 0 ;
+	pl_w->hop_active = 0 ;
+	pl_w->sjump_cnt = 0 ;
+	pl_w->jump_hit_flag = 0 ;
+	pl_w->jump_com_cnt = 0 ;
+	pl_w->jump_dash_cnt = 0 ;
+	pl_w->air_jump_cnt = 0 ;
+	pl_w->jump_atk_cnt = JATK_ONE ;
+	pl_sjump_ret( pl_w ) ;
+	return 1 ;
 }
 
 static void formation_c_init( PLAYER_WORK *pl_w );

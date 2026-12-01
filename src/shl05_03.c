@@ -256,6 +256,8 @@ static void shl05_03_bird_fly( PLAYER_WORK *ew )
 {
 	VEC3 pos ;
 
+	/* the heavy kick's bird is timed to be over the opponent when the timer runs out: it re-aims at where he stands each frame */
+	if( ew->atck_level && ew->master_w->target_w ) ew->spd.x = ( ew->master_w->target_w->pos.x - ew->pos.x ) / ( Float )ew->timer0 ;
 	ew->pos.x += ew->spd.x ;
 	ew->spd.x += ew->acc.x ;
 	ew->pos.y += ew->spd.y ;
