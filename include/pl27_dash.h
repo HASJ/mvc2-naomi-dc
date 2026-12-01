@@ -11,7 +11,8 @@
 #define	PL27_DASH_GUARD_MAX		1	/* dash cancels a guard string */
 
 /* what a dash cancel is counted under */
-#define	PL27_DASH_FREE		0	/* neither: no limit, the price on hit */
+#define	PL27_DASH_FREE		0	/* neither (a Hadouken before its shot touches): the price on hit; counted in free_cnt until
+								   its shot starts a combo or a guard string, which takes it, or is gone, which drops it */
 #define	PL27_DASH_COMBO		1	/* the combo under way */
 #define	PL27_DASH_GUARD		2	/* the guard string under way */
 
@@ -34,11 +35,45 @@ static int pl27_dash_ok( int kind, int combo_cnt, int guard_cnt )
 	return 1 ;
 }
 
-/* Counts a dash cancel of this kind. */
-static void pl27_dash_add( int kind, unsigned char *combo_cnt, unsigned char *guard_cnt )
+/* Counts a dash cancel of this kind. One counted under neither (a Hadouken cancelled before its shot touches)
+   goes into free_cnt, which pl27_dash_free_ck moves to the combo or the guard string its shot starts. */
+static void pl27_dash_add( int kind, unsigned char *combo_cnt, unsigned char *guard_cnt, unsigned char *free_cnt )
 {
 	if( kind == PL27_DASH_GUARD ) ( *guard_cnt ) ++ ;
 	else if( kind == PL27_DASH_COMBO ) ( *combo_cnt ) ++ ;
+	else ( *free_cnt ) ++ ;
+}
+
+/* what pl27_dash_free_ck did */
+#define	PL27_FREE_NONE		0	/* nothing: no dash cancel waiting, or the shot is still out with nothing under way */
+#define	PL27_FREE_GUARD		1	/* the waiting dash cancels went into the guard string under way */
+#define	PL27_FREE_COMBO		2	/* ... into the combo under way */
+#define	PL27_FREE_OFF		3	/* ... dropped: the shot is gone and it started neither */
+
+/* Once a frame: what happens to the dash cancels counted under neither (free_cnt) that wait to see what their
+   shot starts. guard_on: the opponent is in guard stun. combo_on: a combo of Ken's is under way. shot_on: a
+   shot of his is out. A guard string under way takes them (the guard string comes before the combo, as in
+   pl27_dash_kind), else a combo under way, else they are dropped once no shot of his is out, else they wait.
+   Returns which of these happened, 0 for none. The price was set when each was made: only the count moves. */
+static int pl27_dash_free_ck( int combo_on, int guard_on, int shot_on, unsigned char *free_cnt,
+  unsigned char *combo_cnt, unsigned char *guard_cnt )
+{
+	if( !*free_cnt ) return PL27_FREE_NONE ;
+	if( guard_on ){
+		*guard_cnt += *free_cnt ;
+		*free_cnt = 0 ;
+		return PL27_FREE_GUARD ;
+	}
+	if( combo_on ){
+		*combo_cnt += *free_cnt ;
+		*free_cnt = 0 ;
+		return PL27_FREE_COMBO ;
+	}
+	if( !shot_on ){
+		*free_cnt = 0 ;
+		return PL27_FREE_OFF ;
+	}
+	return PL27_FREE_NONE ;
 }
 
 /* The gauge points a dash cancel of this kind costs, out of a hyper or out of a special. Only a special costs

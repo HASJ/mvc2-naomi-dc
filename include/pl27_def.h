@@ -49,6 +49,8 @@ typedef struct PL27_LOCAL_W {
 	Uint8	dash_combo_cnt;	/* dash cancels out of specials and hypers in the combo under way (pl27_dash.h) */
 	Uint8	dash_guard_cnt;	/* and in the guard string under way */
 	Uint8	sp_hit_end;	/* Shouryuuken HP: its second hit has been set up (56 on the ground, 57 in the air): ends the dash cancel window */
+	Uint8	dash_free_cnt;	/* dash cancels counted under neither (a Hadouken cancelled before its shot touched) that wait to see what the shot starts: pl27_dash_free_ck moves them to the combo or guard string, or drops them */
+	Uint8	air_shot_cnt;	/* air Hadoukens (shl27_00 type 1) that can still touch: shot_flag only knows the ground one */
 } PL27_LOCAL_W;
 
 /* sp_contact */

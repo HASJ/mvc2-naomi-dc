@@ -179,8 +179,9 @@ static int sp_mark_next( PLAYER_WORK *pl_w )
 
 #ifdef HOST_PORT
 /* MVC2_KEN_DASH_TRACE=1: a log line for each dash out of a special or hyper, each one refused and each
-   count cleared, for headless checks (ports/tools/ken_dash_trace.ps1). gauge is the side's in points, after
-   the payment on a paid line; combo and guard are the dash cancels counted before the line's own */
+   count cleared or moved, for headless checks (ports/tools/ken_dash_trace.ps1). gauge is the side's in points,
+   after the payment on a paid line; combo, guard and free are the dash cancels counted before the line's own
+   (after the move, on a free-* line) */
 static void dash_trace( PLAYER_WORK *pl_w, const char *ev, int kind, int cost )
 {
 	static int on = -1 ;
@@ -189,10 +190,10 @@ static void dash_trace( PLAYER_WORK *pl_w, const char *ev, int kind, int cost )
 
 	if( on < 0 ) on = host_env_on( "MVC2_KEN_DASH_TRACE" ) ;
 	if( !on ) return ;
-	host_log( "KENDASH f=%u pl=%d ev=%s kind=%d cost=%d gauge=%d combo=%d guard=%d act=%d sp=%d contact=%d hits=%d em_guard=%d em_dm=%d",
+	host_log( "KENDASH f=%u pl=%d ev=%s kind=%d cost=%d gauge=%d combo=%d guard=%d act=%d sp=%d contact=%d hits=%d em_guard=%d em_dm=%d free=%d",
 		host_frame(), pl_w->pl_no, ev, kind, cost, *pl_w->gauge_level * PL27_GAUGE_LEVEL + *pl_w->gauge,
 		lw->dash_combo_cnt, lw->dash_guard_cnt, pl_w->act_st, pl_w->pl_sp_type, lw->sp_contact, pl_w->combo_cnt,
-		em ? em->guard_cnt : -1, em ? em->routine_1 == PL_DAMAGE : -1 ) ;
+		em ? em->guard_cnt : -1, em ? em->routine_1 == PL_DAMAGE : -1, lw->dash_free_cnt ) ;
 }
 
 /* MVC2_KEN_DASH_GAUGE=1 in a test run (MVC2_FRAMES set): fills his side's gauge once, the first frame he
@@ -257,11 +258,19 @@ void pl27_dash_guard_set( PLAYER_WORK *dm_w )
 /*			is under way: no combo of his, the opponent out		*/
 /*			of guard stun. pl27_dash_combo_end and				*/
 /*			pl27_dash_guard_set clear them on the frame a new	*/
-/*			combo or guard string follows the last				*/
+/*			combo or guard string follows the last. Neither		*/
+/*			touches dash_free_cnt, the cancels counted under	*/
+/*			neither (a Hadouken's, before its shot touches):	*/
+/*			after the two clears, pl27_dash_free_ck puts them	*/
+/*			into the guard string or the combo under way (the	*/
+/*			shot has started it), or drops them once no shot	*/
+/*			of his is out. The ground shot is shot_flag, the	*/
+/*			air one air_shot_cnt								*/
 /*==============================================================*/
 static void dash_cnt_ck( PLAYER_WORK *pl_w )
 {
 	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
+	int ev ;
 
 	if( lw->dash_combo_cnt && !pl_w->combo_cnt ){
 		dash_trace( pl_w, "combo-off", PL27_DASH_COMBO, 0 ) ;
@@ -271,6 +280,12 @@ static void dash_cnt_ck( PLAYER_WORK *pl_w )
 		dash_trace( pl_w, "guard-off", PL27_DASH_GUARD, 0 ) ;
 		lw->dash_guard_cnt = 0 ;
 	}
+	ev = pl27_dash_free_ck( pl_w->combo_cnt != 0, guard_stun_ck( pl_w->target_w ), lw->shot_flag || lw->air_shot_cnt,
+	  &lw->dash_free_cnt, &lw->dash_combo_cnt, &lw->dash_guard_cnt ) ;
+	/* the counts on these lines are after the move */
+	if( ev == PL27_FREE_GUARD ) dash_trace( pl_w, "free-guard", PL27_DASH_GUARD, 0 ) ;
+	else if( ev == PL27_FREE_COMBO ) dash_trace( pl_w, "free-combo", PL27_DASH_COMBO, 0 ) ;
+	else if( ev == PL27_FREE_OFF ) dash_trace( pl_w, "free-off", PL27_DASH_FREE, 0 ) ;
 }
 
 /*==============================================================*/
@@ -436,7 +451,7 @@ static Uint8 air_dash_ck( PLAYER_WORK *pl_w )
 	if( !( dir = air_dash_dir_tbl[( pl_w->pl_sw_new & KEY_LEVER ) >> 10] ) ) return 0 ;
 	if( pl_w->act_st == N_SPECIAL || pl_w->act_st == N_SUPER ){
 		if( ( kind = sp_dash_pay( pl_w ) ) < 0 ) return 0 ;
-		pl27_dash_add( kind, &lw->dash_combo_cnt, &lw->dash_guard_cnt ) ;
+		pl27_dash_add( kind, &lw->dash_combo_cnt, &lw->dash_guard_cnt, &lw->dash_free_cnt ) ;
 	} else if( !pl_nml_atck_kara_ok( pl_w ) ){
 		if( !sp_ok_ck( pl_w ) ) return 0 ;
 	}
@@ -468,7 +483,7 @@ static Uint8 sp_dash_cancel_ck( PLAYER_WORK *pl_w )
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->pl_stance = STANCE_STAND ;
 	if( !pl_dash_set( pl_w ) ) return 0 ;
-	pl27_dash_add( kind, &lw->dash_combo_cnt, &lw->dash_guard_cnt ) ;
+	pl27_dash_add( kind, &lw->dash_combo_cnt, &lw->dash_guard_cnt, &lw->dash_free_cnt ) ;
 	return 1 ;
 }
 

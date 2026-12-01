@@ -32,12 +32,12 @@ static void test_kind(void)
 /* Three dash cancels a combo: the fourth is refused until the count is cleared. */
 static void test_combo_limit(void)
 {
-    unsigned char combo = 0, guard = 0;
+    unsigned char combo = 0, guard = 0, fr = 0;
     int i;
 
     for (i = 0; i < 3; i++) {
         CHECK(pl27_dash_ok(PL27_DASH_COMBO, combo, guard));
-        pl27_dash_add(PL27_DASH_COMBO, &combo, &guard);
+        pl27_dash_add(PL27_DASH_COMBO, &combo, &guard, &fr);
     }
     CHECK_INT_EQ(combo, 3);
     CHECK_INT_EQ(guard, 0);
@@ -49,10 +49,10 @@ static void test_combo_limit(void)
 /* One dash cancel a guard string: the second is refused until the count is cleared. */
 static void test_guard_limit(void)
 {
-    unsigned char combo = 0, guard = 0;
+    unsigned char combo = 0, guard = 0, fr = 0;
 
     CHECK(pl27_dash_ok(PL27_DASH_GUARD, combo, guard));
-    pl27_dash_add(PL27_DASH_GUARD, &combo, &guard);
+    pl27_dash_add(PL27_DASH_GUARD, &combo, &guard, &fr);
     CHECK_INT_EQ(guard, 1);
     CHECK_INT_EQ(combo, 0);
     CHECK(!pl27_dash_ok(PL27_DASH_GUARD, combo, guard));
@@ -60,16 +60,16 @@ static void test_guard_limit(void)
     CHECK(pl27_dash_ok(PL27_DASH_GUARD, combo, guard));
 }
 
-/* The two counts don't spend each other, and a cancel outside both is never counted or refused. */
+/* The two counts don't spend each other, and a cancel outside both is never refused (it waits in the free count). */
 static void test_counts_apart(void)
 {
-    unsigned char combo = 0, guard = 0;
+    unsigned char combo = 0, guard = 0, fr = 0;
     int i;
 
-    pl27_dash_add(PL27_DASH_GUARD, &combo, &guard);
+    pl27_dash_add(PL27_DASH_GUARD, &combo, &guard, &fr);
     CHECK(!pl27_dash_ok(PL27_DASH_GUARD, combo, guard));
     CHECK(pl27_dash_ok(PL27_DASH_COMBO, combo, guard));
-    for (i = 0; i < 3; i++) pl27_dash_add(PL27_DASH_COMBO, &combo, &guard);
+    for (i = 0; i < 3; i++) pl27_dash_add(PL27_DASH_COMBO, &combo, &guard, &fr);
     CHECK(!pl27_dash_ok(PL27_DASH_COMBO, combo, guard));
     CHECK_INT_EQ(guard, 1);
     guard = 0;
@@ -78,10 +78,61 @@ static void test_counts_apart(void)
 
     for (i = 0; i < 10; i++) {
         CHECK(pl27_dash_ok(PL27_DASH_FREE, combo, guard));
-        pl27_dash_add(PL27_DASH_FREE, &combo, &guard);
+        pl27_dash_add(PL27_DASH_FREE, &combo, &guard, &fr);
     }
     CHECK_INT_EQ(combo, 3);
     CHECK_INT_EQ(guard, 0);
+    CHECK_INT_EQ(fr, 10); /* they wait in the free count */
+}
+
+/* The dash cancels counted under neither wait in the free count; once a frame pl27_dash_free_ck moves them. */
+static void test_free(void)
+{
+    unsigned char combo, guard, fr;
+
+    /* a guard string under way: into the guard count, and the guard string comes before the combo */
+    combo = 0; guard = 0; fr = 1;
+    CHECK_INT_EQ(pl27_dash_free_ck(0, 1, 1, &fr, &combo, &guard), PL27_FREE_GUARD);
+    CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(guard, 1); CHECK_INT_EQ(combo, 0);
+    combo = 0; guard = 0; fr = 1;
+    CHECK_INT_EQ(pl27_dash_free_ck(1, 1, 0, &fr, &combo, &guard), PL27_FREE_GUARD);
+    CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(guard, 1); CHECK_INT_EQ(combo, 0);
+    /* a combo under way: into the combo count, with the shot out or gone */
+    combo = 1; guard = 0; fr = 1;
+    CHECK_INT_EQ(pl27_dash_free_ck(1, 0, 1, &fr, &combo, &guard), PL27_FREE_COMBO);
+    CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(combo, 2); CHECK_INT_EQ(guard, 0);
+    combo = 0; guard = 0; fr = 1;
+    CHECK_INT_EQ(pl27_dash_free_ck(1, 0, 0, &fr, &combo, &guard), PL27_FREE_COMBO);
+    CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(combo, 1);
+    /* neither under way: dropped once no shot is out, kept while one is */
+    combo = 0; guard = 0; fr = 1;
+    CHECK_INT_EQ(pl27_dash_free_ck(0, 0, 0, &fr, &combo, &guard), PL27_FREE_OFF);
+    CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(combo, 0); CHECK_INT_EQ(guard, 0);
+    combo = 0; guard = 0; fr = 1;
+    CHECK_INT_EQ(pl27_dash_free_ck(0, 0, 1, &fr, &combo, &guard), PL27_FREE_NONE);
+    CHECK_INT_EQ(fr, 1); CHECK_INT_EQ(combo, 0); CHECK_INT_EQ(guard, 0);
+    /* a free count of 2 moves whole */
+    combo = 0; guard = 0; fr = 2;
+    CHECK_INT_EQ(pl27_dash_free_ck(1, 0, 1, &fr, &combo, &guard), PL27_FREE_COMBO);
+    CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(combo, 2);
+    combo = 0; guard = 0; fr = 2;
+    CHECK_INT_EQ(pl27_dash_free_ck(0, 1, 1, &fr, &combo, &guard), PL27_FREE_GUARD);
+    CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(guard, 2);
+    /* a count that passes the limit after the move refuses the next cancel of its kind */
+    combo = 2; guard = 0; fr = 2;
+    CHECK(pl27_dash_ok(PL27_DASH_COMBO, combo, guard));
+    CHECK_INT_EQ(pl27_dash_free_ck(1, 0, 1, &fr, &combo, &guard), PL27_FREE_COMBO);
+    CHECK_INT_EQ(combo, 4);
+    CHECK(!pl27_dash_ok(PL27_DASH_COMBO, combo, guard));
+    combo = 0; guard = 0; fr = 1;
+    CHECK_INT_EQ(pl27_dash_free_ck(0, 1, 1, &fr, &combo, &guard), PL27_FREE_GUARD);
+    CHECK(!pl27_dash_ok(PL27_DASH_GUARD, combo, guard));
+    /* nothing waiting: nothing changes, whatever is under way */
+    combo = 2; guard = 1; fr = 0;
+    CHECK_INT_EQ(pl27_dash_free_ck(1, 1, 1, &fr, &combo, &guard), PL27_FREE_NONE);
+    CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(combo, 2); CHECK_INT_EQ(guard, 1);
+    CHECK_INT_EQ(pl27_dash_free_ck(0, 0, 0, &fr, &combo, &guard), PL27_FREE_NONE);
+    CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(combo, 2); CHECK_INT_EQ(guard, 1);
 }
 
 /* The rise's first half, in whole gravity steps: the LP launches at 20, the HP at 32. */
@@ -180,4 +231,5 @@ void suite_ken_dash_cancel(void)
     test_combo_limit();
     test_guard_limit();
     test_counts_apart();
+    test_free();
 }

@@ -64,9 +64,11 @@
     - A first hit that missed leaves no window at all
   - [x] Cancelling a special into a dash costs 33% gauge units (a third of a level) on hit and three times that, 100%, when blocked
   - [x] Cancelling a hyper costs 100% gauge units, on hit or blocked
-  - [/] At most three dash cancels per combo and one per block string
+  - [x] At most three dash cancels per combo and one per block string
     - Counted apart; each count starts again when its combo or block string ends
-    - A Hadouken cancelled outside both (the shot is out and hasn't touched, no combo under way) isn't counted and costs the on-hit 33%
+    - A Hadouken (ground or air) cancelled outside both (the shot is out and hasn't touched, no combo or block string under way) costs the on-hit 33%
+      - It counts in the combo its shot starts when the shot hits, and as the block string's one when the shot is blocked
+      - It isn't counted if the shot is gone (it hit nothing or left the screen) with neither under way
 - [x] 623LP launches higher and soft knockdowns
 - [x] Hadouken (ground and air) is cancellable into specials, hypers and dashes from the moment the shot is out
 - [x] 623HP causes a hard knockdown

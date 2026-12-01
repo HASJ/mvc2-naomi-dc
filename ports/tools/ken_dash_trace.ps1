@@ -19,8 +19,10 @@
 
   A KENDASH line: f the frame; ev what happened (below); kind 0 neither, 1 combo, 2 guard string; cost in gauge
   points (144 a level); gauge the side's points, after the payment on a paid line; combo and guard the dash cancels
-  counted before this line's own; act and sp Ken's act_st and pl_sp_type; contact the SP_CONTACT_ bits; hits his
-  combo count; em_guard the opponent's guard_cnt; em_dm whether the opponent is being hit.
+  counted before this line's own (after the move, on a free-* line); act and sp Ken's act_st and pl_sp_type; contact
+  the SP_CONTACT_ bits; hits his combo count; em_guard the opponent's guard_cnt; em_dm whether the opponent is being
+  hit; free (last) the dash cancels counted under neither (a Hadouken's, before its shot touches) that still wait to see
+  what their shot starts.
     paid         a dash cancel went through and took cost
     no-touch     refused: the special or hyper has not touched yet (contact=0), so a whiff can't be cancelled; the
                  Hadouken is exempt once its shot is out
@@ -32,6 +34,11 @@
     combo-off    cleared by the once-a-frame check, no combo under way
     guard-start  the opponent guarded a hit out of guard stun, a new guard string: the string's count is cleared
     guard-off    cleared by the once-a-frame check, the opponent out of guard stun
+    free-guard   the once-a-frame check moved the free count into the guard count: the opponent is in guard stun
+                 (the guard string comes before the combo)
+    free-combo   moved into the combo count: a combo of Ken's is under way
+    free-off     dropped: neither under way and no shot of his is out (the ground shot's shot_flag and the air
+                 shot's air_shot_cnt are both clear)
 
 .NOTES
   Recipes and results (v0.6.25.30.0), all with -Gauge unless said. MVC2_PRESS counts host frames, about 1.2 game
@@ -47,7 +54,8 @@
       guarded, without -Gauge (the round's own level, 160 points): paid 144, then no-gauge at 35 points
   - Hadouken loop, period 14: 't+2:down,(t+1)+3:right,(t+2)+2:b1,(t+11)+1:dash,(t+13)+1:dash'
       mid-screen from 4640: paid kind=1 at combo=0, 1 and 2, the combo drops (pushback), then every cancel is
-                   paid kind=0 cost=48 with no count: the shot is out and nothing is under way
+                   paid kind=0 cost=48: the shot is out and nothing is under way (it waits in the free count: see
+                   the free-count runs below; this loop's results were taken before that count existed)
       in the corner ('4500+340:right,4500+320:p2:right', loop from 4860): paid kind=1 cost=48 three times
                    (combo=0, 1, 2), then no-count from the fourth on while the hits go on (each Hadouken follows
                    the last with no dash); combo-end clears the count
@@ -100,6 +108,23 @@
        same with 4646+2:b2 (623HP): f=4650, 4652, 4654 no-touch, f=4656 paid contact=1 hits=2 once the HP's first
        hit touched; with Shouryuu Reppa ('4642+2:down,4643+3:right,4644+2:b1,4644+2:b2') and Shinryuuken ('...,
        b4,b5'), dash from 4647: f=4648..4656 no-touch kind=1 cost=144 contact=0 hits=1 every time
+  Free count (a Hadouken cancelled before its shot touches is kind=0, paid 48, and waits in dash_free_cnt; run once
+  each with -Gauge; the frames are those of the recipe, Ken walks up with '4500+20:right', Cable idle unless said).
+  Hadouken 't+2:down,(t+1)+3:right,(t+2)+2:b1' from t=4640, dash '4653+1:dash,4655+1:dash,4657+1:dash,4659+1:dash':
+  a) the shot hits: f=4654 paid kind=0 cost=48 free=0 (720 to 672); f=4660 free-combo combo=1 hits=1 free=0; f=4683
+       combo-end combo=1. No free-off before the free-combo. Walking '+60', '+95' or '+110' puts Ken so close that
+       the shot has hit by f=4654: paid kind=1 at once, the free count never used. Without walking the shot whiffs (c)
+  b) the shot is blocked ('4600+500:p2:down,4600+500:p2:right' too): f=4654 paid kind=0; f=4662 free-guard guard=1
+       em_guard=1; f=4680 guard-off. A second special in the same guard string, refused with no-count, was not
+       reached: with 623LP at '4660+2:right,4662+3:down,4663+3:right,4664+2:b1' Ken had dashed away and the
+       Shouryuuken touched nothing (f=4669..4679 no-touch kind=2); it is checked in test_ken_dash_cancel
+  c) the shot touches nothing (no walking): f=4654 paid kind=0 cost=48; f=4678 free-off, when the shot's 32 ticks run out
+  d) the air Hadouken, jump '4640+2:up' then '4644+2:down,4645+3:right,4646+2:b1', air dash '4650+1:dash' every
+       second frame to 4660 (the shot is out at f=4659), Ken walking up '4500+20:right': f=4659 paid kind=0 cost=48;
+       f=4668 free-combo combo=1 hits=1 (the shot hit). With '+40' the shot has hit by f=4659: paid kind=1 at
+       once. Ken not walking: f=4659 paid kind=0; f=4673 free-off, after the shot landed: the count waited the 14
+       frames the shot flew (air_shot_cnt 1); the air shot sets no shot_flag, so without air_shot_cnt it would have
+       been dropped at f=4660.
   Frame order: the game runs the commands (pl27_com_ck, where the dash is asked for) before the move's routine in
   the same tick, and skips the routine on a hit stop tick (the hit stop is counted down after it). The routine
   takes the HP's second-hit mark (56 on the ground, 57 in the air) after the check, so the check looks one
