@@ -22,8 +22,9 @@
     SgActs filtered_actions;           /* the selectable rows of the Action / State list, in order; into char_data */
     SgActionRows action_rows;          /* _action_rows: every row of it, the move headers included; owned */
     SgLinks state_links;               /* _state_links: the ternary-target links; owned */
-    const ActionEntry *current_action; /* into char_data->actions; NULL: none */
-    CharSequence *current_seq;         /* into char_data->sequences; NULL: none */
+    const ActionEntry *current_action; /* the state under the cursor: into char_data->actions; NULL: none */
+    CharSequence *current_seq;         /* the state under the cursor: into char_data->sequences; NULL: none */
+    SgRefVec strip_states;             /* the (group, anim) refs of the strip, in order (app_rebuild_strip); empty: the current state alone */
     const McMove *current_move;        /* into char_catalog; NULL: none */
     EdMoves editor_moves;              /* the Move dropdown's moves (the movelist page's); owned */
     TkcTimer *live_after_id;           /* _live_after_id: the live readout's debounce timer; NULL: none */

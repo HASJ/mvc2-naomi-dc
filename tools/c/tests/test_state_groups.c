@@ -1302,9 +1302,29 @@ static void test_names_are_unique(void)
         for (size_t k = 0; k < i; k++) CHECK(strcmp(names[i].name, names[k].name) != 0);
 }
 
+/* The animation strip of a move entry holds its animation states and never an effect state. */
+static void test_the_strip_holds_the_non_effect_animation_states_of_a_move(void)
+{
+    SgEntry move = {0}, other = {0};
+    move.kind = "move";
+    other.kind = "hit_effect";
+    SgItem anim = {0}, eff = {0}, ver = {0};
+    anim.kind = "anim";
+    eff.kind = "anim";
+    eff.effect = true;
+    ver.kind = "ver";
+    CHECK(state_groups_item_in_strip(&move, &anim));
+    CHECK(!state_groups_item_in_strip(&move, &eff));
+    CHECK(!state_groups_item_in_strip(&move, &ver));
+    CHECK(!state_groups_item_in_strip(&other, &anim));
+    CHECK(!state_groups_item_in_strip(NULL, &anim));
+    CHECK(!state_groups_item_in_strip(&move, NULL));
+}
+
 void suite_state_groups(void);
 void suite_state_groups(void)
 {
+    test_the_strip_holds_the_non_effect_animation_states_of_a_move();
     test_cases();
     rows_load(&g_ryu, RYU);
     rows_load(&g_mm, MEGA_MAN);

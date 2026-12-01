@@ -464,7 +464,7 @@ void app_sync_hitbox_fields_to_ui(App *app)
     tkc_var_set_int(tk, app->var_hb_lift, has_lift ? lift : 0);
 
     int64_t group = app->current_action ? app->current_action->group : -1;
-    char *lnote = field_bits_lift_note(group, app->current_frame_idx, fr->box);
+    char *lnote = field_bits_lift_note(group, app->current_frame_idx - app_current_state_first_frame(app), fr->box);
     tkc_var_set(tk, app->var_hb_lift_note, lnote);
     free(lnote);
 

@@ -148,11 +148,16 @@ static void test_10_timing_ignores_atk_flag_and_throw_box2(App *app)
 {
 
     pick_move_dd(app, NULL, "sp_murakumo", "LP", NULL, NULL);
+    /* the strip opens on its first state, 21:0 (was: 21:1, the state with the attack); the summary is the state's */
     CHECK(app->current_action != NULL);
     if (app->current_action) {
         CHECK_INT_EQ(app->current_action->group, 21);
-        CHECK_INT_EQ(app->current_action->anim_idx, 1);
+        CHECK_INT_EQ(app->current_action->anim_idx, 0);
     }
+    CHECK(strstr(tkc_var_get(app->tk, app->var_timing_summary), "Non-attack") != NULL);
+
+    CHECK(app_jump_to_state(app, 21, 1, false));
+    CHECK_INT_EQ(app->current_action->anim_idx, 1);
     CHECK_STR_EQ(tkc_var_get(app->tk, app->var_timing_summary),
                  "Startup: 16F | Active: 4F | Recovery: 31F | Total: 50F");
 
@@ -198,12 +203,30 @@ static void test_12_throw_prox_box_is_labelled_and_not_active(App *app)
     CHECK(fr != NULL);
     if (fr) CHECK(!app_has_attack_hitbox(app_get_frame_box(app, fr->box)));
 
+    /* the strip goes on into 21:1 (the attack, drawn in the hit colour): only what is drawn left of the divider is 21:0 */
+    double divider_x = 1e9;
+    TKC(app->tk, app->timeline, "find", "withtag", "strip_divider");
+    StrList divs = tkc_result_list(app->tk);
+    if (divs.n) {
+        TKC(app->tk, app->timeline, "coords", divs.v[0]);
+        StrList dc = tkc_result_list(app->tk);
+        if (dc.n) divider_x = atof(dc.v[0]);
+        strlist_free(&dc);
+    }
+    CHECK(divs.n == 1);
+    strlist_free(&divs);
+
     const char *hit_col = theme_c(app->theme, "tl_hit");
     TKC(app->tk, app->timeline, "find", "all");
     StrList items = tkc_result_list(app->tk);
     for (size_t i = 0; i < items.n; i++) {
         TKC(app->tk, app->timeline, "type", items.v[i]);
         if (strcmp(tkc_result(app->tk), "rectangle") != 0) continue;
+        TKC(app->tk, app->timeline, "coords", items.v[i]);
+        StrList rc = tkc_result_list(app->tk);
+        bool in_state = rc.n && atof(rc.v[0]) < divider_x - 0.5;
+        strlist_free(&rc);
+        if (!in_state) continue;
         TKC(app->tk, app->timeline, "itemcget", items.v[i], "-fill");
         const char *fill = tkc_result(app->tk);
         CHECK(strcmp(fill, hit_col) != 0);
@@ -1545,13 +1568,14 @@ static void test_the_timing_summary_reads_as_python_formats_it(App *app)
 
     /* Attack without gaps */
     pick_move_dd(app, NULL, "sp_murakumo", "LP", NULL, NULL);
+    CHECK(app_jump_to_state(app, 21, 1, false)); /* the pick opens the strip on 21:0 (was: on the attack, 21:1) */
     CHECK_STR_EQ(tkc_var_get(app->tk, app->var_timing_summary),
                  "Startup: 16F | Active: 4F | Recovery: 31F | Total: 50F");
 
-    /* Non-attack */
+    /* Non-attack: the state under the cursor, not the whole strip */
     CHECK(app_jump_to_state(app, 21, 0, false));
     size_t n_frs = 0;
-    CGFrame **frs = app_current_frames(app, &n_frs);
+    CGFrame **frs = app_state_frames(app, &n_frs);
     int64_t tot = 0;
     for (size_t i = 0; i < n_frs; i++) tot += app_frame_dur(app, frs[i]);
     free(frs);
@@ -1687,6 +1711,8 @@ static int64_t move_anim_total(App *app)
 /* Strider's Legion (22:0) plays pl05_super_00's four frames and then, as the game reads on through the memory, the
  * unreferenced pl05_super_00_loop's two (sprites 276 and 277, 3F each, the second ending and looping). The editor shows
  * those six real frames; Duplicate and Delete work in the declaration that holds the frame, and undo puts it back. */
+/* Legion's move holds more than the one state, so the strip is longer than 22:0 and its split declaration: what these checks
+ * count is the state under the cursor (app_state_frames), and frame numbers are the strip's (22:0 is its first state). */
 static void test_a_split_animation_shows_its_later_declaration(App *app)
 {
     AppTestMsgs msgs;
@@ -1697,11 +1723,13 @@ static void test_a_split_animation_shows_its_later_declaration(App *app)
     CharSequence *head = seq_named(app, "pl05_super_00"), *loop = seq_named(app, "pl05_super_00_loop");
     CHECK(head && loop && app->current_seq == head);
     if (!head || !loop || app->current_seq != head) return;
+    CHECK(app->strip_states.n > 1);
+    CHECK_INT_EQ(app_current_state_first_frame(app), 0);
     CHECK_INT_EQ(seq_frame_count(head), 4);
     CHECK_INT_EQ(seq_frame_count(loop), 2);
 
     size_t n = 0;
-    CGFrame **frs = app_current_frames(app, &n);
+    CGFrame **frs = app_state_frames(app, &n);
     CHECK_INT_EQ(n, 6);
     if (n == 6) {
         CHECK(frs[3] == &head->items.v[3].frame);
@@ -1713,8 +1741,8 @@ static void test_a_split_animation_shows_its_later_declaration(App *app)
         CHECK(!(frs[4]->end & CONST_END_OF_DATA) && (frs[5]->end & CONST_END_OF_DATA));
     }
     free(frs);
-    app_last_frame(app);
-    CHECK_INT_EQ(app->current_frame_idx, 5);
+    app->current_frame_idx = 5; /* the state's last frame */
+    app_sync_frame_to_ui(app);
     CGFrame *last = app_current_frame(app);
     CHECK(last && last->spr == 277);
 
@@ -1761,7 +1789,7 @@ static void test_a_split_animation_shows_its_later_declaration(App *app)
     CHECK_INT_EQ(seq_frame_count(head), 4);
     CHECK_INT_EQ(seq_frame_count(loop), 3);
     CHECK_INT_EQ(app->current_frame_idx, 5);
-    frs = app_current_frames(app, &n);
+    frs = app_state_frames(app, &n);
     CHECK_INT_EQ(n, 7);
     free(frs);
     app_undo(app);
@@ -1795,12 +1823,13 @@ static void test_a_split_animation_shows_its_later_declaration(App *app)
 
     /* a next declaration of the other record kind (EF_FRAME after CG_FRAME) is not run into */
     if (loop && loop->items.n) {
+        app->current_frame_idx = 0; /* in 22:0, whose frames are what is counted (without the loop the strip's frame 5 is the next state's) */
         loop->items.v[0].frame.is_ef = true;
-        frs = app_current_frames(app, &n);
+        frs = app_state_frames(app, &n);
         CHECK_INT_EQ(n, 4);
         free(frs);
         loop->items.v[0].frame.is_ef = false;
-        frs = app_current_frames(app, &n);
+        frs = app_state_frames(app, &n);
         CHECK_INT_EQ(n, 6);
         free(frs);
     }
@@ -1808,18 +1837,18 @@ static void test_a_split_animation_shows_its_later_declaration(App *app)
     /* Ouroboros (22:2) runs the same way into pl05_super_02_loop's one frame */
     CHECK(app_jump_to_state(app, 22, 2, false));
     CharSequence *ouro = seq_named(app, "pl05_super_02"), *oloop = seq_named(app, "pl05_super_02_loop");
-    frs = app_current_frames(app, &n);
+    frs = app_state_frames(app, &n);
     CHECK(ouro && oloop && app->current_seq == ouro);
     CHECK_INT_EQ(n, seq_frame_count(ouro) + 1);
     if (oloop && n == seq_frame_count(ouro) + 1) CHECK(frs[n - 1] == &oloop->items.v[0].frame);
     free(frs);
 }
 
-/* A sequence that ends with END_OF_DATA (or a CG_NEXT) is just itself: every Ryu and Strider state whose declaration
- * has an END_OF_DATA frame shows exactly that declaration's frames. */
+/* A sequence that ends with END_OF_DATA (or a CG_NEXT) is just itself: every state of the cast whose declaration has an
+ * END_OF_DATA frame shows exactly that declaration's frames (with no strip: the strip of a move is tested below). */
 static void test_a_regular_sequence_shows_only_its_own_frames(App *app)
 {
-    /* the suite runs it once on each of the two characters */
+    VEC_FREE(&app->strip_states); /* the sequence on its own, as app_current_frames reads it with no strip */
     size_t checked = 0;
     for (size_t i = 0; app->char_data && i < app->char_data->actions.n; i++) {
         const ActionEntry *a = &app->char_data->actions.v[i];
@@ -1843,6 +1872,387 @@ static void test_a_regular_sequence_shows_only_its_own_frames(App *app)
     CHECK(checked > 0);
     app->current_seq = NULL;
     app_jump_to_state(app, app->char_data->actions.v[0].group, app->char_data->actions.v[0].anim_idx, false);
+}
+
+
+/* ---- One strip for all the animation states of a move ---- */
+
+/* The editor move whose states hold (group, anim), narrowed by catalog key and version when given. */
+static const EdMove *em_with_state(App *app, int64_t group, int64_t anim, const char *catalog_key, const char *vkey)
+{
+    for (size_t i = 0; i < app->editor_moves.n; i++) {
+        const EdMove *em = &app->editor_moves.v[i];
+        if (catalog_key && strcmp(em->catalog_key ? em->catalog_key : "", catalog_key)) continue;
+        if (vkey && strcmp(em->vkey ? em->vkey : "", vkey)) continue;
+        for (size_t k = 0; k < em->states.n; k++)
+            if (em->states.v[k].group == group && em->states.v[k].anim == anim && !em->states.v[k].effect) return em;
+    }
+    return NULL;
+}
+
+/* The strip is exactly the frames of seqs[0..n), each pointing into its own sequence's items (these have no continuation). */
+static void check_strip_is(App *app, CharSequence *const *seqs, size_t n)
+{
+    size_t want = 0, got = 0;
+    for (size_t i = 0; i < n; i++) want += seq_frame_count(seqs[i]);
+    CGFrame **frs = app_current_frames(app, &got);
+    if (got != want) {
+        fprintf(stderr, "strip is %zu frames, wanted %zu; states:", got, want);
+        for (size_t i = 0; i < app->strip_states.n; i++)
+            fprintf(stderr, " %lld:%lld", (long long)app->strip_states.v[i].group, (long long)app->strip_states.v[i].anim);
+        fprintf(stderr, " (char %02X)\n", app->char_id);
+    }
+    CHECK_INT_EQ(got, want);
+    size_t at = 0;
+    for (size_t i = 0; i < n && got == want; i++)
+        for (size_t j = 0; j < seqs[i]->items.n; j++)
+            if (seqs[i]->items.v[j].kind == SEQ_ITEM_FRAME) CHECK(frs[at++] == &seqs[i]->items.v[j].frame);
+    free(frs);
+}
+
+static void check_state_is(App *app, int64_t group, int64_t anim)
+{
+    CHECK(app->current_action != NULL);
+    if (!app->current_action) return;
+    CHECK_INT_EQ(app->current_action->group, group);
+    CHECK_INT_EQ(app->current_action->anim_idx, anim);
+}
+
+static void invoke_dock_button(App *app, const char *text)
+{
+    TKC(app->tk, "winfo", "children", app->pane_dock);
+    StrList lf = tkc_result_list(app->tk);
+    bool done = false;
+    for (size_t c = 0; c < lf.n && !done; c++) {
+        TKC(app->tk, "winfo", "children", lf.v[c]);
+        StrList rows = tkc_result_list(app->tk);
+        for (size_t r = 0; r < rows.n && !done; r++) {
+            TKC(app->tk, "winfo", "children", rows.v[r]);
+            StrList kids = tkc_result_list(app->tk);
+            for (size_t k = 0; k < kids.n && !done; k++)
+                if (TKC_TRY(app->tk, kids.v[k], "cget", "-text") && !strcmp(tkc_result(app->tk), text)) {
+                    TKC(app->tk, kids.v[k], "invoke");
+                    done = true;
+                }
+            strlist_free(&kids);
+        }
+        strlist_free(&rows);
+    }
+    strlist_free(&lf);
+    CHECK(done);
+}
+
+/* Strider's Slide (3+HK) is pl05_crouch_k_03 (a split animation: the game reads on into pl05_crouch_k_03_loop) and then
+ * pl05_crouch_k_04: one strip, the cursor on the first state. */
+static void test_a_move_of_two_states_is_one_strip(App *app)
+{
+    const EdMove *em = em_with_state(app, 10, 3, NULL, NULL);
+    CHECK(em != NULL);
+    CharSequence *s3 = seq_named(app, "pl05_crouch_k_03"), *s4 = seq_named(app, "pl05_crouch_k_04");
+    CharSequence *s3loop = seq_named(app, "pl05_crouch_k_03_loop");
+    CHECK(s3 && s4 && s3loop);
+    if (!em || !s3 || !s4 || !s3loop) return;
+    app_pick_editor_move(app, em);
+    CHECK(app->current_editor_move == em);
+    CHECK_INT_EQ(app->strip_states.n, 2);
+    if (app->strip_states.n == 2) { /* the two states in play order; the strip adds k_03's loop declaration between them */
+        CHECK_INT_EQ(app->strip_states.v[0].anim, 3);
+        CHECK_INT_EQ(app->strip_states.v[1].anim, 4);
+    }
+    CharSequence *all3[3] = {s3, s3loop, s4};
+    check_strip_is(app, all3, 3);
+    CHECK_INT_EQ(app->current_frame_idx, 0);
+    check_state_is(app, 10, 3);
+    CHECK(app->current_seq == s3);
+
+    /* the divider between the two states */
+    CHECK_INT_EQ(timeline_tag_count(app, "strip_divider"), 1);
+    const EdMove *old_move = app->current_editor_move;
+    const McMove *old_catalog = app->current_move;
+    int64_t atck = app->current_atck_no;
+    bool no_hit = app->no_active_hit_data;
+    char *vkey = util_xstrdup(app->current_version_key);
+
+    /* the cursor crossing into the second state changes only the state under it */
+    size_t n3 = seq_frame_count(s3) + seq_frame_count(s3loop), n4 = seq_frame_count(s4);
+    app_last_frame(app);
+    CHECK_INT_EQ(app->current_frame_idx, (int64_t)(n3 + n4) - 1);
+    check_state_is(app, 10, 4);
+    CHECK(app->current_seq == s4);
+    CHECK(app->current_editor_move == old_move && app->current_move == old_catalog);
+    CHECK_STR_EQ(app->current_version_key, vkey);
+    CHECK_INT_EQ(app->current_atck_no, atck);
+    CHECK(app->no_active_hit_data == no_hit);
+    free(vkey);
+    app_first_frame(app);
+    check_state_is(app, 10, 3);
+    app->current_frame_idx = (int64_t)n3 - 1;
+    app_next_frame(app);
+    CHECK_INT_EQ(app->current_frame_idx, (int64_t)n3);
+    check_state_is(app, 10, 4);
+    CHECK(app->current_seq == s4);
+
+    /* scaling the durations changes the state under the cursor only */
+    int64_t before3[64] = {0}, before4[64] = {0};
+    size_t i3 = 0, i4 = 0;
+    for (size_t j = 0; j < s3->items.n && i3 < 64; j++)
+        if (s3->items.v[j].kind == SEQ_ITEM_FRAME) before3[i3++] = s3->items.v[j].frame.ctr;
+    for (size_t j = 0; j < s4->items.n && i4 < 64; j++)
+        if (s4->items.v[j].kind == SEQ_ITEM_FRAME) before4[i4++] = s4->items.v[j].frame.ctr;
+    invoke_dock_button(app, "+25%");
+    bool same3 = true, changed4 = false;
+    i3 = i4 = 0;
+    for (size_t j = 0; j < s3->items.n && i3 < 64; j++)
+        if (s3->items.v[j].kind == SEQ_ITEM_FRAME) same3 = same3 && before3[i3++] == s3->items.v[j].frame.ctr;
+    for (size_t j = 0; j < s4->items.n && i4 < 64; j++)
+        if (s4->items.v[j].kind == SEQ_ITEM_FRAME) changed4 = changed4 || before4[i4++] != s4->items.v[j].frame.ctr;
+    CHECK(same3);
+    CHECK(changed4);
+    app_undo(app);
+    app->current_frame_idx = 0;
+    app_sync_frame_to_ui(app);
+
+    /* a state that stands alone draws no divider */
+    const ActionEntry *idle = &app->char_data->actions.v[0];
+    CHECK(app_jump_to_state(app, idle->group, idle->anim_idx, false));
+    app_refresh_timeline(app);
+    if (app->strip_states.n < 2) CHECK_INT_EQ(timeline_tag_count(app, "strip_divider"), 0);
+}
+
+/* Ame no Murakumo: 21:00 start-up then 21:01 dash and slash, for LP and for HP. */
+static void test_ame_no_murakumo_is_one_strip_per_version(App *app)
+{
+    const char *versions[2] = {"LP", "HP"};
+    for (int v = 0; v < 2; v++) {
+        const EdMove *em = em_with_state(app, 21, 0, "sp_murakumo", versions[v]);
+        CHECK(em != NULL);
+        if (!em) continue;
+        app_pick_editor_move(app, em);
+        CHECK_STR_EQ(app->current_version_key, versions[v]);
+        const ActionEntry *a0 = NULL, *a1 = NULL;
+        for (size_t i = 0; i < app->char_data->actions.n; i++) {
+            const ActionEntry *a = &app->char_data->actions.v[i];
+            if (a->group == 21 && a->anim_idx == 0) a0 = a;
+            if (a->group == 21 && a->anim_idx == 1) a1 = a;
+        }
+        CHECK(a0 && a1);
+        if (!a0 || !a1) continue;
+        /* 21:0 is pl05_special_00, whose last frame has no END_OF_DATA: the game reads on into pl05_special_00_loop, so
+         * the state is those two declarations; 21:1 is pl05_special_01 on its own. The strip is all three, in that order. */
+        CharSequence *s0 = seq_named(app, a0->seq_name), *s1 = seq_named(app, a1->seq_name);
+        char loop_name[128];
+        snprintf(loop_name, sizeof loop_name, "%s_loop", a0->seq_name);
+        CharSequence *s0loop = seq_named(app, loop_name);
+        CHECK(s0 && s0loop && s1);
+        if (!s0 || !s0loop || !s1) continue;
+        CHECK_INT_EQ(app->strip_states.n, 2);
+        if (app->strip_states.n == 2) {
+            CHECK_INT_EQ(app->strip_states.v[0].group, 21);
+            CHECK_INT_EQ(app->strip_states.v[0].anim, 0);
+            CHECK_INT_EQ(app->strip_states.v[1].group, 21);
+            CHECK_INT_EQ(app->strip_states.v[1].anim, 1);
+        }
+        CharSequence *chain[3] = {s0, s0loop, s1};
+        check_strip_is(app, chain, 3);
+        CHECK_INT_EQ(app->current_frame_idx, 0);
+        check_state_is(app, 21, 0);
+        CHECK_INT_EQ(timeline_tag_count(app, "strip_divider"), 1);
+        app_last_frame(app); /* the last frame is the second state's, and back */
+        check_state_is(app, 21, 1);
+        app_first_frame(app);
+        check_state_is(app, 21, 0);
+        CHECK_INT_EQ(timeline_tag_count(app, "strip_divider"), 1);
+    }
+}
+
+/* Moving the cursor across the states leaves the pick (the move, the version, the hit row) as it was. */
+static void test_the_cursor_crossing_states_keeps_the_hit_row(App *app)
+{
+    const EdMove *em = em_with_state(app, 21, 0, "sp_murakumo", "HP");
+    CHECK(em != NULL);
+    if (!em) return;
+    app_pick_editor_move(app, em);
+    int64_t atck = app->current_atck_no;
+    bool no_hit = app->no_active_hit_data;
+    const McMove *mv = app->current_move;
+    check_state_is(app, 21, 0); /* the strip opens at its beginning ... */
+    app_last_frame(app);
+    check_state_is(app, 21, 1);
+    CHECK_INT_EQ(app->current_atck_no, atck); /* ... and the hit row the pick chose stays */
+    CHECK(app->no_active_hit_data == no_hit && app->current_move == mv && app->current_editor_move == em);
+    int64_t row = -1;
+    util_py_int(tkc_var_get(app->tk, app->var_hit_row), 10, &row);
+    CHECK_INT_EQ(row, atck);
+}
+
+/* Undo after an edit on a frame of the second state puts the cursor back on that frame. */
+static void test_undo_after_an_edit_in_the_second_state_keeps_the_frame(App *app)
+{
+    const EdMove *em = em_with_state(app, 10, 3, NULL, NULL);
+    CHECK(em != NULL);
+    if (!em) return;
+    app_pick_editor_move(app, em);
+    CHECK_INT_EQ(app->strip_states.n, 2);
+    app_last_frame(app);
+    int64_t idx = app->current_frame_idx;
+    check_state_is(app, 10, 4);
+    CGFrame *fr = app_current_frame(app);
+    CHECK(fr != NULL);
+    if (!fr) return;
+    int64_t old_ctr = fr->ctr;
+    tkc_var_set_int(app->tk, app->var_fr_ctr, old_ctr == 7 ? 8 : 7);
+    app_on_frame_fields_changed(app);
+    CHECK(app_current_frame(app)->ctr != old_ctr);
+    app_undo(app);
+    CHECK_INT_EQ(app->current_frame_idx, idx);
+    check_state_is(app, 10, 4);
+    CHECK(app_current_frame(app) && app_current_frame(app)->ctr == old_ctr); /* undo restores a snapshot: the frame is a new object */
+    app_redo(app);
+    CHECK_INT_EQ(app->current_frame_idx, idx);
+    check_state_is(app, 10, 4);
+    app_undo(app);
+}
+
+/* ---- the whole cast ---- */
+
+typedef struct {
+    int64_t group, anim;
+    const ActionEntry *act;
+    CharSequence *seq;
+} ExpState;
+
+static const ActionEntry *wc_action(const App *app, int64_t group, int64_t anim)
+{
+    for (size_t i = 0; i < app->char_data->actions.n; i++)
+        if (app->char_data->actions.v[i].group == group && app->char_data->actions.v[i].anim_idx == anim)
+            return &app->char_data->actions.v[i];
+    return NULL;
+}
+
+/* The states the strip of `e` should hold for the current move and version, worked out here from the entry's items. */
+static size_t wc_expected(App *app, const SgEntry *e, ExpState *out, size_t cap)
+{
+    const McMove *mv = app->current_move;
+    McStatePtrs filtered = {0};
+    if (mv)
+        filtered = move_catalog_move_states_for(mv, app->current_version_key ? app->current_version_key : "*",
+                                                editor_data_move_air(mv, app->current_editor_move, NULL), false);
+    size_t n = 0;
+    for (size_t i = 0; i < e->items.n && n < cap; i++) {
+        const SgItem *it = e->items.v[i];
+        if (strcmp(e->kind, "move") || strcmp(it->kind, "anim") || it->effect) continue;
+        if (mv && filtered.n) {
+            bool of_move = false, in_version = false;
+            for (size_t k = 0; k < mv->states.n; k++)
+                if (mv->states.v[k]->group == it->ref[0] && mv->states.v[k]->anim == it->ref[1]) of_move = true;
+            for (size_t k = 0; k < filtered.n; k++)
+                if (filtered.v[k]->group == it->ref[0] && filtered.v[k]->anim == it->ref[1]) in_version = true;
+            if (of_move && !in_version) continue;
+        }
+        const ActionEntry *a = wc_action(app, it->ref[0], it->ref[1]);
+        CharSequence *s = a && a->seq_name ? seq_named(app, a->seq_name) : NULL;
+        if (!s) continue;
+        bool dup = false;
+        for (size_t k = 0; k < n; k++) dup = dup || out[k].seq == s;
+        if (dup) continue;
+        out[n++] = (ExpState){it->ref[0], it->ref[1], a, s};
+    }
+    VEC_FREE(&filtered);
+    return n;
+}
+
+/* The strip now shown holds every expected state's frames, once, in order. Frames a state's split declarations add sit
+ * between its head's frames and the next state's. */
+static void wc_check(App *app, const SgEntry *e, const char *what)
+{
+    ExpState exp[64];
+    size_t ne = wc_expected(app, e, exp, 64);
+    if (!ne) return;
+    size_t n = 0;
+    CGFrame **frs = app_current_frames(app, &n);
+    bool ok = n > 0;
+    size_t at = 0;
+    for (size_t i = 0; i < ne && ok; i++) {
+        size_t nh = 0;
+        CGFrame **head = c_data_seq_frames(exp[i].seq, &nh);
+        for (size_t f = 0; f < nh && ok; f++) ok = at + f < n && frs[at + f] == head[f];
+        at += nh;
+        if (i + 1 < ne) { /* skip the split declarations up to where the next state's head starts */
+            size_t nh2 = 0;
+            CGFrame **next = c_data_seq_frames(exp[i + 1].seq, &nh2);
+            while (ok && at < n && nh2 && frs[at] != next[0]) at++;
+            ok = ok && at < n;
+            free(next);
+        }
+        free(head);
+    }
+    for (size_t i = 0; i < n && ok; i++) /* every frame once */
+        for (size_t j = i + 1; j < n && ok; j++) ok = frs[i] != frs[j];
+    free(frs);
+    if (ok && ne > 1) ok = app->strip_states.n == ne;
+    if (ok && (app->current_action != exp[0].act || app->current_frame_idx != 0))
+        fprintf(stderr, "cursor: action %lld:%lld idx %lld, want %lld:%lld at 0\n",
+                app->current_action ? (long long)app->current_action->group : -1,
+                app->current_action ? (long long)app->current_action->anim_idx : -1, (long long)app->current_frame_idx,
+                (long long)exp[0].group, (long long)exp[0].anim);
+    if (ok) ok = app->current_action == exp[0].act && app->current_frame_idx == 0;
+    if (!ok) {
+        fprintf(stderr, "strip mismatch: char %02X %s (%zu states expected, %zu in the strip)\n", app->char_id, what, ne,
+                app->strip_states.n);
+    }
+    CHECK(ok);
+}
+
+/* Every move entry of the tree, each version of it, picked as the tree does (its rows go through the tree's own pick). */
+static void test_every_move_entry_shows_its_states_as_one_strip(App *app)
+{
+    MoveTreeView *mt = app->move_tree;
+    CHECK(app->sg_tree != NULL && mt != NULL);
+    if (!app->sg_tree || !mt) return;
+    StrList ents = move_tree_view_iids(mt, "entry"), items = move_tree_view_iids(mt, "item");
+    size_t picked = 0;
+    for (size_t i = 0; i < ents.n; i++) {
+        const SgEntry *e = NULL;
+        if (!move_tree_view_row(mt, ents.v[i], &e, NULL) || !e || strcmp(e->kind, "move")) continue;
+        move_tree_view_pick(mt, ents.v[i]);
+        wc_check(app, e, e->name);
+        picked++;
+        for (size_t k = 0; k < items.n; k++) {
+            const SgEntry *ie = NULL;
+            const SgItem *it = NULL;
+            if (!move_tree_view_row(mt, items.v[k], &ie, &it) || ie != e || !it || strcmp(it->kind, "ver") || !it->key) continue;
+            move_tree_view_pick(mt, items.v[k]);
+            char what[200];
+            snprintf(what, sizeof what, "%s [%s]", e->name, it->key);
+            wc_check(app, e, what);
+        }
+    }
+    CHECK(picked > 0);
+    strlist_free(&ents);
+    strlist_free(&items);
+}
+
+/* One character of the whole-cast loop: the regular sequences, then every move entry. */
+static void test_the_whole_cast_one_character(App *app)
+{
+    test_a_regular_sequence_shows_only_its_own_frames(app);
+    test_every_move_entry_shows_its_states_as_one_strip(app);
+}
+
+static bool abyss_id(int c)
+{
+    return c >= 0x18 && c <= 0x1a;
+}
+
+/* Whether the character has sources the editor can load (the cast has a few ids with none). */
+static bool cast_char_has_source(int id)
+{
+    char rel[64];
+    snprintf(rel, sizeof rel, "src/s_pl%02x.c", (unsigned)id);
+    char *p = util_path_join(test_root(), rel);
+    bool have = util_file_exists(p);
+    free(p);
+    return have;
 }
 
 static void test_whole_move_preview_preserves_raw_editor(App *app)
@@ -1980,13 +2390,15 @@ void suite_app_dock(void)
     run_on(0x00, test_enter_then_focus_out_pushes_one_undo);
     run_on(0x00, test_stop_play_cancels_the_timer);
     run_on(0x00, test_200_move_timeline_refreshes_leave_no_pile_up);
-    run_on(0x00, test_a_regular_sequence_shows_only_its_own_frames);
     run_on(0x00, test_a_character_change_stops_the_playback); /* its load: Hiryu */
 
     run_on(0x05, test_10_timing_ignores_atk_flag_and_throw_box2);
     run_on(0x05, test_12_throw_prox_box_is_labelled_and_not_active);
     run_on(0x05, test_a_split_animation_shows_its_later_declaration);
-    run_on(0x05, test_a_regular_sequence_shows_only_its_own_frames);
+    run_on(0x05, test_a_move_of_two_states_is_one_strip);
+    run_on(0x05, test_ame_no_murakumo_is_one_strip_per_version);
+    run_on(0x05, test_the_cursor_crossing_states_keeps_the_hit_row);
+    run_on(0x05, test_undo_after_an_edit_in_the_second_state_keeps_the_frame);
     run_on(0x05, test_whole_move_preview_preserves_raw_editor); /* its loads: Dhalsim, then Ryu */
     run_on(0x05, test_the_timing_summary_reads_as_python_formats_it); /* its load: Magneto */
 
@@ -1998,6 +2410,10 @@ void suite_app_dock(void)
     run_on(0x1E, test_frame_attack_byte_survives_the_form);
     run_on(0x1E, test_prio_and_shadow_show_and_apply);
     run_on(0x1E, test_prio_and_shadow_survive_the_form_for_every_byte_value);
+
+    /* the whole cast but Abyss (0x18-0x1a), the editor loading each character once for both checks */
+    for (int id = 0; id < 0x3b; id++)
+        if (!abyss_id(id) && cast_char_has_source(id)) run_on(id, test_the_whole_cast_one_character);
 
     /* it re-places the strip: no later test may see that layout, so it is the last of the shared ones */
     run_on(0x1E, test_only_a_new_width_draws_the_strip_again);

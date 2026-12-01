@@ -579,6 +579,15 @@ void app_recompute_dirty(App *app)
                        app->edited_whiffs.n || (app->src_stage && app->src_stage->ops.n);
 }
 
+static void undo_set_entry(App *app, const EdMove *em, const McMove *mv, const char *vkey)
+{
+    char *k = util_xstrdup(vkey);
+    free(app->current_version_key);
+    app->current_version_key = k;
+    app->current_editor_move = em;
+    app->current_move = mv;
+}
+
 bool app_restore_snapshot(App *app, const EditorSnapshot *snap)
 {
     if (!app || !app->char_data || !snap || snap->char_id != app->char_id) return false;
@@ -656,7 +665,27 @@ bool app_restore_snapshot(App *app, const EditorSnapshot *snap)
     }
 
     if (snap->has_action_ref) {
+        /* the jump may map the state to another entry (shared states): the move being edited keeps the strip it had */
+        const EdMove *keep_em = app->current_editor_move;
+        const McMove *keep_mv = app->current_move;
+        char *keep_vk = util_xstrdup(app->current_version_key ? app->current_version_key : "*");
         app_jump_to_state(app, snap->action_group, snap->action_anim, false);
+        if (keep_em != app->current_editor_move || keep_mv != app->current_move) {
+            const EdMove *jump_em = app->current_editor_move;
+            const McMove *jump_mv = app->current_move;
+            char *jump_vk = util_xstrdup(app->current_version_key ? app->current_version_key : "*");
+            undo_set_entry(app, keep_em, keep_mv, keep_vk);
+            app_rebuild_strip(app);
+            if (!app->strip_states.n) { /* the state is not part of that entry: the jump's choice stands */
+                undo_set_entry(app, jump_em, jump_mv, jump_vk);
+                app_rebuild_strip(app);
+            } else {
+                app_refresh_move_dropdown(app);
+                app_refresh_version_dropdown(app);
+            }
+            free(jump_vk);
+        }
+        free(keep_vk);
         /* the jump shows frame 0 first, which may move selected_box_slot: put it back before syncing the real frame */
         app->selected_box_slot = canonical_box_slot(snap->box_slot);
     }
@@ -849,7 +878,7 @@ void app_discard_selected_action(App *app)
         app->edited_whiffs.n = w;
     }
 
-    app->current_frame_idx = 0;
+    app->current_frame_idx = app_action_first_frame(app); /* the state that was reverted, not the strip's start */
     app->current_tick_in_frame = 0;
     app_recompute_dirty(app);
     app_refresh_atck_dropdown(app);

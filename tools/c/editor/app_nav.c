@@ -351,6 +351,7 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     app->current_action = NULL;
     app->preview_throw_button = 0;
     app->current_seq = NULL;
+    VEC_FREE(&app->strip_states);
     VEC_FREE(&app->filtered_actions);
     state_groups_rows_free(&app->action_rows);
     VEC_FREE(&app->move_dd);
@@ -599,6 +600,37 @@ bool app_jump_to_state(App *app, int64_t group, int64_t anim_idx, bool sync_hit)
     return true;
 }
 
+void app_sync_action_choice(App *app)
+{
+    if (!app->current_action || !is_filtered(app, app->current_action)) return;
+    int row = action_row_index(app, app->current_action);
+    if (row >= 0) choice_model_set_current(&app->cb_action, row);
+}
+
+/* A move or version was picked: its strip is rebuilt for it and the cursor opens on the strip's first frame. The state
+ * the pick chose for the hit row keeps that row: only what shows the state follows the cursor. */
+static void strip_home(App *app, char *prefer)
+{
+    free(app->tree_prefer); /* the entry the pick named: select_action consumed it, the strip needs it */
+    app->tree_prefer = prefer;
+    app_open_strip(app);
+    free(app->tree_prefer);
+    app->tree_prefer = NULL;
+    app_sync_frame_to_ui(app);
+    app_refresh_timeline(app);
+    app_redraw_canvas(app);
+}
+
+bool app_open_tree_entry(App *app, const SgEntry *entry, bool sync_hit)
+{
+    const SgItem *first = NULL;
+    for (size_t i = 0; entry && i < entry->items.n && !first; i++)
+        if (state_groups_item_in_strip(entry, entry->items.v[i])) first = entry->items.v[i];
+    if (!first || !app_jump_to_state(app, first->ref[0], first->ref[1], sync_hit)) return false;
+    strip_home(app, util_xstrdup(entry->key));
+    return true;
+}
+
 /* ---- the Move and version choices ---- */
 
 static char *editor_move_label(const EdMove *m)
@@ -776,6 +808,7 @@ void app_on_move_selected(App *app)
 void app_select_catalog_move(App *app, const McMove *mv)
 {
     if (!mv) return;
+    char *prefer = app->tree_prefer ? util_xstrdup(app->tree_prefer) : NULL;
     app->preview_throw_button = 0;
     app->current_editor_move = NULL;
     app->current_move = mv;
@@ -796,7 +829,9 @@ void app_select_catalog_move(App *app, const McMove *mv)
         GenState prim = pick_mc(app, v.n ? &v : &mv->states);
         VEC_FREE(&v);
         app_jump_to_state(app, prim.group, prim.anim, var_sync(app));
+        strip_home(app, prefer ? prefer : app_catalog_move_key(mv));
     } else {
+        free(prefer);
         app_refresh_move_timeline(app);
         app_sync_cancel_to_ui(app);
     }
@@ -805,6 +840,7 @@ void app_select_catalog_move(App *app, const McMove *mv)
 void app_pick_editor_move(App *app, const EdMove *em)
 {
     if (!em) return;
+    char *prefer = app->tree_prefer ? util_xstrdup(app->tree_prefer) : NULL;
     app->preview_throw_button = 0;
     app->current_editor_move = em;
     if (em->form_index.present) { /* a move of one form: preview it in that form's palette (a shared one keeps it) */
@@ -828,7 +864,21 @@ void app_pick_editor_move(App *app, const EdMove *em)
             app_refresh_move_dropdown(app);
             app_refresh_override_panel(app);
         }
-    } else { /* e.g. an air throw: nothing in the animation scripts to show */
+        strip_home(app, prefer ? prefer : app_editor_move_key(em));
+    } else {
+        /* a move with no state of its own in the movelist (an air throw): its tree entry may still hold the states */
+        char *key = prefer ? prefer : app_editor_move_key(em);
+        const SgEntry *te = app_tree_entry_by_key(app, key);
+        bool opened = app_open_tree_entry(app, te, var_sync(app));
+        free(key);
+        if (opened) {
+            if (app->current_editor_move != em) { /* the state mapped to another entry: keep the pick */
+                app->current_editor_move = em;
+                app_refresh_move_dropdown(app);
+                app_refresh_override_panel(app);
+            }
+            return;
+        }
         app_refresh_move_timeline(app);
         app_sync_cancel_to_ui(app);
         StrBuf sb;
@@ -894,6 +944,7 @@ void app_set_version(App *app, const char *vkey)
 {
     const McMove *mv = app->current_move;
     if (!vkey || !mv || !move_catalog_move_version(mv, vkey)) return;
+    char *prefer = app->tree_prefer ? util_xstrdup(app->tree_prefer) : NULL;
     set_vkey(app, vkey);
     app_refresh_version_dropdown(app);
     /* the version picks the matching entry of the Move dropdown (Hadouken (LP) -> Hadouken (HP)) */
@@ -933,7 +984,10 @@ void app_set_version(App *app, const char *vkey)
         if (v.n && !found) {
             GenState prim = pick_mc(app, &v);
             VEC_FREE(&v);
-            if (app_jump_to_state(app, prim.group, prim.anim, var_sync(app))) return;
+            if (app_jump_to_state(app, prim.group, prim.anim, var_sync(app))) {
+                strip_home(app, prefer);
+                return;
+            }
         } else {
             VEC_FREE(&v);
         }
@@ -944,6 +998,7 @@ void app_set_version(App *app, const char *vkey)
     }
     app_refresh_move_timeline(app);
     app_sync_cancel_to_ui(app);
+    strip_home(app, prefer);
 }
 
 /* ---- the hit row ---- */
@@ -1002,6 +1057,7 @@ void app_select_action(App *app, const ActionEntry *act, bool sync_hit)
     app_stop_play(app);
     app->current_action = act;
     app->current_seq = (CharSequence *)find_seq(app, act->seq_name);
+    VEC_FREE(&app->strip_states); /* rebuilt below, once the move and version are settled */
     app->current_frame_idx = 0;
     app->current_tick_in_frame = 0;
     /* the Move and version choices follow when the state belongs to a catalog move */
@@ -1036,6 +1092,8 @@ void app_select_action(App *app, const ActionEntry *act, bool sync_hit)
         app_refresh_move_dropdown(app);
         app_refresh_version_dropdown(app);
     }
+    app_rebuild_strip(app);
+    app->current_frame_idx = app_action_first_frame(app); /* the cursor opens on the state's own first frame */
     app_sync_frame_to_ui(app);
     app_refresh_timeline(app);
     app_refresh_move_timeline(app);

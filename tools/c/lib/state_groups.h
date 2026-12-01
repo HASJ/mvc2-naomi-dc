@@ -175,6 +175,9 @@ void state_groups_entry_free(SgEntry *e);
 /* Entry.anims and Entry.hits: pointers into the entry (free the vector with VEC_FREE). */
 SgItemPtrs state_groups_entry_anims(const SgEntry *e);
 SgItemPtrs state_groups_entry_hits(const SgEntry *e);
+/* True when `it` belongs to the animation strip of the move entry `e`: e is a "move" entry, it is an "anim" item and no effect
+ * object plays it. The editor strip and the tree view share this rule. */
+bool state_groups_item_in_strip(const SgEntry *e, const SgItem *it);
 
 typedef struct {
     char *name;

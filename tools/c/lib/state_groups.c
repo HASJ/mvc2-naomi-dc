@@ -777,6 +777,11 @@ SgItemPtrs state_groups_entry_hits(const SgEntry *e)
     return entry_of_kind(e, "hit");
 }
 
+bool state_groups_item_in_strip(const SgEntry *e, const SgItem *it)
+{
+    return e && it && e->kind && it->kind && !strcmp(e->kind, "move") && !strcmp(it->kind, "anim") && !it->effect;
+}
+
 SgFolder *state_groups_folder_new(const char *name)
 {
     SgFolder *f = util_xcalloc(1, sizeof *f);

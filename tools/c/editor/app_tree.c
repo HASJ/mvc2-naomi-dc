@@ -459,7 +459,7 @@ static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
             app_pick_editor_move(app, v.p);
         } else if (smap_get(&app->cat_by_key, key, &v)) {
             app_select_catalog_move(app, v.p);
-        } else {
+        } else if (!app_open_tree_entry(app, entry, sync)) {
             const SgItem *first = NULL;
             for (size_t i = 0; i < entry->items.n && !first; i++)
                 if (!strcmp(entry->items.v[i]->kind, "anim")) first = entry->items.v[i];
@@ -482,6 +482,56 @@ static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
     free(input);
     free(ikey);
     free(key);
+}
+
+static const SgEntry *tree_entry_by_key(const SgTree *t, const char *key)
+{
+    for (size_t f = 0; t && key && f < t->folders.n; f++)
+        for (size_t i = 0; i < t->folders.v[f]->entries.n; i++)
+            if (!strcmp(t->folders.v[f]->entries.v[i]->key, key)) return t->folders.v[f]->entries.v[i];
+    return NULL;
+}
+
+const SgEntry *app_tree_entry_by_key(const App *app, const char *key)
+{
+    return tree_entry_by_key(app->sg_tree, key);
+}
+
+static bool entry_has_state(const SgEntry *e, int64_t group, int64_t anim)
+{
+    for (size_t i = 0; i < e->items.n; i++)
+        if (!strcmp(e->items.v[i]->kind, "anim") && e->items.v[i]->ref[0] == group && e->items.v[i]->ref[1] == anim) return true;
+    return false;
+}
+
+char *app_editor_move_key(const EdMove *em)
+{
+    return ed_key(em);
+}
+
+char *app_catalog_move_key(const McMove *mv)
+{
+    return cat_key(mv);
+}
+
+/* The entry of the tree the current state is shown in: app->tree_prefer (what the tree pick named), the editor move's
+ * entry, the catalog move's entry, each when it holds the state; else the first of them that exists. */
+const SgEntry *app_current_tree_entry(const App *app)
+{
+    if (!app->sg_tree || !app->current_action) return NULL;
+    int64_t g = app->current_action->group, a = app->current_action->anim_idx;
+    char *keys[3] = {app->tree_prefer ? util_xstrdup(app->tree_prefer) : NULL,
+                     app->current_editor_move ? ed_key(app->current_editor_move) : NULL,
+                     app->current_move ? cat_key(app->current_move) : NULL};
+    const SgEntry *found = NULL, *first = NULL;
+    for (size_t i = 0; i < 3 && !found; i++) {
+        const SgEntry *e = tree_entry_by_key(app->sg_tree, keys[i]);
+        if (!e) continue;
+        if (!first) first = e;
+        if (entry_has_state(e, g, a)) found = e;
+    }
+    for (size_t i = 0; i < 3; i++) free(keys[i]);
+    return found ? found : first;
 }
 
 /* _sync_tree_highlight */

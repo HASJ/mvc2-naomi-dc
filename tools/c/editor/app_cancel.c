@@ -4,7 +4,7 @@
  * Where it differs from app.py, and why:
  * - Parse and index errors print a single line and stop the local call chain, as Tk catches Python's traceback.
  * - A failure inside app_sync_whiff_special_ui stops at its void interface.
- * - app_current_frames returns a C array that the caller frees. */
+ * - app_current_frames and app_state_frames return a C array that the caller frees. */
 #include "app.h"
 
 #include <inttypes.h>
@@ -147,7 +147,7 @@ void app_sync_cancel_to_ui(App *app)
 
     const ActionEntry *act = app->current_action;
     size_t n_frames;
-    CGFrame **frames = app_current_frames(app, &n_frames);
+    CGFrame **frames = app_state_frames(app, &n_frames); /* the cancel rules are per state */
     bool has_atk = false, all_ng = n_frames != 0;
     for (size_t i = 0; i < n_frames; i++) {
         int64_t atck = frames[i]->atck;

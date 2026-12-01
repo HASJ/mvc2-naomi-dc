@@ -390,8 +390,37 @@ bool app_nudge_box(App *app, int dx, int dy, int dw, int dh, const char *what); 
 void app_build_dock(App *app, const char *parent);
 void app_schedule_live_readout(App *app);
 void app_refresh_move_timeline(App *app);
-/* _current_frames: the CGFrame items of current_seq (into it), NULL and 0 for none; the caller frees the array */
+/* _current_frames: the CGFrame items of the whole animation strip (into the sequences), NULL and 0 for none; the caller frees
+ * the array. The strip is every animation state of the current move, in play order, each with its split declarations
+ * (app_rebuild_strip); with no strip it is the one state current_seq names. current_frame_idx counts over all of it. */
 CGFrame **app_current_frames(const App *app, size_t *n);
+/* The frames of the state under the cursor alone (its split declarations included), a slice of the strip, for work on
+ * "the current state": its duration, timing summary, cancel panel. NULL and 0 for none; the caller frees the array. */
+CGFrame **app_state_frames(const App *app, size_t *n);
+/* The flat index of the first frame of the state under the cursor. */
+int64_t app_current_state_first_frame(const App *app);
+/* The first frame of the strip state current_action names (0 when it is not in the strip). */
+int64_t app_action_first_frame(const App *app);
+/* Rebuilds app->strip_states for the current state, move and version (the tree entry's non-effect animation states that
+ * the version plays, once each), and puts the cursor back in range. Empty strip: the current state alone. */
+void app_rebuild_strip(App *app);
+/* A move or version was picked: the strip for it is built whatever state is current (the current one when it is part of it,
+ * else the strip's first), and the cursor goes to the strip's first frame, current_action following it. The hit row, the
+ * move and the version stay as they are. */
+void app_open_strip(App *app);
+/* Puts the Action box on current_action when the list shows it (no selection is made). */
+void app_sync_action_choice(App *app);
+/* The tree entry of the current move (app->tree_prefer first, when it holds the current state), NULL for none. */
+const SgEntry *app_current_tree_entry(const App *app);
+/* The tree entry with this key, NULL for none. */
+const SgEntry *app_tree_entry_by_key(const App *app, const char *key);
+/* A move entry of the tree was picked whatever its kind of row (a movelist row with no state of its own, a throw, a move
+ * that only the tree has): when it has an animation state its strip holds, that state is opened, the strip is the
+ * entry's, and the cursor is on the strip's first frame. False (nothing changed) when it has none. */
+bool app_open_tree_entry(App *app, const SgEntry *entry, bool sync_hit);
+/* The tree key of an editor move and of a catalog move; malloc'ed. */
+char *app_editor_move_key(const EdMove *em);
+char *app_catalog_move_key(const McMove *mv);
 CGFrame *app_current_frame(App *app); /* _current_frame: clamps current_frame_idx; NULL for none */
 void app_sync_frame_to_ui(App *app);
 void app_duplicate_current_frame(App *app);

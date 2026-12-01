@@ -885,7 +885,7 @@ static void test_grouped_hyper_selection(void)
     close_all(tk, app);
 }
 
-/* The (All / None) row clears the move; a move with no state of its own says so */
+/* The (All / None) row clears the move; a move with no state of its own opens its tree entry's strip, or says so */
 static void test_the_none_row_and_a_move_without_states(void)
 {
     OPEN_ON(tk, app, 0x00);
@@ -900,11 +900,23 @@ static void test_the_none_row_and_a_move_without_states(void)
     for (size_t i = 0; i < app->editor_moves.n && !empty; i++)
         if (!app->editor_moves.v[i].states.n) empty = &app->editor_moves.v[i];
     if (empty) { /* e.g. an air throw */
+        char *key = app_editor_move_key(empty);
+        const SgEntry *te = app_tree_entry_by_key(app, key);
+        free(key);
+        bool tree_states = false; /* the movelist row has no state, but its tree entry may: that strip opens */
+        for (size_t i = 0; te && i < te->items.n && !tree_states; i++)
+            tree_states = state_groups_item_in_strip(te, te->items.v[i]);
         app_pick_editor_move(app, empty);
-        char want[256];
-        snprintf(want, sizeof want, "%s: no animation state of its own.", empty->label);
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
         CHECK(app->current_editor_move == empty);
+        if (tree_states) {
+            CHECK(app->current_action != NULL);
+            CHECK(app->strip_states.n >= 1);
+            CHECK_INT_EQ(app->current_frame_idx, 0);
+        } else {
+            char want[256];
+            snprintf(want, sizeof want, "%s: no animation state of its own.", empty->label);
+            CHECK_STR_EQ(tkc_var_get(tk, app->var_status), want);
+        }
     }
     close_all(tk, app);
 }

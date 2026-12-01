@@ -758,13 +758,110 @@ static void anim_seqs(const CharSourceData *cd, CharSequence *first, CharSequenc
     *n = chain.n;
 }
 
+/* ---- The animation strip ----
+ * A move made of several animation states shows them as one strip, in play order. app->strip_states holds the states
+ * (group, anim); empty means the one state current_seq names. current_frame_idx counts over the whole strip and
+ * current_action / current_seq follow the cursor (strip_sync_cursor). */
+
+typedef struct {
+    const ActionEntry *act;
+    CharSequence *seq;
+    size_t first, nframes; /* the flat index of the state's first frame and its frame count, split declarations included */
+} StripPart;
+
+static const ActionEntry *dock_find_action(const App *app, int64_t group, int64_t anim)
+{
+    if (!app->char_data) return NULL;
+    for (size_t i = 0; i < app->char_data->actions.n; i++) {
+        const ActionEntry *a = &app->char_data->actions.v[i];
+        if (a->group == group && a->anim_idx == anim) return a;
+    }
+    return NULL;
+}
+
+static CharSequence *dock_find_seq(const App *app, const char *name)
+{
+    SmapVal v;
+    if (!app->char_data || !name || !smap_get(&app->char_data->sequences, name, &v)) return NULL;
+    return v.p;
+}
+
+typedef VEC(CharSequence *) SeqPtrs;
+typedef VEC(StripPart) StripParts;
+
+/* Appends one state: its anim_seqs chain to `all` and its part to `parts`. */
+static void strip_add_part(const App *app, SeqPtrs *all, StripParts *parts, size_t *first, const ActionEntry *act,
+                           CharSequence *seq)
+{
+    CharSequence **chain;
+    size_t nc;
+    anim_seqs(app->char_data, seq, &chain, &nc);
+    size_t nf = 0;
+    for (size_t i = 0; i < nc; i++) {
+        VEC_PUSH(all, chain[i]);
+        for (size_t j = 0; j < chain[i]->items.n; j++)
+            if (chain[i]->items.v[j].kind == SEQ_ITEM_FRAME) nf++;
+    }
+    free(chain);
+    StripPart p = {act, seq, *first, nf};
+    VEC_PUSH(parts, p);
+    *first += nf;
+}
+
+/* The declarations of the strip in order, flat, and each state's part of the frames. With no strip that is the chain of
+ * current_seq. A strip that no longer holds current_seq (a caller set it by hand) is not used. `parts` may be NULL;
+ * free what comes back. */
+static void strip_seqs(const App *app, CharSequence ***seqs, size_t *ns, StripPart **parts, size_t *np)
+{
+    SeqPtrs all = {0};
+    StripParts ps = {0};
+    size_t first = 0;
+    if (app->current_seq) {
+        bool use = false;
+        for (size_t i = 0; i < app->strip_states.n && !use; i++) {
+            const ActionEntry *a = dock_find_action(app, app->strip_states.v[i].group, app->strip_states.v[i].anim);
+            use = a && dock_find_seq(app, a->seq_name) == app->current_seq;
+        }
+        if (use) {
+            for (size_t i = 0; i < app->strip_states.n; i++) {
+                const ActionEntry *a = dock_find_action(app, app->strip_states.v[i].group, app->strip_states.v[i].anim);
+                CharSequence *s = a ? dock_find_seq(app, a->seq_name) : NULL;
+                if (s) strip_add_part(app, &all, &ps, &first, a, s);
+            }
+        } else {
+            strip_add_part(app, &all, &ps, &first, app->current_action, app->current_seq);
+        }
+    }
+    *seqs = all.v;
+    *ns = all.n;
+    if (parts) {
+        *parts = ps.v;
+        *np = ps.n;
+    } else {
+        VEC_FREE(&ps);
+    }
+}
+
+/* The part that holds frame idx (clamped into the strip); np when there is none. */
+static size_t strip_part_at(const StripPart *parts, size_t np, int64_t idx)
+{
+    size_t total = 0;
+    for (size_t i = 0; i < np; i++) total += parts[i].nframes;
+    if (!total) return np;
+    if (idx < 0) idx = 0;
+    if (idx >= (int64_t)total) idx = (int64_t)total - 1;
+    for (size_t i = 0; i < np; i++)
+        if (parts[i].nframes && (size_t)idx >= parts[i].first && (size_t)idx < parts[i].first + parts[i].nframes) return i;
+    return np;
+}
+
 CGFrame **app_current_frames(const App *app, size_t *n)
 {
     *n = 0;
     if (!app->current_seq) return NULL;
     CharSequence **seqs;
     size_t ns;
-    anim_seqs(app->char_data, app->current_seq, &seqs, &ns);
+    strip_seqs(app, &seqs, &ns, NULL, NULL);
     size_t cap = 0;
     for (size_t i = 0; i < ns; i++) cap += seqs[i]->items.n;
     CGFrame **out = util_xmalloc((cap + 1) * sizeof *out);
@@ -777,13 +874,176 @@ CGFrame **app_current_frames(const App *app, size_t *n)
     return out;
 }
 
-/* The declaration that holds frame idx of the current animation, its item index there and its frame count. */
+CGFrame **app_state_frames(const App *app, size_t *n)
+{
+    *n = 0;
+    if (!app->current_seq) return NULL;
+    size_t nf = 0;
+    CGFrame **all = app_current_frames(app, &nf);
+    CharSequence **seqs;
+    size_t ns, np;
+    StripPart *parts;
+    strip_seqs(app, &seqs, &ns, &parts, &np);
+    free(seqs);
+    size_t at = strip_part_at(parts, np, app->current_frame_idx);
+    CGFrame **out = util_xmalloc((nf + 1) * sizeof *out);
+    size_t k = 0;
+    if (at < np)
+        for (size_t i = 0; i < parts[at].nframes && parts[at].first + i < nf; i++) out[k++] = all[parts[at].first + i];
+    free(parts);
+    free(all);
+    *n = k;
+    return out;
+}
+
+int64_t app_current_state_first_frame(const App *app)
+{
+    CharSequence **seqs;
+    size_t ns, np;
+    StripPart *parts;
+    strip_seqs(app, &seqs, &ns, &parts, &np);
+    free(seqs);
+    size_t at = strip_part_at(parts, np, app->current_frame_idx);
+    int64_t first = at < np ? (int64_t)parts[at].first : 0;
+    free(parts);
+    return first;
+}
+
+int64_t app_action_first_frame(const App *app)
+{
+    CharSequence **seqs;
+    size_t ns, np;
+    StripPart *parts;
+    strip_seqs(app, &seqs, &ns, &parts, &np);
+    free(seqs);
+    int64_t first = 0;
+    for (size_t i = 0; i < np; i++)
+        if (parts[i].act == app->current_action) {
+            first = (int64_t)parts[i].first;
+            break;
+        }
+    free(parts);
+    return first;
+}
+
+
+/* current_action and current_seq become the state `act` (the one under the cursor, or the strip's first one when a move is
+ * picked); what shows the state is refreshed (chips, the action box, the cancel panel, the canvas): not the hit row, the
+ * cursor, the move or the version. */
+static void strip_follow(App *app, const ActionEntry *act, CharSequence *seq)
+{
+    if (!act || !seq || act == app->current_action) return;
+    app->current_action = act;
+    app->current_seq = seq;
+    app_refresh_move_timeline(app);
+    app_sync_action_choice(app);
+    app_sync_cancel_to_ui(app);
+    app_redraw_canvas(app);
+}
+
+/* current_action and current_seq follow the cursor: when it crosses into another state of the strip, that state is the
+ * current one. */
+static void strip_sync_cursor(App *app)
+{
+    if (!app->strip_states.n || !app->char_data) return;
+    CharSequence **seqs;
+    size_t ns, np;
+    StripPart *parts;
+    strip_seqs(app, &seqs, &ns, &parts, &np);
+    free(seqs);
+    size_t at = strip_part_at(parts, np, app->current_frame_idx);
+    const ActionEntry *act = at < np ? parts[at].act : NULL;
+    CharSequence *seq = at < np ? parts[at].seq : NULL;
+    free(parts);
+    strip_follow(app, act, seq);
+}
+
+static bool seq_in(const SeqPtrs *v, const CharSequence *s)
+{
+    for (size_t i = 0; i < v->n; i++)
+        if (v->v[i] == s) return true;
+    return false;
+}
+
+static void build_strip(App *app, bool need_current)
+{
+    VEC_FREE(&app->strip_states);
+    const ActionEntry *cur = app->current_action;
+    const SgEntry *e = app_current_tree_entry(app);
+    if (!cur || !e || !app->char_data) return;
+
+    const McMove *mv = app->current_move;
+    McStatePtrs filtered = {0};
+    if (mv) {
+        const char *vkey = app->current_version_key ? app->current_version_key : "*";
+        filtered = move_catalog_move_states_for(mv, vkey, editor_data_move_air(mv, app->current_editor_move, NULL), false);
+    }
+    SeqPtrs used = {0};
+    bool has_cur = false;
+    for (size_t i = 0; i < e->items.n; i++) {
+        const SgItem *it = e->items.v[i];
+        if (!state_groups_item_in_strip(e, it)) continue;
+        if (mv && filtered.n) { /* a state of other versions only is left out; what is no state of the move is in every version */
+            bool is_state = false, in_version = false;
+            for (size_t k = 0; k < mv->states.n; k++)
+                is_state = is_state || (mv->states.v[k]->group == it->ref[0] && mv->states.v[k]->anim == it->ref[1]);
+            for (size_t k = 0; k < filtered.n; k++)
+                in_version = in_version || (filtered.v[k]->group == it->ref[0] && filtered.v[k]->anim == it->ref[1]);
+            if (is_state && !in_version) continue;
+        }
+        const ActionEntry *a = dock_find_action(app, it->ref[0], it->ref[1]);
+        CharSequence *s = a ? dock_find_seq(app, a->seq_name) : NULL;
+        if (!s) continue;
+        CharSequence **chain;
+        size_t nc;
+        anim_seqs(app->char_data, s, &chain, &nc);
+        bool seen = false;
+        for (size_t k = 0; k < nc; k++) seen = seen || seq_in(&used, chain[k]);
+        if (!seen) {
+            for (size_t k = 0; k < nc; k++) VEC_PUSH(&used, chain[k]);
+            SgRef r = {it->ref[0], it->ref[1]};
+            VEC_PUSH(&app->strip_states, r);
+            has_cur = has_cur || a == cur;
+        }
+        free(chain);
+    }
+    VEC_FREE(&used);
+    VEC_FREE(&filtered);
+    if (need_current && !has_cur) VEC_FREE(&app->strip_states); /* the current state is not part of this entry's strip: it stands alone */
+    size_t n = 0;
+    CGFrame **frs = app_current_frames(app, &n);
+    free(frs);
+    if (n && app->current_frame_idx >= (int64_t)n) app->current_frame_idx = (int64_t)n - 1;
+    if (app->current_frame_idx < 0) app->current_frame_idx = 0;
+}
+
+void app_rebuild_strip(App *app)
+{
+    build_strip(app, true);
+}
+
+void app_open_strip(App *app)
+{
+    build_strip(app, false);
+    app->current_frame_idx = 0;
+    app->current_tick_in_frame = 0;
+    if (!app->strip_states.n) return;
+    const ActionEntry *a = dock_find_action(app, app->strip_states.v[0].group, app->strip_states.v[0].anim);
+    CharSequence *s = a ? dock_find_seq(app, a->seq_name) : NULL;
+    if (!s) {
+        VEC_FREE(&app->strip_states);
+        return;
+    }
+    strip_follow(app, a, s);
+}
+
+/* The declaration that holds frame idx of the strip, its item index there and its frame count. */
 static CharSequence *current_frame_owner(App *app, int64_t idx, size_t *item, size_t *owner_frames)
 {
     if (!app->current_seq || idx < 0) return NULL;
     CharSequence **seqs;
     size_t ns;
-    anim_seqs(app->char_data, app->current_seq, &seqs, &ns);
+    strip_seqs(app, &seqs, &ns, NULL, NULL);
     CharSequence *owner = NULL;
     int64_t seen = -1;
     for (size_t i = 0; i < ns && !owner; i++) {
@@ -951,7 +1211,7 @@ static void scale_current_state_duration(App *app, double mult, int delta)
 {
     if (!app->current_seq) return;
     size_t n = 0;
-    CGFrame **frs = app_current_frames(app, &n);
+    CGFrame **frs = app_state_frames(app, &n);
     if (!n) {
         free(frs);
         return;
@@ -1020,7 +1280,7 @@ int64_t *app_current_invuln_spans(App *app, size_t *n)
 {
     *n = 0;
     size_t n_frs = 0;
-    CGFrame **frs = app_current_frames(app, &n_frs);
+    CGFrame **frs = app_state_frames(app, &n_frs);
     free(frs);
     const ActionEntry *act = app->current_action;
     if (!n_frs || !act || !app->char_data || current_state_is_effect(app)) return NULL;
@@ -1048,7 +1308,7 @@ int64_t *app_current_invuln_spans(App *app, size_t *n)
 static void compute_timing_summary(App *app)
 {
     size_t n = 0;
-    CGFrame **frs = app_current_frames(app, &n);
+    CGFrame **frs = app_state_frames(app, &n);
     if (!n) {
         free(frs);
         tkc_var_set(app->tk, app->var_timing_summary, "No frames");
@@ -1177,6 +1437,7 @@ static void sync_die(const char *msg)
 void app_sync_frame_to_ui(App *app)
 {
     Tkc *tk = app->tk;
+    strip_sync_cursor(app);
     size_t n = 0;
     CGFrame **frs = app_current_frames(app, &n);
     CGFrame *fr = app_current_frame(app);
@@ -1357,6 +1618,10 @@ void app_delete_current_frame(App *app)
         tkc_msg_info(app->tk, NULL, "Delete Frame", "Cannot delete the only frame in a sequence.");
         return;
     }
+    size_t state_n = 0;
+    CGFrame **state_frs = app_state_frames(app, &state_n);
+    free(state_frs);
+    bool was_last = app->current_frame_idx - app_current_state_first_frame(app) == (int64_t)state_n - 1;
     app_push_undo(app);
 
     SeqItemVec *items = &owner->items;
@@ -1370,6 +1635,7 @@ void app_delete_current_frame(App *app)
                 break;
             }
     }
+    if (was_last && app->current_frame_idx > 0) app->current_frame_idx--; /* the state's last frame went: stay in the state */
     size_t n_rem = 0;
     CGFrame **rem = app_current_frames(app, &n_rem);
     if (n_rem > 0 && app->current_frame_idx > (int64_t)n_rem - 1) app->current_frame_idx = (int64_t)n_rem - 1;
@@ -1481,6 +1747,24 @@ void app_refresh_timeline(App *app)
                 theme_c(th, "tl_spawn"), "-outline", theme_c(th, "tl_marker_edge"), "-tags", "spawn_marker");
         }
         x += bw;
+    }
+    /* a line where one state of the strip ends and the next one starts */
+    {
+        CharSequence **sq;
+        size_t nsq, np;
+        StripPart *parts;
+        strip_seqs(app, &sq, &nsq, &parts, &np);
+        free(sq);
+        for (size_t p = 1; p < np; p++) {
+            if (!parts[p].nframes || !parts[p - 1].nframes) continue;
+            int64_t before = 0;
+            for (size_t f = 0; f < parts[p].first && f < n; f++) before += durs[f];
+            fmt_pyfloat(x0, (double)before / (double)total * w);
+            snprintf(y1, sizeof y1, "%lld", (long long)h_i);
+            TKC(tk, app->timeline, "create", "line", x0, "0", x0, y1, "-fill", theme_c(th, "tl_marker_edge"), "-width", "2",
+                "-tags", "strip_divider");
+        }
+        free(parts);
     }
     free(durs);
     free(frs);
@@ -1785,4 +2069,5 @@ void app_dock_free(App *app)
     tkc_after_cancel(app->tk, &app->play_after_id);
     tkc_after_cancel(app->tk, &app->live_after_id);
     app->is_playing = false;
+    VEC_FREE(&app->strip_states);
 }
