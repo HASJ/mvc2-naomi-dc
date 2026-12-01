@@ -149,17 +149,17 @@ static void test_real(int id, const char *key, int want, bool forward)
             if (opened) {
                 SrcOp op = SRC_OP("timer", "pl05_legion_summon_window");
                 op.has_value = true;
-                op.value = CHAR_PROPS_INT(120);
+                op.value = CHAR_PROPS_INT(58); /* 48 in the source: +10 */
                 CHECK(src_stage_apply(&stage, &op, &written, &e));
                 op = SRC_OP("timer", "pl05_legion_post_summon_hold");
                 op.has_value = true;
-                op.value = CHAR_PROPS_INT(45);
+                op.value = CHAR_PROPS_INT(18); /* 8 in the source: +10 */
                 CHECK(src_stage_apply(&stage, &op, &written, &e));
                 reason = NULL;
                 bool changed = move_preview_build(test_root(), stage.mirror, &data, m->row, &p, &reason);
                 if (reason) fprintf(stderr, "staged %s: %s\n", key, reason);
                 CHECK(changed);
-                if (changed) CHECK_INT_EQ(p.total, want + 14);
+                if (changed) CHECK_INT_EQ(p.total, want + 20);
                 free(reason);
                 move_preview_free(&p);
                 src_stage_close(&stage);
@@ -605,7 +605,7 @@ void suite_move_preview(void)
     test_refusal_categories();
     test_real(0x00, "norm_5lp", 14, false);
     test_real(0x00, "norm_jlp", 19, false);
-    test_real(0x05, "sp_legion", 209, false);
+    test_real(0x05, "sp_legion", 114, false);
     test_real(0x0d, "sp_crush", 194, true);
     test_wall_punch();
     test_wall_followups();

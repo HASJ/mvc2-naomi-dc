@@ -923,7 +923,7 @@ static void set_timer(App *app, const char *key, int64_t frames)
     app_timer_changed(app, key);
 }
 
-/* legion_wait sets timer0 = 111 (the summon window) and legion_move timer0 = 40 (the hold before legion_keep goes to
+/* legion_wait sets timer0 = 48 (the summon window) and legion_move timer0 = 8 (the hold before legion_keep goes to
  * 22:33): two distinct rows of the Assists & Timers panel, staged, undone, written to a scratch copy and read back, and
  * only those two numbers change. */
 static void test_the_two_legion_countdowns_are_their_own_controls(void)
@@ -934,25 +934,25 @@ static void test_the_two_legion_countdowns_are_their_own_controls(void)
     char *orig = util_read_text(opath);
     free(opath);
     StrList ol = text_lines(orig ? orig : "");
-    int64_t summon_line = line_after(&ol, "static void legion_wait(", "\t\tpl_w->timer0 = 111 ;");
-    int64_t hold_line = line_after(&ol, "static void legion_move(", "\t\tpl_w->timer0 = 40 ;");
+    int64_t summon_line = line_after(&ol, "static void legion_wait(", "\t\tpl_w->timer0 = 48 ;");
+    int64_t hold_line = line_after(&ol, "static void legion_move(", "\t\tpl_w->timer0 = 8 ;");
     CHECK(summon_line > 0 && hold_line > summon_line);
     OPEN(0x05);
     app_test_shared_taint(); /* the stage goes to a scratch repo below */
 
     /* the panel shows both, with their names, values and sites, next to the Ouroboros install timer */
-    CHECK_INT_EQ(timer_shown(app, LEGION_SUMMON), 111);
-    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 40);
+    CHECK_INT_EQ(timer_shown(app, LEGION_SUMMON), 48);
+    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 8);
     CHECK(timer_shown(app, "pl05_sp_ouroboros") > 0);
     char want[128];
-    snprintf(want, sizeof want, "Legion summon window  Dur:111F  (s_pl05.c:%lld)", (long long)summon_line);
+    snprintf(want, sizeof want, "Legion summon window  Dur:48F  (s_pl05.c:%lld)", (long long)summon_line);
     char *row = find_widget(tk, app->timer_box, "TLabel", want);
     CHECK(row != NULL);
     const ToolTip *tt = row ? tooltip_of(app->tips, row) : NULL;
     const char *tip = tt ? tooltip_text(tt) : NULL; /* not the Timer_Gauge_Set tip */
-    CHECK(tip && strstr(tip, "legion_wait sets timer0 = 111") && strstr(tip, "no Timer_Gauge_Set gauge"));
+    CHECK(tip && strstr(tip, "legion_wait sets timer0 = 48") && strstr(tip, "no Timer_Gauge_Set gauge"));
     free(row);
-    snprintf(want, sizeof want, "Legion post-summon hold  Dur:40F  (s_pl05.c:%lld)", (long long)hold_line);
+    snprintf(want, sizeof want, "Legion post-summon hold  Dur:8F  (s_pl05.c:%lld)", (long long)hold_line);
     CHECK(has_label(tk, app->timer_box, want));
     CHECK(has_label(tk, app->timer_box, "Move countdowns (set in the move's code, no gauge)"));
     FdTimers plain = {0}; /* the movelist and dump reader keeps only the Timer_Gauge_Set installs */
@@ -981,7 +981,7 @@ static void test_the_two_legion_countdowns_are_their_own_controls(void)
     app_refresh_assist_panel(app);
     CHECK_INT_EQ(app->src_stage->ops.n, 1);
     CHECK_INT_EQ(timer_shown(app, LEGION_SUMMON), 120);
-    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 40);
+    CHECK_INT_EQ(timer_shown(app, LEGION_HOLD), 8);
     app_redo(app);
     app_refresh_assist_panel(app);
     CHECK_INT_EQ(app->src_stage->ops.n, 2);
